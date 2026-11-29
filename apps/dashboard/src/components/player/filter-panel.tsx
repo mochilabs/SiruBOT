@@ -345,16 +345,6 @@ export function FilterPanel({
             )}
           />
         </button>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={<RotateCcw className="h-3.5 w-3.5" />}
-          disabled={controlsDisabled || commandPending || filtersEmpty}
-          onClick={() => void handleReset()}
-        >
-          초기화
-        </Button>
       </div>
 
       <div id={bodyId} hidden={!open} className="flex flex-col gap-4">
@@ -392,6 +382,18 @@ export function FilterPanel({
         disabled={controlsDisabled || commandPending}
         onApplyBuiltin={handleApplyBuiltin}
         onApplyUser={handleApplyUser}
+        trailing={
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<RotateCcw className="h-3.5 w-3.5" />}
+            disabled={controlsDisabled || commandPending || filtersEmpty}
+            onClick={() => void handleReset()}
+            title="필터 초기화"
+          >
+            <span className="sr-only sm:not-sr-only">초기화</span>
+          </Button>
+        }
       />
 
       <div className="hidden sm:block">

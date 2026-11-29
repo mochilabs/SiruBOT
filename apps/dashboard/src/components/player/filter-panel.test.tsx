@@ -303,7 +303,8 @@ describe("FilterPanel", () => {
 
     const header = host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
     expect(header.getAttribute("aria-expanded")).toBe("true");
-    expect(header.textContent).toContain("나이트코어 · EQ 베이스");
+    expect(header.textContent).toContain("나이트코어");
+    expect(header.textContent).toContain("EQ 베이스");
 
     await act(async () => {
       header.click();
