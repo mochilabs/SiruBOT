@@ -333,6 +333,19 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 			</p>
 		)}
 
+		{!results && showLoading && (
+			<div className="space-y-2" role="status" aria-label="검색 중">
+				{Array.from({ length: 6 }, (_, i) => (
+					<div key={i} className="flex items-center gap-3 p-2">
+						<SkeletonLine width="48px" height="h-12" />
+						<div className="flex-1 space-y-2">
+							<SkeletonLine width="60%" height="h-4" />
+							<SkeletonLine width="35%" height="h-3" />
+						</div>
+					</div>
+				))}
+			</div>
+		)}
 		{results && (
 			<div className="space-y-2" aria-live="polite">
 					{results.length > 0 && (
@@ -382,7 +395,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 						</button>
 					}
 				/>
-				<SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto rounded-t-dialog pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+				<SheetContent side="bottom" className="h-[85dvh] overflow-y-auto rounded-t-dialog pb-[max(1.25rem,env(safe-area-inset-bottom))]">
 					<SheetHeader className="px-4 pt-5 pb-0">
 						<SheetTitle>곡 추가</SheetTitle>
 					</SheetHeader>
