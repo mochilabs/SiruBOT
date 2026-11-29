@@ -197,7 +197,9 @@ export function PlayerClient({
 							<TabsTrigger value="recent">최근 재생</TabsTrigger>
 						</TabsList>
 					</Tabs>
-					<SectionHeading icon={tab === "top" ? <Trophy size={15} /> : <History size={15} />} title={tab === "top" ? "서버 인기 트랙" : "최근에 재생한 곡"} />
+					<span className="max-sm:pr-4">
+						<SectionHeading icon={tab === "top" ? <Trophy size={15} /> : <History size={15} />} title={tab === "top" ? "서버 인기 트랙" : "최근에 재생한 곡"} />
+					</span>
 				</div>
 
 				{tab === "top" ? (
