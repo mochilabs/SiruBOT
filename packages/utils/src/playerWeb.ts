@@ -35,6 +35,15 @@ export const playerWebTrackSchema = z.object({
 });
 export type PlayerWebTrack = z.infer<typeof playerWebTrackSchema>;
 
+/** What a web play request did: started playback from idle, or added to a running queue. */
+export const playerWebPlayOutcomeSchema = z.object({
+	status: z.enum(['started', 'queued']),
+	title: z.string().max(500),
+	count: z.number().int().min(1),
+	position: z.number().int().min(1).optional()
+});
+export type PlayerWebPlayOutcome = z.infer<typeof playerWebPlayOutcomeSchema>;
+
 const playerWebRequestBase = z.object({
 	requestId: z.string().uuid(),
 	guildId: redisIdSchema,
@@ -131,6 +140,7 @@ export const playerWebResponseSchema = z.object({
 	error: z.string().optional(),
 	code: z.string().optional(),
 	tracks: z.array(playerWebTrackSchema).max(5).optional(),
-	voice: playerVoiceContextSchema.optional()
+	voice: playerVoiceContextSchema.optional(),
+	play: playerWebPlayOutcomeSchema.optional()
 });
 export type PlayerWebResponse = z.infer<typeof playerWebResponseSchema>;

@@ -27,6 +27,11 @@ function start(logger: RedisRuntime['logger'], publish: Mock, signingKey = '') {
 	harness.receive = (raw) => void binding.handle(raw, runtime);
 }
 vi.mock('../discord/views/play.ts', () => ({}));
+vi.mock('../../../services/guildSettings/channels.ts', async (orig) => ({
+	...(await orig()),
+	getDefaultTextChannel: vi.fn().mockResolvedValue('text'),
+	getPanelChannel: vi.fn().mockResolvedValue('text')
+}));
 
 const memberBase = { id: 'user', guild: { id: 'guild' }, roles: { cache: new Map() }, voice: { channelId: null, channel: null } };
 
@@ -242,5 +247,39 @@ describe('web player permissions', () => {
 			expect(response.error).toBe('이 명령어를 사용하려면 봇과 같은 음성 채널에 연결해야 해요.');
 			expect(logger.error).not.toHaveBeenCalled();
 		});
+	});
+
+	it.each([
+		['started', true, { status: 'started', title: 'Song', count: 1 }],
+		['queued', false, { status: 'queued', title: 'Song', count: 1, position: 2 }]
+	])('reports a %s play outcome so the dashboard can describe it', async (_, wasIdle, play) => {
+		const publish = vi.fn();
+		const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+		const member = { ...memberBase, displayName: 'User', permissions: new PermissionsBitField(PermissionsBitField.Flags.ManageGuild) };
+		const track = { info: { title: 'Song' } };
+		const player = { textChannelId: 'text', queue: { tracks: wasIdle ? [] : [{ info: { title: 'Other' } }, track] } };
+		Object.assign(container, {
+			client: {
+				guilds: {
+					cache: new Map([['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map() } }]])
+				}
+			},
+			audio: { getPlayer: vi.fn().mockReturnValue(null) },
+			musicPlay: { play: vi.fn().mockResolvedValue({ player, queued: [track], remaining: [], wasIdle, playlist: null }) },
+			guildService: {}
+		});
+		start(logger, publish);
+		harness.receive!(
+			JSON.stringify({
+				requestId: 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e',
+				guildId: 'guild',
+				userId: 'user',
+				kind: 'play',
+				uri: 'https://example.com/track'
+			})
+		);
+		await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
+		expect(publish.mock.calls[0][1]).toMatchObject({ play });
+		expect(publish.mock.calls[0][1].error).toBeUndefined();
 	});
 });

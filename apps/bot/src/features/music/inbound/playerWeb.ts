@@ -130,7 +130,15 @@ export function createPlayerWebResponder(): RedisBinding {
 					})
 				);
 			}
-			return {};
+			const queueIndex = result.player.queue.tracks.indexOf(track);
+			return {
+				play: {
+					status: result.wasIdle ? 'started' : 'queued',
+					title: track.info.title.slice(0, 500),
+					count: Math.max(1, result.queued.length),
+					...(!result.wasIdle && queueIndex >= 0 ? { position: queueIndex + 1 } : {})
+				}
+			};
 		} finally {
 			inFlight.delete(guildId);
 		}

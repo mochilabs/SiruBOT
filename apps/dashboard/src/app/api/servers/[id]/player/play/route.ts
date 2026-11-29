@@ -22,6 +22,6 @@ export const POST = createGuildApiHandler({
       return NextResponse.json({ error: result.error ?? "재생을 시작하지 못했어요." }, { status: result.status });
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, play: result.play });
   },
 });

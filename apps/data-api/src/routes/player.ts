@@ -123,7 +123,7 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 
 	function replyPlayerWebResult(reply: ReplySink, result: PlayerWebResult): unknown {
 		if (result.ok) {
-			return reply.send({ ok: true, tracks: result.tracks ?? null, voice: result.voice ?? null });
+			return reply.send({ ok: true, tracks: result.tracks ?? null, voice: result.voice ?? null, play: result.play ?? null });
 		}
 		return replyBotRelayFailure(reply, result.reason, {
 			code: result.code ?? 'web_player_rejected',
