@@ -261,7 +261,7 @@ export function NowPlaying({
   const favoriteLabel = isFavorite ? "즐겨찾기에서 빼기" : "즐겨찾기에 추가";
 
   return (
-    <section className="relative isolate flex flex-col gap-4 overflow-hidden rounded-row bg-surface-2 p-4 sm:gap-5 sm:p-5">
+    <section className="relative isolate flex flex-col gap-4 overflow-hidden rounded-row bg-surface-2 lg:sticky lg:top-24 lg:z-10 p-4 sm:gap-5 sm:p-5">
       {/* 앨범 색을 아주 옅게만 비춰요 — 배경 톤은 그대로 두고 이 카드 안에서만 보여요 */}
       <div
         aria-hidden

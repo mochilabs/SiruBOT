@@ -11,7 +11,6 @@ import { Card } from "@/components/ui/card";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { toError } from "@/lib/api-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
-import { cn } from "@/lib/utils";
 
 import { FilterPanel } from "./filter-panel";
 import { QueueList } from "./live-queue-list";
@@ -20,7 +19,7 @@ import { NowPlaying } from "./now-playing-card";
 
 function LivePanel({ children, compact = false, leading }: { children: ReactNode; compact?: boolean; leading?: ReactNode }) {
   return (
-    <Card padding="lg" className={cn("gap-5 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:gap-6 sm:p-6 overflow-visible", compact && "lg:sticky lg:top-24 lg:z-10 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:scrollbar-none lg:[&>*]:shrink-0")}>
+    <Card padding="lg" className="gap-5 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:gap-6 sm:p-6 overflow-visible">
       {!compact && (
         <PanelHeader icon={<Radio className="h-5 w-5" />} title="라이브" description="지금 재생 중인 곡과 대기열을 실시간으로 확인해요." />
       )}
