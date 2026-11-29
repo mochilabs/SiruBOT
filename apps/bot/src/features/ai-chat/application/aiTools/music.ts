@@ -1,5 +1,6 @@
 import type { SearchPlatform } from 'lavalink-client';
 import { VOICE_CHANNEL_REQUIRED_MESSAGE } from '@sirubot/utils';
+import { BUILTIN_EQ_PRESETS, FILTER_TOGGLE_NAMES, isFilterToggle } from '@sirubot/utils/audioFilters';
 import type { CustomPlayer, MusicToolPort } from '../../../music/index.ts';
 import type { AiToolDeps } from './deps.ts';
 import type { AiTool, AiToolContext } from './types.ts';
@@ -35,7 +36,16 @@ async function requireDjOrAlone(ctx: AiToolContext, port: Pick<MusicToolPort, 'c
 export function createMusicTools(
 	deps: Pick<
 		AiToolDeps,
-		'db' | 'guildService' | 'audioService' | 'mixerService' | 'playlistService' | 'musicPort' | 'getMusic' | 'getMusicPlay' | 'getAudio'
+		| 'db'
+		| 'guildService'
+		| 'audioService'
+		| 'mixerService'
+		| 'playlistService'
+		| 'musicPort'
+		| 'getMusic'
+		| 'getFilters'
+		| 'getMusicPlay'
+		| 'getAudio'
 	>
 ): AiTool[] {
 	const port = deps.musicPort;
@@ -183,12 +193,6 @@ export function createMusicTools(
 			});
 		}
 	};
-
-	function requireCustomPlayer(guildId: string): CustomPlayer {
-		const player = deps.getAudio()!.getPlayer(guildId);
-		if (!player) throw new Error('현재 재생 중인 곡이 없어요.');
-		return player as CustomPlayer;
-	}
 
 	const musicVolumeTool: AiTool = {
 		name: 'music_volume',
@@ -352,37 +356,48 @@ export function createMusicTools(
 	const musicFilterTool: AiTool = {
 		name: 'music_filter',
 		effect: 'music',
-		summarize: (args) => `음질 필터 적용: ${inlineValue(args.preset)}`,
-		description: '오디오 필터 프리셋을 켜거나 꺼요. 같은 프리셋을 또 보내면 꺼지고(토글), reset이면 모든 필터를 초기화해요.',
+		summarize: (args) => `음질 필터 적용: ${inlineValue(args.preset ?? args.eq_preset)}`,
+		description:
+			'오디오 필터를 바꿔요. preset은 효과를 켜거나 꺼요(같은 걸 또 보내면 꺼짐, reset이면 효과와 이퀄라이저 모두 초기화). eq_preset은 이퀄라이저 프리셋을 적용해요(저음 강조는 bass). 둘 중 하나는 꼭 보내요.',
 		properties: {
 			preset: {
 				type: 'string',
-				description: '필터 프리셋',
-				// 선택지 목록은 프리셋 카탈로그에서 뽑는다 — 스키마 enum과 검증기가 갈라지지 않게
-				enum: [...port.filterPresetNames, 'reset']
+				description: '켜거나 끌 효과',
+				// 선택지는 공용 카탈로그에서 뽑아요 — 스키마 enum과 검증기가 갈라지지 않게
+				enum: [...FILTER_TOGGLE_NAMES, 'reset']
+			},
+			eq_preset: {
+				type: 'string',
+				description: '적용할 이퀄라이저 프리셋',
+				enum: BUILTIN_EQ_PRESETS.map((eqPreset) => eqPreset.id)
 			}
 		},
-		required: ['preset'],
+		required: [],
 		status: '시루가 음질 필터를 적용하는 중..',
 		execute: async (args, ctx) => {
-			await requireDjOrAlone(ctx, port);
-			const player = requireCustomPlayer(requireGuild(ctx));
-			const preset = String(args.preset ?? '');
-			if (!port.isFilterPreset(preset) && preset !== 'reset') throw new Error('알 수 없는 필터 프리셋이에요.');
-
-			await port.resetAllFilters(player);
+			const actor = musicActor(ctx, port);
+			const filters = deps.getFilters();
+			const preset = args.preset === undefined ? null : String(args.preset);
+			const eqPreset = args.eq_preset === undefined ? null : String(args.eq_preset);
+			if (!preset && !eqPreset) throw new Error('preset이나 eq_preset 중 하나를 보내 주세요.');
 
 			if (preset === 'reset') {
-				player.activeFilters = [];
-				return JSON.stringify({ status: 'ok', active_filters: [] });
+				await withAppError(() => filters.reset(actor));
+				return JSON.stringify({ status: 'ok', active_filters: [], eq_preset: null });
 			}
-
-			const active = player.activeFilters ?? [];
-			const willEnable = !active.includes(preset);
-			const newFilters = willEnable ? [...active, preset] : active.filter((f) => f !== preset);
-			for (const f of newFilters) await port.applyFilterPreset(player, f);
-			player.activeFilters = port.dropLoserFilters(newFilters);
-			return JSON.stringify({ status: 'ok', preset, enabled: willEnable, active_filters: player.activeFilters });
+			let enabled: boolean | undefined;
+			if (preset) {
+				if (!isFilterToggle(preset)) throw new Error('알 수 없는 필터 프리셋이에요.');
+				enabled = (await withAppError(() => filters.toggle(actor, preset))).enabled;
+			}
+			if (eqPreset) await withAppError(() => filters.applyBuiltinEqPreset(actor, eqPreset));
+			const state = filters.getState(actor.guildId);
+			return JSON.stringify({
+				status: 'ok',
+				...(preset ? { preset, enabled } : {}),
+				active_filters: state?.toggles ?? [],
+				eq_preset: state?.eqPreset?.id ?? null
+			});
 		}
 	};
 

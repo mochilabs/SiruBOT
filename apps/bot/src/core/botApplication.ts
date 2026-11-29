@@ -54,6 +54,8 @@ import {
 	autoPlayRelated,
 	createMusicAccess,
 	createMusicControl,
+	createFilterService,
+	applyFilterState,
 	createMusicPlay,
 	createPlayerWebResponder,
 	createVoteSkip,
@@ -317,6 +319,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			playlistService: container.playlistService,
 			tempVoice: container.tempVoiceService,
 			getMusic: () => container.music,
+			getFilters: () => container.filters,
 			getMusicPlay: () => container.musicPlay,
 			getAudio: () => container.audio,
 			getClient: () => container.client,
@@ -469,6 +472,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.appEmojiManager = new AppEmojiManager({ logger: appLogger, getApplication: () => container.client.application });
 		container.stoppables.push(container.appEmojiManager);
 		this.setupMusicControl();
+		this.setupFilters();
 		this.setupVoteSkip();
 		this.setupMusicPlay();
 	}
@@ -491,6 +495,14 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 				removeController: (player) => container.playerNotifier.deleteController(player),
 				playPrevious: (player) => container.audioService.playPrevious(player)
 			}
+		});
+	}
+
+	private setupFilters() {
+		container.filters = createFilterService<CustomPlayer>({
+			access: createMusicAccess(this.musicAccessDeps()),
+			getPlayer: (guildId) => container.audio.getPlayer(guildId),
+			applyFilters: (player, state) => applyFilterState(player, state)
 		});
 	}
 

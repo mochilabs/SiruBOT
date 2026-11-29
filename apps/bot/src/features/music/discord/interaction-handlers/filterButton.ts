@@ -2,6 +2,7 @@ import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework
 import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import { filterView } from '../views/filter.ts';
 import { filterId } from '../customIds.ts';
+import { actorFromMember } from '../../application/actor.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { GUARD_MESSAGES, guardPlayerAccess } from '../utils/interactionGuards.ts';
 
@@ -27,12 +28,9 @@ export default class FilterInteractionHandler extends InteractionHandler {
 		);
 		if (!player) return;
 
-		await player.filterManager.resetFilters();
-		await player.filterManager.clearEQ();
-		await this.container.mixerService.reapplyMixerFilter(player);
-		player.activeFilters = [];
+		const state = await this.container.filters.reset(actorFromMember(interaction.member));
 		await interaction.update({
-			components: [filterView({ activeFilters: [] })],
+			components: [filterView({ state })],
 			flags: [MessageFlags.IsComponentsV2]
 		});
 	}

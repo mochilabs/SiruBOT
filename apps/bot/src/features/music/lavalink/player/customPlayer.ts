@@ -1,3 +1,4 @@
+import { emptyFilterState, type PlayerFilterState } from '@sirubot/utils/audioFilters';
 import { Message } from 'discord.js';
 import { LavalinkManager, Player, PlayerJson, PlayerOptions, Track } from 'lavalink-client';
 import { RelatedTrackHistory } from './relatedTrackHistory.ts';
@@ -14,6 +15,7 @@ export type CustomPlayerJson = PlayerJson & {
 	messageId: string | null;
 	currentEpoch?: number;
 	relatedTrackHistory?: string[];
+	filterState?: PlayerFilterState;
 };
 
 export const transitionConfirmTimeoutMs = (): number => getConfig().mixer.confirmTimeoutMs;
@@ -54,7 +56,7 @@ export class CustomPlayer extends Player {
 	public controller: Message | null = null;
 	public chapters: Chapter[] = [];
 	public chaptersTrackIdentifier: string | null = null;
-	public activeFilters: string[] = [];
+	public filterState: PlayerFilterState = emptyFilterState();
 	public consecutiveErrors: number = 0;
 	public transitionState: TransitionState = {
 		stopByCommand: false,
@@ -83,7 +85,8 @@ export class CustomPlayer extends Player {
 			messageId: this.messageId,
 			currentEpoch: this.currentEpoch,
 			// Player takes a snapshot before subclass fields initialize.
-			relatedTrackHistory: this.relatedTrackHistory?.toJSON() ?? []
+			relatedTrackHistory: this.relatedTrackHistory?.toJSON() ?? [],
+			filterState: this.filterState
 		};
 	}
 }

@@ -147,6 +147,11 @@
             "import": "./dist/botAdmin.js",
             "require": "./dist/botAdmin.cjs"
         },
+        "./audioFilters": {
+            "types": "./dist/audioFilters.d.ts",
+            "import": "./dist/audioFilters.js",
+            "require": "./dist/audioFilters.cjs"
+        },
         "./playerLimits": {
             "types": "./dist/playerLimits.d.ts",
             "import": "./dist/playerLimits.js",

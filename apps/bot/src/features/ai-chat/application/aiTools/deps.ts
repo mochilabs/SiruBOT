@@ -5,6 +5,7 @@ import type {
 	AudioService,
 	CustomPlayer,
 	MixerService,
+	FilterService,
 	MusicControl,
 	MusicPlayService,
 	MusicToolPort,
@@ -39,6 +40,7 @@ export interface AiToolDeps {
 	playlistService: PlaylistService;
 	tempVoice: Pick<TempVoiceService, 'setupMarkerChannel'>;
 	getMusic: () => MusicControl;
+	getFilters: () => FilterService;
 	getMusicPlay: () => MusicPlayService;
 	getAudio: () => LavalinkManager<CustomPlayer> | undefined;
 	getClient: () => Client;

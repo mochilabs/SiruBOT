@@ -32,6 +32,7 @@ export default createConfig({
 		'src/boundedMap.ts',
 		'src/botAdmin.ts',
 		'src/memoryFile.ts',
+		'src/audioFilters.ts',
 		'src/playerLimits.ts',
 		'src/guildSettingsContract.ts',
 		'src/trackIdentity.ts',

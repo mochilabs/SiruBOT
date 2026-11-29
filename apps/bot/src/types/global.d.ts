@@ -29,6 +29,7 @@ declare module '@sapphire/pieces' {
 		playerNotifier: PlayerNotifier;
 		lavalink: LavalinkDeps;
 		music: MusicControl;
+		filters: import('../features/music/index.ts').FilterService;
 		musicPlay: import('../features/music/application/play.ts').MusicPlayService;
 		guildService: GuildService;
 		trackService: TrackService;

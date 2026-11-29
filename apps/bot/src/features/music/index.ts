@@ -2,6 +2,8 @@ export { createPlayerWebResponder } from './inbound/playerWeb.ts';
 export type { Actor } from './application/actor.ts';
 export { createMusicAccess } from './application/access.ts';
 export { createMusicControl, type MusicControl } from './application/control.ts';
+export { createFilterService, type FilterService } from './application/filterService.ts';
+export { applyFilterState } from './lavalink/player/audioFilters.ts';
 export { createVoteSkip, type VoteSkipService } from './application/voteSkip.ts';
 export type { MusicToolPort, MusicTrackLike } from './application/musicToolPort.ts';
 export { createMusicToolPort } from './discord/musicToolPort.ts';

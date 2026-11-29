@@ -33,8 +33,8 @@ const MUSIC_SUBCOMMAND_SUMMARIES: readonly MusicSubcommandSummary[] = [
 	{
 		name: 'filter',
 		ko: '필터',
-		description: '필터를 적용하거나 해제해요. 프리셋을 비우면 선택 화면을 열어요.',
-		descriptionEn: 'Apply or clear an audio filter preset.'
+		description: '효과나 이퀄라이저를 적용하거나 해제해요. 비워 두면 선택 화면을 열어요.',
+		descriptionEn: 'Apply or clear an audio effect or equalizer preset.'
 	},
 	{
 		name: 'search',

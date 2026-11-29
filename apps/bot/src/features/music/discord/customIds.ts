@@ -31,7 +31,7 @@ export const panelId = defineCustomId({
 export const filterId = defineCustomId({
 	namespace: 'filter',
 	version: 1,
-	actions: { select: {}, reset: {} }
+	actions: { select: {}, eq: {}, reset: {} }
 });
 
 export const settingsId = defineCustomId({
