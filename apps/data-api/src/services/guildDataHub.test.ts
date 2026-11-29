@@ -145,11 +145,11 @@ describe('guildDataHub pending correlation', () => {
 		await assertion;
 	});
 
-	it('responses carrying error resolve as timeout instead of success', async () => {
+	it('responses carrying error resolve as bot_error with the bot message', async () => {
 		vi.useFakeTimers();
 		const registry = makeRegistry();
 		const promise = registry.register(REQUEST_ID, 'guild-1', 'roles', 3_000);
-		const assertion = expect(promise).resolves.toEqual({ ok: false, reason: 'timeout' });
+		const assertion = expect(promise).resolves.toEqual({ ok: false, reason: 'bot_error', message: 'insufficient access' });
 
 		expect(registry.handleRaw(JSON.stringify({ requestId: REQUEST_ID, guildId: 'guild-1', kind: 'roles', error: 'insufficient access' }))).toBe(
 			'resolved'
