@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { authKeyChain, parseEnv } from '@sirubot/app-kit';
+import { resolveRedisSigningKey } from '@sirubot/utils/redisEnvelope';
 
 const envSchema = z
 	.object({
@@ -41,5 +42,7 @@ const envSchema = z
 export type Env = z.infer<typeof envSchema>;
 
 export function validateEnv(): Env {
-	return parseEnv(envSchema);
+	const env = parseEnv(envSchema);
+	resolveRedisSigningKey(process.env);
+	return env;
 }

@@ -91,6 +91,19 @@ describe("live player context and recovery", () => {
     expect(element.textContent).toContain("마지막으로 확인한 재생 정보");
   });
 
+  it("marks a frame stale once no newer frame arrives within staleMs", async () => {
+    vi.useFakeTimers();
+    try {
+      await render();
+      await act(async () => { Source.instances[0].emit(snapshot({ ...player, playing: false })); });
+      expect(element.textContent).not.toContain("마지막으로 확인한 재생 정보");
+      await act(async () => { vi.advanceTimersByTime(11_000); });
+      expect(element.textContent).toContain("마지막으로 확인한 재생 정보");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not show pause as confirmed before a new snapshot arrives", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ok: true })));
     await render();

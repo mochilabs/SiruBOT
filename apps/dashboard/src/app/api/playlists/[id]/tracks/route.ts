@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { advisoryXactLock } from "@sirubot/utils/advisoryLock";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
@@ -138,33 +139,48 @@ export const POST = createGuildApiHandler({
         );
       }
 
-      if (playlist.name === FAVORITES_PLAYLIST_NAME) {
-        const existing = await db.playlistTrack.findFirst({
-          where: { playlistId, trackId: finalTrackId },
-        });
-        if (existing) {
-          return NextResponse.json(
-            { error: "이미 즐겨찾기에 추가된 곡이에요." },
-            { status: 400 },
-          );
+      const trackIdToAdd = finalTrackId;
+      const added = await db.$transaction(async (tx) => {
+        // Serializes concurrent adds so the cap and the next position are read and written together.
+        await advisoryXactLock(tx, `playlist-tracks:${playlistId}`);
+        if (playlist.name === FAVORITES_PLAYLIST_NAME) {
+          const existing = await tx.playlistTrack.findFirst({
+            where: { playlistId, trackId: trackIdToAdd },
+          });
+          if (existing) return "duplicate" as const;
         }
+        const count = await tx.playlistTrack.count({ where: { playlistId } });
+        if (count >= MAX_TRACKS_PER_PLAYLIST) return "full" as const;
+
+        const maxPositionResult = await tx.playlistTrack.aggregate({
+          where: { playlistId },
+          _max: { position: true },
+        });
+        return tx.playlistTrack.create({
+          data: {
+            playlistId,
+            trackId: trackIdToAdd,
+            position: (maxPositionResult._max.position ?? -1) + 1,
+          },
+          include: { track: true },
+        });
+      });
+
+      if (added === "duplicate") {
+        return NextResponse.json(
+          { error: "이미 즐겨찾기에 추가된 곡이에요." },
+          { status: 400 },
+        );
       }
-
-      const maxPositionResult = await db.playlistTrack.aggregate({
-        where: { playlistId },
-        _max: { position: true },
-      });
-
-      const nextPosition = (maxPositionResult._max.position ?? -1) + 1;
-
-      const playlistTrack = await db.playlistTrack.create({
-        data: {
-          playlistId,
-          trackId: finalTrackId,
-          position: nextPosition,
-        },
-        include: { track: true },
-      });
+      if (added === "full") {
+        return NextResponse.json(
+          {
+            error: `플레이리스트에 곡은 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}개까지 추가할 수 있어요.`,
+          },
+          { status: 400 },
+        );
+      }
+      const playlistTrack = added;
 
       return NextResponse.json({ playlistTrack });
     } catch (error) {

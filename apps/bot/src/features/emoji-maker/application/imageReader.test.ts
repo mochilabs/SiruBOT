@@ -65,19 +65,19 @@ describe('createImageReader', () => {
 	});
 
 	it('fails closed when off, the image is unusable, or the model errors', async () => {
-		await expect(reader(false).read('u')).rejects.toMatchObject({ code: 'not_configured' });
+		await expect(reader(false).read('https://cdn/u')).rejects.toMatchObject({ code: 'not_configured' });
 		fetchMock.mockResolvedValueOnce(image('image/gif'));
-		await expect(reader().read('u')).rejects.toMatchObject({ code: 'failed' });
+		await expect(reader().read('https://cdn/u')).rejects.toMatchObject({ code: 'failed' });
 		fetchMock.mockResolvedValueOnce(image('image/png', Buffer.alloc(MAX_IMAGE_BYTES + 1)));
-		await expect(reader().read('u')).rejects.toMatchObject({ code: 'failed' });
+		await expect(reader().read('https://cdn/u')).rejects.toMatchObject({ code: 'failed' });
 		fetchMock.mockResolvedValueOnce(new Response('', { status: 404 }));
-		await expect(reader().read('u')).rejects.toMatchObject({ code: 'failed' });
+		await expect(reader().read('https://cdn/u')).rejects.toMatchObject({ code: 'failed' });
 		fetchMock.mockResolvedValueOnce(image()).mockResolvedValueOnce(new Response('boom', { status: 500 }));
-		await expect(reader().read('u')).rejects.toMatchObject({ code: 'failed' });
+		await expect(reader().read('https://cdn/u')).rejects.toMatchObject({ code: 'failed' });
 		fetchMock.mockResolvedValueOnce(image()).mockRejectedValueOnce(new TypeError('fetch failed'));
-		await expect(reader().read('u')).rejects.toBeInstanceOf(ImageReaderError);
+		await expect(reader().read('https://cdn/u')).rejects.toBeInstanceOf(ImageReaderError);
 		fetchMock.mockResolvedValueOnce(image()).mockResolvedValueOnce(answer('I think it is a cat'));
-		await expect(reader().read('u')).rejects.toMatchObject({ code: 'failed' });
+		await expect(reader().read('https://cdn/u')).rejects.toMatchObject({ code: 'failed' });
 		expect(fetchMock).toHaveBeenCalledTimes(9);
 	});
 });

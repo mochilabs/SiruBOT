@@ -1,7 +1,7 @@
 import { DestroyReasonsType, LavalinkManager, PlayerJson, RepeatMode } from 'lavalink-client';
 import { BaseLavalinkHandler } from './base.ts';
 import { CustomPlayer } from '../player/customPlayer.ts';
-import { publishPlayerEnded, publishPlayerState } from '../playerStatePublisher.ts';
+import { isPlayerDestroying, publishPlayerEnded, publishPlayerState } from '../playerStatePublisher.ts';
 import type { LavalinkDeps } from '../deps.ts';
 
 export class PlayerHandler extends BaseLavalinkHandler {
@@ -61,8 +61,10 @@ export class PlayerHandler extends BaseLavalinkHandler {
 	}
 
 	private async handlePlayerUpdate(_oldPlayerJson: PlayerJson, newPlayer: CustomPlayer) {
+		// A save racing handlePlayerDestroy's delete() would bring the player back on the next restart.
+		if (isPlayerDestroying(newPlayer)) return;
 		await Promise.all([this.deps.redisStore.getPlayerSaver().set(newPlayer), this.deps.playerNotifier.onPlayerUpdate(newPlayer)]);
-		publishPlayerState(this.deps, newPlayer);
+		publishPlayerState(this.deps, newPlayer, { source: 'playerUpdate' });
 
 		this.deps.sponsorBlockService.tick(newPlayer);
 	}

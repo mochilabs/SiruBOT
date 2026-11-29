@@ -173,9 +173,8 @@ export class RedisStore {
 	public async incrementCacheCounter(key: string, windowTtlSeconds: number): Promise<number> {
 		try {
 			if (!this.isReady) return 1;
-			const value = await this.redis.incr(key);
-			if (value === 1) await this.redis.expire(key, windowTtlSeconds);
-			return value;
+			const [value] = await this.redis.multi().incr(key).expire(key, windowTtlSeconds, 'NX').exec();
+			return Number(value);
 		} catch (error) {
 			this.logger.warn(`Cache incr failed (${key}): ${error}`);
 			return 1;

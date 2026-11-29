@@ -112,7 +112,7 @@ export class ObjectStore {
 			size,
 			contentType,
 			lastModified: lastModified.toISOString(),
-			etag: createHash('sha256').update(`${bucket}/${key}:${size}`).digest('hex').slice(0, 32)
+			etag: createHash('sha256').update(`${bucket}/${key}:${size}:${lastModified.getTime()}`).digest('hex').slice(0, 32)
 		};
 	}
 }

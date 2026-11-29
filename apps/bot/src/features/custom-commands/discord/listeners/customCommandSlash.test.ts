@@ -54,7 +54,7 @@ function fakeInteraction(overrides: { commandName?: string; roles?: string[]; ar
 				},
 				me: { roles: { highest: { position: 10 } }, permissions: { has: () => true } }
 			},
-			roles: { cache: { get: (roleId: string) => ({ id: roleId, position: 5, managed: false }) } }
+			roles: { cache: { get: (roleId: string) => ({ id: roleId, position: 5, managed: false, permissions: { bitfield: 0n } }) } }
 		}
 	} as unknown as ChatInputCommandInteraction;
 }

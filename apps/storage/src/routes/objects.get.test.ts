@@ -33,7 +33,7 @@ describe('GET /:bucket/*', () => {
 		expect(res.headers['content-type']).toBe('image/png');
 		expect(res.headers['x-content-type-options']).toBe('nosniff');
 		expect(res.headers['content-disposition']).toBe('inline');
-		expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+		expect(res.headers['cache-control']).toBe('public, max-age=86400');
 		expect(res.rawPayload.length).toBe(PNG.length);
 	});
 

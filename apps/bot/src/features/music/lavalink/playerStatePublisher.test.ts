@@ -39,7 +39,7 @@ describe('statusFingerprint-driven publish throttling', () => {
 	});
 
 	it('publishes the first snapshot immediately and includes the core state', () => {
-		publishPlayerState(container as never, player() as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(1);
 		const [channel, payload] = store.publishRawPlayerState.mock.calls[0] as [string, string];
 		expect(channel).toBe('g1');
@@ -47,95 +47,95 @@ describe('statusFingerprint-driven publish throttling', () => {
 	});
 
 	it('skips an unchanged snapshot inside the 5s window', () => {
-		publishPlayerState(container as never, player() as never);
-		publishPlayerState(container as never, player() as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
+		publishPlayerState(container as never, player() as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(1);
 	});
 
 	it('republishes an unchanged snapshot after the 5s window', () => {
-		publishPlayerState(container as never, player() as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
 		vi.setSystemTime(NOW + 5_000);
-		publishPlayerState(container as never, player() as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(2);
 	});
 
 	it('republishes immediately when the fingerprint changes (track/playing/volume)', () => {
-		publishPlayerState(container as never, player() as never);
-		publishPlayerState(container as never, player({ playing: true }) as never);
-		publishPlayerState(container as never, player({ playing: true, volume: 80 }) as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
+		publishPlayerState(container as never, player({ playing: true }) as never, { source: 'test' });
+		publishPlayerState(container as never, player({ playing: true, volume: 80 }) as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(3);
 	});
 
 	it('treats a paused toggle as a fingerprint change even while playing stays true', () => {
-		publishPlayerState(container as never, player({ playing: true }) as never);
-		publishPlayerState(container as never, player({ playing: true, paused: true }) as never);
+		publishPlayerState(container as never, player({ playing: true }) as never, { source: 'test' });
+		publishPlayerState(container as never, player({ playing: true, paused: true }) as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(2);
 	});
 
 	it('ignores small position drift (under 1.5s) inside the window', () => {
-		publishPlayerState(container as never, player({ position: 0 }) as never);
-		publishPlayerState(container as never, player({ position: 1_000 }) as never);
+		publishPlayerState(container as never, player({ position: 0 }) as never, { source: 'test' });
+		publishPlayerState(container as never, player({ position: 1_000 }) as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(1);
 	});
 
 	it('publishes immediately on a seek (position jumps 1.5s+ from the expected one)', () => {
-		publishPlayerState(container as never, player({ playing: true, position: 10_000 }) as never);
+		publishPlayerState(container as never, player({ playing: true, position: 10_000 }) as never, { source: 'test' });
 		vi.setSystemTime(NOW + 1_000);
-		publishPlayerState(container as never, player({ playing: true, position: 60_000 }) as never);
+		publishPlayerState(container as never, player({ playing: true, position: 60_000 }) as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(2);
 		expect(JSON.parse(store.publishRawPlayerState.mock.calls[1]![1] as string).positionMs).toBe(60_000);
 	});
 
 	it('publishes immediately on a backward seek too', () => {
-		publishPlayerState(container as never, player({ playing: true, position: 60_000 }) as never);
+		publishPlayerState(container as never, player({ playing: true, position: 60_000 }) as never, { source: 'test' });
 		vi.setSystemTime(NOW + 1_000);
-		publishPlayerState(container as never, player({ playing: true, position: 5_000 }) as never);
+		publishPlayerState(container as never, player({ playing: true, position: 5_000 }) as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(2);
 	});
 
 	it('does not treat normal playback progress as a jump', () => {
-		publishPlayerState(container as never, player({ playing: true, position: 10_000 }) as never);
+		publishPlayerState(container as never, player({ playing: true, position: 10_000 }) as never, { source: 'test' });
 		vi.setSystemTime(NOW + 3_000);
-		publishPlayerState(container as never, player({ playing: true, position: 13_000 }) as never);
+		publishPlayerState(container as never, player({ playing: true, position: 13_000 }) as never, { source: 'test' });
 		vi.setSystemTime(NOW + 4_000);
-		publishPlayerState(container as never, player({ playing: true, position: 14_800 }) as never);
+		publishPlayerState(container as never, player({ playing: true, position: 14_800 }) as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(1);
 	});
 
 	it('expects no progress while paused', () => {
-		publishPlayerState(container as never, player({ playing: true, paused: true, position: 10_000 }) as never);
+		publishPlayerState(container as never, player({ playing: true, paused: true, position: 10_000 }) as never, { source: 'test' });
 		vi.setSystemTime(NOW + 3_000);
-		publishPlayerState(container as never, player({ playing: true, paused: true, position: 10_000 }) as never);
+		publishPlayerState(container as never, player({ playing: true, paused: true, position: 10_000 }) as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(1);
 		vi.setSystemTime(NOW + 4_000);
-		publishPlayerState(container as never, player({ playing: true, paused: true, position: 20_000 }) as never);
+		publishPlayerState(container as never, player({ playing: true, paused: true, position: 20_000 }) as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(2);
 	});
 
 	it('immediate option (track start) bypasses the 5s window for an unchanged snapshot', () => {
-		publishPlayerState(container as never, player() as never);
-		publishPlayerState(container as never, player() as never, { immediate: true });
+		publishPlayerState(container as never, player() as never, { source: 'test' });
+		publishPlayerState(container as never, player() as never, { immediate: true, source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(2);
 	});
 
 	it('a different track uri with the same title is a fingerprint change', () => {
 		const track = (uri: string) => ({ info: { title: '같은 제목', author: 'a', duration: 1, uri } });
-		publishPlayerState(container as never, player({ playing: true, queue: { current: track('u1'), tracks: [] } }) as never);
-		publishPlayerState(container as never, player({ playing: true, queue: { current: track('u2'), tracks: [] } }) as never);
+		publishPlayerState(container as never, player({ playing: true, queue: { current: track('u1'), tracks: [] } }) as never, { source: 'test' });
+		publishPlayerState(container as never, player({ playing: true, queue: { current: track('u2'), tracks: [] } }) as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(2);
 	});
 
 	it('publishes nothing while redis is not ready', () => {
 		store.ready = false;
-		publishPlayerState(container as never, player() as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
 		expect(store.publishRawPlayerState).not.toHaveBeenCalled();
 		store.ready = true;
 	});
 
 	it('clearPlayerStateTracker makes the next publish immediate', () => {
-		publishPlayerState(container as never, player() as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
 		clearPlayerStateTracker(container as never, 'g1');
-		publishPlayerState(container as never, player() as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(2);
 	});
 });
@@ -149,7 +149,7 @@ describe('publishPlayerEnded — 확정 종료 tombstone', () => {
 	});
 
 	it('bypasses the 5s throttle and publishes ended:true immediately', () => {
-		publishPlayerState(container as never, player() as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
 		publishPlayerEnded(container as never, player() as never);
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(2);
 		const [channel, payload] = store.publishRawPlayerState.mock.calls[1] as [string, string];
@@ -158,9 +158,9 @@ describe('publishPlayerEnded — 확정 종료 tombstone', () => {
 	});
 
 	it('clears the tracker so the next live snapshot publishes immediately', () => {
-		publishPlayerState(container as never, player() as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
 		publishPlayerEnded(container as never, player() as never);
-		publishPlayerState(container as never, player() as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
 		expect(store.publishRawPlayerState).toHaveBeenCalledTimes(3);
 	});
 
@@ -228,7 +228,7 @@ describe('서명된 메시지', () => {
 
 	it('서명 키가 있으면 검증 가능한 봉투로 감싸 발행해요', () => {
 		setConfigForTesting(makeTestConfig({ REDIS_AUTH_KEY: '', AUTH_KEY: 'test-signing-key' }));
-		publishPlayerState(container as never, player() as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
 		const [, payload] = store.publishRawPlayerState.mock.calls[0] as [string, string];
 		const body = unwrapRedisMessage('test-signing-key', payload);
 		expect(body).not.toBeNull();
@@ -238,9 +238,34 @@ describe('서명된 메시지', () => {
 
 	it('키가 없으면 구버전 평문으로 발행해요', () => {
 		setConfigForTesting(makeTestConfig({ REDIS_AUTH_KEY: '', AUTH_KEY: '' }));
-		publishPlayerState(container as never, player() as never);
+		publishPlayerState(container as never, player() as never, { source: 'test' });
 		const [, payload] = store.publishRawPlayerState.mock.calls[0] as [string, string];
 		expect(JSON.parse(payload)).toMatchObject({ guildId: 'g1' });
 		expect(payload).not.toContain('"sig"');
+	});
+});
+
+describe('publish guards', () => {
+	beforeEach(() => {
+		store.publishRawPlayerState.mockClear();
+		container.playerStatePublishTracker = new Map();
+	});
+
+	it('skips a player that lavalink-client is destroying', () => {
+		const destroying = player({ getData: (key: string) => key === 'internal_destroystatus' });
+		publishPlayerState(container as never, destroying as never, { source: 'test' });
+		expect(store.publishRawPlayerState).not.toHaveBeenCalled();
+	});
+
+	it('clamps the position to the track length', () => {
+		const current = { info: { title: 't', author: 'a', duration: 83_000, isStream: false } };
+		const payload = buildPlayerStatePayload(container as never, player({ position: 217_000, queue: { current, tracks: [] } }) as never);
+		expect(payload.positionMs).toBe(83_000);
+	});
+
+	it('does not clamp streams', () => {
+		const current = { info: { title: 't', author: 'a', duration: 0, isStream: true } };
+		const payload = buildPlayerStatePayload(container as never, player({ position: 217_000, queue: { current, tracks: [] } }) as never);
+		expect(payload.positionMs).toBe(217_000);
 	});
 });

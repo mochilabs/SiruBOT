@@ -187,7 +187,7 @@ const sendMessageStepSchemaV1 = z.object({
 });
 export const customCommandStepSchemaV1 = z.discriminatedUnion('type', [sendMessageStepSchemaV1, delayStepSchema]);
 
-type StepLike = { type: string; seconds?: number; text?: string; design?: unknown; then?: StepLike[]; else?: StepLike[] };
+type StepLike = { type: string; seconds?: number; text?: string; design?: unknown; roleId?: string; then?: StepLike[]; else?: StepLike[] };
 
 function walkSteps(steps: StepLike[], visit: (step: StepLike) => void): void {
 	for (const step of steps) {
@@ -197,6 +197,14 @@ function walkSteps(steps: StepLike[], visit: (step: StepLike) => void): void {
 			walkSteps(step.else ?? [], visit);
 		}
 	}
+}
+
+export function customCommandRoleIds(spec: { steps?: StepLike[] }): string[] {
+	const ids = new Set<string>();
+	walkSteps(spec.steps ?? [], (step) => {
+		if ((step.type === 'add_role' || step.type === 'remove_role') && step.roleId) ids.add(step.roleId);
+	});
+	return [...ids];
 }
 
 function totalDelaySeconds(steps: StepLike[]): number {

@@ -43,4 +43,9 @@ describe('resolveRedisSigningKey', () => {
 		expect(resolveRedisSigningKey({ REDIS_AUTH_KEY: '  ', AUTH_KEY: 'auth-key' })).toBe('auth-key');
 		expect(resolveRedisSigningKey({})).toBe('');
 	});
+
+	it('프로덕션에서 키가 없으면 시작을 거부해요', () => {
+		expect(() => resolveRedisSigningKey({ NODE_ENV: 'production' })).toThrow();
+		expect(resolveRedisSigningKey({ NODE_ENV: 'production', AUTH_KEY: 'auth-key' })).toBe('auth-key');
+	});
 });

@@ -7,6 +7,7 @@ import {
 	type CustomCommandStep
 } from '@sirubot/utils';
 import { sleep } from '@sirubot/utils/time';
+import { dangerousRolePermission } from '../../../lib/roleAssignability.ts';
 
 export interface CustomCommandSendPayload {
 	content?: string;
@@ -30,6 +31,7 @@ interface CustomCommandRoleInfo {
 	id: string;
 	position: number;
 	managed: boolean;
+	permissions: bigint;
 }
 
 export interface CustomCommandGuildContext {
@@ -96,6 +98,8 @@ function checkRoleAction(roleId: string, ctx: CustomCommandContext): string | nu
 	const role = ctx.guild.getRole(roleId);
 	if (!role) return '그 역할을 서버에서 찾지 못했어요';
 	if (role.managed) return '봇 전용 역할은 변경할 수 없어요';
+	const dangerous = dangerousRolePermission(role.permissions);
+	if (dangerous) return `'${dangerous}' 같은 위험 권한이 있는 역할은 변경할 수 없어요`;
 	if (!ctx.guild.botCanManageRoles) return '봇에 역할 관리 권한이 없어요';
 	if (role.position >= ctx.guild.botTopRolePosition) return '봇의 역할보다 높은 역할은 변경할 수 없어요';
 	return null;

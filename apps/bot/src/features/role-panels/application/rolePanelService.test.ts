@@ -26,7 +26,7 @@ function role(id: string, over: Partial<{ position: number; managed: boolean; pe
 		name: `role-${id}`,
 		position: over.position ?? 1,
 		managed: over.managed ?? false,
-		permissions: { has: (flag: bigint) => (permissions & flag) === flag }
+		permissions: { bitfield: permissions, has: (flag: bigint) => (permissions & flag) === flag }
 	};
 }
 

@@ -98,6 +98,7 @@ export function createRequestReplyHub<TContract extends HubContract, TMeta, TRes
 			if (!client) {
 				return config.unavailableResult();
 			}
+			if (pending.has(requestId)) return pending.register(requestId, timeoutMs);
 			// Set meta before register so onTimeout can clean up even on immediate capacity failure.
 			pendingMeta.set(requestId, meta);
 			const promise = pending.register(requestId, timeoutMs);

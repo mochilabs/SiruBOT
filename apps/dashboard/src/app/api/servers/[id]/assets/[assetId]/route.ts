@@ -55,8 +55,16 @@ export const DELETE = createGuildApiHandler({
 				return NextResponse.json({ error: "찾을 수 없는 이미지예요." }, { status: 404 });
 			}
 
-			const commands = await db.customCommand.findMany({ where: { guildId }, select: { name: true, spec: true } });
-			const referencedBy = commands.filter((command) => JSON.stringify(command.spec).includes(asset.url)).map((command) => command.name);
+			const [commands, panels, subscriptionCount] = await Promise.all([
+				db.customCommand.findMany({ where: { guildId }, select: { name: true, spec: true } }),
+				db.rolePanel.findMany({ where: { guildId, imageUrl: asset.url }, select: { name: true } }),
+				db.socialSubscription.count({ where: { guildId, webhookAvatarUrl: asset.url } }),
+			]);
+			const referencedBy = [
+				...commands.filter((command) => JSON.stringify(command.spec).includes(asset.url)).map((command) => command.name),
+				...panels.map((panel) => `역할 패널: ${panel.name}`),
+				...(subscriptionCount > 0 ? [`알림 구독 ${subscriptionCount}개의 웹후크 프로필`] : []),
+			];
 
 			try {
 				await deleteAssetObject(asset.bucket, asset.key);

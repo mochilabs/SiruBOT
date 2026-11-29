@@ -616,7 +616,7 @@ describe('handleTrackStart (시작 확정과 mixer wiring)', () => {
 		expect(player.transitionState.lastStartedEncoded).toBe('a-enc');
 		expect(player.consecutiveErrors).toBe(0);
 		expect(reportPlaybackEvent).toHaveBeenCalledWith('g-1', 'track_start', started);
-		expect(publishPlayerState).toHaveBeenCalledWith(expect.anything(), player, { immediate: true });
+		expect(publishPlayerState).toHaveBeenCalledWith(expect.anything(), player, { immediate: true, source: 'trackStart' });
 		expect(mixer.ensureMixerFilter).toHaveBeenCalledWith(player);
 		expect(mixer.preloadUpcoming).toHaveBeenCalledWith(player);
 		expect(queueRelatedUpfront).not.toHaveBeenCalled();
@@ -778,6 +778,8 @@ describe('handleQueueEnd', () => {
 
 		expect(notifier.deleteController).toHaveBeenCalledWith(player);
 		expect(channelSend).not.toHaveBeenCalled();
+		expect(publishPlayerState).not.toHaveBeenCalled();
+		expect(publishPlayerEnded).toHaveBeenCalledWith(expect.anything(), player);
 	});
 
 	it('서버 예열 슬롯이 남아 있으면 종료를 미루고 watchdog만 암한다', async () => {

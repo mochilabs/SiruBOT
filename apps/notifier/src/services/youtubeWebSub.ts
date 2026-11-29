@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { socialEventSchema, type SocialEvent } from '@sirubot/utils';
+import { safeFetch } from '@sirubot/utils/safeFetch';
 import { getLogger } from '../utils/logger.ts';
 
 const logger = getLogger('youtubeWebSub');
@@ -77,14 +78,27 @@ export interface ResolvedYouTubeChannel {
 	channelName: string | null;
 }
 
-export async function resolveYouTubeChannel(input: string, fetchFn: YouTubeFetchFn = fetch): Promise<ResolvedYouTubeChannel> {
+const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com']);
+
+function youTubePageUrl(raw: string): string {
+	let url: URL;
+	try {
+		url = new URL(raw);
+	} catch {
+		throw new Error('유튜브 채널 주소가 올바르지 않아요.');
+	}
+	if (!YOUTUBE_HOSTS.has(url.hostname.toLowerCase())) throw new Error('youtube.com 채널 주소만 쓸 수 있어요.');
+	return `https://www.youtube.com${url.pathname}`;
+}
+
+export async function resolveYouTubeChannel(input: string, fetchFn: YouTubeFetchFn = safeFetch): Promise<ResolvedYouTubeChannel> {
 	const trimmed = input.trim();
 	const direct = trimmed.match(/(UC[\w-]{22})/);
 	if (direct) return { channelId: direct[1], channelName: null };
 
 	let pageUrl: string;
 	if (trimmed.startsWith('@')) pageUrl = `https://www.youtube.com/${trimmed}`;
-	else if (/^https?:\/\//.test(trimmed)) pageUrl = trimmed;
+	else if (/^https?:\/\//.test(trimmed)) pageUrl = youTubePageUrl(trimmed);
 	else pageUrl = `https://www.youtube.com/@${encodeURIComponent(trimmed)}`;
 
 	const response = await fetchFn(pageUrl, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(CHANNEL_PAGE_TIMEOUT_MS) });

@@ -6,6 +6,9 @@ import { db } from "@/lib/db";
 import { READ_RATE, UPLOAD_RATE } from "@/lib/rate-limit";
 import { deleteAssetObject, putAssetObject, type PutAssetResult } from "@/lib/storage";
 
+const MAX_ASSETS_PER_GUILD = 200;
+const MAX_ASSET_BYTES_PER_GUILD = 500 * 1024 * 1024;
+
 interface AssetSummary {
 	id: string;
 	name: string;
@@ -71,6 +74,14 @@ export const POST = createGuildApiHandler({
 		}
 		if (!ASSET_ALLOWED_MIME_TYPES.has(file.type)) {
 			return NextResponse.json({ error: "PNG, JPEG, WebP, GIF 이미지만 지원해요." }, { status: 400 });
+		}
+
+		const usage = await db.guildAsset.aggregate({ where: { guildId }, _count: true, _sum: { sizeBytes: true } });
+		if (usage._count >= MAX_ASSETS_PER_GUILD || (usage._sum.sizeBytes ?? 0) + file.size > MAX_ASSET_BYTES_PER_GUILD) {
+			return NextResponse.json(
+				{ error: `서버당 이미지는 최대 ${MAX_ASSETS_PER_GUILD}개, ${MAX_ASSET_BYTES_PER_GUILD / 1024 / 1024}MB까지 올릴 수 있어요. 안 쓰는 이미지를 지워 주세요.` },
+				{ status: 400 },
+			);
 		}
 
 		const bytes = new Uint8Array(await file.arrayBuffer());

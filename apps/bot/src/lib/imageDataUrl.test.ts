@@ -29,15 +29,15 @@ describe('fetchImageAsDataUrl', () => {
 
 	it('falls back to the attachment type when the header is unusable', async () => {
 		fetchMock.mockResolvedValueOnce(image('application/octet-stream'));
-		expect(await fetchImageAsDataUrl('u', 'image/jpeg')).toMatch(/^data:image\/jpeg;base64,/);
+		expect(await fetchImageAsDataUrl('https://cdn/u', 'image/jpeg')).toMatch(/^data:image\/jpeg;base64,/);
 	});
 
 	it('throws on unsupported types, oversized images and failed downloads', async () => {
 		fetchMock.mockResolvedValueOnce(image('image/gif'));
-		await expect(fetchImageAsDataUrl('u', 'image/gif')).rejects.toThrow('unsupported image type');
+		await expect(fetchImageAsDataUrl('https://cdn/u', 'image/gif')).rejects.toThrow('unsupported image type');
 		fetchMock.mockResolvedValueOnce(image('image/png', Buffer.alloc(MAX_IMAGE_BYTES + 1)));
-		await expect(fetchImageAsDataUrl('u')).rejects.toThrow('too large');
+		await expect(fetchImageAsDataUrl('https://cdn/u')).rejects.toThrow('too large');
 		fetchMock.mockResolvedValueOnce(image(null, bytes, 404));
-		await expect(fetchImageAsDataUrl('u')).rejects.toThrow('HTTP 404');
+		await expect(fetchImageAsDataUrl('https://cdn/u')).rejects.toThrow('HTTP 404');
 	});
 });

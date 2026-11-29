@@ -9,5 +9,5 @@ export function parseEnv<S extends z.ZodType>(schema: S, env: NodeJS.ProcessEnv 
 }
 
 export function authKeyChain(primary: string | undefined, shared: string | undefined): string | undefined {
-	return primary ?? shared;
+	return primary?.trim() || shared?.trim() || undefined;
 }

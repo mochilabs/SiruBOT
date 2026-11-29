@@ -4,7 +4,10 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 export function resolveRedisSigningKey(env: Record<string, string | undefined>): string {
 	const redisKey = (env.REDIS_AUTH_KEY ?? '').trim();
 	if (redisKey) return redisKey;
-	return (env.AUTH_KEY ?? '').trim();
+	const sharedKey = (env.AUTH_KEY ?? '').trim();
+	// Unsigned messages would let anyone with Redis access drive the bot, so production refuses to run without a key.
+	if (!sharedKey && env.NODE_ENV === 'production') throw new Error('REDIS_AUTH_KEY or AUTH_KEY must be set in production');
+	return sharedKey;
 }
 
 export function wrapRedisMessage(signingKey: string, payload: unknown): string {

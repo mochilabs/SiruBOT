@@ -75,16 +75,21 @@ export async function registerObjectRoutes(fastify: FastifyInstance, options: Ob
 		done(null, body);
 	});
 
-	fastify.put<{ Params: ObjectParams }>('/:bucket/*', { preHandler: guard, bodyLimit: ASSET_MAX_BYTES }, async (request, reply) => {
-		const { bucket } = request.params;
-		const key = request.params['*'];
-		const body: unknown = request.body;
-		if (body === undefined || (Buffer.isBuffer(body) && body.length === 0)) return reply.code(400).send({ error: '빈 파일은 올릴 수 없어요.' });
-		if (!Buffer.isBuffer(body)) return reply.code(400).send({ error: '파일 본문이 필요해요.' });
+	fastify.put<{ Params: ObjectParams }>(
+		'/:bucket/*',
+		{ preHandler: guard, bodyLimit: Math.max(ASSET_MAX_BYTES, TRANSCRIPT_MAX_BYTES) },
+		async (request, reply) => {
+			const { bucket } = request.params;
+			const key = request.params['*'];
+			const body: unknown = request.body;
+			if (body === undefined || (Buffer.isBuffer(body) && body.length === 0))
+				return reply.code(400).send({ error: '빈 파일은 올릴 수 없어요.' });
+			if (!Buffer.isBuffer(body)) return reply.code(400).send({ error: '파일 본문이 필요해요.' });
 
-		const upload: UploadContext = { store, reply, bucket, key, bytes: new Uint8Array(body) };
-		return bucket === TICKET_TRANSCRIPT_BUCKET ? uploadTranscript(upload) : uploadImage(upload, publicUrl);
-	});
+			const upload: UploadContext = { store, reply, bucket, key, bytes: new Uint8Array(body) };
+			return bucket === TICKET_TRANSCRIPT_BUCKET ? uploadTranscript(upload) : uploadImage(upload, publicUrl);
+		}
+	);
 
 	fastify.get<{ Params: ObjectParams }>('/:bucket/*', async (request, reply) => {
 		const { bucket } = request.params;
@@ -97,7 +102,7 @@ export async function registerObjectRoutes(fastify: FastifyInstance, options: Ob
 			.header('content-type', get.value.contentType)
 			.header('x-content-type-options', 'nosniff')
 			.header('content-disposition', 'inline')
-			.header('cache-control', 'public, max-age=31536000, immutable')
+			.header('cache-control', 'public, max-age=86400')
 			.send(Buffer.from(get.value.bytes));
 	});
 

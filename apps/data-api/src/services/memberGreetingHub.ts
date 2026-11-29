@@ -8,6 +8,7 @@ import { resolveRedisSigningKey, unwrapRedisMessage } from '@sirubot/utils/redis
 
 import { getLogger } from '../utils/logger.ts';
 import { HubSubscriber } from '../utils/hubSubscriber.ts';
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 
 const logger = getLogger('memberGreetingHub');
 
@@ -35,7 +36,7 @@ function parsePayload(message: string): GreetingTestResult | null {
 	}
 }
 
-const results = new Map<string, Entry>();
+const results = new BoundedMap<string, Entry>(MAX_ENTRIES);
 
 export function handleMemberGreetingStateMessage(message: string, channel: string): void {
 	if (!channel.startsWith(MEMBER_GREETING_STATE_CHANNEL_PREFIX)) return;
@@ -51,11 +52,6 @@ export function handleMemberGreetingStateMessage(message: string, channel: strin
 
 	const payload = parsePayload(body);
 	if (!payload) return;
-
-	if (results.size >= MAX_ENTRIES && !results.has(guildId)) {
-		const oldest = [...results.entries()].sort((a, b) => a[1].receivedAt - b[1].receivedAt)[0];
-		if (oldest) results.delete(oldest[0]);
-	}
 
 	results.set(guildId, { result: payload, receivedAt: Date.now() });
 }

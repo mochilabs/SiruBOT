@@ -9,9 +9,8 @@ function encryptionSecrets(): string[] {
 	);
 }
 
-/** NOTIFIER_AUTH_KEY는 복호 보조용이며 저장 키로는 쓰지 않아요. */
 function primaryStorageKey(): Buffer | null {
-	return deriveKeyFromSecret(process.env.DATA_ENCRYPTION_KEY?.trim() || process.env.AUTH_KEY?.trim());
+	return deriveKeyFromSecret(encryptionSecrets()[0]);
 }
 
 export function sealWebhookToken(token: string): string {
