@@ -272,7 +272,7 @@ export default function ServerStatsTab({ guildId }: { guildId: string }) {
   const [range, setRange] = useState<RangeKey>("7");
 
   return (
-    <Card padding="lg" className="gap-6 overflow-visible">
+    <Card padding="lg" className="gap-6 overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
       <PanelHeader
         icon={<BarChart3 className="h-5 w-5" />}
         title="통계"
