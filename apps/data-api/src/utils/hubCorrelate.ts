@@ -32,7 +32,8 @@ export function correlateHubResponse<TResponse extends { requestId: string }, TM
 	}
 	const result = schema.safeParse(parsed);
 	if (!result.success) {
-		logger.debug(`Malformed ${hub} response: ${result.error.issues[0]?.message ?? 'invalid shape'}`);
+		// warn, not debug: a dropped reply otherwise surfaces only as a bot_timeout with nothing in the logs.
+		logger.warn(`Malformed ${hub} response: ${result.error.issues[0]?.message ?? 'invalid shape'}`);
 		return 'malformed';
 	}
 	const response = result.data;

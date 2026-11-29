@@ -107,6 +107,12 @@ describe('createRequestReplyHub', () => {
 		expect(hub.status().pending).toBe(0);
 	});
 
+	it('warns when a reply fails the response schema so the resulting timeout is traceable', () => {
+		const hub = makeHub();
+		expect(hub.correlate(JSON.stringify({ requestId: REQUEST_ID }))).toBe('malformed');
+		expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Malformed test response'));
+	});
+
 	it('ignores a response with an invalid signature received on the subscribed channel', async () => {
 		vi.stubEnv('AUTH_KEY', 'shared-key');
 		vi.useFakeTimers();
