@@ -77,12 +77,12 @@ describe('audio custom id round trips', () => {
 	afterEach(() => setConfigForTesting(null));
 
 	it('filter view ids are claimed by exactly the matching handler', () => {
-		const rendered = ids(filterView({ activeFilters: ['bass'] }).toJSON());
-		expect(rendered.map((id) => filterId.decode(id)?.action)).toEqual(['select', 'reset']);
+		const rendered = ids(filterView({ state: { toggles: ['8d'], eq: new Array(10).fill(0), eqPreset: null } }).toJSON());
+		expect(rendered.map((id) => filterId.decode(id)?.action)).toEqual(['select', 'eq', 'reset']);
 		const button = new FilterButtonHandler(ctx, ctx);
 		const select = new FilterSelectMenuHandler(ctx, ctx);
-		expect(rendered.map((id) => claims(button as never, id))).toEqual([false, true]);
-		expect(rendered.map((id) => claims(select as never, id))).toEqual([true, false]);
+		expect(rendered.map((id) => claims(button as never, id))).toEqual([false, false, true]);
+		expect(rendered.map((id) => claims(select as never, id))).toEqual([true, true, false]);
 		expect(claims(button as never, 'filter:reset')).toBe(false);
 	});
 

@@ -3,6 +3,7 @@ import { InvalidLavalinkRestRequest, LavalinkNode, LavalinkPlayer, type Track } 
 import type { ILogObj, Logger } from 'tslog';
 import { NodeSessionStore } from '../redisStore.ts';
 import type { CustomPlayer } from '../player/customPlayer.ts';
+import { restoreFilterState } from '../player/audioFilters.ts';
 import type { LavalinkDeps } from '../deps.ts';
 import type { CachedPlayerSaver } from '../player/playerSaver.ts';
 import { getTargetNextTrack, getTrackUid } from '../queue/queueWrapper.ts';
@@ -307,7 +308,7 @@ export class SessionRestoreEngine {
 		createdPlayer.relatedTrackHistory.restore(saved.relatedTrackHistory);
 		await this.restoreControllerRef(createdPlayer, saved.textChannelId, saved.messageId, `guild ${guildId}`);
 		await createdPlayer.connect();
-		if (options.restoreFilters) createdPlayer.filterManager.data = saved.filters;
+		if (options.restoreFilters) restoreSavedFilters(createdPlayer, saved);
 		const sync = createdPlayer.queue.utils.sync(true, false);
 		await (options.silentSync ? sync.catch(this.logger.error.bind(this)) : sync);
 
@@ -526,6 +527,8 @@ export class SessionRestoreEngine {
 				...saved.filters
 			};
 		}
+		if (saved.equalizer?.length) createdPlayer.filterManager.equalizerBands = saved.equalizer;
+		createdPlayer.filterState = restoreFilterState(createdPlayer.filterManager, saved.filterState);
 
 		await this.deps.mixerService.enableMixerFilter(createdPlayer).catch(() => null);
 		await this.deps.mixerService.pushCrossfadeConfig(createdPlayer).catch(() => null);
@@ -551,4 +554,10 @@ export class SessionRestoreEngine {
 		for (const timer of this.restoreTimers) clearTimeout(timer);
 		this.restoreTimers.clear();
 	}
+}
+
+function restoreSavedFilters(player: CustomPlayer, saved: SavedPlayer): void {
+	player.filterManager.data = saved.filters;
+	player.filterManager.equalizerBands = saved.equalizer ?? [];
+	player.filterState = restoreFilterState(player.filterManager, saved.filterState);
 }

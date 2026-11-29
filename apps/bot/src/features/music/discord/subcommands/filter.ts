@@ -1,14 +1,14 @@
 import { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
+import { BUILTIN_EQ_PRESETS, FILTER_TOGGLES, isFilterToggle } from '@sirubot/utils/audioFilters';
 import { ChatInputCommandInteraction, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
-import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
-import { applyFilterPreset, dropLoserFilters, resetAllFilters } from '../utils/filterPresets.ts';
+import { actorFromMember } from '../../application/actor.ts';
 import * as view from '../views/filter.ts';
 
 export const name = 'filter';
 export const ko = '필터';
-export const description = '필터를 적용하거나 해제해요. 프리셋을 비우면 선택 화면을 열어요.';
-export const descriptionEn = 'Apply or clear an audio filter preset.';
+export const description = '효과나 이퀄라이저를 적용하거나 해제해요. 비워 두면 선택 화면을 열어요.';
+export const descriptionEn = 'Apply or clear an audio effect or equalizer preset.';
 export const preconditions = ['TextChannelAllowed', 'NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
 
 export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {
@@ -21,65 +21,45 @@ export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcomman
 			option
 				.setName('preset')
 				.setNameLocalizations({ ko: '프리셋' })
-				.setDescription('Select a filter preset to toggle.')
-				.setDescriptionLocalizations({ ko: '적용할 필터 프리셋을 선택해요.' })
+				.setDescription('Select an effect to toggle.')
+				.setDescriptionLocalizations({ ko: '켜거나 끌 효과를 선택해요.' })
 				.addChoices(
-					...view.FILTER_PRESETS.map((preset) => ({
-						name: `${view.filterPresetEmoji(preset)} ${preset.label}`,
-						name_localizations: { ko: `${view.filterPresetEmoji(preset)} ${preset.label}` },
-						value: preset.name
-					})),
+					...FILTER_TOGGLES.map((toggle) => {
+						const label = `${view.filterToggleEmoji(toggle.name)} ${toggle.label}`;
+						return { name: label, name_localizations: { ko: label }, value: toggle.name };
+					}),
 					{ name: `${emoji('repeat')} 초기화`, name_localizations: { ko: `${emoji('repeat')} 초기화` }, value: 'reset' }
+				)
+		)
+		.addStringOption((option) =>
+			option
+				.setName('equalizer')
+				.setNameLocalizations({ ko: '이퀄라이저' })
+				.setDescription('Select an equalizer preset.')
+				.setDescriptionLocalizations({ ko: '적용할 이퀄라이저 프리셋을 선택해요.' })
+				.addChoices(
+					...BUILTIN_EQ_PRESETS.map((preset) => ({ name: preset.label, name_localizations: { ko: preset.label }, value: preset.id }))
 				)
 		);
 }
 
 export async function run(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
-	const player = container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined;
-	if (!player) return;
-
+	const filters = container.filters;
 	const preset = interaction.options.getString('preset');
+	const equalizer = interaction.options.getString('equalizer');
 
-	if (!preset) {
-		const activeFilters = player.activeFilters;
-		await interaction.reply({
-			components: [view.filterView({ activeFilters })],
-			flags: [MessageFlags.IsComponentsV2]
-		});
+	if (!preset && !equalizer) {
+		const state = filters.getState(interaction.guildId);
+		if (!state) return;
+		await interaction.reply({ components: [view.filterView({ state })], flags: [MessageFlags.IsComponentsV2] });
 		return;
 	}
 
-	if (preset === 'reset') {
-		await resetAllFilters(player);
-		player.activeFilters = [];
-		await interaction.reply({
-			components: [view.filterApplied({ filters: [] })],
-			flags: [MessageFlags.IsComponentsV2]
-		});
-		return;
-	}
+	const actor = actorFromMember(interaction.member);
+	let state = preset === 'reset' ? await filters.reset(actor) : null;
+	if (preset && isFilterToggle(preset)) state = (await filters.toggle(actor, preset)).state;
+	if (equalizer) state = await filters.applyBuiltinEqPreset(actor, equalizer);
+	if (!state) return;
 
-	const activeFilters = player.activeFilters;
-	const isActive = activeFilters.includes(preset);
-
-	if (isActive) {
-		const newFilters = activeFilters.filter((f) => f !== preset);
-		await resetAllFilters(player);
-
-		await Promise.all(newFilters.map((filter) => applyFilterPreset(player, filter)));
-
-		player.activeFilters = newFilters;
-		await interaction.reply({
-			components: [view.filterApplied({ filters: newFilters })],
-			flags: [MessageFlags.IsComponentsV2]
-		});
-	} else {
-		await applyFilterPreset(player, preset);
-		const newFilters = dropLoserFilters([...activeFilters, preset]);
-		player.activeFilters = newFilters;
-		await interaction.reply({
-			components: [view.filterApplied({ filters: newFilters })],
-			flags: [MessageFlags.IsComponentsV2]
-		});
-	}
+	await interaction.reply({ components: [view.filterApplied({ state })], flags: [MessageFlags.IsComponentsV2] });
 }

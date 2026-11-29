@@ -1,51 +1,59 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../../../lib/appError.ts';
 import type { AiToolContext } from './types.ts';
-import {
-	applyFilterPreset,
-	dropLoserFilters,
-	FILTER_PRESET_NAMES,
-	isFilterPreset,
-	resetAllFilters
-} from '../../../music/discord/utils/filterPresets.ts';
 import { parseTimeToMs } from '../../../music/discord/utils/timeParse.ts';
 import { nowPlayingTrack } from '../../../music/lavalink/player/nowPlaying.ts';
 import { isSameTrack } from '../../../music/lavalink/handlers/playbackWatchdog.ts';
 
-const { getPlayer, checkDJOrAlone, reapplyMixerFilter, enqueueTrack, skip, getOrCreatePlayer, connectPlayer, ensurePlayback, search, music, actor } =
-	vi.hoisted(() => ({
-		music: {
-			skipNow: vi.fn(),
-			previous: vi.fn(),
-			seek: vi.fn(),
-			pause: vi.fn(),
-			resume: vi.fn(),
-			setVolume: vi.fn(),
-			setRepeat: vi.fn(),
-			stop: vi.fn()
-		},
-		actor: {
-			guildId: 'g1',
-			userId: 'u1',
-			voiceChannelId: 'v1',
-			isAdministrator: false,
-			canManageGuild: false,
-			roleIds: new Set<string>(),
-			humansInVoiceChannel: 1
-		},
-		getPlayer: vi.fn(),
-		checkDJOrAlone: vi.fn(),
-		reapplyMixerFilter: vi.fn(),
-		enqueueTrack: vi.fn(),
-		skip: vi.fn(),
-		getOrCreatePlayer: vi.fn(),
-		connectPlayer: vi.fn(),
-		ensurePlayback: vi.fn(),
-		search: vi.fn()
-	}));
-
-// 필터 프리셋(features/music/discord/utils/filterPresets.ts)은 container.mixerService를 직접 읽어요
-vi.mock('@sapphire/framework', () => ({ container: { mixerService: { reapplyMixerFilter } } }));
+const {
+	getPlayer,
+	checkDJOrAlone,
+	reapplyMixerFilter,
+	filters,
+	enqueueTrack,
+	skip,
+	getOrCreatePlayer,
+	connectPlayer,
+	ensurePlayback,
+	search,
+	music,
+	actor
+} = vi.hoisted(() => ({
+	music: {
+		skipNow: vi.fn(),
+		previous: vi.fn(),
+		seek: vi.fn(),
+		pause: vi.fn(),
+		resume: vi.fn(),
+		setVolume: vi.fn(),
+		setRepeat: vi.fn(),
+		stop: vi.fn()
+	},
+	actor: {
+		guildId: 'g1',
+		userId: 'u1',
+		voiceChannelId: 'v1',
+		isAdministrator: false,
+		canManageGuild: false,
+		roleIds: new Set<string>(),
+		humansInVoiceChannel: 1
+	},
+	getPlayer: vi.fn(),
+	checkDJOrAlone: vi.fn(),
+	reapplyMixerFilter: vi.fn(),
+	filters: {
+		getState: vi.fn(),
+		toggle: vi.fn(),
+		reset: vi.fn(),
+		applyBuiltinEqPreset: vi.fn()
+	},
+	enqueueTrack: vi.fn(),
+	skip: vi.fn(),
+	getOrCreatePlayer: vi.fn(),
+	connectPlayer: vi.fn(),
+	ensurePlayback: vi.fn(),
+	search: vi.fn()
+}));
 
 const musicPlay = createMusicPlay({
 	access: { getBotVoiceChannelId: () => null, getDjRoleId: async () => null },
@@ -69,12 +77,7 @@ const musicPort = {
 	getUserQueuedTracks: vi.fn(),
 	removeStaleRelatedTracks: vi.fn(),
 	queueRelatedUpfront: vi.fn(),
-	parseTimeToMs,
-	filterPresetNames: FILTER_PRESET_NAMES,
-	isFilterPreset,
-	applyFilterPreset,
-	dropLoserFilters,
-	resetAllFilters
+	parseTimeToMs
 } as never;
 
 const deps = {
@@ -85,6 +88,7 @@ const deps = {
 	mixerService: { reapplyMixerFilter, skip } as never,
 	playlistService: {} as never,
 	getMusic: () => music as never,
+	getFilters: () => filters as never,
 	getMusicPlay: () => musicPlay as never,
 	getAudio: () => ({ getPlayer }) as never
 };
@@ -121,85 +125,46 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe('music_filter ai tool (프리셋 적용 계약)', () => {
+describe('music_filter ai tool (필터 서비스 위임 계약)', () => {
 	const filterTool = tool('music_filter');
-
-	function makePlayer(overrides: Record<string, unknown> = {}) {
-		return {
-			guildId: 'g1',
-			activeFilters: [] as string[],
-			filterManager: {
-				resetFilters: vi.fn(async () => undefined),
-				clearEQ: vi.fn(async () => undefined),
-				setEQ: vi.fn(async () => undefined),
-				toggleNightcore: vi.fn(async () => undefined),
-				toggleVaporwave: vi.fn(async () => undefined),
-				toggleRotation: vi.fn(async () => undefined),
-				toggleKaraoke: vi.fn(async () => undefined)
-			},
-			...overrides
-		} as Record<string, any>;
-	}
-
-	it('프리셋을 켜면 전체 초기화 후 해당 필터만 적용한다 (EQ 게인 계약 포함)', async () => {
-		const player = makePlayer();
-		getPlayer.mockReturnValue(player);
-
-		const result = JSON.parse(await filterTool.execute({ preset: 'bassboost' }, ctx));
-
-		expect(player.filterManager.resetFilters).toHaveBeenCalled();
-		expect(player.filterManager.clearEQ).toHaveBeenCalled();
-		expect(reapplyMixerFilter).toHaveBeenCalledWith(player);
-		expect(player.filterManager.setEQ).toHaveBeenCalledWith([
-			{ band: 0, gain: 0.6 },
-			{ band: 1, gain: 0.7 },
-			{ band: 2, gain: 0.8 },
-			{ band: 3, gain: 0.55 },
-			{ band: 4, gain: 0.25 }
-		]);
-		expect(result).toEqual({ status: 'ok', preset: 'bassboost', enabled: true, active_filters: ['bassboost'] });
+	const stateWith = (toggles: string[], eqPresetId: string | null = null) => ({
+		toggles,
+		eq: new Array(10).fill(0),
+		eqPreset: eqPresetId ? { kind: 'builtin', id: eqPresetId, name: eqPresetId, modified: false } : null
 	});
 
-	it('켜진 프리셋을 다시 보내면 끄고 남은 필터만 다시 적용한다', async () => {
-		const player = makePlayer({ activeFilters: ['nightcore'] });
-		getPlayer.mockReturnValue(player);
+	it('효과를 토글하고 서비스가 돌려준 상태를 알려준다', async () => {
+		filters.toggle.mockResolvedValue({ state: stateWith(['nightcore']), enabled: true });
+		filters.getState.mockReturnValue(stateWith(['nightcore']));
 
 		const result = JSON.parse(await filterTool.execute({ preset: 'nightcore' }, ctx));
 
-		expect(player.filterManager.toggleNightcore).not.toHaveBeenCalled();
-		expect(result).toEqual({ status: 'ok', preset: 'nightcore', enabled: false, active_filters: [] });
+		expect(filters.toggle).toHaveBeenCalledWith(actor, 'nightcore');
+		expect(result).toEqual({ status: 'ok', preset: 'nightcore', enabled: true, active_filters: ['nightcore'], eq_preset: null });
 	});
 
-	it('nightcore와 vaporwave는 함께 남지 않는다 — 뒤에 온 쪽만 활성 목록에 남는다', async () => {
-		const player = makePlayer({ activeFilters: ['nightcore'] });
-		getPlayer.mockReturnValue(player);
+	it('이퀄라이저 프리셋을 적용한다', async () => {
+		filters.getState.mockReturnValue(stateWith([], 'bass'));
 
-		const result = JSON.parse(await filterTool.execute({ preset: 'vaporwave' }, ctx));
+		const result = JSON.parse(await filterTool.execute({ eq_preset: 'bass' }, ctx));
 
-		// 초기화 후 둘 다 다시 적용되지만 timescale은 덮어써져 vaporwave가 살아남는다
-		expect(player.filterManager.toggleNightcore).toHaveBeenCalled();
-		expect(player.filterManager.toggleVaporwave).toHaveBeenCalled();
-		expect(result.active_filters).toEqual(['vaporwave']);
-		expect(player.activeFilters).toEqual(['vaporwave']);
+		expect(filters.applyBuiltinEqPreset).toHaveBeenCalledWith(actor, 'bass');
+		expect(filters.toggle).not.toHaveBeenCalled();
+		expect(result).toEqual({ status: 'ok', active_filters: [], eq_preset: 'bass' });
 	});
 
-	it('reset은 모든 필터를 비운다', async () => {
-		const player = makePlayer({ activeFilters: ['8d'] });
-		getPlayer.mockReturnValue(player);
-
+	it('reset은 효과와 이퀄라이저를 모두 비운다', async () => {
 		const result = JSON.parse(await filterTool.execute({ preset: 'reset' }, ctx));
 
-		expect(player.filterManager.resetFilters).toHaveBeenCalled();
-		expect(result).toEqual({ status: 'ok', active_filters: [] });
-		expect(player.activeFilters).toEqual([]);
+		expect(filters.reset).toHaveBeenCalledWith(actor);
+		expect(result).toEqual({ status: 'ok', active_filters: [], eq_preset: null });
 	});
 
-	it('알 수 없는 프리셋과 DJ 권한 없는 호출을 거절한다', async () => {
-		getPlayer.mockReturnValue(makePlayer());
+	it('알 수 없는 프리셋, 빈 호출, 서비스의 권한 거절을 그대로 알린다', async () => {
+		await expect(filterTool.execute({ preset: 'bassboost' }, ctx)).rejects.toThrow('알 수 없는 필터 프리셋이에요.');
+		await expect(filterTool.execute({}, ctx)).rejects.toThrow('preset이나 eq_preset');
 
-		await expect(filterTool.execute({ preset: 'boom' }, ctx)).rejects.toThrow('알 수 없는 필터 프리셋이에요.');
-
-		checkDJOrAlone.mockResolvedValue(false);
+		filters.toggle.mockRejectedValue(new AppError('forbidden', 'DJ 역할을 가지고 있거나 혼자일 때만', { ephemeral: true }));
 		await expect(filterTool.execute({ preset: '8d' }, ctx)).rejects.toThrow('DJ 역할을 가지고 있거나');
 	});
 });

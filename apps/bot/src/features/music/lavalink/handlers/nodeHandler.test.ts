@@ -337,7 +337,8 @@ describe('mixer reconcile after restore (재시작 뒤 예열 슬롯 복구)', (
 			play: vi.fn().mockResolvedValue(null),
 			seek: vi.fn().mockResolvedValue(null),
 			pause: vi.fn().mockResolvedValue(null),
-			destroy: vi.fn()
+			destroy: vi.fn(),
+			filterManager: { data: {}, equalizerBands: [] }
 		};
 		handler.sessionRestore.recreateSavedPlayer = vi.fn().mockResolvedValue(createdPlayer);
 		const reconcile = vi.fn().mockResolvedValue(undefined);
@@ -371,7 +372,8 @@ describe('mixer reconcile after restore (재시작 뒤 예열 슬롯 복구)', (
 			play: vi.fn().mockResolvedValue(null),
 			seek: vi.fn().mockResolvedValue(null),
 			pause: vi.fn().mockResolvedValue(null),
-			destroy: vi.fn()
+			destroy: vi.fn(),
+			filterManager: { data: {}, equalizerBands: [] }
 		};
 		handler.sessionRestore.recreateSavedPlayer = vi.fn().mockResolvedValue(createdPlayer);
 		Object.assign(container, {
