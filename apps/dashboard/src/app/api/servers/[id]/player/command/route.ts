@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { requestPlayerControl } from "@/lib/data-api/player-web";
-import { WRITE_RATE } from "@/lib/rate-limit";
+import { PLAYER_CONTROL_RATE } from "@/lib/rate-limit";
 
 const commandSchema = z
   .object({
@@ -92,7 +92,7 @@ const commandSchema = z
 
 export const POST = createGuildApiHandler({
   role: "member",
-  rate: WRITE_RATE,
+  rate: PLAYER_CONTROL_RATE,
   key: "player-command",
   schema: commandSchema,
   invalidMessage: "명령 형식이 올바르지 않아요.",

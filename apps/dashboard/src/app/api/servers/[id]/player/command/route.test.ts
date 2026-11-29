@@ -21,6 +21,7 @@ vi.mock("@/lib/api-guards", () => ({
 vi.mock("@/lib/rate-limit", () => ({
   READ_RATE: { limit: 30, windowMs: 60_000 },
   WRITE_RATE: { limit: 12, windowMs: 60_000 },
+  PLAYER_CONTROL_RATE: { limit: 40, windowMs: 60_000 },
   guardRateLimit: vi.fn(async () => null),
   rateKey: vi.fn((key: string) => key),
 }));

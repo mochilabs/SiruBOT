@@ -12,6 +12,7 @@ import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/components/ui/toast";
 import { PLAYER_VOLUME_MAX } from "@/lib/player-constants";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
+import { cn } from "@/lib/utils";
 
 import { interpolatedPositionMs, ProgressBar } from "./live-progress-bar";
 import { CONTROL_BLOCKED_HINT, sendPlayerCommand, VOICE_CONTEXT_REFRESH_MS } from "./player-command";
@@ -295,20 +296,23 @@ export function NowPlaying({
               />
             </div>
             {(botChannelName || state.requesterName) && (
-              <div className="flex min-w-0 max-w-[55%] flex-col items-end gap-0.5 text-xs font-medium text-muted-foreground">
+              <div className="flex min-w-0 max-w-[65%] items-center justify-end gap-2 text-xs font-medium text-muted-foreground">
                 {botChannelName && (
                   <span className="flex min-w-0 max-w-full items-center gap-1" title={`${botChannelName} 채널에서 재생 중`}>
                     <Volume2 size={12} className="shrink-0" aria-hidden />
                     <span className="truncate">{botChannelName}</span>
                   </span>
                 )}
+                {botChannelName && state.requesterName && (
+                  <span aria-hidden className="shrink-0 text-muted-foreground/50">·</span>
+                )}
                 {state.requesterName && (
-                  <span className="flex min-w-0 max-w-full items-center gap-1.5" title={`${state.requesterName} 님이 신청했어요`}>
+                  <span className="flex min-w-0 shrink-0 items-center gap-1.5 max-w-[60%]" title={`${state.requesterName} 님이 신청했어요`}>
                     {state.requesterAvatarUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={state.requesterAvatarUrl} alt="" className="size-4 shrink-0 rounded-full bg-surface-1 object-cover" />
                     ) : null}
-                    <span className="truncate text-foreground/80">{state.requesterName}</span>
+                    <span className={cn("truncate text-foreground/80", state.requesterAvatarUrl && "sr-only sm:not-sr-only")}>{state.requesterName}</span>
                   </span>
                 )}
               </div>

@@ -5,7 +5,6 @@ import {
   EQ_BAND_FREQUENCIES_HZ,
   EQ_DB_MAX,
   EQ_DB_MIN,
-  EQ_DB_STEP,
   EQ_PRESET_MAX_PER_USER,
   EQ_PRESET_NAME_MAX_LENGTH,
   type UserEqPreset,
@@ -152,18 +151,17 @@ describe("FilterPanel", () => {
       }),
     );
 
-    const sliders = host.querySelectorAll<HTMLInputElement>('input[type="range"]');
+    const sliders = host.querySelectorAll<HTMLElement>('[role="slider"]');
     expect(sliders).toHaveLength(EQ_BAND_FREQUENCIES_HZ.length);
-    expect(sliders[0].min).toBe(String(EQ_DB_MIN));
-    expect(sliders[0].max).toBe(String(EQ_DB_MAX));
-    expect(sliders[0].step).toBe(String(EQ_DB_STEP));
+    expect(sliders[0].getAttribute("aria-valuemin")).toBe(String(EQ_DB_MIN));
+    expect(sliders[0].getAttribute("aria-valuemax")).toBe(String(EQ_DB_MAX));
     expect(sliders[0].getAttribute("aria-label")).toBe("31 Hz");
     expect(sliders[9].getAttribute("aria-label")).toBe("16k Hz");
 
-    expect(host.textContent).toContain("+3.5 dB");
-    expect(host.textContent).toContain("-6.0 dB");
-    expect(host.textContent).toContain("0 dB");
-    expect(host.textContent).toContain("+6.0 dB");
+    expect(sliders[0].getAttribute("aria-valuetext")).toBe("+3.5 dB");
+    expect(sliders[1].getAttribute("aria-valuetext")).toBe("-6.0 dB");
+    expect(sliders[2].getAttribute("aria-valuetext")).toBe("0 dB");
+    expect(sliders[9].getAttribute("aria-valuetext")).toBe("+6.0 dB");
   });
 
   it("sends normalized toggles and reset commands", async () => {
@@ -224,15 +222,25 @@ describe("FilterPanel", () => {
 
     expect(host.textContent).not.toContain("수정됨");
 
-    const firstSlider = host.querySelector<HTMLInputElement>('input[type="range"]')!;
+    vi.useFakeTimers();
+    const firstSlider = host.querySelector<HTMLElement>('[role="slider"]')!;
+    const press = (key: string) =>
+      firstSlider.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
     await act(async () => {
       firstSlider.focus();
-      firstSlider.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }),
-      );
+      press("ArrowLeft");
+      press("ArrowLeft");
+      press("ArrowUp");
     });
 
     expect(host.textContent).toContain("수정됨");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
+    vi.useRealTimers();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/servers/guild-1/player/command",
       expect.objectContaining({
@@ -243,6 +251,28 @@ describe("FilterPanel", () => {
         }),
       }),
     );
+  });
+
+  it("collapses to a one-line summary and remembers the choice", async () => {
+    await renderPanel(
+      makeState({
+        toggles: ["nightcore"],
+        eq: [6, 6, 4.5, 2.5, 0, 0, 0, 0, 0, 0],
+        eqPreset: { kind: "builtin", id: "bass", name: "베이스", modified: false },
+      }),
+    );
+
+    const header = host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    expect(header.getAttribute("aria-expanded")).toBe("true");
+    expect(header.textContent).toContain("나이트코어 · EQ 베이스");
+
+    await act(async () => {
+      header.click();
+    });
+    expect(header.getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelector<HTMLElement>(`#${CSS.escape(header.getAttribute("aria-controls")!)}`)!.hidden).toBe(true);
+    expect(window.localStorage.getItem("sirubot:player:filter-panel-open")).toBe("0");
+    window.localStorage.removeItem("sirubot:player:filter-panel-open");
   });
 
   it("does not show overwrite/delete for builtin presets and allows saving as new", async () => {
