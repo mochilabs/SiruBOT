@@ -116,7 +116,7 @@ function TrackRow({
 function StatsSkeleton() {
 	return (
 		<div className="space-y-8" aria-busy="true">
-			<Card padding="lg" className="gap-4">
+			<Card padding="lg" className="gap-4 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
 				<SkeletonLine width="30%" height="h-5" />
 				<div className="space-y-2">
 					{[0, 1, 2, 3, 4].map((row) => (
@@ -189,7 +189,7 @@ export function PlayerClient({
 
 	return (
 		<div className="space-y-8">
-			<Card padding="lg" className="gap-4 p-4 sm:gap-5 sm:p-6">
+			<Card padding="lg" className="gap-4 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:gap-5 sm:p-6">
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<Tabs value={tab} onValueChange={(key) => setTab(key as "top" | "recent")} aria-label="재생 기록 뷰">
 						<TabsList>

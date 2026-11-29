@@ -284,7 +284,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 			<PlayerLiveTab guildId={guildId} compact />
 
 			<div className="min-w-0 space-y-6 lg:sticky lg:top-24 lg:z-10 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:scrollbar-none">
-			<Card padding="lg" className="min-w-0 gap-4 p-4 sm:gap-5 sm:p-6">
+			<Card padding="lg" className="min-w-0 gap-4 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:gap-5 sm:p-6">
 				<div className="hidden flex-wrap items-center justify-between gap-3 sm:flex">
 					<h2 className="flex items-center gap-2 text-base font-extrabold tracking-tight text-foreground">
 						<span className="text-primary-text">
