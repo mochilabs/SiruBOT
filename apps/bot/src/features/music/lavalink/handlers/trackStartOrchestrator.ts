@@ -3,7 +3,7 @@ import { LavalinkManager, Track, TrackStartEvent } from 'lavalink-client';
 import { ILogObj, Logger } from 'tslog';
 import { resolveYouTubeVideoId } from '@sirubot/utils';
 import { queueRelatedUpfront } from '../autoPlayRelated.ts';
-import { isTtsClip } from '../requester.ts';
+import { isTtsClip, RELATED_TRACK_REQUESTER_ID } from '../requester.ts';
 import { fetchYouTubeChapters } from '../../../../services/dataApiClient.ts';
 import { formatRecordError } from '../../application/trackService.ts';
 import { publishPlayerState } from '../playerStatePublisher.ts';
@@ -22,13 +22,15 @@ export class TrackStartOrchestrator {
 	public async handleTrackStart(player: CustomPlayer, track: Track | null, payload: TrackStartEvent) {
 		const preloadedIdentifier = this.deps.mixerService.takePreloadedIdentifier(player.guildId);
 		const startedTrack = this.resolveStartedTrack(player, track, payload, preloadedIdentifier);
+		this.retagLostRecommendation(player, startedTrack);
 		if (startedTrack && !isTtsClip(startedTrack)) player.relatedTrackHistory.remember(startedTrack);
 		syncQueueToNowPlaying(player, startedTrack);
 		// Server-initiated transitions bypass player.play(), so reset lavalink-client's position baseline.
 		const previousStarted = player.transitionState.lastStartedEncoded;
 		const startedEncoded = typeof startedTrack?.encoded === 'string' ? normalizeTrackEncoded(startedTrack.encoded) : null;
+		const startedAtMs = this.takeArmedStart(player, startedEncoded);
 		if (startedEncoded && !isSameEncodedTrack(previousStarted, startedEncoded)) {
-			player.lastPosition = 0;
+			player.lastPosition = startedAtMs ?? 0;
 			player.lastPositionChange = Date.now();
 		}
 		player.transitionState.confirmedNowPlaying = startedTrack;
@@ -45,7 +47,7 @@ export class TrackStartOrchestrator {
 		this.host.clearAdvancePending(player.guildId);
 		this.host.clearWatchdog(player.guildId);
 		this.loadChapters(player, startedTrack);
-		this.deps.sponsorBlockService.startTrack(player, startedTrack);
+		this.deps.sponsorBlockService.startTrack(player, startedTrack, startedAtMs);
 		void this.deps.mixerService.supportsIncomingStart?.(player).catch(() => null);
 		const startedKey = startedTrack
 			? ((startedTrack.encoded ? normalizeTrackEncoded(startedTrack.encoded) : null) ??
@@ -185,6 +187,24 @@ export class TrackStartOrchestrator {
 			return consumed;
 		}
 		return this.lavalinkManager.utils.buildTrack(payload.track, undefined);
+	}
+
+	/** lavalink-client names the bot as requester when it builds a track from the server payload. */
+	private retagLostRecommendation(player: CustomPlayer, track: Track | null): void {
+		if (!track || !player.relatedPicks?.has(track)) return;
+		const botId = this.lavalinkManager.options?.client?.id;
+		const requesterId = (track.requester as { id?: unknown } | undefined)?.id;
+		if (requesterId === undefined || (botId && requesterId === botId)) {
+			track.requester = { id: RELATED_TRACK_REQUESTER_ID, username: null };
+		}
+	}
+
+	/** A mixer transition starts the armed track at its SponsorBlock-skipped start, not at 0. */
+	private takeArmedStart(player: CustomPlayer, startedEncoded: string | null): number | undefined {
+		const armed = player.mixerRuntime?.armedStart;
+		if (!armed || !isSameEncodedTrack(armed.encoded, startedEncoded)) return undefined;
+		player.mixerRuntime.armedStart = null;
+		return armed.startMs;
 	}
 
 	private loadChapters(player: CustomPlayer, track: Track | null): void {

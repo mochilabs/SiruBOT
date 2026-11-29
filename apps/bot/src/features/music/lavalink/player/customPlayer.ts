@@ -42,10 +42,14 @@ export interface MixerRuntime {
 	transitionSeq: number;
 	lastTargetUid: string | null;
 	invalidateTimer: NodeJS.Timeout | null;
+	/** The start position the mixer was told to use for the armed track, so its trackStart is not treated as 0. */
+	armedStart: { encoded: string; startMs: number } | null;
 }
 
 export class CustomPlayer extends Player {
 	public readonly relatedTrackHistory = new RelatedTrackHistory();
+	/** Recommendations this player picked, to re-tag them when the server starts one the local queue no longer holds. */
+	public readonly relatedPicks = new RelatedTrackHistory();
 	public resettingVoice = false;
 	public messageId: string | null = null;
 	public controller: Message | null = null;
@@ -66,7 +70,8 @@ export class CustomPlayer extends Player {
 		pending: new Map(),
 		transitionSeq: 0,
 		lastTargetUid: null,
-		invalidateTimer: null
+		invalidateTimer: null,
+		armedStart: null
 	};
 
 	constructor(options: PlayerOptions, LavalinkManager: LavalinkManager, dontEmitPlayerCreateEvent?: boolean) {

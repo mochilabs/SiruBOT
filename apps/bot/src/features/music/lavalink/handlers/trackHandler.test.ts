@@ -640,6 +640,55 @@ describe('handleTrackStart (시작 확정과 mixer wiring)', () => {
 		expect(vi.getTimerCount()).toBe(1);
 	});
 
+	it('믹서가 SponsorBlock 시작 위치로 예약한 곡은 그 위치를 재생 기준점으로 쓴다', async () => {
+		const { handler } = makeTrackedHandler();
+		stubPlaybackContainer();
+		const player = fullPlayer({ mixerRuntime: { transitionSeq: 0, armedStart: { encoded: 'b-enc', startMs: 15000 } } });
+		const started = track('b-enc', 'id-b');
+
+		await handler.handleTrackStart(player, started, startEvent('b-enc', 'id-b'));
+
+		expect(player.lastPosition).toBe(15000);
+		expect(container.sponsorBlockService.startTrack).toHaveBeenCalledWith(player, started, 15000);
+		expect(player.mixerRuntime.armedStart).toBeNull();
+	});
+
+	it('예약과 다른 곡이 시작되면 0부터 재생한 것으로 보고 예약 기록은 남긴다', async () => {
+		const { handler } = makeTrackedHandler();
+		stubPlaybackContainer();
+		const armedStart = { encoded: 'b-enc', startMs: 15000 };
+		const player = fullPlayer({ mixerRuntime: { transitionSeq: 0, armedStart } });
+		const started = track('c-enc', 'id-c');
+
+		await handler.handleTrackStart(player, started, startEvent('c-enc', 'id-c'));
+
+		expect(player.lastPosition).toBe(0);
+		expect(container.sponsorBlockService.startTrack).toHaveBeenCalledWith(player, started, undefined);
+		expect(player.mixerRuntime.armedStart).toBe(armedStart);
+	});
+
+	it('로컬 대기열에서 사라진 추천곡이 서버에서 시작되면 봇 대신 추천곡으로 표시한다', async () => {
+		const { handler } = makeTrackedHandler();
+		stubPlaybackContainer();
+		const relatedPicks = new RelatedTrackHistory();
+		relatedPicks.remember({ info: { identifier: 'id-r' } } as unknown as Track);
+		const player = fullPlayer({ relatedPicks, queue: { current: track('x-enc', 'id-x'), tracks: [], previous: [] } });
+
+		await handler.handleTrackStart(player, player.queue.current, startEvent('r-enc', 'id-r'));
+
+		expect(player.queue.current.requester).toEqual({ id: 'related_track', username: null });
+	});
+
+	it('추천한 적 없는 곡의 신청자는 건드리지 않는다', async () => {
+		const { handler } = makeTrackedHandler();
+		stubPlaybackContainer();
+		const player = fullPlayer({ relatedPicks: new RelatedTrackHistory(), queue: { current: track('x-enc', 'id-x'), tracks: [], previous: [] } });
+
+		await handler.handleTrackStart(player, player.queue.current, startEvent('u-enc', 'id-u'));
+
+		expect(player.queue.current.requester).toBeUndefined();
+	});
+
 	it('TTS 클립 시작은 컨트롤러 알림과 히스토리 기록을 생략한다', async () => {
 		const { handler } = makeTrackedHandler();
 		const { tracks, notifier, chatTts } = stubPlaybackContainer();

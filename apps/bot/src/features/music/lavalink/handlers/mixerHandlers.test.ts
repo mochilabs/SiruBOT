@@ -1,18 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Track } from 'lavalink-client';
-import { handleMixerNeedNext, shouldPreserveTransition } from './mixerHandlers.ts';
+import { handleMixerAdvanced, handleMixerNeedNext, shouldPreserveTransition } from './mixerHandlers.ts';
 
 const { container } = vi.hoisted(() => ({
 	container: {
 		logger: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 		mixerService: {
 			arm: vi.fn(async () => undefined),
-			supportsOutgoingEnd: vi.fn(async () => false)
+			supportsOutgoingEnd: vi.fn(async () => false),
+			supportsIncomingStart: vi.fn(async () => true)
 		},
 		sponsorBlockService: {
 			prefetch: vi.fn(),
 			queueChanged: vi.fn(),
-			outgoingEndPositionMs: vi.fn(() => undefined)
+			outgoingEndPositionMs: vi.fn(() => undefined),
+			incomingStartPositionMs: vi.fn(async (): Promise<number | undefined> => undefined)
 		},
 		guildService: {},
 		guildMixer: {
@@ -154,5 +156,68 @@ describe('handleMixerNeedNext with AutoMix (gapless=false)', () => {
 			}),
 			expect.any(String)
 		);
+	});
+});
+
+describe('handleMixerNeedNext SponsorBlock incoming start', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.mocked(container.guildMixer.getMixerSettings).mockResolvedValue({
+			gaplessEnabled: false,
+			crossfadeEnabled: true,
+			automixEnabled: false
+		});
+	});
+
+	function armablePlayer(armedStart: { encoded: string; startMs: number } | null = null) {
+		return {
+			guildId: 'g-sponsorblock-arm',
+			playing: true,
+			currentEpoch: 1,
+			mixerRuntime: { pending: new Map(), lastTargetUid: null, invalidateTimer: null, armedStart },
+			queue: { current: createTrack({ encoded: 'enc-current' }), tracks: [createTrack({ encoded: 'enc-next' })] }
+		};
+	}
+
+	it('remembers the start position the mixer was armed with', async () => {
+		container.sponsorBlockService.incomingStartPositionMs.mockResolvedValue(15000);
+		const player = armablePlayer();
+
+		await handleMixerNeedNext(container as never, player as never, { remainingMs: 5000, currentTrackEncoded: 'enc-current' });
+
+		expect(container.mixerService.arm).toHaveBeenCalledWith(player, expect.objectContaining({ startPositionMs: 15000 }), expect.any(String));
+		expect(player.mixerRuntime.armedStart).toEqual({ encoded: 'enc-next', startMs: 15000 });
+	});
+
+	it('drops an older start position when the track is re-armed from 0', async () => {
+		container.sponsorBlockService.incomingStartPositionMs.mockResolvedValue(undefined);
+		const player = armablePlayer({ encoded: 'enc-next', startMs: 15000 });
+
+		await handleMixerNeedNext(container as never, player as never, { remainingMs: 5000, currentTrackEncoded: 'enc-current' });
+
+		expect(player.mixerRuntime.armedStart).toBeNull();
+	});
+});
+
+describe('handleMixerAdvanced stale recovery', () => {
+	it('does not promote the queue head when the server advanced to a different, stale-armed track', async () => {
+		const current = createTrack({ encoded: 'enc-current', info: { identifier: 'id-current' } as never });
+		const reordered = createTrack({ encoded: 'enc-b', info: { identifier: 'id-b' } as never });
+		const staleArmed = createTrack({ encoded: 'enc-a', info: { identifier: 'id-a' } as never });
+		const player = {
+			guildId: 'g-stale-advance',
+			playing: true,
+			repeatMode: 'off',
+			currentEpoch: 3,
+			transitionState: { confirmedNowPlaying: current },
+			mixerRuntime: { pending: new Map(), transitionSeq: 0, lastTargetUid: null, invalidateTimer: null, armedStart: null },
+			node: { fetchPlayer: vi.fn(async () => ({ track: { encoded: 'enc-a', info: { identifier: 'id-a' } } })) },
+			queue: { current, tracks: [reordered, staleArmed], previous: [] }
+		};
+
+		await handleMixerAdvanced(container as never, player as never, { epoch: 2, encodedTrack: 'enc-a', handoffType: 'crossfade' });
+
+		expect(player.queue.current).toBe(current);
+		expect(player.queue.tracks).toEqual([reordered, staleArmed]);
 	});
 });

@@ -162,6 +162,11 @@ async function armOptions(deps: LavalinkDeps, player: CustomPlayer, target: Trac
 	return options;
 }
 
+function rememberArmedStart(player: CustomPlayer, options: ArmRequestOptions): void {
+	rt(player).armedStart =
+		options.encodedTrack && options.startPositionMs !== undefined ? { encoded: options.encodedTrack, startMs: options.startPositionMs } : null;
+}
+
 export async function handleMixerNeedNext(deps: LavalinkDeps, player: CustomPlayer, _event: MixerNeedNextEventPayload): Promise<void> {
 	// Music slots during solo TTS playback are owned by continueAfterTtsClip.
 	if (isTtsClip(player.queue?.current)) return;
@@ -187,6 +192,7 @@ export async function handleMixerNeedNext(deps: LavalinkDeps, player: CustomPlay
 		cancelPendingInvalidate(player);
 		options.epoch = player.currentEpoch;
 		await deps.mixerService.arm(player, options, key);
+		rememberArmedStart(player, options);
 		player.mixerRuntime.lastTargetUid = getTrackUid(target);
 	} catch (error: unknown) {
 		if (!(error instanceof MixerRequestError) || error.status !== 409) {
@@ -211,6 +217,7 @@ export async function handleMixerNeedNext(deps: LavalinkDeps, player: CustomPlay
 			cancelPendingInvalidate(player);
 			options.epoch = player.currentEpoch;
 			await deps.mixerService.arm(player, options);
+			rememberArmedStart(player, options);
 			player.mixerRuntime.lastTargetUid = getTrackUid(latestTarget);
 		} catch (retryError) {
 			deps.logger.error(
@@ -277,7 +284,7 @@ async function recover(deps: LavalinkDeps, player: CustomPlayer, reason: 'stale'
 				deps.logger.info(`[mixer] recovery (${reason}) reconciled to current playing track on guild ${player.guildId}`);
 				return;
 			}
-			if (head && (isSameTrack(serverTrack, head) || isSameEncodedTrack(serverTrack.encoded, serverEncoded))) {
+			if (head && (isSameTrack(serverTrack, head) || isSameEncodedTrack(head.encoded, serverEncoded))) {
 				rt(player).transitionSeq++;
 				commitLocal(deps, player, head, { invalidate: false, bumpEpoch: false });
 				deps.logger.info(`[mixer] recovery (${reason}) reconciled to server head track on guild ${player.guildId}`);
