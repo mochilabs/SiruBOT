@@ -39,6 +39,9 @@ jobs:
         run: yarn typecheck
 
       - name: Build
+        # 바로 위 Typecheck 단계가 이미 타입을 검사하므로 next build의 중복 검사는 건너뛰어요.
+        env:
+          SKIP_NEXT_TYPECHECK: "1"
         run: yarn build
 
       - name: Test
