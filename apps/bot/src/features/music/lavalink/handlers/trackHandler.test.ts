@@ -653,6 +653,28 @@ describe('handleTrackStart (시작 확정과 mixer wiring)', () => {
 		expect(player.mixerRuntime.armedStart).toBeNull();
 	});
 
+	it('크로스페이드가 이미 진행된 시간만큼 재생 기준점을 앞으로 당긴다', async () => {
+		const { handler } = makeTrackedHandler();
+		stubPlaybackContainer({ overlapElapsedMs: vi.fn(() => 6000) });
+		const player = fullPlayer({ mixerRuntime: { transitionSeq: 0, armedStart: { encoded: 'b-enc', startMs: 15000 } } });
+
+		await handler.handleTrackStart(player, track('b-enc', 'id-b'), startEvent('b-enc', 'id-b'));
+
+		expect(player.lastPosition).toBe(21000);
+		expect(container.mixerService.overlapElapsedMs).toHaveBeenCalledWith('g-1', 'id-b');
+	});
+
+	it('한 곡 반복으로 같은 곡이 예약 위치에서 다시 시작해도 기준점을 맞춘다', async () => {
+		const { handler } = makeTrackedHandler();
+		stubPlaybackContainer();
+		const player = fullPlayer({ lastPosition: 170000, mixerRuntime: { transitionSeq: 0, armedStart: { encoded: 'b-enc', startMs: 15000 } } });
+		player.transitionState.lastStartedEncoded = 'b-enc';
+
+		await handler.handleTrackStart(player, track('b-enc', 'id-b'), startEvent('b-enc', 'id-b'));
+
+		expect(player.lastPosition).toBe(15000);
+	});
+
 	it('예약과 다른 곡이 시작되면 0부터 재생한 것으로 보고 예약 기록은 남긴다', async () => {
 		const { handler } = makeTrackedHandler();
 		stubPlaybackContainer();

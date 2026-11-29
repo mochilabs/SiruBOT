@@ -35,7 +35,6 @@ export const playerWebTrackSchema = z.object({
 });
 export type PlayerWebTrack = z.infer<typeof playerWebTrackSchema>;
 
-/** What a web play request did: started playback from idle, or added to a running queue. */
 export const playerWebPlayOutcomeSchema = z.object({
 	status: z.enum(['started', 'queued']),
 	title: z.string().max(500),

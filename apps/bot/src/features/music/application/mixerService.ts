@@ -39,6 +39,9 @@ class AutomixUnsupportedError extends Error {
 	}
 }
 
+// Crossfades are clamped to 15 s; anything older belongs to an earlier transition.
+const MAX_OVERLAP_ELAPSED_MS = 20_000;
+
 export interface MixerServiceDeps {
 	logger: AppLogger;
 	guildService: GuildService;
@@ -58,6 +61,7 @@ export class MixerService {
 	>();
 	private readonly filterReady = new Set<string>();
 	private readonly activeOverlaps = new Map<string, string | null>();
+	private readonly overlapStarts = new Map<string, { identifier: string | null; at: number }>();
 	private readonly chains = new Map<string, Promise<unknown>>();
 	private readonly pendingInvalidate = new Map<string, { epoch: number; resolve: () => void; reject: (e: Error) => void }>();
 	public constructor(private readonly deps: MixerServiceDeps) {}
@@ -380,6 +384,14 @@ export class MixerService {
 		return this.activeOverlaps.has(String(guildId));
 	}
 
+	/** How long the incoming track has already played, when its crossfade overlap began recently. */
+	public overlapElapsedMs(guildId: string, identifier: string | undefined): number {
+		const start = this.overlapStarts.get(String(guildId));
+		if (!start || !identifier || start.identifier !== identifier) return 0;
+		const elapsed = Date.now() - start.at;
+		return elapsed >= 0 && elapsed <= MAX_OVERLAP_ELAPSED_MS ? elapsed : 0;
+	}
+
 	public getOverlapTrackIdentifier(guildId: string): string | null {
 		return this.activeOverlaps.get(String(guildId)) ?? null;
 	}
@@ -395,6 +407,7 @@ export class MixerService {
 	public markUnmanaged(guildId: string): void {
 		const gid = String(guildId);
 		this.activeOverlaps.delete(gid);
+		this.overlapStarts.delete(gid);
 		this.pendingInvalidate.delete(gid);
 	}
 
@@ -408,6 +421,7 @@ export class MixerService {
 		const gid = String(msg.guildId);
 		if (msg.type === 'overlapStart') {
 			this.activeOverlaps.set(gid, msg.track?.identifier ?? null);
+			this.overlapStarts.set(gid, { identifier: msg.track?.identifier ?? null, at: Date.now() });
 		} else if (msg.type === 'overlapEnd' || msg.type === 'MixerAdvancedEvent' || msg.type === 'MixerOverriddenEvent') {
 			this.activeOverlaps.delete(gid);
 		}

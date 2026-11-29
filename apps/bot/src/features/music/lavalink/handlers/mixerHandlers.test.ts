@@ -8,8 +8,10 @@ const { container } = vi.hoisted(() => ({
 		mixerService: {
 			arm: vi.fn(async () => undefined),
 			supportsOutgoingEnd: vi.fn(async () => false),
-			supportsIncomingStart: vi.fn(async () => true)
+			supportsIncomingStart: vi.fn(async () => true),
+			prepareNextAnalysis: vi.fn(async () => undefined)
 		},
+		playerNotifier: { updateController: vi.fn() },
 		sponsorBlockService: {
 			prefetch: vi.fn(),
 			queueChanged: vi.fn(),
@@ -189,6 +191,30 @@ describe('handleMixerNeedNext SponsorBlock incoming start', () => {
 		expect(player.mixerRuntime.armedStart).toEqual({ encoded: 'enc-next', startMs: 15000 });
 	});
 
+	it('records the start position before the arm call, since TrackStart can beat the HTTP reply', async () => {
+		container.sponsorBlockService.incomingStartPositionMs.mockResolvedValue(15000);
+		const player = armablePlayer();
+		let seenDuringArm: unknown;
+		container.mixerService.arm.mockImplementationOnce(async () => {
+			seenDuringArm = player.mixerRuntime.armedStart;
+			return undefined;
+		});
+
+		await handleMixerNeedNext(container as never, player as never, { remainingMs: 5000, currentTrackEncoded: 'enc-current' });
+
+		expect(seenDuringArm).toEqual({ encoded: 'enc-next', startMs: 15000 });
+	});
+
+	it('forgets the start position when the arm fails', async () => {
+		container.sponsorBlockService.incomingStartPositionMs.mockResolvedValue(15000);
+		container.mixerService.arm.mockRejectedValueOnce(new Error('boom'));
+		const player = armablePlayer();
+
+		await handleMixerNeedNext(container as never, player as never, { remainingMs: 5000, currentTrackEncoded: 'enc-current' });
+
+		expect(player.mixerRuntime.armedStart).toBeNull();
+	});
+
 	it('drops an older start position when the track is re-armed from 0', async () => {
 		container.sponsorBlockService.incomingStartPositionMs.mockResolvedValue(undefined);
 		const player = armablePlayer({ encoded: 'enc-next', startMs: 15000 });
@@ -200,7 +226,7 @@ describe('handleMixerNeedNext SponsorBlock incoming start', () => {
 });
 
 describe('handleMixerAdvanced stale recovery', () => {
-	it('does not promote the queue head when the server advanced to a different, stale-armed track', async () => {
+	it('commits the stale-armed track the server advanced to, keeping the reordered head queued', async () => {
 		const current = createTrack({ encoded: 'enc-current', info: { identifier: 'id-current' } as never });
 		const reordered = createTrack({ encoded: 'enc-b', info: { identifier: 'id-b' } as never });
 		const staleArmed = createTrack({ encoded: 'enc-a', info: { identifier: 'id-a' } as never });
@@ -217,7 +243,8 @@ describe('handleMixerAdvanced stale recovery', () => {
 
 		await handleMixerAdvanced(container as never, player as never, { epoch: 2, encodedTrack: 'enc-a', handoffType: 'crossfade' });
 
-		expect(player.queue.current).toBe(current);
-		expect(player.queue.tracks).toEqual([reordered, staleArmed]);
+		expect(player.queue.current).toBe(staleArmed);
+		expect(player.queue.tracks).toEqual([reordered]);
+		expect(player.queue.previous).toEqual([current]);
 	});
 });

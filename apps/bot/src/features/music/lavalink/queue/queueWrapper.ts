@@ -71,7 +71,6 @@ export function notifyQueueMutated(deps: LavalinkDeps, player: CustomPlayer, opt
 		return;
 	}
 
-	player.mixerRuntime.armedStart = null;
 	const epochToInvalidate = player.currentEpoch;
 	player.mixerRuntime.invalidateTimer = setTimeout(() => {
 		player.mixerRuntime.invalidateTimer = null;

@@ -9,7 +9,6 @@ type playViewProps = {
 	track: Track;
 	queued: boolean;
 	position?: number;
-	/** Estimated time until this track starts; null when a stream makes it unknowable. */
 	waitMs?: number | null;
 	/** 대시보드 웹 플레이어에서 들어온 요청이면 푸터로 표시해요 */
 	fromDashboard?: DashboardSource;
@@ -70,7 +69,7 @@ export function trackAddedProps(player: Player, track: Track): playViewProps {
 	const position = index >= 0 ? index + 1 : userTracks.length;
 	return {
 		track,
-		queued: player.queue.current !== null && userTracks.length > 0,
+		queued: player.queue.current !== null && player.queue.current !== track && userTracks.length > 0,
 		position,
 		waitMs: estimateWaitMs(player, userTracks.slice(0, position - 1))
 	};
@@ -151,7 +150,7 @@ type askPlaylistAddViewProps = {
 };
 
 export function askPlaylistAdd({ playlist, selectedTrack, remainTracks, player }: askPlaylistAddViewProps) {
-	const container = trackAdded({ ...trackAddedProps(player, selectedTrack), queued: player.queue.current !== null });
+	const container = trackAdded(trackAddedProps(player, selectedTrack));
 
 	const askText = `### ${emoji('scroll')} 플레이리스트의 나머지 곡들도 추가하시겠어요?\n**${playlist.name || '플레이리스트'}**에 ${remainTracks.length}곡이 더 있어요.`;
 

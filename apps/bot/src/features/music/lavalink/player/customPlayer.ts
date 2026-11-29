@@ -42,7 +42,6 @@ export interface MixerRuntime {
 	transitionSeq: number;
 	lastTargetUid: string | null;
 	invalidateTimer: NodeJS.Timeout | null;
-	/** The start position the mixer was told to use for the armed track, so its trackStart is not treated as 0. */
 	armedStart: { encoded: string; startMs: number } | null;
 }
 

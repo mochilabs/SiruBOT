@@ -251,13 +251,15 @@ describe('web player permissions', () => {
 
 	it.each([
 		['started', true, { status: 'started', title: 'Song', count: 1 }],
-		['queued', false, { status: 'queued', title: 'Song', count: 1, position: 2 }]
-	])('reports a %s play outcome so the dashboard can describe it', async (_, wasIdle, play) => {
+		['queued', false, { status: 'queued', title: 'Song', count: 1, position: 2 }],
+		['interrupting', false, { status: 'started', title: 'Song', count: 1 }]
+	])('reports a %s play outcome so the dashboard can describe it', async (kind, wasIdle, play) => {
 		const publish = vi.fn();
 		const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 		const member = { ...memberBase, displayName: 'User', permissions: new PermissionsBitField(PermissionsBitField.Flags.ManageGuild) };
 		const track = { info: { title: 'Song' } };
-		const player = { textChannelId: 'text', queue: { tracks: wasIdle ? [] : [{ info: { title: 'Other' } }, track] } };
+		const queued = wasIdle || kind === 'interrupting' ? [] : [{ info: { title: 'Other' } }, track];
+		const player = { textChannelId: 'text', queue: { current: kind === 'interrupting' ? track : null, tracks: queued } };
 		Object.assign(container, {
 			client: {
 				guilds: {

@@ -768,3 +768,19 @@ describe('rebuildMixerChain (노드 이전 뒤 체인 재구성)', () => {
 		expect(seek).not.toHaveBeenCalled();
 	});
 });
+
+describe('MixerService overlap elapsed time', () => {
+	afterEach(() => vi.useRealTimers());
+
+	it('reports how long the incoming track has played since its overlap began', () => {
+		vi.useFakeTimers();
+		const service = makeMixerService();
+		service.observeMixerEvent({ op: 'mixer', type: 'overlapStart', guildId: 'g', track: { identifier: 'next' } });
+		vi.advanceTimersByTime(6000);
+		service.observeMixerEvent({ op: 'mixer', type: 'overlapEnd', guildId: 'g' });
+		expect(service.overlapElapsedMs('g', 'next')).toBe(6000);
+		expect(service.overlapElapsedMs('g', 'other')).toBe(0);
+		vi.advanceTimersByTime(60_000);
+		expect(service.overlapElapsedMs('g', 'next')).toBe(0);
+	});
+});

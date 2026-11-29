@@ -29,8 +29,10 @@ export class TrackStartOrchestrator {
 		const previousStarted = player.transitionState.lastStartedEncoded;
 		const startedEncoded = typeof startedTrack?.encoded === 'string' ? normalizeTrackEncoded(startedTrack.encoded) : null;
 		const startedAtMs = this.takeArmedStart(player, startedEncoded);
-		if (startedEncoded && !isSameEncodedTrack(previousStarted, startedEncoded)) {
-			player.lastPosition = startedAtMs ?? 0;
+		if (startedEncoded && (startedAtMs !== undefined || !isSameEncodedTrack(previousStarted, startedEncoded))) {
+			const overlapMs =
+				startedAtMs === undefined ? 0 : (this.deps.mixerService.overlapElapsedMs?.(player.guildId, startedTrack?.info?.identifier) ?? 0);
+			player.lastPosition = (startedAtMs ?? 0) + overlapMs;
 			player.lastPositionChange = Date.now();
 		}
 		player.transitionState.confirmedNowPlaying = startedTrack;

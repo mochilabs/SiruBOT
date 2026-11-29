@@ -1,7 +1,7 @@
 import { emoji } from '@sirubot/utils';
 import type { Track } from 'lavalink-client';
 import { describe, expect, it } from 'vitest';
-import { playStarted, trackAdded } from './play.ts';
+import { playStarted, trackAdded, trackAddedProps } from './play.ts';
 
 const track = {
 	info: { title: '노래', author: '가수', duration: 180_000, uri: 'https://example.com/a', artworkUrl: null, identifier: 'a' },
@@ -42,5 +42,11 @@ describe('play feedback views', () => {
 		const out = text(trackAdded({ track, queued: true, position: 1, waitMs: null }));
 		expect(out).toContain(`-# ${emoji('hourglass')} 대기열 1번째`);
 		expect(out).not.toContain('뒤 재생');
+	});
+
+	it('does not call a track queued when it already became the current song', () => {
+		const other = { ...track, info: { ...track.info, identifier: 'b' } } as Track;
+		const player = { position: 0, queue: { current: track, tracks: [other] } } as never;
+		expect(trackAddedProps(player, track).queued).toBe(false);
 	});
 });
