@@ -38,7 +38,7 @@ export class TrackStartOrchestrator {
 		}
 		player.consecutiveErrors = 0;
 		this.deps.playbackReporter.reportPlaybackEvent(player.guildId, 'track_start', startedTrack);
-		publishPlayerState(this.deps, player, { immediate: true });
+		publishPlayerState(this.deps, player, { immediate: true, source: 'trackStart' });
 		player.transitionState.stopByCommand = false;
 		player.transitionState.preloadConsumedAt = null;
 		this.host.setLastStarted(player, startedTrack);
@@ -136,7 +136,7 @@ export class TrackStartOrchestrator {
 		player.transitionState.confirmedNowPlaying = null;
 		player.transitionState.serverConsumedTrack = null;
 		player.playing = false;
-		publishPlayerState(this.deps, player);
+		publishPlayerState(this.deps, player, { source: 'ttsQuietEnd' });
 		await this.deps.chatTtsService.keepAliveForTts(player);
 	}
 

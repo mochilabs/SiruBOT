@@ -163,30 +163,34 @@ function LivePlayerSession({ guildId, compact }: { guildId: string; compact: boo
     );
   }
 
+  // data-api judges staleness only when it sends a frame, so a frame that stops being refreshed must age out here.
+  const frameAgeMs = (data.player.ageMs ?? 0) + Math.max(0, Date.now() - receivedAt);
+  const player = data.player.stale || frameAgeMs > data.hub.staleMs ? { ...data.player, stale: true } : data.player;
+
   return (
     <LivePanel compact={compact}>
-      {(data.player.stale || (mode === "stream" && !connected && (connectGraceOver || liveData !== null))) && (
+      {(player.stale || (mode === "stream" && !connected && (connectGraceOver || liveData !== null))) && (
         <p role="status" className="rounded-control bg-warning/5 px-4 py-3 text-sm text-warning">
           마지막으로 확인한 재생 정보예요. 연결을 확인하는 동안 재생 제어는 사용할 수 없어요.
         </p>
       )}
       <NowPlaying
-        state={data.player}
+        state={player}
         receivedAt={receivedAt}
         connected={connected}
         mode={mode}
         guildId={guildId}
       />
       <LyricsPanel
-        state={data.player}
+        state={player}
         receivedAt={receivedAt}
         guildId={guildId}
-        unavailable={data.player.stale || (mode === "stream" && !connected)}
+        unavailable={player.stale || (mode === "stream" && !connected)}
       />
       <QueueList
-        state={data.player}
+        state={player}
         guildId={guildId}
-        unavailable={data.player.stale || (mode === "stream" && !connected)}
+        unavailable={player.stale || (mode === "stream" && !connected)}
       />
       {!compact && (
         <p className="text-xs text-muted-foreground">

@@ -272,7 +272,7 @@ async function applyQueueControl(request: PlayerWebControlRequest, guild: Guild,
 	}
 
 	void container.mixerService.preloadUpcoming(player).catch(() => null);
-	publishPlayerState(container.lavalink, player);
+	publishPlayerState(container.lavalink, player, { source: 'playerWeb' });
 }
 
 async function resolvePlaybackMember(

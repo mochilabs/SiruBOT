@@ -28,8 +28,20 @@ function summarizeTrack(track: CustomPlayer['queue']['current'], requesterName: 
 	};
 }
 
+/** lavalink-client sets this as soon as destroy() starts; frames sent after it would revive the hub entry after `ended`. */
+export function isPlayerDestroying(player: CustomPlayer): boolean {
+	return player.getData?.('internal_destroystatus') === true;
+}
+
+function clampedPositionMs(player: CustomPlayer, durationMs: number, isStream: boolean): number {
+	const position = Math.max(0, player.position ?? 0);
+	return durationMs > 0 && !isStream ? Math.min(durationMs, position) : position;
+}
+
 export function buildPlayerStatePayload(deps: LavalinkDeps, player: CustomPlayer): PlayerStatePayload {
 	const current = nowPlayingTrack(player);
+	const durationMs = current?.info.duration ?? 0;
+	const isStream = current?.info.isStream ?? false;
 	const queued = getUserQueuedTracks(player);
 	const requesterId = requesterIdOf(current ?? undefined);
 
@@ -37,13 +49,13 @@ export function buildPlayerStatePayload(deps: LavalinkDeps, player: CustomPlayer
 		guildId: player.guildId,
 		playing: player.playing,
 		paused: player.paused,
-		positionMs: Math.max(0, player.position ?? 0),
-		durationMs: current?.info.duration ?? 0,
+		positionMs: clampedPositionMs(player, durationMs, isStream),
+		durationMs,
 		trackTitle: current?.info.title?.slice(0, 200) ?? null,
 		trackAuthor: current?.info.author?.slice(0, 120) ?? null,
 		artworkUrl: current?.info.artworkUrl ?? null,
 		trackUri: current?.info.uri ?? null,
-		isStream: current?.info.isStream ?? false,
+		isStream,
 		queue: queued.slice(0, 5).map((track) => {
 			return summarizeTrack(track as CustomPlayer['queue']['current'], resolveRequesterName(deps, player, requesterIdOf(track as Track)))!;
 		}),
@@ -69,9 +81,13 @@ function statusFingerprint(state: PlayerStatePayload): string {
 	].join('§');
 }
 
-export function publishPlayerState(deps: LavalinkDeps, player: CustomPlayer, options: { immediate?: boolean } = {}): void {
+export function publishPlayerState(deps: LavalinkDeps, player: CustomPlayer, options: { immediate?: boolean; source: string }): void {
 	const store = deps.redisStore;
 	if (!store?.ready) return;
+	if (isPlayerDestroying(player)) {
+		deps.logger?.debug?.(`[playerState] skipped ${options.source} publish for destroying player (guild ${player.guildId})`);
+		return;
+	}
 
 	const payload = buildPlayerStatePayload(deps, player);
 	const fingerprint = statusFingerprint(payload);
@@ -91,6 +107,9 @@ export function publishPlayerState(deps: LavalinkDeps, player: CustomPlayer, opt
 		positionMs: payload.positionMs,
 		advancing: payload.playing && !payload.paused && !payload.isStream
 	});
+	deps.logger?.debug?.(
+		`[playerState] ${options.source} published (guild ${player.guildId}, playing=${payload.playing}, track=${payload.trackTitle ?? 'none'}, position=${payload.positionMs}/${payload.durationMs})`
+	);
 	store.publishRawPlayerState(player.guildId, wrapRedisMessage(getConfig().redis.signingKey, payload));
 }
 

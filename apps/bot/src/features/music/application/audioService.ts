@@ -9,6 +9,7 @@ import { MUSIC_SEARCH_MESSAGES, type PlaySearchOutcome } from './play.ts';
 import { isRelatedTrack, removeStaleRelatedTracks } from '../lavalink/autoPlayRelated.ts';
 import { cancelPendingInvalidate, notifyQueueMutated } from '../lavalink/queue/queueWrapper.ts';
 import { sendOverride } from '../lavalink/handlers/mixerHandlers.ts';
+import { publishPlayerEnded } from '../lavalink/playerStatePublisher.ts';
 import type { LavalinkDeps } from '../lavalink/deps.ts';
 import { isSameEncodedTrack } from '../lavalink/trackEncoded.ts';
 import { destroyStoppedPlayer, type CustomPlayer } from '../lavalink/player/customPlayer.ts';
@@ -189,10 +190,20 @@ export class AudioService {
 			player.queue.tracks.splice(0, player.queue.tracks.length);
 		}
 		player.queue.current = null;
+		// Frames built before playerDestroy read the now-playing track from transitionState, not queue.current.
+		player.transitionState.confirmedNowPlaying = null;
+		player.transitionState.lastStartedEncoded = null;
+		player.transitionState.serverConsumedTrack = null;
+		player.playing = false;
 		notifyQueueMutated(this.deps.lavalink, player, { invalidate: false, bumpEpoch: true, force: true });
 		cancelPendingInvalidate(player);
-		await sendOverride(this.deps.lavalink, player, 'STOP', null).catch(() => null);
-		await destroyStoppedPlayer(player);
+		try {
+			await sendOverride(this.deps.lavalink, player, 'STOP', null).catch(() => null);
+			await destroyStoppedPlayer(player);
+		} finally {
+			// destroyStoppedPlayer swallows a failed destroy(), and then playerDestroy (the usual `ended` source) never fires.
+			publishPlayerEnded(this.deps.lavalink, player);
+		}
 	}
 
 	public async enqueueTrack(player: Player, track: Track | UnresolvedTrack | (Track | UnresolvedTrack)[]): Promise<{ wasIdle: boolean }> {

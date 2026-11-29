@@ -144,7 +144,8 @@ export class QueueAdvancer {
 	) {
 		this.logger.info(`Queue ended for guild: ${player.guildId}`);
 		this.deps.playbackReporter.reportPlaybackEvent(player.guildId, 'queue_end', track);
-		publishPlayerState(this.deps, player);
+		// After a stop this frame still carries the stopped track as "idle"; finishQueue or playerDestroy sends `ended` instead.
+		if (!player.transitionState.stopByCommand) publishPlayerState(this.deps, player, { source: 'queueEnd' });
 
 		if (this.deps.chatTtsService.isTtsEnded(player, track)) {
 			if (player.transitionState.stopByCommand) {
@@ -228,7 +229,7 @@ export class QueueAdvancer {
 			player.transitionState.lastStartedEncoded = typeof serverTrack.encoded === 'string' ? normalizeTrackEncoded(serverTrack.encoded) : null;
 			if (!serverPlayer.paused) player.playing = true;
 			this.host.armWatchdog(player);
-			publishPlayerState(this.deps, player);
+			publishPlayerState(this.deps, player, { source: 'queueEndServerRestore' });
 			await this.deps.playerNotifier.updateController(player);
 			return;
 		}

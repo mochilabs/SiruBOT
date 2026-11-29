@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ primeForPlay: vi.fn(async () => undefined) }));
+const mocks = vi.hoisted(() => ({ primeForPlay: vi.fn(async () => undefined), publishPlayerEnded: vi.fn() }));
+
+vi.mock('../lavalink/playerStatePublisher.ts', () => ({ publishPlayerEnded: mocks.publishPlayerEnded }));
 
 import { AudioService } from './audioService.ts';
 
@@ -95,7 +97,7 @@ describe('stopPlayback', () => {
 			playing: true,
 			paused: false,
 			queue: { current: { encoded: 'x' }, tracks: [{ encoded: 'y' }] },
-			transitionState: { stopByCommand: false },
+			transitionState: { stopByCommand: false, confirmedNowPlaying: { encoded: 'x' }, lastStartedEncoded: 'x', serverConsumedTrack: null },
 			destroy: vi.fn(async () => undefined),
 			stopPlaying: vi.fn(async () => undefined),
 			disconnect: vi.fn(async () => undefined)
@@ -118,5 +120,23 @@ describe('stopPlayback', () => {
 		await makeAudioService().stopPlayback(player);
 		expect(player.stopPlaying).toHaveBeenCalled();
 		expect(player.disconnect).toHaveBeenCalledWith(true);
+	});
+
+	it('소멸 전에 지금 재생 중인 곡을 비워 이전 곡이 담긴 상태가 나가지 않게 한다', async () => {
+		const player = stoppablePlayer();
+		player.destroy.mockImplementationOnce(async () => {
+			expect(player.transitionState.confirmedNowPlaying).toBeNull();
+			expect(player.playing).toBe(false);
+		});
+		await makeAudioService().stopPlayback(player);
+		expect(player.destroy).toHaveBeenCalled();
+	});
+
+	it('소멸이 실패해도 재생 끝남 신호를 보낸다', async () => {
+		mocks.publishPlayerEnded.mockClear();
+		const player = stoppablePlayer();
+		player.destroy.mockRejectedValueOnce(new Error('node down'));
+		await makeAudioService().stopPlayback(player);
+		expect(mocks.publishPlayerEnded).toHaveBeenCalledWith(expect.anything(), player);
 	});
 });
