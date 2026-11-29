@@ -107,10 +107,20 @@ describe('createRequestReplyHub', () => {
 		expect(hub.status().pending).toBe(0);
 	});
 
-	it('warns when a reply fails the response schema so the resulting timeout is traceable', () => {
+	it('warns when a pending request gets a reply that fails the response schema', async () => {
+		vi.useFakeTimers();
+		fakeClient(async () => 1);
 		const hub = makeHub();
+		void hub.request(call(REQUEST_ID, 1_000));
 		expect(hub.correlate(JSON.stringify({ requestId: REQUEST_ID }))).toBe('malformed');
 		expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Malformed test response'));
+	});
+
+	it('only debug-logs a malformed reply for a request another replica sent', () => {
+		const hub = makeHub();
+		expect(hub.correlate(JSON.stringify({ requestId: OTHER_REQUEST_ID }))).toBe('malformed');
+		expect(logger.warn).not.toHaveBeenCalled();
+		expect(logger.debug).toHaveBeenCalledWith(expect.stringContaining('Malformed test response'));
 	});
 
 	it('ignores a response with an invalid signature received on the subscribed channel', async () => {

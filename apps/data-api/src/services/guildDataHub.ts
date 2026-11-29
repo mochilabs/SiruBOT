@@ -14,9 +14,10 @@ const logger = getLogger('guildDataHub');
 const DEFAULT_REQUEST_TIMEOUT_MS = 5_000;
 const PENDING_LIMIT = 200;
 
-export type GuildDataFailureReason = 'redis_unavailable' | 'timeout';
+export type GuildDataFailureReason = 'redis_unavailable' | 'timeout' | 'bot_error';
 export type GuildDataResult =
-	{ ok: true; channels?: GuildChannelItem[]; roles?: GuildRoleItem[]; members?: GuildMemberItem[] } | { ok: false; reason: GuildDataFailureReason };
+	| { ok: true; channels?: GuildChannelItem[]; roles?: GuildRoleItem[]; members?: GuildMemberItem[] }
+	| { ok: false; reason: GuildDataFailureReason; message?: string };
 
 export interface GuildDataPendingMeta {
 	guildId: string;
@@ -35,7 +36,7 @@ export const hub = createRequestReplyHub<typeof guildDataRpc, GuildDataPendingMe
 	toResult: (response) => {
 		if (response.error) {
 			logger.debug(`Guild data response ${response.requestId} carried error: ${response.error}`);
-			return { ok: false, reason: 'timeout' };
+			return { ok: false, reason: 'bot_error', message: response.error };
 		}
 		return { ok: true, channels: response.channels, roles: response.roles, members: response.members };
 	},
