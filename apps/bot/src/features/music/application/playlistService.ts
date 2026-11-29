@@ -176,7 +176,7 @@ export class PlaylistService {
 			orderBy: { position: 'asc' }
 		});
 
-		return { playlist, tracks };
+		return { playlist, tracks: tracks.filter((entry) => entry.track) };
 	}
 
 	private async getPlaylistByName(userId: string, name: string) {

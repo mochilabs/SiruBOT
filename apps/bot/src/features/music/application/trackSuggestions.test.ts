@@ -8,6 +8,15 @@ function row(trackId: string): SuggestionHistoryRow {
 const noShuffle = () => 0.999_999;
 
 describe('mixSuggestions', () => {
+	it('skips history rows whose track row is missing or has an empty title', () => {
+		const rows: SuggestionHistoryRow[] = [
+			row('a'),
+			{ trackId: 'gone', track: null },
+			{ trackId: 'blank', track: { title: '', artist: '', url: '' } }
+		];
+		expect(mixSuggestions(rows, noShuffle).map((track) => track.title)).toEqual(['title-a']);
+	});
+
 	it('puts most-played tracks first, then other recent tracks without duplicates', () => {
 		const rows = ['a', 'b', 'a', 'c', 'b', 'a', 'd'].map(row);
 		const result = mixSuggestions(rows, noShuffle).map((track) => track.title);
