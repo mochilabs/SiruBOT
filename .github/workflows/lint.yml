@@ -21,7 +21,7 @@ jobs:
       - name: Enable Corepack and set Yarn version
         run: |
           corepack enable
-          corepack prepare yarn@4.10.3 --activate
+          corepack prepare yarn@4.19.0 --activate
  
       - name: Setup Node.js environment
         uses: actions/setup-node@v5
@@ -37,6 +37,15 @@ jobs:
 
       - name: Typecheck
         run: yarn typecheck
+
+      - name: Restore Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: apps/dashboard/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('yarn.lock') }}-${{ hashFiles('apps/dashboard/src/**', 'apps/dashboard/next.config.ts') }}
+          restore-keys: |
+            next-build-${{ runner.os }}-${{ hashFiles('yarn.lock') }}-
+            next-build-${{ runner.os }}-
 
       - name: Build
         # 바로 위 Typecheck 단계가 이미 타입을 검사하므로 next build의 중복 검사는 건너뛰어요.

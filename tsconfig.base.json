@@ -7,7 +7,6 @@
 		"incremental": false,
 		"skipLibCheck": true,
 		"allowImportingTsExtensions": true,
-		"baseUrl": ".",
 		"paths": {
 			"@sirubot/utils": ["./packages/utils/src/index.ts"],
 			"@sirubot/app-kit": ["./packages/app-kit/src/index.ts"],

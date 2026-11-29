@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-RUN corepack enable && corepack prepare yarn@4.12.0
+RUN corepack enable && corepack prepare yarn@4.19.0
 
 # Pruned monorepo (dependencies only)
 FROM base AS deps

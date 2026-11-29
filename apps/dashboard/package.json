@@ -51,7 +51,7 @@
     "eslint-config-next": "16.4.6",
     "eslint-plugin-simple-import-sort": "^13.0.0",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   },
   "optionalDependencies": {
     "@next/swc-wasm-nodejs": "16.4.6"
