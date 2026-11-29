@@ -72,12 +72,12 @@ async function renderImageTyped(logger: AppLogger, path: string, body: unknown, 
 	}
 }
 
-async function gatewayGet<T>(path: string): Promise<T> {
+async function gatewayGet<T>(path: string, timeoutMs: number = GATEWAY_TIMEOUT_MS): Promise<T> {
 	const base = gatewayBaseUrl();
 	if (!base) throw new Error('data-api disabled');
 	const res = await fetch(`${base}${path}`, {
 		headers: dataApiAuthHeaders(),
-		signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
+		signal: AbortSignal.timeout(timeoutMs)
 	});
 	if (!res.ok) {
 		let identifier = `data_api_${res.status}`;
@@ -90,6 +90,19 @@ async function gatewayGet<T>(path: string): Promise<T> {
 		throw new GatewayDomainError(identifier, message);
 	}
 	return (await res.json()) as T;
+}
+
+export interface RecentPlaybackError {
+	type: string;
+	guildId: string | null;
+	nodeId: string | null;
+	count: number;
+	at: number;
+}
+
+async function fetchRecentPlaybackErrors(): Promise<RecentPlaybackError[]> {
+	const status = await gatewayGet<{ playback?: { recentErrors?: RecentPlaybackError[] } }>('/v1/status', 2_000);
+	return status.playback?.recentErrors ?? [];
 }
 
 export async function fetchOhaasaKo(): Promise<DailyHoroscope> {
@@ -335,6 +348,7 @@ export interface DataApiClientDeps {
 export function createDataApiClient(deps: DataApiClientDeps) {
 	const { logger } = deps;
 	return {
+		fetchRecentPlaybackErrors,
 		renderNowPlayingCard: (data: NowPlayingCardRequest) => renderNowPlayingCard(logger, data),
 		renderOhaasaCard: (data: OhaasaCardRequest) => renderOhaasaCard(logger, data),
 		renderOhaasaTopCard: (data: OhaasaTopCardRequest) => renderOhaasaTopCard(logger, data),

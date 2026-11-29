@@ -1,22 +1,8 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { buildPingLines } from '../pingSummary.ts';
 import { pingView } from '../views/ping.ts';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
-
-function ms(value: number): string {
-	return `${Math.round(value)}ms`;
-}
-
-function latencyEmoji(value: number): string {
-	if (value < 0) return '⚪';
-	if (value < 50) return '🟢';
-	if (value < 150) return '🟡';
-	return '🔴';
-}
-
-function metricLine(emoji: string, label: string, value: string): string {
-	return `${emoji} **${label}**: \`${value}\``;
-}
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
@@ -42,57 +28,36 @@ export class PingCommand extends Command {
 		const apiRoundTrip = Date.now() - interaction.createdTimestamp;
 		const deferOverhead = Date.now() - deferStart;
 
-		const client = this.container.client;
-		const lines: string[] = ['### 📡 핑 (Ping)', ''];
+		const { client, audio, redisStore } = this.container;
 
-		lines.push(metricLine('⚡', '명령어 처리', ms(apiRoundTrip + deferOverhead)));
-		lines.push('');
+		const pings = [...client.ws.shards.values()].map((shard) => shard.ping).filter((ping) => ping >= 0);
+		const gatewayMs = pings.length > 0 ? pings.reduce((a, b) => a + b, 0) / pings.length : -1;
+		const commandMs = apiRoundTrip + deferOverhead;
 
-		const shards = [...client.ws.shards.values()];
-		if (shards.length > 0) {
-			const pings = shards.map((shard) => shard.ping).filter((ping) => ping >= 0);
-			const avgPing = pings.length > 0 ? pings.reduce((a, b) => a + b, 0) / pings.length : -1;
-			lines.push(metricLine(latencyEmoji(avgPing), '게이트웨이', pings.length > 0 ? ms(avgPing) : '측정 중...'));
-			if (shards.length > 1) {
-				lines.push(`-# 샤드별: ${shards.map((shard) => `#${shard.id} ${shard.ping >= 0 ? ms(shard.ping) : 'N/A'}`).join(' · ')}`);
-			}
-		} else {
-			lines.push(metricLine('⚪', '게이트웨이', '샤드 없음'));
-		}
-		lines.push('');
+		const nodes = audio
+			? [...audio.nodeManager.nodes.values()].map((node) => ({ id: node.id, connected: node.connected, ping: node.heartBeatPing }))
+			: [];
+		const guildNodeId = interaction.guildId ? (audio?.getPlayer(interaction.guildId)?.node.id ?? null) : null;
 
-		const shardClient = this.container.shardClient;
-		if (shardClient?.getIdentity()) {
-			const shardIds = shardClient.getIdentity()!.shardIds;
-			lines.push(metricLine('🟢', '샤드 매니저', `연결됨 (샤드 ${shardIds.join(', ')})`));
-		} else {
-			lines.push(metricLine('⚪', '샤드 매니저', '미연결 (개발 모드)'));
-		}
-		lines.push('');
+		const [notice, errors] = await Promise.all([
+			this.container.incidentNotice.current().catch(() => null),
+			this.container.dataApi.fetchRecentPlaybackErrors().catch(() => [])
+		]);
 
-		const audio = this.container.audio;
-		if (audio) {
-			const nodes = [...audio.nodeManager.nodes.values()];
-			if (nodes.length > 0) {
-				for (const node of nodes) {
-					const connectionPing = node.heartBeatPing;
-					const emoji = !node.connected ? '🔴' : latencyEmoji(connectionPing);
-					const value = !node.connected ? '연결 끊김' : connectionPing >= 0 ? ms(connectionPing) : '측정 중...';
-					lines.push(metricLine(emoji, `Lavalink (${node.id})`, value));
-				}
-			} else {
-				lines.push(metricLine('🔴', 'Lavalink', '노드 없음'));
-			}
-		} else {
-			lines.push(metricLine('🔴', 'Lavalink', '초기화 안 됨'));
-		}
-		lines.push('');
-
-		const redis = this.container.redisStore;
-		lines.push(metricLine(redis.ready ? '🟢' : '🔴', 'Redis', redis.ready ? '정상' : '미연결'));
+		const lines = buildPingLines({
+			now: Date.now(),
+			guildId: interaction.guildId,
+			commandMs,
+			gatewayMs,
+			redisReady: redisStore.ready,
+			nodes,
+			guildNodeId,
+			notice,
+			errors
+		});
 
 		await interaction.editReply({
-			components: [pingView(lines, deferOverhead)],
+			components: [pingView(lines)],
 			flags: [MessageFlags.IsComponentsV2]
 		});
 	}
