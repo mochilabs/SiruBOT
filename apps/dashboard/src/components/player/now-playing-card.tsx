@@ -295,10 +295,10 @@ export function NowPlaying({
           <img
             src={state.artworkUrl}
             alt=""
-            className="h-20 w-20 shrink-0 rounded-control object-cover sm:h-24 sm:w-24"
+            className="h-24 w-24 shrink-0 rounded-control object-cover"
           />
         ) : (
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground sm:h-24 sm:w-24">
+          <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground">
             <ListMusic size={24} />
           </div>
         )}

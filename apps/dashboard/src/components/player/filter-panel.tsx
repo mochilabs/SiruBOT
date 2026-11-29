@@ -322,8 +322,19 @@ export function FilterPanel({
           <SlidersHorizontal className="h-4 w-4 shrink-0 text-primary-text" aria-hidden />
           <span className="shrink-0 text-sm font-semibold text-foreground">오디오 필터</span>
           {/* Only useful while collapsed: when open, the toggles and presets below already show it. */}
-          <span className={cn("min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground", open && "invisible")}>
-            {filterSummary}
+          <span className={cn("flex min-w-0 flex-1 items-center gap-1 overflow-hidden", open && "invisible")}>
+            {filterSummary.length === 0 ? (
+              <span className="text-xs font-medium text-muted-foreground">꺼짐</span>
+            ) : (
+              filterSummary.map((label) => (
+                <span
+                  key={label}
+                  className="shrink-0 whitespace-nowrap rounded-full bg-surface-3 px-2 py-0.5 text-xs font-medium text-primary-text"
+                >
+                  {label}
+                </span>
+              ))
+            )}
           </span>
           <ChevronDown
             size={16}
@@ -461,9 +472,9 @@ function summarizeFilters({
   presetName: string | null;
   eqAdjusted: boolean;
   modified: boolean;
-}): string {
+}): string[] {
   const parts: string[] = FILTER_TOGGLES.filter((t) => toggles.includes(t.name)).map((t) => t.label);
   if (presetName) parts.push(modified ? `EQ ${presetName} (수정됨)` : `EQ ${presetName}`);
   else if (eqAdjusted) parts.push("EQ 직접 조정");
-  return parts.length > 0 ? parts.join(" · ") : "꺼짐";
+  return parts;
 }

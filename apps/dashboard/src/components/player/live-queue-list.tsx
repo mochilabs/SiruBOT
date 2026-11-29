@@ -173,12 +173,12 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                       href={track.uri!}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="block truncate text-sm font-semibold text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
+                      className="block truncate text-base font-semibold text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
                     >
                       {track.title}
                     </a>
                   ) : (
-                    <p className="truncate text-sm font-semibold text-foreground">
+                    <p className="truncate text-base font-semibold text-foreground">
                       {track.title}
                     </p>
                   )}
@@ -188,7 +188,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                     </Badge>
                   )}
                 </div>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="truncate text-xs text-muted-foreground/70">
                   {track.author}
                   {track.requesterName ? ` · 신청: ${track.requesterName}` : ""}
                 </p>
