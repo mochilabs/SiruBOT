@@ -1,3 +1,5 @@
+import type { PlayerWebPlayOutcome } from "@sirubot/utils/playerWeb";
+
 interface DataApiPlaybackCounts {
   track_start: number;
   track_end: number;
@@ -85,6 +87,7 @@ export interface PlayerWebApiResult {
   ok: boolean;
   tracks: PlayerWebTrackSummary[] | null;
   voice: PlayerVoiceContextData | null;
+  play: PlayerWebPlayOutcome | null;
   error: string | null;
   code?: string;
   status: number;

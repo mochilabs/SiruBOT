@@ -130,7 +130,17 @@ export function createPlayerWebResponder(): RedisBinding {
 					})
 				);
 			}
-			return {};
+			// Adding during a recommendation's crossfade replaces it, so the song plays now even though the player was busy.
+			const started = result.wasIdle || result.player.queue.current === track;
+			const queueIndex = getUserQueuedTracks(result.player).indexOf(track as Track);
+			return {
+				play: {
+					status: started ? 'started' : 'queued',
+					title: track.info.title.slice(0, 500),
+					count: Math.max(1, result.queued.length),
+					...(!started && queueIndex >= 0 ? { position: queueIndex + 1 } : {})
+				}
+			};
 		} finally {
 			inFlight.delete(guildId);
 		}

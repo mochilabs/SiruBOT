@@ -157,6 +157,7 @@ export {
 	type PlayerWebControlRequest,
 	playerWebControlRequestSchema,
 	type PlayerWebKind,
+	type PlayerWebPlayOutcome,
 	type PlayerWebPlayRequest,
 	playerWebPlayRequestSchema,
 	playerWebPlayUriSchema,

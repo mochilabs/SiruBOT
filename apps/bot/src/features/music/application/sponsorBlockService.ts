@@ -101,7 +101,8 @@ export class SponsorBlockService {
 		return outro.startMs;
 	}
 
-	public startTrack(player: CustomPlayer, track: Track | null): void {
+	/** `startedAtMs` is where the mixer began the track; segments ending by then were already skipped. */
+	public startTrack(player: CustomPlayer, track: Track | null, startedAtMs?: number): void {
 		this.stop(player);
 		const videoId = resolveYouTubeVideoId(track);
 		if (!track || !videoId || track.info.isStream || !track.info.isSeekable) return;
@@ -111,7 +112,7 @@ export class SponsorBlockService {
 			categories: new Set(),
 			timer: null,
 			busy: false,
-			lastSkipEnd: -1,
+			lastSkipEnd: startedAtMs ?? -1,
 			crossfadeMs: 0,
 			outroArmTimer: null,
 			lastOutroArmKey: null

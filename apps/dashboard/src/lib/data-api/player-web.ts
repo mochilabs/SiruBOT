@@ -1,4 +1,4 @@
-import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
+import type { PlayerWebControlAction, PlayerWebPlayOutcome } from "@sirubot/utils/playerWeb";
 
 import { forwardDataApiGet, forwardDataApiPost } from "./client";
 import type { PlayerVoiceContextData, PlayerWebApiResult, PlayerWebTrackSummary } from "./types";
@@ -11,12 +11,14 @@ async function requestPlayerWeb(
     ok: true;
     tracks: PlayerWebTrackSummary[] | null;
     voice: PlayerVoiceContextData | null;
+    play?: PlayerWebPlayOutcome | null;
   }>(path, body);
   if (!result.ok) {
     return {
       ok: false,
       tracks: null,
       voice: null,
+      play: null,
       error: result.message ?? null,
       ...(result.code ? { code: result.code } : {}),
       status: result.status,
@@ -26,6 +28,7 @@ async function requestPlayerWeb(
     ok: true,
     tracks: result.data.tracks ?? null,
     voice: result.data.voice ?? null,
+    play: result.data.play ?? null,
     error: null,
     status: 200,
   };
@@ -94,6 +97,7 @@ export async function fetchPlayerVoiceContext(
       ok: false,
       tracks: null,
       voice: null,
+      play: null,
       error: result.message ?? null,
       status: result.status,
     };
@@ -102,6 +106,7 @@ export async function fetchPlayerVoiceContext(
     ok: true,
     tracks: null,
     voice: result.data.voice ?? null,
+    play: null,
     error: null,
     status: 200,
   };

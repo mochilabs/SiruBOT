@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { PLAYER_WEB_CODE_SEARCH_EMPTY } from "@sirubot/utils/playerWeb";
+import { PLAYER_WEB_CODE_SEARCH_EMPTY, type PlayerWebPlayOutcome } from "@sirubot/utils/playerWeb";
 import { formatDuration } from "@sirubot/utils/time";
 import { ListMusic, Loader2, Play, Search, X } from "lucide-react";
 
@@ -117,6 +117,14 @@ function SearchResultRow({
 	);
 }
 
+function playOutcomeToast(play: PlayerWebPlayOutcome | null): [string, string | undefined] {
+	if (!play) return ["재생을 요청했어요.", undefined];
+	const extra = play.count > 1 ? ` 외 ${play.count - 1}곡` : "";
+	if (play.status === "started") return ["재생을 시작했어요.", `${play.title}${extra}`];
+	const where = play.position ? ` · 대기열 ${play.position}번째` : "";
+	return ["대기열에 추가했어요.", `${play.title}${extra}${where}`];
+}
+
 export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const toast = useToast();
 	const [query, setQuery] = useState("");
@@ -154,9 +162,10 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ uri }),
 				});
-				const body = (await res.json().catch(() => null)) as { error?: string } | null;
+				const body = (await res.json().catch(() => null)) as { error?: string; play?: PlayerWebPlayOutcome | null } | null;
 				if (res.ok) {
-					toast.success("재생을 요청했어요.", "봇이 음성 채널에 접속해 재생해요.");
+					const [title, description] = playOutcomeToast(body?.play ?? null);
+					toast.success(title, description);
 					return;
 				}
 				showToastError(body?.error, "재생을 시작하지 못했어요.");

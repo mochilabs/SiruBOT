@@ -26,6 +26,7 @@ describe("requestPlayerSearch", () => {
 			ok: true,
 			tracks: [{ title: "곡", author: "아티스트", durationMs: 1000, artworkUrl: null, uri: "yt:abc", sourceName: "youtube", isStream: false }],
 			voice: { inVoice: true, voiceChannelName: "일반", canControl: true, canPlay: true },
+			play: null,
 			error: null,
 			status: 200,
 		});
@@ -38,6 +39,7 @@ describe("requestPlayerSearch", () => {
 			ok: false,
 			tracks: null,
 			voice: null,
+			play: null,
 			error: "음성 채널에 먼저 접속해 주세요.",
 			status: 403,
 		});
@@ -61,6 +63,7 @@ describe("requestPlayerPlay", () => {
 			ok: true,
 			tracks: null,
 			voice: null,
+			play: null,
 			error: null,
 			status: 200,
 		});
@@ -69,6 +72,14 @@ describe("requestPlayerPlay", () => {
 			userId: "user-1",
 			uri: "https://youtube.com/watch?v=1",
 		});
+	});
+});
+
+describe("requestPlayerPlay outcome", () => {
+	it("봇이 알려준 재생 결과를 그대로 넘겨요", async () => {
+		const play = { status: "queued" as const, title: "Song", count: 1, position: 3 };
+		vi.mocked(forwardDataApiPost).mockResolvedValue({ ok: true, data: { ok: true, tracks: null, voice: null, play } });
+		await expect(requestPlayerPlay("guild-1", "user-1", "https://youtube.com/watch?v=1")).resolves.toMatchObject({ ok: true, play });
 	});
 });
 
@@ -105,6 +116,7 @@ describe("fetchPlayerVoiceContext", () => {
 			ok: true,
 			tracks: null,
 			voice: { inVoice: true, voiceChannelName: "일반", canControl: false, canPlay: false },
+			play: null,
 			error: null,
 			status: 200,
 		});
@@ -117,6 +129,7 @@ describe("fetchPlayerVoiceContext", () => {
 			ok: false,
 			tracks: null,
 			voice: null,
+			play: null,
 			error: "Redis 장애",
 			status: 503,
 		});

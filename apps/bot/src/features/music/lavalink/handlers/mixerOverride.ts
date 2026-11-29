@@ -17,6 +17,7 @@ export const isOverrideInFlight = (p: CustomPlayer) => (p.mixerRuntime?.pending?
 
 export function clearMixerRuntime(player: CustomPlayer): void {
 	cancelPendingInvalidate(player);
+	if (player.mixerRuntime) player.mixerRuntime.armedStart = null;
 	if (!player.mixerRuntime?.pending) return;
 	for (const pending of player.mixerRuntime.pending.values()) {
 		clearTimeout(pending.timer);
@@ -54,6 +55,7 @@ export async function sendOverride(
 ): Promise<'sent' | 'deduped' | 'resynced'> {
 	const state = rt(player);
 	if (!state) return 'sent';
+	state.armedStart = null;
 	const canonicalEncoded = encodedTrack ? normalizeTrackEncoded(encodedTrack) : null;
 	const intentKey = `${player.currentEpoch}:${action}:${canonicalEncoded ?? ''}`;
 	for (const p of state.pending.values()) {

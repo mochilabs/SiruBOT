@@ -6,7 +6,7 @@ import { CustomPlayer } from '../player/customPlayer.ts';
 import type { LavalinkDeps } from '../deps.ts';
 import { cancelPendingInvalidate, getTargetNextTrack, getTrackUid, notifyQueueMutated, type QueueMutationOptions } from '../queue/queueWrapper.ts';
 import { isTtsClip } from '../requester.ts';
-import { isSameEncodedTrack, isSameTrack, normalizeTrackEncoded } from './playbackWatchdog.ts';
+import { isSameEncodedTrack, isSameTrack, normalizeTrackEncoded, syncQueueToNowPlaying } from './playbackWatchdog.ts';
 import { MixerRequestError, type ArmRequestOptions } from '../mixerProtocol.ts';
 import { formatRecordError } from '../../application/trackService.ts';
 import * as guildMixer from '../../../../services/guildSettings/mixer.ts';
@@ -162,6 +162,11 @@ async function armOptions(deps: LavalinkDeps, player: CustomPlayer, target: Trac
 	return options;
 }
 
+function rememberArmedStart(player: CustomPlayer, options: ArmRequestOptions): void {
+	rt(player).armedStart =
+		options.encodedTrack && options.startPositionMs !== undefined ? { encoded: options.encodedTrack, startMs: options.startPositionMs } : null;
+}
+
 export async function handleMixerNeedNext(deps: LavalinkDeps, player: CustomPlayer, _event: MixerNeedNextEventPayload): Promise<void> {
 	// Music slots during solo TTS playback are owned by continueAfterTtsClip.
 	if (isTtsClip(player.queue?.current)) return;
@@ -186,9 +191,12 @@ export async function handleMixerNeedNext(deps: LavalinkDeps, player: CustomPlay
 		if (stale() || getTrackUid(shouldArm ? getTargetNextTrack(player) : null) !== getTrackUid(target)) return;
 		cancelPendingInvalidate(player);
 		options.epoch = player.currentEpoch;
+		// Recorded before the call: the mixer's TrackStart can arrive over the socket before the HTTP reply.
+		rememberArmedStart(player, options);
 		await deps.mixerService.arm(player, options, key);
 		player.mixerRuntime.lastTargetUid = getTrackUid(target);
 	} catch (error: unknown) {
+		rt(player).armedStart = null;
 		if (!(error instanceof MixerRequestError) || error.status !== 409) {
 			deps.logger.warn(`[mixer] arm failed on guild ${player.guildId}: ${error instanceof Error ? error.message : String(error)}`);
 			return;
@@ -210,9 +218,11 @@ export async function handleMixerNeedNext(deps: LavalinkDeps, player: CustomPlay
 			if (stale() || getTrackUid(shouldArm ? getTargetNextTrack(player) : null) !== getTrackUid(latestTarget)) return;
 			cancelPendingInvalidate(player);
 			options.epoch = player.currentEpoch;
+			rememberArmedStart(player, options);
 			await deps.mixerService.arm(player, options);
 			player.mixerRuntime.lastTargetUid = getTrackUid(latestTarget);
 		} catch (retryError) {
+			rt(player).armedStart = null;
 			deps.logger.error(
 				`[mixer] arm retry failed on guild ${player.guildId}: ${retryError instanceof Error ? retryError.message : String(retryError)}`
 			);
@@ -277,15 +287,19 @@ async function recover(deps: LavalinkDeps, player: CustomPlayer, reason: 'stale'
 				deps.logger.info(`[mixer] recovery (${reason}) reconciled to current playing track on guild ${player.guildId}`);
 				return;
 			}
-			if (head && (isSameTrack(serverTrack, head) || isSameEncodedTrack(serverTrack.encoded, serverEncoded))) {
+			if (head && (isSameTrack(serverTrack, head) || isSameEncodedTrack(head.encoded, serverEncoded))) {
 				rt(player).transitionSeq++;
 				commitLocal(deps, player, head, { invalidate: false, bumpEpoch: false });
 				deps.logger.info(`[mixer] recovery (${reason}) reconciled to server head track on guild ${player.guildId}`);
 				return;
 			}
 			if (isSameTrack(serverTrack, { encoded: serverEncoded })) {
-				commitLocalIfMatches(deps, player, serverEncoded);
-				deps.logger.info(`[mixer] recovery (${reason}) reconciled to server track on guild ${player.guildId}`);
+				const committed = commitQueuedServerTrack(deps, player, serverEncoded);
+				deps.logger.info(
+					committed
+						? `[mixer] recovery (${reason}) reconciled to queued server track on guild ${player.guildId}`
+						: `[mixer] recovery (${reason}) server track is not queued locally, waiting for trackStart on guild ${player.guildId}`
+				);
 				return;
 			}
 		}
@@ -317,12 +331,15 @@ async function fetchServerTrackById(player: CustomPlayer): Promise<{ encoded?: s
 	}
 }
 
-function commitLocalIfMatches(deps: LavalinkDeps, player: CustomPlayer, serverEncoded: string): void {
-	const head = getTargetNextTrack(player) ?? (player.queue.tracks[0] as Track | undefined);
-	if (head && isSameEncodedTrack(head.encoded, serverEncoded)) {
-		rt(player).transitionSeq++;
-		commitLocal(deps, player, head, { invalidate: false, bumpEpoch: false });
-	}
+function commitQueuedServerTrack(deps: LavalinkDeps, player: CustomPlayer, serverEncoded: string): boolean {
+	const queued = player.queue.tracks.find((t) => isSameEncodedTrack(t.encoded, serverEncoded)) as Track | undefined;
+	if (!queued) return false;
+	rt(player).transitionSeq++;
+	syncQueueToNowPlaying(player, queued);
+	if (player.transitionState) player.transitionState.confirmedNowPlaying = queued;
+	notifyQueueMutated(deps, player, { invalidate: false, bumpEpoch: false });
+	deps.playerNotifier.updateController(player);
+	return true;
 }
 
 export async function handleMixerTrackEnd(deps: LavalinkDeps, player: CustomPlayer, event: TrackEndEvent): Promise<void> {

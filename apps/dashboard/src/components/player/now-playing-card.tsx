@@ -5,12 +5,13 @@ import { formatDuration } from "@sirubot/utils/time";
 import { Check, Heart, ListMusic, Pause, Play, Repeat, Repeat1, RepeatOff, SkipBack, SkipForward, Square, Volume2, X } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
+import type { PlayerFavoriteState } from "@/app/api/servers/[id]/player/favorite/route";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/components/ui/toast";
 import { PLAYER_VOLUME_MAX } from "@/lib/player-constants";
-import { prettySourceName } from "@/utils";
+import { createApiFetcher, useGuildResource } from "@/lib/swr";
 
 import { interpolatedPositionMs, ProgressBar } from "./live-progress-bar";
 import { CONTROL_BLOCKED_HINT, sendPlayerCommand, VOICE_CONTEXT_REFRESH_MS } from "./player-command";
@@ -18,6 +19,7 @@ import { useArtworkColor } from "./use-artwork-color";
 import { useVoiceContext } from "./voice-context";
 
 const VOLUME_SEND_DEBOUNCE_MS = 400;
+const favoriteFetcher = createApiFetcher<PlayerFavoriteState>("즐겨찾기 상태를 불러오지 못했어요.");
 
 interface NowPlayingProps {
   state: LivePlayerState;
@@ -216,29 +218,46 @@ export function NowPlaying({
     commandPendingRef.current = false;
   }, [controlsDisabled, failCommand, guildId, seekTargetMs]);
 
+  const favoriteUri = hasCurrentTrack && /^https?:\/\//i.test(state.trackUri ?? "") ? state.trackUri : null;
+  const { data: favoriteState, mutate: mutateFavorite } = useGuildResource(
+    guildId,
+    `/player/favorite?uri=${encodeURIComponent(favoriteUri ?? "")}`,
+    { fetcher: favoriteFetcher, enabled: favoriteUri !== null },
+  );
+  const isFavorite = favoriteState?.favorite ?? false;
   const [favoritePending, setFavoritePending] = useState(false);
   const handleFavorite = useCallback(async () => {
-    if (favoritePending || !state.trackUri) return;
+    if (favoritePending || !favoriteUri) return;
+    const removeTrackId = isFavorite ? (favoriteState?.trackId ?? null) : null;
+    const removing = removeTrackId !== null;
     setFavoritePending(true);
     try {
-      const res = await fetch(`/api/servers/${guildId}/player/favorite`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ uri: state.trackUri }),
-      });
+      const res = removing
+        ? await fetch(`/api/favorites?trackId=${encodeURIComponent(removeTrackId)}`, { method: "DELETE" })
+        : await fetch(`/api/servers/${guildId}/player/favorite`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ uri: favoriteUri }),
+          });
       const body = (await res.json().catch(() => null)) as {
         error?: string;
         alreadyAdded?: boolean;
+        alreadyRemoved?: boolean;
       } | null;
-      if (res.ok) toast.success("즐겨찾기에 추가했어요.");
+      if (removing) {
+        if (res.ok || body?.alreadyRemoved) toast.success("즐겨찾기에서 뺐어요.");
+        else toast.error(body?.error ?? "즐겨찾기에서 빼지 못했어요.");
+      } else if (res.ok) toast.success("즐겨찾기에 추가했어요.");
       else if (body?.alreadyAdded) toast.info("이미 즐겨찾기에 있는 곡이에요.");
       else toast.error(body?.error ?? "즐겨찾기에 추가하지 못했어요.");
     } catch {
-      toast.error("즐겨찾기에 추가하지 못했어요.");
+      toast.error(removing ? "즐겨찾기에서 빼지 못했어요." : "즐겨찾기에 추가하지 못했어요.");
     } finally {
+      await mutateFavorite();
       setFavoritePending(false);
     }
-  }, [favoritePending, guildId, state.trackUri, toast]);
+  }, [favoritePending, favoriteState?.trackId, favoriteUri, guildId, isFavorite, mutateFavorite, toast]);
+  const favoriteLabel = isFavorite ? "즐겨찾기에서 빼기" : "즐겨찾기에 추가";
 
   return (
     <section className="relative isolate flex flex-col gap-3 overflow-hidden rounded-row bg-surface-2 p-3 sm:p-4">
@@ -281,12 +300,6 @@ export function NowPlaying({
                 </span>
               )}
             </div>
-            {state.sourceName && (
-              <span className="shrink-0 text-xs font-medium text-muted-foreground">
-                {state.isStream ? "실시간 스트림 · " : ""}
-                {prettySourceName(state.sourceName)}
-              </span>
-            )}
           </div>
           <div className="flex min-w-0 items-center gap-1">
             <div className="min-w-0 flex-1">
@@ -308,13 +321,14 @@ export function NowPlaying({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="shrink-0 text-muted-foreground hover:text-primary-text pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-              icon={<Heart size={16} />}
+              className={`shrink-0 hover:text-primary-text pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${isFavorite ? "text-primary-text" : "text-muted-foreground"}`}
+              icon={<Heart size={16} fill={isFavorite ? "currentColor" : "none"} />}
               onClick={handleFavorite}
               loading={favoritePending}
-              disabled={favoritePending || !state.trackUri || !hasCurrentTrack}
-              aria-label="즐겨찾기에 추가"
-              title="즐겨찾기에 추가"
+              disabled={favoritePending || !favoriteUri}
+              aria-pressed={isFavorite}
+              aria-label={favoriteLabel}
+              title={favoriteLabel}
             />
           </div>
           <p className="truncate text-sm text-muted-foreground">

@@ -192,7 +192,10 @@ export async function fetchRelatedCandidate(
 
 		if (availableTracks.length > 0) {
 			const selectedTrack = pickBySimilarity(deps, availableTracks, lastPlayedTrack);
-			if (selectedTrack) return selectedTrack;
+			if (selectedTrack) {
+				player.relatedPicks?.remember(selectedTrack);
+				return selectedTrack;
+			}
 		}
 
 		deps.logger.debug(`No eligible related tracks found for: ${lastPlayedTrack.info.identifier} (candidates: ${searchResult.tracks.length})`);

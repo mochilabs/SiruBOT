@@ -93,6 +93,26 @@ describe('BOT SponsorBlock ownership', () => {
 		service.stop(playing);
 	});
 
+	it('does not repeat an intro skip the mixer already applied, but still skips later segments', async () => {
+		vi.mocked(fetchSponsorBlockSegments).mockResolvedValue([
+			{ category: 'intro', startMs: 0, endMs: 15000 },
+			{ category: 'sponsor', startMs: 20000, endMs: 25000 }
+		]);
+		const service = makeService();
+		const current = track();
+		const playing = player(current);
+		playing.queue.tracks.splice(0);
+		service.startTrack(playing, current, 15000);
+		await vi.waitFor(() => expect(fetchSponsorBlockSegments).toHaveBeenCalled());
+		await Promise.resolve();
+		expect(playing.seek).not.toHaveBeenCalled();
+		Object.assign(playing, { position: 20000 });
+		service.tick(playing);
+		await vi.waitFor(() => expect(playing.seek).toHaveBeenCalledWith(25000));
+		expect(playing.seek).toHaveBeenCalledTimes(1);
+		service.stop(playing);
+	});
+
 	it('discards a lookup completed after the player changes tracks', async () => {
 		const pending = Promise.withResolvers<Awaited<ReturnType<typeof fetchSponsorBlockSegments>>>();
 		vi.mocked(fetchSponsorBlockSegments).mockReturnValue(pending.promise);

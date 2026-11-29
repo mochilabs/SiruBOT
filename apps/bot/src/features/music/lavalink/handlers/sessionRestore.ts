@@ -249,7 +249,7 @@ export class SessionRestoreEngine {
 			typeof rawParsed?.epoch === 'number' ? rawParsed.epoch : typeof savedPlayer.currentEpoch === 'number' ? savedPlayer.currentEpoch : 1;
 		createdPlayer.currentEpoch = Math.max(savedEpoch, pluginState?.lastKnownEpoch ?? 1) + 10;
 		if (!createdPlayer.mixerRuntime) {
-			createdPlayer.mixerRuntime = { pending: new Map(), transitionSeq: 0, lastTargetUid: null, invalidateTimer: null };
+			createdPlayer.mixerRuntime = { pending: new Map(), transitionSeq: 0, lastTargetUid: null, invalidateTimer: null, armedStart: null };
 		}
 
 		const serverTrack = lavalinkPlayer.track?.encoded ?? null;

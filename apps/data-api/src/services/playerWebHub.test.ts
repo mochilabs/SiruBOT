@@ -132,6 +132,14 @@ describe('playerWebHub pending correlation', () => {
 		await assertion;
 	});
 
+	it('passes the play outcome through', async () => {
+		const registry = makeRegistry();
+		const play = { status: 'started', title: 'Song', count: 1 };
+		const promise = registry.register(REQUEST_ID, 'guild-1', 'play', 12_000);
+		expect(registry.handleRaw(JSON.stringify({ requestId: REQUEST_ID, guildId: 'guild-1', kind: 'play', play }))).toBe('resolved');
+		await expect(promise).resolves.toMatchObject({ ok: true, play });
+	});
+
 	it('leaves unexpired requests pending when the schema rejects the payload', () => {
 		const registry = makeRegistry();
 		registry.register(REQUEST_ID, 'guild-1', 'search', 10_000);

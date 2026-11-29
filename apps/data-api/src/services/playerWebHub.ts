@@ -5,6 +5,7 @@ import {
 	type PlayerVoiceContext,
 	type PlayerWebControlRequest,
 	type PlayerWebKind,
+	type PlayerWebPlayOutcome,
 	type PlayerWebPlayRequest,
 	type PlayerWebSearchRequest,
 	type PlayerWebTrack,
@@ -25,7 +26,7 @@ const PENDING_LIMIT = 200;
 
 export type PlayerWebFailureReason = 'redis_unavailable' | 'timeout' | 'bot_error';
 export type PlayerWebResult =
-	| { ok: true; tracks?: PlayerWebTrack[]; voice?: PlayerVoiceContext }
+	| { ok: true; tracks?: PlayerWebTrack[]; voice?: PlayerVoiceContext; play?: PlayerWebPlayOutcome }
 	| { ok: false; reason: PlayerWebFailureReason; message: string | null; code?: string };
 
 export interface PlayerWebPendingMeta {
@@ -46,7 +47,7 @@ export const hub = createRequestReplyHub<typeof playerWebRpc, PlayerWebPendingMe
 		if (response.error) {
 			return { ok: false, reason: 'bot_error', message: response.error, ...(response.code ? { code: response.code } : {}) };
 		}
-		return { ok: true, tracks: response.tracks, voice: response.voice };
+		return { ok: true, tracks: response.tracks, voice: response.voice, play: response.play };
 	},
 	timeoutResult: () => ({ ok: false, reason: 'timeout', message: null }),
 	unavailableResult: () => ({ ok: false, reason: 'redis_unavailable', message: null })

@@ -4,11 +4,40 @@ import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { db } from "@/lib/db";
-import { MAX_TRACKS_PER_PLAYLIST } from "@/lib/playlist-constants";
+import { FAVORITES_PLAYLIST_NAME, MAX_TRACKS_PER_PLAYLIST } from "@/lib/playlist-constants";
 import { ensureUserAndFavorites } from "@/lib/playlist-favorites";
-import { WRITE_RATE } from "@/lib/rate-limit";
+import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 
 const favoriteSchema = z.object({ uri: playerWebPlayUriSchema });
+
+export interface PlayerFavoriteState {
+  trackId: string | null;
+  favorite: boolean;
+}
+
+export const GET = createGuildApiHandler({
+  role: "member",
+  rate: READ_RATE,
+  key: "player-favorite-get",
+  handler: async ({ request, authz }) => {
+    const uri = playerWebPlayUriSchema.safeParse(new URL(request.url).searchParams.get("uri"));
+    if (!uri.success) {
+      return NextResponse.json({ error: "곡 주소가 올바르지 않아요." }, { status: 400 });
+    }
+    try {
+      const track = await db.track.findFirst({ where: { url: uri.data }, select: { id: true } });
+      if (!track) return NextResponse.json<PlayerFavoriteState>({ trackId: null, favorite: false });
+      const item = await db.playlistTrack.findFirst({
+        where: { trackId: track.id, playlist: { userId: authz.userId, name: FAVORITES_PLAYLIST_NAME } },
+        select: { id: true },
+      });
+      return NextResponse.json<PlayerFavoriteState>({ trackId: track.id, favorite: item !== null });
+    } catch (error) {
+      console.error("Failed to read player favorite:", error);
+      return NextResponse.json({ error: "즐겨찾기 상태를 불러오지 못했어요." }, { status: 500 });
+    }
+  },
+});
 
 export const POST = createGuildApiHandler({
   role: "member",
