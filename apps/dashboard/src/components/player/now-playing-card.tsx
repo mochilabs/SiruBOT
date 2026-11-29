@@ -261,7 +261,7 @@ export function NowPlaying({
   const favoriteLabel = isFavorite ? "즐겨찾기에서 빼기" : "즐겨찾기에 추가";
 
   return (
-    <section className="relative isolate flex flex-col gap-3 overflow-hidden rounded-row bg-surface-2 p-3 sm:p-4">
+    <section className="relative isolate flex flex-col gap-4 overflow-hidden rounded-row bg-surface-2 p-4 sm:gap-5 sm:p-5">
       {/* 앨범 색을 아주 옅게만 비춰요 — 배경 톤은 그대로 두고 이 카드 안에서만 보여요 */}
       <div
         aria-hidden
@@ -273,16 +273,16 @@ export function NowPlaying({
             : undefined,
         }}
       />
-      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+      <div className="flex min-w-0 items-center gap-4 sm:gap-5">
         {state.artworkUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={state.artworkUrl}
             alt=""
-            className="h-16 w-16 shrink-0 rounded-control object-cover sm:h-20 sm:w-20"
+            className="h-20 w-20 shrink-0 rounded-control object-cover sm:h-24 sm:w-24"
           />
         ) : (
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground sm:h-20 sm:w-20">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground sm:h-24 sm:w-24">
             <ListMusic size={24} />
           </div>
         )}
@@ -325,12 +325,12 @@ export function NowPlaying({
                 href={state.trackUri!}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="line-clamp-1 break-words text-lg font-extrabold tracking-tight text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
+                className="line-clamp-1 break-words text-xl font-extrabold tracking-tight text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
               >
                 {state.trackTitle}
               </a>
             ) : (
-              <p className="line-clamp-1 break-words text-lg font-extrabold tracking-tight text-foreground">
+              <p className="line-clamp-1 break-words text-xl font-extrabold tracking-tight text-foreground">
                 {state.trackTitle ?? "재생 중인 곡이 없어요"}
               </p>
             )}
@@ -420,14 +420,14 @@ export function NowPlaying({
       </div>
 
       <div
-        className="flex flex-wrap items-center justify-center gap-x-2 gap-y-3 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-4"
+        className="flex flex-wrap items-center justify-center gap-x-3 gap-y-4 py-1 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-4"
         title={controlBlocked ? CONTROL_BLOCKED_HINT : undefined}
       >
         <div className="flex items-center justify-center gap-3 max-sm:contents sm:order-2">
           <Button
             variant="ghost"
             size="icon-lg"
-            className="max-sm:order-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            className="text-foreground max-sm:order-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={<SkipBack size={16} />}
             onClick={handlePrevious}
             loading={pendingAction === "previous"}
@@ -447,7 +447,7 @@ export function NowPlaying({
           <Button
             variant="ghost"
             size="icon-lg"
-            className="max-sm:order-4 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            className="text-foreground max-sm:order-4 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={<SkipForward size={16} />}
             onClick={handleSkip}
             loading={pendingAction === "skip"}
@@ -459,7 +459,7 @@ export function NowPlaying({
           <Button
             variant={displayedRepeat === "off" ? "ghost" : "primary"}
             size="icon-lg"
-            className="max-sm:order-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            className={cn(displayedRepeat === "off" && "text-foreground", "max-sm:order-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
             icon={
               displayedRepeat === "off" ? (
                 <RepeatOff size={16} className="opacity-70" />
@@ -478,7 +478,7 @@ export function NowPlaying({
           <Button
             variant="ghost"
             size="icon-lg"
-            className="max-sm:order-5 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            className="text-foreground max-sm:order-5 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={<Square size={16} />}
             onClick={handleStop}
             loading={pendingAction === "stop"}

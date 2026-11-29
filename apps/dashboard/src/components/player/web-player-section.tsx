@@ -376,17 +376,13 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 		</>
 	);
 
-	return (
-		<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
-			<PlayerLiveTab guildId={guildId} compact />
-
-			<div className="min-w-0 max-lg:contents lg:space-y-6 lg:sticky lg:top-24 lg:z-10 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:scrollbar-none">
+	const addSheet = (
 			<Sheet open={addSheetOpen} onOpenChange={setAddSheetOpen}>
 				<SheetTrigger
 					render={
 						<button
 							type="button"
-							className="flex min-h-14 w-full items-center gap-3 rounded-control bg-surface-1 px-3 py-2 text-left shadow-control-boundary transition-colors duration-fast hover:bg-surface-2 max-lg:order-first sm:hidden"
+							className="flex min-h-14 w-full items-center gap-3 rounded-control bg-surface-2 px-3 py-2 text-left transition-colors duration-fast hover:bg-surface-3 sm:hidden"
 						>
 							<Search size={16} aria-hidden className="shrink-0 text-muted-foreground" />
 							<span className="min-w-0 flex-1 text-sm font-semibold text-foreground">곡 추가</span>
@@ -405,7 +401,13 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 					</div>
 				</SheetContent>
 			</Sheet>
+	);
 
+	return (
+		<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
+			<PlayerLiveTab guildId={guildId} compact leading={addSheet} />
+
+			<div className="min-w-0 max-lg:contents lg:space-y-6 lg:sticky lg:top-24 lg:z-10 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:scrollbar-none">
 			<Card padding="lg" className="min-w-0 gap-4 max-lg:order-first max-sm:hidden gap-5 p-6">
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<h2 className="flex items-center gap-2 text-base font-extrabold tracking-tight text-foreground">

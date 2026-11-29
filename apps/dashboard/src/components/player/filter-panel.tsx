@@ -90,6 +90,7 @@ export function FilterPanel({
   useEffect(() => {
     const stored = readStoredOpen();
     if (stored !== null) setOpen(stored);
+    else if (window.matchMedia("(max-width: 639px)").matches) setOpen(false);
   }, []);
 
   const toggleOpen = () => {
