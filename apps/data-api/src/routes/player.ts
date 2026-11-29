@@ -117,13 +117,23 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 		index: z.number().int().min(0).max(999).optional(),
 		from: z.number().int().min(0).max(999).optional(),
 		to: z.number().int().min(0).max(999).optional(),
-		positionMs: z.number().int().min(0).max(PLAYER_WEB_SEEK_MAX_MS).optional()
+		positionMs: z.number().int().min(0).max(PLAYER_WEB_SEEK_MAX_MS).optional(),
+		toggles: z.array(z.string()).max(10).optional(),
+		bands: z.array(z.number().finite()).length(10).optional(),
+		presetId: z.string().trim().min(1).max(64).optional()
 	});
 	const playerVoiceContextQuery = z.object({ userId: playerUserIdSchema });
 
 	function replyPlayerWebResult(reply: ReplySink, result: PlayerWebResult): unknown {
 		if (result.ok) {
-			return reply.send({ ok: true, tracks: result.tracks ?? null, voice: result.voice ?? null, play: result.play ?? null });
+			return reply.send({
+				ok: true,
+				tracks: result.tracks ?? null,
+				voice: result.voice ?? null,
+				play: result.play ?? null,
+				filterPresets: result.filterPresets ?? null,
+				filterPreset: result.filterPreset ?? null
+			});
 		}
 		return replyBotRelayFailure(reply, result.reason, {
 			code: result.code ?? 'web_player_rejected',
@@ -168,7 +178,9 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 
 	fastify.post('/v1/internal/player/control', async (request, reply) => {
 		try {
-			const { guildId, userId, action, value, index, from, to, positionMs } = playerWebControlSchema.parse(request.body);
+			const { guildId, userId, action, value, index, from, to, positionMs, toggles, bands, presetId } = playerWebControlSchema.parse(
+				request.body
+			);
 			const result = await requestPlayerWeb({
 				requestId: crypto.randomUUID(),
 				guildId,
@@ -179,7 +191,10 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 				...(index !== undefined ? { index } : {}),
 				...(from !== undefined ? { from } : {}),
 				...(to !== undefined ? { to } : {}),
-				...(positionMs !== undefined ? { positionMs } : {})
+				...(positionMs !== undefined ? { positionMs } : {}),
+				...(toggles !== undefined ? { toggles } : {}),
+				...(bands !== undefined ? { bands } : {}),
+				...(presetId !== undefined ? { presetId } : {})
 			});
 			metrics.request('player-web-control');
 			return replyPlayerWebResult(reply, result);
@@ -199,6 +214,52 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 				kind: 'voice-context'
 			});
 			metrics.request('player-web-voice-context');
+			return replyPlayerWebResult(reply, result);
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	const filterPresetSaveSchema = z.object({
+		guildId: redisIdSchema,
+		userId: playerUserIdSchema,
+		presetId: z.string().uuid().optional(),
+		name: z.string().trim().min(1).max(32),
+		bands: z.array(z.number().finite()).length(10)
+	});
+	const filterPresetDeleteSchema = z.object({
+		guildId: redisIdSchema,
+		userId: playerUserIdSchema,
+		presetId: z.string().uuid()
+	});
+
+	fastify.get('/v1/internal/player/:guildId/filter-presets', async (request, reply) => {
+		try {
+			const { guildId } = guildIdParams.parse(request.params);
+			const { userId } = playerVoiceContextQuery.parse(request.query);
+			return replyPlayerWebResult(
+				reply,
+				await requestPlayerWeb({ requestId: crypto.randomUUID(), guildId, userId, kind: 'filter-preset-list' })
+			);
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	fastify.post('/v1/internal/player/filter-presets', async (request, reply) => {
+		try {
+			const parsed = filterPresetSaveSchema.parse(request.body);
+			const result = await requestPlayerWeb({ requestId: crypto.randomUUID(), ...parsed, kind: 'filter-preset-save' });
+			return replyPlayerWebResult(reply, result);
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	fastify.delete('/v1/internal/player/filter-presets', async (request, reply) => {
+		try {
+			const parsed = filterPresetDeleteSchema.parse(request.body);
+			const result = await requestPlayerWeb({ requestId: crypto.randomUUID(), ...parsed, kind: 'filter-preset-delete' });
 			return replyPlayerWebResult(reply, result);
 		} catch (error) {
 			return sendError(reply, error);

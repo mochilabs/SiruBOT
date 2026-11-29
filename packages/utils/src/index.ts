@@ -39,6 +39,20 @@ export {
 	SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL,
 	SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL
 } from './redisChannels.js';
+export {
+	EQ_BAND_COUNT,
+	EQ_BAND_FREQUENCIES_HZ,
+	EQ_DB_MAX,
+	EQ_DB_MIN,
+	EQ_DB_STEP,
+	EQ_PRESET_MAX_PER_USER,
+	EQ_PRESET_NAME_MAX_LENGTH,
+	eqPresetBandsSchema,
+	eqPresetNameSchema,
+	userEqPresetListSchema,
+	userEqPresetSchema,
+	type UserEqPreset
+} from './audioFilters.js';
 export { type PlayerStatePayload, type PlayerStateResponse, playerStateSchema, type QueuedTrackSummary } from './playerState.js';
 export { parseLavalinkHosts } from './lavalinkHosts.js';
 export { isYouTubeSource, resolveYouTubeVideoId } from './lavalinkTrack.js';
@@ -154,6 +168,7 @@ export {
 	type PlayerVoiceContext,
 	PLAYER_WEB_SEEK_MAX_MS,
 	playerWebControlActionSchema,
+	type PlayerWebControlAction,
 	type PlayerWebControlRequest,
 	playerWebControlRequestSchema,
 	type PlayerWebKind,
@@ -169,7 +184,13 @@ export {
 	playerWebSearchRequestSchema,
 	type PlayerWebTrack,
 	type PlayerWebVoiceContextRequest,
-	playerWebVoiceContextRequestSchema
+	playerWebVoiceContextRequestSchema,
+	playerWebFilterPresetDeleteRequestSchema,
+	playerWebFilterPresetListRequestSchema,
+	playerWebFilterPresetSaveRequestSchema,
+	type PlayerWebFilterPresetDeleteRequest,
+	type PlayerWebFilterPresetListRequest,
+	type PlayerWebFilterPresetSaveRequest
 } from './playerWeb.js';
 export { enqueueOperation } from './operationQueue.js';
 export {

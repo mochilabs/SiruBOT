@@ -68,6 +68,7 @@ export function buildPlayerStatePayload(deps: LavalinkDeps, player: CustomPlayer
 		requesterName: resolveRequesterName(deps, player, requesterId, requesterUsernameOf(current ?? undefined)),
 		requesterAvatarUrl: resolveRequesterAvatarUrl(deps, player, requesterId),
 		sourceName: typeof current?.info.sourceName === 'string' ? current.info.sourceName : null,
+		filters: player.filterState,
 		updatedAt: Date.now()
 	};
 }

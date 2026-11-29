@@ -1,6 +1,9 @@
 import { container } from '@sapphire/framework';
 import {
 	playerWebControlRequestSchema,
+	playerWebFilterPresetDeleteRequestSchema,
+	playerWebFilterPresetListRequestSchema,
+	playerWebFilterPresetSaveRequestSchema,
 	playerWebPlayRequestSchema,
 	playerWebRpc,
 	playerWebSearchRequestSchema,
@@ -8,6 +11,9 @@ import {
 } from '@sirubot/utils';
 import type {
 	PlayerWebControlRequest,
+	PlayerWebFilterPresetDeleteRequest,
+	PlayerWebFilterPresetListRequest,
+	PlayerWebFilterPresetSaveRequest,
 	PlayerWebPlayRequest,
 	PlayerWebSearchRequest,
 	PlayerWebTrack,
@@ -57,6 +63,31 @@ export function createPlayerWebResponder(): RedisBinding {
 		for (const [key, timestamp] of cooldowns) {
 			if (Date.now() - timestamp > 10_000) cooldowns.delete(key);
 		}
+	};
+
+	const handleFilterPresetList = async (guild: Guild, request: PlayerWebFilterPresetListRequest): Promise<Payload> => {
+		const member = await fetchMember(guild, request.userId);
+		if (!member) return { error: MEMBER_NOT_FOUND_MESSAGE };
+		return { filterPresets: await container.filters.listUserEqPresets(request.userId) };
+	};
+
+	const handleFilterPresetSave = async (guild: Guild, request: PlayerWebFilterPresetSaveRequest): Promise<Payload> => {
+		const member = await fetchMember(guild, request.userId);
+		if (!member) return { error: MEMBER_NOT_FOUND_MESSAGE };
+		return {
+			filterPreset: await container.filters.saveUserEqPreset(actorFromMember(member), {
+				id: request.presetId,
+				name: request.name,
+				bands: request.bands
+			})
+		};
+	};
+
+	const handleFilterPresetDelete = async (guild: Guild, request: PlayerWebFilterPresetDeleteRequest): Promise<Payload> => {
+		const member = await fetchMember(guild, request.userId);
+		if (!member) return { error: MEMBER_NOT_FOUND_MESSAGE };
+		await container.filters.deleteUserEqPreset(actorFromMember(member), request.presetId);
+		return {};
 	};
 
 	const handleVoiceContext = async (guild: Guild, request: PlayerWebVoiceContextRequest): Promise<Payload> => {
@@ -162,6 +193,18 @@ export function createPlayerWebResponder(): RedisBinding {
 				return { error: INVALID_PAYLOAD_MESSAGE };
 			};
 			switch (kind) {
+				case 'filter-preset-list': {
+					const parsed = playerWebFilterPresetListRequestSchema.safeParse(request);
+					return parsed.success ? handleFilterPresetList(guild, parsed.data) : rejectPayload();
+				}
+				case 'filter-preset-save': {
+					const parsed = playerWebFilterPresetSaveRequestSchema.safeParse(request);
+					return parsed.success ? handleFilterPresetSave(guild, parsed.data) : rejectPayload();
+				}
+				case 'filter-preset-delete': {
+					const parsed = playerWebFilterPresetDeleteRequestSchema.safeParse(request);
+					return parsed.success ? handleFilterPresetDelete(guild, parsed.data) : rejectPayload();
+				}
 				case 'voice-context': {
 					const parsed = playerWebVoiceContextRequestSchema.safeParse(request);
 					return parsed.success ? handleVoiceContext(guild, parsed.data) : rejectPayload();
@@ -228,6 +271,25 @@ async function applyMusicControl(request: PlayerWebControlRequest, member: Guild
 		case 'queue-remove':
 		case 'queue-move':
 			await applyQueueControl(request, member.guild, actor);
+			return;
+		case 'filter-toggles':
+			if (!request.toggles) throw new Error(`control filter-toggles: toggles 누락 (guild ${request.guildId})`);
+			await container.filters.setToggles(actor, request.toggles);
+			return;
+		case 'filter-eq':
+			if (!request.bands) throw new Error(`control filter-eq: bands 누락 (guild ${request.guildId})`);
+			await container.filters.setEq(actor, request.bands);
+			return;
+		case 'filter-preset-builtin':
+			if (!request.presetId) throw new Error(`control filter-preset-builtin: presetId 누락 (guild ${request.guildId})`);
+			await container.filters.applyBuiltinEqPreset(actor, request.presetId);
+			return;
+		case 'filter-preset-user':
+			if (!request.presetId) throw new Error(`control filter-preset-user: presetId 누락 (guild ${request.guildId})`);
+			await container.filters.applyUserEqPreset(actor, request.presetId);
+			return;
+		case 'filter-reset':
+			await container.filters.reset(actor);
 			return;
 	}
 }

@@ -6,7 +6,8 @@ import {
 	isFilterStateEmpty,
 	isFlatEq,
 	type FilterToggle,
-	type PlayerFilterState
+	type PlayerFilterState,
+	type UserEqPreset
 } from '@sirubot/utils/audioFilters';
 import {
 	ActionRowBuilder,
@@ -15,7 +16,8 @@ import {
 	SeparatorBuilder,
 	SeparatorSpacingSize,
 	StringSelectMenuBuilder,
-	TextDisplayBuilder
+	TextDisplayBuilder,
+	type Message
 } from 'discord.js';
 
 const TOGGLE_EMOJI: Record<FilterToggle, AppEmojiFallbackKey> = {
@@ -42,7 +44,17 @@ export function describeFilterState(state: PlayerFilterState): string | null {
 	return labels.length > 0 ? labels.join(', ') : null;
 }
 
-export function filterView({ state }: { state: PlayerFilterState }) {
+export interface FilterPresetOwner {
+	userId: string;
+	presets: readonly UserEqPreset[];
+}
+
+// The /filter reply carries its invoker's personal presets, so re-renders keep that owner rather than the clicker.
+export function filterPresetOwnerId(message: Pick<Message, 'interactionMetadata'>): string | null {
+	return message.interactionMetadata?.user.id ?? null;
+}
+
+export function filterView({ state, presetOwner }: { state: PlayerFilterState; presetOwner?: FilterPresetOwner }) {
 	const containerComponent = createContainer();
 
 	const active = describeFilterState(state);
@@ -69,7 +81,6 @@ export function filterView({ state }: { state: PlayerFilterState }) {
 		);
 	containerComponent.addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(toggleMenu));
 
-	const selectedPresetId = state.eqPreset?.kind === 'builtin' && !state.eqPreset.modified ? state.eqPreset.id : null;
 	const eqMenu = new StringSelectMenuBuilder()
 		.setCustomId(filterId.encode('eq'))
 		.setPlaceholder('이퀄라이저 프리셋을 선택하세요')
@@ -77,10 +88,24 @@ export function filterView({ state }: { state: PlayerFilterState }) {
 			BUILTIN_EQ_PRESETS.map((preset) => ({
 				label: preset.label,
 				value: preset.id,
-				default: preset.id === selectedPresetId
+				default: state.eqPreset?.kind === 'builtin' && !state.eqPreset.modified && state.eqPreset.id === preset.id
 			}))
 		);
 	containerComponent.addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(eqMenu));
+
+	if (presetOwner && presetOwner.presets.length > 0) {
+		const userEqMenu = new StringSelectMenuBuilder()
+			.setCustomId(filterId.encode('userEq', { owner: presetOwner.userId }))
+			.setPlaceholder('내 EQ 프리셋을 선택하세요')
+			.addOptions(
+				presetOwner.presets.map((preset) => ({
+					label: preset.name.slice(0, 100),
+					value: preset.id,
+					default: state.eqPreset?.kind === 'user' && !state.eqPreset.modified && state.eqPreset.id === preset.id
+				}))
+			);
+		containerComponent.addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(userEqMenu));
+	}
 
 	const resetButton = new ButtonBuilder()
 		.setCustomId(filterId.encode('reset'))

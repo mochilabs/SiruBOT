@@ -1,16 +1,20 @@
 import {
-	findBuiltinEqPreset,
+	eqPresetBandsSchema,
+	eqPresetNameSchema,
+	EQ_PRESET_MAX_PER_USER,
 	normalizeEq,
 	normalizeToggles,
 	emptyFilterState,
+	findBuiltinEqPreset,
 	type FilterToggle,
-	type PlayerFilterState
+	type PlayerFilterState,
+	type UserEqPreset
 } from '@sirubot/utils/audioFilters';
 import { emoji } from '@sirubot/utils';
 import { AppError } from '../../../lib/appError.ts';
+import type { PrismaClient } from '@sirubot/prisma';
 import type { Actor } from './actor.ts';
 import { MUSIC_ACCESS_MESSAGES, type MusicAccess } from './access.ts';
-
 export interface FilterPlayerPort {
 	filterState: PlayerFilterState;
 }
@@ -18,8 +22,9 @@ export interface FilterPlayerPort {
 export interface FilterServiceDeps<P extends FilterPlayerPort> {
 	access: MusicAccess;
 	getPlayer(guildId: string): P | undefined;
-	/** Sends the whole state to Lavalink in one filters update, keeping filters this service does not own. */
 	applyFilters(player: P, state: PlayerFilterState): Promise<void>;
+	onApplied?(player: P): void;
+	db: Pick<PrismaClient, 'user' | 'userEqPreset' | '$transaction'>;
 }
 
 export interface FilterService {
@@ -28,13 +33,17 @@ export interface FilterService {
 	toggle(actor: Actor, toggle: FilterToggle): Promise<{ state: PlayerFilterState; enabled: boolean }>;
 	setEq(actor: Actor, bands: readonly number[]): Promise<PlayerFilterState>;
 	applyBuiltinEqPreset(actor: Actor, presetId: string): Promise<PlayerFilterState>;
+	applyUserEqPreset(actor: Actor, presetId: string): Promise<PlayerFilterState>;
+	listUserEqPresets(userId: string): Promise<UserEqPreset[]>;
+	saveUserEqPreset(actor: Actor, input: { id?: string; name: string; bands: readonly number[] }): Promise<UserEqPreset>;
+	deleteUserEqPreset(actor: Actor, presetId: string): Promise<void>;
 	reset(actor: Actor): Promise<PlayerFilterState>;
 }
 
 const UNKNOWN_EQ_PRESET = () => `${emoji('error')} 알 수 없는 이퀄라이저 프리셋이에요.`;
 
 export function createFilterService<P extends FilterPlayerPort>(deps: FilterServiceDeps<P>): FilterService {
-	const { access, getPlayer, applyFilters } = deps;
+	const { access, getPlayer, applyFilters, db } = deps;
 	// Per-guild chain so two quick edits reach Lavalink in the order they were made.
 	const applyChains = new Map<string, Promise<unknown>>();
 
@@ -44,13 +53,17 @@ export function createFilterService<P extends FilterPlayerPort>(deps: FilterServ
 		return player;
 	}
 
-	async function update(actor: Actor, next: (current: PlayerFilterState) => PlayerFilterState): Promise<PlayerFilterState> {
+	async function update(
+		actor: Actor,
+		next: (current: PlayerFilterState) => PlayerFilterState | Promise<PlayerFilterState>
+	): Promise<PlayerFilterState> {
 		await access.authorize(actor);
 		const player = requirePlayer(actor.guildId);
 		const run = async (): Promise<PlayerFilterState> => {
-			const state = next(player.filterState);
+			const state = await next(player.filterState);
 			await applyFilters(player, state);
 			player.filterState = state;
+			deps.onApplied?.(player);
 			return state;
 		};
 		const previous = applyChains.get(actor.guildId) ?? Promise.resolve();
@@ -61,6 +74,56 @@ export function createFilterService<P extends FilterPlayerPort>(deps: FilterServ
 		} finally {
 			if (applyChains.get(actor.guildId) === result) applyChains.delete(actor.guildId);
 		}
+	}
+
+	function toPreset(row: { id: string; name: string; bands: unknown }): UserEqPreset {
+		return { id: row.id, name: row.name, bands: eqPresetBandsSchema.parse(row.bands) };
+	}
+
+	// Presets are edited outside the player, so a player showing the edited preset gets its label and modified flag refreshed.
+	function syncActivePresetRef(guildId: string, presetId: string, saved: UserEqPreset | null): void {
+		const player = getPlayer(guildId);
+		const ref = player?.filterState.eqPreset;
+		if (!player || ref?.kind !== 'user' || ref.id !== presetId) return;
+		const eq = player.filterState.eq;
+		player.filterState = {
+			...player.filterState,
+			eqPreset: saved ? { ...ref, name: saved.name, modified: saved.bands.some((band, index) => band !== eq[index]) } : null
+		};
+		deps.onApplied?.(player);
+	}
+
+	async function listUserEqPresets(userId: string): Promise<UserEqPreset[]> {
+		const rows = await db.userEqPreset.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
+		return rows.map(toPreset);
+	}
+
+	async function saveUserEqPreset(actor: Actor, input: { id?: string; name: string; bands: readonly number[] }): Promise<UserEqPreset> {
+		const name = eqPresetNameSchema.parse(input.name);
+		const bands = eqPresetBandsSchema.parse(input.bands);
+		const saved = await db.$transaction(async (tx) => {
+			await tx.user.upsert({ where: { id: actor.userId }, create: { id: actor.userId }, update: {} });
+			// Row lock serializes saves for one user across bot processes, so the count check below cannot race.
+			await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${actor.userId} FOR UPDATE`;
+			if (input.id) {
+				const owned = await tx.userEqPreset.findFirst({ where: { id: input.id, userId: actor.userId } });
+				if (!owned) throw new AppError('not_found', UNKNOWN_EQ_PRESET(), { ephemeral: true });
+				return toPreset(await tx.userEqPreset.update({ where: { id: input.id }, data: { name, bands } }));
+			}
+			const count = await tx.userEqPreset.count({ where: { userId: actor.userId } });
+			if (count >= EQ_PRESET_MAX_PER_USER) {
+				throw new AppError('invalid_input', `내 EQ 프리셋은 최대 ${EQ_PRESET_MAX_PER_USER}개까지 저장할 수 있어요.`, { ephemeral: true });
+			}
+			return toPreset(await tx.userEqPreset.create({ data: { userId: actor.userId, name, bands } }));
+		});
+		if (input.id) syncActivePresetRef(actor.guildId, saved.id, saved);
+		return saved;
+	}
+
+	async function deleteUserEqPreset(actor: Actor, presetId: string): Promise<void> {
+		const result = await db.userEqPreset.deleteMany({ where: { id: presetId, userId: actor.userId } });
+		if (!result.count) throw new AppError('not_found', UNKNOWN_EQ_PRESET(), { ephemeral: true });
+		syncActivePresetRef(actor.guildId, presetId, null);
 	}
 
 	return {
@@ -100,6 +163,17 @@ export function createFilterService<P extends FilterPlayerPort>(deps: FilterServ
 			}));
 		},
 
+		applyUserEqPreset(actor, presetId) {
+			return update(actor, async (current) => {
+				const row = await db.userEqPreset.findFirst({ where: { id: presetId, userId: actor.userId } });
+				if (!row) throw new AppError('not_found', UNKNOWN_EQ_PRESET(), { ephemeral: true });
+				const preset = toPreset(row);
+				return { ...current, eq: preset.bands, eqPreset: { kind: 'user', id: preset.id, name: preset.name, modified: false } };
+			});
+		},
+		listUserEqPresets,
+		saveUserEqPreset,
+		deleteUserEqPreset,
 		reset(actor) {
 			return update(actor, () => emptyFilterState());
 		}

@@ -25,6 +25,7 @@ Architecture and contracts are in `./architecture.md`; the cross-app environment
 - On `NoShardsAvailableError` the bot retries identify forever, every `SHARD_IDENTIFY_RETRY_MS` (default 5 s, minimum 1 s), waiting for the old process to release its slot (`apps/bot/src/core/shardIdentity.ts`, `apps/bot/src/lib/config.ts`). An empty assignment during a rolling update is normal.
 - `ShardClient.identify()` itself retries a failed connection every 5 s and times out waiting for `IDENTIFY_ACK` after 10 s (`packages/shardclient/src/client.ts`).
 - After a dropped connection the client reconnects with exponential backoff: 1 s, 2 s, 4 s, up to a 30 s cap (`packages/shardclient/src/client.ts`).
+- Right after a bot restarts, dashboard channel, role and player requests can fail with 502 `bot_timeout` for a few seconds. The bot subscribes to Redis before it logs in, and until a guild is in its cache the responder ignores requests for it (only the process that owns a guild may reply), so data-api waits out its timeout (`apps/bot/src/lib/redisResponder.ts`, `apps/data-api/src/services/guildDataHub.ts`). This is expected and clears once the guilds arrive.
 - shardmanager tracks assignments and failures with `ShardRegistry` and reports them through `DiscordNotifier` to `DISCORD_WEBHOOK_URL` (`apps/shardmanager/src/server.ts`).
 
 ## Shutdown order

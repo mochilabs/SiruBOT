@@ -86,6 +86,19 @@ describe('audio custom id round trips', () => {
 		expect(claims(button as never, 'filter:reset')).toBe(false);
 	});
 
+	it('renders personal presets in a menu bound to their owner', () => {
+		const presets = [{ id: 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e', name: '내 베이스', bands: new Array(10).fill(1) }];
+		const rendered = ids(
+			filterView({
+				state: { toggles: [], eq: new Array(10).fill(0), eqPreset: null },
+				presetOwner: { userId: '123456789012345678', presets }
+			}).toJSON()
+		);
+		expect(rendered.map((id) => filterId.decode(id))).toContainEqual({ action: 'userEq', owner: '123456789012345678' });
+		const select = new FilterSelectMenuHandler(ctx, ctx);
+		expect(claims(select as never, filterId.encode('userEq', { owner: '123456789012345678' }))).toBe(true);
+	});
+
 	it.each([...SETTINGS_SCREENS] as SettingsMode[])('settings %s view ids are claimed by the settings handler', (mode) => {
 		const guild = {
 			sponsorBlockSegments: [],

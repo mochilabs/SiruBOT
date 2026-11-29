@@ -70,7 +70,8 @@ import {
 	createMusicToolPort,
 	type LavalinkDeps,
 	type LavalinkLogger,
-	type LavalinkShardInfo
+	type LavalinkShardInfo,
+	publishPlayerState
 } from '../features/music/index.ts';
 import { createJtcSetupResponder, createTempVoiceService, tempVoiceMessages } from '../features/temp-voice/index.ts';
 import { BotProfileService, createBotProfileListeners } from '../features/bot-profile/index.ts';
@@ -508,7 +509,12 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.filters = createFilterService<CustomPlayer>({
 			access: createMusicAccess(this.musicAccessDeps()),
 			getPlayer: (guildId) => container.audio.getPlayer(guildId),
-			applyFilters: (player, state) => applyFilterState(player, state)
+			applyFilters: (player, state) => applyFilterState(player, state),
+			onApplied: (player) => {
+				container.playerNotifier.updateFilterIndicator(player);
+				publishPlayerState(container.lavalink, player, { immediate: true, source: 'filters' });
+			},
+			db: container.db
 		});
 	}
 

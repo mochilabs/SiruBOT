@@ -22,13 +22,17 @@ export function mapGuildMemberToItem(member: MemberLike): GuildMemberItem {
 export function createGuildDataResponder(): RedisBinding {
 	return createRedisResponder(guildDataRpc, async ({ guild, request }) => {
 		if (request.kind === 'channels') {
-			const channels: GuildChannelItem[] = [...guild.channels.cache.values()].map((channel) => ({
-				id: channel.id,
-				name: channel.name,
-				type: channel.type,
-				parentId: channel.parentId,
-				position: 'position' in channel ? channel.position : 0
-			}));
+			// The cache also holds threads (up to 1000 active ones per guild), which can push the list past the response
+			// schema's limit; data-api then drops the reply and the dashboard sees a timeout.
+			const channels: GuildChannelItem[] = [...guild.channels.cache.values()]
+				.filter((channel) => !channel.isThread())
+				.map((channel) => ({
+					id: channel.id,
+					name: channel.name,
+					type: channel.type,
+					parentId: channel.parentId,
+					position: 'position' in channel ? channel.position : 0
+				}));
 			return { channels };
 		}
 

@@ -32,7 +32,10 @@ export function correlateHubResponse<TResponse extends { requestId: string }, TM
 	}
 	const result = schema.safeParse(parsed);
 	if (!result.success) {
-		logger.debug(`Malformed ${hub} response: ${result.error.issues[0]?.message ?? 'invalid shape'}`);
+		// Every replica sees every reply; warn only where the request is pending so a dropped reply is logged once.
+		const requestId = (parsed as { requestId?: unknown } | null)?.requestId;
+		const log = typeof requestId === 'string' && pendingMeta.has(requestId) ? logger.warn : logger.debug;
+		log.call(logger, `Malformed ${hub} response: ${result.error.issues[0]?.message ?? 'invalid shape'}`);
 		return 'malformed';
 	}
 	const response = result.data;

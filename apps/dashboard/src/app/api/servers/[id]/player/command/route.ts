@@ -17,6 +17,9 @@ const commandSchema = z
     from: z.number().int().min(0).max(999).optional(),
     to: z.number().int().min(0).max(999).optional(),
     positionMs: z.number().int().min(0).max(PLAYER_WEB_SEEK_MAX_MS).optional(),
+    toggles: z.array(z.string()).max(10).optional(),
+    bands: z.array(z.number().finite()).length(10).optional(),
+    presetId: z.string().trim().min(1).max(64).optional(),
   })
   .superRefine((body, ctx) => {
     if (body.action === "volume" && typeof body.value !== "number") {
@@ -53,6 +56,38 @@ const commandSchema = z
         });
       }
     }
+    if (body.action === "filter-toggles" && !body.toggles) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "filter-toggles 제어에는 toggles가 필요해요.",
+      });
+    }
+    if (body.action === "filter-eq" && !body.bands) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "filter-eq 제어에는 10개의 bands가 필요해요.",
+      });
+    }
+    if (
+      body.action === "filter-preset-builtin" &&
+      (typeof body.presetId !== "string" ||
+        body.presetId.length === 0 ||
+        body.presetId.length > 32)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "filter-preset-builtin 제어에는 presetId(1~32자)가 필요해요.",
+      });
+    }
+    if (
+      body.action === "filter-preset-user" &&
+      !z.string().uuid().safeParse(body.presetId).success
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "filter-preset-user 제어에는 올바른 presetId(UUID)가 필요해요.",
+      });
+    }
   });
 
 export const POST = createGuildApiHandler({
@@ -68,6 +103,9 @@ export const POST = createGuildApiHandler({
       from: data.from,
       to: data.to,
       positionMs: data.positionMs,
+      toggles: data.toggles,
+      bands: data.bands,
+      presetId: data.presetId,
     });
     if (!result.ok) {
       return NextResponse.json(

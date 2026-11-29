@@ -13,6 +13,9 @@ export interface PlayerCommandParams {
   from?: number;
   to?: number;
   positionMs?: number;
+  toggles?: string[];
+  bands?: number[];
+  presetId?: string;
 }
 
 export async function sendPlayerCommand(
@@ -36,6 +39,9 @@ export async function sendPlayerCommand(
         ...(extra.positionMs !== undefined
           ? { positionMs: extra.positionMs }
           : {}),
+        ...(extra.toggles !== undefined ? { toggles: extra.toggles } : {}),
+        ...(extra.bands !== undefined ? { bands: extra.bands } : {}),
+        ...(extra.presetId !== undefined ? { presetId: extra.presetId } : {}),
       }),
     });
     if (res.ok) return { ok: true };

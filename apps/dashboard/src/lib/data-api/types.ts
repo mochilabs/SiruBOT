@@ -1,3 +1,4 @@
+import type { UserEqPreset } from "@sirubot/utils/audioFilters";
 import type { PlayerWebPlayOutcome } from "@sirubot/utils/playerWeb";
 
 interface DataApiPlaybackCounts {
@@ -92,6 +93,18 @@ export interface PlayerWebApiResult {
   code?: string;
   status: number;
 }
+
+export type PlayerFilterPresetsResult =
+  | { ok: true; presets: UserEqPreset[]; status: 200 }
+  | { ok: false; error: string | null; code?: string; status: number };
+
+export type PlayerFilterPresetSaveResult =
+  | { ok: true; preset: UserEqPreset; status: 200 }
+  | { ok: false; error: string | null; code?: string; status: number };
+
+export type PlayerFilterPresetDeleteResult =
+  | { ok: true; status: 200 }
+  | { ok: false; error: string | null; code?: string; status: number };
 
 export interface GuildMemberSummary {
   id: string;

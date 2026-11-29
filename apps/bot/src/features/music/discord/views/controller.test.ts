@@ -1,3 +1,4 @@
+import { emptyFilterState } from '@sirubot/utils/audioFilters';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { chapterWindow, controllerView } from './controller.ts';
@@ -62,6 +63,7 @@ function player(overrides: Record<string, unknown> = {}): CustomPlayer {
 		node: { id: 'node-1' },
 		voiceChannelId: 'voice-channel',
 		queue: { current: TRACK, previous: [], tracks: [] },
+		filterState: emptyFilterState(),
 		...overrides
 	} as unknown as CustomPlayer;
 }
@@ -175,6 +177,12 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts.some((text) => text.includes('<#voice-channel> 에서 재생 중'))).toBe(true);
 		expect(texts.some((text) => text.includes('🔊 <#'))).toBe(false);
 		expect(texts.some((text) => text.includes('<#text-channel>'))).toBe(false);
+	});
+
+	it('shows active filters with their labels in the footer', () => {
+		const texts = collectTexts(controllerJson({ player: player({ filterState: { ...emptyFilterState(), toggles: ['nightcore'] } }) })).join('\n');
+		expect(texts).toContain('나이트코어');
+		expect(texts).not.toMatch(/\bnightcore\b/);
 	});
 
 	it('일시정지하면 라벨 상태가 일시정지로 바뀐다', () => {

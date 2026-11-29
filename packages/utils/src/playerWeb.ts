@@ -2,7 +2,15 @@ import { z } from 'zod';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from './playerLimits.js';
 import { redisIdSchema } from './redisChannels.js';
 
-export const playerWebKindSchema = z.enum(['search', 'play', 'control', 'voice-context']);
+export const playerWebKindSchema = z.enum([
+	'search',
+	'play',
+	'control',
+	'voice-context',
+	'filter-preset-list',
+	'filter-preset-save',
+	'filter-preset-delete'
+]);
 export type PlayerWebKind = z.infer<typeof playerWebKindSchema>;
 
 export const playerWebControlActionSchema = z.enum([
@@ -18,7 +26,12 @@ export const playerWebControlActionSchema = z.enum([
 	'queue-move',
 	'queue-jump',
 	'seek',
-	'previous'
+	'previous',
+	'filter-toggles',
+	'filter-eq',
+	'filter-preset-builtin',
+	'filter-preset-user',
+	'filter-reset'
 ]);
 export type PlayerWebControlAction = z.infer<typeof playerWebControlActionSchema>;
 
@@ -80,7 +93,10 @@ export const playerWebControlRequestSchema = playerWebRequestBase
 		index: z.number().int().min(0).max(QUEUE_INDEX_MAX).optional(),
 		from: z.number().int().min(0).max(QUEUE_INDEX_MAX).optional(),
 		to: z.number().int().min(0).max(QUEUE_INDEX_MAX).optional(),
-		positionMs: z.number().int().min(0).max(PLAYER_WEB_SEEK_MAX_MS).optional()
+		positionMs: z.number().int().min(0).max(PLAYER_WEB_SEEK_MAX_MS).optional(),
+		toggles: z.array(z.string()).max(10).optional(),
+		bands: z.array(z.number().finite()).length(10).optional(),
+		presetId: z.string().optional()
 	})
 	.superRefine((body, ctx) => {
 		if (body.action === 'volume' && typeof body.value !== 'number') {
@@ -114,10 +130,49 @@ export const playerWebControlRequestSchema = playerWebRequestBase
 				});
 			}
 		}
+		if (body.action === 'filter-toggles' && !Array.isArray(body.toggles)) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: 'filter-toggles 제어에는 toggles 배열이 필요해요.'
+			});
+		}
+		if (body.action === 'filter-eq' && !Array.isArray(body.bands)) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: 'filter-eq 제어에는 10개 대역의 bands 배열이 필요해요.'
+			});
+		}
+		if (body.action === 'filter-preset-builtin' && !z.string().trim().min(1).max(32).safeParse(body.presetId).success) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: 'filter-preset-builtin 제어에는 presetId(1~32자)가 필요해요.'
+			});
+		}
+		if (body.action === 'filter-preset-user' && !z.string().uuid().safeParse(body.presetId).success) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: 'filter-preset-user 제어에는 UUID 형식의 presetId가 필요해요.'
+			});
+		}
 	});
 export type PlayerWebControlRequest = z.infer<typeof playerWebControlRequestSchema>;
 
 export const playerWebVoiceContextRequestSchema = playerWebRequestBase.extend({ kind: z.literal('voice-context') });
+
+export const playerWebFilterPresetListRequestSchema = playerWebRequestBase.extend({ kind: z.literal('filter-preset-list') });
+export type PlayerWebFilterPresetListRequest = z.infer<typeof playerWebFilterPresetListRequestSchema>;
+export const playerWebFilterPresetSaveRequestSchema = playerWebRequestBase.extend({
+	kind: z.literal('filter-preset-save'),
+	presetId: z.string().uuid().optional(),
+	name: z.string().trim().min(1).max(32),
+	bands: z.array(z.number().finite()).length(10)
+});
+export type PlayerWebFilterPresetSaveRequest = z.infer<typeof playerWebFilterPresetSaveRequestSchema>;
+export const playerWebFilterPresetDeleteRequestSchema = playerWebRequestBase.extend({
+	kind: z.literal('filter-preset-delete'),
+	presetId: z.string().uuid()
+});
+export type PlayerWebFilterPresetDeleteRequest = z.infer<typeof playerWebFilterPresetDeleteRequestSchema>;
 export type PlayerWebVoiceContextRequest = z.infer<typeof playerWebVoiceContextRequestSchema>;
 
 export const playerWebRequestBaseSchema = playerWebRequestBase;
@@ -140,6 +195,11 @@ export const playerWebResponseSchema = z.object({
 	code: z.string().optional(),
 	tracks: z.array(playerWebTrackSchema).max(5).optional(),
 	voice: playerVoiceContextSchema.optional(),
-	play: playerWebPlayOutcomeSchema.optional()
+	play: playerWebPlayOutcomeSchema.optional(),
+	filterPresets: z
+		.array(z.object({ id: z.string().uuid(), name: z.string().min(1).max(32), bands: z.array(z.number().finite()).length(10) }))
+		.max(20)
+		.optional(),
+	filterPreset: z.object({ id: z.string().uuid(), name: z.string().min(1).max(32), bands: z.array(z.number().finite()).length(10) }).optional()
 });
 export type PlayerWebResponse = z.infer<typeof playerWebResponseSchema>;

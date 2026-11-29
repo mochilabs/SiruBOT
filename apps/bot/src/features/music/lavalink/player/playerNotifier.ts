@@ -31,6 +31,7 @@ export class PlayerNotifier implements Stoppable {
 	private readonly cardRefreshes = new Map<string, { messageId: string; trackKey: string }>();
 	private readonly renderedSignatures = new WeakMap<Message, string>();
 	private readonly cardTrackKeys = new WeakMap<Message, string>();
+	private readonly filterIndicatorTimers = new Map<string, NodeJS.Timeout>();
 	private readonly progressTicks = new Map<string, NodeJS.Timeout>();
 	private readonly controllerVersions = new WeakMap<CustomPlayer, number>();
 	private readonly destroyedPlayers = new WeakSet<CustomPlayer>();
@@ -260,6 +261,8 @@ export class PlayerNotifier implements Stoppable {
 
 	public async stop(): Promise<void> {
 		this.stopped = true;
+		for (const timer of this.filterIndicatorTimers.values()) clearTimeout(timer);
+		this.filterIndicatorTimers.clear();
 		for (const timer of this.debounceTimers.values()) clearTimeout(timer);
 		this.debounceTimers.clear();
 		for (const timer of this.progressTicks.values()) clearInterval(timer);
@@ -288,6 +291,18 @@ export class PlayerNotifier implements Stoppable {
 		}, this.DEBOUNCE_MS);
 
 		this.debounceTimers.set(player.guildId, timer);
+	}
+
+	public updateFilterIndicator(player: CustomPlayer): void {
+		if (this.stopped || this.isOrphanPlayer(player)) return;
+		clearTimeout(this.filterIndicatorTimers.get(player.guildId));
+		const timer = setTimeout(() => {
+			this.filterIndicatorTimers.delete(player.guildId);
+			void this.enqueueControllerOperation(player.guildId, 'filter indicator', () => this.updateControllerNow(player)).catch((error) =>
+				this.logger.warn(`Failed to update filter indicator for guild ${player.guildId}:`, error)
+			);
+		}, 2_000);
+		this.filterIndicatorTimers.set(player.guildId, timer);
 	}
 
 	/**

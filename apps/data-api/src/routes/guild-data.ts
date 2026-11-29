@@ -18,8 +18,8 @@ import { getGreetingTestResult } from '../services/memberGreetingHub.ts';
 import { requestGuildData, type GuildDataFailureReason } from '../services/guildDataHub.ts';
 import { requestJtcSetup, type JtcSetupResult } from '../services/jtcSetupHub.ts';
 
-function replyGuildDataFailure(reply: ReplySink, reason: GuildDataFailureReason): unknown {
-	return replyBotRelayFailure(reply, reason, { code: 'guild_data_rejected', message: null, fallback: '' });
+function replyGuildDataFailure(reply: ReplySink, reason: GuildDataFailureReason, message?: string): unknown {
+	return replyBotRelayFailure(reply, reason, { code: 'guild_data_rejected', message, fallback: '봇이 서버 데이터를 불러오지 못했어요.' });
 }
 
 function requireRedisClient(reply: ReplySink, message: string): NonNullable<ReturnType<typeof sharedCache.getClient>> | null {
@@ -198,7 +198,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			try {
 				const { guildId } = guildIdParams.parse(request.params);
 				const result = await requestGuildData(guildId, kind);
-				if (!result.ok) return replyGuildDataFailure(reply, result.reason);
+				if (!result.ok) return replyGuildDataFailure(reply, result.reason, result.message);
 				metrics.request(`guild-data-${kind}`);
 				return reply.send({ [kind]: result[kind] ?? [] });
 			} catch (error) {
@@ -216,7 +216,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			const { userIds } = membersQuery.parse(request.query);
 			const parsedUserIds = z.array(redisIdSchema).min(1).max(10).parse(userIds.split(','));
 			const result = await requestGuildData(guildId, 'members', parsedUserIds);
-			if (!result.ok) return replyGuildDataFailure(reply, result.reason);
+			if (!result.ok) return replyGuildDataFailure(reply, result.reason, result.message);
 			metrics.request('guild-data-members');
 			return reply.send({ members: result.members ?? [] });
 		} catch (error) {

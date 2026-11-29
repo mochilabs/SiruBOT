@@ -23,6 +23,7 @@ export { openSettingsPanel } from './discord/openSettingsPanel.ts';
 export { LavalinkHandler } from './lavalink/handlers/lavalinkHandler.ts';
 export { handleMixerNeedNext } from './lavalink/handlers/mixerHandlers.ts';
 export type { LavalinkDeps, LavalinkLogger, LavalinkShardInfo } from './lavalink/deps.ts';
+export { publishPlayerState } from './lavalink/playerStatePublisher.ts';
 export { autoPlayRelated, getUserQueuedTracks } from './lavalink/autoPlayRelated.ts';
 export { CustomPlayer } from './lavalink/player/customPlayer.ts';
 export { PlayerNotifier } from './lavalink/player/playerNotifier.ts';

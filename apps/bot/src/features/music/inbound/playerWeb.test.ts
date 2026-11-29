@@ -247,6 +247,85 @@ describe('web player permissions', () => {
 			expect(response.error).toBe('이 명령어를 사용하려면 봇과 같은 음성 채널에 연결해야 해요.');
 			expect(logger.error).not.toHaveBeenCalled();
 		});
+
+		it('filter 제어 액션들을 container.filters에 위임해요', async () => {
+			const filters = {
+				setToggles: vi.fn().mockResolvedValue({}),
+				setEq: vi.fn().mockResolvedValue({}),
+				applyBuiltinEqPreset: vi.fn().mockResolvedValue({}),
+				applyUserEqPreset: vi.fn().mockResolvedValue({}),
+				reset: vi.fn().mockResolvedValue({})
+			};
+			Object.assign(container, { filters });
+
+			const bands = [1, 2, 0, 0, -1, 0, 0, 0, 0, 3];
+			const userPresetId = 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e';
+
+			const r1 = await control({ action: 'filter-toggles', toggles: ['8d'] }, {});
+			expect(r1.response.error).toBeUndefined();
+			expect(filters.setToggles).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ guildId: 'guild', userId: 'user' }), ['8d']);
+
+			const r2 = await control({ action: 'filter-eq', bands }, {});
+			expect(r2.response.error).toBeUndefined();
+			expect(filters.setEq).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ guildId: 'guild', userId: 'user' }), bands);
+
+			const r3 = await control({ action: 'filter-preset-builtin', presetId: 'bass' }, {});
+			expect(r3.response.error).toBeUndefined();
+			expect(filters.applyBuiltinEqPreset).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ guildId: 'guild', userId: 'user' }),
+				'bass'
+			);
+
+			const r4 = await control({ action: 'filter-preset-user', presetId: userPresetId }, {});
+			expect(r4.response.error).toBeUndefined();
+			expect(filters.applyUserEqPreset).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ guildId: 'guild', userId: 'user' }),
+				userPresetId
+			);
+
+			const r5 = await control({ action: 'filter-reset' }, {});
+			expect(r5.response.error).toBeUndefined();
+			expect(filters.reset).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ guildId: 'guild', userId: 'user' }));
+		});
+	});
+
+	it('filter-preset-save는 presetId를 id로 매핑해 기존 프리셋 덮어쓰기를 지원해요', async () => {
+		const publish = vi.fn();
+		const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+		const member = { ...memberBase, permissions: new PermissionsBitField(PermissionsBitField.Flags.ManageGuild) };
+		const presetId = 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e';
+		const bands = Array(10).fill(1.5);
+		const filters = {
+			saveUserEqPreset: vi.fn().mockResolvedValue({ id: presetId, name: '내 프리셋', bands })
+		};
+		Object.assign(container, {
+			client: {
+				guilds: {
+					cache: new Map([['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map() } }]])
+				}
+			},
+			filters,
+			guildService: {}
+		});
+		start(logger, publish);
+		harness.receive!(
+			JSON.stringify({
+				requestId: 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e',
+				guildId: 'guild',
+				userId: 'user',
+				kind: 'filter-preset-save',
+				presetId,
+				name: '내 프리셋',
+				bands
+			})
+		);
+		await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
+		expect(filters.saveUserEqPreset).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ guildId: 'guild', userId: 'user' }), {
+			id: presetId,
+			name: '내 프리셋',
+			bands
+		});
+		expect(publish.mock.calls[0][1]).toMatchObject({ filterPreset: { id: presetId, name: '내 프리셋', bands } });
 	});
 
 	it.each([

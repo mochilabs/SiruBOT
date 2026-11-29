@@ -31,7 +31,7 @@ export const panelId = defineCustomId({
 export const filterId = defineCustomId({
 	namespace: 'filter',
 	version: 1,
-	actions: { select: {}, eq: {}, reset: {} }
+	actions: { select: {}, eq: {}, userEq: { owner: field.snowflake() }, reset: {} }
 });
 
 export const settingsId = defineCustomId({
