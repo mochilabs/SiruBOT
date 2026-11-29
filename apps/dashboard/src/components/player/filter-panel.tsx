@@ -321,7 +321,8 @@ export function FilterPanel({
         >
           <SlidersHorizontal className="h-4 w-4 shrink-0 text-primary-text" aria-hidden />
           <span className="shrink-0 text-sm font-semibold text-foreground">오디오 필터</span>
-          <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
+          {/* Only useful while collapsed: when open, the toggles and presets below already show it. */}
+          <span className={cn("min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground", open && "invisible")}>
             {filterSummary}
           </span>
           <ChevronDown
@@ -352,7 +353,7 @@ export function FilterPanel({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="음향 효과">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" role="group" aria-label="음향 효과">
         {FILTER_TOGGLES.map((toggle) => {
           const active = serverToggles.includes(toggle.name);
           return (

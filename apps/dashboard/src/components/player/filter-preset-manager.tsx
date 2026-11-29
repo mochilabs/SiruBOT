@@ -225,7 +225,7 @@ export function FilterPresetManager({
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
         <Select
           value={selectedValue}
           items={selectItems}
@@ -234,7 +234,7 @@ export function FilterPresetManager({
         >
           <SelectTrigger
             size="sm"
-            className="min-w-44 flex-1 sm:flex-none"
+            className="h-8 min-w-0 flex-1 sm:min-w-44 sm:flex-none"
             aria-label="EQ 프리셋 선택"
           >
             <SelectValue placeholder="프리셋 선택" />
@@ -264,12 +264,12 @@ export function FilterPresetManager({
         </Select>
 
         {activePreset && isModified && (
-          <Badge variant="warning" size="sm">
+          <Badge variant="warning" size="sm" className="shrink-0">
             수정됨
           </Badge>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Button
             variant="secondary"
             size="sm"
@@ -289,8 +289,9 @@ export function FilterPresetManager({
                 loading={saving}
                 disabled={disabled}
                 onClick={() => void handleOverwrite()}
+                title="덮어쓰기"
               >
-                덮어쓰기
+                <span className="sr-only sm:not-sr-only">덮어쓰기</span>
               </Button>
               <Button
                 variant="danger"
@@ -298,8 +299,9 @@ export function FilterPresetManager({
                 icon={<Trash2 className="h-3.5 w-3.5" />}
                 disabled={disabled || deleting}
                 onClick={() => setConfirmDeleteOpen(true)}
+                title="삭제"
               >
-                삭제
+                <span className="sr-only sm:not-sr-only">삭제</span>
               </Button>
             </>
           )}
