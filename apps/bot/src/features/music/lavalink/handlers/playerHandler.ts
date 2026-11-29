@@ -2,6 +2,8 @@ import { DestroyReasonsType, LavalinkManager, PlayerJson, RepeatMode } from 'lav
 import { BaseLavalinkHandler } from './base.ts';
 import { CustomPlayer } from '../player/customPlayer.ts';
 import { isPlayerDestroying, publishPlayerEnded, publishPlayerState } from '../playerStatePublisher.ts';
+import { nowPlayingTrack } from '../player/nowPlaying.ts';
+import { isTtsClip } from '../requester.ts';
 import type { LavalinkDeps } from '../deps.ts';
 
 export class PlayerHandler extends BaseLavalinkHandler {
@@ -56,8 +58,16 @@ export class PlayerHandler extends BaseLavalinkHandler {
 		this.logger.info(`Player disconnected: ${_player.guildId}`);
 	}
 
-	private handlePlayerMove(_player: CustomPlayer, _oldChannelId: string, _newChannelId: string) {
-		this.logger.info(`Player moved: ${_player.guildId}`);
+	private handlePlayerMove(player: CustomPlayer, _oldChannelId: string, newChannelId: string) {
+		this.logger.info(`Player moved: ${player.guildId}`);
+		const current = nowPlayingTrack(player);
+		this.deps.voiceStatus.moveTo(
+			player.guildId,
+			newChannelId,
+			current && !isTtsClip(current)
+				? { title: current.info.title ?? '알 수 없는 곡', author: current.info.author ?? '알 수 없는 아티스트' }
+				: null
+		);
 	}
 
 	private async handlePlayerUpdate(_oldPlayerJson: PlayerJson, newPlayer: CustomPlayer) {

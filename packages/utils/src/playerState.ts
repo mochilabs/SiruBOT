@@ -27,6 +27,7 @@ export const playerStateSchema = z.object({
 	repeatMode: z.enum(['off', 'track', 'queue']),
 	volume: z.number(),
 	requesterName: z.string().nullable(),
+	requesterAvatarUrl: z.string().nullable().optional(),
 	sourceName: z.string().nullable(),
 	updatedAt: z.number(),
 	filters: z

@@ -4,7 +4,7 @@ import { getConfig } from '../../../lib/config.ts';
 import type { Track } from 'lavalink-client';
 import { getUserQueuedTracks } from './autoPlayRelated.ts';
 import { nowPlayingTrack } from './player/nowPlaying.ts';
-import { requesterIdOf, resolveRequesterName } from './requester.ts';
+import { requesterIdOf, requesterUsernameOf, resolveRequesterAvatarUrl, resolveRequesterName } from './requester.ts';
 import type { CustomPlayer } from './player/customPlayer.ts';
 import type { LavalinkDeps } from './deps.ts';
 
@@ -57,12 +57,16 @@ export function buildPlayerStatePayload(deps: LavalinkDeps, player: CustomPlayer
 		trackUri: current?.info.uri ?? null,
 		isStream,
 		queue: queued.slice(0, 5).map((track) => {
-			return summarizeTrack(track as CustomPlayer['queue']['current'], resolveRequesterName(deps, player, requesterIdOf(track as Track)))!;
+			return summarizeTrack(
+				track as CustomPlayer['queue']['current'],
+				resolveRequesterName(deps, player, requesterIdOf(track as Track), requesterUsernameOf(track as Track))
+			)!;
 		}),
 		queueLength: queued.length,
 		repeatMode: player.repeatMode,
 		volume: player.volume,
-		requesterName: resolveRequesterName(deps, player, requesterId),
+		requesterName: resolveRequesterName(deps, player, requesterId, requesterUsernameOf(current ?? undefined)),
+		requesterAvatarUrl: resolveRequesterAvatarUrl(deps, player, requesterId),
 		sourceName: typeof current?.info.sourceName === 'string' ? current.info.sourceName : null,
 		filters: player.filterState,
 		updatedAt: Date.now()

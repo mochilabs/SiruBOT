@@ -19,8 +19,24 @@ export function requesterIdOf(track: Track | undefined | null): string | null {
 	return id;
 }
 
-export function resolveRequesterName(deps: LavalinkDeps, player: CustomPlayer, requesterId: string | null): string | null {
+export function requesterUsernameOf(track: Track | undefined | null): string | null {
+	const username = (track?.requester as Record<string, unknown> | undefined)?.username;
+	return typeof username === 'string' && username ? username : null;
+}
+
+export function resolveRequesterName(
+	deps: LavalinkDeps,
+	player: CustomPlayer,
+	requesterId: string | null,
+	fallbackName?: string | null
+): string | null {
 	if (!requesterId) return null;
 	const member = deps.client.guilds.cache.get(player.guildId)?.members.cache.get(requesterId);
-	return member?.displayName ?? null;
+	return member?.displayName ?? fallbackName ?? null;
+}
+
+export function resolveRequesterAvatarUrl(deps: LavalinkDeps, player: CustomPlayer, requesterId: string | null): string | null {
+	if (!requesterId) return null;
+	const member = deps.client.guilds.cache.get(player.guildId)?.members.cache.get(requesterId);
+	return member?.displayAvatarURL({ size: 64, extension: 'png' }) ?? null;
 }

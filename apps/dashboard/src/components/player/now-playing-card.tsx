@@ -293,13 +293,26 @@ export function NowPlaying({
                 status={unavailable ? "disconnected" : state.paused ? "idle" : state.playing ? "ready" : "disconnected"}
                 label={statusLabel}
               />
-              {botChannelName && (
-                <span className="flex min-w-0 items-center gap-1 text-xs font-medium text-muted-foreground" title={`${botChannelName} 채널에서 재생 중`}>
-                  <Volume2 size={12} className="shrink-0" aria-hidden />
-                  <span className="truncate">{botChannelName}</span>
-                </span>
-              )}
             </div>
+            {(botChannelName || state.requesterName) && (
+              <div className="flex min-w-0 max-w-[55%] flex-col items-end gap-0.5 text-xs font-medium text-muted-foreground">
+                {botChannelName && (
+                  <span className="flex min-w-0 max-w-full items-center gap-1" title={`${botChannelName} 채널에서 재생 중`}>
+                    <Volume2 size={12} className="shrink-0" aria-hidden />
+                    <span className="truncate">{botChannelName}</span>
+                  </span>
+                )}
+                {state.requesterName && (
+                  <span className="flex min-w-0 max-w-full items-center gap-1.5" title={`${state.requesterName} 님이 신청했어요`}>
+                    {state.requesterAvatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={state.requesterAvatarUrl} alt="" className="size-4 shrink-0 rounded-full bg-surface-1 object-cover" />
+                    ) : null}
+                    <span className="truncate text-foreground/80">{state.requesterName}</span>
+                  </span>
+                )}
+              </div>
+            )}
           </div>
           <div className="flex min-w-0 items-center gap-1">
             <div className="min-w-0 flex-1">
@@ -333,7 +346,6 @@ export function NowPlaying({
           </div>
           <p className="truncate text-sm text-muted-foreground">
             {state.trackAuthor ?? "아티스트 정보 없음"}
-            {state.requesterName ? ` · 신청: ${state.requesterName}` : ""}
           </p>
         </div>
       </div>

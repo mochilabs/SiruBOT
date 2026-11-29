@@ -7,6 +7,7 @@ import type {
 	LavalinkDeps,
 	MusicControl,
 	PlaybackReporter,
+	VoiceStatusService,
 	PlayerNotifier,
 	PlaylistPlayback,
 	PlaylistService,
@@ -52,6 +53,7 @@ declare module '@sapphire/pieces' {
 		giveaways: import('../features/giveaway/index.ts').GiveawayService;
 		starboardService: import('../features/starboard/index.ts').StarboardService;
 		playbackReporter: PlaybackReporter;
+		voiceStatus: VoiceStatusService;
 		incidentNotice: import('../services/incidentNotice.ts').IncidentNoticeService;
 		guildLifecycle: import('../services/guildLifecycle.ts').GuildLifecycleService;
 		usageRecorder: import('../features/usage-metrics/index.ts').UsageRecorder;
