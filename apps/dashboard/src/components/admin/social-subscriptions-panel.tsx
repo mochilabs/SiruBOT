@@ -139,11 +139,11 @@ export function SocialSubscriptionsPanel() {
 						description="필터나 검색어를 변경해 보세요."
 					/>
 				) : (
-					<div className="divide-y divide-border-subtle rounded-card bg-surface-2">
+					<div className="divide-y divide-border-subtle">
 						{subscriptions.map((sub) => (
 							<div
 								key={sub.id}
-								className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+								className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
 							>
 								<div className="min-w-0 space-y-1">
 									<div className="flex flex-wrap items-center gap-2">
@@ -191,7 +191,7 @@ export function SocialSubscriptionsPanel() {
 										</Button>
 									)}
 									<Button
-										variant="secondary"
+										variant="ghost"
 										size="sm"
 										icon={<Settings2 size={14} />}
 										onClick={() => setEditingSub(sub)}

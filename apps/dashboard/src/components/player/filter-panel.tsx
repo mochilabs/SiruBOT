@@ -19,7 +19,6 @@ import {
   Sheet,
   SheetClose,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -309,7 +308,7 @@ export function FilterPanel({
   return (
     <section
       aria-label="오디오 필터"
-      className="flex flex-col gap-4 rounded-card bg-surface-2 p-4"
+      className="flex flex-col gap-4 border-t border-border-subtle pt-5"
     >
       <div className="flex items-center gap-2">
         <button
@@ -417,7 +416,6 @@ export function FilterPanel({
         >
           <SheetHeader className="px-4 pt-5 pb-0">
             <SheetTitle>이퀄라이저</SheetTitle>
-            <SheetDescription>그래프 위를 손가락으로 쓸면 그린 모양대로 바뀌어요.</SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-4 px-4">
             {controlBlocked && (

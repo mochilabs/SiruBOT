@@ -130,11 +130,11 @@ export function GuildsDataPanel() {
 						description="검색어를 지우거나 위 입력창에 서버 ID를 직접 입력해 열 수 있어요."
 					/>
 				) : (
-					<div className="divide-y divide-border-subtle rounded-card bg-surface-2">
+					<div className="divide-y divide-border-subtle">
 						{guilds.map((g) => (
 							<div
 								key={g.id}
-								className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+								className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
 							>
 								<div className="min-w-0 space-y-1">
 									<div className="flex flex-wrap items-center gap-2">
@@ -172,7 +172,7 @@ export function GuildsDataPanel() {
 										<ExternalLink size={14} />
 									</Link>
 									<Button
-										variant="secondary"
+										variant="ghost"
 										size="sm"
 										icon={<Settings2 size={14} />}
 										onClick={() => setSelectedGuildId(g.id)}

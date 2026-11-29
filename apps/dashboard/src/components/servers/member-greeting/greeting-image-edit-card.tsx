@@ -39,7 +39,7 @@ export function GreetingImageEditCard({
   const [editorOpen, setEditorOpen] = useState(false);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-surface-2 p-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-5">
       <p className="min-w-0 flex-1 text-sm text-muted-foreground">
         카드 이미지와 레이어를 편집해요.
       </p>

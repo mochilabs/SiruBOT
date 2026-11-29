@@ -271,7 +271,7 @@ export function FilterPresetManager({
 
         <div className="flex shrink-0 items-center gap-1.5">
           <Button
-            variant="secondary"
+            variant="ghost"
             size="sm"
             icon={<BookmarkPlus className="h-3.5 w-3.5" />}
             disabled={disabled || saving || atMaxPresets}
@@ -283,7 +283,7 @@ export function FilterPresetManager({
           {activePreset?.kind === "user" && (
             <>
               <Button
-                variant="secondary"
+                variant="ghost"
                 size="sm"
                 icon={<Save className="h-3.5 w-3.5" />}
                 loading={saving}

@@ -59,7 +59,7 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
   return (
     <section
       aria-label="노래방 가사"
-      className={cn("flex flex-col gap-3 rounded-row bg-surface-2", toggleable ? "p-3 sm:p-4" : "px-3 py-2.5 sm:px-4")}
+      className="flex flex-col gap-3 border-t border-border-subtle pt-5"
     >
       <button
         type="button"

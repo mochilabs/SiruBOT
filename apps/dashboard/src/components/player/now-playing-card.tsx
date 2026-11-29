@@ -425,7 +425,7 @@ export function NowPlaying({
       >
         <div className="flex items-center justify-center gap-3 max-sm:contents sm:order-2">
           <Button
-            variant="secondary"
+            variant="ghost"
             size="icon-lg"
             className="max-sm:order-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={<SkipBack size={16} />}
@@ -445,7 +445,7 @@ export function NowPlaying({
             aria-label={displayedPaused ? "재생" : "일시정지"}
           />
           <Button
-            variant="secondary"
+            variant="ghost"
             size="icon-lg"
             className="max-sm:order-4 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={<SkipForward size={16} />}
@@ -457,7 +457,7 @@ export function NowPlaying({
         </div>
         <div className="flex items-center justify-center gap-2 max-sm:contents sm:order-1 sm:justify-start">
           <Button
-            variant={displayedRepeat === "off" ? "secondary" : "primary"}
+            variant={displayedRepeat === "off" ? "ghost" : "primary"}
             size="icon-lg"
             className="max-sm:order-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={
@@ -476,7 +476,7 @@ export function NowPlaying({
             title={repeatLabel}
           />
           <Button
-            variant="secondary"
+            variant="ghost"
             size="icon-lg"
             className="max-sm:order-5 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={<Square size={16} />}

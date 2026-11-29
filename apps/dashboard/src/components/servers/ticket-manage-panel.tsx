@@ -163,9 +163,9 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 			{!loading && tickets?.length === 0 ? <p className="text-xs text-muted-foreground">티켓이 없어요.</p> : null}
 
 			{tickets && tickets.length > 0 ? (
-				<ul className="space-y-2">
+				<ul className="divide-y divide-border-subtle">
 					{tickets.map((ticket) => (
-						<li key={ticket.id} className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-surface-2 px-4 py-3 text-sm">
+						<li key={ticket.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
 							<div className="flex min-w-0 flex-col gap-0.5">
 								<span className="flex items-center gap-2 font-medium">
 									#{String(ticket.ticketNumber).padStart(4, "0")}
@@ -179,7 +179,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 							<div className="flex gap-2">
 								{ticket.status === "open" ? (
 									<Button
-										variant="secondary"
+										variant="ghost"
 										size="sm"
 										disabled={closing}
 										onClick={() => setCloseTarget(ticket)}
@@ -204,7 +204,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 			{transcriptLoading ? <p className="text-xs text-muted-foreground">대화 기록을 불러오는 중…</p> : null}
 			{transcriptError ? <p className="text-xs text-destructive">{transcriptError}</p> : null}
 			{transcript ? (
-				<div className="space-y-2 rounded-card bg-surface-2 p-4">
+				<div className="space-y-2 border-t border-border-subtle pt-5">
 					<div className="flex items-center justify-between gap-2">
 						<h4 className="text-sm font-semibold">
 							#{String(transcript.ticketNumber).padStart(4, "0")} 대화 기록 ({transcript.messageCount}개{transcript.truncated ? ", 일부" : ""})
