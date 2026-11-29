@@ -78,7 +78,7 @@ function SearchResultRow({
 		.filter(Boolean)
 		.join(" · ");
 	return (
-		<div className="flex min-w-0 items-center gap-3 rounded-row bg-surface-2 p-2.5">
+		<div className="flex min-w-0 items-center gap-3 rounded-row p-2 transition-colors duration-fast hover:bg-surface-2">
 			{track.artworkUrl ? (
 				<div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-control-inner">
 					<Image src={track.artworkUrl} alt="" fill className="object-cover" sizes="48px" unoptimized />
@@ -104,7 +104,7 @@ function SearchResultRow({
 				<p className="truncate text-xs tabular-nums text-muted-foreground">{meta}</p>
 			</div>
 			<Button
-				variant="secondary"
+				variant="ghost"
 				size="icon-lg"
 				className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
 				icon={<Play size={15} />}
@@ -356,7 +356,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 								description="다른 검색어로 다시 시도해 주세요."
 							/>
 						) : (
-							<div className="max-h-[28rem] space-y-2 overflow-y-auto scrollbar-none">
+							<div className="max-h-[28rem] space-y-0.5 overflow-y-auto scrollbar-none">
 								{results.map((track, index) => (
 								<SearchResultRow
 									key={`${track.uri}-${index}`}
