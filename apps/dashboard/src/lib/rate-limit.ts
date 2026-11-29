@@ -9,6 +9,8 @@ export interface RateRule {
 
 export const WRITE_RATE: RateRule = { limit: 12, windowMs: 60_000 };
 export const READ_RATE: RateRule = { limit: 30, windowMs: 60_000 };
+// Live player controls (skip, volume, EQ) are small and come in bursts while someone is listening.
+export const PLAYER_CONTROL_RATE: RateRule = { limit: 40, windowMs: 60_000 };
 export const HEAVY_WRITE_RATE: RateRule = { limit: 5, windowMs: 60_000 };
 export const UPLOAD_RATE: RateRule = { limit: 10, windowMs: 60_000 };
 export const PUBLIC_RATE: RateRule = { limit: 120, windowMs: 60_000 };

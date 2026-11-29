@@ -1,22 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   emptyFilterState,
   EQ_BAND_COUNT,
   FILTER_TOGGLES,
   type FilterToggle,
   isFilterStateEmpty,
+  isFlatEq,
   normalizeEq,
   normalizeToggles,
 } from "@sirubot/utils/audioFilters";
-import { RotateCcw, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
 
-import { FilterEqSliders } from "./filter-eq-sliders";
+import { FilterEqGraph } from "./filter-eq-graph";
 import { FilterPresetManager } from "./filter-preset-manager";
 import {
   CONTROL_BLOCKED_HINT,
@@ -25,8 +27,27 @@ import {
 } from "./player-command";
 import { useVoiceContext } from "./voice-context";
 
-const EQ_SEND_DEBOUNCE_MS = 250;
+// Several band edits (or a held arrow key) collapse into one request; the command route is rate-limited.
+const EQ_SEND_DEBOUNCE_MS = 600;
 const EQ_SETTLE_TIMEOUT_MS = 3000;
+const OPEN_STORAGE_KEY = "sirubot:player:filter-panel-open";
+
+function readStoredOpen(): boolean | null {
+  try {
+    const stored = window.localStorage.getItem(OPEN_STORAGE_KEY);
+    return stored === null ? null : stored === "1";
+  } catch {
+    return null;
+  }
+}
+
+function storeOpen(open: boolean) {
+  try {
+    window.localStorage.setItem(OPEN_STORAGE_KEY, open ? "1" : "0");
+  } catch {
+    // Storage blocked (private mode etc.): the panel just forgets its state.
+  }
+}
 
 function bandsEqual(a: readonly number[], b: readonly number[]): boolean {
   if (a.length !== b.length) return false;
@@ -54,6 +75,20 @@ export function FilterPanel({
   );
   const controlBlocked = voiceData?.voice ? !voiceData.voice.canControl : false;
   const [commandPending, setCommandPending] = useState(false);
+  const [open, setOpen] = useState(true);
+  const bodyId = useId();
+
+  useEffect(() => {
+    const stored = readStoredOpen();
+    if (stored !== null) setOpen(stored);
+  }, []);
+
+  const toggleOpen = () => {
+    setOpen((prev) => {
+      storeOpen(!prev);
+      return !prev;
+    });
+  };
   const controlsDisabled = unavailable || controlBlocked;
 
   const serverFilters = useMemo(
@@ -149,29 +184,25 @@ export function FilterPanel({
         i === index ? value : (base[i] ?? 0),
       );
       updateDraftEq(next);
-      if (eqDebounceTimerRef.current) clearTimeout(eqDebounceTimerRef.current);
-      eqDebounceTimerRef.current = setTimeout(() => {
-        eqDebounceTimerRef.current = null;
-        void sendEq(next);
-      }, EQ_SEND_DEBOUNCE_MS);
     },
-    [controlsDisabled, sendEq, serverEq, updateDraftEq],
+    [controlsDisabled, serverEq, updateDraftEq],
   );
 
   const handleBandCommit = useCallback(
     (index: number, value: number) => {
       isDraggingRef.current = false;
       if (controlsDisabled) return;
-      if (eqDebounceTimerRef.current) {
-        clearTimeout(eqDebounceTimerRef.current);
-        eqDebounceTimerRef.current = null;
-      }
       const base = draftEqRef.current ?? serverEq;
       const next = Array.from({ length: EQ_BAND_COUNT }, (_, i) =>
         i === index ? value : (base[i] ?? 0),
       );
       updateDraftEq(next);
-      void sendEq(next);
+      if (eqDebounceTimerRef.current) clearTimeout(eqDebounceTimerRef.current);
+      eqDebounceTimerRef.current = setTimeout(() => {
+        eqDebounceTimerRef.current = null;
+        const pending = draftEqRef.current;
+        if (pending) void sendEq(pending);
+      }, EQ_SEND_DEBOUNCE_MS);
     },
     [controlsDisabled, sendEq, serverEq, updateDraftEq],
   );
@@ -266,16 +297,40 @@ export function FilterPanel({
       eqPreset: serverFilters.eqPreset,
     });
 
+  const filterSummary = summarizeFilters({
+    toggles: serverToggles,
+    presetName: serverFilters.eqPreset?.name ?? null,
+    eqAdjusted: !isFlatEq(displayedEq),
+    modified: isModified,
+  });
+
   return (
     <section
       aria-label="오디오 필터"
       className="flex flex-col gap-4 rounded-card bg-surface-2 p-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <SlidersHorizontal className="h-4 w-4 text-primary-text" aria-hidden />
-          <span>오디오 필터</span>
-        </div>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={toggleOpen}
+          className="group flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+        >
+          <SlidersHorizontal className="h-4 w-4 shrink-0 text-primary-text" aria-hidden />
+          <span className="shrink-0 text-sm font-semibold text-foreground">오디오 필터</span>
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
+            {filterSummary}
+          </span>
+          <ChevronDown
+            size={16}
+            aria-hidden
+            className={cn(
+              "shrink-0 text-muted-foreground transition-transform duration-fast group-hover:text-foreground motion-reduce:transition-none",
+              open && "rotate-180",
+            )}
+          />
+        </button>
 
         <Button
           variant="secondary"
@@ -288,6 +343,7 @@ export function FilterPanel({
         </Button>
       </div>
 
+      <div id={bodyId} hidden={!open} className="flex flex-col gap-4">
       {controlBlocked && (
         <p role="status" className="text-xs text-muted-foreground">
           {CONTROL_BLOCKED_HINT}
@@ -324,13 +380,31 @@ export function FilterPanel({
         onApplyUser={handleApplyUser}
       />
 
-      <FilterEqSliders
+      <FilterEqGraph
         bands={displayedEq}
         disabled={controlsDisabled}
         onDragStart={handleDragStart}
         onBandChange={handleBandChange}
         onBandCommit={handleBandCommit}
       />
+      </div>
     </section>
   );
+}
+
+function summarizeFilters({
+  toggles,
+  presetName,
+  eqAdjusted,
+  modified,
+}: {
+  toggles: readonly FilterToggle[];
+  presetName: string | null;
+  eqAdjusted: boolean;
+  modified: boolean;
+}): string {
+  const parts: string[] = FILTER_TOGGLES.filter((t) => toggles.includes(t.name)).map((t) => t.label);
+  if (presetName) parts.push(modified ? `EQ ${presetName} (수정됨)` : `EQ ${presetName}`);
+  else if (eqAdjusted) parts.push("EQ 직접 조정");
+  return parts.length > 0 ? parts.join(" · ") : "꺼짐";
 }
