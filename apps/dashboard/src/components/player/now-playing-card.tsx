@@ -6,6 +6,7 @@ import { Check, Heart, ListMusic, Pause, Play, Repeat, Repeat1, RepeatOff, SkipB
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
 import type { PlayerFavoriteState } from "@/app/api/servers/[id]/player/favorite/route";
+import { Portal } from "@/components/overlay/portal";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -20,6 +21,7 @@ import { useArtworkColor } from "./use-artwork-color";
 import { useVoiceContext } from "./voice-context";
 
 const VOLUME_SEND_DEBOUNCE_MS = 400;
+const NAVBAR_HEIGHT_PX = 64;
 const favoriteFetcher = createApiFetcher<PlayerFavoriteState>("즐겨찾기 상태를 불러오지 못했어요.");
 
 interface NowPlayingProps {
@@ -28,6 +30,7 @@ interface NowPlayingProps {
   connected: boolean;
   mode: "stream" | "polling";
   guildId: string;
+  flat?: boolean;
 }
 
 export function NowPlaying({
@@ -36,8 +39,22 @@ export function NowPlaying({
   connected,
   mode,
   guildId,
+  flat = false,
 }: NowPlayingProps) {
   const toast = useToast();
+  const sectionRef = useRef<HTMLElement>(null);
+  const [scrolledPast, setScrolledPast] = useState(false);
+
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < NAVBAR_HEIGHT_PX),
+      { threshold: 1, rootMargin: `-${NAVBAR_HEIGHT_PX}px 0px 0px 0px` },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const artworkColor = useArtworkColor(state.artworkUrl ?? null);
   const unavailable = state.stale || (mode === "stream" && !connected);
   const positionMs = unavailable ? state.positionMs : interpolatedPositionMs(state, receivedAt);
@@ -261,28 +278,37 @@ export function NowPlaying({
   const favoriteLabel = isFavorite ? "즐겨찾기에서 빼기" : "즐겨찾기에 추가";
 
   return (
-    <section className="relative isolate flex flex-col gap-3 overflow-hidden rounded-row bg-surface-2 p-3 sm:p-4">
-      {/* 앨범 색을 아주 옅게만 비춰요 — 배경 톤은 그대로 두고 이 카드 안에서만 보여요 */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 transition-opacity duration-slow"
-        style={{
-          opacity: artworkColor ? 1 : 0,
-          background: artworkColor
-            ? `linear-gradient(135deg, rgb(${artworkColor} / 0.12) 0%, rgb(${artworkColor} / 0.04) 55%, transparent 100%)`
-            : undefined,
-        }}
-      />
-      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+    <>
+    <section
+      ref={sectionRef}
+      className={flat
+        ? "relative isolate flex flex-col gap-4 overflow-visible sm:gap-5"
+        : "relative isolate flex flex-col gap-4 overflow-hidden rounded-row bg-surface-2 p-4 sm:gap-5 sm:p-5"}
+    >
+      {/* 앨범 색을 옅게만 비춰요. 박스가 없는 flat일 땐 앨범아트에만 glow를 줘요 */}
+      {!flat && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -z-10 transition-opacity duration-slow"
+          style={{
+            opacity: artworkColor ? 1 : 0,
+            background: artworkColor
+              ? `linear-gradient(135deg, rgb(${artworkColor} / 0.12) 0%, rgb(${artworkColor} / 0.04) 55%, transparent 100%)`
+              : undefined,
+          }}
+        />
+      )}
+      <div className="flex min-w-0 items-center gap-4 sm:gap-5">
         {state.artworkUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={state.artworkUrl}
             alt=""
-            className="h-16 w-16 shrink-0 rounded-control object-cover sm:h-20 sm:w-20"
+            className="h-24 w-24 shrink-0 rounded-control object-cover transition-shadow duration-slow"
+            style={flat && artworkColor ? { boxShadow: `0 0 40px 4px rgb(${artworkColor} / 0.45)` } : undefined}
           />
         ) : (
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground sm:h-20 sm:w-20">
+          <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground">
             <ListMusic size={24} />
           </div>
         )}
@@ -325,12 +351,12 @@ export function NowPlaying({
                 href={state.trackUri!}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="line-clamp-1 break-words text-lg font-extrabold tracking-tight text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
+                className="line-clamp-1 break-words text-xl font-extrabold tracking-tight text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
               >
                 {state.trackTitle}
               </a>
             ) : (
-              <p className="line-clamp-1 break-words text-lg font-extrabold tracking-tight text-foreground">
+              <p className="line-clamp-1 break-words text-xl font-extrabold tracking-tight text-foreground">
                 {state.trackTitle ?? "재생 중인 곡이 없어요"}
               </p>
             )}
@@ -420,14 +446,14 @@ export function NowPlaying({
       </div>
 
       <div
-        className="flex flex-wrap items-center justify-center gap-x-2 gap-y-3 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-4"
+        className="flex flex-wrap items-center justify-center gap-x-3 gap-y-4 py-1 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-4"
         title={controlBlocked ? CONTROL_BLOCKED_HINT : undefined}
       >
         <div className="flex items-center justify-center gap-3 max-sm:contents sm:order-2">
           <Button
-            variant="secondary"
+            variant="ghost"
             size="icon-lg"
-            className="max-sm:order-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            className="text-foreground max-sm:order-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={<SkipBack size={16} />}
             onClick={handlePrevious}
             loading={pendingAction === "previous"}
@@ -445,9 +471,9 @@ export function NowPlaying({
             aria-label={displayedPaused ? "재생" : "일시정지"}
           />
           <Button
-            variant="secondary"
+            variant="ghost"
             size="icon-lg"
-            className="max-sm:order-4 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            className="text-foreground max-sm:order-4 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={<SkipForward size={16} />}
             onClick={handleSkip}
             loading={pendingAction === "skip"}
@@ -457,9 +483,9 @@ export function NowPlaying({
         </div>
         <div className="flex items-center justify-center gap-2 max-sm:contents sm:order-1 sm:justify-start">
           <Button
-            variant={displayedRepeat === "off" ? "secondary" : "primary"}
+            variant={displayedRepeat === "off" ? "ghost" : "primary"}
             size="icon-lg"
-            className="max-sm:order-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            className={cn(displayedRepeat === "off" && "text-foreground", "max-sm:order-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
             icon={
               displayedRepeat === "off" ? (
                 <RepeatOff size={16} className="opacity-70" />
@@ -476,9 +502,9 @@ export function NowPlaying({
             title={repeatLabel}
           />
           <Button
-            variant="secondary"
+            variant="ghost"
             size="icon-lg"
-            className="max-sm:order-5 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            className="text-foreground max-sm:order-5 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={<Square size={16} />}
             onClick={handleStop}
             loading={pendingAction === "stop"}
@@ -511,5 +537,62 @@ export function NowPlaying({
         </p>
       )}
     </section>
+    {scrolledPast && hasCurrentTrack && (
+      <Portal>
+        <div
+          role="region"
+          aria-label="미니 플레이어"
+          className="fixed bottom-[calc(var(--tabbar-h)+0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-(--z-float) mx-auto flex max-w-xl animate-in items-center gap-3 overflow-hidden rounded-card bg-surface-3 py-2 pl-2 pr-1 text-foreground shadow-lg fade-in-0 slide-in-from-bottom-2 duration-fast"
+        >
+          <button
+            type="button"
+            onClick={() => sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="플레이어로 이동"
+          >
+            {state.artworkUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={state.artworkUrl} alt="" className="h-10 w-10 shrink-0 rounded-control object-cover" />
+            ) : (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground">
+                <ListMusic size={16} />
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold">{state.trackTitle}</span>
+              <span className="block truncate text-xs text-muted-foreground">{state.trackAuthor ?? "아티스트 정보 없음"}</span>
+            </span>
+          </button>
+          <Button
+            variant="primary"
+            size="icon"
+            icon={displayedPaused ? <Play size={16} /> : <Pause size={16} />}
+            onClick={handleTogglePause}
+            loading={pendingAction === "pause" || pendingAction === "resume"}
+            disabled={commandsOff || busy(["pause", "resume"])}
+            aria-label={displayedPaused ? "재생" : "일시정지"}
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-foreground"
+            icon={<SkipForward size={16} />}
+            onClick={handleSkip}
+            loading={pendingAction === "skip"}
+            disabled={commandsOff || busy(["skip"])}
+            aria-label="다음 곡"
+          />
+          {!state.isStream && state.durationMs > 0 && (
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-surface-1">
+              <span
+                className="block h-full bg-primary-control"
+                style={{ width: `${Math.min(100, (positionMs / state.durationMs) * 100)}%` }}
+              />
+            </span>
+          )}
+        </div>
+      </Portal>
+    )}
+    </>
   );
 }

@@ -57,6 +57,32 @@ Discord colors only via `--discord-*` tokens; accept raw Discord API shapes (bit
 - `SearchableSelect` channels via `buildChannelOptions` (category exclusion, `SELECTABLE_CHANNEL_TYPES`, `parentName` grouping).
 - `RoleSelect` (`role-select.tsx`): thin wrapper over `SearchableSelect` + `buildRoleOptions` (Discord order). `roles: DiscordRoleSummary[] | null` (`null` = loading/failed → disabled), `keepMissing?` (default true), `noneLabel?`, `multiple?`.
 
+## Flat layout and mobile rules
+
+Derived from the player page (`components/player/`, `app/player/[id]/`); apply to every dashboard page. Check at 375px and 1280px.
+
+Nesting
+- One card level. Sections inside a card are divider groups (`flex flex-col gap-4 border-t border-border-subtle pt-5`), never a tinted rounded box inside the card. Exceptions: a single hero block (now-playing), dialogs, grid tiles, Discord mock frames.
+- List rows: no resting background. `rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2`, rows spaced `space-y-0.5` (or `divide-y divide-border-subtle` for table-like rows).
+- Buttons inside a boxed area or row are `ghost`; keep `secondary`/`primary` for page-level actions and form submits. Rare or destructive actions (reset, clear) go inside the collapsed body or an overflow menu, not on their own row.
+- On mobile a page whose only wrapper is a Card drops it: `max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none max-sm:overflow-visible`. `overflow-visible` is required or the inputs' `shadow-control-boundary` gets clipped. Do not mix carded and card-less sections on one screen: the inset difference reads as a misaligned column (wrap headings `max-sm:pr-4` only to correct it).
+
+Mobile flows
+- Add/search flows become a bottom `Sheet` (`side="bottom"`, fixed `h-[85dvh]`, `rounded-t-dialog`, `pb-[max(1.25rem,env(safe-area-inset-bottom))]`) opened from a trigger row inside the page. Render the body once, switched by `useMediaQuery` (`@/hooks/use-media-query`), not twice with CSS `hidden` (duplicate ids and state).
+- While loading, show a `Skeleton` of the final shape and keep the sheet height stable; never unmount results so focus or scroll jumps down.
+- Conditional status or error notices go above the control they affect, rendered only when present. Reorder across breakpoints with `order-*` and `max-lg:contents`, not duplicated markup.
+- Long panels start collapsed on mobile when there is no stored preference (`localStorage`, wrapped in try/catch). The collapsed header must show the current state (active filters as `rounded-full bg-surface-3 text-primary-text` chips, or "꺼짐"), so collapsing never hides information.
+- Keep page descriptions to one short sentence.
+
+Touch and hierarchy
+- Touch targets `pointer-coarse:min-h-11 pointer-coarse:min-w-11`. A hover-revealed control rests at `pointer-fine:opacity-60 pointer-fine:group-hover/row:opacity-100`; on touch it is always fully visible, so columns stay symmetric.
+- List text hierarchy: title `text-base font-semibold text-foreground`, meta `text-xs text-muted-foreground/70`. Hero artwork `h-24 w-24`; control rows `gap-x-3 gap-y-4`.
+- Icon controls on a tinted surface use `ghost` with `text-foreground` (readable); only `disabled` dims, so active and disabled never look alike.
+
+Fixed and sticky UI
+- Floating UI renders through `Portal` (a transformed ancestor breaks `fixed`). Above the tab bar: `bottom-[calc(var(--tabbar-h)+0.75rem+env(safe-area-inset-bottom))] z-(--z-float)`.
+- Do not make a tall multi-section card `sticky` (flex children shrink and squash; row height equals card height). When a key card scrolls away, show a compact bar instead: `IntersectionObserver` with `rootMargin: -<navbar px> 0 0 0`, shown when `!isIntersecting && boundingClientRect.top < <navbar px>` (navbar is h-16, so 64). See `now-playing-card.tsx`.
+
 ## Scroll & motion effects
 
 Tools (installed; GSAP/Lenis/locomotive forbidden): CSS first (sticky/snap/keyframes); framer-motion `m` + LazyMotion + `MotionConfig reducedMotion="user"` (`Providers.tsx`); `react-intersection-observer` `useInView`. Token classes + `duration-fast/base/slow` only. JS timers check `useReducedMotion()`.

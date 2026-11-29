@@ -19,7 +19,7 @@ import type { ServerTabKey } from "./server-tabs";
 import { PanelError, PanelHeader, PanelLoading } from "./settings-shared";
 
 const quickRowClass =
-	"group flex min-h-14 w-full items-center gap-3.5 rounded-row py-3 text-left transition-colors duration-fast hover:bg-surface-2/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
+	"group -mx-3 flex min-h-14 w-[calc(100%+1.5rem)] items-center gap-3.5 rounded-row px-3 py-3 text-left transition-colors duration-fast hover:bg-surface-2/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
 interface ServerOverviewTabProps {
 	guildId: string;

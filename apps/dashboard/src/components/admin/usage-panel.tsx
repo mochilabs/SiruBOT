@@ -81,9 +81,9 @@ export function UsagePanel() {
 					title="모듈별 사용량 (익명)"
 					description={`최근 ${usageDays}일(KST) 동안 전체 서버에서 익명으로 집계된 모듈별 사용 횟수예요.`}
 				/>
-				<div className="divide-y divide-border-subtle rounded-card bg-surface-2">
+				<div className="divide-y divide-border-subtle">
 					{modules.map((m) => (
-						<div key={m.id} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
+						<div key={m.id} className="flex items-center justify-between gap-4 py-3 text-sm">
 							<span className="font-medium text-foreground">
 								<span aria-hidden className="mr-2">
 									{m.emoji}
@@ -107,9 +107,9 @@ export function UsagePanel() {
 				{playback.length === 0 ? (
 					<EmptyState size="sm" title="아직 재생 기록이 없어요" />
 				) : (
-					<div className="divide-y divide-border-subtle rounded-card bg-surface-2">
+					<div className="divide-y divide-border-subtle">
 						{playback.map((p) => (
-							<div key={p.type} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
+							<div key={p.type} className="flex items-center justify-between gap-4 py-3 text-sm">
 								<span className="font-medium text-foreground">{PLAYBACK_LABELS[p.type] ?? p.type}</span>
 								<span className="tabular-nums text-muted-foreground">
 									{formatCount(p.count)}회

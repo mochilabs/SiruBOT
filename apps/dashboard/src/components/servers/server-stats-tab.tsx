@@ -56,11 +56,11 @@ function TopTrackList({ tracks }: { tracks: StatsServerStatsResponse["topTracks"
   }
 
   return (
-    <ol ref={ref} className="space-y-2">
+    <ol ref={ref} className="space-y-0.5">
       {tracks.map((track, index) => (
         <li
           key={track.trackId}
-          className="flex items-center gap-3 rounded-card bg-surface-2 px-3 py-2"
+          className="flex items-center gap-3 rounded-row px-3 py-2 hover:bg-surface-2"
           style={{
             opacity: inView ? 1 : 0,
             transform: inView ? "none" : "translateY(16px)",
@@ -117,11 +117,11 @@ function RequesterList({ requesters }: { requesters: StatsServerStatsResponse["t
   }
 
   return (
-    <ol ref={ref} className="space-y-2">
+    <ol ref={ref} className="space-y-0.5">
       {requesters.map((requester, index) => (
         <li
           key={requester.userId}
-          className="flex items-center gap-3 rounded-card bg-surface-2 px-3 py-2"
+          className="flex items-center gap-3 rounded-row px-3 py-2 hover:bg-surface-2"
           style={{
             opacity: inView ? 1 : 0,
             transform: inView ? "none" : "translateY(16px)",
@@ -272,7 +272,7 @@ export default function ServerStatsTab({ guildId }: { guildId: string }) {
   const [range, setRange] = useState<RangeKey>("7");
 
   return (
-    <Card padding="lg" className="gap-6 overflow-visible">
+    <Card padding="lg" className="gap-6 overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
       <PanelHeader
         icon={<BarChart3 className="h-5 w-5" />}
         title="통계"

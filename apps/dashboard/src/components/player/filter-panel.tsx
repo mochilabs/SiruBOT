@@ -19,7 +19,6 @@ import {
   Sheet,
   SheetClose,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -91,6 +90,7 @@ export function FilterPanel({
   useEffect(() => {
     const stored = readStoredOpen();
     if (stored !== null) setOpen(stored);
+    else if (window.matchMedia("(max-width: 639px)").matches) setOpen(false);
   }, []);
 
   const toggleOpen = () => {
@@ -309,7 +309,7 @@ export function FilterPanel({
   return (
     <section
       aria-label="오디오 필터"
-      className="flex flex-col gap-4 rounded-card bg-surface-2 p-4"
+      className="flex flex-col gap-4 border-t border-border-subtle pt-5"
     >
       <div className="flex items-center gap-2">
         <button
@@ -322,8 +322,19 @@ export function FilterPanel({
           <SlidersHorizontal className="h-4 w-4 shrink-0 text-primary-text" aria-hidden />
           <span className="shrink-0 text-sm font-semibold text-foreground">오디오 필터</span>
           {/* Only useful while collapsed: when open, the toggles and presets below already show it. */}
-          <span className={cn("min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground", open && "invisible")}>
-            {filterSummary}
+          <span className={cn("flex min-w-0 flex-1 items-center gap-1 overflow-hidden", open && "invisible")}>
+            {filterSummary.length === 0 ? (
+              <span className="text-xs font-medium text-muted-foreground">꺼짐</span>
+            ) : (
+              filterSummary.map((label) => (
+                <span
+                  key={label}
+                  className="shrink-0 whitespace-nowrap rounded-full bg-surface-3 px-2 py-0.5 text-xs font-medium text-primary-text"
+                >
+                  {label}
+                </span>
+              ))
+            )}
           </span>
           <ChevronDown
             size={16}
@@ -334,16 +345,6 @@ export function FilterPanel({
             )}
           />
         </button>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={<RotateCcw className="h-3.5 w-3.5" />}
-          disabled={controlsDisabled || commandPending || filtersEmpty}
-          onClick={() => void handleReset()}
-        >
-          초기화
-        </Button>
       </div>
 
       <div id={bodyId} hidden={!open} className="flex flex-col gap-4">
@@ -381,6 +382,18 @@ export function FilterPanel({
         disabled={controlsDisabled || commandPending}
         onApplyBuiltin={handleApplyBuiltin}
         onApplyUser={handleApplyUser}
+        trailing={
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<RotateCcw className="h-3.5 w-3.5" />}
+            disabled={controlsDisabled || commandPending || filtersEmpty}
+            onClick={() => void handleReset()}
+            title="필터 초기화"
+          >
+            <span className="sr-only sm:not-sr-only">초기화</span>
+          </Button>
+        }
       />
 
       <div className="hidden sm:block">
@@ -417,7 +430,6 @@ export function FilterPanel({
         >
           <SheetHeader className="px-4 pt-5 pb-0">
             <SheetTitle>이퀄라이저</SheetTitle>
-            <SheetDescription>그래프 위를 손가락으로 쓸면 그린 모양대로 바뀌어요.</SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-4 px-4">
             {controlBlocked && (
@@ -462,9 +474,9 @@ function summarizeFilters({
   presetName: string | null;
   eqAdjusted: boolean;
   modified: boolean;
-}): string {
+}): string[] {
   const parts: string[] = FILTER_TOGGLES.filter((t) => toggles.includes(t.name)).map((t) => t.label);
   if (presetName) parts.push(modified ? `EQ ${presetName} (수정됨)` : `EQ ${presetName}`);
   else if (eqAdjusted) parts.push("EQ 직접 조정");
-  return parts.length > 0 ? parts.join(" · ") : "꺼짐";
+  return parts;
 }

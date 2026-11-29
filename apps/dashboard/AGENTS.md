@@ -19,6 +19,18 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Bot-bound work goes through data-api (root `AGENTS.md`, cross-app communication). Server-only env lives in `src/lib/env.ts` and never reaches the client bundle.
 - `SHARD_MANAGER_AUTH_KEY` has no fallback key. API reference: `docs/api-dashboard.md`.
 
+## Flat layout and mobile rules
+
+Apply to every page; check at 375px and 1280px. Full recipes: `dashboard-ui` skill ("Flat layout and mobile rules").
+
+- One card level. Inner sections are divider groups (`border-t border-border-subtle pt-5`), not tinted boxes. Rows have hover-only background; buttons inside a box or row are `ghost`.
+- A page wrapped only in a Card drops it on mobile (`max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none max-sm:overflow-visible`; the overflow keeps input borders from being clipped).
+- Add and search flows are a bottom `Sheet` on mobile; render the body once via `useMediaQuery`. Loading shows a `Skeleton`, never unmounts results.
+- Long panels start collapsed on mobile, and the collapsed header shows the current state (chips). Rare or destructive actions live inside the collapsed body.
+- Touch targets `pointer-coarse:min-h-11`; hover-revealed controls are always visible on touch.
+- List title `text-base font-semibold`, meta `text-xs text-muted-foreground/70`.
+- Floating UI goes through `Portal`; never make a tall multi-section card `sticky` (use a compact bar triggered by `IntersectionObserver`).
+
 ## Run and test
 
 - Dev server: `yarn dev` from the root (or `yarn workspace @sirubot/dashboard dev`) on port 3000, with webpack. `.claude/launch.json` has the same `dashboard` entry for the preview pane. Production build uses turbopack (`yarn workspace @sirubot/dashboard build`), so a change can pass `dev` and still fail `build`.

@@ -67,7 +67,7 @@ function TrackRow({
 }) {
 	const safeUrl = /^https?:\/\//i.test(track.url) ? track.url : null;
 	return (
-		<div className="group/row flex min-w-0 items-center gap-3 rounded-card bg-surface-2 px-3 py-2.5">
+		<div className="group/row flex min-w-0 items-center gap-3 rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2">
 			<span className="w-4 shrink-0 text-xs font-bold tabular-nums text-muted-foreground">{index + 1}</span>
 			{track.thumbnail ? (
 				<div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-control">
@@ -99,7 +99,7 @@ function TrackRow({
 					variant="icon"
 					size="icon-sm"
 					className={cn(
-						"transition-opacity duration-fast pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100",
+						"transition-opacity duration-fast pointer-fine:opacity-60 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100",
 						playingUrl === track.url && "pointer-fine:opacity-100",
 					)}
 					icon={<Play size={13} aria-hidden />}
@@ -116,7 +116,7 @@ function TrackRow({
 function StatsSkeleton() {
 	return (
 		<div className="space-y-8" aria-busy="true">
-			<Card padding="lg" className="gap-4">
+			<Card padding="lg" className="gap-4 max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
 				<SkeletonLine width="30%" height="h-5" />
 				<div className="space-y-2">
 					{[0, 1, 2, 3, 4].map((row) => (
@@ -189,7 +189,7 @@ export function PlayerClient({
 
 	return (
 		<div className="space-y-8">
-			<Card padding="lg" className="gap-4 p-4 sm:gap-5 sm:p-6">
+			<Card padding="lg" className="gap-4 max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:gap-5 sm:p-6">
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<Tabs value={tab} onValueChange={(key) => setTab(key as "top" | "recent")} aria-label="재생 기록 뷰">
 						<TabsList>
@@ -197,12 +197,14 @@ export function PlayerClient({
 							<TabsTrigger value="recent">최근 재생</TabsTrigger>
 						</TabsList>
 					</Tabs>
-					<SectionHeading icon={tab === "top" ? <Trophy size={15} /> : <History size={15} />} title={tab === "top" ? "서버 인기 트랙" : "최근에 재생한 곡"} />
+					<span className="max-sm:pr-4">
+						<SectionHeading icon={tab === "top" ? <Trophy size={15} /> : <History size={15} />} title={tab === "top" ? "서버 인기 트랙" : "최근에 재생한 곡"} />
+					</span>
 				</div>
 
 				{tab === "top" ? (
 					top.length > 0 ? (
-						<div className="space-y-2">
+						<div className="space-y-0.5">
 							{top.map((track, index) => (
 								<TrackRow
 									key={track.id}
@@ -218,7 +220,7 @@ export function PlayerClient({
 						<EmptyState icon={Trophy} title="아직 인기 트랙이 없어요." size="sm" />
 					)
 				) : recent.length > 0 ? (
-					<div className="space-y-2">
+					<div className="space-y-0.5">
 						{recent.map((track, index) => (
 							<TrackRow
 								key={`${track.id}-${track.playedAt}`}

@@ -34,7 +34,7 @@ export function GreetingTestPanel({
   }, [onTest]);
 
   return (
-    <div className="space-y-2 rounded-card bg-surface-2 p-4">
+    <div className="space-y-2 border-t border-border-subtle pt-5">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="secondary"

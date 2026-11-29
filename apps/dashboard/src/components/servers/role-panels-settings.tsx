@@ -180,7 +180,7 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
           }
         />
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-border-subtle">
           {panels.map((panel, index) => (
             <li key={panel.id}>
               <RolePanelCard
@@ -365,7 +365,7 @@ function RolePanelCard({
   };
 
   return (
-    <div className="rounded-card bg-surface-2 p-4">
+    <div className="py-4">
       <div className="flex items-start justify-between gap-3">
         <button
           type="button"

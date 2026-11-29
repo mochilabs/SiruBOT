@@ -139,7 +139,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 			)}
 
 			{subscriptions && subscriptions.length > 0 && (
-				<ul className="space-y-2">
+				<ul className="divide-y divide-border-subtle">
 					{subscriptions.map((subscription) => {
 						const confirming = confirmingId === subscription.id;
 						const busy = busyId === subscription.id;
@@ -152,7 +152,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 						if (subscription.messageTemplate) metaParts.push(subscription.messageTemplate);
 
 						return (
-							<li key={subscription.id} className="flex flex-col gap-2 rounded-card bg-surface-2 px-4 py-3">
+							<li key={subscription.id} className="flex flex-col gap-2 py-3">
 								<div className="flex items-center gap-3">
 									<span className="relative inline-flex h-10 w-10 shrink-0 overflow-hidden rounded-full bg-surface-2 ring-2 ring-border-subtle">
 										{effectiveAvatar ? (

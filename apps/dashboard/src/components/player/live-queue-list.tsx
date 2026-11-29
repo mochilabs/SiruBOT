@@ -96,7 +96,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
   }
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3 border-t border-border-subtle pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-bold text-foreground">대기열</h3>
@@ -108,7 +108,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
         {state.queue.length > 0 && (
           <div className="flex items-center gap-1.5">
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               icon={<Shuffle size={14} />}
               loading={pendingKey === "shuffle"}
@@ -119,7 +119,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
               셔플
             </Button>
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               icon={<Trash2 size={14} />}
               disabled={controlsDisabled}
@@ -144,11 +144,11 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
           description="Discord에서 곡을 신청하면 여기에 표시돼요."
         />
       ) : (
-        <ol className="max-h-[26rem] space-y-2 overflow-y-auto scrollbar-none">
+        <ol className="max-h-[26rem] space-y-0.5 overflow-y-auto scrollbar-none">
           {state.queue.map((track, index) => (
             <li
               key={rowKeys[index]}
-              className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-row bg-surface-2 p-2.5 [contain-intrinsic-size:auto_4rem] [content-visibility:auto] ${animateEntry.current ? "animate-page-in opacity-0" : ""}`}
+              className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-row p-2 transition-colors duration-fast hover:bg-surface-2 [contain-intrinsic-size:auto_4rem] [content-visibility:auto] ${animateEntry.current ? "animate-page-in opacity-0" : ""}`}
               style={
                 animateEntry.current
                   ? { animationDelay: `${Math.min(index, 9) * 40}ms`, animationFillMode: "forwards" }
@@ -173,12 +173,12 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                       href={track.uri!}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="block truncate text-sm font-semibold text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
+                      className="block truncate text-base font-semibold text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
                     >
                       {track.title}
                     </a>
                   ) : (
-                    <p className="truncate text-sm font-semibold text-foreground">
+                    <p className="truncate text-base font-semibold text-foreground">
                       {track.title}
                     </p>
                   )}
@@ -188,7 +188,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                     </Badge>
                   )}
                 </div>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="truncate text-xs text-muted-foreground/70">
                   {track.author}
                   {track.requesterName ? ` · 신청: ${track.requesterName}` : ""}
                 </p>

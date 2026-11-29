@@ -67,7 +67,7 @@ export function RolePanelImageField({
       label="이미지와 강조색"
       description="이미지는 선택이에요. (PNG·JPEG·WebP·GIF 최대 8MB) 강조색은 메시지 컨테이너 왼쪽 선 색이에요."
     >
-      <div className="space-y-4 rounded-card bg-surface-1 p-4">
+      <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           {imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element

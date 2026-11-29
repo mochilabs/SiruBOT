@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import {
   BUILTIN_EQ_PRESETS,
   EQ_PRESET_MAX_PER_USER,
@@ -39,6 +39,7 @@ interface FilterPresetManagerProps {
   disabled: boolean;
   onApplyBuiltin: (presetId: string) => Promise<void>;
   onApplyUser: (presetId: string) => Promise<void>;
+  trailing?: ReactNode;
 }
 
 export function FilterPresetManager({
@@ -49,6 +50,7 @@ export function FilterPresetManager({
   disabled,
   onApplyBuiltin,
   onApplyUser,
+  trailing,
 }: FilterPresetManagerProps) {
   const toast = useToast();
   const {
@@ -271,7 +273,7 @@ export function FilterPresetManager({
 
         <div className="flex shrink-0 items-center gap-1.5">
           <Button
-            variant="secondary"
+            variant="ghost"
             size="sm"
             icon={<BookmarkPlus className="h-3.5 w-3.5" />}
             disabled={disabled || saving || atMaxPresets}
@@ -283,7 +285,7 @@ export function FilterPresetManager({
           {activePreset?.kind === "user" && (
             <>
               <Button
-                variant="secondary"
+                variant="ghost"
                 size="sm"
                 icon={<Save className="h-3.5 w-3.5" />}
                 loading={saving}
@@ -305,6 +307,7 @@ export function FilterPresetManager({
               </Button>
             </>
           )}
+          {trailing}
         </div>
       </div>
 

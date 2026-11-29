@@ -17,20 +17,24 @@ import { QueueList } from "./live-queue-list";
 import { LyricsPanel } from "./lyrics-panel";
 import { NowPlaying } from "./now-playing-card";
 
-function LivePanel({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
+function LivePanel({ children, compact = false, leading }: { children: ReactNode; compact?: boolean; leading?: ReactNode }) {
   return (
-    <Card padding="lg" className="gap-5 p-4 sm:gap-6 sm:p-6 overflow-visible">
+    <Card
+      padding="lg"
+      className={`gap-5 overflow-visible sm:gap-6 sm:p-6${compact ? " max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none" : " max-sm:p-4"}`}
+    >
       {!compact && (
         <PanelHeader icon={<Radio className="h-5 w-5" />} title="라이브" description="지금 재생 중인 곡과 대기열을 실시간으로 확인해요." />
       )}
+      {leading}
       {children}
     </Card>
   );
 }
 
-function LiveLoading({ compact }: { compact: boolean }) {
+function LiveLoading({ compact, leading }: { compact: boolean; leading?: ReactNode }) {
   return (
-    <LivePanel compact={compact}>
+    <LivePanel compact={compact} leading={leading}>
       <div className="space-y-4">
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Radio size={14} /> 라이브 상태 불러오는 중…
@@ -45,9 +49,9 @@ function LiveLoading({ compact }: { compact: boolean }) {
   );
 }
 
-function LiveEmpty({ detail, compact }: { detail?: string; compact: boolean }) {
+function LiveEmpty({ detail, compact, leading }: { detail?: string; compact: boolean; leading?: ReactNode }) {
   return (
-    <LivePanel compact={compact}>
+    <LivePanel compact={compact} leading={leading}>
       <EmptyState
         icon={Radio}
         title="지금은 재생 정보가 없어요"
@@ -73,14 +77,16 @@ const FALLBACK_POLL_INTERVAL_MS = 2500;
 export default function PlayerLiveTab({
   guildId,
   compact = false,
+  leading,
 }: {
   guildId: string;
   compact?: boolean;
+  leading?: ReactNode;
 }) {
-  return <LivePlayerSession key={guildId} guildId={guildId} compact={compact} />;
+  return <LivePlayerSession key={guildId} guildId={guildId} compact={compact} leading={leading} />;
 }
 
-function LivePlayerSession({ guildId, compact }: { guildId: string; compact: boolean }) {
+function LivePlayerSession({ guildId, compact, leading }: { guildId: string; compact: boolean; leading?: ReactNode }) {
   const [mode, setMode] = useState<"stream" | "polling">("stream");
   const [liveData, setLiveData] = useState<LivePayload | null>(null);
   const [connected, setConnected] = useState(false);
@@ -147,13 +153,14 @@ function LivePlayerSession({ guildId, compact }: { guildId: string; compact: boo
 
   if (error && (mode === "polling" || !liveData)) {
     const apiError = toError(error, "라이브 상태를 불러오지 못했어요.");
-    return <LivePanel compact={compact}><PanelError error={apiError} onRetry={() => { void mutate(); }} /></LivePanel>;
+    return <LivePanel compact={compact} leading={leading}><PanelError error={apiError} onRetry={() => { void mutate(); }} /></LivePanel>;
   }
-  if (mode === "polling" && isLoading) return <LiveLoading compact={compact} />;
-  if (!data) return <LiveLoading compact={compact} />;
+  if (mode === "polling" && isLoading) return <LiveLoading compact={compact} leading={leading} />;
+  if (!data) return <LiveLoading compact={compact} leading={leading} />;
   if (!data.player) {
     return (
       <LiveEmpty
+        leading={leading}
         compact={compact}
         detail={
           data.hub.subscribed
@@ -171,16 +178,18 @@ function LivePlayerSession({ guildId, compact }: { guildId: string; compact: boo
   return (
     <LivePanel compact={compact}>
       {(player.stale || (mode === "stream" && !connected && (connectGraceOver || liveData !== null))) && (
-        <p role="status" className="rounded-control bg-warning/5 px-4 py-3 text-sm text-warning">
+        <p role="status" className="rounded-control bg-warning/5 px-3 py-2 text-xs font-medium text-warning">
           마지막으로 확인한 재생 정보예요. 연결을 확인하는 동안 재생 제어는 사용할 수 없어요.
         </p>
       )}
+      {leading}
       <NowPlaying
         state={player}
         receivedAt={receivedAt}
         connected={connected}
         mode={mode}
         guildId={guildId}
+        flat={!compact}
       />
       <FilterPanel
         state={player}
