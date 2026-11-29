@@ -20,7 +20,7 @@ describe('play feedback views', () => {
 	});
 
 	it('adds the dashboard footer to a queue add, plain text without a url', () => {
-		expect(text(trackAdded({ track, queued: true, position: 2, totalDuration: 0, fromDashboard: dashboard }))).toContain(
+		expect(text(trackAdded({ track, queued: true, position: 2, waitMs: 0, fromDashboard: dashboard }))).toContain(
 			'[대시보드](https://dash.example/servers/1)에서 요청했어요'
 		);
 		expect(text(trackAdded({ track, queued: false, fromDashboard: { url: null } }))).toContain(`${emoji('dashboard')} 대시보드에서 요청했어요`);
@@ -28,6 +28,19 @@ describe('play feedback views', () => {
 	});
 
 	it('shows the requester with the user emoji', () => {
-		expect(text(trackAdded({ track, queued: false }))).toContain(`가수 ${emoji('user')} <@123>`);
+		expect(text(trackAdded({ track, queued: false }))).toContain(`가수 · ${emoji('user')} <@123>`);
+	});
+
+	it('puts the queue position and wait on their own footer line', () => {
+		const out = text(trackAdded({ track, queued: true, position: 2, waitMs: 130_000 }));
+		expect(out).toContain('노래를 대기열에 추가했어요.');
+		expect(out).toContain(`-# ${emoji('hourglass')} 대기열 2번째 · 약 2분 10초 뒤 재생`);
+		expect(out).not.toContain('남음');
+	});
+
+	it('drops the wait when a stream makes it unknown', () => {
+		const out = text(trackAdded({ track, queued: true, position: 1, waitMs: null }));
+		expect(out).toContain(`-# ${emoji('hourglass')} 대기열 1번째`);
+		expect(out).not.toContain('뒤 재생');
 	});
 });

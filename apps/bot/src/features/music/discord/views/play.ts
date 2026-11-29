@@ -1,4 +1,4 @@
-import { addSeparator, emoji, createContainer, createThumbnail, formatTime, formatTimeToKorean, formatTrack } from '@sirubot/utils';
+import { addSeparator, emoji, createContainer, createThumbnail, formatTimeToKorean, formatTrack } from '@sirubot/utils';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, SectionBuilder, TextDisplayBuilder } from 'discord.js';
 import { Player, PlaylistInfo, Track } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
@@ -9,7 +9,8 @@ type playViewProps = {
 	track: Track;
 	queued: boolean;
 	position?: number;
-	totalDuration?: number;
+	/** Estimated time until this track starts; null when a stream makes it unknowable. */
+	waitMs?: number | null;
 	/** 대시보드 웹 플레이어에서 들어온 요청이면 푸터로 표시해요 */
 	fromDashboard?: DashboardSource;
 };
@@ -32,12 +33,10 @@ export function addTextWithThumbnail(container: ContainerBuilder, textContent: s
 	}
 }
 
-export function trackAdded({ track, queued, position, totalDuration, fromDashboard }: playViewProps) {
+export function trackAdded({ track, queued, position, waitMs, fromDashboard }: playViewProps) {
 	const container = createContainer();
 
-	const firstContent = queued
-		? `${emoji('music_note')} 노래를 대기열 ${position}번에 추가했어요.`
-		: `${emoji('music_notes')} 노래를 곧 재생할게요!`;
+	const firstContent = queued ? `${emoji('music_note')} 노래를 대기열에 추가했어요.` : `${emoji('music_notes')} 노래를 곧 재생할게요!`;
 
 	const trackText = formatTrack(track, {
 		showLength: true,
@@ -52,13 +51,14 @@ export function trackAdded({ track, queued, position, totalDuration, fromDashboa
 				: typeof requesterId === 'string' && requesterId
 					? `${emoji('user')} <@${requesterId}>`
 					: null;
-	let artistText = `-# ${emoji('artist')} ${track.info.author}${requesterLabel ? ` ${requesterLabel}` : ''}`;
-
+	const footer = [`-# ${emoji('artist')} ${track.info.author}${requesterLabel ? ` · ${requesterLabel}` : ''}`];
 	if (queued) {
-		artistText += ` (${position}개 남음, ${formatTime((totalDuration ?? 0) / 1000)})`;
+		const wait = typeof waitMs === 'number' ? ` · 약 ${formatTimeToKorean(waitMs / 1000)} 뒤 재생` : '';
+		footer.push(`-# ${emoji('hourglass')} 대기열 ${position}번째${wait}`);
 	}
+	if (fromDashboard) footer.push(dashboardFooter(fromDashboard));
 
-	const content = `${firstContent}\n### ${trackText}\n${artistText}${fromDashboard ? `\n${dashboardFooter(fromDashboard)}` : ''}`;
+	const content = `${firstContent}\n### ${trackText}\n${footer.join('\n')}`;
 	addTextWithThumbnail(container, content, track?.info.artworkUrl);
 
 	return container;
@@ -66,12 +66,21 @@ export function trackAdded({ track, queued, position, totalDuration, fromDashboa
 
 export function trackAddedProps(player: Player, track: Track): playViewProps {
 	const userTracks = getUserQueuedTracks(player);
+	const index = userTracks.indexOf(track);
+	const position = index >= 0 ? index + 1 : userTracks.length;
 	return {
 		track,
 		queued: player.queue.current !== null && userTracks.length > 0,
-		position: userTracks.length,
-		totalDuration: userTracks.reduce((acc, t) => acc + (t.info.duration ?? 0), 0)
+		position,
+		waitMs: estimateWaitMs(player, userTracks.slice(0, position - 1))
 	};
+}
+
+function estimateWaitMs(player: Player, ahead: Track[]): number | null {
+	const current = player.queue.current;
+	if (!current || [current, ...ahead].some((t) => t.info.isStream)) return null;
+	const currentLeft = Math.max(0, (current.info.duration ?? 0) - Math.min(player.position ?? 0, current.info.duration ?? 0));
+	return ahead.reduce((acc, t) => acc + (t.info.duration ?? 0), currentLeft);
 }
 
 type playStartedViewProps = {
@@ -142,12 +151,7 @@ type askPlaylistAddViewProps = {
 };
 
 export function askPlaylistAdd({ playlist, selectedTrack, remainTracks, player }: askPlaylistAddViewProps) {
-	const container = trackAdded({
-		track: selectedTrack,
-		queued: player.queue.current !== null,
-		position: getUserQueuedTracks(player).length,
-		totalDuration: getUserQueuedTracks(player).reduce((acc, track) => acc + (track.info.duration ?? 0), 0)
-	});
+	const container = trackAdded({ ...trackAddedProps(player, selectedTrack), queued: player.queue.current !== null });
 
 	const askText = `### ${emoji('scroll')} 플레이리스트의 나머지 곡들도 추가하시겠어요?\n**${playlist.name || '플레이리스트'}**에 ${remainTracks.length}곡이 더 있어요.`;
 
