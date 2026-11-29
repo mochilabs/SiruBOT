@@ -12,6 +12,7 @@ import { SkeletonLine } from "@/components/ui/skeleton";
 import { toError } from "@/lib/api-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 
+import { FilterPanel } from "./filter-panel";
 import { QueueList } from "./live-queue-list";
 import { LyricsPanel } from "./lyrics-panel";
 import { NowPlaying } from "./now-playing-card";
@@ -180,6 +181,11 @@ function LivePlayerSession({ guildId, compact }: { guildId: string; compact: boo
         connected={connected}
         mode={mode}
         guildId={guildId}
+      />
+      <FilterPanel
+        state={player}
+        guildId={guildId}
+        unavailable={player.stale || (mode === "stream" && !connected)}
       />
       <LyricsPanel
         state={player}

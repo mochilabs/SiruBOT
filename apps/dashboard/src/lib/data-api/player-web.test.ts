@@ -1,9 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { forwardDataApiGet, forwardDataApiPost } from "./client";
-import { fetchPlayerVoiceContext, requestPlayerControl, requestPlayerPlay, requestPlayerSearch } from "./player-web";
+import { forwardDataApiDelete, forwardDataApiGet, forwardDataApiPost } from "./client";
+import {
+	deletePlayerFilterPreset,
+	fetchPlayerFilterPresets,
+	fetchPlayerVoiceContext,
+	requestPlayerControl,
+	requestPlayerPlay,
+	requestPlayerSearch,
+	savePlayerFilterPreset,
+} from "./player-web";
 
 vi.mock("./client", () => ({
+	forwardDataApiDelete: vi.fn(),
 	forwardDataApiPost: vi.fn(),
 	forwardDataApiGet: vi.fn(),
 }));
@@ -103,6 +112,116 @@ describe("requestPlayerControl", () => {
 			userId: "user-1",
 			action: "pause",
 		});
+	});
+
+	it("toggles·bands·presetId를 주면 본문에 함께 실어요", async () => {
+		vi.mocked(forwardDataApiPost).mockResolvedValue({ ok: true, data: { ok: true, tracks: null, voice: null } });
+		const bands = [0, 1, 2, 0, -1, 0, 0, 2, 3, 4];
+		await requestPlayerControl("guild-1", "user-1", "filter-eq" as never, {
+			toggles: ["nightcore"],
+			bands,
+			presetId: "bass",
+		});
+		expect(forwardDataApiPost).toHaveBeenCalledWith("/v1/internal/player/control", {
+			guildId: "guild-1",
+			userId: "user-1",
+			action: "filter-eq",
+			toggles: ["nightcore"],
+			bands,
+			presetId: "bass",
+		});
+	});
+});
+
+describe("filter presets client", () => {
+	const preset = {
+		id: "11111111-1111-4111-8111-111111111111",
+		name: "내 프리셋",
+		bands: [1, 0, 0, 0, 0, 0, 0, 0, 0, -1],
+	};
+
+	it("fetchPlayerFilterPresets는 userId를 인코딩해 프리셋 목록을 반환해요", async () => {
+		vi.mocked(forwardDataApiGet).mockResolvedValue({
+			ok: true,
+			data: { ok: true, filterPresets: [preset] },
+		});
+		await expect(fetchPlayerFilterPresets("guild-1", "user 1")).resolves.toEqual({
+			ok: true,
+			presets: [preset],
+			status: 200,
+		});
+		expect(forwardDataApiGet).toHaveBeenCalledWith(
+			"/v1/internal/player/guild-1/filter-presets?userId=user%201",
+		);
+	});
+
+	it("savePlayerFilterPreset는 새 프리셋을 저장하고 반환해요", async () => {
+		vi.mocked(forwardDataApiPost).mockResolvedValue({
+			ok: true,
+			data: { ok: true, filterPreset: preset },
+		});
+		await expect(
+			savePlayerFilterPreset("guild-1", "user-1", {
+				name: preset.name,
+				bands: preset.bands,
+			}),
+		).resolves.toEqual({
+			ok: true,
+			preset,
+			status: 200,
+		});
+		expect(forwardDataApiPost).toHaveBeenCalledWith(
+			"/v1/internal/player/filter-presets",
+			{
+				guildId: "guild-1",
+				userId: "user-1",
+				name: preset.name,
+				bands: preset.bands,
+			},
+		);
+	});
+
+	it("savePlayerFilterPreset는 presetId를 주면 덮어쓰기로 전달해요", async () => {
+		vi.mocked(forwardDataApiPost).mockResolvedValue({
+			ok: true,
+			data: { ok: true, filterPreset: preset },
+		});
+		await savePlayerFilterPreset("guild-1", "user-1", {
+			presetId: preset.id,
+			name: preset.name,
+			bands: preset.bands,
+		});
+		expect(forwardDataApiPost).toHaveBeenCalledWith(
+			"/v1/internal/player/filter-presets",
+			{
+				guildId: "guild-1",
+				userId: "user-1",
+				presetId: preset.id,
+				name: preset.name,
+				bands: preset.bands,
+			},
+		);
+	});
+
+	it("deletePlayerFilterPreset는 DELETE 본문으로 삭제를 요청해요", async () => {
+		vi.mocked(forwardDataApiDelete).mockResolvedValue({
+			ok: true,
+			data: { ok: true },
+		});
+		await expect(
+			deletePlayerFilterPreset("guild-1", "user-1", preset.id),
+		).resolves.toEqual({
+			ok: true,
+			status: 200,
+		});
+		expect(forwardDataApiDelete).toHaveBeenCalledWith(
+			"/v1/internal/player/filter-presets",
+			{
+				guildId: "guild-1",
+				userId: "user-1",
+				presetId: preset.id,
+			},
+		);
 	});
 });
 

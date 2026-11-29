@@ -15,6 +15,7 @@ import {
 } from 'discord.js';
 import { Player, Track } from 'lavalink-client';
 import { getUserQueuedTracks, remainingUntilQueueEnd } from '../../lavalink/autoPlayRelated.ts';
+import { describeFilterState } from './filter.ts';
 import { nextRepeatMode, repeatEmoji } from './repeat.ts';
 import { controllerId } from '../customIds.ts';
 import { RELATED_TRACK_REQUESTER_ID, TTS_CLIP_REQUESTER_ID } from '../../lavalink/requester.ts';
@@ -169,6 +170,8 @@ export function controllerView({ player, volume, nowPlayingCardUrl, panel = fals
 			}
 		}
 		const footerSegments = buildFooterSegments(player, volume);
+		const activeFilters = describeFilterState(player.filterState);
+		if (activeFilters) footerSegments.push(activeFilters);
 		if (panel) footerSegments.push(...buildPanelStatusSegments(player));
 		const requesterMention = current ? footerRequesterMention(current) : null;
 		if (requesterMention) {

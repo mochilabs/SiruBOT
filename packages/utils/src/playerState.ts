@@ -29,10 +29,23 @@ export const playerStateSchema = z.object({
 	requesterName: z.string().nullable(),
 	sourceName: z.string().nullable(),
 	updatedAt: z.number(),
+	filters: z
+		.object({
+			toggles: z.array(z.string()),
+			eq: z.array(z.number().finite()).length(10),
+			eqPreset: z
+				.object({
+					kind: z.enum(['builtin', 'user']),
+					id: z.string().min(1),
+					name: z.string().min(1).max(32),
+					modified: z.boolean()
+				})
+				.nullable()
+		})
+		.optional(),
 	// Tombstone set when queue ends or player is destroyed; playerHub clears the entry instead of caching.
 	ended: z.boolean().optional()
 });
-
 export const playerStateResponseSchema = z.object({
 	...playerStateSchema.shape,
 	ageMs: z.number(),

@@ -64,6 +64,7 @@ export function buildPlayerStatePayload(deps: LavalinkDeps, player: CustomPlayer
 		volume: player.volume,
 		requesterName: resolveRequesterName(deps, player, requesterId),
 		sourceName: typeof current?.info.sourceName === 'string' ? current.info.sourceName : null,
+		filters: player.filterState,
 		updatedAt: Date.now()
 	};
 }

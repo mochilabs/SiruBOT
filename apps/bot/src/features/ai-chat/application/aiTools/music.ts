@@ -356,9 +356,9 @@ export function createMusicTools(
 	const musicFilterTool: AiTool = {
 		name: 'music_filter',
 		effect: 'music',
-		summarize: (args) => `음질 필터 적용: ${inlineValue(args.preset ?? args.eq_preset)}`,
+		summarize: (args) => `음질 필터 적용: ${inlineValue(args.preset ?? args.eq_preset ?? args.user_eq_preset)}`,
 		description:
-			'오디오 필터를 바꿔요. preset은 효과를 켜거나 꺼요(같은 걸 또 보내면 꺼짐, reset이면 효과와 이퀄라이저 모두 초기화). eq_preset은 이퀄라이저 프리셋을 적용해요(저음 강조는 bass). 둘 중 하나는 꼭 보내요.',
+			'오디오 필터를 바꿔요. preset은 효과를 켜거나 꺼요(같은 걸 또 보내면 꺼짐, reset이면 효과와 이퀄라이저 모두 초기화). eq_preset은 이퀄라이저 프리셋을 적용해요(저음 강조는 bass). user_eq_preset은 사용자가 저장한 EQ 프리셋을 이름으로 적용해요. 셋 중 하나는 꼭 보내요.',
 		properties: {
 			preset: {
 				type: 'string',
@@ -368,8 +368,12 @@ export function createMusicTools(
 			},
 			eq_preset: {
 				type: 'string',
-				description: '적용할 이퀄라이저 프리셋',
+				description: '적용할 내장 이퀄라이저 프리셋',
 				enum: BUILTIN_EQ_PRESETS.map((eqPreset) => eqPreset.id)
+			},
+			user_eq_preset: {
+				type: 'string',
+				description: '적용할 내 EQ 프리셋 이름(사용자가 대시보드에 저장한 것)'
 			}
 		},
 		required: [],
@@ -379,7 +383,8 @@ export function createMusicTools(
 			const filters = deps.getFilters();
 			const preset = args.preset === undefined ? null : String(args.preset);
 			const eqPreset = args.eq_preset === undefined ? null : String(args.eq_preset);
-			if (!preset && !eqPreset) throw new Error('preset이나 eq_preset 중 하나를 보내 주세요.');
+			const userPresetName = args.user_eq_preset === undefined ? null : String(args.user_eq_preset).trim();
+			if (!preset && !eqPreset && !userPresetName) throw new Error('필터나 EQ 프리셋을 지정해 주세요.');
 
 			if (preset === 'reset') {
 				await withAppError(() => filters.reset(actor));
@@ -391,6 +396,17 @@ export function createMusicTools(
 				enabled = (await withAppError(() => filters.toggle(actor, preset))).enabled;
 			}
 			if (eqPreset) await withAppError(() => filters.applyBuiltinEqPreset(actor, eqPreset));
+			if (userPresetName) {
+				const userPresets = await filters.listUserEqPresets(actor.userId);
+				const match = userPresets.find((userPreset) => userPreset.name === userPresetName || userPreset.id === userPresetName);
+				if (!match) {
+					const names = userPresets.map((userPreset) => userPreset.name);
+					throw new Error(
+						names.length ? `내 EQ 프리셋에 없는 이름이에요. 저장된 프리셋: ${names.join(', ')}` : '저장된 내 EQ 프리셋이 없어요.'
+					);
+				}
+				await withAppError(() => filters.applyUserEqPreset(actor, match.id));
+			}
 			const state = filters.getState(actor.guildId);
 			return JSON.stringify({
 				status: 'ok',

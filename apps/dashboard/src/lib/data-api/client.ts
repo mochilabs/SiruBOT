@@ -118,6 +118,14 @@ export async function forwardDataApiPost<T>(
   }
 }
 
+export function forwardDataApiDelete<T>(
+  path: string,
+  body?: unknown,
+  options?: { timeoutMs?: number },
+): Promise<DataApiForwardResult<T>> {
+  return forwardDataApiPost<T>(path, body, { ...options, method: "DELETE" });
+}
+
 export async function forwardDataApiGet<T>(
   path: string,
 ): Promise<DataApiForwardResult<T>> {

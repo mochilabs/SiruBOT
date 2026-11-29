@@ -80,7 +80,12 @@ describe('playerWeb request contracts', () => {
 			'queue-move' as const,
 			'queue-jump' as const,
 			'seek' as const,
-			'previous' as const
+			'previous' as const,
+			'filter-toggles' as const,
+			'filter-eq' as const,
+			'filter-preset-builtin' as const,
+			'filter-preset-user' as const,
+			'filter-reset' as const
 		]) {
 			expect(playerWebControlActionSchema.safeParse(action).success).toBe(true);
 		}
@@ -101,6 +106,46 @@ describe('playerWeb request contracts', () => {
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'queue-jump' }).success).toBe(false);
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'queue-move', from: 1 }).success).toBe(false);
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'queue-move', from: 1, to: 1 }).success).toBe(false);
+
+		const bands = Array(10).fill(0);
+		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-toggles', toggles: ['8d'] }).success).toBe(
+			true
+		);
+		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-toggles' }).success).toBe(false);
+		expect(
+			playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-toggles', toggles: Array(11).fill('8d') })
+				.success
+		).toBe(false);
+
+		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-eq', bands }).success).toBe(true);
+		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-eq' }).success).toBe(false);
+		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-eq', bands: [0, 1] }).success).toBe(false);
+		expect(
+			playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-eq', bands: [Number.NaN, ...Array(9).fill(0)] })
+				.success
+		).toBe(false);
+
+		expect(
+			playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-preset-builtin', presetId: 'bass' }).success
+		).toBe(true);
+		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-preset-builtin' }).success).toBe(false);
+		expect(
+			playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-preset-builtin', presetId: '   ' }).success
+		).toBe(false);
+		expect(
+			playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-preset-builtin', presetId: 'a'.repeat(33) })
+				.success
+		).toBe(false);
+
+		expect(
+			playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-preset-user', presetId: REQUEST_ID }).success
+		).toBe(true);
+		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-preset-user' }).success).toBe(false);
+		expect(
+			playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-preset-user', presetId: 'not-a-uuid' }).success
+		).toBe(false);
+
+		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-reset' }).success).toBe(true);
 	});
 
 	it('rejects a control request with an unknown action', () => {
