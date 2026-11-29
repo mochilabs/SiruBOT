@@ -91,8 +91,9 @@ describe('SocialDispatcher.dispatch', () => {
 				throw new Error('Unique constraint failed');
 			}
 		});
-		await makeDispatcher(db, redis, vi.fn()).dispatch(EVENT);
-		expect(db.socialSubscription.findMany).not.toHaveBeenCalled();
+		const fetchFn = vi.fn();
+		await makeDispatcher(db, redis, fetchFn).dispatch(EVENT);
+		expect(fetchFn).not.toHaveBeenCalled();
 	});
 
 	it('delivers to every matching active subscription and resets the failure counter', async () => {

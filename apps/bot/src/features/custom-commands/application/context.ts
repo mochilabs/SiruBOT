@@ -17,7 +17,7 @@ export interface CustomCommandBotMemberSource {
 }
 
 export interface CustomCommandGuildSource {
-	roles: { cache: { get(roleId: string): { id: string; position: number; managed: boolean } | undefined } };
+	roles: { cache: { get(roleId: string): { id: string; position: number; managed: boolean; permissions: { bitfield: bigint } } | undefined } };
 }
 
 export function buildCustomCommandMemberContext(member: CustomCommandMemberSource, permissions: bigint): CustomCommandMemberContext {
@@ -36,7 +36,7 @@ export function buildCustomCommandGuildContext(guild: CustomCommandGuildSource, 
 		botCanManageRoles: me?.permissions.has(PermissionFlagsBits.ManageRoles) ?? false,
 		getRole: (roleId) => {
 			const role = guild.roles.cache.get(roleId);
-			return role ? { id: role.id, position: role.position, managed: role.managed } : null;
+			return role ? { id: role.id, position: role.position, managed: role.managed, permissions: role.permissions.bitfield } : null;
 		}
 	};
 }

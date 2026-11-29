@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   customCommandPatchSchema,
+  customCommandRoleIds,
   normalizeCustomCommandName,
   validateCustomCommandName,
 } from "@sirubot/utils/customCommand";
@@ -8,6 +9,7 @@ import {
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { readCustomCommandsState } from "@/lib/custom-commands";
 import { notifyGuildSettingsChanged } from "@/lib/data-api/client";
+import { rejectUnassignableRoles } from "@/lib/data-api/role-panel-validation";
 import { db } from "@/lib/db";
 import { WRITE_RATE } from "@/lib/rate-limit";
 import { parseSettingBody } from "@/lib/schemas";
@@ -62,7 +64,14 @@ export const PATCH = createGuildApiHandler({
         data.name = name;
       }
       if (body.data.description !== undefined) data.description = body.data.description;
-      if (body.data.spec !== undefined) data.spec = body.data.spec as object;
+      if (body.data.spec !== undefined) {
+        const rejectedRoles = await rejectUnassignableRoles(
+          guildId,
+          customCommandRoleIds(body.data.spec),
+        );
+        if (rejectedRoles) return rejectedRoles;
+        data.spec = body.data.spec as object;
+      }
 
       if (Object.keys(data).length > 0) {
         await db.customCommand.update({ where: { id: cmdId }, data });

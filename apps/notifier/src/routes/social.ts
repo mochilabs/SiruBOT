@@ -76,7 +76,6 @@ function replySubscriptionNotFound(reply: FastifyReply) {
 	return replyError(reply, 404, 'subscription_not_found', '구독을 찾지 못했어요.');
 }
 
-/** Returns the rejection message for malformed subscription route params, or null when both IDs look valid. */
 function subscriptionParamsError(guildId: string, id: string): string | null {
 	if (!GUILD_ID_PATTERN.test(guildId)) return '길드 ID 형식이 올바르지 않아요.';
 	if (!SUBSCRIPTION_ID_PATTERN.test(id)) return '구독 ID 형식이 올바르지 않아요.';

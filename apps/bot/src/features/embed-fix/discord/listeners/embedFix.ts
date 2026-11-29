@@ -18,6 +18,7 @@ import { isChannelToggleEnabled } from '../../../../services/guildService.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
 import { usageFeatureKey } from '@sirubot/utils/modules';
+import { safeFetch } from '@sirubot/utils/safeFetch';
 
 const EMBED_FIX_COOLDOWN_MS = 3_000;
 const BOOTH_FETCH_TIMEOUT_MS = 10_000;
@@ -146,7 +147,7 @@ export class EmbedFixListener extends Listener {
 
 	private async fetchBoothOg(url: string) {
 		try {
-			const response = await fetch(url, {
+			const response = await safeFetch(url, {
 				headers: { 'user-agent': BOOTH_USER_AGENT },
 				signal: AbortSignal.timeout(BOOTH_FETCH_TIMEOUT_MS)
 			});

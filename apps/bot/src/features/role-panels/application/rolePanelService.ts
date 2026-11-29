@@ -12,6 +12,7 @@ import {
 import { rolePanelEmojiKey, validateReactionButtons } from '@sirubot/utils/rolePanel';
 import type { PrismaClient, RolePanel, RolePanelButton } from '@sirubot/prisma';
 import type { AppLogger } from '../../../lib/appLogger.ts';
+import { dangerousRolePermission } from '../../../lib/roleAssignability.ts';
 
 export class PanelPostError extends Error {}
 
@@ -28,21 +29,6 @@ export async function deletePostedMessage(guild: Guild, channelId: string | null
 	if (!channel || !messageId) return;
 	await channel.messages.delete(messageId).catch(() => null);
 }
-
-/** 셀프 부여 시 관리자급 권한 상승을 일으키는 위험 권한 */
-export const DANGEROUS_ROLE_PERMISSIONS: ReadonlyArray<readonly [bigint, string]> = [
-	[PermissionFlagsBits.Administrator, '관리자'],
-	[PermissionFlagsBits.ManageGuild, '서버 관리'],
-	[PermissionFlagsBits.ManageRoles, '역할 관리'],
-	[PermissionFlagsBits.ManageChannels, '채널 관리'],
-	[PermissionFlagsBits.ManageWebhooks, '웹후크 관리'],
-	[PermissionFlagsBits.ManageMessages, '메시지 관리'],
-	[PermissionFlagsBits.ManageNicknames, '별명 관리'],
-	[PermissionFlagsBits.KickMembers, '멤버 추방'],
-	[PermissionFlagsBits.BanMembers, '멤버 차단'],
-	[PermissionFlagsBits.ModerateMembers, '멤버 타임아웃'],
-	[PermissionFlagsBits.MentionEveryone, '@everyone 멘션']
-];
 
 const REACTION_PANEL_CACHE_TTL_MS = 30_000;
 const REACTION_PANEL_CACHE_MAX = 5000;
@@ -211,11 +197,11 @@ export class RolePanelService {
 			return { ok: false, reason: `봇·통합이 관리하는 역할(${role.name})은 부여할 수 없어요.` };
 		}
 
-		const dangerous = DANGEROUS_ROLE_PERMISSIONS.find(([flag]) => role.permissions.has(flag));
+		const dangerous = dangerousRolePermission(role.permissions.bitfield);
 		if (dangerous) {
 			return {
 				ok: false,
-				reason: `${role.name} 역할은 '${dangerous[1]}' 같은 위험 권한이 있어 패널로 부여할 수 없어요.`
+				reason: `${role.name} 역할은 '${dangerous}' 같은 위험 권한이 있어 패널로 부여할 수 없어요.`
 			};
 		}
 

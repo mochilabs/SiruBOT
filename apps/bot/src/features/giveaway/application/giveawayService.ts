@@ -15,6 +15,7 @@ import {
 	type GiveawayMemberFacts,
 	type GiveawayStatus
 } from '@sirubot/utils/giveaway';
+import { advisoryXactLock } from '@sirubot/utils/advisoryLock';
 import { AppError } from '../../../lib/appError.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import { KeyedTimers } from '../../../lib/keyedTimers.ts';
@@ -144,7 +145,7 @@ export class GiveawayService implements Stoppable {
 		if (!parseGiveawayRequirements(requirements)) throw new AppError('invalid_input', '참여 조건이 올바르지 않아요.', { ephemeral: true });
 
 		const id = await this.deps.db.$transaction(async (tx) => {
-			await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${GIVEAWAY_KIND}:${input.guildId}`}))`;
+			await advisoryXactLock(tx, `${GIVEAWAY_KIND}:${input.guildId}`);
 			const running = await tx.giveaway.count({ where: { guildId: input.guildId, status: 'running' } });
 			if (running >= GIVEAWAY_MAX_RUNNING) {
 				throw new AppError('conflict', `진행 중인 나눔은 서버당 최대 ${GIVEAWAY_MAX_RUNNING}개예요.`, { ephemeral: true });

@@ -38,7 +38,7 @@ function fakeHarness(overrides: { args?: string[]; roles?: string[]; permissions
 		guild: {
 			botTopRolePosition: 10,
 			botCanManageRoles: true,
-			getRole: (roleId) => ({ id: roleId, position: 5, managed: false })
+			getRole: (roleId) => ({ id: roleId, position: 5, managed: false, permissions: 0n })
 		},
 		channelId: '223456789012345678',
 		args: overrides.args ?? [],
@@ -181,7 +181,7 @@ describe('runCustomCommandSpec — 역할 변경', () => {
 
 	it('rejects roles above the bot top role and stops the run', async () => {
 		const h = fakeHarness({ roles: ['999000000000000001'] });
-		h.ctx.guild.getRole = (roleId) => ({ id: roleId, position: 99, managed: false });
+		h.ctx.guild.getRole = (roleId) => ({ id: roleId, position: 99, managed: false, permissions: 0n });
 		const result = await runCustomCommandSpec(
 			spec(
 				[
@@ -199,15 +199,24 @@ describe('runCustomCommandSpec — 역할 변경', () => {
 
 	it('rejects managed roles and missing bot permission', async () => {
 		const h = fakeHarness({ roles: ['999000000000000001'] });
-		h.ctx.guild.getRole = (roleId) => ({ id: roleId, position: 5, managed: true });
+		h.ctx.guild.getRole = (roleId) => ({ id: roleId, position: 5, managed: true, permissions: 0n });
 		expect((await runCustomCommandSpec(spec([{ type: 'add_role', roleId: '123456789012345678' }], roleAccess), h.ctx)).kind).toBe(
 			'action_failed'
 		);
-		h.ctx.guild.getRole = (roleId) => ({ id: roleId, position: 5, managed: false });
+		h.ctx.guild.getRole = (roleId) => ({ id: roleId, position: 5, managed: false, permissions: 0n });
 		h.ctx.guild.botCanManageRoles = false;
 		expect((await runCustomCommandSpec(spec([{ type: 'add_role', roleId: '123456789012345678' }], roleAccess), h.ctx)).kind).toBe(
 			'action_failed'
 		);
+	});
+
+	it('rejects roles that carry dangerous permissions', async () => {
+		const h = fakeHarness({ roles: ['999000000000000001'] });
+		h.ctx.guild.getRole = (roleId) => ({ id: roleId, position: 5, managed: false, permissions: 0x8n });
+		expect((await runCustomCommandSpec(spec([{ type: 'add_role', roleId: '123456789012345678' }], roleAccess), h.ctx)).kind).toBe(
+			'action_failed'
+		);
+		expect(h.addRole).not.toHaveBeenCalled();
 	});
 });
 

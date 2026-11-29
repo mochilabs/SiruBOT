@@ -1,3 +1,5 @@
+import { BoundedMap } from "@sirubot/utils/boundedMap";
+
 import { isRedisEnabled, redisGet, redisSet } from "@/lib/redis";
 
 const MANAGE_GUILD = BigInt(0x20);
@@ -27,10 +29,10 @@ const UNAVAILABLE_CACHE_TTL_MS = 10_000;
 const CACHE_MAX_ENTRIES = 1_000;
 const DISCORD_TIMEOUT_MS = 8_000;
 
-const resolveCache = new Map<
+const resolveCache = new BoundedMap<
   string,
   { expires: number; result: CanManageResult; meta: GuildMeta | null }
->();
+>(CACHE_MAX_ENTRIES);
 
 // Coalesce concurrent /users/@me/guilds calls per user:guild to avoid 429s.
 const inflight = new Map<string, Promise<{ result: CanManageResult; meta: GuildMeta | null }>>();
@@ -49,15 +51,6 @@ function writeCache(cacheKey: string, result: CanManageResult, meta: GuildMeta |
   const ttl = cacheTtlMs(result);
   if (ttl === 0) return;
 
-  if (resolveCache.size >= CACHE_MAX_ENTRIES) {
-    const now = Date.now();
-    for (const [key, entry] of resolveCache) {
-      if (entry.expires <= now) {
-        resolveCache.delete(key);
-      }
-      if (resolveCache.size >= CACHE_MAX_ENTRIES) break;
-    }
-  }
   resolveCache.set(cacheKey, { expires: Date.now() + ttl, result, meta });
 }
 

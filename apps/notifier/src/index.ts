@@ -19,13 +19,14 @@ registerProcessErrorHandlers(logger);
 
 async function main(): Promise<void> {
 	const env = validateEnv();
+	const redisSigningKey = resolveRedisSigningKey(process.env);
 
 	const db = await connectDb(env.DATABASE_URL);
 	const redis = new NotifierRedis();
 	await redis.connect(env.REDIS_URL);
 
 	const dispatcher = new SocialDispatcher({ getDb: () => db, redis });
-	const hub = new SocialWebhookHub(redis, resolveRedisSigningKey(process.env), env.REDIS_URL);
+	const hub = new SocialWebhookHub(redis, redisSigningKey, env.REDIS_URL);
 	const twitchClient =
 		env.TWITCH_CLIENT_ID && env.TWITCH_CLIENT_SECRET
 			? new TwitchApiClient({ clientId: env.TWITCH_CLIENT_ID, clientSecret: env.TWITCH_CLIENT_SECRET })

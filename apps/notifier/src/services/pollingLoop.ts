@@ -156,7 +156,7 @@ export abstract class SubscriptionPoller {
 
 	protected abstract pollOnce(db: PrismaClient, now: number): Promise<PollOutcome>;
 
-	/** Distinct source IDs of active subscriptions, or null when the query fails so the tick counts toward the breaker. */
+	// null (query failed) counts the tick toward the breaker
 	protected async loadActiveSourceIds(db: PrismaClient, platform: SocialPlatform, label: string): Promise<string[] | null> {
 		try {
 			const rows = await db.socialSubscription.findMany({ where: { platform, status: 'active' }, select: { sourcePlatformId: true } });
@@ -167,7 +167,6 @@ export abstract class SubscriptionPoller {
 		}
 	}
 
-	/** Reads a JSON state blob from Redis; a missing, unparsable or invalid value reads as null. */
 	protected async readJsonState<T>(key: string, isValid: (state: T) => boolean): Promise<T | null> {
 		const raw = await this.options.redis.get(key);
 		if (!raw) return null;

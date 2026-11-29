@@ -54,26 +54,28 @@ export class SocialDispatcher {
 			.findUnique({ where: { platform_contentId: { platform: event.platform, contentId: event.contentId } } })
 			.catch(() => null);
 		if (existing) return;
-		try {
-			await db.socialEventLog.create({ data: { platform: event.platform, contentId: event.contentId, payload: event } });
-		} catch {
-			return;
-		}
 
 		// 구독 생성 이전 콘텐츠는 제외해 RSS 감사 백필 폭발을 막아요.
-		const subscriptions = await db.socialSubscription
-			.findMany({
+		let subscriptions: SocialSubscription[];
+		try {
+			subscriptions = await db.socialSubscription.findMany({
 				where: {
 					platform: event.platform,
 					sourcePlatformId: event.sourceId,
 					status: 'active',
 					createdAt: { lte: new Date(event.publishedAt) }
 				}
-			})
-			.catch((error: unknown) => {
-				logger.error('구독 목록 조회 실패: 이벤트 알림을 건너뛰어요:', String(error));
-				return [];
 			});
+		} catch (error) {
+			// 중복 기록을 남기기 전이라 다음 폴링·재전송에서 다시 시도돼요
+			logger.error('구독 목록 조회 실패: 이벤트 알림을 다음에 다시 시도해요:', String(error));
+			return;
+		}
+		try {
+			await db.socialEventLog.create({ data: { platform: event.platform, contentId: event.contentId, payload: event } });
+		} catch {
+			return;
+		}
 		if (subscriptions.length === 0) return;
 
 		await Promise.allSettled(subscriptions.map((subscription) => this.deliver(subscription, event)));

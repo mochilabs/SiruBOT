@@ -23,6 +23,7 @@ export interface TicketServiceDeps {
 export class TicketService implements Stoppable {
 	public readonly name = '티켓 채널 정리 예약';
 	private readonly pendingChannelDeletes = new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => Promise<void> }>();
+	private readonly creating = new Set<string>();
 	private stopped = false;
 
 	public constructor(private readonly deps: TicketServiceDeps) {}
@@ -67,6 +68,21 @@ export class TicketService implements Stoppable {
 	}
 
 	public async createTicket(
+		guild: Guild,
+		member: GuildMember
+	): Promise<{ ok: true; ticket: Ticket; channel: TextChannel } | { ok: false; reason: string }> {
+		// 같은 멤버가 연달아 눌러도 열린 티켓 수를 세는 시점이 겹치지 않게 한 번에 하나만 만들어요
+		const createKey = `${guild.id}:${member.id}`;
+		if (this.creating.has(createKey)) return { ok: false, reason: '티켓을 만드는 중이에요. 잠시만 기다려 주세요.' };
+		this.creating.add(createKey);
+		try {
+			return await this.createTicketLocked(guild, member);
+		} finally {
+			this.creating.delete(createKey);
+		}
+	}
+
+	private async createTicketLocked(
 		guild: Guild,
 		member: GuildMember
 	): Promise<{ ok: true; ticket: Ticket; channel: TextChannel } | { ok: false; reason: string }> {
@@ -202,8 +218,8 @@ export class TicketService implements Stoppable {
 			return { ok: false, reason: '티켓 신청자 또는 담당자만 티켓을 닫을 수 있어요.' };
 		}
 
-		const updatedTicket = await this.db.ticket.update({
-			where: { id: ticket.id },
+		const closed = await this.db.ticket.updateMany({
+			where: { id: ticket.id, status: 'open' },
 			data: {
 				status: 'closed',
 				closedById: closedByMember.id,
@@ -211,6 +227,8 @@ export class TicketService implements Stoppable {
 				closedAt: new Date()
 			}
 		});
+		if (closed.count !== 1) return { ok: false, reason: '진행 중인 티켓 채널이 아니에요.' };
+		const updatedTicket = await this.db.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
 
 		// 채널이 사라지기 전에 대화 기록을 비공개 버킷에 남겨요 — 실패해도 마감은 계속돼요
 		const ticketChannel = guild.channels.cache.get(updatedTicket.channelId);

@@ -1,4 +1,5 @@
 import { createClient, type RedisClientType } from '@redis/client';
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 import { getLogger } from './logger.ts';
 
 const logger = getLogger('cache');
@@ -6,7 +7,7 @@ const logger = getLogger('cache');
 const MAX_KEYS = 50_000;
 const CARDINALITY_RESET_MS = 60 * 60 * 1000;
 
-const memory = new Map<string, { value: string; expiresAt: number }>();
+const memory = new BoundedMap<string, { value: string; expiresAt: number }>(MAX_KEYS);
 
 export class SharedCache {
 	private client: RedisClientType | null = null;
@@ -17,6 +18,7 @@ export class SharedCache {
 	private cardinalityTimer: ReturnType<typeof setInterval> | null = null;
 
 	public async connect(url: string | undefined): Promise<void> {
+		this.startCardinalityTimer();
 		if (!url) {
 			logger.warn('REDIS_URL is not set, using in-memory cache (single replica only)');
 			return;
@@ -27,7 +29,6 @@ export class SharedCache {
 			client.once('ready', () => {
 				// Ignore late ready event if disconnect() already replaced this client.
 				if (this.client !== client) return;
-				this.startCardinalityTimer();
 				logger.info('Connected to Redis');
 			});
 			this.client = client;
@@ -63,6 +64,7 @@ export class SharedCache {
 		this.cardinalityTimer = setInterval(() => {
 			this.keyCardinality.clear();
 		}, CARDINALITY_RESET_MS);
+		this.cardinalityTimer.unref();
 	}
 
 	private stopCardinalityTimer(): void {

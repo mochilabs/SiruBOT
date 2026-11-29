@@ -83,11 +83,8 @@ export class NotifierRedis {
 	public async incrWithTtl(key: string, ttlSeconds: number): Promise<number> {
 		if (this.client?.isReady) {
 			try {
-				const count = await this.client.incr(key);
-				if (count === 1) {
-					await this.client.expire(key, ttlSeconds);
-				}
-				return count;
+				const [count] = await this.client.multi().incr(key).expire(key, ttlSeconds, 'NX').exec();
+				return Number(count);
 			} catch {}
 		}
 		const entry = memory.get(key);

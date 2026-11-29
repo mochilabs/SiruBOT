@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import { MemoryCache } from '@sirubot/utils';
 import type { AppLogger } from '../../../lib/appLogger.ts';
+import { advisoryXactLock } from '@sirubot/utils/advisoryLock';
 
 export const TTS_PRONUNCIATION_MAX_ENTRIES = 50;
 export const TTS_PRONUNCIATION_TERM_MAX = 20;
@@ -23,7 +24,7 @@ export function applyPronunciations(text: string, entries: readonly TtsPronuncia
 }
 
 export interface TtsPronunciationDeps {
-	db: Pick<PrismaClient, 'ttsPronunciation'>;
+	db: Pick<PrismaClient, 'ttsPronunciation' | '$transaction'>;
 	logger: AppLogger;
 }
 
@@ -54,13 +55,18 @@ export class TtsPronunciationService {
 	/** 추가·수정 — 새 단어일 때만 상한(50개)을 본다 */
 	public async set(guildId: string, term: string, reading: string): Promise<SetPronunciationResult> {
 		try {
-			const existing = await this.deps.db.ttsPronunciation.findUnique({ where: { guildId_term: { guildId, term } } });
-			if (!existing && (await this.deps.db.ttsPronunciation.count({ where: { guildId } })) >= TTS_PRONUNCIATION_MAX_ENTRIES) return 'limit';
-			await this.deps.db.ttsPronunciation.upsert({
-				where: { guildId_term: { guildId, term } },
-				create: { guildId, term, reading },
-				update: { reading }
+			const saved = await this.deps.db.$transaction(async (tx) => {
+				await advisoryXactLock(tx, `tts-pronunciation:${guildId}`);
+				const existing = await tx.ttsPronunciation.findUnique({ where: { guildId_term: { guildId, term } } });
+				if (!existing && (await tx.ttsPronunciation.count({ where: { guildId } })) >= TTS_PRONUNCIATION_MAX_ENTRIES) return false;
+				await tx.ttsPronunciation.upsert({
+					where: { guildId_term: { guildId, term } },
+					create: { guildId, term, reading },
+					update: { reading }
+				});
+				return true;
 			});
+			if (!saved) return 'limit';
 			this.cache.delete(guildId);
 			return 'ok';
 		} catch (error) {

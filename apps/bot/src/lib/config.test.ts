@@ -235,7 +235,7 @@ describe('loadConfig — 문자열·truthiness 규칙', () => {
 	});
 
 	it('NODE_ENV는 정확히 production일 때만 프로덕션이에요', () => {
-		expect(configWith({ NODE_ENV: 'production' }).isProduction).toBe(true);
+		expect(configWith({ NODE_ENV: 'production', AUTH_KEY: 'auth-key' }).isProduction).toBe(true);
 		for (const raw of ['development', 'test', 'Production', ' production', '', undefined]) {
 			expect(configWith({ NODE_ENV: raw }).isProduction).toBe(false);
 		}

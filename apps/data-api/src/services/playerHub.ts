@@ -8,6 +8,7 @@ import {
 import { resolveRedisSigningKey, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { getLogger } from '../utils/logger.ts';
 import { HubSubscriber } from '../utils/hubSubscriber.ts';
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 
 const logger = getLogger('playerHub');
 
@@ -20,7 +21,7 @@ interface Entry {
 	lastUpdate: number;
 }
 
-const states = new Map<string, Entry>();
+const states = new BoundedMap<string, Entry>(MAX_ENTRIES);
 
 const sseSubscribers = new Map<string, Set<(payload: string) => void>>();
 
@@ -73,11 +74,6 @@ export function handlePlayerStateMessage(message: string, channel: string): void
 			states.delete(guildId);
 			notifySseSubscribers(guildId, JSON.stringify({ player: getPlayerState(guildId), hub: playerHubStatus() }));
 			return;
-		}
-
-		if (states.size >= MAX_ENTRIES && !states.has(guildId)) {
-			const oldest = [...states.entries()].sort((a, b) => a[1].lastUpdate - b[1].lastUpdate)[0];
-			if (oldest) states.delete(oldest[0]);
 		}
 
 		states.set(guildId, { state: parsed, lastUpdate: Date.now() });

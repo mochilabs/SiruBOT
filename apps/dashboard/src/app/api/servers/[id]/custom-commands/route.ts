@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   customCommandPayloadSchema,
+  customCommandRoleIds,
   normalizeCustomCommandName,
   validateCustomCommandName,
   validateCustomCommandPrefix,
@@ -14,6 +15,7 @@ import {
   readCustomCommandsState,
 } from "@/lib/custom-commands";
 import { notifyGuildSettingsChanged } from "@/lib/data-api/client";
+import { rejectUnassignableRoles } from "@/lib/data-api/role-panel-validation";
 import { db } from "@/lib/db";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 import { parseSettingBody } from "@/lib/schemas";
@@ -53,6 +55,12 @@ export const POST = createGuildApiHandler({
       if (nameError) {
         return NextResponse.json({ error: nameError }, { status: 400 });
       }
+
+      const rejectedRoles = await rejectUnassignableRoles(
+        guildId,
+        customCommandRoleIds(body.data.spec),
+      );
+      if (rejectedRoles) return rejectedRoles;
 
       await db.guild.upsert({ where: { id: guildId }, create: { id: guildId }, update: {} });
 

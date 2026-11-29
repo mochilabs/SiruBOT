@@ -53,7 +53,10 @@ const deps = {
 						roles: {
 							cache: {
 								get: (id: string) => mockRoles.get(id),
-								find: (fn: (r: unknown) => boolean) => Array.from(mockRoles.values()).find(fn)
+								find: (fn: (r: unknown) => boolean) => Array.from(mockRoles.values()).find(fn),
+								filter: (fn: (r: unknown) => boolean) => ({
+									map: (mapFn: (r: unknown) => unknown) => Array.from(mockRoles.values()).filter(fn).map(mapFn)
+								})
 							}
 						}
 					}))
@@ -312,6 +315,22 @@ describe('botSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		expect(res.status).toBe('ok');
 		expect(mocks.setCountingEnabled).toHaveBeenCalledWith(expect.anything(), 'test-guild', true);
 		expect(mocks.setCountingChannel).toHaveBeenCalledWith(expect.anything(), 'test-guild', 'c-text-1');
+	});
+
+	it('한 항목이라도 잘못되면 아무것도 저장하지 않는다', async () => {
+		const ctx = createMockContext();
+		await expect(botSettingsSetTool.execute({ dj_role: 'DJ', counting_channel: '없는채널' }, ctx)).rejects.toThrow('찾을 수 없어요');
+		expect(mocks.setDJRole).not.toHaveBeenCalled();
+		await expect(botSettingsSetTool.execute({ tts_volume: 'loud' }, ctx)).rejects.toThrow('숫자여야 해요');
+		expect(mocks.updateTtsVolume).not.toHaveBeenCalled();
+	});
+
+	it('이름 일부만 맞는 역할이 여러 개면 고르지 않는다', async () => {
+		mockRoles.set('r-dj-2', { id: 'r-dj-2', name: 'dj-banned' });
+		mockRoles.set('r-dj-3', { id: 'r-dj-3', name: 'dj-helper' });
+		const ctx = createMockContext();
+		await expect(botSettingsSetTool.execute({ dj_role: 'dj-' }, ctx)).rejects.toThrow('여러 개');
+		expect(mocks.setDJRole).not.toHaveBeenCalled();
 	});
 
 	it('변경할 항목이 없을 때 에러를 던진다', async () => {

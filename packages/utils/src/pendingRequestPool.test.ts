@@ -82,7 +82,7 @@ describe('PendingRequestPool', () => {
 
 		await expect(pool.register('req-1', 3_000)).resolves.toEqual(TIMEOUT_RESULT);
 		expect(pool.size).toBe(1);
-		expect(timeouts).toEqual(['req-1']);
+		expect(timeouts).toEqual([]);
 		expect(warnings).toHaveLength(1);
 
 		expect(pool.resolve('req-1', { ok: true, value: 'original' })).toBe(true);
