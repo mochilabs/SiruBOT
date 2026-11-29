@@ -19,7 +19,10 @@ import { NowPlaying } from "./now-playing-card";
 
 function LivePanel({ children, compact = false, leading }: { children: ReactNode; compact?: boolean; leading?: ReactNode }) {
   return (
-    <Card padding="lg" className="gap-5 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:gap-6 sm:p-6 overflow-visible">
+    <Card
+      padding="lg"
+      className={`gap-5 overflow-visible sm:gap-6 sm:p-6${compact ? " max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none" : " max-sm:p-4"}`}
+    >
       {!compact && (
         <PanelHeader icon={<Radio className="h-5 w-5" />} title="라이브" description="지금 재생 중인 곡과 대기열을 실시간으로 확인해요." />
       )}
@@ -186,6 +189,7 @@ function LivePlayerSession({ guildId, compact, leading }: { guildId: string; com
         connected={connected}
         mode={mode}
         guildId={guildId}
+        flat={!compact}
       />
       <FilterPanel
         state={player}

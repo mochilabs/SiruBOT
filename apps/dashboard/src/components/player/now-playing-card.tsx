@@ -30,6 +30,7 @@ interface NowPlayingProps {
   connected: boolean;
   mode: "stream" | "polling";
   guildId: string;
+  flat?: boolean;
 }
 
 export function NowPlaying({
@@ -38,6 +39,7 @@ export function NowPlaying({
   connected,
   mode,
   guildId,
+  flat = false,
 }: NowPlayingProps) {
   const toast = useToast();
   const sectionRef = useRef<HTMLElement>(null);
@@ -277,25 +279,33 @@ export function NowPlaying({
 
   return (
     <>
-    <section ref={sectionRef} className="relative isolate flex flex-col gap-4 overflow-hidden rounded-row bg-surface-2 p-4 sm:gap-5 sm:p-5">
-      {/* 앨범 색을 아주 옅게만 비춰요 — 배경 톤은 그대로 두고 이 카드 안에서만 보여요 */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 transition-opacity duration-slow"
-        style={{
-          opacity: artworkColor ? 1 : 0,
-          background: artworkColor
-            ? `linear-gradient(135deg, rgb(${artworkColor} / 0.12) 0%, rgb(${artworkColor} / 0.04) 55%, transparent 100%)`
-            : undefined,
-        }}
-      />
+    <section
+      ref={sectionRef}
+      className={flat
+        ? "relative isolate flex flex-col gap-4 overflow-visible sm:gap-5"
+        : "relative isolate flex flex-col gap-4 overflow-hidden rounded-row bg-surface-2 p-4 sm:gap-5 sm:p-5"}
+    >
+      {/* 앨범 색을 옅게만 비춰요. 박스가 없는 flat일 땐 앨범아트에만 glow를 줘요 */}
+      {!flat && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -z-10 transition-opacity duration-slow"
+          style={{
+            opacity: artworkColor ? 1 : 0,
+            background: artworkColor
+              ? `linear-gradient(135deg, rgb(${artworkColor} / 0.12) 0%, rgb(${artworkColor} / 0.04) 55%, transparent 100%)`
+              : undefined,
+          }}
+        />
+      )}
       <div className="flex min-w-0 items-center gap-4 sm:gap-5">
         {state.artworkUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={state.artworkUrl}
             alt=""
-            className="h-24 w-24 shrink-0 rounded-control object-cover"
+            className="h-24 w-24 shrink-0 rounded-control object-cover transition-shadow duration-slow"
+            style={flat && artworkColor ? { boxShadow: `0 0 40px 4px rgb(${artworkColor} / 0.45)` } : undefined}
           />
         ) : (
           <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground">
