@@ -171,7 +171,7 @@ function LivePlayerSession({ guildId, compact }: { guildId: string; compact: boo
   return (
     <LivePanel compact={compact}>
       {(player.stale || (mode === "stream" && !connected && (connectGraceOver || liveData !== null))) && (
-        <p role="status" className="rounded-control bg-warning/5 px-4 py-3 text-sm text-warning">
+        <p role="status" className="rounded-control bg-warning/5 px-3 py-2 text-xs font-medium text-warning">
           마지막으로 확인한 재생 정보예요. 연결을 확인하는 동안 재생 제어는 사용할 수 없어요.
         </p>
       )}
