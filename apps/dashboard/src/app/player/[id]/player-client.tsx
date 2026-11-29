@@ -99,7 +99,7 @@ function TrackRow({
 					variant="icon"
 					size="icon-sm"
 					className={cn(
-						"transition-opacity duration-fast pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100",
+						"transition-opacity duration-fast pointer-fine:opacity-60 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100",
 						playingUrl === track.url && "pointer-fine:opacity-100",
 					)}
 					icon={<Play size={13} aria-hidden />}
