@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { formatVoiceStatus, VoiceStatusService } from './voiceStatus.ts';
 
-function setup(initialStatus: string | null = null) {
+function setup(initialStatus: string | null = null, statusField = true) {
 	let status = initialStatus;
 	const rest = {
-		get: vi.fn(async () => ({ status })),
+		get: vi.fn(async () => (statusField ? { status } : {})),
 		put: vi.fn(async (_route: string, options: { body: { status: string } }) => {
 			status = options.body.status || null;
 		})
@@ -57,6 +57,47 @@ describe('VoiceStatusService', () => {
 		expect(edited.getStatus()).toBe('사용자가 바꿈');
 	});
 
+	it('treats a bot-formatted status as its own after a restart', async () => {
+		const { service, getStatus } = setup('🎵 old - song');
+		service.showTrack('g', 'c', track);
+		await service.stop();
+		expect(getStatus()).toBe('🎵 imase - NIGHT DANCER');
+
+		const cleared = setup('🎵 old - song');
+		cleared.service.clear('g', 'c');
+		await cleared.service.stop();
+		expect(cleared.getStatus()).toBeNull();
+	});
+
+	it('does nothing when the channel response has no status field', async () => {
+		const { service, rest } = setup(null, false);
+		service.showTrack('g', 'c', track);
+		await service.stop();
+		expect(rest.put).not.toHaveBeenCalled();
+	});
+
+	it('retries ownership after a failed clear', async () => {
+		const { service, rest, getStatus } = setup();
+		service.showTrack('g', 'c', track);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		rest.put.mockRejectedValueOnce(new Error('boom'));
+		service.clear('g');
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		service.clear('g');
+		await service.stop();
+		expect(getStatus()).toBeNull();
+	});
+
+	it('moves the status to the new channel', async () => {
+		const { service, rest } = setup();
+		service.showTrack('g', 'a', track);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		service.moveTo('g', 'b', track);
+		await service.stop();
+		const targets = rest.put.mock.calls.map((call) => call[0]);
+		expect(targets).toContain('/channels/b/voice-status');
+	});
+
 	it('swallows API failures', async () => {
 		const { service, rest } = setup();
 		rest.put.mockRejectedValue(new Error('Missing Permissions'));
@@ -65,6 +106,8 @@ describe('VoiceStatusService', () => {
 	});
 
 	it('truncates long text to the Discord limit', () => {
-		expect(formatVoiceStatus({ title: 'a'.repeat(900), author: 'x' }).length).toBe(500);
+		expect(Array.from(formatVoiceStatus({ title: 'a'.repeat(900), author: 'x' })).length).toBe(500);
+		const emoji = Array.from(formatVoiceStatus({ title: '😀'.repeat(600), author: 'x' }));
+		expect(emoji.at(-2)).toBe('😀');
 	});
 });

@@ -14,14 +14,20 @@ export interface VoiceStatusTrack {
 	author: string;
 }
 
+const STATUS_PREFIX = '🎵 ';
+
 export function formatVoiceStatus(track: VoiceStatusTrack): string {
-	const text = `🎵 ${track.author} - ${track.title}`;
-	return text.length > MAX_STATUS_LENGTH ? `${text.slice(0, MAX_STATUS_LENGTH - 1)}…` : text;
+	const chars = Array.from(`${STATUS_PREFIX}${track.author} - ${track.title}`);
+	return chars.length > MAX_STATUS_LENGTH ? `${chars.slice(0, MAX_STATUS_LENGTH - 1).join('')}…` : chars.join('');
+}
+
+function isBotStatus(text: string): boolean {
+	return text.startsWith(STATUS_PREFIX);
 }
 
 export class VoiceStatusService implements Stoppable {
 	public readonly name = '음성 채널 상태';
-	private readonly written = new Map<string, { channelId: string; text: string }>();
+	private readonly channels = new Map<string, string>();
 	private readonly chains = new Map<string, Promise<void>>();
 	private stopped = false;
 
@@ -32,8 +38,16 @@ export class VoiceStatusService implements Stoppable {
 		this.enqueue(guildId, () => this.write(guildId, channelId, formatVoiceStatus(track)));
 	}
 
-	public clear(guildId: string): void {
-		this.enqueue(guildId, () => this.clearOwned(guildId));
+	public clear(guildId: string, fallbackChannelId?: string | null): void {
+		this.enqueue(guildId, () => this.clearOwned(guildId, fallbackChannelId));
+	}
+
+	public moveTo(guildId: string, channelId: string | null | undefined, track: VoiceStatusTrack | null): void {
+		this.enqueue(guildId, async () => {
+			const previous = this.channels.get(guildId);
+			if (previous && previous !== channelId) await this.clearOwned(guildId);
+			if (channelId && track) await this.write(guildId, channelId, formatVoiceStatus(track));
+		});
 	}
 
 	public async stop(): Promise<void> {
@@ -55,8 +69,10 @@ export class VoiceStatusService implements Stoppable {
 		this.chains.set(guildId, next);
 	}
 
-	private async currentStatus(channelId: string): Promise<string> {
+	/** null when the response carries no `status` field: unknown is never treated as empty, so a user's status is not overwritten. */
+	private async currentStatus(channelId: string): Promise<string | null> {
 		const channel = (await this.deps.getClient().rest.get(Routes.channel(channelId))) as { status?: string | null };
+		if (!('status' in channel)) return null;
 		return channel.status ?? '';
 	}
 
@@ -65,22 +81,20 @@ export class VoiceStatusService implements Stoppable {
 	}
 
 	private async write(guildId: string, channelId: string, text: string): Promise<void> {
-		const previous = this.written.get(guildId);
-		if (previous?.channelId === channelId && previous.text === text) return;
-		if (previous && previous.channelId !== channelId) await this.clearOwned(guildId);
+		const previousChannel = this.channels.get(guildId);
+		if (previousChannel && previousChannel !== channelId) await this.clearOwned(guildId);
 
 		const current = await this.currentStatus(channelId);
-		const ownedValue = this.written.get(guildId)?.channelId === channelId ? this.written.get(guildId)!.text : null;
-		if (current !== '' && current !== ownedValue) return;
-		await this.put(channelId, text);
-		this.written.set(guildId, { channelId, text });
+		if (current === null || (current !== '' && !isBotStatus(current))) return;
+		this.channels.set(guildId, channelId);
+		if (current !== text) await this.put(channelId, text);
 	}
 
-	private async clearOwned(guildId: string): Promise<void> {
-		const owned = this.written.get(guildId);
-		if (!owned) return;
-		this.written.delete(guildId);
-		const current = await this.currentStatus(owned.channelId);
-		if (current === owned.text) await this.put(owned.channelId, '');
+	private async clearOwned(guildId: string, fallbackChannelId?: string | null): Promise<void> {
+		const channelId = this.channels.get(guildId) ?? fallbackChannelId;
+		if (!channelId) return;
+		const current = await this.currentStatus(channelId);
+		if (current !== null && isBotStatus(current)) await this.put(channelId, '');
+		this.channels.delete(guildId);
 	}
 }
