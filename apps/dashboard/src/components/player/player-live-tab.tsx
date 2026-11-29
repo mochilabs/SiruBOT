@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode,useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Radio } from "lucide-react";
 
@@ -95,7 +95,7 @@ function LivePlayerSession({ guildId, compact, leading }: { guildId: string; com
     const timer = setTimeout(() => setConnectGraceOver(true), 4000);
     return () => clearTimeout(timer);
   }, []);
-  const [receivedAt, setReceivedAt] = useState<number>(Date.now());
+  const [receivedAt, setReceivedAt] = useState(() => Date.now());
 
   // 폴링 폴백 + 초기 데이터 — 항상 구독해 키/훅 순서를 유지해요 (stream 모드에선 0초 폴링).
   const {
@@ -145,11 +145,20 @@ function LivePlayerSession({ guildId, compact, leading }: { guildId: string; com
 
   const data = mode === "stream" ? liveData ?? swrData : swrData;
 
-  const [, tickState] = useState(0);
+  // data-api judges staleness only when it sends a frame, so a frame that stops being refreshed must age out here.
+  const framePlayer = data?.player ?? null;
+  const staleMs = data?.hub.staleMs;
+  const [agedOutAt, setAgedOutAt] = useState<number | null>(null);
   useEffect(() => {
-    const timer = setInterval(() => tickState((v) => v + 1), 1000);
-    return () => clearInterval(timer);
-  }, []);
+    if (!framePlayer || framePlayer.stale || staleMs === undefined) return;
+    const frameAgeMs = (framePlayer.ageMs ?? 0) + Math.max(0, Date.now() - receivedAt);
+    const timer = setTimeout(() => setAgedOutAt(receivedAt), Math.max(0, staleMs - frameAgeMs) + 1);
+    return () => clearTimeout(timer);
+  }, [framePlayer, staleMs, receivedAt]);
+  const player = useMemo(
+    () => (framePlayer && agedOutAt === receivedAt && !framePlayer.stale ? { ...framePlayer, stale: true } : framePlayer),
+    [framePlayer, agedOutAt, receivedAt],
+  );
 
   if (error && (mode === "polling" || !liveData)) {
     const apiError = toError(error, "라이브 상태를 불러오지 못했어요.");
@@ -157,7 +166,7 @@ function LivePlayerSession({ guildId, compact, leading }: { guildId: string; com
   }
   if (mode === "polling" && isLoading) return <LiveLoading compact={compact} leading={leading} />;
   if (!data) return <LiveLoading compact={compact} leading={leading} />;
-  if (!data.player) {
+  if (!player) {
     return (
       <LiveEmpty
         leading={leading}
@@ -170,10 +179,6 @@ function LivePlayerSession({ guildId, compact, leading }: { guildId: string; com
       />
     );
   }
-
-  // data-api judges staleness only when it sends a frame, so a frame that stops being refreshed must age out here.
-  const frameAgeMs = (data.player.ageMs ?? 0) + Math.max(0, Date.now() - receivedAt);
-  const player = data.player.stale || frameAgeMs > data.hub.staleMs ? { ...data.player, stale: true } : data.player;
 
   return (
     <LivePanel compact={compact}>

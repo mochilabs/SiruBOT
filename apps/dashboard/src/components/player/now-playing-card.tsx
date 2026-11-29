@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "@sirubot/utils/time";
 import { Check, Heart, ListMusic, Pause, Play, Repeat, Repeat1, RepeatOff, SkipBack, SkipForward, Square, Volume2, X } from "lucide-react";
 
@@ -11,11 +11,12 @@ import { StatusDot } from "@/components/primitives/status-dot";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/components/ui/toast";
+import { useNow } from "@/hooks/use-now";
 import { PLAYER_VOLUME_MAX } from "@/lib/player-constants";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { cn } from "@/lib/utils";
 
-import { interpolatedPositionMs, ProgressBar } from "./live-progress-bar";
+import { interpolatedPositionMs, isPositionAdvancing, ProgressBar } from "./live-progress-bar";
 import { CONTROL_BLOCKED_HINT, sendPlayerCommand, VOICE_CONTEXT_REFRESH_MS } from "./player-command";
 import { useArtworkColor } from "./use-artwork-color";
 import { useVoiceContext } from "./voice-context";
@@ -57,7 +58,9 @@ export function NowPlaying({
   }, []);
   const artworkColor = useArtworkColor(state.artworkUrl ?? null);
   const unavailable = state.stale || (mode === "stream" && !connected);
-  const positionMs = unavailable ? state.positionMs : interpolatedPositionMs(state, receivedAt);
+  const displayState = useMemo(() => (unavailable && !state.stale ? { ...state, stale: true } : state), [state, unavailable]);
+  const now = useNow(1000, isPositionAdvancing(displayState));
+  const positionMs = interpolatedPositionMs(displayState, receivedAt, now);
   const [pendingAction, setPendingAction] = useState<
     "pause" | "resume" | "skip" | "previous" | "stop" | "repeat" | null
   >(null);
@@ -382,7 +385,7 @@ export function NowPlaying({
 
       <div className="space-y-1">
         <div className="relative">
-          <ProgressBar state={unavailable ? { ...state, stale: true } : state} receivedAt={receivedAt} />
+          <ProgressBar state={displayState} receivedAt={receivedAt} now={now} />
           {canSeek && seekTargetMs !== null && (
             <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-2">
               <div

@@ -140,7 +140,7 @@ function CollapsedLine({
     const tick = () => {
       const current = stateRef.current;
       const snapshot = current.unavailable ? { ...current.state, stale: true } : current.state;
-      setActiveLine(findActiveLineIndex(lyrics.lines, interpolatedPositionMs(snapshot, current.receivedAt)));
+      setActiveLine(findActiveLineIndex(lyrics.lines, interpolatedPositionMs(snapshot, current.receivedAt, Date.now())));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -208,7 +208,7 @@ function LyricsBody({
     const tick = () => {
       const current = stateRef.current;
       const snapshot = current.unavailable ? { ...current.state, stale: true } : current.state;
-      setActiveLine(findActiveLineIndex(lyrics.lines, interpolatedPositionMs(snapshot, current.receivedAt)));
+      setActiveLine(findActiveLineIndex(lyrics.lines, interpolatedPositionMs(snapshot, current.receivedAt, Date.now())));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
