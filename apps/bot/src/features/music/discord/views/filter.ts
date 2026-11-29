@@ -21,7 +21,7 @@ import {
 } from 'discord.js';
 
 const TOGGLE_EMOJI: Record<FilterToggle, AppEmojiFallbackKey> = {
-	nightcore: 'sleep',
+	nightcore: 'flash',
 	vaporwave: 'wave',
 	'8d': 'headphone',
 	karaoke: 'mic'
