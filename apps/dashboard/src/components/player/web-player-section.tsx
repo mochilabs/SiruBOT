@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { PLAYER_WEB_CODE_SEARCH_EMPTY, type PlayerWebPlayOutcome } from "@sirubot/utils/playerWeb";
 import { formatDuration } from "@sirubot/utils/time";
-import { ListMusic, Loader2, Play, Search, X } from "lucide-react";
+import { ChevronRight, ListMusic, Loader2, Play, Search, X } from "lucide-react";
 
 import { PlayerClient, type PlayerTrack } from "@/app/player/[id]/player-client";
 import PlayerLiveTab from "@/components/player/player-live-tab";
@@ -13,9 +13,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useDebounce } from "@/hooks/use-debounce";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { playerErrorMessage } from "@/lib/player-error";
 import { prettySourceName } from "@/utils";
 
@@ -134,6 +136,8 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const [results, setResults] = useState<TrackSummary[] | null>(null);
 	const [searchNotice, setSearchNotice] = useState<string | null>(null);
 	const [playingUri, setPlayingUri] = useState<string | null>(null);
+	const [addSheetOpen, setAddSheetOpen] = useState(false);
+	const isDesktop = useMediaQuery("(min-width: 640px)");
 	const playPendingRef = useRef(false);
 	const searchAbortRef = useRef<AbortController | null>(null);
 	const lastSearchedRef = useRef<string>("");
@@ -279,13 +283,118 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const isTypingDebounce = Boolean(trimmedQuery && !isUrl && canPlay && trimmedQuery !== debouncedQuery);
 	const showLoading = searching || isTypingDebounce;
 
+	const searchBody = (
+		<>
+			<form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+			<div className="flex min-w-0 flex-1 items-center gap-2">
+			<InputGroup className="h-9 min-w-0 flex-1 pointer-coarse:h-11">
+				<InputGroupAddon>
+					<Search size={16} aria-hidden />
+				</InputGroupAddon>
+				<InputGroupInput
+					value={query}
+					onChange={(event) => setQuery(event.target.value)}
+					placeholder="곡 제목·아티스트 또는 링크"
+					aria-label="재생할 곡 검색어"
+					maxLength={200}
+				/>
+				<InputGroupAddon align="inline-end">
+					{showLoading ? (
+						<span role="status" className="inline-flex">
+							<Loader2 size={16} className="animate-spin text-muted-foreground" aria-hidden />
+							<span className="sr-only">검색 중</span>
+						</span>
+					) : query ? (
+						<InputGroupButton size="icon-xs" onClick={() => setQuery("")} aria-label="검색어 지우기">
+							<X size={14} aria-hidden />
+						</InputGroupButton>
+					) : null}
+				</InputGroupAddon>
+			</InputGroup>
+			<span className="shrink-0 sm:hidden">
+				<VoiceStatusBadge guildId={guildId} compact />
+			</span>
+			</div>
+			{isUrl && (
+				<Button type="submit" className="pointer-coarse:min-h-11" loading={playingUri !== null} disabled={playingUri !== null}>
+					바로 재생
+				</Button>
+			)}
+		</form>
+
+		{!canPlay && (
+			<p className="rounded-row bg-surface-2 px-4 py-3 text-sm text-muted-foreground">
+				봇과 같은 음성 채널에 접속하면 검색 결과에서 바로 재생할 수 있어요.
+			</p>
+		)}
+		{searchNotice && (
+			<p className="rounded-row bg-surface-2 px-4 py-3 text-sm text-muted-foreground" role="status">
+				{searchNotice}
+			</p>
+		)}
+
+		{results && (
+			<div className="space-y-2" aria-live="polite">
+					{results.length > 0 && (
+						<p className="text-xs font-medium text-muted-foreground">검색 결과 {results.length}곡</p>
+					)}
+				{results.length === 0 ? (
+					<EmptyState
+						icon={ListMusic}
+						size="sm"
+						title="검색 결과가 없어요."
+						description="다른 검색어로 다시 시도해 주세요."
+					/>
+				) : (
+					<div className="max-h-[28rem] space-y-0.5 overflow-y-auto scrollbar-none">
+						{results.map((track, index) => (
+						<SearchResultRow
+							key={`${track.uri}-${index}`}
+							track={track}
+							playing={playingUri === track.uri}
+							disabled={playingUri !== null}
+							onPlay={playTrack}
+						/>
+						))}
+						</div>
+				)}
+			</div>
+		)}
+		</>
+	);
+
 	return (
 		<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
 			<PlayerLiveTab guildId={guildId} compact />
 
 			<div className="min-w-0 max-lg:contents lg:space-y-6 lg:sticky lg:top-24 lg:z-10 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:scrollbar-none">
-			<Card padding="lg" className="min-w-0 gap-4 max-lg:order-first max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:gap-5 sm:p-6">
-				<div className="hidden flex-wrap items-center justify-between gap-3 sm:flex">
+			<Sheet open={addSheetOpen} onOpenChange={setAddSheetOpen}>
+				<SheetTrigger
+					render={
+						<button
+							type="button"
+							className="flex min-h-14 w-full items-center gap-3 rounded-control bg-surface-1 px-3 py-2 text-left shadow-control-boundary transition-colors duration-fast hover:bg-surface-2 max-lg:order-first sm:hidden"
+						>
+							<Search size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+							<span className="min-w-0 flex-1 text-sm font-semibold text-foreground">곡 추가</span>
+							<VoiceStatusBadge guildId={guildId} compact />
+							<ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+						</button>
+					}
+				/>
+				<SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto rounded-t-dialog pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+					<SheetHeader className="px-4 pt-5 pb-0">
+						<SheetTitle>곡 추가</SheetTitle>
+					</SheetHeader>
+					<div className="flex flex-col gap-4 px-4">
+						{searchBody}
+						{!trimmedQuery && <PlayerClient guildId={guildId} onPlay={handleHistoryPlay} playingUrl={playingUri} />}
+					</div>
+				</SheetContent>
+			</Sheet>
+
+			<Card padding="lg" className="min-w-0 gap-4 max-lg:order-first max-sm:hidden gap-5 p-6">
+				<div className="flex flex-wrap items-center justify-between gap-3">
 					<h2 className="flex items-center gap-2 text-base font-extrabold tracking-tight text-foreground">
 						<span className="text-primary-text">
 							<Search size={15} aria-hidden />
@@ -295,86 +404,14 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 					<VoiceStatusBadge guildId={guildId} />
 				</div>
 
-				<form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-					<div className="flex min-w-0 flex-1 items-center gap-2">
-					<InputGroup className="h-9 min-w-0 flex-1 pointer-coarse:h-11">
-						<InputGroupAddon>
-							<Search size={16} aria-hidden />
-						</InputGroupAddon>
-						<InputGroupInput
-							value={query}
-							onChange={(event) => setQuery(event.target.value)}
-							placeholder="곡 제목·아티스트 또는 링크"
-							aria-label="재생할 곡 검색어"
-							maxLength={200}
-						/>
-						<InputGroupAddon align="inline-end">
-							{showLoading ? (
-								<span role="status" className="inline-flex">
-									<Loader2 size={16} className="animate-spin text-muted-foreground" aria-hidden />
-									<span className="sr-only">검색 중</span>
-								</span>
-							) : query ? (
-								<InputGroupButton size="icon-xs" onClick={() => setQuery("")} aria-label="검색어 지우기">
-									<X size={14} aria-hidden />
-								</InputGroupButton>
-							) : null}
-						</InputGroupAddon>
-					</InputGroup>
-					<span className="shrink-0 sm:hidden">
-						<VoiceStatusBadge guildId={guildId} compact />
-					</span>
-					</div>
-					{isUrl && (
-						<Button type="submit" className="pointer-coarse:min-h-11" loading={playingUri !== null} disabled={playingUri !== null}>
-							바로 재생
-						</Button>
-					)}
-				</form>
-
-				{!canPlay && (
-					<p className="rounded-row bg-surface-2 px-4 py-3 text-sm text-muted-foreground">
-						봇과 같은 음성 채널에 접속하면 검색 결과에서 바로 재생할 수 있어요.
-					</p>
-				)}
-				{searchNotice && (
-					<p className="rounded-row bg-surface-2 px-4 py-3 text-sm text-muted-foreground" role="status">
-						{searchNotice}
-					</p>
-				)}
-
-				{results && (
-					<div className="space-y-2" aria-live="polite">
-							{results.length > 0 && (
-								<p className="text-xs font-medium text-muted-foreground">검색 결과 {results.length}곡</p>
-							)}
-						{results.length === 0 ? (
-							<EmptyState
-								icon={ListMusic}
-								size="sm"
-								title="검색 결과가 없어요."
-								description="다른 검색어로 다시 시도해 주세요."
-							/>
-						) : (
-							<div className="max-h-[28rem] space-y-0.5 overflow-y-auto scrollbar-none">
-								{results.map((track, index) => (
-								<SearchResultRow
-									key={`${track.uri}-${index}`}
-									track={track}
-									playing={playingUri === track.uri}
-									disabled={playingUri !== null}
-									onPlay={playTrack}
-								/>
-								))}
-								</div>
-						)}
-					</div>
-				)}
+				{isDesktop && searchBody}
 			</Card>
 
-			<div className="max-lg:order-last">
-				<PlayerClient guildId={guildId} onPlay={handleHistoryPlay} playingUrl={playingUri} />
-			</div>
+			{isDesktop && (
+				<div className="max-lg:order-last">
+					<PlayerClient guildId={guildId} onPlay={handleHistoryPlay} playingUrl={playingUri} />
+				</div>
+			)}
 			</div>
 		</div>
 	);
