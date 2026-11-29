@@ -21,6 +21,7 @@ import { useArtworkColor } from "./use-artwork-color";
 import { useVoiceContext } from "./voice-context";
 
 const VOLUME_SEND_DEBOUNCE_MS = 400;
+const NAVBAR_HEIGHT_PX = 64;
 const favoriteFetcher = createApiFetcher<PlayerFavoriteState>("즐겨찾기 상태를 불러오지 못했어요.");
 
 interface NowPlayingProps {
@@ -45,9 +46,10 @@ export function NowPlaying({
   useEffect(() => {
     const node = sectionRef.current;
     if (!node) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < 0);
-    });
+    const observer = new IntersectionObserver(
+      ([entry]) => setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < NAVBAR_HEIGHT_PX),
+      { threshold: 1, rootMargin: `-${NAVBAR_HEIGHT_PX}px 0px 0px 0px` },
+    );
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
