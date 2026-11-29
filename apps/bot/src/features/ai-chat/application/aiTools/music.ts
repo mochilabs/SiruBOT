@@ -438,13 +438,15 @@ export function createMusicTools(
 			if (history.length === 0) return JSON.stringify({ status: 'ok', items: [] });
 			return JSON.stringify({
 				status: 'ok',
-				items: history.map((h) => ({
-					played_at: h.createdAt.toISOString(),
-					title: h.track.title,
-					artist: h.track.artist,
-					url: h.track.url,
-					requested_by: h.userId
-				}))
+				items: history
+					.filter((h) => h.track)
+					.map((h) => ({
+						played_at: h.createdAt.toISOString(),
+						title: h.track.title,
+						artist: h.track.artist,
+						url: h.track.url,
+						requested_by: h.userId
+					}))
 			});
 		}
 	};

@@ -32,18 +32,20 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 		return;
 	}
 
-	const lines = history.map((h, _i) => {
-		const timeStr = h.createdAt.toLocaleString('ko-KR', {
-			timeZone: 'Asia/Seoul',
-			month: '2-digit',
-			day: '2-digit',
-			hour12: false,
-			hour: '2-digit',
-			minute: '2-digit'
+	const lines = history
+		.filter((h) => h.track)
+		.map((h) => {
+			const timeStr = h.createdAt.toLocaleString('ko-KR', {
+				timeZone: 'Asia/Seoul',
+				month: '2-digit',
+				day: '2-digit',
+				hour12: false,
+				hour: '2-digit',
+				minute: '2-digit'
+			});
+			const requesterStr = h.userId ? ` | <@${h.userId}>` : '';
+			return `\`${timeStr}\` **[${h.track.title}](${h.track.url})** - ${h.track.artist}${requesterStr}`;
 		});
-		const requesterStr = h.userId ? ` | <@${h.userId}>` : '';
-		return `\`${timeStr}\` **[${h.track.title}](${h.track.url})** - ${h.track.artist}${requesterStr}`;
-	});
 
 	await interaction.editReply({
 		components: [historyView(lines)],

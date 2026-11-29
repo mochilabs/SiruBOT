@@ -15,13 +15,14 @@ export interface TrackSuggestion {
 
 export interface SuggestionHistoryRow {
 	trackId: string;
-	track: TrackSuggestion;
+	track: TrackSuggestion | null;
 }
 
 export function mixSuggestions(rows: readonly SuggestionHistoryRow[], random: () => number = Math.random): TrackSuggestion[] {
 	const counts = new Map<string, number>();
 	const recent: SuggestionHistoryRow[] = [];
 	for (const row of rows) {
+		if (!row.track?.title) continue;
 		const count = counts.get(row.trackId) ?? 0;
 		if (count === 0) recent.push(row);
 		counts.set(row.trackId, count + 1);
@@ -34,7 +35,7 @@ export function mixSuggestions(rows: readonly SuggestionHistoryRow[], random: ()
 	const topIds = new Set(top.map((row) => row.trackId));
 	const rest = recent.filter((row) => !topIds.has(row.trackId)).slice(0, RECENT_LIMIT);
 
-	const mixed = [...top, ...rest].map((row) => row.track);
+	const mixed = [...top, ...rest].flatMap((row) => (row.track ? [row.track] : []));
 	for (let i = mixed.length - 1; i > 0; i--) {
 		const j = Math.floor(random() * (i + 1));
 		[mixed[i], mixed[j]] = [mixed[j]!, mixed[i]!];

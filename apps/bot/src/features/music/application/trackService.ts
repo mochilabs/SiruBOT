@@ -33,7 +33,7 @@ export class TrackService {
 		const seen = new Set<string>();
 		const recent: { id: string; title: string; artist: string; url: string }[] = [];
 		for (const row of rows) {
-			if (seen.has(row.trackId)) continue;
+			if (!row.track || seen.has(row.trackId)) continue;
 			seen.add(row.trackId);
 			recent.push({ id: row.track.id, title: row.track.title, artist: row.track.artist, url: row.track.url });
 			if (recent.length >= limit) break;

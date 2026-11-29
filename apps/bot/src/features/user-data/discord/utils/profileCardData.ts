@@ -74,11 +74,10 @@ export async function buildProfileCardData(targetUserId: string, viewerUserId: s
 	]);
 
 	const listenMs = sample.reduce((acc, h) => acc + (h.track?.duration ?? 0), 0);
-	const recentTracks: ProfileRecentTrack[] = sample.slice(0, 5).map((h) => ({
-		title: h.track.title,
-		artist: h.track.artist,
-		playedAt: h.createdAt
-	}));
+	const recentTracks: ProfileRecentTrack[] = sample
+		.filter((h) => h.track)
+		.slice(0, 5)
+		.map((h) => ({ title: h.track.title, artist: h.track.artist, playedAt: h.createdAt }));
 
 	let topTracks: ProfileTopTrack[] = [];
 	if (topGroups.length > 0) {

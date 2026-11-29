@@ -33,18 +33,20 @@ export const GET = createGuildApiHandler({
         orderBy: { position: "asc" },
       });
 
-      const tracks = playlistTracks.map((entry) => ({
-        id: entry.track.id,
-        title: entry.track.title,
-        artist: entry.track.artist,
-        duration: entry.track.duration,
-        thumbnail: entry.track.thumbnail,
-        url: entry.track.url,
-        source: entry.track.source,
-        playlistTrackId: entry.id,
-        position: entry.position,
-        addedAt: entry.addedAt,
-      }));
+      const tracks = playlistTracks
+        .filter((entry) => entry.track)
+        .map((entry) => ({
+          id: entry.track.id,
+          title: entry.track.title,
+          artist: entry.track.artist,
+          duration: entry.track.duration,
+          thumbnail: entry.track.thumbnail,
+          url: entry.track.url,
+          source: entry.track.source,
+          playlistTrackId: entry.id,
+          position: entry.position,
+          addedAt: entry.addedAt,
+        }));
 
       return NextResponse.json({ playlist, tracks });
     } catch (error) {
