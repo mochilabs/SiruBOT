@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  customCommandGrantedRoleIds,
   customCommandPayloadSchema,
-  customCommandRoleIds,
   normalizeCustomCommandName,
   validateCustomCommandName,
   validateCustomCommandPrefix,
@@ -58,7 +58,7 @@ export const POST = createGuildApiHandler({
 
       const rejectedRoles = await rejectUnassignableRoles(
         guildId,
-        customCommandRoleIds(body.data.spec),
+        customCommandGrantedRoleIds(body.data.spec),
       );
       if (rejectedRoles) return rejectedRoles;
 

@@ -94,11 +94,12 @@ function checkAccess(access: CustomCommandAccess | undefined, ctx: CustomCommand
 	return all ? null : '허용된 권한을 갖고 있지 않아요';
 }
 
-function checkRoleAction(roleId: string, ctx: CustomCommandContext): string | null {
+function checkRoleAction(roleId: string, kind: 'add' | 'remove', ctx: CustomCommandContext): string | null {
 	const role = ctx.guild.getRole(roleId);
 	if (!role) return '그 역할을 서버에서 찾지 못했어요';
 	if (role.managed) return '봇 전용 역할은 변경할 수 없어요';
-	const dangerous = dangerousRolePermission(role.permissions);
+	// Only granting can escalate; removing a moderator role (e.g. an off-duty command) stays allowed, as in role panels.
+	const dangerous = kind === 'add' ? dangerousRolePermission(role.permissions) : null;
 	if (dangerous) return `'${dangerous}' 같은 위험 권한이 있는 역할은 변경할 수 없어요`;
 	if (!ctx.guild.botCanManageRoles) return '봇에 역할 관리 권한이 없어요';
 	if (role.position >= ctx.guild.botTopRolePosition) return '봇의 역할보다 높은 역할은 변경할 수 없어요';
@@ -138,7 +139,7 @@ async function runSteps(steps: readonly CustomCommandStep[], ctx: CustomCommandC
 			}
 			case 'add_role':
 			case 'remove_role': {
-				const reason = checkRoleAction(step.roleId, ctx);
+				const reason = checkRoleAction(step.roleId, step.type === 'add_role' ? 'add' : 'remove', ctx);
 				if (reason) {
 					state.failed = { stepIndex, reason };
 					return;

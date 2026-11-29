@@ -18,6 +18,7 @@ Architecture and contracts are in `./architecture.md`; the cross-app environment
 
 - Without `SHARD_MANAGER_URL` the bot exits immediately, and with it set, `AUTH_KEY` is also required (`apps/bot/src/core/shardIdentity.ts`). Development mode runs standalone on shard 0 and skips both checks.
 - data-api, storage and notifier refuse to start without their auth key (`<APP>_AUTH_KEY ?? AUTH_KEY`).
+- With `NODE_ENV=production`, bot, data-api and notifier also refuse to start unless `REDIS_AUTH_KEY` or `AUTH_KEY` is set: it signs Redis messages, and unsigned messages would let anyone with Redis access drive the bot (`resolveRedisSigningKey` in `packages/utils/src/redisEnvelope.ts`).
 
 ## Rolling updates and shard incidents
 

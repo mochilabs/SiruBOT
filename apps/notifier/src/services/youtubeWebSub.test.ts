@@ -116,6 +116,22 @@ describe('resolveYouTubeChannel', () => {
 		const fetchFn: YouTubeFetchFn = vi.fn(async () => xmlResponse('<html><title>없음 - YouTube</title></html>'));
 		await expect(resolveYouTubeChannel('@ghost', fetchFn)).rejects.toThrow('UC...');
 	});
+
+	it('fetches video and short links on www.youtube.com with the video id kept', async () => {
+		const page = `<html><script>{"channelId":"${CHANNEL_ID}"}</script></html>`;
+		const fetchFn: YouTubeFetchFn = vi.fn(async () => xmlResponse(page));
+		await resolveYouTubeChannel('https://m.youtube.com/watch?v=abc123', fetchFn);
+		await resolveYouTubeChannel('https://youtu.be/abc123?si=x', fetchFn);
+		expect(fetchFn).toHaveBeenNthCalledWith(1, 'https://www.youtube.com/watch?v=abc123', expect.anything());
+		expect(fetchFn).toHaveBeenNthCalledWith(2, 'https://www.youtube.com/watch?v=abc123', expect.anything());
+	});
+
+	it('refuses non-YouTube hosts without fetching', async () => {
+		const fetchFn: YouTubeFetchFn = vi.fn();
+		await expect(resolveYouTubeChannel('http://169.254.169.254/latest/meta-data/', fetchFn)).rejects.toThrow('유튜브 주소만');
+		await expect(resolveYouTubeChannel('http://storage:3003/assets/', fetchFn)).rejects.toThrow('유튜브 주소만');
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
 });
 
 describe('subscribeYouTubeChannel', () => {

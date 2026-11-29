@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { advisoryXactLock } from "@sirubot/utils/advisoryLock";
 import { ASSET_ALLOWED_MIME_TYPES, ASSET_BUCKET, ASSET_MAX_BYTES, ASSET_NAME_MAX_LENGTH, assetKeyFor, sniffImageMime } from "@sirubot/utils/storage";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
@@ -8,6 +9,20 @@ import { deleteAssetObject, putAssetObject, type PutAssetResult } from "@/lib/st
 
 const MAX_ASSETS_PER_GUILD = 200;
 const MAX_ASSET_BYTES_PER_GUILD = 500 * 1024 * 1024;
+
+type AssetUsageClient = Pick<typeof db, "guildAsset">;
+
+async function overQuota(client: AssetUsageClient, guildId: string, incomingBytes: number): Promise<boolean> {
+	const usage = await client.guildAsset.aggregate({ where: { guildId }, _count: true, _sum: { sizeBytes: true } });
+	return usage._count >= MAX_ASSETS_PER_GUILD || (usage._sum.sizeBytes ?? 0) + incomingBytes > MAX_ASSET_BYTES_PER_GUILD;
+}
+
+function quotaResponse(): NextResponse {
+	return NextResponse.json(
+		{ error: `서버당 이미지는 최대 ${MAX_ASSETS_PER_GUILD}개, ${MAX_ASSET_BYTES_PER_GUILD / 1024 / 1024}MB까지 올릴 수 있어요. 안 쓰는 이미지를 지워 주세요.` },
+		{ status: 400 },
+	);
+}
 
 interface AssetSummary {
 	id: string;
@@ -76,13 +91,7 @@ export const POST = createGuildApiHandler({
 			return NextResponse.json({ error: "PNG, JPEG, WebP, GIF 이미지만 지원해요." }, { status: 400 });
 		}
 
-		const usage = await db.guildAsset.aggregate({ where: { guildId }, _count: true, _sum: { sizeBytes: true } });
-		if (usage._count >= MAX_ASSETS_PER_GUILD || (usage._sum.sizeBytes ?? 0) + file.size > MAX_ASSET_BYTES_PER_GUILD) {
-			return NextResponse.json(
-				{ error: `서버당 이미지는 최대 ${MAX_ASSETS_PER_GUILD}개, ${MAX_ASSET_BYTES_PER_GUILD / 1024 / 1024}MB까지 올릴 수 있어요. 안 쓰는 이미지를 지워 주세요.` },
-				{ status: 400 },
-			);
-		}
+		if (await overQuota(db, guildId, file.size)) return quotaResponse();
 
 		const bytes = new Uint8Array(await file.arrayBuffer());
 		const mime = sniffImageMime(bytes);
@@ -113,18 +122,27 @@ export const POST = createGuildApiHandler({
 
 		try {
 			await db.guild.upsert({ where: { id: guildId }, create: { id: guildId }, update: {} });
-			const asset = await db.guildAsset.create({
-				data: {
-					guildId,
-					bucket: ASSET_BUCKET,
-					key,
-					name,
-					mimeType: mime,
-					sizeBytes: bytes.length,
-					url: uploaded.url,
-					createdBy: authz.userId
-				}
+			// The check above runs before the upload; re-check under a lock so parallel uploads can't all pass it.
+			const asset = await db.$transaction(async (tx) => {
+				await advisoryXactLock(tx, `guild-assets:${guildId}`);
+				if (await overQuota(tx, guildId, bytes.length)) return null;
+				return tx.guildAsset.create({
+					data: {
+						guildId,
+						bucket: ASSET_BUCKET,
+						key,
+						name,
+						mimeType: mime,
+						sizeBytes: bytes.length,
+						url: uploaded.url,
+						createdBy: authz.userId
+					}
+				});
 			});
+			if (!asset) {
+				await deleteAssetObject(ASSET_BUCKET, key).catch(() => undefined);
+				return quotaResponse();
+			}
 			return NextResponse.json({ asset: toSummary(asset) }, { status: 201 });
 		} catch (error) {
 			console.error("Failed to save guild asset metadata:", error);

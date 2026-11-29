@@ -218,6 +218,14 @@ describe('runCustomCommandSpec — 역할 변경', () => {
 		);
 		expect(h.addRole).not.toHaveBeenCalled();
 	});
+
+	it('still removes a role that carries dangerous permissions', async () => {
+		const h = fakeHarness({ roles: ['999000000000000001'] });
+		h.ctx.guild.getRole = (roleId) => ({ id: roleId, position: 5, managed: false, permissions: 0x2000n });
+		const result = await runCustomCommandSpec(spec([{ type: 'remove_role', roleId: '123456789012345678' }], roleAccess), h.ctx);
+		expect(result.kind).toBe('ok');
+		expect(h.removeRole).toHaveBeenCalledWith('123456789012345678');
+	});
 });
 
 describe('runCustomCommandSpec — if 분기', () => {

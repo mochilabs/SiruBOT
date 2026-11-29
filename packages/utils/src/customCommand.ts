@@ -199,10 +199,10 @@ function walkSteps(steps: StepLike[], visit: (step: StepLike) => void): void {
 	}
 }
 
-export function customCommandRoleIds(spec: { steps?: StepLike[] }): string[] {
+export function customCommandGrantedRoleIds(spec: { steps?: StepLike[] }): string[] {
 	const ids = new Set<string>();
 	walkSteps(spec.steps ?? [], (step) => {
-		if ((step.type === 'add_role' || step.type === 'remove_role') && step.roleId) ids.add(step.roleId);
+		if (step.type === 'add_role' && step.roleId) ids.add(step.roleId);
 	});
 	return [...ids];
 }
