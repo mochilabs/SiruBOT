@@ -51,7 +51,15 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 	if (!preset && !equalizer) {
 		const state = filters.getState(interaction.guildId);
 		if (!state) return;
-		await interaction.reply({ components: [view.filterView({ state })], flags: [MessageFlags.IsComponentsV2] });
+		await interaction.reply({
+			components: [
+				view.filterView({
+					state,
+					presetOwner: { userId: interaction.user.id, presets: await filters.listUserEqPresets(interaction.user.id) }
+				})
+			],
+			flags: [MessageFlags.IsComponentsV2]
+		});
 		return;
 	}
 

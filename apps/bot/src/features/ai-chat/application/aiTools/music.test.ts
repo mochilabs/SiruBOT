@@ -45,7 +45,9 @@ const {
 		getState: vi.fn(),
 		toggle: vi.fn(),
 		reset: vi.fn(),
-		applyBuiltinEqPreset: vi.fn()
+		applyBuiltinEqPreset: vi.fn(),
+		applyUserEqPreset: vi.fn(),
+		listUserEqPresets: vi.fn()
 	},
 	enqueueTrack: vi.fn(),
 	skip: vi.fn(),
@@ -153,6 +155,17 @@ describe('music_filter ai tool (필터 서비스 위임 계약)', () => {
 		expect(result).toEqual({ status: 'ok', active_filters: [], eq_preset: 'bass' });
 	});
 
+	it('내 EQ 프리셋을 이름으로 찾아 적용하고, 없으면 저장된 이름을 알려준다', async () => {
+		const presetId = 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e';
+		filters.listUserEqPresets.mockResolvedValue([{ id: presetId, name: '내 베이스', bands: new Array(10).fill(1) }]);
+		filters.getState.mockReturnValue(stateWith([]));
+
+		await filterTool.execute({ user_eq_preset: '내 베이스' }, ctx);
+		expect(filters.applyUserEqPreset).toHaveBeenCalledWith(actor, presetId);
+
+		await expect(filterTool.execute({ user_eq_preset: '없는 이름' }, ctx)).rejects.toThrow('저장된 프리셋: 내 베이스');
+	});
+
 	it('reset은 효과와 이퀄라이저를 모두 비운다', async () => {
 		const result = JSON.parse(await filterTool.execute({ preset: 'reset' }, ctx));
 
@@ -162,7 +175,7 @@ describe('music_filter ai tool (필터 서비스 위임 계약)', () => {
 
 	it('알 수 없는 프리셋, 빈 호출, 서비스의 권한 거절을 그대로 알린다', async () => {
 		await expect(filterTool.execute({ preset: 'bassboost' }, ctx)).rejects.toThrow('알 수 없는 필터 프리셋이에요.');
-		await expect(filterTool.execute({}, ctx)).rejects.toThrow('preset이나 eq_preset');
+		await expect(filterTool.execute({}, ctx)).rejects.toThrow('필터나 EQ 프리셋을 지정해 주세요.');
 
 		filters.toggle.mockRejectedValue(new AppError('forbidden', 'DJ 역할을 가지고 있거나 혼자일 때만', { ephemeral: true }));
 		await expect(filterTool.execute({ preset: '8d' }, ctx)).rejects.toThrow('DJ 역할을 가지고 있거나');

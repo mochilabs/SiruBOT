@@ -1,7 +1,16 @@
+import type { UserEqPreset } from "@sirubot/utils/audioFilters";
 import type { PlayerWebControlAction, PlayerWebPlayOutcome } from "@sirubot/utils/playerWeb";
 
-import { forwardDataApiGet, forwardDataApiPost } from "./client";
-import type { PlayerVoiceContextData, PlayerWebApiResult, PlayerWebTrackSummary } from "./types";
+import { forwardDataApiDelete, forwardDataApiGet, forwardDataApiPost } from "./client";
+import type {
+  DataApiForwardFail,
+  PlayerFilterPresetDeleteResult,
+  PlayerFilterPresetSaveResult,
+  PlayerFilterPresetsResult,
+  PlayerVoiceContextData,
+  PlayerWebApiResult,
+  PlayerWebTrackSummary,
+} from "./types";
 
 async function requestPlayerWeb(
   path: string,
@@ -60,6 +69,9 @@ export interface PlayerControlParams {
   from?: number;
   to?: number;
   positionMs?: number;
+  toggles?: string[];
+  bands?: number[];
+  presetId?: string;
 }
 
 export function requestPlayerControl(
@@ -79,6 +91,9 @@ export function requestPlayerControl(
     ...(extra.from !== undefined ? { from: extra.from } : {}),
     ...(extra.to !== undefined ? { to: extra.to } : {}),
     ...(extra.positionMs !== undefined ? { positionMs: extra.positionMs } : {}),
+    ...(extra.toggles !== undefined ? { toggles: extra.toggles } : {}),
+    ...(extra.bands !== undefined ? { bands: extra.bands } : {}),
+    ...(extra.presetId !== undefined ? { presetId: extra.presetId } : {}),
   });
 }
 
@@ -110,4 +125,70 @@ export async function fetchPlayerVoiceContext(
     error: null,
     status: 200,
   };
+}
+
+function toFilterPresetFail(fail: DataApiForwardFail) {
+  return {
+    ok: false as const,
+    error: fail.message ?? null,
+    ...(fail.code ? { code: fail.code } : {}),
+    status: fail.status,
+  };
+}
+
+export async function fetchPlayerFilterPresets(
+  guildId: string,
+  userId: string,
+): Promise<PlayerFilterPresetsResult> {
+  const result = await forwardDataApiGet<{
+    ok: true;
+    filterPresets?: UserEqPreset[] | null;
+  }>(
+    `/v1/internal/player/${guildId}/filter-presets?userId=${encodeURIComponent(userId)}`,
+  );
+  if (!result.ok) return toFilterPresetFail(result);
+  return {
+    ok: true,
+    presets: result.data.filterPresets ?? [],
+    status: 200,
+  };
+}
+
+export async function savePlayerFilterPreset(
+  guildId: string,
+  userId: string,
+  input: { presetId?: string; name: string; bands: number[] },
+): Promise<PlayerFilterPresetSaveResult> {
+  const result = await forwardDataApiPost<{
+    ok: true;
+    filterPreset?: UserEqPreset | null;
+  }>("/v1/internal/player/filter-presets", {
+    guildId,
+    userId,
+    ...(input.presetId !== undefined ? { presetId: input.presetId } : {}),
+    name: input.name,
+    bands: input.bands,
+  });
+  if (!result.ok) return toFilterPresetFail(result);
+  if (!result.data.filterPreset) {
+    return { ok: false, error: null, status: 502 };
+  }
+  return {
+    ok: true,
+    preset: result.data.filterPreset,
+    status: 200,
+  };
+}
+
+export async function deletePlayerFilterPreset(
+  guildId: string,
+  userId: string,
+  presetId: string,
+): Promise<PlayerFilterPresetDeleteResult> {
+  const result = await forwardDataApiDelete<{ ok: true }>(
+    "/v1/internal/player/filter-presets",
+    { guildId, userId, presetId },
+  );
+  if (!result.ok) return toFilterPresetFail(result);
+  return { ok: true, status: 200 };
 }

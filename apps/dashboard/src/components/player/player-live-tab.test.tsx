@@ -141,4 +141,28 @@ describe("live player context and recovery", () => {
     await act(async () => { source.emit(snapshot()); });
     expect(element.querySelector<HTMLButtonElement>('button[aria-label="일시정지"]')?.disabled).toBe(false);
   });
+
+  it("syncs filter toggles and EQ bands from SSE state updates", async () => {
+    await render();
+    const source = Source.instances[0];
+    await act(async () => {
+      source.emit(
+        snapshot({
+          ...player,
+          filters: {
+            toggles: ["nightcore"],
+            eq: [4.5, 0, 0, 0, 0, 0, 0, 0, 0, -2],
+            eqPreset: { kind: "builtin", id: "bass", name: "베이스", modified: true },
+          },
+        }),
+      );
+    });
+    const nightcoreBtn = [...element.querySelectorAll("button")].find(
+      (button) => button.textContent?.trim() === "나이트코어",
+    );
+    expect(nightcoreBtn?.getAttribute("aria-pressed")).toBe("true");
+    expect(element.textContent).toContain("+4.5 dB");
+    expect(element.textContent).toContain("-2.0 dB");
+    expect(element.textContent).toContain("수정됨");
+  });
 });

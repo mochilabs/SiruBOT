@@ -4,15 +4,26 @@ import {
 	playerWebRpc,
 	type PlayerVoiceContext,
 	type PlayerWebControlRequest,
+	type PlayerWebFilterPresetDeleteRequest,
+	type PlayerWebFilterPresetListRequest,
+	type PlayerWebFilterPresetSaveRequest,
 	type PlayerWebKind,
 	type PlayerWebPlayOutcome,
 	type PlayerWebPlayRequest,
 	type PlayerWebSearchRequest,
 	type PlayerWebTrack,
-	type PlayerWebVoiceContextRequest
+	type PlayerWebVoiceContextRequest,
+	type UserEqPreset
 } from '@sirubot/utils';
 
-export type PlayerWebAnyRequest = PlayerWebSearchRequest | PlayerWebPlayRequest | PlayerWebControlRequest | PlayerWebVoiceContextRequest;
+export type PlayerWebAnyRequest =
+	| PlayerWebSearchRequest
+	| PlayerWebPlayRequest
+	| PlayerWebControlRequest
+	| PlayerWebVoiceContextRequest
+	| PlayerWebFilterPresetListRequest
+	| PlayerWebFilterPresetSaveRequest
+	| PlayerWebFilterPresetDeleteRequest;
 
 const logger = getLogger('playerWebHub');
 
@@ -20,13 +31,23 @@ const KIND_TIMEOUT_MS: Record<PlayerWebKind, number> = {
 	search: 10_000,
 	play: 12_000,
 	control: 6_000,
-	'voice-context': 4_000
+	'voice-context': 4_000,
+	'filter-preset-list': 4_000,
+	'filter-preset-save': 6_000,
+	'filter-preset-delete': 6_000
 };
 const PENDING_LIMIT = 200;
 
 export type PlayerWebFailureReason = 'redis_unavailable' | 'timeout' | 'bot_error';
 export type PlayerWebResult =
-	| { ok: true; tracks?: PlayerWebTrack[]; voice?: PlayerVoiceContext; play?: PlayerWebPlayOutcome }
+	| {
+			ok: true;
+			tracks?: PlayerWebTrack[];
+			voice?: PlayerVoiceContext;
+			play?: PlayerWebPlayOutcome;
+			filterPresets?: UserEqPreset[];
+			filterPreset?: UserEqPreset;
+	  }
 	| { ok: false; reason: PlayerWebFailureReason; message: string | null; code?: string };
 
 export interface PlayerWebPendingMeta {
@@ -47,7 +68,14 @@ export const hub = createRequestReplyHub<typeof playerWebRpc, PlayerWebPendingMe
 		if (response.error) {
 			return { ok: false, reason: 'bot_error', message: response.error, ...(response.code ? { code: response.code } : {}) };
 		}
-		return { ok: true, tracks: response.tracks, voice: response.voice, play: response.play };
+		return {
+			ok: true,
+			tracks: response.tracks,
+			voice: response.voice,
+			play: response.play,
+			filterPresets: response.filterPresets,
+			filterPreset: response.filterPreset
+		};
 	},
 	timeoutResult: () => ({ ok: false, reason: 'timeout', message: null }),
 	unavailableResult: () => ({ ok: false, reason: 'redis_unavailable', message: null })

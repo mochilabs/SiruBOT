@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 // Audio filter contract shared by the bot (applies it to Lavalink) and the dashboard (edits it).
 
 export const FILTER_TOGGLES = [
@@ -107,6 +109,17 @@ export type BuiltinEqPresetId = (typeof BUILTIN_EQ_PRESETS)[number]['id'];
 export function findBuiltinEqPreset(id: string): (typeof BUILTIN_EQ_PRESETS)[number] | undefined {
 	return BUILTIN_EQ_PRESETS.find((preset) => preset.id === id);
 }
+export const EQ_PRESET_NAME_MAX_LENGTH = 32;
+export const EQ_PRESET_MAX_PER_USER = 20;
+export const eqPresetBandsSchema = z.array(z.number().finite()).length(EQ_BAND_COUNT).transform(normalizeEq);
+export const eqPresetNameSchema = z.string().trim().min(1).max(EQ_PRESET_NAME_MAX_LENGTH);
+export const userEqPresetSchema = z.object({
+	id: z.string().uuid(),
+	name: eqPresetNameSchema,
+	bands: eqPresetBandsSchema
+});
+export type UserEqPreset = z.infer<typeof userEqPresetSchema>;
+export const userEqPresetListSchema = z.array(userEqPresetSchema).max(EQ_PRESET_MAX_PER_USER);
 
 export type EqPresetRef = {
 	kind: 'builtin' | 'user';

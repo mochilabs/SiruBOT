@@ -10,6 +10,7 @@ export const GUARD_MESSAGES = {
 	notInSameVoice: '봇과 같은 음성 채널에 있어야 사용할 수 있어요.',
 	djOnlyControl: '이 컨트롤은 DJ 역할이 있거나 채널에 혼자 있을 때만 사용할 수 있어요.',
 	djOnlyFilter: '필터 변경은 DJ 역할이 있거나 채널에 혼자 있을 때만 가능해요.',
+	presetOwnerOnly: '내 EQ 프리셋 메뉴는 이 필터 창을 연 사람만 쓸 수 있어요.',
 	noPlayer: '현재 재생 중인 플레이어가 없어요.'
 } as const;
 
