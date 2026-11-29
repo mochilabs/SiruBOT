@@ -88,8 +88,8 @@ describe('filter service', () => {
 		const loaded = await service.applyBuiltinEqPreset(actor, 'bass');
 		expect(loaded.eqPreset).toEqual({ kind: 'builtin', id: 'bass', name: '베이스', modified: false });
 
-		const edited = await service.setEq(actor, [7, 1.26, 0, 0, 0, 0, 0, 0, 0, -20]);
-		expect(edited.eq).toEqual([6, 1.5, 0, 0, 0, 0, 0, 0, 0, -12]);
+		const edited = await service.setEq(actor, [13, 1.26, 0, 0, 0, 0, 0, 0, 0, -20]);
+		expect(edited.eq).toEqual([12, 1.5, 0, 0, 0, 0, 0, 0, 0, -12]);
 		expect(edited.eqPreset?.modified).toBe(true);
 	});
 

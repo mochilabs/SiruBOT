@@ -25,7 +25,8 @@ describe('clampEqDb', () => {
 	it('snaps to 0.5 dB steps inside the range', () => {
 		expect(clampEqDb(2.26)).toBe(2.5);
 		expect(clampEqDb(-30)).toBe(-12);
-		expect(clampEqDb(9)).toBe(6);
+		expect(clampEqDb(9)).toBe(9);
+		expect(clampEqDb(20)).toBe(12);
 		expect(clampEqDb(Number.NaN)).toBe(0);
 	});
 });
@@ -35,10 +36,11 @@ describe('dB and Lavalink gain', () => {
 		expect(dbToLavalinkGain(0)).toBe(0);
 		expect(dbToLavalinkGain(6)).toBeCloseTo(0.25, 2);
 		expect(dbToLavalinkGain(-12)).toBeGreaterThan(-0.25);
+		expect(dbToLavalinkGain(12)).toBeLessThan(1);
 	});
 
 	it('round-trips', () => {
-		for (const db of [-12, -6, -1.5, 0, 3, 6]) expect(lavalinkGainToDb(dbToLavalinkGain(db))).toBeCloseTo(db, 6);
+		for (const db of [-12, -6, -1.5, 0, 3, 6, 12]) expect(lavalinkGainToDb(dbToLavalinkGain(db))).toBeCloseTo(db, 6);
 	});
 });
 

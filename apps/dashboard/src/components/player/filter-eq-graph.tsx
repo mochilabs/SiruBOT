@@ -13,7 +13,11 @@ import { cn } from "@/lib/utils";
 
 const BAND_COUNT = EQ_BAND_FREQUENCIES_HZ.length;
 const DB_SPAN = EQ_DB_MAX - EQ_DB_MIN;
-const GRID_DB = [6, 0, -6, -12].filter((db) => db >= EQ_DB_MIN && db <= EQ_DB_MAX);
+const GRID_STEP_DB = 6;
+const GRID_DB = Array.from(
+  { length: Math.floor(EQ_DB_MAX / GRID_STEP_DB) - Math.ceil(EQ_DB_MIN / GRID_STEP_DB) + 1 },
+  (_, i) => (Math.floor(EQ_DB_MAX / GRID_STEP_DB) - i) * GRID_STEP_DB,
+);
 const PAGE_STEP_DB = 3;
 const VIEW_W = 1000;
 const VIEW_H = 300;
@@ -40,6 +44,10 @@ function shortDb(db: number): string {
 const topPercent = (db: number) => ((EQ_DB_MAX - db) / DB_SPAN) * 100;
 const bandXPercent = (index: number) => ((index + 0.5) / BAND_COUNT) * 100;
 
+function fullBands(bands: readonly number[]): number[] {
+  return Array.from({ length: BAND_COUNT }, (_, i) => bands[i] ?? 0);
+}
+
 /** Catmull-Rom through the band points, flat out to both edges, as a cubic Bézier path. */
 function curvePath(bands: readonly number[]): string {
   const clampY = (y: number) => Math.min(VIEW_H, Math.max(0, y));
@@ -64,81 +72,148 @@ function curvePath(bands: readonly number[]): string {
   return `${d} L ${VIEW_W} ${last.y}`;
 }
 
+const ZERO_Y = (topPercent(0) / 100) * VIEW_H;
+
+function CurveLayers({ bands, strokeWidth = 2.5 }: { bands: readonly number[]; strokeWidth?: number }) {
+  const curve = curvePath(fullBands(bands));
+  return (
+    <>
+      <path d={`${curve} L ${VIEW_W} ${ZERO_Y} L 0 ${ZERO_Y} Z`} className="fill-primary-control/15" />
+      <path
+        d={curve}
+        fill="none"
+        className="stroke-primary-control"
+        strokeWidth={strokeWidth}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </>
+  );
+}
+
+export function EqCurvePreview({ bands, className }: { bands: readonly number[]; className?: string }) {
+  return (
+    <svg aria-hidden className={className} viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="none">
+      <line
+        x1={0}
+        x2={VIEW_W}
+        y1={ZERO_Y}
+        y2={ZERO_Y}
+        className="stroke-foreground/20"
+        vectorEffect="non-scaling-stroke"
+      />
+      <CurveLayers bands={bands} strokeWidth={2} />
+    </svg>
+  );
+}
+
 interface FilterEqGraphProps {
   bands: readonly number[];
   disabled?: boolean;
+  /** Taller plot for the mobile sheet. */
+  size?: "default" | "tall";
   onDragStart?: () => void;
-  onBandChange: (index: number, value: number) => void;
-  onBandCommit: (index: number, value: number) => void;
+  /** Every intermediate value while dragging; nothing should be sent from here. */
+  onDraftChange: (bands: number[]) => void;
+  /** The settled value after a drag, key press or double-click. */
+  onCommit: (bands: number[]) => void;
 }
 
 interface DragState {
-  index: number;
-  value: number;
-  /** Set when the drag started on a handle: the value then follows the pointer's movement instead of jumping to it. */
-  grab: { startY: number; startValue: number } | null;
+  bands: number[];
+  /**
+   * "grab": dragging one handle with a mouse, the value follows the pointer's movement.
+   * "paint": every band the pointer passes over takes the pointer's height, like drawing the curve.
+   */
+  mode: { kind: "grab"; index: number; startY: number; startValue: number } | { kind: "paint"; lastIndex: number; lastDb: number };
+  changed: boolean;
 }
 
 export function FilterEqGraph({
   bands,
   disabled = false,
+  size = "default",
   onDragStart,
-  onBandChange,
-  onBandCommit,
+  onDraftChange,
+  onCommit,
 }: FilterEqGraphProps) {
   const plotRef = useRef<HTMLDivElement>(null);
   const handleRefs = useRef<(HTMLDivElement | null)[]>([]);
   const dragRef = useRef<DragState | null>(null);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  const valueAt = (index: number) => bands[index] ?? 0;
-  const curve = curvePath(Array.from({ length: BAND_COUNT }, (_, i) => valueAt(i)));
-  const zeroY = (topPercent(0) / 100) * VIEW_H;
+  const values = fullBands(bands);
+  // Key repeats can arrive before the parent re-renders with the last commit; build on what was committed, not on stale props.
+  const latestRef = useRef(values);
+  latestRef.current = values;
 
-  function dbFromPointer(clientY: number, drag: DragState): number {
+  function pointerPosition(event: PointerEvent<HTMLDivElement>) {
     const rect = plotRef.current?.getBoundingClientRect();
-    if (!rect || rect.height === 0) return drag.value;
-    if (drag.grab) {
-      return clampEqDb(drag.grab.startValue - ((clientY - drag.grab.startY) / rect.height) * DB_SPAN);
+    if (!rect || rect.width === 0 || rect.height === 0) return null;
+    const index = Math.min(
+      BAND_COUNT - 1,
+      Math.max(0, Math.floor(((event.clientX - rect.left) / rect.width) * BAND_COUNT)),
+    );
+    const db = clampEqDb(EQ_DB_MAX - ((event.clientY - rect.top) / rect.height) * DB_SPAN);
+    return { rect, index, db };
+  }
+
+  function applyPointer(drag: DragState, event: PointerEvent<HTMLDivElement>) {
+    const pos = pointerPosition(event);
+    if (!pos) return;
+    const next = [...drag.bands];
+
+    if (drag.mode.kind === "grab") {
+      const { index, startY, startValue } = drag.mode;
+      next[index] = clampEqDb(startValue - ((event.clientY - startY) / pos.rect.height) * DB_SPAN);
+      setActiveIndex(index);
+    } else {
+      // Fill every band between the previous and current pointer column, so a fast swipe leaves no gaps.
+      const { lastIndex, lastDb } = drag.mode;
+      const span = pos.index - lastIndex;
+      const steps = Math.abs(span);
+      for (let s = 0; s <= steps; s++) {
+        const index = lastIndex + Math.sign(span) * s;
+        next[index] = steps === 0 ? pos.db : clampEqDb(lastDb + ((pos.db - lastDb) * s) / steps);
+      }
+      drag.mode = { kind: "paint", lastIndex: pos.index, lastDb: pos.db };
+      setActiveIndex(pos.index);
     }
-    return clampEqDb(EQ_DB_MAX - ((clientY - rect.top) / rect.height) * DB_SPAN);
+
+    if (next.every((db, i) => db === drag.bands[i])) return;
+    drag.bands = next;
+    drag.changed = true;
+    onDraftChange(next);
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     if (disabled || event.button !== 0) return;
-    const rect = plotRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0) return;
+    const pos = pointerPosition(event);
+    if (!pos) return;
     const handle = (event.target as HTMLElement).closest<HTMLElement>("[data-band-index]");
-    const index = handle
-      ? Number(handle.dataset.bandIndex)
-      : Math.min(BAND_COUNT - 1, Math.max(0, Math.floor(((event.clientX - rect.left) / rect.width) * BAND_COUNT)));
+    const grabIndex = handle && event.pointerType !== "touch" ? Number(handle.dataset.bandIndex) : null;
 
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    handleRefs.current[index]?.focus({ preventScroll: true });
+    handleRefs.current[grabIndex ?? pos.index]?.focus({ preventScroll: true });
     onDragStart?.();
 
     const drag: DragState = {
-      index,
-      value: valueAt(index),
-      grab: handle ? { startY: event.clientY, startValue: valueAt(index) } : null,
+      bands: values,
+      mode:
+        grabIndex !== null
+          ? { kind: "grab", index: grabIndex, startY: event.clientY, startValue: values[grabIndex]! }
+          : { kind: "paint", lastIndex: pos.index, lastDb: pos.db },
+      changed: false,
     };
     dragRef.current = drag;
-    setActiveIndex(index);
-    const next = dbFromPointer(event.clientY, drag);
-    if (next !== drag.value) {
-      drag.value = next;
-      onBandChange(index, next);
-    }
+    applyPointer(drag, event);
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
-    if (!drag) return;
-    const next = dbFromPointer(event.clientY, drag);
-    if (next === drag.value) return;
-    drag.value = next;
-    onBandChange(drag.index, next);
+    if (drag) applyPointer(drag, event);
   }
 
   function endDrag() {
@@ -146,43 +221,35 @@ export function FilterEqGraph({
     if (!drag) return;
     dragRef.current = null;
     setActiveIndex(null);
-    onBandCommit(drag.index, drag.value);
+    if (drag.changed) onCommit(drag.bands);
+  }
+
+  function commitBand(index: number, db: number) {
+    const base = latestRef.current;
+    const next = [...base];
+    next[index] = clampEqDb(db);
+    if (next[index] === base[index]) return;
+    latestRef.current = next;
+    onCommit(next);
   }
 
   function handleKeyDown(index: number, event: KeyboardEvent<HTMLDivElement>) {
     if (disabled) return;
-    const current = valueAt(index);
-    let next: number;
-    switch (event.key) {
-      case "ArrowUp":
-      case "ArrowRight":
-        next = current + EQ_DB_STEP;
-        break;
-      case "ArrowDown":
-      case "ArrowLeft":
-        next = current - EQ_DB_STEP;
-        break;
-      case "PageUp":
-        next = current + PAGE_STEP_DB;
-        break;
-      case "PageDown":
-        next = current - PAGE_STEP_DB;
-        break;
-      case "Home":
-        next = EQ_DB_MIN;
-        break;
-      case "End":
-        next = EQ_DB_MAX;
-        break;
-      case "0":
-        next = 0;
-        break;
-      default:
-        return;
-    }
+    const current = latestRef.current[index]!;
+    const target: Record<string, number> = {
+      ArrowUp: current + EQ_DB_STEP,
+      ArrowRight: current + EQ_DB_STEP,
+      ArrowDown: current - EQ_DB_STEP,
+      ArrowLeft: current - EQ_DB_STEP,
+      PageUp: current + PAGE_STEP_DB,
+      PageDown: current - PAGE_STEP_DB,
+      Home: EQ_DB_MIN,
+      End: EQ_DB_MAX,
+      "0": 0,
+    };
+    if (!(event.key in target)) return;
     event.preventDefault();
-    next = clampEqDb(next);
-    if (next !== current) onBandCommit(index, next);
+    commitBand(index, target[event.key]!);
   }
 
   return (
@@ -207,7 +274,8 @@ export function FilterEqGraph({
 
         <div
           className={cn(
-            "relative h-44 min-w-0 flex-1 touch-none select-none rounded-control bg-surface-1 py-3 shadow-control-boundary sm:h-52",
+            "relative min-w-0 flex-1 touch-none select-none rounded-control bg-surface-1 py-3 shadow-control-boundary",
+            size === "tall" ? "h-64" : "h-44 sm:h-52",
             disabled ? "cursor-not-allowed" : "cursor-crosshair",
           )}
           onPointerDown={handlePointerDown}
@@ -252,23 +320,11 @@ export function FilterEqGraph({
                   />
                 );
               })}
-              <path
-                d={`${curve} L ${VIEW_W} ${zeroY} L 0 ${zeroY} Z`}
-                className="fill-primary-control/15"
-              />
-              <path
-                d={curve}
-                fill="none"
-                className="stroke-primary-control"
-                strokeWidth={2.5}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
+              <CurveLayers bands={values} />
             </svg>
 
             {EQ_BAND_FREQUENCIES_HZ.map((hz, index) => {
-              const value = valueAt(index);
+              const value = values[index]!;
               const active = activeIndex === index;
               return (
                 <div
@@ -288,7 +344,7 @@ export function FilterEqGraph({
                   data-band-index={index}
                   onKeyDown={(event) => handleKeyDown(index, event)}
                   onDoubleClick={() => {
-                    if (!disabled && value !== 0) onBandCommit(index, 0);
+                    if (!disabled) commitBand(index, 0);
                   }}
                   className="group absolute flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full outline-none"
                   style={{ left: `${bandXPercent(index)}%`, top: `${topPercent(value)}%` }}
@@ -324,7 +380,7 @@ export function FilterEqGraph({
           style={{ gridTemplateColumns: `repeat(${BAND_COUNT}, minmax(0, 1fr))` }}
         >
           {EQ_BAND_FREQUENCIES_HZ.map((hz, index) => {
-            const value = valueAt(index);
+            const value = values[index]!;
             return (
               <div key={hz} className="flex min-w-0 flex-col items-center gap-0.5">
                 <span className="text-2xs font-medium text-muted-foreground">{shortHz(hz)}</span>

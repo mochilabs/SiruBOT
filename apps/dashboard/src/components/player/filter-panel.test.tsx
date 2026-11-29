@@ -142,7 +142,7 @@ afterEach(async () => {
 });
 
 describe("FilterPanel", () => {
-  it("renders 10 EQ sliders with -12~+6 dB range and formatted labels", async () => {
+  it("renders 10 EQ sliders with a ±12 dB range and formatted labels", async () => {
     await renderPanel(
       makeState({
         toggles: [],
@@ -249,6 +249,45 @@ describe("FilterPanel", () => {
           action: "filter-eq",
           bands: [5.5, 6, 4.5, 2.5, 0, 0, 0, 0, 0, 0],
         }),
+      }),
+    );
+  });
+
+  it("paints every band a swipe passes over and sends once after release", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    await renderPanel(makeState({ toggles: [], eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eqPreset: null }));
+
+    const plot = host.querySelector<HTMLElement>('[data-band-index="0"]')!.parentElement!;
+    const surface = plot.parentElement!;
+    vi.spyOn(plot, "getBoundingClientRect").mockReturnValue(
+      { left: 0, top: 0, width: 1000, height: 180, right: 1000, bottom: 180, x: 0, y: 0, toJSON() {} } as DOMRect,
+    );
+    surface.setPointerCapture = () => {};
+    const pointer = (type: string, x: number, y: number) =>
+      surface.dispatchEvent(
+        new PointerEvent(type, { clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: "touch", bubbles: true }),
+      );
+
+    vi.useFakeTimers();
+    await act(async () => {
+      pointer("pointerdown", 50, 0);
+      pointer("pointermove", 450, 0);
+    });
+    const sliders = host.querySelectorAll<HTMLElement>('[role="slider"]');
+    expect([...sliders].slice(0, 6).map((s) => s.getAttribute("aria-valuenow"))).toEqual(["12", "12", "12", "12", "12", "0"]);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      pointer("pointerup", 450, 0);
+      await vi.advanceTimersByTimeAsync(600);
+    });
+    vi.useRealTimers();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/servers/guild-1/player/command",
+      expect.objectContaining({
+        body: JSON.stringify({ action: "filter-eq", bands: [12, 12, 12, 12, 12, 0, 0, 0, 0, 0] }),
       }),
     );
   });
