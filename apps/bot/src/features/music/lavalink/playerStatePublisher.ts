@@ -1,4 +1,4 @@
-import type { PlayerStatePayload, QueuedTrackSummary } from '@sirubot/utils';
+import { PLAYER_STATE_QUEUE_MAX, type PlayerStatePayload, type QueuedTrackSummary } from '@sirubot/utils';
 import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { getConfig } from '../../../lib/config.ts';
 import type { Track } from 'lavalink-client';
@@ -56,7 +56,7 @@ export function buildPlayerStatePayload(deps: LavalinkDeps, player: CustomPlayer
 		artworkUrl: current?.info.artworkUrl ?? null,
 		trackUri: current?.info.uri ?? null,
 		isStream,
-		queue: queued.slice(0, 5).map((track) => {
+		queue: queued.slice(0, PLAYER_STATE_QUEUE_MAX).map((track) => {
 			return summarizeTrack(
 				track as CustomPlayer['queue']['current'],
 				resolveRequesterName(deps, player, requesterIdOf(track as Track), requesterUsernameOf(track as Track))

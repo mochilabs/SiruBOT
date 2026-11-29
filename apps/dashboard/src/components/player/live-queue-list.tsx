@@ -148,7 +148,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
           {state.queue.map((track, index) => (
             <li
               key={rowKeys[index]}
-              className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-row bg-surface-2 p-2.5 ${animateEntry.current ? "animate-page-in opacity-0" : ""}`}
+              className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-row bg-surface-2 p-2.5 [contain-intrinsic-size:auto_4rem] [content-visibility:auto] ${animateEntry.current ? "animate-page-in opacity-0" : ""}`}
               style={
                 animateEntry.current
                   ? { animationDelay: `${Math.min(index, 9) * 40}ms`, animationFillMode: "forwards" }
