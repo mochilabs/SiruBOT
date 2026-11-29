@@ -86,7 +86,7 @@ export function RolePanelButtonList({
   };
 
   return (
-    <div className="space-y-3 rounded-menu bg-surface-2 p-3">
+    <div className="space-y-3">
       {buttons.length === 0 ? (
         <p className="py-2 text-center text-xs text-muted-foreground">
           아직 추가된 역할이 없어요. 아래 역할 추가 버튼을 눌러 시작해 보세요.
@@ -100,7 +100,7 @@ export function RolePanelButtonList({
                 rowRefs.current[index] = node;
               }}
               className={cn(
-                "flex flex-wrap items-center gap-2 rounded-control bg-surface-1 p-2 sm:flex-nowrap",
+                "flex flex-wrap items-center gap-2 rounded-control bg-surface-2 p-2 sm:flex-nowrap",
                 dragIndex === index && "opacity-50",
                 overIndex === index &&
                   dragIndex !== null &&

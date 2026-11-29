@@ -194,11 +194,11 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
           }
         />
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-border-subtle">
           {commands.map((command) => (
             <li
               key={command.id}
-              className="flex items-center justify-between gap-3 rounded-menu bg-surface-2 px-4 py-3"
+              className="flex items-center justify-between gap-3 py-3"
             >
               <div className="flex min-w-0 flex-col gap-1">
                 <div className="flex min-w-0 items-center gap-2">
