@@ -6,6 +6,7 @@ import { Check, Heart, ListMusic, Pause, Play, Repeat, Repeat1, RepeatOff, SkipB
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
 import type { PlayerFavoriteState } from "@/app/api/servers/[id]/player/favorite/route";
+import { Portal } from "@/components/overlay/portal";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -38,6 +39,18 @@ export function NowPlaying({
   guildId,
 }: NowPlayingProps) {
   const toast = useToast();
+  const sectionRef = useRef<HTMLElement>(null);
+  const [scrolledPast, setScrolledPast] = useState(false);
+
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const artworkColor = useArtworkColor(state.artworkUrl ?? null);
   const unavailable = state.stale || (mode === "stream" && !connected);
   const positionMs = unavailable ? state.positionMs : interpolatedPositionMs(state, receivedAt);
@@ -261,7 +274,8 @@ export function NowPlaying({
   const favoriteLabel = isFavorite ? "즐겨찾기에서 빼기" : "즐겨찾기에 추가";
 
   return (
-    <section className="relative isolate flex flex-col gap-4 overflow-hidden rounded-row bg-surface-2 lg:sticky lg:top-24 lg:z-10 p-4 sm:gap-5 sm:p-5">
+    <>
+    <section ref={sectionRef} className="relative isolate flex flex-col gap-4 overflow-hidden rounded-row bg-surface-2 p-4 sm:gap-5 sm:p-5">
       {/* 앨범 색을 아주 옅게만 비춰요 — 배경 톤은 그대로 두고 이 카드 안에서만 보여요 */}
       <div
         aria-hidden
@@ -511,5 +525,62 @@ export function NowPlaying({
         </p>
       )}
     </section>
+    {scrolledPast && hasCurrentTrack && (
+      <Portal>
+        <div
+          role="region"
+          aria-label="미니 플레이어"
+          className="fixed bottom-[calc(var(--tabbar-h)+0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-(--z-float) mx-auto flex max-w-xl animate-in items-center gap-3 overflow-hidden rounded-card bg-surface-3 py-2 pl-2 pr-1 text-foreground shadow-lg fade-in-0 slide-in-from-bottom-2 duration-fast"
+        >
+          <button
+            type="button"
+            onClick={() => sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="플레이어로 이동"
+          >
+            {state.artworkUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={state.artworkUrl} alt="" className="h-10 w-10 shrink-0 rounded-control object-cover" />
+            ) : (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground">
+                <ListMusic size={16} />
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold">{state.trackTitle}</span>
+              <span className="block truncate text-xs text-muted-foreground">{state.trackAuthor ?? "아티스트 정보 없음"}</span>
+            </span>
+          </button>
+          <Button
+            variant="primary"
+            size="icon"
+            icon={displayedPaused ? <Play size={16} /> : <Pause size={16} />}
+            onClick={handleTogglePause}
+            loading={pendingAction === "pause" || pendingAction === "resume"}
+            disabled={commandsOff || busy(["pause", "resume"])}
+            aria-label={displayedPaused ? "재생" : "일시정지"}
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-foreground"
+            icon={<SkipForward size={16} />}
+            onClick={handleSkip}
+            loading={pendingAction === "skip"}
+            disabled={commandsOff || busy(["skip"])}
+            aria-label="다음 곡"
+          />
+          {!state.isStream && state.durationMs > 0 && (
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-surface-1">
+              <span
+                className="block h-full bg-primary-control"
+                style={{ width: `${Math.min(100, (positionMs / state.durationMs) * 100)}%` }}
+              />
+            </span>
+          )}
+        </div>
+      </Portal>
+    )}
+    </>
   );
 }
