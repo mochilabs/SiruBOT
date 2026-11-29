@@ -115,7 +115,6 @@ interface BotSettingSpec {
 	key: string;
 	label: string;
 	property: Record<string, unknown>;
-	/** Validates and resolves the raw value without writing; returns null to skip the field. */
 	plan(raw: unknown, guild: Guild, guildId: string): SettingApply | null;
 }
 

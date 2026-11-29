@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	CUSTOM_COMMAND_MAX_ARGS,
 	CUSTOM_COMMAND_MAX_TOTAL_DELAY_SECONDS,
+	customCommandGrantedRoleIds,
 	customCommandPatchSchema,
 	customCommandPayloadSchema,
 	customCommandSpecSchema,
@@ -290,5 +291,18 @@ describe('prefix', () => {
 		expect(normalizeCustomCommandPrefix('')).toBe('!');
 		expect(normalizeCustomCommandPrefix(null)).toBe('!');
 		expect(normalizeCustomCommandPrefix('공백 접두사')).toBe('!');
+	});
+});
+
+describe('customCommandGrantedRoleIds', () => {
+	it('collects add_role targets, including nested if branches, and skips remove_role', () => {
+		const spec = {
+			steps: [
+				{ type: 'add_role', roleId: '1' },
+				{ type: 'remove_role', roleId: '2' },
+				{ type: 'if', then: [{ type: 'add_role', roleId: '3' }], else: [{ type: 'add_role', roleId: '1' }] }
+			]
+		};
+		expect(customCommandGrantedRoleIds(spec)).toEqual(['1', '3']);
 	});
 });

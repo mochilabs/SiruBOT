@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  customCommandGrantedRoleIds,
   customCommandPatchSchema,
-  customCommandRoleIds,
   normalizeCustomCommandName,
   validateCustomCommandName,
 } from "@sirubot/utils/customCommand";
@@ -67,7 +67,7 @@ export const PATCH = createGuildApiHandler({
       if (body.data.spec !== undefined) {
         const rejectedRoles = await rejectUnassignableRoles(
           guildId,
-          customCommandRoleIds(body.data.spec),
+          customCommandGrantedRoleIds(body.data.spec),
         );
         if (rejectedRoles) return rejectedRoles;
         data.spec = body.data.spec as object;

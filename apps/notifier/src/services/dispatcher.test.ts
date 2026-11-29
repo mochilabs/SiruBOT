@@ -96,6 +96,19 @@ describe('SocialDispatcher.dispatch', () => {
 		expect(fetchFn).not.toHaveBeenCalled();
 	});
 
+	it('leaves no dedup row when the subscription lookup fails, so the next poll retries', async () => {
+		const redis = new FakeRedis() as unknown as NotifierRedis;
+		const db = makeDb({
+			findMany: async () => {
+				throw new Error('connection reset');
+			}
+		});
+		const fetchFn = vi.fn();
+		await makeDispatcher(db, redis, fetchFn).dispatch(EVENT);
+		expect(db.socialEventLog.create).not.toHaveBeenCalled();
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
 	it('delivers to every matching active subscription and resets the failure counter', async () => {
 		const redis = new FakeRedis() as unknown as NotifierRedis;
 		const db = makeDb({

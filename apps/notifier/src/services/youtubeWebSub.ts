@@ -87,8 +87,11 @@ function youTubePageUrl(raw: string): string {
 	} catch {
 		throw new Error('유튜브 채널 주소가 올바르지 않아요.');
 	}
-	if (!YOUTUBE_HOSTS.has(url.hostname.toLowerCase())) throw new Error('youtube.com 채널 주소만 쓸 수 있어요.');
-	return `https://www.youtube.com${url.pathname}`;
+	const host = url.hostname.toLowerCase();
+	// Rebuilt on www.youtube.com so a caller-supplied host never reaches the fetch; the query keeps `watch?v=` links working.
+	if (host === 'youtu.be') return `https://www.youtube.com/watch?v=${encodeURIComponent(url.pathname.slice(1))}`;
+	if (!YOUTUBE_HOSTS.has(host)) throw new Error('유튜브 주소만 쓸 수 있어요.');
+	return `https://www.youtube.com${url.pathname}${url.search}`;
 }
 
 export async function resolveYouTubeChannel(input: string, fetchFn: YouTubeFetchFn = safeFetch): Promise<ResolvedYouTubeChannel> {
