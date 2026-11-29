@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { PLAYER_STATE_QUEUE_MAX } from '@sirubot/utils';
 import { setConfigForTesting } from '../../../lib/config.ts';
 import { makeTestConfig } from '../../../lib/config.testing.ts';
 import { buildPlayerStatePayload, publishPlayerState, publishPlayerEnded, clearPlayerStateTracker } from './playerStatePublisher.ts';
@@ -193,6 +194,25 @@ describe('buildPlayerStatePayload', () => {
 		expect(payload.queueLength).toBe(1);
 		expect(payload.queue).toHaveLength(1);
 		expect(payload.queue[0]!.title).toBe('대기 곡');
+	});
+
+	it('sends the whole queue up to PLAYER_STATE_QUEUE_MAX and counts the rest', () => {
+		const queued = (n: number) =>
+			Array.from({ length: n }, (_, i) => ({
+				info: { title: `곡 ${i}`, author: 'a', duration: 1_000, artworkUrl: null, isStream: false },
+				requester: { id: 'u1' }
+			}));
+
+		const small = buildPlayerStatePayload(container as never, player({ queue: { current: null, tracks: queued(18) } }) as never);
+		expect(small.queue).toHaveLength(18);
+		expect(small.queue[17]!.title).toBe('곡 17');
+
+		const large = buildPlayerStatePayload(
+			container as never,
+			player({ queue: { current: null, tracks: queued(PLAYER_STATE_QUEUE_MAX + 5) } }) as never
+		);
+		expect(large.queue).toHaveLength(PLAYER_STATE_QUEUE_MAX);
+		expect(large.queueLength).toBe(PLAYER_STATE_QUEUE_MAX + 5);
 	});
 });
 

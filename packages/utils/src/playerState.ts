@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { redisIdSchema } from './redisChannels.js';
 
+export const PLAYER_STATE_QUEUE_MAX = 1000;
+
 export const queuedTrackSummarySchema = z.object({
 	title: z.string(),
 	author: z.string(),
@@ -22,7 +24,7 @@ export const playerStateSchema = z.object({
 	artworkUrl: z.string().nullable(),
 	trackUri: z.string().nullable().optional(),
 	isStream: z.boolean(),
-	queue: z.array(queuedTrackSummarySchema).max(1000),
+	queue: z.array(queuedTrackSummarySchema).max(PLAYER_STATE_QUEUE_MAX),
 	queueLength: z.number(),
 	repeatMode: z.enum(['off', 'track', 'queue']),
 	volume: z.number(),

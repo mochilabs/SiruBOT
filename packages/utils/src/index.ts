@@ -53,7 +53,13 @@ export {
 	userEqPresetSchema,
 	type UserEqPreset
 } from './audioFilters.js';
-export { type PlayerStatePayload, type PlayerStateResponse, playerStateSchema, type QueuedTrackSummary } from './playerState.js';
+export {
+	PLAYER_STATE_QUEUE_MAX,
+	type PlayerStatePayload,
+	type PlayerStateResponse,
+	playerStateSchema,
+	type QueuedTrackSummary
+} from './playerState.js';
 export { parseLavalinkHosts } from './lavalinkHosts.js';
 export { isYouTubeSource, resolveYouTubeVideoId } from './lavalinkTrack.js';
 export { SPONSORBLOCK_SKIP_CATEGORIES, type SponsorBlockSkipCategory, type SponsorBlockSkipSegment } from './sponsorblock.js';
