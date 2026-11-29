@@ -11,14 +11,23 @@ import {
   normalizeEq,
   normalizeToggles,
 } from "@sirubot/utils/audioFilters";
-import { ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
-import { FilterEqGraph } from "./filter-eq-graph";
+import { EqCurvePreview, FilterEqGraph } from "./filter-eq-graph";
 import { FilterPresetManager } from "./filter-preset-manager";
 import {
   CONTROL_BLOCKED_HINT,
@@ -76,6 +85,7 @@ export function FilterPanel({
   const controlBlocked = voiceData?.voice ? !voiceData.voice.canControl : false;
   const [commandPending, setCommandPending] = useState(false);
   const [open, setOpen] = useState(true);
+  const [eqSheetOpen, setEqSheetOpen] = useState(false);
   const bodyId = useId();
 
   useEffect(() => {
@@ -176,27 +186,19 @@ export function FilterPanel({
     isDraggingRef.current = true;
   }, [controlsDisabled]);
 
-  const handleBandChange = useCallback(
-    (index: number, value: number) => {
+  const handleDraftChange = useCallback(
+    (bands: number[]) => {
       if (controlsDisabled) return;
-      const base = draftEqRef.current ?? serverEq;
-      const next = Array.from({ length: EQ_BAND_COUNT }, (_, i) =>
-        i === index ? value : (base[i] ?? 0),
-      );
-      updateDraftEq(next);
+      updateDraftEq(normalizeEq(bands));
     },
-    [controlsDisabled, serverEq, updateDraftEq],
+    [controlsDisabled, updateDraftEq],
   );
 
-  const handleBandCommit = useCallback(
-    (index: number, value: number) => {
+  const handleEqCommit = useCallback(
+    (bands: number[]) => {
       isDraggingRef.current = false;
       if (controlsDisabled) return;
-      const base = draftEqRef.current ?? serverEq;
-      const next = Array.from({ length: EQ_BAND_COUNT }, (_, i) =>
-        i === index ? value : (base[i] ?? 0),
-      );
-      updateDraftEq(next);
+      updateDraftEq(normalizeEq(bands));
       if (eqDebounceTimerRef.current) clearTimeout(eqDebounceTimerRef.current);
       eqDebounceTimerRef.current = setTimeout(() => {
         eqDebounceTimerRef.current = null;
@@ -204,7 +206,7 @@ export function FilterPanel({
         if (pending) void sendEq(pending);
       }, EQ_SEND_DEBOUNCE_MS);
     },
-    [controlsDisabled, sendEq, serverEq, updateDraftEq],
+    [controlsDisabled, sendEq, updateDraftEq],
   );
 
   const handleToggle = async (toggleName: FilterToggle) => {
@@ -380,13 +382,70 @@ export function FilterPanel({
         onApplyUser={handleApplyUser}
       />
 
-      <FilterEqGraph
-        bands={displayedEq}
-        disabled={controlsDisabled}
-        onDragStart={handleDragStart}
-        onBandChange={handleBandChange}
-        onBandCommit={handleBandCommit}
-      />
+      <div className="hidden sm:block">
+        <FilterEqGraph
+          bands={displayedEq}
+          disabled={controlsDisabled}
+          onDragStart={handleDragStart}
+          onDraftChange={handleDraftChange}
+          onCommit={handleEqCommit}
+        />
+      </div>
+
+      <Sheet open={eqSheetOpen} onOpenChange={setEqSheetOpen}>
+        <SheetTrigger
+          render={
+            <button
+              type="button"
+              className="flex min-h-14 w-full items-center gap-3 rounded-control bg-surface-1 px-3 py-2 text-left shadow-control-boundary transition-colors duration-fast hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+            >
+              <EqCurvePreview bands={displayedEq} className="h-9 w-24 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">이퀄라이저</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {isFlatEq(displayedEq) ? "평탄" : (serverFilters.eqPreset?.name ?? "직접 조정")} · 눌러서 조정
+                </span>
+              </span>
+              <ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+            </button>
+          }
+        />
+        <SheetContent
+          side="bottom"
+          className="max-h-[90dvh] overflow-y-auto rounded-t-dialog pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+        >
+          <SheetHeader className="px-4 pt-5 pb-0">
+            <SheetTitle>이퀄라이저</SheetTitle>
+            <SheetDescription>그래프 위를 손가락으로 쓸면 그린 모양대로 바뀌어요.</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-4 px-4">
+            {controlBlocked && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {CONTROL_BLOCKED_HINT}
+              </p>
+            )}
+            <FilterEqGraph
+              bands={displayedEq}
+              disabled={controlsDisabled}
+              size="tall"
+              onDragStart={handleDragStart}
+              onDraftChange={handleDraftChange}
+              onCommit={handleEqCommit}
+            />
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                className="flex-1"
+                disabled={controlsDisabled || isFlatEq(displayedEq)}
+                onClick={() => handleEqCommit(Array.from({ length: EQ_BAND_COUNT }, () => 0))}
+              >
+                평탄하게
+              </Button>
+              <SheetClose render={<Button variant="primary" className="flex-1" />}>완료</SheetClose>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
       </div>
     </section>
   );
