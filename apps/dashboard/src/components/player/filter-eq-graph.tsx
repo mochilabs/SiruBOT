@@ -13,7 +13,11 @@ import { cn } from "@/lib/utils";
 
 const BAND_COUNT = EQ_BAND_FREQUENCIES_HZ.length;
 const DB_SPAN = EQ_DB_MAX - EQ_DB_MIN;
-const GRID_DB = [6, 0, -6, -12].filter((db) => db >= EQ_DB_MIN && db <= EQ_DB_MAX);
+const GRID_STEP_DB = 6;
+const GRID_DB = Array.from(
+  { length: Math.floor(EQ_DB_MAX / GRID_STEP_DB) - Math.ceil(EQ_DB_MIN / GRID_STEP_DB) + 1 },
+  (_, i) => (Math.floor(EQ_DB_MAX / GRID_STEP_DB) - i) * GRID_STEP_DB,
+);
 const PAGE_STEP_DB = 3;
 const VIEW_W = 1000;
 const VIEW_H = 300;
@@ -140,6 +144,9 @@ export function FilterEqGraph({
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   const values = fullBands(bands);
+  // Key repeats can arrive before the parent re-renders with the last commit; build on what was committed, not on stale props.
+  const latestRef = useRef(values);
+  latestRef.current = values;
 
   function pointerPosition(event: PointerEvent<HTMLDivElement>) {
     const rect = plotRef.current?.getBoundingClientRect();
@@ -218,14 +225,17 @@ export function FilterEqGraph({
   }
 
   function commitBand(index: number, db: number) {
-    const next = [...values];
+    const base = latestRef.current;
+    const next = [...base];
     next[index] = clampEqDb(db);
-    if (next[index] !== values[index]) onCommit(next);
+    if (next[index] === base[index]) return;
+    latestRef.current = next;
+    onCommit(next);
   }
 
   function handleKeyDown(index: number, event: KeyboardEvent<HTMLDivElement>) {
     if (disabled) return;
-    const current = values[index]!;
+    const current = latestRef.current[index]!;
     const target: Record<string, number> = {
       ArrowUp: current + EQ_DB_STEP,
       ArrowRight: current + EQ_DB_STEP,

@@ -30,7 +30,7 @@ export function normalizeToggles(toggles: readonly string[]): FilterToggle[] {
 export const EQ_BAND_FREQUENCIES_HZ = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
 export const EQ_BAND_COUNT = EQ_BAND_FREQUENCIES_HZ.length;
 export const EQ_DB_MIN = -12;
-export const EQ_DB_MAX = 6;
+export const EQ_DB_MAX = 12;
 export const EQ_DB_STEP = 0.5;
 
 export const LAVALINK_EQ_FREQUENCIES_HZ = [25, 40, 63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000, 16000] as const;

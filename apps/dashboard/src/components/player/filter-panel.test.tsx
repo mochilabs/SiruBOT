@@ -142,7 +142,7 @@ afterEach(async () => {
 });
 
 describe("FilterPanel", () => {
-  it("renders 10 EQ sliders with -12~+6 dB range and formatted labels", async () => {
+  it("renders 10 EQ sliders with a ±12 dB range and formatted labels", async () => {
     await renderPanel(
       makeState({
         toggles: [],
@@ -275,7 +275,7 @@ describe("FilterPanel", () => {
       pointer("pointermove", 450, 0);
     });
     const sliders = host.querySelectorAll<HTMLElement>('[role="slider"]');
-    expect([...sliders].slice(0, 6).map((s) => s.getAttribute("aria-valuenow"))).toEqual(["6", "6", "6", "6", "6", "0"]);
+    expect([...sliders].slice(0, 6).map((s) => s.getAttribute("aria-valuenow"))).toEqual(["12", "12", "12", "12", "12", "0"]);
     expect(fetchMock).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -287,7 +287,7 @@ describe("FilterPanel", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/servers/guild-1/player/command",
       expect.objectContaining({
-        body: JSON.stringify({ action: "filter-eq", bands: [6, 6, 6, 6, 6, 0, 0, 0, 0, 0] }),
+        body: JSON.stringify({ action: "filter-eq", bands: [12, 12, 12, 12, 12, 0, 0, 0, 0, 0] }),
       }),
     );
   });
