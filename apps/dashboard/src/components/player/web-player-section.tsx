@@ -283,8 +283,8 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 		<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
 			<PlayerLiveTab guildId={guildId} compact />
 
-			<div className="min-w-0 space-y-6 lg:sticky lg:top-24 lg:z-10 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:scrollbar-none">
-			<Card padding="lg" className="min-w-0 gap-4 max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:gap-5 sm:p-6">
+			<div className="min-w-0 max-lg:contents lg:space-y-6 lg:sticky lg:top-24 lg:z-10 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:scrollbar-none">
+			<Card padding="lg" className="min-w-0 gap-4 max-lg:order-first max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:gap-5 sm:p-6">
 				<div className="hidden flex-wrap items-center justify-between gap-3 sm:flex">
 					<h2 className="flex items-center gap-2 text-base font-extrabold tracking-tight text-foreground">
 						<span className="text-primary-text">
@@ -372,7 +372,9 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 				)}
 			</Card>
 
-			<PlayerClient guildId={guildId} onPlay={handleHistoryPlay} playingUrl={playingUri} />
+			<div className="max-lg:order-last">
+				<PlayerClient guildId={guildId} onPlay={handleHistoryPlay} playingUrl={playingUri} />
+			</div>
 			</div>
 		</div>
 	);
