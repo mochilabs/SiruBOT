@@ -14,6 +14,7 @@ import { toast } from "@/components/ui/toast";
 import type { TtsVoiceOption } from "@/lib/data-api/tts";
 import { discordGuildIconUrl } from "@/lib/discord-cdn";
 import { useAuthedSWR } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 
 /** SearchableSelect가 빈 문자열을 미선택으로 취급하므로 별도 센티넬 값 사용 */
 const AUTO = "__auto__";
@@ -50,33 +51,32 @@ export function TtsVoiceCard() {
 
   const save = async (guildId: string) => {
     const voice = draft === AUTO ? null : draft;
-    setPending(true);
-    try {
-      const res = await fetch(`/api/servers/${guildId}/tts`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voice }),
-      });
-      if (!res.ok) {
-        const payload = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(payload?.error ?? "음성을 저장하지 못했어요.");
+    return await withPending(setPending, async () => {
+      try {
+        const res = await fetch(`/api/servers/${guildId}/tts`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ voice }),
+        });
+        if (!res.ok) {
+          const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(payload?.error ?? "음성을 저장하지 못했어요.");
+        }
+        await saved.mutate(
+          (current) => {
+            const map = { ...(current?.voices ?? {}) };
+            if (voice) map[guildId] = voice;
+            else delete map[guildId];
+            return { voices: map };
+          },
+          { revalidate: false },
+        );
+        toast.success(voice ? "TTS 음성을 바꿨어요." : "TTS 음성을 자동으로 돌렸어요.");
+        setEditingId(null);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "음성을 저장하지 못했어요.");
       }
-      await saved.mutate(
-        (current) => {
-          const map = { ...(current?.voices ?? {}) };
-          if (voice) map[guildId] = voice;
-          else delete map[guildId];
-          return { voices: map };
-        },
-        { revalidate: false },
-      );
-      toast.success(voice ? "TTS 음성을 바꿨어요." : "TTS 음성을 자동으로 돌렸어요.");
-      setEditingId(null);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "음성을 저장하지 못했어요.");
-    } finally {
-      setPending(false);
-    }
+    });
   };
 
   return (

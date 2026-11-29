@@ -16,9 +16,9 @@ import {
   useGuildAssets,
 } from "@/hooks/use-guild-assets";
 import { cn } from "@/lib/utils";
+import { withPending } from "@/lib/with-pending";
 
 import { InfoBox, PanelError, PanelHeader, PanelLoading } from "./settings-shared";
-
 const assetDateFormat = new Intl.DateTimeFormat("ko-KR", {
   year: "numeric",
   month: "long",
@@ -90,12 +90,9 @@ function AssetsPanel({ guildId }: { guildId: string }) {
       toast.error("이미지 이름을 입력해 주세요.");
       return;
     }
-    setSavingName(true);
-    try {
+    await withPending(setSavingName, async () => {
       if (await rename(asset.id, name)) setEditingId(null);
-    } finally {
-      setSavingName(false);
-    }
+    });
   };
 
   const handleCopyUrl = async (asset: GuildAsset) => {

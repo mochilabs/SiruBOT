@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { withPending } from "@/lib/with-pending";
 
 interface TicketRow {
 	id: string;
@@ -58,23 +59,22 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 	const [closing, setClosing] = useState(false);
 
 	const load = useCallback(async () => {
-		setLoading(true);
-		setError(null);
-		try {
-			const res = await fetch(`/api/servers/${guildId}/ticket/tickets?status=${status}`, { cache: "no-store" });
-			const body = (await res.json().catch(() => null)) as { tickets?: TicketRow[]; error?: string } | null;
-			if (!res.ok || !body?.tickets) {
-				setError(body?.error ?? "티켓 목록을 불러오지 못했어요.");
+		await withPending(setLoading, async () => {
+			setError(null);
+			try {
+				const res = await fetch(`/api/servers/${guildId}/ticket/tickets?status=${status}`, { cache: "no-store" });
+				const body = (await res.json().catch(() => null)) as { tickets?: TicketRow[]; error?: string } | null;
+				if (!res.ok || !body?.tickets) {
+					setError(body?.error ?? "티켓 목록을 불러오지 못했어요.");
+					setTickets([]);
+					return;
+				}
+				setTickets(body.tickets);
+			} catch {
+				setError("티켓 목록을 불러오지 못했어요.");
 				setTickets([]);
-				return;
 			}
-			setTickets(body.tickets);
-		} catch {
-			setError("티켓 목록을 불러오지 못했어요.");
-			setTickets([]);
-		} finally {
-			setLoading(false);
-		}
+		});
 	}, [guildId, status]);
 
 	useEffect(() => {
@@ -83,8 +83,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 
 	const closeTicket = useCallback(
 		async (ticket: TicketRow) => {
-			setClosing(true);
-			try {
+			await withPending(setClosing, async () => {
 				const res = await fetch(`/api/servers/${guildId}/ticket/tickets`, {
 					method: "POST",
 					headers: { "content-type": "application/json" },
@@ -97,31 +96,28 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 				}
 				setCloseTarget(null);
 				await load();
-			} finally {
-				setClosing(false);
-			}
+			});
 		},
 		[guildId, load]
 	);
 
 	const openTranscript = useCallback(
 		async (ticket: TicketRow) => {
-			setTranscriptLoading(true);
-			setTranscriptError(null);
-			setTranscript(null);
-			try {
-				const res = await fetch(`/api/servers/${guildId}/ticket/${ticket.id}/transcript`, { cache: "no-store" });
-				if (!res.ok) {
-					const body = (await res.json().catch(() => null)) as { error?: string } | null;
-					setTranscriptError(body?.error ?? "대화 기록을 불러오지 못했어요.");
-					return;
+			await withPending(setTranscriptLoading, async () => {
+				setTranscriptError(null);
+				setTranscript(null);
+				try {
+					const res = await fetch(`/api/servers/${guildId}/ticket/${ticket.id}/transcript`, { cache: "no-store" });
+					if (!res.ok) {
+						const body = (await res.json().catch(() => null)) as { error?: string } | null;
+						setTranscriptError(body?.error ?? "대화 기록을 불러오지 못했어요.");
+						return;
+					}
+					setTranscript((await res.json()) as TranscriptFile);
+				} catch {
+					setTranscriptError("대화 기록을 불러오지 못했어요.");
 				}
-				setTranscript((await res.json()) as TranscriptFile);
-			} catch {
-				setTranscriptError("대화 기록을 불러오지 못했어요.");
-			} finally {
-				setTranscriptLoading(false);
-			}
+			});
 		},
 		[guildId]
 	);

@@ -22,11 +22,11 @@ import { useGuildChannels } from "@/hooks/use-guild-settings";
 import { toApiError, toError } from "@/lib/api-error";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { createApiFetcher } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 
 import { SettingsPanel } from "./settings-panel";
 import { SettingsSection, SettingsToggleRow } from "./settings-section";
 import { ChannelListError, InfoBox, WarningBox } from "./settings-shared";
-
 const starboardFetcher = createApiFetcher<StarboardSettings>(
   "스타보드 설정을 불러오지 못했어요.",
   { sessionRetry: true },
@@ -58,26 +58,25 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
   }, []);
 
   const handleSave = useCallback(async (): Promise<boolean> => {
-    setSaving(true);
-    try {
-      const res = await fetch(url, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      if (!res.ok) throw await toApiError(res, "스타보드 설정을 저장하지 못했어요.");
-      const updated = (await res.json()) as StarboardSettings;
-      setDirty(false);
-      setForm(updated);
-      await mutate(updated, { revalidate: false });
-      notifySaved("스타보드 설정을 저장했어요.");
-      return true;
-    } catch (err) {
-      notifyApiError(err, "저장에 실패했어요.");
-      return false;
-    } finally {
-      setSaving(false);
-    }
+    return await withPending(setSaving, async () => {
+      try {
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form),
+        });
+        if (!res.ok) throw await toApiError(res, "스타보드 설정을 저장하지 못했어요.");
+        const updated = (await res.json()) as StarboardSettings;
+        setDirty(false);
+        setForm(updated);
+        await mutate(updated, { revalidate: false });
+        notifySaved("스타보드 설정을 저장했어요.");
+        return true;
+      } catch (err) {
+        notifyApiError(err, "저장에 실패했어요.");
+        return false;
+      }
+    });
   }, [url, form, mutate]);
 
   const panel = {

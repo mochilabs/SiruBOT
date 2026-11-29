@@ -18,12 +18,12 @@ import { useGuildChannels, useGuildRoles } from "@/hooks/use-guild-settings";
 import { toApiError, toError } from "@/lib/api-error";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { createApiFetcher } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 
 import { SettingsPanel } from "./settings-panel";
 import { SettingsSection } from "./settings-section";
 import { ChannelListError, InfoBox } from "./settings-shared";
 import { TicketManagePanel } from "./ticket-manage-panel";
-
 const ticketFetcher = createApiFetcher<TicketConfig>(
   "티켓 설정을 불러오지 못했어요.",
   { sessionRetry: true },
@@ -64,47 +64,45 @@ export function TicketSettings({ guildId }: { guildId: string }) {
   }, []);
 
   const handleSave = useCallback(async () => {
-    setSaving(true);
-    try {
-      const payload = { ...form } as Record<string, unknown>;
-      delete payload.guildId;
-      const res = await fetch(url, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        throw await toApiError(res, "티켓 설정을 저장하지 못했어요.");
+    await withPending(setSaving, async () => {
+      try {
+        const payload = { ...form } as Record<string, unknown>;
+        delete payload.guildId;
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          throw await toApiError(res, "티켓 설정을 저장하지 못했어요.");
+        }
+        const updated = (await res.json()) as TicketConfig;
+        dirtyRef.current = false;
+        await mutate(updated, { revalidate: false });
+        notifySaved("티켓 설정을 저장했어요.");
+      } catch (err) {
+        notifyApiError(err, "저장에 실패했어요.");
       }
-      const updated = (await res.json()) as TicketConfig;
-      dirtyRef.current = false;
-      await mutate(updated, { revalidate: false });
-      notifySaved("티켓 설정을 저장했어요.");
-    } catch (err) {
-      notifyApiError(err, "저장에 실패했어요.");
-    } finally {
-      setSaving(false);
-    }
+    });
   }, [url, form, mutate]);
 
   const handlePost = useCallback(async () => {
-    setPosting(true);
-    try {
-      const res = await fetch(`/api/servers/${guildId}/ticket/post`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          form.panelChannelId ? { channelId: form.panelChannelId } : {},
-        ),
-      });
-      if (!res.ok) throw await toApiError(res, "티켓 패널을 게시하지 못했어요.");
-      await mutate();
-      notifySaved("티켓 패널을 게시했어요.");
-    } catch (err) {
-      notifyApiError(err, "게시에 실패했어요.");
-    } finally {
-      setPosting(false);
-    }
+    await withPending(setPosting, async () => {
+      try {
+        const res = await fetch(`/api/servers/${guildId}/ticket/post`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            form.panelChannelId ? { channelId: form.panelChannelId } : {},
+          ),
+        });
+        if (!res.ok) throw await toApiError(res, "티켓 패널을 게시하지 못했어요.");
+        await mutate();
+        notifySaved("티켓 패널을 게시했어요.");
+      } catch (err) {
+        notifyApiError(err, "게시에 실패했어요.");
+      }
+    });
   }, [guildId, form.panelChannelId, mutate]);
 
   const panel = {

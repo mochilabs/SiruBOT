@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
+import { withPending } from "@/lib/with-pending";
 
 import { useFeatureSwitcher, useRegisterPanelHeader } from "./feature-switcher";
 
@@ -403,13 +404,15 @@ export function SaveBar({
   const handleSave = async (): Promise<SaveResult> => {
     if (saving || savingRef.current) return false;
     savingRef.current = true;
-    setSubmitting(true);
-    try { return await onSave(); }
-    finally { savingRef.current = false; setSubmitting(false); }
+    return withPending(setSubmitting, async () => onSave()).finally(() => {
+      savingRef.current = false;
+    });
   };
 
   const handleSaveRef = useRef(handleSave);
-  handleSaveRef.current = handleSave;
+  useLayoutEffect(() => {
+    handleSaveRef.current = handleSave;
+  });
 
   useEffect(() => {
     dirtySaveBars.set(id, { dirty: dirty || saving || submitting, active, save: () => handleSaveRef.current() });

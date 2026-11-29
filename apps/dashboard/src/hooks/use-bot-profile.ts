@@ -4,8 +4,8 @@ import { useCallback, useState } from "react";
 
 import { toApiError, toError } from "@/lib/api-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 import type { BotProfileResponse } from "@/types/bot-profile";
-
 const profileFetcher = createApiFetcher<BotProfileResponse>("봇 프로필 상태를 불러오지 못했어요.");
 
 export function useBotProfile(guildId: string) {
@@ -16,8 +16,7 @@ export function useBotProfile(guildId: string) {
 
   const save = useCallback(
     async (form: FormData): Promise<void> => {
-      setSaving(true);
-      try {
+      await withPending(setSaving, async () => {
         const res = await fetch(guildUrl, {
           method: "PATCH",
           body: form,
@@ -31,9 +30,7 @@ export function useBotProfile(guildId: string) {
         // 봇이 Redis로 비동기 적용 후 상태를 재발행하므로 지연 재조회
         setTimeout(() => void mutate(), 1_000);
         setTimeout(() => void mutate(), 3_000);
-      } finally {
-        setSaving(false);
-      }
+      });
     },
     [guildUrl, mutate, redirectToLogin],
   );

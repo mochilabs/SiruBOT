@@ -11,6 +11,7 @@ import {
   normalizeEq,
   normalizeToggles,
 } from "@sirubot/utils/audioFilters";
+import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
 import { ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
@@ -30,6 +31,7 @@ import { EqCurvePreview, FilterEqGraph } from "./filter-eq-graph";
 import { FilterPresetManager } from "./filter-preset-manager";
 import {
   CONTROL_BLOCKED_HINT,
+  type PlayerCommandParams,
   sendPlayerCommand,
   VOICE_CONTEXT_REFRESH_MS,
 } from "./player-command";
@@ -209,6 +211,20 @@ export function FilterPanel({
     [controlsDisabled, sendEq, updateDraftEq],
   );
 
+  // Promise.finally instead of try/finally: React Compiler skips components that use try/finally.
+  const runFilterCommand = async (
+    action: PlayerWebControlAction,
+    params: PlayerCommandParams | undefined,
+    failMessage: string,
+  ) => {
+    setCommandPending(true);
+    const result = await sendPlayerCommand(guildId, action, params).finally(() => setCommandPending(false));
+    if (!result.ok) {
+      toast.error(result.message ?? failMessage);
+      void refreshVoiceContext();
+    }
+  };
+
   const handleToggle = async (toggleName: FilterToggle) => {
     if (controlsDisabled || commandPending) return;
     const isActive = serverToggles.includes(toggleName);
@@ -216,79 +232,33 @@ export function FilterPanel({
       ? serverToggles.filter((t) => t !== toggleName)
       : normalizeToggles([...serverToggles, toggleName]);
 
-    setCommandPending(true);
-    try {
-      const result = await sendPlayerCommand(guildId, "filter-toggles", {
-        toggles: nextToggles,
-      });
-      if (!result.ok) {
-        toast.error(result.message ?? "필터를 변경하지 못했어요.");
-        void refreshVoiceContext();
-      }
-    } finally {
-      setCommandPending(false);
+    await runFilterCommand("filter-toggles", { toggles: nextToggles }, "필터를 변경하지 못했어요.");
+  };
+
+  const discardDraftEq = () => {
+    if (eqDebounceTimerRef.current) {
+      clearTimeout(eqDebounceTimerRef.current);
+      eqDebounceTimerRef.current = null;
     }
+    updateDraftEq(null);
   };
 
   const handleReset = async () => {
     if (controlsDisabled || commandPending) return;
-    if (eqDebounceTimerRef.current) {
-      clearTimeout(eqDebounceTimerRef.current);
-      eqDebounceTimerRef.current = null;
-    }
-    updateDraftEq(null);
-    setCommandPending(true);
-    try {
-      const result = await sendPlayerCommand(guildId, "filter-reset");
-      if (!result.ok) {
-        toast.error(result.message ?? "필터를 초기화하지 못했어요.");
-        void refreshVoiceContext();
-      }
-    } finally {
-      setCommandPending(false);
-    }
+    discardDraftEq();
+    await runFilterCommand("filter-reset", undefined, "필터를 초기화하지 못했어요.");
   };
 
   const handleApplyBuiltin = async (presetId: string) => {
     if (controlsDisabled || commandPending) return;
-    if (eqDebounceTimerRef.current) {
-      clearTimeout(eqDebounceTimerRef.current);
-      eqDebounceTimerRef.current = null;
-    }
-    updateDraftEq(null);
-    setCommandPending(true);
-    try {
-      const result = await sendPlayerCommand(guildId, "filter-preset-builtin", {
-        presetId,
-      });
-      if (!result.ok) {
-        toast.error(result.message ?? "프리셋을 적용하지 못했어요.");
-        void refreshVoiceContext();
-      }
-    } finally {
-      setCommandPending(false);
-    }
+    discardDraftEq();
+    await runFilterCommand("filter-preset-builtin", { presetId }, "프리셋을 적용하지 못했어요.");
   };
 
   const handleApplyUser = async (presetId: string) => {
     if (controlsDisabled || commandPending) return;
-    if (eqDebounceTimerRef.current) {
-      clearTimeout(eqDebounceTimerRef.current);
-      eqDebounceTimerRef.current = null;
-    }
-    updateDraftEq(null);
-    setCommandPending(true);
-    try {
-      const result = await sendPlayerCommand(guildId, "filter-preset-user", {
-        presetId,
-      });
-      if (!result.ok) {
-        toast.error(result.message ?? "프리셋을 적용하지 못했어요.");
-        void refreshVoiceContext();
-      }
-    } finally {
-      setCommandPending(false);
-    }
+    discardDraftEq();
+    await runFilterCommand("filter-preset-user", { presetId }, "프리셋을 적용하지 못했어요.");
   };
 
   const filtersEmpty =

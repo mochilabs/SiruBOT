@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { notifyApiError, notifySaved } from "@/lib/notify";
+import { withPending } from "@/lib/with-pending";
 
 export interface AdminSocialSubscription {
 	id: string;
@@ -53,32 +54,31 @@ export function SocialEditDialog({
 	const [saving, setSaving] = useState(false);
 
 	async function handleSave() {
-		setSaving(true);
-		try {
-			const res = await fetch(`/api/admin/social/${sub.id}`, {
-				method: "PATCH",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					sourceName: sourceName.trim(),
-					status,
-					messageTemplate: messageTemplate.trim() || null,
-					webhookName: webhookName.trim() || null,
-					showThumbnail,
-				}),
-			});
-			const body = await res.json().catch(() => ({}));
-			if (!res.ok) {
-				toast.error(body?.error ?? "구독 수정에 실패했어요.");
-				return;
+		await withPending(setSaving, async () => {
+			try {
+				const res = await fetch(`/api/admin/social/${sub.id}`, {
+					method: "PATCH",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						sourceName: sourceName.trim(),
+						status,
+						messageTemplate: messageTemplate.trim() || null,
+						webhookName: webhookName.trim() || null,
+						showThumbnail,
+					}),
+				});
+				const body = await res.json().catch(() => ({}));
+				if (!res.ok) {
+					toast.error(body?.error ?? "구독 수정에 실패했어요.");
+					return;
+				}
+				onSaved();
+				onOpenChange(false);
+				notifySaved("소셜 알림 구독을 수정했어요.", null);
+			} catch (err) {
+				notifyApiError(err, "구독 수정에 실패했어요.");
 			}
-			onSaved();
-			onOpenChange(false);
-			notifySaved("소셜 알림 구독을 수정했어요.", null);
-		} catch (err) {
-			notifyApiError(err, "구독 수정에 실패했어요.");
-		} finally {
-			setSaving(false);
-		}
+		});
 	}
 
 	return (

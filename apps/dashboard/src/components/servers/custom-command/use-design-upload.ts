@@ -2,9 +2,9 @@ import { useRef, useState } from "react";
 
 import { useToast } from "@/components/ui/toast";
 import { toError } from "@/lib/api-error";
+import { withPending } from "@/lib/with-pending";
 
 import { uploadAssetFile } from "../asset-picker";
-
 type UploadTarget = { index: number; kind: "section" | "media" };
 
 export interface DesignUpload {
@@ -35,8 +35,7 @@ export function useDesignUpload(
 		const target = uploadTargetRef.current;
 		const list = Array.from(files ?? []);
 		if (!target || list.length === 0) return;
-		setUploading(true);
-		try {
+		await withPending(setUploading, async () => {
 			const uploadedUrls: string[] = [];
 			for (const file of list) {
 				try {
@@ -48,9 +47,7 @@ export function useDesignUpload(
 				}
 			}
 			if (uploadedUrls.length > 0) applyUrls(target.index, target.kind, uploadedUrls);
-		} finally {
-			setUploading(false);
-		}
+		});
 	};
 
 	return { uploading, singleFileInputRef, multiFileInputRef, requestUpload, handleUpload };

@@ -24,6 +24,7 @@ import {
 import { ApiError, toApiError } from "@/lib/api-error";
 import { notifyApiError } from "@/lib/notify";
 import { cn } from "@/lib/utils";
+import { withPending } from "@/lib/with-pending";
 
 function formatAssetSize(sizeBytes: number): string {
 	if (sizeBytes >= 1024 * 1024) return `${(sizeBytes / (1024 * 1024)).toFixed(1)}MB`;
@@ -85,8 +86,7 @@ export function AssetPicker({ guildId, multiple = false, open, onClose, onSelect
 	const handleUpload = async (files: FileList | null) => {
 		const list = Array.from(files ?? []);
 		if (list.length === 0) return;
-		setUploading(true);
-		try {
+		await withPending(setUploading, async () => {
 			const uploadedUrls: string[] = [];
 			for (const file of list) {
 				try {
@@ -109,9 +109,7 @@ export function AssetPicker({ guildId, multiple = false, open, onClose, onSelect
 			}
 			onSelect(uploadedUrls.slice(0, 1));
 			onClose();
-		} finally {
-			setUploading(false);
-		}
+		});
 	};
 
 	const uploadButton = (

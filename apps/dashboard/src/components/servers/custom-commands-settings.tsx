@@ -23,6 +23,7 @@ import type {
   CustomCommandSummary,
 } from "@/lib/custom-commands";
 import { notifyApiError } from "@/lib/notify";
+import { withPending } from "@/lib/with-pending";
 
 import { CustomCommandEditor } from "./custom-command/custom-command-editor";
 import {
@@ -32,7 +33,6 @@ import {
   PanelLoading,
   SaveBar,
 } from "./settings-shared";
-
 function CustomCommandsPanel({ guildId }: { guildId: string }) {
   const toast = useToast();
   const [loading, setLoading] = useState(true);
@@ -83,21 +83,20 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
       toast.error(prefixError);
       return;
     }
-    setSavingPrefix(true);
-    try {
-      const res = await fetch(`/api/servers/${guildId}/custom-commands`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prefix: prefixInput }),
-      });
-      if (!res.ok) throw await toApiError(res, "접두사 저장에 실패했어요.");
-      applyState((await res.json()) as CustomCommandsState);
-      toast.success("접두사를 저장했어요.", "봇이 곧 새 접두사를 적용해요.");
-    } catch (error) {
-      notifyApiError(error, "접두사 저장에 실패했어요.");
-    } finally {
-      setSavingPrefix(false);
-    }
+    await withPending(setSavingPrefix, async () => {
+      try {
+        const res = await fetch(`/api/servers/${guildId}/custom-commands`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prefix: prefixInput }),
+        });
+        if (!res.ok) throw await toApiError(res, "접두사 저장에 실패했어요.");
+        applyState((await res.json()) as CustomCommandsState);
+        toast.success("접두사를 저장했어요.", "봇이 곧 새 접두사를 적용해요.");
+      } catch (error) {
+        notifyApiError(error, "접두사 저장에 실패했어요.");
+      }
+    });
   };
 
   const handleDelete = async (command: CustomCommandSummary) => {

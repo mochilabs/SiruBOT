@@ -6,8 +6,8 @@ import useSWR from "swr";
 
 import { ApiError, toApiError, toError } from "@/lib/api-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 import type { GreetingPair, GreetingTestResult, GreetingTestStatus } from "@/types/member-greeting";
-
 type TestTicket = { kind: GreetingKind; requestId: string; at: number };
 
 const TEST_TIMEOUT_MS = 20_000;
@@ -39,8 +39,7 @@ export function useMemberGreeting(guildId: string) {
 	const [saving, setSaving] = useState(false);
 	const save = useCallback(async (): Promise<GreetingPair | null> => {
 		if (!drafts.welcome || !drafts.goodbye) return null;
-		setSaving(true);
-		try {
+		return await withPending(setSaving, async () => {
 			const res = await fetch(guildUrl, {
 				method: "PATCH",
 				headers: { "Content-Type": "application/json" },
@@ -55,9 +54,7 @@ export function useMemberGreeting(guildId: string) {
 			await mutate(saved, { revalidate: false });
 			touchedRef.current = { welcome: false, goodbye: false };
 			return saved;
-		} finally {
-			setSaving(false);
-		}
+		});
 	}, [drafts, guildUrl, mutate, redirectToLogin]);
 
 	const [tickets, setTickets] = useState<TestTicket[]>([]);

@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
 import {
   clampEqDb,
   EQ_BAND_FREQUENCIES_HZ,
@@ -146,7 +146,9 @@ export function FilterEqGraph({
   const values = fullBands(bands);
   // Key repeats can arrive before the parent re-renders with the last commit; build on what was committed, not on stale props.
   const latestRef = useRef(values);
-  latestRef.current = values;
+  useLayoutEffect(() => {
+    latestRef.current = values;
+  });
 
   function pointerPosition(event: PointerEvent<HTMLDivElement>) {
     const rect = plotRef.current?.getBoundingClientRect();

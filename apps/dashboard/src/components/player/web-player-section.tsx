@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -127,6 +127,46 @@ function playOutcomeToast(play: PlayerWebPlayOutcome | null): [string, string | 
 	return ["대기열에 추가했어요.", `${play.title}${extra}${where}`];
 }
 
+type PlayRequestResult = { ok: true; play: PlayerWebPlayOutcome | null } | { ok: false; error: string | null };
+
+async function requestPlay(guildId: string, uri: string): Promise<PlayRequestResult> {
+	try {
+		const res = await fetch(`/api/servers/${guildId}/player/play`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ uri }),
+		});
+		const body = (await res.json().catch(() => null)) as { error?: string; play?: PlayerWebPlayOutcome | null } | null;
+		return res.ok ? { ok: true, play: body?.play ?? null } : { ok: false, error: body?.error ?? null };
+	} catch {
+		return { ok: false, error: null };
+	}
+}
+
+type SearchResult =
+	| { kind: "tracks"; tracks: TrackSummary[] }
+	| { kind: "failed"; message: string | null; network: boolean }
+	| { kind: "aborted" };
+
+async function requestSearch(guildId: string, query: string, signal: AbortSignal): Promise<SearchResult> {
+	try {
+		const res = await fetch(`/api/servers/${guildId}/player/search`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ query }),
+			signal,
+		});
+		const body = (await res.json().catch(() => null)) as { tracks?: TrackSummary[]; error?: string; code?: string } | null;
+		if (signal.aborted) return { kind: "aborted" };
+		if (res.ok) return { kind: "tracks", tracks: body?.tracks ?? [] };
+		if (body?.code === PLAYER_WEB_CODE_SEARCH_EMPTY) return { kind: "tracks", tracks: [] };
+		return { kind: "failed", message: body?.error ?? null, network: false };
+	} catch (err) {
+		if (signal.aborted || (err instanceof DOMException && err.name === "AbortError")) return { kind: "aborted" };
+		return { kind: "failed", message: null, network: true };
+	}
+}
+
 export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const toast = useToast();
 	const [query, setQuery] = useState("");
@@ -160,24 +200,14 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 			}
 			playPendingRef.current = true;
 			setPlayingUri(uri);
-			try {
-				const res = await fetch(`/api/servers/${guildId}/player/play`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ uri }),
-				});
-				const body = (await res.json().catch(() => null)) as { error?: string; play?: PlayerWebPlayOutcome | null } | null;
-				if (res.ok) {
-					const [title, description] = playOutcomeToast(body?.play ?? null);
-					toast.success(title, description);
-					return;
-				}
-				showToastError(body?.error, "재생을 시작하지 못했어요.");
-			} catch {
-				showToastError(null, "재생을 시작하지 못했어요.");
-			} finally {
-				playPendingRef.current = false;
-				setPlayingUri(null);
+			const result = await requestPlay(guildId, uri);
+			playPendingRef.current = false;
+			setPlayingUri(null);
+			if (result.ok) {
+				const [title, description] = playOutcomeToast(result.play);
+				toast.success(title, description);
+			} else {
+				showToastError(result.error, "재생을 시작하지 못했어요.");
 			}
 		},
 		[canPlay, guildId, showToastError, toast],
@@ -195,44 +225,19 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 			setSearching(true);
 			setSearchNotice(null);
 
-			try {
-				const res = await fetch(`/api/servers/${guildId}/player/search`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ query: trimmed }),
-					signal: controller.signal,
-				});
-				const body = (await res.json().catch(() => null)) as { tracks?: TrackSummary[]; error?: string; code?: string } | null;
-				if (controller.signal.aborted) return;
-
-				if (!res.ok) {
-					if (body?.code === PLAYER_WEB_CODE_SEARCH_EMPTY) {
-						setResults([]);
-						return;
-					}
-					const cleaned = playerErrorMessage(body?.error, "검색을 처리하지 못했어요.");
-					setResults(null);
-					setSearchNotice(cleaned);
-					if (options?.notifyOnError) {
-						toast.error(cleaned);
-					}
-					return;
-				}
-				setResults(body?.tracks ?? []);
-			} catch (err) {
-				if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
-				const fallback = "검색을 처리하지 못했어요.";
-				setSearchNotice(fallback);
-				if (options?.notifyOnError) {
-					showToastError(null, fallback);
-				}
-			} finally {
-				if (searchAbortRef.current === controller) {
-					setSearching(false);
-				}
+			const result = await requestSearch(guildId, trimmed, controller.signal);
+			if (searchAbortRef.current === controller) setSearching(false);
+			if (result.kind === "aborted") return;
+			if (result.kind === "tracks") {
+				setResults(result.tracks);
+				return;
 			}
+			const message = result.network ? "검색을 처리하지 못했어요." : playerErrorMessage(result.message, "검색을 처리하지 못했어요.");
+			if (!result.network) setResults(null);
+			setSearchNotice(message);
+			if (options?.notifyOnError) toast.error(message);
 		},
-		[guildId, showToastError, toast],
+		[guildId, toast],
 	);
 
 	useEffect(() => {
@@ -376,21 +381,26 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 		</>
 	);
 
-	const addSheet = (
+	// Only the trigger goes into the live panel, so typing in the sheet's search never re-renders the player.
+	const addSheetTrigger = (
+		<button
+			type="button"
+			aria-haspopup="dialog"
+			aria-expanded={addSheetOpen}
+			onClick={() => setAddSheetOpen(true)}
+			className="flex min-h-14 w-full items-center gap-3 rounded-control bg-surface-2 px-3 py-2 text-left transition-colors duration-fast hover:bg-surface-3 sm:hidden"
+		>
+			<Search size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+			<span className="min-w-0 flex-1 text-sm font-semibold text-foreground">곡 추가</span>
+			<VoiceStatusBadge guildId={guildId} compact />
+			<ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+		</button>
+	);
+
+	return (
+		<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
+			<PlayerLiveTab guildId={guildId} compact leading={addSheetTrigger} />
 			<Sheet open={addSheetOpen} onOpenChange={setAddSheetOpen}>
-				<SheetTrigger
-					render={
-						<button
-							type="button"
-							className="flex min-h-14 w-full items-center gap-3 rounded-control bg-surface-2 px-3 py-2 text-left transition-colors duration-fast hover:bg-surface-3 sm:hidden"
-						>
-							<Search size={16} aria-hidden className="shrink-0 text-muted-foreground" />
-							<span className="min-w-0 flex-1 text-sm font-semibold text-foreground">곡 추가</span>
-							<VoiceStatusBadge guildId={guildId} compact />
-							<ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
-						</button>
-					}
-				/>
 				<SheetContent side="bottom" className="h-[85dvh] overflow-y-auto rounded-t-dialog pb-[max(1.25rem,env(safe-area-inset-bottom))]">
 					<SheetHeader className="px-4 pt-5 pb-0">
 						<SheetTitle>곡 추가</SheetTitle>
@@ -401,11 +411,6 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 					</div>
 				</SheetContent>
 			</Sheet>
-	);
-
-	return (
-		<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
-			<PlayerLiveTab guildId={guildId} compact leading={addSheet} />
 
 			<div className="min-w-0 max-lg:contents lg:space-y-6">
 			<Card padding="lg" className="min-w-0 gap-4 max-lg:order-first max-sm:hidden gap-5 p-6">

@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { toApiError, toError } from "@/lib/api-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 import type { DiscordChannelSummary, DiscordRoleSummary } from "@/types/discord";
 import type { GuildSettings } from "@/types/settings";
-
 const settingsFetcher = createApiFetcher<GuildSettings>("설정을 불러오지 못했어요.", { sessionRetry: true });
 
 export function useGuildSettings(guildId: string, enabled = true) {
@@ -18,8 +18,7 @@ export function useGuildSettings(guildId: string, enabled = true) {
 
 	const save = useCallback(
 		async (patch: Partial<GuildSettings>): Promise<GuildSettings> => {
-			setSaving(true);
-			try {
+			return await withPending(setSaving, async () => {
 				const res = await fetch(guildUrl, {
 					method: "PUT",
 					headers: { "Content-Type": "application/json" },
@@ -33,9 +32,7 @@ export function useGuildSettings(guildId: string, enabled = true) {
 				const next = (await res.json()) as GuildSettings;
 				await mutate(next, { revalidate: false });
 				return next;
-			} finally {
-				setSaving(false);
-			}
+			});
 		},
 		[guildUrl, mutate, redirectToLogin],
 	);
@@ -71,6 +68,7 @@ export function useSettingsForm<T extends Partial<GuildSettings>>(
 	const { settings, isLoading, error, saving, save, syncCache, reload } = useGuildSettings(guildId);
 	const [form, setForm] = useState<T | null>(null);
 	const dirtyRef = useRef(false);
+	const [dirty, setDirty] = useState(false);
 	const baselineRef = useRef<T | null>(null);
 	const formRef = useRef<T | null>(null);
 	const pendingRef = useRef<Promise<GuildSettings | null> | null>(null);
@@ -96,6 +94,7 @@ export function useSettingsForm<T extends Partial<GuildSettings>>(
 				: value !== saved;
 		});
 		formRef.current = updated;
+		setDirty(dirtyRef.current);
 		setForm(updated);
 	}, []);
 
@@ -107,6 +106,7 @@ export function useSettingsForm<T extends Partial<GuildSettings>>(
 			baselineRef.current = saved;
 			formRef.current = saved;
 			dirtyRef.current = false;
+			setDirty(false);
 			setForm(saved);
 			return next;
 		}).finally(() => {
@@ -130,6 +130,7 @@ export function useSettingsForm<T extends Partial<GuildSettings>>(
 					? value.length !== saved.length || value.some((item, index) => item !== saved[index])
 					: value !== saved;
 			});
+			setDirty(dirtyRef.current);
 			setForm(updated);
 			syncCache(fields);
 		},
@@ -141,7 +142,7 @@ export function useSettingsForm<T extends Partial<GuildSettings>>(
 		isLoading,
 		error,
 		saving,
-		dirty: dirtyRef.current,
+		dirty,
 		patch,
 		commitExternal,
 		submit,

@@ -36,6 +36,7 @@ import { toApiError, toError } from "@/lib/api-error";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { createApiFetcher } from "@/lib/swr";
 import { cn } from "@/lib/utils";
+import { withPending } from "@/lib/with-pending";
 
 import { RolePanelButtonList } from "./role-panels/role-panel-button-list";
 import { RolePanelImageField } from "./role-panels/role-panel-image-field";
@@ -49,7 +50,6 @@ import {
   PanelLoading,
   SaveBar,
 } from "./settings-shared";
-
 const listFetcher = createApiFetcher<RolePanelWithButtons[]>(
   "역할 패널 목록을 불러오지 못했어요.",
   { sessionRetry: true },
@@ -300,68 +300,67 @@ function RolePanelCard({
     mode === "reaction" ? ROLE_PANEL_MAX_REACTIONS : ROLE_PANEL_MAX_BUTTONS;
 
   const handleSave = async () => {
-    setSaving(true);
-    try {
-      const filled = buttons.filter((b) => b.roleId);
-      const badEmoji = filled.find(
-        (b) => b.emoji && !isValidRolePanelEmoji(b.emoji),
-      );
-      if (badEmoji) {
-        notifyApiError(
-          "올바른 이모지가 아니에요. 유니코드 이모지(😀)나 서버 커스텀 이모지(<:이름:ID>)만 쓸 수 있어요.",
-          "저장에 실패했어요.",
+    await withPending(setSaving, async () => {
+      try {
+        const filled = buttons.filter((b) => b.roleId);
+        const badEmoji = filled.find(
+          (b) => b.emoji && !isValidRolePanelEmoji(b.emoji),
         );
-        return;
+        if (badEmoji) {
+          notifyApiError(
+            "올바른 이모지가 아니에요. 유니코드 이모지(😀)나 서버 커스텀 이모지(<:이름:ID>)만 쓸 수 있어요.",
+            "저장에 실패했어요.",
+          );
+          return;
+        }
+        const reactionError =
+          mode === "reaction" ? validateReactionButtons(filled) : null;
+        if (reactionError) {
+          notifyApiError(reactionError, "저장에 실패했어요.");
+          return;
+        }
+        const payload = {
+          name,
+          title,
+          description,
+          imageUrl,
+          imageLayout,
+          imagePosition,
+          accentColor,
+          mode,
+          buttons: buttons
+            .filter((b) => b.roleId)
+            .map((b, index) => ({
+              ...(b.id.startsWith("temp-") ? {} : { id: b.id }),
+              roleId: b.roleId,
+              label: b.label,
+              emoji: b.emoji,
+              style: b.style,
+              position: index,
+            })),
+        };
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          notifyApiError(
+            await toApiError(res, "역할 패널을 저장하지 못했어요."),
+            "저장에 실패했어요.",
+          );
+          return;
+        }
+        const updated = (await res.json()) as { buttons?: RolePanelButton[] };
+        if (Array.isArray(updated.buttons)) {
+          setButtons(updated.buttons);
+        }
+        await onMutate();
+        notifySaved("역할 패널을 저장했어요.");
+      } catch (err) {
+        notifyApiError(err, "저장에 실패했어요.");
       }
-      const reactionError =
-        mode === "reaction" ? validateReactionButtons(filled) : null;
-      if (reactionError) {
-        notifyApiError(reactionError, "저장에 실패했어요.");
-        return;
-      }
-      const payload = {
-        name,
-        title,
-        description,
-        imageUrl,
-        imageLayout,
-        imagePosition,
-        accentColor,
-        mode,
-        buttons: buttons
-          .filter((b) => b.roleId)
-          .map((b, index) => ({
-            ...(b.id.startsWith("temp-") ? {} : { id: b.id }),
-            roleId: b.roleId,
-            label: b.label,
-            emoji: b.emoji,
-            style: b.style,
-            position: index,
-          })),
-      };
-      const res = await fetch(url, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        notifyApiError(
-          await toApiError(res, "역할 패널을 저장하지 못했어요."),
-          "저장에 실패했어요.",
-        );
-        return;
-      }
-      const updated = (await res.json()) as { buttons?: RolePanelButton[] };
-      if (Array.isArray(updated.buttons)) {
-        setButtons(updated.buttons);
-      }
-      await onMutate();
-      notifySaved("역할 패널을 저장했어요.");
-    } catch (err) {
-      notifyApiError(err, "저장에 실패했어요.");
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   return (

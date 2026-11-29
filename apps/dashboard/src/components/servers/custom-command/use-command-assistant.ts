@@ -7,12 +7,12 @@ import type {
 
 import { useToast } from "@/components/ui/toast";
 import { toApiError, toError } from "@/lib/api-error";
+import { withPending } from "@/lib/with-pending";
 
 import {
 	buildSpec,
 	type EditorDraft,
 } from "./custom-command-editor.utils";
-
 type ChatTurn = { role: "user" | "assistant"; content: string };
 
 const REFINE_MAX_TURNS = 8;
@@ -69,78 +69,76 @@ export function useCommandAssistant({
 				toast.error(built.error, "AI에 맡기기 전에 스텝 구성부터 맞춰 주세요.");
 				return;
 			}
-			setBusy(true);
+			await withPending(setBusy, async () => {
+				try {
+					const res = await fetch(`/api/servers/${guildId}/custom-commands/refine`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							prompt: text,
+							currentSpec: built.spec,
+							history: chat.slice(-REFINE_MAX_TURNS * 2),
+						}),
+					});
+					if (!res.ok) throw await toApiError(res, "AI 수정에 실패했어요.");
+					const data = (await res.json()) as { spec: CustomCommandSpecV2 };
+					applySpec(data.spec);
+					setChat((prev) =>
+						[...prev, { role: "user" as const, content: text }, { role: "assistant" as const, content: REFINE_REPLY }].slice(
+							-REFINE_MAX_TURNS * 2,
+						),
+					);
+					setPrompt("");
+				} catch (error) {
+					const apiError = toError(error, "AI 수정에 실패했어요.");
+					toast.error(
+						apiError.message,
+						apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,
+					);
+				}
+			});
+			return;
+		}
+
+		await withPending(setBusy, async () => {
 			try {
-				const res = await fetch(`/api/servers/${guildId}/custom-commands/refine`, {
+				const res = await fetch(`/api/servers/${guildId}/custom-commands/draft`, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						prompt: text,
-						currentSpec: built.spec,
-						history: chat.slice(-REFINE_MAX_TURNS * 2),
-					}),
+					body: JSON.stringify({ prompt: text }),
 				});
-				if (!res.ok) throw await toApiError(res, "AI 수정에 실패했어요.");
-				const data = (await res.json()) as { spec: CustomCommandSpecV2 };
-				applySpec(data.spec);
-				setChat((prev) =>
-					[...prev, { role: "user" as const, content: text }, { role: "assistant" as const, content: REFINE_REPLY }].slice(
-						-REFINE_MAX_TURNS * 2,
-					),
-				);
+				if (!res.ok) throw await toApiError(res, "AI 초안 생성에 실패했어요.");
+				const data = (await res.json()) as {
+					draft: {
+						name: string;
+						description: string;
+						method: CustomCommandMethod;
+						spec: CustomCommandSpec;
+					};
+				};
+				applyDraftMetadata({
+					name: data.draft.name,
+					description: data.draft.description,
+					method: data.draft.method,
+				});
+				if (data.draft.spec.version === 2) applySpec(data.draft.spec);
+				setDraftApplied(true);
+				setChat([
+					{ role: "user", content: text },
+					{
+						role: "assistant",
+						content: `「${data.draft.name}」 초안을 채웠어요. 폼에서 내용을 확인하고 저장 버튼으로 반영해 주세요.`,
+					},
+				]);
 				setPrompt("");
 			} catch (error) {
-				const apiError = toError(error, "AI 수정에 실패했어요.");
+				const apiError = toError(error, "AI 초안 생성에 실패했어요.");
 				toast.error(
 					apiError.message,
 					apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,
 				);
-			} finally {
-				setBusy(false);
 			}
-			return;
-		}
-
-		setBusy(true);
-		try {
-			const res = await fetch(`/api/servers/${guildId}/custom-commands/draft`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ prompt: text }),
-			});
-			if (!res.ok) throw await toApiError(res, "AI 초안 생성에 실패했어요.");
-			const data = (await res.json()) as {
-				draft: {
-					name: string;
-					description: string;
-					method: CustomCommandMethod;
-					spec: CustomCommandSpec;
-				};
-			};
-			applyDraftMetadata({
-				name: data.draft.name,
-				description: data.draft.description,
-				method: data.draft.method,
-			});
-			if (data.draft.spec.version === 2) applySpec(data.draft.spec);
-			setDraftApplied(true);
-			setChat([
-				{ role: "user", content: text },
-				{
-					role: "assistant",
-					content: `「${data.draft.name}」 초안을 채웠어요. 폼에서 내용을 확인하고 저장 버튼으로 반영해 주세요.`,
-				},
-			]);
-			setPrompt("");
-		} catch (error) {
-			const apiError = toError(error, "AI 초안 생성에 실패했어요.");
-			toast.error(
-				apiError.message,
-				apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,
-			);
-		} finally {
-			setBusy(false);
-		}
+		});
 	};
 
 	const handleChatKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {

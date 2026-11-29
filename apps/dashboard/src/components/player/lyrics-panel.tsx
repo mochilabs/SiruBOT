@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { findActiveLineIndex } from "@sirubot/utils/lrc";
 import { ChevronDown, Loader2, Mic2 } from "lucide-react";
 
@@ -133,7 +133,9 @@ function CollapsedLine({
 }) {
   const [activeLine, setActiveLine] = useState(-1);
   const stateRef = useRef({ state, receivedAt, unavailable });
-  stateRef.current = { state, receivedAt, unavailable };
+  useLayoutEffect(() => {
+    stateRef.current = { state, receivedAt, unavailable };
+  });
   useEffect(() => {
     if (!lyrics.synced) return;
     let raf = 0;
@@ -201,7 +203,9 @@ function LyricsBody({
   const firstScrollRef = useRef(true);
 
   const stateRef = useRef({ state, receivedAt, unavailable });
-  stateRef.current = { state, receivedAt, unavailable };
+  useLayoutEffect(() => {
+    stateRef.current = { state, receivedAt, unavailable };
+  });
   useEffect(() => {
     if (!lyrics.synced) return;
     let raf = 0;
