@@ -4,7 +4,7 @@ import { getConfig } from '../../../lib/config.ts';
 import type { Track } from 'lavalink-client';
 import { getUserQueuedTracks } from './autoPlayRelated.ts';
 import { nowPlayingTrack } from './player/nowPlaying.ts';
-import { requesterIdOf, resolveRequesterName } from './requester.ts';
+import { requesterIdOf, resolveRequesterAvatarUrl, resolveRequesterName } from './requester.ts';
 import type { CustomPlayer } from './player/customPlayer.ts';
 import type { LavalinkDeps } from './deps.ts';
 
@@ -63,6 +63,7 @@ export function buildPlayerStatePayload(deps: LavalinkDeps, player: CustomPlayer
 		repeatMode: player.repeatMode,
 		volume: player.volume,
 		requesterName: resolveRequesterName(deps, player, requesterId),
+		requesterAvatarUrl: resolveRequesterAvatarUrl(deps, player, requesterId),
 		sourceName: typeof current?.info.sourceName === 'string' ? current.info.sourceName : null,
 		updatedAt: Date.now()
 	};

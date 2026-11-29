@@ -96,6 +96,7 @@ const STUB_LIVE_PLAYER = {
 	repeatMode: "off" as const,
 	volume: 60,
 	requesterName: "데모 관리자",
+	requesterAvatarUrl: "https://cdn.discordapp.com/embed/avatars/1.png",
 	sourceName: "youtube",
 	updatedAt: Date.now(),
 	ageMs: 0,

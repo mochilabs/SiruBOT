@@ -9,6 +9,7 @@ export type { MusicToolPort, MusicTrackLike } from './application/musicToolPort.
 export { createMusicToolPort } from './discord/musicToolPort.ts';
 export { createMusicPlay, type MusicPlayService, type MusicPlayServiceDeps } from './application/play.ts';
 export { PlaybackReporter } from './application/playbackReporter.ts';
+export { VoiceStatusService } from './application/voiceStatus.ts';
 export { PlaylistService } from './application/playlistService.ts';
 export { TrackService } from './application/trackService.ts';
 export { TrackSuggestionService } from './application/trackSuggestions.ts';

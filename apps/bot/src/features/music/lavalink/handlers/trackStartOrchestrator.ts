@@ -43,6 +43,12 @@ export class TrackStartOrchestrator {
 		player.consecutiveErrors = 0;
 		this.deps.playbackReporter.reportPlaybackEvent(player.guildId, 'track_start', startedTrack);
 		publishPlayerState(this.deps, player, { immediate: true, source: 'trackStart' });
+		if (startedTrack && !isTtsClip(startedTrack)) {
+			this.deps.voiceStatus.showTrack(player.guildId, player.voiceChannelId, {
+				title: startedTrack.info.title ?? '알 수 없는 곡',
+				author: startedTrack.info.author ?? '알 수 없는 아티스트'
+			});
+		}
 		player.transitionState.stopByCommand = false;
 		player.transitionState.preloadConsumedAt = null;
 		this.host.setLastStarted(player, startedTrack);

@@ -45,6 +45,7 @@ import {
 	MixerService,
 	NodeSessionStore,
 	PlaybackReporter,
+	VoiceStatusService,
 	PlayerNotifier,
 	PlaylistService,
 	RedisStore,
@@ -191,6 +192,9 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			},
 			get playbackReporter() {
 				return container.playbackReporter;
+			},
+			get voiceStatus() {
+				return container.voiceStatus;
 			},
 			get incidentNotice() {
 				return container.incidentNotice;
@@ -348,6 +352,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			recordUsage: (guildId, type) => container.usageRecorder?.record(guildId, usageFeatureKey('playback', type))
 		});
 		container.stoppables.push(container.playbackReporter);
+		container.voiceStatus = new VoiceStatusService({ logger: appLogger, getClient: () => container.client });
+		container.stoppables.push(container.voiceStatus);
 		container.incidentNotice = createIncidentNoticeService({
 			getRedisStore: () => container.redisStore,
 			signingKey: getConfig().redis.signingKey,

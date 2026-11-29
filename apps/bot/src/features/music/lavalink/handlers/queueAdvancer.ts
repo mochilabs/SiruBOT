@@ -144,6 +144,7 @@ export class QueueAdvancer {
 	) {
 		this.logger.info(`Queue ended for guild: ${player.guildId}`);
 		this.deps.playbackReporter.reportPlaybackEvent(player.guildId, 'queue_end', track);
+		this.deps.voiceStatus.clear(player.guildId);
 		// After a stop this frame still carries the stopped track as "idle"; finishQueue or playerDestroy sends `ended` instead.
 		if (!player.transitionState.stopByCommand) publishPlayerState(this.deps, player, { source: 'queueEnd' });
 
@@ -276,6 +277,7 @@ export class QueueAdvancer {
 		this.deps.mixerService.markUnmanaged(player.guildId);
 		this.deps.mixerService.markFiltersStale?.(player.guildId);
 		this.deps.chatTtsService.clearGuild(player.guildId);
+		this.deps.voiceStatus.clear(player.guildId);
 		this.clearAdvancePending(player.guildId);
 		this.host.clearReconcile(player.guildId);
 		this.host.clearWatchdog(player.guildId);

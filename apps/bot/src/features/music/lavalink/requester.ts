@@ -24,3 +24,9 @@ export function resolveRequesterName(deps: LavalinkDeps, player: CustomPlayer, r
 	const member = deps.client.guilds.cache.get(player.guildId)?.members.cache.get(requesterId);
 	return member?.displayName ?? null;
 }
+
+export function resolveRequesterAvatarUrl(deps: LavalinkDeps, player: CustomPlayer, requesterId: string | null): string | null {
+	if (!requesterId) return null;
+	const member = deps.client.guilds.cache.get(player.guildId)?.members.cache.get(requesterId);
+	return member?.displayAvatarURL({ size: 64, extension: 'png' }) ?? null;
+}

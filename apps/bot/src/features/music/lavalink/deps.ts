@@ -10,6 +10,7 @@ import type { TrackService } from '../application/trackService.ts';
 import type { MixerService } from '../application/mixerService.ts';
 import type { SponsorBlockService } from '../application/sponsorBlockService.ts';
 import type { PlaybackReporter } from '../application/playbackReporter.ts';
+import type { VoiceStatusService } from '../application/voiceStatus.ts';
 import type { CustomPlayer } from './player/customPlayer.ts';
 import type { PlayerNotifier } from './player/playerNotifier.ts';
 import type { NowPlayingCardStore } from './player/nowPlayingCard.ts';
@@ -41,6 +42,7 @@ export interface LavalinkDeps {
 	readonly dataApi: DataApiClient;
 	readonly chatTtsService: ChatTtsService;
 	readonly playbackReporter: PlaybackReporter;
+	readonly voiceStatus: VoiceStatusService;
 	readonly incidentNotice: IncidentNoticeService;
 	readonly sponsorBlockService: SponsorBlockService;
 	readonly mixerService: MixerService;

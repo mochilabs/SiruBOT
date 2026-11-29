@@ -50,6 +50,7 @@ const container: Record<string, any> = {
 	playerNotifier: { updateController: playerNotifierUpdate },
 	mixerService,
 	playbackReporter: { reportPlaybackEvent },
+	voiceStatus: { showTrack: vi.fn(), clear: vi.fn() },
 	incidentNotice: { appendTo: async (message: string) => message },
 	sponsorBlockService: { startTrack: vi.fn(), stop: vi.fn(), tick: vi.fn(), prefetch: vi.fn(), queueChanged: vi.fn() }
 };
