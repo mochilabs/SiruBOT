@@ -61,5 +61,14 @@ export function useNavActivePath() {
 		setPill(null);
 	}, [pathname, setPill]);
 
+	// Signed-out tabs leave for Discord sign-in; a back-navigation restores this page from bfcache with the pill still set.
+	useEffect(() => {
+		const clearRestoredPill = (event: PageTransitionEvent) => {
+			if (event.persisted) setPill(null);
+		};
+		window.addEventListener("pageshow", clearRestoredPill);
+		return () => window.removeEventListener("pageshow", clearRestoredPill);
+	}, [setPill]);
+
 	return pillHref ?? pendingHref ?? pathname;
 }
