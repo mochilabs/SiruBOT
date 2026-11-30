@@ -4,6 +4,7 @@ import {
 	playerWebControlRequestSchema,
 	playerWebPlayRequestSchema,
 	playerWebSearchRequestSchema,
+	PLAYER_WEB_MAX_SEARCH_TRACKS,
 	playerWebResponseSchema,
 	playerWebTrackSchema,
 	playerWebVoiceContextRequestSchema,
@@ -193,12 +194,12 @@ describe('playerWeb response contract', () => {
 		expect(playerWebTrackSchema.safeParse(null as unknown).success).toBe(false);
 	});
 
-	it('rejects more than five tracks', () => {
+	it('rejects more tracks than the search limit', () => {
 		const result = playerWebResponseSchema.safeParse({
 			requestId: REQUEST_ID,
 			guildId: VALID_BASE.guildId,
 			kind: 'search',
-			tracks: Array.from({ length: 6 }, sampleTrack)
+			tracks: Array.from({ length: PLAYER_WEB_MAX_SEARCH_TRACKS + 1 }, sampleTrack)
 		});
 		expect(result.success).toBe(false);
 	});

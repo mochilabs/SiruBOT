@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useInView } from "react-intersection-observer";
 import Image from "next/image";
 import { PLAYER_WEB_CODE_SEARCH_EMPTY, type PlayerWebPlayOutcome } from "@sirubot/utils/playerWeb";
 import { formatDuration } from "@sirubot/utils/time";
@@ -167,6 +168,8 @@ async function requestSearch(guildId: string, query: string, signal: AbortSignal
 	}
 }
 
+const RESULT_PAGE_SIZE = 8;
+
 export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const toast = useToast();
 	const [query, setQuery] = useState("");
@@ -174,6 +177,8 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const debouncedQuery = useDebounce(trimmedQuery, 400);
 	const [searching, setSearching] = useState(false);
 	const [results, setResults] = useState<TrackSummary[] | null>(null);
+	const [visibleCount, setVisibleCount] = useState(RESULT_PAGE_SIZE);
+	const { ref: moreRef, inView: moreInView } = useInView({ rootMargin: "0px 0px 120px 0px" });
 	const [searchNotice, setSearchNotice] = useState<string | null>(null);
 	const [playingUri, setPlayingUri] = useState<string | null>(null);
 	const [addSheetOpen, setAddSheetOpen] = useState(false);
@@ -224,6 +229,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 			if (result.kind === "aborted") return;
 			if (result.kind === "tracks") {
 				setResults(result.tracks);
+				setVisibleCount(RESULT_PAGE_SIZE);
 				return;
 			}
 			const message = result.network ? "검색을 처리하지 못했어요." : playerErrorMessage(result.message, "검색을 처리하지 못했어요.");
@@ -249,6 +255,11 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 
 		void runSearch(debouncedQuery, { notifyOnError: false });
 	}, [canPlay, debouncedQuery, runSearch, trimmedQuery]);
+
+	const totalResults = results?.length ?? 0;
+	useEffect(() => {
+		if (moreInView && visibleCount < totalResults) setVisibleCount((count) => count + RESULT_PAGE_SIZE);
+	}, [moreInView, totalResults, visibleCount]);
 
 	useEffect(() => {
 		return () => {
@@ -358,7 +369,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 					/>
 				) : (
 					<div className="space-y-0.5 sm:max-h-[28rem] sm:overflow-y-auto sm:scrollbar-none">
-						{results.map((track, index) => (
+						{results.slice(0, visibleCount).map((track, index) => (
 						<SearchResultRow
 							key={`${track.uri}-${index}`}
 							track={track}
@@ -367,6 +378,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 							onPlay={playTrack}
 						/>
 						))}
+						{visibleCount < results.length && <div ref={moreRef} aria-hidden className="h-6" />}
 						</div>
 				)}
 			</div>

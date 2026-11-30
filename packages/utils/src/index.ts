@@ -170,6 +170,7 @@ export {
 } from './giveawayManage.js';
 export { type PanelPostResponse, panelPostRequestSchema, panelPostResponseSchema, type PanelPostType, panelPostTypeSchema } from './panelPost.js';
 export {
+	PLAYER_WEB_MAX_SEARCH_TRACKS,
 	PLAYER_WEB_CODE_SEARCH_EMPTY,
 	type PlayerVoiceContext,
 	PLAYER_WEB_SEEK_MAX_MS,
