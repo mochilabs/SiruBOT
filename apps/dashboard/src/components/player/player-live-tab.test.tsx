@@ -133,7 +133,19 @@ describe("live player context and recovery", () => {
     await render();
     await act(async () => { Source.instances[0].emit(snapshot()); });
     await act(async () => { element.querySelector<HTMLButtonElement>('button[aria-label="일시정지"]')?.click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 250)); });
     expect(element.querySelector('button[aria-label="일시정지"]')).not.toBeNull();
+  });
+
+  it("sends nothing when pause is toggled back before the debounce ends", async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetch);
+    await render();
+    await act(async () => { Source.instances[0].emit(snapshot()); });
+    await act(async () => { element.querySelector<HTMLButtonElement>('button[aria-label="일시정지"]')!.click(); });
+    await act(async () => { element.querySelector<HTMLButtonElement>('button[aria-label="재생"]')!.click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 250)); });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("keeps controls enabled while a command is in flight and sends only the last pause intent", async () => {
@@ -144,12 +156,14 @@ describe("live player context and recovery", () => {
     await act(async () => { Source.instances[0].emit(snapshot()); });
     const pause = element.querySelector<HTMLButtonElement>('button[aria-label="일시정지"]')!;
     await act(async () => { pause.click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 250)); });
     expect(fetch).toHaveBeenCalledTimes(1);
     const resume = element.querySelector<HTMLButtonElement>('button[aria-label="재생"]')!;
     expect(resume.disabled).toBe(false);
     await act(async () => { resume.click(); });
     expect(element.querySelector('button[aria-label="일시정지"]')).not.toBeNull();
     await act(async () => { resolve(Response.json({ ok: true })); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 250)); });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 

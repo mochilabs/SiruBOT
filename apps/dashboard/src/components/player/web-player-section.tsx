@@ -276,7 +276,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const isTypingDebounce = Boolean(trimmedQuery && !isUrl && canPlay && trimmedQuery !== debouncedQuery);
 	const showLoading = searching || isTypingDebounce;
 
-	const searchBody = (
+	const searchForm = (
 		<>
 			<form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row sm:items-center">
 			<div className="flex min-w-0 flex-1 items-center gap-2">
@@ -326,6 +326,11 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 			</p>
 		)}
 
+		</>
+	);
+
+	const searchResults = (
+		<>
 		{!results && showLoading && (
 			<div className="space-y-2" role="status" aria-label="검색 중">
 				{Array.from({ length: 6 }, (_, i) => (
@@ -393,8 +398,9 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 					<SheetHeader className="shrink-0 px-4 pt-5 pb-3">
 						<SheetTitle>곡 추가</SheetTitle>
 					</SheetHeader>
+					<div className="flex shrink-0 flex-col gap-3 px-4 pb-3">{searchForm}</div>
 					<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-						{searchBody}
+						{searchResults}
 						{!trimmedQuery && <PlayerClient guildId={guildId} onPlay={handleHistoryPlay} playingUrl={playingUri} />}
 					</div>
 				</SheetContent>
@@ -412,7 +418,8 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 					<VoiceStatusBadge guildId={guildId} />
 				</div>
 
-				{isDesktop && searchBody}
+				{isDesktop && searchForm}
+				{isDesktop && searchResults}
 			</Card>
 
 			{isDesktop && (
