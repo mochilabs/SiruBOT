@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { SOCIAL_PLATFORM_LABELS } from "@sirubot/utils/social";
-import { Bell, Pause, PencilLine, Play, Plus, Trash2 } from "lucide-react";
+import { Bell, Pause, PencilLine, Play, Plus } from "lucide-react";
 
+import { TrashConfirmIcon } from "@/components/motion/ui-icons";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { PanelError, PanelHeader, PanelLoading, WarningBox } from "@/components/servers/settings-shared";
 import { AddSubscriptionForm } from "@/components/servers/social/add-subscription-form";
@@ -210,7 +211,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 											aria-label={`${subscription.sourceName} 알림 삭제`}
 											disabled={busy}
 											className={confirming ? "ring-2 ring-destructive/50" : undefined}
-											icon={confirming ? <Trash2 size={14} className="text-destructive" /> : <Trash2 size={14} />}
+											icon={<TrashConfirmIcon armed={confirming} size={14} className={confirming ? "text-destructive" : undefined} />}
 											onClick={() => {
 												if (requestDelete(subscription.id)) void remove(subscription);
 											}}

@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Check, Copy, Images, Pencil, Trash2, Upload, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Images, Pencil, Upload, X } from "lucide-react";
 
+import { CopyCheckIcon, TrashConfirmIcon } from "@/components/motion/ui-icons";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -95,10 +96,17 @@ function AssetsPanel({ guildId }: { guildId: string }) {
     });
   };
 
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copiedTimerRef = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(copiedTimerRef.current), []);
+
   const handleCopyUrl = async (asset: GuildAsset) => {
     try {
       await navigator.clipboard.writeText(asset.url);
       toast.success("이미지 주소를 복사했어요.");
+      setCopiedId(asset.id);
+      window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = window.setTimeout(() => setCopiedId(null), 1600);
     } catch {
       toast.error("이미지 주소를 복사하지 못했어요.");
     }
@@ -250,7 +258,7 @@ function AssetsPanel({ guildId }: { guildId: string }) {
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={<Copy size={14} />}
+                    icon={<CopyCheckIcon copied={copiedId === asset.id} size={14} />}
                     onClick={() => void handleCopyUrl(asset)}
                   >
                     주소 복사
@@ -262,13 +270,7 @@ function AssetsPanel({ guildId }: { guildId: string }) {
                     className={cn(confirmDeleteId === asset.id && "ring-2 ring-destructive/50")}
                     loading={deletingId === asset.id}
                     disabled={deletingId !== null}
-                    icon={
-                      confirmDeleteId === asset.id ? (
-                        <Trash2 size={14} className="text-destructive" />
-                      ) : (
-                        <Trash2 size={14} />
-                      )
-                    }
+                    icon={<TrashConfirmIcon armed={confirmDeleteId === asset.id} size={14} className={cn(confirmDeleteId === asset.id && "text-destructive")} />}
                     onClick={() => void handleDelete(asset)}
                   />
                 </div>
