@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   BUILTIN_EQ_PRESETS,
   EQ_PRESET_MAX_PER_USER,
@@ -8,8 +8,9 @@ import {
   type EqPresetRef,
   type UserEqPreset,
 } from "@sirubot/utils/audioFilters";
-import { BookmarkPlus, Save, Trash2 } from "lucide-react";
 
+import { SubmitStateIcon } from "@/components/motion/form-icons";
+import { BookmarkPinIcon, TrashConfirmIcon } from "@/components/motion/ui-icons";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { Field } from "@/components/primitives/field";
 import { Badge } from "@/components/ui/badge";
@@ -96,6 +97,12 @@ export function FilterPresetManager({
   const [presetName, setPresetName] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [overwritten, setOverwritten] = useState(false);
+  useEffect(() => {
+    if (!overwritten) return;
+    const timer = setTimeout(() => setOverwritten(false), 1200);
+    return () => clearTimeout(timer);
+  }, [overwritten]);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -195,6 +202,7 @@ export function FilterPresetManager({
       }
       await mutatePresets();
       toast.success(`"${targetName}" 프리셋을 덮어썼어요.`);
+      setOverwritten(true);
     });
   };
 
@@ -216,8 +224,7 @@ export function FilterPresetManager({
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 items-center gap-2 sm:contents">
+      <div className="flex items-center gap-2">
         <Select
           value={selectedValue}
           items={selectItems}
@@ -256,21 +263,20 @@ export function FilterPresetManager({
         </Select>
 
         {activePreset && isModified && (
-          <Badge variant="warning" size="sm" className="shrink-0">
+          <Badge variant="warning" size="sm" className="hidden shrink-0 sm:inline-flex">
             수정됨
           </Badge>
         )}
-        </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 max-sm:justify-end">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
           <Button
             variant="ghost"
             size="sm"
-            icon={<BookmarkPlus className="h-3.5 w-3.5" />}
+            icon={<BookmarkPinIcon saved={saveOpen} size={14} />}
             disabled={disabled || saving || atMaxPresets}
             onClick={handleOpenSaveForm}
           >
-            새로 저장
+            <span className="sr-only sm:not-sr-only">새로 저장</span>
           </Button>
 
           {activePreset?.kind === "user" && (
@@ -278,8 +284,7 @@ export function FilterPresetManager({
               <Button
                 variant="ghost"
                 size="sm"
-                icon={<Save className="h-3.5 w-3.5" />}
-                loading={saving}
+                icon={<SubmitStateIcon state={saving ? "loading" : overwritten ? "success" : "idle"} size={14} />}
                 disabled={disabled}
                 onClick={() => void handleOverwrite()}
                 title="덮어쓰기"
@@ -289,7 +294,7 @@ export function FilterPresetManager({
               <Button
                 variant="danger"
                 size="sm"
-                icon={<Trash2 className="h-3.5 w-3.5" />}
+                icon={<TrashConfirmIcon armed={confirmDeleteOpen} size={14} />}
                 disabled={disabled || deleting}
                 onClick={() => setConfirmDeleteOpen(true)}
                 title="삭제"
