@@ -118,14 +118,14 @@ function LivePlayerSession({ guildId, compact, leading }: { guildId: string; com
         guildId={guildId}
         flat={!compact}
       />
-      <FilterPanel
-        state={player}
-        guildId={guildId}
-        unavailable={unavailable}
-      />
       <LyricsPanel
         state={player}
         receivedAt={receivedAt}
+        guildId={guildId}
+        unavailable={unavailable}
+      />
+      <FilterPanel
+        state={player}
         guildId={guildId}
         unavailable={unavailable}
       />
