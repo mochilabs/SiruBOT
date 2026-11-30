@@ -307,12 +307,6 @@ export function FilterPresetManager({
         </div>
       </div>
 
-      {activePreset?.kind === "builtin" && (
-        <p className="text-xs text-muted-foreground">
-          기본 프리셋은 수정·삭제할 수 없으며, 새 프리셋으로만 저장할 수 있어요.
-        </p>
-      )}
-
       {atMaxPresets && (
         <p role="status" className="text-xs text-warning">
           사용자 프리셋은 최대 {EQ_PRESET_MAX_PER_USER}개까지 저장할 수 있어요. 기존

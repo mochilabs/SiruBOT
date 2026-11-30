@@ -337,7 +337,7 @@ describe("FilterPanel", () => {
     window.localStorage.removeItem("sirubot:player:filter-panel-open");
   });
 
-  it("does not show overwrite/delete for builtin presets and allows saving as new", async () => {
+  it("hides overwrite and delete for builtin presets and allows saving as new", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       Response.json({
         preset: {
@@ -359,7 +359,6 @@ describe("FilterPanel", () => {
 
     expect(findButton("덮어쓰기")).toBeUndefined();
     expect(findButton("삭제")).toBeUndefined();
-    expect(host.textContent).toContain("새 프리셋으로만 저장");
 
     await act(async () => {
       findButton("새로 저장")?.click();
