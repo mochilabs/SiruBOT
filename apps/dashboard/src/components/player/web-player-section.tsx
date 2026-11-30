@@ -33,6 +33,7 @@ interface TrackSummary {
 	isStream: boolean;
 }
 
+const isSafeArtworkUrl = (value: string) => /^https:\/\//i.test(value.trim());
 const isPlayableUrl = (value: string) => /^https?:\/\//i.test(value.trim());
 
 function VoiceStatusBadge({ guildId, compact = false }: { guildId: string; compact?: boolean }) {
@@ -82,9 +83,9 @@ function SearchResultRow({
 		.join(" · ");
 	return (
 		<div className="flex min-w-0 items-center gap-3 rounded-row p-2 transition-colors duration-fast hover:bg-surface-2 pointer-coarse:active:bg-surface-2">
-			{track.artworkUrl ? (
+			{track.artworkUrl && isSafeArtworkUrl(track.artworkUrl) ? (
 				<div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-control-inner">
-					<Image src={track.artworkUrl} alt="" fill className="object-cover" sizes="48px" unoptimized />
+					<Image src={track.artworkUrl} alt="" referrerPolicy="no-referrer" fill className="object-cover" sizes="48px" unoptimized />
 				</div>
 			) : (
 				<div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-control-inner bg-surface-1 text-muted-foreground">

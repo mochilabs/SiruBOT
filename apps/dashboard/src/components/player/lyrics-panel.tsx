@@ -65,6 +65,7 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
     >
       <button
         type="button"
+        aria-label={toggleable ? "가사" : undefined}
         aria-expanded={toggleable ? open : undefined}
         aria-controls={toggleable ? bodyId : undefined}
         disabled={!toggleable}
