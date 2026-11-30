@@ -1,6 +1,7 @@
 import { container } from '@sapphire/framework';
 import { ChatInputCommandInteraction, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import * as view from '../views/stop.ts';
+import { deletePanelNoticeLater } from '../../lavalink/panelNotice.ts';
 import { actorFromMember } from '../../application/actor.ts';
 
 export const name = 'stop';
@@ -16,8 +17,9 @@ export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcomman
 export async function run(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
 	await interaction.deferReply();
 	await container.music.stop(actorFromMember(interaction.member));
-	await interaction.editReply({
+	const reply = await interaction.editReply({
 		components: [view.stop()],
 		flags: [MessageFlags.IsComponentsV2]
 	});
+	await deletePanelNoticeLater(container.guildService, interaction.guildId, reply);
 }
