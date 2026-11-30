@@ -80,7 +80,7 @@ function SearchResultRow({
 		.filter(Boolean)
 		.join(" · ");
 	return (
-		<div className="flex min-w-0 items-center gap-3 rounded-row p-2 transition-colors duration-fast hover:bg-surface-2">
+		<div className="flex min-w-0 items-center gap-3 rounded-row p-2 transition-colors duration-fast hover:bg-surface-2 pointer-coarse:active:bg-surface-2">
 			{track.artworkUrl ? (
 				<div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-control-inner">
 					<Image src={track.artworkUrl} alt="" fill className="object-cover" sizes="48px" unoptimized />
@@ -376,7 +376,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 			aria-haspopup="dialog"
 			aria-expanded={addSheetOpen}
 			onClick={() => setAddSheetOpen(true)}
-			className="flex min-h-14 w-full items-center gap-3 rounded-control bg-surface-2 px-3 py-2 text-left transition-colors duration-fast hover:bg-surface-3 sm:hidden"
+			className="flex min-h-14 w-full items-center gap-3 rounded-control bg-surface-2 px-3 py-2 text-left transition-[background-color,transform] duration-fast hover:bg-surface-3 active:scale-[0.99] sm:hidden"
 		>
 			<Search size={16} aria-hidden className="shrink-0 text-muted-foreground" />
 			<span className="min-w-0 flex-1 text-sm font-semibold text-foreground">곡 추가</span>

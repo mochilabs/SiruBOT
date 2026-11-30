@@ -41,6 +41,8 @@ interface PlayerStats {
 	totalPlays: number;
 }
 
+const PAGE_SIZE = 10;
+
 const playerStatsFetcher = createApiFetcher<PlayerStats>("재생 기록을 불러오지 못했어요.");
 
 function SectionHeading({ icon, title }: { icon: React.ReactNode; title: string }) {
@@ -67,7 +69,7 @@ function TrackRow({
 }) {
 	const safeUrl = /^https?:\/\//i.test(track.url) ? track.url : null;
 	return (
-		<div className="group/row flex min-w-0 items-center gap-3 rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2">
+		<div className="group/row flex min-w-0 items-center gap-3 rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2 pointer-coarse:active:bg-surface-2">
 			<span className="w-4 shrink-0 text-xs font-bold tabular-nums text-muted-foreground">{index + 1}</span>
 			{track.thumbnail ? (
 				<div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-control">
@@ -138,6 +140,7 @@ export function PlayerClient({
 	playingUrl?: string | null;
 }) {
 	const [tab, setTab] = useState<"top" | "recent">("top");
+	const [visible, setVisible] = useState(PAGE_SIZE);
 	const { data, error, isLoading, mutate } = useGuildResource<PlayerStats>(guildId, "/player", { fetcher: playerStatsFetcher });
 
 	const handleRetry = () => {
@@ -191,7 +194,10 @@ export function PlayerClient({
 		<div className="space-y-8">
 			<Card padding="lg" className="gap-4 max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:gap-5 sm:p-6">
 				<div className="flex flex-wrap items-center justify-between gap-3">
-					<Tabs value={tab} onValueChange={(key) => setTab(key as "top" | "recent")} aria-label="재생 기록 뷰">
+					<Tabs value={tab} onValueChange={(key) => {
+							setTab(key as "top" | "recent");
+							setVisible(PAGE_SIZE);
+						}} aria-label="재생 기록 뷰">
 						<TabsList>
 							<TabsTrigger value="top">많이 듣는 곡</TabsTrigger>
 							<TabsTrigger value="recent">최근 재생</TabsTrigger>
@@ -205,7 +211,7 @@ export function PlayerClient({
 				{tab === "top" ? (
 					top.length > 0 ? (
 						<div className="space-y-0.5">
-							{top.map((track, index) => (
+							{top.slice(0, visible).map((track, index) => (
 								<TrackRow
 									key={track.id}
 									index={index}
@@ -221,7 +227,7 @@ export function PlayerClient({
 					)
 				) : recent.length > 0 ? (
 					<div className="space-y-0.5">
-						{recent.map((track, index) => (
+						{recent.slice(0, visible).map((track, index) => (
 							<TrackRow
 								key={`${track.id}-${track.playedAt}`}
 								index={index}
@@ -239,6 +245,12 @@ export function PlayerClient({
 					</div>
 				) : (
 					<EmptyState icon={History} title="최근 재생 기록이 없어요." size="sm" />
+				)}
+
+				{(tab === "top" ? top : recent).length > visible && (
+					<Button variant="secondary" className="w-full" onClick={() => setVisible((count) => count + PAGE_SIZE)}>
+						더 보기
+					</Button>
 				)}
 			</Card>
 		</div>

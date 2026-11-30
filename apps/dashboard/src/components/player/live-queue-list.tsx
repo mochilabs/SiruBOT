@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
 import { formatDuration } from "@sirubot/utils/time";
 import { ChevronDown, ChevronUp, ListMusic, MoreVertical, Play, Shuffle, Trash2, X } from "lucide-react";
@@ -47,16 +47,34 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
   const [awaitingState, setAwaitingState] = useState(false);
   const controlsDisabled = unavailable || controlBlocked || pendingKey !== null || awaitingState;
 
+  type QueueRow = LivePlayerState["queue"][number];
+  const serverSignature = `${state.queueLength}|${state.queue.map((track) => track.uri || track.title).join("|")}`;
+  const [optimistic, setOptimistic] = useState<{ queue: QueueRow[]; signature: string } | null>(null);
+  const optimisticRef = useRef(optimistic);
+  optimisticRef.current = optimistic;
+  const chainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const queue = optimistic ? optimistic.queue : state.queue;
+  const queueLength = optimistic ? state.queueLength - (state.queue.length - optimistic.queue.length) : state.queueLength;
+
+  useEffect(() => {
+    if (optimistic && optimistic.signature === serverSignature) setOptimistic(null);
+  }, [optimistic, serverSignature]);
+  useEffect(() => {
+    if (!optimistic) return;
+    const timer = setTimeout(() => setOptimistic(null), 4000);
+    return () => clearTimeout(timer);
+  }, [optimistic]);
+
   const rowKeys = useMemo(() => {
     const seen = new Map<string, number>();
-    return state.queue.map((track) => {
+    return queue.map((track) => {
       const base = track.uri || track.title;
       const n = (seen.get(base) ?? 0) + 1;
       seen.set(base, n);
       return `${base}#${n}`;
     });
-  }, [state.queue]);
-  const queueSignature = `${state.queueLength}|${rowKeys.join("|")}`;
+  }, [queue]);
+  const queueSignature = serverSignature;
 
   // Rows stagger in on mount only; the flag clears once the last staggered row (9 × 40ms + 220ms) has landed.
   const [animateEntry, setAnimateEntry] = useState(true);
@@ -74,8 +92,8 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
     setAwaitingState(false);
   }, [queueSignature]);
 
-  const totalMs = state.queue.reduce((sum, track) => sum + (track.isStream ? 0 : track.durationMs), 0);
-  const hiddenCount = Math.max(0, state.queueLength - state.queue.length);
+  const totalMs = queue.reduce((sum, track) => sum + (track.isStream ? 0 : track.durationMs), 0);
+  const hiddenCount = Math.max(0, queueLength - queue.length);
 
   async function runQueueAction(
     key: string,
@@ -95,24 +113,58 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
     setAwaitingState(true);
   }
 
+  function runOptimisticQueueAction(
+    next: QueueRow[],
+    action: PlayerWebControlAction,
+    params: PlayerCommandParams,
+  ) {
+    if (unavailable || controlBlocked || pendingKey !== null || awaitingState) return;
+    const length = queueLength - (queue.length - next.length);
+    setOptimistic({ queue: next, signature: `${length}|${next.map((track) => track.uri || track.title).join("|")}` });
+    const task = async () => {
+      const result = await sendPlayerCommand(guildId, action, params);
+      if (!result.ok) {
+        toast.error(result.message ?? "명령을 전달하지 못했어요.");
+        setOptimistic(null);
+        void refreshVoiceContext();
+      }
+    };
+    chainRef.current = chainRef.current.then(task, task);
+  }
+
+  function moveRow(from: number, to: number) {
+    const next = [...queue];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    runOptimisticQueueAction(next, "queue-move", { from, to });
+  }
+
+  function removeRow(index: number) {
+    runOptimisticQueueAction(
+      queue.filter((_, i) => i !== index),
+      "queue-remove",
+      { index },
+    );
+  }
+
   return (
     <section className="flex flex-col gap-3 border-t border-border-subtle pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-bold text-foreground">대기열</h3>
           <Badge variant="primary" size="sm">
-            {state.queueLength}곡{totalMs > 0 ? ` · ${formatDuration(totalMs)}` : ""}
+            {queueLength}곡{totalMs > 0 ? ` · ${formatDuration(totalMs)}` : ""}
           </Badge>
         </div>
 
-        {state.queue.length > 0 && (
+        {queue.length > 0 && (
           <div className="flex items-center gap-1.5">
             <Button
               variant="ghost"
               size="sm"
               icon={<Shuffle size={14} />}
               loading={pendingKey === "shuffle"}
-              disabled={controlsDisabled || state.queueLength < 2}
+              disabled={controlsDisabled || queueLength < 2}
               title={controlBlocked ? CONTROL_BLOCKED_HINT : "대기열 섞기"}
               onClick={() => void runQueueAction("shuffle", "queue-shuffle", undefined, "대기열을 섞었어요.")}
             >
@@ -132,11 +184,11 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
         )}
       </div>
 
-      {controlBlocked && state.queue.length > 0 && (
+      {controlBlocked && queue.length > 0 && (
         <p className="text-xs text-muted-foreground">{CONTROL_BLOCKED_HINT}</p>
       )}
 
-      {state.queue.length === 0 ? (
+      {queue.length === 0 ? (
         <EmptyState
           icon={ListMusic}
           size="sm"
@@ -145,10 +197,10 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
         />
       ) : (
         <ol className="max-h-[26rem] space-y-0.5 overflow-y-auto scrollbar-none">
-          {state.queue.map((track, index) => (
+          {queue.map((track, index) => (
             <li
               key={rowKeys[index]}
-              className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-row p-2 transition-colors duration-fast hover:bg-surface-2 [contain-intrinsic-size:auto_4rem] [content-visibility:auto] ${animateEntry ? "animate-page-in opacity-0" : ""}`}
+              className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-row p-2 transition-colors duration-fast hover:bg-surface-2 pointer-coarse:active:bg-surface-2 [contain-intrinsic-size:auto_4rem] [content-visibility:auto] ${animateEntry ? "animate-page-in opacity-0" : ""}`}
               style={
                 animateEntry
                   ? { animationDelay: `${Math.min(index, 9) * 40}ms`, animationFillMode: "forwards" }
@@ -213,33 +265,30 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                   size="icon-sm"
                   className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   icon={<ChevronUp size={14} />}
-                  loading={pendingKey === `up-${index}`}
                   disabled={controlsDisabled || index === 0}
                   title={controlBlocked ? CONTROL_BLOCKED_HINT : "위로 이동"}
                   aria-label={`${track.title} 위로 이동`}
-                  onClick={() => void runQueueAction(`up-${index}`, "queue-move", { from: index, to: index - 1 }, "순서를 바꿨어요.")}
+                  onClick={() => moveRow(index, index - 1)}
                 />
                 <Button
                   variant="ghost"
                   size="icon-sm"
                   className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   icon={<ChevronDown size={14} />}
-                  loading={pendingKey === `down-${index}`}
-                  disabled={controlsDisabled || index === state.queue.length - 1}
+                  disabled={controlsDisabled || index === queue.length - 1}
                   title={controlBlocked ? CONTROL_BLOCKED_HINT : "아래로 이동"}
                   aria-label={`${track.title} 아래로 이동`}
-                  onClick={() => void runQueueAction(`down-${index}`, "queue-move", { from: index, to: index + 1 }, "순서를 바꿨어요.")}
+                  onClick={() => moveRow(index, index + 1)}
                 />
                 <Button
                   variant="ghost"
                   size="icon-sm"
                   className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   icon={<X size={14} />}
-                  loading={pendingKey === `remove-${index}`}
                   disabled={controlsDisabled}
                   title={controlBlocked ? CONTROL_BLOCKED_HINT : "대기열에서 제거"}
                   aria-label={`${track.title} 대기열에서 제거`}
-                  onClick={() => void runQueueAction(`remove-${index}`, "queue-remove", { index }, "대기열에서 뺐어요.")}
+                  onClick={() => removeRow(index)}
                 />
               </div>
               <div className="ml-auto shrink-0 sm:hidden">
@@ -265,21 +314,21 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={index === 0}
-                        onClick={() => void runQueueAction(`up-${index}`, "queue-move", { from: index, to: index - 1 }, "순서를 바꿨어요.")}
+                        onClick={() => moveRow(index, index - 1)}
                       >
                         <ChevronUp size={14} />
                         위로 이동
                       </DropdownMenuItem>
                       <DropdownMenuItem
-                        disabled={index === state.queue.length - 1}
-                        onClick={() => void runQueueAction(`down-${index}`, "queue-move", { from: index, to: index + 1 }, "순서를 바꿨어요.")}
+                        disabled={index === queue.length - 1}
+                        onClick={() => moveRow(index, index + 1)}
                       >
                         <ChevronDown size={14} />
                         아래로 이동
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         variant="destructive"
-                        onClick={() => void runQueueAction(`remove-${index}`, "queue-remove", { index }, "대기열에서 뺐어요.")}
+                        onClick={() => removeRow(index)}
                       >
                         <X size={14} />
                         대기열에서 제거
@@ -305,7 +354,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
           void runQueueAction("clear", "queue-clear", undefined, "대기열을 비웠어요.").then(() => setConfirmClear(false))
         }
       >
-        대기 중인 곡 {state.queueLength}곡이 모두 사라져요.
+        대기 중인 곡 {queueLength}곡이 모두 사라져요.
       </ConfirmDialog>
     </section>
   );

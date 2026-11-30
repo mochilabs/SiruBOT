@@ -19,8 +19,9 @@ import { cn } from "@/lib/utils";
 
 import { FavoriteHeart } from "./favorite-heart";
 import { interpolatedPositionMs, isPositionAdvancing, ProgressBar } from "./live-progress-bar";
-import { CONTROL_BLOCKED_HINT, sendPlayerCommand, VOICE_CONTEXT_REFRESH_MS } from "./player-command";
+import { CONTROL_BLOCKED_HINT, VOICE_CONTEXT_REFRESH_MS } from "./player-command";
 import { useArtworkColor } from "./use-artwork-color";
+import { useOptimisticPlayer } from "./use-optimistic-player";
 import { useVoiceContext } from "./voice-context";
 
 const VOLUME_SEND_DEBOUNCE_MS = 400;
@@ -63,32 +64,15 @@ export function NowPlaying({
   const displayState = useMemo(() => (unavailable && !state.stale ? { ...state, stale: true } : state), [state, unavailable]);
   const now = useNow(1000, isPositionAdvancing(displayState));
   const positionMs = interpolatedPositionMs(displayState, receivedAt, now);
-  const [pendingAction, setPendingAction] = useState<
-    "pause" | "resume" | "skip" | "previous" | "stop" | "repeat" | null
-  >(null);
   const [volumeOverride, setVolumeOverride] = useState<number | null>(null);
   const volumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const commandPendingRef = useRef(false);
-  const volumePendingRef = useRef(false);
   const volumeHoldRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [volumePending, setVolumePending] = useState(false);
   const { data: voiceData, mutate: refreshVoiceContext } = useVoiceContext(guildId, {
     refreshInterval: VOICE_CONTEXT_REFRESH_MS,
   });
   const controlBlocked = voiceData?.voice ? !voiceData.voice.canControl : false;
   const botChannelName = voiceData?.voice?.botVoiceChannelName ?? null;
-  const stateSignature = `${state.paused}|${state.repeatMode}|${Math.round(state.volume)}|${state.trackUri ?? ""}|${state.playing}`;
-  const [settlingSignature, setSettlingSignature] = useState<string | null>(null);
-  const settling = settlingSignature !== null && settlingSignature === stateSignature;
-  useEffect(() => {
-    if (settlingSignature === null) return;
-    const timer = setTimeout(() => setSettlingSignature(null), 3000);
-    return () => clearTimeout(timer);
-  }, [settlingSignature]);
-  useEffect(() => {
-    if (settlingSignature !== null && settlingSignature !== stateSignature) setSettlingSignature(null);
-  }, [settlingSignature, stateSignature]);
-  const controlsDisabled = unavailable || volumePending || volumeOverride !== null || controlBlocked || settling;
+  const controlsDisabled = unavailable || controlBlocked;
 
   useEffect(() => {
     void refreshVoiceContext();
@@ -107,114 +91,49 @@ export function NowPlaying({
     };
   }, []);
   useEffect(() => {
-    if (volumeOverride !== null && !volumePending && Math.round(state.volume) === volumeOverride) {
+    if (volumeOverride !== null && Math.round(state.volume) === volumeOverride) {
       if (volumeHoldRef.current) clearTimeout(volumeHoldRef.current);
       setVolumeOverride(null);
     }
-  }, [state.volume, volumeOverride, volumePending]);
+  }, [state.volume, volumeOverride]);
 
-  const stateSignatureRef = useRef(stateSignature);
-  stateSignatureRef.current = stateSignature;
-  const displayedPaused = state.paused;
-  const displayedRepeat = state.repeatMode;
   const displayedVolume = volumeOverride ?? Math.round(state.volume);
   const hasCurrentTrack =
     state.playing || state.paused || state.trackTitle !== null;
 
-  const failCommand = useCallback(
-    (result: { ok: boolean; message?: string }, fallbackMessage: string) => {
-      toast.error(
-        result.ok ? fallbackMessage : result.message || fallbackMessage,
-      );
-    },
-    [toast],
+  const { displayedPaused, displayedRepeat, slow, togglePause, cycleRepeat, runOneShot, sendQueued } = useOptimisticPlayer(
+    guildId,
+    state,
+    (message) => toast.error(message),
   );
-
-  const handleTogglePause = useCallback(async () => {
-    if (commandPendingRef.current || controlsDisabled) return;
-    commandPendingRef.current = true;
-    const action = displayedPaused ? "resume" : "pause";
-    setPendingAction(action);
-    const result = await sendPlayerCommand(guildId, action);
-    if (!result.ok) failCommand(result, "명령을 전달하지 못했어요.");
-    if (result.ok) setSettlingSignature(stateSignatureRef.current);
-    setPendingAction(null);
-    commandPendingRef.current = false;
-  }, [controlsDisabled, displayedPaused, failCommand, guildId]);
-
-  const handleSkip = useCallback(async () => {
-    if (commandPendingRef.current || controlsDisabled) return;
-    commandPendingRef.current = true;
-    setPendingAction("skip");
-    const result = await sendPlayerCommand(guildId, "skip");
-    if (!result.ok) failCommand(result, "명령을 전달하지 못했어요.");
-    if (result.ok) setSettlingSignature(stateSignatureRef.current);
-    setPendingAction(null);
-    commandPendingRef.current = false;
-  }, [controlsDisabled, failCommand, guildId]);
-
-  const handlePrevious = useCallback(async () => {
-    if (commandPendingRef.current || controlsDisabled) return;
-    commandPendingRef.current = true;
-    setPendingAction("previous");
-    const result = await sendPlayerCommand(guildId, "previous");
-    if (!result.ok) failCommand(result, "이전 곡을 재생하지 못했어요.");
-    if (result.ok) setSettlingSignature(stateSignatureRef.current);
-    setPendingAction(null);
-    commandPendingRef.current = false;
-  }, [controlsDisabled, failCommand, guildId]);
-
-  const handleStop = useCallback(async () => {
-    if (commandPendingRef.current || controlsDisabled) return;
-    commandPendingRef.current = true;
-    setPendingAction("stop");
-    const result = await sendPlayerCommand(guildId, "stop");
-    if (!result.ok) failCommand(result, "정지하지 못했어요.");
-    if (result.ok) setSettlingSignature(stateSignatureRef.current);
-    setPendingAction(null);
-    commandPendingRef.current = false;
-  }, [controlsDisabled, failCommand, guildId]);
-
-  const handleRepeat = useCallback(async () => {
-    if (commandPendingRef.current || controlsDisabled) return;
-    commandPendingRef.current = true;
-    setPendingAction("repeat");
-    const result = await sendPlayerCommand(guildId, "repeat");
-    if (!result.ok) failCommand(result, "반복 설정을 바꾸지 못했어요.");
-    if (result.ok) setSettlingSignature(stateSignatureRef.current);
-    setPendingAction(null);
-    commandPendingRef.current = false;
-  }, [controlsDisabled, failCommand, guildId]);
+  const handleTogglePause = togglePause;
+  const handleRepeat = cycleRepeat;
+  const handlePrevious = useCallback(() => runOneShot("previous", "이전 곡을 재생하지 못했어요."), [runOneShot]);
+  const handleSkip = useCallback(() => runOneShot("skip", "명령을 전달하지 못했어요."), [runOneShot]);
+  const handleStop = useCallback(() => runOneShot("stop", "정지하지 못했어요."), [runOneShot]);
 
   const handleVolumeChange = useCallback(
     (volume: number) => {
-      if (unavailable || controlBlocked || volumePendingRef.current || commandPendingRef.current) return;
+      if (unavailable || controlBlocked) return;
       setVolumeOverride(volume);
       if (volumeTimerRef.current) clearTimeout(volumeTimerRef.current);
       if (volumeHoldRef.current) clearTimeout(volumeHoldRef.current);
       volumeTimerRef.current = setTimeout(async () => {
-        volumePendingRef.current = true;
-        setVolumePending(true);
-        const result = await sendPlayerCommand(guildId, "volume", volume);
-        if (!result.ok) failCommand(result, "볼륨을 적용하지 못했어요.");
-        if (!result.ok) {
+        const ok = await sendQueued("volume", volume, "볼륨을 적용하지 못했어요.");
+        if (!ok) {
           setVolumeOverride(null);
         } else {
           volumeHoldRef.current = setTimeout(() => setVolumeOverride(null), 3000);
         }
-        volumePendingRef.current = false;
-        setVolumePending(false);
       }, VOLUME_SEND_DEBOUNCE_MS);
     },
-    [controlBlocked, failCommand, guildId, unavailable],
+    [controlBlocked, sendQueued, unavailable],
   );
 
   const statusLabel =
     unavailable ? "연결 확인 중" : state.paused ? "일시정지" : state.playing ? "재생 중" : "대기 중";
   const repeatLabel =
     displayedRepeat === "off" ? "반복 안 함" : displayedRepeat === "track" ? "한 곡 반복" : "대기열 반복";
-  const busy = (own: NonNullable<typeof pendingAction>[]) =>
-    pendingAction !== null && !own.includes(pendingAction);
   const commandsOff = controlsDisabled || !hasCurrentTrack;
 
   const [seekTargetMs, setSeekTargetMs] = useState<number | null>(null);
@@ -228,18 +147,12 @@ export function NowPlaying({
   }, [canSeek]);
 
   const handleSeekConfirm = useCallback(async () => {
-    if (seekTargetMs === null || commandPendingRef.current || controlsDisabled) return;
-    commandPendingRef.current = true;
+    if (seekTargetMs === null || seekPending || controlsDisabled) return;
     setSeekPending(true);
-    const result = await sendPlayerCommand(guildId, "seek", { positionMs: seekTargetMs });
-    if (!result.ok) {
-      failCommand(result, "재생 위치를 옮기지 못했어요.");
-    } else {
-      setSeekTargetMs(null);
-    }
+    const ok = await sendQueued("seek", { positionMs: seekTargetMs }, "재생 위치를 옮기지 못했어요.");
+    if (ok) setSeekTargetMs(null);
     setSeekPending(false);
-    commandPendingRef.current = false;
-  }, [controlsDisabled, failCommand, guildId, seekTargetMs]);
+  }, [controlsDisabled, seekPending, seekTargetMs, sendQueued]);
 
   const favoriteUri = hasCurrentTrack && /^https?:\/\//i.test(state.trackUri ?? "") ? state.trackUri : null;
   const { data: favoriteState, mutate: mutateFavorite } = useGuildResource(
@@ -257,6 +170,8 @@ export function NowPlaying({
     const removeTrackId = isFavorite ? (favoriteState?.trackId ?? null) : null;
     const removing = removeTrackId !== null;
     setFavoritePending(true);
+    void mutateFavorite({ favorite: !removing, trackId: removeTrackId }, { revalidate: false });
+    if (!removing) setHeartBurst((n) => n + 1);
     try {
       const res = removing
         ? await fetch(`/api/favorites?trackId=${encodeURIComponent(removeTrackId)}`, { method: "DELETE" })
@@ -273,9 +188,10 @@ export function NowPlaying({
       if (removing) {
         if (res.ok || body?.alreadyRemoved) toast.success("즐겨찾기에서 뺐어요.");
         else toast.error(body?.error ?? "즐겨찾기에서 빼지 못했어요.");
-      } else if (res.ok) setHeartBurst((n) => n + 1);
-      else if (body?.alreadyAdded) toast.info("이미 즐겨찾기에 있는 곡이에요.");
-      else toast.error(body?.error ?? "즐겨찾기에 추가하지 못했어요.");
+      } else if (!res.ok) {
+        if (body?.alreadyAdded) toast.info("이미 즐겨찾기에 있는 곡이에요.");
+        else toast.error(body?.error ?? "즐겨찾기에 추가하지 못했어요.");
+      }
     } catch {
       toast.error(removing ? "즐겨찾기에서 빼지 못했어요." : "즐겨찾기에 추가하지 못했어요.");
     } finally {
@@ -466,8 +382,8 @@ export function NowPlaying({
               setPrevBurst((n) => n + 1);
               void handlePrevious();
             }}
-            loading={pendingAction === "previous"}
-            disabled={commandsOff || busy(["previous"])}
+            loading={slow.has("previous")}
+            disabled={commandsOff}
             aria-label="이전 곡"
           />
           <Button
@@ -476,8 +392,7 @@ export function NowPlaying({
             className="max-sm:order-3 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={<PlayPauseIcon playing={!displayedPaused} size={18} />}
             onClick={handleTogglePause}
-            loading={pendingAction === "pause" || pendingAction === "resume"}
-            disabled={commandsOff || busy(["pause", "resume"])}
+                        disabled={commandsOff}
             aria-label={displayedPaused ? "재생" : "일시정지"}
           />
           <Button
@@ -489,8 +404,8 @@ export function NowPlaying({
               setNextBurst((n) => n + 1);
               void handleSkip();
             }}
-            loading={pendingAction === "skip"}
-            disabled={commandsOff || busy(["skip"])}
+            loading={slow.has("skip")}
+            disabled={commandsOff}
             aria-label="다음 곡"
           />
         </div>
@@ -501,8 +416,7 @@ export function NowPlaying({
             className={cn(displayedRepeat === "off" && "text-foreground", "max-sm:order-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
             icon={<RepeatModeIcon mode={displayedRepeat} />}
             onClick={handleRepeat}
-            loading={pendingAction === "repeat"}
-            disabled={commandsOff || busy(["repeat"])}
+                        disabled={commandsOff}
             aria-label={repeatLabel}
             title={repeatLabel}
           />
@@ -512,8 +426,8 @@ export function NowPlaying({
             className="text-foreground max-sm:order-5 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={<Square size={16} />}
             onClick={handleStop}
-            loading={pendingAction === "stop"}
-            disabled={commandsOff || busy(["stop"])}
+            loading={slow.has("stop")}
+            disabled={commandsOff}
             aria-label="정지"
           />
         </div>
@@ -526,7 +440,7 @@ export function NowPlaying({
             max={PLAYER_VOLUME_MAX}
             step={1}
             onChange={handleVolumeChange}
-            disabled={unavailable || controlBlocked || volumePending || pendingAction !== null || !hasCurrentTrack}
+            disabled={unavailable || controlBlocked || !hasCurrentTrack}
             showValue={false}
             label="볼륨"
             hideLabel
@@ -573,8 +487,7 @@ export function NowPlaying({
             size="icon"
             icon={<PlayPauseIcon playing={!displayedPaused} />}
             onClick={handleTogglePause}
-            loading={pendingAction === "pause" || pendingAction === "resume"}
-            disabled={commandsOff || busy(["pause", "resume"])}
+                        disabled={commandsOff}
             aria-label={displayedPaused ? "재생" : "일시정지"}
           />
           <Button
@@ -586,8 +499,8 @@ export function NowPlaying({
               setNextBurst((n) => n + 1);
               void handleSkip();
             }}
-            loading={pendingAction === "skip"}
-            disabled={commandsOff || busy(["skip"])}
+            loading={slow.has("skip")}
+            disabled={commandsOff}
             aria-label="다음 곡"
           />
           {!state.isStream && state.durationMs > 0 && (
