@@ -4,8 +4,8 @@ import { m, useReducedMotion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
 
-const SPRING_SNAPPY = { type: "spring" as const, stiffness: 320, damping: 22 };
-const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
+import { EASE_OUT_EXPO, SPRING_SNAPPY } from "./tokens";
+
 
 export function CopyCheckIcon({
   copied,

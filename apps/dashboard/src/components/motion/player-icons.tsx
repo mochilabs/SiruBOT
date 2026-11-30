@@ -4,13 +4,12 @@ import { m, useReducedMotion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
 
+import { EASE_OUT_EXPO, SPRING_SNAPPY_SOFT } from "./tokens";
+
 const PLAY_LEFT = "M 6 4 L 13 8 L 13 16 L 6 20 Z";
 const PLAY_RIGHT = "M 13 8 L 20 12 L 20 12 L 13 16 Z";
 const PAUSE_LEFT = "M 6 4 L 10 4 L 10 20 L 6 20 Z";
 const PAUSE_RIGHT = "M 14 4 L 18 4 L 18 20 L 14 20 Z";
-
-const SPRING_SNAPPY = { type: "spring" as const, stiffness: 320, damping: 24 };
-const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 export function PlayPauseIcon({
   playing,
@@ -22,7 +21,7 @@ export function PlayPauseIcon({
   className?: string;
 }) {
   const reduce = useReducedMotion();
-  const transition = reduce ? { duration: 0 } : SPRING_SNAPPY;
+  const transition = reduce ? { duration: 0 } : SPRING_SNAPPY_SOFT;
 
   return (
     <m.svg
@@ -105,7 +104,7 @@ export function RepeatModeIcon({
         style={{ transformOrigin: "12px 12px", transformBox: "view-box" }}
         initial={false}
         animate={{ scale: isTrack ? 1 : 0, opacity: isTrack ? 1 : 0 }}
-        transition={reduce ? { duration: 0 } : SPRING_SNAPPY}
+        transition={reduce ? { duration: 0 } : SPRING_SNAPPY_SOFT}
       >
         <path d="M11 10.5 12.2 9.5V14.5" strokeWidth={2} />
       </m.g>
@@ -168,7 +167,7 @@ export function ShuffleIcon({
           style={{ transformOrigin: "12px 21.5px", transformBox: "view-box" }}
           initial={false}
           animate={{ scale: active ? 1 : 0, opacity: active ? 1 : 0 }}
-          transition={reduce ? { duration: 0 } : SPRING_SNAPPY}
+          transition={reduce ? { duration: 0 } : SPRING_SNAPPY_SOFT}
         />
       </svg>
     </span>
@@ -208,7 +207,7 @@ export function VolumeMuteIcon({
         style={{ transformOrigin: "6px 12px", transformBox: "view-box" }}
         initial={false}
         animate={{ scale: isMuted ? 0.92 : 1, x: isMuted ? -0.5 : 0 }}
-        transition={reduce ? { duration: 0 } : SPRING_SNAPPY}
+        transition={reduce ? { duration: 0 } : SPRING_SNAPPY_SOFT}
       />
 
       <m.path
@@ -253,6 +252,19 @@ export function VolumeMuteIcon({
   );
 }
 
+const SKIP_SHAPES = {
+  next: {
+    triangle: "M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z",
+    bar: "M21 4v16",
+    barX: 21,
+  },
+  prev: {
+    triangle: "M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z",
+    bar: "M3 20V4",
+    barX: 3,
+  },
+} as const;
+
 export function SkipDirectionIcon({
   direction,
   burstKey = 0,
@@ -267,6 +279,7 @@ export function SkipDirectionIcon({
   const reduce = useReducedMotion();
   const playing = burstKey > 0 && !reduce;
   const sign = direction === "next" ? 1 : -1;
+  const skip = SKIP_SHAPES[direction];
 
   return (
     <svg
@@ -281,24 +294,17 @@ export function SkipDirectionIcon({
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <m.polygon
+      <m.path
         key={`tri-${burstKey}`}
-        points={direction === "next" ? "5 4 15 12 5 20 5 4" : "19 20 9 12 19 4 19 20"}
-        fill="currentColor"
+        d={skip.triangle}
         initial={playing ? { x: 0 } : false}
         animate={playing ? { x: [0, sign * 3, sign * -0.5, 0] } : { x: 0 }}
         transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
       />
-      <m.line
+      <m.path
         key={`bar-${burstKey}`}
-        x1={direction === "next" ? 19 : 5}
-        y1={5}
-        x2={direction === "next" ? 19 : 5}
-        y2={19}
-        style={{
-          transformOrigin: `${direction === "next" ? 19 : 5}px 12px`,
-          transformBox: "view-box",
-        }}
+        d={skip.bar}
+        style={{ transformOrigin: `${skip.barX}px 12px`, transformBox: "view-box" }}
         initial={playing ? { scaleY: 1 } : false}
         animate={playing ? { scaleY: [1, 0.72, 1.08, 1] } : { scaleY: 1 }}
         transition={{ duration: 0.34, delay: 0.04, ease: EASE_OUT_EXPO }}

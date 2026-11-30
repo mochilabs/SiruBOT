@@ -1,7 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ComponentType, useEffect, useRef, useState } from "react";
 
+import {
+  AddCheckIcon,
+  ExpandChevron,
+  EyeToggleIcon,
+  LiveDotIcon,
+  PowerToggleIcon,
+  ScrollTopArrow,
+  SearchClearIcon,
+  SendFlyIcon,
+  type SubmitIconState,
+  SubmitStateIcon,
+  UploadProgressIcon,
+} from "@/components/motion/form-icons";
 import {
   PlayPauseIcon,
   type RepeatIconMode,
@@ -11,6 +24,14 @@ import {
   type VolumeIconLevel,
   VolumeMuteIcon,
 } from "@/components/motion/player-icons";
+import {
+  ActivityPulseIcon,
+  ChartBarsIcon,
+  GridTilesIcon,
+  ListMusicIcon,
+  type TabIconProps,
+  UserNodIcon,
+} from "@/components/motion/tab-icons";
 import {
   BellAlertIcon,
   BookmarkPinIcon,
@@ -101,6 +122,225 @@ function ThemeSwitcherDemo() {
       />
       <span className="text-xs text-muted-foreground">{isDark ? "다크 (달)" : "라이트 (해)"}</span>
     </>
+  );
+}
+
+const TAB_DEMOS: { label: string; Icon: ComponentType<TabIconProps> }[] = [
+  { label: "상태", Icon: ActivityPulseIcon },
+  { label: "차트", Icon: ChartBarsIcon },
+  { label: "프로필", Icon: UserNodIcon },
+  { label: "플레이리스트", Icon: ListMusicIcon },
+  { label: "대시보드", Icon: GridTilesIcon },
+];
+
+function TabBarDemo() {
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {TAB_DEMOS.map(({ label, Icon }, index) => {
+          const active = activeIndex === index;
+          return (
+            <Button
+              key={label}
+              variant={active ? "state-toggle" : "ghost"}
+              active={active}
+              size="sm"
+              aria-pressed={active}
+              icon={<Icon active={active} size={20} />}
+              onClick={() => setActiveIndex(index)}
+            >
+              {label}
+            </Button>
+          );
+        })}
+        <Button size="sm" variant="ghost" onClick={() => setActiveIndex(null)}>
+          초기화
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        탭을 누르면 해당 아이콘이 한 번 움직여요. 이미 켜진 탭을 다시 눌러도 움직이지 않아요.
+      </p>
+    </div>
+  );
+}
+
+const SUBMIT_NEXT: Record<SubmitIconState, SubmitIconState> = {
+  idle: "loading",
+  loading: "success",
+  success: "error",
+  error: "idle",
+};
+
+const SUBMIT_LABELS: Record<SubmitIconState, string> = {
+  idle: "대기",
+  loading: "저장 중",
+  success: "저장됨",
+  error: "실패",
+};
+
+function ResetButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button size="sm" variant="ghost" onClick={onClick}>
+      초기화
+    </Button>
+  );
+}
+
+function FormStateDemos() {
+  const [submit, setSubmit] = useState<SubmitIconState>("idle");
+  const [uploading, setUploading] = useState(false);
+  const [uploadDone, setUploadDone] = useState(false);
+  const [added, setAdded] = useState(false);
+  const [powerOn, setPowerOn] = useState(false);
+  const [eyeVisible, setEyeVisible] = useState(true);
+  const [hasQuery, setHasQuery] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [sendBurst, setSendBurst] = useState(0);
+  const [live, setLive] = useState(true);
+  const [topBurst, setTopBurst] = useState(0);
+
+  const cycleUpload = () => {
+    if (!uploading && !uploadDone) setUploading(true);
+    else if (uploading) {
+      setUploading(false);
+      setUploadDone(true);
+    } else setUploadDone(false);
+  };
+
+  return (
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <ShowcaseRow label="SubmitStateIcon (로딩 · 성공 · 실패)">
+        <Button
+          size="sm"
+          variant={submit === "error" ? "danger" : submit === "success" ? "state-toggle" : "secondary"}
+          active={submit === "success"}
+          icon={<SubmitStateIcon state={submit} />}
+          onClick={() => setSubmit((state) => SUBMIT_NEXT[state])}
+        >
+          {SUBMIT_LABELS[submit]}
+        </Button>
+        <ResetButton onClick={() => setSubmit("idle")} />
+      </ShowcaseRow>
+
+      <ShowcaseRow label="UploadProgressIcon (업로드 → 완료)">
+        <Button
+          size="sm"
+          variant={uploadDone ? "state-toggle" : "secondary"}
+          active={uploadDone}
+          icon={<UploadProgressIcon uploading={uploading} done={uploadDone} />}
+          onClick={cycleUpload}
+        >
+          {uploadDone ? "완료" : uploading ? "올리는 중" : "업로드"}
+        </Button>
+        <ResetButton
+          onClick={() => {
+            setUploading(false);
+            setUploadDone(false);
+          }}
+        />
+      </ShowcaseRow>
+
+      <ShowcaseRow label="AddCheckIcon (추가 → 완료)">
+        <Button
+          size="sm"
+          variant={added ? "state-toggle" : "secondary"}
+          active={added}
+          icon={<AddCheckIcon added={added} />}
+          onClick={() => setAdded((v) => !v)}
+        >
+          {added ? "추가됨" : "추가"}
+        </Button>
+        <ResetButton onClick={() => setAdded(false)} />
+      </ShowcaseRow>
+
+      <ShowcaseRow label="PowerToggleIcon (켜질 때 링 그리기)">
+        <Button
+          size="sm"
+          variant={powerOn ? "state-toggle" : "ghost"}
+          active={powerOn}
+          aria-pressed={powerOn}
+          icon={<PowerToggleIcon on={powerOn} />}
+          onClick={() => setPowerOn((v) => !v)}
+        >
+          {powerOn ? "켜짐" : "꺼짐"}
+        </Button>
+        <ResetButton onClick={() => setPowerOn(false)} />
+      </ShowcaseRow>
+
+      <ShowcaseRow label="EyeToggleIcon (눈꺼풀 · 사선)">
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-pressed={eyeVisible}
+          icon={<EyeToggleIcon visible={eyeVisible} />}
+          onClick={() => setEyeVisible((v) => !v)}
+        >
+          {eyeVisible ? "보임" : "숨김"}
+        </Button>
+        <ResetButton onClick={() => setEyeVisible(true)} />
+      </ShowcaseRow>
+
+      <ShowcaseRow label="SearchClearIcon (돋보기 ↔ 지우기)">
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={<SearchClearIcon hasQuery={hasQuery} />}
+          onClick={() => setHasQuery((v) => !v)}
+        >
+          {hasQuery ? "검색어 있음" : "검색어 없음"}
+        </Button>
+        <ResetButton onClick={() => setHasQuery(false)} />
+      </ShowcaseRow>
+
+      <ShowcaseRow label="ExpandChevron (펼침 회전)">
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-expanded={open}
+          icon={<ExpandChevron open={open} />}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? "펼쳐짐" : "접힘"}
+        </Button>
+        <ResetButton onClick={() => setOpen(false)} />
+      </ShowcaseRow>
+
+      <ShowcaseRow label="SendFlyIcon (종이비행기)">
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={<SendFlyIcon burstKey={sendBurst} />}
+          onClick={() => setSendBurst((n) => n + 1)}
+        >
+          보내기
+        </Button>
+        <ResetButton onClick={() => setSendBurst(0)} />
+      </ShowcaseRow>
+
+      <ShowcaseRow label="LiveDotIcon (방송 중 점)">
+        <span className={live ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}>
+          <LiveDotIcon live={live} size={20} />
+        </span>
+        <Button size="sm" variant="ghost" onClick={() => setLive((v) => !v)}>
+          {live ? "방송 종료" : "방송 시작"}
+        </Button>
+        <ResetButton onClick={() => setLive(true)} />
+      </ShowcaseRow>
+
+      <ShowcaseRow label="ScrollTopArrow (맨 위로)">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+          icon={<ScrollTopArrow burstKey={topBurst} />}
+          aria-label="맨 위로 가기"
+          onClick={() => setTopBurst((n) => n + 1)}
+        />
+        <ResetButton onClick={() => setTopBurst(0)} />
+      </ShowcaseRow>
+    </div>
   );
 }
 
@@ -337,6 +577,15 @@ export function MicroAnimationsSection() {
                 </Button>
               </ShowcaseRow>
             </div>
+          </div>
+          <div className="space-y-6 border-t border-border-subtle pt-6">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">탭 바</p>
+            <TabBarDemo />
+          </div>
+
+          <div className="space-y-6 border-t border-border-subtle pt-6">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">폼과 상태</p>
+            <FormStateDemos />
           </div>
         </div>
       </Showcase>
