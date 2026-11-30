@@ -16,14 +16,16 @@ import { requestPlayerWeb, type PlayerWebResult } from '../services/playerWebHub
 
 export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkRestUrl?: string; lavalinkPassword?: string }): void {
 	fastify.get('/v1/youtube/search', async (request, reply) => {
-		const parsed = z.object({ query: z.string().trim().min(1).max(200) }).safeParse(request.query);
+		const parsed = z
+			.object({ query: z.string().trim().min(1).max(200), limit: z.coerce.number().int().min(1).max(30).optional() })
+			.safeParse(request.query);
 		if (!parsed.success) return reply.code(400).send({ error: 'invalid_query', message: '검색어는 1~200자까지 입력해 주세요.' });
 		if (!deps.lavalinkRestUrl || !deps.lavalinkPassword) {
 			return reply.code(503).send({ error: 'lavalink_not_configured', message: 'YouTube 검색이 아직 설정되지 않았어요.' });
 		}
 
 		try {
-			const tracks = await searchLavalinkYoutube(deps.lavalinkRestUrl, deps.lavalinkPassword, parsed.data.query);
+			const tracks = await searchLavalinkYoutube(deps.lavalinkRestUrl, deps.lavalinkPassword, parsed.data.query, parsed.data.limit);
 			return { tracks };
 		} catch {
 			return reply.code(502).send({

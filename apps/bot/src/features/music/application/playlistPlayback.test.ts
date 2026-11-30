@@ -77,11 +77,12 @@ describe('저장한 목록 재생', () => {
 	});
 	describe('progressive', () => {
 		const many = Array.from({ length: 12 }, (_, i) => ({ track: { title: `곡${i}`, url: `https://example.com/${i}`, source: 'youtube' } }));
-		const livePlayer = { paused: false, voiceChannelId: 'voice' };
+		const livePlayer = { paused: false, voiceChannelId: 'voice', queue: { current: {} as object | null, tracks: [] as object[] } };
 		beforeEach(() => {
 			mocks.audioService.getOrCreatePlayer.mockResolvedValue(livePlayer);
 			mocks.audio.getPlayer.mockImplementation((guildId: string) => (guildId === 'guild' && mocks.live.current ? livePlayer : undefined));
 			mocks.live.current = false;
+			livePlayer.queue.current = {};
 		});
 
 		it('첫 5곡만 먼저 넣고 나머지는 5곡씩 뒤에서 이어 붙여요', async () => {
@@ -96,6 +97,16 @@ describe('저장한 목록 재생', () => {
 
 		it('플레이어가 사라지면 남은 곡을 더 넣지 않아요', async () => {
 			mocks.live.current = false;
+			await playlistPlayback.playSavedTracksProgressive(context(), many);
+			await vi.waitFor(() => expect(playlistPlayback.isLoading('guild')).toBe(false));
+			expect(mocks.audioService.enqueueTrack).toHaveBeenCalledOnce();
+		});
+
+		it('대기열이 비고 재생이 멈추면 남은 곡을 더 넣지 않아요', async () => {
+			mocks.live.current = true;
+			mocks.audioService.enqueueTrack.mockImplementationOnce(async () => {
+				livePlayer.queue.current = null;
+			});
 			await playlistPlayback.playSavedTracksProgressive(context(), many);
 			await vi.waitFor(() => expect(playlistPlayback.isLoading('guild')).toBe(false));
 			expect(mocks.audioService.enqueueTrack).toHaveBeenCalledOnce();

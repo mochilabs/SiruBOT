@@ -17,7 +17,7 @@ export async function deletePanelNoticeLater(
 	guildService: GuildService,
 	guildId: string,
 	message: Message | null | undefined,
-	scheduler?: Pick<GuildJobScheduler, 'schedule' | 'cancel'>
+	scheduler: Pick<GuildJobScheduler, 'schedule' | 'cancel'> | undefined
 ): Promise<void> {
 	if (!message?.channelId) return;
 	const panelChannelId = await guildChannels.getPanelChannel(guildService, guildId).catch(() => null);

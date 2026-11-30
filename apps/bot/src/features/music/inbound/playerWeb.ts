@@ -188,32 +188,31 @@ export function createPlayerWebResponder(): RedisBinding {
 		if (inFlight.has(guildId) || container.playlistPlayback.isLoading(guildId)) return { error: PREVIOUS_PLAY_IN_FLIGHT_MESSAGE };
 		const cooldownKey = `${guildId}:${request.userId}`;
 		if (Date.now() - (cooldowns.get(cooldownKey) ?? 0) < PLAY_COOLDOWN_MS) return { error: PLAY_TOO_FAST_MESSAGE };
-
-		const member = await fetchMember(guild, request.userId);
-		if (!member) return { error: MEMBER_NOT_FOUND_MESSAGE };
-		const playlist = await container.db.playlist.findFirst({ where: { id: request.playlistId, userId: request.userId } });
-		if (!playlist) return { error: '플레이리스트를 찾을 수 없어요.' };
-		const { canPlay } = await musicCapabilities(guild, member);
-		if (!canPlay) {
-			return { error: member.voice.channelId ? MUSIC_ACCESS_MESSAGES.sameVoiceRequired() : MUSIC_ACCESS_MESSAGES.voiceRequired() };
-		}
-
-		const picked = request.trackIds ? new Set(request.trackIds) : null;
-		const entries = await container.db.playlistTrack.findMany({
-			where: { playlistId: playlist.id, ...(picked ? { trackId: { in: [...picked] } } : {}) },
-			include: { track: true },
-			orderBy: { position: 'asc' },
-			take: PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS
-		});
-		const tracks = entries.filter((entry) => entry.track);
-		if (!tracks.length) return { error: '재생할 곡이 없어요.' };
-
-		const playback = await resolvePlaybackMember(guild, request.userId);
-		if ('error' in playback) return { error: playback.error };
 		cooldowns.set(cooldownKey, Date.now());
 		pruneCooldowns();
 		inFlight.add(guildId);
 		try {
+			const member = await fetchMember(guild, request.userId);
+			if (!member) return { error: MEMBER_NOT_FOUND_MESSAGE };
+			const playlist = await container.db.playlist.findFirst({ where: { id: request.playlistId, userId: request.userId } });
+			if (!playlist) return { error: '플레이리스트를 찾을 수 없어요.' };
+			const { canPlay } = await musicCapabilities(guild, member);
+			if (!canPlay) {
+				return { error: member.voice.channelId ? MUSIC_ACCESS_MESSAGES.sameVoiceRequired() : MUSIC_ACCESS_MESSAGES.voiceRequired() };
+			}
+
+			const picked = request.trackIds ? new Set(request.trackIds) : null;
+			const entries = await container.db.playlistTrack.findMany({
+				where: { playlistId: playlist.id, ...(picked ? { trackId: { in: [...picked] } } : {}) },
+				include: { track: true },
+				orderBy: { position: 'asc' },
+				take: PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS
+			});
+			const tracks = entries.filter((entry) => entry.track);
+			if (!tracks.length) return { error: '재생할 곡이 없어요.' };
+
+			const playback = await resolvePlaybackMember(guild, request.userId);
+			if ('error' in playback) return { error: playback.error };
 			const wasPlaying = Boolean(container.audio.getPlayer(guildId)?.queue.current);
 			const outcome = await container.playlistPlayback.playSavedTracksProgressive(
 				{ guildId, channelId: playback.textChannelId, member, user: { id: request.userId, username: playback.requester.username } },
