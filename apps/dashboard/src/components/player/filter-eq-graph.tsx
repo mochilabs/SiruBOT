@@ -9,6 +9,7 @@ import {
   EQ_DB_STEP,
 } from "@sirubot/utils/audioFilters";
 
+import { haptic,type HapticKind } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
 const BAND_COUNT = EQ_BAND_FREQUENCIES_HZ.length;
@@ -19,6 +20,25 @@ const GRID_DB = Array.from(
   (_, i) => (Math.floor(EQ_DB_MAX / GRID_STEP_DB) - i) * GRID_STEP_DB,
 );
 const PAGE_STEP_DB = 3;
+
+function crossedDetent(before: number, after: number): boolean {
+  return Math.floor(before / GRID_STEP_DB) !== Math.floor(after / GRID_STEP_DB);
+}
+
+/** Linear-motor style feel: a crisp tick per step, a firmer one on each gridline, a double pulse at the limits. */
+export function feelFor(prev: readonly number[], next: readonly number[]): HapticKind | null {
+  let kind: HapticKind | null = null;
+  next.forEach((db, i) => {
+    const before = prev[i]!;
+    if (db === before) return;
+    if ((db === EQ_DB_MAX || db === EQ_DB_MIN) && Math.abs(before) < Math.abs(db)) {
+      kind = "limit";
+    } else if (kind !== "limit") {
+      kind = crossedDetent(before, db) ? "detent" : (kind ?? "tick");
+    }
+  });
+  return kind;
+}
 const VIEW_W = 1000;
 const VIEW_H = 300;
 
@@ -183,7 +203,9 @@ export function FilterEqGraph({
       setActiveIndex(pos.index);
     }
 
-    if (next.every((db, i) => db === drag.bands[i])) return;
+    const feel = feelFor(drag.bands, next);
+    if (!feel) return;
+    haptic(feel);
     drag.bands = next;
     drag.changed = true;
     onDraftChange(next);

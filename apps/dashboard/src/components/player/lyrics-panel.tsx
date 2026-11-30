@@ -7,6 +7,7 @@ import { Loader2, Mic2 } from "lucide-react";
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
 import type { LyricsPayload } from "@/app/api/servers/[id]/lyrics/route";
 import { ExpandChevron } from "@/components/motion/form-icons";
+import { TextSwap } from "@/components/motion/text-swap";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { cn } from "@/lib/utils";
 
@@ -83,32 +84,31 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
             </span>
           )}
         </span>
-        {toggleable && (
-          <ExpandChevron open={open} className="text-muted-foreground" />
-        )}
-      </button>
-      {lyrics &&
-        (open ? (
-          <div id={bodyId} className="flex flex-col gap-3">
-            <LyricsBody
-              key={trackKey}
-              lyrics={lyrics}
-              translation={data?.translation}
-              state={state}
-              receivedAt={receivedAt}
-              unavailable={unavailable}
-            />
-          </div>
-        ) : (
+        {lyrics && !open && (
           <CollapsedLine
             id={bodyId}
+            lyrics={lyrics}
+            state={state}
+            receivedAt={receivedAt}
+            unavailable={unavailable}
+          />
+        )}
+        {toggleable && (
+          <ExpandChevron open={open} className="shrink-0 text-muted-foreground" />
+        )}
+      </button>
+      {lyrics && open && (
+        <div id={bodyId} className="flex flex-col gap-3">
+          <LyricsBody
+            key={trackKey}
             lyrics={lyrics}
             translation={data?.translation}
             state={state}
             receivedAt={receivedAt}
             unavailable={unavailable}
           />
-        ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -116,14 +116,12 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
 function CollapsedLine({
   id,
   lyrics,
-  translation,
   state,
   receivedAt,
   unavailable,
 }: {
   id: string;
   lyrics: KaraokeLyrics;
-  translation: LyricsPayload["translation"];
   state: LivePlayerState;
   receivedAt: number;
   unavailable: boolean;
@@ -149,13 +147,11 @@ function CollapsedLine({
   const text = lyrics.synced
     ? (lyrics.lines[activeLine]?.text ?? "")
     : (lyrics.plainText.split(/\r?\n/).find((line) => line.trim()) ?? "");
-  const translated = text && translation?.status === "ready" ? translatedLine(translation.lines, text) : null;
 
   return (
-    <div id={id} aria-live="off" className="min-h-6 rounded-control-inner bg-surface-1 px-3 py-2 text-center">
-      <p className="truncate text-sm font-semibold text-foreground">{text || "♪"}</p>
-      {translated && <p className="truncate text-xs text-muted-foreground">{translated}</p>}
-    </div>
+    <span id={id} aria-live="off" className="min-w-0 flex-1 text-left text-sm font-medium text-muted-foreground">
+      <TextSwap text={text || "♪"} />
+    </span>
   );
 }
 

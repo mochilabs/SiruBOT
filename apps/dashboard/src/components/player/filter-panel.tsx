@@ -12,10 +12,11 @@ import {
   normalizeToggles,
 } from "@sirubot/utils/audioFilters";
 import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
-import { ChevronRight, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, SlidersHorizontal } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
 import { ExpandChevron } from "@/components/motion/form-icons";
+import { RefreshSpinIcon } from "@/components/motion/ui-icons";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -279,6 +280,8 @@ export function FilterPanel({
     updateDraftEq(null);
   };
 
+  const [resetBurst, setResetBurst] = useState(0);
+
   const handleReset = async () => {
     if (controlsDisabled || commandPending) return;
     discardDraftEq();
@@ -388,9 +391,12 @@ export function FilterPanel({
           <Button
             variant="ghost"
             size="sm"
-            icon={<RotateCcw className="h-3.5 w-3.5" />}
+            icon={<RefreshSpinIcon burstKey={resetBurst} size={14} />}
             disabled={controlsDisabled || commandPending || filtersEmpty}
-            onClick={() => void handleReset()}
+            onClick={() => {
+              setResetBurst((n) => n + 1);
+              void handleReset();
+            }}
             title="필터 초기화"
           >
             <span className="sr-only sm:not-sr-only">초기화</span>
@@ -419,7 +425,7 @@ export function FilterPanel({
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-foreground">이퀄라이저</span>
                 <span className="block truncate text-xs text-muted-foreground">
-                  {isFlatEq(displayedEq) ? "평탄" : (serverFilters.eqPreset?.name ?? "직접 조정")} · 눌러서 조정
+                  {isFlatEq(displayedEq) ? "평탄" : (serverFilters.eqPreset?.name ?? "직접 조정")}{isModified ? " (수정됨)" : ""} · 눌러서 조정
                 </span>
               </span>
               <ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
