@@ -24,7 +24,15 @@ const BURST_ANGLES = Array.from({ length: 6 }, (_, i) => (i / 6) * Math.PI * 2 -
 const BURST_RADIUS = 14;
 const BURST_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-export function FavoriteHeart({ filled, burstKey }: { filled: boolean; burstKey: number }) {
+export function FavoriteHeart({
+  filled,
+  burstKey,
+  className = "size-4",
+}: {
+  filled: boolean;
+  burstKey: number;
+  className?: string;
+}) {
   const reduce = useReducedMotion();
   const [track, setTrack] = useState({ burstKey, sawFilled: filled, cancelled: false });
 
@@ -41,10 +49,10 @@ export function FavoriteHeart({ filled, burstKey }: { filled: boolean; burstKey:
   const restingStroke = filled ? 1.75 : 2;
 
   return (
-    <span className="relative grid size-4 place-items-center">
+    <span className={`relative grid ${className} place-items-center`}>
       <m.svg
         key={`morph-${burstKey}`}
-        className="size-4 overflow-visible"
+        className="size-full overflow-visible"
         width={16}
         height={16}
         viewBox="0 0 24 24"

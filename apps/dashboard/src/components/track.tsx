@@ -5,9 +5,10 @@ import { useInView } from "react-intersection-observer";
 import Image from "next/image";
 import type { Track as TrackType } from "@sirubot/prisma";
 import { formatTimeToKorean } from "@sirubot/utils/time";
-import { Crown, Heart } from "lucide-react";
+import { Crown } from "lucide-react";
 import useSWR from "swr";
 
+import { FavoriteHeart } from "@/components/player/favorite-heart";
 import { MockThumbnail } from "@/components/primitives/mock-thumbnail";
 import { TrackListenLink } from "@/components/track-listen-link";
 import { Badge } from "@/components/ui/badge";
@@ -175,12 +176,14 @@ function FavoriteButton({
 	onToggle: (trackId: string) => Promise<void>;
 }) {
 	const [pending, setPending] = useState(false);
+	const [heartBurst, setHeartBurst] = useState(0);
 	const toast = useToast();
 
 	const handleClick = async (e: React.MouseEvent) => {
 		e.preventDefault();
 		e.stopPropagation();
 		if (pending) return;
+		if (!favorite) setHeartBurst((n) => n + 1);
 		await withPending(setPending, async () => {
 			try {
 				await onToggle(trackId);
@@ -201,7 +204,7 @@ function FavoriteButton({
 			title={favorite ? "즐겨찾기 제거" : "즐겨찾기에 추가"}
 			className="sm:h-10 sm:w-10"
 		>
-			<Heart className="h-4 w-4 sm:h-5 sm:w-5" fill={favorite ? "currentColor" : "none"} aria-hidden />
+			<FavoriteHeart filled={favorite} burstKey={heartBurst} className="size-4 sm:size-5" />
 			<span className="sr-only">{favorite ? "즐겨찾기 제거" : "즐겨찾기에 추가"}</span>
 		</Button>
 	);
