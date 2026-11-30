@@ -42,7 +42,7 @@ export const playerWebTrackSchema = z.object({
 	title: z.string(),
 	author: z.string(),
 	durationMs: z.number(),
-	artworkUrl: z.string().nullable(),
+	artworkUrl: z.string().max(500).nullable(),
 	uri: z.string(),
 	sourceName: z.string().nullable(),
 	isStream: z.boolean()

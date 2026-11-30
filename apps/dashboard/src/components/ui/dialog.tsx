@@ -5,6 +5,8 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { useKeyboardInset } from "@/hooks/use-keyboard-inset"
+import { mergeStyle } from "@/lib/merge-style"
 import { cn } from "@/lib/utils"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -41,31 +43,6 @@ function DialogOverlay({
   )
 }
 
-function useKeyboardFit(): React.CSSProperties | undefined {
-  const [style, setStyle] = React.useState<React.CSSProperties>()
-  React.useEffect(() => {
-    const vv = window.visualViewport
-    if (!vv) return
-    const baseHeight = Math.max(window.innerHeight, vv.height)
-    const update = () => {
-      if (baseHeight - vv.height < 100) return setStyle(undefined)
-      setStyle({
-        top: Math.round(vv.offsetTop + vv.height / 2),
-        maxHeight: Math.max(220, Math.round(vv.height - 16)),
-        overflowY: "auto",
-      })
-    }
-    update()
-    vv.addEventListener("resize", update)
-    vv.addEventListener("scroll", update)
-    return () => {
-      vv.removeEventListener("resize", update)
-      vv.removeEventListener("scroll", update)
-    }
-  }, [])
-  return style
-}
-
 function DialogContent({
   className,
   children,
@@ -74,7 +51,10 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
 }) {
-  const keyboardStyle = useKeyboardFit()
+  const keyboard = useKeyboardInset()
+  const keyboardStyle: React.CSSProperties | undefined = keyboard
+    ? { top: keyboard.centerTop, maxHeight: keyboard.maxHeight, overflowY: "auto" }
+    : undefined
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -85,11 +65,7 @@ function DialogContent({
           className
         )}
         {...props}
-        style={
-          keyboardStyle
-            ? { ...keyboardStyle, ...(props.style as React.CSSProperties | undefined) }
-            : props.style
-        }
+        style={mergeStyle(keyboardStyle, props.style)}
       >
         {children}
         {showCloseButton && (

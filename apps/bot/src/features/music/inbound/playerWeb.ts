@@ -44,7 +44,7 @@ function toTrackSummaries(tracks: readonly (Track | UnresolvedTrack)[]): PlayerW
 		title: track.info.title?.slice(0, 200) ?? '알 수 없는 곡',
 		author: track.info.author?.slice(0, 120) ?? '알 수 없는 아티스트',
 		durationMs: track.info.duration ?? 0,
-		artworkUrl: track.info.artworkUrl && /^https:\/\//i.test(track.info.artworkUrl) ? track.info.artworkUrl.slice(0, 500) : null,
+		artworkUrl: track.info.artworkUrl && /^https:\/\//i.test(track.info.artworkUrl) && track.info.artworkUrl.length <= 500 ? track.info.artworkUrl : null,
 		uri: track.info.uri ?? '',
 		sourceName: typeof track.info.sourceName === 'string' ? track.info.sourceName : null,
 		isStream: track.info.isStream ?? false

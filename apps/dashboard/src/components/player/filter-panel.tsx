@@ -267,11 +267,12 @@ export function FilterPanel({
   };
 
   const discardDraftEq = () => {
+    // A toggle still inside its debounce window was a real edit made before this command:
+    // send it first (chained, so it lands before the preset/reset) instead of dropping it.
     if (toggleSendTimerRef.current) {
       clearTimeout(toggleSendTimerRef.current);
-      toggleSendTimerRef.current = null;
+      flushToggles();
     }
-    pendingTogglesRef.current = null;
     setToggleGuess(null);
     if (eqDebounceTimerRef.current) {
       clearTimeout(eqDebounceTimerRef.current);
@@ -286,18 +287,21 @@ export function FilterPanel({
     if (controlsDisabled || commandPending) return;
     setResetBurst((n) => n + 1);
     discardDraftEq();
+    await toggleChainRef.current;
     await runFilterCommand("filter-reset", undefined, "필터를 초기화하지 못했어요.");
   };
 
   const handleApplyBuiltin = async (presetId: string) => {
     if (controlsDisabled || commandPending) return;
     discardDraftEq();
+    await toggleChainRef.current;
     await runFilterCommand("filter-preset-builtin", { presetId }, "프리셋을 적용하지 못했어요.");
   };
 
   const handleApplyUser = async (presetId: string) => {
     if (controlsDisabled || commandPending) return;
     discardDraftEq();
+    await toggleChainRef.current;
     await runFilterCommand("filter-preset-user", { presetId }, "프리셋을 적용하지 못했어요.");
   };
 

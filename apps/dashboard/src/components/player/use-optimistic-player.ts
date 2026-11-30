@@ -112,7 +112,10 @@ export function useOptimisticPlayer(
     repeatTimerRef.current = null;
     const steps = repeatClicksRef.current % REPEAT_MODES;
     repeatClicksRef.current = 0;
-    if (steps === 0) return;
+    if (steps === 0) {
+      setGuess((prev) => ({ ...prev, repeat: null }));
+      return;
+    }
     void enqueue(async () => {
       for (let i = 0; i < steps; i += 1) {
         const ok = await send("repeat", undefined, "반복 설정을 바꾸지 못했어요.");
