@@ -4,8 +4,9 @@ import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, Search } from "lucide-react";
 
+import { ExpandChevron } from "@/components/motion/form-icons";
 import type { EnrichedGuild } from "@/components/servers/guild-card.types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -61,7 +62,7 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
   const triggerContent = (open: boolean) => <>
     <GuildIcon id={guildId} name={guildName} icon={icon} />
     <span className="min-w-0 flex-1 truncate text-left">{guildName}</span>
-    <ChevronDown size={18} className={`shrink-0 text-muted-foreground transition-transform duration-base ${open ? "rotate-180" : ""}`} aria-hidden />
+    <ExpandChevron open={open} size={18} className="shrink-0 text-muted-foreground" />
   </>;
   const searchBox = (
     <div className="shrink-0 p-3">

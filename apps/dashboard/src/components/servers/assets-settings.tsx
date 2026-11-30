@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Images, Pencil, Upload, X } from "lucide-react";
+import { Check, Images, Pencil, X } from "lucide-react";
 
+import { UploadProgressIcon } from "@/components/motion/form-icons";
 import { CopyCheckIcon, TrashConfirmIcon } from "@/components/motion/ui-icons";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Button } from "@/components/ui/button";
@@ -156,8 +157,8 @@ function AssetsPanel({ guildId }: { guildId: string }) {
             <Button
               variant="primary"
               size="sm"
-              icon={<Upload size={16} />}
-              loading={uploading}
+              icon={<UploadProgressIcon uploading={uploading} size={16} />}
+              disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
             >
               {uploading ? "올리는 중…" : "이미지 올리기"}
@@ -174,7 +175,7 @@ function AssetsPanel({ guildId }: { guildId: string }) {
           action={
             <Button
               variant="primary"
-              icon={<Upload size={16} />}
+              icon={<UploadProgressIcon uploading={uploading} size={16} />}
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
             >

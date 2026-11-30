@@ -1,9 +1,8 @@
 "use client";
 
 import { type ReactNode, useId, useState } from "react";
-import { ChevronDown } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import { ExpandChevron } from "@/components/motion/form-icons";
 
 interface SettingsSectionProps {
 	title: string;
@@ -29,11 +28,7 @@ export function SettingsSection({ title, summary, defaultOpen = false, children 
 					<span className="shrink-0 text-sm font-bold text-foreground">{title}</span>
 					{summary && <span className="min-w-0 flex-1 truncate text-right text-xs font-medium text-muted-foreground sm:text-sm">{summary}</span>}
 					{!summary && <span className="flex-1" />}
-					<ChevronDown
-						size={16}
-						aria-hidden
-						className={cn("shrink-0 text-muted-foreground transition-transform duration-fast group-hover:text-foreground", open && "rotate-180")}
-					/>
+					<ExpandChevron open={open} className="shrink-0 text-muted-foreground transition-colors duration-fast group-hover:text-foreground" />
 				</button>
 			</h3>
 			<div id={bodyId} hidden={!open} className="space-y-5 pb-5">

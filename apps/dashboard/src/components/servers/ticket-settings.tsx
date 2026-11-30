@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TicketConfig, TicketConfigPatch } from "@sirubot/utils/ticket";
 import { TICKET_CONFIG_DEFAULTS } from "@sirubot/utils/ticket";
-import { Send, Ticket as TicketIcon } from "lucide-react";
+import { Ticket as TicketIcon } from "lucide-react";
 import useSWR from "swr";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
 import { RoleSelect } from "@/components/discord/role-select";
+import { SendFlyIcon } from "@/components/motion/form-icons";
 import { Field } from "@/components/primitives/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
   const [form, setForm] = useState<TicketConfig>(TICKET_CONFIG_DEFAULTS);
   const [saving, setSaving] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [postBurst, setPostBurst] = useState(0);
   const dirtyRef = useRef(false);
 
   useEffect(() => {
@@ -99,6 +101,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
         if (!res.ok) throw await toApiError(res, "티켓 패널을 게시하지 못했어요.");
         await mutate();
         notifySaved("티켓 패널을 게시했어요.");
+        setPostBurst((n) => n + 1);
       } catch (err) {
         notifyApiError(err, "게시에 실패했어요.");
       }
@@ -261,7 +264,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
                 onClick={handlePost}
                 disabled={posting || !form.enabled || !form.panelChannelId}
               >
-                <Send size={14} /> {posting ? "게시 중..." : "게시"}
+                <SendFlyIcon burstKey={postBurst} size={14} /> {posting ? "게시 중..." : "게시"}
               </Button>
             </div>
             {channelsError ? (

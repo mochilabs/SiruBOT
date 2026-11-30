@@ -2,19 +2,20 @@
 
 import { forwardRef } from "react";
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
-import { Loader2 } from "lucide-react";
 
+import { type SubmitIconState,SubmitStateIcon } from "@/components/motion/form-icons";
 import { type ButtonVariantProps,buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
 
 export interface ButtonProps extends ButtonPrimitive.Props, ButtonVariantProps {
 	loading?: boolean;
+	status?: SubmitIconState;
 	active?: boolean;
 	icon?: React.ReactNode;
 }
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-	{ className, variant = "default", size = "default", loading = false, active = false, icon, children, disabled, type = "button", ...props },
+	{ className, variant = "default", size = "default", loading = false, status, active = false, icon, children, disabled, type = "button", ...props },
 	ref,
 ) {
 	const isIconVariant = variant === "icon";
@@ -31,12 +32,12 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
 		>
 			{loading ? (
 				<>
-					<Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+					<SubmitStateIcon state="loading" />
 					{!isIconVariant && children && <span className="opacity-70">{children}</span>}
 				</>
 			) : (
 				<>
-					{icon}
+					{status === "success" || status === "error" ? <SubmitStateIcon state={status} /> : icon}
 					{children}
 				</>
 			)}

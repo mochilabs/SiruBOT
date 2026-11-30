@@ -11,11 +11,12 @@ import {
   type RolePanelMode,
   validateReactionButtons,
 } from "@sirubot/utils/rolePanel";
-import { ChevronDown, Plus, Send, ShieldCheck, Trash2 } from "lucide-react";
+import { ChevronDown, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import useSWR from "swr";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
+import { SendFlyIcon } from "@/components/motion/form-icons";
 import { ConfirmDeleteModal } from "@/components/playlists/confirm-delete-modal";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Field } from "@/components/primitives/field";
@@ -245,6 +246,7 @@ function RolePanelCard({
 }) {
   const bodyId = useId();
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [sendBurst, setSendBurst] = useState(0);
   const url = `/api/servers/${guildId}/role-panels/${panel.id}`;
   const [name, setName] = useState(panel.name);
   const [title, setTitle] = useState(panel.title);
@@ -542,7 +544,10 @@ function RolePanelCard({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
-            onClick={() => onPost(postChannelId || null)}
+            onClick={() => {
+              setSendBurst((n) => n + 1);
+              onPost(postChannelId || null);
+            }}
             title={dirty ? "먼저 변경 사항을 저장한 뒤 게시해 주세요." : undefined}
             disabled={
               busy ||
@@ -552,7 +557,7 @@ function RolePanelCard({
               !(postChannelId || panel.channelId)
             }
           >
-            <Send size={14} /> {panel.channelId ? "업데이트" : "게시"}
+            <SendFlyIcon burstKey={sendBurst} size={14} /> {panel.channelId ? "업데이트" : "게시"}
           </Button>
           <Button onClick={handleSave} disabled={saving || busy}>
             {saving ? "저장 중..." : "저장"}

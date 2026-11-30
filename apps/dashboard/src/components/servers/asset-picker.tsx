@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, Images, RotateCcw, Upload } from "lucide-react";
+import { AlertCircle, Check, Images, RotateCcw } from "lucide-react";
 
+import { UploadProgressIcon } from "@/components/motion/form-icons";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Button } from "@/components/ui/button";
 import {
@@ -116,8 +117,8 @@ export function AssetPicker({ guildId, multiple = false, open, onClose, onSelect
 		<Button
 			variant="secondary"
 			size="sm"
-			icon={<Upload size={16} />}
-			loading={uploading}
+			icon={<UploadProgressIcon uploading={uploading} size={16} />}
+			disabled={uploading}
 			onClick={() => fileInputRef.current?.click()}
 		>
 			업로드
@@ -174,7 +175,7 @@ export function AssetPicker({ guildId, multiple = false, open, onClose, onSelect
 						title="아직 등록된 에셋이 없어요"
 						description="이미지를 올리면 여기에서 골라 명령어에 넣을 수 있어요."
 						action={
-							<Button variant="primary" icon={<Upload size={16} />} loading={uploading} onClick={() => fileInputRef.current?.click()}>
+							<Button variant="primary" icon={<UploadProgressIcon uploading={uploading} size={16} />} disabled={uploading} onClick={() => fileInputRef.current?.click()}>
 								이미지 올리기
 							</Button>
 						}

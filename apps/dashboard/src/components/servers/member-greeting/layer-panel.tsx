@@ -1,8 +1,9 @@
 "use client";
 
 import type { GreetingLayer } from "@sirubot/utils/memberGreeting";
-import { ChevronDown, ChevronUp, Copy, Eye, EyeOff, Image as ImageIcon, Shapes, Trash2, Type, UserRound } from "lucide-react";
+import { ChevronDown, ChevronUp, Copy, Image as ImageIcon, Shapes, Trash2, Type, UserRound } from "lucide-react";
 
+import { EyeToggleIcon } from "@/components/motion/form-icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +68,7 @@ export function LayerPanel({ layers, selectedIds, saving, onSelect, onToggleHidd
 						<Button
 							variant="icon"
 							size="sm"
-							icon={hidden ? <EyeOff size={14} /> : <Eye size={14} />}
+							icon={<EyeToggleIcon visible={!hidden} size={14} />}
 							aria-label={hidden ? "레이어 보이기" : "레이어 숨기기"}
 							title={hidden ? "보이기" : "숨기기"}
 							onClick={() => onToggleHidden(layer.id)}
