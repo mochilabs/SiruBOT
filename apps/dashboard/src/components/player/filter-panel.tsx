@@ -208,14 +208,38 @@ export function FilterPanel({
     }
   };
 
-  const handleToggle = async (toggleName: FilterToggle) => {
-    if (controlsDisabled || commandPending) return;
-    const isActive = serverToggles.includes(toggleName);
-    const nextToggles = isActive
-      ? serverToggles.filter((t) => t !== toggleName)
-      : normalizeToggles([...serverToggles, toggleName]);
+  const [toggleGuess, setToggleGuess] = useState<FilterToggle[] | null>(null);
+  const displayedToggles = toggleGuess ?? serverToggles;
+  const displayedTogglesRef = useRef(displayedToggles);
+  displayedTogglesRef.current = displayedToggles;
+  const toggleChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const serverToggleSignature = serverToggles.join(",");
 
-    await runFilterCommand("filter-toggles", { toggles: nextToggles }, "필터를 변경하지 못했어요.");
+  useEffect(() => {
+    setToggleGuess((prev) => (prev && prev.join(",") === serverToggleSignature ? null : prev));
+  }, [serverToggleSignature]);
+  useEffect(() => {
+    if (!toggleGuess) return;
+    const timer = setTimeout(() => setToggleGuess(null), 3000);
+    return () => clearTimeout(timer);
+  }, [toggleGuess]);
+
+  const handleToggle = (toggleName: FilterToggle) => {
+    if (controlsDisabled) return;
+    const current = displayedTogglesRef.current;
+    const nextToggles = current.includes(toggleName)
+      ? current.filter((t) => t !== toggleName)
+      : normalizeToggles([...current, toggleName]);
+    setToggleGuess(nextToggles);
+    const task = async () => {
+      const result = await sendPlayerCommand(guildId, "filter-toggles", { toggles: nextToggles });
+      if (!result.ok) {
+        toast.error(result.message ?? "필터를 변경하지 못했어요.");
+        setToggleGuess(null);
+        void refreshVoiceContext();
+      }
+    };
+    toggleChainRef.current = toggleChainRef.current.then(task, task);
   };
 
   const discardDraftEq = () => {
@@ -305,7 +329,7 @@ export function FilterPanel({
 
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" role="group" aria-label="음향 효과">
         {FILTER_TOGGLES.map((toggle) => {
-          const active = serverToggles.includes(toggle.name);
+          const active = displayedToggles.includes(toggle.name);
           return (
             <Button
               key={toggle.name}
@@ -313,9 +337,9 @@ export function FilterPanel({
               size="sm"
               active={active}
               aria-pressed={active}
-              disabled={controlsDisabled || commandPending}
+              disabled={controlsDisabled}
               title={toggle.description}
-              onClick={() => void handleToggle(toggle.name)}
+              onClick={() => handleToggle(toggle.name)}
             >
               {toggle.label}
             </Button>
@@ -360,7 +384,7 @@ export function FilterPanel({
           render={
             <button
               type="button"
-              className="flex min-h-14 w-full items-center gap-3 rounded-control bg-surface-1 px-3 py-2 text-left shadow-control-boundary transition-colors duration-fast hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+              className="flex min-h-14 w-full items-center gap-3 rounded-control bg-surface-1 px-3 py-2 text-left shadow-control-boundary transition-[background-color,transform] duration-fast hover:bg-surface-3 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
             >
               <EqCurvePreview bands={displayedEq} className="h-9 w-24 shrink-0" />
               <span className="min-w-0 flex-1">

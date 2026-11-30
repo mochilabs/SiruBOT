@@ -117,30 +117,40 @@ describe("live player context and recovery", () => {
     }
   });
 
-  it("does not show pause as confirmed before a new snapshot arrives", async () => {
+  it("shows pause immediately and keeps it once the snapshot confirms", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ok: true })));
     await render();
     await act(async () => { Source.instances[0].emit(snapshot()); });
     await act(async () => { element.querySelector<HTMLButtonElement>('button[aria-label="일시정지"]')?.click(); });
-    expect(element.querySelector('button[aria-label="일시정지"]')).not.toBeNull();
+    expect(element.querySelector('button[aria-label="재생"]')).not.toBeNull();
+    expect(element.querySelector<HTMLButtonElement>('button[aria-label="재생"]')?.disabled).toBe(false);
     await act(async () => { Source.instances[0].emit(snapshot({ ...player, paused: true })); });
     expect(element.querySelector('button[aria-label="재생"]')).not.toBeNull();
   });
 
-  it("deduplicates rapid commands while the authoritative operation is pending", async () => {
+  it("rolls the pause guess back when the command fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "x" }, { status: 500 })));
+    await render();
+    await act(async () => { Source.instances[0].emit(snapshot()); });
+    await act(async () => { element.querySelector<HTMLButtonElement>('button[aria-label="일시정지"]')?.click(); });
+    expect(element.querySelector('button[aria-label="일시정지"]')).not.toBeNull();
+  });
+
+  it("keeps controls enabled while a command is in flight and sends only the last pause intent", async () => {
     let resolve!: (response: Response) => void;
     const fetch = vi.fn(() => new Promise<Response>((done) => { resolve = done; }));
     vi.stubGlobal("fetch", fetch);
     await render();
     await act(async () => { Source.instances[0].emit(snapshot()); });
     const pause = element.querySelector<HTMLButtonElement>('button[aria-label="일시정지"]')!;
-    await act(async () => { pause.click(); pause.click(); });
+    await act(async () => { pause.click(); });
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(pause.disabled).toBe(true);
+    const resume = element.querySelector<HTMLButtonElement>('button[aria-label="재생"]')!;
+    expect(resume.disabled).toBe(false);
+    await act(async () => { resume.click(); });
+    expect(element.querySelector('button[aria-label="일시정지"]')).not.toBeNull();
     await act(async () => { resolve(Response.json({ ok: true })); });
-    expect(pause.disabled).toBe(true);
-    await act(async () => { Source.instances[0].emit(snapshot({ ...snapshot().player!, paused: true })); });
-    expect(element.querySelector<HTMLButtonElement>('button[aria-label="재생"]')?.disabled).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("disables controls while reconnecting and restores them after a valid event", async () => {
