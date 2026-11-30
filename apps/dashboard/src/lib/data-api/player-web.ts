@@ -73,7 +73,7 @@ export function requestPlayerPlayPlaylist(
   return requestPlayerWeb(
     "/v1/internal/player/play-playlist",
     { guildId, userId, playlistId, ...(trackIds ? { trackIds } : {}) },
-    { timeoutMs: 65_000 },
+    { timeoutMs: 25_000 },
   );
 }
 

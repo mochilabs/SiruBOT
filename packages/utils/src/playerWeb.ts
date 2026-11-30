@@ -84,7 +84,7 @@ export const playerWebPlayRequestSchema = playerWebRequestBase.extend({
 });
 export type PlayerWebPlayRequest = z.infer<typeof playerWebPlayRequestSchema>;
 
-export const PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS = 100;
+export const PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS = 500;
 
 export const playerWebPlayPlaylistRequestSchema = playerWebRequestBase.extend({
 	kind: z.literal('play-playlist'),

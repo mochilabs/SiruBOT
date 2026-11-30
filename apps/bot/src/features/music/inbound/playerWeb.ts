@@ -185,7 +185,7 @@ export function createPlayerWebResponder(): RedisBinding {
 
 	const handlePlayPlaylist = async (guild: Guild, request: PlayerWebPlayPlaylistRequest): Promise<Payload> => {
 		const { guildId } = request;
-		if (inFlight.has(guildId)) return { error: PREVIOUS_PLAY_IN_FLIGHT_MESSAGE };
+		if (inFlight.has(guildId) || container.playlistPlayback.isLoading(guildId)) return { error: PREVIOUS_PLAY_IN_FLIGHT_MESSAGE };
 		const cooldownKey = `${guildId}:${request.userId}`;
 		if (Date.now() - (cooldowns.get(cooldownKey) ?? 0) < PLAY_COOLDOWN_MS) return { error: PLAY_TOO_FAST_MESSAGE };
 
@@ -215,11 +215,11 @@ export function createPlayerWebResponder(): RedisBinding {
 		inFlight.add(guildId);
 		try {
 			const wasPlaying = Boolean(container.audio.getPlayer(guildId)?.queue.current);
-			const outcome = await container.playlistPlayback.playSavedTracksDetailed(
+			const outcome = await container.playlistPlayback.playSavedTracksProgressive(
 				{ guildId, channelId: playback.textChannelId, member, user: { id: request.userId, username: playback.requester.username } },
 				tracks
 			);
-			return { play: { status: wasPlaying ? 'queued' : 'started', title: playlist.name.slice(0, 500), count: Math.max(1, outcome.queued) } };
+			return { play: { status: wasPlaying ? 'queued' : 'started', title: playlist.name.slice(0, 500), count: Math.max(1, outcome.total) } };
 		} finally {
 			inFlight.delete(guildId);
 		}

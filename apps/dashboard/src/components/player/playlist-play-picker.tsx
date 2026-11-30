@@ -188,8 +188,10 @@ export function PlaylistPlayPicker({ guildId, canPlay }: PlaylistPlayPickerProps
 			>
 				<div className="flex h-[min(420px,55dvh)] min-h-0 flex-col gap-2 overflow-y-auto overflow-x-hidden px-0.5 py-1">
 					{picking ? pickView : listView}
-					{!picking && playlists.some((playlist) => (playlist._count?.tracks ?? 0) > PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS) && (
-						<p className="px-1 text-2xs text-muted-foreground">전체 재생은 앞에서 {PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS}곡까지 추가해요.</p>
+					{!picking && playlists.length > 0 && (
+						<p className="px-1 text-2xs text-muted-foreground">
+							전체 재생은 앞에서 {PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS}곡까지 추가해요. 첫 곡부터 재생하고 나머지는 뒤에서 이어 붙여요.
+						</p>
 					)}
 				</div>
 			</ResponsiveModal>

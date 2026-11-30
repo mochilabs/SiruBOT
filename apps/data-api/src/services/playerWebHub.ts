@@ -32,7 +32,7 @@ const logger = getLogger('playerWebHub');
 const KIND_TIMEOUT_MS: Record<PlayerWebKind, number> = {
 	search: 10_000,
 	play: 12_000,
-	'play-playlist': 60_000,
+	'play-playlist': 20_000,
 	control: 6_000,
 	'voice-context': 4_000,
 	'filter-preset-list': 4_000,

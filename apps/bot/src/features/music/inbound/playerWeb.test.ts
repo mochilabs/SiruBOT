@@ -380,7 +380,10 @@ describe('web player permissions', () => {
 				{ trackId: 'b', track: { title: 'B', url: 'https://example.com/b', source: 'youtube' } }
 			];
 			const playlistTrack = { findMany: vi.fn().mockResolvedValue(entries) };
-			const playlistPlayback = { playSavedTracksDetailed: vi.fn().mockResolvedValue({ message: 'ok', queued: 2, total: 2 }) };
+			const playlistPlayback = {
+				playSavedTracksProgressive: vi.fn().mockResolvedValue({ message: 'ok', queued: 2, total: 2 }),
+				isLoading: vi.fn().mockReturnValue(false)
+			};
 			Object.assign(container, {
 				client: {
 					guilds: {
@@ -419,7 +422,7 @@ describe('web player permissions', () => {
 			harness.receive!(send());
 			await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
 			expect(playlistTrack.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { playlistId }, orderBy: { position: 'asc' } }));
-			expect(playlistPlayback.playSavedTracksDetailed).toHaveBeenCalledOnce();
+			expect(playlistPlayback.playSavedTracksProgressive).toHaveBeenCalledOnce();
 			expect(publish.mock.calls[0][1]).toMatchObject({ play: { status: 'started', title: '내 목록', count: 2 } });
 		});
 
@@ -436,7 +439,7 @@ describe('web player permissions', () => {
 			harness.receive!(send());
 			await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
 			expect(publish.mock.calls[0][1].error).toBeTruthy();
-			expect(playlistPlayback.playSavedTracksDetailed).not.toHaveBeenCalled();
+			expect(playlistPlayback.playSavedTracksProgressive).not.toHaveBeenCalled();
 		});
 
 		it('음성 채널에 없으면 곡을 추가하지 않아요', async () => {
@@ -444,7 +447,7 @@ describe('web player permissions', () => {
 			harness.receive!(send());
 			await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
 			expect(publish.mock.calls[0][1].error).toBeTruthy();
-			expect(playlistPlayback.playSavedTracksDetailed).not.toHaveBeenCalled();
+			expect(playlistPlayback.playSavedTracksProgressive).not.toHaveBeenCalled();
 		});
 	});
 });

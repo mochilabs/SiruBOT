@@ -92,7 +92,7 @@ describe("requestPlayerPlayPlaylist", () => {
 		expect(forwardDataApiPost).toHaveBeenCalledWith(
 			"/v1/internal/player/play-playlist",
 			{ guildId: "guild-1", userId: "user-1", playlistId: "pl-1", trackIds: ["a", "b"] },
-			{ timeoutMs: 65_000 },
+			{ timeoutMs: 25_000 },
 		);
 	});
 

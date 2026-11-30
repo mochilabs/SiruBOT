@@ -265,7 +265,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.playlistPlayback = createPlaylistPlayback({
 			guildService: container.guildService,
 			audioService: container.audioService,
-			getAudio: () => container.audio
+			getAudio: () => container.audio,
+			logger: appLogger
 		});
 		container.ttsService = new TtsService({ logger: appLogger, getTtsConfig });
 		container.ttsUserSettings = new TtsUserSettingsService({ db: container.db, logger: appLogger });

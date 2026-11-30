@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
 	guildService: {},
 	guildChannels: { getDefaultTextChannel: vi.fn() },
 	audioService: { getOrCreatePlayer: vi.fn(), connectPlayer: vi.fn(), enqueueTrack: vi.fn(), ensurePlayback: vi.fn() },
-	search: vi.fn()
+	search: vi.fn(),
+	live: { current: false }
 }));
 const playlistPlayback = createPlaylistPlayback({
 	guildService: mocks.guildService as never,
@@ -73,5 +74,37 @@ describe('저장한 목록 재생', () => {
 		mocks.audio.getPlayer.mockReturnValue(undefined);
 		await expect(lazy.playSavedTracks(context(), tracks)).resolves.toContain('1곡 중 1곡');
 		expect(mocks.audioService.enqueueTrack).toHaveBeenCalledOnce();
+	});
+	describe('progressive', () => {
+		const many = Array.from({ length: 12 }, (_, i) => ({ track: { title: `곡${i}`, url: `https://example.com/${i}`, source: 'youtube' } }));
+		const livePlayer = { paused: false, voiceChannelId: 'voice' };
+		beforeEach(() => {
+			mocks.audioService.getOrCreatePlayer.mockResolvedValue(livePlayer);
+			mocks.audio.getPlayer.mockImplementation((guildId: string) => (guildId === 'guild' && mocks.live.current ? livePlayer : undefined));
+			mocks.live.current = false;
+		});
+
+		it('첫 5곡만 먼저 넣고 나머지는 5곡씩 뒤에서 이어 붙여요', async () => {
+			mocks.live.current = true;
+			const outcome = await playlistPlayback.playSavedTracksProgressive(context(), many);
+			expect(outcome.total).toBe(12);
+			expect(mocks.audioService.enqueueTrack.mock.calls[0]![1]).toHaveLength(5);
+			await vi.waitFor(() => expect(mocks.audioService.enqueueTrack).toHaveBeenCalledTimes(3));
+			expect(mocks.audioService.enqueueTrack.mock.calls.map((call) => call[1].length)).toEqual([5, 5, 2]);
+			await vi.waitFor(() => expect(playlistPlayback.isLoading('guild')).toBe(false));
+		});
+
+		it('플레이어가 사라지면 남은 곡을 더 넣지 않아요', async () => {
+			mocks.live.current = false;
+			await playlistPlayback.playSavedTracksProgressive(context(), many);
+			await vi.waitFor(() => expect(playlistPlayback.isLoading('guild')).toBe(false));
+			expect(mocks.audioService.enqueueTrack).toHaveBeenCalledOnce();
+		});
+
+		it('첫 묶음이 전부 실패하면 이어 붙이기를 시작하지 않아요', async () => {
+			mocks.search.mockResolvedValue({ tracks: [] });
+			await expect(playlistPlayback.playSavedTracksProgressive(context(), many)).rejects.toThrow('아무 곡도 추가하지 않았어요');
+			expect(playlistPlayback.isLoading('guild')).toBe(false);
+		});
 	});
 });
