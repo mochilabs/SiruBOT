@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "@sirubot/utils/time";
-import { Check, Heart, ListMusic, Pause, Play, Repeat, Repeat1, RepeatOff, SkipBack, SkipForward, Square, Volume2, X } from "lucide-react";
+import { Check, ListMusic, Square, Volume2, X } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
 import type { PlayerFavoriteState } from "@/app/api/servers/[id]/player/favorite/route";
+import { PlayPauseIcon, RepeatModeIcon, SkipDirectionIcon, VolumeMuteIcon } from "@/components/motion/player-icons";
 import { Portal } from "@/components/overlay/portal";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { PLAYER_VOLUME_MAX } from "@/lib/player-constants";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { cn } from "@/lib/utils";
 
+import { FavoriteHeart } from "./favorite-heart";
 import { interpolatedPositionMs, isPositionAdvancing, ProgressBar } from "./live-progress-bar";
 import { CONTROL_BLOCKED_HINT, sendPlayerCommand, VOICE_CONTEXT_REFRESH_MS } from "./player-command";
 import { useArtworkColor } from "./use-artwork-color";
@@ -247,6 +249,9 @@ export function NowPlaying({
   );
   const isFavorite = favoriteState?.favorite ?? false;
   const [favoritePending, setFavoritePending] = useState(false);
+  const [heartBurst, setHeartBurst] = useState(0);
+  const [prevBurst, setPrevBurst] = useState(0);
+  const [nextBurst, setNextBurst] = useState(0);
   const handleFavorite = useCallback(async () => {
     if (favoritePending || !favoriteUri) return;
     const removeTrackId = isFavorite ? (favoriteState?.trackId ?? null) : null;
@@ -268,7 +273,7 @@ export function NowPlaying({
       if (removing) {
         if (res.ok || body?.alreadyRemoved) toast.success("즐겨찾기에서 뺐어요.");
         else toast.error(body?.error ?? "즐겨찾기에서 빼지 못했어요.");
-      } else if (res.ok) toast.success("즐겨찾기에 추가했어요.");
+      } else if (res.ok) setHeartBurst((n) => n + 1);
       else if (body?.alreadyAdded) toast.info("이미 즐겨찾기에 있는 곡이에요.");
       else toast.error(body?.error ?? "즐겨찾기에 추가하지 못했어요.");
     } catch {
@@ -368,10 +373,9 @@ export function NowPlaying({
               variant="ghost"
               size="icon-sm"
               className={`shrink-0 hover:text-primary-text pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${isFavorite ? "text-primary-text" : "text-muted-foreground"}`}
-              icon={<Heart size={16} fill={isFavorite ? "currentColor" : "none"} />}
+              icon={<FavoriteHeart filled={isFavorite} burstKey={heartBurst} />}
               onClick={handleFavorite}
-              loading={favoritePending}
-              disabled={favoritePending || !favoriteUri}
+              disabled={!favoriteUri}
               aria-pressed={isFavorite}
               aria-label={favoriteLabel}
               title={favoriteLabel}
@@ -457,8 +461,11 @@ export function NowPlaying({
             variant="ghost"
             size="icon-lg"
             className="text-foreground max-sm:order-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-            icon={<SkipBack size={16} />}
-            onClick={handlePrevious}
+            icon={<SkipDirectionIcon direction="prev" burstKey={prevBurst} />}
+            onClick={() => {
+              setPrevBurst((n) => n + 1);
+              void handlePrevious();
+            }}
             loading={pendingAction === "previous"}
             disabled={commandsOff || busy(["previous"])}
             aria-label="이전 곡"
@@ -467,7 +474,7 @@ export function NowPlaying({
             variant="primary"
             size="icon-lg"
             className="max-sm:order-3 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-            icon={displayedPaused ? <Play size={18} /> : <Pause size={18} />}
+            icon={<PlayPauseIcon playing={!displayedPaused} size={18} />}
             onClick={handleTogglePause}
             loading={pendingAction === "pause" || pendingAction === "resume"}
             disabled={commandsOff || busy(["pause", "resume"])}
@@ -477,8 +484,11 @@ export function NowPlaying({
             variant="ghost"
             size="icon-lg"
             className="text-foreground max-sm:order-4 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-            icon={<SkipForward size={16} />}
-            onClick={handleSkip}
+            icon={<SkipDirectionIcon direction="next" burstKey={nextBurst} />}
+            onClick={() => {
+              setNextBurst((n) => n + 1);
+              void handleSkip();
+            }}
             loading={pendingAction === "skip"}
             disabled={commandsOff || busy(["skip"])}
             aria-label="다음 곡"
@@ -489,15 +499,7 @@ export function NowPlaying({
             variant={displayedRepeat === "off" ? "ghost" : "primary"}
             size="icon-lg"
             className={cn(displayedRepeat === "off" && "text-foreground", "max-sm:order-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
-            icon={
-              displayedRepeat === "off" ? (
-                <RepeatOff size={16} className="opacity-70" />
-              ) : displayedRepeat === "track" ? (
-                <Repeat1 size={16} />
-              ) : (
-                <Repeat size={16} />
-              )
-            }
+            icon={<RepeatModeIcon mode={displayedRepeat} />}
             onClick={handleRepeat}
             loading={pendingAction === "repeat"}
             disabled={commandsOff || busy(["repeat"])}
@@ -516,7 +518,7 @@ export function NowPlaying({
           />
         </div>
         <div className="flex w-full min-w-0 items-center gap-2 max-sm:order-last sm:order-3 sm:max-w-60 sm:justify-self-end">
-          <Volume2 size={16} className="shrink-0 text-muted-foreground" aria-hidden />
+          <VolumeMuteIcon level={displayedVolume <= 0 ? "muted" : displayedVolume < 50 ? "low" : "high"} className="shrink-0 text-muted-foreground" />
           <Slider
             className="min-w-0 flex-1"
             value={displayedVolume}
@@ -569,7 +571,7 @@ export function NowPlaying({
           <Button
             variant="primary"
             size="icon"
-            icon={displayedPaused ? <Play size={16} /> : <Pause size={16} />}
+            icon={<PlayPauseIcon playing={!displayedPaused} />}
             onClick={handleTogglePause}
             loading={pendingAction === "pause" || pendingAction === "resume"}
             disabled={commandsOff || busy(["pause", "resume"])}
@@ -579,8 +581,11 @@ export function NowPlaying({
             variant="ghost"
             size="icon"
             className="text-foreground"
-            icon={<SkipForward size={16} />}
-            onClick={handleSkip}
+            icon={<SkipDirectionIcon direction="next" burstKey={nextBurst} />}
+            onClick={() => {
+              setNextBurst((n) => n + 1);
+              void handleSkip();
+            }}
             loading={pendingAction === "skip"}
             disabled={commandsOff || busy(["skip"])}
             aria-label="다음 곡"

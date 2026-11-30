@@ -12,9 +12,10 @@ import {
   normalizeToggles,
 } from "@sirubot/utils/audioFilters";
 import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
-import { ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, RotateCcw, SlidersHorizontal } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
+import { ExpandChevron } from "@/components/motion/form-icons";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -288,13 +289,9 @@ export function FilterPanel({
               ))
             )}
           </span>
-          <ChevronDown
-            size={16}
-            aria-hidden
-            className={cn(
-              "shrink-0 text-muted-foreground transition-transform duration-fast group-hover:text-foreground motion-reduce:transition-none",
-              open && "rotate-180",
-            )}
+          <ExpandChevron
+            open={open}
+            className="shrink-0 text-muted-foreground transition-colors duration-fast group-hover:text-foreground"
           />
         </button>
       </div>

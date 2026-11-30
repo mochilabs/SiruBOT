@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
-import { ArrowUp } from "lucide-react";
 
 import { motionFast } from "@/components/motion/durations";
+import { ScrollTopArrow } from "@/components/motion/form-icons";
 import { useHasUnsavedActiveSettings } from "@/components/servers/settings-shared";
 
 export function ScrollToTop() {
 	const [isVisible, setIsVisible] = useState(false);
+	const [burst, setBurst] = useState(0);
 	const saveBarActive = useHasUnsavedActiveSettings();
 
 	useEffect(() => {
@@ -21,6 +22,7 @@ export function ScrollToTop() {
 	}, []);
 
 	const scrollToTop = () => {
+		setBurst((n) => n + 1);
 		window.scrollTo({ top: 0, behavior: "smooth" });
 	};
 
@@ -36,7 +38,7 @@ export function ScrollToTop() {
 					className="fixed bottom-[calc(max(var(--tabbar-h),0.75rem)+0.25rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-(--z-float) hidden h-11 w-11 items-center justify-center rounded-control bg-background/70 text-foreground shadow-lg backdrop-blur-xl transition-colors duration-fast hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex md:bottom-[calc(2rem+env(safe-area-inset-bottom))] md:right-[calc(2rem+env(safe-area-inset-right))]"
 					aria-label="맨 위로 가기"
 				>
-					<ArrowUp className="h-5 w-5" aria-hidden />
+					<ScrollTopArrow burstKey={burst} size={20} />
 				</m.button>
 			)}
 		</AnimatePresence>

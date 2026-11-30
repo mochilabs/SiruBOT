@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Loader2, Play, Radio, Search, Tv, X } from "lucide-react";
+import { Loader2, Play, Radio, Search, Tv, X } from "lucide-react";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
+import { ExpandChevron } from "@/components/motion/form-icons";
 import { Field } from "@/components/primitives/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -321,11 +322,7 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 						</span>
 					)}
 				</span>
-				<ChevronDown
-					size={16}
-					className={`shrink-0 text-muted-foreground transition-transform duration-base ${profileOpen ? "rotate-180" : ""}`}
-					aria-hidden
-				/>
+				<ExpandChevron open={profileOpen} className="shrink-0 text-muted-foreground" />
 			</button>
 
 			{profileOpen && (

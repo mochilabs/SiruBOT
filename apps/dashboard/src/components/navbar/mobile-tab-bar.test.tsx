@@ -1,11 +1,15 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MobileTabBar } from "./mobile-tab-bar";
 
-const mocks = vi.hoisted(() => ({ pathname: "/shards" }));
+const mocks = vi.hoisted(() => ({ pathname: "/shards", reduce: false }));
+vi.mock("framer-motion", async () => {
+	const actual = await vi.importActual<typeof import("framer-motion")>("framer-motion");
+	return { ...actual, useReducedMotion: () => mocks.reduce };
+});
 vi.mock("next/navigation", () => ({
 	usePathname: () => mocks.pathname
 }));
@@ -22,6 +26,11 @@ function render(status: "authenticated" | "unauthenticated" | "loading") {
 	});
 	return host;
 }
+
+beforeEach(() => {
+	mocks.reduce = false;
+	mocks.pathname = "/shards";
+});
 
 afterEach(() => {
 	act(() => root?.unmount());
@@ -51,5 +60,22 @@ describe("MobileTabBar", () => {
 		const el = render("unauthenticated");
 		const profile = [...el.querySelectorAll("a")].find((a) => a.textContent === "프로필");
 		expect(profile?.getAttribute("href")).toContain("/api/auth/signin");
+	});
+
+	it("활성 배경은 현재 탭에 하나만 그려요", () => {
+		mocks.pathname = "/playlists";
+		const el = render("authenticated");
+		const pills = el.querySelectorAll(".bg-primary-control\\/15");
+		expect(pills).toHaveLength(1);
+		expect(pills[0]?.closest("a")?.getAttribute("aria-current")).toBe("page");
+	});
+
+	it("모션 줄이기에서도 탭과 활성 배경을 그대로 그려요", () => {
+		mocks.reduce = true;
+		mocks.pathname = "/track";
+		const el = render("authenticated");
+		expect(el.querySelectorAll("a")).toHaveLength(5);
+		expect(el.querySelectorAll('a[aria-current="page"]')).toHaveLength(1);
+		expect(el.querySelectorAll(".bg-primary-control\\/15")).toHaveLength(1);
 	});
 });

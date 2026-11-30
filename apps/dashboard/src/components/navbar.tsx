@@ -7,9 +7,10 @@ import { usePathname } from "next/navigation";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
 import { AnimatePresence, m } from "framer-motion";
-import { LogOut, Moon, Search, ShieldCheck, Sun, User } from "lucide-react";
+import { LogOut, Search, ShieldCheck, User } from "lucide-react";
 
 import { motionFast } from "@/components/motion/durations";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUIStore } from "@/store/use-ui-store";
@@ -195,18 +196,11 @@ export function Navbar() {
                     className="relative h-full w-11 overflow-hidden rounded-none rounded-r-control px-0 text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                   >
                     {mounted && (
-                      <AnimatePresence mode="popLayout" initial={false}>
-                        <m.span
-                          key={currentTheme}
-                          initial={{ y: 20, rotate: -90, opacity: 0 }}
-                          animate={{ y: 0, rotate: 0, opacity: 1 }}
-                          exit={{ y: -20, rotate: 90, opacity: 0 }}
-                          transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                          className="pointer-events-none absolute inset-0 flex items-center justify-center"
-                        >
-                          {currentTheme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-                        </m.span>
-                      </AnimatePresence>
+                      <ThemeSwitcher
+                        theme={currentTheme === "light" ? "light" : "dark"}
+                        size={18}
+                        className="pointer-events-none"
+                      />
                     )}
                   </Button>
                 </div>

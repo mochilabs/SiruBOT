@@ -2,8 +2,9 @@
 
 import { useRef, useState } from "react";
 import type { RolePanelImageLayout, RolePanelImagePosition } from "@sirubot/utils/rolePanel";
-import { Images, Loader2, Upload, X } from "lucide-react";
+import { Images, X } from "lucide-react";
 
+import { UploadProgressIcon } from "@/components/motion/form-icons";
 import { Field } from "@/components/primitives/field";
 import { Button } from "@/components/ui/button";
 import { COLOR_PRESETS, ColorPicker } from "@/components/ui/color-picker";
@@ -97,11 +98,7 @@ export function RolePanelImageField({
               onClick={() => fileInputRef.current?.click()}
               disabled={saving || uploadingImage}
             >
-              {uploadingImage ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Upload size={14} />
-              )}
+              <UploadProgressIcon uploading={uploadingImage} size={14} />
               {uploadingImage ? "업로드 중…" : "업로드"}
             </Button>
             <Button

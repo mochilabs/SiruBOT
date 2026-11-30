@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Loader2, RotateCcw, UserRoundCog } from "lucide-react";
+import { RotateCcw, UserRoundCog } from "lucide-react";
 
+import { UploadProgressIcon } from "@/components/motion/form-icons";
 import { Field } from "@/components/primitives/field";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -117,7 +118,7 @@ export function WebhookAvatarField({
 					<Button
 						variant="secondary"
 						size="sm"
-						icon={uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}
+						icon={<UploadProgressIcon uploading={uploading} size={14} />}
 						onClick={() => inputRef.current?.click()}
 						disabled={disabled || uploading}
 					>

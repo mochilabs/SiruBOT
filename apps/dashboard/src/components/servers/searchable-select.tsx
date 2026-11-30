@@ -2,8 +2,9 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
-import { Check, ChevronDown, Search, X } from "lucide-react";
+import { Check, Search, X } from "lucide-react";
 
+import { ExpandChevron } from "@/components/motion/form-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -161,7 +162,7 @@ export function SearchableSelect(props: SearchableSelectProps) {
 						{displayLabel ?? placeholder}
 					</span>
 				)}
-				<SelectPrimitive.Icon render={<ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-fast", open && "rotate-180")} />} />
+				<SelectPrimitive.Icon render={<ExpandChevron open={open} className="shrink-0 text-muted-foreground" />} />
 			</SelectPrimitive.Trigger>
 
 			<SelectPrimitive.Portal>

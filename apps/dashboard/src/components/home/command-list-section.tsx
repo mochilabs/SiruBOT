@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useInView } from "react-intersection-observer";
-import { ChevronDown, Gamepad2, type LucideIcon, MessageCircle, Music2, Wrench } from "lucide-react";
+import { Gamepad2, type LucideIcon, MessageCircle, Music2, Wrench } from "lucide-react";
 
+import { ExpandChevron } from "@/components/motion/form-icons";
 import { cn } from "@/lib/utils";
 
 interface CommandCard {
@@ -176,7 +177,7 @@ export function CommandListSection() {
 								className="flex w-full cursor-pointer items-center justify-center gap-1 border-t border-discord-btn-active px-3 py-2 text-xs font-bold text-discord-text-muted transition-colors duration-fast hover:text-discord-text"
 							>
 								{expanded ? "접기" : `나머지 ${hiddenCount}개 더 보기`}
-								<ChevronDown size={14} className={cn("transition-transform duration-fast", expanded && "rotate-180")} aria-hidden />
+								<ExpandChevron open={expanded} size={14} />
 							</button>
 						)}
 						<div className="border-t border-discord-btn-active p-3">

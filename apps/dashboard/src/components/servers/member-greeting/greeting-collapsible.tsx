@@ -1,9 +1,8 @@
 "use client";
 
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ChevronDown } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import { ExpandChevron } from "@/components/motion/form-icons";
 
 interface GreetingCollapsibleProps {
   title: string;
@@ -21,7 +20,7 @@ export function GreetingCollapsible({ title, summary, open, onOpenChange, childr
           <span>{title}</span>
           {summary ? <span className="truncate font-normal text-foreground">{summary}</span> : null}
         </span>
-        <ChevronDown size={14} aria-hidden className={cn("shrink-0 transition-transform duration-fast", open && "rotate-180")} />
+        <ExpandChevron open={open} size={14} className="shrink-0" />
       </Collapsible.Trigger>
       <Collapsible.Panel className="space-y-3 pt-2">{children}</Collapsible.Panel>
     </Collapsible.Root>

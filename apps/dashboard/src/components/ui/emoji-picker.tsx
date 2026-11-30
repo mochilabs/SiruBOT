@@ -3,8 +3,9 @@
 import { useMemo, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { isValidRolePanelEmoji } from "@sirubot/utils/rolePanel";
-import { ChevronDown, Search, Smile, SmilePlus, X } from "lucide-react";
+import { Search, Smile, SmilePlus, X } from "lucide-react";
 
+import { ExpandChevron } from "@/components/motion/form-icons";
 import {
 	InputGroup,
 	InputGroupAddon,
@@ -270,7 +271,7 @@ export function EmojiPicker({
 							</span>
 						</span>
 					)}
-					<ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-fast", open && "rotate-180")} />
+					<ExpandChevron open={open} className="shrink-0 text-muted-foreground" />
 				</Popover.Trigger>
 
 				{trimmedValue && !required && !disabled ? (

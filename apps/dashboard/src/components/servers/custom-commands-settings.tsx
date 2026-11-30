@@ -7,8 +7,9 @@ import {
   CUSTOM_COMMAND_PREFIX_DEFAULT,
   validateCustomCommandPrefix,
 } from "@sirubot/utils/customCommand";
-import { Pencil, Plus, RefreshCw, SquareSlash, Trash2 } from "lucide-react";
+import { Pencil, Plus, SquareSlash } from "lucide-react";
 
+import { RefreshSpinIcon, TrashConfirmIcon } from "@/components/motion/ui-icons";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Field } from "@/components/primitives/field";
 import { Badge } from "@/components/ui/badge";
@@ -141,7 +142,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
               size="sm"
               aria-label="목록 새로고침"
               disabled={prefixDirty || savingPrefix}
-              icon={<RefreshCw size={16} />}
+              icon={<RefreshSpinIcon spinning={loading} burstKey={retryToken} />}
               onClick={() => {
                 setLoading(true);
                 setRetryToken((t) => t + 1);
@@ -234,13 +235,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
                       ? "ring-2 ring-destructive/50"
                       : ""
                   }
-                  icon={
-                    confirmDeleteId === command.id ? (
-                      <Trash2 size={14} className="text-destructive" />
-                    ) : (
-                      <Trash2 size={14} />
-                    )
-                  }
+                  icon={<TrashConfirmIcon armed={confirmDeleteId === command.id} size={14} className={confirmDeleteId === command.id ? "text-destructive" : undefined} />}
                   onClick={() => handleDelete(command)}
                 />
               </div>

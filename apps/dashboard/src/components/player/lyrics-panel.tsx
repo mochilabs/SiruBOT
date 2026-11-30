@@ -2,10 +2,11 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { findActiveLineIndex } from "@sirubot/utils/lrc";
-import { ChevronDown, Loader2, Mic2 } from "lucide-react";
+import { Loader2, Mic2 } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
 import type { LyricsPayload } from "@/app/api/servers/[id]/lyrics/route";
+import { ExpandChevron } from "@/components/motion/form-icons";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { cn } from "@/lib/utils";
 
@@ -83,11 +84,7 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
           )}
         </span>
         {toggleable && (
-          <ChevronDown
-            size={16}
-            aria-hidden
-            className={cn("text-muted-foreground transition-transform duration-fast motion-reduce:transition-none", open && "rotate-180")}
-          />
+          <ExpandChevron open={open} className="text-muted-foreground" />
         )}
       </button>
       {lyrics &&
