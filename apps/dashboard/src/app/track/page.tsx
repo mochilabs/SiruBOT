@@ -101,7 +101,7 @@ function TrackContent() {
           <div className="w-full flex-1 min-w-0">
             <SearchInput />
           </div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <PeriodSelector value={period} />
             <p className="shrink-0 text-sm font-medium text-muted-foreground tabular-nums" aria-live="polite">
               {query ? "결과" : "곡"}{" "}
