@@ -88,6 +88,7 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
           <CollapsedLine
             id={bodyId}
             lyrics={lyrics}
+            translation={data?.translation}
             state={state}
             receivedAt={receivedAt}
             unavailable={unavailable}
@@ -116,16 +117,22 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
 function CollapsedLine({
   id,
   lyrics,
+  translation,
   state,
   receivedAt,
   unavailable,
 }: {
   id: string;
   lyrics: KaraokeLyrics;
+  translation: LyricsPayload["translation"];
   state: LivePlayerState;
   receivedAt: number;
   unavailable: boolean;
 }) {
+  const [viewMode, setViewMode] = useState<LyricsViewMode>("both");
+  useEffect(() => {
+    setViewMode(readLyricsViewMode());
+  }, []);
   const [activeLine, setActiveLine] = useState(-1);
   const stateRef = useRef({ state, receivedAt, unavailable });
   useLayoutEffect(() => {
@@ -148,9 +155,14 @@ function CollapsedLine({
     ? (lyrics.lines[activeLine]?.text ?? "")
     : (lyrics.plainText.split(/\r?\n/).find((line) => line.trim()) ?? "");
 
+  const translated = text && translation?.status === "ready" ? translatedLine(translation.lines, text) : null;
+  const showOriginal = !translated || viewMode !== "translation";
+  const showTranslation = Boolean(translated) && viewMode !== "original";
+
   return (
-    <span id={id} aria-live="off" className="min-w-0 flex-1 text-left text-sm font-medium text-muted-foreground">
-      <TextSwap text={text || "♪"} />
+    <span id={id} aria-live="off" className="flex min-w-0 flex-1 flex-col text-left">
+      {showOriginal && <TextSwap text={text || "♪"} className="text-sm font-medium text-muted-foreground" />}
+      {showTranslation && translated && <TextSwap text={translated} className="text-xs text-muted-foreground/70" />}
     </span>
   );
 }
