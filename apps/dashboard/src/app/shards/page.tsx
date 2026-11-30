@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { RadioTower, ShieldCheck } from "lucide-react";
@@ -13,11 +14,17 @@ import { ProcessCard } from "@/components/process-card";
 import { ShardStats } from "@/components/shard-stats";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { VoiceServerHistory } from "@/components/voice-server-history";
+import { SkeletonCard } from "@/components/ui/skeleton";
 import { VoiceServerSection } from "@/components/voice-server-section";
 import type { ShardsResponse } from "@/lib/shard-api";
 
 import ShardsLoading from "./loading";
+
+// recharts(약 105KB gzip)는 이 차트에서만 쓰여서, 페이지 첫 로딩에서 빼고 따로 불러와요.
+const VoiceServerHistory = dynamic(() => import("@/components/voice-server-history").then((m) => m.VoiceServerHistory), {
+    ssr: false,
+    loading: () => <SkeletonCard lines={4} avatar={false} />,
+});
 
 export default function ShardsPage() {
     const { data: session } = useSession();

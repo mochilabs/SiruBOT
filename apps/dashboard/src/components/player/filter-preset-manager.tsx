@@ -263,9 +263,14 @@ export function FilterPresetManager({
         </Select>
 
         {activePreset && isModified && (
-          <Badge variant="warning" size="sm" className="hidden shrink-0 sm:inline-flex">
-            수정됨
-          </Badge>
+          <>
+            <Badge variant="warning" size="sm" className="hidden shrink-0 sm:inline-flex">
+              수정됨
+            </Badge>
+            <Badge variant="warning" size="sm" dot className="shrink-0 sm:hidden">
+              <span className="sr-only">수정됨</span>
+            </Badge>
+          </>
         )}
 
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
@@ -273,6 +278,8 @@ export function FilterPresetManager({
             variant="ghost"
             size="sm"
             icon={<BookmarkPinIcon saved={saveOpen} size={14} />}
+            className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            aria-label="새 프리셋으로 저장"
             disabled={disabled || saving || atMaxPresets}
             onClick={handleOpenSaveForm}
           >
@@ -285,6 +292,8 @@ export function FilterPresetManager({
                 variant="ghost"
                 size="sm"
                 icon={<SubmitStateIcon state={saving ? "loading" : overwritten ? "success" : "idle"} size={14} />}
+                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                aria-label="현재 프리셋 덮어쓰기"
                 disabled={disabled}
                 onClick={() => void handleOverwrite()}
                 title="덮어쓰기"
@@ -295,6 +304,8 @@ export function FilterPresetManager({
                 variant="danger"
                 size="sm"
                 icon={<TrashConfirmIcon armed={confirmDeleteOpen} size={14} />}
+                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                aria-label="현재 프리셋 삭제"
                 disabled={disabled || deleting}
                 onClick={() => setConfirmDeleteOpen(true)}
                 title="삭제"

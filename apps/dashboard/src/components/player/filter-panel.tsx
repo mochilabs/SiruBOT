@@ -284,6 +284,7 @@ export function FilterPanel({
 
   const handleReset = async () => {
     if (controlsDisabled || commandPending) return;
+    setResetBurst((n) => n + 1);
     discardDraftEq();
     await runFilterCommand("filter-reset", undefined, "필터를 초기화하지 못했어요.");
   };
@@ -393,10 +394,7 @@ export function FilterPanel({
             size="sm"
             icon={<RefreshSpinIcon burstKey={resetBurst} size={14} />}
             disabled={controlsDisabled || commandPending || filtersEmpty}
-            onClick={() => {
-              setResetBurst((n) => n + 1);
-              void handleReset();
-            }}
+            onClick={() => void handleReset()}
             title="필터 초기화"
           >
             <span className="sr-only sm:not-sr-only">초기화</span>
