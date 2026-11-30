@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
 import { formatDuration } from "@sirubot/utils/time";
 import { ChevronDown, ChevronUp, ListMusic, MoreVertical, Play, Shuffle, Trash2, X } from "lucide-react";
@@ -33,6 +33,8 @@ interface QueueListProps {
   unavailable?: boolean;
 }
 
+const ENTRY_ANIMATION_MS = 700;
+
 export function QueueList({ state, guildId, unavailable = false }: QueueListProps) {
   const toast = useToast();
   const [pendingKey, setPendingKey] = useState<string | null>(null);
@@ -56,9 +58,11 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
   }, [state.queue]);
   const queueSignature = `${state.queueLength}|${rowKeys.join("|")}`;
 
-  const animateEntry = useRef(true);
+  // Rows stagger in on mount only; the flag clears once the last staggered row (9 × 40ms + 220ms) has landed.
+  const [animateEntry, setAnimateEntry] = useState(true);
   useEffect(() => {
-    animateEntry.current = false;
+    const timer = setTimeout(() => setAnimateEntry(false), ENTRY_ANIMATION_MS);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -81,18 +85,14 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
   ) {
     if (controlsDisabled) return;
     setPendingKey(key);
-    try {
-      const result = await sendPlayerCommand(guildId, action, params);
-      if (!result.ok) {
-        toast.error(result.message ?? "명령을 전달하지 못했어요.");
-        void refreshVoiceContext();
-        return;
-      }
-      if (successMessage) toast.success(successMessage);
-      setAwaitingState(true);
-    } finally {
-      setPendingKey(null);
+    const result = await sendPlayerCommand(guildId, action, params).finally(() => setPendingKey(null));
+    if (!result.ok) {
+      toast.error(result.message ?? "명령을 전달하지 못했어요.");
+      void refreshVoiceContext();
+      return;
     }
+    if (successMessage) toast.success(successMessage);
+    setAwaitingState(true);
   }
 
   return (
@@ -148,9 +148,9 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
           {state.queue.map((track, index) => (
             <li
               key={rowKeys[index]}
-              className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-row p-2 transition-colors duration-fast hover:bg-surface-2 [contain-intrinsic-size:auto_4rem] [content-visibility:auto] ${animateEntry.current ? "animate-page-in opacity-0" : ""}`}
+              className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-row p-2 transition-colors duration-fast hover:bg-surface-2 [contain-intrinsic-size:auto_4rem] [content-visibility:auto] ${animateEntry ? "animate-page-in opacity-0" : ""}`}
               style={
-                animateEntry.current
+                animateEntry
                   ? { animationDelay: `${Math.min(index, 9) * 40}ms`, animationFillMode: "forwards" }
                   : undefined
               }

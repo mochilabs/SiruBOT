@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { SectionLabel } from "@/components/primitives/section-label";
@@ -62,9 +62,10 @@ export function ServerFeatureSidebar({
     !group ||
     !collapsibleGroups.includes(group) ||
     (toggled[group] ?? group === activeGroup);
+  const toggleGroup = (group: string) => setToggled((prev) => ({ ...prev, [group]: !isOpen(group) }));
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const activeIndex = items.findIndex((item) => item.key === active);
-  const getItemEl = useCallback((index: number) => itemRefs.current[index], []);
+  const getItemEl = (index: number) => itemRefs.current[index];
   const indicator = useSidebarIndicator(items, activeIndex, getItemEl);
 
   return (
@@ -97,12 +98,7 @@ export function ServerFeatureSidebar({
                   <button
                     type="button"
                     aria-expanded={isOpen(item.group)}
-                    onClick={() =>
-                      setToggled((prev) => ({
-                        ...prev,
-                        [item.group!]: !isOpen(item.group),
-                      }))
-                    }
+                    onClick={() => toggleGroup(item.group!)}
                     className="relative z-10 mt-2 flex w-full items-center justify-between rounded-menu px-3.5 py-1.5 text-left text-2xs font-bold tracking-wide text-muted-foreground transition-colors duration-fast hover:bg-accent/15 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span>{groupTitle}</span>

@@ -32,10 +32,10 @@ import { kstNow } from "@/lib/date-time";
 import { notifyApiError } from "@/lib/notify";
 import type { ScheduledMessageItem } from "@/lib/scheduled-messages";
 import { createApiFetcher } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 
 import { PanelError, PanelHeader, PanelLoading } from "./settings-shared";
 import { ChannelListError, InfoBox } from "./settings-shared";
-
 interface ScheduledMessagesPayload {
   items: ScheduledMessageItem[];
   settings: ScheduledMessageSettings;
@@ -88,63 +88,60 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
     setFormError(null);
     if (!channelId) return setFormError("보낼 채널을 선택해 주세요.");
     if (!content.trim()) return setFormError("메시지 내용을 입력해 주세요.");
-    setCreating(true);
-    try {
-      const res = await fetch(base, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channelId, content, runAt: runAt.replace("T", " "), repeat }),
-      });
-      if (!res.ok) throw await toApiError(res, "예약하지 못했어요.");
-      setContent("");
-      setRepeat("none");
-      setRunAt(defaultRunAt());
-      await mutate();
-      toast.success("예약했어요.");
-    } catch (err) {
-      setFormError(toError(err, "예약하지 못했어요.").message);
-    } finally {
-      setCreating(false);
-    }
+    await withPending(setCreating, async () => {
+      try {
+        const res = await fetch(base, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channelId, content, runAt: runAt.replace("T", " "), repeat }),
+        });
+        if (!res.ok) throw await toApiError(res, "예약하지 못했어요.");
+        setContent("");
+        setRepeat("none");
+        setRunAt(defaultRunAt());
+        await mutate();
+        toast.success("예약했어요.");
+      } catch (err) {
+        setFormError(toError(err, "예약하지 못했어요.").message);
+      }
+    });
   }, [base, channelId, content, runAt, repeat, mutate]);
 
   const handleSaveLimits = useCallback(async () => {
     if (!limitForm) return;
-    setSavingLimits(true);
-    try {
-      const res = await fetch(`${base}/settings`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          maxActive: Number(limitForm.maxActive),
-          minIntervalMinutes: Number(limitForm.minIntervalMinutes),
-        }),
-      });
-      if (!res.ok) throw await toApiError(res, "설정을 저장하지 못했어요.");
-      setLimits(null);
-      await mutate();
-      toast.success("상한·간격을 저장했어요.");
-    } catch (err) {
-      notifyApiError(err, "저장에 실패했어요.");
-    } finally {
-      setSavingLimits(false);
-    }
+    await withPending(setSavingLimits, async () => {
+      try {
+        const res = await fetch(`${base}/settings`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            maxActive: Number(limitForm.maxActive),
+            minIntervalMinutes: Number(limitForm.minIntervalMinutes),
+          }),
+        });
+        if (!res.ok) throw await toApiError(res, "설정을 저장하지 못했어요.");
+        setLimits(null);
+        await mutate();
+        toast.success("상한·간격을 저장했어요.");
+      } catch (err) {
+        notifyApiError(err, "저장에 실패했어요.");
+      }
+    });
   }, [base, limitForm, mutate]);
 
   const handleDelete = useCallback(async () => {
     if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      const res = await fetch(`${base}/${deleteTarget.seriesId}`, { method: "DELETE" });
-      if (!res.ok) throw await toApiError(res, "예약을 지우지 못했어요.");
-      setDeleteTarget(null);
-      await mutate();
-      toast.success("예약을 지웠어요.");
-    } catch (err) {
-      notifyApiError(err, "삭제에 실패했어요.");
-    } finally {
-      setDeleting(false);
-    }
+    await withPending(setDeleting, async () => {
+      try {
+        const res = await fetch(`${base}/${deleteTarget.seriesId}`, { method: "DELETE" });
+        if (!res.ok) throw await toApiError(res, "예약을 지우지 못했어요.");
+        setDeleteTarget(null);
+        await mutate();
+        toast.success("예약을 지웠어요.");
+      } catch (err) {
+        notifyApiError(err, "삭제에 실패했어요.");
+      }
+    });
   }, [base, deleteTarget, mutate]);
 
   if (isLoading || (!data && !error)) return <PanelLoading label="예약 메시지 불러오는 중…" />;

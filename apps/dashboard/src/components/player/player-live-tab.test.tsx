@@ -104,6 +104,19 @@ describe("live player context and recovery", () => {
     }
   });
 
+  it("advances the elapsed time between frames while playing", async () => {
+    vi.useFakeTimers();
+    try {
+      await render();
+      await act(async () => { Source.instances[0].emit(snapshot()); });
+      expect(element.textContent).toContain("0:10");
+      await act(async () => { vi.advanceTimersByTime(3_000); });
+      expect(element.textContent).toContain("0:13");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not show pause as confirmed before a new snapshot arrives", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ok: true })));
     await render();

@@ -16,11 +16,11 @@ import {
 } from "@/components/ui/select";
 import { ASSET_ALLOWED_MIME } from "@/hooks/use-guild-assets";
 import { notifyApiError } from "@/lib/notify";
+import { withPending } from "@/lib/with-pending";
 
 import { AssetPicker, uploadAssetFile } from "../asset-picker";
 
 import { DEFAULT_ACCENT_COLOR_HEX, IMAGE_LAYOUT_LABELS, IMAGE_POSITION_LABELS } from "./role-panel-meta";
-
 /** Panel image (upload, asset library, layout and position) plus the container accent color. */
 export function RolePanelImageField({
   guildId,
@@ -51,15 +51,14 @@ export function RolePanelImageField({
 
   const handleImageUpload = async (file: File | null) => {
     if (!file) return;
-    setUploadingImage(true);
-    try {
-      const asset = await uploadAssetFile(guildId, file);
-      setImageUrl(asset.url);
-    } catch (err) {
-      notifyApiError(err, "이미지를 업로드하지 못했어요.");
-    } finally {
-      setUploadingImage(false);
-    }
+    await withPending(setUploadingImage, async () => {
+      try {
+        const asset = await uploadAssetFile(guildId, file);
+        setImageUrl(asset.url);
+      } catch (err) {
+        notifyApiError(err, "이미지를 업로드하지 못했어요.");
+      }
+    });
   };
 
   return (

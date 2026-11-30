@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 
 const presetsFetcher = createApiFetcher<{ presets: UserEqPreset[] }>(
   "프리셋 목록을 불러오지 못했어요.",
@@ -40,6 +41,32 @@ interface FilterPresetManagerProps {
   onApplyBuiltin: (presetId: string) => Promise<void>;
   onApplyUser: (presetId: string) => Promise<void>;
   trailing?: ReactNode;
+}
+
+type PresetRequestResult = { ok: true } | { ok: false; error: string | null; network: boolean };
+
+async function requestPresetChange(
+  guildId: string,
+  method: "POST" | "DELETE",
+  payload: Record<string, unknown>,
+): Promise<PresetRequestResult> {
+  try {
+    const res = await fetch(`/api/servers/${guildId}/player/filter-presets`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    return { ok: false, error: body?.error ?? null, network: false };
+  } catch {
+    return { ok: false, error: null, network: true };
+  }
+}
+
+function presetErrorMessage(result: { error: string | null; network: boolean }, fallback: string): string {
+  if (result.network) return `${fallback} 연결 상태를 확인해 주세요.`;
+  return result.error ?? fallback;
 }
 
 export function FilterPresetManager({
@@ -136,19 +163,11 @@ export function FilterPresetManager({
       return;
     }
 
-    setSaving(true);
-    setNameError(null);
-    try {
-      const res = await fetch(`/api/servers/${guildId}/player/filter-presets`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmed, bands: [...currentBands] }),
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        const message = body?.error ?? "프리셋을 저장하지 못했어요.";
+    await withPending(setSaving, async () => {
+      setNameError(null);
+      const result = await requestPresetChange(guildId, "POST", { name: trimmed, bands: [...currentBands] });
+      if (!result.ok) {
+        const message = presetErrorMessage(result, "프리셋을 저장하지 못했어요.");
         setNameError(message);
         toast.error(message);
         return;
@@ -157,72 +176,42 @@ export function FilterPresetManager({
       toast.success(`"${trimmed}" 프리셋을 저장했어요.`);
       setSaveOpen(false);
       setPresetName("");
-    } catch {
-      const message = "프리셋을 저장하지 못했어요. 연결 상태를 확인해 주세요.";
-      setNameError(message);
-      toast.error(message);
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   const handleOverwrite = async () => {
     if (disabled || saving || activePreset?.kind !== "user") return;
     const targetName = activeUserPreset?.name ?? activePreset.name;
 
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/servers/${guildId}/player/filter-presets`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          presetId: activePreset.id,
-          name: targetName,
-          bands: [...currentBands],
-        }),
+    await withPending(setSaving, async () => {
+      const result = await requestPresetChange(guildId, "POST", {
+        presetId: activePreset.id,
+        name: targetName,
+        bands: [...currentBands],
       });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        toast.error(body?.error ?? "프리셋을 덮어쓰지 못했어요.");
+      if (!result.ok) {
+        toast.error(presetErrorMessage(result, "프리셋을 덮어쓰지 못했어요."));
         return;
       }
       await mutatePresets();
       toast.success(`"${targetName}" 프리셋을 덮어썼어요.`);
-    } catch {
-      toast.error("프리셋을 덮어쓰지 못했어요. 연결 상태를 확인해 주세요.");
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   const handleDelete = async () => {
     if (disabled || deleting || activePreset?.kind !== "user") return;
     const targetName = activeUserPreset?.name ?? activePreset.name;
 
-    setDeleting(true);
-    try {
-      const res = await fetch(`/api/servers/${guildId}/player/filter-presets`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ presetId: activePreset.id }),
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        toast.error(body?.error ?? "프리셋을 삭제하지 못했어요.");
+    await withPending(setDeleting, async () => {
+      const result = await requestPresetChange(guildId, "DELETE", { presetId: activePreset.id });
+      if (!result.ok) {
+        toast.error(presetErrorMessage(result, "프리셋을 삭제하지 못했어요."));
         return;
       }
       await mutatePresets();
       toast.success(`"${targetName}" 프리셋을 삭제했어요.`);
       setConfirmDeleteOpen(false);
-    } catch {
-      toast.error("프리셋을 삭제하지 못했어요. 연결 상태를 확인해 주세요.");
-    } finally {
-      setDeleting(false);
-    }
+    });
   };
 
   return (

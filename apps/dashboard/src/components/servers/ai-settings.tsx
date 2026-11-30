@@ -18,6 +18,7 @@ import { useConfirmDelete } from "@/hooks/use-confirm-delete";
 import { useGuildChannels } from "@/hooks/use-guild-settings";
 import { ApiError, toApiError, toError } from "@/lib/api-error";
 import { notifyApiError, notifySaved } from "@/lib/notify";
+import { withPending } from "@/lib/with-pending";
 import type { AiMode, AiPolicy } from "@/types/settings";
 
 import { SettingsPanel } from "./settings-panel";
@@ -29,7 +30,6 @@ import {
   ModePicker,
   WarningBox,
 } from "./settings-shared";
-
 const MODE_CARDS: ModeCardOption<AiMode>[] = [
   {
     value: "all",
@@ -106,41 +106,39 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
       JSON.stringify(channelIds) !== JSON.stringify(policy.channelIds));
 
   const handleSave = async () => {
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/servers/${guildId}/ai`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode,
-          channelIds,
-        }),
-      });
-      if (!res.ok) throw await toApiError(res, "저장에 실패했어요.");
-      applyPolicy((await res.json()) as AiPolicy);
-      notifySaved("AI 설정을 저장했어요.");
-    } catch (error) {
-      notifyApiError(error, "저장에 실패했어요.");
-    } finally {
-      setSaving(false);
-    }
+    await withPending(setSaving, async () => {
+      try {
+        const res = await fetch(`/api/servers/${guildId}/ai`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode,
+            channelIds,
+          }),
+        });
+        if (!res.ok) throw await toApiError(res, "저장에 실패했어요.");
+        applyPolicy((await res.json()) as AiPolicy);
+        notifySaved("AI 설정을 저장했어요.");
+      } catch (error) {
+        notifyApiError(error, "저장에 실패했어요.");
+      }
+    });
   };
 
   const handleDeleteHistory = async () => {
     if (!requestDelete("history")) return;
-    setDeleting(true);
-    try {
-      const res = await fetch(`/api/servers/${guildId}/ai/history`, {
-        method: "DELETE",
-      });
-      if (!res.ok) throw await toApiError(res, "기록 삭제에 실패했어요.");
-      setPolicy((prev) => (prev ? { ...prev, historyCount: 0 } : prev));
-      toast.success("이 서버의 AI 대화 기록을 삭제했어요.");
-    } catch (error) {
-      notifyApiError(error, "기록 삭제에 실패했어요.");
-    } finally {
-      setDeleting(false);
-    }
+    await withPending(setDeleting, async () => {
+      try {
+        const res = await fetch(`/api/servers/${guildId}/ai/history`, {
+          method: "DELETE",
+        });
+        if (!res.ok) throw await toApiError(res, "기록 삭제에 실패했어요.");
+        setPolicy((prev) => (prev ? { ...prev, historyCount: 0 } : prev));
+        toast.success("이 서버의 AI 대화 기록을 삭제했어요.");
+      } catch (error) {
+        notifyApiError(error, "기록 삭제에 실패했어요.");
+      }
+    });
   };
 
   const reload = () => {

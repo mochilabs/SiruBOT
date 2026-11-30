@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { GreetingLayer } from "@sirubot/utils/memberGreeting";
 
 import {
@@ -75,18 +75,15 @@ export function useGreetingDrag({
   const dragPointRef = useRef<{ x: number; y: number; alt: boolean } | null>(null);
   const dragFrameRef = useRef<number | null>(null);
 
-  const canvasPoint = useCallback(
-    (clientX: number, clientY: number) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return null;
-      const rect = canvas.getBoundingClientRect();
-      return {
-        x: ((clientX - rect.left) / rect.width) * CARD_W,
-        y: ((clientY - rect.top) / rect.height) * CARD_H,
-      };
-    },
-    [canvasRef],
-  );
+  const canvasPoint = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * CARD_W,
+      y: ((clientY - rect.top) / rect.height) * CARD_H,
+    };
+  };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (saving) return;

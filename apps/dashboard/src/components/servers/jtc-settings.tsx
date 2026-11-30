@@ -15,12 +15,12 @@ import { useToast } from "@/components/ui/toast";
 import { useGuildChannels } from "@/hooks/use-guild-settings";
 import { toApiError } from "@/lib/api-error";
 import { notifyApiError } from "@/lib/notify";
+import { withPending } from "@/lib/with-pending";
 import type { GuildSettings } from "@/types/settings";
 
 import { SettingsPanel, useSettingsPanel } from "./settings-panel";
 import { SettingsSection, SettingsToggleRow } from "./settings-section";
 import { ChannelListError, InfoBox } from "./settings-shared";
-
 interface JtcForm {
   jtcEnabled: boolean;
   jtcCategoryId: string | null;
@@ -54,39 +54,38 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
   const runJtcSetup = useCallback(
     async (categoryId: string, markerChannelName?: string) => {
       const trimmedName = markerChannelName?.trim() || undefined;
-      setSetupLoading(true);
-      try {
-        const res = await fetch(`/api/servers/${guildId}/jtc/setup`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            categoryId,
-            ...(trimmedName ? { markerChannelName: trimmedName } : {}),
-          }),
-        });
-        if (!res.ok)
-          throw await toApiError(res, "마커 채널을 준비하지 못했어요.");
-        const data = (await res.json()) as {
-          categoryId: string;
-          markerChannelId: string;
-        };
-        commitExternal({
-          jtcCategoryId: data.categoryId,
-          jtcMarkerChannelId: data.markerChannelId,
-        });
-        setMarkerNameDraft(null);
-        void reloadChannels();
-        toast.success(
-          "마커 채널을 준비했어요.",
-          trimmedName
-            ? `해당 카테고리에 '${trimmedName}' 채널이 준비되었어요.`
-            : "해당 카테고리에 '🔊 임시방 만들기' 채널이 생기거나 옮겨졌어요.",
-        );
-      } catch (err) {
-        notifyApiError(err, "마커 채널을 준비하지 못했어요.");
-      } finally {
-        setSetupLoading(false);
-      }
+      await withPending(setSetupLoading, async () => {
+        try {
+          const res = await fetch(`/api/servers/${guildId}/jtc/setup`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              categoryId,
+              ...(trimmedName ? { markerChannelName: trimmedName } : {}),
+            }),
+          });
+          if (!res.ok)
+            throw await toApiError(res, "마커 채널을 준비하지 못했어요.");
+          const data = (await res.json()) as {
+            categoryId: string;
+            markerChannelId: string;
+          };
+          commitExternal({
+            jtcCategoryId: data.categoryId,
+            jtcMarkerChannelId: data.markerChannelId,
+          });
+          setMarkerNameDraft(null);
+          void reloadChannels();
+          toast.success(
+            "마커 채널을 준비했어요.",
+            trimmedName
+              ? `해당 카테고리에 '${trimmedName}' 채널이 준비되었어요.`
+              : "해당 카테고리에 '🔊 임시방 만들기' 채널이 생기거나 옮겨졌어요.",
+          );
+        } catch (err) {
+          notifyApiError(err, "마커 채널을 준비하지 못했어요.");
+        }
+      });
     },
     [guildId, commitExternal, reloadChannels, toast],
   );

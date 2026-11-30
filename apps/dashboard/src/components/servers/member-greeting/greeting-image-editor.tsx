@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import {
   type GreetingConfig,
@@ -75,44 +75,35 @@ export function GreetingImageEditor({
     imageRef.current = image;
   }, [image]);
 
-  const patchImage = useCallback(
-    (next: GreetingImage) => {
-      imageRef.current = next;
-      onPatch({ ...config, useImage: true, image: next });
-    },
-    [config, onPatch],
-  );
+  const patchImage = (next: GreetingImage) => {
+    imageRef.current = next;
+    onPatch({ ...config, useImage: true, image: next });
+  };
 
   const { canUndo, canRedo, commit, undo, redo } = useGreetingHistory({
     getSnapshot: () => imageRef.current,
     applySnapshot: patchImage,
   });
 
-  const patchLayer = useCallback(
-    (layerId: string, partial: Partial<GreetingLayer>) => {
-      patchImage({
-        ...image,
-        layers: image.layers.map((layer) =>
-          layer.id === layerId
-            ? ({ ...layer, ...partial } as GreetingLayer)
-            : layer,
-        ),
-      });
-    },
-    [image, patchImage],
-  );
+  const patchLayer = (layerId: string, partial: Partial<GreetingLayer>) => {
+    patchImage({
+      ...image,
+      layers: image.layers.map((layer) =>
+        layer.id === layerId
+          ? ({ ...layer, ...partial } as GreetingLayer)
+          : layer,
+      ),
+    });
+  };
 
-  const patchLayers = useCallback(
-    (partials: Record<string, Partial<GreetingLayer>>) => {
-      patchImage({
-        ...image,
-        layers: image.layers.map((layer) =>
-          partials[layer.id] ? ({ ...layer, ...partials[layer.id] } as GreetingLayer) : layer,
-        ),
-      });
-    },
-    [image, patchImage],
-  );
+  const patchLayers = (partials: Record<string, Partial<GreetingLayer>>) => {
+    patchImage({
+      ...image,
+      layers: image.layers.map((layer) =>
+        partials[layer.id] ? ({ ...layer, ...partials[layer.id] } as GreetingLayer) : layer,
+      ),
+    });
+  };
 
   const selectedIds = useMemo(
     () => rawSelectedIds.filter((id) => image.layers.some((layer) => layer.id === id)),
@@ -146,51 +137,42 @@ export function GreetingImageEditor({
     drawGreetingSelection(ctx, image, selectedIds, overlay);
   }, [active, image, selectedIds, overlay]);
 
-  const addLayer = useCallback(
-    (layer: GreetingLayer) => {
-      patchImage({ ...image, layers: [...image.layers, layer] });
-      setSelectedIds([layer.id]);
-      commit();
-    },
-    [image, patchImage, commit],
-  );
+  const addLayer = (layer: GreetingLayer) => {
+    patchImage({ ...image, layers: [...image.layers, layer] });
+    setSelectedIds([layer.id]);
+    commit();
+  };
 
-  const removeLayers = useCallback(
-    (ids: string[]) => {
-      if (ids.length === 0) return;
-      patchImage({
-        ...image,
-        layers: image.layers.filter((layer) => !ids.includes(layer.id)),
-      });
-      setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
-      commit();
-    },
-    [image, patchImage, commit],
-  );
-  const removeLayer = useCallback((id: string) => removeLayers([id]), [removeLayers]);
+  const removeLayers = (ids: string[]) => {
+    if (ids.length === 0) return;
+    patchImage({
+      ...image,
+      layers: image.layers.filter((layer) => !ids.includes(layer.id)),
+    });
+    setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
+    commit();
+  };
+  const removeLayer = (id: string) => removeLayers([id]);
 
-  const duplicateLayers = useCallback(
-    (ids: string[]) => {
-      const sources = image.layers.filter((layer) => ids.includes(layer.id));
-      if (sources.length === 0 || image.layers.length + sources.length > MAX_GREETING_LAYERS) return;
-      const copies = new Map(cloneLayers(sources).map((copy, index) => [sources[index].id, copy]));
-      const next = image.layers.flatMap((layer) => {
-        const copy = copies.get(layer.id);
-        return copy ? [layer, copy] : [layer];
-      });
-      patchImage({ ...image, layers: next });
-      setSelectedIds([...copies.values()].map((copy) => copy.id));
-      commit();
-    },
-    [image, patchImage, commit],
-  );
-  const duplicateLayer = useCallback((id: string) => duplicateLayers([id]), [duplicateLayers]);
+  const duplicateLayers = (ids: string[]) => {
+    const sources = image.layers.filter((layer) => ids.includes(layer.id));
+    if (sources.length === 0 || image.layers.length + sources.length > MAX_GREETING_LAYERS) return;
+    const copies = new Map(cloneLayers(sources).map((copy, index) => [sources[index].id, copy]));
+    const next = image.layers.flatMap((layer) => {
+      const copy = copies.get(layer.id);
+      return copy ? [layer, copy] : [layer];
+    });
+    patchImage({ ...image, layers: next });
+    setSelectedIds([...copies.values()].map((copy) => copy.id));
+    commit();
+  };
+  const duplicateLayer = (id: string) => duplicateLayers([id]);
 
-  const copySelected = useCallback(() => {
+  const copySelected = () => {
     copyLayers(image.layers, selectedIds);
-  }, [image.layers, selectedIds]);
+  };
 
-  const pasteClipboard = useCallback(() => {
+  const pasteClipboard = () => {
     const pasted = pasteLayers();
     if (pasted.length === 0) return;
     const next = appendWithinLimit(image.layers, pasted);
@@ -198,7 +180,7 @@ export function GreetingImageEditor({
     patchImage({ ...image, layers: next });
     setSelectedIds(next.slice(image.layers.length).map((layer) => layer.id));
     commit();
-  }, [image, patchImage, commit]);
+  };
 
   const nudgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -207,75 +189,60 @@ export function GreetingImageEditor({
     },
     [],
   );
-  const nudgeSelected = useCallback(
-    (dxPercent: number, dyPercent: number) => {
-      const partials: Record<string, Partial<GreetingLayer>> = {};
-      for (const layer of image.layers) {
-        if (!selectedIds.includes(layer.id)) continue;
-        partials[layer.id] = { x: clampRatio(layer.x + dxPercent), y: clampRatio(layer.y + dyPercent) };
-      }
-      patchLayers(partials);
-      if (nudgeTimerRef.current) clearTimeout(nudgeTimerRef.current);
-      nudgeTimerRef.current = setTimeout(commit, 400);
-    },
-    [image.layers, selectedIds, patchLayers, commit],
-  );
+  const nudgeSelected = (dxPercent: number, dyPercent: number) => {
+    const partials: Record<string, Partial<GreetingLayer>> = {};
+    for (const layer of image.layers) {
+      if (!selectedIds.includes(layer.id)) continue;
+      partials[layer.id] = { x: clampRatio(layer.x + dxPercent), y: clampRatio(layer.y + dyPercent) };
+    }
+    patchLayers(partials);
+    if (nudgeTimerRef.current) clearTimeout(nudgeTimerRef.current);
+    nudgeTimerRef.current = setTimeout(commit, 400);
+  };
 
-  const moveLayer = useCallback(
-    (id: string, dir: 1 | -1) => {
-      const index = image.layers.findIndex((layer) => layer.id === id);
-      if (index < 0) return;
-      const target = index + dir;
-      if (target < 0 || target >= image.layers.length) return;
-      const next = [...image.layers];
-      [next[index], next[target]] = [next[target], next[index]];
-      patchImage({ ...image, layers: next });
-      commit();
-    },
-    [image, patchImage, commit],
-  );
+  const moveLayer = (id: string, dir: 1 | -1) => {
+    const index = image.layers.findIndex((layer) => layer.id === id);
+    if (index < 0) return;
+    const target = index + dir;
+    if (target < 0 || target >= image.layers.length) return;
+    const next = [...image.layers];
+    [next[index], next[target]] = [next[target], next[index]];
+    patchImage({ ...image, layers: next });
+    commit();
+  };
 
-  const toggleHidden = useCallback(
-    (id: string) => {
-      const layer = image.layers.find((item) => item.id === id);
-      if (!layer) return;
-      patchLayer(id, { hidden: !layer.hidden });
-      commit();
-    },
-    [image, patchLayer, commit],
-  );
+  const toggleHidden = (id: string) => {
+    const layer = image.layers.find((item) => item.id === id);
+    if (!layer) return;
+    patchLayer(id, { hidden: !layer.hidden });
+    commit();
+  };
 
-  const applyTemplate = useCallback(
-    (template: GreetingTemplate) => {
-      if (template.image.background.presetId) {
-        lastPresetRef.current = template.image.background.presetId;
-      }
-      patchImage({
-        background: { ...template.image.background },
-        layers: template.image.layers.map((layer) => ({ ...layer })),
-      });
-      setSelectedIds([]);
-      commit();
-    },
-    [patchImage, commit],
-  );
+  const applyTemplate = (template: GreetingTemplate) => {
+    if (template.image.background.presetId) {
+      lastPresetRef.current = template.image.background.presetId;
+    }
+    patchImage({
+      background: { ...template.image.background },
+      layers: template.image.layers.map((layer) => ({ ...layer })),
+    });
+    setSelectedIds([]);
+    commit();
+  };
 
-  const applyPresetBackground = useCallback(
-    (presetId: string) => {
-      lastPresetRef.current = presetId;
-      patchImage({ ...image, background: { presetId, dataUri: null } });
-      commit();
-    },
-    [image, patchImage, commit],
-  );
+  const applyPresetBackground = (presetId: string) => {
+    lastPresetRef.current = presetId;
+    patchImage({ ...image, background: { presetId, dataUri: null } });
+    commit();
+  };
 
-  const resetBackground = useCallback(() => {
+  const resetBackground = () => {
     patchImage({
       ...image,
       background: { presetId: lastPresetRef.current, dataUri: null },
     });
     commit();
-  }, [image, patchImage, commit]);
+  };
 
   const { uploading, backgroundUploading, handleImageUpload, handleBackgroundUpload } =
     useGreetingUpload({ guildId, image, patchImage, commit, addLayer });
@@ -283,31 +250,28 @@ export function GreetingImageEditor({
   const selectedLayer =
     selectedIds.length === 1 ? (image.layers.find((layer) => layer.id === selectedIds[0]) ?? null) : null;
 
-  const selectFromPanel = useCallback((id: string, additive: boolean) => {
+  const selectFromPanel = (id: string, additive: boolean) => {
     setSelectedIds((prev) =>
       additive ? (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]) : [id],
     );
-  }, []);
+  };
 
-  const shortcutActions = useMemo(
-    () => ({
-      undo,
-      redo,
-      removeSelected: () => removeLayers(selectedIds),
-      copySelected,
-      cutSelected: () => {
-        copySelected();
-        removeLayers(selectedIds);
-      },
-      paste: pasteClipboard,
-      duplicateSelected: () => duplicateLayers(selectedIds),
-      selectAll: () =>
-        setSelectedIds(image.layers.filter((layer) => !layer.hidden).map((layer) => layer.id)),
-      clearSelection: () => setSelectedIds([]),
-      nudgeSelected,
-    }),
-    [undo, redo, removeLayers, selectedIds, copySelected, pasteClipboard, duplicateLayers, image.layers, nudgeSelected],
-  );
+  const shortcutActions = ({
+    undo,
+    redo,
+    removeSelected: () => removeLayers(selectedIds),
+    copySelected,
+    cutSelected: () => {
+      copySelected();
+      removeLayers(selectedIds);
+    },
+    paste: pasteClipboard,
+    duplicateSelected: () => duplicateLayers(selectedIds),
+    selectAll: () =>
+      setSelectedIds(image.layers.filter((layer) => !layer.hidden).map((layer) => layer.id)),
+    clearSelection: () => setSelectedIds([]),
+    nudgeSelected,
+  });
   useGreetingShortcuts({
     active,
     saving,

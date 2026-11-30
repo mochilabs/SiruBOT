@@ -6,6 +6,7 @@ import { useToast } from "@/components/ui/toast";
 import { type ApiError, toApiError, toError } from "@/lib/api-error";
 import { notifyApiError } from "@/lib/notify";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 
 export interface GuildAsset {
 	id: string;
@@ -49,9 +50,8 @@ export function useGuildAssets(guildId: string): UseGuildAssetsResult {
 	const upload = useCallback(
 		async (files: File[]): Promise<boolean> => {
 			if (files.length === 0) return false;
-			setUploading(true);
-			let uploaded = 0;
-			try {
+			return await withPending(setUploading, async () => {
+				let uploaded = 0;
 				for (const file of files) {
 					try {
 						const form = new FormData();
@@ -72,9 +72,7 @@ export function useGuildAssets(guildId: string): UseGuildAssetsResult {
 					await mutate();
 				}
 				return uploaded === files.length;
-			} finally {
-				setUploading(false);
-			}
+			});
 		},
 		[guildUrl, mutate, toast]
 	);

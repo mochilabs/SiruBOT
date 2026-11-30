@@ -6,9 +6,9 @@ import {
 
 import { useToast } from "@/components/ui/toast";
 import { toApiError, toError } from "@/lib/api-error";
+import { withPending } from "@/lib/with-pending";
 
 import { createImageLayer, loadImage } from "./greeting-draw";
-
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/webp";
 const ACCEPTED_BACKGROUND_TYPES = `${ACCEPTED_IMAGE_TYPES},image/gif`;
@@ -79,60 +79,58 @@ export function useGreetingUpload({
 
   const handleImageUpload = useCallback(
     async (file: File | null) => {
-      setUploading(true);
-      try {
-        const dataUri = await uploadFile(file, "layer");
-        if (!dataUri) return;
-        const img = await loadImage(dataUri);
-        let width = 400;
-        let height = 400;
-        if (img && img.naturalWidth > 0) {
-          width = 400;
-          height = Math.max(
-            1,
-            Math.round((400 * img.naturalHeight) / img.naturalWidth),
+      await withPending(setUploading, async () => {
+        try {
+          const dataUri = await uploadFile(file, "layer");
+          if (!dataUri) return;
+          const img = await loadImage(dataUri);
+          let width = 400;
+          let height = 400;
+          if (img && img.naturalWidth > 0) {
+            width = 400;
+            height = Math.max(
+              1,
+              Math.round((400 * img.naturalHeight) / img.naturalWidth),
+            );
+          }
+          addLayer(createImageLayer(dataUri, width, height));
+          toast.success("이미지 레이어를 추가했어요.");
+        } catch (err) {
+          const apiError = toError(err, "이미지를 준비하지 못했어요.");
+          toast.error(
+            apiError.message,
+            apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,
           );
         }
-        addLayer(createImageLayer(dataUri, width, height));
-        toast.success("이미지 레이어를 추가했어요.");
-      } catch (err) {
-        const apiError = toError(err, "이미지를 준비하지 못했어요.");
-        toast.error(
-          apiError.message,
-          apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,
-        );
-      } finally {
-        setUploading(false);
-      }
+      });
     },
     [addLayer, uploadFile, toast],
   );
 
   const handleBackgroundUpload = useCallback(
     async (file: File | null) => {
-      setBackgroundUploading(true);
-      try {
-        const dataUri = await uploadFile(file, "background");
-        if (!dataUri) return;
-        patchImage({ ...image, background: { presetId: null, dataUri } });
-        commit();
-        toast.success(
-          dataUri.startsWith("data:image/gif;")
-            ? "움직이는 배경을 넣었어요."
-            : "배경 이미지를 넣었어요.",
-          dataUri.startsWith("data:image/gif;")
-            ? "GIF 배경은 카드가 애니메이션 WebP로 전송돼요. 인사 설정을 저장하면 적용돼요."
-            : "인사 설정을 저장하면 모든 카드에 적용돼요.",
-        );
-      } catch (err) {
-        const apiError = toError(err, "배경 이미지를 준비하지 못했어요.");
-        toast.error(
-          apiError.message,
-          apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,
-        );
-      } finally {
-        setBackgroundUploading(false);
-      }
+      await withPending(setBackgroundUploading, async () => {
+        try {
+          const dataUri = await uploadFile(file, "background");
+          if (!dataUri) return;
+          patchImage({ ...image, background: { presetId: null, dataUri } });
+          commit();
+          toast.success(
+            dataUri.startsWith("data:image/gif;")
+              ? "움직이는 배경을 넣었어요."
+              : "배경 이미지를 넣었어요.",
+            dataUri.startsWith("data:image/gif;")
+              ? "GIF 배경은 카드가 애니메이션 WebP로 전송돼요. 인사 설정을 저장하면 적용돼요."
+              : "인사 설정을 저장하면 모든 카드에 적용돼요.",
+          );
+        } catch (err) {
+          const apiError = toError(err, "배경 이미지를 준비하지 못했어요.");
+          toast.error(
+            apiError.message,
+            apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,
+          );
+        }
+      });
     },
     [image, patchImage, commit, uploadFile, toast],
   );

@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-RUN corepack enable && corepack prepare yarn@4.12.0
+RUN corepack enable && corepack prepare yarn@4.19.0
 
 # Pruned monorepo (dependencies only)
 FROM base AS deps
@@ -92,7 +92,9 @@ ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL \
     NEXT_PUBLIC_SUPPORT_SERVER=$NEXT_PUBLIC_SUPPORT_SERVER \
     NEXT_PUBLIC_TOS_URL=$NEXT_PUBLIC_TOS_URL \
     NEXT_PUBLIC_PRIVACY_POLICY_URL=$NEXT_PUBLIC_PRIVACY_POLICY_URL
+# .next/cache(Turbopack 빌드 캐시)는 이미지에 남기지 않고 캐시 마운트에만 둬요. 캐시가 유지되는 빌더에서는 변경 없는 재빌드가 8초대로 줄어요.
 RUN --mount=type=cache,target=/app/.turbo \
+    --mount=type=cache,target=/app/apps/dashboard/.next/cache \
     yarn turbo run build --filter=@sirubot/dashboard...
 
 # Build shardmanager

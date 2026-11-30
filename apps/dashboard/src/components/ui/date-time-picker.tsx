@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { CalendarClock, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 
@@ -71,8 +71,8 @@ interface TimeColumnsProps {
 }
 
 function TimeColumns({ hour, minute, minuteStep, isDisabled, onPick }: TimeColumnsProps) {
-	const minutes = useMemo(() => minuteOptions(minuteStep, minute), [minuteStep, minute]);
-	const hours = useMemo(() => Array.from({ length: 24 }, (_, index) => index), []);
+	const minutes = minuteOptions(minuteStep, minute);
+	const hours = Array.from({ length: 24 }, (_, index) => index);
 	const hourRef = useRef<HTMLDivElement>(null);
 	const minuteRef = useRef<HTMLDivElement>(null);
 
@@ -186,7 +186,7 @@ function CalendarPanel({ selected, today, min, max, onSelect }: CalendarPanelPro
 	const gridRef = useRef<HTMLDivElement>(null);
 	const refocus = useRef(false);
 
-	const cells = useMemo(() => monthGrid(view.year, view.month), [view.year, view.month]);
+	const cells = monthGrid(view.year, view.month);
 	const outOfRange = (date: DateParts) => (min !== null && compareDates(date, min) < 0) || (max !== null && compareDates(date, max) > 0);
 
 	useEffect(() => {
@@ -311,7 +311,7 @@ export function DateTimePicker({
 	const parsed = parseDateTime(value);
 	const minParts = min ? parseDateTime(min) : null;
 	const maxParts = max ? parseDateTime(max) : null;
-	const today = useMemo(() => parseDate(kstNow().slice(0, 10)) as DateParts, []);
+	const today = parseDate(kstNow().slice(0, 10)) as DateParts;
 
 	const commit = (date: DateParts, hour: number, minute: number) => {
 		onChange(clampDateTime(formatDateTime({ ...date, hour, minute }), min, max));

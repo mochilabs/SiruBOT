@@ -41,14 +41,12 @@ export function ServerOverviewTab({ guildId, onSelectTab }: ServerOverviewTabPro
 		if (saving || pendingModule) return;
 		const next = toggleModuleDisabled(disabledModules, moduleId, enabled);
 		setPendingModule(moduleId);
-		try {
-			await save({ disabledModules: next });
-			notifySaved(`${label} 모듈을 ${enabled ? "켰어요" : "껐어요"}.`);
-		} catch (err) {
-			notifyApiError(err, "모듈 상태를 바꾸지 못했어요.");
-		} finally {
-			setPendingModule(null);
-		}
+		await save({ disabledModules: next })
+			.then(
+				() => notifySaved(`${label} 모듈을 ${enabled ? "켰어요" : "껐어요"}.`),
+				(err: unknown) => notifyApiError(err, "모듈 상태를 바꾸지 못했어요."),
+			)
+			.finally(() => setPendingModule(null));
 	};
 
 	return (

@@ -35,6 +35,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useGuildSettings } from "@/hooks/use-guild-settings";
 import { notifyApiError, notifySaved } from "@/lib/notify";
+import { withPending } from "@/lib/with-pending";
 
 import { FeatureSwitcherProvider } from "./feature-switcher";
 import { ModuleIcon } from "./module-icon";
@@ -44,7 +45,6 @@ import { ServerMobileNav } from "./server-mobile-nav";
 import { getTabModule, resolveServerTab, SERVER_TAB_GROUPS, SERVER_TABS, type ServerTabKey } from "./server-tabs";
 import { hasUnsavedActiveSettings, PanelLoading, registerSettingsDiscardHandler, saveActiveSettings, SettingsPanelActive } from "./settings-shared";
 import { UnsavedNavigationGuard } from "./unsaved-navigation-guard";
-
 function TabLoadingFallback() {
   return <PanelLoading label="불러오는 중…" decorative />;
 }
@@ -133,14 +133,10 @@ export function ServerDashboard({
   const [panelResets, setPanelResets] = useState<Partial<Record<ServerTabKey, number>>>({});
   const { settings, saving: savingModules, save: saveSettings } = useGuildSettings(guildId, manageable);
   const disabledModules = useMemo(() => sanitizeDisabledModules(settings?.disabledModules), [settings?.disabledModules]);
-  const navItems = useMemo(
-    () =>
-      TABS.map((item) => ({
-        ...item,
-        dimmed: "module" in item && isModuleDisabled(disabledModules, item.module),
-      })),
-    [disabledModules],
-  );
+  const navItems = TABS.map((item) => ({
+    ...item,
+    dimmed: "module" in item && isModuleDisabled(disabledModules, item.module),
+  }));
   const activeTabModule = getTabModule(tab);
   const activeDisabledModule =
     activeTabModule && isModuleDisabled(disabledModules, activeTabModule) ? getBotModule(activeTabModule) : null;
@@ -188,8 +184,7 @@ export function ServerDashboard({
   };
   const saveAndLeave = async () => {
     if (!pendingTab || savingBeforeLeave) return;
-    setSavingBeforeLeave(true);
-    try {
+    await withPending(setSavingBeforeLeave, async () => {
       const saved = await saveActiveSettings();
       if (saved) {
         commitTab(pendingTab);
@@ -197,9 +192,7 @@ export function ServerDashboard({
       } else {
         setPendingTab(null);
       }
-    } finally {
-      setSavingBeforeLeave(false);
-    }
+    });
   };
 
   if (!manageable) return <NotManageable />;

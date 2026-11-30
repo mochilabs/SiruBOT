@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo, useCallback, useMemo, useRef, useState } from "react";
+import React, { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useInView } from "react-intersection-observer";
 import Image from "next/image";
 import type { Track as TrackType } from "@sirubot/prisma";
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonLine } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import type { ChartEntry } from "@/lib/track-chart";
+import { withPending } from "@/lib/with-pending";
 
 interface TrackListProps {
 	entries: ChartEntry[];
@@ -58,6 +59,20 @@ export const TrackList = memo(function TrackList({ entries, playsLabel }: TrackL
 		</div>
 	);
 });
+
+async function sendFavoriteToggle(trackId: string, wasFavorite: boolean): Promise<void> {
+	const res = await fetch(
+		wasFavorite ? `/api/favorites?trackId=${encodeURIComponent(trackId)}` : "/api/favorites",
+		wasFavorite
+			? { method: "DELETE" }
+			: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) },
+	);
+	const json = (await res.json().catch(() => ({}))) as { error?: string; alreadyRemoved?: boolean };
+	if (res.status === 401) throw new Error("로그인하면 즐겨찾기를 쓸 수 있어요.");
+	if (!res.ok && res.status !== 409 && !(res.status === 404 && json.alreadyRemoved)) {
+		throw new Error(json.error || "요청을 처리하지 못했어요.");
+	}
+}
 
 export function TrackListSkeleton({ rows = 8 }: { rows?: number }) {
 	return (
@@ -127,40 +142,25 @@ function useFavoriteIds(trackIds: string[]) {
 
 	const favoriteIds = useMemo(() => new Set(data?.trackIds ?? []), [data]);
 	const favoriteRef = useRef(favoriteIds);
-	favoriteRef.current = favoriteIds;
+	useLayoutEffect(() => {
+		favoriteRef.current = favoriteIds;
+	});
 
-	const toggle = useCallback(
-		async (trackId: string) => {
-			const wasFavorite = favoriteRef.current.has(trackId);
-			const next = new Set(favoriteRef.current);
-			next[wasFavorite ? "delete" : "add"](trackId);
-			favoriteRef.current = next;
-			await mutate(
-				(cur) => {
-					const set = new Set(cur?.trackIds ?? []);
-					set[wasFavorite ? "delete" : "add"](trackId);
-					return { trackIds: [...set] };
-				},
-				{ revalidate: false },
-			);
-			try {
-				const res = await fetch(
-					wasFavorite ? `/api/favorites?trackId=${encodeURIComponent(trackId)}` : "/api/favorites",
-					wasFavorite
-						? { method: "DELETE" }
-						: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) },
-				);
-				const json = (await res.json().catch(() => ({}))) as { error?: string; alreadyRemoved?: boolean };
-				if (res.status === 401) throw new Error("로그인하면 즐겨찾기를 쓸 수 있어요.");
-				if (!res.ok && res.status !== 409 && !(res.status === 404 && json.alreadyRemoved)) {
-					throw new Error(json.error || "요청을 처리하지 못했어요.");
-				}
-			} finally {
-				await mutate();
-			}
-		},
-		[mutate],
-	);
+	const toggle = async (trackId: string) => {
+		const wasFavorite = favoriteRef.current.has(trackId);
+		const next = new Set(favoriteRef.current);
+		next[wasFavorite ? "delete" : "add"](trackId);
+		favoriteRef.current = next;
+		await mutate(
+			(cur) => {
+				const set = new Set(cur?.trackIds ?? []);
+				set[wasFavorite ? "delete" : "add"](trackId);
+				return { trackIds: [...set] };
+			},
+			{ revalidate: false },
+		);
+		await sendFavoriteToggle(trackId, wasFavorite).finally(() => mutate());
+	};
 
 	return { favoriteIds, toggle };
 }
@@ -181,14 +181,13 @@ function FavoriteButton({
 		e.preventDefault();
 		e.stopPropagation();
 		if (pending) return;
-		setPending(true);
-		try {
-			await onToggle(trackId);
-		} catch (err) {
-			toast.error(err instanceof Error ? err.message : "즐겨찾기 처리에 실패했어요.");
-		} finally {
-			setPending(false);
-		}
+		await withPending(setPending, async () => {
+			try {
+				await onToggle(trackId);
+			} catch (err) {
+				toast.error(err instanceof Error ? err.message : "즐겨찾기 처리에 실패했어요.");
+			}
+		});
 	};
 
 	return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useRef } from "react";
 import { DEFAULT_CARD_CONFIGS, type GreetingCardKind } from "@sirubot/utils/birthdayCelebration";
 import { GREETING_TEMPLATE_VARIABLES } from "@sirubot/utils/memberGreeting";
 
@@ -33,22 +33,19 @@ export function GreetingTemplateField({
 }: GreetingTemplateFieldProps) {
   const templateRef = useRef<HTMLTextAreaElement>(null);
 
-  const insertTemplateToken = useCallback(
-    (token: string) => {
-      const element = templateRef.current;
-      const start = element?.selectionStart ?? value.length;
-      const end = element?.selectionEnd ?? start;
-      const next = value.slice(0, start) + token + value.slice(end);
-      onChange(next.slice(0, TEMPLATE_MAX));
-      requestAnimationFrame(() => {
-        if (!element) return;
-        element.focus();
-        const cursor = Math.min(start + token.length, TEMPLATE_MAX);
-        element.setSelectionRange(cursor, cursor);
-      });
-    },
-    [value, onChange],
-  );
+  const insertTemplateToken = (token: string) => {
+    const element = templateRef.current;
+    const start = element?.selectionStart ?? value.length;
+    const end = element?.selectionEnd ?? start;
+    const next = value.slice(0, start) + token + value.slice(end);
+    onChange(next.slice(0, TEMPLATE_MAX));
+    requestAnimationFrame(() => {
+      if (!element) return;
+      element.focus();
+      const cursor = Math.min(start + token.length, TEMPLATE_MAX);
+      element.setSelectionRange(cursor, cursor);
+    });
+  };
 
   return (
     <Field

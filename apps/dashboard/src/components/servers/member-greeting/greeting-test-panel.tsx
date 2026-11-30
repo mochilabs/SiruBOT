@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { notifyApiError } from "@/lib/notify";
+import { withPending } from "@/lib/with-pending";
 import type { GreetingTestResult } from "@/types/member-greeting";
-
 interface GreetingTestPanelProps {
   ready: boolean;
   pending: boolean;
@@ -22,16 +22,15 @@ export function GreetingTestPanel({
 }: GreetingTestPanelProps) {
   const [sendingTest, setSendingTest] = useState(false);
 
-  const handleTest = useCallback(async () => {
-    setSendingTest(true);
-    try {
-      await onTest();
-    } catch (err) {
-      notifyApiError(err, "테스트 전송을 요청하지 못했어요.");
-    } finally {
-      setSendingTest(false);
-    }
-  }, [onTest]);
+  const handleTest = async () => {
+    await withPending(setSendingTest, async () => {
+      try {
+        await onTest();
+      } catch (err) {
+        notifyApiError(err, "테스트 전송을 요청하지 못했어요.");
+      }
+    });
+  };
 
   return (
     <div className="space-y-2 border-t border-border-subtle pt-5">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { normalizeThemePreset, THEME_PRESET_LABELS, type ThemePreset } from "@sirubot/utils/guildSettingsContract";
 import { ImagePlus, RotateCcw, UserRoundCog } from "lucide-react";
 
@@ -98,63 +98,54 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
     return () => URL.revokeObjectURL(url);
   }, [bannerFile]);
 
-  const handleAvatarPick = useCallback(
-    (file: File | null) => {
-      if (!file) return;
-      if (file.size > MAX_AVATAR_BYTES) {
-        toast.error("이미지가 너무 커요. 최대 3MB까지 올릴 수 있어요.");
-        return;
-      }
-      if (!ACCEPTED_IMAGE_TYPES.split(",").includes(file.type)) {
-        toast.error("PNG, JPEG, GIF, WebP 이미지만 지원해요.");
-        return;
-      }
-      if (shouldSkipCrop(file)) {
-        setAvatarFile(file);
-        setAvatarReset(false);
-        return;
-      }
-      setCropSource({ file, shape: "avatar" });
-    },
-    [toast],
-  );
+  const handleAvatarPick = (file: File | null) => {
+    if (!file) return;
+    if (file.size > MAX_AVATAR_BYTES) {
+      toast.error("이미지가 너무 커요. 최대 3MB까지 올릴 수 있어요.");
+      return;
+    }
+    if (!ACCEPTED_IMAGE_TYPES.split(",").includes(file.type)) {
+      toast.error("PNG, JPEG, GIF, WebP 이미지만 지원해요.");
+      return;
+    }
+    if (shouldSkipCrop(file)) {
+      setAvatarFile(file);
+      setAvatarReset(false);
+      return;
+    }
+    setCropSource({ file, shape: "avatar" });
+  };
 
-  const handleBannerPick = useCallback(
-    (file: File | null) => {
-      if (!file) return;
-      if (file.size > MAX_AVATAR_BYTES) {
-        toast.error("이미지가 너무 커요. 최대 3MB까지 올릴 수 있어요.");
-        return;
-      }
-      if (!ACCEPTED_IMAGE_TYPES.split(",").includes(file.type)) {
-        toast.error("PNG, JPEG, GIF, WebP 이미지만 지원해요.");
-        return;
-      }
-      if (shouldSkipCrop(file)) {
-        setBannerFile(file);
-        setBannerReset(false);
-        return;
-      }
-      setCropSource({ file, shape: "banner" });
-    },
-    [toast],
-  );
+  const handleBannerPick = (file: File | null) => {
+    if (!file) return;
+    if (file.size > MAX_AVATAR_BYTES) {
+      toast.error("이미지가 너무 커요. 최대 3MB까지 올릴 수 있어요.");
+      return;
+    }
+    if (!ACCEPTED_IMAGE_TYPES.split(",").includes(file.type)) {
+      toast.error("PNG, JPEG, GIF, WebP 이미지만 지원해요.");
+      return;
+    }
+    if (shouldSkipCrop(file)) {
+      setBannerFile(file);
+      setBannerReset(false);
+      return;
+    }
+    setCropSource({ file, shape: "banner" });
+  };
 
-  const handleCropApply = useCallback(
-    (file: File) => {
-      if (cropSource?.shape === "banner") {
-        setBannerFile(file);
-        setBannerReset(false);
-      } else {
-        setAvatarFile(file);
-        setAvatarReset(false);
-      }
-      setCropSource(null);
-    },
-    [cropSource],
-  );
+  const handleCropApply = (file: File) => {
+    if (cropSource?.shape === "banner") {
+      setBannerFile(file);
+      setBannerReset(false);
+    } else {
+      setAvatarFile(file);
+      setAvatarReset(false);
+    }
+    setCropSource(null);
+  };
 
-  const saveProfile = useCallback(async (): Promise<boolean> => {
+  const saveProfile = async (): Promise<boolean> => {
     const form = new FormData();
     if (avatarFile) form.append("avatar", avatarFile);
     else if (avatarReset) form.append("avatarReset", "1");
@@ -183,22 +174,11 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
       notifyApiError(err, "저장에 실패했어요.");
       return false;
     }
-  }, [
-    avatarFile,
-    avatarReset,
-    bannerFile,
-    bannerReset,
-    nickname,
-    nicknameTouched,
-    appliedNickname,
-    profile?.nickname,
-    save,
-    toast,
-  ]);
+  };
 
   const themeSubmit = theme.submit;
   const themeDirty = theme.dirty;
-  const handleSave = useCallback(async (): Promise<boolean> => {
+  const handleSave = async (): Promise<boolean> => {
     if (!(await saveProfile())) return false;
     if (!themeDirty) return true;
     try {
@@ -209,7 +189,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
       notifyApiError(err, "테마 저장에 실패했어요.");
       return false;
     }
-  }, [saveProfile, themeDirty, themeSubmit]);
+  };
 
   if (error) return <PanelError error={error} onRetry={reload} />;
   if (isLoading && !profile)

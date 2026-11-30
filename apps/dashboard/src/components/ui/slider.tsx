@@ -33,7 +33,7 @@ function Slider({
 	hideLabel = false,
 	showValue = true,
 	showRange = false,
-	formatValue = (v) => String(v),
+	formatValue = String,
 	disabled,
 	...props
 }: SliderProps) {

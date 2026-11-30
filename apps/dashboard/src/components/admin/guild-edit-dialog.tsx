@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { createApiFetcher } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 
 interface AdminGuildDetail {
 	id: string;
@@ -121,104 +122,101 @@ export function GuildEditDialog({
 
 	async function handleSave() {
 		if (!current) return;
-		setSaving(true);
-		try {
-			const payload = {
-				volume: current.volume,
-				ttsVolume: current.ttsVolume,
-				repeat: current.repeat,
-				related: current.related,
-				enableController: current.enableController,
-				aiMode: current.aiMode,
-				ttsMode: current.ttsMode,
-				customCommandPrefix: current.customCommandPrefix,
-				jtcEnabled: current.jtcEnabled,
-				jtcTemplate: current.jtcTemplate,
-				jtcUserLimit: current.jtcUserLimit,
-				gaplessEnabled: current.gaplessEnabled,
-				crossfadeEnabled: current.crossfadeEnabled,
-				automixEnabled: current.automixEnabled,
-				automixMaxTempoChange: current.automixMaxTempoChange,
-				automixMinConfidence: current.automixMinConfidence,
-				crossfadeMs: current.crossfadeMs,
-				normalizationEnabled: current.normalizationEnabled,
-				ttsAnnounceMode: current.ttsAnnounceMode,
-				emojiEnlargeMode: current.emojiEnlargeMode,
-				quoteMode: current.quoteMode,
-				embedFixMode: current.embedFixMode,
-				embedFixSuppressOriginal: current.embedFixSuppressOriginal,
-				embedFixTranslateLang: current.embedFixTranslateLang,
-				countingEnabled: current.countingEnabled,
-				djRoleId: current.djRoleId?.trim() || null,
-				textChannelId: current.textChannelId?.trim() || null,
-				voiceChannelId: current.voiceChannelId?.trim() || null,
-				textChannelInputPlay: current.textChannelInputPlay,
-				countingChannelId: current.countingChannelId?.trim() || null,
-			};
+		await withPending(setSaving, async () => {
+			try {
+				const payload = {
+					volume: current.volume,
+					ttsVolume: current.ttsVolume,
+					repeat: current.repeat,
+					related: current.related,
+					enableController: current.enableController,
+					aiMode: current.aiMode,
+					ttsMode: current.ttsMode,
+					customCommandPrefix: current.customCommandPrefix,
+					jtcEnabled: current.jtcEnabled,
+					jtcTemplate: current.jtcTemplate,
+					jtcUserLimit: current.jtcUserLimit,
+					gaplessEnabled: current.gaplessEnabled,
+					crossfadeEnabled: current.crossfadeEnabled,
+					automixEnabled: current.automixEnabled,
+					automixMaxTempoChange: current.automixMaxTempoChange,
+					automixMinConfidence: current.automixMinConfidence,
+					crossfadeMs: current.crossfadeMs,
+					normalizationEnabled: current.normalizationEnabled,
+					ttsAnnounceMode: current.ttsAnnounceMode,
+					emojiEnlargeMode: current.emojiEnlargeMode,
+					quoteMode: current.quoteMode,
+					embedFixMode: current.embedFixMode,
+					embedFixSuppressOriginal: current.embedFixSuppressOriginal,
+					embedFixTranslateLang: current.embedFixTranslateLang,
+					countingEnabled: current.countingEnabled,
+					djRoleId: current.djRoleId?.trim() || null,
+					textChannelId: current.textChannelId?.trim() || null,
+					voiceChannelId: current.voiceChannelId?.trim() || null,
+					textChannelInputPlay: current.textChannelInputPlay,
+					countingChannelId: current.countingChannelId?.trim() || null,
+				};
 
-			const res = await fetch(`/api/admin/guilds/${guildId}`, {
-				method: "PATCH",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(payload),
-			});
-			const body = await res.json().catch(() => ({}));
-			if (!res.ok) {
-				toast.error(body?.error ?? "서버 데이터 저장에 실패했어요.");
-				return;
+				const res = await fetch(`/api/admin/guilds/${guildId}`, {
+					method: "PATCH",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(payload),
+				});
+				const body = await res.json().catch(() => ({}));
+				if (!res.ok) {
+					toast.error(body?.error ?? "서버 데이터 저장에 실패했어요.");
+					return;
+				}
+				setDraft({});
+				await mutate(body, { revalidate: false });
+				onSaved();
+				notifySaved("서버 데이터를 저장했어요.");
+			} catch (err) {
+				notifyApiError(err, "서버 데이터 저장에 실패했어요.");
 			}
-			setDraft({});
-			await mutate(body, { revalidate: false });
-			onSaved();
-			notifySaved("서버 데이터를 저장했어요.");
-		} catch (err) {
-			notifyApiError(err, "서버 데이터 저장에 실패했어요.");
-		} finally {
-			setSaving(false);
-		}
+		});
 	}
 
 	async function handleClearChatHistory() {
-		setClearingChat(true);
-		try {
-			const res = await fetch(`/api/admin/guilds/${guildId}`, {
-				method: "PATCH",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ clearChatHistory: true }),
-			});
-			const body = await res.json().catch(() => ({}));
-			if (!res.ok) {
-				toast.error(body?.error ?? "대화 기록 삭제에 실패했어요.");
-				return;
+		await withPending(setClearingChat, async () => {
+			try {
+				const res = await fetch(`/api/admin/guilds/${guildId}`, {
+					method: "PATCH",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ clearChatHistory: true }),
+				});
+				const body = await res.json().catch(() => ({}));
+				if (!res.ok) {
+					toast.error(body?.error ?? "대화 기록 삭제에 실패했어요.");
+					return;
+				}
+				await mutate(body, { revalidate: false });
+				onSaved();
+				toast.success("이 서버의 AI 채널 대화 기록을 모두 비웠어요.");
+			} catch (err) {
+				notifyApiError(err, "대화 기록 삭제에 실패했어요.");
 			}
-			await mutate(body, { revalidate: false });
-			onSaved();
-			toast.success("이 서버의 AI 채널 대화 기록을 모두 비웠어요.");
-		} catch (err) {
-			notifyApiError(err, "대화 기록 삭제에 실패했어요.");
-		} finally {
-			setClearingChat(false);
-		}
+		});
 	}
 
 	async function handleDeleteGuild() {
-		setDeleting(true);
-		try {
-			const res = await fetch(`/api/admin/guilds/${guildId}`, {
-				method: "DELETE",
-			});
-			if (!res.ok) {
-				const body = await res.json().catch(() => ({}));
-				toast.error(body?.error ?? "서버 데이터 삭제에 실패했어요.");
-				return;
+		await withPending(setDeleting, async () => {
+			try {
+				const res = await fetch(`/api/admin/guilds/${guildId}`, {
+					method: "DELETE",
+				});
+				if (!res.ok) {
+					const body = await res.json().catch(() => ({}));
+					toast.error(body?.error ?? "서버 데이터 삭제에 실패했어요.");
+					return;
+				}
+				onSaved();
+				onOpenChange(false);
+				toast.success(`서버(${guildId}) 데이터를 초기화했어요.`);
+			} catch (err) {
+				notifyApiError(err, "서버 데이터 삭제에 실패했어요.");
 			}
-			onSaved();
-			onOpenChange(false);
-			toast.success(`서버(${guildId}) 데이터를 초기화했어요.`);
-		} catch (err) {
-			notifyApiError(err, "서버 데이터 삭제에 실패했어요.");
-		} finally {
-			setDeleting(false);
-		}
+		});
 	}
 
 	return (

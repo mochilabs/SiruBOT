@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   emptyFilterState,
   EQ_BAND_COUNT,
@@ -11,6 +11,7 @@ import {
   normalizeEq,
   normalizeToggles,
 } from "@sirubot/utils/audioFilters";
+import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
 import { ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
@@ -30,6 +31,7 @@ import { EqCurvePreview, FilterEqGraph } from "./filter-eq-graph";
 import { FilterPresetManager } from "./filter-preset-manager";
 import {
   CONTROL_BLOCKED_HINT,
+  type PlayerCommandParams,
   sendPlayerCommand,
   VOICE_CONTEXT_REFRESH_MS,
 } from "./player-command";
@@ -101,18 +103,9 @@ export function FilterPanel({
   };
   const controlsDisabled = unavailable || controlBlocked;
 
-  const serverFilters = useMemo(
-    () => state.filters ?? emptyFilterState(),
-    [state.filters],
-  );
-  const serverToggles = useMemo(
-    () => normalizeToggles(serverFilters.toggles),
-    [serverFilters.toggles],
-  );
-  const serverEq = useMemo(
-    () => normalizeEq(serverFilters.eq),
-    [serverFilters.eq],
-  );
+  const serverFilters = state.filters ?? emptyFilterState();
+  const serverToggles = normalizeToggles(serverFilters.toggles);
+  const serverEq = normalizeEq(serverFilters.eq);
   const serverEqSignature = serverEq.join(",");
 
   const [draftEq, setDraftEq] = useState<number[] | null>(null);
@@ -155,59 +148,64 @@ export function FilterPanel({
     (serverFilters.eqPreset?.modified ?? false) ||
     (draftEq !== null && !bandsEqual(draftEq, serverEq));
 
-  const sendEq = useCallback(
-    async (bands: number[]) => {
-      if (eqSettleTimerRef.current) clearTimeout(eqSettleTimerRef.current);
-      eqInFlightRef.current += 1;
-      const normalized = normalizeEq(bands);
-      const result = await sendPlayerCommand(guildId, "filter-eq", {
-        bands: normalized,
-      }).finally(() => {
-        eqInFlightRef.current -= 1;
-      });
-      if (eqInFlightRef.current > 0) return;
-      if (!result.ok) {
-        toast.error(result.message ?? "EQ를 적용하지 못했어요.");
-        void refreshVoiceContext();
-        if (!isDraggingRef.current) updateDraftEq(null);
-        return;
+  const sendEq = async (bands: number[]) => {
+    if (eqSettleTimerRef.current) clearTimeout(eqSettleTimerRef.current);
+    eqInFlightRef.current += 1;
+    const normalized = normalizeEq(bands);
+    const result = await sendPlayerCommand(guildId, "filter-eq", {
+      bands: normalized,
+    }).finally(() => {
+      eqInFlightRef.current -= 1;
+    });
+    if (eqInFlightRef.current > 0) return;
+    if (!result.ok) {
+      toast.error(result.message ?? "EQ를 적용하지 못했어요.");
+      void refreshVoiceContext();
+      if (!isDraggingRef.current) updateDraftEq(null);
+      return;
+    }
+    eqSettleTimerRef.current = setTimeout(() => {
+      if (!isDraggingRef.current && eqInFlightRef.current === 0) {
+        updateDraftEq(null);
       }
-      eqSettleTimerRef.current = setTimeout(() => {
-        if (!isDraggingRef.current && eqInFlightRef.current === 0) {
-          updateDraftEq(null);
-        }
-      }, EQ_SETTLE_TIMEOUT_MS);
-    },
-    [guildId, refreshVoiceContext, toast, updateDraftEq],
-  );
+    }, EQ_SETTLE_TIMEOUT_MS);
+  };
 
-  const handleDragStart = useCallback(() => {
+  const handleDragStart = () => {
     if (controlsDisabled) return;
     isDraggingRef.current = true;
-  }, [controlsDisabled]);
+  };
 
-  const handleDraftChange = useCallback(
-    (bands: number[]) => {
-      if (controlsDisabled) return;
-      updateDraftEq(normalizeEq(bands));
-    },
-    [controlsDisabled, updateDraftEq],
-  );
+  const handleDraftChange = (bands: number[]) => {
+    if (controlsDisabled) return;
+    updateDraftEq(normalizeEq(bands));
+  };
 
-  const handleEqCommit = useCallback(
-    (bands: number[]) => {
-      isDraggingRef.current = false;
-      if (controlsDisabled) return;
-      updateDraftEq(normalizeEq(bands));
-      if (eqDebounceTimerRef.current) clearTimeout(eqDebounceTimerRef.current);
-      eqDebounceTimerRef.current = setTimeout(() => {
-        eqDebounceTimerRef.current = null;
-        const pending = draftEqRef.current;
-        if (pending) void sendEq(pending);
-      }, EQ_SEND_DEBOUNCE_MS);
-    },
-    [controlsDisabled, sendEq, updateDraftEq],
-  );
+  const handleEqCommit = (bands: number[]) => {
+    isDraggingRef.current = false;
+    if (controlsDisabled) return;
+    updateDraftEq(normalizeEq(bands));
+    if (eqDebounceTimerRef.current) clearTimeout(eqDebounceTimerRef.current);
+    eqDebounceTimerRef.current = setTimeout(() => {
+      eqDebounceTimerRef.current = null;
+      const pending = draftEqRef.current;
+      if (pending) void sendEq(pending);
+    }, EQ_SEND_DEBOUNCE_MS);
+  };
+
+  // Promise.finally instead of try/finally: React Compiler skips components that use try/finally.
+  const runFilterCommand = async (
+    action: PlayerWebControlAction,
+    params: PlayerCommandParams | undefined,
+    failMessage: string,
+  ) => {
+    setCommandPending(true);
+    const result = await sendPlayerCommand(guildId, action, params).finally(() => setCommandPending(false));
+    if (!result.ok) {
+      toast.error(result.message ?? failMessage);
+      void refreshVoiceContext();
+    }
+  };
 
   const handleToggle = async (toggleName: FilterToggle) => {
     if (controlsDisabled || commandPending) return;
@@ -216,79 +214,33 @@ export function FilterPanel({
       ? serverToggles.filter((t) => t !== toggleName)
       : normalizeToggles([...serverToggles, toggleName]);
 
-    setCommandPending(true);
-    try {
-      const result = await sendPlayerCommand(guildId, "filter-toggles", {
-        toggles: nextToggles,
-      });
-      if (!result.ok) {
-        toast.error(result.message ?? "필터를 변경하지 못했어요.");
-        void refreshVoiceContext();
-      }
-    } finally {
-      setCommandPending(false);
+    await runFilterCommand("filter-toggles", { toggles: nextToggles }, "필터를 변경하지 못했어요.");
+  };
+
+  const discardDraftEq = () => {
+    if (eqDebounceTimerRef.current) {
+      clearTimeout(eqDebounceTimerRef.current);
+      eqDebounceTimerRef.current = null;
     }
+    updateDraftEq(null);
   };
 
   const handleReset = async () => {
     if (controlsDisabled || commandPending) return;
-    if (eqDebounceTimerRef.current) {
-      clearTimeout(eqDebounceTimerRef.current);
-      eqDebounceTimerRef.current = null;
-    }
-    updateDraftEq(null);
-    setCommandPending(true);
-    try {
-      const result = await sendPlayerCommand(guildId, "filter-reset");
-      if (!result.ok) {
-        toast.error(result.message ?? "필터를 초기화하지 못했어요.");
-        void refreshVoiceContext();
-      }
-    } finally {
-      setCommandPending(false);
-    }
+    discardDraftEq();
+    await runFilterCommand("filter-reset", undefined, "필터를 초기화하지 못했어요.");
   };
 
   const handleApplyBuiltin = async (presetId: string) => {
     if (controlsDisabled || commandPending) return;
-    if (eqDebounceTimerRef.current) {
-      clearTimeout(eqDebounceTimerRef.current);
-      eqDebounceTimerRef.current = null;
-    }
-    updateDraftEq(null);
-    setCommandPending(true);
-    try {
-      const result = await sendPlayerCommand(guildId, "filter-preset-builtin", {
-        presetId,
-      });
-      if (!result.ok) {
-        toast.error(result.message ?? "프리셋을 적용하지 못했어요.");
-        void refreshVoiceContext();
-      }
-    } finally {
-      setCommandPending(false);
-    }
+    discardDraftEq();
+    await runFilterCommand("filter-preset-builtin", { presetId }, "프리셋을 적용하지 못했어요.");
   };
 
   const handleApplyUser = async (presetId: string) => {
     if (controlsDisabled || commandPending) return;
-    if (eqDebounceTimerRef.current) {
-      clearTimeout(eqDebounceTimerRef.current);
-      eqDebounceTimerRef.current = null;
-    }
-    updateDraftEq(null);
-    setCommandPending(true);
-    try {
-      const result = await sendPlayerCommand(guildId, "filter-preset-user", {
-        presetId,
-      });
-      if (!result.ok) {
-        toast.error(result.message ?? "프리셋을 적용하지 못했어요.");
-        void refreshVoiceContext();
-      }
-    } finally {
-      setCommandPending(false);
-    }
+    discardDraftEq();
+    await runFilterCommand("filter-preset-user", { presetId }, "프리셋을 적용하지 못했어요.");
   };
 
   const filtersEmpty =

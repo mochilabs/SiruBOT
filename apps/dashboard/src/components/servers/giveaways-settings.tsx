@@ -24,9 +24,9 @@ import { kstNow } from "@/lib/date-time";
 import type { GiveawayItem, GiveawayList } from "@/lib/giveaways";
 import { notifyApiError } from "@/lib/notify";
 import { createApiFetcher } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 
 import { ChannelListError, InfoBox, PanelError, PanelHeader, PanelLoading } from "./settings-shared";
-
 const fetcher = createApiFetcher<GiveawayList>("나눔을 불러오지 못했어요.", { sessionRetry: true });
 
 const STATUS_BADGE = {
@@ -110,63 +110,61 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
     setFormError(null);
     if (!channelId) return setFormError("나눔 카드를 올릴 채널을 선택해 주세요.");
     if (!prize.trim()) return setFormError("상품을 입력해 주세요.");
-    setCreating(true);
-    try {
-      const res = await fetch(base, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          channelId,
-          prize,
-          winnerCount: Number(winnerCount),
-          endsAt: endsAt.replace("T", " "),
-          conditions: buildGiveawayConditions({
-            requiredRoleIds,
-            requiredMatch,
-            blockedRoleIds,
-            minJoinDays: minJoinDays ? Number(minJoinDays) : null,
-            minAccountAgeDays: minAccountDays ? Number(minAccountDays) : null,
+    await withPending(setCreating, async () => {
+      try {
+        const res = await fetch(base, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            channelId,
+            prize,
+            winnerCount: Number(winnerCount),
+            endsAt: endsAt.replace("T", " "),
+            conditions: buildGiveawayConditions({
+              requiredRoleIds,
+              requiredMatch,
+              blockedRoleIds,
+              minJoinDays: minJoinDays ? Number(minJoinDays) : null,
+              minAccountAgeDays: minAccountDays ? Number(minAccountDays) : null,
+            }),
           }),
-        }),
-      });
-      if (!res.ok) throw await toApiError(res, "나눔을 시작하지 못했어요.");
-      setPrize("");
-      setWinnerCount("1");
-      setEndsAt(defaultEndsAt());
-      setRequiredRoleIds([]);
-      setBlockedRoleIds([]);
-      setRequiredMatch("any");
-      setMinJoinDays("");
-      setMinAccountDays("");
-      setFilter("running");
-      await mutate();
-      toast.success("나눔을 시작했어요.", "선택한 채널에 참여 카드를 올렸어요.");
-    } catch (err) {
-      setFormError(toError(err, "나눔을 시작하지 못했어요.").message);
-    } finally {
-      setCreating(false);
-    }
+        });
+        if (!res.ok) throw await toApiError(res, "나눔을 시작하지 못했어요.");
+        setPrize("");
+        setWinnerCount("1");
+        setEndsAt(defaultEndsAt());
+        setRequiredRoleIds([]);
+        setBlockedRoleIds([]);
+        setRequiredMatch("any");
+        setMinJoinDays("");
+        setMinAccountDays("");
+        setFilter("running");
+        await mutate();
+        toast.success("나눔을 시작했어요.", "선택한 채널에 참여 카드를 올렸어요.");
+      } catch (err) {
+        setFormError(toError(err, "나눔을 시작하지 못했어요.").message);
+      }
+    });
   }, [base, channelId, prize, winnerCount, endsAt, requiredRoleIds, requiredMatch, blockedRoleIds, minJoinDays, minAccountDays, mutate]);
 
   const handleAction = useCallback(async () => {
     if (!pending) return;
     const copy = ACTION_COPY[pending.kind];
-    setActing(true);
-    try {
-      const res = await fetch(`${base}/${pending.item.id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(pending.kind === "reroll" ? { action: "reroll", count: Number(rerollCount) } : { action: pending.kind }),
-      });
-      if (!res.ok) throw await toApiError(res, copy.error);
-      setPending(null);
-      await mutate();
-      toast.success(copy.done);
-    } catch (err) {
-      notifyApiError(err, copy.error);
-    } finally {
-      setActing(false);
-    }
+    await withPending(setActing, async () => {
+      try {
+        const res = await fetch(`${base}/${pending.item.id}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(pending.kind === "reroll" ? { action: "reroll", count: Number(rerollCount) } : { action: pending.kind }),
+        });
+        if (!res.ok) throw await toApiError(res, copy.error);
+        setPending(null);
+        await mutate();
+        toast.success(copy.done);
+      } catch (err) {
+        notifyApiError(err, copy.error);
+      }
+    });
   }, [base, pending, rerollCount, mutate]);
 
   if (isLoading || (!data && !error)) return <PanelLoading label="나눔 불러오는 중…" />;

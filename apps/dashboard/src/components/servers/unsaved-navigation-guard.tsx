@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { withPending } from "@/lib/with-pending";
 
 import { hasUnsavedSettings, saveActiveSettings } from "./settings-shared";
-
 /** App Router에는 라우트 변경 이벤트가 없어 `next/link`의 `<a>` 클릭을 캡처 단계에서 잡는다. */
 export function internalNavigationTarget(event: MouseEvent, current: Location): string | null {
   if (event.defaultPrevented || event.button !== 0) return null;
@@ -26,8 +26,6 @@ export function UnsavedNavigationGuard() {
   const router = useRouter();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const pendingRef = useRef<string | null>(null);
-  pendingRef.current = pendingHref;
 
   useEffect(() => {
     const handleClick = (event: MouseEvent) => {
@@ -43,19 +41,16 @@ export function UnsavedNavigationGuard() {
   }, []);
 
   const leave = () => {
-    const href = pendingRef.current;
+    const href = pendingHref;
     setPendingHref(null);
     if (href) router.push(href);
   };
   const saveAndLeave = async () => {
     if (saving) return;
-    setSaving(true);
-    try {
+    await withPending(setSaving, async () => {
       if (await saveActiveSettings()) leave();
       else setPendingHref(null);
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   return (

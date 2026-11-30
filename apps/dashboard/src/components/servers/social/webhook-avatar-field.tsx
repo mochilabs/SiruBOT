@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { toApiError } from "@/lib/api-error";
 import { notifyApiError } from "@/lib/notify";
+import { withPending } from "@/lib/with-pending";
 
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/gif,image/webp";
@@ -57,22 +58,21 @@ export function WebhookAvatarField({
 			return;
 		}
 		setFile(picked);
-		setUploading(true);
-		try {
-			const form = new FormData();
-			form.append("file", picked);
-			const res = await fetch(`/api/servers/${guildId}/assets`, { method: "POST", body: form });
-			if (!res.ok) throw await toApiError(res, "프로필 사진을 업로드하지 못했어요.");
-			const payload = (await res.json()) as { asset?: { url?: string } } | null;
-			const url = payload?.asset?.url;
-			if (!url) throw new Error("업로드한 이미지 주소를 받지 못했어요.");
-			onChange(url);
-		} catch (error) {
-			notifyApiError(error, "프로필 사진을 업로드하지 못했어요.");
-			setFile(null);
-		} finally {
-			setUploading(false);
-		}
+		await withPending(setUploading, async () => {
+			try {
+				const form = new FormData();
+				form.append("file", picked);
+				const res = await fetch(`/api/servers/${guildId}/assets`, { method: "POST", body: form });
+				if (!res.ok) throw await toApiError(res, "프로필 사진을 업로드하지 못했어요.");
+				const payload = (await res.json()) as { asset?: { url?: string } } | null;
+				const url = payload?.asset?.url;
+				if (!url) throw new Error("업로드한 이미지 주소를 받지 못했어요.");
+				onChange(url);
+			} catch (error) {
+				notifyApiError(error, "프로필 사진을 업로드하지 못했어요.");
+				setFile(null);
+			}
+		});
 	};
 
 	const handleReset = () => {

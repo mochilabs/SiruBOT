@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useCallback } from "react";
+import { type ReactNode } from "react";
 
 import { Card } from "@/components/ui/card";
 import { useSettingsForm } from "@/hooks/use-guild-settings";
@@ -14,7 +14,7 @@ export function useSettingsPanel<T extends Partial<GuildSettings>>(guildId: stri
 	const state = useSettingsForm(guildId, map);
 	const { submit } = state;
 
-	const handleSave = useCallback(async (): Promise<boolean> => {
+	const handleSave = async (): Promise<boolean> => {
 		try {
 			await submit();
 			if (savedHint === undefined) notifySaved(savedMessage);
@@ -24,7 +24,7 @@ export function useSettingsPanel<T extends Partial<GuildSettings>>(guildId: stri
 			notifyApiError(err, "저장에 실패했어요.");
 			return false;
 		}
-	}, [submit, savedMessage, savedHint]);
+	};
 
 	return { ...state, handleSave };
 }

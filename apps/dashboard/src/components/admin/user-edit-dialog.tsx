@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { createApiFetcher } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 
 interface AdminUserDetail {
 	id: string;
@@ -99,58 +100,56 @@ export function UserEditDialog({
 		clearGameRecords?: boolean;
 		clearTtsSettings?: boolean;
 	}) {
-		setSaving(true);
-		try {
-			const parsedMonth = currentMonth.trim() ? Number.parseInt(currentMonth.trim(), 10) : null;
-			const parsedDay = currentDay.trim() ? Number.parseInt(currentDay.trim(), 10) : null;
+		await withPending(setSaving, async () => {
+			try {
+				const parsedMonth = currentMonth.trim() ? Number.parseInt(currentMonth.trim(), 10) : null;
+				const parsedDay = currentDay.trim() ? Number.parseInt(currentDay.trim(), 10) : null;
 
-			const res = await fetch(`/api/admin/users/${userId}`, {
-				method: "PATCH",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					birthMonth: parsedMonth,
-					birthDay: parsedDay,
-					intro: currentIntro.trim() || null,
-					longTermMemory: currentMemory,
-					...extra,
-				}),
-			});
-			const body = await res.json().catch(() => ({}));
-			if (!res.ok) {
-				toast.error(body?.error ?? "유저 데이터 저장에 실패했어요.");
-				return;
+				const res = await fetch(`/api/admin/users/${userId}`, {
+					method: "PATCH",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						birthMonth: parsedMonth,
+						birthDay: parsedDay,
+						intro: currentIntro.trim() || null,
+						longTermMemory: currentMemory,
+						...extra,
+					}),
+				});
+				const body = await res.json().catch(() => ({}));
+				if (!res.ok) {
+					toast.error(body?.error ?? "유저 데이터 저장에 실패했어요.");
+					return;
+				}
+				setBirthMonth(null);
+				setBirthDay(null);
+				setIntro(null);
+				setLongTermMemory(null);
+				await mutate(body, { revalidate: false });
+				onSaved();
+				notifySaved("유저 데이터를 저장했어요.", null);
+			} catch (err) {
+				notifyApiError(err, "유저 데이터 저장에 실패했어요.");
 			}
-			setBirthMonth(null);
-			setBirthDay(null);
-			setIntro(null);
-			setLongTermMemory(null);
-			await mutate(body, { revalidate: false });
-			onSaved();
-			notifySaved("유저 데이터를 저장했어요.", null);
-		} catch (err) {
-			notifyApiError(err, "유저 데이터 저장에 실패했어요.");
-		} finally {
-			setSaving(false);
-		}
+		});
 	}
 
 	async function handlePurgeUser() {
-		setPurging(true);
-		try {
-			const res = await fetch(`/api/admin/users/${userId}`, { method: "DELETE" });
-			if (!res.ok) {
-				const body = await res.json().catch(() => ({}));
-				toast.error(body?.error ?? "유저 개인정보 초기화에 실패했어요.");
-				return;
+		await withPending(setPurging, async () => {
+			try {
+				const res = await fetch(`/api/admin/users/${userId}`, { method: "DELETE" });
+				if (!res.ok) {
+					const body = await res.json().catch(() => ({}));
+					toast.error(body?.error ?? "유저 개인정보 초기화에 실패했어요.");
+					return;
+				}
+				onSaved();
+				onOpenChange(false);
+				toast.success(`유저(${userId}) 개인 데이터를 모두 초기화했어요.`);
+			} catch (err) {
+				notifyApiError(err, "유저 개인정보 초기화에 실패했어요.");
 			}
-			onSaved();
-			onOpenChange(false);
-			toast.success(`유저(${userId}) 개인 데이터를 모두 초기화했어요.`);
-		} catch (err) {
-			notifyApiError(err, "유저 개인정보 초기화에 실패했어요.");
-		} finally {
-			setPurging(false);
-		}
+		});
 	}
 
 	return (

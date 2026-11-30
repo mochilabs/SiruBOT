@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, type ReactNode, type RefObject, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, type ReactNode, type RefObject, useContext, useEffect, useState } from "react";
 
 interface FeatureSwitcher {
 	open: boolean;
@@ -15,15 +15,12 @@ export function FeatureSwitcherProvider({ children }: { children: ReactNode }) {
 	const [open, setOpen] = useState(false);
 	const [headers, setHeaders] = useState(0);
 
-	const registerHeader = useCallback(() => {
+	const registerHeader = () => {
 		setHeaders((n) => n + 1);
 		return () => setHeaders((n) => Math.max(0, n - 1));
-	}, []);
+	};
 
-	const value = useMemo(
-		() => ({ open, setOpen, headerPresent: headers > 0, registerHeader }),
-		[open, headers, registerHeader],
-	);
+	const value = ({ open, setOpen, headerPresent: headers > 0, registerHeader });
 
 	return <FeatureSwitcherContext.Provider value={value}>{children}</FeatureSwitcherContext.Provider>;
 }

@@ -19,10 +19,10 @@ import { useGuildChannels, useGuildRoles } from "@/hooks/use-guild-settings";
 import { toApiError, toError } from "@/lib/api-error";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { createApiFetcher } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 
 import { GreetingSection } from "./member-greeting/greeting-section";
 import { ChannelListError, InfoBox, PanelError, PanelHeader, PanelLoading, SaveBar } from "./settings-shared";
-
 const fetcher = createApiFetcher<BirthdaySettingsData>("생일 축하 설정을 불러오지 못했어요.", { sessionRetry: true });
 
 export function BirthdaySettings({
@@ -57,28 +57,27 @@ export function BirthdaySettings({
     (JSON.stringify(card) !== JSON.stringify(data.card) || sendTime !== data.sendTime || roleId !== data.roleId);
 
   const handleSave = useCallback(async (): Promise<boolean> => {
-    setSaving(true);
-    try {
-      const res = await fetch(url, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ card, sendTime, roleId }),
-      });
-      if (!res.ok) throw await toApiError(res, "생일 축하 설정을 저장하지 못했어요.");
-      const saved = (await res.json()) as BirthdaySettingsData;
-      await mutate(saved, { revalidate: false });
-      setTouched(false);
-      notifySaved(
-        "생일 축하 설정을 저장했어요.",
-        saved.card.enabled && saved.activeFrom ? `${saved.activeFrom}부터 축하해요.` : undefined,
-      );
-      return true;
-    } catch (err) {
-      notifyApiError(err, "저장에 실패했어요.");
-      return false;
-    } finally {
-      setSaving(false);
-    }
+    return await withPending(setSaving, async () => {
+      try {
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ card, sendTime, roleId }),
+        });
+        if (!res.ok) throw await toApiError(res, "생일 축하 설정을 저장하지 못했어요.");
+        const saved = (await res.json()) as BirthdaySettingsData;
+        await mutate(saved, { revalidate: false });
+        setTouched(false);
+        notifySaved(
+          "생일 축하 설정을 저장했어요.",
+          saved.card.enabled && saved.activeFrom ? `${saved.activeFrom}부터 축하해요.` : undefined,
+        );
+        return true;
+      } catch (err) {
+        notifyApiError(err, "저장에 실패했어요.");
+        return false;
+      }
+    });
   }, [url, card, sendTime, roleId, mutate]);
 
   if (error) return <PanelError error={toError(error, "생일 축하 설정을 불러오지 못했어요.")} onRetry={() => void mutate()} />;

@@ -11,6 +11,7 @@ import type {
 	CustomCommandsState,
 	CustomCommandSummary,
 } from "@/lib/custom-commands";
+import { withPending } from "@/lib/with-pending";
 
 import {
 	buildSpec,
@@ -18,7 +19,6 @@ import {
 	validateEditorDraft,
 } from "./custom-command-editor.utils";
 import type { EditorStep } from "./custom-command-steps-editor";
-
 export interface CustomCommandEditorState {
 	name: string;
 	description: string;
@@ -90,41 +90,40 @@ export function useCustomCommandEditor({
 			return;
 		}
 
-		setSaving(true);
-		try {
-			const res = await fetch(
-				command
-					? `/api/servers/${guildId}/custom-commands/${command.id}`
-					: `/api/servers/${guildId}/custom-commands`,
-				{
-					method: command ? "PATCH" : "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(
-						command
-							? { name, description, spec: built.spec }
-							: { name, description, method, spec: built.spec },
-					),
-				},
-			);
-			if (!res.ok) throw await toApiError(res, "저장에 실패했어요.");
-			onSaved((await res.json()) as CustomCommandsState);
-			const runHint =
-				method === "slash"
-					? `슬래시 \`/${name.trim().toLowerCase()}\`로 실행해요.`
-					: `디스코드에서 \`${prefix}${name.trim().toLowerCase()}\`로 실행해요.`;
-			toast.success(
-				command ? "커스텀 명령어를 수정했어요." : "커스텀 명령어를 만들었어요.",
-				runHint,
-			);
-		} catch (error) {
-			const apiError = toError(error, "저장에 실패했어요.");
-			toast.error(
-				apiError.message,
-				apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,
-			);
-		} finally {
-			setSaving(false);
-		}
+		await withPending(setSaving, async () => {
+			try {
+				const res = await fetch(
+					command
+						? `/api/servers/${guildId}/custom-commands/${command.id}`
+						: `/api/servers/${guildId}/custom-commands`,
+					{
+						method: command ? "PATCH" : "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify(
+							command
+								? { name, description, spec: built.spec }
+								: { name, description, method, spec: built.spec },
+						),
+					},
+				);
+				if (!res.ok) throw await toApiError(res, "저장에 실패했어요.");
+				onSaved((await res.json()) as CustomCommandsState);
+				const runHint =
+					method === "slash"
+						? `슬래시 \`/${name.trim().toLowerCase()}\`로 실행해요.`
+						: `디스코드에서 \`${prefix}${name.trim().toLowerCase()}\`로 실행해요.`;
+				toast.success(
+					command ? "커스텀 명령어를 수정했어요." : "커스텀 명령어를 만들었어요.",
+					runHint,
+				);
+			} catch (error) {
+				const apiError = toError(error, "저장에 실패했어요.");
+				toast.error(
+					apiError.message,
+					apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,
+				);
+			}
+		});
 	};
 
 	return {

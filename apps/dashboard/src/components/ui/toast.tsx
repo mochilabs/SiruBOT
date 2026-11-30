@@ -106,9 +106,12 @@ function ToastDescription({ className, ...props }: ToastPrimitive.Description.Pr
   )
 }
 
+const TOAST_ACTION_RENDER = <Button variant="outline" size="sm" />
+const TOAST_CLOSE_RENDER = <Button variant="ghost" size="icon-sm" className="size-6 sm:size-7" />
+
 function ToastAction({
   className,
-  render = <Button variant="outline" size="sm" />,
+  render = TOAST_ACTION_RENDER,
   ...props
 }: ToastPrimitive.Action.Props) {
   return (
@@ -124,7 +127,7 @@ function ToastAction({
 function ToastClose({
   className,
   children,
-  render = <Button variant="ghost" size="icon-sm" className="size-6 sm:size-7" />,
+  render = TOAST_CLOSE_RENDER,
   ...props
 }: ToastPrimitive.Close.Props) {
   return (
