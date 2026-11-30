@@ -12,6 +12,7 @@ import { isSameEncodedTrack, isSameTrack, normalizeTrackEncoded, syncPlayingFlag
 import type { TrackTransitionHost } from './trackHandler.ts';
 import { clearMixerRuntime, handleMixerTrackEnd, sendOverride } from './mixerHandlers.ts';
 import { getConfig } from '../../../../lib/config.ts';
+import { deletePanelNoticeLater } from '../panelNotice.ts';
 import { cancelPendingInvalidate, getTargetNextTrack } from '../queue/queueWrapper.ts';
 const maxConsecutiveErrors = (): number => getConfig().playback.maxConsecutiveErrors;
 
@@ -263,10 +264,11 @@ export class QueueAdvancer {
 		try {
 			const channel = this.deps.client.channels.cache.get(player.textChannelId);
 			if (channel?.isSendable()) {
-				await channel.send({
+				const sent = await channel.send({
 					components: [notice(message)],
 					flags: [MessageFlags.IsComponentsV2]
 				});
+				await deletePanelNoticeLater(this.deps.guildService, String(player.guildId), sent);
 			}
 		} catch (error) {
 			this.logger.error(`Failed to send notification: ${error}`);
