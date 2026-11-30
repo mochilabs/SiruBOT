@@ -6,6 +6,7 @@ import { XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset"
+import { mergeStyle } from "@/lib/merge-style"
 import { cn } from "@/lib/utils"
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
@@ -61,7 +62,7 @@ function SheetContent({
           className
         )}
         {...props}
-        style={keyboardStyle ? { ...keyboardStyle, ...(props.style as React.CSSProperties | undefined) } : props.style}
+        style={mergeStyle(keyboardStyle, props.style)}
       >
         {children}
         {showCloseButton && (

@@ -79,6 +79,7 @@ import { createStarboardService, createStarboardDiscord } from '../features/star
 import { createScheduledMessageService, createScheduledMessageDiscord } from '../features/scheduled-messages/index.ts';
 import { createGiveawayService, createGiveawayDiscord, createGiveawayManageResponder } from '../features/giveaway/index.ts';
 import { createMemberGreetingService, greetingMessages, createMemberGreetingSendListener } from '../features/greeting/index.ts';
+import { PANEL_NOTICE_DELETE_KIND, runPanelNoticeDeleteJob } from '../features/music/lavalink/panelNotice.ts';
 import { createBirthdayService, createBirthdayDiscord } from '../features/birthday/index.ts';
 import {
 	createBotAdminResponder,
@@ -439,6 +440,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			messages: greetingMessages,
 			recordUsage: (guildId, userId) => container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'greeting'), userId)
 		});
+
+		container.guildJobScheduler.register(PANEL_NOTICE_DELETE_KIND, runPanelNoticeDeleteJob);
 
 		container.birthday = createBirthdayService({
 			db: container.db,
