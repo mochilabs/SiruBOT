@@ -230,10 +230,10 @@ export function PlaylistDetail({
 
 	return (
 		<div className="flex flex-col gap-6 h-full">
-			<Card padding="md">
-				<div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-					<div className="min-w-0 flex-1">
-						<div className="flex items-center gap-3">
+			<Card padding="md" className="max-md:p-3.5">
+				<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:flex md:flex-row md:justify-between md:gap-3">
+					<div className="min-w-0 flex-1 max-md:contents">
+						<div className="flex items-center gap-3 max-md:col-start-1 max-md:row-start-1">
 							<h2 className="min-w-0 break-words text-xl lg:text-2xl font-extrabold tracking-tight text-foreground flex items-center gap-2">
 								{activePlaylist.name === FAVORITES_PLAYLIST_NAME ? (
 									<Heart size={24} className="text-primary-text shrink-0" />
@@ -243,7 +243,7 @@ export function PlaylistDetail({
 								{activePlaylist.name}
 							</h2>
 						</div>
-						<div className="mt-1.5 space-y-1">
+						<div className="mt-1.5 space-y-1 max-md:col-span-2 max-md:mt-0">
 							<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-muted-foreground">
 								<div className="flex items-center gap-1.5 font-bold">
 									<Music size={14} className="text-primary-text" />
@@ -254,8 +254,8 @@ export function PlaylistDetail({
 									<Clock size={14} className="text-primary-text" />
 									<span>{formatTotalDuration(stats.duration)}</span>
 								</div>
-								<div className="w-1 h-1 rounded-full bg-border" aria-hidden />
-								<span className="flex items-center gap-1">
+								<div className="w-1 h-1 rounded-full bg-border max-md:hidden" aria-hidden />
+								<span className="flex items-center gap-1 max-md:hidden">
 									<GripVertical size={13} className="text-muted-foreground" aria-hidden />
 									드래그하거나 길게 눌러 순서 변경 (키보드는 Alt+↑/↓)
 								</span>
@@ -265,7 +265,7 @@ export function PlaylistDetail({
 							)}
 						</div>
 					</div>
-					<div className="shrink-0 flex items-center justify-end w-full md:w-auto gap-2 mt-2 md:mt-0">
+					<div className="shrink-0 flex items-center justify-end gap-2 max-md:col-start-2 max-md:row-start-1">
 						{activePlaylist.name !== FAVORITES_PLAYLIST_NAME && (
 							<DropdownMenu>
 								<DropdownMenuTrigger
