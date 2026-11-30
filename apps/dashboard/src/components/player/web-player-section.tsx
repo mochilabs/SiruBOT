@@ -406,7 +406,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 		<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
 			<PlayerLiveTab guildId={guildId} compact leading={addSheetTrigger} />
 			<Sheet open={addSheetOpen} onOpenChange={setAddSheetOpen}>
-				<SheetContent side="bottom" className="h-[85dvh] gap-0 overflow-hidden rounded-t-dialog">
+				<SheetContent side="bottom" className="data-[side=bottom]:h-[85dvh] gap-0 overflow-hidden rounded-t-dialog">
 					<SheetHeader className="shrink-0 px-4 pt-5 pb-3">
 						<SheetTitle>곡 추가</SheetTitle>
 					</SheetHeader>
