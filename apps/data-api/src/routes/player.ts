@@ -1,6 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { PLAYER_WEB_SEEK_MAX_MS, playerWebControlActionSchema, playerWebPlayUriSchema, redisIdSchema } from '@sirubot/utils';
+import {
+	PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS,
+	PLAYER_WEB_SEEK_MAX_MS,
+	playerWebControlActionSchema,
+	playerWebPlayUriSchema,
+	redisIdSchema
+} from '@sirubot/utils';
 import { metrics } from '../utils/metrics.ts';
 import { sendError, guildIdParams, playerUserIdSchema, replyBotRelayFailure, type ReplySink } from './common.ts';
 import { searchLavalinkYoutube } from '../providers/lavalinkSearch.ts';
@@ -109,6 +115,12 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 		// Enforce http/https only to prevent Lavalink SSRF.
 		uri: playerWebPlayUriSchema
 	});
+	const playerWebPlayPlaylistSchema = z.object({
+		guildId: redisIdSchema,
+		userId: playerUserIdSchema,
+		playlistId: z.string().uuid(),
+		trackIds: z.array(z.string().min(1).max(64)).min(1).max(PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS).optional()
+	});
 	const playerWebControlSchema = z.object({
 		guildId: redisIdSchema,
 		userId: playerUserIdSchema,
@@ -170,6 +182,24 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 				uri
 			});
 			metrics.request('player-web-play');
+			return replyPlayerWebResult(reply, result);
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	fastify.post('/v1/internal/player/play-playlist', async (request, reply) => {
+		try {
+			const { guildId, userId, playlistId, trackIds } = playerWebPlayPlaylistSchema.parse(request.body);
+			const result = await requestPlayerWeb({
+				requestId: crypto.randomUUID(),
+				guildId,
+				userId,
+				kind: 'play-playlist',
+				playlistId,
+				...(trackIds !== undefined ? { trackIds } : {})
+			});
+			metrics.request('player-web-play-playlist');
 			return replyPlayerWebResult(reply, result);
 		} catch (error) {
 			return sendError(reply, error);

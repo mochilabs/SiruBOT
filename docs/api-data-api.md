@@ -50,6 +50,7 @@ Routes are registered from `routes/index.ts`, one file per domain.
 | GET `/v1/player/:guildId/voice-context?userId=` | The requester's voice and permission state | Request/reply | `routes/player.ts` |
 | POST `/v1/internal/player/search` | Web player search | Request/reply | `routes/player.ts` |
 | POST `/v1/internal/player/play` | Web player play | Request/reply | `routes/player.ts` |
+| POST `/v1/internal/player/play-playlist` | Queue a saved playlist or a picked subset (max 100 tracks) | Request/reply | `routes/player.ts` |
 | POST `/v1/internal/player/control` | Web player control | Request/reply | `routes/player.ts` |
 
 ### Image rendering

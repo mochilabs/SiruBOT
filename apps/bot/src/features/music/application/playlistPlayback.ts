@@ -12,7 +12,7 @@ export interface PlaylistRequesterMember {
 }
 export type PlaylistPlaybackContext = {
 	guildId: string;
-	channelId: string;
+	channelId: string | null;
 	member: PlaylistRequesterMember;
 	user: { id: string; username: string };
 };
@@ -25,11 +25,20 @@ export interface PlaylistPlaybackDeps {
 
 export type PlaylistPlayback = ReturnType<typeof createPlaylistPlayback>;
 
-export function createPlaylistPlayback(deps: PlaylistPlaybackDeps) {
-	return { playSavedTracks: (context: PlaylistPlaybackContext, tracks: SavedTrack[]) => playSavedTracks(deps, context, tracks) };
+export interface SavedTracksOutcome {
+	message: string;
+	queued: number;
+	total: number;
 }
 
-async function playSavedTracks(deps: PlaylistPlaybackDeps, context: PlaylistPlaybackContext, tracks: SavedTrack[]): Promise<string> {
+export function createPlaylistPlayback(deps: PlaylistPlaybackDeps) {
+	return {
+		playSavedTracks: async (context: PlaylistPlaybackContext, tracks: SavedTrack[]) => (await playSavedTracks(deps, context, tracks)).message,
+		playSavedTracksDetailed: (context: PlaylistPlaybackContext, tracks: SavedTrack[]) => playSavedTracks(deps, context, tracks)
+	};
+}
+
+async function playSavedTracks(deps: PlaylistPlaybackDeps, context: PlaylistPlaybackContext, tracks: SavedTrack[]): Promise<SavedTracksOutcome> {
 	const deny = (kind: ErrorKind, message: string): never => {
 		throw new AppError(kind, message, { ephemeral: true });
 	};
@@ -79,11 +88,12 @@ async function playSavedTracks(deps: PlaylistPlaybackDeps, context: PlaylistPlay
 					.join(', ')}${failed.length > 3 ? ' 외' : ''}`
 			: ''
 	}`;
-	if (player.paused) return `${summary}\n현재 일시정지 상태를 유지했어요. /음악 재개로 이어서 들을 수 있어요.`;
+	const outcome = (message: string): SavedTracksOutcome => ({ message, queued: resolved.length, total: tracks.length });
+	if (player.paused) return outcome(`${summary}\n현재 일시정지 상태를 유지했어요. /음악 재개로 이어서 들을 수 있어요.`);
 	try {
 		await deps.audioService.ensurePlayback(player);
 	} catch {
-		return `${summary}\n재생 시작에 실패했어요. 곡은 이미 추가됐으니 전체 목록을 다시 추가하지 말고 /음악 재개를 실행해 주세요.`;
+		return outcome(`${summary}\n재생 시작에 실패했어요. 곡은 이미 추가됐으니 전체 목록을 다시 추가하지 말고 /음악 재개를 실행해 주세요.`);
 	}
-	return summary;
+	return outcome(summary);
 }

@@ -15,13 +15,14 @@ import type {
 async function requestPlayerWeb(
   path: string,
   body: unknown,
+  options?: { timeoutMs?: number },
 ): Promise<PlayerWebApiResult> {
   const result = await forwardDataApiPost<{
     ok: true;
     tracks: PlayerWebTrackSummary[] | null;
     voice: PlayerVoiceContextData | null;
     play?: PlayerWebPlayOutcome | null;
-  }>(path, body);
+  }>(path, body, ...(options ? [options] : []));
   if (!result.ok) {
     return {
       ok: false,
@@ -61,6 +62,19 @@ export function requestPlayerPlay(
   uri: string,
 ): Promise<PlayerWebApiResult> {
   return requestPlayerWeb("/v1/internal/player/play", { guildId, userId, uri });
+}
+
+export function requestPlayerPlayPlaylist(
+  guildId: string,
+  userId: string,
+  playlistId: string,
+  trackIds?: string[],
+): Promise<PlayerWebApiResult> {
+  return requestPlayerWeb(
+    "/v1/internal/player/play-playlist",
+    { guildId, userId, playlistId, ...(trackIds ? { trackIds } : {}) },
+    { timeoutMs: 65_000 },
+  );
 }
 
 export interface PlayerControlParams {

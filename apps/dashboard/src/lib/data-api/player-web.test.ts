@@ -7,6 +7,7 @@ import {
 	fetchPlayerVoiceContext,
 	requestPlayerControl,
 	requestPlayerPlay,
+	requestPlayerPlayPlaylist,
 	requestPlayerSearch,
 	savePlayerFilterPreset,
 } from "./player-web";
@@ -81,6 +82,24 @@ describe("requestPlayerPlay", () => {
 			userId: "user-1",
 			uri: "https://youtube.com/watch?v=1",
 		});
+	});
+});
+
+describe("requestPlayerPlayPlaylist", () => {
+	it("긴 대기 시간과 함께 play-playlist 경로로 요청해요", async () => {
+		vi.mocked(forwardDataApiPost).mockResolvedValue({ ok: true, data: { ok: true, tracks: null, voice: null, play: { status: "started", title: "목록", count: 2 } } });
+		await expect(requestPlayerPlayPlaylist("guild-1", "user-1", "pl-1", ["a", "b"])).resolves.toMatchObject({ ok: true, play: { count: 2 } });
+		expect(forwardDataApiPost).toHaveBeenCalledWith(
+			"/v1/internal/player/play-playlist",
+			{ guildId: "guild-1", userId: "user-1", playlistId: "pl-1", trackIds: ["a", "b"] },
+			{ timeoutMs: 65_000 },
+		);
+	});
+
+	it("곡을 고르지 않으면 trackIds 키를 보내지 않아요", async () => {
+		vi.mocked(forwardDataApiPost).mockResolvedValue({ ok: true, data: { ok: true, tracks: null, voice: null } });
+		await requestPlayerPlayPlaylist("guild-1", "user-1", "pl-1");
+		expect(vi.mocked(forwardDataApiPost).mock.calls[0]?.[1]).not.toHaveProperty("trackIds");
 	});
 });
 

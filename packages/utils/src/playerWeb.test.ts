@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
 	playerWebControlActionSchema,
 	playerWebControlRequestSchema,
+	playerWebPlayPlaylistRequestSchema,
 	playerWebPlayRequestSchema,
+	PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS,
 	playerWebSearchRequestSchema,
 	PLAYER_WEB_MAX_SEARCH_TRACKS,
 	playerWebResponseSchema,
@@ -214,5 +216,22 @@ describe('playerWeb voice-context request contract', () => {
 		const result = playerWebVoiceContextRequestSchema.safeParse({ ...VALID_BASE, kind: 'voice-context', query: 'adele' });
 		expect(result.success).toBe(true);
 		if (result.success) expect(result.data.kind).toBe('voice-context');
+	});
+});
+
+describe('playerWebPlayPlaylistRequestSchema', () => {
+	const playlistId = '6f1c0f7e-3b0d-4c5e-9d57-0f2f2f9c1a11';
+	const base = { ...VALID_BASE, kind: 'play-playlist', playlistId };
+
+	it('플레이리스트 전체 재생과 곡 선택 재생을 모두 받아요', () => {
+		expect(playerWebPlayPlaylistRequestSchema.safeParse(base).success).toBe(true);
+		expect(playerWebPlayPlaylistRequestSchema.safeParse({ ...base, trackIds: ['dQw4w9WgXcQ'] }).success).toBe(true);
+	});
+
+	it('플레이리스트 id 형식, 빈 선택, 상한을 넘는 선택은 거절해요', () => {
+		expect(playerWebPlayPlaylistRequestSchema.safeParse({ ...base, playlistId: 'nope' }).success).toBe(false);
+		expect(playerWebPlayPlaylistRequestSchema.safeParse({ ...base, trackIds: [] }).success).toBe(false);
+		const tooMany = Array.from({ length: PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS + 1 }, (_, index) => `t${index}`);
+		expect(playerWebPlayPlaylistRequestSchema.safeParse({ ...base, trackIds: tooMany }).success).toBe(false);
 	});
 });
