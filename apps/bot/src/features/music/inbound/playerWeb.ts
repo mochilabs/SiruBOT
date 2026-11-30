@@ -6,6 +6,7 @@ import {
 	playerWebFilterPresetSaveRequestSchema,
 	playerWebPlayRequestSchema,
 	playerWebRpc,
+	PLAYER_WEB_MAX_SEARCH_TRACKS,
 	playerWebSearchRequestSchema,
 	playerWebVoiceContextRequestSchema
 } from '@sirubot/utils';
@@ -36,11 +37,10 @@ import { getConfig } from '../../../lib/config.ts';
 
 type Payload = RedisRpcPayload<typeof playerWebRpc>;
 
-const MAX_TRACKS = 5;
 const PLAY_COOLDOWN_MS = 2_500;
 
 function toTrackSummaries(tracks: readonly (Track | UnresolvedTrack)[]): PlayerWebTrack[] {
-	return tracks.slice(0, MAX_TRACKS).map((track) => ({
+	return tracks.slice(0, PLAYER_WEB_MAX_SEARCH_TRACKS).map((track) => ({
 		title: track.info.title?.slice(0, 200) ?? '알 수 없는 곡',
 		author: track.info.author?.slice(0, 120) ?? '알 수 없는 아티스트',
 		durationMs: track.info.duration ?? 0,

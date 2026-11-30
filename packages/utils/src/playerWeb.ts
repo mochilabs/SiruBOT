@@ -35,6 +35,7 @@ export const playerWebControlActionSchema = z.enum([
 ]);
 export type PlayerWebControlAction = z.infer<typeof playerWebControlActionSchema>;
 
+export const PLAYER_WEB_MAX_SEARCH_TRACKS = 20;
 export const PLAYER_WEB_CODE_SEARCH_EMPTY = 'search_empty';
 
 export const playerWebTrackSchema = z.object({
@@ -193,7 +194,7 @@ export const playerWebResponseSchema = z.object({
 	kind: playerWebKindSchema,
 	error: z.string().optional(),
 	code: z.string().optional(),
-	tracks: z.array(playerWebTrackSchema).max(5).optional(),
+	tracks: z.array(playerWebTrackSchema).max(PLAYER_WEB_MAX_SEARCH_TRACKS).optional(),
 	voice: playerVoiceContextSchema.optional(),
 	play: playerWebPlayOutcomeSchema.optional(),
 	filterPresets: z
