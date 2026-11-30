@@ -21,5 +21,5 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 		components: [view.stop()],
 		flags: [MessageFlags.IsComponentsV2]
 	});
-	await deletePanelNoticeLater(container.guildService, interaction.guildId, reply);
+	await deletePanelNoticeLater(container.guildService, interaction.guildId, reply, container.guildJobScheduler);
 }

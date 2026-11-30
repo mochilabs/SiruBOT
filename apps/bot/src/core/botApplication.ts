@@ -210,6 +210,9 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			get playerNotifier() {
 				return container.playerNotifier;
 			},
+			get guildJobScheduler() {
+				return container.guildJobScheduler;
+			},
 			get audio() {
 				return container.audio;
 			},
@@ -441,7 +444,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			recordUsage: (guildId, userId) => container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'greeting'), userId)
 		});
 
-		container.guildJobScheduler.register(PANEL_NOTICE_DELETE_KIND, runPanelNoticeDeleteJob);
+		container.guildJobScheduler.register(PANEL_NOTICE_DELETE_KIND, (job) => runPanelNoticeDeleteJob(container.client, job));
 
 		container.birthday = createBirthdayService({
 			db: container.db,

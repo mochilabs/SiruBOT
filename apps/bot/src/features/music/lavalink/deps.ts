@@ -15,6 +15,7 @@ import type { CustomPlayer } from './player/customPlayer.ts';
 import type { PlayerNotifier } from './player/playerNotifier.ts';
 import type { NowPlayingCardStore } from './player/nowPlayingCard.ts';
 import type { RedisStore } from './redisStore.ts';
+import type { GuildJobScheduler } from '../../../services/guildJobScheduler.ts';
 
 export interface LavalinkLogger extends AppLogger {
 	getSubLogger(settings: { name: string }): Logger<ILogObj>;
@@ -47,6 +48,7 @@ export interface LavalinkDeps {
 	readonly sponsorBlockService: SponsorBlockService;
 	readonly mixerService: MixerService;
 	readonly playerNotifier: PlayerNotifier;
+	readonly guildJobScheduler?: Pick<GuildJobScheduler, 'schedule' | 'cancel'>;
 	readonly audio: LavalinkManager<CustomPlayer>;
 	readonly client: Client;
 	readonly redisStore: RedisStore;
