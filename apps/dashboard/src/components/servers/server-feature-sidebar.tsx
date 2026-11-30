@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { SectionLabel } from "@/components/primitives/section-label";
@@ -65,7 +65,7 @@ export function ServerFeatureSidebar({
   const toggleGroup = (group: string) => setToggled((prev) => ({ ...prev, [group]: !isOpen(group) }));
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const activeIndex = items.findIndex((item) => item.key === active);
-  const getItemEl = useCallback((index: number) => itemRefs.current[index], []);
+  const getItemEl = (index: number) => itemRefs.current[index];
   const indicator = useSidebarIndicator(items, activeIndex, getItemEl);
 
   return (

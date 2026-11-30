@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { formatDuration } from "@sirubot/utils/time";
@@ -140,9 +140,9 @@ export function PlayerClient({
 	const [tab, setTab] = useState<"top" | "recent">("top");
 	const { data, error, isLoading, mutate } = useGuildResource<PlayerStats>(guildId, "/player", { fetcher: playerStatsFetcher });
 
-	const handleRetry = useCallback(() => {
+	const handleRetry = () => {
 		mutate();
-	}, [mutate]);
+	};
 
 	if (error) {
 		return (

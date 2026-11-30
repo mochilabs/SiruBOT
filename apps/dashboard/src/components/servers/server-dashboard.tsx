@@ -133,14 +133,10 @@ export function ServerDashboard({
   const [panelResets, setPanelResets] = useState<Partial<Record<ServerTabKey, number>>>({});
   const { settings, saving: savingModules, save: saveSettings } = useGuildSettings(guildId, manageable);
   const disabledModules = useMemo(() => sanitizeDisabledModules(settings?.disabledModules), [settings?.disabledModules]);
-  const navItems = useMemo(
-    () =>
-      TABS.map((item) => ({
-        ...item,
-        dimmed: "module" in item && isModuleDisabled(disabledModules, item.module),
-      })),
-    [disabledModules],
-  );
+  const navItems = TABS.map((item) => ({
+    ...item,
+    dimmed: "module" in item && isModuleDisabled(disabledModules, item.module),
+  }));
   const activeTabModule = getTabModule(tab);
   const activeDisabledModule =
     activeTabModule && isModuleDisabled(disabledModules, activeTabModule) ? getBotModule(activeTabModule) : null;

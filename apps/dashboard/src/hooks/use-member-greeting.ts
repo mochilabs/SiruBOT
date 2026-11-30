@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DEFAULT_GREETINGS, type GreetingConfig, type GreetingKind } from "@sirubot/utils/memberGreeting";
 import useSWR from "swr";
 
@@ -31,13 +31,13 @@ export function useMemberGreeting(guildId: string) {
 		}));
 	}, [pair]);
 
-	const patchKind = useCallback((kind: GreetingKind, next: GreetingConfig) => {
+	const patchKind = (kind: GreetingKind, next: GreetingConfig) => {
 		touchedRef.current[kind] = true;
 		setDrafts((prev) => ({ ...prev, [kind]: next }));
-	}, []);
+	};
 
 	const [saving, setSaving] = useState(false);
-	const save = useCallback(async (): Promise<GreetingPair | null> => {
+	const save = async (): Promise<GreetingPair | null> => {
 		if (!drafts.welcome || !drafts.goodbye) return null;
 		return await withPending(setSaving, async () => {
 			const res = await fetch(guildUrl, {
@@ -55,7 +55,7 @@ export function useMemberGreeting(guildId: string) {
 			touchedRef.current = { welcome: false, goodbye: false };
 			return saved;
 		});
-	}, [drafts, guildUrl, mutate, redirectToLogin]);
+	};
 
 	const [tickets, setTickets] = useState<TestTicket[]>([]);
 	const [testResults, setTestResults] = useState<Record<GreetingKind, GreetingTestResult | null>>({
@@ -99,29 +99,26 @@ export function useMemberGreeting(guildId: string) {
 		}
 	}, [polling, status, tickets]);
 
-	const startTest = useCallback(
-		async (kind: GreetingKind): Promise<void> => {
-			const res = await fetch(`${guildUrl}/test`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ kind }),
-			});
-			if (!res.ok) {
-				const apiError = await toApiError(res, "테스트 전송을 요청하지 못했어요.");
-				if (apiError.status === 401) redirectToLogin();
-				throw apiError;
-			}
-			const body = (await res.json()) as { requestId?: unknown };
-			const requestId = body.requestId;
-			if (typeof requestId !== "string" || requestId.length === 0) {
-				throw new ApiError("테스트 전송 요청이 반영되지 않았어요. 잠시 후 다시 시도해 주세요.", true);
-			}
-			setTestResults((prev) => ({ ...prev, [kind]: null }));
-			setTickets((prev) => [...prev, { kind, requestId, at: Date.now() }]);
-			void mutateStatus();
-		},
-		[guildUrl, mutateStatus, redirectToLogin],
-	);
+	const startTest = async (kind: GreetingKind): Promise<void> => {
+		const res = await fetch(`${guildUrl}/test`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ kind }),
+		});
+		if (!res.ok) {
+			const apiError = await toApiError(res, "테스트 전송을 요청하지 못했어요.");
+			if (apiError.status === 401) redirectToLogin();
+			throw apiError;
+		}
+		const body = (await res.json()) as { requestId?: unknown };
+		const requestId = body.requestId;
+		if (typeof requestId !== "string" || requestId.length === 0) {
+			throw new ApiError("테스트 전송 요청이 반영되지 않았어요. 잠시 후 다시 시도해 주세요.", true);
+		}
+		setTestResults((prev) => ({ ...prev, [kind]: null }));
+		setTickets((prev) => [...prev, { kind, requestId, at: Date.now() }]);
+		void mutateStatus();
+	};
 
 	return {
 		pair: pair,
@@ -134,8 +131,8 @@ export function useMemberGreeting(guildId: string) {
 		testPending: (kind: GreetingKind) => tickets.some((ticket) => ticket.kind === kind),
 		testResults,
 		startTest,
-		reload: useCallback(() => {
+		reload: () => {
 			void mutate();
-		}, [mutate]),
+		},
 	};
 }

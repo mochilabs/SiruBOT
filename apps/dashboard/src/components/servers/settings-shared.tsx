@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AlertCircle, Check, ChevronsUpDown, LogIn, X } from "lucide-react";
@@ -364,14 +364,14 @@ export function SaveBar({
   const anchorRef = useRef<HTMLDivElement>(null);
   const islandRef = useRef<HTMLDivElement>(null);
   const islandHadFocusRef = useRef(false);
-  const setIslandRef = useCallback((node: HTMLDivElement | null) => {
+  const setIslandRef = (node: HTMLDivElement | null) => {
     if (!node && islandHadFocusRef.current) {
       const heading = anchorRef.current?.parentElement?.querySelector<HTMLElement>("h2");
       if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
       islandHadFocusRef.current = false;
     }
     islandRef.current = node;
-  }, []);
+  };
   const savingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   // 섬은 fixed라 본문을 밀지 않고, 앵커에 높이를 예약하면 설정 패널이 갑자기 커져요.

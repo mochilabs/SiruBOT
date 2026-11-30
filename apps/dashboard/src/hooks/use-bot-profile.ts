@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { toApiError, toError } from "@/lib/api-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
@@ -14,30 +14,27 @@ export function useBotProfile(guildId: string) {
   });
   const [saving, setSaving] = useState(false);
 
-  const save = useCallback(
-    async (form: FormData): Promise<void> => {
-      await withPending(setSaving, async () => {
-        const res = await fetch(guildUrl, {
-          method: "PATCH",
-          body: form,
-        });
-        if (!res.ok) {
-          const apiError = await toApiError(res, "프로필을 저장하지 못했어요.");
-          if (apiError.status === 401) redirectToLogin();
-          throw apiError;
-        }
-        await res.json().catch(() => null);
-        // 봇이 Redis로 비동기 적용 후 상태를 재발행하므로 지연 재조회
-        setTimeout(() => void mutate(), 1_000);
-        setTimeout(() => void mutate(), 3_000);
+  const save = async (form: FormData): Promise<void> => {
+    await withPending(setSaving, async () => {
+      const res = await fetch(guildUrl, {
+        method: "PATCH",
+        body: form,
       });
-    },
-    [guildUrl, mutate, redirectToLogin],
-  );
+      if (!res.ok) {
+        const apiError = await toApiError(res, "프로필을 저장하지 못했어요.");
+        if (apiError.status === 401) redirectToLogin();
+        throw apiError;
+      }
+      await res.json().catch(() => null);
+      // 봇이 Redis로 비동기 적용 후 상태를 재발행하므로 지연 재조회
+      setTimeout(() => void mutate(), 1_000);
+      setTimeout(() => void mutate(), 3_000);
+    });
+  };
 
-  const reload = useCallback(() => {
+  const reload = () => {
     void mutate();
-  }, [mutate]);
+  };
 
   return {
     profile: data?.profile ?? null,

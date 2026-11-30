@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useInView } from "react-intersection-observer";
 import Image from "next/image";
 import type { Track as TrackType } from "@sirubot/prisma";
@@ -146,24 +146,21 @@ function useFavoriteIds(trackIds: string[]) {
 		favoriteRef.current = favoriteIds;
 	});
 
-	const toggle = useCallback(
-		async (trackId: string) => {
-			const wasFavorite = favoriteRef.current.has(trackId);
-			const next = new Set(favoriteRef.current);
-			next[wasFavorite ? "delete" : "add"](trackId);
-			favoriteRef.current = next;
-			await mutate(
-				(cur) => {
-					const set = new Set(cur?.trackIds ?? []);
-					set[wasFavorite ? "delete" : "add"](trackId);
-					return { trackIds: [...set] };
-				},
-				{ revalidate: false },
-			);
-			await sendFavoriteToggle(trackId, wasFavorite).finally(() => mutate());
-		},
-		[mutate],
-	);
+	const toggle = async (trackId: string) => {
+		const wasFavorite = favoriteRef.current.has(trackId);
+		const next = new Set(favoriteRef.current);
+		next[wasFavorite ? "delete" : "add"](trackId);
+		favoriteRef.current = next;
+		await mutate(
+			(cur) => {
+				const set = new Set(cur?.trackIds ?? []);
+				set[wasFavorite ? "delete" : "add"](trackId);
+				return { trackIds: [...set] };
+			},
+			{ revalidate: false },
+		);
+		await sendFavoriteToggle(trackId, wasFavorite).finally(() => mutate());
+	};
 
 	return { favoriteIds, toggle };
 }

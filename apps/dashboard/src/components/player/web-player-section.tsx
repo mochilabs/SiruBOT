@@ -184,34 +184,28 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const { data: voiceData } = useVoiceContext(guildId);
 	const canPlay = voiceData?.voice ? voiceData.voice.canPlay : true;
 
-	const showToastError = useCallback(
-		(message: string | null | undefined, fallback: string) => {
-			toast.error(playerErrorMessage(message, fallback));
-		},
-		[toast],
-	);
+	const showToastError = (message: string | null | undefined, fallback: string) => {
+		toast.error(playerErrorMessage(message, fallback));
+	};
 
-	const playTrack = useCallback(
-		async (uri: string) => {
-			if (playPendingRef.current) return;
-			if (!canPlay) {
-				showToastError("봇과 같은 음성 채널에 접속하면 곡을 추가할 수 있어요.", "지금은 곡을 추가할 수 없어요.");
-				return;
-			}
-			playPendingRef.current = true;
-			setPlayingUri(uri);
-			const result = await requestPlay(guildId, uri);
-			playPendingRef.current = false;
-			setPlayingUri(null);
-			if (result.ok) {
-				const [title, description] = playOutcomeToast(result.play);
-				toast.success(title, description);
-			} else {
-				showToastError(result.error, "재생을 시작하지 못했어요.");
-			}
-		},
-		[canPlay, guildId, showToastError, toast],
-	);
+	const playTrack = async (uri: string) => {
+		if (playPendingRef.current) return;
+		if (!canPlay) {
+			showToastError("봇과 같은 음성 채널에 접속하면 곡을 추가할 수 있어요.", "지금은 곡을 추가할 수 없어요.");
+			return;
+		}
+		playPendingRef.current = true;
+		setPlayingUri(uri);
+		const result = await requestPlay(guildId, uri);
+		playPendingRef.current = false;
+		setPlayingUri(null);
+		if (result.ok) {
+			const [title, description] = playOutcomeToast(result.play);
+			toast.success(title, description);
+		} else {
+			showToastError(result.error, "재생을 시작하지 못했어요.");
+		}
+	};
 
 	const runSearch = useCallback(
 		async (targetQuery: string, options?: { notifyOnError?: boolean }) => {
@@ -262,27 +256,21 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 		};
 	}, []);
 
-	const handleSubmit = useCallback(
-		async (event: React.FormEvent) => {
-			event.preventDefault();
-			if (!trimmedQuery) return;
+	const handleSubmit = async (event: React.FormEvent) => {
+		event.preventDefault();
+		if (!trimmedQuery) return;
 
-			if (isPlayableUrl(trimmedQuery)) {
-				await playTrack(trimmedQuery);
-				return;
-			}
+		if (isPlayableUrl(trimmedQuery)) {
+			await playTrack(trimmedQuery);
+			return;
+		}
 
-			await runSearch(trimmedQuery, { notifyOnError: true });
-		},
-		[playTrack, runSearch, trimmedQuery],
-	);
+		await runSearch(trimmedQuery, { notifyOnError: true });
+	};
 
-	const handleHistoryPlay = useCallback(
-		async (track: PlayerTrack) => {
-			await playTrack(track.url);
-		},
-		[playTrack],
-	);
+	const handleHistoryPlay = async (track: PlayerTrack) => {
+		await playTrack(track.url);
+	};
 
 	const isUrl = isPlayableUrl(trimmedQuery);
 	const isTypingDebounce = Boolean(trimmedQuery && !isUrl && canPlay && trimmedQuery !== debouncedQuery);

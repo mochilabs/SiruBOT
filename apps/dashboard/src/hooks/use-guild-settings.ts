@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { toApiError, toError } from "@/lib/api-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
@@ -16,38 +16,32 @@ export function useGuildSettings(guildId: string, enabled = true) {
 	});
 	const [saving, setSaving] = useState(false);
 
-	const save = useCallback(
-		async (patch: Partial<GuildSettings>): Promise<GuildSettings> => {
-			return await withPending(setSaving, async () => {
-				const res = await fetch(guildUrl, {
-					method: "PUT",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(patch),
-				});
-				if (!res.ok) {
-					const apiError = await toApiError(res, "설정을 저장하지 못했어요.");
-					if (apiError.status === 401) redirectToLogin();
-					throw apiError;
-				}
-				const next = (await res.json()) as GuildSettings;
-				await mutate(next, { revalidate: false });
-				return next;
+	const save = async (patch: Partial<GuildSettings>): Promise<GuildSettings> => {
+		return await withPending(setSaving, async () => {
+			const res = await fetch(guildUrl, {
+				method: "PUT",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(patch),
 			});
-		},
-		[guildUrl, mutate, redirectToLogin],
-	);
+			if (!res.ok) {
+				const apiError = await toApiError(res, "설정을 저장하지 못했어요.");
+				if (apiError.status === 401) redirectToLogin();
+				throw apiError;
+			}
+			const next = (await res.json()) as GuildSettings;
+			await mutate(next, { revalidate: false });
+			return next;
+		});
+	};
 
-	const reload = useCallback(() => {
+	const reload = () => {
 		// bound mutate()로 dedupingInterval 내 재시도 묵살 방지
 		void mutate();
-	}, [mutate]);
+	};
 
-	const syncCache = useCallback(
-		(fields: Partial<GuildSettings>) => {
-			void mutate((prev) => (prev ? { ...prev, ...fields } : prev), { revalidate: false });
-		},
-		[mutate],
-	);
+	const syncCache = (fields: Partial<GuildSettings>) => {
+		void mutate((prev) => (prev ? { ...prev, ...fields } : prev), { revalidate: false });
+	};
 
 	return {
 		settings: data ?? null,
@@ -82,7 +76,7 @@ export function useSettingsForm<T extends Partial<GuildSettings>>(
 		}
 	}, [settings, mapSettings]);
 
-	const patch = useCallback((next: Partial<T>) => {
+	const patch = (next: Partial<T>) => {
 		if (!formRef.current || !baselineRef.current || pendingRef.current) return;
 		const updated = { ...formRef.current, ...next };
 		const baseline = baselineRef.current;
@@ -96,9 +90,9 @@ export function useSettingsForm<T extends Partial<GuildSettings>>(
 		formRef.current = updated;
 		setDirty(dirtyRef.current);
 		setForm(updated);
-	}, []);
+	};
 
-	const submit = useCallback((): Promise<GuildSettings | null> => {
+	const submit = (): Promise<GuildSettings | null> => {
 		if (pendingRef.current) return pendingRef.current;
 		if (!formRef.current) return Promise.resolve(null);
 		const request = save(formRef.current).then((next) => {
@@ -114,28 +108,25 @@ export function useSettingsForm<T extends Partial<GuildSettings>>(
 		});
 		pendingRef.current = request;
 		return request;
-	}, [save, mapSettings]);
+	};
 
-	const commitExternal = useCallback(
-		(fields: Partial<T>) => {
-			if (!formRef.current || !baselineRef.current) return;
-			const nextBaseline = { ...baselineRef.current, ...fields };
-			const updated = { ...formRef.current, ...fields };
-			baselineRef.current = nextBaseline;
-			formRef.current = updated;
-			dirtyRef.current = (Object.keys(updated) as (keyof T)[]).some((key) => {
-				const value = updated[key];
-				const saved = nextBaseline[key];
-				return Array.isArray(value) && Array.isArray(saved)
-					? value.length !== saved.length || value.some((item, index) => item !== saved[index])
-					: value !== saved;
-			});
-			setDirty(dirtyRef.current);
-			setForm(updated);
-			syncCache(fields);
-		},
-		[syncCache],
-	);
+	const commitExternal = (fields: Partial<T>) => {
+		if (!formRef.current || !baselineRef.current) return;
+		const nextBaseline = { ...baselineRef.current, ...fields };
+		const updated = { ...formRef.current, ...fields };
+		baselineRef.current = nextBaseline;
+		formRef.current = updated;
+		dirtyRef.current = (Object.keys(updated) as (keyof T)[]).some((key) => {
+			const value = updated[key];
+			const saved = nextBaseline[key];
+			return Array.isArray(value) && Array.isArray(saved)
+				? value.length !== saved.length || value.some((item, index) => item !== saved[index])
+				: value !== saved;
+		});
+		setDirty(dirtyRef.current);
+		setForm(updated);
+		syncCache(fields);
+	};
 
 	return {
 		form,

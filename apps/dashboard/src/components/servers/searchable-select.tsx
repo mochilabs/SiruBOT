@@ -119,13 +119,9 @@ export function SearchableSelect(props: SearchableSelectProps) {
 		);
 	}, [selectedValues, options, isMultiple]);
 
-	const selectedOptions = useMemo(
-		() =>
-			selectedValues
-				.map((value) => options.find((item) => item.value === value))
-				.filter((item): item is SearchableOption => item !== undefined),
-		[selectedValues, options],
-	);
+	const selectedOptions = selectedValues
+		.map((value) => options.find((item) => item.value === value))
+		.filter((item): item is SearchableOption => item !== undefined);
 
 	const removeSelectedValue = (valueToRemove: string) => {
 		if (disabled) return;

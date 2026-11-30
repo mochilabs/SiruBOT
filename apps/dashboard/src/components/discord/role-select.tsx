@@ -52,10 +52,7 @@ export function RoleSelect(props: RoleSelectProps) {
 		return props.multiple ? (props.value ?? []) : props.value ? [props.value] : [];
 	}, [keepMissing, props.multiple, props.value]);
 
-	const options = useMemo(
-		() => buildRoleOptions(roles, noneLabel ? { noneLabel, selectedIds } : { selectedIds }),
-		[roles, noneLabel, selectedIds],
-	);
+	const options = buildRoleOptions(roles, noneLabel ? { noneLabel, selectedIds } : { selectedIds });
 
 	if (props.multiple) {
 		return (

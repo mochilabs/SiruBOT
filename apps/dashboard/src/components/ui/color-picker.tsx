@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent,useCallback, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
 
 import { Input } from "@/components/ui/input";
@@ -30,15 +30,12 @@ export function ColorPicker({ value, onChange, onCommit, label, presets = COLOR_
 		setHsv((prev) => (hsvToHex(prev.h, prev.s, prev.v) === normalized ? prev : hexToHsv(normalized)));
 	}, [normalized]);
 
-	const emit = useCallback(
-		(next: Hsv, commit: boolean) => {
-			setHsv(next);
-			const hex = hsvToHex(next.h, next.s, next.v);
-			onChange(hex);
-			if (commit) onCommit?.(hex);
-		},
-		[onChange, onCommit]
-	);
+	const emit = (next: Hsv, commit: boolean) => {
+		setHsv(next);
+		const hex = hsvToHex(next.h, next.s, next.v);
+		onChange(hex);
+		if (commit) onCommit?.(hex);
+	};
 
 	const pickFromSv = (clientX: number, clientY: number, commit: boolean) => {
 		const rect = svRef.current?.getBoundingClientRect();

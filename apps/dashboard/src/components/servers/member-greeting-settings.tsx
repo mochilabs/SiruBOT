@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+
 import {
   DEFAULT_GREETINGS,
   type GreetingConfig,
@@ -69,25 +69,22 @@ function MemberGreetingPanel({
     reload: reloadChannels,
   } = useGuildChannels(guildId);
 
-  const savedOr = useCallback(
-    (kind: GreetingKind): GreetingConfig =>
-      pair?.[kind] ?? DEFAULT_GREETINGS[kind],
-    [pair],
-  );
+  const savedOr = (kind: GreetingKind): GreetingConfig =>
+    pair?.[kind] ?? DEFAULT_GREETINGS[kind];
   const dirtyWelcome =
     JSON.stringify(drafts.welcome) !== JSON.stringify(savedOr("welcome"));
   const dirtyGoodbye =
     JSON.stringify(drafts.goodbye) !== JSON.stringify(savedOr("goodbye"));
   const anyDirty = dirtyWelcome || dirtyGoodbye;
 
-  const handleSave = useCallback(async () => {
+  const handleSave = async () => {
     try {
       await save();
       notifySaved("인사 설정을 저장했어요.", "멤버 입장·퇴장 때 새 설정이 적용돼요.");
     } catch (err) {
       notifyApiError(err, "인사 설정을 저장하지 못했어요.");
     }
-  }, [save]);
+  };
 
   if (error) return <PanelError error={error} onRetry={reload} />;
   if (isLoading || !pair || !drafts.welcome || !drafts.goodbye) {

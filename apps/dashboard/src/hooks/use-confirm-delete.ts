@@ -21,25 +21,22 @@ export function useConfirmDelete(): {
 
 	useEffect(() => clearTimer, [clearTimer]);
 
-	const request = useCallback(
-		(id: string): boolean => {
-			if (armedId !== id) {
-				clearTimer();
-				setArmedId(id);
-				timerRef.current = window.setTimeout(() => setArmedId(null), CONFIRM_TIMEOUT_MS);
-				return false;
-			}
+	const request = (id: string): boolean => {
+		if (armedId !== id) {
 			clearTimer();
-			setArmedId(null);
-			return true;
-		},
-		[armedId, clearTimer],
-	);
-
-	const reset = useCallback(() => {
+			setArmedId(id);
+			timerRef.current = window.setTimeout(() => setArmedId(null), CONFIRM_TIMEOUT_MS);
+			return false;
+		}
 		clearTimer();
 		setArmedId(null);
-	}, [clearTimer]);
+		return true;
+	};
+
+	const reset = () => {
+		clearTimer();
+		setArmedId(null);
+	};
 
 	return { armedId, request, reset };
 }

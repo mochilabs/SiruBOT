@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { GreetingImage } from "@sirubot/utils/memberGreeting";
 
 const HISTORY_LIMIT = 50;
@@ -30,7 +30,7 @@ export function useGreetingHistory({
   const checkpointRef = useRef<GreetingImage>(getSnapshot());
   const [flags, setFlags] = useState({ canUndo: false, canRedo: false });
 
-  const commit = useCallback(() => {
+  const commit = () => {
     const current = getSnapshotRef.current();
     if (current === checkpointRef.current) return;
     if (JSON.stringify(current) === JSON.stringify(checkpointRef.current)) return;
@@ -38,9 +38,9 @@ export function useGreetingHistory({
     futureRef.current = [];
     checkpointRef.current = current;
     setFlags({ canUndo: true, canRedo: false });
-  }, []);
+  };
 
-  const undo = useCallback(() => {
+  const undo = () => {
     commit();
     const past = pastRef.current;
     if (past.length === 0) return;
@@ -50,9 +50,9 @@ export function useGreetingHistory({
     checkpointRef.current = previous;
     applySnapshotRef.current(previous);
     setFlags({ canUndo: pastRef.current.length > 0, canRedo: true });
-  }, [commit]);
+  };
 
-  const redo = useCallback(() => {
+  const redo = () => {
     commit();
     const future = futureRef.current;
     if (future.length === 0) return;
@@ -62,7 +62,7 @@ export function useGreetingHistory({
     checkpointRef.current = next;
     applySnapshotRef.current(next);
     setFlags({ canUndo: true, canRedo: futureRef.current.length > 0 });
-  }, [commit]);
+  };
 
   return { canUndo: flags.canUndo, canRedo: flags.canRedo, commit, undo, redo };
 }

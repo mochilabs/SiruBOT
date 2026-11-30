@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Heart, Music, Plus, Search } from "lucide-react";
 
 import { EmptyState } from "@/components/primitives/empty-state";
@@ -34,7 +34,7 @@ export function PlaylistSidebar({
 	}, [playlists, effectiveQuery]);
 
 	const activeIndex = filteredPlaylists.findIndex((p) => p.id === activePlaylistId);
-	const getItemEl = useCallback((index: number) => itemRefs.current[index], []);
+	const getItemEl = (index: number) => itemRefs.current[index];
 	const indicator = useSidebarIndicator(filteredPlaylists, activeIndex, getItemEl);
 
 	return (
