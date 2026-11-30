@@ -164,6 +164,27 @@ describe("FilterPanel", () => {
     expect(sliders[9].getAttribute("aria-valuetext")).toBe("+6.0 dB");
   });
 
+  it("sends only the last toggle state when toggles change in quick succession", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await renderPanel(
+      makeState({ toggles: [], eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eqPreset: null }),
+    );
+
+    for (const label of ["나이트코어", "베이퍼웨이브", "나이트코어"]) {
+      await act(async () => {
+        findButton(label)!.click();
+      });
+    }
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    const toggleCalls = fetchMock.mock.calls.filter(([, init]) => String(init?.body).includes("filter-toggles"));
+    expect(toggleCalls).toHaveLength(1);
+    expect(JSON.parse(String(toggleCalls[0][1].body))).toEqual({ action: "filter-toggles", toggles: ["nightcore"] });
+  });
+
   it("sends normalized toggles and reset commands", async () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ ok: true }));
     vi.stubGlobal("fetch", fetchMock);
@@ -183,6 +204,7 @@ describe("FilterPanel", () => {
 
     await act(async () => {
       vaporwaveBtn.click();
+      await new Promise((resolve) => setTimeout(resolve, 400));
     });
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/servers/guild-1/player/command",

@@ -40,6 +40,7 @@ import { useVoiceContext } from "./voice-context";
 
 // Several band edits (or a held arrow key) collapse into one request; the command route is rate-limited.
 const EQ_SEND_DEBOUNCE_MS = 600;
+const TOGGLE_SEND_DEBOUNCE_MS = 300;
 const EQ_SETTLE_TIMEOUT_MS = 3000;
 const OPEN_STORAGE_KEY = "sirubot:player:filter-panel-open";
 
@@ -224,13 +225,14 @@ export function FilterPanel({
     return () => clearTimeout(timer);
   }, [toggleGuess]);
 
-  const handleToggle = (toggleName: FilterToggle) => {
-    if (controlsDisabled) return;
-    const current = displayedTogglesRef.current;
-    const nextToggles = current.includes(toggleName)
-      ? current.filter((t) => t !== toggleName)
-      : normalizeToggles([...current, toggleName]);
-    setToggleGuess(nextToggles);
+  const toggleSendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingTogglesRef = useRef<FilterToggle[] | null>(null);
+
+  const flushToggles = useCallback(() => {
+    toggleSendTimerRef.current = null;
+    const nextToggles = pendingTogglesRef.current;
+    pendingTogglesRef.current = null;
+    if (!nextToggles) return;
     const task = async () => {
       const result = await sendPlayerCommand(guildId, "filter-toggles", { toggles: nextToggles });
       if (!result.ok) {
@@ -240,9 +242,36 @@ export function FilterPanel({
       }
     };
     toggleChainRef.current = toggleChainRef.current.then(task, task);
+  }, [guildId, refreshVoiceContext, toast]);
+
+  useEffect(() => {
+    return () => {
+      if (toggleSendTimerRef.current) {
+        clearTimeout(toggleSendTimerRef.current);
+        flushToggles();
+      }
+    };
+  }, [flushToggles]);
+
+  const handleToggle = (toggleName: FilterToggle) => {
+    if (controlsDisabled) return;
+    const current = displayedTogglesRef.current;
+    const nextToggles = current.includes(toggleName)
+      ? current.filter((t) => t !== toggleName)
+      : normalizeToggles([...current, toggleName]);
+    setToggleGuess(nextToggles);
+    pendingTogglesRef.current = nextToggles;
+    if (toggleSendTimerRef.current) clearTimeout(toggleSendTimerRef.current);
+    toggleSendTimerRef.current = setTimeout(flushToggles, TOGGLE_SEND_DEBOUNCE_MS);
   };
 
   const discardDraftEq = () => {
+    if (toggleSendTimerRef.current) {
+      clearTimeout(toggleSendTimerRef.current);
+      toggleSendTimerRef.current = null;
+    }
+    pendingTogglesRef.current = null;
+    setToggleGuess(null);
     if (eqDebounceTimerRef.current) {
       clearTimeout(eqDebounceTimerRef.current);
       eqDebounceTimerRef.current = null;
