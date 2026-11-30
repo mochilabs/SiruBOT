@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import { GlobalCommandPalette } from "@/components/overlay/global-command-palette";
+import { MiniPlayer } from "@/components/player/mini-player";
 import { Providers } from "@/components/Providers";
 import { ScrollToTop } from "@/components/scroll-to-top";
 import { OG_IMAGES, SITE_DESCRIPTION, SITE_TITLE, socialMetadata } from "@/lib/site-metadata";
@@ -72,6 +73,7 @@ export default function RootLayout({
 						<Footer />
 						<ScrollToTop />
 						<GlobalCommandPalette />
+						<MiniPlayer />
 					</div>
 				</Providers>
 			</body>

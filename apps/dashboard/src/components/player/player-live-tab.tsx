@@ -1,21 +1,21 @@
 "use client";
 
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect } from "react";
 import Link from "next/link";
 import { Radio } from "lucide-react";
 
-import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { PanelError, PanelHeader } from "@/components/servers/settings-shared";
 import { Card } from "@/components/ui/card";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { toError } from "@/lib/api-error";
-import { createApiFetcher, useGuildResource } from "@/lib/swr";
+import { useMiniPlayerStore } from "@/store/use-mini-player-store";
 
 import { FilterPanel } from "./filter-panel";
 import { QueueList } from "./live-queue-list";
 import { LyricsPanel } from "./lyrics-panel";
 import { NowPlaying } from "./now-playing-card";
+import { useLivePlayer } from "./use-live-player";
 
 function LivePanel({ children, compact = false, leading }: { children: ReactNode; compact?: boolean; leading?: ReactNode }) {
   return (
@@ -64,16 +64,6 @@ function LiveEmpty({ detail, compact, leading }: { detail?: string; compact: boo
   );
 }
 
-interface LivePayload {
-  player: LivePlayerState | null;
-  hub: { guilds: number; subscribed: boolean; staleMs: number };
-}
-
-const liveFetcher = createApiFetcher<LivePayload>("라이브 상태를 불러오지 못했어요.");
-
-/** 폴백 폴링 주기 — 2000ms면 READ_RATE(분당 30회) 경계에 딱 붙어 윈도우 지터로 429가 튀니 분당 24회로 낮춰요. */
-const FALLBACK_POLL_INTERVAL_MS = 2500;
-
 export default function PlayerLiveTab({
   guildId,
   compact = false,
@@ -87,80 +77,12 @@ export default function PlayerLiveTab({
 }
 
 function LivePlayerSession({ guildId, compact, leading }: { guildId: string; compact: boolean; leading?: ReactNode }) {
-  const [mode, setMode] = useState<"stream" | "polling">("stream");
-  const [liveData, setLiveData] = useState<LivePayload | null>(null);
-  const [connected, setConnected] = useState(false);
-  const [connectGraceOver, setConnectGraceOver] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setConnectGraceOver(true), 4000);
-    return () => clearTimeout(timer);
-  }, []);
-  const [receivedAt, setReceivedAt] = useState(() => Date.now());
+  const { data, player, receivedAt, mode, connected, unavailable, showStaleNotice, streamHasData, error, isLoading, mutate } =
+    useLivePlayer(guildId);
+  const setMiniGuild = useMiniPlayerStore((state) => state.setGuildId);
+  useEffect(() => setMiniGuild(guildId), [guildId, setMiniGuild]);
 
-  // 폴링 폴백 + 초기 데이터 — 항상 구독해 키/훅 순서를 유지해요 (stream 모드에선 0초 폴링).
-  const {
-    data: swrData,
-    error,
-    isLoading,
-    mutate,
-  } = useGuildResource<LivePayload>(guildId, "/live", {
-    fetcher: liveFetcher,
-    refreshInterval: mode === "polling" ? FALLBACK_POLL_INTERVAL_MS : 0,
-  });
-
-  useEffect(() => {
-    if (swrData) setReceivedAt(Date.now());
-  }, [swrData]);
-
-  useEffect(() => {
-    if (mode !== "stream" || !guildId) return;
-
-    const source = new EventSource(`/api/servers/${guildId}/live/stream`);
-    let gotData = false;
-    let closed = false;
-
-    source.addEventListener("state", (e) => {
-      if (closed) return;
-      try {
-        const payload = JSON.parse((e as MessageEvent).data) as LivePayload;
-        gotData = true;
-        setReceivedAt(Date.now());
-        setLiveData(payload);
-        setConnected(true);
-      } catch {
-      }
-    });
-    source.onerror = () => {
-      if (closed) return;
-      const closedState = typeof EventSource.CLOSED === "number" ? EventSource.CLOSED : 2;
-      if (!gotData || source.readyState === closedState) {
-        setMode("polling");
-      } else {
-        setConnected(false);
-      }
-    };
-
-    return () => { closed = true; source.close(); };
-  }, [mode, guildId]);
-
-  const data = mode === "stream" ? liveData ?? swrData : swrData;
-
-  // data-api judges staleness only when it sends a frame, so a frame that stops being refreshed must age out here.
-  const framePlayer = data?.player ?? null;
-  const staleMs = data?.hub.staleMs;
-  const [agedOutAt, setAgedOutAt] = useState<number | null>(null);
-  useEffect(() => {
-    if (!framePlayer || framePlayer.stale || staleMs === undefined) return;
-    const frameAgeMs = (framePlayer.ageMs ?? 0) + Math.max(0, Date.now() - receivedAt);
-    const timer = setTimeout(() => setAgedOutAt(receivedAt), Math.max(0, staleMs - frameAgeMs) + 1);
-    return () => clearTimeout(timer);
-  }, [framePlayer, staleMs, receivedAt]);
-  const player = useMemo(
-    () => (framePlayer && agedOutAt === receivedAt && !framePlayer.stale ? { ...framePlayer, stale: true } : framePlayer),
-    [framePlayer, agedOutAt, receivedAt],
-  );
-
-  if (error && (mode === "polling" || !liveData)) {
+  if (error && (mode === "polling" || !streamHasData)) {
     const apiError = toError(error, "라이브 상태를 불러오지 못했어요.");
     return <LivePanel compact={compact} leading={leading}><PanelError error={apiError} onRetry={() => { void mutate(); }} /></LivePanel>;
   }
@@ -182,7 +104,7 @@ function LivePlayerSession({ guildId, compact, leading }: { guildId: string; com
 
   return (
     <LivePanel compact={compact}>
-      {(player.stale || (mode === "stream" && !connected && (connectGraceOver || liveData !== null))) && (
+      {showStaleNotice && (
         <p role="status" className="rounded-control bg-warning/5 px-3 py-2 text-xs font-medium text-warning">
           마지막으로 확인한 재생 정보예요. 연결을 확인하는 동안 재생 제어는 사용할 수 없어요.
         </p>
@@ -199,18 +121,18 @@ function LivePlayerSession({ guildId, compact, leading }: { guildId: string; com
       <FilterPanel
         state={player}
         guildId={guildId}
-        unavailable={player.stale || (mode === "stream" && !connected)}
+        unavailable={unavailable}
       />
       <LyricsPanel
         state={player}
         receivedAt={receivedAt}
         guildId={guildId}
-        unavailable={player.stale || (mode === "stream" && !connected)}
+        unavailable={unavailable}
       />
       <QueueList
         state={player}
         guildId={guildId}
-        unavailable={player.stale || (mode === "stream" && !connected)}
+        unavailable={unavailable}
       />
       {!compact && (
         <p className="text-xs text-muted-foreground">
