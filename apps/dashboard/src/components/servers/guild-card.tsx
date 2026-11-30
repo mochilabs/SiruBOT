@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ExternalLink, Play, Settings2, ShieldCheck, UserPlus } from "lucide-react";
 
+import { NavPendingReporter } from "@/components/navbar/nav-pending";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Card } from "@/components/ui/card";
@@ -56,6 +57,7 @@ export function GuildCard({ guild, inviteUrl }: GuildCardProps) {
 					>
 						<Settings2 size={18} />
 						<span className="hidden text-sm font-bold md:inline">관리하기</span>
+						<NavPendingReporter href={`/servers/${guild.id}`} />
 					</Link>
 					<Link
 						href={`/player/${guild.id}`}
@@ -67,6 +69,7 @@ export function GuildCard({ guild, inviteUrl }: GuildCardProps) {
 					>
 						<Play size={18} />
 						<span className="hidden text-sm font-bold md:inline">컨트롤러</span>
+						<NavPendingReporter href={`/player/${guild.id}`} />
 					</Link>
 					</div>
 				) : (
@@ -81,6 +84,7 @@ export function GuildCard({ guild, inviteUrl }: GuildCardProps) {
 					>
 						<Play size={18} />
 						<span className="hidden md:inline">음악 컨트롤러</span>
+						<NavPendingReporter href={`/player/${guild.id}`} />
 					</Link>
 				)
 			) : inviteUrl ? (

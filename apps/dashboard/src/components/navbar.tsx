@@ -17,6 +17,7 @@ import { useUIStore } from "@/store/use-ui-store";
 
 import { getNavHref, navLinks } from "./navbar/links";
 import { MobileTabBar } from "./navbar/mobile-tab-bar";
+import { handleNavPillClick, NavPendingReporter, useNavActivePath } from "./navbar/nav-pending";
 
 export function Navbar() {
   const { data: session, status } = useSession();
@@ -84,9 +85,10 @@ export function Navbar() {
   const navRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
 
+  const activePath = useNavActivePath();
   const isActiveLink = useCallback(
-    (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`)),
-    [pathname],
+    (href: string) => activePath === href || (href !== "/" && activePath.startsWith(`${href}/`)),
+    [activePath],
   );
 
   const updateIndicator = useCallback(() => {
@@ -157,6 +159,7 @@ export function Navbar() {
                   key={link.label}
                   ref={(el) => { navRefs.current[i] = el; }}
                   href={getNavHref(link, status)}
+                  onClick={(event) => handleNavPillClick(link.href, event)}
                   aria-current={active ? "page" : undefined}
                   className={`relative px-3.5 py-2 rounded-menu text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active
                       ? "text-primary-text"
@@ -164,6 +167,7 @@ export function Navbar() {
                     }`}
                 >
                   <span className="relative z-10">{link.label}</span>
+                  {getNavHref(link, status) === link.href && <NavPendingReporter href={link.href} />}
                 </Link>
                 );
               })}

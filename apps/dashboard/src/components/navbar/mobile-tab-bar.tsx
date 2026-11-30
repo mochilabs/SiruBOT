@@ -2,7 +2,6 @@
 
 import type { ComponentType } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { LazyMotion, m, useReducedMotion } from "framer-motion";
 
 import {
@@ -17,6 +16,7 @@ import { SPRING_SNAPPY } from "@/components/motion/tokens";
 import { cn } from "@/lib/utils";
 
 import { getNavHref, navLinks } from "./links";
+import { handleNavPillClick, NavPendingReporter, useNavActivePath } from "./nav-pending";
 
 const tabIcons: Record<string, ComponentType<TabIconProps>> = {
 	"/shards": ActivityPulseIcon,
@@ -29,8 +29,8 @@ const tabIcons: Record<string, ComponentType<TabIconProps>> = {
 const loadLayoutFeatures = () => import("framer-motion").then((mod) => mod.domMax);
 
 export function MobileTabBar({ status }: { status: "authenticated" | "unauthenticated" | "loading" }) {
-	const pathname = usePathname();
 	const reduce = useReducedMotion();
+	const currentPath = useNavActivePath();
 
 	return (
 		<LazyMotion features={loadLayoutFeatures}>
@@ -40,12 +40,14 @@ export function MobileTabBar({ status }: { status: "authenticated" | "unauthenti
 			>
 				<ul className="mx-auto flex h-[var(--tabbar-h)] max-w-md items-stretch">
 					{navLinks.map((link) => {
-						const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+						const active = currentPath === link.href || currentPath.startsWith(`${link.href}/`);
 						const Icon = tabIcons[link.href] ?? GridTilesIcon;
+						const href = getNavHref(link, status);
 						return (
 							<li key={link.label} className="min-w-0 flex-1">
 								<Link
-									href={getNavHref(link, status)}
+									href={href}
+									onClick={(event) => handleNavPillClick(link.href, event)}
 									aria-current={active ? "page" : undefined}
 									className={cn(
 										"group flex h-full min-h-11 touch-manipulation flex-col items-center justify-center gap-1 px-1 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
@@ -66,6 +68,7 @@ export function MobileTabBar({ status }: { status: "authenticated" | "unauthenti
 										<Icon active={active} size={20} className="relative" />
 									</span>
 									<span className="max-w-full truncate">{link.label}</span>
+									{href === link.href && <NavPendingReporter href={link.href} />}
 								</Link>
 							</li>
 						);
