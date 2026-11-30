@@ -5,6 +5,7 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 import { XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { useKeyboardInset } from "@/hooks/use-keyboard-inset"
 import { cn } from "@/lib/utils"
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
@@ -44,6 +45,11 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  const keyboard = useKeyboardInset()
+  const keyboardStyle =
+    side === "bottom" && keyboard
+      ? { bottom: keyboard.bottom, maxHeight: keyboard.maxHeight }
+      : undefined
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -55,6 +61,7 @@ function SheetContent({
           className
         )}
         {...props}
+        style={keyboardStyle ? { ...keyboardStyle, ...(props.style as React.CSSProperties | undefined) } : props.style}
       >
         {children}
         {showCloseButton && (

@@ -1,18 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { isYoutubeUrl } from "@/lib/youtube-url";
 import type { SearchedTrack } from "@/types/playlist";
@@ -41,58 +35,31 @@ export function AddTrackModal({
 	onAddTrack,
 }: AddTrackModalProps) {
 	const isUrl = isYoutubeUrl(trackInput);
-	const [keyboardLayout, setKeyboardLayout] = useState<{ top: number; height: number } | null>(null);
-	const initialViewportHeight = useRef<number | null>(null);
 	const [addingId, setAddingId] = useState<string | null>(null);
 	useEffect(() => {
 		if (!loading) setAddingId(null);
 	}, [loading]);
 
-	useEffect(() => {
-		if (!open) {
-			initialViewportHeight.current = null;
-			setKeyboardLayout(null);
-			return;
-		}
-
-		const visualViewport = window.visualViewport;
-		if (!visualViewport) return;
-		initialViewportHeight.current = visualViewport.height;
-
-		const updateViewport = () => {
-			const initialHeight = initialViewportHeight.current ?? visualViewport.height;
-			const keyboardOpen = initialHeight - visualViewport.height > 100;
-			if (!keyboardOpen) {
-				setKeyboardLayout(null);
-				return;
-			}
-
-			const nextLayout = {
-				top: Math.max(0, Math.round(visualViewport.offsetTop + 8)),
-				height: Math.max(220, Math.round(visualViewport.height - 16)),
-			};
-			setKeyboardLayout((current) => current?.top === nextLayout.top && current.height === nextLayout.height ? current : nextLayout);
-		};
-
-		updateViewport();
-		visualViewport?.addEventListener("resize", updateViewport);
-		visualViewport?.addEventListener("scroll", updateViewport);
-		return () => {
-			visualViewport?.removeEventListener("resize", updateViewport);
-			visualViewport?.removeEventListener("scroll", updateViewport);
-		};
-	}, [open]);
-
 	return (
-		<Dialog open={open} onOpenChange={(isOpen: boolean) => { if (!isOpen) onClose(); }}>
-			<DialogContent
-				className={`grid max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-md ${keyboardLayout ? "-translate-y-0 gap-2.5 p-4" : ""}`}
-				style={keyboardLayout ? { top: `${keyboardLayout.top}px`, height: `${keyboardLayout.height}px`, maxHeight: `${keyboardLayout.height}px` } : undefined}
-			>
-				<DialogHeader className="min-w-0 pr-8">
-					<DialogTitle className="truncate">플레이리스트에 곡 추가</DialogTitle>
-				</DialogHeader>
-				<div className={`flex min-h-0 min-w-0 flex-col gap-3 ${keyboardLayout ? "py-0.5" : "h-[360px] py-1"}`}>
+		<ResponsiveModal
+			open={open}
+			onOpenChange={(isOpen: boolean) => { if (!isOpen) onClose(); }}
+			title="플레이리스트에 곡 추가"
+			dialogClassName="overflow-hidden sm:max-w-md"
+			footer={
+				<>
+					<Button variant="secondary" size="sm" className="w-full sm:w-auto" onClick={onClose}>
+						취소
+					</Button>
+					{isUrl && (
+						<Button variant="primary" size="sm" loading={loading} onClick={() => onAddTrack()}>
+							추가하기
+						</Button>
+					)}
+				</>
+			}
+		>
+				<div className="flex h-[min(360px,50dvh)] min-h-0 min-w-0 flex-col gap-3 py-1">
 					<div className="min-w-0 px-0.5 pt-0.5">
 						<InputGroup>
 							<InputGroupAddon>
@@ -196,17 +163,6 @@ export function AddTrackModal({
 						)}
 					</div>
 				</div>
-				<DialogFooter className={`shrink-0 ${keyboardLayout ? "-mx-4 -mb-4 px-4 py-2.5" : ""}`}>
-					<Button variant="secondary" size="sm" className="w-full sm:w-auto" onClick={onClose}>
-						취소
-					</Button>
-					{isUrl && (
-						<Button variant="primary" size="sm" loading={loading} onClick={() => onAddTrack()}>
-							추가하기
-						</Button>
-					)}
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+		</ResponsiveModal>
 	);
 }
