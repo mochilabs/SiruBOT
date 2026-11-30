@@ -216,7 +216,8 @@ export function FilterPresetManager({
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 items-center gap-2 sm:contents">
         <Select
           value={selectedValue}
           items={selectItems}
@@ -259,8 +260,9 @@ export function FilterPresetManager({
             수정됨
           </Badge>
         )}
+        </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 max-sm:justify-end">
           <Button
             variant="ghost"
             size="sm"

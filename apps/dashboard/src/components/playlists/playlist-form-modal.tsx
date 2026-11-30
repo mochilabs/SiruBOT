@@ -2,14 +2,8 @@
 
 import { Field } from "@/components/primitives/field";
 import { Button } from "@/components/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { Textarea } from "@/components/ui/textarea";
 
 type PlaylistFormMode = "create" | "edit";
@@ -57,18 +51,30 @@ export function PlaylistFormModal({
 	const copy = MODE_COPY[mode];
 	const nameId = `${copy.idPrefix}-name`;
 	const descId = `${copy.idPrefix}-desc`;
+	const formId = `${copy.idPrefix}-form`;
 	return (
-		<Dialog open={open} onOpenChange={(isOpen: boolean) => { if (!isOpen && !loading) onClose(); }}>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle>{copy.title}</DialogTitle>
-				</DialogHeader>
-				<form
-					onSubmit={(e) => {
-						e.preventDefault();
-						if (!loading) onSubmit();
-					}}
-				>
+		<ResponsiveModal
+			open={open}
+			onOpenChange={(isOpen) => { if (!isOpen && !loading) onClose(); }}
+			title={copy.title}
+			footer={
+				<>
+					<Button variant="secondary" size="sm" disabled={loading} onClick={onClose}>
+						취소
+					</Button>
+					<Button type="submit" form={formId} variant="primary" size="sm" loading={loading}>
+						{copy.submitLabel}
+					</Button>
+				</>
+			}
+		>
+			<form
+				id={formId}
+				onSubmit={(e) => {
+					e.preventDefault();
+					if (!loading) onSubmit();
+				}}
+			>
 				<div className="space-y-4 py-2">
 					<Field htmlFor={nameId} label="플레이리스트 이름">
 						<Input
@@ -91,16 +97,7 @@ export function PlaylistFormModal({
 						/>
 					</Field>
 				</div>
-				<DialogFooter>
-					<Button variant="secondary" size="sm" disabled={loading} onClick={onClose}>
-						취소
-					</Button>
-					<Button type="submit" variant="primary" size="sm" loading={loading}>
-						{copy.submitLabel}
-					</Button>
-				</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+			</form>
+		</ResponsiveModal>
 	);
 }

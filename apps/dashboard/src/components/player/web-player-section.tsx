@@ -352,7 +352,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 						description="다른 검색어로 다시 시도해 주세요."
 					/>
 				) : (
-					<div className="max-h-[28rem] space-y-0.5 overflow-y-auto scrollbar-none">
+					<div className="space-y-0.5 sm:max-h-[28rem] sm:overflow-y-auto sm:scrollbar-none">
 						{results.map((track, index) => (
 						<SearchResultRow
 							key={`${track.uri}-${index}`}
@@ -389,11 +389,11 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 		<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
 			<PlayerLiveTab guildId={guildId} compact leading={addSheetTrigger} />
 			<Sheet open={addSheetOpen} onOpenChange={setAddSheetOpen}>
-				<SheetContent side="bottom" className="h-[85dvh] overflow-y-auto rounded-t-dialog pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-					<SheetHeader className="px-4 pt-5 pb-0">
+				<SheetContent side="bottom" className="h-[85dvh] gap-0 overflow-hidden rounded-t-dialog">
+					<SheetHeader className="shrink-0 px-4 pt-5 pb-3">
 						<SheetTitle>곡 추가</SheetTitle>
 					</SheetHeader>
-					<div className="flex flex-col gap-4 px-4">
+					<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
 						{searchBody}
 						{!trimmedQuery && <PlayerClient guildId={guildId} onPlay={handleHistoryPlay} playingUrl={playingUri} />}
 					</div>
