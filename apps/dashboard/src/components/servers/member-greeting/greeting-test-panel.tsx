@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Send } from "lucide-react";
 
+import { SendFlyIcon } from "@/components/motion/form-icons";
 import { Button } from "@/components/ui/button";
 import { notifyApiError } from "@/lib/notify";
 import { withPending } from "@/lib/with-pending";
@@ -21,6 +21,7 @@ export function GreetingTestPanel({
   onTest,
 }: GreetingTestPanelProps) {
   const [sendingTest, setSendingTest] = useState(false);
+  const [sendBurst, setSendBurst] = useState(0);
 
   const handleTest = async () => {
     await withPending(setSendingTest, async () => {
@@ -38,10 +39,13 @@ export function GreetingTestPanel({
         <Button
           variant="secondary"
           size="sm"
-          icon={<Send size={14} />}
+          icon={<SendFlyIcon burstKey={sendBurst} size={14} />}
           loading={sendingTest || pending}
           disabled={!ready}
-          onClick={() => void handleTest()}
+          onClick={() => {
+            setSendBurst((n) => n + 1);
+            void handleTest();
+          }}
         >
           테스트 전송
         </Button>

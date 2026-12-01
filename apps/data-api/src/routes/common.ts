@@ -16,10 +16,9 @@ export function sendError(reply: ReplySink, error: unknown): unknown {
 		return reply.code(error.status).send({ error: error.code, message: error.message });
 	}
 	if (error instanceof z.ZodError) {
-		return reply.code(400).send({
-			error: 'invalid_params',
-			message: error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
-		});
+		const message = error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+		logger.warn(`invalid_params: ${message}`);
+		return reply.code(400).send({ error: 'invalid_params', message });
 	}
 	const stack = error instanceof Error ? error.stack : undefined;
 	const detail = error instanceof Error ? error.message : String(error);

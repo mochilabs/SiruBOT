@@ -3,9 +3,10 @@
 import { useState } from "react";
 import type { BotAdminEmojiItem, BotAdminNodeItem, BotAdminReloadStore } from "@sirubot/utils/botAdmin";
 import { formatUptime } from "@sirubot/utils/time";
-import { PlugZap, PowerOff, RadioTower, RefreshCw, RotateCcw, Smile } from "lucide-react";
+import { PlugZap, PowerOff, RadioTower, RotateCcw, Smile } from "lucide-react";
 import useSWR from "swr";
 
+import { RefreshSpinIcon } from "@/components/motion/ui-icons";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { StatusDot } from "@/components/primitives/status-dot";
@@ -22,7 +23,7 @@ import { createApiFetcher } from "@/lib/swr";
 const botNodesFetcher = createApiFetcher<{ nodes: BotAdminNodeItem[] }>("노드 상태를 불러오지 못했어요.");
 
 export function NodesAndControlPanel() {
-	const { data, error, isLoading, mutate } = useSWR<{ nodes: BotAdminNodeItem[] }>(
+	const { data, error, isLoading, isValidating, mutate } = useSWR<{ nodes: BotAdminNodeItem[] }>(
 		"/api/admin/bot-control",
 		botNodesFetcher,
 		{ refreshInterval: 10_000 },
@@ -83,7 +84,7 @@ export function NodesAndControlPanel() {
 					title="봇 Lavalink 노드 연결 제어"
 					description="봇 프로세스에 직접 연결된 Lavalink 노드의 세션·핑·부하를 확인하고 즉시 재연결하거나 연결을 해제해요."
 					action={
-						<Button variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={() => void mutate()}>
+						<Button variant="secondary" size="sm" icon={<RefreshSpinIcon spinning={isValidating} size={14} />} onClick={() => void mutate()}>
 							상태 새로고침
 						</Button>
 					}
@@ -224,7 +225,7 @@ export function NodesAndControlPanel() {
 									size="sm"
 									loading={busyKey === "emojis-sync"}
 									disabled={busyKey !== null}
-									icon={<RefreshCw size={14} />}
+									icon={<RefreshSpinIcon spinning={busyKey === "emojis-sync"} size={14} />}
 									onClick={() =>
 										void runBotAction("emojis-sync", { kind: "emojis-sync" }, "앱 이모지 동기화에 실패했어요.")
 									}

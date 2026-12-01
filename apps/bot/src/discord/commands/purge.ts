@@ -3,8 +3,10 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { emoji } from '@sirubot/utils';
-import { findMessagesToPurge, MAX_AGE_MS } from '../utils/purgeMessages.ts';
+import { findMessagesToPurge, MAX_AGE_MS, type PurgeFilter } from '../utils/purgeMessages.ts';
 import { confirmAction } from '../../lib/confirmation.ts';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
@@ -38,6 +40,44 @@ export class PurgeCommand extends Command {
 						.setNameLocalizations({ ko: '대상' })
 						.setDescription('이 사용자의 메시지만 삭제해요. (선택)')
 						.setDescriptionLocalizations({ ko: '이 사용자의 메시지만 삭제해요. (선택)' })
+				)
+				.addStringOption((option) =>
+					option
+						.setName('keyword')
+						.setNameLocalizations({ ko: '키워드' })
+						.setDescription('이 단어가 들어간 메시지만 삭제해요. 대소문자는 구분하지 않아요. (선택)')
+						.setDescriptionLocalizations({ ko: '이 단어가 들어간 메시지만 삭제해요. 대소문자는 구분하지 않아요. (선택)' })
+						.setMaxLength(100)
+				)
+				.addBooleanOption((option) =>
+					option
+						.setName('bot')
+						.setNameLocalizations({ ko: '봇' })
+						.setDescription('봇이 보낸 메시지만 삭제해요. (선택)')
+						.setDescriptionLocalizations({ ko: '봇이 보낸 메시지만 삭제해요. (선택)' })
+				)
+				.addBooleanOption((option) =>
+					option
+						.setName('attachment')
+						.setNameLocalizations({ ko: '첨부' })
+						.setDescription('첨부파일이 있는 메시지만 삭제해요. (선택)')
+						.setDescriptionLocalizations({ ko: '첨부파일이 있는 메시지만 삭제해요. (선택)' })
+				)
+				.addBooleanOption((option) =>
+					option
+						.setName('link')
+						.setNameLocalizations({ ko: '링크' })
+						.setDescription('링크가 있는 메시지만 삭제해요. (선택)')
+						.setDescriptionLocalizations({ ko: '링크가 있는 메시지만 삭제해요. (선택)' })
+				)
+				.addIntegerOption((option) =>
+					option
+						.setName('days')
+						.setNameLocalizations({ ko: '기간' })
+						.setDescription('최근 며칠 안의 메시지만 삭제해요. (1~14, 선택)')
+						.setDescriptionLocalizations({ ko: '최근 며칠 안의 메시지만 삭제해요. (1~14, 선택)' })
+						.setMinValue(1)
+						.setMaxValue(14)
 				);
 		});
 	}
@@ -70,6 +110,17 @@ export class PurgeCommand extends Command {
 
 		const amount = interaction.options.getInteger('amount', true);
 		const target = interaction.options.getUser('user');
+		const keyword = interaction.options.getString('keyword')?.trim() || undefined;
+		const days = interaction.options.getInteger('days');
+		const filter: PurgeFilter = {
+			userId: target?.id,
+			keyword,
+			botOnly: interaction.options.getBoolean('bot') ?? undefined,
+			hasAttachment: interaction.options.getBoolean('attachment') ?? undefined,
+			hasLink: interaction.options.getBoolean('link') ?? undefined,
+			sinceMs: days ? days * DAY_MS : undefined
+		};
+		const conditions = describeFilter(filter, target?.username);
 
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 
@@ -78,14 +129,14 @@ export class PurgeCommand extends Command {
 			const result = await findMessagesToPurge(
 				async (limit, before) => [...(await channel.messages.fetch({ limit, before })).values()],
 				amount,
-				target?.id
+				filter
 			);
 			if (result.messages.length === 0) {
 				await interaction.editReply({
 					flags: [MessageFlags.IsComponentsV2],
 					components: [
 						notice(
-							`${emoji('trash')} 삭제할 메시지가 없어요.${target ? ' 대상의 최근 메시지가 없거나,' : ''} 14일이 지난 메시지는 삭제할 수 없어요.`
+							`${emoji('trash')} 삭제할 메시지가 없어요.${conditions ? ' 조건에 맞는 메시지가 없거나,' : ''} 14일이 지난 메시지는 삭제할 수 없어요.`
 						)
 					]
 				});
@@ -96,7 +147,7 @@ export class PurgeCommand extends Command {
 				!(await confirmAction(
 					interaction,
 					'메시지를 삭제할까요?',
-					`${target ? `${target.username} 님의` : '이 채널의'} 메시지 **${result.messages.length}개**를 삭제해요. 되돌릴 수 없어요.\n최근 ${result.scanned}개를 확인했어요. 14일이 지난 메시지는 제외해요.${result.limitReached ? '\n한 번에 최근 1,000개까지만 검색해요.' : ''}`
+					`${conditions ? `조건(${conditions})에 맞는 ` : '이 채널의 '}메시지 **${result.messages.length}개**를 삭제해요. 되돌릴 수 없어요.\n최근 ${result.scanned}개를 확인했어요. 14일이 지난 메시지는 제외해요.${result.limitReached ? '\n한 번에 최근 1,000개까지만 검색해요.' : ''}`
 				))
 			)
 				return;
@@ -121,4 +172,15 @@ export class PurgeCommand extends Command {
 				.catch(() => undefined);
 		}
 	}
+}
+
+function describeFilter(filter: PurgeFilter, targetName?: string) {
+	const parts: string[] = [];
+	if (filter.userId) parts.push(targetName ? `${targetName} 님` : '대상 사용자');
+	if (filter.botOnly) parts.push('봇 메시지');
+	if (filter.keyword) parts.push(`키워드 "${filter.keyword}"`);
+	if (filter.hasAttachment) parts.push('첨부파일');
+	if (filter.hasLink) parts.push('링크');
+	if (filter.sinceMs !== undefined) parts.push(`최근 ${filter.sinceMs / DAY_MS}일`);
+	return parts.join(', ');
 }

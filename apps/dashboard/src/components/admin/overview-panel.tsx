@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, Brain, Database, ExternalLink, ListMusic, Music, RefreshCw, Server, SlidersHorizontal, Ticket, UserRound } from "lucide-react";
+import { Bell, Brain, Database, ExternalLink, ListMusic, Music, Server, SlidersHorizontal, Ticket, UserRound } from "lucide-react";
 import useSWR from "swr";
 
 import { StatCard } from "@/components/data/stat-card";
 import { DataApiSection } from "@/components/data-api-section";
+import { RefreshSpinIcon } from "@/components/motion/ui-icons";
 import { ProcessCard } from "@/components/process-card";
 import { PanelHeader, RetryLink, WarningBox } from "@/components/servers/settings-shared";
 import { ShardStats } from "@/components/shard-stats";
@@ -39,7 +40,7 @@ interface OverviewData {
 const overviewFetcher = createApiFetcher<OverviewData>("현황 데이터를 불러오지 못했어요.");
 
 export function OverviewPanel() {
-	const { data, error, isLoading, mutate } = useSWR<OverviewData>("/api/admin/overview", overviewFetcher, {
+	const { data, error, isLoading, isValidating, mutate } = useSWR<OverviewData>("/api/admin/overview", overviewFetcher, {
 		refreshInterval: 15_000,
 	});
 
@@ -77,7 +78,7 @@ export function OverviewPanel() {
 					title="데이터베이스 집계 현황"
 					description="등록된 길드·유저·트랙·명령어·티켓·소셜 알림 구독 현황이에요."
 					action={
-						<Button variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={() => void mutate()}>
+						<Button variant="secondary" size="sm" icon={<RefreshSpinIcon spinning={isValidating} size={14} />} onClick={() => void mutate()}>
 							새로고침
 						</Button>
 					}

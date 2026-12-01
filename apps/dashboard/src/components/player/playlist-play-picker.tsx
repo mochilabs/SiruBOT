@@ -5,6 +5,7 @@ import { PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS, type PlayerWebPlayOutcome } from "
 import { formatDuration } from "@sirubot/utils/time";
 import { ArrowLeft, ListMusic, Play } from "lucide-react";
 
+import { CheckBoxIcon } from "@/components/motion/check-box-icon";
 import { Button } from "@/components/ui/button";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { SkeletonLine } from "@/components/ui/skeleton";
@@ -141,7 +142,8 @@ export function PlaylistPlayPicker({ guildId, canPlay }: PlaylistPlayPickerProps
 						return (
 							<li key={track.playlistTrackId}>
 								<label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-card px-2 py-1.5 transition-colors duration-fast hover:bg-surface-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
-									<input type="checkbox" className="size-4 shrink-0 accent-primary" checked={checked} disabled={blocked} onChange={() => toggle(track)} />
+									<input type="checkbox" className="peer sr-only" checked={checked} disabled={blocked} onChange={() => toggle(track)} />
+									<CheckBoxIcon checked={checked} className="peer-focus-visible:ring-2 peer-focus-visible:ring-ring" />
 									<span className="min-w-0 flex-1">
 										<span className="block truncate text-xs font-semibold text-foreground">{track.title}</span>
 										<span className="block truncate text-2xs text-muted-foreground">{track.artist}</span>

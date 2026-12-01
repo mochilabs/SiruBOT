@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { SOCIAL_PLATFORM_LABELS } from "@sirubot/utils/social";
-import { Bell, Pause, PencilLine, Play, Plus } from "lucide-react";
+import { Bell, PencilLine, Plus } from "lucide-react";
 
+import { PlayPauseIcon } from "@/components/motion/player-icons";
 import { TrashConfirmIcon } from "@/components/motion/ui-icons";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { PanelError, PanelHeader, PanelLoading, WarningBox } from "@/components/servers/settings-shared";
@@ -194,7 +195,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 											disabled={busy}
 											onClick={() => void toggleStatus(subscription)}
 										>
-											{subscription.status === "disabled" ? <Play size={14} /> : <Pause size={14} />}
+											<PlayPauseIcon playing={subscription.status !== "disabled"} size={14} />
 										</Button>
 										<Button
 											variant="icon"

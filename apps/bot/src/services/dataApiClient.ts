@@ -62,7 +62,10 @@ async function renderImageTyped(logger: AppLogger, path: string, body: unknown, 
 			body: JSON.stringify(body),
 			signal: AbortSignal.timeout(timeoutMs)
 		});
-		if (!res.ok) throw new Error(`data-api ${res.status}`);
+		if (!res.ok) {
+			const detail = (await res.text().catch(() => '')).slice(0, 500);
+			throw new Error(`data-api ${res.status}${detail ? ` ${detail}` : ''}`);
+		}
 		const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
 		if (!type.startsWith('image/')) throw new Error(`unexpected content-type: ${type}`);
 		return { buffer: Buffer.from(await res.arrayBuffer()), contentType: type };
