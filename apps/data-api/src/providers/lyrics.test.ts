@@ -1,12 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanLyricsTerms, lyricsTrackCacheKey, fetchLyrics, fetchLyricsForTrack, LyricsNotFoundError, parseLyricsfileWords } from './lyrics.ts';
 import { fetchCaptionLyrics } from './youtubeCaptions.ts';
+import { fetchNeteaseLyrics, fetchNeteaseLyricsForTrack } from './neteaseLyrics.ts';
+import { fetchLrcmuxLyricsForTrack } from './lrcmuxLyrics.ts';
 
 vi.mock('./youtubeCaptions.ts', () => ({ fetchCaptionLyrics: vi.fn() }));
+vi.mock('./neteaseLyrics.ts', () => ({
+	fetchNeteaseLyrics: vi.fn().mockResolvedValue(null),
+	fetchNeteaseLyricsForTrack: vi.fn().mockResolvedValue(null)
+}));
+vi.mock('./lrcmuxLyrics.ts', () => ({ fetchLrcmuxLyricsForTrack: vi.fn().mockResolvedValue(null) }));
 
 afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.mocked(fetchCaptionLyrics).mockReset();
+	vi.mocked(fetchNeteaseLyrics).mockReset().mockResolvedValue(null);
+	vi.mocked(fetchNeteaseLyricsForTrack).mockReset().mockResolvedValue(null);
+	vi.mocked(fetchLrcmuxLyricsForTrack).mockReset().mockResolvedValue(null);
 });
 
 function json(body: unknown, status = 200) {
@@ -183,6 +193,46 @@ describe('fetchLyricsForTrack', () => {
 	});
 });
 
+describe('netease fallback', () => {
+	const query = { title: 'Ditto', artist: 'NewJeans', durationMs: 186_000, sourceName: 'spotify' };
+	const plain = { trackName: 'Ditto', artistName: 'NewJeans', duration: 186, instrumental: false, plainLyrics: 'p', syncedLyrics: null };
+	const netease = {
+		trackName: 'Ditto',
+		artistName: 'NewJeans',
+		plainLyrics: 'a\nb',
+		syncedLyrics: '[00:01.00]a\n[00:03.00]b',
+		matchKind: 'netease' as const
+	};
+
+	it('uses netease synced lyrics when LRCLIB is plain-only and there is no video', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json(plain)).mockResolvedValueOnce(json([])));
+		vi.mocked(fetchNeteaseLyricsForTrack).mockResolvedValue(netease);
+		await expect(fetchLyricsForTrack(query)).resolves.toMatchObject({ matchKind: 'netease', syncedLyrics: netease.syncedLyrics });
+	});
+
+	it('does not call netease when LRCLIB already has synced lyrics', async () => {
+		const synced = { ...plain, syncedLyrics: '[00:01.00] a' };
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(synced)));
+		const result = await fetchLyricsForTrack(query);
+		expect(result.matchKind).toBe('get');
+		expect(fetchNeteaseLyricsForTrack).not.toHaveBeenCalled();
+	});
+
+	it('tries lrcmux after netease has no synced lyrics', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json(plain)).mockResolvedValueOnce(json([])));
+		vi.mocked(fetchNeteaseLyricsForTrack).mockResolvedValue(null);
+		vi.mocked(fetchLrcmuxLyricsForTrack).mockResolvedValue({
+			trackName: 'Ditto',
+			artistName: 'NewJeans',
+			plainLyrics: 'a\nb',
+			syncedLyrics: '[00:01.00]a\n[00:03.00]b',
+			matchKind: 'lrcmux'
+		});
+		await expect(fetchLyricsForTrack(query)).resolves.toMatchObject({ matchKind: 'lrcmux' });
+		expect(fetchLrcmuxLyricsForTrack).toHaveBeenCalled();
+	});
+});
+
 describe('captions fallback', () => {
 	const query = { title: 'Ditto', artist: 'NewJeans', durationMs: 186_000, sourceName: 'spotify' };
 	const synced = { trackName: 'Ditto', artistName: 'NewJeans', duration: 186, instrumental: false, plainLyrics: 'p', syncedLyrics: '[00:01.00] a' };
@@ -234,5 +284,23 @@ describe('fetchLyrics (q search, existing behavior)', () => {
 			syncedLyrics: null,
 			matchKind: 'query'
 		});
+	});
+
+	it('prefers a netease synced result over an LRCLIB plain-only result', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json([{ trackName: 'A', artistName: 'B', plainLyrics: 'x', syncedLyrics: null }])));
+		vi.mocked(fetchNeteaseLyrics).mockResolvedValue({
+			trackName: 'A',
+			artistName: 'B',
+			plainLyrics: 'a\nb',
+			syncedLyrics: '[00:01.00]a\n[00:03.00]b',
+			matchKind: 'netease'
+		});
+		await expect(fetchLyrics('A (live)')).resolves.toMatchObject({ matchKind: 'netease', syncedLyrics: '[00:01.00]a\n[00:03.00]b' });
+	});
+
+	it('returns the LRCLIB result unchanged when it already has synced lyrics', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json([{ trackName: 'A', artistName: 'B', syncedLyrics: '[00:01.00]x' }])));
+		await expect(fetchLyrics('A (live)')).resolves.toMatchObject({ matchKind: 'query' });
+		expect(fetchNeteaseLyrics).not.toHaveBeenCalled();
 	});
 });
