@@ -155,7 +155,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 			</header>
 
 			{error ? <p className="text-xs text-destructive">{error}</p> : null}
-			{loading && !tickets ? <p className="text-xs text-muted-foreground">불러오는 중…</p> : null}
+			{loading && !tickets ? <p className="text-xs text-muted-foreground">불러오는 중...</p> : null}
 			{!loading && tickets?.length === 0 ? <p className="text-xs text-muted-foreground">티켓이 없어요.</p> : null}
 
 			{tickets && tickets.length > 0 ? (
@@ -197,7 +197,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 				</ul>
 			) : null}
 
-			{transcriptLoading ? <p className="text-xs text-muted-foreground">대화 기록을 불러오는 중…</p> : null}
+			{transcriptLoading ? <p className="text-xs text-muted-foreground">대화 기록을 불러오는 중...</p> : null}
 			{transcriptError ? <p className="text-xs text-destructive">{transcriptError}</p> : null}
 			{transcript ? (
 				<div className="space-y-2 border-t border-border-subtle pt-5">

@@ -24,7 +24,7 @@ export class InfoCommand extends Command {
 				.setName('info')
 				.setNameLocalizations({ ko: '정보' })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '봇·서버·유저 정보를 보여줘요.' });
+				.setDescriptionLocalizations({ ko: '봇, 서버, 유저 정보를 보여줘요.' });
 
 			for (const subcommand of SUBCOMMANDS) {
 				builder.addSubcommand((sub) => subcommand.build(sub));
@@ -36,7 +36,7 @@ export class InfoCommand extends Command {
 		if (!interaction.inCachedGuild()) {
 			throw new UserError({
 				identifier: 'info_not_in_guild',
-				message: `${emoji('error')} 길드 안에서만 사용할 수 있어요.`,
+				message: `${emoji('error')} 서버 안에서만 사용할 수 있어요.`,
 				context: { ephemeral: true }
 			});
 		}

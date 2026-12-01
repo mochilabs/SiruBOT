@@ -32,7 +32,7 @@ describe('social proxy routes', () => {
 		const response = await fastify.inject({ method: 'GET', url: '/v1/guilds/bad!id/social/subscriptions' });
 
 		expect(response.statusCode).toBe(400);
-		expect(response.json()).toEqual({ error: 'invalid_params', message: '길드 ID 형식이 올바르지 않아요.' });
+		expect(response.json()).toEqual({ error: 'invalid_params', message: '서버 ID 형식이 올바르지 않아요.' });
 		await fastify.close();
 	});
 

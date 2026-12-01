@@ -35,7 +35,7 @@ interface LayerPanelProps {
 
 export function LayerPanel({ layers, selectedIds, saving, onSelect, onToggleHidden, onRemove, onDuplicate, onMove }: LayerPanelProps) {
 	if (layers.length === 0) {
-		return <p className="text-sm text-muted-foreground">레이어가 없어요. 요소 추가에서 텍스트·아바타·이미지·도형을 추가해 보세요.</p>;
+		return <p className="text-sm text-muted-foreground">아직 레이어가 없어요. 요소 추가에서 텍스트, 아바타, 이미지, 도형을 넣을 수 있어요.</p>;
 	}
 	const display = [...layers].map((layer, index) => ({ layer, arrayIndex: index })).reverse();
 

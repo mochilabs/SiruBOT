@@ -191,7 +191,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
                   multiple
                   channels={channels}
                   types={CHANNEL_TYPE_GROUP.chat}
-                  searchPlaceholder="채널 검색…"
+                  searchPlaceholder="채널 검색..."
                   placeholder="채널을 선택해 주세요"
                   value={current.ignoredChannelIds}
                   onChange={(ids) => patch({ ignoredChannelIds: ids.slice(0, STARBOARD_IGNORED_CHANNELS_MAX) })}

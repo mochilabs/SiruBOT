@@ -16,10 +16,10 @@ export function InviteTicketSection() {
           </div>
           <div className="relative flex min-w-0 flex-col gap-3">
             <h2 className="break-keep text-balance text-3xl font-extrabold tracking-tighter sm:text-5xl">
-              시루를 서버에 초대해 보세요
+              내 서버에 시루 초대하기
             </h2>
             <p className="break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">
-              음악과 AI, 다양한 편의 기능을 지금 바로 시작할 수 있어요.
+              음악, AI 대화, 서버 관리 기능을 초대 후 바로 쓸 수 있어요.
             </p>
           </div>
           <div className="relative flex flex-col gap-3 sm:flex-row sm:shrink-0">

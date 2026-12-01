@@ -238,7 +238,7 @@ function PlaylistResult() {
 						<span className="shrink-0 text-2xs tabular-nums text-discord-text-muted">{formatDuration(track.duration)}</span>
 					</p>
 				))}
-				<Subtext>…외 8곡</Subtext>
+				<Subtext>외 8곡</Subtext>
 			</div>
 			<Footer left="📡 main 🔊 100%" />
 		</Container>

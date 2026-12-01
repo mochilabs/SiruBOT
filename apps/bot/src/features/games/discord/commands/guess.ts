@@ -42,7 +42,7 @@ export class GuessCommand extends Command {
 		if (!interaction.inCachedGuild()) {
 			throw new UserError({
 				identifier: 'guess_not_in_guild',
-				message: `${emoji('error')} 길드 안에서만 사용할 수 있어요.`,
+				message: `${emoji('error')} 서버 안에서만 사용할 수 있어요.`,
 				context: { ephemeral: true }
 			});
 		}
@@ -126,7 +126,7 @@ export class GuessCommand extends Command {
 						`### ${emoji('boom')} 게임 오버`,
 						`**${interaction.user.displayName}** 님의 추측: **${guess}**`,
 						`정답은 **${session.target}** 이었어요.`,
-						`기회 ${MAX_ATTEMPTS}번을 다 썼어요. 다시 도전해 보세요!`
+						`기회 ${MAX_ATTEMPTS}번을 다 썼어요. 한 판 더 도전할까요?`
 					])
 				],
 				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]

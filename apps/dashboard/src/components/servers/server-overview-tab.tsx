@@ -30,9 +30,9 @@ export function ServerOverviewTab({ guildId, onSelectTab }: ServerOverviewTabPro
 	const { settings, isLoading, error, saving, save, reload } = useGuildSettings(guildId);
 	const [pendingModule, setPendingModule] = useState<BotModuleId | null>(null);
 
-	if (isLoading || (!settings && !error)) return <PanelLoading label="서버 개요 불러오는 중…" />;
+	if (isLoading || (!settings && !error)) return <PanelLoading label="서버 개요 불러오는 중..." />;
 	if (error) return <PanelError error={error} onRetry={reload} />;
-	if (!settings) return <PanelLoading label="서버 개요 불러오는 중…" />;
+	if (!settings) return <PanelLoading label="서버 개요 불러오는 중..." />;
 
 	const disabledModules = sanitizeDisabledModules(settings.disabledModules);
 	const enabledCount = BOT_MODULES.length - disabledModules.length;
@@ -71,7 +71,7 @@ export function ServerOverviewTab({ guildId, onSelectTab }: ServerOverviewTabPro
 								<Hash size={18} aria-hidden className="shrink-0 text-primary-text" />
 								<span className="min-w-0 flex-1">
 									<span className="block text-sm font-semibold text-foreground">기본 채널 설정</span>
-									<span className="block text-xs text-muted-foreground">명령어 채널·고정 패널·입력 재생 설정</span>
+									<span className="block text-xs text-muted-foreground">명령어 채널, 고정 패널, 입력 재생 설정</span>
 								</span>
 								<ArrowRight size={16} aria-hidden className="shrink-0 text-muted-foreground transition-transform duration-fast group-hover:translate-x-0.5" />
 							</button>

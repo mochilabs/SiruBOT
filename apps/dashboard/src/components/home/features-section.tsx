@@ -27,7 +27,7 @@ const B = {
 	music: {
 		key: "music",
 		title: "원하는 음악을, 원하는 채널에서.",
-		desc: "/재생 한 줄로 곡을 찾아 함께 듣고, 컨트롤러 버튼으로 재생을 간편하게 제어하세요.",
+		desc: "/재생 한 줄로 곡을 찾아 함께 듣고, 컨트롤러 버튼으로 바로 조작할 수 있어요.",
 		Preview: PlayerPreview
 	},
 	playback: {
@@ -171,7 +171,7 @@ export function FeaturesSection() {
 		<section id="features" className="py-14 sm:py-20 lg:py-24">
 			<div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
 				<div className="max-w-2xl space-y-3">
-					<h2 className="break-keep text-balance text-3xl font-extrabold tracking-tighter text-foreground sm:text-5xl">필요한 기능은 간편하게, 설정은 자유롭게.</h2>
+					<h2 className="break-keep text-balance text-3xl font-extrabold tracking-tighter text-foreground sm:text-5xl">필요한 기능은 바로 쓰고, 설정은 서버에 맞게.</h2>
 					<p className="text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">명령어로 바로 실행하고, 웹 대시보드에서 내 서버에 맞게 설정하세요.</p>
 				</div>
 				<div className="mt-10 space-y-12 sm:mt-12 sm:space-y-16">

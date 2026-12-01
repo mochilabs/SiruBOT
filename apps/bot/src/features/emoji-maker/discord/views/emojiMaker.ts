@@ -56,7 +56,7 @@ export function emojiMakerView(state: EmojiMakerViewState) {
 		row.addComponents(
 			new ButtonBuilder()
 				.setCustomId(mojiId.encode('reroll'))
-				.setLabel(state.phase === 'busy' ? '그리는 중…' : '다시 그리기')
+				.setLabel(state.phase === 'busy' ? '그리는 중...' : '다시 그리기')
 				.setEmoji('🔄')
 				.setStyle(ButtonStyle.Secondary)
 				.setDisabled(locked)

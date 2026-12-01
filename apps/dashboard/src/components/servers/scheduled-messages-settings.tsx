@@ -144,16 +144,16 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
     });
   }, [base, deleteTarget, mutate]);
 
-  if (isLoading || (!data && !error)) return <PanelLoading label="예약 메시지 불러오는 중…" />;
+  if (isLoading || (!data && !error)) return <PanelLoading label="예약 메시지 불러오는 중..." />;
   if (error) return <PanelError error={toError(error, "예약 메시지를 불러오지 못했어요.")} onRetry={() => void mutate()} />;
-  if (!data || !limitForm) return <PanelLoading label="예약 메시지 불러오는 중…" />;
+  if (!data || !limitForm) return <PanelLoading label="예약 메시지 불러오는 중..." />;
 
   return (
     <Card padding="lg" className="gap-6 overflow-visible">
       <PanelHeader
         icon={<CalendarClock className="h-5 w-5" />}
         title="예약 메시지"
-        description="정해진 시각에 채널로 메시지를 보내요. 한 번 또는 매일·매주·매월 반복할 수 있어요."
+        description="정해진 시각에 채널로 메시지를 보내요. 한 번만 보내거나 매일, 매주, 매월 반복할 수 있어요."
       />
 
       <section className="space-y-4">
@@ -201,7 +201,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
               />
             )}
           </Field>
-          <Field label="반복" description="매주·매월은 위 일시의 요일·날짜를 따라요.">
+          <Field label="반복" description="매주/매월 반복은 위 일시의 요일과 날짜를 따라요.">
             <Select
               value={repeat}
               disabled={creating}

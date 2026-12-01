@@ -168,7 +168,7 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
         <EmptyState
           icon={ShieldCheck}
           title="아직 역할 패널이 없어요"
-          description="새 패널을 만들어 유저가 스스로 역할을 받거나 해제할 수 있게 해보세요."
+          description="새 패널을 만들면 멤버가 버튼으로 직접 역할을 받거나 해제할 수 있어요."
           action={
             <Button
               variant="primary"

@@ -89,7 +89,7 @@ export function RolePanelButtonList({
     <div className="space-y-3">
       {buttons.length === 0 ? (
         <p className="py-2 text-center text-xs text-muted-foreground">
-          아직 추가된 역할이 없어요. 아래 역할 추가 버튼을 눌러 시작해 보세요.
+          아직 추가된 역할이 없어요. 아래 버튼으로 역할을 추가해 주세요.
         </p>
       ) : (
         <div className="space-y-2">

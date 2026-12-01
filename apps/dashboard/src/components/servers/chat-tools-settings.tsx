@@ -81,7 +81,7 @@ function ChatToolsSettingsPanel({ guildId }: { guildId: string }) {
 						multiple
 						channels={channels}
 						types={CHANNEL_TYPE_GROUP.chat}
-						searchPlaceholder="채널 검색…"
+						searchPlaceholder="채널 검색..."
 						placeholder="채널을 선택해 주세요"
 						value={channelIds}
 						onChange={onChannelIds}

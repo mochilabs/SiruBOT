@@ -8,9 +8,9 @@ export const SITE_DESCRIPTION = `${BOT_TAGLINE}, 시루봇이에요.`;
 
 // Pre-rendered static PNGs (next/og cannot load woff2/variable Pretendard).
 export const OG_IMAGES = {
-	home: { url: "/images/og-image.png", alt: "시루봇 — 음악, AI 대화, 서버 관리를 한 봇으로. 한국어 커뮤니티를 위한 올인원 봇" },
-	invite: { url: "/images/og-invite.png", alt: "시루봇 — 내 서버에 시루봇을 초대해요" },
-	track: { url: "/images/og-track.png", alt: "시루봇 — 지금 뜨는 음악, 바로 재생해요" }
+	home: { url: "/images/og-image.png", alt: "시루봇 | 음악, AI 대화, 서버 관리를 한 번에 쓰는 한국어 디스코드 봇" },
+	invite: { url: "/images/og-invite.png", alt: "시루봇 | 내 서버에 시루봇 초대하기" },
+	track: { url: "/images/og-track.png", alt: "시루봇 | 지금 뜨는 음악 바로 재생하기" }
 } as const;
 
 interface SocialMetadataInput {

@@ -117,7 +117,7 @@ export default async function ContributorsPage() {
     <Container>
       <PageHeader
         title="기여자"
-        description="코드·문서·기획으로 시루봇을 함께 만들어 나가는 모든 기여자를 소개해요."
+        description="코드, 문서, 기획으로 시루봇을 함께 만드는 기여자들을 소개해요."
       />
 
       {failed ? (

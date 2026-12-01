@@ -49,7 +49,7 @@ interface LayerPropertiesProps {
 
 export function LayerProperties({ layer, selectedCount = layer ? 1 : 0, saving, onPatchLayer, onCommit }: LayerPropertiesProps) {
 	if (selectedCount > 1) {
-		return <p className="text-sm text-muted-foreground">레이어 {selectedCount}개를 선택했어요. 드래그로 함께 옮기고, Ctrl+C/V·Ctrl+D·Delete로 복사·붙여넣기·복제·삭제할 수 있어요. 속성을 고치려면 레이어 하나만 선택하세요.</p>;
+		return <p className="text-sm text-muted-foreground">레이어 {selectedCount}개를 선택했어요. 드래그로 함께 옮기고 Ctrl+C/V, Ctrl+D, Delete로 복사, 복제, 삭제할 수 있어요. 속성을 바꾸려면 레이어를 하나만 선택하세요.</p>;
 	}
 	if (!layer) {
 		return <p className="text-sm text-muted-foreground">편집할 레이어를 선택하세요. 미리보기에서 레이어를 클릭하거나 위 목록에서 고를 수 있어요.</p>;
@@ -173,7 +173,7 @@ export function LayerProperties({ layer, selectedCount = layer ? 1 : 0, saving, 
 					<Field label="글자 크기">
 						<Slider hideLabel value={layer.size} min={12} max={160} label="글자 크기" showValue formatValue={(value) => `${value}px`} disabled={saving} onChange={(size) => patch({ size })} onCommit={onCommit} />
 					</Field>
-					<Field label="글자 색" description="팔레트·프리셋·HEX로 지정해요.">
+					<Field label="글자 색" description="팔레트, 프리셋, HEX 값으로 지정할 수 있어요.">
 						<ColorPicker value={layer.color} disabled={saving} label="글자" onChange={(color) => patch({ color })} onCommit={onCommit} />
 					</Field>
 					<div className="flex flex-wrap items-center gap-4">

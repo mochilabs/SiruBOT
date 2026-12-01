@@ -82,7 +82,7 @@ function PlaylistsContent() {
 			<Container>
 				<PageHeader
 					title="플레이리스트"
-					description="내 플레이리스트를 만들고 트랙 순서를 편집해 관리해보세요."
+					description="내 플레이리스트를 만들고 곡 순서를 편집할 수 있어요."
 				/>
 				<ErrorPanel
 					message="플레이리스트 목록을 불러오지 못했어요."
@@ -96,7 +96,7 @@ function PlaylistsContent() {
 		<Container>
 			<PageHeader
 				title="플레이리스트"
-				description="내 플레이리스트를 만들고 트랙 순서를 편집해 관리해보세요."
+				description="내 플레이리스트를 만들고 곡 순서를 편집할 수 있어요."
 			/>
 
 			<div className="flex flex-col lg:flex-row gap-4 items-start lg:gap-8">

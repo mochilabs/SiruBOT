@@ -30,7 +30,7 @@ export class ReloadCommand extends Command {
 		if (!interaction.inCachedGuild()) {
 			throw new UserError({
 				identifier: 'reload_not_in_guild',
-				message: `${emoji('error')} 길드 안에서만 사용할 수 있어요.`,
+				message: `${emoji('error')} 서버 안에서만 사용할 수 있어요.`,
 				context: { ephemeral: true }
 			});
 		}

@@ -37,19 +37,19 @@ const LIFE_COMMANDS: CommandCard[] = [
 	{ cmd: "/채팅", desc: "AI와 대화해요. 대화 기록은 채널 단위로 기억해요." },
 	{ cmd: "/날씨", desc: "현재 날씨와 예보를 확인해요." },
 	{ cmd: "/택배", desc: "택배 배송 상태를 조회해요." },
-	{ cmd: "/프로필", desc: "프로필(생일·별자리·음악 기록)을 확인하고 관리해요." }
+	{ cmd: "/프로필", desc: "프로필(생일, 별자리, 음악 기록)을 확인하고 관리해요." }
 ];
 
 const UTILITY_COMMANDS: CommandCard[] = [
-	{ cmd: "/정보", desc: "봇·서버·유저 정보를 보여줘요." },
+	{ cmd: "/정보", desc: "봇, 서버, 유저 정보를 보여줘요." },
 	{ cmd: "/정보 봇", desc: "봇 정보와 통계를 보여줘요." },
 	{ cmd: "/정보 서버", desc: "현재 서버 정보를 보여줘요." },
 	{ cmd: "/아바타", desc: "유저 아바타를 크게 보여줘요." },
 	{ cmd: "/도움말", desc: "사용 가능한 명령어 목록을 보여줘요." },
-	{ cmd: "/설정", desc: "음악·믹서·채널·AI 채팅 등 봇의 서버 설정을 관리해요." },
+	{ cmd: "/설정", desc: "음악, 믹서, 채널, AI 채팅 등 봇의 서버 설정을 관리해요." },
 	{ cmd: "/tts", desc: "채널 낭독 on/off와 내 TTS 설정을 관리해요." },
 	{ cmd: "/tts 말하기", desc: "음성 채널에 문장을 읽어줘요. 음악이 재생 중이면 곡 위에 겹쳐요." },
-	{ cmd: "/개인정보", desc: "내 데이터를 확인하거나 지워요. (AI 기억·프로필·게임 전적)" },
+	{ cmd: "/개인정보", desc: "내 데이터를 확인하거나 지워요. (AI 기억, 프로필, 게임 전적)" },
 	{ cmd: "/청소", desc: "채널의 최근 메시지를 일괄 삭제해요. (14일 이내)" },
 	{ cmd: "/초대", desc: "봇 초대 링크를 보여줘요." },
 	{ cmd: "/핑", desc: "봇과 각 구간의 연결 상태를 보여드려요." }
@@ -57,7 +57,7 @@ const UTILITY_COMMANDS: CommandCard[] = [
 
 const GAME_COMMANDS: CommandCard[] = [
 	{ cmd: "/출석", desc: "매일 출석 체크를 해요. 연속 출석하면 스트릭이 쌓여요." },
-	{ cmd: "/주사위", desc: "주사위를 굴려요. 기본은 1d6이고, 개수·면·보정을 옵션으로 지정할 수 있어요." },
+	{ cmd: "/주사위", desc: "주사위를 굴려요. 기본은 1d6이고, 개수, 면, 보정을 옵션으로 지정할 수 있어요." },
 	{ cmd: "/가위바위보", desc: "가위바위보로 봇과 승부해요." },
 	{ cmd: "/숫자맞히기", desc: "1~100 숫자를 맞히는 게임이에요. 6번 안에 맞히면 이겨요!" },
 	{ cmd: "/오하아사", desc: "일본 아사히 방송의 오늘 별자리 운세를 확인해요." }
@@ -123,7 +123,7 @@ export function CommandListSection() {
 				<div className="space-y-3">
 					<h2 className="break-keep text-balance text-2xl font-extrabold tracking-tighter text-foreground sm:text-4xl">명령어는 슬래시 한 번으로 시작해요.</h2>
 					<p className="break-keep text-sm font-medium leading-relaxed text-muted-foreground sm:text-base">
-						음악 재생부터 AI 대화, 게임, 각종 편의 기능까지. 직관적인 슬래시 커맨드로 간편하게 이용하세요.
+						음악 재생부터 AI 대화, 게임, 편의 기능까지 슬래시 명령어로 바로 쓸 수 있어요.
 					</p>
 				</div>
 

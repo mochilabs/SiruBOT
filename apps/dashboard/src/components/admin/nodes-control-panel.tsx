@@ -82,7 +82,7 @@ export function NodesAndControlPanel() {
 				<PanelHeader
 					icon={<RadioTower size={20} />}
 					title="봇 Lavalink 노드 연결 제어"
-					description="봇 프로세스에 직접 연결된 Lavalink 노드의 세션·핑·부하를 확인하고 즉시 재연결하거나 연결을 해제해요."
+					description="봇 프로세스에 연결된 Lavalink 노드의 세션, 핑, 부하를 확인하고 재연결하거나 연결을 해제해요."
 					action={
 						<Button variant="secondary" size="sm" icon={<RefreshSpinIcon spinning={isValidating} size={14} />} onClick={() => void mutate()}>
 							상태 새로고침
@@ -260,7 +260,7 @@ export function NodesAndControlPanel() {
 					<PanelHeader
 						icon={<RotateCcw size={20} />}
 						title="Sapphire 스토어 리로드"
-						description="모든 봇 프로세스의 명령어·리스너·프리컨디션·인터랙션 핸들러 스토어를 재시작 없이 리로드해요."
+						description="모든 봇 프로세스의 명령어, 리스너, 프리컨디션, 인터랙션 핸들러 스토어를 재시작 없이 리로드해요."
 						action={
 							<Button
 								variant="secondary"

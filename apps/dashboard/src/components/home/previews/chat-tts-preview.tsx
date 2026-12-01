@@ -131,7 +131,7 @@ export function ChatTtsPreview() {
 											)}
 										>
 											{reading && <Volume2 size={11} className="animate-pulse" aria-hidden />}
-											{reading ? "읽는 중" : typing ? "입력 중…" : "읽었어요"}
+											{reading ? "읽는 중" : typing ? "입력 중..." : "읽었어요"}
 										</span>
 									</div>
 									<p className={cn("mt-0.5 break-words text-sm leading-relaxed", (reading || typing) ? "font-medium text-discord-text" : "text-discord-text-muted")}>

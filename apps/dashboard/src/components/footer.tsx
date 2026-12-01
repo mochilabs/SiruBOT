@@ -81,7 +81,7 @@ export function Footer() {
 								<span className="text-xl font-extrabold tracking-tighter text-foreground sm:text-2xl">시루봇</span>
 							</Link>
 							<p className="hidden max-w-xs break-keep text-sm font-medium leading-relaxed text-muted-foreground sm:block">
-								음악·AI 채팅·서버 관리를 한 곳에서. 초대하고 바로 시작하세요.
+								음악, AI 채팅, 서버 관리를 한 곳에서. 초대하고 바로 시작하세요.
 							</p>
 						</div>
 						<Link href="/invite" className={cn(buttonVariants({ variant: "cta" }), "h-9 px-4 text-sm font-bold sm:h-10 sm:px-5")}>

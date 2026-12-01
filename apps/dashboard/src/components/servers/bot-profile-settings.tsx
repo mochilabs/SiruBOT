@@ -193,7 +193,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
 
   if (error) return <PanelError error={error} onRetry={reload} />;
   if (isLoading && !profile)
-    return <PanelLoading label="봇 프로필 상태 불러오는 중…" />;
+    return <PanelLoading label="봇 프로필 상태 불러오는 중..." />;
   if (!profile) {
     return (
       <Card padding="lg" className="gap-4">
@@ -264,7 +264,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
       panel={panel}
       icon={<UserRoundCog className="h-5 w-5" />}
       title="봇 프로필"
-      description="봇이 이 서버에서 보여질 이름·사진·배너와 메시지 테마 색을 관리해요. 다른 서버에는 영향이 없어요."
+      description="이 서버에서 보이는 봇의 이름, 프로필 사진, 배너와 메시지 테마 색을 설정해요. 다른 서버에는 영향이 없어요."
       notice={
         <AvatarCropModal
           source={cropSource?.file ?? null}

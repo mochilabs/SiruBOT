@@ -193,7 +193,7 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 							onKeyDown={(event) => {
 								if (event.key === "Enter") void handleChzzkLookup();
 							}}
-							placeholder="치지직 채널 이름·링크·채널 ID"
+							placeholder="치지직 채널 이름, 링크 또는 채널 ID"
 							disabled={looking}
 						/>
 						<Button
@@ -241,7 +241,7 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 					onKeyDown={(event) => {
 						if (event.key === "Enter") void handleResolve();
 					}}
-					placeholder={platform === "youtube" ? "유튜브 채널 링크·@핸들·채널 ID" : "트위치 로그인 아이디"}
+					placeholder={platform === "youtube" ? "유튜브 채널 링크, @핸들 또는 채널 ID" : "트위치 로그인 아이디"}
 					disabled={looking}
 				/>
 				<Button

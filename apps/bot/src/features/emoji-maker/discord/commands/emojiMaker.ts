@@ -36,7 +36,7 @@ export class EmojiMakerCommand extends Command {
 						.setName('image')
 						.setNameLocalizations({ ko: '이미지' })
 						.setDescription('A PNG, JPG or WEBP image to turn into an emoji. NSFW images are rejected.')
-						.setDescriptionLocalizations({ ko: '이모지로 만들 PNG·JPG·WEBP 이미지 (부적절한 이미지는 거절해요)' })
+						.setDescriptionLocalizations({ ko: '이모지로 만들 PNG, JPG, WEBP 이미지 (부적절한 이미지는 거절해요)' })
 						.setRequired(false)
 				)
 		);
@@ -87,7 +87,7 @@ export class EmojiMakerCommand extends Command {
 		if (!normalizeImageType(image.contentType) || image.size > MAX_IMAGE_BYTES) {
 			throw new UserError({
 				identifier: 'emojimaker_bad_image',
-				message: `${emoji('error')} 10MB 이하의 PNG·JPG·WEBP 이미지만 쓸 수 있어요.`,
+				message: `${emoji('error')} 10MB 이하의 PNG, JPG, WEBP 이미지만 쓸 수 있어요.`,
 				context: { ephemeral: true }
 			});
 		}

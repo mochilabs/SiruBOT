@@ -118,7 +118,7 @@ export function CustomCommandDesigner({
 		<div className="space-y-3 rounded-menu bg-muted/20 p-3">
 			<div className="flex items-center justify-between gap-2">
 				<p className="text-xs font-medium text-muted-foreground">
-					디자인 메시지: 텍스트·구분선·섹션·이미지로 꾸며요 (구성 요소 10개 이하)
+					디자인 메시지: 텍스트, 구분선, 섹션, 이미지로 꾸며요 (구성 요소 10개 이하)
 				</p>
 				<div className="flex items-center gap-1">
 					{CUSTOM_COMMAND_ACCENT_COLORS.map((color) => (

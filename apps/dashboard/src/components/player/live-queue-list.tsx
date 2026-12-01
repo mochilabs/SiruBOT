@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
-import { formatDuration } from "@sirubot/utils/time";
+import { formatDuration, formatTime } from "@sirubot/utils/time";
 import { ChevronDown, ChevronUp, ListMusic, MoreVertical, Play, Trash2, X } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
@@ -40,6 +40,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
   const toast = useToast();
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [shuffleBurst, setShuffleBurst] = useState(0);
+  const pendingShuffleRef = useRef(false);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const { data: voiceData, mutate: refreshVoiceContext } = useVoiceContext(guildId, {
@@ -94,6 +95,13 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
     setAwaitingState(false);
   }, [queueSignature]);
 
+  useEffect(() => {
+    if (!controlsDisabled && pendingShuffleRef.current) {
+      pendingShuffleRef.current = false;
+      setShuffleBurst((n) => n + 1);
+    }
+  }, [controlsDisabled]);
+
   const totalMs = queue.reduce((sum, track) => sum + (track.isStream ? 0 : track.durationMs), 0);
   const hiddenCount = Math.max(0, queueLength - queue.length);
 
@@ -102,17 +110,18 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
     action: PlayerWebControlAction,
     params?: PlayerCommandParams,
     successMessage?: string,
-  ) {
-    if (controlsDisabled) return;
+  ): Promise<boolean> {
+    if (controlsDisabled) return false;
     setPendingKey(key);
     const result = await sendPlayerCommand(guildId, action, params).finally(() => setPendingKey(null));
     if (!result.ok) {
       toast.error(result.message ?? "명령을 전달하지 못했어요.");
       void refreshVoiceContext();
-      return;
+      return false;
     }
     if (successMessage) toast.success(successMessage);
     setAwaitingState(true);
+    return true;
   }
 
   function runOptimisticQueueAction(
@@ -155,7 +164,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-bold text-foreground">대기열</h3>
           <Badge variant="primary" size="sm">
-            {queueLength}곡{totalMs > 0 ? ` · ${formatDuration(totalMs)}` : ""}
+            {queueLength}곡{totalMs > 0 ? ` · ${formatTime(totalMs / 1000)}` : ""}
           </Badge>
         </div>
 
@@ -165,12 +174,13 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
               variant="ghost"
               size="sm"
               icon={<ShuffleIcon burstKey={shuffleBurst} size={14} />}
-              loading={pendingKey === "shuffle"}
               disabled={controlsDisabled || queueLength < 2}
               title={controlBlocked ? CONTROL_BLOCKED_HINT : "대기열 섞기"}
               onClick={() => {
-                setShuffleBurst((n) => n + 1);
-                void runQueueAction("shuffle", "queue-shuffle", undefined, "대기열을 섞었어요.");
+                pendingShuffleRef.current = true;
+                void runQueueAction("shuffle", "queue-shuffle", undefined, "대기열을 섞었어요.").then((ok) => {
+                  if (!ok) pendingShuffleRef.current = false;
+                });
               }}
             >
               셔플

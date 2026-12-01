@@ -181,7 +181,7 @@ export function CustomCommandEditor({
 							label="이름"
 							description={
 								method === "slash"
-									? "한글·영문 소문자·숫자·`-`·`_`만, 20자 이하. 슬래시 `/이름`으로 실행해요."
+									? "한글, 영문 소문자, 숫자, `-`, `_`만 쓸 수 있어요 (20자 이하). 슬래시 `/이름`으로 실행해요."
 									: `공백 없이 20자 이하. 디스코드에서 \`${prefix}이름\`으로 실행해요. '도움말'은 예약어예요.`
 							}
 						>
@@ -323,7 +323,7 @@ export function CustomCommandEditor({
 							/>
 							<p className="flex items-center gap-1 text-xs text-muted-foreground">
 								<ArrowRight size={12} />
-								{"메시지에 {argv0} {argv1} … 을 넣으면 실행자가 입력한 인수로 바뀌어요."}
+								{"메시지에 {argv0}, {argv1} 등을 넣으면 실행자가 입력한 인수로 바뀌어요."}
 							</p>
 						</div>
 					</div>

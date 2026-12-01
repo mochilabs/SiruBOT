@@ -33,8 +33,8 @@ export function musicNavDescription(
 }
 
 const MUSIC_SUBPAGE_OPTIONS: Array<{ value: MusicSubpage; emoji: string; label: string; description: string }> = [
-	{ value: 'music', emoji: emoji('music_note'), label: '재생', description: '컨트롤러·추천 곡·반복 모드' },
-	{ value: 'audio', emoji: emoji('spectrum'), label: '곡 전환·오디오', description: '전환·무음 스킵·크로스페이드·정규화·안내' },
+	{ value: 'music', emoji: emoji('music_note'), label: '재생', description: '컨트롤러, 추천 곡, 반복 모드' },
+	{ value: 'audio', emoji: emoji('spectrum'), label: '곡 전환·오디오', description: '전환, 무음 스킵, 크로스페이드, 정규화, 안내' },
 	{ value: 'sponsorblock', emoji: emoji('arrow_forward'), label: '스폰서블록', description: '건너뛸 구간 유형' },
 	{ value: 'dj', emoji: emoji('cd'), label: 'DJ 역할', description: '제어 권한을 가진 역할' }
 ];
@@ -75,7 +75,12 @@ export const coreActions = {
 						{ value: 'channel', emoji: emoji('scroll'), label: '채널 설정', description: channelDescription },
 						{ value: 'jtc', emoji: emoji('volume_up'), label: '임시 음성', description: guild.jtcEnabled ? '켜짐' : '꺼짐' },
 						{ value: 'ai', emoji: emoji('robot'), label: 'AI 채팅', description: aiMode },
-						{ value: 'chatTools', emoji: emoji('sparkle'), label: '채팅 유틸·카운팅', description: '이모지 확대·인용·임베드 복구·카운팅' }
+						{
+							value: 'chatTools',
+							emoji: emoji('sparkle'),
+							label: '채팅 유틸·카운팅',
+							description: '이모지 확대, 인용, 임베드 복구, 카운팅'
+						}
 					]);
 			}
 		}

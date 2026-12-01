@@ -68,14 +68,14 @@ function parseParamsOr400<Output>(reply: FastifyReply, schema: z.ZodType<Output>
 
 export async function registerSocialRoutes(fastify: FastifyInstance, deps: { notifierUrl?: string; notifierAuthKey?: string }): Promise<void> {
 	fastify.get('/v1/guilds/:guildId/social/subscriptions', async (request, reply) => {
-		const parsed = parseParamsOr400(reply, guildIdParams, request.params, '길드 ID 형식이 올바르지 않아요.');
+		const parsed = parseParamsOr400(reply, guildIdParams, request.params, '서버 ID 형식이 올바르지 않아요.');
 		if (!parsed) return reply;
 		metrics.request('social-subscriptions-list');
 		return handleProxy(deps, reply, 'GET', `/v1/guilds/${parsed.guildId}/social/subscriptions`);
 	});
 
 	fastify.post('/v1/guilds/:guildId/social/subscriptions', async (request, reply) => {
-		const parsed = parseParamsOr400(reply, guildIdParams, request.params, '길드 ID 형식이 올바르지 않아요.');
+		const parsed = parseParamsOr400(reply, guildIdParams, request.params, '서버 ID 형식이 올바르지 않아요.');
 		if (!parsed) return reply;
 		metrics.request('social-subscriptions-create');
 		return handleProxy(deps, reply, 'POST', `/v1/guilds/${parsed.guildId}/social/subscriptions`, { body: request.body });

@@ -94,7 +94,7 @@ export function SocialSubscriptionsPanel() {
 				<PanelHeader
 					icon={<Bell size={20} />}
 					title="소셜 알림 구독 전역 관리"
-					description="유튜브·치지직·트위치 알림 구독의 배달 상태(active/failed/disabled)와 메시지 템플릿을 관리해요."
+					description="유튜브, 치지직, 트위치 알림 구독의 전송 상태(active/failed/disabled)와 메시지 템플릿을 관리해요."
 				/>
 
 				<div className="flex flex-col gap-3 sm:flex-row">
@@ -136,7 +136,7 @@ export function SocialSubscriptionsPanel() {
 						icon={Bell}
 						size="sm"
 						title="조건에 맞는 소셜 알림 구독이 없어요."
-						description="필터나 검색어를 변경해 보세요."
+						description="필터나 검색어를 바꿔 다시 확인해 주세요."
 					/>
 				) : (
 					<div className="divide-y divide-border-subtle">

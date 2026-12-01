@@ -98,7 +98,7 @@ export function AddTrackModal({
 						) : !trackInput.trim() ? (
 							<div className="flex h-full items-center justify-center px-4 text-center">
 								<p className="text-xs font-medium text-muted-foreground leading-relaxed">
-								유튜브 링크를 붙여넣거나 곡 제목·아티스트를 검색해 보세요.
+								유튜브 링크를 붙여넣거나 곡 제목, 아티스트를 검색하세요.
 								</p>
 							</div>
 						) : searchLoading ? (

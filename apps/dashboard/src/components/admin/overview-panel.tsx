@@ -76,7 +76,7 @@ export function OverviewPanel() {
 				<PanelHeader
 					icon={<Database size={20} />}
 					title="데이터베이스 집계 현황"
-					description="등록된 길드·유저·트랙·명령어·티켓·소셜 알림 구독 현황이에요."
+					description="등록된 길드, 유저, 트랙, 명령어, 티켓, 소셜 알림 구독 현황이에요."
 					action={
 						<Button variant="secondary" size="sm" icon={<RefreshSpinIcon spinning={isValidating} size={14} />} onClick={() => void mutate()}>
 							새로고침

@@ -36,7 +36,7 @@ export async function confirmAction(interaction: ConfirmationSurface, title: str
 	}
 	const confirmed = confirmId.decode(selection.customId)?.action === 'yes';
 	await selection.update({
-		components: [notice(confirmed ? '처리 중이에요…' : '취소했어요. 변경한 내용은 없어요.')],
+		components: [notice(confirmed ? '처리 중이에요...' : '취소했어요. 변경한 내용은 없어요.')],
 		flags: [MessageFlags.IsComponentsV2]
 	});
 	return confirmed;

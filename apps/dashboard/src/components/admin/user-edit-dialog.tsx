@@ -300,7 +300,7 @@ export function UserEditDialog({
 				void handlePurgeUser().finally(() => setConfirmPurgeOpen(false));
 			}}
 		>
-			유저 <strong className="font-mono">{userId}</strong>의 프로필·기억·전적 등 개인 데이터를 모두 삭제할까요? 이 작업은 되돌릴 수 없어요.
+			유저 <strong className="font-mono">{userId}</strong>의 프로필, 기억, 전적 등 개인 데이터를 모두 삭제할까요? 이 작업은 되돌릴 수 없어요.
 		</ConfirmDialog>
 		</>
 	);

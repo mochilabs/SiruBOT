@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useInView } from "react-intersection-observer";
 import { AnimatePresence, m } from "framer-motion";
-import { ChevronDown, LayoutDashboard, MousePointer2 } from "lucide-react";
+import { ChevronDown, LayoutDashboard } from "lucide-react";
 
-import { motionBase } from "@/components/motion/durations";
+import { motionBase, motionFast, motionSlow } from "@/components/motion/durations";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
@@ -248,18 +248,20 @@ export function DashboardPreview() {
 							className="pointer-events-none absolute top-0 left-0 z-10"
 							initial={false}
 							animate={{ x: cursorPos.x, y: cursorPos.y, opacity: cursorRow === null ? 0 : 1 }}
-							transition={{ x: { duration: 0.6, ease: "easeInOut" }, y: { duration: 0.6, ease: "easeInOut" }, opacity: { duration: 0.2 } }}
+							transition={{ x: { duration: 0.6, ease: "easeInOut" }, y: { duration: 0.6, ease: "easeInOut" }, opacity: { duration: motionFast } }}
 						>
 							<m.span
 								key={clickTick}
 								className="absolute -top-4 -left-4 h-8 w-8 rounded-full border-2 border-primary-control"
-								initial={{ scale: 0.3, opacity: clickTick === 0 ? 0 : 1 }}
-								animate={{ scale: 1.6, opacity: 0 }}
-								transition={{ duration: 0.55, ease: "easeOut" }}
+								initial={{ scale: 0.4, opacity: clickTick === 0 ? 0 : 1 }}
+								animate={{ scale: 1.7, opacity: 0 }}
+								transition={{ duration: motionSlow, ease: "easeOut" }}
 							/>
-							<m.span className="block origin-top-left" animate={{ scale: pressed ? 0.8 : 1 }} transition={{ duration: 0.12 }}>
-								<MousePointer2 size={26} strokeWidth={1.75} className="fill-foreground stroke-background drop-shadow-md" />
-							</m.span>
+							<m.span
+								className="absolute -top-3.5 -left-3.5 h-7 w-7 rounded-full border-2 border-foreground/85 bg-foreground/15 shadow-md"
+								animate={{ scale: pressed ? 0.78 : 1 }}
+								transition={{ duration: motionFast, ease: "easeOut" }}
+							/>
 						</m.div>
 					</div>
 				</div>

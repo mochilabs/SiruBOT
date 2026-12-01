@@ -58,7 +58,7 @@ export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcomman
 				.setName('repeat')
 				.setNameLocalizations({ ko: '반복' })
 				.setDescription('Repeat (default: once). Weekly and monthly follow the date above.')
-				.setDescriptionLocalizations({ ko: '반복 방식(기본: 한 번). 매주·매월은 위 일시의 요일·날짜를 따라요.' })
+				.setDescriptionLocalizations({ ko: '반복 방식(기본: 한 번). 매주/매월 반복은 위 일시의 요일과 날짜를 따라요.' })
 				.addChoices(...SCHEDULED_MESSAGE_REPEATS.map((value) => ({ name: SCHEDULED_MESSAGE_REPEAT_LABELS[value], value })))
 		);
 }

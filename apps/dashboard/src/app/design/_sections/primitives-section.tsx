@@ -139,7 +139,7 @@ export function PrimitivesSection() {
 
 				<ShowcaseRow label="EmojiPicker" block>
 					<div className="grid items-start gap-4 sm:grid-cols-3">
-						<Field label="선택 이모지" description="카테고리·검색·붙여넣기로 유니코드 이모지를 골라요.">
+						<Field label="선택 이모지" description="카테고리, 검색, 붙여넣기로 유니코드 이모지를 고를 수 있어요.">
 							<EmojiPicker value={selectedEmoji} onChange={setSelectedEmoji} />
 						</Field>
 						<Field label="필수 이모지" description="반응형 역할 패널처럼 지우기를 숨길 때 써요.">
@@ -220,7 +220,7 @@ export function PrimitivesSection() {
 							size="sm"
 							icon={Search}
 							title="검색 결과가 없어요."
-							description="다른 키워드로 다시 검색해보세요."
+							description="다른 검색어로 다시 찾아보세요."
 							action={<Button size="sm">다시 검색</Button>}
 							secondaryAction={<Button size="sm" variant="ghost">초기화</Button>}
 						/>
@@ -265,13 +265,13 @@ export function PrimitivesSection() {
 							))}
 						</TabsList>
 						<TabsContent value="overview">
-							<p className="text-sm text-muted-foreground">개요 패널 내용입니다.</p>
+							<p className="text-sm text-muted-foreground">개요 패널 내용이에요.</p>
 						</TabsContent>
 						<TabsContent value="settings">
-							<p className="text-sm text-muted-foreground">설정 패널 내용입니다.</p>
+							<p className="text-sm text-muted-foreground">설정 패널 내용이에요.</p>
 						</TabsContent>
 						<TabsContent value="logs">
-							<p className="text-sm text-muted-foreground">로그 패널 내용입니다.</p>
+							<p className="text-sm text-muted-foreground">로그 패널 내용이에요.</p>
 						</TabsContent>
 					</Tabs>
 				</ShowcaseRow>

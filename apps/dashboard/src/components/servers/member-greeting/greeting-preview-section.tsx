@@ -121,7 +121,7 @@ export function GreetingPreviewSection({
         />
       </div>
       <p className="pt-1 text-2xs text-muted-foreground/80">
-        Shift 클릭·빈 곳 드래그로 여러 개 선택, Ctrl+C/V 복사·붙여넣기, Ctrl+D 복제, 방향키로 미세 이동(Shift는 10배)해요.
+        Shift 클릭이나 빈 곳 드래그로 여러 개를 선택할 수 있어요. Ctrl+C/V로 복사·붙여넣기, Ctrl+D로 복제, 방향키로 미세 이동(Shift는 10배)해요.
       </p>
       {animated && (
         <div className="flex items-center gap-3 pt-2">
@@ -151,12 +151,12 @@ export function GreetingPreviewSection({
       )}
       {animated && autoPaused && (
         <p className="pt-1 text-2xs text-muted-foreground/80">
-          미리보기가 느려서 재생을 멈췄어요. 레이어를 줄이거나 다시 재생해 보세요. 저장된 카드는 서버가 그려요.
+          미리보기가 느려 재생을 멈췄어요. 레이어를 줄인 뒤 다시 재생해 주세요. 실제 저장된 카드는 서버에서 렌더링돼요.
         </p>
       )}
       {animated && (
         <p className="pt-1 text-2xs text-muted-foreground/80">
-          움직이는 카드는 디스코드에서 애니메이션 WebP로 가요. 디스코드의 “동작 줄이기”를 켠 사용자에게는 정지 이미지로 보여요.
+          움직이는 카드는 디스코드에서 애니메이션 WebP로 전송돼요. 디스코드에서 {"'동작 줄이기'"}를 켠 사용자에게는 정지 이미지로 보여요.
         </p>
       )}
       {previewError && previewSrc && (

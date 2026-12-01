@@ -30,7 +30,7 @@ export class DiceCommand extends Command {
 				.setName(this.name)
 				.setNameLocalizations({ ko: '주사위' })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '주사위를 굴려요. 기본은 1d6이고, 개수·면·보정을 옵션으로 지정할 수 있어요.' })
+				.setDescriptionLocalizations({ ko: '주사위를 굴려요. 기본은 1d6이고, 개수, 면, 보정을 옵션으로 지정할 수 있어요.' })
 				.addIntegerOption((option) =>
 					option
 						.setName('count')
@@ -66,7 +66,7 @@ export class DiceCommand extends Command {
 						.setName('formula')
 						.setNameLocalizations({ ko: '식' })
 						.setDescription('Dice formula (e.g. 2d20+3, d20). Overrides count/sides/modifier.')
-						.setDescriptionLocalizations({ ko: '주사위식 (예: 2d20+3, d20). 지정하면 개수·면·보정보다 우선해요.' })
+						.setDescriptionLocalizations({ ko: '주사위식 (예: 2d20+3, d20). 지정하면 개수, 면, 보정보다 우선해요.' })
 						.setRequired(false)
 				);
 		});

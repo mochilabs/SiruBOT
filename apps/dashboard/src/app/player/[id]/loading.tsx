@@ -7,7 +7,7 @@ export default function PlayerLoading() {
 	return (
 		<Container>
 			<span role="status" className="sr-only">
-				음악 플레이어를 불러오는 중…
+				음악 플레이어를 불러오는 중...
 			</span>
 
 			<PageHeader

@@ -82,7 +82,7 @@ describe('알림 메시지 편집기의 변수 리터럴', () => {
 	it('안내문·placeholder의 변수 리터럴이 그대로 보이고 미리보기는 값으로 치환돼요', async () => {
 		await renderEditor({ value: '방송 시작: {title}' });
 		expect(document.querySelector('textarea')?.getAttribute('placeholder')).toBe('예: {author}이(가) 방송을 시작했어요! {url}');
-		expect(document.body.textContent).toContain('{title}·{url}·{author}');
+		expect(document.body.textContent).toContain('{title}, {url}, {author}');
 		expect(document.querySelector('p.text-foreground')?.textContent).toBe('방송 시작: 샘플 제목');
 	});
 });

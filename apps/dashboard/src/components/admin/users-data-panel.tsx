@@ -52,7 +52,7 @@ export function UsersDataPanel() {
 				<PanelHeader
 					icon={<UserRound size={20} />}
 					title="유저 프로필 · AI 기억 데이터 수정"
-					description="유저별 한줄 소개·생일과 시루 AI 장기 기억(MEMORY.md)·단기 대화 기억을 조회하고 직접 편집해요."
+					description="유저별 한줄 소개와 생일, 시루 AI 장기 기억(MEMORY.md)과 단기 대화 기억을 조회하고 편집해요."
 				/>
 
 				<div className="flex flex-col gap-3 sm:flex-row">

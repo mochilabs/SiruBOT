@@ -109,7 +109,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 		else toast.error("알림을 삭제하지 못했어요.", result.error);
 	};
 
-	if (isLoading) return <PanelLoading label="알림 구독 목록을 불러오는 중…" />;
+	if (isLoading) return <PanelLoading label="알림 구독 목록을 불러오는 중..." />;
 	if (error) return <PanelError error={error} onRetry={reload} />;
 
 	return (
@@ -117,7 +117,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 			<PanelHeader
 				icon={<Bell className="h-5 w-5" />}
 				title="소셜 알림"
-				description="유튜브 업로드·치지직 방송 시작·트위치 방송 시작 알림을 디스코드 채널로 보내요."
+				description="유튜브 업로드, 치지직과 트위치 방송 시작 알림을 디스코드 채널로 보내요."
 				action={
 					<Button variant="primary" size="sm" icon={<Plus size={16} />} onClick={() => setShowAdd((value) => !value)}>
 						{showAdd ? "추가 닫기" : "알림 추가"}

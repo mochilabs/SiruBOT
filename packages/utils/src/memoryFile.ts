@@ -10,7 +10,7 @@ const SECTION_TITLES: Record<MemoryCategory, string> = {
 	commitments: 'Commitments'
 };
 
-const MEMORY_FILE_INTRO = '<!-- 시루가 모아둔 장기 기억: 오래가는 사실·선호·약속만. 일상 잡담은 남기지 않아요. -->';
+const MEMORY_FILE_INTRO = '<!-- 시루가 모아둔 장기 기억: 오래 남길 사실, 선호, 약속만 기록해요. 일상 잡담은 남기지 않아요. -->';
 
 export type ParseMemoryMarkdownOptions = {
 	// false keeps bot runtime tolerance for bullets before/under unlisted headings.
