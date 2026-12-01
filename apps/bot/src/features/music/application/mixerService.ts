@@ -21,6 +21,28 @@ import type { GuildService } from '../../../services/guildService.ts';
 import type { PlayerNotifier } from '../lavalink/player/playerNotifier.ts';
 
 const MIXER_FILTER_KEY = 'mixer';
+const MIN_CROSSFADE_MS = 500;
+const MAX_CROSSFADE_MS = 15000;
+
+interface MixerSettingsPatch {
+	crossfade?: { enabled?: boolean; durationMs?: number; mode?: 'simple' | 'automix' };
+	normalization?: { enabled?: boolean };
+	silenceSkip?: { enabled?: boolean };
+}
+
+function clampCrossfadeMs(ms: number): number {
+	return Math.min(MAX_CROSSFADE_MS, Math.max(MIN_CROSSFADE_MS, ms));
+}
+
+function crossfadePatch(
+	settings: Pick<MixerSettings, 'crossfadeEnabled' | 'automixEnabled' | 'crossfadeMs'>
+): NonNullable<MixerSettingsPatch['crossfade']> {
+	return {
+		enabled: settings.crossfadeEnabled || settings.automixEnabled,
+		durationMs: clampCrossfadeMs(settings.crossfadeMs),
+		mode: settings.automixEnabled ? 'automix' : 'simple'
+	};
+}
 
 /** Fields the mixer plugin may put on an error response; any of them can be missing. */
 interface MixerErrorBody {
@@ -31,12 +53,6 @@ interface MixerErrorBody {
 
 function numberOrUndefined(value: unknown): number | undefined {
 	return typeof value === 'number' ? value : undefined;
-}
-
-class AutomixUnsupportedError extends Error {
-	constructor() {
-		super('이 Lavalink 서버는 AutoMix를 지원하지 않아요. 믹서 플러그인을 업데이트해 주세요.');
-	}
 }
 
 // Crossfades are clamped to 15 s; anything older belongs to an earlier transition.
@@ -427,65 +443,35 @@ export class MixerService {
 		}
 	}
 
-	public async setCrossfade(player: Player, enabled: boolean, durationMs?: number): Promise<MixerStateResponse> {
-		if (!enabled) await this.pushAutomixConfig(player, { automixEnabled: false, automixMaxTempoChange: 0.06, automixMinConfidence: 0.3 });
-		const res = (await this.rawCall(player, '/mixer/crossfade', {
-			method: 'POST',
-			body: JSON.stringify({ guildId: String(player.guildId), enabled, durationMs })
-		})) as MixerStateResponse;
+	private patchSettings(player: Player, body: MixerSettingsPatch): Promise<unknown> {
+		return this.rawCall(player, `/mixer/${encodeURIComponent(String(player.guildId))}`, { method: 'PATCH', body: JSON.stringify(body) });
+	}
+
+	private notifyIfPlaying(player: Player): void {
 		if ((player as CustomPlayer).mixerRuntime && (player.playing || player.paused || player.queue?.current)) {
 			notifyQueueMutated(this.deps.lavalink, player as CustomPlayer, { force: true });
 		}
+	}
+
+	public async setCrossfade(player: Player, enabled: boolean, durationMs?: number): Promise<MixerStateResponse> {
+		const settings = await guildMixer.getMixerSettings(this.deps.guildService, player.guildId);
+		const crossfade = { ...crossfadePatch(settings), enabled, ...(durationMs === undefined ? {} : { durationMs: clampCrossfadeMs(durationMs) }) };
+		const res = (await this.patchSettings(player, { crossfade })) as MixerStateResponse;
+		this.notifyIfPlaying(player);
 		return res;
 	}
 
-	private async pushAutomixConfig(
-		player: Player,
-		settings: Pick<MixerSettings, 'automixEnabled' | 'automixMaxTempoChange' | 'automixMinConfidence'>
-	): Promise<void> {
-		const state = await this.getState(player);
-		if (typeof state.bpmDetectionEnabled !== 'boolean' || typeof state.beatmatchEnabled !== 'boolean') {
-			if (settings.automixEnabled) throw new AutomixUnsupportedError();
-			return;
-		}
-		await this.rawCall(player, '/mixer/bpm', {
-			method: 'POST',
-			body: JSON.stringify({
-				guildId: String(player.guildId),
-				enabled: settings.automixEnabled,
-				beatmatchEnabled: settings.automixEnabled,
-				maxTempoChange: settings.automixMaxTempoChange,
-				minConfidence: settings.automixMinConfidence
-			})
-		});
-	}
-
 	public async setAutomix(player: Player, settings: MixerSettings): Promise<void> {
-		await this.pushAutomixConfig(player, settings);
-		await this.rawCall(player, '/mixer/crossfade', {
-			method: 'POST',
-			body: JSON.stringify({
-				guildId: String(player.guildId),
-				enabled: settings.crossfadeEnabled || settings.automixEnabled,
-				durationMs: Math.min(15000, Math.max(500, settings.crossfadeMs))
-			})
-		});
-		if ((player as CustomPlayer).mixerRuntime && (player.playing || player.paused || player.queue?.current)) {
-			notifyQueueMutated(this.deps.lavalink, player as CustomPlayer, { force: true });
-		}
+		await this.patchSettings(player, { crossfade: crossfadePatch(settings) });
+		this.notifyIfPlaying(player);
 	}
 
 	public async setNormalization(player: Player, enabled: boolean): Promise<MixerStateResponse> {
-		return (await this.rawCall(player, '/mixer/normalization', {
-			method: 'POST',
-			body: JSON.stringify({ guildId: String(player.guildId), enabled })
-		})) as MixerStateResponse;
+		return (await this.patchSettings(player, { normalization: { enabled } })) as MixerStateResponse;
 	}
+
 	public async setSilence(player: Player, enabled: boolean): Promise<MixerStateResponse> {
-		return (await this.rawCall(player, '/mixer/silence', {
-			method: 'POST',
-			body: JSON.stringify({ guildId: String(player.guildId), enabled })
-		})) as MixerStateResponse;
+		return (await this.patchSettings(player, { silenceSkip: { enabled } })) as MixerStateResponse;
 	}
 
 	public async reapplyMixerFilter(player: Player): Promise<void> {
@@ -507,33 +493,18 @@ export class MixerService {
 
 	public async pushCrossfadeConfig(player: Player): Promise<void> {
 		const settings = await guildMixer.getMixerSettings(this.deps.guildService, player.guildId);
-		await this.pushAutomixConfig(player, settings).catch((error: unknown) => {
-			if (!(error instanceof AutomixUnsupportedError)) throw error;
-			this.deps.logger.warn(`[mixer] AutoMix unavailable (guild ${player.guildId}): ${error.message}`);
-		});
-		const durationMs = Math.min(15000, Math.max(500, settings.crossfadeMs));
-		await this.rawCall(player, '/mixer/crossfade', {
-			method: 'POST',
-			body: JSON.stringify({ guildId: String(player.guildId), enabled: settings.crossfadeEnabled, durationMs })
-		});
-		await this.pushNormalizationConfig(player, settings.normalizationEnabled);
-		await this.pushSilenceConfig(player, settings.gaplessEnabled);
-	}
-
-	public async pushNormalizationConfig(player: Player, enabled?: boolean): Promise<void> {
-		const normEnabled = enabled ?? (await guildMixer.getMixerSettings(this.deps.guildService, player.guildId)).normalizationEnabled;
-		await this.rawCall(player, '/mixer/normalization', {
-			method: 'POST',
-			body: JSON.stringify({ guildId: String(player.guildId), enabled: normEnabled })
-		});
-	}
-
-	public async pushSilenceConfig(player: Player, enabled?: boolean): Promise<void> {
-		const silenceEnabled = enabled ?? (await guildMixer.getMixerSettings(this.deps.guildService, player.guildId)).gaplessEnabled;
-		await this.rawCall(player, '/mixer/silence', {
-			method: 'POST',
-			body: JSON.stringify({ guildId: String(player.guildId), enabled: silenceEnabled })
-		});
+		try {
+			await this.patchSettings(player, {
+				crossfade: crossfadePatch(settings),
+				normalization: { enabled: settings.normalizationEnabled },
+				silenceSkip: { enabled: settings.silenceSkip }
+			});
+		} catch (error) {
+			if (!(error instanceof MixerRequestError) || (error.status !== 404 && error.status !== 405)) throw error;
+			this.deps.logger.warn(
+				`[mixer] 노드가 PATCH /mixer를 지원하지 않아요. mixer 플러그인을 1.0.0 이상으로 올려 주세요 (guild ${player.guildId})`
+			);
+		}
 	}
 
 	public async ensureMixerFilter(player: Player): Promise<void> {

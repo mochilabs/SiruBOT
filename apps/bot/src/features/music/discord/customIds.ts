@@ -60,10 +60,10 @@ export const settingsId = defineCustomId({
 		selectJtcCategory: {},
 		selectJtcLimit: {},
 		selectTransition: {},
+		toggleSilenceSkip: {},
 		toggleGapless: {},
 		toggleNormalization: {},
 		editCrossfade: {},
-		editAutomix: {},
 		selectAnnounceMode: {},
 		selectAiMode: {},
 		resetAiHistory: {},
@@ -75,10 +75,7 @@ export const settingsId = defineCustomId({
 		jtcTemplateModal: {},
 		jtcTemplateInput: {},
 		crossfadeModal: {},
-		crossfadeInput: {},
-		automixModal: {},
-		automixTempoInput: {},
-		automixConfidenceInput: {}
+		crossfadeInput: {}
 	}
 });
 

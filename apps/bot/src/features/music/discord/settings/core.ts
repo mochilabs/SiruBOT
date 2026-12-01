@@ -26,15 +26,15 @@ import type { Guild } from '@sirubot/prisma';
 const backButton = () => new ButtonBuilder().setStyle(ButtonStyle.Primary);
 
 export function musicNavDescription(
-	guild: Pick<Guild, 'sponsorBlockSegments' | 'djRoleId' | 'gaplessEnabled'> & Parameters<typeof transitionMode>[0]
+	guild: Pick<Guild, 'sponsorBlockSegments' | 'djRoleId' | 'silenceSkip'> & Parameters<typeof transitionMode>[0]
 ): string {
 	const sponsorBlock = guild.sponsorBlockSegments.length > 0 ? `스폰서블록 ${guild.sponsorBlockSegments.length}개 구간` : '스폰서블록 꺼짐';
-	return `곡 전환 ${TRANSITION_LABELS[transitionMode(guild)]} · 갭리스 ${guild.gaplessEnabled ? '켜짐' : '꺼짐'} · DJ ${guild.djRoleId ? '설정됨' : '미설정'} · ${sponsorBlock}`;
+	return `곡 전환 ${TRANSITION_LABELS[transitionMode(guild)]} · 무음 스킵 ${guild.silenceSkip ? '켜짐' : '꺼짐'} · DJ ${guild.djRoleId ? '설정됨' : '미설정'} · ${sponsorBlock}`;
 }
 
 const MUSIC_SUBPAGE_OPTIONS: Array<{ value: MusicSubpage; emoji: string; label: string; description: string }> = [
 	{ value: 'music', emoji: emoji('music_note'), label: '재생', description: '컨트롤러·추천 곡·반복 모드' },
-	{ value: 'audio', emoji: emoji('spectrum'), label: '곡 전환·오디오', description: '전환·갭리스·크로스페이드·정규화·안내' },
+	{ value: 'audio', emoji: emoji('spectrum'), label: '곡 전환·오디오', description: '전환·무음 스킵·크로스페이드·정규화·안내' },
 	{ value: 'sponsorblock', emoji: emoji('arrow_forward'), label: '스폰서블록', description: '건너뛸 구간 유형' },
 	{ value: 'dj', emoji: emoji('cd'), label: 'DJ 역할', description: '제어 권한을 가진 역할' }
 ];

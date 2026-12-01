@@ -21,7 +21,7 @@ const { container } = vi.hoisted(() => ({
 		guildService: {},
 		guildMixer: {
 			getMixerSettings: vi.fn(async () => ({
-				gaplessEnabled: false,
+				silenceSkip: false,
 				crossfadeEnabled: false,
 				automixEnabled: true
 			}))
@@ -91,11 +91,11 @@ describe('shouldPreserveTransition', () => {
 	});
 });
 
-describe('handleMixerNeedNext with AutoMix (gapless=false)', () => {
+describe('handleMixerNeedNext with 자동 믹스 (gapless=false)', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.mocked(container.guildMixer.getMixerSettings).mockResolvedValue({
-			gaplessEnabled: false,
+			silenceSkip: false,
 			crossfadeEnabled: false,
 			automixEnabled: true
 		});
@@ -165,7 +165,7 @@ describe('handleMixerNeedNext SponsorBlock incoming start', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.mocked(container.guildMixer.getMixerSettings).mockResolvedValue({
-			gaplessEnabled: false,
+			silenceSkip: false,
 			crossfadeEnabled: true,
 			automixEnabled: false
 		});

@@ -80,11 +80,9 @@ export const CHAT_TOOL_TOGGLE_FIELDS = {
 export type ChatToolName = keyof typeof CHAT_TOOL_TOGGLE_FIELDS;
 
 export interface MixerSettings {
-	gaplessEnabled: boolean;
+	silenceSkip: boolean;
 	crossfadeEnabled: boolean;
 	crossfadeMs: number;
 	normalizationEnabled: boolean;
 	automixEnabled: boolean;
-	automixMaxTempoChange: number;
-	automixMinConfidence: number;
 }

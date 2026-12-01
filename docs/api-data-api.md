@@ -43,13 +43,14 @@ Routes are registered from `routes/index.ts`, one file per domain.
 
 | Route | Description | Notes | File |
 |---|---|---|---|
-| GET `/v1/youtube/search?query=` | YouTube search through Lavalink REST | Not cached. 503 when Lavalink REST is not configured | `routes/player.ts` |
+| GET `/v1/youtube/search?query=&limit=` | YouTube search through Lavalink REST (`limit` 1-30, default 8) | Not cached. 503 when Lavalink REST is not configured | `routes/player.ts` |
 | POST `/v1/playback/events` | Playback event ingestion from the bot | | `routes/player.ts` |
 | GET `/v1/player/:guildId` | Live player state | Unknown guilds return `player: null` plus hub status, not 404 | `routes/player.ts` |
 | GET `/v1/player/:guildId/stream` | Live player state as SSE | Keepalive comment every 15 s | `routes/player.ts` |
 | GET `/v1/player/:guildId/voice-context?userId=` | The requester's voice and permission state | Request/reply | `routes/player.ts` |
 | POST `/v1/internal/player/search` | Web player search | Request/reply | `routes/player.ts` |
 | POST `/v1/internal/player/play` | Web player play | Request/reply | `routes/player.ts` |
+| POST `/v1/internal/player/play-playlist` | Queue a saved playlist or a picked subset (max 500 tracks, first batch awaited and the rest queued in the background) | Request/reply | `routes/player.ts` |
 | POST `/v1/internal/player/control` | Web player control | Request/reply | `routes/player.ts` |
 
 ### Image rendering

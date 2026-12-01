@@ -1,6 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { PLAYER_WEB_SEEK_MAX_MS, playerWebControlActionSchema, playerWebPlayUriSchema, redisIdSchema } from '@sirubot/utils';
+import {
+	PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS,
+	PLAYER_WEB_SEEK_MAX_MS,
+	playerWebControlActionSchema,
+	playerWebPlayUriSchema,
+	redisIdSchema
+} from '@sirubot/utils';
 import { metrics } from '../utils/metrics.ts';
 import { sendError, guildIdParams, playerUserIdSchema, replyBotRelayFailure, type ReplySink } from './common.ts';
 import { searchLavalinkYoutube } from '../providers/lavalinkSearch.ts';
@@ -10,14 +16,16 @@ import { requestPlayerWeb, type PlayerWebResult } from '../services/playerWebHub
 
 export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkRestUrl?: string; lavalinkPassword?: string }): void {
 	fastify.get('/v1/youtube/search', async (request, reply) => {
-		const parsed = z.object({ query: z.string().trim().min(1).max(200) }).safeParse(request.query);
+		const parsed = z
+			.object({ query: z.string().trim().min(1).max(200), limit: z.coerce.number().int().min(1).max(30).optional() })
+			.safeParse(request.query);
 		if (!parsed.success) return reply.code(400).send({ error: 'invalid_query', message: '검색어는 1~200자까지 입력해 주세요.' });
 		if (!deps.lavalinkRestUrl || !deps.lavalinkPassword) {
 			return reply.code(503).send({ error: 'lavalink_not_configured', message: 'YouTube 검색이 아직 설정되지 않았어요.' });
 		}
 
 		try {
-			const tracks = await searchLavalinkYoutube(deps.lavalinkRestUrl, deps.lavalinkPassword, parsed.data.query);
+			const tracks = await searchLavalinkYoutube(deps.lavalinkRestUrl, deps.lavalinkPassword, parsed.data.query, parsed.data.limit);
 			return { tracks };
 		} catch {
 			return reply.code(502).send({
@@ -109,6 +117,12 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 		// Enforce http/https only to prevent Lavalink SSRF.
 		uri: playerWebPlayUriSchema
 	});
+	const playerWebPlayPlaylistSchema = z.object({
+		guildId: redisIdSchema,
+		userId: playerUserIdSchema,
+		playlistId: z.string().uuid(),
+		trackIds: z.array(z.string().min(1).max(64)).min(1).max(PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS).optional()
+	});
 	const playerWebControlSchema = z.object({
 		guildId: redisIdSchema,
 		userId: playerUserIdSchema,
@@ -170,6 +184,24 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 				uri
 			});
 			metrics.request('player-web-play');
+			return replyPlayerWebResult(reply, result);
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	fastify.post('/v1/internal/player/play-playlist', async (request, reply) => {
+		try {
+			const { guildId, userId, playlistId, trackIds } = playerWebPlayPlaylistSchema.parse(request.body);
+			const result = await requestPlayerWeb({
+				requestId: crypto.randomUUID(),
+				guildId,
+				userId,
+				kind: 'play-playlist',
+				playlistId,
+				...(trackIds !== undefined ? { trackIds } : {})
+			});
+			metrics.request('player-web-play-playlist');
 			return replyPlayerWebResult(reply, result);
 		} catch (error) {
 			return sendError(reply, error);

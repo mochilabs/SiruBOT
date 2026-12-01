@@ -39,11 +39,9 @@ interface AdminGuildDetail {
 	jtcMarkerChannelId: string | null;
 	jtcTemplate: string;
 	jtcUserLimit: number;
-	gaplessEnabled: boolean;
+	silenceSkip: boolean;
 	crossfadeEnabled: boolean;
 	automixEnabled: boolean;
-	automixMaxTempoChange: number;
-	automixMinConfidence: number;
 	crossfadeMs: number;
 	normalizationEnabled: boolean;
 	ttsAnnounceMode: "sequential" | "parallel" | "interrupt";
@@ -136,11 +134,9 @@ export function GuildEditDialog({
 					jtcEnabled: current.jtcEnabled,
 					jtcTemplate: current.jtcTemplate,
 					jtcUserLimit: current.jtcUserLimit,
-					gaplessEnabled: current.gaplessEnabled,
+					silenceSkip: current.silenceSkip,
 					crossfadeEnabled: current.crossfadeEnabled,
 					automixEnabled: current.automixEnabled,
-					automixMaxTempoChange: current.automixMaxTempoChange,
-					automixMinConfidence: current.automixMinConfidence,
 					crossfadeMs: current.crossfadeMs,
 					normalizationEnabled: current.normalizationEnabled,
 					ttsAnnounceMode: current.ttsAnnounceMode,
@@ -445,10 +441,10 @@ export function GuildEditDialog({
 								onChange={(checked) => setDraft((prev) => ({ ...prev, enableController: checked }))}
 							/>
 							<Switch
-								label="갭리스(Gapless)"
+								label="무음 스킵"
 								size="sm"
-								checked={current.gaplessEnabled}
-								onChange={(checked) => setDraft((prev) => ({ ...prev, gaplessEnabled: checked }))}
+								checked={current.silenceSkip}
+								onChange={(checked) => setDraft((prev) => ({ ...prev, silenceSkip: checked }))}
 							/>
 							<Switch
 								label="볼륨 정규화"
@@ -470,19 +466,6 @@ export function GuildEditDialog({
                                 <SelectTrigger aria-label="곡 전환 방식"><SelectValue>{(value) => isTransitionMode(value) ? TRANSITION_LABELS[value] : "끄기"}</SelectValue></SelectTrigger>
                                 <SelectContent>{TRANSITION_MODES.map((mode) => <SelectItem key={mode} value={mode}>{TRANSITION_LABELS[mode]}</SelectItem>)}</SelectContent>
                             </Select>
-                        </Field>
-
-                        <Field label="AutoMix 최대 템포 변경" description="비트 맞춤에 허용할 템포 변경 범위예요.">
-                            <Slider value={current.automixMaxTempoChange * 100} min={0} max={12} step={1}
-                                label="AutoMix 최대 템포 변경" showValue formatValue={(value) => `${value.toFixed(0)}%`}
-                                disabled={saving || !current.automixEnabled}
-                                onChange={(value) => setDraft((prev) => ({ ...prev, automixMaxTempoChange: value / 100 }))} />
-                        </Field>
-                        <Field label="AutoMix 최소 분석 신뢰도" description="높일수록 박자가 확실한 곡에만 적용해요.">
-                            <Slider value={current.automixMinConfidence} min={0} max={1} step={0.05}
-                                label="AutoMix 최소 분석 신뢰도" showValue formatValue={(value) => value.toFixed(2)}
-                                disabled={saving || !current.automixEnabled}
-                                onChange={(value) => setDraft((prev) => ({ ...prev, automixMinConfidence: value }))} />
                         </Field>
 
 						<div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface-2 p-3">

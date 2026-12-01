@@ -28,7 +28,14 @@ export interface YoutubeSearchTrack {
 	source: 'youtube';
 }
 
-export async function searchLavalinkYoutube(restUrl: string, password: string, query: string): Promise<YoutubeSearchTrack[]> {
+export const DEFAULT_YOUTUBE_SEARCH_LIMIT = 8;
+
+export async function searchLavalinkYoutube(
+	restUrl: string,
+	password: string,
+	query: string,
+	limit = DEFAULT_YOUTUBE_SEARCH_LIMIT
+): Promise<YoutubeSearchTrack[]> {
 	const base = new URL(restUrl);
 	const endpoint = new URL(`${base.pathname.replace(/\/+$/, '')}/v4/loadtracks`, base);
 	endpoint.searchParams.set('identifier', `ytsearch:${query}`);
@@ -44,7 +51,7 @@ export async function searchLavalinkYoutube(restUrl: string, password: string, q
 	if (!parsed.data.data || parsed.data.loadType === 'empty') return [];
 
 	const tracks = Array.isArray(parsed.data.data) ? parsed.data.data : parsed.data.data.tracks;
-	return tracks.slice(0, 8).flatMap(({ info }) => {
+	return tracks.slice(0, limit).flatMap(({ info }) => {
 		const id = info.identifier?.trim();
 		if (!id) return [];
 		return [

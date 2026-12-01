@@ -10,7 +10,7 @@ import { MixerService } from './mixerService.ts';
 import * as guildMixer from '../../../services/guildSettings/mixer.ts';
 
 vi.mock('../../../services/guildSettings/mixer.ts', () => ({
-	getMixerSettings: vi.fn().mockResolvedValue({ gaplessEnabled: true, crossfadeEnabled: true, crossfadeMs: 3000, normalizationEnabled: false })
+	getMixerSettings: vi.fn().mockResolvedValue({ silenceSkip: true, crossfadeEnabled: true, crossfadeMs: 3000, normalizationEnabled: false })
 }));
 const container: Record<string, any> = {
 	logger: { warn: vi.fn(), debug: vi.fn(), error: vi.fn() },
@@ -130,7 +130,7 @@ describe('MixerService v2 Protocol Tests', () => {
 		});
 	});
 
-	it('warms analysis once per target only with AutoMix and server support', async () => {
+	it('warms analysis once per target only with 자동 믹스 and server support', async () => {
 		const service = makeMixerService();
 		const player = fakePlayer() as CustomPlayer;
 		const track = { encoded: 'next', info: { isSeekable: true, isStream: false } } as Track;
@@ -290,7 +290,7 @@ describe('MixerService v2 Protocol Tests', () => {
 		vi.useRealTimers();
 	});
 
-	it('handleMixerNeedNext ignores solo TTS current track and retries 409 when gapless/crossfade are both off', async () => {
+	it('handleMixerNeedNext ignores solo TTS current track and retries 409 on the next arm', async () => {
 		const { handleMixerNeedNext } = await import('../lavalink/handlers/mixerHandlers.ts');
 		const { TTS_CLIP_REQUESTER_ID } = await import('../lavalink/requester.ts');
 		const { container } = await import('@sapphire/framework');
@@ -312,10 +312,6 @@ describe('MixerService v2 Protocol Tests', () => {
 		await handleMixerNeedNext(container as never, ttsPlayer, { remainingMs: 2000, currentTrackEncoded: 'tts-enc' });
 		expect(fetchMock).not.toHaveBeenCalled();
 
-		(guildMixer.getMixerSettings as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-			gaplessEnabled: false,
-			crossfadeEnabled: false
-		});
 		fetchMock
 			.mockResolvedValueOnce(
 				new Response(JSON.stringify({ error: 'STALE_EPOCH', lastKnownEpoch: 12 }), {
@@ -338,7 +334,7 @@ describe('MixerService v2 Protocol Tests', () => {
 			mixerRuntime: { pending: new Map(), transitionSeq: 0, lastTargetUid: null, invalidateTimer: null },
 			queue: {
 				current: { encoded: 'song-cur', requester: { id: 'user-1' } },
-				tracks: [{ encoded: 'song-next', requester: { id: 'user-1' } }],
+				tracks: [],
 				previous: []
 			}
 		} as unknown as CustomPlayer;
@@ -353,41 +349,6 @@ describe('MixerService v2 Protocol Tests', () => {
 			encodedTrack: null,
 			isEmpty: true
 		});
-	});
-
-	it('handleMixerNeedNext aborts when the trigger track changes during the settings await (F1)', async () => {
-		const { handleMixerNeedNext } = await import('../lavalink/handlers/mixerHandlers.ts');
-		const { container } = await import('@sapphire/framework');
-		const service = makeMixerService();
-		container.mixerService = service as any;
-
-		let releaseSettings!: () => void;
-		(guildMixer.getMixerSettings as ReturnType<typeof vi.fn>).mockReturnValueOnce(
-			new Promise((resolve) => {
-				releaseSettings = () => resolve({ gaplessEnabled: true, crossfadeEnabled: true });
-			})
-		);
-
-		const player = {
-			...fakePlayer(),
-			repeatMode: 'off',
-			playing: true,
-			currentEpoch: 5,
-			mixerRuntime: { pending: new Map(), transitionSeq: 0, lastTargetUid: null, invalidateTimer: null },
-			queue: {
-				current: { encoded: 'song-a', requester: { id: 'user-1' } },
-				tracks: [{ encoded: 'song-b', requester: { id: 'user-1' } }],
-				previous: []
-			}
-		} as unknown as CustomPlayer;
-
-		const promise = handleMixerNeedNext(container as never, player, { remainingMs: 5000, currentTrackEncoded: 'song-a' });
-		player.queue.current = { encoded: 'song-b', requester: { id: 'user-1' } } as any;
-		player.queue.tracks.splice(0, player.queue.tracks.length, { encoded: 'song-c', requester: { id: 'user-1' } } as any);
-		releaseSettings();
-		await promise;
-
-		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
 	it('repeatMode=queue returns current track when tracks is empty and rotates queue on commitLocal (B-1)', () => {
@@ -612,9 +573,9 @@ describe('MixerService v2 Protocol Tests', () => {
 	});
 });
 
-describe('AutoMix configuration', () => {
+describe('자동 믹스 configuration', () => {
 	const settings = {
-		gaplessEnabled: true,
+		silenceSkip: true,
 		crossfadeEnabled: true,
 		crossfadeMs: 5000,
 		normalizationEnabled: false,
@@ -622,103 +583,65 @@ describe('AutoMix configuration', () => {
 		automixMaxTempoChange: 0.06,
 		automixMinConfidence: 0.3
 	};
-	const supported = { bpmDetectionEnabled: false, beatmatchEnabled: false };
+	const patchBody = (fetchMock: ReturnType<typeof vi.fn>, call = 0) => JSON.parse(fetchMock.mock.calls[call][1].body);
 
 	afterEach(() => vi.unstubAllGlobals());
 
-	it('enables analysis and beat matching before configuring the overlap', async () => {
-		const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(supported)));
+	it('switches crossfade mode with one PATCH', async () => {
+		const fetchMock = vi.fn().mockImplementation(async () => new Response('{}'));
 		vi.stubGlobal('fetch', fetchMock);
 		await makeMixerService().setAutomix(fakePlayer(), settings);
-		expect(fetchMock.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/mixer/state', '/mixer/bpm', '/mixer/crossfade']);
-		expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
-			guildId: fakePlayer().guildId,
-			enabled: true,
-			beatmatchEnabled: true,
-			maxTempoChange: 0.06,
-			minConfidence: 0.3
-		});
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(new URL(url).pathname).toBe(`/mixer/${fakePlayer().guildId}`);
+		expect(init.method).toBe('PATCH');
+		expect(patchBody(fetchMock)).toEqual({ crossfade: { enabled: true, durationMs: 5000, mode: 'automix' } });
 	});
 
-	it('keeps ordinary crossfades working on an older plugin when AutoMix is off', async () => {
+	it('uses simple mode when 자동 믹스 is off', async () => {
 		const fetchMock = vi.fn().mockImplementation(async () => new Response('{}'));
 		vi.stubGlobal('fetch', fetchMock);
 		await makeMixerService().setAutomix(fakePlayer(), { ...settings, automixEnabled: false });
-		expect(fetchMock.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/mixer/state', '/mixer/crossfade']);
+		expect(patchBody(fetchMock).crossfade.mode).toBe('simple');
 	});
 
-	it('rejects enabling AutoMix on an older plugin before changing crossfade settings', async () => {
-		const fetchMock = vi.fn().mockResolvedValue(new Response('{}'));
+	it('keeps the saved mode when crossfade is toggled', async () => {
+		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue({ ...settings, automixEnabled: false });
+		const fetchMock = vi.fn().mockImplementation(async () => new Response('{}'));
 		vi.stubGlobal('fetch', fetchMock);
-		await expect(makeMixerService().setAutomix(fakePlayer(), settings)).rejects.toThrow('AutoMix를 지원하지');
+		await makeMixerService().setCrossfade(fakePlayer(), true, 4000);
+		expect(patchBody(fetchMock)).toEqual({ crossfade: { enabled: true, durationMs: 4000, mode: 'simple' } });
+	});
+
+	it('does not fail player setup on a node without PATCH /mixer', async () => {
+		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue(settings);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockImplementation(async () => new Response('{}', { status: 404 }))
+		);
+		await expect(makeMixerService().pushCrossfadeConfig(fakePlayer())).resolves.toBeUndefined();
+	});
+
+	it('restores every saved section in one PATCH', async () => {
+		vi.mocked(guildMixer.getMixerSettings).mockResolvedValueOnce({ ...settings, silenceSkip: false });
+		const fetchMock = vi.fn().mockImplementation(async () => new Response('{}'));
+		vi.stubGlobal('fetch', fetchMock);
+		await makeMixerService().pushCrossfadeConfig(fakePlayer());
 		expect(fetchMock).toHaveBeenCalledTimes(1);
-	});
-
-	it('disables both analysis gates before disabling crossfade', async () => {
-		const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(supported)));
-		vi.stubGlobal('fetch', fetchMock);
-		await makeMixerService().setCrossfade(fakePlayer(), false);
-		expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ enabled: false, beatmatchEnabled: false });
-		expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toMatchObject({ enabled: false });
-	});
-
-	it('restores ordinary mixer settings when a saved AutoMix preference meets an older node', async () => {
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValueOnce(settings).mockResolvedValueOnce(settings);
-		const fetchMock = vi.fn().mockImplementation(async () => new Response('{}'));
-		vi.stubGlobal('fetch', fetchMock);
-		await makeMixerService().pushCrossfadeConfig(fakePlayer());
-		expect(fetchMock.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
-			'/mixer/state',
-			'/mixer/crossfade',
-			'/mixer/normalization',
-			'/mixer/silence'
-		]);
-	});
-
-	it('restores persisted AutoMix settings through the player initialization path', async () => {
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValueOnce(settings).mockResolvedValueOnce(settings);
-		const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(supported)));
-		vi.stubGlobal('fetch', fetchMock);
-		await makeMixerService().pushCrossfadeConfig(fakePlayer());
-		expect(fetchMock.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
-			'/mixer/state',
-			'/mixer/bpm',
-			'/mixer/crossfade',
-			'/mixer/normalization',
-			'/mixer/silence'
-		]);
-		expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ enabled: true, beatmatchEnabled: true });
-	});
-
-	it('pushCrossfadeConfig sends enabled: false to /mixer/silence when gapless is false and automix is true', async () => {
-		const customSettings = {
-			gaplessEnabled: false,
-			crossfadeEnabled: true,
-			automixEnabled: true,
-			crossfadeMs: 3000,
-			normalizationEnabled: false,
-			automixMaxTempoChange: 0.06,
-			automixMinConfidence: 0.3
-		};
-		vi.mocked(guildMixer.getMixerSettings).mockReset();
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue(customSettings);
-		const fetchMock = vi.fn().mockImplementation(async () => new Response('{}'));
-		vi.stubGlobal('fetch', fetchMock);
-		const service = makeMixerService();
-		await service.pushCrossfadeConfig(fakePlayer());
-		const silenceCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/mixer/silence'));
-		expect(silenceCall).toBeDefined();
-		expect(JSON.parse(silenceCall![1].body)).toEqual({ guildId: '123456789012345678', enabled: false });
+		expect(patchBody(fetchMock)).toEqual({
+			crossfade: { enabled: true, durationMs: 5000, mode: 'automix' },
+			normalization: { enabled: false },
+			silenceSkip: { enabled: false }
+		});
 	});
 });
 
-it('sends silence config matching gapless setting', async () => {
+it('sends silence skip through the settings PATCH', async () => {
 	const fetchMock = vi.fn().mockImplementation(async () => new Response('{}'));
 	vi.stubGlobal('fetch', fetchMock);
-	const service = makeMixerService();
-	await service.setSilence(fakePlayer(), true);
-	expect(fetchMock.mock.calls[0][0]).toContain('/mixer/silence');
-	expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ guildId: '123456789012345678', enabled: true });
+	await makeMixerService().setSilence(fakePlayer(), true);
+	expect(new URL(fetchMock.mock.calls[0][0]).pathname).toBe(`/mixer/${fakePlayer().guildId}`);
+	expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ silenceSkip: { enabled: true } });
 });
 
 describe('rebuildMixerChain (노드 이전 뒤 체인 재구성)', () => {

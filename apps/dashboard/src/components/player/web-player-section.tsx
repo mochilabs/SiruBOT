@@ -9,6 +9,7 @@ import { ChevronRight, ListMusic, Loader2, Play, Search, X } from "lucide-react"
 
 import { PlayerClient, type PlayerTrack } from "@/app/player/[id]/player-client";
 import PlayerLiveTab from "@/components/player/player-live-tab";
+import { PlaylistPlayPicker } from "@/components/player/playlist-play-picker";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -326,6 +327,8 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 				</Button>
 			)}
 		</form>
+
+		<PlaylistPlayPicker guildId={guildId} canPlay={canPlay} />
 
 		{!canPlay && (
 			<p className="rounded-row bg-surface-2 px-4 py-3 text-sm text-muted-foreground">

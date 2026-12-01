@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 	getRelated: vi.fn(),
 	setRelated: vi.fn(),
 	getMixerSettings: vi.fn(),
-	setGapless: vi.fn(),
+	setSilenceSkip: vi.fn(),
 	setCrossfade: vi.fn(),
 	setNormalization: vi.fn(),
 	getTtsAnnounceMode: vi.fn(),
@@ -67,7 +67,7 @@ vi.mock('../../../../services/guildSettings/playback.ts', async (orig) => ({
 vi.mock('../../../../services/guildSettings/mixer.ts', async (orig) => ({
 	...(await orig()),
 	getMixerSettings: mocks.getMixerSettings,
-	setGapless: mocks.setGapless,
+	setSilenceSkip: mocks.setSilenceSkip,
 	setCrossfade: mocks.setCrossfade,
 	setNormalization: mocks.setNormalization
 }));
@@ -93,7 +93,7 @@ describe('musicSettingsGetTool', () => {
 		mocks.getRepeat.mockResolvedValue('off');
 		mocks.getRelated.mockResolvedValue(true);
 		mocks.getMixerSettings.mockResolvedValue({
-			gaplessEnabled: true,
+			silenceSkip: true,
 			crossfadeEnabled: false,
 			crossfadeMs: 3000,
 			normalizationEnabled: true
@@ -116,7 +116,7 @@ describe('musicSettingsGetTool', () => {
 			volume: 80,
 			repeat: 'off',
 			autoplay: true,
-			gapless: true,
+			silence_skip: true,
 			crossfade: {
 				enabled: false,
 				duration_seconds: 3
@@ -144,7 +144,7 @@ describe('musicSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		mocks.checkManageGuild.mockReturnValue(false);
 		mocks.hasDJRole.mockResolvedValue(false);
 		mocks.getMixerSettings.mockResolvedValue({
-			gaplessEnabled: true,
+			silenceSkip: true,
 			crossfadeEnabled: false,
 			crossfadeMs: 3000,
 			normalizationEnabled: false
@@ -162,7 +162,7 @@ describe('musicSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		mocks.hasDJRole.mockResolvedValue(false);
 
 		const ctx = createMockContext();
-		await expect(musicSettingsSetTool.execute({ gapless: true }, ctx)).rejects.toThrow(
+		await expect(musicSettingsSetTool.execute({ silence_skip: true }, ctx)).rejects.toThrow(
 			'음악 설정을 변경할 권한이 없어요. DJ 역할을 가지고 있거나 서버 관리 권한이 필요해요.'
 		);
 	});
@@ -173,12 +173,12 @@ describe('musicSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		mocks.getPlayer.mockReturnValue(undefined);
 
 		const ctx = createMockContext();
-		const raw = await musicSettingsSetTool.execute({ gapless: true }, ctx);
+		const raw = await musicSettingsSetTool.execute({ silence_skip: true }, ctx);
 		const res = JSON.parse(raw);
 
 		expect(res.status).toBe('ok');
-		expect(mocks.setGapless).toHaveBeenCalledWith(expect.anything(), 'test-guild', true);
-		expect(res.updated).toEqual({ gapless: true });
+		expect(mocks.setSilenceSkip).toHaveBeenCalledWith(expect.anything(), 'test-guild', true);
+		expect(res.updated).toEqual({ silence_skip: true });
 	});
 
 	it('DJ 역할을 가진 유저는 관리자 권한이 없어도 음악 설정을 변경할 수 있다', async () => {
@@ -209,7 +209,7 @@ describe('musicSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		mocks.checkManageGuild.mockReturnValue(false);
 		mocks.hasDJRole.mockResolvedValue(false);
 
-		await expect(musicSettingsSetTool.execute({ volume: 90, gapless: true }, createMockContext())).rejects.toThrow(
+		await expect(musicSettingsSetTool.execute({ volume: 90, silence_skip: true }, createMockContext())).rejects.toThrow(
 			'음악 설정을 변경할 권한이 없어요'
 		);
 		expect(mocks.setVolume).not.toHaveBeenCalled();

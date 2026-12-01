@@ -37,30 +37,3 @@ export function crossfadeModal(seconds: number) {
 			)
 		);
 }
-
-/** AutoMix 박자 분석 기준 — 비워 두면 기존 값을 유지해요 */
-export function automixModal(current: { maxTempoChangePercent: number; minConfidence: number }) {
-	return new ModalBuilder()
-		.setCustomId(settingsId.encode('automixModal'))
-		.setTitle('AutoMix 고급 설정')
-		.addComponents(
-			new ActionRowBuilder<TextInputBuilder>().addComponents(
-				new TextInputBuilder()
-					.setCustomId(settingsId.encode('automixTempoInput'))
-					.setLabel('최대 템포 변경 비율 (0~12%)')
-					.setStyle(TextInputStyle.Short)
-					.setRequired(false)
-					.setMaxLength(6)
-					.setValue(String(current.maxTempoChangePercent))
-			),
-			new ActionRowBuilder<TextInputBuilder>().addComponents(
-				new TextInputBuilder()
-					.setCustomId(settingsId.encode('automixConfidenceInput'))
-					.setLabel('최소 신뢰도 (0~1)')
-					.setStyle(TextInputStyle.Short)
-					.setRequired(false)
-					.setMaxLength(6)
-					.setValue(String(current.minConfidence))
-			)
-		);
-}

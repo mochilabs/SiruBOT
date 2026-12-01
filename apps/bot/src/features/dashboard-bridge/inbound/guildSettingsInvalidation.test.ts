@@ -36,7 +36,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	containerStub.audio.getPlayer.mockReturnValue(null);
 	containerStub.guildMixer.getMixerSettings.mockResolvedValue({
-		gaplessEnabled: true,
+		silenceSkip: true,
 		crossfadeEnabled: true,
 		crossfadeMs: 600,
 		normalizationEnabled: false
@@ -71,7 +71,6 @@ describe('길드 설정 무효화 리스너 (pub/sub 캐시 무효화)', () => {
 
 		void receive({ guildId: 'g2', reason: 'mixer' });
 
-		await vi.waitFor(() => expect(containerStub.guildMixer.getMixerSettings).toHaveBeenCalledWith(expect.anything(), 'g2'));
 		await vi.waitFor(() => expect(containerStub.mixerService.pushCrossfadeConfig).toHaveBeenCalledWith(player));
 		await vi.waitFor(() => expect(containerStub.mixerService.preloadUpcoming).toHaveBeenCalledWith(player, { force: true }));
 	});
@@ -98,52 +97,11 @@ describe('길드 설정 무효화 리스너 (pub/sub 캐시 무효화)', () => {
 		void receive({ guildId: 'g3' });
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
-		expect(containerStub.guildMixer.getMixerSettings).not.toHaveBeenCalled();
 		expect(containerStub.mixerService.pushCrossfadeConfig).not.toHaveBeenCalled();
 	});
 
 	it('서명 없이 퍼블리시되는 채널이라 서명 키가 있어도 평문을 받아요', async () => {
 		await receive({ guildId: 'g-plain' });
 		expect(containerStub.guildService.invalidate).toHaveBeenCalledWith('g-plain');
-	});
-
-	it('gapless=false, automix=true 설정 시 preloadUpcoming이 발생하고 clearNext는 호출되지 않는다', async () => {
-		const player = { guildId: 'g-automix' };
-		containerStub.audio.getPlayer.mockReturnValue(player);
-		containerStub.guildMixer.getMixerSettings.mockResolvedValueOnce({
-			gaplessEnabled: false,
-			crossfadeEnabled: false,
-			automixEnabled: true,
-			crossfadeMs: 600,
-			normalizationEnabled: false
-		});
-
-		void receive({ guildId: 'g-automix', reason: 'mixer' });
-
-		await vi.waitFor(() => expect(containerStub.guildMixer.getMixerSettings).toHaveBeenCalledWith(expect.anything(), 'g-automix'));
-		await vi.waitFor(() => expect(containerStub.mixerService.pushCrossfadeConfig).toHaveBeenCalledWith(player));
-		await vi.waitFor(() => {
-			expect(containerStub.mixerService.clearNext).not.toHaveBeenCalled();
-			expect(containerStub.mixerService.preloadUpcoming).toHaveBeenCalledWith(player, { force: true });
-		});
-	});
-
-	it('모든 전환 설정이 꺼져 있으면 clearNext가 발생하고 preloadUpcoming은 호출되지 않는다', async () => {
-		const player = { guildId: 'g-all-off' };
-		containerStub.audio.getPlayer.mockReturnValue(player);
-		containerStub.guildMixer.getMixerSettings.mockResolvedValueOnce({
-			gaplessEnabled: false,
-			crossfadeEnabled: false,
-			automixEnabled: false,
-			crossfadeMs: 600,
-			normalizationEnabled: false
-		});
-
-		void receive({ guildId: 'g-all-off', reason: 'mixer' });
-
-		await vi.waitFor(() => expect(containerStub.guildMixer.getMixerSettings).toHaveBeenCalledWith(expect.anything(), 'g-all-off'));
-		await vi.waitFor(() => expect(containerStub.mixerService.pushCrossfadeConfig).toHaveBeenCalledWith(player));
-		await vi.waitFor(() => expect(containerStub.mixerService.clearNext).toHaveBeenCalledWith(player, { force: true }));
-		expect(containerStub.mixerService.preloadUpcoming).not.toHaveBeenCalled();
 	});
 });

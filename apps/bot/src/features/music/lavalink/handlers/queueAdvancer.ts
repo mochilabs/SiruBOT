@@ -268,7 +268,7 @@ export class QueueAdvancer {
 					components: [notice(message)],
 					flags: [MessageFlags.IsComponentsV2]
 				});
-				await deletePanelNoticeLater(this.deps.guildService, String(player.guildId), sent);
+				await deletePanelNoticeLater(this.deps.guildService, String(player.guildId), sent, this.deps.guildJobScheduler);
 			}
 		} catch (error) {
 			this.logger.error(`Failed to send notification: ${error}`);

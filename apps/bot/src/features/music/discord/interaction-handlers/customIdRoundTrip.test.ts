@@ -7,7 +7,7 @@ import SettingsInteractionHandler, { SETTINGS_ACTIONS } from './settings.ts';
 import { SettingsModalHandler } from './settingsModal.ts';
 import { filterView } from '../views/filter.ts';
 import { settingsView, type SettingsMode } from '../views/settings.ts';
-import { automixModal, crossfadeModal, jtcTemplateModal } from '../settings/modals.ts';
+import { crossfadeModal, jtcTemplateModal } from '../settings/modals.ts';
 import { SETTINGS_SCREENS, isMusicSubpage } from '../settings/types.ts';
 import { searchResults } from '../views/search.ts';
 import { playlistLibraryView } from '../views/playlist.ts';
@@ -49,7 +49,7 @@ const BASE_GUILD = {
 const EXTRA_GUILD = {
 	volume: 100,
 	disabledModules: [],
-	gaplessEnabled: true,
+	silenceSkip: true,
 	crossfadeEnabled: false,
 	crossfadeMs: 5000,
 	normalizationEnabled: false,
@@ -146,19 +146,19 @@ describe('audio custom id round trips', () => {
 			...EXTRA_GUILD
 		};
 		for (const [action, entry] of Object.entries(SETTINGS_ACTIONS)) {
-			if (!('apply' in entry) || typeof entry.mode !== 'string') continue;
+			if (!('apply' in entry) || typeof entry.mode !== 'string' || !entry.control) continue;
 			const mode = entry.mode;
 			const actions = ids(settingsView(guild as never, mode).toJSON()).map((id) => settingsId.decode(id)?.action);
 			expect(actions, `${action} -> ${mode}`).toContain(action);
 		}
 	});
 
-	it('표의 모든 컨트롤이 자기 화면에만 그려지고, 컨트롤 없는 액션은 뒤로가기뿐이에요 (B-08)', () => {
+	it('표의 모든 컨트롤이 자기 화면에만 그려지고, 컨트롤 없는 액션은 뒤로가기와 옛 버튼 별칭뿐이에요 (B-08)', () => {
 		const guild = { ...BASE_GUILD, ...EXTRA_GUILD };
 		const noControl = Object.entries(SETTINGS_ACTIONS)
 			.filter(([, entry]) => !entry.control)
 			.map(([action]) => action);
-		expect(noControl).toEqual(['back']);
+		expect(noControl).toEqual(['back', 'toggleGapless']);
 		const renderedActions = (screen: SettingsMode) =>
 			ids(settingsView(guild as never, screen, { channelId: '9' }).toJSON()).map((id) => settingsId.decode(id)?.action);
 		for (const [action, entry] of Object.entries(SETTINGS_ACTIONS)) {
@@ -175,7 +175,7 @@ describe('audio custom id round trips', () => {
 	it('모달 ID는 모달 핸들러만 받아요 (믹서 모달 포함)', () => {
 		const modalHandler = new SettingsModalHandler(ctx, ctx);
 		const componentHandler = new SettingsInteractionHandler(ctx, ctx);
-		for (const modal of [crossfadeModal(5), automixModal({ maxTempoChangePercent: 6, minConfidence: 0.3 })]) {
+		for (const modal of [crossfadeModal(5)]) {
 			const [modalId, ...inputs] = [...JSON.stringify(modal.toJSON()).matchAll(/"custom_id":"([^"]+)"/g)].map((match) => match[1]!);
 			expect(modalHandler.parse({ customId: modalId } as never).isSome()).toBe(true);
 			for (const id of [modalId!, ...inputs]) expect(claims(componentHandler as never, id)).toBe(false);

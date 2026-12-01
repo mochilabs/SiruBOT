@@ -7,6 +7,6 @@ export function normalizeMixerToggles<T extends MixerTogglePatch>(patch: T): T &
 }
 
 export const MIXER_SETTING_KEYS = [
-  "gaplessEnabled", "crossfadeEnabled", "crossfadeMs", "normalizationEnabled",
-  "automixEnabled", "automixMaxTempoChange", "automixMinConfidence",
+  "silenceSkip", "crossfadeEnabled", "crossfadeMs", "normalizationEnabled",
+  "automixEnabled",
 ];

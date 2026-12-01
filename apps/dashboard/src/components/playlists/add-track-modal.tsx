@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useInView } from "react-intersection-observer";
 import { Search } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
@@ -10,6 +11,8 @@ import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { isYoutubeUrl } from "@/lib/youtube-url";
 import type { SearchedTrack } from "@/types/playlist";
+
+const RESULT_PAGE_SIZE = 8;
 
 interface AddTrackModalProps {
 	open: boolean;
@@ -39,6 +42,15 @@ export function AddTrackModal({
 	useEffect(() => {
 		if (!loading) setAddingId(null);
 	}, [loading]);
+
+	const [visibleCount, setVisibleCount] = useState(RESULT_PAGE_SIZE);
+	const { ref: moreRef, inView: moreInView } = useInView({ rootMargin: "0px 0px 120px 0px" });
+	useEffect(() => {
+		setVisibleCount(RESULT_PAGE_SIZE);
+	}, [searchedTracks]);
+	useEffect(() => {
+		if (moreInView && visibleCount < searchedTracks.length) setVisibleCount((count) => count + RESULT_PAGE_SIZE);
+	}, [moreInView, searchedTracks.length, visibleCount]);
 
 	return (
 		<ResponsiveModal
@@ -116,7 +128,7 @@ export function AddTrackModal({
 							</div>
 						) : (
 							<div className="space-y-1.5">
-								{searchedTracks.map((track) => (
+								{searchedTracks.slice(0, visibleCount).map((track) => (
 									<div
 										key={track.id}
 										className="flex min-w-0 items-center justify-between gap-2.5 rounded-card bg-surface-2 p-2 transition-colors duration-fast hover:bg-surface-3"
@@ -159,6 +171,7 @@ export function AddTrackModal({
 										</Button>
 									</div>
 								))}
+								{visibleCount < searchedTracks.length && <div ref={moreRef} aria-hidden className="h-6" />}
 							</div>
 						)}
 					</div>

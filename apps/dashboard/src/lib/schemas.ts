@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { CHAT_TOOL_MODES, EMBED_FIX_SITES, EMBED_FIX_TRANSLATE_LANGS } from "@sirubot/utils/chatTools";
 import {
 	AI_MODES,
-	AUTOMIX_MAX_TEMPO_CHANGE_RANGE,
-	AUTOMIX_MIN_CONFIDENCE_RANGE,
 	CROSSFADE_MS_RANGE,
 	JTC_TEMPLATE_MAX_LENGTH,
 	JTC_USER_LIMIT_RANGE,
@@ -73,19 +71,9 @@ export const guildSettingsSchema = z.object({
 		.min(JTC_USER_LIMIT_RANGE.min, "인원 제한은 0 이상이에요.")
 		.max(JTC_USER_LIMIT_RANGE.max, `인원 제한은 ${JTC_USER_LIMIT_RANGE.max} 이하여야 해요.`)
 		.optional(),
-	gaplessEnabled: z.boolean().optional(),
+	silenceSkip: z.boolean().optional(),
 	crossfadeEnabled: z.boolean().optional(),
 	automixEnabled: z.boolean().optional(),
-	automixMaxTempoChange: z
-		.number()
-		.min(AUTOMIX_MAX_TEMPO_CHANGE_RANGE.min, "템포 변경은 0% 이상이에요.")
-		.max(AUTOMIX_MAX_TEMPO_CHANGE_RANGE.max, "템포 변경은 12% 이하여야 해요.")
-		.optional(),
-	automixMinConfidence: z
-		.number()
-		.min(AUTOMIX_MIN_CONFIDENCE_RANGE.min, "분석 신뢰도는 0 이상이에요.")
-		.max(AUTOMIX_MIN_CONFIDENCE_RANGE.max, "분석 신뢰도는 1 이하여야 해요.")
-		.optional(),
 	crossfadeMs: z
 		.number()
 		.int("크로스페이드는 정수여야 해요.")
@@ -136,11 +124,9 @@ export const GUILD_SETTINGS_DEFAULTS = {
 	jtcMarkerChannelId: null,
 	jtcTemplate: "{user}의 방",
 	jtcUserLimit: 0,
-	gaplessEnabled: true,
+	silenceSkip: true,
 	crossfadeEnabled: true,
 	automixEnabled: false,
-	automixMaxTempoChange: 0.06,
-	automixMinConfidence: 0.30,
 	crossfadeMs: 5000,
 	normalizationEnabled: false,
 	ttsAnnounceMode: TTS_ANNOUNCE_MODE_DEFAULT,

@@ -2,13 +2,11 @@ import { Player, Track, UnresolvedTrack } from 'lavalink-client';
 import { CustomPlayer, transitionConfirmTimeoutMs } from './player/customPlayer.ts';
 import type { LavalinkDeps } from './deps.ts';
 import { isYouTubeSource } from '@sirubot/utils';
-import { needsUpcomingTrack } from '@sirubot/utils/mixerTransition';
 import { requesterIdOf, RELATED_TRACK_REQUESTER_ID } from './requester.ts';
 import { notifyQueueMutated } from './queue/queueWrapper.ts';
 import { isSameEncodedTrack } from './handlers/playbackWatchdog.ts';
 import { RelatedTrackHistory } from './player/relatedTrackHistory.ts';
 import { getConfig } from '../../../lib/config.ts';
-import * as guildMixer from '../../../services/guildSettings/mixer.ts';
 import * as guildPlayback from '../../../services/guildSettings/playback.ts';
 
 const highSimilarity = (): number => getConfig().autoplay.highSimilarity;
@@ -214,9 +212,6 @@ export const queueRelatedUpfront = async (deps: LavalinkDeps, player: CustomPlay
 		const relatedOn = await guildPlayback.getRelated(deps.guildService, player.guildId);
 		if (!relatedOn || player.repeatMode !== 'off') return null;
 		if (!currentTrack.info.identifier || !isYouTubeSource(currentTrack.info.sourceName)) return null;
-
-		const settings = await guildMixer.getMixerSettings(deps.guildService, gid);
-		if (!needsUpcomingTrack(settings)) return null;
 
 		const selectedTrack = await fetchRelatedCandidate(deps, player, currentTrack);
 		if (!selectedTrack) return null;

@@ -64,7 +64,7 @@ const SETTING_TABS: SettingTab[] = [
 		label: "오디오 필터",
 		controls: [
 			{ kind: "choice", id: "preset", name: "프리셋", options: ["표준", "베이스부스트", "나이트코어"], from: "표준", to: "베이스부스트" },
-			{ kind: "toggle", id: "gapless", name: "갭리스 재생", from: false, to: true },
+			{ kind: "toggle", id: "silenceSkip", name: "무음 스킵", from: false, to: true },
 			{ kind: "slider", id: "crossfade", name: "크로스페이드", min: 0, max: 10, step: 1, unit: "초", from: 0, to: 4 },
 		],
 	},

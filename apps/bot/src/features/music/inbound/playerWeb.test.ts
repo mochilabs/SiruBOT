@@ -363,4 +363,91 @@ describe('web player permissions', () => {
 		expect(publish.mock.calls[0][1]).toMatchObject({ play });
 		expect(publish.mock.calls[0][1].error).toBeUndefined();
 	});
+	describe('play-playlist', () => {
+		const playlistId = '6f1c0f7e-3b0d-4c5e-9d57-0f2f2f9c1a11';
+		const setup = (opts: { owned?: boolean; voiceChannelId?: string | null; current?: boolean } = {}) => {
+			const { owned = true, voiceChannelId = 'vc-bot', current = false } = opts;
+			const publish = vi.fn();
+			const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+			const member = {
+				...memberBase,
+				displayName: 'User',
+				permissions: new PermissionsBitField(0n),
+				voice: { channelId: voiceChannelId, channel: null }
+			};
+			const entries = [
+				{ trackId: 'a', track: { title: 'A', url: 'https://example.com/a', source: 'youtube' } },
+				{ trackId: 'b', track: { title: 'B', url: 'https://example.com/b', source: 'youtube' } }
+			];
+			const playlistTrack = { findMany: vi.fn().mockResolvedValue(entries) };
+			const playlistPlayback = {
+				playSavedTracksProgressive: vi.fn().mockResolvedValue({ message: 'ok', queued: 2, total: 2 }),
+				isLoading: vi.fn().mockReturnValue(false)
+			};
+			Object.assign(container, {
+				client: {
+					guilds: {
+						cache: new Map([
+							[
+								'guild',
+								{
+									id: 'guild',
+									members: { cache: new Map([['user', member]]), me: { voice: { channelId: 'vc-bot' } } },
+									channels: { cache: new Map() }
+								}
+							]
+						])
+					}
+				},
+				audio: { getPlayer: vi.fn().mockReturnValue(current ? { queue: { current: {} } } : null) },
+				db: { playlist: { findFirst: vi.fn().mockResolvedValue(owned ? { id: playlistId, name: '내 목록' } : null) }, playlistTrack },
+				playlistPlayback,
+				guildService: {}
+			});
+			start(logger, publish);
+			return { publish, playlistTrack, playlistPlayback };
+		};
+		const send = (extra: object = {}) =>
+			JSON.stringify({
+				requestId: 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e',
+				guildId: 'guild',
+				userId: 'user',
+				kind: 'play-playlist',
+				playlistId,
+				...extra
+			});
+
+		it('내 플레이리스트의 곡을 순서대로 대기열에 올리고 결과를 알려요', async () => {
+			const { publish, playlistTrack, playlistPlayback } = setup();
+			harness.receive!(send());
+			await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
+			expect(playlistTrack.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { playlistId }, orderBy: { position: 'asc' } }));
+			expect(playlistPlayback.playSavedTracksProgressive).toHaveBeenCalledOnce();
+			expect(publish.mock.calls[0][1]).toMatchObject({ play: { status: 'started', title: '내 목록', count: 2 } });
+		});
+
+		it('곡을 골랐다면 고른 곡만 조회해요', async () => {
+			const { publish, playlistTrack } = setup({ current: true });
+			harness.receive!(send({ trackIds: ['b'] }));
+			await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
+			expect(playlistTrack.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { playlistId, trackId: { in: ['b'] } } }));
+			expect(publish.mock.calls[0][1]).toMatchObject({ play: { status: 'queued' } });
+		});
+
+		it('남의 플레이리스트는 재생하지 않아요', async () => {
+			const { publish, playlistPlayback } = setup({ owned: false });
+			harness.receive!(send());
+			await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
+			expect(publish.mock.calls[0][1].error).toBeTruthy();
+			expect(playlistPlayback.playSavedTracksProgressive).not.toHaveBeenCalled();
+		});
+
+		it('음성 채널에 없으면 곡을 추가하지 않아요', async () => {
+			const { publish, playlistPlayback } = setup({ voiceChannelId: null });
+			harness.receive!(send());
+			await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
+			expect(publish.mock.calls[0][1].error).toBeTruthy();
+			expect(playlistPlayback.playSavedTracksProgressive).not.toHaveBeenCalled();
+		});
+	});
 });

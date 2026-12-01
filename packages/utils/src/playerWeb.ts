@@ -5,6 +5,7 @@ import { redisIdSchema } from './redisChannels.js';
 export const playerWebKindSchema = z.enum([
 	'search',
 	'play',
+	'play-playlist',
 	'control',
 	'voice-context',
 	'filter-preset-list',
@@ -82,6 +83,15 @@ export const playerWebPlayRequestSchema = playerWebRequestBase.extend({
 	uri: playerWebPlayUriSchema
 });
 export type PlayerWebPlayRequest = z.infer<typeof playerWebPlayRequestSchema>;
+
+export const PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS = 500;
+
+export const playerWebPlayPlaylistRequestSchema = playerWebRequestBase.extend({
+	kind: z.literal('play-playlist'),
+	playlistId: z.string().uuid(),
+	trackIds: z.array(z.string().min(1).max(64)).min(1).max(PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS).optional()
+});
+export type PlayerWebPlayPlaylistRequest = z.infer<typeof playerWebPlayPlaylistRequestSchema>;
 
 const QUEUE_INDEX_MAX = 999;
 export const PLAYER_WEB_SEEK_MAX_MS = 86_400_000;

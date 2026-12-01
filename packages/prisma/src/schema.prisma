@@ -32,13 +32,11 @@ model Guild {
   jtcUserLimit       Int     @default(0)
   // "pink" | "blue" | "purple" | "green" | "orange" | "yellow"
   themePreset   String   @default("pink")
-  gaplessEnabled Boolean @default(true)
+  silenceSkip Boolean @default(true)
   crossfadeEnabled Boolean @default(true)
   crossfadeMs   Int      @default(5000)
   normalizationEnabled Boolean @default(false)
   automixEnabled Boolean @default(false)
-  automixMaxTempoChange Float @default(0.06)
-  automixMinConfidence Float @default(0.30)
   // "sequential" | "parallel" | "interrupt"
   ttsAnnounceMode      String   @default("sequential")
   // "all" | "channels" | "off"

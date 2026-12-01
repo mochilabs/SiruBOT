@@ -115,7 +115,7 @@ function mainText(guild: Guild): string {
 		`${emoji('repeat')} **반복 모드**: ${repeatLabels[guild.repeat] ?? '반복 없음'}`,
 		`${emoji('sparkle')} **추천 곡 자동재생**: ${onOff(guild.related)}`,
 		`${emoji('spectrum')} **컨트롤러**: ${onOff(guild.enableController)}`,
-		`${emoji('spectrum')} **곡 전환**: ${TRANSITION_LABELS[transitionMode(guild)]} · 갭리스 ${onOff(guild.gaplessEnabled)}`,
+		`${emoji('spectrum')} **곡 전환**: ${TRANSITION_LABELS[transitionMode(guild)]} · 무음 스킵 ${onOff(guild.silenceSkip)}`,
 		`${emoji('arrow_forward')} **SponsorBlock**: ${sponsorBlockStatus}`,
 		`${emoji('cd')} **DJ 역할**: ${guild.djRoleId ? `<@&${guild.djRoleId}>` : '없음 (모든 사용자)'}`,
 		`${emoji('scroll')} **텍스트 채널**: ${guild.textChannelId ? `<#${guild.textChannelId}>` : '설정 안 됨'}`,
@@ -196,8 +196,7 @@ function audioText(guild: Guild): string {
 		`-# 바꾸면 재생 중인 곡에도 바로 적용돼요. 서버 관리 권한이 필요해요.`,
 		``,
 		`**곡 전환**: ${TRANSITION_LABELS[mode]}${mode === 'crossfade' ? ` · 겹침 ${(guild.crossfadeMs / 1000).toFixed(1)}초` : ''}`,
-		`-# AutoMix 기준: 최대 템포 변경 ${(guild.automixMaxTempoChange * 100).toFixed(1)}%, 최소 신뢰도 ${guild.automixMinConfidence.toFixed(2)}`,
-		`**갭리스**: ${onOff(guild.gaplessEnabled)}`,
+		`**무음 스킵**: ${onOff(guild.silenceSkip)}`,
 		`**볼륨 정규화**: ${onOff(guild.normalizationEnabled)}`,
 		`**음성 안내 방식**: ${ANNOUNCE_MODE_LABELS[normalizeAnnounceMode(guild.ttsAnnounceMode)]}`
 	].join('\n');
