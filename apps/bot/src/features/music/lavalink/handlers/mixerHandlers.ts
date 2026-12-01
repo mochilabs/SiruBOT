@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { Track, TrackEndEvent } from 'lavalink-client';
-import { needsUpcomingTrack } from '@sirubot/utils/mixerTransition';
 import { sleep } from '@sirubot/utils/time';
 import { CustomPlayer } from '../player/customPlayer.ts';
 import type { LavalinkDeps } from '../deps.ts';
@@ -9,7 +8,6 @@ import { isTtsClip } from '../requester.ts';
 import { isSameEncodedTrack, isSameTrack, normalizeTrackEncoded, syncQueueToNowPlaying } from './playbackWatchdog.ts';
 import { MixerRequestError, type ArmRequestOptions } from '../mixerProtocol.ts';
 import { formatRecordError } from '../../application/trackService.ts';
-import * as guildMixer from '../../../../services/guildSettings/mixer.ts';
 import { isOverrideInFlight, sendOverride } from './mixerOverride.ts';
 
 export {
@@ -172,8 +170,6 @@ export async function handleMixerNeedNext(deps: LavalinkDeps, player: CustomPlay
 	if (isTtsClip(player.queue?.current)) return;
 
 	const triggerEncoded = player.queue.current?.encoded ?? null;
-	const settings = await guildMixer.getMixerSettings(deps.guildService, player.guildId).catch(() => null);
-	const shouldArm = settings ? needsUpcomingTrack(settings) : true;
 
 	const stale = () =>
 		isTtsClip(player.queue.current) ||
@@ -183,12 +179,12 @@ export async function handleMixerNeedNext(deps: LavalinkDeps, player: CustomPlay
 
 	if (stale()) return;
 
-	const target = shouldArm ? getTargetNextTrack(player) : null;
+	const target = getTargetNextTrack(player);
 	const key = randomUUID();
 
 	try {
 		const options = await armOptions(deps, player, target);
-		if (stale() || getTrackUid(shouldArm ? getTargetNextTrack(player) : null) !== getTrackUid(target)) return;
+		if (stale() || getTrackUid(getTargetNextTrack(player)) !== getTrackUid(target)) return;
 		cancelPendingInvalidate(player);
 		options.epoch = player.currentEpoch;
 		// Recorded before the call: the mixer's TrackStart can arrive over the socket before the HTTP reply.
@@ -213,9 +209,9 @@ export async function handleMixerNeedNext(deps: LavalinkDeps, player: CustomPlay
 		if (stale()) return;
 
 		try {
-			const latestTarget = shouldArm ? getTargetNextTrack(player) : null;
+			const latestTarget = getTargetNextTrack(player);
 			const options = await armOptions(deps, player, latestTarget);
-			if (stale() || getTrackUid(shouldArm ? getTargetNextTrack(player) : null) !== getTrackUid(latestTarget)) return;
+			if (stale() || getTrackUid(getTargetNextTrack(player)) !== getTrackUid(latestTarget)) return;
 			cancelPendingInvalidate(player);
 			options.epoch = player.currentEpoch;
 			rememberArmedStart(player, options);

@@ -45,14 +45,14 @@ All plugin APIs target `dev.arbjerg.lavalink:plugin-api` and `dev.arbjerg:lavapl
 
 ### 3RD-01. `mixer-plugin` (`lavalink_mixer`)
 
-- **Purpose:** A standalone plugin that provides gapless playback, crossfade, TTS ducking, and silence skipping without modifying Lavalink itself. It mixes PCM from a hidden secondary player for each guild at the beginning of the main filter chain.
+- **Purpose:** A standalone plugin that provides gapless advance, crossfade, TTS ducking, and silence skipping without modifying Lavalink itself. It mixes PCM from a hidden secondary player for each guild at the beginning of the main filter chain.
 - **Source:** Sibling project `../lavalink_mixer` (Kotlin, `dev.lavalink.mixer`). The JAR deployed to the server is a release/CI artifact from that repository.
 - **SiruBOT integration:**
   - `apps/bot/src/features/music/application/mixerService.ts`: REST wrapper for `/mixer/*` (protocol types and `MixerRequestError` in `apps/bot/src/features/music/lavalink/mixerProtocol.ts`)
   - `apps/bot/src/features/music/discord/commands/settings.ts`: mixer settings live under `/설정` (music group); changing settings needs the DJ role or admin rights
   - `apps/bot/src/features/music/lavalink/handlers/nodeHandler.ts`: receives the plugin's `op: "mixer"` WebSocket events and dispatches them to `mixerHandlers.ts`
   - `apps/bot/src/features/music/lavalink/handlers/trackStartOrchestrator.ts`, `queueAdvancer.ts`: confirm track starts and advance the queue after server-side transitions
-  - `apps/bot/src/services/guildSettings/mixer.ts`, `getMixerSettings()`: per-guild `MixerSettings` (gapless, crossfade and its length, normalization, AutoMix and its tempo/confidence limits)
+  - `apps/bot/src/services/guildSettings/mixer.ts`, `getMixerSettings()`: per-guild `MixerSettings` (silence skip, crossfade and its length, normalization, AutoMix on/off)
 
 **REST contract (v2 protocol):** The node password is sent verbatim in the `Authorization` header. The timeout is `MIXER_CALL_TIMEOUT_MS` (default 5 seconds, `apps/bot/src/lib/config.ts`). Because these paths are outside `/v4/`, the implementation uses plain `fetch` rather than `player.node.request()`. Queue mutations carry an `epoch` and an `Idempotency-Key` header and are serialized per guild.
 
@@ -62,12 +62,10 @@ All plugin APIs target `dev.arbjerg.lavalink:plugin-api` and `dev.arbjerg:lavapl
 | `POST /mixer/queue/invalidate` | Drop the armed slot for an epoch |
 | `POST /mixer/queue/override` | Play a track now (user skip) |
 | `POST /mixer/reset` | Reset the guild's mixer state for a new epoch |
-| `GET /mixer/state?guildId=` | Read state, including feature flags such as `adaptiveTransitionsSupported`, `bpmDetectionEnabled` and `announcementsQueued` |
+| `GET /mixer/state?guildId=` | Read state, including `crossfadeMode`, `adaptiveTransitionsSupported` and `announcementsQueued` |
 | `GET /mixer/info` | Protocol version and capability flags (`incomingStartPositionSupported`, `outgoingEndPositionSupported`) |
-| `POST /mixer/crossfade` | Crossfade on/off and length; also carries the AutoMix transition config |
-| `POST /mixer/bpm` | AutoMix BPM detection and beatmatching (`maxTempoChange`, `minConfidence`) |
+| `PATCH /mixer/{guildId}` | Partial settings update: `crossfade` (`enabled`, `durationMs`, `mode` = `simple` or `automix`), `normalization`, `silenceSkip`. Tempo and confidence limits are server `application.yml` only |
 | `POST /mixer/analyze` | Ask the node to analyze the upcoming track for AutoMix (only when `adaptiveTransitionsSupported`) |
-| `POST /mixer/normalization`, `POST /mixer/silence` | Volume normalization and silence trimming |
 | `POST /mixer/announce` | TTS overlay with music ducking. **Queued**, replies `202 {id, position, queueLength}` |
 | `POST /mixer/announce/cancel`, `DELETE /mixer/announce/queue` | Stop the active overlay; drop queued (not active) announcements. The bot uses both for the TTS `interrupt` announce mode |
 
@@ -93,7 +91,7 @@ All callers live in `mixerService.ts`. The plugin's `api/openapi.yaml` is the fu
 3. **Announcements queue; there is no 409:** `POST /mixer/announce` never reports "busy" — repeat calls stack into the queue and play sequentially. Surface the `position` from the `202` receipt instead of a retry hint, and do not treat a `202` as "speaking now".
 4. **Clamp crossfade duration:** The plugin accepts 500–30,000 ms; SiruBOT restricts it to 500–15,000 ms (`mixerService.ts`, `packages/utils/src/guildSettingsContract.ts`). Review both sides when changing the contract.
 5. **Confirm track starts:** Do not trust the server's `trackStart` payload blindly. Match it with `resolveStartedTrack` in `trackStartOrchestrator.ts`; keep the confirmation window controlled by `MIXER_CONFIRM_TIMEOUT_MS` (default 5 seconds, `apps/bot/src/lib/config.ts`, used in `queueAdvancer.ts`).
-6. **Respect capability flags:** Send `startPositionMs`/`outgoingEndPositionMs` only when `/mixer/info` reports support, and AutoMix calls only when `/mixer/state` reports the BPM fields; otherwise `setAutomix` throws `AutomixUnsupportedError` (`mixerService.ts`).
+6. **Respect capability flags:** Send `startPositionMs`/`outgoingEndPositionMs` only when `/mixer/info` reports support. The bot requires mixer plugin 1.0.0 or later: the retired per-setting endpoints no longer exist, and gapless advance is always on.
 
 ### 3RD-03. `youtube-plugin` (Official `youtube-source`)
 

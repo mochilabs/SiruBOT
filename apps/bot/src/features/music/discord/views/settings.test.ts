@@ -13,7 +13,7 @@ const GUILD = {
 	repeat: 'off',
 	related: false,
 	enableController: true,
-	gaplessEnabled: true,
+	silenceSkip: true,
 	normalizationEnabled: false,
 	crossfadeMs: 4000,
 	automixEnabled: true,
@@ -73,24 +73,24 @@ describe('settings 뷰: 음악 하위 이동', () => {
 		}
 	});
 
-	it('audio 화면의 버튼 4개는 한 줄에 놓여요', () => {
+	it('audio 화면의 버튼 3개는 한 줄에 놓여요', () => {
 		const buttonRows = rows('audio').filter((r) => r.components![0].type === ComponentType.Button && r.components!.length > 1);
-		expect(buttonRows[0].components).toHaveLength(4);
+		expect(buttonRows[0].components).toHaveLength(3);
 	});
 });
 
 describe('musicNavDescription', () => {
-	it('곡 전환·갭리스·DJ·스폰서블록을 한 줄로 요약해요 (100자 이하)', () => {
+	it('곡 전환·무음 스킵·DJ·스폰서블록을 한 줄로 요약해요 (100자 이하)', () => {
 		const text = musicNavDescription(GUILD);
-		expect(text).toContain('갭리스 켜짐');
+		expect(text).toContain('무음 스킵 켜짐');
 		expect(text).toContain('DJ 설정됨');
 		expect(text).toContain('스폰서블록 2개 구간');
 		expect(text.length).toBeLessThanOrEqual(100);
 	});
 
 	it('꺼진 상태도 요약해요', () => {
-		const text = musicNavDescription({ ...GUILD, gaplessEnabled: false, djRoleId: null, sponsorBlockSegments: [] } as unknown as Guild);
-		expect(text).toContain('갭리스 꺼짐');
+		const text = musicNavDescription({ ...GUILD, silenceSkip: false, djRoleId: null, sponsorBlockSegments: [] } as unknown as Guild);
+		expect(text).toContain('무음 스킵 꺼짐');
 		expect(text).toContain('DJ 미설정');
 		expect(text).toContain('스폰서블록 꺼짐');
 	});

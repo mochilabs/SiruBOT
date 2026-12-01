@@ -115,7 +115,7 @@ export function getDiscordEmbedInput(name: string, base: string): DiscordEmbedIn
 				imageUrl: `${base}${OG_IMAGES.track.url}`,
 				imageAlt: OG_IMAGES.track.alt,
 				highlights: [
-					"🎚️ **크로스페이드·갭리스** 곡과 곡 사이를 매끄럽게",
+					"🎚️ **크로스페이드·무음 스킵** 곡과 곡 사이를 매끄럽게",
 					"📝 **가사** 듣고 있는 곡 가사 바로 보기"
 				],
 				buttons: [{ ...chart, label: "차트 보기" }, invite, dashboard]

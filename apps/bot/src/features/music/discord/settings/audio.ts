@@ -5,7 +5,7 @@ import * as guildMixer from '../../../../services/guildSettings/mixer.ts';
 import * as guildPlayback from '../../../../services/guildSettings/playback.ts';
 import { ANNOUNCE_MODE_DESCRIPTIONS, ANNOUNCE_MODE_LABELS } from './labels.ts';
 import { applyMixerToPlayer } from './mixerApply.ts';
-import { automixModal, crossfadeModal } from './modals.ts';
+import { crossfadeModal } from './modals.ts';
 import type { SettingsEntry } from './types.ts';
 
 const TRANSITION_DESCRIPTIONS = {
@@ -42,22 +42,20 @@ export const audioActions = {
 					)
 		}
 	},
-	toggleGapless: {
+	toggleSilenceSkip: {
 		mode: 'audio',
 		apply: async ({ guildId, services }) => {
 			const current = await guildMixer.getMixerSettings(services.guildService, guildId);
-			const enabled = !current.gaplessEnabled;
-			await guildMixer.setGapless(services.guildService, guildId, enabled);
+			const enabled = !current.silenceSkip;
+			await guildMixer.setSilenceSkip(services.guildService, guildId, enabled);
 			return applyMixerToPlayer(services, guildId, async (player) => {
 				await services.mixerService.setSilence(player, enabled);
-				if (!enabled) await services.mixerService.clearNext(player, { force: true });
-				else await services.mixerService.preloadUpcoming(player, { force: true });
 			});
 		},
 		control: {
 			screen: 'audio',
 			row: 'toggles',
-			build: (guild) => new ButtonBuilder().setLabel(guild.gaplessEnabled ? '갭리스 끄기' : '갭리스 켜기').setStyle(ButtonStyle.Secondary)
+			build: (guild) => new ButtonBuilder().setLabel(guild.silenceSkip ? '무음 스킵 끄기' : '무음 스킵 켜기').setStyle(ButtonStyle.Secondary)
 		}
 	},
 	toggleNormalization: {
@@ -84,22 +82,6 @@ export const audioActions = {
 			screen: 'audio',
 			row: 'toggles',
 			build: () => new ButtonBuilder().setEmoji(emoji('repeat')).setLabel('겹침 시간 수정').setStyle(ButtonStyle.Secondary)
-		}
-	},
-	editAutomix: {
-		preDefer: async ({ interaction, guildId, services }) => {
-			const current = await guildMixer.getMixerSettings(services.guildService, guildId);
-			await interaction.showModal(
-				automixModal({
-					maxTempoChangePercent: Number((current.automixMaxTempoChange * 100).toFixed(1)),
-					minConfidence: Number(current.automixMinConfidence.toFixed(2))
-				})
-			);
-		},
-		control: {
-			screen: 'audio',
-			row: 'toggles',
-			build: () => new ButtonBuilder().setEmoji(emoji('spectrum')).setLabel('AutoMix 고급 설정').setStyle(ButtonStyle.Secondary)
 		}
 	},
 	selectAnnounceMode: {

@@ -38,7 +38,7 @@ const { container } = vi.hoisted(() => ({
 		guildPlayback: { getRelated: vi.fn(async () => false) },
 		guildMixer: {
 			getMixerSettings: vi.fn(async () => ({
-				gaplessEnabled: true,
+				silenceSkip: true,
 				crossfadeEnabled: false,
 				automixEnabled: false
 			}))
@@ -401,12 +401,12 @@ describe('autoPlayRelated transition gate', () => {
 	});
 });
 
-describe('queueRelatedUpfront with AutoMix (gapless=false)', () => {
+describe('queueRelatedUpfront with 자동 믹스 (gapless=false)', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.mocked(container.guildPlayback.getRelated).mockResolvedValue(true);
 		vi.mocked(container.guildMixer.getMixerSettings).mockResolvedValue({
-			gaplessEnabled: false,
+			silenceSkip: false,
 			crossfadeEnabled: true,
 			automixEnabled: true
 		});

@@ -7,7 +7,7 @@ import SettingsInteractionHandler, { SETTINGS_ACTIONS } from './settings.ts';
 import { SettingsModalHandler } from './settingsModal.ts';
 import { filterView } from '../views/filter.ts';
 import { settingsView, type SettingsMode } from '../views/settings.ts';
-import { automixModal, crossfadeModal, jtcTemplateModal } from '../settings/modals.ts';
+import { crossfadeModal, jtcTemplateModal } from '../settings/modals.ts';
 import { SETTINGS_SCREENS, isMusicSubpage } from '../settings/types.ts';
 import { searchResults } from '../views/search.ts';
 import { playlistLibraryView } from '../views/playlist.ts';
@@ -49,7 +49,7 @@ const BASE_GUILD = {
 const EXTRA_GUILD = {
 	volume: 100,
 	disabledModules: [],
-	gaplessEnabled: true,
+	silenceSkip: true,
 	crossfadeEnabled: false,
 	crossfadeMs: 5000,
 	normalizationEnabled: false,
@@ -175,7 +175,7 @@ describe('audio custom id round trips', () => {
 	it('모달 ID는 모달 핸들러만 받아요 (믹서 모달 포함)', () => {
 		const modalHandler = new SettingsModalHandler(ctx, ctx);
 		const componentHandler = new SettingsInteractionHandler(ctx, ctx);
-		for (const modal of [crossfadeModal(5), automixModal({ maxTempoChangePercent: 6, minConfidence: 0.3 })]) {
+		for (const modal of [crossfadeModal(5)]) {
 			const [modalId, ...inputs] = [...JSON.stringify(modal.toJSON()).matchAll(/"custom_id":"([^"]+)"/g)].map((match) => match[1]!);
 			expect(modalHandler.parse({ customId: modalId } as never).isSome()).toBe(true);
 			for (const id of [modalId!, ...inputs]) expect(claims(componentHandler as never, id)).toBe(false);

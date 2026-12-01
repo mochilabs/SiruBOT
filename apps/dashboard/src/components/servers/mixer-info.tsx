@@ -9,11 +9,11 @@ import { Portal, usePopoverCoords } from "@/components/overlay/portal";
 import { Button } from "@/components/ui/button";
 
 const COPY = {
-	gapless: {
-		title: "갭리스 재생",
-		description: "다음 곡을 미리 받아놓고, 현재 곡이 끝나는 순간 바로 틀어요. 곡이 바뀌는 사이의 짧은 공백이 사라져요.",
-		caption: "크로스페이드를 함께 켜면 이어지는 지점이 겹쳐져요.",
-		buttonLabel: "갭리스 재생 설명 보기",
+	silenceSkip: {
+		title: "무음 스킵",
+		description: "곡 끝에 길게 이어지는 무음 구간을 건너뛰고 다음 곡으로 넘어가요. 곡 사이의 빈 시간이 줄어들어요.",
+		caption: "크로스페이드나 자동 믹스와 함께 써도 돼요. 이때는 무음을 뺀 지점부터 겹쳐요.",
+		buttonLabel: "무음 스킵 설명 보기",
 	},
 	crossfade: {
 		title: "크로스페이드",
@@ -98,7 +98,7 @@ function CrossfadeGraph() {
 	);
 }
 
-function GaplessGraph() {
+function SilenceSkipGraph() {
 	const seam = BAR_COUNT / 2;
 
 	return (
@@ -157,7 +157,7 @@ export function MixerInfoTip({ kind }: { kind: MixerInfoKind }) {
 						>
 							<p className="text-sm font-bold text-foreground">{copy.title}</p>
 							<p className="mt-1 text-xs font-medium leading-relaxed text-muted-foreground">{copy.description}</p>
-							<div className="mt-2.5">{kind === "crossfade" ? <CrossfadeGraph /> : <GaplessGraph />}</div>
+							<div className="mt-2.5">{kind === "crossfade" ? <CrossfadeGraph /> : <SilenceSkipGraph />}</div>
 							<GraphLegend center={kind === "crossfade" ? "겹치는 구간" : "공백 0초"} centerTone={kind === "crossfade"} />
 							<p className="mt-1.5 text-sm text-muted-foreground">{copy.caption}</p>
 						</m.div>

@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  AUTOMIX_MAX_TEMPO_CHANGE_RANGE,
-  AUTOMIX_MIN_CONFIDENCE_RANGE,
   CROSSFADE_MS_RANGE,
   MUSIC_VOLUME_RANGE,
   SPONSORBLOCK_SEGMENTS,
@@ -96,11 +94,9 @@ interface MusicForm {
   volume: number;
   ttsVolume: number;
   ttsDuckLevel: number;
-  gaplessEnabled: boolean;
+  silenceSkip: boolean;
   crossfadeEnabled: boolean;
   automixEnabled: boolean;
-  automixMaxTempoChange: number;
-  automixMinConfidence: number;
   crossfadeMs: number;
   normalizationEnabled: boolean;
   ttsAnnounceMode: GuildSettings["ttsAnnounceMode"];
@@ -114,11 +110,9 @@ const toMusicForm = (settings: GuildSettings): MusicForm => ({
   volume: settings.volume,
   ttsVolume: settings.ttsVolume,
   ttsDuckLevel: settings.ttsDuckLevel,
-  gaplessEnabled: settings.gaplessEnabled,
+  silenceSkip: settings.silenceSkip,
   crossfadeEnabled: settings.crossfadeEnabled,
   automixEnabled: settings.automixEnabled,
-  automixMaxTempoChange: settings.automixMaxTempoChange,
-  automixMinConfidence: settings.automixMinConfidence,
   crossfadeMs: settings.crossfadeMs,
   normalizationEnabled: settings.normalizationEnabled,
   ttsAnnounceMode: settings.ttsAnnounceMode,
@@ -173,7 +167,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
             <SettingsSection
               title="곡 전환"
               summary={
-                mode === "off" ? "끄기" : mode === "crossfade" ? `크로스페이드 · ${(form.crossfadeMs / 1000).toFixed(1)}초` : "AutoMix"
+                mode === "off" ? "끄기" : mode === "crossfade" ? `크로스페이드 · ${(form.crossfadeMs / 1000).toFixed(1)}초` : "자동 믹스"
               }
             >
               <Field
@@ -181,7 +175,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                 label="곡 전환 방식"
                 description={
                   <span className="inline-flex flex-wrap items-center gap-1">
-                    끄기는 겹치기 없이, 크로스페이드는 고정 길이로, AutoMix는 분석에 맞춰 이어줘요.
+                    끄기는 겹치기 없이, 크로스페이드는 고정 길이로, 자동 믹스는 분석에 맞춰 이어줘요.
                     <MixerInfoTip kind="crossfade" />
                   </span>
                 }
@@ -220,41 +214,6 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                     disabled={saving}
                   />
                 </Field>
-              )}
-              {mode === "automix" && (
-                <>
-                  <p className="text-xs text-muted-foreground sm:text-sm">
-                    AutoMix는 두 곡의 박자와 템포를 맞춰 이어요. 분석이 어렵거나 템포 차이가 크면 일반 크로스페이드로 전환해요.
-                  </p>
-                  <Field label="최대 템포 변경" description="0% ~ 12%. 다음 곡의 템포를 조절할 수 있는 범위예요.">
-                    <Slider
-                      hideLabel
-                      value={form.automixMaxTempoChange * 100}
-                      onChange={(value) => patch({ automixMaxTempoChange: value / 100 })}
-                      min={0}
-                      max={Math.round(AUTOMIX_MAX_TEMPO_CHANGE_RANGE.max * 100)}
-                      step={1}
-                      label="최대 템포 변경"
-                      showValue
-                      formatValue={(value) => `${value.toFixed(0)}%`}
-                      disabled={saving}
-                    />
-                  </Field>
-                  <Field label="최소 분석 신뢰도" description="높일수록 박자가 확실한 곡에만 비트 맞춤을 적용해요.">
-                    <Slider
-                      hideLabel
-                      value={form.automixMinConfidence}
-                      onChange={(value) => patch({ automixMinConfidence: value })}
-                      min={AUTOMIX_MIN_CONFIDENCE_RANGE.min}
-                      max={AUTOMIX_MIN_CONFIDENCE_RANGE.max}
-                      step={0.05}
-                      label="최소 분석 신뢰도"
-                      showValue
-                      formatValue={(value) => value.toFixed(2)}
-                      disabled={saving}
-                    />
-                  </Field>
-                </>
               )}
             </SettingsSection>
 
@@ -306,13 +265,13 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
 
             <SettingsSection
               title="재생 품질"
-              summary={`갭리스 ${form.gaplessEnabled ? "켬" : "끔"} · 정규화 ${form.normalizationEnabled ? "켬" : "끔"}`}
+              summary={`무음 스킵 ${form.silenceSkip ? "켬" : "끔"} · 정규화 ${form.normalizationEnabled ? "켬" : "끔"}`}
             >
               <SettingsToggleRow
-                title="갭리스 재생"
+                title="무음 스킵"
                 description="다음 곡을 미리 받아 재생 사이의 끊김을 없애요."
-                extra={<MixerInfoTip kind="gapless" />}
-                control={<Switch checked={form.gaplessEnabled} onChange={(checked) => patch({ gaplessEnabled: checked })} disabled={saving} aria-label="갭리스 재생" />}
+                extra={<MixerInfoTip kind="silenceSkip" />}
+                control={<Switch checked={form.silenceSkip} onChange={(checked) => patch({ silenceSkip: checked })} disabled={saving} aria-label="무음 스킵" />}
               />
               <SettingsToggleRow
                 title="볼륨 정규화"

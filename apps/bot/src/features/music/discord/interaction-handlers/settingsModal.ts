@@ -12,7 +12,7 @@ import { notice } from '../../../../lib/notice.ts';
 import * as guildJtc from '../../../../services/guildSettings/jtc.ts';
 import * as guildMixer from '../../../../services/guildSettings/mixer.ts';
 
-const MODAL_ACTIONS = ['jtcTemplateModal', 'crossfadeModal', 'automixModal'] as const;
+const MODAL_ACTIONS = ['jtcTemplateModal', 'crossfadeModal'] as const;
 type ModalAction = (typeof MODAL_ACTIONS)[number];
 
 function parseOptionalNumber(raw: string): number | null {
@@ -45,7 +45,7 @@ export class SettingsModalHandler extends InteractionHandler {
 			if (!template) return this.replyError(interaction, '방 이름 템플릿을 입력해 주세요.');
 			await guildJtc.setJtcTemplate(this.container.guildService, interaction.guildId, template.slice(0, 100));
 			screen = 'jtc';
-		} else if (action === 'crossfadeModal') {
+		} else {
 			const seconds = parseOptionalNumber(interaction.fields.getTextInputValue(settingsId.encode('crossfadeInput')));
 			if (seconds === null || !Number.isFinite(seconds)) return this.replyError(interaction, '겹침 시간은 숫자(0.5~15초)로 입력해 주세요.');
 			try {
@@ -56,31 +56,6 @@ export class SettingsModalHandler extends InteractionHandler {
 			} catch (error) {
 				if (error instanceof RangeError) return this.replyError(interaction, error.message);
 				throw error;
-			}
-			screen = 'audio';
-		} else {
-			const tempo = parseOptionalNumber(interaction.fields.getTextInputValue(settingsId.encode('automixTempoInput')));
-			const confidence = parseOptionalNumber(interaction.fields.getTextInputValue(settingsId.encode('automixConfidenceInput')));
-			if ((tempo !== null && !Number.isFinite(tempo)) || (confidence !== null && !Number.isFinite(confidence))) {
-				return this.replyError(interaction, '숫자로 입력해 주세요. (최대 템포 변경 0~12, 최소 신뢰도 0~1)');
-			}
-			if (tempo !== null || confidence !== null) {
-				try {
-					const current = await guildMixer.getMixerSettings(this.container.guildService, interaction.guildId);
-					const saved = await guildMixer.setAutomix(
-						this.container.guildService,
-						interaction.guildId,
-						current.automixEnabled,
-						tempo === null ? undefined : tempo / 100,
-						confidence ?? undefined
-					);
-					result = await applyMixerToPlayer(this.container, interaction.guildId, (player) =>
-						this.container.mixerService.setAutomix(player, saved)
-					);
-				} catch (error) {
-					if (error instanceof RangeError) return this.replyError(interaction, error.message);
-					throw error;
-				}
 			}
 			screen = 'audio';
 		}

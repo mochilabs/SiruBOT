@@ -7,13 +7,9 @@ export interface MixerStateResponse {
 	lastKnownEpoch?: number;
 	crossfadeEnabled: boolean;
 	crossfadeMs: number;
-	fadeInMs: number;
+	crossfadeMode?: 'simple' | 'automix';
 	duckLevel: number;
 	normalizationEnabled?: boolean;
-	bpmDetectionEnabled?: boolean;
-	beatmatchEnabled?: boolean;
-	maxTempoChange?: number;
-	beatmatchMinConfidence?: number;
 	adaptiveTransitionsSupported?: boolean;
 	silenceEnabled?: boolean;
 	silenceThresholdDb?: number;

@@ -24,8 +24,8 @@ import { MusicSettings } from "./music-settings";
 
 afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
-describe("AutoMix 설정 화면", () => {
-  it("꺼짐 상태에서는 조절기를 숨기고 AutoMix 활성화는 크로스페이드와 함께 저장해요", async () => {
+describe("자동 믹스 설정 화면", () => {
+  it("꺼짐 상태에서는 조절기를 숨기고 자동 믹스 활성화는 크로스페이드와 함께 저장해요", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
     const host = document.createElement("div");
@@ -38,7 +38,7 @@ describe("AutoMix 설정 화면", () => {
       const modeSelect = host.querySelector<HTMLButtonElement>('[aria-label="곡 전환 방식"]');
       expect(modeSelect).toBeDefined();
       await act(async () => { modeSelect?.click(); });
-      const autoOption = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((element) => element.textContent === 'AutoMix');
+      const autoOption = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((element) => element.textContent === '자동 믹스');
       expect(autoOption).toBeDefined();
       await act(async () => { autoOption?.click(); });
       expect(patch).toHaveBeenCalledWith({ automixEnabled: true, crossfadeEnabled: true });

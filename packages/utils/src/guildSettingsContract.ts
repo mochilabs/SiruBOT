@@ -83,10 +83,6 @@ export const TTS_DUCK_LEVEL_RANGE = { min: 0, max: 1 } as const;
 // 15s upper bound is the Lavalink mixer plugin's overlap limit.
 export const CROSSFADE_MS_RANGE = { min: 500, max: 15000 } as const;
 
-export const AUTOMIX_MAX_TEMPO_CHANGE_RANGE = { min: 0, max: 0.12 } as const;
-
-export const AUTOMIX_MIN_CONFIDENCE_RANGE = { min: 0, max: 1 } as const;
-
 export const JTC_USER_LIMIT_RANGE = { min: 0, max: 99 } as const;
 
 export const JTC_TEMPLATE_MAX_LENGTH = 100;

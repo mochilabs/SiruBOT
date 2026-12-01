@@ -99,7 +99,7 @@ describe('settings 액션 표', () => {
 
 	it('표의 모든 항목이 settingsId 액션과 일치해요 (모달 ID 제외)', () => {
 		const actions = Object.keys(SETTINGS_ACTIONS).sort();
-		expect(actions).toHaveLength(34);
+		expect(actions).toHaveLength(33);
 		for (const action of actions) expect(settingsId.decode(settingsId.encode(action as 'back'))?.action).toBe(action);
 	});
 
@@ -302,7 +302,7 @@ describe('settings 액션 표', () => {
 });
 
 describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /채팅설정 /채팅유틸)', () => {
-	const MIXER = { gaplessEnabled: true, normalizationEnabled: false, automixEnabled: false, crossfadeEnabled: false };
+	const MIXER = { silenceSkip: true, normalizationEnabled: false, automixEnabled: false, crossfadeEnabled: false };
 
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -342,16 +342,15 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 		expect(interaction.followUp).not.toHaveBeenCalled();
 	});
 
-	it('toggleGapless는 값을 뒤집고 플레이어의 무음·예열을 맞춰요', async () => {
-		const { services, player } = await run('toggleGapless', makeInteraction('button'));
-		expect(guildMixer.setGapless).toHaveBeenCalledWith(services.guildService, 'g1', false);
+	it('toggleSilenceSkip는 값을 뒤집고 플레이어의 무음 스킵를 맞춰요', async () => {
+		const { services, player } = await run('toggleSilenceSkip', makeInteraction('button'));
+		expect(guildMixer.setSilenceSkip).toHaveBeenCalledWith(services.guildService, 'g1', false);
 		expect(services.mixerService.setSilence).toHaveBeenCalledWith(player, false);
-		expect(services.mixerService.clearNext).toHaveBeenCalledWith(player, { force: true });
 		vi.clearAllMocks();
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue({ ...MIXER, gaplessEnabled: false } as never);
-		const on = await run('toggleGapless', makeInteraction('button'));
-		expect(guildMixer.setGapless).toHaveBeenCalledWith(on.services.guildService, 'g1', true);
-		expect(on.services.mixerService.preloadUpcoming).toHaveBeenCalledWith(on.player, { force: true });
+		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue({ ...MIXER, silenceSkip: false } as never);
+		const on = await run('toggleSilenceSkip', makeInteraction('button'));
+		expect(guildMixer.setSilenceSkip).toHaveBeenCalledWith(on.services.guildService, 'g1', true);
+		expect(on.services.mixerService.setSilence).toHaveBeenCalledWith(on.player, true);
 	});
 
 	it('toggleNormalization은 값을 뒤집고 플레이어에 적용해요', async () => {
@@ -366,13 +365,11 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 		expect(guildPlayback.setTtsAnnounceMode).toHaveBeenLastCalledWith(expect.anything(), 'g1', 'parallel');
 	});
 
-	it('editCrossfade와 editAutomix는 deferUpdate 없이 모달만 열어요', async () => {
+	it('editCrossfade는 deferUpdate 없이 모달만 열어요', async () => {
 		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue({
-			crossfadeMs: 5000,
-			automixMaxTempoChange: 0.06,
-			automixMinConfidence: 0.3
+			crossfadeMs: 5000
 		} as never);
-		for (const action of ['editCrossfade', 'editAutomix']) {
+		for (const action of ['editCrossfade']) {
 			const interaction = makeInteraction('button');
 			await run(action, interaction);
 			expect(interaction.showModal, action).toHaveBeenCalledTimes(1);

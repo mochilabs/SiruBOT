@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
 	AI_MODES,
-	AUTOMIX_MAX_TEMPO_CHANGE_RANGE,
-	AUTOMIX_MIN_CONFIDENCE_RANGE,
 	CROSSFADE_MS_RANGE,
 	JTC_TEMPLATE_MAX_LENGTH,
 	JTC_USER_LIMIT_RANGE,
@@ -63,11 +61,6 @@ describe('guildSettingsContract 수치 범위', () => {
 
 	it('크로스페이드는 500ms~15000ms예요', () => {
 		expect(CROSSFADE_MS_RANGE).toEqual({ min: 500, max: 15000 });
-	});
-
-	it('AutoMix 템포 변경은 0~0.12, 분석 신뢰도는 0~1이에요', () => {
-		expect(AUTOMIX_MAX_TEMPO_CHANGE_RANGE).toEqual({ min: 0, max: 0.12 });
-		expect(AUTOMIX_MIN_CONFIDENCE_RANGE).toEqual({ min: 0, max: 1 });
 	});
 
 	it('임시 음성방 인원 제한은 0~99, 이름 템플릿은 100자예요', () => {

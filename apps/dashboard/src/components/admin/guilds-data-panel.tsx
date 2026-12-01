@@ -32,11 +32,9 @@ interface AdminGuildSummary {
 	ttsMode: string;
 	customCommandPrefix: string;
 	jtcEnabled: boolean;
-	gaplessEnabled: boolean;
+	silenceSkip: boolean;
 	crossfadeEnabled: boolean;
 	automixEnabled: boolean;
-	automixMaxTempoChange: number;
-	automixMinConfidence: number;
 	crossfadeMs: number;
 	normalizationEnabled: boolean;
 	countingEnabled: boolean;

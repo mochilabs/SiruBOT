@@ -24,15 +24,7 @@ export function isMusicSubpage(screen: SettingsScreen): screen is MusicSubpage {
 	return (MUSIC_SUBPAGES as readonly string[]).includes(screen);
 }
 
-export const SETTINGS_MODAL_ACTIONS = [
-	'jtcTemplateModal',
-	'jtcTemplateInput',
-	'crossfadeModal',
-	'crossfadeInput',
-	'automixModal',
-	'automixTempoInput',
-	'automixConfidenceInput'
-] as const;
+export const SETTINGS_MODAL_ACTIONS = ['jtcTemplateModal', 'jtcTemplateInput', 'crossfadeModal', 'crossfadeInput'] as const;
 export type SettingsModalAction = (typeof SETTINGS_MODAL_ACTIONS)[number];
 
 export type SettingsComponentAction = Exclude<NonNullable<ReturnType<typeof settingsId.decode>>['action'], SettingsModalAction>;

@@ -14,7 +14,7 @@ const MUSIC_SETTING_LABELS: Record<string, string> = {
 	volume: '기본 볼륨',
 	repeat: '반복 모드',
 	autoplay: '연관 재생',
-	gapless: '갭리스 재생',
+	silence_skip: '무음 스킵',
 	crossfade_enabled: '크로스페이드',
 	crossfade_duration_seconds: '크로스페이드 길이(초)',
 	normalization: '음량 평준화',
@@ -63,7 +63,7 @@ export function createMusicSettingsTools(
 		name: 'music_settings_get',
 		effect: 'read',
 		description:
-			'현재 서버의 음악 재생 설정(기본 볼륨, 반복 모드, 추천곡 자동재생, 갭리스, 크로스페이드, 음량 평준화, 곡 안내 낭독 모드, 컨트롤러 카드 표시 여부, 스폰서블록 건너뛰기)을 조회해요. 모든 사용자가 조회할 수 있어요.',
+			'현재 서버의 음악 재생 설정(기본 볼륨, 반복 모드, 추천곡 자동재생, 무음 스킵, 크로스페이드, 음량 평준화, 곡 안내 낭독 모드, 컨트롤러 카드 표시 여부, 스폰서블록 건너뛰기)을 조회해요. 모든 사용자가 조회할 수 있어요.',
 		properties: {},
 		required: [],
 		status: '시루가 음악 설정을 확인하는 중..',
@@ -86,7 +86,7 @@ export function createMusicSettingsTools(
 				volume,
 				repeat,
 				autoplay,
-				gapless: mixerSettings.gaplessEnabled,
+				silence_skip: mixerSettings.silenceSkip,
 				crossfade: {
 					enabled: mixerSettings.crossfadeEnabled,
 					duration_seconds: mixerSettings.crossfadeMs / 1000
@@ -108,7 +108,7 @@ export function createMusicSettingsTools(
 		effect: 'settings',
 		description:
 			'서버의 음악 재생 설정을 변경해요. DJ 역할 또는 서버 관리자 권한이 필요해요. ' +
-			'지정한 항목만 변경돼요. 볼륨, 반복(off|track|queue), 연관재생(autoplay), 갭리스(gapless), 크로스페이드(crossfade_enabled, crossfade_duration_seconds), ' +
+			'지정한 항목만 변경돼요. 볼륨, 반복(off|track|queue), 연관재생(autoplay), 무음 스킵(silence_skip), 크로스페이드(crossfade_enabled, crossfade_duration_seconds), ' +
 			'음량 평준화(normalization), 곡 안내 낭독(announce_mode: sequential|parallel|interrupt), 컨트롤러(controller), 스폰서블록(sponsorblock).',
 		properties: {
 			volume: {
@@ -124,9 +124,9 @@ export function createMusicSettingsTools(
 				type: 'boolean',
 				description: '대기열 종료 시 유튜브 추천곡 자동 재생(연관 재생) 활성화 여부'
 			},
-			gapless: {
+			silence_skip: {
 				type: 'boolean',
-				description: '무음 구간 제거(갭리스 재생) 활성화 여부'
+				description: '곡 앞뒤 무음 구간 건너뛰기(무음 스킵) 활성화 여부'
 			},
 			crossfade_enabled: {
 				type: 'boolean',
@@ -202,15 +202,12 @@ export function createMusicSettingsTools(
 				updated.autoplay = updatedAutoplay;
 			}
 
-			if (args.gapless !== undefined && args.gapless !== null) {
-				const gapless = Boolean(args.gapless);
-				await guildMixer.setGapless(deps.guildService, guildId, gapless);
+			if (args.silence_skip !== undefined && args.silence_skip !== null) {
+				const silenceSkip = Boolean(args.silence_skip);
+				await guildMixer.setSilenceSkip(deps.guildService, guildId, silenceSkip);
 				const player = deps.getAudio()?.getPlayer?.(guildId);
-				if (player) {
-					if (!gapless) await deps.mixerService?.clearNext?.(player, { force: true }).catch(() => null);
-					else await deps.mixerService?.preloadUpcoming?.(player, { force: true }).catch(() => null);
-				}
-				updated.gapless = gapless;
+				if (player) await deps.mixerService?.setSilence?.(player, silenceSkip).catch(() => null);
+				updated.silence_skip = silenceSkip;
 			}
 
 			if (args.crossfade_enabled !== undefined || args.crossfade_duration_seconds !== undefined) {
