@@ -1,8 +1,8 @@
 "use client";
 
 import { Fragment, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 
-import { ExpandChevron } from "@/components/motion/form-icons";
 import { SectionLabel } from "@/components/primitives/section-label";
 import {
   SidebarIndicatorOverlay,
@@ -102,7 +102,14 @@ export function ServerFeatureSidebar({
                     className="relative z-10 mt-2 flex w-full items-center justify-between rounded-menu px-3.5 py-1.5 text-left text-2xs font-bold tracking-wide text-muted-foreground transition-colors duration-fast hover:bg-accent/15 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span>{groupTitle}</span>
-                    <ExpandChevron open={isOpen(item.group)} size={14} />
+                    <ChevronDown
+                      size={14}
+                      aria-hidden
+                      className={cn(
+                        "transition-transform duration-fast",
+                        !isOpen(item.group) && "-rotate-90",
+                      )}
+                    />
                   </button>
                 ) : groupTitle ? (
                   <ServerNavGroupLabel first={idx === 0}>
