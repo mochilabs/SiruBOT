@@ -2,6 +2,7 @@
 
 import { type ComponentType, useEffect, useRef, useState } from "react";
 
+import { CheckBoxIcon } from "@/components/motion/check-box-icon";
 import {
   AddCheckIcon,
   ExpandChevron,
@@ -40,7 +41,6 @@ import {
   RefreshSpinIcon,
   TrashConfirmIcon,
 } from "@/components/motion/ui-icons";
-import { CheckBoxIcon } from "@/components/motion/check-box-icon";
 import { FavoriteHeart } from "@/components/player/favorite-heart";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
