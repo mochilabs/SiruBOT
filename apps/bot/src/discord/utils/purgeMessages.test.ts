@@ -37,11 +37,15 @@ describe('메시지 청소 필터', () => {
 		expect(result.messages).toEqual([]);
 	});
 
-	it('봇이 보낸 메시지만 골라요', async () => {
+	it('시루봇이 보낸 메시지만 골라요. 다른 봇의 메시지는 제외해요', async () => {
 		const now = Date.now();
-		const page = [plain('human'), plain('bot', { author: { id: 'b', bot: true } })];
-		const result = await findMessagesToPurge(async (_, before) => (before ? [] : page), 5, { botOnly: true }, now);
-		expect(result.messages.map((message) => message.id)).toEqual(['bot']);
+		const page = [
+			plain('human'),
+			plain('other-bot', { author: { id: 'other-bot', bot: true } }),
+			plain('siru', { author: { id: 'siru', bot: true } })
+		];
+		const result = await findMessagesToPurge(async (_, before) => (before ? [] : page), 5, { botId: 'siru' }, now);
+		expect(result.messages.map((message) => message.id)).toEqual(['siru']);
 	});
 
 	it('키워드는 대소문자를 구분하지 않고 포함 여부로 골라요', async () => {

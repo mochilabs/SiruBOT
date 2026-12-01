@@ -13,7 +13,7 @@ export type PurgeCandidate = {
 
 export type PurgeFilter = {
 	userId?: string;
-	botOnly?: boolean;
+	botId?: string;
 	keyword?: string;
 	hasAttachment?: boolean;
 	hasLink?: boolean;
@@ -22,7 +22,7 @@ export type PurgeFilter = {
 
 export function matchesPurgeFilter(message: PurgeCandidate, filter: PurgeFilter, now: number) {
 	if (filter.userId && message.author.id !== filter.userId) return false;
-	if (filter.botOnly && !message.author.bot) return false;
+	if (filter.botId && message.author.id !== filter.botId) return false;
 	if (filter.keyword && !message.content.toLowerCase().includes(filter.keyword.toLowerCase())) return false;
 	if (filter.hasAttachment && message.attachments.size === 0) return false;
 	if (filter.hasLink && !LINK_PATTERN.test(message.content)) return false;

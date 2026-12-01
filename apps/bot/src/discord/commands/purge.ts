@@ -53,8 +53,8 @@ export class PurgeCommand extends Command {
 					option
 						.setName('bot')
 						.setNameLocalizations({ ko: '봇' })
-						.setDescription('봇이 보낸 메시지만 삭제해요. (선택)')
-						.setDescriptionLocalizations({ ko: '봇이 보낸 메시지만 삭제해요. (선택)' })
+						.setDescription('시루봇이 보낸 메시지만 삭제해요. 다른 봇의 메시지는 남겨요. (선택)')
+						.setDescriptionLocalizations({ ko: '시루봇이 보낸 메시지만 삭제해요. 다른 봇의 메시지는 남겨요. (선택)' })
 				)
 				.addBooleanOption((option) =>
 					option
@@ -112,10 +112,18 @@ export class PurgeCommand extends Command {
 		const target = interaction.options.getUser('user');
 		const keyword = interaction.options.getString('keyword')?.trim() || undefined;
 		const days = interaction.options.getInteger('days');
+		const botOnly = interaction.options.getBoolean('bot') ?? false;
+		if (botOnly && target) {
+			throw new UserError({
+				identifier: 'purge_bot_and_user',
+				message: `${emoji('error')} 대상 사용자와 시루봇 옵션은 함께 쓸 수 없어요.`,
+				context: { ephemeral: true }
+			});
+		}
 		const filter: PurgeFilter = {
 			userId: target?.id,
 			keyword,
-			botOnly: interaction.options.getBoolean('bot') ?? undefined,
+			botId: botOnly ? interaction.client.user.id : undefined,
 			hasAttachment: interaction.options.getBoolean('attachment') ?? undefined,
 			hasLink: interaction.options.getBoolean('link') ?? undefined,
 			sinceMs: days ? days * DAY_MS : undefined
@@ -177,7 +185,7 @@ export class PurgeCommand extends Command {
 function describeFilter(filter: PurgeFilter, targetName?: string) {
 	const parts: string[] = [];
 	if (filter.userId) parts.push(targetName ? `${targetName} 님` : '대상 사용자');
-	if (filter.botOnly) parts.push('봇 메시지');
+	if (filter.botId) parts.push('시루봇 메시지');
 	if (filter.keyword) parts.push(`키워드 "${filter.keyword}"`);
 	if (filter.hasAttachment) parts.push('첨부파일');
 	if (filter.hasLink) parts.push('링크');
