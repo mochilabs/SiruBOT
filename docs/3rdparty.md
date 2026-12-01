@@ -31,7 +31,7 @@
 | 3RD-05 | `lavalink-client` | Bot client library | Patched `2.11.0` (`apps/bot/package.json`) | `LavalinkManager`, Player / QueueStore hooks | `autoSkip: false` is required |
 | 3RD-06 | `discord.js` + `@sapphire/framework` | Bot framework | `^14.27.0` / `^5.5.1` | Slash command and precondition registration | Bot conventions are in `.claude/skills/sapphire-command` |
 | 3RD-07 | Prisma, Redis, Fastify, Next.js, Takumi, Sentry, etc. | Runtime dependencies | See table in Section 2 | Type and client contracts | Run `yarn generate` first |
-| 3RD-08 | lrclib, Open-Meteo, tracker.delivery, TV Asahi, YouTube internal API, Deezer, MusicBrainz, OpenAI-compatible LLM, side servers | External HTTP | `apps/data-api/src/providers/*`, `packages/isrc/src/providers/*`, bot clients | REST, including unofficial APIs | YouTube's internal API can change without notice |
+| 3RD-08 | lrclib, Open-Meteo, tracker.delivery, TV Asahi, YouTube internal API, Deezer, MusicBrainz, OpenAI-compatible LLM, side servers, Netease, Lrcmux | External HTTP | `apps/data-api/src/providers/*`, `packages/isrc/src/providers/*`, bot clients | REST, including unofficial APIs | YouTube's internal API can change without notice |
 
 For the overall system diagram, see [System Context in `architecture.md`, Section 2](./architecture.md#2-system-context). For the relationship between mixer and SiruBOT, consult the `../lavalink_mixer` documentation.
 
@@ -165,6 +165,8 @@ Most providers are called from `apps/data-api/src/providers/*`; the ISRC lookups
 | 3RD-08k | siru-tts (sibling side server) | `SIRU_TTS_URL` | `apps/bot/src/features/tts/`, voice catalog via data-api `routes/tts.ts` | TTS is off without the URL. |
 | 3RD-08l | siru_moji (sibling side server) | `SIRU_MOJI_URL`, key `SIRU_MOJI_AUTH_KEY ?? AUTH_KEY` | `apps/bot/src/features/emoji-maker/application/mojiClient.ts` | `/이모지만들기` is off without the URL. |
 | 3RD-08m | Web search for AI tools | SearXNG at `SEARXNG_BASE_URL` (toggle `ENABLE_SEARXNG`), fallback `lite.duckduckgo.com` | `apps/bot/src/features/ai-chat/application/aiTools/searchEngine.ts` | The DuckDuckGo fallback scrapes HTML and can break without notice. |
+| 3RD-08n | Netease Cloud Music (synced lyrics) | `music.163.com/api/cloudsearch/pc`, `music.163.com/api/song/lyric` | `providers/neteaseLyrics.ts` | Unofficial public API; response shape and rate-limit policy may change. |
+| 3RD-08o | Lrcmux (synced lyrics aggregate) | `api.lrcmux.dev/get` | `providers/lrcmuxLyrics.ts` | Unofficial aggregate over Musixmatch/KuGou/Deezer; source set and shape may change. |
 
 Authentication conventions (raw HTTP `Authorization` header and Redis hub channels) are documented in [Shared Contracts, Section 5 of `architecture.md`](./architecture.md#5-shared-contracts).
 

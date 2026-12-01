@@ -3,6 +3,8 @@ import type { LyricLine, LyricWord } from '@sirubot/utils/lrc';
 import { displayMetadata, durationMatches, normalizeArtist, normalizeTitle } from '@sirubot/utils/trackIdentity';
 import type { LyricsResult } from './types.ts';
 import { fetchCaptionLyrics } from './youtubeCaptions.ts';
+import { fetchNeteaseLyrics, fetchNeteaseLyricsForTrack } from './neteaseLyrics.ts';
+import { fetchLrcmuxLyricsForTrack } from './lrcmuxLyrics.ts';
 
 const LRCLIB_API = 'https://lrclib.net/api';
 const TIMEOUT_MS = 10_000;
@@ -238,8 +240,12 @@ async function searchByQuery(query: string, matchKind: 'query', accept?: (track:
 
 export async function fetchLyrics(query: string): Promise<LyricsResult> {
 	const found = await searchByQuery(query, 'query');
-	if (!found) throw new LyricsNotFoundError();
-	return found;
+	if (found?.syncedLyrics) return found;
+	// LRCLIB가 평문만 주면 싱크를 가진 Netease를 먼저 시도해요.
+	const netease = await fetchNeteaseLyrics(query).catch(() => null);
+	if (netease?.syncedLyrics) return netease;
+	if (found) return found;
+	throw new LyricsNotFoundError();
 }
 
 export async function fetchLyricsForTrack(query: LyricsTrackQuery): Promise<LyricsResult> {
@@ -268,11 +274,22 @@ export async function fetchLyricsForTrack(query: LyricsTrackQuery): Promise<Lyri
 	}
 	const captions = await captionResult(query, cleaned);
 	if (captions.result) return captions.result;
+
+	// Netease·Lrcmux는 LRCLIB에 싱크가 없고 자막도 없을 때 싱크 가사(LRC)를 보강해요.
+	const netease = await fetchNeteaseLyricsForTrack(cleaned, query.durationMs).catch(() => null);
+	if (netease?.syncedLyrics) return netease;
+	const lrcmux = await fetchLrcmuxLyricsForTrack(cleaned).catch(() => null);
+	if (lrcmux?.syncedLyrics) return lrcmux;
+
 	if (plainOnly) return { ...toResult(plainOnly.track, plainOnly.kind), captionStatus: captions.status };
 
 	const fallback = await searchByQuery(`${cleaned.artist} ${cleaned.track}`, 'query', (t) => isLooseSameTrack(t, query, cleaned));
-	if (!fallback) throw new LyricsNotFoundError();
-	return { ...fallback, captionStatus: captions.status };
+	if (fallback) return { ...fallback, captionStatus: captions.status };
+
+	const neteaseQ = await fetchNeteaseLyrics(`${cleaned.artist} ${cleaned.track}`).catch(() => null);
+	if (neteaseQ) return neteaseQ;
+
+	throw new LyricsNotFoundError();
 }
 
 /** 2: 번역 자막을 원문으로 쓰던 결과와 같은 줄을 다 합치던 결과를 버려요 */

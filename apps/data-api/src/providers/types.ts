@@ -38,7 +38,7 @@ export interface LyricsResult {
 	durationSec?: number | null;
 	hasWordSync?: boolean;
 	wordSync?: LyricLine[] | null;
-	matchKind?: 'get' | 'search' | 'query' | 'captions';
+	matchKind?: 'get' | 'search' | 'query' | 'captions' | 'netease' | 'lrcmux';
 	captionTranslation?: Record<string, string> | null;
 	captionStatus?: 'ok' | 'none' | 'error' | null;
 	translation?: { status: 'ready' | 'pending' | 'none'; lines: Record<string, string> | null };
