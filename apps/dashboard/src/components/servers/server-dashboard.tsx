@@ -17,6 +17,7 @@ import {
   LayoutGrid,
   MessageSquare,
   Music,
+  Power,
   Radio,
   ShieldAlert,
   ShieldCheck,
@@ -28,7 +29,6 @@ import {
   Volume2,
 } from "lucide-react";
 
-import { PowerToggleIcon } from "@/components/motion/form-icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -231,7 +231,7 @@ export function ServerDashboard({
                   onClick={() => void enableActiveModule()}
                   className="shrink-0"
                 >
-                  <PowerToggleIcon on={savingModules} size={14} />
+                  <Power size={14} aria-hidden />
                   모듈 켜기
                 </Button>
               </div>

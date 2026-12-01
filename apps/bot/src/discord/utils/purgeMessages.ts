@@ -42,12 +42,12 @@ export async function findMessagesToPurge<T extends PurgeCandidate>(
 	while (messages.length < amount && scanned < MAX_SCAN) {
 		const page = await fetchPage(PAGE_SIZE, before);
 		if (!page.length) break;
-		scanned += page.length;
 		for (const message of page) {
 			if (now - message.createdTimestamp >= MAX_AGE_MS) return { messages, scanned, limitReached: false };
 			if (filter.sinceMs !== undefined && now - message.createdTimestamp > filter.sinceMs) {
 				return { messages, scanned, limitReached: false };
 			}
+			scanned += 1;
 			if (matchesPurgeFilter(message, filter, now)) messages.push(message);
 			if (messages.length === amount) break;
 		}

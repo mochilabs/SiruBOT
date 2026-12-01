@@ -120,7 +120,7 @@ export class PurgeCommand extends Command {
 			hasLink: interaction.options.getBoolean('link') ?? undefined,
 			sinceMs: days ? days * DAY_MS : undefined
 		};
-		const conditions = describeFilter(filter);
+		const conditions = describeFilter(filter, target?.username);
 
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 
@@ -174,9 +174,9 @@ export class PurgeCommand extends Command {
 	}
 }
 
-function describeFilter(filter: PurgeFilter) {
+function describeFilter(filter: PurgeFilter, targetName?: string) {
 	const parts: string[] = [];
-	if (filter.userId) parts.push('대상 사용자');
+	if (filter.userId) parts.push(targetName ? `${targetName} 님` : '대상 사용자');
 	if (filter.botOnly) parts.push('봇 메시지');
 	if (filter.keyword) parts.push(`키워드 "${filter.keyword}"`);
 	if (filter.hasAttachment) parts.push('첨부파일');
