@@ -146,19 +146,19 @@ describe('audio custom id round trips', () => {
 			...EXTRA_GUILD
 		};
 		for (const [action, entry] of Object.entries(SETTINGS_ACTIONS)) {
-			if (!('apply' in entry) || typeof entry.mode !== 'string') continue;
+			if (!('apply' in entry) || typeof entry.mode !== 'string' || !entry.control) continue;
 			const mode = entry.mode;
 			const actions = ids(settingsView(guild as never, mode).toJSON()).map((id) => settingsId.decode(id)?.action);
 			expect(actions, `${action} -> ${mode}`).toContain(action);
 		}
 	});
 
-	it('표의 모든 컨트롤이 자기 화면에만 그려지고, 컨트롤 없는 액션은 뒤로가기뿐이에요 (B-08)', () => {
+	it('표의 모든 컨트롤이 자기 화면에만 그려지고, 컨트롤 없는 액션은 뒤로가기와 옛 버튼 별칭뿐이에요 (B-08)', () => {
 		const guild = { ...BASE_GUILD, ...EXTRA_GUILD };
 		const noControl = Object.entries(SETTINGS_ACTIONS)
 			.filter(([, entry]) => !entry.control)
 			.map(([action]) => action);
-		expect(noControl).toEqual(['back']);
+		expect(noControl).toEqual(['back', 'toggleGapless']);
 		const renderedActions = (screen: SettingsMode) =>
 			ids(settingsView(guild as never, screen, { channelId: '9' }).toJSON()).map((id) => settingsId.decode(id)?.action);
 		for (const [action, entry] of Object.entries(SETTINGS_ACTIONS)) {

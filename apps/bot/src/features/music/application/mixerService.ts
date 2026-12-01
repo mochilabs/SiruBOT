@@ -30,12 +30,16 @@ interface MixerSettingsPatch {
 	silenceSkip?: { enabled?: boolean };
 }
 
+function clampCrossfadeMs(ms: number): number {
+	return Math.min(MAX_CROSSFADE_MS, Math.max(MIN_CROSSFADE_MS, ms));
+}
+
 function crossfadePatch(
 	settings: Pick<MixerSettings, 'crossfadeEnabled' | 'automixEnabled' | 'crossfadeMs'>
 ): NonNullable<MixerSettingsPatch['crossfade']> {
 	return {
 		enabled: settings.crossfadeEnabled || settings.automixEnabled,
-		durationMs: Math.min(MAX_CROSSFADE_MS, Math.max(MIN_CROSSFADE_MS, settings.crossfadeMs)),
+		durationMs: clampCrossfadeMs(settings.crossfadeMs),
 		mode: settings.automixEnabled ? 'automix' : 'simple'
 	};
 }
@@ -450,7 +454,9 @@ export class MixerService {
 	}
 
 	public async setCrossfade(player: Player, enabled: boolean, durationMs?: number): Promise<MixerStateResponse> {
-		const res = (await this.patchSettings(player, { crossfade: { enabled, durationMs } })) as MixerStateResponse;
+		const settings = await guildMixer.getMixerSettings(this.deps.guildService, player.guildId);
+		const crossfade = { ...crossfadePatch(settings), enabled, ...(durationMs === undefined ? {} : { durationMs: clampCrossfadeMs(durationMs) }) };
+		const res = (await this.patchSettings(player, { crossfade })) as MixerStateResponse;
 		this.notifyIfPlaying(player);
 		return res;
 	}
@@ -487,11 +493,18 @@ export class MixerService {
 
 	public async pushCrossfadeConfig(player: Player): Promise<void> {
 		const settings = await guildMixer.getMixerSettings(this.deps.guildService, player.guildId);
-		await this.patchSettings(player, {
-			crossfade: crossfadePatch(settings),
-			normalization: { enabled: settings.normalizationEnabled },
-			silenceSkip: { enabled: settings.silenceSkip }
-		});
+		try {
+			await this.patchSettings(player, {
+				crossfade: crossfadePatch(settings),
+				normalization: { enabled: settings.normalizationEnabled },
+				silenceSkip: { enabled: settings.silenceSkip }
+			});
+		} catch (error) {
+			if (!(error instanceof MixerRequestError) || (error.status !== 404 && error.status !== 405)) throw error;
+			this.deps.logger.warn(
+				`[mixer] 노드가 PATCH /mixer를 지원하지 않아요. mixer 플러그인을 1.0.0 이상으로 올려 주세요 (guild ${player.guildId})`
+			);
+		}
 	}
 
 	public async ensureMixerFilter(player: Player): Promise<void> {

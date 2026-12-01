@@ -61,6 +61,7 @@ export const settingsId = defineCustomId({
 		selectJtcLimit: {},
 		selectTransition: {},
 		toggleSilenceSkip: {},
+		toggleGapless: {},
 		toggleNormalization: {},
 		editCrossfade: {},
 		selectAnnounceMode: {},

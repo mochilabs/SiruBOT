@@ -605,11 +605,21 @@ describe('자동 믹스 configuration', () => {
 		expect(patchBody(fetchMock).crossfade.mode).toBe('simple');
 	});
 
-	it('disables crossfade without touching the mode', async () => {
+	it('keeps the saved mode when crossfade is toggled', async () => {
+		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue({ ...settings, automixEnabled: false });
 		const fetchMock = vi.fn().mockImplementation(async () => new Response('{}'));
 		vi.stubGlobal('fetch', fetchMock);
-		await makeMixerService().setCrossfade(fakePlayer(), false);
-		expect(patchBody(fetchMock)).toEqual({ crossfade: { enabled: false } });
+		await makeMixerService().setCrossfade(fakePlayer(), true, 4000);
+		expect(patchBody(fetchMock)).toEqual({ crossfade: { enabled: true, durationMs: 4000, mode: 'simple' } });
+	});
+
+	it('does not fail player setup on a node without PATCH /mixer', async () => {
+		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue(settings);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockImplementation(async () => new Response('{}', { status: 404 }))
+		);
+		await expect(makeMixerService().pushCrossfadeConfig(fakePlayer())).resolves.toBeUndefined();
 	});
 
 	it('restores every saved section in one PATCH', async () => {
