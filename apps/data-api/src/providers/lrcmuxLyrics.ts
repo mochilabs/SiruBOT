@@ -3,7 +3,7 @@ import type { LyricsResult } from './types.ts';
 
 const LRCMUX_API = 'https://api.lrcmux.dev/get';
 const TIMEOUT_MS = 10_000;
-const HEADERS = { 'User-Agent': 'SiruBOT/1.0' };
+const HEADERS = { 'User-Agent': 'SiruBOT/1.0 (https://github.com/mochilabs/SiruBOT)' };
 
 interface LrcmuxLine {
 	text: string;
