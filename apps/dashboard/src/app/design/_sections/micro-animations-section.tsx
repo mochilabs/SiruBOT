@@ -40,6 +40,7 @@ import {
   RefreshSpinIcon,
   TrashConfirmIcon,
 } from "@/components/motion/ui-icons";
+import { CheckBoxIcon } from "@/components/motion/check-box-icon";
 import { FavoriteHeart } from "@/components/player/favorite-heart";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
@@ -200,6 +201,7 @@ function FormStateDemos() {
   const [sendBurst, setSendBurst] = useState(0);
   const [live, setLive] = useState(true);
   const [topBurst, setTopBurst] = useState(0);
+  const [checked, setChecked] = useState(false);
 
   const cycleUpload = () => {
     if (!uploading && !uploadDone) setUploading(true);
@@ -305,6 +307,15 @@ function FormStateDemos() {
           {open ? "펼쳐짐" : "접힘"}
         </Button>
         <ResetButton onClick={() => setOpen(false)} />
+      </ShowcaseRow>
+
+      <ShowcaseRow label="CheckBoxIcon (체크 · 박스 눌림)">
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+          <input type="checkbox" className="peer sr-only" checked={checked} onChange={() => setChecked((v) => !v)} />
+          <CheckBoxIcon checked={checked} className="peer-focus-visible:ring-2 peer-focus-visible:ring-ring" />
+          {checked ? "선택됨" : "선택 안 됨"}
+        </label>
+        <ResetButton onClick={() => setChecked(false)} />
       </ShowcaseRow>
 
       <ShowcaseRow label="SendFlyIcon (종이비행기)">

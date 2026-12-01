@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
 import { formatDuration } from "@sirubot/utils/time";
-import { ChevronDown, ChevronUp, ListMusic, MoreVertical, Play, Shuffle, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, ListMusic, MoreVertical, Play, Trash2, X } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
+import { ShuffleIcon } from "@/components/motion/player-icons";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +39,7 @@ const ENTRY_ANIMATION_MS = 700;
 export function QueueList({ state, guildId, unavailable = false }: QueueListProps) {
   const toast = useToast();
   const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const [shuffleBurst, setShuffleBurst] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const { data: voiceData, mutate: refreshVoiceContext } = useVoiceContext(guildId, {
@@ -162,11 +164,14 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
             <Button
               variant="ghost"
               size="sm"
-              icon={<Shuffle size={14} />}
+              icon={<ShuffleIcon burstKey={shuffleBurst} size={14} />}
               loading={pendingKey === "shuffle"}
               disabled={controlsDisabled || queueLength < 2}
               title={controlBlocked ? CONTROL_BLOCKED_HINT : "대기열 섞기"}
-              onClick={() => void runQueueAction("shuffle", "queue-shuffle", undefined, "대기열을 섞었어요.")}
+              onClick={() => {
+                setShuffleBurst((n) => n + 1);
+                void runQueueAction("shuffle", "queue-shuffle", undefined, "대기열을 섞었어요.");
+              }}
             >
               셔플
             </Button>

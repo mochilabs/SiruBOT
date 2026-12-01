@@ -1,9 +1,10 @@
 "use client";
 
-import { BarChart3, PlayCircle, RefreshCw, Sparkles } from "lucide-react";
+import { BarChart3, PlayCircle, Sparkles } from "lucide-react";
 import useSWR from "swr";
 
 import { StatCard } from "@/components/data/stat-card";
+import { RefreshSpinIcon } from "@/components/motion/ui-icons";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { PanelHeader, RetryLink, WarningBox } from "@/components/servers/settings-shared";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,7 @@ const PLAYBACK_LABELS: Record<string, string> = {
 const formatCount = (n: number) => n.toLocaleString("ko-KR");
 
 export function UsagePanel() {
-	const { data, error, isLoading, mutate } = useSWR<AdminUsageResponse>("/api/admin/usage", usageFetcher, {
+	const { data, error, isLoading, isValidating, mutate } = useSWR<AdminUsageResponse>("/api/admin/usage", usageFetcher, {
 		refreshInterval: 60_000,
 	});
 
@@ -58,7 +59,7 @@ export function UsagePanel() {
 					title="신규 서버 활성화"
 					description={`최근 ${activationDays}일 동안 들어온 서버 중 24시간 안에 기능을 하나라도 쓴 서버예요.`}
 					action={
-						<Button variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={() => void mutate()}>
+						<Button variant="secondary" size="sm" icon={<RefreshSpinIcon spinning={isValidating} size={14} />} onClick={() => void mutate()}>
 							새로고침
 						</Button>
 					}
