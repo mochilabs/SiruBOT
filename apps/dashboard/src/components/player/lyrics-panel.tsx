@@ -61,7 +61,7 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
   return (
     <section
       aria-label="노래방 가사"
-      className="flex flex-col gap-3 border-t border-border-subtle pt-5"
+      className="flex flex-col gap-3 border-t border-border-subtle pt-5 flex-"
     >
       <button
         type="button"
@@ -161,7 +161,7 @@ function CollapsedLine({
   const showTranslation = Boolean(translated) && viewMode !== "original";
 
   return (
-    <span id={id} aria-live="off" className="flex min-w-0 flex-1 flex-col text-left">
+    <span id={id} aria-live="off" className="flex min-w-0 flex-1 gap-1 flex-row text-center justify-center items-baseline">
       {showOriginal && <TextSwap text={text || "♪"} className="text-sm font-medium text-muted-foreground" />}
       {showTranslation && translated && <TextSwap text={translated} className="text-xs text-muted-foreground/70" />}
     </span>
