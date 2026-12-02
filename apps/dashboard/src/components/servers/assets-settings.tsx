@@ -123,7 +123,7 @@ function AssetsPanel({ guildId }: { guildId: string }) {
     }
   };
 
-  if (loading) return <PanelLoading label="이미지 에셋 불러오는 중…" />;
+  if (loading) return <PanelLoading label="이미지 에셋 불러오는 중..." />;
   if (loadError)
     return (
       <PanelError
@@ -161,7 +161,7 @@ function AssetsPanel({ guildId }: { guildId: string }) {
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
             >
-              {uploading ? "올리는 중…" : "이미지 올리기"}
+              {uploading ? "올리는 중..." : "이미지 올리기"}
             </Button>
           </>
         }

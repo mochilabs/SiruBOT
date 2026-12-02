@@ -158,7 +158,7 @@ export function TextEffectFields({ layer, saving, patch, patchAndCommit, onCommi
       </div>
       {hasMaxWidth ? (
         <>
-          <Field label="최대 폭" description="이 폭을 넘으면 줄바꿈하거나 …으로 잘라요.">
+          <Field label="최대 폭" description="이 폭을 넘으면 줄바꿈하거나 '...'으로 줄여요.">
             <Slider hideLabel value={layer.maxWidth ?? 500} min={40} max={1200} step={10} label="최대 폭" showValue formatValue={(value) => `${value}px`} disabled={saving} onChange={(maxWidth) => patch({ maxWidth })} onCommit={onCommit} />
           </Field>
           {(layer.overflow ?? "wrap") === "wrap" ? (

@@ -34,7 +34,7 @@ export class ProfileCommand extends Command {
 				.setName(this.name)
 				.setNameLocalizations({ ko: '프로필' })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '프로필(생일·별자리·음악 기록)을 확인하고 관리해요.' })
+				.setDescriptionLocalizations({ ko: '프로필(생일, 별자리, 음악 기록)을 확인하고 관리해요.' })
 				.addSubcommand((sub) =>
 					sub
 						.setName('view')
@@ -422,7 +422,7 @@ export class ProfileCommand extends Command {
 			lines.push(...gameLines);
 		}
 		if (data.requestedCount === 0) {
-			lines.push('-# `/재생`으로 첫 곡을 신청해 보세요.');
+			lines.push('-# `/재생`으로 첫 곡을 틀어보세요.');
 		} else if (data.inGuild) {
 			lines.push('-# 음악 기록은 이 서버 기준 집계예요.');
 		} else {

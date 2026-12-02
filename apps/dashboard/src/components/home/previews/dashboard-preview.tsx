@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useInView } from "react-intersection-observer";
 import { AnimatePresence, m } from "framer-motion";
-import { ChevronDown, LayoutDashboard, MousePointer2 } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
-import { motionBase } from "@/components/motion/durations";
+import { SiruIcon } from "@/components/home/siru-icon";
+import { motionBase, motionFast, motionSlow } from "@/components/motion/durations";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
@@ -140,6 +141,7 @@ export function DashboardPreview() {
 	const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
 	const [pressed, setPressed] = useState(false);
 	const stageRef = useRef<HTMLDivElement>(null);
+	const tabListRef = useRef<HTMLDivElement>(null);
 	const [values, setValues] = useState<Record<string, Value>>(() => {
 		const initial: Record<string, Value> = {};
 		for (const tab of SETTING_TABS) for (const control of tab.controls) initial[controlKey(tab.id, control.id)] = control.from;
@@ -195,25 +197,52 @@ export function DashboardPreview() {
 		};
 	}, [activeTab, inView]);
 
+	const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		const last = SETTING_TABS.length - 1;
+		const next =
+			event.key === "ArrowDown" || event.key === "ArrowRight"
+				? (activeTab + 1) % SETTING_TABS.length
+				: event.key === "ArrowUp" || event.key === "ArrowLeft"
+					? (activeTab + last) % SETTING_TABS.length
+					: event.key === "Home"
+						? 0
+						: event.key === "End"
+							? last
+							: null;
+		if (next === null) return;
+		event.preventDefault();
+		setActiveTab(next);
+		(tabListRef.current?.children[next] as HTMLElement | undefined)?.focus();
+	};
+
 	return (
-		<div ref={ref} className="relative overflow-hidden rounded-card border border-border-subtle bg-card">
+		<div ref={ref} className="relative overflow-hidden rounded-card bg-card shadow-sm ring-1 ring-border-subtle">
 			<div className="flex items-center gap-2 border-b border-border-subtle px-4 py-2.5">
-				<LayoutDashboard size={14} className="text-muted-foreground" aria-hidden />
+				<SiruIcon name="dashboard" size={14} />
 				<span className="text-xs font-semibold text-foreground">서버 설정</span>
 				<span className="ml-auto text-2xs text-muted-foreground">웹 대시보드</span>
 			</div>
 			<div className="flex flex-col gap-3 p-3 sm:flex-row sm:p-4">
-				<div className="flex min-w-0 shrink-0 flex-wrap gap-1.5 sm:flex-col" role="tablist" aria-label="설정 예시">
+				<div
+					ref={tabListRef}
+					onKeyDown={handleTabKeyDown}
+					className="flex min-w-0 shrink-0 flex-wrap gap-1.5 sm:flex-col"
+					role="tablist"
+					aria-label="설정 예시"
+				>
 					{SETTING_TABS.map((candidate, index) => (
 						<button
 							key={candidate.id}
+							id={`dash-preview-tab-${candidate.id}`}
 							type="button"
 							role="tab"
 							aria-selected={activeTab === index}
+							aria-controls="dash-preview-panel"
+							tabIndex={activeTab === index ? 0 : -1}
 							onClick={() => setActiveTab(index)}
 							className={cn(
-								"flex shrink-0 cursor-pointer items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-xs font-bold transition-colors duration-fast",
-								activeTab === index ? "bg-primary/10 text-primary-text" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
+								"flex min-h-9 shrink-0 cursor-pointer items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-xs font-bold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+								activeTab === index ? "bg-primary/15 text-primary-text" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
 							)}
 						>
 							<span
@@ -224,8 +253,13 @@ export function DashboardPreview() {
 					))}
 				</div>
 
-				<div className="relative min-w-0 flex-1 overflow-hidden rounded-control bg-surface-2 p-3">
-					<p className="mb-2 flex h-5 items-center text-2xs font-medium text-muted-foreground">{tab.label}</p>
+				<div
+					id="dash-preview-panel"
+					role="tabpanel"
+					aria-labelledby={`dash-preview-tab-${tab.id}`}
+					className="relative min-w-0 flex-1 overflow-hidden rounded-control bg-surface-2 p-3"
+				>
+					<p className="mb-2 flex h-5 items-center text-2xs font-semibold text-foreground">{tab.label}</p>
 
 					<div ref={stageRef} className="relative" style={{ minHeight: ROW_H * 3 + ROW_GAP * 2 }}>
 						<AnimatePresence mode="popLayout" initial={false}>
@@ -248,18 +282,20 @@ export function DashboardPreview() {
 							className="pointer-events-none absolute top-0 left-0 z-10"
 							initial={false}
 							animate={{ x: cursorPos.x, y: cursorPos.y, opacity: cursorRow === null ? 0 : 1 }}
-							transition={{ x: { duration: 0.6, ease: "easeInOut" }, y: { duration: 0.6, ease: "easeInOut" }, opacity: { duration: 0.2 } }}
+							transition={{ x: { duration: 0.6, ease: "easeInOut" }, y: { duration: 0.6, ease: "easeInOut" }, opacity: { duration: motionFast } }}
 						>
 							<m.span
 								key={clickTick}
 								className="absolute -top-4 -left-4 h-8 w-8 rounded-full border-2 border-primary-control"
-								initial={{ scale: 0.3, opacity: clickTick === 0 ? 0 : 1 }}
-								animate={{ scale: 1.6, opacity: 0 }}
-								transition={{ duration: 0.55, ease: "easeOut" }}
+								initial={{ scale: 0.4, opacity: clickTick === 0 ? 0 : 1 }}
+								animate={{ scale: 1.7, opacity: 0 }}
+								transition={{ duration: motionSlow, ease: "easeOut" }}
 							/>
-							<m.span className="block origin-top-left" animate={{ scale: pressed ? 0.8 : 1 }} transition={{ duration: 0.12 }}>
-								<MousePointer2 size={26} strokeWidth={1.75} className="fill-foreground stroke-background drop-shadow-md" />
-							</m.span>
+							<m.span
+								className="absolute -top-3.5 -left-3.5 h-7 w-7 rounded-full border-2 border-foreground/85 bg-foreground/15 shadow-md"
+								animate={{ scale: pressed ? 0.78 : 1 }}
+								transition={{ duration: motionFast, ease: "easeOut" }}
+							/>
 						</m.div>
 					</div>
 				</div>

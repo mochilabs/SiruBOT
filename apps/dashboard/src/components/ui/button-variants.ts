@@ -14,7 +14,7 @@ export const buttonVariants = cva(
 				icon: "bg-secondary text-secondary-foreground shadow-control-boundary hover:bg-surface-3 hover:text-foreground",
 				"state-toggle":
 					"bg-primary/10 text-primary-text hover:bg-primary/20 data-[active=true]:bg-primary-control data-[active=true]:text-primary-control-text",
-				cta: "bg-primary-control font-semibold text-primary-control-text shadow-sm hover:bg-primary-control-hover",
+				cta: "bg-primary-control font-semibold text-primary-control-text shadow-sm hover:bg-primary-control-hover focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 				destructive: "bg-destructive/10 text-destructive hover:bg-destructive/15",
 				outline:
 					"border border-border-strong bg-outline-fill hover:bg-outline-fill-hover hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",

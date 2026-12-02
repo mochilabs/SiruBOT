@@ -74,7 +74,7 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
   );
   const list = (
     <div data-stagger className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2" aria-label="관리할 서버 목록">
-      {isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">서버 불러오는 중…</p>
+      {isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">서버 불러오는 중...</p>
         : error ? <div className="space-y-2 p-3 text-sm"><p>서버 목록을 불러오지 못했어요.</p><Button variant="secondary" className="min-h-11" onClick={() => void mutate()}>다시 시도</Button></div>
         : manageableGuilds.length ? manageableGuilds.map((guild) => (
           <button key={guild.id} type="button" onClick={() => selectGuild(guild)}

@@ -187,7 +187,7 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
       <Field
         htmlFor="channel-dj-role"
         label="DJ 역할"
-        description="이 역할을 가진 멤버만 정지·스킵·볼륨 등 컨트롤 커맨드를 쓸 수 있어요. 관리자는 항상 가능해요."
+        description="이 역할을 가진 멤버만 정지, 스킵, 볼륨 등 컨트롤 명령어를 쓸 수 있어요. 관리자는 항상 가능해요."
       >
         <RoleSelect
           id="channel-dj-role"

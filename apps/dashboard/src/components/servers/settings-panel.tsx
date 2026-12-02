@@ -52,9 +52,9 @@ interface SettingsPanelProps<T> {
 export function SettingsPanel<T>({ panel, icon, title, description, action, notice, children }: SettingsPanelProps<T>) {
 	const { form, isLoading, error, dirty, saving, handleSave, reload } = panel;
 
-	if (isLoading || (!form && !error)) return <PanelLoading label={`${title} 불러오는 중…`} />;
+	if (isLoading || (!form && !error)) return <PanelLoading label={`${title} 불러오는 중...`} />;
 	if (error) return <PanelError error={error} onRetry={reload} />;
-	if (!form) return <PanelLoading label={`${title} 불러오는 중…`} />;
+	if (!form) return <PanelLoading label={`${title} 불러오는 중...`} />;
 
 	return (
 		<Card padding="lg" className="gap-6 overflow-visible">

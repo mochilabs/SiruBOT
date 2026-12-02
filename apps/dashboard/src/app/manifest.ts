@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+import { SIRU_ASSETS } from "@/lib/brand-assets";
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "시루봇",
@@ -11,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#2b2023",
     icons: [
       {
-        src: "/images/siru-profile-hand.png",
+        src: SIRU_ASSETS.peeking,
         sizes: "any",
         type: "image/png",
       },

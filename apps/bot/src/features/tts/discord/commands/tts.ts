@@ -143,7 +143,7 @@ export class TtsCommand extends Command {
 						.setName('settings')
 						.setNameLocalizations({ ko: '설정' })
 						.setDescription('Open your personal TTS settings panel.')
-						.setDescriptionLocalizations({ ko: '내 낭독 on/off·음성·위치 패널을 열어요.' })
+						.setDescriptionLocalizations({ ko: '내 낭독 켜기/끄기, 음성, 위치 설정 패널을 열어요.' })
 				);
 		});
 	}

@@ -64,7 +64,7 @@ function ToastDemo() {
 			<Button variant="ghost" size="sm" onClick={() => toast.success("저장 완료!", "변경사항이 저장되었어요.")}>
 				성공
 			</Button>
-			<Button variant="ghost" size="sm" onClick={() => toast.error("오류 발생", "네트워크 에러입니다.")}>
+			<Button variant="ghost" size="sm" onClick={() => toast.error("오류 발생", "네트워크 오류가 발생했어요.")}>
 				에러
 			</Button>
 			<Button variant="ghost" size="sm" onClick={() => toast.info("안내", "새로운 업데이트가 있어요.")}>
@@ -118,7 +118,7 @@ export function OverlaySection() {
 						<DialogContent>
 							<DialogHeader>
 								<DialogTitle>설정 저장</DialogTitle>
-								<DialogDescription>변경된 서버 설정을 저장하시겠어요? 이 작업은 즉시 적용됩니다.</DialogDescription>
+								<DialogDescription>변경된 서버 설정을 저장할까요? 저장하면 바로 적용돼요.</DialogDescription>
 							</DialogHeader>
 							<DialogFooter>
 								<Button variant="secondary" size="sm" onClick={() => setModalOpen(false)}>
@@ -138,7 +138,7 @@ export function OverlaySection() {
 						<SheetContent>
 							<SheetHeader>
 								<SheetTitle>서버 설정</SheetTitle>
-								<SheetDescription>서버 설정 내용이 여기에 표시됩니다.</SheetDescription>
+								<SheetDescription>서버 설정 내용이 여기에 표시돼요.</SheetDescription>
 							</SheetHeader>
 							<div className="flex flex-col items-start gap-5 px-5">
 								<Switch checked={autoDj} onChange={setAutoDj} label="자동 DJ 모드" />

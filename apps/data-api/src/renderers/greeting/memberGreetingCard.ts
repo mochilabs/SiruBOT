@@ -12,7 +12,7 @@ export class GreetingBackgroundError extends Error {
 	}
 }
 
-const INVALID_IMAGE_MESSAGE = '이미지를 읽을 수 없어요. PNG·JPEG·WEBP 파일로 다시 시도해 주세요.';
+const INVALID_IMAGE_MESSAGE = '이미지를 읽을 수 없어요. PNG, JPEG, WEBP 파일로 다시 시도해 주세요.';
 const IMAGE_TOO_LARGE_MESSAGE = '이미지를 충분히 줄일 수 없어요. 더 작은 이미지로 시도해 주세요.';
 
 export function decodeDataUri(dataUri: string): Buffer | null {

@@ -81,7 +81,7 @@ export function BirthdaySettings({
   }, [url, card, sendTime, roleId, mutate]);
 
   if (error) return <PanelError error={toError(error, "생일 축하 설정을 불러오지 못했어요.")} onRetry={() => void mutate()} />;
-  if (isLoading || !data) return <PanelLoading label="생일 축하 설정 불러오는 중…" />;
+  if (isLoading || !data) return <PanelLoading label="생일 축하 설정 불러오는 중..." />;
 
   return (
     <Card padding="lg" className="gap-6 overflow-visible">

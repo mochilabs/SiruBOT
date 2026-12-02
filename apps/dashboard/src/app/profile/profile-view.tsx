@@ -157,7 +157,7 @@ export function ProfileView({ user, birthday, fortune, music, games, attendance 
               <EmptyState
                 size="sm"
                 title="아직 게임 기록이 없어요."
-                description="디스코드에서 가위바위보로 시작해 보세요."
+                description="디스코드에서 가위바위보 한 판으로 시작할 수 있어요."
               />
             )}
           </CardContent>
@@ -247,7 +247,7 @@ export function ProfileView({ user, birthday, fortune, music, games, attendance 
               <EmptyState
                 size="sm"
                 title="아직 신청 기록이 없어요."
-                description="디스코드에서 음악을 신청해 보세요."
+                description="디스코드에서 첫 곡을 신청하면 여기에 기록돼요."
               />
             )}
           </CardContent>

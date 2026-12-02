@@ -56,7 +56,7 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
   const toggleable = lyrics !== null;
   const open = toggleable && (openOverride?.trackKey === trackKey ? openOverride.open : true);
   const bodyId = `lyrics-body-${trackKey}`;
-  const status = lyrics ? null : finished ? "가사를 찾을 수 없어요." : "찾는 중…";
+  const status = lyrics ? null : finished ? "가사를 찾을 수 없어요." : "찾는 중...";
 
   return (
     <section

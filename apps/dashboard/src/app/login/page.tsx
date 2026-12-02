@@ -50,7 +50,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 				<div className="space-y-4">
 					<h1 className="break-keep text-4xl font-extrabold tracking-tighter text-foreground sm:text-5xl">로그인하고 서버를 관리해요</h1>
 					<p className="max-w-md break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">
-						Discord 계정으로 로그인하면 플레이리스트·서버 설정·음악 컨트롤러를 그대로 이어서 쓸 수 있어요.
+						Discord 계정으로 로그인하면 플레이리스트, 서버 설정, 음악 컨트롤러를 이어서 쓸 수 있어요.
 					</p>
 				</div>
 

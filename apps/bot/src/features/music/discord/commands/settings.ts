@@ -19,7 +19,7 @@ export class SettingsCommand extends Command {
 				.setName(this.name)
 				.setNameLocalizations({ ko: '설정' })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '음악·믹서·채널·AI 채팅 등 봇의 서버 설정을 관리해요.' })
+				.setDescriptionLocalizations({ ko: '음악, 믹서, 채널, AI 채팅 등 봇의 서버 설정을 관리해요.' })
 				.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);
 		});
 	}
@@ -28,7 +28,7 @@ export class SettingsCommand extends Command {
 		if (!interaction.inCachedGuild()) {
 			throw new UserError({
 				identifier: 'settings_not_in_guild',
-				message: `${emoji('error')} 길드 안에서만 사용할 수 있어요.`,
+				message: `${emoji('error')} 서버 안에서만 사용할 수 있어요.`,
 				context: { ephemeral: true }
 			});
 		}

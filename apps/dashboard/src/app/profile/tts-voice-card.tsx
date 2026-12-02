@@ -130,7 +130,7 @@ export function TtsVoiceCard() {
                         value={draft}
                         onChange={setDraft}
                         searchable
-                        searchPlaceholder="음성 검색…"
+                        searchPlaceholder="음성 검색..."
                         disabled={pending}
                       />
                     </div>

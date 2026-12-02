@@ -10,6 +10,8 @@ export interface DiscordEmbedButton {
 	emoji?: string;
 }
 
+import { SIRU_ASSETS } from "@/lib/brand-assets";
+
 export interface DiscordEmbedInput {
 	title: string;
 	description: string;
@@ -76,7 +78,7 @@ export function serializeDiscordEmbed(payload: ReturnType<typeof buildDiscordEmb
 }
 
 export function getDiscordEmbedInput(name: string, base: string): DiscordEmbedInput | null {
-	const thumbnailUrl = `${base}/images/siru-profile.png`;
+	const thumbnailUrl = `${base}${SIRU_ASSETS.avatar}`;
 	const invite = { label: "봇 초대하기", url: `${base}/invite`, emoji: "➕" };
 	const dashboard = { label: "대시보드", url: `${base}/servers`, emoji: "🛠️" };
 	const chart = { label: "음악 차트", url: `${base}/track`, emoji: "📈" };

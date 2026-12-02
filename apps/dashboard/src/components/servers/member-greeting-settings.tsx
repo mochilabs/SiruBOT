@@ -88,7 +88,7 @@ function MemberGreetingPanel({
 
   if (error) return <PanelError error={error} onRetry={reload} />;
   if (isLoading || !pair || !drafts.welcome || !drafts.goodbye) {
-    return <PanelLoading label="인사 설정 불러오는 중…" />;
+    return <PanelLoading label="인사 설정 불러오는 중..." />;
   }
 
   return (
@@ -97,7 +97,7 @@ function MemberGreetingPanel({
         <PanelHeader
           icon={<UserPlus className="h-5 w-5" />}
           title="멤버 인사"
-          description="멤버가 입장·퇴장할 때 환영·작별 메시지와 카드 이미지를 보내요."
+          description="멤버가 들어오거나 나갈 때 환영, 작별 메시지와 카드 이미지를 보내요."
           action={
             <TabsList variant="default" aria-label="멤버 인사 유형">
               <TabsTrigger value="welcome">환영</TabsTrigger>

@@ -135,7 +135,7 @@ export function AssetPicker({ guildId, multiple = false, open, onClose, onSelect
 			<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>에셋에서 선택</DialogTitle>
-					<DialogDescription>길드에 올려둔 이미지를 선택하거나 새로 올릴 수 있어요.</DialogDescription>
+					<DialogDescription>서버에 올려둔 이미지를 선택하거나 새로 올릴 수 있어요.</DialogDescription>
 				</DialogHeader>
 
 				<input

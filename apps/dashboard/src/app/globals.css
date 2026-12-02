@@ -57,12 +57,14 @@
 	   같은 핑크 계열의 더 어두운 값(#c4476a)으로 올려 3.39~4.71:1을 확보해요(비텍스트 3:1 기준). */
 	--ring: #c4476a;
 
-	--discord-embed: #f2f3f5;
+	--discord-embed: #f7f5f6;
 	--discord-text: #313338;
-	--discord-text-muted: #5c5e66;
-	--discord-btn-active: #e3e5e8;
-	--discord-btn-hover: #d5d6d7;
-	--discord-bg: #ebedef;
+	--discord-text-muted: #57555c;
+	--discord-btn-active: #e6e2e5;
+	--discord-btn-hover: #d8d3d7;
+	--discord-bg: #ffffff;
+	/* 라이트 모드 Discord 멘션·링크 강조색 — #f7f5f6 대비 6.2:1, #ffffff 대비 6.8:1 (AA 통과) */
+	--discord-light: #3f4ac2;
 
 	/* 컴포넌트 테마 값: 다크 차이(투명도)는 여기서만 재정의해요.
 	   대상: 아웃라인 버튼 채움, 입력 그룹 채움·무효 링, 메뉴 destructive 포커스 틴트.
@@ -105,10 +107,12 @@
 
 	--discord-embed: #2b2d31;
 	--discord-text: #dbdee1;
-	--discord-text-muted: #949ba4;
+	--discord-text-muted: #adb3bc;
 	--discord-btn-active: #4e5058;
 	--discord-btn-hover: #6d6f78;
 	--discord-bg: #35373c;
+	/* 다크 모드 Discord 멘션·링크 강조색 — #35373c 및 멘션 배경 위 5.5:1+ (AA 통과) */
+	--discord-light: #a7aef9;
 
 	--outline-fill: color-mix(in srgb, var(--input) 30%, transparent);
 	--outline-fill-hover: color-mix(in srgb, var(--input) 50%, transparent);
@@ -158,7 +162,7 @@
 	--color-discord-btn-hover: var(--discord-btn-hover);
 	--color-discord-bg: var(--discord-bg);
 	--color-discord-primary: #5865f2;
-	--color-discord-light: #949cf7;
+	--color-discord-light: var(--discord-light);
 	/* Discord 음성 연결 상태 초록 (라이트/다크 공통 고정값) */
 	--color-discord-voice: #23a559;
 }
@@ -508,6 +512,11 @@
 		font-synthesis: none;
 	}
 
+	::selection {
+		background-color: var(--primary);
+		color: var(--primary-foreground);
+	}
+
 	/* 표준 스크롤바 스타일 (Chrome 121+, Edge 121+, Firefox, Safari 18.2+).
 	   ::-webkit-scrollbar가 함께 적용되면 Chromium이 overflow: hidden 시 scrollbar-gutter: stable을
 	   무시해 모달/드롭다운 열림 시 페이지 폭이 흔들리므로 구형 브라우저 폴백으로만 제한해요. */
@@ -557,18 +566,6 @@
 	--ease-standard: var(--ease-out-expo);
 }
 
-:root {
-	/* 스크롤 유도 버튼 기본 하단 여백 — 모바일/데스크탑 공통 값 (hero-section 스크롤 유도 버튼) */
-	--hero-scroll-hint-gap: 1.5rem;
-}
-
-@media (min-width: 640px) {
-	:root {
-		/* sm 이상에서의 하단 여백 (기존 sm:bottom-8 유지) */
-		--hero-scroll-hint-gap: 2rem;
-	}
-}
-
 ::view-transition-old(root) {
 	animation: 500ms ease-in-out both fade-out;
 	mix-blend-mode: normal;
@@ -605,10 +602,46 @@
 	--navbar-h: 4rem;
 }
 
+/* 홈 히어로 픽셀 이퀄라이저: 칸 단위로 끊어서 움직여요 */
+.pixel-bar {
+	animation: pixel-bounce 2.1s steps(4, jump-none) infinite alternate;
+}
+@keyframes pixel-bounce {
+	from { transform: translateY(0); }
+	to { transform: translateY(30px); }
+}
+
+.automix-scroll {
+	animation: automix-scroll var(--automix-duration) linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.automix-scroll {
+		animation: none;
+	}
+}
+
+/* 홈 초대 영역이 화면을 채우는 동안 navbar와 탭바를 잠깐 숨겨요 (invite-ticket-section.tsx) */
+[data-site-chrome] {
+	transition-property: transform, background-color, border-color, color;
+	transition-duration: var(--motion-slow);
+	transition-timing-function: var(--ease-standard);
+}
+html[data-spotlight] [data-site-chrome="top"] {
+	transform: translateY(-100%);
+}
+html[data-spotlight] [data-site-chrome="bottom"] {
+	transform: translateY(100%);
+}
+
+@keyframes automix-scroll {
+	to { transform: translateX(var(--automix-shift)); }
+}
+
 /* 스티키 헤더(navbar.tsx: sticky top-0, nav 높이 = var(--navbar-h)) 아래로 in-page 앵커가 가려지지 않도록 */
 html {
 	scroll-padding-block-start: var(--navbar-h);
-	/* 모바일 하단 탭바가 포커스된 요소를 가리지 않게 해요 (md 이상에서는 탭바가 없어요) */
+/* 모바일 하단 탭바가 포커스된 요소를 가리지 않게 해요 (md 이상에서는 탭바가 없어요) */
 	scroll-padding-block-end: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
 	scrollbar-gutter: stable;
 }
@@ -645,12 +678,18 @@ html {
 }
 
 
-/* Home backdrop: 데모가 놓이는 오른쪽 위에만 petal 빛을 깔고, 맨 아래에 아주 옅은 빛 하나를 더해요.
-   섹션마다 배경을 따로 두지 않아서 hard cut 경계가 생기지 않아요. 노이즈 질감은 쓰지 않아요. */
+/* Home backdrop: 히어로 쇼케이스 뒤쪽에만 옅은 살롱 톤 위계를 한 번 깔아요. */
 .hero-backdrop {
-	background-image:
-		radial-gradient(56rem 30rem at 84% 2%, color-mix(in oklab, var(--brand) 12%, transparent), transparent 70%),
-		radial-gradient(52rem 30rem at 50% 100%, color-mix(in oklab, var(--brand) 7%, transparent), transparent 70%);
+	background-image: radial-gradient(64rem 34rem at 78% 6%, color-mix(in oklab, var(--brand) 9%, transparent), transparent 72%);
+}
+
+/* 홈 히어로 픽셀 이퀄라이저: 칸 단위로 끊어서 움직여요 */
+.pixel-bar {
+	animation: pixel-bounce 2.1s steps(4, jump-none) infinite alternate;
+}
+@keyframes pixel-bounce {
+	from { transform: translateY(0); }
+	to { transform: translateY(30px); }
 }
 
 /* 모바일 하단 탭바가 차지하는 높이 — 숨기는 화면(서버 설정)에서는 0으로 둬서 여백·떠 있는 버튼이 같이 내려가요 */

@@ -37,7 +37,7 @@ function LiveLoading({ compact, leading }: { compact: boolean; leading?: ReactNo
     <LivePanel compact={compact} leading={leading}>
       <div className="space-y-4">
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Radio size={14} /> 라이브 상태 불러오는 중…
+        <Radio size={14} /> 라이브 상태를 불러오는 중...
       </div>
       <div className="space-y-2">
         <SkeletonLine width="65%" height="h-5" />
@@ -136,8 +136,7 @@ function LivePlayerSession({ guildId, compact, leading }: { guildId: string; com
       />
       {!compact && (
         <p className="text-xs text-muted-foreground">
-          컨트롤러 명령은 봇이 음성 채널 접속 중일 때만 적용돼요. 검색·재생 ·
-          기록은{" "}
+          컨트롤러 명령은 봇이 음성 채널에 들어가 있을 때만 적용돼요. 검색, 재생, 기록은{" "}
           <Link
             href={`/player/${guildId}`}
             className="font-semibold text-primary-text hover:underline"

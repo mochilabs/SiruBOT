@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
-import { Mic, SlidersHorizontal } from "lucide-react";
+import { Mic } from "lucide-react";
 
+import { SiruIcon } from "@/components/home/siru-icon";
 import { motionBase } from "@/components/motion/durations";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -25,14 +26,14 @@ const PLAYHEAD_LOOP_SECONDS = 8;
 const WAVE_BARS_A = 34;
 const WAVE_BARS_B = 24;
 
-const mixerRow = "flex items-center justify-between gap-3 rounded-control bg-surface-1 px-3 py-2";
+const mixerRow =
+	"flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-control bg-surface-1 px-3 py-2 transition-colors duration-fast hover:bg-surface-3/60";
 
-/** 결정적 파형 — 렌더마다 같은 모양이라 하이드레이션이 어긋나지 않아요(0.3~1) */
-function waveBase(index: number, seed: number) {
+function trackBarHeight(index: number, seed: number) {
 	return 0.3 + 0.7 * Math.abs(Math.sin(index * 1.9 + seed) * Math.cos(index * 0.55 + seed * 0.5));
 }
 
-interface WaveformProps {
+interface TrackEnvelopeProps {
 	count: number;
 	seed: number;
 	bass: boolean;
@@ -40,11 +41,11 @@ interface WaveformProps {
 	className?: string;
 }
 
-function Waveform({ count, seed, bass, karaoke, className }: WaveformProps) {
+function TrackEnvelope({ count, seed, bass, karaoke, className }: TrackEnvelopeProps) {
 	return (
 		<div className="flex h-full items-center justify-between" aria-hidden>
 			{Array.from({ length: count }, (_, index) => {
-				let level = waveBase(index, seed) * 0.62;
+				let level = trackBarHeight(index, seed) * 0.62;
 				if (bass) level = Math.min(1, level * 1.55);
 				if (karaoke && level > 0.5) level = 0.38;
 				return (
@@ -92,16 +93,17 @@ export function MixerPreview() {
 	};
 
 	return (
-		<div className="space-y-2 rounded-card bg-surface-2 p-3 sm:p-4">
-			<div className="flex items-center gap-2 px-1 pb-1">
-				<SlidersHorizontal size={14} className="text-muted-foreground" aria-hidden />
-				<p className="text-xs font-extrabold tracking-tighter text-foreground">믹서</p>
-			</div>
+		<div className="flex h-full flex-col justify-between gap-2 rounded-card bg-surface-2 p-3 sm:p-4">
+			<div className="space-y-2">
+				<div className="flex items-center gap-2 px-1 pb-1">
+					<SiruIcon name="spectrum" size={15} />
+					<p className="text-xs font-extrabold tracking-tighter text-foreground">믹서</p>
+				</div>
 
 			<div
 				className="flex gap-2 rounded-control bg-surface-1 px-3 py-3"
 				role="img"
-				aria-label="재생 타임라인: 현재 곡과 다음 곡의 파형, 스폰서 구간, 크로스페이드 겹침, 선택한 필터 효과"
+				aria-label="재생 타임라인: 현재 곡과 다음 곡의 트랙 흐름, 스폰서 구간, 크로스페이드 겹침, 선택한 필터 효과"
 			>
 				<div className="flex shrink-0 flex-col gap-1.5 text-2xs font-semibold text-muted-foreground" aria-hidden>
 					<span className="flex h-6 items-center">지금 곡</span>
@@ -111,7 +113,7 @@ export function MixerPreview() {
 				<div className="relative min-w-0 flex-1">
 					<div className="relative h-6">
 						<div className="absolute inset-y-0 left-0" style={{ width: `${A_END}%` }}>
-							<Waveform key={`a-${density}`} count={Math.round(WAVE_BARS_A * density)} seed={1} bass={bass} karaoke={karaoke} className="bg-primary-control" />
+							<TrackEnvelope key={`a-${density}`} count={Math.round(WAVE_BARS_A * density)} seed={1} bass={bass} karaoke={karaoke} className="bg-primary-control" />
 						</div>
 						<div
 							className={cn(
@@ -127,7 +129,7 @@ export function MixerPreview() {
 							className="absolute inset-y-0 transition-[left,width] duration-base ease-standard"
 							style={{ left: `${bStart}%`, width: `${100 - bStart}%` }}
 						>
-							<Waveform key={`b-${density}`} count={Math.round(WAVE_BARS_B * density)} seed={4} bass={bass} karaoke={karaoke} className="bg-primary-control/50" />
+							<TrackEnvelope key={`b-${density}`} count={Math.round(WAVE_BARS_B * density)} seed={4} bass={bass} karaoke={karaoke} className="bg-primary-control/50" />
 						</div>
 					</div>
 
@@ -197,18 +199,19 @@ export function MixerPreview() {
 			</div>
 
 			<div className="space-y-1.5">
-				<div className={mixerRow}>
-					<p className="min-w-0 truncate text-sm font-medium text-foreground">스폰서 구간 자동 스킵</p>
+				<label className={mixerRow}>
+					<span className="min-w-0 truncate text-sm font-medium text-foreground">스폰서 구간 자동 스킵</span>
 					<Switch size="sm" checked={sponsorSkip} onChange={setSponsorSkip} aria-label="스폰서 구간 자동 스킵" />
-				</div>
-				<div className={mixerRow}>
-					<p className="min-w-0 truncate text-sm font-medium text-foreground">크로스페이드</p>
+				</label>
+				<label className={mixerRow}>
+					<span className="min-w-0 truncate text-sm font-medium text-foreground">크로스페이드</span>
 					<Switch size="sm" checked={crossfade} onChange={setCrossfade} aria-label="크로스페이드" />
-				</div>
-				<div className={mixerRow}>
-					<p className="min-w-0 truncate text-sm font-medium text-foreground">TTS 겹침</p>
+				</label>
+				<label className={mixerRow}>
+					<span className="min-w-0 truncate text-sm font-medium text-foreground">TTS 겹침</span>
 					<Switch size="sm" checked={ttsOverlay} onChange={setTtsOverlay} aria-label="TTS 겹침" />
-				</div>
+				</label>
+			</div>
 			</div>
 
 			<div className="rounded-control bg-surface-1 px-3 py-2.5">
@@ -221,10 +224,10 @@ export function MixerPreview() {
 							aria-pressed={activeFilters.includes(preset.name)}
 							onClick={() => toggleFilter(preset.name, preset.exclusive)}
 							className={cn(
-								"cursor-pointer rounded-control px-2.5 py-1 text-2xs font-bold transition-colors duration-fast",
+								"min-h-8 cursor-pointer rounded-control px-2.5 py-1 text-2xs font-bold transition-[background-color,color,transform] duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] max-sm:min-h-11 max-sm:min-w-11",
 								activeFilters.includes(preset.name)
-									? "bg-primary-control text-primary-control-text"
-									: "bg-surface-2 text-muted-foreground hover:bg-surface-3 hover:text-foreground",
+									? "bg-primary-control text-primary-control-text shadow-sm"
+									: "bg-surface-2 text-foreground shadow-control-boundary hover:bg-surface-3",
 							)}
 						>
 							{preset.label}

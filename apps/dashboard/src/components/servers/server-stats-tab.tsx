@@ -36,7 +36,7 @@ function formatDate(iso: string): string {
 }
 
 function requesterLabel(requester: { userId: string; displayName: string | null }): string {
-  return requester.displayName ?? `사용자 ${requester.userId.slice(0, 6)}…`;
+  return requester.displayName ?? `사용자 ${requester.userId.slice(0, 6)}...`;
 }
 
 const STAGGER_STEP_MS = 45;

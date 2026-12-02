@@ -115,7 +115,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
     }
   };
 
-  if (loading) return <PanelLoading label="커스텀 명령어 불러오는 중…" />;
+  if (loading) return <PanelLoading label="커스텀 명령어 불러오는 중..." />;
   if (loadError)
     return (
       <PanelError
@@ -182,7 +182,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
         <EmptyState
           icon={SquareSlash}
           title="커스텀 명령어가 없어요"
-          description="AI로 초안을 만들거나 스텝을 직접 조립해 보세요."
+          description="AI로 초안을 만들거나 스텝을 직접 조합할 수 있어요."
           action={
             <Button
               variant="primary"
@@ -262,7 +262,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
             {state?.slashCount ?? 0}
           </span>
           /{CUSTOM_COMMAND_MAX_SLASH_PER_GUILD}개 · 실행 제한은 명령어마다 정할 수
-          있고, 만들기·수정·삭제는 서버 관리자만 가능해요.
+          있고, 만들기, 수정, 삭제는 서버 관리자만 가능해요.
         </p>
       </InfoBox>
 

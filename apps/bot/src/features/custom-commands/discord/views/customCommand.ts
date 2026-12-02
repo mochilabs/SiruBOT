@@ -46,6 +46,6 @@ export function customCommandListView(state: { hasCommands: boolean }, lines: st
 	} else {
 		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')));
 	}
-	container.addTextDisplayComponents(new TextDisplayBuilder().setContent('-# 생성·수정·삭제는 대시보드에서 관리해요.'));
+	container.addTextDisplayComponents(new TextDisplayBuilder().setContent('-# 생성, 수정, 삭제는 대시보드에서 관리해요.'));
 	return container;
 }

@@ -55,7 +55,7 @@ export function WebhookProfileSection({
 				/>
 				<Field
 					label="웹훅 표시명"
-					description={`${name.length}/80 · 비우면 기본 이름으로 보내요. discord·clyde는 쓸 수 없어요 (Discord 규칙).`}
+					description={`${name.length}/80 · 비우면 기본 이름으로 보내요. 'discord', 'clyde'는 쓸 수 없어요 (Discord 규칙).`}
 					className="min-w-0 flex-1"
 				>
 					{({ id, describedBy }) => (

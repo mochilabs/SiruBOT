@@ -155,7 +155,7 @@ export function controllerView({ player, volume, nowPlayingCardUrl, panel = fals
 			});
 			const preview = [new TextDisplayBuilder().setContent(previewLines.join('\n'))];
 			if (queueCount > QUEUE_PREVIEW_COUNT) {
-				preview.push(new TextDisplayBuilder().setContent(`-# … 외 ${queueCount - QUEUE_PREVIEW_COUNT}곡 더`));
+				preview.push(new TextDisplayBuilder().setContent(`-# 외 ${queueCount - QUEUE_PREVIEW_COUNT}곡 더`));
 			}
 			containerComponent.addTextDisplayComponents(...preview);
 			containerComponent.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));

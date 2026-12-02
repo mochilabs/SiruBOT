@@ -43,7 +43,7 @@ function splitTextForDisplay(text: string): string[] {
 		remaining = remaining.slice(breakIdx).trimStart();
 	}
 	if (remaining && chunks.length >= MAX_FINAL_SEGMENTS) {
-		chunks[MAX_FINAL_SEGMENTS - 1] = `${chunks[MAX_FINAL_SEGMENTS - 1]}\n… (답장이 너무 길어 잘렸어요)`;
+		chunks[MAX_FINAL_SEGMENTS - 1] = `${chunks[MAX_FINAL_SEGMENTS - 1]}\n... (답장이 너무 길어 잘렸어요)`;
 	}
 	return chunks.length > 0 ? chunks : ['…'];
 }

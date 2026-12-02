@@ -7,12 +7,12 @@ export default function PlaylistsLoading() {
 	return (
 		<Container>
 			<span role="status" className="sr-only">
-				플레이리스트를 불러오는 중…
+				플레이리스트를 불러오는 중...
 			</span>
 
 			<PageHeader
 				title="플레이리스트"
-				description="내 플레이리스트를 만들고 트랙 순서를 편집해 관리해보세요."
+				description="내 플레이리스트를 만들고 곡 순서를 편집할 수 있어요."
 			/>
 
 			<div className="flex flex-col items-start gap-4 lg:flex-row lg:gap-8">

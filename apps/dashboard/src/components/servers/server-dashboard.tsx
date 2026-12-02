@@ -46,7 +46,7 @@ import { getTabModule, resolveServerTab, SERVER_TAB_GROUPS, SERVER_TABS, type Se
 import { hasUnsavedActiveSettings, PanelLoading, registerSettingsDiscardHandler, saveActiveSettings, SettingsPanelActive } from "./settings-shared";
 import { UnsavedNavigationGuard } from "./unsaved-navigation-guard";
 function TabLoadingFallback() {
-  return <PanelLoading label="불러오는 중…" decorative />;
+  return <PanelLoading label="불러오는 중..." decorative />;
 }
 
 const ServerOverviewTab = dynamic(() => import("./server-overview-tab").then((m) => m.ServerOverviewTab), { loading: TabLoadingFallback });

@@ -36,7 +36,7 @@ export function botInfoView(stats: BotInfoStats, links: BotInfoLinks = { dashboa
 		.addTextDisplayComponents((t) =>
 			t.setContent(
 				`### ${emoji('robot')} ${BOT_NAME}\n` +
-					`${emoji('sparkle')} 디스코드 음악 봇 — 재생·자동추천·믹서·가사를 지원해요.\n` +
+					`${emoji('sparkle')} 재생, 자동 추천, 믹서, 가사를 지원하는 디스코드 음악 봇이에요.\n` +
 					`-# ${emoji('box')} 버전 ${versionInfo.getVersion()} (\`${versionInfo.getGitHash()}\`)`
 			)
 		)

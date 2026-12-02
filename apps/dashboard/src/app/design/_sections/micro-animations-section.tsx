@@ -404,7 +404,7 @@ export function MicroAnimationsSection() {
       <SectionHeader
         id="micro-animations"
         title="MicroAnimations"
-        description="버튼 클릭에 따라 형태가 변하는 상태 전환 마이크로 애니메이션 모음입니다."
+        description="버튼 클릭에 따라 형태가 변하는 상태 전환 마이크로 애니메이션 모음이에요."
       />
       <Showcase>
         <div className="space-y-8">

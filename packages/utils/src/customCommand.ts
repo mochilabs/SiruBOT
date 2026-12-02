@@ -306,7 +306,7 @@ export function validateCustomCommandName(name: string, method: CustomCommandMet
 	}
 	if (method === 'slash') {
 		if (!CUSTOM_COMMAND_SLASH_NAME_PATTERN.test(trimmed)) {
-			return '슬래시 이름은 한글·영문 소문자·숫자·`-`·`_`만 사용할 수 있어요 (1~32자).';
+			return '슬래시 이름은 한글, 영문 소문자, 숫자, `-`, `_`만 쓸 수 있어요 (1~32자).';
 		}
 		if (/[A-Z]/u.test(trimmed)) return '슬래시 이름의 영문은 소문자만 사용할 수 있어요.';
 	}

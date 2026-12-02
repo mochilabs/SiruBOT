@@ -142,7 +142,7 @@ export async function runEmojiMakerSession(
 					new ActionRowBuilder<TextInputBuilder>().addComponents(
 						new TextInputBuilder()
 							.setCustomId(mojiId.encode('nameValue'))
-							.setLabel('이모지 이름 (영문·숫자·밑줄 2~32자)')
+							.setLabel('이모지 이름 (영문, 숫자, 밑줄 2~32자)')
 							.setStyle(TextInputStyle.Short)
 							.setRequired(true)
 							.setMinLength(2)
@@ -162,7 +162,7 @@ export async function runEmojiMakerSession(
 		const name = normalizeEmojiName(submitted.fields.getTextInputValue(mojiId.encode('nameValue')));
 		if (!name) {
 			await submitted.editReply({
-				components: [notice(`${emoji('error')} 이름은 영문·숫자·밑줄로 2~32자만 쓸 수 있어요.`)],
+				components: [notice(`${emoji('error')} 이름은 영문, 숫자, 밑줄로 2~32자만 쓸 수 있어요.`)],
 				flags: [MessageFlags.IsComponentsV2]
 			});
 			return;

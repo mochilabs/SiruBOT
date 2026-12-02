@@ -66,7 +66,7 @@ export function SearchableSelect(props: SearchableSelectProps) {
 		options,
 		placeholder = "선택해 주세요",
 		searchable = false,
-		searchPlaceholder = "검색…",
+		searchPlaceholder = "검색...",
 		disabled = false,
 		className = "",
 	} = props;

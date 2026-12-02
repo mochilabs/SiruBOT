@@ -51,7 +51,7 @@ export function GreetingTestPanel({
         </Button>
         {pending && (
           <p className="text-xs text-muted-foreground">
-            테스트 전송 결과를 기다리는 중…
+            테스트 전송 결과를 기다리는 중...
           </p>
         )}
       </div>

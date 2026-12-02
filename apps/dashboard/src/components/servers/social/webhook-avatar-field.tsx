@@ -122,7 +122,7 @@ export function WebhookAvatarField({
 						onClick={() => inputRef.current?.click()}
 						disabled={disabled || uploading}
 					>
-						{uploading ? "업로드 중…" : "이미지 변경"}
+						{uploading ? "업로드 중..." : "이미지 변경"}
 					</Button>
 					{canClear && (
 						<Button

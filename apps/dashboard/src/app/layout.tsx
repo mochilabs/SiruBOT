@@ -7,6 +7,7 @@ import { GlobalCommandPalette } from "@/components/overlay/global-command-palett
 import { MiniPlayer } from "@/components/player/mini-player";
 import { Providers } from "@/components/Providers";
 import { ScrollToTop } from "@/components/scroll-to-top";
+import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { OG_IMAGES, SITE_DESCRIPTION, SITE_TITLE, socialMetadata } from "@/lib/site-metadata";
 
 import "./globals.css";
@@ -36,7 +37,7 @@ export const metadata: Metadata = {
     follow: true,
   },
   icons: {
-    icon: "/images/siru-profile-hand.png",
+    icon: SIRU_ASSETS.peeking,
   }
 };
 

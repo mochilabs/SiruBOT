@@ -77,7 +77,7 @@ function replySubscriptionNotFound(reply: FastifyReply) {
 }
 
 function subscriptionParamsError(guildId: string, id: string): string | null {
-	if (!GUILD_ID_PATTERN.test(guildId)) return '길드 ID 형식이 올바르지 않아요.';
+	if (!GUILD_ID_PATTERN.test(guildId)) return '서버 ID 형식이 올바르지 않아요.';
 	if (!SUBSCRIPTION_ID_PATTERN.test(id)) return '구독 ID 형식이 올바르지 않아요.';
 	return null;
 }
@@ -133,7 +133,7 @@ export default async function subscriptionRoutes(fastify: FastifyInstance, optio
 
 	fastify.get<GuildParams>('/v1/guilds/:guildId/social/subscriptions', { preHandler: guard }, async (request, reply) => {
 		const { guildId } = request.params;
-		if (!GUILD_ID_PATTERN.test(guildId)) return replyInvalidParams(reply, '길드 ID 형식이 올바르지 않아요.');
+		if (!GUILD_ID_PATTERN.test(guildId)) return replyInvalidParams(reply, '서버 ID 형식이 올바르지 않아요.');
 		const db = getDb();
 		if (!db) return replyDbUnavailable(reply);
 		try {

@@ -22,7 +22,7 @@ export class EmojisCommand extends Command {
 					.setNameLocalizations({ ko: '이모지' })
 					.setDescription('Manage app emojis (bot owner only).')
 					.setDescriptionLocalizations({ ko: '앱 이모지를 관리해요. (봇 소유자 전용)' })
-					.setDescriptionLocalizations({ ko: '앱 이모지를 조회·동기화·전체 재업로드해요. (봇 소유자 전용)' })
+					.setDescriptionLocalizations({ ko: '앱 이모지를 조회, 동기화, 전체 재업로드해요. (봇 소유자 전용)' })
 					.addSubcommand((sub) =>
 						sub
 							.setName('list')
@@ -85,7 +85,7 @@ export class EmojisCommand extends Command {
 			await manager.sync(true);
 			await interaction.editReply({
 				flags: [MessageFlags.IsComponentsV2],
-				components: [notice(`${emoji('success')} 동기화 완료 — 미등록 PNG 업로드 및 캐시 갱신됨.`)]
+				components: [notice(`${emoji('success')} 동기화를 마쳤어요. 미등록 PNG를 올리고 캐시를 갱신했어요.`)]
 			});
 		} catch (error) {
 			await interaction.editReply({
@@ -99,7 +99,7 @@ export class EmojisCommand extends Command {
 		try {
 			const { created, failed } = await manager.forceReupload();
 			await interaction.editReply({
-				components: [notice(`### ${emoji('success')} 전체 재업로드 완료\n신규 ${created}개 / 실패 ${failed}개 — ID 갱신됨`)],
+				components: [notice(`### ${emoji('success')} 전체 재업로드 완료\n신규 ${created}개 / 실패 ${failed}개 (ID 갱신됨)`)],
 				flags: [MessageFlags.IsComponentsV2]
 			});
 		} catch (error) {

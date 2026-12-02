@@ -6,7 +6,7 @@ export default function ShardsLoading() {
 	return (
 		<Container>
 			<span role="status" className="sr-only">
-				샤드 정보 불러오는 중…
+				샤드 정보를 불러오는 중...
 			</span>
 
 			<PageHeader title="시스템 상태" description="샤드 정보를 동기화하는 중이에요." />

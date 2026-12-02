@@ -65,7 +65,7 @@ export function RolePanelImageField({
   return (
     <Field
       label="이미지와 강조색"
-      description="이미지는 선택이에요. (PNG·JPEG·WebP·GIF 최대 8MB) 강조색은 메시지 컨테이너 왼쪽 선 색이에요."
+      description="이미지는 선택이에요 (PNG, JPEG, WebP, GIF 최대 8MB). 강조색은 메시지 왼쪽 테두리 색이에요."
     >
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -99,7 +99,7 @@ export function RolePanelImageField({
               disabled={saving || uploadingImage}
             >
               <UploadProgressIcon uploading={uploadingImage} size={14} />
-              {uploadingImage ? "업로드 중…" : "업로드"}
+              {uploadingImage ? "업로드 중..." : "업로드"}
             </Button>
             <Button
               variant="outline"

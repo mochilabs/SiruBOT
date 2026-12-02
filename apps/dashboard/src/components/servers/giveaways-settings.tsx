@@ -167,9 +167,9 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
     });
   }, [base, pending, rerollCount, mutate]);
 
-  if (isLoading || (!data && !error)) return <PanelLoading label="나눔 불러오는 중…" />;
+  if (isLoading || (!data && !error)) return <PanelLoading label="나눔 불러오는 중..." />;
   if (error) return <PanelError error={toError(error, "나눔을 불러오지 못했어요.")} onRetry={() => void mutate()} />;
-  if (!data) return <PanelLoading label="나눔 불러오는 중…" />;
+  if (!data) return <PanelLoading label="나눔 불러오는 중..." />;
 
   const renderItem = (item: GiveawayItem) => (
     <li key={item.id} className="space-y-2 rounded-control bg-surface-2 p-3">
@@ -231,7 +231,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
       <PanelHeader
         icon={<Gift className="h-5 w-5" />}
         title="나눔"
-        description="참여 조건을 직접 정해 나눔을 열고, 진행 중·종료·취소 상태별로 관리해요. Discord의 /나눔 명령과 같은 기능이에요."
+        description="참여 조건을 직접 정해 나눔을 열고, 진행 중, 종료, 취소 상태별로 관리해요. Discord의 /나눔 명령어와 같은 기능이에요."
       />
 
       <section className="space-y-4">
@@ -349,7 +349,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
             size="sm"
             icon={Gift}
             title={filter === "all" ? "아직 나눔이 없어요" : `${FILTERS.find((item) => item.key === filter)?.label} 상태인 나눔이 없어요`}
-            description={filter === "all" || filter === "running" ? "위에서 새 나눔을 시작해 보세요." : undefined}
+            description={filter === "all" || filter === "running" ? "위에서 새 나눔을 열 수 있어요." : undefined}
           />
         ) : (
           <ul className="space-y-2">{visible.map(renderItem)}</ul>
