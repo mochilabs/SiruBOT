@@ -50,7 +50,7 @@ function Switch({
 			onCheckedChange={onChange}
 			disabled={disabled}
 			className={cn(
-				"peer group/switch relative inline-flex shrink-0 cursor-pointer items-center focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+				"peer group/switch relative inline-flex shrink-0 cursor-pointer items-center focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50",
 				trackBase,
 				trackSizes[size],
 				className,

@@ -36,6 +36,7 @@ export function MobileTabBar({ status }: { status: "authenticated" | "unauthenti
 		<LazyMotion features={loadLayoutFeatures}>
 			<nav
 				aria-label="주요 메뉴"
+				data-site-chrome="bottom"
 				className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)-var(--safe-bottom-max))] z-(--z-float) rounded-t-card border-t border-border-subtle bg-surface-1 pb-(--safe-bottom-max) md:hidden"
 			>
 				<ul className="mx-auto flex h-[var(--tabbar-h)] max-w-md items-stretch">

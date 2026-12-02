@@ -1,10 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { InviteCtaIcon } from "@/components/home/cta-icons";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { cn } from "@/lib/utils";
 
-const footerLink = "inline-flex min-h-7 items-center max-sm:min-h-10 text-sm font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground";
+const footerLink = "inline-flex min-h-7 items-center rounded-control-inner text-sm font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11";
 
 interface FooterLink {
 	label: string;
@@ -74,9 +76,9 @@ export function Footer() {
 				<div className="grid gap-6 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] lg:gap-16">
 					<div className="flex items-center justify-between gap-3 sm:flex-col sm:items-start sm:justify-start sm:gap-5">
 						<div className="space-y-3">
-							<Link href="/" className="inline-flex items-center gap-2 sm:gap-2.5">
+							<Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5">
 								<span className="relative block h-8 w-8 overflow-hidden rounded-full sm:h-10 sm:w-10">
-									<Image src="/images/siru-profile.png" alt="" fill className="object-cover" sizes="40px" />
+									<Image src={SIRU_ASSETS.avatar} alt="" fill className="object-cover" sizes="40px" />
 								</span>
 								<span className="text-xl font-extrabold tracking-tighter text-foreground sm:text-2xl">시루봇</span>
 							</Link>
@@ -84,7 +86,8 @@ export function Footer() {
 								음악, AI 채팅, 서버 관리를 한 곳에서. 초대하고 바로 시작하세요.
 							</p>
 						</div>
-						<Link href="/invite" className={cn(buttonVariants({ variant: "cta" }), "h-9 px-4 text-sm font-bold sm:h-10 sm:px-5")}>
+						<Link href="/invite" className={cn(buttonVariants({ variant: "cta" }), "group/cta h-11 gap-1.5 px-4 text-sm font-bold active:scale-[0.97] sm:h-10 sm:px-5")}>
+							<InviteCtaIcon size={16} />
 							<span className="sm:hidden">초대하기</span>
 							<span className="hidden sm:inline">시루봇 초대하기</span>
 						</Link>

@@ -3,12 +3,12 @@ import Image from "next/image";
 import { Users } from "lucide-react";
 
 import Container from "@/components/container";
-import { CommitHeatmapGrid, CommitHeatmapLegend } from "@/components/contributors/commit-heatmap-grid";
+import { CommitHeatmapGrid, CommitHeatmapLegend, type CommitWeek } from "@/components/contributors/commit-heatmap-grid";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Card } from "@/components/ui/card";
-
-const REPO = "mochiLabs/SiruBOT";
+import { fetchCommitActivity } from "@/lib/commit-activity";
+import { REPO } from "@/lib/commit-activity";
 
 export const metadata: Metadata = {
   title: "기여자",
@@ -21,11 +21,6 @@ interface Contributor {
   html_url: string;
   contributions: number;
   type: string;
-}
-
-interface CommitWeek {
-  week: number;
-  days: number[];
 }
 
 async function fetchContributors(): Promise<Contributor[]> {
@@ -43,28 +38,6 @@ async function fetchContributors(): Promise<Contributor[]> {
   }
   return all;
 }
-
-// GitHub stats API는 첫 요청에 202(계산 중)를 반환할 수 있어 대기 후 재시도 (2회 실패 시 fail-open)
-async function fetchCommitActivity(): Promise<CommitWeek[] | null> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/stats/commit_activity`, {
-      headers: { Accept: "application/vnd.github+json" },
-      next: { revalidate: 86400 },
-    });
-    if (res.status === 202) {
-      const { promise, resolve } = Promise.withResolvers<void>();
-      setTimeout(resolve, 1500);
-      await promise;
-      continue;
-    }
-    if (!res.ok) return null;
-    const weeks = (await res.json()) as CommitWeek[];
-    if (Array.isArray(weeks) && weeks.length > 0) return weeks;
-    return null;
-  }
-  return null;
-}
-
 
 function CommitHeatmap({ weeks }: { weeks: CommitWeek[] | null }) {
   if (weeks === null || weeks.length === 0) {

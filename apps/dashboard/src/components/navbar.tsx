@@ -13,6 +13,7 @@ import { motionFast } from "@/components/motion/durations";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { useUIStore } from "@/store/use-ui-store";
 
 import { getNavHref, navLinks } from "./navbar/links";
@@ -116,17 +117,18 @@ export function Navbar() {
   return (
     <>
     <div
+      data-site-chrome="top"
       className={`sticky top-0 z-(--z-overlay) flex flex-col border-b border-transparent transition-colors duration-base ${scrolled
-          ? "bg-background border-border-subtle shadow-sm"
+          ? "bg-background/95 backdrop-blur-sm border-border-subtle"
           : "bg-transparent"
         }`}
     >
       <nav className="h-[var(--navbar-h)] w-full shrink-0">
         <div className="mx-auto flex h-full w-full max-w-7xl items-center px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex shrink-0 items-center gap-2 group">
+          <Link href="/" className="group flex min-h-11 shrink-0 items-center gap-2 rounded-control px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0">
               <Image
-                src="/images/siru-profile.png"
+                src={SIRU_ASSETS.avatar}
                 alt="시루봇"
                 fill
                 sizes="32px"
@@ -161,7 +163,7 @@ export function Navbar() {
                   href={getNavHref(link, status)}
                   onClick={(event) => handleNavPillClick(link.href, event)}
                   aria-current={active ? "page" : undefined}
-                  className={`relative px-3.5 py-2 rounded-menu text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active
+                  className={`relative whitespace-nowrap px-2.5 py-2 rounded-menu text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-3.5 ${active
                       ? "text-primary-text"
                       : "text-muted-foreground hover:bg-primary-control/5 hover:text-primary-text"
                     }`}
@@ -181,11 +183,11 @@ export function Navbar() {
                     onClick={() => setCommandPaletteOpen(true)}
                     title="명령 팔레트 (⌘K)"
                     aria-label="명령 팔레트 열기"
-                    className="h-full gap-2 rounded-none rounded-l-control px-3 text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+                    className="h-full min-w-11 gap-2 rounded-none rounded-l-control px-0 text-muted-foreground hover:bg-foreground/5 hover:text-foreground lg:px-3"
                   >
                     <Search size={16} />
                     <span className="hidden lg:inline text-sm">검색</span>
-                    <kbd className="hidden lg:inline-flex h-5 items-center rounded-control-inner bg-muted px-1.5 text-2xs font-medium text-muted-foreground">
+                    <kbd className="hidden lg:inline-flex h-5 items-center rounded-control-inner bg-muted px-1.5 text-2xs font-medium text-foreground">
                       ⌘K
                     </kbd>
                   </Button>

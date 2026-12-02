@@ -1,192 +1,124 @@
 "use client";
 
-import type { ComponentType } from "react";
-import { m, useReducedMotion } from "framer-motion";
-
+import { AutomixStage } from "@/components/home/automix-stage";
+import { type ChapterFeature, FeatureChapter } from "@/components/home/feature-chapter";
 import { AiChatPreview } from "@/components/home/previews/ai-chat-preview";
+import { AudioFilterPreview } from "@/components/home/previews/audio-filter-preview";
 import { ChatTtsPreview } from "@/components/home/previews/chat-tts-preview";
+import { BotProfilePreview, EmojiMakerPreview, LinkEmbedPreview } from "@/components/home/previews/chat-utils-previews";
 import { CustomCommandPreview } from "@/components/home/previews/custom-command-preview";
-import { DashboardPreview } from "@/components/home/previews/dashboard-preview";
-import { GamesLifePreview } from "@/components/home/previews/games-life-preview";
 import { MemberGreetingPreview } from "@/components/home/previews/member-greeting-preview";
-import { MixerPreview } from "@/components/home/previews/mixer-preview";
 import { PlayerPreview } from "@/components/home/previews/player-preview";
-import { ServerOpsPreview } from "@/components/home/previews/server-ops-preview";
 import { SocialAlertPreview } from "@/components/home/previews/social-alert-preview";
-import { motionSlow } from "@/components/motion/durations";
-import { cn } from "@/lib/utils";
+import { WebPlayerMock } from "@/components/home/previews/web-player-mock";
+import { SiruIcon } from "@/components/home/siru-icon";
+import { StackedPreviews } from "@/components/home/stacked-previews";
+import type { SiruIconName } from "@/lib/brand-assets";
 
-interface FeatureBlock {
-	key: string;
-	title: string;
-	desc: string;
-	Preview: ComponentType;
-}
-
-const B = {
-	music: {
-		key: "music",
-		title: "원하는 음악을, 원하는 채널에서.",
-		desc: "/재생 한 줄로 곡을 찾아 함께 듣고, 컨트롤러 버튼으로 바로 조작할 수 있어요.",
-		Preview: PlayerPreview
+const FEATURE_GROUPS: ReadonlyArray<{ icon: SiruIconName; name: string; features: readonly string[] }> = [
+	{
+		icon: "headphone",
+		name: "음악",
+		features: ["웹 실시간 플레이어", "오토믹스 · 크로스페이드", "10밴드 EQ · 오디오 필터", "싱크 가사", "추천곡 자동재생", "스폰서 구간 건너뛰기", "플레이리스트 · 즐겨찾기", "채팅 TTS"],
 	},
-	playback: {
-		key: "playback",
-		title: "내 방식대로 듣고, 모아두고.",
-		desc: "곡 사이의 공백부터 오디오 필터까지 재생 환경을 직접 설정하고, 플레이리스트와 즐겨찾기에 곡을 모아 음성 채널에서 바로 이어 들으세요.",
-		Preview: MixerPreview
+	{
+		icon: "dashboard",
+		name: "서버 운영",
+		features: ["웹 대시보드 · 통계", "역할 패널", "문의 티켓", "임시 음성 채널", "입장 · 퇴장 환영 카드", "예약 메시지", "커스텀 명령어", "서버별 봇 프로필"],
 	},
-	chat: {
-		key: "chat",
-		title: "명령어를 몰라도, 시루에게 물어보세요.",
-		desc: "멘션으로 말을 걸면 시루가 대화의 맥락을 이해하고, 검색과 음악 제어 등 필요한 도구를 활용해 답해요.",
-		Preview: AiChatPreview
+	{
+		icon: "speech",
+		name: "AI · 소식",
+		features: ["AI 대화", "대화 기억", "AI 도구 실행", "YouTube · Twitch · Chzzk 알림", "날씨", "택배 조회", "별자리 운세", "프로필 카드"],
 	},
-	chatTts: {
-		key: "chat-tts",
-		title: "채팅이 그대로 목소리가 돼요.",
-		desc: "음성 채널의 채팅을 시루가 목소리로 읽어줘요. 노래를 재생하면서 함께 켜둘 수 있어요.",
-		Preview: ChatTtsPreview
+	{
+		icon: "gamepad",
+		name: "커뮤니티 · 놀이",
+		features: ["추첨 이벤트", "스타보드", "생일 알림", "출석 체크", "숫자 세기", "주사위 · 가위바위보", "숫자 맞히기", "이모지 만들기"],
 	},
-	custom: {
-		key: "custom-commands",
-		title: "우리 서버만의 명령어를 만들어요.",
-		desc: "접두사 한 글자로 실행하는 우리 서버만의 명령어예요. 대시보드 블록 빌더로 순서를 짜고, AI에게 설명하면 초안이 만들어져요.",
-		Preview: CustomCommandPreview
-	},
-	ops: {
-		key: "ops",
-		title: "서버 운영은 버튼 한 번으로.",
-		desc: "역할 패널과 티켓, 임시 음성 채널을 대시보드에서 설정해요. 역할은 버튼으로 받고, 문의는 비공개 채널로 열리고, 음성 방은 필요할 때만 생겨요.",
-		Preview: ServerOpsPreview
-	},
-	greeting: {
-		key: "greeting",
-		title: "새로운 멤버를 우리 서버답게 맞이해요.",
-		desc: "입장·퇴장 메시지부터 환영 카드까지. 채널과 문구를 설정하고, 다양한 디자인으로 서버만의 인사를 만들어보세요.",
-		Preview: MemberGreetingPreview
-	},
-	dashboard: {
-		key: "dashboard",
-		title: "서버 설정을 한곳에서, 시루도 서버답게.",
-		desc: "음악 기본값부터 채널과 권한까지 웹 대시보드에서 설정하고, 서버별 닉네임과 아바타, 배너로 커뮤니티에 어울리는 시루를 만들어보세요.",
-		Preview: DashboardPreview
-	},
-	social: {
-		key: "social",
-		title: "좋아하는 크리에이터의 소식을 놓치지 않게.",
-		desc: "YouTube 새 영상과 Twitch, Chzzk 방송 시작을 감지해 원하는 채널에 알려줘요. 대시보드에서 웹훅을 연결해 설정해요.",
-		Preview: SocialAlertPreview
-	},
-	games: {
-		key: "games",
-		title: "출석부터 가위바위보, 택배 조회까지.",
-		desc: "매일 출석하면 출석 일수가 쌓이고, 주사위와 가위바위보로 가볍게 놀 수 있어요. 날씨와 택배도 명령어 하나면 확인돼요.",
-		Preview: GamesLifePreview
-	}
-} satisfies Record<string, FeatureBlock>;
-
-interface Chapter {
-	title: string;
-	desc: string;
-	blocks: FeatureBlock[];
-}
-
-const CHAPTERS: Chapter[] = [
-	{ title: "음악과 음성", desc: "재생부터 읽어주기까지.", blocks: [B.music, B.playback, B.chatTts] },
-	{ title: "서버 운영", desc: "설정은 한곳에서, 운영은 자동으로.", blocks: [B.ops, B.greeting, B.dashboard] },
-	{ title: "AI와 놀이", desc: "말을 걸고, 알림 받고, 함께 놀아요.", blocks: [B.chat, B.custom, B.social, B.games] }
 ];
 
-function MaskedTitle({ children }: { children: string }) {
-	const shouldReduce = useReducedMotion();
-	return (
-		<m.h4
-			className="overflow-hidden break-keep text-balance text-xl font-extrabold tracking-tighter text-foreground sm:text-2xl"
-			initial={shouldReduce ? false : "hidden"}
-			whileInView="visible"
-			viewport={{ once: true, margin: "-40px" }}
-		>
-			<m.span
-				className="block"
-				variants={{ hidden: { y: "105%" }, visible: { y: 0, transition: { duration: motionSlow, ease: [0.22, 1, 0.36, 1] } } }}
-			>
-				{children}
-			</m.span>
-		</m.h4>
-	);
-}
+const section = "border-t border-border-subtle py-20 sm:py-28";
+const container = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8";
 
-function FeatureRow({ block, flip }: { block: FeatureBlock; flip: boolean }) {
-	const shouldReduce = useReducedMotion();
-	return (
-		<div className="grid items-center gap-6 py-8 sm:gap-8 sm:py-12 lg:grid-cols-2 lg:gap-16">
-			<div className={cn("min-w-0 space-y-3", flip && "lg:order-2")}>
-				<MaskedTitle>{block.title}</MaskedTitle>
-				<m.p
-					className="max-w-md break-keep text-sm font-medium leading-relaxed text-muted-foreground sm:text-base"
-					initial={shouldReduce ? false : { opacity: 0 }}
-					whileInView={{ opacity: 1 }}
-					viewport={{ once: true, margin: "-40px" }}
-					transition={{ duration: motionSlow, delay: 0.12, ease: "easeOut" }}
-				>
-					{block.desc}
-				</m.p>
-			</div>
-			<m.div
-				className={cn("min-w-0", flip && "lg:order-1")}
-				initial={shouldReduce ? false : { clipPath: "inset(10% 6% 10% 6% round 16px)", opacity: 0, scale: 0.97 }}
-				whileInView={{ clipPath: "inset(0% 0% 0% 0% round 16px)", opacity: 1, scale: 1 }}
-				viewport={{ once: true, margin: "-60px" }}
-				transition={{ duration: motionSlow, ease: [0.22, 1, 0.36, 1] }}
-			>
-				<block.Preview />
-			</m.div>
-		</div>
-	);
-}
-
-function ChapterHeader({ chapter }: { chapter: Chapter }) {
-	const shouldReduce = useReducedMotion();
-	return (
-		<div className="space-y-3">
-			<div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-				<h3 className="text-2xl font-extrabold tracking-tighter text-foreground sm:text-3xl">{chapter.title}</h3>
-				<span className="text-sm font-medium text-muted-foreground sm:text-base">{chapter.desc}</span>
-			</div>
-			<m.div
-				aria-hidden
-				className="h-px origin-left bg-border-subtle"
-				initial={shouldReduce ? false : { scaleX: 0 }}
-				whileInView={{ scaleX: 1 }}
-				viewport={{ once: true, margin: "-60px" }}
-				transition={{ duration: motionSlow, ease: [0.22, 1, 0.36, 1] }}
+const MUSIC: readonly ChapterFeature[] = [
+	{ title: "곡이 바뀌어도 흐름은 그대로", description: "오토믹스가 두 곡의 박자를 맞추고, 곡마다 어울리는 전환 효과를 골라 이어 붙여요.", preview: <AutomixStage /> },
+	{
+		title: "10밴드 EQ로 내 취향대로",
+		description: "베이스 부스트, 나이트코어, 노래방 같은 필터를 한 번에 바꾸고, 싱크 가사가 곡 속도에 맞춰 따라와요.",
+		preview: <AudioFilterPreview />,
+	},
+	{
+		title: "재생도 설정도 웹에서 바로",
+		description: "Discord에서 쓰던 플레이어를 브라우저에서도 그대로 써요. 재생, 건너뛰기, 대기열을 명령어 없이 바꿔요.",
+		steps: 2,
+		preview: (step) => (
+			<StackedPreviews
+				active={step}
+				cards={[
+					{ label: "웹 플레이어", content: <WebPlayerMock /> },
+					{ label: "Discord", content: <PlayerPreview /> },
+				]}
 			/>
-		</div>
-	);
-}
+		),
+	},
+	{ title: "마이크 없이도 같이 떠들어요", description: "채팅을 음성 채널에서 읽어줘요. 노래가 나오는 중에도 곡 위에 겹쳐 들려요.", preview: <ChatTtsPreview /> },
+];
+
+const CHAT: readonly ChapterFeature[] = [
+	{ title: "말로 부탁해도 알아들어요", description: "시루를 멘션하면 대화 맥락을 기억하고 음악, 날씨, 택배 조회를 직접 실행해요.", preview: <AiChatPreview /> },
+	{ title: "설명만 쓰면 이모지가 나와요", description: "AI가 후보 네 개를 그려주고, 마음에 드는 걸 골라 바로 서버 이모지로 등록해요.", preview: <EmojiMakerPreview /> },
+	{ title: "안 뜨던 링크 미리보기도", description: "X, Instagram, Pixiv 링크를 올리면 시루가 내용이 보이는 카드로 고쳐 보여줘요.", preview: <LinkEmbedPreview /> },
+];
+
+const SERVER: readonly ChapterFeature[] = [
+	{ title: "좋아하는 방송, 바로 알려줘요", description: "YouTube 새 영상, Twitch와 치지직 방송 시작을 원하는 채널에 알려요.", preview: <SocialAlertPreview /> },
+	{
+		title: "우리 서버만의 시루로",
+		description: "자주 하는 안내는 커스텀 명령어로 만들고, 봇 이름과 프로필도 서버마다 따로 꾸며요.",
+		steps: 2,
+		preview: (step) => (
+			<StackedPreviews
+				active={step}
+				cards={[
+					{ label: "커스텀 명령어", content: <CustomCommandPreview /> },
+					{ label: "봇 프로필", content: <BotProfilePreview /> },
+				]}
+			/>
+		),
+	},
+	{ title: "움직이는 환영 카드로 인사해요", description: "GIF 배경을 올리면 새 멤버를 움직이는 카드로 맞아요. 글자, 아바타, 배경은 웹에서 바로 바꿔요.", preview: <MemberGreetingPreview /> },
+];
 
 export function FeaturesSection() {
 	return (
-		<section id="features" className="py-14 sm:py-20 lg:py-24">
-			<div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-				<div className="max-w-2xl space-y-3">
-					<h2 className="break-keep text-balance text-3xl font-extrabold tracking-tighter text-foreground sm:text-5xl">필요한 기능은 바로 쓰고, 설정은 서버에 맞게.</h2>
-					<p className="text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">명령어로 바로 실행하고, 웹 대시보드에서 내 서버에 맞게 설정하세요.</p>
-				</div>
-				<div className="mt-10 space-y-12 sm:mt-12 sm:space-y-16">
-					{CHAPTERS.map((chapter) => (
-						<div key={chapter.title} className="space-y-0">
-							<ChapterHeader chapter={chapter} />
-							<div className="divide-y divide-border-subtle">
-								{chapter.blocks.map((block, index) => (
-									<FeatureRow key={block.key} block={block} flip={index % 2 === 1} />
-								))}
+		<div id="features">
+			<FeatureChapter icon="headphone" name="음악" title="음악은 끊기지 않게." features={MUSIC} />
+			<FeatureChapter icon="speech" name="AI · 채팅" title="채팅방이 더 똑똑해져요." features={CHAT} />
+			<FeatureChapter icon="dashboard" name="서버 꾸미기" title="우리 서버답게 꾸며요." features={SERVER} />
+
+			<section className={section}>
+				<div className={container}>
+					<h2 className="break-keep text-2xl font-black tracking-[-0.035em] text-foreground sm:text-4xl">시루가 할 수 있는 일</h2>
+					<div className="mt-10 grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4 lg:gap-x-10">
+						{FEATURE_GROUPS.map((group) => (
+							<div key={group.name} className="min-w-0">
+								<h3 className="flex items-center gap-2 text-base font-extrabold text-foreground">
+									<SiruIcon name={group.icon} size={20} />
+									{group.name}
+								</h3>
+								<ul className="mt-4 space-y-3 border-t border-border-subtle pt-4">
+									{group.features.map((feature) => (
+										<li key={feature} className="break-keep text-sm font-medium text-muted-foreground">
+											{feature}
+										</li>
+									))}
+								</ul>
 							</div>
-						</div>
-					))}
+						))}
+					</div>
 				</div>
-			</div>
-		</section>
+			</section>
+		</div>
 	);
 }
