@@ -189,7 +189,7 @@ export function BotProfilePreview() {
 	return (
 		<div ref={ref}>
 			<Frame channel="음악-라운지">
-				<div className="grid grid-cols-[minmax(0,1fr)_9.5rem] items-start gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
+				<div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
 					<div className="overflow-hidden rounded-card bg-discord-bg shadow-md">
 						<div className={`h-16 transition-colors duration-slow ${profile.banner}`} />
 						<div className="px-4 pb-4">
@@ -226,7 +226,7 @@ export function BotProfilePreview() {
 							</li>
 						</ul>
 						{MEMBER_GROUPS.map((group) => (
-							<div key={group.name} className="mt-2">
+							<div key={group.name} className="mt-2 max-sm:hidden">
 								<p className="px-3 pb-1 text-2xs font-bold text-discord-text-muted">
 									{group.name} — {group.members.length}
 								</p>

@@ -2,6 +2,7 @@
 
 import { AutomixStage } from "@/components/home/automix-stage";
 import { type ChapterFeature, FeatureChapter } from "@/components/home/feature-chapter";
+import { AccentThemePreview } from "@/components/home/previews/accent-theme-preview";
 import { AiChatPreview } from "@/components/home/previews/ai-chat-preview";
 import { AudioFilterPreview } from "@/components/home/previews/audio-filter-preview";
 import { ChatTtsPreview } from "@/components/home/previews/chat-tts-preview";
@@ -87,6 +88,7 @@ const SERVER: readonly ChapterFeature[] = [
 			/>
 		),
 	},
+	{ title: "시루 색도 우리 서버에 맞게", description: "음악 카드, 버튼, 진행 바에 쓰이는 강조 색을 여섯 가지 중에서 골라요.", preview: <AccentThemePreview /> },
 	{ title: "움직이는 환영 카드로 인사해요", description: "GIF 배경을 올리면 새 멤버를 움직이는 카드로 맞아요. 글자, 아바타, 배경은 웹에서 바로 바꿔요.", preview: <MemberGreetingPreview /> },
 ];
 
