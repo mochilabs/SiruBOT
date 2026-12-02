@@ -318,8 +318,8 @@ export class ProfileCommand extends Command {
 				accountCreated: new Date(target.createdTimestamp).toISOString(),
 				guildJoinedAt,
 				topTracks: data.topTracks.slice(0, 3).map((t) => ({
-					title: t.title,
-					artist: t.artist,
+					title: t.title.trim().slice(0, 120),
+					artist: t.artist.trim().slice(0, 120),
 					thumbnailUrl: t.artworkUrl ?? null
 				})),
 				checkinStreak: data.checkinStreak,

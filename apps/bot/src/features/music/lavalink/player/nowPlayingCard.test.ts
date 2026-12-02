@@ -206,4 +206,18 @@ describe('now playing render sharing', () => {
 		expect(parsed.brandLine).not.toMatch(/<a?:\w+:\d+>/);
 		expect((parsed.brandLine ?? '').length).toBeLessThanOrEqual(120);
 	});
+
+	it('clips oversized title/artist/duration so data-api never rejects long tracks', async () => {
+		render.mockResolvedValueOnce(Buffer.from('card'));
+		const current = player();
+		current.queue.current!.info.title = 'T'.repeat(260);
+		current.queue.current!.info.author = 'A'.repeat(260);
+		current.queue.current!.info.duration = 48 * 3600_000;
+		await resolveNowPlayingCard(deps, current);
+		const payload = render.mock.calls[0]?.[0];
+		const parsed = nowPlayingCardSchema.parse(payload);
+		expect(parsed.title.length).toBe(200);
+		expect(parsed.artist.length).toBe(200);
+		expect(parsed.durationMs).toBe(24 * 3600_000);
+	});
 });

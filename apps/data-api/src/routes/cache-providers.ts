@@ -1,7 +1,15 @@
 import type { FastifyInstance } from 'fastify';
+import {
+	chaptersQuerySchema,
+	deliveryCarriersQuerySchema,
+	deliveryTrackQuerySchema,
+	lyricsQuerySchema,
+	sponsorBlockQuerySchema,
+	weatherQuerySchema,
+	youtubeSuggestionsQuerySchema
+} from '@sirubot/utils/dataApiContract';
 import { normalizeTrackingNumber } from '@sirubot/utils/delivery';
 import type { WeatherScope } from '@sirubot/utils/weather';
-import { z } from 'zod';
 import { DataApiError, serveCached } from './serveCached.ts';
 import { sendDomainError, sendError } from './common.ts';
 import { fetchLyrics, fetchLyricsForTrack, LyricsNotFoundError, lyricsCacheKey, lyricsTrackCacheKey } from '../providers/lyrics.ts';
@@ -21,27 +29,9 @@ const WEATHER_TTL_SECONDS = 15 * 60;
 
 export function registerCacheProviderRoutes(fastify: FastifyInstance, deps: Pick<RouteDeps, 'translationProvider'>): void {
 	const lyricsTranslator = new LyricsTranslator(getDb, deps.translationProvider);
-	const lyricsQuery = z
-		.object({
-			q: z.string().trim().min(1).max(200).optional(),
-			title: z.string().trim().min(1).max(200).optional(),
-			artist: z.string().trim().max(200).default(''),
-			durationMs: z.coerce
-				.number()
-				.int()
-				.min(0)
-				.max(24 * 3600 * 1000)
-				.default(0),
-			source: z.string().trim().max(40).optional(),
-			videoId: z
-				.string()
-				.regex(/^[\w-]{11}$/)
-				.optional()
-		})
-		.refine((v) => v.q || v.title, { message: 'q 또는 title이 필요해요.' });
 	fastify.get('/v1/lyrics', async (request, reply) => {
 		try {
-			const { q, title, artist, durationMs, source, videoId } = lyricsQuery.parse(request.query);
+			const { q, title, artist, durationMs, source, videoId } = lyricsQuerySchema.parse(request.query);
 			const track = title ? { title, artist, durationMs, sourceName: source ?? null, videoId: videoId ?? null } : null;
 			const { data, cached } = await serveCached({
 				route: 'lyrics',
@@ -67,13 +57,9 @@ export function registerCacheProviderRoutes(fastify: FastifyInstance, deps: Pick
 		}
 	});
 
-	const weatherQuery = z.object({
-		location: z.string().trim().min(1).max(200),
-		scope: z.enum(['now', 'today', 'tomorrow', 'week']).default('now')
-	});
 	fastify.get('/v1/weather', async (request, reply) => {
 		try {
-			const { location, scope } = weatherQuery.parse(request.query);
+			const { location, scope } = weatherQuerySchema.parse(request.query);
 			const { data, cached } = await serveCached({
 				route: 'weather',
 				key: weatherCacheKey(location, scope as WeatherScope),
@@ -88,13 +74,9 @@ export function registerCacheProviderRoutes(fastify: FastifyInstance, deps: Pick
 		}
 	});
 
-	const deliveryTrackQuery = z.object({
-		carrier: z.string().trim().min(1).max(100),
-		number: z.string().trim().min(4).max(50)
-	});
 	fastify.get('/v1/delivery/track', async (request, reply) => {
 		try {
-			const { carrier, number } = deliveryTrackQuery.parse(request.query);
+			const { carrier, number } = deliveryTrackQuerySchema.parse(request.query);
 			const trackingNumber = normalizeTrackingNumber(number);
 			const { data, cached } = await serveCached({
 				route: 'delivery-track',
@@ -110,10 +92,9 @@ export function registerCacheProviderRoutes(fastify: FastifyInstance, deps: Pick
 		}
 	});
 
-	const deliveryCarriersQuery = z.object({ q: z.string().trim().max(100).default('') });
 	fastify.get('/v1/delivery/carriers', async (request, reply) => {
 		try {
-			const { q } = deliveryCarriersQuery.parse(request.query);
+			const { q } = deliveryCarriersQuerySchema.parse(request.query);
 			return reply.send({ carriers: await searchDeliveryCarriers(q) });
 		} catch (error) {
 			if (error instanceof Error && error.name === 'DeliveryError') return sendDomainError(reply, error, 'delivery_error');
@@ -121,17 +102,9 @@ export function registerCacheProviderRoutes(fastify: FastifyInstance, deps: Pick
 		}
 	});
 
-	const chaptersQuery = z.object({
-		videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
-		durationMs: z.coerce
-			.number()
-			.int()
-			.positive()
-			.max(12 * 3600_000)
-	});
 	fastify.get('/v1/chapters', async (request, reply) => {
 		try {
-			const { videoId, durationMs } = chaptersQuery.parse(request.query);
+			const { videoId, durationMs } = chaptersQuerySchema.parse(request.query);
 			const { data, cached } = await serveCached({
 				route: 'chapters',
 				key: chaptersCacheKey(videoId, durationMs),
@@ -148,7 +121,7 @@ export function registerCacheProviderRoutes(fastify: FastifyInstance, deps: Pick
 
 	fastify.get('/v1/youtube/suggestions', async (request, reply) => {
 		try {
-			const { q } = z.object({ q: z.string().trim().min(2).max(100) }).parse(request.query);
+			const { q } = youtubeSuggestionsQuerySchema.parse(request.query);
 			const { data, cached } = await serveCached({
 				route: 'youtube-suggestions',
 				key: youtubeSuggestionsCacheKey(q),
@@ -163,10 +136,9 @@ export function registerCacheProviderRoutes(fastify: FastifyInstance, deps: Pick
 		}
 	});
 
-	const sponsorBlockQuery = z.object({ videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/) });
 	fastify.get('/v1/sponsorblock/segments', async (request, reply) => {
 		try {
-			const { videoId } = sponsorBlockQuery.parse(request.query);
+			const { videoId } = sponsorBlockQuerySchema.parse(request.query);
 			const key = sponsorBlockCacheKey(videoId);
 			const staleKey = `${key}:stale`;
 			try {

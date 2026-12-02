@@ -59,6 +59,17 @@ function safeFilename(trackKey: string): string {
 	return `nowplaying-${(h >>> 0).toString(36)}.png`;
 }
 
+const MAX_CARD_DURATION_MS = 24 * 3600_000;
+
+function clip(value: string, max: number): string {
+	return value.trim().slice(0, max);
+}
+
+function clampDurationMs(value: number | undefined | null): number {
+	if (!Number.isFinite(value)) return 0;
+	return Math.min(MAX_CARD_DURATION_MS, Math.max(0, Math.round(value!)));
+}
+
 function brandLine(): string {
 	return `${BOT_NAME} ${isDev ? `${versionInfo.getGitBranch()}/${versionInfo.getGitHash()}` : `${versionInfo.getVersion()} (${versionInfo.getGitHash()})`}`.slice(
 		0,
@@ -69,31 +80,39 @@ function brandLine(): string {
 async function renderCard(deps: LavalinkDeps, player: CustomPlayer, current: Track, trackKey: string): Promise<CachedCard | null> {
 	const queuedTracks = getUserQueuedTracks(player);
 	const requesterId = requesterIdOf(current ?? undefined);
+	const durationMs = clampDurationMs(current.info.duration);
+	const positionMs = Math.min(clampDurationMs(player.position), durationMs);
 	const buffer = await deps.dataApi
 		.renderNowPlayingCard({
-			trackId: current.info.identifier || current.info.title,
-			title: current.info.title,
-			artist: current.info.author,
+			trackId: clip(current.info.identifier || current.info.title || 'unknown', 200) || 'unknown',
+			title: clip(current.info.title || '제목 없음', 200) || '제목 없음',
+			artist: clip(current.info.author ?? '', 200),
 			artworkUrl: current.info.artworkUrl ?? null,
-			positionMs: Math.min(player.position ?? 0, current.info.duration || 0),
-			durationMs: current.info.duration ?? 0,
+			positionMs,
+			durationMs,
 			isStream: current.info.isStream ?? false,
 			isPaused: player.paused ?? false,
 			repeatMode: player.repeatMode ?? 'off',
 			isRecommended: requesterId === RELATED_TRACK_REQUESTER_ID,
-			nextTracks: queuedTracks.slice(0, 3).map((track) => ({ title: track.info.title, artist: track.info.author || null })),
-			queueCount: queuedTracks.length,
-			queueRemainingMs: remainingUntilQueueEnd(player, queuedTracks),
+			nextTracks: queuedTracks.slice(0, 3).map((track) => ({
+				title: clip(track.info.title || '제목 없음', 200) || '제목 없음',
+				artist: track.info.author ? clip(track.info.author, 200) : null
+			})),
+			queueCount: Math.min(10_000, queuedTracks.length),
+			queueRemainingMs: clampDurationMs(remainingUntilQueueEnd(player, queuedTracks)),
 			volume: player.volume ?? null,
-			nodeId: player.node?.id ?? null,
+			nodeId: player.node?.id ? clip(player.node.id, 100) : null,
 			brandLine: brandLine(),
 			chapter: (() => {
 				const chapter = currentChapter(player);
-				return chapter ? { name: chapter.name, startMs: chapter.start, endMs: chapter.end } : null;
+				const name = chapter ? clip(chapter.name, 120) : '';
+				return chapter && name
+					? { name, startMs: clampDurationMs(chapter.start), endMs: clampDurationMs(chapter.end) }
+					: null;
 			})(),
 			requester: (() => {
 				const info = requesterInfo(deps, player);
-				return info ? { name: info.truncatedName, avatarUrl: info.avatarUrl } : null;
+				return info ? { name: clip(info.truncatedName, 64), avatarUrl: info.avatarUrl } : null;
 			})(),
 			trackUrl: current.info.uri ?? null
 		})

@@ -229,3 +229,115 @@ export const wrappedCardSchema = z.object({
 	period: z.enum(['month', 'year', 'all']).default('month')
 });
 export type WrappedCardRequest = z.input<typeof wrappedCardSchema>;
+
+// --- Query schemas & shared HTTP response contracts ---
+
+export const lyricsQuerySchema = z
+	.object({
+		q: z.string().trim().min(1).max(200).optional(),
+		title: z.string().trim().min(1).max(200).optional(),
+		artist: z.string().trim().max(200).default(''),
+		durationMs: z.coerce
+			.number()
+			.int()
+			.min(0)
+			.max(24 * 3600 * 1000)
+			.default(0),
+		source: z.string().trim().max(40).optional(),
+		videoId: z
+			.string()
+			.regex(/^[\w-]{11}$/)
+			.optional()
+	})
+	.refine((v) => v.q || v.title, { message: 'q 또는 title이 필요해요.' });
+export type LyricsQuery = z.input<typeof lyricsQuerySchema>;
+
+export interface LyricsResult {
+	trackName: string;
+	artistName: string;
+	plainLyrics: string | null;
+	syncedLyrics: string | null;
+	translation?: { status: 'ready' | 'pending' | 'none'; lines: Record<string, string> | null };
+}
+
+export const weatherQuerySchema = z.object({
+	location: z.string().trim().min(1).max(200),
+	scope: z.enum(['now', 'today', 'tomorrow', 'week']).default('now')
+});
+
+export const deliveryTrackQuerySchema = z.object({
+	carrier: z.string().trim().min(1).max(100),
+	number: z.string().trim().min(4).max(50)
+});
+
+export const deliveryCarriersQuerySchema = z.object({
+	q: z.string().trim().max(100).default('')
+});
+
+export const chaptersQuerySchema = z.object({
+	videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
+	durationMs: z.coerce
+		.number()
+		.int()
+		.positive()
+		.max(12 * 3600_000)
+});
+
+export interface YouTubeChapter {
+	name: string;
+	start: number;
+	end: number;
+	duration: number;
+}
+
+export const youtubeSuggestionsQuerySchema = z.object({
+	q: z.string().trim().min(2).max(100)
+});
+
+export const sponsorBlockQuerySchema = z.object({
+	videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/)
+});
+
+export interface HoroscopeData {
+	rank: number;
+	zodiacCode: string;
+	zodiac: { jp: string; ko: string; en: string };
+	content: string;
+	lucky: string;
+}
+
+export interface DailyHoroscope {
+	date: string;
+	source: 'ohaasa' | 'tv-asahi';
+	translated: boolean;
+	horoscopes: HoroscopeData[];
+}
+
+export type PlaybackEventType =
+	| 'track_start'
+	| 'track_end'
+	| 'track_stuck'
+	| 'track_error'
+	| 'queue_end'
+	| 'playback_abort'
+	| 'node_disconnect'
+	| 'node_error';
+
+export interface PlaybackEvent {
+	type: PlaybackEventType;
+	guildId: string | null;
+	nodeId: string | null;
+	shardId: number | null;
+	trackTitle: string | null;
+	trackAuthor: string | null;
+	trackId: string | null;
+	reason: string | null;
+	consecutiveErrors: number;
+	count: number;
+	at: number;
+}
+
+export interface StorageUploadResponse {
+	key: string;
+	url: string | null;
+}
