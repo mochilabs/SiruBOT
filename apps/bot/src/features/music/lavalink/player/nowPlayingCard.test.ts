@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nowPlayingCardSchema } from '@sirubot/utils/dataApiContract';
 import type { Track } from 'lavalink-client';
 import type { CustomPlayer } from './customPlayer.ts';
 import {
@@ -194,5 +195,15 @@ describe('now playing render sharing', () => {
 		await resolveNowPlayingCard(deps, current);
 		current.queue.current = track('b');
 		expect(getDisplayNowPlayingCard(deps, current)).toBeNull();
+	});
+
+	it('sends a nowPlayingCardSchema-valid payload with a clean brandLine', async () => {
+		render.mockResolvedValueOnce(Buffer.from('card'));
+		const current = player();
+		await resolveNowPlayingCard(deps, current);
+		const payload = render.mock.calls[0]?.[0];
+		const parsed = nowPlayingCardSchema.parse(payload);
+		expect(parsed.brandLine).not.toMatch(/<a?:\w+:\d+>/);
+		expect((parsed.brandLine ?? '').length).toBeLessThanOrEqual(120);
 	});
 });

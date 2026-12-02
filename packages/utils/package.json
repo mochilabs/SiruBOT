@@ -191,6 +191,11 @@
             "types": "./dist/incidentNotice.d.ts",
             "import": "./dist/incidentNotice.js",
             "require": "./dist/incidentNotice.cjs"
+        },
+        "./dataApiContract": {
+            "types": "./dist/dataApiContract.d.ts",
+            "import": "./dist/dataApiContract.js",
+            "require": "./dist/dataApiContract.cjs"
         }
     },
     "scripts": {

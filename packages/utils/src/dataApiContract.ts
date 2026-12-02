@@ -1,0 +1,231 @@
+import { z } from 'zod';
+import { THEME_PRESET_DEFAULT, THEME_PRESETS } from './guildSettingsContract.js';
+import { greetingConfigSchema } from './memberGreeting.js';
+import { redisIdSchema } from './redisChannels.js';
+
+export const discordUserIdSchema = redisIdSchema.regex(/^\d+$/, 'userId는 Discord 유저 ID 형식이어야 해요.');
+
+const nullableNumber = z.number().finite().nullable().default(null);
+
+export const profileCardTopTracksSchema = z
+	.array(
+		z.object({
+			title: z.string().trim().max(120),
+			artist: z.string().trim().max(120),
+			thumbnailUrl: z.string().url().nullable().default(null)
+		})
+	)
+	.max(3)
+	.default([]);
+
+export const profileCardNowPlayingSchema = z
+	.object({
+		title: z.string().trim().min(1).max(200),
+		artist: z.string().trim().max(120).default(''),
+		thumbnailUrl: z.string().url().nullable().default(null)
+	})
+	.nullable()
+	.default(null);
+
+export const profileCardSchema = z.object({
+	preset: z.enum(['dark', 'ticket', 'dashboard', 'light', 'aura']).default('dark'),
+	themePreset: z.enum(THEME_PRESETS).default(THEME_PRESET_DEFAULT),
+	bannerUrl: z.string().url().nullable().default(null),
+	listenText: z.string().trim().max(40).default(''),
+	checkinStreak: z.number().int().min(0).max(100_000).nullable().default(null),
+	userId: redisIdSchema,
+	displayName: z.string().trim().min(1).max(64),
+	username: z.string().trim().min(1).max(64),
+	avatarUrl: z.string().url().nullable().default(null),
+	zodiacCode: z.string().trim().max(16).nullable().default(null),
+	zodiacKo: z.string().trim().max(32).default(''),
+	zodiacJp: z.string().trim().max(32).nullable().default(null),
+	birthMonth: z.number().int().min(1).max(12).nullable().default(null),
+	birthDay: z.number().int().min(1).max(31).nullable().default(null),
+	status: z.enum(['online', 'idle', 'dnd', 'invisible']).default('online'),
+	statusLabel: z.string().trim().max(24).default(''),
+	intro: z.string().trim().max(120).default(''),
+	accountCreated: z.string().trim().max(40).nullable().default(null),
+	guildJoinedAt: z.string().trim().max(40).nullable().default(null),
+	roleChips: z.array(z.string().trim().min(1).max(100)).max(4).default([]),
+	guildTag: z
+		.string()
+		.trim()
+		.min(1)
+		.max(8)
+		.regex(/^[A-Za-z0-9]+$/, '영문/숫자 4자리 태그만 지원해요')
+		.nullable()
+		.default(null),
+	guildTagBadgeUrl: z.string().url().nullable().default(null),
+	playlistCount: z.number().int().min(0).max(1000).default(0),
+	requestedCount: z.number().int().min(0).max(10_000_000).default(0),
+	topTracks: profileCardTopTracksSchema,
+	nowPlaying: profileCardNowPlayingSchema
+});
+export type ProfileCardRequest = z.input<typeof profileCardSchema>;
+
+export const memberCardContextSchema = z.object({
+	userId: redisIdSchema,
+	username: z.string().trim().min(1).max(64),
+	displayName: z.string().trim().min(1).max(64),
+	guildName: z.string().trim().max(64).nullable().default(null),
+	avatarUrl: z.string().url().nullable().default(null),
+	memberCount: z.number().int().min(0).max(100_000_000)
+});
+export type MemberCardRenderContext = z.input<typeof memberCardContextSchema>;
+
+export const memberCardSchema = z.object({
+	guildId: redisIdSchema,
+	kind: z.enum(['welcome', 'goodbye', 'birthday']),
+	config: greetingConfigSchema,
+	context: memberCardContextSchema
+});
+export type MemberCardRequest = z.input<typeof memberCardSchema>;
+
+export const greetingBackgroundSchema = z.object({
+	dataUri: z
+		.string()
+		.regex(/^data:image\/(png|jpeg|webp|gif);base64,/, 'PNG, JPEG, WEBP, GIF 형식만 지원해요.')
+		.max(12_000_000)
+});
+
+export const nowPlayingCardSchema = z.object({
+	trackId: z.string().trim().min(1).max(200),
+	title: z.string().trim().min(1).max(200),
+	artist: z.string().trim().max(200).default(''),
+	artworkUrl: z.string().url().nullable().default(null),
+	positionMs: z
+		.number()
+		.int()
+		.min(0)
+		.max(24 * 3600_000)
+		.default(0),
+	durationMs: z
+		.number()
+		.int()
+		.min(0)
+		.max(24 * 3600_000)
+		.default(0),
+	isStream: z.boolean().default(false),
+	isPaused: z.boolean().default(false),
+	repeatMode: z.enum(['off', 'track', 'queue']).default('off'),
+	isRecommended: z.boolean().default(false),
+	nextTracks: z
+		.array(
+			z.object({
+				title: z.string().trim().min(1).max(200),
+				artist: z.string().trim().max(200).nullable().default(null)
+			})
+		)
+		.max(3)
+		.default([]),
+	queueCount: z.number().int().min(0).max(10_000).default(0),
+	queueRemainingMs: z
+		.number()
+		.int()
+		.min(0)
+		.max(24 * 3600_000)
+		.default(0),
+	volume: z.number().int().min(0).max(1000).nullable().default(null),
+	nodeId: z.string().trim().min(1).max(100).nullable().default(null),
+	// Keep 300 chars to stay compatible with older bot instances that still include Discord custom emoji markup.
+	brandLine: z.string().trim().min(1).max(300).nullable().default(null),
+	chapter: z
+		.object({
+			name: z.string().trim().min(1).max(120),
+			startMs: z
+				.number()
+				.int()
+				.min(0)
+				.max(24 * 3600_000),
+			endMs: z
+				.number()
+				.int()
+				.min(0)
+				.max(24 * 3600_000)
+		})
+		.nullable()
+		.default(null),
+	requester: z
+		.object({
+			name: z.string().trim().min(1).max(64),
+			avatarUrl: z.string().url().nullable().default(null)
+		})
+		.nullable()
+		.default(null),
+	trackUrl: z.string().url().nullable().default(null)
+});
+export type NowPlayingCardRequest = z.input<typeof nowPlayingCardSchema>;
+
+export const ohaasaCardSchema = z.object({
+	zodiacCode: z.string().regex(/^(0[1-9]|1[0-2])$/),
+	rank: z.number().int().min(1).max(12),
+	luckyItem: z.string().trim().max(300).optional(),
+	luckyKey: z.string().trim().max(300).optional(),
+	date: z.string().trim().max(40).default('')
+});
+export type OhaasaCardRequest = z.input<typeof ohaasaCardSchema>;
+
+export const ohaasaTopCardSchema = z.object({
+	items: z
+		.array(
+			z.object({
+				zodiacCode: z.string().regex(/^(0[1-9]|1[0-2])$/),
+				rank: z.number().int().min(1).max(12)
+			})
+		)
+		.min(1)
+		.max(3),
+	date: z.string().trim().max(40).default('')
+});
+export type OhaasaTopCardRequest = z.input<typeof ohaasaTopCardSchema>;
+
+export const weatherCardSchema = z.object({
+	scope: z.enum(['now', 'today', 'tomorrow', 'week']),
+	locationLabel: z.string().trim().min(1).max(80),
+	observedAt: z.string().trim().max(40).default(''),
+	weatherCode: z.number().int().nullable().default(null),
+	weatherText: z.string().trim().max(40).default(''),
+	isDay: z.boolean().nullable().default(null),
+	temperatureC: nullableNumber,
+	feelsLikeC: nullableNumber,
+	humidityPercent: nullableNumber,
+	windSpeedKmh: nullableNumber,
+	cloudCoverPercent: nullableNumber,
+	precipitationMm: nullableNumber,
+	airQuality: z
+		.object({
+			pm25: nullableNumber,
+			pm10: nullableNumber,
+			pm25GradeKo: z.string().trim().max(12).default(''),
+			pm10GradeKo: z.string().trim().max(12).default('')
+		})
+		.nullable()
+		.default(null),
+	daily: z
+		.array(
+			z.object({
+				date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+				weatherCode: z.number().int().nullable().default(null),
+				weatherText: z.string().trim().max(40).default(''),
+				tempMin: nullableNumber,
+				tempMax: nullableNumber,
+				precipitationProbabilityMaxPct: nullableNumber,
+				precipitationSumMm: nullableNumber,
+				windSpeedMaxKmh: nullableNumber
+			})
+		)
+		.max(7)
+		.default([])
+});
+export type WeatherCardRequest = z.input<typeof weatherCardSchema>;
+export type WeatherCardInput = z.infer<typeof weatherCardSchema>;
+
+export const wrappedCardSchema = z.object({
+	userId: discordUserIdSchema,
+	guildId: redisIdSchema.nullable().default(null),
+	displayName: z.string().trim().min(1).max(64),
+	avatarUrl: z.string().url().nullable().default(null),
+	period: z.enum(['month', 'year', 'all']).default('month')
+});
+export type WrappedCardRequest = z.input<typeof wrappedCardSchema>;

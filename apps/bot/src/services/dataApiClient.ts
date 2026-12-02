@@ -1,11 +1,29 @@
 import type { GreetingConfig, SponsorBlockSkipSegment } from '@sirubot/utils';
 import type { GreetingCardKind } from '@sirubot/utils/birthdayCelebration';
-import type { DeliveryTrackResult } from '@sirubot/utils/delivery';
-import type { DeliveryCarrier } from '@sirubot/utils/delivery';
-import type { AirQualityInfo, WeatherResult, WeatherScope } from '@sirubot/utils/weather';
+import type {
+	MemberCardRenderContext,
+	NowPlayingCardRequest,
+	OhaasaCardRequest,
+	OhaasaTopCardRequest,
+	ProfileCardRequest,
+	WeatherCardRequest,
+	WrappedCardRequest
+} from '@sirubot/utils/dataApiContract';
+import type { DeliveryCarrier, DeliveryTrackResult } from '@sirubot/utils/delivery';
+import type { WeatherResult, WeatherScope } from '@sirubot/utils/weather';
 import type { AppLogger } from '../lib/appLogger.ts';
 import { dataApiAuthHeaders, gatewayBaseUrl } from '../lib/dataApi.ts';
 import type { DailyHoroscope } from './types.ts';
+
+export type {
+	MemberCardRenderContext,
+	NowPlayingCardRequest,
+	OhaasaCardRequest,
+	OhaasaTopCardRequest,
+	ProfileCardRequest,
+	WeatherCardRequest,
+	WrappedCardRequest
+};
 
 export class GatewayDomainError extends Error {
 	public constructor(
@@ -196,105 +214,8 @@ export async function fetchWeather(location: string, scope: WeatherScope = 'now'
 	return gatewayGet<WeatherResult>(`/v1/weather?location=${encodeURIComponent(location)}&scope=${scope}`);
 }
 
-export interface ProfileCardRequest {
-	preset?: 'dark' | 'ticket' | 'dashboard' | 'light' | 'aura';
-	themePreset?: string;
-	userId: string;
-	displayName: string;
-	username: string;
-	avatarUrl: string | null;
-	bannerUrl: string | null;
-	zodiacCode: string | null;
-	zodiacKo: string;
-	zodiacJp?: string | null;
-	birthMonth: number | null;
-	birthDay: number | null;
-	playlistCount: number;
-	requestedCount: number;
-	listenText: string;
-	accountCreated: string | null;
-	guildJoinedAt: string | null;
-	topTracks: { title: string; artist: string; thumbnailUrl: string | null }[];
-	gameStats?: {
-		rpsWins: number;
-		rpsLosses: number;
-		rpsDraws: number;
-		rpsBestStreak: number;
-		guessBest: number | null;
-	} | null;
-	checkinStreak?: number | null;
-	status?: 'online' | 'idle' | 'dnd' | 'invisible';
-	statusLabel?: string;
-	intro?: string;
-	roleChips?: string[];
-	guildTag?: string | null;
-	guildTagBadgeUrl?: string | null;
-	nowPlaying?: { title: string; artist: string; thumbnailUrl: string | null } | null;
-}
-
-export interface NowPlayingCardRequest {
-	trackId: string;
-	title: string;
-	artist: string;
-	artworkUrl: string | null;
-	positionMs: number;
-	durationMs: number;
-	isStream: boolean;
-	isPaused?: boolean;
-	repeatMode?: 'off' | 'track' | 'queue';
-	isRecommended?: boolean;
-	nextTracks?: Array<{ title: string; artist: string | null }>;
-	queueCount: number;
-	queueRemainingMs: number;
-	volume: number | null;
-	nodeId: string | null;
-	brandLine: string | null;
-	chapter?: { name: string; startMs: number; endMs: number } | null;
-	requester?: { name: string; avatarUrl: string | null } | null;
-	trackUrl?: string | null;
-}
-
 async function renderNowPlayingCard(logger: AppLogger, data: NowPlayingCardRequest): Promise<Buffer | null> {
 	return renderImage(logger, '/v1/image/nowplaying', data);
-}
-
-export interface WeatherCardRequest {
-	scope: WeatherScope;
-	locationLabel: string;
-	observedAt: string;
-	weatherCode: number | null;
-	weatherText: string;
-	isDay: boolean | null;
-	temperatureC: number | null;
-	feelsLikeC: number | null;
-	humidityPercent: number | null;
-	windSpeedKmh: number | null;
-	cloudCoverPercent: number | null;
-	precipitationMm: number | null;
-	airQuality: AirQualityInfo | null;
-	daily: Array<{
-		date: string;
-		weatherCode: number | null;
-		weatherText: string;
-		tempMin: number | null;
-		tempMax: number | null;
-		precipitationProbabilityMaxPct: number | null;
-		precipitationSumMm: number | null;
-		windSpeedMaxKmh: number | null;
-	}>;
-}
-
-export interface OhaasaCardRequest {
-	zodiacCode: string;
-	rank: number;
-	luckyItem?: string;
-	luckyKey?: string;
-	date: string;
-}
-
-export interface OhaasaTopCardRequest {
-	items: Array<{ zodiacCode: string; rank: number }>;
-	date: string;
 }
 
 async function renderOhaasaCard(logger: AppLogger, data: OhaasaCardRequest): Promise<Buffer | null> {
@@ -313,15 +234,6 @@ async function renderProfileCard(logger: AppLogger, data: ProfileCardRequest): P
 	return renderImage(logger, '/v1/image/profile', data);
 }
 
-export interface MemberCardRenderContext {
-	userId: string;
-	username: string;
-	displayName: string;
-	guildName: string | null;
-	avatarUrl: string | null;
-	memberCount: number;
-}
-
 async function renderMemberCard(
 	logger: AppLogger,
 	guildId: string,
@@ -330,14 +242,6 @@ async function renderMemberCard(
 	context: MemberCardRenderContext
 ): Promise<RenderedImage | null> {
 	return renderImageTyped(logger, '/v1/image/member-card', { guildId, kind, config, context }, MEMBER_CARD_RENDER_TIMEOUT_MS);
-}
-
-export interface WrappedCardRequest {
-	userId: string;
-	guildId: string | null;
-	displayName: string;
-	avatarUrl: string | null;
-	period: 'month' | 'year' | 'all';
 }
 
 async function renderWrappedCard(logger: AppLogger, data: WrappedCardRequest): Promise<Buffer | null> {

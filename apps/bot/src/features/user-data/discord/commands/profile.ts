@@ -322,7 +322,6 @@ export class ProfileCommand extends Command {
 					artist: t.artist,
 					thumbnailUrl: t.artworkUrl ?? null
 				})),
-				gameStats: data.gameStats,
 				checkinStreak: data.checkinStreak,
 				status: derivedStatus ?? 'invisible',
 				statusLabel: derivedStatus ? '' : '상태 알 수 없음',

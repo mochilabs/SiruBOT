@@ -1,5 +1,5 @@
 import { AttachmentBuilder } from 'discord.js';
-import { BOT_NAME, emoji, isDev, versionInfo } from '@sirubot/utils';
+import { BOT_NAME, isDev, versionInfo } from '@sirubot/utils';
 import { getUserQueuedTracks, remainingUntilQueueEnd } from '../autoPlayRelated.ts';
 import { RELATED_TRACK_REQUESTER_ID, requesterIdOf } from '../requester.ts';
 import { currentChapterIndex, currentChapter } from './chapters.ts';
@@ -59,9 +59,11 @@ function safeFilename(trackKey: string): string {
 	return `nowplaying-${(h >>> 0).toString(36)}.png`;
 }
 
-function brandLine(player: CustomPlayer): string {
-	const volume = player.volume ?? 0;
-	return `${emoji('radio_wave')} ${player.node?.id ?? 'BETA-1'} ${emoji(volume === 0 ? 'volume_muted' : volume < 50 ? 'volume_down' : 'volume_up')} ${volume}% ${emoji('info')} ${BOT_NAME} ${isDev ? `${versionInfo.getGitBranch()}/${versionInfo.getGitHash()}` : `${versionInfo.getVersion()} (${versionInfo.getGitHash()})`}`;
+function brandLine(): string {
+	return `${BOT_NAME} ${isDev ? `${versionInfo.getGitBranch()}/${versionInfo.getGitHash()}` : `${versionInfo.getVersion()} (${versionInfo.getGitHash()})`}`.slice(
+		0,
+		120
+	);
 }
 
 async function renderCard(deps: LavalinkDeps, player: CustomPlayer, current: Track, trackKey: string): Promise<CachedCard | null> {
@@ -84,7 +86,7 @@ async function renderCard(deps: LavalinkDeps, player: CustomPlayer, current: Tra
 			queueRemainingMs: remainingUntilQueueEnd(player, queuedTracks),
 			volume: player.volume ?? null,
 			nodeId: player.node?.id ?? null,
-			brandLine: brandLine(player),
+			brandLine: brandLine(),
 			chapter: (() => {
 				const chapter = currentChapter(player);
 				return chapter ? { name: chapter.name, startMs: chapter.start, endMs: chapter.end } : null;
