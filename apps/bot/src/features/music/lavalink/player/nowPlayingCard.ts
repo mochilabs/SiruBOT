@@ -106,9 +106,7 @@ async function renderCard(deps: LavalinkDeps, player: CustomPlayer, current: Tra
 			chapter: (() => {
 				const chapter = currentChapter(player);
 				const name = chapter ? clip(chapter.name, 120) : '';
-				return chapter && name
-					? { name, startMs: clampDurationMs(chapter.start), endMs: clampDurationMs(chapter.end) }
-					: null;
+				return chapter && name ? { name, startMs: clampDurationMs(chapter.start), endMs: clampDurationMs(chapter.end) } : null;
 			})(),
 			requester: (() => {
 				const info = requesterInfo(deps, player);

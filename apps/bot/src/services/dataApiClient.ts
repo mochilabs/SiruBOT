@@ -118,7 +118,10 @@ export async function fetchOhaasaKo(): Promise<DailyHoroscope> {
 }
 
 export async function searchLyrics(query: string): Promise<LyricsResult[]> {
-	const q = query.replace(/\(.*?\)|\[.*?\]/g, '').trim().slice(0, 200);
+	const q = query
+		.replace(/\(.*?\)|\[.*?\]/g, '')
+		.trim()
+		.slice(0, 200);
 	if (!q) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
 	const data = await gatewayGet<LyricsResult | LyricsResult[]>(`/v1/lyrics?q=${encodeURIComponent(q)}`);
 	const results = Array.isArray(data) ? data : [data];
@@ -150,7 +153,9 @@ export async function searchLyricsForTrack(track: {
 export async function fetchYouTubeChapters(videoId: string, durationMs: number): Promise<YouTubeChapter[]> {
 	const roundedDuration = Math.round(durationMs);
 	if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || roundedDuration <= 0 || roundedDuration > 12 * 3600_000) return [];
-	const data = await gatewayGet<{ chapters: YouTubeChapter[] }>(`/v1/chapters?videoId=${encodeURIComponent(videoId)}&durationMs=${roundedDuration}`);
+	const data = await gatewayGet<{ chapters: YouTubeChapter[] }>(
+		`/v1/chapters?videoId=${encodeURIComponent(videoId)}&durationMs=${roundedDuration}`
+	);
 	if (!Array.isArray(data.chapters)) throw new Error('invalid chapters response');
 	return data.chapters;
 }
