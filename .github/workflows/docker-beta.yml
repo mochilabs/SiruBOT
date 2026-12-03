@@ -184,11 +184,16 @@ jobs:
             GIT_BRANCH=${{ github.ref_name }}
             VERSION=${{ steps.tag.outputs.prefix }}
             SENTRY_RELEASE=${{ steps.tag.outputs.prefix }}-${{ github.sha }}
+            SENTRY_ENVIRONMENT=beta
+            NEXT_PUBLIC_SENTRY_ENVIRONMENT=beta
+            NEXT_PUBLIC_SENTRY_DSN=${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
             NEXT_PUBLIC_APP_URL=${{ vars.NEXT_PUBLIC_APP_URL }}
             NEXT_PUBLIC_DISCORD_CLIENT_ID=${{ vars.NEXT_PUBLIC_DISCORD_CLIENT_ID }}
             NEXT_PUBLIC_SUPPORT_SERVER=${{ vars.NEXT_PUBLIC_SUPPORT_SERVER }}
             NEXT_PUBLIC_TOS_URL=${{ vars.NEXT_PUBLIC_TOS_URL }}
             NEXT_PUBLIC_PRIVACY_POLICY_URL=${{ vars.NEXT_PUBLIC_PRIVACY_POLICY_URL }}
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
           # 레지스트리 캐시: GHA 캐시(저장소당 10GB, 6개 앱이 나눠 쓰다 밀려남) 대신 GHCR에 앱별 캐시 이미지를 둬요
           cache-from: type=registry,ref=${{ steps.tag.outputs.cache_ref }}
           cache-to: type=registry,ref=${{ steps.tag.outputs.cache_ref }},mode=max,image-manifest=true,oci-mediatypes=true
