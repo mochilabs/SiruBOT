@@ -15,7 +15,7 @@
     "@base-ui/react": "^1.9.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@redis/client": "^6.3.0",
-    "@sentry/nextjs": "^9.47.2",
+    "@sentry/nextjs": "^11.23.0",
     "@sirubot/cards": "*",
     "@sirubot/prisma": "*",
     "@sirubot/utils": "*",

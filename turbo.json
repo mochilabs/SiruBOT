@@ -5,7 +5,16 @@
       "build": {
         "dependsOn": ["^typecheck", "^generate", "^build"],
         "outputs": ["dist/**", ".next/**", "!.next/cache/**", "!.next/dev/**", "!dist/**/*.map"],
-        "env": ["SENTRY_DSN", "SENTRY_RELEASE", "SENTRY_ENVIRONMENT", "NODE_ENV", "NEXT_PUBLIC_*"],
+        "env": [
+          "SENTRY_DSN",
+          "NEXT_PUBLIC_SENTRY_DSN",
+          "SENTRY_RELEASE",
+          "SENTRY_ENVIRONMENT",
+          "NEXT_PUBLIC_SENTRY_ENVIRONMENT",
+          "SENTRY_AUTH_TOKEN",
+          "NODE_ENV",
+          "NEXT_PUBLIC_*"
+        ],
         "passThroughEnv": ["SKIP_NEXT_TYPECHECK"]
       },
       "generate": {
