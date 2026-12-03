@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nowPlayingCardSchema } from '@sirubot/utils/dataApiContract';
 import type { Track } from 'lavalink-client';
 import type { CustomPlayer } from './customPlayer.ts';
 import {
@@ -194,5 +195,29 @@ describe('now playing render sharing', () => {
 		await resolveNowPlayingCard(deps, current);
 		current.queue.current = track('b');
 		expect(getDisplayNowPlayingCard(deps, current)).toBeNull();
+	});
+
+	it('sends a nowPlayingCardSchema-valid payload with a clean brandLine', async () => {
+		render.mockResolvedValueOnce(Buffer.from('card'));
+		const current = player();
+		await resolveNowPlayingCard(deps, current);
+		const payload = render.mock.calls[0]?.[0];
+		const parsed = nowPlayingCardSchema.parse(payload);
+		expect(parsed.brandLine).not.toMatch(/<a?:\w+:\d+>/);
+		expect((parsed.brandLine ?? '').length).toBeLessThanOrEqual(120);
+	});
+
+	it('clips oversized title/artist/duration so data-api never rejects long tracks', async () => {
+		render.mockResolvedValueOnce(Buffer.from('card'));
+		const current = player();
+		current.queue.current!.info.title = 'T'.repeat(260);
+		current.queue.current!.info.author = 'A'.repeat(260);
+		current.queue.current!.info.duration = 48 * 3600_000;
+		await resolveNowPlayingCard(deps, current);
+		const payload = render.mock.calls[0]?.[0];
+		const parsed = nowPlayingCardSchema.parse(payload);
+		expect(parsed.title.length).toBe(200);
+		expect(parsed.artist.length).toBe(200);
+		expect(parsed.durationMs).toBe(24 * 3600_000);
 	});
 });

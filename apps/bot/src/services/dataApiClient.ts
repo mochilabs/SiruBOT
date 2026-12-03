@@ -1,11 +1,39 @@
 import type { GreetingConfig, SponsorBlockSkipSegment } from '@sirubot/utils';
 import type { GreetingCardKind } from '@sirubot/utils/birthdayCelebration';
-import type { DeliveryTrackResult } from '@sirubot/utils/delivery';
-import type { DeliveryCarrier } from '@sirubot/utils/delivery';
-import type { AirQualityInfo, WeatherResult, WeatherScope } from '@sirubot/utils/weather';
+import type {
+	DailyHoroscope,
+	LyricsResult,
+	MemberCardRenderContext,
+	NowPlayingCardRequest,
+	OhaasaCardRequest,
+	OhaasaTopCardRequest,
+	PlaybackEvent,
+	ProfileCardRequest,
+	StorageUploadResponse,
+	WeatherCardRequest,
+	WrappedCardRequest,
+	YouTubeChapter
+} from '@sirubot/utils/dataApiContract';
+import type { DeliveryCarrier, DeliveryTrackResult } from '@sirubot/utils/delivery';
+import type { WeatherResult, WeatherScope } from '@sirubot/utils/weather';
 import type { AppLogger } from '../lib/appLogger.ts';
 import { dataApiAuthHeaders, gatewayBaseUrl } from '../lib/dataApi.ts';
-import type { DailyHoroscope } from './types.ts';
+
+export type RecentPlaybackError = Pick<PlaybackEvent, 'guildId' | 'nodeId' | 'count' | 'at'> & {
+	type: PlaybackEvent['type'] | (string & {});
+};
+
+export type {
+	LyricsResult,
+	MemberCardRenderContext,
+	NowPlayingCardRequest,
+	OhaasaCardRequest,
+	OhaasaTopCardRequest,
+	ProfileCardRequest,
+	WeatherCardRequest,
+	WrappedCardRequest,
+	YouTubeChapter
+};
 
 export class GatewayDomainError extends Error {
 	public constructor(
@@ -21,21 +49,6 @@ export class GatewayDomainError extends Error {
 export function isLyricsNotFound(error: unknown): boolean {
 	// 가사 라우트가 내는 코드만 봐요. 일반 404(not_found, data_api_404)는 경로·프록시 문제라 실제 실패로 남겨요.
 	return error instanceof GatewayDomainError && error.identifier === 'lyrics_not_found';
-}
-
-export interface LyricsResult {
-	trackName: string;
-	artistName: string;
-	plainLyrics: string | null;
-	syncedLyrics: string | null;
-	translation?: { status: 'ready' | 'pending' | 'none'; lines: Record<string, string> | null };
-}
-
-export interface YouTubeChapter {
-	name: string;
-	start: number;
-	end: number;
-	duration: number;
 }
 
 const GATEWAY_TIMEOUT_MS = 15_000;
@@ -95,14 +108,6 @@ async function gatewayGet<T>(path: string, timeoutMs: number = GATEWAY_TIMEOUT_M
 	return (await res.json()) as T;
 }
 
-export interface RecentPlaybackError {
-	type: string;
-	guildId: string | null;
-	nodeId: string | null;
-	count: number;
-	at: number;
-}
-
 async function fetchRecentPlaybackErrors(): Promise<RecentPlaybackError[]> {
 	const status = await gatewayGet<{ playback?: { recentErrors?: RecentPlaybackError[] } }>('/v1/status', 2_000);
 	return status.playback?.recentErrors ?? [];
@@ -113,7 +118,11 @@ export async function fetchOhaasaKo(): Promise<DailyHoroscope> {
 }
 
 export async function searchLyrics(query: string): Promise<LyricsResult[]> {
-	const q = query.replace(/\(.*?\)|\[.*?\]/g, '').trim();
+	const q = query
+		.replace(/\(.*?\)|\[.*?\]/g, '')
+		.trim()
+		.slice(0, 200);
+	if (!q) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
 	const data = await gatewayGet<LyricsResult | LyricsResult[]>(`/v1/lyrics?q=${encodeURIComponent(q)}`);
 	const results = Array.isArray(data) ? data : [data];
 	if (!results?.length || !results[0]?.trackName) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
@@ -127,30 +136,42 @@ export async function searchLyricsForTrack(track: {
 	sourceName?: string | null;
 	videoId?: string | null;
 }): Promise<LyricsResult[]> {
-	const params = new URLSearchParams({ title: track.title, artist: track.artist, durationMs: String(Math.max(0, Math.round(track.durationMs))) });
-	if (track.sourceName) params.set('source', track.sourceName);
-	if (track.videoId) params.set('videoId', track.videoId);
+	const title = track.title.trim().slice(0, 200);
+	if (!title) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
+	const params = new URLSearchParams({
+		title,
+		artist: track.artist.trim().slice(0, 200),
+		durationMs: String(Math.min(24 * 3600_000, Math.max(0, Math.round(track.durationMs))))
+	});
+	if (track.sourceName) params.set('source', track.sourceName.slice(0, 40));
+	if (track.videoId && /^[\w-]{11}$/.test(track.videoId)) params.set('videoId', track.videoId);
 	const data = await gatewayGet<LyricsResult>(`/v1/lyrics?${params}`);
 	if (!data?.trackName) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
 	return [data];
 }
 
 export async function fetchYouTubeChapters(videoId: string, durationMs: number): Promise<YouTubeChapter[]> {
-	if (!videoId || durationMs <= 0) return [];
-	const data = await gatewayGet<{ chapters: YouTubeChapter[] }>(`/v1/chapters?videoId=${encodeURIComponent(videoId)}&durationMs=${durationMs}`);
+	const roundedDuration = Math.round(durationMs);
+	if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || roundedDuration <= 0 || roundedDuration > 12 * 3600_000) return [];
+	const data = await gatewayGet<{ chapters: YouTubeChapter[] }>(
+		`/v1/chapters?videoId=${encodeURIComponent(videoId)}&durationMs=${roundedDuration}`
+	);
 	if (!Array.isArray(data.chapters)) throw new Error('invalid chapters response');
 	return data.chapters;
 }
 
 export async function fetchSponsorBlockSegments(videoId: string): Promise<SponsorBlockSkipSegment[]> {
+	if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return [];
 	const data = await gatewayGet<{ segments: SponsorBlockSkipSegment[] }>(`/v1/sponsorblock/segments?videoId=${encodeURIComponent(videoId)}`);
 	if (!Array.isArray(data.segments)) throw new Error('invalid SponsorBlock response');
 	return data.segments;
 }
 
 export async function getSimpleYouTubeSuggestions(query: string, maxResults: number = 10): Promise<string[]> {
+	const trimmed = query.trim().slice(0, 100);
+	if (trimmed.length < 2) return [];
 	try {
-		const data = await gatewayGet<{ suggestions: string[] }>(`/v1/youtube/suggestions?q=${encodeURIComponent(query)}`);
+		const data = await gatewayGet<{ suggestions: string[] }>(`/v1/youtube/suggestions?q=${encodeURIComponent(trimmed)}`);
 		return Array.isArray(data.suggestions) ? data.suggestions.slice(0, maxResults) : [];
 	} catch {
 		return [];
@@ -169,7 +190,7 @@ async function uploadObject(
 	key: string,
 	bytes: Uint8Array,
 	contentType: string
-): Promise<{ key: string; url: string | null } | null> {
+): Promise<StorageUploadResponse | null> {
 	const base = gatewayBaseUrl();
 	if (!base) return null;
 	try {
@@ -180,7 +201,7 @@ async function uploadObject(
 			signal: AbortSignal.timeout(IMAGE_RENDER_TIMEOUT_MS)
 		});
 		if (!res.ok) throw new Error(`data-api storage ${res.status}`);
-		return (await res.json()) as { key: string; url: string | null };
+		return (await res.json()) as StorageUploadResponse;
 	} catch (error) {
 		logger.warn(`[data-api] storage upload failed for ${bucket}/${key}: ${error instanceof Error ? error.message : String(error)}`);
 		return null;
@@ -196,105 +217,8 @@ export async function fetchWeather(location: string, scope: WeatherScope = 'now'
 	return gatewayGet<WeatherResult>(`/v1/weather?location=${encodeURIComponent(location)}&scope=${scope}`);
 }
 
-export interface ProfileCardRequest {
-	preset?: 'dark' | 'ticket' | 'dashboard' | 'light' | 'aura';
-	themePreset?: string;
-	userId: string;
-	displayName: string;
-	username: string;
-	avatarUrl: string | null;
-	bannerUrl: string | null;
-	zodiacCode: string | null;
-	zodiacKo: string;
-	zodiacJp?: string | null;
-	birthMonth: number | null;
-	birthDay: number | null;
-	playlistCount: number;
-	requestedCount: number;
-	listenText: string;
-	accountCreated: string | null;
-	guildJoinedAt: string | null;
-	topTracks: { title: string; artist: string; thumbnailUrl: string | null }[];
-	gameStats?: {
-		rpsWins: number;
-		rpsLosses: number;
-		rpsDraws: number;
-		rpsBestStreak: number;
-		guessBest: number | null;
-	} | null;
-	checkinStreak?: number | null;
-	status?: 'online' | 'idle' | 'dnd' | 'invisible';
-	statusLabel?: string;
-	intro?: string;
-	roleChips?: string[];
-	guildTag?: string | null;
-	guildTagBadgeUrl?: string | null;
-	nowPlaying?: { title: string; artist: string; thumbnailUrl: string | null } | null;
-}
-
-export interface NowPlayingCardRequest {
-	trackId: string;
-	title: string;
-	artist: string;
-	artworkUrl: string | null;
-	positionMs: number;
-	durationMs: number;
-	isStream: boolean;
-	isPaused?: boolean;
-	repeatMode?: 'off' | 'track' | 'queue';
-	isRecommended?: boolean;
-	nextTracks?: Array<{ title: string; artist: string | null }>;
-	queueCount: number;
-	queueRemainingMs: number;
-	volume: number | null;
-	nodeId: string | null;
-	brandLine: string | null;
-	chapter?: { name: string; startMs: number; endMs: number } | null;
-	requester?: { name: string; avatarUrl: string | null } | null;
-	trackUrl?: string | null;
-}
-
 async function renderNowPlayingCard(logger: AppLogger, data: NowPlayingCardRequest): Promise<Buffer | null> {
 	return renderImage(logger, '/v1/image/nowplaying', data);
-}
-
-export interface WeatherCardRequest {
-	scope: WeatherScope;
-	locationLabel: string;
-	observedAt: string;
-	weatherCode: number | null;
-	weatherText: string;
-	isDay: boolean | null;
-	temperatureC: number | null;
-	feelsLikeC: number | null;
-	humidityPercent: number | null;
-	windSpeedKmh: number | null;
-	cloudCoverPercent: number | null;
-	precipitationMm: number | null;
-	airQuality: AirQualityInfo | null;
-	daily: Array<{
-		date: string;
-		weatherCode: number | null;
-		weatherText: string;
-		tempMin: number | null;
-		tempMax: number | null;
-		precipitationProbabilityMaxPct: number | null;
-		precipitationSumMm: number | null;
-		windSpeedMaxKmh: number | null;
-	}>;
-}
-
-export interface OhaasaCardRequest {
-	zodiacCode: string;
-	rank: number;
-	luckyItem?: string;
-	luckyKey?: string;
-	date: string;
-}
-
-export interface OhaasaTopCardRequest {
-	items: Array<{ zodiacCode: string; rank: number }>;
-	date: string;
 }
 
 async function renderOhaasaCard(logger: AppLogger, data: OhaasaCardRequest): Promise<Buffer | null> {
@@ -313,15 +237,6 @@ async function renderProfileCard(logger: AppLogger, data: ProfileCardRequest): P
 	return renderImage(logger, '/v1/image/profile', data);
 }
 
-export interface MemberCardRenderContext {
-	userId: string;
-	username: string;
-	displayName: string;
-	guildName: string | null;
-	avatarUrl: string | null;
-	memberCount: number;
-}
-
 async function renderMemberCard(
 	logger: AppLogger,
 	guildId: string,
@@ -330,14 +245,6 @@ async function renderMemberCard(
 	context: MemberCardRenderContext
 ): Promise<RenderedImage | null> {
 	return renderImageTyped(logger, '/v1/image/member-card', { guildId, kind, config, context }, MEMBER_CARD_RENDER_TIMEOUT_MS);
-}
-
-export interface WrappedCardRequest {
-	userId: string;
-	guildId: string | null;
-	displayName: string;
-	avatarUrl: string | null;
-	period: 'month' | 'year' | 'all';
 }
 
 async function renderWrappedCard(logger: AppLogger, data: WrappedCardRequest): Promise<Buffer | null> {

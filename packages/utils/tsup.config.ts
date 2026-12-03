@@ -39,7 +39,8 @@ export default createConfig({
 		'src/modules.ts',
 		'src/brand.ts',
 		'src/lrc.ts',
-		'src/incidentNotice.ts'
+		'src/incidentNotice.ts',
+		'src/dataApiContract.ts'
 	],
 	format: ['esm', 'cjs'],
 	dts: true,

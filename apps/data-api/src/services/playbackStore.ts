@@ -1,19 +1,6 @@
-export type PlaybackEventType =
-	'track_start' | 'track_end' | 'track_stuck' | 'track_error' | 'queue_end' | 'playback_abort' | 'node_disconnect' | 'node_error';
+import type { PlaybackEvent, PlaybackEventType } from '@sirubot/utils/dataApiContract';
 
-export interface PlaybackEvent {
-	type: PlaybackEventType;
-	guildId: string | null;
-	nodeId: string | null;
-	shardId: number | null;
-	trackTitle: string | null;
-	trackAuthor: string | null;
-	trackId: string | null;
-	reason: string | null;
-	consecutiveErrors: number;
-	count: number;
-	at: number;
-}
+export type { PlaybackEvent, PlaybackEventType };
 
 const MAX_EVENTS = 500;
 const NODE_MERGE_WINDOW_MS = 60_000;
