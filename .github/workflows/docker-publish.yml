@@ -74,11 +74,16 @@ jobs:
             GIT_BRANCH=${{ github.ref_name }}
             VERSION=${{ github.event.release.tag_name }}
             SENTRY_RELEASE=${{ github.event.release.tag_name }}
+            SENTRY_ENVIRONMENT=release
+            NEXT_PUBLIC_SENTRY_ENVIRONMENT=release
+            NEXT_PUBLIC_SENTRY_DSN=${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
             NEXT_PUBLIC_APP_URL=${{ vars.NEXT_PUBLIC_APP_URL }}
             NEXT_PUBLIC_DISCORD_CLIENT_ID=${{ vars.NEXT_PUBLIC_DISCORD_CLIENT_ID }}
             NEXT_PUBLIC_SUPPORT_SERVER=${{ vars.NEXT_PUBLIC_SUPPORT_SERVER }}
             NEXT_PUBLIC_TOS_URL=${{ vars.NEXT_PUBLIC_TOS_URL }}
             NEXT_PUBLIC_PRIVACY_POLICY_URL=${{ vars.NEXT_PUBLIC_PRIVACY_POLICY_URL }}
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
           cache-from: |
             type=registry,ref=${{ steps.cache.outputs.write }}
             type=registry,ref=${{ steps.cache.outputs.beta }}

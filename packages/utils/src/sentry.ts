@@ -18,9 +18,9 @@ export function initSentry(options: SentryInitOptions = {}): void {
 		return;
 	}
 
-	const environment = options.environment ?? process.env.NODE_ENV ?? 'development';
+	const environment = options.environment ?? (process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV || 'development');
 	// SENTRY_RELEASE is separate from VERSION so each deploy gets a unique release.
-	const release = options.release ?? process.env.SENTRY_RELEASE ?? process.env.VERSION ?? 'unknown';
+	const release = options.release ?? (process.env.SENTRY_RELEASE || process.env.VERSION || 'unknown');
 	const isProd = environment === 'production';
 
 	Sentry.init({

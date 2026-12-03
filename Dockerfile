@@ -87,14 +87,22 @@ ARG NEXT_PUBLIC_DISCORD_CLIENT_ID=
 ARG NEXT_PUBLIC_SUPPORT_SERVER=
 ARG NEXT_PUBLIC_TOS_URL=
 ARG NEXT_PUBLIC_PRIVACY_POLICY_URL=
+ARG NEXT_PUBLIC_SENTRY_DSN=
+ARG NEXT_PUBLIC_SENTRY_ENVIRONMENT=
+ARG SENTRY_RELEASE=unknown
 ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL \
     NEXT_PUBLIC_DISCORD_CLIENT_ID=$NEXT_PUBLIC_DISCORD_CLIENT_ID \
     NEXT_PUBLIC_SUPPORT_SERVER=$NEXT_PUBLIC_SUPPORT_SERVER \
     NEXT_PUBLIC_TOS_URL=$NEXT_PUBLIC_TOS_URL \
-    NEXT_PUBLIC_PRIVACY_POLICY_URL=$NEXT_PUBLIC_PRIVACY_POLICY_URL
+    NEXT_PUBLIC_PRIVACY_POLICY_URL=$NEXT_PUBLIC_PRIVACY_POLICY_URL \
+    NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN \
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT=$NEXT_PUBLIC_SENTRY_ENVIRONMENT \
+    SENTRY_RELEASE=$SENTRY_RELEASE
 # .next/cache(Turbopack 빌드 캐시)는 이미지에 남기지 않고 캐시 마운트에만 둬요. 캐시가 유지되는 빌더에서는 변경 없는 재빌드가 8초대로 줄어요.
 RUN --mount=type=cache,target=/app/.turbo \
     --mount=type=cache,target=/app/apps/dashboard/.next/cache \
+    --mount=type=secret,id=sentry_auth_token \
+    if [ -s /run/secrets/sentry_auth_token ]; then export SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token)"; fi && \
     yarn turbo run build --filter=@sirubot/dashboard...
 
 # Build shardmanager
@@ -150,11 +158,13 @@ ARG GIT_HASH=unknown
 ARG GIT_BRANCH=unknown
 ARG VERSION=unknown
 ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
 ENV NODE_ENV=production
 ENV GIT_HASH=$GIT_HASH
 ENV GIT_BRANCH=$GIT_BRANCH
 ENV VERSION=$VERSION
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 
 # Copy built application
 COPY --from=builder-bot --chown=sirubot:nodejs /app/apps/bot/dist ./dist
@@ -199,9 +209,13 @@ RUN groupadd --system --gid 1001 nodejs && \
     useradd --system --uid 1001 --gid nodejs nextjs
 
 ARG VERSION=unknown
+ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV VERSION=$VERSION
+ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 
 # Copy built Next.js application
 COPY --from=builder-dashboard --chown=nextjs:nodejs /app/apps/dashboard/.next/standalone ./
@@ -239,11 +253,13 @@ ARG GIT_HASH=unknown
 ARG GIT_BRANCH=unknown
 ARG VERSION=unknown
 ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
 ENV NODE_ENV=production
 ENV GIT_HASH=$GIT_HASH
 ENV GIT_BRANCH=$GIT_BRANCH
 ENV VERSION=$VERSION
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 
 # Copy built application
 COPY --from=builder-shardmanager --chown=sirubot:nodejs /app/apps/shardmanager/dist ./dist
@@ -283,11 +299,13 @@ ARG GIT_HASH=unknown
 ARG GIT_BRANCH=unknown
 ARG VERSION=unknown
 ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
 ENV NODE_ENV=production
 ENV GIT_HASH=$GIT_HASH
 ENV GIT_BRANCH=$GIT_BRANCH
 ENV VERSION=$VERSION
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 
 # Copy built application
 COPY --from=builder-data-api --chown=sirubot:nodejs /app/apps/data-api/dist ./dist
@@ -331,11 +349,13 @@ ARG GIT_HASH=unknown
 ARG GIT_BRANCH=unknown
 ARG VERSION=unknown
 ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
 ENV NODE_ENV=production
 ENV GIT_HASH=$GIT_HASH
 ENV GIT_BRANCH=$GIT_BRANCH
 ENV VERSION=$VERSION
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 
 # 에셋 저장소 — STORAGE_DATA_DIR 기본값 /data. named volume 마운트 시 이 소유권을
 # 물려받아야 non-root(sirubot)가 쓸 수 있으므로 미리 생성해 둔다.
@@ -381,11 +401,13 @@ ARG GIT_HASH=unknown
 ARG GIT_BRANCH=unknown
 ARG VERSION=unknown
 ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
 ENV NODE_ENV=production
 ENV GIT_HASH=$GIT_HASH
 ENV GIT_BRANCH=$GIT_BRANCH
 ENV VERSION=$VERSION
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 
 # Copy built application
 COPY --from=builder-notifier --chown=sirubot:nodejs /app/apps/notifier/dist ./dist

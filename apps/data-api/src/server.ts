@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/node';
 import Fastify from 'fastify';
 import { registerAppErrorHandler } from '@sirubot/app-kit';
 import { captureSentryException } from '@sirubot/utils/sentry';
@@ -66,6 +67,7 @@ export async function buildServer(env: Env) {
 		reply.header('x-request-id', request.id);
 	});
 	registerAppErrorHandler(fastify, { logger, onServerError: captureSentryException });
+	Sentry.setupFastifyErrorHandler(fastify);
 
 	// register() encapsulates hooks away from root routes; invoke directly like shardmanager.
 	await auth(fastify, env.dataApiAuthKey);

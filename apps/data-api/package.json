@@ -18,6 +18,7 @@
     "dependencies": {
         "@prisma/adapter-pg": "^7.10.1",
         "@redis/client": "^5.12.1",
+        "@sentry/node": "^11.23.0",
         "@sirubot/app-kit": "workspace:^",
         "@sirubot/cards": "*",
         "@sirubot/isrc": "*",
