@@ -2,49 +2,45 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
-import { ArrowUp } from "lucide-react";
+
+import { motionFast } from "@/components/motion/durations";
+import { ScrollTopArrow } from "@/components/motion/form-icons";
+import { useHasUnsavedActiveSettings } from "@/components/servers/settings-shared";
 
 export function ScrollToTop() {
-  const [isVisible, setIsVisible] = useState(false);
+	const [isVisible, setIsVisible] = useState(false);
+	const [burst, setBurst] = useState(0);
+	const saveBarActive = useHasUnsavedActiveSettings();
 
-  useEffect(() => {
-    const toggleVisibility = () => {
-      if (window.scrollY > 400) {
-        setIsVisible(true);
-      } else {
-        setIsVisible(false);
-      }
-    };
+	useEffect(() => {
+		const toggleVisibility = () => {
+			setIsVisible(window.scrollY > 400);
+		};
 
-    window.addEventListener("scroll", toggleVisibility);
-    return () => window.removeEventListener("scroll", toggleVisibility);
-  }, []);
+		window.addEventListener("scroll", toggleVisibility, { passive: true });
+		return () => window.removeEventListener("scroll", toggleVisibility);
+	}, []);
 
-  const scrollToTop = () => {
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
-  };
+	const scrollToTop = () => {
+		setBurst((n) => n + 1);
+		window.scrollTo({ top: 0, behavior: "smooth" });
+	};
 
-  return (
-    <AnimatePresence>
-      {isVisible && (
-        <m.button
-          initial={{ opacity: 0, scale: 0.5, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.5, y: 20 }}
-          whileHover={{ scale: 1.1, backgroundColor: "rgba(var(--primary-rgb, 255 133 193) / 0.3)" }}
-          whileTap={{ scale: 0.9 }}
-          onClick={scrollToTop}
-          className="fixed bottom-8 right-8 z-40 p-4 bg-primary/20 backdrop-blur-xl border border-primary/30 text-primary rounded-2xl shadow-2xl shadow-primary/20"
-          aria-label="맨 위로 가기"
-        >
-          <ArrowUp className="h-6 w-6" />
-
-          <div className="absolute inset-0 bg-primary/10 rounded-2xl blur-xl -z-10" />
-        </m.button>
-      )}
-    </AnimatePresence>
-  );
+	return (
+		<AnimatePresence>
+			{isVisible && !saveBarActive && (
+				<m.button
+					initial={{ opacity: 0, y: 12 }}
+					animate={{ opacity: 1, y: 0 }}
+					exit={{ opacity: 0, y: 12 }}
+					transition={{ duration: motionFast, ease: "easeOut" }}
+					onClick={scrollToTop}
+					className="fixed bottom-[calc(max(var(--tabbar-h),0.75rem)+0.25rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-(--z-float) hidden h-11 w-11 items-center justify-center rounded-control bg-background/70 text-foreground shadow-lg backdrop-blur-xl transition-colors duration-fast hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex md:bottom-[calc(2rem+env(safe-area-inset-bottom))] md:right-[calc(2rem+env(safe-area-inset-right))]"
+					aria-label="맨 위로 가기"
+				>
+					<ScrollTopArrow burstKey={burst} size={20} />
+				</m.button>
+			)}
+		</AnimatePresence>
+	);
 }

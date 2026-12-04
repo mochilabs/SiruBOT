@@ -1,14 +1,32 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@sirubot/prisma"],
+  reactCompiler: true,
+  // CI는 `yarn typecheck`를 먼저 돌리므로 같은 단계의 `next build`에서는 타입 검사를 한 번 건너뛸 수 있어요.
+  typescript: { ignoreBuildErrors: process.env.SKIP_NEXT_TYPECHECK === "1" },
+  experimental: {
+    // 네이티브 React Compiler는 Turbopack 전용이라 webpack(dev)에서는 켜면 오류가 나요. Next도 같은 환경 변수로 검사해요.
+    turbopackRustReactCompiler: Boolean(process.env.TURBOPACK),
+    // Next 16.4 Turbopack sourcemap 생성 패닉 우회 (두 플래그 모두 비활성화 필요)
+    turbopackSourceMaps: false,
+    turbopackInputSourceMaps: false,
+    agentUpgrade: "security",
+  },
+  // @sirubot/utils의 런타임 discord.js import 시 @discordjs/ws의 옵셔널 네이티브 의존(zlib-sync) 정적 해석 방지
+  serverExternalPackages: ["discord.js", "@discordjs/ws"],
   output: "standalone",
-  allowedDevOrigins: ['derisively-gnarliest-samson.ngrok-free.dev'],
+  allowedDevOrigins: ['derisively-gnarliest-samson.ngrok-free.dev', '*.local', '192.168.*.*', '10.*.*.*', '172.16.*.*'],
   images: {
     remotePatterns: [
       {
         protocol: "https",
         hostname: "cdn.discordapp.com",
+      },
+      {
+        protocol: "https",
+        hostname: "avatars.githubusercontent.com",
       },
       {
         protocol: "https",
@@ -30,4 +48,9 @@ const nextConfig: NextConfig = {
   }
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  org: "mochilabs-uq",
+  project: "sirubot-dashboard",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+});

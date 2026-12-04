@@ -1,121 +1,16 @@
-import { container } from '@sapphire/framework';
-import { Guild, Prisma } from '@sirubot/prisma';
-import { MemoryCache } from '@sirubot/utils';
-import { GuildMember, PermissionFlagsBits } from 'discord.js';
-import { RepeatMode } from 'lavalink-client';
+import { GuildSettingsStore } from './guildSettings/store.ts';
 
-export class GuildService {
-	// Guild settings cache (60s TTL, max 500)
-	private cache = new MemoryCache<string, Guild>({ ttl: 60_000, maxSize: 500 });
+export type {
+	AiMode,
+	ChannelToggleSettings,
+	ChatToolMode,
+	ChatToolName,
+	ChatToolSettings,
+	MixerSettings,
+	TextChannelMode,
+	TtsMode,
+	TtsSettings
+} from './guildSettings/types.ts';
+export { isChannelToggleEnabled, normalizeAiMode, normalizeChatToolMode } from './guildSettings/types.ts';
 
-	/**
-	 * Get guild settings. If cached, return from cache, otherwise upsert from DB.
-	 */
-	public async getGuild(guildId: string): Promise<Guild> {
-		const cached = this.cache.get(guildId);
-		if (cached) return cached;
-
-		const guild = await container.db.guild.upsert({
-			where: { id: guildId },
-			create: { id: guildId },
-			update: {}
-		});
-
-		this.cache.set(guildId, guild);
-		return guild;
-	}
-
-	/** Update cache with fresh data (used when setter is called) */
-	private updateCache(guild: Guild) {
-		this.cache.set(guild.id, guild);
-	}
-
-	private async upsertField<K extends keyof Omit<Guild, 'id'>>(guildId: string, field: K, value: Guild[K]): Promise<Guild> {
-		const data = { [field]: value } as Prisma.GuildUpdateInput;
-		const guild = await container.db.guild.upsert({
-			where: { id: guildId },
-			create: { id: guildId, ...data } as Prisma.GuildCreateInput,
-			update: data
-		});
-
-		this.updateCache(guild);
-		return guild;
-	}
-
-	public async updateVolume(guildId: string, volume: number) {
-		const guild = await this.upsertField(guildId, 'volume', volume);
-		return guild;
-	}
-
-	public async getVolume(guildId: string) {
-		const guild = await this.getGuild(guildId);
-		return guild.volume;
-	}
-
-	public async getDJRole(guildId: string): Promise<string | null> {
-		const guild = await this.getGuild(guildId);
-		return guild.djRoleId;
-	}
-
-	public async setDJRole(guildId: string, djRoleId: string | null) {
-		const guild = await this.upsertField(guildId, 'djRoleId', djRoleId);
-		return guild;
-	}
-
-	public async hasDJRole(guildId: string, member: GuildMember) {
-		const djRoleId = await this.getDJRole(guildId);
-		if (djRoleId === null || member.permissions.has(PermissionFlagsBits.Administrator)) return true;
-		return member.roles.cache.has(djRoleId);
-	}
-
-	public async getRepeat(guildId: string): Promise<RepeatMode> {
-		const guild = await this.getGuild(guildId);
-		return guild.repeat as RepeatMode;
-	}
-
-	public async setRepeat(guildId: string, repeat: RepeatMode): Promise<RepeatMode> {
-		if (repeat !== 'off' && repeat !== 'track' && repeat !== 'queue') throw new Error('Invalid repeat value');
-		const guild = await this.upsertField(guildId, 'repeat', repeat);
-		return guild.repeat as RepeatMode;
-	}
-
-	public async getRelated(guildId: string): Promise<boolean> {
-		const guild = await this.getGuild(guildId);
-		return guild.related;
-	}
-
-	public async setRelated(guildId: string, related: boolean): Promise<boolean> {
-		const guild = await this.upsertField(guildId, 'related', related);
-		return guild.related;
-	}
-
-	public async setDefaultTextChannel(guildId: string, textChannelId: string | null) {
-		const guild = await this.upsertField(guildId, 'textChannelId', textChannelId);
-		return guild.textChannelId;
-	}
-
-	public async getDefaultTextChannel(guildId: string): Promise<string | null> {
-		const guild = await this.getGuild(guildId);
-		return guild.textChannelId;
-	}
-
-	public async setDefaultVoiceChannel(guildId: string, voiceChannelId: string | null) {
-		const guild = await this.upsertField(guildId, 'voiceChannelId', voiceChannelId);
-		return guild.voiceChannelId;
-	}
-
-	public async getDefaultVoiceChannel(guildId: string): Promise<string | null> {
-		const guild = await this.getGuild(guildId);
-		return guild.voiceChannelId;
-	}
-
-	public async getEnableController(guildId: string): Promise<boolean> {
-		const guild = await this.getGuild(guildId);
-		return guild.enableController;
-	}
-
-	public async setEnableController(guildId: string, enableController: boolean) {
-		const guild = await this.upsertField(guildId, 'enableController', enableController);
-		return guild.enableController;
-	}
-}
+export { GuildSettingsStore as GuildService };

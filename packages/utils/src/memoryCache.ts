@@ -1,7 +1,6 @@
 export type MemoryCacheEntry<T> = {
 	data: T;
 	expiresAt: number;
-	lastUpdated: number;
 };
 
 export type MemoryCacheOptions = {
@@ -18,16 +17,17 @@ export class MemoryCache<Key, Value> {
 	}
 
 	public set(key: Key, value: Value) {
-		if (this.cache.size >= this.memoryCacheOptions.maxSize) {
-			this.evictOldest();
+		if (!this.cache.has(key) && this.cache.size >= this.memoryCacheOptions.maxSize) {
+			const oldestKey = this.cache.keys().next().value;
+			if (oldestKey !== undefined) {
+				this.cache.delete(oldestKey);
+			}
 		}
 
-		const entry: MemoryCacheEntry<Value> = {
+		this.cache.set(key, {
 			data: value,
-			expiresAt: Date.now() + this.memoryCacheOptions.ttl,
-			lastUpdated: Date.now()
-		};
-		this.cache.set(key, entry);
+			expiresAt: Date.now() + this.memoryCacheOptions.ttl
+		});
 	}
 
 	public get(key: Key): Value | undefined {
@@ -39,16 +39,13 @@ export class MemoryCache<Key, Value> {
 			return undefined;
 		}
 
-		entry.lastUpdated = Date.now();
+		this.cache.delete(key);
+		this.cache.set(key, entry);
 		return entry.data;
 	}
 
 	public delete(key: Key) {
 		this.cache.delete(key);
-	}
-
-	public clear() {
-		this.cache.clear();
 	}
 
 	public size(): number {
@@ -65,43 +62,6 @@ export class MemoryCache<Key, Value> {
 		}
 
 		return true;
-	}
-
-	private evictOldest(): void {
-		let oldestKey: Key | undefined;
-		let oldestTime = Date.now();
-
-		for (const [key, entry] of this.cache.entries()) {
-			// 만료된 항목이 있으면 우선 제거
-			if (entry.expiresAt < Date.now()) {
-				this.cache.delete(key);
-				return;
-			}
-
-			// 가장 오래 접근하지 않은 항목 찾기
-			if (entry.lastUpdated < oldestTime) {
-				oldestTime = entry.lastUpdated;
-				oldestKey = key;
-			}
-		}
-
-		if (oldestKey !== undefined) {
-			this.cache.delete(oldestKey);
-		}
-	}
-
-	public cleanup(): number {
-		const now = Date.now();
-		let removedCount = 0;
-
-		for (const [key, entry] of this.cache.entries()) {
-			if (entry.expiresAt < now) {
-				this.cache.delete(key);
-				removedCount++;
-			}
-		}
-
-		return removedCount;
 	}
 
 	public getStats() {

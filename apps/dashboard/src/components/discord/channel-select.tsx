@@ -1,88 +1,103 @@
 "use client";
 
 import { useMemo } from "react";
-import { Hash, Megaphone, MessageSquare, Volume2 } from "lucide-react";
 
-import { Select, type SelectOption } from "@/components/overlay/select";
+import {
+	buildChannelOptions,
+	CHANNEL_TYPE_GROUP,
+	type ChannelOptionConfig,
+} from "@/components/discord/discord-options";
+import { SearchableSelect } from "@/components/servers/searchable-select";
+import type { DiscordChannelSummary } from "@/types/discord";
 
-/* ─────────────────────────── types ─────────────────────────── */
-
-export type ChannelType = "text" | "voice" | "announcement" | "thread" | "category";
-
-export interface DiscordChannel {
-	id: string;
-	name: string;
-	type: ChannelType;
-	parentId?: string | null;
-	parentName?: string;
-	position?: number;
+interface ChannelSelectBase {
+	channels: DiscordChannelSummary[] | null;
+	types?: readonly number[];
+	keepMissing?: boolean;
+	groupByCategory?: boolean;
+	noneLabel?: string;
+	placeholder?: string;
+	searchPlaceholder?: string;
+	disabled?: boolean;
+	className?: string;
+	id?: string;
+	"aria-label"?: string;
+	"aria-describedby"?: string;
 }
 
-interface ChannelSelectProps {
-	channels: DiscordChannel[];
+interface ChannelSelectSingle extends ChannelSelectBase {
+	multiple?: false;
 	value?: string;
 	onChange?: (channelId: string) => void;
-	placeholder?: string;
-	searchable?: boolean;
-	disabled?: boolean;
-	/** Filter to specific channel types */
-	filterTypes?: ChannelType[];
-	className?: string;
 }
 
-/* ─────────────────────────── helpers ─────────────────────────── */
-
-const channelIcons: Record<ChannelType, React.ComponentType<{ className?: string; size?: number }>> = {
-	text: Hash,
-	voice: Volume2,
-	announcement: Megaphone,
-	thread: MessageSquare,
-	category: Hash,
-};
-
-function ChannelIcon({ type }: { type: ChannelType }) {
-	const Icon = channelIcons[type];
-	return <Icon className="h-4 w-4 text-muted-foreground" />;
+interface ChannelSelectMulti extends ChannelSelectBase {
+	multiple: true;
+	value?: string[];
+	onChange?: (channelIds: string[]) => void;
 }
 
-/* ─────────────────────────── component ─────────────────────────── */
+export type ChannelSelectProps = ChannelSelectSingle | ChannelSelectMulti;
 
-export function ChannelSelect({
-	channels,
-	value,
-	onChange,
-	placeholder = "채널을 선택해 주세요",
-	searchable = true,
-	disabled = false,
-	filterTypes,
-	className = "",
-}: ChannelSelectProps) {
-	const options: SelectOption[] = useMemo(() => {
-		let filtered = channels.filter((c) => c.type !== "category");
-		if (filterTypes) {
-			filtered = filtered.filter((c) => filterTypes.includes(c.type));
-		}
+export function ChannelSelect(props: ChannelSelectProps) {
+	const {
+		channels,
+		types = CHANNEL_TYPE_GROUP.chat,
+		keepMissing = true,
+		groupByCategory = true,
+		noneLabel,
+		placeholder = "채널을 선택해 주세요",
+		searchPlaceholder = "채널 검색...",
+		disabled = false,
+		className,
+		id,
+		"aria-label": ariaLabel,
+		"aria-describedby": ariaDescribedBy,
+	} = props;
 
-		return filtered
-			.sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-			.map((c) => ({
-				value: c.id,
-				label: c.name,
-				icon: <ChannelIcon type={c.type} />,
-				group: c.parentName ?? undefined,
-			}));
-	}, [channels, filterTypes]);
+	const selectedIds = useMemo(() => {
+		if (!keepMissing) return [];
+		return props.multiple ? (props.value ?? []) : props.value ? [props.value] : [];
+	}, [keepMissing, props.multiple, props.value]);
+
+	const options = useMemo(() => {
+		const config: ChannelOptionConfig = { types, selectedIds, groupByCategory };
+		if (noneLabel) config.noneLabel = noneLabel;
+		return buildChannelOptions(channels, config);
+	}, [channels, types, selectedIds, groupByCategory, noneLabel]);
+
+	if (props.multiple) {
+		return (
+			<SearchableSelect
+				multiple
+				searchable
+				options={options}
+				value={props.value ?? []}
+				onChange={props.onChange}
+				placeholder={placeholder}
+				searchPlaceholder={searchPlaceholder}
+				disabled={disabled || channels === null}
+				className={className}
+				id={id}
+				aria-label={ariaLabel}
+				aria-describedby={ariaDescribedBy}
+			/>
+		);
+	}
 
 	return (
-		<Select
+		<SearchableSelect
+			searchable
 			options={options}
-			value={value}
-			onChange={onChange}
+			value={props.value ?? ""}
+			onChange={props.onChange}
 			placeholder={placeholder}
-			searchable={searchable}
-			searchPlaceholder="채널 검색..."
-			disabled={disabled}
+			searchPlaceholder={searchPlaceholder}
+			disabled={disabled || channels === null}
 			className={className}
+			id={id}
+			aria-label={ariaLabel}
+			aria-describedby={ariaDescribedBy}
 		/>
 	);
 }

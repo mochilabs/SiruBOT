@@ -1,21 +1,19 @@
 "use client";
 
-import { Suspense } from "react";
-import { ListMusic } from "lucide-react";
+import { Suspense, useRef } from "react";
 
 import Container from "@/components/container";
-import { ToastProvider } from "@/components/feedback/toast";
+import { ErrorPanel } from "@/components/error-panel";
 import { PageHeader } from "@/components/layout/page-header";
-import Loader from "@/components/loader";
 import { AddTrackModal } from "@/components/playlists/add-track-modal";
-import { CreatePlaylistModal } from "@/components/playlists/create-playlist-modal";
-import { DeletePlaylistModal } from "@/components/playlists/delete-playlist-modal";
-import { EditPlaylistModal } from "@/components/playlists/edit-playlist-modal";
+import { ConfirmDeleteModal } from "@/components/playlists/confirm-delete-modal";
 import { PlaylistDetail } from "@/components/playlists/playlist-detail";
+import { PlaylistFormModal } from "@/components/playlists/playlist-form-modal";
+import { PlaylistSelectMobile } from "@/components/playlists/playlist-select-mobile";
 import { PlaylistSidebar } from "@/components/playlists/playlist-sidebar";
 import { usePlaylists } from "@/hooks/use-playlists";
 
-/* ─────────────────────────── Content ─────────────────────────── */
+import PlaylistsLoading from "./loading";
 
 function PlaylistsContent() {
 	const {
@@ -23,9 +21,13 @@ function PlaylistsContent() {
 		playlists,
 		activePlaylistId,
 		setActivePlaylistId,
+		mutateList,
+		listError,
 		listLoading,
 		activePlaylist,
 		tracks,
+		detailError,
+		mutateDetail,
 		detailLoading,
 		stats,
 		formatTotalDuration,
@@ -44,16 +46,14 @@ function PlaylistsContent() {
 		setDescInput,
 		deletePlaylistTarget,
 		loadingSubmit,
-		addTrackTab,
-		setAddTrackTab,
-		youtubeUrl,
-		setYoutubeUrl,
-		trackSearchQuery,
-		setTrackSearchQuery,
+		trackInput,
+		setTrackInput,
 		loadingAddTrack,
 		searchedTracks,
 		searchLoading,
+		searchError,
 		draggedIdx,
+		reordering,
 		handleDragStart,
 		handleDragOver,
 		handleDrop,
@@ -65,30 +65,41 @@ function PlaylistsContent() {
 		confirmDeletePlaylist,
 		handleAddTrack,
 		handleRemoveTrack,
+		removeTrackTarget,
+		confirmRemoveTrack,
 	} = usePlaylists();
 
-	if (status === "loading" || listLoading) {
-		return (
-			<Container>
-				<Loader fullPage />
-			</Container>
-		);
+	// 닫히는 애니메이션 동안에도 곡 제목이 비지 않게 마지막 대상을 기억해요
+	const lastRemoveTitle = useRef("");
+	if (removeTrackTarget) lastRemoveTitle.current = removeTrackTarget.title;
+
+	if (status === "loading" || status === "unauthenticated" || listLoading) {
+		return <PlaylistsLoading />;
 	}
 
-	if (status === "unauthenticated") {
-		return null;
+	if (listError) {
+		return (
+			<Container>
+				<PageHeader
+					title="플레이리스트"
+					description="내 플레이리스트를 만들고 곡 순서를 편집할 수 있어요."
+				/>
+				<ErrorPanel
+					message="플레이리스트 목록을 불러오지 못했어요."
+					onRetry={() => { void mutateList(); }}
+				/>
+			</Container>
+		);
 	}
 
 	return (
 		<Container>
 			<PageHeader
-				badge="음악 관리"
-				badgeIcon={<ListMusic size={16} />}
 				title="플레이리스트"
-				description="내 플레이리스트를 만들고 트랙 순서를 편집해 관리해보세요."
+				description="내 플레이리스트를 만들고 곡 순서를 편집할 수 있어요."
 			/>
 
-			<div className="flex flex-col lg:flex-row gap-8 items-start">
+			<div className="flex flex-col lg:flex-row gap-4 items-start lg:gap-8">
 				<PlaylistSidebar
 					playlists={playlists}
 					activePlaylistId={activePlaylistId}
@@ -96,11 +107,19 @@ function PlaylistsContent() {
 					onCreateNew={openCreateModal}
 				/>
 
-				<div className="flex-1 w-full flex flex-col min-h-[500px]">
+				<div className="flex-1 w-full flex flex-col gap-4 lg:min-h-[500px]">
+					<PlaylistSelectMobile
+						playlists={playlists}
+						activePlaylistId={activePlaylistId}
+						onSelect={setActivePlaylistId}
+						onCreateNew={openCreateModal}
+						/>
 					<PlaylistDetail
 						activePlaylist={activePlaylist}
 						tracks={tracks}
 						detailLoading={detailLoading}
+						detailError={detailError}
+						onRetryDetail={() => { void mutateDetail(); }}
 						stats={stats}
 						formatTotalDuration={formatTotalDuration}
 						onOpenEdit={openEditModal}
@@ -108,6 +127,7 @@ function PlaylistsContent() {
 						onOpenAddTrack={openAddTrackModal}
 						onRemoveTrack={handleRemoveTrack}
 						draggedIdx={draggedIdx}
+						reordering={reordering}
 						onDragStart={handleDragStart}
 						onDragOver={handleDragOver}
 						onDrop={handleDrop}
@@ -118,7 +138,8 @@ function PlaylistsContent() {
 				</div>
 			</div>
 
-			<CreatePlaylistModal
+			<PlaylistFormModal
+				mode="create"
 				open={createModalOpen}
 				onClose={closeModals}
 				nameInput={nameInput}
@@ -129,7 +150,8 @@ function PlaylistsContent() {
 				loading={loadingSubmit}
 			/>
 
-			<EditPlaylistModal
+			<PlaylistFormModal
+				mode="edit"
 				open={editModalOpen}
 				onClose={closeModals}
 				nameInput={nameInput}
@@ -143,37 +165,44 @@ function PlaylistsContent() {
 			<AddTrackModal
 				open={addTrackModalOpen}
 				onClose={closeModals}
-				tab={addTrackTab}
-				onTabChange={(tab) => setAddTrackTab(tab as "url" | "search")}
-				youtubeUrl={youtubeUrl}
-				onYoutubeUrlChange={setYoutubeUrl}
-				trackSearchQuery={trackSearchQuery}
-				onTrackSearchQueryChange={setTrackSearchQuery}
+				trackInput={trackInput}
+				onTrackInputChange={setTrackInput}
 				loading={loadingAddTrack}
 				searchLoading={searchLoading}
+				searchError={searchError}
 				searchedTracks={searchedTracks}
 				onAddTrack={handleAddTrack}
 			/>
 
-			<DeletePlaylistModal
+			<ConfirmDeleteModal
 				open={deleteModalOpen}
-				playlistName={deletePlaylistTarget?.name ?? null}
+				title="플레이리스트 삭제"
 				onClose={closeModals}
 				onConfirm={confirmDeletePlaylist}
 				loading={loadingSubmit}
-			/>
+			>
+				정말 <strong>{deletePlaylistTarget?.name ?? ""}</strong> 플레이리스트를 삭제하시겠어요?<br />
+				이 작업은 되돌릴 수 없으며 소속된 트랙 정보도 모두 함께 지워집니다.
+			</ConfirmDeleteModal>
+
+			<ConfirmDeleteModal
+				open={removeTrackTarget !== null}
+				title="트랙 삭제"
+				onClose={closeModals}
+				onConfirm={confirmRemoveTrack}
+				loading={loadingSubmit}
+			>
+				정말 <strong>{removeTrackTarget?.title ?? lastRemoveTitle.current}</strong> 곡을 삭제할까요?<br />
+				이 플레이리스트에서만 제거되며 곡 자체는 남아있어요.
+			</ConfirmDeleteModal>
 		</Container>
 	);
 }
 
-/* ─────────────────────────── Page ─────────────────────────── */
-
 export default function PlaylistsPage() {
 	return (
-		<ToastProvider>
-			<Suspense fallback={<Container><Loader fullPage /></Container>}>
-				<PlaylistsContent />
-			</Suspense>
-		</ToastProvider>
+		<Suspense fallback={<PlaylistsLoading />}>
+			<PlaylistsContent />
+		</Suspense>
 	);
 }

@@ -1,149 +1,181 @@
 "use client";
 
-import { Play, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useInView } from "react-intersection-observer";
+import { Search } from "lucide-react";
 
-import { Navigation } from "@/components/layout/navigation";
-import Loader from "@/components/loader";
-import { Modal, ModalBody, ModalFooter,ModalHeader } from "@/components/overlay/modal";
-import { Avatar } from "@/components/primitives/avatar";
-import { Button } from "@/components/primitives/button";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { ResponsiveModal } from "@/components/ui/responsive-modal";
+import { SkeletonLine } from "@/components/ui/skeleton";
+import { isYoutubeUrl } from "@/lib/youtube-url";
 import type { SearchedTrack } from "@/types/playlist";
+
+const RESULT_PAGE_SIZE = 8;
 
 interface AddTrackModalProps {
 	open: boolean;
 	onClose: () => void;
-	tab: "url" | "search";
-	onTabChange: (tab: string) => void;
-	youtubeUrl: string;
-	onYoutubeUrlChange: (v: string) => void;
-	trackSearchQuery: string;
-	onTrackSearchQueryChange: (v: string) => void;
+	trackInput: string;
+	onTrackInputChange: (v: string) => void;
 	loading: boolean;
 	searchLoading: boolean;
+	searchError?: Error;
 	searchedTracks: SearchedTrack[];
-	onAddTrack: (trackId?: string) => void;
+	onAddTrack: (trackId?: string, youtubeUrl?: string) => void;
 }
 
 export function AddTrackModal({
 	open,
 	onClose,
-	tab,
-	onTabChange,
-	youtubeUrl,
-	onYoutubeUrlChange,
-	trackSearchQuery,
-	onTrackSearchQueryChange,
+	trackInput,
+	onTrackInputChange,
 	loading,
 	searchLoading,
+	searchError,
 	searchedTracks,
 	onAddTrack,
 }: AddTrackModalProps) {
+	const isUrl = isYoutubeUrl(trackInput);
+	const [addingId, setAddingId] = useState<string | null>(null);
+	useEffect(() => {
+		if (!loading) setAddingId(null);
+	}, [loading]);
+
+	const [visibleCount, setVisibleCount] = useState(RESULT_PAGE_SIZE);
+	const { ref: moreRef, inView: moreInView } = useInView({ rootMargin: "0px 0px 120px 0px" });
+	useEffect(() => {
+		setVisibleCount(RESULT_PAGE_SIZE);
+	}, [searchedTracks]);
+	useEffect(() => {
+		if (moreInView && visibleCount < searchedTracks.length) setVisibleCount((count) => count + RESULT_PAGE_SIZE);
+	}, [moreInView, searchedTracks.length, visibleCount]);
+
 	return (
-		<Modal open={open} onClose={onClose}>
-			<ModalHeader onClose={onClose}>플레이리스트에 곡 추가</ModalHeader>
-			<ModalBody>
-				<div className="space-y-4 py-2 min-h-[280px]">
-					<div className="flex justify-center border-b border-border/20 pb-2">
-						<Navigation
-							items={[
-								{ key: "url", label: "유튜브 주소 붙여넣기", icon: <Play size={14} className="fill-current" /> },
-								{ key: "search", label: "기존 재생 곡에서 추가", icon: <Search size={14} /> },
-							]}
-							activeKey={tab}
-							onSelect={onTabChange}
-							variant="segment"
-						/>
+		<ResponsiveModal
+			open={open}
+			onOpenChange={(isOpen: boolean) => { if (!isOpen) onClose(); }}
+			title="플레이리스트에 곡 추가"
+			dialogClassName="overflow-hidden sm:max-w-md"
+			footer={
+				<>
+					<Button variant="secondary" size="sm" className="w-full sm:w-auto" onClick={onClose}>
+						취소
+					</Button>
+					{isUrl && (
+						<Button variant="primary" size="sm" loading={loading} onClick={() => onAddTrack()}>
+							추가하기
+						</Button>
+					)}
+				</>
+			}
+		>
+				<div className="flex h-[min(360px,50dvh)] min-h-0 min-w-0 flex-col gap-3 py-1">
+					<div className="min-w-0 px-0.5 pt-0.5">
+						<InputGroup>
+							<InputGroupAddon>
+								<Search size={16} aria-hidden />
+							</InputGroupAddon>
+							<InputGroupInput
+								type="text"
+								placeholder="유튜브 링크 또는 곡 제목·아티스트 검색..."
+								aria-label="곡 검색 또는 유튜브 링크"
+								value={trackInput}
+								onChange={(e: React.ChangeEvent<HTMLInputElement>) => onTrackInputChange(e.target.value)}
+							/>
+						</InputGroup>
 					</div>
 
-					{tab === "url" && (
-						<div className="space-y-3 pt-2">
-							<div className="space-y-1.5">
-								<label htmlFor="tr-url" className="text-xs font-medium uppercase tracking-wider text-muted-foreground/60">유튜브 비디오 URL</label>
-								<input
-									id="tr-url"
-									type="text"
-									placeholder="https://www.youtube.com/watch?v=..."
-									value={youtubeUrl}
-									onChange={(e) => onYoutubeUrlChange(e.target.value)}
-									className="w-full px-4 py-2.5 rounded-xl border border-border/80 bg-muted/20 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all text-foreground"
-								/>
+					<div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-0.5">
+						{isUrl ? (
+							<div className="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
+								<p className="text-sm font-medium text-foreground">링크를 확인했어요.</p>
+								<p className="text-xs text-muted-foreground leading-relaxed">
+									추가하기를 누르면 영상 정보를 불러와 바로 추가해요.
+								</p>
 							</div>
-							<p className="text-xs text-muted-foreground/50 leading-relaxed">
-								유튜브 영상 링크 또는 공유 주소를 복사해 입력하면 비디오 메타데이터를 파싱하여 플레이리스트에 즉시 삽입합니다.
-							</p>
-						</div>
-					)}
-
-					{tab === "search" && (
-						<div className="space-y-3 pt-2">
-							<div className="relative">
-								<input
-									type="text"
-									placeholder="곡 제목 또는 아티스트 이름으로 검색..."
-									value={trackSearchQuery}
-									onChange={(e) => onTrackSearchQueryChange(e.target.value)}
-									className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border/80 bg-muted/20 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all text-foreground"
-								/>
-								<Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground/50" />
+						) : !trackInput.trim() ? (
+							<div className="flex h-full items-center justify-center px-4 text-center">
+								<p className="text-xs font-medium text-muted-foreground leading-relaxed">
+								유튜브 링크를 붙여넣거나 곡 제목, 아티스트를 검색하세요.
+								</p>
 							</div>
-
-							<div className="max-h-[220px] overflow-y-auto space-y-1.5 pr-1">
-								{searchLoading ? (
-									<div className="py-8 flex justify-center">
-										<Loader text="곡 검색 중..." />
-									</div>
-								) : trackSearchQuery && searchedTracks.length === 0 ? (
-									<p className="text-sm font-medium text-muted-foreground/60 text-center py-8">
-										검색 결과가 없습니다.
-									</p>
-								) : !trackSearchQuery ? (
-									<p className="text-xs font-medium text-muted-foreground/40 text-center py-8 leading-relaxed">
-										키워드를 입력해 기존에 봇이 재생했던 이력의 노래들을 찾아보세요.
-									</p>
-								) : (
-									searchedTracks.map((track) => (
-										<div
-											key={track.id}
-											className="glass-panel p-2 flex items-center justify-between gap-3 hover:border-primary/20 transition-all"
-										>
-											<div className="flex items-center gap-2 min-w-0 flex-1">
-												<Avatar
-													src={track.thumbnail || ""}
-													fallback="M"
-													size="xs"
-													className="rounded-lg shrink-0"
-												/>
-												<div className="min-w-0">
-													<p className="text-xs font-medium text-foreground truncate">{track.title}</p>
-													<p className="text-xs text-muted-foreground truncate">{track.artist}</p>
-												</div>
+						) : searchLoading ? (
+							<div role="status" aria-label="곡 검색 중" className="space-y-1.5">
+								{[0, 1, 2, 3].map((i) => (
+									<div key={i} className="flex items-center justify-between gap-2.5 rounded-card bg-surface-2 p-2">
+										<div className="flex min-w-0 flex-1 items-center gap-2.5">
+											<SkeletonLine width="2rem" height="h-8" className="shrink-0 rounded-control" />
+											<div className="min-w-0 flex-1 space-y-1.5">
+												<SkeletonLine width="70%" height="h-3.5" />
+												<SkeletonLine width="40%" height="h-3" />
 											</div>
-											<Button
-												variant="secondary"
-												size="sm"
-												className="h-8 py-0 px-3 shrink-0 rounded-lg text-xs"
-												onClick={() => onAddTrack(track.id)}
-											>
-												추가
-											</Button>
 										</div>
-									))
-								)}
+										<SkeletonLine width="3rem" height="h-8" className="shrink-0 rounded-control" />
+									</div>
+								))}
 							</div>
-						</div>
-					)}
+						) : searchError ? (
+							<div className="flex h-full items-center justify-center px-4 text-center">
+								<p className="text-sm text-destructive">YouTube 검색을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>
+							</div>
+						) : searchedTracks.length === 0 ? (
+							<div className="flex h-full items-center justify-center">
+								<p className="text-sm font-medium text-muted-foreground text-center">
+									검색 결과가 없어요.
+								</p>
+							</div>
+						) : (
+							<div className="space-y-1.5">
+								{searchedTracks.slice(0, visibleCount).map((track) => (
+									<div
+										key={track.id}
+										className="flex min-w-0 items-center justify-between gap-2.5 rounded-card bg-surface-2 p-2 transition-colors duration-fast hover:bg-surface-3"
+									>
+										<div className="flex min-w-0 flex-1 items-center gap-2.5">
+											<Avatar
+												src={track.thumbnail || ""}
+												fallback="M"
+												size="xs"
+												className="shrink-0 rounded-control"
+											/>
+											<div className="min-w-0 flex-1">
+												{track.youtubeUrl ? (
+													<a
+														href={track.youtubeUrl}
+														target="_blank"
+														rel="noopener noreferrer"
+														className="block truncate text-xs font-semibold text-foreground transition-colors duration-fast hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+													>
+														{track.title}
+													</a>
+												) : (
+													<p className="truncate text-xs font-semibold text-foreground">{track.title}</p>
+												)}
+												<p className="truncate text-2xs text-muted-foreground">{track.artist}</p>
+											</div>
+										</div>
+										<Button
+											variant="secondary"
+											size="sm"
+											loading={loading && addingId === track.id}
+											disabled={loading}
+											className="shrink-0 px-3 font-bold"
+											onClick={() => {
+												setAddingId(track.id);
+												onAddTrack(track.youtubeUrl ? undefined : track.id, track.youtubeUrl);
+											}}
+										>
+											추가
+										</Button>
+									</div>
+								))}
+								{visibleCount < searchedTracks.length && <div ref={moreRef} aria-hidden className="h-6" />}
+							</div>
+						)}
+					</div>
 				</div>
-			</ModalBody>
-			<ModalFooter>
-				<Button variant="secondary" size="sm" onClick={onClose}>
-					취소
-				</Button>
-				{tab === "url" && (
-					<Button variant="primary" size="sm" loading={loading} onClick={() => onAddTrack()}>
-						추가하기
-					</Button>
-				)}
-			</ModalFooter>
-		</Modal>
+		</ResponsiveModal>
 	);
 }

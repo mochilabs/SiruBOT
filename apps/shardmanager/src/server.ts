@@ -1,43 +1,47 @@
+import * as Sentry from '@sentry/node';
 import Fastify, { FastifyInstance } from 'fastify';
 import path from 'path';
 import AutoLoad from '@fastify/autoload';
 import WebSocket from '@fastify/websocket';
+import { registerAppErrorHandler } from '@sirubot/app-kit';
+import { captureSentryException } from '@sirubot/utils/sentry';
 import { getLogger } from './utils/logger.ts';
 import auth from './plugins/auth.ts';
 import { ShardRegistry } from './core/shardRegistry.ts';
 import { DiscordNotifier } from './utils/discordNotifier.ts';
+import type { Env } from './config/env.ts';
 
 export class ShardManagerServer {
 	private fastify: FastifyInstance;
 	private logger: ReturnType<typeof getLogger>;
-	private port: number = parseInt(process.env.PORT || '3001');
+	private env: Env;
+	private port: number;
 	private shardCount: number;
 	private shardsPerProcess: number;
 	private registry: ShardRegistry;
 	private notifier: DiscordNotifier;
 
-	constructor(shardCount: number, shardsPerProcess: number = 5, webhookUrl?: string) {
+	constructor(shardCount: number, shardsPerProcess: number, env: Env) {
 		this.fastify = Fastify({ logger: false });
 		this.logger = getLogger('server');
+		this.env = env;
+		this.port = env.PORT;
 		this.shardCount = shardCount;
 		this.shardsPerProcess = shardsPerProcess;
-		this.notifier = new DiscordNotifier(webhookUrl);
-		this.registry = new ShardRegistry(shardCount, shardsPerProcess, this.notifier);
+		this.notifier = new DiscordNotifier(env.DISCORD_WEBHOOK_URL);
+		this.registry = new ShardRegistry(shardCount, shardsPerProcess, this.notifier, { allocationGraceMs: env.ALLOCATION_GRACE_MS });
 	}
 
 	public async setupRoutes() {
-		// Global error handler
-		this.fastify.setErrorHandler((error: { message: string; statusCode?: number }, request, reply) => {
-			this.logger.error({ error, url: request.url, method: request.method }, 'Request error');
-			reply.status(error.statusCode ?? 500).send({
-				error: error.message,
-				statusCode: error.statusCode ?? 500
-			});
-		});
+		registerAppErrorHandler(this.fastify, { logger: this.logger, onServerError: captureSentryException });
 
-		await auth(this.fastify);
-		this.fastify.decorate('manager', this as any);
-		await this.fastify.register(WebSocket);
+		Sentry.setupFastifyErrorHandler(this.fastify);
+
+		await auth(this.fastify, this.env);
+		this.fastify.decorate<ShardManagerServer, 'manager'>('manager', this);
+		// maxPayload: 기본값 100MiB 프레임은 인증된 클라이언트가 메모리로 죽일 수 있어요.
+		// 실제 메시지는 작은 JSON(식별·하트비트·상태)뿐이라 64KiB면 충분해요.
+		await this.fastify.register(WebSocket, { options: { maxPayload: 64 * 1024 } });
 		await this.fastify.register(AutoLoad, {
 			dir: path.join(import.meta.dirname, 'routes'),
 			dirNameRoutePrefix: true,
@@ -46,20 +50,11 @@ export class ShardManagerServer {
 	}
 
 	public async start() {
-		try {
-			const host = process.env.HOSTNAME || 'localhost';
-			await this.fastify.listen({ port: this.port, host });
-			this.logger.info(`Shard Manager started`);
-			this.logger.info(`- Local:     http://localhost:${this.port}`);
-			if (host !== 'localhost') {
-				this.logger.info(`- Network:   http://${host}:${this.port}`);
-			}
-			this.logger.info(`- WebSocket: ws://${host}:${this.port}/ws`);
-			this.logger.info(`- Shards: ${this.shardCount}, per process: ${this.shardsPerProcess}`);
-		} catch (error) {
-			this.logger.error(error);
-			process.exit(1);
-		}
+		await this.fastify.listen({ port: this.port, host: '0.0.0.0' });
+		this.logger.info(`Shard Manager started on 0.0.0.0:${this.port}`);
+		this.logger.info(`- Local:     http://localhost:${this.port}`);
+		this.logger.info(`- WebSocket: ws://localhost:${this.port}/ws`);
+		this.logger.info(`- Shards: ${this.shardCount}, per process: ${this.shardsPerProcess}`);
 	}
 
 	public async stop() {
@@ -82,5 +77,9 @@ export class ShardManagerServer {
 
 	public getNotifier() {
 		return this.notifier;
+	}
+
+	public getAuthKey(): string | undefined {
+		return this.env.AUTH_KEY;
 	}
 }

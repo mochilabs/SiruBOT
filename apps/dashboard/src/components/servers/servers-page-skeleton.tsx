@@ -1,22 +1,26 @@
+import { SERVERS_GRID_CLASS } from "@/components/servers/guild-card";
+import { Card } from "@/components/ui/card";
+import { Skeleton, SkeletonCircle, SkeletonLine } from "@/components/ui/skeleton";
+
 export function ServersGridSkeleton({ count = 9 }: { count?: number }) {
     return (
         <section className="space-y-12" aria-busy="true" aria-live="polite">
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <div className={SERVERS_GRID_CLASS}>
                 {Array.from({ length: count }).map((_, index) => (
-                    <div
-                        key={index}
-                        className="glass-panel flex flex-col gap-6 p-6"
-                    >
-                        <div className="flex items-center gap-4">
-                            <div className="h-14 w-14 animate-pulse rounded-full bg-foreground/10" />
-                            <div className="flex-1 space-y-2">
-                                <div className="h-4 w-2/3 animate-pulse rounded bg-foreground/10" />
-                                <div className="h-3 w-1/2 animate-pulse rounded bg-foreground/10" />
+                    <Card key={index} padding="none" className="flex-row items-center gap-3 p-4 md:flex-col md:items-stretch md:gap-6 md:p-6">
+                        <div className="flex min-w-0 flex-1 items-center gap-3 md:w-full md:flex-none md:gap-4">
+                            <SkeletonCircle size="h-10 w-10 shrink-0 md:h-14 md:w-14" />
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                                <SkeletonLine width="65%" height="h-5 md:h-6" />
+                                <SkeletonLine width="50%" height="h-3.5" className="hidden md:block" />
                             </div>
                         </div>
 
-                        <div className="mt-auto h-12 w-full animate-pulse rounded-xl bg-foreground/10" />
-                    </div>
+                        <div className="flex shrink-0 items-center gap-2 md:mt-auto md:w-full">
+                            <Skeleton className="h-11 w-11 rounded-control md:h-12 md:flex-1" />
+                            <Skeleton className="h-11 w-11 rounded-control md:h-12 md:flex-1" />
+                        </div>
+                    </Card>
                 ))}
             </div>
         </section>
@@ -26,12 +30,14 @@ export function ServersGridSkeleton({ count = 9 }: { count?: number }) {
 export function ServersPageSkeleton() {
     return (
         <>
-            <header className="mb-6 flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
-                <div className="w-full max-w-2xl space-y-4">
-                    <div className="h-10 w-72 animate-pulse rounded bg-foreground/10 md:h-12" />
-                    <div className="h-5 w-full animate-pulse rounded bg-foreground/10" />
+            <header aria-busy="true" className="relative mb-6 flex flex-col justify-between gap-6 pb-6 md:flex-row md:items-end">
+                <div className="min-w-0 flex-1 space-y-1">
+                    <SkeletonLine width="18rem" height="h-10 sm:h-12" className="max-w-full" />
+                    <SkeletonLine width="22rem" height="h-5" className="max-w-full" />
                 </div>
-                <div className="h-16 w-full max-w-sm animate-pulse rounded-2xl bg-foreground/10" />
+                <div className="flex w-full shrink-0 items-center md:w-auto">
+                    <Skeleton className="h-16 w-60 max-w-full rounded-card" />
+                </div>
             </header>
 
             <ServersGridSkeleton />

@@ -1,187 +1,267 @@
 import { NextResponse } from "next/server";
+import { advisoryXactLock } from "@sirubot/utils/advisoryLock";
+import { z } from "zod";
 
-import { auth } from "@/lib/auth";
+import { createGuildApiHandler } from "@/lib/api-handler";
 import { db } from "@/lib/db";
+import {
+  FAVORITES_PLAYLIST_NAME,
+  MAX_TRACKS_PER_PLAYLIST,
+} from "@/lib/playlist-constants";
+import { WRITE_RATE } from "@/lib/rate-limit";
+import { extractYoutubeVideoId } from "@/lib/youtube-url";
 
-export async function POST(
-    request: Request,
-    { params }: { params: Promise<{ id: string }> }
-) {
-    const session = await auth();
+import { cleanYoutubeTitle } from "./clean-title";
 
-    if (!session?.user?.id) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+const NOEMBED_TIMEOUT_MS = 10_000;
+
+const addTrackSchema = z
+  .object({
+    trackId: z.string().trim().min(1).max(64).optional(),
+    youtubeUrl: z.string().trim().min(1).optional(),
+  })
+  .refine((body) => body.trackId !== undefined || body.youtubeUrl !== undefined);
+
+export const POST = createGuildApiHandler({
+  role: "user",
+  rate: WRITE_RATE,
+  key: "playlist-tracks-post",
+  handler: async ({ authz, params, request }) => {
+    const playlistId = params.id;
+    const userId = authz.userId;
+
+    try {
+      // 소유·개수 상한 검증이 본문 파싱보다 먼저예요 — 그래서 본문은 래퍼 schema 대신 여기서 검증해요.
+      const playlist = await db.playlist.findFirst({
+        where: { id: playlistId, userId },
+      });
+
+      if (!playlist) {
+        return NextResponse.json(
+          { error: "플레이리스트를 찾을 수 없어요." },
+          { status: 404 },
+        );
+      }
+
+      const trackCount = await db.playlistTrack.count({
+        where: { playlistId },
+      });
+      if (trackCount >= MAX_TRACKS_PER_PLAYLIST) {
+        return NextResponse.json(
+          {
+            error: `플레이리스트에 곡은 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}개까지 추가할 수 있어요.`,
+          },
+          { status: 400 },
+        );
+      }
+
+      const parsed = addTrackSchema.safeParse(
+        await request.json().catch(() => null),
+      );
+      if (!parsed.success) {
+        return NextResponse.json(
+          { error: "추가할 곡의 정보가 올바르지 않아요." },
+          { status: 400 },
+        );
+      }
+
+      const { trackId, youtubeUrl } = parsed.data;
+
+      if (trackId) {
+        const track = await db.track.findUnique({ where: { id: trackId } });
+        if (!track) {
+          return NextResponse.json(
+            { error: "곡을 찾을 수 없어요." },
+            { status: 404 },
+          );
+        }
+      }
+
+      let finalTrackId = trackId;
+
+      if (!finalTrackId && youtubeUrl) {
+        const videoId = extractYoutubeVideoId(youtubeUrl);
+
+        if (!videoId) {
+          return NextResponse.json(
+            { error: "올바르지 않은 유튜브 주소예요." },
+            { status: 400 },
+          );
+        }
+
+        let title = "제목 없음";
+        let artist = "아티스트 없음";
+        let thumbnail = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+        // noembed가 실제 메타데이터를 돌려준 경우에만 기존 곡을 갱신해요 (기본값이 봇이 저장한 정상 값을 덮어쓰지 않게)
+        let fetchedMetadata = false;
+
+        try {
+          const res = await fetch(
+            `https://noembed.com/embed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`,
+            { signal: AbortSignal.timeout(NOEMBED_TIMEOUT_MS) },
+          );
+          if (res.ok) {
+            const json = await res.json();
+            if (json && !json.error) {
+              title = json.title || title;
+              artist = json.author_name || artist;
+              thumbnail = json.thumbnail_url || thumbnail;
+              fetchedMetadata = true;
+            }
+          }
+        } catch (err) {
+          console.warn("Failed to fetch noembed metadata, using defaults:", err);
+        }
+
+        title = cleanYoutubeTitle(title);
+
+        const track = await db.track.upsert({
+          where: { id: videoId },
+          create: {
+            id: videoId,
+            title,
+            artist,
+            duration: 0,
+            url: `https://www.youtube.com/watch?v=${videoId}`,
+            source: "youtube",
+            thumbnail,
+          },
+          update: fetchedMetadata ? { title, artist, thumbnail } : {},
+        });
+
+        finalTrackId = track.id;
+      }
+
+      if (!finalTrackId) {
+        return NextResponse.json(
+          { error: "추가할 곡의 정보가 올바르지 않아요." },
+          { status: 400 },
+        );
+      }
+
+      const trackIdToAdd = finalTrackId;
+      const added = await db.$transaction(async (tx) => {
+        // Serializes concurrent adds so the cap and the next position are read and written together.
+        await advisoryXactLock(tx, `playlist-tracks:${playlistId}`);
+        if (playlist.name === FAVORITES_PLAYLIST_NAME) {
+          const existing = await tx.playlistTrack.findFirst({
+            where: { playlistId, trackId: trackIdToAdd },
+          });
+          if (existing) return "duplicate" as const;
+        }
+        const count = await tx.playlistTrack.count({ where: { playlistId } });
+        if (count >= MAX_TRACKS_PER_PLAYLIST) return "full" as const;
+
+        const maxPositionResult = await tx.playlistTrack.aggregate({
+          where: { playlistId },
+          _max: { position: true },
+        });
+        return tx.playlistTrack.create({
+          data: {
+            playlistId,
+            trackId: trackIdToAdd,
+            position: (maxPositionResult._max.position ?? -1) + 1,
+          },
+          include: { track: true },
+        });
+      });
+
+      if (added === "duplicate") {
+        return NextResponse.json(
+          { error: "이미 즐겨찾기에 추가된 곡이에요." },
+          { status: 400 },
+        );
+      }
+      if (added === "full") {
+        return NextResponse.json(
+          {
+            error: `플레이리스트에 곡은 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}개까지 추가할 수 있어요.`,
+          },
+          { status: 400 },
+        );
+      }
+      const playlistTrack = added;
+
+      return NextResponse.json({ playlistTrack });
+    } catch (error) {
+      console.error("Failed to add track:", error);
+      return NextResponse.json(
+        { error: "곡을 플레이리스트에 추가하지 못했어요." },
+        { status: 500 },
+      );
+    }
+  },
+});
+
+export const DELETE = createGuildApiHandler({
+  role: "user",
+  rate: WRITE_RATE,
+  key: "playlist-tracks-delete",
+  handler: async ({ authz, params, request }) => {
+    const playlistId = params.id;
+    const userId = authz.userId;
+    const { searchParams } = new URL(request.url);
+    const positionStr = searchParams.get("position");
+
+    if (positionStr === null) {
+      return NextResponse.json(
+        { error: "삭제할 곡의 순서가 지정되지 않았어요." },
+        { status: 400 },
+      );
+    }
+
+    const position = parseInt(positionStr, 10);
+
+    if (!Number.isInteger(position) || position < 0) {
+      return NextResponse.json(
+        { error: "삭제할 곡의 순서가 유효하지 않아요." },
+        { status: 400 },
+      );
     }
 
     try {
-        const { id } = await params;
-        const userId = session.user.id;
+      const playlist = await db.playlist.findFirst({
+        where: { id: playlistId, userId },
+      });
 
-        // Verify playlist belongs to user
-        const playlist = await db.playlist.findFirst({
-            where: { id, userId }
-        });
+      if (!playlist) {
+        return NextResponse.json(
+          { error: "플레이리스트를 찾을 수 없어요." },
+          { status: 404 },
+        );
+      }
 
-        if (!playlist) {
-            return NextResponse.json({ error: "플레이리스트를 찾을 수 없습니다." }, { status: 404 });
-        }
+      const playlistTrack = await db.playlistTrack.findFirst({
+        where: { playlistId, position },
+      });
 
-        const body = await request.json();
-        const { trackId, youtubeUrl } = body;
+      if (!playlistTrack) {
+        return NextResponse.json(
+          { error: "해당 순서의 곡을 찾을 수 없어요." },
+          { status: 404 },
+        );
+      }
 
-        let finalTrackId = trackId;
+      await db.$transaction([
+        db.playlistTrack.delete({
+          where: { id: playlistTrack.id },
+        }),
+        db.playlistTrack.updateMany({
+          where: {
+            playlistId,
+            position: { gt: position },
+          },
+          data: { position: { decrement: 1 } },
+        }),
+      ]);
 
-        if (!finalTrackId && youtubeUrl) {
-            // Parse Youtube Video ID
-            const match = youtubeUrl.trim().match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/ ]{11})/);
-            const videoId = match ? match[1] : null;
-
-            if (!videoId) {
-                return NextResponse.json({ error: "올바르지 않은 유튜브 주소입니다." }, { status: 400 });
-            }
-
-            // Fetch metadata from noembed
-            let title = "Unknown Title";
-            let artist = "Unknown Artist";
-            let thumbnail = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-
-            try {
-                const res = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`);
-                if (res.ok) {
-                    const json = await res.json();
-                    if (json && !json.error) {
-                        title = json.title || title;
-                        artist = json.author_name || artist;
-                        thumbnail = json.thumbnail_url || thumbnail;
-                    }
-                }
-            } catch (err) {
-                console.warn("Failed to fetch noembed metadata, using defaults:", err);
-            }
-
-            // Clean up titles (e.g. remove "Official Music Video", etc.)
-            title = title.replace(/\s*[\(\[][Oo]fficial\s*([Mm]usic\s*)?[Vv]ideo[\)\]]\s*/g, "");
-
-            // Upsert Track record
-            const track = await db.track.upsert({
-                where: { id: videoId },
-                create: {
-                    id: videoId,
-                    title,
-                    artist,
-                    duration: 0,
-                    url: `https://www.youtube.com/watch?v=${videoId}`,
-                    source: "youtube",
-                    thumbnail
-                },
-                update: {
-                    title,
-                    artist,
-                    thumbnail
-                }
-            });
-
-            finalTrackId = track.id;
-        }
-
-        if (!finalTrackId) {
-            return NextResponse.json({ error: "추가할 곡의 정보가 올바르지 않습니다." }, { status: 400 });
-        }
-
-        // Check if track is already in this playlist (especially for "즐겨찾기" playlist)
-        if (playlist.name === "즐겨찾기") {
-            const existing = await db.playlistTrack.findFirst({
-                where: { playlistId: id, trackId: finalTrackId }
-            });
-            if (existing) {
-                return NextResponse.json({ error: "이미 즐겨찾기에 추가된 곡입니다." }, { status: 400 });
-            }
-        }
-
-        // Get current max position
-        const maxPositionResult = await db.playlistTrack.aggregate({
-            where: { playlistId: id },
-            _max: { position: true }
-        });
-
-        const nextPosition = (maxPositionResult._max.position ?? -1) + 1;
-
-        // Create PlaylistTrack record
-        const playlistTrack = await db.playlistTrack.create({
-            data: {
-                playlistId: id,
-                trackId: finalTrackId,
-                position: nextPosition
-            },
-            include: { track: true }
-        });
-
-        return NextResponse.json({ playlistTrack });
+      return NextResponse.json({ success: true });
     } catch (error) {
-        console.error("Failed to add track:", error);
-        return NextResponse.json({ error: "곡을 플레이리스트에 추가하지 못했습니다." }, { status: 500 });
+      console.error("Failed to delete track from playlist:", error);
+      return NextResponse.json(
+        { error: "곡 삭제에 실패했어요." },
+        { status: 500 },
+      );
     }
-}
-
-export async function DELETE(
-    request: Request,
-    { params }: { params: Promise<{ id: string }> }
-) {
-    const session = await auth();
-
-    if (!session?.user?.id) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    try {
-        const { id } = await params;
-        const userId = session.user.id;
-        const { searchParams } = new URL(request.url);
-        const positionStr = searchParams.get("position");
-
-        if (positionStr === null) {
-            return NextResponse.json({ error: "삭제할 곡의 순서가 지정되지 않았습니다." }, { status: 400 });
-        }
-
-        const position = parseInt(positionStr, 10);
-
-        // Verify playlist belongs to user
-        const playlist = await db.playlist.findFirst({
-            where: { id, userId }
-        });
-
-        if (!playlist) {
-            return NextResponse.json({ error: "플레이리스트를 찾을 수 없습니다." }, { status: 404 });
-        }
-
-        // Find the specific PlaylistTrack by position
-        const playlistTrack = await db.playlistTrack.findFirst({
-            where: { playlistId: id, position }
-        });
-
-        if (!playlistTrack) {
-            return NextResponse.json({ error: "해당 순서의 곡을 찾을 수 없습니다." }, { status: 404 });
-        }
-
-        // Run in transaction to delete and shift subsequent track positions down
-        await db.$transaction([
-            db.playlistTrack.delete({
-                where: { id: playlistTrack.id }
-            }),
-            db.playlistTrack.updateMany({
-                where: {
-                    playlistId: id,
-                    position: { gt: position }
-                },
-                data: {
-                    position: { decrement: 1 }
-                }
-            })
-        ]);
-
-        return NextResponse.json({ success: true });
-    } catch (error) {
-        console.error("Failed to delete track from playlist:", error);
-        return NextResponse.json({ error: "곡 삭제에 실패했습니다." }, { status: 500 });
-    }
-}
+  },
+});

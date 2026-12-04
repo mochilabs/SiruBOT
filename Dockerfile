@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-RUN corepack enable && corepack prepare yarn@4.12.0
+RUN corepack enable && corepack prepare yarn@4.19.0
 
 # Pruned monorepo (dependencies only)
 FROM base AS deps
@@ -20,11 +20,18 @@ WORKDIR /app
 
 # Copy workspace configuration
 COPY package.json yarn.lock turbo.json .yarnrc.yml ./
+COPY patches ./patches
 
 # Copy all package.json files to establish workspace structure
 COPY apps/bot/package.json ./apps/bot/
 COPY apps/dashboard/package.json ./apps/dashboard/
 COPY apps/shardmanager/package.json ./apps/shardmanager/
+COPY apps/data-api/package.json ./apps/data-api/
+COPY apps/storage/package.json ./apps/storage/
+COPY apps/notifier/package.json ./apps/notifier/
+COPY packages/app-kit/package.json ./packages/app-kit/
+COPY packages/cards/package.json ./packages/cards/
+COPY packages/isrc/package.json ./packages/isrc/
 COPY packages/prisma/package.json ./packages/prisma/
 COPY packages/shardclient/package.json ./packages/shardclient/
 COPY packages/utils/package.json ./packages/utils/
@@ -43,6 +50,7 @@ COPY --from=deps /app/package.json ./package.json
 COPY --from=deps /app/yarn.lock ./yarn.lock
 COPY --from=deps /app/turbo.json ./turbo.json
 COPY --from=deps /app/.yarnrc.yml ./.yarnrc.yml
+COPY --from=deps /app/patches ./patches
 
 # Copy all source files
 COPY tsconfig.json ./
@@ -50,6 +58,7 @@ COPY tsconfig.base.json ./
 COPY scripts ./scripts
 COPY apps ./apps
 COPY packages ./packages
+COPY resources ./resources
 
 # Version info from build args
 ARG GIT_HASH=unknown
@@ -67,15 +76,67 @@ FROM builder AS builder-bot
 RUN --mount=type=cache,target=/app/.turbo \
     yarn turbo run build --filter=@sirubot/bot...
 
+# devDependencies 제거 — 프로덕션 node_modules를 작게 유지
+RUN yarn workspaces focus @sirubot/bot --production
+
 # Build dashboard
 FROM builder AS builder-dashboard
+# NEXT_PUBLIC_* 값은 빌드 시점에 번들에 인라인돼요. CI가 build-arg로 넘기고, 비어 있으면 코드의 폴백(요청 origin 등)을 써요.
+ARG NEXT_PUBLIC_APP_URL=
+ARG NEXT_PUBLIC_DISCORD_CLIENT_ID=
+ARG NEXT_PUBLIC_SUPPORT_SERVER=
+ARG NEXT_PUBLIC_TOS_URL=
+ARG NEXT_PUBLIC_PRIVACY_POLICY_URL=
+ARG NEXT_PUBLIC_SENTRY_DSN=
+ARG NEXT_PUBLIC_SENTRY_ENVIRONMENT=
+ARG SENTRY_RELEASE=unknown
+ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL \
+    NEXT_PUBLIC_DISCORD_CLIENT_ID=$NEXT_PUBLIC_DISCORD_CLIENT_ID \
+    NEXT_PUBLIC_SUPPORT_SERVER=$NEXT_PUBLIC_SUPPORT_SERVER \
+    NEXT_PUBLIC_TOS_URL=$NEXT_PUBLIC_TOS_URL \
+    NEXT_PUBLIC_PRIVACY_POLICY_URL=$NEXT_PUBLIC_PRIVACY_POLICY_URL \
+    NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN \
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT=$NEXT_PUBLIC_SENTRY_ENVIRONMENT \
+    SENTRY_RELEASE=$SENTRY_RELEASE
+# .next/cache(Turbopack 빌드 캐시)는 이미지에 남기지 않고 캐시 마운트에만 둬요. 캐시가 유지되는 빌더에서는 변경 없는 재빌드가 8초대로 줄어요.
 RUN --mount=type=cache,target=/app/.turbo \
+    --mount=type=cache,target=/app/apps/dashboard/.next/cache \
+    --mount=type=secret,id=sentry_auth_token \
+    if [ -s /run/secrets/sentry_auth_token ]; then export SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token)"; fi && \
     yarn turbo run build --filter=@sirubot/dashboard...
 
 # Build shardmanager
 FROM builder AS builder-shardmanager
 RUN --mount=type=cache,target=/app/.turbo \
     yarn turbo run build --filter=@sirubot/shardmanager...
+
+# devDependencies 제거 — 프로덕션 node_modules를 작게 유지
+RUN yarn workspaces focus @sirubot/shardmanager --production
+
+# Build data-api
+FROM builder AS builder-data-api
+RUN --mount=type=cache,target=/app/.turbo \
+    yarn turbo run build --filter=@sirubot/data-api...
+
+# devDependencies 제거 — 프로덕션 node_modules를 작게 유지
+# (data-api도 Prisma를 쓰므로 migrate에 필요한 prisma CLI는 dependencies에 유지됨)
+RUN yarn workspaces focus @sirubot/data-api --production
+
+# Build storage
+FROM builder AS builder-storage
+RUN --mount=type=cache,target=/app/.turbo \
+    yarn turbo run build --filter=@sirubot/storage...
+
+# devDependencies 제거 — 프로덕션 node_modules를 작게 유지
+RUN yarn workspaces focus @sirubot/storage --production
+
+# Build notifier
+FROM builder AS builder-notifier
+RUN --mount=type=cache,target=/app/.turbo \
+    yarn turbo run build --filter=@sirubot/notifier...
+
+# devDependencies 제거 — 프로덕션 node_modules를 작게 유지
+RUN yarn workspaces focus @sirubot/notifier --production
 
 # ====================
 # Bot Production
@@ -96,15 +157,22 @@ RUN groupadd --system --gid 1001 nodejs && \
 ARG GIT_HASH=unknown
 ARG GIT_BRANCH=unknown
 ARG VERSION=unknown
-
+ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
 ENV NODE_ENV=production
 ENV GIT_HASH=$GIT_HASH
 ENV GIT_BRANCH=$GIT_BRANCH
 ENV VERSION=$VERSION
+ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 
 # Copy built application
 COPY --from=builder-bot --chown=sirubot:nodejs /app/apps/bot/dist ./dist
 COPY --from=builder-bot --chown=sirubot:nodejs /app/apps/bot/package.json ./package.json
+
+# Copy app emoji assets (PNG + committed id mapping) — AppEmojiManager가 부팅 시
+# 미등록 이모지를 자동 업로드하고, emoji() 로더가 매핑을 읽어요.
+COPY --from=builder-bot --chown=sirubot:nodejs /app/resources/emoji_replacement ./resources/emoji_replacement
 
 # Copy workspace packages
 COPY --from=builder-bot --chown=sirubot:nodejs /app/packages ./packages
@@ -114,7 +182,15 @@ COPY --from=builder-bot --chown=sirubot:nodejs /app/node_modules ./node_modules
 
 USER sirubot
 
-CMD ["yarn", "start"]
+# 봇 헬스 서버 HTTP 상태 확인 (bootstrap.ts의 HEALTH_PORT, 기본 8080) — TCP 연결만으로는
+# 게이트웨이 장기 끊김(503)을 못 잡으므로 상태 코드까지 본다. 부팅 중 503은 start-period가 흡수.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=180s --retries=3 \
+	CMD ["node", "-e", "require('http').get('http://127.0.0.1:'+(Number(process.env.HEALTH_PORT)||8080)+'/',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+
+# 스키마 변경이 있어도 기동 시점에 자동 반영 (수동 migrate 누락 방지)
+# beta 브랜치에서는 마이그레이션 파일이 누락된 스키마 변경도 db push로 자동 동기화한다.
+# exec로 PID1을 node로 교체 — SIGTERM이 sh가 아닌 봇 프로세스에 직접 전달되도록 한다.
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy --config packages/prisma/prisma.config.ts && if [ \"$GIT_BRANCH\" = \"beta\" ]; then node_modules/.bin/prisma db push --accept-data-loss --config packages/prisma/prisma.config.ts; fi && exec yarn start"]
 
 # ====================
 # Dashboard Production
@@ -133,9 +209,13 @@ RUN groupadd --system --gid 1001 nodejs && \
     useradd --system --uid 1001 --gid nodejs nextjs
 
 ARG VERSION=unknown
+ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV VERSION=$VERSION
+ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 
 # Copy built Next.js application
 COPY --from=builder-dashboard --chown=nextjs:nodejs /app/apps/dashboard/.next/standalone ./
@@ -147,6 +227,9 @@ COPY --from=builder-dashboard --chown=nextjs:nodejs /app/packages/prisma/dist ./
 
 USER nextjs
 EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+	CMD ["node", "-e", "require('net').connect(3000,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
 
 CMD ["node", "apps/dashboard/server.js"]
 
@@ -169,10 +252,14 @@ RUN groupadd --system --gid 1001 nodejs && \
 ARG GIT_HASH=unknown
 ARG GIT_BRANCH=unknown
 ARG VERSION=unknown
+ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
 ENV NODE_ENV=production
 ENV GIT_HASH=$GIT_HASH
 ENV GIT_BRANCH=$GIT_BRANCH
 ENV VERSION=$VERSION
+ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 
 # Copy built application
 COPY --from=builder-shardmanager --chown=sirubot:nodejs /app/apps/shardmanager/dist ./dist
@@ -186,5 +273,158 @@ COPY --from=builder-shardmanager --chown=sirubot:nodejs /app/node_modules ./node
 
 USER sirubot
 EXPOSE 3001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+	CMD ["node", "-e", "require('net').connect(3001,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+
+CMD ["yarn", "start"]
+
+# ====================
+# Data-api Production
+# ====================
+FROM node:22-slim AS data-api
+WORKDIR /app
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    openssl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Add non-root user
+RUN groupadd --system --gid 1001 nodejs && \
+    useradd --system --uid 1001 --gid nodejs sirubot
+
+ARG GIT_HASH=unknown
+ARG GIT_BRANCH=unknown
+ARG VERSION=unknown
+ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
+ENV NODE_ENV=production
+ENV GIT_HASH=$GIT_HASH
+ENV GIT_BRANCH=$GIT_BRANCH
+ENV VERSION=$VERSION
+ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
+
+# Copy built application
+COPY --from=builder-data-api --chown=sirubot:nodejs /app/apps/data-api/dist ./dist
+COPY --from=builder-data-api --chown=sirubot:nodejs /app/apps/data-api/package.json ./package.json
+
+# Card fonts: Pretendard JP (한·영·일 variable) + Twemoji Mozilla (색 이모지 COLR) — 라이선스 고지: 대시보드 /licenses
+COPY --from=builder-data-api --chown=sirubot:nodejs /app/resources/fonts/PretendardJPVariable.ttf ./resources/fonts/PretendardJPVariable.ttf
+COPY --from=builder-data-api --chown=sirubot:nodejs /app/resources/fonts/TwemojiMozilla.ttf ./resources/fonts/TwemojiMozilla.ttf
+
+# Copy workspace packages
+COPY --from=builder-data-api --chown=sirubot:nodejs /app/packages ./packages
+
+# Copy only production node_modules
+COPY --from=builder-data-api --chown=sirubot:nodejs /app/node_modules ./node_modules
+
+USER sirubot
+EXPOSE 3002
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+	CMD ["node", "-e", "fetch('http://127.0.0.1:3002/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+CMD ["yarn", "start"]
+
+# ====================
+# Storage Production
+# ====================
+FROM node:22-slim AS storage
+WORKDIR /app
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    openssl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Add non-root user
+RUN groupadd --system --gid 1001 nodejs && \
+    useradd --system --uid 1001 --gid nodejs sirubot
+
+ARG GIT_HASH=unknown
+ARG GIT_BRANCH=unknown
+ARG VERSION=unknown
+ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
+ENV NODE_ENV=production
+ENV GIT_HASH=$GIT_HASH
+ENV GIT_BRANCH=$GIT_BRANCH
+ENV VERSION=$VERSION
+ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
+
+# 에셋 저장소 — STORAGE_DATA_DIR 기본값 /data. named volume 마운트 시 이 소유권을
+# 물려받아야 non-root(sirubot)가 쓸 수 있으므로 미리 생성해 둔다.
+ENV STORAGE_DATA_DIR=/data
+RUN mkdir -p /data && chown sirubot:nodejs /data
+
+# Copy built application
+COPY --from=builder-storage --chown=sirubot:nodejs /app/apps/storage/dist ./dist
+COPY --from=builder-storage --chown=sirubot:nodejs /app/apps/storage/package.json ./package.json
+
+# Copy workspace packages (@sirubot/utils 의존성)
+COPY --from=builder-storage --chown=sirubot:nodejs /app/packages ./packages
+
+# Copy only production node_modules
+COPY --from=builder-storage --chown=sirubot:nodejs /app/node_modules ./node_modules
+
+USER sirubot
+EXPOSE 3003
+
+# 헬스체크는 인증 면제 라우트 GET /health (공개 오브젝트 GET은 캐시 헤더만 봐선 기동 상태를 못 잡음)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+	CMD ["node", "-e", "fetch('http://127.0.0.1:3003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+CMD ["yarn", "start"]
+
+# ====================
+# Notifier Production
+# ====================
+FROM node:22-slim AS notifier
+WORKDIR /app
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    openssl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Add non-root user
+RUN groupadd --system --gid 1001 nodejs && \
+    useradd --system --uid 1001 --gid nodejs sirubot
+
+ARG GIT_HASH=unknown
+ARG GIT_BRANCH=unknown
+ARG VERSION=unknown
+ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
+ENV NODE_ENV=production
+ENV GIT_HASH=$GIT_HASH
+ENV GIT_BRANCH=$GIT_BRANCH
+ENV VERSION=$VERSION
+ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
+
+# Copy built application
+COPY --from=builder-notifier --chown=sirubot:nodejs /app/apps/notifier/dist ./dist
+COPY --from=builder-notifier --chown=sirubot:nodejs /app/apps/notifier/package.json ./package.json
+
+# Copy workspace packages (@sirubot/utils·@sirubot/prisma 의존성)
+COPY --from=builder-notifier --chown=sirubot:nodejs /app/packages ./packages
+
+# Copy only production node_modules
+COPY --from=builder-notifier --chown=sirubot:nodejs /app/node_modules ./node_modules
+
+USER sirubot
+EXPOSE 3004
+
+# 헬스체크는 인증 면제 라우트 GET /health — fail-closed 키 없으면 기동 자체가 안 되므로
+# start-period는 15s면 충분해요 (DB·Redis는 optional이라 연결 없어도 /health는 살아요).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+	CMD ["node", "-e", "fetch('http://127.0.0.1:3004/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
 CMD ["yarn", "start"]

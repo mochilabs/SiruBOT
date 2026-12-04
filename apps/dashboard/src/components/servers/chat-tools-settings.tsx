@@ -1,0 +1,246 @@
+"use client";
+
+import { Globe, Hash, MessageSquare, PowerOff } from "lucide-react";
+
+import { ChannelSelect } from "@/components/discord/channel-select";
+import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
+import { Field } from "@/components/primitives/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { useGuildChannels } from "@/hooks/use-guild-settings";
+import type { ChatToolMode, GuildSettings } from "@/types/settings";
+
+import { SettingsPanel, useSettingsPanel } from "./settings-panel";
+import { SettingsSection, SettingsToggleRow } from "./settings-section";
+import { ChannelListError, InfoBox, type ModeCardOption, ModePicker, WarningBox } from "./settings-shared";
+
+const SITE_TOGGLES = [
+	{ value: "x", label: "X (트위터)" },
+	{ value: "instagram", label: "인스타그램" },
+	{ value: "booth", label: "BOOTH" },
+	{ value: "tiktok", label: "TikTok" },
+	{ value: "reddit", label: "Reddit" },
+	{ value: "pixiv", label: "Pixiv" },
+	{ value: "threads", label: "Threads" },
+] as const;
+
+const TRANSLATE_LANG_OPTIONS: ReadonlyArray<{ value: GuildSettings["embedFixTranslateLang"]; label: string }> = [
+	{ value: "off", label: "번역 안 함" },
+	{ value: "ko", label: "한국어" },
+	{ value: "en", label: "영어 (English)" },
+	{ value: "ja", label: "일본어 (日本語)" },
+];
+interface ChatToolsForm {
+	emojiEnlargeMode: ChatToolMode;
+	emojiEnlargeChannelIds: string[];
+	quoteMode: ChatToolMode;
+	quoteChannelIds: string[];
+	embedFixMode: ChatToolMode;
+	embedFixChannelIds: string[];
+	embedFixSites: GuildSettings["embedFixSites"];
+	embedFixSuppressOriginal: boolean;
+	embedFixTranslateLang: GuildSettings["embedFixTranslateLang"];
+	countingEnabled: boolean;
+	countingChannelId: string | null;
+}
+
+const toChatToolsForm = (settings: GuildSettings): ChatToolsForm => ({
+	emojiEnlargeMode: settings.emojiEnlargeMode,
+	emojiEnlargeChannelIds: settings.emojiEnlargeChannelIds,
+	quoteMode: settings.quoteMode,
+	quoteChannelIds: settings.quoteChannelIds,
+	embedFixMode: settings.embedFixMode,
+	embedFixChannelIds: settings.embedFixChannelIds,
+	embedFixSites: settings.embedFixSites,
+	embedFixSuppressOriginal: settings.embedFixSuppressOriginal,
+	embedFixTranslateLang: settings.embedFixTranslateLang,
+	countingEnabled: settings.countingEnabled,
+	countingChannelId: settings.countingChannelId,
+});
+
+const MODE_LABEL: Record<ChatToolMode, string> = { all: "모든 채널", channels: "특정 채널", off: "끄기" };
+
+const MODE_CARDS: ModeCardOption<ChatToolMode>[] = [
+	{ value: "all", label: "모든 채널", description: "어떤 텍스트 채널에서든 동작해요.", icon: <Globe size={16} /> },
+	{ value: "channels", label: "특정 채널", description: "아래에서 선택한 채널에서만 동작해요.", icon: <Hash size={16} /> },
+	{ value: "off", label: "끄기", description: "이 서버에서는 동작하지 않아요.", icon: <PowerOff size={16} /> },
+];
+
+function ChatToolsSettingsPanel({ guildId }: { guildId: string }) {
+	const panel = useSettingsPanel(guildId, toChatToolsForm, "채팅 유틸 설정을 저장했어요.");
+	const { patch, saving } = panel;
+	const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, true);
+	const listUnavailable = channels === null;
+
+	const renderChannelPicker = (mode: ChatToolMode, channelIds: string[], onChannelIds: (ids: string[]) => void) => {
+		if (mode !== "channels") return null;
+		return (
+			<div className="space-y-3">
+				<Field label="동작 채널" description="선택한 텍스트 채널에서만 동작해요. 여러 개를 고를 수 있어요.">
+					<ChannelSelect
+						multiple
+						channels={channels}
+						types={CHANNEL_TYPE_GROUP.chat}
+						searchPlaceholder="채널 검색..."
+						placeholder="채널을 선택해 주세요"
+						value={channelIds}
+						onChange={onChannelIds}
+						disabled={saving}
+					/>
+				</Field>
+				{!channelsError && channelIds.length === 0 && <WarningBox>선택된 채널이 0개면 이 기능이 동작하지 않아요. 최소 1개는 남겨 주세요.</WarningBox>}
+			</div>
+		);
+	};
+
+	return (
+		<SettingsPanel
+			panel={panel}
+			icon={<MessageSquare className="h-5 w-5" />}
+			title="채팅 유틸"
+			description="메시지에 자동으로 반응하는 편의 기능을 채널 단위로 관리해요."
+			notice={
+			<InfoBox>
+					<p>디스코드에서 /설정 명령어의 채팅 유틸 페이지에서도 현재 채널의 기능을 켜고 끌 수 있어요.</p>
+				</InfoBox>
+			}
+		>
+			{(form) => {
+				const toggleSite = (site: string, checked: boolean) => {
+					const selected = new Set<string>(form.embedFixSites);
+					if (checked) selected.add(site);
+					else selected.delete(site);
+					const sites = SITE_TOGGLES.map((toggle) => toggle.value).filter((value) => selected.has(value));
+					patch({ embedFixSites: sites });
+				};
+
+				return (
+					<>
+			{channelsError && <ChannelListError error={channelsError} onRetry={reloadChannels} />}
+
+			<div>
+		<SettingsSection title="이모지 확대" summary={MODE_LABEL[form.emojiEnlargeMode]}>
+				<ModePicker
+					label="이모지 확대 모드"
+					value={form.emojiEnlargeMode}
+					options={MODE_CARDS}
+					disabled={saving}
+					onChange={(mode) => patch({ emojiEnlargeMode: mode })}
+				/>
+				{renderChannelPicker(form.emojiEnlargeMode, form.emojiEnlargeChannelIds, (ids) => patch({ emojiEnlargeChannelIds: ids }))}
+				<p className="text-sm font-medium text-muted-foreground">
+					커스텀 이모지만으로 보낸 메시지를 큰 이미지로 다시 보내줘요. 이모지 디테일을 자세히 볼 수 있어요.
+				</p>
+		</SettingsSection>
+
+		<SettingsSection title="메시지 인용" summary={MODE_LABEL[form.quoteMode]}>
+				<ModePicker
+					label="메시지 인용 모드"
+					value={form.quoteMode}
+					options={MODE_CARDS}
+					disabled={saving}
+					onChange={(mode) => patch({ quoteMode: mode })}
+				/>
+				{renderChannelPicker(form.quoteMode, form.quoteChannelIds, (ids) => patch({ quoteChannelIds: ids }))}
+				<p className="text-sm font-medium text-muted-foreground">
+					디스코드 메시지 링크를 보내면 내용을 카드로 인용해요. 같은 서버의 공개 채널만 인용하고, 비공개·연령 제한 채널은 건너뛰어요.
+				</p>
+		</SettingsSection>
+
+		<SettingsSection title="임베드 복구" summary={form.embedFixMode === "off" ? "끄기" : `${MODE_LABEL[form.embedFixMode]} · ${form.embedFixSites.length}개 사이트`}>
+				<ModePicker
+					label="임베드 복구 모드"
+					value={form.embedFixMode}
+					options={MODE_CARDS}
+					disabled={saving}
+					onChange={(mode) => patch({ embedFixMode: mode })}
+				/>
+				{renderChannelPicker(form.embedFixMode, form.embedFixChannelIds, (ids) => patch({ embedFixChannelIds: ids }))}
+				{form.embedFixMode !== "off" && (
+					<>
+						<Field label="복구할 사이트" description="링크를 고쳐서 다시 보낼 사이트를 골라요. 링크를 &lt; &gt;로 감싸면 건드리지 않아요.">
+							<div className="flex flex-wrap gap-x-6 gap-y-3">
+								{SITE_TOGGLES.map((toggle) => (
+									<Switch
+										key={toggle.value}
+										label={toggle.label}
+										checked={form.embedFixSites.includes(toggle.value)}
+										onChange={(checked: boolean) => toggleSite(toggle.value, checked)}
+										disabled={saving}
+									/>
+								))}
+							</div>
+						</Field>
+						{form.embedFixSites.length === 0 && <WarningBox>선택된 사이트가 없으면 임베드 복구가 동작하지 않아요. 최소 1개는 남겨 주세요.</WarningBox>}
+						<SettingsToggleRow
+							title="원본 임베드 숨기기"
+							description="고친 임베드를 보여줄 때 원본 메시지의 미리보기를 숨겨요. 봇에게 메시지 관리 권한이 있어야 해요."
+							control={<Switch checked={form.embedFixSuppressOriginal} onChange={(checked: boolean) => patch({ embedFixSuppressOriginal: checked })} disabled={saving} aria-label="원본 임베드 숨기기" />}
+						/>
+						<Field
+							htmlFor="chat-tools-translate-lang"
+							label="임베드 자동 번역"
+							description="외국어 게시글을 선택한 언어로 번역해 함께 보여줘요."
+						>
+							<div className="max-w-xs">
+								<Select
+									value={form.embedFixTranslateLang}
+									onValueChange={(value) => {
+										if (value) patch({ embedFixTranslateLang: value as GuildSettings["embedFixTranslateLang"] });
+									}}
+									disabled={saving}
+								>
+									<SelectTrigger id="chat-tools-translate-lang" className="w-full">
+										<SelectValue>
+											{(value: string) =>
+												TRANSLATE_LANG_OPTIONS.find((opt) => opt.value === value)?.label ?? "번역 안 함"
+											}
+										</SelectValue>
+									</SelectTrigger>
+									<SelectContent>
+										{TRANSLATE_LANG_OPTIONS.map((option) => (
+											<SelectItem key={option.value} value={option.value}>
+												{option.label}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</div>
+						</Field>
+					</>
+				)}
+		</SettingsSection>
+
+		<SettingsSection title="카운팅 채널" summary={form.countingEnabled ? "켬" : "끔"}>
+				<SettingsToggleRow
+						title="카운팅 채널"
+						description="지정 채널에서 숫자를 순서대로 세요. 1부터 시작하고, 같은 사람이 연속으로 세거나 틀리면 1부터 다시 시작해요. 최고 기록은 남아요."
+						control={<Switch checked={form.countingEnabled} onChange={(checked: boolean) => patch({ countingEnabled: checked })} disabled={saving} aria-label="카운팅 채널" />}
+					/>
+				<Field
+					label="카운팅할 채널"
+					description={form.countingEnabled ? "이 채널에서만 카운팅이 동작해요. 잡담(숫자가 아닌 메시지)은 무시해요." : "카운팅 채널을 켜면 지정할 수 있어요."}
+				>
+					<ChannelSelect
+						channels={channels}
+						types={CHANNEL_TYPE_GROUP.chat}
+						noneLabel="사용 안 함"
+						value={form.countingChannelId ?? ""}
+						onChange={(value: string) => patch({ countingChannelId: value || null })}
+						placeholder="카운팅할 채널 선택"
+						disabled={saving || listUnavailable || !form.countingEnabled}
+					/>
+				</Field>
+		</SettingsSection>
+
+			</div>
+					</>
+				);
+			}}
+		</SettingsPanel>
+	);
+}
+
+export function ChatToolsSettings({ guildId }: { guildId: string }) {
+	return <ChatToolsSettingsPanel guildId={guildId} />;
+}

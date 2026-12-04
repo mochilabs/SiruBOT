@@ -1,153 +1,184 @@
 import { NextResponse } from "next/server";
 
-import { auth } from "@/lib/auth";
+import { playlistMetadataSchema } from "@/app/api/_shared/validation";
+import { createGuildApiHandler } from "@/lib/api-handler";
 import { db } from "@/lib/db";
+import { FAVORITES_PLAYLIST_NAME } from "@/lib/playlist-constants";
+import { rateKey, READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
+import { zodError } from "@/lib/schemas";
 
-export async function GET(
-    request: Request,
-    { params }: { params: Promise<{ id: string }> }
-) {
-    const session = await auth();
-
-    if (!session?.user?.id) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
+export const GET = createGuildApiHandler({
+  role: "user",
+  rate: READ_RATE,
+  key: "playlist-get",
+  handler: async ({ authz, params }) => {
     try {
-        const { id } = await params;
-        const userId = session.user.id;
+      const playlistId = params.id;
+      const userId = authz.userId;
 
-        const playlist = await db.playlist.findFirst({
-            where: { id, userId }
-        });
+      const playlist = await db.playlist.findFirst({
+        where: { id: playlistId, userId },
+      });
 
-        if (!playlist) {
-            return NextResponse.json({ error: "플레이리스트를 찾을 수 없습니다." }, { status: 404 });
-        }
+      if (!playlist) {
+        return NextResponse.json(
+          { error: "플레이리스트를 찾을 수 없어요." },
+          { status: 404 },
+        );
+      }
 
-        const playlistTracks = await db.playlistTrack.findMany({
-            where: { playlistId: id },
-            include: { track: true },
-            orderBy: { position: "asc" }
-        });
+      const playlistTracks = await db.playlistTrack.findMany({
+        where: { playlistId },
+        include: { track: true },
+        orderBy: { position: "asc" },
+      });
 
-        const tracks = playlistTracks.map((entry) => ({
-            id: entry.track.id,
-            title: entry.track.title,
-            artist: entry.track.artist,
-            duration: entry.track.duration,
-            thumbnail: entry.track.thumbnail,
-            url: entry.track.url,
-            source: entry.track.source,
-            playlistTrackId: entry.id,
-            position: entry.position,
-            addedAt: entry.addedAt
+      const tracks = playlistTracks
+        .filter((entry) => entry.track)
+        .map((entry) => ({
+          id: entry.track.id,
+          title: entry.track.title,
+          artist: entry.track.artist,
+          duration: entry.track.duration,
+          thumbnail: entry.track.thumbnail,
+          url: entry.track.url,
+          source: entry.track.source,
+          playlistTrackId: entry.id,
+          position: entry.position,
+          addedAt: entry.addedAt,
         }));
 
-        return NextResponse.json({ playlist, tracks });
+      return NextResponse.json({ playlist, tracks });
     } catch (error) {
-        console.error("Failed to fetch playlist details:", error);
-        return NextResponse.json({ error: "플레이리스트 정보를 불러오지 못했습니다." }, { status: 500 });
+      console.error("Failed to fetch playlist details:", error);
+      return NextResponse.json(
+        { error: "플레이리스트 정보를 불러오지 못했어요." },
+        { status: 500 },
+      );
     }
-}
+  },
+});
 
-export async function PATCH(
-    request: Request,
-    { params }: { params: Promise<{ id: string }> }
-) {
-    const session = await auth();
-
-    if (!session?.user?.id) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+export const PATCH = createGuildApiHandler({
+  role: "user",
+  rate: WRITE_RATE,
+  key: "playlist-patch",
+  rateKey: ({ key, userId, params }) => rateKey(key, userId, params.id),
+  handler: async ({ authz, params, request }) => {
+    const playlistId = params.id;
+    const userId = authz.userId;
 
     try {
-        const { id } = await params;
-        const userId = session.user.id;
+      const playlist = await db.playlist.findFirst({
+        where: { id: playlistId, userId },
+      });
 
-        const playlist = await db.playlist.findFirst({
-            where: { id, userId }
+      if (!playlist) {
+        return NextResponse.json(
+          { error: "플레이리스트를 찾을 수 없어요." },
+          { status: 404 },
+        );
+      }
+
+      if (playlist.name === FAVORITES_PLAYLIST_NAME) {
+        return NextResponse.json(
+          {
+            error: "기본 제공되는 '즐겨찾기' 플레이리스트는 수정할 수 없어요.",
+          },
+          { status: 400 },
+        );
+      }
+
+      // 소유 검증이 먼저라 본문 파싱은 핸들러 안에서 해요 (래퍼 schema 대신 직접 검증).
+      const parsed = playlistMetadataSchema.safeParse(
+        await request.json().catch(() => null),
+      );
+      if (!parsed.success) {
+        return NextResponse.json(
+          { error: zodError(parsed.error) },
+          { status: 400 },
+        );
+      }
+
+      const name = parsed.data.name;
+      const description = parsed.data.description;
+
+      if (name === FAVORITES_PLAYLIST_NAME) {
+        return NextResponse.json(
+          { error: '"즐겨찾기"라는 이름의 플레이리스트는 사용할 수 없어요.' },
+          { status: 400 },
+        );
+      }
+
+      if (name !== playlist.name) {
+        const existing = await db.playlist.findFirst({
+          where: { userId, name },
         });
-
-        if (!playlist) {
-            return NextResponse.json({ error: "플레이리스트를 찾을 수 없습니다." }, { status: 404 });
+        if (existing) {
+          return NextResponse.json(
+            { error: "이미 같은 이름의 플레이리스트가 있어요." },
+            { status: 400 },
+          );
         }
+      }
 
-        if (playlist.name === "즐겨찾기") {
-            return NextResponse.json({ error: "기본 제공되는 '즐겨찾기' 플레이리스트는 수정할 수 없습니다." }, { status: 400 });
-        }
+      const updated = await db.playlist.update({
+        where: { id: playlistId },
+        data: { name, description },
+      });
 
-        const body = await request.json();
-        const name = body.name?.trim();
-        const description = body.description?.trim() || null;
-
-        if (!name) {
-            return NextResponse.json({ error: "플레이리스트 이름을 입력해주세요." }, { status: 400 });
-        }
-
-        if (name.length > 50) {
-            return NextResponse.json({ error: "이름은 최대 50자까지 입력 가능합니다." }, { status: 400 });
-        }
-
-        if (name === "즐겨찾기") {
-            return NextResponse.json({ error: '"즐겨찾기"라는 이름의 플레이리스트는 사용할 수 없습니다.' }, { status: 400 });
-        }
-
-        // Check duplicates if name is changing
-        if (name !== playlist.name) {
-            const existing = await db.playlist.findFirst({
-                where: { userId, name }
-            });
-            if (existing) {
-                return NextResponse.json({ error: "이미 동일한 이름의 플레이리스트가 존재합니다." }, { status: 400 });
-            }
-        }
-
-        const updated = await db.playlist.update({
-            where: { id },
-            data: { name, description }
-        });
-
-        return NextResponse.json({ playlist: updated });
+      return NextResponse.json({ playlist: updated });
     } catch (error) {
-        console.error("Failed to update playlist:", error);
-        return NextResponse.json({ error: "플레이리스트 수정에 실패했습니다." }, { status: 500 });
+      console.error("Failed to update playlist:", error);
+      return NextResponse.json(
+        { error: "플레이리스트 수정에 실패했어요." },
+        { status: 500 },
+      );
     }
-}
+  },
+});
 
-export async function DELETE(
-    request: Request,
-    { params }: { params: Promise<{ id: string }> }
-) {
-    const session = await auth();
-
-    if (!session?.user?.id) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+export const DELETE = createGuildApiHandler({
+  role: "user",
+  rate: WRITE_RATE,
+  key: "playlist-delete",
+  rateKey: ({ key, userId, params }) => rateKey(key, userId, params.id),
+  handler: async ({ authz, params }) => {
+    const playlistId = params.id;
+    const userId = authz.userId;
 
     try {
-        const { id } = await params;
-        const userId = session.user.id;
+      const playlist = await db.playlist.findFirst({
+        where: { id: playlistId, userId },
+      });
 
-        const playlist = await db.playlist.findFirst({
-            where: { id, userId }
-        });
+      if (!playlist) {
+        return NextResponse.json(
+          { error: "플레이리스트를 찾을 수 없어요." },
+          { status: 404 },
+        );
+      }
 
-        if (!playlist) {
-            return NextResponse.json({ error: "플레이리스트를 찾을 수 없습니다." }, { status: 404 });
-        }
+      if (playlist.name === FAVORITES_PLAYLIST_NAME) {
+        return NextResponse.json(
+          {
+            error: "기본 제공되는 '즐겨찾기' 플레이리스트는 삭제할 수 없어요.",
+          },
+          { status: 400 },
+        );
+      }
 
-        if (playlist.name === "즐겨찾기") {
-            return NextResponse.json({ error: "기본 제공되는 '즐겨찾기' 플레이리스트는 삭제할 수 없습니다." }, { status: 400 });
-        }
+      await db.playlist.delete({
+        where: { id: playlistId },
+      });
 
-        await db.playlist.delete({
-            where: { id }
-        });
-
-        return NextResponse.json({ success: true });
+      return NextResponse.json({ success: true });
     } catch (error) {
-        console.error("Failed to delete playlist:", error);
-        return NextResponse.json({ error: "플레이리스트 삭제에 실패했습니다." }, { status: 500 });
+      console.error("Failed to delete playlist:", error);
+      return NextResponse.json(
+        { error: "플레이리스트 삭제에 실패했어요." },
+        { status: 500 },
+      );
     }
-}
+  },
+});

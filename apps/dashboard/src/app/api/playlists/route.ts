@@ -1,107 +1,104 @@
 import { NextResponse } from "next/server";
 
-import { auth } from "@/lib/auth";
+import { playlistMetadataSchema } from "@/app/api/_shared/validation";
+import { createGuildApiHandler } from "@/lib/api-handler";
 import { db } from "@/lib/db";
+import {
+  FAVORITES_PLAYLIST_NAME,
+  MAX_PLAYLISTS_PER_USER,
+} from "@/lib/playlist-constants";
+import { ensureUserAndFavorites } from "@/lib/playlist-favorites";
+import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 
-async function ensureUserAndFavorites(userId: string) {
-    // 1. Ensure User record exists
-    await db.user.upsert({
-        where: { id: userId },
-        create: { id: userId },
-        update: {}
-    });
-
-    // 2. Ensure default "즐겨찾기" playlist exists
-    const favorites = await db.playlist.findFirst({
-        where: { userId, name: "즐겨찾기" }
-    });
-
-    if (!favorites) {
-        await db.playlist.create({
-            data: {
-                userId,
-                name: "즐겨찾기",
-                description: "즐겨찾기한 음악 목록입니다."
-            }
-        });
-    }
-}
-
-export async function GET() {
-    const session = await auth();
-
-    if (!session?.user?.id) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
+export const GET = createGuildApiHandler({
+  role: "user",
+  rate: READ_RATE,
+  key: "playlists-get",
+  handler: async ({ authz }) => {
     try {
-        const userId = session.user.id;
-        await ensureUserAndFavorites(userId);
+      const userId = authz.userId;
+      await ensureUserAndFavorites(userId);
 
-        const playlists = await db.playlist.findMany({
-            where: { userId },
-            include: {
-                _count: {
-                    select: { tracks: true }
-                }
-            },
-            orderBy: { createdAt: "desc" }
-        });
+      const playlists = await db.playlist.findMany({
+        where: { userId },
+        include: {
+          _count: {
+            select: { tracks: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      });
 
-        return NextResponse.json({ playlists });
+      return NextResponse.json({ playlists });
     } catch (error) {
-        console.error("Failed to fetch playlists:", error);
-        return NextResponse.json({ error: "Failed to fetch playlists" }, { status: 500 });
+      console.error("Failed to fetch playlists:", error);
+      return NextResponse.json(
+        { error: "플레이리스트를 불러오지 못했어요." },
+        { status: 500 },
+      );
     }
-}
+  },
+});
 
-export async function POST(request: Request) {
-    const session = await auth();
-
-    if (!session?.user?.id) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
+export const POST = createGuildApiHandler({
+  role: "user",
+  rate: WRITE_RATE,
+  key: "playlists-post",
+  schema: playlistMetadataSchema,
+  handler: async ({ authz, data }) => {
     try {
-        const userId = session.user.id;
-        await ensureUserAndFavorites(userId);
+      const userId = authz.userId;
+      await ensureUserAndFavorites(userId);
 
-        const body = await request.json();
-        const name = body.name?.trim();
-        const description = body.description?.trim() || null;
+      const name = data.name;
+      const description = data.description;
 
-        if (!name) {
-            return NextResponse.json({ error: "플레이리스트 이름을 입력해주세요." }, { status: 400 });
-        }
+      if (name === FAVORITES_PLAYLIST_NAME) {
+        return NextResponse.json(
+          {
+            error:
+              '"즐겨찾기"라는 이름의 플레이리스트는 추가로 생성할 수 없어요.',
+          },
+          { status: 400 },
+        );
+      }
 
-        if (name.length > 50) {
-            return NextResponse.json({ error: "이름은 최대 50자까지 입력 가능합니다." }, { status: 400 });
-        }
+      const playlistCount = await db.playlist.count({ where: { userId } });
+      if (playlistCount >= MAX_PLAYLISTS_PER_USER) {
+        return NextResponse.json(
+          {
+            error: `플레이리스트는 최대 ${MAX_PLAYLISTS_PER_USER}개까지 만들 수 있어요.`,
+          },
+          { status: 400 },
+        );
+      }
 
-        if (name === "즐겨찾기") {
-            return NextResponse.json({ error: '"즐겨찾기"라는 이름의 플레이리스트는 추가로 생성할 수 없습니다.' }, { status: 400 });
-        }
+      const existing = await db.playlist.findFirst({
+        where: { userId, name },
+      });
 
-        // Check duplicates
-        const existing = await db.playlist.findFirst({
-            where: { userId, name }
-        });
+      if (existing) {
+        return NextResponse.json(
+          { error: "이미 같은 이름의 플레이리스트가 있어요." },
+          { status: 400 },
+        );
+      }
 
-        if (existing) {
-            return NextResponse.json({ error: "이미 동일한 이름의 플레이리스트가 존재합니다." }, { status: 400 });
-        }
+      const playlist = await db.playlist.create({
+        data: {
+          userId,
+          name,
+          description,
+        },
+      });
 
-        const playlist = await db.playlist.create({
-            data: {
-                userId,
-                name,
-                description
-            }
-        });
-
-        return NextResponse.json({ playlist });
+      return NextResponse.json({ playlist });
     } catch (error) {
-        console.error("Failed to create playlist:", error);
-        return NextResponse.json({ error: "플레이리스트 생성에 실패했습니다." }, { status: 500 });
+      console.error("Failed to create playlist:", error);
+      return NextResponse.json(
+        { error: "플레이리스트 생성에 실패했어요." },
+        { status: 500 },
+      );
     }
-}
+  },
+});
