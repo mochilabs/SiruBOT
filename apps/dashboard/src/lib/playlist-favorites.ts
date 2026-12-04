@@ -1,5 +1,6 @@
-import { db } from "@/lib/db";
 import { advisoryXactLock } from "@sirubot/utils/advisoryLock";
+
+import { db } from "@/lib/db";
 import {
 	FAVORITES_PLAYLIST_DESCRIPTION,
 	FAVORITES_PLAYLIST_NAME,

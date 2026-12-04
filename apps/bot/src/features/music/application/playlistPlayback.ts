@@ -136,7 +136,10 @@ async function playSavedTracks(
 		try {
 			await deps.audioService.ensurePlayback(player);
 		} catch {
-			return outcome(`${summary}\n재생 시작에 실패했어요. 곡은 이미 추가됐으니 전체 목록을 다시 추가하지 말고 /음악 재개를 실행해 주세요.`, false);
+			return outcome(
+				`${summary}\n재생 시작에 실패했어요. 곡은 이미 추가됐으니 전체 목록을 다시 추가하지 말고 /음악 재개를 실행해 주세요.`,
+				false
+			);
 		}
 		return outcome(summary);
 	} finally {

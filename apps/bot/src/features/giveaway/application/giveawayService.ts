@@ -82,7 +82,8 @@ export interface GiveawaySummary {
 
 const ENTRY_CHUNK = 1000;
 
-const toCard = (	row: {
+const toCard = (
+	row: {
 		id: string;
 		guildId: string;
 		prize: string;
@@ -342,7 +343,13 @@ export class GiveawayService implements Stoppable {
 					});
 					if (batch.length === 0) break;
 					entryCount += batch.length;
-					eligible.push(...(await this.eligibleEntrants(row.guildId, batch.map((e) => e.userId), requirements)));
+					eligible.push(
+						...(await this.eligibleEntrants(
+							row.guildId,
+							batch.map((e) => e.userId),
+							requirements
+						))
+					);
 					cursorUser = batch[batch.length - 1]!.userId;
 					if (batch.length < ENTRY_CHUNK) break;
 				}

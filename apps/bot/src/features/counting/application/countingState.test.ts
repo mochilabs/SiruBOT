@@ -99,7 +99,11 @@ describe('CountingStateStore 수명주기', () => {
 
 		await store.stop();
 		expect(mocks.setCacheHashFields).toHaveBeenCalledTimes(1);
-		expect(mocks.setCacheHashFields).toHaveBeenCalledWith(countingStateKey('stop-flush'), { current: '3', lastUserId: 'u3', best: '3' }, 30 * 24 * 60 * 60);
+		expect(mocks.setCacheHashFields).toHaveBeenCalledWith(
+			countingStateKey('stop-flush'),
+			{ current: '3', lastUserId: 'u3', best: '3' },
+			30 * 24 * 60 * 60
+		);
 
 		await flushTick();
 		expect(mocks.setCacheHashFields).toHaveBeenCalledTimes(1);

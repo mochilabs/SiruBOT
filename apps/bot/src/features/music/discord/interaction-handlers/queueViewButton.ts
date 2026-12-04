@@ -87,11 +87,7 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 		});
 	}
 
-	private async handleRemove(
-		interaction: ButtonInteraction<'cached'>,
-		player: CustomPlayer,
-		view: Extract<QueueButtonView, { action: 'rm' }>
-	) {
+	private async handleRemove(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, view: Extract<QueueButtonView, { action: 'rm' }>) {
 		// A fast double click would otherwise splice the same index twice.
 		const key = interaction.message?.id ?? `${interaction.channelId}:${interaction.user.id}`;
 		if (this.mutating.has(key)) {

@@ -31,7 +31,9 @@ class UsageWriteError extends Error {
 		public readonly failedGuilds: string[],
 		cause: unknown
 	) {
-		super(`usage write failed (${failedBuckets.length} rows, ${failedGuilds.length} guilds): ${cause instanceof Error ? cause.message : String(cause)}`);
+		super(
+			`usage write failed (${failedBuckets.length} rows, ${failedGuilds.length} guilds): ${cause instanceof Error ? cause.message : String(cause)}`
+		);
 		this.name = 'UsageWriteError';
 	}
 }
