@@ -45,6 +45,7 @@ function isSocketClosing(socket: WebSocket): boolean {
 export class ShardRegistry {
 	private processes: Map<string, ShardProcessInfo> = new Map();
 	private allocatedShards: Set<number> = new Set();
+	private shardStatuses: Map<number, ShardStatus> = new Map();
 	private shardCount: number;
 	private shardsPerProcess: number;
 	private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -154,6 +155,7 @@ export class ShardRegistry {
 		const released = info.shardIds;
 		for (const id of released) {
 			this.allocatedShards.delete(id);
+			this.shardStatuses.delete(id);
 		}
 		this.processes.delete(wsId);
 
@@ -167,19 +169,23 @@ export class ShardRegistry {
 		if (info) info.lastHeartbeat = Date.now();
 	}
 
-	public updateStatus(wsId: string, status: ShardStatus): void {
+	public updateStatus(wsId: string, status: ShardStatus, shardIds?: number[]): void {
 		const info = this.processes.get(wsId);
 		if (!info) return;
 
+		const reported = shardIds && shardIds.length > 0 ? shardIds.filter((id) => info.shardIds.includes(id)) : info.shardIds;
+		for (const id of reported) {
+			this.shardStatuses.set(id, status);
+		}
 		info.status = status;
-		logger.info(`Process ${wsId} status: ${status}`);
+		logger.info(`Process ${wsId} status: ${status} (shards [${reported.join(', ')}])`);
 		this.checkAllShardsReady();
 	}
 
 	private checkAllShardsReady(): void {
 		let readyShards = 0;
-		for (const info of this.processes.values()) {
-			if (info.status === 'ready') readyShards += info.shardIds.length;
+		for (const status of this.shardStatuses.values()) {
+			if (status === 'ready') readyShards++;
 		}
 
 		const isAllReady = readyShards === this.shardCount;

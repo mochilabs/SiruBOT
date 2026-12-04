@@ -3,7 +3,7 @@ import type { Guild } from '@sirubot/prisma';
 
 const { upsert, update } = vi.hoisted(() => ({ upsert: vi.fn(), update: vi.fn() }));
 
-const db = { guild: { upsert, update } } as never;
+const db = { guild: { upsert, update, findUnique: async () => null } } as never;
 vi.mock('@sirubot/utils', async () => {
 	const { MemoryCache } = await import('../../../../../packages/utils/src/memoryCache.ts');
 	const { normalizeCustomCommandPrefix } = await import('../../../../../packages/utils/src/customCommand.ts');

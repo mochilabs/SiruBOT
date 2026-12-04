@@ -1,14 +1,6 @@
-export interface BotProfileState {
-  guildId: string;
-  nickname: string | null;
-  username: string;
-  guildAvatarUrl: string | null;
-  guildBannerUrl: string | null;
-  globalAvatarUrl: string | null;
-  canChangeNickname: boolean;
-  lastApply: { ok: boolean; error: string | null; at: number } | null;
-  updatedAt: number;
-}
+import type { BotProfileStatePayload } from "@sirubot/utils/botProfile";
+
+export type BotProfileState = BotProfileStatePayload;
 
 export interface BotProfileResponse {
   profile: BotProfileState | null;

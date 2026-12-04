@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { advisoryXactLock } from "@sirubot/utils/advisoryLock";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
@@ -32,33 +33,39 @@ export const POST = createGuildApiHandler({
 
       const playlist = await ensureUserAndFavorites(userId);
 
-      const existing = await db.playlistTrack.findFirst({
-        where: { playlistId: playlist.id, trackId },
+      const added = await db.$transaction(async (tx) => {
+        await advisoryXactLock(tx, `playlist:${playlist.id}`);
+
+        const existing = await tx.playlistTrack.findFirst({
+          where: { playlistId: playlist.id, trackId },
+        });
+        if (existing) return null;
+
+        const maxPosition = await tx.playlistTrack.aggregate({
+          where: { playlistId: playlist.id },
+          _max: { position: true },
+        });
+
+        return tx.playlistTrack.create({
+          data: {
+            playlistId: playlist.id,
+            trackId,
+            position: (maxPosition._max.position ?? -1) + 1,
+          },
+        });
       });
-      if (existing) {
+
+      if (!added) {
         return NextResponse.json(
           { error: "이미 즐겨찾기에 추가된 곡이에요.", alreadyAdded: true },
           { status: 409 },
         );
       }
 
-      const maxPosition = await db.playlistTrack.aggregate({
-        where: { playlistId: playlist.id },
-        _max: { position: true },
-      });
-
-      const playlistTrack = await db.playlistTrack.create({
-        data: {
-          playlistId: playlist.id,
-          trackId,
-          position: (maxPosition._max.position ?? -1) + 1,
-        },
-      });
-
       return NextResponse.json({
         success: true,
         playlistId: playlist.id,
-        position: playlistTrack.position,
+        position: added.position,
       });
     } catch (error) {
       console.error("Failed to add favorite:", error);

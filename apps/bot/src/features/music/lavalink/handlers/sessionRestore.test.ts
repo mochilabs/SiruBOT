@@ -170,7 +170,7 @@ describe('fresh restore voice reconnect', () => {
 		expect(updatePlayer).toHaveBeenCalledWith({
 			guildId: GUILD_ID,
 			noReplace: false,
-			playerOptions: expect.objectContaining({ track: expect.objectContaining({ encoded: current.encoded }), position: 25_100, paused: true })
+			playerOptions: expect.objectContaining({ track: expect.objectContaining({ encoded: current.encoded }), position: 25_000, paused: true })
 		});
 		expect(manager.getPlayer(GUILD_ID)?.filterManager.data.volume).toBe(0.5);
 	});

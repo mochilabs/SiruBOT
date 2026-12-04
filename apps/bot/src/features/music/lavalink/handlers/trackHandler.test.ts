@@ -61,7 +61,7 @@ function makeHandler() {
 		info: payload.info ?? {},
 		requester: undefined
 	}));
-	const manager = { on: vi.fn(), utils: { buildTrack }, removeAllListeners: vi.fn() };
+	const manager = { on: vi.fn(), off: vi.fn(), utils: { buildTrack }, removeAllListeners: vi.fn() };
 	const handler = new TrackHandler(container as never, manager as never);
 	return { handler: handler as unknown as { [key: string]: any }, buildTrack, manager };
 }
@@ -612,7 +612,6 @@ describe('handleTrackStart (시작 확정과 mixer wiring)', () => {
 		expect(player.transitionState.confirmedNowPlaying).toBe(started);
 		expect(player.relatedTrackHistory.has(started)).toBe(true);
 		expect(player.transitionState.serverConsumedTrack).toBeNull();
-		expect(player.transitionState.stopByCommand).toBe(false);
 		expect(player.transitionState.preloadConsumedAt).toBeNull();
 		expect(player.transitionState.lastStartedEncoded).toBe('a-enc');
 		expect(player.consecutiveErrors).toBe(0);
@@ -624,6 +623,18 @@ describe('handleTrackStart (시작 확정과 mixer wiring)', () => {
 		expect(notifier.onTrackStart).toHaveBeenCalledWith(player);
 		expect(chatTts.drainSoloQueueToAnnounce).toHaveBeenCalledWith(player);
 		expect(tracks.recordPlay).toHaveBeenCalledWith('g-1', started);
+	});
+
+	it('정지 이후 늦게 도착한 trackStart는 stopByCommand를 해제하지 않는다', async () => {
+		const { handler } = makeTrackedHandler();
+		stubPlaybackContainer();
+		const player = fullPlayer();
+		player.transitionState.stopByCommand = true;
+		const started = track('a-enc', 'id-a');
+
+		await handler.handleTrackStart(player, started, startEvent('a-enc', 'id-a'));
+
+		expect(player.transitionState.stopByCommand).toBe(true);
 	});
 
 	it('이전 전이에서 남은 watchdog과 advance-pending 타이머를 정리한다', async () => {
@@ -773,6 +784,22 @@ describe('handleTrackFailure (stuck/error 공통 복구)', () => {
 		expect(reportPlaybackEvent).toHaveBeenCalledWith('g-1', 'track_stuck', expect.anything(), { consecutiveErrors: 1 });
 		expect(mixer.skip).toHaveBeenCalledWith(player);
 		expect(channelSend).not.toHaveBeenCalled();
+	});
+
+	it('trackError는 직접 스킵하지 않고 trackEnd(loadFailed)의 전진에 맡긴다', async () => {
+		vi.useFakeTimers();
+		const { handler } = makeTrackedHandler();
+		const { mixer } = stubPlaybackContainer();
+		const player = fullPlayer();
+		player.queue.tracks = [{}];
+
+		await handler.handleTrackError(player, track('c-enc', 'id-c'), {
+			exception: { severity: 'FAULT', message: 'boom', cause: '', causeStackTrace: '' },
+			error: ''
+		});
+
+		expect(mixer.skip).not.toHaveBeenCalled();
+		expect(handler.hasWatchdog('g-1')).toBe(true);
 	});
 
 	it('연속 오류 상한에 도달하면 중단·알림·연결 해제하고 watchdog을 해제한다', async () => {
@@ -976,8 +1003,9 @@ describe('cleanup()', () => {
 		handler.cleanup();
 
 		expect(vi.getTimerCount()).toBe(0);
+		expect(manager.off).toHaveBeenCalledTimes(6);
 		for (const event of ['trackStart', 'trackEnd', 'trackStuck', 'trackError', 'queueEnd', 'playerDestroy']) {
-			expect(manager.removeAllListeners).toHaveBeenCalledWith(event);
+			expect(manager.off).toHaveBeenCalledWith(event, expect.any(Function));
 		}
 	});
 });

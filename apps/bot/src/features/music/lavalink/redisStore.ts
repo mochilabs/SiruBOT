@@ -204,9 +204,12 @@ export class RedisStore {
 		return null;
 	}
 
-	public async setCacheHashFields(key: string, fields: Record<string, string>): Promise<void> {
+	public async setCacheHashFields(key: string, fields: Record<string, string>, ttlSeconds?: number): Promise<void> {
 		try {
-			if (this.isReady && Object.keys(fields).length > 0) await this.redis.hSet(key, fields);
+			if (!this.isReady || Object.keys(fields).length === 0) return;
+			const multi = this.redis.multi().hSet(key, fields);
+			if (ttlSeconds) multi.expire(key, ttlSeconds);
+			await multi.exec();
 		} catch (error) {
 			this.logger.warn(`Cache hSet failed (${key}): ${error}`);
 		}

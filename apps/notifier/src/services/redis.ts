@@ -1,9 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import { createClient, type RedisClientType } from '@redis/client';
 import { getLogger } from '../utils/logger.ts';
 
 const logger = getLogger('redis');
 
 const memory = new Map<string, { value: string; expiresAt: number }>();
+
+const RELEASE_LOCK_SCRIPT = `
+  if redis.call('get', KEYS[1]) == ARGV[1] then
+    return redis.call('del', KEYS[1])
+  end
+  return 0
+`;
 
 export class NotifierRedis {
 	private client: RedisClientType | null = null;
@@ -98,15 +106,30 @@ export class NotifierRedis {
 		return next;
 	}
 
-	public async acquireLock(key: string, ttlSeconds: number): Promise<boolean> {
+	public async acquireLock(key: string, ttlSeconds: number): Promise<string | null> {
+		const token = randomUUID();
 		if (this.client?.isReady) {
 			try {
-				const result = await this.client.set(key, '1', { NX: true, EX: ttlSeconds });
-				return result === 'OK';
-			} catch {
-				return true;
-			}
+				const result = await this.client.set(key, token, { NX: true, EX: ttlSeconds });
+				return result === 'OK' ? token : null;
+			} catch {}
 		}
-		return true;
+		// Redis 없이도 단일 인스턴스에서는 폴러가 겹치지 않게 메모리 락으로 폴백해요.
+		const now = Date.now();
+		const entry = memory.get(key);
+		if (entry && entry.expiresAt > now) return null;
+		memory.set(key, { value: token, expiresAt: now + ttlSeconds * 1000 });
+		return token;
+	}
+
+	public async releaseLock(key: string, token: string): Promise<void> {
+		if (this.client?.isReady) {
+			try {
+				await this.client.eval(RELEASE_LOCK_SCRIPT, { keys: [key], arguments: [token] });
+				return;
+			} catch {}
+		}
+		const entry = memory.get(key);
+		if (entry?.value === token) memory.delete(key);
 	}
 }

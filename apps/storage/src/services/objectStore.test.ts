@@ -37,7 +37,7 @@ describe('ObjectStore', () => {
 		await store.put('guild-assets', 'g1/a.png', new Uint8Array([1]), 'image/png');
 		await store.put('guild-assets', 'g1/b.png', new Uint8Array([2]), 'image/png');
 		await store.put('guild-assets', 'g2/c.png', new Uint8Array([3]), 'image/png');
-		const listed = await store.list('guild-assets', 'g1/');
+		const listed = (await store.list('guild-assets', 'g1/', 100)).items;
 		expect(listed.map((o) => o.key).sort()).toEqual(['g1/a.png', 'g1/b.png']);
 		expect(listed.every((o) => o.contentType === 'image/png')).toBe(true);
 		expect(listed.every((o) => typeof o.lastModified === 'string' && o.lastModified.length > 0)).toBe(true);

@@ -1,3 +1,5 @@
+import { advisoryXactLock } from "@sirubot/utils/advisoryLock";
+
 import { db } from "@/lib/db";
 import {
 	FAVORITES_PLAYLIST_DESCRIPTION,
@@ -5,12 +7,13 @@ import {
 } from "@/lib/playlist-constants";
 
 export async function ensureUserAndFavorites(userId: string) {
-	const existing = await db.playlist.findFirst({
-		where: { userId, name: FAVORITES_PLAYLIST_NAME },
-	});
-	if (existing) return existing;
-
 	return db.$transaction(async (tx) => {
+		await advisoryXactLock(tx, `favorites:${userId}`);
+		const existing = await tx.playlist.findFirst({
+			where: { userId, name: FAVORITES_PLAYLIST_NAME },
+		});
+		if (existing) return existing;
+
 		await tx.user.upsert({
 			where: { id: userId },
 			create: { id: userId },

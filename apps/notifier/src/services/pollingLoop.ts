@@ -136,21 +136,26 @@ export abstract class SubscriptionPoller {
 	private async pollTick(): Promise<void> {
 		const now = this.now();
 		if (now < this.breakerOpenUntil) return;
-		if (!(await this.options.redis.acquireLock(this.config.lockKey, this.config.lockTtlSeconds))) return;
-		const db = this.options.getDb();
-		if (!db) return;
+		const lockToken = await this.options.redis.acquireLock(this.config.lockKey, this.config.lockTtlSeconds);
+		if (!lockToken) return;
+		try {
+			const db = this.options.getDb();
+			if (!db) return;
 
-		const outcome = await this.pollOnce(db, now);
-		if (outcome === 'skipped') return;
-		if (outcome === 'failed') {
-			this.consecutiveFailures++;
-			if (this.consecutiveFailures >= BREAKER_THRESHOLD) {
-				this.breakerOpenUntil = this.now() + BREAKER_COOLDOWN_MS;
+			const outcome = await this.pollOnce(db, now);
+			if (outcome === 'skipped') return;
+			if (outcome === 'failed') {
+				this.consecutiveFailures++;
+				if (this.consecutiveFailures >= BREAKER_THRESHOLD) {
+					this.breakerOpenUntil = this.now() + BREAKER_COOLDOWN_MS;
+					this.consecutiveFailures = 0;
+					this.config.logger.error(this.config.breakerOpenMessage);
+				}
+			} else {
 				this.consecutiveFailures = 0;
-				this.config.logger.error(this.config.breakerOpenMessage);
 			}
-		} else {
-			this.consecutiveFailures = 0;
+		} finally {
+			await this.options.redis.releaseLock(this.config.lockKey, lockToken);
 		}
 	}
 

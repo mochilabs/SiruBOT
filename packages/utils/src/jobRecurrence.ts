@@ -1,5 +1,4 @@
-const KST_OFFSET_MS = 9 * 60 * 60_000;
-const DAY_MS = 24 * 60 * 60_000;
+import { DAY_MS, kstParts, kstToUtc } from './kst.js';
 
 export type Recurrence =
 	{ type: 'daily'; time: string } | { type: 'weekly'; weekday: number; time: string } | { type: 'monthly'; day: number; time: string };
@@ -11,7 +10,7 @@ export function parseTimeOfDay(time: string): { hour: number; minute: number } {
 }
 
 function kstToDate(year: number, month: number, day: number, hour: number, minute: number): Date {
-	return new Date(Date.UTC(year, month, day, hour, minute) - KST_OFFSET_MS);
+	return kstToUtc(year, month, day, hour, minute);
 }
 
 function daysInMonth(year: number, month: number): number {
@@ -20,10 +19,8 @@ function daysInMonth(year: number, month: number): number {
 
 export function nextRunAt(rule: Recurrence, after: Date): Date {
 	const { hour, minute } = parseTimeOfDay(rule.time);
-	const kst = new Date(after.getTime() + KST_OFFSET_MS);
-	const year = kst.getUTCFullYear();
-	const month = kst.getUTCMonth();
-	const day = kst.getUTCDate();
+	const kst = kstParts(after);
+	const { year, month, day } = kst;
 
 	switch (rule.type) {
 		case 'daily': {
@@ -35,7 +32,7 @@ export function nextRunAt(rule: Recurrence, after: Date): Date {
 				throw new RangeError(`요일은 0(일)~6(토)이어야 해요: ${rule.weekday}`);
 			}
 			const today = kstToDate(year, month, day, hour, minute);
-			let ahead = (rule.weekday - kst.getUTCDay() + 7) % 7;
+			let ahead = (rule.weekday - kst.weekday + 7) % 7;
 			if (ahead === 0 && today.getTime() <= after.getTime()) ahead = 7;
 			return new Date(today.getTime() + ahead * DAY_MS);
 		}

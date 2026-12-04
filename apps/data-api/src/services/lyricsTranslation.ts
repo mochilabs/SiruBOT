@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { PrismaClient } from '@sirubot/prisma';
 import { parseLrc } from '@sirubot/utils/lrc';
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 import { z } from 'zod';
 import type { LyricsResult } from '../providers/types.ts';
 import { getLogger } from '../utils/logger.ts';
@@ -127,7 +128,7 @@ function chunkLines(lines: string[]): string[][] {
 
 export class LyricsTranslator {
 	private readonly inflight = new Map<string, Promise<void>>();
-	private readonly failedAt = new Map<string, number>();
+	private readonly failedAt = new BoundedMap<string, number>(5_000);
 
 	public constructor(
 		private readonly getDb: () => PrismaClient | null,

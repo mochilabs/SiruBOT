@@ -53,17 +53,30 @@ export class ShardWebSocket {
 
 				// close without error, or silence, before open would leave this promise pending forever.
 				let opened = false;
-				const connectTimeout = setTimeout(() => {
-					if (opened) return;
-					reject(new Error(`WebSocket connect timeout (${CONNECT_TIMEOUT_MS / 1000}s)`));
-					socket.terminate();
+				let settled = false;
+				let connectTimeout: ReturnType<typeof setTimeout> | null = null;
+				const settle = (action: () => void) => {
+					if (settled) return;
+					settled = true;
+					if (connectTimeout) clearTimeout(connectTimeout);
+					action();
+				};
+
+				connectTimeout = setTimeout(() => {
+					settle(() => {
+						socket.removeAllListeners();
+						socket.on('error', () => {});
+						reject(new Error(`WebSocket connect timeout (${CONNECT_TIMEOUT_MS / 1000}s)`));
+						socket.terminate();
+					});
 				}, CONNECT_TIMEOUT_MS);
 
 				socket.on('open', () => {
 					opened = true;
-					clearTimeout(connectTimeout);
-					this.logger.info(`Connected to shard manager: ${this.serverURL}`);
-					resolve();
+					settle(() => {
+						this.logger.info(`Connected to shard manager: ${this.serverURL}`);
+						resolve();
+					});
 				});
 
 				socket.on('message', (data) => {
@@ -77,10 +90,9 @@ export class ShardWebSocket {
 				});
 
 				socket.on('close', (code, reason) => {
-					clearTimeout(connectTimeout);
 					const reasonStr = reason.toString();
 					this.logger.warn(`WebSocket closed: ${code} ${reasonStr}`);
-					if (!opened) reject(new Error(`WebSocket closed before open: ${code} ${reasonStr}`));
+					if (!opened) settle(() => reject(new Error(`WebSocket closed before open: ${code} ${reasonStr}`)));
 					if (opened && this.onCloseCallback) {
 						this.onCloseCallback(code, reasonStr);
 					}
@@ -88,8 +100,7 @@ export class ShardWebSocket {
 
 				socket.on('error', (error) => {
 					this.logger.error('WebSocket error:', error);
-					clearTimeout(connectTimeout);
-					reject(error);
+					settle(() => reject(error));
 				});
 			} catch (error) {
 				reject(error);

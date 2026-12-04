@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 const db = {
 	$transaction: mocks.$transaction,
 	track: { upsert: mocks.trackUpsert },
-	guild: { upsert: mocks.guildUpsert },
+	guild: { upsert: mocks.guildUpsert, findUnique: async () => null },
 	user: { upsert: mocks.userUpsert },
 	guildTrackHistory: { create: mocks.historyCreate }
 } as never;
@@ -36,7 +36,7 @@ const txShape = {
 		update: mocks.recordingUpdate
 	},
 	recordingDailyPlay: { upsert: mocks.dailyUpsert },
-	guild: { upsert: mocks.guildUpsert },
+	guild: { upsert: mocks.guildUpsert, findUnique: async () => null },
 	user: { upsert: mocks.userUpsert },
 	guildTrackHistory: { create: mocks.historyCreate }
 };

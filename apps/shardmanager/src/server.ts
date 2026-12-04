@@ -50,20 +50,11 @@ export class ShardManagerServer {
 	}
 
 	public async start() {
-		try {
-			const host = this.env.HOSTNAME || 'localhost';
-			await this.fastify.listen({ port: this.port, host });
-			this.logger.info(`Shard Manager started`);
-			this.logger.info(`- Local:     http://localhost:${this.port}`);
-			if (host !== 'localhost') {
-				this.logger.info(`- Network:   http://${host}:${this.port}`);
-			}
-			this.logger.info(`- WebSocket: ws://${host}:${this.port}/ws`);
-			this.logger.info(`- Shards: ${this.shardCount}, per process: ${this.shardsPerProcess}`);
-		} catch (error) {
-			this.logger.error(error);
-			process.exit(1);
-		}
+		await this.fastify.listen({ port: this.port, host: '0.0.0.0' });
+		this.logger.info(`Shard Manager started on 0.0.0.0:${this.port}`);
+		this.logger.info(`- Local:     http://localhost:${this.port}`);
+		this.logger.info(`- WebSocket: ws://localhost:${this.port}/ws`);
+		this.logger.info(`- Shards: ${this.shardCount}, per process: ${this.shardsPerProcess}`);
 	}
 
 	public async stop() {

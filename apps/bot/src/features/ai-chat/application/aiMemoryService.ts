@@ -8,6 +8,7 @@ import {
 	type MemoryCategory,
 	type MemorySections
 } from '@sirubot/utils';
+import { kstDayKey } from '@sirubot/utils/kst';
 
 export type MemoryTurn = {
 	q: string;
@@ -31,10 +32,7 @@ function clip(text: string, max: number): string {
 }
 
 function dateLabel(at: number): string {
-	const d = new Date(at);
-	const month = String(d.getMonth() + 1).padStart(2, '0');
-	const day = String(d.getDate()).padStart(2, '0');
-	return `${d.getFullYear()}-${month}-${day}`;
+	return kstDayKey(new Date(at));
 }
 
 /** 총 항목 수 상한 — 넘치면 오래된 것부터 Facts → Preferences → Commitments 순으로 잘라요 (봇 정책; data-api는 섹션별 상한) */

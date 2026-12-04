@@ -108,7 +108,7 @@ describe('ws IDENTIFY route', () => {
 		const client = await TestClient.connect(port);
 		client.send(WsOp.IDENTIFY, { token: 'wrong-token', hostname: 'host-a' });
 		const ack = await client.waitFor((message) => message.op === WsOp.IDENTIFY_ACK);
-		expect(ack.payload).toMatchObject({ shardIds: [], shardCount: 0 });
+		expect(ack.payload).toMatchObject({ shardIds: [], shardCount: 0, reason: 'invalid_token' });
 		expect((await client.waitForClose()).code).toBe(4008);
 	});
 
@@ -133,7 +133,7 @@ describe('ws IDENTIFY route', () => {
 		const second = await TestClient.connect(port);
 		second.send(WsOp.IDENTIFY, { token: AUTH_KEY, hostname: 'host-b', shardIds: [0] });
 		const ack = await second.waitFor((message) => message.op === WsOp.IDENTIFY_ACK);
-		expect(ack.payload).toMatchObject({ shardIds: [], shardCount: 0 });
+		expect(ack.payload).toMatchObject({ shardIds: [], shardCount: 0, reason: 'invalid_shards' });
 		expect((await second.waitForClose()).code).toBe(4002);
 	});
 
@@ -154,7 +154,7 @@ describe('ws IDENTIFY route', () => {
 		const second = await TestClient.connect(port);
 		second.send(WsOp.IDENTIFY, { token: AUTH_KEY });
 		const ack = await second.waitFor((message) => message.op === WsOp.IDENTIFY_ACK);
-		expect(ack.payload).toEqual({ shardIds: [], shardCount: 0 });
+		expect(ack.payload).toEqual({ shardIds: [], shardCount: 0, reason: 'no_shards' });
 		expect(await second.waitForClose()).toMatchObject({ code: 4000, reason: 'No shards available' });
 	});
 

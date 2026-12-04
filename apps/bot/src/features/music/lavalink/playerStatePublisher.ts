@@ -73,16 +73,20 @@ export function buildPlayerStatePayload(deps: LavalinkDeps, player: CustomPlayer
 	};
 }
 
-function statusFingerprint(state: PlayerStatePayload): string {
+function cheapFingerprint(player: CustomPlayer): string {
+	const current = nowPlayingTrack(player);
+	const first = player.queue.tracks[0] as Track | undefined;
+	const last = player.queue.tracks[player.queue.tracks.length - 1] as Track | undefined;
 	return [
-		state.trackTitle ?? '',
-		state.playing ? '1' : '0',
-		state.paused ? '1' : '0',
-		state.repeatMode,
-		state.volume,
-		state.trackUri ?? '',
-		state.queueLength,
-		state.queue.map((t) => t.title).join('|')
+		current?.encoded ?? '',
+		current?.info.uri ?? '',
+		player.playing ? '1' : '0',
+		player.paused ? '1' : '0',
+		player.repeatMode,
+		player.volume,
+		player.queue.tracks.length,
+		first?.encoded ?? '',
+		last?.encoded ?? ''
 	].join('§');
 }
 
@@ -94,18 +98,19 @@ export function publishPlayerState(deps: LavalinkDeps, player: CustomPlayer, opt
 		return;
 	}
 
-	const payload = buildPlayerStatePayload(deps, player);
-	const fingerprint = statusFingerprint(payload);
 	const tracker = getPublishTracker(deps);
 	const previous = tracker.get(player.guildId);
 	const now = Date.now();
-
-	const expectedPositionMs = previous ? previous.positionMs + (previous.advancing ? now - previous.at : 0) : payload.positionMs;
-	const positionJumped = previous !== undefined && Math.abs(payload.positionMs - expectedPositionMs) >= POSITION_JUMP_THRESHOLD_MS;
+	const current = nowPlayingTrack(player);
+	const positionMs = clampedPositionMs(player, current?.info.duration ?? 0, current?.info.isStream ?? false);
+	const expectedPositionMs = previous ? previous.positionMs + (previous.advancing ? now - previous.at : 0) : positionMs;
+	const positionJumped = previous !== undefined && Math.abs(positionMs - expectedPositionMs) >= POSITION_JUMP_THRESHOLD_MS;
+	const fingerprint = cheapFingerprint(player);
 
 	if (!options.immediate && !positionJumped && previous && previous.fingerprint === fingerprint && now - previous.at < IMMEDIATE_INTERVAL_MS)
 		return;
 
+	const payload = buildPlayerStatePayload(deps, player);
 	tracker.set(player.guildId, {
 		at: now,
 		fingerprint,

@@ -16,7 +16,8 @@ function makeScheduler(options: { findMany: ReturnType<typeof vi.fn>; createSubs
 	if (options.seed) store.set(STATE_KEY, options.seed);
 	const redis = {
 		store,
-		acquireLock: vi.fn(async () => true),
+		acquireLock: vi.fn(async () => 'token'),
+		releaseLock: vi.fn(async () => undefined),
 		get: vi.fn(async (key: string) => store.get(key) ?? null),
 		set: vi.fn(async (key: string, value: string) => {
 			store.set(key, value);

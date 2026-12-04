@@ -6,7 +6,7 @@ export interface GuildSettingsStoreDeps {
 }
 
 export class GuildSettingsStore {
-	private cache = new MemoryCache<string, Guild>({ ttl: 60_000, maxSize: 500 });
+	private cache = new MemoryCache<string, Guild>({ ttl: 60_000, maxSize: 2_000 });
 	private readonly pendingReads = new Map<string, Promise<Guild>>();
 	private readonly invalidationGeneration = new Map<string, number>();
 
@@ -30,11 +30,14 @@ export class GuildSettingsStore {
 
 	private async loadGuild(guildId: string): Promise<Guild> {
 		const myGeneration = this.invalidationGeneration.get(guildId) ?? 0;
-		const guild = await this.deps.db.guild.upsert({
-			where: { id: guildId },
-			create: { id: guildId },
-			update: {}
-		});
+		const existing = await this.deps.db.guild.findUnique({ where: { id: guildId } });
+		const guild =
+			existing ??
+			(await this.deps.db.guild.upsert({
+				where: { id: guildId },
+				create: { id: guildId },
+				update: {}
+			}));
 
 		// 조회 중 setter가 갱신한 설정을 오래된 조회 결과로 덮어쓰지 않는다.
 		const updated = this.cache.get(guildId);
@@ -65,8 +68,10 @@ export class GuildSettingsStore {
 		return this.upsertData(guildId, data);
 	}
 
-	public updateRow(guildId: string, data: Prisma.GuildUpdateInput): Promise<Guild> {
-		return this.deps.db.guild.update({ where: { id: guildId }, data });
+	public async updateRow(guildId: string, data: Prisma.GuildUpdateInput): Promise<Guild> {
+		const guild = await this.deps.db.guild.update({ where: { id: guildId }, data });
+		this.updateCache(guild);
+		return guild;
 	}
 
 	public async upsertData(guildId: string, data: Prisma.GuildUpdateInput): Promise<Guild> {

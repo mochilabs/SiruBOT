@@ -83,9 +83,13 @@ export class NodeHandler extends BaseLavalinkHandler {
 			if (!player) return;
 
 			if (mixerMsg.type === 'MixerNeedNextTrackEvent') {
-				void handleMixerNeedNext(this.deps, player, payload as unknown as MixerNeedNextEventPayload);
+				void handleMixerNeedNext(this.deps, player, payload as unknown as MixerNeedNextEventPayload).catch((error) =>
+					this.logger.error(`[mixer] need-next failed (guild ${gid}): ${error}`)
+				);
 			} else if (mixerMsg.type === 'MixerAdvancedEvent') {
-				void handleMixerAdvanced(this.deps, player, payload as unknown as MixerAdvancedEventPayload);
+				void handleMixerAdvanced(this.deps, player, payload as unknown as MixerAdvancedEventPayload).catch((error) =>
+					this.logger.error(`[mixer] advanced failed (guild ${gid}): ${error}`)
+				);
 			} else if (mixerMsg.type === 'MixerOverriddenEvent') {
 				handleMixerOverridden(this.deps, player, payload as unknown as MixerOverriddenEventPayload);
 			}

@@ -3,9 +3,10 @@ import { ILogObj, Logger } from 'tslog';
 
 export async function syncPendingWrites(
 	redis: RedisClientType,
-	pendingWrites: Map<string, string | null>,
+	pendingWrites: Map<string, unknown | null>,
 	ttlSeconds: number,
-	logger: Logger<ILogObj>
+	logger: Logger<ILogObj>,
+	serialize: (value: unknown) => string
 ): Promise<{ synced: number; failed: number }> {
 	if (pendingWrites.size === 0) {
 		logger.debug('No pending writes to sync');
@@ -22,7 +23,7 @@ export async function syncPendingWrites(
 			if (value === null) {
 				await redis.del(key);
 			} else {
-				await redis.set(key, value, { EX: ttlSeconds });
+				await redis.set(key, serialize(value), { EX: ttlSeconds });
 			}
 			// Keep newer pending writes that arrived while this sync was in flight.
 			if (pendingWrites.get(key) === value) pendingWrites.delete(key);

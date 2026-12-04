@@ -25,10 +25,19 @@ function trackKeys(track: Track | UnresolvedTrack): string[] {
 
 /** Session history is independent of the queue's bounded back-navigation history. */
 export class RelatedTrackHistory {
+	private static readonly MAX_KEYS = 600;
 	private readonly played = new Set<string>();
 
 	public remember(track: Track | UnresolvedTrack): void {
-		for (const key of trackKeys(track)) this.played.add(key);
+		for (const key of trackKeys(track)) {
+			this.played.delete(key);
+			this.played.add(key);
+		}
+		while (this.played.size > RelatedTrackHistory.MAX_KEYS) {
+			const oldest = this.played.values().next().value;
+			if (oldest === undefined) break;
+			this.played.delete(oldest);
+		}
 	}
 
 	public has(track: Track | UnresolvedTrack): boolean {
@@ -37,8 +46,9 @@ export class RelatedTrackHistory {
 
 	public restore(value: unknown): void {
 		const result = savedHistorySchema.safeParse(value);
-		if (result.success) {
-			for (const key of result.data) this.played.add(key);
+		if (!result.success) return;
+		for (const key of result.data.slice(-RelatedTrackHistory.MAX_KEYS)) {
+			this.played.add(key);
 		}
 	}
 

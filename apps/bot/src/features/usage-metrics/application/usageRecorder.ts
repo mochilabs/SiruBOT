@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@sirubot/prisma';
-import { kstDay } from '@sirubot/utils/trackIdentity';
+import { kstDay } from '@sirubot/utils/kst';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import type { Stoppable } from '../../../lib/lifecycle.ts';
 
@@ -23,6 +23,19 @@ interface Bucket {
 	day: Date;
 	feature: string;
 	count: number;
+}
+
+class UsageWriteError extends Error {
+	public constructor(
+		public readonly failedBuckets: Bucket[],
+		public readonly failedGuilds: string[],
+		cause: unknown
+	) {
+		super(
+			`usage write failed (${failedBuckets.length} rows, ${failedGuilds.length} guilds): ${cause instanceof Error ? cause.message : String(cause)}`
+		);
+		this.name = 'UsageWriteError';
+	}
 }
 
 export class UsageRecorder implements Stoppable {
@@ -66,7 +79,10 @@ export class UsageRecorder implements Stoppable {
 		this.buffer = new Map();
 		this.pendingFirstUseGuilds = new Set();
 		const write: Promise<void> = this.write(buckets, newGuilds)
-			.catch((error) => this.deps.logger.warn(`[usage] flush failed (${buckets.length} rows): ${error}`))
+			.catch((error) => {
+				if (error instanceof UsageWriteError) this.requeue(error.failedBuckets, error.failedGuilds);
+				this.deps.logger.warn(`[usage] flush failed (${buckets.length} rows): ${error}`);
+			})
 			.finally(() => this.inFlight.delete(write));
 		this.inFlight.add(write);
 		return write;
@@ -84,14 +100,40 @@ export class UsageRecorder implements Stoppable {
 		return this.deps.now?.() ?? new Date();
 	}
 
+	private requeue(buckets: Bucket[], guilds: string[]): void {
+		for (const bucket of buckets) {
+			const key = `${bucket.day.toISOString().slice(0, 10)}|${bucket.feature}`;
+			const existing = this.buffer.get(key);
+			if (existing) existing.count += bucket.count;
+			else this.buffer.set(key, { ...bucket });
+		}
+		for (const guildId of guilds) this.pendingFirstUseGuilds.add(guildId);
+	}
+
 	private async write(buckets: Bucket[], newGuilds: string[]): Promise<void> {
+		const failedBuckets: Bucket[] = [];
+		let cause: unknown;
 		for (let i = 0; i < buckets.length; i += UPSERT_CHUNK) {
-			await Promise.all(buckets.slice(i, i + UPSERT_CHUNK).map((bucket) => this.upsert(bucket)));
+			const chunk = buckets.slice(i, i + UPSERT_CHUNK);
+			const results = await Promise.allSettled(chunk.map((bucket) => this.upsert(bucket)));
+			results.forEach((result, index) => {
+				if (result.status === 'rejected') {
+					failedBuckets.push(chunk[index]!);
+					cause ??= result.reason;
+				}
+			});
 		}
+		let failedGuilds: string[] = [];
 		if (newGuilds.length > 0) {
-			await this.deps.firstUse.markFirstUse(newGuilds, this.now());
-			for (const id of newGuilds) this.firstUseMarked.add(id);
+			try {
+				await this.deps.firstUse.markFirstUse(newGuilds, this.now());
+				for (const id of newGuilds) this.firstUseMarked.add(id);
+			} catch (error) {
+				failedGuilds = newGuilds;
+				cause ??= error;
+			}
 		}
+		if (failedBuckets.length > 0 || failedGuilds.length > 0) throw new UsageWriteError(failedBuckets, failedGuilds, cause);
 	}
 
 	private async upsert(bucket: Bucket): Promise<void> {

@@ -1,8 +1,9 @@
 import { container } from '@sapphire/framework';
 import type { ApplicationCommand } from 'discord.js';
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 
 const INDEX_TTL_MS = 10 * 60_000;
-const indexCache = new Map<string, { at: number; commands: Map<string, ApplicationCommand> }>();
+const indexCache = new BoundedMap<string, { at: number; commands: Map<string, ApplicationCommand> }>(500);
 
 export async function fetchCommandIndex(guildId?: string | null): Promise<Map<string, ApplicationCommand>> {
 	const key = guildId ?? '';

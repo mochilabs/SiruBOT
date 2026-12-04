@@ -262,7 +262,7 @@ describe('greetingCard — 텍스트 효과', () => {
 
 	it('그림자: 지정하면 교체, null이면 제거해요', () => {
 		const shadow = { color: '#ff0000', opacity: 0.5, blur: 4, offsetX: 3, offsetY: -2 };
-		expect(inner(text({ shadow })).textShadow).toBe('3px -2px 4px rgba(255, 0, 0, 0.5)');
+		expect(inner(text({ shadow })).textShadow).toBe('3px -2px 4px rgba(255,0,0,0.5)');
 		expect(inner(text({ shadow: null }))).not.toHaveProperty('textShadow');
 	});
 
@@ -333,9 +333,9 @@ describe('greetingCard — 아바타 옵션', () => {
 	it('그림자와 글로우는 box-shadow 한 줄로 합쳐져요', () => {
 		const shadow = { color: '#000000', opacity: 0.6, blur: 20, offsetX: 4, offsetY: 8 };
 		const glow = { color: '#ff0000', opacity: 0.9, blur: 30, spread: 6 };
-		expect(style(ring(avatar({ shadow }))).boxShadow).toBe('4px 8px 20px rgba(0, 0, 0, 0.6)');
-		expect(style(ring(avatar({ glow }))).boxShadow).toBe('0 0 30px 6px rgba(255, 0, 0, 0.9)');
-		expect(style(ring(avatar({ shadow, glow }))).boxShadow).toBe('4px 8px 20px rgba(0, 0, 0, 0.6), 0 0 30px 6px rgba(255, 0, 0, 0.9)');
+		expect(style(ring(avatar({ shadow }))).boxShadow).toBe('4px 8px 20px rgba(0,0,0,0.6)');
+		expect(style(ring(avatar({ glow }))).boxShadow).toBe('0 0 30px 6px rgba(255,0,0,0.9)');
+		expect(style(ring(avatar({ shadow, glow }))).boxShadow).toBe('4px 8px 20px rgba(0,0,0,0.6), 0 0 30px 6px rgba(255,0,0,0.9)');
 		expect(style(ring(avatar({ shadow: null, glow: null })))).not.toHaveProperty('boxShadow');
 	});
 });

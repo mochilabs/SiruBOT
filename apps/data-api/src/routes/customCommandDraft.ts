@@ -7,7 +7,8 @@ import {
 	CUSTOM_COMMAND_SPEC_VERSION,
 	customCommandPayloadSchema,
 	normalizeCustomCommandName,
-	type CustomCommandPayload
+	type CustomCommandPayload,
+	stripCodeFences as stripCodeFencesUtil
 } from '@sirubot/utils';
 
 export const customCommandDraftRequestSchema = z.object({
@@ -63,10 +64,7 @@ const DRAFT_SYSTEM_PROMPT = [
 ].join('\n');
 
 export function stripCodeFences(text: string): string {
-	const lines = text.split('\n');
-	while (lines.length > 0 && /^```/.test(lines[0]!.trim())) lines.shift();
-	while (lines.length > 0 && /^```/.test(lines[lines.length - 1]!.trim())) lines.pop();
-	return lines.join('\n').trim();
+	return stripCodeFencesUtil(text);
 }
 
 export interface DraftProvider {

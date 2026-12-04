@@ -4,6 +4,7 @@ import { getConfig } from '../../../../lib/config.ts';
 import type { Stoppable } from '../../../../lib/lifecycle.ts';
 import { ChatInputCommandInteraction, MessageFlags, type Message } from 'discord.js';
 import { emoji, enqueueOperation } from '@sirubot/utils';
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 
 import { CustomPlayer } from './customPlayer.ts';
 import { nowPlayingTrack } from './nowPlaying.ts';
@@ -36,7 +37,7 @@ export class PlayerNotifier implements Stoppable {
 	private readonly controllerVersions = new WeakMap<CustomPlayer, number>();
 	private readonly destroyedPlayers = new WeakSet<CustomPlayer>();
 	/** Only the newest send per guild runs; older queued sends are skipped. Slash replies are tracked apart so an automatic send never swallows one. */
-	private readonly latestSendTickets = new Map<string, { any: number; interaction: number }>();
+	private readonly latestSendTickets = new BoundedMap<string, { any: number; interaction: number }>(5_000);
 	private readonly queuedSends = new Map<string, number>();
 	private sendTicketSequence = 0;
 
