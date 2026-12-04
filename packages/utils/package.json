@@ -22,6 +22,11 @@
             "import": "./dist/time.js",
             "require": "./dist/time.cjs"
         },
+        "./kst": {
+            "types": "./dist/kst.d.ts",
+            "import": "./dist/kst.js",
+            "require": "./dist/kst.cjs"
+        },
         "./sentry": {
             "types": "./dist/sentry.d.ts",
             "import": "./dist/sentry.js",

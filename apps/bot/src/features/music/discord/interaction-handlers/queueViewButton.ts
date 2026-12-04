@@ -101,6 +101,7 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 		this.mutating.add(key);
 		try {
 			await interaction.deferUpdate();
+			if (view.token === null) return;
 			let currentIndex: number;
 			try {
 				currentIndex = resolveQueueSelection(player, view.token);

@@ -1,3 +1,4 @@
+import { msUntilKst } from '@sirubot/utils/kst';
 import type { Env } from '../config/env.ts';
 import { sharedCache } from '../utils/cache.ts';
 import { getLogger } from '../utils/logger.ts';
@@ -62,15 +63,9 @@ export async function refreshOnce(provider: TranslationProvider | null): Promise
 	}
 }
 
-// KST-adjusted UTC target (unlike memoryTidy's server-local schedule).
 function msUntilNextRefresh(refreshAt: string): number {
-	const KST_OFFSET_MS = 9 * 3600_000;
 	const { hour, minute } = parseClock(refreshAt, { hour: 6, minute: 50 });
-	const now = Date.now();
-	const seoul = new Date(now + KST_OFFSET_MS);
-	const jitter = Math.floor(Math.random() * JITTER_MAX_MS);
-	const target = Date.UTC(seoul.getUTCFullYear(), seoul.getUTCMonth(), seoul.getUTCDate(), hour, minute) - KST_OFFSET_MS + jitter;
-	return Math.max(60_000, (target > now ? target : target + 24 * 3600_000) - now);
+	return Math.max(60_000, msUntilKst(new Date(), hour, minute, JITTER_MAX_MS));
 }
 
 export function startOhaasaScheduler(env: Env, provider: TranslationProvider | null): () => void {

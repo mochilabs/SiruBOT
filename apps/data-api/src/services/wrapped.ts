@@ -1,7 +1,6 @@
 import { Prisma, type PrismaClient } from '@sirubot/prisma';
+import { DAY_MS, KST_OFFSET_MS, kstParts, kstToUtc } from '@sirubot/utils/kst';
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_EVENTS = 100_000;
 const TRACK_ID_CHUNK = 1000;
 
@@ -52,7 +51,7 @@ function kstDayIndex(date: Date): number {
 }
 
 function kstHour(date: Date): number {
-	return new Date(date.getTime() + KST_OFFSET_MS).getUTCHours();
+	return kstParts(date).hour;
 }
 
 function longestStreakOf(days: Set<number>): number {
@@ -178,8 +177,8 @@ export type WrappedPeriod = 'month' | 'year' | 'all';
 export function resolveWrappedRange(period: WrappedPeriod, now = new Date()): { from: Date; to: Date; label: string } {
 	if (period === 'month') return { from: new Date(now.getTime() - 30 * DAY_MS), to: now, label: '최근 30일' };
 	if (period === 'year') {
-		const kstYear = new Date(now.getTime() + KST_OFFSET_MS).getUTCFullYear();
-		return { from: new Date(Date.UTC(kstYear, 0, 1) - KST_OFFSET_MS), to: now, label: `${kstYear}년` };
+		const kstYear = kstParts(now).year;
+		return { from: kstToUtc(kstYear, 0, 1), to: now, label: `${kstYear}년` };
 	}
 	return { from: new Date(0), to: now, label: '전체 기간' };
 }

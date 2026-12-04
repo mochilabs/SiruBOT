@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@sirubot/prisma';
-import { kstDay } from '@sirubot/utils/trackIdentity';
+import { kstDay } from '@sirubot/utils/kst';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import type { Stoppable } from '../../../lib/lifecycle.ts';
 

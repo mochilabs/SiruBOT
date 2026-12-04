@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { formatKstDateTime, kstParts, parseKstDateTime } from './kst.js';
 import { nextRunAt, type Recurrence } from './jobRecurrence.js';
 
 export { nextRunAt, type Recurrence } from './jobRecurrence.js';
+export { formatKstDateTime, parseKstDateTime } from './kst.js';
 
 export const SCHEDULED_MESSAGE_KIND = 'scheduled-message';
 
@@ -16,7 +18,6 @@ export const SCHEDULED_MESSAGE_MISSED_SKIP_MS = 3 * 60 * 60_000;
 const CONFLICT_HORIZON_MS = 62 * 24 * 60 * 60_000;
 const CONFLICT_MAX_OCCURRENCES = 500;
 
-const KST_OFFSET_MS = 9 * 60 * 60_000;
 const snowflake = z.string().regex(/^\d{17,20}$/, '올바른 ID 형식이 아니에요.');
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
@@ -29,22 +30,6 @@ export const scheduledMessageContentSchema = z
 	.max(SCHEDULED_MESSAGE_CONTENT_MAX, `메시지는 ${SCHEDULED_MESSAGE_CONTENT_MAX}자까지 쓸 수 있어요.`)
 	.refine((text) => !EVERYONE_PATTERN.test(text), '@everyone, @here 멘션은 예약 메시지에 쓸 수 없어요.');
 
-export function parseKstDateTime(text: string): Date | null {
-	const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/.exec(text.trim());
-	if (!match) return null;
-	const [year, month, day, hour, minute] = match.slice(1).map(Number) as [number, number, number, number, number];
-	const utc = Date.UTC(year, month - 1, day, hour, minute);
-	const check = new Date(utc);
-	if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day || hour > 23 || minute > 59) return null;
-	return new Date(utc - KST_OFFSET_MS);
-}
-
-export function formatKstDateTime(date: Date): string {
-	const kst = new Date(date.getTime() + KST_OFFSET_MS);
-	const p = (n: number) => String(n).padStart(2, '0');
-	return `${kst.getUTCFullYear()}-${p(kst.getUTCMonth() + 1)}-${p(kst.getUTCDate())} ${p(kst.getUTCHours())}:${p(kst.getUTCMinutes())}`;
-}
-
 export const SCHEDULED_MESSAGE_REPEATS = ['none', 'daily', 'weekly', 'monthly'] as const;
 export type ScheduledMessageRepeat = (typeof SCHEDULED_MESSAGE_REPEATS)[number];
 
@@ -56,18 +41,18 @@ export const SCHEDULED_MESSAGE_REPEAT_LABELS: Record<ScheduledMessageRepeat, str
 };
 
 export function buildRecurrence(repeat: ScheduledMessageRepeat, firstRunAt: Date): Recurrence | undefined {
-	const kst = new Date(firstRunAt.getTime() + KST_OFFSET_MS);
+	const kst = kstParts(firstRunAt);
 	const p = (n: number) => String(n).padStart(2, '0');
-	const time = `${p(kst.getUTCHours())}:${p(kst.getUTCMinutes())}`;
+	const time = `${p(kst.hour)}:${p(kst.minute)}`;
 	switch (repeat) {
 		case 'none':
 			return undefined;
 		case 'daily':
 			return { type: 'daily', time };
 		case 'weekly':
-			return { type: 'weekly', weekday: kst.getUTCDay(), time };
+			return { type: 'weekly', weekday: kst.weekday, time };
 		case 'monthly':
-			return { type: 'monthly', day: kst.getUTCDate(), time };
+			return { type: 'monthly', day: kst.day, time };
 	}
 }
 

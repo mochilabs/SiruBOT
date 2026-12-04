@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from '@sirubot/prisma';
 import { emoji } from '@sirubot/utils';
+import { kstDayKey } from '@sirubot/utils/kst';
 
 const GAME_IDS = ['rps', 'guess', 'attendance'] as const;
 export type GameId = (typeof GAME_IDS)[number];
@@ -18,17 +19,6 @@ interface CheckinState {
 	checkedIn: boolean;
 	streak: number;
 	lastDay: string | null;
-}
-
-function kstDayKey(date: Date = new Date()): string {
-	const parts = new Intl.DateTimeFormat('en-CA', {
-		timeZone: 'Asia/Seoul',
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit'
-	}).formatToParts(date);
-	const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-	return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
 function kstYesterdayKey(): string {

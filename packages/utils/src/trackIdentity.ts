@@ -101,9 +101,4 @@ export function sourcePriority(source: string | null | undefined): number {
 
 export const CHART_GUILD_DAILY_PLAY_CAP = 5;
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-
-export function kstDay(at: Date = new Date()): Date {
-	const shifted = new Date(at.getTime() + KST_OFFSET_MS);
-	return new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()));
-}
+export { kstDay } from './kst.js';
