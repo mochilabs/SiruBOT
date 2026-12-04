@@ -152,11 +152,15 @@ describe('countingChannel 카운팅 규칙 (행동 보존)', () => {
 
 		release();
 		await flushTick();
-		expect(mocks.setCacheHashFields).toHaveBeenCalledWith(countingStateKey(guildId), {
-			current: '1',
-			lastUserId: 'user-1',
-			best: '1'
-		});
+		expect(mocks.setCacheHashFields).toHaveBeenCalledWith(
+			countingStateKey(guildId),
+			{
+				current: '1',
+				lastUserId: 'user-1',
+				best: '1'
+			},
+			30 * 24 * 60 * 60
+		);
 	});
 
 	it('틀린 숫자는 초기화 안내를 보내요', async () => {

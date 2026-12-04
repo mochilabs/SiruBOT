@@ -1,21 +1,11 @@
-import { botProfilePendingKey, botProfileStateEvent } from '@sirubot/utils';
+import { botProfilePendingKey, botProfileStateEvent, type BotProfileStatePayload } from '@sirubot/utils';
 import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { Guild, PermissionFlagsBits } from 'discord.js';
 import type { RedisStore } from '../../music/index.ts';
 import type { RedisPublisher } from '../../../lib/redisPublisher.ts';
 import type { ServiceLogger } from '../../../services/types.ts';
 
-export interface BotProfileState {
-	guildId: string;
-	nickname: string | null;
-	username: string;
-	guildAvatarUrl: string | null;
-	guildBannerUrl: string | null;
-	globalAvatarUrl: string | null;
-	canChangeNickname: boolean;
-	lastApply: { ok: boolean; error: string | null; at: number } | null;
-	updatedAt: number;
-}
+export type BotProfileState = BotProfileStatePayload;
 
 interface PendingPayload {
 	nickname?: string | null;

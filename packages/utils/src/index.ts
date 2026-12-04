@@ -108,6 +108,7 @@ export {
 } from './redisContract.js';
 export { type GifTiming, parseGifDataUriTiming, parseGifTiming } from './gifTiming.js';
 export { getLoggerSettings } from './logger.js';
+export { stripCodeFences } from './llmText.js';
 export { type AppEmojiFallbackKey, emoji, ensureAppEmojisLoaded, setAppEmojiIdMap } from './appEmoji.js';
 export {
 	DEFAULT_GREETINGS,

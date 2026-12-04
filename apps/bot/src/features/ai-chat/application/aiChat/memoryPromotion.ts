@@ -1,4 +1,4 @@
-import { MEMORY_CATEGORIES, type MemoryCategory } from '@sirubot/utils';
+import { MEMORY_CATEGORIES, stripCodeFences, type MemoryCategory } from '@sirubot/utils';
 import { streamChatCompletion } from './completion.ts';
 import type { AiChatDeps } from './deps.ts';
 import type { ChatConfig } from './types.ts';
@@ -52,13 +52,6 @@ function buildCompressPrompt(existingSummary: string | null, turns: { q: string;
 	if (existingSummary) parts.push('[기존 요약]', existingSummary, '');
 	parts.push('[최근 대화]', ...turns.map((t) => `사용자: ${t.q}\n시루: ${t.a}`), '', 'summary와 entries를 담은 JSON 객체를 출력하세요.');
 	return parts.join('\n');
-}
-
-function stripCodeFences(text: string): string {
-	const lines = text.split('\n');
-	while (lines.length > 0 && /^```/.test(lines[0]!.trim())) lines.shift();
-	while (lines.length > 0 && /^```/.test(lines[lines.length - 1]!.trim())) lines.pop();
-	return lines.join('\n').trim();
 }
 
 interface CompressResult {

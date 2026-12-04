@@ -27,6 +27,11 @@
             "import": "./dist/kst.js",
             "require": "./dist/kst.cjs"
         },
+        "./botProfile": {
+            "types": "./dist/botProfile.d.ts",
+            "import": "./dist/botProfile.js",
+            "require": "./dist/botProfile.cjs"
+        },
         "./sentry": {
             "types": "./dist/sentry.d.ts",
             "import": "./dist/sentry.js",

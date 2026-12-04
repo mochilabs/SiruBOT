@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { REPEAT_MODES } from './guildSettingsContract.js';
 import { redisIdSchema } from './redisChannels.js';
 
 export const PLAYER_STATE_QUEUE_MAX = 200;
@@ -26,7 +27,7 @@ export const playerStateSchema = z.object({
 	isStream: z.boolean(),
 	queue: z.array(queuedTrackSummarySchema).max(PLAYER_STATE_QUEUE_MAX),
 	queueLength: z.number(),
-	repeatMode: z.enum(['off', 'track', 'queue']),
+	repeatMode: z.enum(REPEAT_MODES),
 	volume: z.number(),
 	requesterName: z.string().nullable(),
 	requesterAvatarUrl: z.string().nullable().optional(),

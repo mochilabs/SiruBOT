@@ -1,16 +1,11 @@
 import { emoji, enqueueOperation } from '@sirubot/utils';
+import { isRepeatMode, type RepeatModeSetting } from '@sirubot/utils/guildSettingsContract';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from '@sirubot/utils/playerLimits';
 import { AppError } from '../../../lib/appError.ts';
 import type { Actor } from './actor.ts';
 import { MUSIC_ACCESS_MESSAGES, type MusicAccess } from './access.ts';
 
-export type MusicRepeatMode = 'off' | 'track' | 'queue';
-
-const REPEAT_MODES: readonly MusicRepeatMode[] = ['off', 'track', 'queue'];
-
-function isRepeatMode(value: string): value is MusicRepeatMode {
-	return REPEAT_MODES.some((mode) => mode === value);
-}
+export type MusicRepeatMode = RepeatModeSetting;
 
 export interface PlayerPort {
 	readonly paused: boolean;

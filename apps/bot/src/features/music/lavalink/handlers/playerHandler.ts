@@ -1,4 +1,5 @@
 import { DestroyReasonsType, LavalinkManager, PlayerJson, RepeatMode } from 'lavalink-client';
+import { isRepeatMode } from '@sirubot/utils/guildSettingsContract';
 import { BaseLavalinkHandler } from './base.ts';
 import { CustomPlayer } from '../player/customPlayer.ts';
 import { isPlayerDestroying, publishPlayerEnded, publishPlayerState } from '../playerStatePublisher.ts';
@@ -34,10 +35,7 @@ export class PlayerHandler extends BaseLavalinkHandler {
 		const guildConfig = await this.deps.guildService.getGuild(player.guildId);
 		void player.deleteSponsorBlock().catch(() => null);
 
-		const VALID_REPEAT_MODES = ['off', 'track', 'queue'] as const;
-		const repeatMode: RepeatMode = VALID_REPEAT_MODES.includes(guildConfig.repeat as (typeof VALID_REPEAT_MODES)[number])
-			? (guildConfig.repeat as RepeatMode)
-			: 'off';
+		const repeatMode: RepeatMode = isRepeatMode(guildConfig.repeat) ? guildConfig.repeat : 'off';
 
 		await Promise.all([
 			player.setVolume(guildConfig.volume),

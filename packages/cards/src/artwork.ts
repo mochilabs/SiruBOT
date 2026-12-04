@@ -1,3 +1,5 @@
+export { hexToRgba } from '@sirubot/utils/greetingCardDesign';
+
 export interface PreparedArtwork {
 	art: string;
 	backdrop: string;
@@ -180,9 +182,4 @@ export function mixHex(a: string, b: string, t: number): string {
 	const pb = parseInt(b.slice(1), 16);
 	const ch = (shift: number) => Math.round(((pa >> shift) & 255) * (1 - t) + ((pb >> shift) & 255) * t);
 	return rgbToHex(ch(16), ch(8), ch(0));
-}
-
-export function hexToRgba(hex: string, alpha: number): string {
-	const n = parseInt(hex.slice(1), 16);
-	return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
