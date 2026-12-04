@@ -62,6 +62,10 @@ function setup(options: { now: string; settings?: Partial<Settings> | null; birt
 		scheduledJob: {
 			count: async ({ where }: { where: { status: { in: string[] }; id?: { not: string } } }) =>
 				jobs.filter((j) => where.status.in.includes(j.status) && (!where.id || j.id !== where.id.not)).length,
+			findMany: async ({ where }: { where: { guildId: { in: string[] }; status: { in: string[] } } }) =>
+				jobs
+					.filter((j) => where.guildId.in.includes(j.guildId) && where.status.in.includes(j.status))
+					.map((j) => ({ guildId: j.guildId })),
 			create: async ({ data }: { data: Omit<Job, 'id' | 'status'> }) => void jobs.push({ id: `j${++seq}`, status: 'pending', ...data }),
 			deleteMany: async () => ({ count: 0 })
 		},

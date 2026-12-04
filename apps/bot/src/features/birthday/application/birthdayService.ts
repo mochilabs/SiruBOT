@@ -91,9 +91,22 @@ export class BirthdayService {
 			where: { guildId: { in: [...guildIds] } },
 			select: { guildId: true, config: true, sendTime: true }
 		});
+		const enabled = rows.filter((row) => validateGreetingConfig(row.config)?.enabled);
+		if (enabled.length === 0) return 0;
+
+		const existing = await this.deps.db.scheduledJob.findMany({
+			where: {
+				guildId: { in: enabled.map((row) => row.guildId) },
+				kind: BIRTHDAY_DAILY_KIND,
+				status: { in: [...ACTIVE_STATUSES] }
+			},
+			select: { guildId: true }
+		});
+		const scheduled = new Set(existing.map((row) => row.guildId));
+
 		let created = 0;
-		for (const row of rows) {
-			if (!validateGreetingConfig(row.config)?.enabled) continue;
+		for (const row of enabled) {
+			if (scheduled.has(row.guildId)) continue;
 			if (await this.ensureScheduled(row.guildId, row.sendTime)) created++;
 		}
 		return created;

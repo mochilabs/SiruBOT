@@ -114,9 +114,9 @@ export async function registerObjectRoutes(fastify: FastifyInstance, options: Ob
 			if (prefix.includes('..')) return reply.code(400).send({ error: INVALID_OBJECT_PATH_MESSAGE });
 			const maxKeys = parseMaxKeys(request.query['max-keys']);
 
-			const list = await storeCall(reply, () => store.list(request.params.bucket, prefix));
+			const list = await storeCall(reply, () => store.list(request.params.bucket, prefix, maxKeys));
 			if (!list.ok) return list.reply;
-			return reply.send({ contents: list.value.slice(0, maxKeys), isTruncated: list.value.length > maxKeys, prefix });
+			return reply.send({ contents: list.value.items, isTruncated: list.value.truncated, prefix });
 		}
 	);
 

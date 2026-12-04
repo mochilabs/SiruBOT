@@ -1,4 +1,5 @@
 import type { PlaybackEvent, PlaybackEventType } from '@sirubot/utils/dataApiContract';
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 
 export type { PlaybackEvent, PlaybackEventType };
 
@@ -16,7 +17,7 @@ const counts: Record<PlaybackEventType, number> = {
 	node_disconnect: 0,
 	node_error: 0
 };
-const lastByGuild = new Map<string, PlaybackEvent>();
+const lastByGuild = new BoundedMap<string, PlaybackEvent>(5_000);
 
 function isNodeEvent(event: PlaybackEvent): boolean {
 	return event.type === 'node_disconnect' || event.type === 'node_error';

@@ -11,6 +11,7 @@ const WEBHOOK_TIMEOUT_MS = 10_000;
 const MAX_CONSECUTIVE_FAILURES = 5;
 const FAILURE_COUNTER_TTL_SECONDS = 30 * 24 * 60 * 60;
 const RETRY_AFTER_MAX_SECONDS = 60;
+const DELIVERY_CONCURRENCY = 8;
 const EMBED_TITLE_MAX = 256;
 
 const PLATFORM_COLORS: Record<SocialPlatform, number> = {
@@ -78,7 +79,10 @@ export class SocialDispatcher {
 		}
 		if (subscriptions.length === 0) return;
 
-		await Promise.allSettled(subscriptions.map((subscription) => this.deliver(subscription, event)));
+		// Bounded fan-out: each delivery can sleep on a 429, so do not open one socket per subscription.
+		for (let i = 0; i < subscriptions.length; i += DELIVERY_CONCURRENCY) {
+			await Promise.allSettled(subscriptions.slice(i, i + DELIVERY_CONCURRENCY).map((subscription) => this.deliver(subscription, event)));
+		}
 	}
 
 	private buildEmbed(event: SocialEvent, showThumbnail: boolean): SocialEmbed {
@@ -123,7 +127,7 @@ export class SocialDispatcher {
 		if (response?.status === 429) {
 			const raw = Number(response.headers.get('retry-after'));
 			const delaySeconds = Number.isFinite(raw) && raw > 0 ? Math.min(raw, RETRY_AFTER_MAX_SECONDS) : 1;
-			await new Promise((resolve) => setTimeout(resolve, delaySeconds * 1000));
+			await new Promise((resolve) => setTimeout(resolve, delaySeconds * 1000 + Math.random() * 250));
 			response = await this.postWebhook(url, payload);
 		}
 

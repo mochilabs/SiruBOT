@@ -289,7 +289,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			},
 			roomStore: {
 				getFields: (key) => container.redisStore.getCacheHashFields(key),
-				setFields: (key, fields) => container.redisStore.setCacheHashFields(key, fields),
+				// 30 days of inactivity is enough; live rooms refresh the TTL on every write.
+				setFields: (key, fields) => container.redisStore.setCacheHashFields(key, fields, 30 * 24 * 60 * 60),
 				deleteField: (key, field) => container.redisStore.deleteCacheHashField(key, field)
 			},
 			discord: {

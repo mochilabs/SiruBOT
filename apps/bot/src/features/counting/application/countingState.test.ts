@@ -39,11 +39,15 @@ describe('countingState write-behind', () => {
 
 		await flushTick();
 		expect(mocks.setCacheHashFields).toHaveBeenCalledTimes(1);
-		expect(mocks.setCacheHashFields).toHaveBeenCalledWith(countingStateKey('wb-basic'), {
-			current: '2',
-			lastUserId: 'u2',
-			best: '2'
-		});
+		expect(mocks.setCacheHashFields).toHaveBeenCalledWith(
+			countingStateKey('wb-basic'),
+			{
+				current: '2',
+				lastUserId: 'u2',
+				best: '2'
+			},
+			30 * 24 * 60 * 60
+		);
 	});
 
 	it('flush가 실패해도 다음 저장이 그대로 이어져요', async () => {
@@ -55,11 +59,15 @@ describe('countingState write-behind', () => {
 
 		owner.save('wb-flaky', { current: 2, lastUserId: 'u2', best: 2 });
 		await flushTick();
-		expect(mocks.setCacheHashFields).toHaveBeenLastCalledWith(countingStateKey('wb-flaky'), {
-			current: '2',
-			lastUserId: 'u2',
-			best: '2'
-		});
+		expect(mocks.setCacheHashFields).toHaveBeenLastCalledWith(
+			countingStateKey('wb-flaky'),
+			{
+				current: '2',
+				lastUserId: 'u2',
+				best: '2'
+			},
+			30 * 24 * 60 * 60
+		);
 	});
 
 	it('초기화 뒤에 예약된 flush는 삭제된 상태를 되살리지 않아요', async () => {
@@ -91,7 +99,7 @@ describe('CountingStateStore 수명주기', () => {
 
 		await store.stop();
 		expect(mocks.setCacheHashFields).toHaveBeenCalledTimes(1);
-		expect(mocks.setCacheHashFields).toHaveBeenCalledWith(countingStateKey('stop-flush'), { current: '3', lastUserId: 'u3', best: '3' });
+		expect(mocks.setCacheHashFields).toHaveBeenCalledWith(countingStateKey('stop-flush'), { current: '3', lastUserId: 'u3', best: '3' }, 30 * 24 * 60 * 60);
 
 		await flushTick();
 		expect(mocks.setCacheHashFields).toHaveBeenCalledTimes(1);
