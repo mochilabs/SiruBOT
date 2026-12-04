@@ -2,14 +2,27 @@ import { hostname } from 'node:os';
 import { ILogger } from './types/logger.ts';
 import { ShardWebSocket } from './core/ws.ts';
 import { NoShardsAvailableError } from './errors/NoShardsAvailableError.ts';
+import { ShardIdentifyRejectedError } from './errors/ShardIdentifyRejectedError.ts';
 import { WsOp, type HelloPayload, type IdentifyAckPayload, type ShardStatsPayload, type ShardStatusPayload } from './ws-types/index.ts';
 
 const DEFAULT_HEARTBEAT_MS = 30_000;
 const STATS_INTERVAL_MS = 60_000;
 const IDENTIFY_ACK_TIMEOUT_MS = 10_000;
-const IDENTIFY_RETRY_DELAY_MS = 5_000;
+const IDENTIFY_RETRY_BASE_MS = 1_000;
+const IDENTIFY_RETRY_MAX_MS = 30_000;
+const IDENTIFY_MAX_ATTEMPTS = 10;
 const RECONNECT_MAX_DELAY_MS = 30_000;
 const RECONNECT_BASE_DELAY_MS = 1_000;
+
+function errorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+/** Full jitter keeps reconnecting processes from retrying in lockstep. */
+function backoffDelay(attempt: number, baseMs: number, maxMs: number): number {
+	const cap = Math.min(baseMs * 2 ** Math.max(0, attempt - 1), maxMs);
+	return cap / 2 + Math.random() * (cap / 2);
+}
 
 export type ShardClientOptions = {
 	logger: ILogger;
@@ -47,6 +60,7 @@ export class ShardClient {
 	}
 
 	public async identify(): Promise<ShardIdentity> {
+		let attempt = 0;
 		while (!this.isDestroyed) {
 			try {
 				this.ws.removeAllListeners();
@@ -54,14 +68,21 @@ export class ShardClient {
 
 				return await this.sendIdentify({ withShardIds: false });
 			} catch (error) {
-				if (error instanceof NoShardsAvailableError) {
+				if (error instanceof NoShardsAvailableError || error instanceof ShardIdentifyRejectedError) {
 					throw error;
 				}
 
+				attempt++;
+				if (attempt >= IDENTIFY_MAX_ATTEMPTS) {
+					throw new Error(`Failed to identify with shard manager after ${attempt} attempts: ${errorMessage(error)}`, { cause: error });
+				}
+
+				const delay = backoffDelay(attempt, IDENTIFY_RETRY_BASE_MS, IDENTIFY_RETRY_MAX_MS);
 				this.logger.error(
-					`Failed to identify with shard manager: ${error instanceof Error ? error.message : String(error)}. Retrying in ${IDENTIFY_RETRY_DELAY_MS / 1000}s...`
+					`Failed to identify with shard manager: ${errorMessage(error)}. Retrying in ${Math.round(delay / 1000)}s (attempt ${attempt}/${IDENTIFY_MAX_ATTEMPTS})...`
 				);
-				await new Promise((resolve) => setTimeout(resolve, IDENTIFY_RETRY_DELAY_MS));
+				this.stopHeartbeat();
+				await new Promise((resolve) => setTimeout(resolve, delay));
 			}
 		}
 		throw new Error('ShardClient is destroyed');
@@ -75,8 +96,8 @@ export class ShardClient {
 
 		while (this.isReconnecting) {
 			attempt++;
-			const delay = Math.min(RECONNECT_BASE_DELAY_MS * 2 ** (attempt - 1), RECONNECT_MAX_DELAY_MS);
-			this.logger.info(`Reconnecting to shard manager in ${delay}ms (attempt ${attempt})...`);
+			const delay = backoffDelay(attempt, RECONNECT_BASE_DELAY_MS, RECONNECT_MAX_DELAY_MS);
+			this.logger.info(`Reconnecting to shard manager in ${Math.round(delay)}ms (attempt ${attempt})...`);
 			await new Promise((resolve) => setTimeout(resolve, delay));
 
 			try {
@@ -87,12 +108,15 @@ export class ShardClient {
 				this.logger.info('Successfully re-identified with shard manager');
 				return;
 			} catch (error) {
+				if (error instanceof ShardIdentifyRejectedError) {
+					this.isReconnecting = false;
+					this.logger.error(`Shard manager rejected re-identify (${error.reason}); stopping reconnect attempts`);
+					return;
+				}
 				const cause =
 					error instanceof NoShardsAvailableError
 						? 'shard manager rejected the shard claim (still held by another process, or invalid IDs)'
-						: error instanceof Error
-							? error.message
-							: String(error);
+						: errorMessage(error);
 				this.logger.warn(`Reconnect attempt ${attempt} failed: ${cause}`);
 			}
 		}
@@ -100,11 +124,25 @@ export class ShardClient {
 
 	private sendIdentify(options: { withShardIds: boolean }): Promise<ShardIdentity> {
 		return new Promise<ShardIdentity>((resolve, reject) => {
-			const timeout = setTimeout(() => {
-				reject(new Error('IDENTIFY_ACK timeout (10s)'));
+			let settled = false;
+			let timeout: ReturnType<typeof setTimeout> | null = null;
+
+			const settle = (action: () => void) => {
+				if (settled) return;
+				settled = true;
+				if (timeout) clearTimeout(timeout);
+				action();
+			};
+
+			timeout = setTimeout(() => {
+				settle(() => {
+					this.ws.removeAllListeners();
+					reject(new Error('IDENTIFY_ACK timeout (10s)'));
+				});
 			}, IDENTIFY_ACK_TIMEOUT_MS);
 
 			this.ws.on(WsOp.HELLO, (msg) => {
+				if (settled) return;
 				const hello = msg.payload as HelloPayload;
 				this.heartbeatMs = hello.heartbeatInterval > 0 ? hello.heartbeatInterval : DEFAULT_HEARTBEAT_MS;
 				this.logger.info(
@@ -124,18 +162,22 @@ export class ShardClient {
 			});
 
 			this.ws.on(WsOp.IDENTIFY_ACK, (msg) => {
-				clearTimeout(timeout);
+				if (settled) return;
 				const ack = msg.payload as IdentifyAckPayload;
 
 				if (ack.shardIds.length === 0) {
-					reject(new NoShardsAvailableError());
+					settle(() => {
+						if (ack.reason && ack.reason !== 'no_shards') reject(new ShardIdentifyRejectedError(ack.reason));
+						else reject(new NoShardsAvailableError());
+					});
 					return;
 				}
 
-				this.identity = {
+				const identity: ShardIdentity = {
 					shardIds: ack.shardIds,
 					shardCount: ack.shardCount
 				};
+				this.identity = identity;
 
 				this.logger.info(`${options.withShardIds ? 'Re-identified' : 'Identified'}: shards [${ack.shardIds.join(', ')}] / ${ack.shardCount}`);
 
@@ -144,10 +186,10 @@ export class ShardClient {
 				this.ws.onClose((_code, reason) => {
 					this.logger.warn(`Shard manager disconnected (${reason}). Will reconnect...`);
 					this.stopHeartbeat();
-					this.reconnect();
+					void this.reconnect();
 				});
 
-				resolve(this.identity);
+				settle(() => resolve(identity));
 			});
 		});
 	}

@@ -31,7 +31,6 @@ const botEnvSchema = z.object({
 	SHARD_MANAGER_URL: z.string().optional(),
 	AUTH_KEY: z.string().optional(),
 	REDIS_AUTH_KEY: z.string().optional(),
-	SENTRY_DSN: z.string().optional(),
 	LAVALINK_DEFAULT_PASSWORD: z.string().optional(),
 	DATA_API_URL: z.string().optional(),
 	DASHBOARD_URL: z.string().optional(),
@@ -63,6 +62,7 @@ const botEnvSchema = z.object({
 	AUTOPLAY_LOW_SIM: optionalNumber,
 	NOTIFIER_DEBOUNCE_MS: optionalNumber,
 	NOTIFIER_PROGRESS_TICK_MS: optionalNumber,
+	NOTIFIER_OPERATION_TIMEOUT_MS: optionalNumber,
 	CHAT_CONTEXT_TOKEN_BUDGET: optionalNumber
 });
 

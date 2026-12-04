@@ -58,7 +58,9 @@ export class QueueAdvancer {
 			return;
 		}
 
-		void handleMixerTrackEnd(this.deps, player, payload);
+		void handleMixerTrackEnd(this.deps, player, payload).catch((error) =>
+			this.logger.error(`Mixer track end handling failed (guild ${player.guildId}): ${error}`)
+		);
 	}
 
 	public async handleTrackStuck(player: CustomPlayer, track: Track | UnresolvedTrack | null, _payload: TrackStuckEvent) {

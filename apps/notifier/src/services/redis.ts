@@ -103,10 +103,13 @@ export class NotifierRedis {
 			try {
 				const result = await this.client.set(key, '1', { NX: true, EX: ttlSeconds });
 				return result === 'OK';
-			} catch {
-				return true;
-			}
+			} catch {}
 		}
+		// Redis 없이도 단일 인스턴스에서는 폴러가 겹치지 않게 메모리 락으로 폴백해요.
+		const now = Date.now();
+		const entry = memory.get(key);
+		if (entry && entry.expiresAt > now) return false;
+		memory.set(key, { value: '1', expiresAt: now + ttlSeconds * 1000 });
 		return true;
 	}
 }

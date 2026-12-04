@@ -3,6 +3,7 @@ import type { WebSocket } from '@fastify/websocket';
 import {
 	type WsMessage,
 	type IdentifyPayload,
+	type IdentifyRejectReason,
 	type HeartbeatPayload,
 	type ShardStatusPayload,
 	WsOp,
@@ -27,8 +28,8 @@ function send<T>(socket: WebSocket, message: WsMessage<T>) {
 	socket.send(JSON.stringify(message));
 }
 
-function rejectIdentify(socket: WebSocket, closeCode: number, reason: string) {
-	send(socket, { op: WsOp.IDENTIFY_ACK, payload: { shardIds: [], shardCount: 0 } });
+function rejectIdentify(socket: WebSocket, closeCode: number, reason: string, rejectReason: IdentifyRejectReason) {
+	send(socket, { op: WsOp.IDENTIFY_ACK, payload: { shardIds: [], shardCount: 0, reason: rejectReason } });
 	socket.close(closeCode, reason);
 }
 
@@ -112,7 +113,7 @@ export default async function routes(fastify: FastifyInstance) {
 			// The Authorization header was already verified; the identify token is a second check.
 			if (!payload.token || !wsAuthKey || !timingSafeKeyEqual(payload.token, wsAuthKey)) {
 				logger.warn(`[${wsId}] IDENTIFY rejected: invalid identify token`);
-				rejectIdentify(socket, CLOSE_INVALID_TOKEN, 'Invalid identify token');
+				rejectIdentify(socket, CLOSE_INVALID_TOKEN, 'Invalid identify token', 'invalid_token');
 				return;
 			}
 
@@ -122,10 +123,10 @@ export default async function routes(fastify: FastifyInstance) {
 			if (!shardIds) {
 				if (isReidentify) {
 					logger.warn(`[${wsId}] IDENTIFY rejected: invalid or already-claimed shard ids [${payload.shardIds!.join(', ')}]`);
-					rejectIdentify(socket, CLOSE_INVALID_SHARDS, 'Invalid shard ids');
+					rejectIdentify(socket, CLOSE_INVALID_SHARDS, 'Invalid shard ids', 'invalid_shards');
 				} else {
 					logger.warn(`[${wsId}] No shards available, closing connection`);
-					rejectIdentify(socket, CLOSE_NO_SHARDS, 'No shards available');
+					rejectIdentify(socket, CLOSE_NO_SHARDS, 'No shards available', 'no_shards');
 				}
 				return;
 			}

@@ -38,9 +38,14 @@ export const IdentifyPayloadSchema = z.object({
 
 export type IdentifyPayload = z.infer<typeof IdentifyPayloadSchema>;
 
+export const IdentifyRejectReasonSchema = z.enum(['no_shards', 'invalid_shards', 'invalid_token', 'already_identified']);
+
+export type IdentifyRejectReason = z.infer<typeof IdentifyRejectReasonSchema>;
+
 export const IdentifyAckPayloadSchema = z.object({
 	shardIds: z.array(z.number()),
-	shardCount: z.number()
+	shardCount: z.number(),
+	reason: IdentifyRejectReasonSchema.optional()
 });
 
 export type IdentifyAckPayload = z.infer<typeof IdentifyAckPayloadSchema>;

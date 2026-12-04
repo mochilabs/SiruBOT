@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ShardClient } from './client.ts';
 import { NoShardsAvailableError } from './errors/NoShardsAvailableError.ts';
+import { ShardIdentifyRejectedError } from './errors/ShardIdentifyRejectedError.ts';
 import type { ILogger } from './types/logger.ts';
 import { WsOp } from './ws-types/index.ts';
 
@@ -135,20 +136,43 @@ describe('ShardClient.identify', () => {
 		expect(logCalls.filter((call) => call.level === 'error')).toHaveLength(0);
 	});
 
-	it('연결 실패는 5초 백오프 한 번 뒤 재시도해요', async () => {
+	it('연결 실패는 백오프 한 번 뒤 재시도해요', async () => {
 		vi.useFakeTimers();
 		wsState.connectFailures = 1;
 		const instance = makeClient();
 		const promise = instance.identify();
 
-		await vi.advanceTimersByTimeAsync(5_000);
+		await vi.advanceTimersByTimeAsync(1_000);
 		await flush();
 		expect(wsState.connectCalls).toBe(2);
-		expect(hasLog('error', 'Retrying in 5s')).toBe(true);
+		expect(hasLog('error', 'attempt 1/10')).toBe(true);
 
 		emit(WsOp.HELLO, HELLO);
 		emit(WsOp.IDENTIFY_ACK, { shardIds: [3], shardCount: 4 });
 		await expect(promise).resolves.toEqual({ shardIds: [3], shardCount: 4 });
+	});
+
+	it('인증 거절은 재시도하지 않고 즉시 실패해요', async () => {
+		const instance = makeClient();
+		const promise = instance.identify();
+		await flush();
+
+		emit(WsOp.HELLO, HELLO);
+		emit(WsOp.IDENTIFY_ACK, { shardIds: [], shardCount: 0, reason: 'invalid_token' });
+
+		await expect(promise).rejects.toBeInstanceOf(ShardIdentifyRejectedError);
+		expect(wsState.connectCalls).toBe(1);
+	});
+
+	it('샤드 없음은 재시도 가능한 오류로 남아요', async () => {
+		const instance = makeClient();
+		const promise = instance.identify();
+		await flush();
+
+		emit(WsOp.HELLO, HELLO);
+		emit(WsOp.IDENTIFY_ACK, { shardIds: [], shardCount: 0, reason: 'no_shards' });
+
+		await expect(promise).rejects.toBeInstanceOf(NoShardsAvailableError);
 	});
 
 	it('ws close 콜백은 지수 백오프 재연결과 재식별로 이어져요', async () => {

@@ -69,12 +69,18 @@ services:
       REDIS_URL: redis://redis:6379
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/sirubot
       LAVALINK_HOSTS: main_lavalink_2333_youshallnotpass
+      # 프로덕션 이미지(NODE_ENV=production)라 두 값이 없으면 봇이 즉시 종료해요.
+      # AUTH_KEY는 shardmanager와 같아야 해요 (host 환경변수 우선, 기본값은 .env.example과 동일).
+      SHARD_MANAGER_URL: ws://shardmanager:3001/ws
+      AUTH_KEY: ${AUTH_KEY:-youshallnotpass}
     depends_on:
       redis:
         condition: service_healthy
       postgres:
         condition: service_healthy
       lavalink:
+        condition: service_started
+      shardmanager:
         condition: service_started
     restart: unless-stopped
 

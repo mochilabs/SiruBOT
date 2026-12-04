@@ -83,6 +83,7 @@ export class SocialDispatcher {
 
 	private buildEmbed(event: SocialEvent, showThumbnail: boolean): SocialEmbed {
 		const title = event.title.length > EMBED_TITLE_MAX ? `${event.title.slice(0, EMBED_TITLE_MAX - 1)}…` : event.title;
+		const published = new Date(event.publishedAt);
 		return {
 			title,
 			url: event.url,
@@ -90,7 +91,7 @@ export class SocialDispatcher {
 			author: { name: event.author },
 			image: showThumbnail && event.thumbnail ? { url: event.thumbnail } : undefined,
 			footer: { text: `${SOCIAL_PLATFORM_LABELS[event.platform]} 알림` },
-			timestamp: new Date(event.publishedAt).toISOString()
+			timestamp: Number.isNaN(published.getTime()) ? new Date().toISOString() : published.toISOString()
 		};
 	}
 
