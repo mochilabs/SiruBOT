@@ -611,6 +611,12 @@
 	to { transform: translateY(30px); }
 }
 
+/* 홈 히어로 대시보드의 재생 표시 — 재생 중일 때만 막대가 오르내려요 (hero-stage-dashboard.tsx) */
+@keyframes hero-eq {
+	from { transform: scaleY(0.4); }
+	to { transform: scaleY(1); }
+}
+
 .automix-scroll {
 	animation: automix-scroll var(--automix-duration) linear infinite;
 }
@@ -621,17 +627,10 @@
 	}
 }
 
-/* 홈 초대 영역이 화면을 채우는 동안 navbar와 탭바를 잠깐 숨겨요 (invite-ticket-section.tsx) */
 [data-site-chrome] {
 	transition-property: transform, background-color, border-color, color;
 	transition-duration: var(--motion-slow);
 	transition-timing-function: var(--ease-standard);
-}
-html[data-spotlight] [data-site-chrome="top"] {
-	transform: translateY(-100%);
-}
-html[data-spotlight] [data-site-chrome="bottom"] {
-	transform: translateY(100%);
 }
 
 @keyframes automix-scroll {
@@ -678,18 +677,9 @@ html {
 }
 
 
-/* Home backdrop: 히어로 쇼케이스 뒤쪽에만 옅은 살롱 톤 위계를 한 번 깔아요. */
+/* Home backdrop: 히어로 중앙 쇼케이스 뒤쪽에만 옅은 살롱 톤 위계를 한 번 깔아요. */
 .hero-backdrop {
-	background-image: radial-gradient(64rem 34rem at 78% 6%, color-mix(in oklab, var(--brand) 9%, transparent), transparent 72%);
-}
-
-/* 홈 히어로 픽셀 이퀄라이저: 칸 단위로 끊어서 움직여요 */
-.pixel-bar {
-	animation: pixel-bounce 2.1s steps(4, jump-none) infinite alternate;
-}
-@keyframes pixel-bounce {
-	from { transform: translateY(0); }
-	to { transform: translateY(30px); }
+	background-image: radial-gradient(64rem 34rem at 50% 4%, color-mix(in oklab, var(--brand) 9%, transparent), transparent 72%);
 }
 
 /* 모바일 하단 탭바가 차지하는 높이 — 숨기는 화면(서버 설정)에서는 0으로 둬서 여백·떠 있는 버튼이 같이 내려가요 */

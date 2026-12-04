@@ -46,7 +46,7 @@ export function StackedPreviews({ cards, active }: { cards: readonly [Card, Card
 							className={cn("col-start-1 row-start-1 min-w-0 origin-top-right", !isFront && "cursor-pointer")}
 							initial={false}
 							style={{ zIndex: isFront ? 2 : 1 }}
-							animate={isFront ? { x: "0%", y: ["4%", "0%"], scale: [0.98, 1], opacity: [0, 1] } : BACK}
+							animate={isFront ? { x: "0%", y: "0%", scale: 1, opacity: 1 } : BACK}
 							transition={{ duration: SWAP_MS / 1000, ease: EASE }}
 							onPointerEnter={bringForward(index)}
 							onClick={() => show(index)}

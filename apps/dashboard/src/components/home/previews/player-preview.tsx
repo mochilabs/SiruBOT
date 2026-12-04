@@ -265,8 +265,8 @@ export function PlayerPreview() {
 						<m.span
 							key={isLiked ? "liked" : "idle"}
 							className="flex"
-							initial={shouldReduce || !isLiked ? false : { scale: 0.6 }}
-							animate={{ scale: [null, 1.25, 1] }}
+							initial={false}
+							animate={{ scale: 1 }}
 							transition={{ duration: motionBase, ease: "easeOut" }}
 						>
 							<Heart size={13} fill={isLiked ? "currentColor" : "none"} aria-hidden />

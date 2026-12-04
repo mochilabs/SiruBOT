@@ -50,6 +50,9 @@ function ChatPreview() {
 	const [activeTool, setActiveTool] = useState(0);
 	const [phase, setPhase] = useState(0);
 	const [runId, setRunId] = useState(0);
+	const [mounted, setMounted] = useState(false);
+	useEffect(() => setMounted(true), []);
+	const reducedPreview = mounted && shouldReduce;
 	const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const tabListRef = useRef<HTMLDivElement>(null);
 
@@ -65,7 +68,7 @@ function ChatPreview() {
 	useEffect(() => clearAdvanceTimer, []);
 
 	useEffect(() => {
-		if (shouldReduce) {
+		if (reducedPreview) {
 			setPhase(2);
 			return undefined;
 		}
@@ -78,10 +81,10 @@ function ChatPreview() {
 			return () => clearTimeout(timer);
 		}
 		return undefined;
-	}, [phase, activeTool, runId, shouldReduce]);
+	}, [phase, activeTool, runId, reducedPreview]);
 
 	const advanceTool = () => {
-		if (shouldReduce) return;
+		if (reducedPreview) return;
 		clearAdvanceTimer();
 		advanceTimerRef.current = setTimeout(() => {
 			setActiveTool((prev) => (prev + 1) % utilities.length);
@@ -93,7 +96,7 @@ function ChatPreview() {
 		clearAdvanceTimer();
 		setActiveTool(index);
 		setRunId((n) => n + 1);
-		setPhase(shouldReduce ? 2 : 0);
+		setPhase(reducedPreview ? 2 : 0);
 	};
 
 	const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -157,9 +160,9 @@ function ChatPreview() {
 				<AnimatePresence mode="wait" initial={false}>
 					<m.div
 						key={`${current.title}-${runId}`}
-						initial={shouldReduce ? false : { opacity: 0 }}
+						initial={reducedPreview ? false : { opacity: 0 }}
 						animate={{ opacity: 1 }}
-						exit={shouldReduce ? undefined : { opacity: 0 }}
+						exit={reducedPreview ? undefined : { opacity: 0 }}
 						transition={{ duration: motionBase, ease: "easeOut" }}
 						className="space-y-3 pt-1"
 					>
@@ -172,7 +175,7 @@ function ChatPreview() {
 								</div>
 								<p className="mt-1 flex flex-wrap items-center text-sm text-discord-text">
 									<span className="mr-1 shrink-0 rounded-sm bg-discord-primary/15 px-1 font-semibold text-discord-light">@시루</span>
-									{!shouldReduce && phase === 0 ? (
+									{!reducedPreview && phase === 0 ? (
 										<TypingText key={`prompt-${current.title}-${runId}`} texts={[current.prompt]} speed={70} className="min-w-0" />
 									) : (
 										<span className="min-w-0">{current.prompt}</span>
@@ -181,9 +184,9 @@ function ChatPreview() {
 							</div>
 						</div>
 
-						{(shouldReduce || phase > 0) && (
+						{(reducedPreview || phase > 0) && (
 							<m.div
-								initial={shouldReduce ? false : { opacity: 0 }}
+								initial={reducedPreview ? false : { opacity: 0 }}
 								animate={{ opacity: 1 }}
 								transition={{ duration: motionBase, ease: "easeOut" }}
 								className="flex gap-2.5"
@@ -198,7 +201,7 @@ function ChatPreview() {
 										<span className="text-2xs text-discord-text-muted">오후 8:12</span>
 									</div>
 									<AnimatePresence mode="wait" initial={false}>
-										{!shouldReduce && phase === 1 ? (
+										{!reducedPreview && phase === 1 ? (
 											<m.p
 												key="thinking"
 												initial={{ opacity: 0 }}
@@ -222,7 +225,7 @@ function ChatPreview() {
 										) : (
 											<m.div
 												key="reply"
-												initial={shouldReduce ? false : { opacity: 0 }}
+												initial={reducedPreview ? false : { opacity: 0 }}
 												animate={{ opacity: 1 }}
 												transition={{ duration: motionFast }}
 											>
@@ -230,7 +233,7 @@ function ChatPreview() {
 													{current.status}
 												</p>
 												<p className="text-sm leading-relaxed text-discord-text">
-													{shouldReduce ? (
+													{reducedPreview ? (
 														current.reply
 													) : (
 														<StreamingTypeText key={`reply-${current.title}-${runId}`} text={current.reply} speed={40} onComplete={advanceTool} />

@@ -2,6 +2,7 @@
 
 import { AutomixStage } from "@/components/home/automix-stage";
 import { type ChapterFeature, FeatureChapter } from "@/components/home/feature-chapter";
+import { FeatureCatalogSection, FeatureShowcaseSection } from "@/components/home/feature-showcase-section";
 import { AccentThemePreview } from "@/components/home/previews/accent-theme-preview";
 import { AiChatPreview } from "@/components/home/previews/ai-chat-preview";
 import { AudioFilterPreview } from "@/components/home/previews/audio-filter-preview";
@@ -12,35 +13,7 @@ import { MemberGreetingPreview } from "@/components/home/previews/member-greetin
 import { PlayerPreview } from "@/components/home/previews/player-preview";
 import { SocialAlertPreview } from "@/components/home/previews/social-alert-preview";
 import { WebPlayerMock } from "@/components/home/previews/web-player-mock";
-import { SiruIcon } from "@/components/home/siru-icon";
 import { StackedPreviews } from "@/components/home/stacked-previews";
-import type { SiruIconName } from "@/lib/brand-assets";
-
-const FEATURE_GROUPS: ReadonlyArray<{ icon: SiruIconName; name: string; features: readonly string[] }> = [
-	{
-		icon: "headphone",
-		name: "음악",
-		features: ["웹 실시간 플레이어", "오토믹스 · 크로스페이드", "10밴드 EQ · 오디오 필터", "싱크 가사", "추천곡 자동재생", "스폰서 구간 건너뛰기", "플레이리스트 · 즐겨찾기", "채팅 TTS"],
-	},
-	{
-		icon: "dashboard",
-		name: "서버 운영",
-		features: ["웹 대시보드 · 통계", "역할 패널", "문의 티켓", "임시 음성 채널", "입장 · 퇴장 환영 카드", "예약 메시지", "커스텀 명령어", "서버별 봇 프로필"],
-	},
-	{
-		icon: "speech",
-		name: "AI · 소식",
-		features: ["AI 대화", "대화 기억", "AI 도구 실행", "YouTube · Twitch · Chzzk 알림", "날씨", "택배 조회", "별자리 운세", "프로필 카드"],
-	},
-	{
-		icon: "gamepad",
-		name: "커뮤니티 · 놀이",
-		features: ["추첨 이벤트", "스타보드", "생일 알림", "출석 체크", "숫자 세기", "주사위 · 가위바위보", "숫자 맞히기", "이모지 만들기"],
-	},
-];
-
-const section = "border-t border-border-subtle py-20 sm:py-28";
-const container = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8";
 
 const MUSIC: readonly ChapterFeature[] = [
 	{ title: "곡이 바뀌어도 흐름은 그대로", description: "오토믹스가 두 곡의 박자를 맞추고, 곡마다 어울리는 전환 효과를 골라 이어 붙여요.", preview: <AutomixStage /> },
@@ -96,31 +69,10 @@ export function FeaturesSection() {
 	return (
 		<div id="features">
 			<FeatureChapter icon="headphone" name="음악" title="음악은 끊기지 않게." features={MUSIC} />
-			<FeatureChapter icon="speech" name="AI · 채팅" title="채팅방이 더 똑똑해져요." features={CHAT} />
+			<FeatureChapter icon="speech" name="AI · 채팅" title="채팅방이 더 똑똑해져요." features={CHAT} reverse />
 			<FeatureChapter icon="dashboard" name="서버 꾸미기" title="우리 서버답게 꾸며요." features={SERVER} />
-
-			<section className={section}>
-				<div className={container}>
-					<h2 className="break-keep text-2xl font-black tracking-[-0.035em] text-foreground sm:text-4xl">시루가 할 수 있는 일</h2>
-					<div className="mt-10 grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4 lg:gap-x-10">
-						{FEATURE_GROUPS.map((group) => (
-							<div key={group.name} className="min-w-0">
-								<h3 className="flex items-center gap-2 text-base font-extrabold text-foreground">
-									<SiruIcon name={group.icon} size={20} />
-									{group.name}
-								</h3>
-								<ul className="mt-4 space-y-3 border-t border-border-subtle pt-4">
-									{group.features.map((feature) => (
-										<li key={feature} className="break-keep text-sm font-medium text-muted-foreground">
-											{feature}
-										</li>
-									))}
-								</ul>
-							</div>
-						))}
-					</div>
-				</div>
-			</section>
+			<FeatureShowcaseSection />
+			<FeatureCatalogSection />
 		</div>
 	);
 }
