@@ -7,17 +7,24 @@ import { isTtsClip } from '../requester.ts';
 import type { LavalinkDeps } from '../deps.ts';
 
 export class PlayerHandler extends BaseLavalinkHandler {
+	private readonly listeners: Array<{ event: string; handler: (...args: any[]) => void }> = [];
+
 	constructor(
 		deps: LavalinkDeps,
 		private readonly lavalinkManager: LavalinkManager<CustomPlayer>
 	) {
 		super(deps, 'playerHandler');
 
-		this.lavalinkManager.on('playerCreate', this.wrapAsyncHandler(this.handlePlayerCreate.bind(this), 'playerCreate'));
-		this.lavalinkManager.on('playerDestroy', this.wrapAsyncHandler(this.handlePlayerDestroy.bind(this), 'playerDestroy'));
-		this.lavalinkManager.on('playerDisconnect', this.handlePlayerDisconnect.bind(this));
-		this.lavalinkManager.on('playerMove', this.handlePlayerMove.bind(this));
-		this.lavalinkManager.on('playerUpdate', this.wrapAsyncHandler(this.handlePlayerUpdate.bind(this), 'playerUpdate'));
+		this.listen('playerCreate', this.wrapAsyncHandler(this.handlePlayerCreate.bind(this), 'playerCreate'));
+		this.listen('playerDestroy', this.wrapAsyncHandler(this.handlePlayerDestroy.bind(this), 'playerDestroy'));
+		this.listen('playerDisconnect', this.handlePlayerDisconnect.bind(this));
+		this.listen('playerMove', this.handlePlayerMove.bind(this));
+		this.listen('playerUpdate', this.wrapAsyncHandler(this.handlePlayerUpdate.bind(this), 'playerUpdate'));
+	}
+
+	private listen(event: string, handler: (...args: any[]) => void): void {
+		this.lavalinkManager.on(event as never, handler as never);
+		this.listeners.push({ event, handler });
 	}
 
 	private async handlePlayerCreate(player: CustomPlayer) {
@@ -80,10 +87,9 @@ export class PlayerHandler extends BaseLavalinkHandler {
 	}
 
 	public cleanup() {
-		this.lavalinkManager?.removeAllListeners('playerCreate');
-		this.lavalinkManager?.removeAllListeners('playerDestroy');
-		this.lavalinkManager?.removeAllListeners('playerDisconnect');
-		this.lavalinkManager?.removeAllListeners('playerMove');
-		this.lavalinkManager?.removeAllListeners('playerUpdate');
+		for (const { event, handler } of this.listeners) {
+			this.lavalinkManager.off(event as never, handler as never);
+		}
+		this.listeners.length = 0;
 	}
 }

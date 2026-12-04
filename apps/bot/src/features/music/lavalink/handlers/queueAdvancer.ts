@@ -126,6 +126,21 @@ export class QueueAdvancer {
 		}
 		if (this.host.hasWatchdog(player.guildId)) return;
 
+		if (kind === 'error') {
+			if (player.queue.tracks.length > 0 || getTargetNextTrack(player) !== null) {
+				// Lavalink follows TrackExceptionEvent with TrackEndEvent(loadFailed), and the
+				// trackEnd handler advances the queue. Skipping here would skip the next track.
+				this.host.armWatchdog(player);
+				return;
+			}
+			await this.sendFailureNotification(player, `${emoji('error')} **${track?.info.title ?? '알 수 없는 곡'}** 재생 중 오류가 발생했어요.`);
+			player.transitionState.stopByCommand = true;
+			cancelPendingInvalidate(player);
+			await sendOverride(this.deps, player, 'STOP', null).catch(() => null);
+			await player.stopPlaying();
+			return;
+		}
+
 		if (player.queue.tracks.length > 0 || getTargetNextTrack(player) !== null) {
 			await this.deps.mixerService.skip(player).catch((error) => {
 				this.logger.warn(`[mixer] error-skip failed (guild ${player.guildId}), deferring to watchdog: ${error}`);
