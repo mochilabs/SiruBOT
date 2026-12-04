@@ -9,8 +9,8 @@ export abstract class PendingWriteStore {
 
 	protected readonly cache: MemoryCache<string, string>;
 	protected isRedisConnected = true;
-	/** Write journal / write-behind queue; null represents a delete tombstone. */
-	protected readonly pendingWrites = new Map<string, string | null>();
+	/** Write journal / write-behind queue; null represents a delete tombstone. Values are serialized lazily at flush. */
+	protected readonly pendingWrites = new Map<string, unknown | null>();
 	/** Generation counter prevents a stale drain from flipping isRedisConnected after a newer disconnect. */
 	private connectGeneration = 0;
 	private readonly flushTimers = new Map<string, NodeJS.Timeout>();
@@ -37,13 +37,17 @@ export abstract class PendingWriteStore {
 
 	protected abstract getKey(guildId: string): string;
 
+	protected serialize(value: unknown): string {
+		return typeof value === 'string' ? value : JSON.stringify(value);
+	}
+
 	protected async getRaw(guildId: string): Promise<string | null> {
 		const key = this.getKey(guildId);
 
 		const pending = this.pendingWrites.get(key);
 		if (pending !== undefined) {
 			this.logger.trace(`Retrieved from pending journal for guild ${guildId}`);
-			return pending;
+			return pending === null ? null : this.serialize(pending);
 		}
 
 		const cached = this.cache.get(key);
@@ -68,10 +72,9 @@ export abstract class PendingWriteStore {
 		return null;
 	}
 
-	protected async writeRaw(guildId: string, stringValue: string): Promise<void> {
+	protected async writeRaw(guildId: string, value: unknown): Promise<void> {
 		const key = this.getKey(guildId);
-		this.cache.set(key, stringValue);
-		this.pendingWrites.set(key, stringValue);
+		this.pendingWrites.set(key, value);
 		if (this.coalesceMs > 0) {
 			this.scheduleFlush(key);
 			this.logger.trace(`Queued write for guild ${guildId}`);
@@ -97,8 +100,11 @@ export abstract class PendingWriteStore {
 			let removed = true;
 			if (entry === null) {
 				removed = (await this.redis.del(key)) > 0;
+				this.cache.delete(key);
 			} else {
-				await this.redis.set(key, entry, { EX: PendingWriteStore.REDIS_TTL_SECONDS });
+				const serialized = this.serialize(entry);
+				await this.redis.set(key, serialized, { EX: PendingWriteStore.REDIS_TTL_SECONDS });
+				this.cache.set(key, serialized);
 				this.logger.trace(`Flushed write to Redis for ${key}`);
 			}
 			// Keep newer pending writes that arrived while this flush was in flight.
@@ -157,9 +163,10 @@ export abstract class PendingWriteStore {
 	public async drainPendingWrites(): Promise<void> {
 		for (const timer of this.flushTimers.values()) clearTimeout(timer);
 		this.flushTimers.clear();
-		await syncPendingWrites(this.redis, this.pendingWrites, PendingWriteStore.REDIS_TTL_SECONDS, this.logger);
+		const serialize = (value: unknown) => this.serialize(value);
+		await syncPendingWrites(this.redis, this.pendingWrites, PendingWriteStore.REDIS_TTL_SECONDS, this.logger, serialize);
 		if (this.pendingWrites.size > 0) {
-			await syncPendingWrites(this.redis, this.pendingWrites, PendingWriteStore.REDIS_TTL_SECONDS, this.logger);
+			await syncPendingWrites(this.redis, this.pendingWrites, PendingWriteStore.REDIS_TTL_SECONDS, this.logger, serialize);
 		}
 	}
 

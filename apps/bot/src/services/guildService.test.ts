@@ -4,9 +4,9 @@ import { GuildService, isChannelToggleEnabled } from './guildService.ts';
 import * as guildPlayback from './guildSettings/playback.ts';
 import * as guildChatPolicy from './guildSettings/chatPolicy.ts';
 
-const { upsert } = vi.hoisted(() => ({ upsert: vi.fn() }));
+const { upsert, findUnique } = vi.hoisted(() => ({ upsert: vi.fn(), findUnique: vi.fn() }));
 
-const db = { guild: { upsert } } as never;
+const db = { guild: { upsert, findUnique } } as never;
 vi.mock('@sirubot/utils', async () => {
 	const { MemoryCache } = await import('../../../../packages/utils/src/memoryCache.ts');
 	const { normalizeCustomCommandPrefix } = await import('../../../../packages/utils/src/customCommand.ts');
@@ -23,6 +23,8 @@ function guild(id = 'guild', volume = 10): Guild {
 describe('GuildService concurrent reads', () => {
 	beforeEach(() => {
 		upsert.mockReset();
+		findUnique.mockReset();
+		findUnique.mockResolvedValue(null);
 	});
 
 	it('shares a cold lookup across concurrent commands and then uses the cache', async () => {
@@ -60,20 +62,23 @@ describe('GuildService concurrent reads', () => {
 
 	it('keeps a setter result when an older read completes later', async () => {
 		let finishRead!: (row: Guild) => void;
-		upsert.mockReturnValueOnce(new Promise<Guild>((resolve) => (finishRead = resolve))).mockResolvedValueOnce(guild('guild', 25));
+		findUnique.mockReturnValueOnce(new Promise<Guild>((resolve) => (finishRead = resolve)));
+		upsert.mockResolvedValueOnce(guild('guild', 25));
 		const service = new GuildService({ db });
 		const pending = service.getGuild('guild');
 		await guildPlayback.updateVolume(service, 'guild', 25);
 		finishRead(guild('guild', 10));
 		expect((await pending).volume).toBe(25);
 		expect(await guildPlayback.getVolume(service, 'guild')).toBe(25);
-		expect(upsert).toHaveBeenCalledTimes(2);
+		expect(upsert).toHaveBeenCalledTimes(1);
 	});
 });
 
 describe('GuildService invalidation', () => {
 	beforeEach(() => {
 		upsert.mockReset();
+		findUnique.mockReset();
+		findUnique.mockResolvedValue(null);
 	});
 
 	it('invalidates cached guild so the next get re-reads from DB', async () => {
@@ -129,6 +134,8 @@ describe('GuildService invalidation', () => {
 describe('GuildService TTS settings', () => {
 	beforeEach(() => {
 		upsert.mockReset();
+		findUnique.mockReset();
+		findUnique.mockResolvedValue(null);
 	});
 
 	it('reads ttsMode/ttsChannelIds and falls back to off when the stored mode is invalid', async () => {
@@ -152,6 +159,8 @@ describe('GuildService TTS settings', () => {
 describe('GuildService.setChannelTtsEnabled (채널 낭독 토글)', () => {
 	beforeEach(() => {
 		upsert.mockReset();
+		findUnique.mockReset();
+		findUnique.mockResolvedValue(null);
 	});
 
 	function seed(read: Guild, written: Guild) {
@@ -252,6 +261,8 @@ describe('GuildService.setChannelTtsEnabled (채널 낭독 토글)', () => {
 describe('GuildService chat tools (채팅 유틸)', () => {
 	beforeEach(() => {
 		upsert.mockReset();
+		findUnique.mockReset();
+		findUnique.mockResolvedValue(null);
 	});
 
 	function seed(read: Guild, written: Guild) {
@@ -333,6 +344,8 @@ describe('GuildService chat tools (채팅 유틸)', () => {
 		expect(upsert.mock.calls[0][0].update).toEqual({ countingChannelId: 'chan', countingEnabled: true });
 
 		upsert.mockReset();
+		findUnique.mockReset();
+		findUnique.mockResolvedValue(null);
 		upsert.mockResolvedValueOnce({ ...guild(), countingEnabled: false, countingChannelId: null } as Guild);
 		await expect(guildChatPolicy.setCountingChannel(service, 'guild', null)).resolves.toEqual({
 			countingEnabled: false,

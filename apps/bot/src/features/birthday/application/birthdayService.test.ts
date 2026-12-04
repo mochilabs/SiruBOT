@@ -52,7 +52,7 @@ function setup(options: { now: string; settings?: Partial<Settings> | null; birt
 	const db = {
 		$transaction: async (fn: (tx: unknown) => unknown) => fn(db),
 		$executeRaw: async () => 0,
-		guild: { upsert: vi.fn(async () => ({})) },
+		guild: { upsert: vi.fn(async () => ({})), findUnique: async () => null },
 		user: {
 			upsert: vi.fn(async ({ where }: { where: { id: string } }) => {
 				if (!users.has(where.id)) users.set(where.id, { birthMonth: null, birthDay: null });

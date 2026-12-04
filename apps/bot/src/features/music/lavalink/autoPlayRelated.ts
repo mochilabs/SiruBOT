@@ -28,23 +28,15 @@ export function isRelatedTrack(track: Track | UnresolvedTrack | null | undefined
 /** Must run after queue.add so an in-flight preload fetch doesn't re-add against an empty queue. */
 export async function removeStaleRelatedTracks(deps: LavalinkDeps, player: Player): Promise<number> {
 	const tracks = player.queue.tracks;
-	const relatedIndexes: number[] = [];
-	for (let i = 0; i < tracks.length; i++) {
-		if (isRelatedTrack(tracks[i])) relatedIndexes.push(i);
-	}
-	if (relatedIndexes.length === 0) return 0;
+	// Related picks are only ever appended at the tail, so scan backwards until the first non-related track.
+	let start = tracks.length;
+	while (start > 0 && isRelatedTrack(tracks[start - 1])) start--;
+	const count = tracks.length - start;
+	if (count === 0) return 0;
 
-	const isContiguousTail =
-		relatedIndexes.every((value, i) => value === relatedIndexes[0] + i) && relatedIndexes[relatedIndexes.length - 1] === tracks.length - 1;
-	if (isContiguousTail) {
-		await player.queue.splice(relatedIndexes[0], relatedIndexes.length);
-	} else {
-		for (let i = relatedIndexes.length - 1; i >= 0; i--) {
-			await player.queue.splice(relatedIndexes[i], 1);
-		}
-	}
-	deps.logger.debug(`[autoPlayRelated] Removed ${relatedIndexes.length} pre-added related track(s) (guild ${player.guildId})`);
-	return relatedIndexes.length;
+	await player.queue.splice(start, count);
+	deps.logger.debug(`[autoPlayRelated] Removed ${count} pre-added related track(s) (guild ${player.guildId})`);
+	return count;
 }
 
 export function getUserQueuedTracks(player: Player): Track[] {
@@ -122,6 +114,7 @@ function trackSimilarity(trackA: Track, trackB: Track): number {
 
 const PICK_POOL_SIZE = 8;
 const MIN_PICK_WEIGHT = 0.05;
+const QUEUE_EXCLUDE_SCAN = 100;
 
 export function weightedPick<T extends { similarity: number }>(items: T[], random: () => number = Math.random): T {
 	const weights = items.map((item) => Math.max(item.similarity, MIN_PICK_WEIGHT));
@@ -179,10 +172,10 @@ export async function fetchRelatedCandidate(
 		}
 
 		const excludedIdentifiers = new Set<string>(extraExcludes);
-		for (const track of player.queue.previous) history.remember(track);
 		const queued = new RelatedTrackHistory();
 		if (player.queue.current) queued.remember(player.queue.current);
-		for (const track of player.queue.tracks) queued.remember(track);
+		// Only the head of the queue can plausibly play next; scanning a 10k queue here is pure waste.
+		for (const track of player.queue.tracks.slice(0, QUEUE_EXCLUDE_SCAN)) queued.remember(track);
 
 		const availableTracks = searchResult.tracks.filter(
 			(track) => !excludedIdentifiers.has(track.info.identifier) && !history.has(track) && !queued.has(track)
