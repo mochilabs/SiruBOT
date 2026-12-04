@@ -163,8 +163,6 @@ const formatDuration = (seconds: number) => {
 	return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
 };
 
-const BOT_ACCENT_COLOR = "#ff85c0";
-
 export interface ShowcasePlayerSync {
 	trackIdx: number;
 	isPlaying: boolean;
@@ -196,8 +194,7 @@ function EqualizerBars({ playing }: { playing: boolean }) {
 function Container({ children }: { children: ReactNode }) {
 	return (
 		<div
-			className="w-full max-w-lg space-y-2.5 rounded-control border border-discord-btn-active border-l-4 bg-discord-embed p-3.5 shadow-sm"
-			style={{ borderLeftColor: BOT_ACCENT_COLOR }}
+			className="w-full max-w-lg space-y-2.5 rounded-control border border-discord-btn-active bg-discord-embed p-3.5 shadow-sm"
 		>
 			{children}
 		</div>
@@ -342,7 +339,7 @@ function PlayResult({
 	);
 }
 
-const NOW_PLAYING_TRACKS = [NIGHT_DANCER, PRETENDER, LEMON] as const;
+export const NOW_PLAYING_TRACKS = [NIGHT_DANCER, PRETENDER, LEMON] as const;
 
 function NowPlayingResult({
 	clicked,
@@ -815,7 +812,9 @@ function Exchange({
 	return (
 		<div
 			data-current={muted ? undefined : ""}
-			className={cn("space-y-3.5 transition-opacity duration-base", muted && "opacity-45")}
+			aria-hidden={muted}
+			inert={muted}
+			className={cn("space-y-3.5 transition-opacity duration-base", muted && "pointer-events-none opacity-45")}
 		>
 			{reached("sent") && (
 				<m.div

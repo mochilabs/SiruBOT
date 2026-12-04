@@ -35,9 +35,11 @@ export function ChatTtsPreview() {
 	const reduceMotion = useReducedMotion();
 	const { ref, inView } = useInView({ threshold: 0.3 });
 	const [paused, setPaused] = useState(false);
+	const [mounted, setMounted] = useState(false);
 	const [{ index, chars }, setProgress] = useState({ index: 0, chars: 0 });
+	useEffect(() => setMounted(true), []);
 	const message = MESSAGES[index];
-	const read = reduceMotion ? message.length : Math.min(chars, message.length);
+	const read = mounted && reduceMotion ? message.length : Math.min(chars, message.length);
 	const speaking = !paused && read < message.length;
 
 	useEffect(() => {
