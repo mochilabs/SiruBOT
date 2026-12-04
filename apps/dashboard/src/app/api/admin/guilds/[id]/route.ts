@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { normalizeChatToolMode, normalizeEmbedFixTranslateLang } from "@sirubot/utils/chatTools";
 import { validateCustomCommandPrefix } from "@sirubot/utils/customCommand";
-import { normalizeAiMode } from "@sirubot/utils/guildSettingsContract";
+import { normalizeAiMode, normalizeRepeatMode, REPEAT_MODES } from "@sirubot/utils/guildSettingsContract";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
@@ -20,7 +20,7 @@ const adminGuildPatchSchema = z.object({
 	volume: z.number().int().min(0).max(PLAYER_VOLUME_MAX).optional(),
 	ttsVolume: z.number().int().min(0).max(200).optional(),
 	ttsDuckLevel: z.number().min(0).max(1).optional(),
-	repeat: z.enum(["off", "track", "queue"]).optional(),
+	repeat: z.enum(REPEAT_MODES).optional(),
 	related: z.boolean().optional(),
 	enableController: z.boolean().optional(),
 	djRoleId: nullableSnowflake.optional(),
@@ -89,7 +89,7 @@ async function loadGuildDetail(guildId: string) {
 		volume: guild.volume,
 		ttsVolume: guild.ttsVolume,
 		ttsDuckLevel: guild.ttsDuckLevel,
-		repeat: ["off", "track", "queue"].includes(guild.repeat) ? guild.repeat : "off",
+		repeat: normalizeRepeatMode(guild.repeat),
 		related: guild.related,
 		enableController: guild.enableController,
 		djRoleId: guild.djRoleId,

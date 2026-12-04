@@ -6,6 +6,8 @@ export default createConfig({
 		'src/index.ts',
 		'src/mixerTransition.ts',
 		'src/time.ts',
+		'src/kst.ts',
+		'src/botProfile.ts',
 		'src/sentry.ts',
 		'src/secretBox.ts',
 		'src/customCommand.ts',

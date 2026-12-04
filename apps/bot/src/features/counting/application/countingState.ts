@@ -3,6 +3,7 @@ import type { Stoppable } from '../../../lib/lifecycle.ts';
 import { type CountingState, COUNTING_STATE_DEFAULT } from '@sirubot/utils';
 
 const COUNTING_KEY_PREFIX = 'sirubot:counting:';
+const COUNTING_STATE_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 export function countingStateKey(guildId: string): string {
 	return `${COUNTING_KEY_PREFIX}${guildId}`;
@@ -65,11 +66,15 @@ export class CountingStateStore implements Stoppable {
 		const write: Promise<void> = (async () => {
 			await this.deps
 				.getRedisStore()
-				.setCacheHashFields(countingStateKey(guildId), {
-					current: String(state.current),
-					lastUserId: state.lastUserId ?? '',
-					best: String(state.best)
-				})
+				.setCacheHashFields(
+					countingStateKey(guildId),
+					{
+						current: String(state.current),
+						lastUserId: state.lastUserId ?? '',
+						best: String(state.best)
+					},
+					COUNTING_STATE_TTL_SECONDS
+				)
 				.catch(() => undefined);
 		})().finally(() => this.inFlight.delete(write));
 		this.inFlight.add(write);

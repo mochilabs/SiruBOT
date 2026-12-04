@@ -36,21 +36,25 @@ class FakePoller extends SubscriptionPoller {
 	}
 }
 
-function makePoller(outcome: PollOutcome, overrides: { acquireLock?: () => Promise<boolean>; db?: PrismaClient | null; now?: () => number } = {}) {
+function makePoller(
+	outcome: PollOutcome,
+	overrides: { acquireLock?: () => Promise<string | null>; db?: PrismaClient | null; now?: () => number } = {}
+) {
 	const info = vi.fn();
 	const error = vi.fn();
-	const acquireLock = vi.fn(overrides.acquireLock ?? (async () => true));
+	const acquireLock = vi.fn(overrides.acquireLock ?? (async () => 'token'));
+	const releaseLock = vi.fn(async () => undefined);
 	const db = overrides.db === undefined ? ({} as PrismaClient) : overrides.db;
 	const poller = new FakePoller(
 		{
-			redis: { acquireLock } as unknown as NotifierRedis,
+			redis: { acquireLock, releaseLock } as unknown as NotifierRedis,
 			getDb: () => db,
 			now: overrides.now,
 			logger: { info, error } as unknown as NotifierLogger
 		},
 		outcome
 	);
-	return { poller, acquireLock, info, error };
+	return { poller, acquireLock, releaseLock, info, error };
 }
 
 async function runTicks(poller: FakePoller, ticks: number): Promise<void> {
@@ -187,7 +191,7 @@ describe('SubscriptionPoller', () => {
 	});
 
 	it('skips the domain poll when the lock is not acquired', async () => {
-		const { poller, acquireLock } = makePoller('ok', { acquireLock: async () => false });
+		const { poller, acquireLock } = makePoller('ok', { acquireLock: async () => null });
 		await runTicks(poller, 3);
 		expect(poller.pollCalls).toBe(0);
 		expect(acquireLock).toHaveBeenCalledTimes(3);

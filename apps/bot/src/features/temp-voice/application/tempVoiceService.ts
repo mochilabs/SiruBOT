@@ -45,6 +45,7 @@ export function jtcEmptyGraceText(emptyGraceMs: number): string {
 
 const RESTORE_RETRY_MS = 5_000;
 const RESTORE_MAX_ATTEMPTS = 12;
+const RESTORE_GUILD_CONCURRENCY = 5;
 
 export interface TempVoiceSettingsPort {
 	getJtcSettings(guildId: string): Promise<JtcSettings>;
@@ -113,25 +114,33 @@ export class TempVoiceService implements Stoppable {
 	}
 
 	public async restoreRooms(): Promise<boolean> {
-		for (const guildId of this.deps.discord.guildIds()) {
-			const records = await this.deps.roomStore.getFields(roomsKey(guildId));
-			if (records === null) return false;
+		const guildIds = this.deps.discord.guildIds();
+		let ok = true;
+		for (let i = 0; i < guildIds.length; i += RESTORE_GUILD_CONCURRENCY) {
+			const results = await Promise.all(guildIds.slice(i, i + RESTORE_GUILD_CONCURRENCY).map((guildId) => this.restoreGuild(guildId)));
+			if (results.some((result) => !result)) ok = false;
+		}
+		return ok;
+	}
 
-			for (const [channelId, ownerId] of Object.entries(records)) {
-				if (this.rooms.has(channelId)) continue;
-				const channel = await this.fetchRoom(channelId);
-				if (channel === 'retry') {
-					this.rooms.set(channelId, { guildId, ownerId });
-					this.scheduleEmptyCheck(channelId);
-					continue;
-				}
-				if (!channel || !channel.isVoiceBased()) {
-					await this.deps.roomStore.deleteField(roomsKey(guildId), channelId);
-					continue;
-				}
+	private async restoreGuild(guildId: string): Promise<boolean> {
+		const records = await this.deps.roomStore.getFields(roomsKey(guildId));
+		if (records === null) return false;
+
+		for (const [channelId, ownerId] of Object.entries(records)) {
+			if (this.rooms.has(channelId)) continue;
+			const channel = await this.fetchRoom(channelId);
+			if (channel === 'retry') {
 				this.rooms.set(channelId, { guildId, ownerId });
-				await this.checkEmpty(channelId, channel);
+				this.scheduleEmptyCheck(channelId);
+				continue;
 			}
+			if (!channel || !channel.isVoiceBased()) {
+				await this.deps.roomStore.deleteField(roomsKey(guildId), channelId);
+				continue;
+			}
+			this.rooms.set(channelId, { guildId, ownerId });
+			await this.checkEmpty(channelId, channel);
 		}
 		return true;
 	}

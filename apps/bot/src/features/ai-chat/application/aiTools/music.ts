@@ -1,6 +1,7 @@
 import type { SearchPlatform } from 'lavalink-client';
 import { VOICE_CHANNEL_REQUIRED_MESSAGE } from '@sirubot/utils';
 import { BUILTIN_EQ_PRESETS, FILTER_TOGGLE_NAMES, isFilterToggle } from '@sirubot/utils/audioFilters';
+import { REPEAT_MODES } from '@sirubot/utils/guildSettingsContract';
 import type { CustomPlayer, MusicToolPort } from '../../../music/index.ts';
 import type { AiToolDeps } from './deps.ts';
 import type { AiTool, AiToolContext } from './types.ts';
@@ -266,7 +267,7 @@ export function createMusicTools(
 		summarize: (args) => (args.mode === undefined || args.mode === null ? '반복 모드 확인' : `반복 모드를 ${inlineValue(args.mode)}(으)로 변경`),
 		description: '반복 모드를 설정하거나 조회해요. mode를 주면 설정하고, 안 주면 현재 모드를 알려줘요.',
 		properties: {
-			mode: { type: 'string', description: '반복 모드', enum: ['off', 'track', 'queue'] }
+			mode: { type: 'string', description: '반복 모드', enum: [...REPEAT_MODES] }
 		},
 		required: [],
 		status: (args) => (args.mode === undefined || args.mode === null ? '시루가 반복 모드를 확인하는 중..' : '시루가 반복 모드를 바꾸는 중..'),

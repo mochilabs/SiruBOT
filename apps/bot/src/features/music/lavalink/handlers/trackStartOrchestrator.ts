@@ -49,7 +49,6 @@ export class TrackStartOrchestrator {
 				author: startedTrack.info.author ?? '알 수 없는 아티스트'
 			});
 		}
-		player.transitionState.stopByCommand = false;
 		player.transitionState.preloadConsumedAt = null;
 		this.host.setLastStarted(player, startedTrack);
 		this.host.clearAdvancePending(player.guildId);

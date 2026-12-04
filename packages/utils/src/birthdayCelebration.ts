@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DAY_MS, kstDayKey, kstParts, kstToUtc } from './kst.js';
 import { DEFAULT_GREETINGS, GREETING_TEMPLATES, greetingConfigSchema, type GreetingConfig, type GreetingKind } from './memberGreeting.js';
 
 export const BIRTHDAY_DAILY_KIND = 'birthday_daily';
@@ -8,9 +9,6 @@ const DISPLAY_NAME_MAX = 64;
 
 export type GreetingCardKind = GreetingKind | 'birthday';
 
-const KST_OFFSET_MS = 9 * 60 * 60_000;
-const DAY_MS = 24 * 60 * 60_000;
-
 export interface KstDate {
 	year: number;
 	month: number;
@@ -18,14 +16,12 @@ export interface KstDate {
 }
 
 export function kstDateOf(date: Date): KstDate {
-	const kst = new Date(date.getTime() + KST_OFFSET_MS);
-	return { year: kst.getUTCFullYear(), month: kst.getUTCMonth() + 1, day: kst.getUTCDate() };
+	const { year, month, day } = kstParts(date);
+	return { year, month: month + 1, day };
 }
 
 export function kstDateString(date: Date): string {
-	const { year, month, day } = kstDateOf(date);
-	const p = (n: number) => String(n).padStart(2, '0');
-	return `${year}-${p(month)}-${p(day)}`;
+	return kstDayKey(date);
 }
 
 export function isLeapYear(year: number): boolean {
@@ -54,7 +50,7 @@ export function parseSendTime(time: string): number | null {
 
 export function sendAtOnKstDate(date: KstDate, sendTime: string): Date {
 	const minutes = parseSendTime(sendTime) ?? parseSendTime(BIRTHDAY_DEFAULT_SEND_TIME)!;
-	return new Date(Date.UTC(date.year, date.month - 1, date.day, 0, minutes) - KST_OFFSET_MS);
+	return kstToUtc(date.year, date.month - 1, date.day, 0, minutes);
 }
 
 export function nextSendAt(now: Date, sendTime: string): Date {

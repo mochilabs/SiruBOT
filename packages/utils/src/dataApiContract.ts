@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { THEME_PRESET_DEFAULT, THEME_PRESETS } from './guildSettingsContract.js';
+import { REPEAT_MODES, THEME_PRESET_DEFAULT, THEME_PRESETS } from './guildSettingsContract.js';
 import { greetingConfigSchema } from './memberGreeting.js';
 import { redisIdSchema } from './redisChannels.js';
 
@@ -108,7 +108,7 @@ export const nowPlayingCardSchema = z.object({
 		.default(0),
 	isStream: z.boolean().default(false),
 	isPaused: z.boolean().default(false),
-	repeatMode: z.enum(['off', 'track', 'queue']).default('off'),
+	repeatMode: z.enum(REPEAT_MODES).default('off'),
 	isRecommended: z.boolean().default(false),
 	nextTracks: z
 		.array(

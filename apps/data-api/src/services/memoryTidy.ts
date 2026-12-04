@@ -6,9 +6,11 @@ import {
 	hasMemoryEntries,
 	parseMemoryMarkdown,
 	renderMemoryMarkdown,
+	stripCodeFences,
 	type MemoryCategory,
 	type MemorySections
 } from '@sirubot/utils';
+import { msUntilKst } from '@sirubot/utils/kst';
 import { getLogger } from '../utils/logger.ts';
 import { parseClock } from '../utils/parseClock.ts';
 import type { TranslationProvider } from '../providers/translate.ts';
@@ -51,13 +53,6 @@ const stats: MemoryTidyStats = {
 
 export function memoryTidyStatus(): MemoryTidyStats {
 	return { ...stats };
-}
-
-function stripCodeFences(text: string): string {
-	const lines = text.split('\n');
-	while (lines.length > 0 && /^```/.test(lines[0]!.trim())) lines.shift();
-	while (lines.length > 0 && /^```/.test(lines[lines.length - 1]!.trim())) lines.pop();
-	return lines.join('\n').trim();
 }
 
 function tidyOutputValid(original: string, output: string): boolean {
@@ -203,14 +198,8 @@ async function runMemoryTidy(db: PrismaClient, provider: TranslationProvider, ba
 }
 
 function msUntilNext(at: string, jitterMaxMs = 30 * 60_000): number {
-	// Server local time (unlike ohaasaScheduler's KST-adjusted UTC).
-	const now = Date.now();
 	const { hour, minute } = parseClock(at, { hour: 0, minute: 0 });
-	const next = new Date(now);
-	next.setHours(hour, minute, 0, 0);
-	const jitter = Math.floor(Math.random() * jitterMaxMs);
-	const target = (next.getTime() > now ? next.getTime() : next.getTime() + 24 * 3600_000) + jitter;
-	return Math.max(60_000, target - now);
+	return Math.max(60_000, msUntilKst(new Date(), hour, minute, jitterMaxMs));
 }
 
 export function startMemoryTidyScheduler(

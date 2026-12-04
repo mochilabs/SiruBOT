@@ -51,7 +51,7 @@ describe('colors', () => {
 	it('mixHex and hexToRgba', () => {
 		expect(mixHex('#000000', '#ffffff', 0.5)).toBe('#808080');
 		expect(mixHex('#102030', '#102030', 0.7)).toBe('#102030');
-		expect(hexToRgba('#ff8000', 0.5)).toBe('rgba(255, 128, 0, 0.5)');
+		expect(hexToRgba('#ff8000', 0.5)).toBe('rgba(255,128,0,0.5)');
 	});
 });
 

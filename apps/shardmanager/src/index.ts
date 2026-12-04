@@ -1,12 +1,12 @@
-import { captureSentryException, initSentry } from '@sirubot/utils/sentry';
+import './instrument.ts';
+import * as Sentry from '@sentry/node';
+import { captureSentryException } from '@sirubot/utils/sentry';
 import { ShardManagerServer } from './server.ts';
 import { getLogger } from './utils/logger.ts';
 import { getGatewayInfo } from './utils/gateway.ts';
 import { validateEnv } from './config/env.ts';
 
 const logger = getLogger('bootstrap');
-
-initSentry({ service: 'shardmanager' });
 async function main() {
 	logger.info('Starting SiruBOT Shard manager...');
 
@@ -40,6 +40,7 @@ async function main() {
 			try {
 				await shardManager.getNotifier().managerStopped();
 				await shardManager.stop();
+				await Sentry.close(2000);
 				logger.info('Shard manager server stopped gracefully');
 				process.exit(0);
 			} catch (error) {

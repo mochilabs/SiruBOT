@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 import { notice } from '../../lib/notice.ts';
 import { weatherImageView } from '../views/weather.ts';
 import { ApplicationIntegrationType, AttachmentBuilder, AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
@@ -8,21 +9,6 @@ import { fetchWeather, GatewayDomainError, type DataApiClient, type WeatherCardR
 import type { WeatherResult, WeatherScope } from '@sirubot/utils/weather';
 
 const RECENT_LOCATION_LIMIT = 20;
-const recentLocations = new Map<string, string[]>();
-
-function rememberLocation(channelId: string, location: string): void {
-	const key = location.trim();
-	if (!key) return;
-	const previous = recentLocations.get(channelId) ?? [];
-	const next = [key, ...previous.filter((entry) => entry !== key)].slice(0, RECENT_LOCATION_LIMIT);
-	recentLocations.set(channelId, next);
-}
-
-function suggestLocations(channelId: string, typed: string): string[] {
-	const needle = typed.trim().toLowerCase();
-	const recent = recentLocations.get(channelId) ?? [];
-	return recent.filter((entry) => entry.toLowerCase().includes(needle)).slice(0, 25);
-}
 
 const SCOPE_LABELS: Record<WeatherScope, string> = {
 	now: '지금 날씨',
@@ -139,6 +125,22 @@ async function buildImageReply(dataApi: DataApiClient, result: WeatherResult) {
 	fullCategory: ['일반']
 })
 export class WeatherCommand extends Command {
+	private readonly recentLocations = new BoundedMap<string, string[]>(500);
+
+	private rememberLocation(channelId: string, location: string): void {
+		const key = location.trim();
+		if (!key) return;
+		const previous = this.recentLocations.get(channelId) ?? [];
+		const next = [key, ...previous.filter((entry) => entry !== key)].slice(0, RECENT_LOCATION_LIMIT);
+		this.recentLocations.set(channelId, next);
+	}
+
+	private suggestLocations(channelId: string, typed: string): string[] {
+		const needle = typed.trim().toLowerCase();
+		const recent = this.recentLocations.get(channelId) ?? [];
+		return recent.filter((entry) => entry.toLowerCase().includes(needle)).slice(0, 25);
+	}
+
 	public override registerApplicationCommands(registry: Command.Registry) {
 		registry.registerChatInputCommand((builder) => {
 			builder
@@ -216,7 +218,7 @@ export class WeatherCommand extends Command {
 
 	public override async autocompleteRun(interaction: AutocompleteInteraction) {
 		const typed = interaction.options.getFocused();
-		await interaction.respond(suggestLocations(interaction.channelId, typed).map((location) => ({ name: location, value: location })));
+		await interaction.respond(this.suggestLocations(interaction.channelId, typed).map((location) => ({ name: location, value: location })));
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
@@ -240,7 +242,7 @@ export class WeatherCommand extends Command {
 			throw error;
 		}
 
-		rememberLocation(interaction.channelId, location);
+		this.rememberLocation(interaction.channelId, location);
 
 		const image = await buildImageReply(this.container.dataApi, result);
 		if (image) {

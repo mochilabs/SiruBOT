@@ -11,6 +11,8 @@ import { clampQueuePage, decodeQueueButtonId, QUEUE_VIEW_MESSAGES, type QueueBut
 type ParsedQueueButton = { view: QueueButtonView };
 
 export default class QueueViewButtonHandler extends InteractionHandler {
+	private readonly mutating = new Set<string>();
+
 	public constructor(ctx: InteractionHandler.LoaderContext, options: InteractionHandler.Options) {
 		super(ctx, {
 			...options,
@@ -62,7 +64,7 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 			return;
 		}
 
-		if (view.action === 'rm') await this.handleRemove(interaction, player, view, trackIndex);
+		if (view.action === 'rm') await this.handleRemove(interaction, player, view);
 		else await this.handleJumpTo(interaction, player, trackIndex);
 	}
 
@@ -85,22 +87,42 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 		});
 	}
 
-	private async handleRemove(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, view: QueueButtonView, trackIndex: number) {
-		await interaction.deferUpdate();
-		await player.queue.splice(trackIndex, 1);
-		void this.container.mixerService.preloadUpcoming(player).catch(() => null);
+	private async handleRemove(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, view: Extract<QueueButtonView, { action: 'rm' }>) {
+		// A fast double click would otherwise splice the same index twice.
+		const key = interaction.message?.id ?? `${interaction.channelId}:${interaction.user.id}`;
+		if (this.mutating.has(key)) {
+			await interaction.deferUpdate().catch(() => null);
+			return;
+		}
+		this.mutating.add(key);
+		try {
+			await interaction.deferUpdate();
+			if (view.token === null) return;
+			let currentIndex: number;
+			try {
+				currentIndex = resolveQueueSelection(player, view.token);
+			} catch (error) {
+				if (!(error instanceof UserError)) throw error;
+				await interaction.editReply({ components: [errorView(error.message)], flags: [MessageFlags.IsComponentsV2] }).catch(() => null);
+				return;
+			}
+			await player.queue.splice(currentIndex, 1);
+			void this.container.mixerService.preloadUpcoming(player).catch(() => null);
 
-		const remaining = getUserQueuedTracks(player);
-		const totalPages = Math.max(1, Math.ceil(remaining.length / QUEUE_PAGE_SIZE));
-		const page = clampQueuePage(view.page, totalPages);
+			const remaining = getUserQueuedTracks(player);
+			const totalPages = Math.max(1, Math.ceil(remaining.length / QUEUE_PAGE_SIZE));
+			const page = clampQueuePage(view.page, totalPages);
 
-		await interaction
-			.editReply({
-				components: [remaining.length === 0 ? queueEmpty() : queueList({ player, page, totalPages, authorId: view.ownerId })],
-				flags: [MessageFlags.IsComponentsV2],
-				allowedMentions: { roles: [], users: [] }
-			})
-			.catch(() => null);
+			await interaction
+				.editReply({
+					components: [remaining.length === 0 ? queueEmpty() : queueList({ player, page, totalPages, authorId: view.ownerId })],
+					flags: [MessageFlags.IsComponentsV2],
+					allowedMentions: { roles: [], users: [] }
+				})
+				.catch(() => null);
+		} finally {
+			this.mutating.delete(key);
+		}
 	}
 
 	private async handleJumpTo(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, trackIndex: number) {

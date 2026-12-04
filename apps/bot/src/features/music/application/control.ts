@@ -1,16 +1,11 @@
-import { emoji } from '@sirubot/utils';
+import { emoji, enqueueOperation } from '@sirubot/utils';
+import { isRepeatMode, type RepeatModeSetting } from '@sirubot/utils/guildSettingsContract';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from '@sirubot/utils/playerLimits';
 import { AppError } from '../../../lib/appError.ts';
 import type { Actor } from './actor.ts';
 import { MUSIC_ACCESS_MESSAGES, type MusicAccess } from './access.ts';
 
-export type MusicRepeatMode = 'off' | 'track' | 'queue';
-
-const REPEAT_MODES: readonly MusicRepeatMode[] = ['off', 'track', 'queue'];
-
-function isRepeatMode(value: string): value is MusicRepeatMode {
-	return REPEAT_MODES.some((mode) => mode === value);
-}
+export type MusicRepeatMode = RepeatModeSetting;
 
 export interface PlayerPort {
 	readonly paused: boolean;
@@ -81,6 +76,7 @@ export interface MusicControl {
 
 export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<P>): MusicControl {
 	const { access, getPlayer, settings, mixer, playback } = deps;
+	const guildChains = new Map<string, Promise<void>>();
 
 	function requireSong(guildId: string): { player: P; current: TrackPort } {
 		const player = getPlayer(guildId);
@@ -114,10 +110,13 @@ export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<
 					}
 				);
 			}
-			const saved = await settings.saveVolume(actor.guildId, volume);
-			const player = getPlayer(actor.guildId);
-			if (player) await player.setVolume(saved);
-			return { volume: saved, playing: player !== undefined };
+			const saved = await enqueueOperation(guildChains, actor.guildId, async () => {
+				const value = await settings.saveVolume(actor.guildId, volume);
+				const player = getPlayer(actor.guildId);
+				if (player) await player.setVolume(value);
+				return value;
+			});
+			return { volume: saved, playing: getPlayer(actor.guildId) !== undefined };
 		},
 
 		async pause(actor) {
@@ -141,14 +140,17 @@ export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<
 		async setRepeat(actor, mode) {
 			await access.authorize(actor);
 			if (!isRepeatMode(mode)) throw new AppError('invalid_input', `${emoji('error')} 잘못된 반복 모드 값이에요.`, { ephemeral: true });
-			const saved = await settings.saveRepeat(actor.guildId, mode);
-			const player = getPlayer(actor.guildId);
-			if (player) {
-				await player.setRepeatMode(saved);
-				// 'off'로 바뀔 때도 슬롯을 비워야 해요 — track-repeat 중 예열된 현재 곡이 off 전환 뒤에도 남아 ghost-repeat으로 재생되는 것을 막아요.
-				await mixer.clearNext(player).catch(() => null);
-			}
-			return { mode: saved, playing: player !== undefined };
+			const saved = await enqueueOperation(guildChains, actor.guildId, async () => {
+				const savedMode = await settings.saveRepeat(actor.guildId, mode);
+				const player = getPlayer(actor.guildId);
+				if (player) {
+					await player.setRepeatMode(savedMode);
+					// 'off'로 바뀔 때도 슬롯을 비워야 해요 — track-repeat 중 예열된 현재 곡이 off 전환 뒤에도 남아 ghost-repeat으로 재생되는 것을 막아요.
+					await mixer.clearNext(player).catch(() => null);
+				}
+				return savedMode;
+			});
+			return { mode: saved, playing: getPlayer(actor.guildId) !== undefined };
 		},
 
 		async seek(actor, positionMs) {

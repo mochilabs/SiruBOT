@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { advisoryXactLock } from "@sirubot/utils/advisoryLock";
 import { playerWebPlayUriSchema } from "@sirubot/utils/playerWeb";
 import { z } from "zod";
 
@@ -57,35 +58,43 @@ export const POST = createGuildApiHandler({
 
       const playlist = await ensureUserAndFavorites(authz.userId);
 
-      const existing = await db.playlistTrack.findFirst({
-        where: { playlistId: playlist.id, trackId: track.id },
+      const added = await db.$transaction(async (tx) => {
+        await advisoryXactLock(tx, `playlist:${playlist.id}`);
+
+        const existing = await tx.playlistTrack.findFirst({
+          where: { playlistId: playlist.id, trackId: track.id },
+        });
+        if (existing) return "exists" as const;
+
+        const count = await tx.playlistTrack.count({ where: { playlistId: playlist.id } });
+        if (count >= MAX_TRACKS_PER_PLAYLIST) return "full" as const;
+
+        const max = await tx.playlistTrack.aggregate({
+          where: { playlistId: playlist.id },
+          _max: { position: true },
+        });
+        await tx.playlistTrack.create({
+          data: {
+            playlistId: playlist.id,
+            trackId: track.id,
+            position: (max._max.position ?? -1) + 1,
+          },
+        });
+        return "added" as const;
       });
-      if (existing) {
+
+      if (added === "exists") {
         return NextResponse.json(
           { error: "이미 즐겨찾기에 추가된 곡이에요.", alreadyAdded: true },
           { status: 409 },
         );
       }
-
-      const count = await db.playlistTrack.count({ where: { playlistId: playlist.id } });
-      if (count >= MAX_TRACKS_PER_PLAYLIST) {
+      if (added === "full") {
         return NextResponse.json(
           { error: `즐겨찾기에는 곡을 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}개까지 담을 수 있어요.` },
           { status: 400 },
         );
       }
-
-      const max = await db.playlistTrack.aggregate({
-        where: { playlistId: playlist.id },
-        _max: { position: true },
-      });
-      await db.playlistTrack.create({
-        data: {
-          playlistId: playlist.id,
-          trackId: track.id,
-          position: (max._max.position ?? -1) + 1,
-        },
-      });
 
       return NextResponse.json({ success: true });
     } catch (error) {

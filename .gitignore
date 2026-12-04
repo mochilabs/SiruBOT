@@ -51,6 +51,9 @@ packages/prisma/src/client/
 # 시맨틱 코드 인덱스 (로컬 전용)
 .codebase-index/
 
+# OpenCode 로컬 설정 (프로바이더 키 포함)
+opencode.jsonc
+
 # Playwright MCP 스냅샷 산출물
 .playwright-mcp/
 

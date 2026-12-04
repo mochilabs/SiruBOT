@@ -2,14 +2,12 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { ApplicationIntegrationType, type AutocompleteInteraction, type ChatInputCommandInteraction, PermissionFlagsBits } from 'discord.js';
 import { emoji } from '@sirubot/utils';
-import { runSubcommandPreconditions, subcommandSummaries, type SubcommandModule } from '../../../../lib/subcommandDispatcher.ts';
+import { runSubcommandPreconditions, type SubcommandModule } from '../../../../lib/subcommandDispatcher.ts';
 import * as create from '../subcommands/create.ts';
 import * as del from '../subcommands/delete.ts';
 import * as list from '../subcommands/list.ts';
 
 const SUBCOMMANDS: SubcommandModule[] = [create, list, del];
-
-export const ANNOUNCE_SUBCOMMANDS = subcommandSummaries(SUBCOMMANDS);
 
 @ApplyOptions<Command.Options>({
 	enabled: true,

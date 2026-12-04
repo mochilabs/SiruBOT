@@ -89,8 +89,19 @@ function fakeDb() {
 			deleteMany: async ({ where }: { where: { giveawayId: string; userId: string } }) => ({
 				count: entries.get(where.giveawayId)?.delete(where.userId) ? 1 : 0
 			}),
-			findMany: async ({ where }: { where: { giveawayId: string } }) =>
-				[...(entries.get(where.giveawayId) ?? [])].map((userId) => ({ userId })),
+			findMany: async ({
+				where,
+				take,
+				cursor
+			}: {
+				where: { giveawayId: string };
+				take?: number;
+				cursor?: { giveawayId_userId: { userId: string } };
+			}) => {
+				const all = [...(entries.get(where.giveawayId) ?? [])].sort();
+				const start = cursor ? all.indexOf(cursor.giveawayId_userId.userId) + 1 : 0;
+				return all.slice(start, start + (take ?? all.length)).map((userId) => ({ userId }));
+			},
 			count: async ({ where }: { where: { giveawayId: string } }) => entries.get(where.giveawayId)?.size ?? 0
 		},
 		scheduledJob: {

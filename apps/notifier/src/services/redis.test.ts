@@ -49,9 +49,22 @@ describe('NotifierRedis memory fallback (REDIS_URL 없이 동작하는 단일 �
 		expect(await redis.incrWithTtl('counter', 60)).toBe(1);
 	});
 
-	it('always grants the lock in memory mode (단일 인스턴스 가정)', async () => {
+	it('serializes the lock in memory mode and expires it by ttl', async () => {
+		vi.useFakeTimers();
 		const redis = await memoryOnly();
-		expect(await redis.acquireLock('lock', 25)).toBe(true);
-		expect(await redis.acquireLock('lock', 25)).toBe(true);
+		const token = await redis.acquireLock('lock', 25);
+		expect(token).toBeTruthy();
+		expect(await redis.acquireLock('lock', 25)).toBeNull();
+		vi.advanceTimersByTime(25_001);
+		expect(await redis.acquireLock('lock', 25)).toBeTruthy();
+	});
+
+	it('releases only with the owning token', async () => {
+		const redis = await memoryOnly();
+		const token = await redis.acquireLock('lock', 25);
+		await redis.releaseLock('lock', 'not-the-token');
+		expect(await redis.acquireLock('lock', 25)).toBeNull();
+		await redis.releaseLock('lock', token!);
+		expect(await redis.acquireLock('lock', 25)).toBeTruthy();
 	});
 });

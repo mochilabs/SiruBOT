@@ -135,13 +135,14 @@ export function createPlayerWebResponder(): RedisBinding {
 			return { error: PLAY_TOO_FAST_MESSAGE };
 		}
 
-		const playback = await resolvePlaybackMember(guild, request.userId);
-		if ('error' in playback) return { error: playback.error };
-
-		cooldowns.set(cooldownKey, Date.now());
-		pruneCooldowns();
+		// Reserve before the first await so a second request in the same tick cannot enter too.
 		inFlight.add(guildId);
 		try {
+			const playback = await resolvePlaybackMember(guild, request.userId);
+			if ('error' in playback) return { error: playback.error };
+
+			cooldowns.set(cooldownKey, Date.now());
+			pruneCooldowns();
 			const result = await container.musicPlay.play(
 				playback.actor,
 				{

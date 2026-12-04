@@ -12,7 +12,7 @@ export function initDashboardSentry(): void {
 	const dsn = process.env.SENTRY_DSN;
 	if (!dsn) return;
 
-	const environment = process.env.NODE_ENV ?? 'development';
+	const environment = process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV || 'development';
 	const isProd = environment === 'production';
 
 	Sentry.init({
@@ -21,7 +21,6 @@ export function initDashboardSentry(): void {
 		release: process.env.SENTRY_RELEASE ?? process.env.VERSION ?? 'unknown',
 		tracesSampleRate: isProd ? 0.1 : 0,
 		maxBreadcrumbs: 50,
-		sendDefaultPii: false,
 		beforeSend: (event) => scrubSecrets(event)
 	});
 }

@@ -80,6 +80,8 @@ export interface GiveawaySummary {
 	endsAt: Date;
 }
 
+const ENTRY_CHUNK = 1000;
+
 const toCard = (
 	row: {
 		id: string;
@@ -327,19 +329,37 @@ export class GiveawayService implements Stoppable {
 
 			let current = row;
 			if (row.status === 'running') {
-				const entries = await this.deps.db.giveawayEntry.findMany({ where: { giveawayId }, select: { userId: true } });
-				const eligible = await this.eligibleEntrants(
-					row.guildId,
-					entries.map((e) => e.userId),
-					requirements
-				);
+				// Walk entries in userId order so a huge giveaway never loads every row (or every member) at once.
+				const eligible: string[] = [];
+				let entryCount = 0;
+				let cursorUser: string | undefined;
+				for (;;) {
+					const batch = await this.deps.db.giveawayEntry.findMany({
+						where: { giveawayId },
+						select: { userId: true },
+						orderBy: { userId: 'asc' },
+						take: ENTRY_CHUNK,
+						...(cursorUser ? { cursor: { giveawayId_userId: { giveawayId, userId: cursorUser } }, skip: 1 } : {})
+					});
+					if (batch.length === 0) break;
+					entryCount += batch.length;
+					eligible.push(
+						...(await this.eligibleEntrants(
+							row.guildId,
+							batch.map((e) => e.userId),
+							requirements
+						))
+					);
+					cursorUser = batch[batch.length - 1]!.userId;
+					if (batch.length < ENTRY_CHUNK) break;
+				}
 				const winnerIds = drawWinners(eligible, row.winnerCount, (max) => this.rng(max));
 				const { count } = await this.deps.db.giveaway.updateMany({
 					where: { id: giveawayId, status: 'running' },
-					data: { status: 'ended', winnerIds, entryCount: entries.length, eligibleCount: eligible.length, endedAt: this.now() }
+					data: { status: 'ended', winnerIds, entryCount, eligibleCount: eligible.length, endedAt: this.now() }
 				});
 				if (count === 0) return;
-				current = { ...row, status: 'ended', winnerIds, entryCount: entries.length, eligibleCount: eligible.length };
+				current = { ...row, status: 'ended', winnerIds, entryCount, eligibleCount: eligible.length };
 			} else if (row.announcedAt) {
 				return;
 			}

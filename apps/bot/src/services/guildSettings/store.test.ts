@@ -5,7 +5,7 @@ import { GuildSettingsStore } from './store.ts';
 
 function makeStore() {
 	const upsert = vi.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id, themePreset: 'blue' }));
-	const store = new GuildSettingsStore({ db: { guild: { upsert } } as unknown as Pick<PrismaClient, 'guild'> });
+	const store = new GuildSettingsStore({ db: { guild: { upsert, findUnique: async () => null } } as unknown as Pick<PrismaClient, 'guild'> });
 	return { store, upsert };
 }
 

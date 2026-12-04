@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@sirubot/prisma';
+import { advisoryXactLock } from '@sirubot/utils/advisoryLock';
 import { Track } from 'lavalink-client';
 import { isrcFields } from './recordingLink.ts';
 import { extractTrackData } from './trackData.ts';
@@ -19,20 +20,23 @@ export class PlaylistService {
 			update: {}
 		});
 
-		const playlist = await this.deps.db.playlist.findFirst({
-			where: { userId, name: '즐겨찾기' }
-		});
+		return await this.deps.db.$transaction(async (tx) => {
+			await advisoryXactLock(tx, `favorites:${userId}`);
+			const playlist = await tx.playlist.findFirst({
+				where: { userId, name: FAVORITES_PLAYLIST_NAME }
+			});
 
-		if (playlist) {
-			return playlist;
-		}
-
-		return await this.deps.db.playlist.create({
-			data: {
-				userId,
-				name: FAVORITES_PLAYLIST_NAME,
-				description: '즐겨찾기한 음악 목록이에요.'
+			if (playlist) {
+				return playlist;
 			}
+
+			return await tx.playlist.create({
+				data: {
+					userId,
+					name: FAVORITES_PLAYLIST_NAME,
+					description: '즐겨찾기한 음악 목록이에요.'
+				}
+			});
 		});
 	}
 
@@ -87,19 +91,8 @@ export class PlaylistService {
 		}
 
 		const data = extractTrackData(track);
-
-		if (playlist.name === FAVORITES_PLAYLIST_NAME) {
-			const existingTrack = await this.deps.db.playlistTrack.count({
-				where: {
-					playlistId: playlist.id,
-					trackId: data.id
-				}
-			});
-
-			if (existingTrack > 0) {
-				throw new Error('이미 즐겨찾기에 추가된 곡이에요.');
-			}
-		}
+		const playlistId = playlist.id;
+		const isFavorites = playlist.name === FAVORITES_PLAYLIST_NAME;
 
 		await this.deps.db.track.upsert({
 			where: { id: data.id },
@@ -107,10 +100,17 @@ export class PlaylistService {
 			update: {}
 		});
 
-		// max(position)+1 조회와 생성을 한 트랜잭션으로 묶어 동시 추가 시 unique 충돌 방지
+		// One advisory lock serializes duplicate checks and max(position)+1 for this playlist.
 		await this.deps.db.$transaction(async (tx) => {
+			await advisoryXactLock(tx, `playlist:${playlistId}`);
+
+			if (isFavorites) {
+				const existingTrack = await tx.playlistTrack.count({ where: { playlistId, trackId: data.id } });
+				if (existingTrack > 0) throw new Error('이미 즐겨찾기에 추가된 곡이에요.');
+			}
+
 			const maxPositionResult = await tx.playlistTrack.aggregate({
-				where: { playlistId: playlist.id },
+				where: { playlistId },
 				_max: { position: true }
 			});
 
@@ -118,7 +118,7 @@ export class PlaylistService {
 
 			return await tx.playlistTrack.create({
 				data: {
-					playlistId: playlist.id,
+					playlistId,
 					trackId: data.id,
 					position: nextPosition
 				}

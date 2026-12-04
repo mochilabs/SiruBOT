@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@sirubot/prisma';
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 import type { AppLogger } from '../../../../lib/appLogger.ts';
 import type { Stoppable } from '../../../../lib/lifecycle.ts';
 import { estimateTokens } from './tokenBudget.ts';
@@ -7,6 +8,7 @@ import { contentText, type ChannelHistoryState, type ChatMessage } from './types
 const HISTORY_MAX_TURNS = 150;
 const SUMMARY_PENDING_MAX = 120;
 const PERSIST_COALESCE_MS = 500;
+const MAX_RESIDENT_CHANNELS = 500;
 
 const historyLineCache = new WeakMap<ChatMessage, string>();
 const lineTokenCache = new WeakMap<ChatMessage, number>();
@@ -123,9 +125,9 @@ export class ChannelHistoryStore implements Stoppable {
 
 	private readonly channelHistories = new Map<string, ChannelHistoryState>();
 	/** row가 없다고 확인된 채널 — 메시지 삭제 리스너의 불필요한 DB 조회를 줄여요 */
-	private readonly emptyChannelIds = new Set<string>();
+	private readonly emptyChannelIds = new BoundedMap<string, true>(MAX_RESIDENT_CHANNELS);
 	/** channelId → guildId (persist 시 guildId 기록용, 대시보드 서버 단위 삭제를 위함) */
-	private readonly channelGuilds = new Map<string, string>();
+	private readonly channelGuilds = new BoundedMap<string, string>(MAX_RESIDENT_CHANNELS);
 	/** persist가 예약된 채널 (값=타이머) — 여기에 있으면 dirty */
 	private readonly pendingPersists = new Map<string, ReturnType<typeof setTimeout>>();
 	/** 진행 중인 DB 기록 — stop()이 끝까지 기다려요 */
@@ -139,8 +141,21 @@ export class ChannelHistoryStore implements Stoppable {
 		if (!state) {
 			state = defaultHistoryState();
 			this.channelHistories.set(channelId, state);
+			this.evictHistories();
 		}
 		return state;
+	}
+
+	/** Drops least-recently-touched channels, but never one with an unsaved persist. */
+	private evictHistories(): void {
+		if (this.channelHistories.size <= MAX_RESIDENT_CHANNELS) return;
+		for (const channelId of this.channelHistories.keys()) {
+			if (this.channelHistories.size <= MAX_RESIDENT_CHANNELS) return;
+			if (this.pendingPersists.has(channelId)) continue;
+			this.channelHistories.delete(channelId);
+			this.channelGuilds.delete(channelId);
+			this.emptyChannelIds.delete(channelId);
+		}
 	}
 
 	/** 저장된 상태를 직접 들여다봐요 — 없으면 생성하지 않고 undefined (요약기처럼 "있을 때만" 동작하는 용도) */
@@ -163,11 +178,12 @@ export class ChannelHistoryStore implements Stoppable {
 			const row = await this.deps.db.channelChatHistory.findUnique({ where: { channelId } });
 			if (!row) {
 				this.channelHistories.delete(channelId);
-				this.emptyChannelIds.add(channelId);
+				this.emptyChannelIds.set(channelId, true);
 				return;
 			}
 			this.emptyChannelIds.delete(channelId);
 			this.channelHistories.set(channelId, parseStoredHistory(row.messages));
+			this.evictHistories();
 			// 옛 기록에 guildId가 없으면 백필 (서버 단위 기록 삭제용)
 			const knownGuildId = this.channelGuilds.get(channelId);
 			if (knownGuildId && row.guildId !== knownGuildId) {

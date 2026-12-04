@@ -26,6 +26,7 @@ export class TrackHandler extends BaseLavalinkHandler implements TrackTransition
 	private readonly playbackWatchdog: PlaybackWatchdog;
 	private readonly queueAdvancer: QueueAdvancer;
 	private readonly trackStartOrchestrator: TrackStartOrchestrator;
+	private readonly listeners: Array<{ event: string; handler: (...args: any[]) => void }> = [];
 
 	constructor(
 		deps: LavalinkDeps,
@@ -37,12 +38,17 @@ export class TrackHandler extends BaseLavalinkHandler implements TrackTransition
 		this.queueAdvancer = new QueueAdvancer(this, this.logger, lavalinkManager, deps);
 		this.trackStartOrchestrator = new TrackStartOrchestrator(this, this.logger, lavalinkManager, deps);
 
-		this.lavalinkManager.on('trackStart', this.wrapAsyncHandler(this.handleTrackStart.bind(this), 'trackStart'));
-		this.lavalinkManager.on('trackEnd', this.wrapAsyncHandler(this.handleTrackEnd.bind(this), 'trackEnd'));
-		this.lavalinkManager.on('trackStuck', this.wrapAsyncHandler(this.handleTrackStuck.bind(this), 'trackStuck'));
-		this.lavalinkManager.on('trackError', this.wrapAsyncHandler(this.handleTrackError.bind(this), 'trackError'));
-		this.lavalinkManager.on('queueEnd', this.wrapAsyncHandler(this.handleQueueEnd.bind(this), 'queueEnd'));
-		this.lavalinkManager.on('playerDestroy', this.wrapAsyncHandler(this.handlePlayerDestroy.bind(this), 'playerDestroy'));
+		this.listen('trackStart', this.wrapAsyncHandler(this.handleTrackStart.bind(this), 'trackStart'));
+		this.listen('trackEnd', this.wrapAsyncHandler(this.handleTrackEnd.bind(this), 'trackEnd'));
+		this.listen('trackStuck', this.wrapAsyncHandler(this.handleTrackStuck.bind(this), 'trackStuck'));
+		this.listen('trackError', this.wrapAsyncHandler(this.handleTrackError.bind(this), 'trackError'));
+		this.listen('queueEnd', this.wrapAsyncHandler(this.handleQueueEnd.bind(this), 'queueEnd'));
+		this.listen('playerDestroy', this.wrapAsyncHandler(this.handlePlayerDestroy.bind(this), 'playerDestroy'));
+	}
+
+	private listen(event: string, handler: (...args: any[]) => void): void {
+		this.lavalinkManager.on(event as never, handler as never);
+		this.listeners.push({ event, handler });
 	}
 
 	private async handleTrackStart(player: CustomPlayer, track: Track | null, payload: TrackStartEvent) {
@@ -128,11 +134,9 @@ export class TrackHandler extends BaseLavalinkHandler implements TrackTransition
 	public cleanup() {
 		this.playbackWatchdog.cleanup();
 		this.queueAdvancer.cleanup();
-		this.lavalinkManager?.removeAllListeners('trackStart');
-		this.lavalinkManager?.removeAllListeners('trackEnd');
-		this.lavalinkManager?.removeAllListeners('trackStuck');
-		this.lavalinkManager?.removeAllListeners('trackError');
-		this.lavalinkManager?.removeAllListeners('queueEnd');
-		this.lavalinkManager?.removeAllListeners('playerDestroy');
+		for (const { event, handler } of this.listeners) {
+			this.lavalinkManager.off(event as never, handler as never);
+		}
+		this.listeners.length = 0;
 	}
 }

@@ -81,10 +81,12 @@ export class ObjectStore {
 		return true;
 	}
 
-	async list(bucket: string, prefix: string): Promise<StoredObject[]> {
+	async list(bucket: string, prefix: string, maxKeys: number): Promise<{ items: StoredObject[]; truncated: boolean }> {
 		const base = resolveBucketDir(this.root, bucket);
 		const out: StoredObject[] = [];
+		let truncated = false;
 		const walk = async (dir: string, rel: string): Promise<void> => {
+			if (truncated) return;
 			let entries;
 			try {
 				entries = await readdir(dir, { withFileTypes: true });
@@ -92,18 +94,24 @@ export class ObjectStore {
 				return;
 			}
 			for (const entry of entries) {
+				if (truncated) return;
 				const entryRel = rel ? `${rel}/${entry.name}` : entry.name;
 				const entryPath = path.join(dir, entry.name);
 				if (entry.isDirectory()) {
-					await walk(entryPath, entryRel);
+					// A prefix can only match below a directory that is a prefix of it.
+					if (!prefix || prefix.startsWith(`${entryRel}/`) || entryRel.startsWith(prefix)) await walk(entryPath, entryRel);
 				} else if (!prefix || entryRel.startsWith(prefix)) {
+					if (out.length >= maxKeys) {
+						truncated = true;
+						return;
+					}
 					const st = await stat(entryPath);
 					out.push(this.meta(bucket, entryRel, st.size, contentTypeForKey(entryRel), st.mtime));
 				}
 			}
 		};
 		await walk(base, '');
-		return out.sort((a, b) => a.key.localeCompare(b.key));
+		return { items: out.sort((a, b) => a.key.localeCompare(b.key)), truncated };
 	}
 
 	private meta(bucket: string, key: string, size: number, contentType: string, lastModified: Date): StoredObject {

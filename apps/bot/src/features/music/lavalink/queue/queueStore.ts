@@ -21,7 +21,7 @@ export class CachedQueueStore extends PendingWriteStore implements QueueStoreMan
 			'queueStore',
 			{
 				ttl: 30 * 60 * 1000,
-				maxSize: 1000
+				maxSize: 200
 			},
 			QUEUE_WRITE_COALESCE_MS,
 			queueDeps.logger
@@ -53,8 +53,8 @@ export class CachedQueueStore extends PendingWriteStore implements QueueStoreMan
 			typeof value === 'object' && value !== null && typeof player?.currentEpoch === 'number'
 				? ({ ...value, epoch: player.currentEpoch } as StoredQueue & { epoch: number })
 				: value;
-		const stringValue = this.stringify(enriched) as string;
-		await this.writeRaw(guildId, stringValue);
+		// Serialized lazily at flush time so a burst of mutations pays one JSON.stringify.
+		await this.writeRaw(guildId, enriched);
 	}
 
 	public async delete(guildId: string): Promise<void | boolean> {

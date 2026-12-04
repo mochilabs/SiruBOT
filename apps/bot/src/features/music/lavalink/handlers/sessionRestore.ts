@@ -230,7 +230,7 @@ export class SessionRestoreEngine {
 		}
 
 		const now = Date.now();
-		createdPlayer.lastPosition = lavalinkPlayer.state.position + (now - startTime);
+		createdPlayer.lastPosition = lavalinkPlayer.state.position + (lavalinkPlayer.paused ? 0 : now - startTime);
 		createdPlayer.lastPositionChange = now;
 		createdPlayer.ping.lavalink = lavalinkPlayer.state.ping;
 
@@ -490,10 +490,18 @@ export class SessionRestoreEngine {
 			.catch(() => null);
 	}
 
-	public estimatePosition(saved: { position?: number; lastPosition?: number; lastPositionChange?: number | null; savedAt?: number }): number {
+	public estimatePosition(saved: {
+		position?: number;
+		lastPosition?: number;
+		lastPositionChange?: number | null;
+		savedAt?: number;
+		paused?: boolean;
+	}): number {
 		const base = saved.lastPosition ?? saved.position ?? 0;
 		const at = saved.lastPositionChange ?? saved.savedAt ?? 0;
 		if (base <= 0 || at <= 0) return 0;
+		// A paused player's position does not advance with wall-clock time.
+		if (saved.paused) return Math.max(0, base);
 		const elapsed = Date.now() - at;
 		if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > FRESH_RESTORE_MAX_AGE_MS) return Math.max(0, base);
 		return Math.max(0, base + elapsed);
