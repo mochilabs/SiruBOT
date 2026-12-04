@@ -9,7 +9,8 @@ const STATE_KEY = `sirubot:social:chzzk:live:${CHANNEL_ID}`;
 
 class FakeRedis {
 	public store = new Map<string, string>();
-	public acquireLock = vi.fn(async () => true);
+	public acquireLock = vi.fn(async () => 'token');
+	public releaseLock = vi.fn(async () => undefined);
 	public get = vi.fn(async (key: string) => this.store.get(key) ?? null);
 	public set = vi.fn(async (key: string, value: string) => {
 		this.store.set(key, value);

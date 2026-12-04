@@ -194,14 +194,14 @@ export class ShardClient {
 		});
 	}
 
-	public reportStatus(status: ShardStatusPayload['status']): void {
+	public reportStatus(status: ShardStatusPayload['status'], shardId?: number): void {
 		if (!this.identity) return;
 
 		this.ws.send({
 			op: WsOp.SHARD_STATUS,
 			payload: {
 				status,
-				shardIds: this.identity.shardIds
+				shardIds: shardId === undefined ? this.identity.shardIds : [shardId]
 			}
 		});
 	}

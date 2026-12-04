@@ -65,8 +65,10 @@ export class GuildSettingsStore {
 		return this.upsertData(guildId, data);
 	}
 
-	public updateRow(guildId: string, data: Prisma.GuildUpdateInput): Promise<Guild> {
-		return this.deps.db.guild.update({ where: { id: guildId }, data });
+	public async updateRow(guildId: string, data: Prisma.GuildUpdateInput): Promise<Guild> {
+		const guild = await this.deps.db.guild.update({ where: { id: guildId }, data });
+		this.updateCache(guild);
+		return guild;
 	}
 
 	public async upsertData(guildId: string, data: Prisma.GuildUpdateInput): Promise<Guild> {

@@ -154,7 +154,7 @@ export default async function routes(fastify: FastifyInstance) {
 		}
 
 		function handleShardStatus(payload: ShardStatusPayload) {
-			registry.updateStatus(wsId, payload.status);
+			registry.updateStatus(wsId, payload.status, payload.shardIds);
 			if (payload.status !== 'ready') return;
 
 			const info = registry.getProcess(wsId);

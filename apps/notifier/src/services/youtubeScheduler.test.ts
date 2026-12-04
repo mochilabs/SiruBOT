@@ -35,7 +35,8 @@ function makeScheduler(options: {
 	const store = new Map<string, string>();
 	const redis = {
 		store,
-		acquireLock: vi.fn(async () => true),
+		acquireLock: vi.fn(async () => 'token'),
+		releaseLock: vi.fn(async () => undefined),
 		get: vi.fn(async (key: string) => store.get(key) ?? null),
 		set: vi.fn(async (key: string, value: string) => {
 			store.set(key, value);
