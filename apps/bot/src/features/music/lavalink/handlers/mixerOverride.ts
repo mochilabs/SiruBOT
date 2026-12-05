@@ -133,7 +133,8 @@ export async function sendOverride(
 		deps.logger.error(
 			`[mixer] override failed twice on guild ${player.guildId}: ${fatalError instanceof Error ? fatalError.message : String(fatalError)}`
 		);
-		await hardResync(deps, player);
+		// Reject when even the resync fails so callers can fall back to a plain play()/stop().
+		if (!(await hardResync(deps, player))) throw fatalError;
 		return 'resynced';
 	}
 }
@@ -144,7 +145,7 @@ function onOverriddenTimeout(deps: LavalinkDeps, player: CustomPlayer, idemKey: 
 	scheduleRecoveryProbe(deps, player);
 }
 
-export async function hardResync(deps: LavalinkDeps, player: CustomPlayer): Promise<void> {
+export async function hardResync(deps: LavalinkDeps, player: CustomPlayer): Promise<boolean> {
 	try {
 		clearMixerRuntime(player);
 		const state = await deps.mixerService.getState(player).catch(() => null);
@@ -182,10 +183,12 @@ export async function hardResync(deps: LavalinkDeps, player: CustomPlayer): Prom
 			}
 		}
 		player.mixerRuntime.lastTargetUid = getTrackUid(getTargetNextTrack(player));
+		return true;
 	} catch (resyncError: unknown) {
 		deps.logger.error(
 			`[mixer] hard resync failed on guild ${player.guildId}: ${resyncError instanceof Error ? resyncError.message : String(resyncError)}`
 		);
+		return false;
 	}
 }
 

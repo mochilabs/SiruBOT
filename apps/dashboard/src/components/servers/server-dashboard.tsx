@@ -257,7 +257,7 @@ export function ServerDashboard({
                     )}
                     {item.key === "music" && <MusicSettings guildId={guildId} />}
                     {item.key === "player-live" && (
-                      <PlayerLiveTab guildId={guildId} />
+                      <PlayerLiveTab guildId={guildId} visible={tab === item.key} />
                     )}
                     {item.key === "stats" && <ServerStatsTab guildId={guildId} />}
                     {item.key === "channels" && (

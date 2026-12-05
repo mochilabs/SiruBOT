@@ -25,6 +25,7 @@ import { registerTtsRoutes } from './tts.ts';
 import { registerBotAdminRoutes } from './bot-admin.ts';
 import { registerGiveawayRoutes } from './giveaway.ts';
 import { registerPanelRoutes } from './panel.ts';
+import { registerTicketRoutes } from './ticket.ts';
 import { registerIncidentNoticeRoutes } from './incident-notice.ts';
 
 export interface RouteDeps {
@@ -81,6 +82,7 @@ export async function registerRoutes(fastify: FastifyInstance, deps: RouteDeps):
 	registerIncidentNoticeRoutes(fastify);
 	registerPanelRoutes(fastify);
 	registerGiveawayRoutes(fastify);
+	registerTicketRoutes(fastify);
 
 	await registerSocialRoutes(fastify, deps);
 }

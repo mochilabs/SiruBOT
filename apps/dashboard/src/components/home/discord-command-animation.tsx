@@ -133,6 +133,48 @@ export const slideConfigs: SlideConfig[] = [
 	},
 ];
 
+const QUICK_COMMANDS: ReadonlyArray<{ label: string; slide: number }> = [
+	{ label: "재생", slide: 1 },
+	{ label: "추천", slide: 2 },
+	{ label: "대기열", slide: 3 },
+	{ label: "TTS", slide: 8 },
+	{ label: "AI", slide: 4 },
+	{ label: "날씨", slide: 6 },
+	{ label: "출석", slide: 9 },
+	{ label: "주사위", slide: 7 },
+];
+
+const MEMBER_GROUPS: ReadonlyArray<{ name: string; members: ReadonlyArray<{ name: string; status: "online" | "idle" | "dnd" | "offline"; role?: string }> }> = [
+	{
+		name: "운영진",
+		members: [
+			{ name: "서누", status: "online", role: "관리자" },
+			{ name: "하나", status: "online", role: "운영진" },
+		],
+	},
+	{
+		name: "DJ",
+		members: [{ name: "민준", status: "idle", role: "DJ" }],
+	},
+	{
+		name: "멤버",
+		members: [
+			{ name: "지우", status: "online" },
+			{ name: "수아", status: "dnd" },
+			{ name: "도윤", status: "online" },
+			{ name: "예린", status: "idle" },
+			{ name: "시루", status: "online", role: "봇" },
+		],
+	},
+];
+
+const MEMBER_STATUS: Record<"online" | "idle" | "dnd" | "offline", string> = {
+	online: "bg-success",
+	idle: "bg-[#f0b232]",
+	dnd: "bg-destructive",
+	offline: "bg-discord-text-muted/50",
+};
+
 const SIDEBAR_CHANNELS: ReadonlyArray<{ name: string; voice?: boolean; slideIndex: number }> = [
 	{ name: "공지", slideIndex: 6 },
 	{ name: "수다방", slideIndex: 7 },
@@ -193,10 +235,9 @@ function EqualizerBars({ playing }: { playing: boolean }) {
 
 function Container({ children }: { children: ReactNode }) {
 	return (
-		<div
-			className="w-full max-w-lg space-y-2.5 rounded-control border border-discord-btn-active bg-discord-embed p-3.5 shadow-sm"
-		>
-			{children}
+		<div className="relative w-full max-w-lg overflow-hidden rounded-control bg-discord-embed py-3.5 pl-4 pr-3.5 shadow-sm">
+			<span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-primary-control" />
+			<div className="space-y-2.5">{children}</div>
 		</div>
 	);
 }
@@ -897,6 +938,7 @@ interface DiscordCommandAnimationProps {
 	active?: boolean;
 	compactSidebar?: boolean;
 	hideSidebar?: boolean;
+	showMembers?: boolean;
 	playerSync?: ShowcasePlayerSync;
 	scrollProgress?: MotionValue<number>;
 	className?: string;
@@ -910,6 +952,7 @@ export function DiscordCommandAnimation({
 	active = true,
 	compactSidebar = false,
 	hideSidebar = false,
+	showMembers = false,
 	playerSync,
 	scrollProgress,
 	className,
@@ -1185,27 +1228,38 @@ export function DiscordCommandAnimation({
 					)}
 				</div>
 
-				<div className="flex h-[18.5rem] shrink-0 flex-col justify-end gap-3 overflow-hidden p-3 [mask-image:linear-gradient(to_bottom,transparent_0%,black_14%,black_100%)] sm:h-[22rem] sm:gap-3.5 sm:p-5 lg:h-[23.5rem]">
-					{previousSlide && (
+				<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+					<div className="flex shrink-0 items-start gap-3 px-4 pt-4 sm:px-5">
+						<span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-discord-btn-active text-discord-text">
+							{currentSlide.voice ? <Volume2 size={20} aria-hidden /> : <Hash size={20} aria-hidden />}
+						</span>
+						<div className="min-w-0">
+							<p className="truncate text-base font-extrabold text-discord-text">{currentSlide.channel}</p>
+							<p className="truncate text-xs text-discord-text-muted">{currentSlide.topic}</p>
+						</div>
+					</div>
+					<div className="mt-auto flex min-h-0 flex-col justify-end gap-3 overflow-hidden p-3 [mask-image:linear-gradient(to_bottom,transparent_0%,black_8%,black_100%)] sm:gap-3.5 sm:px-5">
+						{previousSlide && (
+							<Exchange
+								key={`prev-${previousIndex}`}
+								slide={previousSlide}
+								phase="reply"
+								clicked
+								playing={false}
+								muted
+							/>
+						)}
 						<Exchange
-							key={`prev-${previousIndex}`}
-							slide={previousSlide}
-							phase="reply"
-							clicked
-							playing={false}
-							muted
+							key={`current-${safeIndex}`}
+							slide={currentSlide}
+							phase={phase}
+							clicked={clicked}
+							playing={active}
+							playerSync={playerSync}
+							onSelectSlide={onSelectSlide}
+							onInteract={handleUserInteract}
 						/>
-					)}
-					<Exchange
-						key={`current-${safeIndex}`}
-						slide={currentSlide}
-						phase={phase}
-						clicked={clicked}
-						playing={active}
-						playerSync={playerSync}
-						onSelectSlide={onSelectSlide}
-						onInteract={handleUserInteract}
-					/>
+					</div>
 				</div>
 
 				<div className="relative border-t border-discord-btn-active p-3 sm:px-4">
@@ -1257,7 +1311,55 @@ export function DiscordCommandAnimation({
 						)}
 					</div>
 				</div>
+
+				<div className="flex items-center gap-1 overflow-x-auto border-t border-discord-btn-active px-3 py-2 sm:px-4">
+					{QUICK_COMMANDS.map((chip) => (
+						<button
+							key={chip.label}
+							type="button"
+							onClick={() => {
+								onSelectSlide?.(chip.slide);
+								handleUserInteract();
+							}}
+							className={cn(
+								"shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+								safeIndex === chip.slide
+									? "bg-discord-primary/20 text-discord-light ring-1 ring-discord-primary/40"
+									: "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",
+							)}
+						>
+							{chip.label}
+						</button>
+					))}
+					<span className="ml-auto flex size-7 shrink-0 items-center justify-center rounded-full bg-discord-btn-active text-discord-text" aria-hidden>
+						<Volume2 size={12} />
+					</span>
+				</div>
 			</div>
+
+			{showMembers && (
+				<aside className="hidden w-40 shrink-0 flex-col gap-3 overflow-hidden border-l border-discord-btn-active bg-discord-embed p-3 lg:flex">
+					{MEMBER_GROUPS.map((group) => (
+						<div key={group.name}>
+							<p className="mb-1 px-1 text-2xs font-bold uppercase tracking-wide text-discord-text-muted">{group.name} · {group.members.length}</p>
+							<ul className="space-y-0.5">
+								{group.members.map((member) => (
+									<li key={member.name} className="flex items-center gap-2 rounded-control-inner px-1 py-1">
+										<span className="relative shrink-0">
+											<span className="flex size-6 items-center justify-center rounded-full bg-discord-btn-active text-3xs font-bold text-discord-text">
+												{member.name.slice(0, 1)}
+											</span>
+											<span className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-discord-embed", MEMBER_STATUS[member.status])} aria-hidden />
+										</span>
+										<span className={cn("min-w-0 flex-1 truncate text-xs font-semibold", member.status === "offline" ? "text-discord-text-muted" : "text-discord-text")}>{member.name}</span>
+										{member.role && <span className="shrink-0 rounded-sm bg-discord-btn-active px-1 py-px text-3xs font-bold text-discord-text-muted">{member.role}</span>}
+									</li>
+								))}
+							</ul>
+						</div>
+					))}
+				</aside>
+			)}
 
 			<m.div
 				aria-hidden

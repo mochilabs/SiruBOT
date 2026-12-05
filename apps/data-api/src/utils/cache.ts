@@ -117,13 +117,14 @@ export class SharedCache {
 	}
 
 	public async set(key: string, value: string, ttlSeconds: number): Promise<void> {
-		if (!this.admissionGate(key)) return;
 		if (this.client?.isReady) {
 			try {
 				await this.client.set(key, value, { EX: ttlSeconds });
 				return;
 			} catch {}
 		}
+		// The cardinality gate bounds the in-memory fallback only; dropping Redis writes would silently disable caching.
+		if (!this.admissionGate(key)) return;
 		if (memory.size >= MAX_KEYS) {
 			const now = Date.now();
 			for (const [k, entry] of memory) {

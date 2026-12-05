@@ -14,7 +14,11 @@ const envSchema = z
 		CUSTOM_COMMAND_DRAFT_MODEL: z.string().optional(),
 		OHAASA_REFRESH_AT: z.string().default('06:50'),
 		DATABASE_URL: z.string().optional(),
-		MEMORY_TIDY_ENABLED: z.coerce.boolean().default(true),
+		// z.coerce.boolean() would read the string 'false' as true.
+		MEMORY_TIDY_ENABLED: z
+			.enum(['true', 'false'])
+			.default('true')
+			.transform((value) => value === 'true'),
 		MEMORY_TIDY_AT: z.string().default('00:00'),
 		MEMORY_TIDY_BATCH_SIZE: z.coerce.number().int().positive().max(200).default(40),
 		ISRC_ENRICH_ENABLED: z

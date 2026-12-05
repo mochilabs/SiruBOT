@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -57,13 +57,17 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 	const [transcriptLoading, setTranscriptLoading] = useState(false);
 	const [closeTarget, setCloseTarget] = useState<TicketRow | null>(null);
 	const [closing, setClosing] = useState(false);
+	// A slow response for the previous status must not overwrite the newer list.
+	const requestSeq = useRef(0);
 
 	const load = useCallback(async () => {
+		const seq = ++requestSeq.current;
 		await withPending(setLoading, async () => {
 			setError(null);
 			try {
 				const res = await fetch(`/api/servers/${guildId}/ticket/tickets?status=${status}`, { cache: "no-store" });
 				const body = (await res.json().catch(() => null)) as { tickets?: TicketRow[]; error?: string } | null;
+				if (seq !== requestSeq.current) return;
 				if (!res.ok || !body?.tickets) {
 					setError(body?.error ?? "티켓 목록을 불러오지 못했어요.");
 					setTickets([]);
@@ -71,6 +75,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 				}
 				setTickets(body.tickets);
 			} catch {
+				if (seq !== requestSeq.current) return;
 				setError("티켓 목록을 불러오지 못했어요.");
 				setTickets([]);
 			}

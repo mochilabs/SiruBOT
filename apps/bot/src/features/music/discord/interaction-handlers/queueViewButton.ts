@@ -106,7 +106,15 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 				await interaction.editReply({ components: [errorView(error.message)], flags: [MessageFlags.IsComponentsV2] }).catch(() => null);
 				return;
 			}
-			await player.queue.splice(currentIndex, 1);
+			// currentIndex is a getUserQueuedTracks() index; remove the matching raw queue slot instead.
+			const targetTrack = getUserQueuedTracks(player)[currentIndex];
+			if (!targetTrack) {
+				await interaction
+					.editReply({ components: [errorView(QUEUE_VIEW_MESSAGES.noSelection)], flags: [MessageFlags.IsComponentsV2] })
+					.catch(() => null);
+				return;
+			}
+			await player.queue.splice(player.queue.tracks.indexOf(targetTrack), 1);
 			void this.container.mixerService.preloadUpcoming(player).catch(() => null);
 
 			const remaining = getUserQueuedTracks(player);

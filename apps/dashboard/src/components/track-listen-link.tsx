@@ -7,11 +7,13 @@ interface TrackListenLinkProps {
 }
 
 export function TrackListenLink({ url, title, compact = false }: TrackListenLinkProps) {
-	if (!url) return null;
+	// Track URLs come from Lavalink metadata and user playlists, so only http(s) may become a link.
+	const safeUrl = url && /^https?:\/\//i.test(url) ? url : null;
+	if (!safeUrl) return null;
 
 	return (
 		<a
-			href={url}
+			href={safeUrl}
 			target="_blank"
 			rel="noopener noreferrer"
 			title={`${title} 듣기`}

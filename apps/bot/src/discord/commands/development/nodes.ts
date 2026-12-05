@@ -52,7 +52,7 @@ export class NodesCommand extends Command {
 				lines.push(`${statusEmoji} **${id}**: \`${node.options.host}:${node.options.port}\``);
 
 				if (stats) {
-					const cpuLoad = (stats.cpu?.lavalinkLoad * 100).toFixed(1);
+					const cpuLoad = ((stats.cpu?.lavalinkLoad ?? 0) * 100).toFixed(1);
 					const memUsed = (stats.memory?.used / 1024 / 1024).toFixed(1);
 					const memTotal = (stats.memory?.reservable / 1024 / 1024).toFixed(1);
 					const players = stats.players ?? 0;

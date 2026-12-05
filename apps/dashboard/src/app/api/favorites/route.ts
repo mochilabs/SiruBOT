@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { db } from "@/lib/db";
-import { FAVORITES_PLAYLIST_NAME } from "@/lib/playlist-constants";
+import { FAVORITES_PLAYLIST_NAME, MAX_TRACKS_PER_PLAYLIST } from "@/lib/playlist-constants";
 import { ensureUserAndFavorites } from "@/lib/playlist-favorites";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 
@@ -41,6 +41,9 @@ export const POST = createGuildApiHandler({
         });
         if (existing) return null;
 
+        const count = await tx.playlistTrack.count({ where: { playlistId: playlist.id } });
+        if (count >= MAX_TRACKS_PER_PLAYLIST) return "full" as const;
+
         const maxPosition = await tx.playlistTrack.aggregate({
           where: { playlistId: playlist.id },
           _max: { position: true },
@@ -55,6 +58,12 @@ export const POST = createGuildApiHandler({
         });
       });
 
+      if (added === "full") {
+        return NextResponse.json(
+          { error: `즐겨찾기에는 곡을 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}개까지 담을 수 있어요.` },
+          { status: 400 },
+        );
+      }
       if (!added) {
         return NextResponse.json(
           { error: "이미 즐겨찾기에 추가된 곡이에요.", alreadyAdded: true },

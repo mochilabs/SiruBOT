@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { collectPieces } from './pieceScan.testing.ts';
+import { collectPieces, discoverPieceRoots } from './pieceScan.testing.ts';
+import { PIECE_ROOTS } from './pieceRoots.ts';
 
 const KNOWN_DUPLICATES: string[] = [];
 
@@ -183,5 +184,9 @@ describe('sapphire piece inventory', () => {
 	it('command categories (explicit, or derived from the folder under commands/) match the snapshot', () => {
 		const commands = pieces.filter((p) => p.key.startsWith('commands:'));
 		expect(commands.map((p) => `${p.key.slice('commands:'.length)}=${p.category}`).sort()).toEqual(EXPECTED_COMMAND_CATEGORIES);
+	});
+
+	it('PIECE_ROOTS lists every piece-bearing directory on disk', () => {
+		expect(discoverPieceRoots()).toEqual([...PIECE_ROOTS].sort());
 	});
 });

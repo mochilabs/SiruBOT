@@ -79,6 +79,8 @@ export const POST = createGuildApiHandler({
       }
 
       await db.$transaction(async (tx) => {
+        // Same advisory-lock key as every other playlist mutation, so reorder can't race an add.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`playlist:${playlistId}`}))`;
         // Temporarily move the target track to a position outside the unique bounds (-1)
         await tx.playlistTrack.update({
           where: { id: targetTrack.id },

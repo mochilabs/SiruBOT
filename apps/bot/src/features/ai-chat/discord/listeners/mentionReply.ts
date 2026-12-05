@@ -69,7 +69,11 @@ export class MentionReplyListener extends Listener {
 
 		// 같은 채널 턴이 진행 중이면 조용히 무시하지 않고 안내해요.
 		// 채널 턴을 확보한 뒤에 유저 사용량을 소모하고, 소모에 실패하면 채널 턴도 바로 돌려줘요.
-		const turn = await this.container.aiChat.acquireChatTurn(channelId, message.author.id);
+		const turn = await this.container.aiChat.acquireChatTurn(channelId, message.author.id).catch((error: unknown) => {
+			this.container.logger.warn(`[mentionReply] Failed to acquire chat turn: ${error}`);
+			return null;
+		});
+		if (!turn) return;
 		if (!turn.ok) {
 			const denial = turn.denial;
 			await message

@@ -8,7 +8,7 @@ import { LayoutDashboard, MessageSquare } from "lucide-react";
 import { DiscordCommandAnimation, type ShowcasePlayerSync } from "@/components/home/discord-command-animation";
 import { useDemoPlayback } from "@/components/home/hero-demo-playback";
 import { HeroDashboardStage } from "@/components/home/hero-stage-dashboard";
-import { motionBase, motionSlow } from "@/components/motion/durations";
+import { motionSlow } from "@/components/motion/durations";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
@@ -24,10 +24,10 @@ const COMMAND_SLIDES = [1, 0, 2, 3] as const;
 const ROTATE_MS = 8500;
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
-// 뒤로 물러난 카드는 오른쪽 위로 비켜 서고, 앞 카드는 그 위를 덮어요. 두 카드의 크기는 항상 같아요.
-const FRONT = { x: 0, y: 0, scale: 1, opacity: 1 };
-const BACK_WIDE = { x: 14, y: -14, scale: 0.94, opacity: 0.5 };
-const BACK_NARROW = { x: 10, y: -10, scale: 0.96, opacity: 0.5 };
+// 뒤 카드는 오른쪽 위로 비켜 서고, 앞 카드는 그 위를 덮어요. 두 카드의 크기는 항상 같아요.
+const FRONT = { x: 0, y: 0, scale: 1 };
+const BACK_WIDE = { x: 28, y: -28, scale: 0.985 };
+const BACK_NARROW = { x: 14, y: -14, scale: 0.99 };
 
 export function HeroCompositeStage() {
 	const [tab, setTab] = useState<HeroStageTab>("discord");
@@ -38,7 +38,8 @@ export function HeroCompositeStage() {
 	const isWide = useMediaQuery("(min-width: 640px)");
 	const { ref, inView } = useInView({ threshold: 0.2 });
 
-	const autoPlaying = pauseReasons.size === 0 && !shouldReduce;
+	const rotationEnabled = pauseReasons.size === 0 && !shouldReduce;
+	const demoRunning = inView && !shouldReduce;
 	const playback = useDemoPlayback(inView, shouldReduce);
 
 	const updatePauseReason = (reason: HeroStagePauseReason, paused: boolean) => {
@@ -57,12 +58,12 @@ export function HeroCompositeStage() {
 	};
 
 	useEffect(() => {
-		if (!autoPlaying || !inView) return undefined;
+		if (!rotationEnabled || !inView) return undefined;
 		const timer = window.setTimeout(() => {
 			setTab((current) => TABS[(TABS.findIndex((item) => item.id === current) + 1) % TABS.length].id);
 		}, ROTATE_MS);
 		return () => window.clearTimeout(timer);
-	}, [autoPlaying, inView, tab]);
+	}, [rotationEnabled, inView, tab]);
 
 	const onTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
 		const currentIndex = TABS.findIndex((item) => item.id === tab);
@@ -98,7 +99,7 @@ export function HeroCompositeStage() {
 	return (
 		<div
 			ref={ref}
-			className="relative mx-auto w-full max-w-5xl"
+			className="relative mx-auto w-full"
 			onPointerEnter={() => updatePauseReason("pointer", true)}
 			onPointerLeave={() => updatePauseReason("pointer", false)}
 			onFocusCapture={() => updatePauseReason("focus", true)}
@@ -112,37 +113,35 @@ export function HeroCompositeStage() {
 				if (event.key !== "Tab") updatePauseReason("manual", true);
 			}}
 		>
-			<div className="mb-4 flex items-center gap-2 px-0.5">
-				<div role="tablist" aria-label="시루 미리보기" className="flex min-w-0 gap-1" onKeyDown={onTabKeyDown}>
-					{TABS.map((item) => {
-						const selected = item.id === tab;
-						return (
-							<button
-								key={item.id}
-								ref={(node) => {
-									if (node) tabRefs.current.set(item.id, node);
-									else tabRefs.current.delete(item.id);
-								}}
-								type="button"
-								role="tab"
-								id={`hero-tab-${item.id}`}
-								aria-selected={selected}
-								aria-controls={`hero-panel-${item.id}`}
-								tabIndex={selected ? 0 : -1}
-								onClick={() => selectTab(item.id)}
-								className={cn(
-									"inline-flex cursor-pointer items-center gap-1.5 rounded-control px-2.5 py-1.5 text-xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
-									selected
-										? "bg-surface-2 text-foreground shadow-sm ring-1 ring-border-subtle"
-										: "text-muted-foreground hover:text-foreground",
-								)}
-							>
-								<item.icon size={14} aria-hidden />
-								<span className="whitespace-nowrap">{item.label}</span>
-							</button>
-						);
-					})}
-				</div>
+			<div role="tablist" aria-label="시루 미리보기" className="mb-4 flex min-w-0 gap-1 px-0.5" onKeyDown={onTabKeyDown}>
+				{TABS.map((item) => {
+					const selected = item.id === tab;
+					return (
+						<button
+							key={item.id}
+							ref={(node) => {
+								if (node) tabRefs.current.set(item.id, node);
+								else tabRefs.current.delete(item.id);
+							}}
+							type="button"
+							role="tab"
+							id={`hero-tab-${item.id}`}
+							aria-selected={selected}
+							aria-controls={`hero-panel-${item.id}`}
+							tabIndex={selected ? 0 : -1}
+							onClick={() => selectTab(item.id)}
+							className={cn(
+								"inline-flex cursor-pointer items-center gap-1.5 rounded-control px-2.5 py-1.5 text-xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+								selected
+									? "bg-surface-2 text-foreground shadow-sm ring-1 ring-border-subtle"
+									: "text-muted-foreground hover:text-foreground",
+							)}
+						>
+							<item.icon size={14} aria-hidden />
+							<span className="whitespace-nowrap">{item.label}</span>
+						</button>
+					);
+				})}
 			</div>
 
 			<div className="relative h-[30rem] sm:h-[32rem]">
@@ -161,30 +160,26 @@ export function HeroCompositeStage() {
 							transition={{
 								duration: shouldReduce ? 0 : motionSlow,
 								ease: EASE_OUT,
-								opacity: { duration: shouldReduce ? 0 : motionBase, ease: EASE_OUT },
-							}}
-							onClick={() => {
-								if (!isFront) selectTab(item.id);
 							}}
 							style={{ zIndex: isFront ? 2 : 1 }}
 							className={cn(
-								"absolute left-0 top-3.5 right-3.5 bottom-0 origin-top-right overflow-hidden rounded-card bg-surface-1 shadow-xl ring-1 ring-border-subtle sm:top-[14px] sm:right-[14px]",
-								!isFront && "cursor-pointer",
+								"absolute bottom-0 left-0 right-3.5 top-3.5 origin-top-right overflow-hidden rounded-card shadow-xl ring-1 ring-border-subtle transition-colors duration-slow sm:right-7 sm:top-7",
+								"bg-surface-1",
 							)}
 						>
-							{/* 뒤 카드는 투명도로 가라앉히고, 앞 카드만 보이도록 위에 겹쳐요. */}
-							<div className="absolute inset-0">
+							<div className={cn("absolute inset-0 transition-opacity duration-slow", !isFront && "opacity-55")}>
 								{item.id === "discord" ? (
 									<DiscordCommandAnimation
 										activeSlide={slide}
-										active={autoPlaying && isFront}
+										active={demoRunning && isFront}
 										hideSidebar
+										showMembers
 										className="h-full w-full max-w-none rounded-none shadow-none ring-0 [&>div.flex-1>div:nth-child(2)]:min-h-0 [&>div.flex-1>div:nth-child(2)]:flex-1 [&>div.flex-1>div:nth-child(2)]:max-h-none"
 										playerSync={playerSync}
 										onSelectSlide={setSlide}
 										onUserInteract={() => updatePauseReason("manual", true)}
 										onDone={() => {
-											if (!autoPlaying) return;
+											if (!demoRunning || !isFront) return;
 											setSlide((current) => {
 												const index = COMMAND_SLIDES.indexOf(current as (typeof COMMAND_SLIDES)[number]);
 												return COMMAND_SLIDES[(index + 1) % COMMAND_SLIDES.length];
@@ -192,7 +187,7 @@ export function HeroCompositeStage() {
 										}}
 									/>
 								) : (
-									<HeroDashboardStage playback={playback} reduceMotion={shouldReduce || !isFront} />
+									<HeroDashboardStage />
 								)}
 							</div>
 						</m.div>

@@ -46,7 +46,7 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
     const search = query.trim().toLocaleLowerCase();
     return (data?.guilds ?? []).filter((guild) => guild.isManageable && guild.name.toLocaleLowerCase().includes(search));
   }, [data?.guilds, query]);
-  const tab = searchParams.get("tab") ?? "ai";
+  const tab = searchParams.get("tab") ?? "overview";
 
   const closePicker = () => { setDesktopOpen(false); setMobileOpen(false); setQuery(""); };
   const navigate = (guild: EnrichedGuild) => {

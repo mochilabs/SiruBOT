@@ -15,7 +15,8 @@ interface LoginPageProps {
 /** 오픈 리다이렉트 방지 및 동일 오리진 절대 URL을 상대 경로로 정규화 */
 function sanitizeCallbackUrl(raw: string | undefined, requestHost: string | null): string {
 	if (!raw) return "/servers";
-	if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+	// Browsers treat backslashes as slashes for http(s) URLs, so "/\evil.com" would leave the site.
+	if (raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\") && !/[\u0000-\u001f\u007f]/.test(raw)) return raw;
 	if (requestHost) {
 		try {
 			const parsed = new URL(raw);

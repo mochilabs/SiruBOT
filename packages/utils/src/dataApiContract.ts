@@ -53,7 +53,7 @@ export const profileCardSchema = z.object({
 		.trim()
 		.min(1)
 		.max(8)
-		.regex(/^[A-Za-z0-9]+$/, '영문/숫자 4자리 태그만 지원해요')
+		.regex(/^[A-Za-z0-9]+$/, '영문/숫자 태그만 지원해요 (최대 8자)')
 		.nullable()
 		.default(null),
 	guildTagBadgeUrl: z.string().url().nullable().default(null),

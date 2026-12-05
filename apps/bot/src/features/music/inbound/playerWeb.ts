@@ -371,7 +371,11 @@ async function applyQueueControl(request: PlayerWebControlRequest, guild: Guild,
 			if (userTracks.length === 0) {
 				throw new AppError('not_found', '대기열이 비어 있어요.', { ephemeral: true });
 			}
-			await player.queue.splice(0, userTracks.length);
+			// Pre-added related tracks may be interleaved, so remove by identity instead of a leading slice.
+			for (const track of userTracks) {
+				const rawIndex = player.queue.tracks.indexOf(track);
+				if (rawIndex >= 0) await player.queue.splice(rawIndex, 1);
+			}
 			break;
 		}
 		case 'queue-remove': {
@@ -379,7 +383,8 @@ async function applyQueueControl(request: PlayerWebControlRequest, guild: Guild,
 			if (typeof index !== 'number' || index < 0 || index >= userTracks.length) {
 				throw new AppError('not_found', '해당 번호의 곡이 대기열에 없어요.', { ephemeral: true });
 			}
-			await player.queue.splice(index, 1);
+			// The index is over getUserQueuedTracks(); remove the matching raw slot.
+			await player.queue.splice(player.queue.tracks.indexOf(userTracks[index]!), 1);
 			break;
 		}
 		case 'queue-move': {

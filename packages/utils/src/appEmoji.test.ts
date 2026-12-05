@@ -59,7 +59,7 @@ describe('서버 테마 이모지', () => {
 });
 
 describe('app emoji load contract', () => {
-	it('빈 매핑은 캐시하지 않고 loadPromise를 리셋한 뒤 30초 재시도를 한 번만 예약해요', async () => {
+	it('빈 매핑은 캐시하지 않고 loadPromise를 리셋한 뒤 30초 재시도를 상한까지 예약해요', async () => {
 		vi.useFakeTimers();
 		vi.resetModules();
 		readFileMock.mockReset();
@@ -81,10 +81,15 @@ describe('app emoji load contract', () => {
 			await flushMicrotasks();
 			expect(readFileMock.mock.calls.length).toBeGreaterThan(callsBeforeTimer);
 
-			const callsAfterRetry = readFileMock.mock.calls.length;
+			// Retries are capped, so the chain stops on its own instead of looping forever.
+			for (let i = 0; i < 6; i++) {
+				await vi.advanceTimersByTimeAsync(30_000);
+				await flushMicrotasks();
+			}
+			const callsAfterRetries = readFileMock.mock.calls.length;
 			await vi.advanceTimersByTimeAsync(60_000);
 			await flushMicrotasks();
-			expect(readFileMock.mock.calls.length).toBe(callsAfterRetry);
+			expect(readFileMock.mock.calls.length).toBe(callsAfterRetries);
 			expect(vi.getTimerCount()).toBe(0);
 		} finally {
 			vi.useRealTimers();

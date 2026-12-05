@@ -21,7 +21,6 @@ export class EmojisCommand extends Command {
 					.setName(this.name)
 					.setNameLocalizations({ ko: '이모지' })
 					.setDescription('Manage app emojis (bot owner only).')
-					.setDescriptionLocalizations({ ko: '앱 이모지를 관리해요. (봇 소유자 전용)' })
 					.setDescriptionLocalizations({ ko: '앱 이모지를 조회, 동기화, 전체 재업로드해요. (봇 소유자 전용)' })
 					.addSubcommand((sub) =>
 						sub

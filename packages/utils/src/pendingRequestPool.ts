@@ -43,15 +43,14 @@ export class PendingRequestPool<TPayload> {
 		const promise = new Promise<TPayload>((res) => {
 			resolve = res;
 		});
-		this.entries.set(id, {
-			resolve,
-			timer: setTimeout(() => {
-				this.entries.delete(id);
-				const payload = this.options.timeoutResult(id);
-				this.options.onTimeout?.(id);
-				resolve(payload);
-			}, timeoutMs)
-		});
+		const timer = setTimeout(() => {
+			this.entries.delete(id);
+			const payload = this.options.timeoutResult(id);
+			this.options.onTimeout?.(id);
+			resolve(payload);
+		}, timeoutMs);
+		timer.unref?.();
+		this.entries.set(id, { resolve, timer });
 		return promise;
 	}
 

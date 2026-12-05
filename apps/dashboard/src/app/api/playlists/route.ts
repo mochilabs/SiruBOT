@@ -63,37 +63,32 @@ export const POST = createGuildApiHandler({
         );
       }
 
-      const playlistCount = await db.playlist.count({ where: { userId } });
-      if (playlistCount >= MAX_PLAYLISTS_PER_USER) {
+      // Same advisory-lock key as the bot's PlaylistService.createPlaylist, so both processes serialize.
+      const outcome = await db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`playlist-create:${userId}:${name}`}))`;
+        const playlistCount = await tx.playlist.count({ where: { userId } });
+        if (playlistCount >= MAX_PLAYLISTS_PER_USER) return { kind: "limit" as const };
+        const existing = await tx.playlist.findFirst({ where: { userId, name } });
+        if (existing) return { kind: "duplicate" as const };
+        return { kind: "created" as const, playlist: await tx.playlist.create({ data: { userId, name, description } }) };
+      });
+
+      if (outcome.kind === "limit") {
         return NextResponse.json(
-          {
-            error: `플레이리스트는 최대 ${MAX_PLAYLISTS_PER_USER}개까지 만들 수 있어요.`,
-          },
+          { error: `플레이리스트는 최대 ${MAX_PLAYLISTS_PER_USER}개까지 만들 수 있어요.` },
           { status: 400 },
         );
       }
-
-      const existing = await db.playlist.findFirst({
-        where: { userId, name },
-      });
-
-      if (existing) {
-        return NextResponse.json(
-          { error: "이미 같은 이름의 플레이리스트가 있어요." },
-          { status: 400 },
-        );
+      if (outcome.kind === "duplicate") {
+        return NextResponse.json({ error: "이미 같은 이름의 플레이리스트가 있어요." }, { status: 400 });
       }
 
-      const playlist = await db.playlist.create({
-        data: {
-          userId,
-          name,
-          description,
-        },
-      });
-
-      return NextResponse.json({ playlist });
+      return NextResponse.json({ playlist: outcome.playlist });
     } catch (error) {
+      // The unique index is the final guard if two requests race past the advisory lock.
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+        return NextResponse.json({ error: "이미 같은 이름의 플레이리스트가 있어요." }, { status: 400 });
+      }
       console.error("Failed to create playlist:", error);
       return NextResponse.json(
         { error: "플레이리스트 생성에 실패했어요." },

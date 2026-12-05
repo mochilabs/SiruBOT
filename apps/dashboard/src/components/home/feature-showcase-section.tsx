@@ -29,7 +29,6 @@ interface ShowcaseCardItem {
 	id: string;
 	title: string;
 	description: string;
-	commands: readonly string[];
 	visual: ReactNode;
 }
 
@@ -282,42 +281,36 @@ const SHOWCASE_CARDS: readonly ShowcaseCardItem[] = [
 		id: "role-ticket",
 		title: "역할 패널 · 문의 티켓",
 		description: "버튼 한 번으로 원하는 역할을 직접 고르고, 운영진과 비공개 문의 티켓을 바로 열어요.",
-		commands: ["/역할패널", "/티켓"],
 		visual: <RoleTicketStage />,
 	},
 	{
 		id: "dashboard-settings",
 		title: "웹 대시보드 실시간 설정",
 		description: "기본 볼륨, 반복 모드, 관련곡 자동 추가까지 웹에서 바꾸면 서버에 바로 반영돼요.",
-		commands: ["웹 대시보드"],
 		visual: <DashboardSettingsStage />,
 	},
 	{
 		id: "temp-voice",
 		title: "임시 음성 채널 자동 생성",
 		description: "전용 채널에 들어가면 나만의 음성 방이 열리고, 모두가 나가면 빈 방이 자동 정리돼요.",
-		commands: ["입장 시 자동 생성"],
 		visual: <TempVoiceStage />,
 	},
 	{
 		id: "games-life",
 		title: "출석 · 미니게임 · 생활 도구",
 		description: "매일 출석 기록을 쌓고 주사위, 날씨, 별자리 운세까지 채팅방에서 가볍게 즐겨요.",
-		commands: ["/출석", "/주사위", "/날씨"],
 		visual: <MiniGamesLifeStage />,
 	},
 	{
 		id: "autoplay-sponsor",
 		title: "추천곡 자동재생 · 스폰서 스킵",
 		description: "재생 목록이 끝나도 분위기에 맞는 곡을 이어 틀고, 영상 속 스폰서 구간은 알아서 넘겨요.",
-		commands: ["/재생", "/음악 추천"],
 		visual: <AutoplaySponsorStage />,
 	},
 	{
 		id: "giveaway-starboard",
 		title: "예약 메시지 · 추첨 · 스타보드",
 		description: "정해진 시각에 공지를 올리고, 버튼 추첨 이벤트와 스타보드로 서버 명장면을 모아둬요.",
-		commands: ["/추첨", "/예약메시지"],
 		visual: <GiveawayScheduledStage />,
 	},
 ];
@@ -366,13 +359,6 @@ export function FeatureShowcaseSection() {
 								<div>
 									<h3 className="text-base font-bold tracking-tight text-foreground">{card.title}</h3>
 									<p className="mt-1.5 break-keep text-sm font-medium leading-relaxed text-muted-foreground">{card.description}</p>
-								</div>
-								<div className="mt-4 flex flex-wrap gap-1.5">
-									{card.commands.map((command) => (
-										<span key={command} className="rounded-control-inner bg-surface-2 px-2 py-0.5 text-2xs font-semibold text-primary-text">
-											{command}
-										</span>
-									))}
 								</div>
 							</div>
 						</m.article>
@@ -425,7 +411,7 @@ export function FeatureCatalogSection() {
 										: "bg-surface-1 text-muted-foreground ring-1 ring-border-subtle hover:bg-surface-2 hover:text-foreground",
 								)}
 							>
-								<SiruIcon name={group.icon} size={15} />
+								<SiruIcon name={group.icon} size={15} className={cn(isSelected && "brightness-0")} />
 								<span>{group.name}</span>
 							</button>
 						);

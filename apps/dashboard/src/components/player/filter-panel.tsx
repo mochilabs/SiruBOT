@@ -125,7 +125,13 @@ export function FilterPanel({
 
   useEffect(() => {
     return () => {
-      if (eqDebounceTimerRef.current) clearTimeout(eqDebounceTimerRef.current);
+      // Leaving the panel mid-debounce must not silently discard the last EQ edit.
+      if (eqDebounceTimerRef.current) {
+        clearTimeout(eqDebounceTimerRef.current);
+        eqDebounceTimerRef.current = null;
+        const pending = draftEqRef.current;
+        if (pending) void sendEq(pending);
+      }
       if (eqSettleTimerRef.current) clearTimeout(eqSettleTimerRef.current);
     };
   }, []);

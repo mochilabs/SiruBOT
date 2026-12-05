@@ -350,7 +350,11 @@ export class QueueAdvancer {
 		const token = ++this.advanceTokenSeq;
 		const timer = setTimeout(() => {
 			const entry = this.clientAdvancePending.get(guildId);
-			if (entry?.token === token) this.clientAdvancePending.delete(guildId);
+			if (entry?.token !== token) return;
+			this.clientAdvancePending.delete(guildId);
+			// The pending play() may have hung (REST stall); let the watchdog recover instead of dropping queueEnd.
+			const player = this.deps.audio.getPlayer(guildId);
+			if (player) this.host.armWatchdog(player);
 		}, this.confirmTimeoutMs);
 		this.clientAdvancePending.set(guildId, { token, timer });
 		return token;

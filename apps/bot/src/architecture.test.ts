@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const SRC_ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -62,16 +63,52 @@ function listSourceFiles(dir: string): string[] {
 }
 
 const toRel = (file: string) => path.relative(SRC_ROOT, file).split(path.sep).join('/');
-const IMPORT_RE = /^\s*(?:import|export)\s+(type\s+)?([^'";]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
+
+interface ImportedSpecifier {
+	specifier: string;
+	typeOnly: boolean;
+}
+
+/** AST-based so namespace imports, dynamic `import()` and `require()` cannot slip past the ratchet. */
+function parseImportSpecifiers(fileName: string, sourceText: string): ImportedSpecifier[] {
+	const source = ts.createSourceFile(fileName, sourceText, ts.ScriptTarget.Latest, true);
+	const found: ImportedSpecifier[] = [];
+	const visit = (node: ts.Node): void => {
+		if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+			const specifier = node.moduleSpecifier;
+			if (specifier && ts.isStringLiteralLike(specifier)) {
+				found.push({
+					specifier: specifier.text,
+					typeOnly: ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly === true : node.isTypeOnly
+				});
+			}
+		} else if (ts.isCallExpression(node)) {
+			const arg = node.arguments[0];
+			const dynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
+			const requireCall = ts.isIdentifier(node.expression) && node.expression.text === 'require';
+			if ((dynamicImport || requireCall) && arg && ts.isStringLiteralLike(arg)) {
+				found.push({ specifier: arg.text, typeOnly: false });
+			}
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(source);
+	return found;
+}
+
+function importSpecifiers(file: string): ImportedSpecifier[] {
+	return parseImportSpecifiers(file, readFileSync(file, 'utf8'));
+}
 
 function collectSpecifiers(): Map<string, string[]> {
 	const specifiers = new Map<string, string[]>();
 	for (const file of listSourceFiles(SRC_ROOT)) {
-		const list: string[] = [];
-		for (const match of readFileSync(file, 'utf8').matchAll(IMPORT_RE)) {
-			if (!match[1]) list.push(match[3]);
-		}
-		specifiers.set(toRel(file), list);
+		specifiers.set(
+			toRel(file),
+			importSpecifiers(file)
+				.filter((entry) => !entry.typeOnly)
+				.map((entry) => entry.specifier)
+		);
 	}
 	return specifiers;
 }
@@ -93,10 +130,9 @@ function buildGraph(): Map<string, Set<string>> {
 	for (const file of files) {
 		const from = toRel(file);
 		const targets = new Set<string>();
-		for (const match of readFileSync(file, 'utf8').matchAll(IMPORT_RE)) {
-			const specifier = match[3];
-			if (match[1] || !specifier.startsWith('.')) continue;
-			const to = toRel(path.resolve(path.dirname(file), specifier));
+		for (const entry of importSpecifiers(file)) {
+			if (entry.typeOnly || !entry.specifier.startsWith('.')) continue;
+			const to = toRel(path.resolve(path.dirname(file), entry.specifier));
 			if (known.has(to)) targets.add(to);
 		}
 		graph.set(from, targets);
@@ -301,6 +337,23 @@ describe('bot architecture guard rails', () => {
 			['features/c/discord/x.ts', new Set(['features/d/index.ts', 'features/c/application/z.ts'])]
 		]);
 		expect(crossFeatureViolations(fake)).toEqual(['features/a/discord/x.ts -> features/b/application/y.ts']);
+	});
+
+	it('the import scanner sees namespace, dynamic, require and type-only imports', () => {
+		const source = [
+			"import { a } from './a.ts';",
+			"import type { B } from './b.ts';",
+			"import * as framework from '@sapphire/framework';",
+			"const lazy = () => import('./lazy.ts');",
+			"const required = require('./required.cjs');"
+		].join('\n');
+		expect(parseImportSpecifiers('fixture.ts', source)).toEqual([
+			{ specifier: './a.ts', typeOnly: false },
+			{ specifier: './b.ts', typeOnly: true },
+			{ specifier: '@sapphire/framework', typeOnly: false },
+			{ specifier: './lazy.ts', typeOnly: false },
+			{ specifier: './required.cjs', typeOnly: false }
+		]);
 	});
 
 	it('the application-layer rule catches forbidden imports', () => {

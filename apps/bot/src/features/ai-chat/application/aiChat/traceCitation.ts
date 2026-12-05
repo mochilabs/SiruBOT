@@ -130,7 +130,8 @@ export function appendCitedSources(
 			})
 			.map((s) => {
 				const num = s.id.replace(/[^0-9]/g, '');
-				const title = s.title.trim() || s.url;
+				// Titles come from search results: escape link syntax so they can't inject a link.
+				const title = (s.title.trim() || s.url).replace(/([\\[\]])/g, '\\$1');
 				return `> -# [${num}] [${title}](${s.url})`;
 			});
 

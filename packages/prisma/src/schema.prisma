@@ -311,7 +311,7 @@ model Playlist {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   tracks      PlaylistTrack[]
 
-  @@index([userId])
+  @@unique([userId, name])
 }
 
 model PlaylistTrack {

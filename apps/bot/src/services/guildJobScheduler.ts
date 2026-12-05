@@ -130,8 +130,15 @@ export class GuildJobScheduler implements Stoppable {
 	}
 
 	private async recoverStale(guilds: string[]): Promise<void> {
-		const cutoff = new Date(this.now().getTime() - (this.deps.staleAfterMs ?? JOB_STALE_AFTER_MS));
 		const running = [...this.runningIds];
+		// Heartbeat the jobs this process is still running, so a long handler isn't reclaimed and run twice.
+		if (running.length > 0) {
+			await this.deps.db.scheduledJob.updateMany({
+				where: { id: { in: running }, status: 'running', lockedBy: this.deps.processId },
+				data: { lockedAt: this.now() }
+			});
+		}
+		const cutoff = new Date(this.now().getTime() - (this.deps.staleAfterMs ?? JOB_STALE_AFTER_MS));
 		const { count } = await this.deps.db.scheduledJob.updateMany({
 			where: {
 				status: 'running',

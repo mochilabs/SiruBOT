@@ -81,7 +81,8 @@ export const guildSettingsSchema = z.object({
 		.max(CROSSFADE_MS_RANGE.max, "크로스페이드는 15초 이하여야 해요.")
 		.optional(),
 	normalizationEnabled: z.boolean().optional(),
-	ttsAnnounceMode: z.enum(TTS_ANNOUNCE_MODES).optional().default(TTS_ANNOUNCE_MODE_DEFAULT),
+	// Omit .default(): zod fills it for absent keys and a partial PUT would overwrite the stored value.
+	ttsAnnounceMode: z.enum(TTS_ANNOUNCE_MODES).optional(),
 	emojiEnlargeMode: z.enum(CHAT_TOOL_MODES, "이모지 확대 모드가 잘못됐어요.").optional(),
 	emojiEnlargeChannelIds: z.array(snowflake, "채널 ID 목록이 잘못됐어요.").max(500, "허용 채널은 최대 500개까지 등록할 수 있어요.").optional(),
 	quoteMode: z.enum(CHAT_TOOL_MODES, "메시지 인용 모드가 잘못됐어요.").optional(),

@@ -70,8 +70,11 @@ export class MessageQuoteListener extends Listener {
 		const channel = await message.guild.channels.fetch(target.channelId).catch(() => null);
 		if (!channel || !channel.isTextBased() || channel.isThread()) return null;
 		if (channel.nsfw) return null;
-		const everyoneOverwrite = channel.permissionOverwrites.cache.get(message.guild.roles.everyone.id);
-		if (everyoneOverwrite?.deny.has(PermissionFlagsBits.ViewChannel)) return null;
+		// Check the invoker's effective permissions, not just the channel's own @everyone overwrite:
+		// category or role-specific denies never appear in that overwrite.
+		const member = message.member;
+		if (!member || !('permissionsFor' in channel)) return null;
+		if (!channel.permissionsFor(member)?.has(PermissionFlagsBits.ViewChannel)) return null;
 		return channel.messages.fetch(target.messageId).catch(() => null);
 	}
 }

@@ -164,6 +164,7 @@ function requiredRaw(env: RawEnv, key: string): string {
 	return value;
 }
 
+// Pinned behavior (config.test.ts): 0, empty and whitespace mean "unset"; negatives pass through.
 const numberOr = (raw: string | undefined, fallback: number): number => Number(raw) || fallback;
 
 const trimUrl = (raw: string): string => raw.trim().replace(/\/+$/, '');
@@ -207,8 +208,8 @@ export function loadConfig(env: RawEnv): Config {
 		registerCommands: env.REGISTER_COMMANDS === 'true',
 		discord: Object.freeze({
 			token: requiredRaw(env, 'DISCORD_TOKEN'),
-			owners: Object.freeze(requiredRaw(env, 'OWNERS').split(' ')),
-			devGuildIds: Object.freeze(requiredRaw(env, 'DEV_GUILD_IDS').split(' ')),
+			owners: Object.freeze(requiredRaw(env, 'OWNERS').split(/\s+/).filter(Boolean)),
+			devGuildIds: Object.freeze(requiredRaw(env, 'DEV_GUILD_IDS').split(/\s+/).filter(Boolean)),
 			botActivity: requiredRaw(env, 'BOT_ACTIVITY')
 		}),
 		lavalink: Object.freeze({

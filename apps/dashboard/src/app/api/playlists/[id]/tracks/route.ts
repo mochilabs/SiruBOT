@@ -142,7 +142,7 @@ export const POST = createGuildApiHandler({
       const trackIdToAdd = finalTrackId;
       const added = await db.$transaction(async (tx) => {
         // Serializes concurrent adds so the cap and the next position are read and written together.
-        await advisoryXactLock(tx, `playlist-tracks:${playlistId}`);
+        await advisoryXactLock(tx, `playlist:${playlistId}`);
         if (playlist.name === FAVORITES_PLAYLIST_NAME) {
           const existing = await tx.playlistTrack.findFirst({
             where: { playlistId, trackId: trackIdToAdd },
@@ -210,7 +210,8 @@ export const DELETE = createGuildApiHandler({
       );
     }
 
-    const position = parseInt(positionStr, 10);
+    // Number() rejects trailing garbage ("1abc" would become 1 with parseInt).
+    const position = Number(positionStr);
 
     if (!Number.isInteger(position) || position < 0) {
       return NextResponse.json(

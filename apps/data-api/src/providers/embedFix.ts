@@ -11,6 +11,7 @@ import {
 	parseOgMeta,
 	shouldTranslateEmbedText
 } from '@sirubot/utils';
+import { safeFetch } from '@sirubot/utils/safeFetch';
 import type { TranslationProvider } from './translate.ts';
 
 const FX_FETCH_TIMEOUT_MS = 10_000;
@@ -205,7 +206,7 @@ export async function fetchInstagramMeta(link: EmbedFixMetadataRequestLink): Pro
 }
 
 export async function fetchBoothMeta(url: string): Promise<BoothOgMeta | null> {
-	const response = await fetch(url, {
+	const response = await safeFetch(url, {
 		headers: { 'user-agent': BOOTH_USER_AGENT },
 		signal: AbortSignal.timeout(BOOTH_FETCH_TIMEOUT_MS)
 	});
@@ -216,7 +217,7 @@ export async function fetchBoothMeta(url: string): Promise<BoothOgMeta | null> {
 const OG_FETCH_TIMEOUT_MS = 10_000;
 
 export async function fetchOgMeta(url: string): Promise<OgMeta | null> {
-	const response = await fetch(url, {
+	const response = await safeFetch(url, {
 		headers: { 'user-agent': BOOTH_USER_AGENT },
 		signal: AbortSignal.timeout(OG_FETCH_TIMEOUT_MS)
 	});

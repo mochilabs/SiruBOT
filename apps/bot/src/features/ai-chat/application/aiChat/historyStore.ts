@@ -132,6 +132,9 @@ export class ChannelHistoryStore implements Stoppable {
 	private readonly pendingPersists = new Map<string, ReturnType<typeof setTimeout>>();
 	/** 진행 중인 DB 기록 — stop()이 끝까지 기다려요 */
 	private readonly inFlightWrites = new Set<Promise<void>>();
+	/** Channel ids with a rolling-summary LLM job; stop() drains them before closing the DB. */
+	private readonly summaryJobs = new Map<string, Promise<void>>();
+	private stopping = false;
 	private stopped = false;
 
 	public constructor(private readonly deps: ChannelHistoryStoreDeps) {}
@@ -289,8 +292,20 @@ export class ChannelHistoryStore implements Stoppable {
 		);
 	}
 
-	/** 종료: 예약된 저장을 취소하고 지금 써요. 이미 진행 중인 기록도 끝날 때까지 기다리고, 이후 저장 요청은 받지 않아요. */
+	/** Claims the rolling-summary slot for a channel (one LLM job per channel). */
+	public tryStartSummary(channelId: string): boolean {
+		if (this.stopping || this.stopped || this.summaryJobs.has(channelId)) return false;
+		return true;
+	}
+
+	public trackSummary(channelId: string, job: Promise<void>): void {
+		this.summaryJobs.set(channelId, job.finally(() => this.summaryJobs.delete(channelId)));
+	}
+
+	/** 종료: 진행 중인 요약을 먼저 기다린 뒤 예약된 저장을 취소하고 지금 써요. 이후 저장 요청은 받지 않아요. */
 	public async stop(): Promise<void> {
+		this.stopping = true;
+		await Promise.allSettled([...this.summaryJobs.values()]);
 		this.stopped = true;
 		await this.flushChannelHistoryPersist();
 		await Promise.all([...this.inFlightWrites]);

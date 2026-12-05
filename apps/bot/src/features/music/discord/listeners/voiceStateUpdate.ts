@@ -63,9 +63,14 @@ export class VoiceStateUpdateListener extends Listener {
 				guildId,
 				async () => {
 					try {
+						const livePlayer = this.container.audio.getPlayer(guildId);
+						if (!livePlayer) {
+							this.logger.debug(`Player for guild ${guildId} is gone, skipping the empty-channel leave notice.`);
+							return;
+						}
 						this.logger.info(`Leaving empty voice channel in guild ${guildId} after 5 minutes.`);
-						if (player.textChannelId) {
-							const textChannel = this.container.client.channels.cache.get(player.textChannelId);
+						if (livePlayer.textChannelId) {
+							const textChannel = this.container.client.channels.cache.get(livePlayer.textChannelId);
 							if (textChannel?.isSendable()) {
 								await textChannel.send({
 									components: [
