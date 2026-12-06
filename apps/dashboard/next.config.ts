@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
     turbopackSourceMaps: false,
     turbopackInputSourceMaps: false,
     agentUpgrade: "security",
+    // 기동 시 모든 라우트 번들을 미리 올리면 힙이 ~190MB에서 시작해 256MB 한도의 컨테이너에서 OOM이 나요. 요청 받은 라우트만 올려요.
+    preloadEntriesOnStart: false,
   },
   // @sirubot/utils의 런타임 discord.js import 시 @discordjs/ws의 옵셔널 네이티브 의존(zlib-sync) 정적 해석 방지
   serverExternalPackages: ["discord.js", "@discordjs/ws"],
