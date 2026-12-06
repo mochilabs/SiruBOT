@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, Check, ChevronsUpDown, LogIn, X } from "lucide-react";
+import { AlertCircle, ChevronsUpDown, LogIn, X } from "lucide-react";
 
 import { Portal } from "@/components/overlay/portal";
 import { InfoBox, WarningBox } from "@/components/primitives/notice-box";
@@ -106,59 +106,6 @@ export function PanelLoading({ label, decorative = false }: { label: string; dec
         </div>
       </div>
     </Card>
-  );
-}
-
-export interface ModeCardOption<T extends string = string> {
-  value: T;
-  label: string;
-  description?: string;
-  icon: ReactNode;
-}
-
-export function ModePicker<T extends string>({
-  label,
-  value,
-  options,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: readonly ModeCardOption<T>[];
-  disabled?: boolean;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className="grid gap-3 sm:grid-cols-3">
-      {options.map((card) => {
-        const active = value === card.value;
-        return (
-          <button
-            key={card.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            disabled={disabled}
-            onClick={() => onChange(card.value)}
-            className={`relative rounded-card p-4 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              active ? "bg-primary/10 ring-2 ring-ring" : "bg-surface-2 hover:bg-surface-3"
-            }`}
-          >
-            <span className="flex items-center gap-2 text-sm font-bold text-foreground">
-              <span className={active ? "text-primary-text" : "text-muted-foreground"}>{card.icon}</span>
-              {card.label}
-            </span>
-            {card.description && <span className="mt-1 block text-xs text-muted-foreground">{card.description}</span>}
-            {active && (
-              <span className="absolute right-3 top-3 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary-control text-primary-control-text">
-                <Check size={12} />
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

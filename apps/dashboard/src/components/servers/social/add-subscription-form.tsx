@@ -6,6 +6,7 @@ import { Loader2, Play, Radio, Search, Tv, X } from "lucide-react";
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { ExpandChevron } from "@/components/motion/form-icons";
 import { Field } from "@/components/primitives/field";
+import { SegmentedControl, type SegmentedOption } from "@/components/primitives/segmented-control";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,12 +16,10 @@ import { useGuildChannels } from "@/hooks/use-guild-settings";
 import { type SocialSubscriptionInput,useSocialAlerts } from "@/hooks/use-social-alerts";
 import type { ChzzkChannelSummary, SocialPlatform } from "@/types/social";
 
-import { type ModeCardOption,ModePicker } from "../settings-shared";
-
 import { SAMPLE_URLS, TemplateEditor, type TemplateSample } from "./template-editor";
 import { WebhookProfileSection, webhookProfileSummary } from "./webhook-profile-section";
 
-const PLATFORMS: readonly ModeCardOption<SocialPlatform>[] = [
+const PLATFORMS: readonly SegmentedOption<SocialPlatform>[] = [
 	{ value: "chzzk", label: "치지직", icon: <Radio size={16} /> },
 	{ value: "youtube", label: "유튜브", icon: <Play size={16} /> },
 	{ value: "twitch", label: "트위치", icon: <Tv size={16} /> },
@@ -279,7 +278,7 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 				/>
 			</div>
 
-			<ModePicker label="플랫폼" value={platform} options={PLATFORMS} onChange={resetPlatform} />
+			<SegmentedControl label="플랫폼" value={platform} options={PLATFORMS} onChange={resetPlatform} />
 
 			<div className="flex flex-col gap-2">
 				{renderSourceStep()}

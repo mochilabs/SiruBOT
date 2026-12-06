@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   SCHEDULED_MESSAGE_CONTENT_MAX,
   SCHEDULED_MESSAGE_MAX_ACTIVE_LIMIT,
@@ -26,16 +26,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { useGuildChannels } from "@/hooks/use-guild-settings";
+import { useResourceForm } from "@/hooks/use-resource-form";
 import { toApiError, toError } from "@/lib/api-error";
 import { kstNow } from "@/lib/date-time";
-import { notifyApiError } from "@/lib/notify";
+import { notifyApiError, notifySaved } from "@/lib/notify";
 import type { ScheduledMessageItem } from "@/lib/scheduled-messages";
 import { createApiFetcher } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
-import { SettingsSection } from "./settings-section";
-import { PanelError, PanelHeader, PanelLoading } from "./settings-shared";
-import { ChannelListError, InfoBox } from "./settings-shared";
+import { FeatureAdvanced, FeatureScreen, FeatureSection } from "./feature-layout";
+import { ChannelListError, InfoBox, PanelError, PanelHeader, PanelLoading, SaveBar } from "./settings-shared";
+
 interface ScheduledMessagesPayload {
   items: ScheduledMessageItem[];
   settings: ScheduledMessageSettings;
@@ -51,6 +52,25 @@ const STATUS_BADGE = {
   running: { label: "보내는 중", variant: "info" },
   failed: { label: "실패", variant: "danger" },
 } as const;
+
+interface LimitForm {
+  maxActive: string;
+  minIntervalMinutes: string;
+}
+
+function toLimitForm(settings: ScheduledMessageSettings): LimitForm {
+  return { maxActive: String(settings.maxActive), minIntervalMinutes: String(settings.minIntervalMinutes) };
+}
+
+async function putLimits(base: string, form: LimitForm): Promise<ScheduledMessageSettings> {
+  const res = await fetch(`${base}/settings`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ maxActive: Number(form.maxActive), minIntervalMinutes: Number(form.minIntervalMinutes) }),
+  });
+  if (!res.ok) throw await toApiError(res, "설정을 저장하지 못했어요.");
+  return (await res.json()) as ScheduledMessageSettings;
+}
 
 function defaultRunAt(): string {
   return kstNow(10);
@@ -73,16 +93,32 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const [limits, setLimits] = useState<{ maxActive: string; minIntervalMinutes: string } | null>(null);
-  const [savingLimits, setSavingLimits] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ScheduledMessageItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const settings = data?.settings;
-  const limitForm = useMemo(
-    () => limits ?? (settings ? { maxActive: String(settings.maxActive), minIntervalMinutes: String(settings.minIntervalMinutes) } : null),
-    [limits, settings],
-  );
+  const limits = useResourceForm<LimitForm, ScheduledMessageSettings>({
+    data: settings,
+    map: toLimitForm,
+    save: async (form) => {
+      const saved = await putLimits(base, form);
+      await mutate((current) => (current ? { ...current, settings: saved } : current), { revalidate: false });
+      return saved;
+    },
+  });
+  const limitForm = limits.form;
+
+  const handleSaveLimits = useCallback(async (): Promise<boolean> => {
+    const result = await limits.submit().then(
+      () => true,
+      (err: unknown) => {
+        notifyApiError(err, "저장에 실패했어요.");
+        return false;
+      },
+    );
+    if (result) notifySaved("상한과 간격을 저장했어요.");
+    return result;
+  }, [limits]);
 
   const handleCreate = useCallback(async () => {
     setFormError(null);
@@ -107,28 +143,6 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
     });
   }, [base, channelId, content, runAt, repeat, mutate]);
 
-  const handleSaveLimits = useCallback(async () => {
-    if (!limitForm) return;
-    await withPending(setSavingLimits, async () => {
-      try {
-        const res = await fetch(`${base}/settings`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            maxActive: Number(limitForm.maxActive),
-            minIntervalMinutes: Number(limitForm.minIntervalMinutes),
-          }),
-        });
-        if (!res.ok) throw await toApiError(res, "설정을 저장하지 못했어요.");
-        setLimits(null);
-        await mutate();
-        toast.success("상한·간격을 저장했어요.");
-      } catch (err) {
-        notifyApiError(err, "저장에 실패했어요.");
-      }
-    });
-  }, [base, limitForm, mutate]);
-
   const handleDelete = useCallback(async () => {
     if (!deleteTarget) return;
     await withPending(setDeleting, async () => {
@@ -150,172 +164,170 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
 
   return (
     <Card padding="lg" className="gap-6 overflow-visible">
-      <PanelHeader
-        icon={<CalendarClock className="h-5 w-5" />}
-        title="예약 메시지"
-        description="정해진 시각에 채널로 메시지를 보내요. 한 번만 보내거나 매일, 매주, 매월 반복할 수 있어요."
-      />
+      <FeatureScreen>
+        <PanelHeader
+          icon={<CalendarClock className="h-5 w-5" />}
+          title="예약 메시지"
+          description="정해진 시각에 채널로 메시지를 보내요. 한 번만 보내거나 매일, 매주, 매월 반복할 수 있어요."
+        />
 
-      <section className="space-y-3">
-        <h3 className="text-sm font-bold text-foreground">
-          예약 목록 <span className="font-medium text-muted-foreground">{data.items.length}/{settings?.maxActive}</span>
-        </h3>
-        {data.items.length === 0 ? (
-          <p className="py-2 text-sm text-muted-foreground">예약된 메시지가 없어요. 아래 새 예약에서 만들 수 있어요.</p>
-        ) : (
-          <ul>
-            {data.items.map((item) => (
-              <li key={item.seriesId} className="flex items-start justify-between gap-3 border-b border-border-subtle py-3 last:border-b-0">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-                    <Badge size="sm" variant={STATUS_BADGE[item.status].variant}>
-                      {STATUS_BADGE[item.status].label}
-                    </Badge>
-                    <span>{item.runAt}</span>
-                    <span>{item.repeat}</span>
-                    <span>#{channels?.find((c) => c.id === item.channelId)?.name ?? item.channelId}</span>
-                  </div>
-                  <p className="break-words text-sm text-foreground">{snippet(item.content, 120)}</p>
-                  {item.status === "failed" && item.lastError && (
-                    <p className="text-xs font-medium text-destructive">이유: {snippet(item.lastError, 160)}</p>
-                  )}
-                </div>
-                <Button variant="icon" size="icon-sm" aria-label="예약 삭제" onClick={() => setDeleteTarget(item)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <div>
-        <SettingsSection title="새 예약">
-        <Field label="보낼 채널">
-          {channelsError ? (
-            <ChannelListError error={channelsError} onRetry={reloadChannels} />
+        <FeatureSection title={`예약 목록 ${data.items.length}/${settings?.maxActive}`}>
+          {data.items.length === 0 ? (
+            <p className="py-2 text-sm text-muted-foreground">예약된 메시지가 없어요. 아래 새 예약에서 만들 수 있어요.</p>
           ) : (
-            <ChannelSelect
-              channels={channels}
-              value={channelId}
-              onChange={setChannelId}
-              types={CHANNEL_TYPE_GROUP.chat}
-              disabled={creating}
-              placeholder="채널을 선택해 주세요"
-            />
+            <ul>
+              {data.items.map((item) => (
+                <li key={item.seriesId} className="flex items-start justify-between gap-3 border-b border-border-subtle py-3 last:border-b-0">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+                      <Badge size="sm" variant={STATUS_BADGE[item.status].variant}>
+                        {STATUS_BADGE[item.status].label}
+                      </Badge>
+                      <span>{item.runAt}</span>
+                      <span>{item.repeat}</span>
+                      <span>#{channels?.find((c) => c.id === item.channelId)?.name ?? item.channelId}</span>
+                    </div>
+                    <p className="break-words text-sm text-foreground">{snippet(item.content, 120)}</p>
+                    {item.status === "failed" && item.lastError && (
+                      <p className="text-xs font-medium text-destructive">이유: {snippet(item.lastError, 160)}</p>
+                    )}
+                  </div>
+                  <Button variant="icon" size="icon-sm" aria-label="예약 삭제" onClick={() => setDeleteTarget(item)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
           )}
-        </Field>
-        <Field
-          label="메시지"
-          description={`@everyone, @here는 쓸 수 없어요. 사용자와 역할 멘션은 그대로 보내요. (${content.length}/${SCHEDULED_MESSAGE_CONTENT_MAX})`}
-        >
-          {({ id }) => (
-            <Textarea
-              id={id}
-              value={content}
-              maxLength={SCHEDULED_MESSAGE_CONTENT_MAX}
-              onChange={(event) => setContent(event.target.value)}
-              disabled={creating}
-              rows={4}
-            />
-          )}
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="일시 (한국 시간)" description="지금부터 1분 뒤 ~ 1년 안">
-            {({ id, describedBy }) => (
-              <DateTimePicker
-                id={id}
-                aria-describedby={describedBy}
-                value={runAt}
-                onChange={setRunAt}
-                min={kstNow(1)}
-                max={kstNow(60 * 24 * 365)}
+        </FeatureSection>
+
+        <FeatureSection title="새 예약">
+          <Field label="보낼 채널">
+            {channelsError ? (
+              <ChannelListError error={channelsError} onRetry={reloadChannels} />
+            ) : (
+              <ChannelSelect
+                channels={channels}
+                value={channelId}
+                onChange={setChannelId}
+                types={CHANNEL_TYPE_GROUP.chat}
                 disabled={creating}
+                placeholder="채널을 선택해 주세요"
               />
             )}
           </Field>
-          <Field label="반복" description="매주/매월 반복은 위 일시의 요일과 날짜를 따라요.">
-            <Select
-              value={repeat}
-              disabled={creating}
-              onValueChange={(value) => {
-                if ((SCHEDULED_MESSAGE_REPEATS as readonly string[]).includes(value as string)) setRepeat(value as ScheduledMessageRepeat);
-              }}
-            >
-              <SelectTrigger className="w-full" aria-label="반복">
-                <SelectValue>{(value) => SCHEDULED_MESSAGE_REPEAT_LABELS[value as ScheduledMessageRepeat] ?? "한 번"}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {SCHEDULED_MESSAGE_REPEATS.map((item) => (
-                  <SelectItem key={item} value={item}>
-                    {SCHEDULED_MESSAGE_REPEAT_LABELS[item]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <Field
+            label="메시지"
+            description={`@everyone, @here는 쓸 수 없어요. 사용자와 역할 멘션은 그대로 보내요. (${content.length}/${SCHEDULED_MESSAGE_CONTENT_MAX})`}
+          >
+            {({ id }) => (
+              <Textarea
+                id={id}
+                value={content}
+                maxLength={SCHEDULED_MESSAGE_CONTENT_MAX}
+                onChange={(event) => setContent(event.target.value)}
+                disabled={creating}
+                rows={4}
+              />
+            )}
           </Field>
-        </div>
-        {formError && (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {formError}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="일시 (한국 시간)" description="지금부터 1분 뒤 ~ 1년 안">
+              {({ id, describedBy }) => (
+                <DateTimePicker
+                  id={id}
+                  aria-describedby={describedBy}
+                  value={runAt}
+                  onChange={setRunAt}
+                  min={kstNow(1)}
+                  max={kstNow(60 * 24 * 365)}
+                  disabled={creating}
+                />
+              )}
+            </Field>
+            <Field label="반복" description="매주/매월 반복은 위 일시의 요일과 날짜를 따라요.">
+              <Select
+                value={repeat}
+                disabled={creating}
+                onValueChange={(value) => {
+                  if ((SCHEDULED_MESSAGE_REPEATS as readonly string[]).includes(value as string)) setRepeat(value as ScheduledMessageRepeat);
+                }}
+              >
+                <SelectTrigger className="w-full" aria-label="반복">
+                  <SelectValue>{(value) => SCHEDULED_MESSAGE_REPEAT_LABELS[value as ScheduledMessageRepeat] ?? "한 번"}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {SCHEDULED_MESSAGE_REPEATS.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {SCHEDULED_MESSAGE_REPEAT_LABELS[item]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+          {formError && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {formError}
+            </p>
+          )}
+          <Button variant="primary" size="md" loading={creating} onClick={() => void handleCreate()}>
+            예약하기
+          </Button>
+        </FeatureSection>
+
+        <FeatureAdvanced>
+          <h4 className="text-sm font-bold text-foreground">상한과 간격</h4>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="활성 예약 상한" description={`서버당 동시에 둘 수 있는 예약 수 (1~${SCHEDULED_MESSAGE_MAX_ACTIVE_LIMIT}, 기본 25)`}>
+              {({ id }) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={1}
+                  max={SCHEDULED_MESSAGE_MAX_ACTIVE_LIMIT}
+                  value={limitForm.maxActive}
+                  onChange={(event) => limits.patch({ maxActive: event.target.value })}
+                  disabled={limits.saving}
+                />
+              )}
+            </Field>
+            <Field label="같은 채널 최소 간격(분)" description={`1~${SCHEDULED_MESSAGE_MIN_INTERVAL_LIMIT}, 기본 10`}>
+              {({ id }) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={1}
+                  max={SCHEDULED_MESSAGE_MIN_INTERVAL_LIMIT}
+                  value={limitForm.minIntervalMinutes}
+                  onChange={(event) => limits.patch({ minIntervalMinutes: event.target.value })}
+                  disabled={limits.saving}
+                />
+              )}
+            </Field>
+          </div>
+        </FeatureAdvanced>
+
+        <InfoBox>
+          <p>
+            봇에게 보낼 채널의 보기와 메시지 보내기 권한이 필요해요. 보내지 못하면 두 번 더 다시 시도하고, 그래도 안 되면 만든 사람에게 DM으로 알려요.
+            Discord에서는 <strong>/공지</strong> 명령으로도 만들고 지울 수 있어요.
           </p>
-        )}
-        <Button variant="primary" size="md" loading={creating} onClick={() => void handleCreate()}>
-          예약하기
-        </Button>
-        </SettingsSection>
-        <SettingsSection title="상한과 간격">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="활성 예약 상한" description={`서버당 동시에 둘 수 있는 예약 수 (1~${SCHEDULED_MESSAGE_MAX_ACTIVE_LIMIT}, 기본 25)`}>
-            {({ id }) => (
-              <Input
-                id={id}
-                type="number"
-                min={1}
-                max={SCHEDULED_MESSAGE_MAX_ACTIVE_LIMIT}
-                value={limitForm.maxActive}
-                onChange={(event) => setLimits({ ...limitForm, maxActive: event.target.value })}
-                disabled={savingLimits}
-              />
-            )}
-          </Field>
-          <Field label="같은 채널 최소 간격(분)" description={`1~${SCHEDULED_MESSAGE_MIN_INTERVAL_LIMIT}, 기본 10`}>
-            {({ id }) => (
-              <Input
-                id={id}
-                type="number"
-                min={1}
-                max={SCHEDULED_MESSAGE_MIN_INTERVAL_LIMIT}
-                value={limitForm.minIntervalMinutes}
-                onChange={(event) => setLimits({ ...limitForm, minIntervalMinutes: event.target.value })}
-                disabled={savingLimits}
-              />
-            )}
-          </Field>
-        </div>
-        <Button variant="secondary" size="md" loading={savingLimits} disabled={limits === null} onClick={() => void handleSaveLimits()}>
-          상한과 간격 저장
-        </Button>
-        </SettingsSection>
-      </div>
+        </InfoBox>
 
-      <InfoBox>
-        <p>
-          봇에게 보낼 채널의 보기와 메시지 보내기 권한이 필요해요. 보내지 못하면 두 번 더 다시 시도하고, 그래도 안 되면 만든 사람에게 DM으로 알려요.
-          Discord에서는 <strong>/공지</strong> 명령으로도 만들고 지울 수 있어요.
-        </p>
-      </InfoBox>
+        <ConfirmDialog
+          open={deleteTarget !== null}
+          title="예약 삭제"
+          confirmLabel="삭제하기"
+          loading={deleting}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={() => void handleDelete()}
+        >
+          {deleteTarget ? <>{deleteTarget.runAt} 예약({deleteTarget.repeat})을 지울까요? 반복 예약이면 이후 회차도 모두 사라져요.</> : null}
+        </ConfirmDialog>
 
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        title="예약 삭제"
-        confirmLabel="삭제하기"
-        loading={deleting}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => void handleDelete()}
-      >
-        {deleteTarget ? <>{deleteTarget.runAt} 예약({deleteTarget.repeat})을 지울까요? 반복 예약이면 이후 회차도 모두 사라져요.</> : null}
-      </ConfirmDialog>
+        <SaveBar dirty={limits.dirty} saving={limits.saving} onSave={handleSaveLimits} onDiscard={limits.reset} />
+      </FeatureScreen>
     </Card>
   );
 }

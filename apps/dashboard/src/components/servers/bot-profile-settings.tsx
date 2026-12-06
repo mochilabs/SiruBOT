@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { normalizeThemePreset, THEME_PRESET_LABELS, type ThemePreset } from "@sirubot/utils/guildSettingsContract";
+import { normalizeThemePreset, type ThemePreset } from "@sirubot/utils/guildSettingsContract";
 import { ImagePlus, RotateCcw, UserRoundCog } from "lucide-react";
 
 import { Field } from "@/components/primitives/field";
@@ -17,8 +17,8 @@ import { useBotProfile } from "@/hooks/use-bot-profile";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import type { GuildSettings } from "@/types/settings";
 
+import { FeatureAdvanced, FeatureSection } from "./feature-layout";
 import { SettingsPanel, useSettingsPanel } from "./settings-panel";
-import { SettingsSection } from "./settings-section";
 import {
   PanelError,
   PanelHeader,
@@ -290,7 +290,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
         </WarningBox>
       )}
 
-          <SettingsSection title="이름과 사진" summary={nickname.trim() || profile.nickname || profile.username} defaultOpen>
+          <FeatureSection title="이름과 사진">
 
         <Field label="프로필 사진" description={previewCaption}>
           <div className="flex items-center gap-3">
@@ -386,11 +386,11 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
           </div>
           )}
         </Field>
-          </SettingsSection>
+          </FeatureSection>
 
           {theme.form && (
-            <SettingsSection title="봇 테마" summary={THEME_PRESET_LABELS[theme.form.themePreset]} defaultOpen>
-              <p className="mb-3 text-xs text-muted-foreground sm:text-sm">
+            <FeatureSection title="봇 테마">
+              <p className="text-xs text-muted-foreground sm:text-sm">
                 봇 메시지의 강조선, 진행바·아이콘 이모지, 프로필 카드 색이 함께 바뀌어요. 역할 패널처럼 색을 직접 정한 기능은 그 색을 그대로 써요.
               </p>
               <ThemePresetPicker
@@ -398,10 +398,10 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
                 disabled={saving || theme.saving}
                 onChange={(preset) => theme.patch({ themePreset: preset })}
               />
-            </SettingsSection>
+            </FeatureSection>
           )}
 
-          <SettingsSection title="배너" summary={bannerPreview ? "설정됨" : "없음"}>
+          <FeatureAdvanced summary={bannerPreview ? "배너 설정됨" : "배너 없음"}>
       <Field label="배너 이미지" description={bannerCaption}>
         <div className="space-y-2">
           <div className="relative aspect-[16/5] w-full max-w-lg overflow-hidden rounded-card bg-surface-2">
@@ -460,7 +460,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
           </div>
         </div>
       </Field>
-          </SettingsSection>
+          </FeatureAdvanced>
         </>
       )}
     </SettingsPanel>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BIRTHDAY_SETTINGS_DEFAULTS,
   type BirthdaySettings as BirthdaySettingsData,
@@ -8,35 +8,41 @@ import {
 } from "@sirubot/utils/birthdayCelebration";
 import type { GreetingConfig } from "@sirubot/utils/memberGreeting";
 import { Cake } from "lucide-react";
-import useSWR from "swr";
 
 import { RoleSelect } from "@/components/discord/role-select";
 import { Field } from "@/components/primitives/field";
-import { Card } from "@/components/ui/card";
 import { TimePicker } from "@/components/ui/date-time-picker";
-import { Tabs } from "@/components/ui/tabs";
 import { useGuildChannels, useGuildRoles } from "@/hooks/use-guild-settings";
+import { type GreetingToggleField, sameGreetingConfig, toggleChanges } from "@/hooks/use-member-greeting";
 import { toApiError, toError } from "@/lib/api-error";
 import { notifyApiError, notifySaved } from "@/lib/notify";
-import { createApiFetcher } from "@/lib/swr";
-import { withPending } from "@/lib/with-pending";
+import { createApiFetcher, useGuildResource } from "@/lib/swr";
 
-import { GreetingSection } from "./member-greeting/greeting-section";
-import { SettingsSection } from "./settings-section";
-import { ChannelListError, InfoBox, PanelError, PanelHeader, PanelLoading, SaveBar } from "./settings-shared";
+import { GREETING_CHANNEL_REASON, GreetingSection, isGreetingEnablePending, useGreetingToggle } from "./member-greeting/greeting-section";
+import { FeatureSection } from "./feature-layout";
+import { FeaturePage } from "./feature-page";
+import { ChannelListError, InfoBox } from "./settings-shared";
+
 const fetcher = createApiFetcher<BirthdaySettingsData>("생일 축하 설정을 불러오지 못했어요.", { sessionRetry: true });
 
-export function BirthdaySettings({
-  guildId,
-  visible,
-  guildName,
-}: {
-  guildId: string;
-  visible: boolean;
-  guildName: string | null;
-}) {
-  const url = `/api/servers/${guildId}/birthday`;
-  const { data, error, isLoading, mutate } = useSWR<BirthdaySettingsData>(url, fetcher);
+type BirthdayInput = Pick<BirthdaySettingsData, "card" | "sendTime" | "roleId">;
+
+async function putBirthday(url: string, body: BirthdayInput, onUnauthorized: () => void): Promise<BirthdaySettingsData> {
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const apiError = await toApiError(res, "생일 축하 설정을 저장하지 못했어요.");
+    if (apiError.status === 401) onUnauthorized();
+    throw apiError;
+  }
+  return (await res.json()) as BirthdaySettingsData;
+}
+
+export function BirthdaySettings({ guildId, visible, guildName }: { guildId: string; visible: boolean; guildName: string | null }) {
+  const { data, error, isLoading, mutate, guildUrl, redirectToLogin } = useGuildResource<BirthdaySettingsData>(guildId, "/birthday", { fetcher });
   const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId);
   const { roles } = useGuildRoles(guildId);
 
@@ -45,79 +51,95 @@ export function BirthdaySettings({
   const [roleId, setRoleId] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
+  const latestRef = useRef<BirthdaySettingsData | null>(null);
+  const toggleTailRef = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
+    latestRef.current = data ?? null;
     if (!data || touched) return;
     setCard(data.card);
     setSendTime(data.sendTime);
     setRoleId(data.roleId);
   }, [data, touched]);
 
-  const dirty =
-    data !== undefined &&
-    (JSON.stringify(card) !== JSON.stringify(data.card) || sendTime !== data.sendTime || roleId !== data.roleId);
+  const saved = data?.card ?? DEFAULT_BIRTHDAY_CARD;
+  const dirty = data !== undefined && (!sameGreetingConfig(card, data.card) || sendTime !== data.sendTime || roleId !== data.roleId);
+  const waitingForChannel = isGreetingEnablePending(card, saved) && !card.channelId;
 
-  const handleSave = useCallback(async (): Promise<boolean> => {
-    return await withPending(setSaving, async () => {
-      try {
-        const res = await fetch(url, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ card, sendTime, roleId }),
-        });
-        if (!res.ok) throw await toApiError(res, "생일 축하 설정을 저장하지 못했어요.");
-        const saved = (await res.json()) as BirthdaySettingsData;
-        await mutate(saved, { revalidate: false });
+  const writeToggle = async (field: GreetingToggleField, value: boolean) => {
+    const latest = latestRef.current;
+    if (!latest) return;
+    const changes = toggleChanges(latest.card, DEFAULT_BIRTHDAY_CARD, field, value);
+    const next = await putBirthday(guildUrl, { card: { ...latest.card, ...changes }, sendTime: latest.sendTime, roleId: latest.roleId }, redirectToLogin);
+    latestRef.current = next;
+    await mutate(next, { revalidate: false });
+    setCard((prev) => ({ ...prev, ...(field === "useImage" ? { useImage: value, image: prev.image ?? changes.image ?? null } : { [field]: value }) }));
+  };
+
+  const writer = {
+    commit: (field: GreetingToggleField, value: boolean) => {
+      const run = () => writeToggle(field, value);
+      const request = toggleTailRef.current.then(run, run);
+      toggleTailRef.current = request.catch(() => undefined);
+      return request;
+    },
+    preview: (fields: Partial<GreetingConfig>) => setCard((prev) => ({ ...prev, ...fields })),
+  };
+
+  const patchCard = (next: GreetingConfig) => {
+    setTouched(true);
+    setCard(next);
+  };
+
+  const enabledToggle = useGreetingToggle({ kind: "birthday", field: "enabled", draft: card, saved, locked: saving, writer, onPatch: patchCard });
+
+  const handleSave = async (): Promise<boolean> => {
+    if (waitingForChannel) return false;
+    setSaving(true);
+    return putBirthday(guildUrl, { card, sendTime, roleId }, redirectToLogin)
+      .then(async (next) => {
+        latestRef.current = next;
+        await mutate(next, { revalidate: false });
         setTouched(false);
-        notifySaved(
-          "생일 축하 설정을 저장했어요.",
-          saved.card.enabled && saved.activeFrom ? `${saved.activeFrom}부터 축하해요.` : undefined,
-        );
+        notifySaved("생일 축하 설정을 저장했어요.", next.card.enabled && next.activeFrom ? `${next.activeFrom}부터 축하해요.` : undefined);
         return true;
-      } catch (err) {
+      })
+      .catch((err: unknown) => {
         notifyApiError(err, "저장에 실패했어요.");
         return false;
-      }
-    });
-  }, [url, card, sendTime, roleId, mutate]);
-
-  if (error) return <PanelError error={toError(error, "생일 축하 설정을 불러오지 못했어요.")} onRetry={() => void mutate()} />;
-  if (isLoading || !data) return <PanelLoading label="생일 축하 설정 불러오는 중..." />;
+      })
+      .finally(() => setSaving(false));
+  };
 
   return (
-    <Card padding="lg" className="gap-6 overflow-visible">
-      <Tabs defaultValue="birthday" className="contents">
-        <PanelHeader
-          icon={<Cake className="h-5 w-5" />}
-          title="생일 축하"
-          description="생일 축하를 켠 멤버를 매일 정해진 시각에 카드와 함께 축하해요."
-        />
+    <FeaturePage
+      header={{
+        icon: <Cake className="h-5 w-5" />,
+        title: "생일 축하",
+        description: "생일 축하를 켠 멤버를 매일 정해진 시각에 카드와 함께 축하해요.",
+        toggle: enabledToggle,
+      }}
+      loading={isLoading || (!data && !error)}
+      error={error ? toError(error, "생일 축하 설정을 불러오지 못했어요.") : null}
+      onRetry={() => void mutate()}
+      saveBar={{ dirty, saving, onSave: handleSave, blockedReason: waitingForChannel ? GREETING_CHANNEL_REASON : undefined }}
+    >
+      {channelsError && <ChannelListError error={channelsError} onRetry={reloadChannels} />}
 
-        {channelsError && <ChannelListError error={channelsError} onRetry={reloadChannels} />}
-
-        <GreetingSection
-          asTabContent="birthday"
-          kind="birthday"
-          guildId={guildId}
-          visible={visible}
-          guildName={guildName}
-          draft={card}
-          saved={data.card}
-          dirty={dirty}
-          channels={channels}
-          saving={saving}
-          onPatch={(next) => {
-            setTouched(true);
-            setCard(next);
-          }}
-          onReset={() => {
-            setTouched(true);
-            setCard({ ...DEFAULT_BIRTHDAY_CARD, enabled: card.enabled, channelId: card.channelId });
-          }}
-        />
-
-        <div className="border-t border-border">
-        <SettingsSection title="보내는 시각과 생일 역할" summary={sendTime}>
+      <GreetingSection
+        kind="birthday"
+        guildId={guildId}
+        visible={visible}
+        guildName={guildName}
+        draft={card}
+        saved={saved}
+        channels={channels}
+        saving={saving}
+        writer={writer}
+        onPatch={patchCard}
+        onReset={() => patchCard({ ...DEFAULT_BIRTHDAY_CARD, enabled: card.enabled, channelId: card.channelId })}
+      >
+        <FeatureSection title="보내는 시각과 역할">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="보내는 시각 (한국 시간)" description="매일 이 시각에 그날 생일인 멤버를 모아서 한 번에 축하해요. 기본 09:00">
               {({ id, describedBy }) => (
@@ -133,10 +155,7 @@ export function BirthdaySettings({
                 />
               )}
             </Field>
-            <Field
-              label="생일 역할 (선택)"
-              description="생일 당일 줄 역할이에요. 다음 날 자동으로 거둬요. 봇 역할이 이 역할보다 위에 있어야 해요."
-            >
+            <Field label="생일 역할 (선택)" description="생일 당일 줄 역할이에요. 다음 날 자동으로 거둬요. 봇 역할이 이 역할보다 위에 있어야 해요.">
               <RoleSelect
                 roles={roles}
                 noneLabel="역할을 주지 않아요"
@@ -150,18 +169,15 @@ export function BirthdaySettings({
               />
             </Field>
           </div>
-        </SettingsSection>
-        </div>
-      </Tabs>
+        </FeatureSection>
+      </GreetingSection>
 
       <InfoBox>
         <p>
-          멤버가 <strong>/프로필 생일축하</strong> 또는 내 프로필 페이지에서 이 서버의 축하를 켠 경우에만 축하해요. 새로 켠 서버는 다음 날부터 시작하고,
-          2월 29일생은 평년에 2월 28일에 축하해요. 서버를 나간 멤버는 건너뛰어요.
+          멤버가 <strong>/프로필 생일축하</strong> 또는 내 프로필 페이지에서 이 서버의 축하를 켠 경우에만 축하해요. 새로 켠 서버는 다음 날부터 시작하고, 2월 29일생은 평년에 2월 28일에 축하해요.
+          서버를 나간 멤버는 건너뛰어요.
         </p>
       </InfoBox>
-
-      <SaveBar dirty={dirty} saving={saving} onSave={handleSave} />
-    </Card>
+    </FeaturePage>
   );
 }
