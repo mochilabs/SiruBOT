@@ -12,7 +12,7 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/data-api/client", () => ({ fetchDataApi: vi.fn() }));
 
 import { db } from "@/lib/db";
-import { getProfileStats } from "@/lib/profile-stats";
+import { bestGuessAttempts, getProfileActivity, getProfileBirthday, parseAttendance, summarizeRps } from "@/lib/profile-stats";
 
 const USER = "user-profile-stats";
 
@@ -52,13 +52,24 @@ beforeEach(() => {
 	vi.mocked(db.gameRecord.findFirst).mockReset();
 });
 
-describe("getProfileStats", () => {
+describe("getProfileBirthday", () => {
+	it("생일이 있으면 별자리를 같이 돌려요", async () => {
+		vi.mocked(db.user.findUnique).mockResolvedValue({ birthMonth: 5, birthDay: 12 } as never);
+		await expect(getProfileBirthday(USER)).resolves.toEqual({ month: 5, day: 12, zodiac: { code: "02", ko: "황소자리" } });
+	});
+
+	it("생일이 없으면 별자리도 없어요", async () => {
+		vi.mocked(db.user.findUnique).mockResolvedValue(null as never);
+		await expect(getProfileBirthday(USER)).resolves.toEqual({ month: null, day: null, zodiac: null });
+	});
+});
+
+describe("getProfileActivity", () => {
 	it("한도 미달이면 집계 수치를 그대로 돌리고 sampled 플래그는 꺼져요", async () => {
 		mockAggregates({ listenCount: 3, requestedCount: 3, rpsCount: 3, guessCount: 3 });
 
-		const stats = await getProfileStats(USER);
+		const stats = await getProfileActivity(USER);
 
-		expect(stats.birthday.zodiac).not.toBeNull();
 		expect(stats.music).toMatchObject({ playlistCount: 7, requestedCount: 3, listenMs: 180_000, listenSampled: false });
 		expect(stats.games.rps).toEqual({ wins: 2, losses: 1, draws: 0, bestStreak: 2 });
 		expect(stats.games.guessBest).toBe(1);
@@ -70,11 +81,28 @@ describe("getProfileStats", () => {
 	it("표본 한도(RPS 5000 · GUESS 1000)에 걸리면 sampled 플래그가 켜져요", async () => {
 		mockAggregates({ listenCount: 3, requestedCount: 9, rpsCount: 5_000, guessCount: 1_000 });
 
-		const stats = await getProfileStats(USER);
+		const stats = await getProfileActivity(USER);
 
 		expect(stats.music.listenSampled).toBe(true);
 		expect(stats.games.rpsSampled).toBe(true);
 		expect(stats.games.guessSampled).toBe(true);
 		expect(stats.games.guessBest).toBe(1);
+	});
+});
+
+describe("profile stat helpers", () => {
+	it("counts rps results and the longest win run from oldest to newest", () => {
+		expect(summarizeRps(["win", "win", "loss", "win", "win", "win", "draw"])).toEqual({ wins: 5, losses: 1, draws: 1, bestStreak: 3 });
+		expect(summarizeRps([])).toBeNull();
+	});
+
+	it("keeps the fewest valid guess attempts", () => {
+		expect(bestGuessAttempts([{ attempts: 4 }, { attempts: 2 }, { attempts: 0 }, { attempts: 1.5 }, null])).toBe(2);
+		expect(bestGuessAttempts([{}])).toBeNull();
+	});
+
+	it("reads the attendance streak and whether today is checked in", () => {
+		expect(parseAttendance({ streak: 3, day: "2026-12-06" }, "2026-12-06")).toEqual({ checkedInToday: true, streak: 3, lastDay: "2026-12-06" });
+		expect(parseAttendance(null, "2026-12-06")).toEqual({ checkedInToday: false, streak: 0, lastDay: null });
 	});
 });
