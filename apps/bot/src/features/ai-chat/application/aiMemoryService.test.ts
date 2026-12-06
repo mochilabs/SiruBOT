@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiMemoryService } from './aiMemoryService.ts';
 
 const { findUnique, upsert } = vi.hoisted(() => ({ findUnique: vi.fn(), upsert: vi.fn() }));
-const db = { userMemory: { findUnique, upsert } } as never;
+const tx = { userMemory: { findUnique, upsert }, $queryRaw: vi.fn(async () => []) };
+const db = { userMemory: { findUnique, upsert }, $transaction: async (fn: (client: typeof tx) => unknown) => fn(tx) } as never;
 
 describe('AiMemoryService prompt reads', () => {
 	beforeEach(() => {

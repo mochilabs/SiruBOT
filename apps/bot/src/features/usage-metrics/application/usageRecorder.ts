@@ -89,10 +89,11 @@ export class UsageRecorder implements Stoppable {
 	}
 
 	public async stop(): Promise<void> {
+		// Refuse new records before the final flush so nothing is buffered after it.
+		this.stopped = true;
 		if (this.timer) clearInterval(this.timer);
 		this.timer = null;
 		await this.flush();
-		this.stopped = true;
 		await Promise.all([...this.inFlight]);
 	}
 

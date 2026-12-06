@@ -18,7 +18,9 @@ import {
 	ROLE_VALIDATION_REQUEST_CHANNEL,
 	ROLE_VALIDATION_RESPONSE_CHANNEL,
 	SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL,
-	SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL
+	SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL,
+	TICKET_CLOSE_REQUEST_CHANNEL,
+	TICKET_CLOSE_RESPONSE_CHANNEL
 } from './redisChannels.ts';
 import {
 	botAdminRpc,
@@ -38,7 +40,8 @@ import {
 	pickRpcCorrelation,
 	playerWebRpc,
 	roleValidationRpc,
-	socialWebhookCreateRpc
+	socialWebhookCreateRpc,
+	ticketCloseRpc
 } from './redisContract.ts';
 import { z } from 'zod';
 
@@ -61,6 +64,10 @@ describe('Redis 계약의 채널 문자열', () => {
 			'sirubot:role-validation:request',
 			'sirubot:role-validation:response'
 		]);
+		expect([ticketCloseRpc.requestChannel, ticketCloseRpc.responseChannel]).toEqual([
+			'sirubot:ticket-close:request',
+			'sirubot:ticket-close:response'
+		]);
 	});
 
 	it('RPC 채널이 기존 상수와 같아요', () => {
@@ -78,6 +85,8 @@ describe('Redis 계약의 채널 문자열', () => {
 		expect(panelPostRpc.responseChannel).toBe(PANEL_POST_RESPONSE_CHANNEL);
 		expect(roleValidationRpc.requestChannel).toBe(ROLE_VALIDATION_REQUEST_CHANNEL);
 		expect(roleValidationRpc.responseChannel).toBe(ROLE_VALIDATION_RESPONSE_CHANNEL);
+		expect(ticketCloseRpc.requestChannel).toBe(TICKET_CLOSE_REQUEST_CHANNEL);
+		expect(ticketCloseRpc.responseChannel).toBe(TICKET_CLOSE_RESPONSE_CHANNEL);
 	});
 
 	it('이벤트 채널이 배포된 값·기존 상수와 같아요', () => {

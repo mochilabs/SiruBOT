@@ -2,6 +2,7 @@ import type { Stoppable } from './lifecycle.ts';
 
 export class KeyedTimers implements Stoppable {
 	private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+	private readonly inFlight = new Set<Promise<void>>();
 	private stopped = false;
 
 	public constructor(public readonly name: string) {}
@@ -11,7 +12,18 @@ export class KeyedTimers implements Stoppable {
 		this.clear(key);
 		const timer = setTimeout(() => {
 			this.timers.delete(key);
-			void callback();
+			let result: void | Promise<void>;
+			try {
+				result = callback();
+			} catch (error) {
+				console.error(`[KeyedTimers ${this.name}] timer callback failed:`, error);
+				return;
+			}
+			if (!result) return;
+			const task: Promise<void> = Promise.resolve(result)
+				.catch((error) => console.error(`[KeyedTimers ${this.name}] timer callback failed:`, error))
+				.finally(() => this.inFlight.delete(task));
+			this.inFlight.add(task);
 		}, delayMs);
 		this.timers.set(key, timer);
 	}
@@ -32,5 +44,6 @@ export class KeyedTimers implements Stoppable {
 		this.stopped = true;
 		for (const timer of this.timers.values()) clearTimeout(timer);
 		this.timers.clear();
+		await Promise.allSettled([...this.inFlight]);
 	}
 }

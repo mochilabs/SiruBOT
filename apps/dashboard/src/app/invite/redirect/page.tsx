@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ChevronRight, Home, RotateCcw, Settings2 } from "lucide-react";
+import { ChevronRight, Home, Settings2 } from "lucide-react";
 
+import { RetryCtaIcon } from "@/components/home/cta-icons";
 import { StatusScreen, statusSecondaryActionClass } from "@/components/status-screen";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
@@ -23,8 +24,8 @@ export default async function InviteRedirectPage({ searchParams }: InviteRedirec
         }
         actions={
           <>
-            <Link href="/invite" className={cn(buttonVariants({ variant: "cta" }), "h-11 gap-2.5 px-8 text-base font-bold")}>
-              <RotateCcw className="h-5 w-5" />
+            <Link href="/invite" className={cn(buttonVariants({ variant: "cta" }), "group/cta h-11 gap-2.5 px-8 text-base font-bold")}>
+              <RetryCtaIcon direction="ccw" />
               다시 초대하기
             </Link>
             <Link href="/" className={statusSecondaryActionClass}>

@@ -221,6 +221,9 @@ export const DELETE = createGuildApiHandler({
 			await Promise.all([
 				db.channelChatHistory.deleteMany({ where: { guildId } }),
 				db.ttsUserSetting.deleteMany({ where: { guildId } }),
+				// These tables have no Guild foreign key on purpose, so they don't cascade.
+				db.scheduledJob.deleteMany({ where: { guildId } }),
+				db.socialSubscription.deleteMany({ where: { guildId } }),
 				db.guild.deleteMany({ where: { id: guildId } }),
 			]);
 			notifyGuildSettingsChanged(guildId).catch(() => null);

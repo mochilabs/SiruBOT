@@ -7,10 +7,10 @@ export default function ContributorsLoading() {
 	return (
 		<Container>
 			<span role="status" className="sr-only">
-				기여자 목록을 불러오는 중...
+				만든 사람들을 불러오는 중...
 			</span>
 
-			<PageHeader title="기여자" description="코드, 문서, 기획으로 시루봇을 함께 만드는 기여자들을 소개해요." />
+			<PageHeader title="만든 사람들" description="코드, 문서, 기획으로 시루봇을 함께 만드는 분들이에요." />
 
 			<div className="space-y-6">
 				<Card padding="md" className="space-y-4">

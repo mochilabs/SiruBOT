@@ -124,8 +124,8 @@ export function Navbar() {
         }`}
     >
       <nav className="h-[var(--navbar-h)] w-full shrink-0">
-        <div className="mx-auto flex h-full w-full max-w-7xl items-center px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="group flex min-h-11 shrink-0 items-center gap-2 rounded-control px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <div className="mx-auto grid h-full w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-2 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-8">
+          <Link href="/" className="group flex min-h-11 shrink-0 items-center gap-2 justify-self-start rounded-control px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0">
               <Image
                 src={SIRU_ASSETS.avatar}
@@ -135,11 +135,11 @@ export function Navbar() {
                 className="object-cover"
               />
             </div>
-            <span className="text-2xl font-extrabold tracking-tighter text-foreground">시루봇</span>
+            <span className="font-title translate-y-[0.1em] text-2xl font-normal tracking-[-0.02em] text-foreground">시루봇</span>
           </Link>
 
-          <div className="flex flex-1 items-center gap-2 lg:gap-4">
-            <div ref={navContainerRef} className="relative ml-6 hidden md:flex items-center gap-1 lg:ml-8 lg:gap-2">
+          <div className="contents">
+            <div ref={navContainerRef} className="relative hidden md:flex items-center gap-1 lg:gap-2">
               {indicator && (
                 // transform x로만 이동해요 — left/width를 애니메이션하면 레이어가
                 // 매 프레임 재계산되며 텍스트가 세로로 겹쳐 보이는 잔상이 생겨요
@@ -175,7 +175,7 @@ export function Navbar() {
               })}
             </div>
 
-            <div className="ml-auto flex items-center gap-2">
+            <div className="flex items-center gap-2 justify-self-end">
               <div className="flex items-center gap-2">
                 <div className="flex h-11 items-center overflow-hidden rounded-control bg-surface-1 shadow-control-boundary">
                   <Button

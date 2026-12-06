@@ -53,7 +53,7 @@ export const profileCardSchema = z.object({
 		.trim()
 		.min(1)
 		.max(8)
-		.regex(/^[A-Za-z0-9]+$/, '영문/숫자 4자리 태그만 지원해요')
+		.regex(/^[A-Za-z0-9]+$/, '영문/숫자 태그만 지원해요 (최대 8자)')
 		.nullable()
 		.default(null),
 	guildTagBadgeUrl: z.string().url().nullable().default(null),
@@ -258,6 +258,22 @@ export interface LyricsResult {
 	plainLyrics: string | null;
 	syncedLyrics: string | null;
 	translation?: { status: 'ready' | 'pending' | 'none'; lines: Record<string, string> | null };
+}
+
+export const OHAASA_HISTORY_MAX_DAYS = 365;
+
+export const ohaasaHistoryQuerySchema = z.object({
+	days: z.coerce.number().int().min(1).max(OHAASA_HISTORY_MAX_DAYS).default(30)
+});
+
+/** One broadcast day: `ranks` maps zodiac code ("01"-"12") to that day's rank (1-12). */
+export interface OhaasaHistoryDay {
+	date: string;
+	ranks: Record<string, number>;
+}
+
+export interface OhaasaHistoryResponse {
+	days: OhaasaHistoryDay[];
 }
 
 export const weatherQuerySchema = z.object({

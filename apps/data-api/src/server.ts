@@ -22,6 +22,7 @@ import { startJtcSetupHub, stopJtcSetupHub } from './services/jtcSetupHub.ts';
 import { startBotAdminHub, stopBotAdminHub } from './services/botAdminHub.ts';
 import { startGiveawayHub, stopGiveawayHub } from './services/giveawayHub.ts';
 import { startPanelHub, stopPanelHub } from './services/panelHub.ts';
+import { startTicketHub, stopTicketHub } from './services/ticketHub.ts';
 import { configureOutboundPool } from './utils/proxyPool.ts';
 
 const HUBS: { start: (redisUrl: string | undefined) => Promise<void>; stop: () => Promise<void> }[] = [
@@ -33,7 +34,8 @@ const HUBS: { start: (redisUrl: string | undefined) => Promise<void>; stop: () =
 	{ start: startJtcSetupHub, stop: stopJtcSetupHub },
 	{ start: startBotAdminHub, stop: stopBotAdminHub },
 	{ start: startPanelHub, stop: stopPanelHub },
-	{ start: startGiveawayHub, stop: stopGiveawayHub }
+	{ start: startGiveawayHub, stop: stopGiveawayHub },
+	{ start: startTicketHub, stop: stopTicketHub }
 ];
 
 export async function buildServer(env: Env) {

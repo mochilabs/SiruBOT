@@ -257,11 +257,11 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
           <span className="font-semibold text-foreground">
             {commands.length}
           </span>
-          /{CUSTOM_COMMAND_MAX_PER_GUILD}개 · 슬래시 슬롯:{" "}
+          /{CUSTOM_COMMAND_MAX_PER_GUILD}개, 슬래시 슬롯:{" "}
           <span className="font-semibold text-foreground">
             {state?.slashCount ?? 0}
           </span>
-          /{CUSTOM_COMMAND_MAX_SLASH_PER_GUILD}개 · 실행 제한은 명령어마다 정할 수
+          /{CUSTOM_COMMAND_MAX_SLASH_PER_GUILD}개, 실행 제한은 명령어마다 정할 수
           있고, 만들기, 수정, 삭제는 서버 관리자만 가능해요.
         </p>
       </InfoBox>

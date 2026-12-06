@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ExternalLink } from "lucide-react";
 
 import Container from "@/components/container";
 import { PageHeader } from "@/components/layout/page-header";
@@ -27,21 +28,28 @@ const bundledAssets: LicenseEntry[] = [
     license: "SIL Open Font License 1.1",
     source: "https://github.com/orioncactus/pretendard",
     sourceLabel: "orioncactus/pretendard",
-    usage: "대시보드 UI 폰트 (한 · 영)",
+    usage: "대시보드 UI 폰트 (한글, 영문)",
   },
   {
     name: "Pretendard JP Variable",
     license: "SIL Open Font License 1.1",
     source: "https://github.com/orioncactus/pretendard",
     sourceLabel: "orioncactus/pretendard",
-    usage: "일본어 한자 폴백 폰트 (대시보드 폴백 · 카드 렌더 공용)",
+    usage: "일본어 한자 폴백 폰트 (대시보드 폴백, 카드 렌더 공용)",
+  },
+  {
+    name: "Black Han Sans",
+    license: "SIL Open Font License 1.1",
+    source: "https://github.com/zesstype/Black-Han-Sans",
+    sourceLabel: "zesstype/Black-Han-Sans",
+    usage: "대시보드 큰 제목 폰트",
   },
   {
     name: "Twemoji",
     license: "CC-BY 4.0",
     source: "https://github.com/jdecked/twemoji",
     sourceLabel: "jdecked/twemoji",
-    usage: "이모지 아트 (대시보드 이모지 폴백 · 카드 렌더)",
+    usage: "이모지 아트 (대시보드 이모지 폴백, 카드 렌더)",
     note: "Copyright Twitter, Inc and other contributors. CC-BY 4.0의 출처 고지는 이 페이지로 이행해요.",
   },
   {
@@ -58,45 +66,40 @@ export default function LicensesPage() {
     <Container>
       <PageHeader
         title="오픈소스 라이선스"
-        description="시루봇에 포함된 오픈소스 자산과 코드 의존성 전체를 고지해요."
+        description="오픈소스 자산과 의존성을 고지해요."
       />
-      <div className="space-y-4">
-        <Card padding="lg" className="gap-2">
-          <h2 className="text-base font-extrabold tracking-tight text-foreground">임베디드 자산</h2>
-          <p className="text-sm text-muted-foreground">npm 패키지가 아니라 레포에 파일로 포함돼요.</p>
+      <div className="space-y-6">
+        <Card padding="none" className="gap-0">
+          <div className="border-b border-border-subtle px-5 py-4">
+            <h2 className="text-base font-bold text-foreground">임베디드 자산</h2>
+            <p className="mt-1 text-xs text-muted-foreground">npm 패키지가 아니라 레포에 파일로 포함돼요. 시루 캐릭터와 로고는 오픈소스가 아니에요.</p>
+          </div>
+          <ul className="divide-y divide-border-subtle">
+            {bundledAssets.map((entry) => (
+              <li key={entry.name} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                <div className="min-w-0">
+                  <a
+                    href={entry.source}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${entry.name} 원본 저장소 (${entry.sourceLabel})`}
+                    className="inline-flex items-center gap-1.5 rounded-control text-sm font-bold text-foreground hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+                  >
+                    {entry.name}
+                    <ExternalLink size={13} className="text-muted-foreground" aria-hidden />
+                  </a>
+                  <p className="mt-1 break-keep text-xs text-muted-foreground">{entry.usage}</p>
+                  {entry.note && <p className="mt-1 break-keep text-xs text-muted-foreground">{entry.note}</p>}
+                </div>
+                <Badge variant="default" size="sm" className="shrink-0 self-start whitespace-normal">
+                  {entry.license}
+                </Badge>
+              </li>
+            ))}
+          </ul>
         </Card>
-        {bundledAssets.map((entry) => (
-          <Card key={entry.name} padding="lg" className="gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold tracking-tight text-foreground">{entry.name}</h3>
-              <Badge variant="primary" size="sm">
-                {entry.license}
-              </Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              사용처: {entry.usage}
-            </p>
-            {entry.note && (
-              <p className="rounded-card bg-surface-2 px-4 py-3 text-sm text-muted-foreground">
-                {entry.note}
-              </p>
-            )}
-            <a
-              href={entry.source}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center text-sm font-semibold text-primary-text hover:underline"
-            >
-              {entry.sourceLabel}
-            </a>
-          </Card>
-        ))}
 
-        <LicenseList
-          entries={licenseData.entries}
-          summary={licenseData.groupSummary}
-          total={licenseData.total}
-        />
+        <LicenseList entries={licenseData.entries} summary={licenseData.groupSummary} total={licenseData.total} />
       </div>
     </Container>
   );

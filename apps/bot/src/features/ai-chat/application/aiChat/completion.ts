@@ -47,9 +47,17 @@ export function extractThinkTokens(raw: string): string {
 	return result;
 }
 
+/** Collapses runs of spaces outside fenced code blocks, so code indentation survives. */
+function collapseSpacesOutsideCode(text: string): string {
+	return text
+		.split(/(```[\s\S]*?```)/g)
+		.map((part, index) => (index % 2 === 1 ? part : part.replace(/[ \t]{2,}/g, ' ')))
+		.join('');
+}
+
 function finalizeText(text: string, config: ChatConfig): string {
 	const trimmed = config.thinkToken ? extractThinkTokens(text) : text;
-	return trimmed.replace(/[ \t]{2,}/g, ' ').trim();
+	return collapseSpacesOutsideCode(trimmed).trim();
 }
 
 function toApiMessage(message: ChatMessage) {

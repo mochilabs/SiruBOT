@@ -355,13 +355,15 @@ export function createBotSettingsTools(
 			label: 'AI 채팅 범위',
 			property: {
 				type: 'string',
-				enum: ['disabled', 'all', 'channels'],
-				description: 'AI 채팅 허용 범위 (disabled: 끄기, all: 전체 채널, channels: 지정 채널만)'
+				enum: ['off', 'all', 'channels'],
+				description: 'AI 채팅 허용 범위 (off: 끄기, all: 전체 채널, channels: 지정 채널만)'
 			},
 			plan: (raw, _guild, guildId) => {
 				if (!isSet(raw)) return null;
-				const mode = String(raw);
-				if (!['disabled', 'all', 'channels'].includes(mode)) throw new Error('AI 모드는 disabled, all, channels 중 하나여야 해요.');
+				const requested = String(raw);
+				// Legacy value from older tool calls; 'off' is the canonical one.
+				const mode = requested === 'disabled' ? 'off' : requested;
+				if (!['off', 'all', 'channels'].includes(mode)) throw new Error('AI 모드는 off, all, channels 중 하나여야 해요.');
 				return () => guildChatPolicy.setAiMode(svc, guildId, mode as AiMode);
 			}
 		},

@@ -9,7 +9,6 @@ import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
 import { RoleSelect } from "@/components/discord/role-select";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
-import { EmptyState } from "@/components/primitives/empty-state";
 import { Field } from "@/components/primitives/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +25,7 @@ import { notifyApiError } from "@/lib/notify";
 import { createApiFetcher } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
+import { SettingsSection } from "./settings-section";
 import { ChannelListError, InfoBox, PanelError, PanelHeader, PanelLoading } from "./settings-shared";
 const fetcher = createApiFetcher<GiveawayList>("나눔을 불러오지 못했어요.", { sessionRetry: true });
 
@@ -172,46 +172,68 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
   if (!data) return <PanelLoading label="나눔 불러오는 중..." />;
 
   const renderItem = (item: GiveawayItem) => (
-    <li key={item.id} className="space-y-2 rounded-control bg-surface-2 p-3">
+    <li key={item.id} className="space-y-2 py-4 first:pt-0">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-            <Badge size="sm" variant={STATUS_BADGE[item.status].variant}>
-              {STATUS_BADGE[item.status].label}
-            </Badge>
-            <span>
-              {item.status === "running" ? "마감" : "종료"} {dateFormat.format(new Date(item.endsAt))}
-            </span>
-            <span>· #{channels?.find((c) => c.id === item.channelId)?.name ?? item.channelId}</span>
-          </div>
-          <p className="break-words text-sm font-bold text-foreground">{item.prize}</p>
-          <p className="text-xs text-muted-foreground">
-            당첨 {item.winnerCount}명 · 참여 {item.entryCount}명
-            {item.eligibleCount !== null && ` (조건 통과 ${item.eligibleCount}명)`}
-          </p>
-          {item.conditions.length > 0 && (
-            <p className="break-words text-xs text-muted-foreground">조건: {item.conditions.map(roleText).join(" / ")}</p>
-          )}
-          {item.status === "ended" && (
-            <p className="break-all text-xs text-foreground">
-              {item.winnerIds.length > 0 ? `당첨자 ID: ${item.winnerIds.join(", ")}` : "당첨자 없음"}
+        <div className="min-w-0 space-y-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="break-words text-base font-semibold text-foreground">{item.prize}</p>
+              <Badge size="sm" variant={STATUS_BADGE[item.status].variant}>
+                {STATUS_BADGE[item.status].label}
+              </Badge>
+            </div>
+            <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground/70">
+              <span>#{channels?.find((c) => c.id === item.channelId)?.name ?? item.channelId}</span>
+              <span>
+                {dateFormat.format(new Date(item.endsAt))} {item.status === "running" ? "마감" : "종료"}
+              </span>
             </p>
+          </div>
+          <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+            {[
+              { label: "당첨", value: item.winnerCount },
+              { label: "참여", value: item.entryCount },
+              ...(item.eligibleCount !== null ? [{ label: "조건 통과", value: item.eligibleCount }] : []),
+            ].map(({ label, value }) => (
+              <div key={label} className="flex items-baseline gap-1">
+                <dt>{label}</dt>
+                <dd className="text-sm font-semibold tabular-nums text-foreground">{value}명</dd>
+              </div>
+            ))}
+          </dl>
+          {item.conditions.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5" aria-label="참여 조건">
+              {item.conditions.map((condition) => (
+                <li key={condition} className="rounded-full bg-surface-2 px-2.5 py-0.5 text-xs text-muted-foreground">
+                  {roleText(condition).replace(" 필요:", ":")}
+                </li>
+              ))}
+            </ul>
           )}
+          {item.status === "ended" &&
+            (item.winnerIds.length > 0 ? (
+              <details className="group text-xs text-muted-foreground">
+                <summary className="cursor-pointer list-none hover:text-foreground">당첨자 ID {item.winnerIds.length}개 보기</summary>
+                <p className="mt-1 break-all font-mono">{item.winnerIds.join(", ")}</p>
+              </details>
+            ) : (
+              <p className="text-xs text-muted-foreground">당첨자 없음</p>
+            ))}
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-2">
           {item.status === "running" && (
             <>
-              <Button variant="secondary" size="sm" onClick={() => setPending({ kind: "end", item })}>
+              <Button variant="ghost" size="sm" onClick={() => setPending({ kind: "end", item })}>
                 지금 마감
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setPending({ kind: "cancel", item })}>
+              <Button variant="ghost" size="sm" onClick={() => setPending({ kind: "cancel", item })}>
                 취소
               </Button>
             </>
           )}
           {item.status === "ended" && (
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               onClick={() => {
                 setRerollCount("1");
@@ -234,9 +256,37 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
         description="참여 조건을 직접 정해 나눔을 열고, 진행 중, 종료, 취소 상태별로 관리해요. Discord의 /나눔 명령어와 같은 기능이에요."
       />
 
-      <section className="space-y-4">
-        <h3 className="text-sm font-bold text-foreground">새 나눔</h3>
-        <Field label="카드를 올릴 채널" description="참여 버튼이 달린 카드가 이 채널에 올라가요. 봇에게 보기·메시지 보내기 권한이 필요해요.">
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-foreground">나눔 목록</h3>
+          <div role="group" aria-label="상태별 보기" className="flex flex-wrap gap-1.5">
+            {FILTERS.map((item) => (
+              <Button
+                key={item.key}
+                size="sm"
+                variant={filter === item.key ? "primary" : "secondary"}
+                aria-pressed={filter === item.key}
+                onClick={() => setFilter(item.key)}
+              >
+                {item.label} {counts[item.key]}
+              </Button>
+            ))}
+          </div>
+        </div>
+        {visible.length === 0 ? (
+          <p className="py-2 text-sm text-muted-foreground">
+            {filter === "all" ? "아직 나눔이 없어요." : `${FILTERS.find((item) => item.key === filter)?.label} 상태인 나눔이 없어요.`}
+            {filter === "all" || filter === "running" ? " 아래 새 나눔에서 열 수 있어요." : ""}
+          </p>
+        ) : (
+          <ul className="divide-y divide-border-subtle">{visible.map(renderItem)}</ul>
+        )}
+        <p className="text-xs text-muted-foreground">종료되거나 취소된 나눔은 최근 {data.past.length}건까지 보여줘요.</p>
+      </section>
+
+      <div>
+        <SettingsSection title="새 나눔">
+        <Field label="카드를 올릴 채널" description="참여 버튼이 달린 카드가 이 채널에 올라가요. 봇에게 보기와 메시지 보내기 권한이 필요해요.">
           {channelsError ? (
             <ChannelListError error={channelsError} onRetry={reloadChannels} />
           ) : (
@@ -250,7 +300,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
             />
           )}
         </Field>
-        <Field label="상품" description={`${prize.length}/${GIVEAWAY_PRIZE_MAX} · @everyone, @here는 쓸 수 없어요.`}>
+        <Field label="상품" description={`${prize.length}/${GIVEAWAY_PRIZE_MAX}. @everyone과 @here는 쓸 수 없어요.`}>
           {({ id }) => <Input id={id} value={prize} maxLength={GIVEAWAY_PRIZE_MAX} onChange={(event) => setPrize(event.target.value)} disabled={creating} />}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -325,37 +375,8 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
         <Button variant="primary" size="md" loading={creating} onClick={() => void handleCreate()}>
           나눔 시작
         </Button>
-      </section>
-
-      <section className="space-y-3 border-t border-border pt-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-foreground">나눔 목록</h3>
-          <div role="group" aria-label="상태별 보기" className="flex flex-wrap gap-1.5">
-            {FILTERS.map((item) => (
-              <Button
-                key={item.key}
-                size="sm"
-                variant={filter === item.key ? "primary" : "secondary"}
-                aria-pressed={filter === item.key}
-                onClick={() => setFilter(item.key)}
-              >
-                {item.label} {counts[item.key]}
-              </Button>
-            ))}
-          </div>
-        </div>
-        {visible.length === 0 ? (
-          <EmptyState
-            size="sm"
-            icon={Gift}
-            title={filter === "all" ? "아직 나눔이 없어요" : `${FILTERS.find((item) => item.key === filter)?.label} 상태인 나눔이 없어요`}
-            description={filter === "all" || filter === "running" ? "위에서 새 나눔을 열 수 있어요." : undefined}
-          />
-        ) : (
-          <ul className="space-y-2">{visible.map(renderItem)}</ul>
-        )}
-        <p className="text-xs text-muted-foreground">종료·취소된 나눔은 최근 {data.past.length}건까지 보여줘요.</p>
-      </section>
+        </SettingsSection>
+      </div>
 
       <InfoBox>
         <p>

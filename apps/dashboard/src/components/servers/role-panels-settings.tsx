@@ -70,7 +70,8 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
   } = useGuildRoles(guildId, true);
 
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [expandedIds, setExpandedIds] = useState<Set<string> | null>(null);
+  // One card open at a time: several open panels would stack their floating save bars on top of each other.
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const handleCreate = useCallback(async () => {
     setBusyId("__create__");
@@ -84,7 +85,7 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
       const next = await mutate();
       const created = next?.[next.length - 1];
       if (created) {
-        setExpandedIds((prev) => new Set(prev ?? (next?.[0] ? [next[0].id] : [])).add(created.id));
+        setExpandedId(created.id);
       }
       notifySaved("역할 패널을 만들었어요.");
     } catch (err) {
@@ -182,18 +183,11 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
         />
       ) : (
         <ul className="divide-y divide-border-subtle">
-          {panels.map((panel, index) => (
+          {panels.map((panel) => (
             <li key={panel.id}>
               <RolePanelCard
-                open={expandedIds ? expandedIds.has(panel.id) : index === 0}
-                onToggle={() =>
-                  setExpandedIds((prev) => {
-                    const base = new Set(prev ?? (panels[0] ? [panels[0].id] : []));
-                    if (base.has(panel.id)) base.delete(panel.id);
-                    else base.add(panel.id);
-                    return base;
-                  })
-                }
+                open={expandedId === panel.id}
+                onToggle={() => setExpandedId((prev) => (prev === panel.id ? null : panel.id))}
                 guildId={guildId}
                 panel={panel}
                 roles={roles}
@@ -393,7 +387,7 @@ function RolePanelCard({
               </Badge>
             </span>
             <span className="block text-xs text-muted-foreground">
-              {MODE_LABELS[panel.mode]?.split(" ")[0] ?? "버튼"} {panel.buttons.length}개 · 총{" "}
+              {MODE_LABELS[panel.mode]?.split(" ")[0] ?? "버튼"} {panel.buttons.length}개, 총{" "}
               {panel.clickCount}회 클릭
             </span>
           </span>
@@ -566,7 +560,7 @@ function RolePanelCard({
       </div>
       </div>
 
-      <SaveBar dirty={dirty} saving={saving} onSave={handleSave} onDiscard={handleDiscard} />
+      <SaveBar dirty={dirty} saving={saving} active={open} onSave={handleSave} onDiscard={handleDiscard} />
 
       <ConfirmDeleteModal
         open={confirmDeleteOpen}

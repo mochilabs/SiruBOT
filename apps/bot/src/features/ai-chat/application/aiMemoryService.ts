@@ -69,7 +69,7 @@ function legacyToMarkdown(facts: unknown[]): string {
  */
 /** 기억 서비스가 쓰는 의존성 — DB 접근만 받아요 */
 export interface AiMemoryServiceDeps {
-	db: Pick<PrismaClient, 'userMemory'>;
+	db: Pick<PrismaClient, 'userMemory' | '$transaction'>;
 }
 
 export class AiMemoryService {
@@ -143,19 +143,20 @@ export class AiMemoryService {
 		return removed;
 	}
 
-	/** 한 턴의 대화를 단기 기억에 밀어 넣어요 (최근 8개 유지). */ public async pushTurn(
-		userId: string,
-		channelId: string,
-		q: string,
-		a: string
-	): Promise<void> {
-		const row = await this.deps.db.userMemory.findUnique({ where: { userId } });
-		const shortTerm = Array.isArray(row?.shortTerm) ? (row.shortTerm as MemoryTurn[]).filter((t) => t && typeof t.q === 'string') : [];
+	/** 한 턴의 대화를 단기 기억에 밀어 넣어요 (최근 8개 유지). */
+	public async pushTurn(userId: string, channelId: string, q: string, a: string): Promise<void> {
 		const turn: MemoryTurn = { q: clip(q, PROMPT_TURN_CHARS), a: clip(a, PROMPT_TURN_CHARS), at: Date.now(), channelId };
-		await this.deps.db.userMemory.upsert({
-			where: { userId },
-			create: { userId, shortTerm: [...shortTerm, turn].slice(-SHORT_TERM_MAX) },
-			update: { shortTerm: [...shortTerm, turn].slice(-SHORT_TERM_MAX) }
+		await this.deps.db.$transaction(async (tx) => {
+			// Serialize concurrent turns for the same user (they can arrive from different channels).
+			await tx.$queryRaw`SELECT 1 FROM "UserMemory" WHERE "userId" = ${userId} FOR UPDATE`;
+			const row = await tx.userMemory.findUnique({ where: { userId } });
+			const shortTerm = Array.isArray(row?.shortTerm) ? (row.shortTerm as MemoryTurn[]).filter((t) => t && typeof t.q === 'string') : [];
+			const next = [...shortTerm, turn].slice(-SHORT_TERM_MAX);
+			await tx.userMemory.upsert({
+				where: { userId },
+				create: { userId, shortTerm: next },
+				update: { shortTerm: next }
+			});
 		});
 	}
 
@@ -191,13 +192,21 @@ export class AiMemoryService {
 		return summary ? summary : null;
 	}
 
-	/** 승격/압축 후 단기 기억 원본 턴을 비우고, 압축 요약을 새 것으로 교체해요. */
-	public async compactShortTerm(userId: string, summary: string): Promise<void> {
+	/** 승격/압축 후 압축에 쓰인 턴만 지우고, 압축 요약을 새 것으로 교체해요. */
+	public async compactShortTerm(userId: string, summary: string, compressedTurns: readonly MemoryTurn[] = []): Promise<void> {
 		const trimmed = summary.trim();
-		await this.deps.db.userMemory.upsert({
-			where: { userId },
-			create: { userId, shortTerm: [], shortTermSummary: trimmed },
-			update: { shortTerm: [], shortTermSummary: trimmed }
+		const compressed = new Set(compressedTurns.map((turn) => `${turn.at}:${turn.channelId}:${turn.q}`));
+		await this.deps.db.$transaction(async (tx) => {
+			await tx.$queryRaw`SELECT 1 FROM "UserMemory" WHERE "userId" = ${userId} FOR UPDATE`;
+			const row = await tx.userMemory.findUnique({ where: { userId }, select: { shortTerm: true } });
+			const current = Array.isArray(row?.shortTerm) ? (row.shortTerm as MemoryTurn[]).filter((t) => t && typeof t.q === 'string') : [];
+			// Keep turns that arrived while the compression LLM was running.
+			const remaining = compressed.size === 0 ? [] : current.filter((turn) => !compressed.has(`${turn.at}:${turn.channelId}:${turn.q}`));
+			await tx.userMemory.upsert({
+				where: { userId },
+				create: { userId, shortTerm: remaining, shortTermSummary: trimmed },
+				update: { shortTerm: remaining, shortTermSummary: trimmed }
+			});
 		});
 	}
 

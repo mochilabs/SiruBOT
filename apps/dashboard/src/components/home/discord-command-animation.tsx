@@ -19,8 +19,9 @@ import {
 	Volume2,
 } from "lucide-react";
 
+import { CURSOR_MOVE_S, CURSOR_PRESS_MS, HIDDEN_CURSOR, MockCursor, type MockCursorState, pointInside } from "@/components/home/mock-cursor";
 import { SiruIcon } from "@/components/home/siru-icon";
-import { motionBase, motionFast, motionSlow } from "@/components/motion/durations";
+import { motionBase, motionFast } from "@/components/motion/durations";
 import { Card } from "@/components/ui/card";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { cn } from "@/lib/utils";
@@ -133,6 +134,48 @@ export const slideConfigs: SlideConfig[] = [
 	},
 ];
 
+const QUICK_COMMANDS: ReadonlyArray<{ label: string; slide: number }> = [
+	{ label: "재생", slide: 1 },
+	{ label: "추천", slide: 2 },
+	{ label: "대기열", slide: 3 },
+	{ label: "TTS", slide: 8 },
+	{ label: "AI", slide: 4 },
+	{ label: "날씨", slide: 6 },
+	{ label: "출석", slide: 9 },
+	{ label: "주사위", slide: 7 },
+];
+
+const MEMBER_GROUPS: ReadonlyArray<{ name: string; members: ReadonlyArray<{ name: string; status: "online" | "idle" | "dnd" | "offline"; role?: string }> }> = [
+	{
+		name: "운영진",
+		members: [
+			{ name: "서누", status: "online", role: "관리자" },
+			{ name: "하나", status: "online", role: "운영진" },
+		],
+	},
+	{
+		name: "DJ",
+		members: [{ name: "민준", status: "idle", role: "DJ" }],
+	},
+	{
+		name: "멤버",
+		members: [
+			{ name: "지우", status: "online" },
+			{ name: "수아", status: "dnd" },
+			{ name: "도윤", status: "online" },
+			{ name: "예린", status: "idle" },
+			{ name: "시루", status: "online", role: "봇" },
+		],
+	},
+];
+
+const MEMBER_STATUS: Record<"online" | "idle" | "dnd" | "offline", string> = {
+	online: "bg-success",
+	idle: "bg-[#f0b232]",
+	dnd: "bg-destructive",
+	offline: "bg-discord-text-muted/50",
+};
+
 const SIDEBAR_CHANNELS: ReadonlyArray<{ name: string; voice?: boolean; slideIndex: number }> = [
 	{ name: "공지", slideIndex: 6 },
 	{ name: "수다방", slideIndex: 7 },
@@ -162,8 +205,6 @@ const formatDuration = (seconds: number) => {
 	const remainingSeconds = seconds % 60;
 	return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
 };
-
-const BOT_ACCENT_COLOR = "#ff85c0";
 
 export interface ShowcasePlayerSync {
 	trackIdx: number;
@@ -195,11 +236,9 @@ function EqualizerBars({ playing }: { playing: boolean }) {
 
 function Container({ children }: { children: ReactNode }) {
 	return (
-		<div
-			className="w-full max-w-lg space-y-2.5 rounded-control border border-discord-btn-active border-l-4 bg-discord-embed p-3.5 shadow-sm"
-			style={{ borderLeftColor: BOT_ACCENT_COLOR }}
-		>
-			{children}
+		<div className="relative w-full max-w-lg overflow-hidden rounded-control bg-discord-embed py-3.5 pl-4 pr-3.5 shadow-sm">
+			<span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-primary-control" />
+			<div className="space-y-2.5">{children}</div>
 		</div>
 	);
 }
@@ -247,7 +286,7 @@ function NodeMeta() {
 		<>
 			<span className="inline-flex items-center gap-1">
 				<SiruIcon name="radioWave" size={12} />
-				main
+				음성 서버-1
 			</span>
 			<span className="inline-flex items-center gap-1">
 				<SiruIcon name="volumeUp" size={12} />
@@ -318,11 +357,13 @@ function PlayResult({
 					</span>
 				</Heading>
 				<Subtext>
-					<span className="inline-flex items-center gap-1">
-						<SiruIcon name="cd" size={12} />
-						{LEMON.artist}
-					</span>{" "}
-					<span className={COMMAND_MENTION}>@사용자</span>
+					<span className="flex min-w-0 items-center gap-1.5">
+						<span className="inline-flex min-w-0 items-center gap-1">
+							<SiruIcon name="cd" size={12} className="shrink-0" />
+							<span className="truncate">{LEMON.artist}</span>
+						</span>
+						<span className={cn(COMMAND_MENTION, "shrink-0 leading-4")}>@사용자</span>
+					</span>
 				</Subtext>
 				<Subtext>대기열 3곡 남음 · 12:36 재생 예정</Subtext>
 			</Section>
@@ -342,7 +383,7 @@ function PlayResult({
 	);
 }
 
-const NOW_PLAYING_TRACKS = [NIGHT_DANCER, PRETENDER, LEMON] as const;
+export const NOW_PLAYING_TRACKS = [NIGHT_DANCER, PRETENDER, LEMON] as const;
 
 function NowPlayingResult({
 	clicked,
@@ -416,11 +457,13 @@ function NowPlayingResult({
 							<TrackTitle>{track.title}</TrackTitle>
 						</Heading>
 						<Subtext>
-							<span className="inline-flex items-center gap-1">
-								<SiruIcon name="cd" size={12} />
-								{track.artist}
-							</span>{" "}
-							<span className={COMMAND_MENTION}>@사용자</span>
+							<span className="flex min-w-0 items-center gap-1.5">
+								<span className="inline-flex min-w-0 items-center gap-1">
+									<SiruIcon name="cd" size={12} className="shrink-0" />
+									<span className="truncate">{track.artist}</span>
+								</span>
+								<span className={cn(COMMAND_MENTION, "shrink-0 leading-4")}>@사용자</span>
+							</span>
 						</Subtext>
 						<div className="flex items-center gap-2 pt-0.5 text-2xs tabular-nums text-discord-text-muted">
 							<span data-discord-elapsed>{formatDuration(position)}</span>
@@ -782,12 +825,9 @@ const PHASES = ["typing", "sent", "thinking", "reply"] as const;
 type Phase = (typeof PHASES)[number];
 
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
-const EASE_IN_OUT = [0.77, 0, 0.175, 1] as const;
 const TYPE_MS = 48;
-const CURSOR_MOVE_S = 0.52;
 const HOLD_AFTER_CLICK_MS = 2400;
 const HOLD_NO_TARGET_MS = 3200;
-const PRESS_MS = 160;
 
 interface ExchangeProps {
 	slide: SlideConfig;
@@ -815,7 +855,9 @@ function Exchange({
 	return (
 		<div
 			data-current={muted ? undefined : ""}
-			className={cn("space-y-3.5 transition-opacity duration-base", muted && "opacity-45")}
+			aria-hidden={muted}
+			inert={muted}
+			className={cn("space-y-3.5 transition-opacity duration-base", muted && "pointer-events-none opacity-45")}
 		>
 			{reached("sent") && (
 				<m.div
@@ -885,19 +927,12 @@ function Exchange({
 	);
 }
 
-interface CursorState {
-	x: number;
-	y: number;
-	visible: boolean;
-	pressed: boolean;
-	tick: number;
-}
-
 interface DiscordCommandAnimationProps {
 	activeSlide?: number;
 	active?: boolean;
 	compactSidebar?: boolean;
 	hideSidebar?: boolean;
+	showMembers?: boolean;
 	playerSync?: ShowcasePlayerSync;
 	scrollProgress?: MotionValue<number>;
 	className?: string;
@@ -911,6 +946,7 @@ export function DiscordCommandAnimation({
 	active = true,
 	compactSidebar = false,
 	hideSidebar = false,
+	showMembers = false,
 	playerSync,
 	scrollProgress,
 	className,
@@ -936,7 +972,8 @@ export function DiscordCommandAnimation({
 	const [typed, setTyped] = useState(fullText.length);
 	const [focused, setFocused] = useState(false);
 	const [clicked, setClicked] = useState(false);
-	const [cursor, setCursor] = useState<CursorState>({ x: 0, y: 0, visible: false, pressed: false, tick: 0 });
+	const [cursor, setCursor] = useState<MockCursorState>(HIDDEN_CURSOR);
+	const cursorPlacedRef = useRef(false);
 	const cardRef = useRef<HTMLDivElement>(null);
 	const composerRef = useRef<HTMLDivElement>(null);
 	const onDoneRef = useRef(onDone);
@@ -1006,15 +1043,7 @@ export function DiscordCommandAnimation({
 
 		const center = (el: Element | null | undefined) => {
 			const card = cardRef.current;
-			if (!card || !el) return null;
-			const c = card.getBoundingClientRect();
-			const r = el.getBoundingClientRect();
-			const scaleX = card.offsetWidth > 0 ? c.width / card.offsetWidth : 1;
-			const scaleY = card.offsetHeight > 0 ? c.height / card.offsetHeight : 1;
-			return {
-				x: (r.left - c.left + r.width / 2) / scaleX,
-				y: (r.top - c.top + r.height / 2) / scaleY,
-			};
+			return card && el ? pointInside(card, el) : null;
 		};
 		const moveTo = (el: Element | null | undefined) => {
 			const p = center(el);
@@ -1022,11 +1051,15 @@ export function DiscordCommandAnimation({
 		};
 		const click = () => {
 			setCursor((prev) => ({ ...prev, pressed: true, tick: prev.tick + 1 }));
-			at(PRESS_MS, () => setCursor((prev) => ({ ...prev, pressed: false })));
+			at(CURSOR_PRESS_MS, () => setCursor((prev) => ({ ...prev, pressed: false })));
 		};
 
+		// 명령어가 바뀌어도 커서는 마지막 자리에서 이어서 움직여요. 처음 한 번만 오른쪽 아래에서 시작해요.
 		const card = cardRef.current;
-		if (card) setCursor({ x: card.clientWidth - 40, y: card.clientHeight - 6, visible: false, pressed: false, tick: 0 });
+		if (card && !cursorPlacedRef.current) {
+			cursorPlacedRef.current = true;
+			setCursor({ x: card.clientWidth - 40, y: card.clientHeight - 6, visible: false, pressed: false, tick: 0 });
+		}
 
 		let t = 0;
 
@@ -1059,7 +1092,6 @@ export function DiscordCommandAnimation({
 			at(t, () => {
 				setPhase("sent");
 				setFocused(false);
-				setCursor((prev) => ({ ...prev, visible: false }));
 			});
 			t += 340;
 			at(t, () => setPhase("thinking"));
@@ -1076,7 +1108,6 @@ export function DiscordCommandAnimation({
 				setClicked(true);
 			});
 			t += HOLD_AFTER_CLICK_MS;
-			at(t - 550, () => setCursor((prev) => ({ ...prev, visible: false })));
 		} else {
 			t += HOLD_NO_TARGET_MS;
 		}
@@ -1186,27 +1217,29 @@ export function DiscordCommandAnimation({
 					)}
 				</div>
 
-				<div className="flex h-[18.5rem] shrink-0 flex-col justify-end gap-3 overflow-hidden p-3 [mask-image:linear-gradient(to_bottom,transparent_0%,black_14%,black_100%)] sm:h-[22rem] sm:gap-3.5 sm:p-5 lg:h-[23.5rem]">
-					{previousSlide && (
+				<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+					<div className="mt-auto flex min-h-0 flex-col justify-end gap-3 overflow-hidden p-3 [mask-image:linear-gradient(to_bottom,transparent_0%,black_8%,black_100%)] sm:gap-3.5 sm:px-5">
+						{previousSlide && (
+							<Exchange
+								key={`prev-${previousIndex}`}
+								slide={previousSlide}
+								phase="reply"
+								clicked
+								playing={false}
+								muted
+							/>
+						)}
 						<Exchange
-							key={`prev-${previousIndex}`}
-							slide={previousSlide}
-							phase="reply"
-							clicked
-							playing={false}
-							muted
+							key={`current-${safeIndex}`}
+							slide={currentSlide}
+							phase={phase}
+							clicked={clicked}
+							playing={active}
+							playerSync={playerSync}
+							onSelectSlide={onSelectSlide}
+							onInteract={handleUserInteract}
 						/>
-					)}
-					<Exchange
-						key={`current-${safeIndex}`}
-						slide={currentSlide}
-						phase={phase}
-						clicked={clicked}
-						playing={active}
-						playerSync={playerSync}
-						onSelectSlide={onSelectSlide}
-						onInteract={handleUserInteract}
-					/>
+					</div>
 				</div>
 
 				<div className="relative border-t border-discord-btn-active p-3 sm:px-4">
@@ -1258,32 +1291,54 @@ export function DiscordCommandAnimation({
 						)}
 					</div>
 				</div>
+
+				<div className="flex items-center gap-1 overflow-x-auto border-t border-discord-btn-active px-3 py-2 sm:px-4">
+					{QUICK_COMMANDS.map((chip) => (
+						<button
+							key={chip.label}
+							type="button"
+							onClick={() => {
+								onSelectSlide?.(chip.slide);
+								handleUserInteract();
+							}}
+							className={cn(
+								"shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+								safeIndex === chip.slide
+									? "bg-discord-primary/20 text-discord-light ring-1 ring-discord-primary/40"
+									: "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",
+							)}
+						>
+							{chip.label}
+						</button>
+					))}
+				</div>
 			</div>
 
-			<m.div
-				aria-hidden
-				className="pointer-events-none absolute top-0 left-0 z-20"
-				initial={false}
-				animate={{ x: cursor.x, y: cursor.y, opacity: cursor.visible ? 1 : 0 }}
-				transition={{
-					x: { duration: CURSOR_MOVE_S, ease: EASE_IN_OUT },
-					y: { duration: CURSOR_MOVE_S, ease: EASE_IN_OUT },
-					opacity: { duration: motionFast },
-				}}
-			>
-				<m.span
-					key={cursor.tick}
-					className="absolute -top-4 -left-4 h-8 w-8 rounded-full border-2 border-primary-control"
-					initial={{ scale: 0.4, opacity: cursor.tick === 0 ? 0 : 1 }}
-					animate={{ scale: 1.7, opacity: 0 }}
-					transition={{ duration: motionSlow, ease: EASE_OUT }}
-				/>
-				<m.span
-					className="absolute -top-3.5 -left-3.5 h-7 w-7 rounded-full border-2 border-foreground/85 bg-foreground/15 shadow-md"
-					animate={{ scale: cursor.pressed ? 0.78 : 1 }}
-					transition={{ duration: motionFast, ease: EASE_OUT }}
-				/>
-			</m.div>
+			{showMembers && (
+				<aside className="hidden w-40 shrink-0 flex-col gap-3 overflow-hidden border-l border-discord-btn-active bg-discord-embed p-3 md:flex">
+					{MEMBER_GROUPS.map((group) => (
+						<div key={group.name}>
+							<p className="mb-1 px-1 text-2xs font-bold text-discord-text-muted">{group.name} — {group.members.length}</p>
+							<ul className="space-y-0.5">
+								{group.members.map((member) => (
+									<li key={member.name} className="flex items-center gap-2 rounded-control-inner px-1 py-1">
+										<span className="relative shrink-0">
+											<span className="flex size-6 items-center justify-center rounded-full bg-discord-btn-active text-3xs font-bold text-discord-text">
+												{member.name.slice(0, 1)}
+											</span>
+											<span className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-discord-embed", MEMBER_STATUS[member.status])} aria-hidden />
+										</span>
+										<span className={cn("min-w-0 flex-1 truncate text-xs font-semibold", member.status === "offline" ? "text-discord-text-muted" : "text-discord-text")}>{member.name}</span>
+										{member.role && <span className="shrink-0 rounded-sm bg-discord-btn-active px-1 py-px text-3xs font-bold text-discord-text-muted">{member.role}</span>}
+									</li>
+								))}
+							</ul>
+						</div>
+					))}
+				</aside>
+			)}
+
+			<MockCursor cursor={cursor} />
 		</Card>
 	);
 }

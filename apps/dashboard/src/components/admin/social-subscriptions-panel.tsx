@@ -6,7 +6,6 @@ import useSWR from "swr";
 
 import { type AdminSocialSubscription,SocialEditDialog } from "@/components/admin/social-edit-dialog";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
-import { EmptyState } from "@/components/primitives/empty-state";
 import { PanelHeader, RetryLink, WarningBox } from "@/components/servers/settings-shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,11 +21,13 @@ import { createApiFetcher } from "@/lib/swr";
 const socialFetcher = createApiFetcher<{ subscriptions: AdminSocialSubscription[] }>("소셜 구독 목록을 불러오지 못했어요.");
 
 const STATUS_FILTER_ITEMS = [
-	{ value: "all", label: "전체 상태 (all)" },
-	{ value: "active", label: "정상 (active)" },
-	{ value: "failed", label: "배달 실패 (failed)" },
-	{ value: "disabled", label: "일시정지 (disabled)" },
+	{ value: "all", label: "전체 상태" },
+	{ value: "active", label: "정상" },
+	{ value: "failed", label: "전송 실패" },
+	{ value: "disabled", label: "일시정지" },
 ];
+
+const STATUS_LABELS: Record<string, string> = Object.fromEntries(STATUS_FILTER_ITEMS.map((item) => [item.value, item.label]));
 
 export function SocialSubscriptionsPanel() {
 	const [query, setQuery] = useState("");
@@ -62,7 +63,7 @@ export function SocialSubscriptionsPanel() {
 				return;
 			}
 			await mutate();
-			toast.success(nextStatus === "active" ? "구독을 정상(active) 상태로 복구했어요." : "구독을 일시정지했어요.");
+			toast.success(nextStatus === "active" ? "구독을 정상 상태로 복구했어요." : "구독을 일시정지했어요.");
 		} catch (err) {
 			notifyApiError(err, "구독 상태 변경에 실패했어요.");
 		} finally {
@@ -94,7 +95,7 @@ export function SocialSubscriptionsPanel() {
 				<PanelHeader
 					icon={<Bell size={20} />}
 					title="소셜 알림 구독 전역 관리"
-					description="유튜브, 치지직, 트위치 알림 구독의 전송 상태(active/failed/disabled)와 메시지 템플릿을 관리해요."
+					description="유튜브, 치지직, 트위치 알림 구독의 전송 상태와 메시지 템플릿을 관리해요."
 				/>
 
 				<div className="flex flex-col gap-3 sm:flex-row">
@@ -132,12 +133,7 @@ export function SocialSubscriptionsPanel() {
 						소셜 알림 구독 목록을 불러오지 못했어요. ({error.message}) <RetryLink onRetry={() => void mutate()} />
 					</WarningBox>
 				) : subscriptions.length === 0 ? (
-					<EmptyState
-						icon={Bell}
-						size="sm"
-						title="조건에 맞는 소셜 알림 구독이 없어요."
-						description="필터나 검색어를 바꿔 다시 확인해 주세요."
-					/>
+					<p className="py-2 text-sm text-muted-foreground">조건에 맞는 구독이 없어요. 검색어나 상태 필터를 바꿔 보세요.</p>
 				) : (
 					<div className="divide-y divide-border-subtle">
 						{subscriptions.map((sub) => (
@@ -157,7 +153,7 @@ export function SocialSubscriptionsPanel() {
 											}
 											size="sm"
 										>
-											{sub.status}
+											{STATUS_LABELS[sub.status] ?? sub.status}
 										</Badge>
 										<Badge variant="outline" size="sm">
 											{sub.platform}
@@ -166,7 +162,7 @@ export function SocialSubscriptionsPanel() {
 										<span className="font-mono text-xs text-muted-foreground">({sub.sourcePlatformId})</span>
 									</div>
 									<p className="font-mono text-xs text-muted-foreground">
-										서버: {sub.guildId} · 알림 채널: {sub.targetChannelId}
+										서버: {sub.guildId}, 알림 채널: {sub.targetChannelId}
 									</p>
 								</div>
 

@@ -14,10 +14,13 @@ import { getSessionAccessToken } from "@/lib/session-token";
 
 export default async function ServerDashboardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
-  const { id } = await params;
+  const [{ id }, { tab }] = await Promise.all([params, searchParams]);
+  if (tab === "player-live") redirect(`/player/${id}`);
   const session = await auth();
 
   if (!session?.user?.id) {

@@ -99,7 +99,7 @@ export default function DesignPage() {
 			<div className="container mx-auto max-w-7xl px-4 pb-8">
 				<div className="flex items-start justify-between gap-4 mb-8">
 					<div>
-						<h1 className="text-3xl font-extrabold tracking-tighter text-foreground">Design System</h1>
+						<h1 className="text-3xl font-bold tracking-[-0.02em] text-foreground">Design System</h1>
 						<p className="text-sm text-muted-foreground font-medium mt-1">SiruBOT 대시보드 UI 토큰과 컴포넌트 갤러리</p>
 					</div>
 					<ThemeToggle />
@@ -119,7 +119,7 @@ export default function DesignPage() {
 											"flex items-center gap-2.5 px-3 py-2 rounded-menu text-sm font-medium transition-colors duration-fast",
 											isActive
 												? "text-primary-text font-bold bg-primary-control/10"
-												: "text-muted-foreground hover:text-foreground hover:bg-accent/30",
+												: "text-muted-foreground hover:text-foreground hover:bg-accent",
 										)}
 									>
 										{s.icon}

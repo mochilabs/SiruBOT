@@ -93,7 +93,8 @@ export {
 	type RedisRpcRequestInput,
 	type RedisRpcResponse,
 	roleValidationRpc,
-	socialWebhookCreateRpc
+	socialWebhookCreateRpc,
+	ticketCloseRpc
 } from './redisContract.js';
 export { type GifTiming, parseGifDataUriTiming, parseGifTiming } from './gifTiming.js';
 export { getLoggerSettings } from './logger.js';

@@ -99,9 +99,14 @@ async function promptRemainingPlaylist(
 	let pressed = false;
 	const handleButtonAction = async (collectorInteraction: ButtonInteraction<'cached'>, session: ComponentSession) => {
 		if (pressed) return;
+		if (!player.connected) {
+			// The player went away: settle the session and restore the added-track view instead of leaving the button dead.
+			session.settle('disconnected');
+			await handleEndAction();
+			return;
+		}
 		pressed = true;
 		await collectorInteraction.deferUpdate();
-		if (!player.connected) return;
 		session.settle();
 
 		const action = playlistAddId.decode(collectorInteraction.customId)?.action;

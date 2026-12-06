@@ -67,11 +67,16 @@ function PlaylistsContent() {
 		handleRemoveTrack,
 		removeTrackTarget,
 		confirmRemoveTrack,
+		removeTrackIds,
+		handleRemoveTracks,
+		confirmRemoveTracks,
 	} = usePlaylists();
 
 	// 닫히는 애니메이션 동안에도 곡 제목이 비지 않게 마지막 대상을 기억해요
 	const lastRemoveTitle = useRef("");
 	if (removeTrackTarget) lastRemoveTitle.current = removeTrackTarget.title;
+	const lastRemoveCount = useRef(0);
+	if (removeTrackIds) lastRemoveCount.current = removeTrackIds.length;
 
 	if (status === "loading" || status === "unauthenticated" || listLoading) {
 		return <PlaylistsLoading />;
@@ -99,7 +104,7 @@ function PlaylistsContent() {
 				description="내 플레이리스트를 만들고 곡 순서를 편집할 수 있어요."
 			/>
 
-			<div className="flex flex-col lg:flex-row gap-4 items-start lg:gap-8">
+			<div className="flex flex-col lg:flex-row gap-6 items-start lg:gap-8">
 				<PlaylistSidebar
 					playlists={playlists}
 					activePlaylistId={activePlaylistId}
@@ -107,7 +112,7 @@ function PlaylistsContent() {
 					onCreateNew={openCreateModal}
 				/>
 
-				<div className="flex-1 w-full flex flex-col gap-4 lg:min-h-[500px]">
+				<div className="flex-1 w-full flex flex-col gap-6 lg:min-h-[500px]">
 					<PlaylistSelectMobile
 						playlists={playlists}
 						activePlaylistId={activePlaylistId}
@@ -126,6 +131,7 @@ function PlaylistsContent() {
 						onOpenDelete={openDeleteModal}
 						onOpenAddTrack={openAddTrackModal}
 						onRemoveTrack={handleRemoveTrack}
+						onRemoveTracks={handleRemoveTracks}
 						draggedIdx={draggedIdx}
 						reordering={reordering}
 						onDragStart={handleDragStart}
@@ -193,6 +199,17 @@ function PlaylistsContent() {
 				loading={loadingSubmit}
 			>
 				정말 <strong>{removeTrackTarget?.title ?? lastRemoveTitle.current}</strong> 곡을 삭제할까요?<br />
+				이 플레이리스트에서만 제거되며 곡 자체는 남아있어요.
+			</ConfirmDeleteModal>
+
+			<ConfirmDeleteModal
+				open={removeTrackIds !== null}
+				title="선택한 곡 삭제"
+				onClose={closeModals}
+				onConfirm={confirmRemoveTracks}
+				loading={loadingSubmit}
+			>
+				선택한 <strong>{removeTrackIds?.length ?? lastRemoveCount.current}곡</strong>을 삭제할까요?<br />
 				이 플레이리스트에서만 제거되며 곡 자체는 남아있어요.
 			</ConfirmDeleteModal>
 		</Container>

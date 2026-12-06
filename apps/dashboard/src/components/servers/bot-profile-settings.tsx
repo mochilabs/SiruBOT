@@ -371,7 +371,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
               {profile.nickname
                 ? `현재 "${profile.nickname}"(으)로 표시 중이에요`
                 : `닉네임 없음. 사용자명 "${profile.username}"으로 표시 중이에요`}
-              {" · "}
+              {", "}
               {nickname.length}/{MAX_NICKNAME_LENGTH}
             </p>
             <Button

@@ -223,4 +223,4 @@ Please report vulnerabilities privately as described in [SECURITY.md](SECURITY.m
 
 ## License
 
-[MIT](LICENSE) © SiruBOT Contributors
+The code is [MIT](LICENSE) © SiruBOT Contributors. The Siru character and logo are not covered; see [NOTICE.md](NOTICE.md).

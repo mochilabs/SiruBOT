@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Home, UserPlus } from "lucide-react";
+import { Home } from "lucide-react";
 
+import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
 import Loader from "@/components/loader";
 import { StatusScreen, statusSecondaryActionClass } from "@/components/status-screen";
 import { buttonVariants } from "@/components/ui/button";
@@ -44,11 +45,11 @@ export default function InvitePage() {
 						href={inviteUrl}
 						target="_blank"
 						rel="noopener noreferrer"
-						className={cn(buttonVariants({ variant: "cta" }), "h-11 gap-2.5 px-8 text-base font-bold")}
+						className={cn(buttonVariants({ variant: "cta" }), "group/cta h-11 gap-2.5 px-8 text-base font-bold")}
 					>
-						<UserPlus className="h-5 w-5" />
+						<InviteCtaIcon size={20} />
 						지금 초대하기
-						<ExternalLink className="h-4 w-4 opacity-60" />
+						<ArrowCtaIcon size={16} />
 					</a>
 					<Link href="/" className={statusSecondaryActionClass}>
 						<Home className="h-4 w-4" />

@@ -46,7 +46,12 @@ export interface RolePanelServiceDeps {
 }
 
 export class RolePanelService {
+	private static readonly SELF_REMOVED_TTL_MS = 60_000;
 	private readonly reactionPanelCache = new Map<string, { expiresAt: number; panel: PanelWithButtons | null }>();
+	/** Serializes reaction add/remove handling per (guild, user). */
+	private readonly reactionQueues = new Map<string, Promise<void>>();
+	/** Reactions the bot removed itself, so the matching revoke event is not treated as a user action. */
+	private readonly selfRemoved = new Map<string, number>();
 
 	public constructor(private readonly deps: RolePanelServiceDeps) {}
 
@@ -70,6 +75,40 @@ export class RolePanelService {
 
 	private invalidateReactionPanel(...messageIds: Array<string | null | undefined>): void {
 		for (const messageId of messageIds) if (messageId) this.reactionPanelCache.delete(messageId);
+	}
+
+	/** Same-key tasks run in arrival order; the entry is dropped once the chain is empty. */
+	public enqueueReaction(key: string, task: () => Promise<void>): Promise<void> {
+		const previous = this.reactionQueues.get(key) ?? Promise.resolve();
+		const next = previous.then(task, task).finally(() => {
+			if (this.reactionQueues.get(key) === next) this.reactionQueues.delete(key);
+		});
+		this.reactionQueues.set(key, next);
+		return next;
+	}
+
+	public markSelfRemoved(key: string): void {
+		const now = Date.now();
+		if (this.selfRemoved.size > 1_000) {
+			for (const [entry, at] of this.selfRemoved) {
+				if (now - at >= RolePanelService.SELF_REMOVED_TTL_MS) this.selfRemoved.delete(entry);
+			}
+		}
+		this.selfRemoved.set(key, now);
+	}
+
+	public hasSelfRemoved(key: string): boolean {
+		const at = this.selfRemoved.get(key);
+		if (at === undefined) return false;
+		if (Date.now() - at >= RolePanelService.SELF_REMOVED_TTL_MS) {
+			this.selfRemoved.delete(key);
+			return false;
+		}
+		return true;
+	}
+
+	public clearSelfRemoved(key: string): void {
+		this.selfRemoved.delete(key);
 	}
 
 	public async getPanels(guildId: string) {

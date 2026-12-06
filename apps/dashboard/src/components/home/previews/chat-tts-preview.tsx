@@ -35,9 +35,11 @@ export function ChatTtsPreview() {
 	const reduceMotion = useReducedMotion();
 	const { ref, inView } = useInView({ threshold: 0.3 });
 	const [paused, setPaused] = useState(false);
+	const [mounted, setMounted] = useState(false);
 	const [{ index, chars }, setProgress] = useState({ index: 0, chars: 0 });
+	useEffect(() => setMounted(true), []);
 	const message = MESSAGES[index];
-	const read = reduceMotion ? message.length : Math.min(chars, message.length);
+	const read = mounted && reduceMotion ? message.length : Math.min(chars, message.length);
 	const speaking = !paused && read < message.length;
 
 	useEffect(() => {
@@ -64,7 +66,7 @@ export function ChatTtsPreview() {
 				{paused ? <Play size={14} aria-hidden /> : <Pause size={14} aria-hidden />}
 			</Button>
 
-			<p className="mb-8 min-h-[4.5rem] pr-12 break-keep text-2xl font-extrabold leading-snug tracking-tight sm:text-3xl">
+			<p className="mb-8 min-h-[4.5rem] pr-12 break-keep text-2xl font-bold leading-snug tracking-[-0.02em] sm:text-3xl">
 				<span className="text-foreground">{message.slice(0, read)}</span>
 				<span className="text-muted-foreground/40">{message.slice(read)}</span>
 			</p>

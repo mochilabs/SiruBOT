@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Settings2 } from "lucide-react";
 
 import Container from "@/components/container";
 import { PageHeader } from "@/components/layout/page-header";
 import WebPlayerSection from "@/components/player/web-player-section";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { auth } from "@/lib/auth";
 import { resolveGuildMembership } from "@/lib/guild-permissions";
 import { getSessionAccessToken } from "@/lib/session-token";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "음악 플레이어",
@@ -58,7 +62,17 @@ export default async function PlayerPage({
         className="mb-5 sm:mb-6"
         title="음악 플레이어"
         description="실시간으로 보고 바로 재생해요."
-      />
+      >
+        {membership.manageable && (
+          <Link
+            href={`/servers/${id}`}
+            className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "gap-2 pointer-coarse:min-h-11")}
+          >
+            <Settings2 size={14} aria-hidden />
+            서버 설정
+          </Link>
+        )}
+      </PageHeader>
       <WebPlayerSection key={id} guildId={id} />
     </Container>
   );

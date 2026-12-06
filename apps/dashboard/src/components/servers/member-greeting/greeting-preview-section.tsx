@@ -8,6 +8,13 @@ import { Slider } from "@/components/ui/slider";
 
 import { CARD_H, CARD_W } from "./greeting-draw";
 
+const EDITOR_SHORTCUTS = [
+  { keys: ["Shift", "클릭"], label: "여러 개 선택" },
+  { keys: ["Ctrl", "C", "V"], label: "복사, 붙여넣기" },
+  { keys: ["Ctrl", "D"], label: "복제" },
+  { keys: ["방향키"], label: "미세 이동, Shift는 10배" },
+] as const;
+
 interface GreetingPreviewSectionProps {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   previewSrc: string | null;
@@ -120,9 +127,18 @@ export function GreetingPreviewSection({
           onPointerCancel={onPointerEnd}
         />
       </div>
-      <p className="pt-1 text-2xs text-muted-foreground/80">
-        Shift 클릭이나 빈 곳 드래그로 여러 개를 선택할 수 있어요. Ctrl+C/V로 복사·붙여넣기, Ctrl+D로 복제, 방향키로 미세 이동(Shift는 10배)해요.
-      </p>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1 text-xs text-muted-foreground max-sm:hidden" aria-label="편집 단축키">
+        {EDITOR_SHORTCUTS.map(({ keys, label }) => (
+          <li key={label} className="flex items-center gap-1.5">
+            {keys.map((key) => (
+              <kbd key={key} className="inline-flex h-5 items-center rounded-control-inner bg-muted px-1.5 text-2xs font-medium text-foreground">
+                {key}
+              </kbd>
+            ))}
+            {label}
+          </li>
+        ))}
+      </ul>
       {animated && (
         <div className="flex items-center gap-3 pt-2">
           <Button
@@ -156,7 +172,7 @@ export function GreetingPreviewSection({
       )}
       {animated && (
         <p className="pt-1 text-2xs text-muted-foreground/80">
-          움직이는 카드는 디스코드에서 애니메이션 WebP로 전송돼요. 디스코드에서 {"'동작 줄이기'"}를 켠 사용자에게는 정지 이미지로 보여요.
+          움직이는 카드는 애니메이션 WebP로 보내요. 동작 줄이기를 켠 사용자에게는 정지 이미지로 보여요.
         </p>
       )}
       {previewError && previewSrc && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, PlayCircle, Sparkles } from "lucide-react";
+import { BarChart3, PlayCircle, Server } from "lucide-react";
 import useSWR from "swr";
 
 import { StatCard } from "@/components/data/stat-card";
@@ -55,7 +55,7 @@ export function UsagePanel() {
 		<div className="space-y-8">
 			<Card padding="md" className="space-y-6">
 				<PanelHeader
-					icon={<Sparkles size={20} />}
+					icon={<Server size={20} />}
 					title="신규 서버 활성화"
 					description={`최근 ${activationDays}일 동안 들어온 서버 중 24시간 안에 기능을 하나라도 쓴 서버예요.`}
 					action={
@@ -65,10 +65,9 @@ export function UsagePanel() {
 					}
 				/>
 				<div className="grid gap-4 sm:grid-cols-3">
-					<StatCard icon={Sparkles} label="들어온 서버" value={activation.joined} sub={`지금도 남아 있는 서버 ${formatCount(activation.stillIn)}개`} />
-					<StatCard icon={Sparkles} label="24시간 안에 사용" value={activation.activated} />
+					<StatCard label="들어온 서버" value={activation.joined} sub={`지금도 남아 있는 서버 ${formatCount(activation.stillIn)}개`} />
+					<StatCard label="24시간 안에 사용" value={activation.activated} />
 					<StatCard
-						icon={Sparkles}
 						label="활성화율"
 						value={activation.rate === null ? "-" : `${Math.round(activation.rate * 100)}%`}
 						sub={activation.rate === null ? "아직 들어온 서버가 없어요" : undefined}
@@ -86,9 +85,6 @@ export function UsagePanel() {
 					{modules.map((m) => (
 						<div key={m.id} className="flex items-center justify-between gap-4 py-3 text-sm">
 							<span className="font-medium text-foreground">
-								<span aria-hidden className="mr-2">
-									{m.emoji}
-								</span>
 								{m.label}
 							</span>
 							<span className="tabular-nums text-muted-foreground">
@@ -114,7 +110,7 @@ export function UsagePanel() {
 								<span className="font-medium text-foreground">{PLAYBACK_LABELS[p.type] ?? p.type}</span>
 								<span className="tabular-nums text-muted-foreground">
 									{formatCount(p.count)}회
-									{p.type !== "track_start" && playbackStarts > 0 && ` · 시작 대비 ${((p.count / playbackStarts) * 100).toFixed(1)}%`}
+									{p.type !== "track_start" && playbackStarts > 0 && `, 시작 대비 ${((p.count / playbackStarts) * 100).toFixed(1)}%`}
 								</span>
 							</div>
 						))}

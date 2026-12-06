@@ -343,7 +343,8 @@ export function createMusicTools(
 			const from = Math.round(Number(args.from));
 			const to = Math.round(Number(args.to));
 			const queueLength = port.getUserQueuedTracks(player).length;
-			if (from < 1 || from > queueLength || to < 1 || to > queueLength)
+			// Math.round(Number('abc')) is NaN, and every NaN comparison is false, so check it explicitly.
+			if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || from > queueLength || to < 1 || to > queueLength)
 				throw new Error(`대기열 범위를 벗어났어요. 현재 대기열: ${queueLength}곡`);
 			if (from === to) throw new Error('같은 위치로는 이동할 수 없어요.');
 			const [track] = await player.queue.splice(from - 1, 1);
@@ -495,6 +496,10 @@ export function createMusicTools(
 		status: '시루가 플레이리스트를 재생하는 중..',
 		execute: async (args, ctx) => {
 			const { guildId, voiceChannelId } = requireVoice(ctx);
+			// Same add-tracks policy as /재생 (same voice channel, or DJ/admin remote control).
+			if (!ctx.member || !(await port.checkCanAddTracks(guildId, ctx.member))) {
+				throw new Error('봇과 같은 음성 채널에 있거나 DJ·관리자 권한이 있어야 곡을 추가할 수 있어요.');
+			}
 			const name = String(args.name ?? '').trim();
 			if (!name) throw new Error('플레이리스트 이름이 필요해요.');
 

@@ -32,14 +32,17 @@ export function createApiFetcher<T>(fallbackMessage: string, options?: { session
 
 export function useAuthedSWR<T>(key: string | null, callbackUrl: string): SWRResponse<T> {
 	const { status } = useSession();
-	useSessionExpiredRedirect(status === "unauthenticated", callbackUrl);
-	return useSWR<T>(status === "authenticated" ? key : null);
+	const swr = useSWR<T>(status === "authenticated" ? key : null);
+	// The session can still look authenticated after a failed token refresh, while the API answers 401.
+	const expired = status === "unauthenticated" || (swr.error instanceof ApiError && swr.error.status === 401);
+	useSessionExpiredRedirect(expired, callbackUrl);
+	return swr;
 }
 
 export function useGuildResource<T>(
 	guildId: string,
 	path: string,
-	options: { fetcher: Fetcher<T, string>; enabled?: boolean; refreshInterval?: number | ((latest?: T) => number) },
+	options: { fetcher: Fetcher<T, string>; enabled?: boolean; refreshInterval?: number },
 ): SWRResponse<T> & { guildUrl: string; redirectToLogin: () => void } {
 	const { fetcher, enabled = true, refreshInterval } = options;
 	const guildUrl = `/api/servers/${guildId}${path}`;

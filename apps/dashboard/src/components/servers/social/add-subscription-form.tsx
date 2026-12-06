@@ -315,7 +315,7 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 				className="flex w-full items-center justify-between gap-2 rounded-control px-3 py-2.5 text-left transition-colors duration-fast hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 			>
 				<span className="flex min-w-0 items-center gap-2">
-					<span className="shrink-0 text-sm font-semibold text-foreground">웹훅 프로필 · 표시 설정</span>
+					<span className="shrink-0 text-sm font-semibold text-foreground">웹훅 프로필과 표시 설정</span>
 					{!profileOpen && (
 						<span className="truncate text-xs text-muted-foreground">
 							{webhookProfileSummary(webhookName, webhookAvatarUrl, showThumbnail)}

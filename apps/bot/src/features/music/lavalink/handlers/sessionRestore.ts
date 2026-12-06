@@ -230,7 +230,9 @@ export class SessionRestoreEngine {
 		}
 
 		const now = Date.now();
-		createdPlayer.lastPosition = lavalinkPlayer.state.position + (lavalinkPlayer.paused ? 0 : now - startTime);
+		// state.time is when the server sampled the position; startTime is when this restore began.
+		const sampledAt = lavalinkPlayer.state.time ?? startTime;
+		createdPlayer.lastPosition = lavalinkPlayer.state.position + (lavalinkPlayer.paused ? 0 : now - sampledAt);
 		createdPlayer.lastPositionChange = now;
 		createdPlayer.ping.lavalink = lavalinkPlayer.state.ping;
 
@@ -245,7 +247,13 @@ export class SessionRestoreEngine {
 		}
 		const queueStore = this.deps.redisStore?.getQueueStore?.();
 		const savedQueue = queueStore ? await queueStore.get(lavalinkPlayer.guildId).catch(() => null) : null;
-		const rawParsed = typeof savedQueue === 'string' ? JSON.parse(savedQueue) : savedQueue;
+		let rawParsed: { epoch?: number } | null = null;
+		try {
+			rawParsed = typeof savedQueue === 'string' ? (JSON.parse(savedQueue) as { epoch?: number }) : (savedQueue as { epoch?: number } | null);
+		} catch {
+			// A corrupt queue must not abort the resume and leave the server player orphaned.
+			this.logger.warn(`Corrupted stored queue at ${lavalinkPlayer.guildId}, treating it as empty`);
+		}
 		const savedEpoch =
 			typeof rawParsed?.epoch === 'number' ? rawParsed.epoch : typeof savedPlayer.currentEpoch === 'number' ? savedPlayer.currentEpoch : 1;
 		createdPlayer.currentEpoch = Math.max(savedEpoch, pluginState?.lastKnownEpoch ?? 1) + 10;

@@ -1,8 +1,8 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
 
 import { ErrorRoom } from "@/components/error-room";
+import { RetryCtaIcon } from "@/components/home/cta-icons";
 import { StatusScreen } from "@/components/status-screen";
 import { Button } from "@/components/ui/button";
 
@@ -28,8 +28,8 @@ export function ErrorPanel({
       illustration={<ErrorRoom className="block h-auto w-full" />}
       actions={
         onRetry && (
-          <Button variant="cta" className="h-11 gap-2.5 px-8 text-base font-bold" onClick={onRetry}>
-            <RefreshCw className="h-5 w-5" aria-hidden />
+          <Button variant="cta" className="group/cta h-11 gap-2.5 px-8 text-base font-bold" onClick={onRetry}>
+            <RetryCtaIcon />
             다시 시도하기
           </Button>
         )

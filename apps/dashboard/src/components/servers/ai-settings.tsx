@@ -165,7 +165,7 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
         <>
           <SettingsSection
             title="응답 범위"
-            summary={`${MODE_CARDS.find((card) => card.value === mode)?.label ?? mode}${mode === "channels" ? ` · ${channelIds.length}개 채널` : ""}`}
+            summary={`${MODE_CARDS.find((card) => card.value === mode)?.label ?? mode}${mode === "channels" ? `, ${channelIds.length}개 채널` : ""}`}
             defaultOpen
           >
             <ModePicker label="AI 채팅 모드" value={mode} options={MODE_CARDS} disabled={saving} onChange={setMode} />

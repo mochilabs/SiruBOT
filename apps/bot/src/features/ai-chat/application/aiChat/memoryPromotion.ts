@@ -121,7 +121,8 @@ async function runPromotion(deps: PromotionDeps, userId: string, config: ChatCon
 
 	// 단기 기억 원본을 비우고, 압축 요약을 새 것으로 교체해요
 	if (summary) {
-		await deps.memory.compactShortTerm(userId, summary);
+		// Only the turns that were compressed are dropped; newer turns are kept.
+		await deps.memory.compactShortTerm(userId, summary, turns);
 	} else {
 		await deps.memory.clearShortTerm(userId);
 	}

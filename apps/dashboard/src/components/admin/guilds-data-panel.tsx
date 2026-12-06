@@ -16,9 +16,11 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { SkeletonCard } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { useDebounce } from "@/hooks/use-debounce";
-import { formatRelativeTime } from "@/lib/format";
+import { formatRelativeTimeFromISO } from "@/lib/format";
 import { createApiFetcher } from "@/lib/swr";
 import { cn } from "@/lib/utils";
+
+const AI_MODE_LABELS: Record<string, string> = { all: "AI 전체 채널", channels: "AI 지정 채널", off: "AI 꺼짐" };
 
 interface AdminGuildSummary {
 	id: string;
@@ -141,7 +143,7 @@ export function GuildsDataPanel() {
 											접두사 {g.customCommandPrefix}
 										</Badge>
 										<Badge variant={g.aiMode === "off" ? "default" : "primary"} size="sm">
-											AI: {g.aiMode}
+											{AI_MODE_LABELS[g.aiMode] ?? g.aiMode}
 										</Badge>
 										{g.jtcEnabled && (
 											<Badge variant="info" size="sm">
@@ -154,11 +156,25 @@ export function GuildsDataPanel() {
 											</Badge>
 										)}
 									</div>
-									<p className="text-xs text-muted-foreground">
-										볼륨 {g.volume}% · TTS {g.ttsVolume}% · 커스텀 명령어 {g.counts.customCommands}개 · 에셋{" "}
-										{g.counts.assets}개 · 소셜 알림 {g.counts.socialSubscriptions}개 · 재생 이력{" "}
-										{g.counts.history.toLocaleString("ko-KR")}건 · 수정 {formatRelativeTime(Date.parse(g.updatedAt))}
-									</p>
+									<dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+										{[
+											["볼륨", `${g.volume}%`],
+											["TTS", `${g.ttsVolume}%`],
+											["명령어", g.counts.customCommands.toLocaleString("ko-KR")],
+											["에셋", g.counts.assets.toLocaleString("ko-KR")],
+											["소셜 알림", g.counts.socialSubscriptions.toLocaleString("ko-KR")],
+											["재생 이력", g.counts.history.toLocaleString("ko-KR")],
+										].map(([label, value]) => (
+											<div key={label} className="flex gap-1">
+												<dt>{label}</dt>
+												<dd className="font-semibold tabular-nums text-foreground">{value}</dd>
+											</div>
+										))}
+										<div className="text-muted-foreground/70">
+											<dt className="sr-only">수정</dt>
+											<dd>{formatRelativeTimeFromISO(g.updatedAt)} 수정</dd>
+										</div>
+									</dl>
 								</div>
 
 								<div className="flex shrink-0 items-center gap-2">

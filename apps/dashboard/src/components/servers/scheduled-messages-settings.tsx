@@ -16,7 +16,6 @@ import useSWR from "swr";
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
-import { EmptyState } from "@/components/primitives/empty-state";
 import { Field } from "@/components/primitives/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +33,7 @@ import type { ScheduledMessageItem } from "@/lib/scheduled-messages";
 import { createApiFetcher } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
+import { SettingsSection } from "./settings-section";
 import { PanelError, PanelHeader, PanelLoading } from "./settings-shared";
 import { ChannelListError, InfoBox } from "./settings-shared";
 interface ScheduledMessagesPayload {
@@ -156,8 +156,41 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
         description="정해진 시각에 채널로 메시지를 보내요. 한 번만 보내거나 매일, 매주, 매월 반복할 수 있어요."
       />
 
-      <section className="space-y-4">
-        <h3 className="text-sm font-bold text-foreground">새 예약</h3>
+      <section className="space-y-3">
+        <h3 className="text-sm font-bold text-foreground">
+          예약 목록 <span className="font-medium text-muted-foreground">{data.items.length}/{settings?.maxActive}</span>
+        </h3>
+        {data.items.length === 0 ? (
+          <p className="py-2 text-sm text-muted-foreground">예약된 메시지가 없어요. 아래 새 예약에서 만들 수 있어요.</p>
+        ) : (
+          <ul>
+            {data.items.map((item) => (
+              <li key={item.seriesId} className="flex items-start justify-between gap-3 border-b border-border-subtle py-3 last:border-b-0">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+                    <Badge size="sm" variant={STATUS_BADGE[item.status].variant}>
+                      {STATUS_BADGE[item.status].label}
+                    </Badge>
+                    <span>{item.runAt}</span>
+                    <span>{item.repeat}</span>
+                    <span>#{channels?.find((c) => c.id === item.channelId)?.name ?? item.channelId}</span>
+                  </div>
+                  <p className="break-words text-sm text-foreground">{snippet(item.content, 120)}</p>
+                  {item.status === "failed" && item.lastError && (
+                    <p className="text-xs font-medium text-destructive">이유: {snippet(item.lastError, 160)}</p>
+                  )}
+                </div>
+                <Button variant="icon" size="icon-sm" aria-label="예약 삭제" onClick={() => setDeleteTarget(item)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <div>
+        <SettingsSection title="새 예약">
         <Field label="보낼 채널">
           {channelsError ? (
             <ChannelListError error={channelsError} onRetry={reloadChannels} />
@@ -174,7 +207,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
         </Field>
         <Field
           label="메시지"
-          description={`@everyone, @here는 쓸 수 없어요. 사용자·역할 멘션은 그대로 보내요. (${content.length}/${SCHEDULED_MESSAGE_CONTENT_MAX})`}
+          description={`@everyone, @here는 쓸 수 없어요. 사용자와 역할 멘션은 그대로 보내요. (${content.length}/${SCHEDULED_MESSAGE_CONTENT_MAX})`}
         >
           {({ id }) => (
             <Textarea
@@ -230,43 +263,8 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
         <Button variant="primary" size="md" loading={creating} onClick={() => void handleCreate()}>
           예약하기
         </Button>
-      </section>
-
-      <section className="space-y-3 border-t border-border pt-5">
-        <h3 className="text-sm font-bold text-foreground">
-          예약 목록 <span className="font-medium text-muted-foreground">{data.items.length}/{settings?.maxActive}</span>
-        </h3>
-        {data.items.length === 0 ? (
-          <EmptyState size="sm" icon={CalendarClock} title="예약된 메시지가 없어요" description="위에서 새 예약을 만들어 보세요." />
-        ) : (
-          <ul className="space-y-2">
-            {data.items.map((item) => (
-              <li key={item.seriesId} className="flex items-start justify-between gap-3 rounded-control bg-surface-2 p-3">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-                    <Badge size="sm" variant={STATUS_BADGE[item.status].variant}>
-                      {STATUS_BADGE[item.status].label}
-                    </Badge>
-                    <span>{item.runAt}</span>
-                    <span>· {item.repeat}</span>
-                    <span>· #{channels?.find((c) => c.id === item.channelId)?.name ?? item.channelId}</span>
-                  </div>
-                  <p className="break-words text-sm text-foreground">{snippet(item.content, 120)}</p>
-                  {item.status === "failed" && item.lastError && (
-                    <p className="text-xs font-medium text-destructive">이유: {snippet(item.lastError, 160)}</p>
-                  )}
-                </div>
-                <Button variant="icon" size="icon-sm" aria-label="예약 삭제" onClick={() => setDeleteTarget(item)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="space-y-4 border-t border-border pt-5">
-        <h3 className="text-sm font-bold text-foreground">상한·간격</h3>
+        </SettingsSection>
+        <SettingsSection title="상한과 간격">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="활성 예약 상한" description={`서버당 동시에 둘 수 있는 예약 수 (1~${SCHEDULED_MESSAGE_MAX_ACTIVE_LIMIT}, 기본 25)`}>
             {({ id }) => (
@@ -296,13 +294,14 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
           </Field>
         </div>
         <Button variant="secondary" size="md" loading={savingLimits} disabled={limits === null} onClick={() => void handleSaveLimits()}>
-          상한·간격 저장
+          상한과 간격 저장
         </Button>
-      </section>
+        </SettingsSection>
+      </div>
 
       <InfoBox>
         <p>
-          봇에게 보낼 채널의 보기·메시지 보내기 권한이 필요해요. 보내지 못하면 두 번 더 다시 시도하고, 그래도 안 되면 만든 사람에게 DM으로 알려요.
+          봇에게 보낼 채널의 보기와 메시지 보내기 권한이 필요해요. 보내지 못하면 두 번 더 다시 시도하고, 그래도 안 되면 만든 사람에게 DM으로 알려요.
           Discord에서는 <strong>/공지</strong> 명령으로도 만들고 지울 수 있어요.
         </p>
       </InfoBox>

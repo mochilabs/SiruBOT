@@ -28,9 +28,12 @@ import {
 	ROLE_VALIDATION_REQUEST_CHANNEL,
 	ROLE_VALIDATION_RESPONSE_CHANNEL,
 	SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL,
-	SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL
+	SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL,
+	TICKET_CLOSE_REQUEST_CHANNEL,
+	TICKET_CLOSE_RESPONSE_CHANNEL
 } from './redisChannels.js';
 import { roleValidationRequestSchema, roleValidationResponseSchema } from './rolePanel.js';
+import { ticketCloseRequestSchema, ticketCloseResponseSchema } from './ticket.js';
 import { socialWebhookCreateRequestSchema, socialWebhookCreateResponseSchema } from './social.js';
 
 export interface RedisRpcContract<TRequest extends z.ZodType = z.ZodType, TResponse extends z.ZodType = z.ZodType> {
@@ -238,4 +241,12 @@ export const memberGreetingStateEvent = defineRedisGuildEvent({
 	name: '멤버 인사 결과',
 	channelPrefix: MEMBER_GREETING_STATE_CHANNEL_PREFIX,
 	schema: memberGreetingTestStateSchema
+});
+
+export const ticketCloseRpc = defineRedisRpc({
+	name: '티켓 마감',
+	requestChannel: TICKET_CLOSE_REQUEST_CHANNEL,
+	responseChannel: TICKET_CLOSE_RESPONSE_CHANNEL,
+	requestSchema: ticketCloseRequestSchema,
+	responseSchema: ticketCloseResponseSchema
 });

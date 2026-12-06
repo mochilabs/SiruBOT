@@ -194,12 +194,16 @@ describe("live player context and recovery", () => {
         }),
       );
     });
-    const nightcoreBtn = [...element.querySelectorAll("button")].find(
+    const trigger = element.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+    expect(trigger.textContent).toContain("나이트코어 · EQ 베이스 (수정됨)");
+    await act(async () => {
+      trigger.click();
+    });
+    const nightcoreBtn = [...document.body.querySelectorAll("button")].find(
       (button) => button.textContent?.trim() === "나이트코어",
     );
     expect(nightcoreBtn?.getAttribute("aria-pressed")).toBe("true");
-    expect(element.textContent).toContain("+4.5 dB");
-    expect(element.textContent).toContain("-2.0 dB");
-    expect(element.textContent).toContain("수정됨");
+    expect(document.body.textContent).toContain("+4.5 dB");
+    expect(document.body.textContent).toContain("-2.0 dB");
   });
 });

@@ -102,7 +102,10 @@ export const DELETE = createGuildApiHandler({
 				{ method: "DELETE" },
 			);
 			if (!proxyRes.ok) {
-				await db.socialSubscription.delete({ where: { id: subId } });
+				return NextResponse.json(
+					{ error: "알림 서버에서 구독을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
+					{ status: 502 },
+				);
 			}
 			return NextResponse.json({ ok: true });
 		} catch (error) {

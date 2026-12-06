@@ -161,7 +161,7 @@ export async function resolveCanManage(
 }
 
 export type GuildMembershipResult =
-  | { status: "ok"; isMember: boolean }
+  | { status: "ok"; isMember: boolean; manageable: boolean }
   | { status: "unavailable" }
   | { status: "invalid-token" };
 
@@ -174,7 +174,7 @@ export async function resolveGuildMembership(
   if (result.status === "unavailable" || result.status === "invalid-token") {
     return { status: result.status };
   }
-  return { status: "ok", isMember: meta !== null };
+  return { status: "ok", isMember: meta !== null, manageable: result.manageable };
 }
 
 async function resolveGuildsInfo(

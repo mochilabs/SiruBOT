@@ -6,12 +6,15 @@ import { parseClock } from '../utils/parseClock.ts';
 import { fetchOhaasaRaw, getTodayDateString, ohaasaCacheKey } from '../providers/ohaasa.ts';
 import { translateDaily, type TranslationProvider } from '../providers/translate.ts';
 import type { DailyHoroscope } from '../providers/types.ts';
+import { getDb } from './db.ts';
+import { recordOhaasaRanks } from './ohaasaHistory.ts';
 
 const logger = getLogger('ohaasa-scheduler');
 
 const REDIS_TTL_SECONDS = 7 * 24 * 3600;
 const LOCK_TTL_SECONDS = 90;
 const JITTER_MAX_MS = 20 * 60_000;
+const BACKFILL_DAYS = 7;
 
 let lastGood: DailyHoroscope | null = null;
 let lastRefreshAt: number | null = null;
@@ -41,6 +44,7 @@ export async function refreshOnce(provider: TranslationProvider | null): Promise
 		lastRefreshAt = Date.now();
 		lastSource = source;
 		await sharedCache.set(key, JSON.stringify(daily), REDIS_TTL_SECONDS);
+		await recordOhaasaRanks(getDb(), daily);
 	};
 
 	if (!provider || !provider.available) {
@@ -68,6 +72,22 @@ function msUntilNextRefresh(refreshAt: string): number {
 	return Math.max(60_000, msUntilKst(new Date(), hour, minute, JITTER_MAX_MS));
 }
 
+/** Store the days still in the Redis cache (TTL 7 days), so history starts before the first scheduled refresh. */
+async function backfillFromCache(): Promise<void> {
+	const db = getDb();
+	if (!db) return;
+	// Cache keys use the Japanese broadcast date, which can be a day ahead of UTC.
+	for (let i = -1; i < BACKFILL_DAYS; i++) {
+		const date = new Date(Date.now() - i * 86_400_000);
+		const key = ohaasaCacheKey(date.toISOString().slice(0, 10).replace(/-/g, '/'));
+		const cached = await sharedCache.get(key).catch(() => null);
+		if (!cached) continue;
+		try {
+			await recordOhaasaRanks(db, JSON.parse(cached) as DailyHoroscope);
+		} catch {}
+	}
+}
+
 export function startOhaasaScheduler(env: Env, provider: TranslationProvider | null): () => void {
 	let stopped = false;
 	let timer: NodeJS.Timeout | null = null;
@@ -87,6 +107,7 @@ export function startOhaasaScheduler(env: Env, provider: TranslationProvider | n
 	};
 
 	void (async () => {
+		await backfillFromCache().catch((error) => logger.warn('ohaasa backfill failed:', String(error)));
 		const todayKey = ohaasaCacheKey(getTodayDateString());
 		const existing = await sharedCache.get(todayKey);
 		if (existing) {

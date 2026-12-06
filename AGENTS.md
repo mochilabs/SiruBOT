@@ -51,7 +51,7 @@ Backend apps run from `dist/`: build first (`yarn workspace @sirubot/<app> build
 
 ## Commands
 
-- `yarn generate` (Prisma client) is required before typecheck/build. `yarn dev` runs only the dashboard; `yarn watch` builds everything else. Dashboard `dev` uses `--webpack`, `build` uses `--turbopack`.
+- `yarn generate` (Prisma client) is required before typecheck/build. `yarn dev` runs only the dashboard; `yarn watch` builds everything else. Dashboard `dev` and `build` both use Turbopack (`--webpack` only on Android, via `scripts/next-run.mjs`).
 - Single test: `yarn workspace @sirubot/bot test src/path/file.test.ts`. If it prints `command not found: vitest`, use `yarn turbo test --filter=@sirubot/bot -- src/path/file.test.ts`.
 - Tests use the root `vitest.config.ts`, which aliases `@sirubot/utils` and `@sirubot/app-kit` to **source** (no dist build needed). The dashboard has its own `apps/dashboard/vitest.config.ts`.
 - Never run bare `tsc`; `yarn typecheck` builds dependencies first.

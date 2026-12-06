@@ -265,8 +265,8 @@ export function PlayerPreview() {
 						<m.span
 							key={isLiked ? "liked" : "idle"}
 							className="flex"
-							initial={shouldReduce || !isLiked ? false : { scale: 0.6 }}
-							animate={{ scale: [null, 1.25, 1] }}
+							initial={false}
+							animate={{ scale: 1 }}
 							transition={{ duration: motionBase, ease: "easeOut" }}
 						>
 							<Heart size={13} fill={isLiked ? "currentColor" : "none"} aria-hidden />
@@ -327,7 +327,7 @@ export function PlayerPreview() {
 					<span className="inline-flex items-center gap-2">
 						<span className="inline-flex items-center gap-1">
 							<SiruIcon name="radioWave" size={12} />
-							시루-노드-01
+							음성 서버-1
 						</span>
 						<span className="inline-flex items-center gap-1">
 							<SiruIcon name="volumeUp" size={12} />

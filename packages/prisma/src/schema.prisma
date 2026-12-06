@@ -311,7 +311,7 @@ model Playlist {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   tracks      PlaylistTrack[]
 
-  @@index([userId])
+  @@unique([userId, name])
 }
 
 model PlaylistTrack {
@@ -602,4 +602,15 @@ model LyricsTranslation {
   lines      Json
   model      String
   createdAt  DateTime @default(now())
+}
+
+// One row per zodiac sign per broadcast day of the Asahi "Ohaasa" ranking (data-api writes it).
+model OhaasaRank {
+  date       DateTime @db.Date
+  zodiacCode String   @db.VarChar(2)
+  rank       Int      @db.SmallInt
+  source     String   @db.VarChar(16)
+  createdAt  DateTime @default(now())
+
+  @@id([date, zodiacCode])
 }

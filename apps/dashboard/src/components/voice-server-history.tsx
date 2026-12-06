@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { TrendingUp } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, type TooltipContentProps, XAxis, YAxis } from "recharts";
 import useSWR from "swr";
 
+import { PageSection } from "@/components/layout/page-section";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SkeletonCard } from "@/components/ui/skeleton";
@@ -63,13 +63,11 @@ function HistoryTooltip({ active, payload, label, series }: TooltipContentProps 
 
 function ChartCard({
 	title,
-	icon: Icon,
 	series,
 	points,
 	yTickFormat,
 }: {
 	title: string;
-	icon: typeof TrendingUp;
 	series: SeriesConfig[];
 	points: ChartPoint[];
 	yTickFormat: (value: number) => string;
@@ -77,12 +75,7 @@ function ChartCard({
 	return (
 		<Card padding="md" className="gap-4">
 			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="flex items-center gap-3">
-					<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary/10 text-primary-text">
-						<Icon size={19} aria-hidden />
-					</div>
-					<h2 className="text-lg font-bold text-foreground">{title}</h2>
-				</div>
+				<h3 className="text-lg font-bold text-foreground">{title}</h3>
 				<div className="flex flex-wrap gap-x-4 gap-y-1">
 					{series.map((item) => (
 						<p key={item.key} className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -195,18 +188,14 @@ export function VoiceServerHistory() {
 		}));
 		chartArea = (
 			<div className="grid gap-4 lg:grid-cols-1">
-				<ChartCard title="플레이어 수 추이" icon={TrendingUp} series={PLAYER_SERIES} points={points} yTickFormat={(value) => value.toLocaleString()} />
+				<ChartCard title="플레이어 수 추이" series={PLAYER_SERIES} points={points} yTickFormat={(value) => value.toLocaleString()} />
 			</div>
 		);
 	}
 
 	return (
-		<section className="space-y-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h2 className="text-lg font-bold text-foreground">변화 추이</h2>
-				{rangeSelector}
-			</div>
+		<PageSection title="변화 추이" action={rangeSelector}>
 			{chartArea}
-		</section>
+		</PageSection>
 	);
 }

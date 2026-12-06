@@ -19,7 +19,8 @@ export async function getGatewayInfo(discordToken: string): Promise<GatewayRespo
 		const response = await fetch(`https://discord.com/api/v10/gateway/bot`, {
 			headers: {
 				Authorization: `Bot ${discordToken}`
-			}
+			},
+			signal: AbortSignal.timeout(8_000)
 		});
 
 		if (!response.ok) {

@@ -36,7 +36,15 @@ export function createTurnControl(getRedisStore: () => TurnCounterStore) {
 
 	async function acquireChatTurn(channelId: string, userId: string): Promise<ChatTurnGrant> {
 		if (!acquireChannelTurn(channelId)) return { ok: false, denial: 'channel_busy' };
-		if (!(await tryConsumeUserTurn(userId))) {
+		let allowed: boolean;
+		try {
+			allowed = await tryConsumeUserTurn(userId);
+		} catch (error) {
+			// A Redis failure must not leave the channel locked for the rest of the process lifetime.
+			releaseChannelTurn(channelId);
+			throw error;
+		}
+		if (!allowed) {
 			releaseChannelTurn(channelId);
 			return { ok: false, denial: 'rate_limited' };
 		}

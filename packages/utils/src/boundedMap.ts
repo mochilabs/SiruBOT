@@ -1,4 +1,4 @@
-// Insertion-order LRU: writes move a key to the newest end, and a full map evicts its oldest key.
+// Insertion-order eviction: writes move a key to the newest end, and a full map evicts its oldest key (reads don't refresh order).
 export class BoundedMap<K, V> extends Map<K, V> {
 	private readonly maxEntries: number;
 

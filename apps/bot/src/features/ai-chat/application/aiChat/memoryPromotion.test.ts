@@ -80,7 +80,7 @@ describe('scheduleMemoryPromotion', () => {
 			{ category: 'facts', text: '부산 거주' },
 			{ category: 'preferences', text: '재즈 선호' }
 		]);
-		expect(mocks.compactShortTerm).toHaveBeenCalledWith('user-1', '사용자는 부산에 살고 재즈를 좋아해요.');
+		expect(mocks.compactShortTerm).toHaveBeenCalledWith('user-1', '사용자는 부산에 살고 재즈를 좋아해요.', expect.any(Array));
 	});
 
 	it('entries가 비어도 압축 요약은 저장한다', async () => {
@@ -95,7 +95,7 @@ describe('scheduleMemoryPromotion', () => {
 		await flushPromises();
 
 		expect(mocks.mergeLongTerm).not.toHaveBeenCalled();
-		expect(mocks.compactShortTerm).toHaveBeenCalledWith('user-1', '음악 대화가 이어졌어요.');
+		expect(mocks.compactShortTerm).toHaveBeenCalledWith('user-1', '음악 대화가 이어졌어요.', expect.any(Array));
 	});
 
 	it('모델 출력이 올바른 JSON이 아니면 안전하게 빈 요약·빈 entries로 처리한다', async () => {

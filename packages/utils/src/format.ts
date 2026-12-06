@@ -101,7 +101,8 @@ export function formatTrack(track: Track, options?: FormatTrackOptions): string 
 
 	if (titleLength && formattedTitle.length > titleLength.maxLength) {
 		const mask = titleLength.mask ?? '...';
-		formattedTitle = formattedTitle.substring(0, titleLength.maxLength - mask.length) + mask;
+		const keep = Math.max(0, titleLength.maxLength - mask.length);
+		formattedTitle = formattedTitle.substring(0, keep) + mask.slice(0, titleLength.maxLength - keep);
 	}
 
 	let lengthStr = '';

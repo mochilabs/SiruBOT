@@ -109,3 +109,28 @@ export function collectPieces(): Piece[] {
 	}
 	return pieces;
 }
+
+const STORE_DIRS = new Set<string>(STORES);
+
+/** Every directory containing Sapphire stores, discovered on disk instead of from PIECE_ROOTS. */
+export function discoverPieceRoots(): string[] {
+	const candidates = new Set<string>(['discord']);
+	try {
+		for (const feature of readdirSync(path.join(SRC_ROOT, 'features'))) candidates.add(`features/${feature}/discord`);
+	} catch {
+		// No features directory: only the bot-wide shell can hold pieces.
+	}
+	const found: string[] = [];
+	for (const root of candidates) {
+		const hasStore = [...STORE_DIRS].some((store) => {
+			try {
+				readdirSync(path.join(SRC_ROOT, root, store));
+				return true;
+			} catch {
+				return false;
+			}
+		});
+		if (hasStore) found.push(root);
+	}
+	return found.sort();
+}

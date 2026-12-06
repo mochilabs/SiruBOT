@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, Brain, Database, ExternalLink, ListMusic, Music, Server, SlidersHorizontal, Ticket, UserRound } from "lucide-react";
+import { Database, ExternalLink } from "lucide-react";
 import useSWR from "swr";
 
 import { StatCard } from "@/components/data/stat-card";
@@ -9,7 +9,6 @@ import { DataApiSection } from "@/components/data-api-section";
 import { RefreshSpinIcon } from "@/components/motion/ui-icons";
 import { ProcessCard } from "@/components/process-card";
 import { PanelHeader, RetryLink, WarningBox } from "@/components/servers/settings-shared";
-import { ShardStats } from "@/components/shard-stats";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SkeletonCard } from "@/components/ui/skeleton";
@@ -86,49 +85,41 @@ export function OverviewPanel() {
 
 				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 					<StatCard
-						icon={Server}
 						label="DB 등록 서버"
 						value={counts.guilds}
 						sub={shards ? `실시간 샤드 길드 ${shards.stats.totalGuilds.toLocaleString("ko-KR")}개` : undefined}
 					/>
 					<StatCard
-						icon={UserRound}
 						label="등록 유저"
 						value={counts.users}
 						sub={`AI 기억 보유 ${counts.userMemories.toLocaleString("ko-KR")}명`}
 					/>
 					<StatCard
-						icon={Music}
 						label="누적 트랙"
 						value={counts.tracks}
 						sub={`플레이리스트 ${counts.playlists.toLocaleString("ko-KR")}개`}
 					/>
 					<StatCard
-						icon={SlidersHorizontal}
 						label="커스텀 명령어"
 						value={counts.customCommands}
-						sub="길드 접두사·슬래시 명령어 합계"
+						sub="접두사와 슬래시 명령어 합계"
 					/>
 					<StatCard
-						icon={Ticket}
 						label="열린 티켓"
 						value={counts.openTickets}
 						sub={`전체 누적 ${counts.totalTickets.toLocaleString("ko-KR")}건`}
 					/>
 					<StatCard
-						icon={Bell}
 						label="소셜 알림 구독 (정상)"
 						value={counts.activeSocialSubs}
-						sub={`실패 ${counts.failedSocialSubs}건 · 일시정지 ${counts.disabledSocialSubs}건`}
+						sub={`실패 ${counts.failedSocialSubs}건, 일시정지 ${counts.disabledSocialSubs}건`}
 					/>
 					<StatCard
-						icon={ListMusic}
 						label="활성 플레이어"
 						value={shards?.stats.totalPlayers ?? 0}
 						sub={shards ? `샤드 ${shards.stats.allocatedShards}/${shards.stats.shardCount} 가동` : "샤드 매니저 미연결"}
 					/>
 					<StatCard
-						icon={Brain}
 						label="봇 총 메모리"
 						value={`${shards?.stats.totalMemoryMB ?? 0} MB`}
 						sub={shards ? `프로세스 ${shards.stats.processCount}개 연결됨` : undefined}
@@ -139,13 +130,12 @@ export function OverviewPanel() {
 			{shards && (
 				<section className="space-y-4">
 					<div className="flex items-center justify-between">
-						<h3 className="text-base font-bold text-foreground">샤드 클러스터 요약</h3>
+						<h3 className="text-base font-bold text-foreground">샤드 프로세스</h3>
 						<Link href="/shards" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "gap-1.5")}>
 							<span>시스템 상태 전체 보기</span>
 							<ExternalLink size={14} />
 						</Link>
 					</div>
-					<ShardStats stats={shards.stats} />
 					{shards.processes.length > 0 && (
 						<div className="grid gap-4 md:grid-cols-2">
 							{shards.processes.map((proc, index) => (

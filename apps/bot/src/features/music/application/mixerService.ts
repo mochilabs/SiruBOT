@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
 import { commitLocal, sendOverride } from '../lavalink/handlers/mixerHandlers.ts';
 import { cancelPendingInvalidate, getTargetNextTrack, notifyQueueMutated, type QueueMutationOptions } from '../lavalink/queue/queueWrapper.ts';
-import { removeStaleRelatedTracks } from '../lavalink/autoPlayRelated.ts';
+import { getUserQueuedTracks, removeStaleRelatedTracks } from '../lavalink/autoPlayRelated.ts';
 import type { LavalinkDeps } from '../lavalink/deps.ts';
 import { normalizeTrackEncoded } from '../lavalink/trackEncoded.ts';
 import { thrownName } from '../../../lib/thrownError.ts';
@@ -264,11 +264,12 @@ export class MixerService {
 	}
 
 	public async skip(player: CustomPlayer, position?: number): Promise<void> {
-		if (typeof position === 'number' && position > 1) {
-			// position은 getUserQueuedTracks 기준이라 스플라이스 전에 선예열 추천곡을 먼저 걷어낸다.
+		if (typeof position === 'number' && position >= 1) {
+			// position is 1-based over getUserQueuedTracks(); drop raw tracks up to that user track.
 			await removeStaleRelatedTracks(this.deps.lavalink, player);
-			const dropCount = Math.min(position - 1, player.queue.tracks.length);
-			player.queue.tracks.splice(0, dropCount);
+			const target = getUserQueuedTracks(player)[position - 1];
+			const rawIndex = target ? player.queue.tracks.indexOf(target) : player.queue.tracks.length;
+			if (rawIndex > 0) player.queue.tracks.splice(0, rawIndex);
 		}
 
 		const explicitJump = typeof position === 'number' && position >= 1;

@@ -175,15 +175,23 @@ export class TicketService implements Stoppable {
 		}
 
 		// DB 레코드 생성
-		const ticket = await this.db.ticket.create({
-			data: {
-				guildId: guild.id,
-				channelId: channel.id,
-				ticketNumber,
-				ownerId: member.id,
-				status: 'open'
-			}
-		});
+		let ticket: Ticket;
+		try {
+			ticket = await this.db.ticket.create({
+				data: {
+					guildId: guild.id,
+					channelId: channel.id,
+					ticketNumber,
+					ownerId: member.id,
+					status: 'open'
+				}
+			});
+		} catch (error) {
+			// Don't leave an untrackable channel behind when the DB insert fails.
+			await channel.delete('티켓 기록 생성 실패').catch(() => null);
+			this.deps.logger.error(`[ticket] Failed to create ticket row for guild ${guild.id}: ${error}`);
+			return { ok: false, reason: '티켓을 만들지 못했어요. 잠시 후 다시 시도해 주세요.' };
+		}
 
 		// 채널 첫 메시지 전송
 		const welcomePayload = this.deps.messages.welcome(ticket);
@@ -199,7 +207,8 @@ export class TicketService implements Stoppable {
 		guild: Guild,
 		channelId: string,
 		closedByMember: GuildMember,
-		reason?: string
+		reason?: string,
+		options: { trusted?: boolean } = {}
 	): Promise<{ ok: true; ticket: Ticket } | { ok: false; reason: string }> {
 		const ticket = await this.db.ticket.findUnique({
 			where: { channelId }
@@ -213,8 +222,8 @@ export class TicketService implements Stoppable {
 		const isStaff = await this.isStaff(closedByMember, config);
 		const isOwner = ticket.ownerId === closedByMember.id;
 
-		// 유저 본인 또는 스태프만 닫을 수 있음
-		if (!isOwner && !isStaff) {
+		// 유저 본인 또는 스태프만 닫을 수 있음. 대시보드 경유 요청은 대시보드가 서버 관리 권한을 이미 확인했어요.
+		if (!options.trusted && !isOwner && !isStaff) {
 			return { ok: false, reason: '티켓 신청자 또는 담당자만 티켓을 닫을 수 있어요.' };
 		}
 

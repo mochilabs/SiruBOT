@@ -107,7 +107,7 @@ export function NodesAndControlPanel() {
 						description="봇이 아직 오디오 노드를 초기화하지 않았거나 응답하지 않았어요."
 					/>
 				) : (
-					<div className="grid gap-4 md:grid-cols-2">
+					<ul className="divide-y divide-border-subtle">
 						{nodes.map((node) => {
 							const reconnectKey = `reconnect:${node.id}`;
 							const disconnectKey = `disconnect:${node.id}`;
@@ -115,7 +115,7 @@ export function NodesAndControlPanel() {
 							const sysPercent = (node.cpuSystemLoad * 100).toFixed(1);
 
 							return (
-								<Card key={node.id} variant="raised" padding="md" className="space-y-4">
+								<li key={node.id} className="space-y-4 py-4 first:pt-0 last:pb-0">
 									<div className="flex items-start justify-between gap-3">
 										<div className="min-w-0 space-y-1">
 											<div className="flex items-center gap-2">
@@ -125,14 +125,14 @@ export function NodesAndControlPanel() {
 													{node.connected ? "연결됨" : "연결 끊김"}
 												</Badge>
 											</div>
-											<p className="font-mono text-xs text-muted-foreground">
+											<p className="font-mono text-xs text-muted-foreground/70">
 												{node.host}:{node.port}
 											</p>
 										</div>
 
 										<div className="flex shrink-0 items-center gap-2">
 											<Button
-												variant="secondary"
+												variant="ghost"
 												size="sm"
 												loading={busyKey === reconnectKey}
 												disabled={busyKey !== null}
@@ -162,51 +162,38 @@ export function NodesAndControlPanel() {
 										</div>
 									</div>
 
-									<div className="grid grid-cols-2 gap-3 rounded-control bg-surface-2 p-3 text-xs sm:grid-cols-4">
-										<div>
-											<p className="text-muted-foreground">플레이어</p>
-											<p className="mt-0.5 font-bold tabular-nums text-foreground">
-												{node.playingPlayers} / {node.players}
-											</p>
+									<dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+									{[
+										{ label: "재생 중 플레이어", value: `${node.playingPlayers} / ${node.players}` },
+										{ label: "Lavalink CPU", value: `${cpuPercent}%` },
+										{ label: "시스템 CPU", value: `${sysPercent}%` },
+										{ label: "메모리", value: formatMemory(node.memoryUsedBytes) },
+										{ label: "핑", value: node.pingMs != null ? `${node.pingMs}ms` : "-" },
+										{ label: "가동 시간", value: formatUptime(node.uptimeMs) },
+									].map((metric) => (
+										<div key={metric.label} className="min-w-0">
+											<dt className="text-xs text-muted-foreground">{metric.label}</dt>
+											<dd className="truncate text-base font-bold tabular-nums text-foreground">{metric.value}</dd>
 										</div>
-										<div>
-											<p className="text-muted-foreground">CPU (Lavalink/Sys)</p>
-											<p className="mt-0.5 font-bold tabular-nums text-foreground">
-												{cpuPercent}% / {sysPercent}%
-											</p>
-										</div>
-										<div>
-											<p className="text-muted-foreground">메모리</p>
-											<p className="mt-0.5 font-bold tabular-nums text-foreground">
-												{formatMemory(node.memoryUsedBytes)}
-											</p>
-										</div>
-										<div>
-											<p className="text-muted-foreground">핑 / 가동시간</p>
-											<p className="mt-0.5 font-bold tabular-nums text-foreground">
-												{node.pingMs != null ? `${node.pingMs}ms` : "-"} · {formatUptime(node.uptimeMs)}
-											</p>
-										</div>
-									</div>
+									))}
+								</dl>
 
-									{node.sessionId && (
-										<p className="truncate font-mono text-2xs text-muted-foreground">
-											Session: {node.sessionId}
-										</p>
+								{node.sessionId && (
+										<p className="truncate font-mono text-2xs text-muted-foreground/70">세션 {node.sessionId}</p>
 									)}
-								</Card>
+								</li>
 							);
 						})}
-					</div>
+					</ul>
 				)}
 			</Card>
 
-			<div className="grid gap-6 lg:grid-cols-2">
-				<Card padding="md" className="space-y-4">
+			<Card padding="md" className="gap-0">
+				<section className="space-y-4">
 					<PanelHeader
 						icon={<Smile size={20} />}
-						title="앱 이모지(Application Emoji) 관리"
-						description="디스코드 애플리케이션에 등록된 커스텀 이모지를 조회하거나 로컬 리소스와 동기화해요."
+						title="앱 이모지"
+						description="애플리케이션에 등록된 이모지를 조회하거나 로컬 리소스와 동기화해요."
 						action={
 							<div className="flex items-center gap-2">
 								<Button
@@ -221,7 +208,7 @@ export function NodesAndControlPanel() {
 									목록 조회
 								</Button>
 								<Button
-									variant="primary"
+									variant="secondary"
 									size="sm"
 									loading={busyKey === "emojis-sync"}
 									disabled={busyKey !== null}
@@ -239,9 +226,9 @@ export function NodesAndControlPanel() {
 					{emojis ? (
 						<div className="space-y-2">
 							<p className="text-xs font-medium text-muted-foreground">
-								등록된 이모지 총 <span className="font-bold text-primary-text tabular-nums">{emojis.length}</span>개
+								등록된 이모지 <span className="font-bold text-foreground tabular-nums">{emojis.length}</span>개
 							</p>
-							<div className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto rounded-control bg-surface-2 p-3">
+							<div className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto">
 								{emojis.map((item) => (
 									<Badge key={item.id} variant="secondary" size="sm" className="font-mono">
 										:{item.name}: ({item.id})
@@ -250,17 +237,15 @@ export function NodesAndControlPanel() {
 							</div>
 						</div>
 					) : (
-						<InfoBox>
-							목록 조회를 누르면 현재 봇에 로드된 앱 이모지 이름과 ID 매핑을 확인할 수 있어요.
-						</InfoBox>
+						<InfoBox>목록 조회를 누르면 이모지 이름과 ID를 보여줘요.</InfoBox>
 					)}
-				</Card>
+				</section>
 
-				<Card padding="md" className="space-y-4">
+				<section className="mt-6 space-y-4 border-t border-border-subtle pt-6">
 					<PanelHeader
 						icon={<RotateCcw size={20} />}
 						title="Sapphire 스토어 리로드"
-						description="모든 봇 프로세스의 명령어, 리스너, 프리컨디션, 인터랙션 핸들러 스토어를 재시작 없이 리로드해요."
+						description="모든 봇 프로세스의 명령어, 리스너, 인터랙션 핸들러를 재시작 없이 다시 불러와요."
 						action={
 							<Button
 								variant="secondary"
@@ -278,24 +263,22 @@ export function NodesAndControlPanel() {
 					/>
 
 					{reloadStores ? (
-						<div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+						<div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
 							{reloadStores.map((st) => (
-								<div key={st.storeName} className="rounded-control bg-surface-2 px-3 py-2 text-xs">
+								<div key={st.storeName} className="text-xs">
 									<p className="font-bold text-foreground">{st.storeName}</p>
 									<p className="mt-0.5 text-muted-foreground tabular-nums">
 										성공 {st.succeeded}/{st.total}
-										{st.failed > 0 ? ` · 실패 ${st.failed}` : ""}
+										{st.failed > 0 ? `, 실패 ${st.failed}` : ""}
 									</p>
 								</div>
 							))}
 						</div>
 					) : (
-						<InfoBox>
-							봇의 `/리로드` 개발 명령어와 동일한 동작을 웹에서 실행하고 스토어별 결과를 확인해요.
-						</InfoBox>
+						<InfoBox>봇의 /리로드 개발 명령어와 같은 동작이에요.</InfoBox>
 					)}
-				</Card>
-			</div>
+				</section>
+			</Card>
 
 			<ConfirmDialog
 				open={disconnectTarget !== null}

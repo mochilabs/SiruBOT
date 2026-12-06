@@ -157,7 +157,7 @@ export function UserEditDialog({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="max-h-[88svh] overflow-y-auto sm:max-w-2xl">
 				<DialogHeader>
-					<DialogTitle className="font-mono">유저 데이터 편집 · {userId}</DialogTitle>
+					<DialogTitle>유저 데이터 편집 <span className="font-mono text-muted-foreground">{userId}</span></DialogTitle>
 					<DialogDescription>
 						유저의 프로필 정보와 AI 장기 기억(MEMORY.md 마크다운)을 수정하거나 초기화해요.
 					</DialogDescription>

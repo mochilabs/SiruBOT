@@ -22,6 +22,7 @@ import { createApiFetcher } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
 import { GreetingSection } from "./member-greeting/greeting-section";
+import { SettingsSection } from "./settings-section";
 import { ChannelListError, InfoBox, PanelError, PanelHeader, PanelLoading, SaveBar } from "./settings-shared";
 const fetcher = createApiFetcher<BirthdaySettingsData>("생일 축하 설정을 불러오지 못했어요.", { sessionRetry: true });
 
@@ -115,7 +116,8 @@ export function BirthdaySettings({
           }}
         />
 
-        <section className="min-w-0 space-y-5 border-t border-border pt-5">
+        <div className="border-t border-border">
+        <SettingsSection title="보내는 시각과 생일 역할" summary={sendTime}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="보내는 시각 (한국 시간)" description="매일 이 시각에 그날 생일인 멤버를 모아서 한 번에 축하해요. 기본 09:00">
               {({ id, describedBy }) => (
@@ -148,7 +150,8 @@ export function BirthdaySettings({
               />
             </Field>
           </div>
-        </section>
+        </SettingsSection>
+        </div>
       </Tabs>
 
       <InfoBox>

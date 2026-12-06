@@ -17,8 +17,6 @@ const SUMMARY_SYSTEM_PROMPT = [
 const SUMMARY_MIN_BATCH = 6;
 const SUMMARY_BATCH_SIZE = 12;
 
-const summaryJobs = new Set<string>();
-
 function buildSummaryPrompt(existing: string | null, batch: ChatMessage[]): string {
 	const parts: string[] = [];
 	if (existing) parts.push('[기존 요약]', existing, '');
@@ -27,11 +25,11 @@ function buildSummaryPrompt(existing: string | null, batch: ChatMessage[]): stri
 }
 
 export function scheduleSummary(deps: SummarizerDeps, channelId: string, config: ChatConfig): void {
-	if (summaryJobs.has(channelId)) return;
 	const state = deps.history.getStoredHistoryState(channelId);
 	if (!state || state.pending.length < SUMMARY_MIN_BATCH) return;
-	summaryJobs.add(channelId);
-	void runSummaryJob(deps, channelId, config).finally(() => summaryJobs.delete(channelId));
+	// The history store owns the in-flight registry so shutdown can drain it.
+	if (!deps.history.tryStartSummary(channelId)) return;
+	deps.history.trackSummary(channelId, runSummaryJob(deps, channelId, config));
 }
 
 async function runSummaryJob(deps: SummarizerDeps, channelId: string, config: ChatConfig): Promise<void> {

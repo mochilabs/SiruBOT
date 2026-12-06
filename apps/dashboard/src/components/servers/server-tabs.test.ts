@@ -18,13 +18,13 @@ describe("server-tabs", () => {
 			expect(resolveServerTab(tab.key)).toBe(tab.key);
 		}
 		expect(resolveServerTab("modules")).toBe("overview");
+		expect(resolveServerTab("player-live")).toBe("overview");
 	});
 
 	it("모듈에 속한 탭과 항상 켜진 탭을 구분해요", () => {
 		expect(getTabModule("overview")).toBeNull();
 		expect(getTabModule("channels")).toBeNull();
 		expect(getTabModule("music")).toBe("music");
-		expect(getTabModule("player-live")).toBe("music");
 		expect(getTabModule("ai")).toBe("ai");
 		expect(getTabModule("ticket")).toBe("community");
 		expect(getTabModule("chat-tools")).toBe("utility");

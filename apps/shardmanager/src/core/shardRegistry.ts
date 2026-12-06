@@ -108,6 +108,7 @@ export class ShardRegistry {
 				if (!isSocketClosing(owner.info.wsConnection)) return null;
 				// stale registration of a dead socket: detach so a later release doesn't free this ID again
 				owner.info.shardIds = owner.info.shardIds.filter((id) => id !== shardId);
+				this.shardStatuses.delete(shardId);
 				logger.info(`Shard ${shardId} reclaimed from disconnected process ${owner.wsId}`);
 			}
 			claimed.push(shardId);

@@ -11,28 +11,25 @@ export default function ShardsLoading() {
 
 			<PageHeader title="시스템 상태" description="샤드 정보를 동기화하는 중이에요." />
 
-			<div className="grid grid-cols-2 gap-4 lg:grid-cols-4 sm:gap-6">
+			<div className="flex flex-col gap-6 sm:gap-8">
 				<SkeletonCard lines={2} avatar={false} />
-				<SkeletonCard lines={2} avatar={false} />
-				<SkeletonCard lines={2} avatar={false} />
-				<SkeletonCard lines={2} avatar={false} />
-			</div>
 
-			<div className="mt-8 grid gap-4">
-				<SkeletonCard lines={3} avatar={false} />
-				<SkeletonCard lines={3} avatar={false} />
-			</div>
-
-			<div className="mt-8 grid gap-4 lg:grid-cols-2">
-				<SkeletonCard lines={4} avatar={false} />
-				<SkeletonCard lines={4} avatar={false} />
-			</div>
-
-			<div className="mt-8 space-y-8">
-				<SkeletonLine width="12rem" height="h-7" />
-				<div className="grid gap-8 md:grid-cols-2">
+				<div className="space-y-4">
+					<SkeletonLine width="8rem" height="h-7" />
 					<SkeletonCard lines={3} avatar={false} />
-					<SkeletonCard lines={3} avatar={false} />
+				</div>
+
+				<div className="space-y-4">
+					<SkeletonLine width="6rem" height="h-7" />
+					<SkeletonCard lines={4} avatar={false} />
+				</div>
+
+				<div className="space-y-4">
+					<SkeletonLine width="12rem" height="h-7" />
+					<div className="grid gap-6 md:grid-cols-2">
+						<SkeletonCard lines={3} avatar={false} />
+						<SkeletonCard lines={3} avatar={false} />
+					</div>
 				</div>
 			</div>
 		</Container>

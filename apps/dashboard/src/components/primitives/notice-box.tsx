@@ -13,9 +13,9 @@ export function NoticeBox({ children, variant = "info", className }: NoticeBoxPr
     <div
       role={variant === "warning" ? "alert" : undefined}
       className={cn(
-        "rounded-menu px-4 py-3 text-sm break-words space-y-1",
-        variant === "info" && "bg-muted/20 text-muted-foreground",
-        variant === "warning" && "border border-warning/30 bg-warning/5 text-warning",
+        "text-sm break-words space-y-1",
+        variant === "info" && "text-muted-foreground",
+        variant === "warning" && "rounded-menu border border-warning/30 bg-warning/5 px-4 py-3 text-warning",
         className,
       )}
     >

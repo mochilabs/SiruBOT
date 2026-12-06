@@ -40,11 +40,18 @@ interface LyricsPanelProps {
 export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsPanelProps) {
   const eligible = lyricsEligible(state);
   const path = lyricsQueryPath(state);
-  const { data, error, isLoading, isValidating } = useGuildResource<LyricsPayload>(guildId, path ?? "/lyrics", {
+  const { data, error, isLoading, isValidating, mutate } = useGuildResource<LyricsPayload>(guildId, path ?? "/lyrics", {
     fetcher: lyricsFetcher,
     enabled: path !== null,
-    refreshInterval: (latest) => (latest?.translation?.status === "pending" ? LYRICS_TRANSLATION_POLL_MS : 0),
   });
+  // Not SWR's function-form refreshInterval: it is evaluated only when polling starts (before the
+  // first response), so a translation that comes back "pending" would never be polled.
+  const translationPending = data?.translation?.status === "pending";
+  useEffect(() => {
+    if (!translationPending) return;
+    const timer = setInterval(() => void mutate(), LYRICS_TRANSLATION_POLL_MS);
+    return () => clearInterval(timer);
+  }, [translationPending, mutate]);
   const lyrics = useMemo(() => (data ? toKaraokeLyrics(data) : null), [data]);
   const trackKey = lyricsTrackKey(state);
   const [openOverride, setOpenOverride] = useState<{ trackKey: string; open: boolean } | null>(null);
@@ -56,12 +63,12 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
   const toggleable = lyrics !== null;
   const open = toggleable && (openOverride?.trackKey === trackKey ? openOverride.open : true);
   const bodyId = `lyrics-body-${trackKey}`;
-  const status = lyrics ? null : finished ? "가사를 찾을 수 없어요." : "찾는 중...";
+  const status = lyrics ? null : finished ? "가사를 찾을 수 없어요." : "찾는 중";
 
   return (
     <section
       aria-label="노래방 가사"
-      className="flex flex-col gap-3 border-t border-border-subtle pt-5 flex-"
+      className="flex flex-col gap-3 border-t border-border-subtle pt-5"
     >
       <button
         type="button"
@@ -75,8 +82,8 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
           toggleable && "min-h-7 pointer-coarse:min-h-11",
         )}
       >
-        <span className="flex items-center gap-2 text-sm font-bold text-foreground">
-          <Mic2 size={16} className="text-primary-text" aria-hidden />
+        <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <Mic2 size={16} className="text-muted-foreground" aria-hidden />
           <span className="leading-none">가사</span>
           {status && (
             <span role="status" className="flex items-center gap-1.5 text-xs font-medium leading-none text-muted-foreground">
@@ -161,9 +168,10 @@ function CollapsedLine({
   const showTranslation = Boolean(translated) && viewMode !== "original";
 
   return (
-    <span id={id} aria-live="off" className="flex min-w-0 flex-1 gap-1 flex-row text-center justify-center items-baseline">
-      {showOriginal && <TextSwap text={text || "♪"} className="text-sm font-medium text-muted-foreground" />}
-      {showTranslation && translated && <TextSwap text={translated} className="text-xs text-muted-foreground/70" />}
+    // flex-wrap: when original and translation don't fit on one row, the translation drops to a second line.
+    <span id={id} aria-live="off" className="flex min-w-0 flex-1 flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 text-center">
+      {showOriginal && <TextSwap text={text || "♪"} className="max-w-full text-sm font-medium text-muted-foreground" />}
+      {showTranslation && translated && <TextSwap text={translated} className="max-w-full text-xs text-muted-foreground/70" />}
     </span>
   );
 }

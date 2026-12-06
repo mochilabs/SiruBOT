@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronsUpDown } from "lucide-react";
+import Link from "next/link";
+import { Check, ChevronRight, ChevronsUpDown } from "lucide-react";
 
 import {
   Sheet,
@@ -50,7 +51,7 @@ export function ServerMobileNav({
               <button
                 type="button"
                 aria-label={`기능 선택, 현재 ${current.label}`}
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-menu bg-card px-3.5 text-left text-sm font-bold text-foreground shadow-sm transition-colors duration-fast hover:bg-accent/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-menu bg-card px-3.5 text-left text-sm font-bold text-foreground shadow-sm transition-colors duration-fast hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span aria-hidden className="shrink-0 text-primary-text">
                   {current.icon}
@@ -95,6 +96,18 @@ export function ServerMobileNav({
                       {groupTitle}
                     </ServerNavGroupLabel>
                   )}
+                  {item.href ? (
+                    <Link
+                      href={item.href}
+                      className="flex min-h-11 w-full items-center gap-3 rounded-menu px-3.5 text-left text-sm font-medium text-foreground/80 transition-colors duration-fast hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span aria-hidden className="shrink-0">
+                        {item.icon}
+                      </span>
+                      <span className="flex-1 truncate">{item.label}</span>
+                      <ChevronRight size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+                    </Link>
+                  ) : (
                   <button
                     type="button"
                     aria-current={isActive ? "true" : undefined}
@@ -105,8 +118,8 @@ export function ServerMobileNav({
                     className={cn(
                       "flex min-h-11 w-full items-center gap-3 rounded-menu px-3.5 text-left text-sm transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                       isActive
-                        ? "bg-primary-control/15 font-extrabold text-primary-text"
-                        : "font-medium text-foreground/80 hover:bg-accent/15",
+                        ? "bg-primary-control/15 font-bold text-primary-text"
+                        : "font-medium text-foreground/80 hover:bg-accent",
                       item.dimmed && !isActive && "opacity-55",
                     )}
                   >
@@ -123,6 +136,7 @@ export function ServerMobileNav({
                       <Check size={14} aria-hidden className="shrink-0" />
                     )}
                   </button>
+                  )}
                 </div>
               );
             })}

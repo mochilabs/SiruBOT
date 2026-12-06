@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BIRTHDAY_DAYS_IN_MONTH } from "@sirubot/utils/birthday";
-import { Cake } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,26 +61,23 @@ export function BirthdayCard({ birthday }: { birthday: ProfileBirthday }) {
   };
 
   return (
-    <Card padding="sm" className="h-full min-h-24">
-      <CardHeader className="flex-row items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1.5">
-          <CardTitle className="flex items-center gap-2">
-            <Cake className="h-4 w-4 text-primary-text" aria-hidden />
-            생일
-          </CardTitle>
-          <CardDescription className="text-xs leading-tight">
-            {editing
-              ? "생일은 나에게만 보여요. 다른 사람에게는 별자리만 공개돼요."
-              : hasBirthday
-                ? `${birthday.month}월 ${birthday.day}일 · ${birthday.zodiac?.ko ?? "별자리 없음"}`
-                : "생일을 등록하면 별자리와 오늘의 운세를 볼 수 있어요."}
-          </CardDescription>
+    <Card className="h-full min-h-24">
+      <CardHeader>
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle>생일</CardTitle>
+          {!editing && (
+            <Button variant="secondary" size="sm" className="shrink-0" onClick={startEditing}>
+              {hasBirthday ? "수정" : "등록"}
+            </Button>
+          )}
         </div>
-        {!editing && (
-          <Button variant="secondary" size="sm" className="shrink-0" onClick={startEditing}>
-            {hasBirthday ? "수정" : "등록"}
-          </Button>
-        )}
+        <CardDescription className="text-xs leading-tight">
+          {editing
+            ? "생일은 나에게만 보여요. 다른 사람에게는 별자리만 공개돼요."
+            : hasBirthday
+              ? `${birthday.month}월 ${birthday.day}일, ${birthday.zodiac?.ko ?? "별자리 없음"}`
+              : "생일을 등록하면 별자리와 오늘의 운세를 볼 수 있어요."}
+        </CardDescription>
       </CardHeader>
 
       {editing && (
