@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { SectionLabel } from "@/components/primitives/section-label";
 import {
@@ -17,6 +18,7 @@ export interface ServerFeatureItem {
   icon?: React.ReactNode;
   group?: string;
   dimmed?: boolean;
+  href?: string;
 }
 
 interface ServerFeatureSidebarProps {
@@ -63,7 +65,7 @@ export function ServerFeatureSidebar({
     !collapsibleGroups.includes(group) ||
     (toggled[group] ?? group === activeGroup);
   const toggleGroup = (group: string) => setToggled((prev) => ({ ...prev, [group]: !isOpen(group) }));
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const activeIndex = items.findIndex((item) => item.key === active);
   const getItemEl = (index: number) => itemRefs.current[index];
   const indicator = useSidebarIndicator(items, activeIndex, getItemEl);
@@ -99,7 +101,7 @@ export function ServerFeatureSidebar({
                     type="button"
                     aria-expanded={isOpen(item.group)}
                     onClick={() => toggleGroup(item.group!)}
-                    className="relative z-10 mt-2 flex w-full items-center justify-between rounded-menu px-3.5 py-1.5 text-left text-2xs font-bold tracking-wide text-muted-foreground transition-colors duration-fast hover:bg-accent/15 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    className="relative z-10 mt-2 flex w-full items-center justify-between rounded-menu px-3.5 py-1.5 text-left text-2xs font-bold tracking-wide text-muted-foreground transition-colors duration-fast hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span>{groupTitle}</span>
                     <ChevronDown
@@ -124,7 +126,22 @@ export function ServerFeatureSidebar({
                     />
                   )
                 )}
-                {isOpen(item.group) && (
+                {isOpen(item.group) && item.href && (
+                  <Link
+                    href={item.href}
+                    ref={(el) => {
+                      itemRefs.current[idx] = el;
+                    }}
+                    className="relative z-10 flex w-full items-center gap-3 rounded-menu px-3.5 py-2 text-left text-sm font-medium text-foreground/70 transition-colors duration-fast hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span aria-hidden className="shrink-0 text-muted-foreground">
+                      {item.icon}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    <ChevronRight size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+                  </Link>
+                )}
+                {isOpen(item.group) && !item.href && (
                   <button
                     type="button"
                     ref={(el) => {
@@ -135,8 +152,8 @@ export function ServerFeatureSidebar({
                     className={cn(
                       "relative z-10 flex w-full items-center gap-3 rounded-menu border-0 px-3.5 py-2 text-left text-sm transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                       isActive
-                        ? "font-extrabold text-primary-text"
-                        : "font-medium text-foreground/70 hover:bg-accent/15 hover:text-foreground",
+                        ? "font-bold text-primary-text"
+                        : "font-medium text-foreground/70 hover:bg-accent hover:text-foreground",
                       item.dimmed && !isActive && "opacity-55 hover:opacity-80",
                     )}
                   >

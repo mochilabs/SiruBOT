@@ -173,8 +173,8 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 									<Badge variant={ticket.status === "open" ? "primary" : "secondary"}>{ticket.status === "open" ? "진행 중" : "마감"}</Badge>
 								</span>
 								<span className="truncate text-xs text-muted-foreground">
-									신청 <span className="font-mono">{ticket.ownerId}</span> · {formatDate(ticket.createdAt)}
-									{ticket.closeReason ? ` · 사유: ${ticket.closeReason}` : ""}
+									신청 <span className="font-mono">{ticket.ownerId}</span>, {formatDate(ticket.createdAt)}
+									{ticket.closeReason ? `, 사유: ${ticket.closeReason}` : ""}
 								</span>
 							</div>
 							<div className="flex gap-2">
@@ -192,7 +192,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 									type="button"
 									onClick={() => void openTranscript(ticket)}
 									disabled={!ticket.transcriptKey || transcriptLoading}
-									className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent/30 disabled:opacity-40"
+									className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent disabled:opacity-40"
 								>
 									대화 기록
 								</button>
@@ -211,10 +211,10 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 							#{String(transcript.ticketNumber).padStart(4, "0")} 대화 기록 ({transcript.messageCount}개{transcript.truncated ? ", 일부" : ""})
 						</h4>
 						<div className="flex gap-2">
-							<button type="button" onClick={() => downloadTranscript()} className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent/30">
+							<button type="button" onClick={() => downloadTranscript()} className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent">
 								JSON 내려받기
 							</button>
-							<button type="button" onClick={() => setTranscript(null)} className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent/30">
+							<button type="button" onClick={() => setTranscript(null)} className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent">
 								닫기
 							</button>
 						</div>
@@ -224,7 +224,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 							<li key={message.id} className="rounded-md bg-muted/40 px-2 py-1">
 								<div className="text-xs text-muted-foreground">
 									{message.authorTag}
-									{message.bot ? " (봇)" : ""} · {formatDate(message.createdAt)}
+									{message.bot ? " (봇)" : ""}, {formatDate(message.createdAt)}
 									{message.editedAt ? " (편집됨)" : ""}
 								</div>
 								<p className="whitespace-pre-wrap break-words">{message.content || "(내용 없음)"}</p>
