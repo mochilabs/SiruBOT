@@ -44,16 +44,22 @@ typography:
     letterSpacing: "-0.01em"
   body:
     fontFamily: "Pretendard Variable, -apple-system, sans-serif"
-    fontSize: "0.875rem"
+    fontSize: "0.9375rem"
     fontWeight: 400
-    lineHeight: 1.5
-    letterSpacing: "0em"
+    lineHeight: 1.6
+    letterSpacing: "-0.01em"
+  caption:
+    fontFamily: "Pretendard Variable, -apple-system, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 500
+    lineHeight: 1.54
+    letterSpacing: "-0.01em"
   label:
     fontFamily: "Pretendard Variable, -apple-system, sans-serif"
-    fontSize: "0.6875rem"
+    fontSize: "0.75rem"
     fontWeight: 500
-    lineHeight: 1.4
-    letterSpacing: "0.01em"
+    lineHeight: 1.33
+    letterSpacing: "-0.01em"
 rounded:
   control-inner: "0.5rem"
   control: "0.75rem"
@@ -72,23 +78,25 @@ components:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.primary-foreground}"
     rounded: "{rounded.control}"
-    padding: "0 16px"
-    height: "36px"
+    padding: "0 18px"
+    height: "40px"
   button-cta:
     backgroundColor: "{colors.primary-control}"
     textColor: "{colors.primary-foreground}"
     rounded: "{rounded.control}"
-    padding: "0 16px"
-    height: "36px"
+    padding: "0 18px"
+    height: "40px"
   button-secondary:
     backgroundColor: "{colors.secondary}"
     textColor: "{colors.foreground}"
     rounded: "{rounded.control}"
-    padding: "0 16px"
-    height: "36px"
+    padding: "0 18px"
+    height: "40px"
 ---
 
 # Design System: SiruBOT Dashboard
+
+값의 단일 소스는 `src/app/globals.css`(토큰)와 `src/components/{ui,primitives}`(컴포넌트)예요. 이 문서는 그 요약이라, 값이 어긋나면 코드가 맞아요.
 
 ## Overview
 
@@ -100,7 +108,7 @@ Operate 모드로서의 정확한 시각 스캔성을 우선시하며, 현란한
 
 **Key Characteristics:**
 - **One Accent**: 중립 Mauve 표면과 텍스트, 포인트는 시루 핑크 하나 (텍스트 쌍은 WCAG AA 4.5:1 목표).
-- **Borderless Depth**: 굵은 외곽선 대신 불투명 표면 단계(`--surface-1..3`)와 고해상도 그림자(`--elev-1..5`)로 깊이를 표현.
+- **Borderless Depth**: 카드는 굵은 외곽선 대신 불투명 표면 단계(`--surface-1..3`)와 그림자(`--elev-*`)로 깊이를 표현.
 - **Tactile & Confident**: 인셋 컨트롤 경계(`--control-boundary`)와 빠른 피드백 트랜지션(`transition-control duration-fast`)을 통한 탄탄한 손맛.
 
 ---
@@ -111,32 +119,44 @@ Mauve Crimson 팔레트: Mauve 중립색 + 시루 핑크. 값은 Light / Dark �
 
 ### Primary
 - **Siru Pink** (`#ee6f8b` / `#f98aa0`): `--primary`, `--brand`, `--primary-control`. CTA·기본 버튼 채움, 켜진 스위치.
-- **Pink Hover** (`#e45f7d` / `#fb9db0`): 핑크 채움의 hover.
-- **On Pink** (`#3a0f1e` / `#2a0b16`): 핑크 채움 위 텍스트.
-- **Accent** (`#ffe9f0` / `#381525`, 텍스트 `#3a0f1e` / `#fb9db0`): 옅은 핑크 hover·선택 표면, `text-primary-text`.
-- **Focus Ring** (`#d4567a` / `#f98aa0`).
+- **Pink Hover** (`#e45f7d` / `#fb9db0`): `--primary-control-hover`. 핑크 채움의 hover.
+- **On Pink** (`#3a0f1e` / `#2a0b16`): `--primary-foreground`, `--primary-control-text`. 핑크 채움 위 텍스트.
+- **Accent** (`#ffe9f0` / `#381525`): `--accent`. 옅은 핑크 hover·선택 표면.
+- **Primary Text** (`#3a0f1e` / `#fb9db0`): `--accent-foreground` = `--primary-text`. 중립 배경 위에서 핑크 계열 텍스트가 필요할 때 `text-primary-text`.
+- **Focus Ring** (`#d4567a` / `#f98aa0`): `--ring`.
+- **Switch Thumb** (`#ffffff`): `--switch-thumb`. 양쪽 모드 동일.
 
 ### Neutral
 - **Page Background** (`#faf9fb` / `#121113`): 페이지 캔버스.
-- **Surface 1** (`#ffffff` / `#1a191b`): 카드, 모달, 패널.
-- **Surface 2** (`#f2eff3` / `#232225`): 보조 컨트롤, muted.
-- **Surface 3** (`#eae7ec` / `#2b292d`): 플로팅 저장 바, 호버 승격 (`hover:bg-surface-3`).
+- **Surface 1** (`#ffffff` / `#1a191b`): 카드, 모달, 패널, 모바일 탭바, 푸터.
+- **Surface 2** (`#f2eff3` / `#232225`): 보조 컨트롤, muted, 리스트 행 hover, 카드 안 인셋 타일.
+- **Surface 3** (`#eae7ec` / `#2b292d`): 플로팅 저장 바, 버튼 hover 승격 (`hover:bg-surface-3`).
 - **Body Foreground** (`#211f26` / `#eeeef0`): 본문과 제목.
-- **Muted Foreground** (`#65636d` / `#b5b2bc`): 보조 설명, 라벨.
+- **Muted Foreground** (`#65636d` / `#b5b2bc`): 보조 설명, 라벨. `--dot-neutral`도 이 값을 따라요.
 - **Border** (`#dbd8e0` / `#3c393f`): 기본 경계와 `--input`.
-- **Border Subtle** (`#eae7ec` / `#2b292d`): 섹션 구분선.
-- **Border Strong** (`#8e8c99` / `#6f6d78`): 컨트롤 경계. surface-1과 background 위에서 3:1을 넘고, surface-3 위(라이트는 surface-2도)에서는 못 미칩니다.
+- **Border Subtle** (`#eae7ec` / `#2b292d`): 섹션 구분선, 팝업·탭바 경계.
+- **Border Strong** (`#8e8c99` / `#6f6d78`): 컨트롤 경계(`--control-boundary`). surface-1과 background 위에서 3:1을 넘고, surface-3 위(라이트는 surface-2도)에서는 못 미칩니다.
 
 ### Status
 - **Success** (`#18794e` / `#3dd68c`): 성공, 온라인.
-- **Warning** (`#ab6400` / `#ffca16`): 경고, 미저장 변경.
-- **Destructive** (`#d13415` / `#ff977d`): 오류, 삭제, 무효 입력.
+- **Warning** (`#ab6400` / `#ffca16`): 경고, 미저장 변경. 채움 위 글자는 `--warning-foreground` (`#ffffff` / `#2e1d00`).
+- **Destructive** (`#d13415` / `#ff977d`): 오류, 삭제, 무효 입력. 채움 위 글자는 `--destructive-foreground` (`#ffffff` / `#1f0c07`).
 - **Info** (`#0d74ce` / `#70b8ff`): 안내, 봇 링크.
 
 라이트 상태색을 surface-2·3이나 틴트 위 본문 텍스트로 쓰면 4.5:1에 못 미칠 수 있습니다.
 
 ### Rank
-금·은·동: `#946010` / `#e8b54a`, `#6b6b6b` / `#b4b2b3`, `#8f5a26` / `#d2925a`.
+금·은·동 `--rank-1/2/3`: `#946010` / `#e8b54a`, `#6b6b6b` / `#b4b2b3`, `#8f5a26` / `#d2925a`.
+
+### Discord 미리보기
+디스코드 화면을 흉내 내는 미리보기(임베드, 메시지 빌더, 랜딩 목업)에만 쓰는 토큰이에요. 앱 UI에는 쓰지 않아요.
+- `--discord-bg` (`#ffffff` / `#35373c`), `--discord-embed` (`#f7f5f6` / `#2b2d31`)
+- `--discord-text` (`#313338` / `#dbdee1`), `--discord-text-muted` (`#57555c` / `#adb3bc`)
+- `--discord-btn-active` (`#e6e2e5` / `#4e5058`), `--discord-btn-hover` (`#d8d3d7` / `#6d6f78`)
+- `--discord-light` (`#3f4ac2` / `#a7aef9`), 브랜드색 `--discord-primary` `#5865f2`, 음성 `--discord-voice` `#23a559`
+
+### Form 보조 토큰
+`--outline-fill`/`--outline-fill-hover`(outline 버튼·배지 바닥), `--input-group-fill`(+`-disabled`, `-invalid-ring`), `--destructive-focus-fill`. 모두 `--input`·`--destructive`에서 `color-mix`로 만들어서 다크에서 알아서 진해져요.
 
 ### Named Rules
 **The Surface-Driven Contrast Rule.** 컴포넌트 내부에서 임의의 `dark:` 유틸리티를 남발하지 않고, CSS 테마 변수(`globals.css`)의 표면 토큰을 단일 소스로 사용하여 라이트/다크 양쪽에서 최소 4.5:1(본문) / 3:1(비텍스트) 대비를 상시 보장한다.
@@ -148,84 +168,129 @@ Mauve Crimson 팔레트: Mauve 중립색 + 시루 핑크. 값은 Light / Dark �
 **Title Font:** Black Han Sans (`font-title`, 400 단일 굵기, OFL 1.1) — 랜딩(`components/home`)의 `text-2xl` 이상 h1·h2에만. 그 밖의 제목은 Pretendard
 **Body Font:** Pretendard Variable (`--font-pretendard`)
 **Sub/JP Font:** Pretendard JP Variable (`--font-pretendard-jp`)
-**Fallback & Emoji:** Twemoji Mozilla (`/fonts/TwemojiMozilla.ttf`) → Apple Color Emoji / Segoe UI Emoji → 시스템 폰트
+**Fallback & Emoji:** Twemoji Mozilla (`/fonts/TwemojiMozilla.ttf`, 필요한 글자만 lazy) → Apple Color Emoji / Segoe UI Emoji → 시스템 폰트
 
 **Character:** 깔끔하고 정제된 고딕으로 긴 디스코드 서버/채널 이름과 음악 트랙 메타데이터를 왜곡 없이 선명하게 표시합니다.
 
 ### Hierarchy
-- **Display** (Bold 700, `2.25rem` / 36px, `line-height: 1.2`): 대시보드 메인 랜딩 헤드라인.
-- **Headline** (Bold 700, `1.5rem` / 24px, `line-height: 1.3`): 서버 대시보드 페이지 타이틀 및 주요 모달 제목.
-- **Title** (Semibold 600, `1.125rem` / 18px, `line-height: 1.4`): 카드 헤더(`CardTitle`), 섹션 그룹 라벨.
-- **Body** (Regular 400 / Medium 500, `0.875rem` / 14px, `line-height: 1.5`): 기본 설명 문구, 테이블 행 텍스트, 폼 컨트롤 본문.
-- **Label / Micro** (Medium 500, `0.6875rem` / 11px, `text-2xs`): 배지, 상태 점 설명, 모바일 탭바 라벨. 워터마크나 극소형 메타데이터는 8px(`text-3xs`) 사용.
+Tailwind 기본 스케일보다 한 단계씩 키워서 한글 가독성을 맞췄어요(`globals.css`의 `@theme`). 본문 기본 자간은 `-0.01em`.
+
+- **Display / Page Title** (Bold, `PageHeader` h1 `text-3xl sm:text-4xl lg:text-5xl`, `tracking-[-0.02em]`): 페이지 제목. 랜딩 히어로만 `font-title`(`text-4xl`~`3.5rem`, 자간 `-0.04em`).
+- **Section Heading** (`font-title` `text-3xl`~`text-5xl`, leading 1.15~1.16, 자간 `-0.02em`): 랜딩 섹션 h2. 앱 화면의 섹션은 `PageSection` h2 `text-lg font-semibold`.
+- **Title** (Semibold/Bold, `text-lg`): `CardTitle`, 다이얼로그 제목.
+- **Body** (`text-sm` = `0.9375rem`/15px, line-height `1.5rem`): 설명, 폼 컨트롤, 테이블 행.
+- **Caption** (`text-xs` = `0.8125rem`/13px, line-height `1.25rem`): 라벨, 배지, 푸터, 메타.
+- **Micro** (`text-2xs` = `0.75rem`/12px, line-height `1rem`): 모바일 탭 라벨, 셀렉트 그룹 라벨.
+- **Watermark** (`text-3xs` = `0.5rem`/8px): `MockThumbnail`의 "이미지 없음" 같은 극소형 문구에만.
+
+숫자가 바뀌는 곳(통계, 페이지 수)은 `tabular-nums`.
 
 ---
 
 ## Layout
 
-- **Container Model**: 상단 네비게이션이 `sticky`이므로 `Container`(`max-w-7xl`, `pt-6 sm:pt-8 pb-16`)를 통해 헤더와의 최소 여백을 항상 유지합니다.
-- **Mobile Navigation**: 모바일(`< md`)에서는 화면 아래에 붙은 전폭 탭바(`MobileTabBar`, 불투명 표면 + 둥근 위쪽 모서리 + 위쪽 그림자, 5칸 균등)가 활성화되며, 루트 레이아웃에서 `--tabbar-h`(4rem)와 safe-area를 고려한 패딩을 부여해 컨텐츠 가림을 방지합니다. 현재 탭은 아이콘 뒤 알약 배경과 굵은 글자로 표시합니다.
-- **Sidebar & Scroll**: 서버 설정 사이드바(`ServerFeatureSidebar`)는 `lg:sticky lg:top-20`과 `max-h-[calc(100svh-7rem)] overflow-y-auto`를 적용해 작은 노트북 해상도에서도 스크롤이 끊기지 않습니다.
-- **SaveBar Island**: 변경 사항 발생 시 화면 최하단에 플로팅되는 `SaveBar`(`bg-surface-3 rounded-card shadow-2xl`)는 포털로 마운트되며, 바의 실측 높이만큼 폼 하단에 여백을 확보합니다.
+- **Container Model**: 상단 네비게이션이 `sticky`이므로 `Container`(`max-w-7xl px-4 sm:px-6 lg:px-8`, `pt-6 sm:pt-8 pb-16`, `min-h-[calc(100svh-var(--navbar-h))]`)를 통해 헤더와의 최소 여백을 유지합니다.
+- **Navbar**: `--navbar-h` 4rem, `data-site-chrome="top"`. 스크롤하면 `bg-background/95 backdrop-blur-sm`과 `border-border-subtle`이 붙어요. 활성 링크는 스프링으로 따라다니는 `bg-primary-control/10 rounded-menu` 표시기와 `text-primary-text`.
+- **Mobile Tab Bar**: `< md`에서 화면 아래에 붙은 전폭 바(`MobileTabBar`: `rounded-t-card border-t border-border-subtle bg-surface-1`, 5칸 균등, `--tabbar-h` 4rem + safe-area). 현재 탭은 아이콘 뒤 알약(`bg-primary-control/15`, `layoutId` 이동)과 `text-primary-text`. 서버 설정(`/servers/[id]`)에서는 숨기며 `<html data-tabbar-off>`로 `--tabbar-h`를 0으로 내려요.
+- **Sidebar & Scroll**: 서버 설정 사이드바(`ServerFeatureSidebar`)는 `lg:sticky lg:top-20`과 `max-h-[calc(100svh-7rem)] overflow-y-auto`. `html`에는 `scroll-padding-block-start: var(--navbar-h)`와 하단 탭바만큼의 `scroll-padding-block-end`가 있어요.
+- **SaveBar Island**: 변경 사항이 생기면 화면 하단에 떠오르는 `SaveBar`(`bg-surface-3 rounded-card shadow-2xl`, `z-(--z-savebar)`)는 포털로 마운트되며, 실측 높이만큼 폼 하단 여백을 확보합니다.
+- **Z-index 스케일**: `--z-content` 10 < `--z-savebar` 30 < `--z-float` 40 (탭바, 미니 플레이어) < `--z-overlay` 50 (네비바, 다이얼로그, 시트) < `--z-popover-high` 60 < `--toast-z` 100. 숫자를 직접 쓰지 말고 `z-(--z-*)`.
+- **Page Skeleton**: `PageHeader`(제목·설명·액션 슬롯)와 `PageSection`(제목, 개수, 액션)이 화면의 기본 뼈대예요.
 
 ---
 
 ## Elevation & Depth
 
 토널 레이어링(Tonal Layering)과 부드러운 그림자(Soft Elevation)의 하이브리드 체계를 채택합니다.
-표면을 가르는 인위적인 테두리 선 대신, 배경(`--background`) 위에 카드(`--surface-1`), 카드 내부 그룹(`--surface-2`), 플로팅 요소(`--surface-3`)를 얹어 자연스럽게 계층을 형성합니다.
+배경(`--background`) 위에 카드(`--surface-1`), 카드 내부 그룹(`--surface-2`), 플로팅 요소(`--surface-3`)를 얹어 자연스럽게 계층을 형성합니다.
 
 ### Shadow Vocabulary
-- **Elev-1 (`shadow-sm`)**: 카드 기본 안착 그림자 (`0 1px 2px 0 rgb(0 0 0 / 0.08)` / 다크에서는 불투명도 0.35로 보정).
-- **Elev-2 (`shadow-md`)**: 호버된 카드, 서브 드롭다운 메뉴 (`0 2px 6px -2px rgb(0 0 0 / 0.1)`).
-- **Elev-3 (`shadow-lg`)**: 컨텍스트 메뉴, 팝오버, 자동완성 리스트 (`0 6px 20px -8px rgb(0 0 0 / 0.16)`).
-- **Elev-5 (`shadow-2xl`)**: 모달 대화상자(`Dialog`), 플로팅 저장 바(`SaveBar`) (`0 28px 64px -24px rgb(0 0 0 / 0.35)`).
+컴포넌트에서는 `--elev-*`를 직접 쓰지 않고 Tailwind 이름(`shadow-*`)으로 써요. 다크 모드는 불투명도를 높여 보정돼요. (`--elev-4`는 없어요.)
+- **`shadow-sm` = elev-1** (`0 1px 2px 0 rgb(0 0 0 / 0.08)`): 카드 기본.
+- **`shadow-md` = elev-2** (`0 2px 6px -2px …`): `raised` 카드, 슬라이더 손잡이.
+- **`shadow-lg` = elev-3** (`0 6px 20px -8px …`): 토스트, 미니 플레이어, 알약 스위치.
+- **`shadow-2xl` = elev-5** (`0 28px 64px -24px …`): 다이얼로그, 시트, 드롭다운·셀렉트·팝오버, `SaveBar`.
+- **`shadow-control-boundary`**: `inset 0 0 0 1px var(--border-strong)` 인셋 외곽선. 입력·셀렉트·보조 버튼. 잘못된 입력은 `shadow-control-boundary-invalid`.
 
 ### Named Rules
-**The Borderless Depth Rule.** 카드의 윤곽을 두꺼운 border로 감싸지 않는다. 입체감은 오직 Surface 톤 차이와 Elevation 그림자만으로 나타내며, 외곽선은 인터랙티브 입력 폼의 3:1 경계(`shadow-control-boundary`)에 한해 제한적으로 사용한다.
+**The Borderless Depth Rule.** 카드의 윤곽을 `border`로 두르지 않는다. 입체감은 Surface 톤 차이와 그림자로 만든다. 테두리는 아래에만 허용돼요: 입력 컨트롤의 3:1 경계(`shadow-control-boundary`), 떠 있는 팝업·탭바·푸터의 `border-border-subtle`, `outline` 버튼·배지, `WarningBox`.
 
 ---
 
 ## Shapes
 
-- **Role-Based Radius**: 임의의 `rounded-lg` 대신 목적별 토큰만 사용한다.
-  - `--r-control-inner` (`0.5rem` / 8px): 컨트롤 내부 칩, 애드온, 셀렉트 배지.
-  - `--r-control` (`0.75rem` / 12px): 버튼, 입력창(`Input`), 셀렉트 트리거.
-  - `--r-menu` (`0.875rem` / 14px): 드롭다운, 팝오버 메뉴 아이템.
-  - `--r-row` (`0.875rem` / 14px): 카드 안의 그룹 행, 리스트 행.
-  - `--r-card` (`1.25rem` / 20px): 카드 패널, 리스트 컨테이너, 섹션 래퍼.
-  - `--r-dialog` (`1.25rem` / 20px): 모달 창(`Dialog`), 시트(`Sheet`).
-  - `--radius-guild` (`30%`): 디스코드 서버 아이콘(`GuildIcon`, 서버 전환기). 크기에 비례하는 둥근 사각형이라 원형 아바타와 구분돼요.
-  - `rounded-full`: 아바타, 상태 표시 점(`StatusDot`), 단독 칩에만 한정.
+- **Role-Based Radius**: 임의의 `rounded-lg`/`xl`/`md` 대신 목적별 토큰만 쓴다.
+  - `rounded-control-inner` (`0.5rem`): 컨트롤 내부 칩, 애드온, `xs` 버튼, 스켈레톤.
+  - `rounded-control` (`0.75rem`): 버튼, 입력창, 셀렉트 트리거, 팝업 안의 항목.
+  - `rounded-menu` (`0.875rem`): 드롭다운·셀렉트·팝오버 컨테이너, 네비 활성 표시기, 경고 박스.
+  - `rounded-row` (`0.875rem`): 카드 안의 그룹 행, 리스트 행.
+  - `rounded-card` (`1.25rem`): 카드, 토스트, 모바일 탭바 위쪽(`rounded-t-card`), 섹션 래퍼.
+  - `rounded-dialog` (`1.25rem`): 다이얼로그, 시트(`rounded-t-dialog`/`rounded-b-dialog`).
+  - `rounded-guild` (`--radius-guild`, `30%`): 디스코드 서버 아이콘. 크기에 비례해서 원형 아바타와 구분돼요.
+  - `rounded-full`: 아바타, 상태 점, 배지, 스위치, 알약, 슬라이더 손잡이.
+- 컴포넌트 코드에서는 `--r-*` 변수 대신 `rounded-*` 클래스를 쓴다(`--r-*`는 클래스가 못 닿는 `clip-path`·인라인 스타일용).
+
+---
+
+## Motion
+
+- **Duration**: `--motion-fast` 140ms, `--motion-base` 220ms, `--motion-slow` 400ms → `duration-fast` / `duration-base` / `duration-slow`.
+- **Easing**: `--ease-out-expo` `cubic-bezier(0.23, 1, 0.32, 1)` (Tailwind `ease-standard`).
+- **`transition-control`**: `color, background-color, box-shadow, transform, translate, scale`를 위 duration·easing으로 전환하는 기본 묶음. 컨트롤에는 `transition-control duration-fast`.
+- **JS 쪽**(`components/motion/tokens.ts`): `EASE_OUT_EXPO = [0.16, 1, 0.3, 1]`은 CSS 값과 **다르고**, `motionFast/Base/Slow`는 초 단위 사본이에요. 한쪽을 바꾸면 다른 쪽도 손으로 맞춰야 해요. 스프링은 `SPRING_SNAPPY`(320/22), `SPRING_SNAPPY_SOFT`(320/24).
+- **유틸리티**: `pop-in`(팝업 진입, `data-open`일 때만, 160ms), `[data-stagger] > *`(자식 순차 진입, 30ms 간격), `animate-page-in`(페이지 페이드), `animate-pulse-soft`(상태 점·로더 숨쉬기), `animate-heartbeat`, `animate-toast-progress`, `shimmer`, `scroll-fade`, `scrollbar-none`.
+- **Reduced motion**: 전역으로 모든 전환·애니메이션을 0.01ms로 줄이고, `pop-in`·`stagger`·마키·shimmer는 개별적으로 끕니다. 새 애니메이션도 `motion-reduce:` 또는 이 전역 규칙 아래에서 동작해야 해요.
+- 라우트 전환은 View Transitions(500ms 페이드).
 
 ---
 
 ## Components
 
 ### Buttons
-- **Shape**: `rounded-control` (12px), `h-10 px-4.5 text-sm font-medium` (모바일은 `h-11`).
-- **Default/Primary**: `bg-primary text-primary-foreground hover:bg-primary-control-hover` — 핑크 채움.
-- **CTA**: `bg-primary-control text-primary-control-text font-semibold shadow-sm hover:bg-primary-control-hover` — 주요 저장/진행 액션.
-- **Secondary**: `bg-secondary text-secondary-foreground shadow-control-boundary hover:bg-surface-3` — 카드 위 보조 버튼.
-- **Destructive**: `bg-destructive/10 text-destructive hover:bg-destructive/15` — 위험 작업.
+- **Base**: `rounded-control text-sm font-medium transition-control duration-fast`, 포커스 `ring-2 ring-ring`.
+- **Variants**: `default`(`bg-primary text-primary-foreground hover:bg-primary-control-hover`), `cta`(`bg-primary-control … font-semibold shadow-sm`, 저장/진행), `secondary`(`bg-secondary shadow-control-boundary hover:bg-surface-3`), `ghost`(`text-foreground/75 hover:bg-foreground/5`), `danger`/`destructive`(`bg-destructive/10 text-destructive hover:bg-destructive/15`), `outline`(`border border-border-strong bg-outline-fill`), `link`(`text-primary-text underline-offset-4`), `icon`, `state-toggle`.
+- **Sizes**: `xs` h-7 (`rounded-control-inner`), `sm` h-9, `md`·기본 h-10, `lg` h-11, `xl` h-12. 아이콘 전용 `icon-xs` 28 / `icon-sm` 32 / `icon` 40 / `icon-lg` 44px. 기본과 `md`는 모바일(`max-sm`)에서 h-11.
+- `loading`, `status`(제출 결과 아이콘)를 지원해요.
 
 ### Inputs & Fields
-- **Style**: `h-10 rounded-control bg-input px-3.5 py-1 text-sm text-foreground shadow-control-boundary`.
-- **Focus**: `focus-visible:ring-2 focus-visible:ring-ring`.
-- **Invalid**: `aria-invalid:shadow-control-boundary-invalid aria-invalid:focus-visible:ring-destructive`.
+- **Input**: `h-10 rounded-control bg-input px-3.5 py-1 text-sm shadow-control-boundary` (모바일 h-11). `Textarea`는 `min-h-20 px-3.5 py-2.5 resize-y leading-relaxed`.
+- **Focus**: `focus-visible:ring-2 focus-visible:ring-ring`. **Invalid**: `aria-invalid:shadow-control-boundary-invalid aria-invalid:focus-visible:ring-destructive`.
+- **Field**: 라벨(`text-sm font-semibold`, 필수 `*` + sr-only "(필수)") · 설명 · 오류(`text-sm font-medium text-destructive`, `role="alert"`)를 `aria-describedby`로 묶는 래퍼. 폼은 `Field`로 감싸세요.
+- **Switch**: 트랙 `bg-secondary shadow-control-boundary`, 켜지면 `bg-primary-control`. `sm` 36×20, `md` 44×24.
+- **Select / Dropdown**: 트리거는 입력과 같은 모양(`hover:bg-surface-3`), 팝업은 `pop-in rounded-menu border border-border-subtle bg-popover shadow-2xl`, 선택 항목 `bg-primary-control/15 text-primary-text`. 항목 hover는 `hover:bg-surface-2`.
+- **ResponsiveModal**: 640px 이상은 `Dialog`, 미만은 아래에서 올라오는 `Sheet`(`max-h-[85dvh] rounded-t-dialog`).
 
 ### Cards & Panels
-- **Structure**: `rounded-card bg-card text-card-foreground shadow-sm p-5 flex flex-col gap-4`.
-- **Muted Variant**: 카드 내부의 2차 구역은 `bg-muted` (`--surface-2`)로 중첩.
+- **Base**: `rounded-card bg-card shadow-sm flex flex-col gap-4 overflow-hidden`.
+- **Variants**: `muted`(`bg-muted`), `raised`(`shadow-md`), `interactive`(`hover:bg-muted active:scale-[0.99]`, 클릭 가능한 카드).
+- **Padding**: `sm` p-4 · `md` p-6 · `lg` p-5 sm:p-7.
+- **StatCard**: `Card` + 라벨(`text-xs`) · 값(`text-2xl font-bold tabular-nums`, 숫자는 카운트업) · 증감(`text-success`/`text-destructive`). 카드 안에 인셋으로 둘 때는 `bg-surface-2 shadow-none`.
 
-### Floating SaveBar
-- **Placement**: Portal 기반 화면 하단 중앙 플로팅.
-- **Treatment**: `bg-surface-3 rounded-card shadow-2xl px-5 py-3 border-0 flex items-center justify-between`.
+### Dialog, Sheet, Toast
+- **Dialog**: 오버레이 `bg-black/60 backdrop-blur-sm`, 콘텐츠 `rounded-dialog bg-popover p-6 shadow-2xl`, 푸터 `bg-muted/50 rounded-b-dialog`.
+- **ConfirmDialog**: `danger`(기본)/`primary`/`default` 확인 버튼. 로딩 중에는 닫히지 않아요.
+- **Toast**: `rounded-card bg-popover shadow-lg`, 아이콘 칩은 상태색 `/10`, 하단 진행 바(`animate-toast-progress`).
 
-### Notice & Callout Boxes (InfoBox / WarningBox)
-- **Structure**: `rounded-menu px-4 py-3 text-sm break-words space-y-1`.
-- **InfoBox**: `bg-muted/20 text-muted-foreground` — 부드러운 상태 안내.
-- **WarningBox**: `border border-warning/30 bg-warning/5 text-warning` — 경고 상태 알림 (`role="alert"`).
+### Badges & Status
+- **Badge**: `rounded-full px-2.5 py-1 text-xs font-semibold`. 톤은 `default`(`bg-surface-2`), `primary`/`success`/`info`(`/10` 틴트), `warning`/`danger`(**꽉 찬 채움** + `-foreground` 글자), `discord`, `outline`.
+- **StatusDot**: `ready`=success, `idle`=warning, `connecting`=info(깜빡임), `disconnected`/`errored`=destructive. 크기 1.5/2/3.
+
+### Notice & Empty states
+- **InfoBox**: 박스 없이 `text-sm text-muted-foreground`만. **WarningBox**: `rounded-menu border border-warning/30 bg-warning/5 px-4 py-3 text-warning`, `role="alert"`.
+- **EmptyState**: `rounded-card bg-surface-2` 가운데 정렬, 아이콘 칩(`h-11 w-11 rounded-control`, `tone` default/warning/destructive), 제목 `text-sm font-semibold`, 설명, 액션. 목록이 비었을 때는 이걸 써요.
+- **Loading**: `Skeleton`/`SkeletonLine`/`SkeletonCard`(`rounded-control-inner bg-muted animate-pulse`), 전체 화면은 `Loader`. 오류는 `ErrorPanel`(인라인) / `ErrorScreen`(전체 화면).
+
+### Navigation pieces
+- **SectionLabel**: 메뉴·사이드바 그룹 제목 `px-3 py-1.5 text-xs font-medium text-muted-foreground`.
+- **Pagination**: 이전/다음 `ghost` 링크 + `페이지 x / y`.
+- **Floating SaveBar**: 포털 기반 화면 하단 중앙 `bg-surface-3 rounded-card shadow-2xl px-5 py-3`.
+
+### Repeated recipes
+- **List row**: `rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2` (터치는 `pointer-coarse:active:bg-surface-2`). 활성 내비 행만 `hover:bg-accent`.
+- **Segmented pill**: `rounded-full bg-surface-1 p-1 shadow-lg ring-1 ring-border-subtle`, 선택 칸 `bg-card text-foreground shadow-sm`.
+- **Heatmap ramp**: `bg-surface-2` → `bg-primary/25` → `/50` → `/75` → `bg-primary-control`.
+- **Progress bar**: 트랙 `h-2 rounded-full bg-surface-1`, 채움 `bg-primary-control`.
+- **Tooltip(차트)**: `rounded-control bg-foreground text-background shadow-lg`.
 
 ---
 
@@ -234,12 +299,26 @@ Mauve Crimson 팔레트: Mauve 중립색 + 시루 핑크. 값은 Light / Dark �
 ### Do:
 - **Do** 컨트롤 요소에 `shadow-control-boundary`를 사용하여 배경과 3:1 이상의 비텍스트 대비를 충족하세요.
 - **Do** 색상 또는 표면 토큰을 수정한 후에는 반드시 `python3 scripts/wcag-contrast-audit.py`를 실행하여 `Unexpected failures: 0`을 확인하세요.
-- **Do** 전환 효과에 `transition-control duration-fast` (`150ms ~ 200ms`)를 일관되게 사용하세요.
+- **Do** 전환 효과에 `transition-control duration-fast`(140ms)를 일관되게 쓰고, 터치 대상은 `pointer-coarse:min-h-11`을 지키세요.
 - **Do** 트랙 타이틀은 유효한 URL이 있을 때 새 탭 링크(`<a>`)로 렌더링하세요.
 - **Do** 외부 썸네일 이미지(`i.ytimg.com` 등)는 프록시 병목 방지를 위해 `unoptimized` 속성이나 `MockThumbnail` 폴백을 갖춘 `<img>`를 사용하세요.
+- **Do** 빈 목록·로딩은 `EmptyState`·`Skeleton*`로, 폼은 `Field`로 통일하세요.
 
 ### Don't:
-- **Don't** 카드 좌측에 `border-l-4` 같은 두꺼운 단측 강조선을 두지 마세요 (AI 슬롭 패턴 금지).
-- **Don't** 컴포넌트 코드 내부에서 임의의 HEX 색상(`#f98aa0`)이나 Tailwind 기본 팔레트(`text-pink-400`)를 인라인으로 하드코딩하지 마세요.
+- **Don't** 카드 좌측에 `border-l-4` 같은 두꺼운 단측 강조선을 두지 마세요 (AI 슬롭 패턴 금지). 디스코드 임베드를 흉내 내는 미리보기(`discord/`, `home/previews/`)는 원본 모양이라 예외예요.
+- **Don't** 컴포넌트 코드 내부에서 임의의 HEX 색상이나 Tailwind 기본 팔레트(`text-pink-400`)를 인라인으로 하드코딩하지 마세요.
 - **Don't** 중립 배경 위에서 `text-primary`를 텍스트 색상으로 직접 쓰지 마세요 (대비 부족, 대신 `text-primary-text` 사용).
-- **Don't** 새 코드에 임의의 `rounded-lg/xl`을 사용하지 말고 `--r-*` 토큰을 사용하세요.
+- **Don't** 새 코드에 `rounded-lg/xl/md/sm`이나 `rounded-[3px]`를 쓰지 말고 역할별 반경 토큰을 사용하세요.
+- **Don't** 로딩 표시로 `animate-pulse`를 단 임시 `div`를 만들지 마세요 (`Skeleton` 사용).
+
+### 알려진 예외 (정리 대상 아님)
+- 캔버스·이미지 합성(`greeting-draw.ts`), 컬러 피커(`color-picker.tsx`), 기본 데이터(`guild-stub.ts`), 매니페스트, 디자인 쇼케이스(`app/design/`)는 hex를 직접 써요.
+- 플랫폼 브랜드색(소셜 알림 미리보기의 `#9146ff` 등)과 아트워크에서 뽑은 동적 틴트(`now-playing-card.tsx`)도 예외예요.
+
+### 알려진 드리프트 (고칠 후보)
+- `home/hero-stage-dashboard.tsx`, `error-room.tsx`, `not-found-game.tsx`의 인라인 hex.
+- `servers/role-panels/role-panel-meta.ts`의 `#5865F2`는 `--discord-primary`로.
+- `servers/ticket-manage-panel.tsx`의 `rounded-md`, `member-greeting/greeting-template-section.tsx`의 `rounded-sm`+`animate-pulse`, `discord/message-builder.tsx`의 `rounded-[3px]`.
+- 랜딩 `font-title` 제목의 leading(1.12~1.2)과 `text-foreground` 누락(`faq-section`, `dev-activity-section`, `invite-ticket-section`).
+- 일부 행·버튼이 `hover:bg-surface-2` 대신 `hover:bg-muted`(`player/mini-player.tsx`).
+- 팝업 경계는 `border-border-subtle`인데 `ohaasa/rank-history-chart.tsx`는 `border-border`.
