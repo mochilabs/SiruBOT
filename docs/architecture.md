@@ -278,7 +278,7 @@ graph LR
   - Operator (`admin/*`, `DASHBOARD_ADMIN_IDS`, fail-closed): `overview` `usage` `incident-notice` `guilds` (+ `[id]`) `users` (+ `[id]`) `social` (+ `[subId]`) `bot-control`
 - **Pages**: home, `servers` (+ `[id]`), `player/[id]`, `playlists`, `profile`, `shards` (public), `admin`, `track` (public chart by `Recording`, periods `today`/`week`/`month`/`all`, `src/lib/track-chart.ts`), `invite`, `contributors`, `licenses`, `privacy`, `terms`, `design` (+ `dashboard`, `player`), `embeds/[name]` (link-preview embeds), `login`, `error`.
 - **Client contracts**: data-api (`src/lib/data-api/` — `client.ts`, `player-web.ts`, `jtc.ts`, `guild-members.ts`), shardmanager (`src/lib/shard-api.ts`, `SHARD_MANAGER_AUTH_KEY` with no fallback), storage (`src/lib/storage.ts`, `STORAGE_AUTH_KEY ?? AUTH_KEY`, 15 s timeout). All three send the raw key in `Authorization` (no Bearer). `openDataApiStream` sets no `AbortSignal.timeout` because it's a long-lived SSE connection.
-- Library layer (`src/lib/`): `api-handler.ts` (`createGuildApiHandler`, `role: "manage"` permission) · `api-guards.ts` · `rate-limit.ts` · `guild-permissions.ts` · `token-store.ts` (`UserToken` AES-256-GCM, `TOKEN_ENCRYPTION_KEY` → session secret fallback) · `discord-token.ts` · `admin-ids.ts` · `schemas.ts`, and more.
+- Library layer (`src/lib/`): `api-handler.ts` (`createGuildApiHandler`, `role: "manage"` permission) · `api-guards.ts` · `rate-limit.ts` · `guild-permissions.ts` · `token-store.ts` (`UserToken` AES-256-GCM with `TOKEN_ENCRYPTION_KEY`, required in production; the session secret only decrypts legacy rows) · `discord-token.ts` · `admin-ids.ts` · `schemas.ts`, and more.
 
 ### 4.4 apps/shardmanager
 
@@ -306,7 +306,7 @@ graph LR
   - Chzzk: `chzzkPoller` (adaptive: 2 min live / 5 min offline). Off when `CHZZK_POLLING_ENABLED=false`.
   - Shared polling skeleton: `services/pollingLoop.ts` (5 consecutive failures → 30 min block).
 - Delivery: `services/dispatcher.ts` dedupes (`SocialEventLog`), marks a subscription `FAILED` after 5 consecutive delivery failures, and posts straight to the webhook. Creating the webhook in the target channel when a subscription is added needs the bot token, so it's requested through `services/webhookHub.ts` → Redis `sirubot:social:webhook-create:*` → bot `features/dashboard-bridge/inbound/socialWebhook.ts` (§5.2).
-- Stored secrets such as webhook tokens are encrypted by `services/secretStorage.ts` (`DATA_ENCRYPTION_KEY`, otherwise derived from `AUTH_KEY`).
+- Stored secrets such as webhook tokens are encrypted by `services/secretStorage.ts` with `DATA_ENCRYPTION_KEY` (required in production). Rows sealed with an older key or with `AUTH_KEY` are re-sealed at startup.
 - Optional dependencies: without `DATABASE_URL` the social worker is disabled (`services/db.ts`); without Redis it falls back to process memory (single-replica assumption, `services/redis.ts`).
 
 ---
@@ -575,6 +575,6 @@ This section lists only values that **must match across apps** or are required t
 | `LAVALINK_HOSTS` / `LAVALINK_REST_URL` · `LAVALINK_PASSWORD` | bot / data-api | Same Lavalink. The bot zod-parses the `id_host_port[_password]` list and stops booting on failure |
 | `OPENAI_COMPATIBLE_API_URL` · `OPENAI_API_KEY` | bot · data-api | Bot: AI chat (`CHAT_MODEL`) and the emoji maker's prompt translation and image reading. data-api: translation, memory tidy, command drafts |
 | `SIRU_MOJI_URL` · `SIRU_MOJI_AUTH_KEY` | bot | Emoji maker side server. The key (fallback `AUTH_KEY`) must equal siru_moji's `MOJI_AUTH_KEY` (`apps/bot/.env.example`). Without the URL, `/이모지만들기` is off |
-| `DATA_ENCRYPTION_KEY` | notifier | Webhook token encryption. Derived from `AUTH_KEY` when unset — when rotating `AUTH_KEY`, put the old value here or existing rows can't be decrypted |
-| `TOKEN_ENCRYPTION_KEY` | dashboard | Dedicated key for `UserToken` encryption. Falls back to the session secret, so rotating that secret breaks existing tokens; a dedicated key is safer |
+| `DATA_ENCRYPTION_KEY` | bot, dashboard, data-api, notifier | Dedicated at-rest key: webhook tokens (notifier), ticket transcripts (data-api), AI memory and channel chat history (`@sirubot/utils/privateData`, same value in bot, dashboard and data-api). Required in production; must differ from `AUTH_KEY`. On rotation put the old value in `DATA_ENCRYPTION_KEY_PREVIOUS`; data-api re-seals rows at startup |
+| `TOKEN_ENCRYPTION_KEY` | dashboard | Dedicated key for `UserToken` encryption. Required in production (tokens are not stored without it). Rows written with the session secret or `TOKEN_ENCRYPTION_KEY_PREVIOUS` are re-encrypted on read |
 | `DASHBOARD_ADMIN_IDS` | dashboard | Users allowed on operator APIs. Unset blocks everyone (fail-closed) |

@@ -5,7 +5,7 @@ import { normalizeAiMode, normalizeRepeatMode, REPEAT_MODES } from "@sirubot/uti
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
-import { notifyGuildSettingsChanged } from "@/lib/data-api/client";
+import { forwardDataApiDelete, notifyGuildSettingsChanged } from "@/lib/data-api/client";
 import { db } from "@/lib/db";
 import { MIXER_SETTING_KEYS, normalizeMixerToggles } from "@/lib/mixer-settings";
 import { PANEL_SETTING_KEYS } from "@/lib/panel-settings";
@@ -217,20 +217,16 @@ export const DELETE = createGuildApiHandler({
 			return NextResponse.json({ error: "올바른 Discord 서버 ID 형식이 아니에요." }, { status: 400 });
 		}
 		const guildId = idParsed.data;
-		try {
-			await Promise.all([
-				db.channelChatHistory.deleteMany({ where: { guildId } }),
-				db.ttsUserSetting.deleteMany({ where: { guildId } }),
-				// These tables have no Guild foreign key on purpose, so they don't cascade.
-				db.scheduledJob.deleteMany({ where: { guildId } }),
-				db.socialSubscription.deleteMany({ where: { guildId } }),
-				db.guild.deleteMany({ where: { id: guildId } }),
-			]);
-			notifyGuildSettingsChanged(guildId).catch(() => null);
-			return NextResponse.json({ ok: true });
-		} catch (error) {
-			console.error("Failed to delete guild data:", error);
-			return NextResponse.json({ error: "서버 데이터를 삭제하지 못했어요." }, { status: 500 });
+		// 스토리지 파일·알림 웹후크까지 지워야 해서 data-api의 서버 데이터 정리를 그대로 써요.
+		const result = await forwardDataApiDelete<{ ok: true }>(`/v1/guilds/${guildId}/data`, undefined, { timeoutMs: 60_000 });
+		if (!result.ok) {
+			console.error(`Failed to delete guild data (guild ${guildId}): ${result.status} ${result.message ?? ""}`);
+			return NextResponse.json(
+				{ error: result.message ?? "서버 데이터를 삭제하지 못했어요." },
+				{ status: result.status >= 500 ? 502 : result.status },
+			);
 		}
+		notifyGuildSettingsChanged(guildId).catch(() => null);
+		return NextResponse.json({ ok: true });
 	},
 });

@@ -48,7 +48,7 @@ export function createGuildLifecycleService(deps: GuildLifecycleDeps): GuildLife
 			await db.guildLifecycle.upsert({
 				where: { guildId },
 				create: { guildId, joinedAt: at, leftAt: at, joinCount: 1 },
-				update: { leftAt: at }
+				update: { leftAt: at, dataPurgedAt: null }
 			});
 		},
 

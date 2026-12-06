@@ -11,7 +11,8 @@ Repo-wide rules live in the root `AGENTS.md`. Paths are relative to `apps/notifi
 ## Env and secrets
 
 - Env schema: `config/env.ts`. The auth key is `NOTIFIER_AUTH_KEY ?? AUTH_KEY`. Startup fails closed without one (`config/env.test.ts`).
-- Webhook tokens are encrypted at rest (`services/secretStorage.ts`) with the first of `DATA_ENCRYPTION_KEY`, `AUTH_KEY`, `NOTIFIER_AUTH_KEY` that is set. **When rotating `AUTH_KEY`, put the old value in `DATA_ENCRYPTION_KEY`**, or existing rows can't be decrypted.
+- Webhook tokens are encrypted at rest (`services/secretStorage.ts`) with `DATA_ENCRYPTION_KEY`, which production requires (`config/env.ts`). `DATA_ENCRYPTION_KEY_PREVIOUS`, `AUTH_KEY` and `NOTIFIER_AUTH_KEY` only decrypt older rows; startup re-seals plaintext and old-key rows with the primary key (`resealWebhookTokens`). Outside production, a missing `DATA_ENCRYPTION_KEY` falls back to the auth key for sealing.
+- `DELETE /v1/guilds/:guildId/social/subscriptions` removes every subscription of a guild and its webhooks; data-api calls it when it purges a guild.
 - Push delivery is opt-in per source. WebSub needs `NOTIFIER_PUBLIC_URL` + `YOUTUBE_HUB_SECRET` (otherwise RSS polling only). EventSub needs the Twitch client ID/secret, the public URL and `TWITCH_EVENTSUB_SECRET` (20–100 chars). `CHZZK_POLLING_ENABLED` turns off only on the exact string `'false'`, so don't switch it to `z.coerce.boolean()`.
 
 ## Run and test

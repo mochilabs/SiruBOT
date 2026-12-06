@@ -10,6 +10,7 @@ import { YouTubeScheduler } from './services/youtubeScheduler.ts';
 import { TwitchApiClient } from './services/twitchApi.ts';
 import { TwitchScheduler } from './services/twitchScheduler.ts';
 import { SocialWebhookHub } from './services/webhookHub.ts';
+import { resealWebhookTokens } from './services/secretStorage.ts';
 import { getLogger } from './utils/logger.ts';
 
 const logger = getLogger('index');
@@ -22,6 +23,15 @@ async function main(): Promise<void> {
 	const redisSigningKey = resolveRedisSigningKey(process.env);
 
 	const db = await connectDb(env.DATABASE_URL);
+	if (db) {
+		await resealWebhookTokens(db)
+			.then(({ resealed, unreadable }) => {
+				if (resealed > 0) logger.info(`웹훅 토큰 ${resealed}개를 주 암호화 키로 다시 봉인했어요.`);
+				if (unreadable > 0)
+					logger.warn(`웹훅 토큰 ${unreadable}개는 복호하지 못해 그대로 뒀어요. DATA_ENCRYPTION_KEY_PREVIOUS를 확인해 주세요.`);
+			})
+			.catch((error: unknown) => logger.error('웹훅 토큰 재봉인 실패:', String(error)));
+	}
 	const redis = new NotifierRedis();
 	await redis.connect(env.REDIS_URL);
 

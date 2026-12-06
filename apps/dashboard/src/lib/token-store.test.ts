@@ -13,6 +13,7 @@ vi.mock("@/lib/db", () => ({
 }));
 vi.mock("@/lib/discord-token", () => ({
 	requestDiscordToken: vi.fn(),
+	revokeDiscordToken: vi.fn(async () => true),
 }));
 vi.mock("@/lib/redis", () => ({
 	isRedisEnabled: vi.fn(),
@@ -24,10 +25,10 @@ vi.mock("@/lib/redis", () => ({
 }));
 
 import { db } from "@/lib/db";
-import { requestDiscordToken } from "@/lib/discord-token";
+import { requestDiscordToken, revokeDiscordToken } from "@/lib/discord-token";
 import { isRedisEnabled, redisCompareAndDel, redisSetNx } from "@/lib/redis";
 
-import { decryptToken, encryptToken, ensureFreshToken, readTokenSet } from "./token-store";
+import { decryptToken, encryptToken, ensureFreshToken, readTokenSet, revokeAndDeleteTokenSet } from "./token-store";
 
 const USER = "user-token-store";
 
@@ -250,5 +251,51 @@ describe("TOKEN_ENCRYPTION_KEY (키 회전)", () => {
 		};
 		expect(call.where).toEqual({ userId: USER, version: 3 });
 		expect(decryptToken(call.data.refreshToken)).toBe("refresh-current");
+	});
+});
+
+describe("프로덕션 암호화 키", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		delete process.env.TOKEN_ENCRYPTION_KEY;
+	});
+
+	it("프로덕션에서 전용 키가 없으면 세션 시크릿으로 암호화하지 않아요", () => {
+		vi.stubEnv("NODE_ENV", "production");
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		delete process.env.TOKEN_ENCRYPTION_KEY;
+		expect(encryptToken("access")).toBe("");
+	});
+
+	it("프로덕션에서도 세션 시크릿으로 쓴 옛 토큰은 읽어서 옮길 수 있어요", () => {
+		vi.stubEnv("NODE_ENV", "development");
+		const legacy = encryptToken("refresh-legacy");
+		vi.stubEnv("NODE_ENV", "production");
+		process.env.TOKEN_ENCRYPTION_KEY = "dedicated-encryption-key-for-tests";
+		expect(decryptToken(legacy)).toBe("refresh-legacy");
+	});
+});
+
+describe("revokeAndDeleteTokenSet", () => {
+	it("Discord에서 두 토큰을 무효화하고 DB 행을 지워요", async () => {
+		vi.mocked(db.userToken.findUnique).mockResolvedValue(tokenRow({ version: 1, expiresAtMs: Date.now() + 3_600_000 }));
+		vi.mocked(db.userToken.deleteMany).mockResolvedValue({ count: 1 });
+
+		await revokeAndDeleteTokenSet(USER);
+
+		expect(revokeDiscordToken).toHaveBeenCalledWith("refresh-current", "refresh_token");
+		expect(revokeDiscordToken).toHaveBeenCalledWith("access-current", "access_token");
+		expect(db.userToken.deleteMany).toHaveBeenCalledWith({ where: { userId: USER } });
+	});
+
+	it("저장된 토큰이 없어도 삭제는 시도해요", async () => {
+		vi.mocked(revokeDiscordToken).mockClear();
+		vi.mocked(db.userToken.findUnique).mockResolvedValue(null);
+		vi.mocked(db.userToken.deleteMany).mockResolvedValue({ count: 0 });
+
+		await revokeAndDeleteTokenSet(USER);
+
+		expect(revokeDiscordToken).not.toHaveBeenCalled();
+		expect(db.userToken.deleteMany).toHaveBeenCalledWith({ where: { userId: USER } });
 	});
 });

@@ -254,6 +254,8 @@ describe('ShardClient 하트비트 주기', () => {
 describe('ShardClient.destroy', () => {
 	it('destroy 후에는 identify 재시도 루프가 끝나요', async () => {
 		vi.useFakeTimers();
+		// 백오프 지터를 고정해야 destroy 뒤 5초 안에 대기가 끝나요.
+		const random = vi.spyOn(Math, 'random').mockReturnValue(0);
 		wsState.connectFailures = 100;
 		const instance = makeClient();
 		const promise = instance.identify();
@@ -267,5 +269,6 @@ describe('ShardClient.destroy', () => {
 		const calls = wsState.connectCalls;
 		await vi.advanceTimersByTimeAsync(30_000);
 		expect(wsState.connectCalls).toBe(calls);
+		random.mockRestore();
 	});
 });

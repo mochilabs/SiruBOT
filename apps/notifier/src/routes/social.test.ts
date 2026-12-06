@@ -60,13 +60,13 @@ function makeDb(rows: Row[]) {
 					rows.find((row) => row.id === where.id && row.guildId === where.guildId) ?? null
 			),
 			count: vi.fn(
-				async ({ where }: { where: { platform: string; sourcePlatformId: string; status: string; id: { not: string } } }) =>
+				async ({ where }: { where: { platform: string; sourcePlatformId: string; status: string; id?: { not: string } } }) =>
 					rows.filter(
 						(row) =>
 							row.platform === where.platform &&
 							row.sourcePlatformId === where.sourcePlatformId &&
 							row.status === where.status &&
-							row.id !== where.id.not
+							row.id !== where.id?.not
 					).length
 			),
 			update: vi.fn(async ({ where, data }: { where: { id: string; guildId: string }; data: Partial<Row> }) => {
@@ -74,6 +74,11 @@ function makeDb(rows: Row[]) {
 				if (!row) throw prismaError('P2025');
 				Object.assign(row, data, { updatedAt: new Date('2026-10-03T00:00:00Z') });
 				return row;
+			}),
+			deleteMany: vi.fn(async ({ where }: { where: { guildId: string } }) => {
+				const before = rows.length;
+				for (let index = rows.length - 1; index >= 0; index--) if (rows[index].guildId === where.guildId) rows.splice(index, 1);
+				return { count: before - rows.length };
 			}),
 			delete: vi.fn(async ({ where }: { where: { id: string } }) => {
 				const index = rows.findIndex((candidate) => candidate.id === where.id);
@@ -259,6 +264,37 @@ describe('social routes', () => {
 		expect(last.statusCode).toBe(200);
 		await vi.waitFor(() => expect(twitchClient.deleteSubscription).toHaveBeenCalledWith('evt-sub-1'));
 		await vi.waitFor(() => expect(redis.del).toHaveBeenCalledWith('sirubot:social:twitch:sub:999888777'));
+	});
+
+	it('deletes every subscription of one guild and its webhooks, leaving other guilds', async () => {
+		const rows = [
+			makeRow(GUILD_A),
+			makeRow(GUILD_A, { id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', webhookId: 'webhook-id-0002', webhookToken: 'webhook-token-0002' }),
+			makeRow(GUILD_B, { id: 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee' })
+		];
+		const db = makeDb(rows);
+		const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
+		const app = Fastify();
+		appsToClose.push(app);
+		await subscriptionRoutes(app, {
+			guard: requireAuth(AUTH_KEY),
+			getDb: () => db,
+			hub: {} as SocialWebhookHub,
+			twitchClient: null,
+			redis: { get: vi.fn(async () => null), del: vi.fn(async () => {}) } as unknown as NotifierRedis,
+			fetchFn
+		});
+		await app.ready();
+
+		const response = await app.inject({ method: 'DELETE', url: `/v1/guilds/${GUILD_A}/social/subscriptions`, headers: authHeader });
+		expect(response.statusCode).toBe(200);
+		expect(response.json()).toEqual({ ok: true, deleted: 2 });
+		expect(rows.map((row) => row.guildId)).toEqual([GUILD_B]);
+		await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(2));
+		expect(fetchFn).toHaveBeenCalledWith(
+			'https://discord.com/api/webhooks/webhook-id-0002/webhook-token-0002',
+			expect.objectContaining({ method: 'DELETE' })
+		);
 	});
 
 	it('returns 503 when the database is not connected', async () => {

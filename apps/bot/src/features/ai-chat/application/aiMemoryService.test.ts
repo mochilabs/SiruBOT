@@ -18,10 +18,7 @@ describe('AiMemoryService prompt reads', () => {
 		});
 		const prompt = await new AiMemoryService({ db }).buildPromptBlock('user');
 		expect(findUnique).toHaveBeenCalledTimes(1);
-		expect(findUnique).toHaveBeenCalledWith({
-			where: { userId: 'user' },
-			select: { longTerm: true, shortTerm: true, shortTermSummary: true }
-		});
+		expect(findUnique).toHaveBeenCalledWith({ where: { userId: 'user' } });
 		expect(prompt).toContain('부산 거주');
 		expect(prompt).toContain('사용자: 안녕');
 		expect(prompt).toContain('시루: 반가워요');
@@ -137,5 +134,30 @@ describe('AiMemoryService short-term → long-term promotion helpers', () => {
 				update: { shortTerm: [] }
 			})
 		);
+	});
+});
+
+describe('AiMemoryService encryption at rest', () => {
+	beforeEach(() => {
+		findUnique.mockReset();
+		upsert.mockReset();
+		vi.stubEnv('DATA_ENCRYPTION_KEY', 'bot-test-data-key');
+		return () => vi.unstubAllEnvs();
+	});
+
+	it('DB에는 암호문만 쓰고, 읽을 때는 원문으로 돌려줘요', async () => {
+		const service = new AiMemoryService({ db });
+		findUnique.mockResolvedValue(null);
+		await service.saveFact('user', 'facts', '부산에 살아요');
+		await service.pushTurn('user', 'channel', '비밀 질문', '비밀 답');
+
+		const written = upsert.mock.calls.map(([args]) => JSON.stringify(args));
+		expect(written.join('\n')).not.toMatch(/부산|비밀/);
+
+		const longTerm = upsert.mock.calls[0]![0].update.longTerm;
+		findUnique.mockResolvedValue({ userId: 'user', longTerm, shortTerm: upsert.mock.calls[1]![0].update.shortTerm, shortTermSummary: null });
+		const prompt = await service.buildPromptBlock('user');
+		expect(prompt).toContain('부산에 살아요');
+		expect(prompt).toContain('사용자: 비밀 질문');
 	});
 });

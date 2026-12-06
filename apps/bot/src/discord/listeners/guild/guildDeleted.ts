@@ -17,6 +17,13 @@ export class GuildDeleteListener extends Listener {
 		}
 
 		if (guild.available !== false) {
+			// 웹후크는 봇이 나가도 채널에 남으니, 추방된 서버로 알림이 계속 가지 않게 바로 멈춰요. 삭제는 보존 기간 뒤 data-api가 해요.
+			await this.container.db.socialSubscription
+				.updateMany({ where: { guildId: guild.id, status: 'active' }, data: { status: 'disabled' } })
+				.catch((error: unknown) => this.container.logger.warn(`[social] 나간 서버의 알림 구독 중지 실패 (guild ${guild.id}): ${error}`));
+		}
+
+		if (guild.available !== false) {
 			await this.container.scheduledMessages
 				?.purgeGuild(guild.id)
 				.catch((error: unknown) =>

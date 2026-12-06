@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import type { TranscriptKeys } from './storage.ts';
 import { sharedCache } from '../utils/cache.ts';
 import { breaker } from '../utils/breaker.ts';
 import { outboundPool } from '../utils/proxyPool.ts';
@@ -27,6 +28,9 @@ import { registerGiveawayRoutes } from './giveaway.ts';
 import { registerPanelRoutes } from './panel.ts';
 import { registerTicketRoutes } from './ticket.ts';
 import { registerIncidentNoticeRoutes } from './incident-notice.ts';
+import { registerDataRetentionRoutes } from './data-retention.ts';
+import type { GuildPurgeDeps } from '../services/dataRetention.ts';
+import { dataRetentionStatus } from '../services/dataRetention.ts';
 
 export interface RouteDeps {
 	translationProvider: OpenAICompatTranslationProvider;
@@ -38,6 +42,8 @@ export interface RouteDeps {
 	storageUrl?: string;
 	storageAuthKey?: string;
 	ttsUrl?: string;
+	guildPurge: GuildPurgeDeps;
+	transcriptKeys: TranscriptKeys;
 }
 
 export async function registerRoutes(fastify: FastifyInstance, deps: RouteDeps): Promise<void> {
@@ -66,7 +72,8 @@ export async function registerRoutes(fastify: FastifyInstance, deps: RouteDeps):
 		playerHub: playerHubStatus(),
 		guildDataHub: guildDataHubStatus(),
 		memoryTidy: memoryTidyStatus(),
-		isrcEnrich: isrcEnrichStatus()
+		isrcEnrich: isrcEnrichStatus(),
+		dataRetention: dataRetentionStatus()
 	}));
 
 	registerOhaasaRoutes(fastify, deps);
@@ -76,7 +83,8 @@ export async function registerRoutes(fastify: FastifyInstance, deps: RouteDeps):
 	registerAiRoutes(fastify, deps);
 	registerPlayerRoutes(fastify, deps);
 	registerGuildDataRoutes(fastify);
-	registerStorageProxyRoutes(fastify, { storageUrl: deps.storageUrl, storageAuthKey: deps.storageAuthKey });
+	registerStorageProxyRoutes(fastify, { storageUrl: deps.storageUrl, storageAuthKey: deps.storageAuthKey, keys: deps.transcriptKeys });
+	registerDataRetentionRoutes(fastify, deps.guildPurge);
 	registerTtsRoutes(fastify, { ttsUrl: deps.ttsUrl });
 	registerBotAdminRoutes(fastify);
 	registerIncidentNoticeRoutes(fastify);

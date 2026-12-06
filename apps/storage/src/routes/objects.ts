@@ -94,12 +94,24 @@ export async function registerObjectRoutes(fastify: FastifyInstance, options: Ob
 
 	fastify.get<{ Params: ObjectParams }>('/:bucket/*', async (request, reply) => {
 		const { bucket } = request.params;
-		// Only explicitly public buckets are served unauthenticated; a new bucket stays private by default.
-		if (!PUBLIC_BUCKETS.has(bucket)) return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
+		// Only explicitly public buckets are served unauthenticated; any other bucket needs the storage key.
+		const isPrivate = !PUBLIC_BUCKETS.has(bucket);
+		if (isPrivate) {
+			await guard.call(fastify, request, reply);
+			if (reply.sent) return reply;
+		}
 
 		const get = await storeCall(reply, () => store.get(bucket, request.params['*']));
 		if (!get.ok) return get.reply;
 		if (!get.value) return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
+		if (isPrivate) {
+			return reply
+				.header('content-type', get.value.contentType)
+				.header('x-content-type-options', 'nosniff')
+				.header('content-disposition', 'attachment')
+				.header('cache-control', 'private, no-store')
+				.send(Buffer.from(get.value.bytes));
+		}
 		return reply
 			.header('content-type', get.value.contentType)
 			.header('x-content-type-options', 'nosniff')

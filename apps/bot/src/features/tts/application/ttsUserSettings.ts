@@ -61,6 +61,11 @@ export class TtsUserSettingsService {
 		return preset;
 	}
 
+	/** 개인정보 삭제 뒤 이 샤드의 캐시에 남은 설정을 바로 버려요. */
+	public forgetUser(userId: string): void {
+		this.cache.deleteWhere((key) => key.endsWith(`:${userId}`));
+	}
+
 	/** 설정 저장 — upsert 후 같은 키 캐시 갱신. DB 실패 시 false. */
 	public async set(guildId: string, userId: string, patch: Partial<Omit<TtsUserPreset, 'enabled'>> & { enabled?: boolean }): Promise<boolean> {
 		try {

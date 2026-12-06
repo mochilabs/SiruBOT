@@ -43,3 +43,24 @@ export async function requestDiscordToken(refreshToken: string): Promise<Refresh
     return { status: "unavailable" };
   }
 }
+
+/** 로그아웃·탈퇴 때 Discord 쪽 토큰도 무효화해요. 실패해도 로컬 삭제는 진행해요. */
+export async function revokeDiscordToken(token: string, hint: "access_token" | "refresh_token"): Promise<boolean> {
+  try {
+    const res = await fetch("https://discord.com/api/v10/oauth2/token/revoke", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: getDiscordOAuthEnv().clientId ?? "",
+        client_secret: getDiscordOAuthEnv().clientSecret ?? "",
+        token,
+        token_type_hint: hint,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

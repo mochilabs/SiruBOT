@@ -2,7 +2,7 @@ import { decryptSecret, decryptsWith, deriveKeyFromSecret, encryptSecret } from 
 import { sleep } from "@sirubot/utils/time";
 
 import { db } from "@/lib/db";
-import { requestDiscordToken } from "@/lib/discord-token";
+import { requestDiscordToken, revokeDiscordToken } from "@/lib/discord-token";
 import { getSessionSecret } from "@/lib/env";
 import { isRedisEnabled, randomLockToken, redisCompareAndDel, redisSetNx } from "@/lib/redis";
 
@@ -29,15 +29,24 @@ const REFRESH_LOCK_TTL_MS = 12_000;
 const POLL_MS = 150;
 const WAIT_MAX_MS = 12_000;
 
-function encryptionSecrets(): string[] {
+let warnedMissingKey = false;
+
+/** 암호화는 TOKEN_ENCRYPTION_KEY로만 해요. 세션 키(AUTH_SECRET)는 예전 행을 읽어 재암호화할 때만 써요. */
+function encryptionKey(): Buffer | null {
   const dedicated = process.env.TOKEN_ENCRYPTION_KEY?.trim();
-  const session = getSessionSecret() ?? "";
-  return [dedicated, session].filter((value): value is string => Boolean(value));
+  if (dedicated) return deriveKeyFromSecret(dedicated);
+  if (process.env.NODE_ENV === "production") {
+    if (!warnedMissingKey) {
+      warnedMissingKey = true;
+      console.error("[token-store] TOKEN_ENCRYPTION_KEY 미설정 — 프로덕션에서는 Discord 토큰을 저장하지 않아요. AUTH_SECRET과 다른 값을 설정해 주세요.");
+    }
+    return null;
+  }
+  return deriveKeyFromSecret(getSessionSecret());
 }
 
-function encryptionKey(): Buffer | null {
-  const [secret] = encryptionSecrets();
-  return deriveKeyFromSecret(secret);
+function decryptionKeys(): (Buffer | null)[] {
+  return [process.env.TOKEN_ENCRYPTION_KEY, process.env.TOKEN_ENCRYPTION_KEY_PREVIOUS, getSessionSecret()].map((value) => deriveKeyFromSecret(value));
 }
 
 export function encryptToken(plain: string): string {
@@ -45,7 +54,7 @@ export function encryptToken(plain: string): string {
 }
 
 export function decryptToken(enc: string): string | null {
-  return decryptSecret(enc, encryptionSecrets().map(deriveKeyFromSecret));
+  return decryptSecret(enc, decryptionKeys());
 }
 
 function needsRekey(enc: string): boolean {
@@ -142,8 +151,6 @@ async function writeTokenSetOptimistic(
 }
 
 async function deleteTokenSet(userId: string): Promise<void> {
-  const key = encryptionKey();
-  if (!key) return;
   try {
     await db.userToken.deleteMany({ where: { userId } });
   } catch {
@@ -248,4 +255,16 @@ async function performRefresh(userId: string, lockVal: string | null): Promise<E
       await redisCompareAndDel(lockKey, lockVal);
     }
   }
+}
+
+/** 로그아웃: 저장된 토큰을 Discord에서 무효화하고 DB에서 지워요. */
+export async function revokeAndDeleteTokenSet(userId: string): Promise<void> {
+  const row = await readTokenSet(userId);
+  if (row) {
+    await Promise.all([
+      row.refreshToken ? revokeDiscordToken(row.refreshToken, "refresh_token") : Promise.resolve(false),
+      revokeDiscordToken(row.accessToken, "access_token"),
+    ]);
+  }
+  await deleteTokenSet(userId);
 }

@@ -37,4 +37,20 @@ describe('validateEnv fail-closed', () => {
 		process.env.AUTH_KEY = 'shared-key';
 		expect(validateEnv()).toMatchObject({ notifierAuthKey: 'notifier-key' });
 	});
+
+	it('프로덕션에서 DATA_ENCRYPTION_KEY가 없으면 기동을 거부해요', () => {
+		vi.stubEnv('NODE_ENV', 'production');
+		vi.stubEnv('DATA_ENCRYPTION_KEY', '');
+		process.env.AUTH_KEY = 'shared-key';
+		expect(() => validateEnv()).toThrow('process.exit(1)');
+		vi.unstubAllEnvs();
+	});
+
+	it('프로덕션에서 DATA_ENCRYPTION_KEY가 있으면 기동해요', () => {
+		vi.stubEnv('NODE_ENV', 'production');
+		vi.stubEnv('DATA_ENCRYPTION_KEY', 'dedicated-data-key');
+		process.env.AUTH_KEY = 'shared-key';
+		expect(validateEnv().notifierAuthKey).toBe('shared-key');
+		vi.unstubAllEnvs();
+	});
 });

@@ -48,6 +48,17 @@ export class MemoryCache<Key, Value> {
 		this.cache.delete(key);
 	}
 
+	public deleteWhere(predicate: (key: Key) => boolean): number {
+		let removed = 0;
+		for (const key of [...this.cache.keys()]) {
+			if (predicate(key)) {
+				this.cache.delete(key);
+				removed++;
+			}
+		}
+		return removed;
+	}
+
 	public size(): number {
 		return this.cache.size;
 	}

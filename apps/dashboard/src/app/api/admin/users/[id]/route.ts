@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@sirubot/prisma";
 import { createEmptyMemorySections, renderMemoryMarkdown } from "@sirubot/utils/memoryFile";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { db } from "@/lib/db";
+import { privateDataDb, userMemoryStore } from "@/lib/private-data";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 import { parseSettingBody } from "@/lib/schemas";
 
@@ -43,7 +43,7 @@ async function loadUserDetail(userId: string) {
 				},
 			},
 		}),
-		db.userMemory.findUnique({ where: { userId } }),
+		userMemoryStore.read(privateDataDb, userId),
 		db.ttsUserSetting.count({ where: { userId } }),
 	]);
 
@@ -119,26 +119,15 @@ export const PATCH = createGuildApiHandler({
 			}
 
 			if (data.longTermMemory !== undefined || data.clearShortTermMemory) {
-				const memUpdate: Prisma.UserMemoryUpdateInput = {};
-				const memCreate: Prisma.UserMemoryCreateInput = { userId };
-
-				if (data.longTermMemory !== undefined) {
-					if (data.longTermMemory === null || data.longTermMemory.trim().length === 0) {
-						memUpdate.longTerm = Prisma.DbNull;
-						memCreate.longTerm = Prisma.DbNull;
-					} else {
-						memUpdate.longTerm = data.longTermMemory;
-						memCreate.longTerm = data.longTermMemory;
-					}
-				}
-				if (data.clearShortTermMemory) {
-					memUpdate.shortTerm = [];
-					memCreate.shortTerm = [];
-				}
-				await db.userMemory.upsert({
-					where: { userId },
-					create: memCreate,
-					update: memUpdate,
+				const longTerm =
+					data.longTermMemory === undefined
+						? undefined
+						: data.longTermMemory === null || data.longTermMemory.trim().length === 0
+							? null
+							: data.longTermMemory;
+				await userMemoryStore.write(privateDataDb, userId, {
+					...(longTerm !== undefined ? { longTerm } : {}),
+					...(data.clearShortTermMemory ? { shortTerm: [] } : {}),
 				});
 			}
 

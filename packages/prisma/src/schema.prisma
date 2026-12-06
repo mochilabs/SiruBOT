@@ -188,8 +188,11 @@ model GuildLifecycle {
   onboardedAt DateTime?
   firstUseAt  DateTime?
   joinCount   Int       @default(0)
+  // 나간 서버의 데이터를 보존 기간 뒤 정리한 시각. 다시 나가면 null로 돌아가요.
+  dataPurgedAt DateTime?
 
   @@index([joinedAt])
+  @@index([leftAt])
 }
 
 model FeatureDailyUse {

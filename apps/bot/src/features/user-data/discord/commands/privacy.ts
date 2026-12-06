@@ -3,7 +3,7 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Subcommand } from '@sapphire/plugin-subcommands';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { emoji } from '@sirubot/utils';
-import { purgeUserData, summarizeUserData } from '../../application/userDataService.ts';
+import { deleteAccountData, purgeUserData, summarizeUserData } from '../../application/userDataService.ts';
 import { confirmAction } from '../../../../lib/confirmation.ts';
 
 @ApplyOptions<Subcommand.Options>({
@@ -13,7 +13,8 @@ import { confirmAction } from '../../../../lib/confirmation.ts';
 	fullCategory: ['일반'],
 	subcommands: [
 		{ name: 'view', chatInputRun: 'chatInputView' },
-		{ name: 'forget', chatInputRun: 'chatInputForget' }
+		{ name: 'forget', chatInputRun: 'chatInputForget' },
+		{ name: 'delete-account', chatInputRun: 'chatInputDeleteAccount' }
 	]
 })
 export class PrivacyCommand extends Subcommand {
@@ -38,6 +39,13 @@ export class PrivacyCommand extends Subcommand {
 						.setNameLocalizations({ ko: '삭제' })
 						.setDescription('Delete my stored data.')
 						.setDescriptionLocalizations({ ko: '저장된 내 데이터를 지워요. 되돌릴 수 없어요.' })
+				)
+				.addSubcommand((sub) =>
+					sub
+						.setName('delete-account')
+						.setNameLocalizations({ ko: '탈퇴' })
+						.setDescription('Delete everything I store about you, including playlists and dashboard login.')
+						.setDescriptionLocalizations({ ko: '플레이리스트와 대시보드 로그인까지 내 데이터를 모두 지워요. 되돌릴 수 없어요.' })
 				);
 		});
 	}
@@ -57,10 +65,13 @@ export class PrivacyCommand extends Subcommand {
 			`${emoji('gamepad')} 게임 전적: ${summary.gameRecords}건`,
 			`${emoji('cake')} 생일 축하를 켠 서버: ${summary.birthdayOptIns}곳`,
 			`${emoji('party')} 나눔 참여 기록: ${summary.giveawayEntries}건`,
+			`${emoji('music_note')} 플레이리스트: ${summary.playlists}개 · EQ 프리셋: ${summary.eqPresets}개`,
+			`${emoji('music_note')} 음악 이용 기록: ${summary.listeningHistory}건`,
+			`${emoji('lock')} 대시보드 로그인 정보: ${summary.hasDashboardLogin ? '저장됨 (암호화)' : '없음'}`,
 			'',
-			'-# 채널 AI 대화 기록에는 회원님 발화가 섞여 있어요. 이 기록은 서버 단위로만 지울 수 있어요',
+			'-# 채널 AI 대화 기록에는 회원님 발화가 섞여 있어요. 이 기록은 서버 단위로만 지울 수 있고, 90일 동안 쓰이지 않으면 자동으로 지워져요.',
 			'-# 채널 기록은 서버 관리자에게 /설정의 AI 채팅 페이지에서 대화 기록 초기화를 요청해 주세요.',
-			'-# 플레이리스트, 즐겨찾기, 음악 이용 기록은 이 삭제에 포함되지 않아요. 개인 설정(AI 기억, 생일, 소개, TTS 설정, 게임 전적)을 지우려면 /개인정보 삭제를 실행해 주세요.'
+			'-# /개인정보 삭제는 개인 설정(AI 기억, 생일, 소개, TTS 설정, 게임 전적)만 지워요. 플레이리스트와 로그인 정보까지 모두 지우려면 /개인정보 탈퇴를 실행해 주세요.'
 		];
 
 		await interaction.editReply({ flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] }, components: [notice(lines.join('\n'))] });
@@ -78,6 +89,7 @@ export class PrivacyCommand extends Subcommand {
 		)
 			return;
 		const result = await purgeUserData(this.container.db, interaction.user.id);
+		this.container.ttsUserSettings?.forgetUser(interaction.user.id);
 
 		await interaction.editReply({
 			flags: [MessageFlags.IsComponentsV2],
@@ -87,6 +99,35 @@ export class PrivacyCommand extends Subcommand {
 					[
 						`${emoji('trash')} 확인한 개인 설정과 AI 기억·게임 전적을 지웠어요.`,
 						`-# AI 기억 ${result.memoryRows} · 프로필 ${result.profileRows} · TTS 설정 ${result.ttsRows} · 게임 전적 ${result.gameRecords}건 · 생일 축하 ${result.birthdayOptIns}곳 · 나눔 참여 ${result.giveawayEntries}건 삭제`
+					].join('\n')
+				)
+			]
+		});
+	}
+
+	public async chatInputDeleteAccount(interaction: ChatInputCommandInteraction<'cached'>) {
+		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		const summary = await summarizeUserData(this.container.db, interaction.user.id);
+		if (
+			!(await confirmAction(
+				interaction,
+				'시루봇에서 탈퇴할까요?',
+				`AI 기억 · 생일·소개 · TTS 설정 ${summary.ttsSettings}개 서버 · 게임 전적 ${summary.gameRecords}건 · 생일 축하 ${summary.birthdayOptIns}곳 · 나눔 참여 ${summary.giveawayEntries}건\n플레이리스트 ${summary.playlists}개 · EQ 프리셋 ${summary.eqPresets}개 · 대시보드 로그인 정보\n\n모든 서버에 걸친 위 데이터를 지우고, 음악 이용 기록에서 회원님 연결을 끊어요. 되돌릴 수 없어요.\n서버 소유 기록(티켓, 채널 AI 대화 기록)은 서버 관리자가 관리해요.`
+			))
+		)
+			return;
+		const result = await deleteAccountData(this.container.db, interaction.user.id);
+		this.container.ttsUserSettings?.forgetUser(interaction.user.id);
+
+		await interaction.editReply({
+			flags: [MessageFlags.IsComponentsV2],
+			allowedMentions: { parse: [] },
+			components: [
+				notice(
+					[
+						`${emoji('trash')} 저장된 내 데이터를 모두 지웠어요.`,
+						`-# 계정 ${result.userRows} · AI 기억 ${result.memoryRows} · TTS 설정 ${result.ttsRows} · 나눔 참여 ${result.giveawayEntries}건 · 로그인 정보 ${result.dashboardTokens} 삭제, 음악 이용 기록 ${result.historyDetached}건 연결 해제`,
+						'-# 대시보드는 열려 있는 창에서 다시 로그인하면 새로 가입돼요.'
 					].join('\n')
 				)
 			]

@@ -201,3 +201,16 @@ describe('MemoryCache LRU', () => {
 		expect(currentMs * 3).toBeLessThan(legacyMs);
 	}, 60_000);
 });
+
+describe('MemoryCache deleteWhere', () => {
+	it('조건에 맞는 키만 지우고 지운 개수를 돌려줘요', () => {
+		const cache = new MemoryCache<string, number>({ ttl: 60_000, maxSize: 10 });
+		cache.set('g1:u1', 1);
+		cache.set('g2:u1', 2);
+		cache.set('g1:u2', 3);
+		expect(cache.deleteWhere((key) => key.endsWith(':u1'))).toBe(2);
+		expect(cache.has('g1:u1')).toBe(false);
+		expect(cache.has('g2:u1')).toBe(false);
+		expect(cache.get('g1:u2')).toBe(3);
+	});
+});

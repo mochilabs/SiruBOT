@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { resolveRedisSigningKey } from '@sirubot/utils/redisEnvelope';
+import { assertPrivateDataKey } from '@sirubot/utils/privateData';
 
 const optionalNumber = z.preprocess((value) => (typeof value === 'string' && value.trim() === '' ? undefined : value), z.coerce.number().optional());
 
@@ -199,6 +200,7 @@ function parseLogLevel(raw: string | undefined): number {
 
 export function loadConfig(env: RawEnv): Config {
 	validateEnv(env);
+	assertPrivateDataKey(env);
 
 	const ttsDefaultVoice = (env.SIRU_TTS_DEFAULT_VOICE ?? '').trim();
 
