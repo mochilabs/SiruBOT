@@ -288,6 +288,7 @@ Tailwind 기본 스케일보다 한 단계씩 키워서 한글 가독성을 맞�
 ### Repeated recipes
 - **List row**: `rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2` (터치는 `pointer-coarse:active:bg-surface-2`). 활성 내비 행만 `hover:bg-accent`.
 - **Segmented pill**: `rounded-full bg-surface-1 p-1 shadow-lg ring-1 ring-border-subtle`, 선택 칸 `bg-card text-foreground shadow-sm`.
+- **Segmented control (폼)**: `rounded-control bg-surface-2 p-0.5`, 선택 칸 `bg-surface-3 text-foreground font-semibold`. 폼 안 값 전환(`SegmentedControl`). 떠 있는 알약과 달리 그림자·링 없음.
 - **Heatmap ramp**: `bg-surface-2` → `bg-primary/25` → `/50` → `/75` → `bg-primary-control`.
 - **Progress bar**: 트랙 `h-2 rounded-full bg-surface-1`, 채움 `bg-primary-control`.
 - **Tooltip(차트)**: `rounded-control bg-foreground text-background shadow-lg`.

@@ -274,15 +274,21 @@ const dirtySaveBars = new Map<string, { dirty: boolean; active: boolean; save: (
 const saveBarListeners = new Set<() => void>();
 
 let beforeUnloadBound = false;
+let instantSavesInFlight = 0;
+
+function shouldWarnBeforeUnload(): boolean {
+  return hasUnsavedSettings() || instantSavesInFlight > 0;
+}
+
 function handleBeforeUnload(event: BeforeUnloadEvent) {
-  if (hasUnsavedSettings()) {
+  if (shouldWarnBeforeUnload()) {
     event.preventDefault();
   }
 }
 
 function syncBeforeUnloadListener() {
   if (typeof window === "undefined") return;
-  const shouldBind = hasUnsavedSettings();
+  const shouldBind = shouldWarnBeforeUnload();
   if (shouldBind && !beforeUnloadBound) {
     window.addEventListener("beforeunload", handleBeforeUnload);
     beforeUnloadBound = true;
@@ -290,6 +296,21 @@ function syncBeforeUnloadListener() {
     window.removeEventListener("beforeunload", handleBeforeUnload);
     beforeUnloadBound = false;
   }
+}
+
+export function getInstantSavesInFlight(): number {
+  return instantSavesInFlight;
+}
+
+export function trackInstantSave<T>(promise: Promise<T>): Promise<T> {
+  instantSavesInFlight += 1;
+  syncBeforeUnloadListener();
+  const release = () => {
+    instantSavesInFlight -= 1;
+    syncBeforeUnloadListener();
+  };
+  promise.then(release, release);
+  return promise;
 }
 
 function notifySaveBarListeners() {
@@ -340,6 +361,16 @@ export function registerSettingsDiscardHandler(handler: () => void): () => void 
   };
 }
 
+export interface SaveBarProps {
+  dirty: boolean;
+  saving: boolean;
+  onSave: () => SaveResult | Promise<SaveResult>;
+  onDiscard?: () => void;
+  children?: ReactNode;
+  active?: boolean;
+  blockedReason?: string;
+}
+
 export function SaveBar({
   dirty,
   saving,
@@ -347,14 +378,8 @@ export function SaveBar({
   onDiscard,
   children,
   active: activeProp,
-}: {
-  dirty: boolean;
-  saving: boolean;
-  onSave: () => SaveResult | Promise<SaveResult>;
-  onDiscard?: () => void;
-  children?: ReactNode;
-  active?: boolean;
-}) {
+  blockedReason,
+}: SaveBarProps) {
   const id = useId();
   const panelActive = useContext(SettingsPanelActive);
   const active = activeProp ?? panelActive;
@@ -399,7 +424,7 @@ export function SaveBar({
   }, [visible]);
 
   const handleSave = async (): Promise<SaveResult> => {
-    if (saving || savingRef.current) return false;
+    if (blockedReason || saving || savingRef.current) return false;
     savingRef.current = true;
     return withPending(setSubmitting, async () => onSave()).finally(() => {
       savingRef.current = false;
@@ -431,7 +456,7 @@ export function SaveBar({
           className="fixed bottom-[calc(max(var(--tabbar-h),0.75rem)+0.25rem+env(safe-area-inset-bottom))] left-4 right-4 z-(--z-savebar) flex items-center justify-between gap-3 rounded-card bg-surface-3 py-2 pl-4 pr-2 text-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2 duration-fast md:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] md:left-[var(--island-left)] md:right-auto md:w-[var(--island-width)]"
           style={{ "--island-left": `${geometry.left}px`, "--island-width": `${geometry.width}px` } as React.CSSProperties}>
           <p role="status" className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground sm:text-sm">
-            {saving || submitting ? "변경 사항을 저장하고 있어요..." : "저장하지 않은 변경 사항이 있어요!"}
+            {saving || submitting ? "변경 사항을 저장하고 있어요..." : (blockedReason ?? "저장하지 않은 변경 사항이 있어요!")}
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             {children}
@@ -451,7 +476,7 @@ export function SaveBar({
               size="sm"
               className="h-8 px-3.5"
               loading={saving || submitting}
-              disabled={!dirty}
+              disabled={!dirty || Boolean(blockedReason)}
               onClick={() => void handleSave()}
             >
               <span className="sm:hidden">저장</span>

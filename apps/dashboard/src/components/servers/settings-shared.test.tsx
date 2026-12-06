@@ -3,11 +3,11 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { hasUnsavedActiveSettings, hasUnsavedSettings, saveActiveSettings,SaveBar } from "./settings-shared";
+import { getInstantSavesInFlight, hasUnsavedActiveSettings, hasUnsavedSettings, saveActiveSettings, SaveBar, trackInstantSave } from "./settings-shared";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/servers/fixture" }));
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("floating save actions", () => {
   it("deduplicates pending saves and restores heading focus when its actions disappear", async () => {
@@ -91,5 +91,56 @@ describe("floating save actions", () => {
     expect(await saveActiveSettings()).toBe(true);
     await act(async () => { root.unmount(); });
     host.remove();
+  });
+
+  it("blockedReason replaces the message, locks the save button and makes saveActiveSettings fail", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const onSave = vi.fn(async () => true);
+    await act(async () => { root.render(<SaveBar dirty saving={false} active blockedReason="켜려면 채널을 골라 주세요" onSave={onSave} />); });
+    const island = document.querySelector('[data-slot="settings-save-island"]')!;
+    expect(island.textContent).toContain("켜려면 채널을 골라 주세요");
+    expect(island.textContent).not.toContain("저장하지 않은 변경 사항");
+    expect(island.querySelector<HTMLButtonElement>("button:last-of-type")!.disabled).toBe(true);
+    expect(await saveActiveSettings()).toBe(false);
+    expect(onSave).not.toHaveBeenCalled();
+    await act(async () => { root.render(<SaveBar dirty saving={false} active onSave={onSave} />); });
+    expect(await saveActiveSettings()).toBe(true);
+    expect(onSave).toHaveBeenCalledOnce();
+    await act(async () => { root.unmount(); });
+    host.remove();
+  });
+});
+
+describe("trackInstantSave", () => {
+  it("warns before unload only while an instant save is in flight, without touching the unsaved-draft state", async () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    let resolve!: (value: string) => void;
+    const pending = new Promise<string>((done) => { resolve = done; });
+    const tracked = trackInstantSave(pending);
+    expect(tracked).toBe(pending);
+    expect(getInstantSavesInFlight()).toBe(1);
+    expect(hasUnsavedSettings()).toBe(false);
+    expect(add).toHaveBeenCalledWith("beforeunload", expect.any(Function));
+    const handler = add.mock.calls.find(([type]) => type === "beforeunload")![1] as (event: BeforeUnloadEvent) => void;
+    const event = new Event("beforeunload", { cancelable: true });
+    handler(event as BeforeUnloadEvent);
+    expect(event.defaultPrevented).toBe(true);
+    resolve("ok");
+    await tracked;
+    await Promise.resolve();
+    expect(getInstantSavesInFlight()).toBe(0);
+    expect(remove).toHaveBeenCalledWith("beforeunload", handler);
+  });
+
+  it("releases the counter when the save rejects", async () => {
+    const failing = Promise.reject(new Error("실패"));
+    await expect(trackInstantSave(failing)).rejects.toThrow("실패");
+    await Promise.resolve();
+    expect(getInstantSavesInFlight()).toBe(0);
   });
 });

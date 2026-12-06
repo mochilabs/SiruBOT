@@ -38,17 +38,4 @@ export function SettingsSection({ title, summary, defaultOpen = false, children 
 	);
 }
 
-export function SettingsToggleRow({ title, description, control, extra }: { title: string; description?: ReactNode; control: ReactNode; extra?: ReactNode }) {
-	return (
-		<div className="flex items-start justify-between gap-4">
-			<div className="min-w-0 space-y-0.5">
-				<p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-					{title}
-					{extra}
-				</p>
-				{description && <p className="text-xs text-muted-foreground sm:text-sm">{description}</p>}
-			</div>
-			<div className="shrink-0 pt-0.5">{control}</div>
-		</div>
-	);
-}
+export { SettingsToggleRow } from "./feature-layout";
