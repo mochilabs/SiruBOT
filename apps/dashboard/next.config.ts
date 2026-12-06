@@ -1,8 +1,11 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@sirubot/prisma"],
+  // 모노레포 루트(yarn.lock)로 고정해요. 상위 폴더에 lockfile이 생겨도 감시 범위가 넓어지지 않게 해요.
+  turbopack: { root: path.join(__dirname, "../..") },
   reactCompiler: true,
   // CI는 `yarn typecheck`를 먼저 돌리므로 같은 단계의 `next build`에서는 타입 검사를 한 번 건너뛸 수 있어요.
   typescript: { ignoreBuildErrors: process.env.SKIP_NEXT_TYPECHECK === "1" },
