@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderSvgRaster } from '../shared/takumiKit.tsx';
-import { brandText, NOW_PLAYING_CARD_WIDTH, renderNowPlayingCard, type NowPlayingCardInput } from './nowPlayingCard.tsx';
+import { brandText, sourceLabel, NOW_PLAYING_CARD_WIDTH, renderNowPlayingCard, type NowPlayingCardInput } from './nowPlayingCard.tsx';
 
 function input(patch: Partial<NowPlayingCardInput> = {}): NowPlayingCardInput {
 	return {
@@ -23,6 +23,8 @@ function input(patch: Partial<NowPlayingCardInput> = {}): NowPlayingCardInput {
 		chapter: null,
 		requester: null,
 		trackUrl: null,
+		filters: [],
+		sourceName: 'youtube',
 		...patch
 	};
 }
@@ -55,6 +57,17 @@ describe('renderNowPlayingCard', () => {
 		expect(withChapter.height).toBeGreaterThanOrEqual(none.height);
 	}, 30_000);
 
+	it('renders live streams, paused tracks and filter chips without failing', async () => {
+		for (const patch of [
+			{ isStream: true, durationMs: 0 },
+			{ isPaused: true, positionMs: 400_000 },
+			{ filters: ['나이트코어', 'EQ 사용자 지정'], sourceName: null }
+		]) {
+			const png = await renderNowPlayingCard(input(patch));
+			expect(size(png).width).toBe(NOW_PLAYING_CARD_WIDTH);
+		}
+	}, 30_000);
+
 	it('has transparent rounded corners so it sits on the container as a panel', async () => {
 		const png = await renderNowPlayingCard(input());
 		const { width, height } = size(png);
@@ -77,5 +90,14 @@ describe('brandText', () => {
 	it('also handles unicode emoji fallbacks and a missing brand line', () => {
 		expect(brandText(input({ brandLine: '📡 main 🔊 80% ℹ️ 시루봇 4.2.1' }))).toBe('시루봇 4.2.1');
 		expect(brandText(input({ brandLine: null }))).toBe('시루봇');
+	});
+});
+
+describe('sourceLabel', () => {
+	it('names known sources and passes unknown ones through', () => {
+		expect(sourceLabel('youtube')).toBe('YouTube');
+		expect(sourceLabel('SoundCloud')).toBe('SoundCloud');
+		expect(sourceLabel('niconico')).toBe('niconico');
+		expect(sourceLabel(null)).toBeNull();
 	});
 });

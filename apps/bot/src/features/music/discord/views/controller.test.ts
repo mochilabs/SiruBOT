@@ -160,6 +160,26 @@ describe('controllerView action rows', () => {
 		expectValidActionRows(rows);
 		expect(rows).toHaveLength(1);
 	});
+
+	it('카드 모드에서는 노드·볼륨·추천 곡 footer와 대기열 텍스트를 카드에 맡긴다', () => {
+		mocks.queued.mockReturnValue([TRACK, TRACK]);
+		mocks.remaining.mockReturnValue(60_000);
+		const json = controllerJson({ nowPlayingCardUrl: 'attachment://card.png' });
+		expect(collectTexts(json)).toEqual([]);
+		expect(actionRows(json)).toHaveLength(1);
+	});
+
+	it('카드 모드에서 대기열이 카드의 다음 곡 3개보다 길면 대기열 보기 버튼만 남긴다', () => {
+		mocks.queued.mockReturnValue([TRACK, TRACK, TRACK, TRACK]);
+		mocks.remaining.mockReturnValue(60_000);
+		const json = controllerJson({ nowPlayingCardUrl: 'attachment://card.png' });
+		expect(collectTexts(json)).toEqual([]);
+		expect(
+			actionRows(json)
+				.at(-1)!
+				.map((button) => button.custom_id)
+		).toEqual(['controller:v1:queueView']);
+	});
 });
 
 describe('controllerView 라벨·타이틀', () => {

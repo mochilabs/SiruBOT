@@ -16,6 +16,7 @@ export type IconName =
 	| 'repeat'
 	| 'repeat-1'
 	| 'list'
+	| 'sliders-horizontal'
 	| 'corner-down-right'
 	| 'volume-x'
 	| 'volume-1'
@@ -116,6 +117,9 @@ const ICONS: Record<IconName, IconDef> = {
 	},
 	list: {
 		subpaths: ['M3 12h.01', 'M3 18h.01', 'M3 6h.01', 'M8 12h13', 'M8 18h13', 'M8 6h13']
+	},
+	'sliders-horizontal': {
+		subpaths: ['M10 5H3', 'M12 19H3', 'M14 3v4', 'M16 17v4', 'M21 12h-9', 'M21 19h-5', 'M21 5h-7', 'M8 10v4', 'M8 12H3']
 	},
 	'corner-down-right': {
 		subpaths: ['M4 4v7a4 4 0 0 0 4 4h12', 'M15 10l5 5-5 5']

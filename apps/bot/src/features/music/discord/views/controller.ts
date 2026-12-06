@@ -28,6 +28,9 @@ const MAX_TRACK_URL_LENGTH = 70;
 
 const QUEUE_PREVIEW_COUNT = 5;
 
+/** The now-playing card lists this many upcoming tracks itself. */
+const CARD_NEXT_TRACK_COUNT = 3;
+
 /** 디스코드 셀렉트 메뉴 옵션 상한 */
 const CHAPTER_OPTION_LIMIT = 25;
 
@@ -139,7 +142,10 @@ export function controllerView({ player, volume, nowPlayingCardUrl, panel = fals
 		containerComponent.addActionRowComponents(utilityRow);
 	}
 
-	if (!nowPlayingCardUrl || panel) {
+	if (nowPlayingCardUrl) {
+		// The card already carries node, volume, requester, filters and the next tracks, so no text footer here.
+		if (queueCount > CARD_NEXT_TRACK_COUNT) containerComponent.addActionRowComponents(queueViewRow());
+	} else {
 		if (queueCount > 0) {
 			containerComponent.addTextDisplayComponents(
 				new TextDisplayBuilder().setContent(
@@ -160,14 +166,7 @@ export function controllerView({ player, volume, nowPlayingCardUrl, panel = fals
 			containerComponent.addTextDisplayComponents(...preview);
 			containerComponent.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
 
-			if (queueCount > QUEUE_PREVIEW_COUNT) {
-				const viewQueueButton = new ButtonBuilder()
-					.setCustomId(queueViewCustomId)
-					.setLabel('대기열 보기')
-					.setEmoji(emoji('scroll'))
-					.setStyle(ButtonStyle.Secondary);
-				containerComponent.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(viewQueueButton));
-			}
+			if (queueCount > QUEUE_PREVIEW_COUNT) containerComponent.addActionRowComponents(queueViewRow());
 		}
 		const footerSegments = buildFooterSegments(player, volume);
 		const activeFilters = describeFilterState(player.filterState);
@@ -180,6 +179,15 @@ export function controllerView({ player, volume, nowPlayingCardUrl, panel = fals
 		containerComponent.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${footerSegments.join(' ')}`));
 	}
 	return containerComponent;
+}
+
+function queueViewRow(): ActionRowBuilder<ButtonBuilder> {
+	const viewQueueButton = new ButtonBuilder()
+		.setCustomId(queueViewCustomId)
+		.setLabel('대기열 보기')
+		.setEmoji(emoji('scroll'))
+		.setStyle(ButtonStyle.Secondary);
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(viewQueueButton);
 }
 
 /**

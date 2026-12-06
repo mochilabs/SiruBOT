@@ -26,10 +26,12 @@ export interface NowPlayingCardInput {
 	chapter: { name: string; startMs: number; endMs: number } | null;
 	requester: { name: string; avatarUrl: string | null } | null;
 	trackUrl?: string | null;
+	filters?: string[];
+	sourceName?: string | null;
 }
 
 export const NOW_PLAYING_CARD_WIDTH = 960;
-const ART = 232;
+const ART = 300;
 const PAD = 32;
 const NEXT_MAX = 3;
 
@@ -66,6 +68,78 @@ export function brandText(input: Pick<NowPlayingCardInput, 'brandLine' | 'nodeId
 	return text || BOT_NAME;
 }
 
+const SOURCE_LABELS: Record<string, string> = {
+	youtube: 'YouTube',
+	youtubemusic: 'YouTube Music',
+	spotify: 'Spotify',
+	soundcloud: 'SoundCloud',
+	applemusic: 'Apple Music',
+	deezer: 'Deezer',
+	bandcamp: 'Bandcamp',
+	twitch: 'Twitch',
+	http: '웹 링크'
+};
+
+export function sourceLabel(sourceName: string | null | undefined): string | null {
+	if (!sourceName) return null;
+	return SOURCE_LABELS[sourceName.toLowerCase()] ?? sourceName;
+}
+
+function Chip({ label, icon }: { label: string; icon?: IconName }): ReactNode {
+	return (
+		<Box
+			style={{
+				alignItems: 'center',
+				background: 'rgba(0, 0, 0, 0.28)',
+				borderRadius: RADIUS.controlInner,
+				padding: '6px 14px',
+				marginRight: 8,
+				marginTop: 8,
+				fontSize: 21,
+				fontWeight: W.semibold,
+				color: T.mutedForeground,
+				flexShrink: 0
+			}}
+		>
+			{icon ? <Icon name={icon} size={20} color={T.mutedForeground} /> : null}
+			<Box style={{ marginLeft: icon ? 8 : 0 }}>{label}</Box>
+		</Box>
+	);
+}
+
+function ProgressBar({ input, accent }: { input: NowPlayingCardInput; accent: string }): ReactNode {
+	const live = input.isStream || input.durationMs <= 0;
+	const ratio = live ? 1 : Math.min(1, Math.max(0, input.positionMs / input.durationMs));
+	const fillColor = live ? T.destructive : input.isPaused ? T.mutedForeground : accent;
+	const percent = `${(ratio * 100).toFixed(2)}%`;
+	return (
+		<Box style={{ flexDirection: 'column', marginTop: 28 }}>
+			<Box style={{ position: 'relative', height: 20, alignItems: 'center' }}>
+				<Box style={{ width: '100%', height: 8, borderRadius: 4, background: 'rgba(255, 255, 255, 0.16)' }} />
+				<Box style={{ position: 'absolute', left: 0, top: 6, width: percent, height: 8, borderRadius: 4, background: fillColor }} />
+				{live ? null : (
+					<Box
+						style={{
+							position: 'absolute',
+							left: percent,
+							top: 0,
+							width: 20,
+							height: 20,
+							marginLeft: -10,
+							borderRadius: 10,
+							background: T.foreground
+						}}
+					/>
+				)}
+			</Box>
+			<Box style={{ justifyContent: 'space-between', marginTop: 10, fontSize: 22, fontWeight: W.semibold, color: T.mutedForeground }}>
+				<Box>{live ? '실시간' : formatClock(input.positionMs)}</Box>
+				<Box>{live ? 'LIVE' : formatClock(input.durationMs)}</Box>
+			</Box>
+		</Box>
+	);
+}
+
 function volumeIcon(volume: number | null): IconName {
 	if (!volume) return 'volume-x';
 	return volume < 50 ? 'volume-1' : 'volume-2';
@@ -83,6 +157,8 @@ export async function renderNowPlayingCard(input: NowPlayingCardInput): Promise<
 	const next = (input.nextTracks ?? []).slice(0, NEXT_MAX);
 	const title = stripEmoji(input.title) || '제목 없음';
 	const artist = stripEmoji(input.artist);
+	const source = sourceLabel(input.sourceName);
+	const filters = input.filters ?? [];
 	const queueMeta =
 		input.queueCount > 0
 			? `대기열 ${input.queueCount}곡${input.queueRemainingMs > 0 ? ` (${Math.floor(input.queueRemainingMs / 60000)}분 남음)` : ''}`
@@ -213,8 +289,18 @@ export async function renderNowPlayingCard(input: NowPlayingCardInput): Promise<
 								</Box>
 							</Box>
 						) : null}
+						{source || filters.length > 0 ? (
+							<Box style={{ flexWrap: 'wrap', marginTop: 'auto', paddingTop: 6 }}>
+								{source ? <Chip label={source} icon="music" /> : null}
+								{filters.map((label, i) => (
+									<Chip key={i} label={stripEmoji(label)} icon="sliders-horizontal" />
+								))}
+							</Box>
+						) : null}
 					</Box>
 				</Box>
+
+				<ProgressBar input={input} accent={accentText} />
 
 				{next.length > 0 ? (
 					<Box style={{ flexDirection: 'column', marginTop: 24 }}>
