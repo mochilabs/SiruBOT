@@ -259,7 +259,7 @@ export async function renderNowPlayingCard(input: NowPlayingCardInput): Promise<
 						<Box
 							style={{
 								fontSize: 44,
-								fontWeight: W.black,
+								fontWeight: W.bold,
 								letterSpacing: '-0.03em',
 								lineHeight: 1.18,
 								color: T.foreground,
@@ -316,7 +316,7 @@ export async function renderNowPlayingCard(input: NowPlayingCardInput): Promise<
 									marginTop: i === 0 ? 0 : 8
 								}}
 							>
-								<Box style={{ width: 36, fontSize: 24, fontWeight: W.black, color: accentText }}>{String(i + 1)}</Box>
+								<Box style={{ width: 36, fontSize: 24, fontWeight: W.bold, color: accentText }}>{String(i + 1)}</Box>
 								<Box style={{ flex: 1, minWidth: 0, fontSize: 26, fontWeight: W.semibold, color: T.foreground, ...ellipsis }}>
 									{stripEmoji(track.title)}
 								</Box>

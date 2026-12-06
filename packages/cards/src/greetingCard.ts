@@ -16,7 +16,7 @@ import { hexToRgba } from './artwork.js';
 import { animationDeclaration } from './greetingAnimations.js';
 import { shapeSvg } from './greetingShapes.js';
 import { CARD_FONT, h, img, type CardChild, type CardElement } from './kit.js';
-import { W } from './tokens.js';
+import { T, W } from './tokens.js';
 
 const TEXT_MARGIN = 64;
 const RING = 6;
@@ -221,10 +221,10 @@ function avatarNode(layer: GreetingAvatarLayer, vars: GreetingCardVars): CardEle
 					width: layer.size,
 					height: layer.size,
 					borderRadius: inner,
-					backgroundColor: '#35212a',
+					backgroundColor: T.surface3,
 					alignItems: 'center',
 					justifyContent: 'center',
-					color: 'rgba(201,168,181,0.6)',
+					color: 'rgba(181,178,188,0.6)',
 					fontSize: Math.round(layer.size * 0.36),
 					fontWeight: W.semibold
 				},

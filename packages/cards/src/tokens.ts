@@ -1,21 +1,22 @@
 // Mirrors the dashboard dark theme (globals.css `.dark`); cards render at 2x so radii and spacing are doubled.
 export const T = {
-	background: '#1f1618',
-	surface1: '#2b2023',
-	surface2: '#3a2c30',
-	foreground: '#fbeeee',
-	mutedForeground: '#b9a4a9',
-	primaryText: '#ffdada',
+	background: '#121113',
+	surface1: '#1a191b',
+	surface2: '#232225',
+	surface3: '#2b292d',
+	foreground: '#eeeef0',
+	mutedForeground: '#b5b2bc',
+	primaryText: '#fb9db0',
 	brand: '#f98aa0',
-	brandForeground: '#3a1a22',
-	borderStrong: '#a37d89',
-	destructive: '#ff7b8a'
+	brandForeground: '#2a0b16',
+	border: '#3c393f',
+	destructive: '#ff977d'
 } as const;
 
-export const RADIUS = { card: 32, control: 20, controlInner: 12 } as const;
+export const RADIUS = { card: 40, control: 24, controlInner: 16 } as const;
 
-/** 400 is the variable original; 600/900 are subsets. */
-export const W = { regular: 400, semibold: 600, black: 900 } as const;
+/** 400 is the variable original; 600/900 are subsets. Titles use bold, matching the dashboard. */
+export const W = { regular: 400, semibold: 600, bold: 700, black: 900 } as const;
 
 function hueOf(hex: string): number {
 	const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
@@ -44,15 +45,16 @@ export function themedTokens(accentHex: string, defaultAccentHex: string): CardT
 	if (accentHex.toLowerCase() === defaultAccentHex.toLowerCase()) return T;
 	const h = hueOf(accentHex);
 	return {
-		background: hsl(h, 20, 10),
-		surface1: hsl(h, 18, 15),
-		surface2: hsl(h, 16, 20),
-		foreground: hsl(h, 60, 96),
-		mutedForeground: hsl(h, 14, 68),
-		primaryText: hsl(h, 100, 90),
+		background: hsl(h, 6, 7),
+		surface1: hsl(h, 5, 10),
+		surface2: hsl(h, 5, 14),
+		surface3: hsl(h, 5, 17),
+		foreground: hsl(h, 12, 94),
+		mutedForeground: hsl(h, 6, 72),
+		primaryText: hsl(h, 90, 80),
 		brand: accentHex,
-		brandForeground: hsl(h, 40, 15),
-		borderStrong: hsl(h, 14, 55),
+		brandForeground: hsl(h, 60, 10),
+		border: hsl(h, 5, 24),
 		destructive: T.destructive
 	};
 }

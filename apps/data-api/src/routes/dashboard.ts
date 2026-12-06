@@ -15,68 +15,92 @@ const DASHBOARD_HTML = `<!DOCTYPE html>
 <title>SiruBOT Data API · 모니터링</title>
 <style>
 	:root {
-		--bg: #0f1116;
-		--surface: #161a22;
-		--border: #262c38;
-		--text: #e6e9ef;
-		--muted: #8b93a3;
-		--accent: #f4acb9;
-		--ok: #6ee7a0;
-		--warn: #f6c177;
-		--err: #f87171;
+		color-scheme: light dark;
+		--bg: #faf9fb;
+		--surface: #ffffff;
+		--surface-2: #f2eff3;
+		--border: #dbd8e0;
+		--text: #211f26;
+		--muted: #65636d;
+		--accent: #ee6f8b;
+		--accent-text: #d4567a;
+		--on-accent: #3a0f1e;
+		--ok: #18794e;
+		--warn: #ab6400;
+		--err: #d13415;
+		--shadow: 0 1px 2px rgba(33, 31, 38, 0.06), 0 1px 3px rgba(33, 31, 38, 0.08);
+		--r-card: 20px;
+		--r-control: 12px;
+	}
+	@media (prefers-color-scheme: dark) {
+		:root {
+			--bg: #121113;
+			--surface: #1a191b;
+			--surface-2: #232225;
+			--border: #3c393f;
+			--text: #eeeef0;
+			--muted: #b5b2bc;
+			--accent: #f98aa0;
+			--accent-text: #fb9db0;
+			--on-accent: #2a0b16;
+			--ok: #3dd68c;
+			--warn: #ffca16;
+			--err: #ff977d;
+			--shadow: none;
+		}
 	}
 	* { box-sizing: border-box; margin: 0; padding: 0; }
 	body {
 		background: var(--bg);
 		color: var(--text);
-		font-family: ui-sans-serif, system-ui, "Pretendard", "Noto Sans KR", sans-serif;
-		font-size: 14px;
+		font-family: "Pretendard JP", "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", Roboto, sans-serif;
+		font-size: 15px;
 		line-height: 1.5;
-		padding: 24px;
+		padding: 32px 24px;
 		max-width: 1200px;
 		margin: 0 auto;
+		-webkit-font-smoothing: antialiased;
 	}
-	header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
-	h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
-	h1 .accent { color: var(--accent); }
-	.meta { color: var(--muted); font-size: 12px; }
+	header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+	h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; margin-right: auto; }
+	h1 .accent { color: var(--accent-text); }
+	.meta { color: var(--muted); font-size: 13px; }
 	.meta .live { color: var(--ok); }
 	.meta .dead { color: var(--err); }
-	.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
-	.card {
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		padding: 14px 16px;
-	}
-	.card .label { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
-	.card .value { font-size: 20px; font-weight: 700; }
-	.card .value small { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 4px; }
-	section { margin-bottom: 24px; }
-	h2 { font-size: 15px; font-weight: 700; margin-bottom: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-	table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-	th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
-	th { color: var(--muted); font-size: 12px; font-weight: 600; }
-	tr:last-child td { border-bottom: none; }
-	td.num { text-align: right; }
+	#cards { margin-bottom: 32px; }
+	.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+	.card { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow); padding: 18px 20px; }
+	.card .label { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+	.card .value { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+	.card .value small { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 6px; letter-spacing: 0; }
+	section { margin-bottom: 32px; }
+	h2 { font-size: 17px; font-weight: 700; margin-bottom: 12px; }
+	table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow); overflow: hidden; }
+	th, td { text-align: left; padding: 12px 16px; font-variant-numeric: tabular-nums; }
+	td { border-top: 1px solid var(--surface-2); }
+	th { color: var(--muted); font-size: 13px; font-weight: 600; background: var(--surface-2); }
+	td.num, th.num { text-align: right; }
 	.hit { color: var(--ok); }
 	.miss { color: var(--muted); }
 	.bad { color: var(--err); }
 	.zero { color: var(--muted); }
-	.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-	.badge.ok { background: rgba(110,231,160,0.12); color: var(--ok); }
-	.badge.warn { background: rgba(246,193,119,0.12); color: var(--warn); }
-	.badge.err { background: rgba(248,113,113,0.12); color: var(--err); }
-	.empty { color: var(--muted); padding: 14px 16px; background: var(--surface); border: 1px dashed var(--border); border-radius: 10px; }
+	.badge { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+	.badge.ok { background: color-mix(in srgb, var(--ok) 10%, transparent); color: var(--ok); }
+	.badge.warn { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); }
+	.badge.err { background: color-mix(in srgb, var(--err) 12%, transparent); color: var(--err); }
+	.empty { color: var(--muted); padding: 18px 20px; background: var(--surface-2); border-radius: var(--r-card); }
 	.auth-prompt {
-		position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center;
+		position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center;
 	}
-	.auth-prompt .box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; width: 320px; }
-	.auth-prompt input { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 10px; margin: 10px 0; font-size: 14px; }
-	.auth-prompt button { width: 100%; background: var(--accent); color: #1a1114; border: none; border-radius: 8px; padding: 9px; font-weight: 700; cursor: pointer; font-size: 14px; }
-	.error-msg { color: var(--err); font-size: 12px; min-height: 18px; }
-	.bar { height: 6px; border-radius: 4px; background: var(--border); overflow: hidden; margin-top: 8px; }
-	.bar > i { display: block; height: 100%; background: var(--ok); }
+	.auth-prompt .box { background: var(--surface); border-radius: var(--r-card); padding: 24px; width: 340px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24); }
+	.auth-prompt input { width: 100%; background: var(--surface-2); border: 0; box-shadow: inset 0 0 0 1px var(--border); color: var(--text); border-radius: var(--r-control); padding: 10px 12px; margin: 12px 0; font: inherit; }
+	.auth-prompt input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+	.auth-prompt button { width: 100%; background: var(--accent); color: var(--on-accent); border: none; border-radius: var(--r-control); padding: 10px; font: inherit; font-weight: 600; cursor: pointer; }
+	.error-msg { color: var(--err); font-size: 13px; min-height: 18px; }
+	.bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 10px; }
+	.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+	.ghost-btn { background: var(--surface-2); border: 0; color: var(--muted); border-radius: var(--r-control); padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+	.ghost-btn:hover { color: var(--text); }
 </style>
 </head>
 <body>
@@ -84,7 +108,7 @@ const DASHBOARD_HTML = `<!DOCTYPE html>
 	<h1>SiruBOT <span class="accent">Data API</span> 모니터링</h1>
 	<div class="meta" id="conn"><span class="dead">연결 끊김</span></div>
 	<div class="meta" id="updated">-</div>
-	<button id="logout" style="display:none;background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer">키 초기화</button>
+	<button id="logout" class="ghost-btn" style="display:none">키 초기화</button>
 </header>
 
 <div class="grid" id="cards"></div>
@@ -126,11 +150,13 @@ function fmtTime(ts) {
 	return d.toLocaleTimeString('ko-KR') + ' <span style="color:var(--muted)">(' + esc(timeAgo(ts)) + ')</span>';
 }
 function timeAgo(ts) {
-	const s = Math.floor((Date.now() - ts) / 1000);
-	if (s < 60) return s + '초 전';
-	if (s < 3600) return Math.floor(s / 60) + '분 전';
-	if (s < 86400) return Math.floor(s / 3600) + '시간 전';
-	return Math.floor(s / 86400) + '일 전';
+	const diff = Math.floor((Date.now() - ts) / 1000);
+	const s = Math.abs(diff);
+	const suffix = diff < 0 ? ' 후' : ' 전';
+	if (s < 60) return s + '초' + suffix;
+	if (s < 3600) return Math.floor(s / 60) + '분' + suffix;
+	if (s < 86400) return Math.floor(s / 3600) + '시간' + suffix;
+	return Math.floor(s / 86400) + '일' + suffix;
 }
 function hitRateClass(pct) { return pct >= 50 ? 'hit' : (pct > 0 ? 'miss' : 'zero'); }
 
