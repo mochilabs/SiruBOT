@@ -70,7 +70,7 @@ export function WebPlayerMock() {
 						</span>
 					</div>
 					<div className="flex min-w-0 items-center gap-1">
-						<p className="min-w-0 flex-1 truncate text-lg font-extrabold tracking-tight text-foreground sm:text-xl">{track.title}</p>
+						<p className="min-w-0 flex-1 truncate text-lg font-bold text-foreground sm:text-xl">{track.title}</p>
 						<Button
 							variant="ghost"
 							size="icon-sm"

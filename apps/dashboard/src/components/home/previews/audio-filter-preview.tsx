@@ -88,7 +88,7 @@ export function AudioFilterPreview() {
 			<div className="flex flex-wrap items-end justify-between gap-3" aria-live="polite">
 				<div>
 					<p className="text-xs font-semibold text-muted-foreground">오디오 필터</p>
-					<p className="mt-2 text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">{preset.name}</p>
+					<p className="mt-2 text-2xl font-bold tracking-[-0.02em] text-foreground sm:text-3xl">{preset.name}</p>
 					<p className="mt-1 text-sm font-semibold text-primary-text">{preset.detail}</p>
 				</div>
 				<div className="flex gap-1.5" role="group" aria-label="필터 선택">

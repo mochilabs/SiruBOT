@@ -66,7 +66,7 @@ export function ChatTtsPreview() {
 				{paused ? <Play size={14} aria-hidden /> : <Pause size={14} aria-hidden />}
 			</Button>
 
-			<p className="mb-8 min-h-[4.5rem] pr-12 break-keep text-2xl font-extrabold leading-snug tracking-tight sm:text-3xl">
+			<p className="mb-8 min-h-[4.5rem] pr-12 break-keep text-2xl font-bold leading-snug tracking-[-0.02em] sm:text-3xl">
 				<span className="text-foreground">{message.slice(0, read)}</span>
 				<span className="text-muted-foreground/40">{message.slice(read)}</span>
 			</p>

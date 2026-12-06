@@ -19,7 +19,6 @@ export default function Home() {
 	return (
 		<div className="w-full relative isolate min-h-[calc(100svh-var(--navbar-h))]">
 			<DiscordEmbedLink name="home" />
-			<div aria-hidden className="hero-backdrop pointer-events-none absolute inset-x-0 bottom-0 -top-[var(--navbar-h)] -z-10" />
 			<HeroSection />
 
 			<FeaturesSection />

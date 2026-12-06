@@ -97,7 +97,7 @@ export function MixerPreview() {
 			<div className="space-y-2">
 				<div className="flex items-center gap-2 px-1 pb-1">
 					<SiruIcon name="spectrum" size={15} />
-					<p className="text-xs font-extrabold tracking-tighter text-foreground">믹서</p>
+					<p className="text-xs font-bold text-foreground">믹서</p>
 				</div>
 
 			<div
