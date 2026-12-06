@@ -310,11 +310,11 @@ function ChatToolsSettingsPanel({ guildId }: { guildId: string }) {
 							/>
 						</ChatToolSection>
 
-						<FeatureSection title="카운팅 채널" action={<InstantSwitch binding={countingBinding} aria-label="카운팅 채널 켜기" />}>
+						<FeatureSection title="카운팅" action={<InstantSwitch binding={countingBinding} aria-label="카운팅 채널 켜기" />}>
 							<p className="text-sm text-muted-foreground">지정 채널에서 숫자를 순서대로 세요. 1부터 시작하고, 같은 사람이 연속으로 세거나 틀리면 1부터 다시 시작해요. 최고 기록은 남아요.</p>
 							<Field
 								htmlFor={COUNTING_CHANNEL_ID}
-								label="카운팅할 채널"
+								label="동작 채널"
 								description="이 채널에서만 카운팅이 동작해요. 잡담(숫자가 아닌 메시지)은 무시해요."
 								error={countingBlocked ? COUNTING_CHANNEL_REQUIRED : undefined}
 							>

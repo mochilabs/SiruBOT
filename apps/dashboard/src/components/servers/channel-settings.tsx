@@ -156,22 +156,12 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
               />
             </Field>
 
-            <Field label="기본 음성 채널" htmlFor="channel-default-voice" description="/재생 커맨드로 자동 입장하는 채널이에요.">
-              <ChannelSelect
-                id="channel-default-voice"
-                channels={channels}
-                types={CHANNEL_TYPE_GROUP.voice}
-                noneLabel={NO_SELECTION.label}
-                value={form.voiceChannelId ?? ""}
-                onChange={(value: string) => patch({ voiceChannelId: value || null })}
-                placeholder="사용 안 함"
-                disabled={saving || listUnavailable}
-              />
-            </Field>
-          </FeatureSection>
+            <SettingsToggleRow
+              title="채팅 입력 재생"
+              description="기본 텍스트 채널에 입력한 곡 제목·링크를 검색어로 재생해요. 기본 텍스트 채널을 지정하면 쓸 수 있어요."
+              control={<InstantSwitch binding={inputPlayBinding} aria-label="채팅 입력으로 재생" />}
+            />
 
-          <FeatureSection title="채팅 입력 재생" action={<InstantSwitch binding={inputPlayBinding} aria-label="채팅 입력으로 재생" />}>
-            <p className="text-sm text-muted-foreground">기본 텍스트 채널에 입력한 곡 제목·링크를 검색어로 재생해요. 기본 텍스트 채널을 지정하면 쓸 수 있어요.</p>
             {form.textChannelInputPlay && (
               <>
                 <Field label="입력 동작" description={INPUT_MODE_OPTIONS.find((option) => option.value === form.textChannelMode)?.hint}>
@@ -190,9 +180,22 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
                 />
               </>
             )}
+
+            <Field label="기본 음성 채널" htmlFor="channel-default-voice" description="/재생 커맨드로 자동 입장하는 채널이에요.">
+              <ChannelSelect
+                id="channel-default-voice"
+                channels={channels}
+                types={CHANNEL_TYPE_GROUP.voice}
+                noneLabel={NO_SELECTION.label}
+                value={form.voiceChannelId ?? ""}
+                onChange={(value: string) => patch({ voiceChannelId: value || null })}
+                placeholder="사용 안 함"
+                disabled={saving || listUnavailable}
+              />
+            </Field>
           </FeatureSection>
 
-          <FeatureSection title="DJ 역할">
+          <FeatureSection title="권한">
             <Field
               htmlFor="channel-dj-role"
               label="DJ 역할"

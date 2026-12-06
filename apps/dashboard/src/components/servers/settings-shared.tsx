@@ -33,8 +33,8 @@ export function PanelHeader({
   useRegisterPanelHeader(headerRef);
 
   return (
-    <header ref={headerRef} className="flex flex-col items-start justify-between gap-4 sm:flex-row">
-      <div className="flex min-w-0 items-start">
+    <header ref={headerRef} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+      <div className="flex min-w-0 flex-1 items-start">
         <div className="min-w-0 break-words">
           {switcher && (
             <h2 className="text-xl font-bold tracking-[-0.02em] text-foreground lg:hidden">
@@ -56,7 +56,7 @@ export function PanelHeader({
           <p className="hidden text-sm font-medium text-muted-foreground/90 sm:block">{description}</p>
         </div>
       </div>
-      {action && <div className="flex max-w-full flex-wrap gap-2 sm:shrink-0">{action}</div>}
+      {action && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </header>
   );
 }
@@ -84,9 +84,11 @@ export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry:
   );
 }
 
+const MOBILE_CARD_DROP = "max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none";
+
 export function PanelLoading({ label, decorative = false }: { label: string; decorative?: boolean }) {
   return (
-    <Card padding="lg" {...(decorative ? { "aria-hidden": true } : { role: "status", "aria-label": label })}>
+    <Card padding="lg" className={MOBILE_CARD_DROP} {...(decorative ? { "aria-hidden": true } : { role: "status", "aria-label": label })}>
       <div className="space-y-6">
         <div className="flex items-start gap-3">
           <Skeleton className="h-10 w-10 shrink-0 rounded-control" />
@@ -147,7 +149,7 @@ export function PanelError({
 
   if (error.status === 401) {
     return (
-      <Card padding="lg" className="gap-3">
+      <Card padding="lg" className={cn("gap-3", MOBILE_CARD_DROP)}>
         <p className="flex items-center gap-2 text-sm text-destructive">
           <AlertCircle size={16} aria-hidden />
           {error.message}
@@ -205,7 +207,7 @@ export function PanelError({
   }
 
   return (
-    <Card padding="lg" className="gap-3">
+    <Card padding="lg" className={cn("gap-3", MOBILE_CARD_DROP)}>
       <p className="flex items-center gap-2 text-sm text-destructive">
         <AlertCircle size={16} aria-hidden />
         {error.message}

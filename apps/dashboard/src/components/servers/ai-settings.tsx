@@ -74,11 +74,13 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
   });
   const { form, baseline, dirty, saving, patch, commitExternal, restoreExternal, submit } = resource;
 
+  const [preferredScope, setPreferredScope] = useState<"all" | "channels" | null>(null);
   const mode = form?.mode ?? "off";
   const baselineMode = baseline?.mode ?? data?.mode ?? "off";
-  const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, mode === "channels");
+  const effectiveScope: "all" | "channels" = mode === "off" ? (preferredScope ?? ((form?.channelIds.length ?? 0) > 0 ? "channels" : "all")) : mode;
+  const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, effectiveScope === "channels");
 
-  const restoredMode: AiMode = (form?.channelIds.length ?? 0) > 0 ? "channels" : "all";
+  const restoredMode: AiMode = effectiveScope;
   const rollbackRef = useRef<{ form: AiMode; baseline: AiMode }>({ form: "off", baseline: "off" });
   const undoModeRef = useRef<AiMode | null>(null);
   const targetModeRef = useRef<AiMode>("off");
@@ -150,6 +152,7 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
       title="AI 채팅 설정"
       description="응답할 채널 범위와 지침을 관리해요."
       toggle={toggle}
+      enabled={mode !== "off"}
       notice={
         <InfoBox>
           <p>
@@ -160,40 +163,41 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
     >
       {(current) => (
         <div className="flex flex-col gap-6">
-          {current.mode !== "off" && (
-            <FeatureSection title="응답 범위">
-              <Field label="동작 범위" description={SCOPE_HINTS[current.mode === "channels" ? "channels" : "all"]}>
-                <SegmentedControl
-                  label="AI 채팅 응답 범위"
-                  value={current.mode === "channels" ? "channels" : "all"}
-                  options={SCOPE_OPTIONS}
-                  disabled={saving}
-                  onChange={(value) => patch({ mode: value })}
-                />
-              </Field>
+          <FeatureSection title="응답">
+            <Field label="동작 범위" description={SCOPE_HINTS[effectiveScope]}>
+              <SegmentedControl
+                label="AI 채팅 응답 범위"
+                value={effectiveScope}
+                options={SCOPE_OPTIONS}
+                disabled={saving}
+                onChange={(value) => {
+                  setPreferredScope(value);
+                  if (current.mode !== "off") patch({ mode: value });
+                }}
+              />
+            </Field>
 
-              {current.mode === "channels" && (
-                <div className="space-y-3">
-                  <Field label="허용 채널" description="선택한 텍스트 채널에서만 AI가 답해요. 여러 개를 고를 수 있어요.">
-                    <ChannelSelect
-                      multiple
-                      channels={channels}
-                      types={CHANNEL_TYPE_GROUP.chat}
-                      searchPlaceholder="채널 검색..."
-                      placeholder="채널을 선택해 주세요"
-                      value={current.channelIds}
-                      onChange={(ids) => patch({ channelIds: ids })}
-                      disabled={saving}
-                    />
-                  </Field>
-                  {channelsError && <ChannelListError error={channelsError} onRetry={reloadChannels} />}
-                  {!channelsError && current.channelIds.length === 0 && (
-                    <WarningBox>허용 채널이 0개면 어디서도 응답하지 않아요. 채널을 최소 1개 선택해 주세요.</WarningBox>
-                  )}
-                </div>
-              )}
-            </FeatureSection>
-          )}
+            {effectiveScope === "channels" && (
+              <div className="space-y-3">
+                <Field label="허용 채널" description="선택한 텍스트 채널에서만 AI가 답해요. 여러 개를 고를 수 있어요.">
+                  <ChannelSelect
+                    multiple
+                    channels={channels}
+                    types={CHANNEL_TYPE_GROUP.chat}
+                    searchPlaceholder="채널 검색..."
+                    placeholder="채널을 선택해 주세요"
+                    value={current.channelIds}
+                    onChange={(ids) => patch({ channelIds: ids })}
+                    disabled={saving}
+                  />
+                </Field>
+                {channelsError && <ChannelListError error={channelsError} onRetry={reloadChannels} />}
+                {!channelsError && current.channelIds.length === 0 && (
+                  <WarningBox>허용 채널이 0개면 어디서도 응답하지 않아요. 채널을 최소 1개 선택해 주세요.</WarningBox>
+                )}
+              </div>
+            )}
+          </FeatureSection>
 
           <FeatureAdvanced summary={`대화 기록 ${historyCount}개 채널`}>
             <Field label="대화 기록 삭제" description="AI가 기억하는 이 서버의 대화 기록을 전부 지워요.">

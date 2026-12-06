@@ -136,6 +136,7 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
         description: "생일 축하를 켠 멤버를 매일 정해진 시각에 카드와 함께 축하해요.",
         toggle: enabledToggle,
       }}
+      enabled={card.enabled}
       loading={isLoading || (!data && !error)}
       error={error ? toError(error, "생일 축하 설정을 불러오지 못했어요.") : null}
       onRetry={() => void mutate()}

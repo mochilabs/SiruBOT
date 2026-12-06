@@ -197,7 +197,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
 
             <FeatureSection title="곡 전환">
               <Field
-                label="곡 전환 방식"
+                label="방식"
                 description={
                   <span className="inline-flex flex-wrap items-center gap-1">
                     {TRANSITION_HINTS[mode]}

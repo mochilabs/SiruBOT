@@ -139,12 +139,11 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 			title="티켓 시스템"
 			description="유저가 비공개 상담 채널을 열어 관리자/스태프와 1:1로 소통할 수 있는 기능이에요."
 			toggle={toggle}
+			enabled={form?.enabled}
 		>
 			{(current) => (
 				<div className="flex flex-col gap-6">
-					{current.enabled && (
-						<>
-							<FeatureSection title="기본">
+					<FeatureSection title="기본">
 						<Field label="티켓 생성 카테고리" description="유저가 티켓을 열었을 때 채널이 생성될 카테고리를 선택해요.">
 							{channelsError ? (
 								<ChannelListError error={channelsError} onRetry={reloadChannels} />
@@ -241,8 +240,6 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 							)}
 						</Field>
 					</FeatureSection>
-						</>
-					)}
 
 					<FeatureSection title="열린 티켓">
 						<TicketManagePanel guildId={guildId} />

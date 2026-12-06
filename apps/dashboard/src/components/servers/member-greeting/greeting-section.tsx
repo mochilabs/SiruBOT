@@ -171,16 +171,16 @@ export function GreetingSection({
 
   return (
     <section aria-label={`${meta.heading} 인사 설정`} className="flex min-w-0 flex-col gap-6">
-      <p className="min-w-0 text-xs text-muted-foreground sm:text-sm">{meta.description}</p>
+      {!withEnabledRow && <p className="min-w-0 text-xs text-muted-foreground sm:text-sm">{meta.description}</p>}
 
-      {withEnabledRow && (
-        <SettingsToggleRow
-          title={meta.switchLabel}
-          control={<InstantSwitch binding={enabledToggle} aria-label={meta.switchLabel} />}
-        />
-      )}
-
-      <FeatureSection title="보낼 곳">
+      <FeatureSection title={withEnabledRow ? "기본" : "보낼 곳"}>
+        {withEnabledRow && (
+          <SettingsToggleRow
+            title={meta.switchLabel}
+            description={meta.description}
+            control={<InstantSwitch binding={enabledToggle} aria-label={meta.switchLabel} />}
+          />
+        )}
         <Field
           htmlFor={`greeting-channel-${kind}`}
           label="메시지 채널"
@@ -220,7 +220,7 @@ export function GreetingSection({
       </FeatureSection>
 
       {onTest && (
-        <FeatureSection title="테스트 전송">
+        <FeatureSection title="테스트">
           <GreetingTestPanel ready={testReady} pending={testPending ?? false} result={testResult ?? null} onTest={onTest} />
         </FeatureSection>
       )}
