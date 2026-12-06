@@ -7,28 +7,27 @@ import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
 import { HeroCompositeStage } from "@/components/home/hero-app-stages";
 import { WordRotator } from "@/components/home/word-rotator";
 import { buttonVariants } from "@/components/ui/button";
+import { CTA_HOVER } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
 
-const HERO_WORDS = ["음악부터 AI까지", "TTS부터 알림까지", "서버 관리까지"] as const;
+const HERO_WORDS = ["음악부터 AI까지,", "TTS부터 알림까지,", "게임부터 인사까지,"] as const;
 
 export function HeroSection() {
 	const { ref, inView } = useInView({ threshold: 0.15 });
 
 	return (
 		<section id="hero-section" ref={ref} className="relative isolate overflow-hidden">
-			<div className="mx-auto w-full max-w-6xl px-4 pt-12 pb-16 sm:px-6 sm:pt-16 sm:pb-20 lg:px-8 lg:pt-20 lg:pb-24">
-				<div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
-					<div className="max-w-2xl">
-						<h1 className="break-keep text-4xl font-extrabold leading-[1.1] tracking-[-0.04em] text-foreground sm:text-5xl lg:text-6xl">
+			<div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10 sm:pb-20 lg:px-8 lg:pt-10 lg:pb-24">
+				<div className="flex flex-col items-center gap-8 text-center">
+					<div className="flex flex-col items-center gap-4">
+						<h1 className="font-title break-keep text-4xl font-black leading-[1.18] tracking-[-0.04em] text-foreground sm:text-5xl lg:text-[3.5rem]">
 							<WordRotator words={HERO_WORDS} running={inView} />
 							<br />
-							시루에게 맡겨요.
+							서버에 필요한 건<br className="md:hidden" /> <span className="text-primary-text">시루봇</span> 하나로.
 						</h1>
-						<p className="mt-5 max-w-md break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">
-							채팅에 곡 제목을 입력하면 재생하고, 웹에서 서버 설정과 대기열을 이어서 관리해요.
-						</p>
+						<p className="max-w-xl break-keep text-base text-pretty text-muted-foreground sm:text-lg">Discord 명령어로 쓰고, 설정은 웹 대시보드에서 해요. 무료 오픈소스예요.</p>
 					</div>
-					<div className="grid grid-cols-2 gap-3 lg:w-[27rem] lg:pb-2">
+					<div className="grid w-full grid-cols-2 gap-3 sm:w-[26rem]">
 						<Link
 							href="/invite"
 							className={cn(
@@ -42,6 +41,7 @@ export function HeroSection() {
 							href="/servers"
 							className={cn(
 								buttonVariants({ variant: "secondary", size: "xl" }),
+								CTA_HOVER,
 								"h-12 w-full justify-center gap-2 px-3 text-sm font-bold pointer-coarse:min-h-11 sm:text-base",
 							)}
 						>
@@ -50,7 +50,7 @@ export function HeroSection() {
 					</div>
 				</div>
 
-				<div className="mt-10 sm:mt-12">
+				<div className="mt-8">
 					<HeroCompositeStage />
 				</div>
 			</div>

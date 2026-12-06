@@ -6,14 +6,9 @@ import Link from "next/link";
 import { m, useReducedMotion, useScroll, useTransform } from "framer-motion";
 
 import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
+import { HELP_LINK } from "@/components/home/help-link";
 import { PixelSpectrum } from "@/components/home/pixel-spectrum";
 import { cn } from "@/lib/utils";
-
-// 서포트 서버 주소가 없는 환경에서는 GitHub 이슈로 안내해요.
-const SUPPORT_SERVER = process.env.NEXT_PUBLIC_SUPPORT_SERVER;
-const HELP_LINK = SUPPORT_SERVER
-	? { href: SUPPORT_SERVER, label: "서포트 서버 가기" }
-	: { href: "https://github.com/mochiLabs/SiruBOT/issues", label: "GitHub에 남기기" };
 
 export function InviteTicketSection() {
 	const sectionRef = useRef<HTMLElement>(null);
@@ -23,7 +18,7 @@ export function InviteTicketSection() {
 	const { ref: viewRef, inView } = useInView({ threshold: 0.2 });
 
 	const link =
-		"group/cta inline-flex h-14 items-center justify-center gap-2 rounded-control px-8 text-base font-extrabold transition-[opacity,scale] duration-fast hover:opacity-85 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+		"group/cta inline-flex h-14 items-center justify-center gap-2 rounded-control px-8 text-base font-bold transition-[opacity,scale,translate] duration-fast hover:-translate-y-0.5 hover:opacity-85 active:translate-y-0 active:scale-[0.97] motion-reduce:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 	return (
 		<section
@@ -32,15 +27,15 @@ export function InviteTicketSection() {
 		>
 			<div
 				ref={viewRef}
-				className="relative isolate mx-4 overflow-hidden rounded-card bg-primary-control text-primary-control-text sm:mx-6 lg:sticky lg:top-[var(--navbar-h)] lg:mx-0 lg:flex lg:h-[calc(100svh-var(--navbar-h))] lg:items-center lg:overflow-visible lg:rounded-none lg:bg-transparent"
+				className="relative isolate text-primary-control-text lg:sticky lg:top-[var(--navbar-h)] lg:flex lg:h-[calc(100svh-var(--navbar-h))] lg:items-center"
 			>
 				<m.div
 					aria-hidden
 					className={cn(
 						"absolute inset-0 -z-10 overflow-hidden bg-primary-control",
 						reduceMotion
-							? "lg:inset-3 lg:rounded-card"
-							: "lg:[clip-path:inset(calc(var(--shrink,0)*14%_+_0.75rem)_calc(var(--shrink,0)*20%_+_0.75rem)_round_calc(var(--shrink,0)*0.5rem_+_var(--r-card)))]",
+							? "inset-x-2 rounded-card lg:inset-3"
+							: "[clip-path:inset(calc(var(--shrink,0)*4%)_calc(var(--shrink,0)*8%_+_0.5rem)_round_var(--r-card))] lg:[clip-path:inset(calc(var(--shrink,0)*14%_+_0.75rem)_calc(var(--shrink,0)*20%_+_0.75rem)_round_calc(var(--shrink,0)*0.5rem_+_var(--r-card)))]",
 					)}
 					style={reduceMotion ? undefined : ({ "--shrink": shrink } as unknown as CSSProperties)}
 				>
@@ -49,11 +44,11 @@ export function InviteTicketSection() {
 						className="absolute inset-x-0 bottom-0 h-36 w-full fill-primary-control-text opacity-20 sm:h-48 lg:bottom-3 lg:h-64"
 					/>
 				</m.div>
-				<div className="mx-auto flex w-full max-w-6xl flex-col items-center px-6 py-16 text-center sm:px-10 sm:py-24 lg:px-6 lg:py-16">
-					<h2 className="break-keep text-4xl font-extrabold leading-[1.15] tracking-[-0.035em] sm:text-5xl lg:text-6xl">
+				<div className="mx-auto flex w-full max-w-6xl flex-col items-center px-8 py-16 text-center sm:px-12 sm:py-24 lg:px-6 lg:py-16">
+					<h2 className="font-title break-keep text-4xl font-bold leading-[1.15] tracking-[-0.02em] sm:text-5xl lg:text-6xl">
 						오늘 밤 선곡은
 						<br />
-						시루한테 맡겨요.
+						시루한테 맡겨요
 					</h2>
 					<p className="mt-5 break-keep text-base font-semibold">초대하면 바로 쓸 수 있어요. 무료 오픈소스예요.</p>
 					<div className="mt-10 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">

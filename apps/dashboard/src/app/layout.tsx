@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Black_Han_Sans } from "next/font/google";
 import localFont from "next/font/local";
 
 import { Footer } from "@/components/footer";
@@ -13,7 +14,7 @@ import { OG_IMAGES, SITE_DESCRIPTION, SITE_TITLE, socialMetadata } from "@/lib/s
 import "./globals.css";
 
 export const viewport: Viewport = {
-	themeColor: "#2b2023",
+	themeColor: "#1a191b",
 	viewportFit: "cover"
 }
 
@@ -57,13 +58,20 @@ const pretendardJP = localFont({
 	preload: false,
 });
 
+const blackHanSans = Black_Han_Sans({
+	weight: "400",
+	subsets: ["latin"],
+	display: "swap",
+	variable: "--font-black-han-sans",
+});
+
 export default function RootLayout({
 	children,
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
 	return (
-		<html lang="ko" data-scroll-behavior="smooth" className={`${pretendard.variable} ${pretendardJP.variable}`} suppressHydrationWarning>
+		<html lang="ko" data-scroll-behavior="smooth" className={`${pretendard.variable} ${pretendardJP.variable} ${blackHanSans.variable}`} suppressHydrationWarning>
 			<body>
 				<Providers>
 				<div className="min-h-svh flex flex-col relative overflow-x-clip">

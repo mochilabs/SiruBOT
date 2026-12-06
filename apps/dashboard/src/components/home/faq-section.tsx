@@ -4,6 +4,8 @@ import { useId, useState } from "react";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 
+import { ArrowCtaIcon } from "@/components/home/cta-icons";
+import { HELP_LINK } from "@/components/home/help-link";
 import { cn } from "@/lib/utils";
 
 interface FaqItem {
@@ -47,15 +49,24 @@ export function FaqSection() {
 
 	return (
 		<section className="border-t border-border-subtle py-20 sm:py-28">
-			<div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-8">
-				<h2 className="text-center break-keep text-3xl font-extrabold tracking-[-0.035em] text-foreground sm:text-4xl">
-					자주 묻는 질문
-				</h2>
-				<p className="mt-3 text-center break-keep text-sm font-medium text-muted-foreground sm:text-base">
-					시루봇을 초대하기 전에 가장 많이 궁금해하시는 내용을 모았어요.
-				</p>
+			<div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+				<div className="lg:col-span-4">
+					<h2 className="font-title break-keep text-3xl font-bold tracking-[-0.02em] text-foreground sm:text-4xl">자주 묻는 질문</h2>
+					<p className="mt-3 max-w-xs break-keep text-sm font-medium leading-relaxed text-muted-foreground sm:text-base">
+						시루봇을 초대하기 전에 가장 많이 궁금해하시는 내용을 모았어요.
+					</p>
+					<a
+						href={HELP_LINK.href}
+						target="_blank"
+						rel="noopener noreferrer"
+						className="group/cta mt-5 inline-flex min-h-11 items-center gap-1.5 rounded-control text-sm font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+					>
+						{HELP_LINK.label}
+						<ArrowCtaIcon />
+					</a>
+				</div>
 
-				<div className="mt-10 divide-y divide-border-subtle border-y border-border-subtle">
+				<div className="divide-y divide-border-subtle border-y border-border-subtle lg:col-span-8">
 					{FAQ_ITEMS.map((item, index) => {
 						const isOpen = openIndex === index;
 						const btnId = `${baseId}-btn-${index}`;
@@ -70,7 +81,7 @@ export function FaqSection() {
 										aria-expanded={isOpen}
 										aria-controls={panelId}
 										onClick={() => setOpenIndex((prev) => (prev === index ? null : index))}
-										className="flex w-full min-h-14 cursor-pointer items-center justify-between gap-4 rounded-control-inner py-5 text-left text-base font-bold text-foreground transition-colors duration-fast hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+										className="flex w-full min-h-14 cursor-pointer items-center justify-between gap-4 rounded-control-inner py-5 text-left text-base font-semibold text-foreground transition-colors duration-fast hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 									>
 										<span className="break-keep">{item.question}</span>
 										<ChevronDown
