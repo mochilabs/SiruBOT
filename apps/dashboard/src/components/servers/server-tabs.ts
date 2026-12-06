@@ -3,7 +3,6 @@ import type { BotModuleId } from "@sirubot/utils/modules";
 export const SERVER_TABS = [
 	{ key: "overview", label: "개요", group: "general" },
 	{ key: "music", label: "음악", group: "music", module: "music" },
-	{ key: "player-live", label: "라이브", group: "music", module: "music" },
 	{ key: "stats", label: "통계", group: "music", module: "music" },
 	{ key: "ai", label: "AI 채팅", group: "chat", module: "ai" },
 	{ key: "custom-commands", label: "커스텀 명령어", group: "chat", module: "community" },
