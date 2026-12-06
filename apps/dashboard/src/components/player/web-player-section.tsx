@@ -11,6 +11,7 @@ import { PlayerClient, type PlayerTrack } from "@/app/player/[id]/player-client"
 import PlayerLiveTab from "@/components/player/player-live-tab";
 import { PlaylistPlayPicker } from "@/components/player/playlist-play-picker";
 import { EmptyState } from "@/components/primitives/empty-state";
+import { StatusDot } from "@/components/primitives/status-dot";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -53,9 +54,14 @@ function VoiceStatusBadge({ guildId, compact = false }: { guildId: string; compa
 	return (
 		<span className="flex flex-wrap items-center gap-2">
 			{voice.inVoice ? (
-				<Badge variant="success" dot>
-					{voice.voiceChannelName ?? "음성 채널"} 접속 중
-				</Badge>
+				compact ? (
+					<span className="inline-flex items-center" title={`${voice.voiceChannelName ?? "음성 채널"} 접속 중`}>
+						<StatusDot size="sm" status="ready" />
+						<span className="sr-only">{voice.voiceChannelName ?? "음성 채널"} 접속 중</span>
+					</span>
+				) : (
+					<StatusDot size="sm" status="ready" label={voice.voiceChannelName ?? "음성 채널"} />
+				)
 			) : (
 				<Badge variant="warning" dot>
 					음성 채널 미접속
@@ -81,7 +87,7 @@ function SearchResultRow({
 }) {
 	const meta = [track.author, track.isStream ? "스트림" : formatDuration(track.durationMs), track.sourceName ? prettySourceName(track.sourceName) : null]
 		.filter(Boolean)
-		.join(" · ");
+		.join(", ");
 	return (
 		<div className="flex min-w-0 items-center gap-3 rounded-row p-2 transition-colors duration-fast hover:bg-surface-2 pointer-coarse:active:bg-surface-2">
 			{track.artworkUrl && isSafeArtworkUrl(track.artworkUrl) ? (
@@ -126,7 +132,7 @@ function playOutcomeToast(play: PlayerWebPlayOutcome | null): [string, string | 
 	if (!play) return ["재생을 요청했어요.", undefined];
 	const extra = play.count > 1 ? ` 외 ${play.count - 1}곡` : "";
 	if (play.status === "started") return ["재생을 시작했어요.", `${play.title}${extra}`];
-	const where = play.position ? ` · 대기열 ${play.position}번째` : "";
+	const where = play.position ? `, 대기열 ${play.position}번째` : "";
 	return ["대기열에 추가했어요.", `${play.title}${extra}${where}`];
 }
 
@@ -425,12 +431,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 			<div className="min-w-0 max-lg:contents lg:space-y-6">
 			<Card padding="lg" className="min-w-0 gap-4 max-lg:order-first max-sm:hidden gap-5 p-6">
 				<div className="flex flex-wrap items-center justify-between gap-3">
-					<h2 className="flex items-center gap-2 text-base font-extrabold tracking-tight text-foreground">
-						<span className="text-primary-text">
-							<Search size={15} aria-hidden />
-						</span>
-						곡 검색
-					</h2>
+					<h2 className="text-base font-semibold text-foreground">곡 검색</h2>
 					<VoiceStatusBadge guildId={guildId} />
 				</div>
 

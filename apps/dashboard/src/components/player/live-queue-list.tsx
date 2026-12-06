@@ -161,12 +161,12 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
   return (
     <section className="flex flex-col gap-3 border-t border-border-subtle pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-bold text-foreground">대기열</h3>
-          <Badge variant="primary" size="sm">
+        <h3 className="flex items-baseline gap-2 text-sm font-semibold text-foreground">
+          대기열
+          <span className="text-xs font-medium tabular-nums text-muted-foreground">
             {queueLength}곡{totalMs > 0 ? ` · ${formatTime(totalMs / 1000)}` : ""}
-          </Badge>
-        </div>
+          </span>
+        </h3>
 
         {queue.length > 0 && (
           <div className="flex items-center gap-1.5">
@@ -209,6 +209,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
           size="sm"
           title="대기열이 비어 있어요"
           description="Discord에서 곡을 신청하면 여기에 표시돼요."
+          className="bg-transparent p-6"
         />
       ) : (
         <ol className="max-h-[26rem] space-y-0.5 overflow-y-auto scrollbar-none">
@@ -222,7 +223,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                   : undefined
               }
             >
-              <span className="w-5 shrink-0 text-center text-sm font-extrabold tabular-nums text-muted-foreground">
+              <span className="w-5 shrink-0 text-center text-sm font-medium tabular-nums text-muted-foreground">
                 {index + 1}
               </span>
               {track.artworkUrl ? (
@@ -240,7 +241,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                       href={track.uri!}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="block truncate text-base font-semibold text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
+                      className="block truncate text-base font-semibold text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
                     >
                       {track.title}
                     </a>
@@ -257,7 +258,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                 </div>
                 <p className="truncate text-xs text-muted-foreground/70">
                   {track.author}
-                  {track.requesterName ? ` · 신청: ${track.requesterName}` : ""}
+                  {track.requesterName ? `, 신청: ${track.requesterName}` : ""}
                 </p>
               </div>
               <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline">
