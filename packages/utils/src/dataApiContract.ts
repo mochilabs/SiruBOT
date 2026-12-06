@@ -153,7 +153,9 @@ export const nowPlayingCardSchema = z.object({
 		})
 		.nullable()
 		.default(null),
-	trackUrl: z.string().url().nullable().default(null)
+	trackUrl: z.string().url().nullable().default(null),
+	filters: z.array(z.string().trim().min(1).max(60)).max(8).default([]),
+	sourceName: z.string().trim().min(1).max(40).nullable().default(null)
 });
 export type NowPlayingCardRequest = z.input<typeof nowPlayingCardSchema>;
 

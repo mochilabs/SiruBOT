@@ -1,5 +1,7 @@
 import { AttachmentBuilder } from 'discord.js';
 import { BOT_NAME, isDev, versionInfo } from '@sirubot/utils';
+import { FILTER_TOGGLES, isFlatEq, type PlayerFilterState } from '@sirubot/utils/audioFilters';
+import { getConfig } from '../../../../lib/config.ts';
 import { getUserQueuedTracks, remainingUntilQueueEnd } from '../autoPlayRelated.ts';
 import { RELATED_TRACK_REQUESTER_ID, requesterIdOf } from '../requester.ts';
 import { currentChapterIndex, currentChapter } from './chapters.ts';
@@ -29,12 +31,43 @@ function getStore(deps: LavalinkDeps): NowPlayingCardStore {
 	return deps.nowPlayingCards;
 }
 
+const NEXT_TRACK_COUNT = 3;
+
+/** The card's progress bar is a snapshot, so the key moves to a new bucket every `cardProgressStepMs` (0 = never). */
+function progressBucket(player: CustomPlayer, current: Track): string {
+	const step = getConfig().notifier.cardProgressStepMs;
+	if (current.info.isStream || step <= 0) return 'x';
+	return String(Math.floor(Math.min(player.position ?? 0, current.info.duration || 0) / step));
+}
+
+function queueSignature(player: CustomPlayer): string {
+	const queued = getUserQueuedTracks(player);
+	const next = queued.slice(0, NEXT_TRACK_COUNT).map((track) => track.info.identifier || track.info.title);
+	return `${queued.length}:${next.join(',')}`;
+}
+
+export function filterLabels(state: PlayerFilterState | undefined): string[] {
+	if (!state) return [];
+	const labels: string[] = state.toggles.map((name) => FILTER_TOGGLES.find((toggle) => toggle.name === name)?.label ?? name);
+	if (state.eqPreset) labels.push(`EQ ${state.eqPreset.name}${state.eqPreset.modified ? '(수정됨)' : ''}`);
+	else if (!isFlatEq(state.eq)) labels.push('EQ 사용자 지정');
+	return labels;
+}
+
 export function getNowPlayingCardKey(player: CustomPlayer): string | null {
 	const current = nowPlayingTrack(player);
 	if (!current) return null;
 	const identity = current.info.identifier || `${current.info.title}::${current.info.author}`;
 	const chapterIndex = currentChapterIndex(player);
-	return `${identity}::v${player.volume ?? 0}::c${chapterIndex ?? 'none'}::r${player.repeatMode ?? 'off'}${player.paused ? ':paused' : ''}`;
+	return [
+		identity,
+		`v${player.volume ?? 0}`,
+		`c${chapterIndex ?? 'none'}`,
+		`r${player.repeatMode ?? 'off'}${player.paused ? ':paused' : ''}`,
+		`p${progressBucket(player, current)}`,
+		`q${queueSignature(player)}`,
+		`f${filterLabels(player.filterState).join(',')}`
+	].join('::');
 }
 
 export function sameNowPlayingTrackIdentity(a: string, b: string): boolean {
@@ -94,7 +127,7 @@ async function renderCard(deps: LavalinkDeps, player: CustomPlayer, current: Tra
 			isPaused: player.paused ?? false,
 			repeatMode: player.repeatMode ?? 'off',
 			isRecommended: requesterId === RELATED_TRACK_REQUESTER_ID,
-			nextTracks: queuedTracks.slice(0, 3).map((track) => ({
+			nextTracks: queuedTracks.slice(0, NEXT_TRACK_COUNT).map((track) => ({
 				title: clip(track.info.title || '제목 없음', 200) || '제목 없음',
 				artist: track.info.author ? clip(track.info.author, 200) : null
 			})),
@@ -112,7 +145,11 @@ async function renderCard(deps: LavalinkDeps, player: CustomPlayer, current: Tra
 				const info = requesterInfo(deps, player);
 				return info ? { name: clip(info.truncatedName, 64), avatarUrl: info.avatarUrl } : null;
 			})(),
-			trackUrl: current.info.uri ?? null
+			trackUrl: current.info.uri ?? null,
+			filters: filterLabels(player.filterState)
+				.slice(0, 8)
+				.map((label) => clip(label, 60)),
+			sourceName: current.info.sourceName ? clip(current.info.sourceName, 40) || null : null
 		})
 		.catch(() => null);
 	if (!buffer) return null;

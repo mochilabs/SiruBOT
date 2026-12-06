@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nowPlayingCardSchema } from '@sirubot/utils/dataApiContract';
 import type { Track } from 'lavalink-client';
 import type { CustomPlayer } from './customPlayer.ts';
+import { setConfigForTesting } from '../../../../lib/config.ts';
+import { makeTestConfig } from '../../../../lib/config.testing.ts';
 import {
 	clearNowPlayingCard,
 	getCachedNowPlayingCard,
@@ -49,10 +51,12 @@ function pendingRender() {
 
 describe('now playing render sharing', () => {
 	beforeEach(() => {
+		setConfigForTesting(makeTestConfig());
 		clearNowPlayingCard(deps, 'guild');
 		render.mockReset();
 	});
 	afterEach(() => {
+		setConfigForTesting(null);
 		vi.useRealTimers();
 	});
 
@@ -95,6 +99,7 @@ describe('now playing render sharing', () => {
 		const first = resolveNowPlayingCard(deps, current);
 		await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
 		vi.resetModules();
+		(await import('../../../../lib/config.ts')).setConfigForTesting(makeTestConfig());
 		const secondModule = await import('./nowPlayingCard.ts');
 		expect(secondModule.resolveNowPlayingCard).not.toBe(resolveNowPlayingCard);
 		const second = secondModule.resolveNowPlayingCard(deps, current);
@@ -164,14 +169,17 @@ describe('now playing render sharing', () => {
 		expect((await resolveNowPlayingCard(deps, replacement))?.file.attachment).toEqual(Buffer.from('replacement'));
 	});
 
-	it('does not bucket by position, but reacts to volume/chapter/pause/repeat', () => {
+	it('buckets by 30s of progress and reacts to volume/chapter/pause/repeat/queue/filters', () => {
 		const current = player();
-		current.queue.current!.info.duration = 60_000;
-		const k0 = getNowPlayingCardKey(current!);
+		current.queue.current!.info.duration = 120_000;
+		const k0 = getNowPlayingCardKey(current!)!;
 		expect(k0).toContain('::roff');
-		expect(k0).not.toContain('::p');
-		Object.defineProperty(current, 'position', { value: 5000 });
+		expect(k0).toContain('::p0');
+		Object.defineProperty(current, 'position', { value: 5000, configurable: true });
 		expect(getNowPlayingCardKey(current!)!).toBe(k0);
+		Object.defineProperty(current, 'position', { value: 31_000, configurable: true });
+		expect(getNowPlayingCardKey(current!)!).toContain('::p1');
+		expect(sameNowPlayingTrackIdentity(getNowPlayingCardKey(current!)!, k0)).toBe(true);
 		current.paused = true;
 		const kPaused = getNowPlayingCardKey(current!)!;
 		expect(kPaused).toContain(':paused');
@@ -179,6 +187,18 @@ describe('now playing render sharing', () => {
 		current.volume = 50;
 		const kVol = getNowPlayingCardKey(current!)!;
 		expect(kVol).toContain('::v50');
+		current.queue.tracks.push({ ...track('next'), requester: { id: 'user-1' } });
+		expect(getNowPlayingCardKey(current!)!).not.toBe(kVol);
+		const kQueued = getNowPlayingCardKey(current!)!;
+		current.filterState = { toggles: ['nightcore'], eq: Array(10).fill(0), eqPreset: null };
+		expect(getNowPlayingCardKey(current!)!).not.toBe(kQueued);
+	});
+
+	it('never buckets a live stream by position', () => {
+		const current = player();
+		current.queue.current!.info.isStream = true;
+		Object.defineProperty(current, 'position', { value: 600_000 });
+		expect(getNowPlayingCardKey(current!)!).toContain('::px');
 	});
 
 	it('treats only same-track keys as the same identity', () => {
@@ -205,6 +225,22 @@ describe('now playing render sharing', () => {
 		const parsed = nowPlayingCardSchema.parse(payload);
 		expect(parsed.brandLine).not.toMatch(/<a?:\w+:\d+>/);
 		expect((parsed.brandLine ?? '').length).toBeLessThanOrEqual(120);
+	});
+
+	it('sends plain filter labels and the track source', async () => {
+		render.mockResolvedValueOnce(Buffer.from('card'));
+		const current = player();
+		current.filterState = {
+			toggles: ['nightcore'],
+			eq: Array(10).fill(0),
+			eqPreset: { kind: 'builtin', id: 'bass', name: '베이스', modified: true }
+		};
+		await resolveNowPlayingCard(deps, current);
+		const parsed = nowPlayingCardSchema.parse(render.mock.calls[0]?.[0]);
+		expect(parsed.sourceName).toBe('youtube');
+		expect(parsed.filters).toHaveLength(2);
+		expect(parsed.filters[1]).toBe('EQ 베이스(수정됨)');
+		expect(parsed.filters.join(' ')).not.toMatch(/<a?:\w+:\d+>/);
 	});
 
 	it('clips oversized title/artist/duration so data-api never rejects long tracks', async () => {
