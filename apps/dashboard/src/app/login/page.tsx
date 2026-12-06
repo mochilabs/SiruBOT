@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
-import { DashboardPreview } from "@/components/home/previews/dashboard-preview";
+import { HeroDashboardStage } from "@/components/home/hero-stage-dashboard";
 import { Button } from "@/components/ui/button";
 import { auth, signIn } from "@/lib/auth";
 import { getSessionTokenState } from "@/lib/session-token";
@@ -49,7 +49,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 		<main className="mx-auto grid min-h-[calc(100svh-var(--navbar-h))] w-full max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
 			<div className="flex flex-col items-start gap-8">
 				<div className="space-y-4">
-					<h1 className="break-keep text-4xl font-extrabold tracking-tighter text-foreground sm:text-5xl">로그인하고 서버를 관리해요</h1>
+					<h1 className="break-keep text-4xl font-bold tracking-[-0.02em] text-foreground sm:text-5xl">로그인하고 서버를 관리해요</h1>
 					<p className="max-w-md break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">
 						Discord 계정으로 로그인하면 플레이리스트, 서버 설정, 음악 컨트롤러를 이어서 쓸 수 있어요.
 					</p>
@@ -85,8 +85,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 				</div>
 			</div>
 
-			<div className="hidden lg:block" aria-hidden>
-				<DashboardPreview />
+			<div className="hidden h-[30rem] overflow-hidden rounded-card ring-1 ring-border-subtle lg:block" aria-hidden inert>
+				<HeroDashboardStage />
 			</div>
 		</main>
 	);
