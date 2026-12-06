@@ -93,11 +93,23 @@ export async function registerObjectRoutes(fastify: FastifyInstance, options: Ob
 
 	fastify.get<{ Params: ObjectParams }>('/:bucket/*', async (request, reply) => {
 		const { bucket } = request.params;
-		if (bucket === TICKET_TRANSCRIPT_BUCKET) return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
+		const isPrivate = bucket === TICKET_TRANSCRIPT_BUCKET;
+		if (isPrivate) {
+			await guard.call(fastify, request, reply);
+			if (reply.sent) return reply;
+		}
 
 		const get = await storeCall(reply, () => store.get(bucket, request.params['*']));
 		if (!get.ok) return get.reply;
 		if (!get.value) return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
+		if (isPrivate) {
+			return reply
+				.header('content-type', get.value.contentType)
+				.header('x-content-type-options', 'nosniff')
+				.header('content-disposition', 'attachment')
+				.header('cache-control', 'private, no-store')
+				.send(Buffer.from(get.value.bytes));
+		}
 		return reply
 			.header('content-type', get.value.contentType)
 			.header('x-content-type-options', 'nosniff')

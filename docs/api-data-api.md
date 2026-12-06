@@ -101,7 +101,8 @@ Routes are registered from `routes/index.ts`, one file per domain.
 | PATCH, DELETE `/v1/guilds/:guildId/social/subscriptions/:id` | Update and delete a subscription (notifier) | `routes/social.ts` |
 | POST `/v1/social/youtube/resolve`, POST `/v1/social/twitch/resolve` | Resolve a channel identifier (notifier) | `routes/social.ts` |
 | POST `/v1/social/chzzk/profile`, GET `/v1/social/chzzk/search` | Chzzk profile lookup and search (notifier) | `routes/social.ts` |
-| PUT, GET `/v1/storage/transcripts/*` | Upload and download ticket transcripts in the private bucket. The key must match `{guildId}/{ticketId}.json.gz`; upload limit 16 MB | `routes/storage.ts` |
+| PUT, GET `/v1/storage/transcripts/*` | Upload and download ticket transcripts in the private bucket, encrypted at rest with `DATA_ENCRYPTION_KEY`. The key must match `{guildId}/{ticketId}.json.gz`; upload limit 16 MB | `routes/storage.ts` |
+| DELETE `/v1/guilds/:guildId/data` | Purge all data of a guild: storage files, social subscriptions (via notifier) and DB rows | `routes/data-retention.ts` |
 
 ## Error mapping
 

@@ -4,7 +4,7 @@ import DiscordProvider from "next-auth/providers/discord";
 import { isDashboardAdmin } from "@/lib/admin-ids";
 import { getDiscordOAuthEnv } from "@/lib/env";
 
-import { ensureFreshToken, replaceTokenSet } from "./token-store";
+import { ensureFreshToken, replaceTokenSet, revokeAndDeleteTokenSet } from "./token-store";
 
 export const { handlers, auth, signIn } = NextAuth({
   providers: [
@@ -26,6 +26,12 @@ export const { handlers, auth, signIn } = NextAuth({
   session: {
     strategy: "jwt",
     maxAge: 24 * 60 * 60,
+  },
+  events: {
+    async signOut(message) {
+      const userId = "token" in message && typeof message.token?.id === "string" ? message.token.id : null;
+      if (userId) await revokeAndDeleteTokenSet(userId).catch(() => undefined);
+    },
   },
   callbacks: {
     async jwt({ token, account }) {

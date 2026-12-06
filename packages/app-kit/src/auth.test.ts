@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createKeyAuthHook, createKeyPreHandler, timingSafeKeyEqual } from './auth.ts';
+import { assertStrongKey, createKeyAuthHook, createKeyPreHandler, timingSafeKeyEqual } from './auth.ts';
 
 describe('timingSafeKeyEqual', () => {
 	it('같은 키는 true, 다른 키는 false예요', () => {
@@ -100,5 +100,19 @@ describe('createKeyAuthHook', () => {
 
 		await hook({ url: '/api/health?x=1', headers: {} }, res);
 		expect(res.code).toHaveBeenLastCalledWith(401);
+	});
+});
+
+describe('assertStrongKey', () => {
+	const strong = 'a'.repeat(16) + 'B9x!'.repeat(4);
+
+	it('개발 환경에서는 짧은 키도 허용해요', () => {
+		expect(() => assertStrongKey('youshallnotpass', 'Test', { NODE_ENV: 'development' })).not.toThrow();
+	});
+
+	it('프로덕션에서는 예시 값과 32자 미만 키로 기동하지 않아요', () => {
+		expect(() => assertStrongKey('youshallnotpass', 'Test', { NODE_ENV: 'production' })).toThrow(/너무 약해요/);
+		expect(() => assertStrongKey('short-but-random-31-chars-xxxxx', 'Test', { NODE_ENV: 'production' })).toThrow(/너무 약해요/);
+		expect(() => assertStrongKey(strong, 'Test', { NODE_ENV: 'production' })).not.toThrow();
 	});
 });

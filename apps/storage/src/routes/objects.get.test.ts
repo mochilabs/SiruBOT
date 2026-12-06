@@ -49,9 +49,20 @@ describe('GET /:bucket/*', () => {
 		expect(res.statusCode).toBe(400);
 	});
 
-	it('비공개 transcript 버킷은 있어도 404예요', async () => {
+	it('비공개 transcript 버킷은 인증 없이 읽을 수 없어요', async () => {
 		await store.put(TICKET_TRANSCRIPT_BUCKET, 't1/log.json.gz', Buffer.from([1]), 'application/gzip');
 		const res = await fastify.inject({ method: 'GET', url: `/${TICKET_TRANSCRIPT_BUCKET}/t1/log.json.gz` });
-		expect(res.statusCode).toBe(404);
+		expect(res.statusCode).toBe(401);
+		const wrong = await fastify.inject({ method: 'GET', url: `/${TICKET_TRANSCRIPT_BUCKET}/t1/log.json.gz`, headers: { authorization: 'nope' } });
+		expect(wrong.statusCode).toBe(401);
+	});
+
+	it('비공개 transcript 버킷은 키가 있으면 캐시 금지로 내려줘요', async () => {
+		await store.put(TICKET_TRANSCRIPT_BUCKET, 't1/log.json.gz', Buffer.from([1, 2]), 'application/gzip');
+		const res = await fastify.inject({ method: 'GET', url: `/${TICKET_TRANSCRIPT_BUCKET}/t1/log.json.gz`, headers: { authorization: 'key' } });
+		expect(res.statusCode).toBe(200);
+		expect(res.headers['cache-control']).toBe('private, no-store');
+		expect(res.headers['content-disposition']).toBe('attachment');
+		expect(res.rawPayload).toEqual(Buffer.from([1, 2]));
 	});
 });

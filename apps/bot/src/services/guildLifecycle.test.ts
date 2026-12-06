@@ -67,7 +67,7 @@ describe('recordLeave · markFirstUse', () => {
 		expect(db.guildLifecycle.upsert).toHaveBeenCalledWith({
 			where: { guildId: 'g1' },
 			create: { guildId: 'g1', joinedAt: NOW, leftAt: NOW, joinCount: 1 },
-			update: { leftAt: NOW }
+			update: { leftAt: NOW, dataPurgedAt: null }
 		});
 	});
 

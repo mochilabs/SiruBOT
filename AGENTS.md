@@ -73,6 +73,6 @@ Apps never import each other. Contact points: Redis pub/sub, HTTP with a shared 
 - `Authorization` carries the **raw key, no `Bearer`**.
 - data-api, notifier and storage refuse to start without `<APP>_AUTH_KEY ?? AUTH_KEY`. bot, dashboard and data-api share the key; without it the dashboard skips every call and channel/role/player features look like 502s.
 - In production (`NODE_ENV=production`), bot, data-api and notifier also need `REDIS_AUTH_KEY` or `AUTH_KEY` to sign Redis messages, or they refuse to start.
-- `AUTH_KEY` rotation also affects notifier's stored webhook tokens: read `apps/notifier/AGENTS.md` first.
+- At-rest encryption uses dedicated keys, never the auth keys: `DATA_ENCRYPTION_KEY` (notifier webhook tokens, data-api ticket transcripts) and `TOKEN_ENCRYPTION_KEY` (dashboard OAuth tokens). Production refuses to start without them, and service auth keys must be 32+ random characters there (`assertStrongKey` in `packages/app-kit`).
 - `LAVALINK_HOSTS`: comma-separated `id_host_port[_password]`.
 - Package-specific env (data-api LLM, storage URLs, shardmanager key) lives in that package's `AGENTS.md`.

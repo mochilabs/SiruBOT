@@ -234,6 +234,27 @@ export default async function subscriptionRoutes(fastify: FastifyInstance, optio
 		}
 	});
 
+	fastify.delete<GuildParams>('/v1/guilds/:guildId/social/subscriptions', { preHandler: guard }, async (request, reply) => {
+		const { guildId } = request.params;
+		if (!GUILD_ID_PATTERN.test(guildId)) return replyInvalidParams(reply, '서버 ID 형식이 올바르지 않아요.');
+		const db = getDb();
+		if (!db) return replyDbUnavailable(reply);
+		try {
+			const rows = await db.socialSubscription.findMany({ where: { guildId } });
+			if (rows.length === 0) return reply.send({ ok: true, deleted: 0 });
+			await db.socialSubscription.deleteMany({ where: { guildId } });
+			for (const row of rows) void deleteDiscordWebhook(row.webhookId, openWebhookToken(row.webhookToken), fetchFn);
+			const twitchSources = [...new Set(rows.filter((row) => row.platform === 'twitch').map((row) => row.sourcePlatformId))];
+			for (const sourcePlatformId of twitchSources) {
+				const remaining = await db.socialSubscription.count({ where: { platform: 'twitch', sourcePlatformId, status: 'active' } });
+				if (remaining === 0) void releaseTwitchEventSub(sourcePlatformId);
+			}
+			return reply.send({ ok: true, deleted: rows.length });
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
 	fastify.get('/v1/social/chzzk/search', { preHandler: guard }, async (request, reply) => {
 		const query = (request.query ?? {}) as Record<string, string | undefined>;
 		const keyword = (query.keyword ?? '').trim();

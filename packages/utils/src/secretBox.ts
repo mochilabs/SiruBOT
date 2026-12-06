@@ -42,3 +42,38 @@ export function decryptSecret(encrypted: string, keys: readonly (SecretBoxKey | 
 export function decryptsWith(encrypted: string, key: SecretBoxKey | null): boolean {
 	return decryptSecret(encrypted, [key]) !== null;
 }
+
+const BYTES_MAGIC = Buffer.from('SBX1', 'ascii');
+const TAG_BYTES = 16;
+
+/** Binary form of the same AES-256-GCM box: MAGIC | iv | authTag | ciphertext. */
+export function encryptBytes(plain: Uint8Array, key: SecretBoxKey): Buffer {
+	const iv = randomBytes(IV_BYTES);
+	const cipher = createCipheriv('aes-256-gcm', key, iv);
+	const ciphertext = Buffer.concat([cipher.update(plain), cipher.final()]);
+	return Buffer.concat([BYTES_MAGIC, iv, cipher.getAuthTag(), ciphertext]);
+}
+
+export function isEncryptedBytes(data: Uint8Array): boolean {
+	return data.length > BYTES_MAGIC.length + IV_BYTES + TAG_BYTES && Buffer.from(data.subarray(0, BYTES_MAGIC.length)).equals(BYTES_MAGIC);
+}
+
+export function decryptBytes(data: Uint8Array, keys: readonly (SecretBoxKey | null)[]): Buffer | null {
+	if (!isEncryptedBytes(data)) return null;
+	const buf = Buffer.from(data);
+	const ivStart = BYTES_MAGIC.length;
+	const iv = buf.subarray(ivStart, ivStart + IV_BYTES);
+	const authTag = buf.subarray(ivStart + IV_BYTES, ivStart + IV_BYTES + TAG_BYTES);
+	const ciphertext = buf.subarray(ivStart + IV_BYTES + TAG_BYTES);
+	for (const key of keys) {
+		if (!key) continue;
+		try {
+			const decipher = createDecipheriv('aes-256-gcm', key, iv);
+			decipher.setAuthTag(authTag);
+			return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+		} catch {
+			continue;
+		}
+	}
+	return null;
+}

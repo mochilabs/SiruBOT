@@ -1,17 +1,26 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { TICKET_TRANSCRIPT_BUCKET } from '@sirubot/utils';
+import { decryptBytes, encryptBytes, isEncryptedBytes, type SecretBoxKey } from '@sirubot/utils/secretBox';
 
 const TRANSCRIPT_KEY_PATTERN = /^\d{17,20}\/[0-9a-f-]{36}\.json\.gz$/;
 const TRANSCRIPT_MAX_BYTES = 16 * 1024 * 1024;
 
+/** 티켓 대화록 저장 시 암호화 키. primary가 없으면 평문으로 저장해요(개발 환경 전용, 프로덕션은 env가 막아요). */
+export interface TranscriptKeys {
+	primary: SecretBoxKey | null;
+	candidates: readonly (SecretBoxKey | null)[];
+}
+
 export interface StorageProxyDeps {
 	storageUrl?: string;
 	storageAuthKey?: string;
+	keys?: TranscriptKeys;
 }
 
 export function registerStorageProxyRoutes(fastify: FastifyInstance, deps: StorageProxyDeps): void {
 	const base = deps.storageUrl?.replace(/\/+$/, '');
 	const authKey = deps.storageAuthKey ?? '';
+	const keys: TranscriptKeys = deps.keys ?? { primary: null, candidates: [] };
 
 	const unavailable = (reply: FastifyReply) => reply.code(503).send({ error: 'storage_unavailable', message: '저장소가 설정되지 않았어요.' });
 
@@ -29,7 +38,7 @@ export function registerStorageProxyRoutes(fastify: FastifyInstance, deps: Stora
 			const res = await fetch(`${base}/${TICKET_TRANSCRIPT_BUCKET}/${key}`, {
 				method: 'PUT',
 				headers: { 'content-type': 'application/gzip', authorization: authKey },
-				body: request.body,
+				body: keys.primary ? encryptBytes(request.body, keys.primary) : request.body,
 				signal: AbortSignal.timeout(15_000)
 			});
 			if (!res.ok) {
@@ -57,7 +66,10 @@ export function registerStorageProxyRoutes(fastify: FastifyInstance, deps: Stora
 			});
 			if (res.status === 404) return reply.code(404).send({ error: 'transcript_not_found', message: '대화 기록이 없어요.' });
 			if (!res.ok) return reply.code(502).send({ error: 'storage_read_failed', message: '대화 기록을 불러오지 못했어요.' });
-			const body = Buffer.from(await res.arrayBuffer());
+			const stored = Buffer.from(await res.arrayBuffer());
+			// 암호화 도입 전에 올라간 대화록은 gzip 평문이라 그대로 돌려줘요.
+			const body = isEncryptedBytes(stored) ? decryptBytes(stored, keys.candidates) : stored;
+			if (!body) return reply.code(502).send({ error: 'transcript_decrypt_failed', message: '대화 기록을 복호하지 못했어요.' });
 			return reply.header('content-type', 'application/gzip').header('cache-control', 'no-store').send(body);
 		} catch {
 			return reply.code(502).send({ error: 'storage_unreachable', message: '저장소에 연결하지 못했어요.' });

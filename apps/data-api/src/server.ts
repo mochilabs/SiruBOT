@@ -23,6 +23,8 @@ import { startBotAdminHub, stopBotAdminHub } from './services/botAdminHub.ts';
 import { startGiveawayHub, stopGiveawayHub } from './services/giveawayHub.ts';
 import { startPanelHub, stopPanelHub } from './services/panelHub.ts';
 import { configureOutboundPool } from './utils/proxyPool.ts';
+import { deriveKeyFromSecret } from '@sirubot/utils/secretBox';
+import { createGuildPurgeDeps, startDataRetentionScheduler } from './services/dataRetention.ts';
 
 const HUBS: { start: (redisUrl: string | undefined) => Promise<void>; stop: () => Promise<void> }[] = [
 	{ start: startPlayerHub, stop: stopPlayerHub },
@@ -69,6 +71,17 @@ export async function buildServer(env: Env) {
 	registerAppErrorHandler(fastify, { logger, onServerError: captureSentryException });
 	Sentry.setupFastifyErrorHandler(fastify);
 
+	const guildPurge = createGuildPurgeDeps({
+		storageUrl: env.STORAGE_URL,
+		storageAuthKey: env.storageAuthKey,
+		notifierUrl: env.NOTIFIER_URL,
+		notifierAuthKey: env.notifierAuthKey
+	});
+	const transcriptKeys = {
+		primary: deriveKeyFromSecret(env.DATA_ENCRYPTION_KEY),
+		candidates: [env.DATA_ENCRYPTION_KEY, env.DATA_ENCRYPTION_KEY_PREVIOUS].map(deriveKeyFromSecret)
+	};
+
 	// register() encapsulates hooks away from root routes; invoke directly like shardmanager.
 	await auth(fastify, env.dataApiAuthKey);
 	await registerRoutes(fastify, {
@@ -80,7 +93,9 @@ export async function buildServer(env: Env) {
 		notifierAuthKey: env.notifierAuthKey,
 		storageUrl: env.STORAGE_URL,
 		storageAuthKey: env.storageAuthKey,
-		ttsUrl: env.SIRU_TTS_URL
+		ttsUrl: env.SIRU_TTS_URL,
+		guildPurge,
+		transcriptKeys
 	});
 
 	const stopScheduler = startOhaasaScheduler(env, translationProvider);
@@ -97,8 +112,11 @@ export async function buildServer(env: Env) {
 		{ enabled: env.ISRC_ENRICH_ENABLED }
 	);
 
+	const stopRetention = startDataRetentionScheduler(db, guildPurge, { at: env.DATA_RETENTION_AT });
+
 	const close = async () => {
 		stopScheduler();
+		stopRetention();
 		stopTidy();
 		stopIsrc();
 		for (const hub of HUBS) await hub.stop();
