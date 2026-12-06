@@ -126,6 +126,8 @@ export function emoji(name: string, fallback?: string): string {
 let cachedMap: EmojiIdMap | null = null;
 let loadPromise: Promise<EmojiIdMap> | null = null;
 let retryScheduled = false;
+let retryAttempts = 0;
+const MAX_LOAD_RETRIES = 5;
 
 function candidatePaths(): string[] {
 	return [
@@ -159,11 +161,16 @@ export async function ensureAppEmojisLoaded(): Promise<void> {
 	const map = await loadPromise;
 	if (Object.keys(map).length) {
 		cachedMap = map;
+		retryAttempts = 0;
 		return;
 	}
 	loadPromise = null;
-	if (!retryScheduled) {
+	if (!retryScheduled && retryAttempts < MAX_LOAD_RETRIES) {
 		retryScheduled = true;
-		setTimeout(() => void ensureAppEmojisLoaded(), 30_000).unref?.();
+		retryAttempts += 1;
+		setTimeout(() => {
+			retryScheduled = false;
+			void ensureAppEmojisLoaded();
+		}, 30_000).unref?.();
 	}
 }

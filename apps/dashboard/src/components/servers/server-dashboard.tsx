@@ -17,8 +17,8 @@ import {
   LayoutGrid,
   MessageSquare,
   Music,
+  Play,
   Power,
-  Radio,
   ShieldAlert,
   ShieldCheck,
   SquareSlash,
@@ -40,7 +40,7 @@ import { withPending } from "@/lib/with-pending";
 import { FeatureSwitcherProvider } from "./feature-switcher";
 import { ModuleIcon } from "./module-icon";
 import { toggleModuleDisabled } from "./module-toggle";
-import { ServerFeatureSidebar } from "./server-feature-sidebar";
+import { type ServerFeatureItem, ServerFeatureSidebar } from "./server-feature-sidebar";
 import { ServerMobileNav } from "./server-mobile-nav";
 import { getTabModule, resolveServerTab, SERVER_TAB_GROUPS, SERVER_TABS, type ServerTabKey } from "./server-tabs";
 import { hasUnsavedActiveSettings, PanelLoading, registerSettingsDiscardHandler, saveActiveSettings, SettingsPanelActive } from "./settings-shared";
@@ -55,7 +55,6 @@ const CustomCommandsSettings = dynamic(() => import("./custom-commands-settings"
 const AssetsSettings = dynamic(() => import("./assets-settings").then((m) => m.AssetsSettings), { loading: TabLoadingFallback });
 const BotProfileSettings = dynamic(() => import("./bot-profile-settings").then((m) => m.BotProfileSettings), { loading: TabLoadingFallback });
 const MusicSettings = dynamic(() => import("./music-settings").then((m) => m.MusicSettings), { loading: TabLoadingFallback });
-const PlayerLiveTab = dynamic(() => import("@/components/player/player-live-tab"), { loading: TabLoadingFallback });
 const ServerStatsTab = dynamic(() => import("./server-stats-tab"), { loading: TabLoadingFallback });
 const ChannelSettings = dynamic(() => import("./channel-settings").then((m) => m.ChannelSettings), { loading: TabLoadingFallback });
 const ChatToolsSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.ChatToolsSettings), { loading: TabLoadingFallback });
@@ -76,7 +75,6 @@ const ICONS = {
   assets: <Images size={14} />,
   profile: <UserRoundCog size={14} />,
   music: <Music size={14} />,
-  "player-live": <Radio size={14} />,
   stats: <BarChart3 size={14} />,
   channels: <Hash size={14} />,
   "chat-tools": <MessageSquare size={14} />,
@@ -133,10 +131,12 @@ export function ServerDashboard({
   const [panelResets, setPanelResets] = useState<Partial<Record<ServerTabKey, number>>>({});
   const { settings, saving: savingModules, save: saveSettings } = useGuildSettings(guildId, manageable);
   const disabledModules = useMemo(() => sanitizeDisabledModules(settings?.disabledModules), [settings?.disabledModules]);
-  const navItems = TABS.map((item) => ({
-    ...item,
-    dimmed: "module" in item && isModuleDisabled(disabledModules, item.module),
-  }));
+  const navItems: ServerFeatureItem[] = TABS.flatMap((item) => {
+    const entry = { ...item, dimmed: "module" in item && isModuleDisabled(disabledModules, item.module) };
+    return item.key === "music"
+      ? [entry, { key: "open-player", label: "플레이어 열기", icon: <Play size={14} />, group: "music", href: `/player/${guildId}` }]
+      : [entry];
+  });
   const activeTabModule = getTabModule(tab);
   const activeDisabledModule =
     activeTabModule && isModuleDisabled(disabledModules, activeTabModule) ? getBotModule(activeTabModule) : null;
@@ -256,9 +256,6 @@ export function ServerDashboard({
                       <BotProfileSettings guildId={guildId} />
                     )}
                     {item.key === "music" && <MusicSettings guildId={guildId} />}
-                    {item.key === "player-live" && (
-                      <PlayerLiveTab guildId={guildId} />
-                    )}
                     {item.key === "stats" && <ServerStatsTab guildId={guildId} />}
                     {item.key === "channels" && (
                       <ChannelSettings guildId={guildId} />

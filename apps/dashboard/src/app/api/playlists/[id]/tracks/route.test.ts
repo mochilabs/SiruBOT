@@ -6,6 +6,9 @@ const { calls, tx, db } = vi.hoisted(() => {
     $executeRaw: vi.fn(async () => { calls.push("lock"); return 1; }),
     playlistTrack: {
       findFirst: vi.fn(async () => null),
+      deleteMany: vi.fn(async () => ({ count: 2 })),
+      findMany: vi.fn(async () => [{ id: "a", position: 0 }, { id: "c", position: 2 }]),
+      update: vi.fn(),
       count: vi.fn(async () => { calls.push("count"); return 0; }),
       aggregate: vi.fn(async () => ({ _max: { position: 4 } })),
       create: vi.fn(async (args: { data: unknown }) => ({ id: "pt", ...(args.data as object) })),
@@ -34,7 +37,7 @@ vi.mock("@/lib/db", () => ({ db }));
 
 import { MAX_TRACKS_PER_PLAYLIST } from "@/lib/playlist-constants";
 
-import { POST } from "./route";
+import { DELETE, POST } from "./route";
 
 const post = () =>
   POST(new Request("http://localhost", { method: "POST", body: JSON.stringify({ trackId: "t1" }) }), {
@@ -60,5 +63,17 @@ describe("플레이리스트 곡 추가 API", () => {
     const res = await post();
     expect(res.status).toBe(400);
     expect(tx.playlistTrack.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("플레이리스트 여러 곡 삭제 API", () => {
+  it("고른 곡을 지우고 남은 곡의 순서를 앞으로 당겨요", async () => {
+    const res = await DELETE(
+      new Request("http://localhost", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ playlistTrackIds: ["b", "d"] }) }),
+      { params: Promise.resolve({ id: "pl1" }) },
+    );
+    expect(res.status).toBe(200);
+    expect(tx.playlistTrack.deleteMany).toHaveBeenCalledWith({ where: { playlistId: "pl1", id: { in: ["b", "d"] } } });
+    expect(tx.playlistTrack.update.mock.calls).toEqual([[{ where: { id: "c" }, data: { position: 1 } }]]);
   });
 });

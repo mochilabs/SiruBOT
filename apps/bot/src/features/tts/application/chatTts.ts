@@ -158,6 +158,13 @@ export class ChatTtsService implements Stoppable {
 
 	/** 사용자당 분당 글자 예산을 차감한다 — 초과하면 false(메시지를 읽지 않는다) */
 	private consumeUserChars(state: GuildTtsState, userId: string, chars: number, now: number): boolean {
+		// These maps are keyed by user and outlive individual windows; prune stale entries so they stay bounded.
+		if (state.userWindows.size > 1_000) {
+			for (const [id, entry] of state.userWindows) if (now - entry.start >= 60_000) state.userWindows.delete(id);
+		}
+		if (state.lastSynthAt.size > 5_000) {
+			for (const [id, at] of state.lastSynthAt) if (now - at >= 60_000) state.lastSynthAt.delete(id);
+		}
 		let window = state.userWindows.get(userId);
 		if (!window || now - window.start >= 60_000) {
 			window = { start: now, chars: 0 };

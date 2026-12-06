@@ -65,8 +65,10 @@ export class ObjectStore {
 		try {
 			const bytes = await readFile(full);
 			return { bytes, contentType: contentTypeForKey(key) };
-		} catch {
-			return null;
+		} catch (error) {
+			// A missing object is a 404; permission or IO errors must not masquerade as one.
+			if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+			throw error;
 		}
 	}
 

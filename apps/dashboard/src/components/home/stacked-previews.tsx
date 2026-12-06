@@ -3,7 +3,7 @@
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
 
-import { Button } from "@/components/ui/button";
+import { PILL_SWITCH_GROUP, pillSwitchItem } from "@/components/home/pill-switch";
 import { cn } from "@/lib/utils";
 
 interface Card {
@@ -46,7 +46,7 @@ export function StackedPreviews({ cards, active }: { cards: readonly [Card, Card
 							className={cn("col-start-1 row-start-1 min-w-0 origin-top-right", !isFront && "cursor-pointer")}
 							initial={false}
 							style={{ zIndex: isFront ? 2 : 1 }}
-							animate={isFront ? { x: "0%", y: ["4%", "0%"], scale: [0.98, 1], opacity: [0, 1] } : BACK}
+							animate={isFront ? { x: "0%", y: "0%", scale: 1, opacity: 1 } : BACK}
 							transition={{ duration: SWAP_MS / 1000, ease: EASE }}
 							onPointerEnter={bringForward(index)}
 							onClick={() => show(index)}
@@ -59,19 +59,17 @@ export function StackedPreviews({ cards, active }: { cards: readonly [Card, Card
 					);
 				})}
 			</div>
-			<div className="mt-4 flex justify-center gap-1.5" role="group" aria-label="미리보기 선택">
+			<div className={cn(PILL_SWITCH_GROUP, "mx-auto mt-4")} role="group" aria-label="미리보기 선택">
 				{cards.map((card, index) => (
-					<Button
+					<button
 						key={card.label}
-						variant="state-toggle"
-						size="sm"
-						active={index === front}
+						type="button"
 						aria-pressed={index === front}
 						onClick={() => setFront(index)}
-						className="pointer-coarse:min-h-11"
+						className={pillSwitchItem(index === front)}
 					>
-						{card.label}
-					</Button>
+						<span className="whitespace-nowrap">{card.label}</span>
+					</button>
 				))}
 			</div>
 		</div>

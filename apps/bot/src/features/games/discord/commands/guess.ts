@@ -4,13 +4,7 @@ import { emoji } from '@sirubot/utils';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { textContainer } from '../views/textContainer.ts';
 
-interface GuessSession {
-	target: number;
-	attempts: number;
-}
-
 const MAX_ATTEMPTS = 6;
-const sessions = new Map<string, GuessSession>();
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
@@ -52,7 +46,7 @@ export class GuessCommand extends Command {
 
 		if (raw === '시작' || raw.toLowerCase() === 'start') {
 			const target = Math.floor(Math.random() * 100) + 1;
-			sessions.set(sessionKey, { target, attempts: MAX_ATTEMPTS });
+			this.container.gameRecords.startGuessSession(sessionKey, target, MAX_ATTEMPTS);
 			await interaction.reply({
 				components: [
 					textContainer([
@@ -78,7 +72,7 @@ export class GuessCommand extends Command {
 			});
 		}
 
-		const session = sessions.get(sessionKey);
+		const session = this.container.gameRecords.getGuessSession(sessionKey);
 		if (!session) {
 			throw new UserError({
 				identifier: 'guess_no_session',
@@ -89,7 +83,7 @@ export class GuessCommand extends Command {
 
 		if (guess === session.target) {
 			const used = MAX_ATTEMPTS - session.attempts + 1;
-			sessions.delete(sessionKey);
+			this.container.gameRecords.endGuessSession(sessionKey);
 
 			const prevBest = await this.container.gameRecords.getGuessBest(interaction.user.id);
 			const isNewBest = prevBest == null || used < prevBest;
@@ -118,7 +112,7 @@ export class GuessCommand extends Command {
 		const hint = guess < session.target ? `${emoji('arrow_up')} 더 높아요` : `${emoji('arrow_down')} 더 낮아요`;
 
 		if (session.attempts <= 0) {
-			sessions.delete(sessionKey);
+			this.container.gameRecords.endGuessSession(sessionKey);
 			await this.container.gameRecords.recordGameResult(interaction.user.id, 'guess', 'loss', { target: session.target });
 			await interaction.reply({
 				components: [

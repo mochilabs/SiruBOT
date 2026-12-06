@@ -10,7 +10,7 @@ import { WebhookAvatarField } from "./webhook-avatar-field";
 export function webhookProfileSummary(name: string, avatarUrl: string | null, showThumbnail: boolean): string {
 	const profilePart = name.trim() ? (avatarUrl ? "커스텀 프로필" : "커스텀 표시명") : avatarUrl ? "커스텀 프로필 사진" : "기본 프로필";
 	const thumbPart = showThumbnail ? "섬네일 표시" : "섬네일 끔";
-	return `${profilePart} · ${thumbPart}`;
+	return `${profilePart}, ${thumbPart}`;
 }
 
 interface WebhookProfileSectionProps {
@@ -55,7 +55,7 @@ export function WebhookProfileSection({
 				/>
 				<Field
 					label="웹훅 표시명"
-					description={`${name.length}/80 · 비우면 기본 이름으로 보내요. 'discord', 'clyde'는 쓸 수 없어요 (Discord 규칙).`}
+					description={`${name.length}/80, 비우면 기본 이름으로 보내요. 'discord', 'clyde'는 쓸 수 없어요 (Discord 규칙).`}
 					className="min-w-0 flex-1"
 				>
 					{({ id, describedBy }) => (

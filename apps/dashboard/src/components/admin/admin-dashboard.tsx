@@ -11,7 +11,7 @@ import { SocialSubscriptionsPanel } from "@/components/admin/social-subscription
 import { UsagePanel } from "@/components/admin/usage-panel";
 import { UsersDataPanel } from "@/components/admin/users-data-panel";
 import { ServerFeatureSidebar } from "@/components/servers/server-feature-sidebar";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const ADMIN_TABS = [
 	{ key: "overview", label: "전체 현황", icon: <Activity size={16} /> },
@@ -49,6 +49,7 @@ export function AdminDashboard() {
 
 	return (
 		<div className="space-y-6">
+			{/* Mobile gets the tab strip only; the panel is rendered once below so both layouts share one instance. */}
 			<div className="lg:hidden">
 				<Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as AdminTabKey)}>
 					<TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
@@ -59,21 +60,12 @@ export function AdminDashboard() {
 							</TabsTrigger>
 						))}
 					</TabsList>
-					{ADMIN_TABS.map((tab) => (
-						<TabsContent key={tab.key} value={tab.key} className="mt-4">
-							{activeTab === tab.key ? renderActivePanel() : null}
-						</TabsContent>
-					))}
 				</Tabs>
 			</div>
 
-			<div className="hidden lg:flex lg:items-start lg:gap-8">
-				<ServerFeatureSidebar
-					items={ADMIN_TABS}
-					active={activeTab}
-					onSelect={(key) => setActiveTab(key as AdminTabKey)}
-				/>
-				<div className="min-w-0 flex-1">{renderActivePanel()}</div>
+			<div className="lg:flex lg:items-start lg:gap-8">
+				<ServerFeatureSidebar items={ADMIN_TABS} active={activeTab} onSelect={(key) => setActiveTab(key as AdminTabKey)} />
+				<div className="mt-4 min-w-0 flex-1 lg:mt-0">{renderActivePanel()}</div>
 			</div>
 		</div>
 	);

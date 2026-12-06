@@ -48,14 +48,18 @@ export default function PrivacyPage() {
     <Container>
       <PageHeader title="개인정보처리방침" description="시루봇의 개인정보 수집, 이용, 보관 기준을 안내해요." />
       <div className="space-y-6">
+        <Card padding="none" className="gap-0 divide-y divide-border-subtle max-sm:bg-transparent max-sm:shadow-none">
         {sections.map((section) => (
-          <Card key={section.title} padding="lg">
-            <h2 className="text-lg font-bold text-foreground">{section.title}</h2>
-            <p className="mt-2 text-sm font-medium leading-relaxed text-muted-foreground">
+          <section key={section.title} className="grid gap-2 px-6 py-6 max-sm:px-0 lg:grid-cols-12 lg:gap-8">
+            <h2 className="break-keep text-base font-bold text-foreground lg:col-span-3">{section.title}</h2>
+            <div className="lg:col-span-9">
+            <p className="max-w-prose break-keep text-sm font-medium leading-relaxed text-muted-foreground">
               {section.description}
             </p>
-          </Card>
+            </div>
+          </section>
         ))}
+        </Card>
         <p className="text-xs font-medium text-muted-foreground">
           본 방침은 서비스 특성에 따라 업데이트될 수 있으며, 중요한 변경 시 공식 디스코드 서버나 GitHub 공지사항을 통해 안내해요.{" "}
           <Link href="/terms" className="font-semibold text-primary-text hover:underline">

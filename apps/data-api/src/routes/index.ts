@@ -26,6 +26,7 @@ import { registerTtsRoutes } from './tts.ts';
 import { registerBotAdminRoutes } from './bot-admin.ts';
 import { registerGiveawayRoutes } from './giveaway.ts';
 import { registerPanelRoutes } from './panel.ts';
+import { registerTicketRoutes } from './ticket.ts';
 import { registerIncidentNoticeRoutes } from './incident-notice.ts';
 import { registerDataRetentionRoutes } from './data-retention.ts';
 import type { GuildPurgeDeps } from '../services/dataRetention.ts';
@@ -89,6 +90,7 @@ export async function registerRoutes(fastify: FastifyInstance, deps: RouteDeps):
 	registerIncidentNoticeRoutes(fastify);
 	registerPanelRoutes(fastify);
 	registerGiveawayRoutes(fastify);
+	registerTicketRoutes(fastify);
 
 	await registerSocialRoutes(fastify, deps);
 }

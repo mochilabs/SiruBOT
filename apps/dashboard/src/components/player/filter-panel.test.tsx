@@ -104,10 +104,15 @@ async function renderPanel(
       <FilterPanel state={state} guildId="guild-1" unavailable={unavailable} />,
     );
   });
+  if (!document.querySelector('[role="dialog"]')) {
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click();
+    });
+  }
 }
 
 function findButton(label: string): HTMLButtonElement | undefined {
-  return [...host.querySelectorAll("button")].find(
+  return [...document.body.querySelectorAll("button")].find(
     (btn) => btn.textContent?.trim() === label,
   );
 }
@@ -151,7 +156,7 @@ describe("FilterPanel", () => {
       }),
     );
 
-    const sliders = host.querySelectorAll<HTMLElement>('[role="slider"]');
+    const sliders = document.body.querySelectorAll<HTMLElement>('[role="slider"]');
     expect(sliders).toHaveLength(EQ_BAND_FREQUENCIES_HZ.length);
     expect(sliders[0].getAttribute("aria-valuemin")).toBe(String(EQ_DB_MIN));
     expect(sliders[0].getAttribute("aria-valuemax")).toBe(String(EQ_DB_MAX));
@@ -242,10 +247,10 @@ describe("FilterPanel", () => {
       }),
     );
 
-    expect(host.textContent).not.toContain("수정됨");
+    expect(document.body.textContent).not.toContain("수정됨");
 
     vi.useFakeTimers();
-    const firstSlider = host.querySelector<HTMLElement>('[role="slider"]')!;
+    const firstSlider = document.body.querySelector<HTMLElement>('[role="slider"]')!;
     const press = (key: string) =>
       firstSlider.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
     await act(async () => {
@@ -255,7 +260,7 @@ describe("FilterPanel", () => {
       press("ArrowUp");
     });
 
-    expect(host.textContent).toContain("수정됨");
+    expect(document.body.textContent).toContain("수정됨");
     expect(fetchMock).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -280,7 +285,7 @@ describe("FilterPanel", () => {
     vi.stubGlobal("fetch", fetchMock);
     await renderPanel(makeState({ toggles: [], eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eqPreset: null }));
 
-    const plot = host.querySelector<HTMLElement>('[data-band-index="0"]')!.parentElement!;
+    const plot = document.body.querySelector<HTMLElement>('[data-band-index="0"]')!.parentElement!;
     const surface = plot.parentElement!;
     vi.spyOn(plot, "getBoundingClientRect").mockReturnValue(
       { left: 0, top: 0, width: 1000, height: 180, right: 1000, bottom: 180, x: 0, y: 0, toJSON() {} } as DOMRect,
@@ -296,7 +301,7 @@ describe("FilterPanel", () => {
       pointer("pointerdown", 50, 0);
       pointer("pointermove", 450, 0);
     });
-    const sliders = host.querySelectorAll<HTMLElement>('[role="slider"]');
+    const sliders = document.body.querySelectorAll<HTMLElement>('[role="slider"]');
     expect([...sliders].slice(0, 6).map((s) => s.getAttribute("aria-valuenow"))).toEqual(["12", "12", "12", "12", "12", "0"]);
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -314,27 +319,29 @@ describe("FilterPanel", () => {
     );
   });
 
-  it("collapses to a one-line summary and remembers the choice", async () => {
-    await renderPanel(
-      makeState({
-        toggles: ["nightcore"],
-        eq: [6, 6, 4.5, 2.5, 0, 0, 0, 0, 0, 0],
-        eqPreset: { kind: "builtin", id: "bass", name: "베이스", modified: false },
-      }),
-    );
+  it("summarizes the active filters on the trigger and opens the modal", async () => {
+    await act(async () => {
+      root.render(
+        <FilterPanel
+          state={makeState({
+            toggles: ["nightcore"],
+            eq: [6, 6, 4.5, 2.5, 0, 0, 0, 0, 0, 0],
+            eqPreset: { kind: "builtin", id: "bass", name: "베이스", modified: false },
+          })}
+          guildId="guild-1"
+        />,
+      );
+    });
 
-    const header = host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
-    expect(header.getAttribute("aria-expanded")).toBe("true");
-    expect(header.textContent).toContain("나이트코어");
-    expect(header.textContent).toContain("EQ 베이스");
+    const trigger = host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+    expect(trigger.textContent).toContain("나이트코어 · EQ 베이스");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
 
     await act(async () => {
-      header.click();
+      trigger.click();
     });
-    expect(header.getAttribute("aria-expanded")).toBe("false");
-    expect(host.querySelector<HTMLElement>(`#${CSS.escape(header.getAttribute("aria-controls")!)}`)!.hidden).toBe(true);
-    expect(window.localStorage.getItem("sirubot:player:filter-panel-open")).toBe("0");
-    window.localStorage.removeItem("sirubot:player:filter-panel-open");
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.querySelectorAll('[role="slider"]')).toHaveLength(EQ_BAND_FREQUENCIES_HZ.length);
   });
 
   it("hides overwrite and delete for builtin presets and allows saving as new", async () => {
@@ -364,7 +371,7 @@ describe("FilterPanel", () => {
       findButton("새로 저장")?.click();
     });
 
-    const input = host.querySelector<HTMLInputElement>('input[placeholder="예: 나만의 베이스"]')!;
+    const input = document.body.querySelector<HTMLInputElement>('input[placeholder="예: 나만의 베이스"]')!;
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(
         HTMLInputElement.prototype,
@@ -374,7 +381,7 @@ describe("FilterPanel", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
-    const form = host.querySelector("form")!;
+    const form = document.body.querySelector("form")!;
     await act(async () => {
       form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
@@ -452,7 +459,7 @@ describe("FilterPanel", () => {
       findButton("새로 저장")?.click();
     });
 
-    const input = host.querySelector<HTMLInputElement>('input[placeholder="예: 나만의 베이스"]')!;
+    const input = document.body.querySelector<HTMLInputElement>('input[placeholder="예: 나만의 베이스"]')!;
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(
         HTMLInputElement.prototype,
@@ -466,7 +473,7 @@ describe("FilterPanel", () => {
         .querySelector("form")
         ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
-    expect(host.textContent).toContain(`최대 ${EQ_PRESET_NAME_MAX_LENGTH}자`);
+    expect(document.body.textContent).toContain(`최대 ${EQ_PRESET_NAME_MAX_LENGTH}자`);
     expect(fetchMock).not.toHaveBeenCalled();
 
     presetsState.data = {
@@ -491,7 +498,7 @@ describe("FilterPanel", () => {
 
     expect(findButton("새로 저장")?.disabled).toBe(true);
     expect(findButton("덮어쓰기")?.disabled).toBe(false);
-    expect(host.textContent).toContain(`최대 ${EQ_PRESET_MAX_PER_USER}개`);
+    expect(document.body.textContent).toContain(`최대 ${EQ_PRESET_MAX_PER_USER}개`);
   });
 
   it("disables controls when user cannot control voice playback", async () => {
@@ -506,7 +513,7 @@ describe("FilterPanel", () => {
     };
     await renderPanel(makeState());
     expect(findButton("나이트코어")?.disabled).toBe(true);
-    expect(host.textContent).toContain("DJ 역할");
+    expect(document.body.textContent).toContain("DJ 역할");
   });
 
   it("refreshes displayed bands, toggles, and preset from SSE updates", async () => {
@@ -527,8 +534,8 @@ describe("FilterPanel", () => {
       }),
     );
     expect(findButton("8D")?.getAttribute("aria-pressed")).toBe("true");
-    expect(host.textContent).toContain("+2.5 dB");
-    expect(host.textContent).toContain("-3.0 dB");
-    expect(host.textContent).toContain("수정됨");
+    expect(document.body.textContent).toContain("+2.5 dB");
+    expect(document.body.textContent).toContain("-3.0 dB");
+    expect(document.body.textContent).toContain("수정됨");
   });
 });

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ThemeColorSync } from "./theme-color-sync";
 
-const SURFACE = { dark: "#2b2023", light: "#ffffff" } as const;
+const SURFACE = { dark: "#1a191b", light: "#ffffff" } as const;
 
 describe("ThemeColorSync", () => {
 	let container: HTMLDivElement;

@@ -51,7 +51,7 @@ export function UsersDataPanel() {
 			<Card padding="md" className="space-y-5">
 				<PanelHeader
 					icon={<UserRound size={20} />}
-					title="유저 프로필 · AI 기억 데이터 수정"
+					title="유저 프로필과 AI 기억 데이터 수정"
 					description="유저별 한줄 소개와 생일, 시루 AI 장기 기억(MEMORY.md)과 단기 대화 기억을 조회하고 편집해요."
 				/>
 
@@ -136,10 +136,18 @@ export function UsersDataPanel() {
 										)}
 									</div>
 									{u.intro && <p className="truncate text-xs text-foreground/80">“{u.intro}”</p>}
-									<p className="text-xs text-muted-foreground">
-										플레이리스트 {u.counts.playlists}개 · 미니게임 기록 {u.counts.gameRecords}건 · 재생 요청{" "}
-										{u.counts.history.toLocaleString("ko-KR")}회
-									</p>
+									<dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+										{[
+											["플레이리스트", u.counts.playlists],
+											["미니게임 기록", u.counts.gameRecords],
+											["재생 요청", u.counts.history],
+										].map(([label, value]) => (
+											<div key={label} className="flex gap-1">
+												<dt>{label}</dt>
+												<dd className="font-semibold tabular-nums text-foreground">{value.toLocaleString("ko-KR")}</dd>
+											</div>
+										))}
+									</dl>
 								</div>
 
 								<div className="flex shrink-0 items-center gap-2">

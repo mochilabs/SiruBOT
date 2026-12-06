@@ -1,37 +1,39 @@
 ---
 name: SiruBOT Dashboard
-description: 디스코드 음악과 서버 관리를 위한 웹 대시보드. 따뜻한 핑크와 깊이 있는 마룬 아이덴티티.
+description: 디스코드 음악과 서버 관리를 위한 웹 대시보드. Mauve 중립색 위에 시루 핑크 한 가지를 쓰는 아이덴티티.
 colors:
-  primary: "#ffdada"
-  primary-foreground: "#4f1c2a / #3a1a22" # light / dark
-  primary-control: "#ee6f8b / #f98aa0"   # light / dark
-  primary-control-hover: "#f27c96 / #f27890"
-  background: "#fff9f9 / #1f1618"         # light / dark
-  foreground: "#3a2c30 / #fbeeee"         # light / dark
-  card: "var(--surface-1)"                # #ffffff / #2b2023
-  secondary: "var(--surface-2)"           # #fff0f0 / #3a2c30
-  muted: "var(--surface-2)"               # #fff0f0 / #3a2c30
-  muted-foreground: "#7d686d / #b9a4a9"   # light / dark
-  accent: "#ffc3c9 / #4d3b40"             # light / dark
-  accent-foreground: "#4f1c2a / #ffdada"  # light / dark
-  border: "#f3d3d6 / #4d3b40"             # light / dark
-  border-strong: "#b4779b / #a37d89"     # light / dark (3:1 contrast)
-  ring: "#c4476a / var(--brand)"          # light / dark
-  destructive: "#d4183d / #ff7b8a"       # light / dark
-  success: "#0f7a52 / #34d399"           # light / dark
-  warning: "#9a6100 / #fbbf24"           # light / dark
-  info: "#0b6bb0 / #38bdf8"              # light / dark
+  # light / dark
+  primary: "#ee6f8b / #f98aa0"
+  primary-foreground: "#3a0f1e / #2a0b16"
+  primary-control: "#ee6f8b / #f98aa0"
+  primary-control-hover: "#e45f7d / #fb9db0"
+  background: "#faf9fb / #121113"
+  foreground: "#211f26 / #eeeef0"
+  card: "var(--surface-1)"                # #ffffff / #1a191b
+  secondary: "var(--surface-2)"           # #f2eff3 / #232225
+  muted: "var(--surface-2)"
+  muted-foreground: "#65636d / #b5b2bc"
+  accent: "#ffe9f0 / #381525"
+  accent-foreground: "#3a0f1e / #fb9db0"
+  border: "#dbd8e0 / #3c393f"
+  border-subtle: "#eae7ec / #2b292d"
+  border-strong: "#8e8c99 / #6f6d78"
+  ring: "#d4567a / #f98aa0"
+  destructive: "#d13415 / #ff977d"
+  success: "#18794e / #3dd68c"
+  warning: "#ab6400 / #ffca16"
+  info: "#0d74ce / #70b8ff"
 typography:
   display:
-    fontFamily: "Pretendard Variable, -apple-system, sans-serif"
+    fontFamily: "Black Han Sans, Pretendard Variable, sans-serif"
     fontSize: "2.25rem"
-    fontWeight: 700
+    fontWeight: 400
     lineHeight: 1.2
     letterSpacing: "-0.02em"
   headline:
-    fontFamily: "Pretendard Variable, -apple-system, sans-serif"
+    fontFamily: "Black Han Sans, Pretendard Variable, sans-serif"
     fontSize: "1.5rem"
-    fontWeight: 700
+    fontWeight: 400
     lineHeight: 1.3
     letterSpacing: "-0.01em"
   title:
@@ -90,14 +92,14 @@ components:
 
 ## Overview
 
-**Creative North Star: "The Cozy Pink Salon" (따뜻한 핑크 살롱)**
+**Creative North Star: "Mauve Crimson"**
 
-디스코드 음악 봇과 서버 관리 기능을 하나의 아늑하고 정돈된 살롱 공간처럼 경험하게 돕는 대시보드 시스템입니다. 백설기나 팥시루떡처럼 부드럽고 따뜻한 핑크 톤(`--primary`)과 진중한 마룬 텍스트(`--foreground`, `--primary-foreground`)의 대비를 기반으로 설계되었습니다. 차갑거나 기계적인 어드민 콘솔의 느낌을 배제하고, 음향 플레이어와 커뮤니티 설정이 자연스럽게 손에 닿는 감성적인 조작감을 제공합니다.
+Radix Mauve 계열의 차분한 중립색 위에 시루 핑크 한 가지만 올립니다. 핑크는 주요 액션·선택·포커스에만 쓰고, 면과 텍스트는 중립색이 맡습니다. 원본 디자인 시트는 `.design/sirubot-home-export.html`입니다.
 
 Operate 모드로서의 정확한 시각 스캔성을 우선시하며, 현란한 그라디언트나 불필요한 장식 테두리 대신 표면(Surface) 레이어링과 섬세한 경계 대비(3:1 non-text contrast)로 기능의 위계를 분명히 합니다.
 
 **Key Characteristics:**
-- **Cozy & High-Contrast**: 소프트 핑크 표면과 딥 마룬 텍스트가 이루는 편안하면서도 선명한 가독성 (WCAG AA 기준 준수).
+- **One Accent**: 중립 Mauve 표면과 텍스트, 포인트는 시루 핑크 하나 (텍스트 쌍은 WCAG AA 4.5:1 목표).
 - **Borderless Depth**: 굵은 외곽선 대신 불투명 표면 단계(`--surface-1..3`)와 고해상도 그림자(`--elev-1..5`)로 깊이를 표현.
 - **Tactile & Confident**: 인셋 컨트롤 경계(`--control-boundary`)와 빠른 피드백 트랜지션(`transition-control duration-fast`)을 통한 탄탄한 손맛.
 
@@ -105,28 +107,36 @@ Operate 모드로서의 정확한 시각 스캔성을 우선시하며, 현란한
 
 ## Colors
 
-Pink Beret 음악 봇 팔레트(베이스 `#ffdada`)를 중심으로 소프트 핑크 서피스와 포인트 핑크 액션, 딥 마룬 타이포그래피를 조화시킵니다.
+Mauve Crimson 팔레트: Mauve 중립색 + 시루 핑크. 값은 Light / Dark 순서입니다.
 
 ### Primary
-- **Soft Pink Surface** (`#ffdada`): 브랜드 배경 및 소프트 표면으로 사용. 라이트와 다크 모두 통일된 표면 틴트 역할을 합니다.
-- **Brand Action Pink** (`#ee6f8b` / Dark `#f98aa0`): 솔리드 CTA 버튼 채움, 활성 스위치 상태, 포커스 링의 소스.
-- **Deep Maroon Foreground** (`#4f1c2a` / Dark `#3a1a22`): 브랜드 핑크 표면 위 텍스트 및 강조 텍스트.
+- **Siru Pink** (`#ee6f8b` / `#f98aa0`): `--primary`, `--brand`, `--primary-control`. CTA·기본 버튼 채움, 켜진 스위치.
+- **Pink Hover** (`#e45f7d` / `#fb9db0`): 핑크 채움의 hover.
+- **On Pink** (`#3a0f1e` / `#2a0b16`): 핑크 채움 위 텍스트.
+- **Accent** (`#ffe9f0` / `#381525`, 텍스트 `#3a0f1e` / `#fb9db0`): 옅은 핑크 hover·선택 표면, `text-primary-text`.
+- **Focus Ring** (`#d4567a` / `#f98aa0`).
 
 ### Neutral
-- **Page Background** (`#fff9f9` / Dark `#1f1618`): 페이지 전체 캔버스 배경.
-- **Surface 1** (`#ffffff` / Dark `#2b2023`): 기본 카드, 모달, 패널 표면.
-- **Surface 2** (`#fff0f0` / Dark `#3a2c30`): 카드 내부 중첩 그룹, 리스트 행, 보조 인셋 컨트롤.
-- **Surface 3** (`#ffe6e8` / Dark `#3a2c30`): 플로팅 저장 바, 오버레이 및 호버 승격 표면 (`hover:bg-surface-3`).
-- **Body Foreground** (`#3a2c30` / Dark `#fbeeee`): 기본 본문 및 제목 텍스트.
-- **Muted Foreground** (`#7d686d` / Dark `#b9a4a9`): 보조 설명, 라벨, 비활성 텍스트.
-- **Border Subtle** (`#f8e1e4` / Dark `#3a2c30`): 섹션 구분선 및 정적 분할선.
-- **Border Strong** (`#b4779b` / Dark `#a37d89`): 인터랙티브 입력창, 버튼 외곽 경계 (3:1 비텍스트 대비 충족).
+- **Page Background** (`#faf9fb` / `#121113`): 페이지 캔버스.
+- **Surface 1** (`#ffffff` / `#1a191b`): 카드, 모달, 패널.
+- **Surface 2** (`#f2eff3` / `#232225`): 보조 컨트롤, muted.
+- **Surface 3** (`#eae7ec` / `#2b292d`): 플로팅 저장 바, 호버 승격 (`hover:bg-surface-3`).
+- **Body Foreground** (`#211f26` / `#eeeef0`): 본문과 제목.
+- **Muted Foreground** (`#65636d` / `#b5b2bc`): 보조 설명, 라벨.
+- **Border** (`#dbd8e0` / `#3c393f`): 기본 경계와 `--input`.
+- **Border Subtle** (`#eae7ec` / `#2b292d`): 섹션 구분선.
+- **Border Strong** (`#8e8c99` / `#6f6d78`): 컨트롤 경계. surface-1과 background 위에서 3:1을 넘고, surface-3 위(라이트는 surface-2도)에서는 못 미칩니다.
 
 ### Status
-- **Success** (`#0f7a52` / Dark `#34d399`): 성공 상태, 온라인 표시.
-- **Warning** (`#9a6100` / Dark `#fbbf24`): 경고 알림 및 미저장 변경 알림.
-- **Destructive** (`#d4183d` / Dark `#ff7b8a`): 오류, 삭제 액션, 무효 입력 상태.
-- **Info** (`#0b6bb0` / Dark `#38bdf8`): 안내 정보, 봇 링크.
+- **Success** (`#18794e` / `#3dd68c`): 성공, 온라인.
+- **Warning** (`#ab6400` / `#ffca16`): 경고, 미저장 변경.
+- **Destructive** (`#d13415` / `#ff977d`): 오류, 삭제, 무효 입력.
+- **Info** (`#0d74ce` / `#70b8ff`): 안내, 봇 링크.
+
+라이트 상태색을 surface-2·3이나 틴트 위 본문 텍스트로 쓰면 4.5:1에 못 미칠 수 있습니다.
+
+### Rank
+금·은·동: `#946010` / `#e8b54a`, `#6b6b6b` / `#b4b2b3`, `#8f5a26` / `#d2925a`.
 
 ### Named Rules
 **The Surface-Driven Contrast Rule.** 컴포넌트 내부에서 임의의 `dark:` 유틸리티를 남발하지 않고, CSS 테마 변수(`globals.css`)의 표면 토큰을 단일 소스로 사용하여 라이트/다크 양쪽에서 최소 4.5:1(본문) / 3:1(비텍스트) 대비를 상시 보장한다.
@@ -135,7 +145,8 @@ Pink Beret 음악 봇 팔레트(베이스 `#ffdada`)를 중심으로 소프트 �
 
 ## Typography
 
-**Body/Display Font:** Pretendard Variable (`--font-pretendard`)
+**Title Font:** Black Han Sans (`font-title`, 400 단일 굵기, OFL 1.1) — 랜딩(`components/home`)의 `text-2xl` 이상 h1·h2에만. 그 밖의 제목은 Pretendard
+**Body Font:** Pretendard Variable (`--font-pretendard`)
 **Sub/JP Font:** Pretendard JP Variable (`--font-pretendard-jp`)
 **Fallback & Emoji:** Twemoji Mozilla (`/fonts/TwemojiMozilla.ttf`) → Apple Color Emoji / Segoe UI Emoji → 시스템 폰트
 
@@ -184,6 +195,7 @@ Pink Beret 음악 봇 팔레트(베이스 `#ffdada`)를 중심으로 소프트 �
   - `--r-row` (`0.875rem` / 14px): 카드 안의 그룹 행, 리스트 행.
   - `--r-card` (`1.25rem` / 20px): 카드 패널, 리스트 컨테이너, 섹션 래퍼.
   - `--r-dialog` (`1.25rem` / 20px): 모달 창(`Dialog`), 시트(`Sheet`).
+  - `--radius-guild` (`30%`): 디스코드 서버 아이콘(`GuildIcon`, 서버 전환기). 크기에 비례하는 둥근 사각형이라 원형 아바타와 구분돼요.
   - `rounded-full`: 아바타, 상태 표시 점(`StatusDot`), 단독 칩에만 한정.
 
 ---
@@ -192,7 +204,7 @@ Pink Beret 음악 봇 팔레트(베이스 `#ffdada`)를 중심으로 소프트 �
 
 ### Buttons
 - **Shape**: `rounded-control` (12px), `h-10 px-4.5 text-sm font-medium` (모바일은 `h-11`).
-- **Default/Primary**: `bg-primary text-primary-foreground hover:bg-primary/70` — 부드러운 핑크 채움.
+- **Default/Primary**: `bg-primary text-primary-foreground hover:bg-primary-control-hover` — 핑크 채움.
 - **CTA**: `bg-primary-control text-primary-control-text font-semibold shadow-sm hover:bg-primary-control-hover` — 주요 저장/진행 액션.
 - **Secondary**: `bg-secondary text-secondary-foreground shadow-control-boundary hover:bg-surface-3` — 카드 위 보조 버튼.
 - **Destructive**: `bg-destructive/10 text-destructive hover:bg-destructive/15` — 위험 작업.
@@ -228,6 +240,6 @@ Pink Beret 음악 봇 팔레트(베이스 `#ffdada`)를 중심으로 소프트 �
 
 ### Don't:
 - **Don't** 카드 좌측에 `border-l-4` 같은 두꺼운 단측 강조선을 두지 마세요 (AI 슬롭 패턴 금지).
-- **Don't** 컴포넌트 코드 내부에서 임의의 HEX 색상(`#ffdada`)이나 Tailwind 기본 팔레트(`text-pink-400`)를 인라인으로 하드코딩하지 마세요.
+- **Don't** 컴포넌트 코드 내부에서 임의의 HEX 색상(`#f98aa0`)이나 Tailwind 기본 팔레트(`text-pink-400`)를 인라인으로 하드코딩하지 마세요.
 - **Don't** 중립 배경 위에서 `text-primary`를 텍스트 색상으로 직접 쓰지 마세요 (대비 부족, 대신 `text-primary-text` 사용).
 - **Don't** 새 코드에 임의의 `rounded-lg/xl`을 사용하지 말고 `--r-*` 토큰을 사용하세요.

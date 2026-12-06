@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@sirubot/prisma";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { fetchGuildMembers } from "@/lib/data-api/guild-members";
 import { db } from "@/lib/db";
-import { kstDateString } from "@/lib/kst-date";
 import { READ_RATE } from "@/lib/rate-limit";
 
 const daysSchema = z.coerce.number().int().min(1).max(90).safe();
@@ -117,12 +117,14 @@ export const GET = createGuildApiHandler({
             orderBy: { _count: { userId: "desc" } },
             take: 10,
           }),
-          db.guildTrackHistory.findMany({
-            where,
-            select: { createdAt: true },
-            take: days === "safe" ? 45_000 : days * 500,
-            orderBy: { createdAt: "desc" },
-          }),
+          db.$queryRaw<{ date: string; count: bigint }[]>`
+            SELECT to_char(((h."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul')::date, 'YYYY-MM-DD') AS date,
+                   count(*) AS count
+            FROM "GuildTrackHistory" h
+            WHERE h."guildId" = ${guildId}
+              ${since ? Prisma.sql`AND h."createdAt" >= ${since}` : Prisma.empty}
+            GROUP BY 1
+            ORDER BY 1`,
           db.guildTrackHistory.aggregate({
             where,
             _min: { createdAt: true },
@@ -168,13 +170,8 @@ export const GET = createGuildApiHandler({
       );
       const topRequesters = await enrichRequesters(guildId, baseRequesters);
 
-      const dailyMap = new Map<string, number>();
-      for (const row of historyRows) {
-        const dateKey = kstDateString(row.createdAt);
-        dailyMap.set(dateKey, (dailyMap.get(dateKey) ?? 0) + 1);
-      }
-      const dailyCounts = [...dailyMap.entries()]
-        .map(([date, count]) => ({ date, count }))
+      const dailyCounts = historyRows
+        .map((row) => ({ date: row.date, count: Number(row.count) }))
         .sort((a, b) => a.date.localeCompare(b.date));
 
       return NextResponse.json({

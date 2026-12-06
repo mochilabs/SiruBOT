@@ -120,7 +120,7 @@ export function StepsEditor({
 	return (
 		<div className="space-y-2">
 			{steps.map((step, index) => (
-				<div key={stepKeys[index] ?? index} className="flex items-start gap-2 rounded-menu bg-surface-2 p-3">
+				<div key={stepKeys[index] ?? index} className="flex items-start gap-2 border-t border-border-subtle pt-3 first:border-t-0 first:pt-0">
 					<div className="flex flex-col gap-1">
 						<Button
 							variant="icon"
@@ -309,7 +309,7 @@ function StepFields({ guildId, step, roles, channels, saving, onChange }: StepFi
 			);
 		case "if":
 			return (
-				<div className="space-y-2 rounded-menu bg-muted/20 p-3">
+				<div className="space-y-2 border-t border-border-subtle pt-3">
 					<p className="text-xs font-medium text-muted-foreground">
 						조건이 맞으면 위쪽 블록을, 아니면 아래쪽 블록을 실행해요 (중첩 불가)
 					</p>

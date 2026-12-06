@@ -48,21 +48,29 @@ export class PlaylistService {
 			throw new Error('이름으로 "즐겨찾기"는 사용할 수 없어요. 이건 기본 제공되는 플레이리스트예요.');
 		}
 
-		const existing = await this.deps.db.playlist.count({
-			where: { userId, name }
-		});
-
-		if (existing > 0) {
-			throw new Error('이미 같은 이름의 플레이리스트가 존재해요.');
-		}
-
-		return await this.deps.db.playlist.create({
-			data: {
-				userId,
-				name,
-				description
+		// Same advisory-lock key as the dashboard's POST /api/playlists, so both processes serialize.
+		try {
+			return await this.deps.db.$transaction(async (tx) => {
+				await advisoryXactLock(tx, `playlist-create:${userId}:${name}`);
+				const existing = await tx.playlist.count({ where: { userId, name } });
+				if (existing > 0) {
+					throw new Error('이미 같은 이름의 플레이리스트가 존재해요.');
+				}
+				return tx.playlist.create({
+					data: {
+						userId,
+						name,
+						description
+					}
+				});
+			});
+		} catch (error) {
+			// The unique index is the final guard if two processes race past the advisory lock.
+			if (typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002') {
+				throw new Error('이미 같은 이름의 플레이리스트가 존재해요.');
 			}
-		});
+			throw error;
+		}
 	}
 
 	public async deletePlaylist(userId: string, name: string) {
@@ -147,9 +155,14 @@ export class PlaylistService {
 			throw new Error('해당 위치에 곡이 없어요.');
 		}
 
-		await this.deps.db.playlistTrack.delete({
-			where: { id: track.id }
-		});
+		// Keep positions dense: the dashboard reorder endpoint addresses rows by position index.
+		await this.deps.db.$transaction([
+			this.deps.db.playlistTrack.delete({ where: { id: track.id } }),
+			this.deps.db.playlistTrack.updateMany({
+				where: { playlistId: playlist.id, position: { gt: track.position } },
+				data: { position: { decrement: 1 } }
+			})
+		]);
 	}
 
 	public async getUserPlaylists(userId: string) {

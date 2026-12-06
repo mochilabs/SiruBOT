@@ -69,7 +69,7 @@ export function PlaylistPlayPicker({ guildId, canPlay }: PlaylistPlayPickerProps
 			return;
 		}
 		const count = result.play?.count;
-		toast.success(result.play?.status === "queued" ? "대기열에 추가했어요." : "재생을 시작했어요.", count ? `${playlist.name} · ${count}곡` : playlist.name);
+		toast.success(result.play?.status === "queued" ? "대기열에 추가했어요." : "재생을 시작했어요.", count ? `${playlist.name}, ${count}곡` : playlist.name);
 		close();
 	};
 

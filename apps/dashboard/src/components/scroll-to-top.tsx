@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, m } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 
 import { motionFast } from "@/components/motion/durations";
 import { ScrollTopArrow } from "@/components/motion/form-icons";
 import { useHasUnsavedActiveSettings } from "@/components/servers/settings-shared";
+import { smoothScrollTo } from "@/lib/smooth-scroll";
 
 export function ScrollToTop() {
 	const [isVisible, setIsVisible] = useState(false);
 	const [burst, setBurst] = useState(0);
 	const saveBarActive = useHasUnsavedActiveSettings();
+	const reducedMotion = Boolean(useReducedMotion());
 
 	useEffect(() => {
 		const toggleVisibility = () => {
@@ -23,7 +25,7 @@ export function ScrollToTop() {
 
 	const scrollToTop = () => {
 		setBurst((n) => n + 1);
-		window.scrollTo({ top: 0, behavior: "smooth" });
+		smoothScrollTo(0, { reducedMotion });
 	};
 
 	return (

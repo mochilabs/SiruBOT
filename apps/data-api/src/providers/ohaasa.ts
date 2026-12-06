@@ -25,23 +25,27 @@ const TVASAHI_ZODIAC_MAP: Record<string, string> = {
 	uo: '12'
 };
 
+/** Japan is UTC+9 with no DST, so shift the instant and read UTC parts instead of parsing a locale string. */
+function japanTime(now: Date = new Date()): Date {
+	return new Date(now.getTime() + 9 * 60 * 60 * 1000);
+}
+
 function getHoroscopeDate(): Date {
-	const now = new Date();
-	const japanTime = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Tokyo' }));
-	if (japanTime.getHours() < 7) japanTime.setDate(japanTime.getDate() - 1);
-	return japanTime;
+	const japan = japanTime();
+	if (japan.getUTCHours() < 7) japan.setUTCDate(japan.getUTCDate() - 1);
+	return japan;
 }
 
 function isWeekendInJapan(): boolean {
-	const day = getHoroscopeDate().getDay();
+	const day = getHoroscopeDate().getUTCDay();
 	return day === 0 || day === 6;
 }
 
 export function getTodayDateString(): string {
-	const japanTime = getHoroscopeDate();
-	const year = japanTime.getFullYear();
-	const month = String(japanTime.getMonth() + 1).padStart(2, '0');
-	const day = String(japanTime.getDate()).padStart(2, '0');
+	const japan = getHoroscopeDate();
+	const year = japan.getUTCFullYear();
+	const month = String(japan.getUTCMonth() + 1).padStart(2, '0');
+	const day = String(japan.getUTCDate()).padStart(2, '0');
 	return `${year}/${month}/${day}`;
 }
 

@@ -65,4 +65,4 @@ Notes:
 
 - Tests use the root `vitest.config.ts`, which aliases `@sirubot/utils`, `@sirubot/app-kit`, `@sirubot/isrc` and `@sirubot/cards` to source, so no dist build is needed. The dashboard has its own `apps/dashboard/vitest.config.ts`.
 - The pre-push hook (`.husky/pre-push`) runs `lint:fix` and `typecheck`.
-- The dashboard's `dev` script uses `--webpack` and its `build` script uses `--turbopack` (`apps/dashboard/package.json`).
+- The dashboard's `dev` and `build` scripts both use Turbopack (`apps/dashboard/package.json`). `scripts/next-run.mjs` falls back to webpack only on Android.

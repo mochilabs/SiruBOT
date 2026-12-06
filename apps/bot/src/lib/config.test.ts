@@ -289,11 +289,11 @@ describe('loadConfig — 문자열·truthiness 규칙', () => {
 		expect(configWith({ LAVALINK_DEFAULT_PASSWORD: '' }).lavalink.defaultPassword).toBe('');
 	});
 
-	it('필수 문자열은 trim하지 않은 원본이고, 소유자 목록은 단일 공백 split이라 연속 공백이 빈 항목을 만들어요 (기존 envParseArray와 동일)', () => {
+	it('필수 문자열은 trim하지 않은 원본이고, 소유자 목록은 공백을 모두 나눠 빈 항목을 만들지 않아요', () => {
 		const config = configWith({ DISCORD_TOKEN: ' tok ', OWNERS: '1  2', DEV_GUILD_IDS: ' 3 ' });
 		expect(config.discord.token).toBe(' tok ');
-		expect(config.discord.owners).toEqual(['1', '', '2']);
-		expect(config.discord.devGuildIds).toEqual(['', '3', '']);
+		expect(config.discord.owners).toEqual(['1', '2']);
+		expect(config.discord.devGuildIds).toEqual(['3']);
 	});
 });
 

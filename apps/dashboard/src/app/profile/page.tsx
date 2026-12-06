@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import Container from "@/components/container";
 import { auth } from "@/lib/auth";
-import { fetchProfileHoroscope, getProfileStats } from "@/lib/profile-stats";
+import { fetchProfileHoroscope, getProfileActivity, getProfileBirthday } from "@/lib/profile-stats";
 
 import { ProfileView } from "./profile-view";
 
@@ -15,22 +15,25 @@ export default async function ProfilePage() {
     redirect("/api/auth/signin?callbackUrl=/profile");
   }
 
-  const stats = await getProfileStats(session.user.id);
-  const fortune = stats.birthday.zodiac ? await fetchProfileHoroscope(stats.birthday.zodiac) : null;
+  const userId = session.user.id;
+  const birthdayPromise = getProfileBirthday(userId);
+  // The fortune only needs the zodiac, so it runs alongside the activity queries.
+  const fortunePromise = birthdayPromise.then((birthday) => (birthday.zodiac ? fetchProfileHoroscope(birthday.zodiac) : null));
+  const [birthday, activity, fortune] = await Promise.all([birthdayPromise, getProfileActivity(userId), fortunePromise]);
 
   return (
     <Container>
       <ProfileView
         user={{
-          id: session.user.id,
-          name: session.user.name ?? session.user.id,
+          id: userId,
+          name: session.user.name ?? userId,
           image: session.user.image ?? null,
         }}
-        birthday={stats.birthday}
+        birthday={birthday}
         fortune={fortune}
-        music={stats.music}
-        games={stats.games}
-        attendance={stats.attendance}
+        music={activity.music}
+        games={activity.games}
+        attendance={activity.attendance}
       />
     </Container>
   );

@@ -8,7 +8,7 @@ import type { StatsServerStatsResponse } from "@/app/api/servers/[id]/stats/rout
 import { StatCard } from "@/components/data/stat-card";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { PanelHeader } from "@/components/servers/settings-shared";
-import { TrackListenLink } from "@/components/track-listen-link";
+import { TrackTitleLink } from "@/components/track-title-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -60,14 +60,14 @@ function TopTrackList({ tracks }: { tracks: StatsServerStatsResponse["topTracks"
       {tracks.map((track, index) => (
         <li
           key={track.trackId}
-          className="flex items-center gap-3 rounded-row px-3 py-2 hover:bg-surface-2"
+          className="group/track relative flex items-center gap-3 rounded-row px-3 py-2 transition-colors duration-fast hover:bg-surface-2"
           style={{
             opacity: inView ? 1 : 0,
             transform: inView ? "none" : "translateY(16px)",
             transition: `opacity var(--motion-base) var(--ease-out-expo) ${index * STAGGER_STEP_MS}ms, transform var(--motion-base) var(--ease-out-expo) ${index * STAGGER_STEP_MS}ms`,
           }}
         >
-          <span className="w-5 shrink-0 text-center text-sm font-extrabold tabular-nums text-muted-foreground">
+          <span className="w-5 shrink-0 text-center text-sm font-bold tabular-nums text-muted-foreground">
             {index + 1}
           </span>
           {track.thumbnail ? (
@@ -83,24 +83,12 @@ function TopTrackList({ tracks }: { tracks: StatsServerStatsResponse["topTracks"
             </div>
           )}
           <div className="min-w-0 flex-1">
-            {/^https?:\/\//i.test(track.url ?? "") ? (
-              <a
-                href={track.url!}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block truncate text-sm font-semibold text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
-              >
-                {track.title}
-              </a>
-            ) : (
-              <p className="truncate text-sm font-semibold text-foreground">{track.title}</p>
-            )}
+            <TrackTitleLink url={track.url} title={track.title} className="text-sm font-semibold text-foreground" />
             <p className="truncate text-xs text-muted-foreground">{track.artist}</p>
           </div>
           <Badge variant="primary" size="sm">
             {track.count}회
           </Badge>
-          <TrackListenLink url={track.url} title={track.title} compact />
         </li>
       ))}
     </ol>
@@ -121,14 +109,14 @@ function RequesterList({ requesters }: { requesters: StatsServerStatsResponse["t
       {requesters.map((requester, index) => (
         <li
           key={requester.userId}
-          className="flex items-center gap-3 rounded-row px-3 py-2 hover:bg-surface-2"
+          className="group/track relative flex items-center gap-3 rounded-row px-3 py-2 transition-colors duration-fast hover:bg-surface-2"
           style={{
             opacity: inView ? 1 : 0,
             transform: inView ? "none" : "translateY(16px)",
             transition: `opacity var(--motion-base) var(--ease-out-expo) ${index * STAGGER_STEP_MS}ms, transform var(--motion-base) var(--ease-out-expo) ${index * STAGGER_STEP_MS}ms`,
           }}
         >
-          <span className="w-5 shrink-0 text-center text-sm font-extrabold tabular-nums text-muted-foreground">
+          <span className="w-5 shrink-0 text-center text-sm font-bold tabular-nums text-muted-foreground">
             {index + 1}
           </span>
           {requester.avatarUrl ? (
@@ -170,7 +158,7 @@ function DailyBars({ dailyCounts }: { dailyCounts: StatsServerStatsResponse["dai
         {dailyCounts.map((entry, index) => (
           <div
             key={entry.date}
-            title={`${formatDate(entry.date)} · ${entry.count}회`}
+            title={`${formatDate(entry.date)}, ${entry.count}회`}
             role="img"
             aria-label={`${formatDate(entry.date)} ${entry.count}회`}
             className="flex-1 origin-bottom rounded-t-control bg-primary-control/60"

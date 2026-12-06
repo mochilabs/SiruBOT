@@ -3,11 +3,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
 	findReactionPanel: vi.fn(),
 	applyRole: vi.fn(),
+	selfRemoved: new Set<string>(),
 	logger: { warn: vi.fn() }
 }));
 
 vi.mock('@sapphire/framework', () => ({
-	container: { rolePanelService: { findReactionPanel: mocks.findReactionPanel, applyRole: mocks.applyRole }, logger: mocks.logger },
+	container: {
+		rolePanelService: {
+			findReactionPanel: mocks.findReactionPanel,
+			applyRole: mocks.applyRole,
+			enqueueReaction: (_key: string, task: () => Promise<void>) => task(),
+			markSelfRemoved: (key: string) => void mocks.selfRemoved.add(key),
+			hasSelfRemoved: (key: string) => mocks.selfRemoved.delete(key),
+			clearSelfRemoved: (key: string) => void mocks.selfRemoved.delete(key)
+		},
+		logger: mocks.logger
+	},
 	Events: { MessageReactionAdd: 'messageReactionAdd', MessageReactionRemove: 'messageReactionRemove' },
 	Listener: class {}
 }));
@@ -44,6 +55,7 @@ const panel = { id: 'panel-1', buttons: [{ emoji: '🎮', roleId: ROLE }] };
 describe('rolePanelReaction 리스너', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.selfRemoved.clear();
 		mocks.findReactionPanel.mockResolvedValue(panel);
 		mocks.applyRole.mockResolvedValue({ ok: true, added: true, changed: true });
 	});

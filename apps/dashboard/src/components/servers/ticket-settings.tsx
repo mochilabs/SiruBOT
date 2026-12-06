@@ -213,6 +213,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
           description="유저 한 명이 동시에 열어둘 수 있는 최대 티켓 개수예요 (도배 방지)."
         >
           <Slider hideLabel
+            label="유저당 동시 오픈 티켓 수"
             value={form.maxOpenPerUser}
             onChange={(val) => patch({ maxOpenPerUser: val })}
             min={1}

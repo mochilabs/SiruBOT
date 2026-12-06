@@ -17,8 +17,8 @@ vi.mock("./birthday-announce-card", () => ({ BirthdayAnnounceCard: () => null })
 const props: ProfileViewProps = {
   user: { id: "fixture", name: "검증용 프로필", image: null },
   birthday: { month: 10, day: 14, zodiac: { ko: "천칭자리", code: "07" } },
-  fortune: { date: "20261014", rank: 1, content: "검증용 운세", ko: "천칭자리", translated: true },
-  music: { playlistCount: 0, requestedCount: 0, listenMs: 0, listenSampled: false, topTracks: [], recentTracks: [] },
+  fortune: { date: "20261014", rank: 1, content: "검증용 운세", translated: true },
+  music: { playlistCount: 0, requestedCount: 0, listenMs: 0, listenSampled: false, topTracks: [] },
   games: { rps: null, guessBest: null },
   attendance: { streak: 0, checkedInToday: false, lastDay: null },
 };
@@ -32,13 +32,13 @@ describe("profile copy", () => {
 
   it("shows the attendance command without literal Markdown backticks", () => {
     const html = renderToStaticMarkup(<ProfileView {...props} />);
-    expect(html).toContain("오늘 미출석 · /출석");
+    expect(html).toContain("오늘 미출석, /출석");
     expect(html).not.toContain("`/출석`");
   });
 
   it("shows the saved birthday with an edit button instead of a bot command hint", () => {
     const html = renderToStaticMarkup(<ProfileView {...props} />);
-    expect(html).toContain("10월 14일 · 천칭자리");
+    expect(html).toContain("10월 14일, 천칭자리");
     expect(html).toContain("수정");
     expect(html).not.toContain("/프로필 생일 등록");
   });
@@ -52,5 +52,10 @@ describe("profile copy", () => {
   it("also formats the documented hyphenated date without leading zeroes", () => {
     const html = renderToStaticMarkup(<ProfileView {...props} fortune={{ ...props.fortune!, date: "2026-01-04" }} />);
     expect(html).toContain("2026년 1월 4일 기준");
+  });
+
+  it("formats the slash date data-api sends", () => {
+    const html = renderToStaticMarkup(<ProfileView {...props} fortune={{ ...props.fortune!, date: "2026/12/06" }} />);
+    expect(html).toContain("2026년 12월 6일 기준");
   });
 });

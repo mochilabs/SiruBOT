@@ -63,3 +63,6 @@ Localdocs/
 # 서드파티 스킬 (로컬 전용)
 .claude/skills/ai-slop-cleaner/
 .claude/skills/antislop-ui/
+
+# unslop 스킬 산출물 (스토리 페이지, 영상)
+unslop-story/

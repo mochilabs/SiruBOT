@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -57,13 +57,17 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 	const [transcriptLoading, setTranscriptLoading] = useState(false);
 	const [closeTarget, setCloseTarget] = useState<TicketRow | null>(null);
 	const [closing, setClosing] = useState(false);
+	// A slow response for the previous status must not overwrite the newer list.
+	const requestSeq = useRef(0);
 
 	const load = useCallback(async () => {
+		const seq = ++requestSeq.current;
 		await withPending(setLoading, async () => {
 			setError(null);
 			try {
 				const res = await fetch(`/api/servers/${guildId}/ticket/tickets?status=${status}`, { cache: "no-store" });
 				const body = (await res.json().catch(() => null)) as { tickets?: TicketRow[]; error?: string } | null;
+				if (seq !== requestSeq.current) return;
 				if (!res.ok || !body?.tickets) {
 					setError(body?.error ?? "티켓 목록을 불러오지 못했어요.");
 					setTickets([]);
@@ -71,6 +75,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 				}
 				setTickets(body.tickets);
 			} catch {
+				if (seq !== requestSeq.current) return;
 				setError("티켓 목록을 불러오지 못했어요.");
 				setTickets([]);
 			}
@@ -168,8 +173,8 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 									<Badge variant={ticket.status === "open" ? "primary" : "secondary"}>{ticket.status === "open" ? "진행 중" : "마감"}</Badge>
 								</span>
 								<span className="truncate text-xs text-muted-foreground">
-									신청 <span className="font-mono">{ticket.ownerId}</span> · {formatDate(ticket.createdAt)}
-									{ticket.closeReason ? ` · 사유: ${ticket.closeReason}` : ""}
+									신청 <span className="font-mono">{ticket.ownerId}</span>, {formatDate(ticket.createdAt)}
+									{ticket.closeReason ? `, 사유: ${ticket.closeReason}` : ""}
 								</span>
 							</div>
 							<div className="flex gap-2">
@@ -187,7 +192,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 									type="button"
 									onClick={() => void openTranscript(ticket)}
 									disabled={!ticket.transcriptKey || transcriptLoading}
-									className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent/30 disabled:opacity-40"
+									className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent disabled:opacity-40"
 								>
 									대화 기록
 								</button>
@@ -206,10 +211,10 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 							#{String(transcript.ticketNumber).padStart(4, "0")} 대화 기록 ({transcript.messageCount}개{transcript.truncated ? ", 일부" : ""})
 						</h4>
 						<div className="flex gap-2">
-							<button type="button" onClick={() => downloadTranscript()} className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent/30">
+							<button type="button" onClick={() => downloadTranscript()} className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent">
 								JSON 내려받기
 							</button>
-							<button type="button" onClick={() => setTranscript(null)} className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent/30">
+							<button type="button" onClick={() => setTranscript(null)} className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent">
 								닫기
 							</button>
 						</div>
@@ -219,7 +224,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 							<li key={message.id} className="rounded-md bg-muted/40 px-2 py-1">
 								<div className="text-xs text-muted-foreground">
 									{message.authorTag}
-									{message.bot ? " (봇)" : ""} · {formatDate(message.createdAt)}
+									{message.bot ? " (봇)" : ""}, {formatDate(message.createdAt)}
 									{message.editedAt ? " (편집됨)" : ""}
 								</div>
 								<p className="whitespace-pre-wrap break-words">{message.content || "(내용 없음)"}</p>

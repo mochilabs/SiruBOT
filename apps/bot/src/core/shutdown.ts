@@ -23,6 +23,8 @@ export const runShutdown = async (deps: ShutdownDeps, signal: string): Promise<v
 	const healthServer = deps.getHealthServer();
 	if (healthServer) {
 		healthServer.close();
+		// Keep-alive sockets would otherwise hold the process open.
+		(healthServer as { closeAllConnections?: () => void }).closeAllConnections?.();
 	}
 
 	if (container.audio && container.redisStore) {
@@ -45,9 +47,17 @@ export const runShutdown = async (deps: ShutdownDeps, signal: string): Promise<v
 	}
 
 	// 타이머가 종료 중 mixer REST/play를 발화하지 않도록 먼저 해제해요.
-	container.lavalinkHandler?.cleanup();
+	try {
+		container.lavalinkHandler?.cleanup();
+	} catch (error) {
+		logger.error(`Lavalink cleanup failed during shutdown: ${error}`);
+	}
 	if (container.audio) {
-		container.audio.removeAllListeners();
+		try {
+			container.audio.removeAllListeners();
+		} catch (error) {
+			logger.error(`Audio listener cleanup failed during shutdown: ${error}`);
+		}
 	}
 	await stopRedisSubscribers(container.redisSubscribers);
 	await stopAll(container.stoppables, logger);
@@ -62,10 +72,16 @@ export const runShutdown = async (deps: ShutdownDeps, signal: string): Promise<v
 
 	await client.destroy().catch(() => null);
 
-	if (container.shardClient) {
-		container.shardClient.destroy();
+	try {
+		container.shardClient?.destroy();
+	} catch (error) {
+		logger.error(`Shard client destroy failed during shutdown: ${error}`);
 	}
-	await deps.closeSentry(2000);
+	try {
+		await deps.closeSentry(2000);
+	} catch (error) {
+		logger.error(`Sentry flush failed during shutdown: ${error}`);
+	}
 	deps.exit(0);
 };
 

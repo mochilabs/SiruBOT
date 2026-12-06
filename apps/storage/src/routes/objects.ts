@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, preHandlerAsyncHookHandler } from 'fastify';
-import { ASSET_ALLOWED_MIME_TYPES, ASSET_MAX_BYTES, sniffImageMime, TICKET_TRANSCRIPT_BUCKET } from '@sirubot/utils';
+import { ASSET_ALLOWED_MIME_TYPES, ASSET_BUCKET, ASSET_MAX_BYTES, sniffImageMime, TICKET_TRANSCRIPT_BUCKET } from '@sirubot/utils';
 import { ObjectPathError, ObjectStore, INVALID_OBJECT_PATH_MESSAGE, contentTypeForKey } from '../services/objectStore.ts';
 
 interface ObjectRouteOptions {
@@ -21,6 +21,7 @@ type StoreCallResult<T> = { ok: true; value: T } | { ok: false; reply: FastifyRe
 
 const MAX_LIST_KEYS = 1000;
 const NOT_FOUND_MESSAGE = '이미지를 찾을 수 없어요.';
+const PUBLIC_BUCKETS: ReadonlySet<string> = new Set([ASSET_BUCKET]);
 const TRANSCRIPT_EXTENSION = '.json.gz';
 const TRANSCRIPT_MIME = 'application/gzip';
 const TRANSCRIPT_MAX_BYTES = 16 * 1024 * 1024;
@@ -93,7 +94,8 @@ export async function registerObjectRoutes(fastify: FastifyInstance, options: Ob
 
 	fastify.get<{ Params: ObjectParams }>('/:bucket/*', async (request, reply) => {
 		const { bucket } = request.params;
-		const isPrivate = bucket === TICKET_TRANSCRIPT_BUCKET;
+		// Only explicitly public buckets are served unauthenticated; any other bucket needs the storage key.
+		const isPrivate = !PUBLIC_BUCKETS.has(bucket);
 		if (isPrivate) {
 			await guard.call(fastify, request, reply);
 			if (reply.sent) return reply;

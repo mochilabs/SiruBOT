@@ -7,8 +7,13 @@ import type { CustomPlayer } from './player/customPlayer.ts';
 import type { LavalinkLogger } from './deps.ts';
 import { Logger, ILogObj } from 'tslog';
 
-/** Must match sessionRestore.RESUME_TIMEOUT_SECONDS (kept as a literal to avoid a circular import). */
-const SESSION_TTL_SECONDS = 60;
+/**
+ * Deliberately much longer than Lavalink's resume window: the TTL starts when the key is written,
+ * not when the process dies, so a short TTL would erase the session during normal uptime and
+ * crash-resume would never find it. Lavalink itself rejects genuinely stale session ids.
+ * (sessionRestore.RESUME_TIMEOUT_SECONDS is the separate server-side resume window.)
+ */
+const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 export class NodeSessionStore {
 	private isRedisConnected = true;

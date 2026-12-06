@@ -68,17 +68,20 @@ export default function PlayerLiveTab({
   guildId,
   compact = false,
   leading,
+  visible = true,
 }: {
   guildId: string;
   compact?: boolean;
   leading?: ReactNode;
+  /** false while the tab is hidden: pauses the stream/polling but keeps drafts alive. */
+  visible?: boolean;
 }) {
-  return <LivePlayerSession key={guildId} guildId={guildId} compact={compact} leading={leading} />;
+  return <LivePlayerSession key={guildId} guildId={guildId} compact={compact} leading={leading} visible={visible} />;
 }
 
-function LivePlayerSession({ guildId, compact, leading }: { guildId: string; compact: boolean; leading?: ReactNode }) {
+function LivePlayerSession({ guildId, compact, leading, visible }: { guildId: string; compact: boolean; leading?: ReactNode; visible: boolean }) {
   const { data, player, receivedAt, mode, connected, unavailable, showStaleNotice, streamHasData, error, isLoading, mutate } =
-    useLivePlayer(guildId);
+    useLivePlayer(guildId, visible);
   const setMiniGuild = useMiniPlayerStore((state) => state.setGuildId);
   useEffect(() => setMiniGuild(guildId), [guildId, setMiniGuild]);
 

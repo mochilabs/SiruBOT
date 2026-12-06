@@ -40,7 +40,7 @@ const linkGroups: Array<{ title: string; links: FooterLink[] }> = [
 		links: [
 			{ label: 'GitHub', href: 'https://github.com/mochiLabs/SiruBOT', internal: false },
 			{ label: '오픈소스 라이선스', href: '/licenses', internal: true },
-			{ label: '기여자', href: '/contributors', internal: true },
+			{ label: '만든 사람들', href: '/contributors', internal: true },
 		],
 	},
 	{
@@ -80,13 +80,13 @@ export function Footer() {
 								<span className="relative block h-8 w-8 overflow-hidden rounded-full sm:h-10 sm:w-10">
 									<Image src={SIRU_ASSETS.avatar} alt="" fill className="object-cover" sizes="40px" />
 								</span>
-								<span className="text-xl font-extrabold tracking-tighter text-foreground sm:text-2xl">시루봇</span>
+								<span className="text-xl font-bold tracking-[-0.02em] text-foreground sm:text-2xl">시루봇</span>
 							</Link>
 							<p className="hidden max-w-xs break-keep text-sm font-medium leading-relaxed text-muted-foreground sm:block">
 								음악, AI 채팅, 서버 관리를 한 곳에서. 초대하고 바로 시작하세요.
 							</p>
 						</div>
-						<Link href="/invite" className={cn(buttonVariants({ variant: "cta" }), "group/cta h-11 gap-1.5 px-4 text-sm font-bold active:scale-[0.97] sm:h-10 sm:px-5")}>
+						<Link href="/invite" className={cn(buttonVariants({ variant: "secondary" }), "group/cta h-11 gap-1.5 px-4 text-sm font-bold active:scale-[0.97] sm:h-10 sm:px-5")}>
 							<InviteCtaIcon size={16} />
 							<span className="sm:hidden">초대하기</span>
 							<span className="hidden sm:inline">시루봇 초대하기</span>

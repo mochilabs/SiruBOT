@@ -35,7 +35,7 @@ beforeEach(() => {
 	authMock().mockResolvedValue(session as never);
 	tokenMock().mockResolvedValue("token-1");
 	manageMock().mockResolvedValue({ status: "ok", manageable: true });
-	memberMock().mockResolvedValue({ status: "ok", isMember: true });
+	memberMock().mockResolvedValue({ status: "ok", isMember: true, manageable: true });
 	adminMock().mockReturnValue(true);
 });
 
@@ -96,7 +96,7 @@ describe("authorizeGuildMember — 3상태 분기", () => {
 	});
 
 	it("멤버가 아니면 403이에요", async () => {
-		memberMock().mockResolvedValue({ status: "ok", isMember: false });
+		memberMock().mockResolvedValue({ status: "ok", isMember: false, manageable: false });
 		await expect(authorizeGuildMember("guild-1")).resolves.toEqual({ ok: false, status: 403 });
 	});
 

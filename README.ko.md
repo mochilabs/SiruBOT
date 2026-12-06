@@ -223,4 +223,4 @@ docker build --target bot -t sirubot-bot .
 
 ## 라이선스
 
-[MIT](LICENSE) © SiruBOT Contributors
+코드는 [MIT](LICENSE) © SiruBOT Contributors예요. 시루 캐릭터와 로고는 포함되지 않아요. [NOTICE.md](NOTICE.md)를 확인해 주세요.

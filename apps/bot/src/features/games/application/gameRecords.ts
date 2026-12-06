@@ -35,6 +35,41 @@ export interface GameRecordsDeps {
 }
 
 export function createGameRecords({ db, getLockStore }: GameRecordsDeps) {
+	// Guess sessions are instance-owned (no module-scope mutable state) and expire on their own.
+	const GUESS_SESSION_TTL_MS = 30 * 60_000;
+	const GUESS_SESSION_MAX = 5_000;
+	const guessSessions = new Map<string, { target: number; attempts: number; expiresAt: number }>();
+
+	function pruneGuessSessions(now: number): void {
+		for (const [key, session] of guessSessions) {
+			if (session.expiresAt <= now) guessSessions.delete(key);
+		}
+	}
+
+	function startGuessSession(key: string, target: number, attempts: number): void {
+		const now = Date.now();
+		pruneGuessSessions(now);
+		if (guessSessions.size >= GUESS_SESSION_MAX) {
+			const oldest = guessSessions.keys().next().value;
+			if (oldest !== undefined) guessSessions.delete(oldest);
+		}
+		guessSessions.set(key, { target, attempts, expiresAt: now + GUESS_SESSION_TTL_MS });
+	}
+
+	function getGuessSession(key: string): { target: number; attempts: number } | null {
+		const session = guessSessions.get(key);
+		if (!session) return null;
+		if (session.expiresAt <= Date.now()) {
+			guessSessions.delete(key);
+			return null;
+		}
+		return session;
+	}
+
+	function endGuessSession(key: string): void {
+		guessSessions.delete(key);
+	}
+
 	async function ensureUser(userId: string): Promise<void> {
 		await db.user.upsert({
 			where: { id: userId },
@@ -136,7 +171,16 @@ export function createGameRecords({ db, getLockStore }: GameRecordsDeps) {
 		return { checkedIn: false, streak };
 	}
 
-	return { recordGameResult, getRpsStats, getGuessBest, getCheckinState, doCheckin };
+	return {
+		recordGameResult,
+		getRpsStats,
+		getGuessBest,
+		getCheckinState,
+		doCheckin,
+		startGuessSession,
+		getGuessSession,
+		endGuessSession
+	};
 }
 
 export type GameRecords = ReturnType<typeof createGameRecords>;

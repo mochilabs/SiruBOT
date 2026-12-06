@@ -22,9 +22,9 @@ interface ServerListResponse { guilds: EnrichedGuild[] }
 
 function GuildIcon({ id, name, icon }: { id: string; name: string; icon: string | null }) {
   return icon ? (
-    <Image src={discordGuildIconUrl(id, icon, 64)} alt="" width={32} height={32} className="size-8 shrink-0 rounded-control object-cover" />
+    <Image src={discordGuildIconUrl(id, icon, 64)} alt="" width={32} height={32} className="size-8 shrink-0 rounded-guild object-cover" />
   ) : (
-    <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-2 text-sm font-semibold text-muted-foreground" aria-hidden>{name.slice(0, 1)}</span>
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-guild bg-surface-2 text-sm font-semibold text-muted-foreground" aria-hidden>{name.slice(0, 1)}</span>
   );
 }
 
@@ -46,7 +46,7 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
     const search = query.trim().toLocaleLowerCase();
     return (data?.guilds ?? []).filter((guild) => guild.isManageable && guild.name.toLocaleLowerCase().includes(search));
   }, [data?.guilds, query]);
-  const tab = searchParams.get("tab") ?? "ai";
+  const tab = searchParams.get("tab") ?? "overview";
 
   const closePicker = () => { setDesktopOpen(false); setMobileOpen(false); setQuery(""); };
   const navigate = (guild: EnrichedGuild) => {

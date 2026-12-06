@@ -195,7 +195,12 @@ export class QueueCommand extends Command {
 			return;
 		await runSubcommandPreconditions(this, interaction, ['VoiceConnected', 'SameVoiceChannel', 'DJOrAlone']);
 		resolveQueueSelection(player, selection);
-		await player.queue.splice(0, count);
+		// Remove the first `count` user tracks; pre-added related tracks may sit at the head of the raw queue.
+		for (let i = 0; i < count; i++) {
+			const nextUserTrack = getUserQueuedTracks(player)[0];
+			if (!nextUserTrack) break;
+			await player.queue.splice(player.queue.tracks.indexOf(nextUserTrack), 1);
+		}
 		void this.container.mixerService.preloadUpcoming(player).catch(() => null);
 
 		await interaction.editReply({
@@ -217,7 +222,9 @@ export class QueueCommand extends Command {
 			});
 		}
 
-		const removed = await player.queue.splice(position - 1, 1);
+		// position is 1-based over getUserQueuedTracks(); splice the matching raw slot.
+		const targetTrack = getUserQueuedTracks(player)[position - 1];
+		const removed = targetTrack ? await player.queue.splice(player.queue.tracks.indexOf(targetTrack), 1) : [];
 		const removedTracks = Array.isArray(removed) ? removed : [removed];
 		const removedTrack = removedTracks[0];
 		if (!removedTrack) {
@@ -258,7 +265,10 @@ export class QueueCommand extends Command {
 			});
 		}
 
-		const removed = await player.queue.splice(from - 1, 1);
+		// from/to are 1-based over getUserQueuedTracks(); operate on the matching raw slots.
+		const fromTrack = getUserQueuedTracks(player)[from - 1];
+		const toTrack = getUserQueuedTracks(player)[to - 1];
+		const removed = fromTrack ? await player.queue.splice(player.queue.tracks.indexOf(fromTrack), 1) : [];
 		const track = Array.isArray(removed) ? removed[0] : removed;
 		if (!track) {
 			throw new UserError({
@@ -267,7 +277,7 @@ export class QueueCommand extends Command {
 				context: { ephemeral: true }
 			});
 		}
-		await player.queue.splice(to - 1, 0, track);
+		await player.queue.splice(toTrack ? player.queue.tracks.indexOf(toTrack) : player.queue.tracks.length, 0, track);
 		void this.container.mixerService.preloadUpcoming(player).catch(() => null);
 
 		await interaction.reply({

@@ -175,7 +175,7 @@ describe("단일 비행 — 같은 user:guild 조회는 Discord 호출 하나로
 		);
 
 		const membership = await resolveGuildMembership("token", userId, guildId);
-		expect(membership).toEqual({ status: "ok", isMember: true });
+		expect(membership).toEqual({ status: "ok", isMember: true, manageable: false });
 
 		await resolveCanManage("token", userId, guildId);
 		expect(fetchMock()).toHaveBeenCalledTimes(1);

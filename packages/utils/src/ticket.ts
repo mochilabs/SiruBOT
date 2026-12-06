@@ -54,3 +54,19 @@ export const TICKET_CONFIG_DEFAULTS: TicketConfig = {
 export function formatTicketChannelName(ticketNumber: number): string {
 	return `ticket-${String(ticketNumber).padStart(4, '0')}`;
 }
+
+export const ticketCloseRequestSchema = z.object({
+	requestId: z.string().uuid(),
+	guildId: snowflake,
+	ticketId: z.string().min(1).max(64),
+	userId: snowflake,
+	reason: z.string().trim().max(200).optional()
+});
+export type TicketCloseRequest = z.infer<typeof ticketCloseRequestSchema>;
+
+export const ticketCloseResponseSchema = z.object({
+	requestId: z.string().uuid(),
+	guildId: snowflake,
+	error: z.string().optional()
+});
+export type TicketCloseResponse = z.infer<typeof ticketCloseResponseSchema>;

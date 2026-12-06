@@ -25,7 +25,7 @@ import { BotActivityService } from '../services/botActivity.ts';
 import { KeyedTimers } from '../lib/keyedTimers.ts';
 import { fetchCommandIndex } from '../discord/utils/commandMentions.ts';
 import { AiMemoryService, ChannelHistoryStore, MemoryPromotionJobs, createAiChat, createAiTools } from '../features/ai-chat/index.ts';
-import { createTicketService, ticketMessages } from '../features/tickets/index.ts';
+import { createTicketCloseResponder, createTicketService, ticketMessages } from '../features/tickets/index.ts';
 import { createDataApiClient } from '../services/dataApiClient.ts';
 import { WebhookRelay } from '../services/webhookRelay.ts';
 import { createCustomCommandStore, createSlashRegistry } from '../features/custom-commands/index.ts';
@@ -478,6 +478,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			createSocialWebhookResponder(),
 			createBotAdminResponder(),
 			createPanelPostResponder(),
+			createTicketCloseResponder(),
 			createGiveawayManageResponder(() => container.giveaways),
 			createRoleValidationResponder()
 		];

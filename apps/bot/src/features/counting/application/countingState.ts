@@ -82,6 +82,9 @@ export class CountingStateStore implements Stoppable {
 	}
 
 	public async reset(guildId: string): Promise<void> {
+		// Drop a scheduled flush so it can't re-create the hash, but let one already running finish first.
+		this.flushScheduled.delete(guildId);
+		await Promise.allSettled([...this.inFlight]);
 		this.memory.delete(guildId);
 		await this.deps
 			.getRedisStore()

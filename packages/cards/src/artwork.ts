@@ -49,7 +49,7 @@ export function imageSizeOf(buf: Uint8Array): { width: number; height: number } 
 		}
 	}
 	if (
-		buf.length > 30 &&
+		buf.length >= 30 &&
 		buf[0] === 0x52 &&
 		buf[1] === 0x49 &&
 		buf[2] === 0x46 &&

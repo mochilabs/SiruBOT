@@ -147,7 +147,7 @@ function ChatToolsSettingsPanel({ guildId }: { guildId: string }) {
 				</p>
 		</SettingsSection>
 
-		<SettingsSection title="임베드 복구" summary={form.embedFixMode === "off" ? "끄기" : `${MODE_LABEL[form.embedFixMode]} · ${form.embedFixSites.length}개 사이트`}>
+		<SettingsSection title="임베드 복구" summary={form.embedFixMode === "off" ? "끄기" : `${MODE_LABEL[form.embedFixMode]}, ${form.embedFixSites.length}개 사이트`}>
 				<ModePicker
 					label="임베드 복구 모드"
 					value={form.embedFixMode}

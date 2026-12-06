@@ -129,7 +129,7 @@ export function AutomixStage() {
 						베타
 					</Badge>
 				</p>
-				<p className="text-2xl font-extrabold leading-snug tracking-tight text-foreground sm:text-3xl">{recipe.name}</p>
+				<p className="text-2xl font-bold leading-snug tracking-[-0.02em] text-foreground sm:text-3xl">{recipe.name}</p>
 				<p className="mt-1 text-sm font-semibold tabular-nums text-primary-text">{recipe.bpm}</p>
 			</div>
 

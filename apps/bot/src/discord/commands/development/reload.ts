@@ -36,12 +36,12 @@ export class ReloadCommand extends Command {
 		}
 
 		const res = await Promise.all(
-			this.container.stores.map((store) => {
+			this.container.stores.map(async (store) => {
 				const paths = [];
 				for (const piece of store.values()) {
 					if (piece.location.virtual) continue;
 					try {
-						piece.reload();
+						await piece.reload();
 						paths.push({
 							name: piece.location.name,
 							success: true

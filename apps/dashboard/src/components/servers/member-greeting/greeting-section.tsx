@@ -25,6 +25,8 @@ import { TabsContent } from "@/components/ui/tabs";
 import type { DiscordChannelSummary } from "@/types/discord";
 import type { GreetingTestResult } from "@/types/member-greeting";
 
+import { SettingsSection } from "../settings-section";
+
 import { GreetingImageEditCard } from "./greeting-image-edit-card";
 import { GreetingTemplateField } from "./greeting-template-field";
 import { GreetingTestPanel } from "./greeting-test-panel";
@@ -38,22 +40,25 @@ const LAYOUT_LABELS: Record<GreetingLayout, string> = {
 
 const SECTION_META: Record<
   GreetingCardKind,
-  { heading: string; description: string; switchLabel: string }
+  { heading: string; description: string; switchLabel: string; channelDescription: string }
 > = {
   welcome: {
     heading: "환영",
     description: "멤버가 이 서버에 입장할 때 보내는 메시지예요.",
     switchLabel: "환영 메시지 보내기",
+    channelDescription: "환영 메시지를 보낼 텍스트 채널이에요.",
   },
   goodbye: {
     heading: "작별",
     description: "멤버가 이 서버에서 퇴장할 때 보내는 메시지예요.",
     switchLabel: "작별 메시지 보내기",
+    channelDescription: "작별 메시지를 보낼 텍스트 채널이에요.",
   },
   birthday: {
     heading: "생일 축하",
-    description: "생일 축하를 켠 멤버를 정해진 시각에 카드와 함께 축하해요. 같은 날 생일이 여럿이면 카드 한 장에 모아요.",
+    description: "같은 날 생일이 여럿이면 카드 한 장에 모아요.",
     switchLabel: "생일 축하 보내기",
+    channelDescription: "생일 축하를 보낼 텍스트 채널이에요.",
   },
 };
 
@@ -159,9 +164,11 @@ export function GreetingSection({
           />
         </div>
 
+        <div>
+        <SettingsSection title="채널과 레이아웃" defaultOpen>
         <Field
           label="메시지 채널"
-          description="입장·퇴장 메시지와 카드 이미지가 보내질 텍스트 채널이에요."
+          description={meta.channelDescription}
         >
           <ChannelSelect
             channels={channels}
@@ -175,7 +182,7 @@ export function GreetingSection({
 
         <Field
           label="메시지 레이아웃"
-          description="컨테이너는 본문·이미지를 하나로 묶고 강조색을 보여줘요. 컴포넌트 목록은 꾸밈 없이 나열해요."
+          description="컨테이너는 본문과 이미지를 강조색 테두리로 묶어요."
         >
           <Select
             value={draft.layout}
@@ -224,15 +231,17 @@ export function GreetingSection({
             )}
           </Field>
         )}
-
+        </SettingsSection>
+        <SettingsSection title="메시지 문구">
         <GreetingTemplateField
           kind={kind}
           value={draft.template}
           disabled={saving}
           onChange={(template) => onPatch({ ...draft, template })}
         />
-
+        </SettingsSection>
         {draft.useImage && draft.image && (
+        <SettingsSection title="카드 이미지">
           <GreetingImageEditCard
             heading={meta.heading}
             guildId={guildId}
@@ -242,16 +251,19 @@ export function GreetingSection({
             visible={visible}
             onPatch={onPatch}
           />
+        </SettingsSection>
         )}
-
         {onTest && (
+        <SettingsSection title="테스트 전송">
           <GreetingTestPanel
             ready={testReady}
             pending={testPending ?? false}
             result={testResult ?? null}
             onTest={onTest}
           />
+        </SettingsSection>
         )}
+        </div>
       </section>
     </TabsContent>
   );

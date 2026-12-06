@@ -1,4 +1,4 @@
-const ZODIAC_KO: Record<string, string> = {
+export const ZODIAC_KO: Record<string, string> = {
   "01": "양자리",
   "02": "황소자리",
   "03": "쌍둥이자리",

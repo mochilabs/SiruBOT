@@ -14,8 +14,12 @@ const liveFetcher = createApiFetcher<LivePayload>("라이브 상태를 불러오
 const FALLBACK_POLL_INTERVAL_MS = 2500;
 const CONNECT_GRACE_MS = 4000;
 
-export function useLivePlayer(guildId: string) {
-  const subscribe = useCallback((listener: () => void) => subscribeLiveStream(guildId, listener), [guildId]);
+export function useLivePlayer(guildId: string, enabled = true) {
+  // A hidden tab unsubscribes (the store closes the shared EventSource with its last listener) and stops polling.
+  const subscribe = useCallback(
+    (listener: () => void) => (enabled ? subscribeLiveStream(guildId, listener) : () => {}),
+    [guildId, enabled],
+  );
   const getSnapshot = useCallback(() => getLiveStreamSnapshot(guildId), [guildId]);
   const stream = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const { mode, connected } = stream;
@@ -29,7 +33,7 @@ export function useLivePlayer(guildId: string) {
   const [snapshotReceivedAt, setSnapshotReceivedAt] = useState(() => Date.now());
   const swr = useGuildResource<LivePayload>(guildId, "/live", {
     fetcher: liveFetcher,
-    refreshInterval: mode === "polling" ? FALLBACK_POLL_INTERVAL_MS : 0,
+    refreshInterval: enabled && mode === "polling" ? FALLBACK_POLL_INTERVAL_MS : 0,
   });
   const { data: swrData, mutate } = swr;
   useEffect(() => {

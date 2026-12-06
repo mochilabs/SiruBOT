@@ -5,14 +5,13 @@ import { Mic } from "lucide-react";
 
 import { EmptyState } from "@/components/primitives/empty-state";
 import type { EnrichedGuild } from "@/components/servers/guild-card.types";
+import { GuildIcon } from "@/components/servers/guild-icon";
 import { type SearchableOption,SearchableSelect } from "@/components/servers/searchable-select";
-import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import type { TtsVoiceOption } from "@/lib/data-api/tts";
-import { discordGuildIconUrl } from "@/lib/discord-cdn";
 import { useAuthedSWR } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
@@ -33,7 +32,7 @@ export function TtsVoiceCard() {
       { value: AUTO, label: "자동 (글 언어에 맞춰 선택)" },
       ...(catalog ?? []).map((voice) => ({
         value: voice.id,
-        label: voice.languages.length > 0 ? `${voice.name} · ${voice.languages.join(", ")}` : voice.name,
+        label: voice.languages.length > 0 ? `${voice.name}, ${voice.languages.join(", ")}` : voice.name,
         group: voice.engine || "기타",
       })),
     ],
@@ -80,12 +79,9 @@ export function TtsVoiceCard() {
   };
 
   return (
-    <Card padding="sm">
+    <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Mic className="h-4 w-4 text-primary-text" aria-hidden />
-          TTS 음성
-        </CardTitle>
+        <CardTitle>TTS 음성</CardTitle>
         <CardDescription className="text-xs leading-tight">서버마다 다른 목소리로 읽을 수 있어요. 반영까지 최대 1분 걸려요.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
@@ -114,13 +110,8 @@ export function TtsVoiceCard() {
             const editing = editingId === guild.id;
             const current = labelOf(saved.data?.voices[guild.id]);
             return (
-              <div key={guild.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control bg-surface-2 px-3 py-2">
-                <Avatar
-                  size="xs"
-                  src={guild.icon ? discordGuildIconUrl(guild.id, guild.icon, 64) : undefined}
-                  alt=""
-                  fallback={guild.name.slice(0, 1)}
-                />
+              <div key={guild.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-subtle py-2 last:border-b-0">
+                <GuildIcon guild={guild} className="h-8 w-8 text-sm" />
                 <span className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">{guild.name}</span>
                 {editing ? (
                   <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-1 sm:justify-end">

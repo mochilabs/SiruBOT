@@ -268,7 +268,8 @@ export class TempVoiceService implements Stoppable {
 
 		const humans = channel.members.filter((m) => !m.user.bot);
 		if (humans.size > 0) {
-			this.scheduleEmptyCheck(channelId);
+			// Voice-state events re-arm the check when the room actually empties; polling an occupied room never ends.
+			this.clearEmptyTimer(channelId);
 			return;
 		}
 

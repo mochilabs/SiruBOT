@@ -70,3 +70,6 @@ export const GIVEAWAY_MANAGE_RESPONSE_CHANNEL = 'sirubot:giveaway-manage:respons
 
 export const ROLE_VALIDATION_REQUEST_CHANNEL = 'sirubot:role-validation:request';
 export const ROLE_VALIDATION_RESPONSE_CHANNEL = 'sirubot:role-validation:response';
+
+export const TICKET_CLOSE_REQUEST_CHANNEL = 'sirubot:ticket-close:request';
+export const TICKET_CLOSE_RESPONSE_CHANNEL = 'sirubot:ticket-close:response';

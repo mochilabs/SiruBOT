@@ -30,9 +30,9 @@ export interface AdminSocialSubscription {
 }
 
 const STATUS_ITEMS = [
-	{ value: "active", label: "정상 (active)" },
-	{ value: "failed", label: "배달 실패 (failed)" },
-	{ value: "disabled", label: "일시정지 (disabled)" },
+	{ value: "active", label: "정상" },
+	{ value: "failed", label: "전송 실패" },
+	{ value: "disabled", label: "일시정지" },
 ];
 
 export function SocialEditDialog({
@@ -85,9 +85,9 @@ export function SocialEditDialog({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>소셜 알림 구독 수정 · {sub.sourceName}</DialogTitle>
+					<DialogTitle>{sub.sourceName} 구독 수정</DialogTitle>
 					<DialogDescription className="font-mono text-xs">
-						서버 {sub.guildId} · 채널 {sub.targetChannelId}
+						서버 {sub.guildId}, 채널 {sub.targetChannelId}
 					</DialogDescription>
 				</DialogHeader>
 

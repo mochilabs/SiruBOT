@@ -146,7 +146,7 @@ export function AddTrackModal({
 														href={track.youtubeUrl}
 														target="_blank"
 														rel="noopener noreferrer"
-														className="block truncate text-xs font-semibold text-foreground transition-colors duration-fast hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+														className="block truncate text-xs font-semibold text-foreground transition-colors duration-fast hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 													>
 														{track.title}
 													</a>

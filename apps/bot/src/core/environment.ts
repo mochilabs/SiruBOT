@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import * as Sentry from '@sentry/node';
 import { initSentry } from './sentry.ts';
 
-initSentry();
-
 setup({ path: join(process.cwd(), '.env') });
+
+initSentry();
 
 process.on('unhandledRejection', (error) => {
 	Sentry.captureException(error, { tags: { type: 'unhandledRejection' } });

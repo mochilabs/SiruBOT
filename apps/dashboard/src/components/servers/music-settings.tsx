@@ -167,7 +167,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
             <SettingsSection
               title="곡 전환"
               summary={
-                mode === "off" ? "끄기" : mode === "crossfade" ? `크로스페이드 · ${(form.crossfadeMs / 1000).toFixed(1)}초` : "자동 믹스"
+                mode === "off" ? "끄기" : mode === "crossfade" ? `크로스페이드, ${(form.crossfadeMs / 1000).toFixed(1)}초` : "자동 믹스"
               }
             >
               <Field
@@ -219,7 +219,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
 
             <SettingsSection
               title="볼륨"
-              summary={`음악 ${form.volume}% · TTS ${form.ttsVolume}% · 덕킹 ${Math.round(form.ttsDuckLevel * 100)}%`}
+              summary={`음악 ${form.volume}%, TTS ${form.ttsVolume}%, 덕킹 ${Math.round(form.ttsDuckLevel * 100)}%`}
             >
               <Field label="음악 볼륨" description="서버 기본 음악 볼륨이에요. 다음 곡부터 적용돼요.">
                 <Slider
@@ -265,7 +265,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
 
             <SettingsSection
               title="재생 품질"
-              summary={`무음 스킵 ${form.silenceSkip ? "켬" : "끔"} · 정규화 ${form.normalizationEnabled ? "켬" : "끔"}`}
+              summary={`무음 스킵 ${form.silenceSkip ? "켬" : "끔"}, 정규화 ${form.normalizationEnabled ? "켬" : "끔"}`}
             >
               <SettingsToggleRow
                 title="무음 스킵"

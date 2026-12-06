@@ -45,13 +45,8 @@ const PAGE_SIZE = 10;
 
 const playerStatsFetcher = createApiFetcher<PlayerStats>("재생 기록을 불러오지 못했어요.");
 
-function SectionHeading({ icon, title }: { icon: React.ReactNode; title: string }) {
-	return (
-		<h2 className="flex items-center gap-2 text-base font-extrabold tracking-tight text-foreground">
-			<span className="text-primary-text">{icon}</span>
-			{title}
-		</h2>
-	);
+function SectionHeading({ title }: { title: string }) {
+	return <h2 className="text-base font-semibold text-foreground">{title}</h2>;
 }
 
 function TrackRow({
@@ -70,7 +65,7 @@ function TrackRow({
 	const safeUrl = /^https?:\/\//i.test(track.url) ? track.url : null;
 	return (
 		<div className="group/row flex min-w-0 items-center gap-3 rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2 pointer-coarse:active:bg-surface-2">
-			<span className="w-4 shrink-0 text-xs font-bold tabular-nums text-muted-foreground">{index + 1}</span>
+			<span className="w-4 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{index + 1}</span>
 			{track.thumbnail ? (
 				<div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-control">
 					<Image src={track.thumbnail} alt="" fill className="object-cover" sizes="40px" unoptimized />
@@ -194,6 +189,7 @@ export function PlayerClient({
 		<div className="space-y-8">
 			<Card padding="lg" className="gap-4 max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:gap-5 sm:p-6">
 				<div className="flex flex-wrap items-center justify-between gap-3">
+					<SectionHeading title={tab === "top" ? "서버 인기 트랙" : "최근에 재생한 곡"} />
 					<Tabs value={tab} onValueChange={(key) => {
 							setTab(key as "top" | "recent");
 							setVisible(PAGE_SIZE);
@@ -203,9 +199,6 @@ export function PlayerClient({
 							<TabsTrigger value="recent">최근 재생</TabsTrigger>
 						</TabsList>
 					</Tabs>
-					<span className="max-sm:pr-4">
-						<SectionHeading icon={tab === "top" ? <Trophy size={15} /> : <History size={15} />} title={tab === "top" ? "서버 인기 트랙" : "최근에 재생한 곡"} />
-					</span>
 				</div>
 
 				{tab === "top" ? (
@@ -216,7 +209,7 @@ export function PlayerClient({
 									key={track.id}
 									index={index}
 									track={track}
-									meta={`${track.playCount.toLocaleString()}회${track.duration > 0 ? ` · ${formatDuration(track.duration)}` : ""}`}
+									meta={`${track.playCount.toLocaleString()}회${track.duration > 0 ? `, ${formatDuration(track.duration)}` : ""}`}
 									onPlay={onPlay}
 									playingUrl={playingUrl}
 								/>

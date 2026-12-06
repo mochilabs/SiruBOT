@@ -8,6 +8,8 @@ interface BreakerState {
 	state: State;
 	failures: number;
 	openedAt: number;
+	/** When the current half-open probe was handed out; a hung probe expires so the breaker can retry. */
+	probeAt?: number;
 }
 
 export class CircuitBreaker {
@@ -24,10 +26,14 @@ export class CircuitBreaker {
 		if (s.state === 'open') {
 			if (Date.now() - s.openedAt >= this.cooldownMs) {
 				s.state = 'half-open';
+				s.probeAt = Date.now();
 				return true;
 			}
 			return false;
 		}
+		// Half-open: one probe at a time, but an unanswered probe expires after a cooldown.
+		if (s.probeAt !== undefined && Date.now() - s.probeAt < this.cooldownMs) return false;
+		s.probeAt = Date.now();
 		return true;
 	}
 
@@ -46,6 +52,7 @@ export class CircuitBreaker {
 			if (s.state !== 'open') logger.warn(`circuit open: ${name} (${s.failures} failures)`);
 			s.state = 'open';
 			s.openedAt = Date.now();
+			s.probeAt = undefined;
 		}
 		this.states.set(name, s);
 	}

@@ -12,6 +12,7 @@ export interface MusicToolPort {
 	actorFromMember(member: ActorMemberSource): Actor;
 	checkDJOrAlone(guildId: string, member: GuildMember): Promise<boolean>;
 	checkManageGuild(member: GuildMember): boolean;
+	checkCanAddTracks(guildId: string, member: GuildMember): Promise<boolean>;
 	nowPlayingTrack(player: CustomPlayer): Track | null;
 	isSameTrack(a: MusicTrackLike | null | undefined, b: MusicTrackLike | null | undefined): boolean;
 	getUserQueuedTracks(player: Player): Track[];

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ChevronLeft, RefreshCw } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 
 import { ErrorRoom } from "@/components/error-room";
+import { RetryCtaIcon } from "@/components/home/cta-icons";
 import { StatusScreen, statusSecondaryActionClass } from "@/components/status-screen";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
@@ -41,8 +42,8 @@ export default async function ErrorPage({ searchParams }: ErrorPageProps) {
 			illustration={<ErrorRoom className="block h-auto w-full" />}
 			actions={
 				<>
-					<Link href="/login" className={cn(buttonVariants({ variant: "cta" }), "h-11 gap-2.5 px-8 text-base font-bold")}>
-						<RefreshCw className="h-5 w-5" aria-hidden />
+					<Link href="/login" className={cn(buttonVariants({ variant: "cta" }), "group/cta h-11 gap-2.5 px-8 text-base font-bold")}>
+						<RetryCtaIcon />
 						다시 로그인하기
 					</Link>
 					<Link href="/" className={statusSecondaryActionClass}>

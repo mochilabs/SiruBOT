@@ -30,7 +30,7 @@ describe('memoryPromotionJobs.stop', () => {
 
 		finishCompletion({ content: '{"summary":"부산 거주","entries":[]}', toolCalls: [] });
 		await stopping;
-		expect(memory.compactShortTerm).toHaveBeenCalledExactlyOnceWith('user-1', '부산 거주');
+		expect(memory.compactShortTerm).toHaveBeenCalledExactlyOnceWith('user-1', '부산 거주', expect.any(Array));
 
 		scheduleMemoryPromotion(deps, 'user-2', config);
 		await new Promise((resolve) => setImmediate(resolve));

@@ -12,6 +12,7 @@ import {
 } from '@sirubot/utils';
 import { msUntilKst } from '@sirubot/utils/kst';
 import { getLogger } from '../utils/logger.ts';
+import { sharedCache } from '../utils/cache.ts';
 import { parseClock } from '../utils/parseClock.ts';
 import type { TranslationProvider } from '../providers/translate.ts';
 
@@ -171,6 +172,12 @@ async function findCandidates(db: PrismaClient, limit: number): Promise<string[]
 
 async function runMemoryTidy(db: PrismaClient, provider: TranslationProvider, batchSize: number): Promise<MemoryTidyStats> {
 	if (stats.running) return memoryTidyStatus();
+	// Replicas share Redis and would otherwise tidy (and pay for) the same rows twice.
+	const lockAcquired = await sharedCache.acquireLock('sirubot:memory-tidy:lock', 30 * 60);
+	if (!lockAcquired) {
+		logger.debug('memory tidy is already running on another replica, skipping this pass');
+		return memoryTidyStatus();
+	}
 	stats.running = true;
 	stats.lastRunAt = Date.now();
 	stats.lastRunUsers = 0;
