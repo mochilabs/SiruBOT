@@ -1,4 +1,4 @@
-import { ArrowUpRight, Plus } from "lucide-react";
+import { ArrowUpRight, Plus, RefreshCw, RotateCcw } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -27,5 +27,20 @@ export function ArrowCtaIcon({ size = 18 }: { size?: number }) {
 				className={cn(arrow, "-translate-x-full translate-y-full group-hover/cta:translate-0 group-focus-visible/cta:translate-0")}
 			/>
 		</span>
+	);
+}
+
+export function RetryCtaIcon({ direction = "cw", size = 20 }: { direction?: "cw" | "ccw"; size?: number }) {
+	const Icon = direction === "cw" ? RefreshCw : RotateCcw;
+	return (
+		<Icon
+			aria-hidden
+			style={{ width: size, height: size }}
+			className={cn(
+				motion,
+				"shrink-0",
+				direction === "cw" ? "group-hover/cta:rotate-180 group-focus-visible/cta:rotate-180" : "group-hover/cta:-rotate-180 group-focus-visible/cta:-rotate-180",
+			)}
+		/>
 	);
 }
