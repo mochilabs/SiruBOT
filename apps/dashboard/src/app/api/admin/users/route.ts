@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { db } from "@/lib/db";
+import { privateDataDb, userMemoryStore } from "@/lib/private-data";
 import { READ_RATE } from "@/lib/rate-limit";
 
 export const GET = createGuildApiHandler({
@@ -33,13 +34,7 @@ export const GET = createGuildApiHandler({
 			});
 
 			const userIds = users.map((u) => u.id);
-			const memories =
-				userIds.length > 0
-					? await db.userMemory.findMany({
-							where: { userId: { in: userIds } },
-							select: { userId: true, longTerm: true, shortTerm: true, updatedAt: true },
-						})
-					: [];
+			const memories = await userMemoryStore.readMany(privateDataDb, userIds);
 			const memoryMap = new Map(memories.map((m) => [m.userId, m]));
 
 			const items = users.map((u) => {

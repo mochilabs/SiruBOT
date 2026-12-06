@@ -10,7 +10,7 @@ function makeMockDb(overrides: {
 	optInCount?: number;
 	giveawayCount?: number;
 }) {
-	const userMemoryUpdate = vi.fn().mockResolvedValue({});
+	const userMemoryUpdate = vi.fn().mockResolvedValue({ count: 1 });
 	const userUpdateMany = vi.fn().mockResolvedValue({ count: overrides.profile ? 1 : 0 });
 	const ttsDeleteMany = vi.fn().mockResolvedValue({ count: overrides.ttsCount ?? 0 });
 	const gameDeleteMany = vi.fn().mockResolvedValue({ count: overrides.gameCount ?? 0 });
@@ -18,7 +18,7 @@ function makeMockDb(overrides: {
 	const db: Record<string, unknown> = {
 		userMemory: {
 			findUnique: vi.fn().mockResolvedValue(overrides.memory ?? null),
-			update: userMemoryUpdate,
+			updateMany: userMemoryUpdate,
 			deleteMany: vi.fn().mockResolvedValue({ count: overrides.memory ? 1 : 0 })
 		},
 		user: {
@@ -110,8 +110,10 @@ describe('userDataService', () => {
 		const result = await purgeUserData(db, 'user-1');
 		expect(userMemoryUpdate).toHaveBeenCalledWith({
 			where: { userId: 'user-1' },
-			data: { longTerm: Prisma.DbNull, shortTerm: [], shortTermSummary: null }
+			data: expect.objectContaining({ longTerm: Prisma.DbNull, shortTermSummary: null })
 		});
+		const written = userMemoryUpdate.mock.calls[0]![0].data.shortTerm;
+		expect(written === null || Array.isArray(written) || typeof written === 'object').toBe(true);
 		expect(result).toEqual({
 			memoryRows: 1,
 			shortTermCleared: true,

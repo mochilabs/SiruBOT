@@ -10,6 +10,7 @@ export default createConfig({
 		'src/botProfile.ts',
 		'src/sentry.ts',
 		'src/secretBox.ts',
+		'src/privateData.ts',
 		'src/customCommand.ts',
 		'src/chatTools.ts',
 		'src/playerState.ts',

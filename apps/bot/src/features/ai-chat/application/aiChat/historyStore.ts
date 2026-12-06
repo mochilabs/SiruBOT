@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
+import { ChannelChatHistoryStore, type ChannelChatHistoryDb } from '@sirubot/utils/privateData';
 import type { AppLogger } from '../../../../lib/appLogger.ts';
 import type { Stoppable } from '../../../../lib/lifecycle.ts';
 import { estimateTokens } from './tokenBudget.ts';
@@ -9,6 +10,8 @@ const HISTORY_MAX_TURNS = 150;
 const SUMMARY_PENDING_MAX = 120;
 const PERSIST_COALESCE_MS = 500;
 const MAX_RESIDENT_CHANNELS = 500;
+
+const channelHistoryStore = new ChannelChatHistoryStore();
 
 const historyLineCache = new WeakMap<ChatMessage, string>();
 const lineTokenCache = new WeakMap<ChatMessage, number>();
@@ -178,7 +181,7 @@ export class ChannelHistoryStore implements Stoppable {
 		try {
 			// persist가 대기 중이면 먼저 기록하고 읽어요 — 방금 쓴 턴이 로드에 밀려 유실되지 않게
 			await this.flushChannelHistoryPersist(channelId);
-			const row = await this.deps.db.channelChatHistory.findUnique({ where: { channelId } });
+			const row = await channelHistoryStore.read(this.historyDb, channelId);
 			if (!row) {
 				this.channelHistories.delete(channelId);
 				this.emptyChannelIds.set(channelId, true);
@@ -190,7 +193,7 @@ export class ChannelHistoryStore implements Stoppable {
 			// 옛 기록에 guildId가 없으면 백필 (서버 단위 기록 삭제용)
 			const knownGuildId = this.channelGuilds.get(channelId);
 			if (knownGuildId && row.guildId !== knownGuildId) {
-				void this.deps.db.channelChatHistory.update({ where: { channelId }, data: { guildId: knownGuildId } }).catch(() => undefined);
+				void channelHistoryStore.setGuild(this.historyDb, channelId, knownGuildId).catch(() => undefined);
 			}
 		} catch (error) {
 			// DB 오류 시 기존 캐시 유지
@@ -254,7 +257,11 @@ export class ChannelHistoryStore implements Stoppable {
 		this.pendingPersists.set(channelId, timer);
 	}
 
-	/** 현재 상태를 DB에 기록해요 — Prisma JSON 컬럼은 plain object를 받으므로 클론 없이 그대로 넘겨요 */
+	private get historyDb(): ChannelChatHistoryDb {
+		return this.deps.db as unknown as ChannelChatHistoryDb;
+	}
+
+	/** 현재 상태를 DB에 기록해요 (암호화는 privateData 저장소가 해요) */
 	private writeChannelHistory(channelId: string): Promise<void> {
 		const write = this.doWriteChannelHistory(channelId);
 		this.inFlightWrites.add(write);
@@ -266,15 +273,10 @@ export class ChannelHistoryStore implements Stoppable {
 		const state = this.channelHistories.get(channelId);
 		if (!state) return;
 		this.emptyChannelIds.delete(channelId);
-		// JSON 직렬화 클론 없이 plain object를 그대로 넘겨요 — Prisma JSON 컬럼이 plain object를 받고, 타입 경계는 기존과 동일하게 any
-		const payload: any = { messages: state.messages, summary: state.summary, pending: state.pending };
+		const payload = { messages: state.messages, summary: state.summary, pending: state.pending };
 		const guildId = this.channelGuilds.get(channelId) ?? null;
 		try {
-			await this.deps.db.channelChatHistory.upsert({
-				where: { channelId },
-				create: { channelId, guildId, messages: payload },
-				update: { messages: payload, ...(guildId ? { guildId } : {}) }
-			});
+			await channelHistoryStore.write(this.historyDb, channelId, guildId, payload);
 		} catch (error) {
 			this.deps.logger.error('[aiChat] failed to persist channel history:', error);
 		}

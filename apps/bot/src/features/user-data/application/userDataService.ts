@@ -1,6 +1,13 @@
 import { Prisma, type PrismaClient } from '@sirubot/prisma';
 import type { MemoryCategory } from '@sirubot/utils';
 import { MEMORY_CATEGORIES, parseMemoryMarkdown } from '@sirubot/utils';
+import { UserMemoryStore, type UserMemoryDb } from '@sirubot/utils/privateData';
+
+const userMemoryStore = new UserMemoryStore({ dbNull: Prisma.DbNull });
+
+function asStoreDb(db: Pick<PrismaClient, 'userMemory'>): UserMemoryDb {
+	return db as unknown as UserMemoryDb;
+}
 
 export interface UserDataSummary {
 	memoryFacts: number;
@@ -31,7 +38,7 @@ export interface PurgeResult {
 export async function summarizeUserData(db: PrismaClient, userId: string): Promise<UserDataSummary> {
 	const [memory, profile, ttsSettings, gameRecords, birthdayOptIns, giveawayEntries, playlists, eqPresets, listeningHistory, dashboardLogin] =
 		await Promise.all([
-			db.userMemory.findUnique({ where: { userId }, select: { longTerm: true, shortTerm: true, shortTermSummary: true } }),
+			userMemoryStore.read(asStoreDb(db), userId),
 			db.user.findUnique({ where: { id: userId }, select: { birthMonth: true, birthDay: true, intro: true } }),
 			db.ttsUserSetting.count({ where: { userId } }),
 			db.gameRecord.count({ where: { userId } }),
@@ -66,15 +73,13 @@ export async function summarizeUserData(db: PrismaClient, userId: string): Promi
 
 export async function purgeUserData(db: PrismaClient, userId: string): Promise<PurgeResult> {
 	return db.$transaction(async (tx) => {
-		const memory = await tx.userMemory.findUnique({ where: { userId }, select: { userId: true, shortTerm: true, shortTermSummary: true } });
+		const memory = await userMemoryStore.read(asStoreDb(tx), userId);
 
 		let memoryRows = 0;
 		let shortTermCleared = false;
 		if (memory) {
 			shortTermCleared = (Array.isArray(memory.shortTerm) && memory.shortTerm.length > 0) || Boolean(memory.shortTermSummary);
-			// Prisma Json 컬럼은 JS null 대신 DbNull을 써야 실제 NULL이 돼요
-			await tx.userMemory.update({ where: { userId }, data: { longTerm: Prisma.DbNull, shortTerm: [], shortTermSummary: null } });
-			memoryRows = 1;
+			memoryRows = await userMemoryStore.update(asStoreDb(tx), userId, { longTerm: null, shortTerm: [], shortTermSummary: null });
 		}
 
 		const profileUpdate = await tx.user.updateMany({

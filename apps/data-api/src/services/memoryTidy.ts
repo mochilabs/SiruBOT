@@ -11,12 +11,19 @@ import {
 	type MemorySections
 } from '@sirubot/utils';
 import { msUntilKst } from '@sirubot/utils/kst';
+import { UserMemoryStore, type UserMemoryDb } from '@sirubot/utils/privateData';
 import { getLogger } from '../utils/logger.ts';
 import { sharedCache } from '../utils/cache.ts';
 import { parseClock } from '../utils/parseClock.ts';
 import type { TranslationProvider } from '../providers/translate.ts';
 
 const logger = getLogger('memory-tidy');
+
+const userMemoryStore = new UserMemoryStore({ dbNull: Prisma.DbNull });
+
+function asStoreDb(db: PrismaClient): UserMemoryDb {
+	return db as unknown as UserMemoryDb;
+}
 
 const TIDY_USER_DELAY_MS = 1500;
 const LONG_TERM_MAX = 40;
@@ -104,14 +111,10 @@ function normalizeStored(stored: unknown): string | null {
 
 async function tidyUser(db: PrismaClient, provider: TranslationProvider, userId: string): Promise<'ok' | 'rejected' | 'failed'> {
 	try {
-		const row = await db.userMemory.findUnique({ where: { userId } });
+		const row = await userMemoryStore.read(asStoreDb(db), userId);
 		const original = normalizeStored(row?.longTerm);
 		if (!original || !hasMemoryEntries(parseMemoryMarkdown(original))) {
-			await db.userMemory.upsert({
-				where: { userId },
-				create: { userId, tidiedAt: new Date() },
-				update: { tidiedAt: new Date() }
-			});
+			await userMemoryStore.write(asStoreDb(db), userId, { tidiedAt: new Date() });
 			return 'ok';
 		}
 
@@ -120,22 +123,16 @@ async function tidyUser(db: PrismaClient, provider: TranslationProvider, userId:
 		if (tidyOutputValid(original, output)) {
 			const sections = parseMemoryMarkdown(output);
 			capMemorySections(sections);
-			await db.userMemory.upsert({
-				where: { userId },
-				create: { userId, longTerm: renderMemoryMarkdown(sections), tidiedAt: new Date() },
-				update: { longTerm: renderMemoryMarkdown(sections), tidiedAt: new Date() }
-			});
+			await userMemoryStore.write(asStoreDb(db), userId, { longTerm: renderMemoryMarkdown(sections), tidiedAt: new Date() });
 			return 'ok';
 		}
 		logger.warn(`tidy output rejected, keeping original: ${userId}`);
-		await db.userMemory.upsert({ where: { userId }, create: { userId, tidiedAt: new Date() }, update: { tidiedAt: new Date() } });
+		await userMemoryStore.write(asStoreDb(db), userId, { tidiedAt: new Date() });
 		return 'rejected';
 	} catch (error) {
 		logger.error(`memory tidy failed: ${userId}`, String(error));
 		// Still mark tidied on failure so broken entries don't retry every night.
-		await db.userMemory
-			.upsert({ where: { userId }, create: { userId, tidiedAt: new Date() }, update: { tidiedAt: new Date() } })
-			.catch(() => undefined);
+		await userMemoryStore.write(asStoreDb(db), userId, { tidiedAt: new Date() }).catch(() => undefined);
 		return 'failed';
 	}
 }
@@ -149,7 +146,7 @@ async function findCandidates(db: PrismaClient, limit: number): Promise<string[]
 	let scanned = 0;
 	while (candidates.length < limit && scanned < scanCap) {
 		const take = Math.min(limit * 3, scanCap - scanned);
-		const rows = await db.userMemory.findMany({
+		const rows = await userMemoryStore.findMany(asStoreDb(db), {
 			where: {
 				AND: [{ longTerm: { not: Prisma.DbNull } }, { OR: [{ tidiedAt: null }, { tidiedAt: { lt: cutoff } }] }]
 			},

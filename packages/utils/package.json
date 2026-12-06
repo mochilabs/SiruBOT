@@ -42,6 +42,11 @@
             "import": "./dist/secretBox.js",
             "require": "./dist/secretBox.cjs"
         },
+        "./privateData": {
+            "types": "./dist/privateData.d.ts",
+            "import": "./dist/privateData.js",
+            "require": "./dist/privateData.cjs"
+        },
         "./customCommand": {
             "types": "./dist/customCommand.d.ts",
             "import": "./dist/customCommand.js",

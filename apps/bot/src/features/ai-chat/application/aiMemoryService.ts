@@ -1,4 +1,5 @@
-import type { PrismaClient } from '@sirubot/prisma';
+import { Prisma, type PrismaClient } from '@sirubot/prisma';
+import { UserMemoryStore, type UserMemoryDb } from '@sirubot/utils/privateData';
 import {
 	MEMORY_CATEGORIES,
 	createEmptyMemorySections,
@@ -72,12 +73,26 @@ export interface AiMemoryServiceDeps {
 	db: Pick<PrismaClient, 'userMemory' | '$transaction'>;
 }
 
+const userMemoryStore = new UserMemoryStore({ dbNull: Prisma.DbNull });
+
+function asStoreDb(db: Pick<PrismaClient, 'userMemory'>): UserMemoryDb {
+	return db as unknown as UserMemoryDb;
+}
+
+function readTurns(shortTerm: unknown): MemoryTurn[] {
+	return Array.isArray(shortTerm) ? (shortTerm as MemoryTurn[]).filter((t) => t && typeof t.q === 'string') : [];
+}
+
 export class AiMemoryService {
 	public constructor(private readonly deps: AiMemoryServiceDeps) {}
 
+	private get store(): UserMemoryDb {
+		return asStoreDb(this.deps.db);
+	}
+
 	/** 장기 기억 파일(MEMORY.md) 마크다운을 불러와요. 아직 없으면 빈 파일 형태 */
 	public async readFile(userId: string): Promise<string> {
-		const row = await this.deps.db.userMemory.findUnique({ where: { userId }, select: { longTerm: true } });
+		const row = await userMemoryStore.read(this.store, userId);
 		return this.storedFileToMarkdown(row?.longTerm);
 	}
 
@@ -98,11 +113,7 @@ export class AiMemoryService {
 	}
 
 	public async writeFile(userId: string, markdown: string): Promise<void> {
-		await this.deps.db.userMemory.upsert({
-			where: { userId },
-			create: { userId, longTerm: markdown, shortTerm: [] },
-			update: { longTerm: markdown }
-		});
+		await userMemoryStore.write(this.store, userId, { longTerm: markdown });
 	}
 
 	/** MEMORY.md의 특정 섹션에 항목 하나를 추가해요. 같은 문구는 중복 저장하지 않아요. */
@@ -149,21 +160,16 @@ export class AiMemoryService {
 		await this.deps.db.$transaction(async (tx) => {
 			// Serialize concurrent turns for the same user (they can arrive from different channels).
 			await tx.$queryRaw`SELECT 1 FROM "UserMemory" WHERE "userId" = ${userId} FOR UPDATE`;
-			const row = await tx.userMemory.findUnique({ where: { userId } });
-			const shortTerm = Array.isArray(row?.shortTerm) ? (row.shortTerm as MemoryTurn[]).filter((t) => t && typeof t.q === 'string') : [];
-			const next = [...shortTerm, turn].slice(-SHORT_TERM_MAX);
-			await tx.userMemory.upsert({
-				where: { userId },
-				create: { userId, shortTerm: next },
-				update: { shortTerm: next }
-			});
+			const row = await userMemoryStore.read(asStoreDb(tx), userId);
+			const next = [...readTurns(row?.shortTerm), turn].slice(-SHORT_TERM_MAX);
+			await userMemoryStore.write(asStoreDb(tx), userId, { shortTerm: next });
 		});
 	}
 
 	/** 단기 기억(최근 대화) 턴 목록을 읽어요 — 장기 기억 승격(promotion)의 원재료. */
 	public async getShortTermTurns(userId: string): Promise<MemoryTurn[]> {
-		const row = await this.deps.db.userMemory.findUnique({ where: { userId }, select: { shortTerm: true } });
-		return Array.isArray(row?.shortTerm) ? (row.shortTerm as MemoryTurn[]).filter((t) => t && typeof t.q === 'string') : [];
+		const row = await userMemoryStore.read(this.store, userId);
+		return readTurns(row?.shortTerm);
 	}
 
 	/** 추출된 장기 기억 항목들을 MEMORY.md에 병합해요. 중복은 무시하고, 이미 저장된 항목과 겹치지 않는 것만 추가해요. */
@@ -187,7 +193,7 @@ export class AiMemoryService {
 
 	/** 압축된 단기 기억 요약을 읽어요. 없으면 null. */
 	public async getShortTermSummary(userId: string): Promise<string | null> {
-		const row = await this.deps.db.userMemory.findUnique({ where: { userId }, select: { shortTermSummary: true } });
+		const row = await userMemoryStore.read(this.store, userId);
 		const summary = row?.shortTermSummary?.trim();
 		return summary ? summary : null;
 	}
@@ -198,36 +204,25 @@ export class AiMemoryService {
 		const compressed = new Set(compressedTurns.map((turn) => `${turn.at}:${turn.channelId}:${turn.q}`));
 		await this.deps.db.$transaction(async (tx) => {
 			await tx.$queryRaw`SELECT 1 FROM "UserMemory" WHERE "userId" = ${userId} FOR UPDATE`;
-			const row = await tx.userMemory.findUnique({ where: { userId }, select: { shortTerm: true } });
-			const current = Array.isArray(row?.shortTerm) ? (row.shortTerm as MemoryTurn[]).filter((t) => t && typeof t.q === 'string') : [];
+			const row = await userMemoryStore.read(asStoreDb(tx), userId);
+			const current = readTurns(row?.shortTerm);
 			// Keep turns that arrived while the compression LLM was running.
 			const remaining = compressed.size === 0 ? [] : current.filter((turn) => !compressed.has(`${turn.at}:${turn.channelId}:${turn.q}`));
-			await tx.userMemory.upsert({
-				where: { userId },
-				create: { userId, shortTerm: remaining, shortTermSummary: trimmed },
-				update: { shortTerm: remaining, shortTermSummary: trimmed }
-			});
+			await userMemoryStore.write(asStoreDb(tx), userId, { shortTerm: remaining, shortTermSummary: trimmed });
 		});
 	}
 
 	/** 압축할 게 없을 때 단기 기억 원본만 비워요 (요약은 유지). */
 	public async clearShortTerm(userId: string): Promise<void> {
-		await this.deps.db.userMemory.upsert({
-			where: { userId },
-			create: { userId, shortTerm: [] },
-			update: { shortTerm: [] }
-		});
+		await userMemoryStore.write(this.store, userId, { shortTerm: [] });
 	}
 
 	/** 시스템 프롬프트에 넣을 기억 블록 — MEMORY.md 파일 + 압축 요약 + 단기 기억. 셋 다 없으면 null. */
 	public async buildPromptBlock(userId: string): Promise<string | null> {
-		const row = await this.deps.db.userMemory.findUnique({
-			where: { userId },
-			select: { longTerm: true, shortTerm: true, shortTermSummary: true }
-		});
+		const row = await userMemoryStore.read(this.store, userId);
 		const file = this.storedFileToMarkdown(row?.longTerm);
 		const sections = parseMemoryMarkdown(file, { strictSections: false });
-		const shortTerm = Array.isArray(row?.shortTerm) ? (row.shortTerm as MemoryTurn[]).filter((t) => t && typeof t.q === 'string') : [];
+		const shortTerm = readTurns(row?.shortTerm);
 		const summary = row?.shortTermSummary?.trim() || null;
 
 		if (!hasMemoryEntries(sections) && shortTerm.length === 0 && !summary) return null;

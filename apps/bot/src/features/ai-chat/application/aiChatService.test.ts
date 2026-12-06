@@ -48,7 +48,8 @@ const fakeDb = {
 		upsert: mocks.persist,
 		delete: mocks.deleteRow,
 		deleteMany: mocks.deleteRow,
-		update: mocks.updateRow
+		update: mocks.updateRow,
+		updateMany: mocks.updateRow
 	}
 };
 const fakeLogger = { ...mocks.logger, info: vi.fn(), debug: vi.fn() };

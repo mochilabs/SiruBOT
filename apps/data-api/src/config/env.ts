@@ -53,7 +53,7 @@ export function validateEnv(): Env {
 	const env = parseEnv(envSchema);
 	resolveRedisSigningKey(process.env);
 	if (process.env.NODE_ENV === 'production' && !env.DATA_ENCRYPTION_KEY?.trim()) {
-		console.error('프로덕션에서는 티켓 대화록 암호화용 DATA_ENCRYPTION_KEY를 반드시 설정해야 해요. (AUTH_KEY와 다른 값)');
+		console.error('프로덕션에서는 DATA_ENCRYPTION_KEY를 반드시 설정해야 해요 (티켓 대화록·AI 기억·대화 기록 암호화, AUTH_KEY와 다른 값).');
 		process.exit(1);
 	}
 	return env;
