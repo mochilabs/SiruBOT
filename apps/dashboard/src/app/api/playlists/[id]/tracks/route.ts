@@ -15,6 +15,10 @@ import { cleanYoutubeTitle } from "./clean-title";
 
 const NOEMBED_TIMEOUT_MS = 10_000;
 
+const removeTracksSchema = z.object({
+  playlistTrackIds: z.array(z.string().min(1).max(64)).min(1).max(MAX_TRACKS_PER_PLAYLIST),
+});
+
 const addTrackSchema = z
   .object({
     trackId: z.string().trim().min(1).max(64).optional(),
@@ -193,6 +197,47 @@ export const POST = createGuildApiHandler({
   },
 });
 
+async function removeTracks(playlistId: string, userId: string, request: Request) {
+  try {
+    const playlist = await db.playlist.findFirst({ where: { id: playlistId, userId } });
+    if (!playlist) {
+      return NextResponse.json({ error: "플레이리스트를 찾을 수 없어요." }, { status: 404 });
+    }
+
+    const parsed = removeTracksSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: "삭제할 곡을 골라 주세요." }, { status: 400 });
+    }
+
+    const removed = await db.$transaction(
+      async (tx) => {
+        await advisoryXactLock(tx, `playlist:${playlistId}`);
+        const { count } = await tx.playlistTrack.deleteMany({
+          where: { playlistId, id: { in: parsed.data.playlistTrackIds } },
+        });
+        const rest = await tx.playlistTrack.findMany({
+          where: { playlistId },
+          orderBy: { position: "asc" },
+          select: { id: true, position: true },
+        });
+        // Ascending order keeps every target position free under the (playlistId, position) unique key.
+        for (const [position, row] of rest.entries()) {
+          if (row.position !== position) {
+            await tx.playlistTrack.update({ where: { id: row.id }, data: { position } });
+          }
+        }
+        return count;
+      },
+      { timeout: 30_000 },
+    );
+
+    return NextResponse.json({ success: true, removed });
+  } catch (error) {
+    console.error("Failed to delete tracks from playlist:", error);
+    return NextResponse.json({ error: "곡 삭제에 실패했어요." }, { status: 500 });
+  }
+}
+
 export const DELETE = createGuildApiHandler({
   role: "user",
   rate: WRITE_RATE,
@@ -202,6 +247,10 @@ export const DELETE = createGuildApiHandler({
     const userId = authz.userId;
     const { searchParams } = new URL(request.url);
     const positionStr = searchParams.get("position");
+
+    if (positionStr === null && request.headers.get("content-type")?.includes("application/json")) {
+      return removeTracks(playlistId, userId, request);
+    }
 
     if (positionStr === null) {
       return NextResponse.json(

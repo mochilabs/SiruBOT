@@ -39,6 +39,7 @@ const rowVirtualizer = {
     offset < 56 ? { index: 0 } : { index: 1 },
 } as unknown as Virtualizer<HTMLDivElement, Element>;
 
+const removeTracks = vi.fn();
 const dragStart = vi.fn();
 const drop = vi.fn();
 const dragEnd = vi.fn();
@@ -58,6 +59,7 @@ function renderDetail(draggedIdx: number | null, parentRef: React.RefObject<HTML
       onOpenDelete={() => {}}
       onOpenAddTrack={() => {}}
       onRemoveTrack={() => {}}
+      onRemoveTracks={removeTracks}
       draggedIdx={draggedIdx}
       onDragStart={dragStart}
       onDragOver={() => {}}
@@ -199,5 +201,22 @@ describe("플레이리스트 트랙 터치 드래그", () => {
     expect(drop).toHaveBeenCalledTimes(1);
     expect(drop.mock.calls[0][1]).toBe(1);
     expect(dragEnd).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("플레이리스트 여러 곡 선택", () => {
+  it("선택 모드에서 고른 곡들의 playlistTrackId로 삭제를 요청해요", async () => {
+    await act(async () => { root.render(renderDetail(null)); });
+    const button = (label: string) => [...document.querySelectorAll("button")].find((el) => el.textContent?.trim() === label)!;
+
+    await act(async () => { button("선택").click(); });
+    expect(button("삭제").disabled).toBe(true);
+
+    const rows = document.querySelectorAll<HTMLDivElement>('[role="listitem"]');
+    await act(async () => { rows[0].click(); });
+    await act(async () => { rows[1].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true })); });
+    await act(async () => { button("삭제").click(); });
+
+    expect(removeTracks).toHaveBeenCalledWith(["pt-0", "pt-1"]);
   });
 });

@@ -59,6 +59,8 @@ export function usePlaylists() {
 	const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 	const [removeTrackTarget, setRemoveTrackTarget] = useState<{ position: number; title: string } | null>(null);
 
+	const [removeTrackIds, setRemoveTrackIds] = useState<string[] | null>(null);
+
 	const [nameInput, setNameInput] = useState("");
 	const [descInput, setDescInput] = useState("");
 	const [editingPlaylist, setEditingPlaylist] = useState<Playlist | null>(null);
@@ -120,6 +122,7 @@ export function usePlaylists() {
 		setAddTrackModalOpen(false);
 		setDeleteModalOpen(false);
 		setRemoveTrackTarget(null);
+		setRemoveTrackIds(null);
 		setEditingPlaylist(null);
 		setNameInput("");
 		setDescInput("");
@@ -246,6 +249,22 @@ export function usePlaylists() {
 		setLoadingSubmit(false);
 	};
 
+	const confirmRemoveTracks = async () => {
+		if (!activePlaylistId || !removeTrackIds) return;
+		setLoadingSubmit(true);
+		const data = await callApi(`/api/playlists/${activePlaylistId}/tracks`, {
+			method: "DELETE",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ playlistTrackIds: removeTrackIds })
+		}, { success: `${removeTrackIds.length}곡을 삭제했어요.`, failure: "곡을 삭제하지 못했어요." });
+		setRemoveTrackIds(null);
+		if (data) {
+			mutateDetail();
+			mutateList();
+		}
+		setLoadingSubmit(false);
+	};
+
 	const handleReorder = async (sourceIndex: number, destinationIndex: number) => {
 		if (!activePlaylistId || sourceIndex === destinationIndex || reorderingRef.current) return;
 		reorderingRef.current = true;
@@ -341,5 +360,8 @@ export function usePlaylists() {
 		handleRemoveTrack,
 		removeTrackTarget,
 		confirmRemoveTrack,
+		removeTrackIds,
+		handleRemoveTracks: setRemoveTrackIds,
+		confirmRemoveTracks,
 	};
 }
