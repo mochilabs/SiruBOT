@@ -51,14 +51,14 @@ function Cover({
 	onSurface?: 'surface1' | 'surface2';
 }): ReactNode {
 	if (src) return <img src={src} style={{ width: size, height: size, borderRadius: radius, objectFit: 'cover' }} />;
-	return <Box style={{ width: size, height: size, borderRadius: radius, background: onSurface === 'surface1' ? T.surface2 : T.surface1 }} />;
+	return <Box style={{ width: size, height: size, borderRadius: radius, background: onSurface === 'surface1' ? T.surface2 : T.surface3 }} />;
 }
 
 function StatCell({ label, value }: { label: string; value: string }): ReactNode {
 	return (
 		<Box style={{ flexDirection: 'column', flex: 1, minWidth: 0, background: T.surface2, borderRadius: RADIUS.control, padding: '20px 24px' }}>
 			<Box style={{ fontSize: 22, fontWeight: W.semibold, color: T.mutedForeground }}>{label}</Box>
-			<Box style={{ fontSize: 40, fontWeight: W.black, color: T.primaryText, marginTop: 6, ...ellipsis }}>{value}</Box>
+			<Box style={{ fontSize: 40, fontWeight: W.bold, color: T.primaryText, marginTop: 6, ...ellipsis }}>{value}</Box>
 		</Box>
 	);
 }
@@ -66,7 +66,7 @@ function StatCell({ label, value }: { label: string; value: string }): ReactNode
 function RankBadge({ ranking, scopeLabel }: { ranking: WrappedRanking; scopeLabel: string }): ReactNode {
 	return (
 		<Box style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
-			<Box style={{ background: T.brand, color: T.brandForeground, borderRadius: 999, padding: '8px 26px', fontSize: 34, fontWeight: W.black }}>
+			<Box style={{ background: T.brand, color: T.brandForeground, borderRadius: 999, padding: '8px 26px', fontSize: 34, fontWeight: W.bold }}>
 				{`상위 ${ranking.topPercent}%`}
 			</Box>
 			<Box
@@ -89,8 +89,7 @@ function HourBars({ counts, peakHour }: { counts: readonly number[]; peakHour: n
 						width: 24,
 						height: Math.max(4, Math.round((count / max) * HOUR_BAR_MAX)),
 						borderRadius: 6,
-						background: hour === peakHour ? T.brand : T.borderStrong,
-						opacity: hour === peakHour ? 1 : 0.6
+						background: hour === peakHour ? T.brand : T.border
 					}}
 				/>
 			))}
@@ -115,7 +114,7 @@ export async function renderWrappedCard(input: WrappedCardInput): Promise<Buffer
 				<Box style={{ width: 88, height: 88, borderRadius: 44, background: T.surface2 }} />
 			)}
 			<Box style={{ flexDirection: 'column', marginLeft: 24, flex: 1, minWidth: 0 }}>
-				<Box style={{ fontSize: 48, fontWeight: W.black, letterSpacing: '-0.05em', color: T.foreground, ...ellipsis }}>
+				<Box style={{ fontSize: 48, fontWeight: W.bold, letterSpacing: '-0.02em', color: T.foreground, ...ellipsis }}>
 					{stripEmoji(input.displayName) || '이름 없음'}
 				</Box>
 				<Box
@@ -143,7 +142,7 @@ export async function renderWrappedCard(input: WrappedCardInput): Promise<Buffer
 					<SectionLabel text="신청한 곡" />
 					<Box style={{ alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 6 }}>
 						<Box style={{ alignItems: 'baseline' }}>
-							<Box style={{ fontSize: 88, fontWeight: W.black, color: T.primaryText, lineHeight: 1.05, letterSpacing: '-0.02em' }}>
+							<Box style={{ fontSize: 88, fontWeight: W.bold, color: T.primaryText, lineHeight: 1.05, letterSpacing: '-0.02em' }}>
 								{number(stats.totalPlays)}
 							</Box>
 							<Box style={{ fontSize: 40, fontWeight: W.semibold, color: T.foreground, marginLeft: 14 }}>곡</Box>
@@ -164,7 +163,7 @@ export async function renderWrappedCard(input: WrappedCardInput): Promise<Buffer
 								{stripEmoji(featured.artist) || '아티스트 정보 없음'}
 							</Box>
 							<Box
-								style={{ fontSize: 30, fontWeight: W.black, color: T.primaryText, marginTop: 10 }}
+								style={{ fontSize: 30, fontWeight: W.bold, color: T.primaryText, marginTop: 10 }}
 							>{`${number(featured.plays)}번`}</Box>
 						</Box>
 					</Box>
@@ -208,7 +207,6 @@ export async function renderWrappedCard(input: WrappedCardInput): Promise<Buffer
 										alignItems: 'center',
 										background: T.surface2,
 										borderRadius: 999,
-										border: `2px solid ${T.borderStrong}`,
 										padding: '10px 24px',
 										marginRight: 12,
 										marginBottom: 10,
@@ -219,7 +217,7 @@ export async function renderWrappedCard(input: WrappedCardInput): Promise<Buffer
 									<Box style={{ fontWeight: W.semibold, color: T.foreground, minWidth: 0, ...ellipsis }}>
 										{stripEmoji(artist.artist)}
 									</Box>
-									<Box style={{ fontWeight: W.black, color: T.primaryText, marginLeft: 12, flexShrink: 0 }}>
+									<Box style={{ fontWeight: W.bold, color: T.primaryText, marginLeft: 12, flexShrink: 0 }}>
 										{number(artist.plays)}
 									</Box>
 									{stats.topArtistRanking && stats.topArtistRanking.artist === artist.artist ? (

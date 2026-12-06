@@ -35,17 +35,16 @@ const PAD = 40;
 const AVATAR = 168;
 
 export const STATUS_COLOR: Record<ProfileCardInput['status'], string> = {
-	online: '#3ecf8e',
-	idle: '#f5b544',
-	dnd: '#ff7b8a',
-	invisible: '#8a8f9c'
+	online: '#3dd68c',
+	idle: '#ffca16',
+	dnd: '#ff977d',
+	invisible: '#8b8890'
 };
 
 export interface Theme {
 	background: string;
 	panel: string;
 	panelInner: string;
-	border: string;
 	foreground: string;
 	muted: string;
 	strong: string;
@@ -53,6 +52,7 @@ export interface Theme {
 	onAccent: string;
 	chipBg: string;
 	chipText: string;
+	panelShadow?: string;
 }
 
 export function darkTheme(t: CardTokens): Theme {
@@ -60,7 +60,6 @@ export function darkTheme(t: CardTokens): Theme {
 		background: t.background,
 		panel: t.surface1,
 		panelInner: t.surface2,
-		border: hexToRgba(t.borderStrong, 0.35),
 		foreground: t.foreground,
 		muted: t.mutedForeground,
 		strong: t.primaryText,
@@ -71,20 +70,20 @@ export function darkTheme(t: CardTokens): Theme {
 	};
 }
 
-export const DARK: Theme = { ...darkTheme(T), border: 'rgba(163, 125, 137, 0.35)' };
+export const DARK: Theme = darkTheme(T);
 
 export const LIGHT: Theme = {
-	background: '#fff9f9',
+	background: '#faf9fb',
 	panel: '#ffffff',
-	panelInner: '#fff0f0',
-	border: '#f3d3d6',
-	foreground: '#3a2c30',
-	muted: '#7d686d',
-	strong: '#4f1c2a',
+	panelInner: '#f2eff3',
+	foreground: '#211f26',
+	muted: '#65636d',
+	strong: '#3a0f1e',
 	accent: '#ee6f8b',
-	onAccent: '#4f1c2a',
-	chipBg: '#ffdada',
-	chipText: '#4f1c2a'
+	onAccent: '#3a0f1e',
+	chipBg: '#ffe9f0',
+	chipText: '#3a0f1e',
+	panelShadow: '0 2px 8px rgba(33, 31, 38, 0.08)'
 };
 
 export const loadImage = createAsyncLru<string>(96, (url) => fetchImageDataUri(url));
@@ -119,7 +118,7 @@ function StatTile({ theme, icon, value, label, accent }: { theme: Theme; icon: I
 				flex: 1,
 				flexDirection: 'column',
 				background: theme.panel,
-				border: `2px solid ${theme.border}`,
+				boxShadow: theme.panelShadow,
 				borderRadius: RADIUS.control,
 				padding: '20px 22px',
 				minWidth: 0
@@ -129,7 +128,7 @@ function StatTile({ theme, icon, value, label, accent }: { theme: Theme; icon: I
 			<Box
 				style={{
 					fontSize: value.length > 6 ? 30 : 40,
-					fontWeight: W.black,
+					fontWeight: W.bold,
 					color: theme.strong,
 					marginTop: value.length > 6 ? 20 : 12,
 					...ellipsis
@@ -175,9 +174,8 @@ export async function renderProfileCard(input: ProfileCardInput): Promise<Buffer
 	const theme: Theme = aura
 		? {
 				...base,
-				panel: 'rgba(0, 0, 0, 0.30)',
-				panelInner: 'rgba(0, 0, 0, 0.28)',
-				border: 'rgba(255, 255, 255, 0.14)',
+				panel: 'rgba(0, 0, 0, 0.32)',
+				panelInner: 'rgba(255, 255, 255, 0.08)',
 				strong: mixHex(accent, '#ffffff', 0.6),
 				accent,
 				chipBg: hexToRgba(accent, 0.3),
@@ -248,11 +246,11 @@ export async function renderProfileCard(input: ProfileCardInput): Promise<Buffer
 						{avatarUri ? (
 							<img src={avatarUri} style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2 }} />
 						) : (
-							<Box style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, background: theme.panelInner }} />
+							<Box style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, background: base.panelInner }} />
 						)}
 					</Box>
 					<Box style={{ flexDirection: 'column', marginLeft: 32, flex: 1, minWidth: 0 }}>
-						<Box style={{ fontSize: 54, fontWeight: W.black, color: theme.foreground, lineHeight: 1.1, ...ellipsis }}>{name}</Box>
+						<Box style={{ fontSize: 54, fontWeight: W.bold, color: theme.foreground, lineHeight: 1.1, ...ellipsis }}>{name}</Box>
 						<Box style={{ alignItems: 'center', marginTop: 6, minWidth: 0 }}>
 							<Box style={{ fontSize: 28, color: theme.muted, minWidth: 0, ...ellipsis }}>{`@${stripEmoji(input.username)}`}</Box>
 							{input.guildTag ? (
@@ -269,7 +267,7 @@ export async function renderProfileCard(input: ProfileCardInput): Promise<Buffer
 								style={{
 									alignItems: 'center',
 									background: theme.panel,
-									border: `2px solid ${theme.border}`,
+									boxShadow: theme.panelShadow,
 									borderRadius: 999,
 									padding: '6px 18px'
 								}}
@@ -338,14 +336,14 @@ export async function renderProfileCard(input: ProfileCardInput): Promise<Buffer
 							flexDirection: 'column',
 							marginTop: 22,
 							background: theme.panel,
-							border: `2px solid ${theme.border}`,
+							boxShadow: theme.panelShadow,
 							borderRadius: RADIUS.card,
 							padding: 24
 						}}
 					>
 						<Box style={{ alignItems: 'center', marginBottom: 16 }}>
 							<Icon name="disc-3" size={28} color={accent} strokeWidth={2.2} />
-							<Box style={{ fontSize: 26, fontWeight: W.black, color: theme.foreground, marginLeft: 10 }}>음악</Box>
+							<Box style={{ fontSize: 26, fontWeight: W.bold, color: theme.foreground, marginLeft: 10 }}>음악</Box>
 						</Box>
 						{input.nowPlaying ? (
 							<Box
@@ -360,7 +358,7 @@ export async function renderProfileCard(input: ProfileCardInput): Promise<Buffer
 								<Thumb uri={nowUri} size={84} accent={accent} />
 								<Box style={{ flexDirection: 'column', marginLeft: 18, flex: 1, minWidth: 0 }}>
 									<Box style={{ fontSize: 20, fontWeight: W.semibold, color: theme.strong }}>지금 재생 중</Box>
-									<Box style={{ fontSize: 28, fontWeight: W.black, color: theme.foreground, marginTop: 2, ...ellipsis }}>
+									<Box style={{ fontSize: 28, fontWeight: W.bold, color: theme.foreground, marginTop: 2, ...ellipsis }}>
 										{stripEmoji(input.nowPlaying.title)}
 									</Box>
 									<Box style={{ fontSize: 22, color: theme.muted, ...ellipsis }}>{stripEmoji(input.nowPlaying.artist)}</Box>
@@ -382,7 +380,7 @@ export async function renderProfileCard(input: ProfileCardInput): Promise<Buffer
 										alignItems: 'center',
 										justifyContent: 'center',
 										fontSize: 22,
-										fontWeight: W.black,
+										fontWeight: W.bold,
 										flexShrink: 0
 									}}
 								>

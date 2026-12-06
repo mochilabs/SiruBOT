@@ -1,4 +1,4 @@
-import { CARD_FONT, hexToRgba, RADIUS, stripEmoji, T, W } from '@sirubot/cards';
+import { CARD_FONT, hexToRgba, RADIUS, stripEmoji, W } from '@sirubot/cards';
 import { BOT_NAME } from '@sirubot/utils';
 import { ellipsis, LIGHT, loadImage, Pill, STATUS_COLOR, Thumb, type ProfileCardInput } from './profileCard.tsx';
 import { Box, Icon, renderCardPng } from '../shared/takumiKit.tsx';
@@ -36,7 +36,7 @@ export async function renderProfileCardTicket(input: ProfileTicketInput): Promis
 		<Box
 			style={{
 				width: PROFILE_TICKET_WIDTH,
-				background: theme.background,
+				background: theme.panel,
 				borderRadius: RADIUS.card,
 				overflow: 'hidden',
 				fontFamily: CARD_FONT,
@@ -54,7 +54,7 @@ export async function renderProfileCardTicket(input: ProfileTicketInput): Promis
 						<Box style={{ width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, background: theme.panelInner }} />
 					)}
 					<Box style={{ flexDirection: 'column', marginLeft: 26, flex: 1, minWidth: 0 }}>
-						<Box style={{ fontSize: 46, fontWeight: W.black, lineHeight: 1.1, color: theme.foreground, ...ellipsis }}>{name}</Box>
+						<Box style={{ fontSize: 46, fontWeight: W.bold, lineHeight: 1.1, color: theme.foreground, ...ellipsis }}>{name}</Box>
 						<Box style={{ alignItems: 'center', marginTop: 6, minWidth: 0 }}>
 							<Box style={{ fontSize: 24, color: theme.muted, minWidth: 0, ...ellipsis }}>{`@${handle}`}</Box>
 							{input.guildTag ? (
@@ -70,8 +70,7 @@ export async function renderProfileCardTicket(input: ProfileTicketInput): Promis
 							<Box
 								style={{
 									alignItems: 'center',
-									background: theme.panel,
-									border: `2px solid ${theme.border}`,
+									background: theme.panelInner,
 									borderRadius: 999,
 									padding: '5px 16px'
 								}}
@@ -99,7 +98,7 @@ export async function renderProfileCardTicket(input: ProfileTicketInput): Promis
 					</Box>
 				) : null}
 				{dates.length > 0 ? (
-					<Box style={{ marginTop: 14, flexWrap: 'wrap', paddingTop: 16, borderTop: `2px solid ${theme.border}` }}>
+					<Box style={{ marginTop: 14, flexWrap: 'wrap', paddingTop: 16, borderTop: `2px solid ${theme.panelInner}` }}>
 						{dates.map(([label, value]) => (
 							<Box key={label} style={{ alignItems: 'center', marginRight: 28 }}>
 								<Icon name="calendar" size={22} color={theme.muted} />
@@ -118,8 +117,7 @@ export async function renderProfileCardTicket(input: ProfileTicketInput): Promis
 								minWidth: 0,
 								alignItems: 'center',
 								marginLeft: i === 0 ? 0 : 12,
-								background: theme.panel,
-								border: `2px solid ${theme.border}`,
+								background: theme.panelInner,
 								borderRadius: RADIUS.control,
 								padding: '12px 16px'
 							}}
@@ -127,7 +125,7 @@ export async function renderProfileCardTicket(input: ProfileTicketInput): Promis
 							<Icon name={stat.icon} size={26} color={theme.accent} strokeWidth={2.2} />
 							<Box style={{ flexDirection: 'column', marginLeft: 12, minWidth: 0 }}>
 								<Box style={{ fontSize: 18, color: theme.muted }}>{stat.label}</Box>
-								<Box style={{ fontSize: 28, fontWeight: W.black, color: theme.strong }}>{stat.value}</Box>
+								<Box style={{ fontSize: 28, fontWeight: W.bold, color: theme.strong }}>{stat.value}</Box>
 							</Box>
 						</Box>
 					))}
@@ -137,8 +135,7 @@ export async function renderProfileCardTicket(input: ProfileTicketInput): Promis
 						style={{
 							flexDirection: 'column',
 							marginTop: 16,
-							background: theme.panel,
-							border: `2px solid ${theme.border}`,
+							background: theme.panelInner,
 							borderRadius: RADIUS.control,
 							padding: 18
 						}}
@@ -147,7 +144,7 @@ export async function renderProfileCardTicket(input: ProfileTicketInput): Promis
 							<Box
 								style={{
 									alignItems: 'center',
-									background: hexToRgba(theme.accent, 0.16),
+									background: theme.chipBg,
 									borderRadius: RADIUS.controlInner,
 									padding: 10
 								}}
@@ -155,7 +152,7 @@ export async function renderProfileCardTicket(input: ProfileTicketInput): Promis
 								<Thumb uri={nowUri} size={64} accent={theme.accent} />
 								<Box style={{ flexDirection: 'column', marginLeft: 14, flex: 1, minWidth: 0 }}>
 									<Box style={{ fontSize: 18, fontWeight: W.semibold, color: theme.strong }}>지금 재생 중</Box>
-									<Box style={{ fontSize: 24, fontWeight: W.black, color: theme.foreground, ...ellipsis }}>
+									<Box style={{ fontSize: 24, fontWeight: W.bold, color: theme.foreground, ...ellipsis }}>
 										{stripEmoji(input.nowPlaying.title)}
 									</Box>
 									<Box style={{ fontSize: 19, color: theme.muted, ...ellipsis }}>{stripEmoji(input.nowPlaying.artist)}</Box>
@@ -164,7 +161,7 @@ export async function renderProfileCardTicket(input: ProfileTicketInput): Promis
 						) : null}
 						{tracks.map((track, i) => (
 							<Box key={i} style={{ alignItems: 'center', marginTop: i === 0 && !input.nowPlaying ? 0 : 12 }}>
-								<Box style={{ width: 28, fontSize: 20, fontWeight: W.black, color: theme.muted }}>{String(i + 1)}</Box>
+								<Box style={{ width: 28, fontSize: 20, fontWeight: W.bold, color: theme.muted }}>{String(i + 1)}</Box>
 								<Thumb uri={trackUris[i] ?? null} size={44} accent={theme.accent} />
 								<Box style={{ flexDirection: 'column', marginLeft: 12, flex: 1, minWidth: 0 }}>
 									<Box style={{ fontSize: 22, fontWeight: W.semibold, color: theme.foreground, ...ellipsis }}>
@@ -185,17 +182,17 @@ export async function renderProfileCardTicket(input: ProfileTicketInput): Promis
 					alignItems: 'center',
 					justifyContent: 'space-between',
 					padding: '36px 0',
-					background: T.brand,
-					color: T.brandForeground,
-					borderLeft: `3px dashed ${hexToRgba(T.brandForeground, 0.4)}`
+					background: theme.accent,
+					color: theme.onAccent,
+					borderLeft: `3px dashed ${hexToRgba(theme.onAccent, 0.4)}`
 				}}
 			>
-				<Box style={{ fontSize: 20, fontWeight: W.black, letterSpacing: '0.12em' }}>MEMBER PASS</Box>
+				<Box style={{ fontSize: 20, fontWeight: W.bold, letterSpacing: '0.12em' }}>MEMBER PASS</Box>
 				<Box style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 0 }}>
 					<Box
 						style={{
 							fontSize: 64,
-							fontWeight: W.black,
+							fontWeight: W.bold,
 							whiteSpace: 'nowrap',
 							transform: 'rotate(-90deg)',
 							width: 64,
