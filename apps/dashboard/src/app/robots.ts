@@ -4,11 +4,15 @@ const BASE_URL = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").re
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-      disallow: ["/api/", "/profile", "/servers", "/player"],
-    },
+    rules: [
+      // A named group replaces "*" for that crawler, so Discord keeps reading the embed JSON.
+      { userAgent: "Discordbot", allow: "/" },
+      {
+        userAgent: "*",
+        allow: "/",
+        disallow: ["/api/", "/embeds/", "/invite/redirect", "/profile", "/servers", "/player"],
+      },
+    ],
     sitemap: `${BASE_URL}/sitemap.xml`,
   };
 }
