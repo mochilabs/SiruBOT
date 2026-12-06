@@ -260,6 +260,22 @@ export interface LyricsResult {
 	translation?: { status: 'ready' | 'pending' | 'none'; lines: Record<string, string> | null };
 }
 
+export const OHAASA_HISTORY_MAX_DAYS = 365;
+
+export const ohaasaHistoryQuerySchema = z.object({
+	days: z.coerce.number().int().min(1).max(OHAASA_HISTORY_MAX_DAYS).default(30)
+});
+
+/** One broadcast day: `ranks` maps zodiac code ("01"-"12") to that day's rank (1-12). */
+export interface OhaasaHistoryDay {
+	date: string;
+	ranks: Record<string, number>;
+}
+
+export interface OhaasaHistoryResponse {
+	days: OhaasaHistoryDay[];
+}
+
 export const weatherQuerySchema = z.object({
 	location: z.string().trim().min(1).max(200),
 	scope: z.enum(['now', 'today', 'tomorrow', 'week']).default('now')
