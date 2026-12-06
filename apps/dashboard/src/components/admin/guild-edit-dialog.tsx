@@ -70,27 +70,27 @@ interface AdminGuildDetail {
 const guildDetailFetcher = createApiFetcher<{ guild: AdminGuildDetail }>("서버 상세 정보를 불러오지 못했어요.");
 
 const REPEAT_ITEMS = [
-	{ value: "off", label: "끄기 (off)" },
-	{ value: "track", label: "한 곡 반복 (track)" },
-	{ value: "queue", label: "대기열 반복 (queue)" },
+	{ value: "off", label: "끄기" },
+	{ value: "track", label: "한 곡 반복" },
+	{ value: "queue", label: "대기열 반복" },
 ];
 
 const AI_MODE_ITEMS = [
-	{ value: "all", label: "모든 채널 (all)" },
-	{ value: "channels", label: "지정 채널만 (channels)" },
-	{ value: "off", label: "끄기 (off)" },
+	{ value: "all", label: "모든 채널" },
+	{ value: "channels", label: "지정 채널만" },
+	{ value: "off", label: "끄기" },
 ];
 
 const CHANNEL_MODE_ITEMS = [
-	{ value: "off", label: "끄기 (off)" },
-	{ value: "channels", label: "지정 채널만 (channels)" },
-	{ value: "all", label: "모든 채널 (all)" },
+	{ value: "off", label: "끄기" },
+	{ value: "channels", label: "지정 채널만" },
+	{ value: "all", label: "모든 채널" },
 ];
 
 const TTS_ANNOUNCE_ITEMS = [
-	{ value: "sequential", label: "순차 재생 (sequential)" },
-	{ value: "parallel", label: "동시 재생 (parallel)" },
-	{ value: "interrupt", label: "최신 우선 (interrupt)" },
+	{ value: "sequential", label: "순차 재생" },
+	{ value: "parallel", label: "동시 재생" },
+	{ value: "interrupt", label: "최신 우선" },
 ];
 
 export function GuildEditDialog({
@@ -220,7 +220,7 @@ export function GuildEditDialog({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="max-h-[88svh] overflow-y-auto sm:max-w-2xl">
 				<DialogHeader>
-					<DialogTitle className="font-mono">서버 데이터 편집 · {guildId}</DialogTitle>
+					<DialogTitle>서버 데이터 편집 <span className="font-mono text-muted-foreground">{guildId}</span></DialogTitle>
 					<DialogDescription>
 						변경 사항은 저장 즉시 DB에 반영되고 Redis를 통해 봇 캐시가 무효화돼요.
 					</DialogDescription>
@@ -470,7 +470,7 @@ export function GuildEditDialog({
 
 						<div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface-2 p-3">
 							<div className="space-y-0.5 text-xs">
-								<p className="font-bold text-foreground">위험 작업 · 데이터 초기화</p>
+								<p className="font-bold text-foreground">데이터 초기화</p>
 								<p className="text-muted-foreground">
 									AI 대화 기록을 비우거나 이 서버의 DB 행 전체를 삭제할 수 있어요.
 								</p>

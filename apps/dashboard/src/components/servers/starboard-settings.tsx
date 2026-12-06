@@ -155,7 +155,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 
           <SettingsSection
             title="제외 규칙"
-            summary={`${current.excludeSelf ? "본인 제외" : "본인 포함"} · 무시 ${current.ignoredChannelIds.length}개`}
+            summary={`${current.excludeSelf ? "본인 제외" : "본인 포함"}, 무시 ${current.ignoredChannelIds.length}개`}
           >
             <SettingsToggleRow
               title="본인 반응 제외"

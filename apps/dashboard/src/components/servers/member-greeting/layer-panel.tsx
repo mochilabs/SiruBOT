@@ -48,8 +48,8 @@ export function LayerPanel({ layers, selectedIds, saving, onSelect, onToggleHidd
 					<li
 						key={layer.id}
 						className={cn(
-							"flex items-center gap-1 rounded-control bg-surface-1 p-1",
-							selected && "ring-2 ring-ring"
+							"flex flex-wrap items-center gap-1 rounded-control p-1 hover:bg-surface-2",
+							selected && "bg-surface-2 ring-2 ring-ring"
 						)}
 					>
 						<button
@@ -66,17 +66,19 @@ export function LayerPanel({ layers, selectedIds, saving, onSelect, onToggleHidd
 							</span>
 						</button>
 						<Button
-							variant="icon"
-							size="sm"
+							variant="ghost"
+							size="icon-sm"
 							icon={<EyeToggleIcon visible={!hidden} size={14} />}
 							aria-label={hidden ? "레이어 보이기" : "레이어 숨기기"}
 							title={hidden ? "보이기" : "숨기기"}
 							onClick={() => onToggleHidden(layer.id)}
 							disabled={saving}
 						/>
+						{selected && (
+							<div className="flex w-full justify-end gap-1">
 						<Button
-							variant="icon"
-							size="sm"
+							variant="ghost"
+							size="icon-sm"
 							icon={<ChevronUp size={14} />}
 							aria-label="레이어 앞으로"
 							title="앞으로"
@@ -84,8 +86,8 @@ export function LayerPanel({ layers, selectedIds, saving, onSelect, onToggleHidd
 							disabled={saving || arrayIndex === layers.length - 1}
 						/>
 						<Button
-							variant="icon"
-							size="sm"
+							variant="ghost"
+							size="icon-sm"
 							icon={<ChevronDown size={14} />}
 							aria-label="레이어 뒤로"
 							title="뒤로"
@@ -93,8 +95,8 @@ export function LayerPanel({ layers, selectedIds, saving, onSelect, onToggleHidd
 							disabled={saving || arrayIndex === 0}
 						/>
 						<Button
-							variant="icon"
-							size="sm"
+							variant="ghost"
+							size="icon-sm"
 							icon={<Copy size={14} />}
 							aria-label="레이어 복제"
 							title="복제"
@@ -102,14 +104,16 @@ export function LayerPanel({ layers, selectedIds, saving, onSelect, onToggleHidd
 							disabled={saving}
 						/>
 						<Button
-							variant="icon"
-							size="sm"
+							variant="ghost"
+							size="icon-sm"
 							icon={<Trash2 size={14} />}
 							aria-label="레이어 삭제"
 							title="삭제"
 							onClick={() => onRemove(layer.id)}
 							disabled={saving}
 						/>
+							</div>
+						)}
 					</li>
 				);
 			})}

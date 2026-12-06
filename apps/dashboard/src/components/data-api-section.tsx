@@ -1,11 +1,11 @@
 "use client";
 
-import { Activity, Ban, Database, Gauge, Network, TriangleAlert } from "lucide-react";
+import { Ban, Network, TriangleAlert } from "lucide-react";
 import useSWR from "swr";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { SkeletonCard } from "@/components/ui/skeleton";
+import { SkeletonLine } from "@/components/ui/skeleton";
 import type { DataApiStatus } from "@/lib/data-api/types";
 
 function hitRate(status: DataApiStatus): string {
@@ -29,14 +29,9 @@ export function DataApiSection() {
     });
 
     const sectionHeader = (
-        <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary/10 text-primary-text">
-                <Database size={19} aria-hidden />
-            </div>
-            <div>
-                <h2 className="text-lg font-bold text-foreground">데이터 게이트웨이</h2>
-                <p className="text-sm text-muted-foreground">캐시와 외부 API 연동 상태</p>
-            </div>
+        <div>
+            <h2 className="text-lg font-bold text-foreground">데이터 게이트웨이</h2>
+            <p className="text-sm text-muted-foreground">캐시와 외부 API 연동 상태</p>
         </div>
     );
 
@@ -48,10 +43,13 @@ export function DataApiSection() {
                         {sectionHeader}
                     </div>
                     {isLoading ? (
-                        <div className="grid gap-3 sm:grid-cols-3">
-                            <SkeletonCard lines={2} avatar={false} />
-                            <SkeletonCard lines={2} avatar={false} />
-                            <SkeletonCard lines={2} avatar={false} />
+                        <div className="grid gap-4 sm:grid-cols-3">
+                            {[0, 1, 2].map((i) => (
+                                <div key={i} className="space-y-2">
+                                    <SkeletonLine width="4rem" />
+                                    <SkeletonLine width="5rem" height="h-7" />
+                                </div>
+                            ))}
                         </div>
                     ) : (
                         <p className="text-sm text-muted-foreground">데이터 게이트웨이 상태를 불러오지 못했어요.</p>
@@ -66,9 +64,9 @@ export function DataApiSection() {
     const healthy = data.ok && data.redis;
 
     const metrics = [
-        { label: "캐시 적중률", value: hitRate(data), detail: `${data.cache.redisHits + data.cache.memoryHits}회 적중`, icon: Gauge },
-        { label: "외부 호출", value: totals.calls.toLocaleString(), detail: `오류 ${totals.errors.toLocaleString()}회`, icon: Network },
-        { label: "재생 요청", value: Object.values(data.playback.counts).reduce((sum, count) => sum + count, 0).toLocaleString(), detail: "누적 이벤트", icon: Activity },
+        { label: "캐시 적중률", value: hitRate(data), detail: `${data.cache.redisHits + data.cache.memoryHits}회 적중` },
+        { label: "외부 호출", value: totals.calls.toLocaleString(), detail: `오류 ${totals.errors.toLocaleString()}회` },
+        { label: "재생 요청", value: Object.values(data.playback.counts).reduce((sum, count) => sum + count, 0).toLocaleString(), detail: "누적 이벤트" },
     ];
 
     return (
@@ -81,22 +79,18 @@ export function DataApiSection() {
                     </Badge>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-3">
-                    {metrics.map(({ label, value, detail, icon: Icon }) => (
-                        <div key={label} className="flex min-w-0 items-center gap-3 rounded-control bg-surface-2 p-4">
-                            <Icon size={17} className="shrink-0 text-muted-foreground" aria-hidden />
-                            <div className="min-w-0">
-                                <p className="text-xs text-muted-foreground">{label}</p>
-                                <p className="truncate text-lg font-bold tabular-nums text-foreground">{value}</p>
-                                <p className="truncate text-xs text-muted-foreground">{detail}</p>
-                            </div>
+                <dl className="grid gap-4 sm:grid-cols-3">
+                    {metrics.map(({ label, value, detail }) => (
+                        <div key={label} className="min-w-0">
+                            <dt className="text-xs text-muted-foreground">{label}</dt>
+                            <dd className="truncate text-2xl font-bold tabular-nums text-foreground">{value}</dd>
+                            <dd className="truncate text-xs text-muted-foreground/70">{detail}</dd>
                         </div>
                     ))}
-                </div>
-            </Card>
+                </dl>
 
-            <Card padding="md" className="gap-3">
-                <h3 className="text-sm font-bold text-foreground">최근 재생 오류</h3>
+                <div className="flex flex-col gap-3 border-t border-border-subtle pt-5">
+                <h3 className="text-sm font-semibold text-foreground">최근 재생 오류</h3>
                 {errors.length > 0 ? (
                     <ul className="space-y-2 text-sm">
                         {errors.map((e, i) => {
@@ -117,7 +111,7 @@ export function DataApiSection() {
                                         <span className="font-medium text-foreground">
                                             {isNode ? `음성 서버 ${e.nodeId ?? "알 수 없음"}` : e.trackTitle ?? "알 수 없는 곡"}
                                         </span>
-                                        {detail.filter(Boolean).map((part) => ` · ${part}`).join("")}
+                                        {detail.filter(Boolean).map((part) => `, ${part}`).join("")}
                                     </span>
                                 </li>
                             );
@@ -126,6 +120,7 @@ export function DataApiSection() {
                 ) : (
                     <p className="text-sm text-muted-foreground">최근 재생 오류가 없어요.</p>
                 )}
+                </div>
             </Card>
         </section>
     );

@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ArrowRight, ArrowUp, ChevronDown } from "lucide-react";
+import { ArrowRight, ArrowUp } from "lucide-react";
 
 import { RoleSelect } from "@/components/discord/role-select";
+import { ExpandChevron } from "@/components/motion/form-icons";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { Field } from "@/components/primitives/field";
 import { Button } from "@/components/ui/button";
@@ -41,10 +42,8 @@ import { useCustomCommandEditor } from "./use-custom-command-editor";
 function ChatPanelLabel() {
 	return (
 		<span className="space-y-0.5">
-			<span className="block text-xs font-medium text-muted-foreground">AI 도우미</span>
-			<span className="block text-sm text-muted-foreground">
-				만들고 싶은 명령어를 말하면 초안을 채우고, 이어서 다듬을 수 있어요.
-			</span>
+			<span className="block text-sm font-medium text-foreground">AI 도우미</span>
+			<span className="block text-xs text-muted-foreground/70">말로 부탁하면 초안을 채워요</span>
 		</span>
 	);
 }
@@ -141,22 +140,20 @@ export function CustomCommandEditor({
 			<DialogContent className="flex h-[calc(100dvh-1rem)] w-[calc(100%-2rem)] max-w-6xl flex-col gap-4 overflow-hidden sm:h-[90dvh] sm:max-w-6xl">
 				<DialogHeader>
 					<DialogTitle>{command ? "커스텀 명령어 수정" : "새 커스텀 명령어"}</DialogTitle>
-					<DialogDescription>
-						만들고 싶은 동작을 AI 도우미에게 말로 부탁하거나, 스텝을 직접 조립할 수 있어요.
+					<DialogDescription className="sr-only">
+						AI 도우미에게 부탁하거나 스텝을 직접 조립해 명령어를 만들어요.
 					</DialogDescription>
 				</DialogHeader>
 
-				<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+				<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
 					<div className="space-y-4 lg:col-start-1 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
 						<Field
 							label="실행 방식"
 							description={
-								command
-									? "실행 방식은 만들 때 정해지고 바꿀 수 없어요. 바꾸려면 삭제 후 새로 만드세요."
-									: "메시지 트리거는 채팅으로, 슬래시는 디스코드 명령어 목록으로 실행돼요."
+								command ? "만든 뒤에는 바꿀 수 없어요." : undefined
 							}
 						>
-							<div className="flex gap-2">
+							<div className="flex flex-wrap gap-2">
 								<Button
 									variant={method === "prefix" ? "primary" : "secondary"}
 									size="sm"
@@ -181,8 +178,8 @@ export function CustomCommandEditor({
 							label="이름"
 							description={
 								method === "slash"
-									? "한글, 영문 소문자, 숫자, `-`, `_`만 쓸 수 있어요 (20자 이하). 슬래시 `/이름`으로 실행해요."
-									: `공백 없이 20자 이하. 디스코드에서 \`${prefix}이름\`으로 실행해요. '도움말'은 예약어예요.`
+									? "한글, 영문 소문자, 숫자, -, _로 20자 이하"
+									: "공백 없이 20자 이하, '도움말'은 쓸 수 없어요"
 							}
 						>
 							<Input
@@ -203,7 +200,7 @@ export function CustomCommandEditor({
 							label={method === "slash" ? "설명 (필수)" : "설명 (선택사항)"}
 							description={
 								method === "slash"
-									? "슬래시 명령어 목록에 보여요. 100자 이내."
+									? "명령어 목록에 보여요"
 									: undefined
 							}
 						>
@@ -224,8 +221,8 @@ export function CustomCommandEditor({
 							label="실행 제한"
 							description={
 								roleAction
-									? "역할 변경 액션이 있어 실행 제한이 필수예요. 아무나 실행하면 역할을 마음대로 줄 수 있어요."
-									: "누가 이 명령어를 실행할 수 있는지 정해요. 기본은 모든 멤버예요."
+									? "역할을 바꾸는 스텝이 있어서 제한이 꼭 필요해요."
+									: undefined
 							}
 						>
 							<div className="space-y-2">
@@ -328,16 +325,16 @@ export function CustomCommandEditor({
 						</div>
 					</div>
 
-					<div className="order-first flex flex-col gap-2 rounded-menu bg-muted/20 p-3 lg:order-none lg:col-start-2 lg:row-start-1 lg:min-h-0">
+					<div className="order-first flex shrink-0 flex-col gap-2 p-0 lg:border-l lg:border-border-subtle lg:pl-4 lg:order-none lg:col-start-2 lg:row-start-1 lg:min-h-0">
 						<Button
 							variant="outline"
 							size="sm"
 							aria-expanded={chatOpen}
-							className="w-full justify-between p-3 text-left lg:hidden"
+							className="h-auto w-full justify-between whitespace-normal p-3 text-left lg:hidden"
 							onClick={() => setChatOpen((v) => !v)}
 						>
 							<ChatPanelLabel />
-							<ChevronDown size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
+							<ExpandChevron open={chatOpen} size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
 						</Button>
 						<div className="hidden lg:block">
 							<ChatPanelLabel />
@@ -357,7 +354,7 @@ export function CustomCommandEditor({
 							>
 								{chat.length === 0 ? (
 									<p className="px-1 py-6 text-center text-xs text-muted-foreground">
-										{'"인사말 보내고 3초 뒤에 서버 규칙 요약 알려줘"처럼 만들고 싶은 동작을 적어 보세요.'}
+										만들고 싶은 동작을 적어 보세요.
 									</p>
 								) : (
 									chat.map((turn, index) =>
@@ -409,7 +406,7 @@ export function CustomCommandEditor({
 							</div>
 
 							<p className="shrink-0 text-sm text-muted-foreground">
-								AI가 바꾼 내용은 폼에만 적용돼요. 만들기·수정 완료 버튼을 눌러야 서버에 반영돼요.
+								완료 버튼을 눌러야 서버에 저장돼요.
 							</p>
 						</div>
 					</div>

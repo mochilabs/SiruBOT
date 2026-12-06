@@ -107,7 +107,7 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
       )}
 
       <div>
-        <SettingsSection title="기본 채널" summary={`텍스트 ${nameOf(form.textChannelId)} · 음성 ${nameOf(form.voiceChannelId)}`} defaultOpen>
+        <SettingsSection title="기본 채널" summary={`텍스트 ${nameOf(form.textChannelId)}, 음성 ${nameOf(form.voiceChannelId)}`} defaultOpen>
         <Field
           htmlFor="channel-default-text"
           label="기본 텍스트 채널"

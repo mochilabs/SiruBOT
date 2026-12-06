@@ -85,7 +85,7 @@ export function GreetingTemplateField({
         ))}
       </div>
       <p className="text-sm text-muted-foreground">
-        {value.length}/{TEMPLATE_MAX} · 예시:{" "}
+        {value.length}/{TEMPLATE_MAX}, 예시:{" "}
         <span className="text-foreground font-semibold">
           {sampleTemplate(value.trim() || DEFAULT_CARD_CONFIGS[kind].template)}
         </span>

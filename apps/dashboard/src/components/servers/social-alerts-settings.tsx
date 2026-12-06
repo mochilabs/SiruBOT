@@ -183,7 +183,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 											</Badge>
 										</div>
 										<p className="truncate text-xs text-muted-foreground">
-											{metaParts.length > 0 ? metaParts.join(" · ") : "기본 프로필"}
+											{metaParts.length > 0 ? metaParts.join(", ") : "기본 프로필"}
 										</p>
 									</div>
 

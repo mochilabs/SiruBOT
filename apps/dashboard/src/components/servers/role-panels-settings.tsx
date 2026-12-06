@@ -183,10 +183,10 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
         />
       ) : (
         <ul className="divide-y divide-border-subtle">
-          {panels.map((panel, index) => (
+          {panels.map((panel) => (
             <li key={panel.id}>
               <RolePanelCard
-                open={expandedId ? expandedId === panel.id : index === 0}
+                open={expandedId === panel.id}
                 onToggle={() => setExpandedId((prev) => (prev === panel.id ? null : panel.id))}
                 guildId={guildId}
                 panel={panel}
@@ -387,7 +387,7 @@ function RolePanelCard({
               </Badge>
             </span>
             <span className="block text-xs text-muted-foreground">
-              {MODE_LABELS[panel.mode]?.split(" ")[0] ?? "버튼"} {panel.buttons.length}개 · 총{" "}
+              {MODE_LABELS[panel.mode]?.split(" ")[0] ?? "버튼"} {panel.buttons.length}개, 총{" "}
               {panel.clickCount}회 클릭
             </span>
           </span>

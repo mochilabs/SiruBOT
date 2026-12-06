@@ -116,7 +116,7 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
 
             <SettingsSection
               title="사용"
-              summary={form.jtcEnabled ? `켬${categoryName ? ` · ${categoryName}` : ""}` : "끔"}
+              summary={form.jtcEnabled ? `켬${categoryName ? `, ${categoryName}` : ""}` : "끔"}
               defaultOpen
             >
               <SettingsToggleRow
@@ -184,7 +184,7 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
               )}
             </SettingsSection>
 
-            <SettingsSection title="방 설정" summary={`${templatePreview} · ${form.jtcUserLimit === 0 ? "인원 제한 없음" : `${form.jtcUserLimit}명`}`}>
+            <SettingsSection title="방 설정" summary={`${templatePreview}, ${form.jtcUserLimit === 0 ? "인원 제한 없음" : `${form.jtcUserLimit}명`}`}>
               <Field htmlFor="jtc-template" label="방 이름 템플릿" description="{user}는 들어온 멤버의 이름으로 바뀌어요.">
                 <Input
                   id="jtc-template"
