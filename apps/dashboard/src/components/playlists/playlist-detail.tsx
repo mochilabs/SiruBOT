@@ -6,6 +6,7 @@ import { type Virtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, Clock, Edit, ExternalLink, GripVertical, Heart, MoreHorizontal, Music, Plus, Settings, Trash2 } from "lucide-react";
 
 import { ErrorPanel } from "@/components/error-panel";
+import { CheckBoxIcon } from "@/components/motion/check-box-icon";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -37,6 +38,7 @@ interface PlaylistDetailProps {
 	onOpenDelete: (id: string, name: string) => void;
 	onOpenAddTrack: () => void;
 	onRemoveTrack: (position: number, title: string) => void;
+	onRemoveTracks: (playlistTrackIds: string[]) => void;
 	draggedIdx: number | null;
 	reordering?: boolean;
 	onDragStart: (e: React.DragEvent, idx: number) => void;
@@ -59,6 +61,7 @@ export function PlaylistDetail({
 	onOpenDelete,
 	onOpenAddTrack,
 	onRemoveTrack,
+	onRemoveTracks,
 	draggedIdx,
 	reordering = false,
 	onDragStart,
@@ -75,6 +78,31 @@ export function PlaylistDetail({
 	const touchStartRef = useRef<{ clientY: number; clientX: number } | null>(null);
 	const touchActiveRef = useRef(false);
 	const headerRef = useRef<HTMLDivElement>(null);
+	// 플레이리스트를 바꾸면 선택 모드가 저절로 풀리도록 대상 id를 함께 들고 있어요
+	const [selection, setSelection] = useState<{ playlistId: string; ids: Set<string>; anchor: number | null } | null>(null);
+	const selecting = selection !== null && selection.playlistId === activePlaylist?.id;
+	const selectedIds = selecting ? tracks.filter((t) => selection.ids.has(t.playlistTrackId)).map((t) => t.playlistTrackId) : [];
+	const allSelected = selecting && tracks.length > 0 && selectedIds.length === tracks.length;
+
+	const startSelecting = () => activePlaylist && setSelection({ playlistId: activePlaylist.id, ids: new Set(), anchor: null });
+
+	const toggleTrack = (idx: number, range: boolean) => {
+		if (!selecting) return;
+		const ids = new Set(selection.ids);
+		const id = tracks[idx]!.playlistTrackId;
+		const select = !ids.has(id);
+		const from = range && selection.anchor !== null ? selection.anchor : idx;
+		for (const track of tracks.slice(Math.min(from, idx), Math.max(from, idx) + 1)) {
+			if (select) ids.add(track.playlistTrackId);
+			else ids.delete(track.playlistTrackId);
+		}
+		setSelection({ ...selection, ids, anchor: idx });
+	};
+
+	const toggleAll = () => {
+		if (!selecting) return;
+		setSelection({ ...selection, ids: new Set(allSelected ? [] : tracks.map((t) => t.playlistTrackId)), anchor: null });
+	};
 
 	const clearTouchTimer = () => {
 		if (touchTimerRef.current) {
@@ -230,11 +258,11 @@ export function PlaylistDetail({
 
 	return (
 		<div className="flex flex-col gap-6 h-full">
-			<Card padding="md" className="max-md:p-3.5">
+			<Card padding="md" className="max-md:p-4">
 				<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:flex md:flex-row md:justify-between md:gap-3">
 					<div className="min-w-0 flex-1 max-md:contents">
 						<div className="flex items-center gap-3 max-md:col-start-1 max-md:row-start-1">
-							<h2 className="min-w-0 break-words text-xl lg:text-2xl font-extrabold tracking-tight text-foreground flex items-center gap-2">
+							<h2 className="min-w-0 break-words text-xl lg:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
 								{activePlaylist.name === FAVORITES_PLAYLIST_NAME ? (
 									<Heart size={24} className="text-primary-text shrink-0" />
 								) : (
@@ -290,6 +318,11 @@ export function PlaylistDetail({
 								</DropdownMenuContent>
 							</DropdownMenu>
 						)}
+						{tracks.length > 0 && (
+							<Button variant="secondary" size="sm" aria-pressed={selecting} onClick={selecting ? () => setSelection(null) : startSelecting} className="px-3.5 font-bold">
+								{selecting ? "선택 취소" : "선택"}
+							</Button>
+						)}
 						<Button variant="primary" size="sm" onClick={onOpenAddTrack} className="px-4 font-bold">
 							<Plus size={16} className="mr-1.5" />
 							곡 추가
@@ -312,8 +345,21 @@ export function PlaylistDetail({
 						}
 					/>
 				) : (
-					<div ref={parentRef} className="overflow-auto flex-1 w-full">
-						<div ref={headerRef} className="hidden md:flex items-center px-4 py-3 border-b border-border-subtle bg-card text-xs font-extrabold text-muted-foreground sticky top-0 z-10">
+					<div ref={parentRef} className="overflow-auto flex-1 w-full" onKeyDown={(e) => { if (e.key === "Escape" && selecting) setSelection(null); }}>
+						{selecting && (
+							<div className="flex items-center gap-3 px-4 py-2 border-b border-border-subtle bg-card sticky top-0 z-10">
+								<label className="flex min-h-9 flex-1 cursor-pointer items-center gap-3 text-xs font-bold text-foreground pointer-coarse:min-h-11">
+									<input type="checkbox" className="peer sr-only" checked={allSelected} onChange={toggleAll} />
+									<CheckBoxIcon checked={allSelected} className="peer-focus-visible:ring-2 peer-focus-visible:ring-ring" />
+									<span aria-live="polite">{selectedIds.length}곡 선택</span>
+								</label>
+								<Button variant="destructive" size="sm" disabled={selectedIds.length === 0} onClick={() => onRemoveTracks(selectedIds)}>
+									<Trash2 size={14} />
+									삭제
+								</Button>
+							</div>
+						)}
+						<div ref={headerRef} className={`${selecting ? "hidden" : "hidden md:flex"} items-center px-4 py-3 border-b border-border-subtle bg-card text-xs font-bold text-muted-foreground sticky top-0 z-10`}>
 							<div className="w-12 text-center shrink-0">#</div>
 							<div className="flex-1 min-w-[240px]">곡 정보</div>
 							<div className="w-32 shrink-0 px-2">아티스트</div>
@@ -334,13 +380,17 @@ export function PlaylistDetail({
 								const isDragOver = dragOverIdx === idx && (draggedIdx !== null || touchDragIdx !== null) && draggedIdx !== idx && touchDragIdx !== idx;
 								return (
 									<div
-										key={track.id}
-										className={`absolute top-0 left-0 w-full flex items-center gap-2 md:gap-0 px-3 md:px-4 py-1.5 border-b border-border-subtle transition-colors hover:bg-surface-2/50 ${isDragging ? 'opacity-50 bg-primary/5' : ''} ${isDragOver ? 'ring-1 ring-inset ring-primary-control bg-primary/10' : ''}`}
+										key={track.playlistTrackId}
+										className={`absolute top-0 left-0 w-full flex items-center gap-2 md:gap-0 px-3 md:px-4 py-1.5 border-b border-border-subtle transition-colors hover:bg-surface-2/50 ${selecting ? 'cursor-pointer select-none' : ''} ${selecting && selection.ids.has(track.playlistTrackId) ? 'bg-primary/10' : ''} ${isDragging ? 'opacity-50 bg-primary/5' : ''} ${isDragOver ? 'ring-1 ring-inset ring-primary-control bg-primary/10' : ''}`}
 										style={{
 											height: `${virtualRow.size}px`,
 											transform: `translateY(${virtualRow.start}px)`,
 										}}
-										draggable
+										draggable={!selecting}
+										onClick={(e) => {
+											// 행 안의 링크·버튼·체크박스는 각자 동작해요
+											if (selecting && !(e.target as Element).closest("a, button, input, label")) toggleTrack(idx, e.shiftKey);
+										}}
 										aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
 										onDragStart={(e) => onDragStart(e, idx)}
 										onDragOver={(e) => {
@@ -356,8 +406,8 @@ export function PlaylistDetail({
 											onDragEnd();
 											setDragOverIdx(null);
 										}}
-										onKeyDown={handleKeyDown(idx)}
-										onTouchStart={handleTouchStart(idx)}
+										onKeyDown={selecting ? undefined : handleKeyDown(idx)}
+										onTouchStart={selecting ? undefined : handleTouchStart(idx)}
 										onTouchMove={handleTouchMove}
 										onTouchEnd={handleTouchEnd}
 										onTouchCancel={handleTouchCancel}
@@ -365,18 +415,32 @@ export function PlaylistDetail({
 										role="listitem"
 									>
 										<div className="flex w-5 md:w-10 shrink-0 select-none items-center justify-center">
-											<GripVertical
-												size={16}
-												className="text-muted-foreground cursor-grab active:cursor-grabbing touch-none"
-												aria-hidden
-											/>
+											{selecting ? (
+												<label className="flex min-h-9 cursor-pointer items-center justify-center pointer-coarse:min-h-11">
+													<input
+														type="checkbox"
+														className="peer sr-only"
+														aria-label={`${track.title} 선택`}
+														checked={selection.ids.has(track.playlistTrackId)}
+														onChange={() => {}}
+														onClick={(e) => toggleTrack(idx, e.shiftKey)}
+													/>
+													<CheckBoxIcon checked={selection.ids.has(track.playlistTrackId)} className="peer-focus-visible:ring-2 peer-focus-visible:ring-ring" />
+												</label>
+											) : (
+												<GripVertical
+													size={16}
+													className="text-muted-foreground cursor-grab active:cursor-grabbing touch-none"
+													aria-hidden
+												/>
+											)}
 										</div>
 										<span className="w-4 md:hidden shrink-0 text-center text-2xs font-bold tabular-nums text-muted-foreground">
 											{idx + 1}
 										</span>
 
 										<div className="flex-1 min-w-0 flex items-center gap-2.5 md:gap-3">
-											<div className="relative w-9 h-9 md:w-10 md:h-10 shrink-0 rounded-card overflow-hidden bg-muted/30 border border-border/40">
+											<div className="relative w-9 h-9 md:w-10 md:h-10 shrink-0 rounded-control-inner overflow-hidden bg-muted/30 border border-border/40">
 												{track.thumbnail ? (
 													// eslint-disable-next-line @next/next/no-img-element
 													<img src={track.thumbnail} alt="" className="w-full h-full object-cover" />
@@ -392,7 +456,7 @@ export function PlaylistDetail({
 														href={track.url!}
 														target="_blank"
 														rel="noopener noreferrer"
-														className="block truncate font-medium text-foreground text-sm leading-tight mb-0.5 hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
+														className="block truncate font-medium text-foreground text-sm leading-tight mb-0.5 hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
 													>
 														{track.title}
 													</a>

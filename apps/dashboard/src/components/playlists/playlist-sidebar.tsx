@@ -39,7 +39,7 @@ export function PlaylistSidebar({
 
 	return (
 		<div className="hidden w-full lg:block lg:w-80 shrink-0 lg:sticky lg:top-24 lg:z-10">
-			<Card padding="none" className="overflow-hidden max-h-[calc(100svh-8rem)] lg:min-h-[400px]">
+			<Card padding="none" className="overflow-hidden max-h-[calc(100svh-8rem)]">
 				{playlists.length >= 5 && (
 					<div className="p-3 shrink-0">
 						<InputGroup>
@@ -87,7 +87,7 @@ export function PlaylistSidebar({
 										aria-current={isActive ? "true" : undefined}
 										className={`
 											flex-1 flex items-center justify-between px-3 py-2.5 rounded-menu text-left select-none cursor-pointer transition-colors duration-fast
-											${isActive ? "text-primary-text font-bold" : "text-muted-foreground hover:text-foreground hover:bg-accent/10"}
+											${isActive ? "text-primary-text font-bold" : "text-muted-foreground hover:text-foreground hover:bg-accent"}
 										`}
 									>
 										<div className="flex items-center gap-2 min-w-0">

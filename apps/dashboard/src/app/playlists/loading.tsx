@@ -15,7 +15,7 @@ export default function PlaylistsLoading() {
 				description="내 플레이리스트를 만들고 곡 순서를 편집할 수 있어요."
 			/>
 
-			<div className="flex flex-col items-start gap-4 lg:flex-row lg:gap-8">
+			<div className="flex flex-col items-start gap-6 lg:flex-row lg:gap-8">
 				<Card padding="md" className="hidden w-full shrink-0 space-y-3 lg:block lg:w-80">
 					<div className="flex items-center justify-between">
 						<SkeletonLine width="6rem" height="h-5" />
@@ -29,7 +29,11 @@ export default function PlaylistsLoading() {
 					</div>
 				</Card>
 
-				<div className="flex w-full flex-1 flex-col gap-4 lg:min-h-[500px]">
+				<div className="flex w-full flex-1 flex-col gap-6 lg:min-h-[500px]">
+					<div className="flex w-full items-center gap-2 lg:hidden">
+						<SkeletonLine width="100%" height="h-11 sm:h-10" className="min-w-0 flex-1" />
+						<SkeletonLine width="2.75rem" height="h-11" className="shrink-0" />
+					</div>
 					<Card padding="md" className="space-y-3">
 						<SkeletonLine width="14rem" height="h-7" />
 						<SkeletonLine width="10rem" height="h-4" />

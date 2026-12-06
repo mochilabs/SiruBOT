@@ -25,13 +25,13 @@ interface PlaylistSelectMobileProps {
 export function PlaylistSelectMobile({ playlists, activePlaylistId, onSelect, onCreateNew }: PlaylistSelectMobileProps) {
 	const favorited = playlists[0]?.name === FAVORITES_PLAYLIST_NAME ? playlists.slice(0, 1) : [];
 	const customs = favorited.length ? playlists.slice(1) : playlists;
-	const label = (playlist: Playlist) => `${playlist.name} · ${playlist._count?.tracks ?? 0}곡`;
+	const label = (playlist: Playlist) => `${playlist.name}, ${playlist._count?.tracks ?? 0}곡`;
 
 	return (
 		<div className="flex w-full items-center gap-2 lg:hidden">
 			<div className="min-w-0 flex-1">
 				<Select value={activePlaylistId ?? ""} onValueChange={(value: string | null) => { if (value) onSelect(value); }}>
-					<SelectTrigger className="w-full">
+					<SelectTrigger className="w-full max-sm:h-11">
 						{/* Base UI Select.Value는 items/children 함수가 없으면 raw value(UUID)를 그대로 표시한다. */}
 						<SelectValue placeholder="플레이리스트 선택...">
 							{(value: string) => {
