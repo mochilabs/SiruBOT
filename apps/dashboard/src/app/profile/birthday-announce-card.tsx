@@ -5,13 +5,12 @@ import { PartyPopper } from "lucide-react";
 
 import { EmptyState } from "@/components/primitives/empty-state";
 import type { EnrichedGuild } from "@/components/servers/guild-card.types";
-import { Avatar } from "@/components/ui/avatar";
+import { GuildIcon } from "@/components/servers/guild-icon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import { discordGuildIconUrl } from "@/lib/discord-cdn";
 import { useAuthedSWR } from "@/lib/swr";
 
 export function BirthdayAnnounceCard({ hasBirthday }: { hasBirthday: boolean }) {
@@ -53,12 +52,9 @@ export function BirthdayAnnounceCard({ hasBirthday }: { hasBirthday: boolean }) 
   };
 
   return (
-    <Card padding="sm">
+    <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <PartyPopper className="h-4 w-4 text-primary-text" aria-hidden />
-          생일 축하 받기
-        </CardTitle>
+        <CardTitle>생일 축하 받기</CardTitle>
         <CardDescription className="text-xs leading-tight">
           서버마다 따로 켜요. 켠 서버가 생일 축하를 사용 중이면 생일 당일에 카드로 축하해요.
           {!hasBirthday && " 먼저 위에서 생일을 등록해 주세요."}
@@ -85,13 +81,8 @@ export function BirthdayAnnounceCard({ hasBirthday }: { hasBirthday: boolean }) 
           <EmptyState size="sm" icon={PartyPopper} title="시루봇이 있는 서버가 없어요" description="서버에 시루봇을 초대하면 여기서 켤 수 있어요." />
         ) : (
           installed.map((guild) => (
-            <div key={guild.id} className="flex items-center gap-x-3 rounded-control bg-surface-2 px-3 py-2">
-              <Avatar
-                size="xs"
-                src={guild.icon ? discordGuildIconUrl(guild.id, guild.icon, 64) : undefined}
-                alt=""
-                fallback={guild.name.slice(0, 1)}
-              />
+            <div key={guild.id} className="flex items-center gap-x-3 border-b border-border-subtle py-2 last:border-b-0">
+              <GuildIcon guild={guild} className="h-8 w-8 text-sm" />
               <span className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">{guild.name}</span>
               <Switch
                 checked={enabledIds.has(guild.id)}
