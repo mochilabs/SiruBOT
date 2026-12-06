@@ -49,10 +49,12 @@ export default function TermsPage() {
     <Container>
       <PageHeader title="이용약관" description="시루봇 서비스 이용약관이에요. 아래 내용을 확인해 주세요." />
       <div className="space-y-6">
+        <Card padding="none" className="gap-0 divide-y divide-border-subtle max-sm:bg-transparent max-sm:shadow-none">
         {sections.map((section) => (
-          <Card key={section.title} padding="lg">
-            <h2 className="text-lg font-bold text-foreground">{section.title}</h2>
-            <p className="mt-2 text-sm font-medium leading-relaxed text-muted-foreground">
+          <section key={section.title} className="grid gap-2 px-6 py-6 max-sm:px-0 lg:grid-cols-12 lg:gap-8">
+            <h2 className="break-keep text-base font-bold text-foreground lg:col-span-3">{section.title}</h2>
+            <div className="lg:col-span-9">
+            <p className="max-w-prose break-keep text-sm font-medium leading-relaxed text-muted-foreground">
               {section.description}
             </p>
             {"link" in section && section.link ? (
@@ -60,8 +62,10 @@ export default function TermsPage() {
                 {section.link.label}
               </Link>
             ) : null}
-          </Card>
+            </div>
+          </section>
         ))}
+        </Card>
         <p className="text-xs font-medium text-muted-foreground">최종 업데이트: 2026년 10월 25일</p>
       </div>
     </Container>

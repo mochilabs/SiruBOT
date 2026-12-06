@@ -21,8 +21,7 @@ interface LicenseListProps {
 	total: number;
 }
 
-const rowClass =
-	"flex min-w-0 items-center gap-2 rounded-control bg-surface-2 px-3 py-1.5 text-sm";
+const rowClass = "flex min-w-0 items-center gap-2 py-1.5 text-sm pointer-coarse:min-h-11";
 
 export function LicenseList({ entries, summary, total }: LicenseListProps) {
 	const [query, setQuery] = useState("");
@@ -51,10 +50,10 @@ export function LicenseList({ entries, summary, total }: LicenseListProps) {
 	return (
 		<Card padding="lg" className="gap-4">
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<h2 className="text-base font-extrabold tracking-tight text-foreground">
+				<h2 className="text-base font-bold tracking-tight text-foreground">
 					코드 의존성 <span className="font-medium text-muted-foreground">총 {total.toLocaleString()}개</span>
 				</h2>
-				<span className="text-xs text-muted-foreground">직접 · 전이 의존성 전체 고지예요</span>
+				<span className="text-xs text-muted-foreground">직접 의존성과 전이 의존성을 모두 고지해요</span>
 			</div>
 
 			<form onSubmit={(event) => event.preventDefault()}>
@@ -62,7 +61,7 @@ export function LicenseList({ entries, summary, total }: LicenseListProps) {
 					type="search"
 					value={query}
 					onChange={(event) => setQuery(event.target.value)}
-					placeholder="패키지 이름 · 라이선스"
+					placeholder="패키지 이름이나 라이선스"
 					aria-label="패키지 검색"
 				/>
 			</form>
@@ -74,22 +73,21 @@ export function LicenseList({ entries, summary, total }: LicenseListProps) {
 					description="검색어를 비우거나 다른 검색어로 시도해 주세요."
 				/>
 			) : (
-				<div className="space-y-2">
+				<div className="divide-y divide-border-subtle border-t border-border-subtle">
 					{groups.map(({ license, items }) => (
-						<details key={license} open={trimmed ? true : undefined} className="group rounded-card">
-							<summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-4 py-2.5 text-sm font-bold text-foreground hover:bg-surface-2 transition-colors duration-fast">
+						<details key={license} open={trimmed ? true : undefined} className="group">
+							<summary className="flex cursor-pointer select-none items-center justify-between gap-2 rounded-row px-2 py-3 text-sm font-bold text-foreground hover:bg-surface-2 transition-colors duration-fast">
 								<span className="min-w-0 truncate">{license}</span>
 								<Badge size="sm" variant="default">
 									{items.length.toLocaleString()}개
 								</Badge>
 							</summary>
-							<ol className="space-y-1 px-3 pb-3 pt-2">
+							<ol className="grid gap-x-8 px-2 pb-3 sm:grid-cols-2 lg:grid-cols-3">
 								{items.map((entry) => (
 									<li key={entry.name} className={rowClass}>
 										<span className="min-w-0 flex-1 truncate">
 											<span className="truncate font-semibold text-foreground">{entry.name}</span>
 										</span>
-										<span className="hidden max-w-56 truncate text-xs text-muted-foreground sm:block">{entry.license}</span>
 										{entry.url && (
 											<a
 												href={entry.url}

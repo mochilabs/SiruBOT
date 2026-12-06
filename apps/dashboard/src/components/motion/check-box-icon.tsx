@@ -13,7 +13,7 @@ export function CheckBoxIcon({ checked, className }: { checked: boolean; classNa
 		<m.span
 			aria-hidden="true"
 			className={cn(
-				"inline-flex size-5 shrink-0 items-center justify-center rounded-control transition-colors duration-fast",
+				"inline-flex size-5 shrink-0 items-center justify-center rounded-[0.375rem] transition-colors duration-fast",
 				checked ? "bg-primary-control text-primary-control-text" : "bg-input shadow-control-boundary",
 				className,
 			)}
