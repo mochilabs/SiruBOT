@@ -299,7 +299,10 @@ export class ChannelHistoryStore implements Stoppable {
 	}
 
 	public trackSummary(channelId: string, job: Promise<void>): void {
-		this.summaryJobs.set(channelId, job.finally(() => this.summaryJobs.delete(channelId)));
+		this.summaryJobs.set(
+			channelId,
+			job.finally(() => this.summaryJobs.delete(channelId))
+		);
 	}
 
 	/** 종료: 진행 중인 요약을 먼저 기다린 뒤 예약된 저장을 취소하고 지금 써요. 이후 저장 요청은 받지 않아요. */

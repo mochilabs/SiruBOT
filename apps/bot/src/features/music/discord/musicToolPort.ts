@@ -15,8 +15,7 @@ export function createMusicToolPort(deps: { lavalink: LavalinkDeps }): MusicTool
 		checkDJOrAlone,
 		checkManageGuild,
 		checkCanAddTracks: async (guildId, member) => {
-			const botVoiceChannelId =
-				member.guild.members.me?.voice.channelId ?? deps.lavalink.audio.getPlayer(guildId)?.voiceChannelId ?? null;
+			const botVoiceChannelId = member.guild.members.me?.voice.channelId ?? deps.lavalink.audio.getPlayer(guildId)?.voiceChannelId ?? null;
 			const djRoleId = await guildPlayback.getDJRole(deps.lavalink.guildService, guildId);
 			return canAddTracks(actorFromMember(member), botVoiceChannelId, djRoleId);
 		},
