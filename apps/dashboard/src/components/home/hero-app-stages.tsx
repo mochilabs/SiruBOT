@@ -8,6 +8,7 @@ import { LayoutDashboard, MessageSquare } from "lucide-react";
 import { DiscordCommandAnimation, type ShowcasePlayerSync } from "@/components/home/discord-command-animation";
 import { useDemoPlayback } from "@/components/home/hero-demo-playback";
 import { HeroDashboardStage } from "@/components/home/hero-stage-dashboard";
+import { PILL_SWITCH_GROUP, pillSwitchItem } from "@/components/home/pill-switch";
 import { motionSlow } from "@/components/motion/durations";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
@@ -113,37 +114,6 @@ export function HeroCompositeStage() {
 				if (event.key !== "Tab") updatePauseReason("manual", true);
 			}}
 		>
-			<div role="tablist" aria-label="시루 미리보기" className="mb-4 flex min-w-0 gap-1 px-0.5" onKeyDown={onTabKeyDown}>
-				{TABS.map((item) => {
-					const selected = item.id === tab;
-					return (
-						<button
-							key={item.id}
-							ref={(node) => {
-								if (node) tabRefs.current.set(item.id, node);
-								else tabRefs.current.delete(item.id);
-							}}
-							type="button"
-							role="tab"
-							id={`hero-tab-${item.id}`}
-							aria-selected={selected}
-							aria-controls={`hero-panel-${item.id}`}
-							tabIndex={selected ? 0 : -1}
-							onClick={() => selectTab(item.id)}
-							className={cn(
-								"inline-flex cursor-pointer items-center gap-1.5 rounded-control px-2.5 py-1.5 text-xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
-								selected
-									? "bg-surface-2 text-foreground shadow-sm ring-1 ring-border-subtle"
-									: "text-muted-foreground hover:text-foreground",
-							)}
-						>
-							<item.icon size={14} aria-hidden />
-							<span className="whitespace-nowrap">{item.label}</span>
-						</button>
-					);
-				})}
-			</div>
-
 			<div className="relative h-[30rem] sm:h-[32rem]">
 				{TABS.map((item) => {
 					const isFront = item.id === tab;
@@ -187,12 +157,45 @@ export function HeroCompositeStage() {
 										}}
 									/>
 								) : (
-									<HeroDashboardStage />
+									<HeroDashboardStage active={demoRunning && isFront} />
 								)}
 							</div>
 						</m.div>
 					);
 				})}
+				<div role="tablist" aria-label="시루 미리보기" className={cn(PILL_SWITCH_GROUP, "absolute -top-5 left-0 z-30")} onKeyDown={onTabKeyDown}>
+					{TABS.map((item) => {
+						const selected = item.id === tab;
+						return (
+							<button
+								key={item.id}
+								ref={(node) => {
+									if (node) tabRefs.current.set(item.id, node);
+									else tabRefs.current.delete(item.id);
+								}}
+								type="button"
+								role="tab"
+								id={`hero-tab-${item.id}`}
+								aria-selected={selected}
+								aria-controls={`hero-panel-${item.id}`}
+								tabIndex={selected ? 0 : -1}
+								onClick={() => selectTab(item.id)}
+								className={pillSwitchItem(selected, "bg-foreground/5")}
+							>
+								{selected && (
+									<span
+										key={tab}
+										aria-hidden
+										className="absolute inset-0 origin-left bg-foreground/15"
+										style={rotationEnabled && inView ? { animation: `toast-progress ${ROTATE_MS}ms linear reverse forwards` } : undefined}
+									/>
+								)}
+								<item.icon size={14} aria-hidden className="relative" />
+								<span className="relative whitespace-nowrap">{item.label}</span>
+							</button>
+						);
+					})}
+				</div>
 			</div>
 		</div>
 	);

@@ -3,7 +3,7 @@
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
 
-import { Button } from "@/components/ui/button";
+import { PILL_SWITCH_GROUP, pillSwitchItem } from "@/components/home/pill-switch";
 import { cn } from "@/lib/utils";
 
 interface Card {
@@ -59,19 +59,17 @@ export function StackedPreviews({ cards, active }: { cards: readonly [Card, Card
 					);
 				})}
 			</div>
-			<div className="mt-4 flex justify-center gap-1.5" role="group" aria-label="미리보기 선택">
+			<div className={cn(PILL_SWITCH_GROUP, "mx-auto mt-4")} role="group" aria-label="미리보기 선택">
 				{cards.map((card, index) => (
-					<Button
+					<button
 						key={card.label}
-						variant="state-toggle"
-						size="sm"
-						active={index === front}
+						type="button"
 						aria-pressed={index === front}
 						onClick={() => setFront(index)}
-						className="pointer-coarse:min-h-11"
+						className={pillSwitchItem(index === front)}
 					>
-						{card.label}
-					</Button>
+						<span className="whitespace-nowrap">{card.label}</span>
+					</button>
 				))}
 			</div>
 		</div>

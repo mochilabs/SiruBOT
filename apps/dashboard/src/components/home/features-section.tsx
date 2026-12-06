@@ -2,7 +2,7 @@
 
 import { AutomixStage } from "@/components/home/automix-stage";
 import { type ChapterFeature, FeatureChapter } from "@/components/home/feature-chapter";
-import { FeatureCatalogSection, FeatureShowcaseSection } from "@/components/home/feature-showcase-section";
+import { FeatureShowcaseSection } from "@/components/home/feature-showcase-section";
 import { AccentThemePreview } from "@/components/home/previews/accent-theme-preview";
 import { AiChatPreview } from "@/components/home/previews/ai-chat-preview";
 import { AudioFilterPreview } from "@/components/home/previews/audio-filter-preview";
@@ -16,12 +16,6 @@ import { WebPlayerMock } from "@/components/home/previews/web-player-mock";
 import { StackedPreviews } from "@/components/home/stacked-previews";
 
 const MUSIC: readonly ChapterFeature[] = [
-	{ title: "곡이 바뀌어도 흐름은 그대로", description: "오토믹스가 두 곡의 박자를 맞추고, 곡마다 어울리는 전환 효과를 골라 이어 붙여요.", preview: <AutomixStage /> },
-	{
-		title: "10밴드 EQ로 내 취향대로",
-		description: "베이스 부스트, 나이트코어, 노래방 같은 필터를 한 번에 바꾸고, 싱크 가사가 곡 속도에 맞춰 따라와요.",
-		preview: <AudioFilterPreview />,
-	},
 	{
 		title: "재생도 설정도 웹에서 바로",
 		description: "Discord에서 쓰던 플레이어를 브라우저에서도 그대로 써요. 재생, 건너뛰기, 대기열을 명령어 없이 바꿔요.",
@@ -37,6 +31,12 @@ const MUSIC: readonly ChapterFeature[] = [
 		),
 	},
 	{ title: "마이크 없이도 같이 떠들어요", description: "채팅을 음성 채널에서 읽어줘요. 노래가 나오는 중에도 곡 위에 겹쳐 들려요.", preview: <ChatTtsPreview /> },
+	{ title: "곡이 바뀌어도 흐름은 그대로", description: "오토믹스가 두 곡의 박자를 맞추고, 곡마다 어울리는 전환 효과를 골라 이어 붙여요.", preview: <AutomixStage /> },
+	{
+		title: "10밴드 EQ로 내 취향대로",
+		description: "베이스 부스트, 나이트코어, 노래방 같은 필터를 한 번에 바꾸고, 싱크 가사가 곡 속도에 맞춰 따라와요.",
+		preview: <AudioFilterPreview />,
+	},
 ];
 
 const CHAT: readonly ChapterFeature[] = [
@@ -68,11 +68,10 @@ const SERVER: readonly ChapterFeature[] = [
 export function FeaturesSection() {
 	return (
 		<div id="features">
-			<FeatureChapter icon="headphone" name="음악" title="음악은 끊기지 않게." features={MUSIC} />
-			<FeatureChapter icon="speech" name="AI · 채팅" title="채팅방이 더 똑똑해져요." features={CHAT} reverse />
-			<FeatureChapter icon="dashboard" name="서버 꾸미기" title="우리 서버답게 꾸며요." features={SERVER} />
+			<FeatureChapter name="음악" title="음악은 끊기지 않게" features={MUSIC} />
+			<FeatureChapter name="AI 채팅" title="AI가 채팅방을 거들어요" features={CHAT} reverse />
+			<FeatureChapter name="서버 꾸미기" title="우리 서버답게 꾸며요" features={SERVER} />
 			<FeatureShowcaseSection />
-			<FeatureCatalogSection />
 		</div>
 	);
 }

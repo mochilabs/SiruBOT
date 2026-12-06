@@ -19,8 +19,9 @@ import {
 	Volume2,
 } from "lucide-react";
 
+import { CURSOR_MOVE_S, CURSOR_PRESS_MS, HIDDEN_CURSOR, MockCursor, type MockCursorState, pointInside } from "@/components/home/mock-cursor";
 import { SiruIcon } from "@/components/home/siru-icon";
-import { motionBase, motionFast, motionSlow } from "@/components/motion/durations";
+import { motionBase, motionFast } from "@/components/motion/durations";
 import { Card } from "@/components/ui/card";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { cn } from "@/lib/utils";
@@ -285,7 +286,7 @@ function NodeMeta() {
 		<>
 			<span className="inline-flex items-center gap-1">
 				<SiruIcon name="radioWave" size={12} />
-				main
+				음성 서버-1
 			</span>
 			<span className="inline-flex items-center gap-1">
 				<SiruIcon name="volumeUp" size={12} />
@@ -356,11 +357,13 @@ function PlayResult({
 					</span>
 				</Heading>
 				<Subtext>
-					<span className="inline-flex items-center gap-1">
-						<SiruIcon name="cd" size={12} />
-						{LEMON.artist}
-					</span>{" "}
-					<span className={COMMAND_MENTION}>@사용자</span>
+					<span className="flex min-w-0 items-center gap-1.5">
+						<span className="inline-flex min-w-0 items-center gap-1">
+							<SiruIcon name="cd" size={12} className="shrink-0" />
+							<span className="truncate">{LEMON.artist}</span>
+						</span>
+						<span className={cn(COMMAND_MENTION, "shrink-0 leading-4")}>@사용자</span>
+					</span>
 				</Subtext>
 				<Subtext>대기열 3곡 남음 · 12:36 재생 예정</Subtext>
 			</Section>
@@ -454,11 +457,13 @@ function NowPlayingResult({
 							<TrackTitle>{track.title}</TrackTitle>
 						</Heading>
 						<Subtext>
-							<span className="inline-flex items-center gap-1">
-								<SiruIcon name="cd" size={12} />
-								{track.artist}
-							</span>{" "}
-							<span className={COMMAND_MENTION}>@사용자</span>
+							<span className="flex min-w-0 items-center gap-1.5">
+								<span className="inline-flex min-w-0 items-center gap-1">
+									<SiruIcon name="cd" size={12} className="shrink-0" />
+									<span className="truncate">{track.artist}</span>
+								</span>
+								<span className={cn(COMMAND_MENTION, "shrink-0 leading-4")}>@사용자</span>
+							</span>
 						</Subtext>
 						<div className="flex items-center gap-2 pt-0.5 text-2xs tabular-nums text-discord-text-muted">
 							<span data-discord-elapsed>{formatDuration(position)}</span>
@@ -820,12 +825,9 @@ const PHASES = ["typing", "sent", "thinking", "reply"] as const;
 type Phase = (typeof PHASES)[number];
 
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
-const EASE_IN_OUT = [0.77, 0, 0.175, 1] as const;
 const TYPE_MS = 48;
-const CURSOR_MOVE_S = 0.52;
 const HOLD_AFTER_CLICK_MS = 2400;
 const HOLD_NO_TARGET_MS = 3200;
-const PRESS_MS = 160;
 
 interface ExchangeProps {
 	slide: SlideConfig;
@@ -925,14 +927,6 @@ function Exchange({
 	);
 }
 
-interface CursorState {
-	x: number;
-	y: number;
-	visible: boolean;
-	pressed: boolean;
-	tick: number;
-}
-
 interface DiscordCommandAnimationProps {
 	activeSlide?: number;
 	active?: boolean;
@@ -978,7 +972,8 @@ export function DiscordCommandAnimation({
 	const [typed, setTyped] = useState(fullText.length);
 	const [focused, setFocused] = useState(false);
 	const [clicked, setClicked] = useState(false);
-	const [cursor, setCursor] = useState<CursorState>({ x: 0, y: 0, visible: false, pressed: false, tick: 0 });
+	const [cursor, setCursor] = useState<MockCursorState>(HIDDEN_CURSOR);
+	const cursorPlacedRef = useRef(false);
 	const cardRef = useRef<HTMLDivElement>(null);
 	const composerRef = useRef<HTMLDivElement>(null);
 	const onDoneRef = useRef(onDone);
@@ -1048,15 +1043,7 @@ export function DiscordCommandAnimation({
 
 		const center = (el: Element | null | undefined) => {
 			const card = cardRef.current;
-			if (!card || !el) return null;
-			const c = card.getBoundingClientRect();
-			const r = el.getBoundingClientRect();
-			const scaleX = card.offsetWidth > 0 ? c.width / card.offsetWidth : 1;
-			const scaleY = card.offsetHeight > 0 ? c.height / card.offsetHeight : 1;
-			return {
-				x: (r.left - c.left + r.width / 2) / scaleX,
-				y: (r.top - c.top + r.height / 2) / scaleY,
-			};
+			return card && el ? pointInside(card, el) : null;
 		};
 		const moveTo = (el: Element | null | undefined) => {
 			const p = center(el);
@@ -1064,11 +1051,15 @@ export function DiscordCommandAnimation({
 		};
 		const click = () => {
 			setCursor((prev) => ({ ...prev, pressed: true, tick: prev.tick + 1 }));
-			at(PRESS_MS, () => setCursor((prev) => ({ ...prev, pressed: false })));
+			at(CURSOR_PRESS_MS, () => setCursor((prev) => ({ ...prev, pressed: false })));
 		};
 
+		// 명령어가 바뀌어도 커서는 마지막 자리에서 이어서 움직여요. 처음 한 번만 오른쪽 아래에서 시작해요.
 		const card = cardRef.current;
-		if (card) setCursor({ x: card.clientWidth - 40, y: card.clientHeight - 6, visible: false, pressed: false, tick: 0 });
+		if (card && !cursorPlacedRef.current) {
+			cursorPlacedRef.current = true;
+			setCursor({ x: card.clientWidth - 40, y: card.clientHeight - 6, visible: false, pressed: false, tick: 0 });
+		}
 
 		let t = 0;
 
@@ -1101,7 +1092,6 @@ export function DiscordCommandAnimation({
 			at(t, () => {
 				setPhase("sent");
 				setFocused(false);
-				setCursor((prev) => ({ ...prev, visible: false }));
 			});
 			t += 340;
 			at(t, () => setPhase("thinking"));
@@ -1118,7 +1108,6 @@ export function DiscordCommandAnimation({
 				setClicked(true);
 			});
 			t += HOLD_AFTER_CLICK_MS;
-			at(t - 550, () => setCursor((prev) => ({ ...prev, visible: false })));
 		} else {
 			t += HOLD_NO_TARGET_MS;
 		}
@@ -1229,15 +1218,6 @@ export function DiscordCommandAnimation({
 				</div>
 
 				<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-					<div className="flex shrink-0 items-start gap-3 px-4 pt-4 sm:px-5">
-						<span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-discord-btn-active text-discord-text">
-							{currentSlide.voice ? <Volume2 size={20} aria-hidden /> : <Hash size={20} aria-hidden />}
-						</span>
-						<div className="min-w-0">
-							<p className="truncate text-base font-extrabold text-discord-text">{currentSlide.channel}</p>
-							<p className="truncate text-xs text-discord-text-muted">{currentSlide.topic}</p>
-						</div>
-					</div>
 					<div className="mt-auto flex min-h-0 flex-col justify-end gap-3 overflow-hidden p-3 [mask-image:linear-gradient(to_bottom,transparent_0%,black_8%,black_100%)] sm:gap-3.5 sm:px-5">
 						{previousSlide && (
 							<Exchange
@@ -1331,17 +1311,14 @@ export function DiscordCommandAnimation({
 							{chip.label}
 						</button>
 					))}
-					<span className="ml-auto flex size-7 shrink-0 items-center justify-center rounded-full bg-discord-btn-active text-discord-text" aria-hidden>
-						<Volume2 size={12} />
-					</span>
 				</div>
 			</div>
 
 			{showMembers && (
-				<aside className="hidden w-40 shrink-0 flex-col gap-3 overflow-hidden border-l border-discord-btn-active bg-discord-embed p-3 lg:flex">
+				<aside className="hidden w-40 shrink-0 flex-col gap-3 overflow-hidden border-l border-discord-btn-active bg-discord-embed p-3 md:flex">
 					{MEMBER_GROUPS.map((group) => (
 						<div key={group.name}>
-							<p className="mb-1 px-1 text-2xs font-bold uppercase tracking-wide text-discord-text-muted">{group.name} · {group.members.length}</p>
+							<p className="mb-1 px-1 text-2xs font-bold text-discord-text-muted">{group.name} — {group.members.length}</p>
 							<ul className="space-y-0.5">
 								{group.members.map((member) => (
 									<li key={member.name} className="flex items-center gap-2 rounded-control-inner px-1 py-1">
@@ -1361,30 +1338,7 @@ export function DiscordCommandAnimation({
 				</aside>
 			)}
 
-			<m.div
-				aria-hidden
-				className="pointer-events-none absolute top-0 left-0 z-20"
-				initial={false}
-				animate={{ x: cursor.x, y: cursor.y, opacity: cursor.visible ? 1 : 0 }}
-				transition={{
-					x: { duration: CURSOR_MOVE_S, ease: EASE_IN_OUT },
-					y: { duration: CURSOR_MOVE_S, ease: EASE_IN_OUT },
-					opacity: { duration: motionFast },
-				}}
-			>
-				<m.span
-					key={cursor.tick}
-					className="absolute -top-4 -left-4 h-8 w-8 rounded-full border-2 border-primary-control"
-					initial={{ scale: 0.4, opacity: cursor.tick === 0 ? 0 : 1 }}
-					animate={{ scale: 1.7, opacity: 0 }}
-					transition={{ duration: motionSlow, ease: EASE_OUT }}
-				/>
-				<m.span
-					className="absolute -top-3.5 -left-3.5 h-7 w-7 rounded-full border-2 border-foreground/85 bg-foreground/15 shadow-md"
-					animate={{ scale: cursor.pressed ? 0.78 : 1 }}
-					transition={{ duration: motionFast, ease: EASE_OUT }}
-				/>
-			</m.div>
+			<MockCursor cursor={cursor} />
 		</Card>
 	);
 }

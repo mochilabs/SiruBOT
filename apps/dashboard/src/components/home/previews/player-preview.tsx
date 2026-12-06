@@ -327,7 +327,7 @@ export function PlayerPreview() {
 					<span className="inline-flex items-center gap-2">
 						<span className="inline-flex items-center gap-1">
 							<SiruIcon name="radioWave" size={12} />
-							시루-노드-01
+							음성 서버-1
 						</span>
 						<span className="inline-flex items-center gap-1">
 							<SiruIcon name="volumeUp" size={12} />
