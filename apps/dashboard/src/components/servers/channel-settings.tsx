@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Hash, ListChecks, Play } from "lucide-react";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
@@ -47,8 +46,8 @@ const toChannelForm = (settings: GuildSettings): ChannelForm => ({
 
 function ChannelSettingsPanel({ guildId }: { guildId: string }) {
   const panel = useSettingsPanel(guildId, toChannelForm, "채널·권한 설정을 저장했어요.");
-  const { patch, saving, commitExternal, form: draft } = panel;
-  const { save } = useGuildSettings(guildId);
+  const { patch, saving, commitExternal, restoreExternal, form: draft, baseline } = panel;
+  const { settings, save } = useGuildSettings(guildId);
   const {
     channels,
     error: channelsError,
@@ -62,18 +61,8 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
 
   const listUnavailable = channels === null;
   const inputPlayOn = draft?.textChannelInputPlay ?? false;
-  const [pendingOn, setPendingOn] = useState(false);
-  const pendingEnable = pendingOn && !draft?.textChannelId;
-
-  useEffect(() => {
-    if (!panel.dirty) setPendingOn(false);
-  }, [panel.dirty]);
-
-  const handleSave = async () => {
-    const saved = await panel.handleSave();
-    if (saved) setPendingOn(false);
-    return saved;
-  };
+  const inputPlayPendingEnable = inputPlayOn && !settings?.textChannelInputPlay;
+  const textChannelBlocked = Boolean(draft?.textChannelInputPlay && !draft.textChannelId) && !(settings?.textChannelInputPlay && !settings.textChannelId);
 
   const inputPlayToggle = useFieldToggle<Partial<ChannelForm>>({
     key: "channels:inputPlay",
@@ -83,21 +72,21 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
     checked: inputPlayOn,
     locked: saving,
     current: { textChannelInputPlay: inputPlayOn },
+    baseline: { textChannelInputPlay: baseline?.textChannelInputPlay ?? inputPlayOn },
     fields: (next) => ({ textChannelInputPlay: next }),
     commit: commitExternal,
+    restore: restoreExternal,
     save,
-    missing: () => (draft?.textChannelId ? null : TEXT_CHANNEL_REQUIRED),
+    missing: () => (settings?.textChannelId ? null : TEXT_CHANNEL_REQUIRED),
     onMissing: () => {
-      setPendingOn(true);
       patch({ textChannelInputPlay: true });
-      document.getElementById(TEXT_CHANNEL_FIELD_ID)?.focus();
+      if (!draft?.textChannelId) document.getElementById(TEXT_CHANNEL_FIELD_ID)?.focus();
     },
   });
   const inputPlayBinding = {
     ...inputPlayToggle,
     onToggle: (next: boolean) => {
-      if (pendingOn && !next) {
-        setPendingOn(false);
+      if (!next && inputPlayPendingEnable) {
         patch({ textChannelInputPlay: false });
       } else {
         inputPlayToggle.onToggle(next);
@@ -105,26 +94,29 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
     },
   };
 
+  const deletePanelOn = draft?.textChannelDeleteInput ?? false;
   const deletePanelToggle = useFieldToggle<Partial<ChannelForm>>({
     key: "channels:panelMode",
     label: "패널 모드",
     onCopy: "패널 모드를 켰어요.",
     offCopy: "패널 모드를 껐어요.",
-    checked: draft?.textChannelDeleteInput ?? false,
+    checked: deletePanelOn,
     locked: saving,
-    current: { textChannelDeleteInput: draft?.textChannelDeleteInput ?? false },
+    current: { textChannelDeleteInput: deletePanelOn },
+    baseline: { textChannelDeleteInput: baseline?.textChannelDeleteInput ?? deletePanelOn },
     fields: (next) => ({ textChannelDeleteInput: next }),
     commit: commitExternal,
+    restore: restoreExternal,
     save,
   });
 
   return (
     <SettingsPanel
-      panel={{ ...panel, handleSave }}
+      panel={panel}
       icon={<Hash className="h-5 w-5" />}
       title="채널·권한 설정"
       description="기본 채널(명령어 허용), 채팅 입력 재생, DJ 역할을 관리해요."
-      blockedReason={pendingEnable ? TEXT_CHANNEL_REQUIRED : undefined}
+      blockedReason={textChannelBlocked ? TEXT_CHANNEL_REQUIRED : undefined}
       notice={
         <InfoBox>
           <p>목록이 비어 있으면 새로고침해 주세요.</p>
@@ -150,7 +142,7 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
               htmlFor={TEXT_CHANNEL_FIELD_ID}
               label="기본 텍스트 채널"
               description="설정하면 이 채널에서만 명령어를 쓸 수 있어요. 미설정이면 입력이 온 채널을 그대로 사용해요."
-              error={pendingEnable ? TEXT_CHANNEL_REQUIRED : undefined}
+              error={textChannelBlocked ? TEXT_CHANNEL_REQUIRED : undefined}
             >
               <ChannelSelect
                 id={TEXT_CHANNEL_FIELD_ID}

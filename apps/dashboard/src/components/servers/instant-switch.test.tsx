@@ -130,4 +130,55 @@ describe("useInstantToggle", () => {
 		expect(write).not.toHaveBeenCalled();
 		expect(isChecked()).toBe(false);
 	});
+
+	it("disables other InstantSwitches while an instant save is in flight", async () => {
+		let resolveFirst!: (value: { ok: true }) => void;
+		const writeFirst = vi.fn(() => new Promise<{ ok: true }>((done) => { resolveFirst = done; }));
+		const writeSecond = vi.fn(async () => ({ ok: true as const }));
+
+		function Pair() {
+			const [first, setFirst] = useState(false);
+			const [second, setSecond] = useState(false);
+			const a = useInstantToggle({
+				key: "feature:a",
+				label: "A",
+				checked: first,
+				onCopy: "A 켬",
+				offCopy: "A 끔",
+				onOptimistic: (next) => setFirst(next),
+				write: writeFirst,
+				onRollback: (previous) => setFirst(previous),
+			});
+			const b = useInstantToggle({
+				key: "feature:b",
+				label: "B",
+				checked: second,
+				onCopy: "B 켬",
+				offCopy: "B 끔",
+				onOptimistic: (next) => setSecond(next),
+				write: writeSecond,
+				onRollback: (previous) => setSecond(previous),
+			});
+			return (
+				<>
+					<InstantSwitch binding={a} aria-label="스위치 A" />
+					<InstantSwitch binding={b} aria-label="스위치 B" />
+				</>
+			);
+		}
+
+		await act(async () => root.render(<Pair />));
+		const [swA, swB] = Array.from(host.querySelectorAll<HTMLElement>('[role="switch"]'));
+		await act(async () => swA!.click());
+		expect(writeFirst).toHaveBeenCalledOnce();
+		expect(swB!.hasAttribute("disabled") || swB!.getAttribute("aria-disabled") === "true" || swB!.getAttribute("data-disabled") !== null).toBe(true);
+		await act(async () => swB!.click());
+		expect(writeSecond).not.toHaveBeenCalled();
+
+		await act(async () => resolveFirst({ ok: true }));
+		expect(swB!.hasAttribute("disabled")).toBe(false);
+		expect(swB!.getAttribute("aria-disabled")).not.toBe("true");
+		await act(async () => swB!.click());
+		expect(writeSecond).toHaveBeenCalledOnce();
+	});
 });

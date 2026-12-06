@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AlertCircle, ChevronsUpDown, LogIn, X } from "lucide-react";
@@ -219,6 +219,7 @@ type SaveResult = boolean | void;
 const dirtySaveBars = new Map<string, { dirty: boolean; active: boolean; save: () => Promise<SaveResult> }>();
 
 const saveBarListeners = new Set<() => void>();
+const instantSaveListeners = new Set<() => void>();
 
 let beforeUnloadBound = false;
 let instantSavesInFlight = 0;
@@ -245,16 +246,33 @@ function syncBeforeUnloadListener() {
   }
 }
 
+function subscribeInstantSaves(listener: () => void): () => void {
+  instantSaveListeners.add(listener);
+  return () => {
+    instantSaveListeners.delete(listener);
+  };
+}
+
+function notifyInstantSaveListeners() {
+  instantSaveListeners.forEach((fn) => fn());
+}
+
 export function getInstantSavesInFlight(): number {
   return instantSavesInFlight;
+}
+
+export function useInstantSavesInFlight(): number {
+  return useSyncExternalStore(subscribeInstantSaves, getInstantSavesInFlight, () => 0);
 }
 
 export function trackInstantSave<T>(promise: Promise<T>): Promise<T> {
   instantSavesInFlight += 1;
   syncBeforeUnloadListener();
+  notifyInstantSaveListeners();
   const release = () => {
     instantSavesInFlight -= 1;
     syncBeforeUnloadListener();
+    notifyInstantSaveListeners();
   };
   promise.then(release, release);
   return promise;
@@ -343,6 +361,7 @@ export function SaveBar({
   };
   const savingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
+  const instantSaving = useInstantSavesInFlight() > 0;
   // 섬은 fixed라 본문을 밀지 않고, 앵커에 높이를 예약하면 설정 패널이 갑자기 커져요.
   const [geometry, setGeometry] = useState({ left: 16, width: 0 });
   const visible = active && (dirty || saving || submitting);
@@ -371,7 +390,7 @@ export function SaveBar({
   }, [visible]);
 
   const handleSave = async (): Promise<SaveResult> => {
-    if (blockedReason || saving || savingRef.current) return false;
+    if (blockedReason || saving || savingRef.current || getInstantSavesInFlight() > 0) return false;
     savingRef.current = true;
     return withPending(setSubmitting, async () => onSave()).finally(() => {
       savingRef.current = false;
@@ -423,7 +442,7 @@ export function SaveBar({
               size="sm"
               className="h-8 px-3.5"
               loading={saving || submitting}
-              disabled={!dirty || Boolean(blockedReason)}
+              disabled={!dirty || Boolean(blockedReason) || instantSaving}
               onClick={() => void handleSave()}
             >
               <span className="sm:hidden">저장</span>

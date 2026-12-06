@@ -8,7 +8,7 @@ import { useGuildChannels } from "@/hooks/use-guild-settings";
 import { sameGreetingConfig, useMemberGreeting } from "@/hooks/use-member-greeting";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 
-import { GREETING_CHANNEL_REASON, GreetingSection, isGreetingEnablePending } from "./member-greeting/greeting-section";
+import { GREETING_CHANNEL_REASON, GreetingSection, isGreetingChannelMissing } from "./member-greeting/greeting-section";
 import { FeaturePage } from "./feature-page";
 import { ChannelListError } from "./settings-shared";
 
@@ -40,7 +40,7 @@ export function MemberGreetingSettings({ guildId, visible, guildName }: { guildI
   const anyDirty = KINDS.some(dirtyOf);
   const waitingForChannel = KINDS.some((kind) => {
     const draft = drafts[kind];
-    return draft !== null && isGreetingEnablePending(draft, savedOr(kind)) && !draft.channelId;
+    return draft !== null && isGreetingChannelMissing(draft, savedOr(kind));
   });
 
   const handleSave = async (): Promise<boolean> => {

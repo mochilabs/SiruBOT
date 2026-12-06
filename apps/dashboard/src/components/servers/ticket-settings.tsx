@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { TicketConfig } from "@sirubot/utils/ticket";
 import { Ticket as TicketIcon } from "lucide-react";
 
@@ -59,7 +59,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 	const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, true);
 	const { roles, error: rolesError, reload: reloadRoles } = useGuildRoles(guildId, true);
 
-	const { form, dirty, saving, patch, commitExternal, submit } = useResourceForm<TicketForm, TicketConfig>({
+	const { form, baseline, dirty, saving, patch, commitExternal, restoreExternal, submit } = useResourceForm<TicketForm, TicketConfig>({
 		data,
 		map: toTicketForm,
 		save: async (draft) => {
@@ -70,6 +70,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 	});
 	const [posting, setPosting] = useState(false);
 	const [postBurst, setPostBurst] = useState(0);
+	const toggleRollbackRef = useRef<{ form: boolean; baseline: boolean }>({ form: false, baseline: false });
 
 	const toggle = useInstantToggle<TicketConfig>({
 		key: "ticket",
@@ -78,10 +79,13 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 		locked: saving,
 		onCopy: "티켓을 켰어요.",
 		offCopy: "티켓을 껐어요.",
-		onOptimistic: (next) => commitExternal({ enabled: next }),
+		onOptimistic: (next) => {
+			toggleRollbackRef.current = { form: form?.enabled ?? false, baseline: baseline?.enabled ?? false };
+			commitExternal({ enabled: next });
+		},
 		write: (next) => requestJson<TicketConfig>(guildUrl, "PUT", { enabled: next }, "티켓 설정을 저장하지 못했어요.", redirectToLogin),
 		onCommitted: (_next, saved) => void mutate(saved, { revalidate: false }),
-		onRollback: (previous) => commitExternal({ enabled: previous }),
+		onRollback: () => restoreExternal({ enabled: toggleRollbackRef.current.form }, { enabled: toggleRollbackRef.current.baseline }),
 	});
 
 	const persist = (): Promise<boolean> =>
@@ -113,7 +117,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 	};
 
 	const handleSaveAndPublish = async () => {
-		if (!form) return;
+		if (!form || toggle.pending) return;
 		if (dirty && !(await persist())) return;
 		await publish(form.panelChannelId);
 	};
@@ -135,11 +139,12 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 			title="티켓 시스템"
 			description="유저가 비공개 상담 채널을 열어 관리자/스태프와 1:1로 소통할 수 있는 기능이에요."
 			toggle={toggle}
-			enabled={form?.enabled}
 		>
 			{(current) => (
 				<div className="flex flex-col gap-6">
-					<FeatureSection title="기본">
+					{current.enabled && (
+						<>
+							<FeatureSection title="기본">
 						<Field label="티켓 생성 카테고리" description="유저가 티켓을 열었을 때 채널이 생성될 카테고리를 선택해요.">
 							{channelsError ? (
 								<ChannelListError error={channelsError} onRetry={reloadChannels} />
@@ -229,13 +234,15 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 										disabled={saving || posting}
 										placeholder="패널을 게시할 채널을 선택해 주세요"
 									/>
-									<Button variant="secondary" className="shrink-0" onClick={() => void handleSaveAndPublish()} disabled={posting || saving || !current.panelChannelId}>
+									<Button variant="secondary" className="shrink-0" onClick={() => void handleSaveAndPublish()} disabled={posting || saving || toggle.pending || !current.panelChannelId}>
 										<SendFlyIcon burstKey={postBurst} size={14} /> {posting ? "게시 중..." : "저장하고 게시"}
 									</Button>
 								</div>
 							)}
 						</Field>
 					</FeatureSection>
+						</>
+					)}
 
 					<FeatureSection title="열린 티켓">
 						<TicketManagePanel guildId={guildId} />

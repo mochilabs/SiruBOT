@@ -72,13 +72,17 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
     map: toAiForm,
     save: (form) => putAiPolicy(guildUrl, form, redirectToLogin),
   });
-  const { form, dirty, saving, patch, commitExternal, submit } = resource;
+  const { form, baseline, dirty, saving, patch, commitExternal, restoreExternal, submit } = resource;
 
   const mode = form?.mode ?? "off";
+  const baselineMode = baseline?.mode ?? data?.mode ?? "off";
   const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, mode === "channels");
 
   const restoredMode: AiMode = (form?.channelIds.length ?? 0) > 0 ? "channels" : "all";
-  const previousMode = useRef<AiMode>("off");
+  const rollbackRef = useRef<{ form: AiMode; baseline: AiMode }>({ form: "off", baseline: "off" });
+  const undoModeRef = useRef<AiMode | null>(null);
+  const targetModeRef = useRef<AiMode>("off");
+  const pendingUndoRef = useRef(false);
 
   const toggle = useInstantToggle<AiPolicy>({
     key: "ai:mode",
@@ -87,13 +91,19 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
     locked: saving,
     onCopy: "AI 채팅을 켰어요.",
     offCopy: "AI 채팅을 껐어요.",
-    onOptimistic: (next) => {
-      previousMode.current = mode;
-      commitExternal({ mode: next ? restoredMode : "off" });
+    onOptimistic: (next, undo) => {
+      rollbackRef.current = { form: mode, baseline: baselineMode };
+      pendingUndoRef.current = undo;
+      const target: AiMode = undo && undoModeRef.current !== null ? undoModeRef.current : (next ? restoredMode : "off");
+      targetModeRef.current = target;
+      commitExternal({ mode: target });
     },
-    write: (next) => putAiPolicy(guildUrl, { mode: next ? restoredMode : "off" }, redirectToLogin),
-    onCommitted: (_next, policy) => void mutate({ ...policy }, { revalidate: false }),
-    onRollback: () => commitExternal({ mode: previousMode.current }),
+    write: () => putAiPolicy(guildUrl, { mode: targetModeRef.current }, redirectToLogin),
+    onCommitted: (_next, policy) => {
+      if (!pendingUndoRef.current) undoModeRef.current = rollbackRef.current.form;
+      void mutate({ ...policy }, { revalidate: false });
+    },
+    onRollback: () => restoreExternal({ mode: rollbackRef.current.form }, { mode: rollbackRef.current.baseline }),
   });
 
   const handleSave = async (): Promise<boolean> => {

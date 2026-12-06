@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { JTC_TEMPLATE_MAX_LENGTH, JTC_USER_LIMIT_RANGE } from "@sirubot/utils/guildSettingsContract";
 import { Volume2 } from "lucide-react";
 
@@ -44,8 +44,8 @@ const PENDING_REASON = "켜려면 임시방을 만들 카테고리를 골라 주
 function JtcSettingsPanel({ guildId }: { guildId: string }) {
   const toast = useToast();
   const panel = useSettingsPanel(guildId, toJtcForm, "임시 음성 설정을 저장했어요.");
-  const { form: current, patch, commitExternal, saving } = panel;
-  const { save: saveSettings } = useGuildSettings(guildId);
+  const { form: current, baseline, patch, commitExternal, restoreExternal, saving } = panel;
+  const { settings, save: saveSettings } = useGuildSettings(guildId);
   const {
     channels,
     error: channelsError,
@@ -100,6 +100,8 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
     if (waitingForMarker) document.getElementById(CATEGORY_FIELD_ID)?.focus();
   }, [waitingForMarker]);
 
+  const rollbackRef = useRef<{ form: boolean; baseline: boolean }>({ form: false, baseline: false });
+
   const enabledToggle = useInstantToggle<GuildSettings>({
     key: "jtc",
     label: "임시 음성 채널",
@@ -109,14 +111,17 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
     offCopy: "임시 음성 채널을 껐어요.",
     missing: () => (markerReady ? null : PENDING_REASON),
     onMissing: () => patch({ jtcEnabled: true }),
-    onOptimistic: (next) => commitExternal({ jtcEnabled: next }),
+    onOptimistic: (next) => {
+      rollbackRef.current = { form: current?.jtcEnabled ?? false, baseline: baseline?.jtcEnabled ?? false };
+      commitExternal({ jtcEnabled: next });
+    },
     write: (next) => saveSettings({ jtcEnabled: next }),
-    onRollback: (previous) => commitExternal({ jtcEnabled: previous }),
+    onRollback: () => restoreExternal({ jtcEnabled: rollbackRef.current.form }, { jtcEnabled: rollbackRef.current.baseline }),
   });
   const toggle = {
     ...enabledToggle,
     onToggle: (next: boolean) => {
-      if (!next && !markerReady) patch({ jtcEnabled: false });
+      if (!next && !settings?.jtcEnabled) patch({ jtcEnabled: false });
       else enabledToggle.onToggle(next);
     },
   };

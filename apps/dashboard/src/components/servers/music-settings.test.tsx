@@ -5,13 +5,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GUILD_SETTINGS_DEFAULTS, type GuildSettings } from "@/lib/schemas";
 
-const mocks = vi.hoisted(() => ({ patch: vi.fn(), commitExternal: vi.fn(), save: vi.fn() }));
+const mocks = vi.hoisted(() => ({ patch: vi.fn(), commitExternal: vi.fn(), restoreExternal: vi.fn(), save: vi.fn() }));
 vi.mock("@/hooks/use-guild-settings", () => ({
-  useSettingsForm: (_guildId: string, map: (settings: GuildSettings) => unknown) => ({
-    form: map({ ...GUILD_SETTINGS_DEFAULTS, crossfadeEnabled: false, related: false }),
-    isLoading: false, error: null, saving: false, dirty: false,
-    patch: mocks.patch, commitExternal: mocks.commitExternal, submit: vi.fn(), reload: vi.fn(),
-  }),
+  useSettingsForm: (_guildId: string, map: (settings: GuildSettings) => unknown) => {
+    const mapped = map({ ...GUILD_SETTINGS_DEFAULTS, crossfadeEnabled: false, related: false });
+    return {
+      form: mapped, baseline: mapped,
+      isLoading: false, error: null, saving: false, dirty: false,
+      patch: mocks.patch, commitExternal: mocks.commitExternal, restoreExternal: mocks.restoreExternal, submit: vi.fn(), reload: vi.fn(),
+    };
+  },
   useGuildSettings: () => ({ save: mocks.save }),
 }));
 vi.mock("@/lib/notify", () => ({ notifyUndoable: vi.fn(), notifySaved: vi.fn(), notifyApiError: vi.fn() }));
@@ -21,6 +24,8 @@ vi.mock("./settings-shared", () => ({
   PanelError: () => null, PanelLoading: () => null, SaveBar: () => null,
   PanelHeader: ({ title }: { title: string }) => <h2>{title}</h2>,
   trackInstantSave: <T,>(promise: Promise<T>) => promise,
+  getInstantSavesInFlight: () => 0,
+  useInstantSavesInFlight: () => 0,
 }));
 
 import { MusicSettings } from "./music-settings";

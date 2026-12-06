@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { notifyApiError, notifySaved, notifyUndoable } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
-import { trackInstantSave } from "./settings-shared";
+import { getInstantSavesInFlight, trackInstantSave, useInstantSavesInFlight } from "./settings-shared";
 
 export interface InstantToggleSpec<R = unknown> {
 	key: string;
@@ -17,7 +17,7 @@ export interface InstantToggleSpec<R = unknown> {
 	locked?: boolean;
 	missing?: () => string | null;
 	onMissing?: (reason: string) => void;
-	onOptimistic: (next: boolean) => void;
+	onOptimistic: (next: boolean, undo: boolean) => void;
 	write: (next: boolean) => Promise<R>;
 	onCommitted?: (next: boolean, result: R) => void;
 	onRollback: (previous: boolean) => void;
@@ -40,7 +40,7 @@ interface ToggleContext<R> {
 
 function startToggle<R>(context: ToggleContext<R>, next: boolean, undo: boolean): void {
 	const spec = context.specRef.current;
-	if (context.pendingRef.current || spec.locked) return;
+	if (context.pendingRef.current || spec.locked || getInstantSavesInFlight() > 0) return;
 	if (!undo && next) {
 		const reason = spec.missing?.() ?? null;
 		if (reason) {
@@ -50,7 +50,7 @@ function startToggle<R>(context: ToggleContext<R>, next: boolean, undo: boolean)
 	}
 	context.pendingRef.current = true;
 	context.setPending(true);
-	spec.onOptimistic(next);
+	spec.onOptimistic(next, undo);
 	const request = trackInstantSave((async () => spec.write(next))());
 	void request
 		.then(
@@ -87,6 +87,7 @@ export function useInstantToggle<R>(spec: InstantToggleSpec<R>): InstantToggleBi
 }
 
 export function InstantSwitch({ binding, "aria-label": ariaLabel, size, className }: { binding: InstantToggleBinding; "aria-label": string; size?: "sm" | "md"; className?: string }) {
+	const instantSaving = useInstantSavesInFlight() > 0;
 	return (
 		<Switch
 			aria-label={ariaLabel}
@@ -94,7 +95,7 @@ export function InstantSwitch({ binding, "aria-label": ariaLabel, size, classNam
 			size={size}
 			checked={binding.checked}
 			onChange={binding.onToggle}
-			disabled={binding.pending || binding.locked}
+			disabled={binding.pending || binding.locked || instantSaving}
 			className={cn(binding.pending && "disabled:opacity-70", className)}
 		/>
 	);

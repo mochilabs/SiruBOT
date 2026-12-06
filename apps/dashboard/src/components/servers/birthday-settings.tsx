@@ -18,7 +18,7 @@ import { toApiError, toError } from "@/lib/api-error";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 
-import { GREETING_CHANNEL_REASON, GreetingSection, isGreetingEnablePending, useGreetingToggle } from "./member-greeting/greeting-section";
+import { GREETING_CHANNEL_REASON, GreetingSection, isGreetingChannelMissing, useGreetingToggle } from "./member-greeting/greeting-section";
 import { FeatureSection } from "./feature-layout";
 import { FeaturePage } from "./feature-page";
 import { ChannelListError, InfoBox } from "./settings-shared";
@@ -52,11 +52,16 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const latestRef = useRef<BirthdaySettingsData | null>(null);
-  const toggleTailRef = useRef<Promise<unknown>>(Promise.resolve());
+  const draftRef = useRef<BirthdayInput>({ card: DEFAULT_BIRTHDAY_CARD, sendTime: BIRTHDAY_SETTINGS_DEFAULTS.sendTime, roleId: null });
+  const writeTailRef = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     latestRef.current = data ?? null;
+  }, [data]);
+
+  useEffect(() => {
     if (!data || touched) return;
+    draftRef.current = { card: data.card, sendTime: data.sendTime, roleId: data.roleId };
     setCard(data.card);
     setSendTime(data.sendTime);
     setRoleId(data.roleId);
@@ -64,7 +69,13 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
 
   const saved = data?.card ?? DEFAULT_BIRTHDAY_CARD;
   const dirty = data !== undefined && (!sameGreetingConfig(card, data.card) || sendTime !== data.sendTime || roleId !== data.roleId);
-  const waitingForChannel = isGreetingEnablePending(card, saved) && !card.channelId;
+  const waitingForChannel = isGreetingChannelMissing(card, saved);
+
+  const enqueueWrite = <T,>(run: () => Promise<T>): Promise<T> => {
+    const request = writeTailRef.current.then(run, run);
+    writeTailRef.current = request.catch(() => undefined);
+    return request;
+  };
 
   const writeToggle = async (field: GreetingToggleField, value: boolean) => {
     const latest = latestRef.current;
@@ -73,21 +84,24 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
     const next = await putBirthday(guildUrl, { card: { ...latest.card, ...changes }, sendTime: latest.sendTime, roleId: latest.roleId }, redirectToLogin);
     latestRef.current = next;
     await mutate(next, { revalidate: false });
-    setCard((prev) => ({ ...prev, ...(field === "useImage" ? { useImage: value, image: prev.image ?? changes.image ?? null } : { [field]: value }) }));
+    const prevCard = draftRef.current.card;
+    const nextCard = { ...prevCard, ...(field === "useImage" ? { useImage: value, image: prevCard.image ?? changes.image ?? null } : { [field]: value }) };
+    draftRef.current = { ...draftRef.current, card: nextCard };
+    setCard(nextCard);
   };
 
   const writer = {
-    commit: (field: GreetingToggleField, value: boolean) => {
-      const run = () => writeToggle(field, value);
-      const request = toggleTailRef.current.then(run, run);
-      toggleTailRef.current = request.catch(() => undefined);
-      return request;
+    commit: (field: GreetingToggleField, value: boolean) => enqueueWrite(() => writeToggle(field, value)),
+    preview: (fields: Partial<GreetingConfig>) => {
+      const nextCard = { ...draftRef.current.card, ...fields };
+      draftRef.current = { ...draftRef.current, card: nextCard };
+      setCard(nextCard);
     },
-    preview: (fields: Partial<GreetingConfig>) => setCard((prev) => ({ ...prev, ...fields })),
   };
 
   const patchCard = (next: GreetingConfig) => {
     setTouched(true);
+    draftRef.current = { ...draftRef.current, card: next };
     setCard(next);
   };
 
@@ -96,11 +110,14 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
   const handleSave = async (): Promise<boolean> => {
     if (waitingForChannel) return false;
     setSaving(true);
-    return putBirthday(guildUrl, { card, sendTime, roleId }, redirectToLogin)
-      .then(async (next) => {
-        latestRef.current = next;
-        await mutate(next, { revalidate: false });
-        setTouched(false);
+    return enqueueWrite(async () => {
+      const next = await putBirthday(guildUrl, draftRef.current, redirectToLogin);
+      latestRef.current = next;
+      await mutate(next, { revalidate: false });
+      setTouched(false);
+      return next;
+    })
+      .then((next) => {
         notifySaved("생일 축하 설정을 저장했어요.", next.card.enabled && next.activeFrom ? `${next.activeFrom}부터 축하해요.` : undefined);
         return true;
       })
@@ -150,6 +167,7 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
                   disabled={saving}
                   onChange={(next) => {
                     setTouched(true);
+                    draftRef.current = { ...draftRef.current, sendTime: next };
                     setSendTime(next);
                   }}
                 />
@@ -164,7 +182,9 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
                 placeholder="역할을 선택해 주세요"
                 onChange={(value) => {
                   setTouched(true);
-                  setRoleId(value === "" ? null : value);
+                  const nextRoleId = value === "" ? null : value;
+                  draftRef.current = { ...draftRef.current, roleId: nextRoleId };
+                  setRoleId(nextRoleId);
                 }}
               />
             </Field>

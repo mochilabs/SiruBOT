@@ -12,16 +12,21 @@ interface FieldToggleOptions<F extends object> {
 	checked: boolean;
 	locked?: boolean;
 	current: F;
+	baseline: F;
 	fields: (value: boolean) => F;
 	commit: (fields: F) => void;
+	restore: (formFields: F, baselineFields: F) => void;
 	save: (fields: F) => Promise<unknown>;
 	missing?: () => string | null;
 	onMissing?: (reason: string) => void;
 }
 
-/** Switch that writes `fields(next)` at once; a failed write restores the `current` snapshot taken when it was flipped. */
-export function useFieldToggle<F extends object>({ key, label, onCopy, offCopy, checked, locked, current, fields, commit, save, missing, onMissing }: FieldToggleOptions<F>): InstantToggleBinding {
-	const snapshot = useRef<F | null>(null);
+/** Switch that writes `fields(next)` at once; rollback restores draft and baseline independently and undo restores the prior mode. */
+export function useFieldToggle<F extends object>({ key, label, onCopy, offCopy, checked, locked, current, baseline, fields, commit, restore, save, missing, onMissing }: FieldToggleOptions<F>): InstantToggleBinding {
+	const rollbackRef = useRef<{ form: F; baseline: F } | null>(null);
+	const undoTargetRef = useRef<F | null>(null);
+	const pendingFieldsRef = useRef<F | null>(null);
+	const pendingUndoRef = useRef(false);
 
 	return useInstantToggle({
 		key,
@@ -32,13 +37,19 @@ export function useFieldToggle<F extends object>({ key, label, onCopy, offCopy, 
 		offCopy,
 		missing,
 		onMissing,
-		onOptimistic: (next) => {
-			snapshot.current = current;
-			commit(fields(next));
+		onOptimistic: (next, undo) => {
+			rollbackRef.current = { form: current, baseline };
+			pendingUndoRef.current = undo;
+			const target = undo && undoTargetRef.current ? undoTargetRef.current : fields(next);
+			pendingFieldsRef.current = target;
+			commit(target);
 		},
-		write: (next) => save(fields(next)),
+		write: (next) => save(pendingFieldsRef.current ?? fields(next)),
+		onCommitted: () => {
+			if (!pendingUndoRef.current && rollbackRef.current) undoTargetRef.current = rollbackRef.current.form;
+		},
 		onRollback: () => {
-			if (snapshot.current) commit(snapshot.current);
+			if (rollbackRef.current) restore(rollbackRef.current.form, rollbackRef.current.baseline);
 		},
 	});
 }

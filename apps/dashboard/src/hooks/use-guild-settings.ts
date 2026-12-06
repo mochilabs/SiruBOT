@@ -66,11 +66,16 @@ export function useSettingsForm<T extends Partial<GuildSettings>>(
 		map: mapSettings,
 		save,
 	});
-	const { commitExternal: commitDraft, ...rest } = resource;
+	const { commitExternal: commitDraft, restoreExternal: restoreDraft, ...rest } = resource;
 
 	const commitExternal = (fields: Partial<T>) => {
 		commitDraft(fields);
 		syncCache(fields);
+	};
+
+	const restoreExternal = (formFields: Partial<T>, baselineFields: Partial<T>) => {
+		restoreDraft(formFields, baselineFields);
+		syncCache(baselineFields);
 	};
 
 	return {
@@ -78,6 +83,7 @@ export function useSettingsForm<T extends Partial<GuildSettings>>(
 		isLoading,
 		error,
 		commitExternal,
+		restoreExternal,
 		reload,
 	};
 }

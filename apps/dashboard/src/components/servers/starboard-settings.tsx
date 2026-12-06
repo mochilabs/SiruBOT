@@ -51,7 +51,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 	const { data, error, isLoading, mutate, guildUrl, redirectToLogin } = useGuildResource<StarboardSettings>(guildId, "/starboard", { fetcher: starboardFetcher });
 	const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, true);
 
-	const { form, dirty, saving, patch, commitExternal, submit } = useResourceForm<StarboardSettings, StarboardSettings>({
+	const { form, baseline, dirty, saving, patch, commitExternal, restoreExternal, submit } = useResourceForm<StarboardSettings, StarboardSettings>({
 		data,
 		map: identity,
 		save: async (draft) => {
@@ -62,9 +62,17 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 	});
 	const [pendingOn, setPendingOn] = useState(false);
 	const previousChannelRef = useRef<string | null>(null);
+	const channelRollbackRef = useRef<{ form: string | null; baseline: string | null }>({ form: null, baseline: null });
+	const excludeSelfRollbackRef = useRef<{ form: boolean; baseline: boolean }>({ form: false, baseline: false });
+	const excludeNsfwRollbackRef = useRef<{ form: boolean; baseline: boolean }>({ form: false, baseline: false });
 
 	const hasChannel = Boolean(form?.channelId);
-	const waitingForChannel = pendingOn && !hasChannel;
+	const effectivePendingOn = pendingOn && (dirty || !hasChannel);
+	const waitingForChannel = effectivePendingOn && !hasChannel;
+
+	useEffect(() => {
+		if (pendingOn && !dirty && hasChannel) setPendingOn(false);
+	}, [pendingOn, dirty, hasChannel]);
 
 	useEffect(() => {
 		if (waitingForChannel) document.getElementById(CHANNEL_FIELD_ID)?.focus();
@@ -80,17 +88,21 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		missing: () => (hasChannel ? null : PENDING_REASON),
 		onMissing: () => setPendingOn(true),
 		onOptimistic: (next) => {
+			channelRollbackRef.current = { form: form?.channelId ?? null, baseline: baseline?.channelId ?? null };
 			if (!next) previousChannelRef.current = data?.channelId ?? form?.channelId ?? null;
 			commitExternal({ channelId: next ? previousChannelRef.current : null });
 		},
 		write: (next) => putStarboard(guildUrl, { channelId: next ? previousChannelRef.current : null }, redirectToLogin),
-		onCommitted: (_next, saved) => void mutate(saved, { revalidate: false }),
-		onRollback: (previous) => commitExternal({ channelId: previous ? previousChannelRef.current : null }),
+		onCommitted: (_next, saved) => {
+			setPendingOn(false);
+			void mutate(saved, { revalidate: false });
+		},
+		onRollback: () => restoreExternal({ channelId: channelRollbackRef.current.form }, { channelId: channelRollbackRef.current.baseline }),
 	});
 
 	const toggle: InstantToggleBinding = {
 		...channelToggle,
-		checked: hasChannel || pendingOn,
+		checked: hasChannel || effectivePendingOn,
 		onToggle: (next) => {
 			if (next) {
 				channelToggle.onToggle(true);
@@ -109,10 +121,13 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		locked: saving,
 		onCopy: "본인 반응 제외를 켰어요.",
 		offCopy: "본인 반응 제외를 껐어요.",
-		onOptimistic: (next) => commitExternal({ excludeSelf: next }),
+		onOptimistic: (next) => {
+			excludeSelfRollbackRef.current = { form: form?.excludeSelf ?? false, baseline: baseline?.excludeSelf ?? false };
+			commitExternal({ excludeSelf: next });
+		},
 		write: (next) => putStarboard(guildUrl, { excludeSelf: next }, redirectToLogin),
 		onCommitted: (_next, saved) => void mutate(saved, { revalidate: false }),
-		onRollback: (previous) => commitExternal({ excludeSelf: previous }),
+		onRollback: () => restoreExternal({ excludeSelf: excludeSelfRollbackRef.current.form }, { excludeSelf: excludeSelfRollbackRef.current.baseline }),
 	});
 
 	const excludeNsfwToggle = useInstantToggle<StarboardSettings>({
@@ -122,10 +137,13 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		locked: saving,
 		onCopy: "NSFW 채널 제외를 켰어요.",
 		offCopy: "NSFW 채널 제외를 껐어요.",
-		onOptimistic: (next) => commitExternal({ excludeNsfw: next }),
+		onOptimistic: (next) => {
+			excludeNsfwRollbackRef.current = { form: form?.excludeNsfw ?? false, baseline: baseline?.excludeNsfw ?? false };
+			commitExternal({ excludeNsfw: next });
+		},
 		write: (next) => putStarboard(guildUrl, { excludeNsfw: next }, redirectToLogin),
 		onCommitted: (_next, saved) => void mutate(saved, { revalidate: false }),
-		onRollback: (previous) => commitExternal({ excludeNsfw: previous }),
+		onRollback: () => restoreExternal({ excludeNsfw: excludeNsfwRollbackRef.current.form }, { excludeNsfw: excludeNsfwRollbackRef.current.baseline }),
 	});
 
 	const handleSave = async (): Promise<boolean> => {
@@ -147,7 +165,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		form,
 		isLoading,
 		error: error ? toError(error, "스타보드 설정을 불러오지 못했어요.") : null,
-		dirty: dirty || pendingOn,
+		dirty: dirty || effectivePendingOn,
 		saving,
 		handleSave,
 		reload: () => void mutate(),
@@ -160,7 +178,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 			title="스타보드"
 			description="반응이 많이 달린 메시지를 스타보드 채널에 모아 보여줘요."
 			toggle={toggle}
-			enabled={hasChannel || pendingOn}
+			enabled={hasChannel || effectivePendingOn}
 			blockedReason={waitingForChannel ? PENDING_REASON : undefined}
 			notice={
 				<InfoBox>

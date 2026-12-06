@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { DEFAULT_CARD_CONFIGS, type GreetingCardKind } from "@sirubot/utils/birthdayCelebration";
 import { GREETING_LAYOUTS, type GreetingConfig, type GreetingLayout } from "@sirubot/utils/memberGreeting";
 import { RotateCcw } from "lucide-react";
@@ -86,10 +86,15 @@ export function isGreetingEnablePending(draft: GreetingConfig, saved: GreetingCo
   return draft.enabled && !saved.enabled;
 }
 
+export function isGreetingChannelMissing(draft: GreetingConfig, saved: GreetingConfig): boolean {
+  return draft.enabled && !draft.channelId && !(saved.enabled && !saved.channelId);
+}
+
 export function useGreetingToggle({ kind, field, draft, saved, locked, writer, onPatch }: GreetingToggleOptions): InstantToggleBinding {
   const label = GREETING_META[kind].label;
   const copy = TOGGLE_COPY[field](label);
   const defaultImage = DEFAULT_CARD_CONFIGS[kind].image;
+  const prevImageRef = useRef<GreetingConfig["image"]>(draft.image);
   const instant = useInstantToggle<unknown>({
     key: `greeting:${kind}:${field}`,
     label: field === "enabled" ? label : `${label} 카드 이미지`,
@@ -98,10 +103,16 @@ export function useGreetingToggle({ kind, field, draft, saved, locked, writer, o
     onCopy: copy.on,
     offCopy: copy.off,
     missing: () => (field === "enabled" && !saved.channelId ? GREETING_CHANNEL_REASON : null),
-    onMissing: () => onPatch({ ...draft, enabled: true }),
-    onOptimistic: (next) => writer.preview(field === "useImage" && next && !draft.image ? { useImage: true, image: defaultImage } : { [field]: next }),
+    onMissing: () => {
+      onPatch({ ...draft, enabled: true });
+      if (!draft.channelId) document.getElementById(`greeting-channel-${kind}`)?.focus();
+    },
+    onOptimistic: (next) => {
+      if (field === "useImage") prevImageRef.current = draft.image;
+      writer.preview(field === "useImage" && next && !draft.image ? { useImage: true, image: defaultImage } : { [field]: next });
+    },
     write: (next) => writer.commit(field, next),
-    onRollback: (previous) => writer.preview({ [field]: previous }),
+    onRollback: (previous) => writer.preview(field === "useImage" ? { useImage: previous, image: prevImageRef.current } : { [field]: previous }),
   });
 
   return {
@@ -156,7 +167,7 @@ export function GreetingSection({
   const imageToggle = useGreetingToggle({ ...toggleOptions, field: "useImage" });
 
   const testReady = saved.enabled && saved.channelId !== null;
-  const waitingForChannel = isGreetingEnablePending(draft, saved) && !draft.channelId;
+  const waitingForChannel = isGreetingChannelMissing(draft, saved);
 
   return (
     <section aria-label={`${meta.heading} 인사 설정`} className="flex min-w-0 flex-col gap-6">

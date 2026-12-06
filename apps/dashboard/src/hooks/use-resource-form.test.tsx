@@ -103,6 +103,21 @@ describe("useResourceForm", () => {
 		expect(current.dirty).toBe(false);
 	});
 
+	it("restoreExternal restores draft and baseline independently", async () => {
+		await act(async () => current.patch({ channelId: "c1" }));
+		expect(current.dirty).toBe(true);
+		await act(async () => current.commitExternal({ channelId: null }));
+		expect(current.form?.channelId).toBeNull();
+		expect(current.baseline?.channelId).toBeNull();
+		expect(current.dirty).toBe(false);
+		await act(async () => current.restoreExternal({ channelId: "c1" }, { channelId: null }));
+		expect(current.form?.channelId).toBe("c1");
+		expect(current.baseline?.channelId).toBeNull();
+		expect(current.dirty).toBe(true);
+		await act(async () => current.patch({ channelId: null }));
+		expect(current.dirty).toBe(false);
+	});
+
 	it("reset drops the draft back to the baseline", async () => {
 		await act(async () => current.patch({ channelId: "c1", roles: [] }));
 		await act(async () => current.reset());

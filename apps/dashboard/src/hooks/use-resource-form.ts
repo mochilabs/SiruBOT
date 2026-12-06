@@ -22,6 +22,7 @@ function isDirty<T extends object>(form: T, baseline: T): boolean {
 /** map은 안정 참조(모듈 수준 함수)로 전달해야 함 */
 export function useResourceForm<T extends object, S>({ data, map, save }: ResourceFormOptions<T, S>) {
 	const [form, setForm] = useState<T | null>(null);
+	const [baseline, setBaseline] = useState<T | null>(null);
 	const [dirty, setDirty] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const dirtyRef = useRef(false);
@@ -34,6 +35,7 @@ export function useResourceForm<T extends object, S>({ data, map, save }: Resour
 			const next = map(data);
 			baselineRef.current = next;
 			formRef.current = next;
+			setBaseline(next);
 			setForm(next);
 		}
 	}, [data, map]);
@@ -43,6 +45,7 @@ export function useResourceForm<T extends object, S>({ data, map, save }: Resour
 		formRef.current = nextForm;
 		dirtyRef.current = isDirty(nextForm, nextBaseline);
 		setDirty(dirtyRef.current);
+		setBaseline(nextBaseline);
 		setForm(nextForm);
 	};
 
@@ -54,6 +57,11 @@ export function useResourceForm<T extends object, S>({ data, map, save }: Resour
 	const commitExternal = (fields: Partial<T>) => {
 		if (!formRef.current || !baselineRef.current) return;
 		apply({ ...formRef.current, ...fields }, { ...baselineRef.current, ...fields });
+	};
+
+	const restoreExternal = (formFields: Partial<T>, baselineFields: Partial<T>) => {
+		if (!formRef.current || !baselineRef.current) return;
+		apply({ ...formRef.current, ...formFields }, { ...baselineRef.current, ...baselineFields });
 	};
 
 	const reset = () => {
@@ -79,5 +87,5 @@ export function useResourceForm<T extends object, S>({ data, map, save }: Resour
 		return request;
 	};
 
-	return { form, dirty, saving, patch, commitExternal, reset, submit };
+	return { form, baseline, dirty, saving, patch, commitExternal, restoreExternal, reset, submit };
 }

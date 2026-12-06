@@ -127,7 +127,12 @@ function useMusicToggle(
   label: string,
   particle: "을" | "를",
   draft: MusicForm | null,
-  panel: { saving: boolean; commitExternal: (fields: Partial<MusicForm>) => void },
+  panel: {
+    saving: boolean;
+    baseline: MusicForm | null;
+    commitExternal: (fields: Partial<MusicForm>) => void;
+    restoreExternal: (formFields: Partial<MusicForm>, baselineFields: Partial<MusicForm>) => void;
+  },
   save: (fields: Partial<GuildSettings>) => Promise<unknown>,
 ) {
   const value = draft?.[field] ?? false;
@@ -139,8 +144,10 @@ function useMusicToggle(
     checked: value,
     locked: panel.saving,
     current: { [field]: value },
+    baseline: { [field]: panel.baseline?.[field] ?? value },
     fields: (next) => ({ [field]: next }),
     commit: panel.commitExternal,
+    restore: panel.restoreExternal,
     save,
   });
 }

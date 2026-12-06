@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { MessageSquare } from "lucide-react";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
@@ -76,10 +75,22 @@ const COUNTING_CHANNEL_REQUIRED = "켜려면 카운팅할 채널을 골라 주�
 
 type SaveFields = (fields: Partial<GuildSettings>) => Promise<unknown>;
 type CommitFields = (fields: Partial<ChatToolsForm>) => void;
+type RestoreFields = (formFields: Partial<ChatToolsForm>, baselineFields: Partial<ChatToolsForm>) => void;
 type ModeField = "emojiEnlargeMode" | "quoteMode" | "embedFixMode";
 type IdsField = "emojiEnlargeChannelIds" | "quoteChannelIds" | "embedFixChannelIds";
 
-function useModeToggle(modeField: ModeField, idsField: IdsField, label: string, particle: "을" | "를", draft: ChatToolsForm | null, saving: boolean, commit: CommitFields, save: SaveFields) {
+function useModeToggle(
+	modeField: ModeField,
+	idsField: IdsField,
+	label: string,
+	particle: "을" | "를",
+	draft: ChatToolsForm | null,
+	baseline: ChatToolsForm | null,
+	saving: boolean,
+	commit: CommitFields,
+	restore: RestoreFields,
+	save: SaveFields,
+) {
 	const mode = draft?.[modeField] ?? "off";
 	const restoredMode: ChatToolMode = (draft?.[idsField].length ?? 0) > 0 ? "channels" : "all";
 	return useFieldToggle<Partial<ChatToolsForm>>({
@@ -90,8 +101,10 @@ function useModeToggle(modeField: ModeField, idsField: IdsField, label: string, 
 		checked: mode !== "off",
 		locked: saving,
 		current: { [modeField]: mode },
+		baseline: { [modeField]: baseline?.[modeField] ?? mode },
 		fields: (next) => ({ [modeField]: next ? restoredMode : "off" }),
 		commit,
+		restore,
 		save,
 	});
 }
@@ -146,14 +159,14 @@ function ChatToolSection({ title, toggle, mode, channelIds, onMode, onChannelIds
 
 function ChatToolsSettingsPanel({ guildId }: { guildId: string }) {
 	const panel = useSettingsPanel(guildId, toChatToolsForm, "채팅 유틸 설정을 저장했어요.");
-	const { patch, saving, commitExternal, form: draft } = panel;
-	const { save } = useGuildSettings(guildId);
+	const { patch, saving, commitExternal, restoreExternal, form: draft, baseline } = panel;
+	const { settings, save } = useGuildSettings(guildId);
 	const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, true);
 	const listUnavailable = channels === null;
 
-	const emojiToggle = useModeToggle("emojiEnlargeMode", "emojiEnlargeChannelIds", "이모지 확대", "를", draft, saving, commitExternal, save);
-	const quoteToggle = useModeToggle("quoteMode", "quoteChannelIds", "메시지 인용", "을", draft, saving, commitExternal, save);
-	const embedToggle = useModeToggle("embedFixMode", "embedFixChannelIds", "임베드 복구", "를", draft, saving, commitExternal, save);
+	const emojiToggle = useModeToggle("emojiEnlargeMode", "emojiEnlargeChannelIds", "이모지 확대", "를", draft, baseline, saving, commitExternal, restoreExternal, save);
+	const quoteToggle = useModeToggle("quoteMode", "quoteChannelIds", "메시지 인용", "을", draft, baseline, saving, commitExternal, restoreExternal, save);
+	const embedToggle = useModeToggle("embedFixMode", "embedFixChannelIds", "임베드 복구", "를", draft, baseline, saving, commitExternal, restoreExternal, save);
 
 	const suppressOriginal = draft?.embedFixSuppressOriginal ?? false;
 	const suppressToggle = useFieldToggle<Partial<ChatToolsForm>>({
@@ -164,24 +177,16 @@ function ChatToolsSettingsPanel({ guildId }: { guildId: string }) {
 		checked: suppressOriginal,
 		locked: saving,
 		current: { embedFixSuppressOriginal: suppressOriginal },
+		baseline: { embedFixSuppressOriginal: baseline?.embedFixSuppressOriginal ?? suppressOriginal },
 		fields: (next) => ({ embedFixSuppressOriginal: next }),
 		commit: commitExternal,
+		restore: restoreExternal,
 		save,
 	});
 
 	const countingOn = draft?.countingEnabled ?? false;
-	const [countingPendingOn, setCountingPendingOn] = useState(false);
-	const countingPending = countingPendingOn && !draft?.countingChannelId;
-
-	useEffect(() => {
-		if (!panel.dirty) setCountingPendingOn(false);
-	}, [panel.dirty]);
-
-	const handleSave = async () => {
-		const saved = await panel.handleSave();
-		if (saved) setCountingPendingOn(false);
-		return saved;
-	};
+	const countingPendingEnable = countingOn && !settings?.countingEnabled;
+	const countingBlocked = Boolean(draft?.countingEnabled && !draft.countingChannelId) && !(settings?.countingEnabled && !settings.countingChannelId);
 
 	const countingToggle = useFieldToggle<Partial<ChatToolsForm>>({
 		key: "chat-tools:counting",
@@ -191,21 +196,21 @@ function ChatToolsSettingsPanel({ guildId }: { guildId: string }) {
 		checked: countingOn,
 		locked: saving,
 		current: { countingEnabled: countingOn },
+		baseline: { countingEnabled: baseline?.countingEnabled ?? countingOn },
 		fields: (next) => ({ countingEnabled: next }),
 		commit: commitExternal,
+		restore: restoreExternal,
 		save,
-		missing: () => (draft?.countingChannelId ? null : COUNTING_CHANNEL_REQUIRED),
+		missing: () => (settings?.countingChannelId ? null : COUNTING_CHANNEL_REQUIRED),
 		onMissing: () => {
-			setCountingPendingOn(true);
 			patch({ countingEnabled: true });
-			document.getElementById(COUNTING_CHANNEL_ID)?.focus();
+			if (!draft?.countingChannelId) document.getElementById(COUNTING_CHANNEL_ID)?.focus();
 		},
 	});
 	const countingBinding = {
 		...countingToggle,
 		onToggle: (next: boolean) => {
-			if (countingPendingOn && !next) {
-				setCountingPendingOn(false);
+			if (!next && countingPendingEnable) {
 				patch({ countingEnabled: false });
 			} else {
 				countingToggle.onToggle(next);
@@ -215,11 +220,11 @@ function ChatToolsSettingsPanel({ guildId }: { guildId: string }) {
 
 	return (
 		<SettingsPanel
-			panel={{ ...panel, handleSave }}
+			panel={panel}
 			icon={<MessageSquare className="h-5 w-5" />}
 			title="채팅 유틸"
 			description="메시지에 자동으로 반응하는 편의 기능을 채널 단위로 관리해요."
-			blockedReason={countingPending ? COUNTING_CHANNEL_REQUIRED : undefined}
+			blockedReason={countingBlocked ? COUNTING_CHANNEL_REQUIRED : undefined}
 			notice={
 				<InfoBox>
 					<p>디스코드에서 /설정 명령어의 채팅 유틸 페이지에서도 현재 채널의 기능을 켜고 끌 수 있어요.</p>
@@ -311,7 +316,7 @@ function ChatToolsSettingsPanel({ guildId }: { guildId: string }) {
 								htmlFor={COUNTING_CHANNEL_ID}
 								label="카운팅할 채널"
 								description="이 채널에서만 카운팅이 동작해요. 잡담(숫자가 아닌 메시지)은 무시해요."
-								error={countingPending ? COUNTING_CHANNEL_REQUIRED : undefined}
+								error={countingBlocked ? COUNTING_CHANNEL_REQUIRED : undefined}
 							>
 								<ChannelSelect
 									id={COUNTING_CHANNEL_ID}

@@ -113,6 +113,29 @@ describe("floating save actions", () => {
     await act(async () => { root.unmount(); });
     host.remove();
   });
+
+  it("disables saving and makes saveActiveSettings fail while an instant save is in flight", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const onSave = vi.fn(async () => true);
+    await act(async () => { root.render(<SaveBar dirty saving={false} active onSave={onSave} />); });
+    let resolveInstant!: () => void;
+    const instant = new Promise<void>((done) => { resolveInstant = done; });
+    await act(async () => { void trackInstantSave(instant); });
+    const saveButton = document.querySelector<HTMLButtonElement>('[data-slot="settings-save-island"] button:last-of-type')!;
+    expect(saveButton.disabled).toBe(true);
+    expect(await saveActiveSettings()).toBe(false);
+    expect(onSave).not.toHaveBeenCalled();
+    await act(async () => { resolveInstant(); await instant; });
+    expect(saveButton.disabled).toBe(false);
+    expect(await saveActiveSettings()).toBe(true);
+    expect(onSave).toHaveBeenCalledOnce();
+    await act(async () => { root.unmount(); });
+    host.remove();
+  });
 });
 
 describe("trackInstantSave", () => {

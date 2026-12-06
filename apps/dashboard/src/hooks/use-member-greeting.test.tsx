@@ -86,4 +86,21 @@ describe("commitEnabled", () => {
 
     expect(current.drafts.welcome?.enabled).toBe(false);
   });
+
+  it("serializes save() with commitEnabled() and updates latest saved pair synchronously", async () => {
+    let latest = saved;
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      latest = { ...latest, ...JSON.parse(init.body as string) };
+      return new Response(JSON.stringify(latest), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await act(async () => current.patchKind("welcome", { ...current.drafts.welcome!, template: "saved text" } as GreetingConfig));
+
+    await act(async () => {
+      await Promise.all([current.save(), current.commitEnabled("welcome", "enabled", true)]);
+    });
+
+    const [, second] = bodies(fetchMock);
+    expect(second.welcome).toMatchObject({ template: "saved text", enabled: true });
+  });
 });
