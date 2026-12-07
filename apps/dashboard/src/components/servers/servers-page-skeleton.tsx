@@ -41,7 +41,7 @@ export function ServersGridSkeleton({ count = 4, rows = 4 }: { count?: number; r
 export function ServersPageSkeleton() {
 	return (
 		<>
-			<PageHeader title="어떤 서버로 갈까요?" description="관리할 서버를 고르거나 새로 초대해 주세요">
+			<PageHeader title="서버" description="관리할 서버를 고르거나 새로 초대해 주세요">
 				<Skeleton className="h-10 w-full rounded-control lg:w-72" />
 			</PageHeader>
 

@@ -85,7 +85,7 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
         : manageableGuilds.length ? manageableGuilds.map((guild) => (
           <button key={guild.id} type="button" onClick={() => selectGuild(guild)}
             aria-current={guild.id === guildId ? "true" : undefined}
-            className="flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm font-medium tracking-normal hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            className="flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm font-medium tracking-normal hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <GuildIcon id={guild.id} name={guild.name} icon={guild.icon} />
             <span className="min-w-0 flex-1 break-words">{guild.name}</span>
             {guild.id === guildId && <><Check size={16} aria-hidden /><span className="sr-only">현재 서버</span></>}

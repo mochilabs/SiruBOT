@@ -192,7 +192,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 									type="button"
 									onClick={() => void openTranscript(ticket)}
 									disabled={!ticket.transcriptKey || transcriptLoading}
-									className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent disabled:opacity-40"
+									className="rounded-control bg-surface-2 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-surface-3 disabled:opacity-40"
 								>
 									대화 기록
 								</button>
@@ -211,17 +211,17 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 							#{String(transcript.ticketNumber).padStart(4, "0")} 대화 기록 ({transcript.messageCount}개{transcript.truncated ? ", 일부" : ""})
 						</h4>
 						<div className="flex gap-2">
-							<button type="button" onClick={() => downloadTranscript()} className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent">
+							<button type="button" onClick={() => downloadTranscript()} className="rounded-control bg-surface-2 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-surface-3">
 								JSON 내려받기
 							</button>
-							<button type="button" onClick={() => setTranscript(null)} className="rounded-control bg-surface-3 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-accent">
+							<button type="button" onClick={() => setTranscript(null)} className="rounded-control bg-surface-2 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-surface-3">
 								닫기
 							</button>
 						</div>
 					</div>
 					<ol className="max-h-96 space-y-2 overflow-y-auto text-sm">
 						{transcript.messages.map((message) => (
-							<li key={message.id} className="rounded-md bg-muted/40 px-2 py-1">
+							<li key={message.id} className="rounded-row bg-muted/40 px-2 py-1">
 								<div className="text-xs text-muted-foreground">
 									{message.authorTag}
 									{message.bot ? " (봇)" : ""}, {formatDate(message.createdAt)}

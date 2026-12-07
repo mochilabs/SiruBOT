@@ -44,7 +44,7 @@ describe("MobileTabBar", () => {
 		const el = render("authenticated");
 		const links = el.querySelectorAll("a");
 		expect(links).toHaveLength(5);
-		expect([...links].map((a) => a.textContent)).toEqual(["상태", "차트", "프로필", "플레이리스트", "대시보드"]);
+		expect([...links].map((a) => a.textContent)).toEqual(["서버", "플레이리스트", "차트", "프로필", "상태"]);
 	});
 
 	it("현재 경로의 탭에만 aria-current를 달아요", () => {
@@ -68,6 +68,17 @@ describe("MobileTabBar", () => {
 		const pills = el.querySelectorAll(".bg-primary-control\\/15");
 		expect(pills).toHaveLength(1);
 		expect(pills[0]?.closest("a")?.getAttribute("aria-current")).toBe("page");
+	});
+
+	it("활성 탭만 굵게 표시해요", () => {
+		mocks.pathname = "/servers";
+		const el = render("authenticated");
+		const links = [...el.querySelectorAll("a")];
+		const active = links.filter((a) => a.className.includes("font-semibold"));
+		const inactive = links.filter((a) => a.className.includes("font-medium"));
+		expect(active).toHaveLength(1);
+		expect(active[0]?.getAttribute("href")).toBe("/servers");
+		expect(inactive).toHaveLength(4);
 	});
 
 	it("모션 줄이기에서도 탭과 활성 배경을 그대로 그려요", () => {
