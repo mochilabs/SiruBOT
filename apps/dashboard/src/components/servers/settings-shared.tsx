@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, ChevronsUpDown, LogIn, X } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronsUpDown, LogIn, X } from "lucide-react";
 
 import { Portal } from "@/components/overlay/portal";
 import { InfoBox, WarningBox } from "@/components/primitives/notice-box";
@@ -32,7 +32,7 @@ export function PanelHeader({
   const headerRef = useRef<HTMLElement>(null);
   useRegisterPanelHeader(headerRef);
 
-  return (
+  const header = (
     <header ref={headerRef} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
       <div className="flex min-w-0 flex-1 items-start">
         <div className="min-w-0 break-words">
@@ -44,7 +44,7 @@ export function PanelHeader({
                 aria-label={`기능 바꾸기, 현재 ${title}`}
                 className="-mx-2 inline-flex items-center gap-1.5 rounded-menu px-2 py-0.5 text-left transition-control hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span aria-hidden className="shrink-0 text-primary-text sm:hidden">
+                <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-primary-text sm:hidden [&>svg]:size-5">
                   {icon}
                 </span>
                 {title}
@@ -52,12 +52,23 @@ export function PanelHeader({
               </button>
             </h2>
           )}
+          {switcher?.guildName && <p className="truncate text-xs font-medium text-muted-foreground max-sm:pl-6.5 lg:hidden">{switcher.guildName}</p>}
           <h2 className={cn("text-2xl font-bold tracking-[-0.02em] text-foreground", switcher && "hidden lg:block")}>{title}</h2>
           <p className="hidden text-sm font-medium text-muted-foreground/90 sm:block">{description}</p>
         </div>
       </div>
       {action && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </header>
+  );
+  if (!switcher?.backToList) return header;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Button variant="ghost" size="sm" icon={<ChevronLeft size={16} aria-hidden />} onClick={switcher.backToList} className="-ml-2 w-fit pointer-coarse:min-h-11">
+        기능 목록
+      </Button>
+      {header}
+    </div>
   );
 }
 

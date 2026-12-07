@@ -5,22 +5,34 @@ import { STARBOARD_SETTINGS_DEFAULTS } from "@sirubot/utils/starboard";
 import { TICKET_CONFIG_DEFAULTS } from "@sirubot/utils/ticket";
 
 import { GUILD_SETTINGS_DEFAULTS } from "@/lib/schemas";
+import type { ServerSummary } from "@/lib/server-summary-schema";
 
 export const STUB_GUILD_ID = "100000000000000001";
+
+const CH_GENERAL = "200000000000000200";
+const CH_NOTICE = "200000000000000201";
+const CH_CHAT = "200000000000000202";
+const CH_MUSIC = "200000000000000203";
+const CH_CMD = "200000000000000204";
+const CH_VOICE = "200000000000000210";
+const CH_LOUNGE = "200000000000000211";
+const CH_KARAOKE = "200000000000000212";
+const CH_JTC = "200000000000000213";
+const CH_STAGE = "200000000000000214";
 
 const ch = (id: string, name: string, type: number, parentId: string | null, position: number) => ({ id, name, type, parentId, position });
 
 const CHANNELS = [
-	ch("200", "일반", 4, null, 0),
-	ch("201", "공지", 5, "200", 0),
-	ch("202", "잡담", 0, "200", 1),
-	ch("203", "음악-신청", 0, "200", 2),
-	ch("204", "봇-명령어", 0, "200", 3),
-	ch("210", "음성", 4, null, 1),
-	ch("211", "라운지", 2, "210", 0),
-	ch("212", "노래방", 2, "210", 1),
-	ch("213", "방 만들기", 2, "210", 2),
-	ch("214", "스테이지", 13, "210", 3)
+	ch(CH_GENERAL, "일반", 4, null, 0),
+	ch(CH_NOTICE, "공지", 5, CH_GENERAL, 0),
+	ch(CH_CHAT, "잡담", 0, CH_GENERAL, 1),
+	ch(CH_MUSIC, "음악-신청", 0, CH_GENERAL, 2),
+	ch(CH_CMD, "봇-명령어", 0, CH_GENERAL, 3),
+	ch(CH_VOICE, "음성", 4, null, 1),
+	ch(CH_LOUNGE, "라운지", 2, CH_VOICE, 0),
+	ch(CH_KARAOKE, "노래방", 2, CH_VOICE, 1),
+	ch(CH_JTC, "방 만들기", 2, CH_VOICE, 2),
+	ch(CH_STAGE, "스테이지", 13, CH_VOICE, 3)
 ];
 
 const ROLES = [
@@ -41,7 +53,7 @@ const stubPanelButton = (n: number, roleId: string, label: string, emoji: string
 
 const STUB_ROLE_PANELS = [
 	{
-		id: "panel1", guildId: STUB_GUILD_ID, name: "관심사 역할", title: "관심사 역할을 골라요", description: "버튼을 누르면 역할을 받고, 한 번 더 누르면 해제돼요.", imageUrl: STUB_IMAGE, imageLayout: "gallery", imagePosition: "middle", accentColor: "#5fb3a1", mode: "button", clickCount: 342, channelId: "202", messageId: "900000000000000001", createdAt: stubIso(20), updatedAt: stubIso(2),
+		id: "panel1", guildId: STUB_GUILD_ID, name: "관심사 역할", title: "관심사 역할을 골라요", description: "버튼을 누르면 역할을 받고, 한 번 더 누르면 해제돼요.", imageUrl: STUB_IMAGE, imageLayout: "gallery", imagePosition: "middle", accentColor: "#5fb3a1", mode: "button", clickCount: 342, channelId: CH_CHAT, messageId: "900000000000000001", createdAt: stubIso(20), updatedAt: stubIso(2),
 		buttons: [
 			stubPanelButton(1, "303", "게이머", "🎮", "primary", 0),
 			stubPanelButton(2, "304", "음악 감상", "🎧", "success", 1),
@@ -111,7 +123,33 @@ const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISO
 function stubGet(path: string): unknown | undefined {
 	switch (path) {
 		case "/settings":
-			return { ...GUILD_SETTINGS_DEFAULTS, textChannelId: "203", voiceChannelId: "211", djRoleId: "301", jtcEnabled: true, jtcCategoryId: "210", jtcMarkerChannelId: "213" };
+			return { ...GUILD_SETTINGS_DEFAULTS, textChannelId: CH_MUSIC, voiceChannelId: CH_LOUNGE, djRoleId: "301", jtcEnabled: true, jtcCategoryId: CH_VOICE, jtcMarkerChannelId: CH_JTC };
+		case "/summary":
+			return {
+				disabledModules: [],
+				features: {
+					channels: { textChannelId: CH_MUSIC, voiceChannelId: CH_LOUNGE, inputPlay: false, hasDjRole: true },
+					social: { total: 3, needsAttention: 2 },
+					profile: { themePreset: GUILD_SETTINGS_DEFAULTS.themePreset },
+					assets: { count: 3 },
+					music: { volume: GUILD_SETTINGS_DEFAULTS.volume, repeat: GUILD_SETTINGS_DEFAULTS.repeat, related: GUILD_SETTINGS_DEFAULTS.related },
+					welcome: { enabled: false, channelId: null, useImage: true },
+					goodbye: { enabled: false, channelId: null, useImage: true },
+					birthday: { enabled: true, channelId: CH_CHAT, sendTime: BIRTHDAY_SETTINGS_DEFAULTS.sendTime },
+					rolePanels: { count: STUB_ROLE_PANELS.length },
+					ticket: { enabled: TICKET_CONFIG_DEFAULTS.enabled, panelChannelId: null, posted: false, openCount: 0 },
+					starboard: { channelId: CH_CHAT, emoji: STARBOARD_SETTINGS_DEFAULTS.emoji, threshold: 3 },
+					jtc: { enabled: true, markerChannelId: CH_JTC },
+					counting: { enabled: false, channelId: null },
+					customCommands: { count: 2 },
+					scheduledMessages: { active: 0 },
+					giveaways: { running: 0 },
+					ai: { mode: "off", channelCount: 0 },
+					emojiEnlarge: { mode: "off", channelCount: 0 },
+					quote: { mode: "off", channelCount: 0 },
+					embedFix: { mode: "off", channelCount: 0, siteCount: 0 },
+				},
+			} satisfies ServerSummary;
 		case "/channels":
 			return { channels: CHANNELS };
 		case "/roles":
@@ -167,15 +205,15 @@ function stubGet(path: string): unknown | undefined {
 		case "/social/subscriptions":
 			return {
 					subscriptions: [
-						{ id: "sub1", guildId: STUB_GUILD_ID, platform: "youtube", sourcePlatformId: "UC1", sourceName: "시루 공식 채널", targetChannelId: "203", messageTemplate: null, webhookName: null, webhookAvatarUrl: null, showThumbnail: true, status: "active", createdAt: stubIso(8), updatedAt: stubIso(8) },
-						{ id: "sub2", guildId: STUB_GUILD_ID, platform: "chzzk", sourcePlatformId: "c2", sourceName: "시루 라이브", targetChannelId: "203", messageTemplate: "{channel} 방송 시작!", webhookName: "방송알림", webhookAvatarUrl: null, showThumbnail: false, status: "disabled", createdAt: stubIso(6), updatedAt: stubIso(3) },
-						{ id: "sub3", guildId: STUB_GUILD_ID, platform: "twitch", sourcePlatformId: "t3", sourceName: "sirulive", targetChannelId: "203", messageTemplate: null, webhookName: null, webhookAvatarUrl: null, showThumbnail: true, status: "failed", createdAt: stubIso(3), updatedAt: stubIso(1) }
+						{ id: "sub1", guildId: STUB_GUILD_ID, platform: "youtube", sourcePlatformId: "UC1", sourceName: "시루 공식 채널", targetChannelId: CH_MUSIC, messageTemplate: null, webhookName: null, webhookAvatarUrl: null, showThumbnail: true, status: "active", createdAt: stubIso(8), updatedAt: stubIso(8) },
+						{ id: "sub2", guildId: STUB_GUILD_ID, platform: "chzzk", sourcePlatformId: "c2", sourceName: "시루 라이브", targetChannelId: CH_MUSIC, messageTemplate: "{channel} 방송 시작!", webhookName: "방송알림", webhookAvatarUrl: null, showThumbnail: false, status: "disabled", createdAt: stubIso(6), updatedAt: stubIso(3) },
+						{ id: "sub3", guildId: STUB_GUILD_ID, platform: "twitch", sourcePlatformId: "t3", sourceName: "sirulive", targetChannelId: CH_MUSIC, messageTemplate: null, webhookName: null, webhookAvatarUrl: null, showThumbnail: true, status: "failed", createdAt: stubIso(3), updatedAt: stubIso(1) }
 					]
 				};
 		case "/starboard":
-			return { ...STARBOARD_SETTINGS_DEFAULTS, channelId: "202", threshold: 3 };
+			return { ...STARBOARD_SETTINGS_DEFAULTS, channelId: CH_CHAT, threshold: 3 };
 		case "/birthday":
-			return { ...BIRTHDAY_SETTINGS_DEFAULTS, card: { ...BIRTHDAY_SETTINGS_DEFAULTS.card, enabled: true, channelId: "202" }, roleId: "304" };
+			return { ...BIRTHDAY_SETTINGS_DEFAULTS, card: { ...BIRTHDAY_SETTINGS_DEFAULTS.card, enabled: true, channelId: CH_CHAT }, roleId: "304" };
 		case "/ticket":
 			return { guildId: STUB_GUILD_ID, ...TICKET_CONFIG_DEFAULTS };
 		case "/ticket/tickets":

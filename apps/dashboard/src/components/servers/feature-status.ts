@@ -1,0 +1,198 @@
+import { type RepeatModeSetting, THEME_PRESET_LABELS } from "@sirubot/utils/guildSettingsContract";
+
+import type { ServerSummary } from "@/lib/server-summary-schema";
+import type { DiscordChannelSummary } from "@/types/discord";
+
+import type { ServerTabKey } from "./server-tabs";
+
+export type FeatureKey = Exclude<ServerTabKey, "home"> | "open-player";
+
+export type StatusTone = "default" | "muted" | "warning";
+
+export interface StatusLine {
+	text: string;
+	tone: StatusTone;
+}
+
+export interface FeatureStatusLookups {
+	channels: readonly Pick<DiscordChannelSummary, "id" | "name">[] | null;
+}
+
+const FAILED_STATUS: StatusLine = { text: "불러오지 못했어요", tone: "muted" };
+const OFF_STATUS: StatusLine = { text: "꺼짐", tone: "muted" };
+
+const REPEAT_LABELS: Record<RepeatModeSetting, string> = {
+	off: "반복 없음",
+	track: "한 곡 반복",
+	queue: "전체 반복",
+};
+
+function formatChannel(channelId: string, channels: FeatureStatusLookups["channels"]): string {
+	if (channels === null) return "채널 지정됨";
+	const found = channels.find((channel) => channel.id === channelId);
+	return found ? `#${found.name}` : "삭제된 채널";
+}
+
+function greetingStatus(
+	data: ServerSummary["features"]["welcome"],
+	channels: FeatureStatusLookups["channels"],
+): StatusLine {
+	if (!data) return FAILED_STATUS;
+	if (!data.enabled) return OFF_STATUS;
+	if (!data.channelId) return { text: "채널을 골라 주세요", tone: "warning" };
+	const channel = formatChannel(data.channelId, channels);
+	return { text: data.useImage ? `${channel}, 카드 이미지` : channel, tone: "default" };
+}
+
+function chatScopeStatus(data: ServerSummary["features"]["ai"]): StatusLine {
+	if (!data) return FAILED_STATUS;
+	if (data.mode === "off") return OFF_STATUS;
+	if (data.mode === "all") return { text: "모든 채널", tone: "default" };
+	if (data.channelCount === 0) return { text: "채널을 골라 주세요", tone: "warning" };
+	return { text: `채널 ${data.channelCount}개`, tone: "default" };
+}
+
+export function featureStatusLine(
+	key: FeatureKey,
+	summary: ServerSummary | null,
+	lookups: FeatureStatusLookups = { channels: null },
+): StatusLine {
+	if (key === "stats") return { text: "재생 기록과 순위", tone: "default" };
+	if (key === "open-player") return { text: "웹에서 재생과 대기열 조작", tone: "default" };
+	if (!summary) return FAILED_STATUS;
+
+	const { channels } = lookups;
+	const { features } = summary;
+
+	switch (key) {
+		case "channels": {
+			const data = features.channels;
+			if (!data) return FAILED_STATUS;
+			const parts = [
+				data.textChannelId ? `명령어 ${formatChannel(data.textChannelId, channels)}` : "명령어 모든 채널",
+				data.voiceChannelId ? `기본 음성 ${formatChannel(data.voiceChannelId, channels)}` : "기본 음성 없음",
+			];
+			if (data.inputPlay) parts.push("채팅으로 재생");
+			if (data.hasDjRole) parts.push("DJ 역할 있음");
+			const configured = Boolean(data.textChannelId || data.voiceChannelId || data.inputPlay || data.hasDjRole);
+			return { text: parts.join(", "), tone: configured ? "default" : "muted" };
+		}
+		case "social": {
+			const data = features.social;
+			if (!data) return FAILED_STATUS;
+			if (data.total === 0) return { text: "등록된 알림 없음", tone: "muted" };
+			if (data.needsAttention > 0) {
+				return { text: `알림 ${data.total}개, ${data.needsAttention}개 확인 필요`, tone: "warning" };
+			}
+			return { text: `알림 ${data.total}개`, tone: "default" };
+		}
+		case "profile": {
+			const data = features.profile;
+			if (!data) return FAILED_STATUS;
+			return { text: `테마 ${THEME_PRESET_LABELS[data.themePreset]}`, tone: "default" };
+		}
+		case "assets": {
+			const data = features.assets;
+			if (!data) return FAILED_STATUS;
+			return data.count === 0
+				? { text: "이미지 없음", tone: "muted" }
+				: { text: `이미지 ${data.count}개`, tone: "default" };
+		}
+		case "music": {
+			const data = features.music;
+			if (!data) return FAILED_STATUS;
+			return {
+				text: `볼륨 ${data.volume}%, ${REPEAT_LABELS[data.repeat]}, 관련곡 ${data.related ? "켬" : "끔"}`,
+				tone: "default",
+			};
+		}
+		case "welcome":
+			return greetingStatus(features.welcome, channels);
+		case "goodbye":
+			return greetingStatus(features.goodbye, channels);
+		case "role-panels": {
+			const data = features.rolePanels;
+			if (!data) return FAILED_STATUS;
+			return data.count === 0
+				? { text: "아직 없어요", tone: "muted" }
+				: { text: `패널 ${data.count}개`, tone: "default" };
+		}
+		case "ticket": {
+			const data = features.ticket;
+			if (!data) return FAILED_STATUS;
+			if (!data.enabled) return OFF_STATUS;
+			const panelText = data.posted && data.panelChannelId ? `패널 ${formatChannel(data.panelChannelId, channels)}` : "패널 미게시";
+			return { text: `열린 티켓 ${data.openCount}개, ${panelText}`, tone: "default" };
+		}
+		case "starboard": {
+			const data = features.starboard;
+			if (!data) return FAILED_STATUS;
+			if (!data.channelId) return OFF_STATUS;
+			return {
+				text: `${formatChannel(data.channelId, channels)}, ${data.emoji} ${data.threshold}개`,
+				tone: "default",
+			};
+		}
+		case "jtc": {
+			const data = features.jtc;
+			if (!data) return FAILED_STATUS;
+			if (!data.enabled) return OFF_STATUS;
+			if (!data.markerChannelId) return { text: "마커 채널을 만들어 주세요", tone: "warning" };
+			return { text: `마커 ${formatChannel(data.markerChannelId, channels)}`, tone: "default" };
+		}
+		case "birthday": {
+			const data = features.birthday;
+			if (!data) return FAILED_STATUS;
+			if (!data.enabled) return OFF_STATUS;
+			if (!data.channelId) return { text: "채널을 골라 주세요", tone: "warning" };
+			return { text: `${formatChannel(data.channelId, channels)}, 매일 ${data.sendTime}`, tone: "default" };
+		}
+		case "counting": {
+			const data = features.counting;
+			if (!data) return FAILED_STATUS;
+			if (!data.enabled) return OFF_STATUS;
+			if (!data.channelId) return { text: "채널을 골라 주세요", tone: "warning" };
+			return { text: formatChannel(data.channelId, channels), tone: "default" };
+		}
+		case "custom-commands": {
+			const data = features.customCommands;
+			if (!data) return FAILED_STATUS;
+			return data.count === 0
+				? { text: "아직 없어요", tone: "muted" }
+				: { text: `명령어 ${data.count}개`, tone: "default" };
+		}
+		case "scheduled-messages": {
+			const data = features.scheduledMessages;
+			if (!data) return FAILED_STATUS;
+			return data.active === 0
+				? { text: "예약 없음", tone: "muted" }
+				: { text: `예약 ${data.active}개`, tone: "default" };
+		}
+		case "giveaways": {
+			const data = features.giveaways;
+			if (!data) return FAILED_STATUS;
+			return data.running === 0
+				? { text: "진행 중인 나눔 없음", tone: "muted" }
+				: { text: `진행 중 ${data.running}개`, tone: "default" };
+		}
+		case "ai":
+			return chatScopeStatus(features.ai);
+		case "emoji-enlarge":
+			return chatScopeStatus(features.emojiEnlarge);
+		case "quote":
+			return chatScopeStatus(features.quote);
+		case "embed-fix": {
+			const data = features.embedFix;
+			if (!data) return FAILED_STATUS;
+			if (data.mode === "off") return OFF_STATUS;
+			if (data.mode === "channels" && data.channelCount === 0) {
+				return { text: "채널을 골라 주세요", tone: "warning" };
+			}
+			if (data.siteCount === 0) {
+				return { text: "사이트를 골라 주세요", tone: "warning" };
+			}
+			const scopeText = data.mode === "all" ? "모든 채널" : `채널 ${data.channelCount}개`;
+			return { text: `${scopeText}, 사이트 ${data.siteCount}개`, tone: "default" };
+		}
+	}
+}

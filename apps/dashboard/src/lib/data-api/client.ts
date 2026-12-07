@@ -128,6 +128,7 @@ export function forwardDataApiDelete<T>(
 
 export async function forwardDataApiGet<T>(
   path: string,
+  options?: { timeoutMs?: number },
 ): Promise<DataApiForwardResult<T>> {
   const env = requireDataApi();
   if (!env) return { ok: false, status: 503, message: null };
@@ -136,7 +137,7 @@ export async function forwardDataApiGet<T>(
     const res = await fetch(`${url}${path}`, {
       cache: "no-store",
       headers: { Authorization: authKey },
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(options?.timeoutMs ?? 10_000),
     });
     if (!res.ok) return readForwardFail(res);
     return { ok: true, data: (await res.json()) as T };

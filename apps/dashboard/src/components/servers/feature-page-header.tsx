@@ -1,10 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { ChevronLeft } from "lucide-react";
+import { type ReactNode, useEffect, useRef } from "react";
 
-import { Button } from "@/components/ui/button";
-
+import { useFeaturePendingEnable, useFeatureSwitcher } from "./feature-switcher";
 import { InstantSwitch, type InstantToggleBinding } from "./instant-switch";
 import { PanelHeader } from "./settings-shared";
 
@@ -14,25 +12,37 @@ export interface FeaturePageHeaderProps {
 	description: string;
 	toggle?: InstantToggleBinding;
 	action?: ReactNode;
-	backToList?: () => void;
 }
 
-export function FeaturePageHeader({ icon, title, description, toggle, action, backToList }: FeaturePageHeaderProps) {
+export function FeaturePageHeader({ icon, title, description, toggle, action }: FeaturePageHeaderProps) {
+	const switcher = useFeatureSwitcher();
+	const pendingEnable = useFeaturePendingEnable();
+	const toggleRef = useRef(toggle);
+
+	useEffect(() => {
+		toggleRef.current = toggle;
+	});
+
+	const consumePendingEnable = switcher?.consumePendingEnable;
+
+	useEffect(() => {
+		if (!pendingEnable) return;
+		// Defer one tick so parent effects that sync server data into draft state flush first.
+		const timer = window.setTimeout(() => {
+			consumePendingEnable?.();
+			const current = toggleRef.current;
+			if (current && !current.checked && !current.locked && !current.pending) {
+				current.onToggle(true);
+			}
+		}, 0);
+		return () => window.clearTimeout(timer);
+	}, [pendingEnable, consumePendingEnable]);
+
 	const controls = (action || toggle) && (
 		<>
 			{action}
 			{toggle && <InstantSwitch binding={toggle} aria-label={`${title} 켜기`} />}
 		</>
 	);
-	const header = <PanelHeader icon={icon} title={title} description={description} action={controls || undefined} />;
-	if (!backToList) return header;
-
-	return (
-		<div className="flex flex-col gap-2">
-			<Button variant="ghost" size="sm" icon={<ChevronLeft size={16} aria-hidden />} onClick={backToList} className="-ml-2 w-fit pointer-coarse:min-h-11">
-				기능 목록
-			</Button>
-			{header}
-		</div>
-	);
+	return <PanelHeader icon={icon} title={title} description={description} action={controls || undefined} />;
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useRef } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 import { SectionLabel } from "@/components/primitives/section-label";
 import {
@@ -27,7 +27,6 @@ interface ServerFeatureSidebarProps {
   onSelect: (key: string) => void;
   groupLabels?: Readonly<Record<string, string>>;
   header?: React.ReactNode;
-  collapsibleGroups?: readonly string[];
 }
 
 export function ServerNavGroupLabel({
@@ -56,15 +55,7 @@ export function ServerFeatureSidebar({
   onSelect,
   groupLabels,
   header,
-  collapsibleGroups = [],
 }: ServerFeatureSidebarProps) {
-  const [toggled, setToggled] = useState<Record<string, boolean>>({});
-  const activeGroup = items.find((item) => item.key === active)?.group;
-  const isOpen = (group?: string) =>
-    !group ||
-    !collapsibleGroups.includes(group) ||
-    (toggled[group] ?? group === activeGroup);
-  const toggleGroup = (group: string) => setToggled((prev) => ({ ...prev, [group]: !isOpen(group) }));
   const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const activeIndex = items.findIndex((item) => item.key === active);
   const getItemEl = (index: number) => itemRefs.current[index];
@@ -94,26 +85,7 @@ export function ServerFeatureSidebar({
             const isActive = item.key === active;
             return (
               <Fragment key={item.key}>
-                {groupTitle &&
-                item.group &&
-                collapsibleGroups.includes(item.group) ? (
-                  <button
-                    type="button"
-                    aria-expanded={isOpen(item.group)}
-                    onClick={() => toggleGroup(item.group!)}
-                    className="relative z-10 mt-2 flex w-full items-center justify-between rounded-menu px-3.5 py-1.5 text-left text-2xs font-bold tracking-wide text-muted-foreground transition-colors duration-fast hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span>{groupTitle}</span>
-                    <ChevronDown
-                      size={14}
-                      aria-hidden
-                      className={cn(
-                        "transition-transform duration-fast",
-                        !isOpen(item.group) && "-rotate-90",
-                      )}
-                    />
-                  </button>
-                ) : groupTitle ? (
+                {groupTitle ? (
                   <ServerNavGroupLabel first={idx === 0}>
                     {groupTitle}
                   </ServerNavGroupLabel>
@@ -126,22 +98,29 @@ export function ServerFeatureSidebar({
                     />
                   )
                 )}
-                {isOpen(item.group) && item.href && (
+                {item.href ? (
                   <Link
                     href={item.href}
                     ref={(el) => {
                       itemRefs.current[idx] = el;
                     }}
-                    className="relative z-10 flex w-full items-center gap-3 rounded-menu px-3.5 py-2 text-left text-sm font-medium text-foreground/70 transition-colors duration-fast hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    className={cn(
+                      "relative z-10 flex w-full items-center gap-3 rounded-menu px-3.5 py-2 text-left text-sm font-medium text-foreground/70 transition-colors duration-fast hover:bg-surface-2 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                      item.dimmed && "opacity-55 hover:opacity-80",
+                    )}
                   >
                     <span aria-hidden className="shrink-0 text-muted-foreground">
                       {item.icon}
                     </span>
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {item.dimmed && (
+                      <span className="shrink-0 text-2xs font-semibold text-muted-foreground">
+                        꺼짐
+                      </span>
+                    )}
                     <ChevronRight size={14} aria-hidden className="shrink-0 text-muted-foreground" />
                   </Link>
-                )}
-                {isOpen(item.group) && !item.href && (
+                ) : (
                   <button
                     type="button"
                     ref={(el) => {
@@ -153,7 +132,7 @@ export function ServerFeatureSidebar({
                       "relative z-10 flex w-full items-center gap-3 rounded-menu border-0 px-3.5 py-2 text-left text-sm transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                       isActive
                         ? "font-bold text-primary-text"
-                        : "font-medium text-foreground/70 hover:bg-accent hover:text-foreground",
+                        : "font-medium text-foreground/70 hover:bg-surface-2 hover:text-foreground",
                       item.dimmed && !isActive && "opacity-55 hover:opacity-80",
                     )}
                   >
