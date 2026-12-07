@@ -44,7 +44,7 @@ export function PanelHeader({
                 aria-label={`기능 바꾸기, 현재 ${title}`}
                 className="-mx-2 inline-flex items-center gap-1.5 rounded-menu px-2 py-0.5 text-left transition-control hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span aria-hidden className="shrink-0 text-primary-text sm:hidden">
+                <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-primary-text sm:hidden [&>svg]:size-5">
                   {icon}
                 </span>
                 {title}
@@ -52,7 +52,7 @@ export function PanelHeader({
               </button>
             </h2>
           )}
-          {switcher?.guildName && <p className="truncate text-xs font-medium text-muted-foreground lg:hidden">{switcher.guildName}</p>}
+          {switcher?.guildName && <p className="truncate text-xs font-medium text-muted-foreground max-sm:pl-6.5 lg:hidden">{switcher.guildName}</p>}
           <h2 className={cn("text-2xl font-bold tracking-[-0.02em] text-foreground", switcher && "hidden lg:block")}>{title}</h2>
           <p className="hidden text-sm font-medium text-muted-foreground/90 sm:block">{description}</p>
         </div>
