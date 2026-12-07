@@ -118,9 +118,9 @@ export function Navbar() {
     <>
     <div
       data-site-chrome="top"
-      className={`sticky top-0 z-(--z-overlay) flex flex-col border-b border-transparent transition-colors duration-base ${scrolled
-          ? "bg-background/95 backdrop-blur-sm border-border-subtle"
-          : "bg-transparent"
+      className={`sticky top-0 z-(--z-overlay) flex flex-col border-b transition-colors duration-base ${scrolled
+          ? "border-border-subtle bg-background"
+          : "border-transparent bg-transparent"
         }`}
     >
       <nav className="h-[var(--navbar-h)] w-full shrink-0">
@@ -145,8 +145,9 @@ export function Navbar() {
                 // 매 프레임 재계산되며 텍스트가 세로로 겹쳐 보이는 잔상이 생겨요
                 <m.div
                   className="absolute top-0 bottom-0 left-0 rounded-menu bg-primary-control/10 will-change-transform"
+                  style={{ width: indicator.width }}
                   initial={false}
-                  animate={{ x: indicator.left, width: indicator.width }}
+                  animate={{ x: indicator.left }}
                   transition={{
                     type: "spring",
                     stiffness: 400,
@@ -236,7 +237,7 @@ export function Navbar() {
                           {(session.user?.name || "U").slice(0, 1)}
                         </span>
                       )}
-                      <span className="hidden lg:block text-sm font-bold text-foreground/80 pl-1">
+                      <span className="hidden lg:block text-sm font-medium text-foreground/80 pl-1">
                         {session.user?.name}
                       </span>
                     </Button>
@@ -255,7 +256,7 @@ export function Navbar() {
                             role="menuitem"
                             href="/profile"
                             onClick={() => setProfileOpen(false)}
-                            className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-foreground/80 hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
+                            className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-foreground/80 hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
                           >
                             <span>내 프로필</span>
                             <User size={16} />
@@ -265,7 +266,7 @@ export function Navbar() {
                               role="menuitem"
                               href="/admin"
                               onClick={() => setProfileOpen(false)}
-                              className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-foreground/80 hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
+                              className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-foreground/80 hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
                             >
                               <span>관리자 패널</span>
                               <ShieldCheck size={16} />

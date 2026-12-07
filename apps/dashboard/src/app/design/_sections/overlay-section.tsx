@@ -53,6 +53,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
+import { notifySaved, notifyUndoable } from "@/lib/notify";
 
 import { SectionHeader, Showcase, ShowcaseRow } from "./shared";
 
@@ -63,6 +64,13 @@ function ToastDemo() {
 		<ShowcaseRow label="토스트 트리거">
 			<Button variant="ghost" size="sm" onClick={() => toast.success("저장 완료!", "변경사항이 저장되었어요.")}>
 				성공
+			</Button>
+			<Button
+				variant="ghost"
+				size="sm"
+				onClick={() => notifyUndoable("design:undo-demo", "환영 메시지를 켰어요.", () => notifySaved("되돌렸어요.", null))}
+			>
+				되돌리기 (즉시 스위치)
 			</Button>
 			<Button variant="ghost" size="sm" onClick={() => toast.error("오류 발생", "네트워크 오류가 발생했어요.")}>
 				에러
@@ -82,7 +90,7 @@ export function OverlaySection() {
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const [cmdOpen, setCmdOpen] = useState(false);
 	const [selectValue, setSelectValue] = useState<string>("");
-	const [saveBarDemo, setSaveBarDemo] = useState(false);
+	const [saveBarDemo, setSaveBarDemo] = useState<"off" | "dirty" | "blocked">("off");
 	const [drawerVolume, setDrawerVolume] = useState(80);
 	const [autoDj, setAutoDj] = useState(true);
 	const [play24h, setPlay24h] = useState(false);
@@ -243,19 +251,28 @@ export function OverlaySection() {
 
 				<ShowcaseRow label="SaveBar (설정 저장 바)" block>
 					<div className="space-y-3">
-						<div className="flex gap-2">
-							<Button variant="secondary" size="sm" onClick={() => setSaveBarDemo(true)}>
+						<div className="flex flex-wrap gap-2">
+							<Button variant="secondary" size="sm" onClick={() => setSaveBarDemo("dirty")}>
 								저장 바 보기
 							</Button>
-							<Button variant="ghost" size="sm" onClick={() => setSaveBarDemo(false)}>
+							<Button variant="secondary" size="sm" onClick={() => setSaveBarDemo("blocked")}>
+								차단 사유 보기 (blockedReason)
+							</Button>
+							<Button variant="ghost" size="sm" onClick={() => setSaveBarDemo("off")}>
 								숨기기
 							</Button>
 						</div>
 						<p className="text-xs text-muted-foreground">
-							실제 설정 페이지에서는 저장하지 않은 변경이 있을 때 화면 하단에 플로팅으로 떠요.
+							실제 설정 페이지에서는 저장하지 않은 변경이 있을 때 화면 하단에 플로팅으로 뜨고, 필수 값이 비면 blockedReason으로 저장을 잠가요.
 						</p>
 					</div>
-					<SaveBar dirty={saveBarDemo} saving={false} onSave={() => setSaveBarDemo(false)} />
+					<SaveBar
+						dirty={saveBarDemo !== "off"}
+						saving={false}
+						blockedReason={saveBarDemo === "blocked" ? "켜려면 채널을 골라 주세요" : undefined}
+						onDiscard={() => setSaveBarDemo("off")}
+						onSave={() => setSaveBarDemo("off")}
+					/>
 				</ShowcaseRow>
 
 				<ToastDemo />

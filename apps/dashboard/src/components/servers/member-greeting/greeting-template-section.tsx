@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import { GreetingCollapsible } from "./greeting-collapsible";
 import { renderGreetingPreviewUrl } from "./greeting-svg";
@@ -51,9 +52,9 @@ function TemplateThumb({ template, avatarSrc, guildName }: { template: GreetingT
   }, [template, avatarSrc, guildName]);
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- data URL 썸네일이라 next/image 최적화 대상이 아니에요
-    <img src={src} alt="" className="block aspect-video w-full rounded-sm object-cover" />
+    <img src={src} alt="" className="block aspect-video w-full rounded-control-inner object-cover" />
   ) : (
-    <div className="aspect-video w-full animate-pulse rounded-sm bg-surface-3" aria-hidden />
+    <Skeleton className="aspect-video w-full" aria-hidden />
   );
 }
 

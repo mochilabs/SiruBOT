@@ -284,7 +284,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
 
       {refreshFailed && (
         <WarningBox>
-          봇에서 최신 상태를 받지 못해 마지막으로 확인한 닉네임·사진을 표시하고
+          봇에서 최신 상태를 받지 못해 마지막으로 확인한 닉네임과 사진을 표시하고
           있어요.{" "}
           <RetryLink onRetry={reload} />
         </WarningBox>
@@ -391,7 +391,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
           {theme.form && (
             <FeatureSection title="봇 테마">
               <p className="text-xs text-muted-foreground sm:text-sm">
-                봇 메시지의 강조선, 진행바·아이콘 이모지, 프로필 카드 색이 함께 바뀌어요. 역할 패널처럼 색을 직접 정한 기능은 그 색을 그대로 써요.
+                봇 메시지의 강조선, 진행바, 아이콘 이모지, 프로필 카드 색이 함께 바뀌어요. 역할 패널처럼 색을 직접 정한 기능은 그 색을 그대로 써요.
               </p>
               <ThemePresetPicker
                 value={theme.form.themePreset}

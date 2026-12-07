@@ -131,7 +131,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 				<EmptyState
 					icon={Bell}
 					title="등록된 알림이 없어요"
-					description="유튜브 업로드와 치지직·트위치 방송 시작을 디스코드 채널로 보내는 알림을 만들어 보세요."
+					description="유튜브 업로드와 치지직, 트위치 방송 시작을 디스코드 채널로 보내는 알림을 만들어 보세요."
 					action={
 						<Button variant="primary" icon={<Plus size={16} />} onClick={() => setShowAdd(true)}>
 							알림 추가

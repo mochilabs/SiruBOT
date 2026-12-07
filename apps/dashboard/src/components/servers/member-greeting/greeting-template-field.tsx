@@ -50,7 +50,7 @@ export function GreetingTemplateField({
   return (
     <Field
       label="메시지 템플릿"
-      description="멤버 이름·서버 정보는 변수로 넣어요. 실제 값은 전송 시 채워져요."
+      description="멤버 이름이나 서버 정보는 변수로 넣어요. 실제 값은 전송 시 채워져요."
     >
       <Textarea
         ref={templateRef}

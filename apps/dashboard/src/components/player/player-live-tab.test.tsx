@@ -195,7 +195,7 @@ describe("live player context and recovery", () => {
       );
     });
     const trigger = element.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
-    expect(trigger.textContent).toContain("나이트코어 · EQ 베이스 (수정됨)");
+    expect(trigger.textContent).toContain("나이트코어, EQ 베이스 (수정됨)");
     await act(async () => {
       trigger.click();
     });

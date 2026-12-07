@@ -6,7 +6,10 @@ import { Home, Search, Settings } from "lucide-react";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Field } from "@/components/primitives/field";
 import { SectionLabel } from "@/components/primitives/section-label";
+import { SegmentedControl } from "@/components/primitives/segmented-control";
 import { StatusDot } from "@/components/primitives/status-dot";
+import { FeatureRow } from "@/components/servers/feature-list";
+import { getFeature } from "@/components/servers/feature-registry";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,8 +24,30 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { kstNow } from "@/lib/date-time";
+import { notifySaved, notifyUndoable } from "@/lib/notify";
 
 import { SectionHeader, Showcase, ShowcaseRow } from "./shared";
+
+const REPEAT_OPTIONS = [
+	{ value: "off", label: "반복 없음" },
+	{ value: "track", label: "한 곡" },
+	{ value: "queue", label: "전체" },
+] as const;
+
+const REPEAT_DESCRIPTIONS: Record<(typeof REPEAT_OPTIONS)[number]["value"], string> = {
+	off: "대기열이 끝나면 재생을 멈춰요.",
+	track: "지금 재생 중인 곡을 계속 반복해요.",
+	queue: "대기열의 곡을 처음부터 다시 반복해요.",
+};
+
+const SCOPE_OPTIONS = [
+	{ value: "all", label: "모든 채널" },
+	{ value: "channels", label: "특정 채널" },
+] as const;
+
+const DEMO_WELCOME_FEATURE = getFeature("welcome");
+const DEMO_STARBOARD_FEATURE = getFeature("starboard");
+const DEMO_MUSIC_FEATURE = getFeature("music");
 
 const tabItems = [
 	{ value: "overview", label: "개요", icon: <Home size={14} /> },
@@ -40,6 +65,22 @@ export function PrimitivesSection() {
 	const [accentColor, setAccentColor] = useState("#ffdaff");
 	const [selectedEmoji, setSelectedEmoji] = useState<string | null>("🎮");
 	const [requiredEmoji, setRequiredEmoji] = useState<string | null>("✅");
+	const [repeatMode, setRepeatMode] = useState<(typeof REPEAT_OPTIONS)[number]["value"]>("off");
+	const [scopeMode, setScopeMode] = useState<(typeof SCOPE_OPTIONS)[number]["value"]>("all");
+	const [welcomeEnabled, setWelcomeEnabled] = useState(true);
+	const [openedFeature, setOpenedFeature] = useState<string | null>(null);
+
+	const handleWelcomeToggle = (next: boolean) => {
+		setWelcomeEnabled(next);
+		notifyUndoable(
+			"design:welcome-row",
+			next ? "환영 메시지를 켰어요." : "환영 메시지를 껐어요.",
+			() => {
+				setWelcomeEnabled(!next);
+				notifySaved("되돌렸어요.", null);
+			},
+		);
+	};
 
 	return (
 		<>
@@ -289,6 +330,45 @@ export function PrimitivesSection() {
 					<Switch checked={!switchVal} onChange={(v) => setSwitchVal(!v)} label="자동 재생" />
 					<Switch checked disabled label="활성화" size="sm" />
 					<Switch checked={false} disabled label="비활성화" size="sm" />
+				</ShowcaseRow>
+
+				<ShowcaseRow label="SegmentedControl" block>
+					<div className="flex flex-wrap items-start gap-6">
+						<Field label="반복 모드" description={REPEAT_DESCRIPTIONS[repeatMode]}>
+							<SegmentedControl label="반복 모드" value={repeatMode} options={REPEAT_OPTIONS} onChange={setRepeatMode} />
+						</Field>
+						<Field label="동작 범위 (sm)">
+							<SegmentedControl label="동작 범위" size="sm" value={scopeMode} options={SCOPE_OPTIONS} onChange={setScopeMode} />
+						</Field>
+						<Field label="비활성화">
+							<SegmentedControl label="비활성 세그먼트" value="off" options={REPEAT_OPTIONS} onChange={() => {}} disabled />
+						</Field>
+					</div>
+				</ShowcaseRow>
+
+				<ShowcaseRow label="FeatureRow (기능 목록 행)" block>
+					<ul className="space-y-0.5 rounded-card bg-background p-2">
+						<FeatureRow
+							feature={DEMO_WELCOME_FEATURE}
+							status={welcomeEnabled ? { text: "#환영, 카드 이미지", tone: "default" } : { text: "꺼짐", tone: "muted" }}
+							toggle={{ checked: welcomeEnabled, pending: false, locked: false, onToggle: handleWelcomeToggle }}
+							onOpen={() => setOpenedFeature(DEMO_WELCOME_FEATURE.label)}
+						/>
+						<FeatureRow
+							feature={DEMO_STARBOARD_FEATURE}
+							status={{ text: "채널을 골라 주세요", tone: "warning" }}
+							toggle={{ checked: false, pending: false, locked: false, onToggle: () => setOpenedFeature("스타보드 (대기 중 켜기)") }}
+							onOpen={() => setOpenedFeature(DEMO_STARBOARD_FEATURE.label)}
+						/>
+						<FeatureRow
+							feature={DEMO_MUSIC_FEATURE}
+							status={{ text: "볼륨 10%, 반복 없음, 관련곡 끔", tone: "default" }}
+							onOpen={() => setOpenedFeature(DEMO_MUSIC_FEATURE.label)}
+						/>
+					</ul>
+					<p className="mt-2 text-xs text-muted-foreground">
+						{openedFeature ? `${openedFeature} 행을 눌렀어요.` : "행 전체 탭은 기능 화면으로, 오른쪽 스위치는 즉시 저장으로 동작해요."}
+					</p>
 				</ShowcaseRow>
 			</Showcase>
 		</>

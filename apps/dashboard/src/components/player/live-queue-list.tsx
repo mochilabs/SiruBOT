@@ -164,7 +164,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
         <h3 className="flex items-baseline gap-2 text-sm font-semibold text-foreground">
           대기열
           <span className="text-xs font-medium tabular-nums text-muted-foreground">
-            {queueLength}곡{totalMs > 0 ? ` · ${formatTime(totalMs / 1000)}` : ""}
+            {queueLength}곡{totalMs > 0 ? `, ${formatTime(totalMs / 1000)}` : ""}
           </span>
         </h3>
 

@@ -56,8 +56,8 @@ export const BUTTON_STYLE_META: Record<
   },
   primary: {
     label: "파랑 (강조)",
-    dotClass: "bg-[#5865F2]",
-    previewClass: "bg-[#5865F2] text-white",
+    dotClass: "bg-discord-primary",
+    previewClass: "bg-discord-primary text-white",
   },
   success: {
     label: "초록 (긍정)",

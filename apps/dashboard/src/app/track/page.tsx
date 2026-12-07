@@ -8,6 +8,7 @@ import useSWR from "swr";
 import Container from "@/components/container";
 import { ErrorPanel } from "@/components/error-panel";
 import { PageHeader } from "@/components/layout/page-header";
+import { PageSection } from "@/components/layout/page-section";
 import { Pagination } from "@/components/pagination";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { SearchInput } from "@/components/search-input";
@@ -103,44 +104,44 @@ function TrackContent() {
       <div className="flex flex-col gap-6 sm:gap-8">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <SearchInput className="w-full lg:w-80" />
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <PeriodSelector value={period} />
+          <PeriodSelector value={period} />
+        </div>
+
+        <PageSection
+          title={query ? "검색된 곡" : "순위"}
+          count={loading ? undefined : totalCount}
+          action={
             <p className="shrink-0 text-sm font-medium text-muted-foreground tabular-nums" aria-live="polite">
-              {query ? "결과" : "곡"}{" "}
-              <span className="font-bold text-primary-text">{loading ? "–" : totalCount.toLocaleString()}</span>
-              <span className="mx-1.5" aria-hidden>·</span>
               {periodInfo.plays}{" "}
               <span className="font-bold text-primary-text">{loading ? "–" : totalPlaybacks.toLocaleString()}</span>
             </p>
-          </div>
-        </div>
-
-        <section
-          className={`flex flex-col gap-6 sm:gap-8 min-h-[500px] relative transition-opacity duration-fast ${!loading && isValidating ? "opacity-60" : ""}`}
-          aria-busy={loading || isValidating}
+          }
+          className={`min-h-[500px] relative transition-opacity duration-fast ${!loading && isValidating ? "opacity-60" : ""}`}
         >
-          {error && data && (
-            <ErrorPanel title="차트 오류" message="최신 데이터를 불러오지 못했어요." onRetry={() => mutate()} />
-          )}
-          {loading ? (
-            <TrackListSkeleton />
-          ) : entries.length === 0 ? (
-            <EmptyState
-              icon={Search}
-              title={query ? "노래를 찾을 수 없어요." : "아직 이 기간에 재생된 곡이 없어요."}
-              description={query ? undefined : "노래를 재생하면 순위가 집계돼요."}
-            />
-          ) : (
-            <div className="flex flex-col gap-6 sm:gap-8">
-              <TrackList entries={entries} playsLabel={periodInfo.plays} />
-              <Pagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                basePath="/track"
+          <div className="flex flex-col gap-6 sm:gap-8" aria-busy={loading || isValidating}>
+            {error && data && (
+              <ErrorPanel title="차트 오류" message="최신 데이터를 불러오지 못했어요." onRetry={() => mutate()} />
+            )}
+            {loading ? (
+              <TrackListSkeleton />
+            ) : entries.length === 0 ? (
+              <EmptyState
+                icon={Search}
+                title={query ? "노래를 찾을 수 없어요." : "아직 이 기간에 재생된 곡이 없어요."}
+                description={query ? undefined : "노래를 재생하면 순위가 집계돼요."}
               />
-            </div>
-          )}
-        </section>
+            ) : (
+              <div className="flex flex-col gap-6 sm:gap-8">
+                <TrackList entries={entries} playsLabel={periodInfo.plays} />
+                <Pagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  basePath="/track"
+                />
+              </div>
+            )}
+          </div>
+        </PageSection>
       </div>
     </Container>
   );

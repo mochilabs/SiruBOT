@@ -183,7 +183,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 			blockedReason={waitingForChannel ? PENDING_REASON : undefined}
 			notice={
 				<InfoBox>
-					<p>봇에게 스타보드 채널의 읽기·보내기 권한이 필요해요.</p>
+					<p>봇에게 스타보드 채널의 읽기와 보내기 권한이 필요해요.</p>
 				</InfoBox>
 			}
 		>

@@ -23,16 +23,16 @@ const linkGroups: Array<{ title: string; links: FooterLink[] }> = [
 		title: '기능',
 		links: [
 			{ label: '주요 기능', href: '/#features', internal: true },
-			{ label: '음악 차트', href: '/track', internal: true },
+			{ label: '차트', href: '/track', internal: true },
 			{ label: '플레이리스트', href: '/playlists', internal: true },
 		],
 	},
 	{
 		title: '바로가기',
 		links: [
-			{ label: '서버 관리', href: '/servers', internal: true },
-			{ label: '내 프로필', href: '/profile', internal: true },
-			{ label: '서버 상태', href: '/shards', internal: true },
+			{ label: '서버', href: '/servers', internal: true },
+			{ label: '프로필', href: '/profile', internal: true },
+			{ label: '상태', href: '/shards', internal: true },
 		],
 	},
 	{

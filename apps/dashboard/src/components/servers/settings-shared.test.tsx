@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getInstantSavesInFlight, hasUnsavedActiveSettings, hasUnsavedSettings, saveActiveSettings, SaveBar, trackInstantSave } from "./settings-shared";
+import { FeatureSwitcherProvider, useFeatureSwitcher } from "./feature-switcher";
+import { getInstantSavesInFlight, hasUnsavedActiveSettings, hasUnsavedSettings, PanelHeader, saveActiveSettings, SaveBar, SettingsPanelActive, trackInstantSave } from "./settings-shared";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/servers/fixture" }));
 
@@ -165,5 +166,137 @@ describe("trackInstantSave", () => {
     await expect(trackInstantSave(failing)).rejects.toThrow("실패");
     await Promise.resolve();
     expect(getInstantSavesInFlight()).toBe(0);
+  });
+});
+
+describe("PanelHeader sticky mobile title bar", () => {
+  function setupObserverMock() {
+    let callback: IntersectionObserverCallback | null = null;
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(cb: IntersectionObserverCallback) {
+          callback = cb;
+        }
+        observe = observe;
+        disconnect = disconnect;
+        unobserve() {}
+      },
+    );
+    return {
+      observe,
+      disconnect,
+      trigger(isIntersecting: boolean, top: number, height = 48) {
+        callback?.(
+          [{ isIntersecting, boundingClientRect: { top, width: 320, height } } as unknown as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+      },
+    };
+  }
+
+  it("renders a compact Portal bar below lg when scrolled past on a feature screen, without server name", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    const io = setupObserverMock();
+    const backToList = vi.fn();
+    let switcherOpen = false;
+    function OpenObserver() {
+      const switcher = useFeatureSwitcher();
+      useEffect(() => {
+        switcherOpen = Boolean(switcher?.open);
+      });
+      return null;
+    }
+
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+
+    await act(async () => {
+      root.render(
+        <FeatureSwitcherProvider backToList={backToList} guildName="테스트 서버">
+          <OpenObserver />
+          <SettingsPanelActive.Provider value={true}>
+            <PanelHeader icon={<span data-testid="feature-icon" />} title="스타보드" description="반응이 모인 메시지를 올려요." />
+          </SettingsPanelActive.Provider>
+        </FeatureSwitcherProvider>,
+      );
+    });
+
+    expect(io.observe).toHaveBeenCalledOnce();
+    expect(document.querySelector('[data-slot="sticky-mobile-title-bar"]')).toBeNull();
+
+    await act(async () => {
+      io.trigger(false, -20);
+    });
+
+    const bar = document.querySelector('[data-slot="sticky-mobile-title-bar"]');
+    expect(bar).not.toBeNull();
+    expect(host.contains(bar)).toBe(false);
+    expect(bar!.className).toContain("lg:hidden");
+    expect(bar!.className).toContain("top-(--navbar-h)");
+    expect(bar!.className).toContain("bg-background");
+    expect(bar!.className).toContain("border-b");
+    expect(bar!.textContent).toContain("스타보드");
+    expect(bar!.textContent).not.toContain("테스트 서버");
+    expect(bar!.querySelector('[data-testid="feature-icon"]')).not.toBeNull();
+
+    const backButton = bar!.querySelector<HTMLButtonElement>('button[aria-label="기능 목록으로 돌아가기"]');
+    const titleButton = bar!.querySelector<HTMLButtonElement>('button[aria-label="기능 바꾸기, 현재 스타보드"]');
+    expect(backButton).not.toBeNull();
+    expect(titleButton).not.toBeNull();
+
+    await act(async () => { backButton!.click(); });
+    expect(backToList).toHaveBeenCalledOnce();
+
+    await act(async () => { titleButton!.click(); });
+    expect(switcherOpen).toBe(true);
+
+    await act(async () => {
+      io.trigger(true, 80);
+    });
+    expect(document.querySelector('[data-slot="sticky-mobile-title-bar"]')).toBeNull();
+
+    await act(async () => { root.unmount(); });
+    host.remove();
+  });
+
+  it("does not observe or render on the home tab (no backToList) or when panel is inactive", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    const io = setupObserverMock();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+
+    await act(async () => {
+      root.render(
+        <FeatureSwitcherProvider guildName="테스트 서버">
+          <SettingsPanelActive.Provider value={true}>
+            <PanelHeader icon={<span />} title="기능 목록" description="설명" />
+          </SettingsPanelActive.Provider>
+        </FeatureSwitcherProvider>,
+      );
+    });
+    expect(io.observe).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-slot="sticky-mobile-title-bar"]')).toBeNull();
+
+    await act(async () => {
+      root.render(
+        <FeatureSwitcherProvider backToList={() => {}} guildName="테스트 서버">
+          <SettingsPanelActive.Provider value={false}>
+            <PanelHeader icon={<span />} title="스타보드" description="설명" />
+          </SettingsPanelActive.Provider>
+        </FeatureSwitcherProvider>,
+      );
+    });
+    expect(io.observe).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-slot="sticky-mobile-title-bar"]')).toBeNull();
+
+    await act(async () => { root.unmount(); });
+    host.remove();
   });
 });

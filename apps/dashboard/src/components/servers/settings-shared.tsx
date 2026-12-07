@@ -4,8 +4,11 @@ import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { AlertCircle, ChevronLeft, ChevronsUpDown, LogIn, X } from "lucide-react";
 
+import { motionFast } from "@/components/motion/durations";
+import { EASE_OUT_EXPO } from "@/components/motion/tokens";
 import { Portal } from "@/components/overlay/portal";
 import { InfoBox, WarningBox } from "@/components/primitives/notice-box";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -16,6 +19,65 @@ import { cn } from "@/lib/utils";
 import { withPending } from "@/lib/with-pending";
 
 import { useFeatureSwitcher, useRegisterPanelHeader } from "./feature-switcher";
+
+const NAVBAR_HEIGHT_PX = 64;
+
+function StickyMobileTitleBar({
+  visible,
+  icon,
+  title,
+  onBack,
+  onOpenSwitcher,
+}: {
+  visible: boolean;
+  icon: ReactNode;
+  title: string;
+  onBack: () => void;
+  onOpenSwitcher: () => void;
+}) {
+  const reducedMotion = Boolean(useReducedMotion());
+
+  return (
+    <Portal>
+      <AnimatePresence>
+        {visible && (
+          <m.div
+            key="sticky-mobile-title-bar"
+            data-slot="sticky-mobile-title-bar"
+            role="region"
+            aria-label={`${title} 상단 바`}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+            transition={{ duration: reducedMotion ? 0 : motionFast, ease: EASE_OUT_EXPO }}
+            className="fixed inset-x-0 top-(--navbar-h) z-(--z-float) flex items-center gap-1 border-b border-border-subtle bg-background px-2 py-1 lg:hidden"
+          >
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              icon={<ChevronLeft size={18} aria-hidden />}
+              onClick={onBack}
+              aria-label="기능 목록으로 돌아가기"
+              className="shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            />
+            <button
+              type="button"
+              onClick={onOpenSwitcher}
+              aria-label={`기능 바꾸기, 현재 ${title}`}
+              className="flex min-w-0 flex-1 items-center gap-1.5 rounded-control px-2 py-1.5 text-left text-sm font-bold tracking-[-0.01em] text-foreground transition-control duration-fast hover:bg-surface-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+            >
+              <span aria-hidden className="flex size-4 shrink-0 items-center justify-center text-primary-text [&>svg]:size-4">
+                {icon}
+              </span>
+              <span className="truncate">{title}</span>
+              <ChevronsUpDown size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+            </button>
+          </m.div>
+        )}
+      </AnimatePresence>
+    </Portal>
+  );
+}
 
 export function PanelHeader({
   icon,
@@ -29,8 +91,32 @@ export function PanelHeader({
   action?: ReactNode;
 }) {
   const switcher = useFeatureSwitcher();
+  const panelActive = useContext(SettingsPanelActive);
   const headerRef = useRef<HTMLElement>(null);
+  const [scrolledPast, setScrolledPast] = useState(false);
+  const backToList = switcher?.backToList;
+  const stickyEligible = Boolean(switcher && backToList && panelActive);
   useRegisterPanelHeader(headerRef);
+
+  useEffect(() => {
+    if (!stickyEligible) {
+      setScrolledPast(false);
+      return;
+    }
+    const node = headerRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        const rect = entry.boundingClientRect;
+        const hidden = rect.width === 0 && rect.height === 0 && rect.top === 0;
+        setScrolledPast(!hidden && !entry.isIntersecting && rect.top < NAVBAR_HEIGHT_PX);
+      },
+      { threshold: 0, rootMargin: `-${NAVBAR_HEIGHT_PX}px 0px 0px 0px` },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [stickyEligible]);
 
   const header = (
     <header ref={headerRef} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
@@ -42,7 +128,7 @@ export function PanelHeader({
                 type="button"
                 onClick={() => switcher.setOpen(true)}
                 aria-label={`기능 바꾸기, 현재 ${title}`}
-                className="-mx-2 inline-flex items-center gap-1.5 rounded-menu px-2 py-0.5 text-left transition-control hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                className="-mx-2 inline-flex items-center gap-1.5 rounded-menu px-2 py-0.5 text-left transition-control hover:bg-surface-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-primary-text sm:hidden [&>svg]:size-5">
                   {icon}
@@ -60,14 +146,23 @@ export function PanelHeader({
       {action && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </header>
   );
-  if (!switcher?.backToList) return header;
+  if (!switcher || !backToList) return header;
 
   return (
     <div className="flex flex-col gap-2">
-      <Button variant="ghost" size="sm" icon={<ChevronLeft size={16} aria-hidden />} onClick={switcher.backToList} className="-ml-2 w-fit pointer-coarse:min-h-11">
+      <Button variant="ghost" size="sm" icon={<ChevronLeft size={16} aria-hidden />} onClick={backToList} className="-ml-2 w-fit pointer-coarse:min-h-11">
         기능 목록
       </Button>
       {header}
+      {stickyEligible && (
+        <StickyMobileTitleBar
+          visible={scrolledPast}
+          icon={icon}
+          title={title}
+          onBack={backToList}
+          onOpenSwitcher={() => switcher.setOpen(true)}
+        />
+      )}
     </div>
   );
 }

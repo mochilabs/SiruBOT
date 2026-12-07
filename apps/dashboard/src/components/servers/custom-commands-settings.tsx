@@ -134,7 +134,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
       <PanelHeader
         icon={<SquareSlash className="h-5 w-5" />}
         title="커스텀 명령어"
-        description="메시지 트리거·슬래시 명령어를 만들고 관리해요. 예: !아침브리핑 또는 /아침브리핑"
+        description="메시지 트리거와 슬래시 명령어를 만들고 관리해요. 예: !아침브리핑 또는 /아침브리핑"
         action={
           <>
             <Button

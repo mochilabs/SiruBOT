@@ -110,7 +110,7 @@ export default function ServersPage() {
 
     return (
         <Container>
-            <PageHeader title="어떤 서버로 갈까요?" description="관리할 서버를 고르거나 새로 초대해 주세요">
+            <PageHeader title="서버" description="관리할 서버를 고르거나 새로 초대해 주세요">
                 {guilds.length > SEARCH_THRESHOLD && (
                     <InputGroup className="h-10 w-full lg:w-72">
                         <InputGroupAddon>

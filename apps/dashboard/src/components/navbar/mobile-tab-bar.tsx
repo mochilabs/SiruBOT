@@ -19,11 +19,11 @@ import { getNavHref, navLinks } from "./links";
 import { handleNavPillClick, NavPendingReporter, useNavActivePath } from "./nav-pending";
 
 const tabIcons: Record<string, ComponentType<TabIconProps>> = {
-	"/shards": ActivityPulseIcon,
+	"/servers": GridTilesIcon,
+	"/playlists": ListMusicIcon,
 	"/track": ChartBarsIcon,
 	"/profile": UserNodIcon,
-	"/playlists": ListMusicIcon,
-	"/servers": GridTilesIcon
+	"/shards": ActivityPulseIcon
 };
 
 const loadLayoutFeatures = () => import("framer-motion").then((mod) => mod.domMax);
@@ -51,8 +51,8 @@ export function MobileTabBar({ status }: { status: "authenticated" | "unauthenti
 									onClick={(event) => handleNavPillClick(link.href, event)}
 									aria-current={active ? "page" : undefined}
 									className={cn(
-										"group flex h-full min-h-11 touch-manipulation flex-col items-center justify-center gap-1 px-1 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-										active ? "text-primary-text" : "text-muted-foreground hover:text-foreground"
+										"group flex h-full min-h-11 touch-manipulation flex-col items-center justify-center gap-1 px-1 text-2xs transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+										active ? "font-semibold text-primary-text" : "font-medium text-muted-foreground hover:text-foreground"
 									)}
 								>
 									<span

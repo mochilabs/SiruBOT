@@ -304,7 +304,7 @@ export function FilterPanel({
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-foreground">오디오 필터</span>
           <span className="block truncate text-xs text-muted-foreground">
-            {filterSummary.length === 0 ? "꺼짐" : filterSummary.join(" · ")}
+            {filterSummary.length === 0 ? "꺼짐" : filterSummary.join(", ")}
           </span>
         </span>
         <EqCurvePreview bands={displayedEq} className="h-8 w-20 shrink-0" />

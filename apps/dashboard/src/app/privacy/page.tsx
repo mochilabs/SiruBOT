@@ -19,7 +19,7 @@ const sections = [
   {
     title: "개인정보 이용 목적",
     description:
-      "수집한 정보는 서비스 제공·개인화(플레이리스트, 프로필 통계), 문의 응대, 서비스 개선 및 오류 분석 목적으로만 사용해요. 시루봇은 광고 목적으로 개인정보를 사용하지 않아요.",
+      "수집한 정보는 서비스 제공과 개인화(플레이리스트, 프로필 통계), 문의 응대, 서비스 개선 및 오류 분석 목적으로만 사용해요. 시루봇은 광고 목적으로 개인정보를 사용하지 않아요.",
   },
   {
     title: "개인정보 보관 및 파기",
@@ -47,7 +47,7 @@ export default function PrivacyPage() {
   return (
     <Container>
       <PageHeader title="개인정보처리방침" description="시루봇의 개인정보 수집, 이용, 보관 기준을 안내해요." />
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6 sm:gap-8">
         <Card padding="none" className="gap-0 divide-y divide-border-subtle max-sm:bg-transparent max-sm:shadow-none">
         {sections.map((section) => (
           <section key={section.title} className="grid gap-2 px-6 py-6 max-sm:px-0 lg:grid-cols-12 lg:gap-8">

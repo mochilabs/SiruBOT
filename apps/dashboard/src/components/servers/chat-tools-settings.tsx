@@ -296,7 +296,7 @@ export function QuoteSettings({ guildId }: { guildId: string }) {
 			particle="을"
 			description="디스코드 메시지 링크를 보내면 내용을 카드로 인용해요."
 			savedMessage="메시지 인용 설정을 저장했어요."
-			note="같은 서버의 공개 채널만 인용하고, 비공개·연령 제한 채널은 건너뛰어요."
+			note="같은 서버의 공개 채널만 인용하고, 비공개나 연령 제한 채널은 건너뛰어요."
 		/>
 	);
 }

@@ -38,7 +38,7 @@ function MiniPlayerBar({ guildId }: { guildId: string }) {
           type="button"
           aria-label="미니 플레이어 닫기"
           onClick={dismiss}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-muted pointer-coarse:h-11 pointer-coarse:w-11"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-surface-2 pointer-coarse:h-11 pointer-coarse:w-11"
         >
           <X size={14} />
         </button>

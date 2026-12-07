@@ -59,7 +59,6 @@ export default async function PlayerPage({
   return (
     <Container>
       <PageHeader
-        className="mb-5 sm:mb-6"
         title="음악 플레이어"
         description="실시간으로 보고 바로 재생해요."
       >
