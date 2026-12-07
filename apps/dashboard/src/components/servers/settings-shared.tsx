@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, ChevronsUpDown, LogIn, X } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronsUpDown, LogIn, X } from "lucide-react";
 
 import { Portal } from "@/components/overlay/portal";
 import { InfoBox, WarningBox } from "@/components/primitives/notice-box";
@@ -32,7 +32,7 @@ export function PanelHeader({
   const headerRef = useRef<HTMLElement>(null);
   useRegisterPanelHeader(headerRef);
 
-  return (
+  const header = (
     <header ref={headerRef} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
       <div className="flex min-w-0 flex-1 items-start">
         <div className="min-w-0 break-words">
@@ -58,6 +58,16 @@ export function PanelHeader({
       </div>
       {action && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </header>
+  );
+  if (!switcher?.backToList) return header;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Button variant="ghost" size="sm" icon={<ChevronLeft size={16} aria-hidden />} onClick={switcher.backToList} className="-ml-2 w-fit pointer-coarse:min-h-11">
+        기능 목록
+      </Button>
+      {header}
+    </div>
   );
 }
 

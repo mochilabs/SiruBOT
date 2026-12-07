@@ -52,7 +52,7 @@ export function SegmentedControl<T extends string>({ label, value, options, onCh
 			aria-label={label}
 			aria-disabled={disabled || undefined}
 			data-slot="segmented-control"
-			className={cn("inline-flex max-w-full rounded-control bg-surface-2 p-0.5", disabled && "opacity-50", className)}
+			className={cn("inline-grid max-w-full auto-cols-fr grid-flow-col rounded-control bg-surface-2 p-0.5", disabled && "opacity-50", className)}
 		>
 			{options.map((option, index) => {
 				const active = index === selectedIndex;
@@ -70,7 +70,7 @@ export function SegmentedControl<T extends string>({ label, value, options, onCh
 						onClick={() => onChange(option.value)}
 						onKeyDown={(event) => handleKeyDown(event, index)}
 						className={cn(
-							"inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium transition-control duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed pointer-coarse:min-h-11",
+							"inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium transition-control duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed pointer-coarse:min-h-11",
 							size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-1.5 text-sm",
 							active ? "bg-surface-3 font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
 						)}

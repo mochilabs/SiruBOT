@@ -174,7 +174,7 @@ function ChatToolScopeSection({
 	note,
 }: ChatToolScopeSectionProps) {
 	return (
-		<FeatureSection title="동작 범위">
+		<FeatureSection title="채널">
 			{note && <p className="text-sm text-muted-foreground">{note}</p>}
 			<Field label="동작 범위" description={SCOPE_HINTS[scope]}>
 				<SegmentedControl label={`${title} 동작 범위`} value={scope} options={SCOPE_OPTIONS} onChange={onScope} disabled={disabled} />
@@ -205,7 +205,6 @@ function ChatToolScopeSection({
 
 interface SimpleChatToolProps<F extends Partial<GuildSettings>> {
 	guildId: string;
-	onBack?: () => void;
 	modeField: ModeField;
 	idsField: IdsField;
 	map: (settings: GuildSettings) => F;
@@ -219,7 +218,6 @@ interface SimpleChatToolProps<F extends Partial<GuildSettings>> {
 
 function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
 	guildId,
-	onBack,
 	modeField,
 	idsField,
 	map,
@@ -248,7 +246,6 @@ function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
 			description={description}
 			toggle={toggle}
 			enabled={mode !== "off"}
-			onBack={onBack}
 			notice={CHAT_TOOLS_NOTICE}
 		>
 			{(form) => (
@@ -271,11 +268,10 @@ function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
 	);
 }
 
-export function EmojiEnlargeSettings({ guildId, onBack }: { guildId: string; onBack?: () => void }) {
+export function EmojiEnlargeSettings({ guildId }: { guildId: string }) {
 	return (
 		<SimpleChatToolScreen
 			guildId={guildId}
-			onBack={onBack}
 			modeField="emojiEnlargeMode"
 			idsField="emojiEnlargeChannelIds"
 			map={toEmojiEnlargeForm}
@@ -288,11 +284,10 @@ export function EmojiEnlargeSettings({ guildId, onBack }: { guildId: string; onB
 	);
 }
 
-export function QuoteSettings({ guildId, onBack }: { guildId: string; onBack?: () => void }) {
+export function QuoteSettings({ guildId }: { guildId: string }) {
 	return (
 		<SimpleChatToolScreen
 			guildId={guildId}
-			onBack={onBack}
 			modeField="quoteMode"
 			idsField="quoteChannelIds"
 			map={toQuoteForm}
@@ -306,7 +301,7 @@ export function QuoteSettings({ guildId, onBack }: { guildId: string; onBack?: (
 	);
 }
 
-export function EmbedFixSettings({ guildId, onBack }: { guildId: string; onBack?: () => void }) {
+export function EmbedFixSettings({ guildId }: { guildId: string }) {
 	const { panel, save, mode, effectiveScope, channels, channelsError, reloadChannels, toggle, onScope, onChannelIds } = useChatToolScope({
 		guildId,
 		modeField: "embedFixMode",
@@ -342,7 +337,6 @@ export function EmbedFixSettings({ guildId, onBack }: { guildId: string; onBack?
 			description="링크 미리보기가 깨지는 사이트를 고쳐서 다시 보내줘요."
 			toggle={toggle}
 			enabled={mode !== "off"}
-			onBack={onBack}
 			notice={CHAT_TOOLS_NOTICE}
 		>
 			{(form) => {

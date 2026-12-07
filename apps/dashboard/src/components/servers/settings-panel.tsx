@@ -50,16 +50,15 @@ interface SettingsPanelProps<T> {
 	enabled?: boolean;
 	offNotice?: ReactNode;
 	blockedReason?: string;
-	onBack?: () => void;
 	children: (form: T) => ReactNode;
 }
 
-export function SettingsPanel<T>({ panel, icon, title, description, action, notice, toggle, enabled, offNotice, blockedReason, onBack, children }: SettingsPanelProps<T>) {
+export function SettingsPanel<T>({ panel, icon, title, description, action, notice, toggle, enabled, offNotice, blockedReason, children }: SettingsPanelProps<T>) {
 	const { form, isLoading, error, dirty, saving, handleSave, reload } = panel;
 
 	return (
 		<FeaturePage
-			header={{ icon, title, description, action, toggle, backToList: onBack }}
+			header={{ icon, title, description, action, toggle }}
 			enabled={enabled}
 			offNotice={offNotice}
 			loading={isLoading || (!form && !error)}

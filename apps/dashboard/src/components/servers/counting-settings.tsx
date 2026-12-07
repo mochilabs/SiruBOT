@@ -27,7 +27,7 @@ const toCountingForm = (settings: GuildSettings): CountingForm => ({
 const COUNTING_CHANNEL_ID = "counting-channel";
 const COUNTING_CHANNEL_REQUIRED = "켜려면 카운팅할 채널을 골라 주세요.";
 
-function CountingSettingsPanel({ guildId, onBack }: { guildId: string; onBack?: () => void }) {
+function CountingSettingsPanel({ guildId }: { guildId: string }) {
 	const panel = useSettingsPanel(guildId, toCountingForm, "카운팅 설정을 저장했어요.");
 	const { patch, saving, commitExternal, restoreExternal, form: draft, baseline } = panel;
 	const { settings, save } = useGuildSettings(guildId);
@@ -75,7 +75,6 @@ function CountingSettingsPanel({ guildId, onBack }: { guildId: string; onBack?: 
 			toggle={toggle}
 			enabled={countingOn}
 			blockedReason={countingBlocked ? COUNTING_CHANNEL_REQUIRED : undefined}
-			onBack={onBack}
 			notice={
 				<InfoBox>
 					<p>1부터 시작하고, 같은 사람이 연속으로 세거나 틀리면 1부터 다시 시작해요. 최고 기록은 남아요.</p>
@@ -111,6 +110,6 @@ function CountingSettingsPanel({ guildId, onBack }: { guildId: string; onBack?: 
 	);
 }
 
-export function CountingSettings({ guildId, onBack }: { guildId: string; onBack?: () => void }) {
-	return <CountingSettingsPanel guildId={guildId} onBack={onBack} />;
+export function CountingSettings({ guildId }: { guildId: string }) {
+	return <CountingSettingsPanel guildId={guildId} />;
 }

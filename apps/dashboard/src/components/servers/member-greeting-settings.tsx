@@ -34,13 +34,11 @@ export function MemberGreetingSettings({
   visible,
   guildName,
   kind,
-  onBack,
 }: {
   guildId: string;
   visible: boolean;
   guildName: string | null;
   kind: GreetingKind;
-  onBack?: () => void;
 }) {
   const {
     saved,
@@ -98,7 +96,6 @@ export function MemberGreetingSettings({
         title: meta.label,
         description: copy.description,
         toggle: enabledToggle,
-        backToList: onBack,
       }}
       enabled={draft?.enabled}
       loading={isLoading || (!ready && !error)}

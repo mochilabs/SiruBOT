@@ -175,6 +175,7 @@ export function ServerDashboard({
     if (enable) params.set("enable", "1");
     else params.delete("enable");
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    window.scrollTo({ top: 0, behavior: "instant" });
   };
 
   const selectTab = (value: string, options?: { enable?: boolean }) => {
@@ -249,9 +250,9 @@ export function ServerDashboard({
       case "stats":
         return <ServerStatsTab guildId={guildId} />;
       case "welcome":
-        return <MemberGreetingSettings guildId={guildId} visible={tab === "welcome"} guildName={guildName} kind="welcome" onBack={backToList} />;
+        return <MemberGreetingSettings guildId={guildId} visible={tab === "welcome"} guildName={guildName} kind="welcome" />;
       case "goodbye":
-        return <MemberGreetingSettings guildId={guildId} visible={tab === "goodbye"} guildName={guildName} kind="goodbye" onBack={backToList} />;
+        return <MemberGreetingSettings guildId={guildId} visible={tab === "goodbye"} guildName={guildName} kind="goodbye" />;
       case "role-panels":
         return <RolePanelsSettings guildId={guildId} />;
       case "ticket":
@@ -263,7 +264,7 @@ export function ServerDashboard({
       case "birthday":
         return <BirthdaySettings guildId={guildId} visible={tab === "birthday"} guildName={guildName} />;
       case "counting":
-        return <CountingSettings guildId={guildId} onBack={backToList} />;
+        return <CountingSettings guildId={guildId} />;
       case "custom-commands":
         return <CustomCommandsSettings guildId={guildId} />;
       case "scheduled-messages":
@@ -273,11 +274,11 @@ export function ServerDashboard({
       case "ai":
         return <AiSettings guildId={guildId} />;
       case "emoji-enlarge":
-        return <EmojiEnlargeSettings guildId={guildId} onBack={backToList} />;
+        return <EmojiEnlargeSettings guildId={guildId} />;
       case "quote":
-        return <QuoteSettings guildId={guildId} onBack={backToList} />;
+        return <QuoteSettings guildId={guildId} />;
       case "embed-fix":
-        return <EmbedFixSettings guildId={guildId} onBack={backToList} />;
+        return <EmbedFixSettings guildId={guildId} />;
     }
   };
 
