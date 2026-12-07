@@ -294,7 +294,7 @@ export function ServerDashboard({
           backToList={tab !== "home" ? backToList : undefined}
           consumePendingEnable={consumePendingEnable}
         >
-        <div className="-mx-1 w-full min-w-0 flex-1 sm:mx-0">
+        <div className="w-full min-w-0 flex-1">
           <Tabs
             value={tab}
             onValueChange={(value) => selectTab(String(value))}
