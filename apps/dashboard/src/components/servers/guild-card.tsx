@@ -15,6 +15,8 @@ export const SERVERS_GRID_CLASS = "grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-
 
 const ACTION_CLASS =
 	"gap-2 whitespace-nowrap pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:w-11 max-sm:px-0 sm:flex-1";
+// The main action keeps a short text label on mobile; an unlabeled settings icon read as ambiguous next to the play icon.
+const PRIMARY_ACTION_CLASS = "gap-1.5 whitespace-nowrap pointer-coarse:min-h-11 max-sm:px-3 sm:flex-1 sm:gap-2";
 
 export function GuildCard({ guild }: GuildCardProps) {
 	return (
@@ -30,10 +32,11 @@ export function GuildCard({ guild }: GuildCardProps) {
 						<Link
 							href={`/servers/${guild.id}`}
 							aria-label={`${guild.name} 관리하기`}
-							className={cn(buttonVariants({ variant: "primary", size: "md" }), SOFT_PRIMARY_LINK_CLASS, ACTION_CLASS)}
+							className={cn(buttonVariants({ variant: "primary", size: "md" }), SOFT_PRIMARY_LINK_CLASS, PRIMARY_ACTION_CLASS)}
 						>
 							<Settings2 size={16} aria-hidden />
-							<span className="max-sm:sr-only">관리하기</span>
+							<span className="sm:hidden">관리</span>
+							<span className="max-sm:hidden">관리하기</span>
 							<NavPendingReporter href={`/servers/${guild.id}`} />
 						</Link>
 						<Link
@@ -50,10 +53,11 @@ export function GuildCard({ guild }: GuildCardProps) {
 					<Link
 						href={`/player/${guild.id}`}
 						aria-label={`${guild.name} 음악 컨트롤러`}
-						className={cn(buttonVariants({ variant: "primary", size: "md" }), SOFT_PRIMARY_LINK_CLASS, ACTION_CLASS)}
+						className={cn(buttonVariants({ variant: "primary", size: "md" }), SOFT_PRIMARY_LINK_CLASS, PRIMARY_ACTION_CLASS)}
 					>
 						<Play size={16} aria-hidden />
-						<span className="max-sm:sr-only">음악 컨트롤러</span>
+						<span className="sm:hidden">컨트롤러</span>
+						<span className="max-sm:hidden">음악 컨트롤러</span>
 						<NavPendingReporter href={`/player/${guild.id}`} />
 					</Link>
 				)}

@@ -20,7 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { withPending } from "@/lib/with-pending";
 
-import { InfoBox, PanelError, PanelHeader, PanelLoading } from "./settings-shared";
+import { FEATURE_CARD_CLASS, InfoBox, PanelError, PanelHeader, PanelLoading } from "./settings-shared";
 const assetDateFormat = new Intl.DateTimeFormat("ko-KR", {
   year: "numeric",
   month: "long",
@@ -135,10 +135,10 @@ function AssetsPanel({ guildId }: { guildId: string }) {
     );
 
   return (
-    <Card padding="lg" className="gap-6 overflow-visible">
+    <Card padding="lg" className={FEATURE_CARD_CLASS}>
       <PanelHeader
         icon={<Images className="h-5 w-5" />}
-        title="이미지 에셋"
+        title="에셋"
         description={
           assets.length > 0
             ? `커스텀 명령어의 썸네일과 갤러리에 쓰는 이미지 ${assets.length}개를 관리해요.`

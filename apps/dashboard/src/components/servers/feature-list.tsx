@@ -16,23 +16,12 @@ import { ApiError } from "@/lib/api-error";
 import type { ServerSummary } from "@/lib/server-summary-schema";
 import { cn } from "@/lib/utils";
 
-import {
-	FEATURE_GROUPS,
-	type FeatureDef,
-	type FeatureGroupDef,
-	FeatureIcon,
-	type FeatureToggleContext,
-	type FeatureToggleDef,
-	writeModuleToggle,
-} from "./feature-registry";
+import { FEATURE_GROUPS, type FeatureDef, type FeatureGroupDef, FeatureIcon, writeModuleToggle } from "./feature-registry";
 import { featureStatusLine, type FeatureStatusLookups, type StatusLine } from "./feature-status";
 import { InstantSwitch, type InstantToggleBinding, useInstantToggle } from "./instant-switch";
 import { toggleModuleDisabled } from "./module-toggle";
 import type { ServerTabKey } from "./server-tabs";
-import { PanelError, PanelHeader } from "./settings-shared";
-
-const FLAT_CARD_CLASS =
-	"gap-6 overflow-visible max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none";
+import { FEATURE_CARD_CLASS, PanelError, PanelHeader } from "./settings-shared";
 
 function statusToneClass(tone: StatusLine["tone"]): string {
 	if (tone === "warning") return "font-medium text-warning";
@@ -44,11 +33,10 @@ export interface FeatureRowProps {
 	feature: FeatureDef;
 	guildId?: string;
 	status: StatusLine;
-	toggle?: InstantToggleBinding;
 	onOpen?: () => void;
 }
 
-export function FeatureRow({ feature, guildId, status, toggle, onOpen }: FeatureRowProps) {
+export function FeatureRow({ feature, guildId, status, onOpen }: FeatureRowProps) {
 	const href = feature.href && guildId ? feature.href(guildId) : null;
 	const triggerClass =
 		"flex min-w-0 flex-1 items-center gap-3 text-left pointer-coarse:min-h-11 after:absolute after:inset-0 after:rounded-row focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-ring";
@@ -79,11 +67,6 @@ export function FeatureRow({ feature, guildId, status, toggle, onOpen }: Feature
 				<button type="button" onClick={onOpen} className={triggerClass}>
 					{content}
 				</button>
-			)}
-			{toggle && (
-				<div className="relative z-10 flex shrink-0 items-center justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11">
-					<InstantSwitch binding={toggle} aria-label={`${feature.label} 켜기`} />
-				</div>
 			)}
 			{href ? (
 				<ExternalLink size={16} aria-hidden className="pointer-events-none shrink-0 text-muted-foreground/70" />
@@ -141,86 +124,6 @@ export function FeatureGroup({
 	);
 }
 
-interface ToggleableFeatureRowProps {
-	guildId: string;
-	feature: FeatureDef;
-	toggleDef: FeatureToggleDef;
-	summary: ServerSummary;
-	status: StatusLine;
-	patchSummary: (updater: (prev: ServerSummary) => ServerSummary) => void;
-	reloadSummary: () => void;
-	onSelect: (key: ServerTabKey, options?: { enable?: boolean }) => void;
-	onAuthError: (error: unknown) => void;
-}
-
-function ToggleableFeatureRow({
-	guildId,
-	feature,
-	toggleDef,
-	summary,
-	status,
-	patchSummary,
-	reloadSummary,
-	onSelect,
-	onAuthError,
-}: ToggleableFeatureRowProps) {
-	const { mutate: globalMutate } = useSWRConfig();
-	const previousSummaryRef = useRef<ServerSummary | null>(null);
-	const undoSummaryRef = useRef<ServerSummary | null>(null);
-	const pendingContextRef = useRef<FeatureToggleContext | null>(null);
-
-	const rawChecked = toggleDef.read(summary);
-	const unavailable = rawChecked === null;
-	const checked = rawChecked ?? false;
-
-	const binding = useInstantToggle<void>({
-		key: `list:${feature.key}`,
-		label: feature.label,
-		checked,
-		locked: unavailable,
-		onCopy: toggleDef.onCopy,
-		offCopy: toggleDef.offCopy,
-		missing: toggleDef.missing ? () => toggleDef.missing!(summary) : undefined,
-		onMissing: () => {
-			if (!feature.href) onSelect(feature.key as ServerTabKey, { enable: true });
-		},
-		onOptimistic: (next, undo) => {
-			previousSummaryRef.current = summary;
-			const undoPrev = undo ? undoSummaryRef.current : null;
-			pendingContextRef.current = { summary, previousSummary: undoPrev, undo };
-			patchSummary((prev) => toggleDef.patchSummary(prev, next, undoPrev, undo));
-		},
-		write: (next) => {
-			const context = pendingContextRef.current ?? { summary, previousSummary: null, undo: false };
-			return toggleDef.write(guildId, next, context);
-		},
-		onCommitted: () => {
-			const context = pendingContextRef.current;
-			if (context && !context.undo) undoSummaryRef.current = context.summary;
-			reloadSummary();
-			if (toggleDef.swrPath) void globalMutate(`/api/servers/${guildId}${toggleDef.swrPath}`);
-		},
-		onRollback: () => {
-			const snapshot = previousSummaryRef.current;
-			if (snapshot) patchSummary(() => snapshot);
-			else reloadSummary();
-		},
-		onError: onAuthError,
-	});
-
-	return (
-		<FeatureRow
-			feature={feature}
-			guildId={guildId}
-			status={status}
-			toggle={binding}
-			onOpen={() => {
-				if (!feature.href) onSelect(feature.key as ServerTabKey);
-			}}
-		/>
-	);
-}
-
 interface ModuleFeatureGroupProps {
 	guildId: string;
 	group: FeatureGroupDef;
@@ -229,7 +132,7 @@ interface ModuleFeatureGroupProps {
 	lookups: FeatureStatusLookups;
 	patchSummary: (updater: (prev: ServerSummary) => ServerSummary) => void;
 	reloadSummary: () => void;
-	onSelect: (key: ServerTabKey, options?: { enable?: boolean }) => void;
+	onSelect: (key: ServerTabKey) => void;
 	onAuthError: (error: unknown) => void;
 }
 
@@ -283,43 +186,24 @@ function ModuleFeatureGroup({
 			emptyDescription={group.emptyDescription}
 		>
 			{group.features.length > 0 &&
-				group.features.map((feature) => {
-					const status = featureStatusLine(feature.key, summary, lookups);
-					if (feature.toggle) {
-						return (
-							<ToggleableFeatureRow
-								key={feature.key}
-								guildId={guildId}
-								feature={feature}
-								toggleDef={feature.toggle}
-								summary={summary}
-								status={status}
-								patchSummary={patchSummary}
-								reloadSummary={reloadSummary}
-								onSelect={onSelect}
-								onAuthError={onAuthError}
-							/>
-						);
-					}
-					return (
-						<FeatureRow
-							key={feature.key}
-							feature={feature}
-							guildId={guildId}
-							status={status}
-							onOpen={() => {
-								if (!feature.href) onSelect(feature.key as ServerTabKey);
-							}}
-						/>
-					);
-				})}
+				group.features.map((feature) => (
+					<FeatureRow
+						key={feature.key}
+						feature={feature}
+						guildId={guildId}
+						status={featureStatusLine(feature.key, summary, lookups)}
+						onOpen={() => {
+							if (!feature.href) onSelect(feature.key as ServerTabKey);
+						}}
+					/>
+				))}
 		</FeatureGroup>
 	);
 }
 
 function FeatureListSkeleton() {
 	return (
-		<Card padding="lg" className={FLAT_CARD_CLASS} role="status" aria-label="기능 목록 불러오는 중...">
+		<Card padding="lg" className={FEATURE_CARD_CLASS} role="status" aria-label="기능 목록 불러오는 중...">
 			<div className="space-y-1.5">
 				<Skeleton.Line width="6rem" height="h-6" />
 				<Skeleton.Line width="14rem" height="h-4" />
@@ -354,7 +238,7 @@ function FeatureListSkeleton() {
 
 export interface FeatureListProps {
 	guildId: string;
-	onSelect: (key: ServerTabKey, options?: { enable?: boolean }) => void;
+	onSelect: (key: ServerTabKey) => void;
 }
 
 export function FeatureList({ guildId, onSelect }: FeatureListProps) {
@@ -374,7 +258,7 @@ export function FeatureList({ guildId, onSelect }: FeatureListProps) {
 	};
 
 	return (
-		<Card padding="lg" className={FLAT_CARD_CLASS}>
+		<Card padding="lg" className={FEATURE_CARD_CLASS}>
 			<PanelHeader
 				icon={<LayoutGrid className="h-5 w-5" />}
 				title="기능 목록"

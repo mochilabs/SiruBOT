@@ -153,7 +153,7 @@ function useMusicToggle(
 }
 
 function MusicSettingsPanel({ guildId }: { guildId: string }) {
-  const panel = useSettingsPanel(guildId, toMusicForm, "음악·오디오 설정을 저장했어요.");
+  const panel = useSettingsPanel(guildId, toMusicForm, "음악 재생 설정을 저장했어요.");
   const { patch, saving, form: draft } = panel;
   const { save } = useGuildSettings(guildId);
 
@@ -166,7 +166,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
     <SettingsPanel
       panel={panel}
       icon={<Music className="h-5 w-5" />}
-      title="음악·오디오 설정"
+      title="음악 재생"
       description="반복, 관련곡, 볼륨, 곡 전환, TTS 믹싱, SponsorBlock을 설정해요."
       notice={
         <InfoBox>

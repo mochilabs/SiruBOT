@@ -83,7 +83,7 @@ function TrackContent() {
   if (error && !data) {
     return (
       <Container>
-        <ErrorPanel title="차트 오류" message="데이터를 불러오지 못했어요." onRetry={() => mutate()} />
+        <ErrorPanel title="차트를 불러오지 못했어요" onRetry={() => mutate()} />
       </Container>
     );
   }
@@ -120,7 +120,7 @@ function TrackContent() {
         >
           <div className="flex flex-col gap-6 sm:gap-8" aria-busy={loading || isValidating}>
             {error && data && (
-              <ErrorPanel title="차트 오류" message="최신 데이터를 불러오지 못했어요." onRetry={() => mutate()} />
+              <ErrorPanel title="최신 차트를 불러오지 못했어요" onRetry={() => mutate()} />
             )}
             {loading ? (
               <TrackListSkeleton />

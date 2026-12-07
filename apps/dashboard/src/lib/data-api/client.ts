@@ -20,7 +20,8 @@ async function readForwardFail(res: Response): Promise<DataApiForwardFail> {
   } | null;
   return {
     ok: false,
-    status: res.status,
+    // data-api's 401 means our service key was rejected; passing it on reads as an expired login and loops through sign-in.
+    status: res.status === 401 ? 502 : res.status,
     message:
       typeof payload?.message === "string" && payload.message.trim()
         ? payload.message

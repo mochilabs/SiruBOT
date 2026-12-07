@@ -28,6 +28,7 @@ import { withPending } from "@/lib/with-pending";
 
 import { CustomCommandEditor } from "./custom-command/custom-command-editor";
 import {
+  FEATURE_CARD_CLASS,
   InfoBox,
   PanelError,
   PanelHeader,
@@ -130,7 +131,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
   const commands = state?.commands ?? [];
 
   return (
-    <Card padding="lg" className="gap-6 overflow-visible">
+    <Card padding="lg" className={FEATURE_CARD_CLASS}>
       <PanelHeader
         icon={<SquareSlash className="h-5 w-5" />}
         title="커스텀 명령어"

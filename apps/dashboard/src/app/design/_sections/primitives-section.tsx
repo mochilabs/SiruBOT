@@ -24,7 +24,6 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { kstNow } from "@/lib/date-time";
-import { notifySaved, notifyUndoable } from "@/lib/notify";
 
 import { SectionHeader, Showcase, ShowcaseRow } from "./shared";
 
@@ -67,20 +66,7 @@ export function PrimitivesSection() {
 	const [requiredEmoji, setRequiredEmoji] = useState<string | null>("✅");
 	const [repeatMode, setRepeatMode] = useState<(typeof REPEAT_OPTIONS)[number]["value"]>("off");
 	const [scopeMode, setScopeMode] = useState<(typeof SCOPE_OPTIONS)[number]["value"]>("all");
-	const [welcomeEnabled, setWelcomeEnabled] = useState(true);
 	const [openedFeature, setOpenedFeature] = useState<string | null>(null);
-
-	const handleWelcomeToggle = (next: boolean) => {
-		setWelcomeEnabled(next);
-		notifyUndoable(
-			"design:welcome-row",
-			next ? "환영 메시지를 켰어요." : "환영 메시지를 껐어요.",
-			() => {
-				setWelcomeEnabled(!next);
-				notifySaved("되돌렸어요.", null);
-			},
-		);
-	};
 
 	return (
 		<>
@@ -350,14 +336,12 @@ export function PrimitivesSection() {
 					<ul className="space-y-0.5 rounded-card bg-background p-2">
 						<FeatureRow
 							feature={DEMO_WELCOME_FEATURE}
-							status={welcomeEnabled ? { text: "#환영, 카드 이미지", tone: "default" } : { text: "꺼짐", tone: "muted" }}
-							toggle={{ checked: welcomeEnabled, pending: false, locked: false, onToggle: handleWelcomeToggle }}
+							status={{ text: "#환영, 카드 이미지", tone: "default" }}
 							onOpen={() => setOpenedFeature(DEMO_WELCOME_FEATURE.label)}
 						/>
 						<FeatureRow
 							feature={DEMO_STARBOARD_FEATURE}
 							status={{ text: "채널을 골라 주세요", tone: "warning" }}
-							toggle={{ checked: false, pending: false, locked: false, onToggle: () => setOpenedFeature("스타보드 (대기 중 켜기)") }}
 							onOpen={() => setOpenedFeature(DEMO_STARBOARD_FEATURE.label)}
 						/>
 						<FeatureRow
@@ -367,7 +351,7 @@ export function PrimitivesSection() {
 						/>
 					</ul>
 					<p className="mt-2 text-xs text-muted-foreground">
-						{openedFeature ? `${openedFeature} 행을 눌렀어요.` : "행 전체 탭은 기능 화면으로, 오른쪽 스위치는 즉시 저장으로 동작해요."}
+						{openedFeature ? `${openedFeature} 행을 눌렀어요.` : "행을 누르면 기능 화면으로 가요. 켜고 끄기는 기능 화면 헤더에서 해요."}
 					</p>
 				</ShowcaseRow>
 			</Showcase>

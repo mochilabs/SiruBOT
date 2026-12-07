@@ -115,6 +115,7 @@ export function MemberGreetingSettings({
           channels={channels}
           saving={saving}
           writer={writer}
+          withIntro={false}
           testPending={testPending}
           testResult={testResult}
           onPatch={patch}

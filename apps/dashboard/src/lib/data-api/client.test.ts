@@ -123,6 +123,17 @@ describe("forwardDataApiPost", () => {
 		await expect(forwardDataApiPost("/v1/x", {})).resolves.toEqual({ ok: false, status: 400, message: null });
 	});
 
+	it("data-api의 401은 서비스 키 거부라서 로그인 만료로 읽히지 않게 502로 바꿔요", async () => {
+		fetchMock.mockResolvedValueOnce(jsonResponse(401, { error: "unauthorized" }));
+		const { forwardDataApiGet } = await loadClient({ AUTH_KEY: "secret" });
+		await expect(forwardDataApiGet("/v1/guilds/1/channels")).resolves.toEqual({
+			ok: false,
+			status: 502,
+			message: null,
+			code: "unauthorized",
+		});
+	});
+
 	it("본문이 없으면 body·Content-Type을 보내지 않고, 네트워크 오류는 502로 정리해요", async () => {
 		fetchMock.mockResolvedValueOnce(okJson({ ok: true }));
 		const { forwardDataApiPost } = await loadClient({ AUTH_KEY: "secret" });

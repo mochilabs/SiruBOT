@@ -85,19 +85,22 @@ export function PanelHeader({
   title,
   description,
   action,
+  placeholder = false,
 }: {
   icon: ReactNode;
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
+  placeholder?: boolean;
 }) {
   const switcher = useFeatureSwitcher();
   const panelActive = useContext(SettingsPanelActive);
   const headerRef = useRef<HTMLElement>(null);
   const [scrolledPast, setScrolledPast] = useState(false);
   const backToList = switcher?.backToList;
-  const stickyEligible = Boolean(switcher && backToList && panelActive);
-  useRegisterPanelHeader(headerRef);
+  const stickyEligible = Boolean(switcher && backToList && panelActive && !placeholder);
+  const placeholderRef = useRef<HTMLElement>(null);
+  useRegisterPanelHeader(placeholder ? placeholderRef : headerRef);
 
   useEffect(() => {
     if (!stickyEligible) {
@@ -119,52 +122,56 @@ export function PanelHeader({
     return () => observer.disconnect();
   }, [stickyEligible]);
 
+  const serverChip = switcher?.guild && (
+    <button
+      type="button"
+      onClick={() => switcher.setOpen(true)}
+      aria-label={`서버 바꾸기, 현재 ${switcher.guild.name}`}
+      className="-mr-2 ml-auto flex min-h-9 w-fit min-w-0 max-w-full items-center gap-2 rounded-menu px-2 text-sm font-medium text-muted-foreground transition-control hover:bg-surface-2 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 lg:hidden"
+    >
+      <GuildIcon guild={switcher.guild} className="size-5 text-[10px]" />
+      <span className="truncate">{switcher.guild.name}</span>
+      <ChevronRight size={14} aria-hidden className="shrink-0" />
+    </button>
+  );
+  const withBackRow = Boolean(switcher && backToList);
+
   const header = (
-    <header ref={headerRef} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-      <div className="flex min-w-0 flex-1 items-start">
-        <div className="min-w-0 flex-1 break-words">
-          {switcher?.guild && (
+    <header ref={headerRef} className="flex min-w-0 flex-col gap-1 break-words">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {switcher && (
+          <h2 className="min-w-0 text-xl font-bold tracking-[-0.02em] text-foreground lg:hidden">
             <button
               type="button"
               onClick={() => switcher.setOpen(true)}
-              aria-label={`서버 바꾸기, 현재 ${switcher.guild.name}`}
-              className="-mx-2 mb-1 flex min-h-9 w-fit max-w-full items-center gap-2 rounded-menu px-2 text-sm font-medium text-muted-foreground transition-control hover:bg-surface-2 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+              aria-label={`기능 바꾸기, 현재 ${title}`}
+              className="-mx-2 inline-flex items-center gap-1.5 rounded-menu px-2 py-0.5 text-left transition-control hover:bg-surface-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <GuildIcon guild={switcher.guild} className="size-5 text-[10px]" />
-              <span className="truncate">{switcher.guild.name}</span>
-              <ChevronRight size={14} aria-hidden className="shrink-0" />
+              <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-primary-text sm:hidden [&>svg]:size-5">
+                {icon}
+              </span>
+              {title}
+              <ChevronsUpDown size={14} aria-hidden className="shrink-0 text-muted-foreground" />
             </button>
-          )}
-          {switcher && (
-            <h2 className="text-xl font-bold tracking-[-0.02em] text-foreground lg:hidden">
-              <button
-                type="button"
-                onClick={() => switcher.setOpen(true)}
-                aria-label={`기능 바꾸기, 현재 ${title}`}
-                className="-mx-2 inline-flex items-center gap-1.5 rounded-menu px-2 py-0.5 text-left transition-control hover:bg-surface-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-primary-text sm:hidden [&>svg]:size-5">
-                  {icon}
-                </span>
-                {title}
-                <ChevronsUpDown size={14} aria-hidden className="shrink-0 text-muted-foreground" />
-              </button>
-            </h2>
-          )}
-          <h2 className={cn("text-2xl font-bold tracking-[-0.02em] text-foreground", switcher && "hidden lg:block")}>{title}</h2>
-          <p className="hidden text-sm font-medium text-muted-foreground/90 sm:block">{description}</p>
-        </div>
+          </h2>
+        )}
+        <h2 className={cn("min-w-0 text-2xl font-bold tracking-[-0.02em] text-foreground", switcher && "hidden lg:block")}>{title}</h2>
+        {action && <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
+        {!withBackRow && serverChip}
       </div>
-      {action && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
+      {description && <p className="text-sm font-medium text-muted-foreground/90">{description}</p>}
     </header>
   );
   if (!switcher || !backToList) return header;
 
   return (
     <div className="flex flex-col gap-2">
-      <Button variant="ghost" size="sm" icon={<ChevronLeft size={16} aria-hidden />} onClick={backToList} className="-ml-2 w-fit pointer-coarse:min-h-11">
-        기능 목록
-      </Button>
+      <div className="flex items-center justify-between gap-3 lg:hidden">
+        <Button variant="ghost" size="sm" icon={<ChevronLeft size={16} aria-hidden />} onClick={backToList} className="-ml-2 w-fit shrink-0 pointer-coarse:min-h-11">
+          기능 목록
+        </Button>
+        {serverChip}
+      </div>
       {header}
       {stickyEligible && (
         <StickyMobileTitleBar
@@ -203,6 +210,8 @@ export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry:
 }
 
 const MOBILE_CARD_DROP = "max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none";
+
+export const FEATURE_CARD_CLASS = `gap-6 overflow-visible ${MOBILE_CARD_DROP}`;
 
 export function PanelLoading({ label, decorative = false }: { label: string; decorative?: boolean }) {
   return (

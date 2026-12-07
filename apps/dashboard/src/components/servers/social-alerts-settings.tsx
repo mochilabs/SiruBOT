@@ -7,7 +7,7 @@ import { Bell, PencilLine, Plus } from "lucide-react";
 import { PlayPauseIcon } from "@/components/motion/player-icons";
 import { TrashConfirmIcon } from "@/components/motion/ui-icons";
 import { EmptyState } from "@/components/primitives/empty-state";
-import { PanelError, PanelHeader, PanelLoading, WarningBox } from "@/components/servers/settings-shared";
+import { FEATURE_CARD_CLASS, PanelError, PanelHeader, PanelLoading, WarningBox } from "@/components/servers/settings-shared";
 import { AddSubscriptionForm } from "@/components/servers/social/add-subscription-form";
 import { SAMPLE_URLS, TemplateEditor, type TemplateSample } from "@/components/servers/social/template-editor";
 import { WebhookProfileSection } from "@/components/servers/social/webhook-profile-section";
@@ -15,10 +15,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "@/components/ui/toast";
 import { useBotProfile } from "@/hooks/use-bot-profile";
 import { useConfirmDelete } from "@/hooks/use-confirm-delete";
 import { useGuildChannels } from "@/hooks/use-guild-settings";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useSocialAlerts } from "@/hooks/use-social-alerts";
 import type { SocialPlatform, SocialSubscription, SocialSubscriptionStatus } from "@/types/social";
 
@@ -57,6 +59,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 	const { profile: botProfile } = useBotProfile(guildId);
 
 	const [showAdd, setShowAdd] = useState(false);
+	const isDesktop = useMediaQuery("(min-width: 640px)");
 	const [editingId, setEditingId] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
 	const [nameDraft, setNameDraft] = useState("");
@@ -113,21 +116,36 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 	if (error) return <PanelError error={error} onRetry={reload} />;
 
 	return (
-		<Card padding="lg" className="gap-6 overflow-visible">
+		<Card padding="lg" className={FEATURE_CARD_CLASS}>
 			<PanelHeader
 				icon={<Bell className="h-5 w-5" />}
 				title="소셜 알림"
 				description="유튜브 업로드, 치지직과 트위치 방송 시작 알림을 디스코드 채널로 보내요."
 				action={
-					<Button variant="primary" size="sm" icon={<Plus size={16} />} onClick={() => setShowAdd((value) => !value)}>
-						{showAdd ? "추가 닫기" : "알림 추가"}
-					</Button>
+					!(showAdd && isDesktop) && (
+						<Button variant="primary" size="sm" icon={<Plus size={16} />} onClick={() => setShowAdd(true)}>
+							알림 추가
+						</Button>
+					)
 				}
 			/>
 
-			{showAdd && <AddSubscriptionForm guildId={guildId} onDone={() => setShowAdd(false)} />}
+			{showAdd && isDesktop && <AddSubscriptionForm guildId={guildId} onDone={() => setShowAdd(false)} />}
 
-			{subscriptions && subscriptions.length === 0 && !showAdd && (
+			{!isDesktop && (
+				<Sheet open={showAdd} onOpenChange={setShowAdd}>
+					<SheetContent side="bottom" className="gap-0 overflow-hidden rounded-t-dialog data-[side=bottom]:h-[85dvh]">
+						<SheetHeader className="px-4 pt-5 pb-3">
+							<SheetTitle>알림 추가</SheetTitle>
+						</SheetHeader>
+						<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+							{showAdd && <AddSubscriptionForm guildId={guildId} layout="sheet" onDone={() => setShowAdd(false)} />}
+						</div>
+					</SheetContent>
+				</Sheet>
+			)}
+
+			{subscriptions && subscriptions.length === 0 && !(showAdd && isDesktop) && (
 				<EmptyState
 					icon={Bell}
 					title="등록된 알림이 없어요"

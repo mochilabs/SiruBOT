@@ -18,7 +18,7 @@ export interface FeatureStatusLookups {
 	channels: readonly Pick<DiscordChannelSummary, "id" | "name">[] | null;
 }
 
-const FAILED_STATUS: StatusLine = { text: "불러오지 못했어요", tone: "muted" };
+const FAILED_STATUS: StatusLine = { text: "상태를 불러오지 못했어요", tone: "warning" };
 const OFF_STATUS: StatusLine = { text: "꺼짐", tone: "muted" };
 
 const REPEAT_LABELS: Record<RepeatModeSetting, string> = {
