@@ -25,7 +25,7 @@ import { notifyApiError } from "@/lib/notify";
 import { createApiFetcher } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
-import { SettingsSection } from "./settings-section";
+import { FeatureScreen, FeatureSection } from "./feature-layout";
 import { ChannelListError, InfoBox, PanelError, PanelHeader, PanelLoading } from "./settings-shared";
 const fetcher = createApiFetcher<GiveawayList>("나눔을 불러오지 못했어요.", { sessionRetry: true });
 
@@ -250,162 +250,163 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
 
   return (
     <Card padding="lg" className="gap-6 overflow-visible">
-      <PanelHeader
-        icon={<Gift className="h-5 w-5" />}
-        title="나눔"
-        description="참여 조건을 직접 정해 나눔을 열고, 진행 중, 종료, 취소 상태별로 관리해요. Discord의 /나눔 명령어와 같은 기능이에요."
-      />
+      <FeatureScreen>
+        <PanelHeader
+          icon={<Gift className="h-5 w-5" />}
+          title="나눔"
+          description="참여 조건을 직접 정해 나눔을 열고, 진행 중, 종료, 취소 상태별로 관리해요. Discord의 /나눔 명령어와 같은 기능이에요."
+        />
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-foreground">나눔 목록</h3>
-          <div role="group" aria-label="상태별 보기" className="flex flex-wrap gap-1.5">
-            {FILTERS.map((item) => (
-              <Button
-                key={item.key}
-                size="sm"
-                variant={filter === item.key ? "primary" : "secondary"}
-                aria-pressed={filter === item.key}
-                onClick={() => setFilter(item.key)}
-              >
-                {item.label} {counts[item.key]}
-              </Button>
-            ))}
-          </div>
-        </div>
-        {visible.length === 0 ? (
-          <p className="py-2 text-sm text-muted-foreground">
-            {filter === "all" ? "아직 나눔이 없어요." : `${FILTERS.find((item) => item.key === filter)?.label} 상태인 나눔이 없어요.`}
-            {filter === "all" || filter === "running" ? " 아래 새 나눔에서 열 수 있어요." : ""}
-          </p>
-        ) : (
-          <ul className="divide-y divide-border-subtle">{visible.map(renderItem)}</ul>
-        )}
-        <p className="text-xs text-muted-foreground">종료되거나 취소된 나눔은 최근 {data.past.length}건까지 보여줘요.</p>
-      </section>
-
-      <div>
-        <SettingsSection title="새 나눔">
-        <Field label="카드를 올릴 채널" description="참여 버튼이 달린 카드가 이 채널에 올라가요. 봇에게 보기와 메시지 보내기 권한이 필요해요.">
-          {channelsError ? (
-            <ChannelListError error={channelsError} onRetry={reloadChannels} />
+        <FeatureSection
+          title="나눔 목록"
+          action={
+            <div role="group" aria-label="상태별 보기" className="flex flex-wrap justify-end gap-1.5">
+              {FILTERS.map((item) => (
+                <Button
+                  key={item.key}
+                  size="sm"
+                  variant={filter === item.key ? "primary" : "secondary"}
+                  aria-pressed={filter === item.key}
+                  onClick={() => setFilter(item.key)}
+                >
+                  {item.label} {counts[item.key]}
+                </Button>
+              ))}
+            </div>
+          }
+        >
+          {visible.length === 0 ? (
+            <p className="py-2 text-sm text-muted-foreground">
+              {filter === "all" ? "아직 나눔이 없어요." : `${FILTERS.find((item) => item.key === filter)?.label} 상태인 나눔이 없어요.`}
+              {filter === "all" || filter === "running" ? " 아래 새 나눔에서 열 수 있어요." : ""}
+            </p>
           ) : (
-            <ChannelSelect
-              channels={channels}
-              value={channelId}
-              onChange={setChannelId}
-              types={CHANNEL_TYPE_GROUP.chat}
-              disabled={creating}
-              placeholder="채널을 선택해 주세요"
-            />
+            <ul className="divide-y divide-border-subtle">{visible.map(renderItem)}</ul>
           )}
-        </Field>
-        <Field label="상품" description={`${prize.length}/${GIVEAWAY_PRIZE_MAX}. @everyone과 @here는 쓸 수 없어요.`}>
-          {({ id }) => <Input id={id} value={prize} maxLength={GIVEAWAY_PRIZE_MAX} onChange={(event) => setPrize(event.target.value)} disabled={creating} />}
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="당첨자 수" description={`1~${GIVEAWAY_WINNERS_MAX}명`}>
-            {({ id }) => (
-              <Input
-                id={id}
-                type="number"
-                min={1}
-                max={GIVEAWAY_WINNERS_MAX}
-                value={winnerCount}
-                onChange={(event) => setWinnerCount(event.target.value)}
-                disabled={creating}
-              />
-            )}
-          </Field>
-          <Field label="마감 (한국 시간)" description="지금부터 1분 뒤 ~ 30일 안">
-            {({ id, describedBy }) => (
-              <DateTimePicker
-                id={id}
-                aria-describedby={describedBy}
-                value={endsAt}
-                onChange={setEndsAt}
-                min={kstNow(1)}
-                max={kstNow(60 * 24 * 30)}
-                disabled={creating}
-              />
-            )}
-          </Field>
-        </div>
+          <p className="text-xs text-muted-foreground">종료되거나 취소된 나눔은 최근 {data.past.length}건까지 보여줘요.</p>
+        </FeatureSection>
 
-        <div className="space-y-4 rounded-control bg-surface-2 p-3">
-          <p className="text-sm font-bold text-foreground">참여 조건 (선택)</p>
-          <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
-            <Field label="필요한 역할" description="비워 두면 누구나 참여할 수 있어요.">
-              <RoleSelect multiple roles={roles} value={requiredRoleIds} onChange={setRequiredRoleIds} disabled={creating} placeholder="역할을 선택해 주세요" />
-            </Field>
-            <Field label="여러 개일 때">
-              <Select value={requiredMatch} disabled={creating} onValueChange={(value) => setRequiredMatch(value === "all" ? "all" : "any")}>
-                <SelectTrigger className="w-full sm:w-40" aria-label="필요한 역할이 여러 개일 때">
-                  <SelectValue>{(value) => (value === "all" ? "모두 있어야" : "하나라도 있으면")}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="any">하나라도 있으면</SelectItem>
-                  <SelectItem value="all">모두 있어야</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-          </div>
-          <Field label="제외할 역할" description="이 역할이 있으면 참여할 수 없어요.">
-            <RoleSelect multiple roles={roles} value={blockedRoleIds} onChange={setBlockedRoleIds} disabled={creating} placeholder="역할을 선택해 주세요" />
+        <FeatureSection title="새 나눔">
+          <Field label="카드를 올릴 채널" description="참여 버튼이 달린 카드가 이 채널에 올라가요. 봇에게 보기와 메시지 보내기 권한이 필요해요.">
+            {channelsError ? (
+              <ChannelListError error={channelsError} onRetry={reloadChannels} />
+            ) : (
+              <ChannelSelect
+                channels={channels}
+                value={channelId}
+                onChange={setChannelId}
+                types={CHANNEL_TYPE_GROUP.chat}
+                disabled={creating}
+                placeholder="채널을 선택해 주세요"
+              />
+            )}
+          </Field>
+          <Field label="상품" description={`${prize.length}/${GIVEAWAY_PRIZE_MAX}. @everyone과 @here는 쓸 수 없어요.`}>
+            {({ id }) => <Input id={id} value={prize} maxLength={GIVEAWAY_PRIZE_MAX} onChange={(event) => setPrize(event.target.value)} disabled={creating} />}
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="서버 가입 일수" description={`N일 이상 (1~${GIVEAWAY_DAYS_MAX}, 비우면 제한 없음)`}>
+            <Field label="당첨자 수" description={`1~${GIVEAWAY_WINNERS_MAX}명`}>
               {({ id }) => (
-                <Input id={id} type="number" min={1} max={GIVEAWAY_DAYS_MAX} value={minJoinDays} onChange={(event) => setMinJoinDays(event.target.value)} disabled={creating} />
+                <Input
+                  id={id}
+                  type="number"
+                  min={1}
+                  max={GIVEAWAY_WINNERS_MAX}
+                  value={winnerCount}
+                  onChange={(event) => setWinnerCount(event.target.value)}
+                  disabled={creating}
+                />
               )}
             </Field>
-            <Field label="계정 생성 일수" description={`디스코드 계정을 만든 지 N일 이상 (1~${GIVEAWAY_DAYS_MAX})`}>
-              {({ id }) => (
-                <Input id={id} type="number" min={1} max={GIVEAWAY_DAYS_MAX} value={minAccountDays} onChange={(event) => setMinAccountDays(event.target.value)} disabled={creating} />
+            <Field label="마감 (한국 시간)" description="지금부터 1분 뒤 ~ 30일 안">
+              {({ id, describedBy }) => (
+                <DateTimePicker
+                  id={id}
+                  aria-describedby={describedBy}
+                  value={endsAt}
+                  onChange={setEndsAt}
+                  min={kstNow(1)}
+                  max={kstNow(60 * 24 * 30)}
+                  disabled={creating}
+                />
               )}
             </Field>
           </div>
-        </div>
 
-        {formError && (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {formError}
+          <div className="space-y-4">
+            <h4 className="text-sm font-bold text-foreground">참여 조건 (선택)</h4>
+            <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+              <Field label="필요한 역할" description="비워 두면 누구나 참여할 수 있어요.">
+                <RoleSelect multiple roles={roles} value={requiredRoleIds} onChange={setRequiredRoleIds} disabled={creating} placeholder="역할을 선택해 주세요" />
+              </Field>
+              <Field label="여러 개일 때">
+                <Select value={requiredMatch} disabled={creating} onValueChange={(value) => setRequiredMatch(value === "all" ? "all" : "any")}>
+                  <SelectTrigger className="w-full sm:w-40" aria-label="필요한 역할이 여러 개일 때">
+                    <SelectValue>{(value) => (value === "all" ? "모두 있어야" : "하나라도 있으면")}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="any">하나라도 있으면</SelectItem>
+                    <SelectItem value="all">모두 있어야</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+            <Field label="제외할 역할" description="이 역할이 있으면 참여할 수 없어요.">
+              <RoleSelect multiple roles={roles} value={blockedRoleIds} onChange={setBlockedRoleIds} disabled={creating} placeholder="역할을 선택해 주세요" />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="서버 가입 일수" description={`N일 이상 (1~${GIVEAWAY_DAYS_MAX}, 비우면 제한 없음)`}>
+                {({ id }) => (
+                  <Input id={id} type="number" min={1} max={GIVEAWAY_DAYS_MAX} value={minJoinDays} onChange={(event) => setMinJoinDays(event.target.value)} disabled={creating} />
+                )}
+              </Field>
+              <Field label="계정 생성 일수" description={`디스코드 계정을 만든 지 N일 이상 (1~${GIVEAWAY_DAYS_MAX})`}>
+                {({ id }) => (
+                  <Input id={id} type="number" min={1} max={GIVEAWAY_DAYS_MAX} value={minAccountDays} onChange={(event) => setMinAccountDays(event.target.value)} disabled={creating} />
+                )}
+              </Field>
+            </div>
+          </div>
+
+          {formError && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {formError}
+            </p>
+          )}
+          <Button variant="primary" size="md" loading={creating} onClick={() => void handleCreate()}>
+            나눔 시작
+          </Button>
+        </FeatureSection>
+
+        <InfoBox>
+          <p>
+            조건은 마감 시점에 한 번 더 확인해서, 그 사이 역할을 잃었거나 서버를 나간 참여자는 추첨에서 빠져요. 서버당 진행 중인 나눔은 동시에 최대 10개예요.
           </p>
-        )}
-        <Button variant="primary" size="md" loading={creating} onClick={() => void handleCreate()}>
-          나눔 시작
-        </Button>
-        </SettingsSection>
-      </div>
+        </InfoBox>
 
-      <InfoBox>
-        <p>
-          조건은 마감 시점에 한 번 더 확인해서, 그 사이 역할을 잃었거나 서버를 나간 참여자는 추첨에서 빠져요. 서버당 진행 중인 나눔은 동시에 최대 10개예요.
-        </p>
-      </InfoBox>
-
-      <ConfirmDialog
-        open={pending !== null}
-        title={pending ? ACTION_COPY[pending.kind].title : ""}
-        confirmLabel={pending ? ACTION_COPY[pending.kind].confirm : "확인"}
-        variant={pending?.kind === "cancel" ? "danger" : "primary"}
-        loading={acting}
-        onClose={() => setPending(null)}
-        onConfirm={() => void handleAction()}
-      >
-        {pending?.kind === "end" && <>「{pending.item.prize}」을(를) 지금 마감하고 당첨자를 뽑을까요? 결과는 채널에 바로 발표돼요.</>}
-        {pending?.kind === "cancel" && <>「{pending.item.prize}」을(를) 추첨 없이 취소할까요? 되돌릴 수 없어요.</>}
-        {pending?.kind === "reroll" && (
-          <div className="space-y-3">
-            <p>「{pending.item.prize}」에서 이미 뽑힌 사람을 빼고 새 당첨자를 더 뽑아요. 조건은 지금 다시 확인하고, 결과는 채널에 발표돼요.</p>
-            <Field label="새로 뽑을 인원">
-              {({ id }) => (
-                <Input id={id} type="number" min={1} max={GIVEAWAY_WINNERS_MAX} value={rerollCount} onChange={(event) => setRerollCount(event.target.value)} />
-              )}
-            </Field>
-          </div>
-        )}
-      </ConfirmDialog>
+        <ConfirmDialog
+          open={pending !== null}
+          title={pending ? ACTION_COPY[pending.kind].title : ""}
+          confirmLabel={pending ? ACTION_COPY[pending.kind].confirm : "확인"}
+          variant={pending?.kind === "cancel" ? "danger" : "primary"}
+          loading={acting}
+          onClose={() => setPending(null)}
+          onConfirm={() => void handleAction()}
+        >
+          {pending?.kind === "end" && <>「{pending.item.prize}」을(를) 지금 마감하고 당첨자를 뽑을까요? 결과는 채널에 바로 발표돼요.</>}
+          {pending?.kind === "cancel" && <>「{pending.item.prize}」을(를) 추첨 없이 취소할까요? 되돌릴 수 없어요.</>}
+          {pending?.kind === "reroll" && (
+            <div className="space-y-3">
+              <p>「{pending.item.prize}」에서 이미 뽑힌 사람을 빼고 새 당첨자를 더 뽑아요. 조건은 지금 다시 확인하고, 결과는 채널에 발표돼요.</p>
+              <Field label="새로 뽑을 인원">
+                {({ id }) => (
+                  <Input id={id} type="number" min={1} max={GIVEAWAY_WINNERS_MAX} value={rerollCount} onChange={(event) => setRerollCount(event.target.value)} />
+                )}
+              </Field>
+            </div>
+          )}
+        </ConfirmDialog>
+      </FeatureScreen>
     </Card>
   );
 }

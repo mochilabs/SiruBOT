@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
+import { useResourceForm } from "@/hooks/use-resource-form";
 import { toApiError, toError } from "@/lib/api-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
@@ -59,84 +60,30 @@ export function useSettingsForm<T extends Partial<GuildSettings>>(
 	guildId: string,
 	mapSettings: (settings: GuildSettings) => T,
 ) {
-	const { settings, isLoading, error, saving, save, syncCache, reload } = useGuildSettings(guildId);
-	const [form, setForm] = useState<T | null>(null);
-	const dirtyRef = useRef(false);
-	const [dirty, setDirty] = useState(false);
-	const baselineRef = useRef<T | null>(null);
-	const formRef = useRef<T | null>(null);
-	const pendingRef = useRef<Promise<GuildSettings | null> | null>(null);
-
-	useEffect(() => {
-		if (settings && !dirtyRef.current && !pendingRef.current) {
-			const next = mapSettings(settings);
-			baselineRef.current = next;
-			formRef.current = next;
-			setForm(next);
-		}
-	}, [settings, mapSettings]);
-
-	const patch = (next: Partial<T>) => {
-		if (!formRef.current || !baselineRef.current || pendingRef.current) return;
-		const updated = { ...formRef.current, ...next };
-		const baseline = baselineRef.current;
-		dirtyRef.current = (Object.keys(updated) as (keyof T)[]).some((key) => {
-			const value = updated[key];
-			const saved = baseline[key];
-			return Array.isArray(value) && Array.isArray(saved)
-				? value.length !== saved.length || value.some((item, index) => item !== saved[index])
-				: value !== saved;
-		});
-		formRef.current = updated;
-		setDirty(dirtyRef.current);
-		setForm(updated);
-	};
-
-	const submit = (): Promise<GuildSettings | null> => {
-		if (pendingRef.current) return pendingRef.current;
-		if (!formRef.current) return Promise.resolve(null);
-		const request = save(formRef.current).then((next) => {
-			const saved = mapSettings(next);
-			baselineRef.current = saved;
-			formRef.current = saved;
-			dirtyRef.current = false;
-			setDirty(false);
-			setForm(saved);
-			return next;
-		}).finally(() => {
-			pendingRef.current = null;
-		});
-		pendingRef.current = request;
-		return request;
-	};
+	const { settings, isLoading, error, save, syncCache, reload } = useGuildSettings(guildId);
+	const resource = useResourceForm<T, GuildSettings>({
+		data: settings ?? undefined,
+		map: mapSettings,
+		save,
+	});
+	const { commitExternal: commitDraft, restoreExternal: restoreDraft, ...rest } = resource;
 
 	const commitExternal = (fields: Partial<T>) => {
-		if (!formRef.current || !baselineRef.current) return;
-		const nextBaseline = { ...baselineRef.current, ...fields };
-		const updated = { ...formRef.current, ...fields };
-		baselineRef.current = nextBaseline;
-		formRef.current = updated;
-		dirtyRef.current = (Object.keys(updated) as (keyof T)[]).some((key) => {
-			const value = updated[key];
-			const saved = nextBaseline[key];
-			return Array.isArray(value) && Array.isArray(saved)
-				? value.length !== saved.length || value.some((item, index) => item !== saved[index])
-				: value !== saved;
-		});
-		setDirty(dirtyRef.current);
-		setForm(updated);
+		commitDraft(fields);
 		syncCache(fields);
 	};
 
+	const restoreExternal = (formFields: Partial<T>, baselineFields: Partial<T>) => {
+		restoreDraft(formFields, baselineFields);
+		syncCache(baselineFields);
+	};
+
 	return {
-		form,
+		...rest,
 		isLoading,
 		error,
-		saving,
-		dirty,
-		patch,
 		commitExternal,
-		submit,
+		restoreExternal,
 		reload,
 	};
 }

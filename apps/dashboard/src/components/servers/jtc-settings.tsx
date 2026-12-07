@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { JTC_TEMPLATE_MAX_LENGTH, JTC_USER_LIMIT_RANGE } from "@sirubot/utils/guildSettingsContract";
 import { Volume2 } from "lucide-react";
 
@@ -10,16 +10,16 @@ import { Field } from "@/components/primitives/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
-import { useGuildChannels } from "@/hooks/use-guild-settings";
+import { useGuildChannels, useGuildSettings } from "@/hooks/use-guild-settings";
 import { toApiError } from "@/lib/api-error";
 import { notifyApiError } from "@/lib/notify";
 import { withPending } from "@/lib/with-pending";
 import type { GuildSettings } from "@/types/settings";
 
+import { FeatureSection } from "./feature-layout";
+import { useInstantToggle } from "./instant-switch";
 import { SettingsPanel, useSettingsPanel } from "./settings-panel";
-import { SettingsSection, SettingsToggleRow } from "./settings-section";
 import { ChannelListError, InfoBox } from "./settings-shared";
 interface JtcForm {
   jtcEnabled: boolean;
@@ -38,11 +38,14 @@ const toJtcForm = (settings: GuildSettings): JtcForm => ({
 });
 
 const DEFAULT_MARKER_NAME = "🔊 임시방 만들기";
+const CATEGORY_FIELD_ID = "jtc-category";
+const PENDING_REASON = "켜려면 임시방을 만들 카테고리를 골라 주세요.";
 
 function JtcSettingsPanel({ guildId }: { guildId: string }) {
   const toast = useToast();
   const panel = useSettingsPanel(guildId, toJtcForm, "임시 음성 설정을 저장했어요.");
-  const { patch, commitExternal, saving } = panel;
+  const { form: current, baseline, patch, commitExternal, restoreExternal, saving } = panel;
+  const { settings, save: saveSettings } = useGuildSettings(guildId);
   const {
     channels,
     error: channelsError,
@@ -90,9 +93,45 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
     [guildId, commitExternal, reloadChannels, toast],
   );
 
+  const markerReady = Boolean(current?.jtcMarkerChannelId);
+  const waitingForMarker = Boolean(current?.jtcEnabled) && !markerReady;
+
+  useEffect(() => {
+    if (waitingForMarker) document.getElementById(CATEGORY_FIELD_ID)?.focus();
+  }, [waitingForMarker]);
+
+  const rollbackRef = useRef<{ form: boolean; baseline: boolean }>({ form: false, baseline: false });
+
+  const enabledToggle = useInstantToggle<GuildSettings>({
+    key: "jtc",
+    label: "임시 음성 채널",
+    checked: current?.jtcEnabled ?? false,
+    locked: saving,
+    onCopy: "임시 음성 채널을 켰어요.",
+    offCopy: "임시 음성 채널을 껐어요.",
+    missing: () => (markerReady ? null : PENDING_REASON),
+    onMissing: () => patch({ jtcEnabled: true }),
+    onOptimistic: (next) => {
+      rollbackRef.current = { form: current?.jtcEnabled ?? false, baseline: baseline?.jtcEnabled ?? false };
+      commitExternal({ jtcEnabled: next });
+    },
+    write: (next) => saveSettings({ jtcEnabled: next }),
+    onRollback: () => restoreExternal({ jtcEnabled: rollbackRef.current.form }, { jtcEnabled: rollbackRef.current.baseline }),
+  });
+  const toggle = {
+    ...enabledToggle,
+    onToggle: (next: boolean) => {
+      if (!next && !settings?.jtcEnabled) patch({ jtcEnabled: false });
+      else enabledToggle.onToggle(next);
+    },
+  };
+
   return (
     <SettingsPanel
       panel={panel}
+      toggle={toggle}
+      enabled={current?.jtcEnabled}
+      blockedReason={waitingForMarker ? PENDING_REASON : undefined}
       icon={<Volume2 className="h-5 w-5" />}
       title="임시 음성 채널 (JTC)"
       description="마커 채널에 들어가면 방장 이름으로 개인 음성방을 만들어 줘요."
@@ -108,36 +147,20 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
         const draftPending = markerNameDraft !== null && markerNameDraft.trim() !== (currentMarkerName ?? "");
         const markerName = currentMarkerName ?? form.jtcMarkerChannelId;
         const markerNameInput = markerNameDraft ?? currentMarkerName ?? DEFAULT_MARKER_NAME;
-        const categoryName = channels?.find((channel) => channel.id === form.jtcCategoryId)?.name;
         const templatePreview = (form.jtcTemplate.trim() || "{user}의 방").replaceAll("{user}", "철수");
         return (
-          <>
+          <div className="flex flex-col gap-6">
             {channelsError && <ChannelListError error={channelsError} onRetry={reloadChannels} />}
 
-            <SettingsSection
-              title="사용"
-              summary={form.jtcEnabled ? `켬${categoryName ? `, ${categoryName}` : ""}` : "끔"}
-              defaultOpen
-            >
-              <SettingsToggleRow
-                title="임시 음성 채널 사용"
-                description={form.jtcMarkerChannelId ? "마커 채널에 들어온 멤버에게 개인 음성방을 만들어 줘요." : "먼저 아래에서 카테고리를 설정해 주세요."}
-                control={
-                  <Switch
-                    checked={form.jtcEnabled}
-                    onChange={(checked: boolean) => patch({ jtcEnabled: checked })}
-                    disabled={busy || !form.jtcMarkerChannelId}
-                    aria-label="임시 음성 채널 사용"
-                  />
-                }
-              />
+            <FeatureSection title="만드는 곳">
               <Field
-                htmlFor="jtc-category"
+                htmlFor={CATEGORY_FIELD_ID}
                 label="생성 위치 (카테고리)"
                 description="선택하면 해당 카테고리에 마커 채널이 만들어지거나 옮겨져요. (채널 관리 권한이 필요해요)"
+                error={waitingForMarker ? "카테고리를 골라 마커 채널을 만들어 주세요." : undefined}
               >
                 <ChannelSelect
-                  id="jtc-category"
+                  id={CATEGORY_FIELD_ID}
                   channels={channels}
                   types={CHANNEL_TYPE_GROUP.category}
                   groupByCategory={false}
@@ -182,9 +205,9 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
                   </p>
                 </InfoBox>
               )}
-            </SettingsSection>
+            </FeatureSection>
 
-            <SettingsSection title="방 설정" summary={`${templatePreview}, ${form.jtcUserLimit === 0 ? "인원 제한 없음" : `${form.jtcUserLimit}명`}`}>
+            <FeatureSection title="방 설정">
               <Field htmlFor="jtc-template" label="방 이름 템플릿" description="{user}는 들어온 멤버의 이름으로 바뀌어요.">
                 <Input
                   id="jtc-template"
@@ -211,8 +234,8 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
                   disabled={busy}
                 />
               </Field>
-            </SettingsSection>
-          </>
+            </FeatureSection>
+          </div>
         );
       }}
     </SettingsPanel>

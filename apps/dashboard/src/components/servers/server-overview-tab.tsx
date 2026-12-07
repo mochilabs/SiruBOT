@@ -1,18 +1,17 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { BOT_MODULES, type BotModuleId, isModuleDisabled, sanitizeDisabledModules } from "@sirubot/utils/modules";
+import { BOT_MODULES, type BotModule, isModuleDisabled, sanitizeDisabledModules } from "@sirubot/utils/modules";
 import { ArrowRight, ExternalLink, Hash, LayoutDashboard, Play, Ticket } from "lucide-react";
 
 import { SectionLabel } from "@/components/primitives/section-label";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
 import { useGuildSettings } from "@/hooks/use-guild-settings";
-import { notifyApiError, notifySaved } from "@/lib/notify";
 import { cn } from "@/lib/utils";
+import type { GuildSettings } from "@/types/settings";
 
+import { InstantSwitch, useInstantToggle } from "./instant-switch";
 import { ModuleIcon } from "./module-icon";
 import { toggleModuleDisabled } from "./module-toggle";
 import type { ServerTabKey } from "./server-tabs";
@@ -21,14 +20,59 @@ import { PanelError, PanelHeader, PanelLoading } from "./settings-shared";
 const quickRowClass =
 	"group -mx-3 flex min-h-14 w-[calc(100%+1.5rem)] items-center gap-3.5 rounded-row px-3 py-3 text-left transition-colors duration-fast hover:bg-surface-2/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
+interface ModuleRowProps {
+	module: BotModule;
+	disabledModules: readonly string[];
+	locked: boolean;
+	save: (patch: Partial<GuildSettings>) => Promise<GuildSettings>;
+	syncCache: (fields: Partial<GuildSettings>) => void;
+}
+
+function ModuleRow({ module, disabledModules, locked, save, syncCache }: ModuleRowProps) {
+	const enabled = !isModuleDisabled(disabledModules, module.id);
+	const titleId = `overview-module-${module.id}-title`;
+	const binding = useInstantToggle({
+		key: `module-${module.id}`,
+		label: `${module.label} 모듈`,
+		checked: enabled,
+		onCopy: `${module.label} 모듈을 켰어요.`,
+		offCopy: `${module.label} 모듈을 껐어요.`,
+		locked: locked || !module.toggleable,
+		onOptimistic: (next) => syncCache({ disabledModules: toggleModuleDisabled(disabledModules, module.id, next) }),
+		write: (next) => save({ disabledModules: toggleModuleDisabled(disabledModules, module.id, next) }),
+		onRollback: (previous) => syncCache({ disabledModules: toggleModuleDisabled(disabledModules, module.id, previous) }),
+	});
+
+	return (
+		<li className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0">
+			<div className={cn("min-w-0 space-y-0.5 transition-opacity duration-fast", !enabled && "opacity-60")}>
+				<div className="flex flex-wrap items-center gap-1.5">
+					<p id={titleId} className="text-sm font-semibold text-foreground">
+						<ModuleIcon id={module.id} className="mr-1.5" />
+						{module.label}
+					</p>
+					{!module.toggleable && (
+						<Badge variant="secondary" size="sm">
+							항상 켜짐
+						</Badge>
+					)}
+				</div>
+				<p className="text-xs text-muted-foreground">{module.description}</p>
+			</div>
+			<div className="shrink-0">
+				<InstantSwitch binding={binding} aria-label={`${module.label} 모듈`} />
+			</div>
+		</li>
+	);
+}
+
 interface ServerOverviewTabProps {
 	guildId: string;
 	onSelectTab: (tab: ServerTabKey) => void;
 }
 
 export function ServerOverviewTab({ guildId, onSelectTab }: ServerOverviewTabProps) {
-	const { settings, isLoading, error, saving, save, reload } = useGuildSettings(guildId);
-	const [pendingModule, setPendingModule] = useState<BotModuleId | null>(null);
+	const { settings, isLoading, error, saving, save, syncCache, reload } = useGuildSettings(guildId);
 
 	if (isLoading || (!settings && !error)) return <PanelLoading label="서버 개요 불러오는 중..." />;
 	if (error) return <PanelError error={error} onRetry={reload} />;
@@ -36,18 +80,6 @@ export function ServerOverviewTab({ guildId, onSelectTab }: ServerOverviewTabPro
 
 	const disabledModules = sanitizeDisabledModules(settings.disabledModules);
 	const enabledCount = BOT_MODULES.length - disabledModules.length;
-
-	const handleToggleModule = async (moduleId: BotModuleId, label: string, enabled: boolean) => {
-		if (saving || pendingModule) return;
-		const next = toggleModuleDisabled(disabledModules, moduleId, enabled);
-		setPendingModule(moduleId);
-		await save({ disabledModules: next })
-			.then(
-				() => notifySaved(`${label} 모듈을 ${enabled ? "켰어요" : "껐어요"}.`),
-				(err: unknown) => notifyApiError(err, "모듈 상태를 바꾸지 못했어요."),
-			)
-			.finally(() => setPendingModule(null));
-	};
 
 	return (
 		<div className="space-y-6">
@@ -109,36 +141,9 @@ export function ServerOverviewTab({ guildId, onSelectTab }: ServerOverviewTabPro
 				</div>
 
 				<ul className="divide-y divide-border-subtle">
-					{BOT_MODULES.map((module) => {
-						const enabled = !isModuleDisabled(disabledModules, module.id);
-						const titleId = `overview-module-${module.id}-title`;
-						return (
-							<li key={module.id} className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0">
-								<div className={cn("min-w-0 space-y-0.5 transition-opacity duration-fast", !enabled && "opacity-60")}>
-									<div className="flex flex-wrap items-center gap-1.5">
-										<p id={titleId} className="text-sm font-semibold text-foreground">
-											<ModuleIcon id={module.id} className="mr-1.5" />
-											{module.label}
-										</p>
-										{!module.toggleable && (
-											<Badge variant="secondary" size="sm">
-												항상 켜짐
-											</Badge>
-										)}
-									</div>
-									<p className="text-xs text-muted-foreground">{module.description}</p>
-								</div>
-								<div className="shrink-0">
-									<Switch
-										checked={enabled}
-										onChange={(checked: boolean) => void handleToggleModule(module.id, module.label, checked)}
-										disabled={saving || pendingModule !== null || !module.toggleable}
-										aria-labelledby={titleId}
-									/>
-								</div>
-							</li>
-						);
-					})}
+					{BOT_MODULES.map((module) => (
+						<ModuleRow key={module.id} module={module} disabledModules={disabledModules} locked={saving} save={save} syncCache={syncCache} />
+					))}
 				</ul>
 			</Card>
 		</div>

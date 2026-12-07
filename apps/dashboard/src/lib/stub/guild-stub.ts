@@ -1,5 +1,7 @@
 "use client";
 
+import { BIRTHDAY_SETTINGS_DEFAULTS } from "@sirubot/utils/birthdayCelebration";
+import { STARBOARD_SETTINGS_DEFAULTS } from "@sirubot/utils/starboard";
 import { TICKET_CONFIG_DEFAULTS } from "@sirubot/utils/ticket";
 
 import { GUILD_SETTINGS_DEFAULTS } from "@/lib/schemas";
@@ -170,6 +172,10 @@ function stubGet(path: string): unknown | undefined {
 						{ id: "sub3", guildId: STUB_GUILD_ID, platform: "twitch", sourcePlatformId: "t3", sourceName: "sirulive", targetChannelId: "203", messageTemplate: null, webhookName: null, webhookAvatarUrl: null, showThumbnail: true, status: "failed", createdAt: stubIso(3), updatedAt: stubIso(1) }
 					]
 				};
+		case "/starboard":
+			return { ...STARBOARD_SETTINGS_DEFAULTS, channelId: "202", threshold: 3 };
+		case "/birthday":
+			return { ...BIRTHDAY_SETTINGS_DEFAULTS, card: { ...BIRTHDAY_SETTINGS_DEFAULTS.card, enabled: true, channelId: "202" }, roleId: "304" };
 		case "/ticket":
 			return { guildId: STUB_GUILD_ID, ...TICKET_CONFIG_DEFAULTS };
 		case "/ticket/tickets":

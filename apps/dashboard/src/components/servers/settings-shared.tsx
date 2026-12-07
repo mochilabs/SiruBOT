@@ -1,10 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, Check, ChevronsUpDown, LogIn, X } from "lucide-react";
+import { AlertCircle, ChevronsUpDown, LogIn, X } from "lucide-react";
 
 import { Portal } from "@/components/overlay/portal";
 import { InfoBox, WarningBox } from "@/components/primitives/notice-box";
@@ -33,8 +33,8 @@ export function PanelHeader({
   useRegisterPanelHeader(headerRef);
 
   return (
-    <header ref={headerRef} className="flex flex-col items-start justify-between gap-4 sm:flex-row">
-      <div className="flex min-w-0 items-start">
+    <header ref={headerRef} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+      <div className="flex min-w-0 flex-1 items-start">
         <div className="min-w-0 break-words">
           {switcher && (
             <h2 className="text-xl font-bold tracking-[-0.02em] text-foreground lg:hidden">
@@ -56,7 +56,7 @@ export function PanelHeader({
           <p className="hidden text-sm font-medium text-muted-foreground/90 sm:block">{description}</p>
         </div>
       </div>
-      {action && <div className="flex max-w-full flex-wrap gap-2 sm:shrink-0">{action}</div>}
+      {action && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </header>
   );
 }
@@ -84,9 +84,11 @@ export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry:
   );
 }
 
+const MOBILE_CARD_DROP = "max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none";
+
 export function PanelLoading({ label, decorative = false }: { label: string; decorative?: boolean }) {
   return (
-    <Card padding="lg" {...(decorative ? { "aria-hidden": true } : { role: "status", "aria-label": label })}>
+    <Card padding="lg" className={MOBILE_CARD_DROP} {...(decorative ? { "aria-hidden": true } : { role: "status", "aria-label": label })}>
       <div className="space-y-6">
         <div className="flex items-start gap-3">
           <Skeleton className="h-10 w-10 shrink-0 rounded-control" />
@@ -106,59 +108,6 @@ export function PanelLoading({ label, decorative = false }: { label: string; dec
         </div>
       </div>
     </Card>
-  );
-}
-
-export interface ModeCardOption<T extends string = string> {
-  value: T;
-  label: string;
-  description?: string;
-  icon: ReactNode;
-}
-
-export function ModePicker<T extends string>({
-  label,
-  value,
-  options,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: readonly ModeCardOption<T>[];
-  disabled?: boolean;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className="grid gap-3 sm:grid-cols-3">
-      {options.map((card) => {
-        const active = value === card.value;
-        return (
-          <button
-            key={card.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            disabled={disabled}
-            onClick={() => onChange(card.value)}
-            className={`relative rounded-card p-4 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              active ? "bg-primary/10 ring-2 ring-ring" : "bg-surface-2 hover:bg-surface-3"
-            }`}
-          >
-            <span className="flex items-center gap-2 text-sm font-bold text-foreground">
-              <span className={active ? "text-primary-text" : "text-muted-foreground"}>{card.icon}</span>
-              {card.label}
-            </span>
-            {card.description && <span className="mt-1 block text-xs text-muted-foreground">{card.description}</span>}
-            {active && (
-              <span className="absolute right-3 top-3 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary-control text-primary-control-text">
-                <Check size={12} />
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 
@@ -200,7 +149,7 @@ export function PanelError({
 
   if (error.status === 401) {
     return (
-      <Card padding="lg" className="gap-3">
+      <Card padding="lg" className={cn("gap-3", MOBILE_CARD_DROP)}>
         <p className="flex items-center gap-2 text-sm text-destructive">
           <AlertCircle size={16} aria-hidden />
           {error.message}
@@ -258,7 +207,7 @@ export function PanelError({
   }
 
   return (
-    <Card padding="lg" className="gap-3">
+    <Card padding="lg" className={cn("gap-3", MOBILE_CARD_DROP)}>
       <p className="flex items-center gap-2 text-sm text-destructive">
         <AlertCircle size={16} aria-hidden />
         {error.message}
@@ -272,17 +221,24 @@ type SaveResult = boolean | void;
 const dirtySaveBars = new Map<string, { dirty: boolean; active: boolean; save: () => Promise<SaveResult> }>();
 
 const saveBarListeners = new Set<() => void>();
+const instantSaveListeners = new Set<() => void>();
 
 let beforeUnloadBound = false;
+let instantSavesInFlight = 0;
+
+function shouldWarnBeforeUnload(): boolean {
+  return hasUnsavedSettings() || instantSavesInFlight > 0;
+}
+
 function handleBeforeUnload(event: BeforeUnloadEvent) {
-  if (hasUnsavedSettings()) {
+  if (shouldWarnBeforeUnload()) {
     event.preventDefault();
   }
 }
 
 function syncBeforeUnloadListener() {
   if (typeof window === "undefined") return;
-  const shouldBind = hasUnsavedSettings();
+  const shouldBind = shouldWarnBeforeUnload();
   if (shouldBind && !beforeUnloadBound) {
     window.addEventListener("beforeunload", handleBeforeUnload);
     beforeUnloadBound = true;
@@ -290,6 +246,38 @@ function syncBeforeUnloadListener() {
     window.removeEventListener("beforeunload", handleBeforeUnload);
     beforeUnloadBound = false;
   }
+}
+
+function subscribeInstantSaves(listener: () => void): () => void {
+  instantSaveListeners.add(listener);
+  return () => {
+    instantSaveListeners.delete(listener);
+  };
+}
+
+function notifyInstantSaveListeners() {
+  instantSaveListeners.forEach((fn) => fn());
+}
+
+export function getInstantSavesInFlight(): number {
+  return instantSavesInFlight;
+}
+
+export function useInstantSavesInFlight(): number {
+  return useSyncExternalStore(subscribeInstantSaves, getInstantSavesInFlight, () => 0);
+}
+
+export function trackInstantSave<T>(promise: Promise<T>): Promise<T> {
+  instantSavesInFlight += 1;
+  syncBeforeUnloadListener();
+  notifyInstantSaveListeners();
+  const release = () => {
+    instantSavesInFlight -= 1;
+    syncBeforeUnloadListener();
+    notifyInstantSaveListeners();
+  };
+  promise.then(release, release);
+  return promise;
 }
 
 function notifySaveBarListeners() {
@@ -340,6 +328,16 @@ export function registerSettingsDiscardHandler(handler: () => void): () => void 
   };
 }
 
+export interface SaveBarProps {
+  dirty: boolean;
+  saving: boolean;
+  onSave: () => SaveResult | Promise<SaveResult>;
+  onDiscard?: () => void;
+  children?: ReactNode;
+  active?: boolean;
+  blockedReason?: string;
+}
+
 export function SaveBar({
   dirty,
   saving,
@@ -347,14 +345,8 @@ export function SaveBar({
   onDiscard,
   children,
   active: activeProp,
-}: {
-  dirty: boolean;
-  saving: boolean;
-  onSave: () => SaveResult | Promise<SaveResult>;
-  onDiscard?: () => void;
-  children?: ReactNode;
-  active?: boolean;
-}) {
+  blockedReason,
+}: SaveBarProps) {
   const id = useId();
   const panelActive = useContext(SettingsPanelActive);
   const active = activeProp ?? panelActive;
@@ -371,6 +363,7 @@ export function SaveBar({
   };
   const savingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
+  const instantSaving = useInstantSavesInFlight() > 0;
   // 섬은 fixed라 본문을 밀지 않고, 앵커에 높이를 예약하면 설정 패널이 갑자기 커져요.
   const [geometry, setGeometry] = useState({ left: 16, width: 0 });
   const visible = active && (dirty || saving || submitting);
@@ -399,7 +392,7 @@ export function SaveBar({
   }, [visible]);
 
   const handleSave = async (): Promise<SaveResult> => {
-    if (saving || savingRef.current) return false;
+    if (blockedReason || saving || savingRef.current || getInstantSavesInFlight() > 0) return false;
     savingRef.current = true;
     return withPending(setSubmitting, async () => onSave()).finally(() => {
       savingRef.current = false;
@@ -431,7 +424,7 @@ export function SaveBar({
           className="fixed bottom-[calc(max(var(--tabbar-h),0.75rem)+0.25rem+env(safe-area-inset-bottom))] left-4 right-4 z-(--z-savebar) flex items-center justify-between gap-3 rounded-card bg-surface-3 py-2 pl-4 pr-2 text-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2 duration-fast md:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] md:left-[var(--island-left)] md:right-auto md:w-[var(--island-width)]"
           style={{ "--island-left": `${geometry.left}px`, "--island-width": `${geometry.width}px` } as React.CSSProperties}>
           <p role="status" className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground sm:text-sm">
-            {saving || submitting ? "변경 사항을 저장하고 있어요..." : "저장하지 않은 변경 사항이 있어요!"}
+            {saving || submitting ? "변경 사항을 저장하고 있어요..." : (blockedReason ?? "저장하지 않은 변경 사항이 있어요!")}
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             {children}
@@ -451,7 +444,7 @@ export function SaveBar({
               size="sm"
               className="h-8 px-3.5"
               loading={saving || submitting}
-              disabled={!dirty}
+              disabled={!dirty || Boolean(blockedReason) || instantSaving}
               onClick={() => void handleSave()}
             >
               <span className="sm:hidden">저장</span>

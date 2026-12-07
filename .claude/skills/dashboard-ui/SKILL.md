@@ -64,14 +64,14 @@ Derived from the player page (`components/player/`, `app/player/[id]/`); apply t
 Nesting
 - One card level. Sections inside a card are divider groups (`flex flex-col gap-4 border-t border-border-subtle pt-5`), never a tinted rounded box inside the card. Exceptions: a single hero block (now-playing), dialogs, grid tiles, Discord mock frames.
 - List rows: no resting background. `rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2`, rows spaced `space-y-0.5` (or `divide-y divide-border-subtle` for table-like rows).
-- Buttons inside a boxed area or row are `ghost`; keep `secondary`/`primary` for page-level actions and form submits. Rare or destructive actions (reset, clear) go inside the collapsed body or an overflow menu, not on their own row.
+- Buttons inside a boxed area or row are `ghost`; keep `secondary`/`primary` for page-level actions and form submits. Rare or destructive actions (reset, clear) go inside `FeatureAdvanced` or an overflow menu, not on their own row.
 - On mobile a page whose only wrapper is a Card drops it: `max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none max-sm:overflow-visible`. `overflow-visible` is required or the inputs' `shadow-control-boundary` gets clipped. Do not mix carded and card-less sections on one screen: the inset difference reads as a misaligned column (wrap headings `max-sm:pr-4` only to correct it).
 
 Mobile flows
 - Add/search flows become a bottom `Sheet` (`side="bottom"`, fixed `h-[85dvh]`, `rounded-t-dialog`, `pb-[max(1.25rem,env(safe-area-inset-bottom))]`) opened from a trigger row inside the page. Render the body once, switched by `useMediaQuery` (`@/hooks/use-media-query`), not twice with CSS `hidden` (duplicate ids and state).
 - While loading, show a `Skeleton` of the final shape and keep the sheet height stable; never unmount results so focus or scroll jumps down.
 - Conditional status or error notices go above the control they affect, rendered only when present. Reorder across breakpoints with `order-*` and `max-lg:contents`, not duplicated markup.
-- Long panels start collapsed on mobile when there is no stored preference (`localStorage`, wrapped in try/catch). The collapsed header must show the current state (active filters as `rounded-full bg-surface-3 text-primary-text` chips, or "꺼짐"), so collapsing never hides information.
+- Settings screens never collapse sections, on any breakpoint: flat `FeatureSection`s (`components/servers/feature-layout.tsx`) plus at most one `FeatureAdvanced` ("고급", closed by default, no stored state) at the bottom. A switched-off feature keeps its settings visible and editable under an off notice. Item editors and dialogs may keep their own expanders. Other long panels (filters, player side panels) may start collapsed on mobile only if the collapsed header shows the current state (active filters as `rounded-full bg-surface-3 text-primary-text` chips, or "꺼짐").
 - Keep page descriptions to one short sentence.
 
 Touch and hierarchy

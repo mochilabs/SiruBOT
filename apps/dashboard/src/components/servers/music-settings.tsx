@@ -8,7 +8,7 @@ import {
   TTS_DUCK_LEVEL_RANGE,
   TTS_VOLUME_RANGE,
 } from "@sirubot/utils/guildSettingsContract";
-import { isTransitionMode, TRANSITION_LABELS, TRANSITION_MODES, transitionFlags, transitionMode } from "@sirubot/utils/mixerTransition";
+import { TRANSITION_LABELS, TRANSITION_MODES, transitionFlags, type TransitionMode, transitionMode } from "@sirubot/utils/mixerTransition";
 import {
   CircleDollarSign,
   Eye,
@@ -25,33 +25,35 @@ import {
 } from "lucide-react";
 
 import { Field } from "@/components/primitives/field";
+import { SegmentedControl, type SegmentedOption } from "@/components/primitives/segmented-control";
 import {
   type SearchableOption,
   SearchableSelect,
 } from "@/components/servers/searchable-select";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
+import { useGuildSettings } from "@/hooks/use-guild-settings";
 import type { GuildSettings } from "@/types/settings";
 
+import { FeatureAdvanced, FeatureSection, SettingsToggleRow } from "./feature-layout";
+import { InstantSwitch } from "./instant-switch";
 import { MixerInfoTip } from "./mixer-info";
 import { SettingsPanel, useSettingsPanel } from "./settings-panel";
-import { SettingsSection, SettingsToggleRow } from "./settings-section";
 import { InfoBox } from "./settings-shared";
+import { useFieldToggle } from "./use-field-toggle";
 
-const REPEAT_OPTIONS: SearchableOption[] = [
+const REPEAT_OPTIONS: readonly SegmentedOption<GuildSettings["repeat"]>[] = [
   { value: "off", label: "반복 없음", icon: <Repeat size={16} aria-hidden /> },
-  {
-    value: "track",
-    label: "한 곡 반복",
-    icon: <Repeat1 size={16} aria-hidden />,
-  },
-  {
-    value: "queue",
-    label: "전체 반복",
-    icon: <Repeat2 size={16} aria-hidden />,
-  },
+  { value: "track", label: "한 곡", icon: <Repeat1 size={16} aria-hidden /> },
+  { value: "queue", label: "전체", icon: <Repeat2 size={16} aria-hidden /> },
 ];
+
+const TRANSITION_OPTIONS: readonly SegmentedOption<TransitionMode>[] = TRANSITION_MODES.map((value) => ({ value, label: TRANSITION_LABELS[value] }));
+
+const TRANSITION_HINTS: Record<TransitionMode, string> = {
+  off: "겹치기 없이 곡이 끝나면 다음 곡을 이어서 재생해요.",
+  crossfade: "고정 길이로 두 곡을 겹쳐서 이어줘요.",
+  automix: "곡 분석에 맞춰 자연스럽게 이어줘요.",
+};
 
 const SEGMENT_OPTIONS_META: Record<
   SponsorBlockSegment,
@@ -80,11 +82,11 @@ const SEGMENT_OPTIONS: SearchableOption[] = SPONSORBLOCK_SEGMENTS.map(
   (segment) => ({ value: segment, ...SEGMENT_OPTIONS_META[segment] }),
 );
 
-const ANNOUNCE_MODE_OPTIONS = [
+const ANNOUNCE_MODE_OPTIONS: readonly (SegmentedOption<GuildSettings["ttsAnnounceMode"]> & { hint: string })[] = [
   { value: "sequential", label: "순서대로", hint: "안내가 끝나야 다음 안내가 시작돼요." },
   { value: "parallel", label: "겹쳐서", hint: "여러 안내를 동시에 재생해요." },
   { value: "interrupt", label: "최신 안내만", hint: "새 안내가 오면 대기 중인 안내를 버리고 최신 것만 읽어요." },
-] as const;
+];
 
 interface MusicForm {
   repeat: GuildSettings["repeat"];
@@ -118,9 +120,47 @@ const toMusicForm = (settings: GuildSettings): MusicForm => ({
   ttsAnnounceMode: settings.ttsAnnounceMode,
 });
 
+type ToggleField = "enableController" | "related" | "silenceSkip" | "normalizationEnabled";
+
+function useMusicToggle(
+  field: ToggleField,
+  label: string,
+  particle: "을" | "를",
+  draft: MusicForm | null,
+  panel: {
+    saving: boolean;
+    baseline: MusicForm | null;
+    commitExternal: (fields: Partial<MusicForm>) => void;
+    restoreExternal: (formFields: Partial<MusicForm>, baselineFields: Partial<MusicForm>) => void;
+  },
+  save: (fields: Partial<GuildSettings>) => Promise<unknown>,
+) {
+  const value = draft?.[field] ?? false;
+  return useFieldToggle<Partial<MusicForm>>({
+    key: `music:${field}`,
+    label,
+    onCopy: `${label}${particle} 켰어요.`,
+    offCopy: `${label}${particle} 껐어요.`,
+    checked: value,
+    locked: panel.saving,
+    current: { [field]: value },
+    baseline: { [field]: panel.baseline?.[field] ?? value },
+    fields: (next) => ({ [field]: next }),
+    commit: panel.commitExternal,
+    restore: panel.restoreExternal,
+    save,
+  });
+}
+
 function MusicSettingsPanel({ guildId }: { guildId: string }) {
   const panel = useSettingsPanel(guildId, toMusicForm, "음악·오디오 설정을 저장했어요.");
-  const { patch, saving } = panel;
+  const { patch, saving, form: draft } = panel;
+  const { save } = useGuildSettings(guildId);
+
+  const controller = useMusicToggle("enableController", "재생 컨트롤러 메시지", "를", draft, panel, save);
+  const related = useMusicToggle("related", "관련곡 자동 추천", "을", draft, panel, save);
+  const silenceSkip = useMusicToggle("silenceSkip", "무음 스킵", "을", draft, panel, save);
+  const normalization = useMusicToggle("normalizationEnabled", "볼륨 정규화", "를", draft, panel, save);
 
   return (
     <SettingsPanel
@@ -136,68 +176,36 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
     >
       {(form) => {
         const mode = transitionMode(form);
+        const announceHint = ANNOUNCE_MODE_OPTIONS.find((option) => option.value === form.ttsAnnounceMode)?.hint ?? "";
         return (
-          <>
-            <SettingsSection
-              title="재생"
-              summary={REPEAT_OPTIONS.find((option) => option.value === form.repeat)?.label ?? form.repeat}
-              defaultOpen
-            >
-              <Field htmlFor="music-repeat-mode" label="반복 모드">
-                <SearchableSelect
-                  id="music-repeat-mode"
-                  options={REPEAT_OPTIONS}
-                  value={form.repeat}
-                  onChange={(value: string) => patch({ repeat: value as MusicForm["repeat"] })}
-                  disabled={saving}
-                />
+          <div className="flex flex-col gap-6">
+            <FeatureSection title="재생">
+              <Field label="반복 모드">
+                <SegmentedControl label="반복 모드" value={form.repeat} options={REPEAT_OPTIONS} onChange={(value) => patch({ repeat: value })} disabled={saving} />
               </Field>
               <SettingsToggleRow
                 title="재생 컨트롤러 메시지"
                 description="재생 중에 컨트롤러 메시지를 띄워요."
-                control={<Switch checked={form.enableController} onChange={(checked: boolean) => patch({ enableController: checked })} disabled={saving} aria-label="재생 컨트롤러 메시지" />}
+                control={<InstantSwitch binding={controller} aria-label="재생 컨트롤러 메시지" />}
               />
               <SettingsToggleRow
                 title="관련곡 자동 추천"
                 description="대기열이 끝나면 비슷한 곡을 이어서 재생해요."
-                control={<Switch checked={form.related} onChange={(checked: boolean) => patch({ related: checked })} disabled={saving} aria-label="관련곡 자동 추천" />}
+                control={<InstantSwitch binding={related} aria-label="관련곡 자동 추천" />}
               />
-            </SettingsSection>
+            </FeatureSection>
 
-            <SettingsSection
-              title="곡 전환"
-              summary={
-                mode === "off" ? "끄기" : mode === "crossfade" ? `크로스페이드, ${(form.crossfadeMs / 1000).toFixed(1)}초` : "자동 믹스"
-              }
-            >
+            <FeatureSection title="곡 전환">
               <Field
-                htmlFor="music-transition-mode"
-                label="곡 전환 방식"
+                label="방식"
                 description={
                   <span className="inline-flex flex-wrap items-center gap-1">
-                    끄기는 겹치기 없이, 크로스페이드는 고정 길이로, 자동 믹스는 분석에 맞춰 이어줘요.
+                    {TRANSITION_HINTS[mode]}
                     <MixerInfoTip kind="crossfade" />
                   </span>
                 }
               >
-                <Select
-                  value={mode}
-                  disabled={saving}
-                  onValueChange={(value) => {
-                    if (isTransitionMode(value)) patch(transitionFlags(value));
-                  }}
-                >
-                  <SelectTrigger id="music-transition-mode" className="w-full" aria-label="곡 전환 방식">
-                    <SelectValue>{(value) => (isTransitionMode(value) ? TRANSITION_LABELS[value] : "끄기")}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TRANSITION_MODES.map((item) => (
-                      <SelectItem key={item} value={item}>
-                        {TRANSITION_LABELS[item]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SegmentedControl label="곡 전환 방식" value={mode} options={TRANSITION_OPTIONS} onChange={(value) => patch(transitionFlags(value))} disabled={saving} />
               </Field>
               {mode !== "off" && (
                 <Field label="크로스페이드 길이" description="0.5초 ~ 15초. 길수록 두 곡이 더 오래 겹쳐요.">
@@ -215,12 +223,9 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                   />
                 </Field>
               )}
-            </SettingsSection>
+            </FeatureSection>
 
-            <SettingsSection
-              title="볼륨"
-              summary={`음악 ${form.volume}%, TTS ${form.ttsVolume}%, 덕킹 ${Math.round(form.ttsDuckLevel * 100)}%`}
-            >
+            <FeatureSection title="볼륨">
               <Field label="음악 볼륨" description="서버 기본 음악 볼륨이에요. 다음 곡부터 적용돼요.">
                 <Slider
                   hideLabel
@@ -261,73 +266,54 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                   disabled={saving}
                 />
               </Field>
-            </SettingsSection>
+            </FeatureSection>
 
-            <SettingsSection
-              title="재생 품질"
-              summary={`무음 스킵 ${form.silenceSkip ? "켬" : "끔"}, 정규화 ${form.normalizationEnabled ? "켬" : "끔"}`}
-            >
-              <SettingsToggleRow
-                title="무음 스킵"
-                description="다음 곡을 미리 받아 재생 사이의 끊김을 없애요."
-                extra={<MixerInfoTip kind="silenceSkip" />}
-                control={<Switch checked={form.silenceSkip} onChange={(checked) => patch({ silenceSkip: checked })} disabled={saving} aria-label="무음 스킵" />}
-              />
-              <SettingsToggleRow
-                title="볼륨 정규화"
-                description="첫 곡 기준으로 다음 곡들의 볼륨을 자동으로 맞춰요."
-                control={<Switch checked={form.normalizationEnabled} onChange={(checked) => patch({ normalizationEnabled: checked })} disabled={saving} aria-label="볼륨 정규화" />}
-              />
-            </SettingsSection>
-
-            <SettingsSection title="TTS 믹싱" summary={ANNOUNCE_MODE_OPTIONS.find((option) => option.value === form.ttsAnnounceMode)?.label}>
-              <Field
-                label="음성 안내 방식"
-                description={ANNOUNCE_MODE_OPTIONS.find((option) => option.value === form.ttsAnnounceMode)?.hint ?? ""}
-              >
-                <Select
-                  value={form.ttsAnnounceMode}
-                  onValueChange={(value) => {
-                    if (value) patch({ ttsAnnounceMode: value as GuildSettings["ttsAnnounceMode"] });
-                  }}
-                  disabled={saving}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue>
-                      {(value: string) =>
-                        ANNOUNCE_MODE_OPTIONS.find((option) => option.value === value)?.label ?? "순서대로"
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ANNOUNCE_MODE_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            </SettingsSection>
-
-            <SettingsSection title="SponsorBlock" summary={form.sponsorBlockSegments.length > 0 ? `${form.sponsorBlockSegments.length}개 구간` : "사용 안 함"}>
-              <Field
-                htmlFor="music-sponsorblock-segments"
-                label="건너뛸 구간"
-                description="YouTube 영상에서 선택한 구간을 자동으로 건너뛰어요. 재생 중인 곡에는 다음 곡부터 반영돼요."
-              >
-                <SearchableSelect
-                  id="music-sponsorblock-segments"
-                  multiple
-                  options={SEGMENT_OPTIONS}
-                  value={form.sponsorBlockSegments}
-                  onChange={(value: string[]) => patch({ sponsorBlockSegments: value as MusicForm["sponsorBlockSegments"] })}
-                  placeholder="구간을 선택하지 않으면 건너뛰지 않아요"
-                  disabled={saving}
+            <FeatureAdvanced summary={`TTS ${ANNOUNCE_MODE_OPTIONS.find((option) => option.value === form.ttsAnnounceMode)?.label ?? ""}`}>
+              <FeatureSection title="재생 품질">
+                <SettingsToggleRow
+                  title="무음 스킵"
+                  description="다음 곡을 미리 받아 재생 사이의 끊김을 없애요."
+                  extra={<MixerInfoTip kind="silenceSkip" />}
+                  control={<InstantSwitch binding={silenceSkip} aria-label="무음 스킵" />}
                 />
-              </Field>
-            </SettingsSection>
-          </>
+                <SettingsToggleRow
+                  title="볼륨 정규화"
+                  description="첫 곡 기준으로 다음 곡들의 볼륨을 자동으로 맞춰요."
+                  control={<InstantSwitch binding={normalization} aria-label="볼륨 정규화" />}
+                />
+              </FeatureSection>
+
+              <FeatureSection title="TTS 믹싱">
+                <Field label="음성 안내 방식" description={announceHint}>
+                  <SegmentedControl
+                    label="음성 안내 방식"
+                    value={form.ttsAnnounceMode}
+                    options={ANNOUNCE_MODE_OPTIONS}
+                    onChange={(value) => patch({ ttsAnnounceMode: value })}
+                    disabled={saving}
+                  />
+                </Field>
+              </FeatureSection>
+
+              <FeatureSection title="SponsorBlock">
+                <Field
+                  htmlFor="music-sponsorblock-segments"
+                  label="건너뛸 구간"
+                  description="YouTube 영상에서 선택한 구간을 자동으로 건너뛰어요. 재생 중인 곡에는 다음 곡부터 반영돼요."
+                >
+                  <SearchableSelect
+                    id="music-sponsorblock-segments"
+                    multiple
+                    options={SEGMENT_OPTIONS}
+                    value={form.sponsorBlockSegments}
+                    onChange={(value: string[]) => patch({ sponsorBlockSegments: value as MusicForm["sponsorBlockSegments"] })}
+                    placeholder="구간을 선택하지 않으면 건너뛰지 않아요"
+                    disabled={saving}
+                  />
+                </Field>
+              </FeatureSection>
+            </FeatureAdvanced>
+          </div>
         );
       }}
     </SettingsPanel>
