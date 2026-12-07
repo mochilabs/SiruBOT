@@ -21,11 +21,11 @@ import { hasUnsavedSettings } from "./settings-shared";
 
 interface ServerListResponse { guilds: EnrichedGuild[] }
 
-function GuildIcon({ id, name, icon }: { id: string; name: string; icon: string | null }) {
+function GuildIcon({ id, name, icon, small }: { id: string; name: string; icon: string | null; small?: boolean }) {
   return icon ? (
-    <Image src={discordGuildIconUrl(id, icon, 64)} alt="" width={32} height={32} className="size-8 shrink-0 rounded-guild object-cover" />
+    <Image src={discordGuildIconUrl(id, icon, 64)} alt="" width={32} height={32} className={`${small ? "size-6" : "size-8"} shrink-0 rounded-guild object-cover`} />
   ) : (
-    <span className="flex size-8 shrink-0 items-center justify-center rounded-guild bg-surface-2 text-sm font-semibold text-muted-foreground" aria-hidden>{name.slice(0, 1)}</span>
+    <span className={`flex ${small ? "size-6 text-xs" : "size-8 text-sm"} shrink-0 items-center justify-center rounded-guild bg-surface-2 font-semibold text-muted-foreground`} aria-hidden>{name.slice(0, 1)}</span>
   );
 }
 
@@ -61,9 +61,9 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
     navigate(guild);
   };
   const triggerContent = (open: boolean) => <>
-    <GuildIcon id={guildId} name={guildName} icon={icon} />
-    <span className="min-w-0 flex-1 truncate text-left">{guildName}</span>
-    <ExpandChevron open={open} size={18} className="shrink-0 text-muted-foreground" />
+    <GuildIcon id={guildId} name={guildName} icon={icon} small={compact} />
+    <span className={`min-w-0 truncate text-left ${compact ? "" : "flex-1"}`}>{guildName}</span>
+    <ExpandChevron open={open} size={compact ? 16 : 18} className="shrink-0 text-muted-foreground" />
   </>;
   const searchBox = (
     <div className="shrink-0 p-3">
@@ -90,12 +90,11 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
     </div>
   );
   const triggerClass = (open: boolean) =>
-    (compact ? `h-11 min-h-11 w-full min-w-0 justify-start gap-2 rounded-menu px-2.5 text-sm font-bold tracking-normal ` : sidebar ? `h-auto min-h-12 w-full max-w-full min-w-0 justify-start gap-3 px-3 py-1 text-base font-bold tracking-normal ` : `h-auto min-h-10 max-w-full min-w-0 justify-start gap-2.5 px-2 py-0.5 text-lg font-bold tracking-normal sm:min-h-12 sm:gap-3 sm:py-1 sm:text-2xl `) +
-    `bg-surface-1 transition-[background-color,transform] duration-fast hover:bg-surface-2 active:scale-[0.98] ` +
-    (open ? "bg-surface-2" : "");
+    (compact ? `-ml-2 h-10 min-h-10 max-w-full min-w-0 justify-start gap-2 rounded-menu bg-transparent px-2 text-sm font-semibold tracking-normal text-muted-foreground hover:bg-surface-2 hover:text-foreground active:scale-[0.98] pointer-coarse:min-h-11 ${open ? "bg-surface-2 text-foreground" : ""}` : sidebar ? `h-auto min-h-12 w-full max-w-full min-w-0 justify-start gap-3 px-3 py-1 text-base font-bold tracking-normal ` : `h-auto min-h-10 max-w-full min-w-0 justify-start gap-2.5 px-2 py-0.5 text-lg font-bold tracking-normal sm:min-h-12 sm:gap-3 sm:py-1 sm:text-2xl `) +
+    (compact ? " transition-[background-color,color,transform] duration-fast" : `bg-surface-1 transition-[background-color,transform] duration-fast hover:bg-surface-2 active:scale-[0.98] ${open ? "bg-surface-2" : ""}`);
 
   return (
-    <div className={sidebar ? "min-w-0 w-full" : compact ? "min-w-0 max-w-[46%] shrink-0" : "min-w-0 max-w-full"}>
+    <div className={sidebar ? "min-w-0 w-full" : compact ? "min-w-0 max-w-full" : "min-w-0 max-w-full"}>
       <Popover.Root open={desktopOpen} onOpenChange={setDesktopOpen}>
         <Popover.Trigger render={<Button ref={desktopTriggerRef} variant="ghost" aria-label={`${guildName} 서버 선택`} className={`hidden sm:inline-flex ${triggerClass(desktopOpen)}`}>{triggerContent(desktopOpen)}</Button>} />
         <Popover.Portal>
