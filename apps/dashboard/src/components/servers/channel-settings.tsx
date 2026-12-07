@@ -158,7 +158,7 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
 
             <SettingsToggleRow
               title="채팅 입력 재생"
-              description="기본 텍스트 채널에 입력한 곡 제목·링크를 검색어로 재생해요. 기본 텍스트 채널을 지정하면 쓸 수 있어요."
+              description="기본 텍스트 채널에 입력한 곡 제목이나 링크를 검색어로 재생해요. 기본 텍스트 채널을 지정하면 쓸 수 있어요."
               control={<InstantSwitch binding={inputPlayBinding} aria-label="채팅 입력으로 재생" />}
             />
 

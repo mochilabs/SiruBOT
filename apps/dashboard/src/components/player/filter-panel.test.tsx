@@ -334,7 +334,7 @@ describe("FilterPanel", () => {
     });
 
     const trigger = host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
-    expect(trigger.textContent).toContain("나이트코어 · EQ 베이스");
+    expect(trigger.textContent).toContain("나이트코어, EQ 베이스");
     expect(document.querySelector('[role="dialog"]')).toBeNull();
 
     await act(async () => {

@@ -141,7 +141,7 @@ export default async function ContributorsPage() {
           description="첫 기여가 기록되면 여기에 소개돼요."
         />
       ) : (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6 sm:gap-8">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               {current && (

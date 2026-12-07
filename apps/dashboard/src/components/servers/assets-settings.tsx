@@ -141,8 +141,8 @@ function AssetsPanel({ guildId }: { guildId: string }) {
         title="이미지 에셋"
         description={
           assets.length > 0
-            ? `커스텀 명령어의 썸네일·갤러리에 쓰는 이미지 ${assets.length}개를 관리해요.`
-            : "커스텀 명령어의 썸네일·갤러리에 쓰는 이미지를 한곳에서 관리해요."
+            ? `커스텀 명령어의 썸네일과 갤러리에 쓰는 이미지 ${assets.length}개를 관리해요.`
+            : "커스텀 명령어의 썸네일과 갤러리에 쓰는 이미지를 한곳에서 관리해요."
         }
         action={
           <>
@@ -171,7 +171,7 @@ function AssetsPanel({ guildId }: { guildId: string }) {
         <EmptyState
           icon={Images}
           title="등록된 이미지가 없어요"
-          description="이미지를 올리면 커스텀 명령어의 썸네일·갤러리에서 바로 쓸 수 있어요."
+          description="이미지를 올리면 커스텀 명령어의 썸네일과 갤러리에서 바로 쓸 수 있어요."
           action={
             <Button
               variant="primary"
@@ -251,7 +251,7 @@ function AssetsPanel({ guildId }: { guildId: string }) {
                 )}
 
                 <p className="text-xs text-muted-foreground">
-                  {formatAssetSize(asset.sizeBytes)} ·{" "}
+                  {formatAssetSize(asset.sizeBytes)},{" "}
                   {assetDateFormat.format(new Date(asset.createdAt))}
                 </p>
 
@@ -288,7 +288,7 @@ function AssetsPanel({ guildId }: { guildId: string }) {
           있어요.
         </p>
         <p>
-          올린 이미지의 주소는 커스텀 명령어의 썸네일·미디어 갤러리에 붙여 넣어
+          올린 이미지의 주소는 커스텀 명령어의 썸네일과 미디어 갤러리에 붙여 넣어
           쓸 수 있고, 삭제하면 그 주소를 쓰는 명령어 이름을 알려드려요.
         </p>
       </InfoBox>

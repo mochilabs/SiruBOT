@@ -253,9 +253,6 @@ export function NowPlaying({
                     <span className="truncate">{botChannelName}</span>
                   </span>
                 )}
-                {botChannelName && state.requesterName && (
-                  <span aria-hidden className="shrink-0 text-muted-foreground/50">·</span>
-                )}
                 {state.requesterName && (
                   <span className="flex min-w-0 shrink-0 items-center gap-1.5 max-w-[60%]" title={`${state.requesterName} 님이 신청했어요`}>
                     {state.requesterAvatarUrl ? (

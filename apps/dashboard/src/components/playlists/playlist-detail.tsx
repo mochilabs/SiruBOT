@@ -360,11 +360,11 @@ export function PlaylistDetail({
 							</div>
 						)}
 						<div ref={headerRef} className={`${selecting ? "hidden" : "hidden md:flex"} items-center px-4 py-3 border-b border-border-subtle bg-card text-xs font-bold text-muted-foreground sticky top-0 z-10`}>
-							<div className="w-12 text-center shrink-0">#</div>
-							<div className="flex-1 min-w-[240px]">곡 정보</div>
+							<div className="w-10 text-center shrink-0">#</div>
+							<div className="flex-1 min-w-0">곡 정보</div>
 							<div className="w-32 shrink-0 px-2">아티스트</div>
 							<div className="w-24 text-right shrink-0">시간</div>
-							<div className="w-14 text-center shrink-0 ml-4">동작</div>
+							<div className="w-12 text-center shrink-0 ml-4">동작</div>
 						</div>
 
 						<div
@@ -480,7 +480,7 @@ export function PlaylistDetail({
 											{formatDuration(track.duration)}
 										</div>
 
-										<div className="shrink-0 ml-1 md:ml-4 flex items-center justify-center">
+										<div className="shrink-0 ml-1 md:ml-4 md:w-12 flex items-center justify-center">
 											<DropdownMenu>
 												<DropdownMenuTrigger
 													render={

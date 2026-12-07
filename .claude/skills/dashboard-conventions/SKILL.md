@@ -16,6 +16,9 @@ description: apps/dashboard (Next.js 16 App Router) conventions — SWR/fetcher,
   - `createApiFetcher<T>(fallbackMessage, { sessionRetry? })` — JSON GET fetcher throwing `ApiError` (`@/lib/api-error`) with the server `{ error }`; `sessionRetry` = one session-cookie refresh on 401.
 - SWRConfig (`src/components/Providers.tsx`): `revalidateOnFocus: false, dedupingInterval: 5000, errorRetryCount: 3`. Single `<Toaster />` there — no per-page toasters. Feedback: `toast.success/error/info/warning` (`@/components/ui/toast`).
 - Mutations: `fetch` + `res.ok` + toast. Optimistic: `mutate(newData, { revalidate: false })` → server call → `await mutate()` (`src/hooks/use-playlists.ts`).
+- Settings forms & instant switches:
+  - Instant switches: `useInstantToggle` + `InstantSwitch` (`src/components/servers/instant-switch.tsx`) with `notifyUndoable` (`src/lib/notify.ts`), updating baseline + draft via `commitExternal` so unrelated draft fields stay intact.
+  - Draft forms: `useResourceForm<T, S>` (`src/hooks/use-resource-form.ts`; `useSettingsForm` wraps it) paired with `SaveBar` (`src/components/servers/settings-shared.tsx`), supporting `reset()` and `blockedReason`.
 - Server Components needing data: `await fetch(..., { cache: "no-store" })`.
 
 ## Client state — zustand (src/store/)

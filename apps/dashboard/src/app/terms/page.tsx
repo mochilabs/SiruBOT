@@ -29,7 +29,7 @@ const sections = [
   {
     title: "책임의 한계",
     description:
-      "시루봇은 무료로 제공되는 커뮤니티 프로젝트로, 서비스가 항상 무중단이나 오류 없이 동작함을 보장하지 않아요. 시루봇 이용으로 발생한 직·간접적 손해에 대해서는 책임을 지지 않아요. 음악 재생 기능은 외부 공급자 API에 의존하며, 외부 사정으로 서비스가 제한될 수 있어요.",
+      "시루봇은 무료로 제공되는 커뮤니티 프로젝트로, 서비스가 항상 무중단이나 오류 없이 동작함을 보장하지 않아요. 시루봇 이용으로 발생한 직간접적 손해에 대해서는 책임을 지지 않아요. 음악 재생 기능은 외부 공급자 API에 의존하며, 외부 사정으로 서비스가 제한될 수 있어요.",
   },
   {
     title: "개인정보",
@@ -48,7 +48,7 @@ export default function TermsPage() {
   return (
     <Container>
       <PageHeader title="이용약관" description="시루봇 서비스 이용약관이에요. 아래 내용을 확인해 주세요." />
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6 sm:gap-8">
         <Card padding="none" className="gap-0 divide-y divide-border-subtle max-sm:bg-transparent max-sm:shadow-none">
         {sections.map((section) => (
           <section key={section.title} className="grid gap-2 px-6 py-6 max-sm:px-0 lg:grid-cols-12 lg:gap-8">

@@ -248,7 +248,7 @@ export function AvatarCropModal({ source, shape, onClose, onApply }: AvatarCropM
 				<DialogHeader>
 					<DialogTitle>{spec.title}</DialogTitle>
 					<DialogDescription>
-						드래그로 위치를 옮기고, 휠·슬라이더로 크기를 조절해요. GIF는 자르지 않고 그대로 저장돼요.
+						드래그로 위치를 옮기고, 휠이나 슬라이더로 크기를 조절해요. GIF는 자르지 않고 그대로 저장돼요.
 					</DialogDescription>
 				</DialogHeader>
 				<div className="space-y-4">

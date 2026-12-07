@@ -14,7 +14,7 @@ export default function CustomCommandPreviewPage() {
 		<Container>
 			<PageHeader
 				title="커스텀 명령어 에디터"
-				description="현재 커스텀 명령어 생성·수정 에디터 컴포넌트를 목업 데이터로 확인해요."
+				description="현재 커스텀 명령어 생성과 수정 에디터 컴포넌트를 목업 데이터로 확인해요."
 			/>
 			<StubGate>
 				<CustomCommandPreview />

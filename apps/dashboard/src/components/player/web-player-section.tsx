@@ -306,7 +306,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 				<InputGroupInput
 					value={query}
 					onChange={(event) => setQuery(event.target.value)}
-					placeholder="곡 제목·아티스트 또는 링크"
+					placeholder="곡 제목, 아티스트 또는 링크"
 					aria-label="재생할 곡 검색어"
 					maxLength={200}
 				/>

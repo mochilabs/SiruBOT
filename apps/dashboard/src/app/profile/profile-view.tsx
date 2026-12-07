@@ -60,7 +60,7 @@ export function ProfileView({ user, birthday, fortune, music, games, attendance 
         </RevealGroup>
 
         <PageSection title="음악 통계">
-          <RevealGroup className="grid gap-4 sm:grid-cols-3">
+          <RevealGroup className="grid gap-6 sm:grid-cols-3">
             <RevealItem>
               <StatCard label="플레이리스트 수" value={music.playlistCount} />
             </RevealItem>

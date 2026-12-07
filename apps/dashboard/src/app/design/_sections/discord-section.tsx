@@ -112,7 +112,7 @@ export function DiscordSection() {
 							]}
 							value={selectedChannels}
 							onChange={setSelectedChannels}
-							placeholder="채널 선택 (다중 · 태그가 트리거 안쪽에 들어가요)"
+							placeholder="채널 선택 (다중, 태그가 트리거 안쪽에 들어가요)"
 						/>
 					</div>
 				</ShowcaseRow>

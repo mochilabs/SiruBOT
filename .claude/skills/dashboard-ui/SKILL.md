@@ -23,7 +23,7 @@ Single source: `apps/dashboard/src/app/globals.css` (Tailwind v4, `@theme inline
 
 ## Primitives / overlays / layout
 
-`apps/dashboard/src/components/`: `ui/` — shadcn base-nova on **`@base-ui/react`** + `cva` (button, card, input, input-group, textarea, label, badge, tabs, avatar, skeleton, slider, switch, select, dialog, sheet, dropdown-menu, command, table, toast); `primitives/` — only empty-state, field, section-label, status-dot; `overlay/` — `Portal` + `usePopoverCoords` (`overlay/portal`), global-command-palette (⌘K, in `app/layout.tsx`); `discord/` — embed-preview, channel-message, permission-list, role-select; `layout`/`data`/`feedback/` — page-header, data-table, stat-card, tag-input, notification; root — container, navbar, footer, error-panel (page chrome). Showcase: `src/app/design/page.tsx` (`/design`).
+`apps/dashboard/src/components/`: `ui/` — shadcn base-nova on **`@base-ui/react`** + `cva` (button, card, input, input-group, textarea, label, badge, tabs, avatar, skeleton, slider, switch, select, dialog, sheet, dropdown-menu, command, table, toast); `primitives/` — only empty-state, field, section-label, segmented-control, status-dot; `overlay/` — `Portal` + `usePopoverCoords` (`overlay/portal`), global-command-palette (⌘K, in `app/layout.tsx`); `discord/` — embed-preview, channel-message, permission-list, role-select; `layout`/`data`/`feedback/` — page-header, data-table, stat-card, tag-input, notification; root — container, navbar, footer, error-panel (page chrome). Showcase: `src/app/design/page.tsx` (`/design`).
 
 Compose these; never reinvent same-role components, never write one-off style strings (add variants instead), never overwrite `ui/*` classNames (kills cva) or replace whole shadcn files. Most are `"use client"` + `lucide-react` + framer-motion `m`/`AnimatePresence` (**`m` only, never `motion`**).
 
@@ -35,6 +35,7 @@ Compose these; never reinvent same-role components, never write one-off style st
 - `Badge` (`ui/badge`): variants `default|primary|secondary|success|warning|danger|destructive|info|discord|outline|ghost|link`; sizes `sm|md`; `dot`. Colors `text-*` on `bg-*/10`. No StatusBadge — use `StatusDot`.
 - `StatusDot` (`primitives/status-dot`): `status ready|idle|connecting|disconnected|errored`, `size sm|md|lg`, `pulse` (default only connecting/errored), `label`. Owns `toneStyles` map (`neutral|primary|success|warning|destructive|info|discord` → `{badge,dot,text}`) — don't define these colors elsewhere.
 - `EmptyState` (`primitives/empty-state`): `icon`, `title`, `description`, `action`, `secondaryAction`, `size sm|md`.
+- `SegmentedControl<T>` (`primitives/segmented-control`): form value switcher (`role="radiogroup"`, roving tabindex, `rounded-control bg-surface-2 p-0.5`, active `bg-surface-3 font-semibold text-foreground`, `pointer-coarse:min-h-11`); put selected-value description in `Field.description`.
 - `Tabs` (`ui/tabs`): `Tabs > TabsList(variant "line"|default) > TabsTrigger` + `TabsContent`; `value`/`onValueChange`. In-page panels only — not routes/filters/radios.
 - `Avatar` (`ui/avatar`): `src`, `alt`, `fallback`, `size xs|sm|md|lg` (32/40/56/80px), `ring`, `status online|idle|dnd|offline`. CDN: `discordGuildIconUrl` in `@/lib/discord-cdn` (server-safe).
 - `Skeleton` (`ui/skeleton`): `Skeleton`/`SkeletonLine`/`SkeletonCircle`/`SkeletonCard`; `bg-muted animate-pulse`.
@@ -45,7 +46,7 @@ Compose these; never reinvent same-role components, never write one-off style st
 - `Toast` (`ui/toast`): `toast.success/error/warning/info(message, description?)`; `<Toaster/>` mounted once in `Providers.tsx`.
 - `SearchableSelect` (`components/servers/searchable-select`): `SearchableOption { value, label, icon?, group?, disabled? }`; `options, value, onChange, multiple?, searchable?, placeholder, searchPlaceholder, disabled`.
 - `Container` (default export, `@/components/container`, max-w-7xl) + `PageHeader` (`title`, `description`, children action slot, borderless).
-- `StatCard` (`data/stat-card.tsx`): `icon?, label, value, sub?, trend? up|down|neutral, trendValue?`.
+- `StatCard` (`data/stat-card.tsx`): `icon?, label, value, sub?, trend? up|down|neutral, trendValue?, countUp?` (`countUp` defaults `false`; opt-in only for profile attendance).
 - No shared Sidebar — build per-domain (`playlists/playlist-sidebar.tsx`, `servers/server-feature-sidebar.tsx`). Removed: `overlay/modal·drawer·dropdown·select·command-palette·date-picker`, `feedback/toast`, `SelectOption`. `rounded-full` only for badges/chips/status dots/pills. Icon buttons need aria-label; toggles need labels.
 
 ## Discord-style UI (`src/components/discord/`)
@@ -72,6 +73,7 @@ Mobile flows
 - While loading, show a `Skeleton` of the final shape and keep the sheet height stable; never unmount results so focus or scroll jumps down.
 - Conditional status or error notices go above the control they affect, rendered only when present. Reorder across breakpoints with `order-*` and `max-lg:contents`, not duplicated markup.
 - Settings screens never collapse sections, on any breakpoint: flat `FeatureSection`s (`components/servers/feature-layout.tsx`) plus at most one `FeatureAdvanced` ("고급", closed by default, no stored state) at the bottom. A switched-off feature keeps its settings visible and editable under an off notice. Item editors and dialogs may keep their own expanders. Other long panels (filters, player side panels) may start collapsed on mobile only if the collapsed header shows the current state (active filters as `rounded-full bg-surface-3 text-primary-text` chips, or "꺼짐").
+- Save rules: settings `Switch`es save immediately (`InstantSwitch` + `useInstantToggle` + `notifyUndoable` undo toast); value inputs save through `SaveBar` (`blockedReason` locks save when a required field is missing during pending enable, and in-flight instant saves lock submit); multi-value on/off sets use `Button variant="state-toggle"` chips instead of `Switch`.
 - Keep page descriptions to one short sentence.
 
 Touch and hierarchy
@@ -81,7 +83,7 @@ Touch and hierarchy
 
 Fixed and sticky UI
 - Floating UI renders through `Portal` (a transformed ancestor breaks `fixed`). Above the tab bar: `bottom-[calc(var(--tabbar-h)+0.75rem+env(safe-area-inset-bottom))] z-(--z-float)`.
-- Do not make a tall multi-section card `sticky` (flex children shrink and squash; row height equals card height). When a key card scrolls away, show a compact bar instead: `IntersectionObserver` with `rootMargin: -<navbar px> 0 0 0`, shown when `!isIntersecting && boundingClientRect.top < <navbar px>` (navbar is h-16, so 64). See `now-playing-card.tsx`.
+- Do not make a tall multi-section card `sticky` (flex children shrink and squash; row height equals card height). When a key card or `PanelHeader` scrolls away, show a compact bar instead: `IntersectionObserver` with `rootMargin: -<navbar px> 0 0 0`, shown when `!isIntersecting && boundingClientRect.top < <navbar px>` (navbar is h-16, so 64), rendered through `Portal`. See `now-playing-card.tsx` and `PanelHeader`'s sticky mobile title bar (`settings-shared.tsx`, below `lg`, feature screens only, `top-(--navbar-h) z-(--z-float)`, opaque `bg-background border-b border-border-subtle`, back + icon + title + `ChevronsUpDown`, no server name).
 
 ## Scroll & motion effects
 

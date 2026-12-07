@@ -2,7 +2,6 @@
 
 import React, { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import type { Track as TrackType } from "@sirubot/prisma";
 import { formatTimeToKorean } from "@sirubot/utils/time";
 import useSWR from "swr";
 
@@ -231,7 +230,7 @@ export const TrackItem = memo(function TrackItem({
 					{entry.artist}
 				</p>
 				<p className="truncate text-xs text-muted-foreground/70 tabular-nums sm:hidden">
-					{duration && `${duration} · `}
+					{duration && `${duration}, `}
 					{entry.plays.toLocaleString()}회
 				</p>
 			</div>
@@ -247,48 +246,3 @@ export const TrackItem = memo(function TrackItem({
 		</div>
 	);
 });
-
-export function Track({ track }: { track: TrackType }) {
-	const [imgError, setImgError] = useState(false);
-
-	return (
-		<div className="bg-surface-1 rounded-card flex items-center gap-3 p-3 transition-colors duration-fast">
-			<div className="relative h-14 w-14 overflow-hidden rounded-card">
-				{track.thumbnail && !imgError ? (
-					<Image
-						src={track.thumbnail}
-						alt=""
-						aria-hidden
-						fill
-						sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-						unoptimized
-						className="object-cover"
-						onError={() => setImgError(true)}
-					/>
-				) : (
-					<MockThumbnail className="h-full w-full" />
-				)}
-			</div>
-			<div className="min-w-0 flex-1">
-				<h3 className="truncate text-base font-semibold text-foreground" title={track.title}>
-					{/^https?:\/\//i.test(track.url ?? "") ? (
-						<a
-							href={track.url!}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
-						>
-							{track.title}
-						</a>
-					) : (
-						track.title
-					)}
-				</h3>
-				<p className="truncate text-sm font-normal text-muted-foreground" title={track.artist}>
-					{track.artist}
-				</p>
-				<p className="text-sm font-medium text-primary-text">{track.totalPlays.toLocaleString()}회 재생</p>
-			</div>
-		</div>
-	);
-}

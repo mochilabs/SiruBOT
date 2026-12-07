@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
-import useSWR from "swr";
 
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { Field } from "@/components/primitives/field";
@@ -14,7 +13,7 @@ import { SkeletonCard } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { notifyApiError, notifySaved } from "@/lib/notify";
-import { createApiFetcher } from "@/lib/swr";
+import { useAuthedSWR } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
 interface AdminUserDetail {
@@ -35,8 +34,6 @@ interface AdminUserDetail {
 	updatedAt: string | null;
 }
 
-const userDetailFetcher = createApiFetcher<{ user: AdminUserDetail }>("유저 상세 정보를 불러오지 못했어요.");
-
 export function UserEditDialog({
 	userId,
 	open,
@@ -48,9 +45,9 @@ export function UserEditDialog({
 	onOpenChange: (open: boolean) => void;
 	onSaved: () => void;
 }) {
-	const { data, error, isLoading, mutate } = useSWR<{ user: AdminUserDetail }>(
+	const { data, error, isLoading, mutate } = useAuthedSWR<{ user: AdminUserDetail }>(
 		open ? `/api/admin/users/${userId}` : null,
-		userDetailFetcher,
+		"/admin",
 	);
 
 	const user = data?.user;

@@ -193,8 +193,8 @@ Tailwind 기본 스케일보다 한 단계씩 키워서 한글 가독성을 맞�
 - **Navbar**: `--navbar-h` 4rem, `data-site-chrome="top"`. 스크롤하면 `bg-background/95 backdrop-blur-sm`과 `border-border-subtle`이 붙어요. 활성 링크는 스프링으로 따라다니는 `bg-primary-control/10 rounded-menu` 표시기와 `text-primary-text`.
 - **Mobile Tab Bar**: `< md`에서 화면 아래에 붙은 전폭 바(`MobileTabBar`: `rounded-t-card border-t border-border-subtle bg-surface-1`, 5칸 균등, `--tabbar-h` 4rem + safe-area). 현재 탭은 아이콘 뒤 알약(`bg-primary-control/15`, `layoutId` 이동)과 `text-primary-text`. 서버 설정(`/servers/[id]`)에서는 숨기며 `<html data-tabbar-off>`로 `--tabbar-h`를 0으로 내려요.
 - **Sidebar & Scroll**: 서버 설정 사이드바(`ServerFeatureSidebar`)는 `lg:sticky lg:top-20`과 `max-h-[calc(100svh-7rem)] overflow-y-auto`. `html`에는 `scroll-padding-block-start: var(--navbar-h)`와 하단 탭바만큼의 `scroll-padding-block-end`가 있어요.
-- **SaveBar Island**: 변경 사항이 생기면 화면 하단에 떠오르는 `SaveBar`(`bg-surface-3 rounded-card shadow-2xl`, `z-(--z-savebar)`)는 포털로 마운트되며, 실측 높이만큼 폼 하단 여백을 확보합니다.
-- **Z-index 스케일**: `--z-content` 10 < `--z-savebar` 30 < `--z-float` 40 (탭바, 미니 플레이어) < `--z-overlay` 50 (네비바, 다이얼로그, 시트) < `--z-popover-high` 60 < `--toast-z` 100. 숫자를 직접 쓰지 말고 `z-(--z-*)`.
+- **SaveBar Island**: 변경 사항이 생기면 화면 하단에 떠오르는 `SaveBar`(`bg-surface-3 rounded-card shadow-lg`, `z-(--z-savebar)`)는 포털로 마운트돼요. 즉시 스위치 쓰기가 진행 중이면 저장 버튼이 잠기며, 필수 값이 비어 있으면 `blockedReason`으로 사유를 안내하고 저장을 막아요.
+- **Z-index 스케일**: `--z-content` 10 < `--z-savebar` 30 < `--z-float` 40 (탭바, 미니 플레이어, 모바일 고정 제목 바) < `--z-overlay` 50 (네비바, 다이얼로그, 시트) < `--z-popover-high` 60 < `--toast-z` 100. 숫자를 직접 쓰지 말고 `z-(--z-*)`.
 - **Page Skeleton**: `PageHeader`(제목·설명·액션 슬롯)와 `PageSection`(제목, 개수, 액션)이 화면의 기본 뼈대예요.
 
 ---
@@ -264,12 +264,14 @@ Tailwind 기본 스케일보다 한 단계씩 키워서 한글 가독성을 맞�
 - **Base**: `rounded-card bg-card shadow-sm flex flex-col gap-4 overflow-hidden`.
 - **Variants**: `muted`(`bg-muted`), `raised`(`shadow-md`), `interactive`(`hover:bg-muted active:scale-[0.99]`, 클릭 가능한 카드).
 - **Padding**: `sm` p-4 · `md` p-6 · `lg` p-5 sm:p-7.
-- **StatCard**: `Card` + 라벨(`text-xs`) · 값(`text-2xl font-bold tabular-nums`, 숫자는 카운트업) · 증감(`text-success`/`text-destructive`). 카드 안에 인셋으로 둘 때는 `bg-surface-2 shadow-none`.
+- **StatCard**: `Card` + 라벨(`text-xs`) · 값(`text-2xl font-bold tabular-nums`, 카운트업은 기본 꺼짐이며 `countUp`으로 프로필 출석에만 켬) · 증감(`text-success`/`text-destructive`). 카드 안에 인셋으로 둘 때는 `bg-surface-2 shadow-none`.
+- **설정 섹션 접힘 규칙**: 서버 설정 화면은 섹션을 접지 않고 평탄한 `FeatureSection` 구분선 묶음으로 펼쳐요. 드물거나 파괴적인 옵션만 화면 맨 아래 단 하나의 `FeatureAdvanced`("고급", 기본 닫힘, 상태 비저장)에 넣어요.
 
 ### Dialog, Sheet, Toast
 - **Dialog**: 오버레이 `bg-black/60 backdrop-blur-sm`, 콘텐츠 `rounded-dialog bg-popover p-6 shadow-2xl`, 푸터 `bg-muted/50 rounded-b-dialog`.
 - **ConfirmDialog**: `danger`(기본)/`primary`/`default` 확인 버튼. 로딩 중에는 닫히지 않아요.
 - **Toast**: `rounded-card bg-popover shadow-lg`, 아이콘 칩은 상태색 `/10`, 하단 진행 바(`animate-toast-progress`).
+- **즉시 스위치 + 되돌리기 토스트**: 설정의 `Switch`(`InstantSwitch` + `useInstantToggle`)는 저장 바를 거치지 않고 즉시 저장하며 `notifyUndoable`(5초, "되돌리기" 액션)을 띄워요. 같은 기능 키로 다시 바꾸면 이전 토스트를 닫아 낡은 되돌리기를 막아요.
 
 ### Badges & Status
 - **Badge**: `rounded-full px-2.5 py-1 text-xs font-semibold`. 톤은 `default`(`bg-surface-2`), `primary`/`success`/`info`(`/10` 틴트), `warning`/`danger`(**꽉 찬 채움** + `-foreground` 글자), `discord`, `outline`.
@@ -283,7 +285,8 @@ Tailwind 기본 스케일보다 한 단계씩 키워서 한글 가독성을 맞�
 ### Navigation pieces
 - **SectionLabel**: 메뉴·사이드바 그룹 제목 `px-3 py-1.5 text-xs font-medium text-muted-foreground`.
 - **Pagination**: 이전/다음 `ghost` 링크 + `페이지 x / y`.
-- **Floating SaveBar**: 포털 기반 화면 하단 중앙 `bg-surface-3 rounded-card shadow-2xl px-5 py-3`.
+- **Floating SaveBar**: 포털 기반 화면 하단 중앙 `bg-surface-3 rounded-card shadow-lg py-2 pl-4 pr-2`. 값 입력 초안만 저장하며, 즉시 스위치는 `commitExternal`로 기준선과 초안의 해당 필드만 갱신해 다른 초안을 건드리지 않아요. 즉시 쓰기 진행 중이거나 `blockedReason`이 있으면 저장 버튼을 잠가요.
+- **Sticky Mobile Title Bar**: `lg` 미만 기능 화면(기능 목록 `home` 제외)에서 `PanelHeader`가 뷰포트 위로 벗어나면(`IntersectionObserver`) 포털로 네비바 바로 아래(`top-(--navbar-h)`, `z-(--z-float)`)에 불투명 `bg-background border-b border-border-subtle` 컴팩트 바를 띄워요. `‹` 뒤로가기(`backToList`) + 기능 아이콘 + 제목 + `ChevronsUpDown`(제목 탭 시 기능 시트 열기, 서버 이름 미표시), 터치 대상 `pointer-coarse:min-h-11`, `motionFast`·`EASE_OUT_EXPO`(reduced motion 존중).
 
 ### Repeated recipes
 - **List row**: `rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2` (터치는 `pointer-coarse:active:bg-surface-2`). 활성 내비 행만 `hover:bg-accent`.
@@ -318,8 +321,5 @@ Tailwind 기본 스케일보다 한 단계씩 키워서 한글 가독성을 맞�
 
 ### 알려진 드리프트 (고칠 후보)
 - `home/hero-stage-dashboard.tsx`, `error-room.tsx`, `not-found-game.tsx`의 인라인 hex.
-- `servers/role-panels/role-panel-meta.ts`의 `#5865F2`는 `--discord-primary`로.
-- `servers/ticket-manage-panel.tsx`의 `rounded-md`, `member-greeting/greeting-template-section.tsx`의 `rounded-sm`+`animate-pulse`, `discord/message-builder.tsx`의 `rounded-[3px]`.
+- `discord/message-builder.tsx`의 `rounded-[3px]`.
 - 랜딩 `font-title` 제목의 leading(1.12~1.2)과 `text-foreground` 누락(`faq-section`, `dev-activity-section`, `invite-ticket-section`).
-- 일부 행·버튼이 `hover:bg-surface-2` 대신 `hover:bg-muted`(`player/mini-player.tsx`).
-- 팝업 경계는 `border-border-subtle`인데 `ohaasa/rank-history-chart.tsx`는 `border-border`.

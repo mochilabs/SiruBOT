@@ -98,7 +98,7 @@ function ShadowEditor({
       <Field label={`${label} 흐림`}>
         <Slider hideLabel value={shadow.blur} min={0} max={40} step={1} label={`${label} 흐림`} showValue formatValue={(value) => `${value}px`} disabled={saving} onChange={(blur) => onChange({ ...shadow, blur })} onCommit={onCommit} />
       </Field>
-      <Field label={`${label} 위치`} description="오른쪽·아래쪽이 +예요.">
+      <Field label={`${label} 위치`} description="오른쪽, 아래쪽이 +예요.">
         <div className="space-y-2">
           <Slider value={shadow.offsetX} min={-40} max={40} step={1} label={`${label} 가로 위치`} showValue formatValue={(value) => `가로 ${value}px`} disabled={saving} onChange={(offsetX) => onChange({ ...shadow, offsetX })} onCommit={onCommit} />
           <Slider value={shadow.offsetY} min={-40} max={40} step={1} label={`${label} 세로 위치`} showValue formatValue={(value) => `세로 ${value}px`} disabled={saving} onChange={(offsetY) => onChange({ ...shadow, offsetY })} onCommit={onCommit} />

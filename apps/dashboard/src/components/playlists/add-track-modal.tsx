@@ -79,7 +79,7 @@ export function AddTrackModal({
 							</InputGroupAddon>
 							<InputGroupInput
 								type="text"
-								placeholder="유튜브 링크 또는 곡 제목·아티스트 검색..."
+								placeholder="유튜브 링크 또는 곡 제목, 아티스트 검색..."
 								aria-label="곡 검색 또는 유튜브 링크"
 								value={trackInput}
 								onChange={(e: React.ChangeEvent<HTMLInputElement>) => onTrackInputChange(e.target.value)}
