@@ -8,6 +8,7 @@ import { ApiError, toApiError, toError } from "@/lib/api-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 import type { GreetingPair, GreetingTestResult, GreetingTestStatus } from "@/types/member-greeting";
+
 type TestTicket = { kind: GreetingKind; requestId: string; at: number };
 
 const TEST_TIMEOUT_MS = 20_000;
@@ -32,109 +33,25 @@ export function toggleChanges(base: GreetingConfig, defaults: GreetingConfig, fi
 const greetingFetcher = createApiFetcher<GreetingPair>("인사 설정을 불러오지 못했어요.");
 const statusFetcher = createApiFetcher<GreetingTestStatus>("테스트 전송 결과를 불러오지 못했어요.");
 
-export function useMemberGreeting(guildId: string) {
-	const { data: pair, error, isLoading, mutate, guildUrl, redirectToLogin } = useGuildResource<GreetingPair>(guildId, "/greeting", {
-		fetcher: greetingFetcher,
+async function patchGreeting(
+	url: string,
+	body: Partial<Record<GreetingKind, GreetingConfig>>,
+	onUnauthorized: () => void,
+): Promise<GreetingPair> {
+	const res = await fetch(url, {
+		method: "PATCH",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(body),
 	});
+	if (!res.ok) {
+		const apiError = await toApiError(res, "인사 설정을 저장하지 못했어요.");
+		if (apiError.status === 401) onUnauthorized();
+		throw apiError;
+	}
+	return (await res.json()) as GreetingPair;
+}
 
-	const [drafts, setDrafts] = useState<Record<GreetingKind, GreetingConfig | null>>({ welcome: null, goodbye: null });
-	const draftsRef = useRef<Record<GreetingKind, GreetingConfig | null>>({ welcome: null, goodbye: null });
-	const touchedRef = useRef({ welcome: false, goodbye: false });
-
-	useEffect(() => {
-		if (!pair) return;
-		const prev = draftsRef.current;
-		const next = {
-			welcome: touchedRef.current.welcome ? prev.welcome : (pair.welcome ?? DEFAULT_GREETINGS.welcome),
-			goodbye: touchedRef.current.goodbye ? prev.goodbye : (pair.goodbye ?? DEFAULT_GREETINGS.goodbye),
-		};
-		draftsRef.current = next;
-		setDrafts(next);
-	}, [pair]);
-
-	const patchKind = (kind: GreetingKind, next: GreetingConfig) => {
-		touchedRef.current[kind] = true;
-		const updated = { ...draftsRef.current, [kind]: next };
-		draftsRef.current = updated;
-		setDrafts(updated);
-	};
-
-	const latestPairRef = useRef<GreetingPair | null>(null);
-	useEffect(() => {
-		latestPairRef.current = pair ?? null;
-	}, [pair]);
-
-	const previewField = (kind: GreetingKind, fields: Partial<GreetingConfig>) => {
-		const prev = draftsRef.current;
-		if (!prev[kind]) return;
-		const updated = { ...prev, [kind]: { ...prev[kind], ...fields } };
-		draftsRef.current = updated;
-		setDrafts(updated);
-	};
-
-	const writeToggle = async (kind: GreetingKind, field: GreetingToggleField, value: boolean): Promise<GreetingPair> => {
-		const base = latestPairRef.current?.[kind] ?? DEFAULT_GREETINGS[kind];
-		const changes = toggleChanges(base, DEFAULT_GREETINGS[kind], field, value);
-		const res = await fetch(guildUrl, {
-			method: "PATCH",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ [kind]: { ...base, ...changes } }),
-		});
-		if (!res.ok) {
-			const apiError = await toApiError(res, "인사 설정을 저장하지 못했어요.");
-			if (apiError.status === 401) redirectToLogin();
-			throw apiError;
-		}
-		const saved = (await res.json()) as GreetingPair;
-		latestPairRef.current = saved;
-		await mutate(saved, { revalidate: false });
-		const prev = draftsRef.current;
-		const draft = prev[kind];
-		if (draft) {
-			const fields = field === "useImage" ? { useImage: value, image: draft.image ?? changes.image ?? null } : { [field]: value };
-			const updated = { ...prev, [kind]: { ...draft, ...fields } };
-			draftsRef.current = updated;
-			setDrafts(updated);
-		}
-		return saved;
-	};
-
-	const toggleTailRef = useRef<Promise<unknown>>(Promise.resolve());
-	const enqueue = <T,>(run: () => Promise<T>): Promise<T> => {
-		const request = toggleTailRef.current.then(run, run);
-		toggleTailRef.current = request.catch(() => undefined);
-		return request;
-	};
-
-	const commitEnabled = (kind: GreetingKind, field: GreetingToggleField, value: boolean): Promise<GreetingPair> =>
-		enqueue(() => writeToggle(kind, field, value));
-
-	const [saving, setSaving] = useState(false);
-	const save = (): Promise<GreetingPair | null> => {
-		if (!draftsRef.current.welcome || !draftsRef.current.goodbye) return Promise.resolve(null);
-		return withPending(setSaving, () =>
-			enqueue(async () => {
-				const current = draftsRef.current;
-				if (!current.welcome || !current.goodbye) return null;
-				const res = await fetch(guildUrl, {
-					method: "PATCH",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ welcome: current.welcome, goodbye: current.goodbye }),
-				});
-				if (!res.ok) {
-					const apiError = await toApiError(res, "인사 설정을 저장하지 못했어요.");
-					if (apiError.status === 401) redirectToLogin();
-					throw apiError;
-				}
-				const saved = (await res.json()) as GreetingPair;
-				latestPairRef.current = saved;
-				await mutate(saved, { revalidate: false });
-				touchedRef.current = { welcome: false, goodbye: false };
-				return saved;
-			}),
-		);
-	};
-
+function useGreetingTest(guildUrl: string, redirectToLogin: () => void) {
 	const [tickets, setTickets] = useState<TestTicket[]>([]);
 	const [testResults, setTestResults] = useState<Record<GreetingKind, GreetingTestResult | null>>({
 		welcome: null,
@@ -199,7 +116,213 @@ export function useMemberGreeting(guildId: string) {
 	};
 
 	return {
-		pair: pair,
+		testPending: (kind: GreetingKind) => tickets.some((ticket) => ticket.kind === kind),
+		testResults,
+		startTest,
+	};
+}
+
+export function useGreetingKind(guildId: string, kind: GreetingKind) {
+	const { data: pair, error, isLoading, mutate, guildUrl, redirectToLogin } = useGuildResource<GreetingPair>(guildId, "/greeting", {
+		fetcher: greetingFetcher,
+	});
+
+	const [draft, setDraft] = useState<GreetingConfig | null>(null);
+	const draftRef = useRef<GreetingConfig | null>(null);
+	const touchedRef = useRef(false);
+	const prevKindRef = useRef(kind);
+	const latestPairRef = useRef<GreetingPair | null>(null);
+
+	useEffect(() => {
+		latestPairRef.current = pair ?? null;
+	}, [pair]);
+
+	useEffect(() => {
+		if (prevKindRef.current !== kind) {
+			prevKindRef.current = kind;
+			touchedRef.current = false;
+			draftRef.current = null;
+			setDraft(null);
+		}
+		if (!pair) return;
+		if (!touchedRef.current || !draftRef.current) {
+			const next = pair[kind] ?? DEFAULT_GREETINGS[kind];
+			draftRef.current = next;
+			setDraft(next);
+		}
+	}, [pair, kind]);
+
+	const patch = (next: GreetingConfig) => {
+		touchedRef.current = true;
+		draftRef.current = next;
+		setDraft(next);
+	};
+
+	const previewField = (fields: Partial<GreetingConfig>) => {
+		const prev = draftRef.current;
+		if (!prev) return;
+		const updated = { ...prev, ...fields };
+		draftRef.current = updated;
+		setDraft(updated);
+	};
+
+	const writeTailRef = useRef<Promise<unknown>>(Promise.resolve());
+	const enqueue = <T,>(run: () => Promise<T>): Promise<T> => {
+		const request = writeTailRef.current.then(run, run);
+		writeTailRef.current = request.catch(() => undefined);
+		return request;
+	};
+
+	const writeToggle = async (field: GreetingToggleField, value: boolean): Promise<GreetingPair> => {
+		const base = latestPairRef.current?.[kind] ?? DEFAULT_GREETINGS[kind];
+		const changes = toggleChanges(base, DEFAULT_GREETINGS[kind], field, value);
+		const saved = await patchGreeting(guildUrl, { [kind]: { ...base, ...changes } }, redirectToLogin);
+		latestPairRef.current = saved;
+		await mutate(saved, { revalidate: false });
+		const current = draftRef.current;
+		if (current) {
+			const fields = field === "useImage" ? { useImage: value, image: current.image ?? changes.image ?? null } : { [field]: value };
+			const updated = { ...current, ...fields };
+			draftRef.current = updated;
+			setDraft(updated);
+		}
+		return saved;
+	};
+
+	const commitEnabled = (field: GreetingToggleField, value: boolean): Promise<GreetingPair> =>
+		enqueue(() => writeToggle(field, value));
+
+	const [saving, setSaving] = useState(false);
+	const save = (): Promise<GreetingPair | null> => {
+		if (!draftRef.current) return Promise.resolve(null);
+		return withPending(setSaving, () =>
+			enqueue(async () => {
+				const current = draftRef.current;
+				if (!current) return null;
+				const saved = await patchGreeting(guildUrl, { [kind]: current }, redirectToLogin);
+				latestPairRef.current = saved;
+				const next = saved[kind] ?? DEFAULT_GREETINGS[kind];
+				touchedRef.current = false;
+				draftRef.current = next;
+				setDraft(next);
+				await mutate(saved, { revalidate: false });
+				return saved;
+			}),
+		);
+	};
+
+	const { testPending, testResults, startTest } = useGreetingTest(guildUrl, redirectToLogin);
+	const saved = pair?.[kind] ?? DEFAULT_GREETINGS[kind];
+
+	return {
+		pair,
+		saved,
+		draft,
+		dirty: draft !== null && !sameGreetingConfig(draft, saved),
+		ready: pair !== undefined && draft !== null,
+		error: error ? toError(error, "인사 설정을 불러오지 못했어요.") : null,
+		isLoading,
+		saving,
+		save,
+		patch,
+		previewField,
+		commitEnabled,
+		testPending: testPending(kind),
+		testResult: testResults[kind],
+		startTest: () => startTest(kind),
+		reload: () => {
+			void mutate();
+		},
+	};
+}
+
+export function useMemberGreeting(guildId: string) {
+	const { data: pair, error, isLoading, mutate, guildUrl, redirectToLogin } = useGuildResource<GreetingPair>(guildId, "/greeting", {
+		fetcher: greetingFetcher,
+	});
+
+	const [drafts, setDrafts] = useState<Record<GreetingKind, GreetingConfig | null>>({ welcome: null, goodbye: null });
+	const draftsRef = useRef<Record<GreetingKind, GreetingConfig | null>>({ welcome: null, goodbye: null });
+	const touchedRef = useRef({ welcome: false, goodbye: false });
+
+	useEffect(() => {
+		if (!pair) return;
+		const prev = draftsRef.current;
+		const next = {
+			welcome: touchedRef.current.welcome ? prev.welcome : (pair.welcome ?? DEFAULT_GREETINGS.welcome),
+			goodbye: touchedRef.current.goodbye ? prev.goodbye : (pair.goodbye ?? DEFAULT_GREETINGS.goodbye),
+		};
+		draftsRef.current = next;
+		setDrafts(next);
+	}, [pair]);
+
+	const patchKind = (kind: GreetingKind, next: GreetingConfig) => {
+		touchedRef.current[kind] = true;
+		const updated = { ...draftsRef.current, [kind]: next };
+		draftsRef.current = updated;
+		setDrafts(updated);
+	};
+
+	const latestPairRef = useRef<GreetingPair | null>(null);
+	useEffect(() => {
+		latestPairRef.current = pair ?? null;
+	}, [pair]);
+
+	const previewField = (kind: GreetingKind, fields: Partial<GreetingConfig>) => {
+		const prev = draftsRef.current;
+		if (!prev[kind]) return;
+		const updated = { ...prev, [kind]: { ...prev[kind], ...fields } };
+		draftsRef.current = updated;
+		setDrafts(updated);
+	};
+
+	const writeToggle = async (kind: GreetingKind, field: GreetingToggleField, value: boolean): Promise<GreetingPair> => {
+		const base = latestPairRef.current?.[kind] ?? DEFAULT_GREETINGS[kind];
+		const changes = toggleChanges(base, DEFAULT_GREETINGS[kind], field, value);
+		const saved = await patchGreeting(guildUrl, { [kind]: { ...base, ...changes } }, redirectToLogin);
+		latestPairRef.current = saved;
+		await mutate(saved, { revalidate: false });
+		const prev = draftsRef.current;
+		const draft = prev[kind];
+		if (draft) {
+			const fields = field === "useImage" ? { useImage: value, image: draft.image ?? changes.image ?? null } : { [field]: value };
+			const updated = { ...prev, [kind]: { ...draft, ...fields } };
+			draftsRef.current = updated;
+			setDrafts(updated);
+		}
+		return saved;
+	};
+
+	const toggleTailRef = useRef<Promise<unknown>>(Promise.resolve());
+	const enqueue = <T,>(run: () => Promise<T>): Promise<T> => {
+		const request = toggleTailRef.current.then(run, run);
+		toggleTailRef.current = request.catch(() => undefined);
+		return request;
+	};
+
+	const commitEnabled = (kind: GreetingKind, field: GreetingToggleField, value: boolean): Promise<GreetingPair> =>
+		enqueue(() => writeToggle(kind, field, value));
+
+	const [saving, setSaving] = useState(false);
+	const save = (): Promise<GreetingPair | null> => {
+		if (!draftsRef.current.welcome || !draftsRef.current.goodbye) return Promise.resolve(null);
+		return withPending(setSaving, () =>
+			enqueue(async () => {
+				const current = draftsRef.current;
+				if (!current.welcome || !current.goodbye) return null;
+				const saved = await patchGreeting(guildUrl, { welcome: current.welcome, goodbye: current.goodbye }, redirectToLogin);
+				latestPairRef.current = saved;
+				await mutate(saved, { revalidate: false });
+				touchedRef.current = { welcome: false, goodbye: false };
+				return saved;
+			}),
+		);
+	};
+
+	const { testPending, testResults, startTest } = useGreetingTest(guildUrl, redirectToLogin);
+
+	return {
+		pair,
 		drafts,
 		error: error ? toError(error, "인사 설정을 불러오지 못했어요.") : null,
 		isLoading,
@@ -208,7 +331,7 @@ export function useMemberGreeting(guildId: string) {
 		patchKind,
 		previewField,
 		commitEnabled,
-		testPending: (kind: GreetingKind) => tickets.some((ticket) => ticket.kind === kind),
+		testPending,
 		testResults,
 		startTest,
 		reload: () => {

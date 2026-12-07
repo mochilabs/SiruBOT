@@ -161,6 +161,15 @@ describe("forwardDataApiGet", () => {
 		fetchMock.mockRejectedValueOnce(new Error("offline"));
 		await expect(withKey.forwardDataApiGet("/v1/guilds/1/channels")).resolves.toEqual({ ok: false, status: 502, message: null });
 	});
+
+	it("timeoutMs 옵션을 AbortSignal.timeout에 전달해요", async () => {
+		const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
+		fetchMock.mockResolvedValueOnce(okJson({ subscriptions: [] }));
+		const { forwardDataApiGet } = await loadClient({ AUTH_KEY: "secret" });
+		await forwardDataApiGet("/v1/guilds/1/social/subscriptions", { timeoutMs: 3_000 });
+		expect(timeoutSpy).toHaveBeenCalledWith(3_000);
+		expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+	});
 });
 
 describe("forwardDataApiImage", () => {
