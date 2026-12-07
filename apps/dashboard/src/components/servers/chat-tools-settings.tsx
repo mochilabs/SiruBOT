@@ -429,8 +429,3 @@ export function EmbedFixSettings({ guildId, onBack }: { guildId: string; onBack?
 		</SettingsPanel>
 	);
 }
-
-// server-dashboard.tsx가 새 탭으로 연결될 때까지 유지하는 호환 export
-export function ChatToolsSettings({ guildId }: { guildId: string }) {
-	return <EmojiEnlargeSettings guildId={guildId} />;
-}

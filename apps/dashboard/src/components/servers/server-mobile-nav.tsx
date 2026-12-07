@@ -51,7 +51,7 @@ export function ServerMobileNav({
               <button
                 type="button"
                 aria-label={`기능 선택, 현재 ${current.label}`}
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-menu bg-card px-3.5 text-left text-sm font-bold text-foreground shadow-sm transition-colors duration-fast hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-menu bg-card px-3.5 text-left text-sm font-bold text-foreground shadow-sm transition-colors duration-fast hover:bg-surface-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span aria-hidden className="shrink-0 text-primary-text">
                   {current.icon}
@@ -99,12 +99,20 @@ export function ServerMobileNav({
                   {item.href ? (
                     <Link
                       href={item.href}
-                      className="flex min-h-11 w-full items-center gap-3 rounded-menu px-3.5 text-left text-sm font-medium text-foreground/80 transition-colors duration-fast hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                      className={cn(
+                        "flex min-h-11 w-full items-center gap-3 rounded-menu px-3.5 text-left text-sm font-medium text-foreground/80 transition-colors duration-fast hover:bg-surface-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                        item.dimmed && "opacity-55",
+                      )}
                     >
                       <span aria-hidden className="shrink-0">
                         {item.icon}
                       </span>
                       <span className="flex-1 truncate">{item.label}</span>
+                      {item.dimmed && (
+                        <span className="shrink-0 text-2xs font-semibold text-muted-foreground">
+                          꺼짐
+                        </span>
+                      )}
                       <ChevronRight size={14} aria-hidden className="shrink-0 text-muted-foreground" />
                     </Link>
                   ) : (
@@ -119,7 +127,7 @@ export function ServerMobileNav({
                       "flex min-h-11 w-full items-center gap-3 rounded-menu px-3.5 text-left text-sm transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                       isActive
                         ? "bg-primary-control/15 font-bold text-primary-text"
-                        : "font-medium text-foreground/80 hover:bg-accent",
+                        : "font-medium text-foreground/80 hover:bg-surface-2",
                       item.dimmed && !isActive && "opacity-55",
                     )}
                   >

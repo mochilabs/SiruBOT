@@ -33,13 +33,13 @@ export function MemberGreetingSettings({
   guildId,
   visible,
   guildName,
-  kind = "welcome",
+  kind,
   onBack,
 }: {
   guildId: string;
   visible: boolean;
   guildName: string | null;
-  kind?: GreetingKind;
+  kind: GreetingKind;
   onBack?: () => void;
 }) {
   const {

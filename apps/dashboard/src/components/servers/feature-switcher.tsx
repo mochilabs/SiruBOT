@@ -7,11 +7,22 @@ interface FeatureSwitcher {
 	setOpen: (open: boolean) => void;
 	headerPresent: boolean;
 	registerHeader: () => () => void;
+	backToList?: () => void;
+	consumePendingEnable?: () => void;
 }
 
 const FeatureSwitcherContext = createContext<FeatureSwitcher | null>(null);
+const FeaturePendingEnableContext = createContext(false);
 
-export function FeatureSwitcherProvider({ children }: { children: ReactNode }) {
+export function FeatureSwitcherProvider({
+	children,
+	backToList,
+	consumePendingEnable,
+}: {
+	children: ReactNode;
+	backToList?: () => void;
+	consumePendingEnable?: () => void;
+}) {
 	const [open, setOpen] = useState(false);
 	const [headers, setHeaders] = useState(0);
 
@@ -20,9 +31,24 @@ export function FeatureSwitcherProvider({ children }: { children: ReactNode }) {
 		return () => setHeaders((n) => Math.max(0, n - 1));
 	};
 
-	const value = ({ open, setOpen, headerPresent: headers > 0, registerHeader });
+	const value = {
+		open,
+		setOpen,
+		headerPresent: headers > 0,
+		registerHeader,
+		backToList,
+		consumePendingEnable,
+	};
 
 	return <FeatureSwitcherContext.Provider value={value}>{children}</FeatureSwitcherContext.Provider>;
+}
+
+export function FeaturePendingEnableProvider({ active, children }: { active: boolean; children: ReactNode }) {
+	return <FeaturePendingEnableContext.Provider value={active}>{children}</FeaturePendingEnableContext.Provider>;
+}
+
+export function useFeaturePendingEnable(): boolean {
+	return useContext(FeaturePendingEnableContext);
 }
 
 export function useFeatureSwitcher(): FeatureSwitcher | null {
