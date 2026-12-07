@@ -116,13 +116,13 @@ export function FeatureGroup({
 			className="flex flex-col gap-1.5 border-t border-border-subtle pt-5 first:border-t-0 first:pt-0"
 		>
 			<div className="flex items-center justify-between gap-3 px-3">
-				<SectionLabel as="div" className="px-0 py-0 text-xs font-semibold text-muted-foreground">
+				<SectionLabel as="div" className="px-0 py-0 text-sm font-semibold text-foreground">
 					{label}
 				</SectionLabel>
 				{toggle && (
 					<div className="flex shrink-0 items-center gap-2">
 						{!enabled && <span className="text-xs font-medium text-muted-foreground/70">꺼짐</span>}
-						<div className="flex items-center justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11">
+						<div className="flex items-center justify-center pointer-coarse:-my-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
 							<InstantSwitch binding={toggle} aria-label={`${label} 모듈`} />
 						</div>
 					</div>

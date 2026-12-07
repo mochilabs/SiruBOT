@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, u
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
-import { AlertCircle, ChevronLeft, ChevronsUpDown, LogIn, X } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, ChevronsUpDown, LogIn, X } from "lucide-react";
 
 import { motionFast } from "@/components/motion/durations";
 import { EASE_OUT_EXPO } from "@/components/motion/tokens";
@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { withPending } from "@/lib/with-pending";
 
 import { useFeatureSwitcher, useRegisterPanelHeader } from "./feature-switcher";
+import { GuildIcon } from "./guild-icon";
 
 const NAVBAR_HEIGHT_PX = 64;
 
@@ -121,7 +122,19 @@ export function PanelHeader({
   const header = (
     <header ref={headerRef} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
       <div className="flex min-w-0 flex-1 items-start">
-        <div className="min-w-0 break-words">
+        <div className="min-w-0 flex-1 break-words">
+          {switcher?.guild && (
+            <button
+              type="button"
+              onClick={() => switcher.setOpen(true)}
+              aria-label={`서버 바꾸기, 현재 ${switcher.guild.name}`}
+              className="-mx-2 mb-1 flex min-h-9 w-fit max-w-full items-center gap-2 rounded-menu px-2 text-sm font-medium text-muted-foreground transition-control hover:bg-surface-2 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            >
+              <GuildIcon guild={switcher.guild} className="size-5 text-[10px]" />
+              <span className="truncate">{switcher.guild.name}</span>
+              <ChevronRight size={14} aria-hidden className="shrink-0" />
+            </button>
+          )}
           {switcher && (
             <h2 className="text-xl font-bold tracking-[-0.02em] text-foreground lg:hidden">
               <button
@@ -138,7 +151,6 @@ export function PanelHeader({
               </button>
             </h2>
           )}
-          {switcher?.guildName && <p className="truncate text-xs font-medium text-muted-foreground max-sm:pl-6.5 lg:hidden">{switcher.guildName}</p>}
           <h2 className={cn("text-2xl font-bold tracking-[-0.02em] text-foreground", switcher && "hidden lg:block")}>{title}</h2>
           <p className="hidden text-sm font-medium text-muted-foreground/90 sm:block">{description}</p>
         </div>

@@ -217,7 +217,7 @@ describe("PanelHeader sticky mobile title bar", () => {
 
     await act(async () => {
       root.render(
-        <FeatureSwitcherProvider backToList={backToList} guildName="테스트 서버">
+        <FeatureSwitcherProvider backToList={backToList} guild={{ id: "g1", name: "테스트 서버", icon: null }}>
           <OpenObserver />
           <SettingsPanelActive.Provider value={true}>
             <PanelHeader icon={<span data-testid="feature-icon" />} title="스타보드" description="반응이 모인 메시지를 올려요." />
@@ -274,7 +274,7 @@ describe("PanelHeader sticky mobile title bar", () => {
 
     await act(async () => {
       root.render(
-        <FeatureSwitcherProvider guildName="테스트 서버">
+        <FeatureSwitcherProvider guild={{ id: "g1", name: "테스트 서버", icon: null }}>
           <SettingsPanelActive.Provider value={true}>
             <PanelHeader icon={<span />} title="기능 목록" description="설명" />
           </SettingsPanelActive.Provider>
@@ -286,7 +286,7 @@ describe("PanelHeader sticky mobile title bar", () => {
 
     await act(async () => {
       root.render(
-        <FeatureSwitcherProvider backToList={() => {}} guildName="테스트 서버">
+        <FeatureSwitcherProvider backToList={() => {}} guild={{ id: "g1", name: "테스트 서버", icon: null }}>
           <SettingsPanelActive.Provider value={false}>
             <PanelHeader icon={<span />} title="스타보드" description="설명" />
           </SettingsPanelActive.Provider>

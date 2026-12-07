@@ -9,7 +9,13 @@ interface FeatureSwitcher {
 	registerHeader: () => () => void;
 	backToList?: () => void;
 	consumePendingEnable?: () => void;
-	guildName?: string;
+	guild?: SwitcherGuild;
+}
+
+export interface SwitcherGuild {
+	id: string;
+	name: string;
+	icon: string | null;
 }
 
 const FeatureSwitcherContext = createContext<FeatureSwitcher | null>(null);
@@ -19,12 +25,12 @@ export function FeatureSwitcherProvider({
 	children,
 	backToList,
 	consumePendingEnable,
-	guildName,
+	guild,
 }: {
 	children: ReactNode;
 	backToList?: () => void;
 	consumePendingEnable?: () => void;
-	guildName?: string;
+	guild?: SwitcherGuild;
 }) {
 	const [open, setOpen] = useState(false);
 	const [headers, setHeaders] = useState(0);
@@ -41,7 +47,7 @@ export function FeatureSwitcherProvider({
 		registerHeader,
 		backToList,
 		consumePendingEnable,
-		guildName,
+		guild,
 	};
 
 	return <FeatureSwitcherContext.Provider value={value}>{children}</FeatureSwitcherContext.Provider>;

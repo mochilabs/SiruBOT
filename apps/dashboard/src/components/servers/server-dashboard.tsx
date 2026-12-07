@@ -85,12 +85,14 @@ export function ServerDashboard({
   guildId,
   manageable,
   guildName,
+  guildIcon = null,
   switcher,
   mobileSwitcher,
 }: {
   guildId: string;
   manageable: boolean;
   guildName: string | null;
+  guildIcon?: string | null;
   switcher?: React.ReactNode;
   mobileSwitcher?: React.ReactNode;
 }) {
@@ -293,7 +295,7 @@ export function ServerDashboard({
         <FeatureSwitcherProvider
           backToList={tab !== "home" ? backToList : undefined}
           consumePendingEnable={consumePendingEnable}
-          guildName={guildName ?? undefined}
+          guild={guildName ? { id: guildId, name: guildName, icon: guildIcon } : undefined}
         >
         <div className="w-full min-w-0 flex-1">
           <Tabs
