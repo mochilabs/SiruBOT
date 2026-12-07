@@ -52,6 +52,7 @@ export function PanelHeader({
               </button>
             </h2>
           )}
+          {switcher?.guildName && <p className="truncate text-xs font-medium text-muted-foreground lg:hidden">{switcher.guildName}</p>}
           <h2 className={cn("text-2xl font-bold tracking-[-0.02em] text-foreground", switcher && "hidden lg:block")}>{title}</h2>
           <p className="hidden text-sm font-medium text-muted-foreground/90 sm:block">{description}</p>
         </div>

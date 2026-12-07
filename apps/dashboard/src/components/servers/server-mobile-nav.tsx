@@ -43,7 +43,7 @@ export function ServerMobileNav({
   const current = items.find((item) => item.key === active) ?? items[0];
 
   return (
-    <div className={"mb-3 flex items-center gap-2 lg:hidden"}>
+    <div className={cn("lg:hidden", showTrigger && "mb-3 flex items-center gap-2")}>
       <Sheet open={open} onOpenChange={setOpen}>
         {showTrigger && (
           <SheetTrigger
@@ -79,6 +79,7 @@ export function ServerMobileNav({
             <SheetTitle>설정 기능</SheetTitle>
             <SheetDescription>바꾸고 싶은 기능을 골라요.</SheetDescription>
           </SheetHeader>
+          {trailing && <div className="px-4 pb-2">{trailing}</div>}
           <nav
             aria-label="서버 설정 기능"
             className="max-h-[65dvh] overflow-y-auto px-2 pb-3"
@@ -151,11 +152,6 @@ export function ServerMobileNav({
           </nav>
         </SheetContent>
       </Sheet>
-      {showTrigger ? (
-        trailing
-      ) : (
-        <div className="min-w-0 flex-1 [&>div]:w-full [&>div]:max-w-full">{trailing}</div>
-      )}
     </div>
   );
 }

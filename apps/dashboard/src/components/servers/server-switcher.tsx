@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
-import { Check, Search } from "lucide-react";
+import { Check, ChevronRight, Search } from "lucide-react";
 
 import { ExpandChevron } from "@/components/motion/form-icons";
 import type { EnrichedGuild } from "@/components/servers/guild-card.types";
@@ -60,10 +60,15 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
     if (hasUnsavedSettings()) { closePicker(); setPendingGuild(guild); return; }
     navigate(guild);
   };
-  const triggerContent = (open: boolean) => <>
-    <GuildIcon id={guildId} name={guildName} icon={icon} small={compact} />
-    <span className={`min-w-0 truncate text-left ${compact ? "" : "flex-1"}`}>{guildName}</span>
-    <ExpandChevron open={open} size={compact ? 16 : 18} className="shrink-0 text-muted-foreground" />
+  const triggerContent = (open: boolean) => compact ? <>
+    <GuildIcon id={guildId} name={guildName} icon={icon} small />
+    <span className="min-w-0 flex-1 truncate text-left text-foreground">{guildName}</span>
+    <span className="shrink-0 text-xs font-medium text-muted-foreground">서버 바꾸기</span>
+    <ChevronRight size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+  </> : <>
+    <GuildIcon id={guildId} name={guildName} icon={icon} />
+    <span className="min-w-0 flex-1 truncate text-left">{guildName}</span>
+    <ExpandChevron open={open} size={18} className="shrink-0 text-muted-foreground" />
   </>;
   const searchBox = (
     <div className="shrink-0 p-3">
@@ -90,12 +95,12 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
     </div>
   );
   const triggerClass = (open: boolean) =>
-    (compact ? `-ml-2 h-10 min-h-10 max-w-full min-w-0 justify-start gap-2 rounded-menu bg-transparent px-2 text-sm font-semibold tracking-normal text-muted-foreground hover:bg-surface-2 hover:text-foreground active:scale-[0.98] pointer-coarse:min-h-11 ${open ? "bg-surface-2 text-foreground" : ""}` : sidebar ? `h-auto min-h-12 w-full max-w-full min-w-0 justify-start gap-3 px-3 py-1 text-base font-bold tracking-normal ` : `h-auto min-h-10 max-w-full min-w-0 justify-start gap-2.5 px-2 py-0.5 text-lg font-bold tracking-normal sm:min-h-12 sm:gap-3 sm:py-1 sm:text-2xl `) +
-    (compact ? " transition-[background-color,color,transform] duration-fast" : `bg-surface-1 transition-[background-color,transform] duration-fast hover:bg-surface-2 active:scale-[0.98] ${open ? "bg-surface-2" : ""}`);
+    (compact ? `h-auto min-h-12 w-full min-w-0 justify-start gap-3 rounded-menu bg-surface-2 px-3.5 py-2 text-sm font-semibold tracking-normal hover:bg-surface-3 ${open ? "bg-surface-3" : ""}` : sidebar ? `h-auto min-h-12 w-full max-w-full min-w-0 justify-start gap-3 px-3 py-1 text-base font-bold tracking-normal ` : `h-auto min-h-10 max-w-full min-w-0 justify-start gap-2.5 px-2 py-0.5 text-lg font-bold tracking-normal sm:min-h-12 sm:gap-3 sm:py-1 sm:text-2xl `) +
+    (compact ? " transition-[background-color] duration-fast" : `bg-surface-1 transition-[background-color,transform] duration-fast hover:bg-surface-2 active:scale-[0.98] ${open ? "bg-surface-2" : ""}`);
 
   return (
-    <div className={sidebar ? "min-w-0 w-full" : compact ? "min-w-0 max-w-full" : "min-w-0 max-w-full"}>
-      <Popover.Root open={desktopOpen} onOpenChange={setDesktopOpen}>
+    <div className={sidebar ? "min-w-0 w-full" : compact ? "min-w-0 w-full" : "min-w-0 max-w-full"}>
+      {!compact && <Popover.Root open={desktopOpen} onOpenChange={setDesktopOpen}>
         <Popover.Trigger render={<Button ref={desktopTriggerRef} variant="ghost" aria-label={`${guildName} 서버 선택`} className={`hidden sm:inline-flex ${triggerClass(desktopOpen)}`}>{triggerContent(desktopOpen)}</Button>} />
         <Popover.Portal>
           <Popover.Positioner sideOffset={6} align="start" className="isolate z-(--z-overlay) outline-none">
@@ -105,9 +110,9 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
-      </Popover.Root>
+      </Popover.Root>}
       {!sidebar && <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetTrigger render={<Button ref={mobileTriggerRef} variant="ghost" aria-label={`${guildName} 서버 선택`} className={`sm:hidden ${triggerClass(mobileOpen)}`}>{triggerContent(mobileOpen)}</Button>} />
+        <SheetTrigger render={<Button ref={mobileTriggerRef} variant="ghost" aria-label={`${guildName} 서버 선택`} className={`${compact ? "" : "sm:hidden "}${triggerClass(mobileOpen)}`}>{triggerContent(mobileOpen)}</Button>} />
         <SheetContent side="bottom" className="max-h-[85dvh] overflow-hidden rounded-t-dialog pb-[env(safe-area-inset-bottom)]">
           <SheetHeader className="px-4 pt-5"><SheetTitle>서버 선택</SheetTitle><SheetDescription>관리할 서버를 고르거나 봇을 초대해요.</SheetDescription></SheetHeader>
           {searchBox}{list}

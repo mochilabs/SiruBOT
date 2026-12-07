@@ -293,6 +293,7 @@ export function ServerDashboard({
         <FeatureSwitcherProvider
           backToList={tab !== "home" ? backToList : undefined}
           consumePendingEnable={consumePendingEnable}
+          guildName={guildName ?? undefined}
         >
         <div className="w-full min-w-0 flex-1">
           <Tabs
