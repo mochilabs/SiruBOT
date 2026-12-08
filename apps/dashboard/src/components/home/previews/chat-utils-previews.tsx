@@ -7,6 +7,7 @@ import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { ChevronDown, CornerUpRight, Hash, RefreshCw, Sparkles } from "lucide-react";
 
 import { motionFast } from "@/components/motion/durations";
+import { M3_EASE } from "@/components/motion/tokens";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 
 const CYCLE_MS = 3600;
@@ -62,7 +63,7 @@ function Message({ author, bot, children }: { author: string; bot?: boolean; chi
 function Swap({ id, children }: { id: string | number; children: ReactNode }) {
 	return (
 		<AnimatePresence mode="wait" initial={false}>
-			<m.div key={id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: motionFast, ease: "easeOut" }}>
+			<m.div key={id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: motionFast, ease: M3_EASE.effectsFast }}>
 				{children}
 			</m.div>
 		</AnimatePresence>
@@ -137,7 +138,7 @@ export function EmojiMakerPreview() {
 											className="relative aspect-square overflow-hidden rounded-sm bg-discord-embed"
 											initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
 											animate={{ opacity: 1, scale: 1 }}
-											transition={{ duration: motionFast, delay: 0.15 + order * 0.12, ease: "easeOut" }}
+											transition={{ duration: motionFast, delay: 0.15 + order * 0.12, ease: M3_EASE.effectsFast }}
 										>
 											<Image src={`/images/emoji-samples/${emoji.set}-${candidate}.svg`} alt="" fill unoptimized className="object-contain p-2 [image-rendering:pixelated]" />
 										</m.div>

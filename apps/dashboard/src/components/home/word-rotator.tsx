@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 
-import { motionSlow } from "@/components/motion/durations";
+import { M3_SPRING } from "@/components/motion/tokens";
 
 const ROTATE_INTERVAL_MS = 2600;
 
@@ -30,7 +30,14 @@ export function WordRotator({ words, running = true }: { words: readonly string[
 						initial={{ y: "110%", opacity: 0 }}
 						animate={{ y: "0%", opacity: 1 }}
 						exit={{ y: "-110%", opacity: 0 }}
-						transition={{ duration: motionSlow, ease: [0.23, 1, 0.32, 1] }}
+						transition={
+							reduceMotion
+								? { duration: 0 }
+								: {
+										y: M3_SPRING.expressive.defaultSpatial,
+										opacity: M3_SPRING.expressive.defaultEffects,
+									}
+						}
 					>
 						{words[index]}
 					</m.span>

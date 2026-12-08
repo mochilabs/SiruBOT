@@ -11,7 +11,7 @@ const cardVariants = cva(
 				default: "",
 				muted: "bg-muted",
 				raised: "shadow-md",
-				interactive: "cursor-pointer transition-[background-color,transform] duration-fast hover:bg-muted active:scale-[0.99]",
+				interactive: "cursor-pointer transition-control hover:bg-muted active:scale-[0.99]",
 			},
 			padding: {
 				none: "",

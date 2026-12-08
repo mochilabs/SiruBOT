@@ -234,13 +234,19 @@ Tailwind 기본 스케일보다 한 단계씩 키워서 한글 가독성을 맞�
 
 ## Motion
 
-- **Duration**: `--motion-fast` 140ms, `--motion-base` 220ms, `--motion-slow` 400ms → `duration-fast` / `duration-base` / `duration-slow`.
-- **Easing**: `--ease-out-expo` `cubic-bezier(0.23, 1, 0.32, 1)` (Tailwind `ease-standard`).
-- **`transition-control`**: `color, background-color, box-shadow, transform, translate, scale`를 위 duration·easing으로 전환하는 기본 묶음. 컨트롤에는 `transition-control duration-fast`.
-- **JS 쪽**(`components/motion/tokens.ts`): `EASE_OUT_EXPO = [0.16, 1, 0.3, 1]`은 CSS 값과 **다르고**, `motionFast/Base/Slow`는 초 단위 사본이에요. 한쪽을 바꾸면 다른 쪽도 손으로 맞춰야 해요. 스프링은 `SPRING_SNAPPY`(320/22), `SPRING_SNAPPY_SOFT`(320/24).
-- **유틸리티**: `pop-in`(팝업 진입, `data-open`일 때만, 160ms), `[data-stagger] > *`(자식 순차 진입, 30ms 간격), `animate-page-in`(페이지 페이드), `animate-pulse-soft`(상태 점·로더 숨쉬기), `animate-heartbeat`, `animate-toast-progress`, `shimmer`, `scroll-fade`, `scrollbar-none`.
-- **Reduced motion**: 전역으로 모든 전환·애니메이션을 0.01ms로 줄이고, `pop-in`·`stagger`·마키·shimmer는 개별적으로 끕니다. 새 애니메이션도 `motion-reduce:` 또는 이 전역 규칙 아래에서 동작해야 해요.
-- 라우트 전환은 View Transitions(500ms 페이드).
+Material Design 3 Expressive 모션 물리 시스템(Spatial vs Effects)을 CSS와 Framer Motion 양쪽에 통일해 적용해요.
+
+- **Spatial (공간 모션 — 이동·크기·변형, 살짝 오버슈트)**:
+  - CSS: `--motion-spatial-fast` 350ms (`--ease-spatial-fast` `cubic-bezier(0.42, 1.67, 0.21, 0.9)`), `--motion-spatial-default` 500ms (`--ease-spatial-default` `cubic-bezier(0.38, 1.21, 0.22, 1)`), `--motion-spatial-slow` 650ms (`--ease-spatial-slow` `cubic-bezier(0.39, 1.29, 0.35, 0.98)`).
+  - JS (`components/motion/tokens.ts`): `M3_SPRING.expressive.{fastSpatial, defaultSpatial, slowSpatial}` (및 차분한 `M3_SPRING.standard.*`). `SPRING_SNAPPY` = `expressive.fastSpatial`, `SPRING_SNAPPY_SOFT` = `expressive.defaultSpatial`.
+- **Effects (효과 모션 — 색상·투명도·그림자, 오버슈트 없음)**:
+  - CSS: `--motion-effects-fast` 150ms (`--ease-effects-fast` `cubic-bezier(0.31, 0.94, 0.34, 1)`), `--motion-effects-default` 200ms (`--ease-effects-default` `cubic-bezier(0.34, 0.8, 0.34, 1)`), `--motion-effects-slow` 300ms (`--ease-effects-slow` `cubic-bezier(0.34, 0.88, 0.34, 1)`).
+  - 기존 `duration-fast/base/slow` (`--motion-fast/base/slow`)와 `ease-standard`는 Effects 토큰을 가리켜요.
+  - JS: `M3_SPRING.expressive.{fastEffects, defaultEffects, slowEffects}` (임계 감쇠 $\zeta=1.0$).
+- **`transition-control`**: 색상·배경·그림자는 `effects-fast`(오버슈트 없음), `transform`/`translate`/`scale`은 `spatial-fast`(스프링 탄성)로 속성별로 분리해 전환해요.
+- **유틸리티**: `pop-in`(팝업 진입: transform은 `spatial-fast`, opacity는 `effects-fast`), `animate-savebar-in`(SaveBar 진입), `[data-stagger] > *`(자식 순차 진입, 24ms 간격), `animate-page-in`(페이지 페이드), `animate-pulse-soft`, `animate-heartbeat`, `animate-toast-progress`, `scrollbar-none`.
+- **Reduced motion**: 전역으로 모든 전환·애니메이션을 0.01ms로 줄이고, `pop-in`·`stagger`·마키는 개별적으로 끕니다. Framer Motion 컴포넌트는 `useReducedMotion()`으로 즉시 전환(`duration: 0`)해요.
+- 라우트/테마 전환은 View Transitions(`--motion-effects-slow` 300ms 페이드).
 
 ---
 

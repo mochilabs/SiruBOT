@@ -5,7 +5,7 @@ import { m, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 import { useActivationCount } from "./activation";
-import { EASE_OUT_EXPO, SPRING_SNAPPY } from "./tokens";
+import { EASE_OUT_EXPO, M3_EASE, SPRING_SNAPPY } from "./tokens";
 
 interface IconProps {
   size?: number;
@@ -58,7 +58,7 @@ export function SubmitStateIcon({ state, size, className }: IconProps & { state:
         style={centered(12, 12)}
         initial={false}
         animate={state === "idle" ? { scale: 1, opacity: 1 } : { scale: 0.6, opacity: 0 }}
-        transition={reduce ? NO_TRANSITION : { duration: 0.16, ease: "easeOut" }}
+        transition={reduce ? NO_TRANSITION : { duration: 0.16, ease: M3_EASE.effectsFast }}
       >
         <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
         <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" />
@@ -89,7 +89,7 @@ export function SubmitStateIcon({ state, size, className }: IconProps & { state:
         animate={
           state === "error" ? (reduce ? { x: 0, opacity: 1 } : { x: [0, -2.5, 2.5, -1.5, 1.5, 0], opacity: 1 }) : { x: 0, opacity: 0 }
         }
-        transition={reduce ? NO_TRANSITION : { duration: 0.36, ease: "easeInOut" }}
+        transition={reduce ? NO_TRANSITION : { duration: 0.36, ease: M3_EASE.effectsDefault }}
       >
         <m.path
           d="M18 6 6 18"
@@ -129,7 +129,7 @@ export function UploadProgressIcon({ uploading, done = false, size, className }:
             ? NO_TRANSITION
             : lifting
               ? { duration: 0.9, repeat: Infinity, ease: "easeInOut" }
-              : { duration: 0.2, ease: "easeOut" }
+              : { duration: 0.2, ease: M3_EASE.effectsDefault }
         }
       >
         <path d="m17 8-5-5-5 5" />
@@ -203,7 +203,7 @@ export function EyeToggleIcon({ visible, size, className }: IconProps & { visibl
   const reduce = useReducedMotion();
   const transition = reduce ? NO_TRANSITION : SPRING_SNAPPY;
 
-  const fade = reduce ? NO_TRANSITION : { duration: 0.16, ease: "easeOut" as const };
+  const fade = reduce ? NO_TRANSITION : { duration: 0.16, ease: M3_EASE.effectsFast };
 
   return (
     <IconSvg size={size} className={className}>

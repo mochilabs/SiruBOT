@@ -3,6 +3,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { AnimatePresence, m, useMotionValueEvent, useReducedMotion, useScroll } from "framer-motion";
 
+import { M3_SPRING } from "@/components/motion/tokens";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { smoothScrollTo } from "@/lib/smooth-scroll";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,6 @@ const render = (feature: ChapterFeature, step?: number) => (typeof feature.previ
 
 // 기능 하나가 화면에 머무는 스크롤 거리예요.
 const STEP_SVH = 44;
-const EASE = [0.16, 1, 0.3, 1] as const;
 
 function ChapterHeading({ title }: { title: string }) {
 	return <h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground lg:text-[2.75rem]">{title}</h2>;
@@ -68,7 +68,7 @@ function PinnedChapter({ name, title, features, reverse }: ChapterProps) {
 											<m.span
 												layoutId={`${name}-rail`}
 												className="absolute inset-y-0 -left-px w-0.5 bg-primary-control"
-												transition={reducedMotion ? { duration: 0.15 } : { duration: 0.4, ease: EASE }}
+												transition={reducedMotion ? { duration: 0.15 } : M3_SPRING.expressive.defaultSpatial}
 											/>
 										)}
 										<button
@@ -88,7 +88,14 @@ function PinnedChapter({ name, title, features, reverse }: ChapterProps) {
 														initial={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
 														animate={reducedMotion ? { opacity: 1 } : { height: "auto", opacity: 1 }}
 														exit={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-														transition={reducedMotion ? { duration: 0.15 } : { duration: 0.35, ease: EASE }}
+														transition={
+															reducedMotion
+																? { duration: 0.15 }
+																: {
+																		height: M3_SPRING.expressive.defaultSpatial,
+																		opacity: M3_SPRING.expressive.defaultEffects,
+																	}
+														}
 													>
 														<span className="block pt-2 break-keep text-sm font-medium leading-relaxed text-muted-foreground">{feature.description}</span>
 													</m.span>
@@ -108,7 +115,14 @@ function PinnedChapter({ name, title, features, reverse }: ChapterProps) {
 								initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 32, scale: 0.98 }}
 								animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
 								exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -24, scale: 0.98 }}
-								transition={reducedMotion ? { duration: 0.15 } : { duration: 0.5, ease: EASE }}
+								transition={
+									reducedMotion
+										? { duration: 0.15 }
+										: {
+												default: M3_SPRING.expressive.defaultSpatial,
+												opacity: M3_SPRING.expressive.defaultEffects,
+											}
+								}
 							>
 								{render(features[active], slot - starts[active])}
 							</m.div>

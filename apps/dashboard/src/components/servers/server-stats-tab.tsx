@@ -59,8 +59,8 @@ function TopTrackList({ tracks }: { tracks: StatsServerStatsResponse["topTracks"
           className="group/track relative flex items-center gap-3 rounded-row px-3 py-2 transition-colors duration-fast hover:bg-surface-2"
           style={{
             opacity: inView ? 1 : 0,
-            transform: inView ? "none" : "translateY(16px)",
-            transition: `opacity var(--motion-base) var(--ease-out-expo) ${index * STAGGER_STEP_MS}ms, transform var(--motion-base) var(--ease-out-expo) ${index * STAGGER_STEP_MS}ms`,
+            transform: inView ? "none" : "translateY(12px)",
+            transition: `opacity var(--motion-effects-default) var(--ease-effects-default) ${Math.min(index, 7) * STAGGER_STEP_MS}ms, transform var(--motion-spatial-default) var(--ease-spatial-default) ${Math.min(index, 7) * STAGGER_STEP_MS}ms`,
           }}
         >
           <span className="w-5 shrink-0 text-center text-sm font-bold tabular-nums text-muted-foreground">
@@ -108,8 +108,8 @@ function RequesterList({ requesters }: { requesters: StatsServerStatsResponse["t
           className="group/track relative flex items-center gap-3 rounded-row px-3 py-2 transition-colors duration-fast hover:bg-surface-2"
           style={{
             opacity: inView ? 1 : 0,
-            transform: inView ? "none" : "translateY(16px)",
-            transition: `opacity var(--motion-base) var(--ease-out-expo) ${index * STAGGER_STEP_MS}ms, transform var(--motion-base) var(--ease-out-expo) ${index * STAGGER_STEP_MS}ms`,
+            transform: inView ? "none" : "translateY(12px)",
+            transition: `opacity var(--motion-effects-default) var(--ease-effects-default) ${Math.min(index, 7) * STAGGER_STEP_MS}ms, transform var(--motion-spatial-default) var(--ease-spatial-default) ${Math.min(index, 7) * STAGGER_STEP_MS}ms`,
           }}
         >
           <span className="w-5 shrink-0 text-center text-sm font-bold tabular-nums text-muted-foreground">
@@ -161,7 +161,7 @@ function DailyBars({ dailyCounts }: { dailyCounts: StatsServerStatsResponse["dai
             style={{
               height: `${max > 0 ? Math.max(4, (entry.count / max) * 100) : 4}%`,
               transform: inView ? "scaleY(1)" : "scaleY(0)",
-              transition: `transform var(--motion-slow) var(--ease-out-expo) ${index * BAR_STAGGER_STEP_MS}ms`,
+              transition: `transform var(--motion-spatial-default) var(--ease-spatial-default) ${Math.min(index, 14) * BAR_STAGGER_STEP_MS}ms`,
             }}
           />
         ))}

@@ -9,6 +9,7 @@ import { Hash, Heart, ListMusic } from "lucide-react";
 import { SiruIcon } from "@/components/home/siru-icon";
 import { motionBase, motionFast } from "@/components/motion/durations";
 import { PlayPauseIcon, RepeatModeIcon, ShuffleIcon, SkipDirectionIcon } from "@/components/motion/player-icons";
+import { M3_EASE } from "@/components/motion/tokens";
 import { cn } from "@/lib/utils";
 
 import { fmtTime, PLAYLIST_TRACKS, PREVIEW_TAIL_SECONDS, toSeconds } from "./tracks";
@@ -132,7 +133,7 @@ export function PlayerPreview() {
 								initial={{ opacity: 0 }}
 								animate={{ opacity: 1 }}
 								exit={{ opacity: 0 }}
-								transition={{ duration: motionBase, ease: "easeOut" }}
+								transition={{ duration: motionBase, ease: M3_EASE.effectsDefault }}
 							>
 								<p className="line-clamp-2 text-sm font-bold leading-snug text-discord-text underline decoration-discord-text/20 underline-offset-2 sm:text-base">
 									{track.title}
@@ -267,7 +268,7 @@ export function PlayerPreview() {
 							className="flex"
 							initial={false}
 							animate={{ scale: 1 }}
-							transition={{ duration: motionBase, ease: "easeOut" }}
+							transition={{ duration: motionBase, ease: M3_EASE.effectsDefault }}
 						>
 							<Heart size={13} fill={isLiked ? "currentColor" : "none"} aria-hidden />
 						</m.span>
@@ -293,7 +294,7 @@ export function PlayerPreview() {
 							initial={shouldReduce ? false : { height: 0, opacity: 0 }}
 							animate={{ height: "auto", opacity: 1 }}
 							exit={shouldReduce ? undefined : { height: 0, opacity: 0 }}
-							transition={{ duration: motionFast, ease: "easeOut" }}
+							transition={{ duration: motionFast, ease: M3_EASE.effectsFast }}
 							className="overflow-hidden border-t border-discord-btn-active pt-2.5"
 						>
 							<div className="space-y-1">

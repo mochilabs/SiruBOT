@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 
-import { motionBase } from "@/components/motion/durations";
+import { M3_SPRING } from "@/components/motion/tokens";
 import type { RecentCommit } from "@/lib/commit-activity";
 
 const VISIBLE = 3;
@@ -38,7 +38,14 @@ export function CommitTicker({ commits }: { commits: RecentCommit[] }) {
 						initial={{ opacity: 0, y: 24 }}
 						animate={{ opacity: 1, y: 0 }}
 						exit={{ opacity: 0, y: -24 }}
-						transition={{ duration: motionBase, ease: [0.23, 1, 0.32, 1] }}
+						transition={
+							reduceMotion
+								? { duration: 0 }
+								: {
+										default: M3_SPRING.expressive.defaultSpatial,
+										opacity: M3_SPRING.expressive.defaultEffects,
+									}
+						}
 					>
 						<a
 							href={commit.url}

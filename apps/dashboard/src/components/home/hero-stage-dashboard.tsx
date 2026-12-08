@@ -5,6 +5,7 @@ import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { BarChart3, Bell, CalendarClock, Headphones, Image as ImageIcon, type LucideIcon, Tags, Ticket } from "lucide-react";
 
 import { CURSOR_PRESS_MS, HIDDEN_CURSOR, MockCursor, type MockCursorState, pointInside } from "@/components/home/mock-cursor";
+import { M3_EASE, M3_SPRING } from "@/components/motion/tokens";
 import { cn } from "@/lib/utils";
 
 // 실제 대시보드를 그대로 쓰지 않고, 설정 화면의 뼈대만 남겨 장면을 돌려 보여줘요.
@@ -22,12 +23,12 @@ type SceneId = (typeof SCENES)[number]["id"];
 
 const STEP_MS = 1300;
 const STEPS_PER_SCENE = 5;
-const EASE = [0.22, 1, 0.36, 1] as const;
+const EASE = M3_EASE.effectsDefault;
 
 function MockSwitch({ on, cursor }: { on: boolean; cursor?: string }) {
 	return (
-		<span data-cursor={cursor} className={cn("relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors duration-base", on ? "bg-primary-control" : "bg-surface-3")}>
-			<span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform duration-base", on ? "translate-x-4.5" : "translate-x-0.5")} />
+		<span data-cursor={cursor} className={cn("relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors duration-effects-fast ease-effects-fast", on ? "bg-primary-control" : "bg-surface-3")}>
+			<span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform duration-spatial-fast ease-spatial-fast", on ? "translate-x-4.5" : "translate-x-0.5")} />
 		</span>
 	);
 }
@@ -242,7 +243,10 @@ function RolesScene({ step }: { step: number }) {
 								layout
 								initial={{ opacity: 0, scale: 0.9 }}
 								animate={{ opacity: 1, scale: 1 }}
-								transition={{ duration: 0.3, ease: EASE }}
+								transition={{
+								y: M3_SPRING.expressive.defaultSpatial,
+								opacity: M3_SPRING.expressive.defaultEffects,
+							}}
 								className={cn(
 									"inline-flex h-8 items-center rounded-control bg-discord-btn-active px-3 text-xs font-medium text-discord-text",
 									role.name === "신곡 알림" && step >= 3 && "bg-[#248046]",
@@ -473,7 +477,7 @@ export function HeroDashboardStage({ active = true }: { active?: boolean }) {
 								selected ? "text-foreground" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
 							)}
 						>
-							{selected && <m.span layoutId="hero-dashboard-nav" className="absolute inset-0 rounded-row bg-surface-2" transition={{ duration: 0.35, ease: EASE }} />}
+							{selected && <m.span layoutId="hero-dashboard-nav" className="absolute inset-0 rounded-row bg-surface-2" transition={M3_SPRING.expressive.defaultSpatial} />}
 							<item.icon size={16} aria-hidden className="relative" />
 							<span className="relative">{item.label}</span>
 						</button>
@@ -506,7 +510,10 @@ export function HeroDashboardStage({ active = true }: { active?: boolean }) {
 							initial={{ opacity: 0, y: 8 }}
 							animate={{ opacity: 1, y: 0 }}
 							exit={{ opacity: 0, y: -8 }}
-							transition={{ duration: 0.3, ease: EASE }}
+							transition={{
+								y: M3_SPRING.expressive.defaultSpatial,
+								opacity: M3_SPRING.expressive.defaultEffects,
+							}}
 						>
 							<div className="mb-6">
 								<p className="text-xl font-bold tracking-[-0.02em] text-foreground">{current.label}</p>

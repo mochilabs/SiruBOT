@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, m } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { Info } from "lucide-react";
 
-import { motionFast } from "@/components/motion/durations";
+import { M3_SPRING } from "@/components/motion/tokens";
 import { Portal, usePopoverCoords } from "@/components/overlay/portal";
 import { Button } from "@/components/ui/button";
 
@@ -114,6 +114,7 @@ const PANEL_WIDTH = 288;
 
 export function MixerInfoTip({ kind }: { kind: MixerInfoKind }) {
 	const [open, setOpen] = useState(false);
+	const reduce = useReducedMotion();
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const coords = usePopoverCoords(triggerRef, open);
 	const copy = COPY[kind];
@@ -146,11 +147,18 @@ export function MixerInfoTip({ kind }: { kind: MixerInfoKind }) {
 					<Portal>
 						<div className="fixed inset-0 z-(--z-overlay)" onClick={() => setOpen(false)} aria-hidden />
 						<m.div
-							initial={{ opacity: 0, y: -4 }}
-							animate={{ opacity: 1, y: 0 }}
-							exit={{ opacity: 0, y: -4 }}
-							transition={{ duration: motionFast, ease: "easeOut" }}
-							className="fixed z-(--z-popover-high) w-72 rounded-menu border-0 bg-popover p-3.5 shadow-2xl"
+							initial={{ opacity: 0, y: -4, scale: 0.96 }}
+							animate={{ opacity: 1, y: 0, scale: 1 }}
+							exit={{ opacity: 0, y: -4, scale: 0.96 }}
+							transition={
+								reduce
+									? { duration: 0 }
+									: {
+											default: M3_SPRING.expressive.fastSpatial,
+											opacity: M3_SPRING.expressive.fastEffects,
+										}
+							}
+							className="fixed z-(--z-popover-high) w-72 origin-top rounded-menu border-0 bg-popover p-3.5 shadow-2xl"
 							style={{ top: coords.top + 8, left }}
 							role="dialog"
 							aria-label={`${copy.title} 설명`}

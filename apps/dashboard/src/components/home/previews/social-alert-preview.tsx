@@ -7,6 +7,7 @@ import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { CirclePlay, Hash, Radio, Tv } from "lucide-react";
 
 import { motionBase, motionFast } from "@/components/motion/durations";
+import { M3_EASE } from "@/components/motion/tokens";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { cn } from "@/lib/utils";
 
@@ -164,7 +165,7 @@ export function SocialAlertPreview() {
 						initial={shouldReduce ? { opacity: 1 } : { opacity: 0, y: 10 }}
 						animate={{ opacity: 1, y: 0 }}
 						exit={shouldReduce ? { opacity: 1 } : { opacity: 0, y: -6 }}
-						transition={{ duration: motionBase, ease: "easeOut" }}
+						transition={{ duration: motionBase, ease: M3_EASE.effectsDefault }}
 						className="flex items-start gap-2.5"
 					>
 						<span className="relative size-9 shrink-0 overflow-hidden rounded-full">
@@ -190,7 +191,7 @@ export function SocialAlertPreview() {
 							<m.div
 								initial={shouldReduce ? { opacity: 1 } : { opacity: 0, scale: 0.99 }}
 								animate={{ opacity: 1, scale: 1 }}
-								transition={{ duration: motionFast, delay: shouldReduce ? 0 : 0.06, ease: "easeOut" }}
+								transition={{ duration: motionFast, delay: shouldReduce ? 0 : 0.06, ease: M3_EASE.effectsFast }}
 								className="overflow-hidden rounded-control border-l-4 bg-discord-bg p-3.5"
 								style={{ borderLeftColor: alert.accentColor }}
 							>

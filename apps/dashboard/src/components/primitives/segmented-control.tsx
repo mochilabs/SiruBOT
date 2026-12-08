@@ -1,7 +1,9 @@
 "use client";
 
-import { type KeyboardEvent, type ReactNode, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { m, useReducedMotion } from "framer-motion";
 
+import { M3_SPRING } from "@/components/motion/tokens";
 import { cn } from "@/lib/utils";
 
 export interface SegmentedOption<T extends string> {
@@ -24,9 +26,31 @@ const NEXT_KEYS = new Set(["ArrowRight", "ArrowDown"]);
 const PREV_KEYS = new Set(["ArrowLeft", "ArrowUp"]);
 
 export function SegmentedControl<T extends string>({ label, value, options, onChange, disabled, size = "md", className }: SegmentedControlProps<T>) {
+	const groupRef = useRef<HTMLDivElement>(null);
 	const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+	const reduce = useReducedMotion();
 	const selectedIndex = options.findIndex((option) => option.value === value);
 	const tabbableIndex = selectedIndex === -1 ? 0 : selectedIndex;
+	const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+
+	useEffect(() => {
+		const update = () => {
+			const el = selectedIndex >= 0 ? buttons.current[selectedIndex] : null;
+			if (!el || el.offsetWidth === 0) {
+				setPill(null);
+				return;
+			}
+			setPill((prev) => (prev && prev.left === el.offsetLeft && prev.width === el.offsetWidth ? prev : { left: el.offsetLeft, width: el.offsetWidth }));
+		};
+
+		update();
+
+		const container = groupRef.current;
+		if (!container || typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(update);
+		observer.observe(container);
+		return () => observer.disconnect();
+	}, [selectedIndex, options.length]);
 
 	const moveTo = (index: number) => {
 		const option = options[index];
@@ -48,12 +72,22 @@ export function SegmentedControl<T extends string>({ label, value, options, onCh
 
 	return (
 		<div
+			ref={groupRef}
 			role="radiogroup"
 			aria-label={label}
 			aria-disabled={disabled || undefined}
 			data-slot="segmented-control"
-			className={cn("inline-grid max-w-full auto-cols-[minmax(max-content,1fr)] grid-flow-col rounded-control bg-surface-2 p-0.5", disabled && "opacity-50", className)}
+			className={cn("relative inline-grid max-w-full auto-cols-[minmax(max-content,1fr)] grid-flow-col rounded-control bg-surface-2 p-0.5", disabled && "opacity-50", className)}
 		>
+			{pill && (
+				<m.span
+					aria-hidden
+					className="pointer-events-none absolute inset-y-0.5 left-0 rounded-control bg-surface-3 shadow-sm"
+					initial={false}
+					animate={{ x: pill.left, width: pill.width }}
+					transition={reduce ? { duration: 0 } : M3_SPRING.expressive.fastSpatial}
+				/>
+			)}
 			{options.map((option, index) => {
 				const active = index === selectedIndex;
 				return (
@@ -70,9 +104,11 @@ export function SegmentedControl<T extends string>({ label, value, options, onCh
 						onClick={() => onChange(option.value)}
 						onKeyDown={(event) => handleKeyDown(event, index)}
 						className={cn(
-							"inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium transition-control duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed pointer-coarse:min-h-11",
+							"relative z-10 inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium transition-control focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed pointer-coarse:min-h-11",
 							size === "sm" ? "px-2.5 py-1 text-xs" : "px-2.5 py-1.5 text-sm sm:px-3.5",
-							active ? "bg-surface-3 font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
+							active
+								? cn("font-semibold text-foreground", !pill && "bg-surface-3")
+								: "text-muted-foreground hover:text-foreground",
 						)}
 					>
 						{option.icon && (

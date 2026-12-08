@@ -6,6 +6,7 @@ import { ChevronDown } from "lucide-react";
 
 import { ArrowCtaIcon } from "@/components/home/cta-icons";
 import { HELP_LINK } from "@/components/home/help-link";
+import { M3_SPRING } from "@/components/motion/tokens";
 import { cn } from "@/lib/utils";
 
 interface FaqItem {
@@ -39,8 +40,6 @@ const FAQ_ITEMS: readonly FaqItem[] = [
 		answer: "네. GitHub(mochiLabs/SiruBOT)에 전체 소스 코드가 공개되어 있어 라이선스 범위 안에서 자유롭게 확인하고 직접 운영할 수 있어요.",
 	},
 ];
-
-const EASE = [0.16, 1, 0.3, 1] as const;
 
 export function FaqSection() {
 	const baseId = useId();
@@ -88,7 +87,7 @@ export function FaqSection() {
 											size={18}
 											aria-hidden
 											className={cn(
-												"shrink-0 text-muted-foreground transition-transform duration-fast",
+												"shrink-0 text-muted-foreground transition-transform duration-spatial-fast ease-spatial-fast",
 												isOpen && "rotate-180 text-primary-text",
 											)}
 										/>
@@ -104,7 +103,14 @@ export function FaqSection() {
 											initial={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
 											animate={reduceMotion ? { opacity: 1 } : { height: "auto", opacity: 1 }}
 											exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-											transition={reduceMotion ? { duration: 0.1 } : { duration: 0.25, ease: EASE }}
+											transition={
+												reduceMotion
+													? { duration: 0.1 }
+													: {
+															height: M3_SPRING.expressive.defaultSpatial,
+															opacity: M3_SPRING.expressive.defaultEffects,
+														}
+											}
 										>
 											<p className="pb-5 pr-8 break-keep text-sm font-medium leading-relaxed text-muted-foreground">
 												{item.answer}

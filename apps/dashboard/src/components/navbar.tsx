@@ -6,10 +6,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
-import { AnimatePresence, m } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { LogOut, Search, ShieldCheck, User } from "lucide-react";
 
-import { motionFast } from "@/components/motion/durations";
+import { M3_SPRING } from "@/components/motion/tokens";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,6 +32,7 @@ export function Navbar() {
   const currentTheme = resolvedTheme ?? theme;
   const [mounted, setMounted] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const reduce = useReducedMotion();
   const profileRef = useRef<HTMLDivElement>(null);
   const profileTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -148,11 +149,7 @@ export function Navbar() {
                   style={{ width: indicator.width }}
                   initial={false}
                   animate={{ x: indicator.left }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 400,
-                    damping: 30,
-                  }}
+                  transition={reduce ? { duration: 0 } : M3_SPRING.expressive.defaultSpatial}
                 />
               )}
               {navLinks.map((link, i) => {
@@ -246,11 +243,18 @@ export function Navbar() {
                       {profileOpen && (
                         <m.div
                           role="menu"
-                          initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                          initial={{ opacity: 0, y: -6, scale: 0.95 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                          transition={{ duration: motionFast }}
-                          className="absolute right-0 mt-2 w-48 overflow-hidden rounded-menu bg-popover py-1 shadow-2xl z-(--z-overlay)"
+                          exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                          transition={
+                            reduce
+                              ? { duration: 0 }
+                              : {
+                                  default: M3_SPRING.expressive.fastSpatial,
+                                  opacity: M3_SPRING.expressive.fastEffects,
+                                }
+                          }
+                          className="absolute right-0 mt-2 w-60 origin-top-right overflow-hidden rounded-menu bg-popover py-1 shadow-2xl z-(--z-overlay)"
                         >
                           <Link
                             role="menuitem"

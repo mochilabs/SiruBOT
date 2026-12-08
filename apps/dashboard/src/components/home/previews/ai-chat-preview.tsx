@@ -6,6 +6,7 @@ import { m, useReducedMotion } from "framer-motion";
 import { Hash } from "lucide-react";
 
 import { motionBase } from "@/components/motion/durations";
+import { M3_EASE } from "@/components/motion/tokens";
 import { StreamingTypeText } from "@/components/streaming-type-text";
 import { TypingText } from "@/components/typing-text";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
@@ -72,7 +73,7 @@ function ChatTurn({ tool, time, phase, animate, onReplyDone }: ChatTurnProps) {
 		<m.div
 			initial={animate ? { opacity: 0 } : false}
 			animate={{ opacity: 1 }}
-			transition={{ duration: motionBase, ease: "easeOut" }}
+			transition={{ duration: motionBase, ease: M3_EASE.effectsDefault }}
 			className="shrink-0 space-y-3"
 		>
 			<div className="flex gap-2.5">
@@ -93,7 +94,7 @@ function ChatTurn({ tool, time, phase, animate, onReplyDone }: ChatTurnProps) {
 				<m.div
 					initial={animate ? { opacity: 0 } : false}
 					animate={{ opacity: 1 }}
-					transition={{ duration: motionBase, ease: "easeOut" }}
+					transition={{ duration: motionBase, ease: M3_EASE.effectsDefault }}
 					className="flex gap-2.5"
 				>
 					<div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full">

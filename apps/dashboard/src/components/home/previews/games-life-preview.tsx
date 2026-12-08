@@ -7,6 +7,7 @@ import { Check, CloudSun, Hash, RotateCcw } from "lucide-react";
 
 import { SiruIcon } from "@/components/home/siru-icon";
 import { motionBase } from "@/components/motion/durations";
+import { M3_EASE } from "@/components/motion/tokens";
 import type { SiruIconName } from "@/lib/brand-assets";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +29,7 @@ function CountUp({ to, active }: { to: number; active: boolean }) {
 			setValue(to);
 			return undefined;
 		}
-		const controls = animate(0, to, { duration: 0.8, ease: "easeOut", onUpdate: (latest) => setValue(Math.round(latest)) });
+		const controls = animate(0, to, { duration: 0.8, ease: M3_EASE.effectsSlow, onUpdate: (latest) => setValue(Math.round(latest)) });
 		return () => controls.stop();
 	}, [active, to, shouldReduce]);
 	return <span className="tabular-nums">{value}</span>;
@@ -47,7 +48,7 @@ function Tile({
 }) {
 	return (
 		<m.li
-			variants={{ hidden: { opacity: 0, y: 8 }, visible: { opacity: 1, y: 0, transition: { duration: motionBase, ease: [0.22, 1, 0.36, 1] } } }}
+			variants={{ hidden: { opacity: 0, y: 8 }, visible: { opacity: 1, y: 0, transition: { duration: motionBase, ease: M3_EASE.effectsDefault } } }}
 			className="flex flex-col justify-between gap-2.5 rounded-control bg-discord-bg p-3.5"
 		>
 			<div className="flex items-center justify-between gap-2 text-xs">
