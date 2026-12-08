@@ -754,9 +754,9 @@ html {
 }
 
 /* 루트에 배경이 없으면 body 배경이 캔버스 색이 돼서, 탭바 아래 제스처 영역과 오버스크롤이 페이지 배경색으로 칠해져요.
-   탭바가 보이는 동안은 캔버스를 탭바 색으로 맞추고, body는 자기 영역만 칠해요 */
+   모바일에서는 캔버스를 탭바 색으로 맞추고, body는 자기 영역만 칠해요 */
 @media (max-width: 767px) {
-	html:not([data-tabbar-off]) {
+	html {
 		background-color: var(--surface-1);
 	}
 }
@@ -780,12 +780,9 @@ html {
 
 
 /* Home backdrop: 히어로 중앙 쇼케이스 뒤쪽에만 옅은 핑크 위계를 한 번 깔아요. */
-/* 모바일 하단 탭바가 차지하는 높이 — 숨기는 화면(서버 설정)에서는 0으로 둬서 여백·떠 있는 버튼이 같이 내려가요 */
+/* 모바일 하단 탭바가 차지하는 높이 */
 :root {
   --tabbar-h: 4rem;
   /* Chrome의 하단 chin이 사라졌을 때의 최대 안전 영역. 미지원 브라우저는 현재 안전 영역으로 대신해요 */
   --safe-bottom-max: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
-}
-:root[data-tabbar-off] {
-  --tabbar-h: 0px;
 }

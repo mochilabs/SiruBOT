@@ -7,7 +7,6 @@ import {
   DEFAULT_BIRTHDAY_CARD,
 } from "@sirubot/utils/birthdayCelebration";
 import type { GreetingConfig } from "@sirubot/utils/memberGreeting";
-import { Cake } from "lucide-react";
 
 import { RoleSelect } from "@/components/discord/role-select";
 import { Field } from "@/components/primitives/field";
@@ -131,7 +130,6 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
   return (
     <FeaturePage
       header={{
-        icon: <Cake className="h-5 w-5" />,
         title: "생일 축하",
         description: "생일 축하를 켠 멤버를 매일 정해진 시각에 카드와 함께 축하해요.",
         toggle: enabledToggle,

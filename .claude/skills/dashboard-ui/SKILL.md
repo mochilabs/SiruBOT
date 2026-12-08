@@ -63,10 +63,11 @@ Discord colors only via `--discord-*` tokens; accept raw Discord API shapes (bit
 Derived from the player page (`components/player/`, `app/player/[id]/`); apply to every dashboard page. Check at 375px and 1280px.
 
 Nesting
-- One card level. Sections inside a card are divider groups (`flex flex-col gap-4 border-t border-border-subtle pt-5`), never a tinted rounded box inside the card. Exceptions: a single hero block (now-playing), dialogs, grid tiles, Discord mock frames.
+- One card level. Sections inside a card are divider groups (`flex flex-col gap-4 border-t border-border-subtle pt-5`), never a tinted rounded box inside the card. Exceptions: a single hero block (now-playing), dialogs, Discord mock frames, and previews or editor canvases inside a feature screen, which all use `PREVIEW_BOX_CLASS` (`feature-layout.tsx`) so every inner box looks the same.
 - List rows: no resting background. `rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2`, rows spaced `space-y-0.5` (or `divide-y divide-border-subtle` for table-like rows).
 - Buttons inside a boxed area or row are `ghost`; keep `secondary`/`primary` for page-level actions and form submits. Rare or destructive actions (reset, clear) go inside `FeatureAdvanced` or an overflow menu, not on their own row.
-- On mobile a page whose only wrapper is a Card drops it: `max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none max-sm:overflow-visible`. `overflow-visible` is required or the inputs' `shadow-control-boundary` gets clipped. Do not mix carded and card-less sections on one screen: the inset difference reads as a misaligned column (wrap headings `max-sm:pr-4` only to correct it).
+- Server feature screens and the feature hub use the page layout of every other page: a page title (`PanelHeader page`, with the toggle on its right) above one card (`FeaturePageFrame`), on every breakpoint. The title stays while a screen loads; the loading skeleton and errors render inside the card through `FeaturePage`. Outer padding and width come from the server page layout; screens add none (`feature-page.guard.test.ts`).
+- Every page has the same mobile inset: `Container` padding (16px, no `className` override) + card padding from the `Card` `padding` variant (`sm`/`md`/`lg` are all 16px on mobile, `md` 24px and `lg` 28px from `sm`). Cards stay on every breakpoint; never add `max-sm:` / `max-md:` padding or background overrides to a Card. `layout-inset.guard.test.ts` enforces it.
 
 Mobile flows
 - Add/search flows become a bottom `Sheet` (`side="bottom"`, fixed `h-[85dvh]`, `rounded-t-dialog`, `pb-[max(1.25rem,env(safe-area-inset-bottom))]`) opened from a trigger row inside the page. Render the body once, switched by `useMediaQuery` (`@/hooks/use-media-query`), not twice with CSS `hidden` (duplicate ids and state).
@@ -83,7 +84,7 @@ Touch and hierarchy
 
 Fixed and sticky UI
 - Floating UI renders through `Portal` (a transformed ancestor breaks `fixed`). Above the tab bar: `bottom-[calc(var(--tabbar-h)+0.75rem+env(safe-area-inset-bottom))] z-(--z-float)`.
-- Do not make a tall multi-section card `sticky` (flex children shrink and squash; row height equals card height). When a key card or `PanelHeader` scrolls away, show a compact bar instead: `IntersectionObserver` with `rootMargin: -<navbar px> 0 0 0`, shown when `!isIntersecting && boundingClientRect.top < <navbar px>` (navbar is h-16, so 64), rendered through `Portal`. See `now-playing-card.tsx` and `PanelHeader`'s sticky mobile title bar (`settings-shared.tsx`, below `lg`, feature screens only, `top-(--navbar-h) z-(--z-float)`, opaque `bg-background border-b border-border-subtle`, back + icon + title + `ChevronsUpDown`, no server name).
+- Do not make a tall multi-section card `sticky` (flex children shrink and squash; row height equals card height). When a key card or `PanelHeader` scrolls away, show a compact bar instead: `IntersectionObserver` with `rootMargin: -<navbar px> 0 0 0`, shown when `!isIntersecting && boundingClientRect.top < <navbar px>` (navbar is h-16, so 64), rendered through `Portal`. See `now-playing-card.tsx`. Server pages below `lg` have no extra bar: the page title becomes a "☰ + title" button (`OpenFeatureMenu` context, `PanelHeader`) that opens the desktop sidebar's nav list in a left `Sheet`, with the server selector at the top of that drawer. Search and theme move into the profile menu below `md`. On `lg` the title shows the active nav item's own icon (`PanelNavIcon`).
 
 ## Scroll & motion effects
 

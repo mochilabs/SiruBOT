@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Database, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import useSWR from "swr";
 
 import { StatCard } from "@/components/data/stat-card";
@@ -73,7 +73,6 @@ export function OverviewPanel() {
 		<div className="space-y-8">
 			<Card padding="md" className="space-y-6">
 				<PanelHeader
-					icon={<Database size={20} />}
 					title="데이터베이스 집계 현황"
 					description="등록된 길드, 유저, 트랙, 명령어, 티켓, 소셜 알림 구독 현황이에요."
 					action={

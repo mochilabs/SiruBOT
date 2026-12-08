@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 
 import { AssetPicker } from "../asset-picker";
+import { PREVIEW_BOX_CLASS } from "../feature-layout";
 
 import { useDesignUpload } from "./use-design-upload";
 import { useListEditor } from "./use-list-editor";
@@ -142,7 +143,7 @@ export function CustomCommandDesigner({
 			{design.items.map((item, index) => (
 				<div
 					key={itemKeys[index] ?? index}
-					className="space-y-2 rounded-menu bg-surface-2 p-3"
+					className="space-y-2 border-t border-border-subtle pt-3 first:border-t-0 first:pt-0"
 				>
 					<div className="flex items-center gap-2">
 						<Select
@@ -363,10 +364,10 @@ export function CustomCommandDesigner({
 
 export function DesignPreview({ design }: { design: CustomCommandDesign }) {
 	return (
-		<div className="rounded-menu border border-border bg-surface-1 p-3">
+		<div className={PREVIEW_BOX_CLASS}>
 			<p className="mb-2 text-xs text-muted-foreground">미리보기 (근사치)</p>
 			<div
-				className="space-y-1 rounded-menu border-l-4 bg-surface-2 p-3"
+				className="space-y-1 rounded-menu border-l-4 bg-surface-1 p-3"
 				style={{ borderLeftColor: accentHex(design.accentColor) }}
 			>
 				{design.items.map((item, index) => {

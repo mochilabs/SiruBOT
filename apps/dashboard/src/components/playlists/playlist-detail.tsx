@@ -258,7 +258,7 @@ export function PlaylistDetail({
 
 	return (
 		<div className="flex flex-col gap-6 h-full">
-			<Card padding="md" className="max-md:p-4">
+			<Card padding="md">
 				<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:flex md:flex-row md:justify-between md:gap-3">
 					<div className="min-w-0 flex-1 max-md:contents">
 						<div className="flex items-center gap-3 max-md:col-start-1 max-md:row-start-1">

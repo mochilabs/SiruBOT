@@ -2,10 +2,13 @@
 
 import type { ReactNode } from "react";
 import { useEffect, useMemo } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { ChartBar, House, ListMusic, Server, User } from "lucide-react";
+import useSWR from "swr";
 
+import type { EnrichedGuild } from "@/components/servers/guild-card.types";
 import {
 	Command,
 	CommandDialog,
@@ -14,7 +17,9 @@ import {
 	CommandInput,
 	CommandItem,
 	CommandList,
+	CommandShortcut,
 } from "@/components/ui/command";
+import { discordGuildIconUrl } from "@/lib/discord-cdn";
 import { useUIStore } from "@/store/use-ui-store";
 
 interface CommandItemData {
@@ -22,7 +27,20 @@ interface CommandItemData {
 	label: string;
 	icon: ReactNode;
 	group: string;
+	hint?: string;
+	keywords?: string[];
 	onSelect: () => void;
+}
+
+function PaletteGuildIcon({ guild }: { guild: EnrichedGuild }) {
+	if (guild.icon) {
+		return <Image src={discordGuildIconUrl(guild.id, guild.icon, 64)} alt="" width={20} height={20} className="size-5 shrink-0 rounded-guild object-cover" />;
+	}
+	return (
+		<span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-guild bg-surface-2 text-2xs font-semibold text-muted-foreground">
+			{guild.name.slice(0, 1)}
+		</span>
+	);
 }
 
 const NAV_ICONS = {
@@ -52,6 +70,21 @@ export function GlobalCommandPalette() {
 		return () => document.removeEventListener("keydown", handler);
 	}, [open, setOpen]);
 
+	const { data: serverList } = useSWR<{ guilds: EnrichedGuild[] }>(open && status === "authenticated" ? "/api/servers" : null);
+
+	const serverItems = useMemo<CommandItemData[]>(() => {
+		const installed = (serverList?.guilds ?? []).filter((guild) => guild.isInstalled);
+		return installed.flatMap((guild) => {
+			const icon = <PaletteGuildIcon guild={guild} />;
+			const entries: CommandItemData[] = [];
+			if (guild.isManageable) {
+				entries.push({ id: `server-dashboard-${guild.id}`, label: guild.name, hint: "대시보드", keywords: [guild.name, "대시보드", "설정"], icon, group: "서버", onSelect: () => router.push(`/servers/${guild.id}`) });
+			}
+			entries.push({ id: `server-player-${guild.id}`, label: guild.name, hint: "플레이어", keywords: [guild.name, "플레이어", "재생"], icon, group: "서버", onSelect: () => router.push(`/player/${guild.id}`) });
+			return entries;
+		});
+	}, [serverList, router]);
+
 	const items = useMemo<CommandItemData[]>(() => {
 		const authenticated = status === "authenticated";
 		const nav = (href: string) => () => router.push(href);
@@ -78,7 +111,7 @@ export function GlobalCommandPalette() {
 	}, [status, router]);
 
 	const handleSelect = (itemValue: string) => {
-		const item = items.find((i) => i.id === itemValue);
+		const item = items.find((i) => i.id === itemValue) ?? serverItems.find((i) => i.id === itemValue);
 		if (item) {
 			item.onSelect();
 			setOpen(false);
@@ -86,9 +119,9 @@ export function GlobalCommandPalette() {
 	};
 
 	return (
-		<CommandDialog open={open} onOpenChange={(next) => setOpen(next)} title="명령 팔레트" description="페이지를 검색해 이동해요.">
+		<CommandDialog open={open} onOpenChange={(next) => setOpen(next)} title="명령 팔레트" description="페이지나 서버를 검색해 이동해요.">
 			<Command>
-				<CommandInput placeholder="페이지 검색..." />
+				<CommandInput placeholder="페이지나 서버 검색..." />
 				<CommandList>
 					<CommandEmpty>결과가 없어요.</CommandEmpty>
 					<CommandGroup heading="이동">
@@ -99,6 +132,17 @@ export function GlobalCommandPalette() {
 							</CommandItem>
 						))}
 					</CommandGroup>
+					{serverItems.length > 0 && (
+						<CommandGroup heading="서버">
+							{serverItems.map((item) => (
+								<CommandItem key={item.id} value={item.id} keywords={item.keywords} onSelect={handleSelect}>
+									{item.icon}
+									<span className="min-w-0 flex-1 truncate">{item.label}</span>
+									<CommandShortcut className="tracking-normal">{item.hint}</CommandShortcut>
+								</CommandItem>
+							))}
+						</CommandGroup>
+					)}
 				</CommandList>
 			</Command>
 		</CommandDialog>

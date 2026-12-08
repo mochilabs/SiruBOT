@@ -7,14 +7,15 @@ import { BarChart3, Music, Play, User } from "lucide-react";
 import type { StatsServerStatsResponse } from "@/app/api/servers/[id]/stats/route";
 import { StatCard } from "@/components/data/stat-card";
 import { EmptyState } from "@/components/primitives/empty-state";
-import { FEATURE_CARD_CLASS, PanelHeader } from "@/components/servers/settings-shared";
 import { TrackTitleLink } from "@/components/track-title-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toError } from "@/lib/api-error";
 import { useAuthedSWR } from "@/lib/swr";
+
+import { FeatureSection } from "./feature-layout";
+import { FeaturePage } from "./feature-page";
 
 const RANGE_TABS = [
   { key: "1", label: "24시간" },
@@ -215,7 +216,7 @@ function ServerStatsPanel({ guildId, range }: { guildId: string; range: RangeKey
   }
 
   return (
-    <div className="space-y-6 animate-page-in">
+    <div className="flex flex-col gap-6 animate-page-in">
       <div className="grid grid-cols-2 gap-3">
         <StatCard className={INSET_TILE} icon={Play} label="총 재생" value={data.totalPlays} />
         <StatCard
@@ -227,26 +228,15 @@ function ServerStatsPanel({ guildId, range }: { guildId: string; range: RangeKey
         />
       </div>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-foreground">많이 재생된 트랙</h3>
-          <Badge variant="primary" size="sm">
-            TOP {Math.min(data.topTracks.length, 10)}
-          </Badge>
-        </div>
+      <FeatureSection title="많이 재생된 트랙" titleSuffix={<span className="ml-1.5 text-sm font-medium text-muted-foreground">TOP {Math.min(data.topTracks.length, 10)}</span>}>
         <TopTrackList tracks={data.topTracks} />
-      </section>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="space-y-3">
-          <h3 className="text-sm font-bold text-foreground">요청자 순위</h3>
-          <RequesterList requesters={data.topRequesters} />
-        </section>
-        <section className="space-y-3">
-          <h3 className="text-sm font-bold text-foreground">일별 재생</h3>
-          <DailyBars dailyCounts={data.dailyCounts} />
-        </section>
-      </div>
+      </FeatureSection>
+      <FeatureSection title="요청자 순위">
+        <RequesterList requesters={data.topRequesters} />
+      </FeatureSection>
+      <FeatureSection title="일별 재생">
+        <DailyBars dailyCounts={data.dailyCounts} />
+      </FeatureSection>
     </div>
   );
 }
@@ -255,30 +245,32 @@ export default function ServerStatsTab({ guildId }: { guildId: string }) {
   const [range, setRange] = useState<RangeKey>("7");
 
   return (
-    <Card padding="lg" className={FEATURE_CARD_CLASS}>
-      <PanelHeader
-        icon={<BarChart3 className="h-5 w-5" />}
-        title="통계"
-        description="기간별 재생 기록과 요청자 순위를 확인해요."
-      />
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="통계 기간 필터">
-        {RANGE_TABS.map((item) => (
-          <Button
-            key={item.key}
-            variant="state-toggle"
-            size="sm"
-            className="min-h-9 pointer-coarse:min-h-11 px-3"
-            active={item.key === range}
-            aria-pressed={item.key === range}
-            onClick={() => setRange(item.key)}
-          >
-            {item.label}
-          </Button>
-        ))}
-      </div>
+    <FeaturePage
+      header={{
+        title: "통계",
+        description: "기간별 재생 기록과 요청자 순위를 확인해요.",
+        action: (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="통계 기간 필터">
+            {RANGE_TABS.map((item) => (
+              <Button
+                key={item.key}
+                variant="state-toggle"
+                size="sm"
+                className="min-h-9 px-3 pointer-coarse:min-h-11"
+                active={item.key === range}
+                aria-pressed={item.key === range}
+                onClick={() => setRange(item.key)}
+              >
+                {item.label}
+              </Button>
+            ))}
+          </div>
+        ),
+      }}
+    >
       <div aria-live="polite">
         <ServerStatsPanel guildId={guildId} range={range} />
       </div>
-    </Card>
+    </FeaturePage>
   );
 }

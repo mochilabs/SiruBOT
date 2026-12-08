@@ -24,7 +24,7 @@ export default function MessageBuilderUsagePage() {
           빌더 단독 보기
         </Link>
       </nav>
-      <Card padding="lg" className="max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
+      <Card padding="lg" className="">
         <UsageDemos />
       </Card>
     </Container>

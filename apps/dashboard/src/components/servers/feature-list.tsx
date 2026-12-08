@@ -4,11 +4,10 @@ import { type ReactNode, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type BotModuleId, isModuleDisabled } from "@sirubot/utils/modules";
-import { ChevronRight, ExternalLink, LayoutGrid } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import { useSWRConfig } from "swr";
 
 import { SectionLabel } from "@/components/primitives/section-label";
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGuildChannels } from "@/hooks/use-guild-settings";
 import { useServerSummary } from "@/hooks/use-server-summary";
@@ -21,7 +20,7 @@ import { featureStatusLine, type FeatureStatusLookups, type StatusLine } from ".
 import { InstantSwitch, type InstantToggleBinding, useInstantToggle } from "./instant-switch";
 import { toggleModuleDisabled } from "./module-toggle";
 import type { ServerTabKey } from "./server-tabs";
-import { FEATURE_CARD_CLASS, PanelError, PanelHeader } from "./settings-shared";
+import { FeaturePageFrame, PanelError, PanelHeader } from "./settings-shared";
 
 function statusToneClass(tone: StatusLine["tone"]): string {
 	if (tone === "warning") return "font-medium text-warning";
@@ -201,14 +200,13 @@ function ModuleFeatureGroup({
 	);
 }
 
+function FeatureListHeader() {
+	return <PanelHeader page title="기능 목록" description="서버에서 쓸 기능을 켜고 설정해요." />;
+}
+
 function FeatureListSkeleton() {
 	return (
-		<Card padding="lg" className={FEATURE_CARD_CLASS} role="status" aria-label="기능 목록 불러오는 중...">
-			<div className="space-y-1.5">
-				<Skeleton.Line width="6rem" height="h-6" />
-				<Skeleton.Line width="14rem" height="h-4" />
-			</div>
-			<div className="flex flex-col gap-5">
+		<div className="flex flex-col gap-5" role="status" aria-label="기능 목록 불러오는 중...">
 				{[4, 3, 5].map((rows, groupIdx) => (
 					<div
 						key={groupIdx}
@@ -231,8 +229,7 @@ function FeatureListSkeleton() {
 						</div>
 					</div>
 				))}
-			</div>
-		</Card>
+		</div>
 	);
 }
 
@@ -243,11 +240,16 @@ export interface FeatureListProps {
 
 export function FeatureList({ guildId, onSelect }: FeatureListProps) {
 	const router = useRouter();
-	const { data: summary, error, isLoading, patch, reload } = useServerSummary(guildId);
+	const { data: summary, error, patch, reload } = useServerSummary(guildId);
 	const { channels } = useGuildChannels(guildId, true);
 
-	if (isLoading || (!summary && !error)) return <FeatureListSkeleton />;
-	if (error || !summary) return <PanelError error={error ?? new ApiError("상태를 불러오지 못했어요.", true)} onRetry={reload} />;
+	if (!summary || error) {
+		return (
+			<FeaturePageFrame header={<FeatureListHeader />}>
+				{error ? <PanelError error={error} onRetry={reload} /> : <FeatureListSkeleton />}
+			</FeaturePageFrame>
+		);
+	}
 
 	const lookups: FeatureStatusLookups = { channels };
 
@@ -258,12 +260,7 @@ export function FeatureList({ guildId, onSelect }: FeatureListProps) {
 	};
 
 	return (
-		<Card padding="lg" className={FEATURE_CARD_CLASS}>
-			<PanelHeader
-				icon={<LayoutGrid className="h-5 w-5" />}
-				title="기능 목록"
-				description="서버에서 쓸 기능을 켜고 설정해요."
-			/>
+		<FeaturePageFrame header={<FeatureListHeader />}>
 			<div className="flex flex-col gap-5">
 				{FEATURE_GROUPS.map((group) =>
 					group.module ? (
@@ -296,6 +293,6 @@ export function FeatureList({ guildId, onSelect }: FeatureListProps) {
 					),
 				)}
 			</div>
-		</Card>
+		</FeaturePageFrame>
 	);
 }

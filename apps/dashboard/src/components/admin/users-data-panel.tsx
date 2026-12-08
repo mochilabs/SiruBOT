@@ -50,7 +50,6 @@ export function UsersDataPanel() {
 		<div className="space-y-6">
 			<Card padding="md" className="space-y-5">
 				<PanelHeader
-					icon={<UserRound size={20} />}
 					title="유저 프로필과 AI 기억 데이터 수정"
 					description="유저별 한줄 소개와 생일, 시루 AI 장기 기억(MEMORY.md)과 단기 대화 기억을 조회하고 편집해요."
 				/>

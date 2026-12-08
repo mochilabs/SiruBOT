@@ -1,7 +1,6 @@
 "use client";
 
 import { DEFAULT_GREETINGS, type GreetingKind } from "@sirubot/utils/memberGreeting";
-import { UserMinus, UserPlus } from "lucide-react";
 
 import { useGuildChannels } from "@/hooks/use-guild-settings";
 import { useGreetingKind } from "@/hooks/use-member-greeting";
@@ -92,7 +91,6 @@ export function MemberGreetingSettings({
   return (
     <FeaturePage
       header={{
-        icon: kind === "welcome" ? <UserPlus className="h-5 w-5" /> : <UserMinus className="h-5 w-5" />,
         title: meta.label,
         description: copy.description,
         toggle: enabledToggle,

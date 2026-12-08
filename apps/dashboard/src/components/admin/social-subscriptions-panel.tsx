@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, Search, Settings2, Trash2 } from "lucide-react";
+import { Search, Settings2, Trash2 } from "lucide-react";
 import useSWR from "swr";
 
 import { type AdminSocialSubscription,SocialEditDialog } from "@/components/admin/social-edit-dialog";
@@ -93,7 +93,6 @@ export function SocialSubscriptionsPanel() {
 		<div className="space-y-6">
 			<Card padding="md" className="space-y-5">
 				<PanelHeader
-					icon={<Bell size={20} />}
 					title="소셜 알림 구독 전역 관리"
 					description="유튜브, 치지직, 트위치 알림 구독의 전송 상태와 메시지 템플릿을 관리해요."
 				/>

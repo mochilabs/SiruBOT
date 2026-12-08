@@ -26,14 +26,6 @@ export default function DashboardLayoutPreview() {
               icon={null}
             />
           }
-          mobileSwitcher={
-            <ServerSwitcher
-              variant="compact"
-              guildId={STUB_GUILD_ID}
-              guildName="데모 서버"
-              icon={null}
-            />
-          }
         />
       </StubGate>
     </Container>

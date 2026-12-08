@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { BotAdminEmojiItem, BotAdminNodeItem, BotAdminReloadStore } from "@sirubot/utils/botAdmin";
 import { formatUptime } from "@sirubot/utils/time";
-import { PlugZap, PowerOff, RadioTower, RotateCcw, Smile } from "lucide-react";
+import { PlugZap, PowerOff, RadioTower, RotateCcw } from "lucide-react";
 import useSWR from "swr";
 
 import { RefreshSpinIcon } from "@/components/motion/ui-icons";
@@ -80,7 +80,6 @@ export function NodesAndControlPanel() {
 		<div className="space-y-6">
 			<Card padding="md" className="space-y-5">
 				<PanelHeader
-					icon={<RadioTower size={20} />}
 					title="봇 Lavalink 노드 연결 제어"
 					description="봇 프로세스에 연결된 Lavalink 노드의 세션, 핑, 부하를 확인하고 재연결하거나 연결을 해제해요."
 					action={
@@ -191,7 +190,6 @@ export function NodesAndControlPanel() {
 			<Card padding="md" className="gap-0">
 				<section className="space-y-4">
 					<PanelHeader
-						icon={<Smile size={20} />}
 						title="앱 이모지"
 						description="애플리케이션에 등록된 이모지를 조회하거나 로컬 리소스와 동기화해요."
 						action={
@@ -243,7 +241,6 @@ export function NodesAndControlPanel() {
 
 				<section className="mt-6 space-y-4 border-t border-border-subtle pt-6">
 					<PanelHeader
-						icon={<RotateCcw size={20} />}
 						title="Sapphire 스토어 리로드"
 						description="모든 봇 프로세스의 명령어, 리스너, 인터랙션 핸들러를 재시작 없이 다시 불러와요."
 						action={

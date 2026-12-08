@@ -39,20 +39,12 @@ export default function ServerDashboardLoading() {
             </div>
           </Card>
 
-          <div className="w-full min-w-0 flex-1">
-            <div aria-hidden className="mb-3 flex gap-2 lg:hidden">
-              <Skeleton className="min-h-11 flex-1 rounded-menu" />
+          <div aria-hidden className="flex w-full min-w-0 flex-1 flex-col gap-4 sm:gap-6">
+            <div className="space-y-2">
+              <Skeleton.Line width="9rem" height="h-9" />
+              <Skeleton.Line width="16rem" height="h-4" />
             </div>
-
-            <Card
-              aria-hidden
-              padding="lg"
-              className="gap-6 overflow-visible max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none"
-            >
-              <div className="space-y-1.5">
-                <Skeleton.Line width="6rem" height="h-6" />
-                <Skeleton.Line width="14rem" height="h-4" />
-              </div>
+            <Card padding="lg" className="gap-6 overflow-visible">
               <div className="flex flex-col gap-5">
                 {FEATURE_LIST_SKELETON_GROUPS.map((rows, groupIdx) => (
                   <div

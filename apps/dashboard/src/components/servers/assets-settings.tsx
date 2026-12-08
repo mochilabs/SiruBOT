@@ -5,9 +5,7 @@ import { Check, Images, Pencil, X } from "lucide-react";
 
 import { UploadProgressIcon } from "@/components/motion/form-icons";
 import { CopyCheckIcon, TrashConfirmIcon } from "@/components/motion/ui-icons";
-import { EmptyState } from "@/components/primitives/empty-state";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useConfirmDelete } from "@/hooks/use-confirm-delete";
@@ -20,7 +18,9 @@ import {
 import { cn } from "@/lib/utils";
 import { withPending } from "@/lib/with-pending";
 
-import { FEATURE_CARD_CLASS, InfoBox, PanelError, PanelHeader, PanelLoading } from "./settings-shared";
+import { CollectionEmpty, CollectionList, CollectionSection } from "./feature-collection";
+import { PREVIEW_BOX_CLASS } from "./feature-layout";
+import { FeaturePage } from "./feature-page";
 const assetDateFormat = new Intl.DateTimeFormat("ko-KR", {
   year: "numeric",
   month: "long",
@@ -123,28 +123,24 @@ function AssetsPanel({ guildId }: { guildId: string }) {
     }
   };
 
-  if (loading) return <PanelLoading label="이미지 에셋 불러오는 중..." />;
-  if (loadError)
-    return (
-      <PanelError
-        error={loadError}
-        onRetry={() => {
-          refresh();
-        }}
-      />
-    );
+  const uploadButton = (size?: "sm") => (
+    <Button
+      variant="primary"
+      size={size}
+      icon={<UploadProgressIcon uploading={uploading} size={16} />}
+      disabled={uploading}
+      onClick={() => fileInputRef.current?.click()}
+    >
+      {uploading ? "올리는 중..." : "이미지 올리기"}
+    </Button>
+  );
 
   return (
-    <Card padding="lg" className={FEATURE_CARD_CLASS}>
-      <PanelHeader
-        icon={<Images className="h-5 w-5" />}
-        title="에셋"
-        description={
-          assets.length > 0
-            ? `커스텀 명령어의 썸네일과 갤러리에 쓰는 이미지 ${assets.length}개를 관리해요.`
-            : "커스텀 명령어의 썸네일과 갤러리에 쓰는 이미지를 한곳에서 관리해요."
-        }
-        action={
+    <FeaturePage
+      header={{
+        title: "에셋",
+        description: "커스텀 명령어의 썸네일과 갤러리에 쓰는 이미지를 한곳에서 관리해요.",
+        action: (
           <>
             <input
               ref={fileInputRef}
@@ -154,40 +150,31 @@ function AssetsPanel({ guildId }: { guildId: string }) {
               className="hidden"
               onChange={handleFileInput}
             />
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<UploadProgressIcon uploading={uploading} size={16} />}
-              disabled={uploading}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              {uploading ? "올리는 중..." : "이미지 올리기"}
-            </Button>
+            {uploadButton("sm")}
           </>
-        }
-      />
-
+        ),
+      }}
+      loading={loading}
+      error={loadError}
+      onRetry={refresh}
+    >
+      <CollectionSection
+        title="이미지 목록"
+        count={`${assets.length}개`}
+        footer="PNG, JPEG, WebP, GIF 형식으로 이미지 하나당 최대 8MB까지 올릴 수 있어요. 삭제하면 그 주소를 쓰는 명령어 이름을 알려드려요."
+      >
       {assets.length === 0 ? (
-        <EmptyState
+        <CollectionEmpty
           icon={Images}
           title="등록된 이미지가 없어요"
           description="이미지를 올리면 커스텀 명령어의 썸네일과 갤러리에서 바로 쓸 수 있어요."
-          action={
-            <Button
-              variant="primary"
-              icon={<UploadProgressIcon uploading={uploading} size={16} />}
-              disabled={uploading}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              첫 이미지 올리기
-            </Button>
-          }
+          action={uploadButton()}
         />
       ) : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <CollectionList layout="grid">
           {assets.map((asset) => (
             <li key={asset.id}>
-              <div className="flex h-full flex-col gap-3 rounded-card bg-surface-2 p-3">
+              <div className={cn("flex h-full flex-col gap-3", PREVIEW_BOX_CLASS)}>
                 <div className="flex aspect-video w-full items-center justify-center overflow-hidden rounded-control bg-surface-1">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -278,21 +265,10 @@ function AssetsPanel({ guildId }: { guildId: string }) {
               </div>
             </li>
           ))}
-        </ul>
+        </CollectionList>
       )}
-
-      <InfoBox>
-        <p>
-          PNG, JPEG, WebP, GIF 형식으로 이미지 하나당 최대{" "}
-          <span className="font-semibold text-foreground">8MB</span>까지 올릴 수
-          있어요.
-        </p>
-        <p>
-          올린 이미지의 주소는 커스텀 명령어의 썸네일과 미디어 갤러리에 붙여 넣어
-          쓸 수 있고, 삭제하면 그 주소를 쓰는 명령어 이름을 알려드려요.
-        </p>
-      </InfoBox>
-    </Card>
+      </CollectionSection>
+    </FeaturePage>
   );
 }
 

@@ -7,16 +7,21 @@ import { cn } from "@/lib/utils";
 
 const AdvancedCounterContext = createContext<RefObject<number> | null>(null);
 
+export const PREVIEW_BOX_CLASS = "rounded-card bg-surface-2 p-4";
+
 export function FeatureScreen({ children }: { children: ReactNode }) {
 	const counter = useRef(0);
 	return <AdvancedCounterContext.Provider value={counter}>{children}</AdvancedCounterContext.Provider>;
 }
 
-export function FeatureSection({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
+export function FeatureSection({ title, titleSuffix, action, children, className }: { title: string; titleSuffix?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
 	return (
 		<section className={cn("flex flex-col gap-4 border-t border-border-subtle pt-5 first:border-t-0 first:pt-0", className)}>
 			<div className="flex min-h-8 items-center justify-between gap-3">
-				<h3 className="text-base font-bold text-foreground">{title}</h3>
+				<h3 className="text-base font-bold text-foreground">
+					{title}
+					{titleSuffix}
+				</h3>
 				{action && <div className="shrink-0">{action}</div>}
 			</div>
 			{children}

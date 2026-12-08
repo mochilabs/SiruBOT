@@ -1,7 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
-import { Link2, Quote, SmilePlus } from "lucide-react";
+import { useState } from "react";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
@@ -208,7 +207,6 @@ interface SimpleChatToolProps<F extends Partial<GuildSettings>> {
 	modeField: ModeField;
 	idsField: IdsField;
 	map: (settings: GuildSettings) => F;
-	icon: ReactNode;
 	title: string;
 	particle: "을" | "를";
 	description: string;
@@ -221,7 +219,6 @@ function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
 	modeField,
 	idsField,
 	map,
-	icon,
 	title,
 	particle,
 	description,
@@ -241,7 +238,6 @@ function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
 	return (
 		<SettingsPanel
 			panel={panel}
-			icon={icon}
 			title={title}
 			description={description}
 			toggle={toggle}
@@ -275,7 +271,6 @@ export function EmojiEnlargeSettings({ guildId }: { guildId: string }) {
 			modeField="emojiEnlargeMode"
 			idsField="emojiEnlargeChannelIds"
 			map={toEmojiEnlargeForm}
-			icon={<SmilePlus className="h-5 w-5" />}
 			title="이모지 확대"
 			particle="를"
 			description="커스텀 이모지만으로 보낸 메시지를 큰 이미지로 다시 보내줘요."
@@ -291,7 +286,6 @@ export function QuoteSettings({ guildId }: { guildId: string }) {
 			modeField="quoteMode"
 			idsField="quoteChannelIds"
 			map={toQuoteForm}
-			icon={<Quote className="h-5 w-5" />}
 			title="메시지 인용"
 			particle="을"
 			description="디스코드 메시지 링크를 보내면 내용을 카드로 인용해요."
@@ -332,7 +326,6 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 	return (
 		<SettingsPanel
 			panel={panel}
-			icon={<Link2 className="h-5 w-5" />}
 			title="임베드 복구"
 			description="링크 미리보기가 깨지는 사이트를 고쳐서 다시 보내줘요."
 			toggle={toggle}

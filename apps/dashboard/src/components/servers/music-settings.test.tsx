@@ -20,7 +20,7 @@ vi.mock("@/hooks/use-guild-settings", () => ({
 vi.mock("@/lib/notify", () => ({ notifyUndoable: vi.fn(), notifySaved: vi.fn(), notifyApiError: vi.fn() }));
 vi.mock("./mixer-info", () => ({ MixerInfoTip: () => null }));
 vi.mock("./settings-shared", () => ({
-  FEATURE_CARD_CLASS: "",
+  FeaturePageFrame: ({ header, children }: { header: React.ReactNode; children: React.ReactNode }) => <div>{header}{children}</div>,
   InfoBox: () => null,
   PanelError: () => null, PanelLoading: () => null, SaveBar: () => null,
   PanelHeader: ({ title }: { title: string }) => <h2>{title}</h2>,

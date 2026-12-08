@@ -13,6 +13,7 @@ import {
 	UserNodIcon
 } from "@/components/motion/tab-icons";
 import { SPRING_SNAPPY } from "@/components/motion/tokens";
+import { useLastServerHref } from "@/lib/last-server";
 import { cn } from "@/lib/utils";
 
 import { getNavHref, navLinks } from "./links";
@@ -29,6 +30,7 @@ const tabIcons: Record<string, ComponentType<TabIconProps>> = {
 const loadLayoutFeatures = () => import("framer-motion").then((mod) => mod.domMax);
 
 export function MobileTabBar({ status }: { status: "authenticated" | "unauthenticated" | "loading" }) {
+	const serversHref = useLastServerHref();
 	const reduce = useReducedMotion();
 	const currentPath = useNavActivePath();
 
@@ -43,12 +45,12 @@ export function MobileTabBar({ status }: { status: "authenticated" | "unauthenti
 					{navLinks.map((link) => {
 						const active = currentPath === link.href || currentPath.startsWith(`${link.href}/`);
 						const Icon = tabIcons[link.href] ?? GridTilesIcon;
-						const href = getNavHref(link, status);
+						const href = getNavHref(link.href === "/servers" ? { ...link, href: serversHref } : link, status);
 						return (
 							<li key={link.label} className="min-w-0 flex-1">
 								<Link
 									href={href}
-									onClick={(event) => handleNavPillClick(link.href, event)}
+									onClick={(event) => handleNavPillClick(href, event)}
 									aria-current={active ? "page" : undefined}
 									className={cn(
 										"group flex h-full min-h-11 touch-manipulation flex-col items-center justify-center gap-1 px-1 text-2xs transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",

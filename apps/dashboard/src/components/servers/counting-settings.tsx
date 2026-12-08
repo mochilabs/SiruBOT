@@ -1,7 +1,5 @@
 "use client";
 
-import { ListOrdered } from "lucide-react";
-
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
 import { Field } from "@/components/primitives/field";
@@ -69,7 +67,6 @@ function CountingSettingsPanel({ guildId }: { guildId: string }) {
 	return (
 		<SettingsPanel
 			panel={panel}
-			icon={<ListOrdered className="h-5 w-5" />}
 			title="카운팅"
 			description="지정 채널에서 멤버들이 숫자를 순서대로 세요."
 			toggle={toggle}

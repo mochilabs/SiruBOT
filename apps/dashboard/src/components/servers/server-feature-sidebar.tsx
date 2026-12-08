@@ -49,18 +49,107 @@ export function ServerNavGroupLabel({
   );
 }
 
-export function ServerFeatureSidebar({
+export function ServerFeatureNavList({
   items,
   active,
   onSelect,
   groupLabels,
-  header,
-}: ServerFeatureSidebarProps) {
+}: Omit<ServerFeatureSidebarProps, "header">) {
   const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const activeIndex = items.findIndex((item) => item.key === active);
   const getItemEl = (index: number) => itemRefs.current[index];
   const indicator = useSidebarIndicator(items, activeIndex, getItemEl);
 
+  return (
+    <div className="relative flex flex-col gap-0.5">
+      <SidebarIndicatorOverlay indicator={indicator} />
+      {items.map((item, idx) => {
+        const startsGroup = item.group !== items[idx - 1]?.group;
+        const groupTitle =
+          startsGroup && item.group ? groupLabels?.[item.group] : undefined;
+        const isActive = item.key === active;
+        return (
+          <Fragment key={item.key}>
+            {groupTitle ? (
+              <ServerNavGroupLabel first={idx === 0}>
+                {groupTitle}
+              </ServerNavGroupLabel>
+            ) : (
+              startsGroup &&
+              idx !== 0 && (
+                <div
+                  role="separator"
+                  className="mx-3 my-1 h-px bg-border"
+                />
+              )
+            )}
+            {item.href ? (
+              <Link
+                href={item.href}
+                ref={(el) => {
+                  itemRefs.current[idx] = el;
+                }}
+                className={cn(
+                  "relative z-10 flex w-full items-center gap-3 rounded-menu px-3.5 py-2 text-left pointer-coarse:min-h-11 text-sm font-medium text-foreground/70 transition-colors duration-fast hover:bg-surface-2 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                  item.dimmed && "opacity-55 hover:opacity-80",
+                )}
+              >
+                <span aria-hidden className="shrink-0 text-muted-foreground">
+                  {item.icon}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {item.dimmed && (
+                  <span className="shrink-0 text-2xs font-semibold text-muted-foreground">
+                    꺼짐
+                  </span>
+                )}
+                <ChevronRight size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                ref={(el) => {
+                  itemRefs.current[idx] = el;
+                }}
+                onClick={() => onSelect(item.key)}
+                aria-current={isActive ? "true" : undefined}
+                className={cn(
+                  "relative z-10 flex w-full items-center gap-3 rounded-menu border-0 px-3.5 py-2 text-left pointer-coarse:min-h-11 text-sm transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                  isActive
+                    ? "font-bold text-primary-text"
+                    : "font-medium text-foreground/70 hover:bg-surface-2 hover:text-foreground",
+                  item.dimmed && !isActive && "opacity-55 hover:opacity-80",
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "shrink-0 transition-colors duration-fast",
+                    isActive
+                      ? "text-primary-text"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {item.icon}
+                </span>
+                <span className="min-w-0 flex-1 truncate">
+                  {item.label}
+                </span>
+                {item.dimmed && (
+                  <span className="shrink-0 text-2xs font-semibold text-muted-foreground">
+                    꺼짐
+                  </span>
+                )}
+              </button>
+            )}
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ServerFeatureSidebar({ header, ...listProps }: ServerFeatureSidebarProps) {
   return (
     <nav
       className="hidden w-full lg:block lg:w-72 shrink-0 lg:sticky lg:top-20 lg:z-10"
@@ -75,91 +164,8 @@ export function ServerFeatureSidebar({
             {header}
           </div>
         )}
-        <div className="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2">
-          <SidebarIndicatorOverlay indicator={indicator} />
-
-          {items.map((item, idx) => {
-            const startsGroup = item.group !== items[idx - 1]?.group;
-            const groupTitle =
-              startsGroup && item.group ? groupLabels?.[item.group] : undefined;
-            const isActive = item.key === active;
-            return (
-              <Fragment key={item.key}>
-                {groupTitle ? (
-                  <ServerNavGroupLabel first={idx === 0}>
-                    {groupTitle}
-                  </ServerNavGroupLabel>
-                ) : (
-                  startsGroup &&
-                  idx !== 0 && (
-                    <div
-                      role="separator"
-                      className="mx-3 my-1 h-px bg-border"
-                    />
-                  )
-                )}
-                {item.href ? (
-                  <Link
-                    href={item.href}
-                    ref={(el) => {
-                      itemRefs.current[idx] = el;
-                    }}
-                    className={cn(
-                      "relative z-10 flex w-full items-center gap-3 rounded-menu px-3.5 py-2 text-left text-sm font-medium text-foreground/70 transition-colors duration-fast hover:bg-surface-2 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                      item.dimmed && "opacity-55 hover:opacity-80",
-                    )}
-                  >
-                    <span aria-hidden className="shrink-0 text-muted-foreground">
-                      {item.icon}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    {item.dimmed && (
-                      <span className="shrink-0 text-2xs font-semibold text-muted-foreground">
-                        꺼짐
-                      </span>
-                    )}
-                    <ChevronRight size={14} aria-hidden className="shrink-0 text-muted-foreground" />
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    ref={(el) => {
-                      itemRefs.current[idx] = el;
-                    }}
-                    onClick={() => onSelect(item.key)}
-                    aria-current={isActive ? "true" : undefined}
-                    className={cn(
-                      "relative z-10 flex w-full items-center gap-3 rounded-menu border-0 px-3.5 py-2 text-left text-sm transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                      isActive
-                        ? "font-bold text-primary-text"
-                        : "font-medium text-foreground/70 hover:bg-surface-2 hover:text-foreground",
-                      item.dimmed && !isActive && "opacity-55 hover:opacity-80",
-                    )}
-                  >
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "shrink-0 transition-colors duration-fast",
-                        isActive
-                          ? "text-primary-text"
-                          : "text-muted-foreground",
-                      )}
-                    >
-                      {item.icon}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">
-                      {item.label}
-                    </span>
-                    {item.dimmed && (
-                      <span className="shrink-0 text-2xs font-semibold text-muted-foreground">
-                        꺼짐
-                      </span>
-                    )}
-                  </button>
-                )}
-              </Fragment>
-            );
-          })}
+        <div className="min-h-0 flex-1 overflow-y-auto p-2">
+          <ServerFeatureNavList {...listProps} />
         </div>
       </Card>
     </nav>

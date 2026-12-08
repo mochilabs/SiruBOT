@@ -10,7 +10,7 @@ import {
   type ScheduledMessageRepeat,
   type ScheduledMessageSettings,
 } from "@sirubot/utils/scheduledMessage";
-import { CalendarClock, Trash2 } from "lucide-react";
+import { CalendarClock, Plus, Trash2 } from "lucide-react";
 import useSWR from "swr";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
@@ -19,7 +19,6 @@ import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { Field } from "@/components/primitives/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -34,8 +33,10 @@ import type { ScheduledMessageItem } from "@/lib/scheduled-messages";
 import { createApiFetcher } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
-import { FeatureAdvanced, FeatureScreen, FeatureSection } from "./feature-layout";
-import { ChannelListError, FEATURE_CARD_CLASS, InfoBox, PanelError, PanelHeader, PanelLoading, SaveBar } from "./settings-shared";
+import { CollectionAddPanel, CollectionEmpty, CollectionList, CollectionRow, CollectionSection } from "./feature-collection";
+import { FeatureAdvanced } from "./feature-layout";
+import { FeaturePage } from "./feature-page";
+import { ChannelListError } from "./settings-shared";
 
 interface ScheduledMessagesPayload {
   items: ScheduledMessageItem[];
@@ -83,7 +84,7 @@ function snippet(text: string, max: number): string {
 
 export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
   const base = `/api/servers/${guildId}/scheduled-messages`;
-  const { data, error, isLoading, mutate } = useSWR<ScheduledMessagesPayload>(base, fetcher);
+  const { data, error, mutate } = useSWR<ScheduledMessagesPayload>(base, fetcher);
   const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, true);
 
   const [channelId, setChannelId] = useState("");
@@ -91,6 +92,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
   const [runAt, setRunAt] = useState(defaultRunAt);
   const [repeat, setRepeat] = useState<ScheduledMessageRepeat>("none");
   const [creating, setCreating] = useState(false);
+  const [showAdd, setShowAdd] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<ScheduledMessageItem | null>(null);
@@ -135,6 +137,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
         setContent("");
         setRepeat("none");
         setRunAt(defaultRunAt());
+        setShowAdd(false);
         await mutate();
         toast.success("예약했어요.");
       } catch (err) {
@@ -158,50 +161,33 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
     });
   }, [base, deleteTarget, mutate]);
 
-  if (isLoading || (!data && !error)) return <PanelLoading label="예약 메시지 불러오는 중..." />;
-  if (error) return <PanelError error={toError(error, "예약 메시지를 불러오지 못했어요.")} onRetry={() => void mutate()} />;
-  if (!data || !limitForm) return <PanelLoading label="예약 메시지 불러오는 중..." />;
+  const header = {
+    icon: <CalendarClock className="h-5 w-5" />,
+    title: "예약 메시지",
+    description: "정해진 시각에 채널로 메시지를 보내요. 한 번만 보내거나 매일, 매주, 매월 반복할 수 있어요.",
+    action: (
+      <Button variant="primary" size="sm" icon={<Plus size={16} />} onClick={() => setShowAdd(true)}>
+        예약 추가
+      </Button>
+    ),
+  };
+
+  if (!data || !limitForm) {
+    return (
+      <FeaturePage
+        header={header}
+        loading={!error}
+        error={error ? toError(error, "예약 메시지를 불러오지 못했어요.") : null}
+        onRetry={() => void mutate()}
+      >
+        {null}
+      </FeaturePage>
+    );
+  }
 
   return (
-    <Card padding="lg" className={FEATURE_CARD_CLASS}>
-      <FeatureScreen>
-        <PanelHeader
-          icon={<CalendarClock className="h-5 w-5" />}
-          title="예약 메시지"
-          description="정해진 시각에 채널로 메시지를 보내요. 한 번만 보내거나 매일, 매주, 매월 반복할 수 있어요."
-        />
-
-        <FeatureSection title={`예약 목록 ${data.items.length}/${settings?.maxActive}`}>
-          {data.items.length === 0 ? (
-            <p className="py-2 text-sm text-muted-foreground">예약된 메시지가 없어요. 아래 새 예약에서 만들 수 있어요.</p>
-          ) : (
-            <ul>
-              {data.items.map((item) => (
-                <li key={item.seriesId} className="flex items-start justify-between gap-3 border-b border-border-subtle py-3 last:border-b-0">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-                      <Badge size="sm" variant={STATUS_BADGE[item.status].variant}>
-                        {STATUS_BADGE[item.status].label}
-                      </Badge>
-                      <span>{item.runAt}</span>
-                      <span>{item.repeat}</span>
-                      <span>#{channels?.find((c) => c.id === item.channelId)?.name ?? item.channelId}</span>
-                    </div>
-                    <p className="break-words text-sm text-foreground">{snippet(item.content, 120)}</p>
-                    {item.status === "failed" && item.lastError && (
-                      <p className="text-xs font-medium text-destructive">이유: {snippet(item.lastError, 160)}</p>
-                    )}
-                  </div>
-                  <Button variant="icon" size="icon-sm" aria-label="예약 삭제" onClick={() => setDeleteTarget(item)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </FeatureSection>
-
-        <FeatureSection title="새 예약">
+    <FeaturePage header={header} saveBar={{ dirty: limits.dirty, saving: limits.saving, onSave: handleSaveLimits, onDiscard: limits.reset }}>
+        <CollectionAddPanel open={showAdd} onOpenChange={setShowAdd} title="예약 추가">
           <Field label="보낼 채널">
             {channelsError ? (
               <ChannelListError error={channelsError} onRetry={reloadChannels} />
@@ -274,7 +260,48 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
           <Button variant="primary" size="md" loading={creating} onClick={() => void handleCreate()}>
             예약하기
           </Button>
-        </FeatureSection>
+        </CollectionAddPanel>
+
+        <CollectionSection
+          title="예약 목록"
+          count={`${data.items.length}/${settings?.maxActive}`}
+          footer="봇에게 채널 보기와 메시지 보내기 권한이 필요해요. 보내지 못하면 두 번 더 시도하고, 그래도 안 되면 만든 사람에게 DM으로 알려요. 디스코드 /공지 명령어로도 만들고 지울 수 있어요."
+        >
+          {data.items.length === 0 ? (
+            <CollectionEmpty
+              icon={CalendarClock}
+              title="예약된 메시지가 없어요"
+              description="정해진 시각에 보낼 메시지를 예약해 보세요."
+              action={
+                <Button variant="primary" icon={<Plus size={16} />} onClick={() => setShowAdd(true)}>
+                  예약 추가
+                </Button>
+              }
+            />
+          ) : (
+            <CollectionList>
+              {data.items.map((item) => (
+                <CollectionRow
+                  key={item.seriesId}
+                  title={snippet(item.content, 80)}
+                  badges={
+                    <Badge size="sm" variant={STATUS_BADGE[item.status].variant}>
+                      {STATUS_BADGE[item.status].label}
+                    </Badge>
+                  }
+                  meta={`${item.runAt} · ${item.repeat} · #${channels?.find((c) => c.id === item.channelId)?.name ?? item.channelId}`}
+                  actions={
+                    <Button variant="icon" size="sm" aria-label="예약 삭제" icon={<Trash2 size={14} />} onClick={() => setDeleteTarget(item)} />
+                  }
+                >
+                  {item.status === "failed" && item.lastError && (
+                    <p className="text-xs font-medium text-destructive">이유: {snippet(item.lastError, 160)}</p>
+                  )}
+                </CollectionRow>
+              ))}
+            </CollectionList>
+          )}
+        </CollectionSection>
 
         <FeatureAdvanced>
           <h4 className="text-sm font-bold text-foreground">상한과 간격</h4>
@@ -308,13 +335,6 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
           </div>
         </FeatureAdvanced>
 
-        <InfoBox>
-          <p>
-            봇에게 보낼 채널의 보기와 메시지 보내기 권한이 필요해요. 보내지 못하면 두 번 더 다시 시도하고, 그래도 안 되면 만든 사람에게 DM으로 알려요.
-            Discord에서는 <strong>/공지</strong> 명령으로도 만들고 지울 수 있어요.
-          </p>
-        </InfoBox>
-
         <ConfirmDialog
           open={deleteTarget !== null}
           title="예약 삭제"
@@ -326,8 +346,6 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
           {deleteTarget ? <>{deleteTarget.runAt} 예약({deleteTarget.repeat})을 지울까요? 반복 예약이면 이후 회차도 모두 사라져요.</> : null}
         </ConfirmDialog>
 
-        <SaveBar dirty={limits.dirty} saving={limits.saving} onSave={handleSaveLimits} onDiscard={limits.reset} />
-      </FeatureScreen>
-    </Card>
+    </FeaturePage>
   );
 }

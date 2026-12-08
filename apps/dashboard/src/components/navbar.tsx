@@ -3,17 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
-import { LogOut, Search, ShieldCheck, User } from "lucide-react";
+import { LogOut, Search, ShieldCheck } from "lucide-react";
 
 import { M3_SPRING } from "@/components/motion/tokens";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
+import { useLastServerHref } from "@/lib/last-server";
 import { useUIStore } from "@/store/use-ui-store";
 
 import { getNavHref, navLinks } from "./navbar/links";
@@ -22,12 +22,7 @@ import { handleNavPillClick, NavPendingReporter, useNavActivePath } from "./navb
 
 export function Navbar() {
   const { data: session, status } = useSession();
-  const pathname = usePathname();
-  const hideTabBar = /^\/(servers\/[^/]+|design\/dashboard)/.test(pathname);
-  useEffect(() => {
-    document.documentElement.toggleAttribute("data-tabbar-off", hideTabBar);
-    return () => document.documentElement.removeAttribute("data-tabbar-off");
-  }, [hideTabBar]);
+  const serversHref = useLastServerHref();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const currentTheme = resolvedTheme ?? theme;
   const [mounted, setMounted] = useState(false);
@@ -125,8 +120,8 @@ export function Navbar() {
         }`}
     >
       <nav className="h-[var(--navbar-h)] w-full shrink-0">
-        <div className="mx-auto grid h-full w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-2 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-8">
-          <Link href="/" className="group flex min-h-11 shrink-0 items-center gap-2 justify-self-start rounded-control px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <div className="mx-auto grid h-full w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-2 px-4 sm:px-6 md:grid-cols-[auto_1fr_auto] lg:gap-4 lg:px-8">
+          <Link href="/" className="group -ml-1 flex min-h-11 shrink-0 items-center gap-2 justify-self-start rounded-control px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0">
               <Image
                 src={SIRU_ASSETS.avatar}
@@ -140,7 +135,7 @@ export function Navbar() {
           </Link>
 
           <div className="contents">
-            <div ref={navContainerRef} className="relative hidden md:flex items-center gap-1 lg:gap-2">
+            <div ref={navContainerRef} className="relative hidden md:flex items-center gap-1 justify-self-start md:ml-4 lg:ml-6 lg:gap-2">
               {indicator && (
                 // transform x로만 이동해요 — left/width를 애니메이션하면 레이어가
                 // 매 프레임 재계산되며 텍스트가 세로로 겹쳐 보이는 잔상이 생겨요
@@ -154,12 +149,13 @@ export function Navbar() {
               )}
               {navLinks.map((link, i) => {
                 const active = isActiveLink(link.href);
+                const href = getNavHref(link.href === "/servers" ? { ...link, href: serversHref } : link, status);
                 return (
                 <Link
                   key={link.label}
                   ref={(el) => { navRefs.current[i] = el; }}
-                  href={getNavHref(link, status)}
-                  onClick={(event) => handleNavPillClick(link.href, event)}
+                  href={href}
+                  onClick={(event) => handleNavPillClick(href, event)}
                   aria-current={active ? "page" : undefined}
                   className={`relative whitespace-nowrap px-2.5 py-2 rounded-menu text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-3.5 ${active
                       ? "text-primary-text"
@@ -167,7 +163,7 @@ export function Navbar() {
                     }`}
                 >
                   <span className="relative z-10">{link.label}</span>
-                  {getNavHref(link, status) === link.href && <NavPendingReporter href={link.href} />}
+                  {!href.startsWith("/api/") && <NavPendingReporter href={href} />}
                 </Link>
                 );
               })}
@@ -175,7 +171,7 @@ export function Navbar() {
 
             <div className="flex items-center gap-2 justify-self-end">
               <div className="flex items-center gap-2">
-                <div className="flex h-11 items-center overflow-hidden rounded-control bg-surface-1 shadow-control-boundary">
+                <div className={`flex h-11 items-center overflow-hidden rounded-control bg-surface-1 shadow-control-boundary ${status === "authenticated" ? "max-md:hidden" : ""}`}>
                   <Button
                     variant="ghost"
                     onClick={() => setCommandPaletteOpen(true)}
@@ -216,24 +212,9 @@ export function Navbar() {
                       onClick={() => setProfileOpen(!profileOpen)}
                       aria-expanded={profileOpen}
                       aria-haspopup="menu"
-                      className="h-auto gap-2 px-2 py-1.5 hover:bg-primary-control/5"
+                      className="-mr-2 h-auto gap-2 px-2 py-1.5 hover:bg-primary-control/5"
                     >
-                      {session.user?.image ? (
-                        <Image
-                          width={32}
-                          height={32}
-                          src={session.user.image}
-                          alt={session.user.name || "User"}
-                          className="w-8 h-8 rounded-full"
-                        />
-                      ) : (
-                        <span
-                          aria-hidden
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold text-muted-foreground"
-                        >
-                          {(session.user?.name || "U").slice(0, 1)}
-                        </span>
-                      )}
+                      <ProfileAvatar image={session.user?.image} name={session.user?.name} />
                       <span className="hidden lg:block text-sm font-medium text-foreground/80 pl-1">
                         {session.user?.name}
                       </span>
@@ -260,11 +241,38 @@ export function Navbar() {
                             role="menuitem"
                             href="/profile"
                             onClick={() => setProfileOpen(false)}
-                            className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-foreground/80 hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
+                            className="mx-1 flex items-center gap-3 rounded-control px-3 py-2.5 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
                           >
-                            <span>내 프로필</span>
-                            <User size={16} />
+                            <ProfileAvatar image={session.user?.image} name={session.user?.name} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-bold text-foreground">{session.user?.name}</span>
+                              <span className="block text-xs text-muted-foreground">내 프로필</span>
+                            </span>
                           </Link>
+                          <div className="h-px bg-border my-1 mx-2" />
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setProfileOpen(false);
+                              setCommandPaletteOpen(true);
+                            }}
+                            className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-foreground/80 hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast md:hidden"
+                          >
+                            <span>검색</span>
+                            <Search size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={toggleTheme}
+                            disabled={!mounted}
+                            className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-foreground/80 hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast md:hidden"
+                          >
+                            <span>{currentTheme === "dark" ? "라이트 모드" : "다크 모드"}</span>
+                            {mounted && <ThemeSwitcher theme={currentTheme === "light" ? "light" : "dark"} size={16} />}
+                          </button>
+                          <div className="h-px bg-border my-1 mx-2 md:hidden" />
                           {session.user?.isAdmin && (
                             <Link
                               role="menuitem"
@@ -276,7 +284,6 @@ export function Navbar() {
                               <ShieldCheck size={16} />
                             </Link>
                           )}
-                          <div className="h-px bg-border my-1 mx-2" />
                           <button
                             type="button"
                             role="menuitem"
@@ -310,7 +317,18 @@ export function Navbar() {
       </nav>
     </div>
 
-    {!hideTabBar && <MobileTabBar status={status} />}
+    <MobileTabBar status={status} />
     </>
+  );
+}
+
+function ProfileAvatar({ image, name }: { image?: string | null; name?: string | null }) {
+  if (image) {
+    return <Image width={32} height={32} src={image} alt={name || "User"} className="size-8 shrink-0 rounded-full" />;
+  }
+  return (
+    <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold text-muted-foreground">
+      {(name || "U").slice(0, 1)}
+    </span>
   );
 }

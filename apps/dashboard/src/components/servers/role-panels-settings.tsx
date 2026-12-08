@@ -18,11 +18,9 @@ import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
 import { SendFlyIcon } from "@/components/motion/form-icons";
 import { ConfirmDeleteModal } from "@/components/playlists/confirm-delete-modal";
-import { EmptyState } from "@/components/primitives/empty-state";
 import { Field } from "@/components/primitives/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -43,15 +41,10 @@ import { RolePanelButtonList } from "./role-panels/role-panel-button-list";
 import { RolePanelImageField } from "./role-panels/role-panel-image-field";
 import { MODE_LABELS, type RolePanelWithButtons } from "./role-panels/role-panel-meta";
 import { RolePanelPreview } from "./role-panels/role-panel-preview";
-import {
-  ChannelListError,
-  FEATURE_CARD_CLASS,
-  InfoBox,
-  PanelError,
-  PanelHeader,
-  PanelLoading,
-  SaveBar,
-} from "./settings-shared";
+import { CollectionEmpty, CollectionList, CollectionSection } from "./feature-collection";
+import { FeaturePage } from "./feature-page";
+import { ChannelListError, SaveBar } from "./settings-shared";
+
 const listFetcher = createApiFetcher<RolePanelWithButtons[]>(
   "역할 패널 목록을 불러오지 못했어요.",
   { sessionRetry: true },
@@ -135,82 +128,59 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
     [url, mutate],
   );
 
-  if (isLoading) return <PanelLoading label="역할 패널 불러오는 중" />;
-  if (error) {
-    return (
-      <PanelError
-        error={toError(error, "역할 패널 목록을 불러오지 못했어요.")}
-        onRetry={() => mutate()}
-      />
-    );
-  }
-
   const panels = data ?? [];
+  const addButton = (size?: "sm") => (
+    <Button variant="primary" size={size} icon={<Plus size={16} />} onClick={handleCreate} disabled={busyId === "__create__"}>
+      패널 추가
+    </Button>
+  );
 
   return (
-    <Card padding="lg" className={FEATURE_CARD_CLASS}>
-      <PanelHeader
-        icon={<ShieldCheck size={20} />}
-        title="역할 패널"
-        description="유저가 버튼을 눌러 스스로 역할을 받거나 해제할 수 있는 패널이에요. 여러 개를 만들 수 있어요."
-        action={
-          <Button
-            variant="primary"
-            size="sm"
-            icon={<Plus size={16} />}
-            onClick={handleCreate}
-            disabled={busyId === "__create__"}
-          >
-            새 패널
-          </Button>
-        }
-      />
-
-      {panels.length === 0 ? (
-        <EmptyState
-          icon={ShieldCheck}
-          title="아직 역할 패널이 없어요"
-          description="새 패널을 만들면 멤버가 버튼으로 직접 역할을 받거나 해제할 수 있어요."
-          action={
-            <Button
-              variant="primary"
-              icon={<Plus size={16} />}
-              onClick={handleCreate}
-              disabled={busyId === "__create__"}
-            >
-              새 패널
-            </Button>
-          }
-        />
-      ) : (
-        <ul className="divide-y divide-border-subtle">
-          {panels.map((panel) => (
-            <li key={panel.id}>
-              <RolePanelCard
-                open={expandedId === panel.id}
-                onToggle={() => setExpandedId((prev) => (prev === panel.id ? null : panel.id))}
-                guildId={guildId}
-                panel={panel}
-                roles={roles}
-                rolesError={rolesError}
-                reloadRoles={reloadRoles}
-                busy={busyId === panel.id}
-                onPost={(channelId) => handlePost(panel, channelId)}
-                onDelete={() => handleDelete(panel)}
-                onMutate={() => mutate()}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <InfoBox>
-        패널을 만들고 역할 버튼을 추가한 뒤 저장하세요. 게시는 패널 아래의{" "}
-        <code>게시</code> 버튼 또는 디스코드 <code>/역할패널 게시</code>{" "}
-        명령어로 할 수 있어요. 이미 게시된 패널은 저장하면 메시지에 바로
-        반영돼요.
-      </InfoBox>
-    </Card>
+    <FeaturePage
+      header={{
+        title: "역할 패널",
+        description: "유저가 버튼을 눌러 스스로 역할을 받거나 해제할 수 있는 패널이에요. 여러 개를 만들 수 있어요.",
+        action: addButton("sm"),
+      }}
+      loading={isLoading}
+      error={error ? toError(error, "역할 패널 목록을 불러오지 못했어요.") : null}
+      onRetry={() => void mutate()}
+    >
+      <CollectionSection
+        title="패널 목록"
+        count={`${panels.length}개`}
+        footer="패널을 열어 역할 버튼을 추가하고 저장한 뒤 게시하세요. 디스코드 /역할패널 게시 명령어로도 게시할 수 있고, 이미 게시된 패널은 저장하면 메시지에 바로 반영돼요."
+      >
+        {panels.length === 0 ? (
+          <CollectionEmpty
+            icon={ShieldCheck}
+            title="아직 역할 패널이 없어요"
+            description="새 패널을 만들면 멤버가 버튼으로 직접 역할을 받거나 해제할 수 있어요."
+            action={addButton()}
+          />
+        ) : (
+          <CollectionList>
+            {panels.map((panel) => (
+              <li key={panel.id}>
+                <RolePanelCard
+                  open={expandedId === panel.id}
+                  onToggle={() => setExpandedId((prev) => (prev === panel.id ? null : panel.id))}
+                  guildId={guildId}
+                  panel={panel}
+                  roles={roles}
+                  rolesError={rolesError}
+                  reloadRoles={reloadRoles}
+                  busy={busyId === panel.id}
+                  onPost={(channelId) => handlePost(panel, channelId)}
+                  onDelete={() => handleDelete(panel)}
+                  onMutate={() => mutate()}
+                />
+              </li>
+            ))}
+          </CollectionList>
+        )}
+      </CollectionSection>
+    </FeaturePage>
   );
 }
 
@@ -361,7 +331,7 @@ function RolePanelCard({
   };
 
   return (
-    <div className="py-4">
+    <div className="py-3.5">
       <div className="flex items-start justify-between gap-3">
         <button
           type="button"
@@ -380,14 +350,14 @@ function RolePanelCard({
           />
           <span className="min-w-0 space-y-1">
             <span className="flex items-center gap-2">
-              <span className="truncate font-bold text-foreground">
+              <span className="truncate text-base font-semibold text-foreground">
                 {panel.name}
               </span>
-              <Badge variant={panel.channelId ? "success" : "secondary"}>
+              <Badge size="sm" variant={panel.channelId ? "success" : "secondary"}>
                 {panel.channelId ? "게시됨" : "미게시"}
               </Badge>
             </span>
-            <span className="block text-xs text-muted-foreground">
+            <span className="block text-xs text-muted-foreground/70">
               {MODE_LABELS[panel.mode]?.split(" ")[0] ?? "버튼"} {panel.buttons.length}개, 총{" "}
               {panel.clickCount}회 클릭
             </span>

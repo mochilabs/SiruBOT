@@ -9,20 +9,7 @@ import {
   TTS_VOLUME_RANGE,
 } from "@sirubot/utils/guildSettingsContract";
 import { TRANSITION_LABELS, TRANSITION_MODES, transitionFlags, type TransitionMode, transitionMode } from "@sirubot/utils/mixerTransition";
-import {
-  CircleDollarSign,
-  Eye,
-  FastForward,
-  Film,
-  Megaphone,
-  MessageCircle,
-  Music,
-  Music2,
-  Repeat,
-  Repeat1,
-  Repeat2,
-  SkipForward,
-} from "lucide-react";
+import { CircleDollarSign, Eye, FastForward, Film, Megaphone, MessageCircle, Music2, Repeat, Repeat1, Repeat2, SkipForward } from "lucide-react";
 
 import { Field } from "@/components/primitives/field";
 import { SegmentedControl, type SegmentedOption } from "@/components/primitives/segmented-control";
@@ -165,7 +152,6 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
   return (
     <SettingsPanel
       panel={panel}
-      icon={<Music className="h-5 w-5" />}
       title="음악 재생"
       description="반복, 관련곡, 볼륨, 곡 전환, TTS 믹싱, SponsorBlock을 설정해요."
       notice={
