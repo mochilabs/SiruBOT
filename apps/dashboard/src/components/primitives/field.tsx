@@ -1,7 +1,8 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 
+import { Collapse } from "@/components/motion/primitives";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,9 @@ export function Field({ label, description, error, required = false, htmlFor, cl
 	const id = htmlFor ?? autoId;
 	const descriptionId = description ? `${id}-description` : undefined;
 	const errorId = error ? `${id}-error` : undefined;
+	// Keep the last message on screen while the line collapses away.
+	const [shownError, setShownError] = useState(error);
+	if (error && error !== shownError) setShownError(error);
 	const invalid = Boolean(error);
 	const describedBy = [descriptionId, errorId].filter(Boolean).join(" ") || undefined;
 	const labelFor = htmlFor ?? (isRenderProp ? id : undefined);
@@ -51,11 +55,11 @@ export function Field({ label, description, error, required = false, htmlFor, cl
 					{description}
 				</p>
 			)}
-			{error && (
+			<Collapse open={Boolean(error)}>
 				<p id={errorId} role="alert" className="text-sm font-medium text-destructive">
-					{error}
+					{shownError}
 				</p>
-			)}
+			</Collapse>
 		</div>
 	);
 }

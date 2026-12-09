@@ -6,6 +6,7 @@ import { Home } from "lucide-react";
 
 import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
 import Loader from "@/components/loader";
+import { Swap } from "@/components/motion/primitives";
 import { StatusScreen, statusSecondaryActionClass } from "@/components/status-screen";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,9 @@ export default function InvitePage() {
 			meta={
 				<div className="inline-flex min-w-[200px] items-center justify-center gap-2 rounded-control bg-surface-1 px-3 py-1 text-xs font-bold tabular-nums text-muted-foreground">
 					<Loader size="xs" iconOnly />
-					<span>{count}초 뒤에 자동으로 이동할게요...</span>
+					<span>
+						<Swap swapKey={count}>{count}</Swap>초 뒤에 자동으로 이동할게요...
+					</span>
 				</div>
 			}
 			actions={
