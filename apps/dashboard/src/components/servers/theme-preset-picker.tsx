@@ -10,6 +10,8 @@ import { Check, Pause, Play, SkipBack, SkipForward, Square, Volume2 } from "luci
 
 import { cn, radioArrowKeyDown } from "@/lib/utils";
 
+import { FeaturePreview } from "./feature-preview";
+
 interface ThemePresetPickerProps {
 	value: ThemePreset;
 	disabled?: boolean;
@@ -87,7 +89,9 @@ export function ThemePresetPicker({ value, disabled = false, onChange }: ThemePr
 					);
 				})}
 			</div>
-			<Preview color={THEME_PRESET_HEX[value]} />
+			<FeaturePreview label="재생 알림 미리보기">
+				<Preview color={THEME_PRESET_HEX[value]} />
+			</FeaturePreview>
 		</div>
 	);
 }

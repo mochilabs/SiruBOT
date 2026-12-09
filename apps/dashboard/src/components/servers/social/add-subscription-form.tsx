@@ -328,7 +328,7 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 				/>
 			)}
 
-			<TemplateEditor guildId={guildId} value={template} onChange={setTemplate} sample={resolved?.sample ?? {
+			<TemplateEditor previewInPane guildId={guildId} value={template} onChange={setTemplate} sample={resolved?.sample ?? {
 				platform,
 				sourceId: "preview",
 				title: "방송 시작!",

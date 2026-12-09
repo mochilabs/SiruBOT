@@ -19,6 +19,7 @@ import { withPending } from "@/lib/with-pending";
 
 import { FeatureOffNotice } from "./feature-layout";
 import { FeatureList } from "./feature-list";
+import { FeaturePreviewPane, FeaturePreviewRegistryProvider, useFeaturePreviewRegistry } from "./feature-preview";
 import { FeatureIcon, FEATURES } from "./feature-registry";
 import { ModuleIcon } from "./module-icon";
 import { toggleModuleDisabled } from "./module-toggle";
@@ -102,6 +103,7 @@ export function ServerDashboard({
   const [menuOpen, setMenuOpen] = useState(false);
   const openMenu = useCallback(() => setMenuOpen(true), []);
   const prevTabRef = useRef<ServerTabKey>(initialTab);
+  const { count: previewCount, registry: previewRegistry } = useFeaturePreviewRegistry();
   const { settings, saving: savingModules, save: saveSettings } = useGuildSettings(guildId, manageable);
   const { reload: reloadSummary } = useServerSummary(guildId, manageable && tab === "home");
   const disabledModules = useMemo(() => sanitizeDisabledModules(settings?.disabledModules), [settings?.disabledModules]);
@@ -252,10 +254,13 @@ export function ServerDashboard({
   if (!manageable) return <NotManageable />;
 
   return (
+    <FeaturePreviewRegistryProvider value={previewRegistry}>
     <div className="animate-page-in">
       <UnsavedNavigationGuard />
       <ListDetailLayout
         compactView="detail"
+        support={<FeaturePreviewPane />}
+        supportActive={previewCount > 0}
         list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={switcher} />}
         detail={
         <div className="w-full min-w-0">
@@ -327,5 +332,6 @@ export function ServerDashboard({
         </DialogContent>
       </Dialog>
     </div>
+    </FeaturePreviewRegistryProvider>
   );
 }

@@ -43,6 +43,7 @@ import { MODE_LABELS, type RolePanelWithButtons } from "./role-panels/role-panel
 import { RolePanelPreview } from "./role-panels/role-panel-preview";
 import { CollectionEmpty, CollectionList, CollectionSection } from "./feature-collection";
 import { FeaturePage } from "./feature-page";
+import { FeaturePreview } from "./feature-preview";
 import { ChannelListError, SaveBar } from "./settings-shared";
 
 const listFetcher = createApiFetcher<RolePanelWithButtons[]>(
@@ -480,6 +481,7 @@ function RolePanelCard({
         )}
       </Field>
 
+      <FeaturePreview>
       <Field
         label="디스코드 미리보기"
         description="게시했을 때 메시지가 이렇게 보여요."
@@ -496,6 +498,7 @@ function RolePanelCard({
           roles={roles}
         />
       </Field>
+      </FeaturePreview>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button

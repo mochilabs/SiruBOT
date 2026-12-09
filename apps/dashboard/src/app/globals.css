@@ -335,6 +335,7 @@
 @theme {
 	--breakpoint-expanded: 52.5rem;
 	--breakpoint-large: 75rem;
+	--breakpoint-xlarge: 100rem;
 }
 
 @theme inline {
@@ -719,6 +720,7 @@
 	--pane-support: 22.5rem;
 	--pane-sticky-top: calc(var(--navbar-h) + 1rem);
 	--page-margin: 1rem;
+	--page-max-xl: 100rem;
 }
 
 @media (min-width: 40rem) {

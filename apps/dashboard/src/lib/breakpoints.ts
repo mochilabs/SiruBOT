@@ -4,6 +4,7 @@ export const BREAKPOINTS = {
 	expanded: 840,
 	lg: 1024,
 	large: 1200,
+	xlarge: 1600,
 } as const;
 
 export const WINDOW_CLASS_MIN = {
