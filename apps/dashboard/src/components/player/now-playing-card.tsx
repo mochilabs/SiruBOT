@@ -458,7 +458,7 @@ export function NowPlaying({
         <div
           role="region"
           aria-label="미니 플레이어"
-          className="fixed inset-x-(--dock-inset) bottom-(--float-bottom) z-(--z-float) flex items-center gap-3 overflow-hidden rounded-card py-2 pl-2 pr-1 text-foreground shadow-lg glass-chrome animate-savebar-in md:inset-x-3 md:mx-auto md:max-w-xl"
+          className="fixed inset-x-(--dock-inset) bottom-(--float-bottom) z-(--z-float) mx-auto flex max-w-(--dock-max-w) items-center gap-3 overflow-hidden rounded-card py-2 pl-2 pr-1 text-foreground shadow-lg glass-chrome animate-savebar-in md:inset-x-3 md:mx-auto md:max-w-xl"
         >
           <button
             type="button"

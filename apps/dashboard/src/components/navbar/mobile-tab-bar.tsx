@@ -100,18 +100,18 @@ export function MobileTabBar({ status, user }: { status: SessionStatus; user?: D
 				ref={dockRef}
 				aria-label="주요 메뉴"
 				data-site-chrome="bottom"
-				className="fixed inset-x-(--dock-inset) bottom-[calc(var(--dock-inset)+env(safe-area-inset-bottom,0px))] z-(--z-float) overflow-hidden rounded-card shadow-lg glass-chrome md:hidden"
+				className="fixed inset-x-(--dock-inset) bottom-[calc(var(--dock-inset)+env(safe-area-inset-bottom,0px))] z-(--z-float) mx-auto max-w-(--dock-max-w) overflow-hidden rounded-card shadow-lg glass-chrome md:hidden"
 			>
 				<div id={DOCK_SAVE_SLOT_ID} />
-				<ul className="mx-auto flex h-(--tabbar-h) max-w-md items-stretch">
+				<ul className="grid h-(--tabbar-h) grid-cols-5">
 					{navLinks.map((link) => {
 						const active = currentPath === link.href || currentPath.startsWith(`${link.href}/`);
 						const isProfile = link.href === PROFILE_HREF;
 						const Icon = tabIcons[link.href] ?? GridTilesIcon;
 						const href = getNavHref(link.href === "/servers" ? { ...link, href: serversHref } : link, status);
-						const label = isProfile && status === "unauthenticated" ? "로그인" : link.label;
+						const label = isProfile && status === "unauthenticated" ? "로그인" : (link.shortLabel ?? link.label);
 						return (
-							<li key={link.href} className="min-w-0 flex-auto">
+							<li key={link.href} className="min-w-0">
 								<Link
 									href={href}
 									onClick={(event) => handleNavPillClick(href, event)}

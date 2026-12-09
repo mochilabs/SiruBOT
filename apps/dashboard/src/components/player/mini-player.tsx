@@ -18,7 +18,7 @@ function MiniPlayerBar({ guildId }: { guildId: string }) {
 
   return (
     <Portal>
-      <div className="fixed inset-x-(--dock-inset) bottom-(--float-bottom) z-(--z-float) flex items-center gap-3 rounded-card p-2 pr-1 shadow-lg glass-chrome md:left-auto md:right-4 md:w-md">
+      <div className="fixed inset-x-(--dock-inset) bottom-(--float-bottom) z-(--z-float) mx-auto flex max-w-(--dock-max-w) items-center gap-3 rounded-card p-2 pr-1 shadow-lg glass-chrome md:left-auto md:right-4 md:mx-0 md:w-md md:max-w-none">
         <Link href={`/player/${guildId}`} className="flex min-w-0 flex-1 items-center gap-3 pointer-coarse:min-h-11">
           {player.artworkUrl ? (
             // eslint-disable-next-line @next/next/no-img-element

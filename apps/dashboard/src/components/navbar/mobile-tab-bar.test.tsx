@@ -48,7 +48,7 @@ describe("MobileTabBar", () => {
 		const el = render("authenticated");
 		const links = el.querySelectorAll("a");
 		expect(links).toHaveLength(5);
-		expect([...links].map((a) => a.querySelector(".truncate")?.textContent)).toEqual(["서버", "플레이리스트", "차트", "상태", "프로필"]);
+		expect([...links].map((a) => a.querySelector(".truncate")?.textContent)).toEqual(["서버", "재생목록", "차트", "상태", "프로필"]);
 	});
 
 	it("현재 경로의 탭에만 aria-current를 달아요", () => {

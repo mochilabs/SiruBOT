@@ -776,6 +776,8 @@ html {
 :root {
   --tabbar-h: 4rem;
   --dock-inset: 1rem;
+  /* 넓은 폰·태블릿 세로에서도 독과 그 위 바가 가운데 한 폭으로 모여요 */
+  --dock-max-w: 28rem;
   /* 독이 화면 아래에서 차지하는 전체 높이. 본문 여백과 스크림이 따라요 */
   --bottom-chrome: calc(var(--dock-h, var(--tabbar-h)) + var(--dock-inset) + env(safe-area-inset-bottom, 0px));
   /* 독 위에 뜨는 바(재생 중 바, 미니 플레이어, 저장 섬)의 bottom 값 */
