@@ -151,7 +151,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 							type="button"
 							onClick={() => setStatus(value)}
 							aria-pressed={status === value}
-							className={`rounded-control px-3 py-1.5 text-xs font-semibold transition-colors duration-fast ${status === value ? "bg-primary-control/15 text-primary-text" : "bg-surface-2 text-muted-foreground hover:text-foreground"}`}
+							className={`rounded-control px-3 py-1.5 text-xs font-semibold transition-colors duration-fast ${status === value ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted-foreground hover:text-foreground"}`}
 						>
 							{value === "open" ? "진행 중" : "마감"}
 						</button>

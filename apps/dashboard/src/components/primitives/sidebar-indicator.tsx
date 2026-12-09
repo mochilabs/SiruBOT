@@ -53,7 +53,7 @@ export function SidebarIndicatorOverlay({ indicator }: { indicator: SidebarIndic
 	if (!indicator) return null;
 	return (
 		<m.div
-			className="absolute rounded-menu bg-primary-control/10 z-0"
+			className="absolute rounded-menu bg-accent z-0"
 			initial={false}
 			animate={{
 				top: indicator.top,
