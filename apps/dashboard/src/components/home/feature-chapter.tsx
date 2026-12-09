@@ -3,6 +3,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { AnimatePresence, m, useMotionValueEvent, useReducedMotion, useScroll } from "framer-motion";
 
+import { Collapse } from "@/components/motion/primitives";
 import { M3_SPRING } from "@/components/motion/tokens";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { smoothScrollTo } from "@/lib/smooth-scroll";
@@ -81,26 +82,9 @@ function PinnedChapter({ name, title, features, reverse }: ChapterProps) {
 											)}
 										>
 											<span className="block break-keep text-base font-semibold sm:text-lg">{feature.title}</span>
-											<AnimatePresence initial={false}>
-												{isActive && (
-													<m.span
-														className="block overflow-hidden"
-														initial={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-														animate={reducedMotion ? { opacity: 1 } : { height: "auto", opacity: 1 }}
-														exit={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-														transition={
-															reducedMotion
-																? { duration: 0.15 }
-																: {
-																		height: M3_SPRING.expressive.defaultSpatial,
-																		opacity: M3_SPRING.expressive.defaultEffects,
-																	}
-														}
-													>
-														<span className="block pt-2 break-keep text-sm font-medium leading-relaxed text-muted-foreground">{feature.description}</span>
-													</m.span>
-												)}
-											</AnimatePresence>
+											<Collapse open={isActive} as="span">
+												<span className="block pt-2 break-keep text-sm font-medium leading-relaxed text-muted-foreground">{feature.description}</span>
+											</Collapse>
 										</button>
 									</li>
 								);

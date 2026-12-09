@@ -10,6 +10,7 @@ import {
 } from "@sirubot/utils/audioFilters";
 
 import { SubmitStateIcon } from "@/components/motion/form-icons";
+import { Collapse } from "@/components/motion/primitives";
 import { BookmarkPinIcon, TrashConfirmIcon } from "@/components/motion/ui-icons";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { Field } from "@/components/primitives/field";
@@ -318,12 +319,12 @@ export function FilterPresetManager({
         </div>
       </div>
 
-      {atMaxPresets && (
+      <Collapse open={atMaxPresets}>
         <p role="status" className="text-xs text-warning">
           사용자 프리셋은 최대 {EQ_PRESET_MAX_PER_USER}개까지 저장할 수 있어요. 기존
           프리셋을 덮어쓰거나 삭제해 주세요.
         </p>
-      )}
+      </Collapse>
 
       {saveOpen && (
         <form

@@ -1,5 +1,6 @@
 import { formatUptime } from "@sirubot/utils/time";
 
+import { NumberRoll } from "@/components/motion/primitives";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { formatMemory, formatRelativeTime } from "@/lib/format";
@@ -20,8 +21,8 @@ function ProcessStatusBadge({ status }: { status: string }) {
 
 export function ProcessCard({ process, index }: { process: ShardProcessInfo; index: number }) {
 	const stats = [
-		{ label: "함께하는 서버", value: process.guilds.toLocaleString() },
-		{ label: "재생 중인 노래", value: process.players.toLocaleString() },
+		{ label: "함께하는 서버", value: <NumberRoll value={process.guilds} /> },
+		{ label: "재생 중인 노래", value: <NumberRoll value={process.players} /> },
 		{ label: "메모리", value: formatMemory(process.memoryUsage) },
 		{ label: "운영 시간", value: formatUptime(process.uptime) },
 	];

@@ -4,6 +4,7 @@ import { type ReactNode, useEffect } from "react";
 import Link from "next/link";
 import { Radio } from "lucide-react";
 
+import { Collapse } from "@/components/motion/primitives";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { PanelError, PanelHeader } from "@/components/servers/settings-shared";
 import { Card } from "@/components/ui/card";
@@ -107,11 +108,11 @@ function LivePlayerSession({ guildId, compact, leading, visible }: { guildId: st
 
   return (
     <LivePanel compact={compact}>
-      {showStaleNotice && (
+      <Collapse open={showStaleNotice}>
         <p role="status" className="rounded-control bg-warning/5 px-3 py-2 text-xs font-medium text-warning">
           마지막으로 확인한 재생 정보예요. 연결을 확인하는 동안 재생 제어는 사용할 수 없어요.
         </p>
-      )}
+      </Collapse>
       {leading}
       <NowPlaying
         state={player}

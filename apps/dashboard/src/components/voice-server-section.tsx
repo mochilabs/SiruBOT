@@ -2,6 +2,7 @@
 
 import useSWR from "swr";
 
+import { NumberRoll } from "@/components/motion/primitives";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { SkeletonLine } from "@/components/ui/skeleton";
@@ -53,11 +54,11 @@ export function VoiceServerSection() {
 				<dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
 					<div className="min-w-0">
 						<dt className="text-xs text-muted-foreground">접속 중인 플레이어</dt>
-						<dd className="text-2xl font-bold tabular-nums text-foreground">{data.totalPlayers.toLocaleString()}</dd>
+						<dd className="text-2xl font-bold tabular-nums text-foreground"><NumberRoll value={data.totalPlayers} /></dd>
 					</div>
 					<div className="min-w-0">
 						<dt className="text-xs text-muted-foreground">재생 중</dt>
-						<dd className="text-2xl font-bold tabular-nums text-foreground">{data.totalPlaying.toLocaleString()}</dd>
+						<dd className="text-2xl font-bold tabular-nums text-foreground"><NumberRoll value={data.totalPlaying} /></dd>
 					</div>
 				</dl>
 			</Card>

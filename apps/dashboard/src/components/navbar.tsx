@@ -5,9 +5,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
-import { AnimatePresence, m, useReducedMotion } from "framer-motion";
+import { m, useReducedMotion } from "framer-motion";
 import { LogOut, Search, ShieldCheck } from "lucide-react";
 
+import { PopIn } from "@/components/motion/primitives";
 import { M3_SPRING } from "@/components/motion/tokens";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
@@ -220,23 +221,12 @@ export function Navbar() {
                       </span>
                     </Button>
 
-                    <AnimatePresence>
-                      {profileOpen && (
-                        <m.div
-                          role="menu"
-                          initial={{ opacity: 0, y: -6, scale: 0.95 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: -4, scale: 0.97 }}
-                          transition={
-                            reduce
-                              ? { duration: 0 }
-                              : {
-                                  default: M3_SPRING.expressive.fastSpatial,
-                                  opacity: M3_SPRING.expressive.fastEffects,
-                                }
-                          }
-                          className="absolute right-0 mt-2 w-60 origin-top-right overflow-hidden rounded-menu bg-popover py-1 shadow-2xl z-(--z-overlay)"
-                        >
+                    <PopIn
+                      show={profileOpen}
+                      origin="top-right"
+                      role="menu"
+                      className="absolute right-0 mt-2 w-60 overflow-hidden rounded-menu bg-popover py-1 shadow-2xl z-(--z-overlay)"
+                    >
                           <Link
                             role="menuitem"
                             href="/profile"
@@ -293,9 +283,7 @@ export function Navbar() {
                             <span>로그아웃</span>
                             <LogOut size={16} />
                           </button>
-                        </m.div>
-                      )}
-                    </AnimatePresence>
+                    </PopIn>
                   </div>
                 ) : status === "loading" ? (
                   <Skeleton.Line width="6rem" height="h-11" className="shrink-0" />

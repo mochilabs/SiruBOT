@@ -1,12 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 
 import { ArrowCtaIcon } from "@/components/home/cta-icons";
 import { HELP_LINK } from "@/components/home/help-link";
-import { M3_SPRING } from "@/components/motion/tokens";
+import { Collapse } from "@/components/motion/primitives";
 import { cn } from "@/lib/utils";
 
 interface FaqItem {
@@ -44,7 +43,6 @@ const FAQ_ITEMS: readonly FaqItem[] = [
 export function FaqSection() {
 	const baseId = useId();
 	const [openIndex, setOpenIndex] = useState<number | null>(null);
-	const reduceMotion = Boolean(useReducedMotion());
 
 	return (
 		<section className="border-t border-border-subtle py-20 sm:py-28">
@@ -93,31 +91,11 @@ export function FaqSection() {
 										/>
 									</button>
 								</h3>
-								<AnimatePresence initial={false}>
-									{isOpen && (
-										<m.div
-											id={panelId}
-											role="region"
-											aria-labelledby={btnId}
-											className="overflow-hidden"
-											initial={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-											animate={reduceMotion ? { opacity: 1 } : { height: "auto", opacity: 1 }}
-											exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-											transition={
-												reduceMotion
-													? { duration: 0.1 }
-													: {
-															height: M3_SPRING.expressive.defaultSpatial,
-															opacity: M3_SPRING.expressive.defaultEffects,
-														}
-											}
-										>
-											<p className="pb-5 pr-8 break-keep text-sm font-medium leading-relaxed text-muted-foreground">
+								<Collapse open={isOpen} id={panelId} role="region" aria-labelledby={btnId}>
+									<p className="pb-5 pr-8 break-keep text-sm font-medium leading-relaxed text-muted-foreground">
 												{item.answer}
 											</p>
-										</m.div>
-									)}
-								</AnimatePresence>
+								</Collapse>
 							</div>
 						);
 					})}

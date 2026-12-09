@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, m, useReducedMotion } from "framer-motion";
+import { m } from "framer-motion";
 import { Info } from "lucide-react";
 
-import { M3_SPRING } from "@/components/motion/tokens";
+import { PopIn } from "@/components/motion/primitives";
 import { Portal, usePopoverCoords } from "@/components/overlay/portal";
 import { Button } from "@/components/ui/button";
 
@@ -114,7 +114,6 @@ const PANEL_WIDTH = 288;
 
 export function MixerInfoTip({ kind }: { kind: MixerInfoKind }) {
 	const [open, setOpen] = useState(false);
-	const reduce = useReducedMotion();
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const coords = usePopoverCoords(triggerRef, open);
 	const copy = COPY[kind];
@@ -142,36 +141,22 @@ export function MixerInfoTip({ kind }: { kind: MixerInfoKind }) {
 				aria-label={open ? `${copy.title} 설명 닫기` : copy.buttonLabel}
 			/>
 
-			<AnimatePresence>
-				{open && coords.top > 0 && (
-					<Portal>
-						<div className="fixed inset-0 z-(--z-overlay)" onClick={() => setOpen(false)} aria-hidden />
-						<m.div
-							initial={{ opacity: 0, y: -4, scale: 0.96 }}
-							animate={{ opacity: 1, y: 0, scale: 1 }}
-							exit={{ opacity: 0, y: -4, scale: 0.96 }}
-							transition={
-								reduce
-									? { duration: 0 }
-									: {
-											default: M3_SPRING.expressive.fastSpatial,
-											opacity: M3_SPRING.expressive.fastEffects,
-										}
-							}
-							className="fixed z-(--z-popover-high) w-72 origin-top rounded-menu border-0 bg-popover p-3.5 shadow-2xl"
-							style={{ top: coords.top + 8, left }}
-							role="dialog"
-							aria-label={`${copy.title} 설명`}
-						>
+			<Portal>
+				{open && <div className="fixed inset-0 z-(--z-overlay)" onClick={() => setOpen(false)} aria-hidden />}
+				<PopIn
+					show={open && coords.top > 0}
+					className="fixed z-(--z-popover-high) w-72 rounded-menu border-0 bg-popover p-3.5 shadow-2xl"
+					style={{ top: coords.top + 8, left }}
+					role="dialog"
+					aria-label={`${copy.title} 설명`}
+				>
 							<p className="text-sm font-bold text-foreground">{copy.title}</p>
 							<p className="mt-1 text-xs font-medium leading-relaxed text-muted-foreground">{copy.description}</p>
 							<div className="mt-2.5">{kind === "crossfade" ? <CrossfadeGraph /> : <SilenceSkipGraph />}</div>
 							<GraphLegend center={kind === "crossfade" ? "겹치는 구간" : "공백 0초"} centerTone={kind === "crossfade"} />
 							<p className="mt-1.5 text-sm text-muted-foreground">{copy.caption}</p>
-						</m.div>
-					</Portal>
-				)}
-			</AnimatePresence>
+				</PopIn>
+			</Portal>
 		</>
 	);
 }
