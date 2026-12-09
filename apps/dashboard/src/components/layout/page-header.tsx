@@ -23,7 +23,7 @@ export function PageHeader({
 						{title}
 					</h1>
 					{description && (
-						<div className="text-sm sm:text-base font-medium text-muted-foreground break-keep break-words line-clamp-1 sm:line-clamp-none">
+						<div className="text-sm sm:text-base font-medium text-muted-foreground break-keep break-words line-clamp-2 sm:line-clamp-none">
 							{description}
 						</div>
 					)}

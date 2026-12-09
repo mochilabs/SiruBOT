@@ -137,6 +137,17 @@ Mauve Crimson 팔레트: Mauve 중립색 + 시루 핑크. 값은 Light / Dark �
 - **Border Subtle** (`#eae7ec` / `#2b292d`): 섹션 구분선, 팝업·탭바 경계.
 - **Border Strong** (`#8e8c99` / `#6f6d78`): 컨트롤 경계(`--control-boundary`). surface-1과 background 위에서 3:1을 넘고, surface-3 위(라이트는 surface-2도)에서는 못 미칩니다.
 
+### M3 표면 역할 대응
+| 우리 토큰 | M3 역할 | 쓰임 |
+|---|---|---|
+| `background` | surface | 페이지 캔버스 |
+| `--surface-1` / `card` | surface-container-low | 카드, 패널 |
+| `--surface-2` | surface-container | 안쪽 상자, 미리보기, 보조 컨트롤 |
+| `--surface-3` | surface-container-high | hover 승격, 떠 있는 바 |
+| `popover` | surface-container | 메뉴, 팝오버 |
+| `--accent` | secondary-container | 선택 표시 |
+| `--primary-control` | primary | 주요 컨트롤 |
+
 ### Status
 - **Success** (`#18794e` / `#3dd68c`): 성공, 온라인.
 - **Warning** (`#ab6400` / `#ffca16`): 경고, 미저장 변경. 채움 위 글자는 `--warning-foreground` (`#ffffff` / `#2e1d00`).
@@ -300,7 +311,10 @@ Material Design 3 Expressive 모션 물리 시스템(Spatial vs Effects)을 CSS�
 - **Sticky Mobile Title Bar**: `lg` 미만 기능 화면(기능 목록 `home` 제외)에서 `PanelHeader`가 뷰포트 위로 벗어나면(`IntersectionObserver`) 포털로 네비바 바로 아래(`top-(--navbar-h)`, `z-(--z-float)`)에 불투명 `bg-background border-b border-border-subtle` 컴팩트 바를 띄워요. `‹` 뒤로가기(`backToList`) + 기능 아이콘 + 제목 + `ChevronsUpDown`(제목 탭 시 기능 시트 열기, 서버 이름 미표시), 터치 대상 `pointer-coarse:min-h-11`, `motionFast`·`EASE_OUT_EXPO`(reduced motion 존중).
 
 ### Repeated recipes
-- **List row**: `rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2` (터치는 `pointer-coarse:active:bg-surface-2`). 활성 내비 행만 `hover:bg-accent`.
+- **List row**: `rounded-row px-3 py-2.5 transition-colors duration-fast state-layer` (터치는 `pointer-coarse:active:bg-surface-2`). 활성 내비 행만 `hover:bg-accent`.
+- **State layer**: `state-layer` 유틸(`globals.css`)이 배경 위에 hover 8%, 누름·키보드 포커스 10%를 `--state-color`(기본 foreground)로 얹어요. hover는 `@media (hover: hover)`에서만. 내비·목록 행과 `/profile` 계정 행에 쓰고, 카드처럼 표면 단계를 바꾸는 쪽은 `hover:bg-surface-*`를 유지해요. 색이 다르면 `[--state-color:currentColor]` 같이 바꿔요.
+- **Navbar 계정 메뉴**: `md` 이상 아바타 메뉴는 `ui/dropdown-menu`(Base UI)라서 화살표 키·포커스·Escape를 기본으로 받아요. 직접 짠 팝오버를 되살리지 않아요.
+- **정보 아이콘 (i)**: `MixerInfoTip`처럼 글자 옆 설명 아이콘은 `Button variant="ghost" size="icon-xs"` + `text-muted-foreground hover:text-foreground`, 터치 `pointer-coarse:size-11`. 테두리 있는 `icon` 변형은 쓰지 않아요.
 - **Segmented pill**: `rounded-full bg-surface-1 p-1 shadow-lg ring-1 ring-border-subtle`, 선택 칸 `bg-card text-foreground shadow-sm`.
 - **Segmented control (폼)**: `rounded-control bg-surface-2 p-0.5`, 선택 칸 `bg-surface-3 text-foreground font-semibold`. 폼 안 값 전환(`SegmentedControl`). 떠 있는 알약과 달리 그림자·링 없음.
 - **Heatmap ramp**: `bg-surface-2` → `bg-primary/25` → `/50` → `/75` → `bg-primary-control`.

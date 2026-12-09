@@ -838,3 +838,22 @@ html {
     backdrop-filter: none;
   }
 }
+
+/* M3 상태 레이어: hover 8%, 누름·키보드 포커스 10%를 배경색 위에 얹어요. 색은 --state-color로 바꿔요(기본 foreground) */
+@utility state-layer {
+  background-image: linear-gradient(
+    color-mix(in oklab, var(--state-color, var(--foreground)) var(--state-layer-opacity, 0%), transparent),
+    color-mix(in oklab, var(--state-color, var(--foreground)) var(--state-layer-opacity, 0%), transparent)
+  );
+
+  @media (hover: hover) {
+    &:hover {
+      --state-layer-opacity: 8%;
+    }
+  }
+
+  &:focus-visible,
+  &:active {
+    --state-layer-opacity: 10%;
+  }
+}

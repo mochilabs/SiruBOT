@@ -133,8 +133,9 @@ export function MixerInfoTip({ kind }: { kind: MixerInfoKind }) {
 		<>
 			<Button
 				ref={triggerRef}
-				variant="icon"
+				variant="ghost"
 				size="icon-xs"
+				className="text-muted-foreground hover:text-foreground pointer-coarse:size-11"
 				icon={<Info size={14} aria-hidden />}
 				onClick={() => setOpen((v) => !v)}
 				aria-expanded={open}
