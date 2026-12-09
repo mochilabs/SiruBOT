@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
-import { Component, Layers, MessageSquare, Palette, PanelLeft, Sparkles, Table2, Tags } from "lucide-react";
+import { Component, Layers, MessageSquare, Palette, PanelLeft, Sparkles, Table2, Tags, Waves } from "lucide-react";
 
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { DataSection } from "./_sections/data-section";
 import { DiscordSection } from "./_sections/discord-section";
 import { FoundationSection } from "./_sections/foundation-section";
 import { MicroAnimationsSection } from "./_sections/micro-animations-section";
+import { MotionSection } from "./_sections/motion-section";
 import { OverlaySection } from "./_sections/overlay-section";
 import { PrimitivesSection } from "./_sections/primitives-section";
 import { SurfacesSection } from "./_sections/surfaces-section";
@@ -22,6 +23,7 @@ const SECTIONS = [
 	{ id: "tokens", label: "Tokens", icon: <Tags size={14} /> },
 	{ id: "surfaces", label: "Surfaces", icon: <Layers size={14} /> },
 	{ id: "primitives", label: "Primitives", icon: <Component size={14} /> },
+	{ id: "motion", label: "Motion", icon: <Waves size={14} /> },
 	{ id: "micro-animations", label: "MicroAnimations", icon: <Sparkles size={14} /> },
 	{ id: "data", label: "Data", icon: <Table2 size={14} /> },
 	{ id: "overlay", label: "Overlay", icon: <PanelLeft size={14} /> },
@@ -135,6 +137,7 @@ export default function DesignPage() {
 						<TokensSection />
 						<SurfacesSection />
 						<PrimitivesSection />
+						<MotionSection />
 						<MicroAnimationsSection />
 						<DataSection />
 						<OverlaySection />
