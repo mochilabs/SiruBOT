@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, type ReactNode, type RefObject, useContext, useEffect, useId, useRef, useState } from "react";
+import { PowerOff } from "lucide-react";
 
 import { ExpandChevron } from "@/components/motion/form-icons";
 import { cn } from "@/lib/utils";
@@ -8,6 +9,18 @@ import { cn } from "@/lib/utils";
 const AdvancedCounterContext = createContext<RefObject<number> | null>(null);
 
 export const PREVIEW_BOX_CLASS = "rounded-card bg-surface-2 p-4";
+
+export function FeatureOffNotice({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {
+	return (
+		<div role="status" className={cn("flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-control bg-surface-2 px-3 py-2.5 text-sm text-muted-foreground", className)}>
+			<div className="flex min-w-0 flex-1 items-start gap-2">
+				<PowerOff size={16} aria-hidden className="mt-0.5 shrink-0" />
+				<span className="min-w-0 flex-1">{children}</span>
+			</div>
+			{action && <div className="shrink-0">{action}</div>}
+		</div>
+	);
+}
 
 export function FeatureScreen({ children }: { children: ReactNode }) {
 	const counter = useRef(0);

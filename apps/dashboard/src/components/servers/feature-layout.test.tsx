@@ -3,7 +3,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FeatureAdvanced, FeatureScreen, FeatureSection, SettingsToggleRow } from "./feature-layout";
+import { FeatureAdvanced, FeatureOffNotice, FeatureScreen, FeatureSection, SettingsToggleRow } from "./feature-layout";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -82,5 +82,15 @@ describe("SettingsToggleRow", () => {
 		expect(host.textContent).toContain("무음 스킵");
 		expect(host.textContent).toContain("설명");
 		expect(host.textContent).toContain("스위치");
+	});
+});
+
+describe("FeatureOffNotice", () => {
+	it("renders one status box with the message and an optional action", async () => {
+		await render(<FeatureOffNotice action={<button type="button">켜기</button>}>꺼져 있어요.</FeatureOffNotice>);
+
+		const notice = host.querySelector('[role="status"]');
+		expect(notice?.textContent).toContain("꺼져 있어요.");
+		expect(notice?.querySelector("button")?.textContent).toBe("켜기");
 	});
 });

@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getBotModule, isModuleDisabled, sanitizeDisabledModules } from "@sirubot/utils/modules";
 import { LayoutGrid, Power, ShieldAlert } from "lucide-react";
 
+import { ListDetailLayout } from "@/components/layout/list-detail-layout";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +17,7 @@ import { rememberLastServer } from "@/lib/last-server";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { withPending } from "@/lib/with-pending";
 
+import { FeatureOffNotice } from "./feature-layout";
 import { FeatureList } from "./feature-list";
 import { FeatureIcon, FEATURES } from "./feature-registry";
 import { ModuleIcon } from "./module-icon";
@@ -252,10 +254,11 @@ export function ServerDashboard({
   return (
     <div className="animate-page-in">
       <UnsavedNavigationGuard />
-      <div className="flex flex-col items-start gap-4 lg:flex-row lg:gap-8">
-        <ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={switcher} />
-
-        <div className="w-full min-w-0 flex-1">
+      <ListDetailLayout
+        compactView="detail"
+        list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={switcher} />}
+        detail={
+        <div className="w-full min-w-0">
           <Tabs
             value={tab}
             onValueChange={(value) => selectTab(String(value))}
@@ -264,34 +267,27 @@ export function ServerDashboard({
           >
             <ServerMobileNav items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={switcher} open={menuOpen} onOpenChange={setMenuOpen} />
             {activeDisabledModule && (
-              <div
-                role="status"
-                className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card bg-surface-2 px-4 py-3 text-sm"
+              <FeatureOffNotice
+                className="mb-4"
+                action={
+                  <Button variant="primary" size="sm" loading={savingModules} onClick={() => void enableActiveModule()}>
+                    <Power size={14} aria-hidden />
+                    모듈 켜기
+                  </Button>
+                }
               >
-                <p className="min-w-0 text-muted-foreground">
-                  <span className="font-bold text-foreground">
-                    <ModuleIcon id={activeDisabledModule.id} className="mr-1" />
-                    {activeDisabledModule.label}
-                  </span>{" "}
-                  모듈이 꺼져 있어요.
-                </p>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  loading={savingModules}
-                  onClick={() => void enableActiveModule()}
-                  className="shrink-0"
-                >
-                  <Power size={14} aria-hidden />
-                  모듈 켜기
-                </Button>
-              </div>
+                <span className="font-bold text-foreground">
+                  <ModuleIcon id={activeDisabledModule.id} className="mr-1" />
+                  {activeDisabledModule.label}
+                </span>{" "}
+                모듈이 꺼져 있어요.
+              </FeatureOffNotice>
             )}
             {SERVER_TABS.map((item) => (
               <TabsContent
                 key={item.key}
                 value={item.key}
-                className="pt-0 lg:pt-0"
+                className="pt-0"
                 keepMounted
               >
                 <SettingsPanelActive.Provider value={tab === item.key}>
@@ -309,7 +305,8 @@ export function ServerDashboard({
             ))}
           </Tabs>
         </div>
-      </div>
+        }
+      />
       <Dialog open={pendingNav !== null} onOpenChange={(open) => { if (!open && !savingBeforeLeave) setPendingNav(null); }}>
         <DialogContent showCloseButton={false}>
           <DialogHeader>
