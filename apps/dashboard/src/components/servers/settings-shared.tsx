@@ -13,7 +13,7 @@ import { InfoBox, WarningBox } from "@/components/primitives/notice-box";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useMaxWidth } from "@/hooks/use-window-class";
 import type { ApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { withPending } from "@/lib/with-pending";
@@ -385,7 +385,7 @@ export function SaveBar({
   const [geometry, setGeometry] = useState({ left: 16, width: 0 });
   const visible = active && (dirty || saving || submitting);
   // 모바일에서는 하단 독 안 저장 행으로 들어가요 (mobile-tab-bar.tsx의 슬롯)
-  const docked = useMediaQuery("(max-width: 767px)");
+  const docked = useMaxWidth("md");
   const [dockSlot, setDockSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     setDockSlot(visible && docked ? document.getElementById(DOCK_SAVE_SLOT_ID) : null);

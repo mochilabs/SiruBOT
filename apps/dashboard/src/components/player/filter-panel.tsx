@@ -19,7 +19,7 @@ import { RefreshSpinIcon } from "@/components/motion/ui-icons";
 import { Button } from "@/components/ui/button";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { useToast } from "@/components/ui/toast";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useMinWidth } from "@/hooks/use-window-class";
 
 import { EqCurvePreview, FilterEqGraph } from "./filter-eq-graph";
 import { FilterPresetManager } from "./filter-preset-manager";
@@ -63,7 +63,7 @@ export function FilterPanel({
   const controlBlocked = voiceData?.voice ? !voiceData.voice.canControl : false;
   const [commandPending, setCommandPending] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
-  const isDesktop = useMediaQuery("(min-width: 640px)");
+  const isDesktop = useMinWidth("sm");
   const controlsDisabled = unavailable || controlBlocked;
 
   const serverFilters = state.filters ?? emptyFilterState();

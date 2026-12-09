@@ -334,6 +334,7 @@
 /* M3 window class: 840px부터 판을 나눠요 (sm/md/lg는 Tailwind 기본값) */
 @theme {
 	--breakpoint-expanded: 52.5rem;
+	--breakpoint-large: 75rem;
 }
 
 @theme inline {
@@ -708,6 +709,35 @@
 	/* 스티키 navbar 높이(navbar.tsx nav h) — 커맨드월 스티키 오프셋, 디자인 페이지 목차 스티키,
 	   scroll-padding·scroll-mt처럼 navbar 상대 위치값이 모두 이 변수 하나를 따른다 */
 	--navbar-h: 4rem;
+}
+
+/* 판 레이아웃 토큰(layout/list-detail-layout, supporting-pane-layout)과 페이지 좌우 여백.
+   목록 판 16→18rem, 보조 판 360→412px은 large(1200px)부터 */
+:root {
+	--pane-gap: 1.5rem;
+	--pane-list: 16rem;
+	--pane-support: 22.5rem;
+	--pane-sticky-top: calc(var(--navbar-h) + 1rem);
+	--page-margin: 1rem;
+}
+
+@media (min-width: 40rem) {
+	:root {
+		--page-margin: 1.5rem;
+	}
+}
+
+@media (min-width: 64rem) {
+	:root {
+		--page-margin: 2rem;
+	}
+}
+
+@media (min-width: 75rem) {
+	:root {
+		--pane-list: 18rem;
+		--pane-support: 25.75rem;
+	}
 }
 
 /* 홈 히어로 픽셀 이퀄라이저: 칸 단위로 끊어서 움직여요 */

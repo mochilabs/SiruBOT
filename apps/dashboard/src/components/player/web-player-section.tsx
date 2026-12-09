@@ -20,7 +20,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useDebounce } from "@/hooks/use-debounce";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useMinWidth } from "@/hooks/use-window-class";
 import { playerErrorMessage } from "@/lib/player-error";
 import { prettySourceName } from "@/utils";
 
@@ -190,7 +190,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const [searchNotice, setSearchNotice] = useState<string | null>(null);
 	const [playingUri, setPlayingUri] = useState<string | null>(null);
 	const [addSheetOpen, setAddSheetOpen] = useState(false);
-	const isDesktop = useMediaQuery("(min-width: 640px)");
+	const isDesktop = useMinWidth("sm");
 	const playPendingRef = useRef(false);
 	const searchAbortRef = useRef<AbortController | null>(null);
 	const lastSearchedRef = useRef<string>("");

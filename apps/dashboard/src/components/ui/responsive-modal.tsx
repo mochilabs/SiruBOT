@@ -4,7 +4,7 @@ import { type ReactNode,useEffect, useRef, useState } from "react";
 
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useMinWidth } from "@/hooks/use-window-class";
 import { cn } from "@/lib/utils";
 
 interface ResponsiveModalProps {
@@ -18,7 +18,7 @@ interface ResponsiveModalProps {
 }
 
 export function ResponsiveModal({ open, onOpenChange, title, footer, children, dialogClassName, sheetClassName }: ResponsiveModalProps) {
-	const liveDesktop = useMediaQuery("(min-width: 640px)");
+	const liveDesktop = useMinWidth("sm");
 	// Dialog and Sheet are different trees, so swapping them while open remounts the children
 	// (focus and caret lost). Latch the layout while open and follow the viewport when closed.
 	const [isDesktop, setIsDesktop] = useState(liveDesktop);
