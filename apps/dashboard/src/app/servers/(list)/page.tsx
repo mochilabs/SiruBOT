@@ -128,11 +128,7 @@ export default function ServersPage() {
             </PageHeader>
 
             {error ? (
-                <ErrorPanel 
-                        title="서버 목록 오류" 
-                        message="서버 목록을 불러오는데 실패했어요." 
-                        onRetry={() => mutate()} 
-                    />
+                <ErrorPanel title="서버 목록을 불러오지 못했어요" onRetry={() => mutate()} />
             ) : isLoading ? (
                 <ServersGridSkeleton />
             ) : guilds.length === 0 ? (

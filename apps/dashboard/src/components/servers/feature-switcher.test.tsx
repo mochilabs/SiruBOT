@@ -4,8 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FeaturePageHeader } from "./feature-page-header";
-import { FeaturePendingEnableProvider, FeatureSwitcherProvider, useFeatureSwitcher } from "./feature-switcher";
-import type { InstantToggleBinding } from "./instant-switch";
+import { FeatureSwitcherProvider, useFeatureSwitcher } from "./feature-switcher";
 
 let latest: ReturnType<typeof useFeatureSwitcher> = null;
 let host: Root | null = null;
@@ -89,47 +88,5 @@ describe("FeatureSwitcherProvider", () => {
 		expect(backButton).toBeDefined();
 		await act(async () => backButton!.click());
 		expect(backToList).toHaveBeenCalledOnce();
-	});
-
-	it("활성 패널에서 pendingEnable이 있으면 소비하고 꺼진 토글을 켜요", async () => {
-		vi.useFakeTimers();
-		const consumePendingEnable = vi.fn();
-		const onToggle = vi.fn();
-		const toggle: InstantToggleBinding = { checked: false, pending: false, locked: false, onToggle };
-
-		await render(
-			<FeatureSwitcherProvider consumePendingEnable={consumePendingEnable}>
-				<FeaturePendingEnableProvider active>
-					<FeaturePageHeader icon={<span aria-hidden />} title="스타보드" description="설명" toggle={toggle} />
-				</FeaturePendingEnableProvider>
-			</FeatureSwitcherProvider>,
-		);
-
-		await act(async () => {
-			vi.runAllTimers();
-		});
-		expect(consumePendingEnable).toHaveBeenCalledOnce();
-		expect(onToggle).toHaveBeenCalledWith(true);
-	});
-
-	it("이미 켜진 토글이면 pendingEnable로 토글을 다시 켜지 않아요", async () => {
-		vi.useFakeTimers();
-		const consumePendingEnable = vi.fn();
-		const onToggle = vi.fn();
-		const toggle: InstantToggleBinding = { checked: true, pending: false, locked: false, onToggle };
-
-		await render(
-			<FeatureSwitcherProvider consumePendingEnable={consumePendingEnable}>
-				<FeaturePendingEnableProvider active>
-					<FeaturePageHeader icon={<span aria-hidden />} title="스타보드" description="설명" toggle={toggle} />
-				</FeaturePendingEnableProvider>
-			</FeatureSwitcherProvider>,
-		);
-
-		await act(async () => {
-			vi.runAllTimers();
-		});
-		expect(consumePendingEnable).toHaveBeenCalledOnce();
-		expect(onToggle).not.toHaveBeenCalled();
 	});
 });

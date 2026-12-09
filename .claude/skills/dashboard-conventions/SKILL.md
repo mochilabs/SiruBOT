@@ -12,7 +12,7 @@ description: apps/dashboard (Next.js 16 App Router) conventions — SWR/fetcher,
 
 - Never raw `useSWR` for authed data; use `src/lib/swr.ts` hooks:
   - `useAuthedSWR<T>(key, callbackUrl)` — key `null` until `useSession()` is `authenticated`; login redirect on `unauthenticated`.
-  - `useGuildResource<T>(guildId, path, { fetcher, enabled?, refreshInterval? })` — reads `/api/servers/:id<path>` with an `ApiError` fetcher; 401 → redirect to `/servers/:id`; `enabled: false` closes the key; `refreshInterval` only for polling; derive write URLs from `guildUrl` (the SWR key).
+  - `useGuildResource<T>(guildId, path, { fetcher, enabled?, refreshInterval? })` — reads `/api/servers/:id<path>` with an `ApiError` fetcher; 401 → redirect to `/servers/:id`, keeping the current query (`?tab=`); `enabled: false` closes the key; `refreshInterval` only for polling; derive write URLs from `guildUrl` (the SWR key).
   - `createApiFetcher<T>(fallbackMessage, { sessionRetry? })` — JSON GET fetcher throwing `ApiError` (`@/lib/api-error`) with the server `{ error }`; `sessionRetry` = one session-cookie refresh on 401.
 - SWRConfig (`src/components/Providers.tsx`): `revalidateOnFocus: false, dedupingInterval: 5000, errorRetryCount: 3`. Single `<Toaster />` there — no per-page toasters. Feedback: `toast.success/error/info/warning` (`@/components/ui/toast`).
 - Mutations: `fetch` + `res.ok` + toast. Optimistic: `mutate(newData, { revalidate: false })` → server call → `await mutate()` (`src/hooks/use-playlists.ts`).
@@ -44,7 +44,7 @@ Every route, in order:
 - Env: `DATA_API_URL` (default `http://localhost:3002`) + `DATA_API_AUTH_KEY` (falls back to `AUTH_KEY`). No dashboard key → skip call (null/503); data-api refuses to start without a key (fail-closed). `Authorization` = raw key, no `Bearer` (sha256+timingSafeEqual, `apps/data-api/src/plugins/auth.ts`).
 - Helpers: `fetchDataApi`/`postDataApi`/`forwardDataApi*`/`openDataApiStream`; hub: `requestPlayerSearch/Play/Control`, `fetchPlayerVoiceContext`, `requestJtcSetup`, `notifyGuildSettingsChanged`.
 - Channel/role lookups (`/v1/guilds/:id/channels`, `/roles`) use Redis request/reply (`sirubot:guild-data:*`); 3s timeout, no reply = 502 `bot_timeout`.
-- Timeouts: 10s JSON, 30s image render (`forwardDataApiImage`); NEVER timeout SSE (`openDataApiStream`). Pass through data-api's Korean errors; wrap bodyless failures as 502.
+- Timeouts: 10s JSON, 30s image render (`forwardDataApiImage`); NEVER timeout SSE (`openDataApiStream`). Pass through data-api's Korean errors; wrap bodyless failures as 502. data-api's own 401 (service key rejected) becomes 502 in `readForwardFail`: a 401 reaching the client reads as an expired login and loops through sign-in.
 
 ## Auth — next-auth v5 (src/lib/auth.ts)
 

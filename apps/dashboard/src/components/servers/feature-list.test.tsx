@@ -153,27 +153,21 @@ describe("FeatureList", () => {
 		expect(playerLink?.textContent).toContain("플레이어 열기");
 	});
 
-	it("행 스위치로 기능을 바로 켜고 되돌리기 토스트를 띄워요", async () => {
+	it("기능 행에는 스위치 없이 상태 글자만 보이고, 스위치는 묶음 머리에만 있어요", async () => {
 		summaryState.current = makeSummary();
-		fetchMock.mockResolvedValue({ ok: true, json: async () => ({ enabled: true }) });
-		const onSelect = vi.fn();
-		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={onSelect} />));
+		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={vi.fn()} />));
 
-		const ticketSwitch = getSwitch("티켓 켜기")!;
-		expect(ticketSwitch.getAttribute("aria-checked")).toBe("false");
+		expect(host.querySelectorAll("li [role=\"switch\"]")).toHaveLength(0);
+		expect(Array.from(host.querySelectorAll('[role="switch"]')).map((el) => el.getAttribute("aria-label"))).toEqual([
+			"음악 모듈",
+			"커뮤니티 모듈",
+			"AI·TTS 모듈",
+			"유틸 모듈",
+			"놀이 모듈",
+		]);
 
-		await act(async () => ticketSwitch.click());
-
-		expect(ticketSwitch.getAttribute("aria-checked")).toBe("true");
-		expect(fetchMock).toHaveBeenCalledWith(
-			"/api/servers/guild-1/ticket",
-			expect.objectContaining({
-				method: "PUT",
-				body: JSON.stringify({ enabled: true }),
-			}),
-		);
-		expect(notify.notifyUndoable).toHaveBeenCalledWith("list:ticket", "티켓을 켰어요.", expect.any(Function));
-		expect(onSelect).not.toHaveBeenCalled();
+		const goodbyeRow = Array.from(host.querySelectorAll("li")).find((li) => li.textContent?.includes("작별 메시지"))!;
+		expect(goodbyeRow.textContent).toContain("꺼짐");
 	});
 
 	it("묶음 머리 스위치로 모듈을 끄면 꺼짐 표시와 opacity-60이 적용되고 행은 계속 열려요", async () => {
@@ -207,31 +201,7 @@ describe("FeatureList", () => {
 		expect(onSelect).toHaveBeenCalledWith("quote");
 	});
 
-	it("필수 값이 없는 기능을 켜려 하면 API를 부르지 않고 대기 중 켜기(enable: true)로 이동해요", async () => {
-		summaryState.current = makeSummary({
-			features: {
-				starboard: { channelId: null, emoji: "⭐", threshold: 3 },
-				goodbye: { enabled: false, channelId: null, useImage: false },
-				jtc: { enabled: false, markerChannelId: null },
-				counting: { enabled: false, channelId: null },
-			},
-		});
-		const onSelect = vi.fn();
-		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={onSelect} />));
-
-		await act(async () => getSwitch("스타보드 켜기")!.click());
-		await act(async () => getSwitch("작별 메시지 켜기")!.click());
-		await act(async () => getSwitch("임시 음성 켜기")!.click());
-		await act(async () => getSwitch("카운팅 켜기")!.click());
-
-		expect(fetchMock).not.toHaveBeenCalled();
-		expect(onSelect).toHaveBeenNthCalledWith(1, "starboard", { enable: true });
-		expect(onSelect).toHaveBeenNthCalledWith(2, "goodbye", { enable: true });
-		expect(onSelect).toHaveBeenNthCalledWith(3, "jtc", { enable: true });
-		expect(onSelect).toHaveBeenNthCalledWith(4, "counting", { enable: true });
-	});
-
-	it("요약 항목이 null인 실패 행은 불러오지 못했어요를 보이고 스위치를 잠그지만 행 진입은 열려 있어요", async () => {
+	it("요약 항목이 null인 실패 행은 불러오지 못했어요를 보이지만 행 진입은 열려 있어요", async () => {
 		summaryState.current = makeSummary({
 			features: {
 				ticket: null,
@@ -241,96 +211,14 @@ describe("FeatureList", () => {
 		const onSelect = vi.fn();
 		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={onSelect} />));
 
-		const ticketSwitch = getSwitch("티켓 켜기")!;
-		expect(
-			ticketSwitch.hasAttribute("disabled") ||
-				ticketSwitch.getAttribute("aria-disabled") === "true" ||
-				ticketSwitch.getAttribute("data-disabled") !== null,
-		).toBe(true);
-
-		const ticketRow = ticketSwitch.closest("li")!;
+		const ticketRow = Array.from(host.querySelectorAll("li")).find((li) => li.textContent?.includes("티켓"))!;
 		expect(ticketRow.textContent).toContain("불러오지 못했어요");
 
-		await act(async () => ticketSwitch.click());
-		expect(fetchMock).not.toHaveBeenCalled();
-
-		const ticketButton = ticketRow.querySelector<HTMLButtonElement>("button")!;
-		await act(async () => ticketButton.click());
+		await act(async () => ticketRow.querySelector<HTMLButtonElement>("button")!.click());
 		expect(onSelect).toHaveBeenCalledWith("ticket");
 	});
 
-	it("스타보드를 껐다가 되돌리면 이전 채널 ID를 복원해요", async () => {
-		summaryState.current = makeSummary({
-			features: {
-				starboard: { channelId: CH_STARBOARD, emoji: "⭐", threshold: 5 },
-			},
-		});
-		fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
-		const onSelect = vi.fn();
-		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={onSelect} />));
-
-		const starboardSwitch = getSwitch("스타보드 켜기")!;
-		expect(starboardSwitch.getAttribute("aria-checked")).toBe("true");
-
-		await act(async () => starboardSwitch.click());
-		expect(starboardSwitch.getAttribute("aria-checked")).toBe("false");
-		expect(fetchMock).toHaveBeenNthCalledWith(
-			1,
-			"/api/servers/guild-1/starboard",
-			expect.objectContaining({
-				method: "PUT",
-				body: JSON.stringify({ channelId: null }),
-			}),
-		);
-
-		const undo = notify.notifyUndoable.mock.calls[0]![2] as () => void;
-		await act(async () => undo());
-		expect(starboardSwitch.getAttribute("aria-checked")).toBe("true");
-		expect(fetchMock).toHaveBeenNthCalledWith(
-			2,
-			"/api/servers/guild-1/starboard",
-			expect.objectContaining({
-				method: "PUT",
-				body: JSON.stringify({ channelId: CH_STARBOARD }),
-			}),
-		);
-	});
-
-	it("환영 메시지 스위치는 GET /greeting으로 최신 설정을 읽고 PATCH로 갱신해요", async () => {
-		summaryState.current = makeSummary({
-			features: {
-				welcome: { enabled: true, channelId: CH_WELCOME, useImage: true },
-			},
-		});
-		const savedWelcome = {
-			enabled: true,
-			channelId: CH_WELCOME,
-			template: "어서 오세요!",
-			useImage: true,
-			layout: "container",
-			accentColor: null,
-			image: null,
-		};
-		fetchMock
-			.mockResolvedValueOnce({ ok: true, json: async () => ({ welcome: savedWelcome, goodbye: null }) })
-			.mockResolvedValueOnce({ ok: true, json: async () => ({ welcome: { ...savedWelcome, enabled: false }, goodbye: null }) });
-		const onSelect = vi.fn();
-		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={onSelect} />));
-
-		await act(async () => getSwitch("환영 메시지 켜기")!.click());
-
-		expect(fetchMock).toHaveBeenNthCalledWith(1, "/api/servers/guild-1/greeting", { cache: "no-store" });
-		expect(fetchMock).toHaveBeenNthCalledWith(
-			2,
-			"/api/servers/guild-1/greeting",
-			expect.objectContaining({
-				method: "PATCH",
-				body: JSON.stringify({ welcome: { ...savedWelcome, enabled: false } }),
-			}),
-		);
-	});
-
-	it("쓰기에 실패하면 이전 상태로 롤백하고 오류 토스트를 띄워요", async () => {
+	it("모듈 쓰기에 실패하면 이전 상태로 롤백하고 오류 토스트를 띄워요", async () => {
 		summaryState.current = makeSummary();
 		fetchMock.mockResolvedValue({
 			ok: false,
@@ -340,10 +228,10 @@ describe("FeatureList", () => {
 		const onSelect = vi.fn();
 		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={onSelect} />));
 
-		const ticketSwitch = getSwitch("티켓 켜기")!;
-		await act(async () => ticketSwitch.click());
+		const communitySwitch = getSwitch("커뮤니티 모듈")!;
+		await act(async () => communitySwitch.click());
 
-		expect(ticketSwitch.getAttribute("aria-checked")).toBe("false");
+		expect(communitySwitch.getAttribute("aria-checked")).toBe("true");
 		expect(notify.notifyApiError).toHaveBeenCalledOnce();
 		expect(notify.notifyUndoable).not.toHaveBeenCalled();
 	});

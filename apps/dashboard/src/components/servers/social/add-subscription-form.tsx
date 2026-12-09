@@ -35,12 +35,14 @@ interface ResolvedSource {
 interface AddSubscriptionFormProps {
 	guildId: string;
 	onDone: () => void;
+	// The mobile sheet supplies its own title and close button.
+	layout?: "inline" | "sheet";
 }
 
 const CHZZK_URL_ID = /chzzk\.naver\.com\/(?:live\/)?([a-f0-9]{32})/i;
 const CHZZK_RAW_ID = /^[a-f0-9]{32}$/i;
 
-export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProps) {
+export function AddSubscriptionForm({ guildId, onDone, layout = "inline" }: AddSubscriptionFormProps) {
 	const toast = useToast();
 	const { channels } = useGuildChannels(guildId);
 	const { createSubscription, searchChzzk, fetchChzzkProfile, resolveYouTube, resolveTwitch } = useSocialAlerts(guildId);
@@ -265,18 +267,20 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 	};
 
 	return (
-		<div className="flex flex-col gap-4 border-t border-border-subtle pt-5">
-			<div className="flex items-center justify-between">
-				<h3 className="text-sm font-semibold text-foreground">알림 추가</h3>
-				<Button
-					type="button"
-					variant="ghost"
-					size="sm"
-					icon={<X size={14} />}
-					aria-label="알림 추가 닫기"
-					onClick={onDone}
-				/>
-			</div>
+		<div className={layout === "sheet" ? "flex flex-col gap-4" : "flex flex-col gap-4 border-t border-border-subtle pt-5"}>
+			{layout === "inline" && (
+				<div className="flex items-center justify-between">
+					<h3 className="text-sm font-semibold text-foreground">알림 추가</h3>
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						icon={<X size={14} />}
+						aria-label="알림 추가 닫기"
+						onClick={onDone}
+					/>
+				</div>
+			)}
 
 			<SegmentedControl label="플랫폼" value={platform} options={PLATFORMS} onChange={resetPlatform} />
 

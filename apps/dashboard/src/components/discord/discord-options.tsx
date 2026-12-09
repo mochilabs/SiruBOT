@@ -11,6 +11,8 @@ import {
   SELECTABLE_CHANNEL_TYPES,
 } from "@/types/discord";
 
+const UNKNOWN_NAME = "이름을 불러오지 못했어요";
+
 export const TEXT_CHANNEL_TYPES: readonly number[] = [
   ChannelTypeValue.GuildText,
   ChannelTypeValue.GuildAnnouncement,
@@ -83,7 +85,12 @@ export function buildChannelOptions(
 
   for (const id of selectedIds) {
     if (options.some((option) => option.value === id)) continue;
-    options.push({ value: id, label: `${id} (삭제된 채널)`, group: "삭제된 채널" });
+    // A null list means it hasn't loaded (or failed), so the saved channel may still exist.
+    options.push(
+      channels === null
+        ? { value: id, label: `${id} (${UNKNOWN_NAME})` }
+        : { value: id, label: `${id} (삭제된 채널)`, group: "삭제된 채널" },
+    );
   }
 
   return noneLabel ? [{ value: "", label: noneLabel }, ...options] : options;
@@ -116,7 +123,7 @@ export function buildRoleOptions(
 
   for (const id of selectedIds) {
     if (options.some((option) => option.value === id)) continue;
-    options.push({ value: id, label: `${id} (삭제된 역할)` });
+    options.push({ value: id, label: `${id} (${roles === null ? UNKNOWN_NAME : "삭제된 역할"})` });
   }
 
   return noneLabel ? [{ value: "", label: noneLabel }, ...options] : options;

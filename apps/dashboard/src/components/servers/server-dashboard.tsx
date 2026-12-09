@@ -16,8 +16,8 @@ import { notifyApiError, notifySaved } from "@/lib/notify";
 import { withPending } from "@/lib/with-pending";
 
 import { FeatureList } from "./feature-list";
-import { FEATURE_MAP, FeatureIcon, FEATURES } from "./feature-registry";
-import { FeaturePendingEnableProvider, FeatureSwitcherProvider } from "./feature-switcher";
+import { FeatureIcon, FEATURES } from "./feature-registry";
+import { FeatureSwitcherProvider } from "./feature-switcher";
 import { ModuleIcon } from "./module-icon";
 import { toggleModuleDisabled } from "./module-toggle";
 import { type ServerFeatureItem, ServerFeatureSidebar } from "./server-feature-sidebar";
@@ -58,11 +58,6 @@ const ScheduledMessagesSettings = dynamic(() => import("./scheduled-messages-set
 const GiveawaysSettings = dynamic(() => import("./giveaways-settings").then((m) => m.GiveawaysSettings), { loading: TabLoadingFallback });
 const RolePanelsSettings = dynamic(() => import("./role-panels-settings").then((m) => m.RolePanelsSettings), { loading: TabLoadingFallback });
 
-function supportsPendingEnable(key: ServerTabKey): boolean {
-  if (key === "home") return false;
-  return Boolean(FEATURE_MAP.get(key)?.toggle?.missing);
-}
-
 function NotManageable() {
   return (
     <Card
@@ -85,12 +80,14 @@ export function ServerDashboard({
   guildId,
   manageable,
   guildName,
+  guildIcon = null,
   switcher,
   mobileSwitcher,
 }: {
   guildId: string;
   manageable: boolean;
   guildName: string | null;
+  guildIcon?: string | null;
   switcher?: React.ReactNode;
   mobileSwitcher?: React.ReactNode;
 }) {
@@ -99,15 +96,11 @@ export function ServerDashboard({
   const searchParams = useSearchParams();
   const search = searchParams.toString();
   const initialTab = resolveServerTab(searchParams.get("tab"));
-  const initialPendingEnable =
-    searchParams.get("enable") === "1" && supportsPendingEnable(initialTab) ? initialTab : null;
   const [tab, setTab] = useState<ServerTabKey>(initialTab);
   const [visitedTabs, setVisitedTabs] = useState<Set<ServerTabKey>>(() => new Set([initialTab]));
-  const [pendingNav, setPendingNav] = useState<{ tab: ServerTabKey; enable?: boolean } | null>(null);
-  const [pendingEnableTab, setPendingEnableTab] = useState<ServerTabKey | null>(initialPendingEnable);
+  const [pendingNav, setPendingNav] = useState<{ tab: ServerTabKey } | null>(null);
   const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
   const [panelResets, setPanelResets] = useState<Partial<Record<ServerTabKey, number>>>({});
-  const suppressNextEnableParamRef = useRef<ServerTabKey | null>(null);
   const prevTabRef = useRef<ServerTabKey>(initialTab);
   const { settings, saving: savingModules, save: saveSettings } = useGuildSettings(guildId, manageable);
   const { reload: reloadSummary } = useServerSummary(guildId, manageable && tab === "home");
@@ -139,64 +132,36 @@ export function ServerDashboard({
     const rawTab = params.get("tab");
     const resolved = resolveServerTab(rawTab);
     const isLegacyAlias = rawTab !== null && Object.hasOwn(LEGACY_TAB_ALIASES, rawTab);
-    const enableParam = params.get("enable");
-    const hasEnable = enableParam === "1";
-    const dropEnable = enableParam !== null && (!hasEnable || !supportsPendingEnable(resolved));
 
     setTab(resolved);
     setVisitedTabs((prev) => (prev.has(resolved) ? prev : new Set(prev).add(resolved)));
 
-    if (hasEnable && supportsPendingEnable(resolved)) {
-      if (suppressNextEnableParamRef.current === resolved) {
-        suppressNextEnableParamRef.current = null;
-      } else {
-        setPendingEnableTab(resolved);
-      }
-    } else if (!hasEnable) {
-      suppressNextEnableParamRef.current = null;
-    }
-
-    if (isLegacyAlias || dropEnable) {
-      if (isLegacyAlias) params.set("tab", resolved);
-      if (dropEnable) params.delete("enable");
-      const query = params.toString();
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    if (isLegacyAlias) {
+      params.set("tab", resolved);
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     }
   }, [pathname, router, search]);
 
-  const commitTab = (nextTab: ServerTabKey, options?: { enable?: boolean }) => {
-    const enable = Boolean(options?.enable) && supportsPendingEnable(nextTab);
+  const commitTab = (nextTab: ServerTabKey) => {
     setTab(nextTab);
     setVisitedTabs((prev) => (prev.has(nextTab) ? prev : new Set(prev).add(nextTab)));
-    suppressNextEnableParamRef.current = enable ? nextTab : null;
-    setPendingEnableTab(enable ? nextTab : null);
     const params = new URLSearchParams(search);
     params.set("tab", nextTab);
-    if (enable) params.set("enable", "1");
-    else params.delete("enable");
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
-  const selectTab = (value: string, options?: { enable?: boolean }) => {
+  const selectTab = (value: string) => {
     const nextTab = resolveServerTab(value);
-    if (nextTab === tab && !options?.enable) return;
+    if (nextTab === tab) return;
     if (hasUnsavedActiveSettings()) {
-      setPendingNav({ tab: nextTab, enable: options?.enable });
+      setPendingNav({ tab: nextTab });
       return;
     }
-    commitTab(nextTab, options);
+    commitTab(nextTab);
   };
 
   const backToList = () => selectTab("home");
-
-  const consumePendingEnable = () => {
-    setPendingEnableTab(null);
-    const params = new URLSearchParams(search);
-    params.set("tab", tab);
-    params.delete("enable");
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-  };
 
   const enableActiveModule = async () => {
     if (!activeDisabledModule || savingModules) return;
@@ -218,7 +183,7 @@ export function ServerDashboard({
   const discardAndLeave = () => {
     if (!pendingNav) return;
     setPanelResets((prev) => ({ ...prev, [tab]: (prev[tab] ?? 0) + 1 }));
-    commitTab(pendingNav.tab, { enable: pendingNav.enable });
+    commitTab(pendingNav.tab);
     setPendingNav(null);
   };
 
@@ -227,7 +192,7 @@ export function ServerDashboard({
     await withPending(setSavingBeforeLeave, async () => {
       const saved = await saveActiveSettings();
       if (saved) {
-        commitTab(pendingNav.tab, { enable: pendingNav.enable });
+        commitTab(pendingNav.tab);
       }
       setPendingNav(null);
     });
@@ -292,8 +257,7 @@ export function ServerDashboard({
 
         <FeatureSwitcherProvider
           backToList={tab !== "home" ? backToList : undefined}
-          consumePendingEnable={consumePendingEnable}
-          guildName={guildName ?? undefined}
+          guild={guildName ? { id: guildId, name: guildName, icon: guildIcon } : undefined}
         >
         <div className="w-full min-w-0 flex-1">
           <Tabs
@@ -335,13 +299,11 @@ export function ServerDashboard({
                 keepMounted
               >
                 <SettingsPanelActive.Provider value={tab === item.key}>
-                <FeaturePendingEnableProvider active={pendingEnableTab === item.key && tab === item.key}>
                 {visitedTabs.has(item.key) && (
                   <Fragment key={panelResets[item.key] ?? 0}>
                     {renderTabPanel(item.key)}
                   </Fragment>
                 )}
-                </FeaturePendingEnableProvider>
                 </SettingsPanelActive.Provider>
               </TabsContent>
             ))}
@@ -353,7 +315,7 @@ export function ServerDashboard({
         <DialogContent showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>저장하지 않은 변경 사항이 있어요</DialogTitle>
-            <DialogDescription>다른 탭으로 이동하기 전에 변경 사항을 저장하거나 취소해 주세요.</DialogDescription>
+            <DialogDescription>다른 화면으로 가기 전에 변경 사항을 저장하거나 취소해 주세요.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" className="min-h-11" disabled={savingBeforeLeave} onClick={() => setPendingNav(null)}>

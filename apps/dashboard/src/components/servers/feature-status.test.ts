@@ -410,13 +410,13 @@ const CASES: readonly Case[] = [
 		name: "항목이 null이면 불러오지 못했어요",
 		key: "social",
 		summary: makeSummary({ social: null }),
-		expected: { text: "불러오지 못했어요", tone: "muted" },
+		expected: { text: "상태를 불러오지 못했어요", tone: "warning" },
 	},
 	{
 		name: "전체 요약이 null이면 불러오지 못했어요",
 		key: "ticket",
 		summary: null,
-		expected: { text: "불러오지 못했어요", tone: "muted" },
+		expected: { text: "상태를 불러오지 못했어요", tone: "warning" },
 	},
 ];
 

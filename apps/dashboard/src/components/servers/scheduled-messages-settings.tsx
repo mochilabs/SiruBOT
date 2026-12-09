@@ -35,7 +35,7 @@ import { createApiFetcher } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
 import { FeatureAdvanced, FeatureScreen, FeatureSection } from "./feature-layout";
-import { ChannelListError, InfoBox, PanelError, PanelHeader, PanelLoading, SaveBar } from "./settings-shared";
+import { ChannelListError, FEATURE_CARD_CLASS, InfoBox, PanelError, PanelHeader, PanelLoading, SaveBar } from "./settings-shared";
 
 interface ScheduledMessagesPayload {
   items: ScheduledMessageItem[];
@@ -163,7 +163,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
   if (!data || !limitForm) return <PanelLoading label="예약 메시지 불러오는 중..." />;
 
   return (
-    <Card padding="lg" className="gap-6 overflow-visible">
+    <Card padding="lg" className={FEATURE_CARD_CLASS}>
       <FeatureScreen>
         <PanelHeader
           icon={<CalendarClock className="h-5 w-5" />}

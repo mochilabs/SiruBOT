@@ -135,6 +135,7 @@ interface GreetingSectionProps {
   saving: boolean;
   writer: GreetingFieldWriter;
   withEnabledRow?: boolean;
+  withIntro?: boolean;
   children?: ReactNode;
   testPending?: boolean;
   testResult?: GreetingTestResult | null;
@@ -154,6 +155,7 @@ export function GreetingSection({
   saving,
   writer,
   withEnabledRow = false,
+  withIntro = true,
   children,
   testPending,
   testResult,
@@ -171,7 +173,7 @@ export function GreetingSection({
 
   return (
     <section aria-label={`${meta.heading} 인사 설정`} className="flex min-w-0 flex-col gap-6">
-      {!withEnabledRow && <p className="min-w-0 text-xs text-muted-foreground sm:text-sm">{meta.description}</p>}
+      {!withEnabledRow && withIntro && <p className="min-w-0 text-xs text-muted-foreground sm:text-sm">{meta.description}</p>}
 
       <FeatureSection title={withEnabledRow ? "기본" : "보낼 곳"}>
         {withEnabledRow && (

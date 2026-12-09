@@ -45,6 +45,7 @@ import { MODE_LABELS, type RolePanelWithButtons } from "./role-panels/role-panel
 import { RolePanelPreview } from "./role-panels/role-panel-preview";
 import {
   ChannelListError,
+  FEATURE_CARD_CLASS,
   InfoBox,
   PanelError,
   PanelHeader,
@@ -147,7 +148,7 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
   const panels = data ?? [];
 
   return (
-    <Card padding="lg" className="gap-6 overflow-visible">
+    <Card padding="lg" className={FEATURE_CARD_CLASS}>
       <PanelHeader
         icon={<ShieldCheck size={20} />}
         title="역할 패널"

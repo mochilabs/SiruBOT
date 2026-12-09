@@ -90,7 +90,7 @@ function PlaylistsContent() {
 					description="내 플레이리스트를 만들고 곡 순서를 편집할 수 있어요."
 				/>
 				<ErrorPanel
-					message="플레이리스트 목록을 불러오지 못했어요."
+					title="플레이리스트를 불러오지 못했어요"
 					onRetry={() => { void mutateList(); }}
 				/>
 			</Container>

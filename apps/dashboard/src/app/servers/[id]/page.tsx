@@ -68,6 +68,7 @@ export default async function ServerDashboardPage({
         guildId={id}
         manageable={manageableResolved}
         guildName={guildMeta?.name ?? null}
+        guildIcon={guildMeta?.icon ?? null}
       />
     </Container>
   );

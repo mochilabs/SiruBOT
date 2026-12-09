@@ -26,7 +26,7 @@ import { createApiFetcher } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
 import { FeatureScreen, FeatureSection } from "./feature-layout";
-import { ChannelListError, InfoBox, PanelError, PanelHeader, PanelLoading } from "./settings-shared";
+import { ChannelListError, FEATURE_CARD_CLASS, InfoBox, PanelError, PanelHeader, PanelLoading } from "./settings-shared";
 const fetcher = createApiFetcher<GiveawayList>("나눔을 불러오지 못했어요.", { sessionRetry: true });
 
 const STATUS_BADGE = {
@@ -249,7 +249,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
   );
 
   return (
-    <Card padding="lg" className="gap-6 overflow-visible">
+    <Card padding="lg" className={FEATURE_CARD_CLASS}>
       <FeatureScreen>
         <PanelHeader
           icon={<Gift className="h-5 w-5" />}

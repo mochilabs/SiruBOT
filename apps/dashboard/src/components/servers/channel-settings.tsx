@@ -13,7 +13,7 @@ import type { GuildSettings } from "@/types/settings";
 import { FeatureSection, SettingsToggleRow } from "./feature-layout";
 import { InstantSwitch } from "./instant-switch";
 import { SettingsPanel, useSettingsPanel } from "./settings-panel";
-import { InfoBox, RetryLink, WarningBox } from "./settings-shared";
+import { RetryLink, WarningBox } from "./settings-shared";
 import { useFieldToggle } from "./use-field-toggle";
 
 const INPUT_MODE_OPTIONS: readonly (SegmentedOption<GuildSettings["textChannelMode"]> & { hint: string })[] = [
@@ -114,14 +114,9 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
     <SettingsPanel
       panel={panel}
       icon={<Hash className="h-5 w-5" />}
-      title="채널·권한 설정"
+      title="채널·권한"
       description="기본 채널(명령어 허용), 채팅 입력 재생, DJ 역할을 관리해요."
       blockedReason={textChannelBlocked ? TEXT_CHANNEL_REQUIRED : undefined}
-      notice={
-        <InfoBox>
-          <p>목록이 비어 있으면 새로고침해 주세요.</p>
-        </InfoBox>
-      }
     >
       {(form) => (
         <div className="flex flex-col gap-6">

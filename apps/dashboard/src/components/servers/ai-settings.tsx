@@ -149,7 +149,7 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
     <SettingsPanel
       panel={panel}
       icon={<Bot className="h-5 w-5" />}
-      title="AI 채팅 설정"
+      title="AI 채팅"
       description="응답할 채널 범위와 지침을 관리해요."
       toggle={toggle}
       enabled={mode !== "off"}

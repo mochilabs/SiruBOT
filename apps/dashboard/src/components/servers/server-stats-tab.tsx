@@ -7,7 +7,7 @@ import { BarChart3, Music, Play, User } from "lucide-react";
 import type { StatsServerStatsResponse } from "@/app/api/servers/[id]/stats/route";
 import { StatCard } from "@/components/data/stat-card";
 import { EmptyState } from "@/components/primitives/empty-state";
-import { PanelHeader } from "@/components/servers/settings-shared";
+import { FEATURE_CARD_CLASS, PanelHeader } from "@/components/servers/settings-shared";
 import { TrackTitleLink } from "@/components/track-title-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,10 +26,6 @@ const RANGE_TABS = [
 type RangeKey = (typeof RANGE_TABS)[number]["key"];
 
 const INSET_TILE = "bg-surface-2 shadow-none";
-
-function rangeLabel(range: RangeKey): string {
-  return RANGE_TABS.find((item) => item.key === range)?.label ?? range;
-}
 
 function formatDate(iso: string): string {
   return iso.slice(0, 10).replaceAll("-", ".");
@@ -220,7 +216,7 @@ function ServerStatsPanel({ guildId, range }: { guildId: string; range: RangeKey
 
   return (
     <div className="space-y-6 animate-page-in">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3">
         <StatCard className={INSET_TILE} icon={Play} label="총 재생" value={data.totalPlays} />
         <StatCard
           className={INSET_TILE}
@@ -229,7 +225,6 @@ function ServerStatsPanel({ guildId, range }: { guildId: string; range: RangeKey
           value={`${data.dailyCounts.length}일`}
           sub={data.period.first && data.period.last ? `${formatDate(data.period.first)} ~ ${formatDate(data.period.last)}` : undefined}
         />
-        <StatCard className={INSET_TILE} icon={Music} label="기간" value={rangeLabel(range)} />
       </div>
 
       <section className="space-y-3">
@@ -260,7 +255,7 @@ export default function ServerStatsTab({ guildId }: { guildId: string }) {
   const [range, setRange] = useState<RangeKey>("7");
 
   return (
-    <Card padding="lg" className="gap-6 overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
+    <Card padding="lg" className={FEATURE_CARD_CLASS}>
       <PanelHeader
         icon={<BarChart3 className="h-5 w-5" />}
         title="통계"

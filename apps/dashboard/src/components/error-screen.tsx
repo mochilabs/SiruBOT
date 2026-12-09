@@ -8,6 +8,15 @@ import { RetryCtaIcon } from "@/components/home/cta-icons";
 import { StatusScreen, statusSecondaryActionClass } from "@/components/status-screen";
 import { Button } from "@/components/ui/button";
 
+const HANGUL = /[가-힣]/;
+const FALLBACK_MESSAGE = "잠시 후 다시 시도해 주세요. 계속되면 새로고침해 주세요.";
+
+// Server errors arrive as raw library text in dev and a generic English line in production; show only our own Korean copy.
+export function userFacingErrorMessage(error: Error | null | undefined): string {
+	const message = error?.message?.trim();
+	return message && HANGUL.test(message) ? message : FALLBACK_MESSAGE;
+}
+
 interface ErrorScreenProps {
 	title: string;
 	message: string;

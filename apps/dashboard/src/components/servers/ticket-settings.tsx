@@ -12,6 +12,7 @@ import { Field } from "@/components/primitives/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
+import { Textarea } from "@/components/ui/textarea";
 import { useGuildChannels, useGuildRoles } from "@/hooks/use-guild-settings";
 import { useResourceForm } from "@/hooks/use-resource-form";
 import { toApiError, toError } from "@/lib/api-error";
@@ -136,7 +137,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 		<SettingsPanel
 			panel={panel}
 			icon={<TicketIcon size={20} />}
-			title="티켓 시스템"
+			title="티켓"
 			description="유저가 비공개 상담 채널을 열어 관리자/스태프와 1:1로 소통할 수 있는 기능이에요."
 			toggle={toggle}
 			enabled={form?.enabled}
@@ -161,7 +162,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 							)}
 						</Field>
 
-						<Field label="담당자 역할 (Support Roles)" description="티켓 채널을 열람하고 관리할 수 있는 스태프 역할을 선택해요. (서버 관리자는 역할과 무관하게 자동 포함)">
+						<Field label="담당자 역할" description="티켓 채널을 열람하고 관리할 스태프 역할이에요. 서버 관리자는 따로 고르지 않아도 들어가요.">
 							{rolesError ? (
 								<ChannelListError error={rolesError} onRetry={reloadRoles} />
 							) : (
@@ -210,10 +211,11 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 						</Field>
 
 						<Field label="패널 안내 문구" description="패널 임베드에 들어갈 상세 안내 메시지예요.">
-							<Input
+							<Textarea
 								value={current.panelDescription}
 								onChange={(e) => patch({ panelDescription: e.target.value })}
 								maxLength={1000}
+								rows={3}
 								disabled={saving}
 								placeholder="아래 버튼을 눌러 담당자와 1:1 비공개 상담 채널을 개설해요."
 							/>
@@ -224,15 +226,17 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 								<ChannelListError error={channelsError} onRetry={reloadChannels} />
 							) : (
 								<div className="flex flex-col gap-2 sm:flex-row">
-									<ChannelSelect
-										channels={channels}
-										value={current.panelChannelId ?? ""}
-										onChange={(val) => patch({ panelChannelId: val || null })}
-										types={CHANNEL_TYPE_GROUP.chat}
-										noneLabel="채널 선택 안 함"
-										disabled={saving || posting}
-										placeholder="패널을 게시할 채널을 선택해 주세요"
-									/>
+									<div className="min-w-0 flex-1">
+										<ChannelSelect
+											channels={channels}
+											value={current.panelChannelId ?? ""}
+											onChange={(val) => patch({ panelChannelId: val || null })}
+											types={CHANNEL_TYPE_GROUP.chat}
+											noneLabel="채널 선택 안 함"
+											disabled={saving || posting}
+											placeholder="패널을 게시할 채널을 선택해 주세요"
+										/>
+									</div>
 									<Button variant="secondary" className="shrink-0" onClick={() => void handleSaveAndPublish()} disabled={posting || saving || toggle.pending || !current.panelChannelId}>
 										<SendFlyIcon burstKey={postBurst} size={14} /> {posting ? "게시 중..." : "저장하고 게시"}
 									</Button>
