@@ -10,7 +10,6 @@ import {
   shouldSkipCrop,
 } from "@/components/servers/avatar-crop-modal";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useBotProfile } from "@/hooks/use-bot-profile";
@@ -18,11 +17,9 @@ import { notifyApiError, notifySaved } from "@/lib/notify";
 import type { GuildSettings } from "@/types/settings";
 
 import { FeatureAdvanced, FeatureSection } from "./feature-layout";
+import { FeaturePage } from "./feature-page";
 import { SettingsPanel, useSettingsPanel } from "./settings-panel";
 import {
-  PanelError,
-  PanelHeader,
-  PanelLoading,
   RetryLink,
   WarningBox,
 } from "./settings-shared";
@@ -191,24 +188,21 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
     }
   };
 
-  if (error) return <PanelError error={error} onRetry={reload} />;
-  if (isLoading && !profile)
-    return <PanelLoading label="봇 프로필 상태 불러오는 중..." />;
   if (!profile) {
     return (
-      <Card padding="lg" className="gap-4">
-        <PanelHeader
-          icon={<UserRoundCog className="h-5 w-5" />}
-          title="봇 프로필"
-          description="봇이 이 서버에서 보여질 이름과 프로필 사진을 관리해요."
-        />
+      <FeaturePage
+        header={{ title: "봇 프로필", description: "봇이 이 서버에서 보여질 이름과 프로필 사진을 관리해요." }}
+        loading={!error && isLoading}
+        error={error}
+        onRetry={reload}
+      >
         <WarningBox>
           {refreshFailed
             ? "봇에서 최신 프로필 상태를 받지 못했어요. 봇이 서버에 접속해 있는지 확인하고 다시 시도해 주세요."
             : "봇이 이 서버의 프로필 상태를 아직 보내지 않았어요. 봇 접속 상태를 확인하고 잠시 후 시도해 주세요."}{" "}
           <RetryLink onRetry={reload} />
         </WarningBox>
-      </Card>
+      </FeaturePage>
     );
   }
 
@@ -262,7 +256,6 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
   return (
     <SettingsPanel
       panel={panel}
-      icon={<UserRoundCog className="h-5 w-5" />}
       title="봇 프로필"
       description="이 서버에서 보이는 봇의 이름, 프로필 사진, 배너와 메시지 테마 색을 설정해요. 다른 서버에는 영향이 없어요."
       notice={

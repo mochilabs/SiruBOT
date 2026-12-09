@@ -10,11 +10,9 @@ import {
 import { Pencil, Plus, SquareSlash } from "lucide-react";
 
 import { RefreshSpinIcon, TrashConfirmIcon } from "@/components/motion/ui-icons";
-import { EmptyState } from "@/components/primitives/empty-state";
 import { Field } from "@/components/primitives/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useConfirmDelete } from "@/hooks/use-confirm-delete";
@@ -27,14 +25,10 @@ import { notifyApiError } from "@/lib/notify";
 import { withPending } from "@/lib/with-pending";
 
 import { CustomCommandEditor } from "./custom-command/custom-command-editor";
-import {
-  FEATURE_CARD_CLASS,
-  InfoBox,
-  PanelError,
-  PanelHeader,
-  PanelLoading,
-  SaveBar,
-} from "./settings-shared";
+import { CollectionEmpty, CollectionList, CollectionRow, CollectionSection } from "./feature-collection";
+import { FeatureSection } from "./feature-layout";
+import { FeaturePage } from "./feature-page";
+
 function CustomCommandsPanel({ guildId }: { guildId: string }) {
   const toast = useToast();
   const [loading, setLoading] = useState(true);
@@ -116,162 +110,110 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
     }
   };
 
-  if (loading) return <PanelLoading label="커스텀 명령어 불러오는 중..." />;
-  if (loadError)
-    return (
-      <PanelError
-        error={loadError}
-        onRetry={() => {
-          setLoading(true);
-          setRetryToken((t) => t + 1);
-        }}
-      />
-    );
-
   const commands = state?.commands ?? [];
+  const prefix = state?.prefix ?? CUSTOM_COMMAND_PREFIX_DEFAULT;
+  const openNew = () => setEditor({ open: true, command: null });
+  const retry = () => {
+    setLoading(true);
+    setRetryToken((t) => t + 1);
+  };
 
   return (
-    <Card padding="lg" className={FEATURE_CARD_CLASS}>
-      <PanelHeader
-        icon={<SquareSlash className="h-5 w-5" />}
-        title="커스텀 명령어"
-        description="메시지 트리거와 슬래시 명령어를 만들고 관리해요. 예: !아침브리핑 또는 /아침브리핑"
+    <FeaturePage
+      header={{
+        title: "커스텀 명령어",
+        description: "메시지 트리거와 슬래시 명령어를 만들고 관리해요. 예: !아침브리핑 또는 /아침브리핑",
+        action: (
+          <Button variant="primary" size="sm" icon={<Plus size={16} />} onClick={openNew}>
+            명령어 추가
+          </Button>
+        ),
+      }}
+      loading={loading}
+      error={loadError}
+      onRetry={retry}
+      saveBar={{ dirty: prefixDirty, saving: savingPrefix, onSave: handleSavePrefix }}
+    >
+      <FeatureSection title="접두사">
+        <Field
+          htmlFor="cc-prefix"
+          label="접두사"
+          description={`채팅에 \`${prefixInput}아침브리핑\`처럼 입력하면 실행돼요. 길이 1~3자, 공백 불가. \`${prefixInput}도움말\`은 목록을 보여주는 예약어예요.`}
+        >
+          <Input
+            id="cc-prefix"
+            type="text"
+            value={prefixInput}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPrefixInput(e.target.value)}
+            maxLength={3}
+            disabled={savingPrefix}
+            className="max-w-24"
+          />
+        </Field>
+      </FeatureSection>
+
+      <CollectionSection
+        title="명령어 목록"
+        count={`${commands.length}/${CUSTOM_COMMAND_MAX_PER_GUILD}`}
         action={
-          <>
-            <Button
-              variant="icon"
-              size="sm"
-              aria-label="목록 새로고침"
-              disabled={prefixDirty || savingPrefix}
-              icon={<RefreshSpinIcon spinning={loading} burstKey={retryToken} />}
-              onClick={() => {
-                setLoading(true);
-                setRetryToken((t) => t + 1);
-              }}
-            />
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<Plus size={16} />}
-              onClick={() => setEditor({ open: true, command: null })}
-            >
-              새 명령어
-            </Button>
-          </>
+          <Button
+            variant="icon"
+            size="sm"
+            aria-label="목록 새로고침"
+            disabled={prefixDirty || savingPrefix}
+            icon={<RefreshSpinIcon spinning={loading} burstKey={retryToken} />}
+            onClick={retry}
+          />
         }
-      />
-
-      <Field
-        htmlFor="cc-prefix"
-        label="접두사"
-        description={`채팅에 \`${prefixInput}아침브리핑\`처럼 입력하면 실행돼요. 길이 1~3자, 공백 불가. \`${prefixInput}도움말\`은 목록을 보여주는 예약어예요.`}
+        footer={`슬래시 슬롯 ${state?.slashCount ?? 0}/${CUSTOM_COMMAND_MAX_SLASH_PER_GUILD}개. 채팅에 ${prefix}도움말을 입력하면 멤버가 목록을 볼 수 있어요.`}
       >
-        <Input
-          id="cc-prefix"
-          type="text"
-          value={prefixInput}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-            setPrefixInput(e.target.value)
-          }
-          maxLength={3}
-          disabled={savingPrefix}
-          className="max-w-24"
-        />
-      </Field>
-
-      {commands.length === 0 ? (
-        <EmptyState
-          icon={SquareSlash}
-          title="커스텀 명령어가 없어요"
-          description="AI로 초안을 만들거나 스텝을 직접 조합할 수 있어요."
-          action={
-            <Button
-              variant="primary"
-              icon={<Plus size={16} />}
-              onClick={() => setEditor({ open: true, command: null })}
-            >
-              첫 명령어 만들기
-            </Button>
-          }
-        />
-      ) : (
-        <ul className="divide-y divide-border-subtle">
-          {commands.map((command) => (
-            <li
-              key={command.id}
-              className="flex items-center justify-between gap-3 py-3"
-            >
-              <div className="flex min-w-0 flex-col gap-1">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Badge variant="primary" size="sm">
-                    {command.method === "slash"
-                      ? `/${command.name}`
-                      : `${state?.prefix ?? CUSTOM_COMMAND_PREFIX_DEFAULT}${command.name}`}
-                  </Badge>
+        {commands.length === 0 ? (
+          <CollectionEmpty
+            icon={SquareSlash}
+            title="커스텀 명령어가 없어요"
+            description="AI로 초안을 만들거나 스텝을 직접 조합할 수 있어요."
+            action={
+              <Button variant="primary" icon={<Plus size={16} />} onClick={openNew}>
+                명령어 추가
+              </Button>
+            }
+          />
+        ) : (
+          <CollectionList>
+            {commands.map((command) => (
+              <CollectionRow
+                key={command.id}
+                title={command.method === "slash" ? `/${command.name}` : `${prefix}${command.name}`}
+                badges={
                   <Badge variant="secondary" size="sm">
                     {command.method === "slash" ? "슬래시" : "메시지"}
                   </Badge>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {command.description || "설명 없음"}
-                  </span>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <Badge variant="secondary" size="sm">
-                  스텝 {command.spec.steps.length}개
-                </Badge>
-                <Button
-                  variant="icon"
-                  size="sm"
-                  aria-label={`${command.name} 수정`}
-                  icon={<Pencil size={14} />}
-                  onClick={() => setEditor({ open: true, command })}
-                />
-                <Button
-                  variant="icon"
-                  size="sm"
-                  aria-label={`${command.name} 삭제`}
-                  className={
-                    confirmDeleteId === command.id
-                      ? "ring-2 ring-destructive/50"
-                      : ""
-                  }
-                  icon={<TrashConfirmIcon armed={confirmDeleteId === command.id} size={14} className={confirmDeleteId === command.id ? "text-destructive" : undefined} />}
-                  onClick={() => handleDelete(command)}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <InfoBox>
-        <p>
-          디스코드 채팅에{" "}
-          <span className="font-semibold text-foreground">
-            {`${state?.prefix ?? CUSTOM_COMMAND_PREFIX_DEFAULT}도움말`}
-          </span>
-          을(를) 입력하면 사용자가 커스텀 명령어 목록을 볼 수 있어요.
-        </p>
-        <p>
-          명령어 개수:{" "}
-          <span className="font-semibold text-foreground">
-            {commands.length}
-          </span>
-          /{CUSTOM_COMMAND_MAX_PER_GUILD}개, 슬래시 슬롯:{" "}
-          <span className="font-semibold text-foreground">
-            {state?.slashCount ?? 0}
-          </span>
-          /{CUSTOM_COMMAND_MAX_SLASH_PER_GUILD}개, 실행 제한은 명령어마다 정할 수
-          있고, 만들기, 수정, 삭제는 서버 관리자만 가능해요.
-        </p>
-      </InfoBox>
-
-      <SaveBar
-        dirty={prefixDirty}
-        saving={savingPrefix}
-        onSave={handleSavePrefix}
-      />
+                }
+                meta={`${command.description || "설명 없음"} · 스텝 ${command.spec.steps.length}개`}
+                actions={
+                  <>
+                    <Button
+                      variant="icon"
+                      size="sm"
+                      aria-label={`${command.name} 수정`}
+                      icon={<Pencil size={14} />}
+                      onClick={() => setEditor({ open: true, command })}
+                    />
+                    <Button
+                      variant="icon"
+                      size="sm"
+                      aria-label={`${command.name} 삭제`}
+                      className={confirmDeleteId === command.id ? "ring-2 ring-destructive/50" : ""}
+                      icon={<TrashConfirmIcon armed={confirmDeleteId === command.id} size={14} className={confirmDeleteId === command.id ? "text-destructive" : undefined} />}
+                      onClick={() => handleDelete(command)}
+                    />
+                  </>
+                }
+              />
+            ))}
+          </CollectionList>
+        )}
+      </CollectionSection>
 
       {editor.open && (
         <CustomCommandEditor
@@ -285,7 +227,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
           }}
         />
       )}
-    </Card>
+    </FeaturePage>
   );
 }
 

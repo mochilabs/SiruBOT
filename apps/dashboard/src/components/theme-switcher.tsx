@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { m, type Transition, useReducedMotion } from "framer-motion";
 
+import { M3_EASE, M3_SPRING } from "@/components/motion/tokens";
 import { cn } from "@/lib/utils";
 
 const RAY_ANGLES = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4);
@@ -75,7 +76,7 @@ export function ThemeSwitcher({
             reduce
               ? { duration: 0 }
               : isDark
-                ? { duration: 0.2, ease: "easeIn" }
+                ? { duration: 0.2, ease: M3_EASE.effectsFast }
                 : { duration: 0.62, times: [0, 0.7, 1], ease: SUN_SPIN_EASE }
           }
         >
@@ -109,7 +110,7 @@ export function ThemeSwitcher({
               ? { duration: 0 }
               : isDark
                 ? { duration: 0.64, times: [0, 0.58, 1], ease: MOON_RISE_EASE }
-                : { duration: 0.3, ease: "easeOut" }
+                : { duration: 0.3, ease: M3_EASE.effectsDefault }
           }
         >
           <m.circle
@@ -120,7 +121,7 @@ export function ThemeSwitcher({
             initial={false}
             animate={{ r: isDark ? 8.2 : 4.3 }}
             transition={
-              reduce ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 20 }
+              reduce ? { duration: 0 } : M3_SPRING.expressive.defaultSpatial
             }
           />
         </m.g>
@@ -145,7 +146,7 @@ export function ThemeSwitcher({
             reduce
               ? { duration: 0 }
               : isDark
-                ? { duration: 0.42, delay: 0.16, times: [0, 0.6, 1], ease: "easeOut" }
+                ? { duration: 0.42, delay: 0.16, times: [0, 0.6, 1], ease: M3_EASE.effectsDefault }
                 : { duration: 0.14 }
           }
         />
@@ -170,7 +171,7 @@ export function ThemeSwitcher({
             reduce
               ? { duration: 0 }
               : isDark
-                ? { duration: 0.42, delay: 0.24, times: [0, 0.6, 1], ease: "easeOut" }
+                ? { duration: 0.42, delay: 0.24, times: [0, 0.6, 1], ease: M3_EASE.effectsDefault }
                 : { duration: 0.14 }
           }
         />

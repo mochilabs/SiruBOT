@@ -69,7 +69,6 @@ export function GuildsDataPanel() {
 		<div className="space-y-6">
 			<Card padding="md" className="space-y-5">
 				<PanelHeader
-					icon={<Server size={20} />}
 					title="길드(서버) 데이터 조회·수정"
 					description="DB에 저장된 모든 서버의 오디오, AI, 믹서, 채널, 접두사 설정을 직접 편집하거나 초기화해요."
 				/>

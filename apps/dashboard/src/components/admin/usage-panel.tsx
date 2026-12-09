@@ -1,6 +1,5 @@
 "use client";
 
-import { BarChart3, PlayCircle, Server } from "lucide-react";
 import useSWR from "swr";
 
 import { StatCard } from "@/components/data/stat-card";
@@ -55,7 +54,6 @@ export function UsagePanel() {
 		<div className="space-y-8">
 			<Card padding="md" className="space-y-6">
 				<PanelHeader
-					icon={<Server size={20} />}
 					title="신규 서버 활성화"
 					description={`최근 ${activationDays}일 동안 들어온 서버 중 24시간 안에 기능을 하나라도 쓴 서버예요.`}
 					action={
@@ -77,7 +75,6 @@ export function UsagePanel() {
 
 			<Card padding="md" className="space-y-4">
 				<PanelHeader
-					icon={<BarChart3 size={20} />}
 					title="모듈별 사용량 (익명)"
 					description={`최근 ${usageDays}일(KST) 동안 전체 서버에서 익명으로 집계된 모듈별 사용 횟수예요.`}
 				/>
@@ -97,7 +94,6 @@ export function UsagePanel() {
 
 			<Card padding="md" className="space-y-4">
 				<PanelHeader
-					icon={<PlayCircle size={20} />}
 					title="재생 결과"
 					description={`최근 ${usageDays}일(KST) 동안의 재생 시작과 실패 유형별 횟수예요.`}
 				/>

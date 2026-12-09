@@ -11,6 +11,8 @@ import {
 
 import { SectionLabel } from "@/components/primitives/section-label";
 
+import { PREVIEW_BOX_CLASS } from "../feature-layout";
+
 import { GreetingBackgroundSection } from "./greeting-background-section";
 import {
   appendWithinLimit,
@@ -280,7 +282,7 @@ export function GreetingImageEditor({
   });
 
   return (
-    <div className="min-w-0 rounded-card bg-surface-2 p-4">
+    <div className={`min-w-0 ${PREVIEW_BOX_CLASS}`}>
       <div className="grid grid-cols-1 gap-5 lg:h-[calc(90dvh-11rem)] lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_minmax(0,1fr)]">
         <GreetingPreviewSection
           canvasRef={canvasRef}

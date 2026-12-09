@@ -6,6 +6,7 @@ import { Mic } from "lucide-react";
 
 import { SiruIcon } from "@/components/home/siru-icon";
 import { motionBase } from "@/components/motion/durations";
+import { M3_EASE } from "@/components/motion/tokens";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
@@ -149,7 +150,7 @@ export function MixerPreview() {
 								initial={{ height: 0, opacity: 0 }}
 								animate={{ height: "auto", opacity: 1 }}
 								exit={{ height: 0, opacity: 0 }}
-								transition={{ duration: motionBase, ease: "easeOut" }}
+								transition={{ duration: motionBase, ease: M3_EASE.effectsDefault }}
 								className="overflow-hidden"
 							>
 								<div className="relative mt-1.5 h-6">
@@ -166,7 +167,7 @@ export function MixerPreview() {
 								initial={{ height: 0, opacity: 0 }}
 								animate={{ height: "auto", opacity: 1 }}
 								exit={{ height: 0, opacity: 0 }}
-								transition={{ duration: motionBase, ease: "easeOut" }}
+								transition={{ duration: motionBase, ease: M3_EASE.effectsDefault }}
 								className="overflow-hidden"
 							>
 								<div className="relative mt-1.5 flex h-6 items-center gap-1.5 text-2xs font-bold text-muted-foreground">

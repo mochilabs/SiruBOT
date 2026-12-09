@@ -80,7 +80,7 @@ function Slider({
 								data-slot="slider-thumb"
 								index={0}
 								aria-label={label}
-								className="relative block size-5 shrink-0 rounded-full border-[3px] border-primary-control bg-background shadow-md transition-[color,box-shadow] select-none after:absolute after:-inset-3 hover:ring-4 hover:ring-primary-control/20 data-focused:ring-4 data-focused:ring-primary-control/30 disabled:pointer-events-none disabled:opacity-50"
+								className="relative block size-5 shrink-0 rounded-full border-[3px] border-primary-control bg-background shadow-md transition-control select-none after:absolute after:-inset-3 hover:ring-4 hover:ring-primary-control/20 active:scale-110 data-focused:ring-4 data-focused:ring-primary-control/30 disabled:pointer-events-none disabled:opacity-50"
 							/>
 						</SliderPrimitive.Track>
 					</SliderPrimitive.Control>

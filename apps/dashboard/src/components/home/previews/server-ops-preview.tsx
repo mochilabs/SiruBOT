@@ -7,6 +7,7 @@ import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { Check, Lock, Plus, Ticket, Volume2 } from "lucide-react";
 
 import { motionBase, motionFast } from "@/components/motion/durations";
+import { M3_EASE } from "@/components/motion/tokens";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { cn } from "@/lib/utils";
 
@@ -114,7 +115,7 @@ function TicketPanel({
 			<m.div
 				initial={false}
 				animate={opened ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
-				transition={{ duration: motionBase, ease: "easeOut" }}
+				transition={{ duration: motionBase, ease: M3_EASE.effectsDefault }}
 				className="space-y-0.5 border-l-2 border-discord-primary pl-2.5 text-xs text-discord-text"
 			>
 				<p className="flex items-center gap-1.5 font-semibold">
@@ -139,7 +140,7 @@ function VoicePanel({ step }: { step: number }) {
 			<m.div
 				initial={false}
 				animate={step >= 1 ? { opacity: 1, height: "auto" } : { opacity: 0, height: 0 }}
-				transition={{ duration: motionBase, ease: "easeOut" }}
+				transition={{ duration: motionBase, ease: M3_EASE.effectsDefault }}
 				className="overflow-hidden"
 			>
 				<div className="flex items-center gap-2 rounded-control bg-discord-btn-active px-2 py-1.5">
@@ -263,7 +264,7 @@ export function ServerOpsPreview() {
 						initial={shouldReduce ? false : { opacity: 0, clipPath: "inset(0 0 100% 0)" }}
 						animate={{ opacity: 1, clipPath: "inset(0 0 0% 0)" }}
 						exit={shouldReduce ? undefined : { opacity: 0, transition: { duration: motionFast } }}
-						transition={{ duration: motionBase, ease: "easeOut" }}
+						transition={{ duration: motionBase, ease: M3_EASE.effectsDefault }}
 					>
 						{tab === "roles" && <RolesPanel selectedRoles={selectedRoles} onToggleRole={toggleRole} />}
 						{tab === "ticket" && <TicketPanel opened={ticketOpened} onToggleTicket={toggleTicket} />}

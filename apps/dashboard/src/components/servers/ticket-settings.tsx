@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import type { TicketConfig } from "@sirubot/utils/ticket";
-import { Ticket as TicketIcon } from "lucide-react";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
@@ -136,7 +135,6 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 	return (
 		<SettingsPanel
 			panel={panel}
-			icon={<TicketIcon size={20} />}
 			title="티켓"
 			description="유저가 비공개 상담 채널을 열어 관리자/스태프와 1:1로 소통할 수 있는 기능이에요."
 			toggle={toggle}

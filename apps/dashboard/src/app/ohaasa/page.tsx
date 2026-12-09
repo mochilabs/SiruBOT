@@ -114,7 +114,7 @@ function OhaasaContent() {
     const best = ranked[0]?.average ?? 1;
     body = (
       <>
-        <Card padding="lg" className="gap-5 max-sm:p-4">
+        <Card padding="lg" className="gap-5">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div className="space-y-1">
               <h2 className="text-xl font-semibold text-foreground">{summary.ko}</h2>

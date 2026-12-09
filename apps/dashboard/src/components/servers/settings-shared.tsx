@@ -1,14 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, m, useReducedMotion } from "framer-motion";
-import { AlertCircle, ChevronLeft, ChevronRight, ChevronsUpDown, LogIn, X } from "lucide-react";
+import { AlertCircle, LogIn, Menu, X } from "lucide-react";
 
-import { motionFast } from "@/components/motion/durations";
-import { EASE_OUT_EXPO } from "@/components/motion/tokens";
 import { Portal } from "@/components/overlay/portal";
 import { InfoBox, WarningBox } from "@/components/primitives/notice-box";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -18,171 +15,47 @@ import type { ApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { withPending } from "@/lib/with-pending";
 
-import { useFeatureSwitcher, useRegisterPanelHeader } from "./feature-switcher";
-import { GuildIcon } from "./guild-icon";
-
-const NAVBAR_HEIGHT_PX = 64;
-
-function StickyMobileTitleBar({
-  visible,
-  icon,
-  title,
-  onBack,
-  onOpenSwitcher,
-}: {
-  visible: boolean;
-  icon: ReactNode;
-  title: string;
-  onBack: () => void;
-  onOpenSwitcher: () => void;
-}) {
-  const reducedMotion = Boolean(useReducedMotion());
-
-  return (
-    <Portal>
-      <AnimatePresence>
-        {visible && (
-          <m.div
-            key="sticky-mobile-title-bar"
-            data-slot="sticky-mobile-title-bar"
-            role="region"
-            aria-label={`${title} 상단 바`}
-            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-            transition={{ duration: reducedMotion ? 0 : motionFast, ease: EASE_OUT_EXPO }}
-            className="fixed inset-x-0 top-(--navbar-h) z-(--z-float) flex items-center gap-1 border-b border-border-subtle bg-background px-2 py-1 lg:hidden"
-          >
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              icon={<ChevronLeft size={18} aria-hidden />}
-              onClick={onBack}
-              aria-label="기능 목록으로 돌아가기"
-              className="shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-            />
-            <button
-              type="button"
-              onClick={onOpenSwitcher}
-              aria-label={`기능 바꾸기, 현재 ${title}`}
-              className="flex min-w-0 flex-1 items-center gap-1.5 rounded-control px-2 py-1.5 text-left text-sm font-bold tracking-[-0.01em] text-foreground transition-control duration-fast hover:bg-surface-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
-            >
-              <span aria-hidden className="flex size-4 shrink-0 items-center justify-center text-primary-text [&>svg]:size-4">
-                {icon}
-              </span>
-              <span className="truncate">{title}</span>
-              <ChevronsUpDown size={14} aria-hidden className="shrink-0 text-muted-foreground" />
-            </button>
-          </m.div>
-        )}
-      </AnimatePresence>
-    </Portal>
-  );
-}
 
 export function PanelHeader({
-  icon,
   title,
   description,
   action,
-  placeholder = false,
+  page = false,
 }: {
-  icon: ReactNode;
   title: string;
   description?: string;
   action?: ReactNode;
-  placeholder?: boolean;
+  page?: boolean;
 }) {
-  const switcher = useFeatureSwitcher();
-  const panelActive = useContext(SettingsPanelActive);
-  const headerRef = useRef<HTMLElement>(null);
-  const [scrolledPast, setScrolledPast] = useState(false);
-  const backToList = switcher?.backToList;
-  const stickyEligible = Boolean(switcher && backToList && panelActive && !placeholder);
-  const placeholderRef = useRef<HTMLElement>(null);
-  useRegisterPanelHeader(placeholder ? placeholderRef : headerRef);
-
-  useEffect(() => {
-    if (!stickyEligible) {
-      setScrolledPast(false);
-      return;
-    }
-    const node = headerRef.current;
-    if (!node || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) return;
-        const rect = entry.boundingClientRect;
-        const hidden = rect.width === 0 && rect.height === 0 && rect.top === 0;
-        setScrolledPast(!hidden && !entry.isIntersecting && rect.top < NAVBAR_HEIGHT_PX);
-      },
-      { threshold: 0, rootMargin: `-${NAVBAR_HEIGHT_PX}px 0px 0px 0px` },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [stickyEligible]);
-
-  const serverChip = switcher?.guild && (
-    <button
-      type="button"
-      onClick={() => switcher.setOpen(true)}
-      aria-label={`서버 바꾸기, 현재 ${switcher.guild.name}`}
-      className="-mr-2 ml-auto flex min-h-9 w-fit min-w-0 max-w-full items-center gap-2 rounded-menu px-2 text-sm font-medium text-muted-foreground transition-control hover:bg-surface-2 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 lg:hidden"
-    >
-      <GuildIcon guild={switcher.guild} className="size-5 text-[10px]" />
-      <span className="truncate">{switcher.guild.name}</span>
-      <ChevronRight size={14} aria-hidden className="shrink-0" />
-    </button>
-  );
-  const withBackRow = Boolean(switcher && backToList);
-
-  const header = (
-    <header ref={headerRef} className="flex min-w-0 flex-col gap-1 break-words">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {switcher && (
-          <h2 className="min-w-0 text-xl font-bold tracking-[-0.02em] text-foreground lg:hidden">
-            <button
-              type="button"
-              onClick={() => switcher.setOpen(true)}
-              aria-label={`기능 바꾸기, 현재 ${title}`}
-              className="-mx-2 inline-flex items-center gap-1.5 rounded-menu px-2 py-0.5 text-left transition-control hover:bg-surface-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span aria-hidden className="flex size-5 shrink-0 items-center justify-center text-primary-text sm:hidden [&>svg]:size-5">
-                {icon}
-              </span>
-              {title}
-              <ChevronsUpDown size={14} aria-hidden className="shrink-0 text-muted-foreground" />
-            </button>
-          </h2>
-        )}
-        <h2 className={cn("min-w-0 text-2xl font-bold tracking-[-0.02em] text-foreground", switcher && "hidden lg:block")}>{title}</h2>
-        {action && <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
-        {!withBackRow && serverChip}
-      </div>
-      {description && <p className="text-sm font-medium text-muted-foreground/90">{description}</p>}
-    </header>
-  );
-  if (!switcher || !backToList) return header;
-
+  const navIcon = useContext(PanelNavIcon);
+  const openMenu = useContext(OpenFeatureMenu);
+  const titleSize = page ? "text-3xl sm:text-4xl" : "text-xl sm:text-2xl";
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-3 lg:hidden">
-        <Button variant="ghost" size="sm" icon={<ChevronLeft size={16} aria-hidden />} onClick={backToList} className="-ml-2 w-fit shrink-0 pointer-coarse:min-h-11">
-          기능 목록
-        </Button>
-        {serverChip}
+    <header data-slot="panel-header" className="flex min-w-0 flex-col gap-1 break-words">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {openMenu && (
+          <button
+            type="button"
+            aria-label={`기능 메뉴 열기, 현재 ${title}`}
+            onClick={openMenu}
+            className={cn("-mx-2.5 -my-1.5 flex min-h-11 min-w-0 items-center gap-2.5 rounded-control px-2.5 text-left font-bold tracking-[-0.02em] text-foreground transition-control duration-fast hover:bg-surface-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:hidden", titleSize)}
+          >
+            <Menu size={page ? 24 : 18} aria-hidden className="shrink-0 text-muted-foreground" />
+            <span className="truncate">{title}</span>
+          </button>
+        )}
+        <h2 className={cn("flex min-w-0 items-center gap-2.5 font-bold tracking-[-0.02em] text-foreground", titleSize, openMenu && "max-lg:sr-only")}>
+          {navIcon && (
+            <span aria-hidden className={cn("flex shrink-0 items-center justify-center text-primary-text", page ? "size-8 [&_svg]:size-7" : "size-6 [&_svg]:size-5")}>
+              {navIcon}
+            </span>
+          )}
+          {title}
+        </h2>
+        {action && <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
       </div>
-      {header}
-      {stickyEligible && (
-        <StickyMobileTitleBar
-          visible={scrolledPast}
-          icon={icon}
-          title={title}
-          onBack={backToList}
-          onOpenSwitcher={() => switcher.setOpen(true)}
-        />
-      )}
-    </div>
+      {description && <p className={cn("font-medium text-muted-foreground/90", page ? "text-sm sm:text-base" : "text-sm")}>{description}</p>}
+    </header>
   );
 }
 
@@ -209,32 +82,46 @@ export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry:
   );
 }
 
-const MOBILE_CARD_DROP = "max-sm:overflow-visible max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none";
+export const FEATURE_CARD_CLASS = "gap-6 overflow-visible";
 
-export const FEATURE_CARD_CLASS = `gap-6 overflow-visible ${MOBILE_CARD_DROP}`;
+export function FeaturePageFrame({ header, children, ...rest }: { header: ReactNode; children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
+  return (
+    <div className="flex min-w-0 flex-col gap-4 sm:gap-6" {...rest}>
+      {header}
+      <Card padding="lg" className={FEATURE_CARD_CLASS}>
+        {children}
+      </Card>
+    </div>
+  );
+}
+
+export function PanelLoadingBody({ label }: { label?: string }) {
+  return (
+    <div className="grid gap-6 sm:grid-cols-2" {...(label ? { role: "status", "aria-label": label } : { "aria-hidden": true })}>
+      {[0, 1, 2, 3].map((field) => (
+        <div key={field} className="space-y-2">
+          <Skeleton.Line width="5rem" height="h-4" />
+          <Skeleton.Line width="100%" height="h-9" />
+          <Skeleton.Line width="65%" height="h-3.5" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function PanelLoading({ label, decorative = false }: { label: string; decorative?: boolean }) {
   return (
-    <Card padding="lg" className={MOBILE_CARD_DROP} {...(decorative ? { "aria-hidden": true } : { role: "status", "aria-label": label })}>
-      <div className="space-y-6">
-        <div className="flex items-start gap-3">
-          <Skeleton className="h-10 w-10 shrink-0 rounded-control" />
-          <div className="min-w-0 space-y-1.5">
-            <Skeleton.Line width="9rem" height="h-5" />
-            <Skeleton.Line width="16rem" height="h-4" />
-          </div>
+    <FeaturePageFrame
+      {...(decorative ? { "aria-hidden": true } : { role: "status", "aria-label": label })}
+      header={
+        <div className="space-y-2">
+          <Skeleton.Line width="9rem" height="h-9" />
+          <Skeleton.Line width="16rem" height="h-4" />
         </div>
-        <div className="grid gap-6 sm:grid-cols-2">
-          {[0, 1, 2, 3].map((field) => (
-            <div key={field} className="space-y-2">
-              <Skeleton.Line width="5rem" height="h-4" />
-              <Skeleton.Line width="100%" height="h-9" />
-              <Skeleton.Line width="65%" height="h-3.5" />
-            </div>
-          ))}
-        </div>
-      </div>
-    </Card>
+      }
+    >
+      <PanelLoadingBody />
+    </FeaturePageFrame>
   );
 }
 
@@ -276,7 +163,7 @@ export function PanelError({
 
   if (error.status === 401) {
     return (
-      <Card padding="lg" className={cn("gap-3", MOBILE_CARD_DROP)}>
+      <div className="flex flex-col gap-3">
         <p className="flex items-center gap-2 text-sm text-destructive">
           <AlertCircle size={16} aria-hidden />
           {error.message}
@@ -291,7 +178,7 @@ export function PanelError({
           <LogIn size={14} aria-hidden />
           다시 로그인
         </Link>
-      </Card>
+      </div>
     );
   }
 
@@ -334,12 +221,10 @@ export function PanelError({
   }
 
   return (
-    <Card padding="lg" className={cn("gap-3", MOBILE_CARD_DROP)}>
-      <p className="flex items-center gap-2 text-sm text-destructive">
-        <AlertCircle size={16} aria-hidden />
-        {error.message}
-      </p>
-    </Card>
+    <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+      <AlertCircle size={16} aria-hidden />
+      {error.message}
+    </p>
   );
 }
 
@@ -413,6 +298,8 @@ function notifySaveBarListeners() {
 }
 
 export const SettingsPanelActive = createContext(true);
+export const PanelNavIcon = createContext<ReactNode>(null);
+export const OpenFeatureMenu = createContext<(() => void) | null>(null);
 
 export function hasUnsavedSettings(): boolean {
   return [...dirtySaveBars.values()].some((entry) => entry.dirty);
@@ -548,7 +435,7 @@ export function SaveBar({
           onBlurCapture={(event) => {
             if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) islandHadFocusRef.current = false;
           }}
-          className="fixed bottom-[calc(max(var(--tabbar-h),0.75rem)+0.25rem+env(safe-area-inset-bottom))] left-4 right-4 z-(--z-savebar) flex items-center justify-between gap-3 rounded-card bg-surface-3 py-2 pl-4 pr-2 text-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2 duration-fast md:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] md:left-[var(--island-left)] md:right-auto md:w-[var(--island-width)]"
+          className="fixed bottom-[calc(max(var(--tabbar-h),0.75rem)+0.25rem+env(safe-area-inset-bottom))] left-4 right-4 z-(--z-savebar) flex items-center justify-between gap-3 rounded-card bg-surface-3 py-2 pl-4 pr-2 text-foreground shadow-lg animate-savebar-in md:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] md:left-[var(--island-left)] md:right-auto md:w-[var(--island-width)]"
           style={{ "--island-left": `${geometry.left}px`, "--island-width": `${geometry.width}px` } as React.CSSProperties}>
           <p role="status" className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground sm:text-sm">
             {saving || submitting ? "변경 사항을 저장하고 있어요..." : (blockedReason ?? "저장하지 않은 변경 사항이 있어요!")}

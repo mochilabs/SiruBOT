@@ -2,16 +2,23 @@
 
 import { m } from "framer-motion";
 
-import { motionBase } from "@/components/motion/durations";
+import { M3_SPRING } from "@/components/motion/tokens";
 
 const containerVariants = {
 	hidden: {},
-	visible: { transition: { staggerChildren: 0.08 } },
+	visible: { transition: { staggerChildren: 0.06 } },
 } as const;
 
 const itemVariants = {
-	hidden: { opacity: 0, y: 8 },
-	visible: { opacity: 1, y: 0, transition: { duration: motionBase, ease: [0.23, 1, 0.32, 1] } },
+	hidden: { opacity: 0, y: 10 },
+	visible: {
+		opacity: 1,
+		y: 0,
+		transition: {
+			y: M3_SPRING.expressive.defaultSpatial,
+			opacity: M3_SPRING.expressive.defaultEffects,
+		},
+	},
 } as const;
 
 interface RevealProps {

@@ -25,10 +25,10 @@ const thumbSizes = {
 };
 
 const trackBase =
-	"rounded-full border-0 bg-secondary shadow-control-boundary transition-[background-color,box-shadow,transform] duration-fast outline-none active:scale-[0.96] data-checked:bg-primary-control data-checked:shadow-none";
+	"rounded-full border-0 bg-secondary shadow-control-boundary transition-control outline-none active:scale-[0.96] data-checked:bg-primary-control data-checked:shadow-none";
 
 const thumbBase =
-	"pointer-events-none block -translate-y-[0.25px] rounded-full border-0 bg-switch-thumb transition-transform duration-fast ease-out";
+	"pointer-events-none block -translate-y-[0.25px] rounded-full border-0 bg-switch-thumb transition-transform duration-spatial-fast ease-spatial-fast group-active/switch:scale-x-110 motion-reduce:group-active/switch:scale-x-100";
 
 function Switch({
 	checked,

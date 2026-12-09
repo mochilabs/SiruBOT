@@ -4,7 +4,7 @@ import { m, useReducedMotion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
 
-import { EASE_OUT_EXPO, SPRING_SNAPPY_SOFT } from "./tokens";
+import { EASE_OUT_EXPO, M3_EASE, SPRING_SNAPPY_SOFT } from "./tokens";
 
 const PLAY_LEFT = "M 6 4 L 13 8 L 13 16 L 6 20 Z";
 const PLAY_RIGHT = "M 13 8 L 20 12 L 20 12 L 13 16 Z";
@@ -97,7 +97,7 @@ export function RepeatModeIcon({
         d="M4 4 20 20"
         initial={false}
         animate={{ pathLength: isOff ? 1 : 0, opacity: isOff ? 0.9 : 0 }}
-        transition={reduce ? { duration: 0 } : { duration: 0.25, ease: "easeOut" }}
+        transition={reduce ? { duration: 0 } : { duration: 0.25, ease: M3_EASE.effectsDefault }}
       />
 
       <m.g
@@ -219,7 +219,7 @@ export function VolumeMuteIcon({
           x: isMuted ? -2 : 0,
         }}
         transition={
-          reduce ? { duration: 0 } : { duration: 0.24, delay: isMuted ? 0 : 0.05, ease: "easeOut" }
+          reduce ? { duration: 0 } : { duration: 0.24, delay: isMuted ? 0 : 0.05, ease: M3_EASE.effectsDefault }
         }
       />
 
@@ -232,7 +232,7 @@ export function VolumeMuteIcon({
           x: isHigh ? 0 : -2,
         }}
         transition={
-          reduce ? { duration: 0 } : { duration: 0.26, delay: isHigh ? 0.1 : 0, ease: "easeOut" }
+          reduce ? { duration: 0 } : { duration: 0.26, delay: isHigh ? 0.1 : 0, ease: M3_EASE.effectsDefault }
         }
       />
 

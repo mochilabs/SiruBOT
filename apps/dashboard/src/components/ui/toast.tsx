@@ -65,7 +65,7 @@ function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
       data-slot="toast"
       className={cn(
         "group/toast pointer-events-auto relative mb-2 w-full overflow-hidden rounded-card sm:mb-3 border-0 bg-popover text-popover-foreground shadow-lg outline-none select-none focus-visible:ring-2 focus-visible:ring-ring",
-        "transition-[opacity,transform] duration-fast [transform:translateX(var(--toast-swipe-movement-x))_translateY(var(--toast-swipe-movement-y))] data-starting-style:opacity-0 data-ending-style:opacity-0 data-limited:hidden",
+        "[transition:transform_var(--motion-spatial-default)_var(--ease-spatial-default),opacity_var(--motion-effects-fast)_var(--ease-effects-fast)] [transform:translateX(var(--toast-swipe-movement-x))_translateY(var(--toast-swipe-movement-y))] data-starting-style:opacity-0 data-starting-style:[transform:translateY(0.5rem)_scale(0.96)] data-ending-style:opacity-0 data-ending-style:[transform:translateY(0.25rem)_scale(0.97)] data-limited:hidden",
         className
       )}
       {...props}

@@ -8,7 +8,6 @@ import {
 	STARBOARD_THRESHOLD_MIN,
 	type StarboardSettings,
 } from "@sirubot/utils/starboard";
-import { Star } from "lucide-react";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
@@ -174,7 +173,6 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 	return (
 		<SettingsPanel
 			panel={panel}
-			icon={<Star className="h-5 w-5" />}
 			title="스타보드"
 			description="반응이 많이 달린 메시지를 스타보드 채널에 모아 보여줘요."
 			toggle={toggle}

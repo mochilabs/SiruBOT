@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Bot, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
@@ -148,7 +148,6 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
   return (
     <SettingsPanel
       panel={panel}
-      icon={<Bot className="h-5 w-5" />}
       title="AI 채팅"
       description="응답할 채널 범위와 지침을 관리해요."
       toggle={toggle}

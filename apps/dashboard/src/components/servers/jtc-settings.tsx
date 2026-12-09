@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { JTC_TEMPLATE_MAX_LENGTH, JTC_USER_LIMIT_RANGE } from "@sirubot/utils/guildSettingsContract";
-import { Volume2 } from "lucide-react";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
@@ -132,7 +131,6 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
       toggle={toggle}
       enabled={current?.jtcEnabled}
       blockedReason={waitingForMarker ? PENDING_REASON : undefined}
-      icon={<Volume2 className="h-5 w-5" />}
       title="임시 음성"
       description="마커 채널에 들어가면 방장 이름으로 개인 음성방을 만들어 줘요."
       notice={

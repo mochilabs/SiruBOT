@@ -6,6 +6,7 @@ import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { CornerDownRight, Hash } from "lucide-react";
 
 import { motionFast } from "@/components/motion/durations";
+import { M3_EASE } from "@/components/motion/tokens";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { cn } from "@/lib/utils";
 
@@ -106,7 +107,7 @@ export function MemberGreetingPreview() {
                 initial={shouldReduce ? false : { opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={shouldReduce ? undefined : { opacity: 0, y: -4 }}
-                transition={{ duration: motionFast, ease: "easeOut" }}
+                transition={{ duration: motionFast, ease: M3_EASE.effectsFast }}
                 className={cn(
                   "relative flex w-full max-w-md flex-col justify-between gap-4 overflow-hidden rounded-card p-5 ring-1 ring-border-subtle",
                   preset.surfaceClass,

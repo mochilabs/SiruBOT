@@ -100,7 +100,7 @@ export function RolePanelButtonList({
                 rowRefs.current[index] = node;
               }}
               className={cn(
-                "flex flex-wrap items-center gap-2 rounded-control bg-surface-2 p-2 sm:flex-nowrap",
+                "flex flex-wrap items-center gap-2 rounded-control p-2 transition-colors duration-fast hover:bg-surface-2 sm:flex-nowrap",
                 dragIndex === index && "opacity-50",
                 overIndex === index &&
                   dragIndex !== null &&

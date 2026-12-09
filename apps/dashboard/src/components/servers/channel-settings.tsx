@@ -1,6 +1,6 @@
 "use client";
 
-import { Hash, ListChecks, Play } from "lucide-react";
+import { ListChecks, Play } from "lucide-react";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
@@ -113,7 +113,6 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
   return (
     <SettingsPanel
       panel={panel}
-      icon={<Hash className="h-5 w-5" />}
       title="채널·권한"
       description="기본 채널(명령어 허용), 채팅 입력 재생, DJ 역할을 관리해요."
       blockedReason={textChannelBlocked ? TEXT_CHANNEL_REQUIRED : undefined}

@@ -41,7 +41,6 @@ export interface SettingsPanelState<T> {
 
 interface SettingsPanelProps<T> {
 	panel: SettingsPanelState<T>;
-	icon: ReactNode;
 	title: string;
 	description: string;
 	action?: ReactNode;
@@ -53,12 +52,12 @@ interface SettingsPanelProps<T> {
 	children: (form: T) => ReactNode;
 }
 
-export function SettingsPanel<T>({ panel, icon, title, description, action, notice, toggle, enabled, offNotice, blockedReason, children }: SettingsPanelProps<T>) {
+export function SettingsPanel<T>({ panel, title, description, action, notice, toggle, enabled, offNotice, blockedReason, children }: SettingsPanelProps<T>) {
 	const { form, isLoading, error, dirty, saving, handleSave, reload } = panel;
 
 	return (
 		<FeaturePage
-			header={{ icon, title, description, action, toggle }}
+			header={{ title, description, action, toggle }}
 			enabled={enabled}
 			offNotice={offNotice}
 			loading={isLoading || (!form && !error)}

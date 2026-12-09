@@ -93,7 +93,6 @@ export function IncidentNoticePanel() {
 	return (
 		<Card padding="md" className="space-y-5">
 			<PanelHeader
-				icon={<Megaphone size={20} />}
 				title="장애 공지"
 				description="오류 화면과 재생 실패 알림에 함께 표시돼요."
 			/>

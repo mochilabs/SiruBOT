@@ -1,6 +1,7 @@
 "use client";
 
 import { type ComponentType, useEffect, useRef, useState } from "react";
+import { m, useReducedMotion } from "framer-motion";
 
 import { CheckBoxIcon } from "@/components/motion/check-box-icon";
 import {
@@ -33,6 +34,7 @@ import {
   type TabIconProps,
   UserNodIcon,
 } from "@/components/motion/tab-icons";
+import { M3_SPRING } from "@/components/motion/tokens";
 import {
   BellAlertIcon,
   BookmarkPinIcon,
@@ -42,6 +44,7 @@ import {
   TrashConfirmIcon,
 } from "@/components/motion/ui-icons";
 import { FavoriteHeart } from "@/components/player/favorite-heart";
+import { SegmentedControl } from "@/components/primitives/segmented-control";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 
@@ -598,8 +601,94 @@ export function MicroAnimationsSection() {
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">폼과 상태</p>
             <FormStateDemos />
           </div>
+
+          <div className="space-y-6 border-t border-border-subtle pt-6">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">M3 스프링 물리 (Spatial · Effects)</p>
+            <M3PhysicsDemo />
+          </div>
         </div>
       </Showcase>
     </section>
+  );
+}
+
+const SCHEME_OPTIONS = [
+  { value: "expressive", label: "Expressive" },
+  { value: "standard", label: "Standard" },
+] as const;
+
+type MotionScheme = (typeof SCHEME_OPTIONS)[number]["value"];
+
+const SPATIAL_ROWS = [
+  { key: "fastSpatial", label: "Fast Spatial", hint: "스위치 · 버튼 · 칩" },
+  { key: "defaultSpatial", label: "Default Spatial", hint: "시트 · 다이얼로그 · 내비" },
+  { key: "slowSpatial", label: "Slow Spatial", hint: "큰 레이아웃 이동" },
+] as const;
+
+const EFFECTS_ROWS = [
+  { key: "fastEffects", label: "Fast Effects", hint: "호버 · 색상" },
+  { key: "defaultEffects", label: "Default Effects", hint: "페이드 · 투명도" },
+  { key: "slowEffects", label: "Slow Effects", hint: "화면 전환 페이드" },
+] as const;
+
+function M3PhysicsDemo() {
+  const [scheme, setScheme] = useState<MotionScheme>("expressive");
+  const [moved, setMoved] = useState(false);
+  const [lit, setLit] = useState(false);
+  const reduce = useReducedMotion();
+  const springs = M3_SPRING[scheme];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <SegmentedControl label="M3 모션 스킴" size="sm" value={scheme} options={SCHEME_OPTIONS} onChange={setScheme} />
+        <Button size="sm" variant="secondary" onClick={() => setMoved((v) => !v)}>
+          Spatial 이동
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => setLit((v) => !v)}>
+          Effects 전환
+        </Button>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-3 rounded-card bg-surface-2 p-4">
+          <p className="text-xs font-semibold text-foreground">Spatial (위치 · 크기 — 오버슈트 허용)</p>
+          {SPATIAL_ROWS.map((row) => (
+            <div key={row.key} className="space-y-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-foreground">{row.label}</span>
+                <span className="text-muted-foreground">{row.hint}</span>
+              </div>
+              <div className="relative h-8 rounded-full bg-surface-1 p-1">
+                <m.div
+                  className="h-6 w-14 rounded-full bg-primary-control shadow-sm"
+                  animate={{ x: moved ? 140 : 0 }}
+                  transition={reduce ? { duration: 0 } : springs[row.key]}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-3 rounded-card bg-surface-2 p-4">
+          <p className="text-xs font-semibold text-foreground">Effects (색상 · 투명도 — 오버슈트 없음)</p>
+          {EFFECTS_ROWS.map((row) => (
+            <div key={row.key} className="space-y-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-foreground">{row.label}</span>
+                <span className="text-muted-foreground">{row.hint}</span>
+              </div>
+              <m.div
+                className="flex h-8 items-center justify-center rounded-control bg-primary-control text-xs font-semibold text-primary-control-text"
+                animate={{ opacity: lit ? 1 : 0.25 }}
+                transition={reduce ? { duration: 0 } : springs[row.key]}
+              >
+                {lit ? "강조됨" : "대기"}
+              </m.div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

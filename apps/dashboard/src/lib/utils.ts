@@ -9,9 +9,9 @@ const twMerge = extendTailwindMerge({
 			shadow: [{ shadow: ["control-boundary", "control-boundary-invalid"] }],
 			rounded: [{ rounded: ["control", "menu", "card", "dialog"] }],
 			"font-size": [{ text: ["2xs", "3xs"] }],
-			duration: [{ duration: ["fast", "base", "slow"] }],
+			duration: [{ duration: ["fast", "base", "slow", "spatial-fast", "spatial-default", "spatial-slow", "effects-fast", "effects-default", "effects-slow"] }],
 			transition: ["transition-control"],
-			ease: [{ ease: ["standard"] }],
+			ease: [{ ease: ["standard", "spatial-fast", "spatial-default", "spatial-slow", "effects-fast", "effects-default", "effects-slow"] }],
 		},
 	},
 });

@@ -4,7 +4,7 @@ import { m, useReducedMotion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
 
-import { EASE_OUT_EXPO, SPRING_SNAPPY } from "./tokens";
+import { EASE_OUT_EXPO, M3_EASE, SPRING_SNAPPY } from "./tokens";
 
 
 export function CopyCheckIcon({
@@ -36,7 +36,7 @@ export function CopyCheckIcon({
         style={{ transformOrigin: "9px 9px", transformBox: "view-box" }}
         initial={false}
         animate={copied ? { x: 4, y: 4, scale: 0.75, opacity: 0 } : { x: 0, y: 0, scale: 1, opacity: 1 }}
-        transition={reduce ? { duration: 0 } : { duration: 0.22, ease: "easeOut" }}
+        transition={reduce ? { duration: 0 } : { duration: 0.22, ease: M3_EASE.effectsDefault }}
       />
 
       <m.rect
@@ -49,7 +49,7 @@ export function CopyCheckIcon({
         style={{ transformOrigin: "15px 15px", transformBox: "view-box" }}
         initial={false}
         animate={copied ? { scale: 0.85, opacity: 0 } : { scale: 1, opacity: 1 }}
-        transition={reduce ? { duration: 0 } : { duration: 0.2, ease: "easeOut" }}
+        transition={reduce ? { duration: 0 } : { duration: 0.2, ease: M3_EASE.effectsDefault }}
       />
 
       <m.path
@@ -251,7 +251,7 @@ export function BellAlertIcon({
         style={{ transformOrigin: "12px 3px", transformBox: "view-box" }}
         initial={playing ? { rotate: 0 } : false}
         animate={playing ? { rotate: [0, -18, 15, -10, 6, -2, 0] } : { rotate: 0 }}
-        transition={{ duration: 0.65, ease: "easeInOut" }}
+        transition={{ duration: 0.65, ease: M3_EASE.effectsSlow }}
       >
         <path
           d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"
@@ -264,7 +264,7 @@ export function BellAlertIcon({
         d="M10.3 21a1.94 1.94 0 0 0 3.4 0"
         initial={playing ? { x: 0 } : false}
         animate={playing ? { x: [0, 2.5, -2.5, 1.5, -1, 0] } : { x: 0 }}
-        transition={{ duration: 0.65, delay: 0.04, ease: "easeInOut" }}
+        transition={{ duration: 0.65, delay: 0.04, ease: M3_EASE.effectsSlow }}
       />
       <m.circle
         cx={18.5}

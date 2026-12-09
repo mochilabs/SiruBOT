@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getBotModule, isModuleDisabled, sanitizeDisabledModules } from "@sirubot/utils/modules";
@@ -12,12 +12,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useGuildSettings } from "@/hooks/use-guild-settings";
 import { useServerSummary } from "@/hooks/use-server-summary";
+import { rememberLastServer } from "@/lib/last-server";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { withPending } from "@/lib/with-pending";
 
 import { FeatureList } from "./feature-list";
 import { FeatureIcon, FEATURES } from "./feature-registry";
-import { FeatureSwitcherProvider } from "./feature-switcher";
 import { ModuleIcon } from "./module-icon";
 import { toggleModuleDisabled } from "./module-toggle";
 import { type ServerFeatureItem, ServerFeatureSidebar } from "./server-feature-sidebar";
@@ -30,7 +30,7 @@ import {
   SERVER_TABS,
   type ServerTabKey,
 } from "./server-tabs";
-import { hasUnsavedActiveSettings, PanelLoading, registerSettingsDiscardHandler, saveActiveSettings, SettingsPanelActive } from "./settings-shared";
+import { hasUnsavedActiveSettings, OpenFeatureMenu, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, saveActiveSettings, SettingsPanelActive } from "./settings-shared";
 import { UnsavedNavigationGuard } from "./unsaved-navigation-guard";
 
 function TabLoadingFallback() {
@@ -80,16 +80,12 @@ export function ServerDashboard({
   guildId,
   manageable,
   guildName,
-  guildIcon = null,
   switcher,
-  mobileSwitcher,
 }: {
   guildId: string;
   manageable: boolean;
   guildName: string | null;
-  guildIcon?: string | null;
   switcher?: React.ReactNode;
-  mobileSwitcher?: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -101,6 +97,8 @@ export function ServerDashboard({
   const [pendingNav, setPendingNav] = useState<{ tab: ServerTabKey } | null>(null);
   const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
   const [panelResets, setPanelResets] = useState<Partial<Record<ServerTabKey, number>>>({});
+  const [menuOpen, setMenuOpen] = useState(false);
+  const openMenu = useCallback(() => setMenuOpen(true), []);
   const prevTabRef = useRef<ServerTabKey>(initialTab);
   const { settings, saving: savingModules, save: saveSettings } = useGuildSettings(guildId, manageable);
   const { reload: reloadSummary } = useServerSummary(guildId, manageable && tab === "home");
@@ -119,6 +117,10 @@ export function ServerDashboard({
   const activeTabModule = getTabModule(tab);
   const activeDisabledModule =
     activeTabModule && isModuleDisabled(disabledModules, activeTabModule) ? getBotModule(activeTabModule) : null;
+
+  useEffect(() => {
+    if (manageable) rememberLastServer(guildId);
+  }, [guildId, manageable]);
 
   useEffect(() => {
     if (prevTabRef.current !== "home" && tab === "home") {
@@ -160,8 +162,6 @@ export function ServerDashboard({
     }
     commitTab(nextTab);
   };
-
-  const backToList = () => selectTab("home");
 
   const enableActiveModule = async () => {
     if (!activeDisabledModule || savingModules) return;
@@ -255,10 +255,6 @@ export function ServerDashboard({
       <div className="flex flex-col items-start gap-4 lg:flex-row lg:gap-8">
         <ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={switcher} />
 
-        <FeatureSwitcherProvider
-          backToList={tab !== "home" ? backToList : undefined}
-          guild={guildName ? { id: guildId, name: guildName, icon: guildIcon } : undefined}
-        >
         <div className="w-full min-w-0 flex-1">
           <Tabs
             value={tab}
@@ -266,7 +262,7 @@ export function ServerDashboard({
             className="w-full"
             aria-label="서버 설정 패널"
           >
-            <ServerMobileNav items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} trailing={mobileSwitcher} />
+            <ServerMobileNav items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={switcher} open={menuOpen} onOpenChange={setMenuOpen} />
             {activeDisabledModule && (
               <div
                 role="status"
@@ -299,17 +295,20 @@ export function ServerDashboard({
                 keepMounted
               >
                 <SettingsPanelActive.Provider value={tab === item.key}>
+                <PanelNavIcon.Provider value={navItems.find((nav) => nav.key === item.key)?.icon}>
+                <OpenFeatureMenu.Provider value={openMenu}>
                 {visitedTabs.has(item.key) && (
                   <Fragment key={panelResets[item.key] ?? 0}>
                     {renderTabPanel(item.key)}
                   </Fragment>
                 )}
+                </OpenFeatureMenu.Provider>
+                </PanelNavIcon.Provider>
                 </SettingsPanelActive.Provider>
               </TabsContent>
             ))}
           </Tabs>
         </div>
-        </FeatureSwitcherProvider>
       </div>
       <Dialog open={pendingNav !== null} onOpenChange={(open) => { if (!open && !savingBeforeLeave) setPendingNav(null); }}>
         <DialogContent showCloseButton={false}>

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { m } from "framer-motion";
+import { m, useReducedMotion } from "framer-motion";
+
+import { M3_SPRING } from "@/components/motion/tokens";
 
 export interface SidebarIndicator {
 	top: number;
@@ -47,17 +49,19 @@ export function useSidebarIndicator<T>(
 }
 
 export function SidebarIndicatorOverlay({ indicator }: { indicator: SidebarIndicator | null }) {
+	const reduce = useReducedMotion();
 	if (!indicator) return null;
 	return (
 		<m.div
 			className="absolute rounded-menu bg-primary-control/10 z-0"
+			initial={false}
 			animate={{
 				top: indicator.top,
 				left: indicator.left,
 				width: indicator.width,
 				height: indicator.height,
 			}}
-			transition={{ type: "spring", stiffness: 400, damping: 30 }}
+			transition={reduce ? { duration: 0 } : M3_SPRING.expressive.defaultSpatial}
 		/>
 	);
 }

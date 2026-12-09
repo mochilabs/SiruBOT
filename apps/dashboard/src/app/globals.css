@@ -340,8 +340,20 @@
 /* Component-independent utilities */
 @utility transition-control {
 	transition-property: color, background-color, box-shadow, transform, translate, scale;
-	transition-timing-function: var(--tw-ease, var(--ease-out-expo));
-	transition-duration: var(--tw-duration, var(--motion-fast));
+	transition-duration:
+		var(--tw-duration, var(--motion-effects-fast)),
+		var(--tw-duration, var(--motion-effects-fast)),
+		var(--tw-duration, var(--motion-effects-fast)),
+		var(--motion-spatial-fast),
+		var(--motion-spatial-fast),
+		var(--motion-spatial-fast);
+	transition-timing-function:
+		var(--tw-ease, var(--ease-effects-fast)),
+		var(--tw-ease, var(--ease-effects-fast)),
+		var(--tw-ease, var(--ease-effects-fast)),
+		var(--ease-spatial-fast),
+		var(--ease-spatial-fast),
+		var(--ease-spatial-fast);
 }
 
 @utility duration-fast {
@@ -359,6 +371,36 @@
 	transition-duration: var(--motion-slow);
 }
 
+@utility duration-spatial-fast {
+	--tw-duration: var(--motion-spatial-fast);
+	transition-duration: var(--motion-spatial-fast);
+}
+
+@utility duration-spatial-default {
+	--tw-duration: var(--motion-spatial-default);
+	transition-duration: var(--motion-spatial-default);
+}
+
+@utility duration-spatial-slow {
+	--tw-duration: var(--motion-spatial-slow);
+	transition-duration: var(--motion-spatial-slow);
+}
+
+@utility duration-effects-fast {
+	--tw-duration: var(--motion-effects-fast);
+	transition-duration: var(--motion-effects-fast);
+}
+
+@utility duration-effects-default {
+	--tw-duration: var(--motion-effects-default);
+	transition-duration: var(--motion-effects-default);
+}
+
+@utility duration-effects-slow {
+	--tw-duration: var(--motion-effects-slow);
+	transition-duration: var(--motion-effects-slow);
+}
+
 @keyframes heartbeat {
 	0%, 50%, 100% { transform: scale(1); }
 	15% { transform: scale(1.25); }
@@ -371,7 +413,7 @@
 }
 
 @utility animate-page-in {
-	animation: page-in var(--motion-base) var(--ease-out-expo) both;
+	animation: page-in var(--motion-effects-default) var(--ease-effects-default) both;
 }
 
 /* 토스트 자동 닫힘 진행 막대 — 길이는 토스트 timeout(--toast-duration)과 같아요. 일시정지는 data-expanded(호버·포커스)와 맞춰요. */
@@ -432,22 +474,48 @@
 	}
 }
 
-/* 팝업 등장 모션 — 오버슈트 없이 살짝 작게 시작해 ease-out으로 펴져요.
+/* M3 Expressive 팝업 등장 모션 — 공간(transform)은 빠른 스프링으로 탄력 있게, 효과(opacity)는 오버슈트 없이 깔끔하게.
    Base UI 팝업의 data-open(열림 상태)에만 붙어 열릴 때만 재생해요. */
-@keyframes pop-in {
+@keyframes pop-in-transform {
 	from {
-		opacity: 0;
-		transform: translateY(-4px) scale(0.97);
+		transform: translateY(-4px) scale(0.95);
 	}
 
 	to {
-		opacity: 1;
 		transform: none;
 	}
 }
 
+@keyframes pop-in-opacity {
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
+	}
+}
+
 .pop-in[data-open] {
-	animation: pop-in 160ms var(--ease-out-expo);
+	animation:
+		pop-in-transform var(--motion-spatial-fast) var(--ease-spatial-fast),
+		pop-in-opacity var(--motion-effects-fast) var(--ease-effects-fast);
+}
+
+@keyframes savebar-rise {
+	from {
+		transform: translateY(14px) scale(0.97);
+	}
+
+	to {
+		transform: none;
+	}
+}
+
+@utility animate-savebar-in {
+	animation:
+		savebar-rise var(--motion-spatial-default) var(--ease-spatial-default),
+		pop-in-opacity var(--motion-effects-fast) var(--ease-effects-fast);
 }
 
 /* 드롭다운 행 스태거 — 팝업이 열리면 행이 위에서 순차적으로 떠올라요.
@@ -466,39 +534,40 @@
 }
 
 [data-stagger] > * {
-	animation: stagger-rise 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+	animation: stagger-rise var(--motion-spatial-fast) var(--ease-spatial-default) backwards;
 }
 
 [data-stagger] > *:nth-child(1) {
-	animation-delay: 30ms;
+	animation-delay: 24ms;
 }
 
 [data-stagger] > *:nth-child(2) {
-	animation-delay: 58ms;
+	animation-delay: 48ms;
 }
 
 [data-stagger] > *:nth-child(3) {
-	animation-delay: 86ms;
+	animation-delay: 72ms;
 }
 
 [data-stagger] > *:nth-child(4) {
-	animation-delay: 114ms;
+	animation-delay: 96ms;
 }
 
 [data-stagger] > *:nth-child(5) {
-	animation-delay: 142ms;
+	animation-delay: 120ms;
 }
 
 [data-stagger] > *:nth-child(6) {
-	animation-delay: 170ms;
+	animation-delay: 144ms;
 }
 
 [data-stagger] > *:nth-child(n + 7) {
-	animation-delay: 198ms;
+	animation-delay: 168ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
 	.pop-in[data-open],
+	.animate-savebar-in,
 	[data-stagger] > * {
 		animation: none;
 	}
@@ -563,27 +632,49 @@
 	}
 }
 
-/* Motion tokens & accessibility preferences */
+/* Motion tokens & accessibility preferences (Material Design 3 Expressive Physics System) */
 :root {
-	--motion-fast: 140ms;
-	--motion-base: 220ms;
-	--motion-slow: 400ms;
+	/* Spatial (공간 모션 — 이동·크기·변형, 살짝 오버슈트하는 스프링 근사 곡선) */
+	--motion-spatial-fast: 350ms;
+	--motion-spatial-default: 500ms;
+	--motion-spatial-slow: 650ms;
+	--ease-spatial-fast: cubic-bezier(0.42, 1.67, 0.21, 0.9);
+	--ease-spatial-default: cubic-bezier(0.38, 1.21, 0.22, 1);
+	--ease-spatial-slow: cubic-bezier(0.39, 1.29, 0.35, 0.98);
 
-	/* 강한 ease-out — 기본 ease-out보다 반응이 먼저 보여요 */
-	--ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+	/* Effects (효과 모션 — 색상·투명도·그림자, 오버슈트 없는 임계 감쇠 곡선) */
+	--motion-effects-fast: 150ms;
+	--motion-effects-default: 200ms;
+	--motion-effects-slow: 300ms;
+	--ease-effects-fast: cubic-bezier(0.31, 0.94, 0.34, 1);
+	--ease-effects-default: cubic-bezier(0.34, 0.8, 0.34, 1);
+	--ease-effects-slow: cubic-bezier(0.34, 0.88, 0.34, 1);
+
+	/* 기존 duration-fast/base/slow 별칭 — 효과(Effects) 속도에 맞춰 호환 유지 */
+	--motion-fast: var(--motion-effects-fast);
+	--motion-base: var(--motion-effects-default);
+	--motion-slow: var(--motion-effects-slow);
+
+	--ease-out-expo: var(--ease-effects-default);
 }
 
 @theme inline {
-	--ease-standard: var(--ease-out-expo);
+	--ease-standard: var(--ease-effects-default);
+	--ease-spatial-fast: var(--ease-spatial-fast);
+	--ease-spatial-default: var(--ease-spatial-default);
+	--ease-spatial-slow: var(--ease-spatial-slow);
+	--ease-effects-fast: var(--ease-effects-fast);
+	--ease-effects-default: var(--ease-effects-default);
+	--ease-effects-slow: var(--ease-effects-slow);
 }
 
 ::view-transition-old(root) {
-	animation: 500ms ease-in-out both fade-out;
+	animation: var(--motion-effects-slow) var(--ease-effects-slow) both fade-out;
 	mix-blend-mode: normal;
 }
 
 ::view-transition-new(root) {
-	animation: 500ms ease-in-out both fade-in;
+	animation: var(--motion-effects-slow) var(--ease-effects-slow) both fade-in;
 	mix-blend-mode: normal;
 }
 
@@ -663,9 +754,9 @@ html {
 }
 
 /* 루트에 배경이 없으면 body 배경이 캔버스 색이 돼서, 탭바 아래 제스처 영역과 오버스크롤이 페이지 배경색으로 칠해져요.
-   탭바가 보이는 동안은 캔버스를 탭바 색으로 맞추고, body는 자기 영역만 칠해요 */
+   모바일에서는 캔버스를 탭바 색으로 맞추고, body는 자기 영역만 칠해요 */
 @media (max-width: 767px) {
-	html:not([data-tabbar-off]) {
+	html {
 		background-color: var(--surface-1);
 	}
 }
@@ -689,12 +780,9 @@ html {
 
 
 /* Home backdrop: 히어로 중앙 쇼케이스 뒤쪽에만 옅은 핑크 위계를 한 번 깔아요. */
-/* 모바일 하단 탭바가 차지하는 높이 — 숨기는 화면(서버 설정)에서는 0으로 둬서 여백·떠 있는 버튼이 같이 내려가요 */
+/* 모바일 하단 탭바가 차지하는 높이 */
 :root {
   --tabbar-h: 4rem;
   /* Chrome의 하단 chin이 사라졌을 때의 최대 안전 영역. 미지원 브라우저는 현재 안전 영역으로 대신해요 */
   --safe-bottom-max: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
-}
-:root[data-tabbar-off] {
-  --tabbar-h: 0px;
 }
