@@ -2,15 +2,18 @@
 
 import type { HTMLAttributes, ReactNode } from "react";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AlertCircle, LogIn, Menu, X } from "lucide-react";
 
+import { DOCK_SAVE_SLOT_ID } from "@/components/navbar/links";
 import { Portal } from "@/components/overlay/portal";
 import { InfoBox, WarningBox } from "@/components/primitives/notice-box";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import type { ApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { withPending } from "@/lib/with-pending";
@@ -381,9 +384,15 @@ export function SaveBar({
   // 섬은 fixed라 본문을 밀지 않고, 앵커에 높이를 예약하면 설정 패널이 갑자기 커져요.
   const [geometry, setGeometry] = useState({ left: 16, width: 0 });
   const visible = active && (dirty || saving || submitting);
+  // 모바일에서는 하단 독 안 저장 행으로 들어가요 (mobile-tab-bar.tsx의 슬롯)
+  const docked = useMediaQuery("(max-width: 767px)");
+  const [dockSlot, setDockSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setDockSlot(visible && docked ? document.getElementById(DOCK_SAVE_SLOT_ID) : null);
+  }, [visible, docked]);
 
   useLayoutEffect(() => {
-    if (!visible) return;
+    if (!visible || docked) return;
     const update = () => {
       const anchor = anchorRef.current;
       if (!anchor) return;
@@ -403,7 +412,7 @@ export function SaveBar({
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
-  }, [visible]);
+  }, [visible, docked]);
 
   const handleSave = async (): Promise<SaveResult> => {
     if (blockedReason || saving || savingRef.current || getInstantSavesInFlight() > 0) return false;
@@ -427,44 +436,59 @@ export function SaveBar({
     };
   }, [dirty, saving, submitting, active, id]);
 
+  const busy = saving || submitting;
+  const focusHandlers = {
+    onFocusCapture: () => { islandHadFocusRef.current = true; },
+    onBlurCapture: (event: React.FocusEvent<HTMLDivElement>) => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) islandHadFocusRef.current = false;
+    },
+  };
+  const statusText = busy ? "변경 사항을 저장하고 있어요..." : (blockedReason ?? "저장하지 않은 변경 사항이 있어요!");
+  const dockedStatusText = busy ? "저장하고 있어요..." : (blockedReason ?? "변경 사항이 있어요");
+  const actions = (buttonClass: string) => (
+    <div className="flex shrink-0 items-center gap-1.5">
+      {children}
+      {(onDiscard || discardHandler) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn("px-3", buttonClass)}
+          disabled={busy}
+          onClick={() => (onDiscard ?? discardHandler)?.()}
+        >
+          취소
+        </Button>
+      )}
+      <Button
+        variant="cta"
+        size="sm"
+        className={cn("px-4", buttonClass)}
+        loading={busy}
+        disabled={!dirty || Boolean(blockedReason) || instantSaving}
+        onClick={() => void handleSave()}
+      >
+        <span className="sm:hidden">저장</span>
+        <span className="hidden sm:inline">{busy ? "저장 중..." : "변경 사항 저장"}</span>
+      </Button>
+    </div>
+  );
+
   return (
     <div ref={anchorRef} data-slot="settings-save-island-anchor" aria-hidden className="pointer-events-none absolute inset-x-6 bottom-0 h-0">
-      {visible && <Portal>
-        <div ref={setIslandRef} data-slot="settings-save-island"
-          onFocusCapture={() => { islandHadFocusRef.current = true; }}
-          onBlurCapture={(event) => {
-            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) islandHadFocusRef.current = false;
-          }}
-          className="fixed bottom-[calc(max(var(--tabbar-h),0.75rem)+0.25rem+env(safe-area-inset-bottom))] left-4 right-4 z-(--z-savebar) flex items-center justify-between gap-3 rounded-card bg-surface-3 py-2 pl-4 pr-2 text-foreground shadow-lg animate-savebar-in md:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] md:left-[var(--island-left)] md:right-auto md:w-[var(--island-width)]"
+      {visible && dockSlot && createPortal(
+        <div ref={setIslandRef} data-slot="settings-save-island" data-docked="" {...focusHandlers}
+          className="flex items-center justify-between gap-3 border-b border-border-subtle py-2 pl-4 pr-2 text-foreground animate-savebar-in">
+          <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{dockedStatusText}</p>
+          {actions("h-11")}
+        </div>,
+        dockSlot,
+      )}
+      {visible && !docked && <Portal>
+        <div ref={setIslandRef} data-slot="settings-save-island" {...focusHandlers}
+          className="fixed bottom-(--float-bottom) left-(--island-left) z-(--z-savebar) flex w-(--island-width) items-center justify-between gap-3 rounded-card bg-surface-3 py-2 pl-4 pr-2 text-foreground shadow-lg animate-savebar-in"
           style={{ "--island-left": `${geometry.left}px`, "--island-width": `${geometry.width}px` } as React.CSSProperties}>
-          <p role="status" className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground sm:text-sm">
-            {saving || submitting ? "변경 사항을 저장하고 있어요..." : (blockedReason ?? "저장하지 않은 변경 사항이 있어요!")}
-          </p>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {children}
-            {(onDiscard || discardHandler) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 px-3"
-                disabled={saving || submitting}
-                onClick={() => (onDiscard ?? discardHandler)?.()}
-              >
-                취소
-              </Button>
-            )}
-            <Button
-              variant="cta"
-              size="sm"
-              className="h-8 px-3.5"
-              loading={saving || submitting}
-              disabled={!dirty || Boolean(blockedReason) || instantSaving}
-              onClick={() => void handleSave()}
-            >
-              <span className="sm:hidden">저장</span>
-              <span className="hidden sm:inline">{saving || submitting ? "저장 중..." : "변경 사항 저장"}</span>
-            </Button>
-          </div>
+          <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{statusText}</p>
+          {actions("h-9 pointer-coarse:h-11")}
         </div>
       </Portal>}
     </div>

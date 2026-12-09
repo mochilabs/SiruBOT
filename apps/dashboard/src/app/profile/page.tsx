@@ -28,6 +28,7 @@ export default async function ProfilePage() {
           id: userId,
           name: session.user.name ?? userId,
           image: session.user.image ?? null,
+          isAdmin: session.user.isAdmin === true,
         }}
         birthday={birthday}
         fortune={fortune}

@@ -14,7 +14,7 @@ colors:
   muted: "var(--surface-2)"
   muted-foreground: "#65636d / #b5b2bc"
   accent: "#ffe9f0 / #381525"
-  accent-foreground: "#3a0f1e / #fb9db0"
+  accent-foreground: "#3a0f1e / #f98aa0"
   border: "#dbd8e0 / #3c393f"
   border-subtle: "#eae7ec / #2b292d"
   border-strong: "#8e8c99 / #6f6d78"
@@ -121,8 +121,8 @@ Mauve Crimson 팔레트: Mauve 중립색 + 시루 핑크. 값은 Light / Dark �
 - **Siru Pink** (`#ee6f8b` / `#f98aa0`): `--primary`, `--brand`, `--primary-control`. CTA·기본 버튼 채움, 켜진 스위치.
 - **Pink Hover** (`#e45f7d` / `#fb9db0`): `--primary-control-hover`. 핑크 채움의 hover.
 - **On Pink** (`#3a0f1e` / `#2a0b16`): `--primary-foreground`, `--primary-control-text`. 핑크 채움 위 텍스트.
-- **Accent** (`#ffe9f0` / `#381525`): `--accent`. 옅은 핑크 hover·선택 표면.
-- **Primary Text** (`#3a0f1e` / `#fb9db0`): `--accent-foreground` = `--primary-text`. 중립 배경 위에서 핑크 계열 텍스트가 필요할 때 `text-primary-text`.
+- **Accent** (`#ffe9f0` / `#381525`): `--accent`. 선택 표면 하나: 활성 내비 표시기(navbar, 독, 사이드바, `/design` 목차), 선택된 옵션·칩·이모지. 글자는 `text-accent-foreground`. 반투명 `bg-primary-control/10~15`로 선택을 표시하지 않아요(바탕색과 섞여 화면마다 핑크가 달라져요). `bg-primary-control/5` 같은 옅은 틴트는 hover에만 써요.
+- **Primary Text** (`#3a0f1e` / `#f98aa0`): `--accent-foreground` = `--primary-text`. 중립 배경 위에서 핑크 계열 텍스트가 필요할 때 `text-primary-text`. 다크에서는 `--brand`와 같아 글자·아이콘·스위치 핑크가 한 색이에요.
 - **Focus Ring** (`#d4567a` / `#f98aa0`): `--ring`.
 - **Switch Thumb** (`#ffffff`): `--switch-thumb`. 양쪽 모드 동일.
 
@@ -190,11 +190,12 @@ Tailwind 기본 스케일보다 한 단계씩 키워서 한글 가독성을 맞�
 ## Layout
 
 - **Container Model**: 상단 네비게이션이 `sticky`이므로 `Container`(`max-w-7xl px-4 sm:px-6 lg:px-8`, `pt-6 sm:pt-8 pb-16`, `min-h-[calc(100svh-var(--navbar-h))]`)를 통해 헤더와의 최소 여백을 유지합니다.
-- **Navbar**: `--navbar-h` 4rem, `data-site-chrome="top"`. 스크롤하면 `bg-background/95 backdrop-blur-sm`과 `border-border-subtle`이 붙어요. 활성 링크는 스프링으로 따라다니는 `bg-primary-control/10 rounded-menu` 표시기와 `text-primary-text`.
-- **Mobile Tab Bar**: `< md`에서 화면 아래에 붙은 전폭 바(`MobileTabBar`: `rounded-t-card border-t border-border-subtle bg-surface-1`, 5칸 균등, `--tabbar-h` 4rem + safe-area). 현재 탭은 아이콘 뒤 알약(`bg-primary-control/15`, `layoutId` 이동)과 `text-primary-text`. 서버 설정(`/servers/[id]`)에서는 숨기며 `<html data-tabbar-off>`로 `--tabbar-h`를 0으로 내려요.
-- **Sidebar & Scroll**: 서버 설정 사이드바(`ServerFeatureSidebar`)는 `lg:sticky lg:top-20`과 `max-h-[calc(100svh-7rem)] overflow-y-auto`. `html`에는 `scroll-padding-block-start: var(--navbar-h)`와 하단 탭바만큼의 `scroll-padding-block-end`가 있어요.
-- **SaveBar Island**: 변경 사항이 생기면 화면 하단에 떠오르는 `SaveBar`(`bg-surface-3 rounded-card shadow-lg`, `z-(--z-savebar)`)는 포털로 마운트돼요. 즉시 스위치 쓰기가 진행 중이면 저장 버튼이 잠기며, 필수 값이 비어 있으면 `blockedReason`으로 사유를 안내하고 저장을 막아요.
-- **Z-index 스케일**: `--z-content` 10 < `--z-savebar` 30 < `--z-float` 40 (탭바, 미니 플레이어, 모바일 고정 제목 바) < `--z-overlay` 50 (네비바, 다이얼로그, 시트) < `--z-popover-high` 60 < `--toast-z` 100. 숫자를 직접 쓰지 말고 `z-(--z-*)`.
+- **Navbar**: `--navbar-h` 4rem, `data-site-chrome="top"`. 맨 위에서는 투명, 스크롤하면 `glass-chrome`(바탕 `--background`), 아래 선 없음. 활성 링크는 스프링으로 따라다니는 `bg-accent rounded-menu` 표시기와 `text-accent-foreground`. `< md`에서 로그인 상태면 로고 + 검색 아이콘만 두고, 아바타 메뉴·테마는 `/profile`(독의 아바타 탭)로 가요.
+- **Mobile Dock**: `< md`에서 화면 가장자리에서 `--dock-inset`(16px) 띄운 플로팅 독(`MobileTabBar`: `rounded-card glass-chrome shadow-lg`, 위 선 없음, 탭 줄 `--tabbar-h` 4rem). 탭은 서버 · 플레이리스트 · 차트 · 상태 · 아바타, 칸 폭은 라벨 길이를 따라요(`flex-auto`), 라벨 `text-xs`. 현재 탭은 아이콘 뒤 `bg-accent` 알약(`layoutId` 이동)과 `text-accent-foreground`. 아바타 탭은 24px 원형(활성 `ring-2 ring-accent-foreground`), 로딩은 원형 Skeleton, 사진이 없으면 이름 첫 글자, 로그아웃 상태는 사람 아이콘 + "로그인". 독 밑에는 `pointer-events-none` 얇은 스크림(`from-background/90`, `z-(--z-scrim)`)이 깔려요. 독은 자기 실제 높이(저장 행 포함)를 `--dock-h`로 알리고, `--bottom-chrome`(독이 차지하는 전체 높이, `md` 이상 0)과 `--float-bottom`(독 위 8px, `md` 이상 하단 0.75rem)이 그걸 따라요.
+- **Sidebar & Scroll**: 서버 설정 사이드바(`ServerFeatureSidebar`)는 `lg:sticky lg:top-20`과 `max-h-[calc(100svh-7rem)] overflow-y-auto`. `html`에는 `scroll-padding-block-start: var(--navbar-h)`와 `scroll-padding-block-end: var(--bottom-chrome)`가 있어요. 푸터도 `pb-(--bottom-chrome)`.
+- **SaveBar**: 변경 사항이 생기면 나타나요. `< md`에서는 독 안 저장 행(`#dock-save-slot`으로 포털, 탭 줄 위, 문구 `text-sm`, 버튼 `h-11`)이라 독이 위로 늘어나요. `md` 이상은 카드 너비 섬(`bg-surface-3 rounded-card shadow-lg`, `bottom-(--float-bottom)`, `z-(--z-savebar)`, 버튼 `h-9 pointer-coarse:h-11`)이에요. 즉시 스위치 쓰기가 진행 중이면 저장 버튼이 잠기며, 필수 값이 비어 있으면 `blockedReason`으로 사유를 안내하고 저장을 막아요.
+- **Floating bars**: 재생 중 바(`/player/[id]`)와 미니 플레이어(그 밖)는 독에 합치지 않고 `bottom-(--float-bottom)`에 독과 같은 너비(`inset-x-(--dock-inset)`)·`rounded-card`·`glass-chrome`로 떠요. 미니 플레이어는 `/player/{id}`로 가요.
+- **Z-index 스케일**: `--z-content` 10 < `--z-scrim` 20 < `--z-savebar` 30 < `--z-float` 40 (독, 미니 플레이어, 재생 중 바, 모바일 고정 제목 바) < `--z-overlay` 50 (네비바, 다이얼로그, 시트) < `--z-popover-high` 60 < `--toast-z` 100. 숫자를 직접 쓰지 말고 `z-(--z-*)`.
 - **Page Skeleton**: `PageHeader`(제목·설명·액션 슬롯)와 `PageSection`(제목, 개수, 액션)이 화면의 기본 뼈대예요.
 
 ---
@@ -208,12 +209,14 @@ Tailwind 기본 스케일보다 한 단계씩 키워서 한글 가독성을 맞�
 컴포넌트에서는 `--elev-*`를 직접 쓰지 않고 Tailwind 이름(`shadow-*`)으로 써요. 다크 모드는 불투명도를 높여 보정돼요. (`--elev-4`는 없어요.)
 - **`shadow-sm` = elev-1** (`0 1px 2px 0 rgb(0 0 0 / 0.08)`): 카드 기본.
 - **`shadow-md` = elev-2** (`0 2px 6px -2px …`): `raised` 카드, 슬라이더 손잡이.
-- **`shadow-lg` = elev-3** (`0 6px 20px -8px …`): 토스트, 미니 플레이어, 알약 스위치.
-- **`shadow-2xl` = elev-5** (`0 28px 64px -24px …`): 다이얼로그, 시트, 드롭다운·셀렉트·팝오버, `SaveBar`.
+- **`shadow-lg` = elev-3** (`0 6px 20px -8px …`): 토스트, 모바일 독, 미니 플레이어, 재생 중 바, `SaveBar`, 알약 스위치.
+- **`shadow-2xl` = elev-5** (`0 28px 64px -24px …`): 다이얼로그, 시트, 드롭다운·셀렉트·팝오버.
 - **`shadow-control-boundary`**: `inset 0 0 0 1px var(--border-strong)` 인셋 외곽선. 입력·셀렉트·보조 버튼. 잘못된 입력은 `shadow-control-boundary-invalid`.
 
 ### Named Rules
-**The Borderless Depth Rule.** 카드의 윤곽을 `border`로 두르지 않는다. 입체감은 Surface 톤 차이와 그림자로 만든다. 테두리는 아래에만 허용돼요: 입력 컨트롤의 3:1 경계(`shadow-control-boundary`), 떠 있는 팝업·탭바·푸터의 `border-border-subtle`, `outline` 버튼·배지, `WarningBox`.
+**The Borderless Depth Rule.** 카드의 윤곽을 `border`로 두르지 않는다. 입체감은 Surface 톤 차이와 그림자로 만든다. 테두리는 아래에만 허용돼요: 입력 컨트롤의 3:1 경계(`shadow-control-boundary`), 떠 있는 팝업·푸터의 `border-border-subtle`, `outline` 버튼·배지, `WarningBox`.
+
+**The Restrained Glass Rule.** 유리(반투명 + blur)는 화면 가장자리 UI에만 써요: 스크롤된 navbar, 모바일 독, 재생 중 바, 미니 플레이어. 유틸은 `glass-chrome` 하나(`color-mix(--glass-base 78%)` + `blur(16px) saturate(1.5)`, 기본 바탕 `--surface-2`, navbar는 `[--glass-base:var(--background)]`)이고, blur 미지원·`prefers-reduced-transparency`에서는 불투명해져요. 카드·메뉴·팝오버·폼·다이얼로그 콘텐츠에는 쓰지 않아요.
 
 ---
 
@@ -291,7 +294,7 @@ Material Design 3 Expressive 모션 물리 시스템(Spatial vs Effects)을 CSS�
 ### Navigation pieces
 - **SectionLabel**: 메뉴·사이드바 그룹 제목 `px-3 py-1.5 text-xs font-medium text-muted-foreground`.
 - **Pagination**: 이전/다음 `ghost` 링크 + `페이지 x / y`.
-- **Floating SaveBar**: 포털 기반 화면 하단 중앙 `bg-surface-3 rounded-card shadow-lg py-2 pl-4 pr-2`. 값 입력 초안만 저장하며, 즉시 스위치는 `commitExternal`로 기준선과 초안의 해당 필드만 갱신해 다른 초안을 건드리지 않아요. 즉시 쓰기 진행 중이거나 `blockedReason`이 있으면 저장 버튼을 잠가요.
+- **SaveBar**: 모바일은 독 안 저장 행, `md` 이상은 포털 섬 `bg-surface-3 rounded-card shadow-lg py-2 pl-4 pr-2` (Layout 참고). 값 입력 초안만 저장하며, 즉시 스위치는 `commitExternal`로 기준선과 초안의 해당 필드만 갱신해 다른 초안을 건드리지 않아요. 즉시 쓰기 진행 중이거나 `blockedReason`이 있으면 저장 버튼을 잠가요.
 - **Sticky Mobile Title Bar**: `lg` 미만 기능 화면(기능 목록 `home` 제외)에서 `PanelHeader`가 뷰포트 위로 벗어나면(`IntersectionObserver`) 포털로 네비바 바로 아래(`top-(--navbar-h)`, `z-(--z-float)`)에 불투명 `bg-background border-b border-border-subtle` 컴팩트 바를 띄워요. `‹` 뒤로가기(`backToList`) + 기능 아이콘 + 제목 + `ChevronsUpDown`(제목 탭 시 기능 시트 열기, 서버 이름 미표시), 터치 대상 `pointer-coarse:min-h-11`, `motionFast`·`EASE_OUT_EXPO`(reduced motion 존중).
 
 ### Repeated recipes
