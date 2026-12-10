@@ -32,4 +32,18 @@ describe("ListDetailLayout", () => {
 		const html = render({ compactView: "detail" });
 		expect(html).toMatch(/<aside[^>]*max-expanded:hidden/);
 	});
+
+	it("adds the third column from xlarge only when the support pane is active", () => {
+		const active = render({ support: <p>미리보기</p> });
+		expect(active).toContain("xlarge:grid-cols-[var(--pane-list)_minmax(0,1fr)_var(--pane-support)]");
+		expect(active).toContain("xlarge:sticky");
+		const inactive = render({ support: <p>미리보기</p>, supportActive: false });
+		expect(inactive).not.toContain("xlarge:grid-cols");
+		expect(inactive).not.toContain("xlarge:block");
+		expect(inactive).toContain("미리보기");
+	});
+
+	it("has no support pane by default", () => {
+		expect(render().match(/<aside/g)).toHaveLength(1);
+	});
 });

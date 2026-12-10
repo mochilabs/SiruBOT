@@ -93,7 +93,7 @@ export function ServerFeatureNavList({
                   itemRefs.current[idx] = el;
                 }}
                 className={cn(
-                  "relative z-10 flex w-full items-center gap-3 rounded-menu px-3.5 py-2 text-left pointer-coarse:min-h-11 text-sm font-medium text-foreground/70 transition-colors duration-fast hover:bg-surface-2 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                  "relative z-10 flex w-full items-center gap-3 rounded-menu px-3.5 py-2 text-left pointer-coarse:min-h-11 text-sm font-medium text-foreground/70 transition-colors duration-fast state-layer hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                   item.dimmed && "opacity-55 hover:opacity-80",
                 )}
               >
@@ -120,7 +120,7 @@ export function ServerFeatureNavList({
                   "relative z-10 flex w-full items-center gap-3 rounded-menu border-0 px-3.5 py-2 text-left pointer-coarse:min-h-11 text-sm transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                   isActive
                     ? "font-bold text-primary-text"
-                    : "font-medium text-foreground/70 hover:bg-surface-2 hover:text-foreground",
+                    : "font-medium text-foreground/70 state-layer hover:text-foreground",
                   item.dimmed && !isActive && "opacity-55 hover:opacity-80",
                 )}
               >

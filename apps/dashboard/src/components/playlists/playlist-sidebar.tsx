@@ -87,7 +87,7 @@ export function PlaylistSidebar({
 										aria-current={isActive ? "true" : undefined}
 										className={`
 											flex-1 flex items-center justify-between px-3 py-2.5 rounded-menu text-left select-none cursor-pointer transition-colors duration-fast
-											${isActive ? "text-primary-text font-bold" : "text-muted-foreground hover:text-foreground hover:bg-surface-2"}
+											${isActive ? "text-primary-text font-bold" : "text-muted-foreground state-layer hover:text-foreground"}
 										`}
 									>
 										<div className="flex items-center gap-2 min-w-0">

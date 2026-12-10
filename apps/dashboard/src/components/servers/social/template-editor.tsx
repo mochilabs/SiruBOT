@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import { renderSocialContent, SOCIAL_TEMPLATE_VARIABLES, type SocialEvent,socialTemplateIssue } from "@sirubot/utils/social";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
@@ -12,6 +12,7 @@ import { useGuildChannels, useGuildRoles } from "@/hooks/use-guild-settings";
 import type { SocialPlatform } from "@/types/social";
 
 import { PREVIEW_BOX_CLASS } from "../feature-layout";
+import { FeaturePreview } from "../feature-preview";
 
 export interface TemplateSample {
 	platform: SocialPlatform;
@@ -39,9 +40,11 @@ interface TemplateEditorProps {
 	onChange: (value: string) => void;
 	sample: TemplateSample;
 	disabled?: boolean;
+	previewInPane?: boolean;
 }
 
-export function TemplateEditor({ guildId, value, onChange, sample, disabled = false }: TemplateEditorProps) {
+export function TemplateEditor({ guildId, value, onChange, sample, disabled = false, previewInPane = false }: TemplateEditorProps) {
+	const PreviewWrapper = previewInPane ? FeaturePreview : Fragment;
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
 	const [mentionChannel, setMentionChannel] = useState("");
 	const [mentionRole, setMentionRole] = useState("");
@@ -151,10 +154,12 @@ export function TemplateEditor({ guildId, value, onChange, sample, disabled = fa
 			{issue ? (
 				<p className="text-xs font-medium text-destructive">{issue}</p>
 			) : (
-				<div className={PREVIEW_BOX_CLASS}>
-					<p className="text-xs text-muted-foreground">미리보기</p>
-					<p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground">{preview}</p>
-				</div>
+				<PreviewWrapper>
+					<div className={PREVIEW_BOX_CLASS}>
+						<p className="text-xs text-muted-foreground">미리보기</p>
+						<p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground">{preview}</p>
+					</div>
+				</PreviewWrapper>
 			)}
 		</div>
 	);

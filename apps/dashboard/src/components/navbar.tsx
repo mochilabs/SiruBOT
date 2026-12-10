@@ -7,13 +7,20 @@ import { signIn, signOut, useSession } from "next-auth/react";
 import { m, useReducedMotion } from "framer-motion";
 import { LogOut, Search, ShieldCheck } from "lucide-react";
 
-import { PopIn } from "@/components/motion/primitives";
 import { M3_SPRING } from "@/components/motion/tokens";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useThemeToggle } from "@/hooks/use-theme-toggle";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
+import { discordAvatarUrl } from "@/lib/discord-cdn";
 import { useLastServerHref } from "@/lib/last-server";
 import { useUIStore } from "@/store/use-ui-store";
 
@@ -25,10 +32,7 @@ export function Navbar() {
   const { data: session, status } = useSession();
   const serversHref = useLastServerHref();
   const { mounted, currentTheme, toggleTheme } = useThemeToggle();
-  const [profileOpen, setProfileOpen] = useState(false);
   const reduce = useReducedMotion();
-  const profileRef = useRef<HTMLDivElement>(null);
-  const profileTriggerRef = useRef<HTMLButtonElement>(null);
 
   const scrolled = useUIStore((s) => s.scrolled);
   const updateScrollState = useUIStore((s) => s.updateScrollState);
@@ -40,27 +44,6 @@ export function Navbar() {
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, [updateScrollState]);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
-        setProfileOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && profileOpen) {
-        setProfileOpen(false);
-        profileTriggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [profileOpen]);
 
   const navContainerRef = useRef<HTMLDivElement>(null);
   const navRefs = useRef<(HTMLAnchorElement | null)[]>([]);
@@ -144,7 +127,7 @@ export function Navbar() {
                   aria-current={active ? "page" : undefined}
                   className={`relative whitespace-nowrap px-2.5 py-2 rounded-menu text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-3.5 ${active
                       ? "text-accent-foreground"
-                      : "text-muted-foreground hover:bg-primary-control/5 hover:text-primary-text"
+                      : "text-muted-foreground state-layer [--state-color:var(--primary-control)] hover:text-primary-text"
                     }`}
                 >
                   <span className="relative z-10">{link.label}</span>
@@ -190,62 +173,42 @@ export function Navbar() {
                   </Button>
                 </div>
                 {status === "authenticated" ? (
-                  <div className="relative max-md:hidden" ref={profileRef}>
-                    <Button
-                      ref={profileTriggerRef}
-                      variant="ghost"
-                      onClick={() => setProfileOpen(!profileOpen)}
-                      aria-expanded={profileOpen}
-                      aria-haspopup="menu"
-                      className="-mr-2 h-auto gap-2 px-2 py-1.5 hover:bg-primary-control/5"
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          aria-label="계정 메뉴"
+                          className="-mr-2 h-auto gap-2 px-2 py-1.5 hover:bg-primary-control/5 max-md:hidden"
+                        />
+                      }
                     >
                       <ProfileAvatar image={session.user?.image} name={session.user?.name} />
                       <span className="hidden lg:block text-sm font-medium text-foreground/80 pl-1">
                         {session.user?.name}
                       </span>
-                    </Button>
-
-                    <PopIn
-                      show={profileOpen}
-                      origin="top-right"
-                      role="menu"
-                      className="absolute right-0 mt-2 w-60 overflow-hidden rounded-menu bg-popover py-1 shadow-2xl z-(--z-overlay)"
-                    >
-                          <Link
-                            role="menuitem"
-                            href="/profile"
-                            onClick={() => setProfileOpen(false)}
-                            className="mx-1 flex items-center gap-3 rounded-control px-3 py-2.5 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
-                          >
-                            <ProfileAvatar image={session.user?.image} name={session.user?.name} />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-bold text-foreground">{session.user?.name}</span>
-                              <span className="block text-xs text-muted-foreground">내 프로필</span>
-                            </span>
-                          </Link>
-                          <div className="h-px bg-border my-1 mx-2" />
-                          {session.user?.isAdmin && (
-                            <Link
-                              role="menuitem"
-                              href="/admin"
-                              onClick={() => setProfileOpen(false)}
-                              className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-foreground/80 hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
-                            >
-                              <span>관리자 패널</span>
-                              <ShieldCheck size={16} />
-                            </Link>
-                          )}
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => signOut()}
-                            className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-destructive/80 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
-                          >
-                            <span>로그아웃</span>
-                            <LogOut size={16} />
-                          </button>
-                    </PopIn>
-                  </div>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-60">
+                      <DropdownMenuItem render={<Link href="/profile" />} className="gap-3 py-2">
+                        <ProfileAvatar image={session.user?.image} name={session.user?.name} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-bold text-foreground">{session.user?.name}</span>
+                          <span className="block text-xs text-muted-foreground">내 프로필</span>
+                        </span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      {session.user?.isAdmin && (
+                        <DropdownMenuItem render={<Link href="/admin" />} className="justify-between">
+                          관리자 패널
+                          <ShieldCheck />
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem variant="destructive" className="justify-between" onClick={() => void signOut()}>
+                        로그아웃
+                        <LogOut />
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 ) : status === "loading" ? (
                   <Skeleton.Line width="6rem" height="h-11" className="shrink-0 max-md:hidden" />
                 ) : (
@@ -273,7 +236,7 @@ export function Navbar() {
 
 function ProfileAvatar({ image, name }: { image?: string | null; name?: string | null }) {
   if (image) {
-    return <Image width={32} height={32} src={image} alt={name || "User"} className="size-8 shrink-0 rounded-full" />;
+    return <Image width={32} height={32} src={discordAvatarUrl(image)} alt={name || "User"} className="size-8 shrink-0 rounded-full" />;
   }
   return (
     <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold text-muted-foreground">

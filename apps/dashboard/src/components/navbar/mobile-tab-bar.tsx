@@ -13,8 +13,9 @@ import {
 	type TabIconProps,
 	UserNodIcon
 } from "@/components/motion/tab-icons";
-import { SPRING_SNAPPY } from "@/components/motion/tokens";
+import { M3_SPRING } from "@/components/motion/tokens";
 import { SkeletonCircle } from "@/components/ui/skeleton";
+import { discordAvatarUrl } from "@/lib/discord-cdn";
 import { useLastServerHref } from "@/lib/last-server";
 import { cn } from "@/lib/utils";
 
@@ -68,7 +69,7 @@ function ProfileTabAvatar({ status, user, active }: { status: SessionStatus; use
 	if (user?.image) {
 		return (
 			<Image
-				src={user.image}
+				src={discordAvatarUrl(user.image)}
 				alt=""
 				width={24}
 				height={24}
@@ -129,7 +130,7 @@ export function MobileTabBar({ status, user }: { status: SessionStatus; user?: D
 											<m.span
 												layoutId="mobile-tab-pill"
 												className="absolute inset-0 rounded-full bg-accent"
-												transition={reduce ? { duration: 0 } : SPRING_SNAPPY}
+												transition={reduce ? { duration: 0 } : M3_SPRING.expressive.fastSpatial}
 											/>
 										)}
 										{isProfile ? (

@@ -11,7 +11,7 @@ import { useThemeToggle } from "@/hooks/use-theme-toggle";
 import { cn } from "@/lib/utils";
 
 const ROW_CLASS =
-  "flex w-full items-center gap-3 rounded-row px-3 py-2.5 text-left text-sm font-medium transition-colors duration-fast hover:bg-surface-2 pointer-coarse:min-h-11 disabled:opacity-50";
+  "flex w-full items-center gap-3 rounded-row px-3 py-2.5 text-left text-sm font-medium transition-colors duration-fast state-layer pointer-coarse:min-h-11 disabled:opacity-50";
 
 export function AccountSection({ isAdmin }: { isAdmin: boolean }) {
   const { mounted, currentTheme, toggleTheme } = useThemeToggle();
@@ -33,7 +33,7 @@ export function AccountSection({ isAdmin }: { isAdmin: boolean }) {
           )}
           <button
             type="button"
-            className={cn(ROW_CLASS, "text-destructive hover:bg-destructive/10")}
+            className={cn(ROW_CLASS, "text-destructive [--state-color:currentColor]")}
             onClick={() => void signOut()}
           >
             <LogOut className="size-[18px]" aria-hidden />
