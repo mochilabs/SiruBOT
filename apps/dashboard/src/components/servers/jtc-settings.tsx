@@ -12,6 +12,7 @@ import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/components/ui/toast";
 import { useGuildChannels, useGuildSettings } from "@/hooks/use-guild-settings";
 import { toApiError } from "@/lib/api-error";
+import { GUILD_SETTINGS_DEFAULTS } from "@/lib/guild-settings-defaults";
 import { notifyApiError } from "@/lib/notify";
 import { withPending } from "@/lib/with-pending";
 import type { GuildSettings } from "@/types/settings";
@@ -220,18 +221,16 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
                   예시: <span className="font-semibold text-foreground">{templatePreview}</span>
                 </p>
               </Field>
-              <Field label="인원 제한">
-                <Slider
-                  hideLabel
-                  value={form.jtcUserLimit}
-                  onChange={(value: number) => patch({ jtcUserLimit: value })}
-                  min={0}
-                  max={JTC_USER_LIMIT_RANGE.max}
-                  label="임시방 인원 제한"
-                  formatValue={(v) => (v === 0 ? "제한 없음" : `${v}명`)}
-                  disabled={busy}
-                />
-              </Field>
+              <Slider
+                label="인원 제한"
+                value={form.jtcUserLimit}
+                onChange={(value: number) => patch({ jtcUserLimit: value })}
+                min={0}
+                max={JTC_USER_LIMIT_RANGE.max}
+                resetValue={GUILD_SETTINGS_DEFAULTS.jtcUserLimit}
+                formatValue={(v) => (v === 0 ? "제한 없음" : `${v}명`)}
+                disabled={busy}
+              />
             </FeatureSection>
           </div>
         );

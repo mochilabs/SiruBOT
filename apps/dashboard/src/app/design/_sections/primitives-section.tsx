@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Home, Search, Settings } from "lucide-react";
+import { Home, Search, Settings, Volume2 } from "lucide-react";
 
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Field } from "@/components/primitives/field";
@@ -19,7 +19,7 @@ import { DateTimePicker, TimePicker } from "@/components/ui/date-time-picker";
 import { EmojiPicker } from "@/components/ui/emoji-picker";
 import { Input } from "@/components/ui/input";
 import { SkeletonCard, SkeletonCircle, SkeletonLine } from "@/components/ui/skeleton";
-import { Slider } from "@/components/ui/slider";
+import { RangeSlider, Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -56,10 +56,13 @@ const tabItems = [
 
 export function PrimitivesSection() {
 	const [switchVal, setSwitchVal] = useState(true);
-	const [sliderVal, setSliderVal] = useState(60);
+	const [sliderVal, setSliderVal] = useState(120);
 	const [runAt, setRunAt] = useState(() => kstNow(90));
 	const [sendTime, setSendTime] = useState("09:00");
 	const [cooldownVal, setCooldownVal] = useState(30);
+	const [fillOffset, setFillOffset] = useState(12);
+	const [fillCrossfade, setFillCrossfade] = useState(3000);
+	const [fillRange, setFillRange] = useState<[number, number]>([20, 60]);
 	const [dismissableDemo, setDismissableDemo] = useState(true);
 	const [accentColor, setAccentColor] = useState("#ffdaff");
 	const [selectedEmoji, setSelectedEmoji] = useState<string | null>("🎮");
@@ -304,10 +307,23 @@ export function PrimitivesSection() {
 				</ShowcaseRow>
 
 				<ShowcaseRow label="Slider" block>
-					<div className="w-full max-w-sm space-y-6">
-						<Slider value={sliderVal} onChange={setSliderVal} label="볼륨" showValue formatValue={(v) => `${v}%`} />
-						<Slider value={cooldownVal} onChange={setCooldownVal} min={0} max={60} step={5} label="쿨다운" showValue formatValue={(v) => `${v}초`} />
-						<Slider value={50} onChange={() => {}} disabled label="비활성" />
+					<div className="grid w-full gap-8 sm:grid-cols-2">
+						<div className="space-y-6">
+							<Slider value={sliderVal} onChange={setSliderVal} max={150} reference={100} resetValue={10} label="음악 볼륨" description="100% 기준선, 넘으면 진하게. 두 번 누르면 기본값(10%)." formatValue={(v) => `${v}%`} />
+							<Slider value={fillCrossfade} onChange={setFillCrossfade} min={500} max={15000} step={100} label="겹치기 길이" formatValue={(v) => `${(v / 1000).toFixed(1)}초`} />
+							<Slider value={cooldownVal} onChange={setCooldownVal} max={60} step={5} label="쿨다운 (12칸 이하면 눈금)" formatValue={(v) => `${v}초`} />
+							<RangeSlider value={fillRange} onChange={setFillRange} label="범위" formatValue={(v) => `${v}%`} />
+							<Slider value={40} disabled label="비활성" formatValue={(v) => `${v}%`} />
+						</div>
+						<div className="space-y-6">
+							<Slider value={fillOffset} onChange={setFillOffset} min={-40} max={40} size="sm" label="가로 위치 (sm, 0 기준)" formatValue={(v) => `${v}px`} />
+							<Field label="Field 안 (hideLabel)" description="라벨을 숨기면 값이 알약 옆에 붙어요.">
+								<Slider value={cooldownVal} onChange={setCooldownVal} max={60} step={5} label="쿨다운" hideLabel formatValue={(v) => `${v}초`} />
+							</Field>
+							<div className="max-w-60">
+								<Slider value={sliderVal} onChange={setSliderVal} max={150} label="볼륨" icon={<Volume2 size={16} />} formatValue={(v) => `${v}%`} />
+							</div>
+						</div>
 					</div>
 				</ShowcaseRow>
 
