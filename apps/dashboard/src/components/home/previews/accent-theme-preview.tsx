@@ -7,10 +7,10 @@ import { THEME_PRESET_HEX, THEME_PRESET_LABELS, THEME_PRESETS, type ThemePreset 
 import { useReducedMotion } from "framer-motion";
 import { Hash, Pause, SkipBack, SkipForward } from "lucide-react";
 
+import { useHomeTracks } from "@/components/home/home-tracks-context";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { cn } from "@/lib/utils";
 
-import { PLAYLIST_TRACKS } from "./tracks";
 
 const CYCLE_MS = 2400;
 
@@ -21,7 +21,7 @@ export function AccentThemePreview() {
 	const [preset, setPreset] = useState<ThemePreset>("pink");
 	const [pinned, setPinned] = useState(false);
 	const accent = THEME_PRESET_HEX[preset];
-	const track = PLAYLIST_TRACKS[1];
+	const track = useHomeTracks()[1];
 
 	useEffect(() => {
 		if (!inView || pinned || reduceMotion) return undefined;
@@ -60,7 +60,7 @@ export function AccentThemePreview() {
 									<p className="truncate text-xs text-discord-text-muted">{track.artist}</p>
 								</div>
 								<div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-control">
-									<Image src={track.thumbnail} alt="" fill sizes="64px" className="object-cover" />
+									<Image src={track.thumbnail} alt="" fill sizes="64px" className="object-cover" unoptimized />
 								</div>
 							</div>
 							<div className="mt-3 h-1.5 rounded-full bg-discord-btn-active">

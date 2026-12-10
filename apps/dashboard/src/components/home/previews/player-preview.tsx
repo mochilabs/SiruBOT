@@ -6,28 +6,30 @@ import Image from "next/image";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { Hash, Heart, ListMusic } from "lucide-react";
 
+import { useHomeTracks } from "@/components/home/home-tracks-context";
 import { SiruIcon } from "@/components/home/siru-icon";
 import { motionBase, motionFast } from "@/components/motion/durations";
 import { PlayPauseIcon, RepeatModeIcon, ShuffleIcon, SkipDirectionIcon } from "@/components/motion/player-icons";
 import { M3_EASE } from "@/components/motion/tokens";
 import { cn } from "@/lib/utils";
 
-import { fmtTime, PLAYLIST_TRACKS, PREVIEW_TAIL_SECONDS, toSeconds } from "./tracks";
+import { fmtTime, PREVIEW_TAIL_SECONDS, toSeconds } from "./tracks";
 
-function pickNextTrackIndex(current: number, shuffle: boolean) {
-	if (!shuffle || PLAYLIST_TRACKS.length <= 1) return (current + 1) % PLAYLIST_TRACKS.length;
+function pickNextTrackIndex(current: number, shuffle: boolean, count: number) {
+	if (!shuffle || count <= 1) return (current + 1) % count;
 	let candidate = current;
 	while (candidate === current) {
-		candidate = Math.floor(Math.random() * PLAYLIST_TRACKS.length);
+		candidate = Math.floor(Math.random() * count);
 	}
 	return candidate;
 }
 
 export function PlayerPreview() {
+	const tracks = useHomeTracks();
 	const shouldReduce = useReducedMotion();
 	const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.25 });
 	const [trackIndex, setTrackIndex] = useState(0);
-	const [seconds, setSeconds] = useState(() => Math.max(0, toSeconds(PLAYLIST_TRACKS[0].duration) - PREVIEW_TAIL_SECONDS));
+	const [seconds, setSeconds] = useState(() => Math.max(0, toSeconds(tracks[0].duration) - PREVIEW_TAIL_SECONDS));
 	const [paused, setPaused] = useState(false);
 	const [repeatOne, setRepeatOne] = useState(false);
 	const [shuffle, setShuffle] = useState(false);
@@ -38,15 +40,15 @@ export function PlayerPreview() {
 	const bump = (key: keyof typeof bursts) => setBursts((current) => ({ ...current, [key]: current[key] + 1 }));
 	const barRef = useRef<HTMLDivElement>(null);
 
-	const track = PLAYLIST_TRACKS[trackIndex];
+	const track = tracks[trackIndex];
 	const durationSeconds = toSeconds(track.duration);
 	const advancing = seconds >= durationSeconds;
 	const isLiked = likedIndices.includes(trackIndex);
 
 	const selectTrack = (nextIndex: number) => {
-		const wrapped = (nextIndex + PLAYLIST_TRACKS.length) % PLAYLIST_TRACKS.length;
+		const wrapped = (nextIndex + tracks.length) % tracks.length;
 		setTrackIndex(wrapped);
-		setSeconds(Math.max(0, toSeconds(PLAYLIST_TRACKS[wrapped].duration) - PREVIEW_TAIL_SECONDS));
+		setSeconds(Math.max(0, toSeconds(tracks[wrapped].duration) - PREVIEW_TAIL_SECONDS));
 	};
 
 	const toggleLike = () => {
@@ -104,12 +106,12 @@ export function PlayerPreview() {
 				setSeconds(Math.max(0, durationSeconds - PREVIEW_TAIL_SECONDS));
 				return;
 			}
-			const next = pickNextTrackIndex(trackIndex, shuffle);
+			const next = pickNextTrackIndex(trackIndex, shuffle, tracks.length);
 			setTrackIndex(next);
-			setSeconds(Math.max(0, toSeconds(PLAYLIST_TRACKS[next].duration) - PREVIEW_TAIL_SECONDS));
+			setSeconds(Math.max(0, toSeconds(tracks[next].duration) - PREVIEW_TAIL_SECONDS));
 		}, 900);
 		return () => clearTimeout(timer);
-	}, [advancing, durationSeconds, inView, paused, repeatOne, scrubbing, shouldReduce, shuffle, trackIndex]);
+	}, [advancing, durationSeconds, inView, paused, repeatOne, scrubbing, shouldReduce, shuffle, trackIndex, tracks]);
 
 	const controlButton =
 		"flex h-9 min-w-10 cursor-pointer items-center justify-center rounded-control-inner px-2.5 text-discord-text transition-[background-color,color,scale] duration-fast hover:bg-discord-btn-hover active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11";
@@ -219,7 +221,7 @@ export function PlayerPreview() {
 						type="button"
 						aria-label="다음 곡"
 						onClick={() => {
-							selectTrack(pickNextTrackIndex(trackIndex, shuffle));
+							selectTrack(pickNextTrackIndex(trackIndex, shuffle, tracks.length));
 							bump("next");
 						}}
 						className={cn(controlButton, advancing ? "bg-discord-btn-hover" : "bg-discord-btn-active")}
@@ -284,7 +286,7 @@ export function PlayerPreview() {
 						)}
 					>
 						<ListMusic size={13} aria-hidden className={cn("transition-transform duration-base ease-standard", queueOpen && "-rotate-12 scale-110")} />
-						대기열 ({PLAYLIST_TRACKS.length})
+						대기열 ({tracks.length})
 					</button>
 				</div>
 
@@ -298,7 +300,7 @@ export function PlayerPreview() {
 							className="overflow-hidden border-t border-discord-btn-active pt-2.5"
 						>
 							<div className="space-y-1">
-								{PLAYLIST_TRACKS.map((item, idx) => {
+								{tracks.map((item, idx) => {
 									const isPlaying = idx === trackIndex;
 									return (
 										<li key={item.title}>
@@ -336,7 +338,7 @@ export function PlayerPreview() {
 						</span>
 					</span>
 					<span className="font-semibold tabular-nums text-discord-light">
-						{repeatOne ? "한 곡 반복" : `${trackIndex + 1} / ${PLAYLIST_TRACKS.length}`}
+						{repeatOne ? "한 곡 반복" : `${trackIndex + 1} / ${tracks.length}`}
 					</span>
 				</div>
 			</div>

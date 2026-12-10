@@ -2,18 +2,19 @@
 
 import { useEffect, useState } from "react";
 
-import { NOW_PLAYING_TRACKS } from "./discord-command-animation";
+import { useAnimationTracks } from "./discord-command-animation";
 
 const START_TRACK = 2;
 const START_SECONDS = 96;
 
 export function useDemoPlayback(active: boolean, reduceMotion: boolean) {
+	const nowPlaying = useAnimationTracks().nowPlaying;
 	const [trackIndex, setTrackIndex] = useState(START_TRACK);
 	const [seconds, setSeconds] = useState(START_SECONDS);
 	const [playing, setPlaying] = useState(true);
 	const [liked, setLiked] = useState(false);
 
-	const track = NOW_PLAYING_TRACKS[trackIndex];
+	const track = nowPlaying[trackIndex];
 	const duration = track.duration;
 
 	useEffect(() => {
@@ -24,12 +25,12 @@ export function useDemoPlayback(active: boolean, reduceMotion: boolean) {
 
 	useEffect(() => {
 		if (seconds < duration) return;
-		setTrackIndex((current) => (current + 1) % NOW_PLAYING_TRACKS.length);
+		setTrackIndex((current) => (current + 1) % nowPlaying.length);
 		setSeconds(0);
-	}, [seconds, duration]);
+	}, [seconds, duration, nowPlaying.length]);
 
 	const selectTrack = (index: number) => {
-		const safe = ((index % NOW_PLAYING_TRACKS.length) + NOW_PLAYING_TRACKS.length) % NOW_PLAYING_TRACKS.length;
+		const safe = ((index % nowPlaying.length) + nowPlaying.length) % nowPlaying.length;
 		setTrackIndex(safe);
 		setSeconds(0);
 		setPlaying(true);
