@@ -166,4 +166,29 @@ describe("trackInstantSave", () => {
     await Promise.resolve();
     expect(getInstantSavesInFlight()).toBe(0);
   });
+
+  it("on mobile renders the save row inside the dock slot with 44px buttons", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 767px)",
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    const slot = document.createElement("div");
+    slot.id = "dock-save-slot";
+    document.body.append(slot);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => { root.render(<SaveBar dirty saving={false} active onSave={vi.fn()} onDiscard={vi.fn()} />); });
+    const row = document.querySelector('[data-slot="settings-save-island"]')!;
+    expect(slot.contains(row)).toBe(true);
+    expect(row.hasAttribute("data-docked")).toBe(true);
+    expect(row.querySelector("p")!.className).toContain("text-sm");
+    for (const button of row.querySelectorAll("button")) expect(button.className).toContain("h-11");
+    await act(async () => { root.unmount(); });
+    host.remove();
+    slot.remove();
+  });
 });

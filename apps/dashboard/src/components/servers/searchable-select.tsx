@@ -218,7 +218,7 @@ export function SearchableSelect(props: SearchableSelectProps) {
 												disabled={option.disabled}
 												className={cn(
 													"relative flex cursor-pointer items-center gap-2 rounded-control py-1.5 pr-8 pl-2.5 text-sm outline-hidden select-none transition-colors hover:bg-surface-2 focus:bg-surface-2 data-highlighted:bg-surface-2",
-													selected && "bg-primary-control/15 font-semibold text-primary-text",
+													selected && "bg-accent font-semibold text-accent-foreground",
 													option.disabled && "pointer-events-none opacity-50",
 												)}
 											>
@@ -242,7 +242,7 @@ export function SearchableSelect(props: SearchableSelectProps) {
 				{selectedOptions.map((option) => (
 					<li
 						key={option.value}
-						className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary-control/20 bg-primary-control/10 py-0.5 pl-2.5 pr-1 text-xs font-bold text-primary-text"
+						className="inline-flex max-w-full items-center gap-1 rounded-full bg-accent py-0.5 pl-2.5 pr-1 text-xs font-bold text-accent-foreground"
 					>
 						{option.icon}
 						<span className="max-w-[12rem] truncate">{option.label}</span>

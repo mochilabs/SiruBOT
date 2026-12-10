@@ -44,7 +44,7 @@ export function ScrollToTop() {
 								}
 					}
 					onClick={scrollToTop}
-					className="fixed bottom-[calc(max(var(--tabbar-h),0.75rem)+0.25rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-(--z-float) hidden h-11 w-11 items-center justify-center rounded-control border border-border-subtle bg-surface-2 text-foreground shadow-lg transition-colors duration-fast hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex md:bottom-[calc(2rem+env(safe-area-inset-bottom))] md:right-[calc(2rem+env(safe-area-inset-right))]"
+					className="fixed z-(--z-float) hidden h-11 w-11 items-center justify-center rounded-control border border-border-subtle bg-surface-2 text-foreground shadow-lg transition-colors duration-fast hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex md:bottom-[calc(2rem+env(safe-area-inset-bottom))] md:right-[calc(2rem+env(safe-area-inset-right))]"
 					aria-label="맨 위로 가기"
 				>
 					<ScrollTopArrow burstKey={burst} size={20} />

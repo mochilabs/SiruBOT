@@ -30,6 +30,7 @@ Apply to every page; check at 375px and 1280px. Full recipes: `dashboard-ui` ski
 - Touch targets `pointer-coarse:min-h-11`; hover-revealed controls are always visible on touch.
 - List title `text-base font-semibold`, meta `text-xs text-muted-foreground/70`.
 - Floating UI goes through `Portal`; never make a tall multi-section card `sticky` (use a compact bar triggered by `IntersectionObserver`).
+- Below `md` the bottom nav is a floating glass dock; floating bars sit above it at `bottom-(--float-bottom)`, never inside it (only the `SaveBar` row goes in). Glass only via `glass-chrome` on edge chrome; selection is `bg-accent` + `text-accent-foreground`.
 
 ## Run and test
 
