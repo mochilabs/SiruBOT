@@ -78,8 +78,9 @@ function playsQuery(window: Window): Prisma.Sql {
   return Prisma.sql`SELECT r."id" AS id, r."totalPlays" AS plays FROM "Recording" r WHERE r."totalPlays" > 0`;
 }
 
-function filters(query: string): Prisma.Sql {
-  const base = Prisma.sql`r."duration" > ${MIN_DURATION_MS} AND r."duration" < ${MAX_DURATION_MS}`;
+function filters(query: string, isrcOnly = false): Prisma.Sql {
+  const duration = Prisma.sql`r."duration" > ${MIN_DURATION_MS} AND r."duration" < ${MAX_DURATION_MS}`;
+  const base = isrcOnly ? Prisma.sql`${duration} AND r."isrc" IS NOT NULL` : duration;
   if (!query) return base;
   const like = `%${escapeLikeWildcard(query)}%`;
   return Prisma.sql`${base} AND (r."title" ILIKE ${like} OR r."artist" ILIKE ${like})`;
@@ -96,9 +97,19 @@ interface RankedRow {
   total_plays: number;
 }
 
-export async function fetchChart({ period, query, page }: { period: ChartPeriod; query: string; page: number }): Promise<ChartPage> {
+export async function fetchChart({
+  period,
+  query,
+  page,
+  isrcOnly = false,
+}: {
+  period: ChartPeriod;
+  query: string;
+  page: number;
+  isrcOnly?: boolean;
+}): Promise<ChartPage> {
   const { current, previous } = windows(period, new Date());
-  const where = filters(query);
+  const where = filters(query, isrcOnly);
 
   const rows = await db.$queryRaw<RankedRow[]>`
     SELECT r."id", p.plays, r."title", r."artist", r."thumbnail", r."duration",

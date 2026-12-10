@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { BarChart3, Bell, CalendarClock, Headphones, Image as ImageIcon, type LucideIcon, Tags, Ticket } from "lucide-react";
 
+import { useHomeTracks } from "@/components/home/home-tracks-context";
 import { CURSOR_PRESS_MS, HIDDEN_CURSOR, MockCursor, type MockCursorState, pointInside } from "@/components/home/mock-cursor";
 import { M3_EASE, M3_SPRING } from "@/components/motion/tokens";
 import { cn } from "@/lib/utils";
@@ -145,13 +146,10 @@ const PLAYS_BY_DAY = [
 	{ day: "일", plays: 154 },
 ] as const;
 const MAX_PLAYS = 274;
-const TOP_TRACKS = [
-	{ title: "Lemon", artist: "米津玄師", plays: 48 },
-	{ title: "밤양갱", artist: "비비", plays: 41 },
-	{ title: "Super Shy", artist: "NewJeans", plays: 36 },
-] as const;
 
 function StatsScene({ step }: { step: number }) {
+	const topTracks = useHomeTracks();
+	const topPlays = Math.max(1, ...topTracks.map((track) => track.plays));
 	const grown = step >= 1;
 	return (
 		<div className="grid gap-6 @2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -184,7 +182,7 @@ function StatsScene({ step }: { step: number }) {
 				</div>
 			</div>
 			<ol className="space-y-3 @max-2xl:hidden">
-				{TOP_TRACKS.map((track, index) => (
+				{topTracks.map((track, index) => (
 					<li key={track.title}>
 						<div className="flex items-baseline justify-between gap-3 text-sm">
 							<span className="min-w-0 truncate font-semibold text-foreground">{track.title}</span>
@@ -194,7 +192,7 @@ function StatsScene({ step }: { step: number }) {
 						<span className="mt-1.5 block h-1 rounded-full bg-surface-3">
 							<span
 								className="block h-full rounded-full bg-muted-foreground/50 transition-[width] duration-slow"
-								style={{ width: step >= 2 + index ? `${(track.plays / 48) * 100}%` : "0%" }}
+								style={{ width: step >= Math.min(2 + index, STEPS_PER_SCENE - 1) ? `${(track.plays / topPlays) * 100}%` : "0%" }}
 							/>
 						</span>
 					</li>

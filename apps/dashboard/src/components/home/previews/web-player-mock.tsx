@@ -6,34 +6,36 @@ import Image from "next/image";
 import { useReducedMotion } from "framer-motion";
 import { Heart, Volume2 } from "lucide-react";
 
+import { useHomeTracks } from "@/components/home/home-tracks-context";
 import { PlayPauseIcon, RepeatModeIcon, ShuffleIcon, SkipDirectionIcon, VolumeMuteIcon } from "@/components/motion/player-icons";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { fmtTime, PLAYLIST_TRACKS, PREVIEW_TAIL_SECONDS, toSeconds } from "./tracks";
+import { fmtTime, PREVIEW_TAIL_SECONDS, type PreviewTrack, toSeconds } from "./tracks";
 
 const QUEUE_SIZE = 3;
 
-const startAt = (index: number) => Math.max(0, toSeconds(PLAYLIST_TRACKS[index].duration) - PREVIEW_TAIL_SECONDS);
+const startAt = (tracks: PreviewTrack[], index: number) => Math.max(0, toSeconds(tracks[index].duration) - PREVIEW_TAIL_SECONDS);
 
 // design/player의 지금 재생 카드와 대기열을 줄인 목업이에요. 실제 플레이어와 연결되지 않아요.
 export function WebPlayerMock() {
+	const tracks = useHomeTracks();
 	const reduceMotion = useReducedMotion();
 	const { ref, inView } = useInView({ threshold: 0.25 });
 	const [index, setIndex] = useState(0);
-	const [seconds, setSeconds] = useState(() => startAt(0));
+	const [seconds, setSeconds] = useState(() => startAt(tracks, 0));
 	const [playing, setPlaying] = useState(true);
 	const [skips, setSkips] = useState({ prev: 0, next: 0 });
 	const [liked, setLiked] = useState(true);
-	const track = PLAYLIST_TRACKS[index];
+	const track = tracks[index];
 	const duration = toSeconds(track.duration);
-	const queue = Array.from({ length: QUEUE_SIZE }, (_, offset) => PLAYLIST_TRACKS[(index + offset + 1) % PLAYLIST_TRACKS.length]);
+	const queue = Array.from({ length: QUEUE_SIZE }, (_, offset) => tracks[(index + offset + 1) % tracks.length]);
 
 	const go = (direction: "prev" | "next") => {
-		const next = (index + (direction === "next" ? 1 : PLAYLIST_TRACKS.length - 1)) % PLAYLIST_TRACKS.length;
+		const next = (index + (direction === "next" ? 1 : tracks.length - 1)) % tracks.length;
 		setIndex(next);
-		setSeconds(startAt(next));
+		setSeconds(startAt(tracks, next));
 		setSkips((current) => ({ ...current, [direction]: current[direction] + 1 }));
 	};
 
@@ -47,16 +49,16 @@ export function WebPlayerMock() {
 
 	useEffect(() => {
 		if (seconds < duration) return;
-		const next = (index + 1) % PLAYLIST_TRACKS.length;
+		const next = (index + 1) % tracks.length;
 		setIndex(next);
-		setSeconds(startAt(next));
-	}, [seconds, duration, index]);
+		setSeconds(startAt(tracks, next));
+	}, [seconds, duration, index, tracks]);
 
 	return (
 		<div ref={ref} className="space-y-5 rounded-card bg-card p-5 shadow-md ring-1 ring-border-subtle">
 			<div className="flex min-w-0 items-center gap-4">
 				<div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-control bg-surface-2 sm:h-24 sm:w-24">
-					<Image src={track.thumbnail} alt="" fill sizes="96px" className="object-cover" />
+					<Image src={track.thumbnail} alt="" fill sizes="96px" className="object-cover" unoptimized />
 				</div>
 				<div className="min-w-0 flex-1 space-y-1">
 					<div className="flex min-w-0 items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
@@ -133,14 +135,14 @@ export function WebPlayerMock() {
 			<div className="border-t border-border-subtle pt-4">
 				<p className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground">
 					대기열
-					<span className="rounded-full bg-surface-3 px-2 py-0.5 text-2xs font-bold text-muted-foreground">{PLAYLIST_TRACKS.length - 1}곡</span>
+					<span className="rounded-full bg-surface-3 px-2 py-0.5 text-2xs font-bold text-muted-foreground">{tracks.length - 1}곡</span>
 				</p>
 				<ol className="space-y-0.5">
 					{queue.map((item, offset) => (
 						<li key={item.title} className="flex items-center gap-3 rounded-row px-2 py-1.5 transition-colors duration-fast hover:bg-surface-2">
 							<span className="w-4 text-center text-xs font-bold tabular-nums text-muted-foreground">{offset + 1}</span>
 							<div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-control bg-surface-2">
-								<Image src={item.thumbnail} alt="" fill sizes="36px" className="object-cover" />
+								<Image src={item.thumbnail} alt="" fill sizes="36px" className="object-cover" unoptimized />
 							</div>
 							<div className="min-w-0 flex-1">
 								<p className="truncate text-sm font-semibold text-foreground">{item.title}</p>

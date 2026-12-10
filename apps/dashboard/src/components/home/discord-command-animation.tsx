@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, m, type MotionValue, useReducedMotion } from "framer-motion";
 import {
@@ -19,7 +19,9 @@ import {
 	Volume2,
 } from "lucide-react";
 
+import { useHomeTracks } from "@/components/home/home-tracks-context";
 import { CURSOR_MOVE_S, CURSOR_PRESS_MS, HIDDEN_CURSOR, MockCursor, type MockCursorState, pointInside } from "@/components/home/mock-cursor";
+import { toSeconds } from "@/components/home/previews/tracks";
 import { SiruIcon } from "@/components/home/siru-icon";
 import { motionBase, motionFast } from "@/components/motion/durations";
 import { Card } from "@/components/ui/card";
@@ -57,7 +59,7 @@ export const slideConfigs: SlideConfig[] = [
 	},
 	{
 		command: "/재생",
-		args: "Lemon",
+		args: "",
 		hasTarget: true,
 		channel: "음악-라운지",
 		topic: "음성 채널 재생 컨트롤러",
@@ -183,20 +185,22 @@ const SIDEBAR_CHANNELS: ReadonlyArray<{ name: string; voice?: boolean; slideInde
 	{ name: "음악-라운지", voice: true, slideIndex: 0 },
 ];
 
-const yt = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+const FEATURED_COMMAND = "/재생";
 
-const TRACKS: TrackInfo[] = [
-	{ title: 'I wish I had been midnight. "Justice" MV', artist: "ずっと真夜中でいいのに。", duration: 280, thumbnail: yt("7kUbX4DoZoc") },
-	{ title: "Gurenge", artist: "LiSA", duration: 238, thumbnail: yt("MpYy6wwqxoo") },
-	{ title: "아이돌 (Idol)", artist: "YOASOBI", duration: 213, thumbnail: yt("ZRtdQ81jPUQ") },
-	{ title: "Night Dancer", artist: "imase", duration: 210, thumbnail: yt("kagoEGKHZvU") },
-	{ title: "Lemon", artist: "米津玄師", duration: 255, thumbnail: yt("SX_ViT4Ra7k") },
-	{ title: "Dynamite", artist: "BTS (방탄소년단)", duration: 199, thumbnail: yt("gdZLi9oWNZg") },
-	{ title: "Pretender", artist: "Official髭男dism", duration: 330, thumbnail: yt("TQ8WlA2GXbk") },
-	{ title: "Shape of You", artist: "Ed Sheeran", duration: 263, thumbnail: yt("JGwWNGJdvx8") },
-];
+interface AnimationTracks {
+	featured: TrackInfo;
+	playing: TrackInfo;
+	queued: [TrackInfo, TrackInfo, TrackInfo];
+	nowPlaying: readonly [TrackInfo, TrackInfo, TrackInfo];
+}
 
-const [JUSTICE, GURENGE, IDOL, NIGHT_DANCER, LEMON, DYNAMITE, PRETENDER, SHAPE] = TRACKS;
+// 홈 인기곡 1위가 /재생으로 찾아 추가하는 곡이에요. 나머지는 역할만 나눠 맡아요.
+export function useAnimationTracks(): AnimationTracks {
+	const [featured, second, third, fourth, fifth] = useHomeTracks().map(
+		(track): TrackInfo => ({ title: track.title, artist: track.artist, duration: toSeconds(track.duration), thumbnail: track.thumbnail }),
+	);
+	return { featured, playing: second, queued: [third, fourth, fifth], nowPlaying: [fourth, third, featured] };
+}
 
 const COMMAND_MENTION = "whitespace-nowrap bg-discord-primary/15 px-1 rounded-sm font-semibold text-discord-light";
 
@@ -341,6 +345,7 @@ function PlayResult({
 	clicked: boolean;
 	onViewQueue: () => void;
 }) {
+	const { featured } = useAnimationTracks();
 	return (
 		<Container>
 			<Subtext>
@@ -349,18 +354,18 @@ function PlayResult({
 					노래를 대기열 4번에 추가했어요.
 				</span>
 			</Subtext>
-			<Section thumbnail={LEMON.thumbnail}>
+			<Section thumbnail={featured.thumbnail}>
 				<Heading>
-					<TrackTitle>{LEMON.title}</TrackTitle>
+					<TrackTitle>{featured.title}</TrackTitle>
 					<span className="ml-1.5 align-middle text-2xs font-medium tabular-nums text-discord-text-muted">
-						({formatDuration(LEMON.duration)})
+						({formatDuration(featured.duration)})
 					</span>
 				</Heading>
 				<Subtext>
 					<span className="flex min-w-0 items-center gap-1.5">
 						<span className="inline-flex min-w-0 items-center gap-1">
 							<SiruIcon name="cd" size={12} className="shrink-0" />
-							<span className="truncate">{LEMON.artist}</span>
+							<span className="truncate">{featured.artist}</span>
 						</span>
 						<span className={cn(COMMAND_MENTION, "shrink-0 leading-4")}>@사용자</span>
 					</span>
@@ -383,8 +388,6 @@ function PlayResult({
 	);
 }
 
-export const NOW_PLAYING_TRACKS = [NIGHT_DANCER, PRETENDER, LEMON] as const;
-
 function NowPlayingResult({
 	clicked,
 	playing,
@@ -397,6 +400,7 @@ function NowPlayingResult({
 	onInteract?: () => void;
 }) {
 	const shouldReduce = useReducedMotion();
+	const { nowPlaying } = useAnimationTracks();
 	const [localTrackIdx, setLocalTrackIdx] = useState(0);
 	const [localPlaying, setLocalPlaying] = useState(true);
 	const [repeatOn, setRepeatOn] = useState(false);
@@ -415,7 +419,7 @@ function NowPlayingResult({
 	}, [clicked, playerSync]);
 
 	const trackIdx = playerSync
-		? Math.min(Math.max(playerSync.trackIdx, 0), NOW_PLAYING_TRACKS.length - 1)
+		? Math.min(Math.max(playerSync.trackIdx, 0), nowPlaying.length - 1)
 		: localTrackIdx;
 	const userPlaying = playerSync ? playerSync.isPlaying : localPlaying;
 	const liked = playerSync ? playerSync.liked : localLiked;
@@ -429,7 +433,7 @@ function NowPlayingResult({
 		return () => clearInterval(timer);
 	}, [playerSync, isPlaying, shouldReduce]);
 
-	const track = NOW_PLAYING_TRACKS[trackIdx];
+	const track = nowPlaying[trackIdx];
 	const position = playerSync
 		? Math.round((Math.min(100, Math.max(0, playerSync.progressPct)) / 100) * track.duration)
 		: Math.min(track.duration, (trackIdx === 0 ? 43 : 4) + localElapsed);
@@ -482,7 +486,7 @@ function NowPlayingResult({
 				<DiscordButton
 					label="Discord 이전 곡"
 					onClick={() => {
-						const prevIdx = (trackIdx + NOW_PLAYING_TRACKS.length - 1) % NOW_PLAYING_TRACKS.length;
+						const prevIdx = (trackIdx + nowPlaying.length - 1) % nowPlaying.length;
 						if (playerSync) playerSync.onSelectTrack(prevIdx);
 						else {
 							setLocalTrackIdx(prevIdx);
@@ -514,7 +518,7 @@ function NowPlayingResult({
 					pressed={clicked}
 					label="Discord 다음 곡"
 					onClick={() => {
-						const nextIdx = (trackIdx + 1) % NOW_PLAYING_TRACKS.length;
+						const nextIdx = (trackIdx + 1) % nowPlaying.length;
 						if (playerSync) playerSync.onSelectTrack(nextIdx);
 						else {
 							setLocalTrackIdx(nextIdx);
@@ -568,7 +572,8 @@ function NowPlayingResult({
 }
 
 function RecommendResult() {
-	const picks = [IDOL, NIGHT_DANCER, PRETENDER, SHAPE];
+	const { playing, queued } = useAnimationTracks();
+	const picks = [...queued, playing];
 	return (
 		<Container>
 			<Heading>추천곡 {picks.length}곡을 대기열에 추가했어요.</Heading>
@@ -589,7 +594,8 @@ function RecommendResult() {
 }
 
 function PlaylistResult() {
-	const preview = [JUSTICE, GURENGE, DYNAMITE, LEMON];
+	const { playing, queued } = useAnimationTracks();
+	const preview = [playing, ...queued];
 	const total = preview.reduce((acc, track) => acc + track.duration, 0);
 	return (
 		<Container>
@@ -624,10 +630,8 @@ function PlaylistResult() {
 }
 
 function QueueResult({ clicked, onInteract }: { clicked: boolean; onInteract?: () => void }) {
-	const pages = [
-		[GURENGE, IDOL, NIGHT_DANCER],
-		[LEMON, DYNAMITE, PRETENDER],
-	];
+	const { featured, playing, queued } = useAnimationTracks();
+	const pages = [queued, [featured]];
 	const [page, setPage] = useState(0);
 
 	useEffect(() => {
@@ -639,11 +643,11 @@ function QueueResult({ clicked, onInteract }: { clicked: boolean; onInteract?: (
 			<Heading>
 				<span className="inline-flex items-center gap-1.5">
 					<SiruIcon name="clipboard" size={14} />
-					대기열 · 총 7곡
+					대기열 · 총 4곡
 				</span>
 			</Heading>
 			<Subtext>
-				지금 재생 중 · <strong className="font-semibold text-discord-text">{JUSTICE.title}</strong>
+				지금 재생 중 · <strong className="font-semibold text-discord-text">{playing.title}</strong>
 			</Subtext>
 			<Separator />
 			<AnimatePresence mode="wait" initial={false}>
@@ -694,6 +698,7 @@ function QueueResult({ clicked, onInteract }: { clicked: boolean; onInteract?: (
 }
 
 function ChatResult() {
+	const { featured } = useAnimationTracks();
 	return (
 		<Container>
 			<div className="inline-flex items-center gap-1.5 rounded-control-inner bg-discord-bg px-2 py-1 text-2xs font-semibold text-discord-text-muted">
@@ -701,8 +706,8 @@ function ChatResult() {
 				도구 실행 · 음악 검색 및 대기열 추가
 			</div>
 			<p className="text-sm leading-snug text-discord-text">
-				비 오는 날 듣기 좋은 <strong className="font-semibold">{LEMON.title}</strong>
-				<span className="text-discord-text-muted"> ({LEMON.artist})</span>를 대기열에 추가했어요.
+				비 오는 날 듣기 좋은 <strong className="font-semibold">{featured.title}</strong>
+				<span className="text-discord-text-muted"> ({featured.artist})</span>를 대기열에 추가했어요.
 			</p>
 		</Container>
 	);
@@ -954,8 +959,13 @@ export function DiscordCommandAnimation({
 	onUserInteract,
 	onDone,
 }: DiscordCommandAnimationProps) {
-	const safeIndex = Math.min(Math.max(activeSlide, 0), slideConfigs.length - 1);
-	const currentSlide = slideConfigs[safeIndex];
+	const { featured } = useAnimationTracks();
+	const slides = useMemo(
+		() => slideConfigs.map((slide) => (slide.command === FEATURED_COMMAND ? { ...slide, args: featured.title } : slide)),
+		[featured.title],
+	);
+	const safeIndex = Math.min(Math.max(activeSlide, 0), slides.length - 1);
+	const currentSlide = slides[safeIndex];
 	const shouldReduce = useReducedMotion();
 	const fullText = currentSlide.args ? `${currentSlide.command} ${currentSlide.args}` : currentSlide.command;
 
@@ -965,7 +975,7 @@ export function DiscordCommandAnimation({
 	});
 	if (slideTrail.current !== safeIndex) setSlideTrail({ current: safeIndex, previous: slideTrail.current });
 	const previousIndex = slideTrail.current === safeIndex ? slideTrail.previous : slideTrail.current;
-	const previousSlide = previousIndex === null ? null : slideConfigs[previousIndex];
+	const previousSlide = previousIndex === null ? null : slides[previousIndex];
 
 	const initialSettledRef = useRef(true);
 	const [phase, setPhase] = useState<Phase>("reply");

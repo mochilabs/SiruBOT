@@ -4,8 +4,10 @@ import { redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
 import { HeroDashboardStage } from "@/components/home/hero-stage-dashboard";
+import { HomeTracksProvider } from "@/components/home/home-tracks-context";
 import { Button } from "@/components/ui/button";
 import { auth, signIn } from "@/lib/auth";
+import { getHomeTopTracks } from "@/lib/home-top-tracks";
 import { getSessionTokenState } from "@/lib/session-token";
 
 interface LoginPageProps {
@@ -44,6 +46,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 	if (session?.user?.id && hasUsableToken) {
 		redirect(redirectTarget);
 	}
+
+	const tracks = await getHomeTopTracks();
 
 	return (
 		<main className="mx-auto grid min-h-[calc(100svh-var(--navbar-h))] w-full max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
@@ -86,7 +90,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 			</div>
 
 			<div className="hidden h-[30rem] overflow-hidden rounded-card ring-1 ring-border-subtle lg:block" aria-hidden inert>
-				<HeroDashboardStage />
+				<HomeTracksProvider tracks={tracks}>
+					<HeroDashboardStage />
+				</HomeTracksProvider>
 			</div>
 		</main>
 	);
