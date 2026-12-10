@@ -47,6 +47,7 @@ Compose these; never reinvent same-role components, never write one-off style st
 - `SearchableSelect` (`components/servers/searchable-select`): `SearchableOption { value, label, icon?, group?, disabled? }`; `options, value, onChange, multiple?, searchable?, placeholder, searchPlaceholder, disabled`.
 - `Container` (default export, `@/components/container`, max-w-7xl) + `PageHeader` (`title`, `description`, children action slot, borderless).
 - `StatCard` (`data/stat-card.tsx`): `icon?, label, value, sub?, trend? up|down|neutral, trendValue?, countUp?` (`countUp` defaults `false`; opt-in only for profile attendance).
+- Pane layouts: `layout/list-detail-layout` (`list`, `detail`, `compactView`) and `layout/supporting-pane-layout` (`main`, `support`, `stickySupport`) split at `expanded:` (840px) using `--pane-*` tokens; new pages use them, not hand-rolled sidebar grids. Window class in JS: `useWindowClass`/`useMinWidth`/`useMaxWidth` (`hooks/use-window-class`), values from `lib/breakpoints`; no raw px in `useMediaQuery` (`breakpoints.guard.test.ts`). Page side padding is `px-(--page-margin)`.
 - No shared Sidebar — build per-domain (`playlists/playlist-sidebar.tsx`, `servers/server-feature-sidebar.tsx`). Removed: `overlay/modal·drawer·dropdown·select·command-palette·date-picker`, `feedback/toast`, `SelectOption`. `rounded-full` only for badges/chips/status dots/pills. Icon buttons need aria-label; toggles need labels.
 
 ## Discord-style UI (`src/components/discord/`)

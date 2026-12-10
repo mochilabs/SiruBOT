@@ -15,7 +15,7 @@ import { InviteRow } from "@/components/servers/invite-row";
 import { ServersGridSkeleton, ServersPageSkeleton } from "@/components/servers/servers-page-skeleton";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useMaxWidth } from "@/hooks/use-window-class";
 import { useAuthedSWR } from "@/lib/swr";
 import { cn } from "@/lib/utils";
 import { buildInviteUrl } from "@/utils";
@@ -24,7 +24,7 @@ const SEARCH_THRESHOLD = 8;
 const INVITE_PREVIEW_COUNT = 5;
 
 function InviteGroup({ guilds, searching }: { guilds: EnrichedGuild[]; searching: boolean }) {
-    const isMobile = useMediaQuery("(max-width: 639px)");
+    const isMobile = useMaxWidth("sm");
     const [openOverride, setOpenOverride] = useState<boolean | null>(null);
     const [showAll, setShowAll] = useState(false);
 

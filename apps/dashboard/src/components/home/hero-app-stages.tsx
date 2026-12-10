@@ -10,7 +10,7 @@ import { useDemoPlayback } from "@/components/home/hero-demo-playback";
 import { HeroDashboardStage } from "@/components/home/hero-stage-dashboard";
 import { PILL_SWITCH_GROUP, pillSwitchItem } from "@/components/home/pill-switch";
 import { motionSlow } from "@/components/motion/durations";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useMinWidth } from "@/hooks/use-window-class";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -36,7 +36,7 @@ export function HeroCompositeStage() {
 	const [pauseReasons, setPauseReasons] = useState<ReadonlySet<HeroStagePauseReason>>(() => new Set());
 	const tabRefs = useRef(new Map<HeroStageTab, HTMLButtonElement>());
 	const shouldReduce = Boolean(useReducedMotion());
-	const isWide = useMediaQuery("(min-width: 640px)");
+	const isWide = useMinWidth("sm");
 	const { ref, inView } = useInView({ threshold: 0.2 });
 
 	const rotationEnabled = pauseReasons.size === 0 && !shouldReduce;

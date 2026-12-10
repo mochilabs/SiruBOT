@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useMinWidth } from "@/hooks/use-window-class";
 import { cn } from "@/lib/utils";
 
 import { FeatureSection } from "./feature-layout";
@@ -108,7 +108,7 @@ export function CollectionAddPanel({
 	title: string;
 	children: ReactNode;
 }) {
-	const isDesktop = useMediaQuery("(min-width: 640px)");
+	const isDesktop = useMinWidth("sm");
 
 	if (isDesktop) {
 		if (!open) return null;

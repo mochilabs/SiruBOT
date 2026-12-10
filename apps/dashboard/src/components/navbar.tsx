@@ -105,7 +105,7 @@ export function Navbar() {
         }`}
     >
       <nav className="h-[var(--navbar-h)] w-full shrink-0">
-        <div className="mx-auto grid h-full w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-2 px-4 sm:px-6 md:grid-cols-[auto_1fr_auto] lg:gap-4 lg:px-8">
+        <div className="mx-auto grid h-full w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-2 px-(--page-margin) md:grid-cols-[auto_1fr_auto] lg:gap-4">
           <Link href="/" className="group -ml-1 flex min-h-11 shrink-0 items-center gap-2 justify-self-start rounded-control px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0">
               <Image
