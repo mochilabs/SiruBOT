@@ -1,16 +1,18 @@
 "use client";
 
 import { Suspense, useRef } from "react";
+import { ChevronLeft } from "lucide-react";
 
 import Container from "@/components/container";
 import { ErrorPanel } from "@/components/error-panel";
+import { ListDetailLayout } from "@/components/layout/list-detail-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { AddTrackModal } from "@/components/playlists/add-track-modal";
 import { ConfirmDeleteModal } from "@/components/playlists/confirm-delete-modal";
 import { PlaylistDetail } from "@/components/playlists/playlist-detail";
 import { PlaylistFormModal } from "@/components/playlists/playlist-form-modal";
-import { PlaylistSelectMobile } from "@/components/playlists/playlist-select-mobile";
 import { PlaylistSidebar } from "@/components/playlists/playlist-sidebar";
+import { Button } from "@/components/ui/button";
 import { usePlaylists } from "@/hooks/use-playlists";
 
 import PlaylistsLoading from "./loading";
@@ -20,6 +22,7 @@ function PlaylistsContent() {
 		status,
 		playlists,
 		activePlaylistId,
+		selectedValid,
 		setActivePlaylistId,
 		mutateList,
 		listError,
@@ -104,45 +107,54 @@ function PlaylistsContent() {
 				description="내 플레이리스트를 만들고 곡 순서를 편집할 수 있어요."
 			/>
 
-			<div className="flex flex-col lg:flex-row gap-6 items-start lg:gap-8">
-				<PlaylistSidebar
-					playlists={playlists}
-					activePlaylistId={activePlaylistId}
-					onSelect={setActivePlaylistId}
-					onCreateNew={openCreateModal}
-				/>
-
-				<div className="flex-1 w-full flex flex-col gap-6 lg:min-h-[500px]">
-					<PlaylistSelectMobile
+			<ListDetailLayout
+				listLabel="플레이리스트 목록"
+				compactView={selectedValid ? "detail" : "list"}
+				list={
+					<PlaylistSidebar
 						playlists={playlists}
 						activePlaylistId={activePlaylistId}
 						onSelect={setActivePlaylistId}
 						onCreateNew={openCreateModal}
-						/>
-					<PlaylistDetail
-						activePlaylist={activePlaylist}
-						tracks={tracks}
-						detailLoading={detailLoading}
-						detailError={detailError}
-						onRetryDetail={() => { void mutateDetail(); }}
-						stats={stats}
-						formatTotalDuration={formatTotalDuration}
-						onOpenEdit={openEditModal}
-						onOpenDelete={openDeleteModal}
-						onOpenAddTrack={openAddTrackModal}
-						onRemoveTrack={handleRemoveTrack}
-						onRemoveTracks={handleRemoveTracks}
-						draggedIdx={draggedIdx}
-						reordering={reordering}
-						onDragStart={handleDragStart}
-						onDragOver={handleDragOver}
-						onDrop={handleDrop}
-						onDragEnd={handleDragEnd}
-						parentRef={parentRef}
-						rowVirtualizer={rowVirtualizer}
 					/>
-				</div>
-			</div>
+				}
+				detail={
+					<div className="flex flex-col gap-4">
+						<Button
+							variant="ghost"
+							size="sm"
+							aria-label="플레이리스트 목록으로"
+							onClick={() => setActivePlaylistId(null)}
+							className="self-start expanded:hidden"
+						>
+							<ChevronLeft size={16} aria-hidden />
+							목록
+						</Button>
+						<PlaylistDetail
+							activePlaylist={activePlaylist}
+							tracks={tracks}
+							detailLoading={detailLoading}
+							detailError={detailError}
+							onRetryDetail={() => { void mutateDetail(); }}
+							stats={stats}
+							formatTotalDuration={formatTotalDuration}
+							onOpenEdit={openEditModal}
+							onOpenDelete={openDeleteModal}
+							onOpenAddTrack={openAddTrackModal}
+							onRemoveTrack={handleRemoveTrack}
+							onRemoveTracks={handleRemoveTracks}
+							draggedIdx={draggedIdx}
+							reordering={reordering}
+							onDragStart={handleDragStart}
+							onDragOver={handleDragOver}
+							onDrop={handleDrop}
+							onDragEnd={handleDragEnd}
+							parentRef={parentRef}
+							rowVirtualizer={rowVirtualizer}
+						/>
+					</div>
+				}
+			/>
 
 			<PlaylistFormModal
 				mode="create"

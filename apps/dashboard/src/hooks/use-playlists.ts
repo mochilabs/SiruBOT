@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import useSWR from "swr";
@@ -31,19 +32,21 @@ export function usePlaylists() {
 		});
 	}, [listData?.playlists]);
 
-	const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
+	const router = useRouter();
+	const pathname = usePathname();
+	const searchParams = useSearchParams();
+	const selectedId = searchParams.get("id");
+	const selectedValid = selectedId !== null && playlists.some((p) => p.id === selectedId);
+	const fallbackId = (playlists.find((p) => p.name === FAVORITES_PLAYLIST_NAME) ?? playlists[0])?.id ?? null;
+	const activePlaylistId = selectedValid ? selectedId : fallbackId;
 
-	useEffect(() => {
-		if (!listData) return;
-		if (playlists.length === 0) {
-			if (activePlaylistId) setActivePlaylistId(null);
-			return;
-		}
-		if (!activePlaylistId || !playlists.some((p) => p.id === activePlaylistId)) {
-			const fav = playlists.find((p) => p.name === FAVORITES_PLAYLIST_NAME);
-			setActivePlaylistId(fav ? fav.id : playlists[0].id);
-		}
-	}, [listData, playlists, activePlaylistId]);
+	const setActivePlaylistId = useCallback((id: string | null) => {
+		const params = new URLSearchParams(searchParams.toString());
+		if (id) params.set("id", id);
+		else params.delete("id");
+		const query = params.toString();
+		router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+	}, [pathname, router, searchParams]);
 
 	const { data: detailData, error: detailError, mutate: mutateDetail, isLoading: detailLoading } = useAuthedSWR<PlaylistDetailResponse>(
 		activePlaylistId ? `/api/playlists/${activePlaylistId}` : null,
@@ -312,6 +315,7 @@ export function usePlaylists() {
 		status: status as "loading" | "authenticated" | "unauthenticated",
 		playlists,
 		activePlaylistId,
+		selectedValid,
 		setActivePlaylistId,
 		mutateList,
 		listError,

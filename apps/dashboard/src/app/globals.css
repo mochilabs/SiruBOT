@@ -96,7 +96,7 @@
 	--muted: var(--surface-2);
 	--muted-foreground: #b5b2bc;
 	--accent: #381525;
-	--accent-foreground: #fb9db0;
+	--accent-foreground: var(--brand);
 	--border: #3c393f;
 	--input: var(--border);
 	/* 다크 링은 --brand 그대로 서피스 위 6.29~8.22:1 */
@@ -261,6 +261,7 @@
    소비부는 z-(--toast-z) 문법으로 참조해요. */
 :root {
 	--z-content: 10;
+	--z-scrim: 20;
 	--z-savebar: 30;
 	--z-float: 40;
 	--z-overlay: 50;
@@ -328,6 +329,13 @@
 	--rank-1: #e8b54a;
 	--rank-2: #b4b2b3;
 	--rank-3: #d2925a;
+}
+
+/* M3 window class: 840px부터 판을 나눠요 (sm/md/lg는 Tailwind 기본값) */
+@theme {
+	--breakpoint-expanded: 52.5rem;
+	--breakpoint-large: 75rem;
+	--breakpoint-xlarge: 100rem;
 }
 
 @theme inline {
@@ -704,6 +712,36 @@
 	--navbar-h: 4rem;
 }
 
+/* 판 레이아웃 토큰(layout/list-detail-layout, supporting-pane-layout)과 페이지 좌우 여백.
+   목록 판 16→18rem, 보조 판 360→412px은 large(1200px)부터 */
+:root {
+	--pane-gap: 1.5rem;
+	--pane-list: 16rem;
+	--pane-support: 22.5rem;
+	--pane-sticky-top: calc(var(--navbar-h) + 1rem);
+	--page-margin: 1rem;
+	--page-max-xl: 100rem;
+}
+
+@media (min-width: 40rem) {
+	:root {
+		--page-margin: 1.5rem;
+	}
+}
+
+@media (min-width: 64rem) {
+	:root {
+		--page-margin: 2rem;
+	}
+}
+
+@media (min-width: 75rem) {
+	:root {
+		--pane-list: 18rem;
+		--pane-support: 25.75rem;
+	}
+}
+
 /* 홈 히어로 픽셀 이퀄라이저: 칸 단위로 끊어서 움직여요 */
 .pixel-bar {
 	animation: pixel-bounce 2.1s steps(4, jump-none) infinite alternate;
@@ -742,23 +780,9 @@
 /* 스티키 헤더(navbar.tsx: sticky top-0, nav 높이 = var(--navbar-h)) 아래로 in-page 앵커가 가려지지 않도록 */
 html {
 	scroll-padding-block-start: var(--navbar-h);
-/* 모바일 하단 탭바가 포커스된 요소를 가리지 않게 해요 (md 이상에서는 탭바가 없어요) */
-	scroll-padding-block-end: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+/* 모바일 하단 독이 포커스된 요소를 가리지 않게 해요 (md 이상에서는 --bottom-chrome이 0이에요) */
+	scroll-padding-block-end: var(--bottom-chrome);
 	scrollbar-gutter: stable;
-}
-
-@media (min-width: 768px) {
-	html {
-		scroll-padding-block-end: 0;
-	}
-}
-
-/* 루트에 배경이 없으면 body 배경이 캔버스 색이 돼서, 탭바 아래 제스처 영역과 오버스크롤이 페이지 배경색으로 칠해져요.
-   모바일에서는 캔버스를 탭바 색으로 맞추고, body는 자기 영역만 칠해요 */
-@media (max-width: 767px) {
-	html {
-		background-color: var(--surface-1);
-	}
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -780,9 +804,58 @@ html {
 
 
 /* Home backdrop: 히어로 중앙 쇼케이스 뒤쪽에만 옅은 핑크 위계를 한 번 깔아요. */
-/* 모바일 하단 탭바가 차지하는 높이 */
+/* 모바일 하단 독(mobile-tab-bar.tsx). --dock-h는 독이 저장 행까지 포함한 실제 높이를 재서 넣어요 */
 :root {
   --tabbar-h: 4rem;
-  /* Chrome의 하단 chin이 사라졌을 때의 최대 안전 영역. 미지원 브라우저는 현재 안전 영역으로 대신해요 */
-  --safe-bottom-max: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --dock-inset: 1rem;
+  /* 넓은 폰·태블릿 세로에서도 독과 그 위 바가 가운데 한 폭으로 모여요 */
+  --dock-max-w: 28rem;
+  /* 독이 화면 아래에서 차지하는 전체 높이. 본문 여백과 스크림이 따라요 */
+  --bottom-chrome: calc(var(--dock-h, var(--tabbar-h)) + var(--dock-inset) + env(safe-area-inset-bottom, 0px));
+  /* 독 위에 뜨는 바(재생 중 바, 미니 플레이어, 저장 섬)의 bottom 값 */
+  --float-bottom: calc(var(--bottom-chrome) + 0.5rem);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --bottom-chrome: 0px;
+    --float-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 화면 가장자리 UI(navbar, 독, 재생 중 바, 미니 플레이어)만 써요. 카드·메뉴·폼에는 쓰지 않아요.
+   바탕색은 --glass-base로 바꿀 수 있고, 투명도를 줄이라는 설정이나 blur 미지원이면 불투명하게 그려요 */
+@utility glass-chrome {
+  background-color: color-mix(in oklab, var(--glass-base, var(--surface-2)) 78%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--glass-base, var(--surface-2));
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-base, var(--surface-2));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* M3 상태 레이어: hover 8%, 누름·키보드 포커스 10%를 배경색 위에 얹어요. 색은 --state-color로 바꿔요(기본 foreground) */
+@utility state-layer {
+  background-image: linear-gradient(
+    color-mix(in oklab, var(--state-color, var(--foreground)) var(--state-layer-opacity, 0%), transparent),
+    color-mix(in oklab, var(--state-color, var(--foreground)) var(--state-layer-opacity, 0%), transparent)
+  );
+
+  @media (hover: hover) {
+    &:hover {
+      --state-layer-opacity: 8%;
+    }
+  }
+
+  &:focus-visible,
+  &:active {
+    --state-layer-opacity: 10%;
+  }
 }

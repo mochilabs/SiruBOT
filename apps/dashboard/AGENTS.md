@@ -25,11 +25,13 @@ Apply to every page; check at 375px and 1280px. Full recipes: `dashboard-ui` ski
 
 - One card level. Inner sections are divider groups (`border-t border-border-subtle pt-5`), not tinted boxes. Rows have hover-only background; buttons inside a box or row are `ghost`.
 - One inset on every page: `Container` owns the outer padding (16px on mobile) and pages never override it; cards keep their background on every breakpoint and take their padding from `Card` `padding` (`md`/`lg` are 16px on mobile). Never drop a card or change its padding per breakpoint (`layout-inset.guard.test.ts`). Server feature screens go through `FeaturePage`.
+- Two-pane pages use `ListDetailLayout` / `SupportingPaneLayout` (`components/layout/`, split at `expanded:` 840px, `--pane-*` tokens), not custom sidebar grids. Width checks in JS use `useMinWidth`/`useMaxWidth`/`useWindowClass`, never a raw px string in `useMediaQuery` (`breakpoints.guard.test.ts`); side padding is `--page-margin`.
 - Add and search flows are a bottom `Sheet` on mobile; render the body once via `useMediaQuery`. Loading shows a `Skeleton`, never unmounts results.
 - Settings screens don't collapse sections. Each feature screen is flat `FeatureSection`s with at most one `FeatureAdvanced` ("고급") at the bottom for rare or destructive options. Switches save instantly; other inputs go through the `SaveBar`. A switched-off feature keeps its settings visible and editable under an off notice.
 - Touch targets `pointer-coarse:min-h-11`; hover-revealed controls are always visible on touch.
 - List title `text-base font-semibold`, meta `text-xs text-muted-foreground/70`.
 - Floating UI goes through `Portal`; never make a tall multi-section card `sticky` (use a compact bar triggered by `IntersectionObserver`).
+- Below `md` the bottom nav is a floating glass dock; floating bars sit above it at `bottom-(--float-bottom)`, never inside it (only the `SaveBar` row goes in). Glass only via `glass-chrome` on edge chrome; selection is `bg-accent` + `text-accent-foreground`.
 
 ## Run and test
 

@@ -337,7 +337,7 @@ export function EmojiPicker({
 										className={cn(
 											"rounded-control px-2 py-1 text-2xs font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
 											activeTab === "all"
-												? "bg-primary-control/15 font-semibold text-primary-text"
+												? "bg-accent font-semibold text-accent-foreground"
 												: "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
 										)}
 									>
@@ -352,7 +352,7 @@ export function EmojiPicker({
 											className={cn(
 												"rounded-control px-2 py-1 text-2xs font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
 												activeTab === category.id
-													? "bg-primary-control/15 font-semibold text-primary-text"
+													? "bg-accent font-semibold text-accent-foreground"
 													: "text-muted-foreground hover:bg-surface-2 hover:text-foreground",
 											)}
 										>
@@ -381,7 +381,7 @@ export function EmojiPicker({
 															aria-label={item.label}
 															className={cn(
 																"flex size-9 items-center justify-center rounded-control text-lg transition-colors duration-fast hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-																selected && "bg-primary-control/15 ring-2 ring-inset ring-ring",
+																selected && "bg-accent ring-2 ring-inset ring-ring",
 															)}
 														>
 															{item.emoji}

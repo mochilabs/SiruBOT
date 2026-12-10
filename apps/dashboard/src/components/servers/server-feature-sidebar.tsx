@@ -27,7 +27,10 @@ interface ServerFeatureSidebarProps {
   onSelect: (key: string) => void;
   groupLabels?: Readonly<Record<string, string>>;
   header?: React.ReactNode;
+  label?: string;
 }
+
+export const SERVER_NAV_LABEL = "서버 설정 기능";
 
 export function ServerNavGroupLabel({
   first,
@@ -54,7 +57,7 @@ export function ServerFeatureNavList({
   active,
   onSelect,
   groupLabels,
-}: Omit<ServerFeatureSidebarProps, "header">) {
+}: Omit<ServerFeatureSidebarProps, "header" | "label">) {
   const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const activeIndex = items.findIndex((item) => item.key === active);
   const getItemEl = (index: number) => itemRefs.current[index];
@@ -90,7 +93,7 @@ export function ServerFeatureNavList({
                   itemRefs.current[idx] = el;
                 }}
                 className={cn(
-                  "relative z-10 flex w-full items-center gap-3 rounded-menu px-3.5 py-2 text-left pointer-coarse:min-h-11 text-sm font-medium text-foreground/70 transition-colors duration-fast hover:bg-surface-2 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                  "relative z-10 flex w-full items-center gap-3 rounded-menu px-3.5 py-2 text-left pointer-coarse:min-h-11 text-sm font-medium text-foreground/70 transition-colors duration-fast state-layer hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                   item.dimmed && "opacity-55 hover:opacity-80",
                 )}
               >
@@ -117,7 +120,7 @@ export function ServerFeatureNavList({
                   "relative z-10 flex w-full items-center gap-3 rounded-menu border-0 px-3.5 py-2 text-left pointer-coarse:min-h-11 text-sm transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                   isActive
                     ? "font-bold text-primary-text"
-                    : "font-medium text-foreground/70 hover:bg-surface-2 hover:text-foreground",
+                    : "font-medium text-foreground/70 state-layer hover:text-foreground",
                   item.dimmed && !isActive && "opacity-55 hover:opacity-80",
                 )}
               >
@@ -149,22 +152,16 @@ export function ServerFeatureNavList({
   );
 }
 
-export function ServerFeatureSidebar({ header, ...listProps }: ServerFeatureSidebarProps) {
+export function ServerFeatureSidebar({ header, label = SERVER_NAV_LABEL, ...listProps }: ServerFeatureSidebarProps) {
   return (
-    <nav
-      className="hidden w-full lg:block lg:w-72 shrink-0 lg:sticky lg:top-20 lg:z-10"
-      aria-label="서버 설정 기능"
-    >
-      <Card
-        padding="none"
-        className="flex max-h-[calc(100svh-6.5rem)] flex-col overflow-hidden"
-      >
+    <nav className="w-full" aria-label={label}>
+      <Card padding="none" className="flex flex-col overflow-hidden">
         {header && (
           <div className="shrink-0 border-b border-border-subtle p-2">
             {header}
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        <div className="p-2">
           <ServerFeatureNavList {...listProps} />
         </div>
       </Card>

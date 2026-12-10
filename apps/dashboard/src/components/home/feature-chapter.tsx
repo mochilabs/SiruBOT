@@ -6,6 +6,7 @@ import { AnimatePresence, m, useMotionValueEvent, useReducedMotion, useScroll } 
 import { Collapse } from "@/components/motion/primitives";
 import { M3_SPRING } from "@/components/motion/tokens";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { minWidth } from "@/lib/breakpoints";
 import { smoothScrollTo } from "@/lib/smooth-scroll";
 import { cn } from "@/lib/utils";
 
@@ -139,7 +140,7 @@ function FlowChapter({ name, title, features }: Omit<ChapterProps, "reverse">) {
 
 // 넓은 화면에서는 화면을 고정한 채 스크롤로 기능을 넘기고, 좁은 화면에서는 기능을 차례로 쌓아요.
 export function FeatureChapter({ name, title, features, reverse }: ChapterProps) {
-	const pinned = useMediaQuery("(min-width: 768px) and (min-height: 640px)");
+	const pinned = useMediaQuery(`${minWidth("md")} and (min-height: 640px)`);
 	return pinned ? (
 		<PinnedChapter name={name} title={title} features={features} reverse={reverse} />
 	) : (

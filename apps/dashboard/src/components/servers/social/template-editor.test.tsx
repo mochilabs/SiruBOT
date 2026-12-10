@@ -3,6 +3,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { FEATURE_PREVIEW_SLOT_ID, FeaturePreviewPane, FeaturePreviewRegistryProvider, useFeaturePreviewRegistry } from '../feature-preview';
+
 import { TemplateEditor, type TemplateSample } from './template-editor';
 
 vi.mock('@/hooks/use-guild-settings', () => ({
@@ -84,5 +86,31 @@ describe('알림 메시지 편집기의 변수 리터럴', () => {
 		expect(document.querySelector('textarea')?.getAttribute('placeholder')).toBe('예: {author}이(가) 방송을 시작했어요! {url}');
 		expect(document.body.textContent).toContain('{title}, {url}, {author}');
 		expect(document.querySelector('p.text-foreground')?.textContent).toBe('방송 시작: 샘플 제목');
+	});
+});
+
+function PaneHarness() {
+	const { count, registry } = useFeaturePreviewRegistry();
+	return (
+		<FeaturePreviewRegistryProvider value={registry}>
+			<p data-testid="count">{count}</p>
+			<TemplateEditor previewInPane guildId="guild-a" value="{title}" onChange={vi.fn()} sample={sample} />
+			<FeaturePreviewPane />
+		</FeaturePreviewRegistryProvider>
+	);
+}
+
+describe('알림 메시지 미리보기 판', () => {
+	it('xlarge에서 미리보기를 세 번째 판 슬롯으로 보내고 등록해요', async () => {
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('1600px'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+		vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+		host = document.createElement('div');
+		document.body.append(host);
+		root = createRoot(host);
+		await act(async () => {
+			root?.render(<PaneHarness />);
+		});
+		expect(document.getElementById(FEATURE_PREVIEW_SLOT_ID)?.textContent).toContain('샘플 제목');
+		expect(document.querySelector('[data-testid=count]')?.textContent).toBe('1');
 	});
 });

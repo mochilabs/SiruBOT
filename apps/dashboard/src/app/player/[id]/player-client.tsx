@@ -187,7 +187,7 @@ export function PlayerClient({
 
 	return (
 		<div className="space-y-8">
-			<Card padding="lg" className="gap-4 sm:gap-5 sm:p-6">
+			<Card padding="lg">
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<SectionHeading title={tab === "top" ? "서버 인기 트랙" : "최근에 재생한 곡"} />
 					<Tabs value={tab} onValueChange={(key) => {
