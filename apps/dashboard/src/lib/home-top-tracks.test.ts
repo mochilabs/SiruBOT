@@ -36,7 +36,7 @@ describe("getHomeTopTracks", () => {
     expect(tracks.map((track) => track.title)).toEqual(["title-a", "title-b", "title-c", "title-d", "title-e"]);
     expect(tracks[0]).toMatchObject({ duration: "3:35", thumbnail: "https://img/a.jpg", plays: 10 });
     expect(fetchChart).toHaveBeenCalledTimes(1);
-    expect(fetchChart).toHaveBeenCalledWith({ period: "today", query: "", page: 1 });
+    expect(fetchChart).toHaveBeenCalledWith({ period: "today", query: "", page: 1, isrcOnly: true });
   });
 
   it("fills from week then all without duplicates", async () => {

@@ -20,7 +20,7 @@ export async function loadHomeTopTracks(): Promise<PreviewTrack[]> {
   const seen = new Set<string>();
   const tracks: PreviewTrack[] = [];
   for (const period of PERIODS) {
-    const { entries } = await fetchChart({ period, query: "", page: 1 });
+    const { entries } = await fetchChart({ period, query: "", page: 1, isrcOnly: true });
     for (const entry of entries) {
       if (tracks.length >= HOME_TRACK_COUNT) break;
       if (seen.has(entry.id)) continue;
@@ -32,7 +32,7 @@ export async function loadHomeTopTracks(): Promise<PreviewTrack[]> {
   return [...tracks, ...FALLBACK_TRACKS.filter((fallback) => !tracks.some((track) => track.title === fallback.title))].slice(0, HOME_TRACK_COUNT);
 }
 
-const cachedTopTracks = unstable_cache(loadHomeTopTracks, ["home-top-tracks"], { revalidate: REVALIDATE_SECONDS });
+const cachedTopTracks = unstable_cache(loadHomeTopTracks, ["home-top-tracks-isrc"], { revalidate: REVALIDATE_SECONDS });
 
 // 실패는 캐시하지 않도록 캐시 밖에서 잡아요.
 export async function getHomeTopTracks(): Promise<PreviewTrack[]> {
