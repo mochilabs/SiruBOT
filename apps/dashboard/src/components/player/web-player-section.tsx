@@ -8,6 +8,7 @@ import { formatDuration } from "@sirubot/utils/time";
 import { ChevronRight, ListMusic, Loader2, Play, Search, X } from "lucide-react";
 
 import { PlayerClient, type PlayerTrack } from "@/app/player/[id]/player-client";
+import { SupportingPaneLayout } from "@/components/layout/supporting-pane-layout";
 import PlayerLiveTab from "@/components/player/player-live-tab";
 import { PlaylistPlayPicker } from "@/components/player/playlist-play-picker";
 import { EmptyState } from "@/components/primitives/empty-state";
@@ -412,9 +413,30 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 		</button>
 	);
 
+	const supportPane = (
+		<div className="flex min-w-0 flex-col gap-(--pane-gap)">
+			<Card padding="lg" className="min-w-0 max-sm:hidden">
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<h2 className="text-base font-semibold text-foreground">곡 검색</h2>
+					<VoiceStatusBadge guildId={guildId} />
+				</div>
+
+				{isDesktop && searchForm}
+				{isDesktop && searchResults}
+			</Card>
+
+			{isDesktop && <PlayerClient guildId={guildId} onPlay={handleHistoryPlay} playingUrl={playingUri} />}
+		</div>
+	);
+
 	return (
-		<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
-			<PlayerLiveTab guildId={guildId} compact leading={addSheetTrigger} />
+		<>
+			<SupportingPaneLayout
+				className="items-start"
+				supportLabel="곡 검색과 재생 기록"
+				main={<PlayerLiveTab guildId={guildId} compact leading={addSheetTrigger} />}
+				support={supportPane}
+			/>
 			<Sheet open={addSheetOpen} onOpenChange={setAddSheetOpen}>
 				<SheetContent side="bottom" className="data-[side=bottom]:h-[85dvh] gap-0 overflow-hidden rounded-t-dialog">
 					<SheetHeader className="shrink-0 px-4 pt-5 pb-3">
@@ -427,24 +449,6 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 					</div>
 				</SheetContent>
 			</Sheet>
-
-			<div className="min-w-0 max-lg:contents lg:space-y-6">
-			<Card padding="lg" className="min-w-0 gap-4 max-lg:order-first max-sm:hidden gap-5 p-6">
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<h2 className="text-base font-semibold text-foreground">곡 검색</h2>
-					<VoiceStatusBadge guildId={guildId} />
-				</div>
-
-				{isDesktop && searchForm}
-				{isDesktop && searchResults}
-			</Card>
-
-			{isDesktop && (
-				<div className="max-lg:order-last">
-					<PlayerClient guildId={guildId} onPlay={handleHistoryPlay} playingUrl={playingUri} />
-				</div>
-			)}
-			</div>
-		</div>
+		</>
 	);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Activity, BarChart3, Bell, Megaphone, RadioTower, Server, UserRound } from "lucide-react";
 
 import { GuildsDataPanel } from "@/components/admin/guilds-data-panel";
@@ -10,8 +10,10 @@ import { OverviewPanel } from "@/components/admin/overview-panel";
 import { SocialSubscriptionsPanel } from "@/components/admin/social-subscriptions-panel";
 import { UsagePanel } from "@/components/admin/usage-panel";
 import { UsersDataPanel } from "@/components/admin/users-data-panel";
+import { ListDetailLayout } from "@/components/layout/list-detail-layout";
 import { ServerFeatureSidebar } from "@/components/servers/server-feature-sidebar";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ServerMobileNav } from "@/components/servers/server-mobile-nav";
+import { OpenFeatureMenu, PanelNavIcon } from "@/components/servers/settings-shared";
 
 const ADMIN_TABS = [
 	{ key: "overview", label: "전체 현황", icon: <Activity size={16} /> },
@@ -22,6 +24,8 @@ const ADMIN_TABS = [
 	{ key: "users", label: "유저·기억 데이터", icon: <UserRound size={16} /> },
 	{ key: "social", label: "소셜 알림 구독", icon: <Bell size={16} /> },
 ] as const;
+
+const ADMIN_NAV_LABEL = "관리자 패널";
 
 type AdminTabKey = (typeof ADMIN_TABS)[number]["key"];
 
@@ -47,26 +51,22 @@ export function AdminDashboard() {
 		}
 	}
 
-	return (
-		<div className="space-y-6">
-			{/* Mobile gets the tab strip only; the panel is rendered once below so both layouts share one instance. */}
-			<div className="lg:hidden">
-				<Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as AdminTabKey)}>
-					<TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
-						{ADMIN_TABS.map((tab) => (
-							<TabsTrigger key={tab.key} value={tab.key} className="gap-1.5">
-								{tab.icon}
-								<span>{tab.label}</span>
-							</TabsTrigger>
-						))}
-					</TabsList>
-				</Tabs>
-			</div>
+	const [menuOpen, setMenuOpen] = useState(false);
+	const openMenu = useCallback(() => setMenuOpen(true), []);
+	const selectTab = (key: string) => setActiveTab(key as AdminTabKey);
 
-			<div className="lg:flex lg:items-start lg:gap-8">
-				<ServerFeatureSidebar items={ADMIN_TABS} active={activeTab} onSelect={(key) => setActiveTab(key as AdminTabKey)} />
-				<div className="mt-4 min-w-0 flex-1 lg:mt-0">{renderActivePanel()}</div>
-			</div>
-		</div>
+	return (
+		<>
+			<ServerMobileNav items={ADMIN_TABS} active={activeTab} onSelect={selectTab} label={ADMIN_NAV_LABEL} open={menuOpen} onOpenChange={setMenuOpen} />
+			<ListDetailLayout
+				compactView="detail"
+				list={<ServerFeatureSidebar items={ADMIN_TABS} active={activeTab} onSelect={selectTab} label={ADMIN_NAV_LABEL} />}
+				detail={
+					<PanelNavIcon.Provider value={ADMIN_TABS.find((tab) => tab.key === activeTab)?.icon}>
+						<OpenFeatureMenu.Provider value={openMenu}>{renderActivePanel()}</OpenFeatureMenu.Provider>
+					</PanelNavIcon.Provider>
+				}
+			/>
+		</>
 	);
 }

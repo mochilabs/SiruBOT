@@ -38,8 +38,8 @@ export function PlaylistSidebar({
 	const indicator = useSidebarIndicator(filteredPlaylists, activeIndex, getItemEl);
 
 	return (
-		<div className="hidden w-full lg:block lg:w-80 shrink-0 lg:sticky lg:top-24 lg:z-10">
-			<Card padding="none" className="overflow-hidden max-h-[calc(100svh-8rem)]">
+		<div>
+			<Card padding="none" className="overflow-hidden">
 				{playlists.length >= 5 && (
 					<div className="p-3 shrink-0">
 						<InputGroup>

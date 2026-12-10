@@ -41,13 +41,13 @@ export function PanelHeader({
             type="button"
             aria-label={`기능 메뉴 열기, 현재 ${title}`}
             onClick={openMenu}
-            className={cn("-mx-2.5 -my-1.5 flex min-h-11 min-w-0 items-center gap-2.5 rounded-control px-2.5 text-left font-bold tracking-[-0.02em] text-foreground transition-control duration-fast hover:bg-surface-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:hidden", titleSize)}
+            className={cn("-mx-2.5 -my-1.5 flex min-h-11 min-w-0 items-center gap-2.5 rounded-control px-2.5 text-left font-bold tracking-[-0.02em] text-foreground transition-control duration-fast hover:bg-surface-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring expanded:hidden", titleSize)}
           >
             <Menu size={page ? 24 : 18} aria-hidden className="shrink-0 text-muted-foreground" />
             <span className="truncate">{title}</span>
           </button>
         )}
-        <h2 className={cn("flex min-w-0 items-center gap-2.5 font-bold tracking-[-0.02em] text-foreground", titleSize, openMenu && "max-lg:sr-only")}>
+        <h2 className={cn("flex min-w-0 items-center gap-2.5 font-bold tracking-[-0.02em] text-foreground", titleSize, openMenu && "max-expanded:sr-only")}>
           {navIcon && (
             <span aria-hidden className={cn("flex shrink-0 items-center justify-center text-primary-text", page ? "size-8 [&_svg]:size-7" : "size-6 [&_svg]:size-5")}>
               {navIcon}

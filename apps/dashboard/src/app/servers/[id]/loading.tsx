@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 
 import Container from "@/components/container";
+import { ListDetailLayout } from "@/components/layout/list-detail-layout";
 import { SERVER_TAB_GROUPS, SERVER_TABS } from "@/components/servers/server-tabs";
 import { Card } from "@/components/ui/card";
 import { Skeleton, SkeletonCircle } from "@/components/ui/skeleton";
@@ -16,8 +17,10 @@ export default function ServerDashboardLoading() {
           대시보드를 불러오는 중...
         </span>
 
-        <div className="flex flex-col items-start gap-4 lg:flex-row lg:gap-8">
-          <Card aria-hidden padding="none" className="hidden max-h-[calc(100svh-6.5rem)] w-full shrink-0 overflow-hidden lg:block lg:w-72">
+        <ListDetailLayout
+          compactView="detail"
+          list={
+          <Card aria-hidden padding="none" className="overflow-hidden">
             <div className="flex min-h-12 items-center gap-3 border-b border-border-subtle p-2 px-3">
               <Skeleton className="size-8 shrink-0 rounded-control" />
               <Skeleton.Line width="8rem" height="h-5" />
@@ -38,8 +41,9 @@ export default function ServerDashboardLoading() {
               ))}
             </div>
           </Card>
-
-          <div aria-hidden className="flex w-full min-w-0 flex-1 flex-col gap-4 sm:gap-6">
+          }
+          detail={
+          <div aria-hidden className="flex w-full min-w-0 flex-col gap-4 sm:gap-6">
             <div className="space-y-2">
               <Skeleton.Line width="9rem" height="h-9" />
               <Skeleton.Line width="16rem" height="h-4" />
@@ -71,7 +75,8 @@ export default function ServerDashboardLoading() {
               </div>
             </Card>
           </div>
-        </div>
+          }
+        />
       </section>
     </Container>
   );

@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/sheet";
 
 import {
+  SERVER_NAV_LABEL,
   type ServerFeatureItem,
   ServerFeatureNavList,
 } from "./server-feature-sidebar";
@@ -18,8 +19,9 @@ interface ServerMobileNavProps {
   items: readonly ServerFeatureItem[];
   active: string;
   onSelect: (key: string) => void;
-  groupLabels: Readonly<Record<string, string>>;
+  groupLabels?: Readonly<Record<string, string>>;
   header?: React.ReactNode;
+  label?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -30,6 +32,7 @@ export function ServerMobileNav({
   onSelect,
   groupLabels,
   header,
+  label = SERVER_NAV_LABEL,
   open,
   onOpenChange,
 }: ServerMobileNavProps) {
@@ -42,7 +45,7 @@ export function ServerMobileNav({
         className="w-[min(20rem,85vw)] gap-0 overflow-hidden rounded-r-dialog pb-[env(safe-area-inset-bottom)]"
       >
         <SheetHeader className="sr-only">
-          <SheetTitle>서버 설정 기능</SheetTitle>
+          <SheetTitle>{label}</SheetTitle>
           <SheetDescription>바꾸고 싶은 기능을 골라요.</SheetDescription>
         </SheetHeader>
         {header && (
@@ -51,7 +54,7 @@ export function ServerMobileNav({
           </div>
         )}
         <nav
-          aria-label="서버 설정 기능"
+          aria-label={label}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
           onClickCapture={(event) => {
             if ((event.target as HTMLElement).closest("a, button")) onOpenChange(false);
