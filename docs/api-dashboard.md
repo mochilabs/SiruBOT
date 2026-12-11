@@ -1,6 +1,6 @@
 # Dashboard API route contract
 
-> **As of**: 2026-12-07 · Verified against `apps/dashboard/src/app/api/**/route.ts` (81 route files).
+> **As of**: 2026-12-11 · Verified against `apps/dashboard/src/app/api/**/route.ts` (81 route files).
 
 Higher-level flows are in `./architecture.md` (4.3 apps/dashboard, 6.2 Redis request/reply). Paths below are relative to `apps/dashboard/src/` unless they start with `apps/` or `packages/`.
 
@@ -22,7 +22,7 @@ Routes are built with `createGuildApiHandler` (`lib/api-handler.ts`), which runs
 | `member` | Signed in and a member of the guild in the path | 401, 403, or 502 |
 | `user` | Signed in | 401 |
 | `admin` | Signed in and listed in `DASHBOARD_ADMIN_IDS`. Unset blocks everyone (fail-closed, `lib/admin-ids.ts`) | 401 or 403 |
-| public | No session needed. Four routes call `publicReadLimit` directly instead of using the handler | |
+| public | No session needed. Five routes call `publicReadLimit` directly instead of using the handler | |
 
 A Discord outage (429, 5xx, network) is reported as `unavailable` and answered with 502, so it is never mistaken for "no permission".
 
@@ -44,7 +44,7 @@ All paths are under `/api`. `[id]` is the guild id.
 | Join-to-create (1) | `servers/[id]/jtc/setup` | manage | data-api → bot (creating the marker channel needs the bot token) |
 | Live state (2) | `servers/[id]/live`, `live/stream` | manage | data-api; `live/stream` relays SSE |
 | Lyrics (1) | `servers/[id]/lyrics?title=&artist=&durationMs=&source=` | member | data-api `GET /v1/lyrics`; 404 when no lyrics are found. Returns plain, synced (LRC) and word-synced lines (the panel uses line timing only), plus the Korean `translation` (`ready`, `pending` while data-api translates in the background, or `none`) |
-| Player (7) | `servers/[id]/player`, `player/command`, `player/favorite`, `player/play`, `player/play-playlist`, `player/search`, `player/voice-context` | member | data-api request/reply |
+| Player (8) | `servers/[id]/player`, `player/command`, `player/favorite`, `player/filter-presets`, `player/play`, `player/play-playlist`, `player/search`, `player/voice-context` | member | data-api request/reply (`filter-presets` manages custom EQ presets via `GET`/`POST`/`DELETE`) |
 | TTS (1) | `servers/[id]/tts` | member | Database: the caller's own voice for that guild |
 | Assets (2) | `servers/[id]/assets`, `assets/[assetId]` | manage | The dashboard uploads to and deletes from the storage public bucket directly |
 | Social alerts (6) | `servers/[id]/social/subscriptions`, `subscriptions/[subId]`, `social/youtube/resolve`, `social/twitch/resolve`, `social/chzzk/profile`, `social/chzzk/search` | manage | data-api, which proxies to notifier |

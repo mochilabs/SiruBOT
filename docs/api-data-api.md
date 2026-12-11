@@ -1,6 +1,6 @@
 # data-api HTTP contract
 
-> **As of**: 2026-11-22 · Verified against the route files under `apps/data-api/src/routes/`.
+> **As of**: 2026-12-11 · Verified against the route files under `apps/data-api/src/routes/`.
 
 Shared channels and flows are in `./architecture.md` (5.2 Redis pub/sub channel map, 6.2 Redis request/reply, 6.3 External provider caching). This page lists the HTTP routes as they exist in code. Paths in the tables are relative to `apps/data-api/src/`.
 
@@ -53,6 +53,7 @@ Routes are registered from `routes/index.ts`, one file per domain.
 | POST `/v1/internal/player/play` | Web player play | Request/reply | `routes/player.ts` |
 | POST `/v1/internal/player/play-playlist` | Queue a saved playlist or a picked subset (max 500 tracks, first batch awaited and the rest queued in the background) | Request/reply | `routes/player.ts` |
 | POST `/v1/internal/player/control` | Web player control | Request/reply | `routes/player.ts` |
+| GET `/v1/internal/player/:guildId/filter-presets`, POST/DELETE `/v1/internal/player/filter-presets` | List, save and delete custom EQ filter presets | Request/reply | `routes/player.ts` |
 
 ### Image rendering
 
@@ -62,7 +63,7 @@ Routes are registered from `routes/index.ts`, one file per domain.
 | POST `/v1/image/member-card` | Greeting card, kind `welcome`, `goodbye` or `birthday`. Rendered with Takumi from the same `greetingCard` node as the dashboard preview (`packages/cards`). Returns `image/png`, or a looping animated `image/webp` (20 fps, at most 5 s, at most 2 renders at once) when any visible layer has an `animation` or the background is an animated GIF; callers pick the file extension from the response content type. Colored emoji in the text render natively through the Twemoji font | Dedup key `img:greeting:`; body limit 4 MB | `routes/render.ts`, `renderers/greeting/greetingCard.ts` |
 | POST `/v1/image/member-card/background` | Normalize an uploaded background to JPEG (longest side 1600 px, at most 900 KB). An animated GIF stays a GIF: kept as is when it is at most 900 KB, 1200 px wide, 100 frames and 5 s, otherwise scaled down, cut to 5 s and re-encoded (size and fps lowered step by step until it fits). A still GIF becomes a JPEG. A GIF background makes the greeting card render as animated WebP | Body limit 8 MB | `routes/render.ts` |
 | POST `/v1/image/member-card/layer-image` | Normalize an uploaded sticker layer to PNG | Body limit 8 MB | `routes/render.ts` |
-| POST `/v1/image/nowplaying` | Now-playing card for the pinned controller (artwork-tinted backdrop, queue preview, variable height). Rendered with Takumi | Dedup key `img:nowplaying:` plus a hash of the payload without the position | `routes/render.ts`, `renderers/now-playing/nowPlayingCard.tsx` |
+| POST `/v1/image/nowplaying` | Now-playing card for the pinned controller (artwork-tinted backdrop, 300 px thumbnail, progress bar with elapsed/total/live/paused state, source badge, active filter/EQ chips, queue preview, variable height). Rendered with Takumi | Dedup key `img:nowplaying:` plus a hash of the payload including quantized progress bucket (`NOTIFIER_CARD_PROGRESS_STEP_MS`, default 30 s; `0` disables progress quantization), queue and filters | `routes/render.ts`, `renderers/now-playing/nowPlayingCard.tsx` |
 | POST `/v1/image/ohaasa` | Horoscope card for one zodiac sign (rank, lucky item and key, date). The bot shows the description as text below it and falls back to text only when rendering fails | Dedup key `img:ohaasa:` | `routes/render.ts` |
 | POST `/v1/image/ohaasa/top` | Horoscope top 3 card (rank and sign only) for the lookup without a sign | Dedup key `img:ohaasa-top:` | `routes/render.ts` |
 | POST `/v1/image/weather` | Weather card (now, today, tomorrow, week strip). The bot falls back to a text card when rendering fails | Dedup key `img:weather:` | `routes/render.ts` |
