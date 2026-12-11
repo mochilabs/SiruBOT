@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { type GifTiming, parseGifDataUriTiming } from './gifTiming.js';
 import { CLASSIC_CENTER_LAYERS } from './memberGreetingTemplates.js';
+import { nullableSnowflakeSchema } from './snowflake.js';
 
 export { GREETING_TEMPLATES, type GreetingTemplate } from './memberGreetingTemplates.js';
 
@@ -10,35 +11,10 @@ export const GREETING_CARD_H = 675;
 export const GREETING_RENDER_SCALE = 2 / 3;
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
-const SNOWFLAKE = /^\d{17,20}$/;
 // Standard base64 alphabet only (not URL-safe).
 const DATA_URI = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const BACKGROUND_DATA_URI = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
 const DATA_URI_MAX_LENGTH = 1_500_000;
-
-export type GreetingTextLayer = {
-	id: string;
-	type: 'text';
-	x: number;
-	y: number;
-	size: number;
-	color: string;
-	bold: boolean;
-	align: 'left' | 'center' | 'right';
-	text: string;
-	rotation?: number;
-	weight?: GreetingTextWeight;
-	letterSpacing?: number;
-	lineHeight?: number;
-	maxWidth?: number;
-	overflow?: GreetingTextOverflow;
-	maxLines?: number;
-	shadow?: GreetingShadow | null;
-	stroke?: GreetingTextStroke | null;
-	gradient?: GreetingTextGradient | null;
-	animation?: GreetingAnimation;
-	hidden?: boolean;
-};
 
 export const GREETING_TEXT_WEIGHTS = [400, 600, 700, 900] as const;
 export type GreetingTextWeight = (typeof GREETING_TEXT_WEIGHTS)[number];
@@ -46,62 +22,11 @@ export type GreetingTextWeight = (typeof GREETING_TEXT_WEIGHTS)[number];
 export const GREETING_TEXT_OVERFLOWS = ['wrap', 'ellipsis'] as const;
 export type GreetingTextOverflow = (typeof GREETING_TEXT_OVERFLOWS)[number];
 
-export type GreetingShadow = {
-	color: string;
-	opacity: number;
-	blur: number;
-	offsetX: number;
-	offsetY: number;
-};
-
-export type GreetingTextStroke = { color: string; width: number };
-
-export type GreetingTextGradient = { to: string; angle?: number };
-
-export type GreetingAvatarLayer = {
-	id: string;
-	type: 'avatar';
-	x: number;
-	y: number;
-	size: number;
-	ringColor: string;
-	shape?: GreetingAvatarShape;
-	cornerRadius?: number;
-	ringWidth?: number;
-	shadow?: GreetingShadow | null;
-	glow?: GreetingGlow | null;
-	animation?: GreetingAnimation;
-	hidden?: boolean;
-};
-
 export const GREETING_AVATAR_SHAPES = ['circle', 'rounded', 'square'] as const;
 export type GreetingAvatarShape = (typeof GREETING_AVATAR_SHAPES)[number];
 
-export type GreetingGlow = { color: string; opacity: number; blur: number; spread: number };
-
-export type GreetingImageLayer = {
-	id: string;
-	type: 'image';
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-	dataUri: string;
-	opacity: number;
-	rotation?: number;
-	animation?: GreetingAnimation;
-	hidden?: boolean;
-};
-
 export const GREETING_ANIMATIONS = ['float', 'drift', 'sway', 'spin', 'pulse', 'twinkle'] as const;
 export type GreetingAnimationKind = (typeof GREETING_ANIMATIONS)[number];
-
-export type GreetingAnimation = {
-	type: GreetingAnimationKind;
-	durationMs: number;
-	delayMs: number;
-	intensity: number;
-};
 
 export const GREETING_ANIMATION_MAX_MS = 5000;
 export const GREETING_ANIMATION_FPS = 20;
@@ -112,38 +37,146 @@ const greetingAnimationSchema = z.object({
 	delayMs: z.number().min(0).max(GREETING_ANIMATION_MAX_MS),
 	intensity: z.number().min(0).max(1)
 });
+export type GreetingAnimation = z.infer<typeof greetingAnimationSchema>;
 
 export const GREETING_SHAPES = ['rect', 'circle', 'triangle', 'diamond', 'hexagon', 'star', 'heart'] as const;
 export type GreetingShapeKind = (typeof GREETING_SHAPES)[number];
 
-export type GreetingShapeLayer = {
-	id: string;
-	type: 'shape';
-	shape: GreetingShapeKind;
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-	color: string;
-	opacity: number;
-	rotation?: number;
-	radius?: number;
-	gradientTo?: string | null;
-	gradientAngle?: number;
-	strokeColor?: string | null;
-	strokeWidth?: number;
-	filled?: boolean;
-	blur?: number;
-	animation?: GreetingAnimation;
-	hidden?: boolean;
-};
+export const GREETING_LAYOUTS = ['container', 'components'] as const;
+export type GreetingLayout = (typeof GREETING_LAYOUTS)[number];
+export type GreetingKind = 'welcome' | 'goodbye';
 
-export type GreetingLayer = GreetingTextLayer | GreetingAvatarLayer | GreetingImageLayer | GreetingShapeLayer;
+const position = { x: z.number().min(0).max(100), y: z.number().min(0).max(100) };
 
-export type GreetingImage = {
-	background: { presetId: string | null; dataUri: string | null };
-	layers: GreetingLayer[];
-};
+const shadowSchema = z.object({
+	color: z.string().regex(HEX_COLOR),
+	opacity: z.number().min(0).max(1),
+	blur: z.number().min(0).max(40),
+	offsetX: z.number().min(-40).max(40),
+	offsetY: z.number().min(-40).max(40)
+});
+export type GreetingShadow = z.infer<typeof shadowSchema>;
+
+const textStrokeSchema = z.object({ color: z.string().regex(HEX_COLOR), width: z.number().min(0).max(16) });
+export type GreetingTextStroke = z.infer<typeof textStrokeSchema>;
+
+const textGradientSchema = z.object({ to: z.string().regex(HEX_COLOR), angle: z.number().min(0).max(360).optional() });
+export type GreetingTextGradient = z.infer<typeof textGradientSchema>;
+
+const glowSchema = z.object({
+	color: z.string().regex(HEX_COLOR),
+	opacity: z.number().min(0).max(1),
+	blur: z.number().min(0).max(80),
+	spread: z.number().min(0).max(40)
+});
+export type GreetingGlow = z.infer<typeof glowSchema>;
+
+const textLayerSchema = z.object({
+	id: z.string().min(1).max(64),
+	type: z.literal('text'),
+	...position,
+	size: z.number().min(12).max(160),
+	color: z.string().regex(HEX_COLOR),
+	bold: z.boolean(),
+	align: z.enum(['left', 'center', 'right']),
+	text: z.string().max(500),
+	rotation: z.number().min(-180).max(180).optional(),
+	weight: z.union([z.literal(400), z.literal(600), z.literal(700), z.literal(900)]).optional(),
+	letterSpacing: z.number().min(-10).max(60).optional(),
+	lineHeight: z.number().min(0.8).max(3).optional(),
+	maxWidth: z.number().min(40).max(1200).optional(),
+	overflow: z.enum(GREETING_TEXT_OVERFLOWS).optional(),
+	maxLines: z.number().int().min(1).max(10).optional(),
+	shadow: shadowSchema.nullable().optional(),
+	stroke: textStrokeSchema.nullable().optional(),
+	gradient: textGradientSchema.nullable().optional(),
+	animation: greetingAnimationSchema.optional(),
+	hidden: z.boolean().optional()
+});
+export type GreetingTextLayer = z.infer<typeof textLayerSchema>;
+
+const avatarLayerSchema = z.object({
+	id: z.string().min(1).max(64),
+	type: z.literal('avatar'),
+	...position,
+	size: z.number().min(40).max(600),
+	ringColor: z.string().regex(HEX_COLOR),
+	shape: z.enum(GREETING_AVATAR_SHAPES).optional(),
+	cornerRadius: z.number().min(0).max(300).optional(),
+	ringWidth: z.number().min(0).max(40).optional(),
+	shadow: shadowSchema.nullable().optional(),
+	glow: glowSchema.nullable().optional(),
+	animation: greetingAnimationSchema.optional(),
+	hidden: z.boolean().optional()
+});
+export type GreetingAvatarLayer = z.infer<typeof avatarLayerSchema>;
+
+const imageLayerSchema = z.object({
+	id: z.string().min(1).max(64),
+	type: z.literal('image'),
+	...position,
+	width: z.number().min(1).max(1200),
+	height: z.number().min(1).max(675),
+	dataUri: z.string().regex(DATA_URI).max(DATA_URI_MAX_LENGTH),
+	opacity: z.number().min(0).max(1),
+	rotation: z.number().min(-180).max(180).optional(),
+	animation: greetingAnimationSchema.optional(),
+	hidden: z.boolean().optional()
+});
+export type GreetingImageLayer = z.infer<typeof imageLayerSchema>;
+
+const shapeLayerSchema = z.object({
+	id: z.string().min(1).max(64),
+	type: z.literal('shape'),
+	shape: z.enum(GREETING_SHAPES),
+	...position,
+	width: z.number().min(1).max(1200),
+	height: z.number().min(1).max(1200),
+	color: z.string().regex(HEX_COLOR),
+	opacity: z.number().min(0).max(1),
+	rotation: z.number().min(-180).max(180).optional(),
+	radius: z.number().min(0).max(600).optional(),
+	gradientTo: z.string().regex(HEX_COLOR).nullable().optional(),
+	gradientAngle: z.number().min(0).max(360).optional(),
+	strokeColor: z.string().regex(HEX_COLOR).nullable().optional(),
+	strokeWidth: z.number().min(0).max(40).optional(),
+	filled: z.boolean().optional(),
+	blur: z.number().min(0).max(120).optional(),
+	animation: greetingAnimationSchema.optional(),
+	hidden: z.boolean().optional()
+});
+export type GreetingShapeLayer = z.infer<typeof shapeLayerSchema>;
+
+const greetingLayerSchema = z.discriminatedUnion('type', [textLayerSchema, avatarLayerSchema, imageLayerSchema, shapeLayerSchema]);
+export type GreetingLayer = z.infer<typeof greetingLayerSchema>;
+
+const greetingImageSchema = z.object({
+	background: z.strictObject({
+		presetId: z
+			.string()
+			.refine((presetId) => PRESET_BACKGROUND_IDS.includes(presetId), { error: '알 수 없는 배경 프리셋' })
+			.nullable(),
+		dataUri: z.string().regex(BACKGROUND_DATA_URI).max(DATA_URI_MAX_LENGTH).nullable()
+	}),
+	layers: z.array(greetingLayerSchema).max(80)
+});
+export type GreetingImage = z.infer<typeof greetingImageSchema>;
+
+export const greetingConfigSchema = z
+	.object({
+		version: z.literal(2),
+		enabled: z.boolean(),
+		channelId: nullableSnowflakeSchema,
+		template: z.string().max(500),
+		useImage: z.boolean(),
+		image: greetingImageSchema.nullable(),
+		layout: z.enum(GREETING_LAYOUTS).default('container'),
+		accentColor: z.string().regex(HEX_COLOR).nullable().default(null)
+	})
+	.refine((config) => (config.useImage ? config.image !== null : true), {
+		error: 'useImage가 true일 때 image는 필수예요.'
+	});
+export type GreetingConfig = z.infer<typeof greetingConfigSchema>;
 
 function backgroundGifTiming(image: GreetingImage): GifTiming | null {
 	const timing = parseGifDataUriTiming(image.background.dataUri);
@@ -168,146 +201,6 @@ export function greetingAnimationDurationMs(image: GreetingImage): number {
 	const loops = Math.max(1, Math.min(maxLoops, Math.round(layersMs / gif.durationMs)));
 	return gif.durationMs * loops;
 }
-
-export type GreetingLayout = 'container' | 'components';
-
-export const GREETING_LAYOUTS = ['container', 'components'] as const;
-
-export type GreetingConfig = {
-	version: 2;
-	enabled: boolean;
-	channelId: string | null;
-	template: string;
-	useImage: boolean;
-	image: GreetingImage | null;
-	layout: GreetingLayout;
-	accentColor: string | null;
-};
-
-export type GreetingKind = 'welcome' | 'goodbye';
-
-const position = { x: z.number().min(0).max(100), y: z.number().min(0).max(100) };
-
-const shadowSchema = z.object({
-	color: z.string().regex(HEX_COLOR),
-	opacity: z.number().min(0).max(1),
-	blur: z.number().min(0).max(40),
-	offsetX: z.number().min(-40).max(40),
-	offsetY: z.number().min(-40).max(40)
-});
-
-const glowSchema = z.object({
-	color: z.string().regex(HEX_COLOR),
-	opacity: z.number().min(0).max(1),
-	blur: z.number().min(0).max(80),
-	spread: z.number().min(0).max(40)
-});
-
-const textLayerSchema = z.object({
-	id: z.string().min(1).max(64),
-	type: z.literal('text'),
-	...position,
-	size: z.number().min(12).max(160),
-	color: z.string().regex(HEX_COLOR),
-	bold: z.boolean(),
-	align: z.enum(['left', 'center', 'right']),
-	text: z.string().max(500),
-	rotation: z.number().min(-180).max(180).optional(),
-	weight: z.union([z.literal(400), z.literal(600), z.literal(700), z.literal(900)]).optional(),
-	letterSpacing: z.number().min(-10).max(60).optional(),
-	lineHeight: z.number().min(0.8).max(3).optional(),
-	maxWidth: z.number().min(40).max(1200).optional(),
-	overflow: z.enum(GREETING_TEXT_OVERFLOWS).optional(),
-	maxLines: z.number().int().min(1).max(10).optional(),
-	shadow: shadowSchema.nullable().optional(),
-	stroke: z
-		.object({ color: z.string().regex(HEX_COLOR), width: z.number().min(0).max(16) })
-		.nullable()
-		.optional(),
-	gradient: z
-		.object({ to: z.string().regex(HEX_COLOR), angle: z.number().min(0).max(360).optional() })
-		.nullable()
-		.optional(),
-	animation: greetingAnimationSchema.optional(),
-	hidden: z.boolean().optional()
-});
-
-const avatarLayerSchema = z.object({
-	id: z.string().min(1).max(64),
-	type: z.literal('avatar'),
-	...position,
-	size: z.number().min(40).max(600),
-	ringColor: z.string().regex(HEX_COLOR),
-	shape: z.enum(GREETING_AVATAR_SHAPES).optional(),
-	cornerRadius: z.number().min(0).max(300).optional(),
-	ringWidth: z.number().min(0).max(40).optional(),
-	shadow: shadowSchema.nullable().optional(),
-	glow: glowSchema.nullable().optional(),
-	animation: greetingAnimationSchema.optional(),
-	hidden: z.boolean().optional()
-});
-
-const imageLayerSchema = z.object({
-	id: z.string().min(1).max(64),
-	type: z.literal('image'),
-	...position,
-	width: z.number().min(1).max(1200),
-	height: z.number().min(1).max(675),
-	dataUri: z.string().regex(DATA_URI).max(DATA_URI_MAX_LENGTH),
-	opacity: z.number().min(0).max(1),
-	rotation: z.number().min(-180).max(180).optional(),
-	animation: greetingAnimationSchema.optional(),
-	hidden: z.boolean().optional()
-});
-
-const shapeLayerSchema = z.object({
-	id: z.string().min(1).max(64),
-	type: z.literal('shape'),
-	shape: z.enum(GREETING_SHAPES),
-	...position,
-	width: z.number().min(1).max(1200),
-	height: z.number().min(1).max(1200),
-	color: z.string().regex(HEX_COLOR),
-	opacity: z.number().min(0).max(1),
-	rotation: z.number().min(-180).max(180).optional(),
-	radius: z.number().min(0).max(600).optional(),
-	gradientTo: z.string().regex(HEX_COLOR).nullable().optional(),
-	gradientAngle: z.number().min(0).max(360).optional(),
-	strokeColor: z.string().regex(HEX_COLOR).nullable().optional(),
-	strokeWidth: z.number().min(0).max(40).optional(),
-	filled: z.boolean().optional(),
-	blur: z.number().min(0).max(120).optional(),
-	animation: greetingAnimationSchema.optional(),
-	hidden: z.boolean().optional()
-});
-
-const greetingLayerSchema = z.discriminatedUnion('type', [textLayerSchema, avatarLayerSchema, imageLayerSchema, shapeLayerSchema]);
-
-const greetingImageSchema = z.object({
-	background: z.strictObject({
-		presetId: z
-			.string()
-			.refine((presetId) => PRESET_BACKGROUND_IDS.includes(presetId), { error: '알 수 없는 배경 프리셋' })
-			.nullable(),
-		dataUri: z.string().regex(BACKGROUND_DATA_URI).max(DATA_URI_MAX_LENGTH).nullable()
-	}),
-	layers: z.array(greetingLayerSchema).max(80)
-});
-
-export const greetingConfigSchema = z
-	.object({
-		version: z.literal(2),
-		enabled: z.boolean(),
-		channelId: z.string().regex(SNOWFLAKE).nullable(),
-		template: z.string().max(500),
-		useImage: z.boolean(),
-		image: greetingImageSchema.nullable(),
-		layout: z.enum(GREETING_LAYOUTS).default('container'),
-		accentColor: z.string().regex(HEX_COLOR).nullable().default(null)
-	})
-	.refine((config) => (config.useImage ? config.image !== null : true), {
-		error: 'useImage가 true일 때 image는 필수예요.'
-	});
 
 export function validateGreetingConfig(value: unknown): GreetingConfig | null {
 	const result = greetingConfigSchema.safeParse(value);

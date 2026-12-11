@@ -1,12 +1,19 @@
 // HMAC-SHA256 signed { body, sig } envelope; fail-closed when signingKey is set.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
+const MIN_PRODUCTION_KEY_LENGTH = 32;
+const PLACEHOLDER_KEYS = new Set(['youshallnotpass', 'changeme', 'secret', 'password', 'key']);
+
 export function resolveRedisSigningKey(env: Record<string, string | undefined>): string {
 	const redisKey = (env.REDIS_AUTH_KEY ?? '').trim();
-	if (redisKey) return redisKey;
-	const sharedKey = (env.AUTH_KEY ?? '').trim();
-	// Unsigned messages would let anyone with Redis access drive the bot, so production refuses to run without a key.
-	if (!sharedKey && env.NODE_ENV === 'production') throw new Error('REDIS_AUTH_KEY or AUTH_KEY must be set in production');
+	const sharedKey = redisKey || (env.AUTH_KEY ?? '').trim();
+	if (env.NODE_ENV === 'production') {
+		// Unsigned messages would let anyone with Redis access drive the bot, so production refuses to run without a strong key.
+		if (!sharedKey) throw new Error('REDIS_AUTH_KEY or AUTH_KEY must be set in production');
+		if (PLACEHOLDER_KEYS.has(sharedKey.toLowerCase()) || sharedKey.length < MIN_PRODUCTION_KEY_LENGTH) {
+			throw new Error(`프로덕션에서 Redis 서명 키가 너무 약해요 (${MIN_PRODUCTION_KEY_LENGTH}자 이상의 무작위 키가 필요해요).`);
+		}
+	}
 	return sharedKey;
 }
 

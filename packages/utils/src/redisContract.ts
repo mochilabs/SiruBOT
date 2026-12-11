@@ -1,10 +1,12 @@
 // Channel strings come from redisChannels.ts and must stay stable across rolling deploys.
 import { z } from 'zod';
 import { botAdminRequestSchema, botAdminResponseSchema } from './botAdmin.js';
+import { botProfileStateSchema, type BotProfileStatePayload } from './botProfile.js';
 import { guildDataRequestSchema, guildDataResponseSchema } from './guildData.js';
 import { jtcSetupRequestSchema, jtcSetupResponseSchema } from './jtcSetup.js';
 import { giveawayManageRequestSchema, giveawayManageResponseSchema } from './giveawayManage.js';
 import { panelPostRequestSchema, panelPostResponseSchema } from './panelPost.js';
+import { playerStateSchema } from './playerState.js';
 import { playerWebRequestBaseSchema, playerWebResponseSchema } from './playerWeb.js';
 import {
 	BOT_ADMIN_REQUEST_CHANNEL,
@@ -23,6 +25,7 @@ import {
 	GIVEAWAY_MANAGE_RESPONSE_CHANNEL,
 	PANEL_POST_REQUEST_CHANNEL,
 	PANEL_POST_RESPONSE_CHANNEL,
+	PLAYER_STATE_CHANNEL_PREFIX,
 	PLAYER_WEB_REQUEST_CHANNEL,
 	PLAYER_WEB_RESPONSE_CHANNEL,
 	ROLE_VALIDATION_REQUEST_CHANNEL,
@@ -106,18 +109,7 @@ export function defineRedisGuildEvent<TSchema extends z.ZodType>(contract: {
 	});
 }
 
-export const botProfileStateSchema = z.object({
-	guildId: z.string().min(1).max(32),
-	nickname: z.string().nullable(),
-	username: z.string(),
-	guildAvatarUrl: z.string().nullable(),
-	guildBannerUrl: z.string().nullable(),
-	globalAvatarUrl: z.string().nullable(),
-	canChangeNickname: z.boolean(),
-	lastApply: z.object({ ok: z.boolean(), error: z.string().nullable(), at: z.number() }).nullable().default(null),
-	updatedAt: z.number()
-});
-export type BotProfileStatePayload = z.infer<typeof botProfileStateSchema>;
+export { botProfileStateSchema, type BotProfileStatePayload };
 
 export const memberGreetingTestStateSchema = z.object({
 	requestId: z.string().min(1).max(64),
@@ -217,7 +209,7 @@ export const guildSettingsInvalidateEvent = defineRedisEvent({
 	name: '설정 무효화',
 	channel: GUILD_SETTINGS_INVALIDATE_CHANNEL,
 	schema: guildSettingsInvalidateSchema,
-	signed: false
+	signed: true
 });
 
 export const botProfileSetEvent = defineRedisEvent({ name: '봇 프로필 set', channel: BOT_PROFILE_SET_CHANNEL, schema: botProfileTriggerSchema });
@@ -241,6 +233,12 @@ export const memberGreetingStateEvent = defineRedisGuildEvent({
 	name: '멤버 인사 결과',
 	channelPrefix: MEMBER_GREETING_STATE_CHANNEL_PREFIX,
 	schema: memberGreetingTestStateSchema
+});
+export const playerStateEvent = defineRedisGuildEvent({
+	name: '플레이어 상태',
+	channelPrefix: PLAYER_STATE_CHANNEL_PREFIX,
+	schema: playerStateSchema,
+	signed: false
 });
 
 export const ticketCloseRpc = defineRedisRpc({

@@ -20,12 +20,28 @@ const CLIENT_ERROR_BY_STATUS: Record<number, Pick<HttpErrorResponse, 'error' | '
 	429: { error: 'rate_limited', message: '너무 잦은 요청이에요. 잠시 후 다시 시도해 주세요.' }
 };
 
-export function zodIssuesMessage(error: ZodError): string {
-	return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
+interface ValidationIssueLike {
+	path?: unknown;
+	message: unknown;
+}
+
+function hasValidationIssues(error: unknown): error is { issues: ValidationIssueLike[] } {
+	if (!error || typeof error !== 'object' || !('issues' in error)) return false;
+	const issues = (error as { issues?: unknown }).issues;
+	return Array.isArray(issues) && issues.every((issue) => issue && typeof issue === 'object' && typeof (issue as ValidationIssueLike).message === 'string');
+}
+
+export function zodIssuesMessage(error: Pick<ZodError, 'issues'> | { issues: ValidationIssueLike[] }): string {
+	return error.issues
+		.map((issue) => {
+			const path = Array.isArray(issue.path) ? issue.path.join('.') : '';
+			return path ? `${path}: ${String(issue.message)}` : String(issue.message);
+		})
+		.join('; ');
 }
 
 export function toHttpErrorResponse(error: unknown): { status: number; body: HttpErrorResponse } {
-	if (error instanceof ZodError) {
+	if (error instanceof ZodError || hasValidationIssues(error)) {
 		return { status: 400, body: { error: 'invalid_params', message: zodIssuesMessage(error) } };
 	}
 	const statusCode = (error as FastifyError | null)?.statusCode;

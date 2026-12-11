@@ -25,7 +25,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'music_note',
 		description: '음성 채널에서 노래 재생, 대기열, 플레이리스트',
 		commands: ['music', 'play', 'skip', 'stop', 'nowplaying', 'queue', 'playlist', 'favorites'],
-		componentNamespaces: ['controller', 'filter', 'search', 'library', 'playlist-add', 'skip-vote', 'queue'],
+		componentNamespaces: ['controller', 'filter', 'search', 'library', 'playlist-add', 'skip-vote', 'queue', 'panel'],
 		messageFeatures: [{ id: 'music-channel', summary: '음악 고정 채널에 곡 이름이나 링크를 쓰면 바로 재생해요' }],
 		toggleable: true
 	},
@@ -36,7 +36,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'people',
 		description: '역할 패널, 티켓, 프로필, 출석, 나눔, 인사 메시지',
 		commands: ['rolepanel', 'ticket', 'profile', 'checkin', 'announce', 'giveaway'],
-		componentNamespaces: ['role-panel', 'ticket', 'giveaway'],
+		componentNamespaces: ['role-panel', 'ticket', 'giveaway', 'giveaway-setup'],
 		messageFeatures: [
 			{ id: 'greeting', summary: '새 멤버가 오고 갈 때 인사 메시지와 카드를 보내요' },
 			{ id: 'counting', summary: '카운팅 채널에서 다 같이 숫자를 이어 세요' },

@@ -98,3 +98,5 @@ export const WsMessageSchema = z.discriminatedUnion('op', [
 		payload: ShardStatsPayloadSchema
 	})
 ]);
+
+export type ParsedWsMessage = z.infer<typeof WsMessageSchema>;

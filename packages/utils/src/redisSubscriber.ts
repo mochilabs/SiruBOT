@@ -9,7 +9,8 @@ export interface RedisSubscriberLogger {
 
 export interface RedisSubscriberBinding {
 	channel: string;
-	onMessage: (raw: string) => void;
+	pattern?: boolean;
+	onMessage: (raw: string, channel?: string) => void;
 }
 
 export interface ManagedRedisSubscriberOptions {
@@ -17,6 +18,7 @@ export interface ManagedRedisSubscriberOptions {
 	url: string;
 	logger: RedisSubscriberLogger;
 	bindings: RedisSubscriberBinding[];
+	createClient?: () => RedisClientType | null;
 	reconnectDelayMs?: number;
 	reconnectMaxDelayMs?: number;
 }
@@ -49,7 +51,7 @@ export class ManagedRedisSubscriber {
 		const previous = this.subscriber;
 		let client: RedisClientType | null = null;
 		try {
-			client = createClient({ url: this.options.url }) as RedisClientType;
+			client = this.options.createClient?.() ?? (createClient({ url: this.options.url }) as RedisClientType);
 			const connecting = client;
 			connecting.on('error', (error) => this.options.logger.warn(`${this.options.name} 구독 오류: ${error.message}`));
 			// node-redis does not auto-reconnect after 'end'.
@@ -62,7 +64,11 @@ export class ManagedRedisSubscriber {
 
 			await connecting.connect();
 			for (const binding of this.options.bindings) {
-				await connecting.subscribe(binding.channel, (raw) => binding.onMessage(raw));
+				if (binding.pattern) {
+					await connecting.pSubscribe(binding.channel, (raw, channel) => binding.onMessage(raw, channel));
+				} else {
+					await connecting.subscribe(binding.channel, (raw, channel) => binding.onMessage(raw, channel));
+				}
 			}
 
 			if (this.stopped) {
@@ -105,8 +111,13 @@ export class ManagedRedisSubscriber {
 		const client = this.subscriber;
 		this.subscriber = null;
 		if (!client) return;
+		if (client.isReady === false) {
+			if (client.isOpen) client.destroy();
+			return;
+		}
 		for (const binding of this.options.bindings) {
-			await client.unsubscribe(binding.channel).catch(() => undefined);
+			const unsub = binding.pattern ? client.pUnsubscribe(binding.channel) : client.unsubscribe(binding.channel);
+			await unsub.catch(() => undefined);
 		}
 		await client.quit().catch(() => undefined);
 	}

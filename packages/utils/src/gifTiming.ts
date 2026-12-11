@@ -1,3 +1,5 @@
+import { BoundedMap } from './boundedMap.js';
+
 export interface GifTiming {
 	width: number;
 	height: number;
@@ -72,10 +74,9 @@ export function parseGifDataUriTiming(dataUri: string | null | undefined): GifTi
 	} catch {
 		result = null;
 	}
-	if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value as string);
 	cache.set(dataUri, result);
 	return result;
 }
 
 const CACHE_LIMIT = 4;
-const cache = new Map<string, GifTiming | null>();
+const cache = new BoundedMap<string, GifTiming | null>(CACHE_LIMIT);

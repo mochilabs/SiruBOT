@@ -41,12 +41,14 @@ describe('scrubSecrets — Sentry 비밀 마스킹', () => {
 		const scrubbed = scrubSecrets({
 			url: 'https://discord.com/api/webhooks/123456789012345678/abcdEFGH-token_value',
 			endpoint: 'https://api.example.com/v1/weather?location=서울&token=secret123&scope=now',
+			oauth: 'https://id.twitch.tv/oauth2/token?client_id=abc&client_secret=supersecret&grant_type=client_credentials',
 			dsn: 'https://user:password@example.com/1'
 		});
 
 		expect(scrubbed).toEqual({
 			url: 'https://discord.com/api/webhooks/123456789012345678/[redacted]',
 			endpoint: 'https://api.example.com/v1/weather?location=서울&token=[redacted]&scope=now',
+			oauth: 'https://id.twitch.tv/oauth2/token?client_id=abc&client_secret=[redacted]&grant_type=client_credentials',
 			dsn: 'https://[redacted]@example.com/1'
 		});
 	});

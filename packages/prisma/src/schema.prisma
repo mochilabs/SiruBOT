@@ -99,7 +99,6 @@ model CustomCommand {
   guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@unique([guildId, name])
-  @@index([guildId])
 }
 
 model GuildAsset {
@@ -201,7 +200,6 @@ model FeatureDailyUse {
   count   Int      @default(0)
 
   @@id([day, feature])
-  @@index([day])
 }
 
 enum ScheduledJobStatus {

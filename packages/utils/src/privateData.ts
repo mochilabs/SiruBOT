@@ -17,10 +17,24 @@ export function resolvePrivateDataKeys(env: EnvLike = process.env): PrivateDataK
 	};
 }
 
-/** 프로덕션에서 키 없이 평문으로 쓰지 않게 기동 단계에서 막아요. */
+const MIN_PRODUCTION_KEY_LENGTH = 32;
+const PLACEHOLDER_KEYS = new Set(['youshallnotpass', 'changeme', 'secret', 'password', 'key']);
+
+/** 프로덕션에서 키 없이 평문으로 쓰지 않고 약한 키나 AUTH_KEY 재사용을 기동 단계에서 막아요. */
 export function assertPrivateDataKey(env: EnvLike = process.env): void {
-	if (env.NODE_ENV === 'production' && !env.DATA_ENCRYPTION_KEY?.trim()) {
+	if (env.NODE_ENV !== 'production') return;
+	const key = env.DATA_ENCRYPTION_KEY?.trim() ?? '';
+	if (!key) {
 		throw new Error('프로덕션에서는 DATA_ENCRYPTION_KEY가 필요해요 (AI 기억·대화 기록 암호화). AUTH_KEY와 다른 무작위 값을 설정해 주세요.');
+	}
+	if (PLACEHOLDER_KEYS.has(key.toLowerCase()) || key.length < MIN_PRODUCTION_KEY_LENGTH) {
+		throw new Error(`프로덕션에서 DATA_ENCRYPTION_KEY가 너무 약해요 (${MIN_PRODUCTION_KEY_LENGTH}자 이상의 무작위 키가 필요해요).`);
+	}
+	const authKeys = [env.AUTH_KEY, env.DATA_API_AUTH_KEY, env.NOTIFIER_AUTH_KEY]
+		.map((value) => value?.trim())
+		.filter((value): value is string => Boolean(value));
+	if (authKeys.includes(key)) {
+		throw new Error('프로덕션에서는 DATA_ENCRYPTION_KEY를 AUTH_KEY와 다른 값으로 설정해야 해요.');
 	}
 }
 
@@ -77,6 +91,29 @@ export function needsResealText(stored: string | null, keys: PrivateDataKeys): b
 	if (!keys.primary || stored === null) return false;
 	if (!stored.startsWith(TEXT_PREFIX)) return true;
 	return !decryptsWith(stored.slice(TEXT_PREFIX.length), keys.primary);
+}
+
+async function resealBatches<TRow>(
+	fetchBatch: (cursor: string | undefined, take: number) => PromiseLike<TRow[]>,
+	getCursor: (row: TRow) => string,
+	resealRow: (row: TRow) => Promise<'skip' | 'unreadable' | number>,
+	batchSize: number
+): Promise<{ resealed: number; unreadable: number }> {
+	let resealed = 0;
+	let unreadable = 0;
+	let cursor: string | undefined;
+	for (;;) {
+		const rows = await fetchBatch(cursor, batchSize);
+		if (rows.length === 0) break;
+		cursor = getCursor(rows[rows.length - 1]!);
+		for (const row of rows) {
+			const outcome = await resealRow(row);
+			if (outcome === 'unreadable') unreadable++;
+			else if (typeof outcome === 'number') resealed += outcome;
+		}
+		if (rows.length < batchSize) break;
+	}
+	return { resealed, unreadable };
 }
 
 // --- UserMemory ---
@@ -201,28 +238,22 @@ export class UserMemoryStore {
 	public async resealAll(db: UserMemoryDb, batchSize = 200): Promise<{ resealed: number; unreadable: number }> {
 		const keys = this.keys;
 		if (!keys.primary) return { resealed: 0, unreadable: 0 };
-		let resealed = 0;
-		let unreadable = 0;
-		let cursor: string | undefined;
-		for (;;) {
-			const rows = await db.userMemory.findMany({
-				orderBy: { userId: 'asc' },
-				take: batchSize,
-				...(cursor ? { cursor: { userId: cursor }, skip: 1 } : {})
-			});
-			if (rows.length === 0) break;
-			cursor = rows[rows.length - 1]!.userId;
-			for (const row of rows) {
+		return resealBatches(
+			(cursor, take) =>
+				db.userMemory.findMany({
+					orderBy: { userId: 'asc' },
+					take,
+					...(cursor ? { cursor: { userId: cursor }, skip: 1 } : {})
+				}),
+			(row) => row.userId,
+			async (row) => {
 				const stale =
 					needsResealJson(row.longTerm, keys) || needsResealJson(row.shortTerm, keys) || needsResealText(row.shortTermSummary, keys);
-				if (!stale) continue;
+				if (!stale) return 'skip';
 				const opened = this.open(row);
-				if (opened.unreadable) {
-					unreadable++;
-					continue;
-				}
+				if (opened.unreadable) return 'unreadable';
 				// updatedAt 조건으로, 그 사이 다른 곳에서 쓴 행은 덮어쓰지 않아요.
-				await db.userMemory.updateMany({
+				const { count } = await db.userMemory.updateMany({
 					where: { userId: row.userId, updatedAt: row.updatedAt },
 					data: {
 						longTerm: opened.longTerm === null ? this.dbNull : sealJson(opened.longTerm, keys),
@@ -231,11 +262,10 @@ export class UserMemoryStore {
 						updatedAt: row.updatedAt
 					}
 				});
-				resealed++;
-			}
-			if (rows.length < batchSize) break;
-		}
-		return { resealed, unreadable };
+				return count;
+			},
+			batchSize
+		);
 	}
 }
 
@@ -301,33 +331,26 @@ export class ChannelChatHistoryStore {
 	public async resealAll(db: ChannelChatHistoryDb, batchSize = 100): Promise<{ resealed: number; unreadable: number }> {
 		const keys = this.keys;
 		if (!keys.primary) return { resealed: 0, unreadable: 0 };
-		let resealed = 0;
-		let unreadable = 0;
-		let cursor: string | undefined;
-		for (;;) {
-			const rows = await db.channelChatHistory.findMany({
-				orderBy: { channelId: 'asc' },
-				take: batchSize,
-				...(cursor ? { cursor: { channelId: cursor }, skip: 1 } : {})
-			});
-			if (rows.length === 0) break;
-			cursor = rows[rows.length - 1]!.channelId;
-			for (const row of rows) {
-				if (!needsResealJson(row.messages, keys)) continue;
+		return resealBatches(
+			(cursor, take) =>
+				db.channelChatHistory.findMany({
+					orderBy: { channelId: 'asc' },
+					take,
+					...(cursor ? { cursor: { channelId: cursor }, skip: 1 } : {})
+				}),
+			(row) => row.channelId,
+			async (row) => {
+				if (!needsResealJson(row.messages, keys)) return 'skip';
 				const messages = openJson(row.messages, keys);
-				if (messages === undefined) {
-					unreadable++;
-					continue;
-				}
-				await db.channelChatHistory.updateMany({
+				if (messages === undefined) return 'unreadable';
+				const { count } = await db.channelChatHistory.updateMany({
 					where: { channelId: row.channelId, updatedAt: row.updatedAt },
 					// 보존 기간이 updatedAt 기준이라 재봉인이 시계를 돌려놓지 않게 그대로 둬요.
 					data: { messages: sealJson(messages, keys), updatedAt: row.updatedAt }
 				});
-				resealed++;
-			}
-			if (rows.length < batchSize) break;
-		}
-		return { resealed, unreadable };
+				return count;
+			},
+			batchSize
+		);
 	}
 }

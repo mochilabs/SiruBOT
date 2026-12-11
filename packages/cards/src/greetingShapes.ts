@@ -1,10 +1,8 @@
 // Shapes are inset by half the stroke width so borders stay inside the box.
 import type { GreetingShapeKind, GreetingShapeLayer } from '@sirubot/utils/memberGreeting';
-import type { CardElement } from './kit.js';
+import { round2 as round, type CardElement } from './kit.js';
 
 type Attrs = Record<string, string | number>;
-
-const round = (value: number): number => Math.round(value * 100) / 100;
 
 function svgEl(type: string, attrs: Attrs, children?: CardElement[]): CardElement {
 	return { type, props: { ...attrs, ...(children ? { children } : {}) } } as unknown as CardElement;

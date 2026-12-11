@@ -1,5 +1,9 @@
 import * as Sentry from '@sentry/node';
 import { nodeProfilingIntegration } from '@sentry/profiling-node';
+import { Logger, type ILogObj } from 'tslog';
+import { getLoggerSettings } from './logger.js';
+
+const sentryLogger = new Logger<ILogObj>(getLoggerSettings('Sentry'));
 
 export type SentryInitOptions = {
 	dsn?: string;
@@ -14,7 +18,7 @@ export function initSentry(options: SentryInitOptions = {}): void {
 	const dsn = options.dsn ?? process.env.SENTRY_DSN;
 
 	if (!dsn) {
-		console.info('[Sentry] SENTRY_DSN not set, Sentry is disabled.');
+		sentryLogger.info('SENTRY_DSN not set, Sentry is disabled.');
 		return;
 	}
 
@@ -36,7 +40,7 @@ export function initSentry(options: SentryInitOptions = {}): void {
 
 	if (options.service) Sentry.setTag('service', options.service);
 
-	console.info(`[Sentry] Initialized (env: ${environment}, release: ${release}${options.service ? `, service: ${options.service}` : ''})`);
+	sentryLogger.info(`Initialized (env: ${environment}, release: ${release}${options.service ? `, service: ${options.service}` : ''})`);
 }
 
 export function captureSentryException(error: unknown): void {
@@ -55,7 +59,7 @@ const SECRET_KEY_PATTERN = /(authoriz|token|secret|passw|api[-_]?key|credential)
 const BEARER_TOKEN_PATTERN = /(Bearer\s+)\S+/gi;
 const URL_SECRET_PATTERNS: readonly [RegExp, string][] = [
 	[/(https:\/\/[^\s"'?#]*?\/webhooks\/\d+\/)[^\s"'?#]+/gi, '$1[redacted]'],
-	[/([?&](?:token|key|api_key|apikey|access_token|refresh_token|secret|sig|signature|password)=)[^&\s"']+/gi, '$1[redacted]'],
+	[/([?&](?:token|key|api_key|apikey|access_token|refresh_token|secret|client_secret|sig|signature|password)=)[^&\s"']+/gi, '$1[redacted]'],
 	[/(https?:\/\/)[^\s/"'@]+:[^\s/"'@]+@/gi, '$1[redacted]@']
 ];
 const SCRUB_MAX_DEPTH = 6;

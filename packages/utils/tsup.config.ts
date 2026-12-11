@@ -43,7 +43,9 @@ export default createConfig({
 		'src/brand.ts',
 		'src/lrc.ts',
 		'src/incidentNotice.ts',
-		'src/dataApiContract.ts'
+		'src/dataApiContract.ts',
+		'src/publicHost.ts',
+		'src/snowflake.ts'
 	],
 	format: ['esm', 'cjs'],
 	dts: true,

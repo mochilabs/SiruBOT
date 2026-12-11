@@ -44,8 +44,11 @@ describe('resolveRedisSigningKey', () => {
 		expect(resolveRedisSigningKey({})).toBe('');
 	});
 
-	it('프로덕션에서 키가 없으면 시작을 거부해요', () => {
+	it('프로덕션에서 키가 없거나 약하면 시작을 거부해요', () => {
+		const strongKey = 'a'.repeat(32);
 		expect(() => resolveRedisSigningKey({ NODE_ENV: 'production' })).toThrow();
-		expect(resolveRedisSigningKey({ NODE_ENV: 'production', AUTH_KEY: 'auth-key' })).toBe('auth-key');
+		expect(() => resolveRedisSigningKey({ NODE_ENV: 'production', AUTH_KEY: 'auth-key' })).toThrow(/너무 약해요/);
+		expect(() => resolveRedisSigningKey({ NODE_ENV: 'production', REDIS_AUTH_KEY: 'youshallnotpass' })).toThrow(/너무 약해요/);
+		expect(resolveRedisSigningKey({ NODE_ENV: 'production', AUTH_KEY: strongKey })).toBe(strongKey);
 	});
 });

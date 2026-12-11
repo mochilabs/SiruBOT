@@ -2,8 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
 	PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS,
-	PLAYER_WEB_SEEK_MAX_MS,
-	playerWebControlActionSchema,
+	playerWebControlRequestSchema,
 	playerWebPlayUriSchema,
 	redisIdSchema
 } from '@sirubot/utils';
@@ -123,19 +122,7 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 		playlistId: z.string().uuid(),
 		trackIds: z.array(z.string().min(1).max(64)).min(1).max(PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS).optional()
 	});
-	const playerWebControlSchema = z.object({
-		guildId: redisIdSchema,
-		userId: playerUserIdSchema,
-		action: playerWebControlActionSchema,
-		value: z.number().int().min(0).max(150).optional(),
-		index: z.number().int().min(0).max(999).optional(),
-		from: z.number().int().min(0).max(999).optional(),
-		to: z.number().int().min(0).max(999).optional(),
-		positionMs: z.number().int().min(0).max(PLAYER_WEB_SEEK_MAX_MS).optional(),
-		toggles: z.array(z.string()).max(10).optional(),
-		bands: z.array(z.number().finite()).length(10).optional(),
-		presetId: z.string().trim().min(1).max(64).optional()
-	});
+	const playerWebControlSchema = playerWebControlRequestSchema.and(z.object({ userId: playerUserIdSchema }));
 	const playerVoiceContextQuery = z.object({ userId: playerUserIdSchema });
 
 	function replyPlayerWebResult(reply: ReplySink, result: PlayerWebResult): unknown {
@@ -210,24 +197,9 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 
 	fastify.post('/v1/internal/player/control', async (request, reply) => {
 		try {
-			const { guildId, userId, action, value, index, from, to, positionMs, toggles, bands, presetId } = playerWebControlSchema.parse(
-				request.body
-			);
-			const result = await requestPlayerWeb({
-				requestId: crypto.randomUUID(),
-				guildId,
-				userId,
-				kind: 'control',
-				action,
-				...(value !== undefined ? { value } : {}),
-				...(index !== undefined ? { index } : {}),
-				...(from !== undefined ? { from } : {}),
-				...(to !== undefined ? { to } : {}),
-				...(positionMs !== undefined ? { positionMs } : {}),
-				...(toggles !== undefined ? { toggles } : {}),
-				...(bands !== undefined ? { bands } : {}),
-				...(presetId !== undefined ? { presetId } : {})
-			});
+			const raw = typeof request.body === 'object' && request.body !== null ? (request.body as Record<string, unknown>) : {};
+			const payload = playerWebControlSchema.parse({ ...raw, requestId: crypto.randomUUID(), kind: 'control' });
+			const result = await requestPlayerWeb(payload);
 			metrics.request('player-web-control');
 			return replyPlayerWebResult(reply, result);
 		} catch (error) {

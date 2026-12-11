@@ -24,6 +24,12 @@ describe('toHttpErrorResponse', () => {
 		expect(body.message).toContain('id:');
 	});
 
+	it('다른 zod 인스턴스의 duck-typed issues 오류도 400 invalid_params로 매핑돼요', () => {
+		const { status, body } = toHttpErrorResponse({ issues: [{ path: ['guildId'], message: '올바른 ID가 아니에요.' }] });
+		expect(status).toBe(400);
+		expect(body).toEqual({ error: 'invalid_params', message: 'guildId: 올바른 ID가 아니에요.' });
+	});
+
 	it('Fastify 4xx statusCode는 코드·한국어 문구로 매핑돼요', () => {
 		expect(toHttpErrorResponse({ statusCode: 404 })).toEqual({
 			status: 404,

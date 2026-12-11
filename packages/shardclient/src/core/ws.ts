@@ -1,6 +1,6 @@
 import WebSocket from 'ws';
 import { type ILogger } from '../types/logger.ts';
-import { type WsMessage, WsMessageSchema } from '../ws-types/index.ts';
+import { type ParsedWsMessage, type WsMessage, WsMessageSchema, type WsOp } from '../ws-types/index.ts';
 
 export type WebsocketOptions = {
 	logger: ILogger;
@@ -10,14 +10,14 @@ export type WebsocketOptions = {
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
-export type WsEventHandler = (message: WsMessage) => void;
+export type WsEventHandler<Op extends WsOp = WsOp> = (message: Extract<ParsedWsMessage, { op: Op }>) => void;
 
 export class ShardWebSocket {
 	private ws: WebSocket | null = null;
 	private readonly serverURL: string;
 	private readonly logger: ILogger;
 	private readonly authKey?: string;
-	private handlers: Map<string, WsEventHandler[]> = new Map();
+	private handlers: Map<WsOp, Array<(message: ParsedWsMessage) => void>> = new Map();
 	private isDestroyed = false;
 	private onCloseCallback: ((code: number, reason: string) => void) | null = null;
 
@@ -124,13 +124,13 @@ export class ShardWebSocket {
 		this.ws?.terminate();
 	}
 
-	public on(op: string, handler: WsEventHandler): void {
+	public on<Op extends WsOp>(op: Op, handler: WsEventHandler<Op>): void {
 		const handlers = this.handlers.get(op) || [];
-		handlers.push(handler);
+		handlers.push(handler as (message: ParsedWsMessage) => void);
 		this.handlers.set(op, handlers);
 	}
 
-	public removeAllListeners(op?: string): void {
+	public removeAllListeners(op?: WsOp): void {
 		if (op) {
 			this.handlers.delete(op);
 		} else {
@@ -138,7 +138,7 @@ export class ShardWebSocket {
 		}
 	}
 
-	private emit(op: string, message: WsMessage): void {
+	private emit(op: WsOp, message: ParsedWsMessage): void {
 		const handlers = this.handlers.get(op);
 		if (handlers) {
 			for (const handler of handlers) {
@@ -152,6 +152,7 @@ export class ShardWebSocket {
 		this.onCloseCallback = null;
 		if (this.ws) {
 			this.ws.removeAllListeners();
+			this.ws.on('error', () => {});
 			this.ws.close();
 		}
 		this.handlers.clear();

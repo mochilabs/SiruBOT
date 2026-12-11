@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isPublicHttpUrl } from '../publicHost.js';
 
 export const EMBED_FIX_SITES = ['x', 'instagram', 'booth', 'tiktok', 'reddit', 'pixiv', 'threads'] as const;
 export type EmbedFixSite = (typeof EMBED_FIX_SITES)[number];
@@ -74,41 +75,18 @@ export const THREADS_FIX_DOMAIN = 'fixthreads.seria.moe';
 
 const EMBED_FIX_LINK_MAX = 2;
 
-export interface EmbedFixXLink {
-	site: 'x';
+export interface EmbedFixSiteSwapLink<TSite extends Exclude<EmbedFixSite, 'booth'> = Exclude<EmbedFixSite, 'booth'>> {
+	site: TSite;
 	original: string;
 	fixed: string;
 }
 
-export interface EmbedFixInstagramLink {
-	site: 'instagram';
-	original: string;
-	fixed: string;
-}
-
-export interface EmbedFixTikTokLink {
-	site: 'tiktok';
-	original: string;
-	fixed: string;
-}
-
-export interface EmbedFixRedditLink {
-	site: 'reddit';
-	original: string;
-	fixed: string;
-}
-
-export interface EmbedFixPixivLink {
-	site: 'pixiv';
-	original: string;
-	fixed: string;
-}
-
-export interface EmbedFixThreadsLink {
-	site: 'threads';
-	original: string;
-	fixed: string;
-}
+export type EmbedFixXLink = EmbedFixSiteSwapLink<'x'>;
+export type EmbedFixInstagramLink = EmbedFixSiteSwapLink<'instagram'>;
+export type EmbedFixTikTokLink = EmbedFixSiteSwapLink<'tiktok'>;
+export type EmbedFixRedditLink = EmbedFixSiteSwapLink<'reddit'>;
+export type EmbedFixPixivLink = EmbedFixSiteSwapLink<'pixiv'>;
+export type EmbedFixThreadsLink = EmbedFixSiteSwapLink<'threads'>;
 
 export interface EmbedFixBoothLink {
 	site: 'booth';
@@ -222,13 +200,15 @@ export interface EmbedFixMetadataRequestLink {
 	fixedUrl?: string;
 }
 
+const publicHttpUrlSchema = z.string().url().refine(isPublicHttpUrl, '내부 또는 사설 주소는 사용할 수 없어요.');
+
 export const embedFixMetadataRequestSchema = z.object({
 	links: z
 		.array(
 			z.object({
 				site: embedFixSiteSchema,
-				url: z.string().url(),
-				fixedUrl: z.string().url().optional()
+				url: publicHttpUrlSchema,
+				fixedUrl: publicHttpUrlSchema.optional()
 			})
 		)
 		.min(1)
