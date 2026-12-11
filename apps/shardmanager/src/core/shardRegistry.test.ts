@@ -6,7 +6,7 @@ import type { DiscordNotifier } from '../utils/discordNotifier.ts';
 function createNotifierStub() {
 	return {
 		allShardsReady: vi.fn<(shardCount: number) => Promise<void>>().mockResolvedValue(undefined),
-		shardHeartbeatTimeout: vi.fn<(wsId: string, shardIds: number[]) => Promise<void>>().mockResolvedValue(undefined)
+		shardHeartbeatTimeout: vi.fn<(wsId: string, shardIds: number[], hostname?: string) => Promise<void>>().mockResolvedValue(undefined)
 	};
 }
 
@@ -183,7 +183,7 @@ describe('ShardRegistry', () => {
 
 			vi.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS + 15_000);
 
-			expect(notifier.shardHeartbeatTimeout).toHaveBeenCalledWith('ws-a', shardIds);
+			expect(notifier.shardHeartbeatTimeout).toHaveBeenCalledWith('ws-a', shardIds, 'host-a');
 			expect(socket.close).toHaveBeenCalled();
 			expect(registry.getProcess('ws-a')).toBeUndefined();
 
@@ -203,7 +203,7 @@ describe('ShardRegistry', () => {
 			expect(registry.getProcess('ws-a')).toBeDefined();
 
 			vi.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS + 15_000);
-			expect(notifier.shardHeartbeatTimeout).toHaveBeenCalledWith('ws-a', shardIds);
+			expect(notifier.shardHeartbeatTimeout).toHaveBeenCalledWith('ws-a', shardIds, 'host-ws-a');
 			expect(registry.getProcess('ws-a')).toBeUndefined();
 		});
 	});

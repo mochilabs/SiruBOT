@@ -1,6 +1,7 @@
 import { Innertube, Utils, YTNodes } from 'youtubei.js';
 import { getLogger } from '../utils/logger.ts';
 import { outboundPool, RouteBlockedError, type OutboundRoute } from '../utils/proxyPool.ts';
+import { createSemaphore } from '../utils/semaphore.ts';
 import { assertNotBotChecked, youtubeClientFor } from './youtubeClient.ts';
 
 const logger = getLogger('chapters');
@@ -14,20 +15,7 @@ export interface YouTubeChapter {
 
 const SEARCH_FALLBACK_MIN_DURATION_MS = 15 * 60_000;
 const MAX_CONCURRENT_LOOKUPS = 4;
-
-let activeLookups = 0;
-const waitingLookups: Array<() => void> = [];
-
-async function limitedLookup<T>(task: () => Promise<T>): Promise<T> {
-	if (activeLookups >= MAX_CONCURRENT_LOOKUPS) await new Promise<void>((resolve) => waitingLookups.push(resolve));
-	activeLookups++;
-	try {
-		return await task();
-	} finally {
-		activeLookups--;
-		waitingLookups.shift()?.();
-	}
-}
+const limitedLookup = createSemaphore(MAX_CONCURRENT_LOOKUPS);
 
 function toChapters(raw: { name: string; startMs: number }[], durationMs: number): YouTubeChapter[] {
 	const unique = new Map<number, string>();

@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import type { SocialEvent } from '@sirubot/utils';
-import { ChzzkApiError, fetchChzzkLiveStatus, fetchChzzkLiveThumbnail, type ChzzkLiveStatus, type FetchFn } from './chzzkApi.ts';
+import { ChzzkApiError, fetchChzzkLiveStatus, fetchChzzkLiveThumbnail, type ChzzkLiveStatus } from './chzzkApi.ts';
+import type { FetchFn } from '../utils/fetch.ts';
 import { BREAKER_THRESHOLD, SubscriptionPoller, type PollOutcome } from './pollingLoop.ts';
 import type { NotifierRedis } from './redis.ts';
 import { getLogger } from '../utils/logger.ts';

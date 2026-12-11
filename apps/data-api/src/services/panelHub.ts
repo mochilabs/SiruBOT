@@ -1,5 +1,5 @@
 import { getLogger } from '../utils/logger.ts';
-import { createRequestReplyHub } from '../utils/requestReplyHub.ts';
+import { createRequestReplyHub, type HubFailureReason } from '../utils/requestReplyHub.ts';
 import { panelPostRpc, roleValidationRpc } from '@sirubot/utils';
 
 const logger = getLogger('panelHub');
@@ -7,11 +7,12 @@ const logger = getLogger('panelHub');
 const TIMEOUT_MS = 10_000;
 const PENDING_LIMIT = 50;
 
-export type PanelRelayFailureReason = 'redis_unavailable' | 'timeout' | 'bot_error';
+export type PanelRelayFailureReason = HubFailureReason;
 
 export type PanelPostResult =
-	{ ok: true; messageId?: string; channelId?: string } | { ok: false; reason: PanelRelayFailureReason; message: string | null };
-export type RoleValidationResult = { ok: true; invalidRoleIds: string[] } | { ok: false; reason: PanelRelayFailureReason; message: string | null };
+	{ ok: true; messageId?: string; channelId?: string } | { ok: false; reason: HubFailureReason; message: string | null; code?: string };
+export type RoleValidationResult =
+	{ ok: true; invalidRoleIds: string[] } | { ok: false; reason: HubFailureReason; message: string | null; code?: string };
 
 interface PanelPendingMeta {
 	guildId: string;
@@ -27,7 +28,8 @@ const panelPostHub = createRequestReplyHub<typeof panelPostRpc, PanelPendingMeta
 	capacity: PENDING_LIMIT,
 	matches: (response, meta) => response.guildId === meta.guildId,
 	toResult: (response) => {
-		if (response.error) return { ok: false, reason: 'bot_error', message: response.error };
+		const code = (response as { code?: string }).code;
+		if (response.error) return { ok: false, reason: 'bot_error', message: response.error, ...(code ? { code } : {}) };
 		return { ok: true, messageId: response.messageId, channelId: response.channelId };
 	},
 	timeoutResult: () => ({ ok: false, reason: 'timeout', message: null }),
@@ -44,7 +46,8 @@ const roleValidationHub = createRequestReplyHub<typeof roleValidationRpc, PanelP
 	capacity: PENDING_LIMIT,
 	matches: (response, meta) => response.guildId === meta.guildId,
 	toResult: (response) => {
-		if (response.error) return { ok: false, reason: 'bot_error', message: response.error };
+		const code = (response as { code?: string }).code;
+		if (response.error) return { ok: false, reason: 'bot_error', message: response.error, ...(code ? { code } : {}) };
 		return { ok: true, invalidRoleIds: response.invalidRoleIds ?? [] };
 	},
 	timeoutResult: () => ({ ok: false, reason: 'timeout', message: null }),
@@ -52,10 +55,6 @@ const roleValidationHub = createRequestReplyHub<typeof roleValidationRpc, PanelP
 });
 
 export async function startPanelHub(redisUrl: string | undefined): Promise<void> {
-	if (!redisUrl) {
-		logger.warn('REDIS_URL is not set, panel hub will not receive responses (all requests fail as redis_unavailable)');
-		return;
-	}
 	await panelPostHub.start(redisUrl);
 	await roleValidationHub.start(redisUrl);
 }

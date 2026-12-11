@@ -44,6 +44,8 @@ export function getCardRenderer(): Promise<{ renderer: Renderer; hasFont: boolea
 	return rendererPromise;
 }
 
+export const ellipsis = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const satisfies CSSProperties;
+
 export function Box({ style, children }: { style?: CSSProperties; children?: ReactNode }): ReactNode {
 	return <div style={{ display: 'flex', ...style }}>{children}</div>;
 }

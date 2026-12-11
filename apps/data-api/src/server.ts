@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/node';
 import Fastify from 'fastify';
 import { registerAppErrorHandler } from '@sirubot/app-kit';
 import { captureSentryException } from '@sirubot/utils/sentry';
@@ -6,6 +5,7 @@ import type { Env } from './config/env.ts';
 import auth from './plugins/auth.ts';
 import { sharedCache } from './utils/cache.ts';
 import { getLogger } from './utils/logger.ts';
+import { OpenAICompatClient } from './providers/openaiCompat.ts';
 import { OpenAICompatTranslationProvider } from './providers/translate.ts';
 import { registerRoutes } from './routes/index.ts';
 import { getCardRenderer } from './renderers/shared/takumiKit.tsx';
@@ -59,7 +59,7 @@ export async function buildServer(env: Env) {
 	if (!translationProvider.available) {
 		logger.warn('Translation provider not configured, serving raw horoscopes (translated:false)');
 	}
-	const draftProvider = new OpenAICompatTranslationProvider(
+	const draftProvider = new OpenAICompatClient(
 		env.OPENAI_COMPATIBLE_API_URL.replace(/\/+$/, ''),
 		(env.OPENAI_API_KEY ?? '').trim(),
 		env.CUSTOM_COMMAND_DRAFT_MODEL ?? env.TRANSLATION_MODEL
@@ -73,7 +73,6 @@ export async function buildServer(env: Env) {
 		reply.header('x-request-id', request.id);
 	});
 	registerAppErrorHandler(fastify, { logger, onServerError: captureSentryException });
-	Sentry.setupFastifyErrorHandler(fastify);
 
 	const guildPurge = createGuildPurgeDeps({
 		storageUrl: env.STORAGE_URL,
@@ -99,7 +98,8 @@ export async function buildServer(env: Env) {
 		storageAuthKey: env.storageAuthKey,
 		ttsUrl: env.SIRU_TTS_URL,
 		guildPurge,
-		transcriptKeys
+		transcriptKeys,
+		nowPlayingProgressStepMs: env.NOTIFIER_CARD_PROGRESS_STEP_MS
 	});
 
 	const stopScheduler = startOhaasaScheduler(env, translationProvider);

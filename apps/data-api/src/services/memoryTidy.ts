@@ -10,11 +10,10 @@ import {
 	type MemoryCategory,
 	type MemorySections
 } from '@sirubot/utils';
-import { msUntilKst } from '@sirubot/utils/kst';
 import { UserMemoryStore, type UserMemoryDb } from '@sirubot/utils/privateData';
 import { getLogger } from '../utils/logger.ts';
 import { sharedCache } from '../utils/cache.ts';
-import { parseClock } from '../utils/parseClock.ts';
+import { scheduleDailyKst } from '../utils/scheduleDailyKst.ts';
 import type { TranslationProvider } from '../providers/translate.ts';
 
 const logger = getLogger('memory-tidy');
@@ -201,41 +200,22 @@ async function runMemoryTidy(db: PrismaClient, provider: TranslationProvider, ba
 	return memoryTidyStatus();
 }
 
-function msUntilNext(at: string, jitterMaxMs = 30 * 60_000): number {
-	const { hour, minute } = parseClock(at, { hour: 0, minute: 0 });
-	return Math.max(60_000, msUntilKst(new Date(), hour, minute, jitterMaxMs));
-}
-
 export function startMemoryTidyScheduler(
 	db: PrismaClient | null,
 	provider: TranslationProvider,
 	options: { enabled: boolean; at: string; batchSize: number }
 ): () => void {
-	let stopped = false;
-	let timer: NodeJS.Timeout | null = null;
-
 	if (!db || !provider.available || !options.enabled) {
 		logger.warn(`memory tidy disabled (db: ${Boolean(db)}, provider: ${provider.available}, enabled: ${options.enabled})`);
-		return () => {
-			stopped = true;
-		};
+		return () => {};
 	}
 
-	const tick = () => {
-		if (stopped) return;
-		// Sample jitter once so the timer and stats.nextRunAt match.
-		const delayMs = msUntilNext(options.at);
-		stats.nextRunAt = Date.now() + delayMs;
-		timer = setTimeout(() => {
-			if (stopped) return;
-			void runMemoryTidy(db, provider, options.batchSize).finally(tick);
-		}, delayMs);
-		timer.unref?.();
-	};
-
-	tick();
-	return () => {
-		stopped = true;
-		if (timer) clearTimeout(timer);
-	};
+	return scheduleDailyKst({
+		at: options.at,
+		fallback: { hour: 0, minute: 0 },
+		onScheduled: (nextRunAt) => {
+			stats.nextRunAt = nextRunAt;
+		},
+		run: () => runMemoryTidy(db, provider, options.batchSize)
+	});
 }

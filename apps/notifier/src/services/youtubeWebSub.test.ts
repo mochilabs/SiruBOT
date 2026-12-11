@@ -5,9 +5,9 @@ import {
 	parseYouTubeAtomFeed,
 	resolveYouTubeChannel,
 	subscribeYouTubeChannel,
-	verifyWebSubSignature,
-	type YouTubeFetchFn
+	verifyWebSubSignature
 } from './youtubeWebSub.ts';
+import type { FetchFn } from '../utils/fetch.ts';
 
 const CHANNEL_ID = 'UCxxxxxxxxxxxxxxxxxxxxxx';
 const SECRET = 'hub-secret';
@@ -97,14 +97,14 @@ describe('verifyWebSubSignature', () => {
 
 describe('resolveYouTubeChannel', () => {
 	it('resolves a direct UC id without any fetch', async () => {
-		const fetchFn: YouTubeFetchFn = vi.fn();
+		const fetchFn: FetchFn = vi.fn();
 		const resolved = await resolveYouTubeChannel(`${CHANNEL_ID}`, fetchFn);
 		expect(resolved).toEqual({ channelId: CHANNEL_ID, channelName: null });
 		expect(fetchFn).not.toHaveBeenCalled();
 	});
 
 	it('resolves a handle by fetching the channel page', async () => {
-		const fetchFn: YouTubeFetchFn = vi.fn(async () =>
+		const fetchFn: FetchFn = vi.fn(async () =>
 			xmlResponse(`<html><title>시루 채널 - YouTube</title><script>{"channelId":"${CHANNEL_ID}"}</script></html>`)
 		);
 		const resolved = await resolveYouTubeChannel('@siru', fetchFn);
@@ -113,13 +113,13 @@ describe('resolveYouTubeChannel', () => {
 	});
 
 	it('throws when the page contains no channel id', async () => {
-		const fetchFn: YouTubeFetchFn = vi.fn(async () => xmlResponse('<html><title>없음 - YouTube</title></html>'));
+		const fetchFn: FetchFn = vi.fn(async () => xmlResponse('<html><title>없음 - YouTube</title></html>'));
 		await expect(resolveYouTubeChannel('@ghost', fetchFn)).rejects.toThrow('UC...');
 	});
 
 	it('fetches video and short links on www.youtube.com with the video id kept', async () => {
 		const page = `<html><script>{"channelId":"${CHANNEL_ID}"}</script></html>`;
-		const fetchFn: YouTubeFetchFn = vi.fn(async () => xmlResponse(page));
+		const fetchFn: FetchFn = vi.fn(async () => xmlResponse(page));
 		await resolveYouTubeChannel('https://m.youtube.com/watch?v=abc123', fetchFn);
 		await resolveYouTubeChannel('https://youtu.be/abc123?si=x', fetchFn);
 		expect(fetchFn).toHaveBeenNthCalledWith(1, 'https://www.youtube.com/watch?v=abc123', expect.anything());
@@ -127,7 +127,7 @@ describe('resolveYouTubeChannel', () => {
 	});
 
 	it('refuses non-YouTube hosts without fetching', async () => {
-		const fetchFn: YouTubeFetchFn = vi.fn();
+		const fetchFn: FetchFn = vi.fn();
 		await expect(resolveYouTubeChannel('http://169.254.169.254/latest/meta-data/', fetchFn)).rejects.toThrow('유튜브 주소만');
 		await expect(resolveYouTubeChannel('http://storage:3003/assets/', fetchFn)).rejects.toThrow('유튜브 주소만');
 		expect(fetchFn).not.toHaveBeenCalled();
@@ -136,7 +136,7 @@ describe('resolveYouTubeChannel', () => {
 
 describe('subscribeYouTubeChannel', () => {
 	it('returns true on hub acceptance', async () => {
-		const fetchFn: YouTubeFetchFn = vi.fn(async () => new Response('', { status: 202 }));
+		const fetchFn: FetchFn = vi.fn(async () => new Response('', { status: 202 }));
 		const ok = await subscribeYouTubeChannel({
 			channelId: CHANNEL_ID,
 			callbackUrl: 'https://example.com/pubsub/youtube',
@@ -147,11 +147,11 @@ describe('subscribeYouTubeChannel', () => {
 	});
 
 	it('returns false on hub rejection or network failure', async () => {
-		const rejected: YouTubeFetchFn = vi.fn(async () => new Response('', { status: 500 }));
+		const rejected: FetchFn = vi.fn(async () => new Response('', { status: 500 }));
 		expect(await subscribeYouTubeChannel({ channelId: CHANNEL_ID, callbackUrl: 'https://example.com', secret: SECRET, fetchFn: rejected })).toBe(
 			false
 		);
-		const offline: YouTubeFetchFn = vi.fn(async () => {
+		const offline: FetchFn = vi.fn(async () => {
 			throw new Error('network down');
 		});
 		expect(await subscribeYouTubeChannel({ channelId: CHANNEL_ID, callbackUrl: 'https://example.com', secret: SECRET, fetchFn: offline })).toBe(
@@ -163,12 +163,12 @@ describe('subscribeYouTubeChannel', () => {
 describe('fetchYouTubeUploadsFeed', () => {
 	it('returns the raw feed xml', async () => {
 		const xml = feedXml(entryXml('abc', '제목', '2026-10-19T10:00:00.000Z'));
-		const fetchFn: YouTubeFetchFn = vi.fn(async () => xmlResponse(xml));
+		const fetchFn: FetchFn = vi.fn(async () => xmlResponse(xml));
 		expect(await fetchYouTubeUploadsFeed(CHANNEL_ID, fetchFn)).toBe(xml);
 	});
 
 	it('throws on non-2xx responses', async () => {
-		const fetchFn: YouTubeFetchFn = vi.fn(async () => xmlResponse('', 404));
+		const fetchFn: FetchFn = vi.fn(async () => xmlResponse('', 404));
 		await expect(fetchYouTubeUploadsFeed(CHANNEL_ID, fetchFn)).rejects.toThrow('HTTP 404');
 	});
 });

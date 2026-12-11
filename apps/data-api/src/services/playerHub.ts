@@ -1,4 +1,5 @@
 import {
+	ManagedRedisSubscriber,
 	PLAYER_STATE_CHANNEL_PATTERN,
 	guildIdFromPlayerStateChannel,
 	playerStateSchema,
@@ -6,8 +7,8 @@ import {
 	type PlayerStateResponse
 } from '@sirubot/utils';
 import { resolveRedisSigningKey, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { sharedCache } from '../utils/cache.ts';
 import { getLogger } from '../utils/logger.ts';
-import { HubSubscriber } from '../utils/hubSubscriber.ts';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
 
 const logger = getLogger('playerHub');
@@ -84,24 +85,28 @@ export function handlePlayerStateMessage(message: string, channel: string): void
 	}
 }
 
-const subscriber = new HubSubscriber({
-	name: 'player hub',
-	channel: PLAYER_STATE_CHANNEL_PATTERN,
-	pattern: true,
-	onMessage: handlePlayerStateMessage,
-	logger
-});
+let subscriber: ManagedRedisSubscriber | null = null;
 
 export async function startPlayerHub(redisUrl: string | undefined): Promise<void> {
 	if (!redisUrl) {
 		logger.warn('REDIS_URL is not set, player hub will have no live states (in-memory only)');
 		return;
 	}
-	await subscriber.start(redisUrl);
+	await subscriber?.stop();
+	subscriber = new ManagedRedisSubscriber({
+		name: 'player hub',
+		url: redisUrl,
+		logger,
+		createClient: () => sharedCache.getClient()?.duplicate() ?? null,
+		bindings: [{ channel: PLAYER_STATE_CHANNEL_PATTERN, pattern: true, onMessage: (raw, channel = '') => handlePlayerStateMessage(raw, channel) }]
+	});
+	await subscriber.start();
 }
 
 export async function stopPlayerHub(): Promise<void> {
-	await subscriber.stop();
+	const current = subscriber;
+	subscriber = null;
+	await current?.stop();
 }
 
 export function getPlayerState(guildId: string): PlayerStateResponse | null {
@@ -116,5 +121,5 @@ export function getPlayerState(guildId: string): PlayerStateResponse | null {
 }
 
 export function playerHubStatus(): { guilds: number; subscribed: boolean; staleMs: number } {
-	return { guilds: states.size, subscribed: subscriber.isSubscribed, staleMs: STALE_MS };
+	return { guilds: states.size, subscribed: subscriber?.isSubscribed ?? false, staleMs: STALE_MS };
 }

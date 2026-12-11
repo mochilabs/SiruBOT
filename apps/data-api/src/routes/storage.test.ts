@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 describe('transcript storage proxy', () => {
-	it('올릴 때 암호화해서 스토리지에 보내요', async () => {
+	it.each(['transcripts', 'ticket-transcripts'])('올릴 때 암호화해서 스토리지에 보내요 (%s)', async (prefix) => {
 		let sent: Buffer | null = null;
 		const app = await build(async (_url, init) => {
 			sent = Buffer.from(init?.body as Uint8Array);
@@ -29,7 +29,7 @@ describe('transcript storage proxy', () => {
 		});
 		const res = await app.inject({
 			method: 'PUT',
-			url: `/v1/storage/transcripts/${TRANSCRIPT_KEY}`,
+			url: `/v1/storage/${prefix}/${TRANSCRIPT_KEY}`,
 			headers: { 'content-type': 'application/gzip' },
 			payload: GZIP
 		});

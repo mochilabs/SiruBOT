@@ -69,10 +69,13 @@ services:
       REDIS_URL: redis://redis:6379
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/sirubot
       LAVALINK_HOSTS: main_lavalink_2333_youshallnotpass
-      # 프로덕션 이미지(NODE_ENV=production)라 두 값이 없으면 봇이 즉시 종료해요.
-      # AUTH_KEY는 shardmanager와 같아야 해요 (host 환경변수 우선, 기본값은 .env.example과 동일).
+      # 프로덕션 이미지(NODE_ENV=production)는 32자 이상의 강한 키가 필요하고, DATA_ENCRYPTION_KEY는 AUTH_KEY와 달라야 해요.
+      # AUTH_KEY는 모든 서비스 간에 같아야 해요 (host 환경변수 우선, 로컬 compose용 기본값).
       SHARD_MANAGER_URL: ws://shardmanager:3001/ws
-      AUTH_KEY: ${AUTH_KEY:-youshallnotpass}
+      DATA_API_URL: http://data-api:3002
+      STORAGE_URL: http://storage:3003
+      AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-local-dev-data-enc-key-32-chars-min-02}
     depends_on:
       redis:
         condition: service_healthy
@@ -95,6 +98,8 @@ services:
     env_file:
       - path: ../apps/shardmanager/.env
         required: false
+    environment:
+      AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
     restart: unless-stopped
 
   data-api:
@@ -110,8 +115,15 @@ services:
         required: false
     environment:
       REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/sirubot
+      NOTIFIER_URL: http://notifier:3004
+      STORAGE_URL: http://storage:3003
+      AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-local-dev-data-enc-key-32-chars-min-02}
     depends_on:
       redis:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     restart: unless-stopped
 
@@ -130,6 +142,7 @@ services:
       STORAGE_DATA_DIR: /data
       # 로컬에서는 localhost로 두세요. 디스코드 임베드용 공개 도메인이 필요하면 .env에서 바꿔요.
       STORAGE_PUBLIC_URL: http://localhost:3003
+      AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
     volumes:
       - storage-data:/data
     restart: unless-stopped
@@ -145,6 +158,16 @@ services:
     env_file:
       - path: ../apps/notifier/.env
         required: false
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/sirubot
+      AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-local-dev-data-enc-key-32-chars-min-02}
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
   dashboard:
@@ -163,6 +186,9 @@ services:
       SHARD_MANAGER_URL: http://shardmanager:3001
       STORAGE_URL: http://storage:3003
       DATA_API_URL: http://data-api:3002
+      AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-local-dev-data-enc-key-32-chars-min-02}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-local-dev-token-enc-key-32-chars-min-03}
     depends_on:
       postgres:
         condition: service_healthy

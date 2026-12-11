@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	boothEmbedFixResult,
 	embedFixTranslateCacheKey,
 	extractTranslatableEmbedFields,
+	fetchInstagramImageOk,
+	fetchInstagramMeta,
 	instagramEmbedFixResult,
 	mergeInstagramMeta,
 	ogEmbedFixResult,
@@ -295,5 +297,44 @@ describe('translateEmbedFixCard & extractTranslatableEmbedFields', () => {
 			title: '제목',
 			description: '본문'
 		});
+	});
+});
+
+describe('Instagram fixedUrl SSRF guard', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	it('fetchInstagramImageOk rejects non-kkinstagram hosts without issuing a network request', async () => {
+		const fetchMock = vi.fn();
+		vi.stubGlobal('fetch', fetchMock);
+		await expect(fetchInstagramImageOk('https://attacker.example.com/image.png')).resolves.toBe(false);
+		await expect(fetchInstagramImageOk('http://127.0.0.1/image.png')).resolves.toBe(false);
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('fetchInstagramMeta ignores untrusted fixedUrl and derives kkinstagram.com from the post URL', async () => {
+		const fetchMock = vi.fn(async (input: string | URL) => {
+			const url = String(input);
+			if (url === 'https://kkinstagram.com/p/BsOGulcndj-/') {
+				return new Response('ok', { status: 200, headers: { 'content-type': 'image/jpeg' } });
+			}
+			return new Response('', { status: 404 });
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		const meta = await fetchInstagramMeta({
+			site: 'instagram',
+			url: INSTAGRAM_LINK.url,
+			fixedUrl: 'https://attacker.example.com/secret'
+		});
+		expect(meta).toEqual({
+			author: null,
+			caption: null,
+			images: ['https://kkinstagram.com/p/BsOGulcndj-/'],
+			videoUrl: null
+		});
+		expect(fetchMock.mock.calls.some(([input]) => String(input).includes('attacker.example.com'))).toBe(false);
 	});
 });

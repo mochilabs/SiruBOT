@@ -67,4 +67,13 @@ describe('NotifierRedis memory fallback (REDIS_URL 없이 동작하는 단일 �
 		await redis.releaseLock('lock', token!);
 		expect(await redis.acquireLock('lock', 25)).toBeTruthy();
 	});
+
+	it('isolates fallback memory per NotifierRedis instance', async () => {
+		const first = await memoryOnly();
+		const second = await memoryOnly();
+		await first.set('key', 'first-value', 60);
+		expect(await second.get('key')).toBeNull();
+		await first.disconnect();
+		expect(await first.get('key')).toBeNull();
+	});
 });

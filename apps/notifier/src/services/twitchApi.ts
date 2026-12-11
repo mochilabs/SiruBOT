@@ -1,9 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import type { FetchFn } from '../utils/fetch.ts';
 import { getLogger } from '../utils/logger.ts';
 
 const logger = getLogger('twitchApi');
-
-export type TwitchFetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
 const TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
 const HELIX_BASE = 'https://api.twitch.tv/helix';
@@ -54,7 +53,7 @@ export function isEventSubTimestampFresh(
 }
 
 export class TwitchApiClient {
-	private readonly fetchFn: TwitchFetchFn;
+	private readonly fetchFn: FetchFn;
 	private token: string | null = null;
 	private tokenExpiresAt = 0;
 
@@ -62,24 +61,29 @@ export class TwitchApiClient {
 		private readonly options: {
 			clientId: string;
 			clientSecret: string;
-			fetchFn?: TwitchFetchFn;
+			fetchFn?: FetchFn;
 		}
 	) {
 		this.fetchFn = options.fetchFn ?? fetch;
 	}
 
 	private async fetchAppToken(): Promise<string> {
-		const url = `${TOKEN_URL}?${new URLSearchParams({
+		const body = new URLSearchParams({
 			client_id: this.options.clientId,
 			client_secret: this.options.clientSecret,
 			grant_type: 'client_credentials'
-		})}`;
-		const response = await this.fetchFn(url, { method: 'POST', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+		});
+		const response = await this.fetchFn(TOKEN_URL, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+			body,
+			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+		});
 		if (!response.ok) throw new Error(`Twitch app token 발급 실패: HTTP ${response.status}`);
-		const body = (await response.json()) as AppTokenResponse;
-		if (!body.access_token) throw new Error('Twitch app token 응답에 access_token이 없어요.');
-		this.token = body.access_token;
-		this.tokenExpiresAt = Date.now() + Math.max(body.expires_in * 1000 - TOKEN_REFRESH_MARGIN_MS, TOKEN_MIN_LIFETIME_MS);
+		const payload = (await response.json()) as AppTokenResponse;
+		if (!payload.access_token) throw new Error('Twitch app token 응답에 access_token이 없어요.');
+		this.token = payload.access_token;
+		this.tokenExpiresAt = Date.now() + Math.max(payload.expires_in * 1000 - TOKEN_REFRESH_MARGIN_MS, TOKEN_MIN_LIFETIME_MS);
 		return this.token;
 	}
 

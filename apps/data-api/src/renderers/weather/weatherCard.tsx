@@ -1,13 +1,12 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { CARD_FONT } from '@sirubot/cards';
-import type { WeatherCardInput } from '../../routes/weatherCardSchema.ts';
-import { Box, renderCardPng } from '../shared/takumiKit.tsx';
+import type { WeatherCardInput } from '@sirubot/utils/dataApiContract';
+import { Box, ellipsis, renderCardPng } from '../shared/takumiKit.tsx';
 
 type DailyDay = WeatherCardInput['daily'][number];
 
 const W = 960;
 const SHADOW = '0 1px 4px rgba(0, 0, 0, 0.85)';
-const ellipsis = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const satisfies CSSProperties;
 const PAD = 16;
 const TEXT = '#f2f3f5';
 const MUTED = '#949ba4';

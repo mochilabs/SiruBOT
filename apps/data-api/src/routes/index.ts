@@ -5,6 +5,7 @@ import { breaker } from '../utils/breaker.ts';
 import { outboundPool } from '../utils/proxyPool.ts';
 import { inflightCount } from '../utils/dedup.ts';
 import { metrics } from '../utils/metrics.ts';
+import type { OpenAICompatClient } from '../providers/openaiCompat.ts';
 import type { OpenAICompatTranslationProvider } from '../providers/translate.ts';
 import { ohaasaStatus } from '../services/ohaasaScheduler.ts';
 import { playbackSnapshot } from '../services/playbackStore.ts';
@@ -34,7 +35,7 @@ import { dataRetentionStatus } from '../services/dataRetention.ts';
 
 export interface RouteDeps {
 	translationProvider: OpenAICompatTranslationProvider;
-	draftProvider: OpenAICompatTranslationProvider;
+	draftProvider: OpenAICompatClient;
 	lavalinkRestUrl?: string;
 	lavalinkPassword?: string;
 	notifierUrl?: string;
@@ -44,6 +45,7 @@ export interface RouteDeps {
 	ttsUrl?: string;
 	guildPurge: GuildPurgeDeps;
 	transcriptKeys: TranscriptKeys;
+	nowPlayingProgressStepMs?: number;
 }
 
 export async function registerRoutes(fastify: FastifyInstance, deps: RouteDeps): Promise<void> {
@@ -79,7 +81,7 @@ export async function registerRoutes(fastify: FastifyInstance, deps: RouteDeps):
 	registerOhaasaRoutes(fastify, deps);
 	registerEmbedFixRoutes(fastify, deps);
 	registerCacheProviderRoutes(fastify, deps);
-	registerRenderRoutes(fastify);
+	registerRenderRoutes(fastify, { nowPlayingProgressStepMs: deps.nowPlayingProgressStepMs });
 	registerAiRoutes(fastify, deps);
 	registerPlayerRoutes(fastify, deps);
 	registerGuildDataRoutes(fastify);

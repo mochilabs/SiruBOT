@@ -38,7 +38,11 @@ export function correlateHubResponse<TResponse extends { requestId: string }, TM
 		log.call(logger, `Malformed ${hub} response: ${result.error.issues[0]?.message ?? 'invalid shape'}`);
 		return 'malformed';
 	}
-	const response = result.data;
+	const rawCode =
+		typeof parsed === 'object' && parsed !== null && typeof (parsed as { code?: unknown }).code === 'string'
+			? (parsed as { code: string }).code
+			: undefined;
+	const response = rawCode && !('code' in result.data) ? { ...result.data, code: rawCode } : result.data;
 	const meta = pendingMeta.get(response.requestId);
 	if (!meta) return 'unmatched';
 	// Ignore mismatched metadata rather than resolving; timeout cleans up.

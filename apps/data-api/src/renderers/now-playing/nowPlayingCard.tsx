@@ -4,7 +4,7 @@ import { BOT_NAME } from '@sirubot/utils';
 import { formatClock } from '../shared/format.ts';
 import { prepareArtwork, type PreparedArtwork } from '../shared/artwork.ts';
 import type { IconName } from '../shared/icons.ts';
-import { Box, fetchImageDataUri, Icon, renderCardPng } from '../shared/takumiKit.tsx';
+import { Box, ellipsis, fetchImageDataUri, Icon, renderCardPng } from '../shared/takumiKit.tsx';
 
 export interface NowPlayingCardInput {
 	trackId: string;
@@ -38,7 +38,6 @@ const NEXT_MAX = 3;
 const loadArtwork = createAsyncLru<PreparedArtwork>(32, async (url) => prepareArtwork(await fetchImageDataUri(url), ART));
 const loadAvatar = createAsyncLru<string>(64, (url) => fetchImageDataUri(url));
 
-const ellipsis = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const satisfies CSSProperties;
 const fill = { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' } as const satisfies CSSProperties;
 
 function Badge({ label, color, background, icon }: { label: string; color: string; background: string; icon?: ReactNode }): ReactNode {

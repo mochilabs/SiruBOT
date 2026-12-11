@@ -1,12 +1,13 @@
 import './instrument.ts';
 import * as Sentry from '@sentry/node';
-import { captureSentryException } from '@sirubot/utils/sentry';
+import { registerProcessErrorHandlers } from '@sirubot/utils/sentry';
 import { ShardManagerServer } from './server.ts';
 import { getLogger } from './utils/logger.ts';
 import { getGatewayInfo } from './utils/gateway.ts';
 import { validateEnv } from './config/env.ts';
 
 const logger = getLogger('bootstrap');
+registerProcessErrorHandlers(logger);
 async function main() {
 	logger.info('Starting SiruBOT Shard manager...');
 
@@ -51,17 +52,6 @@ async function main() {
 
 		process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 		process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-
-		process.on('unhandledRejection', (reason, promise) => {
-			captureSentryException(reason);
-			logger.error('Unhandled Rejection at:', promise, 'reason:', reason);
-		});
-
-		process.on('uncaughtException', (error) => {
-			captureSentryException(error);
-			logger.fatal('Uncaught Exception:', error);
-			process.exit(1);
-		});
 
 		await shardManager.start();
 		await shardManager.getNotifier().managerStarted(shardCount, env.SHARDS_PER_PROCESS);

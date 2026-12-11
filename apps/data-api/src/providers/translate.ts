@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import { getLogger } from '../utils/logger.ts';
+import { extractJsonObject, OpenAICompatClient, type ChatCompletionOptions } from './openaiCompat.ts';
 import type { DailyHoroscope } from './types.ts';
+
+export { OpenAICompatClient, type ChatCompletionOptions };
 
 const logger = getLogger('translate');
 
@@ -9,10 +12,6 @@ export interface TranslationItem {
 	zodiacCode: string;
 	content: string;
 	lucky: string;
-}
-
-export interface ChatCompletionOptions {
-	responseFormat?: unknown;
 }
 
 export interface TranslationProvider {
@@ -84,16 +83,8 @@ export function composeLucky(f: { luckyColor: string; luckyKey: string; luckyIte
 }
 
 export function parseTranslation(text: string): Map<string, TranslationItem> | null {
-	const stripped = text.replace(/```(?:json)?/gi, '').trim();
-	const start = stripped.indexOf('{');
-	const end = stripped.lastIndexOf('}');
-	if (start === -1 || end <= start) return null;
-	let json: unknown;
-	try {
-		json = JSON.parse(stripped.slice(start, end + 1));
-	} catch {
-		return null;
-	}
+	const json = extractJsonObject(text);
+	if (json === null) return null;
 	const parsed = translationOutputSchema.safeParse(json);
 	if (!parsed.success) return null;
 	const map = new Map<string, TranslationItem>();
@@ -104,60 +95,14 @@ export function parseTranslation(text: string): Map<string, TranslationItem> | n
 	return map.size > 0 ? map : null;
 }
 
-export class OpenAICompatTranslationProvider implements TranslationProvider {
-	public readonly name = 'openai';
-	public readonly available: boolean;
-
-	public constructor(
-		public readonly baseUrl: string,
-		public readonly apiKey: string,
-		public readonly model: string
-	) {
-		this.available = apiKey.length > 0;
-	}
-
-	public async chatCompletion(systemPrompt: string, userContent: string, providerLabel: string, options?: ChatCompletionOptions): Promise<string> {
-		const res = await fetch(`${this.baseUrl}/chat/completions`, {
-			method: 'POST',
-			headers: {
-				'content-type': 'application/json',
-				...(this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {})
-			},
-			body: JSON.stringify({
-				model: this.model,
-				messages: [
-					{ role: 'system', content: systemPrompt },
-					{ role: 'user', content: userContent }
-				],
-				stream: false,
-				...(options?.responseFormat ? { response_format: options.responseFormat } : {})
-			}),
-			signal: AbortSignal.timeout(60_000)
-		});
-		if (!res.ok) {
-			const detail = await res.text().catch(() => '');
-			const snippet = detail.replace(/\s+/g, ' ').trim().slice(0, 500);
-			throw new Error(`${providerLabel} failed: ${res.status}${snippet ? ` ${snippet}` : ''}`);
-		}
-		const body = (await res.json()) as {
-			choices?: Array<{ message?: { content?: string } }>;
-		};
-		return body.choices?.[0]?.message?.content ?? '';
-	}
-
+export class OpenAICompatTranslationProvider extends OpenAICompatClient implements TranslationProvider {
 	public async translateHoroscope(items: TranslationItem[]): Promise<Map<string, TranslationItem>> {
-		const input = JSON.stringify(items);
-		let content: string;
-		try {
-			content = await this.chatCompletion(TRANSLATE_SYSTEM_PROMPT, input, 'translation provider', {
-				responseFormat: TRANSLATION_RESPONSE_FORMAT
-			});
-		} catch (error) {
-			// Fall back to prompt-only JSON when the endpoint rejects response_format.
-			if (!/failed: (?:400|422)\b/.test(String(error))) throw error;
-			logger.warn('structured output rejected, retrying with prompt-only JSON:', String(error));
-			content = await this.chatCompletion(TRANSLATE_SYSTEM_PROMPT, input, 'translation provider');
-		}
+		const content = await this.chatCompletionJson(
+			TRANSLATE_SYSTEM_PROMPT,
+			JSON.stringify(items),
+			'translation provider',
+			TRANSLATION_RESPONSE_FORMAT
+		);
 		const map = parseTranslation(content);
 		if (!map) throw new Error('translation output does not match the schema');
 		return map;

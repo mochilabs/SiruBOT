@@ -1,12 +1,46 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { PrismaClient } from '@sirubot/prisma';
 import type { SocialDispatcher } from '../services/dispatcher.ts';
 import { parseYouTubeAtomFeed, verifyWebSubSignature } from '../services/youtubeWebSub.ts';
 
-export default async function pubsubRoutes(fastify: FastifyInstance, options: { dispatcher: SocialDispatcher; hubSecret: string }): Promise<void> {
+const CHANNEL_ID_PATTERN = /^[\w-]{1,64}$/;
+
+function parseYouTubeTopicChannelId(topic: string | undefined): string | null {
+	if (!topic) return null;
+	let url: URL;
+	try {
+		url = new URL(topic);
+	} catch {
+		return null;
+	}
+	if (url.protocol !== 'https:' || url.hostname !== 'www.youtube.com' || url.pathname !== '/feeds/videos.xml') {
+		return null;
+	}
+	const channelId = url.searchParams.get('channel_id')?.trim();
+	return channelId && CHANNEL_ID_PATTERN.test(channelId) ? channelId : null;
+}
+
+export default async function pubsubRoutes(
+	fastify: FastifyInstance,
+	options: { dispatcher: SocialDispatcher; hubSecret: string; getDb: () => PrismaClient | null }
+): Promise<void> {
 	fastify.get('/pubsub/youtube', async (request: FastifyRequest, reply: FastifyReply) => {
+		if (!options.hubSecret) return reply.code(403).send({ error: 'WebSub 푸시가 비활성 상태예요.' });
 		const query = (request.query ?? {}) as Record<string, string | undefined>;
+		if (query['hub.mode'] !== 'subscribe') {
+			return reply.code(403).send({ error: '지원하지 않는 hub.mode예요.' });
+		}
 		const challenge = query['hub.challenge'];
 		if (!challenge) return reply.code(400).send({ error: 'hub.challenge 파라미터가 없어요.' });
+		const channelId = parseYouTubeTopicChannelId(query['hub.topic']);
+		if (!channelId) return reply.code(400).send({ error: 'hub.topic 파라미터가 올바르지 않아요.' });
+		const db = options.getDb();
+		if (!db) return reply.code(503).send({ error: 'DB 연결이 없어요.' });
+		const subscription = await db.socialSubscription.findFirst({
+			where: { platform: 'youtube', sourcePlatformId: channelId, status: 'active' },
+			select: { id: true }
+		});
+		if (!subscription) return reply.code(404).send({ error: '구독을 찾지 못했어요.' });
 		return reply.code(200).type('text/plain').send(challenge);
 	});
 

@@ -1,5 +1,5 @@
 import { getLogger } from '../utils/logger.ts';
-import { createRequestReplyHub } from '../utils/requestReplyHub.ts';
+import { createRequestReplyHub, type HubFailureReason } from '../utils/requestReplyHub.ts';
 import {
 	botAdminRpc,
 	type BotAdminEmojiItem,
@@ -22,7 +22,7 @@ const KIND_TIMEOUT_MS: Record<BotAdminKind, number> = {
 
 const PENDING_LIMIT = 50;
 
-export type BotAdminFailureReason = 'redis_unavailable' | 'timeout' | 'bot_error';
+export type BotAdminFailureReason = HubFailureReason;
 export type BotAdminResult =
 	| {
 			ok: true;
@@ -31,7 +31,7 @@ export type BotAdminResult =
 			stores?: BotAdminReloadStore[];
 			message?: string;
 	  }
-	| { ok: false; reason: BotAdminFailureReason; message: string | null };
+	| { ok: false; reason: HubFailureReason; message: string | null; code?: string };
 
 export interface BotAdminPendingMeta {
 	kind: BotAdminKind;
@@ -47,8 +47,9 @@ export const hub = createRequestReplyHub<typeof botAdminRpc, BotAdminPendingMeta
 	capacity: PENDING_LIMIT,
 	matches: (response, meta) => response.kind === meta.kind,
 	toResult: (response) => {
+		const code = (response as { code?: string }).code;
 		if (response.error) {
-			return { ok: false, reason: 'bot_error', message: response.error };
+			return { ok: false, reason: 'bot_error', message: response.error, ...(code ? { code } : {}) };
 		}
 		return {
 			ok: true,

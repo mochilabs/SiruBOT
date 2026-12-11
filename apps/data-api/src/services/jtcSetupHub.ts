@@ -1,4 +1,4 @@
-import { createRequestReplyHub } from '../utils/requestReplyHub.ts';
+import { createRequestReplyHub, type HubFailureReason } from '../utils/requestReplyHub.ts';
 import { getLogger } from '../utils/logger.ts';
 import { jtcSetupRpc } from '@sirubot/utils';
 
@@ -7,8 +7,8 @@ const logger = getLogger('jtcSetupHub');
 const SETUP_TIMEOUT_MS = 10_000;
 const PENDING_LIMIT = 50;
 
-export type JtcSetupFailureReason = 'redis_unavailable' | 'timeout' | 'bot_error';
-export type JtcSetupResult = { ok: true; markerChannelId?: string } | { ok: false; reason: JtcSetupFailureReason; message: string | null };
+export type JtcSetupFailureReason = HubFailureReason;
+export type JtcSetupResult = { ok: true; markerChannelId?: string } | { ok: false; reason: HubFailureReason; message: string | null; code?: string };
 
 export interface JtcSetupPendingMeta {
 	guildId: string;
@@ -24,8 +24,9 @@ export const hub = createRequestReplyHub<typeof jtcSetupRpc, JtcSetupPendingMeta
 	capacity: PENDING_LIMIT,
 	matches: (response, meta) => response.guildId === meta.guildId,
 	toResult: (response) => {
+		const code = (response as { code?: string }).code;
 		if (response.error) {
-			return { ok: false, reason: 'bot_error', message: response.error };
+			return { ok: false, reason: 'bot_error', message: response.error, ...(code ? { code } : {}) };
 		}
 		return { ok: true, markerChannelId: response.markerChannelId };
 	},

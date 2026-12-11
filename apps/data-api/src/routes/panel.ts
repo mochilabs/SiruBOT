@@ -12,7 +12,7 @@ function replyPanelPostResult(reply: ReplySink, result: PanelPostResult): unknow
 		return reply.send({ ok: true, messageId: result.messageId ?? null, channelId: result.channelId ?? null });
 	}
 	return replyBotRelayFailure(reply, result.reason, {
-		code: 'panel_post_rejected',
+		code: result.code ?? 'panel_post_rejected',
 		message: result.message,
 		fallback: '패널을 게시하지 못했어요.'
 	});
@@ -23,7 +23,7 @@ function replyRoleValidationResult(reply: ReplySink, result: RoleValidationResul
 		return reply.send({ ok: true, invalidRoleIds: result.invalidRoleIds });
 	}
 	return replyBotRelayFailure(reply, result.reason, {
-		code: 'role_validation_rejected',
+		code: result.code ?? 'role_validation_rejected',
 		message: result.message,
 		fallback: '역할을 검증하지 못했어요.'
 	});

@@ -93,6 +93,27 @@ describe('SocialWebhookHub', () => {
 		await hub.stop();
 	});
 
+	it('ignores responses whose guildId does not match the pending request', async () => {
+		const hub = makeHub();
+		const pending = hub.requestWebhookCreate(REQUEST);
+		await vi.advanceTimersByTimeAsync(10);
+		fakeRedis.state.responseHandler?.(
+			wrapRedisMessage(SIGNING_KEY, {
+				requestId: REQUEST.requestId,
+				guildId: '999999999999999999',
+				webhookId: '0192837465f1e2d3c4',
+				webhookToken: 'webhook-token-abcdefghijklmnopqrstuvwxyz'
+			})
+		);
+		await vi.advanceTimersByTimeAsync(5_100);
+		await expect(pending).resolves.toMatchObject({
+			requestId: REQUEST.requestId,
+			guildId: REQUEST.guildId,
+			error: expect.stringContaining('봇이 응답하지 않았어요')
+		});
+		await hub.stop();
+	});
+
 	it('keeps the guild id in timeout payloads (타임아웃 회수 후에도 요청의 길드 정보를 싣어요)', async () => {
 		const hub = makeHub();
 		const pending = hub.requestWebhookCreate(REQUEST);
@@ -121,6 +142,27 @@ describe('SocialWebhookHub', () => {
 		fakeRedis.state.responseHandler?.('json 아님');
 		await vi.advanceTimersByTimeAsync(5_100);
 		await expect(pending).resolves.toMatchObject({ error: expect.stringContaining('봇이 응답하지 않았어요') });
+		await hub.stop();
+	});
+
+	it('ignores responses whose guildId does not match the pending request', async () => {
+		const hub = makeHub();
+		const pending = hub.requestWebhookCreate(REQUEST);
+		await vi.advanceTimersByTimeAsync(10);
+		fakeRedis.state.responseHandler?.(
+			wrapRedisMessage(SIGNING_KEY, {
+				requestId: REQUEST.requestId,
+				guildId: '999999999999999999',
+				webhookId: '0192837465f1e2d3c4',
+				webhookToken: 'webhook-token-abcdefghijklmnopqrstuvwxyz'
+			})
+		);
+		await vi.advanceTimersByTimeAsync(5_100);
+		await expect(pending).resolves.toMatchObject({
+			requestId: REQUEST.requestId,
+			guildId: REQUEST.guildId,
+			error: expect.stringContaining('봇이 응답하지 않았어요')
+		});
 		await hub.stop();
 	});
 

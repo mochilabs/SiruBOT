@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { getDb } from '../services/db.ts';
 import { purgeGuildData, type GuildPurgeDeps } from '../services/dataRetention.ts';
+import { getLogger } from '../utils/logger.ts';
 
+const logger = getLogger('data-retention');
 const SNOWFLAKE = /^\d{17,20}$/;
 
 export function registerDataRetentionRoutes(fastify: FastifyInstance, deps: GuildPurgeDeps): void {
@@ -14,9 +16,10 @@ export function registerDataRetentionRoutes(fastify: FastifyInstance, deps: Guil
 			const result = await purgeGuildData(db, guildId, deps);
 			return reply.send({ ok: true, ...result });
 		} catch (error) {
+			logger.error(`서버 데이터 정리 실패 (guild ${guildId}): ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
 			return reply.code(502).send({
 				error: 'purge_failed',
-				message: `서버 데이터를 모두 지우지 못했어요. ${error instanceof Error ? error.message : String(error)}`.slice(0, 300)
+				message: '서버 데이터를 모두 지우지 못했어요. 잠시 후 다시 시도해 주세요.'
 			});
 		}
 	});

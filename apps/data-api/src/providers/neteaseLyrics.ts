@@ -1,5 +1,6 @@
 import { parseLrc, type LyricLine } from '@sirubot/utils/lrc';
 import { normalizeArtist, normalizeTitle } from '@sirubot/utils/trackIdentity';
+import { artistMatches, CREDIT_PATTERN } from './lyricsShared.ts';
 import type { LyricsResult } from './types.ts';
 
 const SEARCH_API = 'https://music.163.com/api/cloudsearch/pc';
@@ -23,13 +24,6 @@ async function neteaseJson<T>(url: string): Promise<T | null> {
 	return (await res.json()) as T;
 }
 
-function artistMatches(name: string, wanted: string): boolean {
-	const a = normalizeArtist(name);
-	const b = normalizeArtist(wanted);
-	if (!a || !b) return false;
-	return a === b || (Math.min(a.length, b.length) >= 2 && (a.includes(b) || b.includes(a)));
-}
-
 function songArtists(song: NeteaseSong): string {
 	return (song.ar ?? []).map((a) => a.name).join(' ');
 }
@@ -43,9 +37,6 @@ function rankSameTrackSongs(songs: NeteaseSong[], cleaned: { track: string; arti
 	}));
 	return scored.sort((a, b) => a.delta - b.delta).map((s) => s.song);
 }
-
-const CREDIT_PATTERN =
-	/词|曲|编曲|作词|作曲|制作|演唱|混音|母带|和声|录音|作詞|作曲|編曲|Lyrics|Composer|Composed|Written|Produced|Arranged|Producer|Mixed|Mastered/;
 
 /** 제목·아티스트를 함께 담은 "곡명 - 가수" 머리줄이지, 실제 가사가 제목 단어를 담은 줄과 구분되게 해요. */
 function isTitleHeader(text: string, trackName: string, artists: readonly string[]): boolean {
@@ -78,12 +69,13 @@ function cleanLrc(raw: string, trackName: string, artists: readonly string[]): {
 	return { synced: kept.join('\n'), lines };
 }
 
-async function lyricForSong(song: NeteaseSong, cleanedArtist: string): Promise<LyricsResult | null> {
+async function lyricForSong(song: NeteaseSong, cleanedArtist = ''): Promise<LyricsResult | null> {
 	const lyric = await neteaseJson<{ lrc?: { lyric?: string } }>(`${LYRIC_API}?id=${song.id}&lv=1&kv=1&tv=-1`);
 	const raw = lyric?.lrc?.lyric?.trim();
 	if (!raw) return null;
 	const artists = (song.ar ?? []).map((a) => a.name);
-	const result = cleanLrc(raw, song.name, artists.length > 0 ? artists : [cleanedArtist]);
+	const fallbackArtists = artists.length > 0 ? artists : cleanedArtist ? [cleanedArtist] : [];
+	const result = cleanLrc(raw, song.name, fallbackArtists);
 	if (!result) return null;
 	return {
 		trackName: song.name,
@@ -115,21 +107,5 @@ export async function fetchNeteaseLyrics(query: string): Promise<LyricsResult | 
 	if (!q) return null;
 	const search = await neteaseJson<{ result?: { songs?: NeteaseSong[] } }>(`${SEARCH_API}?type=1&s=${encodeURIComponent(q)}&limit=5&offset=0`);
 	const song = search?.result?.songs?.[0];
-	if (!song) return null;
-	const lyric = await neteaseJson<{ lrc?: { lyric?: string } }>(`${LYRIC_API}?id=${song.id}&lv=1&kv=1&tv=-1`);
-	const raw = lyric?.lrc?.lyric?.trim();
-	if (!raw) return null;
-	const artists = (song.ar ?? []).map((a) => a.name);
-	const result = cleanLrc(raw, song.name, artists);
-	if (!result) return null;
-	return {
-		trackName: song.name,
-		artistName: songArtists(song),
-		plainLyrics: result.lines.map((l) => l.text).join('\n'),
-		syncedLyrics: result.synced,
-		durationSec: song.dt ? Math.round(song.dt / 1000) : null,
-		hasWordSync: false,
-		wordSync: null,
-		matchKind: 'netease'
-	};
+	return song ? lyricForSong(song) : null;
 }

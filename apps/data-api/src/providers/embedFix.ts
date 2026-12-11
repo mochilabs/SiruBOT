@@ -9,10 +9,12 @@ import {
 	parseBoothOg,
 	parseFxTwitterStatus,
 	parseOgMeta,
-	shouldTranslateEmbedText
+	shouldTranslateEmbedText,
+	swapEmbedFixUrl
 } from '@sirubot/utils';
+import { INSTAGRAM_FIX_DOMAIN } from '@sirubot/utils/chatTools';
 import { safeFetch } from '@sirubot/utils/safeFetch';
-import type { TranslationProvider } from './translate.ts';
+import { extractJsonObject, type ChatCompletionClient } from './openaiCompat.ts';
 
 const FX_FETCH_TIMEOUT_MS = 10_000;
 const INSTAGRAM_FETCH_TIMEOUT_MS = 10_000;
@@ -57,25 +59,19 @@ export function extractTranslatableEmbedFields(result: EmbedFixResult, targetLan
 }
 
 export function parseEmbedTranslationResponse(text: string): EmbedTranslationFields | null {
-	const stripped = text.replace(/```(?:json)?/giu, '').trim();
-	const start = stripped.indexOf('{');
-	const end = stripped.lastIndexOf('}');
-	if (start === -1 || end <= start) return null;
-	try {
-		const parsed = JSON.parse(stripped.slice(start, end + 1)) as { title?: unknown; description?: unknown };
-		const title = typeof parsed.title === 'string' && parsed.title.trim().length > 0 ? parsed.title.trim() : undefined;
-		const description = typeof parsed.description === 'string' && parsed.description.trim().length > 0 ? parsed.description.trim() : undefined;
-		if (!title && !description) return null;
-		return { ...(title ? { title } : {}), ...(description ? { description } : {}) };
-	} catch {
-		return null;
-	}
+	const parsed = extractJsonObject(text);
+	if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+	const { title: rawTitle, description: rawDescription } = parsed as { title?: unknown; description?: unknown };
+	const title = typeof rawTitle === 'string' && rawTitle.trim().length > 0 ? rawTitle.trim() : undefined;
+	const description = typeof rawDescription === 'string' && rawDescription.trim().length > 0 ? rawDescription.trim() : undefined;
+	if (!title && !description) return null;
+	return { ...(title ? { title } : {}), ...(description ? { description } : {}) };
 }
 
 export async function translateEmbedFixCard(
 	result: EmbedFixResult,
 	targetLang: EmbedFixActiveTranslateLang,
-	provider: TranslationProvider
+	provider: Pick<ChatCompletionClient, 'chatCompletion'>
 ): Promise<EmbedTranslationFields | null> {
 	const fields = extractTranslatableEmbedFields(result, targetLang);
 	if (!fields) return null;
@@ -96,16 +92,27 @@ export async function translateEmbedFixCard(
 	return parsed;
 }
 
+function isInstagramFixUrl(raw: string): boolean {
+	try {
+		const url = new URL(raw);
+		const host = url.hostname.toLowerCase();
+		return (url.protocol === 'https:' || url.protocol === 'http:') && (host === INSTAGRAM_FIX_DOMAIN || host === `www.${INSTAGRAM_FIX_DOMAIN}`);
+	} catch {
+		return false;
+	}
+}
+
 export async function fetchFxTwitterStatus(originalUrl: string): Promise<FxTwitterStatus | null> {
 	const apiUrl = fxTwitterApiUrl(originalUrl);
 	if (!apiUrl) return null;
-	const response = await fetch(apiUrl, { signal: AbortSignal.timeout(FX_FETCH_TIMEOUT_MS) });
+	const response = await safeFetch(apiUrl, { signal: AbortSignal.timeout(FX_FETCH_TIMEOUT_MS) });
 	if (!response.ok) return null;
 	return parseFxTwitterStatus(await response.json().catch(() => null));
 }
 
 export async function fetchInstagramImageOk(fixedUrl: string): Promise<boolean> {
-	const response = await fetch(fixedUrl, { signal: AbortSignal.timeout(INSTAGRAM_FETCH_TIMEOUT_MS), redirect: 'follow' });
+	if (!isInstagramFixUrl(fixedUrl)) return false;
+	const response = await safeFetch(fixedUrl, { signal: AbortSignal.timeout(INSTAGRAM_FETCH_TIMEOUT_MS), redirect: 'follow' });
 	const contentType = response.headers.get('content-type') ?? '';
 	if (response.body) await response.body.cancel().catch(() => undefined);
 	return response.ok && contentType.startsWith('image/');
@@ -147,7 +154,7 @@ export function parseKirkstagramGallery(html: string): string[] {
 }
 
 export async function fetchKirkstagramMeta(pageUrl: string): Promise<{ author: string | null; media: string[] } | null> {
-	const response = await fetch(pageUrl, {
+	const response = await safeFetch(pageUrl, {
 		headers: { 'user-agent': BOOTH_USER_AGENT },
 		signal: AbortSignal.timeout(INSTAGRAM_FETCH_TIMEOUT_MS)
 	});
@@ -162,7 +169,7 @@ export async function fetchKirkstagramMeta(pageUrl: string): Promise<{ author: s
 }
 
 export async function fetchToinstagramMeta(pageUrl: string): Promise<{ author: string | null; caption: string | null; media: string[] } | null> {
-	const response = await fetch(pageUrl, {
+	const response = await safeFetch(pageUrl, {
 		headers: { 'user-agent': BOOTH_USER_AGENT },
 		signal: AbortSignal.timeout(INSTAGRAM_FETCH_TIMEOUT_MS)
 	});
@@ -199,8 +206,9 @@ export async function fetchInstagramMeta(link: EmbedFixMetadataRequestLink): Pro
 	const merged = mergeInstagramMeta(kirk, toig);
 	if (merged) return merged;
 	if (kirkSettled.status === 'rejected' && toigSettled.status === 'rejected') throw kirkSettled.reason;
-	if (link.fixedUrl && (await fetchInstagramImageOk(link.fixedUrl))) {
-		return { author: null, caption: null, images: [link.fixedUrl], videoUrl: null };
+	const fallbackUrl = link.fixedUrl && isInstagramFixUrl(link.fixedUrl) ? link.fixedUrl : swapEmbedFixUrl('instagram', link.url);
+	if (fallbackUrl && (await fetchInstagramImageOk(fallbackUrl))) {
+		return { author: null, caption: null, images: [fallbackUrl], videoUrl: null };
 	}
 	return null;
 }

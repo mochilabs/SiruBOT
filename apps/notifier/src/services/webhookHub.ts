@@ -1,9 +1,7 @@
 import {
 	ManagedRedisSubscriber,
 	PendingRequestPool,
-	SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL,
-	SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL,
-	socialWebhookCreateResponseSchema,
+	socialWebhookCreateRpc,
 	type SocialWebhookCreateRequest,
 	type SocialWebhookCreateResponse
 } from '@sirubot/utils';
@@ -43,7 +41,7 @@ export class SocialWebhookHub {
 					name: '웹훅 생성 응답',
 					url: redisUrl,
 					logger,
-					bindings: [{ channel: SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL, onMessage: (raw) => this.handleResponse(raw) }]
+					bindings: [{ channel: socialWebhookCreateRpc.responseChannel, onMessage: (raw) => this.handleResponse(raw) }]
 				})
 			: null;
 	}
@@ -66,8 +64,17 @@ export class SocialWebhookHub {
 		} catch {
 			return;
 		}
-		const parsed = socialWebhookCreateResponseSchema.safeParse(parsedJson);
+		const parsed = socialWebhookCreateRpc.responseSchema.safeParse(parsedJson);
 		if (!parsed.success) return;
+		const expectedGuildId = this.pendingGuilds.get(parsed.data.requestId);
+		if (!expectedGuildId || parsed.data.guildId !== expectedGuildId) {
+			if (expectedGuildId) {
+				logger.warn(
+					`웹훅 생성 응답 guildId 불일치 (requestId=${parsed.data.requestId}, expected=${expectedGuildId}, actual=${parsed.data.guildId})`
+				);
+			}
+			return;
+		}
 		if (this.pending.resolve(parsed.data.requestId, parsed.data)) {
 			this.pendingGuilds.delete(parsed.data.requestId);
 		}
@@ -85,7 +92,7 @@ export class SocialWebhookHub {
 		this.pendingGuilds.set(request.requestId, request.guildId);
 		const promise = this.pending.register(request.requestId, REQUEST_TIMEOUT_MS);
 		void client
-			.publish(SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL, wrapRedisMessage(this.signingKey, request))
+			.publish(socialWebhookCreateRpc.requestChannel, wrapRedisMessage(this.signingKey, request))
 			.then(() => {
 				logger.info(`웹훅 생성 요청 전송 (guildId=${request.guildId}, target=${request.targetChannelId})`);
 			})

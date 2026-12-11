@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 
 const VOICES_TTL_MS = 5 * 60_000;
 const VOICES_PAGE_SIZE = 200;
@@ -17,7 +18,7 @@ interface VoiceItem {
 
 export function registerTtsRoutes(fastify: FastifyInstance, deps: TtsProxyDeps): void {
 	const base = deps.ttsUrl?.replace(/\/+$/, '');
-	const cache = new Map<string, { at: number; items: VoiceItem[] }>();
+	const cache = new BoundedMap<string, { at: number; items: VoiceItem[] }>(CACHE_MAX);
 
 	fastify.get<{ Querystring: { lang?: string; q?: string } }>('/v1/tts/voices', async (request, reply) => {
 		if (!base) return reply.code(503).send({ error: 'tts_unavailable', message: 'TTS 서버가 설정되지 않았어요.' });
@@ -48,7 +49,6 @@ export function registerTtsRoutes(fastify: FastifyInstance, deps: TtsProxyDeps):
 				});
 			}
 			if (items.length > 0) {
-				if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
 				cache.set(key, { at: Date.now(), items });
 			}
 			return reply.send({ items });

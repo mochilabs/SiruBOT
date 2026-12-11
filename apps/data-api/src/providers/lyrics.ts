@@ -5,6 +5,7 @@ import type { LyricsResult } from './types.ts';
 import { fetchCaptionLyrics } from './youtubeCaptions.ts';
 import { fetchNeteaseLyrics, fetchNeteaseLyricsForTrack } from './neteaseLyrics.ts';
 import { fetchLrcmuxLyricsForTrack } from './lrcmuxLyrics.ts';
+import { artistMatches, toLrcTimestamp } from './lyricsShared.ts';
 
 const LRCLIB_API = 'https://lrclib.net/api';
 const TIMEOUT_MS = 10_000;
@@ -129,13 +130,6 @@ export function parseLyricsfileWords(yaml: string | null | undefined): LyricLine
 	return lines.sort((a, b) => a.startMs - b.startMs);
 }
 
-function artistMatches(candidate: string, wanted: string): boolean {
-	const a = normalizeArtist(candidate);
-	const b = normalizeArtist(wanted);
-	if (!a || !b) return false;
-	return a === b || (Math.min(a.length, b.length) >= 2 && (a.includes(b) || b.includes(a)));
-}
-
 function titleMatches(candidate: string, wanted: string): boolean {
 	const a = normalizeTitle(candidate);
 	const b = normalizeTitle(wanted);
@@ -194,15 +188,6 @@ function toResult(track: LrclibTrack, matchKind: NonNullable<LyricsResult['match
 		wordSync,
 		matchKind
 	};
-}
-
-function pad(n: number, width = 2): string {
-	return String(n).padStart(width, '0');
-}
-
-function toLrcTimestamp(ms: number): string {
-	const total = Math.max(0, Math.round(ms / 10));
-	return `[${pad(Math.floor(total / 6000))}:${pad(Math.floor(total / 100) % 60)}.${pad(total % 100)}]`;
 }
 
 async function captionResult(

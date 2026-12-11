@@ -4,6 +4,7 @@ import { parseLrc } from '@sirubot/utils/lrc';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
 import { z } from 'zod';
 import type { LyricsResult } from '../providers/types.ts';
+import { chatCompletionJsonWithFallback, extractJsonObject, type ChatCompletionClient } from '../providers/openaiCompat.ts';
 import { getLogger } from '../utils/logger.ts';
 
 const logger = getLogger('lyrics-translation');
@@ -15,11 +16,9 @@ export interface LyricsTranslationResult {
 	lines: Record<string, string> | null;
 }
 
-export interface LyricsTranslationProvider {
-	readonly available: boolean;
-	readonly model: string;
-	chatCompletion(systemPrompt: string, userContent: string, providerLabel: string, options?: { responseFormat?: unknown }): Promise<string>;
-}
+export type LyricsTranslationProvider = Pick<ChatCompletionClient, 'available' | 'model' | 'chatCompletion'> & {
+	chatCompletionJson?: (systemPrompt: string, userContent: string, providerLabel: string, responseFormat: unknown) => Promise<string>;
+};
 
 const CHUNK_LINES = 60;
 const CHUNK_CHARS = 5000;
@@ -92,16 +91,8 @@ const RESPONSE_FORMAT = {
 } as const;
 
 export function parseLineTranslations(text: string, count: number): Map<number, string> | null {
-	const stripped = text.replace(/```(?:json)?/gi, '').trim();
-	const start = stripped.indexOf('{');
-	const end = stripped.lastIndexOf('}');
-	if (start === -1 || end <= start) return null;
-	let json: unknown;
-	try {
-		json = JSON.parse(stripped.slice(start, end + 1));
-	} catch {
-		return null;
-	}
+	const json = extractJsonObject(text);
+	if (json === null) return null;
 	const parsed = outputSchema.safeParse(json);
 	if (!parsed.success) return null;
 	const map = new Map<number, string>();
@@ -184,14 +175,9 @@ export class LyricsTranslator {
 		const translations: Record<string, string> = {};
 		for (const chunk of chunkLines(lines)) {
 			const input = JSON.stringify(chunk.map((t, i) => ({ i, t })));
-			let content: string;
-			try {
-				content = await this.provider.chatCompletion(SYSTEM_PROMPT, input, 'lyrics translation', { responseFormat: RESPONSE_FORMAT });
-			} catch (error) {
-				// Fall back to prompt-only JSON when the endpoint rejects response_format.
-				if (!/failed: (?:400|422)\b/.test(String(error))) throw error;
-				content = await this.provider.chatCompletion(SYSTEM_PROMPT, input, 'lyrics translation');
-			}
+			const content = this.provider.chatCompletionJson
+				? await this.provider.chatCompletionJson(SYSTEM_PROMPT, input, 'lyrics translation', RESPONSE_FORMAT)
+				: await chatCompletionJsonWithFallback(this.provider, SYSTEM_PROMPT, input, 'lyrics translation', RESPONSE_FORMAT);
 			const map = parseLineTranslations(content, chunk.length);
 			if (!map) throw new Error('lyrics translation output does not match the schema');
 			for (const [i, text] of map) if (text !== chunk[i]) translations[chunk[i]!] = text;

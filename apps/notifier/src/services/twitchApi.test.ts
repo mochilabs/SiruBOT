@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { isEventSubTimestampFresh, TwitchApiClient, verifyEventSubSignature, type TwitchFetchFn } from './twitchApi.ts';
+import { isEventSubTimestampFresh, TwitchApiClient, verifyEventSubSignature } from './twitchApi.ts';
+import type { FetchFn } from '../utils/fetch.ts';
 
 const SECRET = 'eventsub-secret-20-chars-min';
 
@@ -48,7 +49,7 @@ describe('TwitchApiClient', () => {
 	}
 
 	it('resolves a user by login through an app token', async () => {
-		const fetchFn: TwitchFetchFn = vi.fn(async (url: string) => {
+		const fetchFn: FetchFn = vi.fn(async (url: string) => {
 			if (url.startsWith('https://id.twitch.tv')) return tokenResponse();
 			return new Response(JSON.stringify({ data: [{ id: '111', login: 'siru', display_name: '시루' }] }), { status: 200 });
 		});
@@ -56,10 +57,15 @@ describe('TwitchApiClient', () => {
 		const user = await client.getTwitchUser('siru');
 		expect(user).toEqual({ id: '111', login: 'siru', displayName: '시루' });
 		expect(fetchFn).toHaveBeenCalledTimes(2);
+		const [tokenUrl, tokenInit] = (fetchFn as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+		expect(tokenUrl).toBe('https://id.twitch.tv/oauth2/token');
+		expect(tokenInit.method).toBe('POST');
+		expect(tokenInit.headers).toEqual({ 'Content-Type': 'application/x-www-form-urlencoded' });
+		expect(new URLSearchParams(String(tokenInit.body)).toString()).toBe('client_id=cid&client_secret=cs&grant_type=client_credentials');
 	});
 
 	it('returns null when the user does not exist', async () => {
-		const fetchFn: TwitchFetchFn = vi.fn(async (url: string) => {
+		const fetchFn: FetchFn = vi.fn(async (url: string) => {
 			if (url.startsWith('https://id.twitch.tv')) return tokenResponse();
 			return new Response(JSON.stringify({ data: [] }), { status: 200 });
 		});
@@ -69,7 +75,7 @@ describe('TwitchApiClient', () => {
 
 	it('re-issues the token once after a 401 and retries', async () => {
 		let usersCallCount = 0;
-		const fetchFn: TwitchFetchFn = vi.fn(async (url: string) => {
+		const fetchFn: FetchFn = vi.fn(async (url: string) => {
 			if (url.startsWith('https://id.twitch.tv')) return tokenResponse();
 			usersCallCount++;
 			if (usersCallCount === 1) return new Response('', { status: 401 });
@@ -82,7 +88,7 @@ describe('TwitchApiClient', () => {
 	});
 
 	it('creates a stream.online subscription and returns its id', async () => {
-		const fetchFn: TwitchFetchFn = vi.fn(async (url: string) => {
+		const fetchFn: FetchFn = vi.fn(async (url: string) => {
 			if (url.startsWith('https://id.twitch.tv')) return tokenResponse();
 			return new Response(JSON.stringify({ data: [{ id: 'sub-1' }] }), { status: 202 });
 		});
@@ -96,7 +102,7 @@ describe('TwitchApiClient', () => {
 	});
 
 	it('throws when subscription creation is rejected', async () => {
-		const fetchFn: TwitchFetchFn = vi.fn(async (url: string) => {
+		const fetchFn: FetchFn = vi.fn(async (url: string) => {
 			if (url.startsWith('https://id.twitch.tv')) return tokenResponse();
 			return new Response('{"error":"Conflict"}', { status: 409 });
 		});
@@ -108,7 +114,7 @@ describe('TwitchApiClient', () => {
 
 	it('treats delete as success on 204 and 404', async () => {
 		let deleteCount = 0;
-		const fetchFn: TwitchFetchFn = vi.fn(async (url: string) => {
+		const fetchFn: FetchFn = vi.fn(async (url: string) => {
 			if (url.startsWith('https://id.twitch.tv')) return tokenResponse();
 			deleteCount++;
 			return new Response(null, { status: deleteCount === 1 ? 204 : 404 });

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { OpenAICompatTranslationProvider } from '../providers/translate.ts';
+import type { OpenAICompatClient } from '../providers/openaiCompat.ts';
 import { getLogger } from '../utils/logger.ts';
 import { metrics } from '../utils/metrics.ts';
 import { sendError } from './common.ts';
@@ -8,7 +8,7 @@ import { customCommandRefineRequestSchema, generateCustomCommandRefine } from '.
 
 const logger = getLogger('ai');
 
-export function registerAiRoutes(fastify: FastifyInstance, deps: { draftProvider: OpenAICompatTranslationProvider }): void {
+export function registerAiRoutes(fastify: FastifyInstance, deps: { draftProvider: OpenAICompatClient }): void {
 	fastify.post('/v1/ai/custom-command-draft', async (request, reply) => {
 		try {
 			const { prompt } = customCommandDraftRequestSchema.parse(request.body);

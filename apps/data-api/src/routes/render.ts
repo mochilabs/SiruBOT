@@ -29,7 +29,16 @@ function payloadHash(payload: unknown): string {
 	return createHash('sha256').update(JSON.stringify(payload)).digest('hex').slice(0, 16);
 }
 
-export function registerRenderRoutes(fastify: FastifyInstance): void {
+export interface RenderRouteDeps {
+	nowPlayingProgressStepMs?: number;
+}
+
+export function quantizeNowPlayingPosition(positionMs: number, stepMs: number): number {
+	return stepMs > 0 ? Math.floor(positionMs / stepMs) * stepMs : positionMs;
+}
+
+export function registerRenderRoutes(fastify: FastifyInstance, deps: RenderRouteDeps = {}): void {
+	const progressStepMs = deps.nowPlayingProgressStepMs ?? 30_000;
 	fastify.post('/v1/image/profile', async (request, reply) => {
 		try {
 			const body = profileCardSchema.parse(request.body);
@@ -117,7 +126,8 @@ export function registerRenderRoutes(fastify: FastifyInstance): void {
 	fastify.post('/v1/image/nowplaying', async (request, reply) => {
 		try {
 			const body = nowPlayingCardSchema.parse(request.body);
-			const buffer = await deduped(`img:nowplaying:${body.trackId}:${payloadHash({ ...body, positionMs: 0 })}`, () =>
+			const quantizedPositionMs = quantizeNowPlayingPosition(body.positionMs, progressStepMs);
+			const buffer = await deduped(`img:nowplaying:${body.trackId}:${payloadHash({ ...body, positionMs: quantizedPositionMs })}`, () =>
 				renderNowPlayingCard(body)
 			);
 			metrics.request('image-nowplaying');

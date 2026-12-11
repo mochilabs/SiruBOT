@@ -1,8 +1,7 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import { TICKET_TRANSCRIPT_BUCKET } from '@sirubot/utils';
-import { msUntilKst } from '@sirubot/utils/kst';
 import { getLogger } from '../utils/logger.ts';
-import { parseClock } from '../utils/parseClock.ts';
+import { scheduleDailyKst } from '../utils/scheduleDailyKst.ts';
 
 const logger = getLogger('data-retention');
 
@@ -158,23 +157,19 @@ export function dataRetentionStatus(): RetentionStats {
 }
 
 export function startDataRetentionScheduler(db: RetentionDb | null, deps: GuildPurgeDeps, options: { at: string }): () => void {
-	let stopped = false;
-	let timer: NodeJS.Timeout | null = null;
 	if (!db) {
 		logger.warn('data retention disabled (no DB)');
-		return () => {
-			stopped = true;
-		};
+		return () => {};
 	}
 
-	const { hour, minute } = parseClock(options.at, { hour: 4, minute: 0 });
-	const tick = () => {
-		if (stopped) return;
-		const delayMs = Math.max(60_000, msUntilKst(new Date(), hour, minute, 30 * 60_000));
-		stats.nextRunAt = Date.now() + delayMs;
-		timer = setTimeout(() => {
-			if (stopped) return;
-			void runDataRetention(db, deps)
+	return scheduleDailyKst({
+		at: options.at,
+		fallback: { hour: 4, minute: 0 },
+		onScheduled: (nextRunAt) => {
+			stats.nextRunAt = nextRunAt;
+		},
+		run: () =>
+			runDataRetention(db, deps)
 				.then((result) => {
 					stats.lastRunAt = Date.now();
 					stats.lastResult = result;
@@ -185,14 +180,5 @@ export function startDataRetentionScheduler(db: RetentionDb | null, deps: GuildP
 					}
 				})
 				.catch((error: unknown) => logger.error('data retention run failed:', String(error)))
-				.finally(tick);
-		}, delayMs);
-		timer.unref?.();
-	};
-
-	tick();
-	return () => {
-		stopped = true;
-		if (timer) clearTimeout(timer);
-	};
+	});
 }

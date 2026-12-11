@@ -1,13 +1,14 @@
 import {
 	MEMBER_GREETING_STATE_CHANNEL_PREFIX,
+	ManagedRedisSubscriber,
 	memberGreetingStateEvent,
 	memberGreetingTestStateSchema,
 	type GreetingTestResult
 } from '@sirubot/utils';
 import { resolveRedisSigningKey, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 
+import { sharedCache } from '../utils/cache.ts';
 import { getLogger } from '../utils/logger.ts';
-import { HubSubscriber } from '../utils/hubSubscriber.ts';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
 
 const logger = getLogger('memberGreetingHub');
@@ -56,24 +57,28 @@ export function handleMemberGreetingStateMessage(message: string, channel: strin
 	results.set(guildId, { result: payload, receivedAt: Date.now() });
 }
 
-const subscriber = new HubSubscriber({
-	name: 'member greeting hub',
-	channel: CHANNEL_PATTERN,
-	pattern: true,
-	onMessage: handleMemberGreetingStateMessage,
-	logger
-});
+let subscriber: ManagedRedisSubscriber | null = null;
 
 export async function startMemberGreetingHub(redisUrl: string | undefined): Promise<void> {
 	if (!redisUrl) {
 		logger.warn('REDIS_URL is not set, member greeting hub will not receive test results');
 		return;
 	}
-	await subscriber.start(redisUrl);
+	await subscriber?.stop();
+	subscriber = new ManagedRedisSubscriber({
+		name: 'member greeting hub',
+		url: redisUrl,
+		logger,
+		createClient: () => sharedCache.getClient()?.duplicate() ?? null,
+		bindings: [{ channel: CHANNEL_PATTERN, pattern: true, onMessage: (raw, channel = '') => handleMemberGreetingStateMessage(raw, channel) }]
+	});
+	await subscriber.start();
 }
 
 export async function stopMemberGreetingHub(): Promise<void> {
-	await subscriber.stop();
+	const current = subscriber;
+	subscriber = null;
+	await current?.stop();
 }
 
 export function getGreetingTestResult(guildId: string): { found: false } | ({ found: true } & GreetingTestResult) {

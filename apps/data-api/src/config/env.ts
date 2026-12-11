@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { authKeyChain, parseEnv } from '@sirubot/app-kit';
+import { assertPrivateDataKey } from '@sirubot/utils/privateData';
 import { resolveRedisSigningKey } from '@sirubot/utils/redisEnvelope';
 
 const envSchema = z
@@ -36,7 +37,7 @@ const envSchema = z
 		OUTBOUND_PROXY_URLS: z.string().default('direct'),
 		SIRU_TTS_URL: z.union([z.string().url(), z.literal('').transform(() => undefined)]).optional(),
 		DATA_RETENTION_AT: z.string().default('04:00'),
-		// 티켓 대화록 암호화 전용 키. 회전 시 옛 값은 DATA_ENCRYPTION_KEY_PREVIOUS에 둬요.
+		NOTIFIER_CARD_PROGRESS_STEP_MS: z.coerce.number().int().min(0).default(30_000),
 		DATA_ENCRYPTION_KEY: z.string().optional(),
 		DATA_ENCRYPTION_KEY_PREVIOUS: z.string().optional()
 	})
@@ -52,9 +53,6 @@ export type Env = z.infer<typeof envSchema>;
 export function validateEnv(): Env {
 	const env = parseEnv(envSchema);
 	resolveRedisSigningKey(process.env);
-	if (process.env.NODE_ENV === 'production' && !env.DATA_ENCRYPTION_KEY?.trim()) {
-		console.error('프로덕션에서는 DATA_ENCRYPTION_KEY를 반드시 설정해야 해요 (티켓 대화록·AI 기억·대화 기록 암호화, AUTH_KEY와 다른 값).');
-		process.exit(1);
-	}
+	assertPrivateDataKey(process.env);
 	return env;
 }

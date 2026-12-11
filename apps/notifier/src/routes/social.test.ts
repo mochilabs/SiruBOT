@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { registerAppErrorHandler } from '@sirubot/app-kit';
 import type { PrismaClient } from '@sirubot/prisma';
 import subscriptionRoutes from './social.ts';
 import { requireAuth } from '../plugins/auth.ts';
 import type { SocialWebhookHub } from '../services/webhookHub.ts';
 import type { TwitchApiClient } from '../services/twitchApi.ts';
 import type { NotifierRedis } from '../services/redis.ts';
+import { getLogger } from '../utils/logger.ts';
 
 const AUTH_KEY = 'notifier-test-key';
 const GUILD_A = '100000000000000001';
@@ -69,6 +71,27 @@ function makeDb(rows: Row[]) {
 							row.id !== where.id?.not
 					).length
 			),
+			groupBy: vi.fn(
+				async ({
+					where
+				}: {
+					by: string[];
+					where: { platform: string; sourcePlatformId: { in: string[] }; status: string };
+					_count: { _all: boolean };
+				}) => {
+					const counts = new Map<string, number>();
+					for (const row of rows) {
+						if (
+							row.platform === where.platform &&
+							row.status === where.status &&
+							where.sourcePlatformId.in.includes(row.sourcePlatformId)
+						) {
+							counts.set(row.sourcePlatformId, (counts.get(row.sourcePlatformId) ?? 0) + 1);
+						}
+					}
+					return [...counts.entries()].map(([sourcePlatformId, count]) => ({ sourcePlatformId, _count: { _all: count } }));
+				}
+			),
 			update: vi.fn(async ({ where, data }: { where: { id: string; guildId: string }; data: Partial<Row> }) => {
 				const row = rows.find((candidate) => candidate.id === where.id && candidate.guildId === where.guildId);
 				if (!row) throw prismaError('P2025');
@@ -100,6 +123,7 @@ async function buildApp(options: {
 	redis?: { get: ReturnType<typeof vi.fn>; del: ReturnType<typeof vi.fn> };
 }) {
 	const app = Fastify();
+	registerAppErrorHandler(app, { logger: getLogger('test') });
 	const hub = {
 		requestWebhookCreate: vi.fn(async () => ({ requestId: 'req-1', guildId: GUILD_A, webhookId: 'wh-1', webhookToken: 'token-1' }))
 	} as unknown as SocialWebhookHub;
@@ -275,6 +299,7 @@ describe('social routes', () => {
 		const db = makeDb(rows);
 		const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
 		const app = Fastify();
+		registerAppErrorHandler(app, { logger: getLogger('test') });
 		appsToClose.push(app);
 		await subscriptionRoutes(app, {
 			guard: requireAuth(AUTH_KEY),
@@ -295,6 +320,44 @@ describe('social routes', () => {
 			'https://discord.com/api/webhooks/webhook-id-0002/webhook-token-0002',
 			expect.objectContaining({ method: 'DELETE' })
 		);
+	});
+
+	it('batches twitch EventSub cleanup via groupBy when deleting all guild subscriptions', async () => {
+		const rows = [
+			makeRow(GUILD_A, { id: SUB_ID, platform: 'twitch', sourcePlatformId: 'twitch-only-a' }),
+			makeRow(GUILD_A, { id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', platform: 'twitch', sourcePlatformId: 'twitch-shared' }),
+			makeRow(GUILD_B, { id: 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee', platform: 'twitch', sourcePlatformId: 'twitch-shared' })
+		];
+		const db = makeDb(rows);
+		const redis = {
+			get: vi.fn(async (key: string) => JSON.stringify({ subscriptionId: `sub:${key}`, createdAt: 1 })),
+			del: vi.fn(async () => {})
+		};
+		const twitchClient = { deleteSubscription: vi.fn(async () => true) } as unknown as TwitchApiClient;
+		app = await build({ db, twitchClient, redis });
+
+		const response = await app.inject({ method: 'DELETE', url: `/v1/guilds/${GUILD_A}/social/subscriptions`, headers: authHeader });
+		expect(response.statusCode).toBe(200);
+		expect(response.json()).toEqual({ ok: true, deleted: 2 });
+		expect(db.socialSubscription.groupBy).toHaveBeenCalledTimes(1);
+		expect(db.socialSubscription.count).not.toHaveBeenCalled();
+		await vi.waitFor(() => expect(twitchClient.deleteSubscription).toHaveBeenCalledTimes(1));
+		expect(twitchClient.deleteSubscription).toHaveBeenCalledWith('sub:sirubot:social:twitch:sub:twitch-only-a');
+	});
+
+	it('rejects non-snowflake Discord IDs on subscription routes', async () => {
+		app = await build({ db: makeDb([]) });
+		const badGet = await app.inject({ method: 'GET', url: '/v1/guilds/guild-abc/social/subscriptions', headers: authHeader });
+		expect(badGet.statusCode).toBe(400);
+
+		const badPost = await app.inject({
+			method: 'POST',
+			url: `/v1/guilds/${GUILD_A}/social/subscriptions`,
+			headers: authHeader,
+			payload: { platform: 'chzzk', sourcePlatformId: 'a1b2c3d4', sourceName: '시루', targetChannelId: 'channel-abc' }
+		});
+		expect(badPost.statusCode).toBe(400);
+		expect(badPost.json()).toMatchObject({ error: 'invalid_params' });
 	});
 
 	it('returns 503 when the database is not connected', async () => {

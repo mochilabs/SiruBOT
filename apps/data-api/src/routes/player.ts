@@ -1,11 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import {
-	PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS,
-	playerWebControlRequestSchema,
-	playerWebPlayUriSchema,
-	redisIdSchema
-} from '@sirubot/utils';
+import { PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS, playerWebControlRequestSchema, playerWebPlayUriSchema, redisIdSchema } from '@sirubot/utils';
 import { metrics } from '../utils/metrics.ts';
 import { sendError, guildIdParams, playerUserIdSchema, replyBotRelayFailure, type ReplySink } from './common.ts';
 import { searchLavalinkYoutube } from '../providers/lavalinkSearch.ts';

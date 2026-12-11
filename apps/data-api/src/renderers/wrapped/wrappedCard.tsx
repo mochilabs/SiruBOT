@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { CARD_FONT, RADIUS, stripEmoji, T, W } from '@sirubot/cards';
 import type { WrappedRanking, WrappedStats } from '../../services/wrapped.ts';
-import { Box, fetchImageDataUri, renderCardPng } from '../shared/takumiKit.tsx';
+import { Box, ellipsis, fetchImageDataUri, renderCardPng } from '../shared/takumiKit.tsx';
 
 export const WRAPPED_CARD_SIZE = { width: 900, height: 1700 } as const;
 const WRAPPED_EMPTY_SIZE = { width: 900, height: 470 } as const;
@@ -28,8 +28,6 @@ export function formatHour(hour: number): string {
 	const h12 = hour % 12 === 0 ? 12 : hour % 12;
 	return `${period} ${h12}시`;
 }
-
-const ellipsis = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const satisfies CSSProperties;
 
 function Card({ children, style }: { children: ReactNode; style?: CSSProperties }): ReactNode {
 	return <Box style={{ flexDirection: 'column', background: T.surface1, borderRadius: RADIUS.card, padding: 32, ...style }}>{children}</Box>;

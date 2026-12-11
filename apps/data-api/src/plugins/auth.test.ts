@@ -10,6 +10,9 @@ async function buildTestApp(dataApiAuthKey: string) {
 	fastify.get('/probe', async () => ({ ok: true }));
 	fastify.get('/api/health', async () => ({ ok: true }));
 	fastify.get('/api/health/live', async () => ({ ok: true }));
+	fastify.get('/dashboard', async () => ({ ok: true }));
+	fastify.get('/dashboard/sub', async () => ({ ok: true }));
+	fastify.get('/v1/status', async () => ({ ok: true }));
 	return fastify;
 }
 
@@ -57,13 +60,13 @@ describe('auth plugin', () => {
 		await fastify.close();
 	});
 
-	it('/api/health 정확한 경로만 인증 없이 허용한다 (접두사 매칭 금지)', async () => {
+	it('/api/health와 /dashboard 정확한 경로만 인증 없이 허용한다 (접두사 매칭 금지)', async () => {
 		const fastify = await buildTestApp(KEY);
-		for (const url of ['/api/health', '/api/health?probe=1']) {
+		for (const url of ['/api/health', '/api/health?probe=1', '/dashboard', '/dashboard?probe=1']) {
 			const response = await fastify.inject({ method: 'GET', url });
 			expect(response.statusCode, `url=${url}`).toBe(200);
 		}
-		for (const url of ['/api/health/live', '/api/healthz']) {
+		for (const url of ['/api/health/live', '/api/healthz', '/dashboard/sub', '/v1/status']) {
 			const response = await fastify.inject({ method: 'GET', url });
 			expect(response.statusCode, `url=${url}`).toBe(401);
 		}
