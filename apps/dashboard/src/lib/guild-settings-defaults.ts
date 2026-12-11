@@ -39,6 +39,7 @@ export const GUILD_SETTINGS_DEFAULTS = {
 	embedFixTranslateLang: "off",
 	countingEnabled: false,
 	countingChannelId: null,
+	flightEnabled: false,
 	themePreset: THEME_PRESET_DEFAULT,
 	disabledModules: [],
 } satisfies GuildSettings;

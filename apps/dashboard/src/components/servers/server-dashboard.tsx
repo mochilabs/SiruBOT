@@ -48,6 +48,7 @@ const MusicSettings = dynamic(() => import("./music-settings").then((m) => m.Mus
 const ServerStatsTab = dynamic(() => import("./server-stats-tab"), { loading: TabLoadingFallback });
 const ChannelSettings = dynamic(() => import("./channel-settings").then((m) => m.ChannelSettings), { loading: TabLoadingFallback });
 const CountingSettings = dynamic(() => import("./counting-settings").then((m) => m.CountingSettings), { loading: TabLoadingFallback });
+const FlightSettings = dynamic(() => import("./flight-settings").then((m) => m.FlightSettings), { loading: TabLoadingFallback });
 const EmojiEnlargeSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.EmojiEnlargeSettings), { loading: TabLoadingFallback });
 const QuoteSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.QuoteSettings), { loading: TabLoadingFallback });
 const EmbedFixSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.EmbedFixSettings), { loading: TabLoadingFallback });
@@ -248,6 +249,8 @@ export function ServerDashboard({
         return <QuoteSettings guildId={guildId} />;
       case "embed-fix":
         return <EmbedFixSettings guildId={guildId} />;
+      case "flight":
+        return <FlightSettings guildId={guildId} />;
     }
   };
 

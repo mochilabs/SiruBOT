@@ -58,6 +58,7 @@ const SAMPLE_SUMMARY: ServerSummary = {
 		emojiEnlarge: { mode: "off", channelCount: 0 },
 		quote: { mode: "off", channelCount: 0 },
 		embedFix: { mode: "off", channelCount: 0, siteCount: 0 },
+		flight: { enabled: false },
 	},
 };
 

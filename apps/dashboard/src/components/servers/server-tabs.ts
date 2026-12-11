@@ -35,6 +35,7 @@ export const SERVER_TABS = [
 	{ key: "emoji-enlarge", label: "이모지 확대", group: "utility", module: "utility" },
 	{ key: "quote", label: "메시지 인용", group: "utility", module: "utility" },
 	{ key: "embed-fix", label: "임베드 복구", group: "utility", module: "utility" },
+	{ key: "flight", label: "항공편 조회", group: "utility", module: "utility" },
 ] as const;
 
 export type ServerTabKey = (typeof SERVER_TABS)[number]["key"];

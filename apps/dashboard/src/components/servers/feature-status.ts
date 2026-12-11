@@ -194,5 +194,10 @@ export function featureStatusLine(
 			const scopeText = data.mode === "all" ? "모든 채널" : `채널 ${data.channelCount}개`;
 			return { text: `${scopeText}, 사이트 ${data.siteCount}개`, tone: "default" };
 		}
+		case "flight": {
+			const data = features.flight;
+			if (!data) return FAILED_STATUS;
+			return data.enabled ? { text: "켜짐", tone: "default" } : OFF_STATUS;
+		}
 	}
 }
