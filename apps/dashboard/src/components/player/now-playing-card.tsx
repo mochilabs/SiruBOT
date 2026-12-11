@@ -429,22 +429,18 @@ export function NowPlaying({
           />
         </div>
         <div className="flex w-full min-w-0 items-center gap-2 max-sm:order-last sm:order-3 sm:max-w-60 sm:justify-self-end">
-          <VolumeMuteIcon level={displayedVolume <= 0 ? "muted" : displayedVolume < 50 ? "low" : "high"} className="shrink-0 text-muted-foreground" />
           <Slider
             className="min-w-0 flex-1"
+            icon={<VolumeMuteIcon level={displayedVolume <= 0 ? "muted" : displayedVolume < 50 ? "low" : "high"} size={16} />}
+            formatValue={(v) => `${v}%`}
             value={displayedVolume}
             min={0}
             max={PLAYER_VOLUME_MAX}
             step={1}
             onChange={handleVolumeChange}
             disabled={unavailable || controlBlocked || !hasCurrentTrack}
-            showValue={false}
             label="볼륨"
-            hideLabel
           />
-          <span className="w-9 shrink-0 text-right text-xs font-bold tabular-nums text-muted-foreground">
-            {displayedVolume}%
-          </span>
         </div>
       </div>
       {controlBlocked && (

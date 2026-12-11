@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
 	STARBOARD_DEFAULT_EMOJI,
 	STARBOARD_IGNORED_CHANNELS_MAX,
+	STARBOARD_THRESHOLD_DEFAULT,
 	STARBOARD_THRESHOLD_MAX,
 	STARBOARD_THRESHOLD_MIN,
 	type StarboardSettings,
@@ -212,19 +213,18 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 							<EmojiPicker value={current.emoji} onChange={(emoji) => patch({ emoji: emoji ?? STARBOARD_DEFAULT_EMOJI })} required disabled={saving} />
 						</Field>
 
-						<Field label="기준 수" description="이 수 이상 달리면 스타보드에 올려요.">
-							<Slider
-								hideLabel
-								label="스타보드 기준 수"
-								value={current.threshold}
-								onChange={(value) => patch({ threshold: value })}
-								min={STARBOARD_THRESHOLD_MIN}
-								max={STARBOARD_THRESHOLD_MAX}
-								step={1}
-								formatValue={(value) => `${value}개`}
-								disabled={saving}
-							/>
-						</Field>
+						<Slider
+							label="기준 수"
+							description="이 수 이상 달리면 스타보드에 올려요."
+							value={current.threshold}
+							onChange={(value) => patch({ threshold: value })}
+							min={STARBOARD_THRESHOLD_MIN}
+							max={STARBOARD_THRESHOLD_MAX}
+							step={1}
+							resetValue={STARBOARD_THRESHOLD_DEFAULT}
+							formatValue={(value) => `${value}개`}
+							disabled={saving}
+						/>
 					</FeatureSection>
 
 					<FeatureSection title="제외 규칙">

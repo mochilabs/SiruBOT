@@ -20,7 +20,7 @@ export function HeroSection() {
 			<div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10 sm:pb-20 lg:px-8 lg:pt-10 lg:pb-24">
 				<div className="flex flex-col items-center gap-8 text-center">
 					<div className="flex flex-col items-center gap-4">
-						<h1 className="font-title break-keep text-4xl font-black leading-[1.18] tracking-[-0.04em] text-foreground sm:text-5xl lg:text-[3.5rem]">
+						<h1 className="font-title break-keep text-[clamp(2.5rem,12vw,3rem)] font-black leading-[1.18] tracking-[-0.04em] text-foreground sm:text-5xl lg:text-[3.5rem]">
 							<WordRotator words={HERO_WORDS} running={inView} />
 							<br />
 							서버에 필요한 건<br className="md:hidden" /> <span className="text-primary-text">시루봇</span> 하나로.

@@ -19,6 +19,7 @@ import {
 } from "@/components/servers/searchable-select";
 import { Slider } from "@/components/ui/slider";
 import { useGuildSettings } from "@/hooks/use-guild-settings";
+import { GUILD_SETTINGS_DEFAULTS } from "@/lib/guild-settings-defaults";
 import type { GuildSettings } from "@/types/settings";
 
 import { FeatureAdvanced, FeatureSection, SettingsToggleRow } from "./feature-layout";
@@ -89,6 +90,11 @@ interface MusicForm {
   crossfadeMs: number;
   normalizationEnabled: boolean;
   ttsAnnounceMode: GuildSettings["ttsAnnounceMode"];
+}
+
+function duckingPreview(volume: number, duckLevel: number) {
+  if (duckLevel >= 1) return "TTS가 나와도 음악을 낮추지 않아요.";
+  return `TTS가 나오는 동안 음악이 ${volume}% → ${Math.round(volume * duckLevel)}%로 낮아져요.`;
 }
 
 const toMusicForm = (settings: GuildSettings): MusicForm => ({
@@ -194,64 +200,58 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                 <SegmentedControl label="곡 전환 방식" value={mode} options={TRANSITION_OPTIONS} onChange={(value) => patch(transitionFlags(value))} disabled={saving} />
               </Field>
               {mode !== "off" && (
-                <Field label="크로스페이드 길이" description="0.5초 ~ 15초. 길수록 두 곡이 더 오래 겹쳐요.">
-                  <Slider
-                    hideLabel
-                    value={form.crossfadeMs}
-                    onChange={(value) => patch({ crossfadeMs: value })}
-                    min={CROSSFADE_MS_RANGE.min}
-                    max={CROSSFADE_MS_RANGE.max}
-                    step={100}
-                    label="겹치기 길이"
-                    showValue
-                    formatValue={(v) => `${(v / 1000).toFixed(1)}초`}
-                    disabled={saving}
-                  />
-                </Field>
+                <Slider
+                  label="크로스페이드 길이"
+                  description="0.5초 ~ 15초. 길수록 두 곡이 더 오래 겹쳐요."
+                  value={form.crossfadeMs}
+                  onChange={(value) => patch({ crossfadeMs: value })}
+                  min={CROSSFADE_MS_RANGE.min}
+                  max={CROSSFADE_MS_RANGE.max}
+                  step={100}
+                  resetValue={GUILD_SETTINGS_DEFAULTS.crossfadeMs}
+                  formatValue={(v) => `${(v / 1000).toFixed(1)}초`}
+                  disabled={saving}
+                />
               )}
             </FeatureSection>
 
             <FeatureSection title="볼륨">
-              <Field label="음악 볼륨" description="서버 기본 음악 볼륨이에요. 다음 곡부터 적용돼요.">
-                <Slider
-                  hideLabel
-                  value={form.volume}
-                  onChange={(value) => patch({ volume: value })}
-                  min={0}
-                  max={MUSIC_VOLUME_RANGE.max}
-                  label="음악 볼륨"
-                  showValue
-                  formatValue={(v) => `${v}%`}
-                  disabled={saving}
-                />
-              </Field>
-              <Field label="TTS 볼륨" description="채팅 낭독과 안내 음성의 볼륨이에요.">
-                <Slider
-                  hideLabel
-                  value={form.ttsVolume}
-                  onChange={(value) => patch({ ttsVolume: value })}
-                  min={0}
-                  max={TTS_VOLUME_RANGE.max}
-                  label="TTS 볼륨"
-                  showValue
-                  formatValue={(v) => `${v}%`}
-                  disabled={saving}
-                />
-              </Field>
-              <Field label="덕킹 볼륨" description="TTS가 나오는 동안 음악을 이 비율로 낮춰요. 100%면 낮추지 않아요.">
-                <Slider
-                  hideLabel
-                  value={Math.round(form.ttsDuckLevel * 100)}
-                  onChange={(value) => patch({ ttsDuckLevel: value / 100 })}
-                  min={0}
-                  max={Math.round(TTS_DUCK_LEVEL_RANGE.max * 100)}
-                  step={5}
-                  label="덕킹 볼륨"
-                  showValue
-                  formatValue={(v) => `${v}%`}
-                  disabled={saving}
-                />
-              </Field>
+              <Slider
+                label="음악 볼륨"
+                description="서버 기본 음악 볼륨이에요. 다음 곡부터 적용돼요."
+                value={form.volume}
+                onChange={(value) => patch({ volume: value })}
+                min={0}
+                max={MUSIC_VOLUME_RANGE.max}
+                reference={100}
+                resetValue={GUILD_SETTINGS_DEFAULTS.volume}
+                formatValue={(v) => `${v}%`}
+                disabled={saving}
+              />
+              <Slider
+                label="TTS 볼륨"
+                description="채팅 낭독과 안내 음성의 볼륨이에요."
+                value={form.ttsVolume}
+                onChange={(value) => patch({ ttsVolume: value })}
+                min={0}
+                max={TTS_VOLUME_RANGE.max}
+                reference={100}
+                resetValue={GUILD_SETTINGS_DEFAULTS.ttsVolume}
+                formatValue={(v) => `${v}%`}
+                disabled={saving}
+              />
+              <Slider
+                label="덕킹 볼륨"
+                description={duckingPreview(form.volume, form.ttsDuckLevel)}
+                value={Math.round(form.ttsDuckLevel * 100)}
+                onChange={(value) => patch({ ttsDuckLevel: value / 100 })}
+                min={0}
+                max={Math.round(TTS_DUCK_LEVEL_RANGE.max * 100)}
+                step={5}
+                resetValue={Math.round(GUILD_SETTINGS_DEFAULTS.ttsDuckLevel * 100)}
+                formatValue={(v) => `${v}%`}
+                disabled={saving}
+              />
             </FeatureSection>
 
             <FeatureAdvanced summary={`TTS ${ANNOUNCE_MODE_OPTIONS.find((option) => option.value === form.ttsAnnounceMode)?.label ?? ""}`}>

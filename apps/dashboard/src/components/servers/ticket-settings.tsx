@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { TicketConfig } from "@sirubot/utils/ticket";
+import { TICKET_CONFIG_DEFAULTS, type TicketConfig } from "@sirubot/utils/ticket";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
@@ -184,19 +184,18 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 							)}
 						</Field>
 
-						<Field label="유저당 동시 오픈 티켓 수" description="유저 한 명이 동시에 열어둘 수 있는 최대 티켓 개수예요 (도배 방지).">
-							<Slider
-								hideLabel
-								label="유저당 동시 오픈 티켓 수"
-								value={current.maxOpenPerUser}
-								onChange={(val) => patch({ maxOpenPerUser: val })}
-								min={1}
-								max={5}
-								step={1}
-								formatValue={(v) => `${v}개`}
-								disabled={saving}
-							/>
-						</Field>
+						<Slider
+							label="유저당 동시 오픈 티켓 수"
+							description="유저 한 명이 동시에 열어둘 수 있는 최대 티켓 개수예요 (도배 방지)."
+							value={current.maxOpenPerUser}
+							onChange={(val) => patch({ maxOpenPerUser: val })}
+							min={1}
+							max={5}
+							step={1}
+							resetValue={TICKET_CONFIG_DEFAULTS.maxOpenPerUser}
+							formatValue={(v) => `${v}개`}
+							disabled={saving}
+						/>
 					</FeatureSection>
 
 					<FeatureSection title="패널">
