@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ButtonInteraction, StringSelectMenuInteraction } from 'discord.js';
 import QueueViewButtonHandler from './queueViewButton.ts';
 import ControllerSelectMenuHandler from './controllerSelectMenu.ts';
+import { createQueueControl } from '../../application/queueControlService.ts';
+import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { queueList } from '../views/queue.ts';
 import { queueSelectionValue } from '../utils/queueSelection.ts';
 import { queueViewId } from '../utils/queueViewId.ts';
@@ -14,7 +16,16 @@ vi.mock('@sapphire/framework', () => ({
 		none = () => ({ isSome: () => false });
 		container = {
 			audio: { getPlayer: mocks.getPlayer },
-			mixerService: { skip: mocks.skip, preloadUpcoming: mocks.preload }
+			mixerService: { skip: mocks.skip, preloadUpcoming: mocks.preload },
+			music: { skipNow: (_actor: unknown, opts?: { to?: number }) => mocks.skip(mocks.getPlayer(), opts?.to) },
+			queueControl: createQueueControl({
+				access: { authorize: vi.fn().mockResolvedValue(undefined) } as never,
+				getPlayer: () => mocks.getPlayer(),
+				getUserQueuedTracks,
+				removeStaleRelatedTracks: vi.fn().mockResolvedValue(undefined),
+				preloadUpcoming: (...args) => mocks.preload(...args),
+				publishState: vi.fn()
+			})
 		};
 	},
 	InteractionHandlerTypes: { Button: 'button', SelectMenu: 'select-menu' },
@@ -35,7 +46,7 @@ const USER_B = '222222222222222222';
 type FakeTrack = { info: { identifier: string; uri: string; title: string; author: string; duration: number }; requester: { id: string } };
 type FakePlayer = {
 	voiceChannelId: string;
-	queue: { tracks: FakeTrack[]; current: null; previous: never[]; splice: (index: number, count: number) => Promise<void> };
+	queue: { tracks: FakeTrack[]; current: null; previous: never[]; splice: (index: number, count: number) => Promise<FakeTrack[]> };
 };
 
 function makePlayer(count: number): FakePlayer {
@@ -50,7 +61,7 @@ function makePlayer(count: number): FakePlayer {
 			current: null,
 			previous: [],
 			splice: async (index, deleteCount) => {
-				tracks.splice(index, deleteCount);
+				return tracks.splice(index, deleteCount);
 			}
 		}
 	};
@@ -78,8 +89,15 @@ function baseInteraction(userId: string, customId: string) {
 		customId,
 		guildId: 'guild',
 		user: { id: userId },
+		inCachedGuild: () => true,
 		guild: { members: { me: { voice: { channelId: 'voice' } } } },
-		member: { permissions: { has: vi.fn(() => false) }, voice: { channel: { id: 'voice' }, channelId: 'voice' } },
+		member: {
+			id: userId,
+			guild: { id: 'guild' },
+			permissions: { has: vi.fn(() => false) },
+			roles: { cache: { keys: () => [] } },
+			voice: { channel: { id: 'voice', members: { filter: () => ({ size: 1 }) } }, channelId: 'voice' }
+		},
 		reply: vi.fn().mockResolvedValue(undefined),
 		update: vi.fn().mockResolvedValue(undefined),
 		deferUpdate: vi.fn().mockResolvedValue(undefined),

@@ -7,8 +7,6 @@ import type { AiToolDeps } from './deps.ts';
 import type { AiTool, AiToolContext } from './types.ts';
 import { musicActor, withAppError } from './musicControlBridge.ts';
 import { describeSettingLines } from './summary.ts';
-import * as guildMixer from '../../../../services/guildSettings/mixer.ts';
-import * as guildPlayback from '../../../../services/guildSettings/playback.ts';
 
 const MUSIC_SETTING_LABELS: Record<string, string> = {
 	volume: '기본 볼륨',
@@ -38,12 +36,12 @@ function checkMemberManageGuild(ctx: AiToolContext, port: Pick<MusicToolPort, 'c
 }
 
 export function createMusicSettingsTools(
-	deps: Pick<AiToolDeps, 'guildService' | 'mixerService' | 'sponsorBlock' | 'musicPort' | 'getMusic' | 'getAudio'>
+	deps: Pick<AiToolDeps, 'guildService' | 'settings' | 'mixerService' | 'sponsorBlock' | 'musicPort' | 'getMusic' | 'getAudio'>
 ): AiTool[] {
 	async function checkMemberDJRole(guildId: string, ctx: AiToolContext): Promise<boolean> {
 		if (!ctx.member) return false;
 		try {
-			return await guildPlayback.hasDJRole(deps.guildService, guildId, memberPermissionPort(ctx.member));
+			return await deps.settings.hasDJRole(guildId, memberPermissionPort(ctx.member));
 		} catch {
 			return false;
 		}
@@ -70,12 +68,12 @@ export function createMusicSettingsTools(
 		execute: async (_args, ctx) => {
 			const guildId = requireGuild(ctx);
 			const [volume, repeat, autoplay, mixerSettings, announceMode, controllerEnabled, guild] = await Promise.all([
-				guildPlayback.getVolume(deps.guildService, guildId),
-				guildPlayback.getRepeat(deps.guildService, guildId),
-				guildPlayback.getRelated(deps.guildService, guildId),
-				guildMixer.getMixerSettings(deps.guildService, guildId),
-				guildPlayback.getTtsAnnounceMode(deps.guildService, guildId),
-				guildPlayback.getEnableController(deps.guildService, guildId),
+				deps.settings.getVolume(guildId),
+				deps.settings.getRepeat(guildId),
+				deps.settings.getRelated(guildId),
+				deps.settings.getMixerSettings(guildId),
+				deps.settings.getTtsAnnounceMode(guildId),
+				deps.settings.getEnableController(guildId),
 				deps.guildService.getGuild(guildId)
 			]);
 
@@ -175,7 +173,7 @@ export function createMusicSettingsTools(
 					if (!Number.isInteger(volume) || volume < MUSIC_VOLUME_MIN || volume > MUSIC_VOLUME_MAX) {
 						throw new Error(`노래 볼륨은 ${MUSIC_VOLUME_MIN}부터 ${MUSIC_VOLUME_MAX}까지 설정할 수 있어요.`);
 					}
-					updated.volume = (await guildPlayback.updateVolume(deps.guildService, guildId, volume)).volume;
+					updated.volume = (await deps.settings.updateVolume(guildId, volume)).volume;
 				}
 			}
 
@@ -185,13 +183,13 @@ export function createMusicSettingsTools(
 					updated.repeat = (await withAppError(() => deps.getMusic().setRepeat(musicActor(ctx, deps.musicPort), repeat))).mode;
 				} else {
 					if (!isRepeatMode(repeat)) throw new Error('잘못된 반복 모드 값이에요.');
-					updated.repeat = await guildPlayback.setRepeat(deps.guildService, guildId, repeat);
+					updated.repeat = await deps.settings.setRepeat(guildId, repeat);
 				}
 			}
 
 			if (args.autoplay !== undefined && args.autoplay !== null) {
 				const autoplay = Boolean(args.autoplay);
-				const updatedAutoplay = await guildPlayback.setRelated(deps.guildService, guildId, autoplay);
+				const updatedAutoplay = await deps.settings.setRelated(guildId, autoplay);
 				if (updatedAutoplay) {
 					const player = deps.getAudio()?.getPlayer?.(guildId);
 					const currentTrack = player?.queue?.current;
@@ -204,21 +202,21 @@ export function createMusicSettingsTools(
 
 			if (args.silence_skip !== undefined && args.silence_skip !== null) {
 				const silenceSkip = Boolean(args.silence_skip);
-				await guildMixer.setSilenceSkip(deps.guildService, guildId, silenceSkip);
+				await deps.settings.setSilenceSkip(guildId, silenceSkip);
 				const player = deps.getAudio()?.getPlayer?.(guildId);
 				if (player) await deps.mixerService?.setSilence?.(player, silenceSkip).catch(() => null);
 				updated.silence_skip = silenceSkip;
 			}
 
 			if (args.crossfade_enabled !== undefined || args.crossfade_duration_seconds !== undefined) {
-				const currentMixer = await guildMixer.getMixerSettings(deps.guildService, guildId);
+				const currentMixer = await deps.settings.getMixerSettings(guildId);
 				const enabled = args.crossfade_enabled !== undefined ? Boolean(args.crossfade_enabled) : currentMixer.crossfadeEnabled;
 				const durationMs =
 					args.crossfade_duration_seconds !== undefined ? Math.round(Number(args.crossfade_duration_seconds) * 1000) : undefined;
 				if (durationMs !== undefined && (durationMs < 1000 || durationMs > 10000)) {
 					throw new Error('크로스페이드 지속 시간은 1초에서 10초 사이여야 해요.');
 				}
-				const saved = await guildMixer.setCrossfade(deps.guildService, guildId, enabled, durationMs);
+				const saved = await deps.settings.setCrossfade(guildId, enabled, durationMs);
 				const player = deps.getAudio()?.getPlayer?.(guildId);
 				if (player) {
 					await deps.mixerService?.setCrossfade?.(player, saved.crossfadeEnabled, saved.crossfadeMs).catch(() => null);
@@ -231,7 +229,7 @@ export function createMusicSettingsTools(
 
 			if (args.normalization !== undefined && args.normalization !== null) {
 				const normalization = Boolean(args.normalization);
-				await guildMixer.setNormalization(deps.guildService, guildId, normalization);
+				await deps.settings.setNormalization(guildId, normalization);
 				const player = deps.getAudio()?.getPlayer?.(guildId);
 				if (player) {
 					await deps.mixerService?.setNormalization?.(player, normalization).catch(() => null);
@@ -244,21 +242,21 @@ export function createMusicSettingsTools(
 				if (!['sequential', 'parallel', 'interrupt'].includes(mode)) {
 					throw new Error('곡 안내 모드는 sequential, parallel, interrupt 중 하나여야 해요.');
 				}
-				const savedMode = await guildPlayback.setTtsAnnounceMode(deps.guildService, guildId, mode as TtsAnnounceMode);
+				const savedMode = await deps.settings.setTtsAnnounceMode(guildId, mode as TtsAnnounceMode);
 				updated.announce_mode = savedMode;
 			}
 
 			if (args.controller !== undefined && args.controller !== null) {
 				const controller = Boolean(args.controller);
-				await guildPlayback.setEnableController(deps.guildService, guildId, controller);
+				await deps.settings.setEnableController(guildId, controller);
 				updated.controller = controller;
 			}
 
 			if (args.sponsorblock !== undefined && args.sponsorblock !== null) {
 				const sponsorblock = Boolean(args.sponsorblock);
 				const segments = sponsorblock ? ['sponsor', 'selfpromo'] : [];
-				await guildPlayback.setSponsorBlockSegments(deps.guildService, guildId, segments);
-				const player = deps.getAudio()!.players.get(guildId);
+				await deps.settings.setSponsorBlockSegments(guildId, segments);
+				const player = deps.getAudio()?.players?.get(guildId);
 				if (player) deps.sponsorBlock.refreshSettings(player);
 				updated.sponsorblock = sponsorblock;
 			}

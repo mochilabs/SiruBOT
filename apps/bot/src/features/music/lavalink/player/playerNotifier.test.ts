@@ -3,6 +3,7 @@ import { setConfigForTesting } from '../../../../lib/config.ts';
 import { makeTestConfig } from '../../../../lib/config.testing.ts';
 import { AttachmentBuilder, Collection, MessagePayload, type ChatInputCommandInteraction, type Message } from 'discord.js';
 import type { CustomPlayer } from './customPlayer.ts';
+import { DEFAULT_LAVALINK_CONFIG } from '../deps.ts';
 import { PlayerNotifier } from './playerNotifier.ts';
 vi.mock('../../../../services/guildSettings/channels.ts', async (orig) => ({
 	...(await orig<Record<string, unknown>>()),
@@ -486,10 +487,13 @@ describe('non-blocking player notifications', () => {
 	});
 
 	it('releases the guild queue when a Discord call never settles', async () => {
-		setConfigForTesting(makeTestConfig({ NOTIFIER_OPERATION_TIMEOUT_MS: '1000' }));
 		vi.useFakeTimers();
 		mocks.send.mockReturnValueOnce(new Promise(() => {}));
-		const notifier = new PlayerNotifier(deps);
+		const customDeps = {
+			...(deps as object),
+			config: { ...DEFAULT_LAVALINK_CONFIG, notifier: { ...DEFAULT_LAVALINK_CONFIG.notifier, operationTimeoutMs: 1000 } }
+		} as never;
+		const notifier = new PlayerNotifier(customDeps);
 		const current = player();
 		const stuck = notifier.sendController(current);
 		await vi.advanceTimersByTimeAsync(0);

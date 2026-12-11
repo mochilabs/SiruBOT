@@ -1,25 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { setConfigForTesting } from '../../../lib/config.ts';
-import { makeTestConfig } from '../../../lib/config.testing.ts';
 import { PlaybackReporter } from './playbackReporter.ts';
 
 describe('playbackReporter', () => {
 	const fetchMock = vi.fn();
 	const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+	let dataApiConfig = { baseUrl: 'http://data-api:3002' as string | null, authKey: 'test-key' };
 	let reporter: PlaybackReporter;
 
 	beforeEach(() => {
-		reporter = new PlaybackReporter({ logger, getClient: () => ({ guilds: { cache: new Map() } }) as never });
+		dataApiConfig = { baseUrl: 'http://data-api:3002', authKey: 'test-key' };
+		reporter = new PlaybackReporter({
+			logger,
+			getClient: () => ({ guilds: { cache: new Map() } }) as never,
+			getDataApiConfig: () => dataApiConfig
+		});
 		fetchMock.mockReset();
 		fetchMock.mockResolvedValue({ ok: true });
 		vi.stubGlobal('fetch', fetchMock);
-		setConfigForTesting(makeTestConfig({ DATA_API_URL: 'http://data-api:3002', DATA_API_AUTH_KEY: 'test-key' }));
 	});
 
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		setConfigForTesting(null);
 	});
 
 	it('reports node events without a guild id', async () => {
@@ -47,7 +49,11 @@ describe('playbackReporter', () => {
 
 	it('can be constructed before the client exists and reads it when reporting', async () => {
 		let client: { guilds: { cache: Map<string, { shardId: number }> } } | undefined;
-		const lazy = new PlaybackReporter({ logger, getClient: () => client as never });
+		const lazy = new PlaybackReporter({
+			logger,
+			getClient: () => client as never,
+			getDataApiConfig: () => dataApiConfig
+		});
 		client = { guilds: { cache: new Map([['guild-1', { shardId: 3 }]]) } };
 		lazy.reportPlaybackEvent('guild-1', 'track_start', null);
 		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
@@ -55,7 +61,7 @@ describe('playbackReporter', () => {
 	});
 
 	it('does not call data-api when DATA_API_URL is not configured', () => {
-		setConfigForTesting(makeTestConfig({ DATA_API_AUTH_KEY: 'test-key' }));
+		dataApiConfig = { baseUrl: null, authKey: 'test-key' };
 		reporter.reportNodeEvent('main', 'node_disconnect', null);
 		reporter.reportPlaybackEvent('guild-1', 'track_start', null);
 		expect(fetchMock).not.toHaveBeenCalled();

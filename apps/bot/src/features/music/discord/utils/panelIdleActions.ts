@@ -1,6 +1,13 @@
 import { UserError, container } from '@sapphire/framework';
-import { emoji } from '@sirubot/utils';
-import { ActionRowBuilder, MessageFlags, StringSelectMenuBuilder, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import { createContainer, emoji } from '@sirubot/utils';
+import {
+	ActionRowBuilder,
+	MessageFlags,
+	StringSelectMenuBuilder,
+	TextDisplayBuilder,
+	type ButtonInteraction,
+	type StringSelectMenuInteraction
+} from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { notice } from '../../../../lib/notice.ts';
@@ -29,8 +36,9 @@ export async function openPlaylists(interaction: ButtonInteraction<'cached'>) {
 		);
 	await interaction.editReply({
 		components: [
-			notice(`${emoji('scroll')} 대기열에 추가할 플레이리스트를 골라 주세요.`),
-			new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)
+			createContainer()
+				.addTextDisplayComponents(new TextDisplayBuilder().setContent(`${emoji('scroll')} 대기열에 추가할 플레이리스트를 골라 주세요.`))
+				.addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select))
 		],
 		flags: [MessageFlags.IsComponentsV2]
 	});

@@ -240,8 +240,6 @@ export class GiveawayService implements Stoppable {
 		return count > 0;
 	}
 
-	/* ------------------------------------------------------------ 카드 갱신 (10초 스로틀) */
-
 	/**
 	 * 참여자 수가 바뀌었다고 알려요. 마지막 수정 후 10초가 지났으면 바로, 아니면 남은 시간만큼 기다렸다가 한 번만 고쳐요.
 	 * 대기 중에 더 눌려도 타이머는 하나라서 편집은 10초에 최대 한 번이에요.
@@ -274,11 +272,10 @@ export class GiveawayService implements Stoppable {
 
 	public async stop(): Promise<void> {
 		this.stopped = true;
+		this.lastCardUpdate.clear();
 		await this.timers.stop();
 		await Promise.all([...this.inflight]);
 	}
-
-	/* ------------------------------------------------------------ 마감 */
 
 	/** 스케줄러 핸들러 — 마감 시각에 불려요. 이미 끝났으면 발표가 남았는지만 확인해요 */
 	private async handle(job: ScheduledJob): Promise<void> {
@@ -397,8 +394,6 @@ export class GiveawayService implements Stoppable {
 		});
 	}
 
-	/* ------------------------------------------------------------ 취소·다시 뽑기·목록 */
-
 	public async cancel(guildId: string, giveawayId: string): Promise<'cancelled' | 'not-found' | 'not-running'> {
 		const row = await this.deps.db.giveaway.findUnique({ where: { id: giveawayId } });
 		if (!row || row.guildId !== guildId) return 'not-found';
@@ -407,6 +402,8 @@ export class GiveawayService implements Stoppable {
 			data: { status: 'cancelled', endedAt: this.now() }
 		});
 		if (count === 0) return 'not-running';
+		this.timers.clear(giveawayId);
+		this.lastCardUpdate.delete(giveawayId);
 		await this.deps.db.scheduledJob.deleteMany({ where: { kind: GIVEAWAY_KIND, status: 'pending', payload: giveawayPayload(giveawayId) } });
 		if (row.messageId) {
 			const requirements = parseGiveawayRequirements(row.requirements);

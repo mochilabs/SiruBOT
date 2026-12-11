@@ -66,7 +66,7 @@ export class CustomCommandPrefixListener extends Listener {
 		const entry = await this.container.customCommandStore.findCustomCommand(message.guildId, name);
 		if (!entry || entry.method !== 'prefix') return; // 등록되지 않은 이름·슬래시형 — 조용히 무시
 		// 사용 지표: 서버마다 이름이 달라서 커스텀 명령은 하나로 묶어요
-		this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'custom-command'), message.author.id);
+		this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'custom-command'));
 
 		const member = message.member;
 		if (!member) return;
@@ -86,7 +86,8 @@ export class CustomCommandPrefixListener extends Listener {
 				react: (emojiInput) => message.react(emojiInput),
 				pin: () => message.pin(),
 				delete: () => message.delete()
-			}
+			},
+			deleteTimers: this.container.customCommandTimers
 		};
 
 		const result = await runCustomCommandSpec(entry.spec, ctx);

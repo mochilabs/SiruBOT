@@ -4,8 +4,9 @@ import type { Track } from 'lavalink-client';
 import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
 import { getTargetNextTrack, notifyQueueMutated } from '../lavalink/queue/queueWrapper.ts';
 import { fetchSponsorBlockSegments } from '../../../services/dataApiClient.ts';
-import * as guildMixer from '../../../services/guildSettings/mixer.ts';
+import type { MixerSettings } from '../../../services/guildSettings/types.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
+import type { Stoppable } from '../../../lib/lifecycle.ts';
 import type { GuildService } from '../../../services/guildService.ts';
 import type { MixerService } from './mixerService.ts';
 import type { LavalinkDeps } from '../lavalink/deps.ts';
@@ -35,6 +36,7 @@ export interface SponsorBlockMessagePort {
 export interface SponsorBlockServiceDeps {
 	logger: AppLogger;
 	guildService: GuildService;
+	getMixerSettings: (guildId: string) => Promise<Pick<MixerSettings, 'crossfadeEnabled' | 'automixEnabled' | 'crossfadeMs'>>;
 	messages: SponsorBlockMessagePort;
 	getClient: () => Client;
 	getMixerService: () => MixerService;
@@ -42,19 +44,29 @@ export interface SponsorBlockServiceDeps {
 	armNextTrack: (player: CustomPlayer, event: MixerNeedNextEventPayload) => Promise<void>;
 }
 
-export class SponsorBlockService {
+export class SponsorBlockService implements Stoppable {
+	public readonly name = '스폰서블록 타이머';
+	private stopped = false;
 	private readonly lookups = new Map<string, { expiresAt: number; promise: Promise<SponsorBlockSkipSegment[]> }>();
-	private readonly playback = new WeakMap<CustomPlayer, PlaybackState>();
+	private readonly playback = new Map<CustomPlayer, PlaybackState>();
+	private readonly noticeDeleteTimers = new Set<ReturnType<typeof setTimeout>>();
 
 	public constructor(private readonly deps: SponsorBlockServiceDeps) {}
 
 	private notifySkip(player: CustomPlayer, category: string): void {
-		if (!player.textChannelId) return;
+		if (this.stopped || !player.textChannelId) return;
 		const channel = this.deps.getClient().channels.cache.get(player.textChannelId);
 		if (!channel?.isSendable()) return;
 		void channel
 			.send(this.deps.messages.skipNotice(category))
-			.then((message) => setTimeout(() => void message.delete().catch(() => null), 3_000))
+			.then((message) => {
+				if (this.stopped) return;
+				const timer = setTimeout(() => {
+					this.noticeDeleteTimers.delete(timer);
+					void message.delete().catch(() => null);
+				}, 3_000);
+				this.noticeDeleteTimers.add(timer);
+			})
 			.catch(() => null);
 	}
 
@@ -104,6 +116,7 @@ export class SponsorBlockService {
 	/** `startedAtMs` is where the mixer began the track; segments ending by then were already skipped. */
 	public startTrack(player: CustomPlayer, track: Track | null, startedAtMs?: number): void {
 		this.stop(player);
+		if (this.stopped) return;
 		const videoId = resolveYouTubeVideoId(track);
 		if (!track || !videoId || track.info.isStream || !track.info.isSeekable) return;
 		const state: PlaybackState = {
@@ -121,7 +134,7 @@ export class SponsorBlockService {
 		void Promise.all([
 			this.deps.guildService.getGuild(player.guildId),
 			this.lookup(videoId),
-			guildMixer.getMixerSettings(this.deps.guildService, player.guildId).catch(() => null)
+			this.deps.getMixerSettings(player.guildId).catch(() => null)
 		])
 			.then(([guild, segments, mixer]) => {
 				if (this.playback.get(player) !== state) return;
@@ -154,11 +167,25 @@ export class SponsorBlockService {
 			.catch(() => null);
 	}
 
-	public stop(player: CustomPlayer): void {
-		const state = this.playback.get(player);
-		if (state?.timer) clearTimeout(state.timer);
-		if (state?.outroArmTimer) clearTimeout(state.outroArmTimer);
-		this.playback.delete(player);
+	public stop(): Promise<void>;
+	public stop(player: CustomPlayer): void;
+	public stop(player?: CustomPlayer): Promise<void> | void {
+		if (player) {
+			const state = this.playback.get(player);
+			if (state?.timer) clearTimeout(state.timer);
+			if (state?.outroArmTimer) clearTimeout(state.outroArmTimer);
+			this.playback.delete(player);
+			return;
+		}
+		this.stopped = true;
+		for (const [trackedPlayer, state] of this.playback) {
+			if (state.timer) clearTimeout(state.timer);
+			if (state.outroArmTimer) clearTimeout(state.outroArmTimer);
+			this.playback.delete(trackedPlayer);
+		}
+		for (const timer of this.noticeDeleteTimers) clearTimeout(timer);
+		this.noticeDeleteTimers.clear();
+		return Promise.resolve();
 	}
 
 	public queueChanged(player: CustomPlayer): void {

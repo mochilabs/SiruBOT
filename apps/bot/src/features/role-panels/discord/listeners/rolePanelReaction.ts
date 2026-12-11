@@ -3,6 +3,7 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { MessageFlags, type MessageReaction, type PartialMessageReaction, type PartialUser, type User } from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { notice } from '../../../../lib/notice.ts';
+import { isModuleEnabled } from '../../../../services/guildSettings/modules.ts';
 import { rolePanelEmojiKey } from '@sirubot/utils/rolePanel';
 
 type ReactionAction = 'grant' | 'revoke';
@@ -11,9 +12,11 @@ async function handleReaction(reaction: MessageReaction | PartialMessageReaction
 	if (user.bot) return;
 	const service = container.rolePanelService;
 	try {
+		if (reaction.message.guildId && !(await isModuleEnabled(container.guildService, reaction.message.guildId, 'community'))) return;
 		const message = reaction.message.partial ? await reaction.message.fetch() : reaction.message;
 		const guild = message.guild;
 		if (!guild) return;
+		if (!(await isModuleEnabled(container.guildService, guild.id, 'community'))) return;
 
 		const panel = await service.findReactionPanel(guild.id, message.id);
 		if (!panel) return;

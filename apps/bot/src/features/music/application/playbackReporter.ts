@@ -2,7 +2,7 @@ import type { Client } from 'discord.js';
 import type { Track, UnresolvedTrack } from 'lavalink-client';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import type { Stoppable } from '../../../lib/lifecycle.ts';
-import { dataApiAuthHeaders, gatewayBaseUrl } from '../../../lib/dataApi.ts';
+import type { DataApiConfig } from '../../../services/dataApiClient.ts';
 
 type PlaybackReportType = 'track_start' | 'track_end' | 'track_stuck' | 'track_error' | 'queue_end' | 'playback_abort';
 type NodeReportType = 'node_disconnect' | 'node_error';
@@ -13,6 +13,7 @@ const USAGE_PLAYBACK_TYPES: ReadonlySet<PlaybackReportType> = new Set(['track_st
 export interface PlaybackReporterDeps {
 	logger: AppLogger;
 	getClient: () => Client;
+	getDataApiConfig: () => DataApiConfig;
 	recordUsage?: (guildId: string, type: PlaybackReportType) => void;
 }
 
@@ -25,11 +26,11 @@ export class PlaybackReporter implements Stoppable {
 
 	public post(body: Record<string, unknown>): void {
 		if (this.stopped) return;
-		const base = gatewayBaseUrl();
+		const { baseUrl: base, authKey } = this.deps.getDataApiConfig();
 		if (!base) return;
 		const request: Promise<void> = fetch(`${base}/v1/playback/events`, {
 			method: 'POST',
-			headers: { 'content-type': 'application/json', ...dataApiAuthHeaders() },
+			headers: { 'content-type': 'application/json', ...(authKey ? { authorization: authKey } : {}) },
 			body: JSON.stringify(body),
 			signal: AbortSignal.timeout(REPORT_TIMEOUT_MS)
 		})

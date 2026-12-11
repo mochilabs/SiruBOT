@@ -49,7 +49,7 @@ export const main = async () => {
 		await client.setupDatabase();
 
 		client.logger.debug('Setting up services...');
-		client.setupServices();
+		client.setupServices({ shardIds: Array.isArray(shardIds) ? shardIds : [0], shardCount });
 
 		client.logger.debug('Setting up redis store manager... (optional)');
 		await client.setupRedis(config.redis.url);

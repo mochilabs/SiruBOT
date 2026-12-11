@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { parseLavalinkHosts } from '@sirubot/utils';
+
+export type LavalinkNodeConfig = ReturnType<typeof parseLavalinkHosts>['hosts'][number];
 import { resolveRedisSigningKey } from '@sirubot/utils/redisEnvelope';
 import { assertPrivateDataKey } from '@sirubot/utils/privateData';
 
@@ -92,6 +95,8 @@ export interface Config {
 	readonly lavalink: {
 		readonly hosts: string;
 		readonly defaultPassword: string;
+		readonly nodes: readonly LavalinkNodeConfig[];
+		readonly defaultPasswordUsed: boolean;
 	};
 	readonly redis: {
 		readonly url: string;
@@ -204,6 +209,9 @@ export function loadConfig(env: RawEnv): Config {
 	assertPrivateDataKey(env);
 
 	const ttsDefaultVoice = (env.SIRU_TTS_DEFAULT_VOICE ?? '').trim();
+	const lavalinkHostsRaw = requiredRaw(env, 'LAVALINK_HOSTS');
+	const lavalinkDefaultPassword = env.LAVALINK_DEFAULT_PASSWORD || '';
+	const parsedLavalink = parseLavalinkHosts(lavalinkHostsRaw, lavalinkDefaultPassword);
 
 	return Object.freeze({
 		isProduction: env.NODE_ENV === 'production',
@@ -212,12 +220,18 @@ export function loadConfig(env: RawEnv): Config {
 		discord: Object.freeze({
 			token: requiredRaw(env, 'DISCORD_TOKEN'),
 			owners: Object.freeze(requiredRaw(env, 'OWNERS').split(/\s+/).filter(Boolean)),
-			devGuildIds: Object.freeze(requiredRaw(env, 'DEV_GUILD_IDS').split(/\s+/).filter(Boolean)),
+			devGuildIds: Object.freeze(
+				requiredRaw(env, 'DEV_GUILD_IDS')
+					.split(/[\s,]+/)
+					.filter(Boolean)
+			),
 			botActivity: requiredRaw(env, 'BOT_ACTIVITY')
 		}),
 		lavalink: Object.freeze({
-			hosts: requiredRaw(env, 'LAVALINK_HOSTS'),
-			defaultPassword: env.LAVALINK_DEFAULT_PASSWORD || ''
+			hosts: lavalinkHostsRaw,
+			defaultPassword: lavalinkDefaultPassword,
+			nodes: Object.freeze(parsedLavalink.hosts.map((host) => Object.freeze({ ...host }))),
+			defaultPasswordUsed: parsedLavalink.defaultPasswordUsed
 		}),
 		redis: Object.freeze({
 			url: requiredRaw(env, 'REDIS_URL'),

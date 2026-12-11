@@ -34,6 +34,29 @@ const mockRoles = new Map<string, unknown>();
 const deps = {
 	musicPort: { checkManageGuild: mocks.checkManageGuild } as never,
 	guildService: { getGuild: mocks.getGuild } as never,
+	settings: {
+		getDefaultTextChannel: vi.fn().mockResolvedValue(null),
+		getJtcSettings: mocks.getJtcSettings,
+		setJtcEnabled: mocks.setJtcEnabled,
+		setJtcTemplate: mocks.setJtcTemplate,
+		setJtcUserLimit: mocks.setJtcUserLimit,
+		getAiSettings: mocks.getAiSettings,
+		getTtsSettings: mocks.getTtsSettings,
+		getChatToolSettings: mocks.getChatToolSettings,
+		setAiMode: mocks.setAiMode,
+		setChannelAiEnabled: mocks.setChannelAiEnabled,
+		setChannelTtsEnabled: mocks.setChannelTtsEnabled,
+		setCountingEnabled: mocks.setCountingEnabled,
+		setCountingChannel: mocks.setCountingChannel,
+		setDefaultTextChannel: mocks.setDefaultTextChannel,
+		setDefaultVoiceChannel: mocks.setDefaultVoiceChannel,
+		setTextChannelInputPlay: vi.fn(),
+		setTextChannelMode: mocks.setTextChannelMode,
+		setTextChannelDeleteInput: mocks.setTextChannelDeleteInput,
+		setDJRole: mocks.setDJRole,
+		updateTtsVolume: mocks.updateTtsVolume,
+		updateTtsDuck: mocks.updateTtsDuck
+	} as never,
 	tempVoice: { setupMarkerChannel: mocks.setupMarkerChannel },
 	getClient: () =>
 		({
@@ -68,38 +91,6 @@ const deps = {
 import { createBotSettingsTools } from './botSettings.ts';
 
 const [botSettingsGetTool, botSettingsSetTool] = createBotSettingsTools(deps) as [AiTool, AiTool];
-vi.mock('../../../../services/guildSettings/jtc.ts', async (orig) => ({
-	...(await orig()),
-	getJtcSettings: mocks.getJtcSettings,
-	setJtcEnabled: mocks.setJtcEnabled,
-	setJtcTemplate: mocks.setJtcTemplate,
-	setJtcUserLimit: mocks.setJtcUserLimit
-}));
-vi.mock('../../../../services/guildSettings/chatPolicy.ts', async (orig) => ({
-	...(await orig()),
-	getAiSettings: mocks.getAiSettings,
-	getTtsSettings: mocks.getTtsSettings,
-	getChatToolSettings: mocks.getChatToolSettings,
-	setAiMode: mocks.setAiMode,
-	setChannelAiEnabled: mocks.setChannelAiEnabled,
-	setChannelTtsEnabled: mocks.setChannelTtsEnabled,
-	setCountingEnabled: mocks.setCountingEnabled,
-	setCountingChannel: mocks.setCountingChannel
-}));
-vi.mock('../../../../services/guildSettings/channels.ts', async (orig) => ({
-	...(await orig()),
-	setDefaultTextChannel: mocks.setDefaultTextChannel,
-	setDefaultVoiceChannel: mocks.setDefaultVoiceChannel,
-	setPinnedChannel: mocks.setPinnedChannel,
-	setTextChannelMode: mocks.setTextChannelMode,
-	setTextChannelDeleteInput: mocks.setTextChannelDeleteInput
-}));
-vi.mock('../../../../services/guildSettings/playback.ts', async (orig) => ({
-	...(await orig()),
-	setDJRole: mocks.setDJRole,
-	updateTtsVolume: mocks.updateTtsVolume,
-	updateTtsDuck: mocks.updateTtsDuck
-}));
 
 function createMockContext(overrides: Partial<AiToolContext> = {}): AiToolContext {
 	return {
@@ -136,15 +127,13 @@ describe('botSettingsGetTool', () => {
 			textChannelMode: 'play',
 			textChannelDeleteInput: false,
 			djRoleId: 'r-dj-1',
+			jtcEnabled: true,
+			jtcCategoryId: null,
+			jtcTemplate: '{user}의 방',
+			jtcUserLimit: 4,
+			jtcMarkerChannelId: null,
 			ttsVolume: 100,
 			ttsDuckLevel: 30
-		});
-		mocks.getJtcSettings.mockResolvedValue({
-			enabled: true,
-			categoryId: null,
-			template: '{user}의 방',
-			userLimit: 4,
-			markerChannelId: null
 		});
 		mocks.getAiSettings.mockResolvedValue({
 			mode: 'all',
@@ -231,7 +220,7 @@ describe('botSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		const res = JSON.parse(raw);
 
 		expect(res.status).toBe('ok');
-		expect(mocks.setDefaultTextChannel).toHaveBeenCalledWith(expect.anything(), 'test-guild', 'c-text-1');
+		expect(mocks.setDefaultTextChannel).toHaveBeenCalledWith('test-guild', 'c-text-1');
 		expect(res.updated.default_text_channel).toEqual({ id: 'c-text-1', name: '채팅' });
 	});
 
@@ -246,7 +235,7 @@ describe('botSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		const res = JSON.parse(raw);
 
 		expect(res.status).toBe('ok');
-		expect(mocks.setDefaultTextChannel).toHaveBeenCalledWith(expect.anything(), 'test-guild', null);
+		expect(mocks.setDefaultTextChannel).toHaveBeenCalledWith('test-guild', null);
 		expect(res.updated.default_text_channel).toBeNull();
 	});
 
@@ -256,11 +245,11 @@ describe('botSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		const res = JSON.parse(raw);
 
 		expect(res.status).toBe('ok');
-		expect(mocks.setDJRole).toHaveBeenCalledWith(expect.anything(), 'test-guild', 'r-dj-1');
+		expect(mocks.setDJRole).toHaveBeenCalledWith('test-guild', 'r-dj-1');
 		expect(res.updated.dj_role).toEqual({ id: 'r-dj-1', name: 'DJ' });
 
 		await botSettingsSetTool.execute({ dj_role: '해제' }, ctx);
-		expect(mocks.setDJRole).toHaveBeenCalledWith(expect.anything(), 'test-guild', null);
+		expect(mocks.setDJRole).toHaveBeenCalledWith('test-guild', null);
 	});
 
 	it('임시 음성방(JTC) 카테고리 지정 시 카테고리 유효성을 검사하고 marker를 생성한다', async () => {
@@ -273,9 +262,9 @@ describe('botSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 
 		expect(res.status).toBe('ok');
 		expect(mocks.setupMarkerChannel).toHaveBeenCalledWith('test-guild', 'c-cat-1');
-		expect(mocks.setJtcEnabled).toHaveBeenCalledWith(expect.anything(), 'test-guild', true);
-		expect(mocks.setJtcTemplate).toHaveBeenCalledWith(expect.anything(), 'test-guild', '{user}의 아지트');
-		expect(mocks.setJtcUserLimit).toHaveBeenCalledWith(expect.anything(), 'test-guild', 6);
+		expect(mocks.setJtcEnabled).toHaveBeenCalledWith('test-guild', true);
+		expect(mocks.setJtcTemplate).toHaveBeenCalledWith('test-guild', '{user}의 아지트');
+		expect(mocks.setJtcUserLimit).toHaveBeenCalledWith('test-guild', 6);
 	});
 
 	it('JTC 카테고리에 일반 텍스트 채널을 지정하면 에러를 던진다', async () => {
@@ -296,9 +285,9 @@ describe('botSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		const res = JSON.parse(raw);
 
 		expect(res.status).toBe('ok');
-		expect(mocks.setChannelAiEnabled).toHaveBeenCalledWith(expect.anything(), 'test-guild', 'c-text-1', true, ['c-text-1']);
-		expect(mocks.setChannelTtsEnabled).toHaveBeenCalledWith(expect.anything(), 'test-guild', 'c-text-1', false, ['c-text-1']);
-		expect(mocks.updateTtsVolume).toHaveBeenCalledWith(expect.anything(), 'test-guild', 85);
+		expect(mocks.setChannelAiEnabled).toHaveBeenCalledWith('test-guild', 'c-text-1', true, ['c-text-1']);
+		expect(mocks.setChannelTtsEnabled).toHaveBeenCalledWith('test-guild', 'c-text-1', false, ['c-text-1']);
+		expect(mocks.updateTtsVolume).toHaveBeenCalledWith('test-guild', 85);
 	});
 
 	it('카운팅 채널 설정 및 활성화를 처리한다', async () => {
@@ -313,8 +302,8 @@ describe('botSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		const res = JSON.parse(raw);
 
 		expect(res.status).toBe('ok');
-		expect(mocks.setCountingEnabled).toHaveBeenCalledWith(expect.anything(), 'test-guild', true);
-		expect(mocks.setCountingChannel).toHaveBeenCalledWith(expect.anything(), 'test-guild', 'c-text-1');
+		expect(mocks.setCountingEnabled).toHaveBeenCalledWith('test-guild', true);
+		expect(mocks.setCountingChannel).toHaveBeenCalledWith('test-guild', 'c-text-1');
 	});
 
 	it('한 항목이라도 잘못되면 아무것도 저장하지 않는다', async () => {

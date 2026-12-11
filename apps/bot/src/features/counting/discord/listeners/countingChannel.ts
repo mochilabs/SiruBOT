@@ -35,7 +35,7 @@ export class CountingChannelListener extends Listener {
 			const attempt = parseCountingMessage(message.content);
 			if (attempt === null) return;
 
-			this.container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'counting'), message.author.id);
+			this.container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'counting'));
 			const state = await this.container.countingState.load(guildId);
 			if (!state) return;
 			const result = evaluateCounting(state, attempt, message.author.id);

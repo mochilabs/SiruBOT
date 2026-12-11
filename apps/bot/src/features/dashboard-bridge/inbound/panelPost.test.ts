@@ -1,13 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppError } from '../../../lib/appError.ts';
 
 const { postRolePanel, postTicketPanel } = vi.hoisted(() => ({ postRolePanel: vi.fn(), postTicketPanel: vi.fn() }));
-vi.mock('../../role-panels/index.ts', () => ({
-	postRolePanel,
-	PanelPostError: class PanelPostError extends Error {}
-}));
+vi.mock('../../role-panels/index.ts', () => ({ postRolePanel }));
 vi.mock('../../tickets/index.ts', () => ({ postTicketPanel }));
 
-import { PanelPostError } from '../../role-panels/index.ts';
 import { createPanelPostResponder } from './panelPost.ts';
 
 const REQUEST_ID = 'c9d3a1b2-4e5f-4a6b-8c7d-2b1e3f4a5c61';
@@ -45,8 +42,8 @@ describe('패널 게시 디스패처', () => {
 		expect(publish).toHaveBeenCalledTimes(2);
 	});
 
-	it('PanelPostError는 가공 없이 error로 응답하고 error 로그는 남기지 않아요', async () => {
-		postTicketPanel.mockRejectedValue(new PanelPostError('티켓 기능이 꺼져 있어요. 먼저 티켓을 활성화해 주세요.'));
+	it('AppError는 가공 없이 error로 응답하고 error 로그는 남기지 않아요', async () => {
+		postTicketPanel.mockRejectedValue(new AppError('invalid_input', '티켓 기능이 꺼져 있어요. 먼저 티켓을 활성화해 주세요.'));
 		const { publish, logger, runtime } = makeRuntime();
 		await createPanelPostResponder().handle(JSON.stringify({ ...base, type: 'ticket' }), runtime);
 		expect(publish.mock.calls[0][1]).toEqual({ ...base, error: '티켓 기능이 꺼져 있어요. 먼저 티켓을 활성화해 주세요.' });

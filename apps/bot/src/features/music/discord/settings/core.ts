@@ -1,6 +1,8 @@
 import { emoji, GUILD_SETTINGS_INVALIDATE_CHANNEL } from '@sirubot/utils';
+import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { BOT_MODULES, isModuleDisabled } from '@sirubot/utils/modules';
 import { transitionMode, TRANSITION_LABELS } from '@sirubot/utils/mixerTransition';
+import { getConfig } from '../../../../lib/config.ts';
 import {
 	ButtonBuilder,
 	ButtonStyle,
@@ -95,7 +97,7 @@ export const coreActions = {
 			await guildModules.setDisabledModules(services.guildService, guildId, disabled);
 			services.redisStore?.publish(
 				GUILD_SETTINGS_INVALIDATE_CHANNEL,
-				JSON.stringify({ guildId }),
+				wrapRedisMessage(getConfig().redis.signingKey, { guildId }),
 				`Guild settings invalidate (guild ${guildId})`
 			);
 		},

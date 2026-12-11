@@ -7,14 +7,10 @@ import { RelatedTrackHistory } from '../lavalink/player/relatedTrackHistory.ts';
 import { commitLocal, handleMixerAdvanced, handleMixerOverridden, handleMixerTrackEnd } from '../lavalink/handlers/mixerHandlers.ts';
 import { getTargetNextTrack } from '../lavalink/queue/queueWrapper.ts';
 import { MixerService } from './mixerService.ts';
-import * as guildMixer from '../../../services/guildSettings/mixer.ts';
 
-vi.mock('../../../services/guildSettings/mixer.ts', () => ({
-	getMixerSettings: vi.fn().mockResolvedValue({ silenceSkip: true, crossfadeEnabled: true, crossfadeMs: 3000, normalizationEnabled: false })
-}));
+const getMixerSettingsMock = vi.fn().mockResolvedValue({ silenceSkip: true, crossfadeEnabled: true, crossfadeMs: 3000, normalizationEnabled: false });
 const container: Record<string, any> = {
 	logger: { warn: vi.fn(), debug: vi.fn(), error: vi.fn() },
-	guildService: {},
 	playerNotifier: { updateController: vi.fn() },
 	sponsorBlockService: { prefetch: vi.fn(), queueChanged: vi.fn() }
 };
@@ -22,7 +18,7 @@ const container: Record<string, any> = {
 const makeMixerService = () =>
 	new MixerService({
 		logger: container.logger as never,
-		guildService: container.guildService,
+		getMixerSettings: getMixerSettingsMock,
 		callTimeoutMs: makeTestConfig().mixer.callTimeoutMs,
 		getPlayerNotifier: () => container.playerNotifier,
 		lavalink: container as never
@@ -55,7 +51,7 @@ describe('MixerService v2 Protocol Tests', () => {
 		let notifier: { updateController: ReturnType<typeof vi.fn> } | undefined;
 		const service = new MixerService({
 			logger: container.logger as never,
-			guildService: container.guildService,
+			getMixerSettings: getMixerSettingsMock,
 			callTimeoutMs: makeTestConfig().mixer.callTimeoutMs,
 			getPlayerNotifier: () => notifier as never,
 			lavalink: container as never
@@ -70,7 +66,7 @@ describe('MixerService v2 Protocol Tests', () => {
 		const service = makeMixerService();
 		const player = fakePlayer() as CustomPlayer;
 		const track = { encoded: 'next', info: { isSeekable: true, isStream: false } } as Track;
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue({ automixEnabled: true } as any);
+		getMixerSettingsMock.mockResolvedValue({ automixEnabled: true } as any);
 		fetchMock.mockImplementation(
 			async (url: string) =>
 				new Response(JSON.stringify(url.includes('/state') ? { adaptiveTransitionsSupported: true } : { accepted: false }), { status: 202 })
@@ -86,14 +82,14 @@ describe('MixerService v2 Protocol Tests', () => {
 		await service.prepareNextAnalysis(player, null);
 		await service.prepareNextAnalysis(player, track);
 		expect(fetchMock).toHaveBeenCalledTimes(8);
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue({ automixEnabled: false } as any);
+		getMixerSettingsMock.mockResolvedValue({ automixEnabled: false } as any);
 	});
 
 	it('does not POST to a different node after an awaited capability response', async () => {
 		const service = makeMixerService();
 		const player = fakePlayer() as CustomPlayer;
 		const track = { encoded: 'next', info: { isSeekable: true, isStream: false } } as Track;
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValueOnce({ automixEnabled: true } as any);
+		getMixerSettingsMock.mockResolvedValueOnce({ automixEnabled: true } as any);
 		const response = new Response(JSON.stringify({ adaptiveTransitionsSupported: true }));
 		const result = Promise.withResolvers<typeof response>();
 		fetchMock.mockReturnValueOnce(result.promise);
@@ -134,7 +130,7 @@ describe('MixerService v2 Protocol Tests', () => {
 		const service = makeMixerService();
 		const player = fakePlayer() as CustomPlayer;
 		const track = { encoded: 'next', info: { isSeekable: true, isStream: false } } as Track;
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValueOnce({ automixEnabled: true } as any);
+		getMixerSettingsMock.mockResolvedValueOnce({ automixEnabled: true } as any);
 		fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ adaptiveTransitionsSupported: true })));
 		fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ accepted: true }), { status: 202 }));
 		await Promise.all([service.prepareNextAnalysis(player, track), service.prepareNextAnalysis(player, track)]);
@@ -150,11 +146,11 @@ describe('MixerService v2 Protocol Tests', () => {
 		const track = { encoded: 'next', info: { isSeekable: true, isStream: false } } as Track;
 		await makeMixerService().prepareNextAnalysis(player, track);
 		expect(fetchMock).not.toHaveBeenCalled();
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValueOnce({ automixEnabled: true } as any);
+		getMixerSettingsMock.mockResolvedValueOnce({ automixEnabled: true } as any);
 		fetchMock.mockResolvedValueOnce(new Response('{}'));
 		await makeMixerService().prepareNextAnalysis(player, track);
 		expect(fetchMock).toHaveBeenCalledTimes(1);
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValueOnce({ automixEnabled: true } as any);
+		getMixerSettingsMock.mockResolvedValueOnce({ automixEnabled: true } as any);
 		fetchMock.mockRejectedValueOnce(new Error('offline'));
 		await expect(makeMixerService().prepareNextAnalysis(player, track)).resolves.toBeUndefined();
 		await makeMixerService().prepareNextAnalysis(player, { ...track, info: { ...track.info, isStream: true } });
@@ -606,7 +602,7 @@ describe('자동 믹스 configuration', () => {
 	});
 
 	it('keeps the saved mode when crossfade is toggled', async () => {
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue({ ...settings, automixEnabled: false });
+		getMixerSettingsMock.mockResolvedValue({ ...settings, automixEnabled: false });
 		const fetchMock = vi.fn().mockImplementation(async () => new Response('{}'));
 		vi.stubGlobal('fetch', fetchMock);
 		await makeMixerService().setCrossfade(fakePlayer(), true, 4000);
@@ -614,7 +610,7 @@ describe('자동 믹스 configuration', () => {
 	});
 
 	it('does not fail player setup on a node without PATCH /mixer', async () => {
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue(settings);
+		getMixerSettingsMock.mockResolvedValue(settings);
 		vi.stubGlobal(
 			'fetch',
 			vi.fn().mockImplementation(async () => new Response('{}', { status: 404 }))
@@ -623,7 +619,7 @@ describe('자동 믹스 configuration', () => {
 	});
 
 	it('restores every saved section in one PATCH', async () => {
-		vi.mocked(guildMixer.getMixerSettings).mockResolvedValueOnce({ ...settings, silenceSkip: false });
+		getMixerSettingsMock.mockResolvedValueOnce({ ...settings, silenceSkip: false });
 		const fetchMock = vi.fn().mockImplementation(async () => new Response('{}'));
 		vi.stubGlobal('fetch', fetchMock);
 		await makeMixerService().pushCrossfadeConfig(fakePlayer());

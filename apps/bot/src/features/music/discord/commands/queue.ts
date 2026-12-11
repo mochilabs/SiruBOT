@@ -1,10 +1,11 @@
 import { queueSelectionValue, resolveQueueSelection } from '../utils/queueSelection.ts';
 import { confirmAction } from '../../../../lib/confirmation.ts';
 import { ApplyOptions } from '@sapphire/decorators';
-import { Command, UserError, container } from '@sapphire/framework';
+import { Command, UserError } from '@sapphire/framework';
 import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { emoji } from '@sirubot/utils';
-import { getUserQueuedTracks, removeStaleRelatedTracks } from '../../lavalink/autoPlayRelated.ts';
+import { actorFromMember } from '../../application/actor.ts';
+import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import * as view from '../views/queue.ts';
 import { respondQueuedTracks } from '../utils/autocomplete.ts';
 import { runSubcommandPreconditions } from '../../../../lib/subcommandDispatcher.ts';
@@ -152,21 +153,10 @@ export class QueueCommand extends Command {
 	}
 
 	private async handleShuffle(interaction: ChatInputCommandInteraction<'cached'>) {
-		const player = this.container.audio.getPlayer(interaction.guildId);
-		if (!player || getUserQueuedTracks(player).length === 0) {
-			throw new UserError({
-				identifier: 'queue_empty',
-				message: `${emoji('info')} 대기열이 비어있어요.`,
-				context: { ephemeral: true }
-			});
-		}
-
-		// 선예열 추천곡은 제거 후 유저 곡만 섞는다.
-		await removeStaleRelatedTracks(container.lavalink, player);
-		await player.queue.shuffle();
-		void this.container.mixerService.preloadUpcoming(player).catch(() => null);
-		await interaction.reply({
-			components: [view.queueShuffled({ count: player.queue.tracks.length })],
+		await interaction.deferReply();
+		const { count } = await this.container.queueControl.shuffle(actorFromMember(interaction.member));
+		await interaction.editReply({
+			components: [view.queueShuffled({ count })],
 			flags: [MessageFlags.IsComponentsV2]
 		});
 	}
@@ -181,7 +171,6 @@ export class QueueCommand extends Command {
 			});
 		}
 
-		// 유저가 추가한 곡만 비운다 — 선예열한 추천곡은 대기열이 아니므로 남긴다.
 		const count = getUserQueuedTracks(player).length;
 		const selection = queueSelectionValue(player, 0);
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
@@ -195,13 +184,7 @@ export class QueueCommand extends Command {
 			return;
 		await runSubcommandPreconditions(this, interaction, ['VoiceConnected', 'SameVoiceChannel', 'DJOrAlone']);
 		resolveQueueSelection(player, selection);
-		// Remove the first `count` user tracks; pre-added related tracks may sit at the head of the raw queue.
-		for (let i = 0; i < count; i++) {
-			const nextUserTrack = getUserQueuedTracks(player)[0];
-			if (!nextUserTrack) break;
-			await player.queue.splice(player.queue.tracks.indexOf(nextUserTrack), 1);
-		}
-		void this.container.mixerService.preloadUpcoming(player).catch(() => null);
+		await this.container.queueControl.clear(actorFromMember(interaction.member));
 
 		await interaction.editReply({
 			components: [view.queueCleared({ count })],
@@ -210,77 +193,28 @@ export class QueueCommand extends Command {
 	}
 
 	private async handleRemove(interaction: ChatInputCommandInteraction<'cached'>) {
+		await interaction.deferReply();
 		const player = this.container.audio.getPlayer(interaction.guildId);
 		if (!player) return;
 
-		const position = resolveQueueSelection(player, interaction.options.getString('position', true)) + 1;
-		if (position > getUserQueuedTracks(player).length) {
-			throw new UserError({
-				identifier: 'queue_invalid_position',
-				message: `${emoji('error')} 해당 번호의 곡이 대기열에 없어요.`,
-				context: { ephemeral: true }
-			});
-		}
-
-		// position is 1-based over getUserQueuedTracks(); splice the matching raw slot.
-		const targetTrack = getUserQueuedTracks(player)[position - 1];
-		const removed = targetTrack ? await player.queue.splice(player.queue.tracks.indexOf(targetTrack), 1) : [];
-		const removedTracks = Array.isArray(removed) ? removed : [removed];
-		const removedTrack = removedTracks[0];
-		if (!removedTrack) {
-			throw new UserError({
-				identifier: 'queue_track_not_found',
-				message: `${emoji('error')} 해당 곡을 찾을 수 없어요.`,
-				context: { ephemeral: true }
-			});
-		}
-		void this.container.mixerService.preloadUpcoming(player).catch(() => null);
-		await interaction.reply({
-			components: [view.queueRemoved({ track: removedTrack, position })],
+		const index = resolveQueueSelection(player, interaction.options.getString('position', true));
+		const { track, position } = await this.container.queueControl.remove(actorFromMember(interaction.member), index);
+		await interaction.editReply({
+			components: [view.queueRemoved({ track, position })],
 			flags: [MessageFlags.IsComponentsV2]
 		});
 	}
 
 	private async handleMove(interaction: ChatInputCommandInteraction<'cached'>) {
+		await interaction.deferReply();
 		const player = this.container.audio.getPlayer(interaction.guildId);
 		if (!player) return;
 
-		const from = resolveQueueSelection(player, interaction.options.getString('from', true)) + 1;
-		const to = resolveQueueSelection(player, interaction.options.getString('to', true)) + 1;
-		const queueLength = getUserQueuedTracks(player).length;
+		const fromIndex = resolveQueueSelection(player, interaction.options.getString('from', true));
+		const toIndex = resolveQueueSelection(player, interaction.options.getString('to', true));
+		const { track, from, to } = await this.container.queueControl.move(actorFromMember(interaction.member), fromIndex, toIndex);
 
-		if (from > queueLength || to > queueLength) {
-			throw new UserError({
-				identifier: 'queue_invalid_position',
-				message: `${emoji('error')} 해당 번호의 곡이 대기열에 없어요.`,
-				context: { ephemeral: true }
-			});
-		}
-
-		if (from === to) {
-			throw new UserError({
-				identifier: 'queue_same_position',
-				message: `${emoji('error')} 같은 위치로는 이동할 수 없어요.`,
-				context: { ephemeral: true }
-			});
-		}
-
-		// from/to are 1-based over getUserQueuedTracks(); operate on the matching raw slots.
-		const fromTrack = getUserQueuedTracks(player)[from - 1];
-		const toTrack = getUserQueuedTracks(player)[to - 1];
-		const removed = fromTrack ? await player.queue.splice(player.queue.tracks.indexOf(fromTrack), 1) : [];
-		const track = Array.isArray(removed) ? removed[0] : removed;
-		if (!track) {
-			throw new UserError({
-				identifier: 'queue_track_not_found',
-				message: `${emoji('error')} 해당 곡을 찾을 수 없어요.`,
-				context: { ephemeral: true }
-			});
-		}
-		await player.queue.splice(toTrack ? player.queue.tracks.indexOf(toTrack) : player.queue.tracks.length, 0, track);
-		void this.container.mixerService.preloadUpcoming(player).catch(() => null);
-
-		await interaction.reply({
+		await interaction.editReply({
 			components: [view.queueMoved({ track, from, to })],
 			flags: [MessageFlags.IsComponentsV2]
 		});

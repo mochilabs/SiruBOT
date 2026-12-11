@@ -45,7 +45,7 @@ export class CoreInteractionCreate extends Listener {
 					.catch((error: unknown) => container.logger.warn(`[module-gate] 거절 응답 실패 (${interaction.customId}): ${String(error)}`));
 				return;
 			}
-			if (namespace) container.usageRecorder?.record(interaction.guildId, usageFeatureKey('ns', namespace), interaction.user.id);
+			if (namespace) container.usageRecorder?.record(interaction.guildId, usageFeatureKey('ns', namespace));
 			await this.container.stores.get('interaction-handlers').run(interaction);
 		} else {
 			this.container.logger.warn(`[Sapphire ${this.location.name}] Unhandled interaction type: ${interaction.constructor.name}`);

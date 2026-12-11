@@ -2,21 +2,16 @@ import {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
-	SeparatorBuilder,
-	SeparatorSpacingSize,
 	StringSelectMenuBuilder,
 	StringSelectMenuOptionBuilder,
 	TextDisplayBuilder,
 	type ContainerBuilder
 } from 'discord.js';
-import { createContainer, emoji } from '@sirubot/utils';
-import type { TtsService, TtsVoice } from '../../application/ttsService.ts';
-import type { TtsEmotion } from '../../application/ttsService.ts';
-import type { TtsChannel, TtsUserPreset, TtsUserSettingsService } from '../../application/ttsUserSettings.ts';
+import { addSeparator, createContainer, emoji } from '@sirubot/utils';
+import type { TtsEmotion, TtsVoice } from '../../application/ttsService.ts';
+import type { TtsChannel, TtsUserPreset } from '../../application/ttsUserSettings.ts';
 import { ttsId } from '../customIds.ts';
 import { truncateText } from '../../../../lib/text.ts';
-import type { GuildService } from '../../../../services/guildService.ts';
-import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
 
 export const TTS_PANEL_LANGUAGES: ReadonlyArray<{ code: string; label: string }> = [
 	{ code: 'ko', label: '한국어' },
@@ -43,6 +38,7 @@ export interface TtsPanelProps {
 	voices: TtsVoice[];
 	serviceReady: boolean;
 	lang: string;
+	channelActive?: boolean;
 }
 
 const CHANNEL_LABELS: Record<TtsChannel, { label: string; description: string }> = {
@@ -128,7 +124,7 @@ export function buildVoiceOptions(preset: TtsUserPreset, voices: TtsVoice[]): St
 	return options;
 }
 
-export function ttsPanelView({ preset, voices, serviceReady, lang }: TtsPanelProps): ContainerBuilder {
+export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive }: TtsPanelProps): ContainerBuilder {
 	const container = createContainer();
 
 	const statusLines = [
@@ -149,7 +145,7 @@ export function ttsPanelView({ preset, voices, serviceReady, lang }: TtsPanelPro
 		)
 	);
 
-	container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+	addSeparator(container);
 
 	container.addActionRowComponents(
 		new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
@@ -224,6 +220,14 @@ export function ttsPanelView({ preset, voices, serviceReady, lang }: TtsPanelPro
 		)
 	);
 
+	if (typeof channelActive === 'boolean') {
+		container.addTextDisplayComponents((text) =>
+			text.setContent(
+				`**현재 채널** · ${channelActive ? '낭독 허용' : '낭독 꺼짐'}\n${!channelActive ? '개인 낭독을 켜도 이 채널에서는 읽지 않아요. 관리자에게 /tts 켜기를 요청해 주세요.' : !preset.enabled ? '내 메시지를 읽으려면 낭독 켜기를 눌러 주세요.' : '봇과 같은 음성 채널에 들어가면 내 메시지를 읽어요.'}`
+			)
+		);
+	}
+
 	const notes = [
 		'-# 서버 정책에 따라 읽지 않는 채널에서는 읽히지 않아요. 위치는 음악 위에 겹쳐 읽을 때 적용돼요. 감정은 지원하는 음성에서만 반영돼요.',
 		'-# 고른 음성이 읽을 수 없는 언어의 글은 그 언어에 맞는 다른 음성으로 읽어요.',
@@ -232,34 +236,4 @@ export function ttsPanelView({ preset, voices, serviceReady, lang }: TtsPanelPro
 	container.addTextDisplayComponents(new TextDisplayBuilder().setContent(notes.join('\n')));
 
 	return container;
-}
-
-export interface TtsPanelDeps {
-	ttsUserSettings: TtsUserSettingsService;
-	ttsService: TtsService;
-	guildService: GuildService;
-}
-
-/** 패널에 표시할 최신 설정·음성 목록을 모아 뷰를 만든다. 명령어와 버튼/셀렉트/모달 핸들러가 함께 쓴다. */
-export async function buildTtsPanel(
-	deps: TtsPanelDeps,
-	guildId: string,
-	userId: string,
-	channelId: string | null,
-	lang: string = TTS_PANEL_DEFAULT_LANG
-): Promise<ContainerBuilder> {
-	const panelLang = normalizePanelLang(lang);
-	const [preset, voices, policy] = await Promise.all([
-		deps.ttsUserSettings.get(guildId, userId),
-		deps.ttsService.listVoices({ lang: panelLang }),
-		guildChatPolicy.getTtsSettings(deps.guildService, guildId)
-	]);
-	const active = policy.mode === 'all' || (policy.mode === 'channels' && channelId !== null && policy.channelIds.includes(channelId));
-	const view = ttsPanelView({ preset, voices, serviceReady: deps.ttsService.isEnabled(), lang: panelLang });
-	view.addTextDisplayComponents((text) =>
-		text.setContent(
-			`**현재 채널** · ${active ? '낭독 허용' : '낭독 꺼짐'}\n${!active ? '개인 낭독을 켜도 이 채널에서는 읽지 않아요. 관리자에게 /tts 켜기를 요청해 주세요.' : !preset.enabled ? '내 메시지를 읽으려면 낭독 켜기를 눌러 주세요.' : '봇과 같은 음성 채널에 들어가면 내 메시지를 읽어요.'}`
-		)
-	);
-	return view;
 }

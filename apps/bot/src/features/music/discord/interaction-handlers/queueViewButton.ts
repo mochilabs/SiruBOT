@@ -1,6 +1,8 @@
 import { InteractionHandler, InteractionHandlerTypes, UserError } from '@sapphire/framework';
 import { type ButtonInteraction, MessageFlags } from 'discord.js';
+import { AppError } from '../../../../lib/appError.ts';
 import { errorView } from '../../../../lib/errorView.ts';
+import { actorFromMember } from '../../application/actor.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { queueList, queueEmpty, QUEUE_PAGE_SIZE } from '../views/queue.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
@@ -21,6 +23,7 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 	}
 
 	public override parse(interaction: ButtonInteraction) {
+		if (!interaction.inCachedGuild()) return this.none();
 		const view = decodeQueueButtonId(interaction.customId);
 		if (!view) return this.none();
 		return this.some<ParsedQueueButton>({ view });
@@ -106,16 +109,13 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 				await interaction.editReply({ components: [errorView(error.message)], flags: [MessageFlags.IsComponentsV2] }).catch(() => null);
 				return;
 			}
-			// currentIndex is a getUserQueuedTracks() index; remove the matching raw queue slot instead.
-			const targetTrack = getUserQueuedTracks(player)[currentIndex];
-			if (!targetTrack) {
-				await interaction
-					.editReply({ components: [errorView(QUEUE_VIEW_MESSAGES.noSelection)], flags: [MessageFlags.IsComponentsV2] })
-					.catch(() => null);
+			try {
+				await this.container.queueControl.remove(actorFromMember(interaction.member), currentIndex);
+			} catch (error) {
+				if (!(error instanceof AppError)) throw error;
+				await interaction.editReply({ components: [errorView(error.message)], flags: [MessageFlags.IsComponentsV2] }).catch(() => null);
 				return;
 			}
-			await player.queue.splice(player.queue.tracks.indexOf(targetTrack), 1);
-			void this.container.mixerService.preloadUpcoming(player).catch(() => null);
 
 			const remaining = getUserQueuedTracks(player);
 			const totalPages = Math.max(1, Math.ceil(remaining.length / QUEUE_PAGE_SIZE));
@@ -136,7 +136,7 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 	private async handleJumpTo(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, trackIndex: number) {
 		// trackStart가 새 컨트롤러를 보내므로 대기열 목록만 새로고침한다.
 		await interaction.deferUpdate();
-		await this.container.mixerService.skip(player, trackIndex + 1);
+		await this.container.music.skipNow(actorFromMember(interaction.member), { to: trackIndex + 1 });
 
 		const remaining = getUserQueuedTracks(player);
 		const totalPages = Math.max(1, Math.ceil(remaining.length / QUEUE_PAGE_SIZE));

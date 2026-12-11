@@ -2,7 +2,7 @@ import { createBotHelpTool } from './botHelp.ts';
 import { deliveryTool } from './delivery.ts';
 import { createMemoryTools } from './memory.ts';
 import { createMusicTools } from './music.ts';
-import { ohaasaTool } from './ohaasa.ts';
+import { createOhaasaTool } from './ohaasa.ts';
 import { createWebSearchTool } from './search.ts';
 import type { AiToolRegistry } from '../aiChat/deps.ts';
 import type { AiToolDeps } from './deps.ts';
@@ -86,7 +86,7 @@ export function createAiTools(deps: AiToolDeps): AiToolRegistry {
 		webFetchTool,
 		weatherTool,
 		deliveryTool,
-		ohaasaTool,
+		createOhaasaTool(deps),
 		createBotHelpTool(deps),
 		createServerInfoTool(deps),
 		...createMusicTools(deps),

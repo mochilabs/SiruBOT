@@ -30,6 +30,7 @@ export default class FilterInteractionHandler extends InteractionHandler {
 			await replyGuardError(interaction, GUARD_MESSAGES.presetOwnerOnly);
 			return;
 		}
+		await interaction.deferUpdate();
 		const player = await guardPlayerAccess(
 			interaction,
 			this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined,
@@ -48,7 +49,7 @@ export default class FilterInteractionHandler extends InteractionHandler {
 					: await filters.setToggles(actor, interaction.values);
 
 		const ownerId = filterPresetOwnerId(interaction.message);
-		await interaction.update({
+		await interaction.editReply({
 			components: [
 				filterView({ state, presetOwner: ownerId ? { userId: ownerId, presets: await filters.listUserEqPresets(ownerId) } : undefined })
 			],

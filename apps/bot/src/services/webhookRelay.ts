@@ -14,12 +14,10 @@ import type { AppLogger } from '../lib/appLogger.ts';
 const WEBHOOK_NAME = 'SiruBOT 임베드';
 const WEBHOOK_CACHE_TTL_MS = 60_000;
 
-export interface WebhookRelayOptions {
+export type WebhookRelayOptions = {
 	username: string;
 	avatarURL: string;
-	content?: string;
-	components?: ContainerBuilder[];
-}
+} & ({ content: string; components?: never } | { content?: string; components: ContainerBuilder[] });
 
 // 스레드는 웹훅 생성을 지원하지 않아요
 type WebhookChannel = Exclude<GuildTextBasedChannel, AnyThreadChannel>;
@@ -75,7 +73,7 @@ export class WebhookRelay {
 				username: options.username,
 				avatarURL: options.avatarURL,
 				content: options.content,
-				...(options.components
+				...(options.components !== undefined
 					? {
 							components: options.components,
 							withComponents: true,

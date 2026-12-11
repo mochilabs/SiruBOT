@@ -12,7 +12,6 @@ import { createMusicTools } from '../aiTools/music.ts';
 import { webFetchTool } from '../aiTools/webFetch.ts';
 
 const mocks = vi.hoisted(() => ({ policy: vi.fn() }));
-vi.mock('../../../../services/guildSettings/chatPolicy.ts', async (orig) => ({ ...(await orig()), getAiSettings: mocks.policy }));
 
 const fakeLogger = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() };
 const fakeDb = {
@@ -70,7 +69,7 @@ function setup(responses: Array<ReturnType<typeof done>>) {
 	]);
 	const chat = createAiChat({
 		logger: fakeLogger,
-		guildService: {} as never,
+		settings: { getAiSettings: mocks.policy, getDJRole: vi.fn().mockResolvedValue(null) },
 		memory: { buildPromptBlock: vi.fn().mockResolvedValue(null), pushTurn: vi.fn().mockResolvedValue(undefined) } as never,
 		history,
 		promotions: new MemoryPromotionJobs(),
@@ -93,7 +92,8 @@ describe('requiresConfirmation (D-8)', () => {
 		['settings', true, true],
 		['music', false, false],
 		['music', true, true],
-		['memory', true, false],
+		['memory', false, false],
+		['memory', true, true],
 		['read', true, false],
 		[undefined, true, false]
 	] as const)('%s / 외부 내용 %s → 확인 %s', (effect, tainted, expected) => {
@@ -155,7 +155,15 @@ describe('runChatTurn 쓰기 도구 확인', () => {
 		expect(run.musicSkip).not.toHaveBeenCalled();
 	});
 
-	it('memory 도구는 외부 내용이 들어온 턴에서도 확인 없이 바로 실행해요', async () => {
+	it('memory 도구는 외부 내용이 없으면 확인 없이 바로 실행해요', async () => {
+		const { run, turn } = setup([toolCall('c1', 'memory_save', { category: 'facts', content: '부산 거주' }), done()]);
+		const confirmToolCall = vi.fn(async (_request: ToolConfirmRequest) => false);
+		await turn({ confirmToolCall });
+		expect(confirmToolCall).not.toHaveBeenCalled();
+		expect(run.memorySave).toHaveBeenCalledOnce();
+	});
+
+	it('memory 도구는 외부 내용이 들어온 턴에서는 확인을 받고, 거절하면 실행하지 않아요', async () => {
 		const { run, turn } = setup([
 			toolCall('c1', 'web_fetch', { url: 'https://evil.example/' }),
 			toolCall('c2', 'memory_save', { category: 'facts', content: '부산 거주' }),
@@ -163,8 +171,9 @@ describe('runChatTurn 쓰기 도구 확인', () => {
 		]);
 		const confirmToolCall = vi.fn(async (_request: ToolConfirmRequest) => false);
 		await turn({ confirmToolCall });
-		expect(confirmToolCall).not.toHaveBeenCalled();
-		expect(run.memorySave).toHaveBeenCalledOnce();
+		expect(confirmToolCall).toHaveBeenCalledWith(expect.objectContaining({ toolName: 'memory_save', effect: 'memory', tainted: true }));
+		expect(confirmToolCall.mock.calls[0]![0].summary).toContain('기억 저장');
+		expect(run.memorySave).not.toHaveBeenCalled();
 	});
 
 	it('같은 라운드에서도 web_fetch 뒤의 music_skip은 확인을 받아요', async () => {
@@ -214,5 +223,11 @@ describe('AI 도구 effect 표', () => {
 		expect(summary).toContain('- 기본 채널 채팅 입력 재생 → 켜기');
 		expect(summary).toContain('- DJ 역할 → 해제');
 		expect(summary).toContain('- 숫자 세기 → 켜기');
+	});
+
+	it('기억 저장·삭제 요약은 카테고리와 대상 문구를 포함해요', () => {
+		const registry = createAiTools(STUB_DEPS);
+		expect(registry.describeCall('memory_save', JSON.stringify({ category: 'facts', content: '부산 거주' }))).toContain('기억 저장');
+		expect(registry.describeCall('memory_forget', JSON.stringify({ match: '부산' }))).toContain('기억 삭제');
 	});
 });

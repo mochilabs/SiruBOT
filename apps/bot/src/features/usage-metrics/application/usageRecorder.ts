@@ -56,7 +56,7 @@ export class UsageRecorder implements Stoppable {
 		this.timer.unref?.();
 	}
 
-	public record(guildId: string | null | undefined, feature: string, _userId?: string | null): void {
+	public record(guildId: string | null | undefined, feature: string): void {
 		if (this.stopped || !guildId) return;
 		const day = kstDay(this.now());
 		const dayKey = day.toISOString().slice(0, 10);

@@ -30,27 +30,9 @@ const LAVALINK_CONTAINER_ALLOWED: Record<string, string> = {};
 
 const ALLOWED_APPLICATION_TO_DISCORD: string[] = [];
 
-const ALLOWED_FEATURE_TO_DISCORD: string[] = [
-	'features/tts/discord/commands/tts.ts -> discord/utils/channels.ts',
-	'features/tts/discord/commands/tts.ts -> discord/views/settingResult.ts'
-];
+const ALLOWED_FEATURE_TO_DISCORD: string[] = [];
 
-const ALLOWED_APPLICATION_TO_GUILD_SETTINGS: string[] = [
-	'features/ai-chat/application/aiChat/config.ts -> services/guildSettings/chatPolicy.ts',
-	'features/ai-chat/application/aiChat/prompt.ts -> services/guildSettings/playback.ts',
-	'features/ai-chat/application/aiTools/botSettings.ts -> services/guildSettings/channels.ts',
-	'features/ai-chat/application/aiTools/botSettings.ts -> services/guildSettings/chatPolicy.ts',
-	'features/ai-chat/application/aiTools/botSettings.ts -> services/guildSettings/jtc.ts',
-	'features/ai-chat/application/aiTools/botSettings.ts -> services/guildSettings/playback.ts',
-	'features/ai-chat/application/aiTools/music.ts -> services/guildSettings/playback.ts',
-	'features/ai-chat/application/aiTools/musicSettings.ts -> services/guildSettings/mixer.ts',
-	'features/ai-chat/application/aiTools/musicSettings.ts -> services/guildSettings/playback.ts',
-	'features/music/application/mixerService.ts -> services/guildSettings/mixer.ts',
-	'features/music/application/playlistPlayback.ts -> services/guildSettings/channels.ts',
-	'features/music/application/sponsorBlockService.ts -> services/guildSettings/mixer.ts',
-	'features/tts/application/chatTts.ts -> services/guildSettings/chatPolicy.ts',
-	'features/tts/application/chatTts.ts -> services/guildSettings/playback.ts'
-];
+const ALLOWED_APPLICATION_TO_GUILD_SETTINGS: string[] = [];
 
 function listSourceFiles(dir: string): string[] {
 	const result: string[] = [];
@@ -179,7 +161,6 @@ function crossFeatureViolations(graph: Map<string, Set<string>>): string[] {
 	const violations: string[] = [];
 	for (const [from, targets] of graph) {
 		const fromFeature = /^features\/([^/]+)\//.exec(from)?.[1];
-		if (!fromFeature) continue;
 		for (const to of targets) {
 			const toFeature = /^features\/([^/]+)\//.exec(to)?.[1];
 			if (toFeature && toFeature !== fromFeature && to !== `features/${toFeature}/index.ts`) violations.push(`${from} -> ${to}`);
@@ -323,20 +304,24 @@ describe('bot architecture guard rails', () => {
 		);
 	});
 
-	it('features/<a>/ imports features/<b>/ only through its index.ts', () => {
+	it('any file outside a feature imports features/<name>/ only through its index.ts', () => {
 		const violations = crossFeatureViolations(graph);
 		expect(
 			violations,
-			`Import the other feature through features/<name>/index.ts, and export what you need from there:\n  ${violations.join('\n  ')}`
+			`Import features through features/<name>/index.ts, and export what you need from there:\n  ${violations.join('\n  ')}`
 		).toEqual([]);
 	});
 
-	it('the cross-feature rule catches deep imports', () => {
+	it('the cross-feature rule catches deep imports from both features and non-feature files', () => {
 		const fake = new Map([
 			['features/a/discord/x.ts', new Set(['features/b/application/y.ts'])],
+			['discord/commands/p.ts', new Set(['features/b/application/y.ts', 'features/d/index.ts'])],
 			['features/c/discord/x.ts', new Set(['features/d/index.ts', 'features/c/application/z.ts'])]
 		]);
-		expect(crossFeatureViolations(fake)).toEqual(['features/a/discord/x.ts -> features/b/application/y.ts']);
+		expect(crossFeatureViolations(fake)).toEqual([
+			'discord/commands/p.ts -> features/b/application/y.ts',
+			'features/a/discord/x.ts -> features/b/application/y.ts'
+		]);
 	});
 
 	it('the import scanner sees namespace, dynamic, require and type-only imports', () => {

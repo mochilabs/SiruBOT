@@ -1,4 +1,5 @@
 import { container } from '@sapphire/framework';
+import { singleFlightPerGuild } from '../../../lib/singleFlight.ts';
 import {
 	playerWebControlRequestSchema,
 	playerWebFilterPresetDeleteRequestSchema,
@@ -26,17 +27,15 @@ import type {
 import { MessageFlags, type Channel, type ContainerBuilder, type Guild, type GuildMember } from 'discord.js';
 import type { Track, UnresolvedTrack } from 'lavalink-client';
 import { trackPlayFeedback } from '../discord/utils/playFeedback.ts';
-import { AppError } from '../../../lib/appError.ts';
-import { DEFAULT_RESPONDER_ERROR_MESSAGE, createRedisResponder, type RedisBinding, type RedisRpcPayload } from '../../../lib/redisResponder.ts';
+import { actorFromMember, type Actor } from '../application/actor.ts';
+import { canAddTracks, canControlMusic, MUSIC_ACCESS_MESSAGES } from '../application/access.ts';
+import type { MusicRequester } from '../application/play.ts';
+import { getUserQueuedTracks } from '../lavalink/autoPlayRelated.ts';
+import { getConfig } from '../../../lib/config.ts';
 import type { RedisLogger } from '../../../lib/redisPublisher.ts';
+import { createRedisResponder, DEFAULT_RESPONDER_ERROR_MESSAGE, type RedisBinding, type RedisRpcPayload } from '../../../lib/redisResponder.ts';
 import * as guildChannels from '../../../services/guildSettings/channels.ts';
 import * as guildPlayback from '../../../services/guildSettings/playback.ts';
-import { actorFromMember, type Actor } from '../application/actor.ts';
-import { canAddTracks, canControlMusic, createMusicAccess, MUSIC_ACCESS_MESSAGES } from '../application/access.ts';
-import type { MusicRequester } from '../application/play.ts';
-import { getUserQueuedTracks, removeStaleRelatedTracks } from '../lavalink/autoPlayRelated.ts';
-import { publishPlayerState } from '../lavalink/playerStatePublisher.ts';
-import { getConfig } from '../../../lib/config.ts';
 
 type Payload = RedisRpcPayload<typeof playerWebRpc>;
 
@@ -61,7 +60,7 @@ const INVALID_PAYLOAD_MESSAGE = '요청 형식이 올바르지 않아요.';
 const MEMBER_NOT_FOUND_MESSAGE = '서버에서 회원님을 찾을 수 없어요.';
 
 export function createPlayerWebResponder(): RedisBinding {
-	const inFlight = new Set<string>();
+	const inFlight = singleFlightPerGuild();
 	const cooldowns = new Map<string, number>();
 
 	const pruneCooldowns = (): void => {
@@ -135,53 +134,53 @@ export function createPlayerWebResponder(): RedisBinding {
 			return { error: PLAY_TOO_FAST_MESSAGE };
 		}
 
-		// Reserve before the first await so a second request in the same tick cannot enter too.
-		inFlight.add(guildId);
-		try {
-			const playback = await resolvePlaybackMember(guild, request.userId);
-			if ('error' in playback) return { error: playback.error };
+		return inFlight.run(
+			guildId,
+			() => ({ error: PREVIOUS_PLAY_IN_FLIGHT_MESSAGE }),
+			async () => {
+				const playback = await resolvePlaybackMember(guild, request.userId);
+				if ('error' in playback) return { error: playback.error };
 
-			cooldowns.set(cooldownKey, Date.now());
-			pruneCooldowns();
-			const result = await container.musicPlay.play(
-				playback.actor,
-				{
-					query: request.uri,
-					platform: 'ytsearch',
-					requester: playback.requester,
-					textChannelId: playback.textChannelId,
-					pinTextChannel: playback.pinTextChannel
-				},
-				{ kind: 'all' }
-			);
-
-			const track = result.playlist?.selectedTrack ?? result.queued[0];
-			if (!track) throw new Error(`web play: 검색 결과 트랙이 없어요 (guild ${guildId}, uri ${request.uri})`);
-			const panelChannelId = await guildChannels.getPanelChannel(container.guildService, guildId);
-			if (!panelChannelId || panelChannelId !== result.player.textChannelId) {
-				await sendFeedbackMessage(
-					logger,
-					guildId,
-					result.player.textChannelId,
-					await trackPlayFeedback(result.player, track, request.userId, result.wasIdle, {
-						fromDashboard: { url: dashboardServerUrl(guildId) }
-					})
+				cooldowns.set(cooldownKey, Date.now());
+				pruneCooldowns();
+				const result = await container.musicPlay.play(
+					playback.actor,
+					{
+						query: request.uri,
+						platform: 'ytsearch',
+						requester: playback.requester,
+						textChannelId: playback.textChannelId,
+						pinTextChannel: playback.pinTextChannel
+					},
+					{ kind: 'all' }
 				);
-			}
-			// Adding during a recommendation's crossfade replaces it, so the song plays now even though the player was busy.
-			const started = result.wasIdle || result.player.queue.current === track;
-			const queueIndex = getUserQueuedTracks(result.player).indexOf(track as Track);
-			return {
-				play: {
-					status: started ? 'started' : 'queued',
-					title: track.info.title.slice(0, 500),
-					count: Math.max(1, result.queued.length),
-					...(!started && queueIndex >= 0 ? { position: queueIndex + 1 } : {})
+
+				const track = result.playlist?.selectedTrack ?? result.queued[0];
+				if (!track) throw new Error(`web play: 검색 결과 트랙이 없어요 (guild ${guildId}, uri ${request.uri})`);
+				const panelChannelId = await guildChannels.getPanelChannel(container.guildService, guildId);
+				if (!panelChannelId || panelChannelId !== result.player.textChannelId) {
+					await sendFeedbackMessage(
+						logger,
+						guildId,
+						result.player.textChannelId,
+						await trackPlayFeedback(result.player, track, request.userId, result.wasIdle, {
+							fromDashboard: { url: dashboardServerUrl(guildId) }
+						})
+					);
 				}
-			};
-		} finally {
-			inFlight.delete(guildId);
-		}
+				// Adding during a recommendation's crossfade replaces it, so the song plays now even though the player was busy.
+				const started = result.wasIdle || result.player.queue.current === track;
+				const queueIndex = getUserQueuedTracks(result.player).indexOf(track as Track);
+				return {
+					play: {
+						status: started ? 'started' : 'queued',
+						title: track.info.title.slice(0, 500),
+						count: Math.max(1, result.queued.length),
+						...(!started && queueIndex >= 0 ? { position: queueIndex + 1 } : {})
+					}
+				};
+			}
+		);
 	};
 
 	const handlePlayPlaylist = async (guild: Guild, request: PlayerWebPlayPlaylistRequest): Promise<Payload> => {
@@ -191,38 +190,39 @@ export function createPlayerWebResponder(): RedisBinding {
 		if (Date.now() - (cooldowns.get(cooldownKey) ?? 0) < PLAY_COOLDOWN_MS) return { error: PLAY_TOO_FAST_MESSAGE };
 		cooldowns.set(cooldownKey, Date.now());
 		pruneCooldowns();
-		inFlight.add(guildId);
-		try {
-			const member = await fetchMember(guild, request.userId);
-			if (!member) return { error: MEMBER_NOT_FOUND_MESSAGE };
-			const playlist = await container.db.playlist.findFirst({ where: { id: request.playlistId, userId: request.userId } });
-			if (!playlist) return { error: '플레이리스트를 찾을 수 없어요.' };
-			const { canPlay } = await musicCapabilities(guild, member);
-			if (!canPlay) {
-				return { error: member.voice.channelId ? MUSIC_ACCESS_MESSAGES.sameVoiceRequired() : MUSIC_ACCESS_MESSAGES.voiceRequired() };
+		return inFlight.run(
+			guildId,
+			() => ({ error: PREVIOUS_PLAY_IN_FLIGHT_MESSAGE }),
+			async () => {
+				const member = await fetchMember(guild, request.userId);
+				if (!member) return { error: MEMBER_NOT_FOUND_MESSAGE };
+				const playlist = await container.db.playlist.findFirst({ where: { id: request.playlistId, userId: request.userId } });
+				if (!playlist) return { error: '플레이리스트를 찾을 수 없어요.' };
+				const { canPlay } = await musicCapabilities(guild, member);
+				if (!canPlay) {
+					return { error: member.voice.channelId ? MUSIC_ACCESS_MESSAGES.sameVoiceRequired() : MUSIC_ACCESS_MESSAGES.voiceRequired() };
+				}
+
+				const picked = request.trackIds ? new Set(request.trackIds) : null;
+				const entries = await container.db.playlistTrack.findMany({
+					where: { playlistId: playlist.id, ...(picked ? { trackId: { in: [...picked] } } : {}) },
+					include: { track: true },
+					orderBy: { position: 'asc' },
+					take: PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS
+				});
+				const tracks = entries.filter((entry) => entry.track);
+				if (!tracks.length) return { error: '재생할 곡이 없어요.' };
+
+				const playback = await resolvePlaybackMember(guild, request.userId);
+				if ('error' in playback) return { error: playback.error };
+				const wasPlaying = Boolean(container.audio.getPlayer(guildId)?.queue.current);
+				const outcome = await container.playlistPlayback.playSavedTracksProgressive(
+					{ guildId, channelId: playback.textChannelId, member, user: { id: request.userId, username: playback.requester.username } },
+					tracks
+				);
+				return { play: { status: wasPlaying ? 'queued' : 'started', title: playlist.name.slice(0, 500), count: Math.max(1, outcome.total) } };
 			}
-
-			const picked = request.trackIds ? new Set(request.trackIds) : null;
-			const entries = await container.db.playlistTrack.findMany({
-				where: { playlistId: playlist.id, ...(picked ? { trackId: { in: [...picked] } } : {}) },
-				include: { track: true },
-				orderBy: { position: 'asc' },
-				take: PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS
-			});
-			const tracks = entries.filter((entry) => entry.track);
-			if (!tracks.length) return { error: '재생할 곡이 없어요.' };
-
-			const playback = await resolvePlaybackMember(guild, request.userId);
-			if ('error' in playback) return { error: playback.error };
-			const wasPlaying = Boolean(container.audio.getPlayer(guildId)?.queue.current);
-			const outcome = await container.playlistPlayback.playSavedTracksProgressive(
-				{ guildId, channelId: playback.textChannelId, member, user: { id: request.userId, username: playback.requester.username } },
-				tracks
-			);
-			return { play: { status: wasPlaying ? 'queued' : 'started', title: playlist.name.slice(0, 500), count: Math.max(1, outcome.total) } };
-		} finally {
-			inFlight.delete(guildId);
-		}
+		);
 	};
 
 	const handleControl = async (guild: Guild, request: PlayerWebControlRequest): Promise<Payload> => {
@@ -319,10 +319,19 @@ async function applyMusicControl(request: PlayerWebControlRequest, member: Guild
 			await container.music.skipNow(actor, { to: request.index + 1 });
 			return;
 		case 'queue-shuffle':
+			await container.queueControl.shuffle(actor, { source: 'playerWeb' });
+			return;
 		case 'queue-clear':
+			await container.queueControl.clear(actor, { source: 'playerWeb' });
+			return;
 		case 'queue-remove':
+			if (typeof request.index !== 'number') throw new Error(`control queue-remove: index 누락 (guild ${request.guildId})`);
+			await container.queueControl.remove(actor, request.index, { source: 'playerWeb' });
+			return;
 		case 'queue-move':
-			await applyQueueControl(request, member.guild, actor);
+			if (typeof request.from !== 'number' || typeof request.to !== 'number')
+				throw new Error(`control queue-move: from/to 누락 (guild ${request.guildId})`);
+			await container.queueControl.move(actor, request.from, request.to, { source: 'playerWeb' });
 			return;
 		case 'filter-toggles':
 			if (!request.toggles) throw new Error(`control filter-toggles: toggles 누락 (guild ${request.guildId})`);
@@ -344,67 +353,6 @@ async function applyMusicControl(request: PlayerWebControlRequest, member: Guild
 			await container.filters.reset(actor);
 			return;
 	}
-}
-
-async function applyQueueControl(request: PlayerWebControlRequest, guild: Guild, actor: Actor): Promise<void> {
-	const access = createMusicAccess({
-		getBotVoiceChannelId: () => botVoiceChannelId(guild),
-		getDjRoleId: (guildId) => guildPlayback.getDJRole(container.guildService, guildId)
-	});
-	await access.authorize(actor);
-
-	const player = container.audio.getPlayer(request.guildId);
-	if (!player) throw new AppError('not_found', MUSIC_ACCESS_MESSAGES.noSong(), { ephemeral: true });
-
-	const userTracks = getUserQueuedTracks(player);
-
-	switch (request.action) {
-		case 'queue-shuffle': {
-			if (userTracks.length < 2) {
-				throw new AppError('invalid_input', '셔플할 곡이 2곡 이상 필요해요.', { ephemeral: true });
-			}
-			await removeStaleRelatedTracks(container.lavalink, player);
-			await player.queue.shuffle();
-			break;
-		}
-		case 'queue-clear': {
-			if (userTracks.length === 0) {
-				throw new AppError('not_found', '대기열이 비어 있어요.', { ephemeral: true });
-			}
-			// Pre-added related tracks may be interleaved, so remove by identity instead of a leading slice.
-			for (const track of userTracks) {
-				const rawIndex = player.queue.tracks.indexOf(track);
-				if (rawIndex >= 0) await player.queue.splice(rawIndex, 1);
-			}
-			break;
-		}
-		case 'queue-remove': {
-			const { index } = request;
-			if (typeof index !== 'number' || index < 0 || index >= userTracks.length) {
-				throw new AppError('not_found', '해당 번호의 곡이 대기열에 없어요.', { ephemeral: true });
-			}
-			// The index is over getUserQueuedTracks(); remove the matching raw slot.
-			await player.queue.splice(player.queue.tracks.indexOf(userTracks[index]!), 1);
-			break;
-		}
-		case 'queue-move': {
-			const { from, to } = request;
-			if (typeof from !== 'number' || typeof to !== 'number' || from < 0 || to < 0 || from >= userTracks.length || to >= userTracks.length) {
-				throw new AppError('not_found', '해당 번호의 곡이 대기열에 없어요.', { ephemeral: true });
-			}
-			if (from === to) {
-				throw new AppError('invalid_input', '같은 위치로는 이동할 수 없어요.', { ephemeral: true });
-			}
-			const removed = await player.queue.splice(from, 1);
-			const track = Array.isArray(removed) ? removed[0] : removed;
-			if (!track) throw new AppError('not_found', '해당 곡을 찾을 수 없어요.', { ephemeral: true });
-			await player.queue.splice(to, 0, track);
-			break;
-		}
-	}
-
-	void container.mixerService.preloadUpcoming(player).catch(() => null);
-	publishPlayerState(container.lavalink, player, { source: 'playerWeb' });
 }
 
 async function resolvePlaybackMember(

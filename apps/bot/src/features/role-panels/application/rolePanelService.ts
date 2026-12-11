@@ -1,34 +1,18 @@
 import {
-	ChannelType,
 	PermissionFlagsBits,
 	type Guild,
 	type GuildMember,
 	type Message,
 	type MessageCreateOptions,
 	type MessageEditOptions,
-	type Role,
-	type TextChannel
+	type Role
 } from 'discord.js';
 import { rolePanelEmojiKey, validateReactionButtons } from '@sirubot/utils/rolePanel';
 import type { PrismaClient, RolePanel, RolePanelButton } from '@sirubot/prisma';
+import { AppError } from '../../../lib/appError.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
+import { deletePostedMessage, resolvePanelChannel } from '../../../lib/panelChannel.ts';
 import { dangerousRolePermission } from '../../../lib/roleAssignability.ts';
-
-export class PanelPostError extends Error {}
-
-export function resolvePanelChannel(guild: Guild, channelId: string | null | undefined): TextChannel | null {
-	if (!channelId) return null;
-	const channel = guild.channels.cache.get(channelId);
-	if (!channel) return null;
-	if (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement) return null;
-	return channel as TextChannel;
-}
-
-export async function deletePostedMessage(guild: Guild, channelId: string | null | undefined, messageId: string | null | undefined): Promise<void> {
-	const channel = resolvePanelChannel(guild, channelId);
-	if (!channel || !messageId) return;
-	await channel.messages.delete(messageId).catch(() => null);
-}
 
 const REACTION_PANEL_CACHE_TTL_MS = 30_000;
 const REACTION_PANEL_CACHE_MAX = 5000;
@@ -111,7 +95,7 @@ export class RolePanelService {
 		this.selfRemoved.delete(key);
 	}
 
-	public async getPanels(guildId: string) {
+	public getPanels(guildId: string) {
 		return this.db.rolePanel.findMany({
 			where: { guildId },
 			include: { buttons: { orderBy: { position: 'asc' } } },
@@ -120,14 +104,14 @@ export class RolePanelService {
 	}
 
 	/** 다른 길드 패널 조회·게시·삭제를 막기 위해 guildId 소유를 함께 검사해요. */
-	public async getPanel(panelId: string, guildId: string) {
+	public getPanel(panelId: string, guildId: string) {
 		return this.db.rolePanel.findFirst({
 			where: { id: panelId, guildId },
 			include: { buttons: { orderBy: { position: 'asc' } } }
 		});
 	}
 
-	public async getButton(buttonId: string) {
+	public getButton(buttonId: string) {
 		return this.db.rolePanelButton.findUnique({ where: { id: buttonId }, include: { panel: true } });
 	}
 
@@ -138,7 +122,7 @@ export class RolePanelService {
 		options: { refresh?: boolean } = {}
 	): Promise<{ messageId: string; channelId: string } | null> {
 		const panel = await this.getPanel(panelId, guild.id);
-		if (!panel) throw new PanelPostError(`역할 패널을 찾을 수 없어요.`);
+		if (!panel) throw new AppError('not_found', `역할 패널을 찾을 수 없어요.`);
 
 		if (options.refresh) {
 			const posted = resolvePanelChannel(guild, panel.channelId);
@@ -152,15 +136,15 @@ export class RolePanelService {
 		}
 
 		if (panel.buttons.length === 0) {
-			throw new PanelPostError(`역할 버튼이 하나도 없어요. 버튼을 추가하고 저장한 뒤 게시해 주세요.`);
+			throw new AppError('invalid_input', `역할 버튼이 하나도 없어요. 버튼을 추가하고 저장한 뒤 게시해 주세요.`);
 		}
 		if (panel.mode === 'reaction') {
 			const reason = validateReactionButtons(panel.buttons);
-			if (reason) throw new PanelPostError(reason);
+			if (reason) throw new AppError('invalid_input', reason);
 		}
 		const channel = resolvePanelChannel(guild, requestedChannelId ?? panel.channelId);
 		if (!channel) {
-			throw new PanelPostError(`게시할 텍스트 채널을 찾을 수 없어요. 채널을 선택해 주세요.`);
+			throw new AppError('not_found', `게시할 텍스트 채널을 찾을 수 없어요. 채널을 선택해 주세요.`);
 		}
 
 		const message = await channel.send(this.deps.messages.panel(panel, panel.buttons));
@@ -169,7 +153,8 @@ export class RolePanelService {
 				await this.syncReactions(message, panel.buttons);
 			} catch (error) {
 				await message.delete().catch(() => null);
-				throw new PanelPostError(
+				throw new AppError(
+					'forbidden',
 					`반응을 달지 못했어요. 봇이 해당 이모지를 쓸 수 있는지(다른 서버 이모지 등)와 '반응 추가' 권한을 확인해 주세요.`,
 					{ cause: error }
 				);
@@ -320,16 +305,6 @@ export class RolePanelService {
 			);
 
 		return { ok: true, added: wantAdd, changed: true };
-	}
-
-	/** 버튼 클릭용 토글 — applyRole('toggle')의 얇은 래퍼예요. */
-	public async toggleRole(
-		guild: Guild,
-		member: GuildMember,
-		panelId: string,
-		roleId: string
-	): Promise<{ ok: true; added: boolean } | { ok: false; reason: string }> {
-		return this.applyRole(guild, member, panelId, roleId, 'toggle');
 	}
 }
 

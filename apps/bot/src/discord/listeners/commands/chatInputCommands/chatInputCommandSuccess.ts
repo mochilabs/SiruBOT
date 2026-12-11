@@ -14,10 +14,6 @@ export class ChatInputCommandSuccess extends Listener {
 		container.logger.debug(`${shard} - ${cyan(command.name)} ${author} ${sentAt}`);
 
 		const sub = interaction.options.getSubcommand(false);
-		container.usageRecorder?.record(
-			interaction.guildId,
-			usageFeatureKey('cmd', sub ? `${command.name}.${sub}` : command.name),
-			interaction.user.id
-		);
+		container.usageRecorder?.record(interaction.guildId, usageFeatureKey('cmd', sub ? `${command.name}.${sub}` : command.name));
 	}
 }

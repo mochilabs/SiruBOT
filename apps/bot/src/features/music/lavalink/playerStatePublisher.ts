@@ -1,12 +1,11 @@
 import { PLAYER_STATE_QUEUE_MAX, type PlayerStatePayload, type QueuedTrackSummary } from '@sirubot/utils';
 import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
-import { getConfig } from '../../../lib/config.ts';
 import type { Track } from 'lavalink-client';
 import { getUserQueuedTracks } from './autoPlayRelated.ts';
 import { nowPlayingTrack } from './player/nowPlaying.ts';
 import { requesterIdOf, requesterUsernameOf, resolveRequesterAvatarUrl, resolveRequesterName } from './requester.ts';
 import type { CustomPlayer } from './player/customPlayer.ts';
-import type { LavalinkDeps } from './deps.ts';
+import { lavalinkConfig, type LavalinkDeps } from './deps.ts';
 
 const IMMEDIATE_INTERVAL_MS = 5_000;
 const POSITION_JUMP_THRESHOLD_MS = 1_500;
@@ -120,7 +119,7 @@ export function publishPlayerState(deps: LavalinkDeps, player: CustomPlayer, opt
 	deps.logger?.debug?.(
 		`[playerState] ${options.source} published (guild ${player.guildId}, playing=${payload.playing}, track=${payload.trackTitle ?? 'none'}, position=${payload.positionMs}/${payload.durationMs})`
 	);
-	store.publishRawPlayerState(player.guildId, wrapRedisMessage(getConfig().redis.signingKey, payload));
+	store.publishRawPlayerState(player.guildId, wrapRedisMessage(lavalinkConfig(deps).redisSigningKey, payload));
 }
 
 export function publishPlayerEnded(deps: LavalinkDeps, player: CustomPlayer): void {
@@ -129,7 +128,7 @@ export function publishPlayerEnded(deps: LavalinkDeps, player: CustomPlayer): vo
 
 	const payload: PlayerStatePayload = { ...buildPlayerStatePayload(deps, player), ended: true };
 	getPublishTracker(deps).delete(player.guildId);
-	store.publishRawPlayerState(player.guildId, wrapRedisMessage(getConfig().redis.signingKey, payload));
+	store.publishRawPlayerState(player.guildId, wrapRedisMessage(lavalinkConfig(deps).redisSigningKey, payload));
 }
 
 export function clearPlayerStateTracker(deps: LavalinkDeps, guildId: string): void {

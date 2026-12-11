@@ -1,3 +1,4 @@
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 import type { Message } from 'discord.js';
 import type { Track, UnresolvedTrack } from 'lavalink-client';
 import type { AppLogger } from '../../../lib/appLogger.ts';
@@ -5,10 +6,11 @@ import type { Stoppable } from '../../../lib/lifecycle.ts';
 import { isTtsClip, TTS_CLIP_REQUESTER_ID, type AudioService, type CustomPlayer, type MixerService } from '../../music/index.ts';
 import { TtsClip, TtsError, type TtsService } from './ttsService.ts';
 import type { TtsPronunciationService } from './ttsPronunciation.ts';
-import type { GuildService } from '../../../services/guildService.ts';
+import type { TtsAnnounceMode } from '../../../services/guildSettings/playback.ts';
+import type { TtsSettings } from '../../../services/guildSettings/types.ts';
 import type { TtsChannel, TtsUserPreset } from './ttsUserSettings.ts';
-import * as guildPlayback from '../../../services/guildSettings/playback.ts';
-import * as guildChatPolicy from '../../../services/guildSettings/chatPolicy.ts';
+
+export { preprocessTtsMessage, preprocessTtsText } from './chatTtsText.ts';
 
 const TTS_USER_INTERVAL_MS = 3000;
 export const TTS_MERGE_WINDOW_MS = 3000;
@@ -18,44 +20,6 @@ export const TTS_OVERLAY_QUEUE_MAX = 5;
 const TTS_GUILD_CONCURRENT_SYNTH = 2;
 export const TTS_GUILD_CHARS_PER_MIN = 1000;
 export const TTS_USER_CHARS_PER_MIN = 300;
-
-interface TtsTextResolvers {
-	memberName(id: string): string | null;
-	roleName(id: string): string | null;
-	channelName(id: string): string | null;
-}
-
-export function preprocessTtsText(raw: string, resolvers: TtsTextResolvers): string {
-	let text = raw ?? '';
-	text = text.replace(/\|\|([\s\S]*?)\|\|/g, '$1');
-	text = text.replace(/```(?:\w*\n)?([\s\S]*?)```/g, '$1');
-	text = text.replace(/`([^`\n]+)`/g, '$1');
-	text = text.replace(/(^|\n)>{1,3}[ \t]*/g, '$1');
-	text = text.replace(/<@!?(\d+)>/g, (_match, id: string) => resolvers.memberName(id) ?? '사용자');
-	text = text.replace(/<@&(\d+)>/g, (_match, id: string) => resolvers.roleName(id) ?? '역할');
-	text = text.replace(/<#(\d+)>/g, (_match, id: string) => resolvers.channelName(id) ?? '채널');
-	text = text.replace(/<a?:([\w~]+):\d+>/g, '$1');
-	text = text.replace(/@(everyone|here)\b/g, '모두');
-	text = text.replace(/\b(?:https?:\/\/|www\.)[^\s<]+/gi, '링크');
-	// 줄바꿈·연속 공백 → 단일 공백
-	return text.replace(/\s+/g, ' ').trim();
-}
-
-/** 메시지에서 멘션 캐시로 리졸버를 만든 뒤 전처리한다 — 실 lookup은 캐시만 쓰고 fetch하지 않는다. */
-export function preprocessTtsMessage(message: Message): string {
-	return preprocessTtsText(message.content ?? '', {
-		memberName: (id) => {
-			const member = message.mentions.members?.get(id);
-			if (member) return member.displayName ?? member.user.username;
-			return message.mentions.users?.get(id)?.username ?? null;
-		},
-		roleName: (id) => message.mentions.roles.get(id)?.name ?? null,
-		channelName: (id) => {
-			const channel = message.mentions.channels.get(id);
-			return channel && 'name' in channel ? channel.name : null;
-		}
-	});
-}
 
 interface MergeBatch {
 	parts: string[];
@@ -88,13 +52,19 @@ interface GuildTtsState {
 }
 
 /** 채팅 TTS가 쓰는 의존성 — 플레이어 매니저(audio)는 setupAudio 뒤에 생겨서 getPlayer로 호출 시점에 읽어요 */
+export interface ChatTtsSettingsPort {
+	getTtsDuck: (guildId: string) => Promise<number>;
+	getTtsAnnounceMode: (guildId: string) => Promise<TtsAnnounceMode>;
+	getTtsSettings: (guildId: string) => Promise<TtsSettings>;
+}
+
 export interface ChatTtsDeps {
 	logger: AppLogger;
 	tts: Pick<TtsService, 'synthesize' | 'isEnabled'>;
 	pronunciation: Pick<TtsPronunciationService, 'apply'>;
 	mixer: Pick<MixerService, 'getState' | 'clearAnnounceQueue' | 'announce'>;
 	playback: Pick<AudioService, 'ensurePlayback'>;
-	guildService: GuildService;
+	settings: ChatTtsSettingsPort;
 	getPlayer: (guildId: string) => CustomPlayer | null | undefined;
 }
 
@@ -103,7 +73,7 @@ export class ChatTtsService implements Stoppable {
 	private stopped = false;
 	private readonly guildStates = new Map<string, GuildTtsState>();
 	/** 원인별 1회만 warn — 반복되는 동일 원인은 debug로 낮춘다 (명세 4.6) */
-	private readonly warned = new Set<string>();
+	private readonly warned = new BoundedMap<string, true>(1_000);
 
 	public constructor(private readonly deps: ChatTtsDeps) {}
 
@@ -294,8 +264,8 @@ export class ChatTtsService implements Stoppable {
 	private async speakOverlay(player: CustomPlayer, url: string, channel: TtsChannel, reportFailure = false): Promise<void> {
 		try {
 			const [duckLevel, mode] = await Promise.all([
-				guildPlayback.getTtsDuck(this.deps.guildService, player.guildId),
-				guildPlayback.getTtsAnnounceMode(this.deps.guildService, player.guildId)
+				this.deps.settings.getTtsDuck(player.guildId),
+				this.deps.settings.getTtsAnnounceMode(player.guildId)
 			]);
 			if (mode === 'interrupt') {
 				await this.deps.mixer.clearAnnounceQueue(player);
@@ -430,7 +400,7 @@ export class ChatTtsService implements Stoppable {
 	public async keepAliveForTts(player: CustomPlayer): Promise<void> {
 		try {
 			if (!this.deps.tts.isEnabled()) return;
-			const settings = await guildChatPolicy.getTtsSettings(this.deps.guildService, player.guildId);
+			const settings = await this.deps.settings.getTtsSettings(player.guildId);
 			if (settings.mode === 'off') return;
 			const handle = player.getData<ReturnType<typeof setTimeout> | null | undefined>('internal_queueempty');
 			if (handle !== undefined && handle !== null) clearTimeout(handle);
@@ -519,7 +489,7 @@ export class ChatTtsService implements Stoppable {
 			this.deps.logger.debug(message);
 			return;
 		}
-		this.warned.add(key);
+		this.warned.set(key, true);
 		this.deps.logger.warn(message);
 	}
 }

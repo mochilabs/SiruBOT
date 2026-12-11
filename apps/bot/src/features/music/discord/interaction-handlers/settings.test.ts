@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { setConfigForTesting } from '../../../../lib/config.ts';
+import { makeTestConfig } from '../../../../lib/config.testing.ts';
 import { settingsId } from '../customIds.ts';
 import SettingsInteractionHandler, { SETTINGS_ACTIONS } from './settings.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
@@ -94,7 +97,12 @@ const lastMode = () => vi.mocked(settingsView).mock.calls.at(-1)![1];
 describe('settings 액션 표', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		setConfigForTesting(makeTestConfig({ AUTH_KEY: 'test-key' }));
 		vi.mocked(checkManageGuild).mockReturnValue(true);
+	});
+
+	afterEach(() => {
+		setConfigForTesting(null);
 	});
 
 	it('표의 모든 항목이 settingsId 액션과 일치해요 (모달 ID 제외)', () => {
@@ -145,17 +153,18 @@ describe('settings 액션 표', () => {
 			flags: [expect.anything()],
 			allowedMentions: { roles: [], users: [] }
 		});
-		expect(settingsView).toHaveBeenCalledWith(GUILD, 'music', { channelId: undefined });
+		expect(settingsView).toHaveBeenCalledWith(GUILD, 'music', {
+			channelId: undefined,
+			emptyGraceMs: makeTestConfig().tempVoice.emptyGraceMs
+		});
 	});
 
 	it('selectModules는 선택하지 않은 끌 수 있는 모듈을 꺼짐으로 저장하고 무효화를 알려요 (관리 모듈은 보내지 않아요)', async () => {
 		const { services } = await run('selectModules', makeInteraction('string', ['music', 'community', 'ai', 'utility']));
 		expect(guildModules.setDisabledModules).toHaveBeenCalledWith(services.guildService, 'g1', ['fun']);
-		expect(services.redisStore.publish).toHaveBeenCalledWith(
-			'sirubot:guild-settings:invalidate',
-			JSON.stringify({ guildId: 'g1' }),
-			expect.any(String)
-		);
+		expect(services.redisStore.publish).toHaveBeenCalledWith('sirubot:guild-settings:invalidate', expect.any(String), expect.any(String));
+		const publishedPayload = services.redisStore.publish.mock.calls[0]![1] as string;
+		expect(unwrapRedisMessage('test-key', publishedPayload)).toBe(JSON.stringify({ guildId: 'g1' }));
 		expect(lastMode()).toBe('main');
 	});
 
@@ -306,9 +315,14 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		setConfigForTesting(makeTestConfig({ AUTH_KEY: 'test-key' }));
 		vi.mocked(checkManageGuild).mockReturnValue(true);
 		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue(MIXER as never);
 		vi.mocked(guildMixer.setTransitionMode).mockResolvedValue({ ...MIXER, automixEnabled: true } as never);
+	});
+
+	afterEach(() => {
+		setConfigForTesting(null);
 	});
 
 	it('selectTransition은 저장 뒤 재생 중 플레이어에 적용하고 audio를 다시 그려요', async () => {

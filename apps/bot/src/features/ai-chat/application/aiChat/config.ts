@@ -1,19 +1,20 @@
 import type { AppLogger } from '../../../../lib/appLogger.ts';
-import type { AiMode } from '../../../../services/guildService.ts';
+import type { AiMode } from '../../../../services/guildSettings/types.ts';
 import { ChatServiceError } from './types.ts';
-import type { GuildService } from '../../../../services/guildService.ts';
-import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
 
 export interface AiChatPolicy {
 	mode: AiMode;
 	channelIds: string[];
 }
 
-export async function getAiChatPolicy(deps: { guildService: GuildService; logger: AppLogger }, guildId: string | null): Promise<AiChatPolicy> {
+export async function getAiChatPolicy(
+	deps: { settings: { getAiSettings: (guildId: string) => Promise<AiChatPolicy> }; logger: AppLogger },
+	guildId: string | null
+): Promise<AiChatPolicy> {
 	const fallback: AiChatPolicy = { mode: 'all', channelIds: [] };
 	if (!guildId) return fallback;
 	try {
-		return await guildChatPolicy.getAiSettings(deps.guildService, guildId);
+		return await deps.settings.getAiSettings(guildId);
 	} catch (error) {
 		deps.logger.error('[aiChat] failed to load ai policy:', error);
 		return fallback;

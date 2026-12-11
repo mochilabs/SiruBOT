@@ -147,7 +147,7 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>) {
 			minJoinDays,
 			minAccountDays
 		};
-		await runGiveawaySetupSession(interaction, state);
+		await runGiveawaySetupSession(interaction, state, { giveaways: container.giveaways });
 		return;
 	}
 

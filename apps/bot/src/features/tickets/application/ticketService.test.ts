@@ -7,7 +7,7 @@ const makeService = () =>
 	createTicketService({
 		db: {} as PrismaClient,
 		logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-		messages: { welcome: vi.fn(), notice: vi.fn() },
+		messages: { panel: vi.fn(), welcome: vi.fn(), notice: vi.fn() },
 		uploadObject: vi.fn(async () => null)
 	});
 
@@ -25,20 +25,34 @@ describe('TicketService 채널 정리 예약', () => {
 		expect(run).toHaveBeenCalledTimes(1);
 	});
 
-	it('stop()은 남은 삭제를 기다리지 않고 지금 한 번만 실행해요', async () => {
+	it('stop()은 남은 삭제를 기다리지 않고 지금 한 번만 실행하고, 이미 실행 중인 삭제도 기다려요', async () => {
 		const service = makeService();
 		const first = vi.fn(async () => undefined);
 		const second = vi.fn(async () => undefined);
-		service.scheduleChannelDelete('c1', first);
-		service.scheduleChannelDelete('c2', second);
+		let releaseInFlight!: () => void;
+		const inFlight = vi.fn(() => new Promise<void>((resolve) => (releaseInFlight = resolve)));
+		service.scheduleChannelDelete('c0', inFlight);
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(inFlight).toHaveBeenCalledTimes(1);
 
-		await service.stop();
-		expect(first).toHaveBeenCalledTimes(1);
+		service.scheduleChannelDelete('c1', first);
+		service.scheduleChannelDelete('c1', second);
+
+		let stopped = false;
+		const stopPromise = service.stop().then(() => {
+			stopped = true;
+		});
+		expect(first).not.toHaveBeenCalled();
 		expect(second).toHaveBeenCalledTimes(1);
 		expect(vi.getTimerCount()).toBe(0);
+		await Promise.resolve();
+		expect(stopped).toBe(false);
+
+		releaseInFlight();
+		await stopPromise;
+		expect(stopped).toBe(true);
 
 		await vi.advanceTimersByTimeAsync(10_000);
-		expect(first).toHaveBeenCalledTimes(1);
 		expect(second).toHaveBeenCalledTimes(1);
 	});
 

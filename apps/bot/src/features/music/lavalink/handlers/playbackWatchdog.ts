@@ -1,8 +1,8 @@
-import type { LavalinkDeps } from '../deps.ts';
+import { lavalinkConfig, type LavalinkDeps } from '../deps.ts';
 import { LavalinkManager, Track, UnresolvedTrack } from 'lavalink-client';
 import { ILogObj, Logger } from 'tslog';
 import * as Sentry from '@sentry/node';
-import { CustomPlayer, transitionConfirmTimeoutMs } from '../player/customPlayer.ts';
+import { CustomPlayer } from '../player/customPlayer.ts';
 import type { TrackTransitionHost } from './trackHandler.ts';
 import { isSameEncodedTrack, normalizeTrackEncoded } from '../trackEncoded.ts';
 import { getTargetNextTrack, getTrackUid, notifyQueueMutated } from '../queue/queueWrapper.ts';
@@ -78,7 +78,7 @@ export class PlaybackWatchdog {
 	private readonly watchdogs = new Map<string, ReturnType<typeof setTimeout>>();
 	private readonly reconcileTimers = new Map<string, ReturnType<typeof setTimeout>>();
 	private get confirmTimeoutMs(): number {
-		return transitionConfirmTimeoutMs();
+		return lavalinkConfig(this.deps).mixer.confirmTimeoutMs;
 	}
 
 	constructor(
@@ -190,10 +190,6 @@ export class PlaybackWatchdog {
 						}
 						this.deps.mixerService.markUnmanaged(guildId);
 						if (player.queue.current) {
-							if (serverActiveObserved < 4 && (await this.isServerTrackActive(player))) {
-								this.armWatchdog(player, serverActiveObserved + 1);
-								return;
-							}
 							return this.deps.mixerService
 								.clearNext(player)
 								.catch(() => null)

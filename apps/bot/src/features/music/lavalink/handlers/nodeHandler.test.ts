@@ -278,9 +278,17 @@ describe('mixer reconcile after restore (재시작 뒤 예열 슬롯 복구)', (
 
 	it('session resume 복구가 끝나면 mixer 상태를 서버와 맞춘다', async () => {
 		const handler = makeHandler();
-		const createdPlayer = { queue: { current: null }, paused: false, playing: false, lastPosition: 0, lastPositionChange: 0, ping: {} };
+		const createdPlayer: Record<string, unknown> & {
+			queue: { current: null };
+			paused: boolean;
+			playing: boolean;
+			lastPosition: number;
+			lastPositionChange: number;
+			ping: Record<string, unknown>;
+			currentEpoch?: number;
+		} = { queue: { current: null }, paused: false, playing: false, lastPosition: 0, lastPositionChange: 0, ping: {} };
 		handler.sessionRestore.recreateSavedPlayer = vi.fn().mockResolvedValue(createdPlayer);
-		const reconcile = vi.fn().mockResolvedValue(undefined);
+		const reset = vi.fn().mockResolvedValue(undefined);
 		Object.assign(container, {
 			audio: {
 				players: new Map(),
@@ -288,7 +296,7 @@ describe('mixer reconcile after restore (재시작 뒤 예열 슬롯 복구)', (
 				utils: { buildTrack: vi.fn().mockReturnValue({ info: { identifier: 'a' }, requester: {} }) }
 			},
 			client: { user: { id: 'bot' } },
-			mixerService: { reconcileAfterResume: reconcile }
+			mixerService: { reset }
 		});
 
 		const node = { options: { id: 'main' } };
@@ -303,15 +311,23 @@ describe('mixer reconcile after restore (재시작 뒤 예열 슬롯 복구)', (
 
 		await handler.sessionRestore.resumeSinglePlayer(node, lavalinkPlayer, playerSaver, NOW);
 
-		expect(reconcile).toHaveBeenCalledTimes(1);
-		expect(reconcile).toHaveBeenCalledWith(createdPlayer);
+		expect(reset).toHaveBeenCalledTimes(1);
+		expect(reset).toHaveBeenCalledWith(createdPlayer, createdPlayer.currentEpoch);
 	});
 
-	it('resume 복구에서 reconcile이 실패해도 복구 자체는 완료된다', async () => {
+	it('resume 복구에서 reset이 실패해도 복구 자체는 완료된다', async () => {
 		const handler = makeHandler();
-		const createdPlayer = { queue: { current: null }, paused: false, playing: false, lastPosition: 0, lastPositionChange: 0, ping: {} };
+		const createdPlayer: Record<string, unknown> & {
+			queue: { current: null };
+			paused: boolean;
+			playing: boolean;
+			lastPosition: number;
+			lastPositionChange: number;
+			ping: Record<string, unknown>;
+			currentEpoch?: number;
+		} = { queue: { current: null }, paused: false, playing: false, lastPosition: 0, lastPositionChange: 0, ping: {} };
 		handler.sessionRestore.recreateSavedPlayer = vi.fn().mockResolvedValue(createdPlayer);
-		const reconcile = vi.fn().mockRejectedValue(new Error('mixer unreachable'));
+		const reset = vi.fn().mockRejectedValue(new Error('mixer unreachable'));
 		Object.assign(container, {
 			audio: {
 				players: new Map(),
@@ -319,7 +335,7 @@ describe('mixer reconcile after restore (재시작 뒤 예열 슬롯 복구)', (
 				utils: { buildTrack: vi.fn().mockReturnValue({ info: { identifier: 'a' }, requester: {} }) }
 			},
 			client: { user: { id: 'bot' } },
-			mixerService: { reconcileAfterResume: reconcile }
+			mixerService: { reset }
 		});
 
 		const node = { options: { id: 'main' } };
@@ -327,7 +343,7 @@ describe('mixer reconcile after restore (재시작 뒤 예열 슬롯 복구)', (
 		const playerSaver = { get: vi.fn().mockResolvedValue({ options: {} }), delete: vi.fn() };
 
 		await expect(handler.sessionRestore.resumeSinglePlayer(node, lavalinkPlayer, playerSaver, NOW)).resolves.toBeUndefined();
-		expect(reconcile).toHaveBeenCalledTimes(1);
+		expect(reset).toHaveBeenCalledTimes(1);
 	});
 
 	it('fresh 복구가 끝나면 mixer 상태를 서버와 맞춘다', async () => {
@@ -338,13 +354,14 @@ describe('mixer reconcile after restore (재시작 뒤 예열 슬롯 복구)', (
 			seek: vi.fn().mockResolvedValue(null),
 			pause: vi.fn().mockResolvedValue(null),
 			destroy: vi.fn(),
-			filterManager: { data: {}, equalizerBands: [] }
+			filterManager: { data: {}, equalizerBands: [] },
+			currentEpoch: 11
 		};
 		handler.sessionRestore.recreateSavedPlayer = vi.fn().mockResolvedValue(createdPlayer);
-		const reconcile = vi.fn().mockResolvedValue(undefined);
+		const reset = vi.fn().mockResolvedValue(undefined);
 		Object.assign(container, {
 			mixerService: {
-				reconcileAfterResume: reconcile,
+				reset,
 				markFiltersStale: vi.fn(),
 				enableMixerFilter: vi.fn().mockResolvedValue(null),
 				pushCrossfadeConfig: vi.fn().mockResolvedValue(null)
@@ -361,8 +378,8 @@ describe('mixer reconcile after restore (재시작 뒤 예열 슬롯 복구)', (
 			position: 50_000,
 			paused: false
 		});
-		expect(reconcile).toHaveBeenCalledTimes(1);
-		expect(reconcile).toHaveBeenCalledWith(createdPlayer);
+		expect(reset).toHaveBeenCalledTimes(1);
+		expect(reset).toHaveBeenCalledWith(createdPlayer, createdPlayer.currentEpoch);
 	});
 
 	it('fresh 복구 시 recreateSavedPlayer에 resetVoiceState 옵션을 전달한다', async () => {
@@ -373,12 +390,13 @@ describe('mixer reconcile after restore (재시작 뒤 예열 슬롯 복구)', (
 			seek: vi.fn().mockResolvedValue(null),
 			pause: vi.fn().mockResolvedValue(null),
 			destroy: vi.fn(),
-			filterManager: { data: {}, equalizerBands: [] }
+			filterManager: { data: {}, equalizerBands: [] },
+			currentEpoch: 11
 		};
 		handler.sessionRestore.recreateSavedPlayer = vi.fn().mockResolvedValue(createdPlayer);
 		Object.assign(container, {
 			mixerService: {
-				reconcileAfterResume: vi.fn().mockResolvedValue(undefined),
+				reset: vi.fn().mockResolvedValue(undefined),
 				markFiltersStale: vi.fn(),
 				enableMixerFilter: vi.fn().mockResolvedValue(null),
 				pushCrossfadeConfig: vi.fn().mockResolvedValue(null)

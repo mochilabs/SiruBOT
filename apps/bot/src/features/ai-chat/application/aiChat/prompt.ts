@@ -3,11 +3,10 @@ import { historyLine } from './historyStore.ts';
 import { estimateTokens } from './tokenBudget.ts';
 import type { AiChatDeps } from './deps.ts';
 import type { ChannelHistoryState, ChatMessage } from './types.ts';
-import * as guildPlayback from '../../../../services/guildSettings/playback.ts';
 
 const CHANNEL_CONTEXT_LIMIT = 20;
 
-type PromptDeps = Pick<AiChatDeps, 'getClient' | 'guildService' | 'getPlayer'>;
+type PromptDeps = Pick<AiChatDeps, 'getClient' | 'settings' | 'getPlayer'>;
 
 const SYSTEM_PROMPT = [
 	'# Role',
@@ -114,7 +113,7 @@ export async function buildDiscordContextBlock(deps: PromptDeps, guildId?: strin
 			} catch {
 				isManager = false;
 			}
-			const djRoleId = await guildPlayback.getDJRole(deps.guildService, guildId).catch(() => null);
+			const djRoleId = await deps.settings.getDJRole(guildId).catch(() => null);
 			const hasDj = !djRoleId || isManager || Boolean(member.roles?.cache?.has?.(djRoleId));
 			const perms: string[] = [];
 			if (isManager) perms.push('서버 관리(ManageGuild)');

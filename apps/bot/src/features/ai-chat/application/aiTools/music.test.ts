@@ -85,7 +85,7 @@ const musicPort = {
 const deps = {
 	musicPort,
 	db: {} as never,
-	guildService: {} as never,
+	settings: {} as never,
 	audioService: { enqueueTrack, getOrCreatePlayer, connectPlayer, ensurePlayback, search } as never,
 	mixerService: { reapplyMixerFilter, skip } as never,
 	playlistService: {} as never,

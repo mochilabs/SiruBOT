@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { container } from '@sapphire/framework';
 import {
 	ActionRowBuilder,
 	MessageFlags,
@@ -16,6 +15,7 @@ import {
 import { emoji } from '@sirubot/utils';
 import { AppError } from '../../../lib/appError.ts';
 import { createComponentSession } from '../../../lib/componentSession.ts';
+import type { GiveawayService } from '../application/giveawayService.ts';
 import {
 	missingSetupFields,
 	parseSetupDays,
@@ -47,7 +47,15 @@ interface FormField {
 	maxLength: number;
 }
 
-export async function runGiveawaySetupSession(interaction: ChatInputCommandInteraction<'cached'>, state: GiveawaySetupState): Promise<void> {
+export interface GiveawaySetupDeps {
+	giveaways: Pick<GiveawayService, 'start'>;
+}
+
+export async function runGiveawaySetupSession(
+	interaction: ChatInputCommandInteraction<'cached'>,
+	state: GiveawaySetupState,
+	deps: GiveawaySetupDeps
+): Promise<void> {
 	const response = await interaction.editReply(giveawaySetupView(state));
 	const guildId = interaction.guildId;
 
@@ -95,7 +103,7 @@ export async function runGiveawaySetupSession(interaction: ChatInputCommandInter
 		if (!endsAt || !state.prize) return;
 		await button.deferUpdate();
 		try {
-			await container.giveaways.start({
+			await deps.giveaways.start({
 				guildId,
 				channelId: state.channelId,
 				userId: interaction.user.id,

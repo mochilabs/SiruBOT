@@ -10,7 +10,6 @@ import {
 } from './aiChatService.ts';
 import { ChannelHistoryStore, historyLine } from './aiChat/historyStore.ts';
 import { MemoryPromotionJobs } from './aiChat/memoryPromotion.ts';
-vi.mock('../../../services/guildSettings/chatPolicy.ts', async (orig) => ({ ...(await orig()), getAiSettings: mocks.policy }));
 
 const mocks = vi.hoisted(() => ({
 	policy: vi.fn(),
@@ -103,7 +102,7 @@ beforeEach(() => {
 	history = new ChannelHistoryStore({ db: fakeDb as never, logger: fakeLogger, getContextTokenBudget: () => contextTokenBudget });
 	aiChat = createAiChat({
 		logger: fakeLogger,
-		guildService: {} as never,
+		settings: { getAiSettings: mocks.policy, getDJRole: vi.fn().mockResolvedValue(null) },
 		memory: { buildPromptBlock: mocks.memory, pushTurn: mocks.pushTurn } as never,
 		history,
 		promotions: new MemoryPromotionJobs(),
@@ -207,7 +206,7 @@ describe('contentText', () => {
 		expect(
 			contentText([
 				{ type: 'text', text: '앞' },
-				{ type: 'image_url', image_url: { url: 'http://x/img.png' } },
+				{ type: 'image_url', image_url: { url: 'https://example.com/img.png' } },
 				{ type: 'text', text: '뒤' }
 			])
 		).toBe('앞뒤');
@@ -260,7 +259,7 @@ describe('ai chat policy', () => {
 	it('delegates to guildService when a guild is present', async () => {
 		mocks.policy.mockResolvedValue({ mode: 'channels', channelIds: ['c1'] });
 		await expect(getAiChatPolicy('g1')).resolves.toEqual({ mode: 'channels', channelIds: ['c1'] });
-		expect(mocks.policy).toHaveBeenCalledWith(expect.anything(), 'g1');
+		expect(mocks.policy).toHaveBeenCalledWith('g1');
 	});
 
 	it('falls back and logs when the settings lookup fails', async () => {
@@ -718,8 +717,8 @@ describe('runChatTurn agent loop', () => {
 	it('sends image attachments as typed data URLs, skipping ones that fail to download', async () => {
 		const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 		const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
-			if (url === 'http://x/cat.png') return new Response(png, { headers: { 'content-type': 'image/png' } });
-			if (url === 'http://x/gone.png') return new Response('', { status: 404 });
+			if (url === 'https://example.com/cat.png') return new Response(png, { headers: { 'content-type': 'image/png' } });
+			if (url === 'https://example.com/gone.png') return new Response('', { status: 404 });
 			return Response.json({ choices: [{ message: { content: '고양이네요' } }] });
 		});
 		vi.stubGlobal('fetch', fetchMock);
@@ -728,8 +727,8 @@ describe('runChatTurn agent loop', () => {
 			channelId: 'agent-image',
 			prompt: '이게 뭐야?',
 			images: [
-				{ url: 'http://x/cat.png', contentType: 'image/png' },
-				{ url: 'http://x/gone.png', contentType: 'image/png' }
+				{ url: 'https://example.com/cat.png', contentType: 'image/png' },
+				{ url: 'https://example.com/gone.png', contentType: 'image/png' }
 			],
 			toolContext: { ...options.toolContext, channelId: 'agent-image' }
 		});

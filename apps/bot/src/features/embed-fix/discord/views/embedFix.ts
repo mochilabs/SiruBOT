@@ -46,10 +46,7 @@ function buildOgCard(result: EmbedFixResult, header: OgCardSiteHeader): Containe
 	if (result.title) {
 		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${result.title}`));
 	}
-	if (result.description && result.description.length > 0) {
-		const text = result.description.length > CARD_TEXT_MAX ? `${result.description.slice(0, CARD_TEXT_MAX - 1)}…` : result.description;
-		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
-	}
+	addDescriptionBlock(container, result.description);
 	addTranslationBlock(container, result.translatedTitle, result.translatedDescription);
 	const mediaUrls = [...(result.videoUrl ? [result.videoUrl] : []), ...(result.images ?? [])].slice(0, CARD_IMAGE_MAX);
 	if (mediaUrls.length > 0) {
@@ -82,10 +79,7 @@ function buildXCard(result: EmbedFixResult): ContainerBuilder | null {
 		container.addTextDisplayComponents(...headerComponents);
 	}
 
-	if (result.description && result.description.length > 0) {
-		const text = result.description.length > CARD_TEXT_MAX ? `${result.description.slice(0, CARD_TEXT_MAX - 1)}…` : result.description;
-		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
-	}
+	addDescriptionBlock(container, result.description);
 	addTranslationBlock(container, result.translatedTitle, result.translatedDescription);
 	addImageGallery(container, result.images);
 
@@ -114,11 +108,9 @@ export function boothCard(result: EmbedFixResult): ContainerBuilder | null {
 		container.addTextDisplayComponents(...titleComponents);
 	}
 
-	if (result.description && result.description.length > 0) {
-		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(result.description));
-	}
+	addDescriptionBlock(container, result.description);
 	addTranslationBlock(container, result.translatedTitle, result.translatedDescription);
-	addImageGallery(container, result.images);
+	addImageGallery(container, image ? result.images?.slice(1) : result.images);
 
 	container.addSectionComponents(
 		new SectionBuilder()
@@ -126,6 +118,12 @@ export function boothCard(result: EmbedFixResult): ContainerBuilder | null {
 			.setButtonAccessory(buildSourceButton(result.sourceUrl))
 	);
 	return container;
+}
+
+function addDescriptionBlock(container: ContainerBuilder, description: string | undefined): void {
+	if (!description || description.length === 0) return;
+	const text = description.length > CARD_TEXT_MAX ? `${description.slice(0, CARD_TEXT_MAX - 1)}…` : description;
+	container.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
 }
 
 function addTranslationBlock(container: ContainerBuilder, translatedTitle: string | undefined, translatedDescription: string | undefined): void {

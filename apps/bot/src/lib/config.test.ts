@@ -67,9 +67,10 @@ describe('loadConfig — 필수 키·검증', () => {
 		}
 	);
 
-	it('형식 오류(숫자형 tunable 오타)도 throw해요', () => {
+	it('형식 오류(숫자형 tunable 오타·잘못된 LAVALINK_HOSTS)도 throw해요', () => {
 		expect(() => configWith({ MIXER_CALL_TIMEOUT_MS: 'fast' })).toThrow(/MIXER_CALL_TIMEOUT_MS/);
 		expect(() => configWith({ CHAT_CONTEXT_TOKEN_BUDGET: 'abc' })).toThrow(/CHAT_CONTEXT_TOKEN_BUDGET/);
+		expect(() => configWith({ LAVALINK_HOSTS: 'broken-host' })).toThrow(/Invalid LAVALINK_HOSTS/);
 	});
 
 	it('결과는 그룹까지 얼려 있어요', () => {
@@ -236,8 +237,9 @@ describe('loadConfig — 문자열·truthiness 규칙', () => {
 	});
 
 	it('NODE_ENV는 정확히 production일 때만 프로덕션이에요', () => {
-		expect(configWith({ NODE_ENV: 'production', AUTH_KEY: 'auth-key', DATA_ENCRYPTION_KEY: 'data-key' }).isProduction).toBe(true);
-		expect(() => configWith({ NODE_ENV: 'production', AUTH_KEY: 'auth-key' })).toThrow(/DATA_ENCRYPTION_KEY/);
+		const strongKey = 'a'.repeat(32);
+		expect(configWith({ NODE_ENV: 'production', AUTH_KEY: strongKey, DATA_ENCRYPTION_KEY: 'd'.repeat(32) }).isProduction).toBe(true);
+		expect(() => configWith({ NODE_ENV: 'production', AUTH_KEY: strongKey })).toThrow(/DATA_ENCRYPTION_KEY/);
 		for (const raw of ['development', 'test', 'Production', ' production', '', undefined]) {
 			expect(configWith({ NODE_ENV: raw }).isProduction).toBe(false);
 		}

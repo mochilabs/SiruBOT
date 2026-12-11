@@ -11,6 +11,6 @@ export const TOOL_DENIED_OUTPUT = JSON.stringify({ status: 'denied', error: '사
 
 export function requiresConfirmation(effect: AiToolEffect | undefined, tainted: boolean): boolean {
 	if (effect === 'settings') return true;
-	if (effect === 'music') return tainted;
+	if (effect === 'music' || effect === 'memory') return tainted;
 	return false;
 }

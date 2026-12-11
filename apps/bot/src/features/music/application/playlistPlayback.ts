@@ -1,10 +1,8 @@
 import type { LavalinkManager, Player, Track } from 'lavalink-client';
 import { AppError, type ErrorKind } from '../../../lib/appError.ts';
 import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
-import { lookupSource } from '../discord/utils/source.ts';
-import * as guildChannels from '../../../services/guildSettings/channels.ts';
+import { lookupSource } from './source.ts';
 import type { AudioService } from './audioService.ts';
-import type { GuildService } from '../../../services/guildService.ts';
 
 type SavedTrack = { track: { title: string; url: string; source: string } };
 export interface PlaylistRequesterMember {
@@ -18,7 +16,7 @@ export type PlaylistPlaybackContext = {
 };
 
 export interface PlaylistPlaybackDeps {
-	guildService: GuildService;
+	getDefaultTextChannel: (guildId: string) => Promise<string | null>;
 	audioService: AudioService;
 	getAudio: () => LavalinkManager<CustomPlayer>;
 	logger?: { warn(message: string): void };
@@ -92,7 +90,7 @@ async function playSavedTracks(
 	loading.add(context.guildId);
 	let handedOff = false;
 	try {
-		const textChannel = await guildChannels.getDefaultTextChannel(deps.guildService, context.guildId);
+		const textChannel = await deps.getDefaultTextChannel(context.guildId);
 		if (textChannel && textChannel !== context.channelId) return deny('forbidden', `재생은 <#${textChannel}>에서 실행해 주세요.`);
 		if (!tracks.length) return deny('invalid_input', '목록이 비어 있어요. 먼저 곡을 추가해 주세요.');
 		const node = deps.getAudio().nodeManager.leastUsedNodes('players')[0];

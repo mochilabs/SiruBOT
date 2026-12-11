@@ -359,7 +359,6 @@ describe('fetchRelatedCandidate hard exclusions', () => {
 describe('autoPlayRelated transition gate', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		(container.mixerService.isPreloaded as ReturnType<typeof vi.fn>).mockReturnValue(false);
 	});
 
 	function gatePlayer(transitionState: Record<string, unknown> = {}, previous: unknown[] = []) {
@@ -370,12 +369,6 @@ describe('autoPlayRelated transition gate', () => {
 			queue: { current: null, tracks: [], previous }
 		} as unknown as CustomPlayer;
 	}
-
-	it('skips while the server-side transition is in flight (preheated slot)', async () => {
-		(container.mixerService.isPreloaded as ReturnType<typeof vi.fn>).mockReturnValue(true);
-		await autoPlayRelated(container as never, gatePlayer(), track('Current', 'current-id'));
-		expect(container.guildPlayback.getRelated).not.toHaveBeenCalled();
-	});
 
 	it('skips right after a preheated slot was consumed', async () => {
 		await autoPlayRelated(container as never, gatePlayer({ preloadConsumedAt: Date.now() }), track('Current', 'current-id'));
@@ -410,7 +403,6 @@ describe('queueRelatedUpfront with 자동 믹스 (gapless=false)', () => {
 			crossfadeEnabled: true,
 			automixEnabled: true
 		});
-		vi.mocked(container.mixerService.isPreloaded).mockReturnValue(false);
 	});
 
 	function createPlayerWithCandidate(recommendedTrack: Track) {
@@ -476,5 +468,27 @@ describe('queueRelatedUpfront with 자동 믹스 (gapless=false)', () => {
 			}),
 			expect.any(String)
 		);
+	});
+
+	it('유저 곡이 추천곡 뒤에 추가된 뒤에도 removeStaleRelatedTracks가 앞쪽 추천곡까지 모두 제거한다', async () => {
+		const { removeStaleRelatedTracks } = await import('./autoPlayRelated.ts');
+		const rec1 = { ...track('rec-1', 'rec-1'), requester: { id: RELATED_TRACK_REQUESTER_ID, username: null } };
+		const rec2 = { ...track('rec-2', 'rec-2'), requester: { id: RELATED_TRACK_REQUESTER_ID, username: null } };
+		const rec3 = { ...track('rec-3', 'rec-3'), requester: { id: RELATED_TRACK_REQUESTER_ID, username: null } };
+		const user1 = { ...track('user-1', 'user-1'), requester: { id: 'user-1', username: 'u' } };
+		const user2 = { ...track('user-2', 'user-2'), requester: { id: 'user-2', username: 'u' } };
+		const tracks = [rec1, rec2, user1, rec3, user2];
+		const player = {
+			guildId: 'g-1',
+			queue: {
+				tracks,
+				splice: vi.fn(async (start: number, count: number) => tracks.splice(start, count))
+			}
+		} as unknown as Parameters<typeof removeStaleRelatedTracks>[1];
+
+		const removed = await removeStaleRelatedTracks(container as never, player);
+
+		expect(removed).toBe(3);
+		expect(tracks).toEqual([user1, user2]);
 	});
 });

@@ -1,14 +1,13 @@
-import { notice } from '../../../../lib/notice.ts';
-import { channelToggleView, settingResultView, settingWarningView } from '../../../../discord/views/settingResult.ts';
+import { channelToggleView, settingResultView, settingWarningView } from '../../../../lib/settingResult.ts';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { emoji } from '@sirubot/utils';
-import { collectOtherTextChannelIds } from '../../../../discord/utils/channels.ts';
-import { buildTtsPanel } from '../views/ttsView.ts';
+import { collectOtherTextChannelIds } from '../../../../lib/textChannels.ts';
+import { handleTtsPronunciation, handleTtsSpeak } from '../ttsCommandHandlers.ts';
+import { buildTtsPanel } from '../ttsPanel.ts';
 import { TTS_CLIP_MAX_CHARS } from '../../application/chatTts.ts';
-import { TtsError } from '../../application/ttsService.ts';
-import { TTS_PRONUNCIATION_MAX_ENTRIES, TTS_PRONUNCIATION_READING_MAX, TTS_PRONUNCIATION_TERM_MAX } from '../../application/ttsPronunciation.ts';
+import { TTS_PRONUNCIATION_READING_MAX, TTS_PRONUNCIATION_TERM_MAX } from '../../application/ttsPronunciation.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
 
 @ApplyOptions<Command.Options>({
@@ -178,7 +177,7 @@ export class TtsCommand extends Command {
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 
 		if (subcommand === 'say') {
-			await this.speak(interaction);
+			await handleTtsSpeak(this.container, interaction);
 			return;
 		}
 
@@ -209,7 +208,7 @@ export class TtsCommand extends Command {
 		}
 
 		if (subcommand === 'pronounce-add' || subcommand === 'pronounce-remove' || subcommand === 'pronounce-list') {
-			await this.pronunciation(interaction, subcommand);
+			await handleTtsPronunciation(this.container, interaction, subcommand);
 			return;
 		}
 
@@ -273,113 +272,5 @@ export class TtsCommand extends Command {
 					])
 				];
 		await interaction.editReply({ flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] }, components });
-	}
-
-	/** 발음 사전 — 길드 전체에 적용되므로 서버 관리 권한 검사를 이미 통과한 상태로 들어와요. */
-	private async pronunciation(
-		interaction: ChatInputCommandInteraction<'cached'>,
-		subcommand: 'pronounce-add' | 'pronounce-remove' | 'pronounce-list'
-	): Promise<void> {
-		const service = this.container.ttsPronunciation;
-		const reply = (content: string) =>
-			interaction.editReply({ flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] }, components: [notice(content)] });
-
-		if (subcommand === 'pronounce-list') {
-			const entries = await service.list(interaction.guildId);
-			await reply(
-				entries.length === 0
-					? `${emoji('speech')} 등록된 발음이 없어요. \`/tts 발음추가\`로 알려주세요.`
-					: `${emoji('speech')} **발음 사전** (${entries.length}/${TTS_PRONUNCIATION_MAX_ENTRIES})\n${entries.map((entry) => `• ${entry.term} → ${entry.reading}`).join('\n')}`
-			);
-			return;
-		}
-
-		const term = interaction.options.getString('word', true).trim();
-		if (subcommand === 'pronounce-remove') {
-			await reply(
-				(await service.remove(interaction.guildId, term))
-					? `${emoji('speech')} \`${term}\` 발음을 지웠어요.`
-					: `${emoji('error')} 등록되지 않은 단어예요.`
-			);
-			return;
-		}
-
-		const reading = interaction.options.getString('reading', true).trim();
-		if (!term || !reading) {
-			await reply(`${emoji('error')} 단어와 읽기를 모두 입력해 주세요.`);
-			return;
-		}
-		const result = await service.set(interaction.guildId, term, reading);
-		await reply(
-			result === 'ok'
-				? `${emoji('speech')} 앞으로 \`${term}\`은(는) "${reading}"(으)로 읽을게요.`
-				: result === 'limit'
-					? `${emoji('error')} 발음은 서버당 ${TTS_PRONUNCIATION_MAX_ENTRIES}개까지 등록할 수 있어요. 안 쓰는 항목을 먼저 지워 주세요.`
-					: `${emoji('error')} 발음을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.`
-		);
-	}
-
-	/**
-	 * 즉석 발화 — 봇이 음성 채널에 있어야 해요(자동 조인 없음). 음악이 있으면 오버레이, 없으면 단독 재생.
-	 * TTS 서버 미설정·합성 실패는 원인별로 안내해요(채팅 낭독과 달리 사용자가 직접 요청한 동작이라 조용히 넘기지 않아요).
-	 */
-	private async speak(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
-		const text = interaction.options.getString('text', true).trim();
-		if (!text) {
-			throw new UserError({
-				identifier: 'tts_say_empty',
-				message: `${emoji('error')} 읽을 문장을 입력해 주세요.`,
-				context: { ephemeral: true }
-			});
-		}
-
-		if (!this.container.ttsService.isEnabled()) {
-			throw new UserError({
-				identifier: 'tts_say_not_configured',
-				message: `${emoji('error')} 음성 낭독을 아직 사용할 수 없어요. 봇 운영자에게 문의해 주세요.`,
-				context: { ephemeral: true }
-			});
-		}
-
-		const player = this.container.audio.getPlayer(interaction.guildId);
-		if (!player?.voiceChannelId || !player.connected) {
-			throw new UserError({
-				identifier: 'tts_say_not_in_voice',
-				message: `${emoji('error')} 음성 채널에 연결되어 있을 때만 읽을 수 있어요. \`/재생\`으로 먼저 입장해 주세요.`,
-				context: { ephemeral: true }
-			});
-		}
-
-		const preset = await this.container.ttsUserSettings.get(interaction.guildId, interaction.user.id);
-		if (interaction.member.voice.channelId !== player.voiceChannelId) {
-			throw new UserError({
-				identifier: 'tts_say_wrong_channel',
-				message: `${emoji('error')} 봇과 같은 음성 채널에 들어온 뒤 말하기를 실행해 주세요.`,
-				context: { ephemeral: true }
-			});
-		}
-		try {
-			const mode = await this.container.chatTtsService.speakNow(player, text, preset);
-			await interaction.editReply({
-				flags: [MessageFlags.IsComponentsV2],
-				allowedMentions: { parse: [] },
-				components: [
-					notice(
-						mode === 'overlay'
-							? `${emoji('volume_up')} 재생 중인 곡 위에 문장을 읽어드려요.`
-							: `${emoji('volume_up')} 읽어드릴게요. (음악이 시작되면 남은 문장은 곡 위로 옮겨 읽어요.)`
-					)
-				]
-			});
-		} catch (error) {
-			if (error instanceof TtsError) {
-				throw new UserError({
-					identifier: `tts_say_${error.code}`,
-					message: `${emoji('error')} ${error.code === 'queue_full' || error.code === 'playback_failed' ? error.message : '음성을 만들지 못했어요. 잠시 후 다시 시도해 주세요.'}`,
-					context: { ephemeral: true }
-				});
-			}
-			throw error;
-		}
 	}
 }

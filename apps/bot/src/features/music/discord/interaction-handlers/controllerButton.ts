@@ -133,7 +133,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		}
 
 		await interaction.deferUpdate();
-		await player.seek(target);
+		await this.container.music.seek(actorFromMember(interaction.member), target);
 		await updateControllerOrFail(interaction, player);
 	}
 

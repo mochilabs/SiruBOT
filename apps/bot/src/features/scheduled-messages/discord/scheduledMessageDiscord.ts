@@ -1,5 +1,6 @@
-import { ChannelType, type Client, type MessageCreateOptions, PermissionFlagsBits } from 'discord.js';
+import type { Client, MessageCreateOptions } from 'discord.js';
 import type { AppLogger } from '../../../lib/appLogger.ts';
+import { checkSendableGuildChannel, resolveGuildChannel } from '../../../lib/guildChannelChecks.ts';
 import type { ChannelProblem, ScheduledMessageDiscordPort } from '../application/scheduledMessageService.ts';
 
 export interface ScheduledMessageDiscordDeps {
@@ -12,30 +13,15 @@ export function scheduledMessageSendOptions(content: string): MessageCreateOptio
 	return { content, allowedMentions: { parse: ['users', 'roles'] } };
 }
 
-const SENDABLE_TYPES = new Set<ChannelType>([ChannelType.GuildText, ChannelType.GuildAnnouncement]);
-
 export function createScheduledMessageDiscord(deps: ScheduledMessageDiscordDeps): ScheduledMessageDiscordPort {
-	const getChannel = async (channelId: string) => {
-		const client = deps.getClient();
-		return client.channels.cache.get(channelId) ?? (await client.channels.fetch(channelId).catch(() => null));
-	};
-
 	return {
-		async checkChannel(guildId, channelId): Promise<ChannelProblem | null> {
-			const channel = await getChannel(channelId);
-			if (!channel || channel.isDMBased()) return 'missing';
-			if (channel.guildId !== guildId) return 'wrong-guild';
-			if (!SENDABLE_TYPES.has(channel.type)) return 'not-text';
-			const me = channel.guild.members.me ?? (await channel.guild.members.fetchMe().catch(() => null));
-			const permissions = me ? channel.permissionsFor(me) : null;
-			if (!permissions?.has(PermissionFlagsBits.ViewChannel)) return 'no-view';
-			if (!permissions.has(PermissionFlagsBits.SendMessages)) return 'no-send';
-			return null;
+		checkChannel(guildId, channelId): Promise<ChannelProblem | null> {
+			return checkSendableGuildChannel(deps.getClient(), guildId, channelId);
 		},
 
 		async send(channelId, content) {
-			const channel = await getChannel(channelId);
-			if (!channel || channel.isDMBased() || !channel.isSendable()) throw new Error('채널을 찾을 수 없어요.');
+			const channel = await resolveGuildChannel(deps.getClient(), channelId);
+			if (!channel || !channel.isSendable()) throw new Error('채널을 찾을 수 없어요.');
 			await channel.send(scheduledMessageSendOptions(content));
 		},
 

@@ -50,7 +50,7 @@ export class ChatTtsListener extends Listener {
 		const text = preprocessTtsMessage(message);
 		if (!text) return;
 
-		this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'chat-tts'), message.author.id);
+		this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'chat-tts'));
 		await this.container.chatTtsService.handleMessage(message, text, preset);
 	}
 }

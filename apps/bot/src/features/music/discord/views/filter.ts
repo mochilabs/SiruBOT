@@ -1,5 +1,5 @@
 import { filterId } from '../customIds.ts';
-import { emoji, createContainer, type AppEmojiFallbackKey } from '@sirubot/utils';
+import { addSeparator, createContainer, emoji, type AppEmojiFallbackKey } from '@sirubot/utils';
 import {
 	BUILTIN_EQ_PRESETS,
 	FILTER_TOGGLES,
@@ -9,16 +9,7 @@ import {
 	type PlayerFilterState,
 	type UserEqPreset
 } from '@sirubot/utils/audioFilters';
-import {
-	ActionRowBuilder,
-	ButtonBuilder,
-	ButtonStyle,
-	SeparatorBuilder,
-	SeparatorSpacingSize,
-	StringSelectMenuBuilder,
-	TextDisplayBuilder,
-	type Message
-} from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, TextDisplayBuilder, type Message } from 'discord.js';
 
 const TOGGLE_EMOJI: Record<FilterToggle, AppEmojiFallbackKey> = {
 	nightcore: 'flash',
@@ -63,7 +54,7 @@ export function filterView({ state, presetOwner }: { state: PlayerFilterState; p
 			[`### ${emoji('spectrum')} 오디오 필터`, active ? `현재 적용 중: **${active}**` : '현재 적용 중인 필터가 없어요.'].join('\n')
 		)
 	);
-	containerComponent.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+	addSeparator(containerComponent);
 
 	const toggleMenu = new StringSelectMenuBuilder()
 		.setCustomId(filterId.encode('select'))

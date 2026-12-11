@@ -35,6 +35,24 @@ const deps = {
 		checkManageGuild: mocks.checkManageGuild
 	} as never,
 	guildService: { getGuild: mocks.getGuild } as never,
+	settings: {
+		getVolume: mocks.getVolume,
+		getRepeat: mocks.getRepeat,
+		setRepeat: mocks.setRepeat,
+		getRelated: mocks.getRelated,
+		setRelated: mocks.setRelated,
+		getMixerSettings: mocks.getMixerSettings,
+		setSilenceSkip: mocks.setSilenceSkip,
+		setCrossfade: mocks.setCrossfade,
+		setNormalization: mocks.setNormalization,
+		getTtsAnnounceMode: mocks.getTtsAnnounceMode,
+		setTtsAnnounceMode: mocks.setTtsAnnounceMode,
+		getEnableController: mocks.getEnableController,
+		setEnableController: mocks.setEnableController,
+		setSponsorBlockSegments: mocks.setSponsorBlockSegments,
+		hasDJRole: mocks.hasDJRole,
+		updateVolume: mocks.updateVolume
+	} as never,
 	getMusic: () => ({ setVolume: mocks.setVolume, setRepeat: mocks.setRepeatUseCase }) as never,
 	getAudio: () => ({ getPlayer: mocks.getPlayer }) as never,
 	sponsorBlock: { refreshSettings: vi.fn() } as never,
@@ -49,28 +67,6 @@ const deps = {
 import { createMusicSettingsTools } from './musicSettings.ts';
 
 const [musicSettingsGetTool, musicSettingsSetTool] = createMusicSettingsTools(deps) as [AiTool, AiTool];
-vi.mock('../../../../services/guildSettings/playback.ts', async (orig) => ({
-	...(await orig()),
-	getVolume: mocks.getVolume,
-	getRepeat: mocks.getRepeat,
-	setRepeat: mocks.setRepeat,
-	getRelated: mocks.getRelated,
-	setRelated: mocks.setRelated,
-	getTtsAnnounceMode: mocks.getTtsAnnounceMode,
-	setTtsAnnounceMode: mocks.setTtsAnnounceMode,
-	getEnableController: mocks.getEnableController,
-	setEnableController: mocks.setEnableController,
-	setSponsorBlockSegments: mocks.setSponsorBlockSegments,
-	hasDJRole: mocks.hasDJRole,
-	updateVolume: mocks.updateVolume
-}));
-vi.mock('../../../../services/guildSettings/mixer.ts', async (orig) => ({
-	...(await orig()),
-	getMixerSettings: mocks.getMixerSettings,
-	setSilenceSkip: mocks.setSilenceSkip,
-	setCrossfade: mocks.setCrossfade,
-	setNormalization: mocks.setNormalization
-}));
 
 function createMockContext(overrides: Partial<AiToolContext> = {}): AiToolContext {
 	return {
@@ -177,7 +173,7 @@ describe('musicSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		const res = JSON.parse(raw);
 
 		expect(res.status).toBe('ok');
-		expect(mocks.setSilenceSkip).toHaveBeenCalledWith(expect.anything(), 'test-guild', true);
+		expect(mocks.setSilenceSkip).toHaveBeenCalledWith('test-guild', true);
 		expect(res.updated).toEqual({ silence_skip: true });
 	});
 
@@ -190,7 +186,7 @@ describe('musicSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		const res = JSON.parse(raw);
 
 		expect(res.status).toBe('ok');
-		expect(mocks.setRelated).toHaveBeenCalledWith(expect.anything(), 'test-guild', true);
+		expect(mocks.setRelated).toHaveBeenCalledWith('test-guild', true);
 		expect(mocks.setRepeatUseCase).toHaveBeenCalledWith(actor, 'track');
 		expect(res.updated).toEqual({ autoplay: true, repeat: 'track' });
 	});
@@ -257,8 +253,8 @@ describe('musicSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 
 			const raw = await musicSettingsSetTool.execute({ volume: 70.2, repeat: 'queue' }, createMockContext());
 
-			expect(mocks.updateVolume).toHaveBeenCalledWith(expect.anything(), 'test-guild', 70);
-			expect(mocks.setRepeat).toHaveBeenCalledWith(expect.anything(), 'test-guild', 'queue');
+			expect(mocks.updateVolume).toHaveBeenCalledWith('test-guild', 70);
+			expect(mocks.setRepeat).toHaveBeenCalledWith('test-guild', 'queue');
 			expect(mocks.setVolume).not.toHaveBeenCalled();
 			expect(mocks.setRepeatUseCase).not.toHaveBeenCalled();
 			expect(JSON.parse(raw).updated).toEqual({ volume: 70, repeat: 'queue' });

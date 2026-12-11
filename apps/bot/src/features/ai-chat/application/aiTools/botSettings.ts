@@ -1,113 +1,20 @@
-import { ChannelType, type Guild, type GuildBasedChannel, type Role } from 'discord.js';
+import type { Guild } from 'discord.js';
 import type { AiMode, TextChannelMode } from '../../../../services/guildSettings/types.ts';
-import type { MusicToolPort } from '../../../music/index.ts';
 import type { AiToolDeps } from './deps.ts';
-import type { AiTool, AiToolContext } from './types.ts';
+import type { AiTool } from './types.ts';
+import {
+	boundedInt,
+	channelToggle,
+	isNoneValue,
+	isSet,
+	requireGuild,
+	requireManageGuildPermission,
+	resolveCategoryChannel,
+	resolveRole,
+	resolveTextChannel,
+	resolveVoiceChannel
+} from './botSettingsResolvers.ts';
 import { describeSettingLines } from './summary.ts';
-import * as guildChannels from '../../../../services/guildSettings/channels.ts';
-import * as guildJtc from '../../../../services/guildSettings/jtc.ts';
-import * as guildPlayback from '../../../../services/guildSettings/playback.ts';
-import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
-
-function requireGuild(ctx: AiToolContext): string {
-	if (!ctx.guildId) throw new Error('서버 채널에서만 봇 설정을 사용할 수 있어요.');
-	return ctx.guildId;
-}
-
-function requireManageGuildPermission(ctx: AiToolContext, port: Pick<MusicToolPort, 'checkManageGuild'>): void {
-	requireGuild(ctx);
-	if (!ctx.member) throw new Error('사용자 권한을 확인할 수 없어요.');
-	let allowed = false;
-	try {
-		allowed = port.checkManageGuild(ctx.member);
-	} catch {
-		allowed = false;
-	}
-	if (!allowed) {
-		throw new Error('봇 설정은 서버 관리(Manage Guild) 권한이 있는 멤버만 변경할 수 있어요.');
-	}
-}
-
-function isNoneValue(val: unknown): boolean {
-	if (val === null || val === undefined) return true;
-	const s = String(val).trim().toLowerCase();
-	return s === '' || s === 'none' || s === 'null' || s === '해제' || s === '삭제' || s === '없음';
-}
-
-function pickUnique<T extends { name: string }>(matches: T[], input: string, kind: string): T {
-	const [only, ...rest] = matches;
-	if (only && rest.length === 0) return only;
-	if (only) {
-		const names = matches
-			.slice(0, 5)
-			.map((m) => `'${m.name}'`)
-			.join(', ');
-		throw new Error(`'${input}'와 비슷한 ${kind}이 여러 개예요 (${names}). 정확한 이름이나 멘션으로 알려 주세요.`);
-	}
-	throw new Error(`'${input}' ${kind}을 찾을 수 없어요. ${kind} 이름이나 멘션을 확인해 주세요.`);
-}
-
-function resolveChannel(guild: Guild, input: string): GuildBasedChannel {
-	const trimmed = String(input).trim();
-	const mentionMatch = /^<#([^>]+)>$/.exec(trimmed);
-	const rawId = mentionMatch ? mentionMatch[1]! : trimmed;
-
-	const byId = guild.channels.cache.get(rawId);
-	if (byId) return byId;
-
-	const cleanName = trimmed.replace(/^#/, '').toLowerCase();
-	const byName = guild.channels.cache.find((c) => c.name.toLowerCase() === cleanName);
-	if (byName) return byName;
-
-	const partial = guild.channels.cache.filter((c) => c.name.toLowerCase().includes(cleanName)).map((c) => c);
-	return pickUnique(partial, input, '채널');
-}
-
-function resolveTextChannel(guild: Guild, input: string): GuildBasedChannel {
-	const ch = resolveChannel(guild, input);
-	if (!ch.isTextBased()) {
-		throw new Error(`'#${ch.name}' 채널은 텍스트 채널이 아니에요.`);
-	}
-	return ch;
-}
-
-function resolveVoiceChannel(guild: Guild, input: string): GuildBasedChannel {
-	const ch = resolveChannel(guild, input);
-	if (!ch.isVoiceBased()) {
-		throw new Error(`'#${ch.name}' 채널은 음성 채널이 아니에요.`);
-	}
-	return ch;
-}
-
-function resolveCategoryChannel(guild: Guild, input: string): GuildBasedChannel {
-	const ch = resolveChannel(guild, input);
-	if (ch.type !== ChannelType.GuildCategory) {
-		throw new Error(`'${ch.name}' 채널은 카테고리가 아니에요. 카테고리를 지정해 주세요.`);
-	}
-	return ch;
-}
-
-function resolveRole(guild: Guild, input: string): Role {
-	const trimmed = String(input).trim();
-	const mentionMatch = /^<@&([^>]+)>$/.exec(trimmed);
-	const rawId = mentionMatch ? mentionMatch[1]! : trimmed;
-
-	const byId = guild.roles.cache.get(rawId);
-	if (byId) return byId;
-
-	const cleanName = trimmed.replace(/^@/, '').toLowerCase();
-	const byName = guild.roles.cache.find((r) => r.name.toLowerCase() === cleanName);
-	if (byName) return byName;
-
-	const partial = guild.roles.cache.filter((r) => r.name.toLowerCase().includes(cleanName)).map((r) => r);
-	return pickUnique(partial, input, '역할');
-}
-
-function boundedInt(raw: unknown, min: number, max: number, label: string): number {
-	const value = Math.round(Number(raw));
-	if (!Number.isFinite(value)) throw new Error(`${label}은 숫자여야 해요.`);
-	return Math.max(min, Math.min(max, value));
-}
 
 type SettingApply = () => Promise<unknown>;
 
@@ -118,23 +25,8 @@ interface BotSettingSpec {
 	plan(raw: unknown, guild: Guild, guildId: string): SettingApply | null;
 }
 
-function isSet(raw: unknown): boolean {
-	return raw !== undefined && raw !== null;
-}
-
-function channelToggle(raw: unknown, guild: Guild): { channel: GuildBasedChannel; enabled: boolean; allText: string[] } | null {
-	if (!raw || typeof raw !== 'object') return null;
-	const toggle = raw as { channel?: unknown; enabled?: unknown };
-	if (!toggle.channel) return null;
-	return {
-		channel: resolveTextChannel(guild, String(toggle.channel)),
-		enabled: Boolean(toggle.enabled),
-		allText: guild.channels.cache.filter((c) => c.isTextBased()).map((c) => c.id)
-	};
-}
-
 export function createBotSettingsTools(
-	deps: Pick<AiToolDeps, 'guildService' | 'tempVoice' | 'getClient' | 'musicPort' | 'syncTextChannelPanel'>
+	deps: Pick<AiToolDeps, 'guildService' | 'settings' | 'tempVoice' | 'getClient' | 'musicPort' | 'syncTextChannelPanel'>
 ): AiTool[] {
 	const botSettingsGetTool: AiTool = {
 		name: 'bot_settings_get',
@@ -148,18 +40,17 @@ export function createBotSettingsTools(
 			const guildId = requireGuild(ctx);
 			const guild = deps.getClient()?.guilds?.cache?.get(guildId);
 
-			const [guildConfig, jtcSettings, aiSettings, ttsSettings, chatToolSettings] = await Promise.all([
+			const [guildConfig, aiSettings, ttsSettings, chatToolSettings] = await Promise.all([
 				deps.guildService.getGuild(guildId),
-				guildJtc.getJtcSettings(deps.guildService, guildId),
-				guildChatPolicy.getAiSettings(deps.guildService, guildId),
-				guildChatPolicy.getTtsSettings(deps.guildService, guildId),
-				guildChatPolicy.getChatToolSettings(deps.guildService, guildId)
+				deps.settings.getAiSettings(guildId),
+				deps.settings.getTtsSettings(guildId),
+				deps.settings.getChatToolSettings(guildId)
 			]);
 
 			const defaultText = guildConfig.textChannelId ? guild?.channels?.cache?.get(guildConfig.textChannelId) : null;
 			const defaultVoice = guildConfig.voiceChannelId ? guild?.channels?.cache?.get(guildConfig.voiceChannelId) : null;
 			const djRole = guildConfig.djRoleId ? guild?.roles?.cache?.get(guildConfig.djRoleId) : null;
-			const jtcCategory = jtcSettings.categoryId ? guild?.channels?.cache?.get(jtcSettings.categoryId) : null;
+			const jtcCategory = guildConfig.jtcCategoryId ? guild?.channels?.cache?.get(guildConfig.jtcCategoryId) : null;
 			const countingChannel = chatToolSettings.countingChannelId ? guild?.channels?.cache?.get(chatToolSettings.countingChannelId) : null;
 
 			return JSON.stringify({
@@ -183,15 +74,15 @@ export function createBotSettingsTools(
 				},
 				dj_role: djRole ? { id: djRole.id, name: djRole.name } : guildConfig.djRoleId ? { id: guildConfig.djRoleId, name: null } : null,
 				jtc: {
-					enabled: jtcSettings.enabled,
+					enabled: guildConfig.jtcEnabled,
 					category: jtcCategory
 						? { id: jtcCategory.id, name: jtcCategory.name }
-						: jtcSettings.categoryId
-							? { id: jtcSettings.categoryId, name: null }
+						: guildConfig.jtcCategoryId
+							? { id: guildConfig.jtcCategoryId, name: null }
 							: null,
-					template: jtcSettings.template,
-					user_limit: jtcSettings.userLimit,
-					marker_channel_id: jtcSettings.markerChannelId
+					template: guildConfig.jtcTemplate,
+					user_limit: guildConfig.jtcUserLimit,
+					marker_channel_id: guildConfig.jtcMarkerChannelId
 				},
 				ai: {
 					mode: aiSettings.mode,
@@ -214,7 +105,6 @@ export function createBotSettingsTools(
 		}
 	};
 
-	const svc = deps.guildService;
 	const named = (ch: { id: string; name: string }) => ({ id: ch.id, name: ch.name });
 	const settings: BotSettingSpec[] = [
 		{
@@ -224,8 +114,8 @@ export function createBotSettingsTools(
 			plan: (raw, guild, guildId) => {
 				const ch = isNoneValue(raw) ? null : resolveTextChannel(guild, String(raw));
 				return async () => {
-					const previous = await guildChannels.getDefaultTextChannel(svc, guildId);
-					await guildChannels.setDefaultTextChannel(svc, guildId, ch?.id ?? null);
+					const previous = await deps.settings.getDefaultTextChannel(guildId);
+					await deps.settings.setDefaultTextChannel(guildId, ch?.id ?? null);
 					await deps.syncTextChannelPanel?.(guildId, previous);
 					return ch ? named(ch) : null;
 				};
@@ -238,7 +128,7 @@ export function createBotSettingsTools(
 			plan: (raw, guild, guildId) => {
 				const ch = isNoneValue(raw) ? null : resolveVoiceChannel(guild, String(raw));
 				return async () => {
-					await guildChannels.setDefaultVoiceChannel(svc, guildId, ch?.id ?? null);
+					await deps.settings.setDefaultVoiceChannel(guildId, ch?.id ?? null);
 					return ch ? named(ch) : null;
 				};
 			}
@@ -251,8 +141,8 @@ export function createBotSettingsTools(
 				if (!isSet(raw)) return null;
 				const enabled = Boolean(raw);
 				return async () => {
-					await guildChannels.setTextChannelInputPlay(svc, guildId, enabled);
-					await deps.syncTextChannelPanel?.(guildId, await guildChannels.getDefaultTextChannel(svc, guildId));
+					await deps.settings.setTextChannelInputPlay(guildId, enabled);
+					await deps.syncTextChannelPanel?.(guildId, await deps.settings.getDefaultTextChannel(guildId));
 					return enabled;
 				};
 			}
@@ -265,7 +155,7 @@ export function createBotSettingsTools(
 				if (!isSet(raw)) return null;
 				const mode = String(raw);
 				if (!['play', 'select'].includes(mode)) throw new Error('채팅 입력 재생 모드는 play 또는 select 중 하나여야 해요.');
-				return () => guildChannels.setTextChannelMode(svc, guildId, mode as TextChannelMode);
+				return () => deps.settings.setTextChannelMode(guildId, mode as TextChannelMode);
 			}
 		},
 		{
@@ -280,8 +170,8 @@ export function createBotSettingsTools(
 				if (!isSet(raw)) return null;
 				const deleteInput = Boolean(raw);
 				return async () => {
-					await guildChannels.setTextChannelDeleteInput(svc, guildId, deleteInput);
-					await deps.syncTextChannelPanel?.(guildId, await guildChannels.getDefaultTextChannel(svc, guildId));
+					await deps.settings.setTextChannelDeleteInput(guildId, deleteInput);
+					await deps.syncTextChannelPanel?.(guildId, await deps.settings.getDefaultTextChannel(guildId));
 					return deleteInput;
 				};
 			}
@@ -293,7 +183,7 @@ export function createBotSettingsTools(
 			plan: (raw, guild, guildId) => {
 				const role = isNoneValue(raw) ? null : resolveRole(guild, String(raw));
 				return async () => {
-					await guildPlayback.setDJRole(svc, guildId, role?.id ?? null);
+					await deps.settings.setDJRole(guildId, role?.id ?? null);
 					return role ? named(role) : null;
 				};
 			}
@@ -319,7 +209,7 @@ export function createBotSettingsTools(
 				if (!isSet(raw)) return null;
 				const enabled = Boolean(raw);
 				return async () => {
-					await guildJtc.setJtcEnabled(svc, guildId, enabled);
+					await deps.settings.setJtcEnabled(guildId, enabled);
 					return enabled;
 				};
 			}
@@ -332,7 +222,7 @@ export function createBotSettingsTools(
 				if (!isSet(raw)) return null;
 				const template = String(raw).slice(0, 100);
 				return async () => {
-					await guildJtc.setJtcTemplate(svc, guildId, template);
+					await deps.settings.setJtcTemplate(guildId, template);
 					return template;
 				};
 			}
@@ -345,7 +235,7 @@ export function createBotSettingsTools(
 				if (!isSet(raw)) return null;
 				const limit = boundedInt(raw, 0, 99, '임시 음성방 인원 제한');
 				return async () => {
-					await guildJtc.setJtcUserLimit(svc, guildId, limit);
+					await deps.settings.setJtcUserLimit(guildId, limit);
 					return limit;
 				};
 			}
@@ -364,7 +254,7 @@ export function createBotSettingsTools(
 				// Legacy value from older tool calls; 'off' is the canonical one.
 				const mode = requested === 'disabled' ? 'off' : requested;
 				if (!['off', 'all', 'channels'].includes(mode)) throw new Error('AI 모드는 off, all, channels 중 하나여야 해요.');
-				return () => guildChatPolicy.setAiMode(svc, guildId, mode as AiMode);
+				return () => deps.settings.setAiMode(guildId, mode as AiMode);
 			}
 		},
 		{
@@ -383,7 +273,7 @@ export function createBotSettingsTools(
 				const toggle = channelToggle(raw, guild);
 				if (!toggle) return null;
 				return async () => {
-					const res = await guildChatPolicy.setChannelAiEnabled(svc, guildId, toggle.channel.id, toggle.enabled, toggle.allText);
+					const res = await deps.settings.setChannelAiEnabled(guildId, toggle.channel.id, toggle.enabled, toggle.allText);
 					return { channel: named(toggle.channel), enabled: toggle.enabled, result_mode: res.mode };
 				};
 			}
@@ -395,7 +285,7 @@ export function createBotSettingsTools(
 			plan: (raw, _guild, guildId) => {
 				if (!isSet(raw)) return null;
 				const volume = boundedInt(raw, 0, 150, '채팅 TTS 음량');
-				return async () => (await guildPlayback.updateTtsVolume(svc, guildId, volume)).volume;
+				return async () => (await deps.settings.updateTtsVolume(guildId, volume)).volume;
 			}
 		},
 		{
@@ -405,7 +295,7 @@ export function createBotSettingsTools(
 			plan: (raw, _guild, guildId) => {
 				if (!isSet(raw)) return null;
 				const duck = boundedInt(raw, 0, 100, '채팅 TTS 더킹');
-				return async () => (await guildPlayback.updateTtsDuck(svc, guildId, duck)).ttsDuckLevel;
+				return async () => (await deps.settings.updateTtsDuck(guildId, duck)).ttsDuckLevel;
 			}
 		},
 		{
@@ -424,7 +314,7 @@ export function createBotSettingsTools(
 				const toggle = channelToggle(raw, guild);
 				if (!toggle) return null;
 				return async () => {
-					const res = await guildChatPolicy.setChannelTtsEnabled(svc, guildId, toggle.channel.id, toggle.enabled, toggle.allText);
+					const res = await deps.settings.setChannelTtsEnabled(guildId, toggle.channel.id, toggle.enabled, toggle.allText);
 					return { channel: named(toggle.channel), enabled: toggle.enabled, result_mode: res.mode };
 				};
 			}
@@ -436,7 +326,7 @@ export function createBotSettingsTools(
 			plan: (raw, _guild, guildId) => {
 				if (!isSet(raw)) return null;
 				const enabled = Boolean(raw);
-				return () => guildChatPolicy.setCountingEnabled(svc, guildId, enabled);
+				return () => deps.settings.setCountingEnabled(guildId, enabled);
 			}
 		},
 		{
@@ -446,7 +336,7 @@ export function createBotSettingsTools(
 			plan: (raw, guild, guildId) => {
 				const ch = isNoneValue(raw) ? null : resolveTextChannel(guild, String(raw));
 				return async () => {
-					await guildChatPolicy.setCountingChannel(svc, guildId, ch?.id ?? null);
+					await deps.settings.setCountingChannel(guildId, ch?.id ?? null);
 					return ch ? named(ch) : null;
 				};
 			}

@@ -6,15 +6,12 @@ import { makeTestConfig } from '../../../lib/config.testing.ts';
 import { getTtsConfig } from '../ttsConfig.ts';
 import type { Message, User } from 'discord.js';
 import type { Track } from 'lavalink-client';
-vi.mock('../../../services/guildSettings/playback.ts', async (orig) => ({ ...(await orig<Record<string, unknown>>()), ...mocks.guildPlayback }));
-vi.mock('../../../services/guildSettings/chatPolicy.ts', async (orig) => ({ ...(await orig<Record<string, unknown>>()), ...mocks.guildChatPolicy }));
 
 const mocks = vi.hoisted(() => ({
 	logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 	ttsService: { synthesize: vi.fn() },
 	mixerService: { getState: vi.fn(), announce: vi.fn(), clearAnnounceQueue: vi.fn() },
 	audioService: { ensurePlayback: vi.fn() },
-	guildService: {},
 	guildPlayback: { getTtsDuck: vi.fn(), getTtsAnnounceMode: vi.fn() },
 	guildChatPolicy: { getTtsSettings: vi.fn() },
 	audio: { getPlayer: vi.fn() },
@@ -27,7 +24,11 @@ const deps = {
 	pronunciation: mocks.ttsPronunciation,
 	mixer: mocks.mixerService,
 	playback: mocks.audioService,
-	guildService: mocks.guildService as never,
+	settings: {
+		getTtsDuck: mocks.guildPlayback.getTtsDuck,
+		getTtsAnnounceMode: mocks.guildPlayback.getTtsAnnounceMode,
+		getTtsSettings: mocks.guildChatPolicy.getTtsSettings
+	},
 	getPlayer: (guildId: string) => mocks.audio.getPlayer(guildId)
 };
 
@@ -315,7 +316,7 @@ describe('ChatTtsService — 모드 결정 (명세 4.2)', () => {
 		await flushAsync();
 
 		expect(mocks.mixerService.announce).toHaveBeenCalledWith(player, expect.stringContaining('https://tts.example'), 0.35, 'sequential', 'both');
-		expect(mocks.guildPlayback.getTtsDuck).toHaveBeenCalledWith(expect.anything(), 'guild-1');
+		expect(mocks.guildPlayback.getTtsDuck).toHaveBeenCalledWith('guild-1');
 		expect(player.search).not.toHaveBeenCalled();
 	});
 

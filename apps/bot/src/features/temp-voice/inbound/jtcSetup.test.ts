@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { setupMarkerChannel } = vi.hoisted(() => ({ setupMarkerChannel: vi.fn() }));
 vi.mock('@sapphire/framework', () => ({ container: { tempVoiceService: { setupMarkerChannel } } }));
 
+import { AppError } from '../../../lib/appError.ts';
 import { createJtcSetupResponder } from './jtcSetup.ts';
 
 const REQUEST_ID = 'c9d3a1b2-4e5f-4a6b-8c7d-2b1e3f4a5c61';
@@ -32,14 +33,14 @@ describe('JTC 셋업 응답자', () => {
 		);
 	});
 
-	it('카테고리가 아니면 기존 안내 문구로 응답하고 error 로그를 남겨요', async () => {
+	it('카테고리가 아니면 AppError 문구로 응답하고 error 로그는 남기지 않아요', async () => {
 		setupMarkerChannel.mockImplementation(async () => {
-			throw new Error('selected channel is not a category');
+			throw new AppError('invalid_input', '카테고리 채널만 선택할 수 있어요.');
 		});
 		const { publish, logger, done } = run();
 		await done;
 		expect(publish.mock.calls[0][1]).toMatchObject({ error: '카테고리 채널만 선택할 수 있어요.' });
-		expect(logger.error).toHaveBeenCalled();
+		expect(logger.error).not.toHaveBeenCalled();
 	});
 
 	it('같은 길드의 이전 요청이 처리 중이면 중복 안내로 응답해요', async () => {

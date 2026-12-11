@@ -3,6 +3,7 @@ import { socialWebhookCreateRpc } from '@sirubot/utils';
 import { AppError } from '../../../lib/appError.ts';
 import { discordApiErrorText } from '../../../lib/discordErrorText.ts';
 import { createRedisResponder, type RedisBinding } from '../../../lib/redisResponder.ts';
+import { singleFlightPerGuild } from '../../../lib/singleFlight.ts';
 
 const DISCORD_MAX_WEBHOOKS = 220001;
 
@@ -17,29 +18,28 @@ function toKoreanError(error: unknown): string {
 }
 
 export function createSocialWebhookResponder(): RedisBinding {
-	const inFlight = new Set<string>();
+	const inFlight = singleFlightPerGuild();
 	return createRedisResponder(
 		socialWebhookCreateRpc,
 		async ({ guild, request, logger }) => {
 			const { guildId, targetChannelId, name } = request;
-			if (inFlight.has(guildId)) {
-				throw new AppError('conflict', `이 서버의 이전 웹훅 생성 요청을 아직 처리하고 있어요. 잠시 후 다시 시도해 주세요.`);
-			}
-
-			inFlight.add(guildId);
-			try {
-				const channel = guild.channels.cache.get(targetChannelId);
-				if (!channel) throw new AppError('not_found', `채널을 찾을 수 없어요.`);
-				if (!('createWebhook' in channel)) {
-					throw new AppError('invalid_input', `이 채널 종류에는 웹훅을 만들 수 없어요. 텍스트·음성 채널에서 선택해 주세요.`);
+			return inFlight.run(
+				guildId,
+				() => {
+					throw new AppError('conflict', `이 서버의 이전 웹훅 생성 요청을 아직 처리하고 있어요. 잠시 후 다시 시도해 주세요.`);
+				},
+				async () => {
+					const channel = guild.channels.cache.get(targetChannelId);
+					if (!channel) throw new AppError('not_found', `채널을 찾을 수 없어요.`);
+					if (!('createWebhook' in channel)) {
+						throw new AppError('invalid_input', `이 채널 종류에는 웹훅을 만들 수 없어요. 텍스트·음성 채널에서 선택해 주세요.`);
+					}
+					const webhook = await channel.createWebhook({ name, reason: '대시보드 소셜 알림 구독 추가' });
+					if (!webhook.token) throw new AppError('unavailable', `웹훅 토큰을 가져오지 못했어요. 잠시 후 다시 시도해 주세요.`);
+					logger.info(`소셜 알림 웹훅 생성 완료 (guild ${guildId}, channel ${targetChannelId}, webhook ${webhook.id})`);
+					return { webhookId: webhook.id, webhookToken: webhook.token };
 				}
-				const webhook = await channel.createWebhook({ name, reason: '대시보드 소셜 알림 구독 추가' });
-				if (!webhook.token) throw new AppError('unavailable', `웹훅 토큰을 가져오지 못했어요. 잠시 후 다시 시도해 주세요.`);
-				logger.info(`소셜 알림 웹훅 생성 완료 (guild ${guildId}, channel ${targetChannelId}, webhook ${webhook.id})`);
-				return { webhookId: webhook.id, webhookToken: webhook.token };
-			} finally {
-				inFlight.delete(guildId);
-			}
+			);
 		},
 		{ errorMessage: (_request, error) => toKoreanError(error) }
 	);

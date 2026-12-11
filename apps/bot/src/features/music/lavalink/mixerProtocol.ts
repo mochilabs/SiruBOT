@@ -57,3 +57,27 @@ export class MixerRequestError extends Error {
 		this.v2WindowOpenAt = extra?.v2WindowOpenAt;
 	}
 }
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export async function retryOnMixerConflict<T>(
+	player: { currentEpoch?: number },
+	run: (isRetry: boolean) => Promise<T>,
+	beforeRetry?: (prevEpoch: number | undefined) => boolean
+): Promise<T | undefined> {
+	try {
+		return await run(false);
+	} catch (error: unknown) {
+		if (!(error instanceof MixerRequestError) || error.status !== 409) throw error;
+		const prevEpoch = player.currentEpoch;
+		if (typeof error.lastKnownEpoch === 'number') {
+			player.currentEpoch = Math.max(player.currentEpoch ?? 0, error.lastKnownEpoch);
+		}
+		if (typeof error.v2WindowOpenAt === 'number') {
+			const remaining = error.v2WindowOpenAt - Date.now() + 50;
+			if (remaining > 0) await sleep(remaining);
+		}
+		if (beforeRetry && !beforeRetry(prevEpoch)) return undefined;
+		return run(true);
+	}
+}

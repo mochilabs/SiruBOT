@@ -1,4 +1,4 @@
-import type { LavalinkDeps } from '../deps.ts';
+import { lavalinkConfig, type LavalinkDeps } from '../deps.ts';
 import { MessageFlags } from 'discord.js';
 import { notice } from '../../../../lib/notice.ts';
 import { LavalinkManager, Track, TrackEndEvent, TrackExceptionEvent, TrackStuckEvent, UnresolvedTrack } from 'lavalink-client';
@@ -7,14 +7,12 @@ import { emoji } from '@sirubot/utils';
 import { getInFlightRelatedFetch } from '../autoPlayRelated.ts';
 import { isTtsClip } from '../requester.ts';
 import { clearPlayerStateTracker, publishPlayerEnded, publishPlayerState } from '../playerStatePublisher.ts';
-import { CustomPlayer, destroyStoppedPlayer, transitionConfirmTimeoutMs } from '../player/customPlayer.ts';
+import { CustomPlayer, destroyStoppedPlayer } from '../player/customPlayer.ts';
 import { isSameEncodedTrack, isSameTrack, normalizeTrackEncoded, syncPlayingFlagFromProbe, syncQueueToNowPlaying } from './playbackWatchdog.ts';
 import type { TrackTransitionHost } from './trackHandler.ts';
 import { clearMixerRuntime, handleMixerTrackEnd, sendOverride } from './mixerHandlers.ts';
-import { getConfig } from '../../../../lib/config.ts';
 import { deletePanelNoticeLater } from '../panelNotice.ts';
 import { cancelPendingInvalidate, getTargetNextTrack } from '../queue/queueWrapper.ts';
-const maxConsecutiveErrors = (): number => getConfig().playback.maxConsecutiveErrors;
 
 function extractExceptionReason(payload: TrackExceptionEvent): string | null {
 	const raw = payload.exception?.message?.trim() || payload.exception?.cause?.trim() || payload.error?.trim() || '';
@@ -25,7 +23,10 @@ export class QueueAdvancer {
 	private readonly clientAdvancePending = new Map<string, { token: number; timer: ReturnType<typeof setTimeout> }>();
 	private advanceTokenSeq = 0;
 	private get confirmTimeoutMs(): number {
-		return transitionConfirmTimeoutMs();
+		return lavalinkConfig(this.deps).mixer.confirmTimeoutMs;
+	}
+	private get maxConsecutiveErrors(): number {
+		return lavalinkConfig(this.deps).playback.maxConsecutiveErrors;
 	}
 
 	constructor(
@@ -89,14 +90,14 @@ export class QueueAdvancer {
 		this.clearAdvancePending(player.guildId);
 		player.consecutiveErrors++;
 		this.logger.warn(
-			`Track ${kind} (${player.consecutiveErrors}/${maxConsecutiveErrors()}): ${track?.info.title} by ${track?.info.author}${reason ? ` (${reason})` : ''}`
+			`Track ${kind} (${player.consecutiveErrors}/${this.maxConsecutiveErrors}): ${track?.info.title} by ${track?.info.author}${reason ? ` (${reason})` : ''}`
 		);
 		this.deps.playbackReporter.reportPlaybackEvent(player.guildId, kind === 'stuck' ? 'track_stuck' : 'track_error', track, {
 			...(reason ? { reason } : {}),
 			consecutiveErrors: player.consecutiveErrors
 		});
 
-		if (player.consecutiveErrors >= maxConsecutiveErrors()) {
+		if (player.consecutiveErrors >= this.maxConsecutiveErrors) {
 			this.logger.warn(`Max consecutive errors reached for guild ${player.guildId}, aborting playback`);
 			this.deps.playbackReporter.reportPlaybackEvent(player.guildId, 'playback_abort', track, {
 				reason: 'max_consecutive_errors',
@@ -104,7 +105,7 @@ export class QueueAdvancer {
 			});
 			await this.sendFailureNotification(
 				player,
-				`🚫 연속 재생 오류가 ${maxConsecutiveErrors()}회 발생했어요. 음성 서버에 문제가 있을 수 있어요. 재생을 중단했어요.`
+				`🚫 연속 재생 오류가 ${this.maxConsecutiveErrors}회 발생했어요. 음성 서버에 문제가 있을 수 있어요. 재생을 중단했어요.`
 			);
 			player.transitionState.stopByCommand = true;
 			this.deps.mixerService.markUnmanaged(player.guildId);
@@ -115,15 +116,6 @@ export class QueueAdvancer {
 			return;
 		}
 
-		if (this.deps.mixerService.consumePreloaded(player.guildId)) {
-			player.transitionState.preloadConsumedAt = Date.now();
-			const preheated = player.queue.tracks[0] ?? null;
-			if (preheated) player.transitionState.serverConsumedTrack = preheated as Track;
-			if (!this.host.isTransitionAlreadyStarted(player, track)) {
-				this.host.armWatchdog(player);
-			}
-			return;
-		}
 		if (this.host.hasWatchdog(player.guildId)) return;
 
 		if (kind === 'error') {
@@ -178,7 +170,7 @@ export class QueueAdvancer {
 			}
 		}
 
-		if (this.deps.mixerService.isPreloaded(player.guildId) || this.deps.mixerService.isOverlapActive(player.guildId)) {
+		if (this.deps.mixerService.isOverlapActive(player.guildId)) {
 			this.logger.debug(`[mixer] queueEnd deferred: server owns transition (guild ${player.guildId})`);
 			this.host.armWatchdog(player);
 			return;

@@ -6,6 +6,7 @@ import type {
 	MixerService,
 	LavalinkDeps,
 	MusicControl,
+	QueueControlService,
 	PlaybackReporter,
 	VoiceStatusService,
 	PlayerNotifier,
@@ -30,8 +31,9 @@ declare module '@sapphire/pieces' {
 		playerNotifier: PlayerNotifier;
 		lavalink: LavalinkDeps;
 		music: MusicControl;
+		queueControl: QueueControlService;
 		filters: import('../features/music/index.ts').FilterService;
-		musicPlay: import('../features/music/application/play.ts').MusicPlayService;
+		musicPlay: import('../features/music/index.ts').MusicPlayService;
 		guildService: GuildService;
 		trackService: TrackService;
 		trackSuggestions: TrackSuggestionService;
@@ -59,12 +61,15 @@ declare module '@sapphire/pieces' {
 		usageRecorder: import('../features/usage-metrics/index.ts').UsageRecorder;
 		guildJobScheduler: import('../services/guildJobScheduler.ts').GuildJobScheduler;
 		voiceLeaveTimers: import('../lib/keyedTimers.ts').KeyedTimers;
+		customCommandTimers: import('../lib/keyedTimers.ts').KeyedTimers;
 		botActivity: import('../services/botActivity.ts').BotActivityService;
 		aiChat: import('../features/ai-chat/index.ts').AiChat;
 		aiMemoryService: import('../features/ai-chat/index.ts').AiMemoryService;
 		customCommandStore: import('../features/custom-commands/index.ts').CustomCommandStore;
 		customSlashRegistry: import('../features/custom-commands/index.ts').SlashRegistry;
 		gameRecords: import('../features/games/index.ts').GameRecords;
+		userProfile: import('../features/user-data/index.ts').UserProfileService;
+		embedFixService: import('../features/embed-fix/index.ts').EmbedFixService;
 		emojiMaker: import('../features/emoji-maker/index.ts').EmojiMaker;
 		ticketService: import('../features/tickets/index.ts').TicketService;
 		rolePanelService: import('../features/role-panels/index.ts').RolePanelService;

@@ -2,30 +2,27 @@ import { panelPostRpc } from '@sirubot/utils';
 import { AppError } from '../../../lib/appError.ts';
 import { discordApiErrorText } from '../../../lib/discordErrorText.ts';
 import { createRedisResponder, type RedisBinding } from '../../../lib/redisResponder.ts';
-import { PanelPostError, postRolePanel } from '../../role-panels/index.ts';
+import { singleFlightPerGuild } from '../../../lib/singleFlight.ts';
+import { postRolePanel } from '../../role-panels/index.ts';
 import { postTicketPanel } from '../../tickets/index.ts';
 
 export function createPanelPostResponder(): RedisBinding {
-	const inFlight = new Set<string>();
+	const inFlight = singleFlightPerGuild();
 	return createRedisResponder(
 		panelPostRpc,
 		async ({ guild, request }) => {
 			const { guildId, type, panelId, channelId, refresh } = request;
-			if (inFlight.has(guildId)) {
-				throw new AppError('conflict', `이 서버의 이전 패널 게시 요청을 아직 처리하고 있어요. 잠시 후 다시 시도해 주세요.`);
-			}
-
-			inFlight.add(guildId);
-			try {
-				const result =
-					type === 'rolePanel' ? await postRolePanel(guild, { panelId, channelId, refresh }) : await postTicketPanel(guild, channelId);
-				return { messageId: result?.messageId, channelId: result?.channelId };
-			} catch (error) {
-				if (error instanceof PanelPostError) return { error: error.message };
-				throw error;
-			} finally {
-				inFlight.delete(guildId);
-			}
+			return inFlight.run(
+				guildId,
+				() => {
+					throw new AppError('conflict', `이 서버의 이전 패널 게시 요청을 아직 처리하고 있어요. 잠시 후 다시 시도해 주세요.`);
+				},
+				async () => {
+					const result =
+						type === 'rolePanel' ? await postRolePanel(guild, { panelId, channelId, refresh }) : await postTicketPanel(guild, channelId);
+					return { messageId: result?.messageId, channelId: result?.channelId };
+				}
+			);
 		},
 		{
 			errorMessage: (_request, error) =>

@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isValidIntro, UserProfileService } from './userProfileService.ts';
 
-import { clearUserIntro, isValidIntro, setUserIntro } from './userProfile.ts';
+const upsert = vi.fn();
+const update = vi.fn();
+const findUnique = vi.fn();
 
-const { upsert, update, findUnique } = vi.hoisted(() => ({ upsert: vi.fn(), update: vi.fn(), findUnique: vi.fn() }));
-vi.mock('@sapphire/framework', () => ({ container: { db: { user: { upsert, update, findUnique } } } }));
+const service = new UserProfileService({
+	db: { user: { upsert, update, findUnique } } as never,
+	getGameRecords: () => ({}) as never
+});
 
 beforeEach(() => {
 	upsert.mockReset();
@@ -24,10 +29,10 @@ describe('isValidIntro', () => {
 	});
 });
 
-describe('setUserIntro', () => {
+describe('UserProfileService.setIntro', () => {
 	it('앞뒤 공백을 정리해 저장해요', async () => {
 		upsert.mockResolvedValue({});
-		await expect(setUserIntro('user', '  코딩할 때 듣는 음악  ')).resolves.toBe(true);
+		await expect(service.setIntro('user', '  코딩할 때 듣는 음악  ')).resolves.toBe(true);
 		expect(upsert).toHaveBeenCalledWith({
 			where: { id: 'user' },
 			create: { id: 'user', intro: '코딩할 때 듣는 음악' },
@@ -36,26 +41,26 @@ describe('setUserIntro', () => {
 	});
 
 	it('유효하지 않으면 저장하지 않아요', async () => {
-		await expect(setUserIntro('user', '   ')).resolves.toBe(false);
+		await expect(service.setIntro('user', '   ')).resolves.toBe(false);
 		expect(upsert).not.toHaveBeenCalled();
 	});
 });
 
-describe('clearUserIntro', () => {
+describe('UserProfileService.clearIntro', () => {
 	it('등록된 소개를 지우고 true를 돌려줘요', async () => {
 		findUnique.mockResolvedValue({ intro: '코딩할 때 듣는 음악' });
 		update.mockResolvedValue({});
-		await expect(clearUserIntro('user')).resolves.toBe(true);
+		await expect(service.clearIntro('user')).resolves.toBe(true);
 		expect(update).toHaveBeenCalledWith({ where: { id: 'user' }, data: { intro: null } });
 	});
 
 	it('소개가 없으면 지우지 않고 false를 돌려줘요', async () => {
 		findUnique.mockResolvedValue({ intro: null });
-		await expect(clearUserIntro('user')).resolves.toBe(false);
+		await expect(service.clearIntro('user')).resolves.toBe(false);
 		expect(update).not.toHaveBeenCalled();
 
 		findUnique.mockResolvedValue(null);
-		await expect(clearUserIntro('user')).resolves.toBe(false);
+		await expect(service.clearIntro('user')).resolves.toBe(false);
 		expect(update).not.toHaveBeenCalled();
 	});
 });

@@ -29,7 +29,10 @@ import { createTicketCloseResponder, createTicketService, ticketMessages } from 
 import { createDataApiClient } from '../services/dataApiClient.ts';
 import { WebhookRelay } from '../services/webhookRelay.ts';
 import { createCustomCommandStore, createSlashRegistry } from '../features/custom-commands/index.ts';
+import { dataApiAuthHeaders, gatewayBaseUrl } from '../lib/dataApi.ts';
+import { EmbedFixService } from '../features/embed-fix/index.ts';
 import { createGameRecords } from '../features/games/index.ts';
+import { UserProfileService } from '../features/user-data/index.ts';
 import {
 	createEmojiMaker,
 	createImageReader,
@@ -55,12 +58,14 @@ import {
 	autoPlayRelated,
 	createMusicAccess,
 	createMusicControl,
+	createQueueControl,
 	createFilterService,
 	applyFilterState,
 	createMusicPlay,
 	createPlayerWebResponder,
 	createVoteSkip,
 	getUserQueuedTracks,
+	removeStaleRelatedTracks,
 	requesterIdOf,
 	RELATED_TRACK_REQUESTER_ID,
 	type MusicPlayServiceDeps,
@@ -71,6 +76,8 @@ import {
 	type LavalinkDeps,
 	type LavalinkLogger,
 	type LavalinkShardInfo,
+	PANEL_NOTICE_DELETE_KIND,
+	runPanelNoticeDeleteJob,
 	publishPlayerState
 } from '../features/music/index.ts';
 import { createJtcSetupResponder, createTempVoiceService, tempVoiceMessages } from '../features/temp-voice/index.ts';
@@ -79,7 +86,6 @@ import { createStarboardService, createStarboardDiscord } from '../features/star
 import { createScheduledMessageService, createScheduledMessageDiscord } from '../features/scheduled-messages/index.ts';
 import { createGiveawayService, createGiveawayDiscord, createGiveawayManageResponder } from '../features/giveaway/index.ts';
 import { createMemberGreetingService, greetingMessages, createMemberGreetingSendListener } from '../features/greeting/index.ts';
-import { PANEL_NOTICE_DELETE_KIND, runPanelNoticeDeleteJob } from '../features/music/lavalink/panelNotice.ts';
 import { createBirthdayService, createBirthdayDiscord } from '../features/birthday/index.ts';
 import {
 	createBotAdminResponder,
@@ -95,8 +101,10 @@ import { RedisPublisher } from '../lib/redisPublisher.ts';
 import type { RedisBinding, RedisRuntime } from '../lib/redisResponder.ts';
 import { createSharedRedisSubscriber, type RedisSubscriberEntry } from './redisSubscribers.ts';
 import * as guildChannels from '../services/guildSettings/channels.ts';
+import * as guildChatPolicy from '../services/guildSettings/chatPolicy.ts';
 import * as guildPlayback from '../services/guildSettings/playback.ts';
 import * as guildJtc from '../services/guildSettings/jtc.ts';
+import * as guildMixer from '../services/guildSettings/mixer.ts';
 import { isMessageFeatureEnabled } from '../services/guildSettings/modules.ts';
 
 export class BotApplication<T extends boolean> extends SapphireClient<T> {
@@ -165,7 +173,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		return db;
 	}
 
-	public setupServices() {
+	public setupServices(shardInfo: { shardIds: number[]; shardCount: number } = { shardIds: [0], shardCount: 1 }) {
+		container.shardInfo = shardInfo;
 		container.stoppables = [];
 		const appLogger: AppLogger = {
 			info: (msg: string, ...values: unknown[]) => container.logger.info(msg, ...values),
@@ -180,6 +189,17 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		};
 		const lavalink: LavalinkDeps = {
 			logger: lavalinkLogger,
+			get config() {
+				const cfg = getConfig();
+				return {
+					redisSigningKey: cfg.redis.signingKey,
+					dashboardUrl: cfg.links.dashboardUrl,
+					notifier: cfg.notifier,
+					playback: { maxConsecutiveErrors: cfg.playback.maxConsecutiveErrors },
+					mixer: { confirmTimeoutMs: cfg.mixer.confirmTimeoutMs },
+					autoplay: cfg.autoplay
+				};
+			},
 			get guildService() {
 				return container.guildService;
 			},
@@ -230,7 +250,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			relatedFetchInFlight: new Map()
 		};
 		container.lavalink = lavalink;
-		container.dataApi = createDataApiClient({ logger: appLogger });
+		container.dataApi = createDataApiClient({ logger: appLogger, getConfig: () => getConfig().dataApi });
 		container.webhookRelay = new WebhookRelay({ logger: appLogger, getBotUser: () => container.client.user });
 		container.guildService = new GuildService({ db: container.db });
 		setContextThemeResolver(currentGuildTheme);
@@ -248,7 +268,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		});
 		container.mixerService = new MixerService({
 			logger: appLogger,
-			guildService: container.guildService,
+			getMixerSettings: (guildId) => guildMixer.getMixerSettings(container.guildService, guildId),
 			lavalink,
 			callTimeoutMs: getConfig().mixer.callTimeoutMs,
 			getPlayerNotifier: () => container.playerNotifier
@@ -256,14 +276,16 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.sponsorBlockService = new SponsorBlockService({
 			logger: appLogger,
 			guildService: container.guildService,
+			getMixerSettings: (guildId) => guildMixer.getMixerSettings(container.guildService, guildId),
 			messages: playbackMessages,
 			getClient: () => container.client,
 			getMixerService: () => container.mixerService,
 			lavalink,
 			armNextTrack: (player, event) => handleMixerNeedNext(lavalink, player, event)
 		});
+		container.stoppables.push(container.sponsorBlockService);
 		container.playlistPlayback = createPlaylistPlayback({
-			guildService: container.guildService,
+			getDefaultTextChannel: (guildId) => guildChannels.getDefaultTextChannel(container.guildService, guildId),
 			audioService: container.audioService,
 			getAudio: () => container.audio,
 			logger: appLogger
@@ -277,7 +299,11 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			pronunciation: container.ttsPronunciation,
 			mixer: container.mixerService,
 			playback: container.audioService,
-			guildService: container.guildService,
+			settings: {
+				getTtsDuck: (guildId) => guildPlayback.getTtsDuck(container.guildService, guildId),
+				getTtsAnnounceMode: (guildId) => guildPlayback.getTtsAnnounceMode(container.guildService, guildId),
+				getTtsSettings: (guildId) => guildChatPolicy.getTtsSettings(container.guildService, guildId)
+			},
 			getPlayer: (guildId) => container.audio.getPlayer(guildId)
 		});
 		container.tempVoiceService = createTempVoiceService({
@@ -300,17 +326,18 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			},
 			messages: tempVoiceMessages,
 			emptyGraceMs: getConfig().tempVoice.emptyGraceMs,
-			recordUsage: (guildId, userId) => container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'temp-voice'), userId),
+			recordUsage: (guildId) => container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'temp-voice')),
 			isEnabled: (guildId) => isMessageFeatureEnabled(container.guildService, guildId, 'temp-voice')
 		});
 		container.stoppables.push(container.chatTtsService, container.tempVoiceService);
 		container.voiceLeaveTimers = new KeyedTimers('빈 음성 채널 퇴장 타이머');
+		container.customCommandTimers = new KeyedTimers('커스텀 명령어 지연 삭제');
 		container.botActivity = new BotActivityService({
 			activity: getConfig().discord.botActivity,
 			getClient: () => container.client,
 			getPlayerCount: () => container.audio?.players?.size ?? 0
 		});
-		container.stoppables.push(container.voiceLeaveTimers, container.botActivity);
+		container.stoppables.push(container.voiceLeaveTimers, container.customCommandTimers, container.botActivity);
 		container.aiMemoryService = new AiMemoryService({ db: container.db });
 		container.aiChatHistory = new ChannelHistoryStore({
 			db: container.db,
@@ -319,9 +346,59 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		});
 		const memoryPromotions = new MemoryPromotionJobs();
 		container.stoppables.push(container.aiChatHistory, memoryPromotions);
+		container.embedFixService = new EmbedFixService({
+			logger: appLogger,
+			baseUrl: gatewayBaseUrl,
+			authHeaders: dataApiAuthHeaders
+		});
+		container.userProfile = new UserProfileService({
+			db: container.db,
+			getGameRecords: () => container.gameRecords
+		});
+		const svc = container.guildService;
 		const aiTools = createAiTools({
 			db: container.db,
-			guildService: container.guildService,
+			guildService: svc,
+			settings: {
+				getDefaultTextChannel: (guildId) => guildChannels.getDefaultTextChannel(svc, guildId),
+				setDefaultTextChannel: (guildId, channelId) => guildChannels.setDefaultTextChannel(svc, guildId, channelId),
+				setDefaultVoiceChannel: (guildId, channelId) => guildChannels.setDefaultVoiceChannel(svc, guildId, channelId),
+				setTextChannelInputPlay: (guildId, enabled) => guildChannels.setTextChannelInputPlay(svc, guildId, enabled),
+				setTextChannelMode: (guildId, mode) => guildChannels.setTextChannelMode(svc, guildId, mode),
+				setTextChannelDeleteInput: (guildId, enabled) => guildChannels.setTextChannelDeleteInput(svc, guildId, enabled),
+				setDJRole: (guildId, roleId) => guildPlayback.setDJRole(svc, guildId, roleId),
+				hasDJRole: (guildId, member) => guildPlayback.hasDJRole(svc, guildId, member),
+				getVolume: (guildId) => guildPlayback.getVolume(svc, guildId),
+				updateVolume: (guildId, volume) => guildPlayback.updateVolume(svc, guildId, volume),
+				getRepeat: (guildId) => guildPlayback.getRepeat(svc, guildId),
+				setRepeat: (guildId, repeat) => guildPlayback.setRepeat(svc, guildId, repeat),
+				getRelated: (guildId) => guildPlayback.getRelated(svc, guildId),
+				setRelated: (guildId, related) => guildPlayback.setRelated(svc, guildId, related),
+				getTtsAnnounceMode: (guildId) => guildPlayback.getTtsAnnounceMode(svc, guildId),
+				setTtsAnnounceMode: (guildId, mode) => guildPlayback.setTtsAnnounceMode(svc, guildId, mode),
+				updateTtsVolume: (guildId, volume) => guildPlayback.updateTtsVolume(svc, guildId, volume),
+				updateTtsDuck: (guildId, duck) => guildPlayback.updateTtsDuck(svc, guildId, duck),
+				getEnableController: (guildId) => guildPlayback.getEnableController(svc, guildId),
+				setEnableController: (guildId, enabled) => guildPlayback.setEnableController(svc, guildId, enabled),
+				setSponsorBlockSegments: (guildId, segments) => guildPlayback.setSponsorBlockSegments(svc, guildId, segments),
+				getMixerSettings: (guildId) => guildMixer.getMixerSettings(svc, guildId),
+				setSilenceSkip: (guildId, enabled) => guildMixer.setSilenceSkip(svc, guildId, enabled),
+				setCrossfade: (guildId, enabled, durationMs) => guildMixer.setCrossfade(svc, guildId, enabled, durationMs),
+				setNormalization: (guildId, enabled) => guildMixer.setNormalization(svc, guildId, enabled),
+				setJtcEnabled: (guildId, enabled) => guildJtc.setJtcEnabled(svc, guildId, enabled),
+				setJtcTemplate: (guildId, template) => guildJtc.setJtcTemplate(svc, guildId, template),
+				setJtcUserLimit: (guildId, limit) => guildJtc.setJtcUserLimit(svc, guildId, limit),
+				getAiSettings: (guildId) => guildChatPolicy.getAiSettings(svc, guildId),
+				setAiMode: (guildId, mode) => guildChatPolicy.setAiMode(svc, guildId, mode),
+				setChannelAiEnabled: (guildId, channelId, enabled, allText) =>
+					guildChatPolicy.setChannelAiEnabled(svc, guildId, channelId, enabled, allText),
+				getTtsSettings: (guildId) => guildChatPolicy.getTtsSettings(svc, guildId),
+				setChannelTtsEnabled: (guildId, channelId, enabled, allText) =>
+					guildChatPolicy.setChannelTtsEnabled(svc, guildId, channelId, enabled, allText),
+				getChatToolSettings: (guildId) => guildChatPolicy.getChatToolSettings(svc, guildId),
+				setCountingEnabled: (guildId, enabled) => guildChatPolicy.setCountingEnabled(svc, guildId, enabled),
+				setCountingChannel: (guildId, channelId) => guildChatPolicy.setCountingChannel(svc, guildId, channelId)
+			},
 			musicPort: createMusicToolPort({ lavalink }),
 			aiMemory: container.aiMemoryService,
 			audioService: container.audioService,
@@ -337,11 +414,16 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			getCommands: () => container.stores.get('commands'),
 			fetchCommandIndex,
 			getSearchConfig: () => getConfig().search,
+			dataApi: container.dataApi,
+			getUserProfile: (userId) => container.userProfile.getProfile(userId),
 			syncTextChannelPanel: (guildId, previousChannelId) => container.playerNotifier.syncPanel(guildId, previousChannelId)
 		});
 		container.aiChat = createAiChat({
 			logger: appLogger,
-			guildService: container.guildService,
+			settings: {
+				getAiSettings: (guildId) => guildChatPolicy.getAiSettings(svc, guildId),
+				getDJRole: (guildId) => guildPlayback.getDJRole(svc, guildId)
+			},
 			memory: container.aiMemoryService,
 			history: container.aiChatHistory,
 			promotions: memoryPromotions,
@@ -356,6 +438,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.playbackReporter = new PlaybackReporter({
 			logger: appLogger,
 			getClient: () => container.client,
+			getDataApiConfig: () => getConfig().dataApi,
 			recordUsage: (guildId, type) => container.usageRecorder?.record(guildId, usageFeatureKey('playback', type))
 		});
 		container.stoppables.push(container.playbackReporter);
@@ -443,7 +526,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			getGuildSettings: (guildId) => container.guildService.getGuild(guildId),
 			renderMemberCard: container.dataApi.renderMemberCard,
 			messages: greetingMessages,
-			recordUsage: (guildId, userId) => container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'greeting'), userId)
+			recordUsage: (guildId) => container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'greeting'))
 		});
 
 		container.guildJobScheduler.register(PANEL_NOTICE_DELETE_KIND, (job) => runPanelNoticeDeleteJob(container.client, job));
@@ -488,9 +571,21 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.appEmojiManager = new AppEmojiManager({ logger: appLogger, getApplication: () => container.client.application });
 		container.stoppables.push(container.appEmojiManager);
 		this.setupMusicControl();
+		this.setupQueueControl();
 		this.setupFilters();
 		this.setupVoteSkip();
 		this.setupMusicPlay();
+	}
+
+	private setupQueueControl() {
+		container.queueControl = createQueueControl({
+			access: createMusicAccess(this.musicAccessDeps()),
+			getPlayer: (guildId) => container.audio.getPlayer(guildId),
+			getUserQueuedTracks,
+			removeStaleRelatedTracks: (player) => removeStaleRelatedTracks(container.lavalink, player),
+			preloadUpcoming: (player) => container.mixerService.preloadUpcoming(player),
+			publishState: (player, source) => publishPlayerState(container.lavalink, player, { source })
+		});
 	}
 
 	private setupMusicControl() {

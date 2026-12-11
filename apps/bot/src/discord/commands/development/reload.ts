@@ -4,6 +4,7 @@ import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags }
 import { emoji } from '@sirubot/utils';
 import { notice } from '../../../lib/notice.ts';
 import { getConfig } from '../../../lib/config.ts';
+import { truncateText } from '../../../lib/text.ts';
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
@@ -34,6 +35,8 @@ export class ReloadCommand extends Command {
 				context: { ephemeral: true }
 			});
 		}
+
+		await interaction.deferReply();
 
 		const res = await Promise.all(
 			this.container.stores.map(async (store) => {
@@ -66,8 +69,8 @@ export class ReloadCommand extends Command {
 			return `:white_check_mark: \`\`${store.storeName}\`\`\n${store.pieceNames.map((name) => `- \`\`${name.name}\`\` ${name.success ? ':white_check_mark:' : ':x:'}`).join('\n')}`;
 		});
 
-		await interaction.reply({
-			components: [notice(storesRes.join('\n'))],
+		await interaction.editReply({
+			components: [notice(truncateText(storesRes.join('\n'), 4000))],
 			flags: [MessageFlags.IsComponentsV2],
 			allowedMentions: { users: [interaction.user.id], roles: [] }
 		});

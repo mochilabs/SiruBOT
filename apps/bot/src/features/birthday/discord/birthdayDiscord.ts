@@ -2,6 +2,7 @@ import { AttachmentBuilder, type Client, MessageFlags, PermissionFlagsBits } fro
 import { formatBirthdayNames, type GreetingCardKind } from '@sirubot/utils/birthdayCelebration';
 import { renderGreetingTemplate, type GreetingConfig } from '@sirubot/utils/memberGreeting';
 import type { AppLogger } from '../../../lib/appLogger.ts';
+import { fetchGuildMembersChunked } from '../../../lib/guildChannelChecks.ts';
 import type { GreetingMessagePort } from '../../greeting/index.ts';
 import type { BirthdayDiscordPort } from '../application/birthdayService.ts';
 
@@ -19,8 +20,6 @@ export interface BirthdayDiscordDeps {
 	messages: GreetingMessagePort;
 }
 
-const MEMBER_FETCH_CHUNK = 100;
-
 const isUnknown = (error: unknown) =>
 	typeof error === 'object' && error !== null && 'code' in error && (error.code === 10007 || error.code === 10011 || error.code === 10013);
 
@@ -30,10 +29,7 @@ export function createBirthdayDiscord(deps: BirthdayDiscordDeps): BirthdayDiscor
 			const guild = deps.getClient().guilds.cache.get(guildId);
 			const result = new Map<string, import('../application/birthdayService.ts').BirthdayMember>();
 			if (!guild) return result;
-			const missing = userIds.filter((id) => !guild.members.cache.has(id));
-			for (let i = 0; i < missing.length; i += MEMBER_FETCH_CHUNK) {
-				await guild.members.fetch({ user: missing.slice(i, i + MEMBER_FETCH_CHUNK) });
-			}
+			await fetchGuildMembersChunked(guild, userIds);
 			for (const id of userIds) {
 				const member = guild.members.cache.get(id);
 				if (!member || member.user.bot) continue;

@@ -1,32 +1,32 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
 import { type ContainerBuilder, Message, MessageFlags, PermissionFlagsBits } from 'discord.js';
-import {
-	type EmbedFixBoothLink,
-	type EmbedFixLink,
-	type EmbedFixResult,
-	type EmbedFixSwapLink,
-	type EmbedFixTranslateLang,
-	MemoryCache,
-	findEmbedFixLinks,
-	parseBoothOg
-} from '@sirubot/utils';
-import { boothCard, embedFixCard } from '../views/embedFix.ts';
-import { fetchEmbedFixMetadata } from '../../application/embedFixGateway.ts';
-import { dataApiAuthHeaders, gatewayBaseUrl } from '../../../../lib/dataApi.ts';
+import { MemoryCache, findEmbedFixLinks } from '@sirubot/utils';
+import { usageFeatureKey } from '@sirubot/utils/modules';
 import { isChannelToggleEnabled } from '../../../../services/guildService.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
-import { usageFeatureKey } from '@sirubot/utils/modules';
-import { safeFetch } from '@sirubot/utils/safeFetch';
+import type { EmbedFixResolvedItem } from '../../application/embedFixService.ts';
+import { embedFixCard } from '../views/embedFix.ts';
 
 const EMBED_FIX_COOLDOWN_MS = 3_000;
-const BOOTH_FETCH_TIMEOUT_MS = 10_000;
-/** BOOTH OG 서버는 Discord 봇 UA에만 메타를 내려줘요 */
-const BOOTH_USER_AGENT = 'Discordbot/2.0';
+
 interface EmbedFixPayload {
 	content?: string;
 	components?: ContainerBuilder;
+}
+
+function toDiscordPayloads(items: EmbedFixResolvedItem[]): EmbedFixPayload[] {
+	const payloads: EmbedFixPayload[] = [];
+	for (const item of items) {
+		if (item.kind === 'links') {
+			payloads.push({ content: item.urls.join('\n') });
+			continue;
+		}
+		const container = embedFixCard(item.result);
+		if (container) payloads.push({ components: container });
+	}
+	return payloads;
 }
 
 @ApplyOptions<Listener.Options>({
@@ -51,8 +51,9 @@ export class EmbedFixListener extends Listener {
 			if (this.cooldowns.has(cooldownKey)) return;
 			this.cooldowns.set(cooldownKey, true);
 
-			this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'embed-fix'), message.author.id);
-			const payloads = await this.buildPayloads(links, settings.embedFixTranslateLang);
+			this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'embed-fix'));
+			const items = await this.container.embedFixService.resolvePayloads(links, settings.embedFixTranslateLang);
+			const payloads = toDiscordPayloads(items);
 			if (payloads.length > 0) await this.sendPayloads(message, payloads);
 
 			if (settings.embedFixSuppressOriginal) {
@@ -63,73 +64,15 @@ export class EmbedFixListener extends Listener {
 		}
 	}
 
-	private async buildPayloads(links: EmbedFixLink[], translateTo: EmbedFixTranslateLang = 'off'): Promise<EmbedFixPayload[]> {
-		const gatewayResults = await fetchEmbedFixMetadata(
-			{ logger: this.container.logger, baseUrl: gatewayBaseUrl, authHeaders: dataApiAuthHeaders },
-			{
-				links: links.map((link) =>
-					link.site === 'booth' ? { site: link.site, url: link.original } : { site: link.site, url: link.original, fixedUrl: link.fixed }
-				),
-				...(translateTo !== 'off' ? { translateTo } : {})
-			}
-		);
-		if (gatewayResults) return this.payloadsFromResults(gatewayResults);
-
-		return this.buildLegacyPayloads(links);
-	}
-
-	private payloadsFromResults(results: EmbedFixResult[]): EmbedFixPayload[] {
-		const payloads: EmbedFixPayload[] = [];
-		const fixedUrls: string[] = [];
-		for (const result of results) {
-			if (result.mode === 'skip') continue;
-			if (result.mode === 'link') {
-				if (result.fixedUrl) fixedUrls.push(result.fixedUrl);
-				continue;
-			}
-			const container = embedFixCard(result);
-			if (container) payloads.push({ components: container });
-		}
-		if (fixedUrls.length > 0) payloads.push({ content: fixedUrls.join('\n') });
-		return payloads;
-	}
-
-	private async buildLegacyPayloads(links: EmbedFixLink[]): Promise<EmbedFixPayload[]> {
-		const payloads: EmbedFixPayload[] = [];
-
-		const swapLinks = links.filter((link): link is EmbedFixSwapLink => link.site !== 'booth');
-		if (swapLinks.length > 0) payloads.push({ content: swapLinks.map((link) => link.fixed).join('\n') });
-
-		const boothLink = links.find((link): link is EmbedFixBoothLink => link.site === 'booth');
-		if (boothLink) {
-			const meta = await this.fetchBoothOg(boothLink.original);
-			if (meta) {
-				const container = boothCard({
-					site: 'booth',
-					mode: 'card',
-					title: meta.title,
-					description: meta.description,
-					images: [meta.image],
-					sourceUrl: meta.url
-				});
-				if (container) payloads.push({ components: container });
-			}
-		}
-
-		return payloads;
-	}
-
 	private async sendPayloads(message: Message<true>, payloads: EmbedFixPayload[]): Promise<void> {
 		const username = message.member?.displayName ?? message.author.displayName;
 		const avatarURL = message.author.displayAvatarURL({ size: 256, extension: 'png' });
 
 		for (const payload of payloads) {
-			const relayed = await this.container.webhookRelay.relay(message, {
-				username,
-				avatarURL,
-				content: payload.content,
-				components: payload.components ? [payload.components] : undefined
-			});
+			const relayOptions = payload.components
+				? { username, avatarURL, content: payload.content, components: [payload.components] }
+				: { username, avatarURL, content: payload.content ?? '' };
+			const relayed = await this.container.webhookRelay.relay(message, relayOptions);
 			if (relayed) continue;
 
 			await message
@@ -142,19 +85,6 @@ export class EmbedFixListener extends Listener {
 					allowedMentions: { parse: [] }
 				})
 				.catch(() => undefined);
-		}
-	}
-
-	private async fetchBoothOg(url: string) {
-		try {
-			const response = await safeFetch(url, {
-				headers: { 'user-agent': BOOTH_USER_AGENT },
-				signal: AbortSignal.timeout(BOOTH_FETCH_TIMEOUT_MS)
-			});
-			if (!response.ok) return null;
-			return parseBoothOg(await response.text(), url);
-		} catch {
-			return null;
 		}
 	}
 

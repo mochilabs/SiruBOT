@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient, ScheduledJob } from '@sirubot/prisma';
+import { advisoryXactLock } from '@sirubot/utils/advisoryLock';
 import { isModuleDisabled } from '@sirubot/utils/modules';
 import {
 	buildRecurrence,
@@ -103,7 +104,7 @@ export class ScheduledMessageService {
 		};
 
 		await this.deps.db.$transaction(async (tx) => {
-			await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${SCHEDULED_MESSAGE_KIND}:${input.guildId}`}))`;
+			await advisoryXactLock(tx, `${SCHEDULED_MESSAGE_KIND}:${input.guildId}`);
 			const settingsRow = await tx.scheduledMessageSettings.findUnique({ where: { guildId: input.guildId } });
 			const settings = settingsRow
 				? { maxActive: settingsRow.maxActive, minIntervalMinutes: settingsRow.minIntervalMinutes }

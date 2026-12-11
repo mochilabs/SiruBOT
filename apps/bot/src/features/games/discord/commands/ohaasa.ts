@@ -3,7 +3,6 @@ import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { ApplicationIntegrationType, AttachmentBuilder, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { fetchOhaasaKo } from '../../../../services/dataApiClient.ts';
-import { getUserProfile } from '../../../user-data/index.ts';
 import { getZodiacFromDate, ZODIAC_CHOICES, ZODIAC_MAP } from '../../application/ohaasaService.ts';
 import { ohaasaSingleLines, ohaasaTopLines, ohaasaView, formatOhaasaDate } from '../views/ohaasa.ts';
 import { buildOhaasaCardRequest, buildOhaasaTopCardRequest } from '../../application/ohaasaCardPayload.ts';
@@ -92,7 +91,7 @@ export class OhaasaCommand extends Command {
 			}
 		}
 		if (!targetZodiacCode) {
-			const profile = await getUserProfile(interaction.user.id);
+			const profile = await this.container.userProfile.getProfile(interaction.user.id);
 			if (profile?.birthMonth != null && profile?.birthDay != null) {
 				const code = getZodiacFromDate(profile.birthMonth, profile.birthDay);
 				if (code) {

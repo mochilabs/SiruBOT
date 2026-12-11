@@ -28,7 +28,7 @@ export class PurgeCommand extends Command {
 					option
 						.setName('amount')
 						.setNameLocalizations({ ko: '수량' })
-						.setDescription('삭제할 메시지 수예요. (1~100)')
+						.setDescription('Number of messages to delete (1-100).')
 						.setDescriptionLocalizations({ ko: '삭제할 메시지 수예요. (1~100)' })
 						.setRequired(true)
 						.setMinValue(1)
@@ -38,14 +38,14 @@ export class PurgeCommand extends Command {
 					option
 						.setName('user')
 						.setNameLocalizations({ ko: '대상' })
-						.setDescription('이 사용자의 메시지만 삭제해요. (선택)')
+						.setDescription('Delete only messages sent by this user (optional).')
 						.setDescriptionLocalizations({ ko: '이 사용자의 메시지만 삭제해요. (선택)' })
 				)
 				.addStringOption((option) =>
 					option
 						.setName('keyword')
 						.setNameLocalizations({ ko: '키워드' })
-						.setDescription('이 단어가 들어간 메시지만 삭제해요. 대소문자는 구분하지 않아요. (선택)')
+						.setDescription('Delete only messages containing this keyword, case-insensitive (optional).')
 						.setDescriptionLocalizations({ ko: '이 단어가 들어간 메시지만 삭제해요. 대소문자는 구분하지 않아요. (선택)' })
 						.setMaxLength(100)
 				)
@@ -53,28 +53,28 @@ export class PurgeCommand extends Command {
 					option
 						.setName('bot')
 						.setNameLocalizations({ ko: '봇' })
-						.setDescription('시루봇이 보낸 메시지만 삭제해요. 다른 봇의 메시지는 남겨요. (선택)')
+						.setDescription('Delete only messages sent by SiruBOT (optional).')
 						.setDescriptionLocalizations({ ko: '시루봇이 보낸 메시지만 삭제해요. 다른 봇의 메시지는 남겨요. (선택)' })
 				)
 				.addBooleanOption((option) =>
 					option
 						.setName('attachment')
 						.setNameLocalizations({ ko: '첨부' })
-						.setDescription('첨부파일이 있는 메시지만 삭제해요. (선택)')
+						.setDescription('Delete only messages with attachments (optional).')
 						.setDescriptionLocalizations({ ko: '첨부파일이 있는 메시지만 삭제해요. (선택)' })
 				)
 				.addBooleanOption((option) =>
 					option
 						.setName('link')
 						.setNameLocalizations({ ko: '링크' })
-						.setDescription('링크가 있는 메시지만 삭제해요. (선택)')
+						.setDescription('Delete only messages containing links (optional).')
 						.setDescriptionLocalizations({ ko: '링크가 있는 메시지만 삭제해요. (선택)' })
 				)
 				.addIntegerOption((option) =>
 					option
 						.setName('days')
 						.setNameLocalizations({ ko: '기간' })
-						.setDescription('최근 며칠 안의 메시지만 삭제해요. (1~14, 선택)')
+						.setDescription('Delete only messages from the last N days (1-14, optional).')
 						.setDescriptionLocalizations({ ko: '최근 며칠 안의 메시지만 삭제해요. (1~14, 선택)' })
 						.setMinValue(1)
 						.setMaxValue(14)

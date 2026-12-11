@@ -18,9 +18,9 @@ function setup() {
 describe('UsageRecorder', () => {
 	it('여러 서버의 같은 날짜·feature를 서버·사용자 식별자 없이 한 행으로 합쳐요', async () => {
 		const { recorder, upsert } = setup();
-		recorder.record('g1', 'cmd:play', 'u1');
-		recorder.record('g2', 'cmd:play', 'u2');
-		recorder.record('g1', 'cmd:play', 'u1');
+		recorder.record('g1', 'cmd:play');
+		recorder.record('g2', 'cmd:play');
+		recorder.record('g1', 'cmd:play');
 		await recorder.flush();
 
 		expect(upsert).toHaveBeenCalledTimes(1);
@@ -36,8 +36,8 @@ describe('UsageRecorder', () => {
 
 	it('DM과 빈 서버 ID는 버려요', async () => {
 		const { recorder, upsert } = setup();
-		recorder.record(null, 'cmd:help', 'u1');
-		recorder.record(undefined, 'cmd:help', 'u1');
+		recorder.record(null, 'cmd:help');
+		recorder.record(undefined, 'cmd:help');
 		await recorder.flush();
 		expect(upsert).not.toHaveBeenCalled();
 	});
@@ -48,12 +48,12 @@ describe('UsageRecorder', () => {
 		await recorder.flush();
 		expect(markFirstUse).not.toHaveBeenCalled();
 
-		recorder.record('g1', 'cmd:play', 'u1');
-		recorder.record('g2', 'cmd:play', 'u1');
+		recorder.record('g1', 'cmd:play');
+		recorder.record('g2', 'cmd:play');
 		await recorder.flush();
 		expect(markFirstUse).toHaveBeenCalledWith(['g1', 'g2'], NOW);
 
-		recorder.record('g1', 'cmd:skip', 'u1');
+		recorder.record('g1', 'cmd:skip');
 		await recorder.flush();
 		expect(markFirstUse).toHaveBeenCalledTimes(1);
 	});
@@ -61,11 +61,11 @@ describe('UsageRecorder', () => {
 	it('flush 실패는 경고만 남기고 다음 묶음은 계속 받아요', async () => {
 		const { recorder, upsert, deps } = setup();
 		upsert.mockRejectedValueOnce(new Error('db down'));
-		recorder.record('g1', 'cmd:play', 'u1');
+		recorder.record('g1', 'cmd:play');
 		await recorder.flush();
 		expect(deps.logger.warn).toHaveBeenCalled();
 
-		recorder.record('g1', 'cmd:play', 'u1');
+		recorder.record('g1', 'cmd:play');
 		await recorder.flush();
 		expect(upsert).toHaveBeenCalledTimes(2);
 	});
@@ -73,11 +73,11 @@ describe('UsageRecorder', () => {
 	it('stop()은 남은 집계를 보내고 이후 기록은 받지 않아요', async () => {
 		const { recorder, upsert } = setup();
 		recorder.start();
-		recorder.record('g1', 'cmd:play', 'u1');
+		recorder.record('g1', 'cmd:play');
 		await recorder.stop();
 		expect(upsert).toHaveBeenCalledTimes(1);
 
-		recorder.record('g1', 'cmd:play', 'u1');
+		recorder.record('g1', 'cmd:play');
 		await recorder.flush();
 		expect(upsert).toHaveBeenCalledTimes(1);
 	});
@@ -88,7 +88,7 @@ describe('UsageRecorder', () => {
 			const { recorder, upsert } = setup();
 			recorder.start();
 			recorder.start();
-			recorder.record('g1', 'cmd:play', 'u1');
+			recorder.record('g1', 'cmd:play');
 			await vi.advanceTimersByTimeAsync(60_000);
 			expect(upsert).toHaveBeenCalledTimes(1);
 			await recorder.stop();

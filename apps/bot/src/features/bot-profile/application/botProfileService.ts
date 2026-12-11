@@ -1,9 +1,10 @@
 import { botProfilePendingKey, botProfileStateEvent, type BotProfileStatePayload } from '@sirubot/utils';
-import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 import { Guild, PermissionFlagsBits } from 'discord.js';
 import type { RedisStore } from '../../music/index.ts';
+import type { AppLogger } from '../../../lib/appLogger.ts';
+import { consumeSignedPendingJson } from '../../../lib/pendingRedisJson.ts';
 import type { RedisPublisher } from '../../../lib/redisPublisher.ts';
-import type { ServiceLogger } from '../../../services/types.ts';
 
 export type BotProfileState = BotProfileStatePayload;
 
@@ -14,7 +15,7 @@ interface PendingPayload {
 }
 
 export interface BotProfileServiceDeps {
-	logger: ServiceLogger;
+	logger: AppLogger;
 	signingKey: string;
 	publisher: Pick<RedisPublisher, 'publish'>;
 	getRedisStore: () => Pick<RedisStore, 'getCacheValue' | 'deleteCacheValue'> | undefined;
@@ -23,8 +24,7 @@ export interface BotProfileServiceDeps {
 }
 
 export class BotProfileService {
-	private readonly lastApplies = new Map<string, { ok: boolean; error: string | null; at: number }>();
-	private readonly maxLastApplies = 2_000;
+	private readonly lastApplies = new BoundedMap<string, { ok: boolean; error: string | null; at: number }>(2_000);
 
 	public constructor(private readonly deps: BotProfileServiceDeps) {}
 
@@ -48,33 +48,14 @@ export class BotProfileService {
 		const guild = this.deps.getGuild(guildId);
 		if (!guild) return;
 
-		let rawPending: string | null = null;
-		try {
-			rawPending = await publish.getCacheValue(botProfilePendingKey(guildId));
-			// 읽은 즉시 지워요 — 롤링 재시작으로 두 프로세스가 잠깐 같은 길드를 보유해도 중복 적용을 막아요
-			await publish.deleteCacheValue(botProfilePendingKey(guildId));
-		} catch (error) {
-			this.deps.logger.warn(`봇 프로필 pending 읽기 실패 (guild ${guildId}): ${error}`);
-		}
-
-		if (!rawPending) {
-			this.deps.logger.debug(`봇 프로필 pending 없음 (guild ${guildId})`);
-			return;
-		}
-
-		let payload: PendingPayload = {};
-		const pendingBody = unwrapRedisMessage(this.deps.signingKey, rawPending);
-		if (pendingBody === null) {
-			this.deps.logger.warn(`봇 프로필 pending 페이로드 서명 검증 실패 (guild ${guildId})`);
-		} else {
-			try {
-				const parsed = JSON.parse(pendingBody) as PendingPayload;
-				if (typeof parsed === 'object' && parsed !== null) payload = parsed;
-			} catch {
-				this.deps.logger.warn(`봇 프로필 pending 페이로드 파싱 실패 (guild ${guildId})`);
-				payload = {};
-			}
-		}
+		const payload = await consumeSignedPendingJson<PendingPayload>(
+			publish,
+			botProfilePendingKey(guildId),
+			this.deps.signingKey,
+			this.deps.logger,
+			`봇 프로필 (guild ${guildId})`
+		);
+		if (!payload) return;
 
 		const hasNickname = 'nickname' in payload;
 		const hasAvatar = 'avatar' in payload;
@@ -109,11 +90,6 @@ export class BotProfileService {
 	}
 
 	private recordLastApply(guildId: string, entry: { ok: boolean; error: string | null; at: number }): void {
-		if (!this.lastApplies.has(guildId) && this.lastApplies.size >= this.maxLastApplies) {
-			// 가장 오래된 엔트리 하나를 비워요 — 장기 실행 메모리 누수 방지.
-			const oldestKey = [...this.lastApplies.entries()].sort((a, b) => a[1].at - b[1].at)[0]?.[0];
-			if (oldestKey) this.lastApplies.delete(oldestKey);
-		}
 		this.lastApplies.set(guildId, entry);
 	}
 

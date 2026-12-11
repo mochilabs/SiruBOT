@@ -248,6 +248,31 @@ describe('web player permissions', () => {
 			expect(logger.error).not.toHaveBeenCalled();
 		});
 
+		it('queue-move 등 대기열 조작을 container.queueControl에 위임해요', async () => {
+			const publish = vi.fn();
+			const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+			const member = { ...memberBase, permissions: new PermissionsBitField(PermissionsBitField.Flags.ManageGuild) };
+			const queueControl = { move: vi.fn().mockResolvedValue({ track: {}, from: 1, to: 3 }) };
+			Object.assign(container, {
+				client: {
+					guilds: {
+						cache: new Map([['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map() } }]])
+					}
+				},
+				queueControl,
+				guildService: {}
+			});
+			start(logger, publish);
+			harness.receive!(
+				JSON.stringify({ requestId: REQUEST_ID, guildId: 'guild', userId: 'user', kind: 'control', action: 'queue-move', from: 0, to: 2 })
+			);
+			await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
+			expect(queueControl.move).toHaveBeenCalledWith(expect.objectContaining({ guildId: 'guild', userId: 'user' }), 0, 2, {
+				source: 'playerWeb'
+			});
+			expect(publish.mock.calls[0][1].error).toBeUndefined();
+		});
+
 		it('filter 제어 액션들을 container.filters에 위임해요', async () => {
 			const filters = {
 				setToggles: vi.fn().mockResolvedValue({}),

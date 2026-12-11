@@ -22,6 +22,15 @@ export interface TrackTransitionHost {
 	quietEndTts(player: CustomPlayer): Promise<void>;
 }
 
+const EVENT_DISPATCH = [
+	['trackStart', 'handleTrackStart'],
+	['trackEnd', 'handleTrackEnd'],
+	['trackStuck', 'handleTrackStuck'],
+	['trackError', 'handleTrackError'],
+	['queueEnd', 'handleQueueEnd'],
+	['playerDestroy', 'handlePlayerDestroy']
+] as const;
+
 export class TrackHandler extends BaseLavalinkHandler implements TrackTransitionHost {
 	private readonly playbackWatchdog: PlaybackWatchdog;
 	private readonly queueAdvancer: QueueAdvancer;
@@ -38,98 +47,39 @@ export class TrackHandler extends BaseLavalinkHandler implements TrackTransition
 		this.queueAdvancer = new QueueAdvancer(this, this.logger, lavalinkManager, deps);
 		this.trackStartOrchestrator = new TrackStartOrchestrator(this, this.logger, lavalinkManager, deps);
 
-		this.listen('trackStart', this.wrapAsyncHandler(this.handleTrackStart.bind(this), 'trackStart'));
-		this.listen('trackEnd', this.wrapAsyncHandler(this.handleTrackEnd.bind(this), 'trackEnd'));
-		this.listen('trackStuck', this.wrapAsyncHandler(this.handleTrackStuck.bind(this), 'trackStuck'));
-		this.listen('trackError', this.wrapAsyncHandler(this.handleTrackError.bind(this), 'trackError'));
-		this.listen('queueEnd', this.wrapAsyncHandler(this.handleQueueEnd.bind(this), 'queueEnd'));
-		this.listen('playerDestroy', this.wrapAsyncHandler(this.handlePlayerDestroy.bind(this), 'playerDestroy'));
+		for (const [event, method] of EVENT_DISPATCH) {
+			const bound = this.wrapAsyncHandler((...args: any[]) => (this[method] as (...a: any[]) => unknown)(...args), event);
+			this.lavalinkManager.on(event as never, bound as never);
+			this.listeners.push({ event, handler: bound });
+		}
 	}
 
-	private listen(event: string, handler: (...args: any[]) => void): void {
-		this.lavalinkManager.on(event as never, handler as never);
-		this.listeners.push({ event, handler });
-	}
+	private handleTrackStart = (p: CustomPlayer, t: Track | null, e: TrackStartEvent) => this.trackStartOrchestrator.handleTrackStart(p, t, e);
+	private handleTrackEnd = (p: CustomPlayer, t: Track | null, e: TrackEndEvent) => this.queueAdvancer.handleTrackEnd(p, t, e);
+	private handleTrackStuck = (p: CustomPlayer, t: Track | UnresolvedTrack | null, e: TrackStuckEvent) =>
+		this.queueAdvancer.handleTrackStuck(p, t, e);
+	private handleTrackError = (p: CustomPlayer, t: Track | UnresolvedTrack | null, e: TrackExceptionEvent) =>
+		this.queueAdvancer.handleTrackError(p, t, e);
+	private handleQueueEnd = (p: CustomPlayer, t: Track | UnresolvedTrack | null, e: TrackEndEvent | TrackStuckEvent | TrackExceptionEvent) =>
+		this.queueAdvancer.handleQueueEnd(p, t, e);
+	private handlePlayerDestroy = (p: CustomPlayer) => this.queueAdvancer.handlePlayerDestroy(p);
 
-	private async handleTrackStart(player: CustomPlayer, track: Track | null, payload: TrackStartEvent) {
-		await this.trackStartOrchestrator.handleTrackStart(player, track, payload);
-	}
+	public hasWatchdog = (guildId: string) => this.playbackWatchdog.hasWatchdog(guildId);
+	public armWatchdog = (player: CustomPlayer, serverActiveObserved = 0) => this.playbackWatchdog.armWatchdog(player, serverActiveObserved);
+	public armWatchdogUnlessStarted = (player: CustomPlayer) => this.playbackWatchdog.armWatchdogUnlessStarted(player);
+	public clearWatchdog = (guildId: string) => this.playbackWatchdog.clearWatchdog(guildId);
+	public setLastStarted = (player: CustomPlayer, track: Track | null) => this.playbackWatchdog.setLastStarted(player, track);
+	public clearReconcile = (guildId: string) => this.playbackWatchdog.clearReconcile(guildId);
+	public isTransitionAlreadyStarted = (player: CustomPlayer, ended: Track | UnresolvedTrack | null) =>
+		this.playbackWatchdog.isTransitionAlreadyStarted(player, ended);
+	public fetchServerTrack = (player: CustomPlayer) => this.playbackWatchdog.fetchServerTrack(player);
 
-	private handleTrackEnd(player: CustomPlayer, track: Track | null, payload: TrackEndEvent) {
-		this.queueAdvancer.handleTrackEnd(player, track, payload);
-	}
+	public startClientOwnedTrack = (player: CustomPlayer) => this.queueAdvancer.startClientOwnedTrack(player);
+	public finishQueue = (player: CustomPlayer) => this.queueAdvancer.finishQueue(player);
+	public clearAdvancePending = (guildId: string) => this.queueAdvancer.clearAdvancePending(guildId);
 
-	private async handleTrackStuck(player: CustomPlayer, track: Track | UnresolvedTrack | null, payload: TrackStuckEvent) {
-		await this.queueAdvancer.handleTrackStuck(player, track, payload);
-	}
-
-	private async handleTrackError(player: CustomPlayer, track: Track | UnresolvedTrack | null, payload: TrackExceptionEvent) {
-		await this.queueAdvancer.handleTrackError(player, track, payload);
-	}
-
-	private async handleQueueEnd(
-		player: CustomPlayer,
-		track: Track | UnresolvedTrack | null,
-		payload: TrackEndEvent | TrackStuckEvent | TrackExceptionEvent
-	) {
-		await this.queueAdvancer.handleQueueEnd(player, track, payload);
-	}
-
-	private async handlePlayerDestroy(player: CustomPlayer) {
-		await this.queueAdvancer.handlePlayerDestroy(player);
-	}
-
-	public hasWatchdog(guildId: string): boolean {
-		return this.playbackWatchdog.hasWatchdog(guildId);
-	}
-
-	public armWatchdog(player: CustomPlayer, serverActiveObserved: number = 0): void {
-		this.playbackWatchdog.armWatchdog(player, serverActiveObserved);
-	}
-
-	public armWatchdogUnlessStarted(player: CustomPlayer): void {
-		this.playbackWatchdog.armWatchdogUnlessStarted(player);
-	}
-
-	public clearWatchdog(guildId: string): void {
-		this.playbackWatchdog.clearWatchdog(guildId);
-	}
-
-	public setLastStarted(player: CustomPlayer, track: Track | null): void {
-		this.playbackWatchdog.setLastStarted(player, track);
-	}
-
-	public clearReconcile(guildId: string): void {
-		this.playbackWatchdog.clearReconcile(guildId);
-	}
-
-	public isTransitionAlreadyStarted(player: CustomPlayer, ended: Track | UnresolvedTrack | null): boolean {
-		return this.playbackWatchdog.isTransitionAlreadyStarted(player, ended);
-	}
-
-	public fetchServerTrack(player: CustomPlayer): Promise<ServerTrackProbe> {
-		return this.playbackWatchdog.fetchServerTrack(player);
-	}
-
-	public startClientOwnedTrack(player: CustomPlayer): Promise<void> {
-		return this.queueAdvancer.startClientOwnedTrack(player);
-	}
-
-	public finishQueue(player: CustomPlayer): Promise<void> {
-		return this.queueAdvancer.finishQueue(player);
-	}
-
-	public clearAdvancePending(guildId: string): void {
-		this.queueAdvancer.clearAdvancePending(guildId);
-	}
-
-	public continueAfterTtsClip(player: CustomPlayer, track: Track | null): Promise<void> {
-		return this.trackStartOrchestrator.continueAfterTtsClip(player, track);
-	}
-
-	public quietEndTts(player: CustomPlayer): Promise<void> {
-		return this.trackStartOrchestrator.quietEndTts(player);
-	}
+	public continueAfterTtsClip = (player: CustomPlayer, track: Track | null) => this.trackStartOrchestrator.continueAfterTtsClip(player, track);
+	public quietEndTts = (player: CustomPlayer) => this.trackStartOrchestrator.quietEndTts(player);
 
 	public cleanup() {
 		this.playbackWatchdog.cleanup();

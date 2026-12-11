@@ -18,15 +18,15 @@ const deps = {
 		clearAnnounceQueue: vi.fn()
 	} as never,
 	playback: { ensurePlayback: mocks.ensurePlayback },
-	guildService: {} as never,
+	settings: {
+		getTtsDuck: async () => 0.35,
+		getTtsAnnounceMode: async () => 'sequential' as const,
+		getTtsSettings: async () => ({ mode: 'all' as const, channelIds: [] })
+	},
 	getPlayer: () => undefined
 };
 
 import { ChatTtsService } from './chatTts.ts';
-vi.mock('../../../services/guildSettings/playback.ts', async (orig) => ({
-	...(await orig<Record<string, unknown>>()),
-	...{ getTtsDuck: async () => 0.35, getTtsAnnounceMode: async () => 'sequential' }
-}));
 
 const preset = { enabled: false, voice: null, channel: 'both' as const, emotion: 'neutral' as const };
 

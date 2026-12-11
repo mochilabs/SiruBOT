@@ -1,11 +1,10 @@
-import { ActionRowBuilder, ContainerBuilder, SeparatorBuilder, SeparatorSpacingSize, TextDisplayBuilder } from 'discord.js';
+import { ActionRowBuilder, TextDisplayBuilder, type ContainerBuilder } from 'discord.js';
 import { Guild } from '@sirubot/prisma';
-import { emoji, createContainer, normalizeEmbedFixSites } from '@sirubot/utils';
+import { addSeparator, emoji, createContainer, normalizeEmbedFixSites } from '@sirubot/utils';
 import { BOT_MODULES, isModuleDisabled } from '@sirubot/utils/modules';
 import { TRANSITION_LABELS, transitionMode } from '@sirubot/utils/mixerTransition';
 import { settingsId } from '../customIds.ts';
 import { jtcEmptyGraceText } from '../../../temp-voice/index.ts';
-import { getConfig } from '../../../../lib/config.ts';
 import { normalizeAiMode, isChannelToggleEnabled } from '../../../../services/guildSettings/types.ts';
 import { normalizeAnnounceMode } from '../../../../services/guildSettings/playback.ts';
 import { SETTINGS_ACTIONS } from '../settings/index.ts';
@@ -29,6 +28,8 @@ type Part =
 	| { row: string; back?: boolean }
 	| { back: true }
 	| { musicNav: true };
+
+const DEFAULT_JTC_EMPTY_GRACE_MS = 300_000;
 
 const TEXT = (text: (guild: Guild, ctx: SettingsViewContext) => string): Part => ({ text });
 const SEPARATOR: Part = { separator: true };
@@ -58,8 +59,8 @@ const SCREEN_PARTS: Record<SettingsScreen, Part[]> = {
 		TEXT(jtcText),
 		SEPARATOR,
 		TEXT(
-			() =>
-				`-# 마커 채널에 들어오면 방이 만들어져요. 방장만 방 이름·인원을 바꿀 수 있고, ${jtcEmptyGraceText(getConfig().tempVoice.emptyGraceMs)}간 아무도 없으면 사라져요.`
+			(_guild, ctx) =>
+				`-# 마커 채널에 들어오면 방이 만들어져요. 방장만 방 이름·인원을 바꿀 수 있고, ${jtcEmptyGraceText(ctx.emptyGraceMs ?? DEFAULT_JTC_EMPTY_GRACE_MS)}간 아무도 없으면 사라져요.`
 		),
 		{ row: 'toggle' },
 		{ row: 'category' },
@@ -81,7 +82,7 @@ export function settingsView(guild: Guild, mode: SettingsMode = 'main', ctx: Set
 		if ('text' in part) {
 			container.addTextDisplayComponents(new TextDisplayBuilder().setContent(part.text(guild, ctx)));
 		} else if ('separator' in part) {
-			container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+			addSeparator(container);
 		} else if ('musicNav' in part) {
 			if (isMusicSubpage(screen)) {
 				container.addActionRowComponents(

@@ -8,7 +8,7 @@ import { musicMemberPreconditionError } from '../utils/preconditions.ts';
 @ApplyOptions<Command.Options>({
 	enabled: true,
 	name: 'skip',
-	description: skip.description,
+	description: skip.descriptionEn,
 	fullCategory: ['음악']
 })
 export class SkipCommand extends Command {
