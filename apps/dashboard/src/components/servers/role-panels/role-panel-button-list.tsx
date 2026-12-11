@@ -1,8 +1,8 @@
 "use client";
 
-import { type Dispatch, type SetStateAction,useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
 import type { RolePanelButton, RolePanelMode } from "@sirubot/utils/rolePanel";
-import { ChevronDown, ChevronUp, GripVertical, Plus, Trash2 } from "lucide-react";
+import { GripVertical, Plus, Trash2 } from "lucide-react";
 
 import { RoleSelect } from "@/components/discord/role-select";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 
 import { BUTTON_STYLE_META, BUTTON_STYLES } from "./role-panel-meta";
 
-/** Editable role rows (pointer-drag or arrow reordering, role, emoji, label, style) and the add button. */
+/** Editable role rows (drag or arrow-key reordering on the grip, role, emoji, label, style) and the add button. */
 export function RolePanelButtonList({
   buttons,
   onButtonsChange: setButtons,
@@ -38,7 +38,16 @@ export function RolePanelButtonList({
 }) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
-  const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const rowRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const gripRefs = useRef(new Map<string, HTMLButtonElement>());
+  const focusAfterMove = useRef<string | null>(null);
+
+  useEffect(() => {
+    const id = focusAfterMove.current;
+    if (!id) return;
+    focusAfterMove.current = null;
+    gripRefs.current.get(id)?.focus();
+  }, [buttons]);
 
   const rowIndexAt = (clientY: number) => {
     const rects = rowRefs.current
@@ -85,6 +94,25 @@ export function RolePanelButtonList({
     setButtons((prev) => prev.filter((b) => b.id !== id));
   };
 
+  const moveByKey = (index: number, delta: number) => {
+    const to = index + delta;
+    if (to < 0 || to >= buttons.length) return;
+    focusAfterMove.current = buttons[index]?.id ?? null;
+    moveButton(index, to);
+  };
+
+  const styleDot = (style: RolePanelButton["style"]) => {
+    const meta = BUTTON_STYLE_META[style] ?? BUTTON_STYLE_META.secondary;
+    return (
+      <span className="flex min-w-0 items-center gap-2">
+        <span className={cn("size-2.5 shrink-0 rounded-full", meta.dotClass)} aria-hidden />
+        <span className="truncate">{meta.label}</span>
+      </span>
+    );
+  };
+
+  const canReorder = buttons.length > 1 && !saving;
+
   return (
     <div className="space-y-3">
       {buttons.length === 0 ? (
@@ -92,26 +120,45 @@ export function RolePanelButtonList({
           아직 추가된 역할이 없어요. 아래 버튼으로 역할을 추가해 주세요.
         </p>
       ) : (
-        <div className="space-y-2">
-          {buttons.map((button, index) => (
-            <div
-              key={button.id}
-              ref={(node) => {
-                rowRefs.current[index] = node;
-              }}
-              className={cn(
-                "flex flex-wrap items-center gap-2 rounded-control p-2 transition-colors duration-fast hover:bg-surface-2 sm:flex-nowrap",
-                dragIndex === index && "opacity-50",
-                overIndex === index &&
-                  dragIndex !== null &&
-                  dragIndex !== index &&
-                  "ring-2 ring-ring",
-              )}
-            >
-              <div className="flex shrink-0 items-center">
-                <span
+        <ol className="divide-y divide-border-subtle">
+          {buttons.map((button, index) => {
+            const name = button.label.trim() || "역할";
+            return (
+              <li
+                key={button.id}
+                ref={(node) => {
+                  rowRefs.current[index] = node;
+                }}
+                className={cn(
+                  "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 py-3 transition-opacity duration-fast",
+                  dragIndex === index && "opacity-50",
+                  overIndex === index &&
+                    dragIndex !== null &&
+                    dragIndex !== index &&
+                    "rounded-row ring-2 ring-ring",
+                )}
+              >
+                <Button
+                  ref={(node: HTMLButtonElement | null) => {
+                    if (node) gripRefs.current.set(button.id, node);
+                    else gripRefs.current.delete(button.id);
+                  }}
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={!canReorder}
+                  aria-label={`${index + 1}번째 ${name} 순서 바꾸기 (위·아래 화살표 키)`}
+                  className="touch-none cursor-grab text-muted-foreground active:cursor-grabbing"
+                  onKeyDown={(event) => {
+                    if (event.key === "ArrowUp") {
+                      event.preventDefault();
+                      moveByKey(index, -1);
+                    } else if (event.key === "ArrowDown") {
+                      event.preventDefault();
+                      moveByKey(index, 1);
+                    }
+                  }}
                   onPointerDown={(event) => {
-                    if (saving || buttons.length < 2) return;
+                    if (!canReorder) return;
                     event.currentTarget.setPointerCapture(event.pointerId);
                     setDragIndex(index);
                     setOverIndex(index);
@@ -132,46 +179,15 @@ export function RolePanelButtonList({
                     setDragIndex(null);
                     setOverIndex(null);
                   }}
-                  className={cn(
-                    "flex size-8 touch-none items-center justify-center rounded-control text-muted-foreground select-none",
-                    buttons.length > 1 && !saving
-                      ? "cursor-grab hover:bg-surface-2 hover:text-foreground active:cursor-grabbing"
-                      : "opacity-40",
-                  )}
-                  aria-hidden
                 >
                   <GripVertical size={16} />
-                </span>
-                <div className="flex flex-col">
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => moveButton(index, index - 1)}
-                    disabled={saving || index === 0}
-                    aria-label={`${button.label.trim() || "역할"} 위로 이동`}
-                  >
-                    <ChevronUp size={14} />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => moveButton(index, index + 1)}
-                    disabled={saving || index === buttons.length - 1}
-                    aria-label={`${button.label.trim() || "역할"} 아래로 이동`}
-                  >
-                    <ChevronDown size={14} />
-                  </Button>
-                </div>
-              </div>
+                </Button>
 
-              <div className="min-w-[10rem] flex-1">
                 <RoleSelect
                   roles={roles}
                   value={button.roleId || ""}
                   onChange={(roleId) => {
-                    const matchedRole = roles?.find(
-                      (r) => r.id === roleId,
-                    );
+                    const matchedRole = roles?.find((r) => r.id === roleId);
                     updateButton(button.id, {
                       roleId,
                       ...(!button.label.trim() && matchedRole
@@ -182,97 +198,67 @@ export function RolePanelButtonList({
                   disabled={saving}
                   placeholder="역할을 선택해 주세요"
                 />
-              </div>
 
-              <EmojiPicker
-                value={button.emoji}
-                onChange={(emoji) => updateButton(button.id, { emoji })}
-                required={mode === "reaction"}
-                disabled={saving}
-                placeholder="이모지"
-              />
-
-              <Input
-                value={button.label}
-                onChange={(e) =>
-                  updateButton(button.id, { label: e.target.value })
-                }
-                maxLength={80}
-                disabled={saving}
-                placeholder="버튼 라벨"
-                aria-label="버튼 라벨"
-                className="w-32 shrink-0"
-              />
-
-              {mode === "button" ? (
-                <Select
-                  value={button.style}
-                  onValueChange={(value) =>
-                    value &&
-                    updateButton(button.id, {
-                      style: value as RolePanelButton["style"],
-                    })
-                  }
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => removeButton(button.id)}
                   disabled={saving}
+                  aria-label={`${name} 버튼 제거`}
+                  className="text-muted-foreground hover:text-destructive"
                 >
-                  <SelectTrigger
-                    className="w-36 shrink-0"
-                    aria-label="버튼 색상"
-                  >
-                    <SelectValue>
-                      {(value: RolePanelButton["style"]) => {
-                        const meta =
-                          BUTTON_STYLE_META[value] ??
-                          BUTTON_STYLE_META.secondary;
-                        return (
-                          <span className="flex items-center gap-2">
-                            <span
-                              className={cn(
-                                "size-2.5 shrink-0 rounded-full",
-                              meta.dotClass,
-                              )}
-                              aria-hidden
-                            />
-                            <span className="truncate">{meta.label}</span>
-                          </span>
-                        );
-                      }}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {BUTTON_STYLES.map((style) => {
-                      const meta = BUTTON_STYLE_META[style];
-                      return (
-                        <SelectItem key={style} value={style}>
-                          <span className="flex items-center gap-2">
-                            <span
-                              className={cn(
-                                "size-2.5 shrink-0 rounded-full",
-                                meta.dotClass,
-                              )}
-                              aria-hidden
-                            />
-                            <span>{meta.label}</span>
-                          </span>
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              ) : null}
+                  <Trash2 size={14} />
+                </Button>
 
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => removeButton(button.id)}
-                disabled={saving}
-                aria-label="버튼 제거"
-              >
-                <Trash2 size={14} />
-              </Button>
-            </div>
-          ))}
-        </div>
+                <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-2">
+                  <EmojiPicker
+                    value={button.emoji}
+                    onChange={(emoji) => updateButton(button.id, { emoji })}
+                    required={mode === "reaction"}
+                    disabled={saving}
+                    placeholder="이모지"
+                  />
+
+                  <Input
+                    value={button.label}
+                    onChange={(e) => updateButton(button.id, { label: e.target.value })}
+                    maxLength={80}
+                    disabled={saving}
+                    placeholder="버튼 라벨"
+                    aria-label={`${index + 1}번째 버튼 라벨`}
+                    className="h-9 min-w-[8rem] flex-1 max-sm:h-9"
+                  />
+
+                  {mode === "button" ? (
+                    <Select
+                      value={button.style}
+                      onValueChange={(value) =>
+                        value &&
+                        updateButton(button.id, {
+                          style: value as RolePanelButton["style"],
+                        })
+                      }
+                      disabled={saving}
+                    >
+                      <SelectTrigger className="w-36 shrink-0" aria-label="버튼 색상">
+                        <SelectValue>
+                          {(value: RolePanelButton["style"]) => styleDot(value)}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BUTTON_STYLES.map((style) => (
+                          <SelectItem key={style} value={style}>
+                            {styleDot(style)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       )}
 
       <div className="flex items-center justify-between pt-1">

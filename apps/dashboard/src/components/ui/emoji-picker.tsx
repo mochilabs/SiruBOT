@@ -240,6 +240,8 @@ export function EmojiPicker({
 		return isValidRolePanelEmoji(raw) ? raw : null;
 	}, [search]);
 
+	const clearable = Boolean(trimmedValue) && !required && !disabled;
+
 	function handleSelect(nextEmoji: string | null) {
 		onChange(nextEmoji);
 		setOpen(false);
@@ -248,12 +250,12 @@ export function EmojiPicker({
 
 	return (
 		<Popover.Root open={open} onOpenChange={setOpen}>
-			<div className={cn("inline-flex items-center gap-1", className)}>
+			<div className={cn("relative inline-flex shrink-0", className)}>
 				<Popover.Trigger
 					disabled={disabled}
 					aria-label={ariaLabel}
 					className={cn(
-						"group/emoji-trigger inline-flex h-9 min-w-[6.5rem] cursor-pointer items-center justify-between gap-2 rounded-control bg-input py-1.5 pl-3 pr-2.5 text-sm font-medium text-foreground shadow-control-boundary transition-colors duration-fast select-none hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+						"group/emoji-trigger inline-flex h-9 w-28 cursor-pointer items-center justify-between gap-2 rounded-control bg-input py-1.5 pl-3 pr-2.5 text-sm font-medium text-foreground shadow-control-boundary transition-colors duration-fast select-none hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
 						isInvalid && "shadow-control-boundary-invalid text-destructive",
 					)}
 				>
@@ -271,16 +273,16 @@ export function EmojiPicker({
 							</span>
 						</span>
 					)}
-					<ExpandChevron open={open} className="shrink-0 text-muted-foreground" />
+					<ExpandChevron open={open} className={cn("shrink-0 text-muted-foreground", clearable && "invisible")} />
 				</Popover.Trigger>
 
-				{trimmedValue && !required && !disabled ? (
+				{clearable ? (
 					<button
 						type="button"
 						onClick={() => onChange(null)}
 						aria-label="이모지 지우기"
 						title="이모지 지우기"
-						className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors duration-fast hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						className="absolute top-1/2 right-1 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-control-inner text-muted-foreground transition-colors duration-fast hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-9"
 					>
 						<X className="size-3.5" />
 					</button>
