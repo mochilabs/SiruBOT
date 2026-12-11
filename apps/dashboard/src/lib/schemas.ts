@@ -93,6 +93,7 @@ export const guildSettingsSchema = z.object({
 	embedFixTranslateLang: z.enum(EMBED_FIX_TRANSLATE_LANGS, "임베드 번역 언어가 잘못됐어요.").optional(),
 	countingEnabled: z.boolean().optional(),
 	countingChannelId: nullableSnowflake.optional(),
+	flightEnabled: z.boolean().optional(),
 	// Omit .default() so partial PUTs do not overwrite themePreset.
 	themePreset: z.enum(THEME_PRESETS, "테마가 잘못됐어요.").optional(),
 	disabledModules: z.array(z.string().max(32, "모듈 ID가 잘못됐어요."), "모듈 목록이 잘못됐어요.").max(BOT_MODULES.length, "모듈 목록이 잘못됐어요.").optional(),

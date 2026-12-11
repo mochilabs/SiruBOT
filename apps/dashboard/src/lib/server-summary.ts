@@ -94,6 +94,7 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 				embedFixMode: true,
 				embedFixChannelIds: true,
 				embedFixSites: true,
+				flightEnabled: true,
 			},
 		}),
 		db.ticketConfig.findUnique({
@@ -242,6 +243,11 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 						mode: guild ? normalizeChatToolMode(guild.embedFixMode) : GUILD_SETTINGS_DEFAULTS.embedFixMode,
 						channelCount: guild ? guild.embedFixChannelIds.length : GUILD_SETTINGS_DEFAULTS.embedFixChannelIds.length,
 						siteCount: guild ? normalizeEmbedFixSites(guild.embedFixSites).length : GUILD_SETTINGS_DEFAULTS.embedFixSites.length,
+					}
+				: null,
+			flight: hasGuild
+				? {
+						enabled: guild ? guild.flightEnabled : GUILD_SETTINGS_DEFAULTS.flightEnabled,
 					}
 				: null,
 		},

@@ -92,6 +92,7 @@ function makeSummary(
 			emojiEnlarge: { mode: "all", channelCount: 0 },
 			quote: { mode: "off", channelCount: 0 },
 			embedFix: { mode: "all", channelCount: 0, siteCount: 7 },
+			flight: { enabled: false },
 			...overrides.features,
 		},
 	};

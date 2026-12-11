@@ -315,3 +315,18 @@ export {
 	type BotAdminResponse,
 	botAdminResponseSchema
 } from './botAdmin.js';
+
+export {
+	AIRLINE_IATA_TO_ICAO,
+	FLIGHT_PHASES,
+	type FlightEndpoint,
+	type FlightMention,
+	type FlightPhase,
+	type FlightStatus,
+	type FlightStatusRequest,
+	type FlightStatusResponse,
+	findFlightMentions,
+	flightStatusRequestSchema,
+	flightStatusResponseSchema,
+	flightStatusSchema
+} from './flight.ts';

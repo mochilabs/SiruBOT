@@ -82,6 +82,8 @@ const EXPECTED_PIECES: string[] = [
 	'listeners:customCommandSlash',
 	'listeners:embedFix',
 	'listeners:emojiEnlarge',
+	'listeners:flightLookup',
+	'listeners:flightReact',
 	'listeners:guildCreate',
 	'listeners:guildDeleted',
 	'listeners:guildMemberAdd',

@@ -107,6 +107,7 @@ describe("buildServerSummary", () => {
 				emojiEnlarge: { mode: "off", channelCount: 0 },
 				quote: { mode: "off", channelCount: 0 },
 				embedFix: { mode: "off", channelCount: 0, siteCount: 0 },
+				flight: { enabled: false },
 			},
 		});
 		expect(forwardDataApiGet).toHaveBeenCalledWith(
@@ -141,6 +142,7 @@ describe("buildServerSummary", () => {
 			embedFixMode: "all",
 			embedFixChannelIds: [],
 			embedFixSites: ["x", "instagram", "x", "invalid-site"],
+			flightEnabled: true,
 		});
 		ticketConfigFindUnique.mockResolvedValue({ enabled: true, panelChannelId: CH_TICKET, panelMessageId: MSG_ID });
 		ticketCount.mockResolvedValue(3);

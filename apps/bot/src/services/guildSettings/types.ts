@@ -69,6 +69,7 @@ export interface ChatToolSettings {
 	embedFixTranslateLang: EmbedFixTranslateLang;
 	countingEnabled: boolean;
 	countingChannelId: string | null;
+	flightEnabled: boolean;
 }
 
 export const CHAT_TOOL_TOGGLE_FIELDS = {

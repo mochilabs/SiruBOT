@@ -64,6 +64,7 @@ function toSettings(guild: PrismaGuild | null): GuildSettings {
     embedFixTranslateLang: normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang),
     countingEnabled: guild.countingEnabled,
     countingChannelId: guild.countingChannelId,
+    flightEnabled: guild.flightEnabled,
     themePreset: normalizeThemePreset(guild.themePreset),
     disabledModules: sanitizeDisabledModules(guild.disabledModules),
   };

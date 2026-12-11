@@ -86,6 +86,7 @@ describe("server-tabs", () => {
 			"emoji-enlarge": messageFeatureModule("emoji-enlarge"),
 			quote: messageFeatureModule("message-quote"),
 			"embed-fix": messageFeatureModule("embed-fix"),
+			flight: messageFeatureModule("flight"),
 		};
 
 		for (const tab of SERVER_TABS) {
