@@ -1,6 +1,6 @@
 # SiruBOT documentation
 
-> **As of**: 2026-11-22
+> **As of**: 2026-12-11
 
 ## Documents
 

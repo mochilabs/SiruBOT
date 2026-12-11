@@ -1,6 +1,6 @@
 # SiruBOT Architecture
 
-> **As of**: 2026-11-22 · Verified by reading the source files cited in each section.
+> **As of**: 2026-12-11 · Verified by reading the source files cited in each section.
 > Code wins. Citations give file paths only, never line numbers (they drift as soon as code changes).
 > Each app is an independent process; they talk only through the "shared contracts" below (Redis channels, HTTP auth, WS protocol).
 
@@ -237,7 +237,7 @@ graph TB
 |---|---|---|
 | `GET /api/health` | Health check — **the only auth-exempt route** | — |
 | `GET /dashboard` · `GET /v1/status` | Built-in monitoring page (auth required, prompts for the key) · cache hit rate, inflight, breaker snapshot | — |
-| `GET /v1/ohaasa` | Ohaasa horoscope + LLM Korean translation | 7 days (prefilled by scheduler) |
+| `GET /v1/ohaasa` · `GET /v1/ohaasa/history` | Ohaasa horoscope + LLM Korean translation · daily rank history from `OhaasaRank` | 7 days (prefilled by scheduler) · none |
 | `GET /v1/lyrics` | Lyrics (lrclib.net) | 30 days |
 | `GET /v1/weather` | Geocoding + forecast + air quality (Open-Meteo) | 15 min |
 | `GET /v1/delivery/track` · `/carriers` | Parcel tracking (tracker.delivery) | 5 min |
@@ -250,7 +250,7 @@ graph TB
 | `POST /v1/image/{profile,member-card,nowplaying,ohaasa,ohaasa/top,weather,wrapped}` · `POST /v1/image/member-card/{background,layer-image}` | Card rendering (all cards render with Takumi; PNG, or animated WebP for `member-card` when layers are animated or background is an animated GIF; no fallback renderer) · greeting upload normalization | — |
 | `POST /v1/ai/custom-command-{draft,refine}` | Custom command draft/refine (503 without a key) | — |
 | `POST /v1/playback/events` | Collect shard playback events (`services/playbackStore.ts`) | — |
-| `GET /v1/player/:guildId` (+ `/stream` SSE, `/voice-context`) · `POST /v1/internal/player/{search,play,control}` | Web player | — |
+| `GET /v1/player/:guildId` (+ `/stream` SSE, `/voice-context`) · `POST /v1/internal/player/{search,play,play-playlist,control}` · `GET`/`POST`/`DELETE /v1/internal/player/(?:guildId/)filter-presets` | Web player and custom EQ presets | — |
 | `GET /v1/guilds/:guildId/{channels,roles,members}` | Guild data from the bot's cache | — |
 | `POST /v1/internal/{guild-settings/invalidate,jtc/setup,bot-profile/set,greeting/send,bot-admin,panel/post,role-panel/validate-roles,giveaway/manage}` · `GET /v1/bot-profile/:guildId` · `GET /v1/greeting/state/:guildId` · `GET`/`POST`/`DELETE /v1/internal/incident-notice` | Dashboard → bot relays, broadcasts, and outage notice | — |
 | `/v1/guilds/:guildId/social/subscriptions` (CRUD) · `/v1/social/{youtube,twitch}/resolve` · `/v1/social/chzzk/{search,profile}` | notifier proxy | — |
@@ -272,11 +272,12 @@ graph LR
     route --> oauth["Discord<br/>OAuth · users/@me/guilds"]
 ```
 
-- **API routes** (`src/app/api/**/route.ts`, 75; grouped with roles in `./api-dashboard.md`):
-  - General: `auth/[...nextauth]` · `playlists` (+ `[id]`, `reorder`, `tracks`, `search`) · `favorites` · `tracks` · `servers` · `shards` (**public**; anonymous requests share one rate-limit bucket) · `voice-servers` (+ `history`) · `profile/{birthday,birthday-guilds,tts,tts-voices}` · `data-api` (operator-only generic proxy)
-  - Guild (`servers/[id]/`): `settings` `channels` `roles` `stats` `player` (+ `play`/`command`/`search`/`voice-context`) `live` (+ `stream` SSE) `lyrics` `greeting` (+ `test`/`status`/`background`/`layer-image`) `jtc/setup` `bot-profile` `ai` (+ `history`) `assets` (+ `[assetId]`) `custom-commands` (+ `[cmdId]`, `draft`, `refine`) `social/*` `starboard` `birthday` (+ `optin`) `giveaways` `scheduled-messages` (+ `settings`, `[seriesId]`) `ticket` (+ `post`, `tickets`, `[ticketId]/transcript`) `role-panels` (+ `[panelId]`, `[panelId]/post`) `tts`
+- **API routes** (`src/app/api/**/route.ts`, 81; grouped with roles in `./api-dashboard.md`):
+  - General: `auth/[...nextauth]` · `playlists` (+ `[id]`, `reorder`, `tracks`, `search`) · `favorites` · `tracks` · `ohaasa/history` · `servers` · `shards` (**public**; anonymous requests share one rate-limit bucket) · `voice-servers` (+ `history`) · `profile/{birthday,birthday-guilds,tts,tts-voices}` · `data-api` (operator-only generic proxy)
+  - Guild (`servers/[id]/`): `settings` `summary` `channels` `roles` `stats` `player` (+ `play`/`play-playlist`/`command`/`favorite`/`filter-presets`/`search`/`voice-context`) `live` (+ `stream` SSE) `lyrics` `greeting` (+ `test`/`status`/`background`/`layer-image`) `jtc/setup` `bot-profile` `ai` (+ `history`) `assets` (+ `[assetId]`) `custom-commands` (+ `[cmdId]`, `draft`, `refine`) `social/*` `starboard` `birthday` (+ `optin`) `giveaways` (+ `[giveawayId]`) `scheduled-messages` (+ `settings`, `[seriesId]`) `ticket` (+ `post`, `tickets`, `[ticketId]/transcript`) `role-panels` (+ `[panelId]`, `[panelId]/post`) `tts`
   - Operator (`admin/*`, `DASHBOARD_ADMIN_IDS`, fail-closed): `overview` `usage` `incident-notice` `guilds` (+ `[id]`) `users` (+ `[id]`) `social` (+ `[subId]`) `bot-control`
-- **Pages**: home, `servers` (+ `[id]`), `player/[id]`, `playlists`, `profile`, `shards` (public), `admin`, `track` (public chart by `Recording`, periods `today`/`week`/`month`/`all`, `src/lib/track-chart.ts`), `invite`, `contributors`, `licenses`, `privacy`, `terms`, `design` (+ `dashboard`, `player`), `embeds/[name]` (link-preview embeds), `login`, `error`.
+- **Pages**: home (static landing with 5-minute cached live ISRC top-5 preview tracks in `src/lib/home-top-tracks.ts`), `servers` (+ `[id]`), `player/[id]`, `playlists`, `profile`, `shards` (public), `admin`, `track` (public chart by `Recording`, periods `today`/`week`/`month`/`all`, `src/lib/track-chart.ts`), `ohaasa`, `invite` (+ `redirect`), `contributors`, `licenses`, `privacy`, `terms`, `design` (+ `dashboard`, `player`, `customcommand`, `messageBuilder`, `welcome`), `embeds/[name]` (link-preview embeds), `login`, `error`.
+- **Layout & runtime**: M3 pane layouts (`src/components/layout/list-detail-layout.tsx`, `supporting-pane-layout.tsx`, window classes in `src/lib/breakpoints.ts`), floating mobile glass dock, and `experimental.preloadEntriesOnStart: false` in `apps/dashboard/next.config.ts` so route bundles load on demand instead of inflating startup heap.
 - **Client contracts**: data-api (`src/lib/data-api/` — `client.ts`, `player-web.ts`, `jtc.ts`, `guild-members.ts`), shardmanager (`src/lib/shard-api.ts`, `SHARD_MANAGER_AUTH_KEY` with no fallback), storage (`src/lib/storage.ts`, `STORAGE_AUTH_KEY ?? AUTH_KEY`, 15 s timeout). All three send the raw key in `Authorization` (no Bearer). `openDataApiStream` sets no `AbortSignal.timeout` because it's a long-lived SSE connection.
 - Library layer (`src/lib/`): `api-handler.ts` (`createGuildApiHandler`, `role: "manage"` permission) · `api-guards.ts` · `rate-limit.ts` · `guild-permissions.ts` · `token-store.ts` (`UserToken` AES-256-GCM with `TOKEN_ENCRYPTION_KEY`, required in production; the session secret only decrypts legacy rows) · `discord-token.ts` · `admin-ids.ts` · `schemas.ts`, and more.
 
