@@ -21,28 +21,23 @@ export const POST = createGuildApiHandler({
   key: "giveaways-action",
   schema: actionSchema,
   handler: async ({ guildId, authz, params, data }) => {
-    try {
-      const giveawayId = params.giveawayId;
-      if (!giveawayId || giveawayId.length > 64) {
-        return NextResponse.json({ error: "나눔 ID가 올바르지 않아요." }, { status: 400 });
-      }
-      const result = await requestGiveawayManage(
-        guildId,
-        authz.userId,
-        data.action === "reroll"
-          ? { action: "reroll", giveawayId, count: data.count ?? 1 }
-          : { action: data.action, giveawayId },
-      );
-      if (!result.ok) {
-        return NextResponse.json(
-          { error: result.error ?? "나눔 요청을 처리하지 못했어요." },
-          { status: result.status >= 400 ? result.status : 502 },
-        );
-      }
-      return NextResponse.json({ ok: true, winnerIds: result.winnerIds });
-    } catch (error) {
-      console.error("Failed to manage giveaway:", error);
-      return NextResponse.json({ error: "요청을 처리하지 못했어요." }, { status: 500 });
+    const giveawayId = params.giveawayId;
+    if (!giveawayId || giveawayId.length > 64) {
+      return NextResponse.json({ error: "나눔 ID가 올바르지 않아요." }, { status: 400 });
     }
+    const result = await requestGiveawayManage(
+      guildId,
+      authz.userId,
+      data.action === "reroll"
+        ? { action: "reroll", giveawayId, count: data.count ?? 1 }
+        : { action: data.action, giveawayId },
+    );
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.error ?? "나눔 요청을 처리하지 못했어요." },
+        { status: result.status >= 400 ? result.status : 502 },
+      );
+    }
+    return NextResponse.json({ ok: true, winnerIds: result.winnerIds });
   },
 });

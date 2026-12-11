@@ -143,17 +143,21 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
       {channelsError && <ChannelListError error={channelsError} onRetry={reloadChannels} />}
 
       <GreetingSection
-        kind="birthday"
-        guildId={guildId}
-        visible={visible}
-        guildName={guildName}
-        draft={card}
-        saved={saved}
-        channels={channels}
-        saving={saving}
-        writer={writer}
-        onPatch={patchCard}
-        onReset={() => patchCard({ ...DEFAULT_BIRTHDAY_CARD, enabled: card.enabled, channelId: card.channelId })}
+        guild={{
+          id: guildId,
+          name: guildName,
+          visible,
+          channels,
+        }}
+        config={{
+          kind: "birthday",
+          draft: card,
+          saved,
+          saving,
+          writer,
+          onPatch: patchCard,
+          onReset: () => patchCard({ ...DEFAULT_BIRTHDAY_CARD, enabled: card.enabled, channelId: card.channelId }),
+        }}
       >
         <FeatureSection title="보내는 시각과 역할">
           <div className="grid gap-4 sm:grid-cols-2">

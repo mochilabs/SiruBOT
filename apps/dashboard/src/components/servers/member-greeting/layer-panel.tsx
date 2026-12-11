@@ -9,17 +9,16 @@ import { cn } from "@/lib/utils";
 
 import { layerLabel } from "./greeting-draw";
 
+const LAYER_ICON_REGISTRY: Record<GreetingLayer["type"], typeof Type> = {
+	text: Type,
+	avatar: UserRound,
+	image: ImageIcon,
+	shape: Shapes,
+};
+
 function layerTypeIcon(layer: GreetingLayer): React.ReactNode {
-	switch (layer.type) {
-		case "text":
-			return <Type size={14} aria-hidden />;
-		case "avatar":
-			return <UserRound size={14} aria-hidden />;
-		case "image":
-			return <ImageIcon size={14} aria-hidden />;
-		case "shape":
-			return <Shapes size={14} aria-hidden />;
-	}
+	const Icon = LAYER_ICON_REGISTRY[layer.type];
+	return <Icon size={14} aria-hidden />;
 }
 
 interface LayerPanelProps {

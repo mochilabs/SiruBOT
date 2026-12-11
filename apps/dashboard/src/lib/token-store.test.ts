@@ -28,7 +28,7 @@ import { db } from "@/lib/db";
 import { requestDiscordToken, revokeDiscordToken } from "@/lib/discord-token";
 import { isRedisEnabled, redisCompareAndDel, redisSetNx } from "@/lib/redis";
 
-import { decryptToken, encryptToken, ensureFreshToken, readTokenSet, revokeAndDeleteTokenSet } from "./token-store";
+import { assertTokenEncryptionKey, decryptToken, encryptToken, ensureFreshToken, readTokenSet, revokeAndDeleteTokenSet } from "./token-store";
 
 const USER = "user-token-store";
 
@@ -273,6 +273,35 @@ describe("프로덕션 암호화 키", () => {
 		vi.stubEnv("NODE_ENV", "production");
 		process.env.TOKEN_ENCRYPTION_KEY = "dedicated-encryption-key-for-tests";
 		expect(decryptToken(legacy)).toBe("refresh-legacy");
+	});
+});
+
+describe("assertTokenEncryptionKey", () => {
+	const strongKey = "a".repeat(32);
+	const otherStrongKey = "b".repeat(32);
+
+	it("프로덕션이 아니면 키가 없어도 통과해요", () => {
+		expect(() => assertTokenEncryptionKey({ NODE_ENV: "development" })).not.toThrow();
+		expect(() => assertTokenEncryptionKey({ NODE_ENV: "test" })).not.toThrow();
+	});
+
+	it("프로덕션에서 키가 없거나 32자 미만·플레이스홀더·AUTH_SECRET과 같으면 거부해요", () => {
+		expect(() => assertTokenEncryptionKey({ NODE_ENV: "production" })).toThrow("TOKEN_ENCRYPTION_KEY가 필요해요");
+		expect(() =>
+			assertTokenEncryptionKey({ NODE_ENV: "production", TOKEN_ENCRYPTION_KEY: "short-key" }),
+		).toThrow("너무 약해요");
+		expect(() =>
+			assertTokenEncryptionKey({ NODE_ENV: "production", TOKEN_ENCRYPTION_KEY: "changeme" }),
+		).toThrow("너무 약해요");
+		expect(() =>
+			assertTokenEncryptionKey({ NODE_ENV: "production", TOKEN_ENCRYPTION_KEY: strongKey, AUTH_SECRET: strongKey }),
+		).toThrow("AUTH_SECRET과 다른 값");
+	});
+
+	it("프로덕션에서 32자 이상의 서로 다른 키면 통과해요", () => {
+		expect(() =>
+			assertTokenEncryptionKey({ NODE_ENV: "production", TOKEN_ENCRYPTION_KEY: strongKey, AUTH_SECRET: otherStrongKey }),
+		).not.toThrow();
 	});
 });
 

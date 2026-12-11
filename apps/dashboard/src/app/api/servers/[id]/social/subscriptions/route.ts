@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { snowflakeSchema } from "@sirubot/utils/snowflake";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
@@ -10,7 +11,7 @@ const createSchema = z.object({
   platform: z.enum(["youtube", "chzzk", "twitch"]),
   sourcePlatformId: z.string().trim().min(1).max(200),
   sourceName: z.string().trim().min(1).max(200),
-  targetChannelId: z.string().trim().min(1).max(100),
+  targetChannelId: snowflakeSchema,
   messageTemplate: z.string().trim().min(1).max(1000).nullable().optional(),
   webhookName: z.string().trim().min(1).max(80).nullable().optional(),
   webhookAvatarUrl: z.string().trim().min(1).max(2048).nullable().optional(),

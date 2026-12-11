@@ -24,100 +24,92 @@ export const POST = createGuildApiHandler({
     const playlistId = params.id;
     const userId = authz.userId;
 
-    try {
-      // 소유 검증이 본문 파싱보다 먼저예요 — 그래서 본문은 래퍼 schema 대신 여기서 검증해요.
-      const playlist = await db.playlist.findFirst({
-        where: { id: playlistId, userId },
-      });
+    // 소유 검증이 본문 파싱보다 먼저예요 — 그래서 본문은 래퍼 schema 대신 여기서 검증해요.
+    const playlist = await db.playlist.findFirst({
+      where: { id: playlistId, userId },
+    });
 
-      if (!playlist) {
-        return NextResponse.json(
-          { error: "플레이리스트를 찾을 수 없어요." },
-          { status: 404 },
-        );
-      }
-
-      const parsed = reorderSchema.safeParse(
-        await request.json().catch(() => null),
-      );
-      if (!parsed.success) {
-        return NextResponse.json(
-          { error: "이동 경로 정보가 유효하지 않아요." },
-          { status: 400 },
-        );
-      }
-
-      const { sourceIndex, destinationIndex } = parsed.data;
-
-      if (sourceIndex === destinationIndex) {
-        return NextResponse.json({ success: true });
-      }
-
-      const targetTrack = await db.playlistTrack.findUnique({
-        where: {
-          playlistId_position: {
-            playlistId,
-            position: sourceIndex,
-          },
-        },
-      });
-
-      if (!targetTrack) {
-        return NextResponse.json(
-          { error: "해당 위치의 곡을 찾을 수 없어요." },
-          { status: 404 },
-        );
-      }
-
-      // destinationIndex에 상한이 없으면 목록 끝을 넘긴 position으로 빈틈이 생겨요
-      const trackCount = await db.playlistTrack.count({ where: { playlistId } });
-      if (destinationIndex >= trackCount) {
-        return NextResponse.json(
-          { error: "이동 경로 정보가 유효하지 않아요." },
-          { status: 400 },
-        );
-      }
-
-      await db.$transaction(async (tx) => {
-        // Same advisory-lock key as every other playlist mutation, so reorder can't race an add.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`playlist:${playlistId}`}))`;
-        // Temporarily move the target track to a position outside the unique bounds (-1)
-        await tx.playlistTrack.update({
-          where: { id: targetTrack.id },
-          data: { position: -1 },
-        });
-
-        if (sourceIndex < destinationIndex) {
-          await tx.playlistTrack.updateMany({
-            where: {
-              playlistId,
-              position: { gt: sourceIndex, lte: destinationIndex },
-            },
-            data: { position: { decrement: 1 } },
-          });
-        } else {
-          await tx.playlistTrack.updateMany({
-            where: {
-              playlistId,
-              position: { gte: destinationIndex, lt: sourceIndex },
-            },
-            data: { position: { increment: 1 } },
-          });
-        }
-
-        await tx.playlistTrack.update({
-          where: { id: targetTrack.id },
-          data: { position: destinationIndex },
-        });
-      });
-
-      return NextResponse.json({ success: true });
-    } catch (error) {
-      console.error("Failed to reorder tracks:", error);
+    if (!playlist) {
       return NextResponse.json(
-        { error: "순서 변경에 실패했어요." },
-        { status: 500 },
+        { error: "플레이리스트를 찾을 수 없어요." },
+        { status: 404 },
       );
     }
+
+    const parsed = reorderSchema.safeParse(
+      await request.json().catch(() => null),
+    );
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "이동 경로 정보가 유효하지 않아요." },
+        { status: 400 },
+      );
+    }
+
+    const { sourceIndex, destinationIndex } = parsed.data;
+
+    if (sourceIndex === destinationIndex) {
+      return NextResponse.json({ success: true });
+    }
+
+    const targetTrack = await db.playlistTrack.findUnique({
+      where: {
+        playlistId_position: {
+          playlistId,
+          position: sourceIndex,
+        },
+      },
+    });
+
+    if (!targetTrack) {
+      return NextResponse.json(
+        { error: "해당 위치의 곡을 찾을 수 없어요." },
+        { status: 404 },
+      );
+    }
+
+    // destinationIndex에 상한이 없으면 목록 끝을 넘긴 position으로 빈틈이 생겨요
+    const trackCount = await db.playlistTrack.count({ where: { playlistId } });
+    if (destinationIndex >= trackCount) {
+      return NextResponse.json(
+        { error: "이동 경로 정보가 유효하지 않아요." },
+        { status: 400 },
+      );
+    }
+
+    await db.$transaction(async (tx) => {
+      // Same advisory-lock key as every other playlist mutation, so reorder can't race an add.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`playlist:${playlistId}`}))`;
+      // Temporarily move the target track to a position outside the unique bounds (-1)
+      await tx.playlistTrack.update({
+        where: { id: targetTrack.id },
+        data: { position: -1 },
+      });
+
+      if (sourceIndex < destinationIndex) {
+        await tx.playlistTrack.updateMany({
+          where: {
+            playlistId,
+            position: { gt: sourceIndex, lte: destinationIndex },
+          },
+          data: { position: { decrement: 1 } },
+        });
+      } else {
+        await tx.playlistTrack.updateMany({
+          where: {
+            playlistId,
+            position: { gte: destinationIndex, lt: sourceIndex },
+          },
+          data: { position: { increment: 1 } },
+        });
+      }
+
+      await tx.playlistTrack.update({
+        where: { id: targetTrack.id },
+        data: { position: destinationIndex },
+      });
+    });
+
+    return NextResponse.json({ success: true });
   },
 });

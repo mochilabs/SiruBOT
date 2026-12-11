@@ -131,26 +131,34 @@ function PlaylistsContent() {
 							목록
 						</Button>
 						<PlaylistDetail
-							activePlaylist={activePlaylist}
-							tracks={tracks}
-							detailLoading={detailLoading}
-							detailError={detailError}
-							onRetryDetail={() => { void mutateDetail(); }}
-							stats={stats}
-							formatTotalDuration={formatTotalDuration}
-							onOpenEdit={openEditModal}
-							onOpenDelete={openDeleteModal}
-							onOpenAddTrack={openAddTrackModal}
-							onRemoveTrack={handleRemoveTrack}
-							onRemoveTracks={handleRemoveTracks}
-							draggedIdx={draggedIdx}
-							reordering={reordering}
-							onDragStart={handleDragStart}
-							onDragOver={handleDragOver}
-							onDrop={handleDrop}
-							onDragEnd={handleDragEnd}
-							parentRef={parentRef}
-							rowVirtualizer={rowVirtualizer}
+							playlist={{
+								active: activePlaylist,
+								tracks,
+								loading: detailLoading,
+								error: detailError,
+								onRetry: () => { void mutateDetail(); },
+								stats,
+								formatTotalDuration,
+							}}
+							actions={{
+								onOpenEdit: openEditModal,
+								onOpenDelete: openDeleteModal,
+								onOpenAddTrack: openAddTrackModal,
+								onRemoveTrack: handleRemoveTrack,
+								onRemoveTracks: handleRemoveTracks,
+							}}
+							drag={{
+								draggedIdx,
+								reordering,
+								onStart: handleDragStart,
+								onOver: handleDragOver,
+								onDrop: handleDrop,
+								onEnd: handleDragEnd,
+							}}
+							virtual={{
+								parentRef,
+								rowVirtualizer,
+							}}
 						/>
 					</div>
 				}

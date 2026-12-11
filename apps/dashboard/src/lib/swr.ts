@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import useSWR, { type Fetcher, type SWRResponse } from "swr";
+import useSWR, { type Fetcher, type SWRConfiguration, type SWRResponse } from "swr";
 
 import { useSessionExpiredRedirect } from "@/hooks/use-session-redirect";
 import { ApiError, toApiError } from "@/lib/api-error";
@@ -30,12 +30,33 @@ export function createApiFetcher<T>(fallbackMessage: string, options?: { session
 	};
 }
 
-export function useAuthedSWR<T>(key: string | null, callbackUrl: string): SWRResponse<T> {
+export interface AuthedSWROptions<T> {
+	fetcher?: Fetcher<T, string>;
+	config?: SWRConfiguration<T>;
+	redirectOnUnauthenticated?: boolean;
+}
+
+export function useAuthedSWR<T>(
+	key: string | null,
+	callbackUrl: string | null,
+	options?: AuthedSWROptions<T>,
+): SWRResponse<T> {
 	const { status } = useSession();
-	const swr = useSWR<T>(status === "authenticated" ? key : null);
+	const authedKey = status === "authenticated" ? key : null;
+	const fetcher = options?.fetcher;
+	const config = options?.config;
+	const swr = useSWR<T>(
+		authedKey,
+		// Pass null (not undefined) when fetcher is absent with config so SWR's 3-arg normalize keeps `config`.
+		(fetcher ?? (config ? null : undefined)) as Fetcher<T, string> | null,
+		config,
+	);
 	// The session can still look authenticated after a failed token refresh, while the API answers 401.
-	const expired = status === "unauthenticated" || (swr.error instanceof ApiError && swr.error.status === 401);
-	useSessionExpiredRedirect(expired, callbackUrl);
+	const shouldRedirect = callbackUrl !== null && options?.redirectOnUnauthenticated !== false;
+	const expired =
+		shouldRedirect &&
+		(status === "unauthenticated" || (swr.error instanceof ApiError && swr.error.status === 401));
+	useSessionExpiredRedirect(expired, callbackUrl ?? "/");
 	return swr;
 }
 

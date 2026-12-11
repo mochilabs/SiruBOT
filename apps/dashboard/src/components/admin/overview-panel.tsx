@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
-import useSWR from "swr";
 
 import { StatCard } from "@/components/data/stat-card";
 import { DataApiSection } from "@/components/data-api-section";
@@ -15,7 +14,7 @@ import { SkeletonCard } from "@/components/ui/skeleton";
 import { VoiceServerSection } from "@/components/voice-server-section";
 import type { DataApiStatus } from "@/lib/data-api/types";
 import type { ShardsResponse } from "@/lib/shard-api";
-import { createApiFetcher } from "@/lib/swr";
+import { createApiFetcher, useAuthedSWR } from "@/lib/swr";
 import { cn } from "@/lib/utils";
 
 interface OverviewData {
@@ -39,9 +38,11 @@ interface OverviewData {
 const overviewFetcher = createApiFetcher<OverviewData>("현황 데이터를 불러오지 못했어요.");
 
 export function OverviewPanel() {
-	const { data, error, isLoading, isValidating, mutate } = useSWR<OverviewData>("/api/admin/overview", overviewFetcher, {
-		refreshInterval: 15_000,
-	});
+	const { data, error, isLoading, isValidating, mutate } = useAuthedSWR<OverviewData>(
+		"/api/admin/overview",
+		"/admin",
+		{ fetcher: overviewFetcher, config: { refreshInterval: 15_000 } },
+	);
 
 	if (isLoading && !data) {
 		return (

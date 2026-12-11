@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_GREETINGS, type GreetingConfig, type GreetingKind } from "@sirubot/utils/memberGreeting";
-import useSWR from "swr";
 
 import { ApiError, toApiError, toError } from "@/lib/api-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
@@ -51,7 +50,7 @@ async function patchGreeting(
 	return (await res.json()) as GreetingPair;
 }
 
-function useGreetingTest(guildUrl: string, redirectToLogin: () => void) {
+function useGreetingTest(guildId: string, guildUrl: string, redirectToLogin: () => void) {
 	const [tickets, setTickets] = useState<TestTicket[]>([]);
 	const [testResults, setTestResults] = useState<Record<GreetingKind, GreetingTestResult | null>>({
 		welcome: null,
@@ -59,11 +58,11 @@ function useGreetingTest(guildUrl: string, redirectToLogin: () => void) {
 	});
 
 	const polling = tickets.length > 0;
-	const { data: status, mutate: mutateStatus } = useSWR<GreetingTestStatus>(
-		polling ? `${guildUrl}/status` : null,
-		statusFetcher,
-		{ refreshInterval: 1_000 },
-	);
+	const { data: status, mutate: mutateStatus } = useGuildResource<GreetingTestStatus>(guildId, "/greeting/status", {
+		fetcher: statusFetcher,
+		enabled: polling,
+		refreshInterval: 1_000,
+	});
 
 	useEffect(() => {
 		if (!polling) return;
@@ -211,7 +210,7 @@ export function useGreetingKind(guildId: string, kind: GreetingKind) {
 		);
 	};
 
-	const { testPending, testResults, startTest } = useGreetingTest(guildUrl, redirectToLogin);
+	const { testPending, testResults, startTest } = useGreetingTest(guildId, guildUrl, redirectToLogin);
 	const saved = pair?.[kind] ?? DEFAULT_GREETINGS[kind];
 
 	return {

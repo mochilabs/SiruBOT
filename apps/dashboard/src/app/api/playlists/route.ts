@@ -15,28 +15,20 @@ export const GET = createGuildApiHandler({
   rate: READ_RATE,
   key: "playlists-get",
   handler: async ({ authz }) => {
-    try {
-      const userId = authz.userId;
-      await ensureUserAndFavorites(userId);
+    const userId = authz.userId;
+    await ensureUserAndFavorites(userId);
 
-      const playlists = await db.playlist.findMany({
-        where: { userId },
-        include: {
-          _count: {
-            select: { tracks: true },
-          },
+    const playlists = await db.playlist.findMany({
+      where: { userId },
+      include: {
+        _count: {
+          select: { tracks: true },
         },
-        orderBy: { createdAt: "desc" },
-      });
+      },
+      orderBy: { createdAt: "desc" },
+    });
 
-      return NextResponse.json({ playlists });
-    } catch (error) {
-      console.error("Failed to fetch playlists:", error);
-      return NextResponse.json(
-        { error: "플레이리스트를 불러오지 못했어요." },
-        { status: 500 },
-      );
-    }
+    return NextResponse.json({ playlists });
   },
 });
 
@@ -89,11 +81,7 @@ export const POST = createGuildApiHandler({
       if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
         return NextResponse.json({ error: "이미 같은 이름의 플레이리스트가 있어요." }, { status: 400 });
       }
-      console.error("Failed to create playlist:", error);
-      return NextResponse.json(
-        { error: "플레이리스트 생성에 실패했어요." },
-        { status: 500 },
-      );
+      throw error;
     }
   },
 });

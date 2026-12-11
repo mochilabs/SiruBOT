@@ -10,7 +10,7 @@ export interface PutAssetResult {
 	contentType: string;
 }
 
-const NOT_CONFIGURED_MESSAGE = "이미지 저장소가 설정되지 않았어요. (STORAGE_AUTH_KEY 또는 AUTH_KEY 미설정)";
+const NOT_CONFIGURED_MESSAGE = "이미지 저장소가 설정되지 않았어요. 관리자에게 문의해 주세요.";
 const NETWORK_MESSAGE = "이미지 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.";
 
 export async function putAssetObject(key: string, bytes: Uint8Array): Promise<PutAssetResult> {

@@ -30,42 +30,34 @@ export const POST = createGuildApiHandler({
   rate: HEAVY_WRITE_RATE,
   key: "custom-commands-refine",
   handler: async ({ request }) => {
-    try {
-      const body = await parseSettingBody(request, refineBodySchema, [
-        "prompt",
-        "currentSpec",
-        "history",
-      ]);
-      if (!body.ok) return body.response;
+    const body = await parseSettingBody(request, refineBodySchema, [
+      "prompt",
+      "currentSpec",
+      "history",
+    ]);
+    if (!body.ok) return body.response;
 
-      const result = await forwardDataApiPost<unknown>(
-        "/v1/ai/custom-command-refine",
-        body.data,
-        { timeoutMs: 60_000 },
-      );
-      if (!result.ok) {
-        return dataApiFailResponse(
-          result,
-          "AI 수정에 실패했어요. 잠시 후 다시 시도해 주세요.",
-        );
-      }
-
-      const payload = result.data as { spec?: unknown } | null;
-      const spec = customCommandSpecSchemaV2.safeParse(payload?.spec);
-      if (!spec.success) {
-        return NextResponse.json(
-          { error: "AI 수정 결과 형식이 올바르지 않아요. 다시 시도해 주세요." },
-          { status: 502 },
-        );
-      }
-
-      return NextResponse.json({ ok: true, spec: spec.data });
-    } catch (error) {
-      console.error("Failed to refine custom command:", error);
-      return NextResponse.json(
-        { error: "요청을 처리하지 못했어요." },
-        { status: 500 },
+    const result = await forwardDataApiPost<unknown>(
+      "/v1/ai/custom-command-refine",
+      body.data,
+      { timeoutMs: 60_000 },
+    );
+    if (!result.ok) {
+      return dataApiFailResponse(
+        result,
+        "AI 수정에 실패했어요. 잠시 후 다시 시도해 주세요.",
       );
     }
+
+    const payload = result.data as { spec?: unknown } | null;
+    const spec = customCommandSpecSchemaV2.safeParse(payload?.spec);
+    if (!spec.success) {
+      return NextResponse.json(
+        { error: "AI 수정 결과 형식이 올바르지 않아요. 다시 시도해 주세요." },
+        { status: 502 },
+      );
+    }
+
+    return NextResponse.json({ ok: true, spec: spec.data });
   },
 });

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
-import { fetchDataApi } from "@/lib/data-api/client";
+import { dataApiFailResponse, dataApiUserMessage, forwardDataApiGet } from "@/lib/data-api/client";
 import { READ_RATE } from "@/lib/rate-limit";
 
 const lyricsQuerySchema = z.object({
@@ -54,10 +54,20 @@ export const GET = createGuildApiHandler({
     if (source) params.set("source", source);
     if (videoId) params.set("videoId", videoId);
 
-    const data = await fetchDataApi<unknown>(`/v1/lyrics?${params}`);
-    const parsed = lyricsResponseSchema.safeParse(data);
+    const result = await forwardDataApiGet<unknown>(`/v1/lyrics?${params}`);
+    if (!result.ok) {
+      if (result.status === 404) {
+        return NextResponse.json({ error: "가사를 찾지 못했어요." }, { status: 404 });
+      }
+      return dataApiFailResponse(
+        { ...result, message: dataApiUserMessage(result.message, null) },
+        "가사를 불러오지 못했어요.",
+      );
+    }
+
+    const parsed = lyricsResponseSchema.safeParse(result.data);
     if (!parsed.success) {
-      return NextResponse.json({ error: "가사를 찾지 못했어요." }, { status: 404 });
+      return NextResponse.json({ error: "가사를 불러오지 못했어요." }, { status: 502 });
     }
     return NextResponse.json(parsed.data);
   },

@@ -1,65 +1,66 @@
 import { NextResponse } from "next/server";
-import { normalizeChatToolMode, normalizeEmbedFixTranslateLang } from "@sirubot/utils/chatTools";
+import { CHAT_TOOL_MODES, normalizeChatToolMode } from "@sirubot/utils/chatTools";
 import { validateCustomCommandPrefix } from "@sirubot/utils/customCommand";
-import { normalizeAiMode, normalizeRepeatMode, REPEAT_MODES } from "@sirubot/utils/guildSettingsContract";
+import { normalizeAiMode } from "@sirubot/utils/guildSettingsContract";
+import { snowflakeSchema } from "@sirubot/utils/snowflake";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { forwardDataApiDelete, notifyGuildSettingsChanged } from "@/lib/data-api/client";
 import { db } from "@/lib/db";
+import { normalizeGuildSettings } from "@/lib/guild-settings-mapper";
 import { MIXER_SETTING_KEYS, normalizeMixerToggles } from "@/lib/mixer-settings";
 import { PANEL_SETTING_KEYS } from "@/lib/panel-settings";
-import { PLAYER_VOLUME_MAX } from "@/lib/player-constants";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
-import { guildSettingsSchema, parseSettingBody } from "@/lib/schemas";
+import { aiSettingsSchema, guildSettingsSchema, parseSettingBody } from "@/lib/schemas";
 
-const snowflakeSchema = z.string().regex(/^\d{17,20}$/, "올바른 Discord 서버 ID 형식이 아니에요.");
-const nullableSnowflake = snowflakeSchema.nullable();
-
-const adminGuildPatchSchema = z.object({
-	volume: z.number().int().min(0).max(PLAYER_VOLUME_MAX).optional(),
-	ttsVolume: z.number().int().min(0).max(200).optional(),
-	ttsDuckLevel: z.number().min(0).max(1).optional(),
-	repeat: z.enum(REPEAT_MODES).optional(),
-	related: z.boolean().optional(),
-	enableController: z.boolean().optional(),
-	djRoleId: nullableSnowflake.optional(),
-	textChannelId: nullableSnowflake.optional(),
-	voiceChannelId: nullableSnowflake.optional(),
-	textChannelInputPlay: z.boolean().optional(),
-	textChannelMode: z.enum(["play", "select"]).optional(),
-	textChannelDeleteInput: z.boolean().optional(),
-	jtcEnabled: z.boolean().optional(),
-	jtcCategoryId: nullableSnowflake.optional(),
-	jtcMarkerChannelId: nullableSnowflake.optional(),
-	jtcTemplate: z.string().trim().min(1).max(80).optional(),
-	jtcUserLimit: z.number().int().min(0).max(99).optional(),
-	silenceSkip: z.boolean().optional(),
-	crossfadeEnabled: z.boolean().optional(),
-	automixEnabled: guildSettingsSchema.shape.automixEnabled,
-	crossfadeMs: z.number().int().min(1000).max(10000).optional(),
-	normalizationEnabled: z.boolean().optional(),
-	ttsAnnounceMode: z.enum(["sequential", "parallel", "interrupt"]).optional(),
-	aiMode: z.enum(["all", "channels", "off"]).optional(),
-	ttsMode: z.enum(["all", "channels", "off"]).optional(),
-	customCommandPrefix: z
-		.string()
-		.superRefine((val, ctx) => {
-			const err = validateCustomCommandPrefix(val);
-			if (err) {
-				ctx.addIssue({ code: "custom", message: err });
-			}
-		})
-		.optional(),
-	emojiEnlargeMode: z.enum(["all", "channels", "off"]).optional(),
-	quoteMode: z.enum(["all", "channels", "off"]).optional(),
-	embedFixMode: z.enum(["all", "channels", "off"]).optional(),
-	embedFixSuppressOriginal: z.boolean().optional(),
-	embedFixTranslateLang: z.enum(["off", "ko", "ja", "en"]).optional(),
-	countingEnabled: z.boolean().optional(),
-	countingChannelId: nullableSnowflake.optional(),
-	clearChatHistory: z.boolean().optional(),
-});
+const adminGuildPatchSchema = guildSettingsSchema
+	.pick({
+		volume: true,
+		ttsVolume: true,
+		ttsDuckLevel: true,
+		repeat: true,
+		related: true,
+		enableController: true,
+		djRoleId: true,
+		textChannelId: true,
+		voiceChannelId: true,
+		textChannelInputPlay: true,
+		textChannelMode: true,
+		textChannelDeleteInput: true,
+		jtcEnabled: true,
+		jtcCategoryId: true,
+		jtcMarkerChannelId: true,
+		jtcTemplate: true,
+		jtcUserLimit: true,
+		silenceSkip: true,
+		crossfadeEnabled: true,
+		automixEnabled: true,
+		crossfadeMs: true,
+		normalizationEnabled: true,
+		ttsAnnounceMode: true,
+		emojiEnlargeMode: true,
+		quoteMode: true,
+		embedFixMode: true,
+		embedFixSuppressOriginal: true,
+		embedFixTranslateLang: true,
+		countingEnabled: true,
+		countingChannelId: true,
+	})
+	.extend({
+		aiMode: aiSettingsSchema.shape.mode,
+		ttsMode: z.enum(CHAT_TOOL_MODES).optional(),
+		customCommandPrefix: z
+			.string()
+			.superRefine((val, ctx) => {
+				const err = validateCustomCommandPrefix(val);
+				if (err) {
+					ctx.addIssue({ code: "custom", message: err });
+				}
+			})
+			.optional(),
+		clearChatHistory: z.boolean().optional(),
+	});
 
 const ALLOWED_KEYS = Object.keys(adminGuildPatchSchema.shape);
 
@@ -85,42 +86,11 @@ async function loadGuildDetail(guildId: string) {
 	if (!guild) return null;
 
 	return {
+		...normalizeGuildSettings(guild),
 		id: guild.id,
-		volume: guild.volume,
-		ttsVolume: guild.ttsVolume,
-		ttsDuckLevel: guild.ttsDuckLevel,
-		repeat: normalizeRepeatMode(guild.repeat),
-		related: guild.related,
-		enableController: guild.enableController,
-		djRoleId: guild.djRoleId,
-		textChannelId: guild.textChannelId,
-		voiceChannelId: guild.voiceChannelId,
-		textChannelInputPlay: guild.textChannelInputPlay,
-		textChannelMode: ["play", "select"].includes(guild.textChannelMode) ? guild.textChannelMode : "play",
-		textChannelDeleteInput: guild.textChannelDeleteInput,
-		jtcEnabled: guild.jtcEnabled,
-		jtcCategoryId: guild.jtcCategoryId,
-		jtcMarkerChannelId: guild.jtcMarkerChannelId,
-		jtcTemplate: guild.jtcTemplate,
-		jtcUserLimit: guild.jtcUserLimit,
-		silenceSkip: guild.silenceSkip,
-		crossfadeEnabled: guild.crossfadeEnabled,
-		automixEnabled: guild.automixEnabled,
-		crossfadeMs: guild.crossfadeMs,
-		normalizationEnabled: guild.normalizationEnabled,
-		ttsAnnounceMode: ["sequential", "parallel", "interrupt"].includes(guild.ttsAnnounceMode)
-			? guild.ttsAnnounceMode
-			: "sequential",
 		aiMode: normalizeAiMode(guild.aiMode),
 		ttsMode: normalizeChatToolMode(guild.ttsMode),
 		customCommandPrefix: guild.customCommandPrefix,
-		emojiEnlargeMode: normalizeChatToolMode(guild.emojiEnlargeMode),
-		quoteMode: normalizeChatToolMode(guild.quoteMode),
-		embedFixMode: normalizeChatToolMode(guild.embedFixMode),
-		embedFixSuppressOriginal: guild.embedFixSuppressOriginal,
-		embedFixTranslateLang: normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang),
-		countingEnabled: guild.countingEnabled,
-		countingChannelId: guild.countingChannelId,
 		ticketConfig: guild.ticketConfig,
 		counts: {
 			customCommands: guild._count.customCommands,
@@ -144,16 +114,11 @@ export const GET = createGuildApiHandler({
 		if (!idParsed.success) {
 			return NextResponse.json({ error: "올바른 Discord 서버 ID 형식이 아니에요." }, { status: 400 });
 		}
-		try {
-			const detail = await loadGuildDetail(idParsed.data);
-			if (!detail) {
-				return NextResponse.json({ error: "등록된 서버 데이터를 찾을 수 없어요." }, { status: 404 });
-			}
-			return NextResponse.json({ guild: detail });
-		} catch (error) {
-			console.error("Failed to fetch admin guild detail:", error);
-			return NextResponse.json({ error: "서버 상세 정보를 불러오지 못했어요." }, { status: 500 });
+		const detail = await loadGuildDetail(idParsed.data);
+		if (!detail) {
+			return NextResponse.json({ error: "등록된 서버 데이터를 찾을 수 없어요." }, { status: 404 });
 		}
+		return NextResponse.json({ guild: detail });
 	},
 });
 
@@ -177,33 +142,28 @@ export const PATCH = createGuildApiHandler({
 			updateData.customCommandPrefix = fields.customCommandPrefix.trim();
 		}
 
-		try {
-			if (Object.keys(updateData).length > 0) {
-				await db.guild.upsert({
-					where: { id: guildId },
-					create: { id: guildId, ...updateData },
-					update: updateData,
-				});
-			}
-
-			if (clearChatHistory) {
-				await db.channelChatHistory.deleteMany({ where: { guildId } });
-			}
-
-			const touchesMixer = MIXER_SETTING_KEYS.some(
-				(key) => key in updateData,
-			);
-			const touchesPanel = PANEL_SETTING_KEYS.some((key) => key in updateData);
-			notifyGuildSettingsChanged(guildId, touchesMixer ? "mixer" : touchesPanel ? "panel" : undefined).catch((error) => {
-				console.warn(`Failed to notify guild settings change from admin (guild ${guildId}):`, error);
+		if (Object.keys(updateData).length > 0) {
+			await db.guild.upsert({
+				where: { id: guildId },
+				create: { id: guildId, ...updateData },
+				update: updateData,
 			});
-
-			const detail = await loadGuildDetail(guildId);
-			return NextResponse.json({ guild: detail });
-		} catch (error) {
-			console.error("Failed to update admin guild:", error);
-			return NextResponse.json({ error: "서버 데이터를 수정하지 못했어요." }, { status: 500 });
 		}
+
+		if (clearChatHistory) {
+			await db.channelChatHistory.deleteMany({ where: { guildId } });
+		}
+
+		const touchesMixer = MIXER_SETTING_KEYS.some(
+			(key) => key in updateData,
+		);
+		const touchesPanel = PANEL_SETTING_KEYS.some((key) => key in updateData);
+		notifyGuildSettingsChanged(guildId, touchesMixer ? "mixer" : touchesPanel ? "panel" : undefined).catch((error) => {
+			console.warn(`Failed to notify guild settings change from admin (guild ${guildId}):`, error);
+		});
+
+		const detail = await loadGuildDetail(guildId);
+		return NextResponse.json({ guild: detail });
 	},
 });
 

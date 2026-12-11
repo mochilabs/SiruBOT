@@ -26,15 +26,7 @@ export const GET = createGuildApiHandler({
   rate: READ_RATE,
   key: "ai-get",
   handler: async ({ guildId }) => {
-    try {
-      return NextResponse.json(await readPolicy(guildId));
-    } catch (error) {
-      console.error("Failed to load AI settings:", error);
-      return NextResponse.json(
-        { error: "요청을 처리하지 못했어요." },
-        { status: 500 },
-      );
-    }
+    return NextResponse.json(await readPolicy(guildId));
   },
 });
 
@@ -43,41 +35,33 @@ export const PUT = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "ai-put",
   handler: async ({ guildId, request }) => {
-    try {
-      const body = await parseSettingBody(request, aiSettingsSchema, ALLOWED_KEYS);
-      if (!body.ok) return body.response;
+    const body = await parseSettingBody(request, aiSettingsSchema, ALLOWED_KEYS);
+    if (!body.ok) return body.response;
 
-      const data: {
-        aiMode?: string;
-        aiChannelIds?: string[];
-      } = {};
-      const input = body.data;
+    const data: {
+      aiMode?: string;
+      aiChannelIds?: string[];
+    } = {};
+    const input = body.data;
 
-      if (input.mode !== undefined) data.aiMode = input.mode;
+    if (input.mode !== undefined) data.aiMode = input.mode;
 
-      if (input.channelIds !== undefined) {
-        data.aiChannelIds = [...new Set(input.channelIds)];
-      }
-
-      if (Object.keys(data).length > 0) {
-        await db.guild.upsert({
-          where: { id: guildId },
-          create: { id: guildId, ...data },
-          update: data,
-        });
-
-        notifyGuildSettingsChanged(guildId).catch((error) => {
-          console.warn(`Failed to notify AI settings change (guild ${guildId}):`, error);
-        });
-      }
-
-      return NextResponse.json(await readPolicy(guildId));
-    } catch (error) {
-      console.error("Failed to update AI settings:", error);
-      return NextResponse.json(
-        { error: "요청을 처리하지 못했어요." },
-        { status: 500 },
-      );
+    if (input.channelIds !== undefined) {
+      data.aiChannelIds = [...new Set(input.channelIds)];
     }
+
+    if (Object.keys(data).length > 0) {
+      await db.guild.upsert({
+        where: { id: guildId },
+        create: { id: guildId, ...data },
+        update: data,
+      });
+
+      notifyGuildSettingsChanged(guildId).catch((error) => {
+        console.warn(`Failed to notify AI settings change (guild ${guildId}):`, error);
+      });
+    }
+
+    return NextResponse.json(await readPolicy(guildId));
   },
 });

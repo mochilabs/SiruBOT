@@ -10,12 +10,7 @@ export const GET = createGuildApiHandler({
   rate: READ_RATE,
   key: "birthday-get",
   handler: async ({ guildId }) => {
-    try {
-      return NextResponse.json(await getBirthdaySettings(guildId));
-    } catch (error) {
-      console.error("Failed to load birthday settings:", error);
-      return NextResponse.json({ error: "요청을 처리하지 못했어요." }, { status: 500 });
-    }
+    return NextResponse.json(await getBirthdaySettings(guildId));
   },
 });
 
@@ -30,8 +25,7 @@ export const PUT = createGuildApiHandler({
       return NextResponse.json(await saveBirthdaySettings(guildId, data));
     } catch (error) {
       if (error instanceof BirthdayRejected) return NextResponse.json({ error: error.message }, { status: 400 });
-      console.error("Failed to save birthday settings:", error);
-      return NextResponse.json({ error: "요청을 처리하지 못했어요." }, { status: 500 });
+      throw error;
     }
   },
 });

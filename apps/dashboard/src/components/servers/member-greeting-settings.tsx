@@ -104,21 +104,27 @@ export function MemberGreetingSettings({
       {channelsError && <ChannelListError error={channelsError} onRetry={reloadChannels} />}
       {draft && (
         <GreetingSection
-          kind={kind}
-          guildId={guildId}
-          visible={visible}
-          guildName={guildName}
-          draft={draft}
-          saved={saved}
-          channels={channels}
-          saving={saving}
-          writer={writer}
-          withIntro={false}
-          testPending={testPending}
-          testResult={testResult}
-          onPatch={patch}
-          onReset={() => patch({ ...DEFAULT_GREETINGS[kind], enabled: draft.enabled, channelId: draft.channelId })}
-          onTest={startTest}
+          guild={{
+            id: guildId,
+            name: guildName,
+            visible,
+            channels,
+          }}
+          config={{
+            kind,
+            draft,
+            saved,
+            saving,
+            writer,
+            onPatch: patch,
+            onReset: () => patch({ ...DEFAULT_GREETINGS[kind], enabled: draft.enabled, channelId: draft.channelId }),
+          }}
+          layout={{ withIntro: false }}
+          test={{
+            pending: testPending,
+            result: testResult,
+            onTest: startTest,
+          }}
         />
       )}
     </FeaturePage>

@@ -56,17 +56,12 @@ export const GET = createGuildApiHandler({
 	rate: READ_RATE,
 	key: "asset-list",
 	handler: async ({ guildId }) => {
-		try {
-			const assets = await db.guildAsset.findMany({
-				where: { guildId },
-				orderBy: { createdAt: "desc" },
-				select: { id: true, name: true, url: true, mimeType: true, sizeBytes: true, createdAt: true }
-			});
-			return NextResponse.json({ assets: assets.map(toSummary) });
-		} catch (error) {
-			console.error("Failed to list guild assets:", error);
-			return NextResponse.json({ error: "요청을 처리하지 못했어요." }, { status: 500 });
-		}
+		const assets = await db.guildAsset.findMany({
+			where: { guildId },
+			orderBy: { createdAt: "desc" },
+			select: { id: true, name: true, url: true, mimeType: true, sizeBytes: true, createdAt: true }
+		});
+		return NextResponse.json({ assets: assets.map(toSummary) });
 	},
 });
 
@@ -145,9 +140,8 @@ export const POST = createGuildApiHandler({
 			}
 			return NextResponse.json({ asset: toSummary(asset) }, { status: 201 });
 		} catch (error) {
-			console.error("Failed to save guild asset metadata:", error);
 			await deleteAssetObject(ASSET_BUCKET, key).catch(() => undefined);
-			return NextResponse.json({ error: "요청을 처리하지 못했어요." }, { status: 500 });
+			throw error;
 		}
 	},
 });

@@ -77,16 +77,11 @@ export const GET = createGuildApiHandler({
 		if (!idParsed.success) {
 			return NextResponse.json({ error: "올바른 Discord 유저 ID 형식이 아니에요." }, { status: 400 });
 		}
-		try {
-			const detail = await loadUserDetail(idParsed.data);
-			if (!detail) {
-				return NextResponse.json({ error: "등록된 유저 데이터를 찾을 수 없어요." }, { status: 404 });
-			}
-			return NextResponse.json({ user: detail });
-		} catch (error) {
-			console.error("Failed to fetch admin user detail:", error);
-			return NextResponse.json({ error: "유저 상세 정보를 불러오지 못했어요." }, { status: 500 });
+		const detail = await loadUserDetail(idParsed.data);
+		if (!detail) {
+			return NextResponse.json({ error: "등록된 유저 데이터를 찾을 수 없어요." }, { status: 404 });
 		}
+		return NextResponse.json({ user: detail });
 	},
 });
 
@@ -109,41 +104,36 @@ export const PATCH = createGuildApiHandler({
 		if (data.birthDay !== undefined) userUpdate.birthDay = data.birthDay;
 		if (data.intro !== undefined) userUpdate.intro = data.intro && data.intro.length > 0 ? data.intro : null;
 
-		try {
-			if (Object.keys(userUpdate).length > 0) {
-				await db.user.upsert({
-					where: { id: userId },
-					create: { id: userId, ...userUpdate },
-					update: userUpdate,
-				});
-			}
-
-			if (data.longTermMemory !== undefined || data.clearShortTermMemory) {
-				const longTerm =
-					data.longTermMemory === undefined
-						? undefined
-						: data.longTermMemory === null || data.longTermMemory.trim().length === 0
-							? null
-							: data.longTermMemory;
-				await userMemoryStore.write(privateDataDb, userId, {
-					...(longTerm !== undefined ? { longTerm } : {}),
-					...(data.clearShortTermMemory ? { shortTerm: [] } : {}),
-				});
-			}
-
-			if (data.clearGameRecords) {
-				await db.gameRecord.deleteMany({ where: { userId } });
-			}
-			if (data.clearTtsSettings) {
-				await db.ttsUserSetting.deleteMany({ where: { userId } });
-			}
-
-			const detail = await loadUserDetail(userId);
-			return NextResponse.json({ user: detail });
-		} catch (error) {
-			console.error("Failed to update admin user:", error);
-			return NextResponse.json({ error: "유저 데이터를 수정하지 못했어요." }, { status: 500 });
+		if (Object.keys(userUpdate).length > 0) {
+			await db.user.upsert({
+				where: { id: userId },
+				create: { id: userId, ...userUpdate },
+				update: userUpdate,
+			});
 		}
+
+		if (data.longTermMemory !== undefined || data.clearShortTermMemory) {
+			const longTerm =
+				data.longTermMemory === undefined
+					? undefined
+					: data.longTermMemory === null || data.longTermMemory.trim().length === 0
+						? null
+						: data.longTermMemory;
+			await userMemoryStore.write(privateDataDb, userId, {
+				...(longTerm !== undefined ? { longTerm } : {}),
+				...(data.clearShortTermMemory ? { shortTerm: [] } : {}),
+			});
+		}
+
+		if (data.clearGameRecords) {
+			await db.gameRecord.deleteMany({ where: { userId } });
+		}
+		if (data.clearTtsSettings) {
+			await db.ttsUserSetting.deleteMany({ where: { userId } });
+		}
+
+		const detail = await loadUserDetail(userId);
+		return NextResponse.json({ user: detail });
 	},
 });
 
@@ -157,20 +147,15 @@ export const DELETE = createGuildApiHandler({
 			return NextResponse.json({ error: "올바른 Discord 유저 ID 형식이 아니에요." }, { status: 400 });
 		}
 		const userId = idParsed.data;
-		try {
-			await Promise.all([
-				db.userMemory.deleteMany({ where: { userId } }),
-				db.ttsUserSetting.deleteMany({ where: { userId } }),
-				db.gameRecord.deleteMany({ where: { userId } }),
-				db.user.updateMany({
-					where: { id: userId },
-					data: { birthMonth: null, birthDay: null, intro: null },
-				}),
-			]);
-			return NextResponse.json({ ok: true });
-		} catch (error) {
-			console.error("Failed to purge user data:", error);
-			return NextResponse.json({ error: "유저 개인정보 초기화에 실패했어요." }, { status: 500 });
-		}
+		await Promise.all([
+			db.userMemory.deleteMany({ where: { userId } }),
+			db.ttsUserSetting.deleteMany({ where: { userId } }),
+			db.gameRecord.deleteMany({ where: { userId } }),
+			db.user.updateMany({
+				where: { id: userId },
+				data: { birthMonth: null, birthDay: null, intro: null },
+			}),
+		]);
+		return NextResponse.json({ ok: true });
 	},
 });

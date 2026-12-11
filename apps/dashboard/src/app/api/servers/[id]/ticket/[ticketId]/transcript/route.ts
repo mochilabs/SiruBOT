@@ -24,7 +24,7 @@ export const GET = createGuildApiHandler({
 
 		const { url, authKey } = getDataApiEnv();
 		const base = url.replace(/\/+$/, "");
-		if (!authKey) return NextResponse.json({ error: "data-api 키가 설정되지 않았어요." }, { status: 503 });
+		if (!authKey) return NextResponse.json({ error: "대화 기록 저장소가 설정되지 않았어요." }, { status: 502 });
 
 		try {
 			const res = await fetch(`${base}/v1/storage/transcripts/${ticket.transcriptKey}`, {

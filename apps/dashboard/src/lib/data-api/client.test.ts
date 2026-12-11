@@ -105,9 +105,9 @@ describe("openDataApiStream", () => {
 });
 
 describe("forwardDataApiPost", () => {
-	it("키가 없으면 503으로 응답해요", async () => {
+	it("키가 없으면 502로 응답해요", async () => {
 		const { forwardDataApiPost } = await loadClient({});
-		await expect(forwardDataApiPost("/v1/x", { a: 1 })).resolves.toEqual({ ok: false, status: 503, message: null });
+		await expect(forwardDataApiPost("/v1/x", { a: 1 })).resolves.toEqual({ ok: false, status: 502, message: null });
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
@@ -158,9 +158,9 @@ describe("forwardDataApiPost", () => {
 });
 
 describe("forwardDataApiGet", () => {
-	it("키가 없으면 503, 성공은 data, 실패는 status·message를 그대로 전달해요", async () => {
+	it("키가 없으면 502, 성공은 data, 실패는 status·message를 그대로 전달해요", async () => {
 		const { forwardDataApiGet } = await loadClient({});
-		await expect(forwardDataApiGet("/v1/guilds/1/channels")).resolves.toEqual({ ok: false, status: 503, message: null });
+		await expect(forwardDataApiGet("/v1/guilds/1/channels")).resolves.toEqual({ ok: false, status: 502, message: null });
 
 		const withKey = await loadClient({ AUTH_KEY: "secret" });
 		fetchMock.mockResolvedValueOnce(okJson({ channels: [] }));
@@ -202,7 +202,7 @@ describe("forwardDataApiImage", () => {
 		await expect(forwardDataApiImage("/v1/render", {})).resolves.toEqual({ ok: false, status: 502, message: null });
 
 		const noKey = await loadClient({});
-		await expect(noKey.forwardDataApiImage("/v1/render", {})).resolves.toEqual({ ok: false, status: 503, message: null });
+		await expect(noKey.forwardDataApiImage("/v1/render", {})).resolves.toEqual({ ok: false, status: 502, message: null });
 	});
 });
 

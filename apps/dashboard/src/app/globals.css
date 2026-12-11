@@ -343,6 +343,10 @@
 	--color-rank-2: var(--rank-2);
 	--color-rank-3: var(--rank-3);
 	--color-dot-neutral: var(--dot-neutral);
+	--color-coffee: #7a4e3a;
+	--color-coffee-highlight: #9a6a52;
+	--color-stage-sunset: #3a2230;
+	--color-stage-night: #1d2340;
 }
 
 /* Component-independent utilities */

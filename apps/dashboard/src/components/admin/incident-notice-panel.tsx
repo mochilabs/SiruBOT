@@ -7,16 +7,16 @@ import {
 	incidentNoticeInputSchema,
 } from "@sirubot/utils/incidentNotice";
 import { Megaphone, Trash2 } from "lucide-react";
-import useSWR from "swr";
 
 import { InfoBox, PanelHeader, RetryLink, WarningBox } from "@/components/servers/settings-shared";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
 import { SkeletonCard } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { notifyApiError } from "@/lib/notify";
-import { createApiFetcher } from "@/lib/swr";
+import { createApiFetcher, useAuthedSWR } from "@/lib/swr";
 
 const EXPIRY_OPTIONS = [
 	{ minutes: 30, label: "30분" },
@@ -34,10 +34,10 @@ function formatExpiry(expiresAt: number): string {
 }
 
 export function IncidentNoticePanel() {
-	const { data, error, isLoading, mutate } = useSWR<{ notice: IncidentNotice | null }>(
+	const { data, error, isLoading, mutate } = useAuthedSWR<{ notice: IncidentNotice | null }>(
 		"/api/admin/incident-notice",
-		noticeFetcher,
-		{ refreshInterval: 30_000 },
+		"/admin",
+		{ fetcher: noticeFetcher, config: { refreshInterval: 30_000 } },
 	);
 	const [message, setMessage] = useState("");
 	const [expiresInMinutes, setExpiresInMinutes] = useState<number>(60);
@@ -124,9 +124,9 @@ export function IncidentNoticePanel() {
 			)}
 
 			<div className="space-y-3">
-				<label htmlFor="incident-notice-message" className="text-sm font-bold text-foreground">
+				<Label htmlFor="incident-notice-message" className="text-sm font-bold text-foreground">
 					새 공지 {notice ? "(올리면 지금 공지를 덮어써요)" : ""}
-				</label>
+				</Label>
 				<Textarea
 					id="incident-notice-message"
 					value={message}
@@ -150,7 +150,8 @@ export function IncidentNoticePanel() {
 								key={option.minutes}
 								type="button"
 								size="sm"
-								variant={expiresInMinutes === option.minutes ? "primary" : "secondary"}
+								variant="state-toggle"
+								active={expiresInMinutes === option.minutes}
 								aria-pressed={expiresInMinutes === option.minutes}
 								onClick={() => setExpiresInMinutes(option.minutes)}
 							>

@@ -1,5 +1,6 @@
-import { type RepeatModeSetting, THEME_PRESET_LABELS } from "@sirubot/utils/guildSettingsContract";
+import { THEME_PRESET_LABELS } from "@sirubot/utils/guildSettingsContract";
 
+import { REPEAT_MODE_LABELS } from "@/lib/guild-settings-options";
 import type { ServerSummary } from "@/lib/server-summary-schema";
 import type { DiscordChannelSummary } from "@/types/discord";
 
@@ -20,12 +21,6 @@ export interface FeatureStatusLookups {
 
 const FAILED_STATUS: StatusLine = { text: "상태를 불러오지 못했어요", tone: "warning" };
 const OFF_STATUS: StatusLine = { text: "꺼짐", tone: "muted" };
-
-const REPEAT_LABELS: Record<RepeatModeSetting, string> = {
-	off: "반복 없음",
-	track: "한 곡 반복",
-	queue: "전체 반복",
-};
 
 function formatChannel(channelId: string, channels: FeatureStatusLookups["channels"]): string {
 	if (channels === null) return "채널 지정됨";
@@ -102,7 +97,7 @@ export function featureStatusLine(
 			const data = features.music;
 			if (!data) return FAILED_STATUS;
 			return {
-				text: `볼륨 ${data.volume}%, ${REPEAT_LABELS[data.repeat]}, 관련곡 ${data.related ? "켬" : "끔"}`,
+				text: `볼륨 ${data.volume}%, ${REPEAT_MODE_LABELS[data.repeat]}, 관련곡 ${data.related ? "켬" : "끔"}`,
 				tone: "default",
 			};
 		}

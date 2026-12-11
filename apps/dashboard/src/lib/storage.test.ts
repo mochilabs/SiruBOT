@@ -46,7 +46,7 @@ describe("putAssetObject", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
 		await expect(putAssetObject("guild/a.png", PNG_BYTES)).rejects.toThrow(
-			"이미지 저장소가 설정되지 않았어요. (STORAGE_AUTH_KEY 또는 AUTH_KEY 미설정)",
+			"이미지 저장소가 설정되지 않았어요. 관리자에게 문의해 주세요.",
 		);
 		expect(fetchMock).not.toHaveBeenCalled();
 		expect(warn).toHaveBeenCalled();

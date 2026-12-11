@@ -4,7 +4,7 @@ import { NumberRoll } from "@/components/motion/primitives";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { formatMemory, formatRelativeTime } from "@/lib/format";
-import type { ShardProcessInfo } from "@/lib/shard-api";
+import type { PublicShardProcessInfo, ShardProcessInfo } from "@/lib/shard-api";
 
 function ProcessStatusBadge({ status }: { status: string }) {
 	const normalized = status.toLowerCase();
@@ -19,11 +19,13 @@ function ProcessStatusBadge({ status }: { status: string }) {
 	return <Badge variant={variant}>{label}</Badge>;
 }
 
-export function ProcessCard({ process, index }: { process: ShardProcessInfo; index: number }) {
+export function ProcessCard({ process, index }: { process: ShardProcessInfo | PublicShardProcessInfo; index: number }) {
+	const memoryLabel = "memoryMB" in process ? `${process.memoryMB}MB` : formatMemory(process.memoryUsage);
+	const wsId = "wsId" in process ? process.wsId : undefined;
 	const stats = [
 		{ label: "함께하는 서버", value: <NumberRoll value={process.guilds} /> },
 		{ label: "재생 중인 노래", value: <NumberRoll value={process.players} /> },
-		{ label: "메모리", value: formatMemory(process.memoryUsage) },
+		{ label: "메모리", value: memoryLabel },
 		{ label: "운영 시간", value: formatUptime(process.uptime) },
 	];
 
@@ -32,7 +34,7 @@ export function ProcessCard({ process, index }: { process: ShardProcessInfo; ind
 			<div className="flex items-center justify-between gap-4">
 				<div>
 					<h3 className="text-lg font-semibold text-foreground">프로세스 #{index + 1}</h3>
-					<p className="text-xs font-mono text-muted-foreground uppercase">{process.wsId.slice(0, 12)}</p>
+					{wsId ? <p className="text-xs font-mono text-muted-foreground uppercase">{wsId.slice(0, 12)}</p> : null}
 				</div>
 				<ProcessStatusBadge status={process.status} />
 			</div>

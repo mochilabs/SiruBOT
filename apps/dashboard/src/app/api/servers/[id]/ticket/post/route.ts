@@ -18,27 +18,19 @@ export const POST = createGuildApiHandler({
   key: "ticket-panel-post",
   schema: postSchema,
   handler: async ({ guildId, data }) => {
-    try {
-      const result = await requestPanelPost(guildId, "ticket", {
-        channelId: data.channelId,
-      });
-      if (!result.ok) {
-        return NextResponse.json(
-          { error: result.error ?? "티켓 패널을 게시하지 못했어요." },
-          { status: result.status >= 400 ? result.status : 502 },
-        );
-      }
-      return NextResponse.json({
-        ok: true,
-        messageId: result.messageId,
-        channelId: result.channelId,
-      });
-    } catch (error) {
-      console.error("Failed to post ticket panel:", error);
+    const result = await requestPanelPost(guildId, "ticket", {
+      channelId: data.channelId,
+    });
+    if (!result.ok) {
       return NextResponse.json(
-        { error: "요청을 처리하지 못했어요." },
-        { status: 500 },
+        { error: result.error ?? "티켓 패널을 게시하지 못했어요." },
+        { status: result.status >= 400 ? result.status : 502 },
       );
     }
+    return NextResponse.json({
+      ok: true,
+      messageId: result.messageId,
+      channelId: result.channelId,
+    });
   },
 });

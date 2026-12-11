@@ -145,21 +145,45 @@ function textBounds(ctx: CanvasRenderingContext2D, layer: GreetingTextLayer, cx:
 	return { x: left, y: cy - h / 2, w, h };
 }
 
+const SHAPE_LABELS = { rect: "사각형", circle: "원", triangle: "삼각형", diamond: "마름모", hexagon: "육각형", star: "별", heart: "하트" } as const;
+
+type LayerOfType<K extends GreetingLayer["type"]> = Extract<GreetingLayer, { type: K }>;
+
+interface LayerRegistryEntry<K extends GreetingLayer["type"]> {
+	bounds: (ctx: CanvasRenderingContext2D, layer: LayerOfType<K>, cx: number, cy: number) => Box;
+	label: (layer: LayerOfType<K>) => string;
+}
+
+export const LAYER_REGISTRY: { [K in GreetingLayer["type"]]: LayerRegistryEntry<K> } = {
+	text: {
+		bounds: (ctx, layer, cx, cy) => textBounds(ctx, layer, cx, cy),
+		label: (layer) => layer.text.trim() || "텍스트",
+	},
+	avatar: {
+		bounds: (_ctx, layer, cx, cy) => {
+			const d = layer.size + (layer.ringWidth ?? 6) * 2;
+			return { x: cx - d / 2, y: cy - d / 2, w: d, h: d };
+		},
+		label: () => "아바타",
+	},
+	image: {
+		bounds: (_ctx, layer, cx, cy) => ({ x: cx - layer.width / 2, y: cy - layer.height / 2, w: layer.width, h: layer.height }),
+		label: () => "이미지",
+	},
+	shape: {
+		bounds: (_ctx, layer, cx, cy) => ({ x: cx - layer.width / 2, y: cy - layer.height / 2, w: layer.width, h: layer.height }),
+		label: (layer) => SHAPE_LABELS[layer.shape],
+	},
+};
+
+function getLayerRegistryEntry<L extends GreetingLayer>(layer: L): LayerRegistryEntry<L["type"]> {
+	return LAYER_REGISTRY[layer.type] as unknown as LayerRegistryEntry<L["type"]>;
+}
+
 export function layerBounds(ctx: CanvasRenderingContext2D, layer: GreetingLayer): Box {
 	const cx = (layer.x / 100) * CARD_W;
 	const cy = (layer.y / 100) * CARD_H;
-	switch (layer.type) {
-		case "text":
-			return textBounds(ctx, layer, cx, cy);
-		case "avatar": {
-			const d = layer.size + (layer.ringWidth ?? 6) * 2;
-			return { x: cx - d / 2, y: cy - d / 2, w: d, h: d };
-		}
-		case "image":
-			return { x: cx - layer.width / 2, y: cy - layer.height / 2, w: layer.width, h: layer.height };
-		case "shape":
-			return { x: cx - layer.width / 2, y: cy - layer.height / 2, w: layer.width, h: layer.height };
-	}
+	return getLayerRegistryEntry(layer).bounds(ctx, layer, cx, cy);
 }
 
 export function hitTestLayer(ctx: CanvasRenderingContext2D, layers: readonly GreetingLayer[], px: number, py: number): GreetingLayer | null {
@@ -191,17 +215,6 @@ export function createShapeLayer(): GreetingShapeLayer {
 	return { id: crypto.randomUUID(), type: "shape", shape: "rect", x: 50, y: 50, width: 400, height: 200, color: "#ff85c1", opacity: 0.6 };
 }
 
-const SHAPE_LABELS = { rect: "사각형", circle: "원", triangle: "삼각형", diamond: "마름모", hexagon: "육각형", star: "별", heart: "하트" } as const;
-
 export function layerLabel(layer: GreetingLayer): string {
-	switch (layer.type) {
-		case "text":
-			return layer.text.trim() || "텍스트";
-		case "avatar":
-			return "아바타";
-		case "image":
-			return "이미지";
-		case "shape":
-			return SHAPE_LABELS[layer.shape];
-	}
+	return getLayerRegistryEntry(layer).label(layer);
 }

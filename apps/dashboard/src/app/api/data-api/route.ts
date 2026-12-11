@@ -12,7 +12,7 @@ export const GET = createGuildApiHandler({
   handler: async () => {
     const data = await fetchDataApi<DataApiStatus>("/v1/status");
     if (!data)
-      return NextResponse.json({ error: "데이터 API 상태를 불러오지 못했어요." }, { status: 500 });
+      return NextResponse.json({ error: "데이터 API 상태를 불러오지 못했어요." }, { status: 502 });
     return NextResponse.json(data);
   },
 });

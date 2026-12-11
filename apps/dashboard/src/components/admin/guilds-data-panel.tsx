@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Search, Server, Settings2 } from "lucide-react";
-import useSWR from "swr";
 
 import { GuildEditDialog } from "@/components/admin/guild-edit-dialog";
 import { EmptyState } from "@/components/primitives/empty-state";
@@ -17,7 +16,7 @@ import { SkeletonCard } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { useDebounce } from "@/hooks/use-debounce";
 import { formatRelativeTimeFromISO } from "@/lib/format";
-import { createApiFetcher } from "@/lib/swr";
+import { createApiFetcher, useAuthedSWR } from "@/lib/swr";
 import { cn } from "@/lib/utils";
 
 const AI_MODE_LABELS: Record<string, string> = { all: "AI 전체 채널", channels: "AI 지정 채널", off: "AI 꺼짐" };
@@ -61,7 +60,9 @@ export function GuildsDataPanel() {
 	const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
 
 	const swrKey = `/api/admin/guilds${debouncedQuery ? `?q=${encodeURIComponent(debouncedQuery)}` : ""}`;
-	const { data, error, isLoading, mutate } = useSWR<{ guilds: AdminGuildSummary[] }>(swrKey, guildsFetcher);
+	const { data, error, isLoading, mutate } = useAuthedSWR<{ guilds: AdminGuildSummary[] }>(swrKey, "/admin", {
+		fetcher: guildsFetcher,
+	});
 
 	const guilds = data?.guilds ?? [];
 

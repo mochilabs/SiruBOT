@@ -7,11 +7,13 @@ import { SWRConfig } from "swr";
 
 import { ThemeColorSync } from "@/components/theme-color-sync";
 import { Toaster } from "@/components/ui/toast";
-import { fetcher } from "@/lib/fetcher";
+import { createApiFetcher } from "@/lib/swr";
+
+const defaultFetcher = createApiFetcher<unknown>("요청을 처리하지 못했어요.");
 
 export function Providers({ children }: { children: React.ReactNode }) {
 	return (
-		<SWRConfig value={{ fetcher, revalidateOnFocus: false, dedupingInterval: 5000, errorRetryCount: 3 }}>
+		<SWRConfig value={{ fetcher: defaultFetcher, revalidateOnFocus: false, dedupingInterval: 5000, errorRetryCount: 3 }}>
 			<ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
 				<ThemeColorSync />
 				<LazyMotion features={domAnimation}>

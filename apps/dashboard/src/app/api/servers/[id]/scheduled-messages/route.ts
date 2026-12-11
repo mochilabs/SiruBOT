@@ -15,16 +15,11 @@ export const GET = createGuildApiHandler({
   rate: READ_RATE,
   key: "scheduled-messages-get",
   handler: async ({ guildId }) => {
-    try {
-      const [items, settings] = await Promise.all([
-        listScheduledMessages(guildId),
-        getScheduledMessageSettings(guildId),
-      ]);
-      return NextResponse.json({ items, settings });
-    } catch (error) {
-      console.error("Failed to load scheduled messages:", error);
-      return NextResponse.json({ error: "요청을 처리하지 못했어요." }, { status: 500 });
-    }
+    const [items, settings] = await Promise.all([
+      listScheduledMessages(guildId),
+      getScheduledMessageSettings(guildId),
+    ]);
+    return NextResponse.json({ items, settings });
   },
 });
 
@@ -42,8 +37,7 @@ export const POST = createGuildApiHandler({
         const status = error.code === "limit" || error.code === "interval" ? 409 : 400;
         return NextResponse.json({ error: error.message }, { status });
       }
-      console.error("Failed to create scheduled message:", error);
-      return NextResponse.json({ error: "요청을 처리하지 못했어요." }, { status: 500 });
+      throw error;
     }
   },
 });

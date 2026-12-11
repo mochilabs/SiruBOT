@@ -6,7 +6,7 @@ import { Check, Search, X } from "lucide-react";
 
 import { ExpandChevron } from "@/components/motion/form-icons";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
 
 export interface SearchableOption {
@@ -173,27 +173,30 @@ export function SearchableSelect(props: SearchableSelectProps) {
 					>
 						{searchable && (
 							<div className="border-b border-border/50 p-2.5">
-								<div className="relative">
-									<Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-									<Input
+								<InputGroup className="h-8 bg-input">
+									<InputGroupAddon>
+										<Search className="size-3.5" aria-hidden />
+									</InputGroupAddon>
+									<InputGroupInput
 										ref={searchRef}
 										value={search}
 										onChange={(event) => setSearch(event.target.value)}
 										placeholder={searchPlaceholder}
-										className="h-8 pl-8 pr-7 text-xs"
+										className="h-8 text-xs"
 										aria-label="검색"
 									/>
 									{search ? (
-										<Button
-											variant="icon"
-											size="icon-xs"
-											icon={<X className="size-3.5" aria-hidden />}
-											onClick={() => setSearch("")}
-											aria-label="검색어 지우기"
-											className="absolute right-1 top-1/2 -translate-y-1/2"
-										/>
+										<InputGroupAddon align="inline-end">
+											<InputGroupButton
+												size="icon-xs"
+												onClick={() => setSearch("")}
+												aria-label="검색어 지우기"
+											>
+												<X className="size-3.5" aria-hidden />
+											</InputGroupButton>
+										</InputGroupAddon>
 									) : null}
-								</div>
+								</InputGroup>
 							</div>
 						)}
 						<SelectPrimitive.List className="max-h-60 space-y-0.5 overflow-y-auto p-1.5">

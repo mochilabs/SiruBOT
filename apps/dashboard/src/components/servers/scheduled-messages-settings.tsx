@@ -11,7 +11,6 @@ import {
   type ScheduledMessageSettings,
 } from "@sirubot/utils/scheduledMessage";
 import { CalendarClock, Plus, Trash2 } from "lucide-react";
-import useSWR from "swr";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
@@ -30,7 +29,7 @@ import { toApiError, toError } from "@/lib/api-error";
 import { kstNow } from "@/lib/date-time";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import type { ScheduledMessageItem } from "@/lib/scheduled-messages";
-import { createApiFetcher } from "@/lib/swr";
+import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
 import { CollectionAddPanel, CollectionEmpty, CollectionList, CollectionRow, CollectionSection } from "./feature-collection";
@@ -83,8 +82,11 @@ function snippet(text: string, max: number): string {
 }
 
 export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
-  const base = `/api/servers/${guildId}/scheduled-messages`;
-  const { data, error, mutate } = useSWR<ScheduledMessagesPayload>(base, fetcher);
+  const { data, error, mutate, guildUrl: base } = useGuildResource<ScheduledMessagesPayload>(
+    guildId,
+    "/scheduled-messages",
+    { fetcher },
+  );
   const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, true);
 
   const [channelId, setChannelId] = useState("");

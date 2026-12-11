@@ -41,38 +41,33 @@ export const PATCH = createGuildApiHandler({
 		}
 
 		const data = parsed.data;
-		try {
-			const updated = await db.socialSubscription.update({
-				where: { id: subId },
-				data,
-				select: {
-					id: true,
-					guildId: true,
-					platform: true,
-					sourcePlatformId: true,
-					sourceName: true,
-					targetChannelId: true,
-					messageTemplate: true,
-					webhookName: true,
-					webhookAvatarUrl: true,
-					showThumbnail: true,
-					status: true,
-					createdAt: true,
-					updatedAt: true,
-				},
-			});
+		const updated = await db.socialSubscription.update({
+			where: { id: subId },
+			data,
+			select: {
+				id: true,
+				guildId: true,
+				platform: true,
+				sourcePlatformId: true,
+				sourceName: true,
+				targetChannelId: true,
+				messageTemplate: true,
+				webhookName: true,
+				webhookAvatarUrl: true,
+				showThumbnail: true,
+				status: true,
+				createdAt: true,
+				updatedAt: true,
+			},
+		});
 
-			return NextResponse.json({
-				subscription: {
-					...updated,
-					createdAt: updated.createdAt.toISOString(),
-					updatedAt: updated.updatedAt.toISOString(),
-				},
-			});
-		} catch (error) {
-			console.error("Failed to update admin social subscription:", error);
-			return NextResponse.json({ error: "소셜 알림 구독을 수정하지 못했어요." }, { status: 500 });
-		}
+		return NextResponse.json({
+			subscription: {
+				...updated,
+				createdAt: updated.createdAt.toISOString(),
+				updatedAt: updated.updatedAt.toISOString(),
+			},
+		});
 	},
 });
 
@@ -95,22 +90,17 @@ export const DELETE = createGuildApiHandler({
 			return NextResponse.json({ error: "찾을 수 없는 소셜 알림 구독이에요." }, { status: 404 });
 		}
 
-		try {
-			const proxyRes = await forwardDataApiPost<{ ok: boolean }>(
-				`/v1/guilds/${encodeURIComponent(existing.guildId)}/social/subscriptions/${encodeURIComponent(subId)}`,
-				undefined,
-				{ method: "DELETE" },
+		const proxyRes = await forwardDataApiPost<{ ok: boolean }>(
+			`/v1/guilds/${encodeURIComponent(existing.guildId)}/social/subscriptions/${encodeURIComponent(subId)}`,
+			undefined,
+			{ method: "DELETE" },
+		);
+		if (!proxyRes.ok) {
+			return NextResponse.json(
+				{ error: "알림 서버에서 구독을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
+				{ status: 502 },
 			);
-			if (!proxyRes.ok) {
-				return NextResponse.json(
-					{ error: "알림 서버에서 구독을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
-					{ status: 502 },
-				);
-			}
-			return NextResponse.json({ ok: true });
-		} catch (error) {
-			console.error("Failed to delete admin social subscription:", error);
-			return NextResponse.json({ error: "소셜 알림 구독을 삭제하지 못했어요." }, { status: 500 });
 		}
+		return NextResponse.json({ ok: true });
 	},
 });

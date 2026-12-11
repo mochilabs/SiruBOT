@@ -124,44 +124,40 @@ export function useGreetingToggle({ kind, field, draft, saved, locked, writer, o
   };
 }
 
-interface GreetingSectionProps {
-  guildId: string;
-  visible: boolean;
-  guildName: string | null;
-  kind: GreetingCardKind;
-  draft: GreetingConfig;
-  saved: GreetingConfig;
-  channels: DiscordChannelSummary[] | null;
-  saving: boolean;
-  writer: GreetingFieldWriter;
-  withEnabledRow?: boolean;
-  withIntro?: boolean;
+export interface GreetingSectionProps {
+  guild: {
+    id: string;
+    name: string | null;
+    visible: boolean;
+    channels: DiscordChannelSummary[] | null;
+  };
+  config: {
+    kind: GreetingCardKind;
+    draft: GreetingConfig;
+    saved: GreetingConfig;
+    saving: boolean;
+    writer: GreetingFieldWriter;
+    onPatch: (next: GreetingConfig) => void;
+    onReset: () => void;
+  };
+  layout?: {
+    withEnabledRow?: boolean;
+    withIntro?: boolean;
+  };
+  test?: {
+    pending?: boolean;
+    result?: GreetingTestResult | null;
+    onTest?: () => Promise<void>;
+  };
   children?: ReactNode;
-  testPending?: boolean;
-  testResult?: GreetingTestResult | null;
-  onPatch: (next: GreetingConfig) => void;
-  onReset: () => void;
-  onTest?: () => Promise<void>;
 }
 
 export function GreetingSection({
-  guildId,
-  visible,
-  guildName,
-  kind,
-  draft,
-  saved,
-  channels,
-  saving,
-  writer,
-  withEnabledRow = false,
-  withIntro = true,
+  guild: { id: guildId, name: guildName, visible, channels },
+  config: { kind, draft, saved, saving, writer, onPatch, onReset },
+  layout: { withEnabledRow = false, withIntro = true } = {},
+  test: { pending: testPending, result: testResult, onTest } = {},
   children,
-  testPending,
-  testResult,
-  onPatch,
-  onReset,
-  onTest,
 }: GreetingSectionProps) {
   const meta = GREETING_META[kind];
   const toggleOptions = { kind, draft, saved, locked: saving, writer, onPatch };

@@ -1,7 +1,5 @@
 "use client";
 
-import useSWR from "swr";
-
 import { StatCard } from "@/components/data/stat-card";
 import { RefreshSpinIcon } from "@/components/motion/ui-icons";
 import { EmptyState } from "@/components/primitives/empty-state";
@@ -9,7 +7,7 @@ import { PanelHeader, RetryLink, WarningBox } from "@/components/servers/setting
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SkeletonCard } from "@/components/ui/skeleton";
-import { createApiFetcher } from "@/lib/swr";
+import { createApiFetcher, useAuthedSWR } from "@/lib/swr";
 import type { AdminUsageResponse } from "@/lib/usage-summary";
 
 const usageFetcher = createApiFetcher<AdminUsageResponse>("사용 지표를 불러오지 못했어요.");
@@ -24,9 +22,11 @@ const PLAYBACK_LABELS: Record<string, string> = {
 const formatCount = (n: number) => n.toLocaleString("ko-KR");
 
 export function UsagePanel() {
-	const { data, error, isLoading, isValidating, mutate } = useSWR<AdminUsageResponse>("/api/admin/usage", usageFetcher, {
-		refreshInterval: 60_000,
-	});
+	const { data, error, isLoading, isValidating, mutate } = useAuthedSWR<AdminUsageResponse>(
+		"/api/admin/usage",
+		"/admin",
+		{ fetcher: usageFetcher, config: { refreshInterval: 60_000 } },
+	);
 
 	if (isLoading && !data) {
 		return (

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Search, Settings2, UserRound } from "lucide-react";
-import useSWR from "swr";
 
 import { UserEditDialog } from "@/components/admin/user-edit-dialog";
 import { EmptyState } from "@/components/primitives/empty-state";
@@ -15,7 +14,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { SkeletonCard } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { useDebounce } from "@/hooks/use-debounce";
-import { createApiFetcher } from "@/lib/swr";
+import { createApiFetcher, useAuthedSWR } from "@/lib/swr";
 
 interface AdminUserSummary {
 	id: string;
@@ -42,7 +41,9 @@ export function UsersDataPanel() {
 	const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
 
 	const swrKey = `/api/admin/users${debouncedQuery ? `?q=${encodeURIComponent(debouncedQuery)}` : ""}`;
-	const { data, error, isLoading, mutate } = useSWR<{ users: AdminUserSummary[] }>(swrKey, usersFetcher);
+	const { data, error, isLoading, mutate } = useAuthedSWR<{ users: AdminUserSummary[] }>(swrKey, "/admin", {
+		fetcher: usersFetcher,
+	});
 
 	const users = data?.users ?? [];
 

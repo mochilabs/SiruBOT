@@ -50,23 +50,31 @@ let host: HTMLDivElement;
 function renderDetail(draggedIdx: number | null, parentRef: React.RefObject<HTMLDivElement | null> = { current: null }) {
   return (
     <PlaylistDetail
-      activePlaylist={activePlaylist}
-      tracks={tracks}
-      detailLoading={false}
-      stats={{ count: tracks.length, duration: 360000 }}
-      formatTotalDuration={(ms) => `${ms}ms`}
-      onOpenEdit={() => {}}
-      onOpenDelete={() => {}}
-      onOpenAddTrack={() => {}}
-      onRemoveTrack={() => {}}
-      onRemoveTracks={removeTracks}
-      draggedIdx={draggedIdx}
-      onDragStart={dragStart}
-      onDragOver={() => {}}
-      onDrop={drop}
-      onDragEnd={dragEnd}
-      parentRef={parentRef}
-      rowVirtualizer={rowVirtualizer}
+      playlist={{
+        active: activePlaylist,
+        tracks,
+        loading: false,
+        stats: { count: tracks.length, duration: 360000 },
+        formatTotalDuration: (ms) => `${ms}ms`,
+      }}
+      actions={{
+        onOpenEdit: () => {},
+        onOpenDelete: () => {},
+        onOpenAddTrack: () => {},
+        onRemoveTrack: () => {},
+        onRemoveTracks: removeTracks,
+      }}
+      drag={{
+        draggedIdx,
+        onStart: dragStart,
+        onOver: () => {},
+        onDrop: drop,
+        onEnd: dragEnd,
+      }}
+      virtual={{
+        parentRef,
+        rowVirtualizer,
+      }}
     />
   );
 }
