@@ -358,7 +358,7 @@ function RolePanelCard({
                 {panel.channelId ? "게시됨" : "미게시"}
               </Badge>
             </span>
-            <span className="block text-xs text-muted-foreground/70">
+            <span className="block text-xs text-muted-foreground">
               {MODE_LABELS[panel.mode]?.split(" ")[0] ?? "버튼"} {panel.buttons.length}개, 총{" "}
               {panel.clickCount}회 클릭
             </span>

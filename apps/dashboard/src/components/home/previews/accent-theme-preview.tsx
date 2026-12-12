@@ -50,10 +50,12 @@ export function AccentThemePreview() {
 							<span className="text-sm font-semibold text-discord-text">시루</span>
 							<span className="rounded-sm bg-discord-primary px-1 py-0.5 text-2xs font-bold leading-none text-white">앱</span>
 						</p>
-						<div className={cn("mt-1 max-w-md rounded-control border-l-4 bg-discord-bg p-3", tint)} style={{ borderColor: accent }}>
+						<div className="relative mt-1 max-w-md overflow-hidden rounded-control bg-discord-bg p-3 pl-4">
+							<span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", tint)} style={{ backgroundColor: accent }} />
 							<div className="flex gap-3">
 								<div className="min-w-0 flex-1">
-									<p className={cn("text-xs font-bold", tint)} style={{ color: accent }}>
+									<p className="flex items-center gap-1.5 text-xs font-bold text-discord-text">
+										<span aria-hidden className={cn("size-2 rounded-full", tint)} style={{ backgroundColor: accent }} />
 										지금 재생 중
 									</p>
 									<p className="mt-1 truncate text-base font-bold text-discord-text">{track.title}</p>

@@ -20,10 +20,10 @@ colors:
   border-subtle: "#eae7ec"
   border-strong: "#8e8c99"
   switch-thumb: "#ffffff"
-  destructive: "#d13415"
-  success: "#18794e"
-  warning: "#ab6400"
-  info: "#0d74ce"
+  destructive: "#b82e12"
+  success: "#167049"
+  warning: "#8f5400"
+  info: "#0b64b1"
   primary-dark: "#f98aa0"
   primary-foreground-dark: "#2a0b16"
   primary-control-hover-dark: "#fb9db0"
@@ -238,10 +238,10 @@ Mauve Crimson 팔레트: Mauve 중립색 + 시루 핑크. 값은 Light / Dark �
 | `--primary-control` | primary | 주요 컨트롤 |
 
 ### Status
-- **Success** (`#18794e` / `#3dd68c`): 성공, 온라인.
-- **Warning** (`#ab6400` / `#ffca16`): 경고, 미저장 변경. 채움 위 글자는 `--warning-foreground` (`#ffffff` / `#2e1d00`).
-- **Destructive** (`#d13415` / `#ff977d`): 오류, 삭제, 무효 입력. 채움 위 글자는 `--destructive-foreground` (`#ffffff` / `#1f0c07`).
-- **Info** (`#0d74ce` / `#70b8ff`): 안내, 봇 링크.
+- **Success** (`#167049` / `#3dd68c`): 성공, 온라인.
+- **Warning** (`#8f5400` / `#ffca16`): 경고, 미저장 변경. 채움 위 글자는 `--warning-foreground` (`#ffffff` / `#2e1d00`).
+- **Destructive** (`#b82e12` / `#ff977d`): 오류, 삭제, 무효 입력. 채움 위 글자는 `--destructive-foreground` (`#ffffff` / `#1f0c07`).
+- **Info** (`#0b64b1` / `#70b8ff`): 안내, 봇 링크.
 
 라이트 상태색을 surface-2·3이나 틴트 위 본문 텍스트로 쓰면 4.5:1에 못 미칠 수 있습니다.
 

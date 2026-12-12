@@ -11,11 +11,13 @@ import { HomeTracksProvider } from "@/components/home/home-tracks-context";
 import { InviteTicketSection } from "@/components/home/invite-ticket-section";
 import { PromiseSection } from "@/components/home/promise-section";
 import { getHomeTopTracks } from "@/lib/home-top-tracks";
+import { markdownAlternates } from "@/lib/markdown-twin";
 import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/site-metadata";
 
 export const metadata: Metadata = {
   title: { absolute: SITE_TITLE },
   description: SITE_DESCRIPTION,
+  alternates: markdownAlternates("/"),
 };
 
 export default async function Home() {

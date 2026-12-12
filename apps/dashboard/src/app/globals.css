@@ -287,12 +287,12 @@
    상태 *-foreground은 Badge의 warning/destructive solid 톤만 소비한다 — success/info-foreground는
    소비처 0이라 제거했고, 신규 소비가 필요하면 tint 배지 체계(bg-{tone}/10 + text-{tone})를 쓴다. */
 :root {
-	--destructive: #d13415;
+	--destructive: #b82e12;
 	--destructive-foreground: #ffffff;
-	--success: #18794e;
-	--warning: #ab6400;
+	--success: #167049;
+	--warning: #8f5400;
 	--warning-foreground: #ffffff;
-	--info: #0d74ce;
+	--info: #0b64b1;
 }
 
 .dark {

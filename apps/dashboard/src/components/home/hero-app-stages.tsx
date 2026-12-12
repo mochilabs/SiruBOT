@@ -180,13 +180,13 @@ export function HeroCompositeStage() {
 								aria-controls={`hero-panel-${item.id}`}
 								tabIndex={selected ? 0 : -1}
 								onClick={() => selectTab(item.id)}
-								className={pillSwitchItem(selected, "bg-foreground/5")}
+								className={pillSwitchItem(selected, "bg-surface-2")}
 							>
 								{selected && (
 									<span
 										key={tab}
 										aria-hidden
-										className="absolute inset-0 origin-left bg-foreground/15"
+										className="absolute inset-0 origin-left bg-accent"
 										style={rotationEnabled && inView ? { animation: `toast-progress ${ROTATE_MS}ms linear reverse forwards` } : undefined}
 									/>
 								)}

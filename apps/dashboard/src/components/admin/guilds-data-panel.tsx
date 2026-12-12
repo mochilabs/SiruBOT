@@ -169,7 +169,7 @@ export function GuildsDataPanel() {
 												<dd className="font-semibold tabular-nums text-foreground">{value}</dd>
 											</div>
 										))}
-										<div className="text-muted-foreground/70">
+										<div className="text-muted-foreground">
 											<dt className="sr-only">수정</dt>
 											<dd>{formatRelativeTimeFromISO(g.updatedAt)} 수정</dd>
 										</div>

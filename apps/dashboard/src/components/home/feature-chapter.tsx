@@ -31,7 +31,7 @@ const render = (feature: ChapterFeature, step?: number) => (typeof feature.previ
 const STEP_SVH = 44;
 
 function ChapterHeading({ title }: { title: string }) {
-	return <h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground lg:text-[2.75rem]">{title}</h2>;
+	return <h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">{title}</h2>;
 }
 
 function PinnedChapter({ name, title, features, reverse }: ChapterProps) {

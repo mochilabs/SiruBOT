@@ -88,7 +88,8 @@ export function LinkEmbedPreview() {
 							<span className="break-all text-discord-light underline">{link.url}</span>
 						</Message>
 						<Message author="시루" bot>
-							<div className="mt-1 max-w-sm overflow-hidden rounded-control border-l-4 border-discord-primary bg-discord-bg p-3">
+							<div className="relative mt-1 max-w-sm overflow-hidden rounded-control bg-discord-bg p-3 pl-4">
+								<span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-discord-primary" />
 								<p className="text-2xs font-bold text-discord-text-muted">{link.site}</p>
 								<p className="mt-1 text-sm font-semibold text-discord-text">{link.author}</p>
 								<p className="mt-1 text-sm text-discord-text">{link.text}</p>
