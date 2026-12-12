@@ -13,19 +13,17 @@ import { useConfirmDelete } from "@/hooks/use-confirm-delete";
 import { useGuildChannels } from "@/hooks/use-guild-settings";
 import { useResourceForm } from "@/hooks/use-resource-form";
 import { toApiError, toError } from "@/lib/api-error";
+import { type ChannelScope, channelScopeView, toggleForChannels, toggleForScope, toggleForSwitch } from "@/lib/channel-toggle-scope";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { createApiFetcher, fetchWithSessionRetry, useGuildResource } from "@/lib/swr";
-import type { AiMode, AiPolicy } from "@/types/settings";
+import type { AiPolicy, ChannelToggle } from "@/types/settings";
 
 import { FeatureAdvanced, FeatureSection } from "./feature-layout";
 import { useInstantToggle } from "./instant-switch";
 import { SettingsPanel } from "./settings-panel";
 import { ChannelListError, InfoBox, WarningBox } from "./settings-shared";
 
-interface AiForm {
-  mode: AiMode;
-  channelIds: string[];
-}
+type AiForm = ChannelToggle;
 
 const SCOPE_OPTIONS: readonly SegmentedOption<"all" | "channels">[] = [
   { value: "all", label: "모든 채널" },
@@ -39,7 +37,13 @@ const SCOPE_HINTS = {
 
 const aiFetcher = createApiFetcher<AiPolicy>("AI 설정을 불러오지 못했어요.", { sessionRetry: true });
 
-const toAiForm = (policy: AiPolicy): AiForm => ({ mode: policy.mode, channelIds: policy.channelIds });
+const toAiForm = (policy: AiPolicy): AiForm => ({
+  enabled: policy.enabled,
+  enabledChannelIds: policy.enabledChannelIds,
+  disabledChannelIds: policy.disabledChannelIds,
+});
+
+const AI_OFF: AiForm = { enabled: false, enabledChannelIds: [], disabledChannelIds: [] };
 
 async function putAiPolicy(url: string, body: Partial<AiForm>, onUnauthorized: () => void): Promise<AiPolicy> {
   const res = await fetchWithSessionRetry(url, {
@@ -74,38 +78,40 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
   });
   const { form, baseline, dirty, saving, patch, commitExternal, restoreExternal, submit } = resource;
 
-  const [preferredScope, setPreferredScope] = useState<"all" | "channels" | null>(null);
-  const mode = form?.mode ?? "off";
-  const baselineMode = baseline?.mode ?? data?.mode ?? "off";
-  const effectiveScope: "all" | "channels" = mode === "off" ? (preferredScope ?? ((form?.channelIds.length ?? 0) > 0 ? "channels" : "all")) : mode;
-  const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, effectiveScope === "channels");
+  const [preferredScope, setPreferredScope] = useState<ChannelScope | null>(null);
+  // Channels picked earlier, so switching off and back on (or all → channels) can bring them back.
+  const [rememberedIds, setRememberedIds] = useState<string[]>([]);
+  const current = form ?? AI_OFF;
+  const view = channelScopeView(current, preferredScope);
+  const restoreIds = current.enabledChannelIds.length > 0 ? current.enabledChannelIds : rememberedIds;
+  const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, view.scope === "channels");
 
-  const restoredMode: AiMode = effectiveScope;
-  const rollbackRef = useRef<{ form: AiMode; baseline: AiMode }>({ form: "off", baseline: "off" });
-  const undoModeRef = useRef<AiMode | null>(null);
-  const targetModeRef = useRef<AiMode>("off");
+  const rollbackRef = useRef<{ form: AiForm; baseline: AiForm }>({ form: AI_OFF, baseline: AI_OFF });
+  const undoTargetRef = useRef<AiForm | null>(null);
+  const targetRef = useRef<AiForm>(AI_OFF);
   const pendingUndoRef = useRef(false);
 
   const toggle = useInstantToggle<AiPolicy>({
-    key: "ai:mode",
+    key: "ai:enabled",
     label: "AI 채팅",
-    checked: mode !== "off",
+    checked: view.active,
     locked: saving,
     onCopy: "AI 채팅을 켰어요.",
     offCopy: "AI 채팅을 껐어요.",
     onOptimistic: (next, undo) => {
-      rollbackRef.current = { form: mode, baseline: baselineMode };
+      rollbackRef.current = { form: current, baseline: baseline ?? (data ? toAiForm(data) : AI_OFF) };
       pendingUndoRef.current = undo;
-      const target: AiMode = undo && undoModeRef.current !== null ? undoModeRef.current : (next ? restoredMode : "off");
-      targetModeRef.current = target;
-      commitExternal({ mode: target });
+      if (!next && current.enabledChannelIds.length > 0) setRememberedIds(current.enabledChannelIds);
+      const target = undo && undoTargetRef.current !== null ? undoTargetRef.current : toggleForSwitch(current, next, view.scope, restoreIds);
+      targetRef.current = target;
+      commitExternal(target);
     },
-    write: () => putAiPolicy(guildUrl, { mode: targetModeRef.current }, redirectToLogin),
+    write: () => putAiPolicy(guildUrl, targetRef.current, redirectToLogin),
     onCommitted: (_next, policy) => {
-      if (!pendingUndoRef.current) undoModeRef.current = rollbackRef.current.form;
+      if (!pendingUndoRef.current) undoTargetRef.current = rollbackRef.current.form;
       void mutate({ ...policy }, { revalidate: false });
     },
-    onRollback: () => restoreExternal({ mode: rollbackRef.current.form }, { mode: rollbackRef.current.baseline }),
+    onRollback: () => restoreExternal(rollbackRef.current.form, rollbackRef.current.baseline),
   });
 
   const handleSave = async (): Promise<boolean> => {
@@ -151,7 +157,7 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
       title="AI 채팅"
       description="응답할 채널 범위와 지침을 관리해요."
       toggle={toggle}
-      enabled={mode !== "off"}
+      enabled={view.active}
       notice={
         <InfoBox>
           <p>
@@ -160,23 +166,28 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
         </InfoBox>
       }
     >
-      {(current) => (
+      {() => (
         <div className="flex flex-col gap-6">
           <FeatureSection title="응답">
-            <Field label="동작 범위" description={SCOPE_HINTS[effectiveScope]}>
+            <Field label="동작 범위" description={SCOPE_HINTS[view.scope]}>
               <SegmentedControl
                 label="AI 채팅 응답 범위"
-                value={effectiveScope}
+                value={view.scope}
                 options={SCOPE_OPTIONS}
                 disabled={saving}
                 onChange={(value) => {
                   setPreferredScope(value);
-                  if (current.mode !== "off") patch({ mode: value });
+                  if (!view.active) return;
+                  if (current.enabledChannelIds.length > 0) setRememberedIds(current.enabledChannelIds);
+                  patch(toggleForScope(current, value, restoreIds));
                 }}
               />
             </Field>
+            {view.scope === "all" && view.excludedCount > 0 && (
+              <p className="text-sm text-muted-foreground">디스코드에서 따로 끈 채널 {view.excludedCount}개에서는 답하지 않아요.</p>
+            )}
 
-            {effectiveScope === "channels" && (
+            {view.scope === "channels" && (
               <div className="space-y-3">
                 <Field label="허용 채널" description="선택한 텍스트 채널에서만 AI가 답해요. 여러 개를 고를 수 있어요.">
                   <ChannelSelect
@@ -185,13 +196,16 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
                     types={CHANNEL_TYPE_GROUP.chat}
                     searchPlaceholder="채널 검색..."
                     placeholder="채널을 선택해 주세요"
-                    value={current.channelIds}
-                    onChange={(ids) => patch({ channelIds: ids })}
+                    value={view.channelIds}
+                    onChange={(ids) => {
+                      setPreferredScope("channels");
+                      patch(toggleForChannels(ids));
+                    }}
                     disabled={saving}
                   />
                 </Field>
                 {channelsError && <ChannelListError error={channelsError} onRetry={reloadChannels} />}
-                {!channelsError && current.channelIds.length === 0 && (
+                {!channelsError && view.channelIds.length === 0 && (
                   <WarningBox>허용 채널이 0개면 어디서도 응답하지 않아요. 채널을 최소 1개 선택해 주세요.</WarningBox>
                 )}
               </div>

@@ -19,8 +19,9 @@ const saved: GuildSettings = {
   jtcMarkerChannelId: null, jtcTemplate: "{user}의 방", jtcUserLimit: 0,
   silenceSkip: false, crossfadeEnabled: false, automixEnabled: false, crossfadeMs: 500,
   normalizationEnabled: false, ttsAnnounceMode: "sequential",
-  emojiEnlargeMode: "off", emojiEnlargeChannelIds: [], quoteMode: "off", quoteChannelIds: [],
-  embedFixMode: "off", embedFixChannelIds: [],
+  emojiEnlargeEnabled: false, emojiEnlargeEnabledChannelIds: [], emojiEnlargeDisabledChannelIds: [],
+  quoteEnabled: false, quoteEnabledChannelIds: [], quoteDisabledChannelIds: [],
+  embedFixEnabled: false, embedFixEnabledChannelIds: [], embedFixDisabledChannelIds: [],
   embedFixSites: ["x", "instagram", "booth"], embedFixSuppressOriginal: false, embedFixTranslateLang: "off",
   countingEnabled: false, countingChannelId: null, flightEnabled: false, themePreset: "pink", disabledModules: [],
 };

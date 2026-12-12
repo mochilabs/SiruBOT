@@ -2,40 +2,31 @@ import { emoji } from '@sirubot/utils';
 import { ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
 import { confirmAction } from '../../../../lib/confirmation.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
-import { normalizeAiMode, type AiMode } from '../../../../services/guildSettings/types.ts';
-import { AI_MODE_LABELS } from './labels.ts';
+import { readChannelToggle } from '../../../../services/guildSettings/types.ts';
 import type { SettingsEntry } from './types.ts';
 
-const AI_MODE_DESCRIPTIONS: Record<AiMode, string> = {
-	all: '멘션하면 어떤 텍스트 채널에서든 답해요.',
-	channels: '대시보드에서 고른 채널에서만 답해요.',
-	off: '이 서버에서는 AI 채팅을 쓸 수 없어요.'
-};
+const AI_DEFAULT_OPTIONS = [
+	{ value: 'on', label: '기본 켜짐', description: '따로 끄지 않은 채널에서 답해요. 새 채널도 켜져요.' },
+	{ value: 'off', label: '기본 꺼짐', description: '따로 켠 채널에서만 답해요. 새 채널은 꺼져요.' }
+] as const;
 
 export const aiActions = {
 	selectAiMode: {
 		mode: 'ai',
 		apply: async ({ interaction, guildId, services }) => {
 			if (!interaction.isStringSelectMenu()) return;
-			await guildChatPolicy.setAiMode(services.guildService, guildId, normalizeAiMode(interaction.values[0]));
+			await guildChatPolicy.setFeatureDefaultEnabled(services.guildService, guildId, 'ai', interaction.values[0] === 'on');
 		},
 		control: {
 			screen: 'ai',
 			row: 'mode',
 			build: (guild) => {
-				const current = normalizeAiMode(guild.aiMode);
+				const current = readChannelToggle(guild, 'ai').enabled ? 'on' : 'off';
 				return new StringSelectMenuBuilder()
-					.setPlaceholder('AI 채팅 사용 범위')
+					.setPlaceholder('AI 채팅 서버 기본값')
 					.setMinValues(1)
 					.setMaxValues(1)
-					.addOptions(
-						(Object.keys(AI_MODE_LABELS) as AiMode[]).map((value) => ({
-							label: AI_MODE_LABELS[value],
-							value,
-							description: AI_MODE_DESCRIPTIONS[value],
-							default: current === value
-						}))
-					);
+					.addOptions(AI_DEFAULT_OPTIONS.map((option) => ({ ...option, default: current === option.value })));
 			}
 		}
 	},

@@ -30,14 +30,6 @@ export function themeEmojiName(name: string, preset: ThemePreset): string {
 	return preset === THEME_PRESET_DEFAULT ? name : `${name}_${preset}`;
 }
 
-export const AI_MODES = ['all', 'channels', 'off'] as const;
-export type AiMode = (typeof AI_MODES)[number];
-export const AI_MODE_DEFAULT: AiMode = 'all';
-
-export function normalizeAiMode(value: string | null | undefined): AiMode {
-	return value && (AI_MODES as readonly string[]).includes(value) ? (value as AiMode) : AI_MODE_DEFAULT;
-}
-
 export const REPEAT_MODES = ['off', 'track', 'queue'] as const;
 export type RepeatModeSetting = (typeof REPEAT_MODES)[number];
 export const REPEAT_MODE_DEFAULT: RepeatModeSetting = 'off';
@@ -86,3 +78,162 @@ export const CROSSFADE_MS_RANGE = { min: 500, max: 15000 } as const;
 export const JTC_USER_LIMIT_RANGE = { min: 0, max: 99 } as const;
 
 export const JTC_TEMPLATE_MAX_LENGTH = 100;
+
+// Channel-scoped features: a server default plus explicit per-channel on/off values.
+// A channel with no value follows the server default, so channels created later follow it too.
+export const CHANNEL_TOGGLE_FEATURES = ['ai', 'tts', 'emojiEnlarge', 'quote', 'embedFix'] as const;
+export type ChannelToggleFeature = (typeof CHANNEL_TOGGLE_FEATURES)[number];
+
+export const CHANNEL_TOGGLE_FIELDS = {
+	ai: { enabled: 'aiEnabled', enabledChannelIds: 'aiEnabledChannelIds', disabledChannelIds: 'aiDisabledChannelIds' },
+	tts: { enabled: 'ttsEnabled', enabledChannelIds: 'ttsEnabledChannelIds', disabledChannelIds: 'ttsDisabledChannelIds' },
+	emojiEnlarge: {
+		enabled: 'emojiEnlargeEnabled',
+		enabledChannelIds: 'emojiEnlargeEnabledChannelIds',
+		disabledChannelIds: 'emojiEnlargeDisabledChannelIds'
+	},
+	quote: { enabled: 'quoteEnabled', enabledChannelIds: 'quoteEnabledChannelIds', disabledChannelIds: 'quoteDisabledChannelIds' },
+	embedFix: { enabled: 'embedFixEnabled', enabledChannelIds: 'embedFixEnabledChannelIds', disabledChannelIds: 'embedFixDisabledChannelIds' }
+} as const satisfies Record<ChannelToggleFeature, { enabled: string; enabledChannelIds: string; disabledChannelIds: string }>;
+
+/** Server default when a guild has no row yet (matches the Prisma column defaults). */
+export const CHANNEL_TOGGLE_DEFAULT_ENABLED: Record<ChannelToggleFeature, boolean> = {
+	ai: true,
+	tts: false,
+	emojiEnlarge: false,
+	quote: false,
+	embedFix: false
+};
+
+export interface ChannelToggle {
+	/** Server default for channels without their own value. */
+	enabled: boolean;
+	/** Channels explicitly turned on. */
+	enabledChannelIds: string[];
+	/** Channels explicitly turned off. */
+	disabledChannelIds: string[];
+}
+
+type ChannelToggleFieldNames<F extends ChannelToggleFeature> = (typeof CHANNEL_TOGGLE_FIELDS)[F];
+
+/** The three columns that store one feature's channel toggle, keyed by their real names. */
+export type ChannelToggleColumns<F extends ChannelToggleFeature> = { [K in ChannelToggleFieldNames<F>['enabled']]: boolean } & {
+	[K in ChannelToggleFieldNames<F>['enabledChannelIds'] | ChannelToggleFieldNames<F>['disabledChannelIds']]: string[];
+};
+
+export function channelToggleOff(): ChannelToggle {
+	return { enabled: false, enabledChannelIds: [], disabledChannelIds: [] };
+}
+
+export function defaultChannelToggle(feature: ChannelToggleFeature): ChannelToggle {
+	return { enabled: CHANNEL_TOGGLE_DEFAULT_ENABLED[feature], enabledChannelIds: [], disabledChannelIds: [] };
+}
+
+/** Reads one feature's toggle from a guild row (or any object with its columns). */
+export function readChannelToggle<F extends ChannelToggleFeature>(row: ChannelToggleColumns<F>, feature: F): ChannelToggle {
+	const fields = CHANNEL_TOGGLE_FIELDS[feature];
+	const source = row as unknown as Record<string, unknown>;
+	return normalizeChannelToggle({
+		enabled: source[fields.enabled] as boolean,
+		enabledChannelIds: source[fields.enabledChannelIds] as string[],
+		disabledChannelIds: source[fields.disabledChannelIds] as string[]
+	});
+}
+
+/** The column values to write for one feature's toggle. */
+export function channelToggleColumns<F extends ChannelToggleFeature>(feature: F, toggle: ChannelToggle): ChannelToggleColumns<F> {
+	const fields = CHANNEL_TOGGLE_FIELDS[feature];
+	const next = normalizeChannelToggle(toggle);
+	return {
+		[fields.enabled]: next.enabled,
+		[fields.enabledChannelIds]: next.enabledChannelIds,
+		[fields.disabledChannelIds]: next.disabledChannelIds
+	} as ChannelToggleColumns<F>;
+}
+
+/** Removes duplicates and keeps each channel in at most one list. A channel in both lists counts as off. */
+export function normalizeChannelToggle(toggle: ChannelToggle): ChannelToggle {
+	const disabled = [...new Set(toggle.disabledChannelIds ?? [])];
+	const disabledSet = new Set(disabled);
+	const enabled = [...new Set(toggle.enabledChannelIds ?? [])].filter((id) => !disabledSet.has(id));
+	return { enabled: Boolean(toggle.enabled), enabledChannelIds: enabled, disabledChannelIds: disabled };
+}
+
+/** The channel's own value, or null when it follows the server default. */
+export function channelToggleValue(toggle: ChannelToggle, channelId: string): boolean | null {
+	if (toggle.disabledChannelIds.includes(channelId)) return false;
+	if (toggle.enabledChannelIds.includes(channelId)) return true;
+	return null;
+}
+
+/** Whether the feature runs in this channel: the channel's own value, else the server default. */
+export function resolveChannelToggle(toggle: ChannelToggle, channelId: string): boolean {
+	return channelToggleValue(toggle, channelId) ?? toggle.enabled;
+}
+
+/** Whether the feature can run in at least one channel (default on, or some channel turned on). */
+export function isChannelToggleActiveAnywhere(toggle: ChannelToggle): boolean {
+	return toggle.enabled || toggle.enabledChannelIds.length > 0;
+}
+
+/**
+ * Sets only this channel's value; every other channel keeps its value.
+ * `null` clears the value so the channel follows the server default again.
+ */
+export function setChannelToggleValue(toggle: ChannelToggle, channelId: string, value: boolean | null): ChannelToggle {
+	const enabledChannelIds = toggle.enabledChannelIds.filter((id) => id !== channelId);
+	const disabledChannelIds = toggle.disabledChannelIds.filter((id) => id !== channelId);
+	if (value === true) enabledChannelIds.push(channelId);
+	if (value === false) disabledChannelIds.push(channelId);
+	return normalizeChannelToggle({ enabled: toggle.enabled, enabledChannelIds, disabledChannelIds });
+}
+
+/**
+ * Changes the server default. Channel values keep their meaning; values that now equal
+ * the default are dropped because they no longer change anything.
+ */
+export function setChannelToggleDefault(toggle: ChannelToggle, enabled: boolean): ChannelToggle {
+	return normalizeChannelToggle({
+		enabled,
+		enabledChannelIds: enabled ? [] : toggle.enabledChannelIds,
+		disabledChannelIds: enabled ? toggle.disabledChannelIds : []
+	});
+}
+
+/** Channel IDs that appear in both lists (an invalid update). */
+export function channelToggleOverlap(enabledChannelIds: readonly string[], disabledChannelIds: readonly string[]): string[] {
+	const disabled = new Set(disabledChannelIds);
+	return [...new Set(enabledChannelIds.filter((id) => disabled.has(id)))];
+}
+
+/**
+ * Applies a partial update over the stored toggle. A list that is not given keeps its stored
+ * value, minus channels the update moves into the other list, so the lists never overlap.
+ */
+export function mergeChannelTogglePatch(stored: ChannelToggle, patch: Partial<ChannelToggle>): ChannelToggle {
+	const enabledChannelIds = patch.enabledChannelIds ?? stored.enabledChannelIds.filter((id) => !patch.disabledChannelIds?.includes(id));
+	const disabledChannelIds = patch.disabledChannelIds ?? stored.disabledChannelIds.filter((id) => !patch.enabledChannelIds?.includes(id));
+	return normalizeChannelToggle({ enabled: patch.enabled ?? stored.enabled, enabledChannelIds, disabledChannelIds });
+}
+
+/**
+ * For every channel-scoped feature with at least one of its columns in `data`, replaces those
+ * columns with all three, merged over the stored row (or the defaults when there is no row yet).
+ */
+export function mergeChannelToggleColumns<T extends Record<string, unknown>>(stored: Record<string, unknown> | null, data: T): T {
+	let next: Record<string, unknown> = { ...data };
+	for (const feature of CHANNEL_TOGGLE_FEATURES) {
+		const fields = CHANNEL_TOGGLE_FIELDS[feature];
+		const enabled = data[fields.enabled] as boolean | undefined;
+		const enabledChannelIds = data[fields.enabledChannelIds] as string[] | undefined;
+		const disabledChannelIds = data[fields.disabledChannelIds] as string[] | undefined;
+		if (enabled === undefined && enabledChannelIds === undefined && disabledChannelIds === undefined) continue;
+		const base = stored ? readChannelToggle(stored as never, feature) : defaultChannelToggle(feature);
+		const patch: Partial<ChannelToggle> = {};
+		if (enabled !== undefined) patch.enabled = enabled;
+		if (enabledChannelIds !== undefined) patch.enabledChannelIds = enabledChannelIds;
+		if (disabledChannelIds !== undefined) patch.disabledChannelIds = disabledChannelIds;
+		next = { ...next, ...channelToggleColumns(feature, mergeChannelTogglePatch(base, patch)) };
+	}
+	return next as T;
+}

@@ -45,12 +45,12 @@ interface AdminGuildDetail {
 	crossfadeMs: number;
 	normalizationEnabled: boolean;
 	ttsAnnounceMode: "sequential" | "parallel" | "interrupt";
-	aiMode: "all" | "channels" | "off";
-	ttsMode: "all" | "channels" | "off";
+	aiEnabled: boolean;
+	ttsEnabled: boolean;
 	customCommandPrefix: string;
-	emojiEnlargeMode: "all" | "channels" | "off";
-	quoteMode: "all" | "channels" | "off";
-	embedFixMode: "all" | "channels" | "off";
+	emojiEnlargeEnabled: boolean;
+	quoteEnabled: boolean;
+	embedFixEnabled: boolean;
 	embedFixSuppressOriginal: boolean;
 	embedFixTranslateLang: "off" | "ko" | "ja" | "en";
 	countingEnabled: boolean;
@@ -75,16 +75,10 @@ const REPEAT_ITEMS = [
 	{ value: "queue", label: "대기열 반복" },
 ];
 
-const AI_MODE_ITEMS = [
-	{ value: "all", label: "모든 채널" },
-	{ value: "channels", label: "지정 채널만" },
-	{ value: "off", label: "끄기" },
-];
-
-const CHANNEL_MODE_ITEMS = [
-	{ value: "off", label: "끄기" },
-	{ value: "channels", label: "지정 채널만" },
-	{ value: "all", label: "모든 채널" },
+// Server default of a channel-scoped feature. Channels with their own value keep it.
+const CHANNEL_DEFAULT_ITEMS = [
+	{ value: "on", label: "기본 켜짐" },
+	{ value: "off", label: "기본 꺼짐" },
 ];
 
 const TTS_ANNOUNCE_ITEMS = [
@@ -128,8 +122,8 @@ export function GuildEditDialog({
 					repeat: current.repeat,
 					related: current.related,
 					enableController: current.enableController,
-					aiMode: current.aiMode,
-					ttsMode: current.ttsMode,
+					aiEnabled: current.aiEnabled,
+					ttsEnabled: current.ttsEnabled,
 					customCommandPrefix: current.customCommandPrefix,
 					jtcEnabled: current.jtcEnabled,
 					jtcTemplate: current.jtcTemplate,
@@ -140,9 +134,9 @@ export function GuildEditDialog({
 					crossfadeMs: current.crossfadeMs,
 					normalizationEnabled: current.normalizationEnabled,
 					ttsAnnounceMode: current.ttsAnnounceMode,
-					emojiEnlargeMode: current.emojiEnlargeMode,
-					quoteMode: current.quoteMode,
-					embedFixMode: current.embedFixMode,
+					emojiEnlargeEnabled: current.emojiEnlargeEnabled,
+					quoteEnabled: current.quoteEnabled,
+					embedFixEnabled: current.embedFixEnabled,
 					embedFixSuppressOriginal: current.embedFixSuppressOriginal,
 					embedFixTranslateLang: current.embedFixTranslateLang,
 					countingEnabled: current.countingEnabled,
@@ -307,38 +301,34 @@ export function GuildEditDialog({
 								</Select>
 							</Field>
 
-							<Field label="AI 채팅 모드">
+							<Field label="AI 채팅 기본값">
 								<Select
-									items={AI_MODE_ITEMS}
-									value={current.aiMode}
-									onValueChange={(val) =>
-										val && setDraft((prev) => ({ ...prev, aiMode: val as AdminGuildDetail["aiMode"] }))
-									}
+									items={CHANNEL_DEFAULT_ITEMS}
+									value={current.aiEnabled ? "on" : "off"}
+									onValueChange={(val) => val && setDraft((prev) => ({ ...prev, aiEnabled: val === "on" }))}
 								>
 									<SelectTrigger className="w-full">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
-										{AI_MODE_ITEMS.map((item) => (
+										{CHANNEL_DEFAULT_ITEMS.map((item) => (
 											<SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
 										))}
 									</SelectContent>
 								</Select>
 							</Field>
 
-							<Field label="채팅 TTS 모드">
+							<Field label="채팅 TTS 기본값">
 								<Select
-									items={CHANNEL_MODE_ITEMS}
-									value={current.ttsMode}
-									onValueChange={(val) =>
-										val && setDraft((prev) => ({ ...prev, ttsMode: val as AdminGuildDetail["ttsMode"] }))
-									}
+									items={CHANNEL_DEFAULT_ITEMS}
+									value={current.ttsEnabled ? "on" : "off"}
+									onValueChange={(val) => val && setDraft((prev) => ({ ...prev, ttsEnabled: val === "on" }))}
 								>
 									<SelectTrigger className="w-full">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
-										{CHANNEL_MODE_ITEMS.map((item) => (
+										{CHANNEL_DEFAULT_ITEMS.map((item) => (
 											<SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
 										))}
 									</SelectContent>
@@ -356,20 +346,17 @@ export function GuildEditDialog({
 								/>
 							</Field>
 
-							<Field label="임베드 복구 모드">
+							<Field label="임베드 복구 기본값">
 								<Select
-									items={CHANNEL_MODE_ITEMS}
-									value={current.embedFixMode}
-									onValueChange={(val) =>
-										val &&
-										setDraft((prev) => ({ ...prev, embedFixMode: val as AdminGuildDetail["embedFixMode"] }))
-									}
+									items={CHANNEL_DEFAULT_ITEMS}
+									value={current.embedFixEnabled ? "on" : "off"}
+									onValueChange={(val) => val && setDraft((prev) => ({ ...prev, embedFixEnabled: val === "on" }))}
 								>
 									<SelectTrigger className="w-full">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
-										{CHANNEL_MODE_ITEMS.map((item) => (
+										{CHANNEL_DEFAULT_ITEMS.map((item) => (
 											<SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
 										))}
 									</SelectContent>
