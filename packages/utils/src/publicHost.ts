@@ -1,13 +1,7 @@
 // Runtime-independent public-host SSRF guard (shared by safeFetch and browser-safe Zod contracts).
 
 export function normalizeHostKey(hostname: string): string {
-	return hostname
-		.trim()
-		.toLowerCase()
-		.replace(/^\[/, '')
-		.replace(/\]$/, '')
-		.replace(/%.*$/, '')
-		.replace(/\.+$/, '');
+	return hostname.trim().toLowerCase().replace(/^\[/, '').replace(/\]$/, '').replace(/%.*$/, '').replace(/\.+$/, '');
 }
 
 function isPrivateIpv4(ip: string): boolean {

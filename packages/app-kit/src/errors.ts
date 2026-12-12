@@ -28,7 +28,10 @@ interface ValidationIssueLike {
 function hasValidationIssues(error: unknown): error is { issues: ValidationIssueLike[] } {
 	if (!error || typeof error !== 'object' || !('issues' in error)) return false;
 	const issues = (error as { issues?: unknown }).issues;
-	return Array.isArray(issues) && issues.every((issue) => issue && typeof issue === 'object' && typeof (issue as ValidationIssueLike).message === 'string');
+	return (
+		Array.isArray(issues) &&
+		issues.every((issue) => issue && typeof issue === 'object' && typeof (issue as ValidationIssueLike).message === 'string')
+	);
 }
 
 export function zodIssuesMessage(error: Pick<ZodError, 'issues'> | { issues: ValidationIssueLike[] }): string {

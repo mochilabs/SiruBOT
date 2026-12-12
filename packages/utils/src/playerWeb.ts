@@ -1,11 +1,5 @@
 import { z } from 'zod';
-import {
-	EQ_BAND_COUNT,
-	EQ_PRESET_MAX_PER_USER,
-	EQ_PRESET_NAME_MAX_LENGTH,
-	eqPresetNameSchema,
-	userEqPresetSchema
-} from './audioFilters.js';
+import { EQ_BAND_COUNT, EQ_PRESET_MAX_PER_USER, EQ_PRESET_NAME_MAX_LENGTH, eqPresetNameSchema, userEqPresetSchema } from './audioFilters.js';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from './playerLimits.js';
 import { isPublicHttpUrl } from './publicHost.js';
 import { redisIdSchema } from './redisChannels.js';
@@ -125,12 +119,14 @@ export const playerWebControlRequestSchema = z.discriminatedUnion('action', [
 	z.object({ ...controlBase, action: z.literal('queue-shuffle') }),
 	z.object({ ...controlBase, action: z.literal('queue-clear') }),
 	z.object({ ...controlBase, action: z.literal('queue-remove'), index: queueIndexSchema }),
-	z.object({
-		...controlBase,
-		action: z.literal('queue-move'),
-		from: queueIndexSchema,
-		to: queueIndexSchema
-	}).refine((body) => body.from !== body.to, { message: '같은 위치로는 이동할 수 없어요.' }),
+	z
+		.object({
+			...controlBase,
+			action: z.literal('queue-move'),
+			from: queueIndexSchema,
+			to: queueIndexSchema
+		})
+		.refine((body) => body.from !== body.to, { message: '같은 위치로는 이동할 수 없어요.' }),
 	z.object({ ...controlBase, action: z.literal('queue-jump'), index: queueIndexSchema }),
 	z.object({ ...controlBase, action: z.literal('seek'), positionMs: z.number().int().min(0).max(PLAYER_WEB_SEEK_MAX_MS) }),
 	z.object({ ...controlBase, action: z.literal('previous') }),
