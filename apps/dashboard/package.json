@@ -9,6 +9,7 @@
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
     "test": "vitest run --passWithNoTests",
+    "tokens": "node scripts/design-tokens.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

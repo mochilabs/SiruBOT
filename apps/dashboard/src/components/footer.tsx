@@ -100,7 +100,7 @@ export function Footer() {
 								aria-label={group.title}
 								className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-baseline gap-x-3 py-0.5 first:pt-0 last:pb-0 sm:block sm:space-y-3 sm:py-0"
 							>
-								<h3 className="text-sm font-bold text-foreground">{group.title}</h3>
+								<h2 className="text-sm font-bold text-foreground">{group.title}</h2>
 								<ul className="flex flex-wrap gap-x-4 sm:block sm:space-y-1">
 									{group.links.map((link) => (
 										<li key={link.label}>

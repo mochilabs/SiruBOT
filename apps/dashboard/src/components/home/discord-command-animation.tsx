@@ -1325,7 +1325,7 @@ export function DiscordCommandAnimation({
 			</div>
 
 			{showMembers && (
-				<aside className="hidden w-40 shrink-0 flex-col gap-3 overflow-hidden border-l border-discord-btn-active bg-discord-embed p-3 md:flex">
+				<div className="hidden w-40 shrink-0 flex-col gap-3 overflow-hidden border-l border-discord-btn-active bg-discord-embed p-3 md:flex">
 					{MEMBER_GROUPS.map((group) => (
 						<div key={group.name}>
 							<p className="mb-1 px-1 text-2xs font-bold text-discord-text-muted">{group.name} — {group.members.length}</p>
@@ -1339,13 +1339,13 @@ export function DiscordCommandAnimation({
 											<span className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-discord-embed", MEMBER_STATUS[member.status])} aria-hidden />
 										</span>
 										<span className={cn("min-w-0 flex-1 truncate text-xs font-semibold", member.status === "offline" ? "text-discord-text-muted" : "text-discord-text")}>{member.name}</span>
-										{member.role && <span className="shrink-0 rounded-sm bg-discord-btn-active px-1 py-px text-3xs font-bold text-discord-text-muted">{member.role}</span>}
+										{member.role && <span className="shrink-0 rounded-sm bg-discord-btn-active px-1 py-px text-3xs font-bold text-discord-text">{member.role}</span>}
 									</li>
 								))}
 							</ul>
 						</div>
 					))}
-				</aside>
+				</div>
 			)}
 
 			<MockCursor cursor={cursor} />
