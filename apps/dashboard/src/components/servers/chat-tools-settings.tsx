@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { type ChannelToggle, channelToggleColumns, readChannelToggle } from "@sirubot/utils/guildSettingsContract";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
@@ -10,8 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useGuildChannels, useGuildSettings } from "@/hooks/use-guild-settings";
 import type { ApiError } from "@/lib/api-error";
+import { type ChannelScope, channelScopeView, toggleForChannels, toggleForScope, toggleForSwitch } from "@/lib/channel-toggle-scope";
 import type { DiscordChannelSummary } from "@/types/discord";
-import type { ChatToolMode, GuildSettings } from "@/types/settings";
+import type { GuildSettings } from "@/types/settings";
 
 import { FeatureAdvanced, FeatureSection, SettingsToggleRow } from "./feature-layout";
 import { InstantSwitch } from "./instant-switch";
@@ -52,57 +54,45 @@ const CHAT_TOOLS_NOTICE = (
 	</InfoBox>
 );
 
-interface EmojiEnlargeForm {
-	emojiEnlargeMode: ChatToolMode;
-	emojiEnlargeChannelIds: string[];
-}
+type EmojiEnlargeForm = Pick<GuildSettings, "emojiEnlargeEnabled" | "emojiEnlargeEnabledChannelIds" | "emojiEnlargeDisabledChannelIds">;
 
-interface QuoteForm {
-	quoteMode: ChatToolMode;
-	quoteChannelIds: string[];
-}
+type QuoteForm = Pick<GuildSettings, "quoteEnabled" | "quoteEnabledChannelIds" | "quoteDisabledChannelIds">;
 
-interface EmbedFixForm {
-	embedFixMode: ChatToolMode;
-	embedFixChannelIds: string[];
+interface EmbedFixForm extends Pick<GuildSettings, "embedFixEnabled" | "embedFixEnabledChannelIds" | "embedFixDisabledChannelIds"> {
 	embedFixSites: GuildSettings["embedFixSites"];
 	embedFixSuppressOriginal: boolean;
 	embedFixTranslateLang: GuildSettings["embedFixTranslateLang"];
 }
 
-const toEmojiEnlargeForm = (settings: GuildSettings): EmojiEnlargeForm => ({
-	emojiEnlargeMode: settings.emojiEnlargeMode,
-	emojiEnlargeChannelIds: settings.emojiEnlargeChannelIds,
-});
+const toEmojiEnlargeForm = (settings: GuildSettings): EmojiEnlargeForm => channelToggleColumns("emojiEnlarge", readChannelToggle(settings, "emojiEnlarge"));
 
-const toQuoteForm = (settings: GuildSettings): QuoteForm => ({
-	quoteMode: settings.quoteMode,
-	quoteChannelIds: settings.quoteChannelIds,
-});
+const toQuoteForm = (settings: GuildSettings): QuoteForm => channelToggleColumns("quote", readChannelToggle(settings, "quote"));
 
 const toEmbedFixForm = (settings: GuildSettings): EmbedFixForm => ({
-	embedFixMode: settings.embedFixMode,
-	embedFixChannelIds: settings.embedFixChannelIds,
+	...channelToggleColumns("embedFix", readChannelToggle(settings, "embedFix")),
 	embedFixSites: settings.embedFixSites,
 	embedFixSuppressOriginal: settings.embedFixSuppressOriginal,
 	embedFixTranslateLang: settings.embedFixTranslateLang,
 });
 
-type ModeField = "emojiEnlargeMode" | "quoteMode" | "embedFixMode";
-type IdsField = "emojiEnlargeChannelIds" | "quoteChannelIds" | "embedFixChannelIds";
+type ChatToolFeature = "emojiEnlarge" | "quote" | "embedFix";
+
+const OFF_TOGGLE: ChannelToggle = { enabled: false, enabledChannelIds: [], disabledChannelIds: [] };
+
+function readFormToggle(form: Partial<GuildSettings> | null | undefined, feature: ChatToolFeature): ChannelToggle {
+	return form ? readChannelToggle(form as GuildSettings, feature) : OFF_TOGGLE;
+}
 
 function useChatToolScope<F extends Partial<GuildSettings>>({
 	guildId,
-	modeField,
-	idsField,
+	feature,
 	label,
 	particle,
 	map,
 	savedMessage,
 }: {
 	guildId: string;
-	modeField: ModeField;
-	idsField: IdsField;
+	feature: ChatToolFeature;
 	label: string;
 	particle: "을" | "를";
 	map: (settings: GuildSettings) => F;
@@ -111,40 +101,48 @@ function useChatToolScope<F extends Partial<GuildSettings>>({
 	const panel = useSettingsPanel(guildId, map, savedMessage);
 	const { patch, saving, commitExternal, restoreExternal, form: draft, baseline } = panel;
 	const { save } = useGuildSettings(guildId);
-	const [preferredScope, setPreferredScope] = useState<"all" | "channels" | null>(null);
+	const [preferredScope, setPreferredScope] = useState<ChannelScope | null>(null);
+	// Channels picked earlier, so switching off and back on (or all → channels) can bring them back.
+	const [rememberedIds, setRememberedIds] = useState<string[]>([]);
 
-	const mode = (draft?.[modeField] as ChatToolMode | undefined) ?? "off";
-	const baselineMode = (baseline?.[modeField] as ChatToolMode | undefined) ?? mode;
-	const channelIds = (draft?.[idsField] as string[] | undefined) ?? [];
-	const effectiveScope: "all" | "channels" = mode === "off" ? (preferredScope ?? (channelIds.length > 0 ? "channels" : "all")) : mode;
+	const current = readFormToggle(draft, feature);
+	const view = channelScopeView(current, preferredScope);
+	const restoreIds = current.enabledChannelIds.length > 0 ? current.enabledChannelIds : rememberedIds;
+	const columns = (toggle: ChannelToggle) => channelToggleColumns(feature, toggle) as Partial<F>;
 
-	const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, effectiveScope === "channels");
+	const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, view.scope === "channels");
 
 	const toggle = useFieldToggle<Partial<F>>({
-		key: `chat-tools:${modeField}`,
+		key: `chat-tools:${feature}`,
 		label,
 		onCopy: `${label}${particle} 켰어요.`,
 		offCopy: `${label}${particle} 껐어요.`,
-		checked: mode !== "off",
+		checked: view.active,
 		locked: saving,
-		current: { [modeField]: mode } as Partial<F>,
-		baseline: { [modeField]: baselineMode } as Partial<F>,
-		fields: (next) => ({ [modeField]: next ? effectiveScope : "off" }) as Partial<F>,
+		current: columns(current),
+		baseline: columns(baseline ? readFormToggle(baseline, feature) : current),
+		fields: (next) => {
+			if (!next && current.enabledChannelIds.length > 0) setRememberedIds(current.enabledChannelIds);
+			return columns(toggleForSwitch(current, next, view.scope, restoreIds));
+		},
 		commit: commitExternal,
 		restore: restoreExternal,
 		save,
 	});
 
-	const onScope = (nextScope: "all" | "channels") => {
+	const onScope = (nextScope: ChannelScope) => {
 		setPreferredScope(nextScope);
-		if (mode !== "off") patch({ [modeField]: nextScope } as Partial<F>);
+		if (!view.active) return;
+		if (current.enabledChannelIds.length > 0) setRememberedIds(current.enabledChannelIds);
+		patch(columns(toggleForScope(current, nextScope, restoreIds)));
 	};
 
 	const onChannelIds = (ids: string[]) => {
-		patch({ [idsField]: ids } as Partial<F>);
+		setPreferredScope("channels");
+		patch(columns(toggleForChannels(ids)));
 	};
 
-	return { panel, save, mode, effectiveScope, channels, channelsError, reloadChannels, toggle, onScope, onChannelIds };
+	return { panel, save, view, channels, channelsError, reloadChannels, toggle, onScope, onChannelIds };
 }
 
 interface ChatToolScopeSectionProps {
@@ -158,11 +156,13 @@ interface ChatToolScopeSectionProps {
 	onRetryChannels: () => void;
 	disabled: boolean;
 	note?: string;
+	excludedCount: number;
 }
 
 function ChatToolScopeSection({
 	title,
 	scope,
+	excludedCount,
 	channelIds,
 	onScope,
 	onChannelIds,
@@ -178,6 +178,9 @@ function ChatToolScopeSection({
 			<Field label="동작 범위" description={SCOPE_HINTS[scope]}>
 				<SegmentedControl label={`${title} 동작 범위`} value={scope} options={SCOPE_OPTIONS} onChange={onScope} disabled={disabled} />
 			</Field>
+			{scope === "all" && excludedCount > 0 && (
+				<p className="text-sm text-muted-foreground">디스코드에서 따로 끈 채널 {excludedCount}개는 계속 꺼져 있어요.</p>
+			)}
 			{scope === "channels" && (
 				<div className="space-y-3">
 					<Field label="동작 채널" description="선택한 텍스트 채널에서만 동작해요. 여러 개를 고를 수 있어요.">
@@ -204,8 +207,7 @@ function ChatToolScopeSection({
 
 interface SimpleChatToolProps<F extends Partial<GuildSettings>> {
 	guildId: string;
-	modeField: ModeField;
-	idsField: IdsField;
+	feature: ChatToolFeature;
 	map: (settings: GuildSettings) => F;
 	title: string;
 	particle: "을" | "를";
@@ -216,8 +218,7 @@ interface SimpleChatToolProps<F extends Partial<GuildSettings>> {
 
 function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
 	guildId,
-	modeField,
-	idsField,
+	feature,
 	map,
 	title,
 	particle,
@@ -225,10 +226,9 @@ function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
 	savedMessage,
 	note,
 }: SimpleChatToolProps<F>) {
-	const { panel, mode, effectiveScope, channels, channelsError, reloadChannels, toggle, onScope, onChannelIds } = useChatToolScope({
+	const { panel, view, channels, channelsError, reloadChannels, toggle, onScope, onChannelIds } = useChatToolScope({
 		guildId,
-		modeField,
-		idsField,
+		feature,
 		label: title,
 		particle,
 		map,
@@ -241,15 +241,16 @@ function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
 			title={title}
 			description={description}
 			toggle={toggle}
-			enabled={mode !== "off"}
+			enabled={view.active}
 			notice={CHAT_TOOLS_NOTICE}
 		>
-			{(form) => (
+			{() => (
 				<div className="flex flex-col gap-6">
 					<ChatToolScopeSection
 						title={title}
-						scope={effectiveScope}
-						channelIds={(form[idsField] as string[] | undefined) ?? []}
+						scope={view.scope}
+						excludedCount={view.excludedCount}
+						channelIds={view.channelIds}
 						onScope={onScope}
 						onChannelIds={onChannelIds}
 						channels={channels}
@@ -268,8 +269,7 @@ export function EmojiEnlargeSettings({ guildId }: { guildId: string }) {
 	return (
 		<SimpleChatToolScreen
 			guildId={guildId}
-			modeField="emojiEnlargeMode"
-			idsField="emojiEnlargeChannelIds"
+			feature="emojiEnlarge"
 			map={toEmojiEnlargeForm}
 			title="이모지 확대"
 			particle="를"
@@ -283,8 +283,7 @@ export function QuoteSettings({ guildId }: { guildId: string }) {
 	return (
 		<SimpleChatToolScreen
 			guildId={guildId}
-			modeField="quoteMode"
-			idsField="quoteChannelIds"
+			feature="quote"
 			map={toQuoteForm}
 			title="메시지 인용"
 			particle="을"
@@ -296,10 +295,9 @@ export function QuoteSettings({ guildId }: { guildId: string }) {
 }
 
 export function EmbedFixSettings({ guildId }: { guildId: string }) {
-	const { panel, save, mode, effectiveScope, channels, channelsError, reloadChannels, toggle, onScope, onChannelIds } = useChatToolScope({
+	const { panel, save, view, channels, channelsError, reloadChannels, toggle, onScope, onChannelIds } = useChatToolScope({
 		guildId,
-		modeField: "embedFixMode",
-		idsField: "embedFixChannelIds",
+		feature: "embedFix",
 		label: "임베드 복구",
 		particle: "를",
 		map: toEmbedFixForm,
@@ -329,7 +327,7 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 			title="임베드 복구"
 			description="링크 미리보기가 깨지는 사이트를 고쳐서 다시 보내줘요."
 			toggle={toggle}
-			enabled={mode !== "off"}
+			enabled={view.active}
 			notice={CHAT_TOOLS_NOTICE}
 		>
 			{(form) => {
@@ -344,8 +342,9 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 					<div className="flex flex-col gap-6">
 						<ChatToolScopeSection
 							title="임베드 복구"
-							scope={effectiveScope}
-							channelIds={form.embedFixChannelIds}
+							scope={view.scope}
+							excludedCount={view.excludedCount}
+							channelIds={view.channelIds}
 							onScope={onScope}
 							onChannelIds={onChannelIds}
 							channels={channels}

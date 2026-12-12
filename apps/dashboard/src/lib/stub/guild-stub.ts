@@ -144,10 +144,10 @@ function stubGet(path: string): unknown | undefined {
 					customCommands: { count: 2 },
 					scheduledMessages: { active: 0 },
 					giveaways: { running: 0 },
-					ai: { mode: "off", channelCount: 0 },
-					emojiEnlarge: { mode: "off", channelCount: 0 },
-					quote: { mode: "off", channelCount: 0 },
-					embedFix: { mode: "off", channelCount: 0, siteCount: 0 },
+					ai: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
+					emojiEnlarge: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
+					quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
+					embedFix: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 },
 					flight: { enabled: false },
 				},
 			} satisfies ServerSummary;
@@ -156,7 +156,7 @@ function stubGet(path: string): unknown | undefined {
 		case "/roles":
 			return { roles: ROLES };
 		case "/ai":
-			return { mode: "off", channelIds: [], historyCount: 0 };
+			return { enabled: false, enabledChannelIds: [], disabledChannelIds: [], historyCount: 0 };
 		case "/custom-commands":
 			return {
 					ok: true,

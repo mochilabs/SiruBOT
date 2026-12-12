@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Guild } from '@sirubot/prisma';
-import { GuildService, isChannelToggleEnabled } from './guildService.ts';
+import { GuildService } from './guildService.ts';
 import * as guildPlayback from './guildSettings/playback.ts';
 import * as guildChatPolicy from './guildSettings/chatPolicy.ts';
 
@@ -11,9 +11,8 @@ vi.mock('@sirubot/utils', async () => {
 	const { MemoryCache } = await import('../../../../packages/utils/src/memoryCache.ts');
 	const { normalizeCustomCommandPrefix } = await import('../../../../packages/utils/src/customCommand.ts');
 	// vitest vi.mock 팩토리는 호이스팅되므로 동적 import가 필요해요
-	const { normalizeChatToolMode, normalizeEmbedFixSites, normalizeEmbedFixTranslateLang } =
-		await import('../../../../packages/utils/src/chatTools.ts');
-	return { MemoryCache, normalizeCustomCommandPrefix, normalizeChatToolMode, normalizeEmbedFixSites, normalizeEmbedFixTranslateLang };
+	const { normalizeEmbedFixSites, normalizeEmbedFixTranslateLang } = await import('../../../../packages/utils/src/chatTools.ts');
+	return { MemoryCache, normalizeCustomCommandPrefix, normalizeEmbedFixSites, normalizeEmbedFixTranslateLang };
 });
 
 function guild(id = 'guild', volume = 10): Guild {
@@ -131,133 +130,6 @@ describe('GuildService invalidation', () => {
 	});
 });
 
-describe('GuildService TTS settings', () => {
-	beforeEach(() => {
-		upsert.mockReset();
-		findUnique.mockReset();
-		findUnique.mockResolvedValue(null);
-	});
-
-	it('reads ttsMode/ttsChannelIds and falls back to off when the stored mode is invalid', async () => {
-		upsert.mockResolvedValueOnce({ ...guild(), ttsMode: 'channels', ttsChannelIds: ['chan'] } as Guild);
-		const service = new GuildService({ db });
-		await expect(guildChatPolicy.getTtsSettings(service, 'guild')).resolves.toEqual({ mode: 'channels', channelIds: ['chan'] });
-
-		upsert.mockResolvedValueOnce({ ...guild(), ttsMode: 'bogus', ttsChannelIds: [] } as Guild);
-		await expect(guildChatPolicy.getTtsSettings(service, 'guild2')).resolves.toEqual({ mode: 'off', channelIds: [] });
-	});
-
-	it('allows reading only for enabled policies', () => {
-		expect(isChannelToggleEnabled({ mode: 'off', channelIds: ['chan'] }, 'chan')).toBe(false);
-		expect(isChannelToggleEnabled({ mode: 'all', channelIds: [] }, 'chan')).toBe(true);
-		expect(isChannelToggleEnabled({ mode: 'channels', channelIds: ['chan'] }, 'chan')).toBe(true);
-		expect(isChannelToggleEnabled({ mode: 'channels', channelIds: ['chan'] }, 'other')).toBe(false);
-		expect(isChannelToggleEnabled({ mode: 'channels', channelIds: [] }, 'chan')).toBe(false);
-	});
-});
-
-describe('GuildService.setChannelTtsEnabled (채널 낭독 토글)', () => {
-	beforeEach(() => {
-		upsert.mockReset();
-		findUnique.mockReset();
-		findUnique.mockResolvedValue(null);
-	});
-
-	function seed(read: Guild, written: Guild) {
-		upsert.mockResolvedValueOnce(read).mockResolvedValueOnce(written);
-	}
-
-	it('켜기: off → channels + [채널]', async () => {
-		seed({ ...guild(), ttsMode: 'off', ttsChannelIds: [] } as Guild, { ...guild(), ttsMode: 'channels', ttsChannelIds: ['chan'] } as Guild);
-		const service = new GuildService({ db });
-		const result = await guildChatPolicy.setChannelTtsEnabled(service, 'guild', 'chan', true, []);
-		expect(result).toEqual({ mode: 'channels', channelIds: ['chan'] });
-		expect(upsert.mock.calls[1][0].update).toEqual({ ttsMode: 'channels', ttsChannelIds: ['chan'] });
-	});
-
-	it('켜기: channels → 목록에 추가(중복 없음)', async () => {
-		seed(
-			{ ...guild(), ttsMode: 'channels', ttsChannelIds: ['a', 'b'] } as Guild,
-			{
-				...guild(),
-				ttsMode: 'channels',
-				ttsChannelIds: ['a', 'b', 'c']
-			} as Guild
-		);
-		const service = new GuildService({ db });
-		const result = await guildChatPolicy.setChannelTtsEnabled(service, 'guild', 'c', true, []);
-		expect(result).toEqual({ mode: 'channels', channelIds: ['a', 'b', 'c'] });
-	});
-
-	it('켜기: all이면 그대로 (이미 전체 허용)', async () => {
-		seed({ ...guild(), ttsMode: 'all', ttsChannelIds: [] } as Guild, { ...guild(), ttsMode: 'all', ttsChannelIds: [] } as Guild);
-		const service = new GuildService({ db });
-		const result = await guildChatPolicy.setChannelTtsEnabled(service, 'guild', 'chan', true, []);
-		expect(result).toEqual({ mode: 'all', channelIds: [] });
-		expect(upsert.mock.calls[1][0].update).toEqual({ ttsMode: 'all', ttsChannelIds: [] });
-	});
-
-	it('끄기: channels → 목록에서 제거', async () => {
-		seed(
-			{ ...guild(), ttsMode: 'channels', ttsChannelIds: ['a', 'b'] } as Guild,
-			{
-				...guild(),
-				ttsMode: 'channels',
-				ttsChannelIds: ['b']
-			} as Guild
-		);
-		const service = new GuildService({ db });
-		const result = await guildChatPolicy.setChannelTtsEnabled(service, 'guild', 'a', false, []);
-		expect(result).toEqual({ mode: 'channels', channelIds: ['b'] });
-		expect(upsert.mock.calls[1][0].update).toEqual({ ttsMode: 'channels', ttsChannelIds: ['b'] });
-	});
-
-	it('끄기: 목록이 비면 off', async () => {
-		seed({ ...guild(), ttsMode: 'channels', ttsChannelIds: ['a'] } as Guild, { ...guild(), ttsMode: 'off', ttsChannelIds: [] } as Guild);
-		const service = new GuildService({ db });
-		const result = await guildChatPolicy.setChannelTtsEnabled(service, 'guild', 'a', false, []);
-		expect(result).toEqual({ mode: 'off', channelIds: [] });
-		expect(upsert.mock.calls[1][0].update).toEqual({ ttsMode: 'off', ttsChannelIds: [] });
-	});
-
-	it('끄기: all → 나머지 텍스트 채널을 목록으로 승계', async () => {
-		seed(
-			{ ...guild(), ttsMode: 'all', ttsChannelIds: [] } as Guild,
-			{
-				...guild(),
-				ttsMode: 'channels',
-				ttsChannelIds: ['a', 'c']
-			} as Guild
-		);
-		const service = new GuildService({ db });
-		const result = await guildChatPolicy.setChannelTtsEnabled(service, 'guild', 'b', false, ['a', 'b', 'c']);
-		expect(result).toEqual({ mode: 'channels', channelIds: ['a', 'c'] });
-		expect(upsert.mock.calls[1][0].update).toEqual({ ttsMode: 'channels', ttsChannelIds: ['a', 'c'] });
-	});
-
-	it('끄기: all인데 남는 채널이 없으면 off', async () => {
-		seed({ ...guild(), ttsMode: 'all', ttsChannelIds: [] } as Guild, { ...guild(), ttsMode: 'off', ttsChannelIds: [] } as Guild);
-		const service = new GuildService({ db });
-		const result = await guildChatPolicy.setChannelTtsEnabled(service, 'guild', 'a', false, ['a']);
-		expect(result).toEqual({ mode: 'off', channelIds: [] });
-	});
-
-	it('AI 채팅 채널 토글도 같은 규칙을 공유한다 (computeChannelToggle)', async () => {
-		seed(
-			{ ...guild(), aiMode: 'off', aiChannelIds: [] } as Guild,
-			{
-				...guild(),
-				aiMode: 'channels',
-				aiChannelIds: ['chan']
-			} as Guild
-		);
-		const service = new GuildService({ db });
-		const result = await guildChatPolicy.setChannelAiEnabled(service, 'guild', 'chan', true, []);
-		expect(result).toEqual({ mode: 'channels', channelIds: ['chan'] });
-		expect(upsert.mock.calls[1][0].update).toEqual({ aiMode: 'channels', aiChannelIds: ['chan'] });
-	});
-});
-
 describe('GuildService chat tools (채팅 유틸)', () => {
 	beforeEach(() => {
 		upsert.mockReset();
@@ -265,19 +137,18 @@ describe('GuildService chat tools (채팅 유틸)', () => {
 		findUnique.mockResolvedValue(null);
 	});
 
-	function seed(read: Guild, written: Guild) {
-		upsert.mockResolvedValueOnce(read).mockResolvedValueOnce(written);
-	}
-
-	it('getChatToolSettings: 저장된 모드·채널 목록을 그대로 읽어요', async () => {
+	it('getChatToolSettings: 저장된 기본값·채널 값을 읽고 두 목록에 걸친 채널은 꺼짐으로 봐요', async () => {
 		upsert.mockResolvedValueOnce({
 			...guild(),
-			emojiEnlargeMode: 'channels',
-			emojiEnlargeChannelIds: ['a'],
-			quoteMode: 'all',
-			quoteChannelIds: [],
-			embedFixMode: 'bogus',
-			embedFixChannelIds: [],
+			emojiEnlargeEnabled: false,
+			emojiEnlargeEnabledChannelIds: ['a'],
+			emojiEnlargeDisabledChannelIds: [],
+			quoteEnabled: true,
+			quoteEnabledChannelIds: [],
+			quoteDisabledChannelIds: ['b'],
+			embedFixEnabled: false,
+			embedFixEnabledChannelIds: ['c'],
+			embedFixDisabledChannelIds: ['c'],
 			embedFixSites: ['x', 'x', 'unknown'],
 			embedFixSuppressOriginal: true,
 			embedFixTranslateLang: 'ko',
@@ -286,52 +157,15 @@ describe('GuildService chat tools (채팅 유틸)', () => {
 		} as Guild);
 		const service = new GuildService({ db });
 		await expect(guildChatPolicy.getChatToolSettings(service, 'guild')).resolves.toEqual({
-			emojiEnlarge: { mode: 'channels', channelIds: ['a'] },
-			quote: { mode: 'all', channelIds: [] },
-			embedFix: { mode: 'off', channelIds: [] },
+			emojiEnlarge: { enabled: false, enabledChannelIds: ['a'], disabledChannelIds: [] },
+			quote: { enabled: true, enabledChannelIds: [], disabledChannelIds: ['b'] },
+			embedFix: { enabled: false, enabledChannelIds: [], disabledChannelIds: ['c'] },
 			embedFixSites: ['x'],
 			embedFixSuppressOriginal: true,
 			embedFixTranslateLang: 'ko',
 			countingEnabled: true,
 			countingChannelId: 'c'
 		});
-	});
-
-	it('isChannelToggleEnabled: off/all/channels 규칙', () => {
-		expect(isChannelToggleEnabled({ mode: 'off', channelIds: ['a'] }, 'a')).toBe(false);
-		expect(isChannelToggleEnabled({ mode: 'all', channelIds: [] }, 'a')).toBe(true);
-		expect(isChannelToggleEnabled({ mode: 'channels', channelIds: ['a'] }, 'a')).toBe(true);
-		expect(isChannelToggleEnabled({ mode: 'channels', channelIds: ['a'] }, 'b')).toBe(false);
-	});
-
-	it('setChannelChatToolEnabled: 이모지 확대 켜기 off → channels + [채널]', async () => {
-		seed(
-			{ ...guild(), emojiEnlargeMode: 'off', emojiEnlargeChannelIds: [] } as Guild,
-			{ ...guild(), emojiEnlargeMode: 'channels', emojiEnlargeChannelIds: ['chan'] } as Guild
-		);
-		const service = new GuildService({ db });
-		const result = await guildChatPolicy.setChannelChatToolEnabled(service, 'guild', 'emojiEnlarge', 'chan', true, []);
-		expect(result).toEqual({ mode: 'channels', channelIds: ['chan'] });
-		expect(upsert.mock.calls[1][0].update).toEqual({ emojiEnlargeMode: 'channels', emojiEnlargeChannelIds: ['chan'] });
-	});
-
-	it('setChannelChatToolEnabled: 인용 끄기 목록이 비면 off', async () => {
-		seed({ ...guild(), quoteMode: 'channels', quoteChannelIds: ['a'] } as Guild, { ...guild(), quoteMode: 'off', quoteChannelIds: [] } as Guild);
-		const service = new GuildService({ db });
-		const result = await guildChatPolicy.setChannelChatToolEnabled(service, 'guild', 'quote', 'a', false, []);
-		expect(result).toEqual({ mode: 'off', channelIds: [] });
-		expect(upsert.mock.calls[1][0].update).toEqual({ quoteMode: 'off', quoteChannelIds: [] });
-	});
-
-	it('setChannelChatToolEnabled: 임베드 복구 끄기 all → 나머지 채널 승계', async () => {
-		seed(
-			{ ...guild(), embedFixMode: 'all', embedFixChannelIds: [] } as Guild,
-			{ ...guild(), embedFixMode: 'channels', embedFixChannelIds: ['a', 'c'] } as Guild
-		);
-		const service = new GuildService({ db });
-		const result = await guildChatPolicy.setChannelChatToolEnabled(service, 'guild', 'embedFix', 'b', false, ['a', 'b', 'c']);
-		expect(result).toEqual({ mode: 'channels', channelIds: ['a', 'c'] });
-		expect(upsert.mock.calls[1][0].update).toEqual({ embedFixMode: 'channels', embedFixChannelIds: ['a', 'c'] });
 	});
 
 	it('setCountingChannel: 지정하면 켜지고 null을 넘기면 꺼요', async () => {

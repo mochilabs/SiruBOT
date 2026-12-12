@@ -1,5 +1,12 @@
-import { normalizeChatToolMode, normalizeEmbedFixSites } from "@sirubot/utils/chatTools";
-import { normalizeAiMode, normalizeRepeatMode, normalizeThemePreset } from "@sirubot/utils/guildSettingsContract";
+import { normalizeEmbedFixSites } from "@sirubot/utils/chatTools";
+import {
+	type ChannelToggleColumns,
+	type ChannelToggleFeature,
+	defaultChannelToggle,
+	normalizeRepeatMode,
+	normalizeThemePreset,
+	readChannelToggle,
+} from "@sirubot/utils/guildSettingsContract";
 import { DEFAULT_GREETINGS, type GreetingConfig, validateGreetingConfig } from "@sirubot/utils/memberGreeting";
 import { sanitizeDisabledModules } from "@sirubot/utils/modules";
 import { STARBOARD_SETTINGS_DEFAULTS } from "@sirubot/utils/starboard";
@@ -25,6 +32,15 @@ function settle<T>(result: PromiseSettledResult<T>, guildId: string, source: str
 	if (result.status === "fulfilled") return { ok: true, value: result.value };
 	console.warn(`[server-summary] Failed to load ${source} (guild ${guildId})`);
 	return { ok: false };
+}
+
+function chatScopeSummary<F extends ChannelToggleFeature>(guild: ChannelToggleColumns<F> | null | undefined, feature: F) {
+	const toggle = guild ? readChannelToggle(guild, feature) : defaultChannelToggle(feature);
+	return {
+		enabled: toggle.enabled,
+		enabledChannelCount: toggle.enabledChannelIds.length,
+		disabledChannelCount: toggle.disabledChannelIds.length,
+	};
 }
 
 function snowflakeOrNull(value: string | null | undefined): string | null {
@@ -85,14 +101,18 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 				jtcMarkerChannelId: true,
 				countingEnabled: true,
 				countingChannelId: true,
-				aiMode: true,
-				aiChannelIds: true,
-				emojiEnlargeMode: true,
-				emojiEnlargeChannelIds: true,
-				quoteMode: true,
-				quoteChannelIds: true,
-				embedFixMode: true,
-				embedFixChannelIds: true,
+				aiEnabled: true,
+				aiEnabledChannelIds: true,
+				aiDisabledChannelIds: true,
+				emojiEnlargeEnabled: true,
+				emojiEnlargeEnabledChannelIds: true,
+				emojiEnlargeDisabledChannelIds: true,
+				quoteEnabled: true,
+				quoteEnabledChannelIds: true,
+				quoteDisabledChannelIds: true,
+				embedFixEnabled: true,
+				embedFixEnabledChannelIds: true,
+				embedFixDisabledChannelIds: true,
 				embedFixSites: true,
 				flightEnabled: true,
 			},
@@ -220,28 +240,12 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 			customCommands: customCommandsRes.ok ? { count: customCommandsRes.value } : null,
 			scheduledMessages: scheduledMessagesRes.ok ? { active: scheduledMessagesRes.value.length } : null,
 			giveaways: giveawaysRes.ok ? { running: giveawaysRes.value } : null,
-			ai: hasGuild
-				? {
-						mode: normalizeAiMode(guild?.aiMode),
-						channelCount: guild ? guild.aiChannelIds.length : 0,
-					}
-				: null,
-			emojiEnlarge: hasGuild
-				? {
-						mode: guild ? normalizeChatToolMode(guild.emojiEnlargeMode) : GUILD_SETTINGS_DEFAULTS.emojiEnlargeMode,
-						channelCount: guild ? guild.emojiEnlargeChannelIds.length : GUILD_SETTINGS_DEFAULTS.emojiEnlargeChannelIds.length,
-					}
-				: null,
-			quote: hasGuild
-				? {
-						mode: guild ? normalizeChatToolMode(guild.quoteMode) : GUILD_SETTINGS_DEFAULTS.quoteMode,
-						channelCount: guild ? guild.quoteChannelIds.length : GUILD_SETTINGS_DEFAULTS.quoteChannelIds.length,
-					}
-				: null,
+			ai: hasGuild ? chatScopeSummary(guild, "ai") : null,
+			emojiEnlarge: hasGuild ? chatScopeSummary(guild, "emojiEnlarge") : null,
+			quote: hasGuild ? chatScopeSummary(guild, "quote") : null,
 			embedFix: hasGuild
 				? {
-						mode: guild ? normalizeChatToolMode(guild.embedFixMode) : GUILD_SETTINGS_DEFAULTS.embedFixMode,
-						channelCount: guild ? guild.embedFixChannelIds.length : GUILD_SETTINGS_DEFAULTS.embedFixChannelIds.length,
+						...chatScopeSummary(guild, "embedFix"),
 						siteCount: guild ? normalizeEmbedFixSites(guild.embedFixSites).length : GUILD_SETTINGS_DEFAULTS.embedFixSites.length,
 					}
 				: null,

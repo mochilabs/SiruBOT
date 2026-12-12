@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { CHAT_TOOL_MODES, EMBED_FIX_SITES, EMBED_FIX_TRANSLATE_LANGS } from "@sirubot/utils/chatTools";
+import { EMBED_FIX_SITES, EMBED_FIX_TRANSLATE_LANGS } from "@sirubot/utils/chatTools";
 import {
-	AI_MODES,
+	CHANNEL_TOGGLE_FIELDS,
+	channelToggleOverlap,
 	CROSSFADE_MS_RANGE,
 	JTC_TEMPLATE_MAX_LENGTH,
 	JTC_USER_LIMIT_RANGE,
@@ -20,10 +21,35 @@ import { z } from "zod";
 const snowflake = z.string().regex(/^\d{17,20}$/, "올바른 ID 형식이 아니에요.");
 const nullableSnowflake = snowflake.nullable();
 
-export const aiSettingsSchema = z.object({
-	mode: z.enum(AI_MODES, "모드는 all / channels / off만 가능해요.").optional(),
-	channelIds: z.array(snowflake, "채널 ID 목록이 잘못됐어요.").max(500, "허용 채널은 최대 500개까지 등록할 수 있어요.").optional(),
-});
+const CHANNEL_VALUES_MAX = 500;
+const channelValueList = (label: string) =>
+	z
+		.array(snowflake, "채널 ID 목록이 잘못됐어요.")
+		.max(CHANNEL_VALUES_MAX, `${label} 채널은 최대 ${CHANNEL_VALUES_MAX}개까지 등록할 수 있어요.`)
+		.optional();
+
+/** Rejects a body that puts the same channel in both the on and off list. */
+function rejectChannelOverlap(
+	body: Record<string, unknown>,
+	ctx: z.RefinementCtx,
+	pairs: ReadonlyArray<{ enabledChannelIds: string; disabledChannelIds: string }>,
+) {
+	for (const pair of pairs) {
+		const enabled = body[pair.enabledChannelIds] as string[] | undefined;
+		const disabled = body[pair.disabledChannelIds] as string[] | undefined;
+		if (!enabled || !disabled) continue;
+		if (channelToggleOverlap(enabled, disabled).length === 0) continue;
+		ctx.addIssue({ code: "custom", path: [pair.disabledChannelIds], message: "같은 채널을 켜짐과 꺼짐에 함께 넣을 수 없어요." });
+	}
+}
+
+export const aiSettingsSchema = z
+	.object({
+		enabled: z.boolean("기본값은 켜짐/꺼짐만 가능해요.").optional(),
+		enabledChannelIds: channelValueList("켠"),
+		disabledChannelIds: channelValueList("끈"),
+	})
+	.superRefine((body, ctx) => rejectChannelOverlap(body, ctx, [{ enabledChannelIds: "enabledChannelIds", disabledChannelIds: "disabledChannelIds" }]));
 
 export const guildSettingsSchema = z.object({
 	volume: z
@@ -79,12 +105,16 @@ export const guildSettingsSchema = z.object({
 	normalizationEnabled: z.boolean().optional(),
 	// Omit .default(): zod fills it for absent keys and a partial PUT would overwrite the stored value.
 	ttsAnnounceMode: z.enum(TTS_ANNOUNCE_MODES).optional(),
-	emojiEnlargeMode: z.enum(CHAT_TOOL_MODES, "이모지 확대 모드가 잘못됐어요.").optional(),
-	emojiEnlargeChannelIds: z.array(snowflake, "채널 ID 목록이 잘못됐어요.").max(500, "허용 채널은 최대 500개까지 등록할 수 있어요.").optional(),
-	quoteMode: z.enum(CHAT_TOOL_MODES, "메시지 인용 모드가 잘못됐어요.").optional(),
-	quoteChannelIds: z.array(snowflake, "채널 ID 목록이 잘못됐어요.").max(500, "허용 채널은 최대 500개까지 등록할 수 있어요.").optional(),
-	embedFixMode: z.enum(CHAT_TOOL_MODES, "임베드 복구 모드가 잘못됐어요.").optional(),
-	embedFixChannelIds: z.array(snowflake, "채널 ID 목록이 잘못됐어요.").max(500, "허용 채널은 최대 500개까지 등록할 수 있어요.").optional(),
+	// Channel-scoped features: server default + channels explicitly turned on / off.
+	emojiEnlargeEnabled: z.boolean("이모지 확대 기본값이 잘못됐어요.").optional(),
+	emojiEnlargeEnabledChannelIds: channelValueList("켠"),
+	emojiEnlargeDisabledChannelIds: channelValueList("끈"),
+	quoteEnabled: z.boolean("메시지 인용 기본값이 잘못됐어요.").optional(),
+	quoteEnabledChannelIds: channelValueList("켠"),
+	quoteDisabledChannelIds: channelValueList("끈"),
+	embedFixEnabled: z.boolean("임베드 복구 기본값이 잘못됐어요.").optional(),
+	embedFixEnabledChannelIds: channelValueList("켠"),
+	embedFixDisabledChannelIds: channelValueList("끈"),
 	embedFixSites: z
 		.array(z.enum(EMBED_FIX_SITES, "임베드 복구 사이트가 잘못됐어요."))
 		.max(EMBED_FIX_SITES.length, `사이트는 최대 ${EMBED_FIX_SITES.length}개까지 선택할 수 있어요.`)
@@ -97,7 +127,9 @@ export const guildSettingsSchema = z.object({
 	// Omit .default() so partial PUTs do not overwrite themePreset.
 	themePreset: z.enum(THEME_PRESETS, "테마가 잘못됐어요.").optional(),
 	disabledModules: z.array(z.string().max(32, "모듈 ID가 잘못됐어요."), "모듈 목록이 잘못됐어요.").max(BOT_MODULES.length, "모듈 목록이 잘못됐어요.").optional(),
-});
+}).superRefine((body, ctx) =>
+	rejectChannelOverlap(body, ctx, [CHANNEL_TOGGLE_FIELDS.emojiEnlarge, CHANNEL_TOGGLE_FIELDS.quote, CHANNEL_TOGGLE_FIELDS.embedFix]),
+);
 
 export const GUILD_SETTING_KEYS = Object.keys(guildSettingsSchema.shape);
 

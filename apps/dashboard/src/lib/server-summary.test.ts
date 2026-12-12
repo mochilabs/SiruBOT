@@ -103,10 +103,10 @@ describe("buildServerSummary", () => {
 				customCommands: { count: 0 },
 				scheduledMessages: { active: 0 },
 				giveaways: { running: 0 },
-				ai: { mode: "all", channelCount: 0 },
-				emojiEnlarge: { mode: "off", channelCount: 0 },
-				quote: { mode: "off", channelCount: 0 },
-				embedFix: { mode: "off", channelCount: 0, siteCount: 0 },
+				ai: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 },
+				emojiEnlarge: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
+				quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
+				embedFix: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 },
 				flight: { enabled: false },
 			},
 		});
@@ -133,14 +133,18 @@ describe("buildServerSummary", () => {
 			jtcMarkerChannelId: CH_JTC,
 			countingEnabled: true,
 			countingChannelId: CH_COUNT,
-			aiMode: "channels",
-			aiChannelIds: [CH_TEXT, CH_WELCOME],
-			emojiEnlargeMode: "all",
-			emojiEnlargeChannelIds: [],
-			quoteMode: "channels",
-			quoteChannelIds: [CH_TEXT],
-			embedFixMode: "all",
-			embedFixChannelIds: [],
+			aiEnabled: false,
+			aiEnabledChannelIds: [CH_TEXT, CH_WELCOME],
+			aiDisabledChannelIds: [],
+			emojiEnlargeEnabled: true,
+			emojiEnlargeEnabledChannelIds: [],
+			emojiEnlargeDisabledChannelIds: [CH_WELCOME],
+			quoteEnabled: false,
+			quoteEnabledChannelIds: [CH_TEXT],
+			quoteDisabledChannelIds: [],
+			embedFixEnabled: true,
+			embedFixEnabledChannelIds: [],
+			embedFixDisabledChannelIds: [],
 			embedFixSites: ["x", "instagram", "x", "invalid-site"],
 			flightEnabled: true,
 		});
@@ -193,10 +197,10 @@ describe("buildServerSummary", () => {
 		expect(summary.features.customCommands).toEqual({ count: 4 });
 		expect(summary.features.scheduledMessages).toEqual({ active: 2 });
 		expect(summary.features.giveaways).toEqual({ running: 1 });
-		expect(summary.features.ai).toEqual({ mode: "channels", channelCount: 2 });
-		expect(summary.features.emojiEnlarge).toEqual({ mode: "all", channelCount: 0 });
-		expect(summary.features.quote).toEqual({ mode: "channels", channelCount: 1 });
-		expect(summary.features.embedFix).toEqual({ mode: "all", channelCount: 0, siteCount: 2 });
+		expect(summary.features.ai).toEqual({ enabled: false, enabledChannelCount: 2, disabledChannelCount: 0 });
+		expect(summary.features.emojiEnlarge).toEqual({ enabled: true, enabledChannelCount: 0, disabledChannelCount: 1 });
+		expect(summary.features.quote).toEqual({ enabled: false, enabledChannelCount: 1, disabledChannelCount: 0 });
+		expect(summary.features.embedFix).toEqual({ enabled: true, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 2 });
 	});
 
 	it("한 출처가 실패하면 그 기능만 null이 되고 나머지는 정상으로 내려줘요", async () => {

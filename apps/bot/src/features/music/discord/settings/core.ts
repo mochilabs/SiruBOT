@@ -17,8 +17,8 @@ import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 import * as guildJtc from '../../../../services/guildSettings/jtc.ts';
 import * as guildModules from '../../../../services/guildSettings/modules.ts';
 import * as guildPlayback from '../../../../services/guildSettings/playback.ts';
-import { normalizeAiMode } from '../../../../services/guildSettings/types.ts';
-import { AI_MODE_LABELS, SPONSORBLOCK_SEGMENTS, sponsorBlockSegmentEmoji } from './labels.ts';
+import { readChannelToggle } from '../../../../services/guildSettings/types.ts';
+import { channelToggleSummary, SPONSORBLOCK_SEGMENTS, sponsorBlockSegmentEmoji } from './labels.ts';
 import { jtcTemplateModal } from './modals.ts';
 import { SETTINGS_PAGES, type MusicSubpage, type SettingsEntry, type SettingsScreen } from './types.ts';
 import type { Guild } from '@sirubot/prisma';
@@ -65,7 +65,7 @@ export const coreActions = {
 					: guild.voiceChannelId
 						? '음성 채널 설정됨'
 						: '채널 미설정';
-				const aiMode = AI_MODE_LABELS[normalizeAiMode(guild.aiMode)];
+				const aiSummary = channelToggleSummary(readChannelToggle(guild, 'ai'));
 				return new StringSelectMenuBuilder()
 					.setPlaceholder('설정할 기능을 선택하세요')
 					.setMinValues(1)
@@ -74,7 +74,7 @@ export const coreActions = {
 						{ value: 'music', emoji: emoji('music_note'), label: '음악', description: musicNavDescription(guild) },
 						{ value: 'channel', emoji: emoji('scroll'), label: '채널 설정', description: channelDescription },
 						{ value: 'jtc', emoji: emoji('volume_up'), label: '임시 음성', description: guild.jtcEnabled ? '켜짐' : '꺼짐' },
-						{ value: 'ai', emoji: emoji('robot'), label: 'AI 채팅', description: aiMode },
+						{ value: 'ai', emoji: emoji('robot'), label: 'AI 채팅', description: aiSummary },
 						{
 							value: 'chatTools',
 							emoji: emoji('sparkle'),

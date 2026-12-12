@@ -113,7 +113,7 @@ beforeEach(() => {
 		getRedisStore: () => mocks.redisStore,
 		getContextTokenBudget: () => contextTokenBudget
 	});
-	mocks.policy.mockResolvedValue({ mode: 'all', channelIds: [] });
+	mocks.policy.mockResolvedValue({ enabled: true, enabledChannelIds: [], disabledChannelIds: [] });
 	mocks.history.mockResolvedValue(null);
 	mocks.persist.mockResolvedValue({});
 	mocks.deleteRow.mockResolvedValue(null);
@@ -152,7 +152,7 @@ describe('AI context preparation', () => {
 	});
 
 	it('does not start context reads or model requests when policy disables chat', async () => {
-		mocks.policy.mockResolvedValue({ mode: 'off', channelIds: [] });
+		mocks.policy.mockResolvedValue({ enabled: false, enabledChannelIds: [], disabledChannelIds: [] });
 		await expect(runChatTurn(options)).rejects.toThrow('이 서버에서 AI 채팅이 꺼져 있어요.');
 		expect(mocks.history).not.toHaveBeenCalled();
 		expect(mocks.channel).not.toHaveBeenCalled();
@@ -161,7 +161,7 @@ describe('AI context preparation', () => {
 	});
 
 	it('rejects when the channel is outside the allowlist policy', async () => {
-		mocks.policy.mockResolvedValue({ mode: 'channels', channelIds: ['other'] });
+		mocks.policy.mockResolvedValue({ enabled: false, enabledChannelIds: ['other'], disabledChannelIds: [] });
 		await expect(runChatTurn(options)).rejects.toThrow('이 채널에서는 AI 채팅을 사용할 수 없어요.');
 		expect(fetch).not.toHaveBeenCalled();
 	});
@@ -253,27 +253,29 @@ describe('estimateTokens', () => {
 
 describe('ai chat policy', () => {
 	it('returns the permissive fallback for DMs without hitting the service', async () => {
-		await expect(getAiChatPolicy(null)).resolves.toEqual({ mode: 'all', channelIds: [] });
+		await expect(getAiChatPolicy(null)).resolves.toEqual({ enabled: true, enabledChannelIds: [], disabledChannelIds: [] });
 		expect(mocks.policy).not.toHaveBeenCalled();
 	});
 
 	it('delegates to guildService when a guild is present', async () => {
-		mocks.policy.mockResolvedValue({ mode: 'channels', channelIds: ['c1'] });
-		await expect(getAiChatPolicy('g1')).resolves.toEqual({ mode: 'channels', channelIds: ['c1'] });
+		mocks.policy.mockResolvedValue({ enabled: false, enabledChannelIds: ['c1'], disabledChannelIds: [] });
+		await expect(getAiChatPolicy('g1')).resolves.toEqual({ enabled: false, enabledChannelIds: ['c1'], disabledChannelIds: [] });
 		expect(mocks.policy).toHaveBeenCalledWith(expect.anything(), 'g1');
 	});
 
 	it('falls back and logs when the settings lookup fails', async () => {
 		mocks.policy.mockRejectedValue(new Error('db down'));
-		await expect(getAiChatPolicy('g1')).resolves.toEqual({ mode: 'all', channelIds: [] });
+		await expect(getAiChatPolicy('g1')).resolves.toEqual({ enabled: true, enabledChannelIds: [], disabledChannelIds: [] });
 		expect(mocks.logger.error).toHaveBeenCalledOnce();
 	});
 
-	it('assertChatEnabled throws ChatServiceError for off mode and unlisted channels', () => {
-		expect(() => assertChatEnabled({ mode: 'all', channelIds: [] }, 'c')).not.toThrow();
-		expect(() => assertChatEnabled({ mode: 'channels', channelIds: ['c'] }, 'c')).not.toThrow();
-		expect(() => assertChatEnabled({ mode: 'off', channelIds: [] }, 'c')).toThrowError(ChatServiceError);
-		expect(() => assertChatEnabled({ mode: 'channels', channelIds: [] }, 'c')).toThrowError('이 채널에서는 AI 채팅을 사용할 수 없어요.');
+	it('assertChatEnabled follows the channel value, then the server default', () => {
+		const toggle = (enabled: boolean, on: string[] = [], off: string[] = []) => ({ enabled, enabledChannelIds: on, disabledChannelIds: off });
+		expect(() => assertChatEnabled(toggle(true), 'c')).not.toThrow();
+		expect(() => assertChatEnabled(toggle(false, ['c']), 'c')).not.toThrow();
+		expect(() => assertChatEnabled(toggle(false), 'c')).toThrowError('이 서버에서 AI 채팅이 꺼져 있어요.');
+		expect(() => assertChatEnabled(toggle(false, ['other']), 'c')).toThrowError('이 채널에서는 AI 채팅을 사용할 수 없어요.');
+		expect(() => assertChatEnabled(toggle(true, [], ['c']), 'c')).toThrowError(ChatServiceError);
 	});
 });
 
