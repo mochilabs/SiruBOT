@@ -26,7 +26,6 @@ const botEnvSchema = z.object({
 	REDIS_URL: z.string().trim().min(1),
 	DATABASE_URL: z.string().trim().min(1),
 	DEV_GUILD_IDS: z.string().trim().min(1),
-	FLIGHT_GUILD_IDS: z.string().optional(),
 	FLIGHT_DAILY_LIMIT: z.string().optional(),
 
 	NODE_ENV: z.string().optional(),
@@ -119,7 +118,6 @@ export interface Config {
 		readonly authKey: string;
 	};
 	readonly flight: {
-		readonly guildIds: readonly string[];
 		readonly dailyLimit: number;
 	};
 	readonly aiChat: {
@@ -249,7 +247,6 @@ export function loadConfig(env: RawEnv): Config {
 			authKey: (env.DATA_API_AUTH_KEY ?? env.AUTH_KEY ?? '').trim()
 		}),
 		flight: Object.freeze({
-			guildIds: Object.freeze((env.FLIGHT_GUILD_IDS ?? '').split(/[\s,]+/).filter(Boolean)),
 			dailyLimit: Math.max(0, parseInt(env.FLIGHT_DAILY_LIMIT ?? '20', 10) || 0)
 		}),
 		aiChat: Object.freeze({
