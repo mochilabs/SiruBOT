@@ -1,13 +1,13 @@
 # data-api HTTP contract
 
-> **As of**: 2026-12-11 · Verified against the route files under `apps/data-api/src/routes/`.
+> **As of**: 2026-12-12 · Verified against the route files under `apps/data-api/src/routes/`.
 
 Shared channels and flows are in `./architecture.md` (5.2 Redis pub/sub channel map, 6.2 Redis request/reply, 6.3 External provider caching). This page lists the HTTP routes as they exist in code. Paths in the tables are relative to `apps/data-api/src/`.
 
 ## Authentication
 
 - The key is `DATA_API_AUTH_KEY ?? AUTH_KEY`. With neither set, data-api **refuses to start** (fail-closed).
-- `GET /api/health` is the only unauthenticated path, matched exactly (`plugins/auth.ts`). `/dashboard` requires the key too.
+- `GET /api/health` and the static `GET /dashboard` HTML shell are the unauthenticated paths, matched exactly (`plugins/auth.ts`). Calling `GET /v1/status` from `/dashboard` requires the auth key.
 - Keys are compared as sha256 digests with `timingSafeEqual` (`packages/app-kit/src/auth.ts`).
 - Callers send the **raw key** in `Authorization`, with no `Bearer` prefix (`apps/dashboard/src/lib/data-api/client.ts`). The bot, the dashboard and data-api share the key.
 - Without the key the dashboard skips every call, so channel, role and player features look like 502s.
@@ -22,7 +22,7 @@ Routes are registered from `routes/index.ts`, one file per domain.
 |---|---|---|---|
 | GET `/api/health` | Health check | Unauthenticated | `routes/index.ts` |
 | GET `/v1/status` | Operational metrics: cache, circuit breakers, outbound routes (`outbound`: per-route cooldowns and counts), hubs | | `routes/index.ts` |
-| GET `/dashboard` | Built-in monitoring page | Polls every 5 s | `routes/dashboard.ts` |
+| GET `/dashboard` | Built-in monitoring page (HTML shell unauthenticated; prompts for the key to poll `/v1/status`) | Polls every 5 s | `routes/dashboard.ts` |
 
 ### Cached external providers
 
@@ -30,14 +30,15 @@ Routes are registered from `routes/index.ts`, one file per domain.
 |---|---|---|---|
 | GET `/v1/ohaasa` | Daily horoscope, translated | 7 days | `routes/ohaasa.ts` |
 | GET `/v1/ohaasa/history?days=30` | Daily rank of each sign over the last `days` (1-365), from the `OhaasaRank` table | none | `routes/ohaasa.ts` |
-| GET `/v1/lyrics?q=` or `?title=&artist=&durationMs=&source=` | Lyrics (lrclib). `q` is a free search (first result); synced lyrics are preferred over plain-only results, so a Netease/Lrcmux synced match wins over an LRCLIB plain-only hit. `title` looks up the playing track: LRCLIB `/api/get` first, then a field search that keeps only same-track results (not instrumental, title and artist match, length within 3 s), then the `q` search as a last resort. The response keeps `trackName`, `artistName`, `plainLyrics`, `syncedLyrics` and adds `durationSec`, `hasWordSync`, `wordSync` (lines with `startMs`, `text`, `words[].startMs`, from the LRCLIB `lyricsfile`) and `matchKind` (`get`, `search`, `query`, `captions`, `netease` or `lrcmux`; `captions` is the uploader's YouTube captions when a `videoId` is given and LRCLIB has no synced lyrics, `netease` is a Netease Cloud Music fallback and `lrcmux` an Lrcmux (Musixmatch/KuGou/Deezer aggregate) fallback when LRCLIB has no synced lyrics and no usable captions), plus `translation` (`{ status: 'ready' | 'pending' | 'none', lines }`, `lines` maps an original line to its Korean translation). The translation is not part of the cached body: each request looks it up in the `LyricsTranslation` table and, when missing, starts a background translation (`pending`; ask again later). Korean lyrics, a missing LLM key or no `DATABASE_URL` give `none`. No lyrics anywhere is `404 lyrics_not_found` (not counted against the LRCLIB circuit breaker) | 30 days (lyrics only); 15 minutes for `404` and for a stand-in result served because the captions lookup was blocked | `routes/cache-providers.ts`, `providers/lyrics.ts`, `providers/neteaseLyrics.ts`, `providers/lrcmuxLyrics.ts`, `services/lyricsTranslation.ts` |
+| GET `/v1/lyrics?q=` or `?title=&artist=&durationMs=&source=&videoId=` | Lyrics (lrclib). `q` is a free search (first result); synced lyrics are preferred over plain-only results, so a Netease/Lrcmux synced match wins over an LRCLIB plain-only hit. `title` looks up the playing track: LRCLIB `/api/get` first, then a field search that keeps only same-track results (not instrumental, title and artist match, length within 3 s), then the `q` search as a last resort. The response keeps `trackName`, `artistName`, `plainLyrics`, `syncedLyrics` and adds `durationSec`, `hasWordSync`, `wordSync` (lines with `startMs`, `text`, `words[].startMs`, from the LRCLIB `lyricsfile`) and `matchKind` (`get`, `search`, `query`, `captions`, `netease` or `lrcmux`; `captions` is the uploader's YouTube captions when a `videoId` is given and LRCLIB has no synced lyrics, `netease` is a Netease Cloud Music fallback and `lrcmux` an Lrcmux (Musixmatch/KuGou/Deezer aggregate) fallback when LRCLIB has no synced lyrics and no usable captions), plus `translation` (`{ status: 'ready' | 'pending' | 'none', lines }`, `lines` maps an original line to its Korean translation). The translation is not part of the cached body: each request looks it up in the `LyricsTranslation` table and, when missing, starts a background translation (`pending`; ask again later). Korean lyrics, a missing LLM key or no `DATABASE_URL` give `none`. No lyrics anywhere is `404 lyrics_not_found` (not counted against the LRCLIB circuit breaker) | 30 days (lyrics only); 15 minutes for `404` and for a stand-in result served because the captions lookup was blocked | `routes/cache-providers.ts`, `providers/lyrics.ts`, `providers/neteaseLyrics.ts`, `providers/lrcmuxLyrics.ts`, `services/lyricsTranslation.ts` |
 | GET `/v1/weather?location=&scope=` | Geocoding, forecast and air quality (Open-Meteo). `scope` is `now`, `today`, `tomorrow` or `week` | 15 minutes | `routes/cache-providers.ts` |
 | GET `/v1/delivery/track?carrier=&number=` | Parcel tracking | 5 minutes | `routes/cache-providers.ts` |
 | GET `/v1/delivery/carriers?q=` | Carrier list | | `routes/cache-providers.ts` |
 | GET `/v1/chapters?videoId=&durationMs=` | YouTube.js chapters, sent through the outbound routes (`OUTBOUND_PROXY_URLS`). `503 upstream_blocked` when every route is cooling down | 12 hours; 1 hour when empty | `routes/cache-providers.ts` |
 | GET `/v1/youtube/suggestions?q=` | YouTube.js search suggestions | 10 minutes | `routes/cache-providers.ts` |
 | GET `/v1/sponsorblock/segments?videoId=` | SponsorBlock skip segments in milliseconds | 24 hours; 1 hour when empty; a positive result is served stale for 7 days on upstream failure | `routes/cache-providers.ts` |
-| POST `/v1/embed-fix/metadata` | Embed-repair metadata for X (fxtwitter), Instagram and BOOTH links | Provider cache | `routes/embed-fix.ts` |
+| POST `/v1/embed-fix/metadata` | Embed-repair metadata for X (`fxtwitter`), Instagram, BOOTH, TikTok (`tnktok`), Reddit (`vxreddit`), Pixiv (`phixiv`), and Threads (`fixthreads`) links, with optional `translateTo` card translation | Provider cache | `routes/embed-fix.ts` |
+| POST `/v1/flight/status` | Live flight lookup (`{ iata, number }`) via FlightStats; `404 flight_unknown_airline` for unsupported airlines | 60 s departed, 1 h settled, 5 min missing | `routes/flight.ts` |
 | GET `/v1/tts/voices?lang=&q=` | siru_tts voice catalog proxy, first 200 voices. 503 without `SIRU_TTS_URL` | 5 minutes, in memory | `routes/tts.ts` |
 
 ### Playback and live player
@@ -68,6 +69,7 @@ Routes are registered from `routes/index.ts`, one file per domain.
 | POST `/v1/image/ohaasa/top` | Horoscope top 3 card (rank and sign only) for the lookup without a sign | Dedup key `img:ohaasa-top:` | `routes/render.ts` |
 | POST `/v1/image/weather` | Weather card (now, today, tomorrow, week strip). The bot falls back to a text card when rendering fails | Dedup key `img:weather:` | `routes/render.ts` |
 | POST `/v1/image/wrapped` | Personal music Wrapped card (Takumi). Aggregates the user's requests from the database for `period` (`month`, `year`, `all`), one guild or all guilds. Shows a "top N%" rank among users who requested in the same period and scope, overall and for the top artist, hidden when fewer than 5 users are in the pool | 503 without `DATABASE_URL`. Currently used only by the dev-guild command | `routes/render.ts`, `services/wrapped.ts`, `renderers/` |
+| POST `/v1/image/flight` | Flight status card PNG rendered with Takumi from `flightStatusSchema` | Dedup key `img:flight:` | `routes/render.ts`, `renderers/flight/flightCard.tsx` |
 
 ### Guild data and bot-bound work
 
@@ -77,14 +79,15 @@ Routes are registered from `routes/index.ts`, one file per domain.
 | GET `/v1/guilds/:guildId/roles` | Role list from the bot's cache | Request/reply | `routes/guild-data.ts` |
 | GET `/v1/guilds/:guildId/members?userIds=` | Member display info from the bot's cache | Comma-separated ids, at most 10. Members the bot cannot find are omitted | `routes/guild-data.ts` |
 | GET `/v1/bot-profile/:guildId` | Read and refresh the bot's per-guild profile | | `routes/guild-data.ts` |
-| POST `/v1/internal/bot-profile/set` | Apply a bot profile: body goes to a pending key, then a broadcast triggers the bot | Pending TTL 120 s; body limit 8 MB | `routes/guild-data.ts` |
-| POST `/v1/internal/greeting/send` | Send a greeting test message | Pending TTL 120 s | `routes/guild-data.ts` |
+| POST `/v1/internal/bot-profile/set` | Apply a bot profile: body goes to a pending key, then a broadcast triggers the bot (returns `409 bot_profile_pending_conflict` if a previous update is still pending) | Pending TTL 120 s; body limit 8 MB | `routes/guild-data.ts` |
+| POST `/v1/internal/greeting/send` | Send a greeting test message (returns `409 greeting_pending_conflict` if a previous test is still pending) | Pending TTL 120 s | `routes/guild-data.ts` |
 | GET `/v1/greeting/state/:guildId` | Poll the greeting test result | | `routes/guild-data.ts` |
 | POST `/v1/internal/guild-settings/invalidate` | Broadcast a guild settings cache invalidation | 503 without Redis | `routes/guild-data.ts` |
 | POST `/v1/internal/jtc/setup` | Create the join-to-create marker channel | Request/reply | `routes/guild-data.ts` |
 | POST `/v1/internal/giveaway/manage` | Ask the bot to start, end, cancel or reroll a giveaway. Body: `guildId`, `userId`, `action` (`start`, `end`, `cancel`, `reroll`) and the action's fields (`channelId`, `prize`, `winnerCount`, `endsAt`, `conditions` / `giveawayId` / `count`). The bot's rejection reason comes back as a 400 with a Korean message | Request/reply | `routes/giveaway.ts` |
 | POST `/v1/internal/panel/post` | Ask the bot to post a ticket or role panel. Body: `guildId`, `type` (`ticket` or `rolePanel`), optional `panelId`, `channelId`, `refresh` | Request/reply | `routes/panel.ts` |
 | POST `/v1/internal/role-panel/validate-roles` | Check before saving that the bot can grant the roles. Body: `guildId`, `roleIds`; returns `invalidRoleIds` | Request/reply | `routes/panel.ts` |
+| POST `/v1/internal/ticket/close` | Force-close an open ticket from the dashboard (`guildId`, `ticketId`, `userId`, optional `reason`) | Request/reply | `routes/ticket.ts` |
 | POST `/v1/internal/bot-admin` | Operator controls: `nodes-status`, `node-reconnect`, `node-disconnect`, `emojis-list`, `emojis-sync`, `reload-stores` | Request/reply | `routes/bot-admin.ts` |
 | GET, POST, DELETE `/v1/internal/incident-notice` | Outage notice. POST body: `message` (max 200 characters, one line) and `expiresInMinutes` (required, 1 to 10080); it overwrites the previous notice. Writes the signed JSON to Redis key `sirubot:incident-notice` with TTL = expiry, and the bot reads it with a 30-second cache. 503 without Redis (the in-memory fallback cannot reach the bot) | Redis key | `routes/incident-notice.ts` |
 
@@ -116,10 +119,11 @@ Every relay to the bot uses the same mapping (`routes/common.ts`):
 | `timeout` (the bot did not answer, or no bot owns the guild) | 502 | `bot_timeout` |
 | `bot_error` (the bot rejected the request) | 400 | The bot's rejection code, passed through |
 
-The guild data routes (channels, roles, members) never produce `bot_error`, so they only return 503 or 502 (`routes/guild-data.ts`).
+All relay routes (including `guild-data`) share `replyBotRelayFailure` (`routes/common.ts`), so `bot_error` maps to `400` alongside `503` and `502`.
 
 ## Schedulers
 
 - **Horoscope**: daily at 06:50 KST (`OHAASA_REFRESH_AT`, default in `config/env.ts`; scheduler in `services/ohaasaScheduler.ts`). When the upstream is down, `GET /v1/ohaasa` serves the last good result (`routes/ohaasa.ts`). Every complete ranking (12 signs, each rank once) is also stored in `OhaasaRank` (`services/ohaasaHistory.ts`); on start the scheduler backfills the days still in the Redis cache.
 - **Memory tidy**: runs only with `DATABASE_URL`, a configured translation provider and `MEMORY_TIDY_ENABLED` (default true). Defaults are daily at 00:00 Korea time (`MEMORY_TIDY_AT`) with a batch of 40 (`MEMORY_TIDY_BATCH_SIZE`) (`services/memoryTidy.ts`, `config/env.ts`).
 - **ISRC enrichment**: every 10 minutes when `DATABASE_URL` is set and `ISRC_ENRICH_ENABLED` is not `false`. Each run looks up `ISRC_ENRICH_BATCH` tracks (default 25) without an ISRC on Deezer and MusicBrainz (`packages/isrc`), needs no keys, and merges chart recordings that share an ISRC (`services/isrcEnricher.ts`, `services/recordingMerge.ts`). `MUSICBRAINZ_USER_AGENT` is optional and must not carry personal contact details.
+- **Data retention**: daily at 04:00 KST (`DATA_RETENTION_AT`, default in `config/env.ts`; `services/dataRetention.ts`) when `DATABASE_URL` is configured. Purges data for guilds the bot left 30+ days ago (storage files, notifier social subscriptions, and DB rows) and deletes idle `ChannelChatHistory` rows older than 90 days.

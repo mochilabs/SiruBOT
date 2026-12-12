@@ -18,5 +18,5 @@ Repo-wide rules live in the root `AGENTS.md`. Paths are relative to `apps/storag
 
 - Start: `yarn workspace @sirubot/storage build && yarn workspace @sirubot/storage start`. Port 3003. Health: `GET /health`. No database or Redis.
 - Discord only shows embedded images when `STORAGE_PUBLIC_URL` is reachable from the internet, so locally uploads work but previews in Discord do not.
-- The private bucket (`ticket-transcripts/`) returns 404 on public GET.
+- The private bucket (`ticket-transcripts/`) returns 401 on public GET.
 - Single test: `yarn workspace @sirubot/storage test src/routes/objects.get.test.ts`.

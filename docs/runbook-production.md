@@ -1,6 +1,6 @@
 # Production runbook
 
-> **As of**: 2026-12-11
+> **As of**: 2026-12-12
 
 Architecture and contracts are in `./architecture.md`; the cross-app environment table is `./architecture.md#10-environment-variables`. This page covers operational behavior only.
 
@@ -24,15 +24,15 @@ Architecture and contracts are in `./architecture.md`; the cross-app environment
 ## Rolling updates and shard incidents
 
 - On `NoShardsAvailableError` the bot retries identify forever, every `SHARD_IDENTIFY_RETRY_MS` (default 5 s, minimum 1 s), waiting for the old process to release its slot (`apps/bot/src/core/shardIdentity.ts`, `apps/bot/src/lib/config.ts`). An empty assignment during a rolling update is normal.
-- `ShardClient.identify()` itself retries a failed connection every 5 s and times out waiting for `IDENTIFY_ACK` after 10 s (`packages/shardclient/src/client.ts`).
-- After a dropped connection the client reconnects with exponential backoff: 1 s, 2 s, 4 s, up to a 30 s cap (`packages/shardclient/src/client.ts`).
+- `ShardClient.identify()` retries failed connections up to 10 attempts using 1 s–30 s equal-jitter backoff and times out waiting for `IDENTIFY_ACK` after 10 s (`packages/shardclient/src/client.ts`).
+- After a dropped connection the client reconnects with 1 s–30 s equal-jitter exponential backoff (`packages/shardclient/src/client.ts`).
 - Right after a bot restarts, dashboard channel, role and player requests can fail with 502 `bot_timeout` for a few seconds. The bot subscribes to Redis before it logs in, and until a guild is in its cache the responder ignores requests for it (only the process that owns a guild may reply), so data-api waits out its timeout (`apps/bot/src/lib/redisResponder.ts`, `apps/data-api/src/services/guildDataHub.ts`). This is expected and clears once the guilds arrive.
 - shardmanager tracks assignments and failures with `ShardRegistry` and reports them through `DiscordNotifier` to `DISCORD_WEBHOOK_URL` (`apps/shardmanager/src/server.ts`).
 
 ## Shutdown order
 
 - **bot** (`apps/bot/src/core/shutdown.ts`): close the health server → save Lavalink node sessions to Redis → clean up the Lavalink handler and audio listeners → stop the shared Redis subscription (`container.redisSubscribers`) → stop state owners in `container.stoppables` (flush pending writes, clear timers; capped at 5 s by `apps/bot/src/lib/lifecycle.ts`) → flush the pending-write journal → disconnect Redis → disconnect the database → destroy the gateway client → destroy the shard client → flush Sentry.
-- **data-api** (`apps/data-api/src/server.ts`): stop the three schedulers (horoscope, memory tidy, ISRC enrichment) → stop the eight hubs (player, bot-profile, greeting, guild-data, player-web, jtc, bot-admin, panel) → disconnect Redis → disconnect the database → close Fastify.
+- **data-api** (`apps/data-api/src/server.ts`): stop the four schedulers (horoscope, memory tidy, ISRC enrichment, data retention) → stop the ten hubs (player, bot-profile, greeting, guild-data, player-web, jtc, bot-admin, panel, giveaway, ticket) → disconnect Redis → disconnect the database → close Fastify.
 - **shardmanager** (`apps/shardmanager/src/server.ts`): destroy the registry → close Fastify.
 - **storage** (`apps/storage/src/index.ts`): close Fastify. It has a local volume only, with no database or other connection.
 - **notifier** (`apps/notifier/src/index.ts`): stop the poller, the scheduler, the Twitch scheduler and the hub → disconnect the database → disconnect Redis → close Fastify.
@@ -49,7 +49,7 @@ Session save happens before Redis disconnects on purpose: changing the bot's ord
 | App | Endpoint | Container check (`Dockerfile`) | Source |
 |---|---|---|---|
 | bot | `GET /` on `HEALTH_PORT` (default 8080), 200 or 503 | HTTP 200 | `apps/bot/src/core/healthServer.ts` |
-| data-api | `GET /api/health`, the only unauthenticated path | HTTP ok | `apps/data-api/src/routes/index.ts`, `apps/data-api/src/plugins/auth.ts` |
+| data-api | `GET /api/health`, `GET /dashboard` (unauthenticated HTML shell; `/v1/status` requires the auth key) | HTTP ok | `apps/data-api/src/routes/index.ts`, `apps/data-api/src/plugins/auth.ts` |
 | shardmanager | `GET /api/health` returns `{ ok: true }`, unauthenticated | TCP connect to 3001 | `apps/shardmanager/src/routes/api/health/health.ts` |
 | dashboard | none | TCP connect to 3000 | `Dockerfile` |
 | storage | `GET /health` returns `{ ok: true }`. Unauthenticated paths are `/health` and public object GET | HTTP ok | `apps/storage/src/routes/health.ts`, `apps/storage/src/routes/objects.ts` |
