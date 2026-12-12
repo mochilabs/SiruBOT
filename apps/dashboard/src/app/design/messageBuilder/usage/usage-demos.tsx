@@ -44,7 +44,7 @@ function UsageSection({
             </Badge>
           )}
         </div>
-        <p className="text-xs text-muted-foreground/70">{where}</p>
+        <p className="text-xs text-muted-foreground">{where}</p>
         <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[4rem_1fr]">
           <dt className="text-muted-foreground">지금</dt>
           <dd className="text-foreground">{now}</dd>

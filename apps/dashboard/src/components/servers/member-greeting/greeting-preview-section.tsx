@@ -110,7 +110,7 @@ export function GreetingPreviewSection({
           />
         )}
         {!previewSrc && (
-          <p className="absolute inset-0 grid place-items-center text-sm font-medium text-muted-foreground/80">
+          <p className="absolute inset-0 grid place-items-center text-sm font-medium text-muted-foreground">
             {previewError ? "미리보기를 그리지 못했어요" : "미리보기를 그리는 중이에요"}
           </p>
         )}
@@ -166,17 +166,17 @@ export function GreetingPreviewSection({
         </div>
       )}
       {animated && autoPaused && (
-        <p className="pt-1 text-2xs text-muted-foreground/80">
+        <p className="pt-1 text-2xs text-muted-foreground">
           미리보기가 느려 재생을 멈췄어요. 레이어를 줄인 뒤 다시 재생해 주세요. 실제 저장된 카드는 서버에서 렌더링돼요.
         </p>
       )}
       {animated && (
-        <p className="pt-1 text-2xs text-muted-foreground/80">
+        <p className="pt-1 text-2xs text-muted-foreground">
           움직이는 카드는 애니메이션 WebP로 보내요. 동작 줄이기를 켠 사용자에게는 정지 이미지로 보여요.
         </p>
       )}
       {previewError && previewSrc && (
-        <p className="pt-1 text-2xs text-muted-foreground/80">
+        <p className="pt-1 text-2xs text-muted-foreground">
           최근 변경을 미리보기에 반영하지 못했어요. 저장된 카드는 서버가 그려요.
         </p>
       )}

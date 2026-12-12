@@ -43,7 +43,7 @@ function ChatPanelLabel() {
 	return (
 		<span className="space-y-0.5">
 			<span className="block text-sm font-medium text-foreground">AI 도우미</span>
-			<span className="block text-xs text-muted-foreground/70">말로 부탁하면 초안을 채워요</span>
+			<span className="block text-xs text-muted-foreground">말로 부탁하면 초안을 채워요</span>
 		</span>
 	);
 }

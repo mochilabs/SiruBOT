@@ -124,7 +124,7 @@ export function NodesAndControlPanel() {
 													{node.connected ? "연결됨" : "연결 끊김"}
 												</Badge>
 											</div>
-											<p className="font-mono text-xs text-muted-foreground/70">
+											<p className="font-mono text-xs text-muted-foreground">
 												{node.host}:{node.port}
 											</p>
 										</div>
@@ -178,7 +178,7 @@ export function NodesAndControlPanel() {
 								</dl>
 
 								{node.sessionId && (
-										<p className="truncate font-mono text-2xs text-muted-foreground/70">세션 {node.sessionId}</p>
+										<p className="truncate font-mono text-2xs text-muted-foreground">세션 {node.sessionId}</p>
 									)}
 								</li>
 							);

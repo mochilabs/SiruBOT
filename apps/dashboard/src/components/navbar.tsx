@@ -93,7 +93,7 @@ export function Navbar() {
             <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0">
               <Image
                 src={SIRU_ASSETS.avatar}
-                alt="시루봇"
+                alt=""
                 fill
                 sizes="32px"
                 className="object-cover"
@@ -144,12 +144,12 @@ export function Navbar() {
                     variant="ghost"
                     onClick={() => setCommandPaletteOpen(true)}
                     title="명령 팔레트 (⌘K)"
-                    aria-label="명령 팔레트 열기"
+                    aria-label="검색"
                     className={`h-full min-w-11 gap-2 rounded-none rounded-l-control px-0 text-muted-foreground hover:bg-foreground/5 hover:text-foreground lg:px-3 ${signedIn ? "max-md:rounded-r-control" : ""}`}
                   >
                     <Search size={16} />
                     <span className="hidden lg:inline text-sm">검색</span>
-                    <kbd className="hidden lg:inline-flex h-5 items-center rounded-control-inner bg-muted px-1.5 text-2xs font-medium text-foreground">
+                    <kbd aria-hidden className="hidden lg:inline-flex h-5 items-center rounded-control-inner bg-muted px-1.5 text-2xs font-medium text-foreground">
                       ⌘K
                     </kbd>
                   </Button>

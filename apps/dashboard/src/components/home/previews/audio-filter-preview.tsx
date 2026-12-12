@@ -132,7 +132,7 @@ export function AudioFilterPreview() {
 								key={offset}
 								className={cn(
 									"break-keep font-bold transition-colors duration-base",
-									current ? "text-lg text-foreground sm:text-xl" : "text-sm text-muted-foreground/50",
+									current ? "text-lg text-foreground sm:text-xl" : "text-sm text-muted-foreground",
 								)}
 							>
 								{current && preset.karaoke

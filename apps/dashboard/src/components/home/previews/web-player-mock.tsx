@@ -137,16 +137,18 @@ export function WebPlayerMock() {
 					대기열
 					<span className="rounded-full bg-surface-3 px-2 py-0.5 text-2xs font-bold text-muted-foreground">{tracks.length - 1}곡</span>
 				</p>
-				<ol className="space-y-0.5">
-					{queue.map((item, offset) => (
-						<li key={item.title} className="flex items-center gap-3 rounded-row px-2 py-1.5 transition-colors duration-fast hover:bg-surface-2">
-							<span className="w-4 text-center text-xs font-bold tabular-nums text-muted-foreground">{offset + 1}</span>
+				<ol className="space-y-0.5 [counter-reset:queue]">
+					{queue.map((item) => (
+						<li
+							key={item.title}
+							className="flex items-center gap-3 rounded-row px-2 py-1.5 transition-colors duration-fast before:w-4 before:shrink-0 before:text-center before:text-xs before:font-bold before:tabular-nums before:text-muted-foreground [counter-increment:queue] before:content-[counter(queue)] hover:bg-surface-2"
+						>
 							<div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-control bg-surface-2">
 								<Image src={item.thumbnail} alt="" fill sizes="36px" className="object-cover" unoptimized />
 							</div>
 							<div className="min-w-0 flex-1">
 								<p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
-								<p className="truncate text-xs text-muted-foreground/70">{item.artist}</p>
+								<p className="truncate text-xs text-muted-foreground">{item.artist}</p>
 							</div>
 							<span className="text-xs tabular-nums text-muted-foreground">{item.duration}</span>
 						</li>

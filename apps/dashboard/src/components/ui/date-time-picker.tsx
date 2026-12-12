@@ -279,7 +279,7 @@ function CalendarPanel({ selected, today, min, max, onSelect }: CalendarPanelPro
 											? "bg-primary-control font-bold text-primary-control-text"
 											: cn(
 													"hover:bg-surface-3",
-													inMonth ? "text-foreground" : "text-muted-foreground/60",
+													inMonth ? "text-foreground" : "text-muted-foreground",
 													isToday && "font-bold text-primary-text shadow-control-boundary",
 												),
 										blocked && "cursor-not-allowed opacity-40 hover:bg-transparent",

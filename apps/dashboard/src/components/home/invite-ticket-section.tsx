@@ -45,7 +45,7 @@ export function InviteTicketSection() {
 					/>
 				</m.div>
 				<div className="mx-auto flex w-full max-w-6xl flex-col items-center px-8 py-16 text-center sm:px-12 sm:py-24 lg:px-6 lg:py-16">
-					<h2 className="font-title break-keep text-4xl font-bold leading-[1.15] tracking-[-0.02em] sm:text-5xl lg:text-6xl">
+					<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] sm:text-5xl">
 						오늘 밤 선곡은
 						<br />
 						시루한테 맡겨요
@@ -67,7 +67,7 @@ export function InviteTicketSection() {
 							href={HELP_LINK.href}
 							target="_blank"
 							rel="noopener noreferrer"
-							className="group/cta inline-flex min-h-11 items-center gap-2 rounded-full bg-primary-control-text/10 px-4 text-sm font-bold transition-colors duration-fast hover:bg-primary-control-text/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+							className="group/cta inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold ring-1 ring-inset ring-primary-control-text/40 transition-colors duration-fast hover:bg-primary-control-text/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 						>
 							{HELP_LINK.label}
 							<ArrowCtaIcon size={16} />

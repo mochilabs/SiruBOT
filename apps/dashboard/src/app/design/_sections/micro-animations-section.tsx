@@ -419,7 +419,7 @@ export function MicroAnimationsSection() {
           </div>
 
           <div className="space-y-6 border-t border-border-subtle pt-6">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               플레이어 · 오디오 컨트롤
             </p>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -500,7 +500,7 @@ export function MicroAnimationsSection() {
           </div>
 
           <div className="space-y-6 border-t border-border-subtle pt-6">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               UI 액션 · 피드백 컨트롤
             </p>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -590,12 +590,12 @@ export function MicroAnimationsSection() {
             </div>
           </div>
           <div className="space-y-6 border-t border-border-subtle pt-6">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">탭 바</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">탭 바</p>
             <TabBarDemo />
           </div>
 
           <div className="space-y-6 border-t border-border-subtle pt-6">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">폼과 상태</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">폼과 상태</p>
             <FormStateDemos />
           </div>
         </div>

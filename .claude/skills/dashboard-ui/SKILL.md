@@ -81,7 +81,7 @@ Mobile flows
 
 Touch and hierarchy
 - Touch targets `pointer-coarse:min-h-11 pointer-coarse:min-w-11`. A hover-revealed control rests at `pointer-fine:opacity-60 pointer-fine:group-hover/row:opacity-100`; on touch it is always fully visible, so columns stay symmetric.
-- List text hierarchy: title `text-base font-semibold text-foreground`, meta `text-xs text-muted-foreground/70`. Hero artwork `h-24 w-24`; control rows `gap-x-3 gap-y-4`.
+- List text hierarchy: title `text-base font-semibold text-foreground`, meta `text-xs text-muted-foreground` (no alpha: `/70` drops under 4.5:1 in light). Hero artwork `h-24 w-24`; control rows `gap-x-3 gap-y-4`.
 - Icon controls on a tinted surface use `ghost` with `text-foreground` (readable); only `disabled` dims, so active and disabled never look alike.
 
 Fixed and sticky UI
