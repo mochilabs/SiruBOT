@@ -1,3 +1,5 @@
+import { getShardManagerEnv } from "@/lib/env";
+
 export interface ShardProcessInfo {
 	wsId: string;
 	shardIds: number[];
@@ -25,15 +27,27 @@ export interface ShardsResponse {
 	stats: ShardAggregateStats;
 }
 
-const SHARD_MANAGER_URL = process.env.SHARD_MANAGER_URL || 'http://localhost:3001';
-const SHARD_MANAGER_AUTH_KEY = process.env.SHARD_MANAGER_AUTH_KEY || 'youshallnotpass';
+function getShardManagerAuthKey(): string {
+	const key = getShardManagerEnv().authKey;
+	if (!key) {
+		throw new Error('[shard-api] SHARD_MANAGER_AUTH_KEY 환경변수가 설정되지 않았습니다.');
+	}
+	return key;
+}
 
 export async function fetchShards(): Promise<ShardsResponse | null> {
+	let authKey: string;
 	try {
-		const res = await fetch(`${SHARD_MANAGER_URL}/api/shards`, {
+		authKey = getShardManagerAuthKey();
+	} catch (error) {
+		console.error(error);
+		return null;
+	}
+	try {
+		const res = await fetch(`${getShardManagerEnv().url}/api/shards`, {
 			cache: 'no-store',
 			headers: {
-				Authorization: SHARD_MANAGER_AUTH_KEY,
+				Authorization: authKey,
 			},
 		});
 		if (!res.ok) return null;

@@ -1,12 +1,44 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+
+import { DiscordEmbedLink } from "@/components/discord-embed";
+import { DevActivitySection } from "@/components/home/dev-activity-section";
+import { FaqSection } from "@/components/home/faq-section";
 import { FeaturesSection } from "@/components/home/features-section";
 import { HeroSection } from "@/components/home/hero-section";
+import { HomeJsonLd } from "@/components/home/home-json-ld";
+import { HomeTracksProvider } from "@/components/home/home-tracks-context";
+import { InviteTicketSection } from "@/components/home/invite-ticket-section";
+import { PromiseSection } from "@/components/home/promise-section";
+import { getHomeTopTracks } from "@/lib/home-top-tracks";
+import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/site-metadata";
 
-export default function Home() {
+export const metadata: Metadata = {
+  title: { absolute: SITE_TITLE },
+  description: SITE_DESCRIPTION,
+};
+
+export default async function Home() {
+	const tracks = await getHomeTopTracks();
 	return (
-		<div className="w-full relative min-h-screen">
-			<HeroSection />
+		<div className="w-full relative isolate min-h-[calc(100svh-var(--navbar-h))]">
+			<DiscordEmbedLink name="home" />
+			<HomeJsonLd />
+			<HomeTracksProvider tracks={tracks}>
+				<HeroSection />
 
-			<FeaturesSection />
+				<FeaturesSection />
+			</HomeTracksProvider>
+
+			<PromiseSection />
+
+			<Suspense fallback={null}>
+				<DevActivitySection />
+			</Suspense>
+
+			<FaqSection />
+
+			<InviteTicketSection />
 		</div>
 	);
 }

@@ -1,0 +1,62 @@
+export function ErrorRoom({ className }: { className?: string }) {
+	return (
+		<svg viewBox="0 0 480 380" role="img" aria-label="책상 위에 커피를 엎질러 커피가 흘러내리는 시루의 방 일러스트" className={className}>
+			<rect x="0" y="0" width="480" height="380" rx="28" className="fill-surface-1" />
+			<path d="M0 330 H480 V352 a28 28 0 0 1 -28 28 H28 a28 28 0 0 1 -28 -28 Z" className="fill-surface-2" />
+
+			<rect x="44" y="44" width="124" height="116" rx="14" className="fill-surface-3" />
+			<rect x="52" y="52" width="108" height="100" rx="9" className="fill-background" />
+			<circle cx="122" cy="88" r="15" className="fill-primary" />
+			<circle cx="129" cy="83" r="13" className="fill-background" />
+			<circle cx="82" cy="72" r="2" className="fill-foreground/60" />
+			<circle cx="98" cy="118" r="2.5" className="fill-foreground/50" />
+			<circle cx="136" cy="126" r="1.8" className="fill-foreground/60" />
+			<rect x="104" y="52" width="4" height="100" className="fill-surface-3" />
+			<rect x="52" y="98" width="108" height="4" className="fill-surface-3" />
+
+			<rect x="296" y="138" width="148" height="8" rx="4" className="fill-surface-3" />
+			<rect x="308" y="110" width="14" height="28" rx="3" className="fill-primary-control" />
+			<rect x="324" y="116" width="12" height="22" rx="3" className="fill-foreground/25" />
+			<rect x="338" y="106" width="14" height="32" rx="3" className="fill-primary" />
+			<path d="M392 138 h30 l-4 -22 h-22 Z" className="fill-primary-control" />
+			<circle cx="407" cy="100" r="10" className="fill-success" />
+			<circle cx="397" cy="108" r="8" className="fill-success/80" />
+			<circle cx="417" cy="108" r="8" className="fill-success/80" />
+
+			<ellipse cx="322" cy="348" rx="48" ry="9" className="fill-[#7a4e3a]" />
+			<ellipse cx="310" cy="346" rx="18" ry="3" className="fill-[#9a6a52]" />
+
+			<rect x="34" y="284" width="412" height="18" rx="7" className="fill-surface-3" />
+			<rect x="64" y="302" width="16" height="42" rx="4" className="fill-surface-3" />
+			<rect x="400" y="302" width="16" height="42" rx="4" className="fill-surface-3" />
+
+			<path d="M358 289 L258 289 C 258 279, 280 277, 304 279 C 326 281, 342 277, 358 281 Z" className="fill-[#7a4e3a]" />
+			<path d="M310 288 H330 C 330 306, 326 322, 323 344 H316 C 313 322, 310 306, 310 288 Z" className="fill-[#7a4e3a]" />
+			<circle cx="346" cy="318" r="3.4" className="fill-[#7a4e3a] motion-safe:animate-pulse" />
+
+			<rect x="228" y="270" width="24" height="14" className="fill-surface-3" />
+			<rect x="208" y="280" width="64" height="6" rx="3" className="fill-surface-3" />
+			<rect x="160" y="176" width="160" height="100" rx="12" className="fill-surface-3" />
+			<rect x="168" y="184" width="144" height="84" rx="7" className="fill-background" />
+			<rect x="188" y="206" width="100" height="6" rx="3" className="fill-foreground/25" />
+			<rect x="188" y="222" width="70" height="6" rx="3" className="fill-foreground/15" />
+			<rect x="188" y="238" width="86" height="6" rx="3" className="fill-foreground/15" />
+
+			<ellipse cx="86" cy="282" rx="22" ry="5" className="fill-surface-2" />
+			<path d="M86 280 V226 L112 196" fill="none" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" className="stroke-foreground/40" />
+			<path d="M96 188 a20 20 0 0 1 32 16 Z" className="fill-primary-control" />
+
+			<g transform="rotate(-3 377 272)">
+				<path d="M372 262 c0 -13 22 -13 22 0" fill="none" strokeWidth="4.5" strokeLinecap="round" className="stroke-primary" />
+				<rect x="358" y="260" width="38" height="25" rx="7" className="fill-primary" />
+				<ellipse cx="358" cy="272.5" rx="5.5" ry="12.5" className="fill-surface-3" />
+				<ellipse cx="357" cy="273" rx="3.6" ry="9.5" className="fill-[#7a4e3a]" />
+			</g>
+			<g className="fill-[#7a4e3a]">
+				<circle cx="344" cy="262" r="3" />
+				<circle cx="332" cy="270" r="2.2" />
+				<circle cx="352" cy="250" r="2" />
+			</g>
+		</svg>
+	);
+}

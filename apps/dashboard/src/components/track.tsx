@@ -1,136 +1,219 @@
 "use client";
 
-import React, { memo,useState } from "react";
-import { useInView } from "react-intersection-observer";
+import React, { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { Track as TrackType } from "@sirubot/prisma";
-import { Crown, ExternalLink, Music4 } from "lucide-react";
+import { formatTimeToKorean } from "@sirubot/utils/time";
+import useSWR from "swr";
+
+import { FavoriteHeart } from "@/components/player/favorite-heart";
+import { MockThumbnail } from "@/components/primitives/mock-thumbnail";
+import { TrackTitleLink } from "@/components/track-title-link";
+import { Button } from "@/components/ui/button";
+import { Skeleton, SkeletonLine } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import type { ChartEntry } from "@/lib/track-chart";
+import { withPending } from "@/lib/with-pending";
 
 interface TrackListProps {
-	tracks: TrackType[];
-	rankOffset?: number;
+	entries: ChartEntry[];
+	playsLabel: string;
 }
 
-export function formatTimeToKorean(seconds: number): string {
-	const hours = Math.floor(seconds / 3600);
-	const minutes = Math.floor((seconds % 3600) / 60);
-	const secs = Math.floor(seconds % 60);
-
-	const parts: string[] = [];
-
-	if (hours > 0) parts.push(`${hours}시간`);
-	if (minutes > 0 || hours > 0) parts.push(`${minutes}분`);
-	if (secs > 0 || (hours === 0 && minutes === 0)) parts.push(`${secs}초`);
-
-	return parts.join(" ");
-}
-
-function MockThumbnail({ className }: { className: string }) {
-	return (
-		<div className={`flex flex-col items-center justify-center bg-gradient-to-br from-primary/20 via-primary/5 to-secondary/20 relative ${className}`}>
-			<div className="absolute inset-0 bg-foreground/5 backdrop-blur-sm" />
-			<Music4 className="h-1/3 w-1/3 text-primary/40 relative z-10" />
-			<span className="absolute bottom-1 right-1 text-[8px] font-black text-primary/20 uppercase tracking-tighter select-none z-10">
-				No Image
-			</span>
-		</div>
-	);
-}
-
-const BATCH_SIZE = 10;
-
-export const TrackList = memo(function TrackList({ tracks, rankOffset = 0 }: TrackListProps) {
-	const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
-
-	const { ref: sentinelRef } = useInView({
-		onChange: (inView) => {
-			if (inView && visibleCount < tracks.length) {
-				setVisibleCount((prev) => Math.min(prev + BATCH_SIZE, tracks.length));
-			}
-		},
-		rootMargin: "300px",
-	});
-
-	const visibleTracks = tracks.slice(0, visibleCount);
+export const TrackList = memo(function TrackList({ entries, playsLabel }: TrackListProps) {
+	const { favoriteIds, toggle } = useFavoriteIds(entries.flatMap((e) => (e.trackId ? [e.trackId] : [])));
 
 	return (
-		<div className="w-full space-y-2">
-			{visibleTracks.map((track, index) => (
-				<AnimatedTrackItem
-					key={track.id}
-					track={track}
-					rank={rankOffset + index + 1}
-					staggerIndex={index % BATCH_SIZE}
+		<div className="w-full">
+			<div className="hidden items-center gap-4 border-b border-border-subtle px-3 pb-3 text-xs font-medium text-muted-foreground sm:flex" aria-hidden>
+				<span className="w-10 text-center">순위</span>
+				<span className="flex-1">곡 정보</span>
+				<span className="w-20 text-right">재생 시간</span>
+				<span className="w-20 text-right">{playsLabel}</span>
+				<span className="w-10" />
+			</div>
+			{entries.map((entry) => (
+				<TrackItem
+					key={entry.id}
+					entry={entry}
+					playsLabel={playsLabel}
+					favorite={entry.trackId ? favoriteIds.has(entry.trackId) : false}
+					onToggleFavorite={toggle}
 				/>
 			))}
-			{visibleCount < tracks.length && (
-				<div ref={sentinelRef} className="h-px" />
-			)}
 		</div>
 	);
 });
 
-const AnimatedTrackItem = memo(function AnimatedTrackItem({
-	track,
-	rank,
-	staggerIndex,
-}: {
-	track: TrackType;
-	rank: number;
-	staggerIndex: number;
-}) {
-	const { ref, inView } = useInView({
-		triggerOnce: true,
-		threshold: 0.05,
+async function sendFavoriteToggle(trackId: string, wasFavorite: boolean): Promise<void> {
+	const res = await fetch(
+		wasFavorite ? `/api/favorites?trackId=${encodeURIComponent(trackId)}` : "/api/favorites",
+		wasFavorite
+			? { method: "DELETE" }
+			: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) },
+	);
+	const json = (await res.json().catch(() => ({}))) as { error?: string; alreadyRemoved?: boolean };
+	if (res.status === 401) throw new Error("로그인하면 즐겨찾기를 쓸 수 있어요.");
+	if (!res.ok && res.status !== 409 && !(res.status === 404 && json.alreadyRemoved)) {
+		throw new Error(json.error || "요청을 처리하지 못했어요.");
+	}
+}
+
+export function TrackListSkeleton({ rows = 8 }: { rows?: number }) {
+	return (
+		<div role="status" aria-label="차트를 불러오는 중" className="w-full">
+			<div className="hidden h-7 border-b border-border-subtle sm:block" />
+			{Array.from({ length: rows }, (_, i) => (
+				<div key={i} className="flex items-center gap-3 border-b border-border-subtle px-2 py-3 sm:gap-4 sm:px-3">
+					<div className="flex w-8 shrink-0 justify-center sm:w-10">
+						<SkeletonLine width="1.25rem" height="h-5" />
+					</div>
+					<Skeleton className="h-12 w-12 shrink-0 rounded-control sm:h-14 sm:w-14" />
+					<div className="min-w-0 flex-1 space-y-2">
+						<SkeletonLine width="45%" height="h-4" />
+						<SkeletonLine width="30%" height="h-3" />
+					</div>
+					<SkeletonLine width="3.5rem" height="h-4" className="hidden sm:block" />
+					<SkeletonLine width="2.5rem" height="h-4" className="hidden sm:block" />
+					<Skeleton className="h-10 w-10 shrink-0 rounded-control" />
+				</div>
+			))}
+			<span className="sr-only">차트를 불러오는 중이에요.</span>
+		</div>
+	);
+}
+
+function useFavoriteIds(trackIds: string[]) {
+	const key = trackIds.length > 0 ? `/api/favorites?trackIds=${encodeURIComponent(trackIds.join(","))}` : null;
+	const { data, mutate } = useSWR<{ trackIds: string[] }>(key, { keepPreviousData: true });
+
+	const favoriteIds = useMemo(() => new Set(data?.trackIds ?? []), [data]);
+	const favoriteRef = useRef(favoriteIds);
+	useLayoutEffect(() => {
+		favoriteRef.current = favoriteIds;
 	});
 
-	const delay = staggerIndex * 50;
+	const toggle = async (trackId: string) => {
+		const wasFavorite = favoriteRef.current.has(trackId);
+		const next = new Set(favoriteRef.current);
+		next[wasFavorite ? "delete" : "add"](trackId);
+		favoriteRef.current = next;
+		await mutate(
+			(cur) => {
+				const set = new Set(cur?.trackIds ?? []);
+				set[wasFavorite ? "delete" : "add"](trackId);
+				return { trackIds: [...set] };
+			},
+			{ revalidate: false },
+		);
+		await sendFavoriteToggle(trackId, wasFavorite).finally(() => mutate());
+	};
+
+	return { favoriteIds, toggle };
+}
+
+function FavoriteButton({
+	trackId,
+	favorite,
+	onToggle,
+}: {
+	trackId: string;
+	favorite: boolean;
+	onToggle: (trackId: string) => Promise<void>;
+}) {
+	const [pending, setPending] = useState(false);
+	const [heartBurst, setHeartBurst] = useState(0);
+	const toast = useToast();
+
+	const handleClick = async (e: React.MouseEvent) => {
+		e.preventDefault();
+		e.stopPropagation();
+		if (pending) return;
+		if (!favorite) setHeartBurst((n) => n + 1);
+		await withPending(setPending, async () => {
+			try {
+				await onToggle(trackId);
+			} catch (err) {
+				toast.error(err instanceof Error ? err.message : "즐겨찾기 처리에 실패했어요.");
+			}
+		});
+	};
 
 	return (
-		<div
-			ref={ref}
-			style={{
-				opacity: inView ? 1 : 0,
-				transform: inView ? "none" : "translateY(16px)",
-				transition: `opacity 0.3s ease-out ${delay}ms, transform 0.3s ease-out ${delay}ms`,
-			}}
+		<Button
+			variant="ghost"
+			size="icon"
+			aria-pressed={favorite}
+			onClick={handleClick}
+			disabled={pending}
+			title={favorite ? "즐겨찾기 제거" : "즐겨찾기에 추가"}
+			className={favorite ? "text-primary-text" : "text-muted-foreground hover:text-foreground"}
 		>
-			<TrackItem track={track} rank={rank} />
-		</div>
+			<FavoriteHeart filled={favorite} burstKey={heartBurst} className="size-5" />
+			<span className="sr-only">{favorite ? "즐겨찾기 제거" : "즐겨찾기에 추가"}</span>
+		</Button>
 	);
-});
+}
 
-export const TrackItem = memo(function TrackItem({ track, rank }: { track: TrackType; rank: number }) {
+function RankChange({ change }: { change: ChartEntry["rankChange"] }) {
+	if (change === null) return null;
+	if (change === "new") {
+		return (
+			<span className="text-2xs font-medium text-muted-foreground" title="이번 기간에 새로 들어온 곡">
+				신규
+			</span>
+		);
+	}
+	if (change === 0) {
+		return (
+			<span className="text-2xs font-medium text-muted-foreground" title="순위 변동 없음">
+				–
+			</span>
+		);
+	}
+	const up = change > 0;
+	return (
+		<span
+			className={`text-2xs font-medium tabular-nums ${up ? "text-success" : "text-destructive"}`}
+			title={`직전 기간보다 ${Math.abs(change)}계단 ${up ? "상승" : "하락"}`}
+		>
+			{up ? "▲" : "▼"}
+			{Math.abs(change)}
+		</span>
+	);
+}
+
+export const TrackItem = memo(function TrackItem({
+	entry,
+	playsLabel,
+	favorite,
+	onToggleFavorite,
+}: {
+	entry: ChartEntry;
+	playsLabel: string;
+	favorite: boolean;
+	onToggleFavorite: (trackId: string) => Promise<void>;
+}) {
 	const [imgError, setImgError] = useState(false);
-	const isTopThree = rank <= 3;
+	const duration = entry.duration > 0 ? formatTimeToKorean(entry.duration / 1000) : "";
 
 	return (
-		<div className="glass-panel group relative flex items-center gap-3 sm:gap-4 p-3 sm:p-4 hover:border-primary/30 transition-all duration-200">
-			{/* Desktop Rank Indicator */}
-			<div className="hidden sm:flex w-10 justify-center shrink-0">
-				{isTopThree ? (
-					<Crown className={`h-6 w-6 ${rank === 1 ? "text-secondary" : rank === 2 ? "text-discord-btn-hover/90" : "text-muted-foreground/70"}`} />
-				) : (
-					<span className="text-base font-bold text-muted-foreground/60">{rank}</span>
-				)}
+		<div className="group/track relative flex items-center gap-3 border-b border-border-subtle px-2 py-3 transition-colors duration-fast hover:bg-surface-2 sm:gap-4 sm:px-3">
+			<div className="flex w-8 shrink-0 flex-col items-center gap-0.5 sm:w-10">
+				<span className={`text-base tabular-nums sm:text-lg ${entry.rank <= 3 ? "font-semibold text-foreground" : "font-medium text-muted-foreground"}`}>
+					{entry.rank}
+				</span>
+				<RankChange change={entry.rankChange} />
 			</div>
 
-			<div className="relative h-12 w-12 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-lg sm:rounded-xl border border-border bg-muted/20">
-				{/* Mobile Rank Overlay */}
-				<div className="absolute top-0 left-0 z-10 sm:hidden flex items-center justify-center min-w-[20px] h-5 bg-black/60 backdrop-blur-md rounded-br-lg border-r border-b border-white/20 px-1.5 shadow-lg">
-					{isTopThree ? (
-						<Crown className={`h-3 w-3 ${rank === 1 ? "text-secondary" : rank === 2 ? "text-discord-btn-hover/90" : "text-muted-foreground/70"}`} />
-					) : (
-						<span className="text-xs font-black tracking-tighter text-white">{rank}</span>
-					)}
-				</div>
-
-				{track.thumbnail && !imgError ? (
-					<Image 
-						src={track.thumbnail} 
-						alt={track.title} 
-						fill 
-						sizes="64px"
+			<div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-control bg-muted/20 sm:h-14 sm:w-14">
+				{entry.thumbnail && !imgError ? (
+					<Image
+						src={entry.thumbnail}
+						alt=""
+						aria-hidden
+						fill
+						sizes="56px"
+						unoptimized
 						className="object-cover"
 						onError={() => setImgError(true)}
 					/>
@@ -140,62 +223,26 @@ export const TrackItem = memo(function TrackItem({ track, rank }: { track: Track
 			</div>
 
 			<div className="min-w-0 flex-1">
-				<h3 className="truncate text-base sm:text-lg font-black text-foreground leading-tight" title={track.title}>
-					{track.title}
-				</h3>
-				<p className="mt-0.5 truncate text-sm sm:text-base font-bold text-muted-foreground/70" title={track.artist}>
-					{track.artist}
+				<h2 className="truncate text-base font-medium text-foreground" title={entry.title}>
+					<TrackTitleLink url={entry.url} title={entry.title} />
+				</h2>
+				<p className="truncate text-sm text-muted-foreground" title={entry.artist}>
+					{entry.artist}
 				</p>
-				<p className="mt-1 text-xs sm:text-sm font-medium text-muted-foreground/40">{formatTimeToKorean(track.duration / 1000)}</p>
+				<p className="truncate text-xs text-muted-foreground/70 tabular-nums sm:hidden">
+					{duration && `${duration}, `}
+					{entry.plays.toLocaleString()}회
+				</p>
 			</div>
 
-			<div className="flex items-center gap-3 sm:gap-4 pr-1 sm:pr-2 shrink-0">
-				<div className="text-right">
-					<p className="text-base sm:text-lg font-black text-primary leading-none">{track.totalPlays.toLocaleString()}</p>
-					<p className="hidden sm:block mt-1 text-xs uppercase tracking-wider text-muted-foreground/40 font-bold">Total Plays</p>
-				</div>
+			<p className="hidden w-20 shrink-0 text-right text-sm text-muted-foreground tabular-nums sm:block">{duration}</p>
+			<p className="hidden w-20 shrink-0 text-right text-sm font-medium text-foreground tabular-nums sm:block" title={playsLabel}>
+				{entry.plays.toLocaleString()}
+			</p>
 
-				{track.url && (
-					<a
-						href={track.url}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl bg-primary/10 text-primary border border-primary/20 transition-all hover:bg-primary/20 hover:scale-105 active:scale-95"
-						title="원본 보기"
-					>
-						<ExternalLink className="h-4 w-4 sm:h-5 sm:w-5" />
-					</a>
-				)}
+			<div className="relative z-10 flex w-10 shrink-0 justify-center">
+				{entry.trackId && <FavoriteButton trackId={entry.trackId} favorite={favorite} onToggle={onToggleFavorite} />}
 			</div>
 		</div>
 	);
 });
-
-export function Track({ track }: { track: TrackType }) {
-	return (
-		<div className="glass-panel flex items-center gap-3 p-3 hover:border-primary/20 transition-colors">
-			<div className="relative h-14 w-14 overflow-hidden rounded-lg border border-border">
-				{track.thumbnail ? (
-					<Image 
-						src={track.thumbnail} 
-						alt={track.title} 
-						fill 
-						sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-						className="object-cover" 
-					/>
-				) : (
-					<MockThumbnail className="h-full w-full" />
-				)}
-			</div>
-			<div className="min-w-0 flex-1">
-				<h3 className="truncate text-base font-semibold text-foreground" title={track.title}>
-					{track.title}
-				</h3>
-				<p className="truncate text-sm font-normal text-muted-foreground" title={track.artist}>
-					{track.artist}
-				</p>
-				<p className="text-sm font-medium text-primary/70">{track.totalPlays.toLocaleString()} plays</p>
-			</div>
-		</div>
-	);
-}

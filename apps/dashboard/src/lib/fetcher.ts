@@ -1,5 +1,3 @@
-export async function fetcher<T = unknown>(url: string): Promise<T> {
-	const res = await fetch(url);
-	if (!res.ok) throw new Error("Network response was not ok");
-	return res.json();
-}
+import { createApiFetcher } from "@/lib/swr";
+
+export const fetcher = createApiFetcher<unknown>("요청을 처리하지 못했어요.");

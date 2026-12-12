@@ -1,0 +1,241 @@
+import { Prisma, type PrismaClient } from '@sirubot/prisma';
+import {
+	MEMORY_CATEGORIES,
+	countMarkdownEntries,
+	createEmptyMemorySections,
+	hasMemoryEntries,
+	parseMemoryMarkdown,
+	renderMemoryMarkdown,
+	stripCodeFences,
+	type MemoryCategory,
+	type MemorySections
+} from '@sirubot/utils';
+import { msUntilKst } from '@sirubot/utils/kst';
+import { UserMemoryStore, type UserMemoryDb } from '@sirubot/utils/privateData';
+import { getLogger } from '../utils/logger.ts';
+import { sharedCache } from '../utils/cache.ts';
+import { parseClock } from '../utils/parseClock.ts';
+import type { TranslationProvider } from '../providers/translate.ts';
+
+const logger = getLogger('memory-tidy');
+
+const userMemoryStore = new UserMemoryStore({ dbNull: Prisma.DbNull });
+
+function asStoreDb(db: PrismaClient): UserMemoryDb {
+	return db as unknown as UserMemoryDb;
+}
+
+const TIDY_USER_DELAY_MS = 1500;
+const LONG_TERM_MAX = 40;
+const MEMORY_TIDY_PROMPT = [
+	'당신은 장기 기억 파일(MEMORY.md)을 관리하는 정리 담당이에요. 입력된 파일을 검토해 정리한 파일 전체를 출력해요.',
+	'할 일:',
+	'- 내용이 같은 항목은 하나로 병합해요 (날짜 표기는 유지하거나 더 최신으로 바꿔요).',
+	'- 섹션 배정이 어긋난 항목만 옮겨요: 사실은 Facts, 선호는 Preferences, 약속·미결은 Commitments.',
+	'- 명백히 지난 시점 정보의 표기는 고칠 수 있지만, 원문에 없는 새 사실을 지어내지 않아요.',
+	'규칙:',
+	'- 형식 유지: "# MEMORY.md" 제목 + 안내 주석 + "## Facts" / "## Preferences" / "## Commitments" 헤더 (섹션이 비어도 헤더 유지)',
+	'- 항목은 한 줄 불릿("- ...")으로, 총 40개 이하',
+	'- 불릿 외 다른 텍스트·설명·코드 펜스를 붙이지 않고 파일 본문만 출력해요.'
+].join('\n');
+
+interface MemoryTidyStats {
+	lastRunAt: number | null;
+	lastRunUsers: number;
+	lastRunOk: number;
+	lastRunRejected: number;
+	lastRunFailed: number;
+	running: boolean;
+	nextRunAt: number | null;
+}
+
+const stats: MemoryTidyStats = {
+	lastRunAt: null,
+	lastRunUsers: 0,
+	lastRunOk: 0,
+	lastRunRejected: 0,
+	lastRunFailed: 0,
+	running: false,
+	nextRunAt: null
+};
+
+export function memoryTidyStatus(): MemoryTidyStats {
+	return { ...stats };
+}
+
+function tidyOutputValid(original: string, output: string): boolean {
+	if (!output.includes('# MEMORY.md')) return false;
+	if (!output.includes('## Facts') || !output.includes('## Preferences') || !output.includes('## Commitments')) return false;
+	const before = countMarkdownEntries(original);
+	const after = countMarkdownEntries(output);
+	if (before > 0 && after < Math.ceil(before * 0.4)) return false;
+	return after > 0 || before === 0;
+}
+
+function sleep(ms: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function capMemorySections(sections: MemorySections): void {
+	for (const category of MEMORY_CATEGORIES) {
+		const list = sections[category];
+		if (list.length > LONG_TERM_MAX) sections[category] = list.slice(list.length - LONG_TERM_MAX);
+	}
+}
+
+function legacyToMarkdown(items: unknown[]): string {
+	const sections = createEmptyMemorySections();
+	for (const item of items) {
+		if (!item || typeof item !== 'object') continue;
+		const f = item as { text?: unknown; category?: unknown };
+		if (typeof f.text !== 'string' || !f.text) continue;
+		const category =
+			typeof f.category === 'string' && MEMORY_CATEGORIES.includes(f.category as MemoryCategory) ? (f.category as MemoryCategory) : 'facts';
+		sections[category].push(f.text.trim());
+	}
+	return renderMemoryMarkdown(sections);
+}
+
+function normalizeStored(stored: unknown): string | null {
+	if (typeof stored === 'string') {
+		if (stored.includes('## Facts') || stored.includes('# MEMORY.md')) return stored;
+		try {
+			const parsed: unknown = JSON.parse(stored);
+			if (Array.isArray(parsed)) return legacyToMarkdown(parsed);
+		} catch {}
+		return stored;
+	}
+	if (Array.isArray(stored)) return legacyToMarkdown(stored);
+	return null;
+}
+
+async function tidyUser(db: PrismaClient, provider: TranslationProvider, userId: string): Promise<'ok' | 'rejected' | 'failed'> {
+	try {
+		const row = await userMemoryStore.read(asStoreDb(db), userId);
+		const original = normalizeStored(row?.longTerm);
+		if (!original || !hasMemoryEntries(parseMemoryMarkdown(original))) {
+			await userMemoryStore.write(asStoreDb(db), userId, { tidiedAt: new Date() });
+			return 'ok';
+		}
+
+		const output = stripCodeFences(await provider.chatCompletion(MEMORY_TIDY_PROMPT, original, 'tidy provider'));
+
+		if (tidyOutputValid(original, output)) {
+			const sections = parseMemoryMarkdown(output);
+			capMemorySections(sections);
+			await userMemoryStore.write(asStoreDb(db), userId, { longTerm: renderMemoryMarkdown(sections), tidiedAt: new Date() });
+			return 'ok';
+		}
+		logger.warn(`tidy output rejected, keeping original: ${userId}`);
+		await userMemoryStore.write(asStoreDb(db), userId, { tidiedAt: new Date() });
+		return 'rejected';
+	} catch (error) {
+		logger.error(`memory tidy failed: ${userId}`, String(error));
+		// Still mark tidied on failure so broken entries don't retry every night.
+		await userMemoryStore.write(asStoreDb(db), userId, { tidiedAt: new Date() }).catch(() => undefined);
+		return 'failed';
+	}
+}
+
+const CANDIDATE_SCAN_FACTOR = 10;
+
+async function findCandidates(db: PrismaClient, limit: number): Promise<string[]> {
+	const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+	const scanCap = limit * CANDIDATE_SCAN_FACTOR;
+	const candidates: { userId: string }[] = [];
+	let scanned = 0;
+	while (candidates.length < limit && scanned < scanCap) {
+		const take = Math.min(limit * 3, scanCap - scanned);
+		const rows = await userMemoryStore.findMany(asStoreDb(db), {
+			where: {
+				AND: [{ longTerm: { not: Prisma.DbNull } }, { OR: [{ tidiedAt: null }, { tidiedAt: { lt: cutoff } }] }]
+			},
+			orderBy: [{ tidiedAt: { sort: 'asc', nulls: 'first' } }, { userId: 'asc' }],
+			skip: scanned,
+			take
+		});
+		if (rows.length === 0) break;
+		scanned += rows.length;
+		for (const row of rows) {
+			const normalized = normalizeStored(row.longTerm);
+			if (!normalized) continue;
+			if (countMarkdownEntries(normalized) > 0) candidates.push({ userId: row.userId });
+			if (candidates.length >= limit) break;
+		}
+		if (rows.length < take) break;
+	}
+	return candidates.map((c) => c.userId);
+}
+
+async function runMemoryTidy(db: PrismaClient, provider: TranslationProvider, batchSize: number): Promise<MemoryTidyStats> {
+	if (stats.running) return memoryTidyStatus();
+	// Replicas share Redis and would otherwise tidy (and pay for) the same rows twice.
+	const lockAcquired = await sharedCache.acquireLock('sirubot:memory-tidy:lock', 30 * 60);
+	if (!lockAcquired) {
+		logger.debug('memory tidy is already running on another replica, skipping this pass');
+		return memoryTidyStatus();
+	}
+	stats.running = true;
+	stats.lastRunAt = Date.now();
+	stats.lastRunUsers = 0;
+	stats.lastRunOk = 0;
+	stats.lastRunRejected = 0;
+	stats.lastRunFailed = 0;
+	try {
+		const candidates = await findCandidates(db, batchSize);
+		stats.lastRunUsers = candidates.length;
+		if (candidates.length > 0) logger.info(`memory tidy pass started (${candidates.length} users)`);
+		for (const userId of candidates) {
+			const result = await tidyUser(db, provider, userId);
+			if (result === 'ok') stats.lastRunOk++;
+			else if (result === 'rejected') stats.lastRunRejected++;
+			else stats.lastRunFailed++;
+			await sleep(TIDY_USER_DELAY_MS);
+		}
+		if (candidates.length > 0) logger.info('memory tidy pass finished');
+	} catch (error) {
+		logger.error('memory tidy batch failed:', String(error));
+	} finally {
+		stats.running = false;
+	}
+	return memoryTidyStatus();
+}
+
+function msUntilNext(at: string, jitterMaxMs = 30 * 60_000): number {
+	const { hour, minute } = parseClock(at, { hour: 0, minute: 0 });
+	return Math.max(60_000, msUntilKst(new Date(), hour, minute, jitterMaxMs));
+}
+
+export function startMemoryTidyScheduler(
+	db: PrismaClient | null,
+	provider: TranslationProvider,
+	options: { enabled: boolean; at: string; batchSize: number }
+): () => void {
+	let stopped = false;
+	let timer: NodeJS.Timeout | null = null;
+
+	if (!db || !provider.available || !options.enabled) {
+		logger.warn(`memory tidy disabled (db: ${Boolean(db)}, provider: ${provider.available}, enabled: ${options.enabled})`);
+		return () => {
+			stopped = true;
+		};
+	}
+
+	const tick = () => {
+		if (stopped) return;
+		// Sample jitter once so the timer and stats.nextRunAt match.
+		const delayMs = msUntilNext(options.at);
+		stats.nextRunAt = Date.now() + delayMs;
+		timer = setTimeout(() => {
+			if (stopped) return;
+			void runMemoryTidy(db, provider, options.batchSize).finally(tick);
+		}, delayMs);
+		timer.unref?.();
+	};
+
+	tick();
+	return () => {
+		stopped = true;
+		if (timer) clearTimeout(timer);
+	};
+}

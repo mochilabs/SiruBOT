@@ -1,97 +1,156 @@
+/* Tailwind & shadcn/ui integration */
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "../styles/shadcn-tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
-:root {
-	--font-pretendard: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-
-	--background: #fef5f9;
-	--foreground: #2d1b1e;
-	--card: #ffffff;
-	--card-foreground: #2d1b1e;
-	--popover: #ffffff;
-	--popover-foreground: #2d1b1e;
-	--primary: #ff85c1;
-	--primary-foreground: #ffffff;
-	--secondary: #d4a574;
-	--secondary-foreground: #ffffff;
-	--muted: #f9eff5;
-	--muted-foreground: #8b6d75;
-	--accent: #ffe4f0;
-	--accent-foreground: #d1608a;
-	--destructive: #d4183d;
-	--destructive-foreground: #ffffff;
-	--border: #f0d4e3;
-	--input: #f9eff5;
-	--ring: #ff85c1;
-	--radius: 1rem;
-
-	/* Discord Light Mode Approximate */
-	--discord-embed: #f2f3f5;
-	--discord-text: #313338;
-	--discord-text-muted: #5c5e66;
-	--discord-btn-active: #e3e5e8;
-	--discord-btn-hover: #d5d6d7;
-	--discord-bg: #ebedef;
-
-	--glass-overlay: rgba(45, 27, 30, 0.08);
-	--glass-border: rgba(45, 27, 30, 0.15);
+/* Light & dark semantic theme variables */
+/* 이모지 폴백 웹폰트 — 시스템 이모지 폰트가 없는 클라이언트(리눅스 등)만 로드해요(unicode-range lazy load).
+   Twemoji by Twitter, Inc and other contributors — CC-BY 4.0, 고지는 /licenses 페이지에 있어요. */
+@font-face {
+	font-family: "Twemoji Mozilla";
+	src: url("/fonts/TwemojiMozilla.ttf") format("truetype");
+	font-weight: normal;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+00A9, U+00AE, U+203C, U+2049, U+2122, U+2139, U+2194-2199, U+21A9-21AA, U+231A-231B, U+23CF, U+23E9-23FA, U+24C2, U+25AA-25FE, U+2600-27BF, U+2934-2935, U+2B00-2B5F, U+3030, U+303D, U+3297, U+3299, U+FE0F, U+20E3, U+1F000-1FAFF, U+1FB00-1FBFF;
 }
 
-.dark {
-	--background: #1a0e12;
-	--foreground: #fce7f3;
-	--card: #2d1b1e;
-	--card-foreground: #fce7f3;
-	--popover: #2d1b1e;
-	--popover-foreground: #fce7f3;
-	--primary: #ff85c1;
-	--primary-foreground: #ffffff;
-	--secondary: #d4a574;
-	--secondary-foreground: #ffffff;
-	--muted: #3d2328;
-	--muted-foreground: #c9a8b5;
-	--accent: #4d2a35;
-	--accent-foreground: #ffb3d9;
-	--destructive: #d4183d;
-	--destructive-foreground: #ffffff;
-	--border: #3d2328;
-	--input: #3d2328;
-	--ring: #ff85c1;
+:root {
+	/* Pretendard(next/font) → Pretendard JP(일본어 한자) → Twemoji(이모지) → 네이티브 이모지 → 시스템 폴백 */
+	--font-stack: var(--font-pretendard), var(--font-pretendard-jp), "Twemoji Mozilla", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-	/* Discord Dark Mode Equivalent */
+	/* Mauve Crimson palette: Radix Mauve 중립색 + 시루 핑크 한 가지(주요 액션·선택·포커스).
+	   서피스 슬롯(card·popover·secondary·muted)은 --surface-* 단일 소스를 참조한다. */
+	--background: #faf9fb;
+	--foreground: #211f26;
+	--card: var(--surface-1);
+	--card-foreground: #211f26;
+	--popover: var(--surface-1);
+	--popover-foreground: #211f26;
+	--primary: #ee6f8b;
+	--primary-foreground: #3a0f1e;
+	/* 브랜드 액션 핑크 — 포커스 링·on 상태·액션 컨트롤에 사용 */
+	--brand: #ee6f8b;
+	/* 단색 액션 컨트롤 채움 */
+	--primary-control: var(--brand);
+	/* hover — primary-foreground 텍스트 대비 4.92:1 */
+	--primary-control-hover: #e45f7d;
+	/* primary-control 위 텍스트 — primary-foreground와 동일 */
+	--primary-control-text: var(--primary-foreground);
+	/* 스위치 thumb — 항상 단색 흰색 (iOS/Discord 관례), bg-switch-thumb로 소비 */
+	--switch-thumb: #ffffff;
+	/* 중립 서피스 위 accent 텍스트 — accent-foreground와 동일 */
+	--primary-text: var(--accent-foreground);
+	--secondary: var(--surface-2);
+	--secondary-foreground: #211f26;
+	--muted: var(--surface-2);
+	--muted-foreground: #65636d;
+	--accent: #ffe9f0;
+	--accent-foreground: #3a0f1e;
+	--border: #dbd8e0;
+	--input: var(--border);
+	/* 라이트 포커스 링: --brand는 라이트 서피스에서 3:1에 못 미쳐 더 어두운 핑크를 써요(3.17~3.88:1). */
+	--ring: #d4567a;
+
+	--discord-embed: #f7f5f6;
+	--discord-text: #313338;
+	--discord-text-muted: #57555c;
+	--discord-btn-active: #e6e2e5;
+	--discord-btn-hover: #d8d3d7;
+	--discord-bg: #ffffff;
+	/* 라이트 모드 Discord 멘션·링크 강조색 — #f7f5f6 대비 6.2:1, #ffffff 대비 6.8:1 (AA 통과) */
+	--discord-light: #3f4ac2;
+
+	/* 컴포넌트 테마 값: 다크 차이(투명도)는 여기서만 재정의해요.
+	   대상: 아웃라인 버튼 채움, 입력 그룹 채움·무효 링, 메뉴 destructive 포커스 틴트.
+	   (설계 토큰 규칙: 다크는 CSS 변수 재정의만, 컴포넌트에서 dark: 분기 금지) */
+	--outline-fill: var(--background);
+	--outline-fill-hover: var(--muted);
+	--input-group-fill: transparent;
+	--input-group-fill-disabled: color-mix(in srgb, var(--input) 50%, transparent);
+	--input-group-invalid-ring: color-mix(in srgb, var(--destructive) 20%, transparent);
+	--destructive-focus-fill: color-mix(in srgb, var(--destructive) 10%, transparent);
+
+}
+.dark {
+	--background: #121113;
+	--foreground: #eeeef0;
+	--card: var(--surface-1);
+	--card-foreground: #eeeef0;
+	--popover: var(--surface-1);
+	--popover-foreground: #eeeef0;
+	--primary: #f98aa0;
+	--primary-foreground: #2a0b16;
+	--brand: #f98aa0;
+	--primary-control: var(--brand);
+	/* hover — primary-foreground 텍스트 대비 9.11:1 */
+	--primary-control-hover: #fb9db0;
+	--primary-control-text: var(--primary-foreground);
+	/* 스위치 thumb — 항상 단색 흰색 (iOS/Discord 관례), bg-switch-thumb로 소비 */
+	--switch-thumb: #ffffff;
+	--primary-text: var(--accent-foreground);
+	--secondary: var(--surface-2);
+	--secondary-foreground: #eeeef0;
+	--muted: var(--surface-2);
+	--muted-foreground: #b5b2bc;
+	--accent: #381525;
+	--accent-foreground: var(--brand);
+	--border: #3c393f;
+	--input: var(--border);
+	/* 다크 링은 --brand 그대로 서피스 위 6.29~8.22:1 */
+	--ring: var(--brand);
+
 	--discord-embed: #2b2d31;
 	--discord-text: #dbdee1;
-	--discord-text-muted: #949ba4;
+	--discord-text-muted: #adb3bc;
 	--discord-btn-active: #4e5058;
 	--discord-btn-hover: #6d6f78;
 	--discord-bg: #35373c;
+	/* 다크 모드 Discord 멘션·링크 강조색 — #35373c 및 멘션 배경 위 5.5:1+ (AA 통과) */
+	--discord-light: #a7aef9;
 
-	--glass-overlay: rgba(255, 255, 255, 0.05);
-	--glass-border: rgba(255, 255, 255, 0.1);
+	--outline-fill: color-mix(in srgb, var(--input) 30%, transparent);
+	--outline-fill-hover: color-mix(in srgb, var(--input) 50%, transparent);
+	--input-group-fill: color-mix(in srgb, var(--input) 30%, transparent);
+	--input-group-fill-disabled: color-mix(in srgb, var(--input) 80%, transparent);
+	--input-group-invalid-ring: color-mix(in srgb, var(--destructive) 40%, transparent);
+	--destructive-focus-fill: color-mix(in srgb, var(--destructive) 20%, transparent);
+
 }
 
-@theme {
+/* Tailwind theme mappings: `@theme inline` resolves every utility to the runtime variable, so `.dark`
+   overrides on <html> take effect without a second generated rule set. */
+@theme inline {
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);
 	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
 	--color-primary: var(--primary);
 	--color-primary-foreground: var(--primary-foreground);
+	--color-primary-control: var(--primary-control);
+	--color-primary-control-hover: var(--primary-control-hover);
+	--color-primary-control-text: var(--primary-control-text);
+	--color-switch-thumb: var(--switch-thumb);
+	--color-primary-text: var(--primary-text);
 	--color-secondary: var(--secondary);
 	--color-secondary-foreground: var(--secondary-foreground);
 	--color-muted: var(--muted);
 	--color-muted-foreground: var(--muted-foreground);
 	--color-accent: var(--accent);
 	--color-accent-foreground: var(--accent-foreground);
+	--color-input: var(--input);
 	--color-border: var(--border);
 	--color-ring: var(--ring);
-
-	--font-pretendard: var(--font-pretendard);
-
-	--radius-lg: var(--radius);
-	--radius-md: calc(var(--radius) - 2px);
-	--radius-sm: calc(var(--radius) - 4px);
+	--color-outline-fill: var(--outline-fill);
+	--color-outline-fill-hover: var(--outline-fill-hover);
+	--color-input-group-fill: var(--input-group-fill);
+	--color-input-group-fill-disabled: var(--input-group-fill-disabled);
+	--color-input-group-invalid-ring: var(--input-group-invalid-ring);
+	--color-destructive-focus-fill: var(--destructive-focus-fill);
 
 	--color-discord-embed: var(--discord-embed);
 	--color-discord-text: var(--discord-text);
@@ -99,152 +158,295 @@
 	--color-discord-btn-active: var(--discord-btn-active);
 	--color-discord-btn-hover: var(--discord-btn-hover);
 	--color-discord-bg: var(--discord-bg);
-	--color-discord-primary: #5865F2;
-	--color-discord-blue: #00a8fc;
-	--color-discord-light: #949cf7;
+	--color-discord-primary: #5865f2;
+	--color-discord-light: var(--discord-light);
+	/* Discord 음성 연결 상태 초록 (라이트/다크 공통 고정값) */
+	--color-discord-voice: #23a559;
 }
 
-@utility glass-panel {
-	background: color-mix(in srgb, var(--card) 60%, transparent);
-	backdrop-filter: blur(20px) saturate(180%);
-	border: 1px solid var(--glass-border);
-	border-radius: var(--radius);
-	box-shadow:
-		0 10px 40px -10px rgba(0, 0, 0, 0.1),
-		inset 0 1px 1px 0 rgba(255, 255, 255, 0.1);
+/* Typography tokens */
+@theme inline {
+	--font-sans: var(--font-stack);
+	/* 큰 제목 전용(400 단일 굵기) — 없는 글자는 본문 스택으로 넘어가요 */
+	--font-title: var(--font-black-han-sans), var(--font-stack);
+
+	/* 본문 15px · 캡션 13px · 마이크로 12px — 한글은 줄간격을 넉넉히 둬요. 기본 스케일(14/12/11px)보다 한 단계씩 커요. */
+	--text-sm: 0.9375rem;
+	--text-sm--line-height: 1.5rem;
+
+	--text-xs: 0.8125rem;
+	--text-xs--line-height: 1.25rem;
+
+	--text-2xs: 0.75rem;
+	--text-2xs--line-height: 1rem;
+
+	--text-3xs: 0.5rem;
+	--text-3xs--line-height: 0.75rem;
 }
 
-@utility glass-overlay {
-	background-color: var(--glass-overlay);
-	backdrop-filter: blur(12px);
-	border: 1px solid var(--glass-border);
-	box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+/* Radius & surface tokens */
+/* --surface-3의 역할은 '플로팅 오버레이'가 원본이지만, 중립 컨트롤(secondary·icon 버튼)의
+   hover 단계로 쓰는 관례(bg-secondary → hover:bg-surface-3)가 9+ 파일에 정착했다 — 공식 관례로 승격.
+   라이트에서 한 단계 짙어지고 다크에서 한 단계 밝아지는 elevation hover를 만든다. */
+:root {
+	--radius: 1rem;
+
+	/* 반경 위계: 컨트롤 12 · 행 14 · 메뉴 14 · 카드·다이얼로그 20 */
+	--r-control: 0.75rem;
+	--r-control-inner: 0.5rem;
+	--r-row: 0.875rem;
+	--r-card: 1.25rem;
+	--r-menu: 0.875rem;
+	--r-dialog: 1.25rem;
+
+	--surface-1: #ffffff;
+	--surface-2: #f2eff3;
+	--surface-3: #eae7ec;
 }
 
-@utility text-title-gradient {
-	background-image: linear-gradient(to right, var(--primary), var(--secondary), #ffb3d9, var(--primary));
-	background-size: 300% auto;
-	-webkit-background-clip: text;
-	-webkit-text-fill-color: transparent;
+.dark {
+	--surface-1: #1a191b;
+	--surface-2: #232225;
+	--surface-3: #2b292d;
 }
 
-@layer base {
-	body {
-		background-color: var(--background);
-	}
+@theme inline {
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-control: var(--r-control);
+	--radius-control-inner: var(--r-control-inner);
+	--radius-row: var(--r-row);
+	--radius-card: var(--r-card);
+	--radius-menu: var(--r-menu);
+	--radius-dialog: var(--r-dialog);
+	--radius-guild: 30%;
 
-	/* Firefox scrollbar support */
-	* {
-		scrollbar-width: thin;
-		scrollbar-color: color-mix(in srgb, var(--primary) 25%, transparent) transparent;
-	}
-
-	/* Chrome, Safari, and Edge scrollbar support */
-	::-webkit-scrollbar {
-		width: 8px;
-		height: 8px;
-	}
-
-	::-webkit-scrollbar-track {
-		background: transparent;
-	}
-
-	::-webkit-scrollbar-thumb {
-		background: color-mix(in srgb, var(--primary) 20%, transparent);
-		border-radius: 9999px;
-		border: 2px solid transparent;
-		background-clip: padding-box;
-	}
-
-	::-webkit-scrollbar-thumb:hover {
-		background-color: color-mix(in srgb, var(--primary) 45%, transparent);
-	}
-
-	::-webkit-scrollbar-thumb:active {
-		background-color: color-mix(in srgb, var(--primary) 70%, transparent);
-	}
+	--color-surface-1: var(--surface-1);
+	--color-surface-2: var(--surface-2);
+	--color-surface-3: var(--surface-3);
 }
 
-@utility animate-shimmer-sweep {
-	animation: shimmer-sweep 2.5s infinite;
+/* Border & shadow tokens */
+:root {
+	--border-subtle: #eae7ec;
+	/* 인터랙티브 컨트롤 경계선 — surface-1 대비 3.30:1 (surface-2·3 위는 2.9·2.69:1) */
+	--border-strong: #8e8c99;
+
+	/* Paint-only 1px boundary for inputs. (.dark에서 값이 같아 재정의하지 않는다) */
+	--control-boundary: inset 0 0 0 1px var(--border-strong);
+	--control-boundary-invalid: inset 0 0 0 1px var(--destructive);
+
+	--elev-1: 0 1px 2px 0 rgb(0 0 0 / 0.08);
+	--elev-2: 0 2px 6px -2px rgb(0 0 0 / 0.1), 0 1px 3px -1px rgb(0 0 0 / 0.06);
+	--elev-3: 0 6px 20px -8px rgb(0 0 0 / 0.16), 0 2px 6px -4px rgb(0 0 0 / 0.1);
+	--elev-5: 0 28px 64px -24px rgb(0 0 0 / 0.35), 0 8px 20px -12px rgb(0 0 0 / 0.2);
 }
 
-@utility animate-float-subtle {
-	animation: float-subtle 3s ease-in-out infinite;
+.dark {
+	--border-subtle: #2b292d;
+	/* 다크 컨트롤 경계선 — surface-1 대비 3.45:1 (surface-3 위는 2.84:1) */
+	--border-strong: #6f6d78;
+
+	/* 다크 배경 위에서 검은 그림자는 파묻혀 안 보여요 — 블러 반경과
+	   불투명도를 올려 카드/오버레이가 실제로 떠 보이게 해요 */
+	--elev-1: 0 1px 2px 0 rgb(0 0 0 / 0.35), 0 2px 8px -2px rgb(0 0 0 / 0.3);
+	--elev-2: 0 2px 6px -2px rgb(0 0 0 / 0.45), 0 4px 12px -4px rgb(0 0 0 / 0.3);
+	--elev-3: 0 6px 20px -8px rgb(0 0 0 / 0.55), 0 8px 24px -12px rgb(0 0 0 / 0.35);
+	--elev-5: 0 28px 64px -24px rgb(0 0 0 / 0.65), 0 8px 24px -12px rgb(0 0 0 / 0.45);
 }
 
-@keyframes float {
-
-	0%,
-	100% {
-		transform: translateY(0px);
-	}
-
-	50% {
-		transform: translateY(-10px);
-	}
+/* Z-index 토큰 — z-50(모달류)보다 위 토스트의 층위를 변수로 추적해요.
+   v4에는 --z-* 테마 네임스페이스가 없어 이 변수로는 유틸리티가 만들어지지 않아요 —
+   소비부는 z-(--toast-z) 문법으로 참조해요. */
+:root {
+	--z-content: 10;
+	--z-scrim: 20;
+	--z-savebar: 30;
+	--z-float: 40;
+	--z-overlay: 50;
+	--z-popover-high: 60;
+	--toast-z: 100;
 }
 
-@keyframes shimmer {
-	0% {
-		background-position: 0% 50%;
-	}
+@theme inline {
+	--color-border-subtle: var(--border-subtle);
+	--color-border-strong: var(--border-strong);
+	--shadow-control-boundary: var(--control-boundary);
+	--shadow-control-boundary-invalid: var(--control-boundary-invalid);
 
-	100% {
-		background-position: 300% 50%;
-	}
+	--shadow-sm: var(--elev-1);
+	--shadow-md: var(--elev-2);
+	--shadow-lg: var(--elev-3);
+	--shadow-2xl: var(--elev-5);
 }
 
-@keyframes gradient-shift {
-	0% {
-		background-position: 0% 50%;
-	}
-
-	50% {
-		background-position: 100% 50%;
-	}
-
-	100% {
-		background-position: 0% 50%;
-	}
+/* Status colors */
+/* 상태색은 기존 대비가 통과하는 값 유지 (text-success를 bg-success/10 tint 위에 쓰는
+   현재 컴포넌트 규칙과 호환). 팔레트의 파스텔 상태색은 solid 배지 전용 스타일로 별도 전환 필요.
+   상태 *-foreground은 Badge의 warning/destructive solid 톤만 소비한다 — success/info-foreground는
+   소비처 0이라 제거했고, 신규 소비가 필요하면 tint 배지 체계(bg-{tone}/10 + text-{tone})를 쓴다. */
+:root {
+	--destructive: #d13415;
+	--destructive-foreground: #ffffff;
+	--success: #18794e;
+	--warning: #ab6400;
+	--warning-foreground: #ffffff;
+	--info: #0d74ce;
 }
 
-@keyframes fade-in-up {
+.dark {
+	/* 다크에서는 팔레트 pastel destructive */
+	--destructive: #ff977d;
+	--destructive-foreground: #1f0c07;
+	--success: #3dd68c;
+	--warning: #ffca16;
+	--warning-foreground: #2e1d00;
+	--info: #70b8ff;
+}
+
+@theme inline {
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-success: var(--success);
+	--color-warning: var(--warning);
+	--color-warning-foreground: var(--warning-foreground);
+	--color-info: var(--info);
+}
+
+/* 랭킹 메달(금·은·동 왕관) — 장식 아이콘이라 비텍스트 3:1만 맞춘다.
+   라이트는 채도를 낮춰 흰 서피스 위 가독을 확보, 다크는 표준 메달 톤. */
+:root {
+	--rank-1: #946010;
+	--rank-2: #6b6b6b;
+	--rank-3: #8f5a26;
+
+	/* 중립 상태 점·배지 dot 채움 — 텍스트 토큰(muted-foreground)을 fill로 직접 쓰지 않는다 */
+	--dot-neutral: var(--muted-foreground);
+}
+
+.dark {
+	--rank-1: #e8b54a;
+	--rank-2: #b4b2b3;
+	--rank-3: #d2925a;
+}
+
+/* M3 window class: 840px부터 판을 나눠요 (sm/md/lg는 Tailwind 기본값) */
+@theme {
+	--breakpoint-expanded: 52.5rem;
+	--breakpoint-large: 75rem;
+	--breakpoint-xlarge: 100rem;
+}
+
+@theme inline {
+	--color-rank-1: var(--rank-1);
+	--color-rank-2: var(--rank-2);
+	--color-rank-3: var(--rank-3);
+	--color-dot-neutral: var(--dot-neutral);
+}
+
+/* Component-independent utilities */
+@utility transition-control {
+	transition-property: color, background-color, box-shadow, transform, translate, scale;
+	transition-duration:
+		var(--tw-duration, var(--motion-effects-fast)),
+		var(--tw-duration, var(--motion-effects-fast)),
+		var(--tw-duration, var(--motion-effects-fast)),
+		var(--motion-spatial-fast),
+		var(--motion-spatial-fast),
+		var(--motion-spatial-fast);
+	transition-timing-function:
+		var(--tw-ease, var(--ease-effects-fast)),
+		var(--tw-ease, var(--ease-effects-fast)),
+		var(--tw-ease, var(--ease-effects-fast)),
+		var(--ease-spatial-fast),
+		var(--ease-spatial-fast),
+		var(--ease-spatial-fast);
+}
+
+@utility duration-fast {
+	--tw-duration: var(--motion-fast);
+	transition-duration: var(--motion-fast);
+}
+
+@utility duration-base {
+	--tw-duration: var(--motion-base);
+	transition-duration: var(--motion-base);
+}
+
+@utility duration-slow {
+	--tw-duration: var(--motion-slow);
+	transition-duration: var(--motion-slow);
+}
+
+@utility duration-spatial-fast {
+	--tw-duration: var(--motion-spatial-fast);
+	transition-duration: var(--motion-spatial-fast);
+}
+
+@utility duration-spatial-default {
+	--tw-duration: var(--motion-spatial-default);
+	transition-duration: var(--motion-spatial-default);
+}
+
+@utility duration-spatial-slow {
+	--tw-duration: var(--motion-spatial-slow);
+	transition-duration: var(--motion-spatial-slow);
+}
+
+@utility duration-effects-fast {
+	--tw-duration: var(--motion-effects-fast);
+	transition-duration: var(--motion-effects-fast);
+}
+
+@utility duration-effects-default {
+	--tw-duration: var(--motion-effects-default);
+	transition-duration: var(--motion-effects-default);
+}
+
+@utility duration-effects-slow {
+	--tw-duration: var(--motion-effects-slow);
+	transition-duration: var(--motion-effects-slow);
+}
+
+@keyframes heartbeat {
+	0%, 50%, 100% { transform: scale(1); }
+	15% { transform: scale(1.25); }
+	32% { transform: scale(1); }
+	42% { transform: scale(1.15); }
+}
+
+@utility animate-heartbeat {
+	animation: heartbeat 900ms ease-in-out 1;
+}
+
+@utility animate-page-in {
+	animation: page-in var(--motion-effects-default) var(--ease-effects-default) both;
+}
+
+/* 토스트 자동 닫힘 진행 막대 — 길이는 토스트 timeout(--toast-duration)과 같아요. 일시정지는 data-expanded(호버·포커스)와 맞춰요. */
+@utility animate-toast-progress {
+	animation: toast-progress var(--toast-duration, 5000ms) linear forwards;
+}
+
+@keyframes toast-progress {
 	from {
-		opacity: 0;
-		transform: translateY(20px);
+		transform: scaleX(1);
 	}
 
 	to {
-		opacity: 1;
-		transform: translateY(0);
+		transform: scaleX(0);
 	}
 }
 
-@keyframes shimmer-sweep {
-	from {
-		transform: translateX(-100%) skewX(-20deg);
-	}
-
-	to {
-		transform: translateX(200%) skewX(-20deg);
-	}
+@utility animate-pulse-soft {
+	animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+	will-change: transform, opacity;
 }
 
-@keyframes float-subtle {
 
-	0%,
-	100% {
-		transform: translateY(0);
-	}
-
-	50% {
-		transform: translateY(-5px);
-	}
-}
 
 @keyframes pulse-soft {
-
 	0%,
 	100% {
 		opacity: 0.5;
@@ -257,35 +459,230 @@
 	}
 }
 
+/* 페이지 전환은 불투명도만 — 매 이동마다 위로 떠오르는 진입은 쓰지 않아요 */
 @keyframes page-in {
 	from {
 		opacity: 0;
-		transform: translateY(8px);
 	}
 
 	to {
 		opacity: 1;
-		transform: translateY(0);
 	}
 }
 
-@utility animate-page-in {
-	animation: page-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+@keyframes cursor-blink {
+	0%,
+	49% {
+		opacity: 1;
+	}
+
+	50%,
+	100% {
+		opacity: 0;
+	}
 }
 
-@utility animate-pulse-soft {
-	animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-	will-change: transform, opacity;
+/* M3 Expressive 팝업 등장 모션 — 공간(transform)은 빠른 스프링으로 탄력 있게, 효과(opacity)는 오버슈트 없이 깔끔하게.
+   Base UI 팝업의 data-open(열림 상태)에만 붙어 열릴 때만 재생해요. */
+@keyframes pop-in-transform {
+	from {
+		transform: translateY(-4px) scale(0.95);
+	}
+
+	to {
+		transform: none;
+	}
 }
 
-/* View Transitions API - Smooth theme flip */
+@keyframes pop-in-opacity {
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
+	}
+}
+
+.pop-in[data-open] {
+	animation:
+		pop-in-transform var(--motion-spatial-fast) var(--ease-spatial-fast),
+		pop-in-opacity var(--motion-effects-fast) var(--ease-effects-fast);
+}
+
+@keyframes savebar-rise {
+	from {
+		transform: translateY(14px) scale(0.97);
+	}
+
+	to {
+		transform: none;
+	}
+}
+
+@utility animate-savebar-in {
+	animation:
+		savebar-rise var(--motion-spatial-default) var(--ease-spatial-default),
+		pop-in-opacity var(--motion-effects-fast) var(--ease-effects-fast);
+}
+
+/* 드롭다운 행 스태거 — 팝업이 열리면 행이 위에서 순차적으로 떠올라요.
+   fill을 backwards만 쓰는 이유: 애니메이션이 끝난 뒤에도 transform을 계속
+   지배하지 않게(호버 transform 보존), 재생 전에만 시작 상태를 잡아줘요. */
+@keyframes stagger-rise {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+[data-stagger] > * {
+	animation: stagger-rise var(--motion-spatial-fast) var(--ease-spatial-default) backwards;
+}
+
+[data-stagger] > *:nth-child(1) {
+	animation-delay: 24ms;
+}
+
+[data-stagger] > *:nth-child(2) {
+	animation-delay: 48ms;
+}
+
+[data-stagger] > *:nth-child(3) {
+	animation-delay: 72ms;
+}
+
+[data-stagger] > *:nth-child(4) {
+	animation-delay: 96ms;
+}
+
+[data-stagger] > *:nth-child(5) {
+	animation-delay: 120ms;
+}
+
+[data-stagger] > *:nth-child(6) {
+	animation-delay: 144ms;
+}
+
+[data-stagger] > *:nth-child(n + 7) {
+	animation-delay: 168ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pop-in[data-open],
+	.animate-savebar-in,
+	[data-stagger] > * {
+		animation: none;
+	}
+}
+
+/* 수평 스크롤 컨테이너용 스크롤바 숨김 — 탭 행의 스크롤바 인디케이터가 아래 border와 겹치지 않게 해요 */
+@utility scrollbar-none {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+@layer base {
+	body {
+		font-family: var(--font-stack);
+		background-color: var(--background);
+		/* Pretendard는 한글 본문에서 살짝 좁힐 때 단정해 보여요 */
+		letter-spacing: -0.01em;
+		font-synthesis: none;
+	}
+
+	::selection {
+		background-color: var(--primary);
+		color: var(--primary-foreground);
+	}
+
+	/* 표준 스크롤바 스타일 (Chrome 121+, Edge 121+, Firefox, Safari 18.2+).
+	   ::-webkit-scrollbar가 함께 적용되면 Chromium이 overflow: hidden 시 scrollbar-gutter: stable을
+	   무시해 모달/드롭다운 열림 시 페이지 폭이 흔들리므로 구형 브라우저 폴백으로만 제한해요. */
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(in srgb, var(--primary) 25%, transparent) transparent;
+	}
+
+	@supports not (scrollbar-width: thin) {
+		::-webkit-scrollbar {
+			width: 8px;
+			height: 8px;
+		}
+
+		::-webkit-scrollbar-track {
+			background: transparent;
+		}
+
+		::-webkit-scrollbar-thumb {
+			background: color-mix(in srgb, var(--primary) 20%, transparent);
+			border-radius: 9999px;
+			border: 2px solid transparent;
+			background-clip: padding-box;
+		}
+
+		::-webkit-scrollbar-thumb:hover {
+			background-color: color-mix(in srgb, var(--primary) 45%, transparent);
+		}
+
+		::-webkit-scrollbar-thumb:active {
+			background-color: color-mix(in srgb, var(--primary) 70%, transparent);
+		}
+	}
+}
+
+/* Motion tokens & accessibility preferences (Material Design 3 Expressive Physics System) */
+:root {
+	/* Spatial (공간 모션 — 이동·크기·변형, 살짝 오버슈트하는 스프링 근사 곡선) */
+	--motion-spatial-fast: 350ms;
+	--motion-spatial-default: 500ms;
+	--motion-spatial-slow: 650ms;
+	--ease-spatial-fast: cubic-bezier(0.42, 1.67, 0.21, 0.9);
+	--ease-spatial-default: cubic-bezier(0.38, 1.21, 0.22, 1);
+	--ease-spatial-slow: cubic-bezier(0.39, 1.29, 0.35, 0.98);
+
+	/* Effects (효과 모션 — 색상·투명도·그림자, 오버슈트 없는 임계 감쇠 곡선) */
+	--motion-effects-fast: 150ms;
+	--motion-effects-default: 200ms;
+	--motion-effects-slow: 300ms;
+	--ease-effects-fast: cubic-bezier(0.31, 0.94, 0.34, 1);
+	--ease-effects-default: cubic-bezier(0.34, 0.8, 0.34, 1);
+	--ease-effects-slow: cubic-bezier(0.34, 0.88, 0.34, 1);
+
+	/* 기존 duration-fast/base/slow 별칭 — 효과(Effects) 속도에 맞춰 호환 유지 */
+	--motion-fast: var(--motion-effects-fast);
+	--motion-base: var(--motion-effects-default);
+	--motion-slow: var(--motion-effects-slow);
+
+	--ease-out-expo: var(--ease-effects-default);
+}
+
+@theme inline {
+	--ease-standard: var(--ease-effects-default);
+	--ease-spatial-fast: var(--ease-spatial-fast);
+	--ease-spatial-default: var(--ease-spatial-default);
+	--ease-spatial-slow: var(--ease-spatial-slow);
+	--ease-effects-fast: var(--ease-effects-fast);
+	--ease-effects-default: var(--ease-effects-default);
+	--ease-effects-slow: var(--ease-effects-slow);
+}
+
 ::view-transition-old(root) {
-	animation: 500ms ease-in-out both fade-out;
+	animation: var(--motion-effects-slow) var(--ease-effects-slow) both fade-out;
 	mix-blend-mode: normal;
 }
 
 ::view-transition-new(root) {
-	animation: 500ms ease-in-out both fade-in;
+	animation: var(--motion-effects-slow) var(--ease-effects-slow) both fade-in;
 	mix-blend-mode: normal;
 }
 
@@ -307,4 +704,158 @@
 	to {
 		opacity: 1;
 	}
+}
+
+:root {
+	/* 스티키 navbar 높이(navbar.tsx nav h) — 커맨드월 스티키 오프셋, 디자인 페이지 목차 스티키,
+	   scroll-padding·scroll-mt처럼 navbar 상대 위치값이 모두 이 변수 하나를 따른다 */
+	--navbar-h: 4rem;
+}
+
+/* 판 레이아웃 토큰(layout/list-detail-layout, supporting-pane-layout)과 페이지 좌우 여백.
+   목록 판 16→18rem, 보조 판 360→412px은 large(1200px)부터 */
+:root {
+	--pane-gap: 1.5rem;
+	--pane-list: 16rem;
+	--pane-support: 22.5rem;
+	--pane-sticky-top: calc(var(--navbar-h) + 1rem);
+	--page-margin: 1rem;
+	--page-max-xl: 100rem;
+}
+
+@media (min-width: 40rem) {
+	:root {
+		--page-margin: 1.5rem;
+	}
+}
+
+@media (min-width: 64rem) {
+	:root {
+		--page-margin: 2rem;
+	}
+}
+
+@media (min-width: 75rem) {
+	:root {
+		--pane-list: 18rem;
+		--pane-support: 25.75rem;
+	}
+}
+
+/* 홈 히어로 픽셀 이퀄라이저: 칸 단위로 끊어서 움직여요 */
+.pixel-bar {
+	animation: pixel-bounce 2.1s steps(4, jump-none) infinite alternate;
+}
+@keyframes pixel-bounce {
+	from { transform: translateY(0); }
+	to { transform: translateY(30px); }
+}
+
+/* 홈 히어로 대시보드의 재생 표시 — 재생 중일 때만 막대가 오르내려요 (hero-stage-dashboard.tsx) */
+@keyframes hero-eq {
+	from { transform: scaleY(0.4); }
+	to { transform: scaleY(1); }
+}
+
+.automix-scroll {
+	animation: automix-scroll var(--automix-duration) linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.automix-scroll {
+		animation: none;
+	}
+}
+
+[data-site-chrome] {
+	transition-property: transform, background-color, border-color, color;
+	transition-duration: var(--motion-slow);
+	transition-timing-function: var(--ease-standard);
+}
+
+@keyframes automix-scroll {
+	to { transform: translateX(var(--automix-shift)); }
+}
+
+/* 스티키 헤더(navbar.tsx: sticky top-0, nav 높이 = var(--navbar-h)) 아래로 in-page 앵커가 가려지지 않도록 */
+html {
+	scroll-padding-block-start: var(--navbar-h);
+/* 모바일 하단 독이 포커스된 요소를 가리지 않게 해요 (md 이상에서는 --bottom-chrome이 0이에요) */
+	scroll-padding-block-end: var(--bottom-chrome);
+	scrollbar-gutter: stable;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	html {
+		scroll-behavior: smooth;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+
+/* Home backdrop: 히어로 중앙 쇼케이스 뒤쪽에만 옅은 핑크 위계를 한 번 깔아요. */
+/* 모바일 하단 독(mobile-tab-bar.tsx). --dock-h는 독이 저장 행까지 포함한 실제 높이를 재서 넣어요 */
+:root {
+  --tabbar-h: 4rem;
+  --dock-inset: 1rem;
+  /* 넓은 폰·태블릿 세로에서도 독과 그 위 바가 가운데 한 폭으로 모여요 */
+  --dock-max-w: 28rem;
+  /* 독이 화면 아래에서 차지하는 전체 높이. 본문 여백과 스크림이 따라요 */
+  --bottom-chrome: calc(var(--dock-h, var(--tabbar-h)) + var(--dock-inset) + env(safe-area-inset-bottom, 0px));
+  /* 독 위에 뜨는 바(재생 중 바, 미니 플레이어, 저장 섬)의 bottom 값 */
+  --float-bottom: calc(var(--bottom-chrome) + 0.5rem);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --bottom-chrome: 0px;
+    --float-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 화면 가장자리 UI(navbar, 독, 재생 중 바, 미니 플레이어)만 써요. 카드·메뉴·폼에는 쓰지 않아요.
+   바탕색은 --glass-base로 바꿀 수 있고, 투명도를 줄이라는 설정이나 blur 미지원이면 불투명하게 그려요 */
+@utility glass-chrome {
+  background-color: color-mix(in oklab, var(--glass-base, var(--surface-2)) 78%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--glass-base, var(--surface-2));
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-base, var(--surface-2));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* M3 상태 레이어: hover 8%, 누름·키보드 포커스 10%를 배경색 위에 얹어요. 색은 --state-color로 바꿔요(기본 foreground) */
+@utility state-layer {
+  background-image: linear-gradient(
+    color-mix(in oklab, var(--state-color, var(--foreground)) var(--state-layer-opacity, 0%), transparent),
+    color-mix(in oklab, var(--state-color, var(--foreground)) var(--state-layer-opacity, 0%), transparent)
+  );
+
+  @media (hover: hover) {
+    &:hover {
+      --state-layer-opacity: 8%;
+    }
+  }
+
+  &:focus-visible,
+  &:active {
+    --state-layer-opacity: 10%;
+  }
 }

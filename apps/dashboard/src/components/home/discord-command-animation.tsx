@@ -1,727 +1,1354 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { AnimatePresence, m } from "framer-motion";
+import { AnimatePresence, m, type MotionValue, useReducedMotion } from "framer-motion";
 import {
+	Check,
+	ChevronLeft,
+	ChevronRight,
 	Hash,
-	List,
+	Heart,
 	ListMusic,
-	Music,
 	Pause,
 	Play,
+	Repeat,
 	SkipBack,
 	SkipForward,
-	Sparkles,
 	Square,
 	Volume2,
 } from "lucide-react";
 
-const BOT_AVATAR = "/images/profile.png";
+import { useHomeTracks } from "@/components/home/home-tracks-context";
+import { CURSOR_MOVE_S, CURSOR_PRESS_MS, HIDDEN_CURSOR, MockCursor, type MockCursorState, pointInside } from "@/components/home/mock-cursor";
+import { toSeconds } from "@/components/home/previews/tracks";
+import { SiruIcon } from "@/components/home/siru-icon";
+import { motionBase, motionFast } from "@/components/motion/durations";
+import { Card } from "@/components/ui/card";
+import { SIRU_ASSETS } from "@/lib/brand-assets";
+import { cn } from "@/lib/utils";
 
-// ─── Autocomplete commands ──────────────────────────────
-const autocompleteCommands = [
-	{ name: "재생", desc: "음악을 검색하고 재생해요", Icon: Play },
-	{ name: "추천", desc: "노래를 추천받아요", Icon: Sparkles },
-	{ name: "플레이리스트", desc: "재생목록을 관리해요", Icon: ListMusic },
-	{ name: "대기열", desc: "대기열을 확인해요", Icon: List },
-	{ name: "스킵", desc: "다음 곡으로 넘겨요", Icon: SkipForward },
-	{ name: "볼륨", desc: "볼륨을 조절해요", Icon: Volume2 },
-];
+const BOT_AVATAR = SIRU_ASSETS.avatar;
 
-// ─── Track Data from discord-playback-card ────────────────
-export interface TrackInfo {
+interface TrackInfo {
 	title: string;
 	artist: string;
 	duration: number;
 	thumbnail: string;
-	server: string;
 }
 
-const TRACKS: TrackInfo[] = [
-	{
-		title: "I wish I had been midnight. \"Justice\" MV",
-		artist: "ずっと真夜中でいいのに。ZUTOMAYO",
-		duration: 280,
-		thumbnail: "https://i.ytimg.com/vi/7kUbX4DoZoc/hqdefault.jpg",
-		server: "KOR-1"
-	},
-	{
-		title: "Gurenge",
-		artist: "LiSA",
-		duration: 238,
-		thumbnail: "https://i.ytimg.com/vi/MpYy6wwqxoo/hqdefault.jpg",
-		server: "JPN-2"
-	},
-	{
-		title: "アイドル (Idol)",
-		artist: "YOASOBI",
-		duration: 213,
-		thumbnail: "https://i.ytimg.com/vi/ZRtdQ81jPUQ/hqdefault.jpg",
-		server: "KOR-4"
-	},
-	{
-		title: "Night Dancer",
-		artist: "imase",
-		duration: 210,
-		thumbnail: "https://i.ytimg.com/vi/kagoEGKHZvU/hqdefault.jpg",
-		server: "KOR-1"
-	}
-];
-
-const formatDuration = (seconds: number) => {
-	const mins = Math.floor(seconds / 60);
-	const secs = seconds % 60;
-	return `${mins}:${secs.toString().padStart(2, "0")}`;
-};
-
-// ─── Slide configs (exported for hero section) ──────────
-export interface SlideConfig {
+interface SlideConfig {
 	command: string;
 	args: string;
-	fullCommand: string;
+	hasTarget: boolean;
+	channel: string;
+	topic: string;
+	hint: string;
+	voice?: boolean;
 }
 
 export const slideConfigs: SlideConfig[] = [
 	{
-		command: "/재생",
-		args: "Justice",
-		fullCommand: "/재생 Justice",
+		command: "/현재곡",
+		args: "",
+		hasTarget: true,
+		channel: "음악-라운지",
+		topic: "음성 채널 재생 컨트롤러",
+		hint: "지금 재생 중인 곡 정보와 조작 버튼을 띄워요",
+		voice: true,
 	},
-	{ command: "/추천", args: "", fullCommand: "/추천" },
 	{
-		command: "/플레이리스트",
-		args: "내 노래모음",
-		fullCommand: "/플레이리스트 내 노래모음",
+		command: "/재생",
+		args: "",
+		hasTarget: true,
+		channel: "음악-라운지",
+		topic: "음성 채널 재생 컨트롤러",
+		hint: "제목·링크로 곡을 찾아 대기열에 추가해요",
+		voice: true,
 	},
-	{ command: "/대기열", args: "", fullCommand: "/대기열" },
+	{
+		command: "/음악 추천",
+		args: "",
+		hasTarget: false,
+		channel: "음악-라운지",
+		topic: "음성 채널 재생 컨트롤러",
+		hint: "현재 곡 분위기에 맞는 추천곡을 추가해요",
+		voice: true,
+	},
+	{
+		command: "/대기열 목록",
+		args: "",
+		hasTarget: true,
+		channel: "음악-라운지",
+		topic: "음성 채널 재생 컨트롤러",
+		hint: "대기열 목록을 보고 페이지를 넘겨요",
+		voice: true,
+	},
+	{
+		command: "@시루",
+		args: "비 오는 날 들을 노래 하나 틀어줘",
+		hasTarget: false,
+		channel: "ai-라운지",
+		topic: "시루 AI · 대화 맥락과 도구 실행",
+		hint: "자연어로 질문하고 필요한 도구를 바로 실행해요",
+	},
+	{
+		command: "/플레이리스트 재생",
+		args: "내 노래모음",
+		hasTarget: false,
+		channel: "음악-라운지",
+		topic: "음성 채널 재생 컨트롤러",
+		hint: "저장한 플레이리스트를 한 번에 불러와요",
+		voice: true,
+	},
+	{
+		command: "/날씨 지금",
+		args: "위치:서울",
+		hasTarget: false,
+		channel: "수다방",
+		topic: "일상 · 날씨 · 주사위 미니게임",
+		hint: "원하는 지역의 현재 날씨와 습도를 확인해요",
+	},
+	{
+		command: "/주사위",
+		args: "개수:2",
+		hasTarget: true,
+		channel: "수다방",
+		topic: "일상 · 날씨 · 주사위 미니게임",
+		hint: "원하는 개수와 면으로 주사위를 굴려요",
+	},
+	{
+		command: "/tts 말하기",
+		args: "5분 뒤에 시작할게요",
+		hasTarget: false,
+		channel: "음악-라운지",
+		topic: "음성 채널 재생 컨트롤러",
+		hint: "음성 채널에 문장을 읽어줘요",
+		voice: true,
+	},
+	{
+		command: "/출석",
+		args: "",
+		hasTarget: false,
+		channel: "수다방",
+		topic: "일상 · 날씨 · 주사위 미니게임",
+		hint: "매일 출석하면 스트릭이 쌓여요",
+	},
 ];
 
-// ─── Embed: Music Player ────────────────────────────────
-function MusicEmbed({ track }: { track: TrackInfo }) {
+const QUICK_COMMANDS: ReadonlyArray<{ label: string; slide: number }> = [
+	{ label: "재생", slide: 1 },
+	{ label: "추천", slide: 2 },
+	{ label: "대기열", slide: 3 },
+	{ label: "TTS", slide: 8 },
+	{ label: "AI", slide: 4 },
+	{ label: "날씨", slide: 6 },
+	{ label: "출석", slide: 9 },
+	{ label: "주사위", slide: 7 },
+];
+
+const MEMBER_GROUPS: ReadonlyArray<{ name: string; members: ReadonlyArray<{ name: string; status: "online" | "idle" | "dnd" | "offline"; role?: string }> }> = [
+	{
+		name: "운영진",
+		members: [
+			{ name: "서누", status: "online", role: "관리자" },
+			{ name: "하나", status: "online", role: "운영진" },
+		],
+	},
+	{
+		name: "DJ",
+		members: [{ name: "민준", status: "idle", role: "DJ" }],
+	},
+	{
+		name: "멤버",
+		members: [
+			{ name: "지우", status: "online" },
+			{ name: "수아", status: "dnd" },
+			{ name: "도윤", status: "online" },
+			{ name: "예린", status: "idle" },
+			{ name: "시루", status: "online", role: "봇" },
+		],
+	},
+];
+
+const MEMBER_STATUS: Record<"online" | "idle" | "dnd" | "offline", string> = {
+	online: "bg-success",
+	idle: "bg-[#f0b232]",
+	dnd: "bg-destructive",
+	offline: "bg-discord-text-muted/50",
+};
+
+const SIDEBAR_CHANNELS: ReadonlyArray<{ name: string; voice?: boolean; slideIndex: number }> = [
+	{ name: "공지", slideIndex: 6 },
+	{ name: "수다방", slideIndex: 7 },
+	{ name: "ai-라운지", slideIndex: 4 },
+	{ name: "음악-라운지", voice: true, slideIndex: 0 },
+];
+
+const FEATURED_COMMAND = "/재생";
+
+interface AnimationTracks {
+	featured: TrackInfo;
+	playing: TrackInfo;
+	queued: [TrackInfo, TrackInfo, TrackInfo];
+	nowPlaying: readonly [TrackInfo, TrackInfo, TrackInfo];
+}
+
+// 홈 인기곡 1위가 /재생으로 찾아 추가하는 곡이에요. 나머지는 역할만 나눠 맡아요.
+export function useAnimationTracks(): AnimationTracks {
+	const [featured, second, third, fourth, fifth] = useHomeTracks().map(
+		(track): TrackInfo => ({ title: track.title, artist: track.artist, duration: toSeconds(track.duration), thumbnail: track.thumbnail }),
+	);
+	return { featured, playing: second, queued: [third, fourth, fifth], nowPlaying: [fourth, third, featured] };
+}
+
+const COMMAND_MENTION = "whitespace-nowrap bg-discord-primary/15 px-1 rounded-sm font-semibold text-discord-light";
+
+const formatDuration = (seconds: number) => {
+	const minutes = Math.floor(seconds / 60);
+	const remainingSeconds = seconds % 60;
+	return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
+};
+
+export interface ShowcasePlayerSync {
+	trackIdx: number;
+	isPlaying: boolean;
+	progressPct: number;
+	liked: boolean;
+	onSelectTrack: (index: number) => void;
+	onTogglePlay: () => void;
+	onStop: () => void;
+	onToggleLike: () => void;
+	onSeekPct?: (pct: number) => void;
+}
+
+function EqualizerBars({ playing }: { playing: boolean }) {
 	return (
-		<div className="rounded-lg border-l-4 border-primary bg-muted/30 p-4 space-y-3">
-			<div className="flex items-center gap-1.5 text-xs font-medium">
-				<span className="flex items-center gap-0.5 px-1 rounded bg-[#5865F2]/30 text-[#C9CDFB] hover:bg-[#5865F2] hover:text-white transition-colors cursor-pointer">
-					<Volume2 size={12} />
-					<span>음악</span>
+		<span
+			aria-hidden
+			className={cn(
+				"inline-flex h-3 items-end gap-[2px] transition-opacity duration-base",
+				playing ? "opacity-90" : "opacity-35",
+			)}
+		>
+			<span className="h-[5px] w-[2px] rounded-full bg-discord-voice" />
+			<span className="h-[10px] w-[2px] rounded-full bg-discord-voice" />
+			<span className="h-[7px] w-[2px] rounded-full bg-discord-voice" />
+		</span>
+	);
+}
+
+function Container({ children }: { children: ReactNode }) {
+	return (
+		<div className="relative w-full max-w-lg overflow-hidden rounded-control bg-discord-embed py-3.5 pl-4 pr-3.5 shadow-sm">
+			<span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-primary-control" />
+			<div className="space-y-2.5">{children}</div>
+		</div>
+	);
+}
+
+function Section({ children, thumbnail }: { children: ReactNode; thumbnail?: string }) {
+	return (
+		<div className="flex items-start gap-3">
+			<div className="min-w-0 flex-1 space-y-1">{children}</div>
+			{thumbnail ? (
+				<div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-control-inner shadow-sm">
+					<Image src={thumbnail} alt="" fill loading="eager" className="object-cover" sizes="64px" unoptimized />
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+function Subtext({ children }: { children: ReactNode }) {
+	return <p className="text-2xs leading-snug text-discord-text-muted">{children}</p>;
+}
+
+function Heading({ children }: { children: ReactNode }) {
+	return <p className="text-sm font-bold leading-snug text-discord-text">{children}</p>;
+}
+
+function TrackTitle({ children }: { children: ReactNode }) {
+	return <span className="underline decoration-discord-text/20 underline-offset-2">{children}</span>;
+}
+
+function Separator() {
+	return <div className="h-px bg-discord-btn-active/70" />;
+}
+
+function Footer({ left, right }: { left: ReactNode; right?: string }) {
+	return (
+		<div className="flex items-center justify-between text-2xs text-discord-text-muted">
+			<span className="inline-flex items-center gap-2">{left}</span>
+			{right ? <span>{right}</span> : null}
+		</div>
+	);
+}
+
+function NodeMeta() {
+	return (
+		<>
+			<span className="inline-flex items-center gap-1">
+				<SiruIcon name="radioWave" size={12} />
+				음성 서버-1
+			</span>
+			<span className="inline-flex items-center gap-1">
+				<SiruIcon name="volumeUp" size={12} />
+				100%
+			</span>
+		</>
+	);
+}
+
+function DiscordButton({
+	children,
+	target,
+	pressed,
+	active,
+	label,
+	onClick,
+	className,
+}: {
+	children: ReactNode;
+	target?: boolean;
+	pressed?: boolean;
+	active?: boolean;
+	label: string;
+	onClick?: () => void;
+	className?: string;
+}) {
+	return (
+		<button
+			type="button"
+			data-target={target ? "" : undefined}
+			aria-label={label}
+			aria-pressed={active}
+			onClick={onClick}
+			className={cn(
+				"flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-control-inner px-2.5 text-2xs font-semibold text-discord-text transition-[background-color,transform] duration-fast hover:bg-discord-btn-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:min-h-8 sm:min-w-9",
+				pressed || active
+					? "bg-discord-btn-hover ring-1 ring-primary-control/60"
+					: "bg-discord-btn-active",
+				pressed && "scale-95",
+				className,
+			)}
+		>
+			{children}
+		</button>
+	);
+}
+
+function PlayResult({
+	clicked,
+	onViewQueue,
+}: {
+	clicked: boolean;
+	onViewQueue: () => void;
+}) {
+	const { featured } = useAnimationTracks();
+	return (
+		<Container>
+			<Subtext>
+				<span className="inline-flex items-center gap-1.5">
+					<SiruIcon name="musicNote" size={12} />
+					노래를 대기열 4번에 추가했어요.
 				</span>
-				<span className="text-muted-foreground">에서 재생 중</span>
-			</div>
-
-			<div className="flex gap-4">
-				<div className="flex-1 space-y-3 min-w-0">
-					<h4 className="font-bold text-foreground text-[14px] leading-tight break-keep">
-						{track.title}
-					</h4>
-
-					<div className="flex items-center gap-2">
-						<div className="text-[11px] font-medium text-muted-foreground tabular-nums shrink-0">
-							({formatDuration(43)} / {formatDuration(track.duration)})
-						</div>
-						<div className="h-1.5 bg-muted/60 rounded-full overflow-hidden relative flex-1">
-							<m.div
-								className="absolute inset-0 bg-gradient-to-r from-primary to-secondary rounded-full"
-								initial={{ x: "-100%" }}
-								animate={{ x: "0%" }}
-								transition={{ duration: 20, ease: "linear" }}
-							/>
-						</div>
-					</div>
-
-					<div className="text-[11px] text-muted-foreground font-medium break-keep">
-						아티스트: <span className="text-foreground/80">{track.artist}</span> |
-						신청자: <span className="px-1 rounded bg-[#5865F2]/30 text-[#C9CDFB] hover:bg-[#5865F2] hover:text-white transition-colors cursor-pointer">@사용자</span>
-					</div>
-
-					<div className="flex items-center gap-2 pt-1.5">
-						<button className="flex items-center justify-center w-10 h-8 rounded bg-[#4E5058] hover:bg-[#6D6F78] text-[#dbdee1] transition-all">
-							<SkipBack size={16} fill="currentColor" />
-						</button>
-						<button className="flex items-center justify-center w-10 h-8 rounded bg-[#5865F2] hover:bg-[#4752C4] text-white transition-all">
-							<Pause size={16} fill="currentColor" />
-						</button>
-						<button className="flex items-center justify-center w-10 h-8 rounded bg-[#4E5058] hover:bg-[#6D6F78] text-[#dbdee1] transition-all">
-							<SkipForward size={16} fill="currentColor" />
-						</button>
-						<button className="flex items-center justify-center w-10 h-8 rounded bg-[#4E5058] hover:bg-[#6D6F78] text-[#dbdee1] transition-all">
-							<Square size={16} fill="currentColor" />
-						</button>
-					</div>
-				</div>
-
-				{/* Album Art */}
-				<div className="w-[80px] h-[80px] rounded-lg overflow-hidden shrink-0 shadow-lg relative bg-muted/20 border border-border/30">
-					<Image
-						src={track.thumbnail}
-						alt={track.title}
-						fill
-						className="object-cover"
-						unoptimized
-					/>
-				</div>
-			</div>
-
-			<div className="flex items-center gap-1.5 text-[10px] text-muted-foreground/50 pt-2 border-t border-border/30 font-medium">
-				<Music size={10} />
-				<span>재생 서버: {track.server}</span>
-				<span className="mx-0.5">|</span>
-				<Volume2 size={10} />
-				<span>볼륨: 100%</span>
-				<span className="mx-0.5">|</span>
-				<span>시루봇 v5.1.4</span>
-			</div>
-		</div>
-	);
-}
-
-function RecommendEmbed() {
-	return (
-		<div className="rounded-lg border-l-4 border-secondary bg-muted/30 p-4 shadow-sm max-w-[480px]">
-			<div className="flex items-center gap-2 text-[14px] font-bold text-foreground">
-				<Sparkles size={16} className="text-secondary" />
-				<span>시루가 추천 곡을 재생할게요!</span>
-			</div>
-		</div>
-	);
-}
-
-// ─── Embed: Playlist ────────────────────────────────────
-function PlaylistEmbed() {
-	const playlistTracks = TRACKS.slice(0, 3);
-	const totalDuration = playlistTracks.reduce((acc, t) => acc + t.duration, 0);
-	return (
-		<div className="rounded-lg border-l-4 border-pink-400 bg-muted/30 p-4 space-y-3">
-			<div className="flex items-center gap-2 text-xs font-bold text-pink-400">
-				<ListMusic size={14} />
-				<span>내 노래모음</span>
-			</div>
-			<div className="space-y-2 text-sm">
-				{playlistTracks.map((t, i) => (
-					<div key={i} className="flex items-center gap-2">
-						<span className="text-muted-foreground/40 text-xs font-bold w-4">
-							{i + 1}.
+			</Subtext>
+			<Section thumbnail={featured.thumbnail}>
+				<Heading>
+					<TrackTitle>{featured.title}</TrackTitle>
+					<span className="ml-1.5 align-middle text-2xs font-medium tabular-nums text-discord-text-muted">
+						({formatDuration(featured.duration)})
+					</span>
+				</Heading>
+				<Subtext>
+					<span className="flex min-w-0 items-center gap-1.5">
+						<span className="inline-flex min-w-0 items-center gap-1">
+							<SiruIcon name="cd" size={12} className="shrink-0" />
+							<span className="truncate">{featured.artist}</span>
 						</span>
-						<div className="w-6 h-6 rounded overflow-hidden relative shrink-0 border border-border/20">
-							<Image src={t.thumbnail} alt="" fill className="object-cover" unoptimized />
-						</div>
-						<span className="font-medium text-foreground truncate max-w-[240px]">{t.title}</span>
-						<span className="text-muted-foreground text-xs shrink-0">- {t.artist}</span>
-					</div>
-				))}
+						<span className={cn(COMMAND_MENTION, "shrink-0 leading-4")}>@사용자</span>
+					</span>
+				</Subtext>
+				<Subtext>대기열 3곡 남음 · 12:36 재생 예정</Subtext>
+			</Section>
+			<div className="flex">
+				<DiscordButton
+					target
+					pressed={clicked}
+					label="대기열 보기"
+					onClick={onViewQueue}
+					className="px-3 max-sm:min-h-11"
+				>
+					<ListMusic size={12} aria-hidden />
+					대기열 보기
+				</DiscordButton>
 			</div>
-			<div className="text-[10px] text-muted-foreground/40 pt-2 border-t border-border/30 font-medium">
-				{playlistTracks.length}곡 | 총 {formatDuration(totalDuration)}
-			</div>
-		</div>
+		</Container>
 	);
 }
 
-// ─── Embed: Queue ───────────────────────────────────────
-function QueueEmbed() {
-	const current = TRACKS[0];
-	const queue = TRACKS.slice(1, 3);
+function NowPlayingResult({
+	clicked,
+	playing,
+	playerSync,
+	onInteract,
+}: {
+	clicked: boolean;
+	playing: boolean;
+	playerSync?: ShowcasePlayerSync;
+	onInteract?: () => void;
+}) {
+	const shouldReduce = useReducedMotion();
+	const { nowPlaying } = useAnimationTracks();
+	const [localTrackIdx, setLocalTrackIdx] = useState(0);
+	const [localPlaying, setLocalPlaying] = useState(true);
+	const [repeatOn, setRepeatOn] = useState(false);
+	const [localLiked, setLocalLiked] = useState(false);
+	const [localElapsed, setLocalElapsed] = useState(0);
+
+	useEffect(() => {
+		if (playerSync) return;
+		if (clicked) {
+			setLocalTrackIdx(1);
+			setLocalElapsed(0);
+		} else {
+			setLocalTrackIdx(0);
+			setLocalElapsed(0);
+		}
+	}, [clicked, playerSync]);
+
+	const trackIdx = playerSync
+		? Math.min(Math.max(playerSync.trackIdx, 0), nowPlaying.length - 1)
+		: localTrackIdx;
+	const userPlaying = playerSync ? playerSync.isPlaying : localPlaying;
+	const liked = playerSync ? playerSync.liked : localLiked;
+	const isPlaying = playing && userPlaying;
+
+	useEffect(() => {
+		if (playerSync || !isPlaying || shouldReduce) return undefined;
+		const timer = setInterval(() => {
+			setLocalElapsed((prev) => (prev + 1) % 30);
+		}, 1000);
+		return () => clearInterval(timer);
+	}, [playerSync, isPlaying, shouldReduce]);
+
+	const track = nowPlaying[trackIdx];
+	const position = playerSync
+		? Math.round((Math.min(100, Math.max(0, playerSync.progressPct)) / 100) * track.duration)
+		: Math.min(track.duration, (trackIdx === 0 ? 43 : 4) + localElapsed);
+	const progressWidth = playerSync ? Math.min(100, Math.max(0, playerSync.progressPct)) : (position / track.duration) * 100;
+
 	return (
-		<div className="rounded-lg border-l-4 border-blue-400 bg-muted/30 p-4 space-y-3">
-			<div className="flex items-center gap-2 text-xs font-bold text-blue-400">
-				<List size={14} />
-				<span>대기열</span>
+		<Container>
+			<div className="flex items-center justify-between gap-2">
+				<Subtext>
+					<span className={COMMAND_MENTION}>#음악-라운지</span> 에서 재생 중
+				</Subtext>
+				<EqualizerBars playing={isPlaying} />
 			</div>
-			<div className="space-y-2">
-				<div className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
-					현재 재생 중
-				</div>
-				<div className="flex items-center gap-2 text-sm bg-primary/5 rounded-md p-2">
-					<Play size={12} className="text-primary shrink-0" fill="currentColor" />
-					<div className="w-6 h-6 rounded overflow-hidden relative shrink-0 border border-border/20">
-						<Image src={current.thumbnail} alt="" fill className="object-cover" unoptimized />
-					</div>
-					<span className="font-medium text-foreground truncate max-w-[240px]">{current.title}</span>
-					<span className="text-muted-foreground text-xs ml-auto shrink-0">{formatDuration(current.duration)}</span>
-				</div>
-				<div className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mt-1">
-					다음 곡
-				</div>
-				{queue.map((s, i) => (
-					<div
-						key={i}
-						className="flex items-center gap-2 text-sm pl-2"
+			<Section thumbnail={track.thumbnail}>
+				<AnimatePresence mode="wait" initial={false}>
+					<m.div
+						key={track.title}
+						initial={{ opacity: 0, y: 4 }}
+						animate={{ opacity: 1, y: 0 }}
+						exit={{ opacity: 0, y: -4 }}
+						transition={{ duration: motionFast }}
+						className="space-y-1"
 					>
-						<span className="text-muted-foreground/40 text-xs font-bold w-4">
-							{i + 1}.
-						</span>
-						<div className="w-6 h-6 rounded overflow-hidden relative shrink-0 border border-border/20">
-							<Image src={s.thumbnail} alt="" fill className="object-cover" unoptimized />
+						<Heading>
+							<TrackTitle>{track.title}</TrackTitle>
+						</Heading>
+						<Subtext>
+							<span className="flex min-w-0 items-center gap-1.5">
+								<span className="inline-flex min-w-0 items-center gap-1">
+									<SiruIcon name="cd" size={12} className="shrink-0" />
+									<span className="truncate">{track.artist}</span>
+								</span>
+								<span className={cn(COMMAND_MENTION, "shrink-0 leading-4")}>@사용자</span>
+							</span>
+						</Subtext>
+						<div className="flex items-center gap-2 pt-0.5 text-2xs tabular-nums text-discord-text-muted">
+							<span data-discord-elapsed>{formatDuration(position)}</span>
+							<div className="h-1 flex-1 overflow-hidden rounded-full bg-discord-btn-active">
+								<div
+									className="h-full rounded-full bg-primary-control transition-[width] duration-fast"
+									style={{ width: `${progressWidth}%` }}
+								/>
+							</div>
+							<span>{formatDuration(track.duration)}</span>
 						</div>
-						<span className="font-medium text-foreground/80 truncate max-w-[220px]">
-							{s.title}
-						</span>
-						<span className="text-muted-foreground text-xs ml-auto shrink-0">
-							{formatDuration(s.duration)}
-						</span>
-					</div>
-				))}
+					</m.div>
+				</AnimatePresence>
+			</Section>
+			<div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+				<DiscordButton
+					label="Discord 이전 곡"
+					onClick={() => {
+						const prevIdx = (trackIdx + nowPlaying.length - 1) % nowPlaying.length;
+						if (playerSync) playerSync.onSelectTrack(prevIdx);
+						else {
+							setLocalTrackIdx(prevIdx);
+							setLocalElapsed(0);
+							setLocalPlaying(true);
+						}
+						onInteract?.();
+					}}
+				>
+					<SkipBack size={13} fill="currentColor" aria-hidden />
+				</DiscordButton>
+				<DiscordButton
+					label={userPlaying ? "Discord 일시정지" : "Discord 재생"}
+					active={!userPlaying}
+					onClick={() => {
+						if (playerSync) playerSync.onTogglePlay();
+						else setLocalPlaying((p) => !p);
+						onInteract?.();
+					}}
+				>
+					{userPlaying ? (
+						<Pause size={13} fill="currentColor" aria-hidden />
+					) : (
+						<Play size={13} fill="currentColor" aria-hidden />
+					)}
+				</DiscordButton>
+				<DiscordButton
+					target
+					pressed={clicked}
+					label="Discord 다음 곡"
+					onClick={() => {
+						const nextIdx = (trackIdx + 1) % nowPlaying.length;
+						if (playerSync) playerSync.onSelectTrack(nextIdx);
+						else {
+							setLocalTrackIdx(nextIdx);
+							setLocalElapsed(0);
+							setLocalPlaying(true);
+						}
+						onInteract?.();
+					}}
+				>
+					<SkipForward size={13} fill="currentColor" aria-hidden />
+				</DiscordButton>
+				<DiscordButton
+					label="Discord 정지"
+					onClick={() => {
+						if (playerSync) playerSync.onStop();
+						else {
+							setLocalPlaying(false);
+							setLocalElapsed(0);
+						}
+						onInteract?.();
+					}}
+				>
+					<Square size={12} fill="currentColor" aria-hidden />
+				</DiscordButton>
+				<DiscordButton
+					label="Discord 반복"
+					active={repeatOn}
+					onClick={() => {
+						setRepeatOn((r) => !r);
+						onInteract?.();
+					}}
+				>
+					<Repeat size={13} aria-hidden />
+				</DiscordButton>
+				<DiscordButton
+					label="Discord 좋아요"
+					active={liked}
+					onClick={() => {
+						if (playerSync) playerSync.onToggleLike();
+						else setLocalLiked((l) => !l);
+						onInteract?.();
+					}}
+				>
+					<Heart size={13} className={cn(liked && "fill-primary-control text-primary-control")} aria-hidden />
+				</DiscordButton>
 			</div>
-		</div>
+			<Separator />
+			<Footer left={<NodeMeta />} right="다음 곡 3곡 대기 중" />
+		</Container>
 	);
 }
 
-// ─── Render embed by command ────────────────────────────
-function renderEmbed(command: string, selectedTrack: TrackInfo) {
-	switch (command) {
+function RecommendResult() {
+	const { playing, queued } = useAnimationTracks();
+	const picks = [...queued, playing];
+	return (
+		<Container>
+			<Heading>추천곡 {picks.length}곡을 대기열에 추가했어요.</Heading>
+			<Separator />
+			<ol className="space-y-1">
+				{picks.map((track, index) => (
+					<li key={track.title} className="flex items-baseline gap-2 text-xs text-discord-text">
+						<span className="w-3 shrink-0 text-2xs tabular-nums text-discord-text-muted">{index + 1}</span>
+						<span className="min-w-0 flex-1 truncate font-semibold">{track.title}</span>
+						<span className="hidden shrink-0 text-2xs text-discord-text-muted sm:inline">{track.artist}</span>
+						<span className="shrink-0 text-2xs tabular-nums text-discord-text-muted">{formatDuration(track.duration)}</span>
+					</li>
+				))}
+			</ol>
+			<Footer left={<NodeMeta />} />
+		</Container>
+	);
+}
+
+function PlaylistResult() {
+	const { playing, queued } = useAnimationTracks();
+	const preview = [playing, ...queued];
+	const total = preview.reduce((acc, track) => acc + track.duration, 0);
+	return (
+		<Container>
+			<Section thumbnail={preview[0].thumbnail}>
+				<Heading>
+					<span className="inline-flex items-center gap-1.5">
+						<SiruIcon name="scroll" size={14} />
+						재생목록의 노래 12곡이 추가되었어요.
+					</span>
+				</Heading>
+				<Subtext>
+					<strong className="font-semibold text-discord-text">내 노래모음</strong> · 약 {Math.round((total * 3) / 60)}분
+				</Subtext>
+			</Section>
+			<Separator />
+			<div className="space-y-1">
+				<Subtext>추가된 곡 미리보기</Subtext>
+				{preview.map((track, index) => (
+					<p key={track.title} className="flex items-baseline gap-1.5 text-xs leading-snug text-discord-text">
+						<span className="shrink-0 rounded-sm bg-discord-btn-active px-1 text-2xs tabular-nums text-discord-text">
+							#{index + 1}
+						</span>
+						<span className="min-w-0 flex-1 truncate font-medium">{track.title}</span>
+						<span className="shrink-0 text-2xs tabular-nums text-discord-text-muted">{formatDuration(track.duration)}</span>
+					</p>
+				))}
+				<Subtext>외 8곡</Subtext>
+			</div>
+			<Footer left={<NodeMeta />} />
+		</Container>
+	);
+}
+
+function QueueResult({ clicked, onInteract }: { clicked: boolean; onInteract?: () => void }) {
+	const { featured, playing, queued } = useAnimationTracks();
+	const pages = [queued, [featured]];
+	const [page, setPage] = useState(0);
+
+	useEffect(() => {
+		setPage(clicked ? 1 : 0);
+	}, [clicked]);
+
+	return (
+		<Container>
+			<Heading>
+				<span className="inline-flex items-center gap-1.5">
+					<SiruIcon name="clipboard" size={14} />
+					대기열 · 총 4곡
+				</span>
+			</Heading>
+			<Subtext>
+				지금 재생 중 · <strong className="font-semibold text-discord-text">{playing.title}</strong>
+			</Subtext>
+			<Separator />
+			<AnimatePresence mode="wait" initial={false}>
+				<m.ol
+					key={page}
+					initial={{ opacity: 0, x: 6 }}
+					animate={{ opacity: 1, x: 0 }}
+					exit={{ opacity: 0, x: -6 }}
+					transition={{ duration: motionFast }}
+					className="space-y-1"
+				>
+					{pages[page].map((track, index) => (
+						<li key={track.title} className="flex items-baseline gap-2 text-xs text-discord-text">
+							<span className="w-3 shrink-0 text-2xs tabular-nums text-discord-text-muted">
+								{page * 3 + index + 1}
+							</span>
+							<span className="min-w-0 flex-1 truncate font-semibold">{track.title}</span>
+							<span className="shrink-0 text-2xs tabular-nums text-discord-text-muted">{formatDuration(track.duration)}</span>
+						</li>
+					))}
+				</m.ol>
+			</AnimatePresence>
+			<div className="flex items-center gap-2">
+				<DiscordButton
+					label="이전 대기열 페이지"
+					onClick={() => {
+						setPage((p) => (p === 0 ? 1 : 0));
+						onInteract?.();
+					}}
+				>
+					<ChevronLeft size={14} aria-hidden />
+				</DiscordButton>
+				<span className="text-2xs tabular-nums text-discord-text-muted">{page + 1} / 2</span>
+				<DiscordButton
+					target
+					pressed={clicked}
+					label="다음 대기열 페이지"
+					onClick={() => {
+						setPage((p) => (p === 1 ? 0 : 1));
+						onInteract?.();
+					}}
+				>
+					<ChevronRight size={14} aria-hidden />
+				</DiscordButton>
+			</div>
+		</Container>
+	);
+}
+
+function ChatResult() {
+	const { featured } = useAnimationTracks();
+	return (
+		<Container>
+			<div className="inline-flex items-center gap-1.5 rounded-control-inner bg-discord-bg px-2 py-1 text-2xs font-semibold text-discord-text-muted">
+				<Check size={12} className="text-discord-voice" aria-hidden />
+				도구 실행 · 음악 검색 및 대기열 추가
+			</div>
+			<p className="text-sm leading-snug text-discord-text">
+				비 오는 날 듣기 좋은 <strong className="font-semibold">{featured.title}</strong>
+				<span className="text-discord-text-muted"> ({featured.artist})</span>를 대기열에 추가했어요.
+			</p>
+		</Container>
+	);
+}
+
+function WeatherResult() {
+	return (
+		<Container>
+			<div className="relative aspect-[960/320] w-full">
+				<Image
+					src="/images/demo-weather.png"
+					alt="서울 현재 날씨 18도, 맑음, 체감 17도, 습도 45%"
+					fill
+					loading="eager"
+					className="object-contain"
+					sizes="(min-width: 1024px) 480px, 90vw"
+					unoptimized
+				/>
+			</div>
+			<Subtext>서울, 대한민국 · 지금 날씨</Subtext>
+		</Container>
+	);
+}
+
+function DiceResult({ clicked, onInteract }: { clicked: boolean; onInteract?: () => void }) {
+	const [roll, setRoll] = useState<[number, number]>([3, 5]);
+
+	useEffect(() => {
+		setRoll(clicked ? [6, 4] : [3, 5]);
+	}, [clicked]);
+
+	const reroll = () => {
+		const nextA = Math.floor(Math.random() * 6) + 1;
+		const nextB = Math.floor(Math.random() * 6) + 1;
+		setRoll([nextA, nextB]);
+		onInteract?.();
+	};
+
+	const [a, b] = roll;
+	return (
+		<Container>
+			<Subtext>
+				<span className="inline-flex items-center gap-1.5">
+					<SiruIcon name="dice" size={13} />
+					주사위를 굴렸어요 (2d6)
+				</span>
+			</Subtext>
+			<AnimatePresence mode="wait" initial={false}>
+				<m.p
+					key={`${a}-${b}`}
+					initial={{ opacity: 0, y: 6, scale: 0.92 }}
+					animate={{ opacity: 1, y: 0, scale: 1 }}
+					exit={{ opacity: 0, y: -4 }}
+					transition={{ duration: motionFast, ease: EASE_OUT }}
+					className="text-2xl font-extrabold tabular-nums text-discord-text"
+				>
+					{a} + {b} = <span className="text-discord-light">{a + b}</span>
+				</m.p>
+			</AnimatePresence>
+			<div className="flex">
+				<DiscordButton target pressed={clicked} label="주사위 다시 굴리기" onClick={reroll} className="px-3">
+					<SiruIcon name="dice" size={13} />
+					다시 굴리기
+				</DiscordButton>
+			</div>
+		</Container>
+	);
+}
+
+function TextResult({ title, note }: { title: string; note: string }) {
+	return (
+		<Container>
+			<Heading>{title}</Heading>
+			<Subtext>{note}</Subtext>
+		</Container>
+	);
+}
+
+function commandResult(
+	slide: SlideConfig,
+	clicked: boolean,
+	playing: boolean,
+	playerSync?: ShowcasePlayerSync,
+	onSelectSlide?: (index: number) => void,
+	onInteract?: () => void,
+): ReactNode {
+	switch (slide.command) {
 		case "/재생":
-			return <MusicEmbed track={selectedTrack} />;
-		case "/추천":
-			return <RecommendEmbed />;
-		case "/플레이리스트":
-			return <PlaylistEmbed />;
-		case "/대기열":
-			return <QueueEmbed />;
+			return (
+				<PlayResult
+					clicked={clicked}
+					onViewQueue={() => {
+						onSelectSlide?.(3);
+						onInteract?.();
+					}}
+				/>
+			);
+		case "/음악 추천":
+			return <RecommendResult />;
+		case "/플레이리스트 재생":
+			return <PlaylistResult />;
+		case "/대기열 목록":
+			return <QueueResult clicked={clicked} onInteract={onInteract} />;
+		case "@시루":
+			return <ChatResult />;
+		case "/날씨 지금":
+			return <WeatherResult />;
+		case "/주사위":
+			return <DiceResult clicked={clicked} onInteract={onInteract} />;
+		case "/tts 말하기":
+			return <TextResult title="재생 중인 곡 위에 문장을 읽어드려요." note="“5분 뒤에 시작할게요”" />;
+		case "/출석":
+			return <TextResult title="출석 완료! 12일 연속 출석 중이에요." note="내일 다시 출석하면 스트릭이 이어져요." />;
 		default:
-			return <MusicEmbed track={selectedTrack} />;
+			return <NowPlayingResult clicked={clicked} playing={playing} playerSync={playerSync} onInteract={onInteract} />;
 	}
 }
 
-const getTrackKeyword = (title: string) => {
-	if (title.includes("Justice")) return "Justice";
-	if (title.includes("Gurenge")) return "Gurenge";
-	if (title.includes("Idol") || title.includes("アイドル")) return "Idol";
-	if (title.includes("Night Dancer")) return "Night Dancer";
-	return "Justice";
-};
+const PHASES = ["typing", "sent", "thinking", "reply"] as const;
+type Phase = (typeof PHASES)[number];
 
-// ─── Main Component ─────────────────────────────────────
+const EASE_OUT = [0.23, 1, 0.32, 1] as const;
+const TYPE_MS = 48;
+const HOLD_AFTER_CLICK_MS = 2400;
+const HOLD_NO_TARGET_MS = 3200;
+
+interface ExchangeProps {
+	slide: SlideConfig;
+	phase: Phase;
+	clicked: boolean;
+	playing: boolean;
+	muted?: boolean;
+	playerSync?: ShowcasePlayerSync;
+	onSelectSlide?: (index: number) => void;
+	onInteract?: () => void;
+}
+
+function Exchange({
+	slide,
+	phase,
+	clicked,
+	playing,
+	muted = false,
+	playerSync,
+	onSelectSlide,
+	onInteract,
+}: ExchangeProps) {
+	const reached = (target: Phase) => PHASES.indexOf(phase) >= PHASES.indexOf(target);
+	const enter = muted ? false : { opacity: 0, y: 10 };
+	return (
+		<div
+			data-current={muted ? undefined : ""}
+			aria-hidden={muted}
+			inert={muted}
+			className={cn("space-y-3.5 transition-opacity duration-base", muted && "pointer-events-none opacity-45")}
+		>
+			{reached("sent") && (
+				<m.div
+					initial={enter}
+					animate={{ opacity: 1, y: 0 }}
+					transition={{ duration: motionFast, ease: EASE_OUT }}
+					className="flex gap-3"
+				>
+					<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-discord-btn-active text-xs font-bold text-discord-text">
+						사
+					</div>
+					<div className="min-w-0">
+						<div className="flex items-baseline gap-2">
+							<span className="text-sm font-semibold text-discord-text">사용자</span>
+							<span className="text-2xs text-discord-text-muted">오후 8:12</span>
+						</div>
+						<p className="mt-1 text-sm text-discord-text">
+							<span className={COMMAND_MENTION}>{slide.command}</span>
+							{slide.args && <span> {slide.args}</span>}
+						</p>
+					</div>
+				</m.div>
+			)}
+
+			{reached("thinking") && (
+				<m.div
+					initial={enter}
+					animate={{ opacity: 1, y: 0 }}
+					transition={{ duration: motionFast, ease: EASE_OUT }}
+					className="flex gap-3"
+				>
+					<div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full">
+						<Image src={BOT_AVATAR} alt="시루" fill loading="eager" className="object-cover" sizes="36px" />
+					</div>
+					<div className="min-w-0 flex-1">
+						<div className="mb-1.5 flex items-center gap-2">
+							<span className="text-sm font-semibold text-discord-text">시루</span>
+							<span className="rounded-sm bg-discord-primary px-1 py-0.5 text-2xs font-bold leading-none text-white">앱</span>
+							<span className="text-2xs text-discord-text-muted">오후 8:12</span>
+						</div>
+						{phase === "thinking" ? (
+							<p className="flex items-center gap-1.5 text-sm text-discord-text-muted">
+								시루가 생각하는 중
+								<span aria-hidden className="flex gap-0.5">
+									{[0, 1, 2].map((dot) => (
+										<span
+											key={dot}
+											className="h-1 w-1 rounded-full bg-discord-text-muted motion-safe:animate-pulse"
+											style={{ animationDelay: `${dot * 180}ms` }}
+										/>
+									))}
+								</span>
+							</p>
+						) : (
+							<m.div
+								initial={muted ? false : { opacity: 0, y: 8, scale: 0.985 }}
+								animate={{ opacity: 1, y: 0, scale: 1 }}
+								transition={{ duration: motionBase, ease: EASE_OUT }}
+							>
+								{commandResult(slide, clicked, playing && !muted, muted ? undefined : playerSync, onSelectSlide, onInteract)}
+							</m.div>
+						)}
+					</div>
+				</m.div>
+			)}
+		</div>
+	);
+}
+
+interface DiscordCommandAnimationProps {
+	activeSlide?: number;
+	active?: boolean;
+	compactSidebar?: boolean;
+	hideSidebar?: boolean;
+	showMembers?: boolean;
+	playerSync?: ShowcasePlayerSync;
+	scrollProgress?: MotionValue<number>;
+	className?: string;
+	onSelectSlide?: (index: number) => void;
+	onUserInteract?: () => void;
+	onDone?: () => void;
+}
+
 export function DiscordCommandAnimation({
 	activeSlide = 0,
-	onComplete,
-}: {
-	activeSlide?: number;
-	onComplete?: () => void;
-}) {
-	const [inputText, setInputText] = useState("");
-	const [showAutocomplete, setShowAutocomplete] = useState(false);
-	const [highlightedCmd, setHighlightedCmd] = useState(-1);
-	const [messageSent, setMessageSent] = useState(false);
-	const [thinking, setThinking] = useState(false);
-	const [responded, setResponded] = useState(false);
-	const [selectedTrack, setSelectedTrack] = useState<TrackInfo>(TRACKS[0]);
+	active = true,
+	compactSidebar = false,
+	hideSidebar = false,
+	showMembers = false,
+	playerSync,
+	scrollProgress,
+	className,
+	onSelectSlide,
+	onUserInteract,
+	onDone,
+}: DiscordCommandAnimationProps) {
+	const { featured } = useAnimationTracks();
+	const slides = useMemo(
+		() => slideConfigs.map((slide) => (slide.command === FEATURED_COMMAND ? { ...slide, args: featured.title } : slide)),
+		[featured.title],
+	);
+	const safeIndex = Math.min(Math.max(activeSlide, 0), slides.length - 1);
+	const currentSlide = slides[safeIndex];
+	const shouldReduce = useReducedMotion();
+	const fullText = currentSlide.args ? `${currentSlide.command} ${currentSlide.args}` : currentSlide.command;
 
-	const safeIndex = Math.min(activeSlide, slideConfigs.length - 1);
-	const currentSlide = slideConfigs[safeIndex];
+	const [slideTrail, setSlideTrail] = useState<{ current: number; previous: number | null }>({
+		current: safeIndex,
+		previous: safeIndex === 0 ? 1 : null,
+	});
+	if (slideTrail.current !== safeIndex) setSlideTrail({ current: safeIndex, previous: slideTrail.current });
+	const previousIndex = slideTrail.current === safeIndex ? slideTrail.previous : slideTrail.current;
+	const previousSlide = previousIndex === null ? null : slides[previousIndex];
 
-	// Filtered autocomplete
-	const filteredAC = useMemo(() => {
-		if (!showAutocomplete) return [];
-		return autocompleteCommands;
-	}, [showAutocomplete]);
+	const initialSettledRef = useRef(true);
+	const [phase, setPhase] = useState<Phase>("reply");
+	const [typed, setTyped] = useState(fullText.length);
+	const [focused, setFocused] = useState(false);
+	const [clicked, setClicked] = useState(false);
+	const [cursor, setCursor] = useState<MockCursorState>(HIDDEN_CURSOR);
+	const cursorPlacedRef = useRef(false);
+	const cardRef = useRef<HTMLDivElement>(null);
+	const composerRef = useRef<HTMLDivElement>(null);
+	const onDoneRef = useRef(onDone);
+	onDoneRef.current = onDone;
+
+	const handleUserInteract = () => {
+		setPhase("reply");
+		setTyped(fullText.length);
+		setFocused(false);
+		setCursor((prev) => (prev.visible ? { ...prev, visible: false, pressed: false } : prev));
+		onUserInteract?.();
+	};
 
 	useEffect(() => {
-		let cancelled = false;
-		const timers: ReturnType<typeof setTimeout>[] = [];
-		const intervals: ReturnType<typeof setInterval>[] = [];
-
-		const schedule = (fn: () => void, delay: number) => {
-			timers.push(
-				setTimeout(() => {
-					if (!cancelled) fn();
-				}, delay)
-			);
-		};
-
-		// Reset
-		setInputText("");
-		setShowAutocomplete(false);
-		setHighlightedCmd(-1);
-		setMessageSent(false);
-		setThinking(false);
-		setResponded(false);
-
-		const runAnimation = () => {
-			if (cancelled) return;
-
-			let fullText = currentSlide.fullCommand;
-
-			// Only randomize track if it's the /재생 command
-			if (currentSlide.command === "/재생") {
-				const randomTrack = TRACKS[Math.floor(Math.random() * TRACKS.length)];
-				setSelectedTrack(randomTrack);
-				const keyword = getTrackKeyword(randomTrack.title);
-				fullText = `/재생 ${keyword}`;
+		if (!scrollProgress || shouldReduce) return undefined;
+		const applyScrollProgress = (raw: number) => {
+			const p = Math.min(1, Math.max(0, raw));
+			setCursor((prev) => (prev.visible ? { ...prev, visible: false, pressed: false } : prev));
+			if (p < 0.36) {
+				const nextTyped = Math.max(1, Math.round((p / 0.36) * fullText.length));
+				setPhase("typing");
+				setFocused(true);
+				setTyped(nextTyped);
+				setClicked(false);
+			} else if (p < 0.48) {
+				setPhase("sent");
+				setFocused(false);
+				setTyped(fullText.length);
+				setClicked(false);
+			} else if (p < 0.58) {
+				setPhase("thinking");
+				setFocused(false);
+				setTyped(fullText.length);
+				setClicked(false);
+			} else {
+				setPhase("reply");
+				setFocused(false);
+				setTyped(fullText.length);
+				setClicked(Boolean(currentSlide.hasTarget) && p >= 0.84);
 			}
-
-			setInputText("");
-			setShowAutocomplete(false);
-			setHighlightedCmd(-1);
-			setMessageSent(false);
-			setThinking(false);
-			setResponded(false);
-
-			let idx = 0;
-
-			schedule(() => {
-				const interval = setInterval(() => {
-					if (cancelled) {
-						clearInterval(interval);
-						return;
-					}
-
-					idx++;
-					const text = fullText.substring(0, idx);
-					setInputText(text);
-
-					// Show autocomplete on "/" and highlight the command
-					if (idx === 1) {
-						setShowAutocomplete(true);
-						const cmdName = currentSlide.command.substring(1);
-						const foundIdx = autocompleteCommands.findIndex(c => c.name === cmdName);
-						setHighlightedCmd(foundIdx !== -1 ? foundIdx : 0);
-					}
-
-					if (idx >= fullText.length) {
-						clearInterval(interval);
-
-						// Send message
-						schedule(() => {
-							setMessageSent(true);
-							setInputText("");
-							setShowAutocomplete(false);
-							setHighlightedCmd(-1);
-
-							// Bot thinking
-							schedule(() => {
-								setThinking(true);
-
-								// Bot responds
-								schedule(() => {
-									setThinking(false);
-									setResponded(true);
-
-									// Complete current slide and trigger next
-									schedule(() => {
-										if (onComplete) {
-											onComplete();
-										} else {
-											runAnimation();
-										}
-									}, 6000); // 6 seconds before next animation
-								}, 2000);
-							}, 800);
-						}, 800);
-					}
-				}, 120); // slightly faster typing so it doesn't feel too slow
-
-				intervals.push(interval);
-			}, 500);
 		};
+		applyScrollProgress(scrollProgress.get());
+		return scrollProgress.on("change", applyScrollProgress);
+	}, [scrollProgress, safeIndex, fullText, currentSlide.hasTarget, shouldReduce]);
 
-		runAnimation();
-
-		return () => {
-			cancelled = true;
-			timers.forEach(clearTimeout);
-			intervals.forEach(clearInterval);
-		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [activeSlide, onComplete]);
-
-	// Input display parsing
-	const inputDisplay = useMemo(() => {
-		if (!inputText) return null;
-		if (inputText.startsWith("/")) {
-			const spaceIdx = inputText.indexOf(" ");
-			const cmd =
-				spaceIdx > -1 ? inputText.substring(0, spaceIdx) : inputText;
-			const args = spaceIdx > -1 ? inputText.substring(spaceIdx) : "";
-
-			const hasArgs = args && args.trim().length > 0;
-			const isTypingArgs = args !== "";
-
-			const getParamName = (c: string) => {
-				if (c.startsWith("/재생")) return "노래 제목";
-				if (c.startsWith("/플레이리스트")) return "이름";
-				return "옵션";
-			};
-
-			return (
-				<div className="flex items-center gap-2 font-sans">
-					<span className="text-primary font-bold">{cmd}</span>
-					{isTypingArgs && (
-						<span className="inline-flex items-center bg-muted/65 text-muted-foreground text-[11px] px-1.5 py-0.5 rounded border border-border/30 shrink-0 font-bold select-none leading-none">
-							{getParamName(cmd)}
-						</span>
-					)}
-					{hasArgs && (
-						<span className="text-foreground font-medium">{args.trim()}</span>
-					)}
-				</div>
-			);
+	useEffect(() => {
+		if (scrollProgress && !shouldReduce) return undefined;
+		if (!active) {
+			setCursor((prev) => (prev.visible ? { ...prev, visible: false, pressed: false } : prev));
+			return undefined;
 		}
-		return <span>{inputText}</span>;
-	}, [inputText]);
+		const isInitialSettled = initialSettledRef.current;
+		initialSettledRef.current = false;
+
+		if (shouldReduce) {
+			setPhase("reply");
+			setTyped(fullText.length);
+			setFocused(false);
+			setClicked(false);
+			return undefined;
+		}
+
+		const timers: ReturnType<typeof setTimeout>[] = [];
+		const at = (ms: number, fn: () => void) => {
+			timers.push(setTimeout(fn, ms));
+		};
+
+		const center = (el: Element | null | undefined) => {
+			const card = cardRef.current;
+			return card && el ? pointInside(card, el) : null;
+		};
+		const moveTo = (el: Element | null | undefined) => {
+			const p = center(el);
+			if (p) setCursor((prev) => ({ ...prev, ...p, visible: true }));
+		};
+		const click = () => {
+			setCursor((prev) => ({ ...prev, pressed: true, tick: prev.tick + 1 }));
+			at(CURSOR_PRESS_MS, () => setCursor((prev) => ({ ...prev, pressed: false })));
+		};
+
+		// 명령어가 바뀌어도 커서는 마지막 자리에서 이어서 움직여요. 처음 한 번만 오른쪽 아래에서 시작해요.
+		const card = cardRef.current;
+		if (card && !cursorPlacedRef.current) {
+			cursorPlacedRef.current = true;
+			setCursor({ x: card.clientWidth - 40, y: card.clientHeight - 6, visible: false, pressed: false, tick: 0 });
+		}
+
+		let t = 0;
+
+		if (isInitialSettled) {
+			setPhase("reply");
+			setTyped(fullText.length);
+			setFocused(false);
+			setClicked(false);
+			t = 900;
+		} else {
+			setPhase("typing");
+			setTyped(0);
+			setFocused(false);
+			setClicked(false);
+
+			t = 220;
+			at(t, () => moveTo(composerRef.current));
+			t += CURSOR_MOVE_S * 1000 + 100;
+			at(t, () => {
+				click();
+				setFocused(true);
+			});
+			t += 260;
+
+			for (let i = 1; i <= fullText.length; i += 1) {
+				at(t + i * TYPE_MS, () => setTyped(i));
+			}
+			t += fullText.length * TYPE_MS + 320;
+
+			at(t, () => {
+				setPhase("sent");
+				setFocused(false);
+			});
+			t += 340;
+			at(t, () => setPhase("thinking"));
+			t += 620;
+			at(t, () => setPhase("reply"));
+			t += 680;
+		}
+
+		if (currentSlide.hasTarget) {
+			at(t, () => moveTo(cardRef.current?.querySelector("[data-current] [data-target]")));
+			t += CURSOR_MOVE_S * 1000 + 200;
+			at(t, () => {
+				click();
+				setClicked(true);
+			});
+			t += HOLD_AFTER_CLICK_MS;
+		} else {
+			t += HOLD_NO_TARGET_MS;
+		}
+		at(t, () => onDoneRef.current?.());
+
+		return () => timers.forEach(clearTimeout);
+	}, [safeIndex, active, shouldReduce, fullText, currentSlide.hasTarget, scrollProgress]);
+
+	const composing = phase === "typing";
+	const showAutocomplete = composing && focused && typed > 0 && !shouldReduce;
+	const commandLength = currentSlide.command.length;
+	const typedCommand = fullText.slice(0, Math.min(typed, commandLength));
+	const typedArgs = fullText.slice(commandLength, typed);
 
 	return (
-		<div className="w-full max-w-[760px] h-[430px] rounded-2xl glass-panel border border-border/50 shadow-2xl overflow-hidden font-sans text-sm flex flex-row bg-background/40 backdrop-blur-xl">
-			{/* ── Sidebar (Channel List) ── */}
-			<div className="w-[180px] bg-black/30 border-r border-border/40 hidden xl:flex flex-col shrink-0">
-				<div className="px-4 py-3 border-b border-border/40 font-bold text-foreground truncate shadow-sm flex items-center gap-2 h-[46px]">
-					<div className="flex items-center gap-1.5 shrink-0 mr-1">
-						<div className="w-2.5 h-2.5 rounded-full bg-red-500/80" />
-						<div className="w-2.5 h-2.5 rounded-full bg-yellow-500/80" />
-						<div className="w-2.5 h-2.5 rounded-full bg-green-500/80" />
-					</div>
-					<span className="truncate">시루 서버</span>
-				</div>
-				<div className="flex-1 p-2 space-y-0.5 overflow-y-auto">
-					<div className="px-2 py-1.5 text-muted-foreground hover:bg-white/5 hover:text-foreground transition-colors rounded-[4px] text-[13px] cursor-pointer flex items-center gap-1.5 font-medium">
-						<Hash size={14} className="opacity-70" /> 공지사항
-					</div>
-					<div className="px-2 py-1.5 text-muted-foreground hover:bg-white/5 hover:text-foreground transition-colors rounded-[4px] text-[13px] cursor-pointer flex items-center gap-1.5 font-medium">
-						<Hash size={14} className="opacity-70" /> 일반
-					</div>
-					<div className="px-2 py-1.5 bg-white/10 text-foreground rounded-[4px] text-[13px] cursor-pointer flex items-center gap-1.5 font-bold">
-						<Hash size={14} className="opacity-70" /> 라운지
-					</div>
-					<div className="px-2 py-1.5 text-muted-foreground hover:bg-white/5 hover:text-foreground transition-colors rounded-[4px] text-[13px] cursor-pointer flex items-center gap-1.5 font-medium mt-4">
-						<Volume2 size={14} className="opacity-70" /> 음악
-					</div>
-					<div className="px-1.5 py-1 flex items-center gap-2 ml-4 hover:bg-white/5 rounded-[4px] cursor-pointer text-muted-foreground hover:text-foreground transition-colors">
-						<div className="w-6 h-6 rounded-full relative overflow-hidden shrink-0 border-[1.5px] border-[#23A559]/70 bg-background">
-							<Image
-								src={BOT_AVATAR}
-								alt="Siru"
-								fill
-								className="object-cover"
-							/>
-						</div>
-						<span className="text-[12px] font-medium truncate">
-							시루
+		<Card
+			ref={cardRef}
+			variant="raised"
+			padding="none"
+			className={cn(
+				"relative flex flex-row gap-0 overflow-hidden border-0 bg-discord-bg font-sans shadow-md ring-1 ring-border-subtle",
+				className,
+			)}
+		>
+			{!hideSidebar && (
+				<div
+					className={cn(
+						"hidden shrink-0 flex-col justify-between border-r border-discord-btn-active bg-discord-embed",
+						compactSidebar ? "w-36 xl:flex" : "w-48 md:flex",
+					)}
+				>
+				<div>
+					<div className="flex h-11 shrink-0 items-center gap-2 border-b border-discord-btn-active px-3.5">
+						<span className="relative h-5 w-5 shrink-0 overflow-hidden rounded-full">
+							<Image src={BOT_AVATAR} alt="" fill loading="eager" className="object-cover" sizes="20px" />
 						</span>
+						<span className="truncate text-xs font-extrabold text-discord-text">시루 라운지</span>
 					</div>
-				</div>
-			</div>
 
-			{/* ── Main Chat Area ── */}
-			<div className="flex-1 flex flex-col min-w-0 bg-[#313338]/10">
-				{/* ── Header ── */}
-				<div className="px-5 py-3 border-b border-border/40 flex items-center gap-3 bg-muted/20 h-[46px]">
-					<div className="xl:hidden flex items-center gap-1.5 shrink-0">
-						<div className="w-2.5 h-2.5 rounded-full bg-red-500/80" />
-						<div className="w-2.5 h-2.5 rounded-full bg-yellow-500/80" />
-						<div className="w-2.5 h-2.5 rounded-full bg-green-500/80" />
-					</div>
-					<span className="flex gap-1">
-						<Hash
-							size={14}
-							className="ml-2 text-muted-foreground/50"
-						/>
-						<span className="font-bold text-xs text-muted-foreground tracking-widest uppercase">
-							라운지
-						</span>
-					</span>
-				</div>
-
-				{/* ── Chat Body ── */}
-				<div className="p-5 flex-1 flex flex-col justify-end gap-4 overflow-hidden">
-					{/* User Message */}
-					<AnimatePresence mode="wait">
-						{messageSent && (
-							<m.div
-								key={`user-${currentSlide.command}`}
-								initial={{ opacity: 0, y: 10 }}
-								animate={{ opacity: 1, y: 0 }}
-								exit={{ opacity: 0, y: -10 }}
-								transition={{
-									type: "spring",
-									stiffness: 400,
-									damping: 25,
-								}}
-								className="flex gap-3 items-start"
-							>
-								<div className="w-9 h-9 rounded-full bg-primary/20 shrink-0 flex items-center justify-center overflow-hidden border border-primary/20">
-									<span className="text-primary font-bold text-xs">
-										사
-									</span>
-								</div>
-								<div className="flex-1 space-y-1 mt-0.5">
-									<div className="flex items-baseline gap-2">
-										<span className="font-bold text-foreground">
-											사용자
-										</span>
-										<span className="text-[10px] text-muted-foreground font-medium">
-											방금 전
-										</span>
-									</div>
-									<div className="text-foreground/90 font-medium font-sans">
-										<span className="bg-primary/10 text-primary px-1.5 py-0.5 rounded font-bold mr-1">
-											{currentSlide.command}
-										</span>
-										{activeSlide === 0 ? (
-											<span>{getTrackKeyword(selectedTrack.title)}</span>
-										) : (
-											currentSlide.args && <span>{currentSlide.args}</span>
+					<div className="space-y-0.5 p-2">
+						{SIDEBAR_CHANNELS.map((ch) => {
+							const isCurrent = ch.name === currentSlide.channel;
+							return (
+								<div key={ch.name} className="space-y-1">
+									<button
+										type="button"
+										aria-pressed={isCurrent}
+										aria-label={`${ch.name} 채널 예시 보기`}
+										onClick={() => {
+											onSelectSlide?.(ch.slideIndex);
+											handleUserInteract();
+										}}
+										className={cn(
+											"flex w-full cursor-pointer items-center gap-1.5 rounded-control-inner px-2 py-1.5 text-left text-xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+											isCurrent
+												? "bg-discord-btn-active text-discord-text"
+												: "text-discord-text-muted hover:bg-discord-btn-active/50 hover:text-discord-text",
 										)}
-									</div>
-								</div>
-							</m.div>
-						)}
-					</AnimatePresence>
-
-					{/* Bot Thinking */}
-					<AnimatePresence>
-						{thinking && (
-							<m.div
-								initial={{ opacity: 0, y: 10 }}
-								animate={{ opacity: 1, y: 0 }}
-								exit={{ opacity: 0 }}
-								className="flex gap-3 items-center"
-							>
-								<div className="w-9 h-9 rounded-full shrink-0 relative overflow-hidden border border-primary/30 shadow-lg shadow-primary/20">
-									<Image
-										src={BOT_AVATAR}
-										alt="Siru"
-										fill
-										className="object-cover"
-									/>
-								</div>
-								<div className="flex items-center gap-2">
-									<span className="text-sm text-muted-foreground italic">
-										시루봇이 입력 중
-									</span>
-									<div className="flex gap-1">
-										{[0, 1, 2].map((i) => (
-											<m.div
-												key={i}
-												className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50"
-												animate={{
-													opacity: [0.3, 1, 0.3],
-												}}
-												transition={{
-													duration: 1,
-													repeat: Infinity,
-													delay: i * 0.2,
-												}}
-											/>
-										))}
-									</div>
-								</div>
-							</m.div>
-						)}
-					</AnimatePresence>
-
-					{/* Bot Response */}
-					<AnimatePresence mode="wait">
-						{responded && (
-							<m.div
-								key={`bot-${currentSlide.command}`}
-								initial={{ opacity: 0, y: 20, scale: 0.95 }}
-								animate={{ opacity: 1, y: 0, scale: 1 }}
-								exit={{ opacity: 0, y: -20, scale: 0.95 }}
-								transition={{
-									type: "spring",
-									stiffness: 300,
-									damping: 25,
-								}}
-								className="flex gap-3 items-start"
-							>
-								<div className="w-9 h-9 rounded-full shrink-0 relative overflow-hidden border border-primary/30 shadow-lg shadow-primary/20">
-									<Image
-										src={BOT_AVATAR}
-										alt="Siru"
-										fill
-										className="object-cover"
-									/>
-								</div>
-								<div className="flex-1 space-y-2 mt-0.5 min-w-0">
-									<div className="flex items-baseline gap-2">
-										<span className="font-bold text-foreground">
-											시루
-										</span>
-										<span className="px-1.5 py-0.5 rounded-[4px] bg-[#5865F2] text-white text-[10px] font-bold flex items-center gap-0.5 leading-none shrink-0">
-											<svg className="w-2.5 h-2.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={4.5}>
-												<path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-											</svg>
-											<span>앱</span>
-										</span>
-										<span className="text-[10px] text-muted-foreground font-medium">
-											방금 전
-										</span>
-									</div>
-									{renderEmbed(currentSlide.command, selectedTrack)}
-								</div>
-							</m.div>
-						)}
-					</AnimatePresence>
-				</div>
-
-				{/* ── Input Area ── */}
-				<div className="relative border-t border-border/40">
-					{/* Autocomplete popup */}
-					<AnimatePresence>
-						{showAutocomplete && filteredAC.length > 0 && (
-							<m.div
-								initial={{ opacity: 0, y: 8 }}
-								animate={{ opacity: 1, y: 0 }}
-								exit={{ opacity: 0, y: 8 }}
-								transition={{ duration: 0.15 }}
-								className="absolute bottom-full left-2 right-2 bg-background/95 backdrop-blur-xl border border-border/50 rounded-xl shadow-2xl overflow-hidden mb-1"
-							>
-								<div className="py-1">
-									{filteredAC.map((cmd, i) => (
-										<div
-											key={cmd.name}
-											className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${i === highlightedCmd
-												? "bg-primary/10"
-												: ""
-												}`}
-										>
-											<cmd.Icon
-												size={16}
-												className={
-													i === highlightedCmd
-														? "text-primary"
-														: "text-muted-foreground/40"
-												}
-											/>
-											<span
-												className={`font-bold ${i === highlightedCmd
-													? "text-primary"
-													: "text-foreground/70"
-													}`}
-											>
-												/{cmd.name}
+									>
+										{ch.voice ? (
+											<Volume2 size={13} className="shrink-0" aria-hidden />
+										) : (
+											<Hash size={13} className="shrink-0" aria-hidden />
+										)}
+										<span className="min-w-0 flex-1 truncate">{ch.name}</span>
+									</button>
+									{ch.voice && (
+										<div className="flex items-center gap-1.5 pl-6 pr-2 text-2xs text-discord-text-muted">
+											<span className="relative h-4 w-4 shrink-0 overflow-hidden rounded-full ring-1 ring-discord-voice">
+												<Image src={BOT_AVATAR} alt="" fill loading="eager" className="object-cover" sizes="16px" />
 											</span>
-											<span className="text-muted-foreground/60 text-xs">
-												{cmd.desc}
+											<span className="truncate font-medium text-discord-text">시루</span>
+											<span className="ml-auto rounded-sm bg-discord-primary px-1 py-px text-3xs font-bold text-white">
+												앱
 											</span>
 										</div>
-									))}
+									)}
+								</div>
+							);
+						})}
+					</div>
+				</div>
+
+				<div className="border-t border-discord-btn-active px-3 py-2.5">
+					<div className="flex items-center gap-1.5 text-2xs font-bold text-discord-voice">
+						<span className="size-1.5 rounded-full bg-discord-voice" aria-hidden />
+						<span>음성 연결됨</span>
+					</div>
+					<p className="mt-0.5 truncate text-2xs text-discord-text-muted">음악-라운지 · 시루 라운지</p>
+				</div>
+				</div>
+			)}
+
+			<div className="flex min-w-0 flex-1 flex-col">
+				<div className="flex h-11 shrink-0 items-center gap-2 border-b border-discord-btn-active px-4">
+					{currentSlide.voice ? (
+						<Volume2 size={15} className="shrink-0 text-discord-text-muted" aria-hidden />
+					) : (
+						<Hash size={15} className="shrink-0 text-discord-text-muted" aria-hidden />
+					)}
+					<span className="truncate text-sm font-semibold text-discord-text">{currentSlide.channel}</span>
+					{!compactSidebar && (
+						<>
+							<span className="hidden h-3.5 w-px bg-discord-btn-active sm:inline-block" aria-hidden />
+							<span className="hidden truncate text-xs text-discord-text-muted sm:inline">{currentSlide.topic}</span>
+						</>
+					)}
+				</div>
+
+				<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+					<div className="mt-auto flex min-h-0 flex-col justify-end gap-3 overflow-hidden p-3 [mask-image:linear-gradient(to_bottom,transparent_0%,black_8%,black_100%)] sm:gap-3.5 sm:px-5">
+						{previousSlide && (
+							<Exchange
+								key={`prev-${previousIndex}`}
+								slide={previousSlide}
+								phase="reply"
+								clicked
+								playing={false}
+								muted
+							/>
+						)}
+						<Exchange
+							key={`current-${safeIndex}`}
+							slide={currentSlide}
+							phase={phase}
+							clicked={clicked}
+							playing={active}
+							playerSync={playerSync}
+							onSelectSlide={onSelectSlide}
+							onInteract={handleUserInteract}
+						/>
+					</div>
+				</div>
+
+				<div className="relative border-t border-discord-btn-active p-3 sm:px-4">
+					<AnimatePresence>
+						{showAutocomplete && (
+							<m.div
+								initial={{ opacity: 0, y: 8, scale: 0.98 }}
+								animate={{ opacity: 1, y: 0, scale: 1 }}
+								exit={{ opacity: 0, y: 6, scale: 0.98 }}
+								transition={{ duration: motionFast, ease: EASE_OUT }}
+								className="absolute inset-x-3 bottom-[calc(100%+0.35rem)] z-10 rounded-control border border-discord-btn-active bg-discord-embed p-2 shadow-lg sm:inset-x-4"
+							>
+								<div className="flex items-center gap-2.5 rounded-control-inner bg-discord-btn-active/75 px-2.5 py-2">
+									<span className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full">
+										<Image src={BOT_AVATAR} alt="" fill loading="eager" className="object-cover" sizes="24px" />
+									</span>
+									<div className="min-w-0 flex-1">
+										<p className="truncate text-xs font-bold text-discord-text">
+											{currentSlide.command}
+											{currentSlide.args ? (
+												<span className="ml-1.5 font-medium text-discord-text-muted">{currentSlide.args}</span>
+											) : null}
+										</p>
+										<p className="truncate text-2xs text-discord-text-muted">{currentSlide.hint}</p>
+									</div>
+									<span className="shrink-0 text-2xs font-semibold text-discord-text-muted">시루</span>
 								</div>
 							</m.div>
 						)}
 					</AnimatePresence>
 
-					{/* Input field */}
-					<div className="px-5 py-3.5 flex items-center gap-2 bg-muted/10">
-						<div className="flex-1 flex items-center text-sm min-h-[20px]">
-							{inputDisplay || (
-								<span className="text-muted-foreground/30">
-									메시지를 입력하세요
-								</span>
-							)}
-							{!messageSent && (
-								<m.span
-									className="inline-block w-[2px] h-4 bg-primary ml-0.5 rounded-full"
-									animate={{ opacity: [1, 0] }}
-									transition={{
-										repeat: Infinity,
-										duration: 0.8,
-									}}
-								/>
-							)}
-						</div>
+					<div
+						ref={composerRef}
+						className={cn(
+							"flex min-h-10 items-center rounded-control bg-discord-embed px-3 py-2 text-sm text-discord-text transition-shadow duration-fast",
+							focused && "ring-1 ring-discord-primary",
+						)}
+					>
+						{composing && typed > 0 ? (
+							<span className="min-w-0 truncate">
+								<span className={COMMAND_MENTION}>{typedCommand}</span>
+								{typedArgs}
+							</span>
+						) : (
+							<span className="text-discord-text-muted">#{currentSlide.channel}에 메시지 보내기</span>
+						)}
+						{focused && composing && (
+							<span aria-hidden className="ml-px h-4 w-0.5 shrink-0 bg-discord-text motion-safe:animate-pulse" />
+						)}
 					</div>
 				</div>
+
+				<div className="flex items-center gap-1 overflow-x-auto border-t border-discord-btn-active px-3 py-2 sm:px-4">
+					{QUICK_COMMANDS.map((chip) => (
+						<button
+							key={chip.label}
+							type="button"
+							onClick={() => {
+								onSelectSlide?.(chip.slide);
+								handleUserInteract();
+							}}
+							className={cn(
+								"shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+								safeIndex === chip.slide
+									? "bg-discord-primary/20 text-discord-light ring-1 ring-discord-primary/40"
+									: "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",
+							)}
+						>
+							{chip.label}
+						</button>
+					))}
+				</div>
 			</div>
-		</div>
+
+			{showMembers && (
+				<aside className="hidden w-40 shrink-0 flex-col gap-3 overflow-hidden border-l border-discord-btn-active bg-discord-embed p-3 md:flex">
+					{MEMBER_GROUPS.map((group) => (
+						<div key={group.name}>
+							<p className="mb-1 px-1 text-2xs font-bold text-discord-text-muted">{group.name} — {group.members.length}</p>
+							<ul className="space-y-0.5">
+								{group.members.map((member) => (
+									<li key={member.name} className="flex items-center gap-2 rounded-control-inner px-1 py-1">
+										<span className="relative shrink-0">
+											<span className="flex size-6 items-center justify-center rounded-full bg-discord-btn-active text-3xs font-bold text-discord-text">
+												{member.name.slice(0, 1)}
+											</span>
+											<span className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-discord-embed", MEMBER_STATUS[member.status])} aria-hidden />
+										</span>
+										<span className={cn("min-w-0 flex-1 truncate text-xs font-semibold", member.status === "offline" ? "text-discord-text-muted" : "text-discord-text")}>{member.name}</span>
+										{member.role && <span className="shrink-0 rounded-sm bg-discord-btn-active px-1 py-px text-3xs font-bold text-discord-text-muted">{member.role}</span>}
+									</li>
+								))}
+							</ul>
+						</div>
+					))}
+				</aside>
+			)}
+
+			<MockCursor cursor={cursor} />
+		</Card>
 	);
 }

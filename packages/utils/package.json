@@ -11,27 +11,235 @@
             "types": "./dist/index.d.ts",
             "import": "./dist/index.js",
             "require": "./dist/index.cjs"
+        },
+        "./mixerTransition": {
+            "types": "./dist/mixerTransition.d.ts",
+            "import": "./dist/mixerTransition.js",
+            "require": "./dist/mixerTransition.cjs"
+        },
+        "./time": {
+            "types": "./dist/time.d.ts",
+            "import": "./dist/time.js",
+            "require": "./dist/time.cjs"
+        },
+        "./kst": {
+            "types": "./dist/kst.d.ts",
+            "import": "./dist/kst.js",
+            "require": "./dist/kst.cjs"
+        },
+        "./botProfile": {
+            "types": "./dist/botProfile.d.ts",
+            "import": "./dist/botProfile.js",
+            "require": "./dist/botProfile.cjs"
+        },
+        "./sentry": {
+            "types": "./dist/sentry.d.ts",
+            "import": "./dist/sentry.js",
+            "require": "./dist/sentry.cjs"
+        },
+        "./secretBox": {
+            "types": "./dist/secretBox.d.ts",
+            "import": "./dist/secretBox.js",
+            "require": "./dist/secretBox.cjs"
+        },
+        "./privateData": {
+            "types": "./dist/privateData.d.ts",
+            "import": "./dist/privateData.js",
+            "require": "./dist/privateData.cjs"
+        },
+        "./customCommand": {
+            "types": "./dist/customCommand.d.ts",
+            "import": "./dist/customCommand.js",
+            "require": "./dist/customCommand.cjs"
+        },
+        "./chatTools": {
+            "types": "./dist/chatTools.d.ts",
+            "import": "./dist/chatTools.js",
+            "require": "./dist/chatTools.cjs"
+        },
+        "./playerState": {
+            "types": "./dist/playerState.d.ts",
+            "import": "./dist/playerState.js",
+            "require": "./dist/playerState.cjs"
+        },
+        "./guildData": {
+            "types": "./dist/guildData.d.ts",
+            "import": "./dist/guildData.js",
+            "require": "./dist/guildData.cjs"
+        },
+        "./memberGreeting": {
+            "types": "./dist/memberGreeting.d.ts",
+            "import": "./dist/memberGreeting.js",
+            "require": "./dist/memberGreeting.cjs"
+        },
+        "./greetingCardDesign": {
+            "types": "./dist/greetingCardDesign.d.ts",
+            "import": "./dist/greetingCardDesign.js",
+            "require": "./dist/greetingCardDesign.cjs"
+        },
+        "./redisEnvelope": {
+            "types": "./dist/redisEnvelope.d.ts",
+            "import": "./dist/redisEnvelope.js",
+            "require": "./dist/redisEnvelope.cjs"
+        },
+        "./social": {
+            "types": "./dist/social.d.ts",
+            "import": "./dist/social.js",
+            "require": "./dist/social.cjs"
+        },
+        "./playerWeb": {
+            "types": "./dist/playerWeb.d.ts",
+            "import": "./dist/playerWeb.js",
+            "require": "./dist/playerWeb.cjs"
+        },
+        "./storage": {
+            "types": "./dist/storage.d.ts",
+            "import": "./dist/storage.js",
+            "require": "./dist/storage.cjs"
+        },
+        "./weather": {
+            "types": "./dist/weather.d.ts",
+            "import": "./dist/weather.js",
+            "require": "./dist/weather.cjs"
+        },
+        "./delivery": {
+            "types": "./dist/delivery.d.ts",
+            "import": "./dist/delivery.js",
+            "require": "./dist/delivery.cjs"
+        },
+        "./birthday": {
+            "types": "./dist/birthday.d.ts",
+            "import": "./dist/birthday.js",
+            "require": "./dist/birthday.cjs"
+        },
+        "./ticket": {
+            "types": "./dist/ticket.d.ts",
+            "import": "./dist/ticket.js",
+            "require": "./dist/ticket.cjs"
+        },
+        "./birthdayCelebration": {
+            "types": "./dist/birthdayCelebration.d.ts",
+            "import": "./dist/birthdayCelebration.js",
+            "require": "./dist/birthdayCelebration.cjs"
+        },
+        "./giveaway": {
+            "types": "./dist/giveaway.d.ts",
+            "import": "./dist/giveaway.js",
+            "require": "./dist/giveaway.cjs"
+        },
+        "./scheduledMessage": {
+            "types": "./dist/scheduledMessage.d.ts",
+            "import": "./dist/scheduledMessage.js",
+            "require": "./dist/scheduledMessage.cjs"
+        },
+        "./starboard": {
+            "types": "./dist/starboard.d.ts",
+            "import": "./dist/starboard.js",
+            "require": "./dist/starboard.cjs"
+        },
+        "./rolePanel": {
+            "types": "./dist/rolePanel.d.ts",
+            "import": "./dist/rolePanel.js",
+            "require": "./dist/rolePanel.cjs"
+        },
+        "./advisoryLock": {
+            "types": "./dist/advisoryLock.d.ts",
+            "import": "./dist/advisoryLock.js",
+            "require": "./dist/advisoryLock.cjs"
+        },
+        "./boundedMap": {
+            "types": "./dist/boundedMap.d.ts",
+            "import": "./dist/boundedMap.js",
+            "require": "./dist/boundedMap.cjs"
+        },
+        "./safeFetch": {
+            "types": "./dist/safeFetch.d.ts",
+            "import": "./dist/safeFetch.js",
+            "require": "./dist/safeFetch.cjs"
+        },
+        "./botAdmin": {
+            "types": "./dist/botAdmin.d.ts",
+            "import": "./dist/botAdmin.js",
+            "require": "./dist/botAdmin.cjs"
+        },
+        "./audioFilters": {
+            "types": "./dist/audioFilters.d.ts",
+            "import": "./dist/audioFilters.js",
+            "require": "./dist/audioFilters.cjs"
+        },
+        "./playerLimits": {
+            "types": "./dist/playerLimits.d.ts",
+            "import": "./dist/playerLimits.js",
+            "require": "./dist/playerLimits.cjs"
+        },
+        "./guildSettingsContract": {
+            "types": "./dist/guildSettingsContract.d.ts",
+            "import": "./dist/guildSettingsContract.js",
+            "require": "./dist/guildSettingsContract.cjs"
+        },
+        "./memoryFile": {
+            "types": "./dist/memoryFile.d.ts",
+            "import": "./dist/memoryFile.js",
+            "require": "./dist/memoryFile.cjs"
+        },
+        "./trackIdentity": {
+            "types": "./dist/trackIdentity.d.ts",
+            "import": "./dist/trackIdentity.js",
+            "require": "./dist/trackIdentity.cjs"
+        },
+        "./modules": {
+            "types": "./dist/modules.d.ts",
+            "import": "./dist/modules.js",
+            "require": "./dist/modules.cjs"
+        },
+        "./lrc": {
+            "types": "./dist/lrc.d.ts",
+            "import": "./dist/lrc.js",
+            "require": "./dist/lrc.cjs"
+        },
+        "./brand": {
+            "types": "./dist/brand.d.ts",
+            "import": "./dist/brand.js",
+            "require": "./dist/brand.cjs"
+        },
+        "./incidentNotice": {
+            "types": "./dist/incidentNotice.d.ts",
+            "import": "./dist/incidentNotice.js",
+            "require": "./dist/incidentNotice.cjs"
+        },
+        "./dataApiContract": {
+            "types": "./dist/dataApiContract.d.ts",
+            "import": "./dist/dataApiContract.js",
+            "require": "./dist/dataApiContract.cjs"
         }
     },
     "scripts": {
         "lint": "prettier --check \"src/**/*.ts\"",
         "lint:fix": "prettier --write \"src/**/*.ts\"",
+        "test": "vitest run --passWithNoTests --config ../../vitest.config.ts",
         "typecheck": "tsc --noEmit",
         "build": "tsup",
         "watch": "tsup --watch"
     },
     "peerDependencies": {
-        "@sapphire/framework": "^5.3.6",
-        "colorette": "^2.0.20",
-        "discord.js": "^14.0.0",
-        "lavalink-client": "^2.0.0",
-        "undici": "^7.16.0"
+        "lavalink-client": "^2.0.0"
+    },
+    "peerDependenciesMeta": {
+        "lavalink-client": {
+            "optional": true
+        }
     },
     "devDependencies": {
-        "@sapphire/ts-config": "^5.0.1",
-        "@types/node": "^22.18.1"
+        "@sapphire/ts-config": "^5.0.3",
+        "@types/node": "^22.20.5"
     },
     "dependencies": {
-        "tslog": "^4.10.2"
+        "@redis/client": "^5.12.1",
+        "@sentry/node": "^9.47.2",
+        "@sentry/profiling-node": "^9.47.2",
+        "discord.js": "^14.27.0",
+        "tslog": "^4.11.0",
+        "undici": "^7.30.1",
+        "zod": "^4.6.7"
     }
 }

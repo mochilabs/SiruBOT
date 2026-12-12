@@ -1,80 +1,67 @@
-"use client";
-
-import Image from "next/image";
 import Link from "next/link";
-import { ExternalLink, Play,Settings2, ShieldCheck, UserPlus } from "lucide-react";
+import { Play, Settings2 } from "lucide-react";
+
+import { NavPendingReporter } from "@/components/navbar/nav-pending";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 import type { GuildCardProps } from "./guild-card.types";
+import { GuildIcon } from "./guild-icon";
 
-export function GuildCard({ guild, inviteUrl }: GuildCardProps) {
-	const iconUrl = guild.icon ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png` : null;
+export const SOFT_PRIMARY_LINK_CLASS = "bg-primary/10 text-primary-text hover:bg-primary-control hover:text-primary-control-text";
 
+export const SERVERS_GRID_CLASS = "grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4";
+
+const ACTION_CLASS =
+	"gap-2 whitespace-nowrap pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:w-11 max-sm:px-0 sm:flex-1";
+// The main action keeps a short text label on mobile; an unlabeled settings icon read as ambiguous next to the play icon.
+const PRIMARY_ACTION_CLASS = "gap-1.5 whitespace-nowrap pointer-coarse:min-h-11 max-sm:px-3 sm:flex-1 sm:gap-2";
+
+export function GuildCard({ guild }: GuildCardProps) {
 	return (
-		<div className="glass-panel group flex flex-col p-6 transition-all duration-300 hover:border-primary/40 hover:translate-y-[-4px]">
-			<div className="mb-6 flex items-center justify-between">
-				<div className="flex items-center gap-4">
-					{iconUrl ? (
-						<Image src={iconUrl} alt={`${guild.name} icon`} width={56} height={56} className="rounded-full ring-4 ring-primary/10" />
-					) : (
-						<div className="flex h-[56px] w-[56px] items-center justify-center rounded-full glass-overlay text-lg font-black text-foreground group-hover:border-primary/40 transition-colors">
-							{guild.name.charAt(0)}
-						</div>
-					)}
-					<div>
-						<h3 className="line-clamp-1 text-lg font-black tracking-tight text-foreground">{guild.name}</h3>
-						<div className="flex items-center gap-1 mt-0.5">
-							{guild.isInstalled ? (
-								<div className="flex items-center gap-1 text-xs font-bold text-primary/80 uppercase tracking-widest">
-									<ShieldCheck size={10} />
-									<span>이미 시루봇이 있어요</span>
-								</div>
-							) : (
-								<span className="text-xs font-bold text-muted-foreground/30 uppercase tracking-widest">아직 시루봇이 없어요</span>
-							)}
-						</div>
-					</div>
-				</div>
+		<Card padding="none" className="flex-row items-center gap-3 p-4 sm:flex-col sm:items-stretch sm:gap-4 sm:p-5">
+			<div className="flex min-w-0 flex-1 items-center gap-3 sm:flex-none">
+				<GuildIcon guild={guild} className="h-10 w-10 text-base sm:h-12 sm:w-12 sm:text-lg" />
+				<h3 className="min-w-0 flex-1 truncate text-base font-semibold text-foreground">{guild.name}</h3>
 			</div>
 
-			{guild.isInstalled ? (
-				guild.isManageable ? (
-					<div className="flex w-full gap-2 mt-auto">
+			<div className="flex shrink-0 items-center gap-2">
+				{guild.isManageable ? (
+					<>
 						<Link
 							href={`/servers/${guild.id}`}
-							className="flex items-center w-full justify-center gap-2 rounded-xl bg-primary/10 border border-primary/20 py-3.5 text-sm font-bold text-primary hover:bg-primary hover:text-white transition-all duration-300 shadow-lg shadow-primary/5"
+							aria-label={`${guild.name} 관리하기`}
+							className={cn(buttonVariants({ variant: "primary", size: "md" }), SOFT_PRIMARY_LINK_CLASS, PRIMARY_ACTION_CLASS)}
 						>
-							<Settings2 size={18} />
-							관리하기
+							<Settings2 size={16} aria-hidden />
+							<span className="sm:hidden">관리</span>
+							<span className="max-sm:hidden">관리하기</span>
+							<NavPendingReporter href={`/servers/${guild.id}`} />
 						</Link>
 						<Link
 							href={`/player/${guild.id}`}
-							className="flex items-center w-full justify-center gap-2 rounded-xl bg-green-500/10 border border-green-500/20 py-3.5 text-sm font-bold text-green-400 hover:bg-green-500 hover:text-white transition-all duration-300 shadow-lg shadow-green-500/5"
+							aria-label={`${guild.name} 컨트롤러`}
+							className={cn(buttonVariants({ variant: "ghost", size: "md" }), ACTION_CLASS)}
 						>
-							<Play size={18} />
-							컨트롤러
+							<Play size={16} aria-hidden />
+							<span className="max-sm:sr-only">컨트롤러</span>
+							<NavPendingReporter href={`/player/${guild.id}`} />
 						</Link>
-					</div>
+					</>
 				) : (
 					<Link
 						href={`/player/${guild.id}`}
-						className="mt-auto flex items-center justify-center gap-2 rounded-xl bg-green-500/10 border border-green-500/20 py-3.5 text-sm font-bold text-green-400 hover:bg-green-500 hover:text-white transition-all duration-300 shadow-lg shadow-green-500/5"
+						aria-label={`${guild.name} 음악 컨트롤러`}
+						className={cn(buttonVariants({ variant: "primary", size: "md" }), SOFT_PRIMARY_LINK_CLASS, PRIMARY_ACTION_CLASS)}
 					>
-						<Play size={18} />
-						음악 컨트롤러
+						<Play size={16} aria-hidden />
+						<span className="sm:hidden">컨트롤러</span>
+						<span className="max-sm:hidden">음악 컨트롤러</span>
+						<NavPendingReporter href={`/player/${guild.id}`} />
 					</Link>
-				)
-			) : (
-				<a
-					href={inviteUrl || "#"}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="mt-auto flex items-center justify-center gap-2 rounded-xl glass-overlay py-3.5 text-sm font-bold text-foreground hover:bg-foreground/5 hover:border-foreground/20 transition-all duration-300 shadow-xl shadow-black/5"
-				>
-					<UserPlus size={18} />
-					초대하기
-					<ExternalLink size={14} className="opacity-40" />
-				</a>
-			)}
-		</div>
+				)}
+			</div>
+		</Card>
 	);
 }

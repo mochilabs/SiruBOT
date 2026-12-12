@@ -3,39 +3,40 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { signIn, signOut, useSession } from "next-auth/react";
-import { useTheme } from "next-themes";
-import { AnimatePresence, m } from "framer-motion";
-import { LogOut, Menu, Moon, Sun, X } from "lucide-react";
+import { m, useReducedMotion } from "framer-motion";
+import { LogOut, Search, ShieldCheck } from "lucide-react";
 
+import { M3_SPRING } from "@/components/motion/tokens";
+import { ThemeSwitcher } from "@/components/theme-switcher";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useThemeToggle } from "@/hooks/use-theme-toggle";
+import { SIRU_ASSETS } from "@/lib/brand-assets";
+import { discordAvatarUrl } from "@/lib/discord-cdn";
+import { useLastServerHref } from "@/lib/last-server";
 import { useUIStore } from "@/store/use-ui-store";
 
-import { MobileMenu } from "./navbar/mobile-menu";
-
-const navLinks = [
-  // { label: "기능", href: "/#features" },
-  { label: "상태", href: "/shards" },
-  { label: "차트", href: "/track" },
-  { label: "플레이리스트", href: "/playlists", requireAuth: true },
-  { label: "대시보드", href: "/servers", requireAuth: true },
-];
+import { getNavHref, navLinks } from "./navbar/links";
+import { MobileTabBar } from "./navbar/mobile-tab-bar";
+import { handleNavPillClick, NavPendingReporter, useNavActivePath } from "./navbar/nav-pending";
 
 export function Navbar() {
   const { data: session, status } = useSession();
-  const pathname = usePathname();
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const profileRef = useRef<HTMLDivElement>(null);
+  const serversHref = useLastServerHref();
+  const { mounted, currentTheme, toggleTheme } = useThemeToggle();
+  const reduce = useReducedMotion();
 
   const scrolled = useUIStore((s) => s.scrolled);
-  const mobileMenuOpen = useUIStore((s) => s.mobileMenuOpen);
-  const setMobileMenuOpen = useUIStore((s) => s.setMobileMenuOpen);
-  const toggleMobileMenu = useUIStore((s) => s.toggleMobileMenu);
   const updateScrollState = useUIStore((s) => s.updateScrollState);
-
-  useEffect(() => setMounted(true), []);
+  const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen);
 
   useEffect(() => {
     const handleScroll = () => updateScrollState(window.scrollY);
@@ -44,211 +45,202 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, [updateScrollState]);
 
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
-        setProfileOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const toggleTheme = () => {
-    if (!document.startViewTransition) {
-      setTheme(theme === "dark" ? "light" : "dark");
-      return;
-    }
-
-    document.startViewTransition(() => {
-      setTheme(theme === "dark" ? "light" : "dark");
-    });
-  };
-
-
-
+  const navContainerRef = useRef<HTMLDivElement>(null);
   const navRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
 
+  const signedIn = status === "authenticated";
+  const activePath = useNavActivePath();
+  const isActiveLink = useCallback(
+    (href: string) => activePath === href || (href !== "/" && activePath.startsWith(`${href}/`)),
+    [activePath],
+  );
+
   const updateIndicator = useCallback(() => {
-    const activeIndex = navLinks.findIndex((l) => l.href === pathname);
+    const activeIndex = navLinks.findIndex((l) => isActiveLink(l.href));
     const el = activeIndex >= 0 ? navRefs.current[activeIndex] : null;
     if (el) {
       setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
     } else {
       setIndicator(null);
     }
-  }, [pathname]);
+  }, [isActiveLink]);
 
   useEffect(() => {
     updateIndicator();
+    const container = navContainerRef.current;
+    const observer = container ? new ResizeObserver(updateIndicator) : null;
+    if (container && observer) observer.observe(container);
+    window.addEventListener("resize", updateIndicator);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", updateIndicator);
+    };
   }, [updateIndicator]);
 
-  const getNavHref = (link: { href: string; requireAuth?: boolean }) => {
-    if (link.requireAuth && status !== "authenticated") {
-      return `/api/auth/signin?callbackUrl=${encodeURIComponent(link.href)}`;
-    }
-    return link.href;
-  };
-
   return (
+    <>
     <div
-      className={`fixed top-0 left-0 right-0 z-50 flex flex-col transition-all duration-300 border-b ${scrolled || mobileMenuOpen
-          ? "bg-background/40 backdrop-blur-3xl border-border shadow-lg"
-          : "bg-transparent border-transparent"
+      data-site-chrome="top"
+      className={`sticky top-0 z-(--z-overlay) flex flex-col transition-colors duration-base ${scrolled
+          ? "glass-chrome [--glass-base:var(--background)]"
+          : "bg-transparent"
         }`}
     >
-      <nav className="h-16 w-full shrink-0">
-        <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2 group">
-            <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0 group-hover:scale-105 transition-transform duration-300">
+      <nav className="h-[var(--navbar-h)] w-full shrink-0">
+        <div className="mx-auto grid h-full w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-2 px-(--page-margin) md:grid-cols-[auto_1fr_auto] lg:gap-4">
+          <Link href="/" className="group -ml-1 flex min-h-11 shrink-0 items-center gap-2 justify-self-start rounded-control px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0">
               <Image
-                src="/images/profile.png"
+                src={SIRU_ASSETS.avatar}
                 alt="시루봇"
                 fill
+                sizes="32px"
                 className="object-cover"
               />
             </div>
-            <span className="text-2xl font-black tracking-tighter bg-linear-to-r from-primary to-secondary bg-clip-text text-transparent bg-[length:200%_auto] transition-all duration-500 group-hover:bg-[position:100%_center]">
-              시루봇
-            </span>
+            <span className="font-title translate-y-[0.1em] text-2xl font-normal tracking-[-0.02em] text-foreground">시루봇</span>
           </Link>
 
-          <div className="flex items-center gap-2 lg:gap-4">
-            {/* Desktop Menu */}
-            <div className="hidden md:flex items-center gap-1 lg:gap-2 relative">
+          <div className="contents">
+            <div ref={navContainerRef} className="relative hidden md:flex items-center gap-1 justify-self-start md:ml-4 lg:ml-6 lg:gap-2">
               {indicator && (
+                // transform x로만 이동해요 — left/width를 애니메이션하면 레이어가
+                // 매 프레임 재계산되며 텍스트가 세로로 겹쳐 보이는 잔상이 생겨요
                 <m.div
-                  className="absolute top-0 bottom-0 rounded-xl bg-primary/10 shadow-sm"
-                  animate={{ left: indicator.left, width: indicator.width }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 400,
-                    damping: 30,
-                  }}
+                  className="absolute top-0 bottom-0 left-0 rounded-menu bg-accent will-change-transform"
+                  style={{ width: indicator.width }}
+                  initial={false}
+                  animate={{ x: indicator.left }}
+                  transition={reduce ? { duration: 0 } : M3_SPRING.expressive.defaultSpatial}
                 />
               )}
-              {navLinks.map((link, i) => (
+              {navLinks.map((link, i) => {
+                const active = isActiveLink(link.href);
+                const href = getNavHref(link.href === "/servers" ? { ...link, href: serversHref } : link, status);
+                return (
                 <Link
                   key={link.label}
                   ref={(el) => { navRefs.current[i] = el; }}
-                  href={getNavHref(link)}
-                  className={`relative px-4 py-2 rounded-xl text-sm lg:text-base font-medium transition-all duration-200 ${pathname === link.href
-                      ? "text-primary"
-                      : "text-foreground/70 hover:text-primary"
-                    } hover:scale-[1.05] active:scale-[0.95]`}
+                  href={href}
+                  onClick={(event) => handleNavPillClick(href, event)}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative whitespace-nowrap px-2.5 py-2 rounded-menu text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-3.5 ${active
+                      ? "text-accent-foreground"
+                      : "text-muted-foreground state-layer [--state-color:var(--primary-control)] hover:text-primary-text"
+                    }`}
                 >
                   <span className="relative z-10">{link.label}</span>
+                  {!href.startsWith("/api/") && <NavPendingReporter href={href} />}
                 </Link>
-              ))}
+                );
+              })}
             </div>
 
-            {/* divider */}
-            <div className="hidden md:block w-px h-6 bg-border"></div>
-
-            {/* Action Buttons */}
-            <div className="flex items-center gap-2">
-              <div className="hidden md:flex items-center gap-2">
+            <div className="flex items-center gap-2 justify-self-end">
+              <div className="flex items-center gap-2">
+                <div className="flex h-11 items-center overflow-hidden rounded-control bg-surface-1 shadow-control-boundary">
+                  <Button
+                    variant="ghost"
+                    onClick={() => setCommandPaletteOpen(true)}
+                    title="명령 팔레트 (⌘K)"
+                    aria-label="명령 팔레트 열기"
+                    className={`h-full min-w-11 gap-2 rounded-none rounded-l-control px-0 text-muted-foreground hover:bg-foreground/5 hover:text-foreground lg:px-3 ${signedIn ? "max-md:rounded-r-control" : ""}`}
+                  >
+                    <Search size={16} />
+                    <span className="hidden lg:inline text-sm">검색</span>
+                    <kbd className="hidden lg:inline-flex h-5 items-center rounded-control-inner bg-muted px-1.5 text-2xs font-medium text-foreground">
+                      ⌘K
+                    </kbd>
+                  </Button>
+                  <div aria-hidden className={`h-5 w-px bg-border ${signedIn ? "max-md:hidden" : ""}`} />
+                  {/* 하이드레이션 전에도 44px 자리를 미리 그려 토글이 나중에 튀어오르지 않게 해요.
+                      테마 아이콘은 localStorage 읽기 전에 확정할 수 없으니 mounted 전엔 비활성화. */}
+                  <Button
+                    variant="ghost"
+                    onClick={toggleTheme}
+                    disabled={!mounted}
+                    aria-label={mounted ? (currentTheme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환") : "테마 전환"}
+                    className={`relative h-full w-11 overflow-hidden rounded-none rounded-r-control px-0 text-muted-foreground hover:bg-foreground/5 hover:text-foreground ${signedIn ? "max-md:hidden" : ""}`}
+                  >
+                    {mounted && (
+                      <ThemeSwitcher
+                        theme={currentTheme === "light" ? "light" : "dark"}
+                        size={18}
+                        className="pointer-events-none"
+                      />
+                    )}
+                  </Button>
+                </div>
                 {status === "authenticated" ? (
-                  <div className="relative" ref={profileRef}>
-                    <button
-                      onClick={() => setProfileOpen(!profileOpen)}
-                      className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-primary/5 transition-colors"
-                    >
-                      {session.user?.image && (
-                        <Image
-                          width={32}
-                          height={32}
-                          src={session.user.image}
-                          alt={session.user.name || "User"}
-                          className="w-8 h-8 rounded-full border border-primary/20"
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          aria-label="계정 메뉴"
+                          className="-mr-2 h-auto gap-2 px-2 py-1.5 hover:bg-primary-control/5 max-md:hidden"
                         />
-                      )}
-                      <span className="hidden lg:block text-sm font-bold text-foreground/80 pl-1">
+                      }
+                    >
+                      <ProfileAvatar image={session.user?.image} name={session.user?.name} />
+                      <span className="hidden lg:block text-sm font-medium text-foreground/80 pl-1">
                         {session.user?.name}
                       </span>
-                    </button>
-
-                    <AnimatePresence>
-                      {profileOpen && (
-                        <m.div
-                          initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                          transition={{ duration: 0.15 }}
-                          className="absolute right-0 mt-2 w-48 rounded-xl border border-border/50 bg-background/95 backdrop-blur-xl shadow-2xl overflow-hidden py-1 z-50"
-                        >
-                          {mounted && (
-                            <button
-                              onClick={toggleTheme}
-                              className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-foreground/80 hover:bg-primary/10 hover:text-primary transition-colors"
-                            >
-                              <span>{theme === "dark" ? "라이트 모드" : "다크 모드"}</span>
-                              {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-                            </button>
-                          )}
-                          <div className="h-px bg-border/50 my-1 mx-2" />
-                          <button
-                            onClick={() => signOut()}
-                            className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-rose-500/80 hover:bg-rose-500/10 hover:text-rose-500 transition-colors"
-                          >
-                            <span>로그아웃</span>
-                            <LogOut size={16} />
-                          </button>
-                        </m.div>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-60">
+                      <DropdownMenuItem render={<Link href="/profile" />} className="gap-3 py-2">
+                        <ProfileAvatar image={session.user?.image} name={session.user?.name} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-bold text-foreground">{session.user?.name}</span>
+                          <span className="block text-xs text-muted-foreground">내 프로필</span>
+                        </span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      {session.user?.isAdmin && (
+                        <DropdownMenuItem render={<Link href="/admin" />} className="justify-between">
+                          관리자 패널
+                          <ShieldCheck />
+                        </DropdownMenuItem>
                       )}
-                    </AnimatePresence>
-                  </div>
+                      <DropdownMenuItem variant="destructive" className="justify-between" onClick={() => void signOut()}>
+                        로그아웃
+                        <LogOut />
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : status === "loading" ? (
+                  <Skeleton.Line width="6rem" height="h-11" className="shrink-0 max-md:hidden" />
                 ) : (
                   <div className="flex items-center gap-2">
-                    {mounted && (
-                      <button
-                        onClick={toggleTheme}
-                        className="relative flex items-center justify-center w-11 h-11 rounded-xl glass-overlay text-foreground/70 hover:text-primary hover:border-primary/30 transition-all duration-300 overflow-hidden group"
-                      >
-                        <AnimatePresence mode="popLayout" initial={false}>
-                          <m.div
-                            key={theme}
-                            initial={{ y: 20, rotate: -90, opacity: 0 }}
-                            animate={{ y: 0, rotate: 0, opacity: 1 }}
-                            exit={{ y: -20, rotate: 90, opacity: 0 }}
-                            transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                            className="absolute flex items-center justify-center pointer-events-none"
-                          >
-                            {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
-                          </m.div>
-                        </AnimatePresence>
-                      </button>
-                    )}
-                    <button
+                    <Button
+                      variant="secondary"
                       onClick={() => signIn("discord")}
-                      className="h-11 px-6 flex items-center justify-center glass-overlay text-foreground/80 text-sm font-bold rounded-xl hover:bg-primary/10 hover:text-primary hover:border-primary/30 hover:scale-[1.02] active:scale-[0.98] transition-transform duration-300"
+                      className="h-11 px-4 sm:px-6 bg-surface-1 font-bold text-foreground/80 hover:bg-primary-control/10 hover:text-primary-text duration-base"
                     >
-                      대시보드 시작하기
-                    </button>
+                      시작하기
+                    </Button>
                   </div>
                 )}
               </div>
-
-              <button
-                className="md:hidden p-2.5 rounded-xl glass-overlay text-foreground/70"
-                onClick={toggleMobileMenu}
-              >
-                {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-              </button>
             </div>
           </div>
         </div>
       </nav>
-
-      {/* Mobile Menu */}
-      <MobileMenu
-        isOpen={mobileMenuOpen}
-        navLinks={navLinks}
-        status={status}
-        onClose={() => setMobileMenuOpen(false)}
-      />
     </div>
+
+    <MobileTabBar status={status} user={session?.user} />
+    </>
+  );
+}
+
+function ProfileAvatar({ image, name }: { image?: string | null; name?: string | null }) {
+  if (image) {
+    return <Image width={32} height={32} src={discordAvatarUrl(image)} alt={name || "User"} className="size-8 shrink-0 rounded-full" />;
+  }
+  return (
+    <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold text-muted-foreground">
+      {(name || "U").slice(0, 1)}
+    </span>
   );
 }

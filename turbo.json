@@ -1,10 +1,21 @@
 {
     "$schema": "https://v2-9-14.turborepo.dev/schema.json",
+    "concurrency": "2",
     "tasks": {
       "build": {
-        "dependsOn": ["^lint:fix", "^typecheck", "^generate", "^build"],
-        "outputs": ["dist/**", ".next/**", "!dist/**/*.map"],
-        "env": ["SENTRY_DSN", "SENTRY_RELEASE", "SENTRY_ENVIRONMENT", "NODE_ENV"]
+        "dependsOn": ["^typecheck", "^generate", "^build"],
+        "outputs": ["dist/**", ".next/**", "!.next/cache/**", "!.next/dev/**", "!dist/**/*.map"],
+        "env": [
+          "SENTRY_DSN",
+          "NEXT_PUBLIC_SENTRY_DSN",
+          "SENTRY_RELEASE",
+          "SENTRY_ENVIRONMENT",
+          "NEXT_PUBLIC_SENTRY_ENVIRONMENT",
+          "SENTRY_AUTH_TOKEN",
+          "NODE_ENV",
+          "NEXT_PUBLIC_*"
+        ],
+        "passThroughEnv": ["SKIP_NEXT_TYPECHECK"]
       },
       "generate": {
         "outputs": ["dist/**"]
@@ -29,11 +40,12 @@
         "outputs": []
       },
       "typecheck": {
-        "dependsOn": ["^generate"],
+        "dependsOn": ["^build", "^generate"],
         "outputs": [],
         "cache": true
       },
       "test": {
+        "dependsOn": ["^generate", "^build"],
         "outputs": ["coverage/**"]
       }
     }

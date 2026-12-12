@@ -1,17 +1,15 @@
-// import { config } from "dotenv";
-// import path from "path";
+import './instrument.ts';
+import * as Sentry from '@sentry/node';
+import { captureSentryException } from '@sirubot/utils/sentry';
 import { ShardManagerServer } from './server.ts';
 import { getLogger } from './utils/logger.ts';
 import { getGatewayInfo } from './utils/gateway.ts';
 import { validateEnv } from './config/env.ts';
 
-// config({ path: path.join(process.cwd(), ".env") });
-
 const logger = getLogger('bootstrap');
 async function main() {
 	logger.info('Starting SiruBOT Shard manager...');
 
-	// Validate environment variables
 	const env = validateEnv();
 
 	try {
@@ -19,7 +17,7 @@ async function main() {
 
 		if (env.SHARD_COUNT === 'auto') {
 			logger.info("SHARD_COUNT is set to 'auto', fetching from Discord API...");
-			const gatewayInfo = await getGatewayInfo();
+			const gatewayInfo = await getGatewayInfo(env.DISCORD_TOKEN);
 			if (!gatewayInfo) {
 				logger.fatal('Failed to get gateway info, please check your DISCORD_TOKEN');
 				process.exit(1);
@@ -32,7 +30,7 @@ async function main() {
 			logger.info(`Using configured shard count: ${shardCount} shards`);
 		}
 
-		const shardManager = new ShardManagerServer(shardCount, env.SHARDS_PER_PROCESS, env.DISCORD_WEBHOOK_URL);
+		const shardManager = new ShardManagerServer(shardCount, env.SHARDS_PER_PROCESS, env);
 		logger.info('Setting up routes...');
 		await shardManager.setupRoutes();
 
@@ -42,6 +40,7 @@ async function main() {
 			try {
 				await shardManager.getNotifier().managerStopped();
 				await shardManager.stop();
+				await Sentry.close(2000);
 				logger.info('Shard manager server stopped gracefully');
 				process.exit(0);
 			} catch (error) {
@@ -54,10 +53,12 @@ async function main() {
 		process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 		process.on('unhandledRejection', (reason, promise) => {
+			captureSentryException(reason);
 			logger.error('Unhandled Rejection at:', promise, 'reason:', reason);
 		});
 
 		process.on('uncaughtException', (error) => {
+			captureSentryException(error);
 			logger.fatal('Uncaught Exception:', error);
 			process.exit(1);
 		});
