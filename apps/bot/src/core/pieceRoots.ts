@@ -17,5 +17,6 @@ export const PIECE_ROOTS = [
 	'features/scheduled-messages/discord',
 	'features/giveaway/discord',
 	'features/ai-chat/discord',
-	'features/tts/discord'
+	'features/tts/discord',
+	'features/flight/discord'
 ] as const;

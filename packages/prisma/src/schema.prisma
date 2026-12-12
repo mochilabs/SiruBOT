@@ -62,6 +62,7 @@ model Guild {
   embedFixTranslateLang    String   @default("off")
   countingEnabled  Boolean @default(false)
   countingChannelId String?
+  flightEnabled    Boolean @default(false)
   disabledModules  String[] @default([])
   welcome       Json?
   goodbye       Json?

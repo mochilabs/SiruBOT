@@ -42,6 +42,7 @@ export const serverSummarySchema = z.object({
 		emojiEnlarge: chatScope.nullable(),
 		quote: chatScope.nullable(),
 		embedFix: chatScope.extend({ siteCount: z.number().int() }).nullable(),
+		flight: z.object({ enabled: z.boolean() }).nullable(),
 	}),
 });
 

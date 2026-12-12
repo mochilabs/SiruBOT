@@ -17,6 +17,7 @@ import { registerDashboard } from './dashboard.ts';
 import { registerSocialRoutes } from './social.ts';
 import { registerOhaasaRoutes } from './ohaasa.ts';
 import { registerEmbedFixRoutes } from './embed-fix.ts';
+import { registerFlightRoutes } from './flight.ts';
 import { registerCacheProviderRoutes } from './cache-providers.ts';
 import { registerRenderRoutes } from './render.ts';
 import { registerAiRoutes } from './ai.ts';
@@ -80,6 +81,7 @@ export async function registerRoutes(fastify: FastifyInstance, deps: RouteDeps):
 
 	registerOhaasaRoutes(fastify, deps);
 	registerEmbedFixRoutes(fastify, deps);
+	registerFlightRoutes(fastify);
 	registerCacheProviderRoutes(fastify, deps);
 	registerRenderRoutes(fastify, { nowPlayingProgressStepMs: deps.nowPlayingProgressStepMs });
 	registerAiRoutes(fastify, deps);

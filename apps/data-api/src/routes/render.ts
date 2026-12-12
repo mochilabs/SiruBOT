@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { flightStatusSchema } from '@sirubot/utils';
 import {
 	greetingBackgroundSchema,
 	memberCardSchema,
@@ -20,6 +21,7 @@ import { normalizeGreetingBackground, normalizeGreetingLayerImage } from '../ren
 import { renderGreetingCard } from '../renderers/greeting/greetingCard.ts';
 import { renderNowPlayingCard } from '../renderers/now-playing/nowPlayingCard.tsx';
 import { renderOhaasaCard, renderOhaasaTopCard } from '../renderers/ohaasa/ohaasaCard.tsx';
+import { renderFlightCard } from '../renderers/flight/flightCard.tsx';
 import { renderWeatherCard } from '../renderers/weather/weatherCard.tsx';
 import { renderWrappedCard } from '../renderers/wrapped/wrappedCard.tsx';
 import { getDb } from '../services/db.ts';
@@ -154,6 +156,17 @@ export function registerRenderRoutes(fastify: FastifyInstance, deps: RenderRoute
 			const key = body.items.map((item) => `${item.rank}-${item.zodiacCode}`).join(',');
 			const buffer = await deduped(`img:ohaasa-top:${body.date || 'nodate'}:${key}`, () => renderOhaasaTopCard(body));
 			metrics.request('image-ohaasa-top');
+			return reply.type('image/png').send(buffer);
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	fastify.post('/v1/image/flight', async (request, reply) => {
+		try {
+			const body = flightStatusSchema.parse(request.body);
+			const buffer = await deduped(`img:flight:${payloadHash(body)}`, () => renderFlightCard(body));
+			metrics.request('image-flight');
 			return reply.type('image/png').send(buffer);
 		} catch (error) {
 			return sendError(reply, error);

@@ -46,6 +46,7 @@ const adminGuildPatchSchema = guildSettingsSchema
 		embedFixTranslateLang: true,
 		countingEnabled: true,
 		countingChannelId: true,
+		flightEnabled: true,
 	})
 	.extend({
 		aiMode: aiSettingsSchema.shape.mode,
