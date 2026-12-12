@@ -9,7 +9,7 @@ import { getChatToolSettings } from '../../../../services/guildSettings/chatPoli
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
 import { lookupFlight } from '../../application/flightGateway.ts';
 import { createFlightQuota, type FlightQuota } from '../../application/flightQuota.ts';
-import { FLIGHT_EMOJI, isFlightGuild } from './flightReact.ts';
+import { FLIGHT_EMOJI } from './flightReact.ts';
 
 @ApplyOptions<Listener.Options>({ event: Events.MessageReactionAdd })
 export class FlightLookupListener extends Listener {
@@ -19,7 +19,7 @@ export class FlightLookupListener extends Listener {
 		if (user.bot || reaction.emoji.name !== FLIGHT_EMOJI) return;
 		try {
 			const message: Message = reaction.message.partial ? await reaction.message.fetch() : (reaction.message as Message);
-			if (!message.inGuild() || !isFlightGuild(message.guildId) || !message.channel.isSendable()) return;
+			if (!message.inGuild() || !message.channel.isSendable()) return;
 			if (!reaction.users.cache.has(this.container.client.user?.id ?? '') && !(await this.botReacted(reaction))) return;
 			if (!(await isMessageFeatureEnabled(this.container.guildService, message.guildId, 'flight'))) return;
 			const chatTools = await getChatToolSettings(this.container.guildService, message.guildId);
