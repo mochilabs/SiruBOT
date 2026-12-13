@@ -15,6 +15,7 @@ const RANGE_OPTIONS = [
 	{ value: "24", label: "24시간" },
 	{ value: "48", label: "48시간" },
 	{ value: "168", label: "7일" },
+	{ value: "720", label: "30일" },
 ];
 
 interface ChartPoint {
@@ -35,16 +36,23 @@ const PLAYER_SERIES: SeriesConfig[] = [
 	{ key: "playing", name: "재생 중", color: "var(--warning)", format: (value) => value.toLocaleString() },
 ];
 
+const tickFormat = new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const tooltipFormat = new Intl.DateTimeFormat("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+function formatTime(time: unknown, format: Intl.DateTimeFormat): string {
+	const date = new Date(String(time ?? ""));
+	return Number.isNaN(date.getTime()) ? String(time ?? "") : format.format(date);
+}
+
 function timeLabel(time: string): string {
-	const match = /(\d{2}:\d{2})/.exec(time);
-	return match ? match[1] : time.slice(11, 16);
+	return formatTime(time, tickFormat);
 }
 
 function HistoryTooltip({ active, payload, label, series }: TooltipContentProps & { series: SeriesConfig[] }) {
 	if (!active || !payload?.length) return null;
 	return (
 		<div className="rounded-menu border border-border bg-popover p-2.5 shadow-2xl">
-			<p className="text-2xs font-medium text-muted-foreground">{String(label ?? "")}</p>
+			<p className="text-2xs font-medium text-muted-foreground">{formatTime(label, tooltipFormat)}</p>
 			{payload.map((entry, index) => {
 				const name = String(entry.name ?? "");
 				const config = series.find((item) => item.name === name);
