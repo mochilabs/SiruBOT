@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useRef } from "react";
+import { Fragment, type ReactNode, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type BotModuleId, isModuleDisabled } from "@sirubot/utils/modules";
@@ -185,16 +185,22 @@ function ModuleFeatureGroup({
 			emptyDescription={group.emptyDescription}
 		>
 			{group.features.length > 0 &&
-				group.features.map((feature) => (
-					<FeatureRow
-						key={feature.key}
-						feature={feature}
-						guildId={guildId}
-						status={featureStatusLine(feature.key, summary, lookups)}
-						onOpen={() => {
-							if (!feature.href) onSelect(feature.key as ServerTabKey);
-						}}
-					/>
+				group.features.map((feature, idx) => (
+					<Fragment key={feature.key}>
+						{feature.subgroup && feature.subgroup !== group.features[idx - 1]?.subgroup && (
+							<li role="presentation" className="px-3 pt-2 pb-0.5 text-xs text-muted-foreground first:pt-0">
+								{feature.subgroup}
+							</li>
+						)}
+						<FeatureRow
+							feature={feature}
+							guildId={guildId}
+							status={featureStatusLine(feature.key, summary, lookups)}
+							onOpen={() => {
+								if (!feature.href) onSelect(feature.key as ServerTabKey);
+							}}
+						/>
+					</Fragment>
 				))}
 		</FeatureGroup>
 	);

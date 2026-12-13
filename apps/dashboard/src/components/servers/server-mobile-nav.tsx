@@ -57,7 +57,7 @@ export function ServerMobileNav({
           aria-label={label}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
           onClickCapture={(event) => {
-            if ((event.target as HTMLElement).closest("a, button")) onOpenChange(false);
+            if ((event.target as HTMLElement).closest("a, button:not([data-nav-group-toggle])")) onOpenChange(false);
           }}
         >
           <ServerFeatureNavList

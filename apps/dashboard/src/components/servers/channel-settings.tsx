@@ -41,7 +41,7 @@ const toChannelForm = (settings: GuildSettings): ChannelForm => ({
 });
 
 function ChannelSettingsPanel({ guildId }: { guildId: string }) {
-  const panel = useSettingsPanel(guildId, toChannelForm, "채널 권한 설정을 저장했어요.");
+  const panel = useSettingsPanel(guildId, toChannelForm, "음악 채널·DJ 설정을 저장했어요.");
   const { patch, saving } = panel;
   const {
     channels,
@@ -60,7 +60,7 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
   return (
     <SettingsPanel
       panel={panel}
-      title="채널 권한"
+      title="음악 채널·DJ"
       description="음악 고정 패널 채널, 기본 음성 채널, DJ 역할을 관리해요."
     >
       {(form) => (

@@ -65,7 +65,7 @@ describe("server-tabs", () => {
 	it("모든 기능 키의 모듈 매핑이 packages/utils/src/modules.ts와 일치해요", () => {
 		const expectedModules: Record<ServerTabKey, ReturnType<typeof getTabModule>> = {
 			home: null,
-			channels: null,
+			channels: messageFeatureModule("music-channel"),
 			"channel-features": null,
 			"command-channels": null,
 			social: null,

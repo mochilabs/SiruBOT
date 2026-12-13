@@ -44,6 +44,7 @@ export interface FeatureDef {
 	readonly description: string;
 	readonly icon: LucideIcon;
 	readonly group: ServerTabGroup;
+	readonly subgroup?: string;
 	readonly module?: BotModuleId;
 	readonly href?: (guildId: string) => string;
 }
@@ -71,13 +72,6 @@ export async function writeModuleToggle(
 }
 
 export const FEATURES: readonly FeatureDef[] = [
-	{
-		key: "channels",
-		label: "채널 권한",
-		description: "음악 고정 패널 채널과 기본 음성 채널, DJ 역할을 설정해요.",
-		icon: Hash,
-		group: "general",
-	},
 	{
 		key: "channel-features",
 		label: "채널별 기능",
@@ -122,6 +116,14 @@ export const FEATURES: readonly FeatureDef[] = [
 		module: "music",
 	},
 	{
+		key: "channels",
+		label: "음악 채널·DJ",
+		description: "음악 고정 패널 채널과 기본 음성 채널, DJ 역할을 설정해요.",
+		icon: Hash,
+		group: "music",
+		module: "music",
+	},
+	{
 		key: "stats",
 		label: "통계",
 		description: "이 서버의 재생 기록과 순위를 봐요.",
@@ -144,6 +146,7 @@ export const FEATURES: readonly FeatureDef[] = [
 		description: "멤버가 들어오면 환영 메시지와 카드를 보내요.",
 		icon: UserPlus,
 		group: "community",
+		subgroup: "멤버 맞이",
 		module: "community",
 	},
 	{
@@ -152,38 +155,7 @@ export const FEATURES: readonly FeatureDef[] = [
 		description: "멤버가 나가면 작별 메시지와 카드를 보내요.",
 		icon: UserMinus,
 		group: "community",
-		module: "community",
-	},
-	{
-		key: "role-panels",
-		label: "역할 패널",
-		description: "버튼과 선택 메뉴로 역할을 스스로 받게 해요.",
-		icon: ShieldCheck,
-		group: "community",
-		module: "community",
-	},
-	{
-		key: "ticket",
-		label: "티켓",
-		description: "비공개 상담 채널을 열고 스태프가 관리해요.",
-		icon: Ticket,
-		group: "community",
-		module: "community",
-	},
-	{
-		key: "starboard",
-		label: "스타보드",
-		description: "반응이 많이 달린 메시지를 스타보드 채널에 모아요.",
-		icon: Star,
-		group: "community",
-		module: "community",
-	},
-	{
-		key: "jtc",
-		label: "임시 음성",
-		description: "마커 채널에 들어가면 개인 음성방을 만들어 줘요.",
-		icon: Volume2,
-		group: "community",
+		subgroup: "멤버 맞이",
 		module: "community",
 	},
 	{
@@ -192,22 +164,34 @@ export const FEATURES: readonly FeatureDef[] = [
 		description: "생일인 멤버를 매일 정해진 시각에 카드로 축하해요.",
 		icon: Cake,
 		group: "community",
+		subgroup: "멤버 맞이",
 		module: "community",
 	},
 	{
-		key: "counting",
-		label: "카운팅",
-		description: "지정 채널에서 멤버들이 숫자를 순서대로 세요.",
-		icon: ListOrdered,
+		key: "role-panels",
+		label: "역할 패널",
+		description: "버튼과 선택 메뉴로 역할을 스스로 받게 해요.",
+		icon: ShieldCheck,
 		group: "community",
+		subgroup: "서버 운영",
 		module: "community",
 	},
 	{
-		key: "custom-commands",
-		label: "커스텀 명령어",
-		description: "서버만의 명령어와 응답을 만들어요.",
-		icon: SquareSlash,
+		key: "ticket",
+		label: "티켓",
+		description: "비공개 상담 채널을 열고 스태프가 관리해요.",
+		icon: Ticket,
 		group: "community",
+		subgroup: "서버 운영",
+		module: "community",
+	},
+	{
+		key: "jtc",
+		label: "임시 음성",
+		description: "마커 채널에 들어가면 개인 음성방을 만들어 줘요.",
+		icon: Volume2,
+		group: "community",
+		subgroup: "서버 운영",
 		module: "community",
 	},
 	{
@@ -216,6 +200,25 @@ export const FEATURES: readonly FeatureDef[] = [
 		description: "정해진 시각에 채널로 메시지를 보내요.",
 		icon: CalendarClock,
 		group: "community",
+		subgroup: "서버 운영",
+		module: "community",
+	},
+	{
+		key: "starboard",
+		label: "스타보드",
+		description: "반응이 많이 달린 메시지를 스타보드 채널에 모아요.",
+		icon: Star,
+		group: "community",
+		subgroup: "참여",
+		module: "community",
+	},
+	{
+		key: "counting",
+		label: "카운팅",
+		description: "지정 채널에서 멤버들이 숫자를 순서대로 세요.",
+		icon: ListOrdered,
+		group: "community",
+		subgroup: "참여",
 		module: "community",
 	},
 	{
@@ -224,6 +227,16 @@ export const FEATURES: readonly FeatureDef[] = [
 		description: "반응으로 참여하는 추첨 이벤트를 열어요.",
 		icon: Gift,
 		group: "community",
+		subgroup: "참여",
+		module: "community",
+	},
+	{
+		key: "custom-commands",
+		label: "커스텀 명령어",
+		description: "서버만의 명령어와 응답을 만들어요.",
+		icon: SquareSlash,
+		group: "community",
+		subgroup: "참여",
 		module: "community",
 	},
 	{
