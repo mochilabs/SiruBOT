@@ -51,7 +51,8 @@ export const aiSettingsSchema = z
 	})
 	.superRefine((body, ctx) => rejectChannelOverlap(body, ctx, [{ enabledChannelIds: "enabledChannelIds", disabledChannelIds: "disabledChannelIds" }]));
 
-export const guildSettingsSchema = z.object({
+// Unrefined field set, for routes that pick a subset (.pick() throws on refined objects).
+export const guildSettingsFieldsSchema = z.object({
 	volume: z
 		.number()
 		.int("볼륨은 정수여야 해요.")
@@ -127,7 +128,9 @@ export const guildSettingsSchema = z.object({
 	// Omit .default() so partial PUTs do not overwrite themePreset.
 	themePreset: z.enum(THEME_PRESETS, "테마가 잘못됐어요.").optional(),
 	disabledModules: z.array(z.string().max(32, "모듈 ID가 잘못됐어요."), "모듈 목록이 잘못됐어요.").max(BOT_MODULES.length, "모듈 목록이 잘못됐어요.").optional(),
-}).superRefine((body, ctx) =>
+});
+
+export const guildSettingsSchema = guildSettingsFieldsSchema.superRefine((body, ctx) =>
 	rejectChannelOverlap(body, ctx, [CHANNEL_TOGGLE_FIELDS.emojiEnlarge, CHANNEL_TOGGLE_FIELDS.quote, CHANNEL_TOGGLE_FIELDS.embedFix]),
 );
 

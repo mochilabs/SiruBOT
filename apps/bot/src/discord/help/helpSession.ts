@@ -29,14 +29,13 @@ async function buildHelpContext(interaction: HelpEntryInteraction): Promise<Help
 }
 
 export async function runHelpSession(interaction: HelpEntryInteraction): Promise<void> {
+	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 	const ctx = await buildHelpContext(interaction);
-	const response = await interaction.reply({
+	const message = await interaction.editReply({
 		components: [helpView(HELP_HOME, ctx)],
-		flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral],
-		allowedMentions: { parse: [] },
-		withResponse: true
+		flags: [MessageFlags.IsComponentsV2],
+		allowedMentions: { parse: [] }
 	});
-	const message = response.resource?.message;
 	if (!message) return;
 
 	let current = parseHelpPage(HELP_HOME, ctx) ?? HELP_HOME;

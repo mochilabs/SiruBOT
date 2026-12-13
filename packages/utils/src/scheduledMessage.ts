@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { formatKstDateTime, kstParts, parseKstDateTime } from './kst.js';
 import { nextRunAt, type Recurrence } from './jobRecurrence.js';
+import { snowflakeSchema as snowflake } from './snowflake.js';
 
 export { nextRunAt, type Recurrence } from './jobRecurrence.js';
 export { formatKstDateTime, parseKstDateTime } from './kst.js';
@@ -18,7 +19,6 @@ export const SCHEDULED_MESSAGE_MISSED_SKIP_MS = 3 * 60 * 60_000;
 const CONFLICT_HORIZON_MS = 62 * 24 * 60 * 60_000;
 const CONFLICT_MAX_OCCURRENCES = 500;
 
-const snowflake = z.string().regex(/^\d{17,20}$/, '올바른 ID 형식이 아니에요.');
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 const EVERYONE_PATTERN = /@(everyone|here)/i;

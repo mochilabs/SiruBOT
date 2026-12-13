@@ -12,6 +12,7 @@ import { settingsView } from '../views/settings.ts';
 import { SETTINGS_ACTIONS, isSettingsModalAction } from '../settings/index.ts';
 import type { SettingsComponentAction, SettingsContext, SettingsEntry, SettingsInteraction } from '../settings/types.ts';
 import { checkManageGuild } from '../utils/permissionCheck.ts';
+import { getConfig } from '../../../../lib/config.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { notice } from '../../../../lib/notice.ts';
 
@@ -26,6 +27,7 @@ export default class SettingsInteractionHandler extends InteractionHandler {
 	}
 
 	public override parse(interaction: ButtonInteraction | StringSelectMenuInteraction | RoleSelectMenuInteraction | ChannelSelectMenuInteraction) {
+		if (!interaction.inCachedGuild()) return this.none();
 		const decoded = settingsId.decode(interaction.customId);
 		if (!decoded || isSettingsModalAction(decoded.action)) return this.none();
 		return this.some({ action: decoded.action });
@@ -57,7 +59,7 @@ export default class SettingsInteractionHandler extends InteractionHandler {
 		const guild = await this.container.guildService.getGuild(interaction.guildId);
 
 		await interaction.editReply({
-			components: [settingsView(guild, mode, { channelId: interaction.channelId })],
+			components: [settingsView(guild, mode, { channelId: interaction.channelId, emptyGraceMs: getConfig().tempVoice.emptyGraceMs })],
 			flags: [MessageFlags.IsComponentsV2],
 			allowedMentions: { roles: [], users: [] }
 		});

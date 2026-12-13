@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { weatherCardSchema } from '../../routes/weatherCardSchema.ts';
+import { weatherCardSchema } from '@sirubot/utils/dataApiContract';
 import { dayLabel, emojiForCode, renderWeatherCard, toneForCode } from './weatherCard.tsx';
 
 const day = (date: string, code: number, max: number, min: number) => ({

@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { giveawayConditionSchema, giveawayPrizeSchema, giveawayWinnerCountSchema } from './giveaway.js';
 import { redisIdSchema } from './redisChannels.js';
-
-const snowflake = z.string().regex(/^\d{17,20}$/, '올바른 ID 형식이 아니에요.');
+import { snowflakeSchema as snowflake } from './snowflake.js';
 
 const base = {
 	requestId: z.string().uuid(),

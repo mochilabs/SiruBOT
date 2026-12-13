@@ -2,7 +2,6 @@ import { emptyFilterState, type PlayerFilterState } from '@sirubot/utils/audioFi
 import { Message } from 'discord.js';
 import { LavalinkManager, Player, PlayerJson, PlayerOptions, Track } from 'lavalink-client';
 import { RelatedTrackHistory } from './relatedTrackHistory.ts';
-import { getConfig } from '../../../../lib/config.ts';
 
 type Chapter = {
 	name: string;
@@ -17,8 +16,6 @@ export type CustomPlayerJson = PlayerJson & {
 	relatedTrackHistory?: string[];
 	filterState?: PlayerFilterState;
 };
-
-export const transitionConfirmTimeoutMs = (): number => getConfig().mixer.confirmTimeoutMs;
 
 export type TransitionState = {
 	stopByCommand: boolean;
@@ -44,6 +41,7 @@ export interface MixerRuntime {
 	transitionSeq: number;
 	lastTargetUid: string | null;
 	invalidateTimer: NodeJS.Timeout | null;
+	recoveryProbeTimer?: NodeJS.Timeout | null;
 	armedStart: { encoded: string; startMs: number } | null;
 }
 
@@ -72,6 +70,7 @@ export class CustomPlayer extends Player {
 		transitionSeq: 0,
 		lastTargetUid: null,
 		invalidateTimer: null,
+		recoveryProbeTimer: null,
 		armedStart: null
 	};
 

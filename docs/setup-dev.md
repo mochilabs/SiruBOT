@@ -1,12 +1,12 @@
 # Development setup
 
-> **As of**: 2026-11-22
+> **As of**: 2026-12-12
 
 Structure and contracts are in `./architecture.md`. This page is the shortest path to a running local environment.
 
 ## Prerequisites
 
-- Node.js 22 or newer and Yarn 4.12.0, managed by Corepack (`corepack enable`)
+- Node.js 22 or newer and Yarn 4.19.0, managed by Corepack (`corepack enable`)
 - PostgreSQL and Redis
 - A Lavalink node
 - A Discord application with a bot token

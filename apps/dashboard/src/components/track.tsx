@@ -3,7 +3,6 @@
 import React, { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { formatTimeToKorean } from "@sirubot/utils/time";
-import useSWR from "swr";
 
 import { FavoriteHeart } from "@/components/player/favorite-heart";
 import { MockThumbnail } from "@/components/primitives/mock-thumbnail";
@@ -11,6 +10,7 @@ import { TrackTitleLink } from "@/components/track-title-link";
 import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonLine } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { useAuthedSWR } from "@/lib/swr";
 import type { ChartEntry } from "@/lib/track-chart";
 import { withPending } from "@/lib/with-pending";
 
@@ -84,7 +84,9 @@ export function TrackListSkeleton({ rows = 8 }: { rows?: number }) {
 
 function useFavoriteIds(trackIds: string[]) {
 	const key = trackIds.length > 0 ? `/api/favorites?trackIds=${encodeURIComponent(trackIds.join(","))}` : null;
-	const { data, mutate } = useSWR<{ trackIds: string[] }>(key, { keepPreviousData: true });
+	const { data, mutate } = useAuthedSWR<{ trackIds: string[] }>(key, null, {
+		config: { keepPreviousData: true },
+	});
 
 	const favoriteIds = useMemo(() => new Set(data?.trackIds ?? []), [data]);
 	const favoriteRef = useRef(favoriteIds);

@@ -1,22 +1,22 @@
-import { container } from '@sapphire/framework';
+import type { PrismaClient } from '@sirubot/prisma';
 import { emoji } from '@sirubot/utils';
-import { getZodiacFromDate } from '../../../games/index.ts';
-import { getUserProfile } from './userProfile.ts';
+import { getZodiacFromDate } from '../../games/index.ts';
+import type { GameRecords } from '../../games/index.ts';
 
-interface ProfileRecentTrack {
+export interface ProfileRecentTrack {
 	title: string;
 	artist: string;
 	playedAt: Date;
 }
 
-interface ProfileTopTrack {
+export interface ProfileTopTrack {
 	title: string;
 	artist: string;
 	count: number;
 	artworkUrl?: string | null;
 }
 
-interface ProfileGameStats {
+export interface ProfileGameStats {
 	rpsWins: number;
 	rpsLosses: number;
 	rpsDraws: number;
@@ -24,7 +24,7 @@ interface ProfileGameStats {
 	guessBest: number | null;
 }
 
-interface ProfileCardData {
+export interface ProfileCardData {
 	isSelf: boolean;
 	inGuild: boolean;
 	birthMonth: number | null;
@@ -41,11 +41,22 @@ interface ProfileCardData {
 	checkinStreak: number;
 }
 
+export interface ProfileCardDataDeps {
+	db: PrismaClient;
+	gameRecords: Pick<GameRecords, 'getRpsStats' | 'getGuessBest' | 'getCheckinState'>;
+	getProfile: (userId: string) => Promise<{ birthMonth: number | null; birthDay: number | null; intro: string | null } | null>;
+}
+
 const LISTEN_SAMPLE_LIMIT = 500;
 
-export async function buildProfileCardData(targetUserId: string, viewerUserId: string, guildId: string | null): Promise<ProfileCardData> {
+export async function buildProfileCardData(
+	deps: ProfileCardDataDeps,
+	targetUserId: string,
+	viewerUserId: string,
+	guildId: string | null
+): Promise<ProfileCardData> {
 	const isSelf = targetUserId === viewerUserId;
-	const profile = await getUserProfile(targetUserId);
+	const profile = await deps.getProfile(targetUserId);
 	const birthMonth = profile?.birthMonth ?? null;
 	const birthDay = profile?.birthDay ?? null;
 	const zodiacCode = birthMonth != null && birthDay != null ? getZodiacFromDate(birthMonth, birthDay) : null;
@@ -53,24 +64,24 @@ export async function buildProfileCardData(targetUserId: string, viewerUserId: s
 	const historyWhere = { userId: targetUserId, ...(guildId ? { guildId } : {}) };
 
 	const [playlistCount, requestedCount, sample, topGroups, rpsStats, guessBest, checkinState] = await Promise.all([
-		container.db.playlist.count({ where: { userId: targetUserId } }),
-		container.db.guildTrackHistory.count({ where: historyWhere }),
-		container.db.guildTrackHistory.findMany({
+		deps.db.playlist.count({ where: { userId: targetUserId } }),
+		deps.db.guildTrackHistory.count({ where: historyWhere }),
+		deps.db.guildTrackHistory.findMany({
 			where: historyWhere,
 			orderBy: { createdAt: 'desc' },
 			take: LISTEN_SAMPLE_LIMIT,
 			include: { track: { select: { title: true, artist: true, duration: true } } }
 		}),
-		container.db.guildTrackHistory.groupBy({
+		deps.db.guildTrackHistory.groupBy({
 			by: ['trackId'],
 			where: historyWhere,
 			_count: { trackId: true },
 			orderBy: { _count: { trackId: 'desc' } },
 			take: 5
 		}),
-		container.gameRecords.getRpsStats(targetUserId),
-		container.gameRecords.getGuessBest(targetUserId),
-		container.gameRecords.getCheckinState(targetUserId)
+		deps.gameRecords.getRpsStats(targetUserId),
+		deps.gameRecords.getGuessBest(targetUserId),
+		deps.gameRecords.getCheckinState(targetUserId)
 	]);
 
 	const listenMs = sample.reduce((acc, h) => acc + (h.track?.duration ?? 0), 0);
@@ -81,7 +92,7 @@ export async function buildProfileCardData(targetUserId: string, viewerUserId: s
 
 	let topTracks: ProfileTopTrack[] = [];
 	if (topGroups.length > 0) {
-		const tracks = await container.db.track.findMany({
+		const tracks = await deps.db.track.findMany({
 			where: { id: { in: topGroups.map((g) => g.trackId) } },
 			select: { id: true, title: true, artist: true, thumbnail: true }
 		});

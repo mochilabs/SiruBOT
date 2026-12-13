@@ -1,8 +1,7 @@
-import { msUntilKst } from '@sirubot/utils/kst';
 import type { Env } from '../config/env.ts';
 import { sharedCache } from '../utils/cache.ts';
 import { getLogger } from '../utils/logger.ts';
-import { parseClock } from '../utils/parseClock.ts';
+import { scheduleDailyKst } from '../utils/scheduleDailyKst.ts';
 import { fetchOhaasaRaw, getTodayDateString, ohaasaCacheKey } from '../providers/ohaasa.ts';
 import { translateDaily, type TranslationProvider } from '../providers/translate.ts';
 import type { DailyHoroscope } from '../providers/types.ts';
@@ -67,11 +66,6 @@ export async function refreshOnce(provider: TranslationProvider | null): Promise
 	}
 }
 
-function msUntilNextRefresh(refreshAt: string): number {
-	const { hour, minute } = parseClock(refreshAt, { hour: 6, minute: 50 });
-	return Math.max(60_000, msUntilKst(new Date(), hour, minute, JITTER_MAX_MS));
-}
-
 /** Store the days still in the Redis cache (TTL 7 days), so history starts before the first scheduled refresh. */
 async function backfillFromCache(): Promise<void> {
 	const db = getDb();
@@ -90,21 +84,7 @@ async function backfillFromCache(): Promise<void> {
 
 export function startOhaasaScheduler(env: Env, provider: TranslationProvider | null): () => void {
 	let stopped = false;
-	let timer: NodeJS.Timeout | null = null;
-
-	const tick = async () => {
-		if (stopped) return;
-		try {
-			await refreshOnce(provider);
-		} catch (error) {
-			logger.warn('ohaasa refresh failed:', String(error));
-		} finally {
-			if (!stopped) {
-				timer = setTimeout(() => void tick(), msUntilNextRefresh(env.OHAASA_REFRESH_AT));
-				timer.unref?.();
-			}
-		}
-	};
+	let stopSchedule: (() => void) | null = null;
 
 	void (async () => {
 		await backfillFromCache().catch((error) => logger.warn('ohaasa backfill failed:', String(error)));
@@ -117,15 +97,18 @@ export function startOhaasaScheduler(env: Env, provider: TranslationProvider | n
 				lastSource = 'cache-warm';
 			} catch {}
 		}
-		if (!lastGood && !stopped) await tick();
-		else if (!stopped) {
-			timer = setTimeout(() => void tick(), msUntilNextRefresh(env.OHAASA_REFRESH_AT));
-			timer.unref?.();
-		}
+		if (stopped) return;
+		stopSchedule = scheduleDailyKst({
+			at: env.OHAASA_REFRESH_AT,
+			fallback: { hour: 6, minute: 50 },
+			jitterMaxMs: JITTER_MAX_MS,
+			runImmediately: !lastGood,
+			run: () => refreshOnce(provider).catch((error) => logger.warn('ohaasa refresh failed:', String(error)))
+		});
 	})();
 
 	return () => {
 		stopped = true;
-		if (timer) clearTimeout(timer);
+		stopSchedule?.();
 	};
 }

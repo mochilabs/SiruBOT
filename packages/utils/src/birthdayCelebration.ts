@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { DAY_MS, kstDayKey, kstParts, kstToUtc } from './kst.js';
 import { DEFAULT_GREETINGS, GREETING_TEMPLATES, greetingConfigSchema, type GreetingConfig, type GreetingKind } from './memberGreeting.js';
+import { nullableSnowflakeSchema } from './snowflake.js';
 
 export const BIRTHDAY_DAILY_KIND = 'birthday_daily';
 export const BIRTHDAY_DEFAULT_SEND_TIME = '09:00';
@@ -124,10 +125,7 @@ export interface BirthdaySettings {
 export const birthdaySettingsInputSchema = z.object({
 	card: greetingConfigSchema,
 	sendTime: sendTimeSchema,
-	roleId: z
-		.string()
-		.regex(/^\d{17,20}$/)
-		.nullable()
+	roleId: nullableSnowflakeSchema
 });
 export type BirthdaySettingsInput = z.infer<typeof birthdaySettingsInputSchema>;
 

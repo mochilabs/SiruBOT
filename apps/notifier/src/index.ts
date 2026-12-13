@@ -10,7 +10,7 @@ import { YouTubeScheduler } from './services/youtubeScheduler.ts';
 import { TwitchApiClient } from './services/twitchApi.ts';
 import { TwitchScheduler } from './services/twitchScheduler.ts';
 import { SocialWebhookHub } from './services/webhookHub.ts';
-import { resealWebhookTokens } from './services/secretStorage.ts';
+import { SecretStorage } from './services/secretStorage.ts';
 import { getLogger } from './utils/logger.ts';
 
 const logger = getLogger('index');
@@ -21,10 +21,12 @@ registerProcessErrorHandlers(logger);
 async function main(): Promise<void> {
 	const env = validateEnv();
 	const redisSigningKey = resolveRedisSigningKey(process.env);
+	const secretStorage = new SecretStorage(env);
 
 	const db = await connectDb(env.DATABASE_URL);
 	if (db) {
-		await resealWebhookTokens(db)
+		await secretStorage
+			.resealWebhookTokens(db)
 			.then(({ resealed, unreadable }) => {
 				if (resealed > 0) logger.info(`웹훅 토큰 ${resealed}개를 주 암호화 키로 다시 봉인했어요.`);
 				if (unreadable > 0)
@@ -35,13 +37,13 @@ async function main(): Promise<void> {
 	const redis = new NotifierRedis();
 	await redis.connect(env.REDIS_URL);
 
-	const dispatcher = new SocialDispatcher({ getDb: () => db, redis });
+	const dispatcher = new SocialDispatcher({ getDb: () => db, redis, secretStorage });
 	const hub = new SocialWebhookHub(redis, redisSigningKey, env.REDIS_URL);
 	const twitchClient =
 		env.TWITCH_CLIENT_ID && env.TWITCH_CLIENT_SECRET
 			? new TwitchApiClient({ clientId: env.TWITCH_CLIENT_ID, clientSecret: env.TWITCH_CLIENT_SECRET })
 			: null;
-	const { fastify } = await buildServer(env, { dispatcher, getDb: () => db, hub, twitchClient, redis });
+	const { fastify } = await buildServer(env, { dispatcher, getDb: () => db, hub, twitchClient, redis, secretStorage });
 
 	const poller = new ChzzkPoller({ redis, getDb: () => db, dispatcher, fetchFn: fetch });
 	if (env.chzzkPollingEnabled && db) {

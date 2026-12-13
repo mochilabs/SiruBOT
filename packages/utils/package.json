@@ -211,6 +211,16 @@
             "types": "./dist/dataApiContract.d.ts",
             "import": "./dist/dataApiContract.js",
             "require": "./dist/dataApiContract.cjs"
+        },
+        "./publicHost": {
+            "types": "./dist/publicHost.d.ts",
+            "import": "./dist/publicHost.js",
+            "require": "./dist/publicHost.cjs"
+        },
+        "./snowflake": {
+            "types": "./dist/snowflake.d.ts",
+            "import": "./dist/snowflake.js",
+            "require": "./dist/snowflake.cjs"
         }
     },
     "scripts": {

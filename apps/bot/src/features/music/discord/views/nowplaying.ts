@@ -1,5 +1,5 @@
-import { emoji, createContainer } from '@sirubot/utils';
-import { SectionBuilder, SeparatorBuilder, SeparatorSpacingSize, TextDisplayBuilder, ThumbnailBuilder } from 'discord.js';
+import { addSeparator, createContainer, createThumbnail, emoji } from '@sirubot/utils';
+import { SectionBuilder, TextDisplayBuilder } from 'discord.js';
 import { Player, Track } from 'lavalink-client';
 import { buildFooterSegments, buildTrackDisplay } from './controller.ts';
 
@@ -15,15 +15,14 @@ export function nowplaying({ player, track }: NowPlayingViewProps) {
 
 	if (track.info.artworkUrl) {
 		const titleSection = new SectionBuilder().addTextDisplayComponents(nowplayingTextDisplay);
-		const thumbnail = new ThumbnailBuilder().setURL(track.info.artworkUrl);
-		titleSection.setThumbnailAccessory(thumbnail);
+		titleSection.setThumbnailAccessory(createThumbnail(track.info.artworkUrl));
 		containerComponent.addSectionComponents(titleSection);
 	} else {
 		containerComponent.addTextDisplayComponents(nowplayingTextDisplay);
 	}
 
 	if (player.queue.tracks.length > 0) {
-		containerComponent.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+		addSeparator(containerComponent);
 	}
 	containerComponent.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${buildFooterSegments(player).join(' ')}`));
 

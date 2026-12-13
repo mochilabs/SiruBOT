@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { DAY_MS } from './kst.js';
+import { snowflakeSchema as snowflake } from './snowflake.js';
 
 export const GIVEAWAY_KIND = 'giveaway_end';
 
@@ -15,8 +17,6 @@ export const GIVEAWAY_DAYS_MAX = 3650;
 export const GIVEAWAY_STATUSES = ['running', 'ended', 'cancelled'] as const;
 export type GiveawayStatus = (typeof GIVEAWAY_STATUSES)[number];
 
-const DAY_MS = 24 * 60 * 60_000;
-const snowflake = z.string().regex(/^\d{17,20}$/, '올바른 ID 형식이 아니에요.');
 const roleIds = z.array(snowflake).min(1).max(GIVEAWAY_ROLES_PER_CONDITION_MAX);
 const days = z.number().int().min(1).max(GIVEAWAY_DAYS_MAX);
 

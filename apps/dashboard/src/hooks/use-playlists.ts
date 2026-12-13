@@ -4,7 +4,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import useSWR from "swr";
 
 import { useToast } from "@/components/ui/toast";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -75,11 +74,12 @@ export function usePlaylists() {
 
 	const debouncedTrackInput = useDebounce(trackInput.trim(), 400);
 
-	const { data: searchData, error: searchError, isLoading: searchLoadingApi } = useSWR<SearchTracksResponse>(
+	const { data: searchData, error: searchError, isLoading: searchLoadingApi } = useAuthedSWR<SearchTracksResponse>(
 		addTrackModalOpen && debouncedTrackInput && !isYoutubeUrl(debouncedTrackInput)
 			? `/api/playlists/search?query=${encodeURIComponent(debouncedTrackInput)}`
 			: null,
-		{ keepPreviousData: true }
+		"/playlists",
+		{ config: { keepPreviousData: true } }
 	);
 	const searchedTracks = useMemo(() => searchData?.tracks ?? [], [searchData?.tracks]);
 	const searchLoading = searchLoadingApi || trackInput.trim() !== debouncedTrackInput;

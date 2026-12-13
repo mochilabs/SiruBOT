@@ -60,7 +60,7 @@ function MusicScene({ step }: { step: number }) {
 								data-cursor={index === 2 ? "music-1" : undefined}
 								className={cn(
 								"whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold transition-colors duration-base",
-								(step >= 1 ? 2 : 0) === index ? "bg-primary-control/15 text-primary-text" : "bg-surface-2 text-muted-foreground",
+								(step >= 1 ? 2 : 0) === index ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted-foreground",
 								index === 1 && "@max-2xl:hidden",
 							)}
 						>
@@ -111,7 +111,7 @@ function GreetingScene({ step }: { step: number }) {
 									data-cursor={index === 1 ? "greeting-4" : undefined}
 									className={cn(
 									"rounded-control-inner px-2.5 py-1 text-xs font-semibold transition-colors duration-base",
-									(step >= 4 ? 1 : 0) === index ? "bg-primary-control/15 text-primary-text" : "bg-surface-2 text-muted-foreground",
+									(step >= 4 ? 1 : 0) === index ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted-foreground",
 								)}
 							>
 								{label}
@@ -123,7 +123,7 @@ function GreetingScene({ step }: { step: number }) {
 			<div
 				className={cn(
 					"relative flex min-h-36 items-center gap-3 overflow-hidden rounded-control p-4 transition-colors duration-slow",
-					step >= 4 ? "bg-[#1d2340]" : "bg-[#3a2230]",
+					step >= 4 ? "bg-stage-night" : "bg-stage-sunset",
 				)}
 			>
 				<span className="size-12 shrink-0 rounded-full bg-white/80 ring-2 ring-white/30" />
@@ -203,9 +203,9 @@ function StatsScene({ step }: { step: number }) {
 }
 
 const PANEL_ROLES = [
-	{ name: "신곡 알림", color: "#ff85c1" },
-	{ name: "방송 알림", color: "#8ab4ff" },
-	{ name: "새벽 감상회", color: "#b9a4ff" },
+	{ name: "신곡 알림", color: "var(--primary)" },
+	{ name: "방송 알림", color: "var(--info)" },
+	{ name: "새벽 감상회", color: "var(--discord-light)" },
 ] as const;
 
 function RolesScene({ step }: { step: number }) {
@@ -228,7 +228,7 @@ function RolesScene({ step }: { step: number }) {
 				<li data-cursor="roles-2" className="px-3 py-2.5 text-sm text-muted-foreground">+ 역할 추가</li>
 			</ul>
 			<div className="flex flex-col gap-3 rounded-control bg-discord-embed p-4 ring-1 ring-border-subtle">
-				<div className="border-l-4 border-[#ff85c1] pl-3">
+				<div className="border-l-4 border-primary pl-3">
 					<p className="text-sm font-bold text-discord-text">알림 역할</p>
 					<p className="mt-1 text-xs text-discord-text-muted">받고 싶은 알림을 눌러 주세요</p>
 				</div>
@@ -247,7 +247,7 @@ function RolesScene({ step }: { step: number }) {
 							}}
 								className={cn(
 									"inline-flex h-8 items-center rounded-control bg-discord-btn-active px-3 text-xs font-medium text-discord-text",
-									role.name === "신곡 알림" && step >= 3 && "bg-[#248046]",
+									role.name === "신곡 알림" && step >= 3 && "bg-discord-voice",
 								)}
 							>
 								{role.name}

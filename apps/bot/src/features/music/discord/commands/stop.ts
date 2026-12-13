@@ -8,7 +8,7 @@ import { musicMemberPreconditionError } from '../utils/preconditions.ts';
 @ApplyOptions<Command.Options>({
 	enabled: true,
 	name: 'stop',
-	description: stop.description,
+	description: stop.descriptionEn,
 	fullCategory: ['음악']
 })
 export class StopCommand extends Command {

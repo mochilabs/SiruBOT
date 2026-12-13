@@ -9,7 +9,9 @@ import {
 	type VoiceBasedChannel,
 	type VoiceState
 } from 'discord.js';
+import { AppError } from '../../../lib/appError.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
+import { KeyedTimers } from '../../../lib/keyedTimers.ts';
 import type { Stoppable } from '../../../lib/lifecycle.ts';
 import { thrownCode } from '../../../lib/thrownError.ts';
 
@@ -75,7 +77,7 @@ export interface TempVoiceServiceDeps {
 	discord: TempVoiceDiscordPort;
 	messages: TempVoiceMessagePort;
 	emptyGraceMs: number;
-	recordUsage?: (guildId: string, userId: string) => void;
+	recordUsage?: (guildId: string) => void;
 	isEnabled?: (guildId: string) => Promise<boolean>;
 }
 
@@ -84,29 +86,43 @@ export class TempVoiceService implements Stoppable {
 	private stopped = false;
 	private restoreRetryTimer: ReturnType<typeof setTimeout> | null = null;
 	private readonly rooms = new Map<string, RoomInfo>();
-	private readonly emptyTimers = new Map<string, NodeJS.Timeout>();
+	private readonly emptyTimers = new KeyedTimers('임시 음성 빈방 타이머');
+	private readonly inFlightOps = new Set<Promise<void>>();
 	private readonly creating = new Set<string>();
 
 	public constructor(private readonly deps: TempVoiceServiceDeps) {}
 
-	public async handleVoiceState(oldState: VoiceState, newState: VoiceState): Promise<void> {
-		try {
-			const guildId = newState.guild.id;
-			await this.handleRoomTransitions(oldState, newState);
+	private trackOp(op: Promise<void>): Promise<void> {
+		const tracked = op.finally(() => {
+			this.inFlightOps.delete(tracked);
+		});
+		this.inFlightOps.add(tracked);
+		return tracked;
+	}
 
-			const settings = await this.deps.settings.getJtcSettings(guildId);
-			if (!settings.enabled || !settings.markerChannelId) return;
+	public handleVoiceState(oldState: VoiceState, newState: VoiceState): Promise<void> {
+		if (this.stopped) return Promise.resolve();
+		return this.trackOp(
+			(async () => {
+				try {
+					const guildId = newState.guild.id;
+					await this.handleRoomTransitions(oldState, newState);
 
-			const member = newState.member;
-			if (!member || member.user.bot) return;
-			if (newState.channelId === settings.markerChannelId && oldState.channelId !== settings.markerChannelId) {
-				if (this.deps.isEnabled && !(await this.deps.isEnabled(guildId))) return;
-				this.deps.recordUsage?.(guildId, member.id);
-				await this.createRoom(member, settings);
-			}
-		} catch (error) {
-			this.deps.logger.error(`[tempVoice] voice state handling failed (guild ${newState.guild.id}): ${error}`);
-		}
+					const settings = await this.deps.settings.getJtcSettings(guildId);
+					if (!settings.enabled || !settings.markerChannelId) return;
+
+					const member = newState.member;
+					if (!member || member.user.bot) return;
+					if (newState.channelId === settings.markerChannelId && oldState.channelId !== settings.markerChannelId) {
+						if (this.deps.isEnabled && !(await this.deps.isEnabled(guildId))) return;
+						this.deps.recordUsage?.(guildId);
+						await this.createRoom(member, settings);
+					}
+				} catch (error) {
+					this.deps.logger.error(`[tempVoice] voice state handling failed (guild ${newState.guild.id}): ${error}`);
+				}
+			})()
+		);
 	}
 
 	public handleChannelDelete(channelId: string): void {
@@ -149,7 +165,7 @@ export class TempVoiceService implements Stoppable {
 		const guild = await this.deps.discord.fetchGuild(guildId);
 		const category = await guild.channels.fetch(categoryId);
 		if (!category || category.type !== ChannelType.GuildCategory) {
-			throw new Error('selected channel is not a category');
+			throw new AppError('invalid_input', '카테고리 채널만 선택할 수 있어요.');
 		}
 
 		const targetName =
@@ -232,8 +248,7 @@ export class TempVoiceService implements Stoppable {
 
 	private scheduleEmptyCheck(channelId: string): void {
 		if (this.stopped) return;
-		const timer = setTimeout(() => void this.deleteIfEmpty(channelId), this.deps.emptyGraceMs);
-		this.emptyTimers.set(channelId, timer);
+		this.emptyTimers.set(channelId, () => this.deleteIfEmpty(channelId), this.deps.emptyGraceMs);
 	}
 
 	/**
@@ -252,8 +267,8 @@ export class TempVoiceService implements Stoppable {
 	}
 
 	private async deleteIfEmpty(channelId: string): Promise<void> {
-		this.emptyTimers.delete(channelId);
-		if (!this.rooms.has(channelId)) return;
+		this.emptyTimers.clear(channelId);
+		if (this.stopped || !this.rooms.has(channelId)) return;
 
 		// 사람이 돌아온 뒤 untrack하면 영구 고아 방이 되므로, 채널이 없거나 실제로 비어서 삭제된 경우에만 추적을 끝낸다
 		const channel = await this.fetchRoom(channelId);
@@ -377,16 +392,12 @@ export class TempVoiceService implements Stoppable {
 		this.stopped = true;
 		if (this.restoreRetryTimer) clearTimeout(this.restoreRetryTimer);
 		this.restoreRetryTimer = null;
-		for (const timer of this.emptyTimers.values()) clearTimeout(timer);
-		this.emptyTimers.clear();
+		await this.emptyTimers.stop();
+		await Promise.allSettled([...this.inFlightOps]);
 	}
 
 	private clearEmptyTimer(channelId: string): void {
-		const timer = this.emptyTimers.get(channelId);
-		if (timer) {
-			clearTimeout(timer);
-			this.emptyTimers.delete(channelId);
-		}
+		this.emptyTimers.clear(channelId);
 	}
 }
 

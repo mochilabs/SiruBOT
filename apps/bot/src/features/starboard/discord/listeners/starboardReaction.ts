@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
 import type { Message, MessageReaction, PartialMessage, PartialMessageReaction, PartialUser, User } from 'discord.js';
+import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
 
 // 한 파일에 리스너가 여럿이라 이름을 따로 줘요 (이름이 같으면 Sapphire가 앞의 것을 unload해요)
 async function scheduleFor(
@@ -10,6 +11,7 @@ async function scheduleFor(
 ): Promise<void> {
 	if (!message.guildId) return;
 	try {
+		if (!(await isMessageFeatureEnabled(container.guildService, message.guildId, 'starboard'))) return;
 		await container.starboardService.schedule({ guildId: message.guildId, channelId: message.channelId, messageId: message.id }, emoji);
 	} catch (error) {
 		container.logger.warn(`[starboard] 예약 실패: ${error instanceof Error ? error.message : String(error)}`);

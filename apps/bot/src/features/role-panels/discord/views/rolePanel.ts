@@ -7,11 +7,9 @@ import {
 	MediaGalleryItemBuilder,
 	MessageFlags,
 	SectionBuilder,
-	SeparatorBuilder,
-	SeparatorSpacingSize,
 	TextDisplayBuilder
 } from 'discord.js';
-import { createContainer, createThumbnail, emoji } from '@sirubot/utils';
+import { createContainer, createSeparator, createThumbnail, emoji } from '@sirubot/utils';
 import { isValidRolePanelEmoji } from '@sirubot/utils/rolePanel';
 import { rolePanelId } from '../customIds.ts';
 import type { RolePanel, RolePanelButton } from '@sirubot/prisma';
@@ -27,7 +25,7 @@ const BUTTONS_PER_ROW = 5;
 
 export function rolePanelView(panel: RolePanel, buttons: RolePanelButton[]): { flags: number; components: [ContainerBuilder] } {
 	const container = createContainer(panel.accentColor);
-	const separator = () => new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small);
+	const separator = () => createSeparator().setDivider(false);
 	const imageUrl = panel.imageUrl;
 	const useThumbnail = Boolean(imageUrl) && panel.imageLayout === 'thumbnail';
 	const galleryPosition =

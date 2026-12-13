@@ -1,20 +1,18 @@
-import { UserError } from '@sapphire/framework';
 import { ILogObj, Logger } from 'tslog';
-import { getConfig } from '../../../../lib/config.ts';
+import { AppError } from '../../../../lib/appError.ts';
 import type { Stoppable } from '../../../../lib/lifecycle.ts';
 import { ChatInputCommandInteraction, MessageFlags, type Message } from 'discord.js';
-import { emoji, enqueueOperation } from '@sirubot/utils';
-import { BoundedMap } from '@sirubot/utils/boundedMap';
+import { emoji } from '@sirubot/utils';
+import { Guild } from '@sirubot/prisma';
 
 import { CustomPlayer } from './customPlayer.ts';
 import { nowPlayingTrack } from './nowPlaying.ts';
 import { buildControllerCardPayload } from './controllerPayload.ts';
 import { clearNowPlayingCard, getCachedNowPlayingCard, getNowPlayingCardKey, resolveNowPlayingCard } from './nowPlayingCard.ts';
-import type { LavalinkDeps } from '../deps.ts';
+import { ControllerSendQueue } from './controllerSendQueue.ts';
+import { buildIdlePanelView, fetchPinnedPanelMessage, isPinnedPanelChannel, syncPinnedPanel } from './pinnedPanelSync.ts';
+import { lavalinkConfig, type LavalinkDeps } from '../deps.ts';
 import { normalizeTrackEncoded } from '../trackEncoded.ts';
-import { Guild } from '@sirubot/prisma';
-import { panelIdleView } from '../../discord/views/panelIdle.ts';
-import { withGuildTheme } from '../../../../lib/guildTheme.ts';
 import { thrownCode, thrownMessage } from '../../../../lib/thrownError.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 
@@ -24,8 +22,8 @@ export class PlayerNotifier implements Stoppable {
 	public readonly name = '플레이어 컨트롤러 갱신';
 	private stopped = false;
 	private logger: Logger<ILogObj>;
+	private readonly sendQueue: ControllerSendQueue;
 	private debounceTimers: Map<string, NodeJS.Timeout> = new Map();
-	private readonly sendChains: Map<string, Promise<void>> = new Map();
 	private readonly pendingUpdates = new Map<string, CustomPlayer>();
 	private readonly updateDrainQueued = new Set<string>();
 	private readonly updateRevisions = new Map<string, number>();
@@ -36,108 +34,31 @@ export class PlayerNotifier implements Stoppable {
 	private readonly progressTicks = new Map<string, NodeJS.Timeout>();
 	private readonly controllerVersions = new WeakMap<CustomPlayer, number>();
 	private readonly destroyedPlayers = new WeakSet<CustomPlayer>();
-	/** Only the newest send per guild runs; older queued sends are skipped. Slash replies are tracked apart so an automatic send never swallows one. */
-	private readonly latestSendTickets = new BoundedMap<string, { any: number; interaction: number }>(5_000);
-	private readonly queuedSends = new Map<string, number>();
-	private sendTicketSequence = 0;
 
 	private get DEBOUNCE_MS(): number {
-		return getConfig().notifier.debounceMs;
+		return lavalinkConfig(this.deps).notifier.debounceMs;
 	}
 	private get PROGRESS_TICK_MS(): number {
-		return getConfig().notifier.progressTickMs;
-	}
-	private get OPERATION_TIMEOUT_MS(): number {
-		return getConfig().notifier.operationTimeoutMs;
+		return lavalinkConfig(this.deps).notifier.progressTickMs;
 	}
 
 	constructor(private readonly deps: LavalinkDeps) {
 		this.logger = deps.logger.getSubLogger({ name: 'playerNotifier' });
-	}
-
-	private async idleView(guildId: string) {
-		const guild = await this.deps.guildService.getGuild(guildId);
-		const recent = await this.fetchRecentTracks(guildId);
-		return withGuildTheme(
-			guildId,
-			async () => guild.themePreset,
-			() =>
-				panelIdleView({
-					inputPlay: guild.textChannelInputPlay,
-					inputMode: guild.textChannelMode === 'select' ? 'select' : 'play',
-					deleteInput: guild.textChannelDeleteInput,
-					djRoleId: guild.djRoleId,
-					recent,
-					dashboardUrl: getConfig().links.dashboardUrl,
-					guildId
-				}),
-			{ fresh: true }
-		);
-	}
-
-	private async fetchRecentTracks(guildId: string) {
-		try {
-			return await this.deps.trackService.getRecentGuildTracks(guildId, 5);
-		} catch (error) {
-			this.logger.warn(`Failed to load recent tracks for guild ${guildId}:`, error);
-			return [];
-		}
+		this.sendQueue = new ControllerSendQueue(this.logger, () => lavalinkConfig(this.deps).notifier.operationTimeoutMs);
 	}
 
 	public sendController(player: CustomPlayer, interaction?: ChatInputCommandInteraction): Promise<void> {
-		const { guildId } = player;
+		if (this.stopped) return Promise.resolve();
 		const version = this.controllerVersions.get(player) ?? 0;
-		const ticket = this.nextSendTicket(guildId, Boolean(interaction));
-		this.queuedSends.set(guildId, (this.queuedSends.get(guildId) ?? 0) + 1);
-		return this.enqueueControllerOperation(guildId, 'send', async () => {
-			this.decrementQueuedSends(guildId);
-			await this.sendControllerNow(player, interaction, version, ticket);
-		});
-	}
-
-	private decrementQueuedSends(guildId: string): void {
-		const remaining = (this.queuedSends.get(guildId) ?? 1) - 1;
-		if (remaining > 0) this.queuedSends.set(guildId, remaining);
-		else this.queuedSends.delete(guildId);
-	}
-
-	private nextSendTicket(guildId: string, forInteraction: boolean): number {
-		const ticket = ++this.sendTicketSequence;
-		const latest = this.latestSendTickets.get(guildId) ?? { any: 0, interaction: 0 };
-		this.latestSendTickets.set(guildId, { any: ticket, interaction: forInteraction ? ticket : latest.interaction });
-		return ticket;
-	}
-
-	private isSuperseded(guildId: string, ticket: number, forInteraction: boolean): boolean {
-		const latest = this.latestSendTickets.get(guildId);
-		if (!latest) return false;
-		return forInteraction ? latest.interaction !== ticket : latest.any !== ticket;
-	}
-
-	/** A stuck Discord call (e.g. a long 429 wait) must not freeze every later controller change in the guild. */
-	private enqueueControllerOperation(guildId: string, label: string, operation: () => Promise<void>): Promise<void> {
-		return enqueueOperation(this.sendChains, guildId, () => {
-			const run = operation();
-			let timer: NodeJS.Timeout | undefined;
-			const timeout = new Promise<void>((resolve) => {
-				timer = setTimeout(() => {
-					this.logger.warn(`Controller ${label} for guild ${guildId} exceeded ${this.OPERATION_TIMEOUT_MS}ms; releasing the queue`);
-					resolve();
-				}, this.OPERATION_TIMEOUT_MS);
-				timer.unref?.();
-			});
-			return Promise.race([run, timeout]).finally(() => clearTimeout(timer));
-		});
+		return this.sendQueue.enqueueSend(player.guildId, Boolean(interaction), (ticket) =>
+			this.sendControllerNow(player, interaction, version, ticket)
+		);
 	}
 
 	private canSend(player: CustomPlayer, version: number, interaction?: ChatInputCommandInteraction): boolean {
-		if (!this.destroyedPlayers.has(player) && (this.controllerVersions.get(player) ?? 0) === version) return true;
+		if (!this.stopped && !this.destroyedPlayers.has(player) && (this.controllerVersions.get(player) ?? 0) === version) return true;
 		if (interaction) {
-			throw new UserError({
-				identifier: 'nowplaying_state_changed',
-				message: `${emoji('info')} 재생 상태가 바뀌었어요. \`/현재곡\`으로 다시 확인해 주세요.`,
-				context: { ephemeral: true }
-			});
+			throw new AppError('conflict', `${emoji('info')} 재생 상태가 바뀌었어요. \`/현재곡\`으로 다시 확인해 주세요.`, { ephemeral: true });
 		}
 		return false;
 	}
@@ -146,9 +67,9 @@ export class PlayerNotifier implements Stoppable {
 		player: CustomPlayer,
 		interaction?: ChatInputCommandInteraction,
 		version = this.controllerVersions.get(player) ?? 0,
-		ticket = this.nextSendTicket(player.guildId, Boolean(interaction))
+		ticket = this.sendQueue.nextTicket(player.guildId, Boolean(interaction))
 	): Promise<void> {
-		const superseded = () => this.isSuperseded(player.guildId, ticket, Boolean(interaction));
+		const superseded = () => this.sendQueue.isSuperseded(player.guildId, ticket, Boolean(interaction));
 		if (superseded()) {
 			this.logger.debug(`Skipping superseded controller send for guild: ${player.guildId}`);
 			if (interaction?.deferred) await interaction.deleteReply().catch(() => null);
@@ -159,11 +80,11 @@ export class PlayerNotifier implements Stoppable {
 		try {
 			if (!this.canSend(player, version, interaction)) return;
 			this.clearDebounceTimer(player.guildId);
-			if (!interaction && !player.textChannelId) throw new Error(`Player has not textChannelId ${player.guildId}`);
+			if (!interaction && !player.textChannelId) throw new AppError('invalid_input', `Player has not textChannelId ${player.guildId}`);
 			const options = await this.getControllerOptions(player.guildId);
 
 			if (!options) {
-				if (interaction) throw new Error(`Controller settings unavailable for guild ${player.guildId}`);
+				if (interaction) throw new AppError('unavailable', `Controller settings unavailable for guild ${player.guildId}`);
 				return;
 			}
 			if (!options.enableController && !interaction) return;
@@ -173,7 +94,7 @@ export class PlayerNotifier implements Stoppable {
 				return;
 			}
 
-			const pinnedPanel = interaction ? null : await this.fetchPanelMessage(player);
+			const pinnedPanel = interaction ? null : await fetchPinnedPanelMessage(this.deps, player);
 			if (pinnedPanel) {
 				if (player.controller && player.controller.id !== pinnedPanel.id) await this.removeController(player);
 				else this.resetControllerState(player);
@@ -269,6 +190,7 @@ export class PlayerNotifier implements Stoppable {
 		for (const timer of this.progressTicks.values()) clearInterval(timer);
 		this.progressTicks.clear();
 		this.pendingUpdates.clear();
+		await this.sendQueue.drain();
 	}
 
 	private isOrphanPlayer(player: CustomPlayer): boolean {
@@ -299,9 +221,9 @@ export class PlayerNotifier implements Stoppable {
 		clearTimeout(this.filterIndicatorTimers.get(player.guildId));
 		const timer = setTimeout(() => {
 			this.filterIndicatorTimers.delete(player.guildId);
-			void this.enqueueControllerOperation(player.guildId, 'filter indicator', () => this.updateControllerNow(player)).catch((error) =>
-				this.logger.warn(`Failed to update filter indicator for guild ${player.guildId}:`, error)
-			);
+			void this.sendQueue
+				.enqueue(player.guildId, 'filter indicator', () => this.updateControllerNow(player))
+				.catch((error) => this.logger.warn(`Failed to update filter indicator for guild ${player.guildId}:`, error));
 		}, 2_000);
 		this.filterIndicatorTimers.set(player.guildId, timer);
 	}
@@ -313,15 +235,16 @@ export class PlayerNotifier implements Stoppable {
 	private scheduleUpdateDrain(guildId: string): void {
 		if (this.updateDrainQueued.has(guildId)) return;
 		this.updateDrainQueued.add(guildId);
-		void this.enqueueControllerOperation(guildId, 'update', async () => {
-			this.updateDrainQueued.delete(guildId);
-			const player = this.pendingUpdates.get(guildId);
-			if (!player) return;
-			this.pendingUpdates.delete(guildId);
-			// A queued send renders the newest state anyway.
-			if (this.queuedSends.has(guildId)) return;
-			await this.updateControllerNow(player, false, this.updateRevisions.get(guildId) ?? 0);
-		})
+		void this.sendQueue
+			.enqueue(guildId, 'update', async () => {
+				this.updateDrainQueued.delete(guildId);
+				const player = this.pendingUpdates.get(guildId);
+				if (!player) return;
+				this.pendingUpdates.delete(guildId);
+				// A queued send renders the newest state anyway.
+				if (this.sendQueue.hasQueuedSend(guildId)) return;
+				await this.updateControllerNow(player, false, this.updateRevisions.get(guildId) ?? 0);
+			})
 			.catch((error) => this.logger.error(`Failed to update controller for guild ${guildId}:`, error))
 			.finally(() => {
 				if (this.pendingUpdates.has(guildId) && !this.debounceTimers.has(guildId)) this.scheduleUpdateDrain(guildId);
@@ -385,7 +308,7 @@ export class PlayerNotifier implements Stoppable {
 			this.logger.debug(`Unknown message error ignored while updating controller for guild ${player.guildId}`);
 			if (
 				player.textChannelId &&
-				(await this.isPanelChannel(player.guildId, player.textChannelId)) &&
+				(await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId)) &&
 				this.canSend(player, version) &&
 				player.messageId === message.id
 			) {
@@ -398,7 +321,8 @@ export class PlayerNotifier implements Stoppable {
 	}
 
 	private startCardRefresh(player: CustomPlayer, messageId: string, allowDisabled: boolean): void {
-		const trackKey = getNowPlayingCardKey(player);
+		const stepMs = lavalinkConfig(this.deps).notifier.cardProgressStepMs;
+		const trackKey = getNowPlayingCardKey(player, stepMs);
 		if (!trackKey) return;
 		const previous = this.cardRefreshes.get(player.guildId);
 		if (previous?.messageId === messageId && previous.trackKey === trackKey) return;
@@ -407,9 +331,9 @@ export class PlayerNotifier implements Stoppable {
 		void resolveNowPlayingCard(this.deps, player)
 			.then((card) => {
 				if (!card) return;
-				return this.enqueueControllerOperation(player.guildId, 'card refresh', async () => {
+				return this.sendQueue.enqueue(player.guildId, 'card refresh', async () => {
 					if (this.cardRefreshes.get(player.guildId) !== request || player.messageId !== messageId) return;
-					if (getNowPlayingCardKey(player) !== trackKey) return;
+					if (getNowPlayingCardKey(player, stepMs) !== trackKey) return;
 					await this.updateControllerNow(player, allowDisabled);
 				});
 			})
@@ -470,78 +394,11 @@ export class PlayerNotifier implements Stoppable {
 		return { controllerMessage, messageId };
 	}
 
-	private async fetchPanelMessage(player: CustomPlayer): Promise<Message | null> {
-		try {
-			if (!player.textChannelId) return null;
-			const [channelId, messageId] = await Promise.all([
-				guildChannels.getPanelChannel(this.deps.guildService, player.guildId),
-				guildChannels.getTextMessage(this.deps.guildService, player.guildId)
-			]);
-			if (!channelId || !messageId || channelId !== player.textChannelId) return null;
-			const channel = this.deps.client.channels.cache.get(channelId);
-			if (!channel?.isTextBased() || !('messages' in channel)) return null;
-			const message = await channel.messages.fetch(messageId).catch(() => null);
-			return message?.editable ? message : null;
-		} catch {
-			return null;
-		}
-	}
-
 	public async syncPanel(guildId: string, previousChannelId: string | null): Promise<void> {
-		await this.enqueueControllerOperation(guildId, 'panel sync', async () => {
-			try {
-				const oldMessageId = await guildChannels.getTextMessage(this.deps.guildService, guildId);
-				const channelId = await guildChannels.getPanelChannel(this.deps.guildService, guildId);
-				const player = this.deps.audio?.getPlayer?.(guildId);
-				const playing = Boolean(player?.queue.current);
-
-				if (channelId && oldMessageId && (previousChannelId === null || previousChannelId === channelId)) {
-					if (playing) return;
-					const channel = this.deps.client.channels.cache.get(channelId);
-					if (channel?.isTextBased() && 'messages' in channel) {
-						const existing = await channel.messages.fetch(oldMessageId).catch(() => null);
-						if (existing?.editable) {
-							await existing.edit({
-								components: [await this.idleView(guildId)],
-								attachments: [],
-								files: [],
-								flags: [MessageFlags.IsComponentsV2],
-								allowedMentions: { roles: [], users: [] }
-							});
-							return;
-						}
-					}
-				}
-
-				// Clear stored ID before deleting so messageDelete doesn't recreate the panel.
-				await guildChannels.setTextMessage(this.deps.guildService, guildId, null);
-				const oldChannelId = previousChannelId ?? channelId ?? (await guildChannels.getDefaultTextChannel(this.deps.guildService, guildId));
-				if (oldMessageId && oldChannelId) {
-					const oldChannel = this.deps.client.channels.cache.get(oldChannelId);
-					if (oldChannel?.isTextBased() && 'messages' in oldChannel) {
-						await oldChannel.messages.delete(oldMessageId).catch(() => null);
-					}
-				}
-				if (!channelId) {
-					if (player && playing) await this.sendControllerNow(player);
-					return;
-				}
-				const channel = this.deps.client.channels.cache.get(channelId);
-				if (!channel?.isSendable()) return;
-				if (player && playing) {
-					player.textChannelId = channelId;
-					await this.sendControllerNow(player);
-					return;
-				}
-				const message = await channel.send({
-					components: [await this.idleView(guildId)],
-					flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications],
-					allowedMentions: { roles: [], users: [] }
-				});
-				await guildChannels.setTextMessage(this.deps.guildService, guildId, message.id);
-			} catch (error) {
-				this.logger.warn(`Failed to sync panel for guild ${guildId}:`, error);
-			}
+		if (this.stopped) return;
+		await this.sendQueue.enqueue(guildId, 'panel sync', async () => {
+			if (this.stopped) return;
+			await syncPinnedPanel(this.deps, this.logger, guildId, previousChannelId, (player) => this.sendControllerNow(player));
 		});
 	}
 
@@ -573,16 +430,14 @@ export class PlayerNotifier implements Stoppable {
 		this.logger.debug(`Track started in guild: ${player.guildId}`);
 
 		if (player.textChannelId && player.messageId) {
-			if (await this.isPanelChannel(player.guildId, player.textChannelId)) {
+			if (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId)) {
 				this.updateController(player);
 				return;
 			}
 			const channel = this.deps.client.channels.cache.get(player.textChannelId);
-			if (channel?.isSendable()) {
-				if (channel.lastMessageId === player.messageId) {
-					this.updateController(player);
-					return;
-				}
+			if (channel?.isSendable() && channel.lastMessageId === player.messageId) {
+				this.updateController(player);
+				return;
 			}
 		}
 
@@ -607,10 +462,10 @@ export class PlayerNotifier implements Stoppable {
 		this.destroyedPlayers.add(player);
 		clearNowPlayingCard(this.deps, player.guildId);
 		const panel = player.controller as Message | null;
-		if (panel && player.textChannelId && panel.editable && (await this.isPanelChannel(player.guildId, player.textChannelId))) {
+		if (panel && player.textChannelId && panel.editable && (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId))) {
 			this.controllerVersions.set(player, (this.controllerVersions.get(player) ?? 0) + 1);
 			this.resetControllerState(player);
-			const idleView = await this.idleView(player.guildId);
+			const idleView = await buildIdlePanelView(this.deps, this.logger, player.guildId);
 			void panel
 				.edit({ components: [idleView], attachments: [], files: [], flags: [MessageFlags.IsComponentsV2] })
 				.catch((error: { code?: number }) => {
@@ -623,21 +478,10 @@ export class PlayerNotifier implements Stoppable {
 
 	private async getControllerOptions(guildId: string): Promise<ControllerOptions | null> {
 		try {
-			const data = await this.deps.guildService.getGuild(guildId);
-
-			return data;
+			return await this.deps.guildService.getGuild(guildId);
 		} catch (error) {
 			this.logger.error(`Failed to get controller options for guild ${guildId}:`, error);
 			return null;
-		}
-	}
-
-	private async isPanelChannel(guildId: string, textChannelId: string): Promise<boolean> {
-		try {
-			const pinned = await guildChannels.getPanelChannel(this.deps.guildService, guildId);
-			return Boolean(pinned) && pinned === textChannelId;
-		} catch {
-			return false;
 		}
 	}
 }

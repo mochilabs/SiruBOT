@@ -2,25 +2,13 @@ import { NextResponse } from "next/server";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { fetchDataApi, postDataApi } from "@/lib/data-api/client";
+import { parseUploadedImageFile } from "@/lib/greeting-image";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 import type { BotProfilePatch, BotProfileResponse } from "@/types/bot-profile";
 
 /** 아바타 업로드 상한 — 3MiB 파일이면 data URI로 약 4.2MB, data-api 라우트 한도(8MiB) 안이에요 */
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
 const MAX_NICKNAME_LENGTH = 32;
-const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
-const MAX_IMAGE_MB = Math.floor(MAX_AVATAR_BYTES / 1024 / 1024);
-
-async function toImageDataUri(file: File): Promise<{ dataUri: string } | { error: string }> {
-  if (file.size > MAX_AVATAR_BYTES) {
-    return { error: `이미지가 너무 커요. 최대 ${MAX_IMAGE_MB}MB까지 올릴 수 있어요.` };
-  }
-  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-    return { error: "PNG, JPEG, GIF, WebP 이미지만 지원해요." };
-  }
-  const bytes = Buffer.from(await file.arrayBuffer());
-  return { dataUri: `data:${file.type};base64,${bytes.toString("base64")}` };
-}
 
 interface DataApiOk {
   ok: boolean;
@@ -67,8 +55,8 @@ export const PATCH = createGuildApiHandler({
     const avatarFile = form.get("avatar");
     const avatarReset = form.get("avatarReset");
     if (avatarFile instanceof File && avatarFile.size > 0) {
-      const avatar = await toImageDataUri(avatarFile);
-      if ("error" in avatar) {
+      const avatar = await parseUploadedImageFile(avatarFile, { maxBytes: MAX_AVATAR_BYTES, allowGif: true });
+      if (!avatar.ok) {
         return NextResponse.json({ error: avatar.error }, { status: 400 });
       }
       patchBody.avatar = avatar.dataUri;
@@ -79,8 +67,8 @@ export const PATCH = createGuildApiHandler({
     const bannerFile = form.get("banner");
     const bannerReset = form.get("bannerReset");
     if (bannerFile instanceof File && bannerFile.size > 0) {
-      const banner = await toImageDataUri(bannerFile);
-      if ("error" in banner) {
+      const banner = await parseUploadedImageFile(bannerFile, { maxBytes: MAX_AVATAR_BYTES, allowGif: true });
+      if (!banner.ok) {
         return NextResponse.json({ error: banner.error }, { status: 400 });
       }
       patchBody.banner = banner.dataUri;

@@ -7,7 +7,7 @@ import * as avatar from '../subcommands/avatar.ts';
 @ApplyOptions<Command.Options>({
 	enabled: true,
 	name: 'avatar',
-	description: avatar.description,
+	description: avatar.descriptionEn,
 	fullCategory: ['일반']
 })
 export class AvatarCommand extends Command {

@@ -24,13 +24,8 @@ export const GET = createGuildApiHandler({
 	rate: READ_RATE,
 	key: 'starboard-settings-get',
 	handler: async ({ guildId }) => {
-		try {
-			const row = await db.starboardSettings.findUnique({ where: { guildId } });
-			return NextResponse.json(toSettings(row));
-		} catch (error) {
-			console.error('Failed to load starboard settings:', error);
-			return NextResponse.json({ error: '요청을 처리하지 못했어요.' }, { status: 500 });
-		}
+		const row = await db.starboardSettings.findUnique({ where: { guildId } });
+		return NextResponse.json(toSettings(row));
 	}
 });
 
@@ -40,23 +35,18 @@ export const PUT = createGuildApiHandler({
 	key: 'starboard-settings-put',
 	schema: starboardSettingsPatchSchema,
 	handler: async ({ guildId, data }) => {
-		try {
-			await db.guild.upsert({ where: { id: guildId }, create: { id: guildId }, update: {} });
+		await db.guild.upsert({ where: { id: guildId }, create: { id: guildId }, update: {} });
 
-			const row = await db.starboardSettings.upsert({
-				where: { guildId },
-				create: { guildId, ...data },
-				update: data
-			});
+		const row = await db.starboardSettings.upsert({
+			where: { guildId },
+			create: { guildId, ...data },
+			update: data
+		});
 
-			notifyGuildSettingsChanged(guildId).catch((error) => {
-				console.warn(`Failed to notify starboard settings change (guild ${guildId}):`, error);
-			});
+		notifyGuildSettingsChanged(guildId).catch((error) => {
+			console.warn(`Failed to notify starboard settings change (guild ${guildId}):`, error);
+		});
 
-			return NextResponse.json(toSettings(row));
-		} catch (error) {
-			console.error('Failed to update starboard settings:', error);
-			return NextResponse.json({ error: '요청을 처리하지 못했어요.' }, { status: 500 });
-		}
+		return NextResponse.json(toSettings(row));
 	}
 });

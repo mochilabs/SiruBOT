@@ -109,4 +109,26 @@ describe('botAdminHub pending correlation', () => {
 			message: "노드 'missing'을(를) 찾을 수 없어요."
 		});
 	});
+
+	it('forwards optional bot rejection code when present', async () => {
+		const reg = makeRegistry();
+		const promise = reg.register(REQUEST_ID, { kind: 'node-reconnect' });
+
+		const outcome = reg.correlate(
+			JSON.stringify({
+				requestId: REQUEST_ID,
+				kind: 'node-reconnect',
+				error: '노드를 찾지 못했어요.',
+				code: 'node_not_found'
+			})
+		);
+
+		expect(outcome).toBe('resolved');
+		await expect(promise).resolves.toEqual({
+			ok: false,
+			reason: 'bot_error',
+			message: '노드를 찾지 못했어요.',
+			code: 'node_not_found'
+		});
+	});
 });

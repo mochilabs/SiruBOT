@@ -1,16 +1,16 @@
-import { CUSTOM_COMMAND_ACCENT_COLOR_VALUES, createContainer, createThumbnail, type CustomCommandDesign } from '@sirubot/utils';
-import { ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, SectionBuilder, SeparatorBuilder, TextDisplayBuilder } from 'discord.js';
+import { addSeparator, CUSTOM_COMMAND_ACCENT_COLOR_VALUES, createContainer, createThumbnail, type CustomCommandDesign } from '@sirubot/utils';
+import { MediaGalleryBuilder, MediaGalleryItemBuilder, SectionBuilder, TextDisplayBuilder, type ContainerBuilder } from 'discord.js';
 
 export function customCommandDesignView(design: CustomCommandDesign, substitute: (text: string) => string): ContainerBuilder {
-	const container = new ContainerBuilder();
-	container.setAccentColor(CUSTOM_COMMAND_ACCENT_COLOR_VALUES[design.accentColor ?? 'blue']);
+	const container = createContainer();
+	if (design.accentColor) container.setAccentColor(CUSTOM_COMMAND_ACCENT_COLOR_VALUES[design.accentColor]);
 	for (const item of design.items) {
 		switch (item.kind) {
 			case 'text':
 				container.addTextDisplayComponents(new TextDisplayBuilder().setContent(substitute(item.content)));
 				break;
 			case 'separator':
-				container.addSeparatorComponents(new SeparatorBuilder());
+				addSeparator(container);
 				break;
 			case 'section': {
 				const section = new SectionBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(substitute(item.content)));

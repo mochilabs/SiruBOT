@@ -15,6 +15,7 @@ import { trackPlayFeedback } from '../utils/playFeedback.ts';
 import { RESULT_LIMIT, SELECT_TIMEOUT_MS } from '../utils/searchSelect.ts';
 import { usageFeatureKey } from '@sirubot/utils/modules';
 import { inGuildTheme } from '../../../../lib/guildThemeScope.ts';
+import { singleFlightPerGuild } from '../../../../lib/singleFlight.ts';
 
 const MAX_QUERY_LENGTH = 100;
 const COOLDOWN_MS = 2500;
@@ -25,7 +26,7 @@ const NOTICE_LIFETIME_MS = 5000;
 })
 export class CommandChannelListener extends Listener {
 	private readonly cooldowns = new Map<string, number>();
-	private readonly inFlight = new Set<string>();
+	private readonly inFlight = singleFlightPerGuild();
 
 	public override async run(message: Message): Promise<void> {
 		try {
@@ -77,39 +78,40 @@ export class CommandChannelListener extends Listener {
 		this.pruneCooldowns(now);
 		this.cooldowns.set(cooldownKey, now);
 
-		if (this.inFlight.has(guildId)) return;
-		this.inFlight.add(guildId);
+		await this.inFlight.run(
+			guildId,
+			() => undefined,
+			async () => {
+				try {
+					const member = message.member;
+					if (!member) return;
+					const actor = actorFromMember(member);
+					const input = {
+						query: content,
+						platform: 'ytsearch' as const,
+						requester: { id: message.author.id, username: message.author.username },
+						textChannelId: pinned,
+						pinTextChannel: true
+					};
 
-		try {
-			const member = message.member;
-			if (!member) return;
-			const actor = actorFromMember(member);
-			const input = {
-				query: content,
-				platform: 'ytsearch' as const,
-				requester: { id: message.author.id, username: message.author.username },
-				textChannelId: pinned,
-				pinTextChannel: true
-			};
-
-			this.container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'music-channel'), message.author.id);
-			const mode = await guildChannels.getTextChannelMode(this.container.guildService, guildId);
-			if (mode === 'select') {
-				const found = await this.container.musicPlay.search(actor, input);
-				await this.runSelect(message, found.player, content, found.tracks.slice(0, RESULT_LIMIT), panelMode);
-			} else {
-				const result = await this.container.musicPlay.play(actor, input, { kind: 'first' });
-				await this.replyPlayed(message, result.player, result.queued[0]!, result.wasIdle, panelMode);
+					this.container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'music-channel'));
+					const mode = await guildChannels.getTextChannelMode(this.container.guildService, guildId);
+					if (mode === 'select') {
+						const found = await this.container.musicPlay.search(actor, input);
+						await this.runSelect(message, found.player, content, found.tracks.slice(0, RESULT_LIMIT), panelMode);
+					} else {
+						const result = await this.container.musicPlay.play(actor, input, { kind: 'first' });
+						await this.replyPlayed(message, result.player, result.queued[0]!, result.wasIdle, panelMode);
+					}
+				} catch (error) {
+					if (error instanceof AppError) {
+						await this.replyNotice(message, [errorView(error.userMessage)], panelMode);
+						return;
+					}
+					throw error;
+				}
 			}
-		} catch (error) {
-			if (error instanceof AppError) {
-				await this.replyNotice(message, [errorView(error.userMessage)], panelMode);
-				return;
-			}
-			throw error;
-		} finally {
-			this.inFlight.delete(guildId);
-		}
+		);
 	}
 
 	private async replyNotice(message: Message, components: ContainerBuilder[], panelMode: boolean): Promise<void> {

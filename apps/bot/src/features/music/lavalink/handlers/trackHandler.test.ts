@@ -86,7 +86,7 @@ describe('resolveStartedTrack', () => {
 		const { handler, buildTrack } = makeHandler();
 		const clientTrack = track('client-enc', 'id-a');
 		const player = { guildId: 'g', queue: { tracks: [] } };
-		const resolved = handler.trackStartOrchestrator.resolveStartedTrack(player, clientTrack, startEvent(), null);
+		const resolved = handler.trackStartOrchestrator.resolveStartedTrack(player, clientTrack, startEvent());
 		expect(resolved).toBe(clientTrack);
 		expect(buildTrack).not.toHaveBeenCalled();
 	});
@@ -95,14 +95,14 @@ describe('resolveStartedTrack', () => {
 		const { handler } = makeHandler();
 		const clientTrack = track('same-enc', 'id-a');
 		const player = { guildId: 'g', queue: { tracks: [] } };
-		expect(handler.trackStartOrchestrator.resolveStartedTrack(player, clientTrack, startEvent('same-enc', 'id-a'), null)).toBe(clientTrack);
+		expect(handler.trackStartOrchestrator.resolveStartedTrack(player, clientTrack, startEvent('same-enc', 'id-a'))).toBe(clientTrack);
 	});
 
 	it('prefers the client track when identifiers match even though encoded ids differ (stale server metadata)', () => {
 		const { handler, buildTrack } = makeHandler();
 		const clientTrack = track('client-enc', 'id-a');
 		const player = { guildId: 'g', queue: { tracks: [] } };
-		expect(handler.trackStartOrchestrator.resolveStartedTrack(player, clientTrack, startEvent('server-enc', 'id-a'), null)).toBe(clientTrack);
+		expect(handler.trackStartOrchestrator.resolveStartedTrack(player, clientTrack, startEvent('server-enc', 'id-a'))).toBe(clientTrack);
 		expect(buildTrack).not.toHaveBeenCalled();
 	});
 
@@ -111,7 +111,7 @@ describe('resolveStartedTrack', () => {
 		const clientTrack = track('client-enc', 'id-a');
 		const queued = track('queued-enc', 'id-b');
 		const player = { guildId: 'g', queue: { tracks: [queued] } };
-		const resolved = handler.trackStartOrchestrator.resolveStartedTrack(player, clientTrack, startEvent('server-enc', 'id-b'), null);
+		const resolved = handler.trackStartOrchestrator.resolveStartedTrack(player, clientTrack, startEvent('server-enc', 'id-b'));
 		expect(resolved).toBe(queued);
 		expect(buildTrack).not.toHaveBeenCalled();
 	});
@@ -120,17 +120,9 @@ describe('resolveStartedTrack', () => {
 		const { handler, buildTrack } = makeHandler();
 		const clientTrack = track('client-enc', 'id-a');
 		const player = { guildId: 'g', queue: { tracks: [] } };
-		const resolved = handler.trackStartOrchestrator.resolveStartedTrack(player, clientTrack, startEvent('server-enc', 'id-z'), null);
+		const resolved = handler.trackStartOrchestrator.resolveStartedTrack(player, clientTrack, startEvent('server-enc', 'id-z'));
 		expect(buildTrack).toHaveBeenCalledWith(expect.objectContaining({ encoded: 'server-enc' }), undefined);
 		expect(resolved).toEqual(expect.objectContaining({ encoded: 'server-enc' }));
-	});
-
-	it('warns when the started track is neither the preloaded one nor a known queue entry', () => {
-		const { handler } = makeHandler();
-		const clientTrack = track('client-enc', 'id-a');
-		const player = { guildId: 'g', queue: { tracks: [] } };
-		handler.trackStartOrchestrator.resolveStartedTrack(player, clientTrack, startEvent('server-enc', 'id-z'), 'preloaded-id');
-		expect(stubLogger.warn).toHaveBeenCalled();
 	});
 });
 
@@ -540,10 +532,6 @@ function makeTrackedHandler() {
 function stubPlaybackContainer(mixerOverrides: Record<string, unknown> = {}) {
 	Object.assign(container, {
 		mixerService: {
-			takePreloadedIdentifier: vi.fn(() => null),
-			consumePreloaded: vi.fn(() => false),
-			consumeOverlapAbort: vi.fn(() => false),
-			isPreloaded: vi.fn(() => false),
 			isOverlapActive: vi.fn(() => false),
 			ensureMixerFilter: vi.fn(async () => undefined),
 			preloadUpcoming: vi.fn(async () => true),
@@ -881,11 +869,12 @@ describe('handleQueueEnd', () => {
 		expect(publishPlayerEnded).toHaveBeenCalledWith(expect.anything(), player);
 	});
 
-	it('서버 예열 슬롯이 남아 있으면 종료를 미루고 watchdog만 암한다', async () => {
+	it('예열 슬롯이 방금 소비되었으면 종료를 미루고 watchdog만 암한다', async () => {
 		vi.useFakeTimers();
 		const { handler } = makeTrackedHandler();
-		const { notifier } = stubPlaybackContainer({ isPreloaded: vi.fn(() => true) });
+		const { notifier } = stubPlaybackContainer();
 		const player = fullPlayer();
+		player.transitionState.preloadConsumedAt = Date.now();
 
 		await handler.handleQueueEnd(player, track('last-enc', 'id-l'), { reason: 'finished' });
 

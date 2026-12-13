@@ -1,13 +1,8 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import type { SocialEvent } from '@sirubot/utils';
 import { BREAKER_THRESHOLD, SubscriptionPoller, type PollOutcome } from './pollingLoop.ts';
-import {
-	fetchYouTubeUploadsFeed,
-	parseYouTubeAtomFeed,
-	subscribeYouTubeChannel,
-	YOUTUBE_LEASE_SECONDS,
-	type YouTubeFetchFn
-} from './youtubeWebSub.ts';
+import { fetchYouTubeUploadsFeed, parseYouTubeAtomFeed, subscribeYouTubeChannel, YOUTUBE_LEASE_SECONDS } from './youtubeWebSub.ts';
+import type { FetchFn } from '../utils/fetch.ts';
 import type { NotifierRedis } from './redis.ts';
 import { getLogger } from '../utils/logger.ts';
 
@@ -28,7 +23,7 @@ interface LeaseState {
 }
 
 export class YouTubeScheduler extends SubscriptionPoller {
-	private readonly fetchFn: YouTubeFetchFn;
+	private readonly fetchFn: FetchFn;
 	private readonly dispatcher: { dispatch(event: SocialEvent): Promise<void> };
 	private readonly callbackUrl: string | null;
 	private readonly hubSecret: string | null;
@@ -39,7 +34,7 @@ export class YouTubeScheduler extends SubscriptionPoller {
 		dispatcher: { dispatch(event: SocialEvent): Promise<void> };
 		callbackUrl: string | null;
 		hubSecret: string | null;
-		fetchFn?: YouTubeFetchFn;
+		fetchFn?: FetchFn;
 		now?: () => number;
 	}) {
 		super(options, {

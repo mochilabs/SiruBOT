@@ -56,7 +56,7 @@ describe('CoreInteractionCreate 모듈 꺼짐 검사', () => {
 		const interaction = component('game:v1:play');
 		await listener().run(interaction as never);
 		expect(run).toHaveBeenCalledWith(interaction);
-		expect(record).toHaveBeenCalledWith('g1', 'ns:game', 'u1');
+		expect(record).toHaveBeenCalledWith('g1', 'ns:game');
 	});
 
 	it('꺼진 모듈의 컴포넌트는 핸들러를 부르지 않고 ephemeral로 거절하며 지표도 세지 않아요', async () => {

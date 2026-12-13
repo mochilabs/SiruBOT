@@ -1,8 +1,9 @@
 import { extractSocialTemplateRoleIds, renderSocialContent, SOCIAL_PLATFORM_LABELS, type SocialEvent, type SocialPlatform } from '@sirubot/utils';
 import type { PrismaClient, SocialSubscription } from '@sirubot/prisma';
 import { getLogger } from '../utils/logger.ts';
+import type { FetchFn } from '../utils/fetch.ts';
 import type { NotifierRedis } from './redis.ts';
-import { openWebhookToken } from './secretStorage.ts';
+import { SecretStorage } from './secretStorage.ts';
 
 const logger = getLogger('dispatcher');
 
@@ -38,13 +39,15 @@ interface SocialWebhookPayload {
 	avatar_url?: string;
 }
 
-type WebhookFetchFn = (input: string, init?: RequestInit) => Promise<Response>;
-
 export class SocialDispatcher {
-	private readonly fetchFn: WebhookFetchFn;
+	private readonly fetchFn: FetchFn;
+	private readonly secretStorage: SecretStorage;
 
-	public constructor(private readonly options: { getDb: () => PrismaClient | null; redis: NotifierRedis; fetchFn?: WebhookFetchFn }) {
+	public constructor(
+		private readonly options: { getDb: () => PrismaClient | null; redis: NotifierRedis; fetchFn?: FetchFn; secretStorage?: SecretStorage }
+	) {
 		this.fetchFn = options.fetchFn ?? fetch;
+		this.secretStorage = options.secretStorage ?? new SecretStorage({});
 	}
 
 	public async dispatch(event: SocialEvent): Promise<void> {
@@ -115,7 +118,7 @@ export class SocialDispatcher {
 	}
 
 	private async deliver(subscription: SocialSubscription, event: SocialEvent): Promise<void> {
-		const webhookToken = openWebhookToken(subscription.webhookToken);
+		const webhookToken = this.secretStorage.openWebhookToken(subscription.webhookToken);
 		if (!webhookToken) {
 			await this.markFailed(subscription, '웹훅 토큰을 복호할 수 없어요 (암호화 키 확인)');
 			return;

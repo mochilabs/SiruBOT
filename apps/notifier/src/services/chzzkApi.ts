@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { FetchFn } from '../utils/fetch.ts';
 
 const CHZZK_LIVE_STATUS_URL = 'https://api.chzzk.naver.com/polling/v2/channels';
 const CHZZK_LIVE_DETAIL_URL = 'https://api.chzzk.naver.com/service/v2/channels';
@@ -37,8 +38,6 @@ export interface ChzzkLiveStatus {
 	channelName: string | null;
 	thumbnailUrl: string | null;
 }
-
-export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 export class ChzzkApiError extends Error {
 	constructor(

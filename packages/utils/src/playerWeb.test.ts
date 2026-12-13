@@ -62,8 +62,17 @@ describe('playerWeb request contracts', () => {
 		expect(playerWebPlayRequestSchema.safeParse({ ...VALID_BASE, kind: 'play', uri: 'not-a-url' }).success).toBe(false);
 	});
 
-	it('rejects non-http(s) play uris (Lavalink 측 내부 fetch SSRF 방지)', () => {
-		for (const uri of ['file:///etc/passwd', 'data:text/plain,hi', 'ftp://example.com/x']) {
+	it('rejects non-http(s) and internal/private play uris (Lavalink 측 내부 fetch SSRF 방지)', () => {
+		for (const uri of [
+			'file:///etc/passwd',
+			'data:text/plain,hi',
+			'ftp://example.com/x',
+			'http://127.0.0.1:3002/api/health',
+			'http://169.254.169.254/latest/meta-data/',
+			'http://localhost/track',
+			'http://[::1]/track',
+			'http://data-api:3002/v1/status'
+		]) {
 			expect(playerWebPlayRequestSchema.safeParse({ ...VALID_BASE, kind: 'play', uri }).success).toBe(false);
 		}
 		expect(playerWebPlayRequestSchema.safeParse({ ...VALID_BASE, kind: 'play', uri: 'http://example.com/track' }).success).toBe(true);

@@ -81,15 +81,7 @@ function normalizeCarrierInput(raw: string): string {
 	return trimmed;
 }
 
-async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
-	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), timeoutMs);
-	try {
-		return await fetch(url, { signal: controller.signal });
-	} finally {
-		clearTimeout(timer);
-	}
-}
+// AbortSignal.timeout keeps the request bounded without a manual timer.
 
 function normalizeLegacyResponse(data: LegacyRestResponse): DeliveryTrackResult {
 	const progresses: DeliveryProgress[] = Array.isArray(data.progresses)
@@ -115,7 +107,7 @@ async function trackViaRest(carrierId: string, trackingNumber: string): Promise<
 	const url = `${DELIVERY_REST_BASE_URL}/carriers/${encodeURIComponent(carrierId)}/tracks/${encodeURIComponent(trackingNumber)}`;
 	let res: Response;
 	try {
-		res = await fetchWithTimeout(url, DELIVERY_TIMEOUT_MS);
+		res = await fetch(url, { signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS) });
 	} catch (e) {
 		throw new DeliveryError('delivery_unreachable', `택배 조회 서버에 연결할 수 없어요. (${e instanceof Error ? e.message : String(e)})`);
 	}
@@ -142,7 +134,7 @@ async function getCarriersCached(): Promise<DeliveryCarrier[]> {
 	if (carrierCache && Date.now() - carrierCache.at < CARRIER_CACHE_TTL_MS) return carrierCache.carriers;
 	let res: Response;
 	try {
-		res = await fetchWithTimeout(`${DELIVERY_REST_BASE_URL}/carriers`, DELIVERY_TIMEOUT_MS);
+		res = await fetch(`${DELIVERY_REST_BASE_URL}/carriers`, { signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS) });
 	} catch (e) {
 		throw new DeliveryError('delivery_unreachable', `택배사 목록을 불러오지 못했어요. (${e instanceof Error ? e.message : String(e)})`);
 	}

@@ -9,15 +9,14 @@ import { normalizeTrackEncoded } from '../lavalink/trackEncoded.ts';
 import { thrownName } from '../../../lib/thrownError.ts';
 import {
 	MixerRequestError,
+	retryOnMixerConflict,
 	type ArmRequestOptions,
 	type MixerAnnounceReceipt,
 	type MixerStateResponse,
 	type OverrideRequestOptions
 } from '../lavalink/mixerProtocol.ts';
 import type { MixerSettings } from '../../../services/guildSettings/types.ts';
-import * as guildMixer from '../../../services/guildSettings/mixer.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
-import type { GuildService } from '../../../services/guildService.ts';
 import type { PlayerNotifier } from '../lavalink/player/playerNotifier.ts';
 
 const MIXER_FILTER_KEY = 'mixer';
@@ -60,7 +59,7 @@ const MAX_OVERLAP_ELAPSED_MS = 20_000;
 
 export interface MixerServiceDeps {
 	logger: AppLogger;
-	guildService: GuildService;
+	getMixerSettings: (guildId: string) => Promise<MixerSettings>;
 	callTimeoutMs: number;
 	getPlayerNotifier: () => PlayerNotifier;
 	lavalink: LavalinkDeps;
@@ -215,26 +214,12 @@ export class MixerService {
 					signal: sig
 				});
 			try {
-				try {
-					await sendInvalidate(item.epoch, signal);
-				} catch (error: unknown) {
-					if (!(error instanceof MixerRequestError) || error.status !== 409) {
-						throw error;
-					}
-					if (typeof error.lastKnownEpoch === 'number') {
-						player.currentEpoch = Math.max(player.currentEpoch ?? item.epoch, error.lastKnownEpoch);
-					}
-					if (typeof error.v2WindowOpenAt === 'number') {
-						const waitMs = error.v2WindowOpenAt - Date.now() + 50;
-						if (waitMs > 0) {
-							const { promise: waitPromise, resolve: waitResolve } = Promise.withResolvers<void>();
-							setTimeout(waitResolve, waitMs);
-							await waitPromise;
-						}
-					}
-					const retryEpoch = Math.max(item.epoch, player.currentEpoch ?? item.epoch);
-					await sendInvalidate(retryEpoch, AbortSignal.timeout(this.deps.callTimeoutMs));
-				}
+				await retryOnMixerConflict(player, (isRetry) =>
+					sendInvalidate(
+						isRetry ? Math.max(item.epoch, player.currentEpoch ?? item.epoch) : item.epoch,
+						isRetry ? AbortSignal.timeout(this.deps.callTimeoutMs) : signal
+					)
+				);
 				item.resolve();
 			} catch (err: unknown) {
 				item.reject(err instanceof Error ? err : new Error(String(err)));
@@ -319,7 +304,7 @@ export class MixerService {
 		const target = { encoded: encodedTrack, node: player.node };
 		this.analysisTargets.set(player, target);
 		try {
-			const settings = await guildMixer.getMixerSettings(this.deps.guildService, player.guildId);
+			const settings = await this.deps.getMixerSettings(player.guildId);
 			if (!settings.automixEnabled) {
 				if (this.analysisTargets.get(player) === target) this.analysisTargets.delete(player);
 				return;
@@ -389,14 +374,6 @@ export class MixerService {
 		await this.ensureMixerFilter(player).catch(() => null);
 	}
 
-	public async clearNextLenient(player: Player, opts?: QueueMutationOptions): Promise<void> {
-		notifyQueueMutated(this.deps.lavalink, player as CustomPlayer, opts);
-	}
-	public async reconcileAfterResume(_player: Player): Promise<void> {}
-	public isPreloaded(_guildId: string): boolean {
-		return false;
-	}
-
 	public isOverlapActive(guildId: string): boolean {
 		return this.activeOverlaps.has(String(guildId));
 	}
@@ -413,23 +390,11 @@ export class MixerService {
 		return this.activeOverlaps.get(String(guildId)) ?? null;
 	}
 
-	public consumePreloaded(_guildId: string): boolean {
-		return false;
-	}
-
-	public consumeOverlapAbort(_guildId: string): boolean {
-		return false;
-	}
-
 	public markUnmanaged(guildId: string): void {
 		const gid = String(guildId);
 		this.activeOverlaps.delete(gid);
 		this.overlapStarts.delete(gid);
 		this.pendingInvalidate.delete(gid);
-	}
-
-	public takePreloadedIdentifier(_guildId: string): string | null {
-		return null;
 	}
 
 	public observeMixerEvent(payload: unknown): void {
@@ -455,7 +420,7 @@ export class MixerService {
 	}
 
 	public async setCrossfade(player: Player, enabled: boolean, durationMs?: number): Promise<MixerStateResponse> {
-		const settings = await guildMixer.getMixerSettings(this.deps.guildService, player.guildId);
+		const settings = await this.deps.getMixerSettings(player.guildId);
 		const crossfade = { ...crossfadePatch(settings), enabled, ...(durationMs === undefined ? {} : { durationMs: clampCrossfadeMs(durationMs) }) };
 		const res = (await this.patchSettings(player, { crossfade })) as MixerStateResponse;
 		this.notifyIfPlaying(player);
@@ -493,7 +458,7 @@ export class MixerService {
 	}
 
 	public async pushCrossfadeConfig(player: Player): Promise<void> {
-		const settings = await guildMixer.getMixerSettings(this.deps.guildService, player.guildId);
+		const settings = await this.deps.getMixerSettings(player.guildId);
 		try {
 			await this.patchSettings(player, {
 				crossfade: crossfadePatch(settings),

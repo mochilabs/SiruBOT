@@ -1,7 +1,5 @@
 import { z } from 'zod';
-
-const snowflake = z.string().regex(/^\d{17,20}$/, '올바른 ID 형식이 아니에요.');
-const nullableSnowflake = snowflake.nullable();
+import { nullableSnowflakeSchema as nullableSnowflake, snowflakeSchema as snowflake } from './snowflake.js';
 
 export const ticketStatusSchema = z.enum(['open', 'closed']);
 export type TicketStatus = z.infer<typeof ticketStatusSchema>;

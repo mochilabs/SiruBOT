@@ -9,9 +9,13 @@ export function h(type: string, style: Record<string, string | number>, children
 	return { type, props: { style: { display: 'flex', ...style }, children } };
 }
 
-/** Pass a data URI or Buffer: a remote URL makes the renderer fetch it itself, bypassing the SSRF boundary. */
+/** Pass a data URI: a remote URL makes the renderer fetch it itself, bypassing the SSRF boundary. */
 export function img(src: string, style: Record<string, string | number>): CardElement {
 	return { type: 'img', props: { src, style } };
+}
+
+export function round2(value: number): number {
+	return Math.round(value * 100) / 100;
 }
 
 export const CARD_FONT = 'Pretendard';

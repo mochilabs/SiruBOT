@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Search, Settings2, Trash2 } from "lucide-react";
-import useSWR from "swr";
 
 import { type AdminSocialSubscription,SocialEditDialog } from "@/components/admin/social-edit-dialog";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
@@ -16,7 +15,7 @@ import { SkeletonCard } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { useDebounce } from "@/hooks/use-debounce";
 import { notifyApiError } from "@/lib/notify";
-import { createApiFetcher } from "@/lib/swr";
+import { createApiFetcher, useAuthedSWR } from "@/lib/swr";
 
 const socialFetcher = createApiFetcher<{ subscriptions: AdminSocialSubscription[] }>("소셜 구독 목록을 불러오지 못했어요.");
 
@@ -42,9 +41,10 @@ export function SocialSubscriptionsPanel() {
 	if (statusFilter !== "all") params.set("status", statusFilter);
 	const swrKey = `/api/admin/social${params.toString() ? `?${params.toString()}` : ""}`;
 
-	const { data, error, isLoading, mutate } = useSWR<{ subscriptions: AdminSocialSubscription[] }>(
+	const { data, error, isLoading, mutate } = useAuthedSWR<{ subscriptions: AdminSocialSubscription[] }>(
 		swrKey,
-		socialFetcher,
+		"/admin",
+		{ fetcher: socialFetcher },
 	);
 
 	const subscriptions = data?.subscriptions ?? [];

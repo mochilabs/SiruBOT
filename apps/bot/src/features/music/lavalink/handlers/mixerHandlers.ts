@@ -6,7 +6,7 @@ import type { LavalinkDeps } from '../deps.ts';
 import { cancelPendingInvalidate, getTargetNextTrack, getTrackUid, notifyQueueMutated, type QueueMutationOptions } from '../queue/queueWrapper.ts';
 import { isTtsClip } from '../requester.ts';
 import { isSameEncodedTrack, isSameTrack, normalizeTrackEncoded, syncQueueToNowPlaying } from './playbackWatchdog.ts';
-import { MixerRequestError, type ArmRequestOptions } from '../mixerProtocol.ts';
+import { retryOnMixerConflict, type ArmRequestOptions } from '../mixerProtocol.ts';
 import { formatRecordError } from '../../application/trackService.ts';
 import { isOverrideInFlight, sendOverride } from './mixerOverride.ts';
 
@@ -181,48 +181,34 @@ export async function handleMixerNeedNext(deps: LavalinkDeps, player: CustomPlay
 
 	const target = getTargetNextTrack(player);
 	const key = randomUUID();
+	let retried = false;
 
 	try {
-		const options = await armOptions(deps, player, target);
-		if (stale() || getTrackUid(getTargetNextTrack(player)) !== getTrackUid(target)) return;
-		cancelPendingInvalidate(player);
-		options.epoch = player.currentEpoch;
-		// Recorded before the call: the mixer's TrackStart can arrive over the socket before the HTTP reply.
-		rememberArmedStart(player, options);
-		await deps.mixerService.arm(player, options, key);
-		player.mixerRuntime.lastTargetUid = getTrackUid(target);
+		await retryOnMixerConflict(
+			player,
+			async (isRetry) => {
+				const activeTarget = isRetry ? getTargetNextTrack(player) : target;
+				const options = await armOptions(deps, player, activeTarget);
+				if (stale() || getTrackUid(getTargetNextTrack(player)) !== getTrackUid(activeTarget)) return;
+				cancelPendingInvalidate(player);
+				options.epoch = player.currentEpoch;
+				// Recorded before the call: the mixer's TrackStart can arrive over the socket before the HTTP reply.
+				rememberArmedStart(player, options);
+				await deps.mixerService.arm(player, options, isRetry ? undefined : key);
+				player.mixerRuntime.lastTargetUid = getTrackUid(activeTarget);
+			},
+			() => {
+				rt(player).armedStart = null;
+				if (stale()) return false;
+				retried = true;
+				return true;
+			}
+		);
 	} catch (error: unknown) {
 		rt(player).armedStart = null;
-		if (!(error instanceof MixerRequestError) || error.status !== 409) {
-			deps.logger.warn(`[mixer] arm failed on guild ${player.guildId}: ${error instanceof Error ? error.message : String(error)}`);
-			return;
-		}
-
-		if (typeof error.lastKnownEpoch === 'number') {
-			player.currentEpoch = Math.max(player.currentEpoch, error.lastKnownEpoch);
-		}
-		if (typeof error.v2WindowOpenAt === 'number') {
-			const remainingWait = error.v2WindowOpenAt - Date.now() + 50;
-			if (remainingWait > 0) await sleep(remainingWait);
-		}
-
-		if (stale()) return;
-
-		try {
-			const latestTarget = getTargetNextTrack(player);
-			const options = await armOptions(deps, player, latestTarget);
-			if (stale() || getTrackUid(getTargetNextTrack(player)) !== getTrackUid(latestTarget)) return;
-			cancelPendingInvalidate(player);
-			options.epoch = player.currentEpoch;
-			rememberArmedStart(player, options);
-			await deps.mixerService.arm(player, options);
-			player.mixerRuntime.lastTargetUid = getTrackUid(latestTarget);
-		} catch (retryError) {
-			rt(player).armedStart = null;
-			deps.logger.error(
-				`[mixer] arm retry failed on guild ${player.guildId}: ${retryError instanceof Error ? retryError.message : String(retryError)}`
-			);
-		}
+		const msg = error instanceof Error ? error.message : String(error);
+		if (retried) deps.logger.error(`[mixer] arm retry failed on guild ${player.guildId}: ${msg}`);
+		else deps.logger.warn(`[mixer] arm failed on guild ${player.guildId}: ${msg}`);
 	}
 }
 

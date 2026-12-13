@@ -1,4 +1,15 @@
-import { emoji, emojiProgressBar, createContainer, formatTrack, formatTime, formatTimeToKorean, removeEmojis, volumeToEmoji } from '@sirubot/utils';
+import {
+	createContainer,
+	createSeparator,
+	createThumbnail,
+	emoji,
+	emojiProgressBar,
+	formatTime,
+	formatTimeToKorean,
+	formatTrack,
+	removeEmojis,
+	volumeToEmoji
+} from '@sirubot/utils';
 import {
 	ActionRowBuilder,
 	ButtonBuilder,
@@ -6,12 +17,9 @@ import {
 	MediaGalleryBuilder,
 	MediaGalleryItemBuilder,
 	SectionBuilder,
-	SeparatorBuilder,
-	SeparatorSpacingSize,
 	StringSelectMenuBuilder,
 	StringSelectMenuOptionBuilder,
-	TextDisplayBuilder,
-	ThumbnailBuilder
+	TextDisplayBuilder
 } from 'discord.js';
 import { Player, Track } from 'lavalink-client';
 import { getUserQueuedTracks, remainingUntilQueueEnd } from '../../lavalink/autoPlayRelated.ts';
@@ -93,7 +101,6 @@ export function controllerView({ player, volume, nowPlayingCardUrl, panel = fals
 
 	const trackLines = buildTrackDisplay(player, current, { progressEmoji: !nowPlayingCardUrl });
 	const nowplayingTextDisplay = new TextDisplayBuilder().setContent([...(playbackLabel ? [playbackLabel] : []), ...trackLines].join('\n'));
-	const thumbnail = new ThumbnailBuilder();
 
 	const prevButton = new ButtonBuilder()
 		.setCustomId(controllerId.encode('prev'))
@@ -130,8 +137,7 @@ export function controllerView({ player, volume, nowPlayingCardUrl, panel = fals
 		containerComponent.addMediaGalleryComponents(gallery);
 	} else if (current?.info.artworkUrl) {
 		const titleSection = new SectionBuilder().addTextDisplayComponents(nowplayingTextDisplay);
-		thumbnail.setURL(current.info.artworkUrl);
-		titleSection.setThumbnailAccessory(thumbnail);
+		titleSection.setThumbnailAccessory(createThumbnail(current.info.artworkUrl));
 		containerComponent.addSectionComponents(titleSection);
 	} else {
 		containerComponent.addTextDisplayComponents(nowplayingTextDisplay);
@@ -153,7 +159,7 @@ export function controllerView({ player, volume, nowPlayingCardUrl, panel = fals
 				)
 			);
 			// divider 없는 SeparatorBuilder만 spacing과 함께 여백을 만든다.
-			containerComponent.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
+			containerComponent.addSeparatorComponents(createSeparator().setDivider(false));
 
 			const previewLines = queuedTracks.slice(0, QUEUE_PREVIEW_COUNT).map((track, index) => {
 				const title = formatTrack(track, { showLength: false, titleLength: { maxLength: 60 } });
@@ -164,7 +170,7 @@ export function controllerView({ player, volume, nowPlayingCardUrl, panel = fals
 				preview.push(new TextDisplayBuilder().setContent(`-# 외 ${queueCount - QUEUE_PREVIEW_COUNT}곡 더`));
 			}
 			containerComponent.addTextDisplayComponents(...preview);
-			containerComponent.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
+			containerComponent.addSeparatorComponents(createSeparator().setDivider(false));
 
 			if (queueCount > QUEUE_PREVIEW_COUNT) containerComponent.addActionRowComponents(queueViewRow());
 		}

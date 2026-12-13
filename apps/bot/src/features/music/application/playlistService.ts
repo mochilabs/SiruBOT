@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import { advisoryXactLock } from '@sirubot/utils/advisoryLock';
 import { Track } from 'lavalink-client';
+import { AppError } from '../../../lib/appError.ts';
 import { isrcFields } from './recordingLink.ts';
 import { extractTrackData } from './trackData.ts';
 
@@ -42,10 +43,10 @@ export class PlaylistService {
 
 	public async createPlaylist(userId: string, name: string, description?: string) {
 		name = name.trim();
-		if (!name || name.length > 80) throw new Error('플레이리스트 이름은 1~80자로 입력해 주세요.');
+		if (!name || name.length > 80) throw new AppError('invalid_input', '플레이리스트 이름은 1~80자로 입력해 주세요.');
 		await this.deps.db.user.upsert({ where: { id: userId }, create: { id: userId }, update: {} });
 		if (name === FAVORITES_PLAYLIST_NAME) {
-			throw new Error('이름으로 "즐겨찾기"는 사용할 수 없어요. 이건 기본 제공되는 플레이리스트예요.');
+			throw new AppError('invalid_input', '이름으로 "즐겨찾기"는 사용할 수 없어요. 이건 기본 제공되는 플레이리스트예요.');
 		}
 
 		// Same advisory-lock key as the dashboard's POST /api/playlists, so both processes serialize.
@@ -54,7 +55,7 @@ export class PlaylistService {
 				await advisoryXactLock(tx, `playlist-create:${userId}:${name}`);
 				const existing = await tx.playlist.count({ where: { userId, name } });
 				if (existing > 0) {
-					throw new Error('이미 같은 이름의 플레이리스트가 존재해요.');
+					throw new AppError('conflict', '이미 같은 이름의 플레이리스트가 존재해요.');
 				}
 				return tx.playlist.create({
 					data: {
@@ -67,7 +68,7 @@ export class PlaylistService {
 		} catch (error) {
 			// The unique index is the final guard if two processes race past the advisory lock.
 			if (typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002') {
-				throw new Error('이미 같은 이름의 플레이리스트가 존재해요.');
+				throw new AppError('conflict', '이미 같은 이름의 플레이리스트가 존재해요.');
 			}
 			throw error;
 		}
@@ -75,17 +76,27 @@ export class PlaylistService {
 
 	public async deletePlaylist(userId: string, name: string) {
 		if (name === FAVORITES_PLAYLIST_NAME) {
-			throw new Error('기본 플레이리스트인 "즐겨찾기"는 삭제할 수 없어요.');
+			throw new AppError('forbidden', '기본 플레이리스트인 "즐겨찾기"는 삭제할 수 없어요.');
 		}
 
 		const playlist = await this.getPlaylistByName(userId, name);
 		if (!playlist) {
-			throw new Error('플레이리스트를 찾을 수 없어요.');
+			throw new AppError('not_found', '플레이리스트를 찾을 수 없어요.');
 		}
 
 		await this.deps.db.playlist.delete({
 			where: { id: playlist.id }
 		});
+	}
+
+	public async deleteById(userId: string, playlistId: string): Promise<boolean> {
+		const playlist = await this.getPlaylistById(userId, playlistId);
+		if (!playlist) return false;
+		if (playlist.name === FAVORITES_PLAYLIST_NAME) {
+			throw new AppError('forbidden', '기본 플레이리스트인 "즐겨찾기"는 삭제할 수 없어요.');
+		}
+		await this.deps.db.playlist.delete({ where: { id: playlist.id } });
+		return true;
 	}
 
 	public async addTrack(userId: string, playlistName: string, track: Track) {
@@ -94,7 +105,7 @@ export class PlaylistService {
 			if (playlistName === FAVORITES_PLAYLIST_NAME) {
 				playlist = await this.getOrCreateFavoritesPlaylist(userId);
 			} else {
-				throw new Error('플레이리스트를 찾을 수 없어요.');
+				throw new AppError('not_found', '플레이리스트를 찾을 수 없어요.');
 			}
 		}
 
@@ -114,7 +125,7 @@ export class PlaylistService {
 
 			if (isFavorites) {
 				const existingTrack = await tx.playlistTrack.count({ where: { playlistId, trackId: data.id } });
-				if (existingTrack > 0) throw new Error('이미 즐겨찾기에 추가된 곡이에요.');
+				if (existingTrack > 0) throw new AppError('conflict', '이미 즐겨찾기에 추가된 곡이에요.');
 			}
 
 			const maxPositionResult = await tx.playlistTrack.aggregate({
@@ -139,7 +150,7 @@ export class PlaylistService {
 	public async removeTrack(userId: string, playlistName: string, position: number) {
 		const playlist = await this.getPlaylistByName(userId, playlistName);
 		if (!playlist) {
-			throw new Error('플레이리스트를 찾을 수 없어요.');
+			throw new AppError('not_found', '플레이리스트를 찾을 수 없어요.');
 		}
 
 		const track = await this.deps.db.playlistTrack.findUnique({
@@ -152,7 +163,7 @@ export class PlaylistService {
 		});
 
 		if (!track) {
-			throw new Error('해당 위치에 곡이 없어요.');
+			throw new AppError('not_found', '해당 위치에 곡이 없어요.');
 		}
 
 		// Keep positions dense: the dashboard reorder endpoint addresses rows by position index.
@@ -163,6 +174,22 @@ export class PlaylistService {
 				data: { position: { decrement: 1 } }
 			})
 		]);
+	}
+
+	public async removeEntryById(userId: string, playlistId: string, entryId: string): Promise<boolean> {
+		return await this.deps.db.$transaction(async (tx) => {
+			await advisoryXactLock(tx, `playlist:${playlistId}`);
+			const playlist = await tx.playlist.findFirst({ where: { id: playlistId, userId } });
+			if (!playlist) return false;
+			const entry = await tx.playlistTrack.findFirst({ where: { id: entryId, playlistId } });
+			if (!entry) return false;
+			await tx.playlistTrack.delete({ where: { id: entry.id } });
+			await tx.playlistTrack.updateMany({
+				where: { playlistId, position: { gt: entry.position } },
+				data: { position: { decrement: 1 } }
+			});
+			return true;
+		});
 	}
 
 	public async getUserPlaylists(userId: string) {
@@ -177,10 +204,16 @@ export class PlaylistService {
 		});
 	}
 
+	public async getPlaylistById(userId: string, playlistId: string) {
+		return await this.deps.db.playlist.findFirst({
+			where: { id: playlistId, userId }
+		});
+	}
+
 	public async getPlaylistTracks(userId: string, name: string) {
 		const playlist = await this.getPlaylistByName(userId, name);
 		if (!playlist) {
-			throw new Error('플레이리스트를 찾을 수 없어요.');
+			throw new AppError('not_found', '플레이리스트를 찾을 수 없어요.');
 		}
 
 		const tracks = await this.deps.db.playlistTrack.findMany({

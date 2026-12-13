@@ -10,30 +10,15 @@ import { auth, signIn } from "@/lib/auth";
 import { getHomeTopTracks } from "@/lib/home-top-tracks";
 import { getSessionTokenState } from "@/lib/session-token";
 
+import { sanitizeCallbackUrl } from "./sanitize-callback-url";
+
 interface LoginPageProps {
 	searchParams: Promise<{ callbackUrl?: string }>;
 }
 
-/** 오픈 리다이렉트 방지 및 동일 오리진 절대 URL을 상대 경로로 정규화 */
-function sanitizeCallbackUrl(raw: string | undefined, requestHost: string | null): string {
-	if (!raw) return "/servers";
-	// Browsers treat backslashes as slashes for http(s) URLs, so "/\evil.com" would leave the site.
-	if (raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\") && !/[\u0000-\u001f\u007f]/.test(raw)) return raw;
-	if (requestHost) {
-		try {
-			const parsed = new URL(raw);
-			if (parsed.host === requestHost) {
-				return `${parsed.pathname}${parsed.search}${parsed.hash}` || "/servers";
-			}
-		} catch {
-		}
-	}
-	return "/servers";
-}
-
 export default async function LoginPage({ searchParams }: LoginPageProps) {
 	const [{ callbackUrl }, headerList] = await Promise.all([searchParams, headers()]);
-	const requestHost = headerList.get("x-forwarded-host") ?? headerList.get("host");
+	const requestHost = headerList.get("x-forwarded-host")?.split(",")[0]?.trim() || headerList.get("host");
 	const redirectTarget = sanitizeCallbackUrl(callbackUrl, requestHost);
 
 	// 토큰 없는 좀비 세션을 리다이렉트하면 /login 무한 루프에 빠지므로 유효 토큰 확인 필수

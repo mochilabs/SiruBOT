@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { socialEventSchema, type SocialEvent } from '@sirubot/utils';
 import { safeFetch } from '@sirubot/utils/safeFetch';
+import type { FetchFn } from '../utils/fetch.ts';
 import { getLogger } from '../utils/logger.ts';
 
 const logger = getLogger('youtubeWebSub');
@@ -14,8 +15,6 @@ const YOUTUBE_HUB_URL = 'https://pubsubhubbub.appspot.com/';
 // 유튜브 WebSub 최대 lease(약 5일); 만료 전 스케줄러가 재등록해요.
 export const YOUTUBE_LEASE_SECONDS = 432_000;
 
-export type YouTubeFetchFn = (input: string, init?: RequestInit) => Promise<Response>;
-
 const feedParser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_' });
 
 function uploadsFeedUrl(channelId: string): string {
@@ -27,7 +26,7 @@ export async function subscribeYouTubeChannel(options: {
 	callbackUrl: string;
 	secret: string;
 	leaseSeconds?: number;
-	fetchFn?: YouTubeFetchFn;
+	fetchFn?: FetchFn;
 }): Promise<boolean> {
 	const fetchFn = options.fetchFn ?? fetch;
 	const leaseSeconds = options.leaseSeconds ?? YOUTUBE_LEASE_SECONDS;
@@ -64,7 +63,7 @@ export function verifyWebSubSignature(rawBody: string, header: string | undefine
 	return timingSafeEqual(actual, expected);
 }
 
-export async function fetchYouTubeUploadsFeed(channelId: string, fetchFn: YouTubeFetchFn = fetch): Promise<string> {
+export async function fetchYouTubeUploadsFeed(channelId: string, fetchFn: FetchFn = fetch): Promise<string> {
 	const response = await fetchFn(uploadsFeedUrl(channelId), {
 		headers: { 'User-Agent': USER_AGENT, Accept: 'application/atom+xml, application/xml, text/xml, */*' },
 		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
@@ -94,7 +93,7 @@ function youTubePageUrl(raw: string): string {
 	return `https://www.youtube.com${url.pathname}${url.search}`;
 }
 
-export async function resolveYouTubeChannel(input: string, fetchFn: YouTubeFetchFn = safeFetch): Promise<ResolvedYouTubeChannel> {
+export async function resolveYouTubeChannel(input: string, fetchFn: FetchFn = safeFetch): Promise<ResolvedYouTubeChannel> {
 	const trimmed = input.trim();
 	const direct = trimmed.match(/(UC[\w-]{22})/);
 	if (direct) return { channelId: direct[1], channelName: null };

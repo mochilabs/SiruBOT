@@ -6,7 +6,6 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { ChartBar, House, ListMusic, Server, User } from "lucide-react";
-import useSWR from "swr";
 
 import type { EnrichedGuild } from "@/components/servers/guild-card.types";
 import {
@@ -20,6 +19,7 @@ import {
 	CommandShortcut,
 } from "@/components/ui/command";
 import { discordGuildIconUrl } from "@/lib/discord-cdn";
+import { useAuthedSWR } from "@/lib/swr";
 import { useUIStore } from "@/store/use-ui-store";
 
 interface CommandItemData {
@@ -70,7 +70,7 @@ export function GlobalCommandPalette() {
 		return () => document.removeEventListener("keydown", handler);
 	}, [open, setOpen]);
 
-	const { data: serverList } = useSWR<{ guilds: EnrichedGuild[] }>(open && status === "authenticated" ? "/api/servers" : null);
+	const { data: serverList } = useAuthedSWR<{ guilds: EnrichedGuild[] }>(open ? "/api/servers" : null, null);
 
 	const serverItems = useMemo<CommandItemData[]>(() => {
 		const installed = (serverList?.guilds ?? []).filter((guild) => guild.isInstalled);

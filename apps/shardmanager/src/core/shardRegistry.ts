@@ -256,7 +256,7 @@ export class ShardRegistry {
 			if (now - info.lastHeartbeat <= HEARTBEAT_TIMEOUT_MS) continue;
 
 			logger.warn(`Process ${wsId} heartbeat timeout (shards: [${info.shardIds.join(', ')}])`);
-			this.notifier.shardHeartbeatTimeout(wsId, info.shardIds);
+			this.notifier.shardHeartbeatTimeout(wsId, info.shardIds, info.hostname);
 			info.status = 'disconnected';
 			try {
 				info.wsConnection.close();

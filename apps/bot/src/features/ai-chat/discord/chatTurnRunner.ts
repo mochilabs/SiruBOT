@@ -1,13 +1,14 @@
 import { ChatServiceError, type AiChat, type ChatConfig, type ChatImage } from '../application/aiChatService.ts';
 import type { AiToolContext } from '../application/aiTools/index.ts';
 import { toolConfirmText } from './views/toolConfirm.ts';
-import { errorPayload, finalPayload, livePayload, statusPayload, stoppedPayload } from './views/chatView.ts';
+import { errorPayload, finalPayloads, livePayload, statusPayload, stoppedPayload, type ChatPayload } from './views/chatView.ts';
 
 const GENERIC_ERROR_TEXT = '일시적인 오류가 발생했어요. 잠시 후 다시 시도해 주세요.';
 
 export interface ChatTurnScreen {
 	create(cancelKey: string): Promise<{ id: string }>;
-	edit(payload: ReturnType<typeof livePayload>): Promise<unknown>;
+	edit(payload: ChatPayload): Promise<unknown>;
+	sendFollowUp?(payload: ChatPayload): Promise<unknown>;
 	confirm(title: string, description: string): Promise<boolean>;
 }
 
@@ -85,7 +86,11 @@ export async function runChatTurnToScreen(invocation: ChatTurnInvocation): Promi
 			return;
 		}
 
-		await edit(finalPayload(answer, { memoryUpdated }));
+		const [firstPayload, ...followUps] = finalPayloads(answer, { memoryUpdated });
+		if (firstPayload) await edit(firstPayload);
+		for (const followUp of followUps) {
+			await invocation.screen.sendFollowUp?.(followUp).catch(() => undefined);
+		}
 	} finally {
 		invocation.releaseChatAbort(cancelKey);
 	}

@@ -84,117 +84,109 @@ export const GET = createGuildApiHandler({
       days = parsed.data;
     }
 
-    try {
-      const guild = await db.guild.findUnique({ where: { id: guildId } });
-      if (!guild) {
-        return NextResponse.json(
-          { error: "봇이 설치된 서버가 아니에요." },
-          { status: 404 },
-        );
-      }
-
-      const since =
-        days === "safe" ? null : new Date(Date.now() - days * 24 * 3600 * 1000);
-      const where = {
-        guildId,
-        ...(since ? { createdAt: { gte: since } } : {}),
-      };
-
-      const [totalPlays, groupedTracks, groupedRequesters, historyRows, periodAggregate] =
-        await Promise.all([
-          db.guildTrackHistory.count({ where }),
-          db.guildTrackHistory.groupBy({
-            by: ["trackId"],
-            where,
-            _count: { trackId: true },
-            orderBy: { _count: { trackId: "desc" } },
-            take: 10,
-          }),
-          db.guildTrackHistory.groupBy({
-            by: ["userId"],
-            where: { ...where, userId: { not: null } },
-            _count: { userId: true },
-            orderBy: { _count: { userId: "desc" } },
-            take: 10,
-          }),
-          db.$queryRaw<{ date: string; count: bigint }[]>`
-            SELECT to_char(((h."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul')::date, 'YYYY-MM-DD') AS date,
-                   count(*) AS count
-            FROM "GuildTrackHistory" h
-            WHERE h."guildId" = ${guildId}
-              ${since ? Prisma.sql`AND h."createdAt" >= ${since}` : Prisma.empty}
-            GROUP BY 1
-            ORDER BY 1`,
-          db.guildTrackHistory.aggregate({
-            where,
-            _min: { createdAt: true },
-            _max: { createdAt: true },
-          }),
-        ]);
-
-      const trackIds = groupedTracks.map((row) => row.trackId);
-      const tracks =
-        trackIds.length > 0
-          ? await db.track.findMany({
-              where: { id: { in: trackIds } },
-              select: {
-                id: true,
-                title: true,
-                artist: true,
-                thumbnail: true,
-                url: true,
-                duration: true,
-              },
-            })
-          : [];
-      const trackMap = new Map(tracks.map((track) => [track.id, track]));
-
-      const topTracks: StatsTopTrack[] = groupedTracks.flatMap((row) => {
-        const track = trackMap.get(row.trackId);
-        if (!track) return [];
-        return [
-          {
-            trackId: row.trackId,
-            title: track.title,
-            artist: track.artist,
-            thumbnail: track.thumbnail,
-            url: track.url,
-            duration: track.duration,
-            count: row._count.trackId,
-          },
-        ];
-      });
-
-      const baseRequesters = groupedRequesters.flatMap(
-        (row) => (row.userId ? [{ userId: row.userId, count: row._count.userId }] : []),
-      );
-      const topRequesters = await enrichRequesters(guildId, baseRequesters);
-
-      const dailyCounts = historyRows
-        .map((row) => ({ date: row.date, count: Number(row.count) }))
-        .sort((a, b) => a.date.localeCompare(b.date));
-
-      return NextResponse.json({
-        ok: true as const,
-        range: {
-          days,
-          since: since ? since.toISOString() : null,
-        },
-        totalPlays,
-        topTracks,
-        topRequesters,
-        dailyCounts,
-        period: {
-          first: periodAggregate._min.createdAt?.toISOString() ?? null,
-          last: periodAggregate._max.createdAt?.toISOString() ?? null,
-        },
-      } satisfies StatsServerStatsResponse);
-    } catch (error) {
-      console.error("Failed to fetch server stats:", error);
+    const guild = await db.guild.findUnique({ where: { id: guildId } });
+    if (!guild) {
       return NextResponse.json(
-        { error: "통계를 불러오지 못했어요." },
-        { status: 500 },
+        { error: "봇이 설치된 서버가 아니에요." },
+        { status: 404 },
       );
     }
+
+    const since =
+      days === "safe" ? null : new Date(Date.now() - days * 24 * 3600 * 1000);
+    const where = {
+      guildId,
+      ...(since ? { createdAt: { gte: since } } : {}),
+    };
+
+    const [totalPlays, groupedTracks, groupedRequesters, historyRows, periodAggregate] =
+      await Promise.all([
+        db.guildTrackHistory.count({ where }),
+        db.guildTrackHistory.groupBy({
+          by: ["trackId"],
+          where,
+          _count: { trackId: true },
+          orderBy: { _count: { trackId: "desc" } },
+          take: 10,
+        }),
+        db.guildTrackHistory.groupBy({
+          by: ["userId"],
+          where: { ...where, userId: { not: null } },
+          _count: { userId: true },
+          orderBy: { _count: { userId: "desc" } },
+          take: 10,
+        }),
+        db.$queryRaw<{ date: string; count: bigint }[]>`
+          SELECT to_char(((h."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul')::date, 'YYYY-MM-DD') AS date,
+                 count(*) AS count
+          FROM "GuildTrackHistory" h
+          WHERE h."guildId" = ${guildId}
+            ${since ? Prisma.sql`AND h."createdAt" >= ${since}` : Prisma.empty}
+          GROUP BY 1
+          ORDER BY 1`,
+        db.guildTrackHistory.aggregate({
+          where,
+          _min: { createdAt: true },
+          _max: { createdAt: true },
+        }),
+      ]);
+
+    const trackIds = groupedTracks.map((row) => row.trackId);
+    const tracks =
+      trackIds.length > 0
+        ? await db.track.findMany({
+            where: { id: { in: trackIds } },
+            select: {
+              id: true,
+              title: true,
+              artist: true,
+              thumbnail: true,
+              url: true,
+              duration: true,
+            },
+          })
+        : [];
+    const trackMap = new Map(tracks.map((track) => [track.id, track]));
+
+    const topTracks: StatsTopTrack[] = groupedTracks.flatMap((row) => {
+      const track = trackMap.get(row.trackId);
+      if (!track) return [];
+      return [
+        {
+          trackId: row.trackId,
+          title: track.title,
+          artist: track.artist,
+          thumbnail: track.thumbnail,
+          url: track.url,
+          duration: track.duration,
+          count: row._count.trackId,
+        },
+      ];
+    });
+
+    const baseRequesters = groupedRequesters.flatMap(
+      (row) => (row.userId ? [{ userId: row.userId, count: row._count.userId }] : []),
+    );
+    const topRequesters = await enrichRequesters(guildId, baseRequesters);
+
+    const dailyCounts = historyRows
+      .map((row) => ({ date: row.date, count: Number(row.count) }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    return NextResponse.json({
+      ok: true as const,
+      range: {
+        days,
+        since: since ? since.toISOString() : null,
+      },
+      totalPlays,
+      topTracks,
+      topRequesters,
+      dailyCounts,
+      period: {
+        first: periodAggregate._min.createdAt?.toISOString() ?? null,
+        last: periodAggregate._max.createdAt?.toISOString() ?? null,
+      },
+    } satisfies StatsServerStatsResponse);
   },
 });

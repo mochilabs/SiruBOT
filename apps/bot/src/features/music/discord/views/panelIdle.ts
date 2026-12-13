@@ -1,13 +1,5 @@
-import { createContainer, emoji } from '@sirubot/utils';
-import {
-	ActionRowBuilder,
-	ButtonBuilder,
-	ButtonStyle,
-	SeparatorBuilder,
-	SeparatorSpacingSize,
-	StringSelectMenuBuilder,
-	TextDisplayBuilder
-} from 'discord.js';
+import { createContainer, createSeparator, emoji } from '@sirubot/utils';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, TextDisplayBuilder } from 'discord.js';
 import { panelId } from '../customIds.ts';
 
 export interface PanelRecentTrack {
@@ -48,7 +40,7 @@ export function panelIdleView(options: PanelIdleOptions) {
 	);
 
 	if (options.recent.length > 0) {
-		container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
+		container.addSeparatorComponents(createSeparator().setDivider(false));
 		container.addTextDisplayComponents(
 			new TextDisplayBuilder().setContent(
 				[

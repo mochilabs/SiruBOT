@@ -68,10 +68,11 @@ export async function handleCustomCommandSlashInteraction(interaction: ChatInput
 			react: async (emojiInput) => (await interaction.fetchReply()).react(emojiInput),
 			pin: async () => (await interaction.fetchReply()).pin(),
 			delete: async () => interaction.deleteReply()
-		}
+		},
+		deleteTimers: container.customCommandTimers
 	};
 
-	container.usageRecorder?.record(interaction.guildId, usageFeatureKey('msg', 'custom-command'), interaction.user.id);
+	container.usageRecorder?.record(interaction.guildId, usageFeatureKey('msg', 'custom-command'));
 	const result = await runCustomCommandSpec(entry.spec, ctx);
 	const notice = customCommandNotice(result, `\`/${entry.name}\``);
 	if (notice) await notify(notice);

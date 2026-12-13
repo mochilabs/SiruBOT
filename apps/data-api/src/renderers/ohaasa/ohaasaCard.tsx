@@ -1,8 +1,8 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { CARD_FONT } from '@sirubot/cards';
 import { ZODIAC_MAP } from '../../providers/types.ts';
 import type { IconName } from '../shared/icons.ts';
-import { Box, Icon, renderCardPng } from '../shared/takumiKit.tsx';
+import { Box, ellipsis, Icon, renderCardPng } from '../shared/takumiKit.tsx';
 
 interface ZodiacTheme {
 	primary: string;
@@ -45,7 +45,6 @@ const W = 960;
 const PAD = 16;
 
 const SHADOW = '0 1px 4px rgba(0, 0, 0, 0.85)';
-const ellipsis = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const satisfies CSSProperties;
 
 const ZODIAC_ICON_NAMES = [
 	'aries',

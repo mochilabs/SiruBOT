@@ -1,13 +1,12 @@
 import { z } from 'zod';
 import { isValidRolePanelEmoji, rolePanelEmojiKey } from './rolePanel.js';
+import { snowflakeSchema as snowflake } from './snowflake.js';
 
 export const STARBOARD_DEFAULT_EMOJI = '⭐';
 export const STARBOARD_THRESHOLD_MIN = 1;
 export const STARBOARD_THRESHOLD_MAX = 50;
 export const STARBOARD_THRESHOLD_DEFAULT = 3;
 export const STARBOARD_IGNORED_CHANNELS_MAX = 25;
-
-const snowflake = z.string().regex(/^\d{17,20}$/, '올바른 ID 형식이 아니에요.');
 
 const emojiSchema = z
 	.string()

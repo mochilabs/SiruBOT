@@ -35,7 +35,7 @@ Every route, in order:
 
 - Mutations use POST/PUT/PATCH/DELETE; GET read-only. Codes: 401 / 403 / 400 / 429 / 502 upstream / 500.
 - Client on 401: `router.push("/api/auth/signin?callbackUrl=...")`; avoid redirect loops (`login/page.tsx`).
-- Admin-only infra routes (`api/shards/route.ts`): `isDashboardAdmin` from `DASHBOARD_ADMIN_IDS`, **fail-closed** — unset blocks everyone.
+- Admin-only infra routes (`api/data-api/route.ts`, `api/admin/*`): `isDashboardAdmin` from `DASHBOARD_ADMIN_IDS`, **fail-closed** — unset blocks everyone.
 - Refs: `api/servers/[id]/channels/route.ts`, `api/servers/[id]/settings/route.ts`.
 
 ## data-api proxy — src/lib/data-api/ (`client.ts`, `player-web.ts`, `jtc.ts`, `guild-members.ts`)

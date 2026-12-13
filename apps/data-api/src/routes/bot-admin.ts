@@ -27,7 +27,7 @@ export function registerBotAdminRoutes(fastify: FastifyInstance): void {
 			});
 			if (!result.ok) {
 				return replyBotRelayFailure(reply, result.reason, {
-					code: 'bot_admin_rejected',
+					code: result.code ?? 'bot_admin_rejected',
 					message: result.message,
 					fallback: '봇 제어 요청을 처리하지 못했어요.'
 				});

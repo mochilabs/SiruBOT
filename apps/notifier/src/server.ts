@@ -9,10 +9,12 @@ import health from './routes/health.ts';
 import pubsubRoutes from './routes/pubsub.ts';
 import { eventsubRoutes } from './routes/eventsub.ts';
 import subscriptionRoutes from './routes/social.ts';
+import socialLookupRoutes from './routes/socialLookup.ts';
 import type { SocialDispatcher } from './services/dispatcher.ts';
 import type { SocialWebhookHub } from './services/webhookHub.ts';
 import type { TwitchApiClient } from './services/twitchApi.ts';
 import type { NotifierRedis } from './services/redis.ts';
+import { SecretStorage } from './services/secretStorage.ts';
 
 export async function buildServer(
 	env: Env,
@@ -22,6 +24,7 @@ export async function buildServer(
 		hub: SocialWebhookHub;
 		twitchClient: TwitchApiClient | null;
 		redis: NotifierRedis;
+		secretStorage?: SecretStorage;
 	}
 ) {
 	const fastify = Fastify({
@@ -39,7 +42,7 @@ export async function buildServer(
 
 	const guard = requireAuth(env.notifierAuthKey!);
 	await health(fastify);
-	await pubsubRoutes(fastify, { dispatcher: services.dispatcher, hubSecret: env.YOUTUBE_HUB_SECRET ?? '' });
+	await pubsubRoutes(fastify, { dispatcher: services.dispatcher, hubSecret: env.YOUTUBE_HUB_SECRET ?? '', getDb: services.getDb });
 	await eventsubRoutes(fastify, { dispatcher: services.dispatcher, secret: env.TWITCH_EVENTSUB_SECRET ?? '' });
 	await subscriptionRoutes(fastify, {
 		guard,
@@ -47,7 +50,11 @@ export async function buildServer(
 		hub: services.hub,
 		twitchClient: services.twitchClient,
 		redis: services.redis,
-		fetchFn: fetch
+		secretStorage: services.secretStorage ?? new SecretStorage(env)
+	});
+	await socialLookupRoutes(fastify, {
+		guard,
+		twitchClient: services.twitchClient
 	});
 	return { fastify };
 }

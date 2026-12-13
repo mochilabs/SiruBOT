@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { redisIdSchema } from './redisChannels.js';
+import { nullableSnowflakeSchema as nullableSnowflake, snowflakeSchema as snowflake } from './snowflake.js';
 
 // customId embeds roleId so posted buttons keep their original role even if edited later.
 
@@ -21,9 +22,6 @@ export const ROLE_PANEL_MAX_REACTIONS = 20;
 
 export const rolePanelButtonStyles = ['secondary', 'primary', 'success', 'danger'] as const;
 export type RolePanelButtonStyle = (typeof rolePanelButtonStyles)[number];
-
-const snowflake = z.string().regex(/^\d{17,20}$/, '올바른 ID 형식이 아니에요.');
-const nullableSnowflake = snowflake.nullable();
 
 // Built with the constructor: a `v`-flag literal fails to parse at lower targets.
 const UNICODE_EMOJI = new RegExp('^\\p{RGI_Emoji}$', 'v');
@@ -127,7 +125,7 @@ export const rolePanelCreateSchema = z
 	})
 	.superRefine((value, ctx) => {
 		const reason = value.mode === 'reaction' ? validateReactionButtons(value.buttons) : null;
-		if (reason) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['buttons'], message: reason });
+		if (reason) ctx.addIssue({ code: 'custom', path: ['buttons'], message: reason });
 	});
 
 export const rolePanelUpdateSchema = z
@@ -144,7 +142,7 @@ export const rolePanelUpdateSchema = z
 	})
 	.superRefine((value, ctx) => {
 		const reason = value.mode === 'reaction' && value.buttons ? validateReactionButtons(value.buttons) : null;
-		if (reason) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['buttons'], message: reason });
+		if (reason) ctx.addIssue({ code: 'custom', path: ['buttons'], message: reason });
 	});
 
 export const roleValidationRequestSchema = z.object({

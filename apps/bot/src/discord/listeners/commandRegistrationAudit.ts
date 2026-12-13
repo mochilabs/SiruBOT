@@ -8,9 +8,8 @@ export class CommandRegistrationAudit extends Listener {
 	public override async run() {
 		// once: true는 피스 unload 경합이 있어 수동 비활성화해요.
 		this.enabled = false;
-		const { client, logger } = this.container;
-		const shard = client.shard;
-		if (shard && !shard.ids.includes(0)) return;
+		const { client, logger, shardInfo } = this.container;
+		if (shardInfo && !shardInfo.shardIds.includes(0)) return;
 		if (!client.application) return;
 
 		try {

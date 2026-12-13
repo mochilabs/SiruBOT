@@ -1,6 +1,7 @@
 import { BoundedMap } from "@sirubot/utils/boundedMap";
 
 import { isRedisEnabled, redisGet, redisSet } from "@/lib/redis";
+import type { DiscordGuild } from "@/types/discord";
 
 const MANAGE_GUILD = BigInt(0x20);
 const ADMINISTRATOR = BigInt(0x8);
@@ -105,6 +106,43 @@ export interface GuildMeta {
   icon: string | null;
 }
 
+export type UserDiscordGuildsResult =
+  | { status: "ok"; guilds: DiscordGuild[] }
+  | { status: "invalid-token" }
+  | { status: "unavailable"; retryable: boolean }
+  | { status: "error" };
+
+export async function fetchUserDiscordGuilds(
+  accessToken: string,
+): Promise<UserDiscordGuildsResult> {
+  try {
+    const res = await fetch("https://discord.com/api/v10/users/@me/guilds", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
+    });
+    if (res.status === 401) {
+      return { status: "invalid-token" };
+    }
+    if (res.status === 429) {
+      return { status: "unavailable", retryable: false };
+    }
+    if (res.status >= 500) {
+      return { status: "unavailable", retryable: true };
+    }
+    if (!res.ok) {
+      return { status: "error" };
+    }
+    const guilds: unknown = await res.json();
+    return {
+      status: "ok",
+      guilds: Array.isArray(guilds) ? (guilds as DiscordGuild[]) : [],
+    };
+  } catch {
+    return { status: "unavailable", retryable: true };
+  }
+}
+
 async function fetchGuildsOnce(
   accessToken: string,
   guildId: string,
@@ -113,43 +151,30 @@ async function fetchGuildsOnce(
   retryable: boolean;
   meta: GuildMeta | null;
 }> {
-  try {
-    const res = await fetch("https://discord.com/api/v10/users/@me/guilds", {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
-    });
-    if (res.status === 401) {
-      return { result: { status: "invalid-token" }, retryable: false, meta: null };
-    }
-    if (res.status === 429) {
-      return { result: { status: "unavailable" }, retryable: false, meta: null };
-    }
-    if (res.status >= 500) {
-      return { result: { status: "unavailable" }, retryable: true, meta: null };
-    }
-    if (!res.ok) {
-      return { result: { status: "ok", manageable: false }, retryable: false, meta: null };
-    }
-    const guilds: Array<{ id: string; name?: string; icon?: string | null; permissions: string | number }> =
-      await res.json();
-    const guild = Array.isArray(guilds) ? guilds.find((g) => g.id === guildId) : undefined;
-    return {
-      result: {
-        status: "ok",
-        manageable: guild !== undefined
-          ? hasManageablePermissions(guild.permissions)
-          : false,
-      },
-      retryable: false,
-      meta:
-        guild !== undefined
-          ? { name: guild.name ?? "", icon: guild.icon ?? null }
-          : null,
-    };
-  } catch {
-    return { result: { status: "unavailable" }, retryable: true, meta: null };
+  const fetched = await fetchUserDiscordGuilds(accessToken);
+  if (fetched.status === "invalid-token") {
+    return { result: { status: "invalid-token" }, retryable: false, meta: null };
   }
+  if (fetched.status === "unavailable") {
+    return { result: { status: "unavailable" }, retryable: fetched.retryable, meta: null };
+  }
+  if (fetched.status === "error") {
+    return { result: { status: "ok", manageable: false }, retryable: false, meta: null };
+  }
+  const guild = fetched.guilds.find((g) => g.id === guildId);
+  return {
+    result: {
+      status: "ok",
+      manageable: guild !== undefined
+        ? hasManageablePermissions(guild.permissions)
+        : false,
+    },
+    retryable: false,
+    meta:
+      guild !== undefined
+        ? { name: guild.name ?? "", icon: guild.icon ?? null }
+        : null,
+  };
 }
 
 export async function resolveCanManage(

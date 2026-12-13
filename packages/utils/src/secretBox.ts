@@ -19,24 +19,25 @@ export function encryptSecret(plain: string, key: SecretBoxKey | null): string {
 	return [iv, cipher.getAuthTag(), ciphertext].map((part) => part.toString('base64url')).join(':');
 }
 
-export function decryptSecret(encrypted: string, keys: readonly (SecretBoxKey | null)[]): string | null {
-	const [ivPart, tagPart, dataPart] = encrypted.split(':');
-	if (!ivPart || !tagPart || !dataPart) return null;
-	const iv = Buffer.from(ivPart, 'base64url');
-	const authTag = Buffer.from(tagPart, 'base64url');
-	const ciphertext = Buffer.from(dataPart, 'base64url');
-
+function decryptRaw(iv: Buffer, authTag: Buffer, ciphertext: Buffer, keys: readonly (SecretBoxKey | null)[]): Buffer | null {
 	for (const key of keys) {
 		if (!key) continue;
 		try {
 			const decipher = createDecipheriv('aes-256-gcm', key, iv);
 			decipher.setAuthTag(authTag);
-			return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+			return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
 		} catch {
 			continue;
 		}
 	}
 	return null;
+}
+
+export function decryptSecret(encrypted: string, keys: readonly (SecretBoxKey | null)[]): string | null {
+	const [ivPart, tagPart, dataPart] = encrypted.split(':');
+	if (!ivPart || !tagPart || !dataPart) return null;
+	const plain = decryptRaw(Buffer.from(ivPart, 'base64url'), Buffer.from(tagPart, 'base64url'), Buffer.from(dataPart, 'base64url'), keys);
+	return plain ? plain.toString('utf8') : null;
 }
 
 export function decryptsWith(encrypted: string, key: SecretBoxKey | null): boolean {
@@ -65,15 +66,5 @@ export function decryptBytes(data: Uint8Array, keys: readonly (SecretBoxKey | nu
 	const iv = buf.subarray(ivStart, ivStart + IV_BYTES);
 	const authTag = buf.subarray(ivStart + IV_BYTES, ivStart + IV_BYTES + TAG_BYTES);
 	const ciphertext = buf.subarray(ivStart + IV_BYTES + TAG_BYTES);
-	for (const key of keys) {
-		if (!key) continue;
-		try {
-			const decipher = createDecipheriv('aes-256-gcm', key, iv);
-			decipher.setAuthTag(authTag);
-			return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-		} catch {
-			continue;
-		}
-	}
-	return null;
+	return decryptRaw(iv, authTag, ciphertext, keys);
 }

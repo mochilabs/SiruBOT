@@ -17,7 +17,7 @@
     "dependencies": {
         "@prisma/adapter-pg": "^7.10.1",
         "@redis/client": "^5.12.1",
-        "@sirubot/app-kit": "workspace:^",
+        "@sirubot/app-kit": "*",
         "@sirubot/prisma": "*",
         "@sirubot/utils": "*",
         "fast-xml-parser": "^5.11.2",

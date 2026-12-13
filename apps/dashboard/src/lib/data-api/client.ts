@@ -97,7 +97,7 @@ export async function forwardDataApiPost<T>(
   options?: { timeoutMs?: number; method?: "POST" | "PATCH" | "DELETE" },
 ): Promise<DataApiForwardResult<T>> {
   const env = requireDataApi();
-  if (!env) return { ok: false, status: 503, message: null };
+  if (!env) return { ok: false, status: 502, message: null };
   const { url, authKey } = env;
   try {
     const method = options?.method ?? "POST";
@@ -132,7 +132,7 @@ export async function forwardDataApiGet<T>(
   options?: { timeoutMs?: number },
 ): Promise<DataApiForwardResult<T>> {
   const env = requireDataApi();
-  if (!env) return { ok: false, status: 503, message: null };
+  if (!env) return { ok: false, status: 502, message: null };
   const { url, authKey } = env;
   try {
     const res = await fetch(`${url}${path}`, {
@@ -164,7 +164,7 @@ export async function forwardDataApiImage(
   body: unknown,
 ): Promise<DataApiImageResult> {
   const env = requireDataApi();
-  if (!env) return { ok: false, status: 503, message: null };
+  if (!env) return { ok: false, status: 502, message: null };
   const { url, authKey } = env;
   try {
     // Image rendering in data-api can take up to ~20s.

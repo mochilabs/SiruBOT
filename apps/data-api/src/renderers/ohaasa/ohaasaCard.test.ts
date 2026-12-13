@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ohaasaCardSchema, ohaasaTopCardSchema } from '../../routes/ohaasaCardSchema.ts';
+import { ohaasaCardSchema, ohaasaTopCardSchema } from '@sirubot/utils/dataApiContract';
 import { renderOhaasaCard, renderOhaasaTopCard, starsForRank } from './ohaasaCard.tsx';
 
 function expectPngSize(buffer: Buffer, width: number, height: number): void {

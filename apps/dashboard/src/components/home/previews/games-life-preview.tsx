@@ -138,7 +138,7 @@ export function GamesLifePreview() {
 				<Tile command="/주사위 개수:2" icon="dice">
 					<div className="flex items-center justify-between gap-2">
 						<div>
-							<span key={rollCount} className="text-base font-extrabold tabular-nums">
+							<span key={rollCount} className="text-base font-bold tabular-nums">
 								{dice[0]} + {dice[1]} = {dice[0] + dice[1]}
 							</span>
 							<span className="mt-0.5 block text-2xs text-discord-text-muted">2d6 굴림 결과</span>
@@ -187,7 +187,7 @@ export function GamesLifePreview() {
 				<Tile command="/날씨" iconNode={<CloudSun size={14} className="text-primary-text" aria-hidden />}>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div>
-							<span className="block text-sm font-extrabold tabular-nums">
+							<span className="block text-sm font-bold tabular-nums">
 								{weather.city} {weather.temp}
 							</span>
 							<span className="mt-0.5 block text-2xs text-discord-text-muted">{weather.summary}</span>

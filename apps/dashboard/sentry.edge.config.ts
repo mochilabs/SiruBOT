@@ -8,7 +8,7 @@ function scrub(value: unknown, depth = 0): unknown {
   if (typeof value === "string") {
     return value
       .replace(/(Bearer\s+)\S+/gi, "$1[redacted]")
-      .replace(/([?&](?:token|key|api_key|apikey|access_token|refresh_token|secret|sig|signature|password)=)[^&\s"']+/gi, "$1[redacted]")
+      .replace(/([?&](?:token|key|api_key|apikey|access_token|refresh_token|secret|client_secret|sig|signature|password)=)[^&\s"']+/gi, "$1[redacted]")
       .replace(/(https:\/\/[^\s"'?#]*?\/webhooks\/\d+\/)[^\s"'?#]+/gi, "$1[redacted]");
   }
   if (Array.isArray(value)) return value.map((item) => scrub(item, depth + 1));

@@ -10,7 +10,7 @@ import { ExpandChevron } from "@/components/motion/form-icons";
 import type { EnrichedGuild } from "@/components/servers/guild-card.types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { discordGuildIconUrl } from "@/lib/discord-cdn";
 import { useAuthedSWR } from "@/lib/swr";
@@ -67,10 +67,19 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
   </>;
   const searchBox = (
     <div className="shrink-0 p-3">
-      <div className="relative">
-        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="서버 이름으로 검색" className="min-h-11 pl-9 text-base sm:text-sm" aria-label="서버 검색" />
-      </div>
+      <InputGroup className="min-h-11 bg-input">
+        <InputGroupAddon className="pl-3">
+          <Search size={16} aria-hidden />
+        </InputGroupAddon>
+        <InputGroupInput
+          ref={searchRef}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="서버 이름으로 검색"
+          className="min-h-11 text-base sm:text-sm"
+          aria-label="서버 검색"
+        />
+      </InputGroup>
     </div>
   );
   const installedGuilds = manageableGuilds.filter((guild) => guild.isInstalled);

@@ -4,7 +4,6 @@ import { useState } from "react";
 import type { BotAdminEmojiItem, BotAdminNodeItem, BotAdminReloadStore } from "@sirubot/utils/botAdmin";
 import { formatUptime } from "@sirubot/utils/time";
 import { PlugZap, PowerOff, RadioTower, RotateCcw } from "lucide-react";
-import useSWR from "swr";
 
 import { RefreshSpinIcon } from "@/components/motion/ui-icons";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
@@ -18,15 +17,15 @@ import { SkeletonCard } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { formatMemory } from "@/lib/format";
 import { notifyApiError } from "@/lib/notify";
-import { createApiFetcher } from "@/lib/swr";
+import { createApiFetcher, useAuthedSWR } from "@/lib/swr";
 
 const botNodesFetcher = createApiFetcher<{ nodes: BotAdminNodeItem[] }>("노드 상태를 불러오지 못했어요.");
 
 export function NodesAndControlPanel() {
-	const { data, error, isLoading, isValidating, mutate } = useSWR<{ nodes: BotAdminNodeItem[] }>(
+	const { data, error, isLoading, isValidating, mutate } = useAuthedSWR<{ nodes: BotAdminNodeItem[] }>(
 		"/api/admin/bot-control",
-		botNodesFetcher,
-		{ refreshInterval: 10_000 },
+		"/admin",
+		{ fetcher: botNodesFetcher, config: { refreshInterval: 10_000 } },
 	);
 	const [busyKey, setBusyKey] = useState<string | null>(null);
 	const [disconnectTarget, setDisconnectTarget] = useState<string | null>(null);

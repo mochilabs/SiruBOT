@@ -15,10 +15,12 @@ export const GUARD_MESSAGES = {
 } as const;
 
 export async function replyGuardError(interaction: ControllerInteraction, message: string): Promise<void> {
-	await interaction.reply({
-		flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
+	const payload = {
+		flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] as const,
 		components: [errorView(`${emoji('error')} ${message}`)]
-	});
+	};
+	if (interaction.deferred || interaction.replied) await interaction.followUp(payload);
+	else await interaction.reply(payload);
 }
 
 export async function guardPlayerAccess(

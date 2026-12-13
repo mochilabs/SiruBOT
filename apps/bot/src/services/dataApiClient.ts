@@ -1,4 +1,4 @@
-import type { GreetingConfig, SponsorBlockSkipSegment } from '@sirubot/utils';
+import { TICKET_TRANSCRIPT_BUCKET, type GreetingConfig, type SponsorBlockSkipSegment } from '@sirubot/utils';
 import type { GreetingCardKind } from '@sirubot/utils/birthdayCelebration';
 import type {
 	DailyHoroscope,
@@ -61,17 +61,42 @@ export interface RenderedImage {
 	contentType: string;
 }
 
-async function renderImage(logger: AppLogger, path: string, body: unknown): Promise<Buffer | null> {
-	return (await renderImageTyped(logger, path, body, IMAGE_RENDER_TIMEOUT_MS))?.buffer ?? null;
+export interface DataApiConfig {
+	baseUrl: string | null;
+	authKey: string;
 }
 
-async function renderImageTyped(logger: AppLogger, path: string, body: unknown, timeoutMs: number): Promise<RenderedImage | null> {
-	const base = gatewayBaseUrl();
+export interface DataApiClientDeps {
+	logger: AppLogger;
+	getConfig?: () => DataApiConfig;
+}
+
+function resolveDataApiConfig(getConfig?: () => DataApiConfig): DataApiConfig {
+	return getConfig ? getConfig() : { baseUrl: gatewayBaseUrl(), authKey: dataApiAuthHeaders().authorization ?? '' };
+}
+
+function authHeadersFrom(config: DataApiConfig): Record<string, string> {
+	return config.authKey ? { authorization: config.authKey } : {};
+}
+
+async function renderImage(logger: AppLogger, path: string, body: unknown, config?: DataApiConfig): Promise<Buffer | null> {
+	return (await renderImageTyped(logger, path, body, IMAGE_RENDER_TIMEOUT_MS, config))?.buffer ?? null;
+}
+
+async function renderImageTyped(
+	logger: AppLogger,
+	path: string,
+	body: unknown,
+	timeoutMs: number,
+	config?: DataApiConfig
+): Promise<RenderedImage | null> {
+	const resolved = config ?? resolveDataApiConfig();
+	const base = resolved.baseUrl;
 	if (!base) return null;
 	try {
 		const res = await fetch(`${base}${path}`, {
 			method: 'POST',
-			headers: { 'content-type': 'application/json', ...dataApiAuthHeaders() },
+			headers: { 'content-type': 'application/json', ...authHeadersFrom(resolved) },
 			body: JSON.stringify(body),
 			signal: AbortSignal.timeout(timeoutMs)
 		});
@@ -88,11 +113,12 @@ async function renderImageTyped(logger: AppLogger, path: string, body: unknown, 
 	}
 }
 
-async function gatewayGet<T>(path: string, timeoutMs: number = GATEWAY_TIMEOUT_MS): Promise<T> {
-	const base = gatewayBaseUrl();
+async function gatewayGet<T>(path: string, timeoutMs: number = GATEWAY_TIMEOUT_MS, config?: DataApiConfig): Promise<T> {
+	const resolved = config ?? resolveDataApiConfig();
+	const base = resolved.baseUrl;
 	if (!base) throw new Error('data-api disabled');
 	const res = await fetch(`${base}${path}`, {
-		headers: dataApiAuthHeaders(),
+		headers: authHeadersFrom(resolved),
 		signal: AbortSignal.timeout(timeoutMs)
 	});
 	if (!res.ok) {
@@ -108,34 +134,37 @@ async function gatewayGet<T>(path: string, timeoutMs: number = GATEWAY_TIMEOUT_M
 	return (await res.json()) as T;
 }
 
-async function fetchRecentPlaybackErrors(): Promise<RecentPlaybackError[]> {
-	const status = await gatewayGet<{ playback?: { recentErrors?: RecentPlaybackError[] } }>('/v1/status', 2_000);
+async function fetchRecentPlaybackErrors(config?: DataApiConfig): Promise<RecentPlaybackError[]> {
+	const status = await gatewayGet<{ playback?: { recentErrors?: RecentPlaybackError[] } }>('/v1/status', 2_000, config);
 	return status.playback?.recentErrors ?? [];
 }
 
-export async function fetchOhaasaKo(): Promise<DailyHoroscope> {
-	return gatewayGet<DailyHoroscope>('/v1/ohaasa');
+export async function fetchOhaasaKo(config?: DataApiConfig): Promise<DailyHoroscope> {
+	return gatewayGet<DailyHoroscope>('/v1/ohaasa', GATEWAY_TIMEOUT_MS, config);
 }
 
-export async function searchLyrics(query: string): Promise<LyricsResult[]> {
+export async function searchLyrics(query: string, config?: DataApiConfig): Promise<LyricsResult[]> {
 	const q = query
 		.replace(/\(.*?\)|\[.*?\]/g, '')
 		.trim()
 		.slice(0, 200);
 	if (!q) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
-	const data = await gatewayGet<LyricsResult | LyricsResult[]>(`/v1/lyrics?q=${encodeURIComponent(q)}`);
+	const data = await gatewayGet<LyricsResult | LyricsResult[]>(`/v1/lyrics?q=${encodeURIComponent(q)}`, GATEWAY_TIMEOUT_MS, config);
 	const results = Array.isArray(data) ? data : [data];
 	if (!results?.length || !results[0]?.trackName) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
 	return results;
 }
 
-export async function searchLyricsForTrack(track: {
-	title: string;
-	artist: string;
-	durationMs: number;
-	sourceName?: string | null;
-	videoId?: string | null;
-}): Promise<LyricsResult[]> {
+export async function searchLyricsForTrack(
+	track: {
+		title: string;
+		artist: string;
+		durationMs: number;
+		sourceName?: string | null;
+		videoId?: string | null;
+	},
+	config?: DataApiConfig
+): Promise<LyricsResult[]> {
 	const title = track.title.trim().slice(0, 200);
 	if (!title) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
 	const params = new URLSearchParams({
@@ -145,58 +174,77 @@ export async function searchLyricsForTrack(track: {
 	});
 	if (track.sourceName) params.set('source', track.sourceName.slice(0, 40));
 	if (track.videoId && /^[\w-]{11}$/.test(track.videoId)) params.set('videoId', track.videoId);
-	const data = await gatewayGet<LyricsResult>(`/v1/lyrics?${params}`);
+	const data = await gatewayGet<LyricsResult>(`/v1/lyrics?${params}`, GATEWAY_TIMEOUT_MS, config);
 	if (!data?.trackName) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
 	return [data];
 }
 
-export async function fetchYouTubeChapters(videoId: string, durationMs: number): Promise<YouTubeChapter[]> {
+export async function fetchYouTubeChapters(videoId: string, durationMs: number, config?: DataApiConfig): Promise<YouTubeChapter[]> {
 	const roundedDuration = Math.round(durationMs);
 	if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || roundedDuration <= 0 || roundedDuration > 12 * 3600_000) return [];
 	const data = await gatewayGet<{ chapters: YouTubeChapter[] }>(
-		`/v1/chapters?videoId=${encodeURIComponent(videoId)}&durationMs=${roundedDuration}`
+		`/v1/chapters?videoId=${encodeURIComponent(videoId)}&durationMs=${roundedDuration}`,
+		GATEWAY_TIMEOUT_MS,
+		config
 	);
 	if (!Array.isArray(data.chapters)) throw new Error('invalid chapters response');
 	return data.chapters;
 }
 
-export async function fetchSponsorBlockSegments(videoId: string): Promise<SponsorBlockSkipSegment[]> {
+export async function fetchSponsorBlockSegments(videoId: string, config?: DataApiConfig): Promise<SponsorBlockSkipSegment[]> {
 	if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return [];
-	const data = await gatewayGet<{ segments: SponsorBlockSkipSegment[] }>(`/v1/sponsorblock/segments?videoId=${encodeURIComponent(videoId)}`);
+	const data = await gatewayGet<{ segments: SponsorBlockSkipSegment[] }>(
+		`/v1/sponsorblock/segments?videoId=${encodeURIComponent(videoId)}`,
+		GATEWAY_TIMEOUT_MS,
+		config
+	);
 	if (!Array.isArray(data.segments)) throw new Error('invalid SponsorBlock response');
 	return data.segments;
 }
 
-export async function getSimpleYouTubeSuggestions(query: string, maxResults: number = 10): Promise<string[]> {
+export async function getSimpleYouTubeSuggestions(query: string, maxResults: number = 10, config?: DataApiConfig): Promise<string[]> {
 	const trimmed = query.trim().slice(0, 100);
 	if (trimmed.length < 2) return [];
 	try {
-		const data = await gatewayGet<{ suggestions: string[] }>(`/v1/youtube/suggestions?q=${encodeURIComponent(trimmed)}`);
+		const data = await gatewayGet<{ suggestions: string[] }>(
+			`/v1/youtube/suggestions?q=${encodeURIComponent(trimmed)}`,
+			GATEWAY_TIMEOUT_MS,
+			config
+		);
 		return Array.isArray(data.suggestions) ? data.suggestions.slice(0, maxResults) : [];
 	} catch {
 		return [];
 	}
 }
 
-export async function trackDelivery(carrierHint: string, trackingNumber: string): Promise<DeliveryTrackResult> {
+export async function trackDelivery(carrierHint: string, trackingNumber: string, config?: DataApiConfig): Promise<DeliveryTrackResult> {
 	return gatewayGet<DeliveryTrackResult>(
-		`/v1/delivery/track?carrier=${encodeURIComponent(carrierHint)}&number=${encodeURIComponent(trackingNumber)}`
+		`/v1/delivery/track?carrier=${encodeURIComponent(carrierHint)}&number=${encodeURIComponent(trackingNumber)}`,
+		GATEWAY_TIMEOUT_MS,
+		config
 	);
 }
+
+const STORAGE_ROUTE_BY_BUCKET: Record<string, string> = {
+	[TICKET_TRANSCRIPT_BUCKET]: 'transcripts'
+};
 
 async function uploadObject(
 	logger: AppLogger,
 	bucket: string,
 	key: string,
 	bytes: Uint8Array,
-	contentType: string
+	contentType: string,
+	config?: DataApiConfig
 ): Promise<StorageUploadResponse | null> {
-	const base = gatewayBaseUrl();
+	const resolved = config ?? resolveDataApiConfig();
+	const base = resolved.baseUrl;
 	if (!base) return null;
+	const routeBucket = STORAGE_ROUTE_BY_BUCKET[bucket] ?? bucket;
 	try {
-		const res = await fetch(`${base}/v1/storage/${encodeURIComponent(bucket)}/${key.split('/').map(encodeURIComponent).join('/')}`, {
+		const res = await fetch(`${base}/v1/storage/${encodeURIComponent(routeBucket)}/${key.split('/').map(encodeURIComponent).join('/')}`, {
 			method: 'PUT',
-			headers: { 'content-type': contentType, ...dataApiAuthHeaders() },
+			headers: { 'content-type': contentType, ...authHeadersFrom(resolved) },
 			body: bytes,
 			signal: AbortSignal.timeout(IMAGE_RENDER_TIMEOUT_MS)
 		});
@@ -208,66 +256,44 @@ async function uploadObject(
 	}
 }
 
-export async function searchDeliveryCarriers(query: string): Promise<DeliveryCarrier[]> {
-	const result = await gatewayGet<{ carriers: DeliveryCarrier[] }>(`/v1/delivery/carriers?q=${encodeURIComponent(query)}`);
+export async function searchDeliveryCarriers(query: string, config?: DataApiConfig): Promise<DeliveryCarrier[]> {
+	const result = await gatewayGet<{ carriers: DeliveryCarrier[] }>(
+		`/v1/delivery/carriers?q=${encodeURIComponent(query)}`,
+		GATEWAY_TIMEOUT_MS,
+		config
+	);
 	return result.carriers;
 }
 
-export async function fetchWeather(location: string, scope: WeatherScope = 'now'): Promise<WeatherResult> {
-	return gatewayGet<WeatherResult>(`/v1/weather?location=${encodeURIComponent(location)}&scope=${scope}`);
-}
-
-async function renderNowPlayingCard(logger: AppLogger, data: NowPlayingCardRequest): Promise<Buffer | null> {
-	return renderImage(logger, '/v1/image/nowplaying', data);
-}
-
-async function renderOhaasaCard(logger: AppLogger, data: OhaasaCardRequest): Promise<Buffer | null> {
-	return renderImage(logger, '/v1/image/ohaasa', data);
-}
-
-async function renderOhaasaTopCard(logger: AppLogger, data: OhaasaTopCardRequest): Promise<Buffer | null> {
-	return renderImage(logger, '/v1/image/ohaasa/top', data);
-}
-
-async function renderWeatherCard(logger: AppLogger, data: WeatherCardRequest): Promise<Buffer | null> {
-	return renderImage(logger, '/v1/image/weather', data);
-}
-
-async function renderProfileCard(logger: AppLogger, data: ProfileCardRequest): Promise<Buffer | null> {
-	return renderImage(logger, '/v1/image/profile', data);
-}
-
-async function renderMemberCard(
-	logger: AppLogger,
-	guildId: string,
-	kind: GreetingCardKind,
-	config: GreetingConfig,
-	context: MemberCardRenderContext
-): Promise<RenderedImage | null> {
-	return renderImageTyped(logger, '/v1/image/member-card', { guildId, kind, config, context }, MEMBER_CARD_RENDER_TIMEOUT_MS);
-}
-
-async function renderWrappedCard(logger: AppLogger, data: WrappedCardRequest): Promise<Buffer | null> {
-	return renderImage(logger, '/v1/image/wrapped', data);
-}
-
-export interface DataApiClientDeps {
-	logger: AppLogger;
+export async function fetchWeather(location: string, scope: WeatherScope = 'now', config?: DataApiConfig): Promise<WeatherResult> {
+	return gatewayGet<WeatherResult>(`/v1/weather?location=${encodeURIComponent(location)}&scope=${scope}`, GATEWAY_TIMEOUT_MS, config);
 }
 
 export function createDataApiClient(deps: DataApiClientDeps) {
 	const { logger } = deps;
+	const cfg = () => resolveDataApiConfig(deps.getConfig);
 	return {
-		fetchRecentPlaybackErrors,
-		renderNowPlayingCard: (data: NowPlayingCardRequest) => renderNowPlayingCard(logger, data),
-		renderOhaasaCard: (data: OhaasaCardRequest) => renderOhaasaCard(logger, data),
-		renderOhaasaTopCard: (data: OhaasaTopCardRequest) => renderOhaasaTopCard(logger, data),
-		renderWeatherCard: (data: WeatherCardRequest) => renderWeatherCard(logger, data),
-		renderProfileCard: (data: ProfileCardRequest) => renderProfileCard(logger, data),
-		renderWrappedCard: (data: WrappedCardRequest) => renderWrappedCard(logger, data),
+		getConfig: cfg,
+		fetchRecentPlaybackErrors: () => fetchRecentPlaybackErrors(cfg()),
+		fetchOhaasaKo: () => fetchOhaasaKo(cfg()),
+		searchLyrics: (query: string) => searchLyrics(query, cfg()),
+		searchLyricsForTrack: (track: Parameters<typeof searchLyricsForTrack>[0]) => searchLyricsForTrack(track, cfg()),
+		fetchYouTubeChapters: (videoId: string, durationMs: number) => fetchYouTubeChapters(videoId, durationMs, cfg()),
+		fetchSponsorBlockSegments: (videoId: string) => fetchSponsorBlockSegments(videoId, cfg()),
+		getSimpleYouTubeSuggestions: (query: string, maxResults?: number) => getSimpleYouTubeSuggestions(query, maxResults, cfg()),
+		trackDelivery: (carrierHint: string, trackingNumber: string) => trackDelivery(carrierHint, trackingNumber, cfg()),
+		searchDeliveryCarriers: (query: string) => searchDeliveryCarriers(query, cfg()),
+		fetchWeather: (location: string, scope?: WeatherScope) => fetchWeather(location, scope, cfg()),
+		renderNowPlayingCard: (data: NowPlayingCardRequest) => renderImage(logger, '/v1/image/nowplaying', data, cfg()),
+		renderOhaasaCard: (data: OhaasaCardRequest) => renderImage(logger, '/v1/image/ohaasa', data, cfg()),
+		renderOhaasaTopCard: (data: OhaasaTopCardRequest) => renderImage(logger, '/v1/image/ohaasa/top', data, cfg()),
+		renderWeatherCard: (data: WeatherCardRequest) => renderImage(logger, '/v1/image/weather', data, cfg()),
+		renderProfileCard: (data: ProfileCardRequest) => renderImage(logger, '/v1/image/profile', data, cfg()),
+		renderWrappedCard: (data: WrappedCardRequest) => renderImage(logger, '/v1/image/wrapped', data, cfg()),
 		renderMemberCard: (guildId: string, kind: GreetingCardKind, config: GreetingConfig, context: MemberCardRenderContext) =>
-			renderMemberCard(logger, guildId, kind, config, context),
-		uploadObject: (bucket: string, key: string, bytes: Uint8Array, contentType: string) => uploadObject(logger, bucket, key, bytes, contentType)
+			renderImageTyped(logger, '/v1/image/member-card', { guildId, kind, config, context }, MEMBER_CARD_RENDER_TIMEOUT_MS, cfg()),
+		uploadObject: (bucket: string, key: string, bytes: Uint8Array, contentType: string) =>
+			uploadObject(logger, bucket, key, bytes, contentType, cfg())
 	};
 }
 

@@ -1,14 +1,17 @@
 import { ChannelType, Guild, GuildMember, OverwriteType, PermissionFlagsBits, TextChannel, type MessageCreateOptions } from 'discord.js';
 import { emoji } from '@sirubot/utils';
-import { formatTicketChannelName } from '@sirubot/utils/ticket';
+import { formatTicketChannelName, type TicketConfig } from '@sirubot/utils/ticket';
 import type { PrismaClient, Ticket } from '@sirubot/prisma';
 import { saveTicketTranscript, type UploadObject } from './ticketTranscript.ts';
+import { AppError } from '../../../lib/appError.ts';
 import type { Stoppable } from '../../../lib/lifecycle.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
+import { deletePostedMessage, resolvePanelChannel } from '../../../lib/panelChannel.ts';
 
 const CHANNEL_DELETE_DELAY_MS = 5000;
 
 export interface TicketMessagePort {
+	panel(config: TicketConfig): MessageCreateOptions;
 	welcome(ticket: Ticket): MessageCreateOptions;
 	notice(message: string): MessageCreateOptions;
 }
@@ -23,6 +26,7 @@ export interface TicketServiceDeps {
 export class TicketService implements Stoppable {
 	public readonly name = '티켓 채널 정리 예약';
 	private readonly pendingChannelDeletes = new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => Promise<void> }>();
+	private readonly inFlightDeletes = new Set<Promise<void>>();
 	private readonly creating = new Set<string>();
 	private stopped = false;
 
@@ -32,15 +36,30 @@ export class TicketService implements Stoppable {
 		return this.deps.db;
 	}
 
+	private trackDelete(run: () => Promise<void>): Promise<void> {
+		const promise = (async () => {
+			await run();
+		})().finally(() => {
+			this.inFlightDeletes.delete(promise);
+		});
+		this.inFlightDeletes.add(promise);
+		return promise;
+	}
+
 	/** DB는 이미 마감 상태라 종료 시 stop()이 남은 삭제를 즉시 실행해 고아 채널을 막아요. */
 	public scheduleChannelDelete(channelId: string, run: () => Promise<void>): void {
+		const existing = this.pendingChannelDeletes.get(channelId);
+		if (existing) {
+			clearTimeout(existing.timer);
+			this.pendingChannelDeletes.delete(channelId);
+		}
 		if (this.stopped) {
-			void run();
+			void this.trackDelete(run);
 			return;
 		}
 		const timer = setTimeout(() => {
 			this.pendingChannelDeletes.delete(channelId);
-			void run();
+			void this.trackDelete(run);
 		}, CHANNEL_DELETE_DELAY_MS);
 		this.pendingChannelDeletes.set(channelId, { timer, run });
 	}
@@ -50,16 +69,42 @@ export class TicketService implements Stoppable {
 		const pending = [...this.pendingChannelDeletes.values()];
 		this.pendingChannelDeletes.clear();
 		for (const entry of pending) clearTimeout(entry.timer);
-		await Promise.all(pending.map((entry) => entry.run()));
+		await Promise.all([...pending.map((entry) => this.trackDelete(entry.run)), ...this.inFlightDeletes]);
 	}
 
-	public async getConfig(guildId: string) {
+	public getConfig(guildId: string) {
 		return this.db.ticketConfig.findUnique({
 			where: { guildId }
 		});
 	}
 
-	public async isStaff(member: GuildMember, config: { supportRoleIds: string[] } | null): Promise<boolean> {
+	public async postPanel(guild: Guild, channelId?: string | null): Promise<{ messageId: string; channelId: string }> {
+		const config = await this.getConfig(guild.id);
+		if (!config || !config.enabled) {
+			throw new AppError('invalid_input', '티켓 기능이 꺼져 있어요. 먼저 티켓을 활성화해 주세요.');
+		}
+		const channel = resolvePanelChannel(guild, channelId ?? config.panelChannelId);
+		if (!channel) {
+			throw new AppError('not_found', '게시할 텍스트 채널을 찾을 수 없어요. 채널을 선택해 주세요.');
+		}
+
+		const message = await channel.send(this.deps.messages.panel(config));
+		try {
+			await this.db.ticketConfig.update({
+				where: { guildId: guild.id },
+				data: { panelChannelId: channel.id, panelMessageId: message.id }
+			});
+		} catch (error) {
+			await message.delete().catch(() => null);
+			throw error;
+		}
+		if (config.panelMessageId && config.panelMessageId !== message.id) {
+			await deletePostedMessage(guild, config.panelChannelId, config.panelMessageId);
+		}
+		return { messageId: message.id, channelId: channel.id };
+	}
+
+	public isStaff(member: GuildMember, config: { supportRoleIds: string[] } | null): boolean {
 		if (member.permissions.has(PermissionFlagsBits.Administrator) || member.permissions.has(PermissionFlagsBits.ManageChannels)) {
 			return true;
 		}
@@ -219,7 +264,7 @@ export class TicketService implements Stoppable {
 		}
 
 		const config = await this.getConfig(guild.id);
-		const isStaff = await this.isStaff(closedByMember, config);
+		const isStaff = this.isStaff(closedByMember, config);
 		const isOwner = ticket.ownerId === closedByMember.id;
 
 		// 유저 본인 또는 스태프만 닫을 수 있음. 대시보드 경유 요청은 대시보드가 서버 관리 권한을 이미 확인했어요.
@@ -307,7 +352,7 @@ export class TicketService implements Stoppable {
 		}
 
 		const config = await this.getConfig(guild.id);
-		const isStaff = await this.isStaff(member, config);
+		const isStaff = this.isStaff(member, config);
 		if (!isStaff) {
 			return { ok: false, reason: '스태프/담당자만 티켓을 담당할 수 있어요.' };
 		}
@@ -350,7 +395,7 @@ export class TicketService implements Stoppable {
 		}
 
 		const config = await this.getConfig(guild.id);
-		const isStaff = await this.isStaff(operator, config);
+		const isStaff = this.isStaff(operator, config);
 		const isOwner = ticket.ownerId === operator.id;
 
 		if (!isOwner && !isStaff) {

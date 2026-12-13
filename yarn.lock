@@ -3560,7 +3560,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@sirubot/app-kit@workspace:^, @sirubot/app-kit@workspace:packages/app-kit":
+"@sirubot/app-kit@npm:*, @sirubot/app-kit@workspace:packages/app-kit":
   version: 0.0.0-use.local
   resolution: "@sirubot/app-kit@workspace:packages/app-kit"
   dependencies:
@@ -3662,7 +3662,7 @@ __metadata:
     "@prisma/adapter-pg": "npm:^7.10.1"
     "@redis/client": "npm:^5.12.1"
     "@sentry/node": "npm:^11.23.0"
-    "@sirubot/app-kit": "workspace:^"
+    "@sirubot/app-kit": "npm:*"
     "@sirubot/cards": "npm:*"
     "@sirubot/isrc": "npm:*"
     "@sirubot/prisma": "npm:*"
@@ -3697,7 +3697,7 @@ __metadata:
   dependencies:
     "@prisma/adapter-pg": "npm:^7.10.1"
     "@redis/client": "npm:^5.12.1"
-    "@sirubot/app-kit": "workspace:^"
+    "@sirubot/app-kit": "npm:*"
     "@sirubot/prisma": "npm:*"
     "@sirubot/utils": "npm:*"
     fast-xml-parser: "npm:^5.11.2"
@@ -3731,7 +3731,7 @@ __metadata:
     "@fastify/autoload": "npm:^6.5.1"
     "@fastify/websocket": "npm:^11.3.4"
     "@sentry/node": "npm:^11.23.0"
-    "@sirubot/app-kit": "workspace:^"
+    "@sirubot/app-kit": "npm:*"
     "@sirubot/shardclient": "npm:*"
     "@sirubot/utils": "npm:*"
     fastify: "npm:^5.12.7"
@@ -3745,7 +3745,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@sirubot/storage@workspace:apps/storage"
   dependencies:
-    "@sirubot/app-kit": "workspace:^"
+    "@sirubot/app-kit": "npm:*"
     "@sirubot/utils": "npm:*"
     fastify: "npm:^5.12.7"
     zod: "npm:^4.6.7"

@@ -38,7 +38,7 @@ export class EmojiEnlargeListener extends Listener {
 			if (this.cooldowns.has(cooldownKey)) return;
 			this.cooldowns.set(cooldownKey, true);
 
-			this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'emoji-enlarge'), message.author.id);
+			this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'emoji-enlarge'));
 
 			const container = emojiEnlargeView(emojis.map((item) => customEmojiUrl(item)));
 

@@ -3,12 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
 	findReactionPanel: vi.fn(),
 	applyRole: vi.fn(),
+	isModuleEnabled: vi.fn(),
 	selfRemoved: new Set<string>(),
 	logger: { warn: vi.fn() }
 }));
 
+vi.mock('../../../../services/guildSettings/modules.ts', () => ({
+	isModuleEnabled: mocks.isModuleEnabled
+}));
+
 vi.mock('@sapphire/framework', () => ({
 	container: {
+		guildService: {},
 		rolePanelService: {
 			findReactionPanel: mocks.findReactionPanel,
 			applyRole: mocks.applyRole,
@@ -56,6 +62,7 @@ describe('rolePanelReaction 리스너', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.selfRemoved.clear();
+		mocks.isModuleEnabled.mockResolvedValue(true);
 		mocks.findReactionPanel.mockResolvedValue(panel);
 		mocks.applyRole.mockResolvedValue({ ok: true, added: true, changed: true });
 	});
@@ -82,6 +89,14 @@ describe('rolePanelReaction 리스너', () => {
 		s.user.bot = true;
 		await add(s);
 		expect(mocks.findReactionPanel).not.toHaveBeenCalled();
+	});
+
+	it('community 모듈이 비활성화되면 반응을 무시한다', async () => {
+		mocks.isModuleEnabled.mockResolvedValue(false);
+		const s = setup();
+		await add(s);
+		expect(mocks.findReactionPanel).not.toHaveBeenCalled();
+		expect(mocks.applyRole).not.toHaveBeenCalled();
 	});
 
 	it('반응 패널이 아닌 메시지는 무시한다', async () => {

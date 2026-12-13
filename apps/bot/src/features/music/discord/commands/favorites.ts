@@ -2,7 +2,7 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { emoji } from '@sirubot/utils';
 import { Command, UserError } from '@sapphire/framework';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
-import { openPlaylistPanel } from '../views/playlistPanel.ts';
+import { openPlaylistPanel } from '../managers/playlistSession.ts';
 import { notice } from '../../../../lib/notice.ts';
 
 @ApplyOptions<Command.Options>({ name: 'favorites', description: 'Manage your favorite tracks.', fullCategory: ['음악'] })

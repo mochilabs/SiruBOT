@@ -286,25 +286,33 @@ export function GreetingImageEditor({
       <div className="grid grid-cols-1 gap-5 lg:h-[calc(90dvh-11rem)] lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_minmax(0,1fr)]">
         <GreetingPreviewSection
           canvasRef={canvasRef}
-          previewSrc={preview.src}
-          previewError={preview.error}
-          animated={preview.animated}
-          playing={preview.playing}
-          autoPaused={preview.autoPaused}
-          timeMs={preview.timeMs}
-          durationMs={preview.durationMs}
-          onTogglePlay={() => preview.setPlaying(!preview.playing)}
-          onSeek={preview.seek}
           saving={saving}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onUndo={undo}
-          onRedo={redo}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerEnd={endDrag}
-          snapEnabled={snapEnabled}
-          onToggleSnap={() => setSnapEnabled((prev) => !prev)}
+          preview={{
+            src: preview.src,
+            error: preview.error,
+            animated: preview.animated,
+            playing: preview.playing,
+            autoPaused: preview.autoPaused,
+            timeMs: preview.timeMs,
+            durationMs: preview.durationMs,
+            onTogglePlay: () => preview.setPlaying(!preview.playing),
+            onSeek: preview.seek,
+          }}
+          history={{
+            canUndo,
+            canRedo,
+            onUndo: undo,
+            onRedo: redo,
+          }}
+          pointer={{
+            onDown: handlePointerDown,
+            onMove: handlePointerMove,
+            onEnd: endDrag,
+          }}
+          snap={{
+            enabled: snapEnabled,
+            onToggle: () => setSnapEnabled((prev) => !prev),
+          }}
         />
 
         <div className="min-w-0 space-y-4 lg:-mx-1.5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:px-1.5 lg:py-1.5">

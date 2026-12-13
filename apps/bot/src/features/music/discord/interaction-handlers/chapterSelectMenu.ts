@@ -7,6 +7,7 @@ import { chapterStartFromPick } from '../../lavalink/player/chapters.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { updateControllerOrFail } from '../utils/controllerRefresh.ts';
 import { GUARD_MESSAGES, guardPlayerAccess } from '../utils/interactionGuards.ts';
+import { actorFromMember } from '../../application/actor.ts';
 
 /** 컨트롤러의 챕터 셀렉트 메뉴: 고른 챕터 시작 위치로 이동해요. */
 export default class ChapterSelectMenuHandler extends InteractionHandler {
@@ -42,7 +43,7 @@ export default class ChapterSelectMenuHandler extends InteractionHandler {
 		}
 
 		await interaction.deferUpdate();
-		await player.seek(target);
+		await this.container.music.seek(actorFromMember(interaction.member), target);
 		await updateControllerOrFail(interaction, player);
 	}
 }

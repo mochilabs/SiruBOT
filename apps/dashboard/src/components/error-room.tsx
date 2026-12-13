@@ -23,16 +23,16 @@ export function ErrorRoom({ className }: { className?: string }) {
 			<circle cx="397" cy="108" r="8" className="fill-success/80" />
 			<circle cx="417" cy="108" r="8" className="fill-success/80" />
 
-			<ellipse cx="322" cy="348" rx="48" ry="9" className="fill-[#7a4e3a]" />
-			<ellipse cx="310" cy="346" rx="18" ry="3" className="fill-[#9a6a52]" />
+			<ellipse cx="322" cy="348" rx="48" ry="9" className="fill-coffee" />
+			<ellipse cx="310" cy="346" rx="18" ry="3" className="fill-coffee-highlight" />
 
 			<rect x="34" y="284" width="412" height="18" rx="7" className="fill-surface-3" />
 			<rect x="64" y="302" width="16" height="42" rx="4" className="fill-surface-3" />
 			<rect x="400" y="302" width="16" height="42" rx="4" className="fill-surface-3" />
 
-			<path d="M358 289 L258 289 C 258 279, 280 277, 304 279 C 326 281, 342 277, 358 281 Z" className="fill-[#7a4e3a]" />
-			<path d="M310 288 H330 C 330 306, 326 322, 323 344 H316 C 313 322, 310 306, 310 288 Z" className="fill-[#7a4e3a]" />
-			<circle cx="346" cy="318" r="3.4" className="fill-[#7a4e3a] motion-safe:animate-pulse" />
+			<path d="M358 289 L258 289 C 258 279, 280 277, 304 279 C 326 281, 342 277, 358 281 Z" className="fill-coffee" />
+			<path d="M310 288 H330 C 330 306, 326 322, 323 344 H316 C 313 322, 310 306, 310 288 Z" className="fill-coffee" />
+			<circle cx="346" cy="318" r="3.4" className="fill-coffee motion-safe:animate-pulse" />
 
 			<rect x="228" y="270" width="24" height="14" className="fill-surface-3" />
 			<rect x="208" y="280" width="64" height="6" rx="3" className="fill-surface-3" />
@@ -50,9 +50,9 @@ export function ErrorRoom({ className }: { className?: string }) {
 				<path d="M372 262 c0 -13 22 -13 22 0" fill="none" strokeWidth="4.5" strokeLinecap="round" className="stroke-primary" />
 				<rect x="358" y="260" width="38" height="25" rx="7" className="fill-primary" />
 				<ellipse cx="358" cy="272.5" rx="5.5" ry="12.5" className="fill-surface-3" />
-				<ellipse cx="357" cy="273" rx="3.6" ry="9.5" className="fill-[#7a4e3a]" />
+				<ellipse cx="357" cy="273" rx="3.6" ry="9.5" className="fill-coffee" />
 			</g>
-			<g className="fill-[#7a4e3a]">
+			<g className="fill-coffee">
 				<circle cx="344" cy="262" r="3" />
 				<circle cx="332" cy="270" r="2.2" />
 				<circle cx="352" cy="250" r="2" />

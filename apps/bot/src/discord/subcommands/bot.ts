@@ -28,7 +28,8 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 	const heapTotalMB = (memUsage.heapTotal / 1024 / 1024).toFixed(1);
 
 	const uptimeStr = formatDayHourMinute(process.uptime());
-	const shardInfo = client.shard ? `샤드 ${client.shard.ids.join(', ')} / 총 ${client.shard.count}개` : '샤딩 없음';
+	const shard = container.shardInfo;
+	const shardInfo = shard ? `샤드 ${shard.shardIds.join(', ')} / 총 ${shard.shardCount}개` : '샤딩 없음';
 	const latency = Math.round(client.ws.ping);
 
 	const containerComponent = botInfoView(

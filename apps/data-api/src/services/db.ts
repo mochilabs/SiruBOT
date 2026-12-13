@@ -8,7 +8,7 @@ let db: PrismaClient | null = null;
 
 export async function connectDb(connectionString: string | undefined): Promise<PrismaClient | null> {
 	if (!connectionString) {
-		logger.warn('DATABASE_URL is not set, memory tidy will be disabled');
+		logger.warn('DATABASE_URL is not set, DB-backed features will be disabled');
 		return null;
 	}
 	try {
@@ -17,7 +17,7 @@ export async function connectDb(connectionString: string | undefined): Promise<P
 		logger.info('Connected to PostgreSQL');
 		return db;
 	} catch (error) {
-		logger.error('DB connect failed, memory tidy will be disabled:', String(error));
+		logger.error('DB connect failed, DB-backed features will be disabled:', String(error));
 		db = null;
 		return null;
 	}

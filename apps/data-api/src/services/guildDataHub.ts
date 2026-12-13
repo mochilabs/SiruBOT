@@ -1,5 +1,5 @@
 import { getLogger } from '../utils/logger.ts';
-import { createRequestReplyHub } from '../utils/requestReplyHub.ts';
+import { createRequestReplyHub, type HubFailureReason } from '../utils/requestReplyHub.ts';
 import {
 	guildDataRpc,
 	type GuildChannelItem,
@@ -14,10 +14,10 @@ const logger = getLogger('guildDataHub');
 const DEFAULT_REQUEST_TIMEOUT_MS = 5_000;
 const PENDING_LIMIT = 200;
 
-export type GuildDataFailureReason = 'redis_unavailable' | 'timeout' | 'bot_error';
+export type GuildDataFailureReason = HubFailureReason;
 export type GuildDataResult =
 	| { ok: true; channels?: GuildChannelItem[]; roles?: GuildRoleItem[]; members?: GuildMemberItem[] }
-	| { ok: false; reason: GuildDataFailureReason; message?: string };
+	| { ok: false; reason: HubFailureReason; message?: string; code?: string };
 
 export interface GuildDataPendingMeta {
 	guildId: string;
@@ -34,9 +34,10 @@ export const hub = createRequestReplyHub<typeof guildDataRpc, GuildDataPendingMe
 	capacity: PENDING_LIMIT,
 	matches: (response, meta) => response.guildId === meta.guildId && response.kind === meta.kind,
 	toResult: (response) => {
+		const code = (response as { code?: string }).code;
 		if (response.error) {
 			logger.debug(`Guild data response ${response.requestId} carried error: ${response.error}`);
-			return { ok: false, reason: 'bot_error', message: response.error };
+			return { ok: false, reason: 'bot_error', message: response.error, ...(code ? { code } : {}) };
 		}
 		return { ok: true, channels: response.channels, roles: response.roles, members: response.members };
 	},

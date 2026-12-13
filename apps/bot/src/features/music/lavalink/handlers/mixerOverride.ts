@@ -4,7 +4,7 @@ import { CustomPlayer, OverrideAction } from '../player/customPlayer.ts';
 import type { LavalinkDeps } from '../deps.ts';
 import { cancelPendingInvalidate, getTargetNextTrack, getTrackUid } from '../queue/queueWrapper.ts';
 import { isSameTrack, normalizeTrackEncoded } from './playbackWatchdog.ts';
-import { MixerRequestError } from '../mixerProtocol.ts';
+import { MixerRequestError, retryOnMixerConflict } from '../mixerProtocol.ts';
 
 // Override side of the mixer protocol: sending PLAY_NOW/STOP overrides, matching their acknowledgements,
 // and falling back to a hard resync when the plugin and the client disagree.
@@ -17,7 +17,13 @@ export const isOverrideInFlight = (p: CustomPlayer) => (p.mixerRuntime?.pending?
 
 export function clearMixerRuntime(player: CustomPlayer): void {
 	cancelPendingInvalidate(player);
-	if (player.mixerRuntime) player.mixerRuntime.armedStart = null;
+	if (player.mixerRuntime) {
+		player.mixerRuntime.armedStart = null;
+		if (player.mixerRuntime.recoveryProbeTimer) {
+			clearTimeout(player.mixerRuntime.recoveryProbeTimer);
+			player.mixerRuntime.recoveryProbeTimer = null;
+		}
+	}
 	if (!player.mixerRuntime?.pending) return;
 	for (const pending of player.mixerRuntime.pending.values()) {
 		clearTimeout(pending.timer);
@@ -87,34 +93,24 @@ export async function sendOverride(
 		);
 
 	try {
-		let res: unknown;
-		try {
-			res = await execute(player.currentEpoch, activeIdemKey);
-		} catch (error: unknown) {
-			if (!(error instanceof MixerRequestError) || error.status !== 409) {
-				throw error;
-			}
-			const prevEpoch = player.currentEpoch;
-			if (typeof error.lastKnownEpoch === 'number') {
-				player.currentEpoch = Math.max(player.currentEpoch, error.lastKnownEpoch);
-			}
-			if (typeof error.v2WindowOpenAt === 'number') {
-				const remaining = error.v2WindowOpenAt - Date.now() + 50;
-				if (remaining > 0) await sleep(remaining);
-			}
-			if (player.currentEpoch !== prevEpoch) {
-				const oldRecord = state.pending.get(activeIdemKey);
-				state.pending.delete(activeIdemKey);
-				activeIdemKey = randomUUID();
-				if (oldRecord) {
-					state.pending.set(activeIdemKey, {
-						...oldRecord,
-						epoch: player.currentEpoch
-					});
+		const res = await retryOnMixerConflict(
+			player,
+			() => execute(player.currentEpoch, activeIdemKey),
+			(prevEpoch) => {
+				if (player.currentEpoch !== prevEpoch) {
+					const oldRecord = state.pending.get(activeIdemKey);
+					state.pending.delete(activeIdemKey);
+					activeIdemKey = randomUUID();
+					if (oldRecord) {
+						state.pending.set(activeIdemKey, {
+							...oldRecord,
+							epoch: player.currentEpoch
+						});
+					}
 				}
+				return true;
 			}
-			res = await execute(player.currentEpoch, activeIdemKey);
-		}
+		);
 		// Idempotent duplicates do not emit a second MixerOverriddenEvent, so clean up now.
 		if (res && typeof res === 'object' && 'duplicate' in res && res.duplicate === true) {
 			const rec = state.pending.get(activeIdemKey);
@@ -193,7 +189,12 @@ export async function hardResync(deps: LavalinkDeps, player: CustomPlayer): Prom
 }
 
 function scheduleRecoveryProbe(deps: LavalinkDeps, player: CustomPlayer): void {
-	setTimeout(async () => {
+	if (player.mixerRuntime?.recoveryProbeTimer) {
+		clearTimeout(player.mixerRuntime.recoveryProbeTimer);
+		player.mixerRuntime.recoveryProbeTimer = null;
+	}
+	const timer = setTimeout(async () => {
+		if (player.mixerRuntime) player.mixerRuntime.recoveryProbeTimer = null;
 		if (isOverrideInFlight(player)) return;
 
 		for (let i = 0; i < 3; i++) {
@@ -209,4 +210,5 @@ function scheduleRecoveryProbe(deps: LavalinkDeps, player: CustomPlayer): void {
 		deps.logger.error(`[mixer] post-recovery desync detected on guild ${player.guildId}, forcing hardResync`);
 		await hardResync(deps, player);
 	}, PROBE_DELAY_MS);
+	if (player.mixerRuntime) player.mixerRuntime.recoveryProbeTimer = timer;
 }

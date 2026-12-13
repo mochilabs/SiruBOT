@@ -15,50 +15,44 @@ const EDITOR_SHORTCUTS = [
   { keys: ["방향키"], label: "미세 이동, Shift는 10배" },
 ] as const;
 
-interface GreetingPreviewSectionProps {
+export interface GreetingPreviewSectionProps {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
-  previewSrc: string | null;
-  previewError: boolean;
-  animated: boolean;
-  playing: boolean;
-  autoPaused: boolean;
-  timeMs: number;
-  durationMs: number;
-  onTogglePlay: () => void;
-  onSeek: (timeMs: number) => void;
   saving: boolean;
-  canUndo: boolean;
-  canRedo: boolean;
-  onUndo: () => void;
-  onRedo: () => void;
-  onPointerDown: (event: React.PointerEvent<HTMLCanvasElement>) => void;
-  onPointerMove: (event: React.PointerEvent<HTMLCanvasElement>) => void;
-  onPointerEnd: (event: React.PointerEvent<HTMLCanvasElement>) => void;
-  snapEnabled: boolean;
-  onToggleSnap: () => void;
+  preview: {
+    src: string | null;
+    error: boolean;
+    animated: boolean;
+    playing: boolean;
+    autoPaused: boolean;
+    timeMs: number;
+    durationMs: number;
+    onTogglePlay: () => void;
+    onSeek: (timeMs: number) => void;
+  };
+  history: {
+    canUndo: boolean;
+    canRedo: boolean;
+    onUndo: () => void;
+    onRedo: () => void;
+  };
+  pointer: {
+    onDown: (event: React.PointerEvent<HTMLCanvasElement>) => void;
+    onMove: (event: React.PointerEvent<HTMLCanvasElement>) => void;
+    onEnd: (event: React.PointerEvent<HTMLCanvasElement>) => void;
+  };
+  snap: {
+    enabled: boolean;
+    onToggle: () => void;
+  };
 }
 
 export function GreetingPreviewSection({
   canvasRef,
-  previewSrc,
-  previewError,
-  animated,
-  playing,
-  autoPaused,
-  timeMs,
-  durationMs,
-  onTogglePlay,
-  onSeek,
   saving,
-  canUndo,
-  canRedo,
-  onUndo,
-  onRedo,
-  onPointerDown,
-  onPointerMove,
-  onPointerEnd,
-  snapEnabled,
-  onToggleSnap,
+  preview: { src: previewSrc, error: previewError, animated, playing, autoPaused, timeMs, durationMs, onTogglePlay, onSeek },
+  history: { canUndo, canRedo, onUndo, onRedo },
+  pointer: { onDown: onPointerDown, onMove: onPointerMove, onEnd: onPointerEnd },
+  snap: { enabled: snapEnabled, onToggle: onToggleSnap },
 }: GreetingPreviewSectionProps) {
   return (
     <div className="min-w-0 lg:col-start-1 lg:row-start-1">

@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@sirubot/utils', () => ({ emoji: (name: string) => `:${name}:` }));
 
-import { PanelPostError, createRolePanelService } from './rolePanelService.ts';
+import { AppError } from '../../../lib/appError.ts';
+import { createRolePanelService } from './rolePanelService.ts';
 
 const makeService = () => createRolePanelService({ db: mocks.db as never, logger: mocks.logger, messages: mocks.messages as never });
 
@@ -92,9 +93,9 @@ describe('RolePanelService.publishPanel', () => {
 		...over
 	});
 
-	it('다른 길드의 패널이면 PanelPostError로 거부한다', async () => {
+	it('다른 길드의 패널이면 AppError로 거부한다', async () => {
 		mocks.db.rolePanel.findFirst.mockResolvedValue(null);
-		await expect(makeService().publishPanel(makeGuild([]), 'x', undefined)).rejects.toBeInstanceOf(PanelPostError);
+		await expect(makeService().publishPanel(makeGuild([]), 'x', undefined)).rejects.toBeInstanceOf(AppError);
 	});
 
 	it('거부 문구에는 디스코드 이모지 마크업이 없다 (대시보드에도 그대로 보여요)', async () => {
@@ -113,13 +114,13 @@ describe('RolePanelService.publishPanel', () => {
 
 	it('저장된 채널도 요청 채널도 없으면 안내 오류를 던진다', async () => {
 		mocks.db.rolePanel.findFirst.mockResolvedValue(panel());
-		await expect(makeService().publishPanel(makeGuild([]), 'panel-1', undefined)).rejects.toBeInstanceOf(PanelPostError);
+		await expect(makeService().publishPanel(makeGuild([]), 'panel-1', undefined)).rejects.toBeInstanceOf(AppError);
 	});
 
 	it('텍스트 채널이 아니면 거부한다', async () => {
 		const voice = { id: '200000000000000002', type: ChannelType.GuildVoice, send: vi.fn() };
 		mocks.db.rolePanel.findFirst.mockResolvedValue(panel());
-		await expect(makeService().publishPanel(makeGuild([], { [voice.id]: voice }), 'panel-1', voice.id)).rejects.toBeInstanceOf(PanelPostError);
+		await expect(makeService().publishPanel(makeGuild([], { [voice.id]: voice }), 'panel-1', voice.id)).rejects.toBeInstanceOf(AppError);
 		expect(voice.send).not.toHaveBeenCalled();
 	});
 
@@ -190,9 +191,7 @@ describe('RolePanelService.publishPanel — 반응 모드', () => {
 	it('이모지가 없는 버튼이 있으면 보내기 전에 거부한다', async () => {
 		const channel = channelWith({ id: '900000000000000001' });
 		mocks.db.rolePanel.findFirst.mockResolvedValue(reactionPanel([{ id: 'b1', roleId: '1', emoji: null }]));
-		await expect(makeService().publishPanel(makeGuild([], { [channel.id]: channel }), 'panel-1', channel.id)).rejects.toBeInstanceOf(
-			PanelPostError
-		);
+		await expect(makeService().publishPanel(makeGuild([], { [channel.id]: channel }), 'panel-1', channel.id)).rejects.toBeInstanceOf(AppError);
 		expect(channel.send).not.toHaveBeenCalled();
 	});
 
@@ -205,9 +204,7 @@ describe('RolePanelService.publishPanel — 반응 모드', () => {
 		};
 		const channel = channelWith(message);
 		mocks.db.rolePanel.findFirst.mockResolvedValue(reactionPanel([{ id: 'b1', roleId: '1', emoji: '🎮' }]));
-		await expect(makeService().publishPanel(makeGuild([], { [channel.id]: channel }), 'panel-1', channel.id)).rejects.toBeInstanceOf(
-			PanelPostError
-		);
+		await expect(makeService().publishPanel(makeGuild([], { [channel.id]: channel }), 'panel-1', channel.id)).rejects.toBeInstanceOf(AppError);
 		expect(message.delete).toHaveBeenCalledOnce();
 		expect(mocks.db.rolePanel.update).not.toHaveBeenCalled();
 	});

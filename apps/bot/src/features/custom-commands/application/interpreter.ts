@@ -7,6 +7,7 @@ import {
 	type CustomCommandStep
 } from '@sirubot/utils';
 import { sleep } from '@sirubot/utils/time';
+import type { KeyedTimers } from '../../../lib/keyedTimers.ts';
 import { dangerousRolePermission } from '../../../lib/roleAssignability.ts';
 
 export interface CustomCommandSendPayload {
@@ -56,6 +57,7 @@ export interface CustomCommandContext {
 	channelId: string;
 	args: string[];
 	triggerMessage?: CustomCommandTriggerMessage;
+	deleteTimers?: Pick<KeyedTimers, 'set'>;
 }
 
 export type CustomCommandRunResult =
@@ -186,7 +188,18 @@ async function runSteps(steps: readonly CustomCommandStep[], ctx: CustomCommandC
 					return;
 				}
 				// 발사 후 대기 — 지연 삭제가 남은 스텝 진행을 막지 않아요
-				setTimeout(() => void trigger.delete().catch(() => undefined), step.afterSeconds * 1000);
+				const delayMs = step.afterSeconds * 1000;
+				const task = () =>
+					trigger.delete().then(
+						() => undefined,
+						() => undefined
+					);
+				if (ctx.deleteTimers) {
+					ctx.deleteTimers.set(`trigger:${ctx.channelId}:${Date.now()}:${Math.random()}`, task, delayMs);
+				} else {
+					const timer = setTimeout(() => void task(), delayMs);
+					timer.unref?.();
+				}
 				break;
 			}
 			case 'if': {

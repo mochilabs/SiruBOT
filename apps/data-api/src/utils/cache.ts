@@ -7,9 +7,8 @@ const logger = getLogger('cache');
 const MAX_KEYS = 50_000;
 const CARDINALITY_RESET_MS = 60 * 60 * 1000;
 
-const memory = new BoundedMap<string, { value: string; expiresAt: number }>(MAX_KEYS);
-
 export class SharedCache {
+	private readonly memory = new BoundedMap<string, { value: string; expiresAt: number }>(MAX_KEYS);
 	private client: RedisClientType | null = null;
 	private memoryHits = 0;
 	private redisHits = 0;
@@ -45,7 +44,7 @@ export class SharedCache {
 	}
 
 	public async disconnect(): Promise<void> {
-		memory.clear();
+		this.memory.clear();
 		this.stopCardinalityTimer();
 		if (this.client) {
 			const client = this.client;
@@ -102,13 +101,13 @@ export class SharedCache {
 				return value;
 			} catch {}
 		}
-		const entry = memory.get(key);
+		const entry = this.memory.get(key);
 		if (!entry) {
 			this.misses++;
 			return null;
 		}
 		if (entry.expiresAt < Date.now()) {
-			memory.delete(key);
+			this.memory.delete(key);
 			this.misses++;
 			return null;
 		}
@@ -125,18 +124,18 @@ export class SharedCache {
 		}
 		// The cardinality gate bounds the in-memory fallback only; dropping Redis writes would silently disable caching.
 		if (!this.admissionGate(key)) return;
-		if (memory.size >= MAX_KEYS) {
+		if (this.memory.size >= MAX_KEYS) {
 			const now = Date.now();
-			for (const [k, entry] of memory) {
-				if (entry.expiresAt < now) memory.delete(k);
-				if (memory.size < MAX_KEYS) break;
+			for (const [k, entry] of this.memory) {
+				if (entry.expiresAt < now) this.memory.delete(k);
+				if (this.memory.size < MAX_KEYS) break;
 			}
-			if (memory.size >= MAX_KEYS) {
-				const oldest = memory.keys().next().value;
-				if (oldest !== undefined) memory.delete(oldest);
+			if (this.memory.size >= MAX_KEYS) {
+				const oldest = this.memory.keys().next().value;
+				if (oldest !== undefined) this.memory.delete(oldest);
 			}
 		}
-		memory.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+		this.memory.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
 	}
 
 	public async acquireLock(key: string, ttlSeconds: number): Promise<boolean> {

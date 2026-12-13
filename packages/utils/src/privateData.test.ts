@@ -61,9 +61,16 @@ describe('codec', () => {
 		expect(sealText('a', noKeys)).toBe('a');
 	});
 
-	it('프로덕션에서 키가 없으면 기동을 막아요', () => {
+	it('프로덕션에서 키가 없거나 약하거나 AUTH_KEY와 같으면 기동을 막아요', () => {
+		const strongKey = 'a'.repeat(32);
+		const authKey = 'b'.repeat(32);
 		expect(() => assertPrivateDataKey({ NODE_ENV: 'production' })).toThrow(/DATA_ENCRYPTION_KEY/);
-		expect(() => assertPrivateDataKey({ NODE_ENV: 'production', DATA_ENCRYPTION_KEY: 'k' })).not.toThrow();
+		expect(() => assertPrivateDataKey({ NODE_ENV: 'production', DATA_ENCRYPTION_KEY: 'k' })).toThrow(/너무 약해요/);
+		expect(() => assertPrivateDataKey({ NODE_ENV: 'production', DATA_ENCRYPTION_KEY: 'youshallnotpass' })).toThrow(/너무 약해요/);
+		expect(() => assertPrivateDataKey({ NODE_ENV: 'production', DATA_ENCRYPTION_KEY: strongKey, AUTH_KEY: strongKey })).toThrow(
+			/AUTH_KEY와 다른 값/
+		);
+		expect(() => assertPrivateDataKey({ NODE_ENV: 'production', DATA_ENCRYPTION_KEY: strongKey, AUTH_KEY: authKey })).not.toThrow();
 		expect(() => assertPrivateDataKey({ NODE_ENV: 'development' })).not.toThrow();
 	});
 });

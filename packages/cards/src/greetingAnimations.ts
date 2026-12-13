@@ -1,6 +1,5 @@
 import { greetingAnimationDurationMs, type GreetingAnimation, type GreetingAnimationKind, type GreetingImage } from '@sirubot/utils/memberGreeting';
-
-const round = (value: number): number => Math.round(value * 100) / 100;
+import { round2 as round } from './kit.js';
 
 function keyframeStops(kind: GreetingAnimationKind, intensity: number): [string, string][] {
 	const i = Math.min(1, Math.max(0, intensity));

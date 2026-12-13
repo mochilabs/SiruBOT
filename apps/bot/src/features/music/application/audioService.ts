@@ -6,6 +6,7 @@ import { AppError } from '../../../lib/appError.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import type { GuildService } from '../../../services/guildService.ts';
 import { MUSIC_SEARCH_MESSAGES, type PlaySearchOutcome } from './play.ts';
+import { assertSafeMusicQuery } from './queryGuard.ts';
 import { isRelatedTrack, removeStaleRelatedTracks } from '../lavalink/autoPlayRelated.ts';
 import { cancelPendingInvalidate, notifyQueueMutated } from '../lavalink/queue/queueWrapper.ts';
 import { sendOverride } from '../lavalink/handlers/mixerHandlers.ts';
@@ -116,6 +117,7 @@ export class AudioService {
 		platform: SearchPlatform,
 		requester: { id: string; username: string }
 	): Promise<PlaySearchOutcome<SearchedTrack, SearchedPlaylist>> {
+		assertSafeMusicQuery(query);
 		const searchRes = await player.search({ query, source: platform }, requester);
 		return toSearchOutcome(searchRes, { query, platform, guildId: String(player.guildId) });
 	}
@@ -125,6 +127,7 @@ export class AudioService {
 		platform: SearchPlatform,
 		requester: { id: string; username: string }
 	): Promise<PlaySearchOutcome<SearchedTrack, SearchedPlaylist>> {
+		assertSafeMusicQuery(query);
 		const node = this.findConnectedNode();
 		if (!node) throw new AppError('unavailable', MUSIC_SEARCH_MESSAGES.noNode(), { ephemeral: true });
 		const searchRes = await node.search({ query, source: platform }, requester);
@@ -221,11 +224,12 @@ export class AudioService {
 		const shouldInterruptRelatedCrossfade = !wasIdle && firstIsRelated && inCrossfadeTransition;
 
 		await player.queue.add(track);
-		await removeStaleRelatedTracks(this.deps.lavalink, player);
+		const removedRelated = await removeStaleRelatedTracks(this.deps.lavalink, player);
 
 		if (shouldInterruptRelatedCrossfade && player.queue.tracks.length > 0) {
 			// 추천곡 크로스페이드를 끊고 유저 곡으로 즉시 교체한다.
-			const nextTrack = (await player.queue.splice(0, 1)) as Track | UnresolvedTrack | null;
+			const spliced = await player.queue.splice(0, 1);
+			const nextTrack = (Array.isArray(spliced) ? spliced[0] : spliced) as Track | UnresolvedTrack | null | undefined;
 			if (nextTrack) {
 				if (player.queue.current && !isRelatedTrack(player.queue.current) && Array.isArray(player.queue.previous)) {
 					player.queue.previous.unshift(player.queue.current);
@@ -247,7 +251,7 @@ export class AudioService {
 				}
 			}
 		} else if (!wasIdle) {
-			this.preloadAfterQueueChange(player);
+			this.preloadAfterQueueChange(player, removedRelated > 0);
 		}
 		return { wasIdle };
 	}
@@ -262,11 +266,11 @@ export class AudioService {
 	}
 
 	/** 일시정지 중에도 playing이 false이므로 paused를 함께 확인해 다음 곡 슬롯을 재예열한다. */
-	private preloadAfterQueueChange(player: Player): void {
+	private preloadAfterQueueChange(player: Player, forceInvalidate = false): void {
 		if (!player.queue.current || (!player.playing && !player.paused)) return;
 		void this.deps
 			.getMixerService()
-			.preloadUpcoming(player)
+			.preloadUpcoming(player, forceInvalidate ? { force: true } : undefined)
 			.catch((error) => {
 				this.deps.logger.warn(`[mixer] preload after queue change failed (guild ${player.guildId}): ${error}`);
 			});

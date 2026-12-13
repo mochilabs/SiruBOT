@@ -4,7 +4,7 @@ import { THEME_PRESET_DEFAULT, THEME_PRESET_HEX, normalizeThemePreset } from '@s
 import { BOT_NAME } from '@sirubot/utils';
 import { prepareArtwork, type PreparedArtwork } from '../shared/artwork.ts';
 import type { IconName } from '../shared/icons.ts';
-import { Box, fetchImageDataUri, Icon, renderCardPng } from '../shared/takumiKit.tsx';
+import { Box, ellipsis, fetchImageDataUri, Icon, renderCardPng } from '../shared/takumiKit.tsx';
 
 export type ProfileCardVariant = 'dashboard' | 'light' | 'aura';
 
@@ -89,7 +89,6 @@ export const LIGHT: Theme = {
 export const loadImage = createAsyncLru<string>(96, (url) => fetchImageDataUri(url));
 const loadBackdrop = createAsyncLru<PreparedArtwork>(32, async (url) => prepareArtwork(await fetchImageDataUri(url), 64));
 
-export const ellipsis = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const satisfies CSSProperties;
 const fill = { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' } as const satisfies CSSProperties;
 
 export function Pill({ label, color, background, style }: { label: string; color: string; background: string; style?: CSSProperties }): ReactNode {

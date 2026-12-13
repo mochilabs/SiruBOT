@@ -24,10 +24,12 @@ export async function showVoteSkip(options: ShowVoteSkipOptions): Promise<void> 
 	const render = (votes: number, requiredVotes: number) => view.voteSkip({ requiredVotes, votes, trackToSkip: currentTrack, nextTrack, customId });
 
 	try {
-		await interaction.reply({
+		const payload = {
 			components: [render(options.votes, options.requiredVotes)],
-			flags: [MessageFlags.IsComponentsV2]
-		});
+			flags: [MessageFlags.IsComponentsV2] as const
+		};
+		if (interaction.deferred || interaction.replied) await interaction.editReply(payload);
+		else await interaction.reply(payload);
 	} catch (error) {
 		container.voteSkip.closeVote(voteId);
 		throw error;

@@ -48,7 +48,7 @@ export class MentionReplyListener extends Listener {
 			return;
 		}
 
-		this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'ai-mention'), message.author.id);
+		this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'ai-mention'));
 
 		const prompt = message.content.replace(new RegExp(`<@!?${client.user.id}>`, 'g'), '').trim();
 		const images = collectImageUrls([...message.attachments.values()]);
@@ -134,6 +134,7 @@ export class MentionReplyListener extends Listener {
 					return live;
 				},
 				edit: (payload) => (live ? live.edit(payload) : Promise.resolve(null)),
+				sendFollowUp: (payload) => (message.channel.isSendable() ? message.channel.send(payload) : Promise.resolve(null)),
 				// 상호작용이 없어서 라이브 메시지를 확인 창 자리로 써요 — 요청자(메시지 작성자)만 누를 수 있어요
 				confirm: (title, description) => {
 					const target = live as Message | null;

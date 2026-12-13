@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { customCommandSpecSchemaV2, type CustomCommandSpecV2 } from '@sirubot/utils';
+import { customCommandSpecSchemaV2, stripCodeFences, type CustomCommandSpecV2 } from '@sirubot/utils';
 
-import { CUSTOM_COMMAND_SPEC_RULES, generateValidated, stripCodeFences, type DraftProvider } from './customCommandDraft.ts';
+import { CUSTOM_COMMAND_SPEC_RULES, generateValidated, type DraftProvider } from './customCommandDraft.ts';
 
 export const CUSTOM_COMMAND_REFINE_MAX_HISTORY = 16;
 

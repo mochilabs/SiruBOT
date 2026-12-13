@@ -2,6 +2,7 @@ import { container } from '@sapphire/framework';
 import { AutocompleteInteraction, ChatInputCommandInteraction, type SlashCommandOptionsOnlyBuilder, SlashCommandSubcommandBuilder } from 'discord.js';
 import { SearchPlatform } from 'lavalink-client';
 import { actorFromMember } from '../../application/actor.ts';
+import { assertSafeMusicQuery } from '../../application/queryGuard.ts';
 import { respondPlayQuery } from '../utils/autocomplete.ts';
 import { editTrackPlayReply, replyPlaylistPlay } from '../utils/playFeedback.ts';
 
@@ -53,6 +54,7 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 	await interaction.deferReply();
 
 	const query = interaction.options.getString('query', true);
+	assertSafeMusicQuery(query);
 	const platformInput = interaction.options.getString('platform') || 'ytsearch';
 	const platform: SearchPlatform = (VALID_PLATFORMS as readonly string[]).includes(platformInput) ? (platformInput as SearchPlatform) : 'ytsearch';
 

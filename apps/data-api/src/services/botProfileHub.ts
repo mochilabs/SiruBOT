@@ -1,6 +1,7 @@
 import {
 	BOT_PROFILE_REFRESH_CHANNEL,
 	BOT_PROFILE_STATE_CHANNEL_PREFIX,
+	ManagedRedisSubscriber,
 	botProfileStateEvent,
 	botProfileStateSchema,
 	type BotProfileStatePayload
@@ -9,7 +10,6 @@ import { resolveRedisSigningKey, unwrapRedisMessage, wrapRedisMessage } from '@s
 
 import { sharedCache } from '../utils/cache.ts';
 import { getLogger } from '../utils/logger.ts';
-import { HubSubscriber } from '../utils/hubSubscriber.ts';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
 
 const logger = getLogger('botProfileHub');
@@ -79,24 +79,28 @@ export function handleBotProfileStateMessage(message: string, channel: string): 
 	}
 }
 
-const subscriber = new HubSubscriber({
-	name: 'bot profile hub',
-	channel: CHANNEL_PATTERN,
-	pattern: true,
-	onMessage: handleBotProfileStateMessage,
-	logger
-});
+let subscriber: ManagedRedisSubscriber | null = null;
 
 export async function startBotProfileHub(redisUrl: string | undefined): Promise<void> {
 	if (!redisUrl) {
 		logger.warn('REDIS_URL is not set, bot profile hub will have no live states (in-memory only)');
 		return;
 	}
-	await subscriber.start(redisUrl);
+	await subscriber?.stop();
+	subscriber = new ManagedRedisSubscriber({
+		name: 'bot profile hub',
+		url: redisUrl,
+		logger,
+		createClient: () => sharedCache.getClient()?.duplicate() ?? null,
+		bindings: [{ channel: CHANNEL_PATTERN, pattern: true, onMessage: (raw, channel = '') => handleBotProfileStateMessage(raw, channel) }]
+	});
+	await subscriber.start();
 }
 
 export async function stopBotProfileHub(): Promise<void> {
-	await subscriber.stop();
+	const current = subscriber;
+	subscriber = null;
+	await current?.stop();
 }
 
 export type BotProfileStateResponse = BotProfileStatePayload;
@@ -134,5 +138,5 @@ export async function refreshBotProfile(guildId: string): Promise<boolean> {
 }
 
 export function botProfileHubStatus(): { guilds: number; subscribed: boolean } {
-	return { guilds: states.size, subscribed: subscriber.isSubscribed };
+	return { guilds: states.size, subscribed: subscriber?.isSubscribed ?? false };
 }

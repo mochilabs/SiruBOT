@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { SkeletonCard } from "@/components/ui/skeleton";
 import { VoiceServerSection } from "@/components/voice-server-section";
-import type { ShardsResponse } from "@/lib/shard-api";
+import type { PublicShardsResponse } from "@/lib/shard-api";
 
 import ShardsLoading from "./loading";
 
@@ -31,7 +31,7 @@ export default function ShardsPage() {
     const { data: session } = useSession();
     const isAdmin = Boolean(session?.user?.isAdmin);
 
-    const { data, error, isLoading, isValidating, mutate } = useSWR<ShardsResponse>("/api/shards", {
+    const { data, error, isLoading, isValidating, mutate } = useSWR<PublicShardsResponse>("/api/shards", {
         refreshInterval: 11000,
         revalidateOnFocus: true,
         dedupingInterval: 2000,
@@ -103,7 +103,7 @@ export default function ShardsPage() {
                     ) : (
                         <div className={processes.length === 1 ? "grid gap-6" : "grid gap-6 md:grid-cols-2"}>
                             {processes.map((process, index) => (
-                                <ProcessCard key={process.wsId} process={process} index={index} />
+                                <ProcessCard key={process.shardIds.join("-") || index} process={process} index={index} />
                             ))}
                         </div>
                     )}

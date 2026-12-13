@@ -22,67 +22,59 @@ export const POST = createGuildApiHandler({
     const { trackId } = data;
     const userId = authz.userId;
 
-    try {
-      const track = await db.track.findUnique({ where: { id: trackId } });
-      if (!track) {
-        return NextResponse.json(
-          { error: "곡을 찾을 수 없어요." },
-          { status: 404 },
-        );
-      }
-
-      const playlist = await ensureUserAndFavorites(userId);
-
-      const added = await db.$transaction(async (tx) => {
-        await advisoryXactLock(tx, `playlist:${playlist.id}`);
-
-        const existing = await tx.playlistTrack.findFirst({
-          where: { playlistId: playlist.id, trackId },
-        });
-        if (existing) return null;
-
-        const count = await tx.playlistTrack.count({ where: { playlistId: playlist.id } });
-        if (count >= MAX_TRACKS_PER_PLAYLIST) return "full" as const;
-
-        const maxPosition = await tx.playlistTrack.aggregate({
-          where: { playlistId: playlist.id },
-          _max: { position: true },
-        });
-
-        return tx.playlistTrack.create({
-          data: {
-            playlistId: playlist.id,
-            trackId,
-            position: (maxPosition._max.position ?? -1) + 1,
-          },
-        });
-      });
-
-      if (added === "full") {
-        return NextResponse.json(
-          { error: `즐겨찾기에는 곡을 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}개까지 담을 수 있어요.` },
-          { status: 400 },
-        );
-      }
-      if (!added) {
-        return NextResponse.json(
-          { error: "이미 즐겨찾기에 추가된 곡이에요.", alreadyAdded: true },
-          { status: 409 },
-        );
-      }
-
-      return NextResponse.json({
-        success: true,
-        playlistId: playlist.id,
-        position: added.position,
-      });
-    } catch (error) {
-      console.error("Failed to add favorite:", error);
+    const track = await db.track.findUnique({ where: { id: trackId } });
+    if (!track) {
       return NextResponse.json(
-        { error: "즐겨찾기 추가에 실패했어요." },
-        { status: 500 },
+        { error: "곡을 찾을 수 없어요." },
+        { status: 404 },
       );
     }
+
+    const playlist = await ensureUserAndFavorites(userId);
+
+    const added = await db.$transaction(async (tx) => {
+      await advisoryXactLock(tx, `playlist:${playlist.id}`);
+
+      const existing = await tx.playlistTrack.findFirst({
+        where: { playlistId: playlist.id, trackId },
+      });
+      if (existing) return null;
+
+      const count = await tx.playlistTrack.count({ where: { playlistId: playlist.id } });
+      if (count >= MAX_TRACKS_PER_PLAYLIST) return "full" as const;
+
+      const maxPosition = await tx.playlistTrack.aggregate({
+        where: { playlistId: playlist.id },
+        _max: { position: true },
+      });
+
+      return tx.playlistTrack.create({
+        data: {
+          playlistId: playlist.id,
+          trackId,
+          position: (maxPosition._max.position ?? -1) + 1,
+        },
+      });
+    });
+
+    if (added === "full") {
+      return NextResponse.json(
+        { error: `즐겨찾기에는 곡을 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}개까지 담을 수 있어요.` },
+        { status: 400 },
+      );
+    }
+    if (!added) {
+      return NextResponse.json(
+        { error: "이미 즐겨찾기에 추가된 곡이에요.", alreadyAdded: true },
+        { status: 409 },
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      playlistId: playlist.id,
+      position: added.position,
+    });
   },
 });
 
@@ -102,43 +94,35 @@ export const DELETE = createGuildApiHandler({
 
     const userId = authz.userId;
 
-    try {
-      const playlist = await db.playlist.findFirst({
-        where: { userId, name: FAVORITES_PLAYLIST_NAME },
-      });
-      if (!playlist) {
-        return NextResponse.json(
-          { error: "즐겨찾기가 비어 있어요." },
-          { status: 404 },
-        );
-      }
-
-      const item = await db.playlistTrack.findFirst({
-        where: { playlistId: playlist.id, trackId },
-      });
-      if (!item) {
-        return NextResponse.json(
-          { error: "즐겨찾기에 없는 곡이에요.", alreadyRemoved: true },
-          { status: 404 },
-        );
-      }
-
-      await db.$transaction([
-        db.playlistTrack.delete({ where: { id: item.id } }),
-        db.playlistTrack.updateMany({
-          where: { playlistId: playlist.id, position: { gt: item.position } },
-          data: { position: { decrement: 1 } },
-        }),
-      ]);
-
-      return NextResponse.json({ success: true });
-    } catch (error) {
-      console.error("Failed to remove favorite:", error);
+    const playlist = await db.playlist.findFirst({
+      where: { userId, name: FAVORITES_PLAYLIST_NAME },
+    });
+    if (!playlist) {
       return NextResponse.json(
-        { error: "즐겨찾기 제거에 실패했어요." },
-        { status: 500 },
+        { error: "즐겨찾기가 비어 있어요." },
+        { status: 404 },
       );
     }
+
+    const item = await db.playlistTrack.findFirst({
+      where: { playlistId: playlist.id, trackId },
+    });
+    if (!item) {
+      return NextResponse.json(
+        { error: "즐겨찾기에 없는 곡이에요.", alreadyRemoved: true },
+        { status: 404 },
+      );
+    }
+
+    await db.$transaction([
+      db.playlistTrack.delete({ where: { id: item.id } }),
+      db.playlistTrack.updateMany({
+        where: { playlistId: playlist.id, position: { gt: item.position } },
+        data: { position: { decrement: 1 } },
+      }),
+    ]);
+
+    return NextResponse.json({ success: true });
   },
 });
 

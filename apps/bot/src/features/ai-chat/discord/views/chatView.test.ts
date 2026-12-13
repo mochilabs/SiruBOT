@@ -1,35 +1,60 @@
 import { TextDisplayBuilder } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
-import { finalPayload } from './chatView.ts';
+import { finalPayloads, livePayload, type ChatPayload } from './chatView.ts';
 
-function chunkContents(text: string): string[] {
-	return finalPayload(text).components.map((component) => (component instanceof TextDisplayBuilder ? (component.toJSON().content ?? '') : ''));
+function totalTextChars(payload: ChatPayload): number {
+	return payload.components
+		.filter((component): component is TextDisplayBuilder => component instanceof TextDisplayBuilder)
+		.reduce((sum, component) => sum + (component.toJSON().content ?? '').length, 0);
 }
 
-describe('finalPayload 청크 분할', () => {
-	it('3900자 이하는 한 조각으로 그대로 보여요', () => {
-		expect(chunkContents('짧은 답장')).toEqual(['짧은 답장']);
-		expect(chunkContents('x'.repeat(3_900))).toHaveLength(1);
+function messageTexts(payloads: ChatPayload[]): string[] {
+	return payloads.map((p) =>
+		p.components
+			.filter((component): component is TextDisplayBuilder => component instanceof TextDisplayBuilder)
+			.map((component) => component.toJSON().content ?? '')
+			.join('\n')
+	);
+}
+
+describe('finalPayloads V2 메시지 분할 및 4000자 상한', () => {
+	it('3900자 이하는 단일 V2 메시지로 반환해요', () => {
+		expect(messageTexts(finalPayloads('짧은 답장'))).toEqual(['짧은 답장']);
+		const payloads = finalPayloads('x'.repeat(3_900), { memoryUpdated: true });
+		expect(payloads).toHaveLength(1);
+		expect(totalTextChars(payloads[0]!)).toBeLessThanOrEqual(4_000);
+		expect(messageTexts(payloads)[0]).toContain('-# (메모리 업데이트됨)');
 	});
 
-	it('3900자를 넘으면 줄 경계에서 다음 조각으로 넘어가요', () => {
-		const chunks = chunkContents('x'.repeat(3_901));
-		expect(chunks).toHaveLength(2);
-		expect(chunks[0]).toHaveLength(3_900);
-		expect(chunks[1]).toBe('x');
+	it('3900자를 넘으면 각 4000자 이하의 후속 V2 메시지들로 분할해요', () => {
+		const payloads = finalPayloads('x'.repeat(3_901), { memoryUpdated: true });
+		expect(payloads).toHaveLength(2);
+		expect(payloads.every((p) => totalTextChars(p) <= 4_000)).toBe(true);
+		expect(messageTexts(payloads)[0]).toBe('x'.repeat(3_900));
+		expect(messageTexts(payloads)[1]).toContain('x');
+		expect(messageTexts(payloads)[1]).toContain('-# (메모리 업데이트됨)');
 	});
 
 	it('코드펜스 중간에서 자르지 않고 펜스 앞에서 끊어요', () => {
-		const chunks = chunkContents(`${'a'.repeat(3_000)}\`\`\`${'b'.repeat(5_000)}`);
-		expect(chunks[0]).toBe('a'.repeat(3_000));
-		expect(chunks[1]?.startsWith('```')).toBe(true);
+		const payloads = finalPayloads(`${'a'.repeat(3_000)}\`\`\`${'b'.repeat(5_000)}`);
+		const texts = messageTexts(payloads);
+		expect(texts[0]).toBe('a'.repeat(3_000));
+		expect(texts[1]?.startsWith('```')).toBe(true);
 	});
 
-	it('4조각을 넘는 긴 답장은 마지막 조각에 잘림 안내를 붙여요', () => {
-		const chunks = chunkContents('y'.repeat(20_000));
-		expect(chunks).toHaveLength(4);
-		expect(chunks.every((chunk) => chunk.length <= 4_000)).toBe(true);
-		expect(chunks[3]).toContain('답장이 너무 길어 잘렸어요');
+	it('4메시지를 넘는 긴 답장은 마지막 메시지에 잘림 안내를 붙이고 모든 메시지가 4000자를 넘지 않아요', () => {
+		const payloads = finalPayloads('y'.repeat(20_000), { memoryUpdated: true });
+		expect(payloads).toHaveLength(4);
+		for (const p of payloads) {
+			expect(totalTextChars(p)).toBeLessThanOrEqual(4_000);
+		}
+		const lastText = messageTexts(payloads)[3]!;
+		expect(lastText).toContain('답장이 너무 길어 잘렸어요');
+		expect(lastText).toContain('-# (메모리 업데이트됨)');
+	});
+
+	it('livePayload도 4000자를 넘지 않아요', () => {
+		expect(totalTextChars(livePayload('z'.repeat(10_000), 'k1'))).toBeLessThanOrEqual(4_000);
 	});
 });

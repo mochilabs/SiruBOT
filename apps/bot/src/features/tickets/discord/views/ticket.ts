@@ -1,23 +1,13 @@
-import {
-	ActionRowBuilder,
-	ButtonBuilder,
-	ButtonStyle,
-	ContainerBuilder,
-	MessageFlags,
-	SeparatorBuilder,
-	SeparatorSpacingSize,
-	TextDisplayBuilder
-} from 'discord.js';
-import { createContainer, emoji } from '@sirubot/utils';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
+import { addSeparator, createContainer, emoji } from '@sirubot/utils';
 import type { TicketConfig } from '@sirubot/utils/ticket';
 import { ticketId } from '../customIds.ts';
 import type { Ticket } from '@sirubot/prisma';
 
-export function ticketPanelView(config: TicketConfig): { flags: number; components: [ContainerBuilder, ActionRowBuilder<ButtonBuilder>] } {
-	const container = createContainer()
-		.addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ${emoji('ticket')} ${config.panelTitle}`))
-		.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small))
-		.addTextDisplayComponents(new TextDisplayBuilder().setContent(config.panelDescription));
+export function ticketPanelView(config: TicketConfig): { flags: number; components: [ContainerBuilder] } {
+	const container = createContainer().addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ${emoji('ticket')} ${config.panelTitle}`));
+	addSeparator(container);
+	container.addTextDisplayComponents(new TextDisplayBuilder().setContent(config.panelDescription));
 
 	const openButton = new ButtonBuilder()
 		.setCustomId(ticketId.encode('open'))
@@ -25,15 +15,15 @@ export function ticketPanelView(config: TicketConfig): { flags: number; componen
 		.setEmoji(emoji('inbox_tray'))
 		.setStyle(ButtonStyle.Primary);
 
-	const actionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(openButton);
+	container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(openButton));
 
 	return {
 		flags: MessageFlags.IsComponentsV2,
-		components: [container, actionRow]
+		components: [container]
 	};
 }
 
-export function ticketWelcomeView(ticket: Ticket): { flags: number; components: [ContainerBuilder, ActionRowBuilder<ButtonBuilder>] } {
+export function ticketWelcomeView(ticket: Ticket): { flags: number; components: [ContainerBuilder] } {
 	const container = createContainer();
 	const lines = [
 		`<@${ticket.ownerId}> 님의 티켓이 생성되었어요.`,
@@ -58,11 +48,11 @@ export function ticketWelcomeView(ticket: Ticket): { flags: number; components: 
 		.setEmoji(emoji('user'))
 		.setStyle(ButtonStyle.Secondary);
 
-	const actionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(closeButton, claimButton);
+	container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(closeButton, claimButton));
 
 	return {
 		flags: MessageFlags.IsComponentsV2,
-		components: [container, actionRow]
+		components: [container]
 	};
 }
 

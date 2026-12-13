@@ -92,6 +92,27 @@ describe("useAuthedSWR", () => {
 		expect(lastSwrCall()?.key).toBeNull();
 		expect(lastRedirectCall()).toEqual({ expired: true, callbackUrl: "/playlists" });
 	});
+
+	it("forwards optional fetcher and SWR config without redirecting when callbackUrl is null", async () => {
+		const customFetcher = vi.fn(async () => ({ ok: true }));
+		function OptionsProbe() {
+			useAuthedSWR<{ ok: boolean }>("/api/favorites", null, {
+				fetcher: customFetcher,
+				config: { keepPreviousData: true },
+			});
+			return null;
+		}
+		remote.sessionStatus = "unauthenticated";
+		await render(<OptionsProbe />);
+		expect(lastSwrCall()?.key).toBeNull();
+		expect(lastRedirectCall()?.expired).toBe(false);
+
+		remote.sessionStatus = "authenticated";
+		await render(<OptionsProbe />);
+		expect(lastSwrCall()?.key).toBe("/api/favorites");
+		expect(lastSwrCall()?.fetcher).toBe(customFetcher);
+		expect(lastSwrCall()?.config).toEqual({ keepPreviousData: true });
+	});
 });
 
 type GuildResult = SWRResponse<{ url: string }> & { guildUrl: string; redirectToLogin: () => void };

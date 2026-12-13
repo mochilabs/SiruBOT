@@ -3,7 +3,7 @@ import { ILogger } from './types/logger.ts';
 import { ShardWebSocket } from './core/ws.ts';
 import { NoShardsAvailableError } from './errors/NoShardsAvailableError.ts';
 import { ShardIdentifyRejectedError } from './errors/ShardIdentifyRejectedError.ts';
-import { WsOp, type HelloPayload, type IdentifyAckPayload, type ShardStatsPayload, type ShardStatusPayload } from './ws-types/index.ts';
+import { WsOp, type ShardStatsPayload, type ShardStatusPayload } from './ws-types/index.ts';
 
 const DEFAULT_HEARTBEAT_MS = 30_000;
 const STATS_INTERVAL_MS = 60_000;
@@ -18,7 +18,7 @@ function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-/** Full jitter keeps reconnecting processes from retrying in lockstep. */
+/** Equal jitter keeps reconnecting processes from retrying in lockstep while guaranteeing at least half the cap. */
 function backoffDelay(attempt: number, baseMs: number, maxMs: number): number {
 	const cap = Math.min(baseMs * 2 ** Math.max(0, attempt - 1), maxMs);
 	return cap / 2 + Math.random() * (cap / 2);
@@ -143,7 +143,7 @@ export class ShardClient {
 
 			this.ws.on(WsOp.HELLO, (msg) => {
 				if (settled) return;
-				const hello = msg.payload as HelloPayload;
+				const hello = msg.payload;
 				this.heartbeatMs = hello.heartbeatInterval > 0 ? hello.heartbeatInterval : DEFAULT_HEARTBEAT_MS;
 				this.logger.info(
 					`Received HELLO: ${hello.shardCount} shards, ${hello.shardsPerProcess}/process, heartbeat ${hello.heartbeatInterval}ms`
@@ -163,7 +163,7 @@ export class ShardClient {
 
 			this.ws.on(WsOp.IDENTIFY_ACK, (msg) => {
 				if (settled) return;
-				const ack = msg.payload as IdentifyAckPayload;
+				const ack = msg.payload;
 
 				if (ack.shardIds.length === 0) {
 					settle(() => {

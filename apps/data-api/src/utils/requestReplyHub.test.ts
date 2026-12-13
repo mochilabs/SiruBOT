@@ -1,25 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { defineRedisRpc } from '@sirubot/utils';
+import { defineRedisRpc, type ManagedRedisSubscriberOptions } from '@sirubot/utils';
 import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { sharedCache } from './cache.ts';
 import { createRequestReplyHub } from './requestReplyHub.ts';
 
 const subscriberState = vi.hoisted(() => ({
-	options: null as null | { name: string; channel: string; onMessage: (message: string, channel: string) => void },
+	options: null as null | ManagedRedisSubscriberOptions,
 	start: vi.fn(async () => undefined),
 	stop: vi.fn(async () => undefined)
 }));
-vi.mock('./hubSubscriber.ts', () => ({
-	HubSubscriber: class {
-		public isSubscribed = true;
-		public constructor(options: NonNullable<typeof subscriberState.options>) {
-			subscriberState.options = options;
+vi.mock('@sirubot/utils', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('@sirubot/utils')>();
+	return {
+		...actual,
+		ManagedRedisSubscriber: class {
+			public isSubscribed = true;
+			public constructor(options: ManagedRedisSubscriberOptions) {
+				subscriberState.options = options;
+			}
+			public start = subscriberState.start;
+			public stop = subscriberState.stop;
 		}
-		public start = subscriberState.start;
-		public stop = subscriberState.stop;
-	}
-}));
+	};
+});
 
 const responseSchema = z.object({ requestId: z.string(), guildId: z.string(), error: z.string().optional() });
 const testRpc = defineRedisRpc({
@@ -81,6 +85,7 @@ describe('createRequestReplyHub', () => {
 	it('resolves a pending request on a matching response and publishes the signed envelope on the request channel', async () => {
 		const client = fakeClient(async () => 1);
 		const hub = makeHub();
+		await hub.start('redis://localhost:6379');
 		const promise = hub.request(call());
 		await vi.waitFor(() => expect(client.publish).toHaveBeenCalledTimes(1));
 		expect(client.publish).toHaveBeenCalledWith('test:request', JSON.stringify({ requestId: REQUEST_ID, guildId: GUILD_ID }));
@@ -128,15 +133,16 @@ describe('createRequestReplyHub', () => {
 		vi.useFakeTimers();
 		fakeClient(async () => 1);
 		const hub = makeHub();
+		await hub.start('redis://localhost:6379');
 		const promise = hub.request(call(REQUEST_ID, 1_000));
-		const { options } = subscriberState;
-		expect(options?.channel).toBe('test:response');
+		const binding = subscriberState.options?.bindings[0];
+		expect(binding?.channel).toBe('test:response');
 
-		options?.onMessage(reply(REQUEST_ID), 'test:response');
+		binding?.onMessage(reply(REQUEST_ID), 'test:response');
 		expect(logger.warn).toHaveBeenCalledWith('Rejected test response with invalid signature');
 		expect(hub.status().pending).toBe(1);
 
-		options?.onMessage(wrapRedisMessage('shared-key', { requestId: REQUEST_ID, guildId: GUILD_ID }), 'test:response');
+		binding?.onMessage(wrapRedisMessage('shared-key', { requestId: REQUEST_ID, guildId: GUILD_ID }), 'test:response');
 		await expect(promise).resolves.toEqual({ ok: true });
 	});
 
@@ -189,7 +195,8 @@ describe('createRequestReplyHub', () => {
 		);
 
 		await hub.start('redis://localhost:6379');
-		expect(subscriberState.start).toHaveBeenCalledWith('redis://localhost:6379');
+		expect(subscriberState.start).toHaveBeenCalledTimes(1);
+		expect(subscriberState.options?.url).toBe('redis://localhost:6379');
 		await hub.stop();
 		expect(subscriberState.stop).toHaveBeenCalledTimes(1);
 	});

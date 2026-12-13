@@ -3,7 +3,7 @@ import { emoji } from '@sirubot/utils';
 import { Command, UserError } from '@sapphire/framework';
 import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { respondPlaylistNames, respondPlaylistTrackPositions } from '../utils/autocomplete.ts';
-import { openPlaylistPanel, addPlaylistQuery } from '../views/playlistPanel.ts';
+import { openPlaylistPanel, addPlaylistQuery } from '../managers/playlistSession.ts';
 import { notice } from '../../../../lib/notice.ts';
 
 @ApplyOptions<Command.Options>({ name: 'playlist', description: 'Manage your playlists.', fullCategory: ['음악'] })

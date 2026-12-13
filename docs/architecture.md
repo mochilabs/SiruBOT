@@ -1,6 +1,6 @@
 # SiruBOT Architecture
 
-> **As of**: 2026-12-11 · Verified by reading the source files cited in each section.
+> **As of**: 2026-12-12 · Verified by reading the source files cited in each section.
 > Code wins. Citations give file paths only, never line numbers (they drift as soon as code changes).
 > Each app is an independent process; they talk only through the "shared contracts" below (Redis channels, HTTP auth, WS protocol).
 
@@ -27,13 +27,13 @@ SiruBOT is an all-in-one Discord bot for Korean communities (music, AI chat, ser
 
 | Kind | Target | One-line definition | Runtime |
 |---|---|---|---|
-| App | `apps/bot` | Discord gateway, slash commands, Lavalink audio, AI chat, TTS, tickets, emoji maker | Sapphire (discord.js) + lavalink-client |
+| App | `apps/bot` | Discord gateway, slash commands, Lavalink audio, AI chat, TTS, tickets, emoji maker, flight tracker | Sapphire (discord.js) + lavalink-client |
 | App | `apps/dashboard` | Guild management web dashboard (player, settings, stats, social alerts, tickets, operator panel) | Next.js 16.4 App Router + React 19 |
 | App | `apps/data-api` | Gateway: external provider cache, Redis hubs, image rendering (Takumi), LLM batch jobs, ISRC enrichment, notifier/storage proxy | Fastify 5 (port 3002) |
 | App | `apps/shardmanager` | Shard assignment and health aggregation WS server for bot processes | Fastify 5 + @fastify/websocket (port 3001) |
 | App | `apps/storage` | Object storage — authenticated upload, public GET (Discord embed assets), private bucket (ticket transcripts) | Fastify 5 (port 3003) |
 | App | `apps/notifier` | Social alerts — YouTube (WebSub + RSS), Twitch (EventSub), Chzzk (polling) → Discord webhooks | Fastify 5 (port 3004) |
-| Package | `packages/prisma` | PostgreSQL schema + Prisma client (33 models) | Prisma 7 + PrismaPg |
+| Package | `packages/prisma` | PostgreSQL schema + Prisma client (36 models) | Prisma 7 + PrismaPg |
 | Package | `packages/cards` | Runtime-independent Takumi card nodes (tokens, artwork helpers, `greetingCard`) shared by data-api (PNG / animated WebP) and the dashboard (PNG preview via `@takumi-rs/wasm`). Root export has no node-only imports | Takumi nodes |
 | Package | `packages/isrc` | ISRC lookup for a track (Deezer, MusicBrainz). Pure module: no env reads, `fetch` injected; data-api owns scheduling | fetch |
 | Package | `packages/shardclient` | WS client for shardmanager (retry and backoff built in) | ws |
@@ -108,7 +108,8 @@ Boundary rules:
 
 - **data-api owns external providers.** Horoscope, weather, lyrics, delivery tracking, YouTube chapters, SponsorBlock, embed metadata, ISRC lookups (`packages/isrc`), and LLM batch jobs (horoscope translation, memory tidy, custom-command drafts) all go through it. The bot has no local fallback: without `DATA_API_URL`, `dataApiClient.gatewayGet` fails immediately (`apps/bot/src/services/dataApiClient.ts`). Exceptions the bot calls directly: the AI chat LLM (`features/ai-chat/chatConfig.ts`; the emoji maker reuses the same LLM settings to translate prompts and read attached images, `features/emoji-maker/emojiMakerConfig.ts`), the TTS server (siru-tts), the emoji generator (siru_moji, `features/emoji-maker/application/mojiClient.ts`), and web search (SearXNG with a DuckDuckGo fallback). The full list is `./3rdparty.md` §3.
 - **The dashboard never talks to the bot directly.** It reads and writes the DB via Prisma. Anything needing the bot's cache or bot token (channel/role lists, player control, JTC, bot profile, operator control) goes through data-api's Redis request/reply hubs (§6.2). The user OAuth token is only for user-scope calls: `users/@me/guilds`, token refresh, and guild metadata for the greeting preview.
-- **data-api, storage, and notifier refuse to start without an auth key (fail-closed).** Exempt routes: data-api `/api/health`; storage `/health` and public GETs; notifier `/health` and platform callbacks (`/pubsub/youtube`, `/eventsub/twitch`, each signature-verified).
+- **data-api, storage, and notifier refuse to start without an auth key (fail-closed).** Exempt routes: data-api `/api/health` and the static `/dashboard` shell (the page itself calls `/v1/status` with a user-supplied key); storage `/health` and public GETs (`ticket-transcripts/` is always rejected on public GET); notifier `/health` and platform callbacks (`/pubsub/youtube`, `/eventsub/twitch`, each signature-verified).
+- **Production key strength & separation.** In `NODE_ENV=production`, `assertStrongKey` (`packages/app-kit/src/auth.ts`) and `resolveRedisSigningKey` (`packages/utils/src/redisEnvelope.ts`) enforce non-placeholder keys of 32+ characters, `assertPrivateDataKey` (`packages/utils/src/privateData.ts`) enforces `DATA_ENCRYPTION_KEY` (32+ chars and distinct from auth keys), and `assertTokenEncryptionKey` (`apps/dashboard/src/lib/token-store.ts`) enforces `TOKEN_ENCRYPTION_KEY` (32+ chars and distinct from `AUTH_SECRET`).
 - **Redis messages are signed.** bot, data-api, and notifier wrap them in an HMAC envelope keyed by `REDIS_AUTH_KEY ?? AUTH_KEY` (`packages/utils/src/redisEnvelope.ts`). A side with a key drops unsigned messages, so keys must match across deploys.
 
 ---
@@ -138,6 +139,8 @@ graph BT
     da --> ak
     da --> isrc
     da --> cards
+    isrc --> utils
+    cards --> utils
     dash --> prisma
     dash --> utils
     dash --> cards
@@ -172,7 +175,7 @@ Source: `@sirubot/*` dependencies in each app's `package.json`. shardmanager dep
 
 **Assembly order** (`core/bootstrap.ts`): `setupStore()` for each root in `PIECE_ROOTS` (`core/pieceRoots.ts`: `features/music/discord`, `discord` (src/discord), then the `features/*/discord` roots) → `setupDatabase()` (PrismaPg) → `setupServices()` → `setupRedis()` (on failure **keeps booting memory-only**; queue and sessions become volatile) → `startRedisSubscribers()` over `container.redisSubscribers`, which holds one shared Redis subscription for all responders and event listeners (start never throws; it reconnects with backoff) → Discord login → `setupLavalink()` (`parseLavalinkHosts` → `setupAudio()` → register `LavalinkHandler` + connect nodes) → health server.
 
-**Code layout**: `discord/` (the bot-wide shell, formerly `modules/general`) holds the shared Sapphire pieces. Feature folders `features/<name>/` (`ai-chat`, `birthday`, `bot-profile`, `counting`, `custom-commands`, `dashboard-bridge`, `embed-fix`, `emoji-maker`, `games`, `giveaway`, `greeting`, `role-panels`, `scheduled-messages`, `starboard`, `temp-voice`, `tickets`, `tts`, `usage-metrics`, `user-data`, plus `music` with the application layer, the Lavalink layer and the web player responder) each have `index.ts` (public surface), `application/` (use cases, no Sapphire/views/config; collaborators arrive through a `deps` object and rendering goes through ports implemented in `discord/`), `discord/{commands,listeners,interaction-handlers,views}` and, where needed, `inbound/` (Redis responders and event listeners). Other code imports a feature only through its `index.ts`. Import rules and the Sapphire piece inventory are guarded by `src/architecture.test.ts` and `core/pieceInventory.test.ts` (allowlists may only shrink). The import rules in `src/architecture.test.ts` are: no runtime cycles beyond `ALLOWED_CYCLES`; `services/` and `lib/` reach `src/discord/` only through their allowlists; `src/discord/` reaches `core/` only through `ALLOWED_DISCORD_TO_CORE`; a feature's `application/` imports no Sapphire, views or Sapphire pieces (`APPLICATION_LAYER_DEBT`), and no `src/discord/` at all (`ALLOWED_APPLICATION_TO_DISCORD`, empty); other `features/` files import `src/discord/` only for the edges in `ALLOWED_FEATURE_TO_DISCORD`; a feature's `application/` imports `services/guildSettings/` only for the edges in `ALLOWED_APPLICATION_TO_GUILD_SETTINGS` (the settings should reach it through ports); and cross-feature imports go through `index.ts`. Each allowlist fails on new edges and on entries whose edge no longer exists.
+**Code layout**: `discord/` (the bot-wide shell, formerly `modules/general`) holds the shared Sapphire pieces. Feature folders `features/<name>/` (`ai-chat`, `birthday`, `bot-profile`, `counting`, `custom-commands`, `dashboard-bridge`, `embed-fix`, `emoji-maker`, `flight`, `games`, `giveaway`, `greeting`, `role-panels`, `scheduled-messages`, `starboard`, `temp-voice`, `tickets`, `tts`, `usage-metrics`, `user-data`, plus `music` with the application layer, the Lavalink layer and the web player responder) each have `index.ts` (public surface), `application/` (use cases, no Sapphire/views/config; collaborators arrive through a `deps` object and rendering goes through ports implemented in `discord/`), `discord/{commands,listeners,interaction-handlers,views}` and, where needed, `inbound/` (Redis responders and event listeners). Other code imports a feature only through its `index.ts`. Import rules and the Sapphire piece inventory are guarded by `src/architecture.test.ts` and `core/pieceInventory.test.ts` (allowlists may only shrink). The import rules in `src/architecture.test.ts` are: no runtime cycles beyond `ALLOWED_CYCLES`; `services/` and `lib/` reach `src/discord/` only through their allowlists; `src/discord/` reaches `core/` only through `ALLOWED_DISCORD_TO_CORE`; a feature's `application/` imports no Sapphire, views or Sapphire pieces (`APPLICATION_LAYER_DEBT`), and no `src/discord/` at all (`ALLOWED_APPLICATION_TO_DISCORD`, empty); other `features/` files import `src/discord/` only for the edges in `ALLOWED_FEATURE_TO_DISCORD` (empty); a feature's `application/` imports `services/guildSettings/` only for the edges in `ALLOWED_APPLICATION_TO_GUILD_SETTINGS` (empty — settings reach it through ports); and cross-feature imports go through `index.ts`. Each allowlist fails on new edges and on entries whose edge no longer exists.
 
 Discord objects in services and application code are passed as narrow port types rather than whole discord.js objects. Shared ones live in `lib/discordPorts.ts` (`MemberPermissionPort`, built from a real member by `memberPermissionPort()`). Others are interfaces next to their service, such as `ActorMemberSource` in `features/music/application/actor.ts`, `TranscriptChannelPort` in `features/tickets/application/ticketTranscript.ts` and `CustomCommandGuildSource` in `features/custom-commands/application/context.ts`. Discord objects still structurally satisfy these, and the adapter (a piece, responder or `botApplication.ts`) passes them in. Services that drive Discord (creating channels, sending messages, setting presence) keep the discord.js types, because the port would only restate the client.
 
@@ -189,7 +192,7 @@ Discord objects in services and application code are passed as narrow port types
 | Playback helpers | `sponsorBlockService` `playlistPlayback` `trackData` | SponsorBlock segment skipping (via data-api), playlist playback |
 | Redis responders and listeners (one shared subscription in `container.redisSubscribers`) | Built with `createRedisResponder` / `createGlobalRedisResponder` / `createRedisEventListener` (`lib/redisResponder.ts`) and published through `RedisPublisher` (`lib/redisPublisher.ts`). Handlers: `features/dashboard-bridge/inbound/{guildData,botAdmin,socialWebhook,panelPost,guildSettingsInvalidation}.ts`, `features/bot-profile/inbound/botProfile.ts`, `features/music/inbound/playerWeb.ts`, `features/temp-voice/inbound/jtcSetup.ts`, `features/role-panels/inbound/{roleValidation,rolePanelPost}.ts`, `features/tickets/inbound/ticketPanelPost.ts`, `features/greeting/inbound/memberGreetingSend.ts`. State owners stay in `features/bot-profile/application/botProfileService.ts` and `features/greeting/application/memberGreetingService.ts` (built with deps in `setupServices`) | Answer hub requests or consume broadcasts (§5.2) |
 
-Services are built by `BotApplication.setupServices` with explicit `deps` (db, `AppLogger`, narrow service types, config values, lazy getters for `redisStore`, `client`, `audio`, `playerNotifier` and for services that reference each other such as `mixerService`) and stay reachable as `container.<name>`. They never import `container` (guarded by `SERVICES_CONTAINER_ALLOWED` in `architecture.test.ts`, which is empty). The audio playback services (`features/music/application/{audioService,mixerService,sponsorBlockService,playlistPlayback}.ts` and `features/music/application/playbackReporter.ts`) are wired the same way and exposed as `container.audioService`, `container.mixerService`, `container.sponsorBlockService`, `container.playbackReporter` and `container.playlistPlayback`. They take config values as plain deps (`mixerService` gets `callTimeoutMs`), and `sponsorBlockService` takes a `messages` render port implemented in `features/music/discord/playbackMessages.ts`. The Lavalink layer (`features/music/lavalink/`) does not read `container` either: its handlers, `PlayerNotifier`, the Redis stores, the now-playing card and the player-state publisher take a `LavalinkDeps` object (`features/music/lavalink/deps.ts`) that `setupServices` builds once as `container.lavalink`. Values created later in boot (`audio`, `client`, `redisStore`, `playerNotifier`, `shardInfo`) are getters; the card cache, the publish throttle, the in-flight related-track guard (`relatedFetchInFlight`) and the BPM cache (`currentBpm`, a `CurrentBpmCache`) are instances owned by that deps object, not module-scope state. Helpers that touch services take `deps` as their first argument. The application services that call those helpers (`mixerService`, `audioService`, `sponsorBlockService`) receive the same object as `lavalink`, and the SponsorBlock outro arm gets `handleMixerNeedNext` injected instead of a dynamic `import()`. `LAVALINK_CONTAINER_ALLOWED` in `architecture.test.ts` is empty. The mixer REST types and `MixerRequestError` live in `features/music/lavalink/mixerProtocol.ts`, so `mixerService` and the mixer handlers do not import each other; the vote-skip use case (`features/music/application/voteSkip.ts`) is wired in `BotApplication.setupVoteSkip` and exposed as `container.voteSkip`; the music Sapphire pieces and Lavalink handlers call them through `container`. Logger-dependent data-api calls live in `container.dataApi` (`createDataApiClient`), the channel webhook cache in `container.webhookRelay`, the AI chat entry points in `container.aiChat` (`createAiChat`) and the AI tool registry comes from `createAiTools(deps)` (`features/ai-chat/application/aiTools/index.ts`). The AI music tools reach the music feature only through the `MusicToolPort` type (`features/music/application/musicToolPort.ts`), which `createMusicToolPort` (`features/music/discord/musicToolPort.ts`) implements and `setupServices` passes in as `musicPort`.
+Services are built by `BotApplication.setupServices` with explicit `deps` (db, `AppLogger`, narrow service types, config values, lazy getters for `redisStore`, `client`, `audio`, `playerNotifier` and for services that reference each other such as `mixerService`) and stay reachable as `container.<name>`. They never import `container` (guarded by `SERVICES_CONTAINER_ALLOWED` in `architecture.test.ts`, which is empty). The audio playback services (`features/music/application/{audioService,mixerService,sponsorBlockService,playlistPlayback}.ts` and `features/music/application/playbackReporter.ts`) are wired the same way and exposed as `container.audioService`, `container.mixerService`, `container.sponsorBlockService`, `container.playbackReporter` and `container.playlistPlayback`. They take config values as plain deps (`mixerService` gets `callTimeoutMs`), and `sponsorBlockService` takes a `messages` render port implemented in `features/music/discord/playbackMessages.ts`. The Lavalink layer (`features/music/lavalink/`) does not read `container` either: its handlers, `PlayerNotifier`, the Redis stores, the now-playing card and the player-state publisher take a `LavalinkDeps` object (`features/music/lavalink/deps.ts`) that `setupServices` builds once as `container.lavalink`. Values created later in boot (`audio`, `client`, `redisStore`, `playerNotifier`, `shardInfo`) are getters; the card cache (`nowPlayingCards`), the publish tracker (`playerStatePublishTracker`), and the in-flight related-track guard (`relatedFetchInFlight`) are instances owned by that deps object, not module-scope state. Helpers that touch services take `deps` as their first argument. The application services that call those helpers (`mixerService`, `audioService`, `sponsorBlockService`) receive the same object as `lavalink`, and the SponsorBlock outro arm gets `handleMixerNeedNext` injected instead of a dynamic `import()`. `LAVALINK_CONTAINER_ALLOWED` in `architecture.test.ts` is empty. The mixer REST types and `MixerRequestError` live in `features/music/lavalink/mixerProtocol.ts`, so `mixerService` and the mixer handlers do not import each other; the vote-skip use case (`features/music/application/voteSkip.ts`) is wired in `BotApplication.setupVoteSkip` and exposed as `container.voteSkip`; the music Sapphire pieces and Lavalink handlers call them through `container`. Logger-dependent data-api calls live in `container.dataApi` (`createDataApiClient`), the channel webhook cache in `container.webhookRelay`, the AI chat entry points in `container.aiChat` (`createAiChat`) and the AI tool registry comes from `createAiTools(deps)` (`features/ai-chat/application/aiTools/index.ts`). The AI music tools reach the music feature only through the `MusicToolPort` type (`features/music/application/musicToolPort.ts`), which `createMusicToolPort` (`features/music/discord/musicToolPort.ts`) implements and `setupServices` passes in as `musicPort`.
 | Integrations | `dataApiClient` `playbackReporter` `webhookRelay` `appEmojiManager` | data-api HTTP client (horoscope, storage upload), playback event reports, webhook relay, app emojis |
 | Single-owner features (`container.botProfileService`, `container.countingState`) | `features/bot-profile/application/botProfileService` `features/counting/application/countingState` `features/embed-fix/application/embedFixGateway` `features/user-data/application/userDataService` | Bot nickname/avatar apply and state publish, counting game state (Redis write-behind), embed metadata gateway (takes `logger`, `baseUrl` and `authHeaders` through deps, so it stays out of `getConfig()`), `/개인정보` view and delete (`features/user-data/discord/commands/privacy.ts`) |
 | Feature (`container.customCommandStore`, `container.customSlashRegistry`) | `features/custom-commands/application/{store,interpreter,slashRegistry}` + `features/custom-commands/discord/listeners/{customCommandPrefix,customCommandSlash}.ts` | Custom commands. Spec contract in `packages/utils/src/customCommand.ts`; spec is zod-revalidated before running. `prefix` method = "prefix+name" trigger (`!도움말` reserved); `slash` method = guild command, ID-based incremental sync |
@@ -202,24 +205,25 @@ Services are built by `BotApplication.setupServices` with explicit `deps` (db, `
 
 **Assembly order** (`src/server.ts`):
 
-1. Connect the shared-cache Redis + **start 8 hubs** from one array in `server.ts`: `playerHub`, `botProfileHub`, `memberGreetingHub`, `guildDataHub`, `playerWebHub`, `jtcSetupHub`, `botAdminHub`, `panelHub`
+1. Connect the shared-cache Redis + **start 10 hubs** from one array in `server.ts`: `playerHub`, `botProfileHub`, `memberGreetingHub`, `guildDataHub`, `playerWebHub`, `jtcSetupHub`, `botAdminHub`, `panelHub`, `giveawayHub`, `ticketHub`
 2. Preload the Takumi card renderer and fonts (`getCardRenderer()` in `renderers/shared/takumiKit.tsx`)
 3. Two OpenAI-compatible providers — translation (`TRANSLATION_MODEL`; without it, raw horoscopes are served) and custom-command drafts (`CUSTOM_COMMAND_DRAFT_MODEL ?? TRANSLATION_MODEL`)
 4. Shared error handler (`app-kit`) → auth hook → route registration (Lavalink REST, notifier, and storage addresses/keys injected)
-5. Start the horoscope scheduler
+5. Start the horoscope scheduler (`services/ohaasaScheduler.ts`)
 6. Connect DB + nightly memory-tidy scheduler (`MEMORY_TIDY_*`; only with DB and a provider)
 7. ISRC enrichment scheduler (`services/isrcEnricher.ts`, every 10 minutes; only with DB and `ISRC_ENRICH_ENABLED` not `false`). It looks up tracks without an ISRC through `@sirubot/isrc` and merges chart recordings that share one (`services/recordingMerge.ts`)
+8. Data retention scheduler (`services/dataRetention.ts`, daily at `DATA_RETENTION_AT`; purges left guilds after 30 days and idle channel chat histories after 90 days when DB is available)
 
-Shutdown: stop the three schedulers → stop 8 hubs → cache Redis → DB → Fastify.
+Shutdown: stop the four schedulers → stop the 10 hubs → cache Redis → DB → Fastify.
 
 **Layers**:
 
 ```mermaid
 graph TB
-    R1["routes/<br/>index · cache-providers · ohaasa · embed-fix · render · ai · tts<br/>player · guild-data · panel · social · storage · bot-admin · incident-notice · dashboard"] --> P["providers/<br/>weather · lyrics · ohaasa · chapters · delivery · sponsorblock<br/>youtubeSuggestions · lavalinkSearch · embedFix · translate"]
-    R1 --> S["services/<br/>8 hubs · ohaasaScheduler · memoryTidy · isrcEnricher · recordingMerge<br/>playbackStore · wrapped · db"]
-    R1 --> RD["renderers/ (TSX, one folder per card)<br/>profileCard · profileCardTicket · nowPlayingCard · wrappedCard · ohaasaCard · weatherCard · greetingCard"]
-    P --> U["utils/<br/>cache · dedup · breaker · metrics · semaphore · hubSubscriber · hubCorrelate · requestReplyHub"]
+    R1["routes/<br/>index · cache-providers · ohaasa · embed-fix · flight · render · ai · tts<br/>player · guild-data · panel · giveaway · ticket · social · storage · data-retention · bot-admin · incident-notice · dashboard"] --> P["providers/<br/>weather · lyrics · neteaseLyrics · lrcmuxLyrics · youtubeCaptions · ohaasa · chapters<br/>delivery · sponsorblock · youtubeSuggestions · lavalinkSearch · embedFix · flightStats · translate"]
+    R1 --> S["services/<br/>10 hubs · ohaasaScheduler · memoryTidy · isrcEnricher · dataRetention<br/>recordingMerge · playbackStore · wrapped · db"]
+    R1 --> RD["renderers/ (TSX, one folder per card)<br/>profile · now-playing · wrapped · ohaasa · weather · greeting · flight"]
+    P --> U["utils/<br/>cache · dedup · breaker · metrics · semaphore · proxyPool · hubCorrelate · requestReplyHub"]
     S --> U
 ```
 
@@ -235,26 +239,27 @@ graph TB
 
 | Endpoint | Description | Cache TTL |
 |---|---|---|
-| `GET /api/health` | Health check — **the only auth-exempt route** | — |
-| `GET /dashboard` · `GET /v1/status` | Built-in monitoring page (auth required, prompts for the key) · cache hit rate, inflight, breaker snapshot | — |
+| `GET /api/health` | Health check (unauthenticated) | — |
+| `GET /dashboard` · `GET /v1/status` | Built-in monitoring shell (`GET /dashboard` HTML is auth-exempt; the page prompts for the key to poll `GET /v1/status` metrics) | — |
 | `GET /v1/ohaasa` · `GET /v1/ohaasa/history` | Ohaasa horoscope + LLM Korean translation · daily rank history from `OhaasaRank` | 7 days (prefilled by scheduler) · none |
-| `GET /v1/lyrics` | Lyrics (lrclib.net) | 30 days |
+| `GET /v1/lyrics` | Lyrics (`lrclib`, `youtubeCaptions`, `neteaseLyrics`, `lrcmuxLyrics`) + background Korean translation | 30 days (15 min negative/blocked) |
 | `GET /v1/weather` | Geocoding + forecast + air quality (Open-Meteo) | 15 min |
 | `GET /v1/delivery/track` · `/carriers` | Parcel tracking (tracker.delivery) | 5 min |
-| `GET /v1/chapters` | YouTube.js chapter markers | 12 h, empty result 1 h |
+| `GET /v1/chapters` | YouTube.js chapter markers (outbound proxy pool `OUTBOUND_PROXY_URLS`) | 12 h, empty result 1 h |
 | `GET /v1/youtube/suggestions` | YouTube.js autocomplete | 10 min |
 | `GET /v1/youtube/search` | YouTube search through Lavalink REST | not cached |
 | `GET /v1/tts/voices` | siru_tts voice catalog proxy | 5 min, in memory |
 | `GET /v1/sponsorblock/segments` | SponsorBlock skip segments | 24 h, empty result 1 h, positive stale copy 7 days |
-| `POST /v1/embed-fix/metadata` | Social link embed-fix metadata (+ auto translation) | constants in `routes/embed-fix.ts` |
-| `POST /v1/image/{profile,member-card,nowplaying,ohaasa,ohaasa/top,weather,wrapped}` · `POST /v1/image/member-card/{background,layer-image}` | Card rendering (all cards render with Takumi; PNG, or animated WebP for `member-card` when layers are animated or background is an animated GIF; no fallback renderer) · greeting upload normalization | — |
+| `POST /v1/embed-fix/metadata` | Social link embed-fix metadata (+ auto translation) | constants in `providers/embedFix.ts` |
+| `POST /v1/flight/status` | Live flight lookup (`flightStats` provider) | active 60 s, missing 5 min, settled 1 h |
+| `POST /v1/image/{profile,member-card,nowplaying,ohaasa,ohaasa/top,weather,wrapped,flight}` · `POST /v1/image/member-card/{background,layer-image}` | Card rendering (all cards render with Takumi; PNG, or animated WebP for `member-card` when layers are animated or background is an animated GIF; no fallback renderer) · greeting upload normalization | — |
 | `POST /v1/ai/custom-command-{draft,refine}` | Custom command draft/refine (503 without a key) | — |
 | `POST /v1/playback/events` | Collect shard playback events (`services/playbackStore.ts`) | — |
 | `GET /v1/player/:guildId` (+ `/stream` SSE, `/voice-context`) · `POST /v1/internal/player/{search,play,play-playlist,control}` · `GET`/`POST`/`DELETE /v1/internal/player/(?:guildId/)filter-presets` | Web player and custom EQ presets | — |
 | `GET /v1/guilds/:guildId/{channels,roles,members}` | Guild data from the bot's cache | — |
-| `POST /v1/internal/{guild-settings/invalidate,jtc/setup,bot-profile/set,greeting/send,bot-admin,panel/post,role-panel/validate-roles,giveaway/manage}` · `GET /v1/bot-profile/:guildId` · `GET /v1/greeting/state/:guildId` · `GET`/`POST`/`DELETE /v1/internal/incident-notice` | Dashboard → bot relays, broadcasts, and outage notice | — |
+| `POST /v1/internal/{guild-settings/invalidate,jtc/setup,bot-profile/set,greeting/send,bot-admin,panel/post,role-panel/validate-roles,giveaway/manage,ticket/close}` · `GET /v1/bot-profile/:guildId` · `GET /v1/greeting/state/:guildId` · `GET`/`POST`/`DELETE /v1/internal/incident-notice` · `DELETE /v1/guilds/:guildId/data` | Dashboard → bot relays, broadcasts, outage notice, and guild data retention purge | — |
 | `/v1/guilds/:guildId/social/subscriptions` (CRUD) · `/v1/social/{youtube,twitch}/resolve` · `/v1/social/chzzk/{search,profile}` | notifier proxy | — |
-| `PUT`/`GET /v1/storage/transcripts/*` | storage private-bucket proxy (ticket transcripts) | — |
+| `PUT`/`GET /v1/storage/transcripts/*` | storage private-bucket proxy (ticket transcripts, encrypted at rest with `DATA_ENCRYPTION_KEY`) | — |
 
 ### 4.3 apps/dashboard
 
@@ -294,7 +299,7 @@ graph LR
 ### 4.5 apps/storage
 
 - Fastify 5, no DB — files on a local volume (`STORAGE_DATA_DIR`; in the container `/data` = the `storage-data` volume).
-- Auth: refuses to start without `STORAGE_AUTH_KEY ?? AUTH_KEY`. Exempt: `/health` and public object GETs (`src/plugins/auth.ts`). The private bucket (`ticket-transcripts/`) returns 404 on public GET.
+- Auth: refuses to start without `STORAGE_AUTH_KEY ?? AUTH_KEY`. Exempt: `/health` and public object GETs (`src/plugins/auth.ts`). The private bucket (`ticket-transcripts/`) returns `401` on public GET (`GET /files/*` authenticates via `requireAuth` in `routes/objects.ts`).
 - `STORAGE_PUBLIC_URL` (required) is the public https address Discord embeds fetch from, and it's **snapshotted into issued URLs** — changing the domain means bulk-rewriting existing asset URLs. The schema only checks URL format.
 - Consumers: dashboard `src/lib/storage.ts` (guild image assets; metadata in `GuildAsset`), and the bot's ticket transcripts (`features/tickets/application/ticketTranscript.ts` → via data-api `/v1/storage/*`).
 
@@ -339,15 +344,15 @@ sequenceDiagram
     Note over SC,SM: on disconnect, exponential backoff reconnect - 1s→2s→...→30s cap<br/>re-identify with current shardIds
 ```
 
-Source: `client.ts` (10 s ACK timeout, empty shardIds → `NoShardsAvailableError`, backoff reconnect capped at 30 s, re-identify, 5 s retry on network errors), bot `core/shardIdentity.ts` (outer retry interval).
+Source: `client.ts` (10 s ACK timeout, empty shardIds → `NoShardsAvailableError`, initial `identify()` retries up to 10 attempts with 1 s–30 s equal-jitter backoff, dropped-connection reconnect uses 1 s–30 s equal-jitter backoff and re-identifies), bot `core/shardIdentity.ts` (outer retry interval and `AUTH_KEY` passed on the WS connection).
 
 ### 5.2 Redis pub/sub channel map
 
-Constants live in one place: `packages/utils/src/redisChannels.ts`; `packages/utils/src/redisContract.ts` bundles them with their schemas into RPC and event contracts that the bot responders and the data-api hubs both import. Every message is wrapped in a signed envelope (`redisEnvelope.ts`).
+Constants live in one place: `packages/utils/src/redisChannels.ts`; `packages/utils/src/redisContract.ts` bundles them with their schemas into RPC and event contracts that the bot responders and the data-api hubs both import. Every message is wrapped in a signed envelope (`redisEnvelope.ts`, `signed: true`).
 
 | Channel | Publisher | Subscriber | Purpose · notes |
 |---|---|---|---|
-| `sirubot:guild-settings:invalidate` | data-api | **every bot** | After a settings save, each bot process drops that guild's cache (settings and custom commands) and re-syncs slash-type custom commands |
+| `sirubot:guild-settings:invalidate` | data-api · bot | **every bot** | After a settings save (from the dashboard or bot `/설정`), each bot process drops that guild's cache (settings and custom commands) and re-syncs slash-type custom commands (`signed: true`) |
 | `sirubot:bot-profile:set` · `:refresh` | data-api | owning bot | Apply nickname/avatar, or re-request state. Body lives in the `sirubot:bot-profile:pending:{guildId}` key (avatar data URIs are large) |
 | `sirubot:bot-profile:state:{guildId}` | bot | data-api | Apply result |
 | `sirubot:member-greeting:send` | data-api | owning bot | Send a test greeting card. Body in the `sirubot:member-greeting:pending:{guildId}` key |
@@ -360,6 +365,7 @@ Constants live in one place: `packages/utils/src/redisChannels.ts`; `packages/ut
 | `sirubot:giveaway-manage:request` / `:response` | data-api / bot | owning bot / giveawayHub | Start, end, cancel or reroll a giveaway from the dashboard (needs the bot token) |
 | `sirubot:panel-post:request` / `:response` | data-api / bot | owning bot / panelHub | Post or refresh a ticket/role panel message (needs the bot token) |
 | `sirubot:role-validation:request` / `:response` | data-api / bot | owning bot / panelHub | Check that a role can be granted (not managed, within hierarchy, not @everyone) |
+| `sirubot:ticket-close:request` / `:response` | data-api / bot | owning bot / ticketHub | Force-close an open ticket from the dashboard (upload transcript, delete channel, close DB row) |
 | `sirubot:social:webhook-create:request` / `:response` | notifier / bot | owning bot / notifier webhookHub | Create a webhook in the target channel once, when a social subscription is added |
 
 Every request/response pair uses `requestId` correlation plus a timeout (§6.2).
@@ -407,7 +413,7 @@ Source: `redisChannels.ts`, `apps/dashboard/src/app/api/servers/[id]/live/stream
 
 ### 6.2 Redis request/reply: the standard "ask the bot" pattern
 
-guild-data, player-web, jtc-setup, bot-admin, panel-post, giveaway-manage and role-validation (published by data-api) and social webhook-create (published by notifier) all use this pattern. In data-api, `utils/requestReplyHub.ts` (`createRequestReplyHub`, which takes the same RPC contract object the bot responder uses from `packages/utils/src/redisContract.ts`) backs `guildDataHub`, `playerWebHub`, `jtcSetupHub`, `botAdminHub`, `panelHub` and `giveawayHub` on top of `utils/hubCorrelate.ts` and `utils/hubSubscriber.ts`.
+guild-data, player-web, jtc-setup, bot-admin, panel-post, giveaway-manage, role-validation and ticket-close (published by data-api) and social webhook-create (published by notifier) all use this pattern. In data-api, `utils/requestReplyHub.ts` (`createRequestReplyHub`, which takes the same RPC contract object the bot responder uses from `packages/utils/src/redisContract.ts`) backs `guildDataHub`, `playerWebHub`, `jtcSetupHub`, `botAdminHub`, `panelHub`, `giveawayHub` and `ticketHub` on top of `utils/hubCorrelate.ts` and `ManagedRedisSubscriber` (`packages/utils/src/redisSubscriber.ts`).
 
 ```mermaid
 sequenceDiagram
@@ -501,7 +507,7 @@ During rolling updates the new process retries identify until a shard slot frees
 
 **PostgreSQL + Prisma 7 (PrismaPg adapter)** — `packages/prisma/src/schema.prisma`. Clients are created in bot `core/botApplication.ts`, data-api `services/db.ts`, notifier `services/db.ts`, dashboard `src/lib/db.ts`. The `mysql2` resolution in the root `package.json` is a leftover (the real provider is postgresql).
 
-**33 models**:
+**36 models** (including `UserEqPreset` and `Guild.flightEnabled` alongside the table below):
 
 | Area | Model | Role · main writer |
 |---|---|---|
@@ -515,6 +521,7 @@ During rolling updates the new process retries identify until a shard slot frees
 | Music | `Track` · `GuildTrackHistory` | Track metadata · per-guild play history — bot |
 | | `Recording` · `RecordingDailyPlay` | One row per song across uploads and sources (linked by ISRC, else by recording key and length ±3 s; rules in `@sirubot/utils/trackIdentity`) · daily plays per guild for the period charts. Linked on play by the bot (`features/music/application/recordingLink.ts`); ISRCs added and duplicates merged by data-api (`services/isrcEnricher.ts`, `services/recordingMerge.ts`, one-off `scripts/backfillRecordings.ts`); read by the dashboard chart (`src/lib/track-chart.ts`) |
 | | `Playlist` / `PlaylistTrack` | Custom playlists — bot, dashboard |
+| | `UserEqPreset` | Saved per-user audio filter/EQ presets — dashboard (`GET`/`POST`/`DELETE`) |
 | User | `User` · `UserToken` | Users · dashboard Discord OAuth tokens (AES-256-GCM encrypted) |
 | | `GameRecord` | Game records, attendance streaks — bot |
 | | `TtsUserSetting` | Chat TTS user settings (per-guild opt-in, voice preset) — bot, dashboard |

@@ -7,6 +7,7 @@ import { settingsView, type SettingsMode } from '../views/settings.ts';
 import { applyMixerToPlayer } from '../settings/mixerApply.ts';
 import type { SettingsApplyResult } from '../settings/types.ts';
 import { checkManageGuild } from '../utils/permissionCheck.ts';
+import { getConfig } from '../../../../lib/config.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { notice } from '../../../../lib/notice.ts';
 import * as guildJtc from '../../../../services/guildSettings/jtc.ts';
@@ -38,6 +39,8 @@ export class SettingsModalHandler extends InteractionHandler {
 			return;
 		}
 
+		await interaction.deferUpdate();
+
 		let screen: SettingsMode;
 		let result: SettingsApplyResult = undefined;
 		if (action === 'jtcTemplateModal') {
@@ -60,11 +63,14 @@ export class SettingsModalHandler extends InteractionHandler {
 			screen = 'audio';
 		}
 
-		await interaction.deferUpdate();
-
 		const guild = await this.container.guildService.getGuild(interaction.guildId);
 		await interaction.editReply({
-			components: [settingsView(guild, screen, { channelId: interaction.channelId ?? undefined })],
+			components: [
+				settingsView(guild, screen, {
+					channelId: interaction.channelId ?? undefined,
+					emptyGraceMs: getConfig().tempVoice.emptyGraceMs
+				})
+			],
 			flags: [MessageFlags.IsComponentsV2],
 			allowedMentions: { roles: [], users: [] }
 		});
@@ -79,9 +85,11 @@ export class SettingsModalHandler extends InteractionHandler {
 	}
 
 	private async replyError(interaction: ModalSubmitInteraction, message: string): Promise<void> {
-		await interaction.reply({
-			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
+		const payload = {
+			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] as const,
 			components: [errorView(`${emoji('error')} ${message}`)]
-		});
+		};
+		if (interaction.deferred || interaction.replied) await interaction.followUp(payload);
+		else await interaction.reply(payload);
 	}
 }

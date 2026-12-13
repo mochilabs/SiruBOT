@@ -1,5 +1,14 @@
-import { ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, escapeMarkdown } from 'discord.js';
-import { createContainer, emoji } from '@sirubot/utils';
+import {
+	ActionRowBuilder,
+	ButtonBuilder,
+	ButtonStyle,
+	ModalBuilder,
+	StringSelectMenuBuilder,
+	TextInputBuilder,
+	TextInputStyle,
+	escapeMarkdown
+} from 'discord.js';
+import { addSeparator, createContainer, emoji } from '@sirubot/utils';
 import { libraryId } from '../customIds.ts';
 import type { PlaylistService } from '../../application/playlistService.ts';
 
@@ -29,10 +38,12 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 				`### ${emoji('folder')} 내 음악 보관함\n${playlists.length}개 플레이리스트 · ${page + 1}/${pages} 페이지\n목록을 선택하면 곡을 확인하고 재생하거나 정리할 수 있어요.`
 			)
 		);
-		for (const item of shown)
-			view.addSeparatorComponents((separator) => separator).addTextDisplayComponents((text) =>
+		for (const item of shown) {
+			addSeparator(view);
+			view.addTextDisplayComponents((text) =>
 				text.setContent(`**${label(item.name)}** · ${item._count.tracks}곡${item.description ? `\n${label(item.description, 160)}` : ''}`)
 			);
+		}
 		if (shown.length)
 			view.addActionRowComponents((row) =>
 				row.addComponents(
@@ -78,10 +89,12 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 			`### ${emoji('music_note')} ${label(playlist.name)}\n${tracks.length}곡 · ${page + 1}/${pages} 페이지${playlist.description ? `\n${label(playlist.description, 160)}` : ''}`
 		)
 	);
-	for (const [index, entry] of shown.entries())
-		view.addSeparatorComponents((separator) => separator).addTextDisplayComponents((text) =>
+	for (const [index, entry] of shown.entries()) {
+		addSeparator(view);
+		view.addTextDisplayComponents((text) =>
 			text.setContent(`**${page * PLAYLIST_PAGE_SIZE + index + 1}. ${label(entry.track.title)}**\n-# ${label(entry.track.artist, 60)}`)
 		);
+	}
 	if (!shown.length) view.addTextDisplayComponents((text) => text.setContent('아직 곡이 없어요. 아래 곡 추가 버튼으로 채워 보세요.'));
 	if (shown.length)
 		view.addActionRowComponents((row) =>
@@ -113,4 +126,20 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 		)
 	);
 	return view;
+}
+
+export function playlistModalView(formId: string, create: boolean): ModalBuilder {
+	return new ModalBuilder()
+		.setCustomId(formId)
+		.setTitle(create ? '새 플레이리스트' : '곡 추가')
+		.addComponents(
+			new ActionRowBuilder<TextInputBuilder>().addComponents(
+				new TextInputBuilder()
+					.setCustomId(libraryId.encode('formValue'))
+					.setLabel(create ? '플레이리스트 이름' : '곡 제목 또는 주소')
+					.setStyle(TextInputStyle.Short)
+					.setRequired(true)
+					.setMaxLength(create ? 80 : 500)
+			)
+		);
 }

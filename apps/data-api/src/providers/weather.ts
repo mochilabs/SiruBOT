@@ -57,18 +57,9 @@ function pm10GradeKo(ug: number | null): string {
 }
 
 async function fetchJson(url: URL, signal: AbortSignal, timeoutMs: number): Promise<unknown> {
-	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), timeoutMs);
-	const onAbort = () => controller.abort();
-	signal.addEventListener('abort', onAbort, { once: true });
-	try {
-		const res = await fetch(url, { signal: controller.signal });
-		if (!res.ok) throw new WeatherError('weather_http_error', `HTTP ${res.status}`);
-		return await res.json();
-	} finally {
-		clearTimeout(timer);
-		signal.removeEventListener('abort', onAbort);
-	}
+	const res = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) });
+	if (!res.ok) throw new WeatherError('weather_http_error', `HTTP ${res.status}`);
+	return await res.json();
 }
 
 function buildGeocodeCandidateNames(rawInput: string, geocodeQuery: string, originalQuery: string): string[] {
@@ -174,119 +165,114 @@ function buildDailyDays(daily: JsonRecord, startIdx: number, length: number): Da
 }
 
 export async function fetchWeather(location: string, scope: WeatherScope = 'now'): Promise<WeatherResult> {
-	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), WEATHER_TIMEOUT_MS);
-	try {
-		const rawInput = String(location ?? '').trim();
-		if (!rawInput) throw new WeatherError('weather_location_required', '위치를 입력해 주세요.');
+	const signal = AbortSignal.timeout(WEATHER_TIMEOUT_MS);
+	const rawInput = String(location ?? '').trim();
+	if (!rawInput) throw new WeatherError('weather_location_required', '위치를 입력해 주세요.');
 
-		let latitude: number;
-		let longitude: number;
-		let localityName: string;
-		let country = '';
-		let timezone = '';
-		let query = rawInput;
+	let latitude: number;
+	let longitude: number;
+	let localityName: string;
+	let country = '';
+	let timezone = '';
+	let query = rawInput;
 
-		const latLonMatch = /^(-?\d+\.?\d*),(-?\d+\.?\d*)$/.exec(rawInput);
-		if (latLonMatch) {
-			const lat = toNum(latLonMatch[1]);
-			const lon = toNum(latLonMatch[2]);
-			if (lat == null || lon == null) throw new WeatherError('weather_invalid_coordinates', '좌표 형식이 올바르지 않아요.');
-			latitude = lat;
-			longitude = lon;
-			localityName = rawInput;
-		} else {
-			const resolved = await resolveGeocode(rawInput, controller.signal);
-			if (!resolved) throw new WeatherError('weather_location_not_found', '해당 위치를 찾을 수 없어요. 다른 이름으로 다시 시도해 주세요.');
-			latitude = resolved.lat;
-			longitude = resolved.lon;
-			localityName = String(resolved.top.name ?? rawInput);
-			country = String(resolved.top.country ?? '');
-			timezone = String(resolved.top.timezone ?? '');
-			query = resolved.resolvedQuery;
-		}
+	const latLonMatch = /^(-?\d+\.?\d*),(-?\d+\.?\d*)$/.exec(rawInput);
+	if (latLonMatch) {
+		const lat = toNum(latLonMatch[1]);
+		const lon = toNum(latLonMatch[2]);
+		if (lat == null || lon == null) throw new WeatherError('weather_invalid_coordinates', '좌표 형식이 올바르지 않아요.');
+		latitude = lat;
+		longitude = lon;
+		localityName = rawInput;
+	} else {
+		const resolved = await resolveGeocode(rawInput, signal);
+		if (!resolved) throw new WeatherError('weather_location_not_found', '해당 위치를 찾을 수 없어요. 다른 이름으로 다시 시도해 주세요.');
+		latitude = resolved.lat;
+		longitude = resolved.lon;
+		localityName = String(resolved.top.name ?? rawInput);
+		country = String(resolved.top.country ?? '');
+		timezone = String(resolved.top.timezone ?? '');
+		query = resolved.resolvedQuery;
+	}
 
-		const url = new URL(`${FORECAST_BASE_URL}/forecast`);
-		url.searchParams.set('latitude', String(latitude));
-		url.searchParams.set('longitude', String(longitude));
-		if (scope !== 'now') {
-			url.searchParams.set('forecast_days', '7');
-			url.searchParams.set(
-				'daily',
-				[
-					'weather_code',
-					'temperature_2m_max',
-					'temperature_2m_min',
-					'precipitation_sum',
-					'precipitation_probability_max',
-					'wind_speed_10m_max'
-				].join(',')
-			);
-		}
+	const url = new URL(`${FORECAST_BASE_URL}/forecast`);
+	url.searchParams.set('latitude', String(latitude));
+	url.searchParams.set('longitude', String(longitude));
+	if (scope !== 'now') {
+		url.searchParams.set('forecast_days', '7');
 		url.searchParams.set(
-			'current',
+			'daily',
 			[
-				'temperature_2m',
-				'relative_humidity_2m',
-				'apparent_temperature',
-				'precipitation',
 				'weather_code',
-				'cloud_cover',
-				'wind_speed_10m',
-				'wind_direction_10m',
-				'is_day'
+				'temperature_2m_max',
+				'temperature_2m_min',
+				'precipitation_sum',
+				'precipitation_probability_max',
+				'wind_speed_10m_max'
 			].join(',')
 		);
-		url.searchParams.set('timezone', 'auto');
-
-		let body: JsonRecord;
-		try {
-			body = asRecord(await fetchJson(url, controller.signal, WEATHER_TIMEOUT_MS));
-		} catch (e) {
-			if (e instanceof WeatherError) throw e;
-			throw new WeatherError('weather_unreachable', '날씨 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.');
-		}
-
-		const current = asRecord(body.current);
-		const dailyRaw = asRecord(body.daily);
-		const dayCount = Array.isArray(dailyRaw.time) ? dailyRaw.time.length : 0;
-
-		let daily: DailyForecastDay[] = [];
-		if (scope === 'today') daily = buildDailyDays(dailyRaw, 0, 1);
-		else if (scope === 'tomorrow') {
-			if (dayCount < 2) throw new WeatherError('weather_forecast_unavailable', '내일 예보를 가져올 수 없어요.');
-			daily = buildDailyDays(dailyRaw, 1, 1);
-		} else if (scope === 'week') daily = buildDailyDays(dailyRaw, 0, Math.min(7, dayCount));
-
-		const weatherCode = toNum(current.weather_code);
-		let weatherTextKo = weatherCodeToTextKo(weatherCode);
-		if ((scope === 'tomorrow' || scope === 'week') && daily[0]) weatherTextKo = daily[0].weatherTextKo;
-
-		const airQuality = scope === 'now' || scope === 'today' ? await fetchAirQuality(latitude, longitude, controller.signal) : null;
-
-		return {
-			localityName,
-			country,
-			timezone: String(body.timezone ?? timezone),
-			query,
-			temperatureC: toNum(current.temperature_2m),
-			feelsLikeC: toNum(current.apparent_temperature),
-			humidityPercent: toNum(current.relative_humidity_2m),
-			windSpeedKmh: toNum(current.wind_speed_10m),
-			windDirectionDeg: toNum(current.wind_direction_10m),
-			cloudCoverPercent: toNum(current.cloud_cover),
-			precipitationMm: toNum(current.precipitation),
-			weatherCode,
-			weatherTextKo,
-			isDay: current.is_day === 1 ? true : current.is_day === 0 ? false : null,
-			airQuality,
-			daily,
-			scope,
-			observedAt: String(current.time ?? daily[0]?.date ?? '')
-		};
-	} finally {
-		clearTimeout(timer);
 	}
+	url.searchParams.set(
+		'current',
+		[
+			'temperature_2m',
+			'relative_humidity_2m',
+			'apparent_temperature',
+			'precipitation',
+			'weather_code',
+			'cloud_cover',
+			'wind_speed_10m',
+			'wind_direction_10m',
+			'is_day'
+		].join(',')
+	);
+	url.searchParams.set('timezone', 'auto');
+
+	let body: JsonRecord;
+	try {
+		body = asRecord(await fetchJson(url, signal, WEATHER_TIMEOUT_MS));
+	} catch (e) {
+		if (e instanceof WeatherError) throw e;
+		throw new WeatherError('weather_unreachable', '날씨 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.');
+	}
+
+	const current = asRecord(body.current);
+	const dailyRaw = asRecord(body.daily);
+	const dayCount = Array.isArray(dailyRaw.time) ? dailyRaw.time.length : 0;
+
+	let daily: DailyForecastDay[] = [];
+	if (scope === 'today') daily = buildDailyDays(dailyRaw, 0, 1);
+	else if (scope === 'tomorrow') {
+		if (dayCount < 2) throw new WeatherError('weather_forecast_unavailable', '내일 예보를 가져올 수 없어요.');
+		daily = buildDailyDays(dailyRaw, 1, 1);
+	} else if (scope === 'week') daily = buildDailyDays(dailyRaw, 0, Math.min(7, dayCount));
+
+	const weatherCode = toNum(current.weather_code);
+	let weatherTextKo = weatherCodeToTextKo(weatherCode);
+	if ((scope === 'tomorrow' || scope === 'week') && daily[0]) weatherTextKo = daily[0].weatherTextKo;
+
+	const airQuality = scope === 'now' || scope === 'today' ? await fetchAirQuality(latitude, longitude, signal) : null;
+
+	return {
+		localityName,
+		country,
+		timezone: String(body.timezone ?? timezone),
+		query,
+		temperatureC: toNum(current.temperature_2m),
+		feelsLikeC: toNum(current.apparent_temperature),
+		humidityPercent: toNum(current.relative_humidity_2m),
+		windSpeedKmh: toNum(current.wind_speed_10m),
+		windDirectionDeg: toNum(current.wind_direction_10m),
+		cloudCoverPercent: toNum(current.cloud_cover),
+		precipitationMm: toNum(current.precipitation),
+		weatherCode,
+		weatherTextKo,
+		isDay: current.is_day === 1 ? true : current.is_day === 0 ? false : null,
+		airQuality,
+		daily,
+		scope,
+		observedAt: String(current.time ?? daily[0]?.date ?? '')
+	};
 }
 
 export function weatherCacheKey(location: string, scope: WeatherScope): string {

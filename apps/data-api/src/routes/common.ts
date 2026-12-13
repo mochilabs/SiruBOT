@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { redisIdSchema } from '@sirubot/utils';
+import { captureSentryException } from '@sirubot/utils/sentry';
 import { getLogger } from '../utils/logger.ts';
+import type { HubFailureReason } from '../utils/requestReplyHub.ts';
 import { DataApiError } from './serveCached.ts';
 
 const logger = getLogger('common');
@@ -23,6 +25,7 @@ export function sendError(reply: ReplySink, error: unknown): unknown {
 	const stack = error instanceof Error ? error.stack : undefined;
 	const detail = error instanceof Error ? error.message : String(error);
 	logger.error(`unhandled route error: ${detail}${stack ? `\n${stack}` : ''}`);
+	captureSentryException(error);
 	return reply.code(500).send({
 		error: 'internal_error',
 		message: '일시적인 오류예요. 잠시 후 다시 시도해 주세요.'
@@ -36,7 +39,7 @@ export function sendDomainError(reply: ReplySink, error: Error, fallbackCode: st
 
 export function replyBotRelayFailure(
 	reply: ReplySink,
-	reason: 'redis_unavailable' | 'timeout' | 'bot_error',
+	reason: HubFailureReason,
 	rejected: { code: string; message: string | null | undefined; fallback: string }
 ): unknown {
 	if (reason === 'redis_unavailable') {

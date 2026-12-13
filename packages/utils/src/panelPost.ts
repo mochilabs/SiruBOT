@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import { redisIdSchema } from './redisChannels.js';
+import { snowflakeSchema as snowflake } from './snowflake.js';
 
 export const panelPostTypeSchema = z.enum(['ticket', 'rolePanel']);
 export type PanelPostType = z.infer<typeof panelPostTypeSchema>;
-
-const snowflake = z.string().regex(/^\d{17,20}$/, '올바른 ID 형식이 아니에요.');
 
 export const panelPostRequestSchema = z.object({
 	requestId: z.string().uuid(),

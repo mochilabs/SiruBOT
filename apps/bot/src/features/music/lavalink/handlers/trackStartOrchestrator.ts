@@ -20,8 +20,7 @@ export class TrackStartOrchestrator {
 	) {}
 
 	public async handleTrackStart(player: CustomPlayer, track: Track | null, payload: TrackStartEvent) {
-		const preloadedIdentifier = this.deps.mixerService.takePreloadedIdentifier(player.guildId);
-		const startedTrack = this.resolveStartedTrack(player, track, payload, preloadedIdentifier);
+		const startedTrack = this.resolveStartedTrack(player, track, payload);
 		this.retagLostRecommendation(player, startedTrack);
 		if (startedTrack && !isTtsClip(startedTrack)) player.relatedTrackHistory.remember(startedTrack);
 		syncQueueToNowPlaying(player, startedTrack);
@@ -108,13 +107,6 @@ export class TrackStartOrchestrator {
 			this.deps.chatTtsService.clearSoloQueue(player.guildId);
 			return;
 		}
-		if (this.deps.mixerService.consumePreloaded(player.guildId)) {
-			player.transitionState.preloadConsumedAt = Date.now();
-			const preheated = player.queue.tracks[0] ?? null;
-			if (preheated) player.transitionState.serverConsumedTrack = preheated as Track;
-			if (!this.host.isTransitionAlreadyStarted(player, track)) this.host.armWatchdog(player);
-			return;
-		}
 		if (this.host.hasWatchdog(player.guildId)) return;
 
 		const current = player.queue.current as Track | null;
@@ -150,12 +142,7 @@ export class TrackStartOrchestrator {
 	}
 
 	/** Prefer client-fetched track metadata when the server payload has the same identifier (e.g. stale file-cache metadata). */
-	public resolveStartedTrack(
-		player: CustomPlayer,
-		track: Track | null,
-		payload: TrackStartEvent,
-		preloadedIdentifier: string | null
-	): Track | null {
+	public resolveStartedTrack(player: CustomPlayer, track: Track | null, payload: TrackStartEvent): Track | null {
 		const payloadEncoded = payload.track?.encoded;
 		const currentEncoded = (track as { encoded?: unknown } | null)?.encoded;
 		if (!payloadEncoded || isSameEncodedTrack(payloadEncoded, currentEncoded)) return track;
@@ -174,11 +161,6 @@ export class TrackStartOrchestrator {
 			if (queued) {
 				this.logger.debug(`[transition] trackStart resolved by identifier (guild ${player.guildId}): using queued track for display`);
 				return queued as Track;
-			}
-			if (preloadedIdentifier && preloadedIdentifier !== payloadIdentifier) {
-				this.logger.warn(
-					`[transition] unexpected track started (guild ${player.guildId}): preloaded=${preloadedIdentifier}, started=${payloadIdentifier}`
-				);
 			}
 		}
 		if (typeof payloadIdentifier === 'string' && payloadIdentifier.length > 0 && Array.isArray(player.queue.previous)) {

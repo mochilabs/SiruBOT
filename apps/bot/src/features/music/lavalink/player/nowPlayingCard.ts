@@ -1,13 +1,12 @@
 import { AttachmentBuilder } from 'discord.js';
 import { BOT_NAME, isDev, versionInfo } from '@sirubot/utils';
 import { FILTER_TOGGLES, isFlatEq, type PlayerFilterState } from '@sirubot/utils/audioFilters';
-import { getConfig } from '../../../../lib/config.ts';
 import { getUserQueuedTracks, remainingUntilQueueEnd } from '../autoPlayRelated.ts';
 import { RELATED_TRACK_REQUESTER_ID, requesterIdOf } from '../requester.ts';
 import { currentChapterIndex, currentChapter } from './chapters.ts';
 import { nowPlayingTrack } from './nowPlaying.ts';
 import type { CustomPlayer } from './customPlayer.ts';
-import type { LavalinkDeps } from '../deps.ts';
+import { DEFAULT_LAVALINK_CONFIG, lavalinkConfig, type LavalinkDeps } from '../deps.ts';
 import type { Track } from 'lavalink-client';
 
 export interface NowPlayingCardAttachment {
@@ -34,8 +33,7 @@ function getStore(deps: LavalinkDeps): NowPlayingCardStore {
 const NEXT_TRACK_COUNT = 3;
 
 /** The card's progress bar is a snapshot, so the key moves to a new bucket every `cardProgressStepMs` (0 = never). */
-function progressBucket(player: CustomPlayer, current: Track): string {
-	const step = getConfig().notifier.cardProgressStepMs;
+function progressBucket(player: CustomPlayer, current: Track, step: number): string {
 	if (current.info.isStream || step <= 0) return 'x';
 	return String(Math.floor(Math.min(player.position ?? 0, current.info.duration || 0) / step));
 }
@@ -54,7 +52,10 @@ export function filterLabels(state: PlayerFilterState | undefined): string[] {
 	return labels;
 }
 
-export function getNowPlayingCardKey(player: CustomPlayer): string | null {
+export function getNowPlayingCardKey(
+	player: CustomPlayer,
+	cardProgressStepMs: number = DEFAULT_LAVALINK_CONFIG.notifier.cardProgressStepMs
+): string | null {
 	const current = nowPlayingTrack(player);
 	if (!current) return null;
 	const identity = current.info.identifier || `${current.info.title}::${current.info.author}`;
@@ -64,7 +65,7 @@ export function getNowPlayingCardKey(player: CustomPlayer): string | null {
 		`v${player.volume ?? 0}`,
 		`c${chapterIndex ?? 'none'}`,
 		`r${player.repeatMode ?? 'off'}${player.paused ? ':paused' : ''}`,
-		`p${progressBucket(player, current)}`,
+		`p${progressBucket(player, current, cardProgressStepMs)}`,
 		`q${queueSignature(player)}`,
 		`f${filterLabels(player.filterState).join(',')}`
 	].join('::');
@@ -169,7 +170,8 @@ function attachment(card: CachedCard, fresh: boolean): NowPlayingCardAttachment 
 
 export async function resolveNowPlayingCard(deps: LavalinkDeps, player: CustomPlayer): Promise<NowPlayingCardAttachment | null> {
 	const current = nowPlayingTrack(player);
-	const trackKey = getNowPlayingCardKey(player);
+	const stepMs = lavalinkConfig(deps).notifier.cardProgressStepMs;
+	const trackKey = getNowPlayingCardKey(player, stepMs);
 	if (!current || !trackKey) return null;
 	const { cache: cardCache, pending: pendingCards, retryAfter } = getStore(deps);
 
@@ -185,7 +187,7 @@ export async function resolveNowPlayingCard(deps: LavalinkDeps, player: CustomPl
 			trackKey,
 			promise: renderCard(deps, player, current, trackKey)
 				.then((card) => {
-					if (pendingCards.get(player.guildId) !== request || getNowPlayingCardKey(player) !== trackKey) return null;
+					if (pendingCards.get(player.guildId) !== request || getNowPlayingCardKey(player, stepMs) !== trackKey) return null;
 					if (!card) {
 						retryAfter.set(player.guildId, { player, trackKey, until: Date.now() + 5000 });
 						return null;
@@ -203,17 +205,17 @@ export async function resolveNowPlayingCard(deps: LavalinkDeps, player: CustomPl
 	}
 
 	const card = await pending.promise;
-	if (!card || getNowPlayingCardKey(player) !== trackKey || cardCache.get(player.guildId) !== card) return null;
+	if (!card || getNowPlayingCardKey(player, stepMs) !== trackKey || cardCache.get(player.guildId) !== card) return null;
 	return attachment(card, true);
 }
 
 export function getCachedNowPlayingCard(deps: LavalinkDeps, player: CustomPlayer): NowPlayingCardAttachment | null {
 	const card = getStore(deps).cache.get(player.guildId);
-	return card && card.trackKey === getNowPlayingCardKey(player) ? attachment(card, false) : null;
+	return card && card.trackKey === getNowPlayingCardKey(player, lavalinkConfig(deps).notifier.cardProgressStepMs) ? attachment(card, false) : null;
 }
 
 export function getDisplayNowPlayingCard(deps: LavalinkDeps, player: CustomPlayer): NowPlayingCardAttachment | null {
-	const currentKey = getNowPlayingCardKey(player);
+	const currentKey = getNowPlayingCardKey(player, lavalinkConfig(deps).notifier.cardProgressStepMs);
 	const card = getStore(deps).cache.get(player.guildId);
 	if (!card || !currentKey) return null;
 	if (card.trackKey === currentKey) return attachment(card, false);

@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { buildGiveawayConditions, GIVEAWAY_DAYS_MAX, GIVEAWAY_PRIZE_MAX, GIVEAWAY_WINNERS_MAX } from "@sirubot/utils/giveaway";
 import { Gift, Plus } from "lucide-react";
-import useSWR from "swr";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
@@ -21,7 +20,7 @@ import { toApiError, toError } from "@/lib/api-error";
 import { kstNow } from "@/lib/date-time";
 import type { GiveawayItem, GiveawayList } from "@/lib/giveaways";
 import { notifyApiError } from "@/lib/notify";
-import { createApiFetcher } from "@/lib/swr";
+import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
 import { CollectionAddPanel, CollectionEmpty, CollectionList, CollectionRow, CollectionSection } from "./feature-collection";
@@ -63,8 +62,8 @@ const ACTION_COPY = {
 } as const;
 
 export function GiveawaysSettings({ guildId }: { guildId: string }) {
-  const base = `/api/servers/${guildId}/giveaways`;
-  const { data, error, mutate } = useSWR<GiveawayList>(base, fetcher, {
+  const { data, error, mutate, guildUrl: base } = useGuildResource<GiveawayList>(guildId, "/giveaways", {
+    fetcher,
     refreshInterval: 30_000,
   });
   const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, true);

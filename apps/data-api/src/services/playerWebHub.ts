@@ -1,5 +1,5 @@
 import { getLogger } from '../utils/logger.ts';
-import { createRequestReplyHub } from '../utils/requestReplyHub.ts';
+import { createRequestReplyHub, type HubFailureReason } from '../utils/requestReplyHub.ts';
 import {
 	playerWebRpc,
 	type PlayerVoiceContext,
@@ -41,7 +41,7 @@ const KIND_TIMEOUT_MS: Record<PlayerWebKind, number> = {
 };
 const PENDING_LIMIT = 200;
 
-export type PlayerWebFailureReason = 'redis_unavailable' | 'timeout' | 'bot_error';
+export type PlayerWebFailureReason = HubFailureReason;
 export type PlayerWebResult =
 	| {
 			ok: true;

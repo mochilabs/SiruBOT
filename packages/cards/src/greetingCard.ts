@@ -15,7 +15,7 @@ import {
 import { hexToRgba } from './artwork.js';
 import { animationDeclaration } from './greetingAnimations.js';
 import { shapeSvg } from './greetingShapes.js';
-import { CARD_FONT, h, img, type CardChild, type CardElement } from './kit.js';
+import { CARD_FONT, h, img, round2 as round, type CardChild, type CardElement } from './kit.js';
 import { T, W } from './tokens.js';
 
 const TEXT_MARGIN = 64;
@@ -95,10 +95,6 @@ function withAnimation(node: CardElement, layer: GreetingLayer, loopMs: number):
 
 function center(layer: { x: number; y: number }): { cx: number; cy: number } {
 	return { cx: round((GREETING_CARD_W * layer.x) / 100), cy: round((GREETING_CARD_H * layer.y) / 100) };
-}
-
-function round(value: number): number {
-	return Math.round(value * 100) / 100;
 }
 
 const DEFAULT_LINE_HEIGHT = 1.25;

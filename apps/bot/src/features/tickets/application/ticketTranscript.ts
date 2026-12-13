@@ -95,7 +95,7 @@ async function collectMessages(channel: TranscriptChannelPort): Promise<{ messag
 				}))
 			});
 			if (collected.length >= MAX_TRANSCRIPT_MESSAGES) {
-				truncated = batch.size === FETCH_PAGE_SIZE || batch.size > 0;
+				truncated = true;
 				break;
 			}
 		}

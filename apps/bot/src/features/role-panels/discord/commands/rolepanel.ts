@@ -3,9 +3,9 @@ import { UserError } from '@sapphire/framework';
 import { Subcommand } from '@sapphire/plugin-subcommands';
 import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { emoji } from '@sirubot/utils';
-import { PanelPostError } from '../../application/rolePanelService.ts';
-import { ticketMessageView } from '../../../tickets/index.ts';
-import { respondRolePanelNames } from '../../../../lib/autocomplete.ts';
+import { AppError } from '../../../../lib/appError.ts';
+import { notice } from '../../../../lib/notice.ts';
+import { respondRolePanelNames } from '../autocomplete.ts';
 
 @ApplyOptions<Subcommand.Options>({
 	enabled: true,
@@ -105,9 +105,12 @@ export class RolePanelCommand extends Subcommand {
 		try {
 			// 길드 소유 검증·채널 타입 검증·이전 메시지 정리는 서비스가 한곳에서 해요 (대시보드 게시와 동일).
 			const posted = await this.container.rolePanelService.publishPanel(interaction.guild, panelId, targetChannel?.id);
-			await interaction.editReply(ticketMessageView(`${emoji('success')} <#${posted?.channelId}> 채널에 역할 패널을 게시했어요.`));
+			await interaction.editReply({
+				components: [notice(`${emoji('success')} <#${posted?.channelId}> 채널에 역할 패널을 게시했어요.`)],
+				flags: [MessageFlags.IsComponentsV2]
+			});
 		} catch (error) {
-			if (error instanceof PanelPostError) {
+			if (error instanceof AppError) {
 				throw new UserError({
 					identifier: 'rolepanel_post_rejected',
 					message: `${emoji('error')} ${error.message}`,
@@ -133,7 +136,10 @@ export class RolePanelCommand extends Subcommand {
 
 		const panels = await this.container.rolePanelService.getPanels(interaction.guildId);
 		if (panels.length === 0) {
-			await interaction.editReply(ticketMessageView(`${emoji('info')} 아직 역할 패널이 없어요. 대시보드에서 만들어 주세요.`));
+			await interaction.editReply({
+				components: [notice(`${emoji('info')} 아직 역할 패널이 없어요. 대시보드에서 만들어 주세요.`)],
+				flags: [MessageFlags.IsComponentsV2]
+			});
 			return;
 		}
 
@@ -142,7 +148,10 @@ export class RolePanelCommand extends Subcommand {
 			return `- **${panel.name}** · 역할 ${panel.buttons.length}개 · ${location} · 총 ${panel.clickCount}회 클릭`;
 		});
 
-		await interaction.editReply(ticketMessageView(`### ${emoji('info')} 역할 패널 ${panels.length}개\n${lines.join('\n')}`));
+		await interaction.editReply({
+			components: [notice(`### ${emoji('info')} 역할 패널 ${panels.length}개\n${lines.join('\n')}`)],
+			flags: [MessageFlags.IsComponentsV2]
+		});
 	}
 
 	/**
@@ -165,7 +174,10 @@ export class RolePanelCommand extends Subcommand {
 					context: { ephemeral: true }
 				});
 			}
-			await interaction.editReply(ticketMessageView(`${emoji('success')} 역할 패널 "${panel.name}"을(를) 삭제했어요.`));
+			await interaction.editReply({
+				components: [notice(`${emoji('success')} 역할 패널 "${panel.name}"을(를) 삭제했어요.`)],
+				flags: [MessageFlags.IsComponentsV2]
+			});
 		} catch (error) {
 			if (error instanceof UserError) throw error;
 			this.container.logger.error(`[rolepanel] Failed to delete panel ${panelId} in guild ${interaction.guildId}: ${error}`);

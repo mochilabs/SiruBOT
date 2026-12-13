@@ -36,7 +36,13 @@ describe.each([
 		players.push(player);
 		const mixer = new MixerService({
 			logger: container.logger as never,
-			guildService: {} as never,
+			getMixerSettings: async () => ({
+				silenceSkip: true,
+				crossfadeEnabled: true,
+				crossfadeMs: 3000,
+				normalizationEnabled: false,
+				automixEnabled: false
+			}),
 			callTimeoutMs: 5_000,
 			getPlayerNotifier: () => container.playerNotifier,
 			lavalink: container as never

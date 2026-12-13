@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 const mockGuildMembers = new Map<string, unknown>();
 
 const deps = {
-	guildService: {} as never,
+	settings: { getDJRole: mocks.getDJRole, getAiSettings: vi.fn() },
 	getPlayer: (guildId: string) => mocks.getPlayer(guildId),
 	getClient: () =>
 		({
@@ -32,7 +32,6 @@ const deps = {
 };
 
 import { buildDiscordContextBlock, buildSystemContent } from './prompt.ts';
-vi.mock('../../../../services/guildSettings/playback.ts', async (orig) => ({ ...(await orig()), getDJRole: mocks.getDJRole }));
 
 describe('buildDiscordContextBlock (사용자 권한 컨텍스트 주입)', () => {
 	beforeEach(() => {

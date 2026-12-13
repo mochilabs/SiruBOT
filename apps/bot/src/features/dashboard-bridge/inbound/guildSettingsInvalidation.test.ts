@@ -23,14 +23,17 @@ const { clearGuildCustomCommandsCache, syncGuildSlashCommands, containerStub } =
 vi.mock('@sapphire/framework', () => ({ container: containerStub }));
 vi.mock('../../../services/guildSettings/mixer.ts', () => containerStub.guildMixer);
 
+import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import type { RedisRuntime } from '../../../lib/redisResponder.ts';
 import { createGuildSettingsInvalidationListener } from './guildSettingsInvalidation.ts';
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 
-const runtime: RedisRuntime = { logger, signingKey: 'ignored-for-unsigned', publisher: { publish: vi.fn() }, resolveGuild: () => undefined };
+const KEY = 'test-signing-key';
+const runtime: RedisRuntime = { logger, signingKey: KEY, publisher: { publish: vi.fn() }, resolveGuild: () => undefined };
 const listener = createGuildSettingsInvalidationListener();
-const receive = (payload: unknown) => listener.handle(typeof payload === 'string' ? payload : JSON.stringify(payload), runtime);
+const receiveRaw = (raw: string) => listener.handle(raw, runtime);
+const receive = (payload: unknown) => receiveRaw(wrapRedisMessage(KEY, payload));
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -55,7 +58,7 @@ describe('길드 설정 무효화 리스너 (pub/sub 캐시 무효화)', () => {
 	});
 
 	it('형식이 깨진 페이로드는 조용히 무시한다', async () => {
-		await receive('not json');
+		await receiveRaw(wrapRedisMessage(KEY, 'not json'));
 		await receive({ guildId: '' });
 		await receive({ guildId: 'x'.repeat(40) });
 		await receive({ noGuildId: true });
@@ -100,8 +103,8 @@ describe('길드 설정 무효화 리스너 (pub/sub 캐시 무효화)', () => {
 		expect(containerStub.mixerService.pushCrossfadeConfig).not.toHaveBeenCalled();
 	});
 
-	it('서명 없이 퍼블리시되는 채널이라 서명 키가 있어도 평문을 받아요', async () => {
-		await receive({ guildId: 'g-plain' });
-		expect(containerStub.guildService.invalidate).toHaveBeenCalledWith('g-plain');
+	it('서명된 채널이므로 서명 없는 평문 페이로드는 무시해요', async () => {
+		await receiveRaw(JSON.stringify({ guildId: 'g-plain' }));
+		expect(containerStub.guildService.invalidate).not.toHaveBeenCalled();
 	});
 });

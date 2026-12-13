@@ -20,8 +20,8 @@ export class ReadyEvent extends Listener {
 
 		await this.printBanner().catch((error) => this.container.logger.error('Failed to print banner:', error));
 
-		const shard = this.container.client.shard;
-		const shouldUpload = !shard || shard.ids.includes(0);
+		const shard = this.container.shardInfo;
+		const shouldUpload = !shard || shard.shardIds.includes(0);
 		await this.container.appEmojiManager?.sync(shouldUpload);
 
 		this.container.botActivity.start();
@@ -56,11 +56,9 @@ export class ReadyEvent extends Listener {
 		const maxKeyLen = Math.max(...Object.keys(versions).map((k) => k.length));
 
 		const banner = `\n${figlet.textSync('SiruBOT', { font: 'Standard' })}
-=========================================
 ${Object.entries(versions)
 	.map(([key, value]) => `${key.padEnd(maxKeyLen)}    : ${magentaBright(value)}`)
 	.join('\n')}
-=========================================
 [${success}] Gateway Ready
 ${isDev ? `${blc('<')}${llc('/')}${blc('>')} ${llc('DEVELOPMENT MODE 🛠️')}` : `${blc('<')}${llc('/')}${blc('>')} ${llc('PRODUCTION MODE 🚀')}`}
 ${this.getStoreDebugInformation()}`;

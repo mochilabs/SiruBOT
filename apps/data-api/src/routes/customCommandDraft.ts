@@ -7,8 +7,8 @@ import {
 	CUSTOM_COMMAND_SPEC_VERSION,
 	customCommandPayloadSchema,
 	normalizeCustomCommandName,
-	type CustomCommandPayload,
-	stripCodeFences as stripCodeFencesUtil
+	stripCodeFences,
+	type CustomCommandPayload
 } from '@sirubot/utils';
 
 export const customCommandDraftRequestSchema = z.object({
@@ -62,10 +62,6 @@ const DRAFT_SYSTEM_PROMPT = [
 	'입력: 인사말 보내고 3초 뒤에 규칙 요약 알려줘',
 	'출력: {"name":"인사규칙","description":"인사 후 3초 뒤 규칙 요약","method":"prefix","spec":{"version":2,"steps":[{"type":"send_message","text":"안녕하세요! 규칙을 요약해 드릴게요."},{"type":"delay","seconds":3},{"type":"send_message","text":"- 채팅 규칙 요약..."}]}}'
 ].join('\n');
-
-export function stripCodeFences(text: string): string {
-	return stripCodeFencesUtil(text);
-}
 
 export interface DraftProvider {
 	chatCompletion(systemPrompt: string, userContent: string, providerLabel: string): Promise<string>;

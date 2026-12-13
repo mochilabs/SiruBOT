@@ -18,8 +18,12 @@ import { getGreetingTestResult } from '../services/memberGreetingHub.ts';
 import { requestGuildData, type GuildDataFailureReason } from '../services/guildDataHub.ts';
 import { requestJtcSetup, type JtcSetupResult } from '../services/jtcSetupHub.ts';
 
-function replyGuildDataFailure(reply: ReplySink, reason: GuildDataFailureReason, message?: string): unknown {
-	return replyBotRelayFailure(reply, reason, { code: 'guild_data_rejected', message, fallback: '봇이 서버 데이터를 불러오지 못했어요.' });
+function replyGuildDataFailure(reply: ReplySink, reason: GuildDataFailureReason, message?: string, code?: string): unknown {
+	return replyBotRelayFailure(reply, reason, {
+		code: code ?? 'guild_data_rejected',
+		message,
+		fallback: '봇이 서버 데이터를 불러오지 못했어요.'
+	});
 }
 
 function requireRedisClient(reply: ReplySink, message: string): NonNullable<ReturnType<typeof sharedCache.getClient>> | null {
@@ -43,6 +47,8 @@ async function claimPendingSlot(
 }
 
 export function registerGuildDataRoutes(fastify: FastifyInstance): void {
+	const redisSigningKey = resolveRedisSigningKey(process.env);
+
 	fastify.get('/v1/bot-profile/:guildId', async (request, reply) => {
 		try {
 			const { guildId } = guildIdParams.parse(request.params);
@@ -66,7 +72,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			const { guildId, reason } = invalidateSchema.parse(request.body);
 			const client = requireRedisClient(reply, '무효화 브로드캐스트를 위해 Redis가 필요해요.');
 			if (!client) return reply;
-			await client.publish(GUILD_SETTINGS_INVALIDATE_CHANNEL, JSON.stringify(reason ? { guildId, reason } : { guildId }));
+			await client.publish(GUILD_SETTINGS_INVALIDATE_CHANNEL, wrapRedisMessage(redisSigningKey, reason ? { guildId, reason } : { guildId }));
 			metrics.request('guild-settings-invalidate');
 			return reply.send({ ok: true });
 		} catch (error) {
@@ -86,7 +92,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			return reply.send({ ok: true, markerChannelId: result.markerChannelId ?? null });
 		}
 		return replyBotRelayFailure(reply, result.reason, {
-			code: 'jtc_setup_rejected',
+			code: result.code ?? 'jtc_setup_rejected',
 			message: result.message,
 			fallback: '임시 방 마커 채널을 준비하지 못했어요.'
 		});
@@ -118,8 +124,6 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 		})
 		.refine((body) => 'nickname' in body || 'avatar' in body || 'banner' in body, { message: '변경할 프로필 항목이 없어요.' });
 	const BOT_PROFILE_PENDING_TTL_SECONDS = 120;
-
-	const redisSigningKey = resolveRedisSigningKey(process.env);
 
 	fastify.post('/v1/internal/bot-profile/set', { bodyLimit: 8 * 1024 * 1024 }, async (request, reply) => {
 		try {
@@ -198,7 +202,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			try {
 				const { guildId } = guildIdParams.parse(request.params);
 				const result = await requestGuildData(guildId, kind);
-				if (!result.ok) return replyGuildDataFailure(reply, result.reason, result.message);
+				if (!result.ok) return replyGuildDataFailure(reply, result.reason, result.message, result.code);
 				metrics.request(`guild-data-${kind}`);
 				return reply.send({ [kind]: result[kind] ?? [] });
 			} catch (error) {
@@ -216,7 +220,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			const { userIds } = membersQuery.parse(request.query);
 			const parsedUserIds = z.array(redisIdSchema).min(1).max(10).parse(userIds.split(','));
 			const result = await requestGuildData(guildId, 'members', parsedUserIds);
-			if (!result.ok) return replyGuildDataFailure(reply, result.reason, result.message);
+			if (!result.ok) return replyGuildDataFailure(reply, result.reason, result.message, result.code);
 			metrics.request('guild-data-members');
 			return reply.send({ members: result.members ?? [] });
 		} catch (error) {

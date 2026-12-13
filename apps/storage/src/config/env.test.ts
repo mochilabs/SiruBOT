@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mockLogger = vi.hoisted(() => ({ error: vi.fn() }));
+vi.mock('../utils/logger.ts', () => ({ getLogger: () => mockLogger }));
+
 import { validateEnv } from './env.ts';
 
 const BASE_ENV: Record<string, string | undefined> = {
@@ -9,7 +13,7 @@ const BASE_ENV: Record<string, string | undefined> = {
 
 describe('validateEnv fail-closed', () => {
 	beforeEach(() => {
-		vi.spyOn(console, 'error').mockImplementation(() => {});
+		mockLogger.error.mockReset();
 		vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
 			throw new Error(`process.exit(${code})`);
 		}) as never);
@@ -26,7 +30,7 @@ describe('validateEnv fail-closed', () => {
 
 	it('키가 둘 다 없으면 process.exit(1)로 기동을 거부해요', () => {
 		expect(() => validateEnv()).toThrow('process.exit(1)');
-		expect(console.error).toHaveBeenCalledWith('STORAGE_AUTH_KEY 또는 AUTH_KEY 중 하나는 반드시 설정해야 해요.');
+		expect(mockLogger.error).toHaveBeenCalledWith('STORAGE_AUTH_KEY 또는 AUTH_KEY 중 하나는 반드시 설정해야 해요.');
 	});
 
 	it('STORAGE_AUTH_KEY만 있으면 그 키로 기동해요', () => {

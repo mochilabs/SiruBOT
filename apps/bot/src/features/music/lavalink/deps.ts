@@ -36,8 +36,55 @@ export type PlayerStatePublishTracker = Map<
 	}
 >;
 
+export interface LavalinkConfigSlice {
+	readonly redisSigningKey: string;
+	readonly dashboardUrl: string | null;
+	readonly notifier: {
+		readonly debounceMs: number;
+		readonly progressTickMs: number;
+		readonly cardProgressStepMs: number;
+		readonly operationTimeoutMs: number;
+	};
+	readonly playback: {
+		readonly maxConsecutiveErrors: number;
+	};
+	readonly mixer: {
+		readonly confirmTimeoutMs: number;
+	};
+	readonly autoplay: {
+		readonly highSimilarity: number;
+		readonly lowSimilarity: number;
+	};
+}
+
+export const DEFAULT_LAVALINK_CONFIG: LavalinkConfigSlice = {
+	redisSigningKey: '',
+	dashboardUrl: null,
+	notifier: {
+		debounceMs: 300,
+		progressTickMs: 5_000,
+		cardProgressStepMs: 30_000,
+		operationTimeoutMs: 20_000
+	},
+	playback: {
+		maxConsecutiveErrors: 3
+	},
+	mixer: {
+		confirmTimeoutMs: 5_000
+	},
+	autoplay: {
+		highSimilarity: 0.75,
+		lowSimilarity: 0.2
+	}
+};
+
+export function lavalinkConfig(deps: Pick<LavalinkDeps, 'config'>): LavalinkConfigSlice {
+	return deps.config ?? DEFAULT_LAVALINK_CONFIG;
+}
+
 export interface LavalinkDeps {
 	readonly logger: LavalinkLogger;
+	readonly config?: LavalinkConfigSlice;
 	readonly guildService: GuildService;
 	readonly trackService: TrackService;
 	readonly dataApi: DataApiClient;

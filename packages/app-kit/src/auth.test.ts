@@ -82,24 +82,37 @@ describe('createKeyAuthHook', () => {
 		const fastify = fakeFastify();
 		await plugin(fastify as never);
 		const hook = fastify.addHook.mock.calls[0]![1] as (req: unknown, reply: unknown) => Promise<void>;
-		const res = { code: vi.fn().mockReturnThis(), send: vi.fn().mockReturnThis() };
+		const makeReply = () => ({ code: vi.fn().mockReturnThis(), send: vi.fn().mockReturnThis() });
 
-		await hook({ url: '/api/health', headers: {} }, res);
-		expect(res.send).not.toHaveBeenCalled();
+		const r1 = makeReply();
+		await hook({ url: '/api/health', headers: {} }, r1);
+		expect(r1.code).not.toHaveBeenCalled();
+		expect(r1.send).not.toHaveBeenCalled();
 
-		await hook({ url: '/x', headers: { authorization: 'secret' } }, res);
-		expect(res.send).not.toHaveBeenCalled();
+		const r2 = makeReply();
+		await hook({ url: '/x', headers: { authorization: 'secret' } }, r2);
+		expect(r2.code).not.toHaveBeenCalled();
+		expect(r2.send).not.toHaveBeenCalled();
 
-		await hook({ url: '/x', headers: {} }, res);
-		expect(res.code).toHaveBeenCalledWith(401);
-		expect(res.send).toHaveBeenCalledWith({ error: '인증 정보가 없어요.' });
+		const r3 = makeReply();
+		await hook({ url: '/x', headers: {} }, r3);
+		expect(r3.code).toHaveBeenCalledWith(401);
+		expect(r3.send).toHaveBeenCalledWith({ error: '인증 정보가 없어요.' });
 
-		await hook({ url: '/x', headers: { authorization: 'wrong' } }, res);
-		expect(res.code).toHaveBeenLastCalledWith(401);
-		expect(res.send).toHaveBeenLastCalledWith({ error: '인증에 실패했어요.' });
+		const r4 = makeReply();
+		await hook({ url: '/x', headers: { authorization: 'wrong' } }, r4);
+		expect(r4.code).toHaveBeenCalledWith(401);
+		expect(r4.send).toHaveBeenCalledWith({ error: '인증에 실패했어요.' });
 
-		await hook({ url: '/api/health?x=1', headers: {} }, res);
-		expect(res.code).toHaveBeenLastCalledWith(401);
+		const r5 = makeReply();
+		await hook({ url: '/api/health?x=1', headers: {} }, r5);
+		expect(r5.code).not.toHaveBeenCalled();
+		expect(r5.send).not.toHaveBeenCalled();
+
+		const r6 = makeReply();
+		await hook({ url: '/api/health/extra', headers: {} }, r6);
+		expect(r6.code).toHaveBeenCalledWith(401);
+		expect(r6.send).toHaveBeenCalledWith({ error: '인증 정보가 없어요.' });
 	});
 });
 

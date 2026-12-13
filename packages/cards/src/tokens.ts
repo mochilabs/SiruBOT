@@ -15,7 +15,6 @@ export const T = {
 
 export const RADIUS = { card: 40, control: 24, controlInner: 16 } as const;
 
-/** 400 is the variable original; 600/900 are subsets. Titles use bold, matching the dashboard. */
 export const W = { regular: 400, semibold: 600, bold: 700, black: 900 } as const;
 
 function hueOf(hex: string): number {

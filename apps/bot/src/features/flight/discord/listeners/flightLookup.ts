@@ -36,7 +36,7 @@ export class FlightLookupListener extends Listener {
 				return;
 			}
 
-			this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'flight'), user.id);
+			this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'flight'));
 			const result = await lookupFlight({ logger: this.container.logger, baseUrl: gatewayBaseUrl, authHeaders: dataApiAuthHeaders }, mention);
 			if (result.kind === 'not_found') {
 				await this.reply(message, { content: `${mention.iata}${mention.number} 편 정보를 찾지 못했어요.` });
@@ -61,7 +61,7 @@ export class FlightLookupListener extends Listener {
 
 	private async reply(message: Message<true>, payload: { content?: string; files?: { attachment: Buffer; name: string }[] }): Promise<void> {
 		await message
-			.reply({ ...payload, allowedMentions: { repliedUser: false }, flags: [MessageFlags.SuppressNotifications] })
+			.reply({ ...payload, allowedMentions: { parse: [], repliedUser: false }, flags: [MessageFlags.SuppressNotifications] })
 			.catch((error) => this.container.logger.debug(`[flight] reply failed: ${error}`));
 	}
 }

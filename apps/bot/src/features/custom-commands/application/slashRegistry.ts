@@ -1,6 +1,6 @@
 import { ApplicationCommandOptionType, type ApplicationCommandOptionData, type Guild } from 'discord.js';
 import type { PrismaClient } from '@sirubot/prisma';
-import { CUSTOM_COMMAND_MAX_ARGS, CUSTOM_COMMAND_MAX_SLASH_PER_GUILD, normalizeCustomCommandName } from '@sirubot/utils';
+import { CUSTOM_COMMAND_MAX_ARGS, CUSTOM_COMMAND_MAX_SLASH_PER_GUILD, enqueueOperation, normalizeCustomCommandName } from '@sirubot/utils';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 
 function collectArgIndexes(node: unknown, into: number[]): void {
@@ -55,14 +55,13 @@ export function createSlashRegistry({ db, getGuild, getCoreCommandNames }: Slash
 
 	/** 저장/삭제 브로드캐스트 때마다 불려요. 이 길드를 보유한 레플리카만 실제 동작해요. */
 	function syncGuildSlashCommands(guildId: string, logger: AppLogger): Promise<void> {
-		const previous = syncChains.get(guildId) ?? Promise.resolve();
-		const next = previous
-			.then(() => doSync(guildId, logger))
-			.catch((error: unknown) => {
+		return enqueueOperation(syncChains, guildId, async () => {
+			try {
+				await doSync(guildId, logger);
+			} catch (error: unknown) {
 				logger.warn(`[customCommands] 슬래시 동기화 실패 (guild ${guildId}): ${error instanceof Error ? error.message : String(error)}`);
-			});
-		syncChains.set(guildId, next);
-		return next;
+			}
+		});
 	}
 
 	async function doSync(guildId: string, logger: AppLogger): Promise<void> {

@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
 	getButton: vi.fn(),
-	toggleRole: vi.fn()
+	applyRole: vi.fn()
 }));
 
 vi.mock('@sapphire/framework', () => ({
 	InteractionHandler: class {
-		public container = { rolePanelService: { getButton: mocks.getButton, toggleRole: mocks.toggleRole } };
+		public container = { rolePanelService: { getButton: mocks.getButton, applyRole: mocks.applyRole } };
 		public none() {
 			return null;
 		}
@@ -21,7 +21,6 @@ vi.mock('@sirubot/utils', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@sirubot/utils')>()),
 	emoji: (name: string) => `:${name}:`
 }));
-vi.mock('../../../tickets/index.ts', () => ({ ticketMessageView: (text: string) => ({ text }) }));
 
 import RolePanelButtonHandler from './rolePanelButton.ts';
 import { rolePanelView } from '../views/rolePanel.ts';
@@ -54,7 +53,7 @@ async function run(i: ReturnType<typeof interaction>) {
 describe('RolePanelButtonHandler.run', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		mocks.toggleRole.mockResolvedValue({ ok: true, added: true });
+		mocks.applyRole.mockResolvedValue({ ok: true, added: true, changed: true });
 	});
 
 	it.each([
@@ -67,14 +66,14 @@ describe('RolePanelButtonHandler.run', () => {
 		const i = interaction();
 		await run(i);
 		expect(i.reply).toHaveBeenCalledOnce();
-		expect(mocks.toggleRole).not.toHaveBeenCalled();
+		expect(mocks.applyRole).not.toHaveBeenCalled();
 	});
 
 	it('모두 일치하면 DB 버튼의 roleId로 토글한다', async () => {
 		mocks.getButton.mockResolvedValue(button());
 		const i = interaction();
 		await run(i);
-		expect(mocks.toggleRole).toHaveBeenCalledWith(i.guild, i.member, 'p1', ROLE);
+		expect(mocks.applyRole).toHaveBeenCalledWith(i.guild, i.member, 'p1', ROLE, 'toggle');
 		expect(i.editReply).toHaveBeenCalledOnce();
 	});
 });

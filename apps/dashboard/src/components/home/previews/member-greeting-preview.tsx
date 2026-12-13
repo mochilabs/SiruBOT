@@ -125,21 +125,21 @@ export function MemberGreetingPreview() {
                   />
                 ))}
                 <div className="relative flex items-center justify-between gap-2">
-                  <span className={cn("rounded-control-inner px-2 py-0.5 text-2xs font-extrabold tracking-wide", preset.accentClass)}>
+                  <span className={cn("rounded-control-inner px-2 py-0.5 text-2xs font-bold tracking-wide", preset.accentClass)}>
                     {preset.tag}
                   </span>
-                  <span className="rounded-control-inner bg-background/80 px-2 py-0.5 text-2xs font-extrabold text-foreground">GIF</span>
+                  <span className="rounded-control-inner bg-background/80 px-2 py-0.5 text-2xs font-bold text-foreground">GIF</span>
                 </div>
 
                 <div className="relative flex items-center gap-3.5">
                   <m.div
                     animate={shouldReduce ? undefined : { y: [0, -4, 0], rotate: [0, -4, 4, 0] }}
                     transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-1 text-xs font-extrabold text-foreground shadow-sm ring-2 ring-current/20">
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-1 text-xs font-bold text-foreground shadow-sm ring-2 ring-current/20">
                     서름
                   </m.div>
                   <div className="min-w-0">
-                    <p className="truncate text-base font-black tracking-tight sm:text-lg">
+                    <p className="truncate text-base font-bold tracking-tight sm:text-lg">
                       {preset.title}
                     </p>
                     <p className="mt-0.5 truncate text-xs font-semibold opacity-85">

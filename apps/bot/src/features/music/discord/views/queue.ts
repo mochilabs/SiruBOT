@@ -1,6 +1,6 @@
 import { emoji, createContainer, formatTrack, formatTimeToKorean, formatTime } from '@sirubot/utils';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, TextDisplayBuilder } from 'discord.js';
-import { Player, Track } from 'lavalink-client';
+import { Player, Track, UnresolvedTrack } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { queueSelectionValue } from '../utils/queueSelection.ts';
@@ -120,13 +120,13 @@ export function queueCleared({ count }: { count: number }) {
 	return createContainer().addTextDisplayComponents(new TextDisplayBuilder().setContent(`${emoji('trash')} 대기열의 **${count}곡**을 비웠어요.`));
 }
 
-export function queueRemoved({ track, position }: { track: Track; position: number }) {
+export function queueRemoved({ track, position }: { track: Track | UnresolvedTrack; position: number }) {
 	return createContainer().addTextDisplayComponents(
 		new TextDisplayBuilder().setContent(`${emoji('trash')} \`#${position}\` **${track.info.title}**을(를) 대기열에서 제거했어요.`)
 	);
 }
 
-export function queueMoved({ track, from, to }: { track: Track; from: number; to: number }) {
+export function queueMoved({ track, from, to }: { track: Track | UnresolvedTrack; from: number; to: number }) {
 	return createContainer().addTextDisplayComponents(
 		new TextDisplayBuilder().setContent(`${emoji('arrow_up')} **${track.info.title}**을(를) \`#${from}\` → \`#${to}\`(으)로 이동했어요.`)
 	);

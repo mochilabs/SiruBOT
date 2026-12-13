@@ -12,7 +12,7 @@ export function registerGiveawayRoutes(fastify: FastifyInstance): void {
 			metrics.request('giveaway-manage');
 			if (result.ok) return reply.send({ ok: true, giveawayId: result.giveawayId ?? null, winnerIds: result.winnerIds ?? [] });
 			return replyBotRelayFailure(reply, result.reason, {
-				code: 'giveaway_manage_rejected',
+				code: result.code ?? 'giveaway_manage_rejected',
 				message: result.message,
 				fallback: '나눔 요청을 처리하지 못했어요.'
 			});

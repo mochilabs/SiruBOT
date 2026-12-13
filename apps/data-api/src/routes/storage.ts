@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { TICKET_TRANSCRIPT_BUCKET } from '@sirubot/utils';
 import { decryptBytes, encryptBytes, isEncryptedBytes, type SecretBoxKey } from '@sirubot/utils/secretBox';
 
@@ -28,7 +28,7 @@ export function registerStorageProxyRoutes(fastify: FastifyInstance, deps: Stora
 		done(null, body);
 	});
 
-	fastify.put<{ Params: { '*': string } }>('/v1/storage/transcripts/*', { bodyLimit: TRANSCRIPT_MAX_BYTES }, async (request, reply) => {
+	const uploadTranscript = async (request: FastifyRequest<{ Params: { '*': string } }>, reply: FastifyReply) => {
 		if (!base || !authKey) return unavailable(reply);
 		const key = request.params['*'];
 		if (!TRANSCRIPT_KEY_PATTERN.test(key)) return reply.code(400).send({ error: 'transcript 키 형식이 올바르지 않아요.' });
@@ -52,7 +52,10 @@ export function registerStorageProxyRoutes(fastify: FastifyInstance, deps: Stora
 		} catch {
 			return reply.code(502).send({ error: 'storage_unreachable', message: '저장소에 연결하지 못했어요.' });
 		}
-	});
+	};
+
+	fastify.put<{ Params: { '*': string } }>('/v1/storage/transcripts/*', { bodyLimit: TRANSCRIPT_MAX_BYTES }, uploadTranscript);
+	fastify.put<{ Params: { '*': string } }>(`/v1/storage/${TICKET_TRANSCRIPT_BUCKET}/*`, { bodyLimit: TRANSCRIPT_MAX_BYTES }, uploadTranscript);
 
 	fastify.get<{ Params: { '*': string } }>('/v1/storage/transcripts/*', async (request, reply) => {
 		if (!base || !authKey) return unavailable(reply);

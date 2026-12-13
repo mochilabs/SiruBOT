@@ -21,7 +21,8 @@ const mocks = vi.hoisted(() => ({
 	setRepeat: vi.fn(),
 	stop: vi.fn(),
 	skipNow: vi.fn(),
-	previous: vi.fn()
+	previous: vi.fn(),
+	seek: vi.fn()
 }));
 const actor = vi.hoisted(() => ({ guildId: 'guild', userId: 'user' }));
 vi.mock('@sapphire/framework', () => ({
@@ -37,7 +38,8 @@ vi.mock('@sapphire/framework', () => ({
 				setRepeat: mocks.setRepeat,
 				stop: mocks.stop,
 				skipNow: mocks.skipNow,
-				previous: mocks.previous
+				previous: mocks.previous,
+				seek: mocks.seek
 			},
 			guildService: {}
 		};
@@ -75,9 +77,11 @@ function context() {
 			permissions: { has: vi.fn(() => false) },
 			voice: { channel: { id: 'voice' }, channelId: 'voice' }
 		},
-		deferred: true,
+		deferred: false,
 		message: { ...original, edit },
-		deferUpdate: vi.fn().mockResolvedValue(undefined),
+		deferUpdate: vi.fn(async () => {
+			interaction.deferred = true;
+		}),
 		reply: vi.fn().mockResolvedValue(undefined),
 		followUp: vi.fn().mockResolvedValue(undefined)
 	};

@@ -48,6 +48,7 @@ export interface SettingsContext {
 
 export interface SettingsViewContext {
 	channelId?: string;
+	emptyGraceMs?: number;
 }
 
 export type SettingsApplyResult = void | { notice: string; warn?: boolean };

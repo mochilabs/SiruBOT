@@ -1,4 +1,5 @@
 import type { PrismaClient, ScheduledJob } from '@sirubot/prisma';
+import { advisoryXactLock } from '@sirubot/utils/advisoryLock';
 import {
 	BIRTHDAY_DAILY_KIND,
 	birthdayDatesFor,
@@ -70,7 +71,7 @@ export class BirthdayService {
 		const runAt = options.runAt ?? nextSendAt(this.now(), sendTime);
 		return this.deps.db.$transaction(async (tx) => {
 			// 같은 서버의 동시 호출을 advisory lock으로 직렬화해 중복 행을 막아요
-			await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${BIRTHDAY_DAILY_KIND}:${guildId}`}))`;
+			await advisoryXactLock(tx, `${BIRTHDAY_DAILY_KIND}:${guildId}`);
 			const existing = await tx.scheduledJob.count({
 				where: {
 					guildId,

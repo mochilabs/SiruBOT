@@ -4,7 +4,7 @@ import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
 import { fetchSponsorBlockSegments } from '../../../services/dataApiClient.ts';
 import { SponsorBlockService } from './sponsorBlockService.ts';
 
-const guildMixerMock = vi.hoisted(() => ({ getMixerSettings: vi.fn().mockResolvedValue({ crossfadeEnabled: true, crossfadeMs: 5000 }) }));
+const getMixerSettings = vi.fn().mockResolvedValue({ crossfadeEnabled: true, automixEnabled: false, crossfadeMs: 5000 });
 
 const logger = { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const guildService = { getGuild: vi.fn() };
@@ -18,6 +18,7 @@ const makeService = () =>
 	new SponsorBlockService({
 		logger,
 		guildService: guildService as never,
+		getMixerSettings,
 		getClient: () => ({ channels: { cache: new Map() } }) as never,
 		getMixerService: () => mixerService as never,
 		messages: { skipNotice: vi.fn(() => ({ components: [] })) },
@@ -26,7 +27,6 @@ const makeService = () =>
 	});
 
 vi.mock('../../../services/dataApiClient.ts', () => ({ fetchSponsorBlockSegments: vi.fn() }));
-vi.mock('../../../services/guildSettings/mixer.ts', async (orig) => ({ ...(await orig()), ...guildMixerMock }));
 
 function track(id: string = 'dQw4w9WgXcQ'): Track {
 	return { encoded: `encoded-${id}`, info: { sourceName: 'youtube', identifier: id, duration: 60000, isSeekable: true, isStream: false } } as Track;
@@ -132,6 +132,7 @@ describe('BOT SponsorBlock ownership', () => {
 		const lazy = new SponsorBlockService({
 			logger,
 			guildService: guildService as never,
+			getMixerSettings,
 			getClient: () => ({ channels: { cache: new Map() } }) as never,
 			getMixerService: () => lateMixer as never,
 			messages: { skipNotice: vi.fn(() => ({ components: [] })) },

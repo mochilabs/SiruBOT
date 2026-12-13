@@ -91,6 +91,20 @@ describe('jtcSetupHub pending correlation', () => {
 		await assertion;
 	});
 
+	it('forwards optional rejection code from bot responses', async () => {
+		const registry = makeRegistry();
+		const promise = registry.register(REQUEST_ID, GUILD_ID, 10_000);
+		expect(
+			registry.handleRaw(JSON.stringify({ requestId: REQUEST_ID, guildId: GUILD_ID, error: '권한이 없어요.', code: 'missing_permissions' }))
+		).toBe('resolved');
+		await expect(promise).resolves.toEqual({
+			ok: false,
+			reason: 'bot_error',
+			message: '권한이 없어요.',
+			code: 'missing_permissions'
+		});
+	});
+
 	it('leaves unexpired requests pending when the schema rejects the payload', () => {
 		const registry = makeRegistry();
 		registry.register(REQUEST_ID, GUILD_ID, 10_000);

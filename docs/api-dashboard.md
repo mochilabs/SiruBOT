@@ -1,6 +1,6 @@
 # Dashboard API route contract
 
-> **As of**: 2026-12-11 · Verified against `apps/dashboard/src/app/api/**/route.ts` (81 route files).
+> **As of**: 2026-12-12 · Verified against `apps/dashboard/src/app/api/**/route.ts`.
 
 Higher-level flows are in `./architecture.md` (4.3 apps/dashboard, 6.2 Redis request/reply). Paths below are relative to `apps/dashboard/src/` unless they start with `apps/` or `packages/`.
 
@@ -35,16 +35,16 @@ All paths are under `/api`. `[id]` is the guild id.
 | Auth (1) | `auth/[...nextauth]` | | next-auth handler |
 | Servers (1) | `servers` | user | The caller's guilds from the Discord API, matched against guilds where the bot is installed |
 | Favorites (1) | `favorites` | user | Database |
-| Playlists (5) | `playlists`, `playlists/search`, `playlists/[id]`, `playlists/[id]/tracks`, `playlists/[id]/reorder` | user | Database |
+| Playlists (5) | `playlists`, `playlists/search`, `playlists/[id]`, `playlists/[id]/tracks`, `playlists/[id]/reorder` | user | Database (`playlists/search` proxies data-api `GET /v1/youtube/search`) |
 | Profile (3) | `profile/birthday`, `profile/tts`, `profile/tts-voices` | user | Database; `tts-voices` reads the voice catalog through data-api |
-| Guild settings (6) | `servers/[id]/settings`, `summary`, `channels`, `roles`, `stats`, `bot-profile` | manage | Database; `channels` and `roles` come from the bot's cache through data-api. `summary` (GET, `READ_RATE`, `Cache-Control: no-store`) aggregates existing database settings/counts and the data-api social subscriptions GET (3s timeout) with `Promise.allSettled` for feature-list status lines, returning `null` only for features whose source failed and omitting channel names |
+| Guild settings (6) | `servers/[id]/settings`, `summary`, `channels`, `roles`, `stats`, `bot-profile` | manage | Database; `channels`, `roles`, and `stats` member enrichment go through data-api (`stats` combines DB playback stats with member info); `bot-profile` reads/sets per-guild bot nickname/avatar/banner through data-api (`PUT`/`GET`). `summary` (GET, `READ_RATE`, `Cache-Control: no-store`) aggregates existing database settings/counts and the data-api social subscriptions GET (3s timeout) with `Promise.allSettled` for feature-list status lines, returning `null` only for features whose source failed and omitting channel names |
 | AI (2) | `servers/[id]/ai`, `ai/history` | manage | Database |
 | Custom commands (4) | `servers/[id]/custom-commands`, `custom-commands/draft`, `custom-commands/refine`, `custom-commands/[cmdId]` | manage | Database; `draft` and `refine` call the data-api LLM routes. A command's execution method cannot change after creation |
 | Greeting (5) | `servers/[id]/greeting`, `greeting/background`, `greeting/layer-image`, `greeting/status`, `greeting/test` | manage | Images and the test send go through data-api |
 | Join-to-create (1) | `servers/[id]/jtc/setup` | manage | data-api → bot (creating the marker channel needs the bot token) |
-| Live state (2) | `servers/[id]/live`, `live/stream` | manage | data-api; `live/stream` relays SSE |
-| Lyrics (1) | `servers/[id]/lyrics?title=&artist=&durationMs=&source=` | member | data-api `GET /v1/lyrics`; 404 when no lyrics are found. Returns plain, synced (LRC) and word-synced lines (the panel uses line timing only), plus the Korean `translation` (`ready`, `pending` while data-api translates in the background, or `none`) |
-| Player (8) | `servers/[id]/player`, `player/command`, `player/favorite`, `player/filter-presets`, `player/play`, `player/play-playlist`, `player/search`, `player/voice-context` | member | data-api request/reply (`filter-presets` manages custom EQ presets via `GET`/`POST`/`DELETE`) |
+| Live state (2) | `servers/[id]/live`, `live/stream` | member | data-api; `live/stream` relays SSE (`MAX_STREAMS_PER_USER = 3` concurrent streams per user, returning 429 when exceeded) |
+| Lyrics (1) | `servers/[id]/lyrics?title=&artist=&durationMs=&source=&videoId=` | member | data-api `GET /v1/lyrics` (`videoId` enables YouTube caption fallback); 404 when no lyrics are found. Returns plain, synced (LRC) and word-synced lines (the panel uses line timing only), plus the Korean `translation` (`ready`, `pending` while data-api translates in the background, or `none`) |
+| Player (8) | `servers/[id]/player`, `player/command`, `player/favorite`, `player/filter-presets`, `player/play`, `player/play-playlist`, `player/search`, `player/voice-context` | member | `player/favorite` checks/updates the caller's Favorites playlist directly in the DB (`GET`/`POST`/`DELETE`); the other player routes proxy data-api request/reply (`filter-presets` manages custom EQ presets via `GET`/`POST`/`DELETE`) |
 | TTS (1) | `servers/[id]/tts` | member | Database: the caller's own voice for that guild |
 | Assets (2) | `servers/[id]/assets`, `assets/[assetId]` | manage | The dashboard uploads to and deletes from the storage public bucket directly |
 | Social alerts (6) | `servers/[id]/social/subscriptions`, `subscriptions/[subId]`, `social/youtube/resolve`, `social/twitch/resolve`, `social/chzzk/profile`, `social/chzzk/search` | manage | data-api, which proxies to notifier |
@@ -52,7 +52,7 @@ All paths are under `/api`. `[id]` is the guild id.
 | Birthday (3) | `servers/[id]/birthday` (GET, PUT, manage), `servers/[id]/birthday/optin` (PUT, member), `profile/birthday-guilds` (GET, user) | manage / member / user | Database. `PUT servers/[id]/birthday` validates the card with the greeting schema, stores `BirthdaySettings`, sets `activeFrom` to tomorrow (KST) when the feature is turned on, and inserts or moves the `birthday_daily` job directly (the bot reads the database; no broadcast). `optin` writes the caller's own `BirthdayOptIn` row for a guild the bot is in; `birthday-guilds` lists the caller's opted-in guilds |
 | Giveaways (2) | `servers/[id]/giveaways` (+ `[giveawayId]`) | manage | GET from the database (`Giveaway` with entry counts): all running giveaways and the 50 most recently ended or cancelled; the page filters them by status. POST starts a giveaway (`channelId`, `prize`, `winnerCount`, `endsAt` as KST `YYYY-MM-DD HH:mm`, `conditions`); `[giveawayId]` POST takes `{ action: end \| cancel \| reroll, count? }`. Both relay to the bot through data-api `/v1/internal/giveaway/manage` (the card and the announcement need the bot token), so the bot's `/나눔` command and the dashboard share one `GiveawayService` |
 | Scheduled messages (3) | `servers/[id]/scheduled-messages`, `scheduled-messages/[seriesId]`, `scheduled-messages/settings` | manage | Database (`ScheduledJob` with kind `scheduled-message` and `ScheduledMessageSettings`); validates body, caps and channel cooldowns with `@sirubot/utils/scheduledMessage` |
-| Tickets (4) | `servers/[id]/ticket`, `ticket/post`, `ticket/tickets`, `ticket/[ticketId]/transcript` | manage | Settings in the database; posting goes data-api → bot; transcripts through the data-api storage proxy |
+| Tickets (4) | `servers/[id]/ticket`, `ticket/post`, `ticket/tickets`, `ticket/[ticketId]/transcript` | manage | Settings and ticket listing (`ticket/tickets` GET) in the database; `ticket/tickets` POST validates `{ ticketId, reason? }` with Zod and relays force-close via data-api `/v1/internal/ticket/close`; posting goes data-api → bot; transcripts through the data-api storage proxy |
 | Role panels (3) | `servers/[id]/role-panels`, `role-panels/[panelId]`, `role-panels/[panelId]/post` | manage | Database for list, create, update and delete (create and update ask the bot to validate the roles; update refreshes the posted message); posting goes data-api → bot. Every read, write and post checks that the panel belongs to guild `[id]` |
 | Operator (11) | `admin/overview`, `admin/usage`, `admin/incident-notice`, `admin/guilds`, `admin/guilds/[id]`, `admin/users`, `admin/users/[id]`, `admin/social`, `admin/social/[subId]`, `admin/bot-control`, `data-api` | admin | `bot-control` delegates to data-api `bot-admin`; `data-api` proxies data-api status; `incident-notice` (GET, POST, DELETE) reads, sets and clears the outage notice through data-api `/v1/internal/incident-notice` (body: `message` up to 200 characters on one line, `expiresInMinutes` required, 1 to 10080; the bot appends it to unexpected-error screens and playback failure alerts); `usage` reads `FeatureDailyUse` and `GuildLifecycle` (summary math in `src/lib/usage-summary.ts`) |
 | Public (5) | `shards`, `tracks`, `voice-servers`, `voice-servers/history`, `ohaasa/history` | public | Shard status from shardmanager; the track chart from the database, grouped by `Recording` with `period` `today`, `week` (default), `month` or `all` (`lib/track-chart.ts`); Lavalink stream counts; Ohaasa rank history (`days` 1-365) from data-api `GET /v1/ohaasa/history` |
@@ -65,6 +65,7 @@ Rules are defined in `lib/rate-limit.ts`. All windows are one minute.
 |---|---|---|
 | `READ_RATE` | 30 | Most reads |
 | `WRITE_RATE` | 12 | Most writes |
+| `PLAYER_CONTROL_RATE` | 40 | Web player control commands (`servers/[id]/player/command`) |
 | `HEAVY_WRITE_RATE` | 5 | Channel creation (`jtc/setup`), LLM calls (`custom-commands/draft`, `refine`), greeting image uploads |
 | `UPLOAD_RATE` | 10 | Asset uploads |
 | `PUBLIC_RATE` | 120 | Anonymous requests to public routes, in one shared bucket. Signed-in callers get `READ_RATE` per user |
@@ -72,7 +73,7 @@ Rules are defined in `lib/rate-limit.ts`. All windows are one minute.
 - The limiter is a Redis sliding window. Server time is read inside the Lua script with `TIME`, which removes clock skew between instances.
 - If the Redis script fails, the limiter fails open and logs a warning.
 - Public routes never use request headers as the rate-limit subject, because a client can forge them.
-- `live/stream` has no rate limit on purpose: it is one long-lived connection.
+- `live/stream` has no rate limit on purpose: it is one long-lived connection, bounded instead by `MAX_STREAMS_PER_USER` (`3` per server instance, `429` when exceeded).
 
 ## Validation
 

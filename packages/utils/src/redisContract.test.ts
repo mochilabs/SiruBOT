@@ -13,6 +13,9 @@ import {
 	memberGreetingStateChannel,
 	PANEL_POST_REQUEST_CHANNEL,
 	PANEL_POST_RESPONSE_CHANNEL,
+	PLAYER_STATE_CHANNEL_PATTERN,
+	PLAYER_STATE_CHANNEL_PREFIX,
+	playerStateChannel,
 	PLAYER_WEB_REQUEST_CHANNEL,
 	PLAYER_WEB_RESPONSE_CHANNEL,
 	ROLE_VALIDATION_REQUEST_CHANNEL,
@@ -38,6 +41,7 @@ import {
 	giveawayManageRpc,
 	panelPostRpc,
 	pickRpcCorrelation,
+	playerStateEvent,
 	playerWebRpc,
 	roleValidationRpc,
 	socialWebhookCreateRpc,
@@ -104,10 +108,14 @@ describe('Redis 계약의 채널 문자열', () => {
 		expect(botProfileStateEvent.channel('123')).toBe('sirubot:bot-profile:state:123');
 		expect(memberGreetingStateEvent.channel('123')).toBe('sirubot:member-greeting:state:123');
 		expect(memberGreetingStateEvent.channel('123')).toBe(memberGreetingStateChannel('123'));
+		expect(playerStateEvent.channel('123')).toBe('sirubot:player:123');
+		expect(playerStateEvent.channel('123')).toBe(playerStateChannel('123'));
+		expect(playerStateEvent.channelPrefix).toBe(PLAYER_STATE_CHANNEL_PREFIX);
+		expect(playerStateEvent.pattern).toBe(PLAYER_STATE_CHANNEL_PATTERN);
 	});
 
-	it('설정 무효화만 서명 없이 흐르고 나머지는 서명해요', () => {
-		expect(guildSettingsInvalidateEvent.signed).toBe(false);
+	it('모든 이벤트 채널이 서명돼요', () => {
+		expect(guildSettingsInvalidateEvent.signed).toBe(true);
 		expect(botProfileSetEvent.signed).toBe(true);
 		expect(botProfileRefreshEvent.signed).toBe(true);
 		expect(memberGreetingSendEvent.signed).toBe(true);

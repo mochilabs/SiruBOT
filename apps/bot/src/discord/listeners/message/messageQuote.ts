@@ -52,7 +52,7 @@ export class MessageQuoteListener extends Listener {
 				}
 			}
 			if (sources.length === 0) return;
-			this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'message-quote'), message.author.id);
+			this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'message-quote'));
 
 			await message
 				.reply({

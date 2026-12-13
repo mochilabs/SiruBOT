@@ -20,7 +20,7 @@ export function registerTicketRoutes(fastify: FastifyInstance): void {
 			const result = await requestTicketClose({ requestId: crypto.randomUUID(), ...body });
 			if (!result.ok) {
 				return replyBotRelayFailure(reply, result.reason, {
-					code: 'ticket_close_rejected',
+					code: result.code ?? 'ticket_close_rejected',
 					message: result.message,
 					fallback: '티켓 마감 요청을 처리하지 못했어요.'
 				});

@@ -258,7 +258,14 @@ export class SessionRestoreEngine {
 			typeof rawParsed?.epoch === 'number' ? rawParsed.epoch : typeof savedPlayer.currentEpoch === 'number' ? savedPlayer.currentEpoch : 1;
 		createdPlayer.currentEpoch = Math.max(savedEpoch, pluginState?.lastKnownEpoch ?? 1) + 10;
 		if (!createdPlayer.mixerRuntime) {
-			createdPlayer.mixerRuntime = { pending: new Map(), transitionSeq: 0, lastTargetUid: null, invalidateTimer: null, armedStart: null };
+			createdPlayer.mixerRuntime = {
+				pending: new Map(),
+				transitionSeq: 0,
+				lastTargetUid: null,
+				invalidateTimer: null,
+				recoveryProbeTimer: null,
+				armedStart: null
+			};
 		}
 
 		const serverTrack = lavalinkPlayer.track?.encoded ?? null;
@@ -277,7 +284,6 @@ export class SessionRestoreEngine {
 				`Mixer reset after resume failed at ${lavalinkPlayer.guildId}: ${error instanceof Error ? error.message : String(error)}`
 			);
 		});
-		await this.deps.mixerService?.reconcileAfterResume?.(createdPlayer)?.catch(() => null);
 
 		this.logger.debug(`Finished resuming player at ${lavalinkPlayer.guildId} (epoch: ${createdPlayer.currentEpoch})`);
 	}
@@ -560,9 +566,6 @@ export class SessionRestoreEngine {
 			paused: saved.paused
 		});
 
-		await this.deps.mixerService.reconcileAfterResume(createdPlayer).catch((error) => {
-			this.logger.warn(`Mixer reconcile after fresh restore failed at ${guildId}: ${error}`);
-		});
 		this.logger.info(`Fresh restore finished at ${guildId} (position ${Math.round(position / 1000)}s${saved.paused ? ', paused' : ''})`);
 	}
 

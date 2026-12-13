@@ -7,7 +7,6 @@ import {
 	renderGreetingTemplate,
 	validateGreetingConfig
 } from '@sirubot/utils';
-import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import {
 	AttachmentBuilder,
 	Guild,
@@ -18,6 +17,7 @@ import {
 	type SendableChannels
 } from 'discord.js';
 import type { AppLogger } from '../../../lib/appLogger.ts';
+import { consumeSignedPendingJson } from '../../../lib/pendingRedisJson.ts';
 import type { RedisPublisher } from '../../../lib/redisPublisher.ts';
 
 export interface GreetingMemberInfo {
@@ -88,7 +88,7 @@ export interface MemberGreetingServiceDeps {
 		context: GreetingCardContext
 	): Promise<{ buffer: Buffer; contentType: string } | null>;
 	messages: GreetingMessagePort;
-	recordUsage?: (guildId: string, userId: string) => void;
+	recordUsage?: (guildId: string) => void;
 }
 
 export class MemberGreetingService {
@@ -107,33 +107,15 @@ export class MemberGreetingService {
 		const guild = this.deps.getGuild(guildId);
 		if (!guild) return;
 
-		let rawPending: string | null = null;
-		try {
-			rawPending = await store.getCacheValue(memberGreetingPendingKey(guildId));
-			// 읽은 즉시 삭제해 롤링 재시작 중 중복 전송을 막아요
-			await store.deleteCacheValue(memberGreetingPendingKey(guildId));
-		} catch (error) {
-			this.logger.warn(`멤버 인사 pending 읽기 실패 (guild ${guildId}): ${error}`);
-		}
-		if (!rawPending) {
-			this.logger.debug(`멤버 인사 pending 없음 (guild ${guildId})`);
-			return;
-		}
-
-		let pending: PendingPayload | null = null;
-		const pendingBody = unwrapRedisMessage(this.deps.signingKey, rawPending);
-		if (pendingBody === null) {
-			this.logger.warn(`멤버 인사 pending 페이로드 서명 검증 실패, 무시 (guild ${guildId})`);
-		} else {
-			try {
-				const parsed = JSON.parse(pendingBody) as PendingPayload;
-				if (typeof parsed === 'object' && parsed !== null) pending = parsed;
-			} catch {
-				pending = null;
-			}
-		}
+		const pending = await consumeSignedPendingJson<PendingPayload>(
+			store,
+			memberGreetingPendingKey(guildId),
+			this.deps.signingKey,
+			this.logger,
+			`멤버 인사 (guild ${guildId})`
+		);
 		if (!pending || (pending.kind !== 'welcome' && pending.kind !== 'goodbye') || typeof pending.userId !== 'string') {
-			this.logger.warn(`멤버 인사 pending 페이로드 형식 불일치, 무시 (guild ${guildId})`);
+			if (pending) this.logger.warn(`멤버 인사 pending 페이로드 형식 불일치, 무시 (guild ${guildId})`);
 			return;
 		}
 		const kind = pending.kind as GreetingKind;
@@ -198,7 +180,7 @@ export class MemberGreetingService {
 			const config = await this.getConfig(guild.id, kind);
 			if (!config.enabled) return;
 			if (!config.channelId) return;
-			this.deps.recordUsage?.(guild.id, member.user.id);
+			this.deps.recordUsage?.(guild.id);
 
 			const result = await this.send(guild.id, kind, member, guild.memberCount, config, {
 				isTest: false

@@ -40,8 +40,6 @@ export function giveawayCard(card: GiveawayCardData): ContainerBuilder {
 			new TextDisplayBuilder().setContent(`**참여 조건**\n${card.conditions.map((c) => `- ${describeGiveawayCondition(c)}`).join('\n')}`)
 		);
 	}
-	container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# 주최 <@${card.createdBy}>`));
-
 	container.addActionRowComponents(
 		new ActionRowBuilder<ButtonBuilder>().addComponents(
 			new ButtonBuilder()
@@ -52,6 +50,7 @@ export function giveawayCard(card: GiveawayCardData): ContainerBuilder {
 				.setDisabled(!running)
 		)
 	);
+	container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# 주최 <@${card.createdBy}>`));
 	return container;
 }
 

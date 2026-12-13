@@ -45,11 +45,18 @@ describe('private data access guard', () => {
 			}
 			for (const file of sourceFiles(src)) {
 				const text = readFileSync(file, 'utf8');
-				text.split('\n').forEach((line, index) => {
-					if (DIRECT_ACCESS.test(line) || (RAW_COLUMN_ACCESS.test(line) && /\$(?:query|execute)Raw/.test(text))) {
-						offenders.push(`${path.relative(repoRoot, file)}:${index + 1}: ${line.trim()}`);
-					}
-				});
+				const directMatch = DIRECT_ACCESS.exec(text);
+				if (directMatch) {
+					const line = text.slice(0, directMatch.index).split('\n').length;
+					offenders.push(`${path.relative(repoRoot, file)}:${line}: ${directMatch[0]}`);
+				}
+				if (/\$(?:query|execute)Raw/.test(text)) {
+					text.split('\n').forEach((line, index) => {
+						if (RAW_COLUMN_ACCESS.test(line)) {
+							offenders.push(`${path.relative(repoRoot, file)}:${index + 1}: ${line.trim()}`);
+						}
+					});
+				}
 			}
 		}
 		expect(offenders, '@sirubot/utils/privateData의 UserMemoryStore·ChannelChatHistoryStore를 쓰세요').toEqual([]);

@@ -86,7 +86,7 @@ export function PrimitivesSection() {
 					<Button variant="ghost">ghost</Button>
 					<Button variant="danger">danger</Button>
 					<Button variant="outline">outline</Button>
-					<Button variant="icon" icon={<Settings size={18} />} />
+					<Button variant="icon" icon={<Settings size={18} />} aria-label="설정" />
 					<Button variant="state-toggle" active>
 						active
 					</Button>

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import * as sentryUtils from '@sirubot/utils/sentry';
 import { replyBotRelayFailure, sendDomainError, sendError } from './common.ts';
 import { DataApiError } from './serveCached.ts';
 
@@ -19,15 +20,22 @@ function fakeReply() {
 }
 
 describe('sendError', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
 	it('DataApiError는 상태코드·코드·메시지를 그대로 내린다', () => {
+		const spy = vi.spyOn(sentryUtils, 'captureSentryException');
 		const { reply, state } = fakeReply();
 		sendError(reply, new DataApiError(409, 'pending_conflict', '이전 요청이 아직 처리 중이에요.'));
 
 		expect(state.status).toBe(409);
 		expect(state.body).toEqual({ error: 'pending_conflict', message: '이전 요청이 아직 처리 중이에요.' });
+		expect(spy).not.toHaveBeenCalled();
 	});
 
 	it('ZodError는 400 invalid_params로 모아 내린다', () => {
+		const spy = vi.spyOn(sentryUtils, 'captureSentryException');
 		const { reply, state } = fakeReply();
 		const parsed = z.object({ id: z.string() }).safeParse({});
 		sendError(reply, parsed.error);
@@ -36,13 +44,17 @@ describe('sendError', () => {
 		const body = state.body as { error: string; message: string };
 		expect(body.error).toBe('invalid_params');
 		expect(body.message).toContain('id:');
+		expect(spy).not.toHaveBeenCalled();
 	});
 
-	it('그 외 에러는 500으로 내리고 스택과 원인 메시지를 싣지 않는다', () => {
+	it('그 외 에러는 500으로 내리고 Sentry에 보고하며 스택과 원인 메시지를 싣지 않는다', () => {
+		const spy = vi.spyOn(sentryUtils, 'captureSentryException');
 		const { reply, state } = fakeReply();
-		sendError(reply, new Error('내부 DB 연결 끊김'));
+		const err = new Error('내부 DB 연결 끊김');
+		sendError(reply, err);
 
 		expect(state.status).toBe(500);
+		expect(spy).toHaveBeenCalledWith(err);
 		const body = state.body as { error: string; message: string };
 		expect(body).toEqual({ error: 'internal_error', message: '일시적인 오류예요. 잠시 후 다시 시도해 주세요.' });
 		expect(JSON.stringify(body)).not.toContain('내부 DB 연결 끊김');

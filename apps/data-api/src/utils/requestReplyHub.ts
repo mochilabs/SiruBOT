@@ -1,11 +1,11 @@
-import { PendingRequestPool, type RedisRpcContract, type RedisRpcRequestInput, type RedisRpcResponse } from '@sirubot/utils';
+import { ManagedRedisSubscriber, PendingRequestPool, type RedisRpcContract, type RedisRpcRequestInput, type RedisRpcResponse } from '@sirubot/utils';
 import { resolveRedisSigningKey, unwrapRedisMessage, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import type { ILogObj, Logger } from 'tslog';
 import type { z } from 'zod';
 import { sharedCache } from './cache.ts';
 import { correlateHubResponse, type CorrelateOutcome, type CorrelateSchema } from './hubCorrelate.ts';
-import { HubSubscriber } from './hubSubscriber.ts';
 
+export type HubFailureReason = 'redis_unavailable' | 'timeout' | 'bot_error';
 export type HubContract = RedisRpcContract<z.ZodType, z.ZodType<{ requestId: string }>>;
 
 export interface RequestReplyHubConfig<TContract extends HubContract, TMeta, TResult> {
@@ -68,19 +68,7 @@ export function createRequestReplyHub<TContract extends HubContract, TMeta, TRes
 			toResult: config.toResult
 		});
 
-	const subscriber = new HubSubscriber({
-		name,
-		channel: contract.responseChannel,
-		onMessage: (message) => {
-			const body = unwrapRedisMessage(redisSigningKey, message);
-			if (body === null) {
-				logger.warn(`Rejected ${label} response with invalid signature`);
-				return;
-			}
-			correlate(body);
-		},
-		logger
-	});
+	let subscriber: ManagedRedisSubscriber | null = null;
 
 	return {
 		async start(redisUrl) {
@@ -88,10 +76,32 @@ export function createRequestReplyHub<TContract extends HubContract, TMeta, TRes
 				logger.warn(`REDIS_URL is not set, ${name} will not receive responses (all requests fail as redis_unavailable)`);
 				return;
 			}
-			await subscriber.start(redisUrl);
+			await subscriber?.stop();
+			subscriber = new ManagedRedisSubscriber({
+				name,
+				url: redisUrl,
+				logger,
+				createClient: () => sharedCache.getClient()?.duplicate() ?? null,
+				bindings: [
+					{
+						channel: contract.responseChannel,
+						onMessage: (message) => {
+							const body = unwrapRedisMessage(redisSigningKey, message);
+							if (body === null) {
+								logger.warn(`Rejected ${label} response with invalid signature`);
+								return;
+							}
+							correlate(body);
+						}
+					}
+				]
+			});
+			await subscriber.start();
 		},
 		async stop() {
-			await subscriber.stop();
+			const current = subscriber;
+			subscriber = null;
+			await current?.stop();
 		},
 		async request({ requestId, payload, meta, timeoutMs, logContext }) {
 			const client = sharedCache.getClient();
@@ -113,6 +123,6 @@ export function createRequestReplyHub<TContract extends HubContract, TMeta, TRes
 			return promise;
 		},
 		correlate,
-		status: () => ({ pending: pending.size, subscribed: subscriber.isSubscribed })
+		status: () => ({ pending: pending.size, subscribed: subscriber?.isSubscribed ?? false })
 	};
 }

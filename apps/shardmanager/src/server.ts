@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/node';
 import Fastify, { FastifyInstance } from 'fastify';
 import path from 'path';
 import AutoLoad from '@fastify/autoload';
@@ -34,8 +33,6 @@ export class ShardManagerServer {
 
 	public async setupRoutes() {
 		registerAppErrorHandler(this.fastify, { logger: this.logger, onServerError: captureSentryException });
-
-		Sentry.setupFastifyErrorHandler(this.fastify);
 
 		await auth(this.fastify, this.env);
 		this.fastify.decorate<ShardManagerServer, 'manager'>('manager', this);

@@ -9,17 +9,12 @@ export const GET = createGuildApiHandler({
   rate: READ_RATE,
   key: "profile-tts-get",
   handler: async ({ authz }) => {
-    try {
-      const rows = await db.ttsUserSetting.findMany({
-        where: { userId: authz.userId, voice: { not: null } },
-        select: { guildId: true, voice: true },
-      });
-      const voices: Record<string, string> = {};
-      for (const row of rows) if (row.voice) voices[row.guildId] = row.voice;
-      return NextResponse.json({ voices });
-    } catch (error) {
-      console.error("Failed to read tts voices:", error);
-      return NextResponse.json({ error: "TTS 음성을 불러오지 못했어요." }, { status: 500 });
-    }
+    const rows = await db.ttsUserSetting.findMany({
+      where: { userId: authz.userId, voice: { not: null } },
+      select: { guildId: true, voice: true },
+    });
+    const voices: Record<string, string> = {};
+    for (const row of rows) if (row.voice) voices[row.guildId] = row.voice;
+    return NextResponse.json({ voices });
   },
 });

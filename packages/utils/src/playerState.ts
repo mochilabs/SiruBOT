@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EQ_BAND_COUNT, EQ_PRESET_NAME_MAX_LENGTH } from './audioFilters.js';
 import { REPEAT_MODES } from './guildSettingsContract.js';
 import { redisIdSchema } from './redisChannels.js';
 
@@ -36,12 +37,12 @@ export const playerStateSchema = z.object({
 	filters: z
 		.object({
 			toggles: z.array(z.string()),
-			eq: z.array(z.number().finite()).length(10),
+			eq: z.array(z.number().finite()).length(EQ_BAND_COUNT),
 			eqPreset: z
 				.object({
 					kind: z.enum(['builtin', 'user']),
 					id: z.string().min(1),
-					name: z.string().min(1).max(32),
+					name: z.string().min(1).max(EQ_PRESET_NAME_MAX_LENGTH),
 					modified: z.boolean()
 				})
 				.nullable()

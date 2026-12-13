@@ -28,8 +28,28 @@ const FRESH_MARGIN_MS = 10 * 60 * 1000;
 const REFRESH_LOCK_TTL_MS = 12_000;
 const POLL_MS = 150;
 const WAIT_MAX_MS = 12_000;
+const MIN_PRODUCTION_KEY_LENGTH = 32;
+const PLACEHOLDER_KEYS = new Set(["youshallnotpass", "changeme", "secret", "password", "key"]);
 
 let warnedMissingKey = false;
+
+/** 프로덕션에서 토큰 암호화 키가 없거나 약하거나 AUTH_SECRET과 같으면 기동을 막아요. */
+export function assertTokenEncryptionKey(env: Record<string, string | undefined> = process.env): void {
+  if (env.NODE_ENV !== "production") return;
+  const key = env.TOKEN_ENCRYPTION_KEY?.trim() ?? "";
+  if (!key) {
+    throw new Error("프로덕션에서는 TOKEN_ENCRYPTION_KEY가 필요해요 (Discord 토큰 암호화). AUTH_SECRET과 다른 무작위 값을 설정해 주세요.");
+  }
+  if (PLACEHOLDER_KEYS.has(key.toLowerCase()) || key.length < MIN_PRODUCTION_KEY_LENGTH) {
+    throw new Error(`프로덕션에서 TOKEN_ENCRYPTION_KEY가 너무 약해요 (${MIN_PRODUCTION_KEY_LENGTH}자 이상의 무작위 키가 필요해요).`);
+  }
+  const sessionSecrets = [env.AUTH_SECRET, env.NEXTAUTH_SECRET]
+    .map((value) => value?.trim())
+    .filter((value): value is string => Boolean(value));
+  if (sessionSecrets.includes(key)) {
+    throw new Error("프로덕션에서는 TOKEN_ENCRYPTION_KEY를 AUTH_SECRET과 다른 값으로 설정해야 해요.");
+  }
+}
 
 /** 암호화는 TOKEN_ENCRYPTION_KEY로만 해요. 세션 키(AUTH_SECRET)는 예전 행을 읽어 재암호화할 때만 써요. */
 function encryptionKey(): Buffer | null {

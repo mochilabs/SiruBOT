@@ -20,6 +20,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { useGuildSettings } from "@/hooks/use-guild-settings";
 import { GUILD_SETTINGS_DEFAULTS } from "@/lib/guild-settings-defaults";
+import { TTS_ANNOUNCE_ITEMS } from "@/lib/guild-settings-options";
 import type { GuildSettings } from "@/types/settings";
 
 import { FeatureAdvanced, FeatureSection, SettingsToggleRow } from "./feature-layout";
@@ -70,11 +71,7 @@ const SEGMENT_OPTIONS: SearchableOption[] = SPONSORBLOCK_SEGMENTS.map(
   (segment) => ({ value: segment, ...SEGMENT_OPTIONS_META[segment] }),
 );
 
-const ANNOUNCE_MODE_OPTIONS: readonly (SegmentedOption<GuildSettings["ttsAnnounceMode"]> & { hint: string })[] = [
-  { value: "sequential", label: "순서대로", hint: "안내가 끝나야 다음 안내가 시작돼요." },
-  { value: "parallel", label: "겹쳐서", hint: "여러 안내를 동시에 재생해요." },
-  { value: "interrupt", label: "최신 안내만", hint: "새 안내가 오면 대기 중인 안내를 버리고 최신 것만 읽어요." },
-];
+const ANNOUNCE_MODE_OPTIONS: readonly (SegmentedOption<GuildSettings["ttsAnnounceMode"]> & { hint: string })[] = TTS_ANNOUNCE_ITEMS;
 
 interface MusicForm {
   repeat: GuildSettings["repeat"];

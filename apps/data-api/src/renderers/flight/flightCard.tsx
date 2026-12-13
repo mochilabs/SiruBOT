@@ -1,14 +1,12 @@
-import type { CSSProperties } from 'react';
 import { CARD_FONT } from '@sirubot/cards';
 import type { FlightEndpoint, FlightStatus } from '@sirubot/utils';
-import { Box, renderCardPng } from '../shared/takumiKit.tsx';
+import { Box, ellipsis, renderCardPng } from '../shared/takumiKit.tsx';
 
 const W = 720;
 const H = 252;
 const TEXT = '#f2f3f5';
 const MUTED = '#949ba4';
 const TRACK = 'rgba(255,255,255,0.14)';
-const ellipsis = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const satisfies CSSProperties;
 
 const PHASE_LABEL: Record<FlightStatus['phase'], string> = {
 	scheduled: '출발 전',

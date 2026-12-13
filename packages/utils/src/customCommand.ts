@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { snowflakeSchema } from './snowflake.js';
 
 export const CUSTOM_COMMAND_SPEC_VERSION = 2;
 
@@ -14,19 +15,22 @@ export const CUSTOM_COMMAND_NAME_MAX_LENGTH = 20;
 export const CUSTOM_COMMAND_NAME_PATTERN = /^\S+$/u;
 export const CUSTOM_COMMAND_SLASH_NAME_PATTERN = /^[-_\p{L}\p{N}]{1,32}$/u;
 
-// Keep in sync with top-level slash commands so prefix commands don't shadow them.
+// Keep in sync with top-level global slash commands (ko + en) so custom commands don't shadow them.
 export const CUSTOM_COMMAND_RESERVED_NAMES = [
 	'도움말',
 	'음악',
 	'재생',
 	'건너뛰기',
+	'정지',
 	'대기열',
-	'지금재생',
+	'현재곡',
 	'플레이리스트',
 	'즐겨찾기',
 	'설정',
 	'정보',
+	'아바타',
 	'프로필',
+	'개인정보',
 	'출석',
 	'주사위',
 	'숫자맞히기',
@@ -35,17 +39,50 @@ export const CUSTOM_COMMAND_RESERVED_NAMES = [
 	'날씨',
 	'택배',
 	'티켓',
-	'채팅',
+	'역할패널',
+	'공지',
+	'나눔',
+	'tts',
+	'이모지만들기',
 	'청소',
 	'초대',
-	'핑'
+	'핑',
+	'help',
+	'music',
+	'play',
+	'skip',
+	'stop',
+	'queue',
+	'nowplaying',
+	'playlist',
+	'favorites',
+	'settings',
+	'info',
+	'avatar',
+	'profile',
+	'privacy',
+	'checkin',
+	'dice',
+	'guess',
+	'rps',
+	'ohaasa',
+	'weather',
+	'delivery',
+	'ticket',
+	'rolepanel',
+	'announce',
+	'giveaway',
+	'emojimaker',
+	'purge',
+	'invite',
+	'ping'
 ] as const;
 
 export const CUSTOM_COMMAND_PREFIX_DEFAULT = '!';
 export const CUSTOM_COMMAND_PREFIX_MAX_LENGTH = 3;
 export const CUSTOM_COMMAND_PREFIX_PATTERN = /^\S+$/;
 
-const snowflakeSchema = z.string().regex(/^\d{17,20}$/, '올바른 대상을 선택해 주세요.');
+const customCommandSnowflakeSchema = snowflakeSchema.refine(() => true, '올바른 대상을 선택해 주세요.');
 const httpsUrlSchema = z
 	.string()
 	.url('이미지 주소가 올바르지 않아요.')
@@ -57,7 +94,7 @@ export type CustomCommandMethod = z.infer<typeof customCommandMethodSchema>;
 export const customCommandAccessSchema = z
 	.object({
 		mode: z.enum(['everyone', 'roles', 'permissions']),
-		roleIds: z.array(snowflakeSchema).max(10).optional(),
+		roleIds: z.array(customCommandSnowflakeSchema).max(10).optional(),
 		permissions: z
 			.array(z.enum(['ManageRoles', 'ManageChannels', 'ManageMessages', 'Administrator']))
 			.max(4)

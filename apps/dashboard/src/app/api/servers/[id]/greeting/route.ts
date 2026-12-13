@@ -37,12 +37,7 @@ export const GET = createGuildApiHandler({
 	rate: READ_RATE,
 	key: "greeting-get",
 	handler: async ({ guildId }) => {
-		try {
-			return NextResponse.json(await readPair(guildId));
-		} catch (error) {
-			console.error(`Failed to load guild greeting (guild ${guildId}):`, error);
-			return NextResponse.json({ error: "요청을 처리하지 못했어요." }, { status: 500 });
-		}
+		return NextResponse.json(await readPair(guildId));
 	},
 });
 
@@ -51,33 +46,28 @@ export const PATCH = createGuildApiHandler({
 	rate: WRITE_RATE,
 	key: "greeting-patch",
 	handler: async ({ guildId, request }) => {
-		try {
-			const body = await parseSettingBody(request, patchSchema, ALLOWED_KEYS);
-			if (!body.ok) return body.response;
+		const body = await parseSettingBody(request, patchSchema, ALLOWED_KEYS);
+		if (!body.ok) return body.response;
 
-			const data = body.data;
-			if ("welcome" in data || "goodbye" in data) {
-				const { welcome, goodbye } = data;
-				await db.guild.upsert({
-					where: { id: guildId },
-					create: { id: guildId, welcome: asJsonWrite(welcome), goodbye: asJsonWrite(goodbye) },
-					update: {
-						...(welcome !== undefined ? { welcome: asJsonWrite(welcome) } : {}),
-						...(goodbye !== undefined ? { goodbye: asJsonWrite(goodbye) } : {}),
-					},
-				});
-			}
-
-			const pair = await readPair(guildId);
-
-			notifyGuildSettingsChanged(guildId).catch((error) => {
-				console.warn(`Failed to notify guild settings change (guild ${guildId}):`, error);
+		const data = body.data;
+		if ("welcome" in data || "goodbye" in data) {
+			const { welcome, goodbye } = data;
+			await db.guild.upsert({
+				where: { id: guildId },
+				create: { id: guildId, welcome: asJsonWrite(welcome), goodbye: asJsonWrite(goodbye) },
+				update: {
+					...(welcome !== undefined ? { welcome: asJsonWrite(welcome) } : {}),
+					...(goodbye !== undefined ? { goodbye: asJsonWrite(goodbye) } : {}),
+				},
 			});
-
-			return NextResponse.json(pair);
-		} catch (error) {
-			console.error(`Failed to update guild greeting (guild ${guildId}):`, error);
-			return NextResponse.json({ error: "요청을 처리하지 못했어요." }, { status: 500 });
 		}
+
+		const pair = await readPair(guildId);
+
+		notifyGuildSettingsChanged(guildId).catch((error) => {
+			console.warn(`Failed to notify guild settings change (guild ${guildId}):`, error);
+		});
+
+		return NextResponse.json(pair);
 	},
 });

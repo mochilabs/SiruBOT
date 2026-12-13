@@ -76,6 +76,8 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 	// 곡 번호 건너뛰기의 대상 곡은 스킵 전에 읽어 둬요 (스킵하면 대기열이 줄어요).
 	const targetTrack = to ? (player.queue.tracks[to - 1] as Track | undefined) : undefined;
 
+	await interaction.deferReply();
+
 	const outcome = await container.voteSkip.request({
 		requestId: interaction.id,
 		actor: actorFromMember(interaction.member),
@@ -86,7 +88,7 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 
 	switch (outcome.kind) {
 		case 'skipped':
-			await interaction.reply({
+			await interaction.editReply({
 				components: [
 					outcome.by === 'related' ? skipView.trackRelatedSkipped({ track: currentTrack }) : skipView.trackSkipped({ track: currentTrack })
 				],
@@ -94,7 +96,7 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 			});
 			return;
 		case 'skipped-to':
-			await interaction.reply({
+			await interaction.editReply({
 				components: [skipView.trackSkippedTo({ track: targetTrack as Track, to: outcome.to })],
 				flags: [MessageFlags.IsComponentsV2]
 			});

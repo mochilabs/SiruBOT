@@ -1,16 +1,12 @@
 import { Player, Track, UnresolvedTrack } from 'lavalink-client';
-import { CustomPlayer, transitionConfirmTimeoutMs } from './player/customPlayer.ts';
-import type { LavalinkDeps } from './deps.ts';
+import { CustomPlayer } from './player/customPlayer.ts';
+import { lavalinkConfig, type LavalinkDeps } from './deps.ts';
 import { isYouTubeSource } from '@sirubot/utils';
 import { requesterIdOf, RELATED_TRACK_REQUESTER_ID } from './requester.ts';
 import { notifyQueueMutated } from './queue/queueWrapper.ts';
 import { isSameEncodedTrack } from './handlers/playbackWatchdog.ts';
 import { RelatedTrackHistory } from './player/relatedTrackHistory.ts';
-import { getConfig } from '../../../lib/config.ts';
 import * as guildPlayback from '../../../services/guildSettings/playback.ts';
-
-const highSimilarity = (): number => getConfig().autoplay.highSimilarity;
-const lowSimilarity = (): number => getConfig().autoplay.lowSimilarity;
 
 const TITLE_WEIGHT = 0.6;
 const DURATION_WEIGHT = 0.4;
@@ -28,15 +24,25 @@ export function isRelatedTrack(track: Track | UnresolvedTrack | null | undefined
 /** Must run after queue.add so an in-flight preload fetch doesn't re-add against an empty queue. */
 export async function removeStaleRelatedTracks(deps: LavalinkDeps, player: Player): Promise<number> {
 	const tracks = player.queue.tracks;
-	// Related picks are only ever appended at the tail, so scan backwards until the first non-related track.
-	let start = tracks.length;
-	while (start > 0 && isRelatedTrack(tracks[start - 1])) start--;
-	const count = tracks.length - start;
-	if (count === 0) return 0;
-
-	await player.queue.splice(start, count);
-	deps.logger.debug(`[autoPlayRelated] Removed ${count} pre-added related track(s) (guild ${player.guildId})`);
-	return count;
+	let removed = 0;
+	let i = tracks.length - 1;
+	// Scan backwards in contiguous spans so user tracks added after pre-queued recommendations don't shield earlier ones.
+	while (i >= 0) {
+		if (!isRelatedTrack(tracks[i])) {
+			i--;
+			continue;
+		}
+		const end = i + 1;
+		while (i > 0 && isRelatedTrack(tracks[i - 1])) i--;
+		const count = end - i;
+		await player.queue.splice(i, count);
+		removed += count;
+		i--;
+	}
+	if (removed > 0) {
+		deps.logger.debug(`[autoPlayRelated] Removed ${removed} pre-added related track(s) (guild ${player.guildId})`);
+	}
+	return removed;
 }
 
 export function getUserQueuedTracks(player: Player): Track[] {
@@ -135,9 +141,10 @@ export function pickBySimilarity(deps: LavalinkDeps, candidates: Track[], refere
 		similarity: trackSimilarity(reference, track)
 	}));
 
-	let pool = scored.filter((s) => s.similarity > lowSimilarity() && s.similarity < highSimilarity());
+	const { highSimilarity, lowSimilarity } = lavalinkConfig(deps).autoplay;
+	let pool = scored.filter((s) => s.similarity > lowSimilarity && s.similarity < highSimilarity);
 
-	if (pool.length === 0) pool = scored.filter((s) => s.similarity < highSimilarity());
+	if (pool.length === 0) pool = scored.filter((s) => s.similarity < highSimilarity);
 
 	if (pool.length === 0) pool = scored;
 
@@ -281,8 +288,8 @@ export const autoPlayRelated = async (deps: LavalinkDeps, player: CustomPlayer, 
 	// Skip fallback while a server-side preloaded transition is in flight.
 	const transitionState = (player as CustomPlayer).transitionState;
 	const consumedRecently =
-		transitionState?.preloadConsumedAt != null && Date.now() - transitionState.preloadConsumedAt < transitionConfirmTimeoutMs();
-	if (deps.mixerService.isPreloaded(String(player.guildId)) || consumedRecently) {
+		transitionState?.preloadConsumedAt != null && Date.now() - transitionState.preloadConsumedAt < lavalinkConfig(deps).mixer.confirmTimeoutMs;
+	if (consumedRecently) {
 		deps.logger.debug('[autoPlayRelated] Server-side transition in flight, skipping fallback');
 		return;
 	}

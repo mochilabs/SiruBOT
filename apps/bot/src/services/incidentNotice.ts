@@ -1,14 +1,14 @@
 import { INCIDENT_NOTICE_KEY } from '@sirubot/utils';
 import { appendIncidentNotice, incidentNoticeSchema, isIncidentNoticeActive, type IncidentNotice } from '@sirubot/utils/incidentNotice';
 import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
-import type { ServiceLogger } from './types.ts';
+import type { AppLogger } from '../lib/appLogger.ts';
 
 export const INCIDENT_NOTICE_CACHE_MS = 30_000;
 
 export interface IncidentNoticeDeps {
 	getRedisStore: () => { getCacheValue(key: string): Promise<string | null> } | undefined;
 	signingKey: string;
-	logger: ServiceLogger;
+	logger: AppLogger;
 	now?: () => number;
 }
 

@@ -1,12 +1,12 @@
 "use client";
 
 import { Ban, Network, TriangleAlert } from "lucide-react";
-import useSWR from "swr";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import type { DataApiStatus } from "@/lib/data-api/types";
+import { useAuthedSWR } from "@/lib/swr";
 
 function hitRate(status: DataApiStatus): string {
     const hits = status.cache.redisHits + status.cache.memoryHits;
@@ -23,9 +23,11 @@ function upstreamTotals(status: DataApiStatus): { calls: number; errors: number 
 }
 
 export function DataApiSection() {
-    const { data, isLoading } = useSWR<DataApiStatus>("/api/data-api", {
-        refreshInterval: 15000,
-        dedupingInterval: 5000,
+    const { data, isLoading } = useAuthedSWR<DataApiStatus>("/api/data-api", null, {
+        config: {
+            refreshInterval: 15000,
+            dedupingInterval: 5000,
+        },
     });
 
     const sectionHeader = (
