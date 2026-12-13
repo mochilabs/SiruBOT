@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 
 export const PanelNavIcon = createContext<ReactNode>(null);
 export const OpenFeatureMenu = createContext<(() => void) | null>(null);
+/** Switches the server page to another tab (keeps the unsaved-changes guard); null outside the server page. */
+export const SelectServerTab = createContext<((tab: string) => void) | null>(null);
 
 export { InfoBox, WarningBox };
 

@@ -57,6 +57,7 @@ export function featureStatusLine(
 	lookups: FeatureStatusLookups = { channels: null },
 ): StatusLine {
 	if (key === "stats") return { text: "재생 기록과 순위", tone: "default" };
+	if (key === "channel-features") return { text: "AI 채팅, 이모지 확대, 메시지 인용, 임베드 복구", tone: "default" };
 	if (key === "open-player") return { text: "웹에서 재생과 대기열 조작", tone: "default" };
 	if (!summary) return FAILED_STATUS;
 

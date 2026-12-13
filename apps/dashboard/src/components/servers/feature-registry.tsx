@@ -11,6 +11,7 @@ import {
 	Hash,
 	Images,
 	Link2,
+	ListChecks,
 	ListOrdered,
 	type LucideIcon,
 	Music,
@@ -75,6 +76,13 @@ export const FEATURES: readonly FeatureDef[] = [
 		label: "채널·권한",
 		description: "기본 채널과 채팅 입력 재생, DJ 역할을 설정해요.",
 		icon: Hash,
+		group: "general",
+	},
+	{
+		key: "channel-features",
+		label: "채널별 기능",
+		description: "채널마다 AI 채팅과 채팅 유틸이 동작하는지 보고 바꿔요.",
+		icon: ListChecks,
 		group: "general",
 	},
 	{
