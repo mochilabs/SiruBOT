@@ -6,7 +6,7 @@ import { guardRateLimit, publicReadLimit, rateKey } from "@/lib/rate-limit";
 import { fetchVoiceServerHistory, toPublicVoiceServerHistory } from "@/lib/voice-server-stats";
 
 const historyQuerySchema = z.object({
-	hours: z.coerce.number().int().min(1).max(168).default(24),
+	hours: z.coerce.number().int().min(1).max(720).default(24),
 });
 
 export async function GET(request: Request) {
