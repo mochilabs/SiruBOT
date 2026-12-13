@@ -1,7 +1,7 @@
 import { emoji, type AppEmojiFallbackKey } from '@sirubot/utils';
 import { SPONSORBLOCK_SEGMENTS as SPONSORBLOCK_SEGMENT_NAMES, type SponsorBlockSegment } from '@sirubot/utils/guildSettingsContract';
 import type { TtsAnnounceMode } from '../../../../services/guildSettings/playback.ts';
-import type { AiMode } from '../../../../services/guildSettings/types.ts';
+import type { ChannelToggle } from '../../../../services/guildSettings/types.ts';
 
 export const repeatLabels: Record<string, string> = {
 	off: '반복 없음',
@@ -44,8 +44,12 @@ export const ANNOUNCE_MODE_DESCRIPTIONS: Record<TtsAnnounceMode, string> = {
 	interrupt: '새 안내가 오면 대기 중인 안내를 버리고 최신 안내만 재생해요.'
 };
 
-export const AI_MODE_LABELS: Record<AiMode, string> = {
-	all: '모든 채널',
-	channels: '특정 채널',
-	off: '꺼짐'
-};
+/** One-line summary of a channel-scoped feature: the server default and how many channels differ from it. */
+export function channelToggleSummary(toggle: ChannelToggle): string {
+	if (toggle.enabled) {
+		const off = toggle.disabledChannelIds.length;
+		return off > 0 ? `기본 켜짐 · ${off}개 채널 꺼짐` : '모든 채널';
+	}
+	const on = toggle.enabledChannelIds.length;
+	return on > 0 ? `기본 꺼짐 · ${on}개 채널 켜짐` : '꺼짐';
+}

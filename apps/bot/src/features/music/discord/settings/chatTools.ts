@@ -1,14 +1,8 @@
 import { emoji } from '@sirubot/utils';
 import type { Guild } from '@sirubot/prisma';
 import { ButtonBuilder, ButtonStyle, ChannelSelectMenuBuilder, ChannelType } from 'discord.js';
-import { collectOtherTextChannelIds } from '../../../../lib/textChannels.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
-import {
-	CHAT_TOOL_TOGGLE_FIELDS,
-	isChannelToggleEnabled,
-	normalizeChatToolMode,
-	type ChatToolName
-} from '../../../../services/guildSettings/types.ts';
+import { readChannelToggle, resolveChannelToggle, type ChatToolName } from '../../../../services/guildSettings/types.ts';
 import type { SettingsContext, SettingsEntry } from './types.ts';
 
 export const CHAT_TOOL_LABELS: Record<ChatToolName, string> = {
@@ -19,22 +13,14 @@ export const CHAT_TOOL_LABELS: Record<ChatToolName, string> = {
 
 export function chatToolEnabledIn(guild: Guild, tool: ChatToolName, channelId: string | undefined): boolean {
 	if (!channelId) return false;
-	const fields = CHAT_TOOL_TOGGLE_FIELDS[tool];
-	return isChannelToggleEnabled({ mode: normalizeChatToolMode(guild[fields.mode]), channelIds: guild[fields.channelIds] }, channelId);
+	return resolveChannelToggle(readChannelToggle(guild, tool), channelId);
 }
 
+/** Flips only this channel's value; the server default and other channels stay as they are. */
 function toggleTool(tool: ChatToolName) {
-	return async ({ interaction, guildId, channelId, services }: SettingsContext) => {
-		const settings = await guildChatPolicy.getChatToolSettings(services.guildService, guildId);
-		const enable = !isChannelToggleEnabled(settings[tool], channelId);
-		await guildChatPolicy.setChannelChatToolEnabled(
-			services.guildService,
-			guildId,
-			tool,
-			channelId,
-			enable,
-			collectOtherTextChannelIds(interaction.guild, channelId)
-		);
+	return async ({ guildId, channelId, services }: SettingsContext) => {
+		const current = await guildChatPolicy.getChannelToggle(services.guildService, guildId, tool);
+		await guildChatPolicy.setChannelFeatureEnabled(services.guildService, guildId, tool, channelId, !resolveChannelToggle(current, channelId));
 	};
 }
 

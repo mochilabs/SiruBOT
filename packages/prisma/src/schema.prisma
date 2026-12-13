@@ -39,24 +39,27 @@ model Guild {
   automixEnabled Boolean @default(false)
   // "sequential" | "parallel" | "interrupt"
   ttsAnnounceMode      String   @default("sequential")
-  // "all" | "channels" | "off"
-  aiMode               String   @default("all")
-  aiChannelIds         String[] @default([])
-  // "off" | "channels" | "all"
-  ttsMode              String   @default("off")
-  ttsChannelIds        String[] @default([])
+  // Channel-scoped features: server default + explicit per-channel values.
+  // A channel in *EnabledChannelIds / *DisabledChannelIds overrides the default;
+  // other channels (including new ones) follow the default. See resolveChannelToggle in @sirubot/utils.
+  aiEnabled                Boolean  @default(true)
+  aiEnabledChannelIds      String[] @default([])
+  aiDisabledChannelIds     String[] @default([])
+  ttsEnabled               Boolean  @default(false)
+  ttsEnabledChannelIds     String[] @default([])
+  ttsDisabledChannelIds    String[] @default([])
   ttsJoinAnnounce      Boolean  @default(false)
   ttsLeaveAnnounce     Boolean  @default(false)
   customCommandPrefix String @default("!")
-  // "all" | "channels" | "off"
-  emojiEnlargeMode       String   @default("off")
-  emojiEnlargeChannelIds String[] @default([])
-  // "all" | "channels" | "off"
-  quoteMode       String   @default("off")
-  quoteChannelIds String[] @default([])
-  // "all" | "channels" | "off"
-  embedFixMode       String   @default("off")
-  embedFixChannelIds String[] @default([])
+  emojiEnlargeEnabled             Boolean  @default(false)
+  emojiEnlargeEnabledChannelIds   String[] @default([])
+  emojiEnlargeDisabledChannelIds  String[] @default([])
+  quoteEnabled             Boolean  @default(false)
+  quoteEnabledChannelIds   String[] @default([])
+  quoteDisabledChannelIds  String[] @default([])
+  embedFixEnabled             Boolean  @default(false)
+  embedFixEnabledChannelIds   String[] @default([])
+  embedFixDisabledChannelIds  String[] @default([])
   embedFixSites          String[] @default([])
   embedFixSuppressOriginal Boolean @default(false)
   embedFixTranslateLang    String   @default("off")

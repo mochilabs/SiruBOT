@@ -12,11 +12,45 @@ vi.mock('@sirubot/utils', async () => {
 	return { MemoryCache, normalizeCustomCommandPrefix, normalizeEmbedFixSites, normalizeEmbedFixTranslateLang };
 });
 
-import { getAiSettings, getCustomCommandPrefix, removeAiChannel, setAiChannelIds } from './chatPolicy.ts';
+import { resolveChannelToggle } from '@sirubot/utils/guildSettingsContract';
+import {
+	getAiSettings,
+	getCustomCommandPrefix,
+	removeChannelFromAllFeatures,
+	setChannelFeatureEnabled,
+	setFeatureDefaultEnabled
+} from './chatPolicy.ts';
 import { GuildSettingsStore } from './store.ts';
 
+const EMPTY_TOGGLES = {
+	aiEnabled: true,
+	aiEnabledChannelIds: [],
+	aiDisabledChannelIds: [],
+	ttsEnabled: false,
+	ttsEnabledChannelIds: [],
+	ttsDisabledChannelIds: [],
+	emojiEnlargeEnabled: false,
+	emojiEnlargeEnabledChannelIds: [],
+	emojiEnlargeDisabledChannelIds: [],
+	quoteEnabled: false,
+	quoteEnabledChannelIds: [],
+	quoteDisabledChannelIds: [],
+	embedFixEnabled: false,
+	embedFixEnabledChannelIds: [],
+	embedFixDisabledChannelIds: []
+} satisfies Partial<Guild>;
+
 function guild(id = 'guild', overrides: Partial<Guild> = {}): Guild {
-	return { id, aiMode: 'off', aiChannelIds: [], customCommandPrefix: null, ...overrides } as Guild;
+	return { id, customCommandPrefix: null, ...EMPTY_TOGGLES, ...overrides } as Guild;
+}
+
+/** The store returns whatever was last written, like a real upsert. */
+function echoUpserts(initial: Guild) {
+	let row = initial;
+	upsert.mockImplementation(async (args: { update: Partial<Guild> }) => {
+		row = { ...row, ...args.update };
+		return row;
+	});
 }
 
 describe('chatPolicy 도메인 CRUD', () => {
@@ -24,10 +58,10 @@ describe('chatPolicy 도메인 CRUD', () => {
 		upsert.mockReset();
 	});
 
-	it('getAiSettings는 깨린 모드를 all로 정규화해요', async () => {
-		upsert.mockResolvedValueOnce(guild('guild', { aiMode: 'bogus', aiChannelIds: ['c1'] }));
+	it('getAiSettings는 기본값과 채널 값을 읽어요', async () => {
+		upsert.mockResolvedValueOnce(guild('guild', { aiEnabled: false, aiEnabledChannelIds: ['c1', 'c1'] }));
 		const store = new GuildSettingsStore({ db });
-		await expect(getAiSettings(store, 'guild')).resolves.toEqual({ mode: 'all', channelIds: ['c1'] });
+		await expect(getAiSettings(store, 'guild')).resolves.toEqual({ enabled: false, enabledChannelIds: ['c1'], disabledChannelIds: [] });
 	});
 
 	it('getCustomCommandPrefix는 안전한 접두사만 쓰고 나머지는 기본값으로 되돌려요', async () => {
@@ -39,26 +73,94 @@ describe('chatPolicy 도메인 CRUD', () => {
 		const broken = new GuildSettingsStore({ db });
 		await expect(getCustomCommandPrefix(broken, 'guild')).resolves.toBe('!');
 	});
+});
 
-	it('setAiChannelIds는 중복을 제거해 저장해요', async () => {
-		upsert.mockResolvedValueOnce(guild('guild', { aiChannelIds: ['a', 'b'] }));
-		const store = new GuildSettingsStore({ db });
-		await expect(setAiChannelIds(store, 'guild', ['a', 'b', 'a'])).resolves.toEqual(['a', 'b']);
-		expect(upsert.mock.calls[0][0].update).toEqual({ aiChannelIds: ['a', 'b'] });
+describe('setChannelFeatureEnabled', () => {
+	beforeEach(() => {
+		upsert.mockReset();
 	});
 
-	it('removeAiChannel은 목록에 없는 채널이면 아무것도 쓰지 않아요', async () => {
-		upsert.mockResolvedValueOnce(guild('guild', { aiChannelIds: ['a'] }));
+	it('기본 켜짐에서 한 채널을 꺼도 기본값과 다른 채널 값은 바뀌지 않아요', async () => {
+		echoUpserts(guild('guild', { quoteEnabled: true, quoteEnabledChannelIds: ['b'], quoteDisabledChannelIds: ['c'] }));
 		const store = new GuildSettingsStore({ db });
-		await removeAiChannel(store, 'guild', 'missing');
-		expect(upsert).toHaveBeenCalledTimes(1);
+		const result = await setChannelFeatureEnabled(store, 'guild', 'quote', 'a', false);
+
+		expect(upsert.mock.calls.at(-1)![0].update).toEqual({
+			quoteEnabled: true,
+			quoteEnabledChannelIds: ['b'],
+			quoteDisabledChannelIds: ['c', 'a']
+		});
+		expect(result.enabled).toBe(true);
+		expect(resolveChannelToggle(result, 'a')).toBe(false);
+		expect(resolveChannelToggle(result, 'b')).toBe(true);
+		expect(resolveChannelToggle(result, 'c')).toBe(false);
+		expect(resolveChannelToggle(result, 'new-channel')).toBe(true);
 	});
 
-	it('removeAiChannel은 목록에 있으면 제거한 목록으로 저장해요', async () => {
-		upsert.mockResolvedValueOnce(guild('guild', { aiChannelIds: ['a', 'b'] })).mockResolvedValueOnce(guild('guild', { aiChannelIds: ['b'] }));
+	it('기본 꺼짐에서 한 채널을 켜면 그 채널만 켜짐으로 기록해요', async () => {
+		echoUpserts(guild('guild', { ttsEnabled: false }));
 		const store = new GuildSettingsStore({ db });
-		await removeAiChannel(store, 'guild', 'a');
+		const result = await setChannelFeatureEnabled(store, 'guild', 'tts', 'a', true);
+		expect(result).toEqual({ enabled: false, enabledChannelIds: ['a'], disabledChannelIds: [] });
+		expect(Object.keys(upsert.mock.calls.at(-1)![0].update).sort()).toEqual(['ttsDisabledChannelIds', 'ttsEnabled', 'ttsEnabledChannelIds']);
+	});
+});
+
+describe('setFeatureDefaultEnabled', () => {
+	beforeEach(() => {
+		upsert.mockReset();
+	});
+
+	it('기본값을 바꾸면 새 기본값과 같아진 채널 값만 정리해요', async () => {
+		echoUpserts(guild('guild', { aiEnabled: false, aiEnabledChannelIds: ['a'], aiDisabledChannelIds: ['b'] }));
+		const store = new GuildSettingsStore({ db });
+		await expect(setFeatureDefaultEnabled(store, 'guild', 'ai', true)).resolves.toEqual({
+			enabled: true,
+			enabledChannelIds: [],
+			disabledChannelIds: ['b']
+		});
+	});
+});
+
+describe('removeChannelFromAllFeatures', () => {
+	beforeEach(() => {
+		upsert.mockReset();
+	});
+
+	it('값이 있는 모든 기능에서 지운 채널을 정리하고 다른 채널은 남겨요', async () => {
+		echoUpserts(
+			guild('guild', {
+				aiDisabledChannelIds: ['gone', 'keep'],
+				ttsEnabledChannelIds: ['gone'],
+				emojiEnlargeEnabledChannelIds: ['keep'],
+				quoteEnabledChannelIds: ['gone'],
+				embedFixDisabledChannelIds: ['gone']
+			})
+		);
+		const store = new GuildSettingsStore({ db });
+		await removeChannelFromAllFeatures(store, 'guild', 'gone');
+
 		expect(upsert).toHaveBeenCalledTimes(2);
-		expect(upsert.mock.calls[1][0].update).toEqual({ aiChannelIds: ['b'] });
+		expect(upsert.mock.calls[1][0].update).toEqual({
+			aiEnabled: true,
+			aiEnabledChannelIds: [],
+			aiDisabledChannelIds: ['keep'],
+			ttsEnabled: false,
+			ttsEnabledChannelIds: [],
+			ttsDisabledChannelIds: [],
+			quoteEnabled: false,
+			quoteEnabledChannelIds: [],
+			quoteDisabledChannelIds: [],
+			embedFixEnabled: false,
+			embedFixEnabledChannelIds: [],
+			embedFixDisabledChannelIds: []
+		});
+	});
+
+	it('어느 기능에도 값이 없으면 아무것도 쓰지 않아요', async () => {
+		echoUpserts(guild('guild', { aiDisabledChannelIds: ['keep'] }));
+		const store = new GuildSettingsStore({ db });
+		await removeChannelFromAllFeatures(store, 'guild', 'missing');
+		expect(upsert).toHaveBeenCalledTimes(1);
 	});
 });

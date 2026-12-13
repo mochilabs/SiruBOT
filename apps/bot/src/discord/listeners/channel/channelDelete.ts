@@ -14,9 +14,9 @@ export class ChannelDeleteListener extends Listener {
 		this.container.aiChatHistory.dropChannelHistory(channel.id);
 
 		try {
-			await guildChatPolicy.removeAiChannel(this.container.guildService, guildId, channel.id);
+			await guildChatPolicy.removeChannelFromAllFeatures(this.container.guildService, guildId, channel.id);
 		} catch (error) {
-			this.container.logger.error(`[channelDelete] failed to prune aiChannelIds for ${channel.id}:`, error);
+			this.container.logger.error(`[channelDelete] failed to prune channel values for ${channel.id}:`, error);
 		}
 	}
 }

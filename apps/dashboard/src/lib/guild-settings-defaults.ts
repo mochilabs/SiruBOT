@@ -1,4 +1,10 @@
-import { REPEAT_MODE_DEFAULT, TEXT_CHANNEL_MODE_DEFAULT, THEME_PRESET_DEFAULT, TTS_ANNOUNCE_MODE_DEFAULT } from "@sirubot/utils/guildSettingsContract";
+import {
+	CHANNEL_TOGGLE_DEFAULT_ENABLED,
+	REPEAT_MODE_DEFAULT,
+	TEXT_CHANNEL_MODE_DEFAULT,
+	THEME_PRESET_DEFAULT,
+	TTS_ANNOUNCE_MODE_DEFAULT,
+} from "@sirubot/utils/guildSettingsContract";
 
 import type { GuildSettings } from "./schemas";
 
@@ -28,12 +34,15 @@ export const GUILD_SETTINGS_DEFAULTS = {
 	crossfadeMs: 5000,
 	normalizationEnabled: false,
 	ttsAnnounceMode: TTS_ANNOUNCE_MODE_DEFAULT,
-	emojiEnlargeMode: "off",
-	emojiEnlargeChannelIds: [],
-	quoteMode: "off",
-	quoteChannelIds: [],
-	embedFixMode: "off",
-	embedFixChannelIds: [],
+	emojiEnlargeEnabled: CHANNEL_TOGGLE_DEFAULT_ENABLED.emojiEnlarge,
+	emojiEnlargeEnabledChannelIds: [],
+	emojiEnlargeDisabledChannelIds: [],
+	quoteEnabled: CHANNEL_TOGGLE_DEFAULT_ENABLED.quote,
+	quoteEnabledChannelIds: [],
+	quoteDisabledChannelIds: [],
+	embedFixEnabled: CHANNEL_TOGGLE_DEFAULT_ENABLED.embedFix,
+	embedFixEnabledChannelIds: [],
+	embedFixDisabledChannelIds: [],
 	embedFixSites: [],
 	embedFixSuppressOriginal: false,
 	embedFixTranslateLang: "off",

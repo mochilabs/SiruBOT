@@ -377,13 +377,16 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 		}
 	});
 
-	it('selectAiMode는 서버 모드를 저장하고 컴포넌트 종류가 다르면 무시해요', async () => {
+	it('selectAiMode는 서버 기본값을 저장하고 컴포넌트 종류가 다르면 무시해요', async () => {
 		const { services } = await run('selectAiMode', makeInteraction('string', ['off']));
-		expect(guildChatPolicy.setAiMode).toHaveBeenCalledWith(services.guildService, 'g1', 'off');
+		expect(guildChatPolicy.setFeatureDefaultEnabled).toHaveBeenCalledWith(services.guildService, 'g1', 'ai', false);
 		expect(lastMode()).toBe('ai');
 		vi.clearAllMocks();
+		await run('selectAiMode', makeInteraction('string', ['on']));
+		expect(guildChatPolicy.setFeatureDefaultEnabled).toHaveBeenCalledWith(expect.anything(), 'g1', 'ai', true);
+		vi.clearAllMocks();
 		await run('selectAiMode', makeInteraction('button'));
-		expect(guildChatPolicy.setAiMode).not.toHaveBeenCalled();
+		expect(guildChatPolicy.setFeatureDefaultEnabled).not.toHaveBeenCalled();
 	});
 
 	it('resetAiHistory는 확인을 받은 뒤 패널 채널의 기록을 지워요', async () => {
@@ -410,18 +413,19 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 		expect(JSON.stringify(interaction.followUp.mock.calls)).toContain('답변 중');
 	});
 
-	it('채팅 유틸 토글은 패널 채널 기준으로 켜짐 상태를 뒤집어요', async () => {
-		vi.mocked(guildChatPolicy.getChatToolSettings).mockResolvedValue({
-			emojiEnlarge: { mode: 'off', channelIds: [] },
-			quote: { mode: 'all', channelIds: [] },
-			embedFix: { mode: 'channels', channelIds: ['c1'] }
-		} as never);
+	it('채팅 유틸 토글은 패널 채널 값만 뒤집고 전체 채널 목록을 넘기지 않아요', async () => {
+		const toggles = {
+			emojiEnlarge: { enabled: false, enabledChannelIds: [], disabledChannelIds: [] },
+			quote: { enabled: true, enabledChannelIds: [], disabledChannelIds: ['other'] },
+			embedFix: { enabled: false, enabledChannelIds: ['c1'], disabledChannelIds: [] }
+		};
+		vi.mocked(guildChatPolicy.getChannelToggle).mockImplementation(async (_store, _guildId, feature) => toggles[feature as keyof typeof toggles]);
 		const expected = { toggleEmojiEnlarge: ['emojiEnlarge', true], toggleQuote: ['quote', false], toggleEmbedFix: ['embedFix', false] } as const;
 		for (const [action, [tool, enable]] of Object.entries(expected)) {
 			const interaction = makeInteraction('button');
 			interaction.channelId = 'c1';
 			const { services } = await run(action, interaction);
-			expect(guildChatPolicy.setChannelChatToolEnabled, action).toHaveBeenLastCalledWith(services.guildService, 'g1', tool, 'c1', enable, []);
+			expect(guildChatPolicy.setChannelFeatureEnabled, action).toHaveBeenLastCalledWith(services.guildService, 'g1', tool, 'c1', enable);
 			expect(lastMode()).toBe('chatTools');
 		}
 	});

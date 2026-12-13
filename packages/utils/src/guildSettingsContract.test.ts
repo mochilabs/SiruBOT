@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	AI_MODES,
 	CROSSFADE_MS_RANGE,
 	JTC_TEMPLATE_MAX_LENGTH,
 	JTC_USER_LIMIT_RANGE,
@@ -11,7 +10,6 @@ import {
 	TTS_ANNOUNCE_MODES,
 	TTS_DUCK_LEVEL_RANGE,
 	TTS_VOLUME_RANGE,
-	normalizeAiMode,
 	normalizeTextChannelMode,
 	normalizeRepeatMode,
 	normalizeSponsorBlockSegments,
@@ -21,7 +19,6 @@ import { SPONSORBLOCK_SKIP_CATEGORIES } from './sponsorblock.ts';
 
 describe('guildSettingsContract 열거값', () => {
 	it('열거값과 순서를 고정해요', () => {
-		expect(AI_MODES).toEqual(['all', 'channels', 'off']);
 		expect(REPEAT_MODES).toEqual(['off', 'track', 'queue']);
 		expect(TEXT_CHANNEL_MODES).toEqual(['play', 'select']);
 		expect(TTS_ANNOUNCE_MODES).toEqual(['sequential', 'parallel', 'interrupt']);
@@ -29,9 +26,6 @@ describe('guildSettingsContract 열거값', () => {
 	});
 
 	it('정규화는 알 수 없는 값을 각 기본값으로 되돌려요', () => {
-		expect(normalizeAiMode('channels')).toBe('channels');
-		expect(normalizeAiMode('bogus')).toBe('all');
-		expect(normalizeAiMode(null)).toBe('all');
 		expect(normalizeRepeatMode('queue')).toBe('queue');
 		expect(normalizeRepeatMode('bogus')).toBe('off');
 		expect(normalizeTextChannelMode('select')).toBe('select');

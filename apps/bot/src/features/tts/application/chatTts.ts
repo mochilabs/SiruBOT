@@ -5,7 +5,7 @@ import type { Stoppable } from '../../../lib/lifecycle.ts';
 import { isTtsClip, TTS_CLIP_REQUESTER_ID, type AudioService, type CustomPlayer, type MixerService } from '../../music/index.ts';
 import { TtsClip, TtsError, type TtsService } from './ttsService.ts';
 import type { TtsPronunciationService } from './ttsPronunciation.ts';
-import type { GuildService } from '../../../services/guildService.ts';
+import { isChannelToggleActiveAnywhere, type GuildService } from '../../../services/guildService.ts';
 import type { TtsChannel, TtsUserPreset } from './ttsUserSettings.ts';
 import * as guildPlayback from '../../../services/guildSettings/playback.ts';
 import * as guildChatPolicy from '../../../services/guildSettings/chatPolicy.ts';
@@ -431,7 +431,7 @@ export class ChatTtsService implements Stoppable {
 		try {
 			if (!this.deps.tts.isEnabled()) return;
 			const settings = await guildChatPolicy.getTtsSettings(this.deps.guildService, player.guildId);
-			if (settings.mode === 'off') return;
+			if (!isChannelToggleActiveAnywhere(settings)) return;
 			const handle = player.getData<ReturnType<typeof setTimeout> | null | undefined>('internal_queueempty');
 			if (handle !== undefined && handle !== null) clearTimeout(handle);
 			player.setData('internal_queueempty', undefined);

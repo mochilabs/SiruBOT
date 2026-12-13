@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import type { Guild as PrismaGuild } from "@sirubot/prisma";
-import { normalizeChatToolMode, normalizeEmbedFixSites, normalizeEmbedFixTranslateLang } from "@sirubot/utils/chatTools";
+import { normalizeEmbedFixSites, normalizeEmbedFixTranslateLang } from "@sirubot/utils/chatTools";
 import {
+  CHANNEL_TOGGLE_FIELDS,
+  channelToggleColumns,
+  mergeChannelToggleColumns,
   normalizeRepeatMode,
   normalizeSponsorBlockSegments,
   normalizeTextChannelMode,
   normalizeThemePreset,
   normalizeTtsAnnounceMode,
+  readChannelToggle,
 } from "@sirubot/utils/guildSettingsContract";
 import { sanitizeDisabledModules } from "@sirubot/utils/modules";
 
@@ -23,6 +27,8 @@ import {
   parseSettingBody,
 } from "@/lib/schemas";
 import type { GuildSettings } from "@/types/settings";
+
+const CHANNEL_TOGGLE_KEYS = (["emojiEnlarge", "quote", "embedFix"] as const).flatMap((feature) => Object.values(CHANNEL_TOGGLE_FIELDS[feature]));
 
 function toSettings(guild: PrismaGuild | null): GuildSettings {
   if (!guild) {
@@ -53,12 +59,9 @@ function toSettings(guild: PrismaGuild | null): GuildSettings {
     crossfadeMs: guild.crossfadeMs,
     normalizationEnabled: guild.normalizationEnabled,
     ttsAnnounceMode: normalizeTtsAnnounceMode(guild.ttsAnnounceMode),
-    emojiEnlargeMode: normalizeChatToolMode(guild.emojiEnlargeMode),
-    emojiEnlargeChannelIds: guild.emojiEnlargeChannelIds,
-    quoteMode: normalizeChatToolMode(guild.quoteMode),
-    quoteChannelIds: guild.quoteChannelIds,
-    embedFixMode: normalizeChatToolMode(guild.embedFixMode),
-    embedFixChannelIds: guild.embedFixChannelIds,
+    ...channelToggleColumns("emojiEnlarge", readChannelToggle(guild, "emojiEnlarge")),
+    ...channelToggleColumns("quote", readChannelToggle(guild, "quote")),
+    ...channelToggleColumns("embedFix", readChannelToggle(guild, "embedFix")),
     embedFixSites: normalizeEmbedFixSites(guild.embedFixSites),
     embedFixSuppressOriginal: guild.embedFixSuppressOriginal,
     embedFixTranslateLang: normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang),
@@ -97,8 +100,13 @@ export const PUT = createGuildApiHandler({
       const body = await parseSettingBody(request, guildSettingsSchema, GUILD_SETTING_KEYS);
       if (!body.ok) return body.response;
 
-      const data = normalizeMixerToggles(body.data);
+      let data = normalizeMixerToggles(body.data);
       if (data.disabledModules) data.disabledModules = sanitizeDisabledModules(data.disabledModules);
+      if (CHANNEL_TOGGLE_KEYS.some((key) => key in data)) {
+        // Merge channel values over the stored row so a partial update never leaves a channel in both lists.
+        const stored = await db.guild.findUnique({ where: { id: guildId } });
+        data = mergeChannelToggleColumns(stored, data);
+      }
       if (Object.keys(data).length > 0) {
         await db.guild.upsert({
           where: { id: guildId },

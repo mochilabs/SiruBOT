@@ -14,30 +14,23 @@ export function settingResultView({ icon, title, details = [], hint }: SettingRe
 	return notice(lines.join('\n'));
 }
 
-export type ChannelScopeMode = 'all' | 'channels' | 'off';
-
 type ChannelToggleProps = {
 	icon: AppEmojiFallbackKey;
 	label: string;
 	enabled: boolean;
 	channelId: string;
-	mode: ChannelScopeMode;
-	channelCount: number;
+	/** Server default after the change; other channels without their own value follow it. */
+	defaultEnabled: boolean;
 	hint?: string;
 };
 
-export function channelToggleView({ icon, label, enabled, channelId, mode, channelCount, hint }: ChannelToggleProps) {
-	const details: string[] = [];
-	if (enabled) {
-		details.push(mode === 'all' ? '서버의 모든 채널에서 켜져 있어요.' : `<#${channelId}> 채널에서 사용할 수 있어요.`);
-		if (mode === 'channels') details.push(`허용된 채널 ${channelCount}개`);
-	} else {
-		details.push(`<#${channelId}> 채널에서 껐어요.`);
-		details.push(mode === 'off' ? '허용된 채널이 더 없어서 서버에서 모두 꺼졌어요.' : `남은 허용 채널 ${channelCount}개`);
-	}
+export function channelToggleView({ icon, label, enabled, channelId, defaultEnabled, hint }: ChannelToggleProps) {
+	const details = [
+		`<#${channelId}> 채널에서 ${enabled ? '켰어요' : '껐어요'}.`,
+		`다른 채널은 그대로예요. 따로 정하지 않은 채널은 서버 기본값(${defaultEnabled ? '켜짐' : '꺼짐'})을 따라요.`
+	];
 	return settingResultView({ icon, title: `${label} ${enabled ? '켜짐' : '꺼짐'}`, details, hint });
 }
-
 export function settingWarningView(title: string, lines: string[]) {
 	return notice([`### ${emoji('warning')} ${title}`, ...lines].join('\n'), WARN_COLOR);
 }

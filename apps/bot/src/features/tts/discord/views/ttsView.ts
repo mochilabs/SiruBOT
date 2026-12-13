@@ -17,6 +17,7 @@ import { ttsId } from '../customIds.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import type { GuildService } from '../../../../services/guildService.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
+import { resolveChannelToggle } from '../../../../services/guildSettings/types.ts';
 
 export const TTS_PANEL_LANGUAGES: ReadonlyArray<{ code: string; label: string }> = [
 	{ code: 'ko', label: '한국어' },
@@ -254,7 +255,7 @@ export async function buildTtsPanel(
 		deps.ttsService.listVoices({ lang: panelLang }),
 		guildChatPolicy.getTtsSettings(deps.guildService, guildId)
 	]);
-	const active = policy.mode === 'all' || (policy.mode === 'channels' && channelId !== null && policy.channelIds.includes(channelId));
+	const active = channelId !== null && resolveChannelToggle(policy, channelId);
 	const view = ttsPanelView({ preset, voices, serviceReady: deps.ttsService.isEnabled(), lang: panelLang });
 	view.addTextDisplayComponents((text) =>
 		text.setContent(

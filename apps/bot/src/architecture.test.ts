@@ -30,10 +30,7 @@ const LAVALINK_CONTAINER_ALLOWED: Record<string, string> = {};
 
 const ALLOWED_APPLICATION_TO_DISCORD: string[] = [];
 
-const ALLOWED_FEATURE_TO_DISCORD: string[] = [
-	'features/tts/discord/commands/tts.ts -> discord/utils/channels.ts',
-	'features/tts/discord/commands/tts.ts -> discord/views/settingResult.ts'
-];
+const ALLOWED_FEATURE_TO_DISCORD: string[] = ['features/tts/discord/commands/tts.ts -> discord/views/settingResult.ts'];
 
 const ALLOWED_APPLICATION_TO_GUILD_SETTINGS: string[] = [
 	'features/ai-chat/application/aiChat/config.ts -> services/guildSettings/chatPolicy.ts',

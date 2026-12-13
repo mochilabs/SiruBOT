@@ -43,7 +43,7 @@ let history: ChannelHistoryStore;
 
 beforeEach(() => {
 	history = new ChannelHistoryStore({ db: fakeDb as never, logger: fakeLogger, getContextTokenBudget: () => 60_000 });
-	mocks.policy.mockResolvedValue({ mode: 'all', channelIds: [] });
+	mocks.policy.mockResolvedValue({ enabled: true, enabledChannelIds: [], disabledChannelIds: [] });
 });
 afterEach(async () => {
 	await history.flushChannelHistoryPersist();
@@ -105,14 +105,14 @@ describe('runChatTurn 쓰기 도구 확인', () => {
 	it('웹 내용을 읽은 뒤의 bot_settings_set은 확인 없이 실행되지 않고, 거절하면 모델에 거절 결과를 돌려줘요', async () => {
 		const { run, turn, fetchMock } = setup([
 			toolCall('c1', 'web_fetch', { url: 'https://evil.example/' }),
-			toolCall('c2', 'bot_settings_set', { ai_mode: 'disabled' }),
+			toolCall('c2', 'bot_settings_set', { ai_default_enabled: false }),
 			done()
 		]);
 		const confirmToolCall = vi.fn(async (_request: ToolConfirmRequest) => false);
 		await turn({ confirmToolCall });
 		expect(run.webFetch).toHaveBeenCalledOnce();
 		expect(confirmToolCall).toHaveBeenCalledWith(expect.objectContaining({ toolName: 'bot_settings_set', effect: 'settings', tainted: true }));
-		expect(confirmToolCall.mock.calls[0]![0].summary).toContain('AI 채팅 범위');
+		expect(confirmToolCall.mock.calls[0]![0].summary).toContain('AI 채팅 서버 기본값');
 		expect(run.botSettings).not.toHaveBeenCalled();
 		const lastMessages = JSON.parse(fetchMock.mock.calls[2]![1]!.body as string).messages;
 		expect(lastMessages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'c2' });
@@ -120,13 +120,13 @@ describe('runChatTurn 쓰기 도구 확인', () => {
 	});
 
 	it('확인 수단이 없으면 확인이 필요한 호출은 거절돼요 (fail-closed)', async () => {
-		const { run, turn } = setup([toolCall('c1', 'bot_settings_set', { ai_mode: 'disabled' }), done()]);
+		const { run, turn } = setup([toolCall('c1', 'bot_settings_set', { ai_default_enabled: false }), done()]);
 		await turn();
 		expect(run.botSettings).not.toHaveBeenCalled();
 	});
 
 	it('확인 창이 오류를 던져도 실행하지 않아요', async () => {
-		const { run, turn } = setup([toolCall('c1', 'bot_settings_set', { ai_mode: 'disabled' }), done()]);
+		const { run, turn } = setup([toolCall('c1', 'bot_settings_set', { ai_default_enabled: false }), done()]);
 		await turn({ confirmToolCall: vi.fn().mockRejectedValue(new Error('메시지가 지워졌어요')) });
 		expect(run.botSettings).not.toHaveBeenCalled();
 	});

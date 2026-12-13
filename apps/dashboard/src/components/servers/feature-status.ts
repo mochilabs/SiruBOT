@@ -44,12 +44,16 @@ function greetingStatus(
 	return { text: data.useImage ? `${channel}, 카드 이미지` : channel, tone: "default" };
 }
 
+/** Scope text for a channel-scoped feature, or null when it is off everywhere. */
+function chatScopeText(data: NonNullable<ServerSummary["features"]["ai"]>): string | null {
+	if (data.enabled) return data.disabledChannelCount > 0 ? `모든 채널, ${data.disabledChannelCount}개 제외` : "모든 채널";
+	return data.enabledChannelCount > 0 ? `채널 ${data.enabledChannelCount}개` : null;
+}
+
 function chatScopeStatus(data: ServerSummary["features"]["ai"]): StatusLine {
 	if (!data) return FAILED_STATUS;
-	if (data.mode === "off") return OFF_STATUS;
-	if (data.mode === "all") return { text: "모든 채널", tone: "default" };
-	if (data.channelCount === 0) return { text: "채널을 골라 주세요", tone: "warning" };
-	return { text: `채널 ${data.channelCount}개`, tone: "default" };
+	const scope = chatScopeText(data);
+	return scope ? { text: scope, tone: "default" } : OFF_STATUS;
 }
 
 export function featureStatusLine(
@@ -184,14 +188,11 @@ export function featureStatusLine(
 		case "embed-fix": {
 			const data = features.embedFix;
 			if (!data) return FAILED_STATUS;
-			if (data.mode === "off") return OFF_STATUS;
-			if (data.mode === "channels" && data.channelCount === 0) {
-				return { text: "채널을 골라 주세요", tone: "warning" };
-			}
+			const scopeText = chatScopeText(data);
+			if (!scopeText) return OFF_STATUS;
 			if (data.siteCount === 0) {
 				return { text: "사이트를 골라 주세요", tone: "warning" };
 			}
-			const scopeText = data.mode === "all" ? "모든 채널" : `채널 ${data.channelCount}개`;
 			return { text: `${scopeText}, 사이트 ${data.siteCount}개`, tone: "default" };
 		}
 		case "flight": {

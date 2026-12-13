@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { normalizeChatToolMode, normalizeEmbedFixTranslateLang } from "@sirubot/utils/chatTools";
+import { normalizeEmbedFixTranslateLang } from "@sirubot/utils/chatTools";
 import { validateCustomCommandPrefix } from "@sirubot/utils/customCommand";
-import { normalizeAiMode, normalizeRepeatMode, REPEAT_MODES } from "@sirubot/utils/guildSettingsContract";
+import { normalizeRepeatMode, REPEAT_MODES } from "@sirubot/utils/guildSettingsContract";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
@@ -40,8 +40,9 @@ const adminGuildPatchSchema = z.object({
 	crossfadeMs: z.number().int().min(1000).max(10000).optional(),
 	normalizationEnabled: z.boolean().optional(),
 	ttsAnnounceMode: z.enum(["sequential", "parallel", "interrupt"]).optional(),
-	aiMode: z.enum(["all", "channels", "off"]).optional(),
-	ttsMode: z.enum(["all", "channels", "off"]).optional(),
+	// Server defaults of channel-scoped features. Channel values are not edited here.
+	aiEnabled: z.boolean().optional(),
+	ttsEnabled: z.boolean().optional(),
 	customCommandPrefix: z
 		.string()
 		.superRefine((val, ctx) => {
@@ -51,9 +52,9 @@ const adminGuildPatchSchema = z.object({
 			}
 		})
 		.optional(),
-	emojiEnlargeMode: z.enum(["all", "channels", "off"]).optional(),
-	quoteMode: z.enum(["all", "channels", "off"]).optional(),
-	embedFixMode: z.enum(["all", "channels", "off"]).optional(),
+	emojiEnlargeEnabled: z.boolean().optional(),
+	quoteEnabled: z.boolean().optional(),
+	embedFixEnabled: z.boolean().optional(),
 	embedFixSuppressOriginal: z.boolean().optional(),
 	embedFixTranslateLang: z.enum(["off", "ko", "ja", "en"]).optional(),
 	countingEnabled: z.boolean().optional(),
@@ -111,12 +112,12 @@ async function loadGuildDetail(guildId: string) {
 		ttsAnnounceMode: ["sequential", "parallel", "interrupt"].includes(guild.ttsAnnounceMode)
 			? guild.ttsAnnounceMode
 			: "sequential",
-		aiMode: normalizeAiMode(guild.aiMode),
-		ttsMode: normalizeChatToolMode(guild.ttsMode),
+		aiEnabled: guild.aiEnabled,
+		ttsEnabled: guild.ttsEnabled,
 		customCommandPrefix: guild.customCommandPrefix,
-		emojiEnlargeMode: normalizeChatToolMode(guild.emojiEnlargeMode),
-		quoteMode: normalizeChatToolMode(guild.quoteMode),
-		embedFixMode: normalizeChatToolMode(guild.embedFixMode),
+		emojiEnlargeEnabled: guild.emojiEnlargeEnabled,
+		quoteEnabled: guild.quoteEnabled,
+		embedFixEnabled: guild.embedFixEnabled,
 		embedFixSuppressOriginal: guild.embedFixSuppressOriginal,
 		embedFixTranslateLang: normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang),
 		countingEnabled: guild.countingEnabled,
