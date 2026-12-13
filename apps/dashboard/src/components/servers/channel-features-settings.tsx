@@ -152,8 +152,9 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 				<EmptyState size="sm" icon={Hash} title="텍스트 채널이 아직 없어요" description="디스코드에서 텍스트 채널을 만들면 여기에 보여요." />
 			) : wide ? (
 				<div className="grid grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)] gap-6">
-					<div className="max-h-[70svh] overflow-y-auto border-r border-border-subtle pr-4">{tree}</div>
-					<div className="min-w-0">{detail ?? <p className="text-sm text-muted-foreground">검색과 맞는 채널이 없어요.</p>}</div>
+					<div className="min-w-0 border-r border-border-subtle pr-4">{tree}</div>
+					{/* The list scrolls with the page; the short detail stays in view next to it. */}
+					<div className="sticky top-(--pane-sticky-top) min-w-0 self-start">{detail ?? <p className="text-sm text-muted-foreground">검색과 맞는 채널이 없어요.</p>}</div>
 				</div>
 			) : (
 				(detail ?? tree)
