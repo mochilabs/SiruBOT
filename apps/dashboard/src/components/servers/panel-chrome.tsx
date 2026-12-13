@@ -33,7 +33,7 @@ export function PanelHeader({
 }) {
   const navIcon = useContext(PanelNavIcon);
   const openMenu = useContext(OpenFeatureMenu);
-  const titleSize = page ? "text-3xl sm:text-4xl" : "text-xl sm:text-2xl";
+  const titleSize = page ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl";
   return (
     <header data-slot="panel-header" className="flex min-w-0 flex-col gap-1 break-words">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -88,12 +88,10 @@ export const FEATURE_CARD_CLASS = "gap-6 overflow-visible";
 
 export function FeaturePageFrame({ header, children, ...rest }: { header: ReactNode; children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
   return (
-    <div className="flex min-w-0 flex-col gap-4 sm:gap-6" {...rest}>
+    <Card padding="lg" className={cn("min-w-0", FEATURE_CARD_CLASS)} {...rest}>
       {header}
-      <Card padding="lg" className={FEATURE_CARD_CLASS}>
-        {children}
-      </Card>
-    </div>
+      {children}
+    </Card>
   );
 }
 

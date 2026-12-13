@@ -43,6 +43,14 @@ describe("ListDetailLayout", () => {
 		expect(inactive).toContain("미리보기");
 	});
 
+	it("splits from large when nested next to another navigation pane", () => {
+		const html = render({ splitAt: "large", compactView: "detail" });
+		expect(html).toContain("large:grid-cols-[var(--pane-list)_minmax(0,1fr)]");
+		expect(html).toContain("large:sticky");
+		expect(html).toMatch(/<aside[^>]*max-large:hidden/);
+		expect(html).not.toContain("expanded:");
+	});
+
 	it("has no support pane by default", () => {
 		expect(render().match(/<aside/g)).toHaveLength(1);
 	});

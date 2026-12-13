@@ -4,12 +4,14 @@ import { describe, expect, it } from "vitest";
 import {
 	channelSwitchValue,
 	countChannelToggle,
+	countSelection,
 	countsSentence,
 	defaultFlipImpact,
 	defaultStateText,
 	groupByCategory,
 	isException,
 	matchesChannelQuery,
+	setChannelsValue,
 	toggleChannels,
 } from "./channel-toggle-view";
 
@@ -100,5 +102,18 @@ describe("defaultStateText", () => {
 		expect(defaultStateText(toggle(true))).toBe("기본값 · 켜짐");
 		expect(defaultStateText(toggle(false, ["a", "b", "c"]))).toBe("기본값 · 꺼짐 · 3개 채널에서 켜짐");
 		expect(defaultStateText(toggle(true, [], ["g2", "gone"]), channels)).toBe("기본값 · 켜짐 · 1개 채널에서 꺼짐");
+	});
+});
+
+describe("setChannelsValue", () => {
+	it("switches every chosen channel and keeps only values that differ from the default", () => {
+		const current = toggle(true, [], ["a"]);
+		expect(setChannelsValue(current, ["a", "b", "c"], false)).toEqual(toggle(true, [], ["a", "b", "c"]));
+		expect(setChannelsValue(current, ["a", "b"], true)).toEqual(toggle(true, [], []));
+		expect(setChannelsValue(toggle(false, ["a", "b"]), ["b", "c"], null)).toEqual(toggle(false, ["a"], []));
+	});
+
+	it("counts on, off and differing channels in the selection", () => {
+		expect(countSelection(toggle(false, ["a"], ["b"]), ["a", "b", "c"])).toEqual({ on: 1, off: 2, exceptions: 1 });
 	});
 });
