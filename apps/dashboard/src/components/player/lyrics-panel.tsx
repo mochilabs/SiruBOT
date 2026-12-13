@@ -171,7 +171,7 @@ function CollapsedLine({
     // flex-wrap: when original and translation don't fit on one row, the translation drops to a second line.
     <span id={id} aria-live="off" className="flex min-w-0 flex-1 flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 text-center">
       {showOriginal && <TextSwap text={text || "♪"} className="max-w-full text-sm font-medium text-muted-foreground" />}
-      {showTranslation && translated && <TextSwap text={translated} className="max-w-full text-xs text-muted-foreground/70" />}
+      {showTranslation && translated && <TextSwap text={translated} className="max-w-full text-xs text-muted-foreground" />}
     </span>
   );
 }
@@ -306,7 +306,7 @@ function LyricsBody({
                       lineRefs.current[index] = el;
                     }}
                     aria-hidden
-                    className="text-base text-muted-foreground/40"
+                    className="text-base text-muted-foreground"
                   >
                     ♪
                   </li>
@@ -323,7 +323,7 @@ function LyricsBody({
                   aria-current={active ? "true" : undefined}
                   className={cn(
                     "text-balance break-words text-base transition-colors duration-fast sm:text-lg",
-                    active ? "font-bold text-foreground" : "font-medium text-muted-foreground/60",
+                    active ? "font-bold text-foreground" : "font-medium text-muted-foreground",
                   )}
                 >
                   {originalVisible && line.text}

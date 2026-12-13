@@ -13,37 +13,16 @@ import { EmptyState } from "@/components/primitives/empty-state";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fetchCommitActivity, type ReleaseChannel, REPO } from "@/lib/commit-activity";
+import { fetchContributors } from "@/lib/contributors";
+import { markdownAlternates } from "@/lib/markdown-twin";
 import { fetchMergedPulls, formatKstDate } from "@/lib/pull-timeline";
 import { fetchReleases } from "@/lib/releases";
 
 export const metadata: Metadata = {
   title: "만든 사람들",
   description: "시루봇을 함께 만들어 나가는 모든 분을 소개해요.",
+  alternates: markdownAlternates("/contributors"),
 };
-
-interface Contributor {
-  login: string;
-  avatar_url: string;
-  html_url: string;
-  contributions: number;
-  type: string;
-}
-
-async function fetchContributors(): Promise<Contributor[]> {
-  const all: Contributor[] = [];
-  for (let page = 1; page <= 10; page++) {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/contributors?per_page=100&page=${page}`, {
-      headers: { Accept: "application/vnd.github+json" },
-      next: { revalidate: 3600 },
-    });
-    if (!res.ok) throw new Error(`contributors request failed: ${res.status}`);
-    const batch = (await res.json()) as Contributor[];
-    if (!Array.isArray(batch) || batch.length === 0) break;
-    all.push(...batch);
-    if (batch.length < 100) break;
-  }
-  return all;
-}
 
 // 좁은 카드에서 칸이 읽히도록 반년만 보여줘요.
 const HEATMAP_WEEKS = 26;

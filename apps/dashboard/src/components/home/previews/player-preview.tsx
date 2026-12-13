@@ -262,7 +262,7 @@ export function PlayerPreview() {
 						onClick={toggleLike}
 						className={cn(
 							controlButton,
-							isLiked ? "bg-primary-control/20 text-primary-text hover:bg-primary-control/30" : "bg-discord-btn-active",
+							isLiked ? "bg-accent text-accent-foreground" : "bg-discord-btn-active",
 						)}
 					>
 						<m.span

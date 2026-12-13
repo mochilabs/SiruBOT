@@ -57,7 +57,7 @@ export function PanelHeader({
         </h2>
         {action && <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
       </div>
-      {description && <p className={cn("font-medium text-muted-foreground/90", page ? "text-sm sm:text-base" : "text-sm")}>{description}</p>}
+      {description && <p className={cn("font-medium text-muted-foreground", page ? "text-sm sm:text-base" : "text-sm")}>{description}</p>}
     </header>
   );
 }

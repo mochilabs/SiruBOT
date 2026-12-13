@@ -149,7 +149,7 @@ export function MessageStylePicker({
                   <LayoutThumb layout={option.value} accent={accent} />
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-foreground">{option.label}</span>
-                    <span className="block text-xs text-muted-foreground/70">{option.hint}</span>
+                    <span className="block text-xs text-muted-foreground">{option.hint}</span>
                   </span>
                 </button>
               );
@@ -283,7 +283,7 @@ export function MessageBuilder({
         )}
       </div>
       <div className="min-w-0 max-lg:order-1 lg:sticky lg:top-24 lg:self-start">
-        <p className="mb-2 text-xs text-muted-foreground/70">미리보기</p>
+        <p className="mb-2 text-xs text-muted-foreground">미리보기</p>
         <DiscordMessagePreview style={style} defaultAccent={defaultAccent} author={author}>
           {preview}
         </DiscordMessagePreview>

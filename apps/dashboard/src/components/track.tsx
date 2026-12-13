@@ -229,7 +229,7 @@ export const TrackItem = memo(function TrackItem({
 				<p className="truncate text-sm text-muted-foreground" title={entry.artist}>
 					{entry.artist}
 				</p>
-				<p className="truncate text-xs text-muted-foreground/70 tabular-nums sm:hidden">
+				<p className="truncate text-xs text-muted-foreground tabular-nums sm:hidden">
 					{duration && `${duration}, `}
 					{entry.plays.toLocaleString()}회
 				</p>

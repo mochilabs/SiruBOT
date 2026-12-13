@@ -256,7 +256,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                     </Badge>
                   )}
                 </div>
-                <p className="truncate text-xs text-muted-foreground/70">
+                <p className="truncate text-xs text-muted-foreground">
                   {track.author}
                   {track.requesterName ? `, 신청: ${track.requesterName}` : ""}
                 </p>

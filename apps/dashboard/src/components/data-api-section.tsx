@@ -84,7 +84,7 @@ export function DataApiSection() {
                         <div key={label} className="min-w-0">
                             <dt className="text-xs text-muted-foreground">{label}</dt>
                             <dd className="truncate text-2xl font-bold tabular-nums text-foreground">{value}</dd>
-                            <dd className="truncate text-xs text-muted-foreground/70">{detail}</dd>
+                            <dd className="truncate text-xs text-muted-foreground">{detail}</dd>
                         </div>
                     ))}
                 </dl>

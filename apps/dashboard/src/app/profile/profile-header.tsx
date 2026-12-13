@@ -10,9 +10,9 @@ interface ProfileHeaderProps {
 function HeaderStat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="flex items-baseline gap-1.5">
-      <dt className="text-xs text-muted-foreground/70">{label}</dt>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="font-bold tabular-nums text-foreground">{value}</dd>
-      {note && <span className="text-xs text-muted-foreground/70">{note}</span>}
+      {note && <span className="text-xs text-muted-foreground">{note}</span>}
     </div>
   );
 }
@@ -23,7 +23,7 @@ export function ProfileHeader({ user, music }: ProfileHeaderProps) {
       <Avatar src={user.image} alt="" fallback={user.name} size="lg" />
       <div className="min-w-0 space-y-2">
         <div>
-          <p className="text-sm font-medium text-muted-foreground/80">내 프로필</p>
+          <p className="text-sm font-medium text-muted-foreground">내 프로필</p>
           <h1 className="truncate text-3xl font-bold tracking-[-0.02em] text-foreground sm:text-4xl lg:text-5xl">{user.name}</h1>
         </div>
         <dl className="flex flex-wrap gap-x-5 gap-y-1">
