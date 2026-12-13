@@ -55,7 +55,7 @@ function makeInteraction(kind: Kind, values: string[] = []) {
 	};
 }
 
-const GUILD = { enableController: true, related: false, repeat: 'off', textChannelDeleteInput: false };
+const GUILD = { enableController: true, related: false, repeat: 'off' };
 
 function setup(guild: Record<string, unknown> = GUILD) {
 	const player = { playing: true, queue: { current: { info: {} }, tracks: [] as unknown[] }, setRepeatMode: vi.fn() };
@@ -107,7 +107,7 @@ describe('settings 액션 표', () => {
 
 	it('표의 모든 항목이 settingsId 액션과 일치해요 (모달 ID 제외)', () => {
 		const actions = Object.keys(SETTINGS_ACTIONS).sort();
-		expect(actions).toHaveLength(34);
+		expect(actions).toHaveLength(32);
 		for (const action of actions) expect(settingsId.decode(settingsId.encode(action as 'back'))?.action).toBe(action);
 	});
 
@@ -211,12 +211,6 @@ describe('settings 액션 표', () => {
 		}
 	});
 
-	it('toggleDeleteInput는 입력 삭제 설정을 뒤집어요', async () => {
-		const { services } = await run('toggleDeleteInput', makeInteraction('button'));
-		expect(guildChannels.setTextChannelDeleteInput).toHaveBeenCalledWith(services.guildService, 'g1', true);
-		expect(lastMode()).toBe('channel');
-	});
-
 	it('toggleJtc는 켜져 있거나 마커 채널이 있을 때만 뒤집어요', async () => {
 		vi.mocked(guildJtc.getJtcSettings).mockResolvedValue({ enabled: false, markerChannelId: null } as never);
 		await run('toggleJtc', makeInteraction('button'));
@@ -266,12 +260,12 @@ describe('settings 액션 표', () => {
 	it('채널 선택과 제거가 각 설정에 닿아요', async () => {
 		const g = expect.anything();
 		const text = await run('selectText', makeInteraction('channel', ['t']));
-		expect(guildChannels.setDefaultTextChannel).toHaveBeenLastCalledWith(g, 'g1', 't');
+		expect(guildChannels.setPanelChannel).toHaveBeenLastCalledWith(g, 'g1', 't');
 		expect(text.services.lavalink.playerNotifier.syncPanel).toHaveBeenCalledTimes(1);
 		await run('selectVoice', makeInteraction('channel', ['v']));
 		expect(guildChannels.setDefaultVoiceChannel).toHaveBeenLastCalledWith(g, 'g1', 'v');
 		const removed = await run('removeText', makeInteraction('button'));
-		expect(guildChannels.setDefaultTextChannel).toHaveBeenLastCalledWith(g, 'g1', null);
+		expect(guildChannels.setPanelChannel).toHaveBeenLastCalledWith(g, 'g1', null);
 		expect(removed.services.lavalink.playerNotifier.syncPanel).toHaveBeenCalledTimes(1);
 		await run('removeVoice', makeInteraction('button'));
 		expect(guildChannels.setDefaultVoiceChannel).toHaveBeenLastCalledWith(g, 'g1', null);
@@ -279,9 +273,9 @@ describe('settings 액션 표', () => {
 
 	it('selectInputMode는 select일 때만 select, 그 외는 play예요', async () => {
 		await run('selectInputMode', makeInteraction('string', ['select']));
-		expect(guildChannels.setTextChannelMode).toHaveBeenLastCalledWith(expect.anything(), 'g1', 'select');
+		expect(guildChannels.setPanelInputMode).toHaveBeenLastCalledWith(expect.anything(), 'g1', 'select');
 		await run('selectInputMode', makeInteraction('string', ['whatever']));
-		expect(guildChannels.setTextChannelMode).toHaveBeenLastCalledWith(expect.anything(), 'g1', 'play');
+		expect(guildChannels.setPanelInputMode).toHaveBeenLastCalledWith(expect.anything(), 'g1', 'play');
 	});
 
 	it('컴포넌트 종류가 맞지 않으면 아무것도 바꾸지 않고 화면만 다시 그려요', async () => {
@@ -298,9 +292,9 @@ describe('settings 액션 표', () => {
 			vi.clearAllMocks();
 			const interaction = makeInteraction(kind, ['x']);
 			const { services } = await run(action, interaction);
-			expect(guildChannels.setDefaultTextChannel, action).not.toHaveBeenCalled();
+			expect(guildChannels.setPanelChannel, action).not.toHaveBeenCalled();
 			expect(guildChannels.setDefaultVoiceChannel, action).not.toHaveBeenCalled();
-			expect(guildChannels.setTextChannelMode, action).not.toHaveBeenCalled();
+			expect(guildChannels.setPanelInputMode, action).not.toHaveBeenCalled();
 			expect(guildJtc.setJtcUserLimit, action).not.toHaveBeenCalled();
 			expect(guildPlayback.setDJRole, action).not.toHaveBeenCalled();
 			expect(guildPlayback.setSponsorBlockSegments, action).not.toHaveBeenCalled();

@@ -72,7 +72,7 @@ function makeSummary(
 	return {
 		disabledModules: overrides.disabledModules ?? [],
 		features: {
-			channels: { textChannelId: CH_GENERAL, voiceChannelId: null, inputPlay: false, hasDjRole: false },
+			channels: { panelChannelId: CH_GENERAL, voiceChannelId: null, hasDjRole: false },
 			social: { total: 2, needsAttention: 0 },
 			profile: { themePreset: "pink" },
 			assets: { count: 1 },
@@ -91,6 +91,7 @@ function makeSummary(
 			ai: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 },
 			emojiEnlarge: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 },
 			quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
+			commandChannels: { music: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 }, other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 } },
 			embedFix: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 7 },
 			flight: { enabled: false },
 			...overrides.features,

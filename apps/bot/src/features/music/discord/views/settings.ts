@@ -119,7 +119,7 @@ function mainText(guild: Guild): string {
 		`${emoji('spectrum')} **곡 전환**: ${TRANSITION_LABELS[transitionMode(guild)]} · 무음 스킵 ${onOff(guild.silenceSkip)}`,
 		`${emoji('arrow_forward')} **SponsorBlock**: ${sponsorBlockStatus}`,
 		`${emoji('cd')} **DJ 역할**: ${guild.djRoleId ? `<@&${guild.djRoleId}>` : '없음 (모든 사용자)'}`,
-		`${emoji('scroll')} **텍스트 채널**: ${guild.textChannelId ? `<#${guild.textChannelId}>` : '설정 안 됨'}`,
+		`${emoji('scroll')} **패널 채널**: ${guild.panelChannelId ? `<#${guild.panelChannelId}>` : '설정 안 됨'}`,
 		`${emoji('music_note')} **음성 채널**: ${guild.voiceChannelId ? `<#${guild.voiceChannelId}>` : '설정 안 됨'}`,
 		`${emoji('volume_up')} **임시 음성 채널**: ${onOff(guild.jtcEnabled)}`,
 		`${emoji('robot')} **AI 채팅**: ${channelToggleSummary(readChannelToggle(guild, 'ai'))}`,
@@ -171,11 +171,12 @@ function djText(guild: Guild): string {
 function channelText(guild: Guild): string {
 	return [
 		`### ${emoji('scroll')} 채널 설정`,
-		`기본 텍스트 채널을 설정하면 해당 채널에서만 명령어를 사용할 수 있어요.`,
+		`고정 패널 채널을 정하면 그 채널에 음악 패널이 고정되고, 노래 제목을 보내면 바로 재생해요. 보낸 메시지는 지워져요.`,
+		`명령어를 쓸 채널은 대시보드의 명령어 채널에서 정해요.`,
 		``,
-		`${emoji('scroll')} **텍스트 채널**: ${guild.textChannelId ? `<#${guild.textChannelId}>` : '설정 안 됨'}`,
+		`${emoji('scroll')} **패널 채널**: ${guild.panelChannelId ? `<#${guild.panelChannelId}>` : '설정 안 됨'}`,
 		`${emoji('music_note')} **음성 채널**: ${guild.voiceChannelId ? `<#${guild.voiceChannelId}>` : '설정 안 됨'}`,
-		`${emoji('inbox_tray')} **채팅 입력 재생**: ${guild.textChannelInputPlay ? (guild.textChannelMode === 'select' ? '켜짐 · 선택 재생 (5개 중 선택)' : '켜짐 · 즉시 재생 (첫 결과)') : '꺼짐'} · **패널 모드**: ${guild.textChannelDeleteInput ? '켜짐' : '꺼짐'}`
+		`${emoji('inbox_tray')} **입력 동작**: ${guild.panelInputMode === 'select' ? '선택 재생 (5개 중 선택)' : '즉시 재생 (첫 결과)'}`
 	].join('\n');
 }
 

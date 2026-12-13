@@ -22,9 +22,9 @@ export class MessageDeleteListener extends Listener {
 
 		const guildId = message.guild.id;
 
-		const panelMessageId = await guildChannels.getTextMessage(this.container.guildService, guildId).catch(() => null);
+		const panelMessageId = await guildChannels.getPanelMessage(this.container.guildService, guildId).catch(() => null);
 		if (panelMessageId && panelMessageId === message.id) {
-			await guildChannels.setTextMessage(this.container.guildService, guildId, null).catch(() => null);
+			await guildChannels.setPanelMessage(this.container.guildService, guildId, null).catch(() => null);
 			if (!this.container.audio.getPlayer(guildId)?.queue.current) {
 				await this.container.lavalink.playerNotifier.syncPanel(guildId, null);
 			}

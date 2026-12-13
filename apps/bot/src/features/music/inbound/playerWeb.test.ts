@@ -29,7 +29,6 @@ function start(logger: RedisRuntime['logger'], publish: Mock, signingKey = '') {
 vi.mock('../discord/views/play.ts', () => ({}));
 vi.mock('../../../services/guildSettings/channels.ts', async (orig) => ({
 	...(await orig()),
-	getDefaultTextChannel: vi.fn().mockResolvedValue('text'),
 	getPanelChannel: vi.fn().mockResolvedValue('text')
 }));
 

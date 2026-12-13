@@ -8,7 +8,7 @@ export const name = 'seek';
 export const ko = '시간이동';
 export const description = '현재 곡의 특정 시간으로 이동해요.';
 export const descriptionEn = 'Jump to a specific time in the current track.';
-export const preconditions = ['TextChannelAllowed', 'NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
+export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
 
 export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {
 	return sub

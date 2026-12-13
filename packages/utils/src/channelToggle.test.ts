@@ -105,8 +105,16 @@ describe('normalizeChannelToggle', () => {
 
 describe('컬럼 매핑', () => {
 	it('기능마다 기본값과 컬럼 이름을 고정해요', () => {
-		expect(CHANNEL_TOGGLE_FEATURES).toEqual(['ai', 'tts', 'emojiEnlarge', 'quote', 'embedFix']);
-		expect(CHANNEL_TOGGLE_DEFAULT_ENABLED).toEqual({ ai: true, tts: false, emojiEnlarge: false, quote: false, embedFix: false });
+		expect(CHANNEL_TOGGLE_FEATURES).toEqual(['ai', 'tts', 'emojiEnlarge', 'quote', 'embedFix', 'musicCommands', 'commands']);
+		expect(CHANNEL_TOGGLE_DEFAULT_ENABLED).toEqual({
+			ai: true,
+			tts: false,
+			emojiEnlarge: false,
+			quote: false,
+			embedFix: false,
+			musicCommands: true,
+			commands: true
+		});
 		expect(defaultChannelToggle('ai')).toEqual(toggle(true));
 	});
 

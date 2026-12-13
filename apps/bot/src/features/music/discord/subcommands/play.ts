@@ -10,7 +10,7 @@ export const name = 'play';
 export const ko = '재생';
 export const description = '음성 채널에서 노래를 재생해요.';
 export const descriptionEn = 'Play a track in your voice channel.';
-export const preconditions = ['TextChannelAllowed', 'NodeAvailable', 'MemberListenable'];
+export const preconditions = ['NodeAvailable', 'MemberListenable'];
 
 const VALID_PLATFORMS = ['ytsearch', 'scsearch', 'spsearch'] as const;
 

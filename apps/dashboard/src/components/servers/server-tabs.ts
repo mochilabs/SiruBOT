@@ -14,8 +14,9 @@ export const SERVER_TAB_GROUPS: Readonly<Record<ServerTabGroup, string>> = {
 
 export const SERVER_TABS = [
 	{ key: "home", label: "기능 목록", group: "general" },
-	{ key: "channels", label: "채널·권한", group: "general" },
+	{ key: "channels", label: "채널 권한", group: "general" },
 	{ key: "channel-features", label: "채널별 기능", group: "general" },
+	{ key: "command-channels", label: "명령어 채널", group: "general" },
 	{ key: "social", label: "소셜 알림", group: "general" },
 	{ key: "profile", label: "봇 프로필", group: "general" },
 	{ key: "assets", label: "에셋", group: "general" },

@@ -31,7 +31,7 @@ function makeSummary(overrides: Partial<ServerSummary["features"]> = {}): Server
 	return {
 		disabledModules: [],
 		features: {
-			channels: { textChannelId: CH_GENERAL, voiceChannelId: CH_VOICE, inputPlay: false, hasDjRole: false },
+			channels: { panelChannelId: CH_GENERAL, voiceChannelId: CH_VOICE, hasDjRole: false },
 			social: { total: 3, needsAttention: 0 },
 			profile: { themePreset: "pink" },
 			assets: { count: 3 },
@@ -50,6 +50,7 @@ function makeSummary(overrides: Partial<ServerSummary["features"]> = {}): Server
 			ai: { enabled: false, enabledChannelCount: 2, disabledChannelCount: 0 },
 			emojiEnlarge: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 },
 			quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
+			commandChannels: { music: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 }, other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 } },
 			embedFix: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 7 },
 			flight: { enabled: false },
 			...overrides,
@@ -71,21 +72,38 @@ const CASES: readonly Case[] = [
 		key: "channels",
 		summary: makeSummary(),
 		lookups: CHANNELS,
-		expected: { text: "명령어 #일반, 기본 음성 #라운지", tone: "default" },
+		expected: { text: "패널 #일반, 기본 음성 #라운지", tone: "default" },
 	},
 	{
 		name: "channels: 채팅 입력 재생 + DJ 역할 포함",
 		key: "channels",
-		summary: makeSummary({ channels: { textChannelId: CH_GENERAL, voiceChannelId: CH_VOICE, inputPlay: true, hasDjRole: true } }),
+		summary: makeSummary({ channels: { panelChannelId: CH_GENERAL, voiceChannelId: CH_VOICE, hasDjRole: true } }),
 		lookups: CHANNELS,
-		expected: { text: "명령어 #일반, 기본 음성 #라운지, 채팅으로 재생, DJ 역할 있음", tone: "default" },
+		expected: { text: "패널 #일반, 기본 음성 #라운지, DJ 역할 있음", tone: "default" },
 	},
 	{
 		name: "channels: 모두 미설정",
 		key: "channels",
-		summary: makeSummary({ channels: { textChannelId: null, voiceChannelId: null, inputPlay: false, hasDjRole: false } }),
+		summary: makeSummary({ channels: { panelChannelId: null, voiceChannelId: null, hasDjRole: false } }),
 		lookups: CHANNELS,
-		expected: { text: "명령어 모든 채널, 기본 음성 없음", tone: "muted" },
+		expected: { text: "패널 없음, 기본 음성 없음", tone: "muted" },
+	},
+	{
+		name: "command-channels: 모두 기본값이면 흐리게",
+		key: "command-channels",
+		summary: makeSummary(),
+		expected: { text: "모든 채널에서 사용", tone: "muted" },
+	},
+	{
+		name: "command-channels: 음악만 한 채널로 제한",
+		key: "command-channels",
+		summary: makeSummary({
+			commandChannels: {
+				music: { enabled: false, enabledChannelCount: 1, disabledChannelCount: 0 },
+				other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 2 },
+			},
+		}),
+		expected: { text: "음악 채널 1개, 그 외 모든 채널, 2개 제외", tone: "default" },
 	},
 	{
 		name: "social: 정상 알림 N개",

@@ -1,7 +1,7 @@
 import type { EmbedFixSite, EmbedFixTranslateLang } from '@sirubot/utils';
 import type { ChannelToggle } from '@sirubot/utils/guildSettingsContract';
 
-export { normalizeTextChannelMode, type TextChannelModeSetting as TextChannelMode } from '@sirubot/utils/guildSettingsContract';
+export { normalizePanelInputMode, type PanelInputMode } from '@sirubot/utils/guildSettingsContract';
 
 export {
 	channelToggleValue,

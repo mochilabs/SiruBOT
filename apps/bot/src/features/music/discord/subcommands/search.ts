@@ -24,7 +24,7 @@ export const description = '곡을 검색해서 5개 결과 중 골라 재생해
 /** en-US 기본 설명 (기본 로케일이 영어예요) */
 export const descriptionEn = 'Search tracks and pick one of five results to play.';
 /** 음성 채널 조건(봇과 같은 채널, 원격 권한자 예외)은 음악 유스케이스가 판정해요. */
-export const preconditions = ['TextChannelAllowed', 'NodeAvailable', 'MemberListenable'];
+export const preconditions = ['NodeAvailable', 'MemberListenable'];
 
 const VALID_PLATFORMS = ['ytsearch', 'scsearch', 'spsearch'] as const;
 

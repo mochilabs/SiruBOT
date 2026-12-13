@@ -22,7 +22,7 @@ export interface AudioServiceDeps {
 	getAudio: () => LavalinkManager<CustomPlayer>;
 	getClient: () => Client;
 	getMixerService: () => MixerService;
-	getDefaultTextChannel?: (guildId: string) => Promise<string | null>;
+	getPanelChannel?: (guildId: string) => Promise<string | null>;
 	lavalink: LavalinkDeps;
 }
 
@@ -58,7 +58,7 @@ export class AudioService {
 	): Promise<Player> {
 		const audio = this.deps.getAudio();
 		const existing = audio.getPlayer(guildId);
-		const defaultChannel = await this.deps.getDefaultTextChannel?.(guildId).catch(() => null);
+		const defaultChannel = await this.deps.getPanelChannel?.(guildId).catch(() => null);
 		if (defaultChannel) {
 			textChannelId = defaultChannel;
 			options = { ...options, pinText: true };

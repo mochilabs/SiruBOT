@@ -8,7 +8,7 @@ import * as view from '../views/nowplaying.ts';
 	name: 'nowplaying',
 	description: 'Show the currently playing track.',
 	fullCategory: ['음악'],
-	preconditions: ['TextChannelAllowed', 'NodeAvailable', 'SongPlaying']
+	preconditions: ['NodeAvailable', 'SongPlaying']
 })
 export class NowPlayingCommand extends Command {
 	public override registerApplicationCommands(registry: Command.Registry) {

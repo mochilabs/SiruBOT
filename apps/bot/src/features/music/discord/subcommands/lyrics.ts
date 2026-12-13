@@ -13,7 +13,7 @@ export const name = 'lyrics';
 export const ko = '가사';
 export const description = '가사를 검색해요.';
 export const descriptionEn = 'Search the lyrics of a song.';
-export const preconditions = ['TextChannelAllowed'];
+export const preconditions = [];
 
 export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {
 	return sub

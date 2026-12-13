@@ -73,16 +73,23 @@ export async function writeModuleToggle(
 export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "channels",
-		label: "채널·권한",
-		description: "기본 채널과 채팅 입력 재생, DJ 역할을 설정해요.",
+		label: "채널 권한",
+		description: "음악 고정 패널 채널과 기본 음성 채널, DJ 역할을 설정해요.",
 		icon: Hash,
 		group: "general",
 	},
 	{
 		key: "channel-features",
 		label: "채널별 기능",
-		description: "채널마다 AI 채팅과 채팅 유틸이 동작하는지 보고 바꿔요.",
+		description: "채널마다 AI 채팅, 채팅 유틸, 명령어가 동작하는지 보고 바꿔요.",
 		icon: ListChecks,
+		group: "general",
+	},
+	{
+		key: "command-channels",
+		label: "명령어 채널",
+		description: "음악 명령어와 그 밖의 명령어를 쓸 수 있는 채널을 정해요.",
+		icon: SquareSlash,
 		group: "general",
 	},
 	{

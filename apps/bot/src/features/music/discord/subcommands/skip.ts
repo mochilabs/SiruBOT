@@ -19,7 +19,7 @@ export const name = 'skip';
 export const ko = '건너뛰기';
 export const description = '현재 재생 중인 곡을 건너뛰어요.';
 export const descriptionEn = 'Skip the current track.';
-export const preconditions = ['TextChannelAllowed', 'NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'MemberListenable', 'SongPlaying'];
+export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'MemberListenable', 'SongPlaying'];
 
 export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {
 	const named = sub.setName(name).setNameLocalizations({ ko }).setDescription(descriptionEn).setDescriptionLocalizations({ ko: description });

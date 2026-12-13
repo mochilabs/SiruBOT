@@ -89,6 +89,7 @@ declare module '@sapphire/framework' {
 	interface Preconditions {
 		ManageGuild: never;
 		ModuleEnabled: never;
+		CommandChannelAllowed: never;
 		OwnerOnly: never;
 
 		DJOrAlone: never;
@@ -96,7 +97,6 @@ declare module '@sapphire/framework' {
 		NodeAvailable: never;
 		SameVoiceChannel: never;
 		SongPlaying: never;
-		TextChannelAllowed: never;
 		VoiceConnected: never;
 	}
 }

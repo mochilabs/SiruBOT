@@ -87,9 +87,8 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 			where: { id: guildId },
 			select: {
 				disabledModules: true,
-				textChannelId: true,
+				panelChannelId: true,
 				voiceChannelId: true,
-				textChannelInputPlay: true,
 				djRoleId: true,
 				themePreset: true,
 				volume: true,
@@ -114,6 +113,12 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 				embedFixEnabledChannelIds: true,
 				embedFixDisabledChannelIds: true,
 				embedFixSites: true,
+				musicCommandsEnabled: true,
+				musicCommandsEnabledChannelIds: true,
+				musicCommandsDisabledChannelIds: true,
+				commandsEnabled: true,
+				commandsEnabledChannelIds: true,
+				commandsDisabledChannelIds: true,
 				flightEnabled: true,
 			},
 		}),
@@ -193,9 +198,8 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 		features: {
 			channels: hasGuild
 				? {
-						textChannelId: snowflakeOrNull(guild ? guild.textChannelId : GUILD_SETTINGS_DEFAULTS.textChannelId),
+						panelChannelId: snowflakeOrNull(guild ? guild.panelChannelId : GUILD_SETTINGS_DEFAULTS.panelChannelId),
 						voiceChannelId: snowflakeOrNull(guild ? guild.voiceChannelId : GUILD_SETTINGS_DEFAULTS.voiceChannelId),
-						inputPlay: guild ? guild.textChannelInputPlay : GUILD_SETTINGS_DEFAULTS.textChannelInputPlay,
 						hasDjRole: guild ? Boolean(guild.djRoleId) : Boolean(GUILD_SETTINGS_DEFAULTS.djRoleId),
 					}
 				: null,
@@ -243,6 +247,7 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 			ai: hasGuild ? chatScopeSummary(guild, "ai") : null,
 			emojiEnlarge: hasGuild ? chatScopeSummary(guild, "emojiEnlarge") : null,
 			quote: hasGuild ? chatScopeSummary(guild, "quote") : null,
+			commandChannels: hasGuild ? { music: chatScopeSummary(guild, "musicCommands"), other: chatScopeSummary(guild, "commands") } : null,
 			embedFix: hasGuild
 				? {
 						...chatScopeSummary(guild, "embedFix"),

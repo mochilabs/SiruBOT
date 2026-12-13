@@ -15,9 +15,8 @@ export const serverSummarySchema = z.object({
 	features: z.object({
 		channels: z
 			.object({
-				textChannelId: id.nullable(),
+				panelChannelId: id.nullable(),
 				voiceChannelId: id.nullable(),
-				inputPlay: z.boolean(),
 				hasDjRole: z.boolean(),
 			})
 			.nullable(),
@@ -46,6 +45,7 @@ export const serverSummarySchema = z.object({
 		ai: chatScope.nullable(),
 		emojiEnlarge: chatScope.nullable(),
 		quote: chatScope.nullable(),
+		commandChannels: z.object({ music: chatScope, other: chatScope }).nullable(),
 		embedFix: chatScope.extend({ siteCount: z.number().int() }).nullable(),
 		flight: z.object({ enabled: z.boolean() }).nullable(),
 	}),

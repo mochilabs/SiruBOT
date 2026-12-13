@@ -9,7 +9,7 @@ export const name = 'filter';
 export const ko = '필터';
 export const description = '효과나 이퀄라이저를 적용하거나 해제해요. 비워 두면 선택 화면을 열어요.';
 export const descriptionEn = 'Apply or clear an audio effect or equalizer preset.';
-export const preconditions = ['TextChannelAllowed', 'NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
+export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
 
 export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {
 	return sub

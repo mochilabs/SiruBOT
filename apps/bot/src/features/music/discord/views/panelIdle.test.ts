@@ -8,9 +8,7 @@ vi.mock('@sirubot/utils', async () => {
 import { panelIdleView, type PanelIdleOptions } from './panelIdle.ts';
 
 const base: PanelIdleOptions = {
-	inputPlay: false,
 	inputMode: 'play',
-	deleteInput: false,
 	djRoleId: null,
 	recent: [],
 	dashboardUrl: null,
@@ -37,8 +35,8 @@ describe('panelIdleView', () => {
 		expect(json({ dashboardUrl: 'https://d.example' })).toContain('https://d.example/servers/123');
 	});
 
-	it('입력 재생 상태에 맞는 안내를 보여요', () => {
-		expect(json({ inputPlay: true })).toContain('곡 제목이나 링크');
-		expect(json({ inputPlay: false })).toContain('채팅 입력 재생');
+	it('입력 모드에 맞는 안내를 보여요', () => {
+		expect(json({ inputMode: 'play' })).toContain('바로 재생해요');
+		expect(json({ inputMode: 'select' })).toContain('검색 결과 5개 중 골라서');
 	});
 });

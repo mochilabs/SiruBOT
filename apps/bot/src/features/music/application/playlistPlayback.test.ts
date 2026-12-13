@@ -3,13 +3,13 @@ import { createPlaylistPlayback, type PlaylistPlaybackContext } from './playlist
 
 const mocks = vi.hoisted(() => ({
 	audio: { getPlayer: vi.fn(), nodeManager: { leastUsedNodes: vi.fn() } },
-	guildChannels: { getDefaultTextChannel: vi.fn() },
+	guildChannels: { getPanelChannel: vi.fn() },
 	audioService: { getOrCreatePlayer: vi.fn(), connectPlayer: vi.fn(), enqueueTrack: vi.fn(), ensurePlayback: vi.fn() },
 	search: vi.fn(),
 	live: { current: false }
 }));
 const playlistPlayback = createPlaylistPlayback({
-	getDefaultTextChannel: mocks.guildChannels.getDefaultTextChannel,
+	getPanelChannel: mocks.guildChannels.getPanelChannel,
 	audioService: mocks.audioService as never,
 	getAudio: () => mocks.audio as never
 });
@@ -64,7 +64,7 @@ describe('저장한 목록 재생', () => {
 	it('audio가 아직 없을 때 만들어도 호출 시점에 audio를 읽어요', async () => {
 		let lateAudio: typeof mocks.audio | undefined;
 		const lazy = createPlaylistPlayback({
-			getDefaultTextChannel: mocks.guildChannels.getDefaultTextChannel,
+			getPanelChannel: mocks.guildChannels.getPanelChannel,
 			audioService: mocks.audioService as never,
 			getAudio: () => lateAudio as never
 		});

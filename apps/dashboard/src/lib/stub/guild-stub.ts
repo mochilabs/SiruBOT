@@ -57,6 +57,12 @@ const STUB_CHANNEL_TOGGLES = {
 	embedFixEnabledChannelIds: [],
 	embedFixDisabledChannelIds: [CH_NOTICE, CH_RULES, CH_GONE],
 	embedFixSites: ["x", "instagram", "pixiv"],
+	musicCommandsEnabled: false,
+	musicCommandsEnabledChannelIds: [CH_CMD],
+	musicCommandsDisabledChannelIds: [],
+	commandsEnabled: true,
+	commandsEnabledChannelIds: [],
+	commandsDisabledChannelIds: [CH_NOTICE, CH_RULES],
 };
 
 const ROLES = [
@@ -147,12 +153,12 @@ const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISO
 function stubGet(path: string): unknown | undefined {
 	switch (path) {
 		case "/settings":
-			return { ...GUILD_SETTINGS_DEFAULTS, ...STUB_CHANNEL_TOGGLES, textChannelId: CH_MUSIC, voiceChannelId: CH_LOUNGE, djRoleId: "301", jtcEnabled: true, jtcCategoryId: CH_VOICE, jtcMarkerChannelId: CH_JTC };
+			return { ...GUILD_SETTINGS_DEFAULTS, ...STUB_CHANNEL_TOGGLES, panelChannelId: CH_MUSIC, voiceChannelId: CH_LOUNGE, djRoleId: "301", jtcEnabled: true, jtcCategoryId: CH_VOICE, jtcMarkerChannelId: CH_JTC };
 		case "/summary":
 			return {
 				disabledModules: [],
 				features: {
-					channels: { textChannelId: CH_MUSIC, voiceChannelId: CH_LOUNGE, inputPlay: false, hasDjRole: true },
+					channels: { panelChannelId: CH_MUSIC, voiceChannelId: CH_LOUNGE, hasDjRole: true },
 					social: { total: 3, needsAttention: 2 },
 					profile: { themePreset: GUILD_SETTINGS_DEFAULTS.themePreset },
 					assets: { count: 3 },
@@ -171,6 +177,7 @@ function stubGet(path: string): unknown | undefined {
 					ai: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 2 },
 					emojiEnlarge: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 					quote: { enabled: false, enabledChannelCount: 10, disabledChannelCount: 0 },
+					commandChannels: { music: { enabled: false, enabledChannelCount: 1, disabledChannelCount: 0 }, other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 2 } },
 					embedFix: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 3, siteCount: 3 },
 					flight: { enabled: false },
 				},

@@ -44,9 +44,8 @@ function buildAdminGuildPayload(current: AdminGuildDetail) {
     embedFixTranslateLang: current.embedFixTranslateLang,
     countingEnabled: current.countingEnabled,
     djRoleId: current.djRoleId?.trim() || null,
-    textChannelId: current.textChannelId?.trim() || null,
+    panelChannelId: current.panelChannelId?.trim() || null,
     voiceChannelId: current.voiceChannelId?.trim() || null,
-    textChannelInputPlay: current.textChannelInputPlay,
     countingChannelId: current.countingChannelId?.trim() || null,
   };
 }

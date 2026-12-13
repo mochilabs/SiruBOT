@@ -9,7 +9,7 @@ export const name = 'volume';
 export const ko = '볼륨';
 export const description = '볼륨을 설정해요. 볼륨을 비우면 현재 설정만 보여줘요.';
 export const descriptionEn = 'Set the player volume.';
-export const preconditions = ['TextChannelAllowed', 'NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
+export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
 
 type VolumeTarget = 'music' | 'tts' | 'duck';
 

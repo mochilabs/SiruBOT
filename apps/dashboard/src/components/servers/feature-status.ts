@@ -57,7 +57,7 @@ export function featureStatusLine(
 	lookups: FeatureStatusLookups = { channels: null },
 ): StatusLine {
 	if (key === "stats") return { text: "재생 기록과 순위", tone: "default" };
-	if (key === "channel-features") return { text: "AI 채팅, 이모지 확대, 메시지 인용, 임베드 복구", tone: "default" };
+	if (key === "channel-features") return { text: "AI 채팅, 채팅 유틸, 명령어", tone: "default" };
 	if (key === "open-player") return { text: "웹에서 재생과 대기열 조작", tone: "default" };
 	if (!summary) return FAILED_STATUS;
 
@@ -69,12 +69,11 @@ export function featureStatusLine(
 			const data = features.channels;
 			if (!data) return FAILED_STATUS;
 			const parts = [
-				data.textChannelId ? `명령어 ${formatChannel(data.textChannelId, channels)}` : "명령어 모든 채널",
+				data.panelChannelId ? `패널 ${formatChannel(data.panelChannelId, channels)}` : "패널 없음",
 				data.voiceChannelId ? `기본 음성 ${formatChannel(data.voiceChannelId, channels)}` : "기본 음성 없음",
 			];
-			if (data.inputPlay) parts.push("채팅으로 재생");
 			if (data.hasDjRole) parts.push("DJ 역할 있음");
-			const configured = Boolean(data.textChannelId || data.voiceChannelId || data.inputPlay || data.hasDjRole);
+			const configured = Boolean(data.panelChannelId || data.voiceChannelId || data.hasDjRole);
 			return { text: parts.join(", "), tone: configured ? "default" : "muted" };
 		}
 		case "social": {
@@ -181,6 +180,14 @@ export function featureStatusLine(
 			return chatScopeStatus(features.emojiEnlarge);
 		case "quote":
 			return chatScopeStatus(features.quote);
+		case "command-channels": {
+			const data = features.commandChannels;
+			if (!data) return FAILED_STATUS;
+			const everywhere = (scope: typeof data.music) => scope.enabled && scope.disabledChannelCount === 0;
+			if (everywhere(data.music) && everywhere(data.other)) return { text: "모든 채널에서 사용", tone: "muted" };
+			const text = (scope: typeof data.music) => chatScopeText(scope) ?? "쓸 수 있는 채널 없음";
+			return { text: `음악 ${text(data.music)}, 그 외 ${text(data.other)}`, tone: "default" };
+		}
 		case "embed-fix": {
 			const data = features.embedFix;
 			if (!data) return FAILED_STATUS;

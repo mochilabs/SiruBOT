@@ -1,5 +1,6 @@
 import type { Guild } from 'discord.js';
-import type { ChannelToggle, TextChannelMode } from '../../../../services/guildSettings/types.ts';
+import { readChannelToggle } from '@sirubot/utils/guildSettingsContract';
+import type { ChannelToggle, PanelInputMode } from '../../../../services/guildSettings/types.ts';
 import type { AiToolDeps } from './deps.ts';
 import type { AiTool } from './types.ts';
 import {
@@ -33,6 +34,11 @@ function channelToggleInfo(toggle: ChannelToggle) {
 	};
 }
 
+/** Command channels are few, so the IDs are listed for the model to mention. */
+function commandToggleInfo(toggle: ChannelToggle) {
+	return { ...channelToggleInfo(toggle), enabled_channel_ids: toggle.enabledChannelIds, disabled_channel_ids: toggle.disabledChannelIds };
+}
+
 export function createBotSettingsTools(
 	deps: Pick<AiToolDeps, 'guildService' | 'settings' | 'tempVoice' | 'getClient' | 'musicPort' | 'syncTextChannelPanel'>
 ): AiTool[] {
@@ -40,7 +46,7 @@ export function createBotSettingsTools(
 		name: 'bot_settings_get',
 		effect: 'read',
 		description:
-			'현재 서버의 봇 설정(기본 텍스트/음성 채널, 기본 채널 채팅 입력 재생 설정, DJ 역할, 임시 음성방(JTC), AI 채팅 기본값, 채팅 TTS, 숫자 세기 채널 등)을 조회해요. 모든 사용자가 조회할 수 있어요.',
+			'현재 서버의 봇 설정(고정 패널 채널, 기본 음성 채널, 패널 입력 모드, 명령어 채널, DJ 역할, 임시 음성방(JTC), AI 채팅 기본값, 채팅 TTS, 숫자 세기 채널 등)을 조회해요. 모든 사용자가 조회할 수 있어요.',
 		properties: {},
 		required: [],
 		status: '시루가 봇 설정을 확인하는 중..',
@@ -55,7 +61,7 @@ export function createBotSettingsTools(
 				deps.settings.getChatToolSettings(guildId)
 			]);
 
-			const defaultText = guildConfig.textChannelId ? guild?.channels?.cache?.get(guildConfig.textChannelId) : null;
+			const panel = guildConfig.panelChannelId ? guild?.channels?.cache?.get(guildConfig.panelChannelId) : null;
 			const defaultVoice = guildConfig.voiceChannelId ? guild?.channels?.cache?.get(guildConfig.voiceChannelId) : null;
 			const djRole = guildConfig.djRoleId ? guild?.roles?.cache?.get(guildConfig.djRoleId) : null;
 			const jtcCategory = guildConfig.jtcCategoryId ? guild?.channels?.cache?.get(guildConfig.jtcCategoryId) : null;
@@ -64,10 +70,10 @@ export function createBotSettingsTools(
 			return JSON.stringify({
 				status: 'ok',
 				channels: {
-					default_text: defaultText
-						? { id: defaultText.id, name: defaultText.name }
-						: guildConfig.textChannelId
-							? { id: guildConfig.textChannelId, name: null }
+					panel: panel
+						? { id: panel.id, name: panel.name }
+						: guildConfig.panelChannelId
+							? { id: guildConfig.panelChannelId, name: null }
 							: null,
 					default_voice: defaultVoice
 						? { id: defaultVoice.id, name: defaultVoice.name }
@@ -75,10 +81,10 @@ export function createBotSettingsTools(
 							? { id: guildConfig.voiceChannelId, name: null }
 							: null
 				},
-				text_input: {
-					enabled: guildConfig.textChannelInputPlay,
-					mode: guildConfig.textChannelMode,
-					delete_input: guildConfig.textChannelDeleteInput
+				panel_input_mode: guildConfig.panelInputMode,
+				command_channels: {
+					music: commandToggleInfo(readChannelToggle(guildConfig, 'musicCommands')),
+					other: commandToggleInfo(readChannelToggle(guildConfig, 'commands'))
 				},
 				dj_role: djRole ? { id: djRole.id, name: djRole.name } : guildConfig.djRoleId ? { id: guildConfig.djRoleId, name: null } : null,
 				jtc: {
@@ -113,14 +119,17 @@ export function createBotSettingsTools(
 	const named = (ch: { id: string; name: string }) => ({ id: ch.id, name: ch.name });
 	const settings: BotSettingSpec[] = [
 		{
-			key: 'default_text_channel',
-			label: '기본 텍스트 채널',
-			property: { type: 'string', description: '기본 텍스트 채널 이름, 멘션(<#...>), 또는 ID ("none" 또는 null이면 해제)' },
+			key: 'panel_channel',
+			label: '고정 패널 채널',
+			property: {
+				type: 'string',
+				description: '음악 패널을 고정하고 채팅으로 곡을 재생할 채널 이름, 멘션(<#...>), 또는 ID ("none" 또는 null이면 해제)'
+			},
 			plan: (raw, guild, guildId) => {
 				const ch = isNoneValue(raw) ? null : resolveTextChannel(guild, String(raw));
 				return async () => {
-					const previous = await deps.settings.getDefaultTextChannel(guildId);
-					await deps.settings.setDefaultTextChannel(guildId, ch?.id ?? null);
+					const previous = await deps.settings.getPanelChannel(guildId);
+					await deps.settings.setPanelChannel(guildId, ch?.id ?? null);
 					await deps.syncTextChannelPanel?.(guildId, previous);
 					return ch ? named(ch) : null;
 				};
@@ -139,46 +148,18 @@ export function createBotSettingsTools(
 			}
 		},
 		{
-			key: 'text_input_play',
-			label: '기본 채널 채팅 입력 재생',
-			property: { type: 'boolean', description: '기본 텍스트 채널에서 채팅으로 입력한 곡 제목·링크를 바로 재생할지 여부' },
-			plan: (raw, _guild, guildId) => {
-				if (!isSet(raw)) return null;
-				const enabled = Boolean(raw);
-				return async () => {
-					await deps.settings.setTextChannelInputPlay(guildId, enabled);
-					await deps.syncTextChannelPanel?.(guildId, await deps.settings.getDefaultTextChannel(guildId));
-					return enabled;
-				};
-			}
-		},
-		{
-			key: 'text_input_mode',
-			label: '채팅 입력 재생 모드',
-			property: { type: 'string', enum: ['play', 'select'], description: '채팅 입력 재생 모드 (play: 즉시 재생, select: 검색 목록에서 선택)' },
-			plan: (raw, _guild, guildId) => {
-				if (!isSet(raw)) return null;
-				const mode = String(raw);
-				if (!['play', 'select'].includes(mode)) throw new Error('채팅 입력 재생 모드는 play 또는 select 중 하나여야 해요.');
-				return () => deps.settings.setTextChannelMode(guildId, mode as TextChannelMode);
-			}
-		},
-		{
-			key: 'text_delete_input',
-			label: '패널 모드',
+			key: 'panel_input_mode',
+			label: '패널 입력 모드',
 			property: {
-				type: 'boolean',
-				description:
-					'패널 모드 여부 — 켜면 기본 채널에 플레이어 패널을 메시지 1개로 고정하고, 사용자가 입력한 메시지는 처리 후 삭제해요 (채팅 입력 재생이 켜져 있어야 해요)'
+				type: 'string',
+				enum: ['play', 'select'],
+				description: '패널 채널에 입력한 곡의 재생 방식 (play: 즉시 재생, select: 검색 목록에서 선택)'
 			},
 			plan: (raw, _guild, guildId) => {
 				if (!isSet(raw)) return null;
-				const deleteInput = Boolean(raw);
-				return async () => {
-					await deps.settings.setTextChannelDeleteInput(guildId, deleteInput);
-					await deps.syncTextChannelPanel?.(guildId, await deps.settings.getDefaultTextChannel(guildId));
-					return deleteInput;
-				};
+				const mode = String(raw);
+				if (!['play', 'select'].includes(mode)) throw new Error('패널 입력 모드는 play 또는 select 중 하나여야 해요.');
+				return () => deps.settings.setPanelInputMode(guildId, mode as PanelInputMode);
 			}
 		},
 		{

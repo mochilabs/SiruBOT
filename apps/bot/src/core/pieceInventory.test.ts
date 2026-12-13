@@ -111,6 +111,7 @@ const EXPECTED_PIECES: string[] = [
 	'listeners:tempVoiceState',
 	'listeners:ttsMemberAnnounce',
 	'listeners:voiceStateUpdate',
+	'preconditions:CommandChannelAllowed',
 	'preconditions:DJOrAlone',
 	'preconditions:ManageGuild',
 	'preconditions:MemberListenable',
@@ -119,7 +120,6 @@ const EXPECTED_PIECES: string[] = [
 	'preconditions:OwnerOnly',
 	'preconditions:SameVoiceChannel',
 	'preconditions:SongPlaying',
-	'preconditions:TextChannelAllowed',
 	'preconditions:VoiceConnected'
 ];
 
