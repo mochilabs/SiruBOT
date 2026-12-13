@@ -106,7 +106,7 @@ function useChatToolScope<F extends Partial<GuildSettings>>({
 	const [rememberedIds, setRememberedIds] = useState<string[]>([]);
 
 	const current = readFormToggle(draft, feature);
-	const view = channelScopeView(current, preferredScope);
+	const view = channelScopeView(current, preferredScope, rememberedIds);
 	const restoreIds = current.enabledChannelIds.length > 0 ? current.enabledChannelIds : rememberedIds;
 	const columns = (toggle: ChannelToggle) => channelToggleColumns(feature, toggle) as Partial<F>;
 
@@ -137,9 +137,11 @@ function useChatToolScope<F extends Partial<GuildSettings>>({
 		patch(columns(toggleForScope(current, nextScope, restoreIds)));
 	};
 
+	// While the feature is off, picks are only remembered: switching on applies them.
 	const onChannelIds = (ids: string[]) => {
 		setPreferredScope("channels");
-		patch(columns(toggleForChannels(ids)));
+		setRememberedIds(ids);
+		if (view.active) patch(columns(toggleForChannels(ids)));
 	};
 
 	return { panel, save, view, channels, channelsError, reloadChannels, toggle, onScope, onChannelIds };

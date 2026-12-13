@@ -10,9 +10,9 @@ describe("channelScopeView", () => {
 		expect(channelScopeView(toggle(false, ["a"]), null)).toEqual({ active: true, scope: "channels", channelIds: ["a"], excludedCount: 0 });
 	});
 
-	it("어디서도 동작하지 않으면 꺼짐이고 마지막으로 고른 범위를 보여요", () => {
-		expect(channelScopeView(toggle(false), null)).toMatchObject({ active: false, scope: "all" });
-		expect(channelScopeView(toggle(false), "channels")).toMatchObject({ active: false, scope: "channels" });
+	it("어디서도 동작하지 않으면 꺼짐이고 마지막으로 고른 범위와 기억한 채널을 보여요", () => {
+		expect(channelScopeView(toggle(false), null)).toMatchObject({ active: false, scope: "all", channelIds: [] });
+		expect(channelScopeView(toggle(false), "channels", ["a"])).toMatchObject({ active: false, scope: "channels", channelIds: ["a"] });
 	});
 });
 

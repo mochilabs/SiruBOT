@@ -13,19 +13,19 @@ export interface ChannelScopeView {
 	/** The feature runs in at least one channel. */
 	active: boolean;
 	scope: ChannelScope;
-	/** Channels picked in the "channels" scope (explicitly on). */
+	/** Channels picked in the "channels" scope: explicitly on, or only remembered while the feature is off. */
 	channelIds: string[];
 	/** Channels explicitly off while the default is on (set from Discord or the AI tool). */
 	excludedCount: number;
 }
 
-export function channelScopeView(toggle: ChannelToggle, preferred: ChannelScope | null): ChannelScopeView {
+export function channelScopeView(toggle: ChannelToggle, preferred: ChannelScope | null, rememberedIds: string[] = []): ChannelScopeView {
 	const active = isChannelToggleActiveAnywhere(toggle);
 	const scope: ChannelScope = active ? (toggle.enabled ? "all" : "channels") : (preferred ?? "all");
 	return {
 		active,
 		scope,
-		channelIds: toggle.enabledChannelIds,
+		channelIds: active ? toggle.enabledChannelIds : rememberedIds,
 		excludedCount: toggle.enabled ? toggle.disabledChannelIds.length : 0,
 	};
 }
@@ -43,7 +43,7 @@ export function toggleForScope(toggle: ChannelToggle, scope: ChannelScope, remem
 	return { enabled: false, enabledChannelIds: rememberedIds, disabledChannelIds: [] };
 }
 
-/** Picking channels in the "channels" scope: only those channels are on. */
+/** Picking channels in the "channels" scope while the feature is on: only those channels are on. */
 export function toggleForChannels(channelIds: string[]): ChannelToggle {
 	return { enabled: false, enabledChannelIds: channelIds, disabledChannelIds: [] };
 }

@@ -82,7 +82,7 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
   // Channels picked earlier, so switching off and back on (or all → channels) can bring them back.
   const [rememberedIds, setRememberedIds] = useState<string[]>([]);
   const current = form ?? AI_OFF;
-  const view = channelScopeView(current, preferredScope);
+  const view = channelScopeView(current, preferredScope, rememberedIds);
   const restoreIds = current.enabledChannelIds.length > 0 ? current.enabledChannelIds : rememberedIds;
   const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, view.scope === "channels");
 
@@ -198,8 +198,10 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
                     placeholder="채널을 선택해 주세요"
                     value={view.channelIds}
                     onChange={(ids) => {
+                      // While AI chat is off, picks are only remembered: switching on applies them.
                       setPreferredScope("channels");
-                      patch(toggleForChannels(ids));
+                      setRememberedIds(ids);
+                      if (view.active) patch(toggleForChannels(ids));
                     }}
                     disabled={saving}
                   />
