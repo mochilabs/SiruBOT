@@ -207,7 +207,8 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
                   />
                 </Field>
                 {channelsError && <ChannelListError error={channelsError} onRetry={reloadChannels} />}
-                {!channelsError && view.channelIds.length === 0 && (
+                {!channelsError && view.pendingChannels && <p className="text-sm text-muted-foreground">채널을 고르기 전까지는 지금처럼 모든 채널에서 동작해요.</p>}
+                {!channelsError && !view.pendingChannels && view.channelIds.length === 0 && (
                   <WarningBox>허용 채널이 0개면 어디서도 응답하지 않아요. 채널을 최소 1개 선택해 주세요.</WarningBox>
                 )}
               </div>

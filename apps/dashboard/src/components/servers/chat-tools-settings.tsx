@@ -159,12 +159,14 @@ interface ChatToolScopeSectionProps {
 	disabled: boolean;
 	note?: string;
 	excludedCount: number;
+	pendingChannels: boolean;
 }
 
 function ChatToolScopeSection({
 	title,
 	scope,
 	excludedCount,
+	pendingChannels,
 	channelIds,
 	onScope,
 	onChannelIds,
@@ -198,7 +200,8 @@ function ChatToolScopeSection({
 						/>
 					</Field>
 					{channelsError && <ChannelListError error={channelsError} onRetry={onRetryChannels} />}
-					{!channelsError && channelIds.length === 0 && (
+					{!channelsError && pendingChannels && <p className="text-sm text-muted-foreground">채널을 고르기 전까지는 지금처럼 모든 채널에서 동작해요.</p>}
+					{!channelsError && !pendingChannels && channelIds.length === 0 && (
 						<WarningBox>선택된 채널이 0개면 이 기능이 동작하지 않아요. 최소 1개는 남겨 주세요.</WarningBox>
 					)}
 				</div>
@@ -252,6 +255,7 @@ function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
 						title={title}
 						scope={view.scope}
 						excludedCount={view.excludedCount}
+						pendingChannels={view.pendingChannels}
 						channelIds={view.channelIds}
 						onScope={onScope}
 						onChannelIds={onChannelIds}
@@ -346,6 +350,7 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 							title="임베드 복구"
 							scope={view.scope}
 							excludedCount={view.excludedCount}
+							pendingChannels={view.pendingChannels}
 							channelIds={view.channelIds}
 							onScope={onScope}
 							onChannelIds={onChannelIds}

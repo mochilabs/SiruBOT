@@ -17,16 +17,20 @@ export interface ChannelScopeView {
 	channelIds: string[];
 	/** Channels explicitly off while the default is on (set from Discord or the AI tool). */
 	excludedCount: number;
+	/** "channels" was chosen while running in every channel, and nothing is picked yet: it still runs everywhere. */
+	pendingChannels: boolean;
 }
 
 export function channelScopeView(toggle: ChannelToggle, preferred: ChannelScope | null, rememberedIds: string[] = []): ChannelScopeView {
 	const active = isChannelToggleActiveAnywhere(toggle);
-	const scope: ChannelScope = active ? (toggle.enabled ? "all" : "channels") : (preferred ?? "all");
+	const pendingChannels = active && toggle.enabled && preferred === "channels";
+	const scope: ChannelScope = active ? (toggle.enabled && !pendingChannels ? "all" : "channels") : (preferred ?? "all");
 	return {
 		active,
 		scope,
 		channelIds: active ? toggle.enabledChannelIds : rememberedIds,
-		excludedCount: toggle.enabled ? toggle.disabledChannelIds.length : 0,
+		excludedCount: toggle.enabled && scope === "all" ? toggle.disabledChannelIds.length : 0,
+		pendingChannels,
 	};
 }
 
@@ -37,9 +41,13 @@ export function toggleForSwitch(toggle: ChannelToggle, next: boolean, scope: Cha
 	return { enabled: true, enabledChannelIds: [], disabledChannelIds: toggle.disabledChannelIds };
 }
 
-/** Changing the scope while the feature is on. Channels turned off from Discord stay off under "all". */
+/**
+ * Changing the scope while the feature is on. Channels turned off from Discord stay off under "all".
+ * "channels" with nothing to restore changes nothing yet: the stored model has no "on in zero channels".
+ */
 export function toggleForScope(toggle: ChannelToggle, scope: ChannelScope, rememberedIds: string[]): ChannelToggle {
 	if (scope === "all") return { enabled: true, enabledChannelIds: [], disabledChannelIds: toggle.disabledChannelIds };
+	if (rememberedIds.length === 0) return toggle;
 	return { enabled: false, enabledChannelIds: rememberedIds, disabledChannelIds: [] };
 }
 
