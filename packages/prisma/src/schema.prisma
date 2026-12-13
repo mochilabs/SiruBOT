@@ -12,7 +12,8 @@ model Guild {
   volume        Int      @default(10)
   ttsVolume     Int      @default(100)
   ttsDuckLevel  Float    @default(0.2)
-  textChannelId String?
+  // Pinned music panel channel: messages there play, input is deleted, the panel stays at the bottom.
+  panelChannelId String?
   voiceChannelId String?
   enableController Boolean @default(true)
   sponsorBlockSegments String[] @default([])
@@ -20,11 +21,9 @@ model Guild {
   djRoleId      String?
   repeat        String   @default("off")
   related       Boolean  @default(false)
-  textMessageId   String?
-  textChannelInputPlay Boolean @default(false)
+  panelMessageId   String?
   // "play" | "select"
-  textChannelMode String  @default("play")
-  textChannelDeleteInput Boolean @default(false)
+  panelInputMode String  @default("play")
   jtcEnabled         Boolean @default(false)
   jtcCategoryId      String?
   jtcMarkerChannelId String?
@@ -60,6 +59,13 @@ model Guild {
   embedFixEnabled             Boolean  @default(false)
   embedFixEnabledChannelIds   String[] @default([])
   embedFixDisabledChannelIds  String[] @default([])
+  // Where commands may be used (channel toggles). Admin-module commands ignore these.
+  musicCommandsEnabled             Boolean  @default(true)
+  musicCommandsEnabledChannelIds   String[] @default([])
+  musicCommandsDisabledChannelIds  String[] @default([])
+  commandsEnabled             Boolean  @default(true)
+  commandsEnabledChannelIds   String[] @default([])
+  commandsDisabledChannelIds  String[] @default([])
   embedFixSites          String[] @default([])
   embedFixSuppressOriginal Boolean @default(false)
   embedFixTranslateLang    String   @default("off")

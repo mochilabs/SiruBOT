@@ -1,1 +1,1 @@
-export const PANEL_SETTING_KEYS = ["textChannelId", "textChannelInputPlay", "textChannelMode", "textChannelDeleteInput", "djRoleId"];
+export const PANEL_SETTING_KEYS = ["panelChannelId", "panelInputMode", "djRoleId"];

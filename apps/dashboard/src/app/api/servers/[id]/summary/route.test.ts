@@ -41,7 +41,7 @@ const params = { params: Promise.resolve({ id: GUILD_ID }) };
 const SAMPLE_SUMMARY: ServerSummary = {
 	disabledModules: ["fun"],
 	features: {
-		channels: { textChannelId: "223456789012345671", voiceChannelId: null, inputPlay: false, hasDjRole: true },
+		channels: { panelChannelId: "223456789012345671", voiceChannelId: null, hasDjRole: true },
 		social: { total: 2, needsAttention: 1 },
 		profile: { themePreset: "pink" },
 		assets: { count: 3 },
@@ -60,6 +60,7 @@ const SAMPLE_SUMMARY: ServerSummary = {
 		ai: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 },
 		emojiEnlarge: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 		quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
+		commandChannels: { music: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 }, other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 } },
 		embedFix: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 },
 		flight: { enabled: false },
 	},

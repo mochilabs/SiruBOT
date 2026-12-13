@@ -45,8 +45,6 @@ export const settingsId = defineCustomId({
 		toggleController: {},
 		toggleRelated: {},
 		toggleRepeat: {},
-		toggleDeleteInput: {},
-		toggleInputPlay: {},
 		toggleJtc: {},
 		selectSponsorblock: {},
 		resetSponsorblock: {},

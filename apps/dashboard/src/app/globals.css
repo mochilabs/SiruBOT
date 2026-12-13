@@ -723,6 +723,7 @@
 	--pane-list: 16rem;
 	--pane-support: 22.5rem;
 	--pane-sticky-top: calc(var(--navbar-h) + 1rem);
+	--pane-max-h: calc(100svh - var(--pane-sticky-top) - 1rem);
 	--page-margin: 1rem;
 	--page-max-xl: 100rem;
 }

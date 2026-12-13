@@ -23,9 +23,7 @@ export async function buildIdlePanelView(deps: LavalinkDeps, logger: Logger<ILog
 		async () => guild.themePreset,
 		() =>
 			panelIdleView({
-				inputPlay: guild.textChannelInputPlay,
-				inputMode: guild.textChannelMode === 'select' ? 'select' : 'play',
-				deleteInput: guild.textChannelDeleteInput,
+				inputMode: guild.panelInputMode === 'select' ? 'select' : 'play',
 				djRoleId: guild.djRoleId,
 				recent,
 				dashboardUrl: lavalinkConfig(deps).dashboardUrl,
@@ -49,7 +47,7 @@ export async function fetchPinnedPanelMessage(deps: LavalinkDeps, player: Custom
 		if (!player.textChannelId) return null;
 		const [channelId, messageId] = await Promise.all([
 			guildChannels.getPanelChannel(deps.guildService, player.guildId),
-			guildChannels.getTextMessage(deps.guildService, player.guildId)
+			guildChannels.getPanelMessage(deps.guildService, player.guildId)
 		]);
 		if (!channelId || !messageId || channelId !== player.textChannelId) return null;
 		const channel = deps.client.channels.cache.get(channelId);
@@ -69,7 +67,7 @@ export async function syncPinnedPanel(
 	sendLiveController: (player: CustomPlayer) => Promise<void>
 ): Promise<void> {
 	try {
-		const oldMessageId = await guildChannels.getTextMessage(deps.guildService, guildId);
+		const oldMessageId = await guildChannels.getPanelMessage(deps.guildService, guildId);
 		const channelId = await guildChannels.getPanelChannel(deps.guildService, guildId);
 		const player = deps.audio?.getPlayer?.(guildId);
 		const playing = Boolean(player?.queue.current);
@@ -93,8 +91,8 @@ export async function syncPinnedPanel(
 		}
 
 		// Clear stored ID before deleting so messageDelete doesn't recreate the panel.
-		await guildChannels.setTextMessage(deps.guildService, guildId, null);
-		const oldChannelId = previousChannelId ?? channelId ?? (await guildChannels.getDefaultTextChannel(deps.guildService, guildId));
+		await guildChannels.setPanelMessage(deps.guildService, guildId, null);
+		const oldChannelId = previousChannelId ?? channelId ?? (await guildChannels.getPanelChannel(deps.guildService, guildId));
 		if (oldMessageId && oldChannelId) {
 			const oldChannel = deps.client.channels.cache.get(oldChannelId);
 			if (oldChannel?.isTextBased() && 'messages' in oldChannel) {
@@ -117,7 +115,7 @@ export async function syncPinnedPanel(
 			flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications],
 			allowedMentions: { roles: [], users: [] }
 		});
-		await guildChannels.setTextMessage(deps.guildService, guildId, message.id);
+		await guildChannels.setPanelMessage(deps.guildService, guildId, message.id);
 	} catch (error) {
 		logger.warn(`Failed to sync panel for guild ${guildId}:`, error);
 	}

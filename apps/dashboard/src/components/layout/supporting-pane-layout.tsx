@@ -17,7 +17,7 @@ export function SupportingPaneLayout({ main, support, supportLabel, stickySuppor
 				className={cn(
 					"min-w-0",
 					stickySupport &&
-						"expanded:sticky expanded:top-(--pane-sticky-top) expanded:max-h-[calc(100svh-var(--pane-sticky-top)-1rem)] expanded:self-start expanded:overflow-y-auto",
+						"expanded:sticky expanded:top-(--pane-sticky-top) expanded:max-h-(--pane-max-h) expanded:self-start expanded:overflow-y-auto",
 				)}
 			>
 				{support}

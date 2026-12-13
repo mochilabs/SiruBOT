@@ -11,7 +11,6 @@ import { AppError } from '../../../../lib/appError.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
 import { actorFromMember } from '../../application/actor.ts';
-import { trackPlayFeedback } from '../utils/playFeedback.ts';
 import { RESULT_LIMIT, SELECT_TIMEOUT_MS } from '../utils/searchSelect.ts';
 import { usageFeatureKey } from '@sirubot/utils/modules';
 import { inGuildTheme } from '../../../../lib/guildThemeScope.ts';
@@ -52,22 +51,18 @@ export class CommandChannelListener extends Listener {
 
 		const guildId = message.guildId;
 		if (!(await isMessageFeatureEnabled(this.container.guildService, guildId, 'music-channel'))) return;
-		const pinned = await guildChannels.getDefaultTextChannel(this.container.guildService, guildId);
+		const pinned = await guildChannels.getPanelChannel(this.container.guildService, guildId);
 		if (!pinned || pinned !== message.channelId) return;
-		if (!(await guildChannels.getTextChannelInputPlay(this.container.guildService, guildId))) return;
-		const panelMode = (await guildChannels.getPanelChannel(this.container.guildService, guildId)) === message.channelId;
 
 		if (content.length > MAX_QUERY_LENGTH) {
-			await this.replyNotice(message, [errorView(`${emoji('error')} 검색어는 ${MAX_QUERY_LENGTH}자까지만 입력할 수 있어요.`)], panelMode);
+			await this.replyNotice(message, [errorView(`${emoji('error')} 검색어는 ${MAX_QUERY_LENGTH}자까지만 입력할 수 있어요.`)]);
 			return;
 		}
 
 		if (this.container.audio.nodeManager.nodes.filter((node) => node.connected).size === 0) {
-			await this.replyNotice(
-				message,
-				[await unexpectedErrorView(`${emoji('error')} 현재 사용 가능한 노드가 없어요. 잠시 후 다시 시도해 주세요.`)],
-				panelMode
-			);
+			await this.replyNotice(message, [
+				await unexpectedErrorView(`${emoji('error')} 현재 사용 가능한 노드가 없어요. 잠시 후 다시 시도해 주세요.`)
+			]);
 			return;
 		}
 
@@ -95,17 +90,17 @@ export class CommandChannelListener extends Listener {
 					};
 
 					this.container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'music-channel'));
-					const mode = await guildChannels.getTextChannelMode(this.container.guildService, guildId);
+					const mode = await guildChannels.getPanelInputMode(this.container.guildService, guildId);
 					if (mode === 'select') {
 						const found = await this.container.musicPlay.search(actor, input);
-						await this.runSelect(message, found.player, content, found.tracks.slice(0, RESULT_LIMIT), panelMode);
+						await this.runSelect(message, found.player, content, found.tracks.slice(0, RESULT_LIMIT));
 					} else {
-						const result = await this.container.musicPlay.play(actor, input, { kind: 'first' });
-						await this.replyPlayed(message, result.player, result.queued[0]!, result.wasIdle, panelMode);
+						await this.container.musicPlay.play(actor, input, { kind: 'first' });
+						await this.deleteInput(message);
 					}
 				} catch (error) {
 					if (error instanceof AppError) {
-						await this.replyNotice(message, [errorView(error.userMessage)], panelMode);
+						await this.replyNotice(message, [errorView(error.userMessage)]);
 						return;
 					}
 					throw error;
@@ -114,11 +109,11 @@ export class CommandChannelListener extends Listener {
 		);
 	}
 
-	private async replyNotice(message: Message, components: ContainerBuilder[], panelMode: boolean): Promise<void> {
+	/** Notices in the panel channel disappear with the input so the panel stays the last message. */
+	private async replyNotice(message: Message, components: ContainerBuilder[]): Promise<void> {
 		const reply = await message
 			.reply({ components, flags: [MessageFlags.IsComponentsV2], allowedMentions: { repliedUser: false } })
 			.catch(() => null);
-		if (!panelMode) return;
 		const timer = setTimeout(() => {
 			void reply?.delete().catch(() => null);
 			if (message.deletable) void message.delete().catch(() => null);
@@ -126,28 +121,14 @@ export class CommandChannelListener extends Listener {
 		timer.unref?.();
 	}
 
-	private async deleteInput(message: Message, panelMode: boolean): Promise<void> {
-		if (!panelMode || !message.deletable) return;
+	private async deleteInput(message: Message): Promise<void> {
+		if (!message.deletable) return;
 		await message.delete().catch((error) => {
 			this.container.logger.warn(`[commandChannel] failed to delete input message (guild ${message.guildId}): ${error}`);
 		});
 	}
 
-	private async replyPlayed(message: Message, player: Player, track: Track | UnresolvedTrack, wasIdle: boolean, panelMode: boolean): Promise<void> {
-		if (panelMode) {
-			await this.deleteInput(message, true);
-			return;
-		}
-		await message
-			.reply({
-				components: await trackPlayFeedback(player, track, message.author.id, wasIdle),
-				flags: [MessageFlags.IsComponentsV2],
-				allowedMentions: { repliedUser: false, users: [], roles: [] }
-			})
-			.catch(() => null);
-	}
-
-	private async runSelect(message: Message, player: Player, query: string, tracks: (Track | UnresolvedTrack)[], panelMode: boolean): Promise<void> {
+	private async runSelect(message: Message, player: Player, query: string, tracks: (Track | UnresolvedTrack)[]): Promise<void> {
 		const selectMessage = await message
 			.reply({
 				components: [searchView.searchResults(query, tracks)],
@@ -158,26 +139,15 @@ export class CommandChannelListener extends Listener {
 		if (!selectMessage) return;
 
 		const handleTimeout = async () => {
-			if (panelMode) await selectMessage.delete().catch(() => null);
-			else await selectMessage.edit({ components: [searchView.searchTimeout()], flags: [MessageFlags.IsComponentsV2] }).catch(() => null);
-			await this.deleteInput(message, panelMode);
+			await selectMessage.delete().catch(() => null);
+			await this.deleteInput(message);
 		};
 
 		const handleCancel = async (collected: ButtonInteraction<'cached'>, session: ComponentSession) => {
 			if (!session.settle('cancel')) return;
-			if (panelMode) {
-				await collected.deferUpdate().catch(() => null);
-				await selectMessage.delete().catch(() => null);
-			} else {
-				await collected
-					.update({
-						components: [searchView.searchCancelled()],
-						flags: [MessageFlags.IsComponentsV2],
-						allowedMentions: { users: [], roles: [] }
-					})
-					.catch(() => null);
-			}
-			await this.deleteInput(message, panelMode);
+			await collected.deferUpdate().catch(() => null);
+			await selectMessage.delete().catch(() => null);
+			await this.deleteInput(message);
 		};
 
 		const handleSelect = async (selectInteraction: StringSelectMenuInteraction<'cached'>, session: ComponentSession) => {
@@ -198,17 +168,9 @@ export class CommandChannelListener extends Listener {
 			if (!session.settle('select')) return;
 
 			try {
-				const { wasIdle } = await this.container.musicPlay.enqueue(player, selected);
-				await this.deleteInput(message, panelMode);
-				if (panelMode) await selectMessage.delete().catch(() => null);
-				else
-					await selectInteraction
-						.editReply({
-							components: await trackPlayFeedback(player, selected, message.author.id, wasIdle),
-							flags: [MessageFlags.IsComponentsV2],
-							allowedMentions: { users: [], roles: [] }
-						})
-						.catch(() => null);
+				await this.container.musicPlay.enqueue(player, selected);
+				await this.deleteInput(message);
+				await selectMessage.delete().catch(() => null);
 				await this.container.musicPlay.startPlayback(player);
 			} catch (error) {
 				this.container.logger.error(`[commandChannel] failed to play selected track (guild ${message.guildId}): ${error}`);

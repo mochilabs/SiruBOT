@@ -157,11 +157,11 @@ export function GuildEditForm({
             className="font-mono text-xs"
           />
         </Field>
-        <Field label="기본 텍스트 채널 ID (명령어 허용·상시 패널)">
+        <Field label="고정 패널 채널 ID">
           <Input
-            value={current.textChannelId ?? ""}
-            onChange={(e) => setDraft((prev) => ({ ...prev, textChannelId: e.target.value || null }))}
-            placeholder="비우면 모든 텍스트 채널 허용"
+            value={current.panelChannelId ?? ""}
+            onChange={(e) => setDraft((prev) => ({ ...prev, panelChannelId: e.target.value || null }))}
+            placeholder="비우면 패널 없음"
             className="font-mono text-xs"
           />
         </Field>

@@ -19,7 +19,7 @@ export function createGuildSettingsInvalidationListener(): RedisBinding {
 	return createRedisEventListener(guildSettingsInvalidateEvent, ({ event, logger }) => {
 		const { guildId } = event;
 		// 무효화 전에 이전 채널을 읽어야 패널 이동 여부를 알 수 있어요
-		const previousTextChannelId = container.guildService.peekCached(guildId)?.textChannelId ?? null;
+		const previousPanelChannelId = container.guildService.peekCached(guildId)?.panelChannelId ?? null;
 		container.guildService.invalidate(guildId);
 		container.starboardService.invalidateSettings(guildId);
 		container.customCommandStore.clearGuildCustomCommandsCache(guildId);
@@ -27,7 +27,7 @@ export function createGuildSettingsInvalidationListener(): RedisBinding {
 		logger.debug(`길드 설정 캐시 무효화: ${guildId}`);
 		if (event.reason === 'mixer') void applyMixerToPlayer(guildId, logger);
 		if (event.reason === 'panel' && container.client.guilds.cache.has(guildId)) {
-			void container.lavalink.playerNotifier.syncPanel(guildId, previousTextChannelId);
+			void container.lavalink.playerNotifier.syncPanel(guildId, previousPanelChannelId);
 		}
 	});
 }

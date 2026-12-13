@@ -14,8 +14,7 @@ import { runSubcommandPreconditions } from '../../../../lib/subcommandDispatcher
 	enabled: true,
 	name: 'queue',
 	description: 'View and manage the music queue.',
-	fullCategory: ['음악'],
-	preconditions: ['TextChannelAllowed']
+	fullCategory: ['음악']
 })
 export class QueueCommand extends Command {
 	public override registerApplicationCommands(registry: Command.Registry) {

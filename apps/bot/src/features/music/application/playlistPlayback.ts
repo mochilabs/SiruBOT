@@ -16,7 +16,7 @@ export type PlaylistPlaybackContext = {
 };
 
 export interface PlaylistPlaybackDeps {
-	getDefaultTextChannel: (guildId: string) => Promise<string | null>;
+	getPanelChannel: (guildId: string) => Promise<string | null>;
 	audioService: AudioService;
 	getAudio: () => LavalinkManager<CustomPlayer>;
 	logger?: { warn(message: string): void };
@@ -90,7 +90,7 @@ async function playSavedTracks(
 	loading.add(context.guildId);
 	let handedOff = false;
 	try {
-		const textChannel = await deps.getDefaultTextChannel(context.guildId);
+		const textChannel = await deps.getPanelChannel(context.guildId);
 		if (textChannel && textChannel !== context.channelId) return deny('forbidden', `재생은 <#${textChannel}>에서 실행해 주세요.`);
 		if (!tracks.length) return deny('invalid_input', '목록이 비어 있어요. 먼저 곡을 추가해 주세요.');
 		const node = deps.getAudio().nodeManager.leastUsedNodes('players')[0];

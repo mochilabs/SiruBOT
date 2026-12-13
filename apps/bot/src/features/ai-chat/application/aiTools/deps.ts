@@ -24,16 +24,14 @@ import type {
 	ChannelToggleFeature,
 	ChatToolSettings,
 	MixerSettings,
-	TextChannelMode
+	PanelInputMode
 } from '../../../../services/guildSettings/types.ts';
 
 export interface AiToolSettingsPort {
-	getDefaultTextChannel: (guildId: string) => Promise<string | null>;
-	setDefaultTextChannel: (guildId: string, channelId: string | null) => Promise<unknown>;
+	getPanelChannel: (guildId: string) => Promise<string | null>;
+	setPanelChannel: (guildId: string, channelId: string | null) => Promise<unknown>;
 	setDefaultVoiceChannel: (guildId: string, channelId: string | null) => Promise<unknown>;
-	setTextChannelInputPlay: (guildId: string, enabled: boolean) => Promise<unknown>;
-	setTextChannelMode: (guildId: string, mode: TextChannelMode) => Promise<unknown>;
-	setTextChannelDeleteInput: (guildId: string, deleteInput: boolean) => Promise<unknown>;
+	setPanelInputMode: (guildId: string, mode: PanelInputMode) => Promise<unknown>;
 	setDJRole: (guildId: string, roleId: string | null) => Promise<unknown>;
 	hasDJRole: (guildId: string, member: MemberPermissionPort) => Promise<boolean>;
 	getVolume: (guildId: string) => Promise<number>;

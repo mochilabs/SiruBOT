@@ -8,7 +8,7 @@ export const name = 'repeat';
 export const ko = '반복';
 export const description = '반복 모드를 설정해요. 모드를 비우면 현재 설정만 보여줘요.';
 export const descriptionEn = 'Set the repeat mode.';
-export const preconditions = ['TextChannelAllowed', 'NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
+export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
 
 export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {
 	return sub

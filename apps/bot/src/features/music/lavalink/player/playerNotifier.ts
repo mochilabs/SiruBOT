@@ -152,7 +152,7 @@ export class PlayerNotifier implements Stoppable {
 						flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications],
 						allowedMentions: { roles: [], users: [] }
 					});
-					if (pinnedChannel) await guildChannels.setTextMessage(this.deps.guildService, player.guildId, message.id).catch(() => null);
+					if (pinnedChannel) await guildChannels.setPanelMessage(this.deps.guildService, player.guildId, message.id).catch(() => null);
 				}
 			}
 

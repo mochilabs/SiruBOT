@@ -7,9 +7,9 @@ import {
 	JTC_TEMPLATE_MAX_LENGTH,
 	JTC_USER_LIMIT_RANGE,
 	MUSIC_VOLUME_RANGE,
+	PANEL_INPUT_MODES,
 	REPEAT_MODES,
 	SPONSORBLOCK_SEGMENTS,
-	TEXT_CHANNEL_MODES,
 	THEME_PRESETS,
 	TTS_ANNOUNCE_MODES,
 	TTS_DUCK_LEVEL_RANGE,
@@ -75,11 +75,9 @@ export const guildSettingsFieldsSchema = z.object({
 	enableController: z.boolean().optional(),
 	sponsorBlockSegments: z.array(z.enum(SPONSORBLOCK_SEGMENTS, "SponsorBlock 구간이 잘못됐어요.")).max(SPONSORBLOCK_SEGMENTS.length).optional(),
 	djRoleId: nullableSnowflake.optional(),
-	textChannelId: nullableSnowflake.optional(),
+	panelChannelId: nullableSnowflake.optional(),
 	voiceChannelId: nullableSnowflake.optional(),
-	textChannelInputPlay: z.boolean().optional(),
-	textChannelMode: z.enum(TEXT_CHANNEL_MODES, "채팅 입력 재생 동작이 잘못됐어요.").optional(),
-	textChannelDeleteInput: z.boolean().optional(),
+	panelInputMode: z.enum(PANEL_INPUT_MODES, "패널 입력 동작이 잘못됐어요.").optional(),
 	jtcEnabled: z.boolean().optional(),
 	jtcCategoryId: nullableSnowflake.optional(),
 	jtcMarkerChannelId: nullableSnowflake.optional(),
@@ -116,6 +114,12 @@ export const guildSettingsFieldsSchema = z.object({
 	embedFixEnabled: z.boolean("임베드 복구 기본값이 잘못됐어요.").optional(),
 	embedFixEnabledChannelIds: channelValueList("켠"),
 	embedFixDisabledChannelIds: channelValueList("끈"),
+	musicCommandsEnabled: z.boolean("음악 명령어 기본값이 잘못됐어요.").optional(),
+	musicCommandsEnabledChannelIds: channelValueList("켠"),
+	musicCommandsDisabledChannelIds: channelValueList("끈"),
+	commandsEnabled: z.boolean("명령어 기본값이 잘못됐어요.").optional(),
+	commandsEnabledChannelIds: channelValueList("켠"),
+	commandsDisabledChannelIds: channelValueList("끈"),
 	embedFixSites: z
 		.array(z.enum(EMBED_FIX_SITES, "임베드 복구 사이트가 잘못됐어요."))
 		.max(EMBED_FIX_SITES.length, `사이트는 최대 ${EMBED_FIX_SITES.length}개까지 선택할 수 있어요.`)
@@ -131,7 +135,13 @@ export const guildSettingsFieldsSchema = z.object({
 });
 
 export const guildSettingsSchema = guildSettingsFieldsSchema.superRefine((body, ctx) =>
-	rejectChannelOverlap(body, ctx, [CHANNEL_TOGGLE_FIELDS.emojiEnlarge, CHANNEL_TOGGLE_FIELDS.quote, CHANNEL_TOGGLE_FIELDS.embedFix]),
+	rejectChannelOverlap(body, ctx, [
+		CHANNEL_TOGGLE_FIELDS.emojiEnlarge,
+		CHANNEL_TOGGLE_FIELDS.quote,
+		CHANNEL_TOGGLE_FIELDS.embedFix,
+		CHANNEL_TOGGLE_FIELDS.musicCommands,
+		CHANNEL_TOGGLE_FIELDS.commands,
+	]),
 );
 
 export const GUILD_SETTING_KEYS = Object.keys(guildSettingsSchema.shape);

@@ -10,9 +10,7 @@ export interface PanelRecentTrack {
 }
 
 export interface PanelIdleOptions {
-	inputPlay: boolean;
 	inputMode: 'play' | 'select';
-	deleteInput: boolean;
 	djRoleId: string | null;
 	recent: PanelRecentTrack[];
 	dashboardUrl: string | null;
@@ -20,12 +18,10 @@ export interface PanelIdleOptions {
 }
 
 export function panelIdleView(options: PanelIdleOptions) {
-	const usage = options.inputPlay
-		? `이 채널에 **곡 제목이나 링크**를 입력하면 ${options.inputMode === 'select' ? '검색 결과 5개 중 골라서' : '바로'} 재생해요.`
-		: '`/재생`으로 곡을 틀어 보세요. 채널 설정에서 **채팅 입력 재생**을 켜면 곡 제목만 입력해도 재생해요.';
+	const usage = `이 채널에 **곡 제목이나 링크**를 입력하면 ${options.inputMode === 'select' ? '검색 결과 5개 중 골라서' : '바로'} 재생해요.`;
 	const settings = [
 		`${emoji('cd')} DJ 역할: ${options.djRoleId ? `<@&${options.djRoleId}>` : '없음'}`,
-		`${emoji('inbox_tray')} 입력 재생: ${options.inputPlay ? `켜짐 (${options.inputMode === 'select' ? '선택' : '즉시'}${options.deleteInput ? ' · 패널 모드' : ''})` : '꺼짐'}`
+		`${emoji('inbox_tray')} 입력: ${options.inputMode === 'select' ? '선택 재생' : '즉시 재생'}`
 	].join(' · ');
 
 	const container = createContainer().addTextDisplayComponents(

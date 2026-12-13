@@ -67,6 +67,7 @@ describe("server-tabs", () => {
 			home: null,
 			channels: null,
 			"channel-features": null,
+			"command-channels": null,
 			social: null,
 			profile: null,
 			assets: null,

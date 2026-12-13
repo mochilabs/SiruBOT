@@ -3,6 +3,7 @@ import {
 	channelToggleValue,
 	resolveChannelToggle,
 	setChannelToggleDefault,
+	setChannelToggleValue,
 } from "@sirubot/utils/guildSettingsContract";
 
 import { sortChannelsForDisplay } from "@/lib/channel-order";
@@ -141,4 +142,21 @@ export function isException(toggle: ChannelToggle, channelId: string): boolean {
 /** The value a channel switch writes: landing on the default clears the channel's own value. */
 export function channelSwitchValue(toggle: ChannelToggle, next: boolean): boolean | null {
 	return next === toggle.enabled ? null : next;
+}
+
+/** Sets several channels at once: true/false switches each one, null returns each to the default. */
+export function setChannelsValue(toggle: ChannelToggle, channelIds: readonly string[], next: boolean | null): ChannelToggle {
+	return channelIds.reduce((current, channelId) => setChannelToggleValue(current, channelId, next === null ? null : channelSwitchValue(current, next)), toggle);
+}
+
+export interface SelectionCounts {
+	on: number;
+	off: number;
+	/** Channels whose own value differs from the default. */
+	exceptions: number;
+}
+
+export function countSelection(toggle: ChannelToggle, channelIds: readonly string[]): SelectionCounts {
+	const on = channelIds.filter((channelId) => resolveChannelToggle(toggle, channelId)).length;
+	return { on, off: channelIds.length - on, exceptions: channelIds.filter((channelId) => isException(toggle, channelId)).length };
 }

@@ -13,15 +13,17 @@ vi.mock("@/hooks/use-session-redirect", () => ({ useSessionExpiredRedirect: () =
 
 const saved: GuildSettings = {
   volume: 100, ttsVolume: 100, ttsDuckLevel: 0.2, repeat: "off", related: false, enableController: true,
-  sponsorBlockSegments: ["sponsor", "intro"], djRoleId: null, textChannelId: null,
-  voiceChannelId: null, textChannelInputPlay: false, textChannelMode: "play",
-  textChannelDeleteInput: false, jtcEnabled: false, jtcCategoryId: null,
+  sponsorBlockSegments: ["sponsor", "intro"], djRoleId: null, panelChannelId: null,
+  voiceChannelId: null, panelInputMode: "play",
+  jtcEnabled: false, jtcCategoryId: null,
   jtcMarkerChannelId: null, jtcTemplate: "{user}의 방", jtcUserLimit: 0,
   silenceSkip: false, crossfadeEnabled: false, automixEnabled: false, crossfadeMs: 500,
   normalizationEnabled: false, ttsAnnounceMode: "sequential",
   emojiEnlargeEnabled: false, emojiEnlargeEnabledChannelIds: [], emojiEnlargeDisabledChannelIds: [],
   quoteEnabled: false, quoteEnabledChannelIds: [], quoteDisabledChannelIds: [],
   embedFixEnabled: false, embedFixEnabledChannelIds: [], embedFixDisabledChannelIds: [],
+  musicCommandsEnabled: true, musicCommandsEnabledChannelIds: [], musicCommandsDisabledChannelIds: [],
+  commandsEnabled: true, commandsEnabledChannelIds: [], commandsDisabledChannelIds: [],
   embedFixSites: ["x", "instagram", "booth"], embedFixSuppressOriginal: false, embedFixTranslateLang: "off",
   countingEnabled: false, countingChannelId: null, flightEnabled: false, themePreset: "pink", disabledModules: [],
 };

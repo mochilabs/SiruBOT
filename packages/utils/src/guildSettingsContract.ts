@@ -42,12 +42,13 @@ export function isRepeatMode(value: string): value is RepeatModeSetting {
 	return (REPEAT_MODES as readonly string[]).includes(value);
 }
 
-export const TEXT_CHANNEL_MODES = ['play', 'select'] as const;
-export type TextChannelModeSetting = (typeof TEXT_CHANNEL_MODES)[number];
-export const TEXT_CHANNEL_MODE_DEFAULT: TextChannelModeSetting = 'play';
+/** What a message in the panel channel does: play the first result, or offer a search pick. */
+export const PANEL_INPUT_MODES = ['play', 'select'] as const;
+export type PanelInputMode = (typeof PANEL_INPUT_MODES)[number];
+export const PANEL_INPUT_MODE_DEFAULT: PanelInputMode = 'play';
 
-export function normalizeTextChannelMode(value: string | null | undefined): TextChannelModeSetting {
-	return value && (TEXT_CHANNEL_MODES as readonly string[]).includes(value) ? (value as TextChannelModeSetting) : TEXT_CHANNEL_MODE_DEFAULT;
+export function normalizePanelInputMode(value: string | null | undefined): PanelInputMode {
+	return value && (PANEL_INPUT_MODES as readonly string[]).includes(value) ? (value as PanelInputMode) : PANEL_INPUT_MODE_DEFAULT;
 }
 
 export const TTS_ANNOUNCE_MODES = ['sequential', 'parallel', 'interrupt'] as const;
@@ -81,7 +82,7 @@ export const JTC_TEMPLATE_MAX_LENGTH = 100;
 
 // Channel-scoped features: a server default plus explicit per-channel on/off values.
 // A channel with no value follows the server default, so channels created later follow it too.
-export const CHANNEL_TOGGLE_FEATURES = ['ai', 'tts', 'emojiEnlarge', 'quote', 'embedFix'] as const;
+export const CHANNEL_TOGGLE_FEATURES = ['ai', 'tts', 'emojiEnlarge', 'quote', 'embedFix', 'musicCommands', 'commands'] as const;
 export type ChannelToggleFeature = (typeof CHANNEL_TOGGLE_FEATURES)[number];
 
 export const CHANNEL_TOGGLE_FIELDS = {
@@ -93,7 +94,13 @@ export const CHANNEL_TOGGLE_FIELDS = {
 		disabledChannelIds: 'emojiEnlargeDisabledChannelIds'
 	},
 	quote: { enabled: 'quoteEnabled', enabledChannelIds: 'quoteEnabledChannelIds', disabledChannelIds: 'quoteDisabledChannelIds' },
-	embedFix: { enabled: 'embedFixEnabled', enabledChannelIds: 'embedFixEnabledChannelIds', disabledChannelIds: 'embedFixDisabledChannelIds' }
+	embedFix: { enabled: 'embedFixEnabled', enabledChannelIds: 'embedFixEnabledChannelIds', disabledChannelIds: 'embedFixDisabledChannelIds' },
+	musicCommands: {
+		enabled: 'musicCommandsEnabled',
+		enabledChannelIds: 'musicCommandsEnabledChannelIds',
+		disabledChannelIds: 'musicCommandsDisabledChannelIds'
+	},
+	commands: { enabled: 'commandsEnabled', enabledChannelIds: 'commandsEnabledChannelIds', disabledChannelIds: 'commandsDisabledChannelIds' }
 } as const satisfies Record<ChannelToggleFeature, { enabled: string; enabledChannelIds: string; disabledChannelIds: string }>;
 
 /** Server default when a guild has no row yet (matches the Prisma column defaults). */
@@ -102,7 +109,9 @@ export const CHANNEL_TOGGLE_DEFAULT_ENABLED: Record<ChannelToggleFeature, boolea
 	tts: false,
 	emojiEnlarge: false,
 	quote: false,
-	embedFix: false
+	embedFix: false,
+	musicCommands: true,
+	commands: true
 };
 
 export interface ChannelToggle {

@@ -68,19 +68,20 @@ Build: TypeScript + tsup (`scripts/tsup.config.ts`), extends root `tsconfig.base
 - Extend `AllFlowsPrecondition` (works for chat input, context menu, message). Must implement `chatInputRun(interaction)`, `contextMenuRun(interaction)`, `messageRun(message)`.
 - Return `this.ok()` or `this.error({ message, context })`; `context.ephemeral: true` = show only to user; `context.silent: true` = don't show (e.g. OwnerOnly).
 - File `PreconditionName.ts` (PascalCase). Sapphire resolves by **piece name = file name** (without `.ts`), not class name: `OwnerOnly.ts` exports `OwnerOnlyPrecondition`, `ManageGuild.ts` exports `ManageGuildPrecondition`, yet referenced as `'OwnerOnly'` / `'ManageGuild'`.
-- Use `get #message()` getter for the message (class field would evaluate before app emoji mapping loads; convention from `VoiceConnected.ts`); `TextChannelAllowed` builds messages inline instead. Private `createError()` helper per class (`NodeAvailable.ts`); omit if calling `this.error(...)` directly.
+- Use `get #message()` getter for the message (class field would evaluate before app emoji mapping loads; convention from `VoiceConnected.ts`); `CommandChannelAllowed` builds messages inline instead. Private `createError()` helper per class (`NodeAvailable.ts`); omit if calling `this.error(...)` directly.
 - Container access: `db` (PrismaClient), `audio` (LavalinkManager), `client`, `logger`, `redisStore`.
-- Reuse `guildService.getDefaultTextChannel(guildId)` (60s TTL cache) instead of hitting Prisma per command (see `TextChannelAllowed.ts`).
+- Read guild settings through `container.guildService.getGuild(guildId)` (cached) instead of hitting Prisma per command (see `discord/preconditions/CommandChannelAllowed.ts`).
 - Owner check: `isOwner(userId)` from `lib/owners.ts` (reads `getConfig().discord.owners`). Never read `process.env` or call `envParse*` in a piece; use `getConfig()` from `lib/config.ts`.
 - Voice checks: `interaction.member.voice.channelId`; bot perms via `channel.permissionsFor(interaction.guild.members.me).has(PermissionsBitField.Flags.Connect)`.
 
 ### Existing preconditions
-Audio: `TextChannelAllowed` (guild's configured text channel), `NodeAvailable` (≥1 Lavalink node connected), `VoiceConnected` (user in voice), `SameVoiceChannel`, `MemberListenable` (user not deafened), `DJOrAlone`, `SongPlaying`.
+Global (run for every command by `position`): `ModuleEnabled` (module switched off), `CommandChannelAllowed` (command channel toggles; panel channel always allows music commands; admin commands and help are exempt).
+Audio: `NodeAvailable` (≥1 Lavalink node connected), `VoiceConnected` (user in voice), `SameVoiceChannel`, `MemberListenable` (user not deafened), `DJOrAlone`, `SongPlaying`.
 General: `OwnerOnly` (OWNERS env), `ManageGuild`.
 
 ### Attaching — order is a fragile contract, run in array order
 Common audio chain, in order:
-`TextChannelAllowed, NodeAvailable, VoiceConnected, SameVoiceChannel, MemberListenable`
+`NodeAvailable, VoiceConnected, SameVoiceChannel, MemberListenable`
 - Subcommand-level `export const preconditions` (main path; `music.ts` `chatInputRun` runs each via `runSubcommandPreconditions`, e.g. `subcommands/play.ts`).
-- Command-level `preconditions` in `@ApplyOptions` — few commands: `queue.ts`/`mixer.ts` (`TextChannelAllowed`), `nowplaying.ts` (`TextChannelAllowed, NodeAvailable, SongPlaying`).
+- Command-level `preconditions` in `@ApplyOptions` — few commands: `nowplaying.ts` (`NodeAvailable, SongPlaying`).
 If any fails, the command is blocked.

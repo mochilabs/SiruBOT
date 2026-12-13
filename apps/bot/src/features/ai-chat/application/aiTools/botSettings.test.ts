@@ -8,10 +8,10 @@ const mocks = vi.hoisted(() => ({
 	getAiSettings: vi.fn(),
 	getTtsSettings: vi.fn(),
 	getChatToolSettings: vi.fn(),
-	setDefaultTextChannel: vi.fn(),
+	setPanelChannel: vi.fn(),
 	setDefaultVoiceChannel: vi.fn(),
 	setPinnedChannel: vi.fn(),
-	setTextChannelMode: vi.fn(),
+	setPanelInputMode: vi.fn(),
 	setTextChannelDeleteInput: vi.fn(),
 	setDJRole: vi.fn(),
 	setJtcEnabled: vi.fn(),
@@ -34,7 +34,7 @@ const deps = {
 	musicPort: { checkManageGuild: mocks.checkManageGuild } as never,
 	guildService: { getGuild: mocks.getGuild } as never,
 	settings: {
-		getDefaultTextChannel: vi.fn().mockResolvedValue(null),
+		getPanelChannel: vi.fn().mockResolvedValue(null),
 		getJtcSettings: mocks.getJtcSettings,
 		setJtcEnabled: mocks.setJtcEnabled,
 		setJtcTemplate: mocks.setJtcTemplate,
@@ -46,10 +46,10 @@ const deps = {
 		setChannelFeatureEnabled: mocks.setChannelFeatureEnabled,
 		setCountingEnabled: mocks.setCountingEnabled,
 		setCountingChannel: mocks.setCountingChannel,
-		setDefaultTextChannel: mocks.setDefaultTextChannel,
+		setPanelChannel: mocks.setPanelChannel,
 		setDefaultVoiceChannel: mocks.setDefaultVoiceChannel,
 		setTextChannelInputPlay: vi.fn(),
-		setTextChannelMode: mocks.setTextChannelMode,
+		setPanelInputMode: mocks.setPanelInputMode,
 		setTextChannelDeleteInput: mocks.setTextChannelDeleteInput,
 		setDJRole: mocks.setDJRole,
 		updateTtsVolume: mocks.updateTtsVolume,
@@ -119,11 +119,13 @@ describe('botSettingsGetTool', () => {
 		mockRoles.set('r-dj-1', { id: 'r-dj-1', name: 'DJ' });
 
 		mocks.getGuild.mockResolvedValue({
-			textChannelId: 'c-text-1',
+			panelChannelId: 'c-text-1',
 			voiceChannelId: null,
 			pinnedChannelId: null,
-			textChannelMode: 'play',
-			textChannelDeleteInput: false,
+			panelInputMode: 'play',
+			musicCommandsEnabled: false,
+			musicCommandsEnabledChannelIds: ['c-text-1'],
+			musicCommandsDisabledChannelIds: [],
 			djRoleId: 'r-dj-1',
 			jtcEnabled: true,
 			jtcCategoryId: null,
@@ -155,7 +157,8 @@ describe('botSettingsGetTool', () => {
 		const data = JSON.parse(raw);
 
 		expect(data.status).toBe('ok');
-		expect(data.channels.default_text).toEqual({ id: 'c-text-1', name: '음악채널' });
+		expect(data.channels.panel).toEqual({ id: 'c-text-1', name: '음악채널' });
+		expect(data.command_channels.music).toMatchObject({ default_enabled: false, enabled_channel_ids: ['c-text-1'] });
 		expect(data.dj_role).toEqual({ id: 'r-dj-1', name: 'DJ' });
 		expect(data.jtc.enabled).toBe(true);
 		expect(data.ai).toEqual({ default_enabled: true, enabled_channel_count: 0, disabled_channel_count: 1 });
@@ -209,34 +212,34 @@ describe('botSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		mocks.checkManageGuild.mockReturnValue(false);
 
 		const ctx = createMockContext();
-		await expect(botSettingsSetTool.execute({ default_text_channel: '채팅' }, ctx)).rejects.toThrow(
+		await expect(botSettingsSetTool.execute({ panel_channel: '채팅' }, ctx)).rejects.toThrow(
 			'봇 설정은 서버 관리(Manage Guild) 권한이 있는 멤버만 변경할 수 있어요.'
 		);
 	});
 
-	it('기본 텍스트 채널을 이름으로 찾아 설정한다', async () => {
+	it('고정 패널 채널을 이름으로 찾아 설정한다', async () => {
 		const ctx = createMockContext();
-		const raw = await botSettingsSetTool.execute({ default_text_channel: '채팅' }, ctx);
+		const raw = await botSettingsSetTool.execute({ panel_channel: '채팅' }, ctx);
 		const res = JSON.parse(raw);
 
 		expect(res.status).toBe('ok');
-		expect(mocks.setDefaultTextChannel).toHaveBeenCalledWith('test-guild', 'c-text-1');
-		expect(res.updated.default_text_channel).toEqual({ id: 'c-text-1', name: '채팅' });
+		expect(mocks.setPanelChannel).toHaveBeenCalledWith('test-guild', 'c-text-1');
+		expect(res.updated.panel_channel).toEqual({ id: 'c-text-1', name: '채팅' });
 	});
 
-	it('기본 텍스트 채널에 음성 채널을 지정하면 에러를 던진다', async () => {
+	it('고정 패널 채널에 음성 채널을 지정하면 에러를 던진다', async () => {
 		const ctx = createMockContext();
-		await expect(botSettingsSetTool.execute({ default_text_channel: '통화방' }, ctx)).rejects.toThrow('텍스트 채널이 아니에요');
+		await expect(botSettingsSetTool.execute({ panel_channel: '통화방' }, ctx)).rejects.toThrow('텍스트 채널이 아니에요');
 	});
 
-	it('기본 텍스트 채널을 "none"으로 전달하면 해제(null)한다', async () => {
+	it('고정 패널 채널을 "none"으로 전달하면 해제(null)한다', async () => {
 		const ctx = createMockContext();
-		const raw = await botSettingsSetTool.execute({ default_text_channel: 'none' }, ctx);
+		const raw = await botSettingsSetTool.execute({ panel_channel: 'none' }, ctx);
 		const res = JSON.parse(raw);
 
 		expect(res.status).toBe('ok');
-		expect(mocks.setDefaultTextChannel).toHaveBeenCalledWith('test-guild', null);
-		expect(res.updated.default_text_channel).toBeNull();
+		expect(mocks.setPanelChannel).toHaveBeenCalledWith('test-guild', null);
+		expect(res.updated.panel_channel).toBeNull();
 	});
 
 	it('DJ 역할을 멘션(<@&r-dj-1>) 또는 이름으로 설정하거나 해제한다', async () => {

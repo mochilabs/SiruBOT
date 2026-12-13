@@ -8,7 +8,7 @@ export const name = 'history';
 export const ko = '재생기록';
 export const description = '이 서버에서 재생된 최근 음악 기록을 보여줘요.';
 export const descriptionEn = 'Show recently played tracks in this server.';
-export const preconditions = ['TextChannelAllowed'];
+export const preconditions = [];
 
 export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {
 	return sub.setName(name).setNameLocalizations({ ko }).setDescription(descriptionEn).setDescriptionLocalizations({ ko: description });

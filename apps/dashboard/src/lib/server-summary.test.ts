@@ -87,7 +87,7 @@ describe("buildServerSummary", () => {
 		expect(summary).toEqual({
 			disabledModules: [],
 			features: {
-				channels: { textChannelId: null, voiceChannelId: null, inputPlay: false, hasDjRole: false },
+				channels: { panelChannelId: null, voiceChannelId: null, hasDjRole: false },
 				social: { total: 0, needsAttention: 0 },
 				profile: { themePreset: "pink" },
 				assets: { count: 0 },
@@ -106,6 +106,10 @@ describe("buildServerSummary", () => {
 				ai: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 },
 				emojiEnlarge: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 				quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
+				commandChannels: {
+					music: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 },
+					other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 },
+				},
 				embedFix: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 },
 				flight: { enabled: false },
 			},
@@ -119,9 +123,14 @@ describe("buildServerSummary", () => {
 	it("저장된 설정과 카운트를 정규화해 요약으로 모아요", async () => {
 		guildFindUnique.mockResolvedValue({
 			disabledModules: ["fun", "unknown-module"],
-			textChannelId: CH_TEXT,
+			panelChannelId: CH_TEXT,
 			voiceChannelId: CH_VOICE,
-			textChannelInputPlay: true,
+			musicCommandsEnabled: false,
+			musicCommandsEnabledChannelIds: [CH_TEXT],
+			musicCommandsDisabledChannelIds: [],
+			commandsEnabled: true,
+			commandsEnabledChannelIds: [],
+			commandsDisabledChannelIds: [],
 			djRoleId: ROLE_DJ,
 			themePreset: "purple",
 			volume: 45,
@@ -177,10 +186,13 @@ describe("buildServerSummary", () => {
 		expect(serverSummarySchema.safeParse(summary).success).toBe(true);
 		expect(summary.disabledModules).toEqual(["fun"]);
 		expect(summary.features.channels).toEqual({
-			textChannelId: CH_TEXT,
+			panelChannelId: CH_TEXT,
 			voiceChannelId: CH_VOICE,
-			inputPlay: true,
 			hasDjRole: true,
+		});
+		expect(summary.features.commandChannels).toEqual({
+			music: { enabled: false, enabledChannelCount: 1, disabledChannelCount: 0 },
+			other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 },
 		});
 		expect(summary.features.social).toEqual({ total: 3, needsAttention: 2 });
 		expect(summary.features.profile).toEqual({ themePreset: "purple" });

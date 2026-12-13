@@ -47,6 +47,7 @@ const BotProfileSettings = dynamic(() => import("./bot-profile-settings").then((
 const MusicSettings = dynamic(() => import("./music-settings").then((m) => m.MusicSettings), { loading: TabLoadingFallback });
 const ServerStatsTab = dynamic(() => import("./server-stats-tab"), { loading: TabLoadingFallback });
 const ChannelSettings = dynamic(() => import("./channel-settings").then((m) => m.ChannelSettings), { loading: TabLoadingFallback });
+const CommandChannelsSettings = dynamic(() => import("./command-channels-settings").then((m) => m.CommandChannelsSettings), { loading: TabLoadingFallback });
 const ChannelFeaturesSettings = dynamic(() => import("./channel-features-settings").then((m) => m.ChannelFeaturesSettings), { loading: TabLoadingFallback });
 const CountingSettings = dynamic(() => import("./counting-settings").then((m) => m.CountingSettings), { loading: TabLoadingFallback });
 const FlightSettings = dynamic(() => import("./flight-settings").then((m) => m.FlightSettings), { loading: TabLoadingFallback });
@@ -212,6 +213,8 @@ export function ServerDashboard({
         return <ChannelSettings guildId={guildId} />;
       case "channel-features":
         return <ChannelFeaturesSettings guildId={guildId} />;
+      case "command-channels":
+        return <CommandChannelsSettings guildId={guildId} />;
       case "social":
         return <SocialAlertsSettings guildId={guildId} visible={tab === "social"} />;
       case "profile":

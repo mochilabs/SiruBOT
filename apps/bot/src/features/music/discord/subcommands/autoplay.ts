@@ -8,7 +8,7 @@ export const name = 'autoplay';
 export const ko = '자동재생';
 export const description = '추천 곡 자동재생을 설정해요. 사용을 비우면 현재 설정만 보여줘요.';
 export const descriptionEn = 'Turn autoplay of related tracks on or off.';
-export const preconditions = ['TextChannelAllowed', 'NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
+export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
 
 export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {
 	return sub

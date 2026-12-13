@@ -38,7 +38,7 @@ vi.mock("@/lib/swr", async (importActual) => {
 const SAMPLE_SUMMARY: ServerSummary = {
 	disabledModules: [],
 	features: {
-		channels: { textChannelId: null, voiceChannelId: null, inputPlay: false, hasDjRole: false },
+		channels: { panelChannelId: null, voiceChannelId: null, hasDjRole: false },
 		social: { total: 0, needsAttention: 0 },
 		profile: { themePreset: "pink" },
 		assets: { count: 0 },
@@ -57,6 +57,7 @@ const SAMPLE_SUMMARY: ServerSummary = {
 		ai: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 },
 		emojiEnlarge: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 		quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
+		commandChannels: { music: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 }, other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 } },
 		embedFix: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 },
 		flight: { enabled: false },
 	},

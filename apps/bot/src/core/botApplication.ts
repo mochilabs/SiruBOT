@@ -264,7 +264,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			getAudio: () => container.audio,
 			getClient: () => container.client,
 			getMixerService: () => container.mixerService,
-			getDefaultTextChannel: (guildId) => guildChannels.getDefaultTextChannel(container.guildService, guildId)
+			getPanelChannel: (guildId) => guildChannels.getPanelChannel(container.guildService, guildId)
 		});
 		container.mixerService = new MixerService({
 			logger: appLogger,
@@ -285,7 +285,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		});
 		container.stoppables.push(container.sponsorBlockService);
 		container.playlistPlayback = createPlaylistPlayback({
-			getDefaultTextChannel: (guildId) => guildChannels.getDefaultTextChannel(container.guildService, guildId),
+			getPanelChannel: (guildId) => guildChannels.getPanelChannel(container.guildService, guildId),
 			audioService: container.audioService,
 			getAudio: () => container.audio,
 			logger: appLogger
@@ -360,12 +360,10 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			db: container.db,
 			guildService: svc,
 			settings: {
-				getDefaultTextChannel: (guildId) => guildChannels.getDefaultTextChannel(svc, guildId),
-				setDefaultTextChannel: (guildId, channelId) => guildChannels.setDefaultTextChannel(svc, guildId, channelId),
+				getPanelChannel: (guildId) => guildChannels.getPanelChannel(svc, guildId),
+				setPanelChannel: (guildId, channelId) => guildChannels.setPanelChannel(svc, guildId, channelId),
 				setDefaultVoiceChannel: (guildId, channelId) => guildChannels.setDefaultVoiceChannel(svc, guildId, channelId),
-				setTextChannelInputPlay: (guildId, enabled) => guildChannels.setTextChannelInputPlay(svc, guildId, enabled),
-				setTextChannelMode: (guildId, mode) => guildChannels.setTextChannelMode(svc, guildId, mode),
-				setTextChannelDeleteInput: (guildId, enabled) => guildChannels.setTextChannelDeleteInput(svc, guildId, enabled),
+				setPanelInputMode: (guildId, mode) => guildChannels.setPanelInputMode(svc, guildId, mode),
 				setDJRole: (guildId, roleId) => guildPlayback.setDJRole(svc, guildId, roleId),
 				hasDJRole: (guildId, member) => guildPlayback.hasDJRole(svc, guildId, member),
 				getVolume: (guildId) => guildPlayback.getVolume(svc, guildId),
