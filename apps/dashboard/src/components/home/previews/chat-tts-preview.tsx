@@ -68,7 +68,7 @@ export function ChatTtsPreview() {
 
 			<p className="mb-8 min-h-[4.5rem] pr-12 break-keep text-2xl font-bold leading-snug tracking-[-0.02em] sm:text-3xl">
 				<span className="text-foreground">{message.slice(0, read)}</span>
-				<span className="text-muted-foreground/40">{message.slice(read)}</span>
+				<span className="text-muted-foreground">{message.slice(read)}</span>
 			</p>
 
 			<div className="space-y-2">

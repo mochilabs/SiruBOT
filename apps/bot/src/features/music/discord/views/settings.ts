@@ -5,12 +5,12 @@ import { BOT_MODULES, isModuleDisabled } from '@sirubot/utils/modules';
 import { TRANSITION_LABELS, transitionMode } from '@sirubot/utils/mixerTransition';
 import { settingsId } from '../customIds.ts';
 import { jtcEmptyGraceText } from '../../../temp-voice/index.ts';
-import { normalizeAiMode, isChannelToggleEnabled } from '../../../../services/guildSettings/types.ts';
+import { readChannelToggle, resolveChannelToggle } from '../../../../services/guildSettings/types.ts';
 import { normalizeAnnounceMode } from '../../../../services/guildSettings/playback.ts';
 import { SETTINGS_ACTIONS } from '../settings/index.ts';
 import { buildBackButton, buildMusicSubNav } from '../settings/core.ts';
 import { chatToolEnabledIn, CHAT_TOOL_LABELS } from '../settings/chatTools.ts';
-import { AI_MODE_LABELS, ANNOUNCE_MODE_LABELS, SPONSORBLOCK_SEGMENTS, repeatLabels, sponsorBlockSegmentEmoji } from '../settings/labels.ts';
+import { ANNOUNCE_MODE_LABELS, channelToggleSummary, SPONSORBLOCK_SEGMENTS, repeatLabels, sponsorBlockSegmentEmoji } from '../settings/labels.ts';
 import {
 	isMusicSubpage,
 	type SettingsComponentAction,
@@ -122,7 +122,7 @@ function mainText(guild: Guild): string {
 		`${emoji('scroll')} **텍스트 채널**: ${guild.textChannelId ? `<#${guild.textChannelId}>` : '설정 안 됨'}`,
 		`${emoji('music_note')} **음성 채널**: ${guild.voiceChannelId ? `<#${guild.voiceChannelId}>` : '설정 안 됨'}`,
 		`${emoji('volume_up')} **임시 음성 채널**: ${onOff(guild.jtcEnabled)}`,
-		`${emoji('robot')} **AI 채팅**: ${AI_MODE_LABELS[normalizeAiMode(guild.aiMode)]}`,
+		`${emoji('robot')} **AI 채팅**: ${channelToggleSummary(readChannelToggle(guild, 'ai'))}`,
 		`${emoji('tools')} **기능 모듈**: ${moduleSummary(guild)}`
 	].join('\n');
 }
@@ -204,18 +204,18 @@ function audioText(guild: Guild): string {
 }
 
 function aiText(guild: Guild, ctx: SettingsViewContext): string {
-	const mode = normalizeAiMode(guild.aiMode);
+	const toggle = readChannelToggle(guild, 'ai');
 	const lines = [
 		`### ${emoji('robot')} AI 채팅 설정`,
 		`봇을 멘션해서 대화를 시작해요. 이 채널의 대화 문맥은 참여자들이 함께 사용해요.`,
 		``,
-		`**서버**: ${mode === 'channels' ? `특정 채널 (${guild.aiChannelIds.length}개)` : AI_MODE_LABELS[mode]}`
+		`**서버**: ${channelToggleSummary(toggle)}`
 	];
 	if (ctx.channelId) {
-		const active = isChannelToggleEnabled({ mode, channelIds: guild.aiChannelIds }, ctx.channelId);
+		const active = resolveChannelToggle(toggle, ctx.channelId);
 		lines.push(`**이 채널** <#${ctx.channelId}>: ${active ? '🟢 사용 가능' : '🔴 꺼짐'}`);
 	}
-	if (mode === 'channels') lines.push(`-# 특정 채널로 쓸 채널은 대시보드의 AI 탭에서 골라요.`);
+	lines.push(`-# 따로 정하지 않은 채널(새 채널 포함)은 서버 기본값을 따라요. 채널별 설정은 대시보드의 AI 탭에서 해요.`);
 	return lines.join('\n');
 }
 

@@ -3,7 +3,6 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { emoji } from '@sirubot/utils';
-import { collectOtherTextChannelIds } from '../../../../lib/textChannels.ts';
 import { handleTtsPronunciation, handleTtsSpeak } from '../ttsCommandHandlers.ts';
 import { buildTtsPanel } from '../ttsPanel.ts';
 import { TTS_CLIP_MAX_CHARS } from '../../application/chatTts.ts';
@@ -221,15 +220,14 @@ export class TtsCommand extends Command {
 			return;
 		}
 
-		// 끄기로 all → channels를 만들 때 남길 목록을 위해 서버의 나머지 텍스트 채널을 모아요.
-		const otherTextChannelIds = collectOtherTextChannelIds(interaction.guild, interaction.channelId);
+		// 이 채널 값만 기록해요. 다른 채널과 서버 기본값은 그대로예요.
 		const enabled = subcommand === 'on';
-		const result = await guildChatPolicy.setChannelTtsEnabled(
+		const result = await guildChatPolicy.setChannelFeatureEnabled(
 			this.container.guildService,
 			interaction.guildId,
+			'tts',
 			interaction.channelId,
-			enabled,
-			otherTextChannelIds
+			enabled
 		);
 
 		if (!enabled) {
@@ -242,8 +240,7 @@ export class TtsCommand extends Command {
 						label: '채팅 낭독',
 						enabled: false,
 						channelId: interaction.channelId,
-						mode: result.mode,
-						channelCount: result.channelIds.length
+						defaultEnabled: result.enabled
 					})
 				]
 			});
@@ -260,8 +257,7 @@ export class TtsCommand extends Command {
 						label: '채팅 낭독',
 						enabled: true,
 						channelId: interaction.channelId,
-						mode: result.mode,
-						channelCount: result.channelIds.length,
+						defaultEnabled: result.enabled,
 						hint: '다른 분들의 메시지도 읽으려면 각자 `/tts 설정`에서 낭독을 켜 주세요.'
 					})
 				]

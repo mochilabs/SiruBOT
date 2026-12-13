@@ -1,11 +1,13 @@
 import type { Guild as PrismaGuild } from "@sirubot/prisma";
-import { normalizeChatToolMode, normalizeEmbedFixSites, normalizeEmbedFixTranslateLang } from "@sirubot/utils/chatTools";
+import { normalizeEmbedFixSites, normalizeEmbedFixTranslateLang } from "@sirubot/utils/chatTools";
 import {
+	channelToggleColumns,
 	normalizeRepeatMode,
 	normalizeSponsorBlockSegments,
 	normalizeTextChannelMode,
 	normalizeThemePreset,
 	normalizeTtsAnnounceMode,
+	readChannelToggle,
 } from "@sirubot/utils/guildSettingsContract";
 import { sanitizeDisabledModules } from "@sirubot/utils/modules";
 
@@ -41,12 +43,9 @@ export function normalizeGuildSettings(guild: PrismaGuild | null): GuildSettings
 		crossfadeMs: guild.crossfadeMs,
 		normalizationEnabled: guild.normalizationEnabled,
 		ttsAnnounceMode: normalizeTtsAnnounceMode(guild.ttsAnnounceMode),
-		emojiEnlargeMode: normalizeChatToolMode(guild.emojiEnlargeMode),
-		emojiEnlargeChannelIds: guild.emojiEnlargeChannelIds,
-		quoteMode: normalizeChatToolMode(guild.quoteMode),
-		quoteChannelIds: guild.quoteChannelIds,
-		embedFixMode: normalizeChatToolMode(guild.embedFixMode),
-		embedFixChannelIds: guild.embedFixChannelIds,
+		...channelToggleColumns("emojiEnlarge", readChannelToggle(guild, "emojiEnlarge")),
+		...channelToggleColumns("quote", readChannelToggle(guild, "quote")),
+		...channelToggleColumns("embedFix", readChannelToggle(guild, "embedFix")),
 		embedFixSites: normalizeEmbedFixSites(guild.embedFixSites),
 		embedFixSuppressOriginal: guild.embedFixSuppressOriginal,
 		embedFixTranslateLang: normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang),

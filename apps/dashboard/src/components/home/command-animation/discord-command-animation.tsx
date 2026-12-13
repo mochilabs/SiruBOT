@@ -412,7 +412,7 @@ export function DiscordCommandAnimation({
               className={cn(
                 "shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 safeIndex === chip.slide
-                  ? "bg-discord-primary/20 text-discord-light ring-1 ring-discord-primary/40"
+                  ? "bg-discord-primary text-white"
                   : "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",
               )}
             >
@@ -423,7 +423,7 @@ export function DiscordCommandAnimation({
       </div>
 
       {showMembers && (
-        <aside className="hidden w-40 shrink-0 flex-col gap-3 overflow-hidden border-l border-discord-btn-active bg-discord-embed p-3 md:flex">
+        <div className="hidden w-40 shrink-0 flex-col gap-3 overflow-hidden bg-discord-embed p-3 md:flex">
           {MEMBER_GROUPS.map((group) => (
             <div key={group.name}>
               <p className="mb-1 px-1 text-2xs font-bold text-discord-text-muted">{group.name} — {group.members.length}</p>
@@ -437,13 +437,13 @@ export function DiscordCommandAnimation({
                       <span className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-discord-embed", MEMBER_STATUS[member.status])} aria-hidden />
                     </span>
                     <span className={cn("min-w-0 flex-1 truncate text-xs font-semibold", member.status === "offline" ? "text-discord-text-muted" : "text-discord-text")}>{member.name}</span>
-                    {member.role && <span className="shrink-0 rounded-sm bg-discord-btn-active px-1 py-px text-3xs font-bold text-discord-text-muted">{member.role}</span>}
+                    {member.role && <span className="shrink-0 rounded-sm bg-discord-btn-active px-1 py-px text-3xs font-bold text-discord-text">{member.role}</span>}
                   </li>
                 ))}
               </ul>
             </div>
           ))}
-        </aside>
+        </div>
       )}
 
       <MockCursor cursor={cursor} />

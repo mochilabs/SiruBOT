@@ -32,7 +32,7 @@ export function EqualizerBars({ playing }: { playing: boolean }) {
 
 export function Container({ children }: { children: ReactNode }) {
   return (
-    <div className="relative w-full max-w-lg overflow-hidden rounded-control bg-discord-embed py-3.5 pl-4 pr-3.5 shadow-sm">
+    <div className="relative w-full max-w-lg overflow-hidden rounded-control bg-discord-embed py-3.5 pl-4 pr-3.5">
       <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-primary-control" />
       <div className="space-y-2.5">{children}</div>
     </div>

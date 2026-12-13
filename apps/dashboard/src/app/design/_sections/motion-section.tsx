@@ -20,7 +20,7 @@ const QUEUE_ROWS = ["첫 번째 곡", "두 번째 곡", "세 번째 곡", "네 �
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="space-y-6 border-t border-border-subtle pt-6 first:border-t-0 first:pt-0">
-      <p className="text-xs font-semibold text-muted-foreground/70">{title}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{title}</p>
       {children}
     </div>
   );

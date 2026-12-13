@@ -552,7 +552,7 @@ describe('ChatTtsService — 단독 큐 drain·scrub·keep-alive', () => {
 			const player = makePlayer();
 			const handle = setTimeout(() => null, 10_000);
 			player.getData.mockReturnValue(handle);
-			mocks.guildChatPolicy.getTtsSettings.mockResolvedValue({ mode: 'all', channelIds: [] });
+			mocks.guildChatPolicy.getTtsSettings.mockResolvedValue({ enabled: true, enabledChannelIds: [], disabledChannelIds: [] });
 
 			await service.keepAliveForTts(player);
 
@@ -568,7 +568,7 @@ describe('ChatTtsService — 단독 큐 drain·scrub·keep-alive', () => {
 		try {
 			const service = new ChatTtsService(deps);
 			const player = makePlayer();
-			mocks.guildChatPolicy.getTtsSettings.mockResolvedValue({ mode: 'off', channelIds: [] });
+			mocks.guildChatPolicy.getTtsSettings.mockResolvedValue({ enabled: false, enabledChannelIds: [], disabledChannelIds: [] });
 
 			await service.keepAliveForTts(player);
 

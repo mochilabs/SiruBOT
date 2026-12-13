@@ -3,7 +3,7 @@ import { Events, Listener } from '@sapphire/framework';
 import { type ContainerBuilder, Message, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { MemoryCache, findEmbedFixLinks } from '@sirubot/utils';
 import { usageFeatureKey } from '@sirubot/utils/modules';
-import { isChannelToggleEnabled } from '../../../../services/guildService.ts';
+import { resolveChannelToggle } from '../../../../services/guildService.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
 import type { EmbedFixResolvedItem } from '../../application/embedFixService.ts';
@@ -42,7 +42,7 @@ export class EmbedFixListener extends Listener {
 		try {
 			if (!(await isMessageFeatureEnabled(this.container.guildService, message.guildId, 'embed-fix'))) return;
 			const settings = await guildChatPolicy.getChatToolSettings(this.container.guildService, message.guildId);
-			if (!isChannelToggleEnabled(settings.embedFix, message.channelId)) return;
+			if (!resolveChannelToggle(settings.embedFix, message.channelId)) return;
 
 			const links = findEmbedFixLinks(message.content, settings.embedFixSites);
 			if (links.length === 0) return;

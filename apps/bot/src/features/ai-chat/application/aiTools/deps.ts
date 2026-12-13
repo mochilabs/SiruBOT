@@ -19,7 +19,13 @@ import type { AiMemoryService } from '../aiMemoryService.ts';
 import type { DataApiClient } from '../../../../services/dataApiClient.ts';
 import type { GuildService } from '../../../../services/guildService.ts';
 import type { TtsAnnounceMode } from '../../../../services/guildSettings/playback.ts';
-import type { AiMode, ChatToolSettings, MixerSettings, TextChannelMode, TtsSettings } from '../../../../services/guildSettings/types.ts';
+import type {
+	ChannelToggle,
+	ChannelToggleFeature,
+	ChatToolSettings,
+	MixerSettings,
+	TextChannelMode
+} from '../../../../services/guildSettings/types.ts';
 
 export interface AiToolSettingsPort {
 	getDefaultTextChannel: (guildId: string) => Promise<string | null>;
@@ -50,16 +56,10 @@ export interface AiToolSettingsPort {
 	setJtcEnabled: (guildId: string, enabled: boolean) => Promise<unknown>;
 	setJtcTemplate: (guildId: string, template: string) => Promise<unknown>;
 	setJtcUserLimit: (guildId: string, userLimit: number) => Promise<unknown>;
-	getAiSettings: (guildId: string) => Promise<{ mode: AiMode; channelIds: string[] }>;
-	setAiMode: (guildId: string, mode: AiMode) => Promise<AiMode>;
-	setChannelAiEnabled: (
-		guildId: string,
-		channelId: string,
-		enabled: boolean,
-		allTextChannelIds: string[]
-	) => Promise<{ mode: AiMode; channelIds: string[] }>;
-	getTtsSettings: (guildId: string) => Promise<TtsSettings>;
-	setChannelTtsEnabled: (guildId: string, channelId: string, enabled: boolean, allTextChannelIds: string[]) => Promise<TtsSettings>;
+	getAiSettings: (guildId: string) => Promise<ChannelToggle>;
+	getTtsSettings: (guildId: string) => Promise<ChannelToggle>;
+	setFeatureDefaultEnabled: (guildId: string, feature: ChannelToggleFeature, enabled: boolean) => Promise<ChannelToggle>;
+	setChannelFeatureEnabled: (guildId: string, feature: ChannelToggleFeature, channelId: string, enabled: boolean) => Promise<ChannelToggle>;
 	getChatToolSettings: (guildId: string) => Promise<ChatToolSettings>;
 	setCountingEnabled: (guildId: string, enabled: boolean) => Promise<boolean>;
 	setCountingChannel: (guildId: string, channelId: string | null) => Promise<unknown>;

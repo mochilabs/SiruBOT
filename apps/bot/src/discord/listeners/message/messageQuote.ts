@@ -3,7 +3,7 @@ import { Events, Listener } from '@sapphire/framework';
 import { Message, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { type MessageLinkTarget, MemoryCache, parseMessageLinks } from '@sirubot/utils';
 import { messageQuoteView } from '../../views/messageQuote.ts';
-import { isChannelToggleEnabled } from '../../../services/guildService.ts';
+import { resolveChannelToggle } from '../../../services/guildService.ts';
 import * as guildChatPolicy from '../../../services/guildSettings/chatPolicy.ts';
 import { isMessageFeatureEnabled } from '../../../services/guildSettings/modules.ts';
 import { usageFeatureKey } from '@sirubot/utils/modules';
@@ -30,7 +30,7 @@ export class MessageQuoteListener extends Listener {
 		try {
 			if (!(await isMessageFeatureEnabled(this.container.guildService, message.guildId, 'message-quote'))) return;
 			const settings = await guildChatPolicy.getChatToolSettings(this.container.guildService, message.guildId);
-			if (!isChannelToggleEnabled(settings.quote, message.channelId)) return;
+			if (!resolveChannelToggle(settings.quote, message.channelId)) return;
 
 			const targets = parseMessageLinks(message.content).filter((target) => target.guildId === message.guildId);
 			if (targets.length === 0) return;

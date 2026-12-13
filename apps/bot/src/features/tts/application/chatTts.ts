@@ -7,7 +7,7 @@ import { isTtsClip, TTS_CLIP_REQUESTER_ID, type AudioService, type CustomPlayer,
 import { TtsClip, TtsError, type TtsService } from './ttsService.ts';
 import type { TtsPronunciationService } from './ttsPronunciation.ts';
 import type { TtsAnnounceMode } from '../../../services/guildSettings/playback.ts';
-import type { TtsSettings } from '../../../services/guildSettings/types.ts';
+import { isChannelToggleActiveAnywhere, type ChannelToggle } from '@sirubot/utils/guildSettingsContract';
 import type { TtsChannel, TtsUserPreset } from './ttsUserSettings.ts';
 
 export { preprocessTtsMessage, preprocessTtsText } from './chatTtsText.ts';
@@ -55,7 +55,7 @@ interface GuildTtsState {
 export interface ChatTtsSettingsPort {
 	getTtsDuck: (guildId: string) => Promise<number>;
 	getTtsAnnounceMode: (guildId: string) => Promise<TtsAnnounceMode>;
-	getTtsSettings: (guildId: string) => Promise<TtsSettings>;
+	getTtsSettings: (guildId: string) => Promise<ChannelToggle>;
 }
 
 export interface ChatTtsDeps {
@@ -401,7 +401,7 @@ export class ChatTtsService implements Stoppable {
 		try {
 			if (!this.deps.tts.isEnabled()) return;
 			const settings = await this.deps.settings.getTtsSettings(player.guildId);
-			if (settings.mode === 'off') return;
+			if (!isChannelToggleActiveAnywhere(settings)) return;
 			const handle = player.getData<ReturnType<typeof setTimeout> | null | undefined>('internal_queueempty');
 			if (handle !== undefined && handle !== null) clearTimeout(handle);
 			player.setData('internal_queueempty', undefined);

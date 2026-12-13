@@ -10,8 +10,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import {
   type AdminGuildDetail,
-  AI_MODE_ITEMS,
-  CHAT_MODE_ITEMS,
+  CHANNEL_DEFAULT_ITEMS,
   REPEAT_MODE_ITEMS,
   TTS_ANNOUNCE_ITEMS,
 } from "@/lib/guild-settings-options";
@@ -111,16 +110,16 @@ export function GuildEditForm({
           onChange={(repeat) => setDraft((prev) => ({ ...prev, repeat }))}
         />
         <EnumSelectField
-          label="AI 채팅 모드"
-          items={AI_MODE_ITEMS}
-          value={current.aiMode}
-          onChange={(aiMode) => setDraft((prev) => ({ ...prev, aiMode }))}
+          label="AI 채팅 기본값"
+          items={CHANNEL_DEFAULT_ITEMS}
+          value={current.aiEnabled ? "on" : "off"}
+          onChange={(value) => setDraft((prev) => ({ ...prev, aiEnabled: value === "on" }))}
         />
         <EnumSelectField
-          label="채팅 TTS 모드"
-          items={CHAT_MODE_ITEMS}
-          value={current.ttsMode}
-          onChange={(ttsMode) => setDraft((prev) => ({ ...prev, ttsMode }))}
+          label="채팅 TTS 기본값"
+          items={CHANNEL_DEFAULT_ITEMS}
+          value={current.ttsEnabled ? "on" : "off"}
+          onChange={(value) => setDraft((prev) => ({ ...prev, ttsEnabled: value === "on" }))}
         />
       </div>
 
@@ -135,10 +134,10 @@ export function GuildEditForm({
         </Field>
 
         <EnumSelectField
-          label="임베드 복구 모드"
-          items={CHAT_MODE_ITEMS}
-          value={current.embedFixMode}
-          onChange={(embedFixMode) => setDraft((prev) => ({ ...prev, embedFixMode }))}
+          label="임베드 복구 기본값"
+          items={CHANNEL_DEFAULT_ITEMS}
+          value={current.embedFixEnabled ? "on" : "off"}
+          onChange={(value) => setDraft((prev) => ({ ...prev, embedFixEnabled: value === "on" }))}
         />
 
         <EnumSelectField

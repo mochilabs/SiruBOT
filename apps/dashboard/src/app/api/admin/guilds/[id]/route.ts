@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { CHAT_TOOL_MODES, normalizeChatToolMode } from "@sirubot/utils/chatTools";
 import { validateCustomCommandPrefix } from "@sirubot/utils/customCommand";
-import { normalizeAiMode } from "@sirubot/utils/guildSettingsContract";
 import { snowflakeSchema } from "@sirubot/utils/snowflake";
 import { z } from "zod";
 
@@ -12,9 +10,9 @@ import { normalizeGuildSettings } from "@/lib/guild-settings-mapper";
 import { MIXER_SETTING_KEYS, normalizeMixerToggles } from "@/lib/mixer-settings";
 import { PANEL_SETTING_KEYS } from "@/lib/panel-settings";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
-import { aiSettingsSchema, guildSettingsSchema, parseSettingBody } from "@/lib/schemas";
+import { guildSettingsFieldsSchema, parseSettingBody } from "@/lib/schemas";
 
-const adminGuildPatchSchema = guildSettingsSchema
+const adminGuildPatchSchema = guildSettingsFieldsSchema
 	.pick({
 		volume: true,
 		ttsVolume: true,
@@ -39,9 +37,9 @@ const adminGuildPatchSchema = guildSettingsSchema
 		crossfadeMs: true,
 		normalizationEnabled: true,
 		ttsAnnounceMode: true,
-		emojiEnlargeMode: true,
-		quoteMode: true,
-		embedFixMode: true,
+		emojiEnlargeEnabled: true,
+		quoteEnabled: true,
+		embedFixEnabled: true,
 		embedFixSuppressOriginal: true,
 		embedFixTranslateLang: true,
 		countingEnabled: true,
@@ -49,8 +47,9 @@ const adminGuildPatchSchema = guildSettingsSchema
 		flightEnabled: true,
 	})
 	.extend({
-		aiMode: aiSettingsSchema.shape.mode,
-		ttsMode: z.enum(CHAT_TOOL_MODES).optional(),
+		// Server defaults of channel-scoped features. Channel values are not edited here.
+		aiEnabled: z.boolean().optional(),
+		ttsEnabled: z.boolean().optional(),
 		customCommandPrefix: z
 			.string()
 			.superRefine((val, ctx) => {
@@ -89,8 +88,8 @@ async function loadGuildDetail(guildId: string) {
 	return {
 		...normalizeGuildSettings(guild),
 		id: guild.id,
-		aiMode: normalizeAiMode(guild.aiMode),
-		ttsMode: normalizeChatToolMode(guild.ttsMode),
+		aiEnabled: guild.aiEnabled,
+		ttsEnabled: guild.ttsEnabled,
 		customCommandPrefix: guild.customCommandPrefix,
 		ticketConfig: guild.ticketConfig,
 		counts: {

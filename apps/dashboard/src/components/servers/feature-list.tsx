@@ -24,7 +24,7 @@ import { FeaturePageFrame, PanelError, PanelHeader } from "./settings-shared";
 
 function statusToneClass(tone: StatusLine["tone"]): string {
 	if (tone === "warning") return "font-medium text-warning";
-	if (tone === "muted") return "text-muted-foreground/70";
+	if (tone === "muted") return "text-muted-foreground";
 	return "text-muted-foreground";
 }
 
@@ -68,9 +68,9 @@ export function FeatureRow({ feature, guildId, status, onOpen }: FeatureRowProps
 				</button>
 			)}
 			{href ? (
-				<ExternalLink size={16} aria-hidden className="pointer-events-none shrink-0 text-muted-foreground/70" />
+				<ExternalLink size={16} aria-hidden className="pointer-events-none shrink-0 text-muted-foreground" />
 			) : (
-				<ChevronRight size={16} aria-hidden className="pointer-events-none shrink-0 text-muted-foreground/70" />
+				<ChevronRight size={16} aria-hidden className="pointer-events-none shrink-0 text-muted-foreground" />
 			)}
 		</li>
 	);
@@ -103,7 +103,7 @@ export function FeatureGroup({
 				</SectionLabel>
 				{toggle && (
 					<div className="flex shrink-0 items-center gap-2">
-						{!enabled && <span className="text-xs font-medium text-muted-foreground/70">꺼짐</span>}
+						{!enabled && <span className="text-xs font-medium text-muted-foreground">꺼짐</span>}
 						<div className="flex items-center justify-center pointer-coarse:-my-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
 							<InstantSwitch binding={toggle} aria-label={`${label} 모듈`} />
 						</div>
@@ -114,7 +114,7 @@ export function FeatureGroup({
 				<ul className={cn("space-y-0.5 transition-opacity duration-fast", !enabled && "opacity-60")}>{children}</ul>
 			) : (
 				emptyDescription && (
-					<p className={cn("px-3 py-2 text-xs text-muted-foreground/70 transition-opacity duration-fast", !enabled && "opacity-60")}>
+					<p className={cn("px-3 py-2 text-xs text-muted-foreground transition-opacity duration-fast", !enabled && "opacity-60")}>
 						{emptyDescription}
 					</p>
 				)

@@ -30,7 +30,7 @@ function MiniPlayerBar({ guildId }: { guildId: string }) {
           )}
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold">{player.trackTitle}</span>
-            <span className="block truncate text-xs text-muted-foreground/70">{player.trackAuthor ?? "알 수 없는 아티스트"}</span>
+            <span className="block truncate text-xs text-muted-foreground">{player.trackAuthor ?? "알 수 없는 아티스트"}</span>
           </span>
           <StatusDot status={unavailable || player.paused ? "idle" : "ready"} size="sm" label={player.paused ? "일시정지됨" : "재생 중"} />
         </Link>

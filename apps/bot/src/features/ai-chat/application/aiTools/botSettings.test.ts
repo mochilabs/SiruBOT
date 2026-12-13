@@ -17,11 +17,10 @@ const mocks = vi.hoisted(() => ({
 	setJtcEnabled: vi.fn(),
 	setJtcTemplate: vi.fn(),
 	setJtcUserLimit: vi.fn(),
-	setAiMode: vi.fn(),
-	setChannelAiEnabled: vi.fn(),
+	setFeatureDefaultEnabled: vi.fn(),
+	setChannelFeatureEnabled: vi.fn(),
 	updateTtsVolume: vi.fn(),
 	updateTtsDuck: vi.fn(),
-	setChannelTtsEnabled: vi.fn(),
 	setCountingEnabled: vi.fn(),
 	setCountingChannel: vi.fn(),
 	setupMarkerChannel: vi.fn(),
@@ -43,9 +42,8 @@ const deps = {
 		getAiSettings: mocks.getAiSettings,
 		getTtsSettings: mocks.getTtsSettings,
 		getChatToolSettings: mocks.getChatToolSettings,
-		setAiMode: mocks.setAiMode,
-		setChannelAiEnabled: mocks.setChannelAiEnabled,
-		setChannelTtsEnabled: mocks.setChannelTtsEnabled,
+		setFeatureDefaultEnabled: mocks.setFeatureDefaultEnabled,
+		setChannelFeatureEnabled: mocks.setChannelFeatureEnabled,
 		setCountingEnabled: mocks.setCountingEnabled,
 		setCountingChannel: mocks.setCountingChannel,
 		setDefaultTextChannel: mocks.setDefaultTextChannel,
@@ -136,12 +134,14 @@ describe('botSettingsGetTool', () => {
 			ttsDuckLevel: 30
 		});
 		mocks.getAiSettings.mockResolvedValue({
-			mode: 'all',
-			channelIds: []
+			enabled: true,
+			enabledChannelIds: [],
+			disabledChannelIds: ['c-x']
 		});
 		mocks.getTtsSettings.mockResolvedValue({
-			mode: 'off',
-			channelIds: []
+			enabled: false,
+			enabledChannelIds: [],
+			disabledChannelIds: []
 		});
 		mocks.getChatToolSettings.mockResolvedValue({
 			countingEnabled: false,
@@ -158,7 +158,8 @@ describe('botSettingsGetTool', () => {
 		expect(data.channels.default_text).toEqual({ id: 'c-text-1', name: '음악채널' });
 		expect(data.dj_role).toEqual({ id: 'r-dj-1', name: 'DJ' });
 		expect(data.jtc.enabled).toBe(true);
-		expect(data.ai.mode).toBe('all');
+		expect(data.ai).toEqual({ default_enabled: true, enabled_channel_count: 0, disabled_channel_count: 1 });
+		expect(data.tts.default_enabled).toBe(false);
 		expect(data.tts.volume).toBe(100);
 	});
 
@@ -201,8 +202,7 @@ describe('botSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		mocks.checkManageGuild.mockReturnValue(true);
 		mocks.updateTtsVolume.mockResolvedValue({ ttsVolume: 120 });
 		mocks.updateTtsDuck.mockResolvedValue({ ttsDuckLevel: 50 });
-		mocks.setChannelAiEnabled.mockResolvedValue({ mode: 'channels', channelIds: ['c-text-1'] });
-		mocks.setChannelTtsEnabled.mockResolvedValue({ mode: 'channels', channelIds: ['c-text-1'] });
+		mocks.setChannelFeatureEnabled.mockResolvedValue({ enabled: false, enabledChannelIds: ['c-text-1'], disabledChannelIds: [] });
 	});
 
 	it('서버 관리(ManageGuild) 권한이 없는 유저의 변경 요청은 2차 검사에서 차단된다', async () => {
@@ -285,8 +285,8 @@ describe('botSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		const res = JSON.parse(raw);
 
 		expect(res.status).toBe('ok');
-		expect(mocks.setChannelAiEnabled).toHaveBeenCalledWith('test-guild', 'c-text-1', true, ['c-text-1']);
-		expect(mocks.setChannelTtsEnabled).toHaveBeenCalledWith('test-guild', 'c-text-1', false, ['c-text-1']);
+		expect(mocks.setChannelFeatureEnabled).toHaveBeenCalledWith('test-guild', 'ai', 'c-text-1', true);
+		expect(mocks.setChannelFeatureEnabled).toHaveBeenCalledWith('test-guild', 'tts', 'c-text-1', false);
 		expect(mocks.updateTtsVolume).toHaveBeenCalledWith('test-guild', 85);
 	});
 

@@ -2,7 +2,12 @@ import { REPEAT_MODES, THEME_PRESETS } from "@sirubot/utils/guildSettingsContrac
 import { z } from "zod";
 
 const id = z.string().regex(/^\d{17,20}$/);
-const chatScope = z.object({ mode: z.enum(["all", "channels", "off"]), channelCount: z.number().int().min(0) });
+// Channel-scoped feature: server default plus how many channels are explicitly on / off.
+const chatScope = z.object({
+	enabled: z.boolean(),
+	enabledChannelCount: z.number().int().min(0),
+	disabledChannelCount: z.number().int().min(0),
+});
 const greeting = z.object({ enabled: z.boolean(), channelId: id.nullable(), useImage: z.boolean() });
 
 export const serverSummarySchema = z.object({

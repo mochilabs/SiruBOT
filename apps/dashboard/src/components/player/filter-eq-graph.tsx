@@ -389,7 +389,7 @@ export function FilterEqGraph({
                 <span
                   className={cn(
                     "text-2xs font-bold tabular-nums",
-                    value === 0 ? "text-muted-foreground/60" : "text-primary-text",
+                    value === 0 ? "text-muted-foreground" : "text-primary-text",
                   )}
                 >
                   {shortDb(value)}

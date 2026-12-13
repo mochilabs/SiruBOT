@@ -100,13 +100,12 @@ export function resolveRole(guild: Guild, input: string): Role {
 	return pickUnique(partial, input, '역할');
 }
 
-export function channelToggle(raw: unknown, guild: Guild): { channel: GuildBasedChannel; enabled: boolean; allText: string[] } | null {
+export function channelToggle(raw: unknown, guild: Guild): { channel: GuildBasedChannel; enabled: boolean } | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const toggle = raw as { channel?: unknown; enabled?: unknown };
 	if (!toggle.channel) return null;
 	return {
 		channel: resolveTextChannel(guild, String(toggle.channel)),
-		enabled: Boolean(toggle.enabled),
-		allText: guild.channels.cache.filter((c) => c.isTextBased()).map((c) => c.id)
+		enabled: Boolean(toggle.enabled)
 	};
 }

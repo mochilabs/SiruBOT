@@ -19,7 +19,10 @@ import { formatRelativeTimeFromISO } from "@/lib/format";
 import { createApiFetcher, useAuthedSWR } from "@/lib/swr";
 import { cn } from "@/lib/utils";
 
-const AI_MODE_LABELS: Record<string, string> = { all: "AI 전체 채널", channels: "AI 지정 채널", off: "AI 꺼짐" };
+function aiScopeLabel(guild: { aiEnabled: boolean; aiEnabledChannelCount: number }): string {
+	if (guild.aiEnabled) return "AI 기본 켜짐";
+	return guild.aiEnabledChannelCount > 0 ? `AI 채널 ${guild.aiEnabledChannelCount}개` : "AI 꺼짐";
+}
 
 interface AdminGuildSummary {
 	id: string;
@@ -29,8 +32,9 @@ interface AdminGuildSummary {
 	repeat: string;
 	related: boolean;
 	enableController: boolean;
-	aiMode: string;
-	ttsMode: string;
+	aiEnabled: boolean;
+	aiEnabledChannelCount: number;
+	ttsEnabled: boolean;
 	customCommandPrefix: string;
 	jtcEnabled: boolean;
 	silenceSkip: boolean;
@@ -142,8 +146,8 @@ export function GuildsDataPanel() {
 										<Badge variant="secondary" size="sm">
 											접두사 {g.customCommandPrefix}
 										</Badge>
-										<Badge variant={g.aiMode === "off" ? "default" : "primary"} size="sm">
-											{AI_MODE_LABELS[g.aiMode] ?? g.aiMode}
+										<Badge variant={g.aiEnabled || g.aiEnabledChannelCount > 0 ? "primary" : "default"} size="sm">
+											{aiScopeLabel(g)}
 										</Badge>
 										{g.jtcEnabled && (
 											<Badge variant="info" size="sm">
@@ -170,7 +174,7 @@ export function GuildsDataPanel() {
 												<dd className="font-semibold tabular-nums text-foreground">{value}</dd>
 											</div>
 										))}
-										<div className="text-muted-foreground/70">
+										<div className="text-muted-foreground">
 											<dt className="sr-only">수정</dt>
 											<dd>{formatRelativeTimeFromISO(g.updatedAt)} 수정</dd>
 										</div>

@@ -347,7 +347,7 @@ export function FeatureShowcaseSection() {
 	return (
 		<section className="border-t border-border-subtle py-20 sm:py-28">
 			<div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
-				<h2 className="font-title break-keep text-3xl font-bold leading-[1.16] tracking-[-0.02em] text-foreground sm:text-5xl">음악 그 이상, 서버 운영까지</h2>
+				<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">음악 그 이상, 서버 운영까지</h2>
 				<p className="mt-3 max-w-2xl break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">
 					봇을 여러 개 초대할 필요 없어요. 역할 관리, 문의 티켓, 임시 음성 채널, 커뮤니티 놀이까지 한 곳에서 다뤄요.
 				</p>

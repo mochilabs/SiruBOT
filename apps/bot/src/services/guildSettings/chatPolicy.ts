@@ -1,34 +1,67 @@
 import type { Prisma } from '@sirubot/prisma';
 import { normalizeCustomCommandPrefix, normalizeEmbedFixSites, normalizeEmbedFixTranslateLang } from '@sirubot/utils';
-import type { GuildSettingsStore } from './store.ts';
 import {
-	CHAT_TOOL_TOGGLE_FIELDS,
-	computeChannelToggle,
-	normalizeAiMode,
-	normalizeChatToolMode,
-	normalizeTtsMode,
-	type AiMode,
-	type ChatToolName,
-	type ChatToolSettings,
-	type ChannelToggleSettings,
-	type TtsMode,
-	type TtsSettings
-} from './types.ts';
+	CHANNEL_TOGGLE_FEATURES,
+	channelToggleColumns,
+	channelToggleValue,
+	readChannelToggle,
+	setChannelToggleDefault,
+	setChannelToggleValue,
+	type ChannelToggle,
+	type ChannelToggleFeature
+} from '@sirubot/utils/guildSettingsContract';
+import type { GuildSettingsStore } from './store.ts';
+import type { ChatToolSettings } from './types.ts';
 
-export async function getAiSettings(store: GuildSettingsStore, guildId: string) {
+export async function getChannelToggle(store: GuildSettingsStore, guildId: string, feature: ChannelToggleFeature): Promise<ChannelToggle> {
 	const guild = await store.getGuild(guildId);
-	return {
-		mode: normalizeAiMode(guild.aiMode),
-		channelIds: guild.aiChannelIds
-	};
+	return readChannelToggle(guild, feature);
 }
 
-export async function getTtsSettings(store: GuildSettingsStore, guildId: string): Promise<TtsSettings> {
+export async function getAiSettings(store: GuildSettingsStore, guildId: string): Promise<ChannelToggle> {
+	return getChannelToggle(store, guildId, 'ai');
+}
+
+export async function getTtsSettings(store: GuildSettingsStore, guildId: string): Promise<ChannelToggle> {
+	return getChannelToggle(store, guildId, 'tts');
+}
+
+/** Records only this channel's value. The server default and every other channel stay as they are. */
+export async function setChannelFeatureEnabled(
+	store: GuildSettingsStore,
+	guildId: string,
+	feature: ChannelToggleFeature,
+	channelId: string,
+	enabled: boolean
+): Promise<ChannelToggle> {
+	const next = setChannelToggleValue(await getChannelToggle(store, guildId, feature), channelId, enabled);
+	const guild = await store.upsertData(guildId, channelToggleColumns(feature, next) as Prisma.GuildUpdateInput);
+	return readChannelToggle(guild, feature);
+}
+
+/** Changes the server default; channel values equal to the new default are dropped. */
+export async function setFeatureDefaultEnabled(
+	store: GuildSettingsStore,
+	guildId: string,
+	feature: ChannelToggleFeature,
+	enabled: boolean
+): Promise<ChannelToggle> {
+	const next = setChannelToggleDefault(await getChannelToggle(store, guildId, feature), enabled);
+	const guild = await store.upsertData(guildId, channelToggleColumns(feature, next) as Prisma.GuildUpdateInput);
+	return readChannelToggle(guild, feature);
+}
+
+/** Drops a deleted channel's value from every channel-scoped feature. Writes only when something changes. */
+export async function removeChannelFromAllFeatures(store: GuildSettingsStore, guildId: string, channelId: string): Promise<void> {
 	const guild = await store.getGuild(guildId);
-	return {
-		mode: normalizeTtsMode(guild.ttsMode),
-		channelIds: guild.ttsChannelIds
-	};
+	let data: Record<string, boolean | string[]> = {};
+	for (const feature of CHANNEL_TOGGLE_FEATURES) {
+		const toggle = readChannelToggle(guild, feature);
+		if (channelToggleValue(toggle, channelId) === null) continue;
+		data = { ...data, ...channelToggleColumns(feature, setChannelToggleValue(toggle, channelId, null)) };
+	}
+	if (Object.keys(data).length === 0) return;
+	await store.upsertData(guildId, data as Prisma.GuildUpdateInput);
 }
 
 export async function getTtsJoinAnnounce(store: GuildSettingsStore, guildId: string): Promise<boolean> {
@@ -59,9 +92,9 @@ export async function getCustomCommandPrefix(store: GuildSettingsStore, guildId:
 export async function getChatToolSettings(store: GuildSettingsStore, guildId: string): Promise<ChatToolSettings> {
 	const guild = await store.getGuild(guildId);
 	return {
-		emojiEnlarge: { mode: normalizeChatToolMode(guild.emojiEnlargeMode), channelIds: guild.emojiEnlargeChannelIds },
-		quote: { mode: normalizeChatToolMode(guild.quoteMode), channelIds: guild.quoteChannelIds },
-		embedFix: { mode: normalizeChatToolMode(guild.embedFixMode), channelIds: guild.embedFixChannelIds },
+		emojiEnlarge: readChannelToggle(guild, 'emojiEnlarge'),
+		quote: readChannelToggle(guild, 'quote'),
+		embedFix: readChannelToggle(guild, 'embedFix'),
 		embedFixSites: normalizeEmbedFixSites(guild.embedFixSites),
 		embedFixSuppressOriginal: guild.embedFixSuppressOriginal,
 		embedFixTranslateLang: normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang),
@@ -69,74 +102,6 @@ export async function getChatToolSettings(store: GuildSettingsStore, guildId: st
 		countingChannelId: guild.countingChannelId,
 		flightEnabled: guild.flightEnabled
 	};
-}
-
-export async function setAiMode(store: GuildSettingsStore, guildId: string, mode: AiMode): Promise<AiMode> {
-	const guild = await store.upsertField(guildId, 'aiMode', mode);
-	return normalizeAiMode(guild.aiMode);
-}
-
-export async function setAiChannelIds(store: GuildSettingsStore, guildId: string, channelIds: string[]): Promise<string[]> {
-	const unique = [...new Set(channelIds)];
-	const guild = await store.upsertField(guildId, 'aiChannelIds', unique);
-	return guild.aiChannelIds;
-}
-
-export async function removeAiChannel(store: GuildSettingsStore, guildId: string, channelId: string): Promise<void> {
-	const settings = await getAiSettings(store, guildId);
-	if (!settings.channelIds.includes(channelId)) return;
-	await setAiChannelIds(
-		store,
-		guildId,
-		settings.channelIds.filter((id) => id !== channelId)
-	);
-}
-
-export async function setChannelAiEnabled(
-	store: GuildSettingsStore,
-	guildId: string,
-	channelId: string,
-	enabled: boolean,
-	allTextChannelIds: string[]
-): Promise<{ mode: AiMode; channelIds: string[] }> {
-	const next = computeChannelToggle(await getAiSettings(store, guildId), channelId, enabled, allTextChannelIds);
-	const data: Prisma.GuildUpdateInput = { aiMode: next.mode, aiChannelIds: next.channelIds };
-	const guild = await store.upsertData(guildId, data);
-	return { mode: normalizeAiMode(guild.aiMode), channelIds: guild.aiChannelIds };
-}
-
-export async function setChannelTtsEnabled(
-	store: GuildSettingsStore,
-	guildId: string,
-	channelId: string,
-	enabled: boolean,
-	allTextChannelIds: string[]
-): Promise<{ mode: TtsMode; channelIds: string[] }> {
-	const next = computeChannelToggle(await getTtsSettings(store, guildId), channelId, enabled, allTextChannelIds);
-	const data: Prisma.GuildUpdateInput = { ttsMode: next.mode, ttsChannelIds: next.channelIds };
-	const guild = await store.upsertData(guildId, data);
-	return { mode: normalizeTtsMode(guild.ttsMode), channelIds: guild.ttsChannelIds };
-}
-
-export async function setChannelChatToolEnabled(
-	store: GuildSettingsStore,
-	guildId: string,
-	tool: ChatToolName,
-	channelId: string,
-	enabled: boolean,
-	allTextChannelIds: string[]
-): Promise<ChannelToggleSettings> {
-	const settings = await getChatToolSettings(store, guildId);
-	const next = computeChannelToggle(settings[tool], channelId, enabled, allTextChannelIds);
-	const fields = CHAT_TOOL_TOGGLE_FIELDS[tool];
-	const data: Prisma.GuildUpdateInput =
-		tool === 'emojiEnlarge'
-			? { emojiEnlargeMode: next.mode, emojiEnlargeChannelIds: next.channelIds }
-			: tool === 'quote'
-				? { quoteMode: next.mode, quoteChannelIds: next.channelIds }
-				: { embedFixMode: next.mode, embedFixChannelIds: next.channelIds };
-	const guild = await store.upsertData(guildId, data);
-	return { mode: normalizeChatToolMode(guild[fields.mode]), channelIds: guild[fields.channelIds] };
 }
 
 export async function setCountingChannel(

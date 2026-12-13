@@ -192,9 +192,9 @@ export function SocialAlertPreview() {
 								initial={shouldReduce ? { opacity: 1 } : { opacity: 0, scale: 0.99 }}
 								animate={{ opacity: 1, scale: 1 }}
 								transition={{ duration: motionFast, delay: shouldReduce ? 0 : 0.06, ease: M3_EASE.effectsFast }}
-								className="overflow-hidden rounded-control border-l-4 bg-discord-bg p-3.5"
-								style={{ borderLeftColor: alert.accentColor }}
+								className="relative overflow-hidden rounded-control bg-discord-bg p-3.5 pl-[1.125rem]"
 							>
+								<span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: alert.accentColor }} />
 								<p className="text-2xs font-semibold text-discord-text-muted">{alert.author}</p>
 								<p className="mt-0.5 truncate text-sm font-bold text-discord-light">{alert.title}</p>
 

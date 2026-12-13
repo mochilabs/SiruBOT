@@ -1,5 +1,5 @@
 import type { Guild } from 'discord.js';
-import type { AiMode, TextChannelMode } from '../../../../services/guildSettings/types.ts';
+import type { ChannelToggle, TextChannelMode } from '../../../../services/guildSettings/types.ts';
 import type { AiToolDeps } from './deps.ts';
 import type { AiTool } from './types.ts';
 import {
@@ -25,6 +25,14 @@ interface BotSettingSpec {
 	plan(raw: unknown, guild: Guild, guildId: string): SettingApply | null;
 }
 
+function channelToggleInfo(toggle: ChannelToggle) {
+	return {
+		default_enabled: toggle.enabled,
+		enabled_channel_count: toggle.enabledChannelIds.length,
+		disabled_channel_count: toggle.disabledChannelIds.length
+	};
+}
+
 export function createBotSettingsTools(
 	deps: Pick<AiToolDeps, 'guildService' | 'settings' | 'tempVoice' | 'getClient' | 'musicPort' | 'syncTextChannelPanel'>
 ): AiTool[] {
@@ -32,7 +40,7 @@ export function createBotSettingsTools(
 		name: 'bot_settings_get',
 		effect: 'read',
 		description:
-			'현재 서버의 봇 설정(기본 텍스트/음성 채널, 기본 채널 채팅 입력 재생 설정, DJ 역할, 임시 음성방(JTC), AI 채팅 모드, 채팅 TTS, 숫자 세기 채널 등)을 조회해요. 모든 사용자가 조회할 수 있어요.',
+			'현재 서버의 봇 설정(기본 텍스트/음성 채널, 기본 채널 채팅 입력 재생 설정, DJ 역할, 임시 음성방(JTC), AI 채팅 기본값, 채팅 TTS, 숫자 세기 채널 등)을 조회해요. 모든 사용자가 조회할 수 있어요.',
 		properties: {},
 		required: [],
 		status: '시루가 봇 설정을 확인하는 중..',
@@ -84,12 +92,9 @@ export function createBotSettingsTools(
 					user_limit: guildConfig.jtcUserLimit,
 					marker_channel_id: guildConfig.jtcMarkerChannelId
 				},
-				ai: {
-					mode: aiSettings.mode,
-					allowed_channel_count: aiSettings.channelIds.length
-				},
+				ai: channelToggleInfo(aiSettings),
 				tts: {
-					mode: ttsSettings.mode,
+					...channelToggleInfo(ttsSettings),
 					volume: guildConfig.ttsVolume,
 					duck: guildConfig.ttsDuckLevel
 				},
@@ -241,20 +246,17 @@ export function createBotSettingsTools(
 			}
 		},
 		{
-			key: 'ai_mode',
-			label: 'AI 채팅 범위',
+			key: 'ai_default_enabled',
+			label: 'AI 채팅 서버 기본값',
 			property: {
-				type: 'string',
-				enum: ['off', 'all', 'channels'],
-				description: 'AI 채팅 허용 범위 (off: 끄기, all: 전체 채널, channels: 지정 채널만)'
+				type: 'boolean',
+				description:
+					'AI 채팅 서버 기본값. true면 따로 끄지 않은 모든 채널(새 채널 포함)에서 켜지고, false면 따로 켠 채널에서만 켜져요. 채널별 값은 ai_channel_toggle로 바꿔요.'
 			},
 			plan: (raw, _guild, guildId) => {
 				if (!isSet(raw)) return null;
-				const requested = String(raw);
-				// Legacy value from older tool calls; 'off' is the canonical one.
-				const mode = requested === 'disabled' ? 'off' : requested;
-				if (!['off', 'all', 'channels'].includes(mode)) throw new Error('AI 모드는 off, all, channels 중 하나여야 해요.');
-				return () => deps.settings.setAiMode(guildId, mode as AiMode);
+				if (typeof raw !== 'boolean') throw new Error('AI 채팅 서버 기본값은 true 또는 false여야 해요.');
+				return async () => (await deps.settings.setFeatureDefaultEnabled(guildId, 'ai', raw)).enabled;
 			}
 		},
 		{
@@ -267,14 +269,14 @@ export function createBotSettingsTools(
 					enabled: { type: 'boolean', description: 'AI 채팅 활성화 여부' }
 				},
 				required: ['channel', 'enabled'],
-				description: '특정 채널의 AI 채팅 허용/차단 토글'
+				description: '특정 채널의 AI 채팅 켜기/끄기. 그 채널 값만 바뀌고 다른 채널과 서버 기본값은 그대로예요.'
 			},
 			plan: (raw, guild, guildId) => {
 				const toggle = channelToggle(raw, guild);
 				if (!toggle) return null;
 				return async () => {
-					const res = await deps.settings.setChannelAiEnabled(guildId, toggle.channel.id, toggle.enabled, toggle.allText);
-					return { channel: named(toggle.channel), enabled: toggle.enabled, result_mode: res.mode };
+					const res = await deps.settings.setChannelFeatureEnabled(guildId, 'ai', toggle.channel.id, toggle.enabled);
+					return { channel: named(toggle.channel), enabled: toggle.enabled, server_default_enabled: res.enabled };
 				};
 			}
 		},
@@ -308,14 +310,14 @@ export function createBotSettingsTools(
 					enabled: { type: 'boolean', description: 'TTS 낭독 활성화 여부' }
 				},
 				required: ['channel', 'enabled'],
-				description: '특정 채널의 채팅 TTS 낭독 허용/차단 토글'
+				description: '특정 채널의 채팅 TTS 낭독 켜기/끄기. 그 채널 값만 바뀌고 다른 채널과 서버 기본값은 그대로예요.'
 			},
 			plan: (raw, guild, guildId) => {
 				const toggle = channelToggle(raw, guild);
 				if (!toggle) return null;
 				return async () => {
-					const res = await deps.settings.setChannelTtsEnabled(guildId, toggle.channel.id, toggle.enabled, toggle.allText);
-					return { channel: named(toggle.channel), enabled: toggle.enabled, result_mode: res.mode };
+					const res = await deps.settings.setChannelFeatureEnabled(guildId, 'tts', toggle.channel.id, toggle.enabled);
+					return { channel: named(toggle.channel), enabled: toggle.enabled, server_default_enabled: res.enabled };
 				};
 			}
 		},
@@ -350,7 +352,7 @@ export function createBotSettingsTools(
 		description:
 			'서버의 봇 설정을 변경해요. 서버 관리(ManageGuild) 권한이 필요해요. ' +
 			'지정한 항목만 변경돼요. 기본 채널(default_text_channel, default_voice_channel), 채팅 입력 재생(text_input_play, text_input_mode: play|select, text_delete_input), ' +
-			'DJ 역할(dj_role), 임시 음성방(jtc_enabled, jtc_category, jtc_template, jtc_user_limit), AI 정책(ai_mode, ai_channel_toggle), ' +
+			'DJ 역할(dj_role), 임시 음성방(jtc_enabled, jtc_category, jtc_template, jtc_user_limit), AI 정책(ai_default_enabled, ai_channel_toggle), ' +
 			'채팅 TTS(tts_volume, tts_duck, tts_channel_toggle), 카운팅(counting_enabled, counting_channel). ' +
 			'채널이나 역할을 해제하려면 null 또는 "none"을 넘기세요.',
 		properties: Object.fromEntries(settings.map((setting) => [setting.key, setting.property])),

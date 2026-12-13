@@ -389,12 +389,10 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 				setJtcTemplate: (guildId, template) => guildJtc.setJtcTemplate(svc, guildId, template),
 				setJtcUserLimit: (guildId, limit) => guildJtc.setJtcUserLimit(svc, guildId, limit),
 				getAiSettings: (guildId) => guildChatPolicy.getAiSettings(svc, guildId),
-				setAiMode: (guildId, mode) => guildChatPolicy.setAiMode(svc, guildId, mode),
-				setChannelAiEnabled: (guildId, channelId, enabled, allText) =>
-					guildChatPolicy.setChannelAiEnabled(svc, guildId, channelId, enabled, allText),
 				getTtsSettings: (guildId) => guildChatPolicy.getTtsSettings(svc, guildId),
-				setChannelTtsEnabled: (guildId, channelId, enabled, allText) =>
-					guildChatPolicy.setChannelTtsEnabled(svc, guildId, channelId, enabled, allText),
+				setFeatureDefaultEnabled: (guildId, feature, enabled) => guildChatPolicy.setFeatureDefaultEnabled(svc, guildId, feature, enabled),
+				setChannelFeatureEnabled: (guildId, feature, channelId, enabled) =>
+					guildChatPolicy.setChannelFeatureEnabled(svc, guildId, feature, channelId, enabled),
 				getChatToolSettings: (guildId) => guildChatPolicy.getChatToolSettings(svc, guildId),
 				setCountingEnabled: (guildId, enabled) => guildChatPolicy.setCountingEnabled(svc, guildId, enabled),
 				setCountingChannel: (guildId, channelId) => guildChatPolicy.setCountingChannel(svc, guildId, channelId)

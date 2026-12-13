@@ -1,7 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
 import { ChannelType, Message } from 'discord.js';
-import { isChannelToggleEnabled } from '../../../../services/guildService.ts';
+import { channelToggleValue, isChannelToggleActiveAnywhere } from '../../../../services/guildSettings/types.ts';
 import { preprocessTtsMessage } from '../../application/chatTts.ts';
 import type { CustomPlayer } from '../../../music/index.ts';
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
@@ -32,11 +32,12 @@ export class ChatTtsListener extends Listener {
 		const player = this.container.audio.getPlayer(message.guildId) as CustomPlayer | null | undefined;
 		if (!player?.voiceChannelId || !player.connected) return;
 
-		// 정책: 길드 켜짐 + siru_tts 설정 — 채널은 허용 목록이거나 이 플레이어 세션의 텍스트 채널이면 된다
+		// 정책: siru_tts 설정 + 채널 값(없으면 서버 기본값). 기능이 어딘가에서 켜져 있으면
+		// 이 플레이어 세션의 텍스트 채널도 읽되, 그 채널을 명시적으로 끈 경우는 존중해요.
 		if (!this.container.ttsService.isEnabled()) return;
 		const settings = await guildChatPolicy.getTtsSettings(this.container.guildService, message.guildId);
-		const isSessionChannel = settings.mode !== 'off' && player.textChannelId === message.channelId;
-		if (!isSessionChannel && !isChannelToggleEnabled(settings, message.channelId)) return;
+		const isSessionChannel = isChannelToggleActiveAnywhere(settings) && player.textChannelId === message.channelId;
+		if (!(channelToggleValue(settings, message.channelId) ?? (settings.enabled || isSessionChannel))) return;
 
 		// 사용자 opt-in: /tts on으로 낭독 대상에 포함된 사용자만 읽는다
 		const preset = await this.container.ttsUserSettings.get(message.guildId, message.author.id);

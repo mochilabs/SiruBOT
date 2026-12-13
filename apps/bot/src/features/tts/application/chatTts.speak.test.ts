@@ -21,7 +21,7 @@ const deps = {
 	settings: {
 		getTtsDuck: async () => 0.35,
 		getTtsAnnounceMode: async () => 'sequential' as const,
-		getTtsSettings: async () => ({ mode: 'all' as const, channelIds: [] })
+		getTtsSettings: async () => ({ enabled: true, enabledChannelIds: [], disabledChannelIds: [] })
 	},
 	getPlayer: () => undefined
 };

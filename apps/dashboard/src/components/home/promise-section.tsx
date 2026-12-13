@@ -18,7 +18,7 @@ export function PromiseSection() {
 		<section className="border-t border-border-subtle py-20 sm:py-28">
 			<div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
 				<div className="rounded-card bg-surface-1 p-6 ring-1 ring-border-subtle sm:p-10 lg:col-span-7">
-					<h2 className="font-title break-keep text-3xl font-bold leading-[1.12] tracking-[-0.02em] text-foreground sm:text-5xl">
+					<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">
 						위 기능,
 						<br />
 						전부 무료예요
@@ -41,11 +41,11 @@ export function PromiseSection() {
 				<div className="flex flex-col justify-between rounded-card bg-surface-1 p-6 ring-1 ring-border-subtle sm:p-10 lg:col-span-5">
 					<div>
 						<SiruIcon name="headphone" size={28} />
-						<h2 className="font-title mt-5 break-keep text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground sm:text-3xl">
+						<h3 className="font-title mt-5 break-keep text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground">
 							음악 서버가 멈춰도
 							<br />
 							노래는 이어져요
-						</h2>
+						</h3>
 						<p className="mt-3 break-keep text-sm font-medium leading-relaxed text-muted-foreground">
 							재생 중인 음악 서버에 문제가 생기면 시루가 다른 서버로 옮겨서, 듣던 곡과 대기열을 그대로 이어 틀어요.
 						</p>
@@ -54,7 +54,7 @@ export function PromiseSection() {
 						<span className="flex items-center gap-1.5 shrink-0 rounded-control-inner bg-surface-3 px-2.5 py-1 line-through decoration-2">서버 A</span>
 						<span className="relative flex h-3 min-w-12 flex-1 items-center">
 							<span className="h-px w-full bg-muted-foreground/40" />
-							<ChevronRight size={14} strokeWidth={2.5} className="absolute -right-1 text-muted-foreground/60" />
+							<ChevronRight size={14} strokeWidth={2.5} className="absolute -right-1 text-muted-foreground" />
 							{reducedMotion ? (
 								<span className="absolute left-1/2 size-2 -translate-x-1/2 rounded-full bg-primary-control" />
 							) : (

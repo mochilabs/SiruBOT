@@ -47,7 +47,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.container.audio.getPlayer.mockReturnValue({ connected: true, voiceChannelId: 'vc-1', textChannelId: 'session-text' });
 	mocks.container.ttsService.isEnabled.mockReturnValue(true);
-	mocks.container.guildChatPolicy.getTtsSettings.mockResolvedValue({ mode: 'channels', channelIds: ['allowed'] });
+	mocks.container.guildChatPolicy.getTtsSettings.mockResolvedValue({ enabled: false, enabledChannelIds: ['allowed'], disabledChannelIds: [] });
 	mocks.container.guildChatPolicy.getCustomCommandPrefix.mockResolvedValue('!');
 	mocks.container.ttsUserSettings.get.mockResolvedValue(PRESET);
 });
@@ -69,7 +69,7 @@ describe('ChatTtsListener 채널 정책', () => {
 	});
 
 	it('길드 TTS가 꺼져 있으면 세션 채널도 읽지 않는다', async () => {
-		mocks.container.guildChatPolicy.getTtsSettings.mockResolvedValue({ mode: 'off', channelIds: [] });
+		mocks.container.guildChatPolicy.getTtsSettings.mockResolvedValue({ enabled: false, enabledChannelIds: [], disabledChannelIds: [] });
 		await run(message('session-text'));
 		expect(mocks.container.chatTtsService.handleMessage).not.toHaveBeenCalled();
 	});

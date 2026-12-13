@@ -43,8 +43,8 @@ afterEach(async () => {
 });
 
 describe("chat-tools split screens", () => {
-	it("EmojiEnlargeSettings keeps controls visible when off and restores channels mode when channels exist", async () => {
-		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, emojiEnlargeMode: "off", emojiEnlargeChannelIds: ["101"] };
+	it("EmojiEnlargeSettings keeps controls visible when off and turns on with the server default on", async () => {
+		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, emojiEnlargeEnabled: false, emojiEnlargeEnabledChannelIds: [], emojiEnlargeDisabledChannelIds: [] };
 		await render(<EmojiEnlargeSettings guildId="g" />);
 
 		const headSwitch = host.querySelector<HTMLElement>('[role="switch"][aria-label="이모지 확대 켜기"]')!;
@@ -56,22 +56,34 @@ describe("chat-tools split screens", () => {
 		await act(async () => headSwitch.click());
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
-		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ emojiEnlargeMode: "channels" });
+		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
+			emojiEnlargeEnabled: true,
+			emojiEnlargeEnabledChannelIds: [],
+			emojiEnlargeDisabledChannelIds: [],
+		});
 	});
 
-	it("QuoteSettings toggles quoteMode to all when no channels are saved", async () => {
-		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, quoteMode: "off", quoteChannelIds: [] };
+	it("QuoteSettings shows picked channels as on and clears every channel value when switched off", async () => {
+		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, quoteEnabled: false, quoteEnabledChannelIds: ["101"], quoteDisabledChannelIds: [] };
 		await render(<QuoteSettings guildId="g" />);
 
 		const headSwitch = host.querySelector<HTMLElement>('[role="switch"][aria-label="메시지 인용 켜기"]')!;
+		expect(headSwitch.getAttribute("aria-checked")).toBe("true");
 		await act(async () => headSwitch.click());
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
-		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ quoteMode: "all" });
+		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ quoteEnabled: false, quoteEnabledChannelIds: [], quoteDisabledChannelIds: [] });
+	});
+
+	it("QuoteSettings tells how many channels were turned off from Discord under all channels", async () => {
+		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, quoteEnabled: true, quoteEnabledChannelIds: [], quoteDisabledChannelIds: ["101", "102"] };
+		await render(<QuoteSettings guildId="g" />);
+
+		expect(host.textContent).toContain("따로 끈 채널 2개는 계속 꺼져 있어요.");
 	});
 
 	it("EmbedFixSettings keeps site chips as draft, writes suppressOriginal immediately, and nests translation in advanced", async () => {
-		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, embedFixMode: "all", embedFixSites: ["x"], embedFixSuppressOriginal: false };
+		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, embedFixEnabled: true, embedFixSites: ["x"], embedFixSuppressOriginal: false };
 		await render(<EmbedFixSettings guildId="g" />);
 
 		const siteButtons = host.querySelectorAll<HTMLButtonElement>('[aria-label="복구할 사이트"] button');

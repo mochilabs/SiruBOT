@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { CHANNEL_TOGGLE_FIELDS, mergeChannelToggleColumns } from "@sirubot/utils/guildSettingsContract";
 import { sanitizeDisabledModules } from "@sirubot/utils/modules";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
@@ -13,6 +14,8 @@ import {
   guildSettingsSchema,
   parseSettingBody,
 } from "@/lib/schemas";
+
+const CHANNEL_TOGGLE_KEYS = (["emojiEnlarge", "quote", "embedFix"] as const).flatMap((feature) => Object.values(CHANNEL_TOGGLE_FIELDS[feature]));
 
 export const GET = createGuildApiHandler({
   role: "manage",
@@ -32,8 +35,13 @@ export const PUT = createGuildApiHandler({
     const body = await parseSettingBody(request, guildSettingsSchema, GUILD_SETTING_KEYS);
     if (!body.ok) return body.response;
 
-    const data = normalizeMixerToggles(body.data);
+    let data = normalizeMixerToggles(body.data);
     if (data.disabledModules) data.disabledModules = sanitizeDisabledModules(data.disabledModules);
+    if (CHANNEL_TOGGLE_KEYS.some((key) => key in data)) {
+      // Merge channel values over the stored row so a partial update never leaves a channel in both lists.
+      const stored = await db.guild.findUnique({ where: { id: guildId } });
+      data = mergeChannelToggleColumns(stored, data);
+    }
     if (Object.keys(data).length > 0) {
       await db.guild.upsert({
         where: { id: guildId },

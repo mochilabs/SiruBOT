@@ -1,4 +1,4 @@
-import type { AiMode, ChatToolMode, GuildSettings } from "@/types/settings";
+import type { GuildSettings } from "@/types/settings";
 
 export const REPEAT_MODE_LABELS: Record<GuildSettings["repeat"], string> = {
 	off: "반복 없음",
@@ -12,13 +12,11 @@ export const REPEAT_MODE_ITEMS: ReadonlyArray<{ value: GuildSettings["repeat"]; 
 	{ value: "queue", label: REPEAT_MODE_LABELS.queue },
 ];
 
-export const CHAT_MODE_ITEMS: ReadonlyArray<{ value: ChatToolMode; label: string }> = [
-	{ value: "all", label: "모든 채널" },
-	{ value: "channels", label: "지정 채널만" },
-	{ value: "off", label: "끄기" },
+// Server default of a channel-scoped feature. Channels with their own value keep it.
+export const CHANNEL_DEFAULT_ITEMS: ReadonlyArray<{ value: "on" | "off"; label: string }> = [
+	{ value: "on", label: "기본 켜짐" },
+	{ value: "off", label: "기본 꺼짐" },
 ];
-
-export const AI_MODE_ITEMS: ReadonlyArray<{ value: AiMode; label: string }> = CHAT_MODE_ITEMS;
 
 export const TTS_ANNOUNCE_ITEMS: ReadonlyArray<{
 	value: GuildSettings["ttsAnnounceMode"];
@@ -32,8 +30,8 @@ export const TTS_ANNOUNCE_ITEMS: ReadonlyArray<{
 
 export interface AdminGuildDetail extends GuildSettings {
 	id: string;
-	aiMode: AiMode;
-	ttsMode: ChatToolMode;
+	aiEnabled: boolean;
+	ttsEnabled: boolean;
 	customCommandPrefix: string;
 	counts: {
 		customCommands: number;

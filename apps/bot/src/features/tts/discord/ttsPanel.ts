@@ -3,6 +3,7 @@ import { MessageFlags, type ContainerBuilder, type MessageComponentInteraction }
 import { notice } from '../../../lib/notice.ts';
 import type { GuildService } from '../../../services/guildService.ts';
 import * as guildChatPolicy from '../../../services/guildSettings/chatPolicy.ts';
+import { resolveChannelToggle } from '../../../services/guildSettings/types.ts';
 import type { TtsService } from '../application/ttsService.ts';
 import type { TtsUserPreset, TtsUserSettingsService } from '../application/ttsUserSettings.ts';
 import { normalizePanelLang, TTS_PANEL_DEFAULT_LANG, ttsPanelView } from './views/ttsView.ts';
@@ -28,7 +29,7 @@ export async function buildTtsPanel(
 		deps.ttsService.listVoices({ lang: panelLang }),
 		guildChatPolicy.getTtsSettings(deps.guildService, guildId)
 	]);
-	const channelActive = policy.mode === 'all' || (policy.mode === 'channels' && channelId !== null && policy.channelIds.includes(channelId));
+	const channelActive = channelId !== null && resolveChannelToggle(policy, channelId);
 	return ttsPanelView({ preset, voices, serviceReady: deps.ttsService.isEnabled(), lang: panelLang, channelActive });
 }
 

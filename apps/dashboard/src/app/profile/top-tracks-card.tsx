@@ -35,7 +35,7 @@ export function TopTracksCard({ tracks }: { tracks: ProfileTopTrack[] }) {
                     <p className="truncate text-base font-semibold text-foreground" title={track.title}>
                       <TrackTitleLink url={track.url} title={track.title} />
                     </p>
-                    <p className="truncate text-xs text-muted-foreground/70" title={track.artist}>
+                    <p className="truncate text-xs text-muted-foreground" title={track.artist}>
                       {track.artist}
                     </p>
                   </div>

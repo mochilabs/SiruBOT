@@ -35,7 +35,7 @@ export function CollectionSection({
 			action={action}
 		>
 			{children}
-			{footer && <p className="text-xs text-muted-foreground/70">{footer}</p>}
+			{footer && <p className="text-xs text-muted-foreground">{footer}</p>}
 		</FeatureSection>
 	);
 }
@@ -74,7 +74,7 @@ export function CollectionRow({
 						<span className="min-w-0 break-words text-base font-semibold text-foreground">{title}</span>
 						{badges}
 					</div>
-					{meta && <div className="text-xs text-muted-foreground/70">{meta}</div>}
+					{meta && <div className="text-xs text-muted-foreground">{meta}</div>}
 				</div>
 				{actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">{actions}</div>}
 			</div>
