@@ -33,7 +33,7 @@ import {
   SERVER_TABS,
   type ServerTabKey,
 } from "./server-tabs";
-import { hasUnsavedActiveSettings, OpenFeatureMenu, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, saveActiveSettings, SettingsPanelActive } from "./settings-shared";
+import { hasUnsavedActiveSettings, OpenFeatureMenu, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, saveActiveSettings, SelectServerTab, SettingsPanelActive } from "./settings-shared";
 import { UnsavedNavigationGuard } from "./unsaved-navigation-guard";
 
 function TabLoadingFallback() {
@@ -47,6 +47,7 @@ const BotProfileSettings = dynamic(() => import("./bot-profile-settings").then((
 const MusicSettings = dynamic(() => import("./music-settings").then((m) => m.MusicSettings), { loading: TabLoadingFallback });
 const ServerStatsTab = dynamic(() => import("./server-stats-tab"), { loading: TabLoadingFallback });
 const ChannelSettings = dynamic(() => import("./channel-settings").then((m) => m.ChannelSettings), { loading: TabLoadingFallback });
+const ChannelFeaturesSettings = dynamic(() => import("./channel-features-settings").then((m) => m.ChannelFeaturesSettings), { loading: TabLoadingFallback });
 const CountingSettings = dynamic(() => import("./counting-settings").then((m) => m.CountingSettings), { loading: TabLoadingFallback });
 const FlightSettings = dynamic(() => import("./flight-settings").then((m) => m.FlightSettings), { loading: TabLoadingFallback });
 const EmojiEnlargeSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.EmojiEnlargeSettings), { loading: TabLoadingFallback });
@@ -209,6 +210,8 @@ export function ServerDashboard({
         return <FeatureList guildId={guildId} onSelect={selectTab} />;
       case "channels":
         return <ChannelSettings guildId={guildId} />;
+      case "channel-features":
+        return <ChannelFeaturesSettings guildId={guildId} />;
       case "social":
         return <SocialAlertsSettings guildId={guildId} visible={tab === "social"} />;
       case "profile":
@@ -301,11 +304,13 @@ export function ServerDashboard({
                 <SettingsPanelActive.Provider value={tab === item.key}>
                 <PanelNavIcon.Provider value={navItems.find((nav) => nav.key === item.key)?.icon}>
                 <OpenFeatureMenu.Provider value={openMenu}>
+                <SelectServerTab.Provider value={selectTab}>
                 {visitedTabs.has(item.key) && (
                   <Fragment key={panelResets[item.key] ?? 0}>
                     {renderTabPanel(item.key)}
                   </Fragment>
                 )}
+                </SelectServerTab.Provider>
                 </OpenFeatureMenu.Provider>
                 </PanelNavIcon.Provider>
                 </SettingsPanelActive.Provider>

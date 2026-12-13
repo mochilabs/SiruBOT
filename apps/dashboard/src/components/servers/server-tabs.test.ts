@@ -66,6 +66,7 @@ describe("server-tabs", () => {
 		const expectedModules: Record<ServerTabKey, ReturnType<typeof getTabModule>> = {
 			home: null,
 			channels: null,
+			"channel-features": null,
 			social: null,
 			profile: null,
 			assets: null,

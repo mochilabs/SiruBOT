@@ -12,6 +12,7 @@ export {
   PanelLoadingBody,
   PanelNavIcon,
   RetryLink,
+  SelectServerTab,
   WarningBox,
 } from "./panel-chrome";
 export { SaveBar, type SaveBarProps, SettingsPanelActive } from "./save-bar";

@@ -19,6 +19,10 @@ const CH_LOUNGE = "200000000000000211";
 const CH_KARAOKE = "200000000000000212";
 const CH_JTC = "200000000000000213";
 const CH_STAGE = "200000000000000214";
+const CH_RULES = "200000000000000220";
+const CH_LOG = "200000000000000230";
+const LOG_CHANNELS = ["메모", "메모장", "일기", "사진", "링크", "공부", "독서"].map((name, i) => ({ id: `20000000000000024${i}`, name }));
+const CH_GONE = "200000000000000299";
 
 const ch = (id: string, name: string, type: number, parentId: string | null, position: number) => ({ id, name, type, parentId, position });
 
@@ -32,8 +36,28 @@ const CHANNELS = [
 	ch(CH_LOUNGE, "라운지", 2, CH_VOICE, 0),
 	ch(CH_KARAOKE, "노래방", 2, CH_VOICE, 1),
 	ch(CH_JTC, "방 만들기", 2, CH_VOICE, 2),
-	ch(CH_STAGE, "스테이지", 13, CH_VOICE, 3)
+	ch(CH_STAGE, "스테이지", 13, CH_VOICE, 3),
+	ch(CH_RULES, "규칙", 0, null, 0),
+	ch(CH_LOG, "기록", 4, null, 2),
+	...LOG_CHANNELS.map((channel, i) => ch(channel.id, channel.name, 0, CH_LOG, i))
 ];
+const LOG_IDS = LOG_CHANNELS.map((channel) => channel.id);
+
+// Channel scopes that show each state of the feature page: AI on with a few channels off,
+// emoji enlarge fully off, quote off but on in most channels (suggests flipping), embed fix on
+// with channels off plus one channel the server no longer has.
+const STUB_CHANNEL_TOGGLES = {
+	emojiEnlargeEnabled: false,
+	emojiEnlargeEnabledChannelIds: [],
+	emojiEnlargeDisabledChannelIds: [],
+	quoteEnabled: false,
+	quoteEnabledChannelIds: [CH_CHAT, CH_MUSIC, CH_CMD, ...LOG_IDS],
+	quoteDisabledChannelIds: [],
+	embedFixEnabled: true,
+	embedFixEnabledChannelIds: [],
+	embedFixDisabledChannelIds: [CH_NOTICE, CH_RULES, CH_GONE],
+	embedFixSites: ["x", "instagram", "pixiv"],
+};
 
 const ROLES = [
 	{ id: "300", name: "운영진", color: "#ff7a90", position: 5, managed: false },
@@ -123,7 +147,7 @@ const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISO
 function stubGet(path: string): unknown | undefined {
 	switch (path) {
 		case "/settings":
-			return { ...GUILD_SETTINGS_DEFAULTS, textChannelId: CH_MUSIC, voiceChannelId: CH_LOUNGE, djRoleId: "301", jtcEnabled: true, jtcCategoryId: CH_VOICE, jtcMarkerChannelId: CH_JTC };
+			return { ...GUILD_SETTINGS_DEFAULTS, ...STUB_CHANNEL_TOGGLES, textChannelId: CH_MUSIC, voiceChannelId: CH_LOUNGE, djRoleId: "301", jtcEnabled: true, jtcCategoryId: CH_VOICE, jtcMarkerChannelId: CH_JTC };
 		case "/summary":
 			return {
 				disabledModules: [],
@@ -144,10 +168,10 @@ function stubGet(path: string): unknown | undefined {
 					customCommands: { count: 2 },
 					scheduledMessages: { active: 0 },
 					giveaways: { running: 0 },
-					ai: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
+					ai: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 2 },
 					emojiEnlarge: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
-					quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
-					embedFix: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 },
+					quote: { enabled: false, enabledChannelCount: 10, disabledChannelCount: 0 },
+					embedFix: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 3, siteCount: 3 },
 					flight: { enabled: false },
 				},
 			} satisfies ServerSummary;
@@ -156,7 +180,7 @@ function stubGet(path: string): unknown | undefined {
 		case "/roles":
 			return { roles: ROLES };
 		case "/ai":
-			return { enabled: false, enabledChannelIds: [], disabledChannelIds: [], historyCount: 0 };
+			return { enabled: true, enabledChannelIds: [], disabledChannelIds: [CH_NOTICE, CH_RULES], historyCount: 4 };
 		case "/custom-commands":
 			return {
 					ok: true,
@@ -234,10 +258,28 @@ function stubGet(path: string): unknown | undefined {
 	}
 }
 
+/** Writes to these paths are kept, so the preview behaves like a saved server. */
+const PERSISTED_PATHS = new Set(["/settings", "/ai"]);
+
+export interface GuildStubRequest {
+	method: string;
+	path: string;
+	body: unknown;
+}
+
+declare global {
+	interface Window {
+		/** Every write the stub received, for checking request bodies in the preview. */
+		__guildStubRequests?: GuildStubRequest[];
+	}
+}
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 export function installGuildStub(): () => void {
 	const original = window.fetch;
+	const saved = new Map<string, unknown>();
+	window.__guildStubRequests = [];
 	window.fetch = async (input, init) => {
 		const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 		const url = new URL(raw, window.location.origin);
@@ -252,18 +294,22 @@ export function installGuildStub(): () => void {
 		const prefix = `/api/servers/${STUB_GUILD_ID}`;
 		if (url.pathname.startsWith(prefix)) {
 			const path = url.pathname.slice(prefix.length);
-			const data = stubGet(path);
+			const data = saved.get(path) ?? stubGet(path);
 			if (method === "GET") return data === undefined ? json({ error: "스텁에 없는 요청이에요." }, 404) : json(data);
 			let patch: unknown = {};
 			try {
 				patch = typeof init?.body === "string" ? JSON.parse(init.body) : {};
 			} catch {
 			}
-			return json({ ...(typeof data === "object" && data ? data : {}), ...(typeof patch === "object" && patch ? patch : {}) });
+			window.__guildStubRequests?.push({ method, path, body: patch });
+			const next = { ...(typeof data === "object" && data ? data : {}), ...(typeof patch === "object" && patch ? patch : {}) };
+			if (PERSISTED_PATHS.has(path) && method !== "DELETE") saved.set(path, next);
+			return json(next);
 		}
 		return original(input, init);
 	};
 	return () => {
 		window.fetch = original;
+		delete window.__guildStubRequests;
 	};
 }
