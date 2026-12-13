@@ -101,7 +101,27 @@ describe("ChannelFeaturesSettings", () => {
 		const embedRow = [...host.querySelectorAll("li")].find((row) => row.textContent?.includes("임베드 복구"))!;
 		await act(async () => [...embedRow.querySelectorAll("button")].find((button) => button.textContent === "기본값으로")!.click());
 		expect(fetchMock.mock.calls[0]![0]).toBe("/api/servers/g/settings");
-		expect(bodyOf(0)).toEqual({ embedFixEnabled: true, embedFixEnabledChannelIds: [], embedFixDisabledChannelIds: [] });
+		expect(bodyOf(0)).toEqual({ embedFixEnabled: true, embedFixEnabledChannelIds: [], embedFixDisabledChannelIds: [] });		expect(notify.notifyUndoable).toHaveBeenCalledWith("channel-feature:embedFix:102", "#메모에서 임베드 복구 기본값(켜짐)으로 되돌렸어요.", expect.any(Function));
+	});
+
+	it("follows the search: a picked channel that drops out of the list leaves the detail", async () => {
+		await act(async () => root.render(<ChannelFeaturesSettings guildId="g" />));
+		expect(host.querySelector("h3")?.textContent).toContain("규칙");
+
+		const search = host.querySelector<HTMLInputElement>('input[aria-label="채널 검색"]')!;
+		const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+		await act(async () => {
+			setValue.call(search, "메모");
+			search.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		expect(host.querySelector("h3")?.textContent).toContain("메모");
+
+		await act(async () => {
+			setValue.call(search, "없는채널");
+			search.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		expect(host.querySelector('[role="switch"]')).toBeNull();
+		expect(host.textContent).toContain("검색과 맞는 채널이 없어요.");
 	});
 
 	it("locks a feature whose module is off", async () => {

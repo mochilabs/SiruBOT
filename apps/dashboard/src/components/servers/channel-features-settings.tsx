@@ -109,13 +109,14 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 	const [query, setQuery] = useState("");
 	const [pickedId, setPickedId] = useState<string | null>(null);
 
-	const picked = list?.channels.find((channel) => channel.id === pickedId) ?? null;
-	// Wide screens always show a channel; narrow ones show the list until one is picked.
-	const selected = picked ?? (wide ? (list?.channels[0] ?? null) : null);
+	const visible = useMemo(() => (list ? list.channels.filter((channel) => matchesChannelQuery(channel, categoryNameOf(channel, list.categories), query)) : []), [list, query]);
+	const picked = visible.find((channel) => channel.id === pickedId) ?? null;
+	// Wide screens show a channel from the (searched) list; narrow ones show the list until one is picked.
+	const selected = picked ?? (wide ? (visible[0] ?? null) : null);
 
 	const tree = list && features && (
 		<ChannelTree
-			channels={list.channels}
+			channels={visible}
 			categories={list.categories}
 			features={features}
 			query={query}
@@ -129,7 +130,7 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 		<ChannelDetail
 			key={selected.id}
 			channel={selected}
-			categoryName={selected.categoryId ? (list.categories.get(selected.categoryId) ?? NO_CATEGORY_NAME) : NO_CATEGORY_NAME}
+			categoryName={categoryNameOf(selected, list.categories)}
 			features={features}
 			disabledModules={disabledModules}
 			onBack={wide ? null : () => setPickedId(null)}
@@ -152,13 +153,17 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 			) : wide ? (
 				<div className="grid grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)] gap-6">
 					<div className="max-h-[70svh] overflow-y-auto border-r border-border-subtle pr-4">{tree}</div>
-					<div className="min-w-0">{detail}</div>
+					<div className="min-w-0">{detail ?? <p className="text-sm text-muted-foreground">검색과 맞는 채널이 없어요.</p>}</div>
 				</div>
 			) : (
 				(detail ?? tree)
 			)}
 		</FeaturePage>
 	);
+}
+
+function categoryNameOf(channel: ToggleChannel, categories: ReadonlyMap<string, string>): string {
+	return channel.categoryId ? (categories.get(channel.categoryId) ?? NO_CATEGORY_NAME) : NO_CATEGORY_NAME;
 }
 
 function differingCount(features: readonly ChannelFeature[], channelId: string): number {
@@ -182,11 +187,7 @@ function ChannelTree({
 	selectedId: string | null;
 	onSelect: (id: string) => void;
 }) {
-	const categoryName = (channel: ToggleChannel) => (channel.categoryId ? (categories.get(channel.categoryId) ?? NO_CATEGORY_NAME) : NO_CATEGORY_NAME);
-	const groups = groupByCategory(
-		channels.filter((channel) => matchesChannelQuery(channel, categoryName(channel), query)),
-		categories,
-	);
+	const groups = groupByCategory(channels, categories);
 
 	return (
 		<nav aria-label="채널 목록" className="flex flex-col gap-3">
@@ -217,7 +218,7 @@ function ChannelTree({
 								<Hash size={14} aria-hidden className="shrink-0 opacity-70" />
 								<span className="min-w-0 flex-1 truncate">{channel.name}</span>
 								{differing > 0 && (
-									<Badge size="sm" variant="primary" className="shrink-0">
+									<Badge size="sm" variant="default" className="shrink-0 tabular-nums">
 										{differing}개 다름
 									</Badge>
 								)}
@@ -281,13 +282,15 @@ function ChannelFeatureRow({ channel, feature, moduleOff }: { channel: ToggleCha
 	const on = resolveChannelToggle(toggle, channel.id);
 	const exception = isException(toggle, channel.id);
 	const before = useRef(toggle);
+	const resetCopy = `#${channel.name}에서 ${feature.label} 기본값(${onOffLabel(toggle.enabled)})으로 되돌렸어요.`;
 
 	const binding = useInstantToggle({
 		key: `channel-feature:${feature.id}:${channel.id}`,
 		label: `#${channel.name} ${feature.label}`,
 		checked: on,
-		onCopy: `#${channel.name}에서 ${feature.label} 켜짐으로 바꿨어요.`,
-		offCopy: `#${channel.name}에서 ${feature.label} 꺼짐으로 바꿨어요.`,
+		// Switching an exception to the default value is the same as "기본값으로": the channel value is cleared.
+		onCopy: exception && toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label} 켜짐으로 바꿨어요.`,
+		offCopy: exception && !toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label} 꺼짐으로 바꿨어요.`,
 		onOptimistic: (next) => {
 			before.current = feature.toggle;
 			feature.apply(setChannelToggleValue(before.current, channel.id, channelSwitchValue(before.current, next)));
