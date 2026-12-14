@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlightStatus } from '@sirubot/utils';
-import { delayLabel, formatLocalTime, remainingText, renderFlightCard } from './flightCard.tsx';
+import { delayLabel, formatLocalTime, remainingText, renderFlightCard, terminalLabel, timeCaption } from './flightCard.tsx';
 
 const end = (iata: string, timezone: string) => ({
 	iata,
@@ -41,6 +41,19 @@ describe('flight card helpers', () => {
 	it('computes the remaining time', () => {
 		expect(remainingText('2026-12-11T12:00:00Z', Date.parse('2026-12-11T10:51:00Z'))).toBe('도착까지 1시간 9분');
 		expect(remainingText('2026-12-11T12:00:00Z', Date.parse('2026-12-11T13:00:00Z'))).toBeNull();
+	});
+
+	it('shows the timetable time only when the time changed', () => {
+		const base = { scheduled: '2026-12-11T06:45:00Z', timezone: 'Asia/Seoul', isActual: false };
+		expect(timeCaption({ ...base, actualOrEstimated: '2026-12-11T06:45:00Z' })).toBe('예정');
+		expect(timeCaption({ ...base, actualOrEstimated: null })).toBe('예정');
+		expect(timeCaption({ ...base, actualOrEstimated: '2026-12-11T07:10:00Z', isActual: true })).toBe('실제 · 계획 15:45');
+	});
+
+	it('keeps T only on numbered terminals', () => {
+		expect(terminalLabel('2')).toBe('T2');
+		expect(terminalLabel('2A')).toBe('T2A');
+		expect(terminalLabel('D')).toBe('터미널 D');
 	});
 
 	it('renders a PNG', async () => {
