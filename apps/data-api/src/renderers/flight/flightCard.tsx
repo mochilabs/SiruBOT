@@ -51,8 +51,21 @@ export function remainingText(arrivalIso: string | null, now: number): string | 
 	return hours > 0 ? `도착까지 ${hours}시간 ${minutes}분` : `도착까지 ${minutes}분`;
 }
 
+// Show the timetable time only when the live time moved away from it, in airport-board words.
+export function timeCaption(end: Pick<FlightEndpoint, 'scheduled' | 'actualOrEstimated' | 'isActual' | 'timezone'>): string {
+	const status = end.isActual ? '실제' : '예정';
+	const scheduled = formatLocalTime(end.scheduled, end.timezone);
+	const shown = formatLocalTime(end.actualOrEstimated ?? end.scheduled, end.timezone);
+	return shown === scheduled ? status : `${status} · 계획 ${scheduled}`;
+}
+
+// Numbered terminals read well as "T2"; letters ("D" at Gimpo, "B" at LaGuardia) would turn into "TD", so spell them out.
+export function terminalLabel(terminal: string): string {
+	return /^\d/.test(terminal) ? `T${terminal}` : `터미널 ${terminal}`;
+}
+
 function Place({ end, align }: { end: FlightEndpoint; align: 'flex-start' | 'flex-end' }) {
-	const gateLine = [end.terminal ? `T${end.terminal}` : null, end.gate ? `게이트 ${end.gate}` : null].filter(Boolean).join(' · ');
+	const gateLine = [end.terminal ? terminalLabel(end.terminal) : null, end.gate ? `게이트 ${end.gate}` : null].filter(Boolean).join(' · ');
 	return (
 		<Box style={{ flexDirection: 'column', alignItems: align, width: 220 }}>
 			<Box style={{ fontSize: 44, fontWeight: 700 }}>{end.iata ?? '---'}</Box>
@@ -60,9 +73,7 @@ function Place({ end, align }: { end: FlightEndpoint; align: 'flex-start' | 'fle
 			<Box style={{ fontSize: 30, fontWeight: 600, marginTop: 14 }}>
 				{formatLocalTime(end.actualOrEstimated ?? end.scheduled, end.timezone)}
 			</Box>
-			<Box
-				style={{ fontSize: 15, color: MUTED }}
-			>{`${end.isActual ? '실제' : '예정'} · 원래 ${formatLocalTime(end.scheduled, end.timezone)}`}</Box>
+			<Box style={{ fontSize: 15, color: MUTED }}>{timeCaption(end)}</Box>
 			<Box style={{ fontSize: 15, color: MUTED, minHeight: 20 }}>{gateLine}</Box>
 		</Box>
 	);
