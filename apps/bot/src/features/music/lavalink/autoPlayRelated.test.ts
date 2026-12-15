@@ -491,4 +491,15 @@ describe('queueRelatedUpfront with 자동 믹스 (gapless=false)', () => {
 		expect(removed).toBe(3);
 		expect(tracks).toEqual([user1, user2]);
 	});
+
+	it('검색 중 관련곡 설정이 꺼지거나 반복 모드가 켜지면 추천곡을 큐에 추가하지 않는다', async () => {
+		const recommended = track('abce', 'rec-2', 200_000);
+		const { player, currentTrack } = createPlayerWithCandidate(recommended);
+		vi.mocked(container.guildPlayback.getRelated).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+		const added = await queueRelatedUpfront(container as never, player as never, currentTrack);
+
+		expect(added).toBeNull();
+		expect(player.queue.tracks).toHaveLength(0);
+	});
 });

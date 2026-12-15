@@ -147,24 +147,32 @@ export class SponsorBlockService implements Stoppable {
 			.catch((error: unknown) => this.deps.logger.debug(`[SponsorBlock] lookup failed for ${videoId}: ${String(error)}`));
 	}
 
-	public refreshSettings(player: CustomPlayer): void {
+	public refreshSettings(player: CustomPlayer): Promise<void> {
 		const state = this.playback.get(player);
-		if (!state) return;
-		void this.deps.guildService
-			.getGuild(player.guildId)
-			.then((guild) => {
+		if (!state) return Promise.resolve();
+		return Promise.all([this.deps.guildService.getGuild(player.guildId), this.deps.getMixerSettings(player.guildId).catch(() => null)])
+			.then(([guild, mixer]) => {
 				if (this.playback.get(player) !== state) return;
 				const hadOutroArm = state.lastOutroArmKey !== null;
+				const hadIntro = state.categories.has('intro');
+				const hadOutro = state.categories.has('outro');
+				const prevCrossfadeMs = state.crossfadeMs;
 				state.categories = new Set(guild.sponsorBlockSegments);
+				state.crossfadeMs = mixer?.crossfadeEnabled ? mixer.crossfadeMs : 0;
+				const hasIntro = state.categories.has('intro');
+				const hasOutro = state.categories.has('outro');
 				this.tick(player);
-				if (hadOutroArm && !state.categories.has('outro')) {
+				if (hadOutroArm && !hasOutro) {
 					state.lastOutroArmKey = null;
+					notifyQueueMutated(this.deps.lavalink, player, { force: true });
+				} else if (getTargetNextTrack(player) && (hadIntro !== hasIntro || hadOutro !== hasOutro || prevCrossfadeMs !== state.crossfadeMs)) {
+					if (!hasOutro) state.lastOutroArmKey = null;
 					notifyQueueMutated(this.deps.lavalink, player, { force: true });
 				} else {
 					this.queueChanged(player);
 				}
 			})
-			.catch(() => null);
+			.catch(() => undefined);
 	}
 
 	public stop(): Promise<void>;

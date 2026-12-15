@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { useResourceForm } from "@/hooks/use-resource-form";
+import { diffFormFields, useResourceForm } from "@/hooks/use-resource-form";
 import { toApiError, toError } from "@/lib/api-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
@@ -55,16 +55,31 @@ export function useGuildSettings(guildId: string, enabled = true) {
 	};
 }
 
+function diffSettingsPatch<T extends Partial<GuildSettings>>(form: T, baseline: T): Partial<GuildSettings> {
+	const patch: Partial<GuildSettings> = diffFormFields(form, baseline);
+	// Send paired transition toggles together so normalizeMixerToggles always sees the intended mode.
+	if (
+		("crossfadeEnabled" in patch || "automixEnabled" in patch) &&
+		"crossfadeEnabled" in form &&
+		"automixEnabled" in form
+	) {
+		patch.crossfadeEnabled = form.crossfadeEnabled;
+		patch.automixEnabled = form.automixEnabled;
+	}
+	return patch;
+}
+
 /** mapSettings는 안정 참조(모듈 수준 함수)로 전달해야 함 */
 export function useSettingsForm<T extends Partial<GuildSettings>>(
 	guildId: string,
 	mapSettings: (settings: GuildSettings) => T,
 ) {
 	const { settings, isLoading, error, save, syncCache, reload } = useGuildSettings(guildId);
-	const resource = useResourceForm<T, GuildSettings>({
+	const resource = useResourceForm<T, GuildSettings, Partial<GuildSettings>>({
 		data: settings ?? undefined,
 		map: mapSettings,
 		save,
+		toPayload: diffSettingsPatch,
 	});
 	const { commitExternal: commitDraft, restoreExternal: restoreDraft, ...rest } = resource;
 

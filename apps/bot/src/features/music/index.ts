@@ -9,6 +9,7 @@ export { createVoteSkip, type VoteSkipService } from './application/voteSkip.ts'
 export type { MusicToolPort, MusicTrackLike } from './application/musicToolPort.ts';
 export { createMusicToolPort } from './discord/musicToolPort.ts';
 export { createMusicPlay, type MusicPlayService, type MusicPlayServiceDeps } from './application/play.ts';
+export { createMusicSettingsSync, type MusicSettingsSyncService } from './application/settingsSync.ts';
 export { PlaybackReporter } from './application/playbackReporter.ts';
 export { VoiceStatusService } from './application/voiceStatus.ts';
 export { PlaylistService } from './application/playlistService.ts';
@@ -26,8 +27,9 @@ export { LavalinkHandler } from './lavalink/handlers/lavalinkHandler.ts';
 export { handleMixerNeedNext } from './lavalink/handlers/mixerHandlers.ts';
 export type { LavalinkDeps, LavalinkLogger, LavalinkShardInfo } from './lavalink/deps.ts';
 export { publishPlayerState } from './lavalink/playerStatePublisher.ts';
-export { autoPlayRelated, getUserQueuedTracks, removeStaleRelatedTracks } from './lavalink/autoPlayRelated.ts';
+export { autoPlayRelated, getUserQueuedTracks, queueRelatedUpfront, removeStaleRelatedTracks } from './lavalink/autoPlayRelated.ts';
 export { CustomPlayer } from './lavalink/player/customPlayer.ts';
+export { isPinnedPanelChannel } from './lavalink/player/pinnedPanelSync.ts';
 export { PlayerNotifier } from './lavalink/player/playerNotifier.ts';
 export { NodeSessionStore, RedisStore } from './lavalink/redisStore.ts';
 export { PANEL_NOTICE_DELETE_KIND, runPanelNoticeDeleteJob } from './lavalink/panelNotice.ts';

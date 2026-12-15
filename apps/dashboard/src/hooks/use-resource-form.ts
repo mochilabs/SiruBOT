@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 
-interface ResourceFormOptions<T, S> {
+interface ResourceFormOptions<T, S, P = T> {
 	data: S | undefined;
 	map: (source: S) => T;
-	save: (form: T) => Promise<S>;
+	save: (payload: P) => Promise<S>;
+	toPayload?: (form: T, baseline: T) => P;
 }
 
 function fieldChanged(value: unknown, saved: unknown): boolean {
@@ -15,12 +16,20 @@ function fieldChanged(value: unknown, saved: unknown): boolean {
 	return value !== saved;
 }
 
+export function diffFormFields<T extends object>(form: T, baseline: T): Partial<T> {
+	const patch: Partial<T> = {};
+	for (const key of Object.keys(form) as (keyof T)[]) {
+		if (fieldChanged(form[key], baseline[key])) patch[key] = form[key];
+	}
+	return patch;
+}
+
 function isDirty<T extends object>(form: T, baseline: T): boolean {
 	return (Object.keys(form) as (keyof T)[]).some((key) => fieldChanged(form[key], baseline[key]));
 }
 
 /** map은 안정 참조(모듈 수준 함수)로 전달해야 함 */
-export function useResourceForm<T extends object, S>({ data, map, save }: ResourceFormOptions<T, S>) {
+export function useResourceForm<T extends object, S, P = T>({ data, map, save, toPayload }: ResourceFormOptions<T, S, P>) {
 	const [form, setForm] = useState<T | null>(null);
 	const [baseline, setBaseline] = useState<T | null>(null);
 	const [dirty, setDirty] = useState(false);
@@ -73,7 +82,11 @@ export function useResourceForm<T extends object, S>({ data, map, save }: Resour
 		if (pendingRef.current) return pendingRef.current;
 		if (!formRef.current) return Promise.resolve(null);
 		setSaving(true);
-		const request = save(formRef.current)
+		const payload =
+			toPayload && baselineRef.current
+				? toPayload(formRef.current, baselineRef.current)
+				: (formRef.current as unknown as P);
+		const request = save(payload)
 			.then((next) => {
 				const saved = map(next);
 				apply(saved, saved);

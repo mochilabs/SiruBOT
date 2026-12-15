@@ -6,6 +6,7 @@ import type {
 	MixerService,
 	LavalinkDeps,
 	MusicControl,
+	MusicSettingsSyncService,
 	QueueControlService,
 	PlaybackReporter,
 	VoiceStatusService,
@@ -34,6 +35,7 @@ declare module '@sapphire/pieces' {
 		queueControl: QueueControlService;
 		filters: import('../features/music/index.ts').FilterService;
 		musicPlay: import('../features/music/index.ts').MusicPlayService;
+		musicSettingsSync: MusicSettingsSyncService;
 		guildService: GuildService;
 		trackService: TrackService;
 		trackSuggestions: TrackSuggestionService;
