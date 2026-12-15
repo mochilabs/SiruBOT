@@ -36,7 +36,11 @@ describe("server-tabs", () => {
 			modules: "home",
 			mixer: "music",
 			greeting: "welcome",
-			"chat-tools": "emoji-enlarge",
+			"chat-tools": "chat-tools",
+			"emoji-enlarge": "chat-tools",
+			quote: "chat-tools",
+			"embed-fix": "chat-tools",
+			flight: "chat-tools",
 			music: "music",
 			stats: "stats",
 			ai: "ai",
@@ -85,10 +89,7 @@ describe("server-tabs", () => {
 			"scheduled-messages": "community",
 			giveaways: commandModule("giveaway"),
 			ai: messageFeatureModule("ai-mention"),
-			"emoji-enlarge": messageFeatureModule("emoji-enlarge"),
-			quote: messageFeatureModule("message-quote"),
-			"embed-fix": messageFeatureModule("embed-fix"),
-			flight: messageFeatureModule("flight"),
+			"chat-tools": messageFeatureModule("emoji-enlarge"),
 		};
 
 		for (const tab of SERVER_TABS) {

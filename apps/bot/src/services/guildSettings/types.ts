@@ -12,7 +12,7 @@ export {
 	type ChannelToggleFeature
 } from '@sirubot/utils/guildSettingsContract';
 
-export type ChatToolName = 'emojiEnlarge' | 'quote' | 'embedFix';
+export type ChatToolName = 'emojiEnlarge' | 'quote' | 'embedFix' | 'flight';
 
 export interface ChatToolSettings {
 	emojiEnlarge: ChannelToggle;
@@ -23,7 +23,7 @@ export interface ChatToolSettings {
 	embedFixTranslateLang: EmbedFixTranslateLang;
 	countingEnabled: boolean;
 	countingChannelId: string | null;
-	flightEnabled: boolean;
+	flight: ChannelToggle;
 }
 
 export interface MixerSettings {

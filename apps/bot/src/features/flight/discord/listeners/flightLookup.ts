@@ -7,6 +7,7 @@ import { dataApiAuthHeaders, gatewayBaseUrl } from '../../../../lib/dataApi.ts';
 import { getConfig } from '../../../../lib/config.ts';
 import { getChatToolSettings } from '../../../../services/guildSettings/chatPolicy.ts';
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
+import { resolveChannelToggle } from '../../../../services/guildSettings/types.ts';
 import { lookupFlight } from '../../application/flightGateway.ts';
 import { flightReplyPayload } from '../views/flightReply.ts';
 import { createFlightQuota, type FlightQuota } from '../../application/flightQuota.ts';
@@ -28,7 +29,7 @@ export class FlightLookupListener extends Listener {
 			if (!reaction.users.cache.has(this.container.client.user?.id ?? '') && !(await this.botReacted(reaction))) return;
 			if (!(await isMessageFeatureEnabled(this.container.guildService, message.guildId, 'flight'))) return;
 			const chatTools = await getChatToolSettings(this.container.guildService, message.guildId);
-			if (!chatTools.flightEnabled) return;
+			if (!resolveChannelToggle(chatTools.flight, message.channelId)) return;
 
 			const mention = findFlightMentions(message.content)[0];
 			if (!mention) return;

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ChannelToggle, channelToggleColumns, isChannelToggleActiveAnywhere, readChannelToggle } from "@sirubot/utils/guildSettingsContract";
+import { type ChannelToggle, channelToggleColumns, readChannelToggle } from "@sirubot/utils/guildSettingsContract";
 
 import { Field } from "@/components/primitives/field";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useGuildSettings } from "@/hooks/use-guild-settings";
 import type { GuildSettings } from "@/types/settings";
 
-import { ChannelToggleSection, useChannelToggleControl } from "./channel-toggle-section";
+import { ChannelToggleSummary, useChannelToggleControl } from "./channel-toggle-section";
 import { FeatureAdvanced, FeatureSection, SettingsToggleRow } from "./feature-layout";
 import { InstantSwitch } from "./instant-switch";
 import { SettingsPanel, useSettingsPanel } from "./settings-panel";
@@ -38,28 +38,36 @@ const CHAT_TOOLS_NOTICE = (
 	</InfoBox>
 );
 
-type EmojiEnlargeForm = Pick<GuildSettings, "emojiEnlargeEnabled" | "emojiEnlargeEnabledChannelIds" | "emojiEnlargeDisabledChannelIds">;
+type ChatToolFeature = "emojiEnlarge" | "quote" | "embedFix" | "flight";
 
-type QuoteForm = Pick<GuildSettings, "quoteEnabled" | "quoteEnabledChannelIds" | "quoteDisabledChannelIds">;
+type ChatToolsForm = Pick<
+	GuildSettings,
+	| "emojiEnlargeEnabled"
+	| "emojiEnlargeEnabledChannelIds"
+	| "emojiEnlargeDisabledChannelIds"
+	| "quoteEnabled"
+	| "quoteEnabledChannelIds"
+	| "quoteDisabledChannelIds"
+	| "embedFixEnabled"
+	| "embedFixEnabledChannelIds"
+	| "embedFixDisabledChannelIds"
+	| "flightEnabled"
+	| "flightEnabledChannelIds"
+	| "flightDisabledChannelIds"
+	| "embedFixSites"
+	| "embedFixSuppressOriginal"
+	| "embedFixTranslateLang"
+>;
 
-interface EmbedFixForm extends Pick<GuildSettings, "embedFixEnabled" | "embedFixEnabledChannelIds" | "embedFixDisabledChannelIds"> {
-	embedFixSites: GuildSettings["embedFixSites"];
-	embedFixSuppressOriginal: boolean;
-	embedFixTranslateLang: GuildSettings["embedFixTranslateLang"];
-}
-
-const toEmojiEnlargeForm = (settings: GuildSettings): EmojiEnlargeForm => channelToggleColumns("emojiEnlarge", readChannelToggle(settings, "emojiEnlarge"));
-
-const toQuoteForm = (settings: GuildSettings): QuoteForm => channelToggleColumns("quote", readChannelToggle(settings, "quote"));
-
-const toEmbedFixForm = (settings: GuildSettings): EmbedFixForm => ({
+const toChatToolsForm = (settings: GuildSettings): ChatToolsForm => ({
+	...channelToggleColumns("emojiEnlarge", readChannelToggle(settings, "emojiEnlarge")),
+	...channelToggleColumns("quote", readChannelToggle(settings, "quote")),
 	...channelToggleColumns("embedFix", readChannelToggle(settings, "embedFix")),
+	...channelToggleColumns("flight", readChannelToggle(settings, "flight")),
 	embedFixSites: settings.embedFixSites,
 	embedFixSuppressOriginal: settings.embedFixSuppressOriginal,
 	embedFixTranslateLang: settings.embedFixTranslateLang,
 });
-
-type ChatToolFeature = "emojiEnlarge" | "quote" | "embedFix";
 
 const OFF_TOGGLE: ChannelToggle = { enabled: false, enabledChannelIds: [], disabledChannelIds: [] };
 
@@ -67,123 +75,62 @@ function readFormToggle(form: Partial<GuildSettings> | null | undefined, feature
 	return form ? readChannelToggle(form as GuildSettings, feature) : OFF_TOGGLE;
 }
 
-const OFF_NOTICE = "어느 채널에서도 동작하지 않아요. 기본값을 켜거나 채널별 기능에서 켤 채널을 골라 주세요.";
+function useChatToolToggle(
+	guildId: string,
+	feature: ChatToolFeature,
+	label: string,
+	panel: {
+		form: ChatToolsForm | null;
+		baseline: ChatToolsForm | null;
+		saving: boolean;
+		commitExternal: (fields: Partial<ChatToolsForm>) => void;
+		restoreExternal: (formFields: Partial<ChatToolsForm>, baselineFields: Partial<ChatToolsForm>) => void;
+	},
+	save: (fields: Partial<GuildSettings>) => Promise<unknown>,
+) {
+	const current = readFormToggle(panel.form, feature);
+	const columns = (toggle: ChannelToggle): Partial<ChatToolsForm> => channelToggleColumns(feature, toggle);
 
-function useChatToolControl<F extends Partial<GuildSettings>>({
-	guildId,
-	feature,
-	label,
-	map,
-	savedMessage,
-}: {
-	guildId: string;
-	feature: ChatToolFeature;
-	label: string;
-	map: (settings: GuildSettings) => F;
-	savedMessage: string;
-}) {
-	const panel = useSettingsPanel(guildId, map, savedMessage);
-	const { saving, commitExternal, restoreExternal, form: draft, baseline } = panel;
-	const { save } = useGuildSettings(guildId);
-	const columns = (toggle: ChannelToggle) => channelToggleColumns(feature, toggle) as Partial<F>;
-
-	const current = readFormToggle(draft, feature);
-	const control = useChannelToggleControl({
+	return useChannelToggleControl({
 		guildId,
 		key: `chat-tools:${feature}`,
 		label,
 		current,
-		baseline: baseline ? readFormToggle(baseline, feature) : current,
-		locked: saving,
-		commit: (toggle) => commitExternal(columns(toggle)),
-		restore: (form, saved) => restoreExternal(columns(form), columns(saved)),
+		baseline: panel.baseline ? readFormToggle(panel.baseline, feature) : current,
+		locked: panel.saving,
+		commit: (toggle) => panel.commitExternal(columns(toggle)),
+		restore: (form, saved) => panel.restoreExternal(columns(form), columns(saved)),
 		save: (toggle) => save(columns(toggle)),
 	});
-
-	return { panel, save, control, active: isChannelToggleActiveAnywhere(current) };
 }
 
-interface SimpleChatToolProps<F extends Partial<GuildSettings>> {
-	guildId: string;
-	feature: ChatToolFeature;
-	map: (settings: GuildSettings) => F;
-	title: string;
-	description: string;
-	savedMessage: string;
-	note?: string;
-}
-
-function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
-	guildId,
-	feature,
-	map,
-	title,
-	description,
-	savedMessage,
-	note,
-}: SimpleChatToolProps<F>) {
-	const { panel, control, active } = useChatToolControl({ guildId, feature, label: title, map, savedMessage });
-
+function DefaultToggleAction({
+	label,
+	control,
+}: {
+	label: string;
+	control: ReturnType<typeof useChannelToggleControl>;
+}) {
 	return (
-		<SettingsPanel
-			panel={panel}
-			title={title}
-			description={description}
-			toggle={control.binding}
-			toggleLabel={`${title} 서버 기본값`}
-			toggleState={control.stateText}
-			enabled={active}
-			offNotice={OFF_NOTICE}
-			notice={CHAT_TOOLS_NOTICE}
-		>
-			{() => (
-				<div className="flex flex-col gap-6">
-					<ChannelToggleSection {...control.section} note={note} />
-				</div>
-			)}
-		</SettingsPanel>
+		<label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium text-muted-foreground">
+			<span aria-hidden>{control.stateText}</span>
+			<InstantSwitch binding={control.binding} aria-label={`${label} 서버 기본값`} />
+		</label>
 	);
 }
 
-export function EmojiEnlargeSettings({ guildId }: { guildId: string }) {
-	return (
-		<SimpleChatToolScreen
-			guildId={guildId}
-			feature="emojiEnlarge"
-			map={toEmojiEnlargeForm}
-			title="이모지 확대"
-			description="커스텀 이모지만으로 보낸 메시지를 큰 이미지로 다시 보내줘요."
-			savedMessage="이모지 확대 설정을 저장했어요."
-		/>
-	);
-}
-
-export function QuoteSettings({ guildId }: { guildId: string }) {
-	return (
-		<SimpleChatToolScreen
-			guildId={guildId}
-			feature="quote"
-			map={toQuoteForm}
-			title="메시지 인용"
-			description="디스코드 메시지 링크를 보내면 내용을 카드로 인용해요."
-			savedMessage="메시지 인용 설정을 저장했어요."
-			note="같은 서버의 공개 채널만 인용하고, 비공개나 연령 제한 채널은 건너뛰어요."
-		/>
-	);
-}
-
-export function EmbedFixSettings({ guildId }: { guildId: string }) {
-	const { panel, save, control, active } = useChatToolControl({
-		guildId,
-		feature: "embedFix",
-		label: "임베드 복구",
-		map: toEmbedFixForm,
-		savedMessage: "임베드 복구 설정을 저장했어요.",
-	});
+function ChatToolsSettingsPanel({ guildId }: { guildId: string }) {
+	const panel = useSettingsPanel(guildId, toChatToolsForm, "채팅 유틸 설정을 저장했어요.");
 	const { patch, saving, commitExternal, restoreExternal, form: draft, baseline } = panel;
+	const { save } = useGuildSettings(guildId);
+
+	const emojiEnlarge = useChatToolToggle(guildId, "emojiEnlarge", "이모지 확대", panel, save);
+	const quote = useChatToolToggle(guildId, "quote", "메시지 인용", panel, save);
+	const flight = useChatToolToggle(guildId, "flight", "항공편 조회", panel, save);
+	const embedFix = useChatToolToggle(guildId, "embedFix", "임베드 복구", panel, save);
 
 	const suppressOriginal = draft?.embedFixSuppressOriginal ?? false;
-	const suppressToggle = useFieldToggle<Partial<EmbedFixForm>>({
+	const suppressToggle = useFieldToggle<Partial<ChatToolsForm>>({
 		key: "chat-tools:suppressOriginal",
 		label: "원본 임베드 숨기기",
 		onCopy: "원본 임베드 숨기기를 켰어요.",
@@ -201,13 +148,8 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 	return (
 		<SettingsPanel
 			panel={panel}
-			title="임베드 복구"
-			description="링크 미리보기가 깨지는 사이트를 고쳐서 다시 보내줘요."
-			toggle={control.binding}
-			toggleLabel="임베드 복구 서버 기본값"
-			toggleState={control.stateText}
-			enabled={active}
-			offNotice={OFF_NOTICE}
+			title="채팅 유틸"
+			description="이모지 확대, 메시지 인용, 항공편 조회, 임베드 복구를 한곳에서 관리해요."
 			notice={CHAT_TOOLS_NOTICE}
 		>
 			{(form) => {
@@ -217,12 +159,37 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 					else selected.add(site);
 					patch({ embedFixSites: SITE_TOGGLES.map((item) => item.value).filter((value) => selected.has(value)) });
 				};
+				const translateLabel = TRANSLATE_LANG_OPTIONS.find((opt) => opt.value === form.embedFixTranslateLang)?.label ?? "번역 안 함";
 
 				return (
 					<div className="flex flex-col gap-6">
-						<ChannelToggleSection {...control.section} />
+						<FeatureSection title="이모지 확대" action={<DefaultToggleAction label="이모지 확대" control={emojiEnlarge} />}>
+							<p className="text-sm text-muted-foreground">커스텀 이모지만으로 보낸 메시지를 큰 이미지로 다시 보내줘요.</p>
+							<ChannelToggleSummary {...emojiEnlarge.section} buttonVariant="ghost" />
+						</FeatureSection>
 
-						<FeatureSection title="사이트">
+						<FeatureSection title="메시지 인용" action={<DefaultToggleAction label="메시지 인용" control={quote} />}>
+							<p className="text-sm text-muted-foreground">디스코드 메시지 링크를 보내면 내용을 카드로 인용해요.</p>
+							<ChannelToggleSummary
+								{...quote.section}
+								note="같은 서버의 공개 채널만 인용하고, 비공개나 연령 제한 채널은 건너뛰어요."
+								buttonVariant="ghost"
+							/>
+						</FeatureSection>
+
+						<FeatureSection title="항공편 조회" action={<DefaultToggleAction label="항공편 조회" control={flight} />}>
+							<p className="text-sm text-muted-foreground">채팅에 KE123, OZ 703 같은 항공편 코드가 있으면 ✈️ 반응을 달고, 누르면 운항 상태 카드를 보여줘요.</p>
+							<ChannelToggleSummary
+								{...flight.section}
+								note="메시지마다 ✈️ 반응만 달고, 실제로 누군가 ✈️ 반응을 누를 때만 운항 정보를 조회해 답장해요."
+								buttonVariant="ghost"
+							/>
+						</FeatureSection>
+
+						<FeatureSection title="임베드 복구" action={<DefaultToggleAction label="임베드 복구" control={embedFix} />}>
+							<p className="text-sm text-muted-foreground">링크 미리보기가 깨지는 사이트를 고쳐서 다시 보내줘요.</p>
+							<ChannelToggleSummary {...embedFix.section} buttonVariant="ghost" />
+
 							<Field label="복구할 사이트" description="링크를 고쳐서 다시 보낼 사이트를 골라요. 링크를 &lt; &gt;로 감싸면 건드리지 않아요.">
 								<div role="group" aria-label="복구할 사이트" className="flex flex-wrap gap-2">
 									{SITE_TOGGLES.map((item) => {
@@ -254,7 +221,7 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 							/>
 						</FeatureSection>
 
-						<FeatureAdvanced>
+						<FeatureAdvanced summary={`임베드 번역 · ${translateLabel}`}>
 							<Field htmlFor="embed-fix-translate-lang" label="임베드 자동 번역" description="임베드 복구가 외국어 게시글을 선택한 언어로 번역해 함께 보여줘요.">
 								<div className="max-w-xs">
 									<Select
@@ -283,4 +250,8 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 			}}
 		</SettingsPanel>
 	);
+}
+
+export function ChatToolsSettings({ guildId }: { guildId: string }) {
+	return <ChatToolsSettingsPanel key={guildId} guildId={guildId} />;
 }

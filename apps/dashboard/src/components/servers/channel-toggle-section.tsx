@@ -159,14 +159,23 @@ export interface ChannelToggleSectionProps {
 	confirm: ReactNode;
 	/** Extra line under the counts (feature-specific). */
 	note?: ReactNode;
+	buttonVariant?: "secondary" | "ghost";
 }
 
-/** One line of numbers and a way to the channel tab. */
-export function ChannelToggleSection({ toggle, counts, channelsError, onRetryChannels, confirm, note }: ChannelToggleSectionProps) {
+/** Counts line, channel-tab link, and default-flip confirmation modal without an outer FeatureSection. */
+export function ChannelToggleSummary({
+	toggle,
+	counts,
+	channelsError,
+	onRetryChannels,
+	confirm,
+	note,
+	buttonVariant = "secondary",
+}: ChannelToggleSectionProps) {
 	const selectTab = useContext(SelectServerTab);
 
 	return (
-		<FeatureSection title="채널">
+		<>
 			<div className="space-y-1 text-sm text-muted-foreground">
 				{counts ? <p className="font-medium text-foreground">{countsSentence(counts)}</p> : channelsError ? null : <SkeletonLine width="16rem" height="h-5" />}
 				<p>
@@ -176,11 +185,26 @@ export function ChannelToggleSection({ toggle, counts, channelsError, onRetryCha
 			</div>
 			{channelsError && <ChannelListError error={channelsError} onRetry={onRetryChannels} />}
 			{selectTab && (
-				<Button variant="secondary" size="sm" className="self-start pointer-coarse:min-h-11" icon={<ArrowRight size={14} aria-hidden />} onClick={() => selectTab(CHANNEL_FEATURES_TAB)}>
+				<Button
+					variant={buttonVariant}
+					size="sm"
+					className={buttonVariant === "ghost" ? "-ml-2 self-start pointer-coarse:min-h-11" : "self-start pointer-coarse:min-h-11"}
+					icon={<ArrowRight size={14} aria-hidden />}
+					onClick={() => selectTab(CHANNEL_FEATURES_TAB)}
+				>
 					채널별 기능 열기
 				</Button>
 			)}
 			{confirm}
+		</>
+	);
+}
+
+/** One line of numbers and a way to the channel tab. */
+export function ChannelToggleSection(props: ChannelToggleSectionProps) {
+	return (
+		<FeatureSection title="채널">
+			<ChannelToggleSummary {...props} />
 		</FeatureSection>
 	);
 }

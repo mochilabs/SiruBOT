@@ -93,7 +93,7 @@ function makeSummary(
 			quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 			commandChannels: { music: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 }, other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 } },
 			embedFix: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 7 },
-			flight: { enabled: false },
+			flight: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 			...overrides.features,
 		},
 	};
@@ -196,11 +196,11 @@ describe("FeatureList", () => {
 		expect(utilitySection.textContent).toContain("꺼짐");
 		expect(utilitySection.querySelector("ul")?.className).toContain("opacity-60");
 
-		const quoteButton = Array.from(utilitySection.querySelectorAll("button")).find((btn) =>
-			btn.textContent?.includes("메시지 인용"),
+		const chatToolsButton = Array.from(utilitySection.querySelectorAll("button")).find((btn) =>
+			btn.textContent?.includes("채팅 유틸"),
 		)!;
-		await act(async () => quoteButton.click());
-		expect(onSelect).toHaveBeenCalledWith("quote");
+		await act(async () => chatToolsButton.click());
+		expect(onSelect).toHaveBeenCalledWith("chat-tools");
 	});
 
 	it("요약 항목이 null인 실패 행은 불러오지 못했어요를 보이지만 행 진입은 열려 있어요", async () => {

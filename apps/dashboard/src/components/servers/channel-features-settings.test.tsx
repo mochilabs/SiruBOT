@@ -93,11 +93,16 @@ describe("ChannelFeaturesSettings", () => {
 
 		expect(host.textContent).toContain("기본값과 다른 기능 2개");
 		expect(switchFor("#메모에서 메시지 인용").getAttribute("aria-checked")).toBe("true");
+		expect(switchFor("#메모에서 항공편 조회").getAttribute("aria-checked")).toBe("false");
 		expect(host.textContent).toContain("이 채널만 켜짐");
 
+		await act(async () => switchFor("#메모에서 항공편 조회").click());
+		expect(fetchMock.mock.calls[0]![0]).toBe("/api/servers/g/settings");
+		expect(bodyOf(0)).toEqual({ flightEnabled: false, flightEnabledChannelIds: ["102"], flightDisabledChannelIds: [] });
+
 		await act(async () => switchFor("#메모에서 AI 채팅").click());
-		expect(fetchMock.mock.calls[0]![0]).toBe("/api/servers/g/ai");
-		expect(bodyOf(0)).toEqual({ enabled: true, enabledChannelIds: [], disabledChannelIds: ["102"] });
+		expect(fetchMock.mock.calls[1]![0]).toBe("/api/servers/g/ai");
+		expect(bodyOf(1)).toEqual({ enabled: true, enabledChannelIds: [], disabledChannelIds: ["102"] });
 		expect(notify.notifyUndoable).toHaveBeenCalledWith("channel-feature:ai:102", "#메모에서 AI 채팅 꺼짐으로 바꿨어요.", expect.any(Function));
 	});
 

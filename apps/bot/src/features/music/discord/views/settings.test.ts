@@ -27,6 +27,9 @@ const GUILD = {
 	aiDisabledChannelIds: [],
 	disabledModules: [],
 	embedFixSites: [],
+	flightEnabled: false,
+	flightEnabledChannelIds: [],
+	flightDisabledChannelIds: [],
 	jtcTemplate: '{user}',
 	jtcUserLimit: 0
 } as unknown as Guild;
@@ -77,6 +80,17 @@ describe('settings 뷰: 음악 하위 이동', () => {
 	it('audio 화면의 버튼 3개는 한 줄에 놓여요', () => {
 		const buttonRows = rows('audio').filter((r) => r.components![0].type === ComponentType.Button && r.components!.length > 1);
 		expect(buttonRows[0].components).toHaveLength(3);
+	});
+
+	it('chatTools 화면의 채팅 유틸 토글 버튼 4개는 한 줄에 놓여요', () => {
+		const buttonRows = rows('chatTools').filter((r) => r.components![0].type === ComponentType.Button && r.components!.length > 1);
+		expect(buttonRows[0].components).toHaveLength(4);
+		expect(buttonRows[0].components!.map((c) => settingsId.decode(c.custom_id ?? '')?.action)).toEqual([
+			'toggleEmojiEnlarge',
+			'toggleQuote',
+			'toggleEmbedFix',
+			'toggleFlight'
+		]);
 	});
 });
 

@@ -82,7 +82,7 @@ export const JTC_TEMPLATE_MAX_LENGTH = 100;
 
 // Channel-scoped features: a server default plus explicit per-channel on/off values.
 // A channel with no value follows the server default, so channels created later follow it too.
-export const CHANNEL_TOGGLE_FEATURES = ['ai', 'tts', 'emojiEnlarge', 'quote', 'embedFix', 'musicCommands', 'commands'] as const;
+export const CHANNEL_TOGGLE_FEATURES = ['ai', 'tts', 'emojiEnlarge', 'quote', 'embedFix', 'flight', 'musicCommands', 'commands'] as const;
 export type ChannelToggleFeature = (typeof CHANNEL_TOGGLE_FEATURES)[number];
 
 export const CHANNEL_TOGGLE_FIELDS = {
@@ -95,6 +95,7 @@ export const CHANNEL_TOGGLE_FIELDS = {
 	},
 	quote: { enabled: 'quoteEnabled', enabledChannelIds: 'quoteEnabledChannelIds', disabledChannelIds: 'quoteDisabledChannelIds' },
 	embedFix: { enabled: 'embedFixEnabled', enabledChannelIds: 'embedFixEnabledChannelIds', disabledChannelIds: 'embedFixDisabledChannelIds' },
+	flight: { enabled: 'flightEnabled', enabledChannelIds: 'flightEnabledChannelIds', disabledChannelIds: 'flightDisabledChannelIds' },
 	musicCommands: {
 		enabled: 'musicCommandsEnabled',
 		enabledChannelIds: 'musicCommandsEnabledChannelIds',
@@ -110,6 +111,7 @@ export const CHANNEL_TOGGLE_DEFAULT_ENABLED: Record<ChannelToggleFeature, boolea
 	emojiEnlarge: false,
 	quote: false,
 	embedFix: false,
+	flight: false,
 	musicCommands: true,
 	commands: true
 };

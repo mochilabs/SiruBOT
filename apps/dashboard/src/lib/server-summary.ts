@@ -120,6 +120,8 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 				commandsEnabledChannelIds: true,
 				commandsDisabledChannelIds: true,
 				flightEnabled: true,
+				flightEnabledChannelIds: true,
+				flightDisabledChannelIds: true,
 			},
 		}),
 		db.ticketConfig.findUnique({
@@ -254,11 +256,7 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 						siteCount: guild ? normalizeEmbedFixSites(guild.embedFixSites).length : GUILD_SETTINGS_DEFAULTS.embedFixSites.length,
 					}
 				: null,
-			flight: hasGuild
-				? {
-						enabled: guild ? guild.flightEnabled : GUILD_SETTINGS_DEFAULTS.flightEnabled,
-					}
-				: null,
+			flight: hasGuild ? chatScopeSummary(guild, "flight") : null,
 		},
 	};
 }

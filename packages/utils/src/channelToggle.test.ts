@@ -105,13 +105,14 @@ describe('normalizeChannelToggle', () => {
 
 describe('컬럼 매핑', () => {
 	it('기능마다 기본값과 컬럼 이름을 고정해요', () => {
-		expect(CHANNEL_TOGGLE_FEATURES).toEqual(['ai', 'tts', 'emojiEnlarge', 'quote', 'embedFix', 'musicCommands', 'commands']);
+		expect(CHANNEL_TOGGLE_FEATURES).toEqual(['ai', 'tts', 'emojiEnlarge', 'quote', 'embedFix', 'flight', 'musicCommands', 'commands']);
 		expect(CHANNEL_TOGGLE_DEFAULT_ENABLED).toEqual({
 			ai: true,
 			tts: false,
 			emojiEnlarge: false,
 			quote: false,
 			embedFix: false,
+			flight: false,
 			musicCommands: true,
 			commands: true
 		});
@@ -122,6 +123,10 @@ describe('컬럼 매핑', () => {
 		const columns = channelToggleColumns('quote', toggle(false, ['a', 'a'], ['b']));
 		expect(columns).toEqual({ quoteEnabled: false, quoteEnabledChannelIds: ['a'], quoteDisabledChannelIds: ['b'] });
 		expect(readChannelToggle(columns, 'quote')).toEqual(toggle(false, ['a'], ['b']));
+
+		const flightCols = channelToggleColumns('flight', toggle(true, [], ['c']));
+		expect(flightCols).toEqual({ flightEnabled: true, flightEnabledChannelIds: [], flightDisabledChannelIds: ['c'] });
+		expect(readChannelToggle(flightCols, 'flight')).toEqual(toggle(true, [], ['c']));
 	});
 });
 

@@ -50,10 +50,7 @@ const ChannelSettings = dynamic(() => import("./channel-settings").then((m) => m
 const CommandChannelsSettings = dynamic(() => import("./command-channels-settings").then((m) => m.CommandChannelsSettings), { loading: TabLoadingFallback });
 const ChannelFeaturesSettings = dynamic(() => import("./channel-features-settings").then((m) => m.ChannelFeaturesSettings), { loading: TabLoadingFallback });
 const CountingSettings = dynamic(() => import("./counting-settings").then((m) => m.CountingSettings), { loading: TabLoadingFallback });
-const FlightSettings = dynamic(() => import("./flight-settings").then((m) => m.FlightSettings), { loading: TabLoadingFallback });
-const EmojiEnlargeSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.EmojiEnlargeSettings), { loading: TabLoadingFallback });
-const QuoteSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.QuoteSettings), { loading: TabLoadingFallback });
-const EmbedFixSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.EmbedFixSettings), { loading: TabLoadingFallback });
+const ChatToolsSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.ChatToolsSettings), { loading: TabLoadingFallback });
 const JtcSettings = dynamic(() => import("./jtc-settings").then((m) => m.JtcSettings), { loading: TabLoadingFallback });
 const SocialAlertsSettings = dynamic(() => import("./social-alerts-settings"), { loading: TabLoadingFallback });
 const MemberGreetingSettings = dynamic(() => import("./member-greeting-settings").then((m) => m.MemberGreetingSettings), { loading: TabLoadingFallback });
@@ -249,14 +246,8 @@ export function ServerDashboard({
         return <GiveawaysSettings guildId={guildId} />;
       case "ai":
         return <AiSettings guildId={guildId} />;
-      case "emoji-enlarge":
-        return <EmojiEnlargeSettings guildId={guildId} />;
-      case "quote":
-        return <QuoteSettings guildId={guildId} />;
-      case "embed-fix":
-        return <EmbedFixSettings guildId={guildId} />;
-      case "flight":
-        return <FlightSettings guildId={guildId} />;
+      case "chat-tools":
+        return <ChatToolsSettings guildId={guildId} />;
     }
   };
 

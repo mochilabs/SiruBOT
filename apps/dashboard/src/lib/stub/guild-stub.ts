@@ -179,7 +179,7 @@ function stubGet(path: string): unknown | undefined {
 					quote: { enabled: false, enabledChannelCount: 10, disabledChannelCount: 0 },
 					commandChannels: { music: { enabled: false, enabledChannelCount: 1, disabledChannelCount: 0 }, other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 2 } },
 					embedFix: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 3, siteCount: 3 },
-					flight: { enabled: false },
+					flight: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 				},
 			} satisfies ServerSummary;
 		case "/channels":

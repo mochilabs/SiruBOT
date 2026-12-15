@@ -4,6 +4,7 @@ import { type Message, PermissionFlagsBits } from 'discord.js';
 import { findFlightMentions } from '@sirubot/utils';
 import { getChatToolSettings } from '../../../../services/guildSettings/chatPolicy.ts';
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
+import { resolveChannelToggle } from '../../../../services/guildSettings/types.ts';
 
 export const FLIGHT_EMOJI = '✈️';
 
@@ -16,7 +17,7 @@ export class FlightReactListener extends Listener {
 		try {
 			if (!(await isMessageFeatureEnabled(this.container.guildService, message.guildId, 'flight'))) return;
 			const chatTools = await getChatToolSettings(this.container.guildService, message.guildId);
-			if (!chatTools.flightEnabled) return;
+			if (!resolveChannelToggle(chatTools.flight, message.channelId)) return;
 			const me = message.guild.members.me;
 			if (!me || !message.channel.permissionsFor(me)?.has([PermissionFlagsBits.AddReactions, PermissionFlagsBits.ReadMessageHistory])) return;
 			await message.react(FLIGHT_EMOJI);

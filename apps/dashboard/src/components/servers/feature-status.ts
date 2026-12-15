@@ -176,10 +176,6 @@ export function featureStatusLine(
 		}
 		case "ai":
 			return chatScopeStatus(features.ai);
-		case "emoji-enlarge":
-			return chatScopeStatus(features.emojiEnlarge);
-		case "quote":
-			return chatScopeStatus(features.quote);
 		case "command-channels": {
 			const data = features.commandChannels;
 			if (!data) return FAILED_STATUS;
@@ -188,20 +184,20 @@ export function featureStatusLine(
 			const text = (scope: typeof data.music) => chatScopeText(scope) ?? "쓸 수 있는 채널 없음";
 			return { text: `음악 ${text(data.music)}, 그 외 ${text(data.other)}`, tone: "default" };
 		}
-		case "embed-fix": {
-			const data = features.embedFix;
-			if (!data) return FAILED_STATUS;
-			const scopeText = chatScopeText(data);
-			if (!scopeText) return OFF_STATUS;
-			if (data.siteCount === 0) {
-				return { text: "사이트를 골라 주세요", tone: "warning" };
+		case "chat-tools": {
+			const { emojiEnlarge, quote, embedFix, flight } = features;
+			if (!emojiEnlarge || !quote || !embedFix || !flight) return FAILED_STATUS;
+			const active: string[] = [];
+			if (chatScopeText(emojiEnlarge)) active.push("이모지 확대");
+			if (chatScopeText(quote)) active.push("메시지 인용");
+			if (chatScopeText(flight)) active.push("항공편 조회");
+			const embedActive = Boolean(chatScopeText(embedFix));
+			if (embedActive) active.push("임베드 복구");
+			if (embedActive && embedFix.siteCount === 0) {
+				return { text: "임베드 복구 사이트를 골라 주세요", tone: "warning" };
 			}
-			return { text: `${scopeText}, 사이트 ${data.siteCount}개`, tone: "default" };
-		}
-		case "flight": {
-			const data = features.flight;
-			if (!data) return FAILED_STATUS;
-			return data.enabled ? { text: "켜짐", tone: "default" } : OFF_STATUS;
+			if (active.length === 0) return OFF_STATUS;
+			return { text: active.join(", "), tone: "default" };
 		}
 	}
 }

@@ -100,7 +100,7 @@ export async function getChatToolSettings(store: GuildSettingsStore, guildId: st
 		embedFixTranslateLang: normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang),
 		countingEnabled: guild.countingEnabled,
 		countingChannelId: guild.countingChannelId,
-		flightEnabled: guild.flightEnabled
+		flight: readChannelToggle(guild, 'flight')
 	};
 }
 

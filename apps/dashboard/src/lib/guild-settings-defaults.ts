@@ -52,7 +52,9 @@ export const GUILD_SETTINGS_DEFAULTS = {
 	embedFixTranslateLang: "off",
 	countingEnabled: false,
 	countingChannelId: null,
-	flightEnabled: false,
+	flightEnabled: CHANNEL_TOGGLE_DEFAULT_ENABLED.flight,
+	flightEnabledChannelIds: [],
+	flightDisabledChannelIds: [],
 	themePreset: THEME_PRESET_DEFAULT,
 	disabledModules: [],
 } satisfies GuildSettings;

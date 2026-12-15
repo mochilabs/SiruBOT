@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GUILD_SETTINGS_DEFAULTS, type GuildSettings } from "@/lib/schemas";
 
-import { EmbedFixSettings, EmojiEnlargeSettings, QuoteSettings } from "./chat-tools-settings";
+import { ChatToolsSettings } from "./chat-tools-settings";
 import { SelectServerTab } from "./settings-shared";
 
 const remote = vi.hoisted(() => ({ settings: null as GuildSettings | null, mutate: vi.fn() }));
@@ -55,19 +55,21 @@ afterEach(async () => {
 
 const bodyOf = (call: number) => JSON.parse(fetchMock.mock.calls[call]![1].body as string) as Record<string, unknown>;
 const buttonByText = (text: string) => [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes(text));
+const switchByLabel = (label: string) => host.querySelector<HTMLElement>(`[role="switch"][aria-label="${label}"]`)!;
 
-describe("chat-tools split screens", () => {
-	it("EmojiEnlargeSettings shows the default switch with its state and asks before turning the default on", async () => {
-		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, emojiEnlargeEnabled: false, emojiEnlargeEnabledChannelIds: [], emojiEnlargeDisabledChannelIds: [] };
-		await render(<EmojiEnlargeSettings guildId="g" />);
+describe("ChatToolsSettings", () => {
+	it("shows all four utility feature sections with default switches and asks before turning emojiEnlarge on", async () => {
+		remote.settings = { ...GUILD_SETTINGS_DEFAULTS };
+		await render(<ChatToolsSettings guildId="g" />);
 
-		const headSwitch = host.querySelector<HTMLElement>('[role="switch"][aria-label="이모지 확대 서버 기본값"]')!;
-		expect(headSwitch.getAttribute("aria-checked")).toBe("false");
-		expect(host.textContent).toContain("기본값 · 꺼짐");
-		expect(host.textContent).toContain("어느 채널에서도 동작하지 않아요.");
+		expect(switchByLabel("이모지 확대 서버 기본값").getAttribute("aria-checked")).toBe("false");
+		expect(switchByLabel("메시지 인용 서버 기본값").getAttribute("aria-checked")).toBe("false");
+		expect(switchByLabel("항공편 조회 서버 기본값").getAttribute("aria-checked")).toBe("false");
+		expect(switchByLabel("임베드 복구 서버 기본값").getAttribute("aria-checked")).toBe("false");
+		expect(host.textContent).toContain("✈️");
 		expect(host.textContent).toContain("텍스트 채널 3개 모두에서 꺼져 있어요.");
 
-		await act(async () => headSwitch.click());
+		await act(async () => switchByLabel("이모지 확대 서버 기본값").click());
 		expect(fetchMock).not.toHaveBeenCalled();
 		expect(document.body.textContent).toContain("기본값을 따르는 3개 채널에서 켜져요.");
 
@@ -76,14 +78,14 @@ describe("chat-tools split screens", () => {
 		expect(bodyOf(0)).toEqual({ emojiEnlargeEnabled: true, emojiEnlargeEnabledChannelIds: [], emojiEnlargeDisabledChannelIds: [] });
 	});
 
-	it("QuoteSettings keeps channels turned on when the default goes off and clears values equal to the new default", async () => {
+	it("keeps channels turned on for quote when the default goes off and clears values equal to the new default", async () => {
 		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, quoteEnabled: true, quoteEnabledChannelIds: ["101"], quoteDisabledChannelIds: ["102"] };
-		await render(<QuoteSettings guildId="g" />);
+		await render(<ChatToolsSettings guildId="g" />);
 
-		const headSwitch = host.querySelector<HTMLElement>('[role="switch"][aria-label="메시지 인용 서버 기본값"]')!;
-		expect(headSwitch.getAttribute("aria-checked")).toBe("true");
+		const quoteSwitch = switchByLabel("메시지 인용 서버 기본값");
+		expect(quoteSwitch.getAttribute("aria-checked")).toBe("true");
 		expect(host.textContent).toContain("2개 채널에서 켜져 있고, 1개에서 꺼져 있어요.");
-		await act(async () => headSwitch.click());
+		await act(async () => quoteSwitch.click());
 
 		const dialog = document.body.textContent ?? "";
 		expect(dialog).toContain("기본값을 따르는 1개 채널에서 꺼져요.");
@@ -95,27 +97,34 @@ describe("chat-tools split screens", () => {
 		expect(bodyOf(0)).toEqual({ quoteEnabled: false, quoteEnabledChannelIds: ["101"], quoteDisabledChannelIds: [] });
 	});
 
-	it("QuoteSettings stays active with the default off while a channel is on and links to the channel tab", async () => {
-		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, quoteEnabled: false, quoteEnabledChannelIds: ["101"], quoteDisabledChannelIds: [] };
+	it("toggles flight as a channel-scoped feature with confirm dialog and links to channel-features", async () => {
+		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, flightEnabled: false, flightEnabledChannelIds: ["101"], flightDisabledChannelIds: [] };
 		const selectTab = vi.fn();
 		await render(
 			<SelectServerTab.Provider value={selectTab}>
-				<QuoteSettings guildId="g" />
+				<ChatToolsSettings guildId="g" />
 			</SelectServerTab.Provider>,
 		);
 
 		expect(host.textContent).toContain("기본값 · 꺼짐 · 1개 채널에서 켜짐");
-		expect(host.textContent).not.toContain("어느 채널에서도 동작하지 않아요.");
+		await act(async () => switchByLabel("항공편 조회 서버 기본값").click());
+		expect(document.body.textContent).toContain("기본값을 따르는 2개 채널에서 켜져요.");
+		expect(document.body.textContent).toContain("따로 정해 둔 채널 중 1개는 기본값과 같아져서 정리돼요.");
+
+		await act(async () => buttonByText("켜짐으로 바꾸기")!.click());
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(bodyOf(0)).toEqual({ flightEnabled: true, flightEnabledChannelIds: [], flightDisabledChannelIds: [] });
+
 		await act(async () => buttonByText("채널별 기능 열기")!.click());
 		expect(selectTab).toHaveBeenCalledWith("channel-features");
 	});
 
-	it("QuoteSettings counts values of deleted channels apart in the confirm dialog", async () => {
+	it("counts deleted channels apart in the confirm dialog", async () => {
 		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, quoteEnabled: true, quoteEnabledChannelIds: [], quoteDisabledChannelIds: ["101", "gone"] };
-		await render(<QuoteSettings guildId="g" />);
+		await render(<ChatToolsSettings guildId="g" />);
 
 		expect(host.textContent).toContain("기본값 · 켜짐 · 1개 채널에서 꺼짐");
-		await act(async () => host.querySelector<HTMLElement>('[role="switch"][aria-label="메시지 인용 서버 기본값"]')!.click());
+		await act(async () => switchByLabel("메시지 인용 서버 기본값").click());
 		const dialog = document.body.textContent ?? "";
 		expect(dialog).toContain("따로 정해 둔 채널 중 1개는 기본값과 같아져서 정리돼요.");
 		expect(dialog).toContain("지워진 채널에 남아 있던 값 1개도 정리돼요.");
@@ -124,9 +133,9 @@ describe("chat-tools split screens", () => {
 		expect(bodyOf(0)).toEqual({ quoteEnabled: false, quoteEnabledChannelIds: [], quoteDisabledChannelIds: [] });
 	});
 
-	it("EmbedFixSettings keeps site chips as draft, writes suppressOriginal immediately, and nests translation in advanced", async () => {
+	it("keeps embedFix site chips as draft, writes suppressOriginal immediately, and nests translation in a single advanced section", async () => {
 		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, embedFixEnabled: true, embedFixSites: ["x"], embedFixSuppressOriginal: false };
-		await render(<EmbedFixSettings guildId="g" />);
+		await render(<ChatToolsSettings guildId="g" />);
 
 		const siteButtons = host.querySelectorAll<HTMLButtonElement>('[aria-label="복구할 사이트"] button');
 		expect(siteButtons.length).toBe(7);
@@ -134,11 +143,11 @@ describe("chat-tools split screens", () => {
 		await act(async () => siteButtons[1]!.click());
 		expect(fetchMock).not.toHaveBeenCalled();
 
-		const suppressSwitch = host.querySelector<HTMLElement>('[role="switch"][aria-label="원본 임베드 숨기기"]')!;
+		const suppressSwitch = switchByLabel("원본 임베드 숨기기");
 		await act(async () => suppressSwitch.click());
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
-		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ embedFixSuppressOriginal: true });
+		expect(bodyOf(0)).toEqual({ embedFixSuppressOriginal: true });
 		expect(host.textContent).toContain("고급");
 		expect(host.textContent).not.toContain("카운팅");
 	});

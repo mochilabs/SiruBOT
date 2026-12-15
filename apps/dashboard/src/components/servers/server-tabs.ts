@@ -34,10 +34,7 @@ export const SERVER_TABS = [
 	{ key: "scheduled-messages", label: "예약 메시지", group: "community", module: "community" },
 	{ key: "giveaways", label: "나눔", group: "community", module: "community" },
 	{ key: "ai", label: "AI 채팅", group: "ai", module: "ai" },
-	{ key: "emoji-enlarge", label: "이모지 확대", group: "utility", module: "utility" },
-	{ key: "quote", label: "메시지 인용", group: "utility", module: "utility" },
-	{ key: "embed-fix", label: "임베드 복구", group: "utility", module: "utility" },
-	{ key: "flight", label: "항공편 조회", group: "utility", module: "utility" },
+	{ key: "chat-tools", label: "채팅 유틸", group: "utility", module: "utility" },
 ] as const;
 
 export type ServerTabKey = (typeof SERVER_TABS)[number]["key"];
@@ -49,7 +46,10 @@ export const LEGACY_TAB_ALIASES: Readonly<Record<string, ServerTabKey>> = {
 	modules: "home",
 	mixer: "music",
 	greeting: "welcome",
-	"chat-tools": "emoji-enlarge",
+	"emoji-enlarge": "chat-tools",
+	quote: "chat-tools",
+	"embed-fix": "chat-tools",
+	flight: "chat-tools",
 };
 
 const TAB_KEYS = new Set<string>(SERVER_TABS.map((item) => item.key));
