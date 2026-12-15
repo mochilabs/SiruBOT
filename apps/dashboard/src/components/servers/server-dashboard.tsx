@@ -111,7 +111,7 @@ export function ServerDashboard({
   const { reload: reloadSummary } = useServerSummary(guildId, manageable && tab === "home");
   const disabledModules = useMemo(() => sanitizeDisabledModules(settings?.disabledModules), [settings?.disabledModules]);
   const navItems: ServerFeatureItem[] = [
-    { key: "home", label: "기능 목록", icon: <LayoutGrid size={14} aria-hidden />, group: "general" },
+    { key: "home", label: "기능 목록", icon: <LayoutGrid size={14} aria-hidden /> },
     ...FEATURES.map((feature) => ({
       key: feature.key,
       label: feature.label,

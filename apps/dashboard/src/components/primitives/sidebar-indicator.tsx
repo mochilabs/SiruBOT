@@ -41,6 +41,8 @@ export function useSidebarIndicator<T>(
 		const observer = new ResizeObserver(update);
 		observer.observe(el);
 		if (el.parentElement) observer.observe(el.parentElement);
+		// Expanding a group above the item moves it without resizing its parent; the offset container does resize.
+		if (el.offsetParent && el.offsetParent !== el.parentElement) observer.observe(el.offsetParent);
 
 		return () => observer.disconnect();
 	}, [items, activeIndex, getItemEl]);
