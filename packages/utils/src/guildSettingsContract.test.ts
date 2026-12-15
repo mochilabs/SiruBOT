@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
 	CROSSFADE_MS_RANGE,
+	GUILD_SETTINGS_INVALIDATE_REASONS,
 	JTC_TEMPLATE_MAX_LENGTH,
 	JTC_USER_LIMIT_RANGE,
+	MIXER_SETTING_KEYS,
+	MUSIC_LIVE_SETTING_KEYS,
 	MUSIC_VOLUME_RANGE,
 	PANEL_INPUT_MODES,
+	PANEL_SETTING_KEYS,
 	REPEAT_MODES,
 	SPONSORBLOCK_SEGMENTS,
 	TTS_ANNOUNCE_MODES,
@@ -60,5 +64,23 @@ describe('guildSettingsContract 수치 범위', () => {
 	it('임시 음성방 인원 제한은 0~99, 이름 템플릿은 100자예요', () => {
 		expect(JTC_USER_LIMIT_RANGE).toEqual({ min: 0, max: 99 });
 		expect(JTC_TEMPLATE_MAX_LENGTH).toBe(100);
+	});
+
+	it('음악 라이브 동기화·패널·무효화 사유 키 계약을 유지해요', () => {
+		expect(MIXER_SETTING_KEYS).toEqual(['silenceSkip', 'crossfadeEnabled', 'crossfadeMs', 'normalizationEnabled', 'automixEnabled']);
+		expect(PANEL_SETTING_KEYS).toEqual(['panelChannelId', 'panelInputMode', 'djRoleId']);
+		expect(MUSIC_LIVE_SETTING_KEYS).toEqual([
+			'repeat',
+			'related',
+			'volume',
+			'enableController',
+			'sponsorBlockSegments',
+			'silenceSkip',
+			'crossfadeEnabled',
+			'crossfadeMs',
+			'normalizationEnabled',
+			'automixEnabled'
+		]);
+		expect(GUILD_SETTINGS_INVALIDATE_REASONS).toEqual(['mixer', 'panel', 'music']);
 	});
 });

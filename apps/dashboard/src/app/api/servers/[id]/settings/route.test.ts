@@ -38,11 +38,41 @@ describe.each([{ name: "서버", handler: PUT, method: "PUT" }, { name: "관리�
       create: expect.objectContaining({ automixEnabled: true, crossfadeEnabled: true }),
       update: expect.objectContaining({ automixEnabled: true, crossfadeEnabled: true }),
     }));
-    expect(notify).toHaveBeenCalledWith(guildId, "mixer");
+    expect(notify).toHaveBeenCalledWith(guildId, {
+      reason: "mixer",
+      changedKeys: ["automixEnabled", "crossfadeEnabled"],
+    });
   });
   it("크로스페이드를 끄면 자동 믹스도 같은 쓰기에서 꺼요", async () => {
     expect((await update({ crossfadeEnabled: false })).status).toBe(200);
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ update: expect.objectContaining({ crossfadeEnabled: false, automixEnabled: false }) }));
+  });
+  it("반복·볼륨 등 음악 재생 설정만 바뀌면 reason=music과 실제 바뀐 키만 전달해요", async () => {
+    findUnique.mockResolvedValueOnce({
+      id: guildId,
+      repeat: "off",
+      volume: 100,
+      crossfadeEnabled: false,
+      automixEnabled: false,
+    });
+    expect((await update({ repeat: "track", volume: 100, crossfadeEnabled: false })).status).toBe(200);
+    expect(notify).toHaveBeenCalledWith(guildId, {
+      reason: "music",
+      changedKeys: ["repeat"],
+    });
+  });
+  it("패널과 믹서 설정이 함께 바뀌면 changedKeys에 둘 다 담아 전달해요", async () => {
+    findUnique.mockResolvedValueOnce({
+      id: guildId,
+      crossfadeEnabled: false,
+      automixEnabled: false,
+      panelChannelId: "111111111111111111",
+    });
+    expect((await update({ crossfadeEnabled: true, panelChannelId: "222222222222222222" })).status).toBe(200);
+    expect(notify).toHaveBeenCalledWith(guildId, {
+      reason: "mixer",
+      changedKeys: ["panelChannelId", "crossfadeEnabled"],
+    });
   });
   it("잘못된 범위는 저장 전에 거부해요", async () => {
     expect((await update({ crossfadeMs: 99999 })).status).toBe(400);

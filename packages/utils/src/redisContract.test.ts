@@ -150,4 +150,14 @@ describe('계약 헬퍼', () => {
 		});
 		expect(parsed.success && parsed.data.query).toBe('x');
 	});
+
+	it('설정 무효화 계약은 reason과 changedKeys를 선택 필드로 허용해요', () => {
+		expect(guildSettingsInvalidateEvent.schema.parse({ guildId: '123', reason: 'music', changedKeys: ['repeat', 'volume'] })).toEqual({
+			guildId: '123',
+			reason: 'music',
+			changedKeys: ['repeat', 'volume']
+		});
+		expect(guildSettingsInvalidateEvent.schema.parse({ guildId: '123' })).toEqual({ guildId: '123' });
+		expect(guildSettingsInvalidateEvent.schema.safeParse({ guildId: '123', changedKeys: [''] }).success).toBe(false);
+	});
 });

@@ -5,9 +5,9 @@ import { sanitizeDisabledModules } from "@sirubot/utils/modules";
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { notifyGuildSettingsChanged } from "@/lib/data-api/client";
 import { db } from "@/lib/db";
+import { buildGuildSettingsInvalidation } from "@/lib/guild-settings-invalidation";
 import { normalizeGuildSettings } from "@/lib/guild-settings-mapper";
-import { MIXER_SETTING_KEYS, normalizeMixerToggles } from "@/lib/mixer-settings";
-import { PANEL_SETTING_KEYS } from "@/lib/panel-settings";
+import { normalizeMixerToggles } from "@/lib/mixer-settings";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 import {
   GUILD_SETTING_KEYS,
@@ -37,12 +37,13 @@ export const PUT = createGuildApiHandler({
 
     let data = normalizeMixerToggles(body.data);
     if (data.disabledModules) data.disabledModules = sanitizeDisabledModules(data.disabledModules);
+    const hasFields = Object.keys(data).length > 0;
+    const stored = hasFields ? await db.guild.findUnique({ where: { id: guildId } }) : null;
     if (CHANNEL_TOGGLE_KEYS.some((key) => key in data)) {
       // Merge channel values over the stored row so a partial update never leaves a channel in both lists.
-      const stored = await db.guild.findUnique({ where: { id: guildId } });
       data = mergeChannelToggleColumns(stored, data);
     }
-    if (Object.keys(data).length > 0) {
+    if (hasFields) {
       await db.guild.upsert({
         where: { id: guildId },
         create: { id: guildId, ...data },
@@ -52,9 +53,8 @@ export const PUT = createGuildApiHandler({
 
     const guild = await db.guild.findUnique({ where: { id: guildId } });
 
-    const touchesMixer = MIXER_SETTING_KEYS.some((key) => key in data);
-    const touchesPanel = PANEL_SETTING_KEYS.some((key) => key in data);
-    notifyGuildSettingsChanged(guildId, touchesMixer ? "mixer" : touchesPanel ? "panel" : undefined).catch((error) => {
+    const invalidation = buildGuildSettingsInvalidation(stored, data);
+    notifyGuildSettingsChanged(guildId, invalidation).catch((error) => {
       console.warn(`Failed to notify guild settings change (guild ${guildId}):`, error);
     });
 

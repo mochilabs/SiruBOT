@@ -58,11 +58,14 @@ import {
 	autoPlayRelated,
 	createMusicAccess,
 	createMusicControl,
+	createMusicSettingsSync,
 	createQueueControl,
 	createFilterService,
 	applyFilterState,
 	createMusicPlay,
 	createPlayerWebResponder,
+	isPinnedPanelChannel,
+	queueRelatedUpfront,
 	createVoteSkip,
 	getUserQueuedTracks,
 	removeStaleRelatedTracks,
@@ -571,6 +574,34 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		this.setupFilters();
 		this.setupVoteSkip();
 		this.setupMusicPlay();
+		this.setupMusicSettingsSync(appLogger);
+	}
+
+	private setupMusicSettingsSync(logger: AppLogger) {
+		container.musicSettingsSync = createMusicSettingsSync({
+			logger,
+			getPlayer: (guildId) => container.audio?.getPlayer?.(guildId),
+			getGuildSettings: (guildId) => container.guildService.getGuild(guildId),
+			isPinnedPanelChannel: (guildId, textChannelId) => isPinnedPanelChannel(container.lavalink, guildId, textChannelId),
+			mixer: {
+				pushCrossfadeConfig: (player) => container.mixerService.pushCrossfadeConfig(player),
+				preloadUpcoming: (player, opts) => container.mixerService.preloadUpcoming(player, opts)
+			},
+			sponsorBlock: {
+				refreshSettings: (player) => container.sponsorBlockService.refreshSettings(player)
+			},
+			related: {
+				queueUpfront: (player, currentTrack) => queueRelatedUpfront(container.lavalink, player, currentTrack),
+				removeStale: (player) => removeStaleRelatedTracks(container.lavalink, player)
+			},
+			notifier: {
+				sendController: (player) => container.playerNotifier.sendController(player),
+				deleteController: (player) => container.playerNotifier.deleteController(player),
+				updateController: (player) => container.playerNotifier.updateController(player)
+			},
+			savePlayer: (player) => container.redisStore.getPlayerSaver().set(player),
+			publishPlayerState: (player, source) => publishPlayerState(container.lavalink, player, { immediate: true, source })
+		});
 	}
 
 	private setupQueueControl() {

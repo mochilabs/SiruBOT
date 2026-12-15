@@ -216,6 +216,9 @@ export const queueRelatedUpfront = async (deps: LavalinkDeps, player: CustomPlay
 		const selectedTrack = await fetchRelatedCandidate(deps, player, currentTrack);
 		if (!selectedTrack) return null;
 
+		const stillRelatedOn = await guildPlayback.getRelated(deps.guildService, player.guildId);
+		if (!stillRelatedOn || player.repeatMode !== 'off') return null;
+
 		const activeEncoded = (player.queue.current as { encoded?: unknown } | null)?.encoded;
 		if (
 			player.transitionState.stopByCommand ||

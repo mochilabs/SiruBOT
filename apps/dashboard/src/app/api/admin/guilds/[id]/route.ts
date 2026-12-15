@@ -6,9 +6,9 @@ import { z } from "zod";
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { forwardDataApiDelete, notifyGuildSettingsChanged } from "@/lib/data-api/client";
 import { db } from "@/lib/db";
+import { buildGuildSettingsInvalidation } from "@/lib/guild-settings-invalidation";
 import { normalizeGuildSettings } from "@/lib/guild-settings-mapper";
-import { MIXER_SETTING_KEYS, normalizeMixerToggles } from "@/lib/mixer-settings";
-import { PANEL_SETTING_KEYS } from "@/lib/panel-settings";
+import { normalizeMixerToggles } from "@/lib/mixer-settings";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 import { guildSettingsFieldsSchema, parseSettingBody } from "@/lib/schemas";
 
@@ -140,7 +140,9 @@ export const PATCH = createGuildApiHandler({
 			updateData.customCommandPrefix = fields.customCommandPrefix.trim();
 		}
 
-		if (Object.keys(updateData).length > 0) {
+		const hasUpdates = Object.keys(updateData).length > 0;
+		const stored = hasUpdates ? await db.guild.findUnique({ where: { id: guildId } }) : null;
+		if (hasUpdates) {
 			await db.guild.upsert({
 				where: { id: guildId },
 				create: { id: guildId, ...updateData },
@@ -152,11 +154,8 @@ export const PATCH = createGuildApiHandler({
 			await db.channelChatHistory.deleteMany({ where: { guildId } });
 		}
 
-		const touchesMixer = MIXER_SETTING_KEYS.some(
-			(key) => key in updateData,
-		);
-		const touchesPanel = PANEL_SETTING_KEYS.some((key) => key in updateData);
-		notifyGuildSettingsChanged(guildId, touchesMixer ? "mixer" : touchesPanel ? "panel" : undefined).catch((error) => {
+		const invalidation = buildGuildSettingsInvalidation(stored, updateData);
+		notifyGuildSettingsChanged(guildId, invalidation).catch((error) => {
 			console.warn(`Failed to notify guild settings change from admin (guild ${guildId}):`, error);
 		});
 

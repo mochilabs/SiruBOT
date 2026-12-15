@@ -3,7 +3,7 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useResourceForm } from "./use-resource-form";
+import { diffFormFields, useResourceForm } from "./use-resource-form";
 
 interface Source {
 	enabled: boolean;
@@ -131,5 +131,11 @@ describe("useResourceForm", () => {
 		await render();
 		expect(current.form?.enabled).toBe(false);
 		expect(current.form?.channelId).toBe("c1");
+	});
+
+	it("diffFormFields returns only changed keys including ordered arrays", () => {
+		expect(diffFormFields({ enabled: true, channelId: null, roles: ["a", "b"] }, saved)).toEqual({ enabled: true });
+		expect(diffFormFields({ enabled: false, channelId: null, roles: ["b", "a"] }, saved)).toEqual({ roles: ["b", "a"] });
+		expect(diffFormFields(saved, saved)).toEqual({});
 	});
 });

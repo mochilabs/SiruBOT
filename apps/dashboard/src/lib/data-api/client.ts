@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { GuildSettingsInvalidateReason } from "@sirubot/utils/guildSettingsContract";
 
 import { getDataApiEnv } from "@/lib/env";
 
@@ -185,13 +186,22 @@ export async function forwardDataApiImage(
   }
 }
 
+export interface GuildSettingsChangeNotice {
+  reason?: GuildSettingsInvalidateReason;
+  changedKeys?: readonly string[];
+}
+
 export async function notifyGuildSettingsChanged(
   guildId: string,
-  reason?: "mixer" | "panel",
+  notice?: GuildSettingsInvalidateReason | GuildSettingsChangeNotice,
 ): Promise<boolean> {
+  const options = typeof notice === "string" ? { reason: notice } : notice;
+  const body: Record<string, unknown> = { guildId };
+  if (options?.reason) body.reason = options.reason;
+  if (options?.changedKeys && options.changedKeys.length > 0) body.changedKeys = options.changedKeys;
   const result = await postDataApi<GuildSettingsInvalidateResult>(
     "/v1/internal/guild-settings/invalidate",
-    reason ? { guildId, reason } : { guildId },
+    body,
   );
   return result?.ok === true;
 }

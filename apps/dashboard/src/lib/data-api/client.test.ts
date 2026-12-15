@@ -249,5 +249,17 @@ describe("notifyGuildSettingsChanged", () => {
 		fetchMock.mockResolvedValueOnce(okJson({ ok: false }));
 		await expect(notifyGuildSettingsChanged("guild-1", "mixer")).resolves.toBe(false);
 		expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ guildId: "guild-1", reason: "mixer" });
+
+		fetchMock.mockResolvedValueOnce(okJson({ ok: true }));
+		await expect(notifyGuildSettingsChanged("guild-1", { reason: "music", changedKeys: ["repeat", "volume"] })).resolves.toBe(true);
+		expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({
+			guildId: "guild-1",
+			reason: "music",
+			changedKeys: ["repeat", "volume"],
+		});
+
+		fetchMock.mockResolvedValueOnce(okJson({ ok: true }));
+		await expect(notifyGuildSettingsChanged("guild-1", { changedKeys: [] })).resolves.toBe(true);
+		expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ guildId: "guild-1" });
 	});
 });

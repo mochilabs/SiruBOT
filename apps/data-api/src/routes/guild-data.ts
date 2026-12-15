@@ -5,6 +5,8 @@ import {
 	BOT_PROFILE_SET_CHANNEL,
 	MEMBER_GREETING_SEND_CHANNEL,
 	botProfilePendingKey,
+	guildSettingsInvalidateChangedKeysSchema,
+	guildSettingsInvalidateReasonSchema,
 	memberGreetingPendingKey,
 	redisIdSchema
 } from '@sirubot/utils';
@@ -65,14 +67,18 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 
 	const invalidateSchema = z.object({
 		guildId: redisIdSchema,
-		reason: z.enum(['mixer', 'panel']).optional()
+		reason: guildSettingsInvalidateReasonSchema.optional(),
+		changedKeys: guildSettingsInvalidateChangedKeysSchema.optional()
 	});
 	fastify.post('/v1/internal/guild-settings/invalidate', async (request, reply) => {
 		try {
-			const { guildId, reason } = invalidateSchema.parse(request.body);
+			const { guildId, reason, changedKeys } = invalidateSchema.parse(request.body);
 			const client = requireRedisClient(reply, '지금은 설정을 동기화할 수 없어요. 잠시 후 다시 시도해 주세요.');
 			if (!client) return reply;
-			await client.publish(GUILD_SETTINGS_INVALIDATE_CHANNEL, wrapRedisMessage(redisSigningKey, reason ? { guildId, reason } : { guildId }));
+			const payload: Record<string, unknown> = { guildId };
+			if (reason) payload.reason = reason;
+			if (changedKeys && changedKeys.length > 0) payload.changedKeys = changedKeys;
+			await client.publish(GUILD_SETTINGS_INVALIDATE_CHANNEL, wrapRedisMessage(redisSigningKey, payload));
 			metrics.request('guild-settings-invalidate');
 			return reply.send({ ok: true });
 		} catch (error) {
