@@ -170,14 +170,14 @@
 	/* 큰 제목 전용(400 단일 굵기) — 없는 글자는 본문 스택으로 넘어가요 */
 	--font-title: var(--font-black-han-sans), var(--font-stack);
 
-	/* 본문 15px · 캡션 13px · 마이크로 12px — 한글은 줄간격을 넉넉히 둬요. 기본 스케일(14/12/11px)보다 한 단계씩 커요. */
-	--text-sm: 0.9375rem;
-	--text-sm--line-height: 1.5rem;
+	/* 본문 14px · 캡션 12px · 마이크로 11px. 한글은 기본 스케일보다 줄간격만 조금 넉넉히 둬요. */
+	--text-sm: 0.875rem;
+	--text-sm--line-height: 1.375rem;
 
-	--text-xs: 0.8125rem;
-	--text-xs--line-height: 1.25rem;
+	--text-xs: 0.75rem;
+	--text-xs--line-height: 1.125rem;
 
-	--text-2xs: 0.75rem;
+	--text-2xs: 0.6875rem;
 	--text-2xs--line-height: 1rem;
 
 	--text-3xs: 0.5rem;

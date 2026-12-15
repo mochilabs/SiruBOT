@@ -54,8 +54,8 @@ export function FeatureRow({ feature, guildId, status, onOpen, action }: Feature
 				<FeatureIcon feature={feature} size={20} />
 			</span>
 			<span className="flex min-w-0 flex-1 flex-col gap-0.5">
-				<span className="truncate text-base font-semibold text-foreground">{feature.label}</span>
-				<span className="line-clamp-2 text-sm text-muted-foreground">{feature.description}</span>
+				<span className="truncate text-sm font-semibold text-foreground sm:text-base">{feature.label}</span>
+				<span className="line-clamp-2 text-xs text-muted-foreground sm:text-sm">{feature.description}</span>
 				<span className={cn("truncate text-xs", statusToneClass(status.tone))}>{status.text}</span>
 			</span>
 		</>
