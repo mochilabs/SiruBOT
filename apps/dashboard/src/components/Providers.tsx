@@ -2,6 +2,7 @@
 
 import { SessionProvider } from "next-auth/react";
 import { ThemeProvider } from "next-themes";
+import { ProgressProvider } from "@bprogress/next/app";
 import { domAnimation, LazyMotion, MotionConfig } from "framer-motion";
 import { SWRConfig } from "swr";
 
@@ -18,7 +19,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
 				<ThemeColorSync />
 				<LazyMotion features={domAnimation}>
 					<MotionConfig reducedMotion="user">
-						<SessionProvider>{children}</SessionProvider>
+						<ProgressProvider height="3px" color="var(--primary-control)" options={{ showSpinner: false }} shallowRouting>
+							<SessionProvider>{children}</SessionProvider>
+						</ProgressProvider>
 						{/* 토스트는 앱에 단 하나 — 페이지별 Provider는 금지 (두 번 렌더·매니저 분열 방지) */}
 						<Toaster />
 					</MotionConfig>

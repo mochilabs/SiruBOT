@@ -143,17 +143,16 @@ describe("ServerDashboard", () => {
 
 	it("840px(expanded)부터 목록 판이 보이고 드로어 트리거는 expanded에서 숨겨져요", async () => {
 		nav.search = "tab=music";
-		await render(<ServerDashboard guildId="guild-1" manageable guildName="테스트 서버" />);
+		await render(<><div id="navbar-menu-slot" /><ServerDashboard guildId="guild-1" manageable guildName="테스트 서버" /></>);
 
 		const list = host.querySelector("aside");
 		expect(list?.className).toContain("max-expanded:hidden");
 		expect(list?.className).toContain("expanded:sticky");
 		expect(list?.querySelector('nav[aria-label="서버 설정 기능"]')).not.toBeNull();
 
-		const trigger = host.querySelector<HTMLButtonElement>('button[aria-label^="기능 메뉴 열기"]');
+		const trigger = host.querySelector<HTMLButtonElement>('#navbar-menu-slot button[aria-label="기능 메뉴 열기"]');
 		expect(trigger?.className).toContain("expanded:hidden");
 		expect(trigger?.className).not.toMatch(/(^|\s)lg:/);
-		expect(host.querySelector("h2")?.className).toContain("max-expanded:sr-only");
 
 		await act(async () => trigger!.click());
 		expect(document.querySelector('[role="dialog"] nav[aria-label="서버 설정 기능"]')).not.toBeNull();

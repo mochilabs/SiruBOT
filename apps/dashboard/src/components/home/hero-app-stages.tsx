@@ -163,7 +163,7 @@ export function HeroCompositeStage() {
 						</m.div>
 					);
 				})}
-				<div role="tablist" aria-label="시루 미리보기" className={cn(PILL_SWITCH_GROUP, "absolute -top-5 left-0 z-30")} onKeyDown={onTabKeyDown}>
+				<div role="tablist" aria-label="시루 미리보기" className={cn(PILL_SWITCH_GROUP, "absolute left-1/2 top-full z-30 mt-4 -translate-x-1/2")} onKeyDown={onTabKeyDown}>
 					{TABS.map((item) => {
 						const selected = item.id === tab;
 						return (

@@ -29,8 +29,9 @@ function GuildIcon({ id, name, icon }: { id: string; name: string; icon: string 
   );
 }
 
-export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }: { guildId: string; guildName: string; icon: string | null; variant?: "header" | "sidebar" }) {
+export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }: { guildId: string; guildName: string; icon: string | null; variant?: "header" | "sidebar" | "navbar" }) {
   const sidebar = variant === "sidebar";
+  const navbar = variant === "navbar";
   const popoverOnly = sidebar;
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -62,8 +63,8 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
   };
   const triggerContent = (open: boolean) => <>
     <GuildIcon id={guildId} name={guildName} icon={icon} />
-    <span className="min-w-0 flex-1 truncate text-left">{guildName}</span>
-    <ExpandChevron open={open} size={18} className="shrink-0 text-muted-foreground" />
+    <span className={`min-w-0 flex-1 truncate text-left ${navbar ? "max-lg:md:hidden" : ""}`}>{guildName}</span>
+    <ExpandChevron open={open} size={18} className={`shrink-0 text-muted-foreground ${navbar ? "max-lg:md:hidden" : ""}`} />
   </>;
   const searchBox = (
     <div className="shrink-0 p-3">
@@ -110,7 +111,7 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
     </div>
   );
   const triggerClass = (open: boolean) =>
-    (sidebar ? `h-auto min-h-12 w-full max-w-full min-w-0 justify-start gap-3 px-3 py-1 text-base font-bold tracking-normal ` : `h-auto min-h-10 max-w-full min-w-0 justify-start gap-2.5 px-2 py-0.5 text-lg font-bold tracking-normal sm:min-h-12 sm:gap-3 sm:py-1 sm:text-2xl `) +
+    (navbar ? `h-11 max-w-full min-w-0 justify-start gap-2 px-2 text-sm font-bold tracking-normal lg:max-w-60 ` : sidebar ? `h-auto min-h-12 w-full max-w-full min-w-0 justify-start gap-3 px-3 py-1 text-base font-bold tracking-normal ` : `h-auto min-h-10 max-w-full min-w-0 justify-start gap-2.5 px-2 py-0.5 text-lg font-bold tracking-normal sm:min-h-12 sm:gap-3 sm:py-1 sm:text-2xl `) +
     (`bg-surface-1 transition-[background-color,transform] duration-fast hover:bg-surface-2 active:scale-[0.98] ${open ? "bg-surface-2" : ""}`);
 
   return (
