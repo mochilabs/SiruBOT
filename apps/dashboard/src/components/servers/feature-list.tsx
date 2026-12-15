@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type BotModuleId, isModuleDisabled } from "@sirubot/utils/modules";
@@ -294,19 +294,25 @@ function ModuleFeatureGroup({
 			emptyDescription={group.emptyDescription}
 		>
 			{group.features.length > 0 &&
-				group.features.map((feature) => (
-					<FeatureListRow
-						key={feature.key}
-						guildId={guildId}
-						feature={feature}
-						summary={summary}
-						lookups={lookups}
-						moduleOff={!enabled}
-						patchSummary={patchSummary}
-						reloadSummary={reloadSummary}
-						onSelect={onSelect}
-						onAuthError={onAuthError}
-					/>
+				group.features.map((feature, idx) => (
+					<Fragment key={feature.key}>
+						{feature.subgroup && feature.subgroup !== group.features[idx - 1]?.subgroup && (
+							<li role="presentation" className="px-3 pt-2 pb-0.5 text-xs text-muted-foreground first:pt-0">
+								{feature.subgroup}
+							</li>
+						)}
+						<FeatureListRow
+							guildId={guildId}
+							feature={feature}
+							summary={summary}
+							lookups={lookups}
+							moduleOff={!enabled}
+							patchSummary={patchSummary}
+							reloadSummary={reloadSummary}
+							onSelect={onSelect}
+							onAuthError={onAuthError}
+						/>
+					</Fragment>
 				))}
 		</FeatureGroup>
 	);

@@ -54,6 +54,48 @@ describe('AudioService.enqueueTrack — armed related track eviction', () => {
 		expect(preloadUpcoming).toHaveBeenCalledWith(player, { force: true });
 	});
 
+	it('재생 중인데 playing 플래그가 false로 남아 있어도 추천곡을 걷어내면 믹서 슬롯을 invalidate한다', async () => {
+		const preloadUpcoming = vi.fn(async () => undefined);
+		const tracks: unknown[] = [track('rec-1', RELATED_TRACK_REQUESTER_ID)];
+		// 노드 재연결 뒤 lavalink-client가 playing을 false로 내려 두면 current는 남아 있어도 playing은 false다.
+		const player = {
+			guildId: 'g-1',
+			playing: false,
+			paused: false,
+			transitionState: {},
+			queue: {
+				current: track('current'),
+				tracks,
+				previous: [],
+				add: vi.fn(async (item: unknown) => {
+					tracks.push(item);
+				}),
+				splice: vi.fn(async (start: number, count: number) => tracks.splice(start, count))
+			}
+		} as never;
+
+		const service = new AudioService({
+			logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+			guildService: {} as never,
+			getAudio: () => ({}) as never,
+			getClient: () => ({}) as never,
+			getMixerService: () =>
+				({
+					getOverlapTrackIdentifier: () => null,
+					isOverlapActive: () => false,
+					preloadUpcoming,
+					primeForPlay: vi.fn(async () => undefined)
+				}) as never,
+			lavalink: { logger: { debug: vi.fn(), warn: vi.fn(), error: vi.fn(), info: vi.fn() } } as never
+		});
+
+		const userTrack = track('user-song');
+		await service.enqueueTrack(player, userTrack);
+
+		expect(tracks).toEqual([userTrack]);
+		expect(preloadUpcoming).toHaveBeenCalledWith(player, { force: true });
+	});
+
 	it('추천곡으로 크로스페이드 전환 중 유저 곡을 추가하면 추천곡을 버리고 유저 곡으로 즉시 override한다', async () => {
 		const preloadUpcoming = vi.fn(async () => undefined);
 		const override = vi.fn(async () => ({ duplicate: true }));

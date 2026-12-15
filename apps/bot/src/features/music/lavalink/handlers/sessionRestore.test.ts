@@ -324,3 +324,37 @@ describe('fresh restore voice reconnect', () => {
 		handler.cleanup();
 	});
 });
+
+describe('resume of a player the client still holds', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	const serverPlayer = (paused: boolean, withTrack = true) =>
+		({
+			guildId: GUILD_ID,
+			track: withTrack ? track('current') : undefined,
+			volume: 100,
+			paused,
+			voice: { token: 'test', endpoint: 'localhost', sessionId: 'discord-session' },
+			filters: {},
+			state: { time: Date.now(), position: 30_000, connected: true, ping: 1 }
+		}) as never;
+
+	it.each([
+		{ paused: false, withTrack: true, playing: true },
+		{ paused: true, withTrack: true, playing: false },
+		{ paused: false, withTrack: false, playing: false }
+	])('restores playing=$playing from the resumed server state (paused=$paused, track=$withTrack)', async ({ paused, withTrack, playing }) => {
+		const { manager, node, engine } = setup();
+		Object.assign(container.mixerService, { ensureMixerFilter: vi.fn(async () => undefined) });
+		const player = manager.createPlayer({ guildId: GUILD_ID, voiceChannelId: VOICE_ID, node: 'main' });
+		// lavalink-client drops playing to false when the node socket closes.
+		player.playing = false;
+		player.paused = false;
+
+		await engine.resumeSinglePlayer(node, serverPlayer(paused, withTrack), { delete: vi.fn() } as never, Date.now());
+
+		expect(manager.getPlayer(GUILD_ID)).toBe(player);
+		expect(player.playing).toBe(playing);
+		expect(player.paused).toBe(paused);
+	});
+});
