@@ -20,7 +20,7 @@ export default function DashboardLayoutPreview() {
           guildName="데모 서버"
           switcher={
             <ServerSwitcher
-              variant="sidebar"
+              variant="navbar"
               guildId={STUB_GUILD_ID}
               guildName="데모 서버"
               icon={null}

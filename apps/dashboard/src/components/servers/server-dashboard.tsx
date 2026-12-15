@@ -7,6 +7,8 @@ import { getBotModule, isModuleDisabled, sanitizeDisabledModules } from "@sirubo
 import { LayoutGrid, Power, ShieldAlert } from "lucide-react";
 
 import { ListDetailLayout } from "@/components/layout/list-detail-layout";
+import { DockMenuRegistration } from "@/components/navbar/dock-menu";
+import { NavbarContextPortal, NavbarMenuButton } from "@/components/navbar/navbar-slots";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -33,7 +35,7 @@ import {
   SERVER_TABS,
   type ServerTabKey,
 } from "./server-tabs";
-import { hasUnsavedActiveSettings, OpenFeatureMenu, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, saveActiveSettings, SelectServerTab, SettingsPanelActive } from "./settings-shared";
+import { hasUnsavedActiveSettings, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, saveActiveSettings, SelectServerTab, SettingsPanelActive } from "./settings-shared";
 import { UnsavedNavigationGuard } from "./unsaved-navigation-guard";
 
 function TabLoadingFallback() {
@@ -266,11 +268,14 @@ export function ServerDashboard({
     <FeaturePreviewRegistryProvider value={previewRegistry}>
     <div className="animate-page-in">
       <UnsavedNavigationGuard />
+      {switcher && <NavbarContextPortal>{switcher}</NavbarContextPortal>}
+      <NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
+      <DockMenuRegistration label="기능 메뉴 열기" onOpen={openMenu} />
       <ListDetailLayout
         compactView="detail"
         support={<FeaturePreviewPane />}
         supportActive={previewCount > 0}
-        list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={switcher} />}
+        list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} />}
         detail={
         <div className="w-full min-w-0">
           <Tabs
@@ -279,7 +284,7 @@ export function ServerDashboard({
             className="w-full"
             aria-label="서버 설정 패널"
           >
-            <ServerMobileNav items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={switcher} open={menuOpen} onOpenChange={setMenuOpen} />
+            <ServerMobileNav items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} open={menuOpen} onOpenChange={setMenuOpen} />
             {activeDisabledModule && (
               <FeatureOffNotice
                 className="mb-4"
@@ -306,7 +311,6 @@ export function ServerDashboard({
               >
                 <SettingsPanelActive.Provider value={tab === item.key}>
                 <PanelNavIcon.Provider value={navItems.find((nav) => nav.key === item.key)?.icon}>
-                <OpenFeatureMenu.Provider value={openMenu}>
                 <SelectServerTab.Provider value={selectTab}>
                 {visitedTabs.has(item.key) && (
                   <Fragment key={panelResets[item.key] ?? 0}>
@@ -314,7 +318,6 @@ export function ServerDashboard({
                   </Fragment>
                 )}
                 </SelectServerTab.Provider>
-                </OpenFeatureMenu.Provider>
                 </PanelNavIcon.Provider>
                 </SettingsPanelActive.Provider>
               </TabsContent>

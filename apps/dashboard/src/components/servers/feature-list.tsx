@@ -1,14 +1,18 @@
 "use client";
 
-import { Fragment, type ReactNode, useRef } from "react";
+import { Fragment, type ReactNode, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type BotModuleId, isModuleDisabled } from "@sirubot/utils/modules";
-import { ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronRight, ExternalLink, Search } from "lucide-react";
 import { useSWRConfig } from "swr";
 
+import { EmptyState } from "@/components/primitives/empty-state";
 import { SectionLabel } from "@/components/primitives/section-label";
+import { Button } from "@/components/ui/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDragScroll } from "@/hooks/use-drag-scroll";
 import { useGuildChannels } from "@/hooks/use-guild-settings";
 import { useServerSummary } from "@/hooks/use-server-summary";
 import { ApiError } from "@/lib/api-error";
@@ -17,6 +21,7 @@ import { cn } from "@/lib/utils";
 
 import { FEATURE_GROUPS, type FeatureDef, type FeatureGroupDef, FeatureIcon, writeModuleToggle } from "./feature-registry";
 import { featureStatusLine, type FeatureStatusLookups, type StatusLine } from "./feature-status";
+import { getFeatureSwitch } from "./feature-switch";
 import { InstantSwitch, type InstantToggleBinding, useInstantToggle } from "./instant-switch";
 import { toggleModuleDisabled } from "./module-toggle";
 import type { ServerTabKey } from "./server-tabs";
@@ -33,31 +38,32 @@ export interface FeatureRowProps {
 	guildId?: string;
 	status: StatusLine;
 	onOpen?: () => void;
+	action?: ReactNode;
 }
 
-export function FeatureRow({ feature, guildId, status, onOpen }: FeatureRowProps) {
+export function FeatureRow({ feature, guildId, status, onOpen, action }: FeatureRowProps) {
 	const href = feature.href && guildId ? feature.href(guildId) : null;
 	const triggerClass =
 		"flex min-w-0 flex-1 items-center gap-3 text-left pointer-coarse:min-h-11 after:absolute after:inset-0 after:rounded-row focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-ring";
 
 	const content = (
 		<>
-			<FeatureIcon
-				feature={feature}
-				size={18}
-				className="shrink-0 text-muted-foreground transition-colors duration-fast group-hover/row:text-foreground"
-			/>
-			<span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
-				<span className="truncate text-base font-semibold text-foreground sm:w-36 sm:shrink-0">
-					{feature.label}
-				</span>
+			<span
+				aria-hidden
+				className="flex size-10 shrink-0 items-center justify-center rounded-control bg-surface-3 text-primary-text"
+			>
+				<FeatureIcon feature={feature} size={20} />
+			</span>
+			<span className="flex min-w-0 flex-1 flex-col gap-0.5">
+				<span className="truncate text-sm font-semibold text-foreground sm:text-base">{feature.label}</span>
+				<span className="line-clamp-2 text-xs text-muted-foreground sm:text-sm">{feature.description}</span>
 				<span className={cn("truncate text-xs", statusToneClass(status.tone))}>{status.text}</span>
 			</span>
 		</>
 	);
 
 	return (
-		<li className="group/row relative flex items-center gap-2 rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2">
+		<li className="group/row relative flex items-center gap-3 rounded-row px-3 py-3 transition-colors duration-fast hover:bg-surface-2">
 			{href ? (
 				<Link href={href} className={triggerClass}>
 					{content}
@@ -67,12 +73,75 @@ export function FeatureRow({ feature, guildId, status, onOpen }: FeatureRowProps
 					{content}
 				</button>
 			)}
+			{action && <div className="relative z-10 shrink-0">{action}</div>}
 			{href ? (
 				<ExternalLink size={16} aria-hidden className="pointer-events-none shrink-0 text-muted-foreground" />
 			) : (
-				<ChevronRight size={16} aria-hidden className="pointer-events-none shrink-0 text-muted-foreground" />
+				!action && <ChevronRight size={16} aria-hidden className="pointer-events-none shrink-0 text-muted-foreground" />
 			)}
 		</li>
+	);
+}
+
+interface FeatureSwitchButtonProps {
+	guildId: string;
+	feature: FeatureDef;
+	summary: ServerSummary;
+	moduleOff: boolean;
+	patchSummary: (updater: (prev: ServerSummary) => ServerSummary) => void;
+	reloadSummary: () => void;
+	onOpen: () => void;
+	onAuthError: (error: unknown) => void;
+}
+
+function FeatureSwitchButton({ guildId, feature, summary, moduleOff, patchSummary, reloadSummary, onOpen, onAuthError }: FeatureSwitchButtonProps) {
+	const { mutate: globalMutate } = useSWRConfig();
+	const definition = getFeatureSwitch(feature.key);
+	const previousRef = useRef(summary.features);
+	const on = definition?.isOn(summary.features) ?? false;
+	const direct = definition?.direct;
+
+	const binding = useInstantToggle<void>({
+		key: `feature:${feature.key}`,
+		label: feature.label,
+		checked: on,
+		onCopy: `${feature.label} 기능을 켰어요.`,
+		offCopy: `${feature.label} 기능을 껐어요.`,
+		onOptimistic: (next) => {
+			previousRef.current = summary.features;
+			if (direct) patchSummary((prev) => ({ ...prev, features: direct.patch(prev.features, next) }));
+		},
+		write: (next) => (direct ? direct.write(guildId, next) : Promise.resolve()),
+		onCommitted: () => {
+			reloadSummary();
+			void globalMutate(`/api/servers/${guildId}/settings`);
+			void globalMutate(`/api/servers/${guildId}/${feature.key}`);
+		},
+		onRollback: () => {
+			const features = previousRef.current;
+			patchSummary((prev) => ({ ...prev, features }));
+		},
+		onError: onAuthError,
+	});
+
+	if (moduleOff) return <span className="text-xs font-medium text-muted-foreground">모듈 꺼짐</span>;
+
+	const next = !on;
+	const switchHere = Boolean(direct?.canWrite(summary.features, next));
+	return (
+		<Button
+			variant="state-toggle"
+			size="sm"
+			active={on}
+			loading={binding.pending}
+			disabled={binding.locked}
+			aria-pressed={switchHere ? on : undefined}
+			aria-label={switchHere ? `${feature.label} ${on ? "끄기" : "켜기"}` : `${feature.label} 설정 열기`}
+			onClick={() => (switchHere ? binding.onToggle(next) : onOpen())}
+			className="min-w-16 pointer-coarse:min-h-11"
+		>
+			{on ? "사용 중" : "사용"}
+		</Button>
 	);
 }
 
@@ -120,6 +189,47 @@ export function FeatureGroup({
 				)
 			)}
 		</section>
+	);
+}
+
+interface FeatureListRowProps {
+	guildId: string;
+	feature: FeatureDef;
+	summary: ServerSummary;
+	lookups: FeatureStatusLookups;
+	moduleOff?: boolean;
+	patchSummary: (updater: (prev: ServerSummary) => ServerSummary) => void;
+	reloadSummary: () => void;
+	onSelect: (key: ServerTabKey) => void;
+	onAuthError: (error: unknown) => void;
+}
+
+function FeatureListRow({ guildId, feature, summary, lookups, moduleOff = false, patchSummary, reloadSummary, onSelect, onAuthError }: FeatureListRowProps) {
+	const open = () => {
+		if (!feature.href) onSelect(feature.key as ServerTabKey);
+	};
+	const hasState = !feature.href && getFeatureSwitch(feature.key)?.isOn(summary.features) != null;
+	return (
+		<FeatureRow
+			feature={feature}
+			guildId={guildId}
+			status={featureStatusLine(feature.key, summary, lookups)}
+			onOpen={open}
+			action={
+				hasState ? (
+					<FeatureSwitchButton
+						guildId={guildId}
+						feature={feature}
+						summary={summary}
+						moduleOff={moduleOff}
+						patchSummary={patchSummary}
+						reloadSummary={reloadSummary}
+						onOpen={open}
+						onAuthError={onAuthError}
+					/>
+				) : undefined
+			}
+		/>
 	);
 }
 
@@ -192,13 +302,16 @@ function ModuleFeatureGroup({
 								{feature.subgroup}
 							</li>
 						)}
-						<FeatureRow
-							feature={feature}
+						<FeatureListRow
 							guildId={guildId}
-							status={featureStatusLine(feature.key, summary, lookups)}
-							onOpen={() => {
-								if (!feature.href) onSelect(feature.key as ServerTabKey);
-							}}
+							feature={feature}
+							summary={summary}
+							lookups={lookups}
+							moduleOff={!enabled}
+							patchSummary={patchSummary}
+							reloadSummary={reloadSummary}
+							onSelect={onSelect}
+							onAuthError={onAuthError}
 						/>
 					</Fragment>
 				))}
@@ -225,7 +338,7 @@ function FeatureListSkeleton() {
 						<div className="space-y-1">
 							{Array.from({ length: rows }).map((_, rowIdx) => (
 								<div key={rowIdx} className="flex items-center gap-3 px-3 py-2.5">
-									<Skeleton className="size-4 shrink-0 rounded-control" />
+									<Skeleton className="size-10 shrink-0 rounded-control" />
 									<div className="flex flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
 										<Skeleton.Line width="6rem" height="h-4" />
 										<Skeleton.Line width="10rem" height="h-3.5" />
@@ -239,6 +352,65 @@ function FeatureListSkeleton() {
 	);
 }
 
+type CategoryFilter = "all" | FeatureGroupDef["id"];
+
+function filterFeatureGroups(query: string, category: CategoryFilter): FeatureGroupDef[] {
+	const needle = query.trim().toLocaleLowerCase();
+	return FEATURE_GROUPS.filter((group) => category === "all" || group.id === category).flatMap((group) => {
+		if (!needle) return [group];
+		const features = group.features.filter(
+			(feature) => feature.label.toLocaleLowerCase().includes(needle) || feature.description.toLocaleLowerCase().includes(needle),
+		);
+		return features.length > 0 ? [{ ...group, features }] : [];
+	});
+}
+
+interface FeatureListControlsProps {
+	query: string;
+	onQueryChange: (query: string) => void;
+	category: CategoryFilter;
+	onCategoryChange: (category: CategoryFilter) => void;
+}
+
+function FeatureListControls({ query, onQueryChange, category, onCategoryChange }: FeatureListControlsProps) {
+	const categoryRowRef = useDragScroll<HTMLDivElement>();
+	const categories: { id: CategoryFilter; label: string }[] = [
+		{ id: "all", label: "전체" },
+		...FEATURE_GROUPS.map((group) => ({ id: group.id, label: group.label })),
+	];
+	return (
+		<div className="flex flex-col gap-3">
+			<InputGroup className="min-h-11 bg-input">
+				<InputGroupAddon className="pl-3">
+					<Search size={16} aria-hidden />
+				</InputGroupAddon>
+				<InputGroupInput
+					value={query}
+					onChange={(event) => onQueryChange(event.target.value)}
+					placeholder="기능 검색"
+					aria-label="기능 검색"
+					className="min-h-11 text-base sm:text-sm"
+				/>
+			</InputGroup>
+			<div ref={categoryRowRef} role="group" aria-label="기능 카테고리" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-0.5 scrollbar-none">
+				{categories.map((item) => (
+					<Button
+						key={item.id}
+						variant="state-toggle"
+						size="sm"
+						active={category === item.id}
+						aria-pressed={category === item.id}
+						onClick={() => onCategoryChange(item.id)}
+						className="shrink-0 rounded-full pointer-coarse:min-h-11"
+					>
+						{item.label}
+					</Button>
+				))}
+			</div>
+		</div>
+	);
+}
+
 export interface FeatureListProps {
 	guildId: string;
 	onSelect: (key: ServerTabKey) => void;
@@ -248,6 +420,9 @@ export function FeatureList({ guildId, onSelect }: FeatureListProps) {
 	const router = useRouter();
 	const { data: summary, error, patch, reload } = useServerSummary(guildId);
 	const { channels } = useGuildChannels(guildId, true);
+	const [query, setQuery] = useState("");
+	const [category, setCategory] = useState<CategoryFilter>("all");
+	const visibleGroups = useMemo(() => filterFeatureGroups(query, category), [query, category]);
 
 	if (!summary || error) {
 		return (
@@ -268,7 +443,11 @@ export function FeatureList({ guildId, onSelect }: FeatureListProps) {
 	return (
 		<FeaturePageFrame header={<FeatureListHeader />}>
 			<div className="flex flex-col gap-5">
-				{FEATURE_GROUPS.map((group) =>
+				<FeatureListControls query={query} onQueryChange={setQuery} category={category} onCategoryChange={setCategory} />
+				{visibleGroups.length === 0 && (
+					<EmptyState size="sm" icon={Search} title="찾는 기능이 없어요" description="다른 이름으로 검색하거나 카테고리를 바꿔 보세요." />
+				)}
+				{visibleGroups.map((group) =>
 					group.module ? (
 						<ModuleFeatureGroup
 							key={group.id}
@@ -285,14 +464,16 @@ export function FeatureList({ guildId, onSelect }: FeatureListProps) {
 					) : (
 						<FeatureGroup key={group.id} label={group.label}>
 							{group.features.map((feature) => (
-								<FeatureRow
+								<FeatureListRow
 									key={feature.key}
-									feature={feature}
 									guildId={guildId}
-									status={featureStatusLine(feature.key, summary, lookups)}
-									onOpen={() => {
-										if (!feature.href) onSelect(feature.key as ServerTabKey);
-									}}
+									feature={feature}
+									summary={summary}
+									lookups={lookups}
+									patchSummary={patch}
+									reloadSummary={reload}
+									onSelect={onSelect}
+									onAuthError={handleAuthError}
 								/>
 							))}
 						</FeatureGroup>

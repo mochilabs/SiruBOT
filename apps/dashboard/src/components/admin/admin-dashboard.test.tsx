@@ -37,21 +37,21 @@ afterEach(async () => {
 
 describe("AdminDashboard", () => {
 	it("lists the 7 panels in a list pane from expanded and hides the drawer trigger there", async () => {
-		await act(async () => root.render(<AdminDashboard />));
+		await act(async () => root.render(<><div id="navbar-menu-slot" /><AdminDashboard /></>));
 
 		const list = host.querySelector("aside");
 		expect(list?.className).toContain("max-expanded:hidden");
 		expect(list?.querySelectorAll("nav button")).toHaveLength(7);
 
-		const trigger = host.querySelector<HTMLButtonElement>('button[aria-label^="기능 메뉴 열기"]');
+		const trigger = host.querySelector<HTMLButtonElement>('#navbar-menu-slot button[aria-label="기능 메뉴 열기"]');
 		expect(trigger?.className).toContain("expanded:hidden");
 		expect(host.querySelector('[role="tablist"]')).toBeNull();
 	});
 
 	it("opens the panel list in a drawer and switches the panel", async () => {
-		await act(async () => root.render(<AdminDashboard />));
+		await act(async () => root.render(<><div id="navbar-menu-slot" /><AdminDashboard /></>));
 
-		await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label^="기능 메뉴 열기"]')!.click());
+		await act(async () => host.querySelector<HTMLButtonElement>('#navbar-menu-slot button[aria-label="기능 메뉴 열기"]')!.click());
 		const drawerNav = document.querySelector('[role="dialog"] nav[aria-label="관리자 패널"]');
 		expect(drawerNav).not.toBeNull();
 

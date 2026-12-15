@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { m, useReducedMotion } from "framer-motion";
 import { LogOut, Search, ShieldCheck } from "lucide-react";
@@ -27,12 +28,14 @@ import { useUIStore } from "@/store/use-ui-store";
 import { getNavHref, navLinks } from "./navbar/links";
 import { MobileTabBar } from "./navbar/mobile-tab-bar";
 import { handleNavPillClick, NavPendingReporter, useNavActivePath } from "./navbar/nav-pending";
+import { NAVBAR_CONTEXT_SLOT_ID, NAVBAR_MENU_SLOT_ID } from "./navbar/navbar-slots";
 
 export function Navbar() {
   const { data: session, status } = useSession();
   const serversHref = useLastServerHref();
   const { mounted, currentTheme, toggleTheme } = useThemeToggle();
   const reduce = useReducedMotion();
+  const serverContext = /^\/servers\/[^/]+/.test(usePathname());
 
   const scrolled = useUIStore((s) => s.scrolled);
   const updateScrollState = useUIStore((s) => s.updateScrollState);
@@ -89,18 +92,21 @@ export function Navbar() {
     >
       <nav className="h-[var(--navbar-h)] w-full shrink-0">
         <div className="mx-auto grid h-full w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-2 px-(--page-margin) md:grid-cols-[auto_1fr_auto] lg:gap-4">
-          <Link href="/" className="group -ml-1 flex min-h-11 shrink-0 items-center gap-2 justify-self-start rounded-control px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0">
-              <Image
-                src={SIRU_ASSETS.avatar}
-                alt=""
-                fill
-                sizes="32px"
-                className="object-cover"
-              />
-            </div>
-            <span className="font-title translate-y-[0.1em] text-2xl font-normal tracking-[-0.02em] text-foreground">시루봇</span>
-          </Link>
+          <div className="flex min-w-0 items-center gap-2 justify-self-start">
+            <Link href="/" className="group -ml-1 flex min-h-11 shrink-0 items-center gap-2 justify-self-start rounded-control px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0">
+                <Image
+                  src={SIRU_ASSETS.avatar}
+                  alt=""
+                  fill
+                  sizes="32px"
+                  className="object-cover"
+                />
+              </div>
+              <span className={`font-title translate-y-[0.1em] text-2xl font-normal tracking-[-0.02em] text-foreground ${serverContext ? "max-sm:hidden" : ""}`}>시루봇</span>
+            </Link>
+            <div id={NAVBAR_CONTEXT_SLOT_ID} className="min-w-0 empty:hidden" />
+          </div>
 
           <div className="contents">
             <div ref={navContainerRef} className="relative hidden md:flex items-center gap-1 justify-self-start md:ml-4 lg:ml-6 lg:gap-2">
@@ -139,6 +145,7 @@ export function Navbar() {
 
             <div className="flex items-center gap-2 justify-self-end">
               <div className="flex items-center gap-2">
+                <div id={NAVBAR_MENU_SLOT_ID} className="empty:hidden" />
                 <div className="flex h-11 items-center overflow-hidden rounded-control bg-surface-1 shadow-control-boundary">
                   <Button
                     variant="ghost"

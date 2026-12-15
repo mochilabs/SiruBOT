@@ -4,7 +4,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, LogIn, Menu, X } from "lucide-react";
+import { AlertCircle, LogIn, X } from "lucide-react";
 
 import { InfoBox, WarningBox } from "@/components/primitives/notice-box";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,7 +14,6 @@ import type { ApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 export const PanelNavIcon = createContext<ReactNode>(null);
-export const OpenFeatureMenu = createContext<(() => void) | null>(null);
 /** Switches the server page to another tab (keeps the unsaved-changes guard); null outside the server page. */
 export const SelectServerTab = createContext<((tab: string) => void) | null>(null);
 
@@ -32,23 +31,11 @@ export function PanelHeader({
   page?: boolean;
 }) {
   const navIcon = useContext(PanelNavIcon);
-  const openMenu = useContext(OpenFeatureMenu);
   const titleSize = page ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl";
   return (
     <header data-slot="panel-header" className="flex min-w-0 flex-col gap-1 break-words">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {openMenu && (
-          <button
-            type="button"
-            aria-label={`기능 메뉴 열기, 현재 ${title}`}
-            onClick={openMenu}
-            className={cn("-mx-2.5 -my-1.5 flex min-h-11 min-w-0 items-center gap-2.5 rounded-control px-2.5 text-left font-bold tracking-[-0.02em] text-foreground transition-control duration-fast hover:bg-surface-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring expanded:hidden", titleSize)}
-          >
-            <Menu size={page ? 24 : 18} aria-hidden className="shrink-0 text-muted-foreground" />
-            <span className="truncate">{title}</span>
-          </button>
-        )}
-        <h2 className={cn("flex min-w-0 items-center gap-2.5 font-bold tracking-[-0.02em] text-foreground", titleSize, openMenu && "max-expanded:sr-only")}>
+        <h2 className={cn("flex min-w-0 items-center gap-2.5 font-bold tracking-[-0.02em] text-foreground", titleSize)}>
           {navIcon && (
             <span aria-hidden className={cn("flex shrink-0 items-center justify-center text-primary-text", page ? "size-8 [&_svg]:size-7" : "size-6 [&_svg]:size-5")}>
               {navIcon}
