@@ -25,7 +25,9 @@ const saved: GuildSettings = {
   musicCommandsEnabled: true, musicCommandsEnabledChannelIds: [], musicCommandsDisabledChannelIds: [],
   commandsEnabled: true, commandsEnabledChannelIds: [], commandsDisabledChannelIds: [],
   embedFixSites: ["x", "instagram", "booth"], embedFixSuppressOriginal: false, embedFixTranslateLang: "off",
-  countingEnabled: false, countingChannelId: null, flightEnabled: false, themePreset: "pink", disabledModules: [],
+  countingEnabled: false, countingChannelId: null,
+  flightEnabled: false, flightEnabledChannelIds: [], flightDisabledChannelIds: [],
+  themePreset: "pink", disabledModules: [],
 };
 const editable = (settings: GuildSettings) => ({ volume: settings.volume, sponsorBlockSegments: settings.sponsorBlockSegments });
 let current: ReturnType<typeof useSettingsForm<ReturnType<typeof editable>>>;

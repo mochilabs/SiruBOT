@@ -93,7 +93,7 @@ function makeSummary(
 			quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 			commandChannels: { music: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 }, other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 } },
 			embedFix: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 7 },
-			flight: { enabled: false },
+			flight: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 			...overrides.features,
 		},
 	};

@@ -47,7 +47,7 @@ export const serverSummarySchema = z.object({
 		quote: chatScope.nullable(),
 		commandChannels: z.object({ music: chatScope, other: chatScope }).nullable(),
 		embedFix: chatScope.extend({ siteCount: z.number().int() }).nullable(),
-		flight: z.object({ enabled: z.boolean() }).nullable(),
+		flight: chatScope.nullable(),
 	}),
 });
 

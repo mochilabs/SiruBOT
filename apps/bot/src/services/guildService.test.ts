@@ -153,7 +153,10 @@ describe('GuildService chat tools (채팅 유틸)', () => {
 			embedFixSuppressOriginal: true,
 			embedFixTranslateLang: 'ko',
 			countingEnabled: true,
-			countingChannelId: 'c'
+			countingChannelId: 'c',
+			flightEnabled: false,
+			flightEnabledChannelIds: ['f'],
+			flightDisabledChannelIds: []
 		} as Guild);
 		const service = new GuildService({ db });
 		await expect(guildChatPolicy.getChatToolSettings(service, 'guild')).resolves.toEqual({
@@ -164,7 +167,8 @@ describe('GuildService chat tools (채팅 유틸)', () => {
 			embedFixSuppressOriginal: true,
 			embedFixTranslateLang: 'ko',
 			countingEnabled: true,
-			countingChannelId: 'c'
+			countingChannelId: 'c',
+			flight: { enabled: false, enabledChannelIds: ['f'], disabledChannelIds: [] }
 		});
 	});
 

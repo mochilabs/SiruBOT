@@ -40,7 +40,7 @@ import { FeaturePage } from "./feature-page";
 import { InstantSwitch, useInstantToggle } from "./instant-switch";
 import { ChannelListError } from "./settings-shared";
 
-type FeatureId = "ai" | "emojiEnlarge" | "quote" | "embedFix" | "musicCommands" | "commands";
+type FeatureId = "ai" | "emojiEnlarge" | "quote" | "embedFix" | "flight" | "musicCommands" | "commands";
 
 interface ChannelFeature {
 	id: FeatureId;
@@ -60,6 +60,7 @@ const FEATURE_LABELS: Record<FeatureId, string> = {
 	emojiEnlarge: "이모지 확대",
 	quote: "메시지 인용",
 	embedFix: "임베드 복구",
+	flight: "항공편 조회",
 	musicCommands: "음악 명령어",
 	commands: "그 밖의 명령어",
 };
@@ -68,6 +69,7 @@ const CHAT_TOOL_MODULE: Record<Exclude<FeatureId, "ai">, BotModuleId | null> = {
 	emojiEnlarge: "utility",
 	quote: "utility",
 	embedFix: "utility",
+	flight: "utility",
 	musicCommands: "music",
 	commands: null,
 };
@@ -102,7 +104,7 @@ function useChannelFeatures(guildId: string) {
 			}
 		: null;
 
-	const features = [aiFeature, chatTool("emojiEnlarge"), chatTool("quote"), chatTool("embedFix"), chatTool("musicCommands"), chatTool("commands")];
+	const features = [aiFeature, chatTool("emojiEnlarge"), chatTool("quote"), chatTool("embedFix"), chatTool("flight"), chatTool("musicCommands"), chatTool("commands")];
 	const ready = features.every((feature): feature is ChannelFeature => feature !== null);
 	const error = settingsError ?? (ai.error ? toError(ai.error, "AI 설정을 불러오지 못했어요.") : null);
 

@@ -42,6 +42,8 @@ type EmojiEnlargeForm = Pick<GuildSettings, "emojiEnlargeEnabled" | "emojiEnlarg
 
 type QuoteForm = Pick<GuildSettings, "quoteEnabled" | "quoteEnabledChannelIds" | "quoteDisabledChannelIds">;
 
+type FlightForm = Pick<GuildSettings, "flightEnabled" | "flightEnabledChannelIds" | "flightDisabledChannelIds">;
+
 interface EmbedFixForm extends Pick<GuildSettings, "embedFixEnabled" | "embedFixEnabledChannelIds" | "embedFixDisabledChannelIds"> {
 	embedFixSites: GuildSettings["embedFixSites"];
 	embedFixSuppressOriginal: boolean;
@@ -52,6 +54,8 @@ const toEmojiEnlargeForm = (settings: GuildSettings): EmojiEnlargeForm => channe
 
 const toQuoteForm = (settings: GuildSettings): QuoteForm => channelToggleColumns("quote", readChannelToggle(settings, "quote"));
 
+const toFlightForm = (settings: GuildSettings): FlightForm => channelToggleColumns("flight", readChannelToggle(settings, "flight"));
+
 const toEmbedFixForm = (settings: GuildSettings): EmbedFixForm => ({
 	...channelToggleColumns("embedFix", readChannelToggle(settings, "embedFix")),
 	embedFixSites: settings.embedFixSites,
@@ -59,7 +63,7 @@ const toEmbedFixForm = (settings: GuildSettings): EmbedFixForm => ({
 	embedFixTranslateLang: settings.embedFixTranslateLang,
 });
 
-type ChatToolFeature = "emojiEnlarge" | "quote" | "embedFix";
+type ChatToolFeature = "emojiEnlarge" | "quote" | "embedFix" | "flight";
 
 const OFF_TOGGLE: ChannelToggle = { enabled: false, enabledChannelIds: [], disabledChannelIds: [] };
 
@@ -163,6 +167,19 @@ export function QuoteSettings({ guildId }: { guildId: string }) {
 			title="메시지 인용"
 			savedMessage="메시지 인용 설정을 저장했어요."
 			note="같은 서버의 공개 채널만 인용해요. 비공개나 연령 제한 채널은 건너뛰어요."
+		/>
+	);
+}
+
+export function FlightSettings({ guildId }: { guildId: string }) {
+	return (
+		<SimpleChatToolScreen
+			guildId={guildId}
+			feature="flight"
+			map={toFlightForm}
+			title="항공편 조회"
+			savedMessage="항공편 조회 설정을 저장했어요."
+			note="메시지마다 ✈️ 반응만 달고, 누군가 ✈️ 반응을 누를 때만 운항 정보를 조회해 답장해요."
 		/>
 	);
 }

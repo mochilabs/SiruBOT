@@ -111,7 +111,7 @@ describe("buildServerSummary", () => {
 					other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 },
 				},
 				embedFix: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 },
-				flight: { enabled: false },
+				flight: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 			},
 		});
 		expect(forwardDataApiGet).toHaveBeenCalledWith(
@@ -156,6 +156,8 @@ describe("buildServerSummary", () => {
 			embedFixDisabledChannelIds: [],
 			embedFixSites: ["x", "instagram", "x", "invalid-site"],
 			flightEnabled: true,
+			flightEnabledChannelIds: [],
+			flightDisabledChannelIds: [CH_TEXT],
 		});
 		ticketConfigFindUnique.mockResolvedValue({ enabled: true, panelChannelId: CH_TICKET, panelMessageId: MSG_ID });
 		ticketCount.mockResolvedValue(3);
@@ -213,6 +215,7 @@ describe("buildServerSummary", () => {
 		expect(summary.features.emojiEnlarge).toEqual({ enabled: true, enabledChannelCount: 0, disabledChannelCount: 1 });
 		expect(summary.features.quote).toEqual({ enabled: false, enabledChannelCount: 1, disabledChannelCount: 0 });
 		expect(summary.features.embedFix).toEqual({ enabled: true, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 2 });
+		expect(summary.features.flight).toEqual({ enabled: true, enabledChannelCount: 0, disabledChannelCount: 1 });
 	});
 
 	it("한 출처가 실패하면 그 기능만 null이 되고 나머지는 정상으로 내려줘요", async () => {

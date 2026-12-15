@@ -70,6 +70,9 @@ const EXTRA_GUILD = {
 	embedFixEnabledChannelIds: ['9'],
 	embedFixDisabledChannelIds: [],
 	embedFixSites: [],
+	flightEnabled: false,
+	flightEnabledChannelIds: [],
+	flightDisabledChannelIds: [],
 	countingEnabled: true,
 	countingChannelId: '8'
 };

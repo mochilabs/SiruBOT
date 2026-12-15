@@ -15,7 +15,7 @@ import {
   parseSettingBody,
 } from "@/lib/schemas";
 
-const CHANNEL_TOGGLE_KEYS = (["emojiEnlarge", "quote", "embedFix"] as const).flatMap((feature) => Object.values(CHANNEL_TOGGLE_FIELDS[feature]));
+const CHANNEL_TOGGLE_KEYS = (["emojiEnlarge", "quote", "embedFix", "flight"] as const).flatMap((feature) => Object.values(CHANNEL_TOGGLE_FIELDS[feature]));
 
 export const GET = createGuildApiHandler({
   role: "manage",

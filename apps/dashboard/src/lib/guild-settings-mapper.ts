@@ -51,7 +51,7 @@ export function normalizeGuildSettings(guild: PrismaGuild | null): GuildSettings
 		embedFixTranslateLang: normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang),
 		countingEnabled: guild.countingEnabled,
 		countingChannelId: guild.countingChannelId,
-		flightEnabled: guild.flightEnabled,
+		...channelToggleColumns("flight", readChannelToggle(guild, "flight")),
 		themePreset: normalizeThemePreset(guild.themePreset),
 		disabledModules: sanitizeDisabledModules(guild.disabledModules),
 	};

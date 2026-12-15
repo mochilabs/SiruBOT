@@ -59,7 +59,7 @@ const SAMPLE_SUMMARY: ServerSummary = {
 		quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 		commandChannels: { music: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 }, other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 } },
 		embedFix: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 },
-		flight: { enabled: false },
+		flight: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 	},
 };
 

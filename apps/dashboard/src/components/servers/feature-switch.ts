@@ -66,7 +66,7 @@ function greetingSwitch(key: GreetingKey, label: string): FeatureSwitchDef {
 const putSettings = (guildId: string, body: Record<string, boolean>, label: string) =>
 	putJson(`/api/servers/${guildId}/settings`, body, `${label} 상태를 바꾸지 못했어요.`);
 
-type ChatScopeKey = "ai" | "emojiEnlarge" | "quote" | "embedFix";
+type ChatScopeKey = "ai" | "emojiEnlarge" | "quote" | "embedFix" | "flight";
 
 function chatScopeSwitch(key: ChatScopeKey, label: string, column: string, needsSites = false, route?: string): FeatureSwitchDef {
 	return {
@@ -143,15 +143,7 @@ const FEATURE_SWITCHES: Partial<Record<FeatureKey, FeatureSwitchDef>> = {
 			write: (guildId, next) => putSettings(guildId, { countingEnabled: next }, "카운팅"),
 		},
 	},
-	flight: {
-		label: "항공편 조회",
-		isOn: (f) => f.flight?.enabled ?? null,
-		direct: {
-			canWrite: (f) => f.flight !== null,
-			patch: (f, next) => (f.flight ? { ...f, flight: { enabled: next } } : f),
-			write: (guildId, next) => putSettings(guildId, { flightEnabled: next }, "항공편 조회"),
-		},
-	},
+	flight: chatScopeSwitch("flight", "항공편 조회", "flightEnabled"),
 	"emoji-enlarge": chatScopeSwitch("emojiEnlarge", "이모지 확대", "emojiEnlargeEnabled"),
 	quote: chatScopeSwitch("quote", "메시지 인용", "quoteEnabled"),
 	"embed-fix": chatScopeSwitch("embedFix", "임베드 복구", "embedFixEnabled", true),
