@@ -172,6 +172,12 @@ export class SessionRestoreEngine {
 			await this.deps.mixerService.ensureMixerFilter(existingPlayer).catch((error) => {
 				this.logger.warn(`Failed to restore mixer config at ${lavalinkPlayer.guildId}: ${error}`);
 			});
+			// lavalink-client sets playing=false on every player of a closed socket and nothing restores it until the next
+			// trackStart; a stale false skips mixer invalidation, so an armed recommendation would outrun a user request.
+			if (existingPlayer.node?.id === node.id) {
+				existingPlayer.paused = lavalinkPlayer.paused;
+				existingPlayer.playing = !lavalinkPlayer.paused && !!lavalinkPlayer.track;
+			}
 			this.logger.debug(`Client player already exists at ${lavalinkPlayer.guildId}, skipping resume recreate`);
 			this.orphanPlayers.delete(existingPlayer);
 			return;
