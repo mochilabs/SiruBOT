@@ -125,5 +125,6 @@ export const flightStatusSchema = z.object({
 export type FlightStatus = z.infer<typeof flightStatusSchema>;
 export type FlightEndpoint = z.infer<typeof flightEndpointSchema>;
 
-export const flightStatusResponseSchema = z.object({ flight: flightStatusSchema.nullable() });
+// updatedAt is when data-api fetched the flight, which can trail the request by its cache TTL. Optional for older cached entries.
+export const flightStatusResponseSchema = z.object({ flight: flightStatusSchema.nullable(), updatedAt: z.string().optional() });
 export type FlightStatusResponse = z.infer<typeof flightStatusResponseSchema>;

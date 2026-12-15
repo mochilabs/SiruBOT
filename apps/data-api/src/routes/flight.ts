@@ -30,7 +30,7 @@ export function registerFlightRoutes(fastify: FastifyInstance): void {
 				provider: 'flightstats',
 				fetchFresh: async () => {
 					const flight = await fetchFlightStatsFlight(iata, number);
-					return { flight: flight ? toFlightStatus(flight, `${iata}${number}`) : null };
+					return { flight: flight ? toFlightStatus(flight, `${iata}${number}`) : null, updatedAt: new Date().toISOString() };
 				}
 			});
 			return reply.send(data);
