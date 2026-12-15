@@ -4,7 +4,7 @@ import type { AppLogger } from '../../../lib/appLogger.ts';
 const FLIGHT_TIMEOUT_MS = 15_000;
 
 export type FlightLookup =
-	{ kind: 'ok'; flight: FlightStatus; card: Buffer | null } | { kind: 'not_found' } | { kind: 'unavailable'; message: string };
+	{ kind: 'ok'; flight: FlightStatus; card: Buffer | null; updatedAt: Date } | { kind: 'not_found' } | { kind: 'unavailable'; message: string };
 
 export interface FlightGatewayDeps {
 	logger: Pick<AppLogger, 'debug'>;
@@ -41,5 +41,6 @@ export async function lookupFlight(deps: FlightGatewayDeps, mention: Pick<Flight
 
 	const imageRes = await post(deps, '/v1/image/flight', parsed.data.flight);
 	const card = imageRes?.ok ? Buffer.from(await imageRes.arrayBuffer()) : null;
-	return { kind: 'ok', flight: parsed.data.flight, card };
+	const updatedAt = parsed.data.updatedAt ? new Date(parsed.data.updatedAt) : new Date();
+	return { kind: 'ok', flight: parsed.data.flight, card, updatedAt: Number.isNaN(updatedAt.getTime()) ? new Date() : updatedAt };
 }

@@ -1,19 +1,24 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
 import { type Message, MessageFlags, type MessageReaction, type PartialMessageReaction, type PartialUser, type User } from 'discord.js';
-import { findFlightMentions } from '@sirubot/utils';
+import { findFlightMentions, MemoryCache } from '@sirubot/utils';
 import { usageFeatureKey } from '@sirubot/utils/modules';
 import { dataApiAuthHeaders, gatewayBaseUrl } from '../../../../lib/dataApi.ts';
 import { getConfig } from '../../../../lib/config.ts';
 import { getChatToolSettings } from '../../../../services/guildSettings/chatPolicy.ts';
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
 import { lookupFlight } from '../../application/flightGateway.ts';
+import { flightReplyPayload } from '../views/flightReply.ts';
 import { createFlightQuota, type FlightQuota } from '../../application/flightQuota.ts';
 import { FLIGHT_EMOJI } from './flightReact.ts';
+
+const REPLY_SEARCH_LIMIT = 50;
 
 @ApplyOptions<Listener.Options>({ event: Events.MessageReactionAdd })
 export class FlightLookupListener extends Listener {
 	private quota: FlightQuota | null = null;
+	// Source message id → the bot's card reply, so toggling the reaction refreshes that reply instead of posting another.
+	private readonly replies = new MemoryCache<string, string>({ ttl: 24 * 60 * 60 * 1000, maxSize: 2_000 });
 
 	public override async run(reaction: MessageReaction | PartialMessageReaction, user: User | PartialUser) {
 		if (user.bot || reaction.emoji.name !== FLIGHT_EMOJI) return;
@@ -38,15 +43,18 @@ export class FlightLookupListener extends Listener {
 
 			this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'flight'));
 			const result = await lookupFlight({ logger: this.container.logger, baseUrl: gatewayBaseUrl, authHeaders: dataApiAuthHeaders }, mention);
-			if (result.kind === 'not_found') {
-				await this.reply(message, { content: `${mention.iata}${mention.number} 편 정보를 찾지 못했어요.` });
-			} else if (result.kind === 'unavailable') {
-				await this.reply(message, { content: result.message });
-			} else if (result.card) {
-				await this.reply(message, { files: [{ attachment: result.card, name: `${mention.iata}${mention.number}.png` }] });
-			} else {
-				await this.reply(message, { content: `${result.flight.ident} 카드를 그리지 못했어요.` });
+			const payload = flightReplyPayload(result, `${mention.iata}${mention.number}`);
+			const existing = await this.findReply(message);
+			if (!existing) {
+				const sent = await this.reply(message, payload);
+				if (sent) this.replies.set(message.id, sent.id);
+				return;
 			}
+			// A failed refresh keeps the last good card rather than replacing it with an error.
+			if (result.kind !== 'ok' && existing.attachments.size > 0) return;
+			await existing
+				.edit({ ...payload, attachments: [], allowedMentions: { parse: [] } })
+				.catch((error) => this.container.logger.debug(`[flight] edit failed: ${error}`));
 		} catch (error) {
 			this.container.logger.error(`[flight] lookup failed: ${error}`);
 		}
@@ -59,9 +67,30 @@ export class FlightLookupListener extends Listener {
 		return users?.has(botId) ?? false;
 	}
 
-	private async reply(message: Message<true>, payload: { content?: string; files?: { attachment: Buffer; name: string }[] }): Promise<void> {
-		await message
+	private async findReply(message: Message<true>): Promise<Message | null> {
+		const botId = this.container.client.user?.id;
+		if (!botId) return null;
+		const cachedId = this.replies.get(message.id);
+		if (cachedId) {
+			const cached = await message.channel.messages.fetch(cachedId).catch(() => null);
+			if (cached) return cached;
+			this.replies.delete(message.id);
+		}
+		const after = await message.channel.messages.fetch({ after: message.id, limit: REPLY_SEARCH_LIMIT }).catch(() => null);
+		const found = after?.find((m) => m.author.id === botId && m.reference?.messageId === message.id) ?? null;
+		if (found) this.replies.set(message.id, found.id);
+		return found;
+	}
+
+	private async reply(
+		message: Message<true>,
+		payload: { content?: string; files?: { attachment: Buffer; name: string }[] }
+	): Promise<Message | null> {
+		return message
 			.reply({ ...payload, allowedMentions: { parse: [], repliedUser: false }, flags: [MessageFlags.SuppressNotifications] })
-			.catch((error) => this.container.logger.debug(`[flight] reply failed: ${error}`));
+			.catch((error) => {
+				this.container.logger.debug(`[flight] reply failed: ${error}`);
+				return null;
+			});
 	}
 }
