@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Activity, BarChart3, Bell, Megaphone, RadioTower, Server, UserRound } from "lucide-react";
 
 import { GuildsDataPanel } from "@/components/admin/guilds-data-panel";
@@ -11,6 +11,7 @@ import { SocialSubscriptionsPanel } from "@/components/admin/social-subscription
 import { UsagePanel } from "@/components/admin/usage-panel";
 import { UsersDataPanel } from "@/components/admin/users-data-panel";
 import { ListDetailLayout } from "@/components/layout/list-detail-layout";
+import { DockMenuRegistration } from "@/components/navbar/dock-menu";
 import { NavbarMenuButton } from "@/components/navbar/navbar-slots";
 import { ServerFeatureSidebar } from "@/components/servers/server-feature-sidebar";
 import { ServerMobileNav } from "@/components/servers/server-mobile-nav";
@@ -53,11 +54,13 @@ export function AdminDashboard() {
 	}
 
 	const [menuOpen, setMenuOpen] = useState(false);
+	const openMenu = useCallback(() => setMenuOpen(true), []);
 	const selectTab = (key: string) => setActiveTab(key as AdminTabKey);
 
 	return (
 		<>
-			<NavbarMenuButton label="기능 메뉴 열기" onClick={() => setMenuOpen(true)} />
+			<NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
+      <DockMenuRegistration label="기능 메뉴 열기" onOpen={openMenu} />
 			<ServerMobileNav items={ADMIN_TABS} active={activeTab} onSelect={selectTab} label={ADMIN_NAV_LABEL} open={menuOpen} onOpenChange={setMenuOpen} />
 			<ListDetailLayout
 				compactView="detail"

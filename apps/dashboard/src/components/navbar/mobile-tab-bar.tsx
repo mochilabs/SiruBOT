@@ -4,6 +4,7 @@ import { type ComponentType, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { LazyMotion, m, useReducedMotion } from "framer-motion";
+import { Menu } from "lucide-react";
 
 import {
 	ActivityPulseIcon,
@@ -19,6 +20,7 @@ import { discordAvatarUrl } from "@/lib/discord-cdn";
 import { useLastServerHref } from "@/lib/last-server";
 import { cn } from "@/lib/utils";
 
+import { useDockMenu } from "./dock-menu";
 import { DOCK_SAVE_SLOT_ID, getNavHref, navLinks } from "./links";
 import { handleNavPillClick, NavPendingReporter, useNavActivePath } from "./nav-pending";
 
@@ -88,6 +90,7 @@ export function MobileTabBar({ status, user }: { status: SessionStatus; user?: D
 	const serversHref = useLastServerHref();
 	const reduce = useReducedMotion();
 	const currentPath = useNavActivePath();
+	const dockMenu = useDockMenu((state) => state.menu);
 	const dockRef = useRef<HTMLElement>(null);
 	useDockHeightVar(dockRef);
 
@@ -106,6 +109,23 @@ export function MobileTabBar({ status, user }: { status: SessionStatus; user?: D
 				<div id={DOCK_SAVE_SLOT_ID} />
 				<ul className="grid h-(--tabbar-h) grid-cols-5">
 					{navLinks.map((link) => {
+						if (dockMenu && link.href === "/servers") {
+							return (
+								<li key="dock-menu" className="min-w-0">
+									<button
+										type="button"
+										onClick={dockMenu.onOpen}
+										aria-label={dockMenu.label}
+										className="group flex h-full min-h-11 w-full touch-manipulation flex-col items-center justify-center gap-1 px-1 text-xs font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+									>
+										<span aria-hidden className="relative flex h-8 w-14 items-center justify-center rounded-full transition-transform duration-fast group-active:scale-95">
+											<Menu size={20} />
+										</span>
+										<span className="max-w-full truncate">기능</span>
+									</button>
+								</li>
+							);
+						}
 						const active = currentPath === link.href || currentPath.startsWith(`${link.href}/`);
 						const isProfile = link.href === PROFILE_HREF;
 						const Icon = tabIcons[link.href] ?? GridTilesIcon;

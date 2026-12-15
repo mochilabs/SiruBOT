@@ -1,12 +1,13 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getBotModule, isModuleDisabled, sanitizeDisabledModules } from "@sirubot/utils/modules";
 import { LayoutGrid, Power, ShieldAlert } from "lucide-react";
 
 import { ListDetailLayout } from "@/components/layout/list-detail-layout";
+import { DockMenuRegistration } from "@/components/navbar/dock-menu";
 import { NavbarContextPortal, NavbarMenuButton } from "@/components/navbar/navbar-slots";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -105,6 +106,7 @@ export function ServerDashboard({
   const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
   const [panelResets, setPanelResets] = useState<Partial<Record<ServerTabKey, number>>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  const openMenu = useCallback(() => setMenuOpen(true), []);
   const prevTabRef = useRef<ServerTabKey>(initialTab);
   const { count: previewCount, registry: previewRegistry } = useFeaturePreviewRegistry();
   const { settings, saving: savingModules, save: saveSettings } = useGuildSettings(guildId, manageable);
@@ -267,7 +269,8 @@ export function ServerDashboard({
     <div className="animate-page-in">
       <UnsavedNavigationGuard />
       {switcher && <NavbarContextPortal>{switcher}</NavbarContextPortal>}
-      <NavbarMenuButton label="기능 메뉴 열기" onClick={() => setMenuOpen(true)} />
+      <NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
+      <DockMenuRegistration label="기능 메뉴 열기" onOpen={openMenu} />
       <ListDetailLayout
         compactView="detail"
         support={<FeaturePreviewPane />}

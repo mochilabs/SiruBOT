@@ -23,7 +23,7 @@ export function NavbarContextPortal({ children }: { children: ReactNode }) {
 	return slot ? createPortal(children, slot) : null;
 }
 
-/** Hamburger next to the navbar search that opens a page's feature menu below the pane breakpoint. */
+/** Hamburger next to the navbar search for widths between the dock (md) and the pane (expanded) breakpoints. */
 export function NavbarMenuButton({ label, onClick }: { label: string; onClick: () => void }) {
 	const slot = useSlot(NAVBAR_MENU_SLOT_ID);
 	if (!slot) return null;
@@ -33,7 +33,7 @@ export function NavbarMenuButton({ label, onClick }: { label: string; onClick: (
 			aria-label={label}
 			title={label}
 			onClick={onClick}
-			className="size-11 rounded-control bg-surface-1 text-muted-foreground shadow-control-boundary hover:text-foreground expanded:hidden"
+			className="size-11 rounded-control bg-surface-1 text-muted-foreground shadow-control-boundary hover:text-foreground max-md:hidden expanded:hidden"
 		>
 			<Menu size={18} aria-hidden />
 		</Button>,
