@@ -12,6 +12,7 @@ import { SectionLabel } from "@/components/primitives/section-label";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDragScroll } from "@/hooks/use-drag-scroll";
 import { useGuildChannels } from "@/hooks/use-guild-settings";
 import { useServerSummary } from "@/hooks/use-server-summary";
 import { ApiError } from "@/lib/api-error";
@@ -372,6 +373,7 @@ interface FeatureListControlsProps {
 }
 
 function FeatureListControls({ query, onQueryChange, category, onCategoryChange }: FeatureListControlsProps) {
+	const categoryRowRef = useDragScroll<HTMLDivElement>();
 	const categories: { id: CategoryFilter; label: string }[] = [
 		{ id: "all", label: "전체" },
 		...FEATURE_GROUPS.map((group) => ({ id: group.id, label: group.label })),
@@ -390,7 +392,7 @@ function FeatureListControls({ query, onQueryChange, category, onCategoryChange 
 					className="min-h-11 text-base sm:text-sm"
 				/>
 			</InputGroup>
-			<div role="group" aria-label="기능 카테고리" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-0.5 scrollbar-none">
+			<div ref={categoryRowRef} role="group" aria-label="기능 카테고리" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-0.5 scrollbar-none">
 				{categories.map((item) => (
 					<Button
 						key={item.id}
