@@ -265,9 +265,15 @@ export class AudioService {
 		}
 	}
 
-	/** 일시정지 중에도 playing이 false이므로 paused를 함께 확인해 다음 곡 슬롯을 재예열한다. */
+	/**
+	 * 일시정지 중에도 playing이 false이므로 paused를 함께 확인해 다음 곡 슬롯을 재예열한다.
+	 * 추천곡을 걷어냈을 때(forceInvalidate)는 playing 플래그와 상관없이 invalidate한다: 노드 재연결이나
+	 * 늦게 온 queueEnd 뒤에는 소리가 나는 중에도 playing이 false로 남을 수 있고, 그대로 두면 믹서에
+	 * arm된 추천곡이 신청곡보다 먼저 재생된다.
+	 */
 	private preloadAfterQueueChange(player: Player, forceInvalidate = false): void {
-		if (!player.queue.current || (!player.playing && !player.paused)) return;
+		if (!player.queue.current) return;
+		if (!forceInvalidate && !player.playing && !player.paused) return;
 		void this.deps
 			.getMixerService()
 			.preloadUpcoming(player, forceInvalidate ? { force: true } : undefined)
