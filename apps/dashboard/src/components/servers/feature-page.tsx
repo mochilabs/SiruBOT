@@ -8,7 +8,7 @@ import { FeatureOffNotice, FeatureScreen } from "./feature-layout";
 import { FeaturePageHeader, type FeaturePageHeaderProps } from "./feature-page-header";
 import { FeaturePageFrame, PanelError, PanelLoadingBody, SaveBar, type SaveBarProps } from "./settings-shared";
 
-const DEFAULT_OFF_NOTICE = "꺼져 있어요. 설정은 미리 바꿔둘 수 있고, 켜면 바로 적용돼요.";
+const DEFAULT_OFF_NOTICE = "꺼져 있어요.";
 
 interface FeaturePageProps {
 	header: FeaturePageHeaderProps;
