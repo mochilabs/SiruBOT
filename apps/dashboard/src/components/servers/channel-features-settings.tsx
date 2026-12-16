@@ -207,7 +207,7 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 
 	return (
 		<FeaturePage
-			header={{ title: "채널별 기능", description: "채널마다 기능이 동작하는지 바꿔요." }}
+			header={{ title: "채널별 기능" }}
 			loading={loading || (!features && !error)}
 			error={error}
 			onRetry={reload}

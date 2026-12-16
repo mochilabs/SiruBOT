@@ -122,7 +122,6 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
     <FeaturePage
       header={{
         title: "커스텀 명령어",
-        description: "메시지 트리거와 슬래시 명령어를 만들어요.",
         action: (
           <Button variant="primary" size="sm" icon={<Plus size={16} />} onClick={openNew}>
             명령어 추가

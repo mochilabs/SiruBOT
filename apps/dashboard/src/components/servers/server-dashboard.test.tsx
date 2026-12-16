@@ -41,7 +41,7 @@ vi.mock("next/dynamic", () => ({
 		}
 		if (source.includes("music-settings")) {
 			return function MockMusicSettings() {
-				return <FeaturePageHeader title="음악 재생" description="설명" />;
+				return <FeaturePageHeader title="음악 재생" />;
 			};
 		}
 		return function MockTab() {

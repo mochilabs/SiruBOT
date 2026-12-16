@@ -191,7 +191,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
   if (!profile) {
     return (
       <FeaturePage
-        header={{ title: "봇 프로필", description: "이 서버의 봇 이름과 사진을 정해요." }}
+        header={{ title: "봇 프로필" }}
         loading={!error && isLoading}
         error={error}
         onRetry={reload}
@@ -257,7 +257,6 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
     <SettingsPanel
       panel={panel}
       title="봇 프로필"
-      description="이 서버의 봇 이름과 사진을 정해요."
       notice={
         <AvatarCropModal
           source={cropSource?.file ?? null}

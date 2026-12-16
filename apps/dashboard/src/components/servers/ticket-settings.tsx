@@ -136,7 +136,6 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 		<SettingsPanel
 			panel={panel}
 			title="티켓"
-			description="비공개 상담 채널로 1:1 문의를 받아요."
 			toggle={toggle}
 			enabled={form?.enabled}
 		>

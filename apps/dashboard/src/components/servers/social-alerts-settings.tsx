@@ -120,7 +120,6 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 		<FeaturePage
 			header={{
 				title: "소셜 알림",
-				description: "방송·영상 알림을 채널로 보내요.",
 				action: addButton,
 			}}
 			loading={isLoading}

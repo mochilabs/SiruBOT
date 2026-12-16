@@ -31,12 +31,12 @@ export function PanelHeader({
   page?: boolean;
 }) {
   const navIcon = useContext(PanelNavIcon);
-  const titleSize = page ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl";
+  const titleSize = page ? "text-3xl" : "text-xl sm:text-2xl";
   return (
     <header data-slot="panel-header" className="flex min-w-0 flex-col gap-1 break-words">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className={cn("flex min-w-0 items-center gap-2 font-bold tracking-[-0.02em] text-foreground", titleSize)}>
-          {navIcon && (
+          {navIcon && !page && (
             <span aria-hidden className={cn("flex shrink-0 items-center justify-center text-primary-text", "size-6 [&_svg]:size-5")}>
               {navIcon}
             </span>

@@ -139,7 +139,6 @@ function AssetsPanel({ guildId }: { guildId: string }) {
     <FeaturePage
       header={{
         title: "에셋",
-        description: "명령어에 쓰는 이미지를 관리해요.",
         action: (
           <>
             <input

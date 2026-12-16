@@ -131,7 +131,6 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
     <FeaturePage
       header={{
         title: "생일 축하",
-        description: "생일인 멤버를 카드로 축하해요.",
         toggle: enabledToggle,
       }}
       enabled={card.enabled}

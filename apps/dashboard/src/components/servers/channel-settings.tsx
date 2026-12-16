@@ -61,7 +61,6 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
     <SettingsPanel
       panel={panel}
       title="음악 채널·DJ"
-      description="음악 채널과 DJ 역할을 정해요."
     >
       {(form) => (
         <div className="flex flex-col gap-6">

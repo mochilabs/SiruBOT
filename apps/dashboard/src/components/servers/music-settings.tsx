@@ -156,7 +156,6 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
     <SettingsPanel
       panel={panel}
       title="음악 재생"
-      description="곡을 어떻게 재생할지 정해요."
       notice={
         <InfoBox>
           <p>변경 사항은 다음 곡부터 적용돼요. 지금 재생 중인 곡의 볼륨은 /볼륨 커맨드로 바로 바꿀 수 있어요.</p>

@@ -113,7 +113,6 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
     <FeaturePage
       header={{
         title: "역할 패널",
-        description: "버튼으로 역할을 받는 패널을 만들어요.",
         action: addButton("sm"),
       }}
       loading={isLoading}

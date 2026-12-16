@@ -320,7 +320,7 @@ function ModuleFeatureGroup({
 }
 
 function FeatureListHeader() {
-	return <PanelHeader page title="기능 목록" description="서버에서 쓸 기능을 켜고 설정해요." />;
+	return <PanelHeader page title="기능 목록" />;
 }
 
 function FeatureListSkeleton() {

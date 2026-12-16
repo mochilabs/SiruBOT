@@ -156,7 +156,6 @@ export function CommandChannelsSettings({ guildId }: { guildId: string }) {
 		<SettingsPanel
 			panel={panel}
 			title="명령어 채널"
-			description="명령어를 쓸 수 있는 채널을 정해요."
 			blockedReason={empty ? `${SCOPES.find((scope) => scope.id === empty)?.title}를 허용할 채널을 하나 이상 골라 주세요.` : undefined}
 		>
 			{(form) => (
