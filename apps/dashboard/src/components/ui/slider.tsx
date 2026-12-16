@@ -386,7 +386,7 @@ function SliderCore({
 		<div className={cn("w-full space-y-2", className)}>
 			{besidePill ? null : (
 				<div className="flex min-h-6 items-center justify-between gap-3">
-					<span id={labelId} className="text-sm font-semibold text-foreground">
+					<span id={labelId} className="text-sm font-medium text-muted-foreground">
 						{label}
 					</span>
 					{valueInputs}
