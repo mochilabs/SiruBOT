@@ -4,7 +4,7 @@ import { type ComponentType, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { LazyMotion, m, useReducedMotion } from "framer-motion";
-import { Menu } from "lucide-react";
+import { Search } from "lucide-react";
 
 import {
 	ActivityPulseIcon,
@@ -19,8 +19,9 @@ import { SkeletonCircle } from "@/components/ui/skeleton";
 import { discordAvatarUrl } from "@/lib/discord-cdn";
 import { useLastServerHref } from "@/lib/last-server";
 import { cn } from "@/lib/utils";
+import { useUIStore } from "@/store/use-ui-store";
 
-import { useDockMenu } from "./dock-menu";
+import { useDockSearch } from "./dock-menu";
 import { DOCK_SAVE_SLOT_ID, getNavHref, navLinks } from "./links";
 import { handleNavPillClick, NavPendingReporter, useNavActivePath } from "./nav-pending";
 
@@ -90,7 +91,8 @@ export function MobileTabBar({ status, user }: { status: SessionStatus; user?: D
 	const serversHref = useLastServerHref();
 	const reduce = useReducedMotion();
 	const currentPath = useNavActivePath();
-	const dockMenu = useDockMenu((state) => state.menu);
+	const dockSearch = useDockSearch((state) => state.active);
+	const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen);
 	const dockRef = useRef<HTMLElement>(null);
 	useDockHeightVar(dockRef);
 
@@ -109,19 +111,19 @@ export function MobileTabBar({ status, user }: { status: SessionStatus; user?: D
 				<div id={DOCK_SAVE_SLOT_ID} />
 				<ul className="grid h-(--tabbar-h) grid-cols-5">
 					{navLinks.map((link) => {
-						if (dockMenu && link.href === "/servers") {
+						if (dockSearch && link.href === "/servers") {
 							return (
-								<li key="dock-menu" className="min-w-0">
+								<li key="dock-search" className="min-w-0">
 									<button
 										type="button"
-										onClick={dockMenu.onOpen}
-										aria-label={dockMenu.label}
+										onClick={() => setCommandPaletteOpen(true)}
+										aria-label="검색"
 										className="group flex h-full min-h-11 w-full touch-manipulation flex-col items-center justify-center gap-1 px-1 text-xs font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
 									>
 										<span aria-hidden className="relative flex h-8 w-14 items-center justify-center rounded-full transition-transform duration-fast group-active:scale-95">
-											<Menu size={20} />
+											<Search size={20} />
 										</span>
-										<span className="max-w-full truncate">기능</span>
+										<span className="max-w-full truncate">검색</span>
 									</button>
 								</li>
 							);

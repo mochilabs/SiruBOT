@@ -9,6 +9,7 @@ import { m, useReducedMotion } from "framer-motion";
 import { LogOut, Search, ShieldCheck } from "lucide-react";
 
 import { M3_SPRING } from "@/components/motion/tokens";
+import { useDockSearch } from "@/components/navbar/dock-menu";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +41,7 @@ export function Navbar() {
   const scrolled = useUIStore((s) => s.scrolled);
   const updateScrollState = useUIStore((s) => s.updateScrollState);
   const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen);
+  const dockSearch = useDockSearch((s) => s.active);
 
   useEffect(() => {
     const handleScroll = () => updateScrollState(window.scrollY);
@@ -146,7 +148,7 @@ export function Navbar() {
             <div className="flex items-center gap-2 justify-self-end">
               <div className="flex items-center gap-2">
                 <div id={NAVBAR_MENU_SLOT_ID} className="empty:hidden" />
-                <div className="flex h-11 items-center overflow-hidden rounded-control bg-surface-1 shadow-control-boundary">
+                <div className={`flex h-11 items-center overflow-hidden rounded-control bg-surface-1 shadow-control-boundary ${dockSearch ? "max-md:hidden" : ""}`}>
                   <Button
                     variant="ghost"
                     onClick={() => setCommandPaletteOpen(true)}
