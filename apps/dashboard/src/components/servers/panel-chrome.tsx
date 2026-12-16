@@ -75,10 +75,12 @@ export const FEATURE_CARD_CLASS = "gap-6 overflow-visible";
 
 export function FeaturePageFrame({ header, children, ...rest }: { header: ReactNode; children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
   return (
-    <Card padding="lg" className={cn("min-w-0", FEATURE_CARD_CLASS)} {...rest}>
+    <div className="flex min-w-0 flex-col gap-4" {...rest}>
       {header}
-      {children}
-    </Card>
+      <Card padding="lg" className={cn("min-w-0", FEATURE_CARD_CLASS)}>
+        {children}
+      </Card>
+    </div>
   );
 }
 

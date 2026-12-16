@@ -29,9 +29,9 @@ export function FeatureScreen({ children }: { children: ReactNode }) {
 
 export function FeatureSection({ title, titleSuffix, action, children, className }: { title: string; titleSuffix?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
 	return (
-		<section className={cn("flex flex-col gap-4 border-t border-border-subtle pt-5 first:border-t-0 first:pt-0", className)}>
+		<section className={cn("flex flex-col gap-4 border-t border-border-subtle pt-6 first:border-t-0 first:pt-0", className)}>
 			<div className="flex min-h-8 items-center justify-between gap-3">
-				<h3 className="text-base font-bold text-foreground">
+				<h3 className="text-lg font-bold tracking-[-0.01em] text-foreground">
 					{title}
 					{titleSuffix}
 				</h3>
@@ -72,7 +72,7 @@ export function FeatureAdvanced({ children, summary }: { children: ReactNode; su
 					onClick={() => setOpen((prev) => !prev)}
 					className="group flex min-h-12 w-full items-center gap-3 rounded-control py-3 text-left transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
 				>
-					<span className="shrink-0 text-base font-bold text-foreground">고급</span>
+					<span className="shrink-0 text-lg font-bold tracking-[-0.01em] text-foreground">고급</span>
 					{summary ? <span className="min-w-0 flex-1 truncate text-right text-xs font-medium text-muted-foreground sm:text-sm">{summary}</span> : <span className="flex-1" />}
 					<ExpandChevron open={open} className="shrink-0 text-muted-foreground transition-colors duration-fast group-hover:text-foreground" />
 				</button>
