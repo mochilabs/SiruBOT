@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 
 const AdvancedCounterContext = createContext<RefObject<number> | null>(null);
 
+const SECTION_CARD_CLASS = "flex flex-col rounded-card bg-card p-4 shadow-sm sm:p-5";
+
 export const PREVIEW_BOX_CLASS = "rounded-card bg-surface-2 p-4";
 
 export function FeatureOffNotice({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {
@@ -29,12 +31,13 @@ export function FeatureScreen({ children }: { children: ReactNode }) {
 
 export function FeatureSection({ title, titleSuffix, action, children, className }: { title: string; titleSuffix?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
 	return (
-		<section className={cn("flex flex-col gap-4 border-t border-border-subtle pt-5 first:border-t-0 first:pt-0", className)}>
-			<div className="flex min-h-8 items-center justify-between gap-3">
-				<h3 className="text-base font-bold text-foreground">
+		<section data-feature-section className={cn(SECTION_CARD_CLASS, "gap-4", className)}>
+			<div className="flex min-h-6 items-center gap-3">
+				<h3 className="shrink-0 text-base font-bold text-foreground">
 					{title}
 					{titleSuffix}
 				</h3>
+				<span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
 				{action && <div className="shrink-0">{action}</div>}
 			</div>
 			{children}
@@ -63,7 +66,7 @@ export function FeatureAdvanced({ children, summary }: { children: ReactNode; su
 	useSingleAdvancedGuard();
 
 	return (
-		<section className="border-t border-border-subtle pt-2 first:border-t-0 first:pt-0">
+		<section data-feature-section className={cn(SECTION_CARD_CLASS, "py-1 sm:py-1.5")}>
 			<h3>
 				<button
 					type="button"
@@ -72,12 +75,12 @@ export function FeatureAdvanced({ children, summary }: { children: ReactNode; su
 					onClick={() => setOpen((prev) => !prev)}
 					className="group flex min-h-12 w-full items-center gap-3 rounded-control py-3 text-left transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
 				>
-					<span className="shrink-0 text-base font-bold text-foreground">고급</span>
+					<span className="shrink-0 text-sm font-semibold text-foreground">고급</span>
 					{summary ? <span className="min-w-0 flex-1 truncate text-right text-xs font-medium text-muted-foreground sm:text-sm">{summary}</span> : <span className="flex-1" />}
 					<ExpandChevron open={open} className="shrink-0 text-muted-foreground transition-colors duration-fast group-hover:text-foreground" />
 				</button>
 			</h3>
-			<div id={bodyId} hidden={!open} className="flex flex-col gap-5 pb-2">
+			<div id={bodyId} hidden={!open} className="flex flex-col gap-4 pb-2">
 				{children}
 			</div>
 		</section>

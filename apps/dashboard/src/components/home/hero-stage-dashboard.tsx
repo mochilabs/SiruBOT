@@ -77,7 +77,7 @@ function MusicScene({ step }: { step: number }) {
 					<span className="w-8 text-right text-xs tabular-nums text-muted-foreground">{volume}%</span>
 				</div>
 			</SettingRow>
-			<SettingRow label="관련곡 자동 추천" hint="대기열이 끝나면 비슷한 곡을 이어요">
+			<SettingRow label="추천곡 자동 재생" hint="대기열이 끝나면 비슷한 곡을 이어요">
 				<MockSwitch on={step >= 3} cursor="music-3" />
 			</SettingRow>
 			<SettingRow label="무음 스킵" hint="곡 앞뒤의 조용한 구간을 건너뛰어요">

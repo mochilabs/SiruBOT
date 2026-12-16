@@ -9,6 +9,7 @@ import { m, useReducedMotion } from "framer-motion";
 import { LogOut, Search, ShieldCheck } from "lucide-react";
 
 import { M3_SPRING } from "@/components/motion/tokens";
+import { useDockSearch } from "@/components/navbar/dock-menu";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +41,7 @@ export function Navbar() {
   const scrolled = useUIStore((s) => s.scrolled);
   const updateScrollState = useUIStore((s) => s.updateScrollState);
   const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen);
+  const dockSearch = useDockSearch((s) => s.active);
 
   useEffect(() => {
     const handleScroll = () => updateScrollState(window.scrollY);
@@ -92,7 +94,7 @@ export function Navbar() {
     >
       <nav className="h-[var(--navbar-h)] w-full shrink-0">
         <div className="mx-auto grid h-full w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-2 px-(--page-margin) md:grid-cols-[auto_1fr_auto] lg:gap-4">
-          <div className="flex min-w-0 items-center gap-2 justify-self-start">
+          <div className="flex min-w-0 items-center gap-2 justify-self-start max-md:w-full">
             <Link href="/" className="group -ml-1 flex min-h-11 shrink-0 items-center gap-2 justify-self-start rounded-control px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0">
                 <Image
@@ -105,7 +107,7 @@ export function Navbar() {
               </div>
               <span className={`font-title translate-y-[0.1em] text-2xl font-normal tracking-[-0.02em] text-foreground ${serverContext ? "max-sm:hidden" : ""}`}>시루봇</span>
             </Link>
-            <div id={NAVBAR_CONTEXT_SLOT_ID} className="min-w-0 empty:hidden" />
+            <div id={NAVBAR_CONTEXT_SLOT_ID} className="min-w-0 empty:hidden max-md:ml-auto" />
           </div>
 
           <div className="contents">
@@ -146,7 +148,7 @@ export function Navbar() {
             <div className="flex items-center gap-2 justify-self-end">
               <div className="flex items-center gap-2">
                 <div id={NAVBAR_MENU_SLOT_ID} className="empty:hidden" />
-                <div className="flex h-11 items-center overflow-hidden rounded-control bg-surface-1 shadow-control-boundary">
+                <div className={`flex h-11 items-center overflow-hidden rounded-control bg-surface-1 shadow-control-boundary ${dockSearch ? "max-md:hidden" : ""}`}>
                   <Button
                     variant="ghost"
                     onClick={() => setCommandPaletteOpen(true)}

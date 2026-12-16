@@ -55,11 +55,11 @@ describe("음악 설정 화면", () => {
     } finally { await cleanup(); }
   });
 
-  it("관련곡 스위치는 초안이 아니라 바로 저장해요", async () => {
+  it("추천곡 스위치는 초안이 아니라 바로 저장해요", async () => {
     mocks.save.mockResolvedValue({});
     const { host, cleanup } = await mount();
     try {
-      const toggle = host.querySelector<HTMLElement>('[role="switch"][aria-label="관련곡 자동 추천"]');
+      const toggle = host.querySelector<HTMLElement>('[role="switch"][aria-label="추천곡 자동 재생"]');
       await act(async () => { toggle?.click(); });
       expect(mocks.commitExternal).toHaveBeenCalledWith({ related: true });
       expect(mocks.save).toHaveBeenCalledWith({ related: true });

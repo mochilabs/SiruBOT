@@ -3,7 +3,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useDockMenu } from "@/components/navbar/dock-menu";
+import { useDockSearch } from "@/components/navbar/dock-menu";
 import { useNavGroupsStore } from "@/store/use-nav-groups-store";
 
 import { FeaturePageHeader } from "./feature-page-header";
@@ -41,7 +41,7 @@ vi.mock("next/dynamic", () => ({
 		}
 		if (source.includes("music-settings")) {
 			return function MockMusicSettings() {
-				return <FeaturePageHeader title="음악 재생" description="설명" />;
+				return <FeaturePageHeader title="음악 재생" />;
 			};
 		}
 		return function MockTab() {
@@ -195,13 +195,10 @@ describe("ServerDashboard", () => {
 		expect(document.querySelector('[role="dialog"] nav[aria-label="서버 설정 기능"]')).not.toBeNull();
 	});
 
-	it("모바일 독의 기능 탭이 같은 메뉴를 열도록 등록해요", async () => {
+	it("모바일 독의 서버 탭을 검색으로 바꾸도록 등록해요", async () => {
 		nav.search = "tab=music";
 		await render(<ServerDashboard guildId="guild-1" manageable guildName="테스트 서버" />);
 
-		const menu = useDockMenu.getState().menu;
-		expect(menu?.label).toBe("기능 메뉴 열기");
-		await act(async () => menu!.onOpen());
-		expect(document.querySelector('[role="dialog"] nav[aria-label="서버 설정 기능"]')).not.toBeNull();
+		expect(useDockSearch.getState().active).toBe(true);
 	});
 });

@@ -175,7 +175,6 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		<SettingsPanel
 			panel={panel}
 			title="스타보드"
-			description="반응이 많이 달린 메시지를 스타보드 채널에 모아 보여줘요."
 			toggle={toggle}
 			enabled={hasChannel || effectivePendingOn}
 			offNotice="꺼져 있어요. 스타보드 채널을 고르고 저장하면 켜져요."

@@ -3,18 +3,13 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 
-interface DockMenu {
-	label: string;
-	onOpen: () => void;
-}
+export const useDockSearch = create<{ active: boolean }>(() => ({ active: false }));
 
-export const useDockMenu = create<{ menu: DockMenu | null }>(() => ({ menu: null }));
-
-/** While mounted, replaces the dock's "서버" tab with a button that opens this page's feature menu. */
-export function DockMenuRegistration({ label, onOpen }: DockMenu) {
+/** While mounted, the page's feature menu owns the navbar's right icon, so the dock's "서버" tab becomes search. */
+export function DockSearchRegistration() {
 	useEffect(() => {
-		useDockMenu.setState({ menu: { label, onOpen } });
-		return () => useDockMenu.setState({ menu: null });
-	}, [label, onOpen]);
+		useDockSearch.setState({ active: true });
+		return () => useDockSearch.setState({ active: false });
+	}, []);
 	return null;
 }

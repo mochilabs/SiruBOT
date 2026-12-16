@@ -11,7 +11,7 @@ import { SocialSubscriptionsPanel } from "@/components/admin/social-subscription
 import { UsagePanel } from "@/components/admin/usage-panel";
 import { UsersDataPanel } from "@/components/admin/users-data-panel";
 import { ListDetailLayout } from "@/components/layout/list-detail-layout";
-import { DockMenuRegistration } from "@/components/navbar/dock-menu";
+import { DockSearchRegistration } from "@/components/navbar/dock-menu";
 import { NavbarMenuButton } from "@/components/navbar/navbar-slots";
 import { ServerFeatureSidebar } from "@/components/servers/server-feature-sidebar";
 import { ServerMobileNav } from "@/components/servers/server-mobile-nav";
@@ -60,7 +60,7 @@ export function AdminDashboard() {
 	return (
 		<>
 			<NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
-      <DockMenuRegistration label="기능 메뉴 열기" onOpen={openMenu} />
+      <DockSearchRegistration />
 			<ServerMobileNav items={ADMIN_TABS} active={activeTab} onSelect={selectTab} label={ADMIN_NAV_LABEL} open={menuOpen} onOpenChange={setMenuOpen} />
 			<ListDetailLayout
 				compactView="detail"

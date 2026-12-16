@@ -25,7 +25,7 @@ function LivePanel({ children, compact = false, leading }: { children: ReactNode
       className="gap-5 overflow-visible sm:gap-6 sm:p-6"
     >
       {!compact && (
-        <PanelHeader title="라이브" description="지금 재생 중인 곡과 대기열을 실시간으로 확인해요." />
+        <PanelHeader title="라이브" description="지금 재생 중인 곡과 대기열을 봐요." />
       )}
       {leading}
       {children}

@@ -40,9 +40,9 @@ export function ServerMobileNav({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        side="left"
+        side="right"
         showCloseButton={false}
-        className="w-[min(20rem,85vw)] gap-0 overflow-hidden rounded-r-dialog pb-[env(safe-area-inset-bottom)]"
+        className="w-[min(20rem,85vw)] gap-0 overflow-hidden rounded-l-dialog pb-[env(safe-area-inset-bottom)]"
       >
         <SheetHeader className="sr-only">
           <SheetTitle>{label}</SheetTitle>

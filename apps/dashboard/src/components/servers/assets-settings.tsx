@@ -139,7 +139,6 @@ function AssetsPanel({ guildId }: { guildId: string }) {
     <FeaturePage
       header={{
         title: "에셋",
-        description: "커스텀 명령어의 썸네일과 갤러리에 쓰는 이미지를 한곳에서 관리해요.",
         action: (
           <>
             <input

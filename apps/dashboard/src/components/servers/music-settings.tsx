@@ -148,15 +148,14 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
   const { save } = useGuildSettings(guildId);
 
   const controller = useMusicToggle("enableController", "재생 컨트롤러 메시지", "를", draft, panel, save);
-  const related = useMusicToggle("related", "관련곡 자동 추천", "을", draft, panel, save);
+  const related = useMusicToggle("related", "추천곡 자동 재생", "을", draft, panel, save);
   const silenceSkip = useMusicToggle("silenceSkip", "무음 스킵", "을", draft, panel, save);
   const normalization = useMusicToggle("normalizationEnabled", "볼륨 정규화", "를", draft, panel, save);
 
   return (
     <SettingsPanel
       panel={panel}
-      title="음악 재생"
-      description="반복, 관련곡, 볼륨, 곡 전환, TTS 믹싱, SponsorBlock을 설정해요."
+      title="음악 설정"
       notice={
         <InfoBox>
           <p>변경 사항은 다음 곡부터 적용돼요. 지금 재생 중인 곡의 볼륨은 /볼륨 커맨드로 바로 바꿀 수 있어요.</p>
@@ -170,7 +169,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
           <div className="flex flex-col gap-6">
             <FeatureSection title="재생">
               <Field label="반복 모드">
-                <SegmentedControl label="반복 모드" value={form.repeat} options={REPEAT_OPTIONS} onChange={(value) => patch({ repeat: value })} disabled={saving} />
+                <SegmentedControl className="grid w-full" label="반복 모드" value={form.repeat} options={REPEAT_OPTIONS} onChange={(value) => patch({ repeat: value })} disabled={saving} />
               </Field>
               <SettingsToggleRow
                 title="재생 컨트롤러 메시지"
@@ -178,9 +177,9 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                 control={<InstantSwitch binding={controller} aria-label="재생 컨트롤러 메시지" />}
               />
               <SettingsToggleRow
-                title="관련곡 자동 추천"
+                title="추천곡 자동 재생"
                 description="대기열이 끝나면 비슷한 곡을 이어서 재생해요."
-                control={<InstantSwitch binding={related} aria-label="관련곡 자동 추천" />}
+                control={<InstantSwitch binding={related} aria-label="추천곡 자동 재생" />}
               />
             </FeatureSection>
 
@@ -194,7 +193,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                   </span>
                 }
               >
-                <SegmentedControl label="곡 전환 방식" value={mode} options={TRANSITION_OPTIONS} onChange={(value) => patch(transitionFlags(value))} disabled={saving} />
+                <SegmentedControl className="grid w-full" label="곡 전환 방식" value={mode} options={TRANSITION_OPTIONS} onChange={(value) => patch(transitionFlags(value))} disabled={saving} />
               </Field>
               {mode !== "off" && (
                 <Slider

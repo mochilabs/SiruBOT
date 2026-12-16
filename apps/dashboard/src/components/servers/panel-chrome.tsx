@@ -31,13 +31,13 @@ export function PanelHeader({
   page?: boolean;
 }) {
   const navIcon = useContext(PanelNavIcon);
-  const titleSize = page ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl";
+  const titleSize = page ? "text-3xl" : "text-xl sm:text-2xl";
   return (
     <header data-slot="panel-header" className="flex min-w-0 flex-col gap-1 break-words">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 className={cn("flex min-w-0 items-center gap-2.5 font-bold tracking-[-0.02em] text-foreground", titleSize)}>
-          {navIcon && (
-            <span aria-hidden className={cn("flex shrink-0 items-center justify-center text-primary-text", page ? "size-8 [&_svg]:size-7" : "size-6 [&_svg]:size-5")}>
+        <h2 className={cn("flex min-w-0 items-center gap-2 font-bold tracking-[-0.02em] text-foreground", titleSize)}>
+          {navIcon && !page && (
+            <span aria-hidden className={cn("flex shrink-0 items-center justify-center text-primary-text", "size-6 [&_svg]:size-5")}>
               {navIcon}
             </span>
           )}
@@ -45,7 +45,7 @@ export function PanelHeader({
         </h2>
         {action && <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
       </div>
-      {description && <p className={cn("font-medium text-muted-foreground", page ? "text-sm sm:text-base" : "text-sm")}>{description}</p>}
+      {description && <p className={cn("font-medium text-pretty text-muted-foreground", "text-sm")}>{description}</p>}
     </header>
   );
 }
@@ -73,11 +73,15 @@ export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry:
 
 export const FEATURE_CARD_CLASS = "gap-6 overflow-visible";
 
-export function FeaturePageFrame({ header, children, ...rest }: { header: ReactNode; children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
+const FRAME_CLASS = "bg-transparent p-0 shadow-none";
+const CONTENT_CARD_CLASS =
+  "flex flex-col gap-6 rounded-card bg-card p-4 shadow-sm sm:p-5 has-[[data-feature-section]]:bg-transparent has-[[data-feature-section]]:p-0 has-[[data-feature-section]]:shadow-none";
+
+export function FeaturePageFrame({ header, children, bare, ...rest }: { header: ReactNode; children: ReactNode; bare?: boolean } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
   return (
-    <Card padding="lg" className={cn("min-w-0", FEATURE_CARD_CLASS)} {...rest}>
-      {header}
-      {children}
+    <Card padding="lg" className={cn("min-w-0", FEATURE_CARD_CLASS, FRAME_CLASS)} {...rest}>
+      <div className="-mb-2">{header}</div>
+      {bare ? children : <div className={CONTENT_CARD_CLASS}>{children}</div>}
     </Card>
   );
 }

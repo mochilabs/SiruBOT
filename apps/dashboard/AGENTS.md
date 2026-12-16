@@ -23,7 +23,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Apply to every page; check at 375px and 1280px. Full recipes: `dashboard-ui` skill ("Flat layout and mobile rules").
 
-- One card level. Inner sections are divider groups (`border-t border-border-subtle pt-5`), not tinted boxes. Rows have hover-only background; buttons inside a box or row are `ghost`.
+- Cards: a feature screen's page title sits on the page, and each `FeatureSection` is one card with its title and a divider line inside it, so the order reads page title → section title → field label. Elsewhere keep one card level: inner sections are divider groups (`border-t border-border-subtle pt-5`), not tinted boxes. Rows have hover-only background; buttons inside a box or row are `ghost`. Page headers carry no description line.
 - One inset on every page: `Container` owns the outer padding (16px on mobile) and pages never override it; cards keep their background on every breakpoint and take their padding from `Card` `padding` (`md`/`lg` are 16px on mobile). Never drop a card or change its padding per breakpoint (`layout-inset.guard.test.ts`). Server feature screens go through `FeaturePage`.
 - Two-pane pages use `ListDetailLayout` / `SupportingPaneLayout` (`components/layout/`, split at `expanded:` 840px, `--pane-*` tokens), not custom sidebar grids. Width checks in JS use `useMinWidth`/`useMaxWidth`/`useWindowClass`, never a raw px string in `useMediaQuery` (`breakpoints.guard.test.ts`); side padding is `--page-margin`.
 - Add and search flows are a bottom `Sheet` on mobile; render the body once via `useMediaQuery`. Loading shows a `Skeleton`, never unmounts results.

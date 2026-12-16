@@ -7,7 +7,7 @@ import { getBotModule, isModuleDisabled, sanitizeDisabledModules } from "@sirubo
 import { LayoutGrid, Power, ShieldAlert } from "lucide-react";
 
 import { ListDetailLayout } from "@/components/layout/list-detail-layout";
-import { DockMenuRegistration } from "@/components/navbar/dock-menu";
+import { DockSearchRegistration } from "@/components/navbar/dock-menu";
 import { NavbarContextPortal, NavbarMenuButton } from "@/components/navbar/navbar-slots";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -270,7 +270,7 @@ export function ServerDashboard({
       <UnsavedNavigationGuard />
       {switcher && <NavbarContextPortal>{switcher}</NavbarContextPortal>}
       <NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
-      <DockMenuRegistration label="기능 메뉴 열기" onOpen={openMenu} />
+      <DockSearchRegistration />
       <ListDetailLayout
         compactView="detail"
         support={<FeaturePreviewPane />}

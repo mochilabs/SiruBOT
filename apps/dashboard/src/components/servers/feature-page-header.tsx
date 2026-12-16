@@ -7,7 +7,6 @@ import { PanelHeader } from "./settings-shared";
 
 export interface FeaturePageHeaderProps {
 	title: string;
-	description: string;
 	toggle?: InstantToggleBinding;
 	/** Accessible name of the switch; defaults to "<title> 켜기". */
 	toggleLabel?: string;
@@ -16,7 +15,7 @@ export interface FeaturePageHeaderProps {
 	action?: ReactNode;
 }
 
-export function FeaturePageHeader({ title, description, toggle, toggleLabel, toggleState, action }: FeaturePageHeaderProps) {
+export function FeaturePageHeader({ title, toggle, toggleLabel, toggleState, action }: FeaturePageHeaderProps) {
 	const switchControl = toggle && <InstantSwitch binding={toggle} aria-label={toggleLabel ?? `${title} 켜기`} />;
 	const controls = (action || toggle) && (
 		<>
@@ -31,5 +30,5 @@ export function FeaturePageHeader({ title, description, toggle, toggleLabel, tog
 			)}
 		</>
 	);
-	return <PanelHeader page title={title} description={description} action={controls || undefined} />;
+	return <PanelHeader page title={title} action={controls || undefined} />;
 }

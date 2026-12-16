@@ -122,7 +122,6 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
     <SettingsPanel
       panel={panel}
       title="AI 채팅"
-      description="응답할 채널 범위와 지침을 관리해요."
       toggle={control.binding}
       toggleLabel="AI 채팅 서버 기본값"
       toggleState={control.stateText}
