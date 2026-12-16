@@ -31,7 +31,7 @@ export function FeatureScreen({ children }: { children: ReactNode }) {
 
 export function FeatureSection({ title, titleSuffix, action, children, className }: { title: string; titleSuffix?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
 	return (
-		<section data-feature-section className={cn(SECTION_CARD_CLASS, "gap-4", className)}>
+		<section data-feature-section className={cn(SECTION_CARD_CLASS, "gap-5", className)}>
 			<div className="flex min-h-8 items-center justify-between gap-3">
 				<h3 className="text-lg font-bold tracking-[-0.01em] text-foreground">
 					{title}
