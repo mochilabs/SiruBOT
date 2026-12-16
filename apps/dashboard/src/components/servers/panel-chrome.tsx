@@ -71,22 +71,17 @@ export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry:
   );
 }
 
-const SECTIONED_HEADER_CLASS =
-  "group-has-[[data-feature-section]]/frame:-mb-2 group-has-[[data-feature-section]]/frame:pt-0";
-
-const SECTIONED_FRAME_CLASS =
-  "has-[[data-feature-section]]:bg-transparent has-[[data-feature-section]]:p-0 has-[[data-feature-section]]:shadow-none";
-
 export const FEATURE_CARD_CLASS = "gap-6 overflow-visible";
 
-const BARE_FRAME_CLASS = "bg-transparent p-0 shadow-none";
-const BARE_HEADER_CLASS = "-mb-2";
+const FRAME_CLASS = "bg-transparent p-0 shadow-none";
+const CONTENT_CARD_CLASS =
+  "flex flex-col gap-6 rounded-card bg-card p-4 shadow-sm sm:p-5 has-[[data-feature-section]]:bg-transparent has-[[data-feature-section]]:p-0 has-[[data-feature-section]]:shadow-none";
 
 export function FeaturePageFrame({ header, children, bare, ...rest }: { header: ReactNode; children: ReactNode; bare?: boolean } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
   return (
-    <Card padding="lg" className={cn("group/frame min-w-0", FEATURE_CARD_CLASS, bare ? BARE_FRAME_CLASS : SECTIONED_FRAME_CLASS)} {...rest}>
-      <div className={bare ? BARE_HEADER_CLASS : SECTIONED_HEADER_CLASS}>{header}</div>
-      {children}
+    <Card padding="lg" className={cn("min-w-0", FEATURE_CARD_CLASS, FRAME_CLASS)} {...rest}>
+      <div className="-mb-2">{header}</div>
+      {bare ? children : <div className={CONTENT_CARD_CLASS}>{children}</div>}
     </Card>
   );
 }
