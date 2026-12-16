@@ -31,15 +31,15 @@ export function FeatureScreen({ children }: { children: ReactNode }) {
 
 export function FeatureSection({ title, titleSuffix, action, children, className }: { title: string; titleSuffix?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
 	return (
-		<section data-feature-section className={cn(SECTION_CARD_CLASS, "gap-5", className)}>
-			<div className="flex min-h-8 items-center justify-between gap-3">
-				<h3 className="text-lg font-bold tracking-[-0.01em] text-foreground">
+		<section data-feature-section className="flex flex-col gap-2">
+			<div className="flex min-h-6 items-center justify-between gap-3 px-4 sm:px-7">
+				<h3 className="text-sm font-semibold text-muted-foreground">
 					{title}
 					{titleSuffix}
 				</h3>
 				{action && <div className="shrink-0">{action}</div>}
 			</div>
-			{children}
+			<div className={cn(SECTION_CARD_CLASS, "gap-5", className)}>{children}</div>
 		</section>
 	);
 }
@@ -74,7 +74,7 @@ export function FeatureAdvanced({ children, summary }: { children: ReactNode; su
 					onClick={() => setOpen((prev) => !prev)}
 					className="group flex min-h-12 w-full items-center gap-3 rounded-control py-3 text-left transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
 				>
-					<span className="shrink-0 text-lg font-bold tracking-[-0.01em] text-foreground">고급</span>
+					<span className="shrink-0 text-sm font-semibold text-foreground">고급</span>
 					{summary ? <span className="min-w-0 flex-1 truncate text-right text-xs font-medium text-muted-foreground sm:text-sm">{summary}</span> : <span className="flex-1" />}
 					<ExpandChevron open={open} className="shrink-0 text-muted-foreground transition-colors duration-fast group-hover:text-foreground" />
 				</button>

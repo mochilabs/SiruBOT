@@ -72,7 +72,7 @@ export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry:
 }
 
 const SECTIONED_HEADER_CLASS =
-  "group-has-[[data-feature-section]]/frame:mb-2 group-has-[[data-feature-section]]/frame:px-4 sm:group-has-[[data-feature-section]]/frame:px-7";
+  "group-has-[[data-feature-section]]/frame:mb-2";
 
 const SECTIONED_FRAME_CLASS =
   "has-[[data-feature-section]]:bg-transparent has-[[data-feature-section]]:p-0 has-[[data-feature-section]]:shadow-none";
