@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 const AdvancedCounterContext = createContext<RefObject<number> | null>(null);
 
-const SECTION_CARD_CLASS = "flex flex-col rounded-card bg-card p-4 shadow-sm sm:p-7";
+const SECTION_CARD_CLASS = "flex flex-col rounded-card bg-card p-4 shadow-sm sm:p-5";
 
 export const PREVIEW_BOX_CLASS = "rounded-card bg-surface-2 p-4";
 
@@ -32,14 +32,14 @@ export function FeatureScreen({ children }: { children: ReactNode }) {
 export function FeatureSection({ title, titleSuffix, action, children, className }: { title: string; titleSuffix?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
 	return (
 		<section data-feature-section className="flex flex-col gap-2">
-			<div className="flex min-h-6 items-center justify-between gap-3 px-1">
+			<div className="flex min-h-6 items-center justify-between gap-3 px-0.5">
 				<h3 className="text-base font-bold text-foreground">
 					{title}
 					{titleSuffix}
 				</h3>
 				{action && <div className="shrink-0">{action}</div>}
 			</div>
-			<div className={cn(SECTION_CARD_CLASS, "gap-5", className)}>{children}</div>
+			<div className={cn(SECTION_CARD_CLASS, "gap-4", className)}>{children}</div>
 		</section>
 	);
 }
@@ -65,7 +65,7 @@ export function FeatureAdvanced({ children, summary }: { children: ReactNode; su
 	useSingleAdvancedGuard();
 
 	return (
-		<section data-feature-section className={cn(SECTION_CARD_CLASS, "py-2 sm:py-3")}>
+		<section data-feature-section className={cn(SECTION_CARD_CLASS, "py-1 sm:py-1.5")}>
 			<h3>
 				<button
 					type="button"
@@ -79,7 +79,7 @@ export function FeatureAdvanced({ children, summary }: { children: ReactNode; su
 					<ExpandChevron open={open} className="shrink-0 text-muted-foreground transition-colors duration-fast group-hover:text-foreground" />
 				</button>
 			</h3>
-			<div id={bodyId} hidden={!open} className="flex flex-col gap-5 pb-2">
+			<div id={bodyId} hidden={!open} className="flex flex-col gap-4 pb-2">
 				{children}
 			</div>
 		</section>
