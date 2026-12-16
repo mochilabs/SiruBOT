@@ -31,15 +31,16 @@ export function FeatureScreen({ children }: { children: ReactNode }) {
 
 export function FeatureSection({ title, titleSuffix, action, children, className }: { title: string; titleSuffix?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
 	return (
-		<section data-feature-section className="flex flex-col gap-2">
-			<div className="flex min-h-6 items-center justify-between gap-3 px-0.5">
-				<h3 className="text-base font-bold text-foreground">
+		<section data-feature-section className={cn(SECTION_CARD_CLASS, "gap-4", className)}>
+			<div className="flex min-h-6 items-center gap-3">
+				<h3 className="shrink-0 text-base font-bold text-foreground">
 					{title}
 					{titleSuffix}
 				</h3>
+				<span aria-hidden className="h-px min-w-4 flex-1 bg-border-subtle" />
 				{action && <div className="shrink-0">{action}</div>}
 			</div>
-			<div className={cn(SECTION_CARD_CLASS, "gap-4", className)}>{children}</div>
+			{children}
 		</section>
 	);
 }
