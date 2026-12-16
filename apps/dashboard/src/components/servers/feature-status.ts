@@ -101,7 +101,7 @@ export function featureStatusLine(
 			const data = features.music;
 			if (!data) return FAILED_STATUS;
 			return {
-				text: `볼륨 ${data.volume}%, ${REPEAT_MODE_LABELS[data.repeat]}, 관련곡 ${data.related ? "켬" : "끔"}`,
+				text: `볼륨 ${data.volume}%, ${REPEAT_MODE_LABELS[data.repeat]}, 추천곡 ${data.related ? "켬" : "끔"}`,
 				tone: "default",
 			};
 		}

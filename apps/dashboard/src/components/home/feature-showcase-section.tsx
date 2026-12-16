@@ -141,7 +141,7 @@ function DashboardSettingsStage() {
 				<span className="font-semibold text-muted-foreground">전체</span>
 			</div>
 			<div className="flex items-center justify-between border-t border-border-subtle pt-3 text-xs">
-				<span className="font-semibold text-foreground">관련곡 추가</span>
+				<span className="font-semibold text-foreground">추천곡 추가</span>
 				<span className="inline-flex h-4 w-7 items-center justify-end rounded-full bg-primary-control p-0.5" role="img" aria-label="켜짐">
 					<span className="h-3 w-3 rounded-full bg-switch-thumb" />
 				</span>
@@ -251,7 +251,7 @@ const SHOWCASE_CARDS: readonly ShowcaseCardItem[] = [
 	{
 		id: "dashboard-settings",
 		title: "웹 대시보드 실시간 설정",
-		description: "기본 볼륨, 반복 모드, 관련곡 자동 추가까지 웹에서 바꾸면 서버에 바로 반영돼요.",
+		description: "기본 볼륨, 반복 모드, 추천곡 자동 재생까지 웹에서 바꾸면 서버에 바로 반영돼요.",
 		visual: <DashboardSettingsStage />,
 	},
 	{

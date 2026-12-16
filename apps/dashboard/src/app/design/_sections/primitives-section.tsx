@@ -362,7 +362,7 @@ export function PrimitivesSection() {
 						/>
 						<FeatureRow
 							feature={DEMO_MUSIC_FEATURE}
-							status={{ text: "볼륨 10%, 반복 없음, 관련곡 끔", tone: "default" }}
+							status={{ text: "볼륨 10%, 반복 없음, 추천곡 끔", tone: "default" }}
 							onOpen={() => setOpenedFeature(DEMO_MUSIC_FEATURE.label)}
 						/>
 					</ul>

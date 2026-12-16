@@ -528,7 +528,7 @@ function SliderCore({
 			{besidePill && valueInputs}
 			</div>
 			{description && (
-				<p id={descriptionId} className="text-sm text-muted-foreground">
+				<p id={descriptionId} className="text-xs text-muted-foreground sm:text-sm">
 					{description}
 				</p>
 			)}

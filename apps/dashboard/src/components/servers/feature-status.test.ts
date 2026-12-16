@@ -142,22 +142,22 @@ const CASES: readonly Case[] = [
 		expected: { text: "이미지 없음", tone: "muted" },
 	},
 	{
-		name: "music: 반복 없음 + 관련곡 끔",
+		name: "music: 반복 없음 + 추천곡 끔",
 		key: "music",
 		summary: makeSummary({ music: { volume: 10, repeat: "off", related: false } }),
-		expected: { text: "볼륨 10%, 반복 없음, 관련곡 끔", tone: "default" },
+		expected: { text: "볼륨 10%, 반복 없음, 추천곡 끔", tone: "default" },
 	},
 	{
-		name: "music: 한 곡 반복 + 관련곡 켬",
+		name: "music: 한 곡 반복 + 추천곡 켬",
 		key: "music",
 		summary: makeSummary({ music: { volume: 65, repeat: "track", related: true } }),
-		expected: { text: "볼륨 65%, 한 곡 반복, 관련곡 켬", tone: "default" },
+		expected: { text: "볼륨 65%, 한 곡 반복, 추천곡 켬", tone: "default" },
 	},
 	{
 		name: "music: 전체 반복",
 		key: "music",
 		summary: makeSummary({ music: { volume: 50, repeat: "queue", related: false } }),
-		expected: { text: "볼륨 50%, 전체 반복, 관련곡 끔", tone: "default" },
+		expected: { text: "볼륨 50%, 전체 반복, 추천곡 끔", tone: "default" },
 	},
 	{
 		name: "stats: 고정 문구 (요약 null이어도 유지)",

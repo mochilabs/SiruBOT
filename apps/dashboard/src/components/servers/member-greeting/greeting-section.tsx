@@ -142,7 +142,6 @@ export interface GreetingSectionProps {
   };
   layout?: {
     withEnabledRow?: boolean;
-    withIntro?: boolean;
   };
   test?: {
     pending?: boolean;
@@ -155,7 +154,7 @@ export interface GreetingSectionProps {
 export function GreetingSection({
   guild: { id: guildId, name: guildName, visible, channels },
   config: { kind, draft, saved, saving, writer, onPatch, onReset },
-  layout: { withEnabledRow = false, withIntro = true } = {},
+  layout: { withEnabledRow = false } = {},
   test: { pending: testPending, result: testResult, onTest } = {},
   children,
 }: GreetingSectionProps) {
@@ -169,7 +168,6 @@ export function GreetingSection({
 
   return (
     <section aria-label={`${meta.heading} 인사 설정`} className="flex min-w-0 flex-col gap-6">
-      {!withEnabledRow && withIntro && <p className="min-w-0 text-xs text-muted-foreground sm:text-sm">{meta.description}</p>}
 
       <FeatureSection title={withEnabledRow ? "기본" : "보낼 곳"}>
         {withEnabledRow && (

@@ -148,7 +148,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
   const { save } = useGuildSettings(guildId);
 
   const controller = useMusicToggle("enableController", "재생 컨트롤러 메시지", "를", draft, panel, save);
-  const related = useMusicToggle("related", "관련곡 자동 추천", "을", draft, panel, save);
+  const related = useMusicToggle("related", "추천곡 자동 재생", "을", draft, panel, save);
   const silenceSkip = useMusicToggle("silenceSkip", "무음 스킵", "을", draft, panel, save);
   const normalization = useMusicToggle("normalizationEnabled", "볼륨 정규화", "를", draft, panel, save);
 
@@ -177,9 +177,9 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                 control={<InstantSwitch binding={controller} aria-label="재생 컨트롤러 메시지" />}
               />
               <SettingsToggleRow
-                title="관련곡 자동 추천"
+                title="추천곡 자동 재생"
                 description="대기열이 끝나면 비슷한 곡을 이어서 재생해요."
-                control={<InstantSwitch binding={related} aria-label="관련곡 자동 추천" />}
+                control={<InstantSwitch binding={related} aria-label="추천곡 자동 재생" />}
               />
             </FeatureSection>
 

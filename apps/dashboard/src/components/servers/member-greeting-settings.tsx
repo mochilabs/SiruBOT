@@ -116,7 +116,6 @@ export function MemberGreetingSettings({
             onPatch: patch,
             onReset: () => patch({ ...DEFAULT_GREETINGS[kind], enabled: draft.enabled, channelId: draft.channelId }),
           }}
-          layout={{ withIntro: false }}
           test={{
             pending: testPending,
             result: testResult,

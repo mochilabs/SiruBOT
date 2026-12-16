@@ -51,7 +51,7 @@ export function Field({ label, description, error, required = false, htmlFor, cl
 			</Label>
 			{isRenderProp ? (children as (props: FieldRenderProps) => React.ReactNode)({ id, describedBy, invalid, required }) : children}
 			{description && (
-				<p id={descriptionId} className="text-sm text-muted-foreground">
+				<p id={descriptionId} className="text-xs text-muted-foreground sm:text-sm">
 					{description}
 				</p>
 			)}

@@ -37,7 +37,7 @@ export function FeatureSection({ title, titleSuffix, action, children, className
 					{title}
 					{titleSuffix}
 				</h3>
-				<span aria-hidden className="h-px min-w-4 flex-1 bg-border-subtle" />
+				<span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
 				{action && <div className="shrink-0">{action}</div>}
 			</div>
 			{children}
