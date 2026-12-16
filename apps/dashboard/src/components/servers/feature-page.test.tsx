@@ -45,12 +45,12 @@ describe("FeaturePage", () => {
 
 	it("supports overriding the off notice text", async () => {
 		await render(
-			<FeaturePage header={header} enabled={false} offNotice="꺼져 있어요. 채널을 고르고 저장하면 켜져요.">
+			<FeaturePage header={header} enabled={false} offNotice="채널을 고르고 저장하면 켜져요.">
 				<input aria-label="채널" />
 			</FeaturePage>,
 		);
 
-		expect(host.textContent).toContain("꺼져 있어요. 채널을 고르고 저장하면 켜져요.");
+		expect(host.textContent).toContain("채널을 고르고 저장하면 켜져요.");
 		expect(host.textContent).not.toContain(DEFAULT_OFF_NOTICE);
 		expect(host.querySelector('input[aria-label="채널"]')).not.toBeNull();
 	});
