@@ -152,7 +152,7 @@ export function EmojiEnlargeSettings({ guildId }: { guildId: string }) {
 			feature="emojiEnlarge"
 			map={toEmojiEnlargeForm}
 			title="이모지 확대"
-			description="커스텀 이모지만으로 보낸 메시지를 큰 이미지로 다시 보내줘요."
+			description="커스텀 이모지만 보내면 크게 보여줘요."
 			savedMessage="이모지 확대 설정을 저장했어요."
 		/>
 	);
@@ -165,7 +165,7 @@ export function QuoteSettings({ guildId }: { guildId: string }) {
 			feature="quote"
 			map={toQuoteForm}
 			title="메시지 인용"
-			description="디스코드 메시지 링크를 보내면 내용을 카드로 인용해요."
+			description="메시지 링크를 카드로 인용해요."
 			savedMessage="메시지 인용 설정을 저장했어요."
 			note="같은 서버의 공개 채널만 인용하고, 비공개나 연령 제한 채널은 건너뛰어요."
 		/>
@@ -202,7 +202,7 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 		<SettingsPanel
 			panel={panel}
 			title="임베드 복구"
-			description="링크 미리보기가 깨지는 사이트를 고쳐서 다시 보내줘요."
+			description="깨지는 링크 미리보기를 고쳐줘요."
 			toggle={control.binding}
 			toggleLabel="임베드 복구 서버 기본값"
 			toggleState={control.stateText}

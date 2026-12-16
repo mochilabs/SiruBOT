@@ -15,13 +15,13 @@ const KIND_COPY: Record<
   { description: string; savedTitle: string; savedHint: string; saveError: string }
 > = {
   welcome: {
-    description: "멤버가 들어오면 환영 메시지와 카드를 보내요.",
+    description: "멤버가 들어오면 환영 메시지를 보내요.",
     savedTitle: "환영 메시지 설정을 저장했어요.",
     savedHint: "멤버 입장 때 새 설정이 적용돼요.",
     saveError: "환영 메시지 설정을 저장하지 못했어요.",
   },
   goodbye: {
-    description: "멤버가 나가면 작별 메시지와 카드를 보내요.",
+    description: "멤버가 나가면 작별 메시지를 보내요.",
     savedTitle: "작별 메시지 설정을 저장했어요.",
     savedHint: "멤버 퇴장 때 새 설정이 적용돼요.",
     saveError: "작별 메시지 설정을 저장하지 못했어요.",

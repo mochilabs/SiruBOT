@@ -248,7 +248,7 @@ export default function ServerStatsTab({ guildId }: { guildId: string }) {
     <FeaturePage
       header={{
         title: "통계",
-        description: "기간별 재생 기록과 요청자 순위를 확인해요.",
+        description: "기간별 재생 기록과 순위를 봐요.",
         action: (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="통계 기간 필터">
             {RANGE_TABS.map((item) => (

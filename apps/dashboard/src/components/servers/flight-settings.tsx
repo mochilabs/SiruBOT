@@ -40,7 +40,7 @@ function FlightSettingsPanel({ guildId }: { guildId: string }) {
 		<SettingsPanel
 			panel={panel}
 			title="항공편 조회"
-			description="채팅에 KE123, OZ 703 같은 항공편 코드가 있으면 ✈️ 반응을 달고, 누르면 운항 상태 카드를 보여줘요."
+			description="항공편 코드에 운항 상태를 보여줘요."
 			toggle={toggle}
 			enabled={flightOn}
 			notice={

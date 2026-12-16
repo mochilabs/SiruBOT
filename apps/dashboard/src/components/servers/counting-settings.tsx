@@ -68,7 +68,7 @@ function CountingSettingsPanel({ guildId }: { guildId: string }) {
 		<SettingsPanel
 			panel={panel}
 			title="카운팅"
-			description="지정 채널에서 멤버들이 숫자를 순서대로 세요."
+			description="지정 채널에서 숫자를 순서대로 세요."
 			toggle={toggle}
 			enabled={countingOn}
 			blockedReason={countingBlocked ? COUNTING_CHANNEL_REQUIRED : undefined}

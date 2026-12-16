@@ -191,7 +191,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
   if (!profile) {
     return (
       <FeaturePage
-        header={{ title: "봇 프로필", description: "봇이 이 서버에서 보여질 이름과 프로필 사진을 관리해요." }}
+        header={{ title: "봇 프로필", description: "이 서버의 봇 이름과 사진을 정해요." }}
         loading={!error && isLoading}
         error={error}
         onRetry={reload}
@@ -257,7 +257,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
     <SettingsPanel
       panel={panel}
       title="봇 프로필"
-      description="이 서버에서 보이는 봇의 이름, 프로필 사진, 배너와 메시지 테마 색을 설정해요. 다른 서버에는 영향이 없어요."
+      description="이 서버의 봇 이름과 사진을 정해요."
       notice={
         <AvatarCropModal
           source={cropSource?.file ?? null}

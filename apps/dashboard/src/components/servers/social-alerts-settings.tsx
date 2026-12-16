@@ -120,7 +120,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 		<FeaturePage
 			header={{
 				title: "소셜 알림",
-				description: "유튜브 업로드, 치지직과 트위치 방송 시작 알림을 디스코드 채널로 보내요.",
+				description: "방송·영상 알림을 채널로 보내요.",
 				action: addButton,
 			}}
 			loading={isLoading}

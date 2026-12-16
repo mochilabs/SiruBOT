@@ -133,7 +133,7 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
       enabled={current?.jtcEnabled}
       blockedReason={waitingForMarker ? PENDING_REASON : undefined}
       title="임시 음성"
-      description="마커 채널에 들어가면 방장 이름으로 개인 음성방을 만들어 줘요."
+      description="들어가면 개인 음성방을 만들어 줘요."
       notice={
         <InfoBox>
           <p>비어 있는 임시방은 잠시 뒤 자동으로 정리돼요.</p>
