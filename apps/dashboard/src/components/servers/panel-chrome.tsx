@@ -79,10 +79,13 @@ const SECTIONED_FRAME_CLASS =
 
 export const FEATURE_CARD_CLASS = "gap-6 overflow-visible";
 
-export function FeaturePageFrame({ header, children, ...rest }: { header: ReactNode; children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
+const BARE_FRAME_CLASS = "bg-transparent p-0 shadow-none";
+const BARE_HEADER_CLASS = "-mb-2";
+
+export function FeaturePageFrame({ header, children, bare, ...rest }: { header: ReactNode; children: ReactNode; bare?: boolean } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
   return (
-    <Card padding="lg" className={cn("group/frame min-w-0", FEATURE_CARD_CLASS, SECTIONED_FRAME_CLASS)} {...rest}>
-      <div className={SECTIONED_HEADER_CLASS}>{header}</div>
+    <Card padding="lg" className={cn("group/frame min-w-0", FEATURE_CARD_CLASS, bare ? BARE_FRAME_CLASS : SECTIONED_FRAME_CLASS)} {...rest}>
+      <div className={bare ? BARE_HEADER_CLASS : SECTIONED_HEADER_CLASS}>{header}</div>
       {children}
     </Card>
   );

@@ -18,14 +18,15 @@ interface FeaturePageProps {
 	error?: ApiError | null;
 	onRetry?: () => void;
 	saveBar?: SaveBarProps;
+	bare?: boolean;
 	children: ReactNode;
 }
 
-export function FeaturePage({ header, enabled, offNotice, loading, error, onRetry, saveBar, children }: FeaturePageProps) {
+export function FeaturePage({ header, enabled, offNotice, loading, error, onRetry, saveBar, bare, children }: FeaturePageProps) {
 	const ready = !loading && !error;
 
 	return (
-		<FeaturePageFrame header={<FeaturePageHeader {...header} {...(!ready && { action: undefined, toggle: undefined })} />}>
+		<FeaturePageFrame bare={bare} header={<FeaturePageHeader {...header} {...(!ready && { action: undefined, toggle: undefined })} />}>
 			<FeatureScreen>
 				{loading && <PanelLoadingBody label={`${header.title} 불러오는 중...`} />}
 				{!loading && error && <PanelError error={error} onRetry={onRetry ?? (() => {})} />}
