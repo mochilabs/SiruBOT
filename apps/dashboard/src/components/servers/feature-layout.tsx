@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 
 const AdvancedCounterContext = createContext<RefObject<number> | null>(null);
 
+const SECTION_CARD_CLASS = "flex flex-col rounded-card bg-card p-4 shadow-sm sm:p-7";
+
 export const PREVIEW_BOX_CLASS = "rounded-card bg-surface-2 p-4";
 
 export function FeatureOffNotice({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {
@@ -29,7 +31,7 @@ export function FeatureScreen({ children }: { children: ReactNode }) {
 
 export function FeatureSection({ title, titleSuffix, action, children, className }: { title: string; titleSuffix?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
 	return (
-		<section className={cn("flex flex-col gap-4 border-t border-border-subtle pt-6 first:border-t-0 first:pt-0", className)}>
+		<section data-feature-section className={cn(SECTION_CARD_CLASS, "gap-4", className)}>
 			<div className="flex min-h-8 items-center justify-between gap-3">
 				<h3 className="text-lg font-bold tracking-[-0.01em] text-foreground">
 					{title}
@@ -63,7 +65,7 @@ export function FeatureAdvanced({ children, summary }: { children: ReactNode; su
 	useSingleAdvancedGuard();
 
 	return (
-		<section className="border-t border-border-subtle pt-2 first:border-t-0 first:pt-0">
+		<section data-feature-section className={cn(SECTION_CARD_CLASS, "py-2 sm:py-3")}>
 			<h3>
 				<button
 					type="button"

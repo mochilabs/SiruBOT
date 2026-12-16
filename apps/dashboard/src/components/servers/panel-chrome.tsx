@@ -71,16 +71,17 @@ export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry:
   );
 }
 
+const SECTIONED_FRAME_CLASS =
+  "has-[[data-feature-section]]:bg-transparent has-[[data-feature-section]]:p-0 has-[[data-feature-section]]:shadow-none";
+
 export const FEATURE_CARD_CLASS = "gap-6 overflow-visible";
 
 export function FeaturePageFrame({ header, children, ...rest }: { header: ReactNode; children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
   return (
-    <div className="flex min-w-0 flex-col gap-4" {...rest}>
+    <Card padding="lg" className={cn("min-w-0", FEATURE_CARD_CLASS, SECTIONED_FRAME_CLASS)} {...rest}>
       {header}
-      <Card padding="lg" className={cn("min-w-0", FEATURE_CARD_CLASS)}>
-        {children}
-      </Card>
-    </div>
+      {children}
+    </Card>
   );
 }
 
