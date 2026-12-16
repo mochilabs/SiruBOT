@@ -71,9 +71,6 @@ export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry:
   );
 }
 
-const SECTIONED_HEADER_CLASS =
-  "group-has-[[data-feature-section]]/frame:rounded-card group-has-[[data-feature-section]]/frame:bg-card group-has-[[data-feature-section]]/frame:p-4 group-has-[[data-feature-section]]/frame:shadow-sm sm:group-has-[[data-feature-section]]/frame:p-7";
-
 const SECTIONED_FRAME_CLASS =
   "has-[[data-feature-section]]:bg-transparent has-[[data-feature-section]]:p-0 has-[[data-feature-section]]:shadow-none";
 
@@ -81,8 +78,8 @@ export const FEATURE_CARD_CLASS = "gap-6 overflow-visible";
 
 export function FeaturePageFrame({ header, children, ...rest }: { header: ReactNode; children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
   return (
-    <Card padding="lg" className={cn("group/frame min-w-0", FEATURE_CARD_CLASS, SECTIONED_FRAME_CLASS)} {...rest}>
-      <div className={SECTIONED_HEADER_CLASS}>{header}</div>
+    <Card padding="lg" className={cn("min-w-0", FEATURE_CARD_CLASS, SECTIONED_FRAME_CLASS)} {...rest}>
+      {header}
       {children}
     </Card>
   );
