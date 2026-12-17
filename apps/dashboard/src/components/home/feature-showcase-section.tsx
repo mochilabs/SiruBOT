@@ -1,35 +1,25 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useInView } from "react-intersection-observer";
+import Image from "next/image";
 import Link from "next/link";
-import {
-	CalendarCheck,
-	Check,
-	ChevronDown,
-	Clock,
-	CloudSun,
-	Dices,
-	Gift,
-	Hash,
-	ListMusic,
-	Plus,
-	SkipForward,
-	Star,
-	Ticket,
-	Volume2,
-} from "lucide-react";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
+import { ChevronDown } from "lucide-react";
 
-import { ArrowCtaIcon } from "@/components/home/cta-icons";
+import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
+import { GamesLifePreview } from "@/components/home/previews/games-life-preview";
+import { ServerOpsPreview } from "@/components/home/previews/server-ops-preview";
 import { SiruIcon } from "@/components/home/siru-icon";
-import type { SiruIconName } from "@/lib/brand-assets";
+import { useScrollSlots } from "@/components/home/use-scroll-slots";
+import { Collapse } from "@/components/motion/primitives";
+import { M3_SPRING } from "@/components/motion/tokens";
+import { buttonVariants } from "@/components/ui/button";
+import { CTA_HOVER } from "@/components/ui/button-variants";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { SIRU_ASSETS, type SiruIconName } from "@/lib/brand-assets";
+import { minWidth } from "@/lib/breakpoints";
 import { cn } from "@/lib/utils";
-
-interface ShowcaseCardItem {
-	id: string;
-	title: string;
-	description: string;
-	visual: ReactNode;
-}
 
 interface FeatureGroup {
 	icon: SiruIconName;
@@ -97,208 +87,11 @@ const FEATURE_GROUPS: readonly FeatureGroup[] = [
 ];
 
 const FEATURE_COUNT = FEATURE_GROUPS.reduce((sum, group) => sum + group.features.length, 0);
-
-function RoleTicketStage() {
-	return (
-		<div>
-			<div className="flex items-center gap-1.5 text-2xs font-semibold text-muted-foreground">
-				<Hash className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-				<span>역할-안내</span>
-			</div>
-			<div className="mt-3 flex flex-wrap gap-1.5">
-				<span className="inline-flex items-center gap-1 rounded-control-inner bg-primary-control px-2.5 py-1 text-2xs font-semibold text-primary-control-text">
-					<Check className="h-3 w-3" aria-hidden="true" />
-					게임
-				</span>
-				<span className="inline-flex items-center rounded-control-inner bg-surface-3 px-2.5 py-1 text-2xs font-semibold text-foreground">음악</span>
-				<span className="inline-flex items-center rounded-control-inner bg-surface-3 px-2.5 py-1 text-2xs font-semibold text-foreground">공지 알림</span>
-			</div>
-			<div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3">
-				<span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-					<Ticket className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-					티켓 #0012
-				</span>
-				<span className="text-2xs font-semibold text-muted-foreground">열림</span>
-			</div>
-		</div>
-	);
-}
-
-function DashboardSettingsStage() {
-	return (
-		<div className="space-y-3">
-			<div>
-				<div className="flex items-center justify-between text-xs">
-					<span className="font-semibold text-foreground">기본 볼륨</span>
-					<span className="font-semibold tabular-nums text-foreground">80%</span>
-				</div>
-				<div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
-					<div className="h-full w-4/5 rounded-full bg-primary-control" />
-				</div>
-			</div>
-			<div className="flex items-center justify-between border-t border-border-subtle pt-3 text-xs">
-				<span className="font-semibold text-foreground">반복 모드</span>
-				<span className="font-semibold text-muted-foreground">전체</span>
-			</div>
-			<div className="flex items-center justify-between border-t border-border-subtle pt-3 text-xs">
-				<span className="font-semibold text-foreground">추천곡 추가</span>
-				<span className="inline-flex h-4 w-7 items-center justify-end rounded-full bg-primary-control p-0.5" role="img" aria-label="켜짐">
-					<span className="h-3 w-3 rounded-full bg-switch-thumb" />
-				</span>
-			</div>
-		</div>
-	);
-}
-
-function TempVoiceStage() {
-	return (
-		<div>
-			<p className="text-2xs font-semibold text-muted-foreground">음성 채널</p>
-			<div className="mt-3 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-				<Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-				<span>방 만들기</span>
-			</div>
-			<div className="mt-3 flex items-center justify-between border-t border-border-subtle pt-3">
-				<span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-					<Volume2 className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-					서름님의 방
-				</span>
-				<span className="text-2xs font-semibold tabular-nums text-muted-foreground">3명</span>
-			</div>
-			<p className="mt-3 text-2xs font-medium text-muted-foreground">모두 퇴장하면 빈 방은 자동 삭제돼요</p>
-		</div>
-	);
-}
-
-const LIFE_COMMANDS = [
-	{ icon: CalendarCheck, command: "/출석", result: "12일 연속" },
-	{ icon: Dices, command: "/주사위", result: "3 + 5 = 8" },
-	{ icon: CloudSun, command: "/날씨", result: "서울 18°C" },
-	{ icon: Star, command: "/운세", result: "별자리" },
-] as const;
-
-function MiniGamesLifeStage() {
-	return (
-		<ul className="divide-y divide-border-subtle">
-			{LIFE_COMMANDS.map(({ icon: Icon, command, result }) => (
-				<li key={command} className="flex items-center justify-between py-2 text-xs">
-					<span className="flex items-center gap-1.5 font-semibold text-muted-foreground">
-						<Icon className="h-3.5 w-3.5" aria-hidden="true" />
-						{command}
-					</span>
-					<span className="font-semibold tabular-nums text-foreground">{result}</span>
-				</li>
-			))}
-		</ul>
-	);
-}
-
-function AutoplaySponsorStage() {
-	return (
-		<div>
-			<div className="flex items-center justify-between gap-2 text-2xs">
-				<span className="inline-flex items-center gap-1 font-semibold text-foreground">
-					<SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-					스폰서 구간 자동 스킵
-				</span>
-				<span className="font-medium tabular-nums text-muted-foreground">01:42 / 03:28</span>
-			</div>
-			<div className="relative mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-3">
-				<div className="absolute inset-y-0 left-0 w-[34%] bg-primary-control" />
-				<div className="absolute inset-y-0 left-[34%] w-[18%] bg-warning/75" />
-				<div className="absolute inset-y-0 left-[52%] w-[14%] bg-primary-control" />
-			</div>
-			<div className="mt-4 flex items-center gap-2 border-t border-border-subtle pt-3">
-				<ListMusic className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-				<div className="min-w-0">
-					<p className="text-2xs font-medium text-muted-foreground">다음 추천곡 자동 대기</p>
-					<p className="truncate text-xs font-semibold text-foreground">밤하늘 플레이리스트</p>
-				</div>
-			</div>
-		</div>
-	);
-}
-
-function GiveawayScheduledStage() {
-	return (
-		<div>
-			<p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-				<Gift className="h-3.5 w-3.5 shrink-0 text-primary-text" aria-hidden="true" />
-				<span className="truncate">주말 기프티콘 추첨</span>
-			</p>
-			<p className="mt-1 text-2xs font-medium tabular-nums text-muted-foreground">참여 24명 · 마감 2시간 전</p>
-			<div className="mt-4 flex items-center justify-between gap-2 border-t border-border-subtle pt-3">
-				<span className="inline-flex items-center gap-1 text-2xs font-medium text-muted-foreground">
-					<Clock className="h-3.5 w-3.5" aria-hidden="true" />
-					예약 메시지 등록됨
-				</span>
-				<span className="inline-flex items-center gap-1 text-2xs font-semibold tabular-nums text-foreground">
-					<Star className="h-3 w-3 fill-warning text-warning" aria-hidden="true" />
-					12
-				</span>
-			</div>
-		</div>
-	);
-}
-
-const SHOWCASE_CARDS: readonly ShowcaseCardItem[] = [
-	{
-		id: "role-ticket",
-		title: "역할 패널과 문의 티켓",
-		description: "버튼 한 번으로 원하는 역할을 직접 고르고, 운영진과 비공개 문의 티켓을 바로 열어요.",
-		visual: <RoleTicketStage />,
-	},
-	{
-		id: "dashboard-settings",
-		title: "웹 대시보드 실시간 설정",
-		description: "기본 볼륨, 반복 모드, 추천곡 자동 재생까지 웹에서 바꾸면 서버에 바로 반영돼요.",
-		visual: <DashboardSettingsStage />,
-	},
-	{
-		id: "temp-voice",
-		title: "임시 음성 채널 자동 생성",
-		description: "전용 채널에 들어가면 나만의 음성 방이 열리고, 모두가 나가면 빈 방이 자동 정리돼요.",
-		visual: <TempVoiceStage />,
-	},
-	{
-		id: "games-life",
-		title: "출석, 미니게임, 생활 도구",
-		description: "매일 출석 기록을 쌓고 주사위, 날씨, 별자리 운세까지 채팅방에서 가볍게 즐겨요.",
-		visual: <MiniGamesLifeStage />,
-	},
-	{
-		id: "autoplay-sponsor",
-		title: "추천곡 자동재생과 스폰서 스킵",
-		description: "재생 목록이 끝나도 분위기에 맞는 곡을 이어 틀고, 영상 속 스폰서 구간은 알아서 넘겨요.",
-		visual: <AutoplaySponsorStage />,
-	},
-	{
-		id: "giveaway-starboard",
-		title: "예약 메시지, 추첨, 스타보드",
-		description: "정해진 시각에 공지를 올리고, 버튼 추첨 이벤트와 스타보드로 서버 명장면을 모아둬요.",
-		visual: <GiveawayScheduledStage />,
-	},
-];
-
-function ShowcaseGrid() {
-	return (
-		<div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-			{SHOWCASE_CARDS.map((card) => (
-				<article key={card.id} className="flex flex-col rounded-card bg-surface-1 p-5 ring-1 ring-border-subtle">
-					<div className="flex h-40 flex-col justify-center">{card.visual}</div>
-					<h3 className="mt-5 break-keep text-base font-semibold text-foreground">{card.title}</h3>
-					<p className="mt-2 break-keep text-sm font-medium leading-relaxed text-muted-foreground">{card.description}</p>
-				</article>
-			))}
-		</div>
-	);
-}
-
 function FeatureDirectory() {
 	const [openGroup, setOpenGroup] = useState<string | null>(null);
 
 	return (
-		<div className="mt-16 border-t border-border-subtle pt-10">
+		<div id="feature-directory" className="border-t border-border-subtle pt-10">
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 				<div>
 					<h3 className="break-keep text-xl font-bold tracking-[-0.02em] text-foreground sm:text-2xl">시루가 할 수 있는 모든 기능</h3>
@@ -342,18 +135,278 @@ function FeatureDirectory() {
 		</div>
 	);
 }
+interface Bot {
+	id: string;
+	name: string;
+	skill: string;
+	leavesAt: number;
+}
 
-export function FeatureShowcaseSection() {
+const BOTS: readonly Bot[] = [
+	{ id: "roles", name: "역할 봇", skill: "역할 패널", leavesAt: 0 },
+	{ id: "ticket", name: "티켓 봇", skill: "문의 티켓", leavesAt: 1 },
+	{ id: "voice", name: "음성방 봇", skill: "임시 음성 채널", leavesAt: 2 },
+	{ id: "attendance", name: "출석 봇", skill: "출석", leavesAt: 3 },
+	{ id: "giveaway", name: "추첨 봇", skill: "추첨", leavesAt: 3 },
+];
+
+interface Beat {
+	title: string;
+	line: string;
+	preview: ReactNode;
+}
+
+const BEATS: readonly Beat[] = [
+	{ title: "버튼만 누르면 역할이 붙어요", line: "멤버가 직접 고르니 운영진은 손 뗄 수 있어요.", preview: <ServerOpsPreview tab="roles" /> },
+	{ title: "문의는 비공개 티켓으로", line: "버튼 하나로 운영진만 보는 채널이 열려요.", preview: <ServerOpsPreview tab="ticket" /> },
+	{ title: "음성방은 들어가면 생기고, 비면 사라져요", line: "빈 방 정리는 시루가 해요.", preview: <ServerOpsPreview tab="voice" /> },
+	{ title: "채팅방이 심심할 틈 없게", line: "출석, 주사위, 가위바위보까지. 직접 눌러 보세요.", preview: <GamesLifePreview /> },
+];
+
+const FINALE_SLOT = BEATS.length;
+const TOTAL_SLOTS = BEATS.length + 1;
+const SLOT_SVH = 36;
+const TOTAL_PEOPLE = BOTS.length + 1;
+
+function SiruRow({ skills }: { skills: readonly string[] }) {
 	return (
-		<section className="border-t border-border-subtle py-20 sm:py-28">
-			<div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
-				<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">음악 그 이상, 서버 운영까지</h2>
-				<p className="mt-3 max-w-2xl break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">
-					봇을 여러 개 초대할 필요 없어요. 역할 관리, 문의 티켓, 임시 음성 채널, 커뮤니티 놀이까지 한 곳에서 다뤄요.
-				</p>
-				<ShowcaseGrid />
-				<FeatureDirectory />
+		<li className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-control bg-surface-2 px-3 py-2">
+			<span className="relative size-7 shrink-0 overflow-hidden rounded-full">
+				<Image src={SIRU_ASSETS.avatar} alt="" fill sizes="28px" className="object-cover" />
+			</span>
+			<span className="text-sm font-semibold text-foreground">시루</span>
+			<span className="rounded-sm bg-discord-primary px-1 py-0.5 text-2xs font-bold leading-none text-white">앱</span>
+			<AnimatePresence initial={false}>
+				{skills.map((skill) => (
+					<m.span
+						key={skill}
+						layout
+						initial={{ opacity: 0, scale: 0.8 }}
+						animate={{ opacity: 1, scale: 1 }}
+						transition={M3_SPRING.expressive.defaultSpatial}
+						className="rounded-full bg-primary-control px-2 py-0.5 text-xs font-semibold text-primary-control-text"
+					>
+						+ {skill}
+					</m.span>
+				))}
+			</AnimatePresence>
+		</li>
+	);
+}
+
+function BotRow({ bot, tall }: { bot: Bot; tall: boolean }) {
+	return (
+		<m.li
+			layout
+			initial={false}
+			exit={{ opacity: 0, x: -16, height: 0 }}
+			transition={M3_SPRING.expressive.defaultSpatial}
+			className={cn("flex items-center gap-2.5 overflow-hidden rounded-control px-3", tall ? "min-h-11" : "min-h-10")}
+		>
+			<span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-3 text-xs font-semibold text-muted-foreground">
+				{bot.name.slice(0, 1)}
+			</span>
+			<span className="text-sm font-medium text-muted-foreground">{bot.name}</span>
+			<span className="rounded-sm bg-surface-3 px-1 py-0.5 text-2xs font-bold leading-none text-muted-foreground">앱</span>
+		</m.li>
+	);
+}
+
+function BotCounter({ count }: { count: number }) {
+	return (
+		<span className="flex items-baseline gap-1.5" aria-live="polite">
+			<span className="text-sm font-medium text-muted-foreground">초대한 봇</span>
+			<span className="relative inline-flex h-12 min-w-8 justify-center overflow-hidden font-title text-5xl font-bold leading-none tabular-nums text-foreground">
+				<AnimatePresence initial={false} mode="popLayout">
+					<m.span key={count} initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "-100%" }} transition={M3_SPRING.expressive.defaultSpatial}>
+						{count}
+					</m.span>
+				</AnimatePresence>
+			</span>
+			<span className="text-sm font-medium text-muted-foreground">개</span>
+		</span>
+	);
+}
+
+function MemberList({ gone, tall = false }: { gone: ReadonlySet<string>; tall?: boolean }) {
+	const staying = BOTS.filter((bot) => !gone.has(bot.id));
+	const skills = BOTS.filter((bot) => gone.has(bot.id)).map((bot) => bot.skill);
+	return (
+		<div className="rounded-card bg-surface-1 p-3 ring-1 ring-border-subtle">
+			<div className="flex items-center justify-between px-2 pb-2">
+				<BotCounter count={TOTAL_PEOPLE - gone.size} />
+			</div>
+			<ul className="flex flex-col gap-0.5">
+				<SiruRow skills={skills} />
+				<AnimatePresence initial={false}>
+					{staying.map((bot) => (
+						<BotRow key={bot.id} bot={bot} tall={tall} />
+					))}
+				</AnimatePresence>
+			</ul>
+		</div>
+	);
+}
+
+function InviteButton({ className }: { className?: string }) {
+	return (
+		<Link
+			href="/invite"
+			className={cn(buttonVariants({ variant: "cta", size: "xl" }), CTA_HOVER, "h-14 justify-center gap-2 px-7 text-base font-bold", className)}
+		>
+			<InviteCtaIcon />시루 초대하기
+		</Link>
+	);
+}
+
+function DirectoryLink({ onOpen }: { onOpen: () => void }) {
+	return (
+		<button
+			type="button"
+			onClick={onOpen}
+			className="group/cta inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control text-sm font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+		>
+			기능 {FEATURE_COUNT}가지 전부 보기
+			<ChevronDown size={16} aria-hidden />
+		</button>
+	);
+}
+
+function Finale({ onOpenDirectory }: { onOpenDirectory: () => void }) {
+	return (
+		<div className="flex flex-col items-start gap-6">
+			<h3 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">이제 봇 목록이 한 줄이에요</h3>
+			<div className="flex flex-col items-start gap-3">
+				<InviteButton />
+				<DirectoryLink onOpen={onOpenDirectory} />
+			</div>
+		</div>
+	);
+}
+
+function SectionHeading() {
+	return (
+		<>
+			<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">봇은 시루 하나면 돼요</h2>
+			<p className="mt-3 max-w-xl break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">
+				역할, 티켓, 음성방, 출석, 추첨. 봇마다 따로 초대하고 권한 맞추던 일을 시루가 한곳에서 맡아요.
+			</p>
+		</>
+	);
+}
+
+function goneAt(slot: number): ReadonlySet<string> {
+	return new Set(BOTS.filter((bot) => bot.leavesAt <= slot).map((bot) => bot.id));
+}
+
+function PinnedCollapse({ onOpenDirectory }: { onOpenDirectory: () => void }) {
+	const targetRef = useRef<HTMLElement>(null);
+	const slot = useScrollSlots(targetRef, TOTAL_SLOTS);
+	const beat = BEATS[slot];
+
+	return (
+		<section ref={targetRef} className="relative border-t border-border-subtle" style={{ height: `calc(${TOTAL_SLOTS * SLOT_SVH}svh + 100svh)` }}>
+			<div className="sticky top-0 flex h-svh items-center">
+				<div className="mx-auto grid w-full max-w-6xl grid-cols-12 items-center gap-8 px-6 lg:gap-14 lg:px-8">
+					<div className="col-span-5 min-w-0">
+						<SectionHeading />
+						<div className="mt-8">
+							<MemberList gone={goneAt(slot)} />
+							<div className="mt-4 min-h-16">
+								<AnimatePresence mode="wait" initial={false}>
+									{beat && (
+										<m.div key={slot} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+											<p className="break-keep text-base font-semibold text-foreground">{beat.title}</p>
+											<p className="mt-1 break-keep text-sm font-medium text-muted-foreground">{beat.line}</p>
+										</m.div>
+									)}
+								</AnimatePresence>
+							</div>
+						</div>
+					</div>
+					<div className="col-span-7 grid min-w-0">
+						<AnimatePresence initial={false}>
+							<m.div
+								key={slot === FINALE_SLOT ? "finale" : beat.title}
+								className="col-start-1 row-start-1 min-w-0 self-center [@media(max-height:759px)]:[zoom:0.78] [@media(max-width:959px)]:[zoom:0.78]"
+								initial={{ opacity: 0, y: 32, scale: 0.98 }}
+								animate={{ opacity: 1, y: 0, scale: 1 }}
+								exit={{ opacity: 0, y: -24, scale: 0.98 }}
+								transition={{ default: M3_SPRING.expressive.defaultSpatial, opacity: M3_SPRING.expressive.defaultEffects }}
+							>
+								{slot === FINALE_SLOT ? <Finale onOpenDirectory={onOpenDirectory} /> : beat.preview}
+							</m.div>
+						</AnimatePresence>
+					</div>
+				</div>
 			</div>
 		</section>
+	);
+}
+
+const LEAVE_INTERVAL_MS = 450;
+
+function FlowCollapse({ onOpenDirectory, reducedMotion }: { onOpenDirectory: () => void; reducedMotion: boolean }) {
+	const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.4 });
+	const [leftCount, setLeftCount] = useState(reducedMotion ? BOTS.length : 0);
+
+	useEffect(() => {
+		if (!inView || reducedMotion) return undefined;
+		const timer = setInterval(() => setLeftCount((count) => Math.min(BOTS.length, count + 1)), LEAVE_INTERVAL_MS);
+		return () => clearInterval(timer);
+	}, [inView, reducedMotion]);
+
+	const gone = new Set(BOTS.slice(0, leftCount).map((bot) => bot.id));
+
+	return (
+		<section className="border-t border-border-subtle py-20 sm:py-28">
+			<div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+				<SectionHeading />
+				<div ref={ref} className="mt-8 max-w-md">
+					<MemberList gone={gone} tall />
+					<Collapse open={leftCount === BOTS.length}>
+						<div className="flex flex-col items-start gap-2 pt-5">
+							<p className="break-keep text-lg font-bold text-foreground">이제 봇 목록이 한 줄이에요</p>
+							<InviteButton className="w-full sm:w-auto" />
+						</div>
+					</Collapse>
+				</div>
+				<ul className="mt-14 space-y-12">
+					{[BEATS[0], BEATS[3]].map((beat) => (
+						<li key={beat.title} className="min-w-0">
+							<h3 className="break-keep text-lg font-semibold text-foreground">{beat.title}</h3>
+							<p className="mt-2 break-keep text-sm font-medium leading-relaxed text-muted-foreground">{beat.line}</p>
+							<div className="mt-5 min-w-0">{beat.preview}</div>
+						</li>
+					))}
+				</ul>
+				<div className="mt-10">
+					<DirectoryLink onOpen={onOpenDirectory} />
+				</div>
+			</div>
+		</section>
+	);
+}
+
+
+export function FeatureShowcaseSection() {
+	const reducedMotion = Boolean(useReducedMotion());
+	const pinned = useMediaQuery(`${minWidth("md")} and (min-height: 640px)`) && !reducedMotion;
+	const [directoryOpen, setDirectoryOpen] = useState(false);
+
+	const openDirectory = () => {
+		setDirectoryOpen(true);
+		requestAnimationFrame(() => document.getElementById("feature-directory")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" }));
+	};
+
+	return (
+		<>
+			{pinned ? <PinnedCollapse onOpenDirectory={openDirectory} /> : <FlowCollapse onOpenDirectory={openDirectory} reducedMotion={reducedMotion} />}
+			<Collapse open={directoryOpen}>
+				<div className="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6 sm:pb-28 lg:px-8">
+					<FeatureDirectory />
+				</div>
+			</Collapse>
+		</>
 	);
 }

@@ -17,7 +17,7 @@ const TABS = [
 	{ key: "voice", label: "임시 음성 채널" }
 ] as const;
 
-type TabKey = (typeof TABS)[number]["key"];
+export type TabKey = (typeof TABS)[number]["key"];
 
 function MockButton({
 	children,
@@ -156,15 +156,19 @@ function VoicePanel({ step }: { step: number }) {
 	);
 }
 
-export function ServerOpsPreview() {
+export function ServerOpsPreview({ tab: controlledTab }: { tab?: TabKey }) {
 	const shouldReduce = useReducedMotion();
 	const { ref, inView } = useInView({ threshold: 0.3 });
-	const [tab, setTab] = useState<TabKey>("roles");
+	const [tab, setTab] = useState<TabKey>(controlledTab ?? "roles");
 	const [step, setStep] = useState(0);
-	const [manual, setManual] = useState(false);
+	const [manual, setManual] = useState(controlledTab !== undefined);
 	const [customRoles, setCustomRoles] = useState<number[] | null>(null);
 	const [customTicket, setCustomTicket] = useState<boolean | null>(null);
 	const tabListRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		if (controlledTab) setTab(controlledTab);
+	}, [controlledTab]);
 
 	const autoRoles = step >= 2 ? [0, 1] : step >= 1 ? [1] : [];
 	const selectedRoles = customRoles ?? autoRoles;
