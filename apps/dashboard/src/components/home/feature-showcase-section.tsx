@@ -1,10 +1,9 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { useInView } from "react-intersection-observer";
+import { type ReactNode, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { AnimatePresence, m, useReducedMotion } from "framer-motion";
+import { AnimatePresence, LayoutGroup, m, useMotionValueEvent, useReducedMotion, useScroll } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 
 import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
@@ -139,58 +138,60 @@ interface Bot {
 	id: string;
 	name: string;
 	skill: string;
-	leavesAt: number;
 }
 
 const BOTS: readonly Bot[] = [
-	{ id: "roles", name: "역할 봇", skill: "역할 패널", leavesAt: 0 },
-	{ id: "ticket", name: "티켓 봇", skill: "문의 티켓", leavesAt: 1 },
-	{ id: "voice", name: "음성방 봇", skill: "임시 음성 채널", leavesAt: 2 },
-	{ id: "attendance", name: "출석 봇", skill: "출석", leavesAt: 3 },
-	{ id: "giveaway", name: "추첨 봇", skill: "추첨", leavesAt: 3 },
+	{ id: "roles", name: "역할 봇", skill: "역할 패널" },
+	{ id: "ticket", name: "티켓 봇", skill: "문의 티켓" },
+	{ id: "voice", name: "음성방 봇", skill: "임시 음성 채널" },
+	{ id: "attendance", name: "출석 봇", skill: "출석" },
+	{ id: "giveaway", name: "추첨 봇", skill: "추첨" },
 ];
 
 interface Beat {
+	previewKey: string;
 	title: string;
 	line: string;
 	preview: ReactNode;
 }
 
+const INTRO = { title: "서버에 봇이 이렇게 많아요", line: "스크롤하면 하던 일이 시루 한 줄로 모여요." };
+
 const BEATS: readonly Beat[] = [
-	{ title: "버튼만 누르면 역할이 붙어요", line: "멤버가 직접 고르니 운영진은 손 뗄 수 있어요.", preview: <ServerOpsPreview tab="roles" /> },
-	{ title: "문의는 비공개 티켓으로", line: "버튼 하나로 운영진만 보는 채널이 열려요.", preview: <ServerOpsPreview tab="ticket" /> },
-	{ title: "음성방은 들어가면 생기고, 비면 사라져요", line: "빈 방 정리는 시루가 해요.", preview: <ServerOpsPreview tab="voice" /> },
-	{ title: "채팅방이 심심할 틈 없게", line: "출석, 주사위, 가위바위보까지. 직접 눌러 보세요.", preview: <GamesLifePreview /> },
+	{ previewKey: "roles", title: "버튼만 누르면 역할이 붙어요", line: "멤버가 직접 고르니 운영진은 손 뗄 수 있어요.", preview: <ServerOpsPreview tab="roles" /> },
+	{ previewKey: "ticket", title: "문의는 비공개 티켓으로", line: "버튼 하나로 운영진만 보는 채널이 열려요.", preview: <ServerOpsPreview tab="ticket" /> },
+	{ previewKey: "voice", title: "음성방은 들어가면 생기고, 비면 사라져요", line: "빈 방 정리는 시루가 해요.", preview: <ServerOpsPreview tab="voice" /> },
+	{ previewKey: "games", title: "채팅방이 심심할 틈 없게", line: "출석, 주사위, 가위바위보까지. 직접 눌러 보세요.", preview: <GamesLifePreview /> },
+	{ previewKey: "games", title: "추첨과 이벤트도 한곳에서", line: "버튼 한 번으로 참여하고, 정해진 시각에 결과를 알려요.", preview: <GamesLifePreview /> },
 ];
 
-const FINALE_SLOT = BEATS.length;
-const TOTAL_SLOTS = BEATS.length + 1;
-const SLOT_SVH = 36;
-const TOTAL_PEOPLE = BOTS.length + 1;
+const FINALE_SLOT = BEATS.length + 1;
+const TOTAL_SLOTS = BEATS.length + 2;
+const FINALE_TAIL = 0.6;
+const SLOT_SVH = 44;
+const LIST_MIN_HEIGHT = "min-h-72";
 
-function SiruRow({ skills }: { skills: readonly string[] }) {
+const goneAt = (slot: number): ReadonlySet<string> => new Set(BOTS.slice(0, Math.max(0, slot)).map((bot) => bot.id));
+
+function SiruRow({ skills }: { skills: readonly Bot[] }) {
 	return (
-		<li className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-control bg-surface-2 px-3 py-2">
-			<span className="relative size-7 shrink-0 overflow-hidden rounded-full">
-				<Image src={SIRU_ASSETS.avatar} alt="" fill sizes="28px" className="object-cover" />
+		<m.li layout className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-control bg-surface-2 px-3 py-2">
+			<span className="relative size-8 shrink-0 overflow-hidden rounded-full">
+				<Image src={SIRU_ASSETS.avatar} alt="" fill sizes="32px" className="object-cover" />
 			</span>
-			<span className="text-sm font-semibold text-foreground">시루</span>
+			<span className="text-base font-semibold text-foreground">시루</span>
 			<span className="rounded-sm bg-discord-primary px-1 py-0.5 text-2xs font-bold leading-none text-white">앱</span>
-			<AnimatePresence initial={false}>
-				{skills.map((skill) => (
-					<m.span
-						key={skill}
-						layout
-						initial={{ opacity: 0, scale: 0.8 }}
-						animate={{ opacity: 1, scale: 1 }}
-						transition={M3_SPRING.expressive.defaultSpatial}
-						className="rounded-full bg-primary-control px-2 py-0.5 text-xs font-semibold text-primary-control-text"
-					>
-						+ {skill}
-					</m.span>
-				))}
-			</AnimatePresence>
-		</li>
+			{skills.map((bot) => (
+				<m.span
+					key={bot.id}
+					layoutId={`skill-${bot.id}`}
+					transition={M3_SPRING.expressive.defaultSpatial}
+					className="rounded-full bg-primary-control px-2.5 py-0.5 text-xs font-semibold text-primary-control-text"
+				>
+					+ {bot.skill}
+				</m.span>
+			))}
+		</m.li>
 	);
 }
 
@@ -199,15 +200,18 @@ function BotRow({ bot, tall }: { bot: Bot; tall: boolean }) {
 		<m.li
 			layout
 			initial={false}
-			exit={{ opacity: 0, x: -16, height: 0 }}
+			exit={{ opacity: 0, height: 0, minHeight: 0 }}
 			transition={M3_SPRING.expressive.defaultSpatial}
-			className={cn("flex items-center gap-2.5 overflow-hidden rounded-control px-3", tall ? "min-h-11" : "min-h-10")}
+			className={cn("flex items-center gap-2.5 overflow-hidden rounded-control px-3", tall ? "min-h-12" : "min-h-11")}
 		>
-			<span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-3 text-xs font-semibold text-muted-foreground">
+			<span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-xs font-semibold text-muted-foreground">
 				{bot.name.slice(0, 1)}
 			</span>
 			<span className="text-sm font-medium text-muted-foreground">{bot.name}</span>
 			<span className="rounded-sm bg-surface-3 px-1 py-0.5 text-2xs font-bold leading-none text-muted-foreground">앱</span>
+			<m.span layoutId={`skill-${bot.id}`} className="ml-auto rounded-full bg-surface-3 px-2 py-0.5 text-2xs font-medium text-muted-foreground">
+				{bot.skill}
+			</m.span>
 		</m.li>
 	);
 }
@@ -215,7 +219,7 @@ function BotRow({ bot, tall }: { bot: Bot; tall: boolean }) {
 function BotCounter({ count }: { count: number }) {
 	return (
 		<span className="flex items-baseline gap-1.5" aria-live="polite">
-			<span className="text-sm font-medium text-muted-foreground">초대한 봇</span>
+			<span className="text-sm font-medium text-muted-foreground">서버의 봇</span>
 			<span className="relative inline-flex h-12 min-w-8 justify-center overflow-hidden font-title text-5xl font-bold leading-none tabular-nums text-foreground">
 				<AnimatePresence initial={false} mode="popLayout">
 					<m.span key={count} initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "-100%" }} transition={M3_SPRING.expressive.defaultSpatial}>
@@ -228,23 +232,26 @@ function BotCounter({ count }: { count: number }) {
 	);
 }
 
-function MemberList({ gone, tall = false }: { gone: ReadonlySet<string>; tall?: boolean }) {
+function MemberList({ gone, tall = false, footer }: { gone: ReadonlySet<string>; tall?: boolean; footer?: ReactNode }) {
 	const staying = BOTS.filter((bot) => !gone.has(bot.id));
-	const skills = BOTS.filter((bot) => gone.has(bot.id)).map((bot) => bot.skill);
+	const absorbed = BOTS.filter((bot) => gone.has(bot.id));
 	return (
-		<div className="rounded-card bg-surface-1 p-3 ring-1 ring-border-subtle">
-			<div className="flex items-center justify-between px-2 pb-2">
-				<BotCounter count={TOTAL_PEOPLE - gone.size} />
+		<LayoutGroup>
+			<div className="rounded-card bg-surface-1 p-4 ring-1 ring-border-subtle">
+				<div className="pb-3">
+					<BotCounter count={BOTS.length + 1 - gone.size} />
+				</div>
+				<ul className={cn("flex flex-col gap-0.5", absorbed.length < BOTS.length && LIST_MIN_HEIGHT)}>
+					<SiruRow skills={absorbed} />
+					<AnimatePresence initial={false}>
+						{staying.map((bot) => (
+							<BotRow key={bot.id} bot={bot} tall={tall} />
+						))}
+					</AnimatePresence>
+				</ul>
+				{footer}
 			</div>
-			<ul className="flex flex-col gap-0.5">
-				<SiruRow skills={skills} />
-				<AnimatePresence initial={false}>
-					{staying.map((bot) => (
-						<BotRow key={bot.id} bot={bot} tall={tall} />
-					))}
-				</AnimatePresence>
-			</ul>
-		</div>
+		</LayoutGroup>
 	);
 }
 
@@ -272,18 +279,6 @@ function DirectoryLink({ onOpen }: { onOpen: () => void }) {
 	);
 }
 
-function Finale({ onOpenDirectory }: { onOpenDirectory: () => void }) {
-	return (
-		<div className="flex flex-col items-start gap-6">
-			<h3 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">이제 봇 목록이 한 줄이에요</h3>
-			<div className="flex flex-col items-start gap-3">
-				<InviteButton />
-				<DirectoryLink onOpen={onOpenDirectory} />
-			</div>
-		</div>
-	);
-}
-
 function SectionHeading() {
 	return (
 		<>
@@ -295,46 +290,76 @@ function SectionHeading() {
 	);
 }
 
-function goneAt(slot: number): ReadonlySet<string> {
-	return new Set(BOTS.filter((bot) => bot.leavesAt <= slot).map((bot) => bot.id));
+function StageHint() {
+	return (
+		<div className="flex flex-col items-start gap-3 rounded-card bg-surface-1 p-6 ring-1 ring-border-subtle">
+			<p className="break-keep text-lg font-semibold text-foreground">봇마다 따로 초대하고, 권한도 따로 맞췄죠.</p>
+			<ChevronDown aria-hidden className="text-muted-foreground motion-safe:animate-bounce" />
+		</div>
+	);
+}
+
+function FinaleSummary({ onOpenDirectory }: { onOpenDirectory: () => void }) {
+	return (
+		<div className="flex flex-col items-start gap-5">
+			<h3 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">
+				다섯 개 봇이 하던 일,
+				<br />
+				이제 시루 한 줄로
+			</h3>
+			<DirectoryLink onOpen={onOpenDirectory} />
+		</div>
+	);
 }
 
 function PinnedCollapse({ onOpenDirectory }: { onOpenDirectory: () => void }) {
 	const targetRef = useRef<HTMLElement>(null);
-	const slot = useScrollSlots(targetRef, TOTAL_SLOTS);
-	const beat = BEATS[slot];
+	const slot = useScrollSlots(targetRef, TOTAL_SLOTS, FINALE_TAIL);
+	const beat = slot >= 1 && slot <= BEATS.length ? BEATS[slot - 1] : null;
+	const caption = beat ?? (slot === 0 ? INTRO : null);
+	const stageKey = slot === 0 ? "intro" : slot === FINALE_SLOT ? "finale" : (beat?.previewKey ?? "intro");
 
 	return (
-		<section ref={targetRef} className="relative border-t border-border-subtle" style={{ height: `calc(${TOTAL_SLOTS * SLOT_SVH}svh + 100svh)` }}>
-			<div className="sticky top-0 flex h-svh items-center">
-				<div className="mx-auto grid w-full max-w-6xl grid-cols-12 items-center gap-8 px-6 lg:gap-14 lg:px-8">
+		<section
+			ref={targetRef}
+			className="relative border-t border-border-subtle"
+			style={{ height: `calc(${(TOTAL_SLOTS + FINALE_TAIL) * SLOT_SVH}svh + 100svh)` }}
+		>
+			<div className="sticky top-0 flex h-svh items-start pt-[max(5rem,12svh)]">
+				<div className="mx-auto grid w-full max-w-6xl grid-cols-12 items-start gap-8 px-6 lg:gap-14 lg:px-8">
 					<div className="col-span-5 min-w-0">
 						<SectionHeading />
 						<div className="mt-8">
-							<MemberList gone={goneAt(slot)} />
-							<div className="mt-4 min-h-16">
-								<AnimatePresence mode="wait" initial={false}>
-									{beat && (
-										<m.div key={slot} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-											<p className="break-keep text-base font-semibold text-foreground">{beat.title}</p>
-											<p className="mt-1 break-keep text-sm font-medium text-muted-foreground">{beat.line}</p>
+							<MemberList
+								gone={goneAt(slot)}
+								footer={
+									<Collapse open={slot === FINALE_SLOT}>
+										<InviteButton className="mt-4 w-full" />
+									</Collapse>
+								}
+							/>
+							<div className="relative mt-4 h-16">
+								<AnimatePresence initial={false} mode="popLayout">
+									{caption && (
+										<m.div key={slot} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }}>
+											<p className="break-keep text-base font-semibold text-foreground">{caption.title}</p>
+											<p className="mt-1 break-keep text-sm font-medium text-muted-foreground">{caption.line}</p>
 										</m.div>
 									)}
 								</AnimatePresence>
 							</div>
 						</div>
 					</div>
-					<div className="col-span-7 grid min-w-0">
+					<div className="col-span-7 grid min-w-0 self-center">
 						<AnimatePresence initial={false}>
 							<m.div
-								key={slot === FINALE_SLOT ? "finale" : beat.title}
+								key={stageKey}
 								className="col-start-1 row-start-1 min-w-0 self-center [@media(max-height:759px)]:[zoom:0.78] [@media(max-width:959px)]:[zoom:0.78]"
-								initial={{ opacity: 0, y: 32, scale: 0.98 }}
-								animate={{ opacity: 1, y: 0, scale: 1 }}
-								exit={{ opacity: 0, y: -24, scale: 0.98 }}
-								transition={{ default: M3_SPRING.expressive.defaultSpatial, opacity: M3_SPRING.expressive.defaultEffects }}
+								initial={{ opacity: 0 }}
+								animate={{ opacity: 1, transition: { duration: 0.2, delay: 0.12 } }}
+								exit={{ opacity: 0, transition: { duration: 0.12 } }}
 							>
-								{slot === FINALE_SLOT ? <Finale onOpenDirectory={onOpenDirectory} /> : beat.preview}
+								{slot === FINALE_SLOT ? <FinaleSummary onOpenDirectory={onOpenDirectory} /> : beat ? beat.preview : <StageHint />}
 							</m.div>
 						</AnimatePresence>
 					</div>
@@ -344,17 +369,14 @@ function PinnedCollapse({ onOpenDirectory }: { onOpenDirectory: () => void }) {
 	);
 }
 
-const LEAVE_INTERVAL_MS = 450;
-
 function FlowCollapse({ onOpenDirectory, reducedMotion }: { onOpenDirectory: () => void; reducedMotion: boolean }) {
-	const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.4 });
+	const targetRef = useRef<HTMLDivElement>(null);
+	const { scrollYProgress } = useScroll({ target: targetRef, offset: ["start 0.55", "end 0.95"] });
 	const [leftCount, setLeftCount] = useState(reducedMotion ? BOTS.length : 0);
 
-	useEffect(() => {
-		if (!inView || reducedMotion) return undefined;
-		const timer = setInterval(() => setLeftCount((count) => Math.min(BOTS.length, count + 1)), LEAVE_INTERVAL_MS);
-		return () => clearInterval(timer);
-	}, [inView, reducedMotion]);
+	useMotionValueEvent(scrollYProgress, "change", (progress) => {
+		if (!reducedMotion) setLeftCount(Math.min(BOTS.length, Math.max(0, Math.floor(progress * (BOTS.length + 1)))));
+	});
 
 	const gone = new Set(BOTS.slice(0, leftCount).map((bot) => bot.id));
 
@@ -362,32 +384,24 @@ function FlowCollapse({ onOpenDirectory, reducedMotion }: { onOpenDirectory: () 
 		<section className="border-t border-border-subtle py-20 sm:py-28">
 			<div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
 				<SectionHeading />
-				<div ref={ref} className="mt-8 max-w-md">
-					<MemberList gone={gone} tall />
-					<Collapse open={leftCount === BOTS.length}>
-						<div className="flex flex-col items-start gap-2 pt-5">
-							<p className="break-keep text-lg font-bold text-foreground">이제 봇 목록이 한 줄이에요</p>
-							<InviteButton className="w-full sm:w-auto" />
-						</div>
-					</Collapse>
+				<div ref={targetRef} className={cn("mt-8 max-w-md", !reducedMotion && "min-h-[150svh]")}>
+					<div className={cn(!reducedMotion && "sticky top-20")}>
+						<MemberList
+							gone={gone}
+							tall
+							footer={
+								<Collapse open={leftCount === BOTS.length}>
+									<InviteButton className="mt-4 w-full" />
+								</Collapse>
+							}
+						/>
+					</div>
 				</div>
-				<ul className="mt-14 space-y-12">
-					{[BEATS[0], BEATS[3]].map((beat) => (
-						<li key={beat.title} className="min-w-0">
-							<h3 className="break-keep text-lg font-semibold text-foreground">{beat.title}</h3>
-							<p className="mt-2 break-keep text-sm font-medium leading-relaxed text-muted-foreground">{beat.line}</p>
-							<div className="mt-5 min-w-0">{beat.preview}</div>
-						</li>
-					))}
-				</ul>
-				<div className="mt-10">
-					<DirectoryLink onOpen={onOpenDirectory} />
-				</div>
+				<DirectoryLink onOpen={onOpenDirectory} />
 			</div>
 		</section>
 	);
 }
-
 
 export function FeatureShowcaseSection() {
 	const reducedMotion = Boolean(useReducedMotion());
