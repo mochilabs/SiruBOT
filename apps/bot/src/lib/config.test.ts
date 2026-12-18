@@ -126,7 +126,8 @@ describe('loadConfig — 기본값 (선택 키가 전부 없을 때)', () => {
 			token: 'token',
 			owners: ['111111111111111111', '222222222222222222'],
 			devGuildIds: ['333333333333333333'],
-			botActivity: '/재생 | %bot_name%'
+			botActivity: '/재생 | %bot_name%',
+			messageContentIntent: true
 		});
 		expect(config.redis.url).toBe('redis://localhost:6379');
 		expect(config.database.url).toBe('postgresql://postgres:postgres@localhost:5432/sirubot');
@@ -250,6 +251,14 @@ describe('loadConfig — 문자열·truthiness 규칙', () => {
 		expect(configWith({ ENABLE_THINK_TOKEN: ' true' }).aiChat.thinkToken).toBe(false);
 		expect(configWith({ ENABLE_THINK_TOKEN: '1' }).aiChat.thinkToken).toBe(false);
 		expect(configWith({ ENABLE_THINK_TOKEN: '' }).aiChat.thinkToken).toBe(false);
+	});
+
+	it('DISCORD_MESSAGE_CONTENT_INTENT는 기본 on, 대소문자 무시 false일 때만 꺼요', () => {
+		expect(configWith({}).discord.messageContentIntent).toBe(true);
+		expect(configWith({ DISCORD_MESSAGE_CONTENT_INTENT: 'false' }).discord.messageContentIntent).toBe(false);
+		expect(configWith({ DISCORD_MESSAGE_CONTENT_INTENT: 'FALSE' }).discord.messageContentIntent).toBe(false);
+		expect(configWith({ DISCORD_MESSAGE_CONTENT_INTENT: 'true' }).discord.messageContentIntent).toBe(true);
+		expect(configWith({ DISCORD_MESSAGE_CONTENT_INTENT: '' }).discord.messageContentIntent).toBe(true);
 	});
 
 	it('ENABLE_SEARXNG는 기본 on, trim 없이 대소문자 무시 false일 때만 꺼요 (빈 값·오타는 on)', () => {

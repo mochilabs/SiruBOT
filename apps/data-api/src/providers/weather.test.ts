@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchWeather, weatherCacheKey } from './weather.ts';
+import { fetchWeather, formatObservedAt, weatherCacheKey } from './weather.ts';
 import { normalizeWeatherLocationQuery } from './weatherLocality.ts';
 
 function weatherJson() {
@@ -81,5 +81,17 @@ describe('weatherCacheKey', () => {
 describe('normalizeWeatherLocationQuery', () => {
 	it('행정구역 접미사만 다른 이름은 같은 매핑으로 해석해요', () => {
 		expect(normalizeWeatherLocationQuery('도쿄시').geocodeQuery).toBe(normalizeWeatherLocationQuery('도쿄').geocodeQuery);
+	});
+});
+
+describe('formatObservedAt', () => {
+	it('shows Open-Meteo local ISO time with a space', () => {
+		expect(formatObservedAt('2026-12-18T20:45')).toBe('2026-12-18 20:45');
+		expect(formatObservedAt('2026-12-18T20:45:00')).toBe('2026-12-18 20:45');
+	});
+
+	it('leaves a bare date or other text as it is', () => {
+		expect(formatObservedAt('2026-12-18')).toBe('2026-12-18');
+		expect(formatObservedAt('')).toBe('');
 	});
 });

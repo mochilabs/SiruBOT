@@ -1,5 +1,5 @@
 import { ApplicationCommandOptionType, type ApplicationCommand } from 'discord.js';
-import { commandMention } from '../../../../lib/commandMention.ts';
+import { commandMention, subcommandMention } from '../../../../lib/commandMention.ts';
 import type { AiToolDeps } from './deps.ts';
 import type { AiTool } from './types.ts';
 
@@ -9,6 +9,7 @@ interface CommandEntry {
 	category: string;
 	description: string;
 	options: string[];
+	subcommands?: { name: string; mention: string; description: string }[];
 	permissions?: string[];
 }
 
@@ -29,6 +30,20 @@ function describeOptions(command: ApplicationCommand): string[] {
 	return lines;
 }
 
+function subcommandPaths(command: ApplicationCommand): { path: string; description: string }[] {
+	const paths: { path: string; description: string }[] = [];
+	for (const option of command.options ?? []) {
+		if (option.type === ApplicationCommandOptionType.Subcommand) {
+			paths.push({ path: option.name, description: option.descriptionLocalizations?.ko ?? option.description });
+		} else if (option.type === ApplicationCommandOptionType.SubcommandGroup) {
+			for (const sub of option.options ?? []) {
+				paths.push({ path: `${option.name} ${sub.name}`, description: sub.descriptionLocalizations?.ko ?? sub.description });
+			}
+		}
+	}
+	return paths;
+}
+
 /** 봇 도움말 도구를 만들어요 — 의존성은 deps로 받아요 */
 export function createBotHelpTool(deps: Pick<AiToolDeps, 'getCommands' | 'fetchCommandIndex'>): AiTool {
 	return {
@@ -37,7 +52,8 @@ export function createBotHelpTool(deps: Pick<AiToolDeps, 'getCommands' | 'fetchC
 		description:
 			'시루가 사용자에게 보여줄 수 있는 슬래시 명령어 목록과 각 명령어의 속성(설명, 인자, 서브명령, 권한)을 조회해요. ' +
 			'사용자가 "뭐 할 수 있어", "무엇이 가능해", "명령어 알려줘", "사용법" 등을 물으면 호출하세요. ' +
-			'result.commands[].mention은 클릭해서 바로 실행되는 명령어 링크이니 사용자 답변에 그대로 넣으세요.',
+			'result.commands[].mention은 클릭해서 바로 실행되는 명령어 링크이니 사용자 답변에 그대로 넣으세요. ' +
+			'subcommands가 있는 명령어는 상위 mention이 클릭되지 않으니 subcommands[].mention 중 맞는 것을 넣으세요.',
 		properties: {
 			query: {
 				type: 'string',
@@ -73,6 +89,15 @@ export function createBotHelpTool(deps: Pick<AiToolDeps, 'getCommands' | 'fetchC
 
 				if (registered) {
 					entry.options = describeOptions(registered);
+					const subcommands = subcommandPaths(registered);
+					if (subcommands.length > 0) {
+						entry.subcommands = subcommands.map(({ path, description: subDescription }) => ({
+							name: path,
+							mention: subcommandMention(cmd.name, path, index),
+							description: subDescription
+						}));
+						entry.mention = entry.subcommands[0]!.mention;
+					}
 					const permissions = registered.defaultMemberPermissions;
 					if (permissions && permissions.bitfield !== 0n) {
 						entry.permissions = permissions.toArray();
