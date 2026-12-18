@@ -8,7 +8,7 @@ import { privateDataDb, userMemoryStore } from "@/lib/private-data";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 import { parseSettingBody } from "@/lib/schemas";
 
-const snowflakeSchema = z.string().regex(/^\d{17,20}$/, "올바른 Discord 유저 ID 형식이 아니에요.");
+const snowflakeSchema = z.string().regex(/^\d{17,20}$/, "올바른 Discord 사용자 ID 형식이 아닙니다.");
 
 const adminUserPatchSchema = z.object({
 	birthMonth: z.number().int().min(1).max(12).nullable().optional(),
@@ -75,11 +75,11 @@ export const GET = createGuildApiHandler({
 	handler: async ({ params }) => {
 		const idParsed = snowflakeSchema.safeParse(params.id);
 		if (!idParsed.success) {
-			return NextResponse.json({ error: "올바른 Discord 유저 ID 형식이 아니에요." }, { status: 400 });
+			return NextResponse.json({ error: "올바른 Discord 사용자 ID 형식이 아닙니다." }, { status: 400 });
 		}
 		const detail = await loadUserDetail(idParsed.data);
 		if (!detail) {
-			return NextResponse.json({ error: "등록된 유저 데이터를 찾을 수 없어요." }, { status: 404 });
+			return NextResponse.json({ error: "등록된 사용자 데이터를 찾을 수 없어요." }, { status: 404 });
 		}
 		return NextResponse.json({ user: detail });
 	},
@@ -92,7 +92,7 @@ export const PATCH = createGuildApiHandler({
 	handler: async ({ params, request }) => {
 		const idParsed = snowflakeSchema.safeParse(params.id);
 		if (!idParsed.success) {
-			return NextResponse.json({ error: "올바른 Discord 유저 ID 형식이 아니에요." }, { status: 400 });
+			return NextResponse.json({ error: "올바른 Discord 사용자 ID 형식이 아닙니다." }, { status: 400 });
 		}
 		const userId = idParsed.data;
 		const parsed = await parseSettingBody(request, adminUserPatchSchema, ALLOWED_KEYS);
@@ -144,7 +144,7 @@ export const DELETE = createGuildApiHandler({
 	handler: async ({ params }) => {
 		const idParsed = snowflakeSchema.safeParse(params.id);
 		if (!idParsed.success) {
-			return NextResponse.json({ error: "올바른 Discord 유저 ID 형식이 아니에요." }, { status: 400 });
+			return NextResponse.json({ error: "올바른 Discord 사용자 ID 형식이 아닙니다." }, { status: 400 });
 		}
 		const userId = idParsed.data;
 		await Promise.all([

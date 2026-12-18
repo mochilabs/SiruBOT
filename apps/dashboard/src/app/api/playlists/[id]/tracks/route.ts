@@ -52,7 +52,7 @@ export const POST = createGuildApiHandler({
     if (trackCount >= MAX_TRACKS_PER_PLAYLIST) {
       return NextResponse.json(
         {
-          error: `플레이리스트에 곡은 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}개까지 추가할 수 있어요.`,
+          error: `플레이리스트에는 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}곡까지 추가할 수 있어요.`,
         },
         { status: 400 },
       );
@@ -63,7 +63,7 @@ export const POST = createGuildApiHandler({
     );
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "추가할 곡의 정보가 올바르지 않아요." },
+        { error: "올바르지 않은 곡 정보" },
         { status: 400 },
       );
     }
@@ -87,7 +87,7 @@ export const POST = createGuildApiHandler({
 
       if (!videoId) {
         return NextResponse.json(
-          { error: "올바르지 않은 유튜브 주소예요." },
+          { error: "올바르지 않은 YouTube 링크" },
           { status: 400 },
         );
       }
@@ -137,7 +137,7 @@ export const POST = createGuildApiHandler({
 
     if (!finalTrackId) {
       return NextResponse.json(
-        { error: "추가할 곡의 정보가 올바르지 않아요." },
+        { error: "올바르지 않은 곡 정보" },
         { status: 400 },
       );
     }
@@ -178,7 +178,7 @@ export const POST = createGuildApiHandler({
     if (added === "full") {
       return NextResponse.json(
         {
-          error: `플레이리스트에 곡은 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}개까지 추가할 수 있어요.`,
+          error: `플레이리스트에는 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}곡까지 추가할 수 있어요.`,
         },
         { status: 400 },
       );
@@ -197,7 +197,7 @@ async function removeTracks(playlistId: string, userId: string, request: Request
 
   const parsed = removeTracksSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "삭제할 곡을 골라 주세요." }, { status: 400 });
+    return NextResponse.json({ error: "삭제할 곡을 선택해 주세요." }, { status: 400 });
   }
 
   const removed = await db.$transaction(
@@ -241,7 +241,7 @@ export const DELETE = createGuildApiHandler({
 
     if (positionStr === null) {
       return NextResponse.json(
-        { error: "삭제할 곡의 순서가 지정되지 않았어요." },
+        { error: "삭제할 곡의 위치를 지정해 주세요." },
         { status: 400 },
       );
     }
@@ -251,7 +251,7 @@ export const DELETE = createGuildApiHandler({
 
     if (!Number.isInteger(position) || position < 0) {
       return NextResponse.json(
-        { error: "삭제할 곡의 순서가 유효하지 않아요." },
+        { error: "올바르지 않은 곡 위치" },
         { status: 400 },
       );
     }
@@ -273,7 +273,7 @@ export const DELETE = createGuildApiHandler({
 
     if (!playlistTrack) {
       return NextResponse.json(
-        { error: "해당 순서의 곡을 찾을 수 없어요." },
+        { error: "해당 위치의 곡을 찾을 수 없어요." },
         { status: 404 },
       );
     }

@@ -74,7 +74,7 @@ export const PATCH = createGuildApiHandler({
     if (playlist.name === FAVORITES_PLAYLIST_NAME) {
       return NextResponse.json(
         {
-          error: "기본 제공되는 '즐겨찾기' 플레이리스트는 수정할 수 없어요.",
+          error: "기본 '즐겨찾기' 플레이리스트는 수정할 수 없어요.",
         },
         { status: 400 },
       );
@@ -96,7 +96,7 @@ export const PATCH = createGuildApiHandler({
 
     if (name === FAVORITES_PLAYLIST_NAME) {
       return NextResponse.json(
-        { error: '"즐겨찾기"라는 이름의 플레이리스트는 사용할 수 없어요.' },
+        { error: '"즐겨찾기" 이름은 사용할 수 없어요.' },
         { status: 400 },
       );
     }
@@ -145,7 +145,7 @@ export const DELETE = createGuildApiHandler({
     if (playlist.name === FAVORITES_PLAYLIST_NAME) {
       return NextResponse.json(
         {
-          error: "기본 제공되는 '즐겨찾기' 플레이리스트는 삭제할 수 없어요.",
+          error: "기본 '즐겨찾기' 플레이리스트는 삭제할 수 없어요.",
         },
         { status: 400 },
       );

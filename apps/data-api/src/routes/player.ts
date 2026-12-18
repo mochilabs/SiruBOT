@@ -13,9 +13,9 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 		const parsed = z
 			.object({ query: z.string().trim().min(1).max(200), limit: z.coerce.number().int().min(1).max(30).optional() })
 			.safeParse(request.query);
-		if (!parsed.success) return reply.code(400).send({ error: 'invalid_query', message: '검색어는 1~200자까지 입력해 주세요.' });
+		if (!parsed.success) return reply.code(400).send({ error: 'invalid_query', message: '검색어는 1~200자 입력' });
 		if (!deps.lavalinkRestUrl || !deps.lavalinkPassword) {
-			return reply.code(503).send({ error: 'lavalink_not_configured', message: 'YouTube 검색이 아직 설정되지 않았어요.' });
+			return reply.code(503).send({ error: 'lavalink_not_configured', message: 'YouTube 검색 미설정' });
 		}
 
 		try {
@@ -24,7 +24,7 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 		} catch {
 			return reply.code(502).send({
 				error: 'lavalink_search_failed',
-				message: 'YouTube 검색을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.'
+				message: 'YouTube 검색 실패. 잠시 후 다시 시도해 주세요.'
 			});
 		}
 	});
@@ -134,7 +134,7 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 		return replyBotRelayFailure(reply, result.reason, {
 			code: result.code ?? 'web_player_rejected',
 			message: result.message,
-			fallback: '요청을 처리하지 못했어요.'
+			fallback: '요청 처리 실패'
 		});
 	}
 

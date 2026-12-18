@@ -10,7 +10,7 @@ describe('ticketConfigSchema', () => {
 		expect(parsed.logChannelId).toBeNull();
 		expect(parsed.maxOpenPerUser).toBe(1);
 		expect(parsed.panelTitle).toBe('고객지원 티켓');
-		expect(parsed.panelDescription).toBe('아래 버튼을 눌러 담당자와 1:1 비공개 상담 채널을 개설해요.');
+		expect(parsed.panelDescription).toBe('아래 버튼을 눌러 담당자와 1:1 비공개 상담 채널을 열어 주세요.');
 	});
 
 	it('유효한 Snowflake ID와 역할 목록을 수용한다', () => {

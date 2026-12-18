@@ -9,7 +9,7 @@ import { StatusScreen, statusSecondaryActionClass } from "@/components/status-sc
 import { Button } from "@/components/ui/button";
 
 const HANGUL = /[가-힣]/;
-const FALLBACK_MESSAGE = "잠시 후 다시 시도해 주세요. 계속되면 새로고침해 주세요.";
+const FALLBACK_MESSAGE = "예상치 못한 오류가 발생했어요.";
 
 // Server errors arrive as raw library text in dev and a generic English line in production; show only our own Korean copy.
 export function userFacingErrorMessage(error: Error | null | undefined): string {

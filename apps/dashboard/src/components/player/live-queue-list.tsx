@@ -115,7 +115,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
     setPendingKey(key);
     const result = await sendPlayerCommand(guildId, action, params).finally(() => setPendingKey(null));
     if (!result.ok) {
-      toast.error(result.message ?? "명령을 전달하지 못했어요.");
+      toast.error(result.message ?? "명령 전달 실패");
       void refreshVoiceContext();
       return false;
     }
@@ -135,7 +135,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
     const task = async () => {
       const result = await sendPlayerCommand(guildId, action, params);
       if (!result.ok) {
-        toast.error(result.message ?? "명령을 전달하지 못했어요.");
+        toast.error(result.message ?? "명령 전달 실패");
         setOptimistic(null);
         void refreshVoiceContext();
       }
@@ -178,7 +178,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
               title={controlBlocked ? CONTROL_BLOCKED_HINT : "대기열 섞기"}
               onClick={() => {
                 pendingShuffleRef.current = true;
-                void runQueueAction("shuffle", "queue-shuffle", undefined, "대기열을 섞었어요.").then((ok) => {
+                void runQueueAction("shuffle", "queue-shuffle", undefined, "대기열 셔플됨").then((ok) => {
                   if (!ok) pendingShuffleRef.current = false;
                 });
               }}
@@ -199,16 +199,11 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
         )}
       </div>
 
-      {controlBlocked && queue.length > 0 && (
-        <p className="text-xs text-muted-foreground">{CONTROL_BLOCKED_HINT}</p>
-      )}
-
       {queue.length === 0 ? (
         <EmptyState
           icon={ListMusic}
           size="sm"
-          title="대기열이 비어 있어요"
-          description="Discord에서 곡을 신청하면 여기에 표시돼요."
+          title="대기열 비어 있음"
           className="bg-transparent p-6"
         />
       ) : (
@@ -356,21 +351,21 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
             </li>
           ))}
           {hiddenCount > 0 && (
-            <li className="px-3 py-2 text-center text-xs text-muted-foreground">외 {hiddenCount}곡이 더 대기 중이에요</li>
+            <li className="px-3 py-2 text-center text-xs text-muted-foreground">외 {hiddenCount}곡 대기 중</li>
           )}
         </ol>
       )}
       <ConfirmDialog
         open={confirmClear}
-        title="대기열을 비울까요?"
+        title="대기열 비우기"
         confirmLabel="비우기"
         loading={pendingKey === "clear"}
         onClose={() => setConfirmClear(false)}
         onConfirm={() =>
-          void runQueueAction("clear", "queue-clear", undefined, "대기열을 비웠어요.").then(() => setConfirmClear(false))
+          void runQueueAction("clear", "queue-clear", undefined, "대기열 비워짐").then(() => setConfirmClear(false))
         }
       >
-        대기 중인 곡 {queueLength}곡이 모두 사라져요.
+        대기 중인 {queueLength}곡을 모두 삭제해요.
       </ConfirmDialog>
     </section>
   );

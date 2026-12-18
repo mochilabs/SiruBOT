@@ -193,7 +193,7 @@ describe("FeatureList", () => {
 		);
 
 		const utilitySection = host.querySelector<HTMLElement>('section[aria-label="유틸"]')!;
-		expect(utilitySection.textContent).toContain("꺼짐");
+		expect(utilitySection.querySelector('[role="switch"][aria-label="유틸 모듈"]')?.getAttribute("aria-checked")).toBe("false");
 		expect(utilitySection.querySelector("ul")?.className).toContain("opacity-60");
 
 		const quoteButton = Array.from(utilitySection.querySelectorAll("button")).find((btn) =>
@@ -203,7 +203,7 @@ describe("FeatureList", () => {
 		expect(onSelect).toHaveBeenCalledWith("quote");
 	});
 
-	it("요약 항목이 null인 실패 행은 불러오지 못했어요를 보이지만 행 진입은 열려 있어요", async () => {
+	it("요약 항목이 null인 실패 행은 불러오기 실패를 보이지만 행 진입은 열려 있어요", async () => {
 		summaryState.current = makeSummary({
 			features: {
 				ticket: null,
@@ -214,7 +214,7 @@ describe("FeatureList", () => {
 		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={onSelect} />));
 
 		const ticketRow = Array.from(host.querySelectorAll("li")).find((li) => li.textContent?.includes("티켓"))!;
-		expect(ticketRow.textContent).toContain("불러오지 못했어요");
+		expect(ticketRow.textContent).toContain("불러오기 실패");
 
 		await act(async () => ticketRow.querySelector<HTMLButtonElement>("button")!.click());
 		expect(onSelect).toHaveBeenCalledWith("ticket");

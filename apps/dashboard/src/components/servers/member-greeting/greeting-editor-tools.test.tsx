@@ -129,7 +129,7 @@ describe("LayerProperties — 텍스트 효과·아바타 옵션", () => {
 
   it("여러 개를 선택하면 속성 대신 안내를 보여줘요", async () => {
     const { host } = await mount(<LayerProperties layer={null} selectedCount={3} saving={false} onPatchLayer={vi.fn()} onCommit={vi.fn()} />);
-    expect(host.textContent).toContain("3개를 선택");
+    expect(host.textContent).toContain("레이어 3개 선택됨");
   });
 
   it("굵기 단계를 고르면 weight와 bold가 함께 바뀌고 커밋돼요", async () => {

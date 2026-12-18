@@ -31,7 +31,7 @@ import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
 const presetsFetcher = createApiFetcher<{ presets: UserEqPreset[] }>(
-  "프리셋 목록을 불러오지 못했어요.",
+  "프리셋 목록 불러오기 실패",
 );
 
 interface FilterPresetManagerProps {
@@ -67,7 +67,7 @@ async function requestPresetChange(
 }
 
 function presetErrorMessage(result: { error: string | null; network: boolean }, fallback: string): string {
-  if (result.network) return `${fallback} 연결 상태를 확인해 주세요.`;
+  if (result.network) return `${fallback} (연결 확인 필요)`;
   return result.error ?? fallback;
 }
 
@@ -160,13 +160,13 @@ export function FilterPresetManager({
     }
     if (trimmed.length > EQ_PRESET_NAME_MAX_LENGTH) {
       setNameError(
-        `프리셋 이름은 최대 ${EQ_PRESET_NAME_MAX_LENGTH}자까지 입력할 수 있어요.`,
+        `최대 ${EQ_PRESET_NAME_MAX_LENGTH}자까지 입력 가능해요.`,
       );
       return;
     }
     if (atMaxPresets) {
       setNameError(
-        `사용자 프리셋은 최대 ${EQ_PRESET_MAX_PER_USER}개까지 저장할 수 있어요.`,
+        `최대 ${EQ_PRESET_MAX_PER_USER}개까지 저장 가능해요.`,
       );
       return;
     }
@@ -175,13 +175,13 @@ export function FilterPresetManager({
       setNameError(null);
       const result = await requestPresetChange(guildId, "POST", { name: trimmed, bands: [...currentBands] });
       if (!result.ok) {
-        const message = presetErrorMessage(result, "프리셋을 저장하지 못했어요.");
+        const message = presetErrorMessage(result, "프리셋 저장 실패");
         setNameError(message);
         toast.error(message);
         return;
       }
       await mutatePresets();
-      toast.success(`"${trimmed}" 프리셋을 저장했어요.`);
+      toast.success(`"${trimmed}" 프리셋 저장됨`);
       setSaveOpen(false);
       setPresetName("");
     });
@@ -198,11 +198,11 @@ export function FilterPresetManager({
         bands: [...currentBands],
       });
       if (!result.ok) {
-        toast.error(presetErrorMessage(result, "프리셋을 덮어쓰지 못했어요."));
+        toast.error(presetErrorMessage(result, "프리셋 덮어쓰기 실패"));
         return;
       }
       await mutatePresets();
-      toast.success(`"${targetName}" 프리셋을 덮어썼어요.`);
+      toast.success(`"${targetName}" 프리셋 저장됨`);
       setOverwritten(true);
     });
   };
@@ -214,11 +214,11 @@ export function FilterPresetManager({
     await withPending(setDeleting, async () => {
       const result = await requestPresetChange(guildId, "DELETE", { presetId: activePreset.id });
       if (!result.ok) {
-        toast.error(presetErrorMessage(result, "프리셋을 삭제하지 못했어요."));
+        toast.error(presetErrorMessage(result, "프리셋 삭제 실패"));
         return;
       }
       await mutatePresets();
-      toast.success(`"${targetName}" 프리셋을 삭제했어요.`);
+      toast.success(`"${targetName}" 프리셋 삭제됨`);
       setConfirmDeleteOpen(false);
     });
   };
@@ -321,8 +321,7 @@ export function FilterPresetManager({
 
       <Collapse open={atMaxPresets}>
         <p role="status" className="text-xs text-warning">
-          사용자 프리셋은 최대 {EQ_PRESET_MAX_PER_USER}개까지 저장할 수 있어요. 기존
-          프리셋을 덮어쓰거나 삭제해 주세요.
+          사용자 프리셋 최대 {EQ_PRESET_MAX_PER_USER}개 도달
         </p>
       </Collapse>
 
@@ -387,8 +386,7 @@ export function FilterPresetManager({
         onConfirm={() => void handleDelete()}
       >
         <p>
-          &ldquo;{activeUserPreset?.name ?? activePreset?.name}&rdquo; 프리셋을
-          삭제할까요? 삭제한 프리셋은 되돌릴 수 없어요.
+          &ldquo;{activeUserPreset?.name ?? activePreset?.name}&rdquo; 프리셋을 삭제해요. 되돌릴 수 없어요.
         </p>
       </ConfirmDialog>
     </div>

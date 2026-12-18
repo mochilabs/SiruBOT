@@ -65,7 +65,7 @@ describe('패널 게시 디스패처', () => {
 		const binding = createPanelPostResponder();
 		const first = binding.handle(JSON.stringify({ ...base, type: 'ticket' }), runtime);
 		await binding.handle(JSON.stringify({ ...base, type: 'ticket' }), runtime);
-		expect(publish.mock.calls[0][1].error).toBe('이 서버의 이전 패널 게시 요청을 아직 처리하고 있어요. 잠시 후 다시 시도해 주세요.');
+		expect(publish.mock.calls[0][1].error).toBe('이전 패널 게시 요청을 처리 중이에요. 잠시 후 다시 시도해 주세요.');
 		release({ messageId: MESSAGE_ID, channelId: CHANNEL_ID });
 		await first;
 	});

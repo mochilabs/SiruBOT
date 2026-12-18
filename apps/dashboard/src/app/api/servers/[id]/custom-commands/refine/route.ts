@@ -21,7 +21,7 @@ const refineBodySchema = z.object({
         content: z.string().max(1000),
       }),
     )
-    .max(16, "대화 기억은 16개까지 보낼 수 있어요.")
+    .max(16, "대화 내역은 최대 16개까지 전송할 수 있어요.")
     .default([]),
 });
 
@@ -45,7 +45,7 @@ export const POST = createGuildApiHandler({
     if (!result.ok) {
       return dataApiFailResponse(
         result,
-        "AI 수정에 실패했어요. 잠시 후 다시 시도해 주세요.",
+        "AI 수정 실패",
       );
     }
 
@@ -53,7 +53,7 @@ export const POST = createGuildApiHandler({
     const spec = customCommandSpecSchemaV2.safeParse(payload?.spec);
     if (!spec.success) {
       return NextResponse.json(
-        { error: "AI 수정 결과 형식이 올바르지 않아요. 다시 시도해 주세요." },
+        { error: "올바르지 않은 AI 수정 결과 형식" },
         { status: 502 },
       );
     }

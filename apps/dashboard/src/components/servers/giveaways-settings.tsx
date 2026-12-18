@@ -26,7 +26,7 @@ import { withPending } from "@/lib/with-pending";
 import { CollectionAddPanel, CollectionEmpty, CollectionList, CollectionRow, CollectionSection } from "./feature-collection";
 import { FeaturePage } from "./feature-page";
 import { ChannelListError } from "./settings-shared";
-const fetcher = createApiFetcher<GiveawayList>("나눔을 불러오지 못했어요.", { sessionRetry: true });
+const fetcher = createApiFetcher<GiveawayList>("나눔 목록 불러오기 실패", { sessionRetry: true });
 
 const STATUS_BADGE = {
   running: { label: "진행 중", variant: "info" },
@@ -56,9 +56,9 @@ function defaultEndsAt(): string {
 type PendingAction = { kind: "end" | "cancel" | "reroll"; item: GiveawayItem };
 
 const ACTION_COPY = {
-  end: { title: "지금 마감", confirm: "마감하고 추첨", error: "마감하지 못했어요.", done: "마감하고 당첨자를 뽑았어요." },
-  cancel: { title: "나눔 취소", confirm: "취소하기", error: "취소하지 못했어요.", done: "나눔을 취소했어요." },
-  reroll: { title: "다시 뽑기", confirm: "다시 뽑기", error: "다시 뽑지 못했어요.", done: "새 당첨자를 뽑아 발표했어요." },
+  end: { title: "지금 마감", confirm: "마감하고 추첨", error: "나눔 마감 실패", done: "나눔 마감 및 당첨자 추첨됨" },
+  cancel: { title: "나눔 취소", confirm: "취소하기", error: "나눔 취소 실패", done: "나눔 취소됨" },
+  reroll: { title: "다시 뽑기", confirm: "다시 뽑기", error: "재추첨 실패", done: "새 당첨자 추첨됨" },
 } as const;
 
 export function GiveawaysSettings({ guildId }: { guildId: string }) {
@@ -108,7 +108,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
 
   const handleCreate = useCallback(async () => {
     setFormError(null);
-    if (!channelId) return setFormError("나눔 카드를 올릴 채널을 선택해 주세요.");
+    if (!channelId) return setFormError("나눔 채널을 선택해 주세요.");
     if (!prize.trim()) return setFormError("상품을 입력해 주세요.");
     await withPending(setCreating, async () => {
       try {
@@ -129,7 +129,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
             }),
           }),
         });
-        if (!res.ok) throw await toApiError(res, "나눔을 시작하지 못했어요.");
+        if (!res.ok) throw await toApiError(res, "나눔 생성 실패");
         setPrize("");
         setWinnerCount("1");
         setEndsAt(defaultEndsAt());
@@ -141,9 +141,9 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
         setFilter("running");
         setShowAdd(false);
         await mutate();
-        toast.success("나눔을 시작했어요.", "선택한 채널에 참여 카드를 올렸어요.");
+        toast.success("나눔 시작됨");
       } catch (err) {
-        setFormError(toError(err, "나눔을 시작하지 못했어요.").message);
+        setFormError(toError(err, "나눔 생성 실패").message);
       }
     });
   }, [base, channelId, prize, winnerCount, endsAt, requiredRoleIds, requiredMatch, blockedRoleIds, minJoinDays, minAccountDays, mutate]);
@@ -172,7 +172,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
   const header = {
     icon: <Gift className="h-5 w-5" />,
     title: "나눔",
-    description: "참여 조건을 직접 정해 나눔을 열고, 진행 중, 종료, 취소 상태별로 관리해요. Discord의 /나눔 명령어와 같은 기능이에요.",
+    description: "참여 조건별 나눔 생성 및 관리",
     action: (
       <Button variant="primary" size="sm" icon={<Plus size={16} />} onClick={openAdd}>
         나눔 추가
@@ -182,7 +182,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
 
   if (!data) {
     return (
-      <FeaturePage header={header} loading={!error} error={error ? toError(error, "나눔을 불러오지 못했어요.") : null} onRetry={() => void mutate()}>
+      <FeaturePage header={header} loading={!error} error={error ? toError(error, "나눔 목록 불러오기 실패") : null} onRetry={() => void mutate()}>
         {null}
       </FeaturePage>
     );
@@ -263,7 +263,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
   return (
     <FeaturePage header={header}>
         <CollectionAddPanel open={showAdd} onOpenChange={setShowAdd} title="나눔 추가">
-          <Field label="카드를 올릴 채널" description="참여 버튼이 달린 카드가 이 채널에 올라가요. 봇에게 보기와 메시지 보내기 권한이 필요해요.">
+          <Field label="카드를 올릴 채널" description="봇에 채널 보기·메시지 보내기 권한 필요">
             {channelsError ? (
               <ChannelListError error={channelsError} onRetry={reloadChannels} />
             ) : (
@@ -273,11 +273,11 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
                 onChange={setChannelId}
                 types={CHANNEL_TYPE_GROUP.chat}
                 disabled={creating}
-                placeholder="채널을 선택해 주세요"
+                placeholder="채널 선택"
               />
             )}
           </Field>
-          <Field label="상품" description={`${prize.length}/${GIVEAWAY_PRIZE_MAX}. @everyone과 @here는 쓸 수 없어요.`}>
+          <Field label="상품" description={`${prize.length}/${GIVEAWAY_PRIZE_MAX} · @everyone·@here 사용 불가`}>
             {({ id }) => <Input id={id} value={prize} maxLength={GIVEAWAY_PRIZE_MAX} onChange={(event) => setPrize(event.target.value)} disabled={creating} />}
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -312,8 +312,8 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
           <div className="space-y-4">
             <h4 className="text-sm font-bold text-foreground">참여 조건 (선택)</h4>
             <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
-              <Field label="필요한 역할" description="비워 두면 누구나 참여할 수 있어요.">
-                <RoleSelect multiple roles={roles} value={requiredRoleIds} onChange={setRequiredRoleIds} disabled={creating} placeholder="역할을 선택해 주세요" />
+              <Field label="필요한 역할">
+                <RoleSelect multiple roles={roles} value={requiredRoleIds} onChange={setRequiredRoleIds} disabled={creating} placeholder="역할 선택" />
               </Field>
               <Field label="여러 개일 때">
                 <Select value={requiredMatch} disabled={creating} onValueChange={(value) => setRequiredMatch(value === "all" ? "all" : "any")}>
@@ -327,8 +327,8 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
                 </Select>
               </Field>
             </div>
-            <Field label="제외할 역할" description="이 역할이 있으면 참여할 수 없어요.">
-              <RoleSelect multiple roles={roles} value={blockedRoleIds} onChange={setBlockedRoleIds} disabled={creating} placeholder="역할을 선택해 주세요" />
+            <Field label="제외할 역할">
+              <RoleSelect multiple roles={roles} value={blockedRoleIds} onChange={setBlockedRoleIds} disabled={creating} placeholder="역할 선택" />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="서버 가입 일수" description={`N일 이상 (1~${GIVEAWAY_DAYS_MAX}, 비우면 제한 없음)`}>
@@ -372,12 +372,12 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
               ))}
             </div>
           }
-          footer={`종료되거나 취소된 나눔은 최근 ${data.past.length}건까지 보여줘요. 조건은 마감 때 한 번 더 확인해서, 그 사이 역할을 잃었거나 서버를 나간 참여자는 추첨에서 빠져요. 진행 중인 나눔은 서버당 최대 10개예요.`}
+          footer="진행 중 최대 10개 · 마감 시 참여 조건 재검증"
         >
           {visible.length === 0 ? (
             <CollectionEmpty
               icon={Gift}
-              title={filter === "all" ? "아직 나눔이 없어요" : `${FILTERS.find((item) => item.key === filter)?.label} 상태인 나눔이 없어요`}
+              title={filter === "all" ? "나눔 없음" : `${FILTERS.find((item) => item.key === filter)?.label} 나눔 없음`}
               action={
                 filter === "all" || filter === "running" ? (
                   <Button variant="primary" icon={<Plus size={16} />} onClick={openAdd}>
@@ -400,11 +400,11 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
           onClose={() => setPending(null)}
           onConfirm={() => void handleAction()}
         >
-          {pending?.kind === "end" && <>「{pending.item.prize}」을(를) 지금 마감하고 당첨자를 뽑을까요? 결과는 채널에 바로 발표돼요.</>}
-          {pending?.kind === "cancel" && <>「{pending.item.prize}」을(를) 추첨 없이 취소할까요? 되돌릴 수 없어요.</>}
+          {pending?.kind === "end" && <>「{pending.item.prize}」을(를) 마감하고 당첨자를 추첨해요.</>}
+          {pending?.kind === "cancel" && <>「{pending.item.prize}」을(를) 취소해요. 되돌릴 수 없어요.</>}
           {pending?.kind === "reroll" && (
             <div className="space-y-3">
-              <p>「{pending.item.prize}」에서 이미 뽑힌 사람을 빼고 새 당첨자를 더 뽑아요. 조건은 지금 다시 확인하고, 결과는 채널에 발표돼요.</p>
+              <p>「{pending.item.prize}」 기존 당첨자를 제외하고 새 당첨자를 추첨해요.</p>
               <Field label="새로 뽑을 인원">
                 {({ id }) => (
                   <Input id={id} type="number" min={1} max={GIVEAWAY_WINNERS_MAX} value={rerollCount} onChange={(event) => setRerollCount(event.target.value)} />

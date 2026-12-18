@@ -3,7 +3,7 @@ import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
 import { playerErrorMessage } from "@/lib/player-error";
 
 export const CONTROL_BLOCKED_HINT =
-  "봇과 같은 음성 채널에 있고, DJ 역할이 있거나 혼자 듣고 있을 때 제어할 수 있어요. 서버 관리자와 DJ 역할은 채널 밖에서도 제어할 수 있어요.";
+  "제어 권한 없음 (같은 음성 채널 또는 DJ 역할 필요)";
 
 export const VOICE_CONTEXT_REFRESH_MS = 15_000;
 
@@ -50,12 +50,12 @@ export async function sendPlayerCommand(
     } | null;
     return {
       ok: false,
-      message: playerErrorMessage(body?.error, "명령을 전달하지 못했어요."),
+      message: playerErrorMessage(body?.error, "명령 전달 실패"),
     };
   } catch {
     return {
       ok: false,
-      message: "봇에 명령을 전달하지 못했어요. 연결 상태를 확인해 주세요.",
+      message: "명령 전달 실패",
     };
   }
 }

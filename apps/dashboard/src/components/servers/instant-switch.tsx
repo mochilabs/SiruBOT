@@ -57,14 +57,14 @@ function startToggle<R>(context: ToggleContext<R>, next: boolean, undo: boolean)
 			(result) => {
 				spec.onCommitted?.(next, result);
 				spec.onSettled?.();
-				if (undo) notifySaved("되돌렸어요.", null);
+				if (undo) notifySaved("변경 취소됨", null);
 				else notifyUndoable(spec.key, next ? spec.onCopy : spec.offCopy, () => startToggle(context, !next, true));
 			},
 			(error: unknown) => {
 				spec.onRollback(!next);
 				spec.onSettled?.();
 				spec.onError?.(error);
-				notifyApiError(error, `${spec.label} 상태를 바꾸지 못했어요.`);
+				notifyApiError(error, `${spec.label} 상태 변경 실패`);
 			},
 		)
 		.finally(() => {

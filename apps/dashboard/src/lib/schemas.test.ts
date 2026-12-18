@@ -100,12 +100,12 @@ describe("guildSettingsSchema 크로스페이드 범위", () => {
 		const over = guildSettingsSchema.safeParse({ crossfadeMs: 20000 });
 		expect(over.success).toBe(false);
 		if (!over.success) {
-			expect(over.error.issues[0].message).toBe("크로스페이드는 15초 이하여야 해요.");
+			expect(over.error.issues[0].message).toBe("크로스페이드 시간은 15초 이하여야 해요.");
 		}
 		const under = guildSettingsSchema.safeParse({ crossfadeMs: 100 });
 		expect(under.success).toBe(false);
 		if (!under.success) {
-			expect(under.error.issues[0].message).toBe("크로스페이드는 0.5초 이상이에요.");
+			expect(under.error.issues[0].message).toBe("크로스페이드 시간은 0.5초 이상이어야 해요.");
 		}
 	});
 });

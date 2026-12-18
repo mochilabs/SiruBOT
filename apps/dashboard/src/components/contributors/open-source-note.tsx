@@ -15,8 +15,8 @@ export function OpenSourceNote() {
 
   return (
     <section className="mt-16 flex flex-col items-center border-t border-border-subtle pt-12 text-center">
-      <h2 className="break-keep text-xl font-bold tracking-[-0.02em] text-foreground sm:text-2xl">여기까지 보셨네요, 같이 만들래요?</h2>
-      <p className="mt-2 break-keep text-sm text-muted-foreground">오타 하나 고치는 PR도, 버그 제보 한 줄도 반가워요.</p>
+      <h2 className="break-keep text-xl font-bold tracking-[-0.02em] text-foreground sm:text-2xl">오픈소스 기여</h2>
+      <p className="mt-2 break-keep text-sm text-muted-foreground">오타 수정 PR이나 버그 제보도 환영해요.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         <a href={`https://github.com/${REPO}`} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: "cta" }), "pointer-coarse:min-h-11")}>
           코드 보러 가기

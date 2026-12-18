@@ -5,7 +5,7 @@ import { metrics } from '../utils/metrics.ts';
 import { requestPanelPost, requestRoleValidation, type PanelPostResult, type RoleValidationResult } from '../services/panelHub.ts';
 import { replyBotRelayFailure, sendError, type ReplySink } from './common.ts';
 
-const snowflake = z.string().regex(/^\d{17,20}$/, '올바른 ID 형식이 아니에요.');
+const snowflake = z.string().regex(/^\d{17,20}$/, '올바르지 않은 ID 형식');
 
 function replyPanelPostResult(reply: ReplySink, result: PanelPostResult): unknown {
 	if (result.ok) {
@@ -14,7 +14,7 @@ function replyPanelPostResult(reply: ReplySink, result: PanelPostResult): unknow
 	return replyBotRelayFailure(reply, result.reason, {
 		code: result.code ?? 'panel_post_rejected',
 		message: result.message,
-		fallback: '패널을 게시하지 못했어요.'
+		fallback: '패널 게시 실패'
 	});
 }
 
@@ -25,7 +25,7 @@ function replyRoleValidationResult(reply: ReplySink, result: RoleValidationResul
 	return replyBotRelayFailure(reply, result.reason, {
 		code: result.code ?? 'role_validation_rejected',
 		message: result.message,
-		fallback: '역할을 검증하지 못했어요.'
+		fallback: '역할 검증 실패'
 	});
 }
 

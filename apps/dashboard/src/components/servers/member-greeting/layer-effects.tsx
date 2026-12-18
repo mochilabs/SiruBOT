@@ -98,7 +98,7 @@ function ShadowEditor({
       <Field label={`${label} 흐림`}>
         <Slider size="sm" hideLabel value={shadow.blur} min={0} max={40} step={1} label={`${label} 흐림`} showValue formatValue={(value) => `${value}px`} disabled={saving} onChange={(blur) => onChange({ ...shadow, blur })} onCommit={onCommit} />
       </Field>
-      <Field label={`${label} 위치`} description="오른쪽, 아래쪽이 +예요.">
+      <Field label={`${label} 위치`}>
         <div className="space-y-2">
           <Slider size="sm" value={shadow.offsetX} min={-40} max={40} step={1} label={`${label} 가로 위치`} showValue formatValue={(value) => `가로 ${value}px`} disabled={saving} onChange={(offsetX) => onChange({ ...shadow, offsetX })} onCommit={onCommit} />
           <Slider size="sm" value={shadow.offsetY} min={-40} max={40} step={1} label={`${label} 세로 위치`} showValue formatValue={(value) => `세로 ${value}px`} disabled={saving} onChange={(offsetY) => onChange({ ...shadow, offsetY })} onCommit={onCommit} />
@@ -142,7 +142,7 @@ export function TextEffectFields({ layer, saving, patch, patchAndCommit, onCommi
       <Field label="글자 간격">
         <Slider size="sm" hideLabel value={layer.letterSpacing ?? 0} min={-10} max={60} step={1} label="글자 간격" showValue formatValue={(value) => `${value}px`} disabled={saving} onChange={(letterSpacing) => patch({ letterSpacing })} onCommit={onCommit} />
       </Field>
-      <Field label="줄 간격" description="여러 줄일 때 줄 사이 간격이에요. 기본 1.25배예요.">
+      <Field label="줄 간격">
         <Slider size="sm" hideLabel value={layer.lineHeight ?? 1.25} min={0.8} max={3} step={0.05} label="줄 간격" showValue formatValue={(value) => `${value.toFixed(2)}배`} disabled={saving} onChange={(lineHeight) => patch({ lineHeight })} onCommit={onCommit} />
       </Field>
       <div className="flex flex-wrap items-center gap-3">
@@ -158,11 +158,11 @@ export function TextEffectFields({ layer, saving, patch, patchAndCommit, onCommi
       </div>
       {hasMaxWidth ? (
         <>
-          <Field label="최대 폭" description="이 폭을 넘으면 줄바꿈하거나 '...'으로 줄여요.">
+          <Field label="최대 폭">
             <Slider size="sm" hideLabel value={layer.maxWidth ?? 500} min={40} max={1200} step={10} label="최대 폭" showValue formatValue={(value) => `${value}px`} disabled={saving} onChange={(maxWidth) => patch({ maxWidth })} onCommit={onCommit} />
           </Field>
           {(layer.overflow ?? "wrap") === "wrap" ? (
-            <Field label="최대 줄 수" description="0이면 제한이 없어요. 넘치는 줄은 잘려요.">
+            <Field label="최대 줄 수">
               <Slider size="sm" hideLabel value={layer.maxLines ?? 0} min={0} max={10} step={1} label="최대 줄 수" showValue formatValue={(value) => (value === 0 ? "제한 없음" : `${value}줄`)} disabled={saving} onChange={(maxLines) => patch({ maxLines: maxLines === 0 ? undefined : maxLines })} onCommit={onCommit} />
             </Field>
           ) : null}
@@ -203,10 +203,10 @@ export function TextEffectFields({ layer, saving, patch, patchAndCommit, onCommi
       ) : null}
       {gradient ? (
         <>
-          <Field label="끝 색" description="시작 색은 위의 글자 색이에요.">
+          <Field label="끝 색">
             <ColorPicker value={gradient.to} disabled={saving} label="그라디언트 끝" onChange={(to) => patch({ gradient: { ...gradient, to } })} onCommit={onCommit} />
           </Field>
-          <Field label="그라디언트 방향" description="0°는 왼쪽→오른쪽, 90°는 위→아래예요.">
+          <Field label="그라디언트 방향" description="0° → / 90° ↓">
             <Slider size="sm" hideLabel value={gradient.angle ?? 0} min={0} max={360} step={5} label="글자 그라디언트 방향" showValue formatValue={(value) => `${value}°`} disabled={saving} onChange={(angle) => patch({ gradient: { ...gradient, angle } })} onCommit={onCommit} />
           </Field>
         </>
@@ -229,11 +229,11 @@ export function AvatarEffectFields({ layer, saving, patch, patchAndCommit, onCom
         <Segmented label="아바타 모양" options={AVATAR_SHAPE_OPTIONS} value={shape} disabled={saving} onChange={(next) => patchAndCommit({ shape: next })} />
       </Field>
       {shape === "rounded" ? (
-        <Field label="모서리 둥글기" description="기본은 크기의 22%예요.">
+        <Field label="모서리 둥글기">
           <Slider size="sm" hideLabel value={layer.cornerRadius ?? Math.round(layer.size * 0.22)} min={0} max={300} step={1} label="아바타 모서리 둥글기" showValue formatValue={(value) => `${value}px`} disabled={saving} onChange={(cornerRadius) => patch({ cornerRadius })} onCommit={onCommit} />
         </Field>
       ) : null}
-      <Field label="링 두께" description="0이면 링이 없어요.">
+      <Field label="링 두께">
         <Slider size="sm" hideLabel value={layer.ringWidth ?? 6} min={0} max={40} step={1} label="링 두께" showValue formatValue={(value) => `${value}px`} disabled={saving} onChange={(ringWidth) => patch({ ringWidth })} onCommit={onCommit} />
       </Field>
       <div className="flex flex-wrap items-center gap-4">

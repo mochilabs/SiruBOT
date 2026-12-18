@@ -64,14 +64,14 @@ describe("chat-tools split screens", () => {
 		const headSwitch = host.querySelector<HTMLElement>('[role="switch"][aria-label="이모지 확대 서버 기본값"]')!;
 		expect(headSwitch.getAttribute("aria-checked")).toBe("false");
 		expect(host.textContent).toContain("기본값 · 꺼짐");
-		expect(host.textContent).toContain("어느 채널에서도 동작하지 않아요.");
-		expect(host.textContent).toContain("텍스트 채널 3개 모두에서 꺼져 있어요.");
+		expect(host.textContent).not.toContain("어느 채널에서도 동작하지 않아요.");
+		expect(host.textContent).toContain("활성 채널 0 / 3");
 
 		await act(async () => headSwitch.click());
 		expect(fetchMock).not.toHaveBeenCalled();
-		expect(document.body.textContent).toContain("기본값을 따르는 3개 채널에서 켜져요.");
+		expect(document.body.textContent).toContain("기본값 적용 채널 3개 켜짐으로 변경");
 
-		await act(async () => buttonByText("켜짐으로 바꾸기")!.click());
+		await act(async () => buttonByText("켜짐으로 변경")!.click());
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(bodyOf(0)).toEqual({ emojiEnlargeEnabled: true, emojiEnlargeEnabledChannelIds: [], emojiEnlargeDisabledChannelIds: [] });
 	});
@@ -82,14 +82,13 @@ describe("chat-tools split screens", () => {
 
 		const headSwitch = host.querySelector<HTMLElement>('[role="switch"][aria-label="메시지 인용 서버 기본값"]')!;
 		expect(headSwitch.getAttribute("aria-checked")).toBe("true");
-		expect(host.textContent).toContain("2개 채널에서 켜져 있고, 1개에서 꺼져 있어요.");
+		expect(host.textContent).toContain("활성 채널 2 / 3");
 		await act(async () => headSwitch.click());
 
 		const dialog = document.body.textContent ?? "";
-		expect(dialog).toContain("기본값을 따르는 1개 채널에서 꺼져요.");
-		expect(dialog).toContain("따로 정해 둔 채널 중 1개는 기본값과 같아져서 정리돼요.");
-		expect(dialog).toContain("따로 켜짐으로 둔 채널 1개는 그대로예요.");
-		await act(async () => buttonByText("꺼짐으로 바꾸기")!.click());
+		expect(dialog).toContain("기본값 적용 채널 1개 꺼짐으로 변경");
+		expect(dialog).toContain("예외 1개 유지");
+		await act(async () => buttonByText("꺼짐으로 변경")!.click());
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(bodyOf(0)).toEqual({ quoteEnabled: false, quoteEnabledChannelIds: ["101"], quoteDisabledChannelIds: [] });
@@ -117,10 +116,9 @@ describe("chat-tools split screens", () => {
 		expect(host.textContent).toContain("기본값 · 켜짐 · 1개 채널에서 꺼짐");
 		await act(async () => host.querySelector<HTMLElement>('[role="switch"][aria-label="메시지 인용 서버 기본값"]')!.click());
 		const dialog = document.body.textContent ?? "";
-		expect(dialog).toContain("따로 정해 둔 채널 중 1개는 기본값과 같아져서 정리돼요.");
-		expect(dialog).toContain("지워진 채널에 남아 있던 값 1개도 정리돼요.");
+		expect(dialog).toContain("기본값 적용 채널 2개 꺼짐으로 변경");
 
-		await act(async () => buttonByText("꺼짐으로 바꾸기")!.click());
+		await act(async () => buttonByText("꺼짐으로 변경")!.click());
 		expect(bodyOf(0)).toEqual({ quoteEnabled: false, quoteEnabledChannelIds: [], quoteDisabledChannelIds: [] });
 	});
 

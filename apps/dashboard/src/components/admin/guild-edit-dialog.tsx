@@ -16,7 +16,7 @@ import { withPending } from "@/lib/with-pending";
 
 import { GuildCountsSummary, GuildEditForm } from "./guild-edit-fields";
 
-const guildDetailFetcher = createApiFetcher<{ guild: AdminGuildDetail }>("서버 상세 정보를 불러오지 못했어요.");
+const guildDetailFetcher = createApiFetcher<{ guild: AdminGuildDetail }>("서버 상세 정보 불러오기 실패");
 
 function buildAdminGuildPayload(current: AdminGuildDetail) {
   return {
@@ -87,15 +87,15 @@ export function GuildEditDialog({
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
-          toast.error(body?.error ?? "서버 데이터 저장에 실패했어요.");
+          toast.error(body?.error ?? "서버 데이터 저장 실패");
           return;
         }
         setDraft({});
         await mutate(body, { revalidate: false });
         onSaved();
-        notifySaved("서버 데이터를 저장했어요.");
+        notifySaved("서버 데이터 저장됨");
       } catch (err) {
-        notifyApiError(err, "서버 데이터 저장에 실패했어요.");
+        notifyApiError(err, "서버 데이터 저장 실패");
       }
     });
   }
@@ -110,14 +110,14 @@ export function GuildEditDialog({
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
-          toast.error(body?.error ?? "대화 기록 삭제에 실패했어요.");
+          toast.error(body?.error ?? "대화 기록 삭제 실패");
           return;
         }
         await mutate(body, { revalidate: false });
         onSaved();
-        toast.success("이 서버의 AI 채널 대화 기록을 모두 비웠어요.");
+        toast.success("AI 채널 대화 기록 비워짐");
       } catch (err) {
-        notifyApiError(err, "대화 기록 삭제에 실패했어요.");
+        notifyApiError(err, "대화 기록 삭제 실패");
       }
     });
   }
@@ -130,14 +130,14 @@ export function GuildEditDialog({
         });
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
-          toast.error(body?.error ?? "서버 데이터 삭제에 실패했어요.");
+          toast.error(body?.error ?? "서버 데이터 삭제 실패");
           return;
         }
         onSaved();
         onOpenChange(false);
-        toast.success(`서버(${guildId}) 데이터를 초기화했어요.`);
+        toast.success(`서버(${guildId}) 데이터 초기화됨`);
       } catch (err) {
-        notifyApiError(err, "서버 데이터 삭제에 실패했어요.");
+        notifyApiError(err, "서버 데이터 삭제 실패");
       }
     });
   }
@@ -149,7 +149,7 @@ export function GuildEditDialog({
           <DialogHeader>
             <DialogTitle>서버 데이터 편집 <span className="font-mono text-muted-foreground">{guildId}</span></DialogTitle>
             <DialogDescription>
-              변경 사항은 저장 즉시 DB에 반영되고 Redis를 통해 봇 캐시가 무효화돼요.
+              저장 시 즉시 반영
             </DialogDescription>
           </DialogHeader>
 
@@ -160,7 +160,7 @@ export function GuildEditDialog({
             </div>
           ) : error && !current ? (
             <WarningBox>
-              서버 상세 정보를 불러오지 못했어요. ({error.message})
+              서버 상세 정보 불러오기 실패 ({error.message})
             </WarningBox>
           ) : current ? (
             <div className="space-y-5 py-2">
@@ -168,11 +168,8 @@ export function GuildEditDialog({
               <GuildEditForm current={current} saving={saving} setDraft={setDraft} />
 
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface-2 p-3">
-                <div className="space-y-0.5 text-xs">
+                <div className="text-xs">
                   <p className="font-bold text-foreground">데이터 초기화</p>
-                  <p className="text-muted-foreground">
-                    AI 대화 기록을 비우거나 이 서버의 DB 행 전체를 삭제할 수 있어요.
-                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
@@ -230,11 +227,11 @@ export function GuildEditDialog({
       >
         {confirmAction === "clearChat" ? (
           <>
-            서버 <strong className="font-mono">{guildId}</strong>의 AI 채널 대화 기록을 모두 비울까요?
+            서버 <strong className="font-mono">{guildId}</strong>의 AI 채널 대화 기록을 모두 비워요.
           </>
         ) : confirmAction === "deleteGuild" ? (
           <>
-            서버 <strong className="font-mono">{guildId}</strong>의 DB 설정 및 관련 데이터를 모두 삭제할까요? 이 작업은 되돌릴 수 없어요.
+            서버 <strong className="font-mono">{guildId}</strong>의 DB 설정 및 관련 데이터를 모두 삭제해요. 되돌릴 수 없어요.
           </>
         ) : null}
       </ConfirmDialog>

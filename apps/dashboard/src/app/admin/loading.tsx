@@ -7,7 +7,7 @@ export default function AdminLoading() {
 		<Container>
 			<PageHeader
 				title="봇 관리자 패널"
-				description="운영자 데이터를 불러오는 중이에요."
+				description="불러오는 중..."
 			/>
 			<div className="flex flex-col gap-6 lg:flex-row lg:items-start">
 				<div className="hidden w-72 shrink-0 lg:block">

@@ -57,7 +57,7 @@ export const rolePanelButtonSchema = z.object({
 	emoji: z
 		.string()
 		.max(100)
-		.refine(isValidRolePanelEmoji, '올바른 이모지가 아니에요. 유니코드 이모지나 서버 커스텀 이모지만 쓸 수 있어요.')
+		.refine(isValidRolePanelEmoji, '올바른 이모지가 아니에요. 유니코드 이모지나 서버 커스텀 이모지만 사용할 수 있어요.')
 		.nullable()
 		.optional()
 		.default(null),
@@ -96,7 +96,7 @@ const rolePanelAccentColorSchema = z.string().regex(ROLE_PANEL_ACCENT_COLOR_PATT
 export const rolePanelSchema = z.object({
 	name: rolePanelNameSchema,
 	title: rolePanelTitleSchema.default('역할 패널'),
-	description: rolePanelDescriptionSchema.default('아래 버튼을 눌러 원하는 역할을 받거나 해제하세요.'),
+	description: rolePanelDescriptionSchema.default('아래 버튼을 눌러 원하는 역할을 받거나 해제해 주세요.'),
 	imageUrl: rolePanelImageUrlSchema.nullable().optional().default(null),
 	imageLayout: z.enum(rolePanelImageLayouts).optional().default('gallery'),
 	imagePosition: z.enum(rolePanelImagePositions).optional().default('middle'),

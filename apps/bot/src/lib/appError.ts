@@ -24,6 +24,10 @@ export class AppError extends Error {
 
 const CUSTOM_EMOJI_MARKUP = /<a?:\w+:\d+>\s*/g;
 
+export function stripCustomEmoji(text: string): string {
+	return text.replace(CUSTOM_EMOJI_MARKUP, '').trim();
+}
+
 export function plainUserMessage(error: AppError): string {
-	return error.userMessage.replace(CUSTOM_EMOJI_MARKUP, '').trim();
+	return stripCustomEmoji(error.userMessage);
 }

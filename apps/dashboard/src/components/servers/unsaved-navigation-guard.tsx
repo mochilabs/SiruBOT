@@ -57,8 +57,8 @@ export function UnsavedNavigationGuard() {
     <Dialog open={pendingHref !== null} onOpenChange={(open) => { if (!open && !saving) setPendingHref(null); }}>
       <DialogContent showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>저장하지 않은 변경 사항이 있어요</DialogTitle>
-          <DialogDescription>다른 페이지로 이동하기 전에 변경 사항을 저장할지 선택해 주세요.</DialogDescription>
+          <DialogTitle>저장하지 않은 변경 사항</DialogTitle>
+          <DialogDescription>이동하면 저장하지 않은 변경 사항이 사라져요.</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="ghost" className="min-h-11" disabled={saving} onClick={() => setPendingHref(null)}>

@@ -58,14 +58,14 @@ const LAYER_REGISTRY: { [K in GreetingLayer["type"]]: (ctx: LayerRegistryContext
     <div className="space-y-4">
       {positionFields}
       {rotationField}
-      <Field label="내용" description="변수({유저이름} 등)는 전송 시 채워져요.">
+      <Field label="내용">
         <Input value={layer.text} maxLength={500} disabled={saving} onChange={(event) => patch({ text: event.target.value })} onBlur={onCommit} />
         <p className="pt-1 text-2xs text-muted-foreground">{layer.text.length}/500</p>
       </Field>
       <Field label="글자 크기">
         <Slider size="sm" hideLabel value={layer.size} min={12} max={160} label="글자 크기" showValue formatValue={(value) => `${value}px`} disabled={saving} onChange={(size) => patch({ size })} onCommit={onCommit} />
       </Field>
-      <Field label="글자 색" description="팔레트, 프리셋, HEX 값으로 지정할 수 있어요.">
+      <Field label="글자 색">
         <ColorPicker value={layer.color} disabled={saving} label="글자" onChange={(color) => patch({ color })} onCommit={onCommit} />
       </Field>
       <div className="flex flex-wrap items-center gap-4">
@@ -96,7 +96,7 @@ const LAYER_REGISTRY: { [K in GreetingLayer["type"]]: (ctx: LayerRegistryContext
   avatar: ({ layer, saving, patch, patchAndCommit, onCommit, positionFields, animationFields }) => (
     <div className="space-y-4">
       {positionFields}
-      <Field label="크기" description="아바타 지름이에요.">
+      <Field label="크기">
         <Slider size="sm" hideLabel value={layer.size} min={40} max={600} label="아바타 크기" showValue formatValue={(value) => `${value}px`} disabled={saving} onChange={(size) => patch({ size })} onCommit={onCommit} />
       </Field>
       <Field label="링 색">
@@ -111,7 +111,7 @@ const LAYER_REGISTRY: { [K in GreetingLayer["type"]]: (ctx: LayerRegistryContext
     <div className="space-y-4">
       {positionFields}
       {rotationField}
-      <Field label="폭·높이 (px)" description="1200×675 카드 기준 실좌표예요.">
+      <Field label="폭·높이 (px)" description="1200×675 기준">
         <div className="flex items-center gap-2">
           <Input
             type="number"
@@ -211,7 +211,7 @@ const LAYER_REGISTRY: { [K in GreetingLayer["type"]]: (ctx: LayerRegistryContext
           </div>
         </Field>
         {layer.shape === "rect" ? (
-          <Field label="모서리 둥글기" description="사각형 모서리를 둥글게 해요.">
+          <Field label="모서리 둥글기">
             <Slider size="sm" hideLabel value={layer.radius ?? 0} min={0} max={300} step={1} label="모서리 둥글기" showValue formatValue={(value) => `${value}px`} disabled={saving} onChange={(radius) => patch({ radius })} onCommit={onCommit} />
           </Field>
         ) : null}
@@ -244,7 +244,7 @@ const LAYER_REGISTRY: { [K in GreetingLayer["type"]]: (ctx: LayerRegistryContext
             <Field label="끝 색">
               <ColorPicker value={layer.gradientTo} disabled={saving} label="그라디언트 끝" onChange={(gradientTo) => patch({ gradientTo })} onCommit={onCommit} />
             </Field>
-            <Field label="그라디언트 방향" description="0°는 왼쪽→오른쪽, 90°는 위→아래예요.">
+            <Field label="그라디언트 방향" description="0° → / 90° ↓">
               <Slider size="sm" hideLabel value={layer.gradientAngle ?? 45} min={0} max={360} step={5} label="그라디언트 방향" showValue formatValue={(value) => `${value}°`} disabled={saving} onChange={(gradientAngle) => patch({ gradientAngle })} onCommit={onCommit} />
             </Field>
           </>
@@ -262,7 +262,7 @@ const LAYER_REGISTRY: { [K in GreetingLayer["type"]]: (ctx: LayerRegistryContext
         <Field label="투명도">
           <Slider size="sm" hideLabel value={layer.opacity} min={0} max={1} step={0.05} label="도형 투명도" showValue formatValue={(value) => `${Math.round(value * 100)}%`} disabled={saving} onChange={(opacity) => patch({ opacity })} onCommit={onCommit} />
         </Field>
-        <Field label="흐림 (글로우)" description="도형을 번지게 해서 빛 번짐처럼 써요.">
+        <Field label="흐림 (글로우)">
           <Slider size="sm" hideLabel value={layer.blur ?? 0} min={0} max={120} step={1} label="흐림" showValue formatValue={(value) => `${value}px`} disabled={saving} onChange={(blur) => patch({ blur })} onCommit={onCommit} />
         </Field>
         {animationFields}
@@ -281,10 +281,10 @@ interface LayerPropertiesProps {
 
 export function LayerProperties({ layer, selectedCount = layer ? 1 : 0, saving, onPatchLayer, onCommit }: LayerPropertiesProps) {
   if (selectedCount > 1) {
-    return <p className="text-sm text-muted-foreground">레이어 {selectedCount}개를 선택했어요. 드래그로 함께 옮기고 Ctrl+C/V, Ctrl+D, Delete로 복사, 복제, 삭제할 수 있어요. 속성을 바꾸려면 레이어를 하나만 선택하세요.</p>;
+    return <p className="text-sm text-muted-foreground">레이어 {selectedCount}개 선택됨 — 개별 속성 편집은 1개만 선택 시 가능</p>;
   }
   if (!layer) {
-    return <p className="text-sm text-muted-foreground">편집할 레이어를 선택하세요. 미리보기에서 레이어를 클릭하거나 위 목록에서 고를 수 있어요.</p>;
+    return <p className="text-sm text-muted-foreground">편집할 레이어 선택</p>;
   }
 
   const patch = (partial: Partial<GreetingLayer>) => onPatchLayer(layer.id, partial);
@@ -294,7 +294,7 @@ export function LayerProperties({ layer, selectedCount = layer ? 1 : 0, saving, 
   };
 
   const positionFields = (
-    <Field label="가로·세로 위치 (%)" description="카드 왼쪽 위가 0%예요. 미리보기에서 드래그해도 돼요.">
+    <Field label="가로·세로 위치 (%)" description="좌상단 0% 기준">
       <div className="flex items-center gap-2">
         <Input
           type="number"
@@ -329,7 +329,7 @@ export function LayerProperties({ layer, selectedCount = layer ? 1 : 0, saving, 
   );
 
   const rotationField = (
-    <Field label="회전" description="시계 방향 각도예요. 0이면 회전하지 않아요.">
+    <Field label="회전">
       <Slider
         size="sm"
         hideLabel
@@ -350,7 +350,7 @@ export function LayerProperties({ layer, selectedCount = layer ? 1 : 0, saving, 
   const animation = layer.animation;
   const animationFields = (
     <div className="space-y-4">
-      <Field label="움직임" description="움직이는 레이어가 하나라도 있으면 카드가 애니메이션 WebP로 전송돼요.">
+      <Field label="움직임">
         <div role="radiogroup" aria-label="움직임 종류" className="inline-flex flex-wrap rounded-control bg-input p-0.5">
           {ANIMATION_OPTIONS.map((option) => {
             const selected = (animation?.type ?? "none") === option.value;
@@ -377,10 +377,12 @@ export function LayerProperties({ layer, selectedCount = layer ? 1 : 0, saving, 
       </Field>
       {animation ? (
         <>
-          <Field label="한 번 움직이는 시간" description="레이어마다 달라도 돼요. 가장 긴 값이 카드 한 바퀴 길이고 다른 레이어는 그 길이에 맞춰져요.">
-            <Slider size="sm" hideLabel value={animation.durationMs} min={500} max={GREETING_ANIMATION_MAX_MS} step={100} label="움직임 시간" showValue formatValue={(value) => `${(value / 1000).toFixed(1)}초`} disabled={saving} onChange={(durationMs) => patch({ animation: { ...animation, durationMs } })} onCommit={onCommit} />
-          </Field>
-          <Field label="시작 어긋남" description="레이어끼리 같이 움직이지 않게 엇갈리게 해요.">
+          <div title="가장 긴 레이어 주기에 맞춰 전체 카드 길이가 동기화돼요.">
+            <Field label="한 번 움직이는 시간">
+              <Slider size="sm" hideLabel value={animation.durationMs} min={500} max={GREETING_ANIMATION_MAX_MS} step={100} label="움직임 시간" showValue formatValue={(value) => `${(value / 1000).toFixed(1)}초`} disabled={saving} onChange={(durationMs) => patch({ animation: { ...animation, durationMs } })} onCommit={onCommit} />
+            </Field>
+          </div>
+          <Field label="시작 어긋남">
             <Slider size="sm" hideLabel value={animation.delayMs} min={0} max={GREETING_ANIMATION_MAX_MS} step={100} label="시작 어긋남" showValue formatValue={(value) => `${(value / 1000).toFixed(1)}초`} disabled={saving} onChange={(delayMs) => patch({ animation: { ...animation, delayMs } })} onCommit={onCommit} />
           </Field>
           {animation.type !== "spin" ? (

@@ -32,13 +32,13 @@ export default function InvitePage() {
 
 	return (
 		<StatusScreen
-			title="시루봇과 함께해요"
-			description="시루를 초대하면 음악 신청과 대기열 관리, 웹 플레이어로 서버의 재생을 이어갈 수 있어요."
+			title="시루봇 초대"
+			description="음악 재생 · 대기열 · 웹 플레이어"
 			meta={
 				<div className="inline-flex min-w-[200px] items-center justify-center gap-2 rounded-control bg-surface-1 px-3 py-1 text-xs font-bold tabular-nums text-muted-foreground">
 					<Loader size="xs" iconOnly />
 					<span>
-						<Swap swapKey={count}>{count}</Swap>초 뒤에 자동으로 이동할게요...
+						<Swap swapKey={count}>{count}</Swap>초 후 자동 이동
 					</span>
 				</div>
 			}

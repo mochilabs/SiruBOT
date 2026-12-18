@@ -26,7 +26,7 @@ export function contentTypeForKey(key: string): string {
 	return MIME_BY_EXT[ext] ?? 'application/octet-stream';
 }
 
-export const INVALID_OBJECT_PATH_MESSAGE = '경로가 올바르지 않아요.';
+export const INVALID_OBJECT_PATH_MESSAGE = '올바르지 않은 경로';
 
 export class ObjectPathError extends Error {}
 

@@ -30,7 +30,7 @@ export const POST = createGuildApiHandler({
     });
     if (!result.ok) {
       return NextResponse.json(
-        { error: result.error ?? "나눔을 시작하지 못했어요." },
+        { error: result.error ?? "나눔 시작 실패" },
         { status: result.status >= 400 ? result.status : 502 },
       );
     }

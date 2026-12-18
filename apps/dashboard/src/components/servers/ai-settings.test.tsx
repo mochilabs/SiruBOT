@@ -50,16 +50,16 @@ describe("AiSettings", () => {
 		await act(async () => root.render(<AiSettings guildId="g" />));
 
 		expect(host.textContent).toContain("기본값 · 켜짐 · 1개 채널에서 꺼짐");
-		expect(host.textContent).toContain("1개 채널에서 켜져 있고, 1개에서 꺼져 있어요.");
+		expect(host.textContent).toContain("활성 채널 1 / 2");
 
 		const headSwitch = host.querySelector<HTMLElement>('[role="switch"][aria-label="AI 채팅 서버 기본값"]')!;
 		await act(async () => headSwitch.click());
-		const confirm = [...document.body.querySelectorAll("button")].find((button) => button.textContent === "꺼짐으로 바꾸기")!;
+		const confirm = [...document.body.querySelectorAll("button")].find((button) => button.textContent === "꺼짐으로 변경")!;
 		await act(async () => confirm.click());
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(fetchMock.mock.calls[0]![0]).toBe("/api/servers/g/ai");
 		expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ enabled: false, enabledChannelIds: [], disabledChannelIds: [] });
-		expect(host.textContent).toContain("어느 채널에서도 답하지 않아요.");
+		expect(host.textContent).toContain("활성 채널 0 / 2");
 	});
 });

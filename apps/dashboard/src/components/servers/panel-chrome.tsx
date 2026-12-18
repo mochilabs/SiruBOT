@@ -65,7 +65,7 @@ export function RetryLink({ onRetry, className }: { onRetry: () => void; classNa
 export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry: () => void }) {
   return (
     <WarningBox>
-      채널 목록을 불러오지 못했어요. ({error.message}){" "}
+      채널 목록 불러오기 실패 ({error.message}){" "}
       <RetryLink onRetry={onRetry} />
     </WarningBox>
   );

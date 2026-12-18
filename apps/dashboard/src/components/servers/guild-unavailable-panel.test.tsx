@@ -25,7 +25,7 @@ describe('GuildUnavailablePanel', () => {
 			root.render(<GuildUnavailablePanel />);
 		});
 
-		expect(document.body.textContent).toContain('서버 정보를 확인하지 못했어요');
+		expect(document.body.textContent).toContain('서버 정보 확인 실패');
 		expect(document.body.textContent).toContain('잠시 후 다시 시도해 주세요');
 		expect(document.body.textContent).not.toContain('없는 주소');
 

@@ -119,11 +119,11 @@ export function GlobalCommandPalette() {
 	};
 
 	return (
-		<CommandDialog open={open} onOpenChange={(next) => setOpen(next)} title="명령 팔레트" description="페이지나 서버를 검색해 이동해요.">
+		<CommandDialog open={open} onOpenChange={(next) => setOpen(next)} title="명령 팔레트" description="페이지 또는 서버로 이동">
 			<Command>
-				<CommandInput placeholder="페이지나 서버 검색..." />
+				<CommandInput placeholder="페이지 또는 서버 검색" />
 				<CommandList>
-					<CommandEmpty>결과가 없어요.</CommandEmpty>
+					<CommandEmpty>검색 결과 없음</CommandEmpty>
 					<CommandGroup heading="이동">
 						{items.map((item) => (
 							<CommandItem key={item.id} value={item.id} keywords={[item.label]} onSelect={handleSelect}>

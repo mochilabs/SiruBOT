@@ -23,9 +23,9 @@ export const TTS_ANNOUNCE_ITEMS: ReadonlyArray<{
 	label: string;
 	hint: string;
 }> = [
-	{ value: "sequential", label: "순서대로", hint: "안내가 끝나야 다음 안내가 시작돼요." },
-	{ value: "parallel", label: "겹쳐서", hint: "여러 안내를 동시에 재생해요." },
-	{ value: "interrupt", label: "최신 안내만", hint: "새 안내가 오면 대기 중인 안내를 버리고 최신 것만 읽어요." },
+	{ value: "sequential", label: "순서대로", hint: "이전 안내 종료 후 순차 재생" },
+	{ value: "parallel", label: "겹쳐서", hint: "여러 안내 동시 재생" },
+	{ value: "interrupt", label: "최신 안내만", hint: "대기 안내 취소 후 최신 안내만 재생" },
 ];
 
 export interface AdminGuildDetail extends GuildSettings {

@@ -117,7 +117,7 @@ export function RolePanelButtonList({
     <div className="space-y-3">
       {buttons.length === 0 ? (
         <p className="py-2 text-center text-xs text-muted-foreground">
-          아직 추가된 역할이 없어요. 아래 버튼으로 역할을 추가해 주세요.
+          추가된 역할 없음
         </p>
       ) : (
         <ol className="divide-y divide-border-subtle">
@@ -196,7 +196,7 @@ export function RolePanelButtonList({
                     });
                   }}
                   disabled={saving}
-                  placeholder="역할을 선택해 주세요"
+                  placeholder="역할 선택"
                 />
 
                 <Button

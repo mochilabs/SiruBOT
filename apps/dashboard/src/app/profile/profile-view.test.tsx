@@ -33,9 +33,9 @@ describe("profile copy", () => {
     expect(html).not.toContain("20261014 기준");
   });
 
-  it("shows the attendance command without literal Markdown backticks", () => {
+  it("shows the attendance status without a slash command hint or backticks", () => {
     const html = renderToStaticMarkup(<ProfileView {...props} />);
-    expect(html).toContain("오늘 미출석, /출석");
+    expect(html).toContain("오늘 미출석");
     expect(html).not.toContain("`/출석`");
   });
 
@@ -49,7 +49,7 @@ describe("profile copy", () => {
   it("offers registration when no birthday is saved", () => {
     const html = renderToStaticMarkup(<ProfileView {...props} birthday={{ month: null, day: null, zodiac: null }} fortune={null} />);
     expect(html).toContain("등록");
-    expect(html).toContain("생일을 등록하면 오늘의 운세가 표시돼요.");
+    expect(html).toContain("생일 등록 필요");
   });
 
   it("also formats the documented hyphenated date without leading zeroes", () => {

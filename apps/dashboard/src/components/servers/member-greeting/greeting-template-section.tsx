@@ -101,11 +101,10 @@ export function GreetingTemplateSection({
       >
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>템플릿을 적용할까요?</DialogTitle>
+            <DialogTitle>템플릿 적용</DialogTitle>
             <DialogDescription>
-              {pendingTemplate?.name ?? ""} 템플릿을 적용하면 지금까지 편집한
-              배경과 레이어가 모두 바뀌어요. 실행취소(Ctrl+Z)로 되돌릴 수
-              있어요.
+              {pendingTemplate?.name ?? ""} 템플릿을 적용하면 현재 배경과
+              레이어가 모두 교체돼요. (Ctrl+Z로 실행취소 가능)
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

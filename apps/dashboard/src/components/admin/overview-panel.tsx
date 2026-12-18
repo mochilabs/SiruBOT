@@ -35,7 +35,7 @@ interface OverviewData {
 	dataApi: DataApiStatus | null;
 }
 
-const overviewFetcher = createApiFetcher<OverviewData>("현황 데이터를 불러오지 못했어요.");
+const overviewFetcher = createApiFetcher<OverviewData>("현황 데이터 불러오기 실패");
 
 export function OverviewPanel() {
 	const { data, error, isLoading, isValidating, mutate } = useAuthedSWR<OverviewData>(
@@ -61,7 +61,7 @@ export function OverviewPanel() {
 	if (error && !data) {
 		return (
 			<WarningBox>
-				운영자 현황을 불러오지 못했어요. ({error.message}) <RetryLink onRetry={() => void mutate()} />
+				운영자 현황 불러오기 실패 ({error.message}) <RetryLink onRetry={() => void mutate()} />
 			</WarningBox>
 		);
 	}
@@ -75,7 +75,6 @@ export function OverviewPanel() {
 			<Card padding="md" className="space-y-6">
 				<PanelHeader
 					title="데이터베이스 집계 현황"
-					description="등록된 길드, 유저, 트랙, 명령어, 티켓, 소셜 알림 구독 현황이에요."
 					action={
 						<Button variant="secondary" size="sm" icon={<RefreshSpinIcon spinning={isValidating} size={14} />} onClick={() => void mutate()}>
 							새로고침

@@ -32,7 +32,7 @@ interface AdminUserSummary {
 	updatedAt: string;
 }
 
-const usersFetcher = createApiFetcher<{ users: AdminUserSummary[] }>("유저 목록을 불러오지 못했어요.");
+const usersFetcher = createApiFetcher<{ users: AdminUserSummary[] }>("유저 목록 불러오기 실패");
 
 export function UsersDataPanel() {
 	const [query, setQuery] = useState("");
@@ -52,7 +52,7 @@ export function UsersDataPanel() {
 			<Card padding="md" className="space-y-5">
 				<PanelHeader
 					title="유저 프로필과 AI 기억 데이터 수정"
-					description="유저별 한줄 소개와 생일, 시루 AI 장기 기억(MEMORY.md)과 단기 대화 기억을 조회하고 편집해요."
+					description="프로필·AI 장기·단기 기억 조회 및 편집"
 				/>
 
 				<div className="flex flex-col gap-3 sm:flex-row">
@@ -63,7 +63,7 @@ export function UsersDataPanel() {
 						<InputGroupInput
 							value={query}
 							onChange={(e) => setQuery(e.target.value)}
-							placeholder="유저 ID 또는 한줄 소개로 검색..."
+							placeholder="유저 ID 또는 한줄 소개 검색"
 							aria-label="유저 검색"
 						/>
 					</InputGroup>
@@ -76,7 +76,7 @@ export function UsersDataPanel() {
 							if (/^\d{17,20}$/.test(trimmed)) {
 								setSelectedUserId(trimmed);
 							} else {
-								toast.error("올바른 17~20자리 Discord 유저 ID를 입력해 주세요.");
+								toast.error("올바른 17~20자리 Discord 유저 ID 입력 필요");
 							}
 						}}
 					>
@@ -100,14 +100,13 @@ export function UsersDataPanel() {
 					</div>
 				) : error && !data ? (
 					<WarningBox>
-						유저 목록을 불러오지 못했어요. ({error.message}) <RetryLink onRetry={() => void mutate()} />
+						유저 목록 불러오기 실패 ({error.message}) <RetryLink onRetry={() => void mutate()} />
 					</WarningBox>
 				) : users.length === 0 ? (
 					<EmptyState
 						icon={UserRound}
 						size="sm"
-						title="일치하는 유저 데이터가 없어요."
-						description="검색어를 바꾸거나 유저 ID를 직접 입력해 편집 창을 열 수 있어요."
+						title="일치하는 항목 없음"
 					/>
 				) : (
 					<div className="divide-y divide-border-subtle">

@@ -57,14 +57,14 @@ export function TrackTitleLink({ url, title, className }: TrackTitleLinkProps) {
 			</a>
 			<ConfirmDialog
 				open={confirming}
-				title="새 탭에서 열까요?"
+				title="외부 링크 열기"
 				onClose={() => setConfirming(false)}
 				onConfirm={openTrack}
 				confirmLabel="열기"
 				variant="primary"
 			>
 				<span className="block truncate text-foreground">{title}</span>
-				<span className="block">{hostOf(safeUrl)}에서 열려요.</span>
+				<span className="block">{`${hostOf(safeUrl)}로 이동해요.`}</span>
 			</ConfirmDialog>
 		</>
 	);

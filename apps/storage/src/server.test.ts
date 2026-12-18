@@ -46,6 +46,6 @@ describe('storage error contract', () => {
 	it('라우트 레벨 개별 400 매핑은 그대로 유지돼요', async () => {
 		const res = await fastify.inject({ method: 'GET', url: '/guild-assets/g1/%252e%252e/etc/passwd' });
 		expect(res.statusCode).toBe(400);
-		expect(res.json()).toEqual({ error: '경로가 올바르지 않아요.' });
+		expect(res.json()).toEqual({ error: '올바르지 않은 경로' });
 	});
 });

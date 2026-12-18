@@ -42,7 +42,7 @@ export const botAdminRequestSchema = z
 		nodeId: redisIdSchema.optional()
 	})
 	.refine((val) => (val.kind !== 'node-reconnect' && val.kind !== 'node-disconnect') || typeof val.nodeId === 'string', {
-		message: '노드 제어에는 nodeId가 필요해요.'
+		message: '노드 제어에는 노드 ID가 필요해요.'
 	});
 export type BotAdminRequest = z.infer<typeof botAdminRequestSchema>;
 

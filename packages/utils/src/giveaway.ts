@@ -137,13 +137,13 @@ export const giveawayPrizeSchema = z
 	.string()
 	.trim()
 	.min(1, '상품을 입력해 주세요.')
-	.max(GIVEAWAY_PRIZE_MAX, `상품은 ${GIVEAWAY_PRIZE_MAX}자까지 쓸 수 있어요.`)
-	.refine((text) => !/@(everyone|here)/i.test(text), '@everyone, @here는 쓸 수 없어요.');
+	.max(GIVEAWAY_PRIZE_MAX, `상품은 ${GIVEAWAY_PRIZE_MAX}자까지 입력할 수 있어요.`)
+	.refine((text) => !/@(everyone|here)/i.test(text), '@everyone, @here는 사용할 수 없어요.');
 
 export const giveawayWinnerCountSchema = z
 	.number()
 	.int()
-	.min(1, '당첨자는 1명 이상이에요.')
+	.min(1, '당첨자는 1명 이상이어야 해요.')
 	.max(GIVEAWAY_WINNERS_MAX, `당첨자는 최대 ${GIVEAWAY_WINNERS_MAX}명이에요.`);
 
 const DURATION_UNITS: Record<string, number> = { d: DAY_MS, 일: DAY_MS, h: 60 * 60_000, 시간: 60 * 60_000, m: 60_000, 분: 60_000 };
@@ -169,7 +169,7 @@ export function parseGiveawayDuration(text: string): number | null {
 export function checkGiveawayEnd(now: Date, endsAt: Date): string | null {
 	const lead = endsAt.getTime() - now.getTime();
 	if (lead < GIVEAWAY_MIN_DURATION_MS) return '마감은 지금부터 1분 뒤 이후여야 해요.';
-	if (lead > GIVEAWAY_MAX_DURATION_MS) return '마감은 30일 안으로 정해 주세요.';
+	if (lead > GIVEAWAY_MAX_DURATION_MS) return '마감은 30일 이내로 설정해 주세요.';
 	return null;
 }
 
