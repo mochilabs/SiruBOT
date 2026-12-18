@@ -18,8 +18,8 @@ import { SettingsPanel, useSettingsPanel } from "./settings-panel";
 import { RetryLink, SelectServerTab, WarningBox } from "./settings-shared";
 
 const INPUT_MODE_OPTIONS: readonly (SegmentedOption<GuildSettings["panelInputMode"]> & { hint: string })[] = [
-  { value: "play", label: "즉시 재생", icon: <Play size={16} aria-hidden />, hint: "입력한 곡의 첫 검색 결과를 바로 재생해요." },
-  { value: "select", label: "선택 재생", icon: <ListChecks size={16} aria-hidden />, hint: "검색 결과 5개 중에서 골라 재생해요." },
+  { value: "play", label: "즉시 재생", icon: <Play size={16} aria-hidden />, hint: "첫 검색 결과 즉시 재생" },
+  { value: "select", label: "선택 재생", icon: <ListChecks size={16} aria-hidden />, hint: "상위 5개 결과 중 선택" },
 ];
 
 const PANEL_CHANNEL_FIELD_ID = "channel-panel";
@@ -41,7 +41,7 @@ const toChannelForm = (settings: GuildSettings): ChannelForm => ({
 });
 
 function ChannelSettingsPanel({ guildId }: { guildId: string }) {
-  const panel = useSettingsPanel(guildId, toChannelForm, "채널 권한 설정을 저장했어요.");
+  const panel = useSettingsPanel(guildId, toChannelForm, "채널 권한 저장됨");
   const { patch, saving } = panel;
   const {
     channels,
@@ -61,13 +61,13 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
     <SettingsPanel
       panel={panel}
       title="채널 권한"
-      description="음악 고정 패널 채널, 기본 음성 채널, DJ 역할을 관리해요."
+      description="음악 고정 패널, 기본 음성 채널, DJ 역할"
     >
       {(form) => (
         <div className="flex flex-col gap-6">
           {(channelsError || rolesError) && (
             <WarningBox>
-              일부 목록을 불러오지 못했어요. ({channelsError?.message ?? rolesError?.message}){" "}
+              목록 불러오기 실패 ({channelsError?.message ?? rolesError?.message}){" "}
               <RetryLink
                 onRetry={() => {
                   reloadChannels();
@@ -81,7 +81,7 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
             <Field
               htmlFor={PANEL_CHANNEL_FIELD_ID}
               label="고정 패널 채널"
-              description="이 채널에 음악 패널이 고정되고, 곡 제목이나 링크를 보내면 바로 재생해요. 보낸 메시지는 지워지니 음악 전용 채널을 골라 주세요. 봇에게 메시지 관리 권한이 필요해요."
+              description="곡 제목·링크 입력 시 즉시 재생 및 메시지 자동 삭제 (메시지 관리 권한 필요)"
             >
               <ChannelSelect
                 id={PANEL_CHANNEL_FIELD_ID}
@@ -110,7 +110,7 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
 
           <FeatureSection title="기본 채널">
             <p className="text-sm text-muted-foreground">
-              재생 알림은 패널 채널이 있으면 패널에, 없으면 명령어를 쓴 채널에 보내요. 명령어를 쓸 수 있는 채널은 명령어 채널에서 정해요.
+              패널 미지정 시 명령어 채널에 재생 알림 표시
             </p>
             {selectTab && (
               <Button variant="secondary" size="sm" className="self-start pointer-coarse:min-h-11" icon={<ArrowRight size={14} aria-hidden />} onClick={() => selectTab(COMMAND_CHANNELS_TAB)}>
@@ -118,7 +118,7 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
               </Button>
             )}
 
-            <Field label="기본 음성 채널" htmlFor="channel-default-voice" description="/재생 커맨드로 자동 입장하는 채널이에요.">
+            <Field label="기본 음성 채널" htmlFor="channel-default-voice" description="/재생 시 자동 입장할 음성 채널">
               <ChannelSelect
                 id="channel-default-voice"
                 channels={channels}
@@ -136,7 +136,7 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
             <Field
               htmlFor="channel-dj-role"
               label="DJ 역할"
-              description="이 역할을 가진 멤버만 정지, 스킵, 볼륨 등 컨트롤 명령어를 쓸 수 있어요. 관리자는 항상 가능해요."
+              description="정지·스킵·볼륨 제어 권한 역할 (관리자 항상 허용)"
             >
               <RoleSelect
                 id="channel-dj-role"

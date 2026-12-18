@@ -7,12 +7,11 @@ interface ProfileHeaderProps {
   music: ProfileMusicStats;
 }
 
-function HeaderStat({ label, value, note }: { label: string; value: string; note?: string }) {
+function HeaderStat({ label, value, title }: { label: string; value: string; title?: string }) {
   return (
-    <div className="flex items-baseline gap-1.5">
+    <div className="flex items-baseline gap-1.5" title={title}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="font-bold tabular-nums text-foreground">{value}</dd>
-      {note && <span className="text-xs text-muted-foreground">{note}</span>}
     </div>
   );
 }
@@ -32,7 +31,7 @@ export function ProfileHeader({ user, music }: ProfileHeaderProps) {
           <HeaderStat
             label="청취 시간"
             value={formatTotalDuration(music.listenMs)}
-            note={music.listenSampled ? "(최근 500곡 기준)" : undefined}
+            title={music.listenSampled ? "최근 500곡 기준" : undefined}
           />
         </dl>
       </div>

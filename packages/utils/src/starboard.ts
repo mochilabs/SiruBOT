@@ -11,7 +11,7 @@ export const STARBOARD_IGNORED_CHANNELS_MAX = 25;
 const emojiSchema = z
 	.string()
 	.max(100)
-	.refine(isValidRolePanelEmoji, '올바른 이모지가 아니에요. 유니코드 이모지나 서버 커스텀 이모지만 쓸 수 있어요.');
+	.refine(isValidRolePanelEmoji, '올바른 이모지가 아니에요. 유니코드 이모지나 서버 커스텀 이모지만 사용할 수 있어요.');
 
 const thresholdSchema = z
 	.number()

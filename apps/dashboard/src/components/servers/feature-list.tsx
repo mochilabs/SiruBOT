@@ -103,7 +103,6 @@ export function FeatureGroup({
 				</SectionLabel>
 				{toggle && (
 					<div className="flex shrink-0 items-center gap-2">
-						{!enabled && <span className="text-xs font-medium text-muted-foreground">꺼짐</span>}
 						<div className="flex items-center justify-center pointer-coarse:-my-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
 							<InstantSwitch binding={toggle} aria-label={`${label} 모듈`} />
 						</div>
@@ -156,8 +155,8 @@ function ModuleFeatureGroup({
 		key: `module:${moduleId}`,
 		label: `${group.label} 모듈`,
 		checked: enabled,
-		onCopy: `${group.label} 모듈을 켰어요.`,
-		offCopy: `${group.label} 모듈을 껐어요.`,
+		onCopy: `${group.label} 모듈 켜짐`,
+		offCopy: `${group.label} 모듈 꺼짐`,
 		onOptimistic: (next) => {
 			previousDisabledRef.current = summary.disabledModules;
 			baseDisabledRef.current = summary.disabledModules;
@@ -201,7 +200,7 @@ function ModuleFeatureGroup({
 }
 
 function FeatureListHeader() {
-	return <PanelHeader page title="기능 목록" description="서버에서 쓸 기능을 켜고 설정해요." />;
+	return <PanelHeader page title="기능 목록" />;
 }
 
 function FeatureListSkeleton() {

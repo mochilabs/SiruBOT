@@ -7,7 +7,7 @@ import { PanelHeader } from "./settings-shared";
 
 export interface FeaturePageHeaderProps {
 	title: string;
-	description: string;
+	description?: string;
 	toggle?: InstantToggleBinding;
 	/** Accessible name of the switch; defaults to "<title> 켜기". */
 	toggleLabel?: string;

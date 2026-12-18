@@ -7,7 +7,7 @@ export const statusSecondaryActionClass =
 
 interface StatusScreenProps {
 	title: string;
-	description: ReactNode;
+	description?: ReactNode;
 	meta?: ReactNode;
 	actions?: ReactNode;
 	illustration?: ReactNode;
@@ -29,7 +29,7 @@ export function StatusScreen({ title, description, meta, actions, illustration, 
 			<div className="flex max-w-2xl flex-col items-start gap-8">
 				<div className="space-y-3">
 					<h1 className="break-keep text-4xl font-bold tracking-[-0.02em] text-foreground sm:text-5xl">{title}</h1>
-					<div className="max-w-md break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">{description}</div>
+					{description && <div className="max-w-md break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">{description}</div>}
 					{meta}
 				</div>
 				{actions && <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">{actions}</div>}

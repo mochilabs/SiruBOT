@@ -131,13 +131,13 @@ export const cv2DesignItemSchema = z.discriminatedUnion('kind', [
 	}),
 	z.object({
 		kind: z.literal('media'),
-		urls: z.array(httpsUrlSchema).min(1, '이미지를 1개 이상 추가해 주세요.').max(10, '이미지는 10개 이하로 넣을 수 있어요.')
+		urls: z.array(httpsUrlSchema).min(1, '이미지를 1개 이상 추가해 주세요.').max(10, '이미지는 10개 이하로 추가할 수 있어요.')
 	})
 ]);
 
 export const cv2DesignSchema = z.object({
 	accentColor: z.enum(CUSTOM_COMMAND_ACCENT_COLORS).default('blue'),
-	items: z.array(cv2DesignItemSchema).min(1, '구성 요소를 1개 이상 추가해 주세요.').max(10, '구성 요소는 10개 이하로 넣을 수 있어요.')
+	items: z.array(cv2DesignItemSchema).min(1, '구성 요소를 1개 이상 추가해 주세요.').max(10, '구성 요소는 10개 이하로 추가할 수 있어요.')
 });
 export type CustomCommandDesign = z.infer<typeof cv2DesignSchema>;
 export type CustomCommandDesignItem = z.infer<typeof cv2DesignItemSchema>;
@@ -153,7 +153,7 @@ const delayStepSchema = z.object({
 	seconds: z
 		.number()
 		.int('대기 시간은 정수(초)여야 해요.')
-		.min(1, '대기 시간은 1초 이상이에요.')
+		.min(1, '대기 시간은 1초 이상이어야 해요.')
 		.max(CUSTOM_COMMAND_MAX_STEP_DELAY_SECONDS, `대기 시간은 ${CUSTOM_COMMAND_MAX_STEP_DELAY_SECONDS}초 이하여야 해요.`)
 });
 
@@ -166,7 +166,11 @@ const addReactionStepSchema = z.object({
 const pinMessageStepSchema = z.object({ type: z.literal('pin_message') });
 const deleteTriggerStepSchema = z.object({
 	type: z.literal('delete_trigger'),
-	afterSeconds: z.number().int('삭제 대기는 정수(초)여야 해요.').min(1, '삭제 대기는 1초 이상이에요.').max(60, '삭제 대기는 60초 이하여야 해요.')
+	afterSeconds: z
+		.number()
+		.int('삭제 대기는 정수(초)여야 해요.')
+		.min(1, '삭제 대기는 1초 이상이어야 해요.')
+		.max(60, '삭제 대기는 60초 이하여야 해요.')
 });
 
 export const ifConditionSchema = z.discriminatedUnion('kind', [
@@ -200,10 +204,10 @@ const ifStepSchema = z.object({
 	then: z
 		.array(nonIfStepSchema)
 		.min(1, '조건이 맞을 때 실행할 스텝을 1개 이상 추가해 주세요.')
-		.max(CUSTOM_COMMAND_IF_MAX_SUB_STEPS, `조건부 스텝은 ${CUSTOM_COMMAND_IF_MAX_SUB_STEPS}개 이하로 넣을 수 있어요.`),
+		.max(CUSTOM_COMMAND_IF_MAX_SUB_STEPS, `조건부 스텝은 ${CUSTOM_COMMAND_IF_MAX_SUB_STEPS}개 이하로 추가할 수 있어요.`),
 	else: z
 		.array(nonIfStepSchema)
-		.max(CUSTOM_COMMAND_IF_MAX_SUB_STEPS, `조건부 스텝은 ${CUSTOM_COMMAND_IF_MAX_SUB_STEPS}개 이하로 넣을 수 있어요.`)
+		.max(CUSTOM_COMMAND_IF_MAX_SUB_STEPS, `조건부 스텝은 ${CUSTOM_COMMAND_IF_MAX_SUB_STEPS}개 이하로 추가할 수 있어요.`)
 		.optional()
 });
 
@@ -253,12 +257,12 @@ function totalDelaySeconds(steps: StepLike[]): number {
 }
 
 const specObjectV2 = z.object({
-	version: z.literal(CUSTOM_COMMAND_SPEC_VERSION, '스펙 버전이 올바르지 않아요.'),
+	version: z.literal(CUSTOM_COMMAND_SPEC_VERSION, '지원하지 않는 명령어 형식이에요.'),
 	access: customCommandAccessSchema.optional(),
 	steps: z
 		.array(customCommandStepSchema)
 		.min(1, '스텝은 1개 이상이어야 해요.')
-		.max(CUSTOM_COMMAND_MAX_STEPS, `스텝은 ${CUSTOM_COMMAND_MAX_STEPS}개 이하로 넣을 수 있어요.`)
+		.max(CUSTOM_COMMAND_MAX_STEPS, `스텝은 ${CUSTOM_COMMAND_MAX_STEPS}개 이하로 추가할 수 있어요.`)
 });
 
 export const customCommandSpecSchemaV2 = specObjectV2.superRefine((spec, ctx) => {
@@ -284,11 +288,11 @@ export type CustomCommandStep = z.infer<typeof customCommandStepSchema>;
 
 export const customCommandSpecSchemaV1 = z
 	.object({
-		version: z.literal(1, '스펙 버전이 올바르지 않아요.'),
+		version: z.literal(1, '지원하지 않는 명령어 형식이에요.'),
 		steps: z
 			.array(customCommandStepSchemaV1)
 			.min(1, '스텝은 1개 이상이어야 해요.')
-			.max(CUSTOM_COMMAND_MAX_STEPS, `스텝은 ${CUSTOM_COMMAND_MAX_STEPS}개 이하로 넣을 수 있어요.`)
+			.max(CUSTOM_COMMAND_MAX_STEPS, `스텝은 ${CUSTOM_COMMAND_MAX_STEPS}개 이하로 추가할 수 있어요.`)
 	})
 	.refine(
 		(spec) =>
@@ -314,7 +318,7 @@ export const customCommandPayloadSchema = z
 		const nameError = validateCustomCommandName(payload.name, payload.method);
 		if (nameError) ctx.addIssue({ code: 'custom', path: ['name'], message: nameError });
 		if (payload.method === 'slash' && payload.description.trim().length === 0) {
-			ctx.addIssue({ code: 'custom', path: ['description'], message: '슬래시 명령어는 설명이 필요해요 (슬래시 목록에 보여요).' });
+			ctx.addIssue({ code: 'custom', path: ['description'], message: '슬래시 명령어는 설명이 필요해요.' });
 		}
 	});
 export type CustomCommandPayload = z.infer<typeof customCommandPayloadSchema>;
@@ -343,7 +347,7 @@ export function validateCustomCommandName(name: string, method: CustomCommandMet
 	}
 	if (method === 'slash') {
 		if (!CUSTOM_COMMAND_SLASH_NAME_PATTERN.test(trimmed)) {
-			return '슬래시 이름은 한글, 영문 소문자, 숫자, `-`, `_`만 쓸 수 있어요 (1~32자).';
+			return '슬래시 이름은 한글, 영문 소문자, 숫자, `-`, `_`만 사용할 수 있어요 (1~32자).';
 		}
 		if (/[A-Z]/u.test(trimmed)) return '슬래시 이름의 영문은 소문자만 사용할 수 있어요.';
 	}

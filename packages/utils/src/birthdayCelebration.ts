@@ -42,7 +42,7 @@ export function isBirthdayToday(month: number, day: number, today: KstDate): boo
 
 const SEND_TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-export const sendTimeSchema = z.string().regex(SEND_TIME_PATTERN, '시각은 09:00처럼 적어 주세요.');
+export const sendTimeSchema = z.string().regex(SEND_TIME_PATTERN, 'HH:MM 형식으로 입력해 주세요 (예: 09:00).');
 
 export function parseSendTime(time: string): number | null {
 	const match = SEND_TIME_PATTERN.exec(time);

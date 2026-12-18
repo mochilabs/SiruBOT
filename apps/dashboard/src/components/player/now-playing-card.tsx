@@ -26,7 +26,7 @@ import { useVoiceContext } from "./voice-context";
 
 const VOLUME_SEND_DEBOUNCE_MS = 400;
 const NAVBAR_HEIGHT_PX = 64;
-const favoriteFetcher = createApiFetcher<PlayerFavoriteState>("즐겨찾기 상태를 불러오지 못했어요.");
+const favoriteFetcher = createApiFetcher<PlayerFavoriteState>("즐겨찾기 상태 불러오기 실패");
 
 interface NowPlayingProps {
   state: LivePlayerState;
@@ -108,9 +108,9 @@ export function NowPlaying({
   );
   const handleTogglePause = togglePause;
   const handleRepeat = cycleRepeat;
-  const handlePrevious = useCallback(() => runOneShot("previous", "이전 곡을 재생하지 못했어요."), [runOneShot]);
-  const handleSkip = useCallback(() => runOneShot("skip", "명령을 전달하지 못했어요."), [runOneShot]);
-  const handleStop = useCallback(() => runOneShot("stop", "정지하지 못했어요."), [runOneShot]);
+  const handlePrevious = useCallback(() => runOneShot("previous", "이전 곡 재생 실패"), [runOneShot]);
+  const handleSkip = useCallback(() => runOneShot("skip", "명령 전달 실패"), [runOneShot]);
+  const handleStop = useCallback(() => runOneShot("stop", "정지 실패"), [runOneShot]);
 
   const handleVolumeChange = useCallback(
     (volume: number) => {
@@ -119,7 +119,7 @@ export function NowPlaying({
       if (volumeTimerRef.current) clearTimeout(volumeTimerRef.current);
       if (volumeHoldRef.current) clearTimeout(volumeHoldRef.current);
       volumeTimerRef.current = setTimeout(async () => {
-        const ok = await sendQueued("volume", volume, "볼륨을 적용하지 못했어요.");
+        const ok = await sendQueued("volume", volume, "볼륨 적용 실패");
         if (!ok) {
           setVolumeOverride(null);
         } else {
@@ -149,7 +149,7 @@ export function NowPlaying({
   const handleSeekConfirm = useCallback(async () => {
     if (seekTargetMs === null || seekPending || controlsDisabled) return;
     setSeekPending(true);
-    const ok = await sendQueued("seek", { positionMs: seekTargetMs }, "재생 위치를 옮기지 못했어요.");
+    const ok = await sendQueued("seek", { positionMs: seekTargetMs }, "재생 위치 이동 실패");
     if (ok) setSeekTargetMs(null);
     setSeekPending(false);
   }, [controlsDisabled, seekPending, seekTargetMs, sendQueued]);
@@ -186,14 +186,14 @@ export function NowPlaying({
         alreadyRemoved?: boolean;
       } | null;
       if (removing) {
-        if (res.ok || body?.alreadyRemoved) toast.success("즐겨찾기에서 뺐어요.");
-        else toast.error(body?.error ?? "즐겨찾기에서 빼지 못했어요.");
+        if (res.ok || body?.alreadyRemoved) toast.success("즐겨찾기에서 제거됨");
+        else toast.error(body?.error ?? "즐겨찾기 제거 실패");
       } else if (!res.ok) {
-        if (body?.alreadyAdded) toast.info("이미 즐겨찾기에 있는 곡이에요.");
-        else toast.error(body?.error ?? "즐겨찾기에 추가하지 못했어요.");
+        if (body?.alreadyAdded) toast.info("이미 즐겨찾기에 있는 곡");
+        else toast.error(body?.error ?? "즐겨찾기 추가 실패");
       }
     } catch {
-      toast.error(removing ? "즐겨찾기에서 빼지 못했어요." : "즐겨찾기에 추가하지 못했어요.");
+      toast.error(removing ? "즐겨찾기 제거 실패" : "즐겨찾기 추가 실패");
     } finally {
       await mutateFavorite();
       setFavoritePending(false);
@@ -254,7 +254,7 @@ export function NowPlaying({
                   </span>
                 )}
                 {state.requesterName && (
-                  <span className="flex min-w-0 shrink-0 items-center gap-1.5 max-w-[60%]" title={`${state.requesterName} 님이 신청했어요`}>
+                  <span className="flex min-w-0 shrink-0 items-center gap-1.5 max-w-[60%]" title={`${state.requesterName} 신청`}>
                     {state.requesterAvatarUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={state.requesterAvatarUrl} alt="" className="size-4 shrink-0 rounded-full bg-surface-1 object-cover" />
@@ -278,7 +278,7 @@ export function NowPlaying({
               </a>
             ) : (
               <p className="line-clamp-1 break-words text-xl font-bold tracking-tight text-foreground">
-                {state.trackTitle ?? "재생 중인 곡이 없어요"}
+                {state.trackTitle ?? "재생 중인 곡 없음"}
               </p>
             )}
             </div>
@@ -332,7 +332,7 @@ export function NowPlaying({
         {seekTargetMs !== null && (
           <div role="group" aria-label="재생 위치 이동 확인" className="flex items-center justify-between gap-2 rounded-control bg-surface-1 py-1 pl-3 pr-1">
             <p className="min-w-0 truncate text-sm font-medium text-foreground">
-              <span className="font-bold tabular-nums">{formatDuration(seekTargetMs)}</span> 위치로 이동할까요?
+              <span className="font-bold tabular-nums">{formatDuration(seekTargetMs)}</span> 위치로 이동
             </p>
             <div className="flex shrink-0 items-center gap-1">
               <Button
@@ -443,11 +443,6 @@ export function NowPlaying({
           />
         </div>
       </div>
-      {controlBlocked && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {CONTROL_BLOCKED_HINT}
-        </p>
-      )}
     </section>
     {scrolledPast && hasCurrentTrack && (
       <Portal>

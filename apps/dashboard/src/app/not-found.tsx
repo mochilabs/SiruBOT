@@ -22,8 +22,7 @@ export default function NotFound() {
 
   return (
     <StatusScreen
-      title="앗, 없는 주소예요"
-      description="요청한 페이지를 찾을 수 없어요. 홈으로 돌아가거나 이전 페이지로 이동해 주세요."
+      title="페이지를 찾을 수 없음"
       illustration={<NotFoundRoom className="w-full" />}
       actions={
         <>

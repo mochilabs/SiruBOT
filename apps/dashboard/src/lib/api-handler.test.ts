@@ -187,7 +187,7 @@ describe("createGuildApiHandler — 본문 스키마", () => {
 
 		expect(res.status).toBe(400);
 		const body = (await res.json()) as { error: string };
-		expect(body.error).toContain("지원하지 않는 필드예요");
+		expect(body.error).toContain("지원하지 않는 설정 항목");
 		expect(handler).not.toHaveBeenCalled();
 	});
 

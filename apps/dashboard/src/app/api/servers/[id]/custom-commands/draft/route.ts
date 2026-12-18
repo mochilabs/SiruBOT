@@ -11,7 +11,7 @@ const draftBodySchema = z.object({
   prompt: z
     .string()
     .trim()
-    .min(1, "어떤 명령어인지 입력해 주세요.")
+    .min(1, "명령어 설명을 입력해 주세요.")
     .max(500, "500자 이내로 입력해 주세요."),
 });
 
@@ -31,14 +31,14 @@ export const POST = createGuildApiHandler({
     if (!result.ok) {
       return dataApiFailResponse(
         result,
-        "AI 초안 생성에 실패했어요. 잠시 후 다시 시도해 주세요.",
+        "AI 초안 생성 실패",
       );
     }
 
     const draft = customCommandPayloadSchema.safeParse(result.data);
     if (!draft.success) {
       return NextResponse.json(
-        { error: "AI 초안 형식이 올바르지 않아요. 다시 시도해 주세요." },
+        { error: "올바르지 않은 AI 초안 형식" },
         { status: 502 },
       );
     }

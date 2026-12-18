@@ -56,12 +56,12 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
           cache: "no-store",
         });
         if (!res.ok)
-          throw await toApiError(res, "커스텀 명령어를 불러오지 못했어요.");
+          throw await toApiError(res, "커스텀 명령어 불러오기 실패");
         const data: CustomCommandsState = await res.json();
         if (!cancelled) applyState(data);
       } catch (error) {
         if (!cancelled)
-          setLoadError(toError(error, "커스텀 명령어를 불러오지 못했어요."));
+          setLoadError(toError(error, "커스텀 명령어 불러오기 실패"));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -86,11 +86,11 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ prefix: prefixInput }),
         });
-        if (!res.ok) throw await toApiError(res, "접두사 저장에 실패했어요.");
+        if (!res.ok) throw await toApiError(res, "접두사 저장 실패");
         applyState((await res.json()) as CustomCommandsState);
-        toast.success("접두사를 저장했어요.", "봇이 곧 새 접두사를 적용해요.");
+        toast.success("접두사 저장됨");
       } catch (error) {
-        notifyApiError(error, "접두사 저장에 실패했어요.");
+        notifyApiError(error, "접두사 저장 실패");
       }
     });
   };
@@ -102,11 +102,11 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
         `/api/servers/${guildId}/custom-commands/${command.id}`,
         { method: "DELETE" },
       );
-      if (!res.ok) throw await toApiError(res, "삭제에 실패했어요.");
+      if (!res.ok) throw await toApiError(res, "삭제 실패");
       applyState((await res.json()) as CustomCommandsState);
-      toast.success(`\`${command.name}\` 커스텀 명령어를 삭제했어요.`);
+      toast.success(`\`${command.name}\` 명령어 삭제됨`);
     } catch (error) {
-      notifyApiError(error, "삭제에 실패했어요.");
+      notifyApiError(error, "삭제 실패");
     }
   };
 
@@ -122,7 +122,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
     <FeaturePage
       header={{
         title: "커스텀 명령어",
-        description: "메시지 트리거와 슬래시 명령어를 만들고 관리해요. 예: !아침브리핑 또는 /아침브리핑",
+        description: "메시지 트리거 및 슬래시 명령어 관리",
         action: (
           <Button variant="primary" size="sm" icon={<Plus size={16} />} onClick={openNew}>
             명령어 추가
@@ -138,7 +138,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
         <Field
           htmlFor="cc-prefix"
           label="접두사"
-          description={`채팅에 \`${prefixInput}아침브리핑\`처럼 입력하면 실행돼요. 길이 1~3자, 공백 불가. \`${prefixInput}도움말\`은 목록을 보여주는 예약어예요.`}
+          description={`1~3자, 공백 불가 (\`${prefixInput}도움말\` 예약어)`}
         >
           <Input
             id="cc-prefix"
@@ -165,13 +165,12 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
             onClick={retry}
           />
         }
-        footer={`슬래시 슬롯 ${state?.slashCount ?? 0}/${CUSTOM_COMMAND_MAX_SLASH_PER_GUILD}개. 채팅에 ${prefix}도움말을 입력하면 멤버가 목록을 볼 수 있어요.`}
+        footer={`슬래시 ${state?.slashCount ?? 0}/${CUSTOM_COMMAND_MAX_SLASH_PER_GUILD}`}
       >
         {commands.length === 0 ? (
           <CollectionEmpty
             icon={SquareSlash}
-            title="커스텀 명령어가 없어요"
-            description="AI로 초안을 만들거나 스텝을 직접 조합할 수 있어요."
+            title="커스텀 명령어 없음"
             action={
               <Button variant="primary" icon={<Plus size={16} />} onClick={openNew}>
                 명령어 추가

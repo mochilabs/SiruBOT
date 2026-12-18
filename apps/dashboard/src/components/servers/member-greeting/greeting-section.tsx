@@ -23,7 +23,7 @@ import { GreetingTestPanel } from "./greeting-test-panel";
 
 const DEFAULT_ACCENT_COLOR_HEX = "#ffdaff";
 
-export const GREETING_CHANNEL_REASON = "켜려면 메시지 채널을 골라 주세요.";
+export const GREETING_CHANNEL_REASON = "메시지 채널 선택 필요";
 
 const LAYOUT_OPTIONS: readonly { value: GreetingLayout; label: string }[] = GREETING_LAYOUTS.map((layout) => ({
   value: layout,
@@ -31,34 +31,31 @@ const LAYOUT_OPTIONS: readonly { value: GreetingLayout; label: string }[] = GREE
 }));
 
 const LAYOUT_DESCRIPTIONS: Record<GreetingLayout, string> = {
-  container: "컨테이너는 본문과 이미지를 강조색 테두리로 묶어요.",
-  components: "컴포넌트 목록은 본문과 이미지를 테두리 없이 이어서 보여줘요.",
+  container: "본문과 이미지를 강조색 테두리로 묶음",
+  components: "본문과 이미지를 테두리 없이 나열",
 };
 
 export const GREETING_META: Record<
   GreetingCardKind,
-  { heading: string; label: string; description: string; switchLabel: string; channelDescription: string }
+  { heading: string; label: string; description: string; switchLabel: string }
 > = {
   welcome: {
     heading: "환영",
     label: "환영 메시지",
-    description: "멤버가 이 서버에 입장할 때 보내는 메시지예요.",
+    description: "멤버 입장 시 발송",
     switchLabel: "환영 메시지 보내기",
-    channelDescription: "환영 메시지를 보낼 텍스트 채널이에요.",
   },
   goodbye: {
     heading: "작별",
     label: "작별 메시지",
-    description: "멤버가 이 서버에서 퇴장할 때 보내는 메시지예요.",
+    description: "멤버 퇴장 시 발송",
     switchLabel: "작별 메시지 보내기",
-    channelDescription: "작별 메시지를 보낼 텍스트 채널이에요.",
   },
   birthday: {
     heading: "생일 축하",
     label: "생일 축하",
-    description: "같은 날 생일이 여럿이면 카드 한 장에 모아요.",
+    description: "같은 날 생일 멤버를 카드 한 장에 표시",
     switchLabel: "생일 축하 보내기",
-    channelDescription: "생일 축하를 보낼 텍스트 채널이에요.",
   },
 };
 
@@ -78,8 +75,8 @@ interface GreetingToggleOptions {
 }
 
 const TOGGLE_COPY: Record<GreetingToggleField, (label: string) => { on: string; off: string }> = {
-  enabled: (label) => ({ on: `${label}를 켰어요.`, off: `${label}를 껐어요.` }),
-  useImage: (label) => ({ on: `${label} 카드 이미지를 켰어요.`, off: `${label} 카드 이미지를 껐어요.` }),
+  enabled: (label) => ({ on: `${label} 켜짐`, off: `${label} 꺼짐` }),
+  useImage: (label) => ({ on: `${label} 카드 이미지 켜짐`, off: `${label} 카드 이미지 꺼짐` }),
 };
 
 export function isGreetingEnablePending(draft: GreetingConfig, saved: GreetingConfig): boolean {
@@ -182,8 +179,7 @@ export function GreetingSection({
         <Field
           htmlFor={`greeting-channel-${kind}`}
           label="메시지 채널"
-          description={meta.channelDescription}
-          error={waitingForChannel ? "메시지 채널을 골라 주세요." : undefined}
+          error={waitingForChannel ? "메시지 채널 선택 필요" : undefined}
         >
           <ChannelSelect
             id={`greeting-channel-${kind}`}
@@ -191,7 +187,7 @@ export function GreetingSection({
             noneLabel="채널 지정 안 함"
             value={draft.channelId ?? ""}
             onChange={(value) => onPatch({ ...draft, channelId: value === "" ? null : value })}
-            placeholder="채널을 선택해 주세요"
+            placeholder="채널 선택"
             disabled={saving}
           />
         </Field>
@@ -212,9 +208,7 @@ export function GreetingSection({
             visible={visible}
             onPatch={onPatch}
           />
-        ) : (
-          <p className="text-sm text-muted-foreground">카드 이미지를 끄면 문구만 보내요.</p>
-        )}
+        ) : null}
       </FeatureSection>
 
       {onTest && (
@@ -239,7 +233,7 @@ export function GreetingSection({
         {draft.layout === "container" && (
           <Field
             label="강조색"
-            description={`컨테이너 왼쪽 선에 들어가는 색이에요. 봇 기본색을 되돌리면 ${DEFAULT_ACCENT_COLOR_HEX}을 써요.`}
+            description="컨테이너 왼쪽 테두리 색"
           >
             <ColorPicker
               value={draft.accentColor ?? DEFAULT_ACCENT_COLOR_HEX}

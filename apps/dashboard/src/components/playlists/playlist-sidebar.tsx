@@ -48,7 +48,7 @@ export function PlaylistSidebar({
 							</InputGroupAddon>
 							<InputGroupInput
 								type="text"
-								placeholder="검색..."
+								placeholder="플레이리스트 검색"
 								aria-label="플레이리스트 검색"
 								value={searchQuery}
 								onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
@@ -109,7 +109,7 @@ export function PlaylistSidebar({
 					})}
 
 					{filteredPlaylists.length === 0 && (
-						<EmptyState size="sm" title="검색 결과가 없어요." />
+						<EmptyState size="sm" title="검색 결과 없음" />
 					)}
 
 					<div className="pt-2 mt-1">

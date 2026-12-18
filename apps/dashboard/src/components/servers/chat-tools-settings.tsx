@@ -12,7 +12,7 @@ import { ChannelToggleSection, useChannelToggleControl } from "./channel-toggle-
 import { FeatureAdvanced, FeatureSection, SettingsToggleRow } from "./feature-layout";
 import { InstantSwitch } from "./instant-switch";
 import { SettingsPanel, useSettingsPanel } from "./settings-panel";
-import { InfoBox, WarningBox } from "./settings-shared";
+import { WarningBox } from "./settings-shared";
 import { useFieldToggle } from "./use-field-toggle";
 
 const SITE_TOGGLES = [
@@ -31,12 +31,6 @@ const TRANSLATE_LANG_OPTIONS: ReadonlyArray<{ value: GuildSettings["embedFixTran
 	{ value: "en", label: "영어 (English)" },
 	{ value: "ja", label: "일본어 (日本語)" },
 ];
-
-const CHAT_TOOLS_NOTICE = (
-	<InfoBox>
-		<p>디스코드에서 /설정 명령어의 채팅 유틸 페이지에서도 현재 채널의 기능을 켜고 끌 수 있어요.</p>
-	</InfoBox>
-);
 
 type EmojiEnlargeForm = Pick<GuildSettings, "emojiEnlargeEnabled" | "emojiEnlargeEnabledChannelIds" | "emojiEnlargeDisabledChannelIds">;
 
@@ -66,8 +60,6 @@ const OFF_TOGGLE: ChannelToggle = { enabled: false, enabledChannelIds: [], disab
 function readFormToggle(form: Partial<GuildSettings> | null | undefined, feature: ChatToolFeature): ChannelToggle {
 	return form ? readChannelToggle(form as GuildSettings, feature) : OFF_TOGGLE;
 }
-
-const OFF_NOTICE = "어느 채널에서도 동작하지 않아요. 기본값을 켜거나 채널별 기능에서 켤 채널을 골라 주세요.";
 
 function useChatToolControl<F extends Partial<GuildSettings>>({
 	guildId,
@@ -133,8 +125,7 @@ function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
 			toggleLabel={`${title} 서버 기본값`}
 			toggleState={control.stateText}
 			enabled={active}
-			offNotice={OFF_NOTICE}
-			notice={CHAT_TOOLS_NOTICE}
+			offNotice={null}
 		>
 			{() => (
 				<div className="flex flex-col gap-6">
@@ -152,8 +143,8 @@ export function EmojiEnlargeSettings({ guildId }: { guildId: string }) {
 			feature="emojiEnlarge"
 			map={toEmojiEnlargeForm}
 			title="이모지 확대"
-			description="커스텀 이모지만으로 보낸 메시지를 큰 이미지로 다시 보내줘요."
-			savedMessage="이모지 확대 설정을 저장했어요."
+			description="단독 커스텀 이모지 메시지를 큰 이미지로 표시"
+			savedMessage="이모지 확대 설정 저장됨"
 		/>
 	);
 }
@@ -165,9 +156,9 @@ export function QuoteSettings({ guildId }: { guildId: string }) {
 			feature="quote"
 			map={toQuoteForm}
 			title="메시지 인용"
-			description="디스코드 메시지 링크를 보내면 내용을 카드로 인용해요."
-			savedMessage="메시지 인용 설정을 저장했어요."
-			note="같은 서버의 공개 채널만 인용하고, 비공개나 연령 제한 채널은 건너뛰어요."
+			description="메시지 링크를 인용 카드로 미리보기"
+			savedMessage="메시지 인용 설정 저장됨"
+			note="같은 서버 공개 채널만 지원"
 		/>
 	);
 }
@@ -178,7 +169,7 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 		feature: "embedFix",
 		label: "임베드 복구",
 		map: toEmbedFixForm,
-		savedMessage: "임베드 복구 설정을 저장했어요.",
+		savedMessage: "임베드 복구 설정 저장됨",
 	});
 	const { patch, saving, commitExternal, restoreExternal, form: draft, baseline } = panel;
 
@@ -186,8 +177,8 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 	const suppressToggle = useFieldToggle<Partial<EmbedFixForm>>({
 		key: "chat-tools:suppressOriginal",
 		label: "원본 임베드 숨기기",
-		onCopy: "원본 임베드 숨기기를 켰어요.",
-		offCopy: "원본 임베드 숨기기를 껐어요.",
+		onCopy: "원본 임베드 숨기기 켜짐",
+		offCopy: "원본 임베드 숨기기 꺼짐",
 		checked: suppressOriginal,
 		locked: saving,
 		current: { embedFixSuppressOriginal: suppressOriginal },
@@ -202,13 +193,12 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 		<SettingsPanel
 			panel={panel}
 			title="임베드 복구"
-			description="링크 미리보기가 깨지는 사이트를 고쳐서 다시 보내줘요."
+			description="외부 링크의 깨진 임베드 미리보기 자동 복구"
 			toggle={control.binding}
 			toggleLabel="임베드 복구 서버 기본값"
 			toggleState={control.stateText}
 			enabled={active}
-			offNotice={OFF_NOTICE}
-			notice={CHAT_TOOLS_NOTICE}
+			offNotice={null}
 		>
 			{(form) => {
 				const toggleSite = (site: string) => {
@@ -223,7 +213,7 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 						<ChannelToggleSection {...control.section} />
 
 						<FeatureSection title="사이트">
-							<Field label="복구할 사이트" description="링크를 고쳐서 다시 보낼 사이트를 골라요. 링크를 &lt; &gt;로 감싸면 건드리지 않아요.">
+							<Field label="복구할 사이트" description="적용 대상 사이트 (<링크> 제외)">
 								<div role="group" aria-label="복구할 사이트" className="flex flex-wrap gap-2">
 									{SITE_TOGGLES.map((item) => {
 										const selected = form.embedFixSites.includes(item.value);
@@ -244,18 +234,16 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 									})}
 								</div>
 							</Field>
-							{form.embedFixSites.length === 0 && (
-								<WarningBox>선택된 사이트가 없으면 임베드 복구가 동작하지 않아요. 최소 1개는 남겨 주세요.</WarningBox>
-							)}
+							{form.embedFixSites.length === 0 && <WarningBox>최소 1개 사이트 선택 필요</WarningBox>}
 							<SettingsToggleRow
 								title="원본 임베드 숨기기"
-								description="고친 임베드를 보여줄 때 원본 메시지의 미리보기를 숨겨요. 봇에게 메시지 관리 권한이 있어야 해요."
+								description="복구 시 원본 미리보기 숨김 (메시지 관리 권한 필요)"
 								control={<InstantSwitch binding={suppressToggle} aria-label="원본 임베드 숨기기" />}
 							/>
 						</FeatureSection>
 
 						<FeatureAdvanced>
-							<Field htmlFor="embed-fix-translate-lang" label="임베드 자동 번역" description="임베드 복구가 외국어 게시글을 선택한 언어로 번역해 함께 보여줘요.">
+							<Field htmlFor="embed-fix-translate-lang" label="임베드 자동 번역" description="외국어 게시글을 지정 언어로 번역해 함께 표시">
 								<div className="max-w-xs">
 									<Select
 										value={form.embedFixTranslateLang}

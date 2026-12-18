@@ -21,10 +21,7 @@ export default async function AdminPage() {
 
 	return (
 		<Container>
-			<PageHeader
-				title="봇 관리자 패널"
-				description="시루봇 전체 시스템 현황, Lavalink 노드 제어, 길드/유저/소셜 알림 데이터를 관리해요."
-			/>
+			<PageHeader title="봇 관리자 패널" />
 			<AdminDashboard />
 		</Container>
 	);

@@ -56,7 +56,7 @@ describe('JTC 셋업 응답자', () => {
 		};
 		const first = binding.handle(JSON.stringify(request), runtime);
 		await binding.handle(JSON.stringify(request), runtime);
-		expect(publish.mock.calls[0][1].error).toBe('이 서버의 이전 마커 채널 설정 요청을 아직 처리하고 있어요. 잠시 후 다시 시도해 주세요.');
+		expect(publish.mock.calls[0][1].error).toBe('이전 마커 채널 설정 요청을 처리 중이에요. 잠시 후 다시 시도해 주세요.');
 		release('1');
 		await first;
 	});

@@ -24,14 +24,14 @@ import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { FeatureSection, SettingsToggleRow } from "./feature-layout";
 import { InstantSwitch, type InstantToggleBinding, useInstantToggle } from "./instant-switch";
 import { SettingsPanel } from "./settings-panel";
-import { ChannelListError, InfoBox, WarningBox } from "./settings-shared";
+import { ChannelListError, InfoBox } from "./settings-shared";
 
-const starboardFetcher = createApiFetcher<StarboardSettings>("스타보드 설정을 불러오지 못했어요.", { sessionRetry: true });
+const starboardFetcher = createApiFetcher<StarboardSettings>("스타보드 설정 불러오기 실패", { sessionRetry: true });
 
 const identity = (settings: StarboardSettings): StarboardSettings => settings;
 
 const CHANNEL_FIELD_ID = "starboard-channel";
-const PENDING_REASON = "켜려면 스타보드 채널을 골라 주세요.";
+const PENDING_REASON = "스타보드 채널 선택 필요";
 
 async function putStarboard(url: string, body: Partial<StarboardSettings>, onUnauthorized: () => void): Promise<StarboardSettings> {
 	const res = await fetch(url, {
@@ -40,7 +40,7 @@ async function putStarboard(url: string, body: Partial<StarboardSettings>, onUna
 		body: JSON.stringify(body),
 	});
 	if (!res.ok) {
-		const apiError = await toApiError(res, "스타보드 설정을 저장하지 못했어요.");
+		const apiError = await toApiError(res, "스타보드 설정 저장 실패");
 		if (apiError.status === 401) onUnauthorized();
 		throw apiError;
 	}
@@ -83,8 +83,8 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		label: "스타보드",
 		checked: hasChannel,
 		locked: saving,
-		onCopy: "스타보드를 켰어요.",
-		offCopy: "스타보드를 껐어요.",
+		onCopy: "스타보드 켜짐",
+		offCopy: "스타보드 꺼짐",
 		missing: () => (hasChannel ? null : PENDING_REASON),
 		onMissing: () => setPendingOn(true),
 		onOptimistic: (next) => {
@@ -119,8 +119,8 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		label: "본인 반응 제외",
 		checked: form?.excludeSelf ?? false,
 		locked: saving,
-		onCopy: "본인 반응 제외를 켰어요.",
-		offCopy: "본인 반응 제외를 껐어요.",
+		onCopy: "본인 반응 제외 켜짐",
+		offCopy: "본인 반응 제외 꺼짐",
 		onOptimistic: (next) => {
 			excludeSelfRollbackRef.current = { form: form?.excludeSelf ?? false, baseline: baseline?.excludeSelf ?? false };
 			commitExternal({ excludeSelf: next });
@@ -135,8 +135,8 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		label: "NSFW 채널 제외",
 		checked: form?.excludeNsfw ?? false,
 		locked: saving,
-		onCopy: "NSFW 채널 제외를 켰어요.",
-		offCopy: "NSFW 채널 제외를 껐어요.",
+		onCopy: "NSFW 채널 제외 켜짐",
+		offCopy: "NSFW 채널 제외 꺼짐",
 		onOptimistic: (next) => {
 			excludeNsfwRollbackRef.current = { form: form?.excludeNsfw ?? false, baseline: baseline?.excludeNsfw ?? false };
 			commitExternal({ excludeNsfw: next });
@@ -151,11 +151,11 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		return submit().then(
 			() => {
 				setPendingOn(false);
-				notifySaved("스타보드 설정을 저장했어요.");
+				notifySaved("스타보드 설정 저장됨");
 				return true;
 			},
 			(err: unknown) => {
-				notifyApiError(err, "저장에 실패했어요.");
+				notifyApiError(err, "저장 실패");
 				return false;
 			},
 		);
@@ -164,7 +164,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 	const panel = {
 		form,
 		isLoading,
-		error: error ? toError(error, "스타보드 설정을 불러오지 못했어요.") : null,
+		error: error ? toError(error, "스타보드 설정 불러오기 실패") : null,
 		dirty: dirty || effectivePendingOn,
 		saving,
 		handleSave,
@@ -175,21 +175,21 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		<SettingsPanel
 			panel={panel}
 			title="스타보드"
-			description="반응이 많이 달린 메시지를 스타보드 채널에 모아 보여줘요."
+			description="인기 메시지 자동 수집 채널"
 			toggle={toggle}
 			enabled={hasChannel || effectivePendingOn}
-			offNotice="꺼져 있어요. 스타보드 채널을 고르고 저장하면 켜져요."
+			offNotice="채널 선택 후 저장 시 활성화"
 			blockedReason={waitingForChannel ? PENDING_REASON : undefined}
 			notice={
 				<InfoBox>
-					<p>봇에게 스타보드 채널의 읽기와 보내기 권한이 필요해요.</p>
+					<p>봇에 스타보드 채널 읽기·보내기 권한 필요</p>
 				</InfoBox>
 			}
 		>
 			{(current) => (
 				<div className="flex flex-col gap-6">
 					<FeatureSection title="기본">
-						<Field htmlFor={CHANNEL_FIELD_ID} label="스타보드 채널" description="글이 올라갈 채널이에요." error={waitingForChannel ? "스타보드 채널을 골라 주세요." : undefined}>
+						<Field htmlFor={CHANNEL_FIELD_ID} label="스타보드 채널" error={waitingForChannel ? PENDING_REASON : undefined}>
 							{channelsError ? (
 								<ChannelListError error={channelsError} onRetry={reloadChannels} />
 							) : (
@@ -201,21 +201,21 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 									types={CHANNEL_TYPE_GROUP.chat}
 									noneLabel="채널 선택 안 함"
 									disabled={saving}
-									placeholder="채널을 선택해 주세요"
+									placeholder="채널 선택"
 								/>
 							)}
 						</Field>
 
 						<Field
 							label="이모지"
-							description={`이 이모지가 달린 수를 세요. 서버 커스텀 이모지는 <:이름:ID> 형식으로 붙여넣어 쓸 수 있어요. 기본은 ${STARBOARD_DEFAULT_EMOJI}예요.`}
+							description={`커스텀 이모지는 <:이름:ID> 입력 (기본 ${STARBOARD_DEFAULT_EMOJI})`}
 						>
 							<EmojiPicker value={current.emoji} onChange={(emoji) => patch({ emoji: emoji ?? STARBOARD_DEFAULT_EMOJI })} required disabled={saving} />
 						</Field>
 
 						<Slider
 							label="기준 수"
-							description="이 수 이상 달리면 스타보드에 올려요."
+							description="게시 최소 반응 수"
 							value={current.threshold}
 							onChange={(value) => patch({ threshold: value })}
 							min={STARBOARD_THRESHOLD_MIN}
@@ -230,15 +230,13 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 					<FeatureSection title="제외 규칙">
 						<SettingsToggleRow
 							title="본인 반응 제외"
-							description="글쓴이가 자기 메시지에 단 반응은 세지 않아요."
 							control={<InstantSwitch binding={excludeSelfToggle} aria-label="본인 반응 제외" />}
 						/>
 						<SettingsToggleRow
 							title="NSFW 채널 제외"
-							description="연령 제한 채널의 메시지는 올리지 않아요."
 							control={<InstantSwitch binding={excludeNsfwToggle} aria-label="NSFW 채널 제외" />}
 						/>
-						<Field label="무시할 채널" description={`선택한 채널의 메시지는 스타보드 대상이 아니에요. 최대 ${STARBOARD_IGNORED_CHANNELS_MAX}개까지 고를 수 있어요.`}>
+						<Field label="무시할 채널" description={`집계 제외 채널 (최대 ${STARBOARD_IGNORED_CHANNELS_MAX}개)`}>
 							{channelsError ? (
 								<ChannelListError error={channelsError} onRetry={reloadChannels} />
 							) : (
@@ -247,14 +245,13 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 									channels={channels}
 									types={CHANNEL_TYPE_GROUP.chat}
 									searchPlaceholder="채널 검색..."
-									placeholder="채널을 선택해 주세요"
+									placeholder="채널 선택"
 									value={current.ignoredChannelIds}
 									onChange={(ids) => patch({ ignoredChannelIds: ids.slice(0, STARBOARD_IGNORED_CHANNELS_MAX) })}
 									disabled={saving}
 								/>
 							)}
 						</Field>
-						{current.ignoredChannelIds.length >= STARBOARD_IGNORED_CHANNELS_MAX && <WarningBox>무시할 채널은 최대 {STARBOARD_IGNORED_CHANNELS_MAX}개예요.</WarningBox>}
 					</FeatureSection>
 				</div>
 			)}

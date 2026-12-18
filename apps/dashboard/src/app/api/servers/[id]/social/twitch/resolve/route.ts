@@ -10,17 +10,17 @@ const bodySchema = z.object({
   login: z
     .string()
     .trim()
-    .regex(/^[a-zA-Z0-9_]{4,25}$/, "트위치 로그인 아이디 형식이 아니에요."),
+    .regex(/^[a-zA-Z0-9_]{4,25}$/, "올바르지 않은 Twitch 아이디 형식"),
 });
 
-const FALLBACK = "트위치 사용자를 확인하지 못했어요.";
+const FALLBACK = "Twitch 사용자 확인 실패";
 
 export const POST = createGuildApiHandler({
   role: "manage",
   rate: READ_RATE,
   key: "social-twitch-resolve",
   schema: bodySchema,
-  invalidMessage: "요청 형식이 올바르지 않아요.",
+  invalidMessage: "올바르지 않은 요청 형식",
   handler: async ({ data }) => {
     const result = await forwardDataApiPost<TwitchResolveResponse>(
       `/v1/social/twitch/resolve`,

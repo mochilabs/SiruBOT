@@ -71,11 +71,11 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 			const result = await fetchChzzkProfile(directId);
 			setLooking(false);
 			if (!result.ok) {
-				toast.error("치지직 채널 확인에 실패했어요.", result.error);
+				toast.error("치지직 채널 확인 실패", result.error);
 				return;
 			}
 			if (!result.data) {
-				toast.error("치지직 채널을 찾지 못했어요.", "채널 ID를 다시 확인해 주세요.");
+				toast.error("치지직 채널을 찾을 수 없음", "채널 ID를 확인해 주세요.");
 				return;
 			}
 			pickChzzk(result.data);
@@ -86,11 +86,11 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 		const result = await searchChzzk(input);
 		setLooking(false);
 		if (!result.ok) {
-			toast.error("치지직 검색에 실패했어요.", result.error);
+			toast.error("치지직 검색 실패", result.error);
 			return;
 		}
 		setChzzkResults(result.data);
-		if (result.data.length === 0) toast.info("검색 결과가 없어요.", "다른 이름으로 찾아보세요.");
+		if (result.data.length === 0) toast.info("검색 결과 없음");
 	};
 
 	const pickChzzk = (channel: ChzzkChannelSummary) => {
@@ -117,7 +117,7 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 			const result = await resolveYouTube(input);
 			setLooking(false);
 			if (!result.ok) {
-				toast.error("유튜브 채널 확인에 실패했어요.", result.error);
+				toast.error("유튜브 채널 확인 실패", result.error);
 				return;
 			}
 			setResolved({
@@ -138,7 +138,7 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 			const result = await resolveTwitch(input);
 			setLooking(false);
 			if (!result.ok) {
-				toast.error("트위치 사용자 확인에 실패했어요.", result.error);
+				toast.error("트위치 사용자 확인 실패", result.error);
 				return;
 			}
 			setResolved({
@@ -172,10 +172,10 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 		const result = await createSubscription(input);
 		setSaving(false);
 		if (!result.ok) {
-			toast.error("알림 구독을 추가하지 못했어요.", result.error);
+			toast.error("알림 구독 추가 실패", result.error);
 			return;
 		}
-		toast.success("알림 구독을 추가했어요.", "봇이 대상 채널에 알림 웹훅을 만들었어요.");
+		toast.success("알림 구독 추가됨");
 		onDone();
 	};
 
@@ -278,17 +278,15 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 							{resolved.platformId}
 						</a>
 					</p>
-				) : (
-					<p className="text-xs text-muted-foreground">구독할 채널을 먼저 찾아 주세요.</p>
-				)}
+				) : null}
 			</div>
 
-			<Field label="알림을 받을 채널" description="선택한 채널에 알림 메시지와 함께 웹훅이 만들어져요.">
+			<Field label="알림 채널">
 				<ChannelSelect
 					channels={channels}
 					value={targetChannelId}
 					onChange={setTargetChannelId}
-					placeholder="알림을 받을 디스코드 채널"
+					placeholder="채널 선택"
 					keepMissing={false}
 					groupByCategory={false}
 					disabled={saving}

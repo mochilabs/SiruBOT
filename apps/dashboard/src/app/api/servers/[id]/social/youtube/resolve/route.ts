@@ -10,14 +10,14 @@ const bodySchema = z.object({
   input: z.string().trim().min(1).max(200),
 });
 
-const FALLBACK = "유튜브 채널을 확인하지 못했어요.";
+const FALLBACK = "YouTube 채널 확인 실패";
 
 export const POST = createGuildApiHandler({
   role: "manage",
   rate: READ_RATE,
   key: "social-youtube-resolve",
   schema: bodySchema,
-  invalidMessage: "요청 형식이 올바르지 않아요.",
+  invalidMessage: "올바르지 않은 요청 형식",
   handler: async ({ data }) => {
     const result = await forwardDataApiPost<YouTubeResolveResponse>(
       `/v1/social/youtube/resolve`,

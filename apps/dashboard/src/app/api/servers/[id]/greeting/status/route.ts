@@ -11,7 +11,7 @@ export const GET = createGuildApiHandler({
 	handler: async ({ guildId }) => {
 		const state = await fetchDataApi<unknown>(`/v1/greeting/state/${guildId}`);
 		if (state === null) {
-			return NextResponse.json({ error: "테스트 전송 결과를 불러오지 못했어요." }, { status: 502 });
+			return NextResponse.json({ error: "테스트 전송 결과 불러오기 실패" }, { status: 502 });
 		}
 		return NextResponse.json(state);
 	},

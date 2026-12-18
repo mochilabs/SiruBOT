@@ -55,7 +55,7 @@ export function WebhookProfileSection({
 				/>
 				<Field
 					label="웹훅 표시명"
-					description={`${name.length}/80, 비우면 기본 이름으로 보내요. 'discord', 'clyde'는 쓸 수 없어요 (Discord 규칙).`}
+					description={`${name.length}/80 · 미입력 시 기본 이름 사용`}
 					className="min-w-0 flex-1"
 				>
 					{({ id, describedBy }) => (
@@ -79,9 +79,7 @@ export function WebhookProfileSection({
 					labelPosition="right"
 					disabled={disabled}
 				/>
-				<p className="text-xs text-muted-foreground">
-					라이브 미리보기 이미지를 임베드에 넣어요. 트위치는 이미지가 없어 자동으로 생략돼요.
-				</p>
+				<p className="text-xs text-muted-foreground">트위치 제외</p>
 			</div>
 		</div>
 	);

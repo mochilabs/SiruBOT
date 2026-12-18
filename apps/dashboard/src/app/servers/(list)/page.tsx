@@ -110,7 +110,7 @@ export default function ServersPage() {
 
     return (
         <Container>
-            <PageHeader title="서버" description="관리할 서버를 고르거나 새로 초대해 주세요">
+            <PageHeader title="서버">
                 {guilds.length > SEARCH_THRESHOLD && (
                     <InputGroup className="h-10 w-full lg:w-72">
                         <InputGroupAddon>
@@ -128,15 +128,14 @@ export default function ServersPage() {
             </PageHeader>
 
             {error ? (
-                <ErrorPanel title="서버 목록을 불러오지 못했어요" onRetry={() => mutate()} />
+                <ErrorPanel title="서버 목록 불러오기 실패" onRetry={() => mutate()} />
             ) : isLoading ? (
                 <ServersGridSkeleton />
             ) : guilds.length === 0 ? (
                 <section className="py-12">
                     <EmptyState
                         icon={Server}
-                        title="관리할 수 있는 서버가 아직 없어요."
-                        description="시루봇을 서버에 초대하거나, 관리 권한이 있는 서버에서 다시 시도해 주세요."
+                        title="관리 가능한 서버 없음"
                         action={
                             <a
                                 href={buildInviteUrl({})}
@@ -160,17 +159,17 @@ export default function ServersPage() {
                                     ))}
                                 </div>
                             ) : (
-                                <p className="text-sm text-muted-foreground">검색 결과가 없어요.</p>
+                                <p className="text-sm text-muted-foreground">검색 결과 없음</p>
                             )}
                         </PageSection>
                     ) : (
-                        <p className="text-sm text-muted-foreground">아직 시루봇이 있는 서버가 없어요. 아래에서 초대해 보세요.</p>
+                        <p className="text-sm text-muted-foreground">시루봇이 설치된 서버 없음</p>
                     )}
                     {hasInvitable &&
                         (invitable.length > 0 ? (
                             <InviteGroup guilds={invitable} searching={searching} />
                         ) : (
-                            <p className="text-sm text-muted-foreground">초대할 수 있는 서버 중 검색 결과가 없어요.</p>
+                            <p className="text-sm text-muted-foreground">초대 가능한 서버 중 검색 결과 없음</p>
                         ))}
                 </div>
             )}

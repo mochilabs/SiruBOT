@@ -59,7 +59,7 @@ export function TtsVoiceCard() {
         });
         if (!res.ok) {
           const payload = (await res.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(payload?.error ?? "음성을 저장하지 못했어요.");
+          throw new Error(payload?.error ?? "음성 저장 실패");
         }
         await saved.mutate(
           (current) => {
@@ -70,10 +70,10 @@ export function TtsVoiceCard() {
           },
           { revalidate: false },
         );
-        toast.success(voice ? "TTS 음성을 바꿨어요." : "TTS 음성을 자동으로 돌렸어요.");
+        toast.success(voice ? "TTS 음성 변경됨" : "TTS 음성 자동 복원됨");
         setEditingId(null);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "음성을 저장하지 못했어요.");
+        toast.error(error instanceof Error ? error.message : "음성 저장 실패");
       }
     });
   };
@@ -82,14 +82,14 @@ export function TtsVoiceCard() {
     <Card>
       <CardHeader>
         <CardTitle>TTS 음성</CardTitle>
-        <CardDescription className="text-xs leading-tight">서버마다 다른 목소리로 읽을 수 있어요. 반영까지 최대 1분 걸려요.</CardDescription>
+        <CardDescription className="text-xs leading-tight" title="반영까지 최대 1분 소요">서버별 TTS 음성</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
         {loading ? (
           <Skeleton className="h-11 w-full" />
         ) : guilds.error || saved.error ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted-foreground">서버 목록과 현재 음성 설정을 불러오지 못했어요.</p>
+            <p className="text-sm text-muted-foreground">음성 설정 불러오기 실패</p>
             <Button
               variant="secondary"
               size="sm"
@@ -102,9 +102,9 @@ export function TtsVoiceCard() {
             </Button>
           </div>
         ) : installed.length === 0 ? (
-          <EmptyState size="sm" icon={Mic} title="시루봇이 있는 서버가 없어요" description="서버에 시루봇을 초대하면 여기서 음성을 고를 수 있어요." />
+          <EmptyState size="sm" icon={Mic} title="봇이 있는 서버 없음" />
         ) : voices.error ? (
-          <p className="text-sm text-muted-foreground">음성 목록을 불러오지 못했어요. 잠시 후 다시 방문해 주세요.</p>
+          <p className="text-sm text-muted-foreground">음성 목록 불러오기 실패</p>
         ) : (
           installed.map((guild) => {
             const editing = editingId === guild.id;

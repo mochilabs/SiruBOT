@@ -190,7 +190,7 @@ function render(d) {
 			'<td class="num">' + r.upstreamCalls + '</td><td class="num ' + (r.upstreamErrors ? 'bad' : 'zero') + '">' + r.upstreamErrors + '</td>' +
 			'<td class="num">' + (r.lastMs != null ? r.lastMs + 'ms' : '-') + '</td></tr>';
 	}).join('');
-	document.querySelector('#routes tbody').innerHTML = rows || '<tr><td colspan="7" class="zero">아직 요청이 없어요</td></tr>';
+	document.querySelector('#routes tbody').innerHTML = rows || '<tr><td colspan="7" class="zero">요청 없음</td></tr>';
 
 	const pb = d.playback.counts || {};
 	const pbCards = [
@@ -210,7 +210,7 @@ function render(d) {
 			errs.map((e) => '<tr><td>' + fmtTime(e.at) + '</td><td><span class="badge ' + (e.type === 'playback_abort' ? 'err' : 'warn') + '">' + esc(e.type) + '</span></td>' +
 			'<td>' + esc(e.trackTitle || (e.nodeId ? '노드 ' + e.nodeId : '-')) + (e.trackAuthor ? ' <span style="color:var(--muted)">· ' + esc(e.trackAuthor) + '</span>' : '') + '</td>' +
 			'<td>' + esc(e.guildId ?? '-') + '</td><td>' + (e.shardId != null ? e.shardId : '-') + '</td><td class="num">' + e.consecutiveErrors + '</td></tr>').join('') + '</tbody></table>'
-		: '<div class="empty">재생 오류가 없어요</div>';
+		: '<div class="empty">재생 오류 없음</div>';
 
 	const t = d.memoryTidy || {};
 	const tCards = [
@@ -258,15 +258,15 @@ function showPrompt() {
 	const div = document.createElement('div');
 	div.id = 'auth-prompt';
 	div.className = 'auth-prompt';
-	div.innerHTML = '<div class="box"><b>인증이 필요해요</b><div class="error-msg" id="auth-err"></div>' +
+	div.innerHTML = '<div class="box"><b>인증 필요</b><div class="error-msg" id="auth-err"></div>' +
 		'<input type="password" id="key-input" placeholder="AUTH_KEY" autofocus><button id="key-save">확인</button></div>';
 	document.body.appendChild(div);
 	const save = () => {
 		const v = document.getElementById('key-input').value.trim();
 		fetch('/v1/status', { headers: { authorization: v } }).then((r) => {
 			if (r.ok) { authKey = v; localStorage.setItem('dataapi_key', v); hidePrompt(); poll(); }
-			else document.getElementById('auth-err').textContent = '키가 올바르지 않아요';
-		}).catch(() => (document.getElementById('auth-err').textContent = '서버에 연결할 수 없어요'));
+			else document.getElementById('auth-err').textContent = '올바르지 않은 키';
+		}).catch(() => (document.getElementById('auth-err').textContent = '서버 연결 실패'));
 	};
 	document.getElementById('key-save').onclick = save;
 	document.getElementById('key-input').onkeydown = (e) => { if (e.key === 'Enter') save(); };

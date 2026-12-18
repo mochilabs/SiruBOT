@@ -21,7 +21,7 @@ export const GET = createGuildApiHandler({
   handler: async ({ guildId }) => {
     const data = await fetchDataApi<BotProfileResponse>(`/v1/bot-profile/${guildId}`);
     if (!data) {
-      return NextResponse.json({ error: "봇 프로필 상태를 불러오지 못했어요." }, { status: 502 });
+      return NextResponse.json({ error: "봇 프로필 상태 불러오기 실패" }, { status: 502 });
     }
 
     return NextResponse.json(data);
@@ -35,7 +35,7 @@ export const PATCH = createGuildApiHandler({
   handler: async ({ guildId, request }) => {
     const form = await request.formData().catch(() => null);
     if (!form) {
-      return NextResponse.json({ error: "요청 형식이 올바르지 않아요." }, { status: 400 });
+      return NextResponse.json({ error: "올바르지 않은 요청 형식" }, { status: 400 });
     }
 
     const patchBody: BotProfilePatch = { guildId };
@@ -45,7 +45,7 @@ export const PATCH = createGuildApiHandler({
       const nickname = rawNickname.trim();
       if (nickname.length > MAX_NICKNAME_LENGTH) {
         return NextResponse.json(
-          { error: `닉네임은 최대 ${MAX_NICKNAME_LENGTH}자까지 가능해요.` },
+          { error: `닉네임은 최대 ${MAX_NICKNAME_LENGTH}자까지 입력할 수 있어요.` },
           { status: 400 },
         );
       }
@@ -77,13 +77,13 @@ export const PATCH = createGuildApiHandler({
     }
 
     if (!("nickname" in patchBody) && !("avatar" in patchBody) && !("banner" in patchBody)) {
-      return NextResponse.json({ error: "변경할 내용이 없어요." }, { status: 400 });
+      return NextResponse.json({ error: "변경된 내용이 없어요." }, { status: 400 });
     }
 
     const result = await postDataApi<DataApiOk>("/v1/internal/bot-profile/set", patchBody);
     if (result?.ok !== true) {
       return NextResponse.json(
-        { error: "봇에 저장 요청을 전달하지 못했어요. 잠시 후 다시 시도해 주세요." },
+        { error: "봇 프로필 저장 요청 실패" },
         { status: 502 },
       );
     }

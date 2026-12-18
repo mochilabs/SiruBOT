@@ -48,7 +48,7 @@ function TopTrackList({ tracks }: { tracks: StatsServerStatsResponse["topTracks"
 
   if (tracks.length === 0) {
     return (
-      <p className="py-4 text-center text-sm text-muted-foreground">집계된 트랙이 없어요.</p>
+      <p className="py-4 text-center text-sm text-muted-foreground">재생된 트랙 없음</p>
     );
   }
 
@@ -97,7 +97,7 @@ function RequesterList({ requesters }: { requesters: StatsServerStatsResponse["t
 
   if (requesters.length === 0) {
     return (
-      <p className="py-4 text-center text-sm text-muted-foreground">집계된 요청자가 없어요.</p>
+      <p className="py-4 text-center text-sm text-muted-foreground">요청자 기록 없음</p>
     );
   }
 
@@ -143,7 +143,7 @@ function DailyBars({ dailyCounts }: { dailyCounts: StatsServerStatsResponse["dai
 
   if (dailyCounts.length === 0) {
     return (
-      <p className="py-4 text-center text-sm text-muted-foreground">일별 재생 기록이 없어요.</p>
+      <p className="py-4 text-center text-sm text-muted-foreground">일별 재생 기록 없음</p>
     );
   }
 
@@ -182,11 +182,11 @@ function ServerStatsPanel({ guildId, range }: { guildId: string; range: RangeKey
   );
 
   if (error) {
-    const apiError = toError(error, "통계를 불러오지 못했어요.");
+    const apiError = toError(error, "통계 불러오기 실패");
     return (
       <EmptyState
         icon={BarChart3}
-        title="통계를 불러오지 못했어요"
+        title="통계 불러오기 실패"
         description={apiError.message}
         action={
           <Button size="sm" variant="secondary" onClick={() => mutate()}>
@@ -209,8 +209,7 @@ function ServerStatsPanel({ guildId, range }: { guildId: string; range: RangeKey
     return (
       <EmptyState
         icon={BarChart3}
-        title="이 기간에 재생 기록이 없어요"
-        description="기간을 바꾸거나, Discord에서 곡을 재생하면 통계가 쌓여요."
+        title="재생 기록 없음"
       />
     );
   }
@@ -248,7 +247,7 @@ export default function ServerStatsTab({ guildId }: { guildId: string }) {
     <FeaturePage
       header={{
         title: "통계",
-        description: "기간별 재생 기록과 요청자 순위를 확인해요.",
+        description: "기간별 재생 기록 및 요청자 순위",
         action: (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="통계 기간 필터">
             {RANGE_TABS.map((item) => (

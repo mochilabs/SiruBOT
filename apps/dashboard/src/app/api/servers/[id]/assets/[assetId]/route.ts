@@ -21,7 +21,7 @@ export const PATCH = createGuildApiHandler({
 
 		const existing = await db.guildAsset.findFirst({ where: { id: assetId, guildId } });
 		if (!existing) {
-			return NextResponse.json({ error: "찾을 수 없는 이미지예요." }, { status: 404 });
+			return NextResponse.json({ error: "이미지를 찾을 수 없어요." }, { status: 404 });
 		}
 
 		const asset = await db.guildAsset.update({ where: { id: existing.id }, data: { name: body.data.name } });
@@ -46,7 +46,7 @@ export const DELETE = createGuildApiHandler({
 		const { assetId } = params;
 		const asset = await db.guildAsset.findFirst({ where: { id: assetId, guildId } });
 		if (!asset) {
-			return NextResponse.json({ error: "찾을 수 없는 이미지예요." }, { status: 404 });
+			return NextResponse.json({ error: "이미지를 찾을 수 없어요." }, { status: 404 });
 		}
 
 		const [commands, panels, subscriptionCount] = await Promise.all([
@@ -65,7 +65,7 @@ export const DELETE = createGuildApiHandler({
 		} catch (error) {
 			console.error(`Failed to delete guild asset object (guild ${guildId}):`, error);
 			return NextResponse.json(
-				{ error: error instanceof Error ? error.message : "이미지를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
+				{ error: error instanceof Error ? error.message : "이미지 삭제 실패" },
 				{ status: 502 },
 			);
 		}

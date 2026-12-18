@@ -73,8 +73,8 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 		setBusyId(subscription.id);
 		const result = await updateSubscription(subscription.id, { status: next });
 		setBusyId(null);
-		if (result.ok) toast.success(next === "disabled" ? "알림을 일시정지했어요." : "알림을 다시 켰어요.");
-		else toast.error("상태를 변경하지 못했어요.", result.error);
+		if (result.ok) toast.success(next === "disabled" ? "알림 일시정지됨" : "알림 재개됨");
+		else toast.error("상태 변경 실패", result.error);
 	};
 
 	const startEdit = (subscription: SocialSubscription) => {
@@ -95,10 +95,10 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 		});
 		setBusyId(null);
 		if (result.ok) {
-			toast.success("알림 설정을 저장했어요.", "비운 항목은 기본값으로 보내요.");
+			toast.success("알림 설정 저장됨");
 			setEditingId(null);
 		} else {
-			toast.error("알림 설정을 저장하지 못했어요.", result.error);
+			toast.error("알림 설정 저장 실패", result.error);
 		}
 	};
 
@@ -106,8 +106,8 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 		setBusyId(subscription.id);
 		const result = await removeSubscription(subscription.id);
 		setBusyId(null);
-		if (result.ok) toast.success("알림을 삭제했어요.");
-		else toast.error("알림을 삭제하지 못했어요.", result.error);
+		if (result.ok) toast.success("알림 삭제됨");
+		else toast.error("알림 삭제 실패", result.error);
 	};
 
 	const addButton = (
@@ -120,7 +120,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 		<FeaturePage
 			header={{
 				title: "소셜 알림",
-				description: "유튜브 업로드, 치지직과 트위치 방송 시작 알림을 디스코드 채널로 보내요.",
+				description: "유튜브·치지직·트위치 업로드 및 방송 시작 알림",
 				action: addButton,
 			}}
 			loading={isLoading}
@@ -135,8 +135,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 				{!subscriptions || subscriptions.length === 0 ? (
 					<CollectionEmpty
 						icon={Bell}
-						title="등록된 알림이 없어요"
-						description="유튜브 업로드와 치지직, 트위치 방송 시작을 디스코드 채널로 보내는 알림을 만들어 보세요."
+						title="등록된 알림 없음"
 						action={addButton}
 					/>
 				) : (
@@ -213,8 +212,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 								>
 									{subscription.status === "failed" && (
 										<WarningBox>
-											이 알림은 전송에 계속 실패하고 있어요. 웹훅이나 대상 채널이 삭제되었을 수 있어요. 채널을 확인한 뒤 알림을
-											삭제하고 다시 추가해 주세요.
+											웹훅 또는 채널이 삭제됐을 수 있어요. 채널 확인 후 다시 추가해 주세요.
 										</WarningBox>
 									)}
 								</CollectionRow>

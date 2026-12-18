@@ -69,7 +69,7 @@ describe("DateTimePicker", () => {
 
 	it("값이 없으면 자리 안내를 보여줘요", async () => {
 		await mount(<Harness initial="" />);
-		expect(document.getElementById("dt")!.textContent).toContain("날짜와 시간을 선택해 주세요");
+		expect(document.getElementById("dt")!.textContent).toContain("날짜·시간 선택");
 	});
 
 	it("날짜를 누르면 시각은 그대로 두고 날짜만 바꿔요", async () => {

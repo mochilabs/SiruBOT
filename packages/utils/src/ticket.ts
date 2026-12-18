@@ -27,7 +27,7 @@ export const ticketConfigSchema = z.object({
 		.string()
 		.min(1, '패널 안내문을 입력해 주세요.')
 		.max(1000, '안내문은 1000자 이하여야 해요.')
-		.default('아래 버튼을 눌러 담당자와 1:1 비공개 상담 채널을 개설해요.'),
+		.default('아래 버튼을 눌러 담당자와 1:1 비공개 상담 채널을 열어 주세요.'),
 	panelChannelId: nullableSnowflake.optional().default(null),
 	panelMessageId: nullableSnowflake.optional().default(null)
 });
@@ -44,7 +44,7 @@ export const TICKET_CONFIG_DEFAULTS: TicketConfig = {
 	logChannelId: null,
 	maxOpenPerUser: 1,
 	panelTitle: '고객지원 티켓',
-	panelDescription: '아래 버튼을 눌러 담당자와 1:1 비공개 상담 채널을 개설해요.',
+	panelDescription: '아래 버튼을 눌러 담당자와 1:1 비공개 상담 채널을 열어 주세요.',
 	panelChannelId: null,
 	panelMessageId: null
 };

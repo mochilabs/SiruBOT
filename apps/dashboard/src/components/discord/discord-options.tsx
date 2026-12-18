@@ -11,7 +11,7 @@ import {
   SELECTABLE_CHANNEL_TYPES,
 } from "@/types/discord";
 
-const UNKNOWN_NAME = "이름을 불러오지 못했어요";
+const UNKNOWN_NAME = "이름 미확인";
 
 export const TEXT_CHANNEL_TYPES: readonly number[] = [
   ChannelTypeValue.GuildText,

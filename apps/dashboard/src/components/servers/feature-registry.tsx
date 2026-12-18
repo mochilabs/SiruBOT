@@ -67,56 +67,56 @@ export async function writeModuleToggle(
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ disabledModules: toggleModuleDisabled(disabledModules, moduleId, next) }),
 	});
-	if (!res.ok) throw await toApiError(res, `${getBotModule(moduleId).label} 모듈 상태를 바꾸지 못했어요.`);
+	if (!res.ok) throw await toApiError(res, `${getBotModule(moduleId).label} 모듈 상태 변경 실패`);
 }
 
 export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "channels",
 		label: "채널 권한",
-		description: "음악 고정 패널 채널과 기본 음성 채널, DJ 역할을 설정해요.",
+		description: "음악 고정 패널, 기본 음성 채널, DJ 역할",
 		icon: Hash,
 		group: "general",
 	},
 	{
 		key: "channel-features",
 		label: "채널별 기능",
-		description: "채널마다 AI 채팅, 채팅 유틸, 명령어가 동작하는지 보고 바꿔요.",
+		description: "채널별 AI 채팅·유틸·명령어 활성화",
 		icon: ListChecks,
 		group: "general",
 	},
 	{
 		key: "command-channels",
 		label: "명령어 채널",
-		description: "음악 명령어와 그 밖의 명령어를 쓸 수 있는 채널을 정해요.",
+		description: "음악·일반 명령어 허용 채널",
 		icon: SquareSlash,
 		group: "general",
 	},
 	{
 		key: "social",
 		label: "소셜 알림",
-		description: "방송과 영상 알림을 디스코드 채널로 받아요.",
+		description: "방송·영상 업로드 채널 알림",
 		icon: Bell,
 		group: "general",
 	},
 	{
 		key: "profile",
 		label: "봇 프로필",
-		description: "서버별 봇 이름과 사진, 테마를 바꿔요.",
+		description: "서버별 봇 닉네임, 아바타, 테마",
 		icon: UserRoundCog,
 		group: "general",
 	},
 	{
 		key: "assets",
 		label: "에셋",
-		description: "인사 카드 등에 쓸 이미지를 올려두고 관리해요.",
+		description: "인사 카드·커스텀 명령어 이미지 관리",
 		icon: Images,
 		group: "general",
 	},
 	{
 		key: "music",
 		label: "음악 재생",
-		description: "볼륨, 반복, 곡 전환과 재생 품질을 설정해요.",
+		description: "볼륨, 반복, 곡 전환, 재생 품질",
 		icon: Music,
 		group: "music",
 		module: "music",
@@ -124,7 +124,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "stats",
 		label: "통계",
-		description: "이 서버의 재생 기록과 순위를 봐요.",
+		description: "서버 재생 기록 및 순위",
 		icon: BarChart3,
 		group: "music",
 		module: "music",
@@ -132,7 +132,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "open-player",
 		label: "플레이어 열기",
-		description: "웹에서 재생과 대기열을 바로 조작해요.",
+		description: "웹 재생 및 대기열 제어",
 		icon: Play,
 		group: "music",
 		module: "music",
@@ -141,7 +141,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "welcome",
 		label: "환영 메시지",
-		description: "멤버가 들어오면 환영 메시지와 카드를 보내요.",
+		description: "입장 시 환영 메시지·카드 전송",
 		icon: UserPlus,
 		group: "community",
 		module: "community",
@@ -149,7 +149,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "goodbye",
 		label: "작별 메시지",
-		description: "멤버가 나가면 작별 메시지와 카드를 보내요.",
+		description: "퇴장 시 작별 메시지·카드 전송",
 		icon: UserMinus,
 		group: "community",
 		module: "community",
@@ -157,7 +157,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "role-panels",
 		label: "역할 패널",
-		description: "버튼과 선택 메뉴로 역할을 스스로 받게 해요.",
+		description: "버튼·선택 메뉴 기반 셀프 역할 부여",
 		icon: ShieldCheck,
 		group: "community",
 		module: "community",
@@ -165,7 +165,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "ticket",
 		label: "티켓",
-		description: "비공개 상담 채널을 열고 스태프가 관리해요.",
+		description: "비공개 상담 채널 생성 및 관리",
 		icon: Ticket,
 		group: "community",
 		module: "community",
@@ -173,7 +173,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "starboard",
 		label: "스타보드",
-		description: "반응이 많이 달린 메시지를 스타보드 채널에 모아요.",
+		description: "인기 메시지 자동 수집 채널",
 		icon: Star,
 		group: "community",
 		module: "community",
@@ -181,7 +181,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "jtc",
 		label: "임시 음성",
-		description: "마커 채널에 들어가면 개인 음성방을 만들어 줘요.",
+		description: "입장 시 개인 음성 채널 자동 생성",
 		icon: Volume2,
 		group: "community",
 		module: "community",
@@ -189,7 +189,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "birthday",
 		label: "생일 축하",
-		description: "생일인 멤버를 매일 정해진 시각에 카드로 축하해요.",
+		description: "지정 시각 생일 축하 카드 전송",
 		icon: Cake,
 		group: "community",
 		module: "community",
@@ -197,7 +197,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "counting",
 		label: "카운팅",
-		description: "지정 채널에서 멤버들이 숫자를 순서대로 세요.",
+		description: "지정 채널 숫자 카운팅",
 		icon: ListOrdered,
 		group: "community",
 		module: "community",
@@ -205,7 +205,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "custom-commands",
 		label: "커스텀 명령어",
-		description: "서버만의 명령어와 응답을 만들어요.",
+		description: "서버 전용 명령어 및 응답",
 		icon: SquareSlash,
 		group: "community",
 		module: "community",
@@ -213,7 +213,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "scheduled-messages",
 		label: "예약 메시지",
-		description: "정해진 시각에 채널로 메시지를 보내요.",
+		description: "지정 시각 채널 메시지 자동 전송",
 		icon: CalendarClock,
 		group: "community",
 		module: "community",
@@ -221,7 +221,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "giveaways",
 		label: "나눔",
-		description: "반응으로 참여하는 추첨 이벤트를 열어요.",
+		description: "반응 참여형 추첨 이벤트",
 		icon: Gift,
 		group: "community",
 		module: "community",
@@ -229,7 +229,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "ai",
 		label: "AI 채팅",
-		description: "멘션하면 대답할 채널 범위를 관리해요.",
+		description: "봇 멘션 응답 채널 범위",
 		icon: Bot,
 		group: "ai",
 		module: "ai",
@@ -237,7 +237,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "emoji-enlarge",
 		label: "이모지 확대",
-		description: "커스텀 이모지만으로 보낸 메시지를 크게 보여줘요.",
+		description: "단독 커스텀 이모지 확대 표시",
 		icon: SmilePlus,
 		group: "utility",
 		module: "utility",
@@ -245,7 +245,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "quote",
 		label: "메시지 인용",
-		description: "디스코드 메시지 링크를 카드로 인용해요.",
+		description: "메시지 링크 카드 인용",
 		icon: Quote,
 		group: "utility",
 		module: "utility",
@@ -253,7 +253,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "embed-fix",
 		label: "임베드 복구",
-		description: "미리보기가 깨지는 링크를 고쳐서 다시 보내줘요.",
+		description: "미리보기 깨짐 링크 자동 복구",
 		icon: Link2,
 		group: "utility",
 		module: "utility",
@@ -261,7 +261,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "flight",
 		label: "항공편 조회",
-		description: "채팅에 항공편 코드가 있으면 ✈️ 반응으로 운항 상태를 보여줘요.",
+		description: "항공편 코드 감지 시 ✈️ 운항 상태 조회",
 		icon: Plane,
 		group: "utility",
 		module: "utility",

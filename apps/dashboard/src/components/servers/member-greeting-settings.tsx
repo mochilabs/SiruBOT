@@ -12,19 +12,17 @@ import { ChannelListError } from "./settings-shared";
 
 const KIND_COPY: Record<
   GreetingKind,
-  { description: string; savedTitle: string; savedHint: string; saveError: string }
+  { description: string; savedTitle: string; saveError: string }
 > = {
   welcome: {
-    description: "멤버가 들어오면 환영 메시지와 카드를 보내요.",
-    savedTitle: "환영 메시지 설정을 저장했어요.",
-    savedHint: "멤버 입장 때 새 설정이 적용돼요.",
-    saveError: "환영 메시지 설정을 저장하지 못했어요.",
+    description: "멤버 입장 시 환영 메시지·카드 발송",
+    savedTitle: "환영 메시지 저장됨",
+    saveError: "환영 메시지 저장 실패",
   },
   goodbye: {
-    description: "멤버가 나가면 작별 메시지와 카드를 보내요.",
-    savedTitle: "작별 메시지 설정을 저장했어요.",
-    savedHint: "멤버 퇴장 때 새 설정이 적용돼요.",
-    saveError: "작별 메시지 설정을 저장하지 못했어요.",
+    description: "멤버 퇴장 시 작별 메시지·카드 발송",
+    savedTitle: "작별 메시지 저장됨",
+    saveError: "작별 메시지 저장 실패",
   },
 };
 
@@ -78,7 +76,7 @@ export function MemberGreetingSettings({
     if (waitingForChannel) return false;
     return save().then(
       () => {
-        notifySaved(copy.savedTitle, copy.savedHint);
+        notifySaved(copy.savedTitle);
         return true;
       },
       (err: unknown) => {

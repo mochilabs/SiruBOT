@@ -39,9 +39,9 @@ const REPEAT_OPTIONS: readonly SegmentedOption<GuildSettings["repeat"]>[] = [
 const TRANSITION_OPTIONS: readonly SegmentedOption<TransitionMode>[] = TRANSITION_MODES.map((value) => ({ value, label: TRANSITION_LABELS[value] }));
 
 const TRANSITION_HINTS: Record<TransitionMode, string> = {
-  off: "겹치기 없이 곡이 끝나면 다음 곡을 이어서 재생해요.",
-  crossfade: "고정 길이로 두 곡을 겹쳐서 이어줘요.",
-  automix: "곡 분석에 맞춰 자연스럽게 이어줘요.",
+  off: "겹침 없이 순차 재생",
+  crossfade: "지정 길이만큼 겹쳐 전환",
+  automix: "곡 분석 기반 자동 전환",
 };
 
 const SEGMENT_OPTIONS_META: Record<
@@ -90,8 +90,8 @@ interface MusicForm {
 }
 
 function duckingPreview(volume: number, duckLevel: number) {
-  if (duckLevel >= 1) return "TTS가 나와도 음악을 낮추지 않아요.";
-  return `TTS가 나오는 동안 음악이 ${volume}% → ${Math.round(volume * duckLevel)}%로 낮아져요.`;
+  if (duckLevel >= 1) return "TTS 재생 시 볼륨 유지";
+  return `TTS 재생 시 음악 ${volume}% → ${Math.round(volume * duckLevel)}%`;
 }
 
 const toMusicForm = (settings: GuildSettings): MusicForm => ({
@@ -115,7 +115,6 @@ type ToggleField = "enableController" | "related" | "silenceSkip" | "normalizati
 function useMusicToggle(
   field: ToggleField,
   label: string,
-  particle: "을" | "를",
   draft: MusicForm | null,
   panel: {
     saving: boolean;
@@ -129,8 +128,8 @@ function useMusicToggle(
   return useFieldToggle<Partial<MusicForm>>({
     key: `music:${field}`,
     label,
-    onCopy: `${label}${particle} 켰어요.`,
-    offCopy: `${label}${particle} 껐어요.`,
+    onCopy: `${label} 켜짐`,
+    offCopy: `${label} 꺼짐`,
     checked: value,
     locked: panel.saving,
     current: { [field]: value },
@@ -143,23 +142,23 @@ function useMusicToggle(
 }
 
 function MusicSettingsPanel({ guildId }: { guildId: string }) {
-  const panel = useSettingsPanel(guildId, toMusicForm, "음악 재생 설정을 저장했어요.");
+  const panel = useSettingsPanel(guildId, toMusicForm, "음악 재생 설정 저장됨");
   const { patch, saving, form: draft } = panel;
   const { save } = useGuildSettings(guildId);
 
-  const controller = useMusicToggle("enableController", "재생 컨트롤러 메시지", "를", draft, panel, save);
-  const related = useMusicToggle("related", "관련곡 자동 추천", "을", draft, panel, save);
-  const silenceSkip = useMusicToggle("silenceSkip", "무음 스킵", "을", draft, panel, save);
-  const normalization = useMusicToggle("normalizationEnabled", "볼륨 정규화", "를", draft, panel, save);
+  const controller = useMusicToggle("enableController", "재생 컨트롤러 메시지", draft, panel, save);
+  const related = useMusicToggle("related", "관련곡 자동 추천", draft, panel, save);
+  const silenceSkip = useMusicToggle("silenceSkip", "무음 스킵", draft, panel, save);
+  const normalization = useMusicToggle("normalizationEnabled", "볼륨 정규화", draft, panel, save);
 
   return (
     <SettingsPanel
       panel={panel}
       title="음악 재생"
-      description="반복, 관련곡, 볼륨, 곡 전환, TTS 믹싱, SponsorBlock을 설정해요."
+      description="음악 재생 및 오디오 믹싱 기본값"
       notice={
         <InfoBox>
-          <p>변경 사항은 다음 곡부터 적용돼요. 지금 재생 중인 곡의 볼륨은 /볼륨 커맨드로 바로 바꿀 수 있어요.</p>
+          <p>변경 사항은 다음 곡부터 적용돼요.</p>
         </InfoBox>
       }
     >
@@ -174,12 +173,11 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
               </Field>
               <SettingsToggleRow
                 title="재생 컨트롤러 메시지"
-                description="재생 중에 컨트롤러 메시지를 띄워요."
                 control={<InstantSwitch binding={controller} aria-label="재생 컨트롤러 메시지" />}
               />
               <SettingsToggleRow
                 title="관련곡 자동 추천"
-                description="대기열이 끝나면 비슷한 곡을 이어서 재생해요."
+                description="대기열 종료 시 유사 곡 자동 재생"
                 control={<InstantSwitch binding={related} aria-label="관련곡 자동 추천" />}
               />
             </FeatureSection>
@@ -199,7 +197,6 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
               {mode !== "off" && (
                 <Slider
                   label="크로스페이드 길이"
-                  description="0.5초 ~ 15초. 길수록 두 곡이 더 오래 겹쳐요."
                   value={form.crossfadeMs}
                   onChange={(value) => patch({ crossfadeMs: value })}
                   min={CROSSFADE_MS_RANGE.min}
@@ -215,7 +212,6 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
             <FeatureSection title="볼륨">
               <Slider
                 label="음악 볼륨"
-                description="서버 기본 음악 볼륨이에요. 다음 곡부터 적용돼요."
                 value={form.volume}
                 onChange={(value) => patch({ volume: value })}
                 min={0}
@@ -227,7 +223,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
               />
               <Slider
                 label="TTS 볼륨"
-                description="채팅 낭독과 안내 음성의 볼륨이에요."
+                description="채팅 낭독·안내 음성 볼륨"
                 value={form.ttsVolume}
                 onChange={(value) => patch({ ttsVolume: value })}
                 min={0}
@@ -255,13 +251,13 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
               <FeatureSection title="재생 품질">
                 <SettingsToggleRow
                   title="무음 스킵"
-                  description="다음 곡을 미리 받아 재생 사이의 끊김을 없애요."
+                  description="곡 끝 무음 구간 자동 생략"
                   extra={<MixerInfoTip kind="silenceSkip" />}
                   control={<InstantSwitch binding={silenceSkip} aria-label="무음 스킵" />}
                 />
                 <SettingsToggleRow
                   title="볼륨 정규화"
-                  description="첫 곡 기준으로 다음 곡들의 볼륨을 자동으로 맞춰요."
+                  description="트랙 간 음량 자동 균일화"
                   control={<InstantSwitch binding={normalization} aria-label="볼륨 정규화" />}
                 />
               </FeatureSection>
@@ -282,7 +278,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                 <Field
                   htmlFor="music-sponsorblock-segments"
                   label="건너뛸 구간"
-                  description="YouTube 영상에서 선택한 구간을 자동으로 건너뛰어요. 재생 중인 곡에는 다음 곡부터 반영돼요."
+                  description="선택한 YouTube 구간 자동 생략"
                 >
                   <SearchableSelect
                     id="music-sponsorblock-segments"
@@ -290,7 +286,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                     options={SEGMENT_OPTIONS}
                     value={form.sponsorBlockSegments}
                     onChange={(value: string[]) => patch({ sponsorBlockSegments: value as MusicForm["sponsorBlockSegments"] })}
-                    placeholder="구간을 선택하지 않으면 건너뛰지 않아요"
+                    placeholder="건너뛸 구간 선택"
                     disabled={saving}
                   />
                 </Field>

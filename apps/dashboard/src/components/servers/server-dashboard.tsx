@@ -71,12 +71,10 @@ function NotManageable() {
       className="text-sm text-muted-foreground space-y-2 border-0"
     >
       <p className="flex items-center gap-2 font-bold text-foreground">
-        <ShieldAlert size={16} className="text-warning" /> 설정은 서버 관리자만
-        변경할 수 있어요.
+        <ShieldAlert size={16} className="text-warning" /> 서버 관리 권한 필요
       </p>
       <p>
-        서버 관리자(Manage Server) 권한이 필요해요. 서버 설정에서 권한을 받은 뒤
-        다시 시도해 주세요.
+        서버 관리자(Manage Server) 권한이 필요해요.
       </p>
     </Card>
   );
@@ -176,9 +174,9 @@ export function ServerDashboard({
       await saveSettings({
         disabledModules: toggleModuleDisabled(disabledModules, activeDisabledModule.id, true),
       });
-      notifySaved(`${activeDisabledModule.label} 모듈을 켰어요.`);
+      notifySaved(`${activeDisabledModule.label} 모듈 켜짐`);
     } catch (err) {
-      notifyApiError(err, "모듈을 켜지 못했어요.");
+      notifyApiError(err, "모듈 상태 변경 실패");
     }
   };
 
@@ -294,7 +292,7 @@ export function ServerDashboard({
                   <ModuleIcon id={activeDisabledModule.id} className="mr-1" />
                   {activeDisabledModule.label}
                 </span>{" "}
-                모듈이 꺼져 있어요.
+                모듈 꺼짐
               </FeatureOffNotice>
             )}
             {SERVER_TABS.map((item) => (
@@ -326,8 +324,8 @@ export function ServerDashboard({
       <Dialog open={pendingNav !== null} onOpenChange={(open) => { if (!open && !savingBeforeLeave) setPendingNav(null); }}>
         <DialogContent showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>저장하지 않은 변경 사항이 있어요</DialogTitle>
-            <DialogDescription>다른 화면으로 가기 전에 변경 사항을 저장하거나 취소해 주세요.</DialogDescription>
+            <DialogTitle>저장하지 않은 변경 사항</DialogTitle>
+            <DialogDescription>이동하기 전에 변경 사항을 저장할까요?</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" className="min-h-11" disabled={savingBeforeLeave} onClick={() => setPendingNav(null)}>

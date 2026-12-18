@@ -11,7 +11,7 @@ const rolesResponseSchema = z.object({
   roles: z.array(guildRoleItemSchema),
 });
 
-const ROLES_FALLBACK = "봇에서 역할 목록을 불러오지 못했어요.";
+const ROLES_FALLBACK = "역할 목록 불러오기 실패";
 
 export const GET = createGuildApiHandler({
   role: "manage",

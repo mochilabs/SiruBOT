@@ -98,13 +98,13 @@ export function TemplateEditor({ guildId, value, onChange, sample, disabled = fa
 		<div className="flex flex-col gap-2">
 			<Field
 				label="알림 메시지"
-				description="비워 두면 임베드만 전송해요. {title}, {url}, {author} 변수와 채널, 역할 멘션을 넣을 수 있어요."
+				description="비워 두면 임베드만 전송"
 			>
 				<Textarea
 					ref={textareaRef}
 					value={value}
 					onChange={(event) => onChange(event.target.value)}
-					placeholder={`예: {author}이(가) 방송을 시작했어요! {url}`}
+					placeholder="예: {author} 방송 시작! {url}"
 					rows={3}
 					disabled={disabled}
 				/>

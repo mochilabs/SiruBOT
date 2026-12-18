@@ -38,21 +38,21 @@ export function socialTemplateIssue(template: string): string | null {
 	const variables = SOCIAL_TEMPLATE_VARIABLES.map((variable) => `{${variable}}`).join(' ');
 	for (const match of template.matchAll(CURLY_TOKEN_PATTERN)) {
 		if (!(SOCIAL_TEMPLATE_VARIABLES as readonly string[]).includes(match[1])) {
-			return `알 수 없는 변수 {${match[1]}}예요. 사용 가능한 변수: ${variables}`;
+			return `알 수 없는 변수 {${match[1]}}이에요. 사용 가능한 변수: ${variables}`;
 		}
 	}
-	if (/@(everyone|here)\b/i.test(template)) return '@everyone·@here는 템플릿에 쓸 수 없어요. 역할 알림은 <@&역할ID>로 넣어요.';
-	if (/<@\d{17,20}>/.test(template)) return '사용자 멘션은 지원하지 않아요. 채널 <#채널ID> 또는 역할 <@&역할ID>만 써요.';
+	if (/@(everyone|here)\b/i.test(template)) return '@everyone·@here는 템플릿에 사용할 수 없어요. 역할 알림은 <@&역할ID>로 입력해 주세요.';
+	if (/<@\d{17,20}>/.test(template)) return '사용자 멘션은 지원하지 않아요. 채널 <#채널ID> 또는 역할 <@&역할ID>만 사용해 주세요.';
 	for (const match of template.matchAll(MENTION_LIKE_PATTERN)) {
 		const token = match[0];
 		if (token.startsWith('<#')) {
-			if (!CHANNEL_MENTION_PATTERN.test(token)) return '채널 멘션 형식이 올바르지 않아요. <#채널ID> 형태로 넣어요.';
+			if (!CHANNEL_MENTION_PATTERN.test(token)) return '채널 멘션 형식이 올바르지 않아요. <#채널ID> 형태로 입력해 주세요.';
 		} else if (token.startsWith('<@&')) {
-			if (!ROLE_MENTION_PATTERN.test(token)) return '역할 멘션 형식이 올바르지 않아요. <@&역할ID> 형태로 넣어요.';
+			if (!ROLE_MENTION_PATTERN.test(token)) return '역할 멘션 형식이 올바르지 않아요. <@&역할ID> 형태로 입력해 주세요.';
 		} else if (token.startsWith('<@')) {
-			return '사용자 멘션은 지원하지 않아요. 채널 <#채널ID> 또는 역할 <@&역할ID>만 써요.';
+			return '사용자 멘션은 지원하지 않아요. 채널 <#채널ID> 또는 역할 <@&역할ID>만 사용해 주세요.';
 		} else if (token.startsWith('<:')) {
-			return '커스텀 이모지는 아직 지원하지 않아요. 유니코드 이모지는 그대로 쓸 수 있어요.';
+			return '커스텀 이모지는 아직 지원하지 않아요. 유니코드 이모지는 그대로 사용할 수 있어요.';
 		}
 	}
 	return null;
@@ -70,7 +70,7 @@ export function extractSocialTemplateRoleIds(template: string): string[] {
 export const socialMessageTemplateSchema = z
 	.string()
 	.trim()
-	.min(1, '템플릿이 비었어요. 알림 문구를 쓰지 않을 거면 그냥 비워 두세요.')
+	.min(1, '템플릿이 비어 있어요. 알림 문구를 쓰지 않으려면 비워 주세요.')
 	.max(SOCIAL_TEMPLATE_MAX_LENGTH)
 	.superRefine((template, ctx) => {
 		const issue = socialTemplateIssue(template);
@@ -83,9 +83,9 @@ export type SocialSubscriptionStatus = z.infer<typeof socialSubscriptionStatusSc
 export const socialWebhookNameSchema = z
 	.string()
 	.trim()
-	.min(1, '웹훅 표시명은 1자 이상이어야 해요. 기본 이름으로 쓸 거면 비워 두세요.')
+	.min(1, '웹훅 표시명은 1자 이상이어야 해요. 기본 이름을 쓰려면 비워 주세요.')
 	.max(80, '웹훅 표시명은 80자 이하여야 해요.')
-	.refine((name) => !/discord|clyde/i.test(name), { message: '웹훅 표시명에는 discord·clyde를 쓸 수 없어요 (Discord 규칙).' });
+	.refine((name) => !/discord|clyde/i.test(name), { message: '웹훅 표시명에는 discord·clyde를 사용할 수 없어요 (Discord 규칙).' });
 
 export const socialWebhookAvatarUrlSchema = z
 	.string()
@@ -141,7 +141,7 @@ export const socialWebhookCreateResponseSchema = z.object({
 		.string()
 		.min(20)
 		.max(128)
-		.regex(/^[\w-]+$/, '웹훅 token 형식이 올바르지 않아요.')
+		.regex(/^[\w-]+$/, '웹훅 토큰 형식이 올바르지 않아요.')
 		.optional()
 });
 export type SocialWebhookCreateResponse = z.infer<typeof socialWebhookCreateResponseSchema>;

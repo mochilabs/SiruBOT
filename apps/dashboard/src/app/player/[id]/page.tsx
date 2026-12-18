@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "음악 플레이어",
-  description: "실시간 재생 상태를 확인하고 곡을 검색해 바로 재생해요.",
+  description: "실시간 음악 재생 및 대기열 제어",
   robots: { index: false },
 };
 
@@ -43,14 +43,11 @@ export default async function PlayerPage({
   if (membership.status !== "ok" || !membership.isMember) {
     return (
       <Container>
-        <PageHeader
-          title="음악 플레이어"
-          description="이 페이지는 서버 멤버만 사용할 수 있어요."
-        />
+        <PageHeader title="음악 플레이어" />
         <p className="rounded-card border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
           {membership.status === "unavailable"
-            ? "Discord 상태가 좋지 않아 멤버십을 확인하지 못했어요. 잠시 후 다시 시도해 주세요."
-            : "이 서버의 멤버만 실시간 플레이어를 사용할 수 있어요. 서버에 접속한 뒤 다시 시도해 주세요."}
+            ? "Discord 응답이 지연되고 있어요. 잠시 후 다시 시도해 주세요."
+            : "서버 멤버만 접근할 수 있어요."}
         </p>
       </Container>
     );
@@ -58,10 +55,7 @@ export default async function PlayerPage({
 
   return (
     <Container>
-      <PageHeader
-        title="음악 플레이어"
-        description="실시간으로 보고 바로 재생해요."
-      >
+      <PageHeader title="음악 플레이어">
         {membership.manageable && (
           <Link
             href={`/servers/${id}`}

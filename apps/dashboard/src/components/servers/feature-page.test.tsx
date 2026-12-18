@@ -12,7 +12,7 @@ let root: Root;
 
 const render = (node: ReactNode) => act(async () => root.render(node));
 const header = { icon: <span aria-hidden />, title: "임시 음성", description: "설명" };
-const DEFAULT_OFF_NOTICE = "꺼져 있어요. 설정은 미리 바꿔둘 수 있고, 켜면 바로 적용돼요.";
+const DEFAULT_OFF_NOTICE = "비활성화됨 — 변경한 설정은 활성화 시 적용돼요.";
 
 beforeEach(() => {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

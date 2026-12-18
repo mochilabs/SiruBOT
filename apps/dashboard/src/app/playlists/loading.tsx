@@ -11,10 +11,7 @@ export default function PlaylistsLoading() {
 				플레이리스트를 불러오는 중...
 			</span>
 
-			<PageHeader
-				title="플레이리스트"
-				description="내 플레이리스트를 만들고 곡 순서를 편집할 수 있어요."
-			/>
+			<PageHeader title="플레이리스트" />
 
 			<ListDetailLayout
 				listLabel="플레이리스트 목록 불러오는 중"

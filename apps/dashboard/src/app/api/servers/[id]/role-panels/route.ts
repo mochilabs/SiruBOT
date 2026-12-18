@@ -46,7 +46,7 @@ export const POST = createGuildApiHandler({
         title: data.title ?? "역할 패널",
         description:
           data.description ??
-          "아래 버튼을 눌러 원하는 역할을 받거나 해제하세요.",
+          "아래 버튼을 눌러 원하는 역할을 받거나 해제해 주세요.",
         imageUrl: data.imageUrl ?? null,
         imageLayout: data.imageLayout,
         imagePosition: data.imagePosition,

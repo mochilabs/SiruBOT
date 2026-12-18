@@ -57,17 +57,11 @@ function AssetsPanel({ guildId }: { guildId: string }) {
     const accepted: File[] = [];
     for (const file of files) {
       if (!(ASSET_ALLOWED_MIME as readonly string[]).includes(file.type)) {
-        toast.error(
-          `\`${file.name}\` 파일은 지원하지 않는 형식이에요.`,
-          "PNG, JPEG, WebP, GIF 이미지만 올릴 수 있어요.",
-        );
+        toast.error(`\`${file.name}\` 지원하지 않는 형식`, "PNG, JPEG, WebP, GIF만 지원");
         continue;
       }
       if (file.size > ASSET_MAX_BYTES) {
-        toast.error(
-          `\`${file.name}\` 파일이 너무 커요.`,
-          "이미지 하나당 최대 8MB까지 올릴 수 있어요.",
-        );
+        toast.error(`\`${file.name}\` 파일 크기 초과`, "파일당 최대 8MB");
         continue;
       }
       accepted.push(file);
@@ -89,7 +83,7 @@ function AssetsPanel({ guildId }: { guildId: string }) {
   const handleRename = async (asset: GuildAsset) => {
     const name = draftName.trim();
     if (!name) {
-      toast.error("이미지 이름을 입력해 주세요.");
+      toast.error("이미지 이름 입력 필요");
       return;
     }
     await withPending(setSavingName, async () => {
@@ -104,12 +98,12 @@ function AssetsPanel({ guildId }: { guildId: string }) {
   const handleCopyUrl = async (asset: GuildAsset) => {
     try {
       await navigator.clipboard.writeText(asset.url);
-      toast.success("이미지 주소를 복사했어요.");
+      toast.success("이미지 주소 복사됨");
       setCopiedId(asset.id);
       window.clearTimeout(copiedTimerRef.current);
       copiedTimerRef.current = window.setTimeout(() => setCopiedId(null), 1600);
     } catch {
-      toast.error("이미지 주소를 복사하지 못했어요.");
+      toast.error("이미지 주소 복사 실패");
     }
   };
 
@@ -139,7 +133,7 @@ function AssetsPanel({ guildId }: { guildId: string }) {
     <FeaturePage
       header={{
         title: "에셋",
-        description: "커스텀 명령어의 썸네일과 갤러리에 쓰는 이미지를 한곳에서 관리해요.",
+        description: "커스텀 명령어용 이미지 관리",
         action: (
           <>
             <input
@@ -161,13 +155,12 @@ function AssetsPanel({ guildId }: { guildId: string }) {
       <CollectionSection
         title="이미지 목록"
         count={`${assets.length}개`}
-        footer="PNG, JPEG, WebP, GIF 형식으로 이미지 하나당 최대 8MB까지 올릴 수 있어요. 삭제하면 그 주소를 쓰는 명령어 이름을 알려드려요."
+        footer="PNG · JPEG · WebP · GIF, 파일당 최대 8MB"
       >
       {assets.length === 0 ? (
         <CollectionEmpty
           icon={Images}
-          title="등록된 이미지가 없어요"
-          description="이미지를 올리면 커스텀 명령어의 썸네일과 갤러리에서 바로 쓸 수 있어요."
+          title="등록된 이미지 없음"
           action={uploadButton()}
         />
       ) : (

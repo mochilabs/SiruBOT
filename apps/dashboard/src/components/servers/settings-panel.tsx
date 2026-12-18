@@ -21,7 +21,7 @@ export function useSettingsPanel<T extends Partial<GuildSettings>>(guildId: stri
 			else notifySaved(savedMessage, savedHint);
 			return true;
 		} catch (err) {
-			notifyApiError(err, "저장에 실패했어요.");
+			notifyApiError(err, "저장 실패");
 			return false;
 		}
 	};
@@ -42,7 +42,7 @@ export interface SettingsPanelState<T> {
 interface SettingsPanelProps<T> {
 	panel: SettingsPanelState<T>;
 	title: string;
-	description: string;
+	description?: string;
 	action?: ReactNode;
 	notice?: ReactNode;
 	toggle?: InstantToggleBinding;

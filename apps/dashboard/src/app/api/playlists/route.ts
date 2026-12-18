@@ -49,7 +49,7 @@ export const POST = createGuildApiHandler({
         return NextResponse.json(
           {
             error:
-              '"즐겨찾기"라는 이름의 플레이리스트는 추가로 생성할 수 없어요.',
+              '"즐겨찾기" 이름의 플레이리스트는 추가로 생성할 수 없어요.',
           },
           { status: 400 },
         );
@@ -67,7 +67,7 @@ export const POST = createGuildApiHandler({
 
       if (outcome.kind === "limit") {
         return NextResponse.json(
-          { error: `플레이리스트는 최대 ${MAX_PLAYLISTS_PER_USER}개까지 만들 수 있어요.` },
+          { error: `플레이리스트는 최대 ${MAX_PLAYLISTS_PER_USER}개까지 생성할 수 있어요.` },
           { status: 400 },
         );
       }

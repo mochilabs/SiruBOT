@@ -88,12 +88,9 @@ function PlaylistsContent() {
 	if (listError) {
 		return (
 			<Container>
-				<PageHeader
-					title="플레이리스트"
-					description="내 플레이리스트를 만들고 곡 순서를 편집할 수 있어요."
-				/>
+				<PageHeader title="플레이리스트" />
 				<ErrorPanel
-					title="플레이리스트를 불러오지 못했어요"
+					title="플레이리스트 불러오기 실패"
 					onRetry={() => { void mutateList(); }}
 				/>
 			</Container>
@@ -102,10 +99,7 @@ function PlaylistsContent() {
 
 	return (
 		<Container>
-			<PageHeader
-				title="플레이리스트"
-				description="내 플레이리스트를 만들고 곡 순서를 편집할 수 있어요."
-			/>
+			<PageHeader title="플레이리스트" />
 
 			<ListDetailLayout
 				listLabel="플레이리스트 목록"
@@ -207,8 +201,7 @@ function PlaylistsContent() {
 				onConfirm={confirmDeletePlaylist}
 				loading={loadingSubmit}
 			>
-				정말 <strong>{deletePlaylistTarget?.name ?? ""}</strong> 플레이리스트를 삭제하시겠어요?<br />
-				이 작업은 되돌릴 수 없으며 소속된 트랙 정보도 모두 함께 지워집니다.
+				<strong>{deletePlaylistTarget?.name ?? ""}</strong> 플레이리스트와 포함된 곡을 모두 삭제해요. 되돌릴 수 없어요.
 			</ConfirmDeleteModal>
 
 			<ConfirmDeleteModal
@@ -218,8 +211,7 @@ function PlaylistsContent() {
 				onConfirm={confirmRemoveTrack}
 				loading={loadingSubmit}
 			>
-				정말 <strong>{removeTrackTarget?.title ?? lastRemoveTitle.current}</strong> 곡을 삭제할까요?<br />
-				이 플레이리스트에서만 제거되며 곡 자체는 남아있어요.
+				<strong>{removeTrackTarget?.title ?? lastRemoveTitle.current}</strong>을(를) 이 플레이리스트에서 제거해요.
 			</ConfirmDeleteModal>
 
 			<ConfirmDeleteModal
@@ -229,8 +221,7 @@ function PlaylistsContent() {
 				onConfirm={confirmRemoveTracks}
 				loading={loadingSubmit}
 			>
-				선택한 <strong>{removeTrackIds?.length ?? lastRemoveCount.current}곡</strong>을 삭제할까요?<br />
-				이 플레이리스트에서만 제거되며 곡 자체는 남아있어요.
+				선택한 <strong>{removeTrackIds?.length ?? lastRemoveCount.current}곡</strong>을 이 플레이리스트에서 제거해요.
 			</ConfirmDeleteModal>
 		</Container>
 	);

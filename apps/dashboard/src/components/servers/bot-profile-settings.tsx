@@ -31,7 +31,7 @@ const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/gif,image/webp";
 
 function describeApplyError(error: string): string {
   if (error === "missing_permission") {
-    return "봇에게 닉네임 변경 권한이 없어요. 서버에서 봇 역할에 권한을 추가해 주세요.";
+    return "봇에 닉네임 변경 권한이 없어요. 서버 역할 설정에서 권한을 추가해 주세요.";
   }
   return error;
 }
@@ -48,7 +48,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
   const toast = useToast();
   const { profile, refreshFailed, isLoading, error, saving, save, reload } =
     useBotProfile(guildId);
-  const theme = useSettingsPanel(guildId, toThemeForm, "봇 테마를 저장했어요.");
+  const theme = useSettingsPanel(guildId, toThemeForm, "봇 테마 저장됨");
 
   const [nickname, setNickname] = useState("");
   const [nicknameTouched, setNicknameTouched] = useState(false);
@@ -98,11 +98,11 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
   const handleAvatarPick = (file: File | null) => {
     if (!file) return;
     if (file.size > MAX_AVATAR_BYTES) {
-      toast.error("이미지가 너무 커요. 최대 3MB까지 올릴 수 있어요.");
+      toast.error("이미지 크기 초과 (최대 3MB)");
       return;
     }
     if (!ACCEPTED_IMAGE_TYPES.split(",").includes(file.type)) {
-      toast.error("PNG, JPEG, GIF, WebP 이미지만 지원해요.");
+      toast.error("PNG, JPEG, GIF, WebP만 지원");
       return;
     }
     if (shouldSkipCrop(file)) {
@@ -116,11 +116,11 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
   const handleBannerPick = (file: File | null) => {
     if (!file) return;
     if (file.size > MAX_AVATAR_BYTES) {
-      toast.error("이미지가 너무 커요. 최대 3MB까지 올릴 수 있어요.");
+      toast.error("이미지 크기 초과 (최대 3MB)");
       return;
     }
     if (!ACCEPTED_IMAGE_TYPES.split(",").includes(file.type)) {
-      toast.error("PNG, JPEG, GIF, WebP 이미지만 지원해요.");
+      toast.error("PNG, JPEG, GIF, WebP만 지원");
       return;
     }
     if (shouldSkipCrop(file)) {
@@ -165,10 +165,10 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
       setAvatarReset(false);
       setBannerFile(null);
       setBannerReset(false);
-      toast.success("봇 프로필을 저장했어요.", "봇이 Discord에 곧 적용해요.");
+      toast.success("봇 프로필 저장됨", "Discord 반영까지 잠시 소요");
       return true;
     } catch (err) {
-      notifyApiError(err, "저장에 실패했어요.");
+      notifyApiError(err, "저장 실패");
       return false;
     }
   };
@@ -180,10 +180,10 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
     if (!themeDirty) return true;
     try {
       await themeSubmit();
-      notifySaved("봇 테마를 저장했어요.");
+      notifySaved("봇 테마 저장됨");
       return true;
     } catch (err) {
-      notifyApiError(err, "테마 저장에 실패했어요.");
+      notifyApiError(err, "테마 저장 실패");
       return false;
     }
   };
@@ -191,15 +191,15 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
   if (!profile) {
     return (
       <FeaturePage
-        header={{ title: "봇 프로필", description: "봇이 이 서버에서 보여질 이름과 프로필 사진을 관리해요." }}
+        header={{ title: "봇 프로필", description: "서버 전용 봇 이름·프로필 사진 관리" }}
         loading={!error && isLoading}
         error={error}
         onRetry={reload}
       >
         <WarningBox>
           {refreshFailed
-            ? "봇에서 최신 프로필 상태를 받지 못했어요. 봇이 서버에 접속해 있는지 확인하고 다시 시도해 주세요."
-            : "봇이 이 서버의 프로필 상태를 아직 보내지 않았어요. 봇 접속 상태를 확인하고 잠시 후 시도해 주세요."}{" "}
+            ? "최신 프로필 상태 불러오기 실패"
+            : "상태 동기화 대기 중"}{" "}
           <RetryLink onRetry={reload} />
         </WarningBox>
       </FeaturePage>
@@ -222,21 +222,21 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
     profile.guildAvatarUrl ??
     profile.globalAvatarUrl;
   const previewCaption = avatarPreviewUrl
-    ? "새 아바타 미리보기예요. 저장하면 이 서버에서만 보여요."
+    ? "새 아바타 미리보기 (미저장)"
     : avatarReset
-      ? "기본 아바타로 초기화되고 있어요."
+      ? "기본 아바타로 초기화 중"
       : profile.guildAvatarUrl
-        ? "이 서버 전용 아바타를 사용 중이에요."
-        : "전역(앱) 아바타를 그대로 사용 중이에요. 이 서버에만 다른 사진을 넣을 수 있어요.";
+        ? "서버 전용 아바타 사용 중"
+        : "기본 아바타 사용 중";
   const bannerPreview =
     bannerPreviewUrl ?? (bannerReset ? null : profile.guildBannerUrl);
   const bannerCaption = bannerPreviewUrl
-    ? "새 배너 미리보기예요. 16:5 비율로 잘려요. 저장하면 이 서버에서만 보여요."
+    ? "새 배너 미리보기 (미저장)"
     : bannerReset
-      ? "배너를 제거하고 있어요."
+      ? "배너 제거 중"
       : profile.guildBannerUrl
-        ? "이 서버 전용 배너를 사용 중이에요."
-        : "배너 없음. 이 서버 전용 배너를 설정할 수 있어요.";
+        ? "서버 전용 배너 사용 중"
+        : undefined;
   const lastApplyError =
     profile.lastApply && !profile.lastApply.ok && profile.lastApply.error
       ? describeApplyError(profile.lastApply.error)
@@ -257,7 +257,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
     <SettingsPanel
       panel={panel}
       title="봇 프로필"
-      description="이 서버에서 보이는 봇의 이름, 프로필 사진, 배너와 메시지 테마 색을 설정해요. 다른 서버에는 영향이 없어요."
+      description="서버 전용 봇 이름, 프로필 사진, 배너, 테마 색 설정"
       notice={
         <AvatarCropModal
           source={cropSource?.file ?? null}
@@ -271,14 +271,13 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
         <>
       {lastApplyError && (
         <WarningBox>
-          봇이 마지막 프로필 적용에 실패했어요: {lastApplyError}
+          프로필 적용 실패: {lastApplyError}
         </WarningBox>
       )}
 
       {refreshFailed && (
         <WarningBox>
-          봇에서 최신 상태를 받지 못해 마지막으로 확인한 닉네임과 사진을 표시하고
-          있어요.{" "}
+          최신 프로필 상태 불러오기 실패 (마지막 확인 정보 표시){" "}
           <RetryLink onRetry={reload} />
         </WarningBox>
       )}
@@ -344,8 +343,8 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
           label="서버 닉네임"
           description={
             nicknameDisabled
-              ? "봇에게 닉네임 변경 권한(CHANGE_NICKNAME)이 없어 변경할 수 없어요. 서버 역할 설정에서 권한을 추가하면 쓸 수 있어요."
-              : "빈 칸으로 저장하면 봇 사용자명으로 표시돼요."
+              ? "닉네임 변경 권한 없음 (서버 역할 설정 필요)"
+              : "빈 칸 저장 시 봇 사용자명 표시"
           }
         >
           {({ id, describedBy }) => (
@@ -361,10 +360,6 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
               className="max-w-sm"
             />
             <p className="text-xs text-muted-foreground">
-              {profile.nickname
-                ? `현재 "${profile.nickname}"(으)로 표시 중이에요`
-                : `닉네임 없음. 사용자명 "${profile.username}"으로 표시 중이에요`}
-              {", "}
               {nickname.length}/{MAX_NICKNAME_LENGTH}
             </p>
             <Button
@@ -384,7 +379,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
           {theme.form && (
             <FeatureSection title="봇 테마">
               <p className="text-xs text-muted-foreground sm:text-sm">
-                봇 메시지의 강조선, 진행바, 아이콘 이모지, 프로필 카드 색이 함께 바뀌어요. 역할 패널처럼 색을 직접 정한 기능은 그 색을 그대로 써요.
+                메시지 강조선·진행바·카드 테마 색 일괄 적용
               </p>
               <ThemePresetPicker
                 value={theme.form.themePreset}
@@ -408,9 +403,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground">
                 <ImagePlus className="h-5 w-5" aria-hidden />
-                <span className="text-xs">
-                  배너 없음, 공개 서버 목록 등에 떠요
-                </span>
+                <span className="text-xs">배너 없음</span>
               </div>
             )}
           </div>

@@ -46,7 +46,7 @@ export function ServerMobileNav({
       >
         <SheetHeader className="sr-only">
           <SheetTitle>{label}</SheetTitle>
-          <SheetDescription>바꾸고 싶은 기능을 골라요.</SheetDescription>
+          <SheetDescription>이동할 기능 선택</SheetDescription>
         </SheetHeader>
         {header && (
           <div className="shrink-0 border-b border-border-subtle p-2 pt-[max(0.5rem,env(safe-area-inset-top))]">

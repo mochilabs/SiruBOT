@@ -64,7 +64,7 @@ export function GreetingPreviewSection({
             size="sm"
             active={snapEnabled}
             aria-pressed={snapEnabled}
-            title="가이드선에 붙이기 (드래그 중 Alt를 누르면 잠시 꺼져요)"
+            title="가이드선 스냅 (Alt로 일시 해제)"
             onClick={onToggleSnap}
             disabled={saving}
           >
@@ -105,7 +105,7 @@ export function GreetingPreviewSection({
         )}
         {!previewSrc && (
           <p className="absolute inset-0 grid place-items-center text-sm font-medium text-muted-foreground">
-            {previewError ? "미리보기를 그리지 못했어요" : "미리보기를 그리는 중이에요"}
+            {previewError ? "미리보기 생성 실패" : "미리보기 생성 중..."}
           </p>
         )}
         <canvas
@@ -114,7 +114,7 @@ export function GreetingPreviewSection({
           height={CARD_H}
           className="absolute inset-0 size-full cursor-crosshair touch-none"
           role="img"
-          aria-label="인사 카드 미리보기, 레이어를 클릭해 선택하고 드래그로 옮겨요"
+          aria-label="인사 카드 미리보기 (레이어 클릭 선택 · 드래그 이동)"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
@@ -161,17 +161,12 @@ export function GreetingPreviewSection({
       )}
       {animated && autoPaused && (
         <p className="pt-1 text-2xs text-muted-foreground">
-          미리보기가 느려 재생을 멈췄어요. 레이어를 줄인 뒤 다시 재생해 주세요. 실제 저장된 카드는 서버에서 렌더링돼요.
-        </p>
-      )}
-      {animated && (
-        <p className="pt-1 text-2xs text-muted-foreground">
-          움직이는 카드는 애니메이션 WebP로 보내요. 동작 줄이기를 켠 사용자에게는 정지 이미지로 보여요.
+          렌더링 지연으로 일시정지됨 (저장 시 서버에서 정상 생성)
         </p>
       )}
       {previewError && previewSrc && (
         <p className="pt-1 text-2xs text-muted-foreground">
-          최근 변경을 미리보기에 반영하지 못했어요. 저장된 카드는 서버가 그려요.
+          미리보기 갱신 실패 (저장에는 영향 없음)
         </p>
       )}
     </div>

@@ -8,7 +8,7 @@ import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 import type { DiscordChannelSummary, DiscordRoleSummary } from "@/types/discord";
 import type { GuildSettings } from "@/types/settings";
-const settingsFetcher = createApiFetcher<GuildSettings>("설정을 불러오지 못했어요.", { sessionRetry: true });
+const settingsFetcher = createApiFetcher<GuildSettings>("설정 불러오기 실패", { sessionRetry: true });
 
 export function useGuildSettings(guildId: string, enabled = true) {
 	const { data, error, isLoading, mutate, guildUrl, redirectToLogin } = useGuildResource<GuildSettings>(guildId, "/settings", {
@@ -25,7 +25,7 @@ export function useGuildSettings(guildId: string, enabled = true) {
 				body: JSON.stringify(patch),
 			});
 			if (!res.ok) {
-				const apiError = await toApiError(res, "설정을 저장하지 못했어요.");
+				const apiError = await toApiError(res, "설정 저장 실패");
 				if (apiError.status === 401) redirectToLogin();
 				throw apiError;
 			}
@@ -47,7 +47,7 @@ export function useGuildSettings(guildId: string, enabled = true) {
 	return {
 		settings: data ?? null,
 		isLoading,
-		error: error ? toError(error, "설정을 불러오지 못했어요.") : null,
+		error: error ? toError(error, "설정 불러오기 실패") : null,
 		saving,
 		save,
 		syncCache,
@@ -96,8 +96,8 @@ export interface RolesPayload {
 	roles: DiscordRoleSummary[];
 }
 
-const channelsFetcher = createApiFetcher<ChannelsPayload>("목록을 불러오지 못했어요.", { sessionRetry: true });
-const rolesFetcher = createApiFetcher<RolesPayload>("목록을 불러오지 못했어요.", { sessionRetry: true });
+const channelsFetcher = createApiFetcher<ChannelsPayload>("목록 불러오기 실패", { sessionRetry: true });
+const rolesFetcher = createApiFetcher<RolesPayload>("목록 불러오기 실패", { sessionRetry: true });
 
 export function useGuildChannels(guildId: string, enabled = true) {
 	const { data, error, isLoading, mutate } = useGuildResource<ChannelsPayload>(guildId, "/channels", { enabled, fetcher: channelsFetcher });
@@ -105,7 +105,7 @@ export function useGuildChannels(guildId: string, enabled = true) {
 	return {
 		channels: data?.channels ?? null,
 		isLoading,
-		error: error ? toError(error, "채널 목록을 불러오지 못했어요.") : null,
+		error: error ? toError(error, "채널 목록 불러오기 실패") : null,
 		reload: () => void mutate(),
 	};
 }
@@ -116,7 +116,7 @@ export function useGuildRoles(guildId: string, enabled = true) {
 	return {
 		roles: data?.roles ?? null,
 		isLoading,
-		error: error ? toError(error, "역할 목록을 불러오지 못했어요.") : null,
+		error: error ? toError(error, "역할 목록 불러오기 실패") : null,
 		reload: () => void mutate(),
 	};
 }

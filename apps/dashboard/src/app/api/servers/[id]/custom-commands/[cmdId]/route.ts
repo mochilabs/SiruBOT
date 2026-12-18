@@ -32,7 +32,7 @@ export const PATCH = createGuildApiHandler({
     });
     if (!existing) {
       return NextResponse.json(
-        { error: "찾을 수 없는 커스텀 명령어예요." },
+        { error: "커스텀 명령어를 찾을 수 없어요." },
         { status: 404 },
       );
     }
@@ -55,7 +55,7 @@ export const PATCH = createGuildApiHandler({
         });
         if (duplicate) {
           return NextResponse.json(
-            { error: "이미 있는 이름이에요." },
+            { error: "이미 사용 중인 이름이에요." },
             { status: 409 },
           );
         }
@@ -97,7 +97,7 @@ export const DELETE = createGuildApiHandler({
     });
     if (!existing) {
       return NextResponse.json(
-        { error: "찾을 수 없는 커스텀 명령어예요." },
+        { error: "커스텀 명령어를 찾을 수 없어요." },
         { status: 404 },
       );
     }

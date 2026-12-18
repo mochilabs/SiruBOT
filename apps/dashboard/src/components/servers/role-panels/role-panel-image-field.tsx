@@ -57,7 +57,7 @@ export function RolePanelImageField({
         const asset = await uploadAssetFile(guildId, file);
         setImageUrl(asset.url);
       } catch (err) {
-        notifyApiError(err, "이미지를 업로드하지 못했어요.");
+        notifyApiError(err, "이미지 업로드 실패");
       }
     });
   };
@@ -65,7 +65,7 @@ export function RolePanelImageField({
   return (
     <Field
       label="이미지와 강조색"
-      description="이미지는 선택이에요 (PNG, JPEG, WebP, GIF 최대 8MB). 강조색은 메시지 왼쪽 테두리 색이에요."
+      description="PNG, JPEG, WebP, GIF · 최대 8MB"
     >
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -153,10 +153,9 @@ export function RolePanelImageField({
             </Select>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1.5" title={imageLayout === "thumbnail" ? "섬네일 레이아웃에서는 위치가 고정돼요." : undefined}>
             <span className="text-xs font-medium text-muted-foreground">
               이미지 위치
-              {imageLayout === "thumbnail" ? " (섬네일은 고정)" : ""}
             </span>
             <Select
               value={imagePosition}

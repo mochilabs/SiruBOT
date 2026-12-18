@@ -21,7 +21,7 @@ export function registerTtsRoutes(fastify: FastifyInstance, deps: TtsProxyDeps):
 	const cache = new BoundedMap<string, { at: number; items: VoiceItem[] }>(CACHE_MAX);
 
 	fastify.get<{ Querystring: { lang?: string; q?: string } }>('/v1/tts/voices', async (request, reply) => {
-		if (!base) return reply.code(503).send({ error: 'tts_unavailable', message: 'TTS 서버가 설정되지 않았어요.' });
+		if (!base) return reply.code(503).send({ error: 'tts_unavailable', message: 'TTS 서버 미설정' });
 		const params = new URLSearchParams({ page_size: String(VOICES_PAGE_SIZE) });
 		const lang = (request.query.lang ?? '').trim().toLowerCase().slice(0, 16);
 		const q = (request.query.q ?? '').trim().slice(0, 50);
@@ -34,7 +34,7 @@ export function registerTtsRoutes(fastify: FastifyInstance, deps: TtsProxyDeps):
 
 		try {
 			const res = await fetch(`${base}/v1/voices?${key}`, { signal: AbortSignal.timeout(5_000) });
-			if (!res.ok) return reply.code(502).send({ error: 'tts_upstream', message: '음성 목록을 불러오지 못했어요.' });
+			if (!res.ok) return reply.code(502).send({ error: 'tts_upstream', message: '음성 목록 불러오기 실패' });
 			const body = (await res.json()) as { items?: unknown };
 			const items: VoiceItem[] = [];
 			for (const item of Array.isArray(body.items) ? body.items : []) {
@@ -53,7 +53,7 @@ export function registerTtsRoutes(fastify: FastifyInstance, deps: TtsProxyDeps):
 			}
 			return reply.send({ items });
 		} catch {
-			return reply.code(502).send({ error: 'tts_unreachable', message: 'TTS 서버에 연결하지 못했어요.' });
+			return reply.code(502).send({ error: 'tts_unreachable', message: 'TTS 서버 연결 실패' });
 		}
 	});
 }

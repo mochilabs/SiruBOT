@@ -11,9 +11,9 @@ type PlaylistFormMode = "create" | "edit";
 const MODE_COPY: Record<PlaylistFormMode, { title: string; namePlaceholder?: string; descLabel: string; descPlaceholder?: string; submitLabel: string; idPrefix: string }> = {
 	create: {
 		title: "새 플레이리스트 생성",
-		namePlaceholder: "이름 입력 (예: 코딩할 때 듣는 노동요)",
-		descLabel: "설명 (선택사항)",
-		descPlaceholder: "플레이리스트에 대한 간단한 설명을 입력하세요.",
+		namePlaceholder: "플레이리스트 이름",
+		descLabel: "설명 (선택)",
+		descPlaceholder: "플레이리스트 설명",
 		submitLabel: "생성하기",
 		idPrefix: "p",
 	},

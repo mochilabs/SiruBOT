@@ -79,7 +79,7 @@ export function AddTrackModal({
 							</InputGroupAddon>
 							<InputGroupInput
 								type="text"
-								placeholder="유튜브 링크 또는 곡 제목, 아티스트 검색..."
+								placeholder="유튜브 링크 또는 곡·아티스트 검색"
 								aria-label="곡 검색 또는 유튜브 링크"
 								value={trackInput}
 								onChange={(e: React.ChangeEvent<HTMLInputElement>) => onTrackInputChange(e.target.value)}
@@ -89,19 +89,10 @@ export function AddTrackModal({
 
 					<div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-0.5">
 						{isUrl ? (
-							<div className="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
-								<p className="text-sm font-medium text-foreground">링크를 확인했어요.</p>
-								<p className="text-xs text-muted-foreground leading-relaxed">
-									추가하기를 누르면 영상 정보를 불러와 바로 추가해요.
-								</p>
-							</div>
-						) : !trackInput.trim() ? (
 							<div className="flex h-full items-center justify-center px-4 text-center">
-								<p className="text-xs font-medium text-muted-foreground leading-relaxed">
-								유튜브 링크를 붙여넣거나 곡 제목, 아티스트를 검색하세요.
-								</p>
+								<p className="text-sm font-medium text-foreground">유튜브 링크 감지됨</p>
 							</div>
-						) : searchLoading ? (
+						) : !trackInput.trim() ? null : searchLoading ? (
 							<div role="status" aria-label="곡 검색 중" className="space-y-1.5">
 								{[0, 1, 2, 3].map((i) => (
 									<div key={i} className="flex items-center justify-between gap-2.5 rounded-card bg-surface-2 p-2">
@@ -118,12 +109,12 @@ export function AddTrackModal({
 							</div>
 						) : searchError ? (
 							<div className="flex h-full items-center justify-center px-4 text-center">
-								<p className="text-sm text-destructive">YouTube 검색을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>
+								<p className="text-sm text-destructive">YouTube 검색 실패</p>
 							</div>
 						) : searchedTracks.length === 0 ? (
 							<div className="flex h-full items-center justify-center">
 								<p className="text-sm font-medium text-muted-foreground text-center">
-									검색 결과가 없어요.
+									검색 결과 없음
 								</p>
 							</div>
 						) : (

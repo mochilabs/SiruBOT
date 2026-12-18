@@ -17,7 +17,7 @@ export const POST = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "favorites-post",
   schema: favoriteSchema,
-  invalidMessage: "추가할 곡 정보가 올바르지 않아요.",
+  invalidMessage: "올바르지 않은 곡 정보",
   handler: async ({ data, authz }) => {
     const { trackId } = data;
     const userId = authz.userId;
@@ -59,7 +59,7 @@ export const POST = createGuildApiHandler({
 
     if (added === "full") {
       return NextResponse.json(
-        { error: `즐겨찾기에는 곡을 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}개까지 담을 수 있어요.` },
+        { error: `즐겨찾기에는 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}곡까지 추가할 수 있어요.` },
         { status: 400 },
       );
     }
@@ -87,7 +87,7 @@ export const DELETE = createGuildApiHandler({
     const trackId = searchParams.get("trackId");
     if (!trackId || trackId.length > 64) {
       return NextResponse.json(
-        { error: "삭제할 곡 정보가 올바르지 않아요." },
+        { error: "올바르지 않은 곡 정보" },
         { status: 400 },
       );
     }

@@ -39,11 +39,11 @@ const toJtcForm = (settings: GuildSettings): JtcForm => ({
 
 const DEFAULT_MARKER_NAME = "🔊 임시방 만들기";
 const CATEGORY_FIELD_ID = "jtc-category";
-const PENDING_REASON = "켜려면 임시방을 만들 카테고리를 골라 주세요.";
+const PENDING_REASON = "카테고리 선택 필요";
 
 function JtcSettingsPanel({ guildId }: { guildId: string }) {
   const toast = useToast();
-  const panel = useSettingsPanel(guildId, toJtcForm, "임시 음성 설정을 저장했어요.");
+  const panel = useSettingsPanel(guildId, toJtcForm, "임시 음성 설정 저장됨");
   const { form: current, baseline, patch, commitExternal, restoreExternal, saving } = panel;
   const { settings, save: saveSettings } = useGuildSettings(guildId);
   const {
@@ -68,7 +68,7 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
             }),
           });
           if (!res.ok)
-            throw await toApiError(res, "마커 채널을 준비하지 못했어요.");
+            throw await toApiError(res, "마커 채널 준비 실패");
           const data = (await res.json()) as {
             categoryId: string;
             markerChannelId: string;
@@ -80,13 +80,11 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
           setMarkerNameDraft(null);
           void reloadChannels();
           toast.success(
-            "마커 채널을 준비했어요.",
-            trimmedName
-              ? `해당 카테고리에 '${trimmedName}' 채널이 준비되었어요.`
-              : "해당 카테고리에 '🔊 임시방 만들기' 채널이 생기거나 옮겨졌어요.",
+            "마커 채널 준비됨",
+            trimmedName ? `'${trimmedName}'` : "'🔊 임시방 만들기'",
           );
         } catch (err) {
-          notifyApiError(err, "마커 채널을 준비하지 못했어요.");
+          notifyApiError(err, "마커 채널 준비 실패");
         }
       });
     },
@@ -107,8 +105,8 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
     label: "임시 음성 채널",
     checked: current?.jtcEnabled ?? false,
     locked: saving,
-    onCopy: "임시 음성 채널을 켰어요.",
-    offCopy: "임시 음성 채널을 껐어요.",
+    onCopy: "임시 음성 채널 켜짐",
+    offCopy: "임시 음성 채널 꺼짐",
     missing: () => (markerReady ? null : PENDING_REASON),
     onMissing: () => patch({ jtcEnabled: true }),
     onOptimistic: (next) => {
@@ -133,10 +131,10 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
       enabled={current?.jtcEnabled}
       blockedReason={waitingForMarker ? PENDING_REASON : undefined}
       title="임시 음성"
-      description="마커 채널에 들어가면 방장 이름으로 개인 음성방을 만들어 줘요."
+      description="마커 채널 입장 시 개인 음성 채널 자동 생성"
       notice={
         <InfoBox>
-          <p>비어 있는 임시방은 잠시 뒤 자동으로 정리돼요.</p>
+          <p>빈 임시 채널 자동 삭제</p>
         </InfoBox>
       }
     >
@@ -144,7 +142,6 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
         const currentMarkerName = channels?.find((channel) => channel.id === form.jtcMarkerChannelId)?.name;
         const busy = saving || setupLoading;
         const draftPending = markerNameDraft !== null && markerNameDraft.trim() !== (currentMarkerName ?? "");
-        const markerName = currentMarkerName ?? form.jtcMarkerChannelId;
         const markerNameInput = markerNameDraft ?? currentMarkerName ?? DEFAULT_MARKER_NAME;
         const templatePreview = (form.jtcTemplate.trim() || "{user}의 방").replaceAll("{user}", "철수");
         return (
@@ -155,8 +152,8 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
               <Field
                 htmlFor={CATEGORY_FIELD_ID}
                 label="생성 위치 (카테고리)"
-                description="선택하면 해당 카테고리에 마커 채널이 만들어지거나 옮겨져요. (채널 관리 권한이 필요해요)"
-                error={waitingForMarker ? "카테고리를 골라 마커 채널을 만들어 주세요." : undefined}
+                description="선택 카테고리에 마커 채널 생성·이동 (채널 관리 권한 필요)"
+                error={waitingForMarker ? PENDING_REASON : undefined}
               >
                 <ChannelSelect
                   id={CATEGORY_FIELD_ID}
@@ -173,7 +170,7 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
                 <Field
                   htmlFor="jtc-marker-name"
                   label="마커 채널 이름"
-                  description={draftPending ? "아직 적용되지 않았어요. '이름 적용'을 눌러야 채널 이름이 바뀌어요." : "멤버가 들어와서 임시방을 만드는 기준 음성 채널의 이름이에요."}
+                  description={draftPending ? "미적용 변경 사항" : undefined}
                 >
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Input
@@ -197,17 +194,10 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
                   </div>
                 </Field>
               )}
-              {form.jtcMarkerChannelId && (
-                <InfoBox>
-                  <p>
-                    마커 채널: <span className="font-semibold text-foreground">{markerName}</span>
-                  </p>
-                </InfoBox>
-              )}
             </FeatureSection>
 
             <FeatureSection title="방 설정">
-              <Field htmlFor="jtc-template" label="방 이름 템플릿" description="{user}는 들어온 멤버의 이름으로 바뀌어요.">
+              <Field htmlFor="jtc-template" label="방 이름 템플릿" description="{user} → 입장한 멤버 이름">
                 <Input
                   id="jtc-template"
                   type="text"

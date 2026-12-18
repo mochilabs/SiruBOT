@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle
@@ -42,17 +41,17 @@ interface AssetPickerProps {
 
 export async function uploadAssetFile(guildId: string, file: File): Promise<GuildAsset> {
 	if (file.size > ASSET_MAX_BYTES) {
-		throw new ApiError("이미지가 너무 커요. 최대 8MB까지 올릴 수 있어요.", false);
+		throw new ApiError("이미지 크기 초과 (최대 8MB)", false);
 	}
 	if (!(ASSET_ALLOWED_MIME as readonly string[]).includes(file.type)) {
-		throw new ApiError("PNG, JPEG, WebP, GIF 이미지만 지원해요.", false);
+		throw new ApiError("PNG, JPEG, WebP, GIF만 지원", false);
 	}
 	const form = new FormData();
 	form.append("file", file);
 	const res = await fetch(`/api/servers/${guildId}/assets`, { method: "POST", body: form });
-	if (!res.ok) throw await toApiError(res, "이미지를 올리지 못했어요.");
+	if (!res.ok) throw await toApiError(res, "이미지 업로드 실패");
 	const body = (await res.json()) as { asset?: GuildAsset };
-	if (!body.asset?.url) throw new ApiError("이미지 업로드 응답이 올바르지 않아요.", false);
+	if (!body.asset?.url) throw new ApiError("이미지 업로드 응답 오류", false);
 	return body.asset;
 }
 
@@ -94,15 +93,15 @@ export function AssetPicker({ guildId, multiple = false, open, onClose, onSelect
 					const asset = await uploadAssetFile(guildId, file);
 					uploadedUrls.push(asset.url);
 				} catch (err) {
-					notifyApiError(err, `\`${file.name}\` 업로드에 실패했어요.`);
+					notifyApiError(err, `\`${file.name}\` 업로드 실패`);
 				}
 			}
 			if (uploadedUrls.length === 0) return;
 			refresh();
 			toast.success(
 				uploadedUrls.length === list.length
-					? `이미지 ${uploadedUrls.length}개를 업로드했어요.`
-					: `이미지 ${uploadedUrls.length}개를 업로드했어요. 실패한 파일은 위에서 확인해 주세요.`
+					? `${uploadedUrls.length}개 업로드 완료`
+					: `${uploadedUrls.length}개 업로드 완료 (일부 실패)`
 			);
 			if (multiple) {
 				setSelectedUrls((prev) => [...prev, ...uploadedUrls]);
@@ -135,7 +134,6 @@ export function AssetPicker({ guildId, multiple = false, open, onClose, onSelect
 			<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>에셋에서 선택</DialogTitle>
-					<DialogDescription>서버에 올려둔 이미지를 선택하거나 새로 올릴 수 있어요.</DialogDescription>
 				</DialogHeader>
 
 				<input
@@ -160,7 +158,7 @@ export function AssetPicker({ guildId, multiple = false, open, onClose, onSelect
 					<EmptyState
 						icon={AlertCircle}
 						size="sm"
-						title="이미지를 불러오지 못했어요"
+						title="이미지 로드 실패"
 						description={error.message}
 						action={
 							<Button variant="secondary" icon={<RotateCcw size={16} />} onClick={refresh}>
@@ -172,8 +170,7 @@ export function AssetPicker({ guildId, multiple = false, open, onClose, onSelect
 					<EmptyState
 						icon={Images}
 						size="sm"
-						title="아직 등록된 에셋이 없어요"
-						description="이미지를 올리면 여기에서 골라 명령어에 넣을 수 있어요."
+						title="등록된 에셋 없음"
 						action={
 							<Button variant="primary" icon={<UploadProgressIcon uploading={uploading} size={16} />} disabled={uploading} onClick={() => fileInputRef.current?.click()}>
 								이미지 올리기

@@ -11,13 +11,13 @@ import { cn } from "@/lib/utils";
 
 // 실제 대시보드를 그대로 쓰지 않고, 설정 화면의 뼈대만 남겨 장면을 돌려 보여줘요.
 const SCENES = [
-	{ id: "music", label: "음악", icon: Headphones, hint: "바꾸면 Discord에 바로 반영돼요" },
-	{ id: "stats", label: "통계", icon: BarChart3, hint: "우리 서버가 많이 들은 곡과 날짜" },
-	{ id: "greeting", label: "환영 카드", icon: ImageIcon, hint: "새 멤버가 들어오면 카드로 반겨요" },
-	{ id: "roles", label: "역할 패널", icon: Tags, hint: "버튼 한 번으로 역할을 받아 가요" },
-	{ id: "ticket", label: "티켓", icon: Ticket, hint: "문의는 비공개 채널에서 1:1로" },
-	{ id: "scheduled", label: "예약 메시지", icon: CalendarClock, hint: "정해 둔 시간에 시루가 대신 보내요" },
-	{ id: "alerts", label: "소식 알림", icon: Bell, hint: "방송과 새 영상을 웹훅으로 알려요" },
+	{ id: "music", label: "음악", icon: Headphones, hint: "Discord에 즉시 반영되는 재생 설정" },
+	{ id: "stats", label: "통계", icon: BarChart3, hint: "서버별 최다 재생 곡과 날짜별 추이" },
+	{ id: "greeting", label: "환영 카드", icon: ImageIcon, hint: "새 멤버 입장 시 환영 카드 전송" },
+	{ id: "roles", label: "역할 패널", icon: Tags, hint: "버튼 클릭으로 역할 부여·해제" },
+	{ id: "ticket", label: "티켓", icon: Ticket, hint: "비공개 채널 기반 1:1 문의" },
+	{ id: "scheduled", label: "예약 메시지", icon: CalendarClock, hint: "지정 시각에 자동 메시지 전송" },
+	{ id: "alerts", label: "소식 알림", icon: Bell, hint: "방송·새 영상 업로드 웹훅 알림" },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon; hint: string }[];
 
 type SceneId = (typeof SCENES)[number]["id"];
@@ -52,7 +52,7 @@ function MusicScene({ step }: { step: number }) {
 	const volume = step >= 2 ? 80 : 55;
 	return (
 		<div>
-			<SettingRow label="곡 전환 방식" hint="곡과 곡 사이를 이어요">
+			<SettingRow label="곡 전환 방식" hint="곡 간 전환 방식">
 				<div className="flex gap-1.5">
 					{TRANSITIONS.map((mode, index) => (
 						<span
@@ -69,7 +69,7 @@ function MusicScene({ step }: { step: number }) {
 					))}
 				</div>
 			</SettingRow>
-			<SettingRow label="음악 볼륨" hint="새로 재생할 때의 음량">
+			<SettingRow label="음악 볼륨" hint="새 재생 시 기본 음량">
 				<div className="flex w-36 items-center gap-3">
 					<span data-cursor="music-2" className="relative h-1.5 flex-1 rounded-full bg-surface-3">
 						<span className="absolute inset-y-0 left-0 rounded-full bg-primary-control transition-[width] duration-slow" style={{ width: `${volume}%` }} />
@@ -77,17 +77,17 @@ function MusicScene({ step }: { step: number }) {
 					<span className="w-8 text-right text-xs tabular-nums text-muted-foreground">{volume}%</span>
 				</div>
 			</SettingRow>
-			<SettingRow label="관련곡 자동 추천" hint="대기열이 끝나면 비슷한 곡을 이어요">
+			<SettingRow label="관련곡 자동 추천" hint="대기열 종료 후 유사 곡 자동 재생">
 				<MockSwitch on={step >= 3} cursor="music-3" />
 			</SettingRow>
-			<SettingRow label="무음 스킵" hint="곡 앞뒤의 조용한 구간을 건너뛰어요">
+			<SettingRow label="무음 스킵" hint="곡 앞뒤 무음 구간 건너뛰기">
 				<MockSwitch on={step >= 4} cursor="music-4" />
 			</SettingRow>
 		</div>
 	);
 }
 
-const GREETING = "님, 우리 서버에 온 걸 환영해요";
+const GREETING = "님, 서버에 오신 것을 환영해요.";
 
 function GreetingScene({ step }: { step: number }) {
 	const typed = GREETING.slice(0, Math.round((Math.min(step, 3) / 3) * GREETING.length));
@@ -230,7 +230,7 @@ function RolesScene({ step }: { step: number }) {
 			<div className="flex flex-col gap-3 rounded-control bg-discord-embed p-4 ring-1 ring-border-subtle">
 				<div className="border-l-4 border-primary pl-3">
 					<p className="text-sm font-bold text-discord-text">알림 역할</p>
-					<p className="mt-1 text-xs text-discord-text-muted">받고 싶은 알림을 눌러 주세요</p>
+					<p className="mt-1 text-xs text-discord-text-muted">받을 알림을 선택해 주세요.</p>
 				</div>
 				<div className="flex flex-wrap gap-1.5">
 					<AnimatePresence initial={false}>
@@ -271,10 +271,10 @@ function TicketScene({ step }: { step: number }) {
 	const closed = step >= 3;
 	return (
 		<div>
-			<SettingRow label="티켓 생성 카테고리" hint="새 티켓 채널이 생기는 곳">
+			<SettingRow label="티켓 생성 카테고리" hint="새 티켓 채널 생성 위치">
 				<span className="text-sm text-muted-foreground">문의</span>
 			</SettingRow>
-			<SettingRow label="담당자 역할" hint="새 티켓을 볼 수 있어요">
+			<SettingRow label="담당자 역할" hint="티켓 열람·관리 가능 역할">
 				<span className="text-sm text-muted-foreground">@운영진</span>
 			</SettingRow>
 			<div className="border-t border-border-subtle pt-4">
@@ -335,7 +335,7 @@ function ScheduledScene({ step }: { step: number }) {
 							<span className="w-28 shrink-0 text-xs tabular-nums text-muted-foreground @max-2xl:w-20">{item.when}</span>
 							<div className="min-w-0 flex-1">
 								<p className="truncate text-sm font-semibold text-foreground">{item.text}</p>
-								<p className="text-xs text-muted-foreground">{item.channel}에 보내요</p>
+								<p className="text-xs text-muted-foreground">{item.channel} 전송</p>
 							</div>
 							<span className="shrink-0 text-xs text-muted-foreground">{item.repeat}</span>
 						</m.li>
@@ -377,7 +377,7 @@ function AlertsScene({ step }: { step: number }) {
 								<p className="text-sm font-semibold text-foreground">
 									{alert.source} {alert.detail}
 								</p>
-								<p className="text-xs text-muted-foreground">{alert.channel}에 알려요</p>
+								<p className="text-xs text-muted-foreground">{alert.channel} 알림</p>
 							</div>
 							{isNew && step >= 1 && <span className="shrink-0 text-xs text-primary-text">추가됨</span>}
 						</m.li>

@@ -19,7 +19,7 @@ export interface FeatureStatusLookups {
 	channels: readonly Pick<DiscordChannelSummary, "id" | "name">[] | null;
 }
 
-const FAILED_STATUS: StatusLine = { text: "상태를 불러오지 못했어요", tone: "warning" };
+const FAILED_STATUS: StatusLine = { text: "불러오기 실패", tone: "warning" };
 const OFF_STATUS: StatusLine = { text: "꺼짐", tone: "muted" };
 
 function formatChannel(channelId: string, channels: FeatureStatusLookups["channels"]): string {
@@ -34,7 +34,7 @@ function greetingStatus(
 ): StatusLine {
 	if (!data) return FAILED_STATUS;
 	if (!data.enabled) return OFF_STATUS;
-	if (!data.channelId) return { text: "채널을 골라 주세요", tone: "warning" };
+	if (!data.channelId) return { text: "채널 미지정", tone: "warning" };
 	const channel = formatChannel(data.channelId, channels);
 	return { text: data.useImage ? `${channel}, 카드 이미지` : channel, tone: "default" };
 }
@@ -113,7 +113,7 @@ export function featureStatusLine(
 			const data = features.rolePanels;
 			if (!data) return FAILED_STATUS;
 			return data.count === 0
-				? { text: "아직 없어요", tone: "muted" }
+				? { text: "패널 없음", tone: "muted" }
 				: { text: `패널 ${data.count}개`, tone: "default" };
 		}
 		case "ticket": {
@@ -136,28 +136,28 @@ export function featureStatusLine(
 			const data = features.jtc;
 			if (!data) return FAILED_STATUS;
 			if (!data.enabled) return OFF_STATUS;
-			if (!data.markerChannelId) return { text: "마커 채널을 만들어 주세요", tone: "warning" };
+			if (!data.markerChannelId) return { text: "마커 채널 미지정", tone: "warning" };
 			return { text: `마커 ${formatChannel(data.markerChannelId, channels)}`, tone: "default" };
 		}
 		case "birthday": {
 			const data = features.birthday;
 			if (!data) return FAILED_STATUS;
 			if (!data.enabled) return OFF_STATUS;
-			if (!data.channelId) return { text: "채널을 골라 주세요", tone: "warning" };
+			if (!data.channelId) return { text: "채널 미지정", tone: "warning" };
 			return { text: `${formatChannel(data.channelId, channels)}, 매일 ${data.sendTime}`, tone: "default" };
 		}
 		case "counting": {
 			const data = features.counting;
 			if (!data) return FAILED_STATUS;
 			if (!data.enabled) return OFF_STATUS;
-			if (!data.channelId) return { text: "채널을 골라 주세요", tone: "warning" };
+			if (!data.channelId) return { text: "채널 미지정", tone: "warning" };
 			return { text: formatChannel(data.channelId, channels), tone: "default" };
 		}
 		case "custom-commands": {
 			const data = features.customCommands;
 			if (!data) return FAILED_STATUS;
 			return data.count === 0
-				? { text: "아직 없어요", tone: "muted" }
+				? { text: "명령어 없음", tone: "muted" }
 				: { text: `명령어 ${data.count}개`, tone: "default" };
 		}
 		case "scheduled-messages": {
@@ -184,8 +184,8 @@ export function featureStatusLine(
 			const data = features.commandChannels;
 			if (!data) return FAILED_STATUS;
 			const everywhere = (scope: typeof data.music) => scope.enabled && scope.disabledChannelCount === 0;
-			if (everywhere(data.music) && everywhere(data.other)) return { text: "모든 채널에서 사용", tone: "muted" };
-			const text = (scope: typeof data.music) => chatScopeText(scope) ?? "쓸 수 있는 채널 없음";
+			if (everywhere(data.music) && everywhere(data.other)) return { text: "모든 채널", tone: "muted" };
+			const text = (scope: typeof data.music) => chatScopeText(scope) ?? "허용 채널 없음";
 			return { text: `음악 ${text(data.music)}, 그 외 ${text(data.other)}`, tone: "default" };
 		}
 		case "embed-fix": {
@@ -194,7 +194,7 @@ export function featureStatusLine(
 			const scopeText = chatScopeText(data);
 			if (!scopeText) return OFF_STATUS;
 			if (data.siteCount === 0) {
-				return { text: "사이트를 골라 주세요", tone: "warning" };
+				return { text: "사이트 미지정", tone: "warning" };
 			}
 			return { text: `${scopeText}, 사이트 ${data.siteCount}개`, tone: "default" };
 		}

@@ -18,11 +18,11 @@ import type { ChartPage, ChartPeriod } from "@/lib/track-chart";
 
 import TrackLoading from "./loading";
 
-const PERIODS: { value: ChartPeriod; label: string; plays: string; description: string }[] = [
-  { value: "today", label: "오늘", plays: "24시간 재생", description: "최근 24시간 동안 많이 들은 노래예요." },
-  { value: "week", label: "주간", plays: "주간 재생", description: "최근 7일 동안 많이 들은 노래예요." },
-  { value: "month", label: "월간", plays: "월간 재생", description: "최근 30일 동안 많이 들은 노래예요." },
-  { value: "all", label: "전체", plays: "총 재생", description: "시루봇이 지금까지 가장 많이 재생한 노래예요." },
+const PERIODS: { value: ChartPeriod; label: string; plays: string }[] = [
+  { value: "today", label: "오늘", plays: "24시간 재생" },
+  { value: "week", label: "주간", plays: "주간 재생" },
+  { value: "month", label: "월간", plays: "월간 재생" },
+  { value: "all", label: "전체", plays: "총 재생" },
 ];
 
 function parsePeriod(value: string | null): ChartPeriod {
@@ -83,23 +83,14 @@ function TrackContent() {
   if (error && !data) {
     return (
       <Container>
-        <ErrorPanel title="차트를 불러오지 못했어요" onRetry={() => mutate()} />
+        <ErrorPanel title="차트 불러오기 실패" onRetry={() => mutate()} />
       </Container>
     );
   }
 
   return (
     <Container>
-      <PageHeader
-        title={query ? "검색 결과" : `${periodInfo.label} 인기 차트`}
-        description={
-          query ? (
-            <>시루봇이 재생한 적 있는 노래 중 {periodInfo.label} 차트의 검색 결과예요.</>
-          ) : (
-            <>{periodInfo.description}</>
-          )
-        }
-      />
+      <PageHeader title={query ? "검색 결과" : `${periodInfo.label} 인기 차트`} />
 
       <div className="flex flex-col gap-6 sm:gap-8">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -120,15 +111,14 @@ function TrackContent() {
         >
           <div className="flex flex-col gap-6 sm:gap-8" aria-busy={loading || isValidating}>
             {error && data && (
-              <ErrorPanel title="최신 차트를 불러오지 못했어요" onRetry={() => mutate()} />
+              <ErrorPanel title="최신 차트 불러오기 실패" onRetry={() => mutate()} />
             )}
             {loading ? (
               <TrackListSkeleton />
             ) : entries.length === 0 ? (
               <EmptyState
                 icon={Search}
-                title={query ? "노래를 찾을 수 없어요." : "아직 이 기간에 재생된 곡이 없어요."}
-                description={query ? undefined : "노래를 재생하면 순위가 집계돼요."}
+                title={query ? "검색 결과 없음" : "재생 기록 없음"}
               />
             ) : (
               <div className="flex flex-col gap-6 sm:gap-8">

@@ -22,7 +22,7 @@ import { FeatureSection } from "./feature-layout";
 import { FeaturePage } from "./feature-page";
 import { ChannelListError, InfoBox } from "./settings-shared";
 
-const fetcher = createApiFetcher<BirthdaySettingsData>("생일 축하 설정을 불러오지 못했어요.", { sessionRetry: true });
+const fetcher = createApiFetcher<BirthdaySettingsData>("생일 축하 설정 불러오기 실패", { sessionRetry: true });
 
 type BirthdayInput = Pick<BirthdaySettingsData, "card" | "sendTime" | "roleId">;
 
@@ -33,7 +33,7 @@ async function putBirthday(url: string, body: BirthdayInput, onUnauthorized: () 
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    const apiError = await toApiError(res, "생일 축하 설정을 저장하지 못했어요.");
+    const apiError = await toApiError(res, "생일 축하 설정 저장 실패");
     if (apiError.status === 401) onUnauthorized();
     throw apiError;
   }
@@ -117,11 +117,11 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
       return next;
     })
       .then((next) => {
-        notifySaved("생일 축하 설정을 저장했어요.", next.card.enabled && next.activeFrom ? `${next.activeFrom}부터 축하해요.` : undefined);
+        notifySaved("생일 축하 설정 저장됨", next.card.enabled && next.activeFrom ? `${next.activeFrom}부터 적용` : undefined);
         return true;
       })
       .catch((err: unknown) => {
-        notifyApiError(err, "저장에 실패했어요.");
+        notifyApiError(err, "저장 실패");
         return false;
       })
       .finally(() => setSaving(false));
@@ -131,12 +131,12 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
     <FeaturePage
       header={{
         title: "생일 축하",
-        description: "생일 축하를 켠 멤버를 매일 정해진 시각에 카드와 함께 축하해요.",
+        description: "지정 시각 생일 멤버 축하 카드 전송",
         toggle: enabledToggle,
       }}
       enabled={card.enabled}
       loading={isLoading || (!data && !error)}
-      error={error ? toError(error, "생일 축하 설정을 불러오지 못했어요.") : null}
+      error={error ? toError(error, "생일 축하 설정 불러오기 실패") : null}
       onRetry={() => void mutate()}
       saveBar={{ dirty, saving, onSave: handleSave, blockedReason: waitingForChannel ? GREETING_CHANNEL_REASON : undefined }}
     >
@@ -161,7 +161,7 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
       >
         <FeatureSection title="보내는 시각과 역할">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="보내는 시각 (한국 시간)" description="매일 이 시각에 그날 생일인 멤버를 모아서 한 번에 축하해요. 기본 09:00">
+            <Field label="보내는 시각 (한국 시간)" description="일괄 전송 시각 (기본 09:00)">
               {({ id, describedBy }) => (
                 <TimePicker
                   id={id}
@@ -176,13 +176,13 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
                 />
               )}
             </Field>
-            <Field label="생일 역할 (선택)" description="생일 당일 줄 역할이에요. 다음 날 자동으로 거둬요. 봇 역할이 이 역할보다 위에 있어야 해요.">
+            <Field label="생일 역할 (선택)" description="생일 당일 부여·익일 회수 (봇 역할 하위만 가능)">
               <RoleSelect
                 roles={roles}
-                noneLabel="역할을 주지 않아요"
+                noneLabel="지급 안 함"
                 value={roleId ?? ""}
                 disabled={saving}
-                placeholder="역할을 선택해 주세요"
+                placeholder="역할 선택"
                 onChange={(value) => {
                   setTouched(true);
                   const nextRoleId = value === "" ? null : value;
@@ -196,10 +196,7 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
       </GreetingSection>
 
       <InfoBox>
-        <p>
-          멤버가 <strong>/프로필 생일축하</strong> 또는 내 프로필 페이지에서 이 서버의 축하를 켠 경우에만 축하해요. 새로 켠 서버는 다음 날부터 시작하고, 2월 29일생은 평년에 2월 28일에 축하해요.
-          서버를 나간 멤버는 건너뛰어요.
-        </p>
+        <p>생일 공개를 켠 멤버만 대상 · 신규 활성화 시 익일부터 적용</p>
       </InfoBox>
     </FeaturePage>
   );

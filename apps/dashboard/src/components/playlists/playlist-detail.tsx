@@ -131,14 +131,14 @@ export function PlaylistDetail({ playlist, actions, drag, virtual }: PlaylistDet
   if (detailError && !activePlaylist) {
     return (
       <ErrorPanel
-        message="플레이리스트 정보를 불러오지 못했어요."
+        message="플레이리스트 불러오기 실패"
         onRetry={onRetryDetail}
       />
     );
   }
 
   if (!activePlaylist) {
-    return <EmptyState icon={Music} title="선택된 플레이리스트가 없어요." description="목록에서 플레이리스트를 선택하거나 새로 만들 수 있어요." className="lg:min-h-[400px]" />;
+    return <EmptyState icon={Music} title="선택된 플레이리스트 없음" className="lg:min-h-[400px]" />;
   }
 
   return (
@@ -160,8 +160,7 @@ export function PlaylistDetail({ playlist, actions, drag, virtual }: PlaylistDet
           <EmptyState
             className="flex-1 border-none bg-transparent"
             icon={Music}
-            title="플레이리스트가 비어있어요"
-            description="플레이리스트를 채워보세요!"
+            title="곡 없음"
             action={
               <Button variant="primary" icon={<Plus size={16} />} onClick={onOpenAddTrack}>
                 곡 추가하기
@@ -242,8 +241,7 @@ export function PlaylistDetail({ playlist, actions, drag, virtual }: PlaylistDet
             </div>
 
             {tracks.length > 0 && (
-              <div className="flex select-none flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-muted-foreground">
-                <span>총 {tracks.length}곡이 담겨 있어요</span>
+              <div className="flex select-none items-center justify-end px-4 py-3 text-xs text-muted-foreground">
                 <Button variant="ghost" size="xs" onClick={onOpenAddTrack} className="font-bold text-primary-text hover:bg-primary/10 hover:text-primary-text">
                   <Plus size={13} />
                   곡 더 추가하기

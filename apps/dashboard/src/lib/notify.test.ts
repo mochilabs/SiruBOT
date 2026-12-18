@@ -39,9 +39,9 @@ describe("notifyApiError", () => {
 });
 
 describe("notifySaved", () => {
-	it("부제를 안 주면 공용 적용 안내를 써요", () => {
+	it("부제를 안 주면 부제 없이 보내요", () => {
 		notifySaved("설정을 저장했어요.");
-		expect(toastMock.success).toHaveBeenCalledWith("설정을 저장했어요.", "봇이 곧 새 설정을 적용해요.");
+		expect(toastMock.success).toHaveBeenCalledWith("설정을 저장했어요.", undefined);
 	});
 
 	it("부제가 null이면 부제 없이 보내요", () => {

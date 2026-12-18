@@ -11,17 +11,16 @@ import { Button } from "@/components/ui/button";
 const COPY = {
 	silenceSkip: {
 		title: "무음 스킵",
-		description: "곡 끝에 길게 이어지는 무음 구간을 건너뛰고 다음 곡으로 넘어가요. 곡 사이의 빈 시간이 줄어들어요.",
-		caption: "크로스페이드나 자동 믹스와 함께 써도 돼요. 이때는 무음을 뺀 지점부터 겹쳐요.",
+		description: "곡 끝 무음 구간을 건너뛰어 다음 곡으로 바로 연결",
+		caption: "크로스페이드·자동 믹스 병행 시 무음 제거 지점부터 겹침",
 		buttonLabel: "무음 스킵 설명 보기",
 	},
 	crossfade: {
 		title: "크로스페이드",
-		description: "현재 곡이 끝나기 전에 다음 곡을 겹쳐 재생해요. 두 곡의 볼륨이 서로 교차하면서 자연스럽게 이어져요.",
-		caption: "겹치는 길이는 아래 슬라이더로 조절해요.",
+		description: "현재 곡 종료 전 다음 곡을 겹쳐 볼륨 교차 전환",
 		buttonLabel: "크로스페이드 설명 보기",
 	},
-} as const;
+} as const satisfies Record<string, { title: string; description: string; caption?: string; buttonLabel: string }>;
 
 export type MixerInfoKind = keyof typeof COPY;
 
@@ -155,7 +154,7 @@ export function MixerInfoTip({ kind }: { kind: MixerInfoKind }) {
 							<p className="mt-1 text-xs font-medium leading-relaxed text-muted-foreground">{copy.description}</p>
 							<div className="mt-2.5">{kind === "crossfade" ? <CrossfadeGraph /> : <SilenceSkipGraph />}</div>
 							<GraphLegend center={kind === "crossfade" ? "겹치는 구간" : "공백 0초"} centerTone={kind === "crossfade"} />
-							<p className="mt-1.5 text-sm text-muted-foreground">{copy.caption}</p>
+							{"caption" in copy && copy.caption && <p className="mt-1.5 text-sm text-muted-foreground">{copy.caption}</p>}
 				</PopIn>
 			</Portal>
 		</>

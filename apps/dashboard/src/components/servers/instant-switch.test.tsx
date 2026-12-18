@@ -95,7 +95,7 @@ describe("useInstantToggle", () => {
 		await act(async () => root.render(<Harness write={write} />));
 		await click();
 		expect(isChecked()).toBe(false);
-		expect(notify.notifyApiError).toHaveBeenCalledWith(failure, "테스트 상태를 바꾸지 못했어요.");
+		expect(notify.notifyApiError).toHaveBeenCalledWith(failure, "테스트 상태 변경 실패");
 		expect(notify.notifyUndoable).not.toHaveBeenCalled();
 	});
 
@@ -108,7 +108,7 @@ describe("useInstantToggle", () => {
 		await act(async () => undo());
 		expect(write).toHaveBeenNthCalledWith(2, false);
 		expect(isChecked()).toBe(false);
-		expect(notify.notifySaved).toHaveBeenCalledWith("되돌렸어요.", null);
+		expect(notify.notifySaved).toHaveBeenCalledWith("변경 취소됨", null);
 		expect(notify.notifyUndoable).toHaveBeenCalledOnce();
 	});
 

@@ -109,7 +109,7 @@ export function CustomCommandDesigner({
 			urls: merged.slice(0, MEDIA_URL_LIMIT),
 		});
 		if (merged.length > MEDIA_URL_LIMIT) {
-			toast.warning(`이미지는 ${MEDIA_URL_LIMIT}개까지만 넣을 수 있어요.`, "초과한 이미지는 추가하지 못했어요.");
+			toast.warning(`이미지 최대 ${MEDIA_URL_LIMIT}개까지 추가 가능`);
 		}
 	};
 
@@ -119,7 +119,7 @@ export function CustomCommandDesigner({
 		<div className="space-y-3 rounded-menu bg-muted/20 p-3">
 			<div className="flex items-center justify-between gap-2">
 				<p className="text-xs font-medium text-muted-foreground">
-					디자인 메시지: 텍스트, 구분선, 섹션, 이미지로 꾸며요 (구성 요소 10개 이하)
+					{`디자인 메시지 (${design.items.length}/10)`}
 				</p>
 				<div className="flex items-center gap-1">
 					{CUSTOM_COMMAND_ACCENT_COLORS.map((color) => (
@@ -205,7 +205,7 @@ export function CustomCommandDesigner({
 
 					{item.kind === "text" && (
 						<Textarea
-							placeholder="표시할 텍스트 (## 로 제목, **굵게** 가능, {argv0} 인수 치환)"
+							placeholder="마크다운 및 {argv0} 지원"
 							value={item.content}
 							onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
 								updateItem(index, { kind: "text", content: e.target.value })
@@ -218,7 +218,7 @@ export function CustomCommandDesigner({
 					{item.kind === "section" && (
 						<div className="space-y-2">
 							<Textarea
-								placeholder="본문 ({argv0} 인수 치환 가능)"
+								placeholder="본문 ({argv0} 지원)"
 								value={item.content}
 								onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
 									updateItem(index, {
@@ -365,7 +365,7 @@ export function CustomCommandDesigner({
 export function DesignPreview({ design }: { design: CustomCommandDesign }) {
 	return (
 		<div className={PREVIEW_BOX_CLASS}>
-			<p className="mb-2 text-xs text-muted-foreground">미리보기 (근사치)</p>
+			<p className="mb-2 text-xs text-muted-foreground">미리보기</p>
 			<div
 				className="space-y-1 rounded-menu border-l-4 bg-surface-1 p-3"
 				style={{ borderLeftColor: accentHex(design.accentColor) }}

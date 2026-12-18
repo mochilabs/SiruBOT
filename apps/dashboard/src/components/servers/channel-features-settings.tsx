@@ -104,7 +104,7 @@ function useChannelFeatures(guildId: string) {
 
 	const features = [aiFeature, chatTool("emojiEnlarge"), chatTool("quote"), chatTool("embedFix"), chatTool("musicCommands"), chatTool("commands")];
 	const ready = features.every((feature): feature is ChannelFeature => feature !== null);
-	const error = settingsError ?? (ai.error ? toError(ai.error, "AI 설정을 불러오지 못했어요.") : null);
+	const error = settingsError ?? (ai.error ? toError(ai.error, "AI 설정 불러오기 실패") : null);
 
 	return {
 		features: ready ? (features as ChannelFeature[]) : null,
@@ -171,8 +171,8 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 			size="sm"
 			className="bg-transparent"
 			icon={selecting ? ListChecks : Hash}
-			title={selecting ? "바꿀 채널을 골라 주세요" : "채널을 골라 주세요"}
-			description={selecting ? "카테고리 이름을 누르면 그 카테고리의 채널을 모두 골라요." : "채널마다 어떤 기능이 켜져 있는지 보여 줘요."}
+			title={selecting ? "변경할 채널 선택" : "채널 선택"}
+			description={selecting ? "카테고리 체크로 일괄 선택" : undefined}
 		/>
 	);
 
@@ -207,7 +207,7 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 
 	return (
 		<FeaturePage
-			header={{ title: "채널별 기능", description: "채널마다 AI 채팅, 채팅 유틸, 명령어가 동작하는지 보고 바꿔요." }}
+			header={{ title: "채널별 기능", description: "채널별 AI 채팅·유틸·명령어 활성화" }}
 			loading={loading || (!features && !error)}
 			error={error}
 			onRetry={reload}
@@ -217,7 +217,7 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 			) : !list ? (
 				<p className="text-sm text-muted-foreground">채널 목록을 불러오는 중...</p>
 			) : list.channels.length === 0 ? (
-				<EmptyState size="sm" icon={Hash} title="텍스트 채널이 아직 없어요" description="디스코드에서 텍스트 채널을 만들면 여기에 보여요." />
+				<EmptyState size="sm" icon={Hash} title="텍스트 채널 없음" />
 			) : (
 				<ListDetailLayout list={tree} detail={detail} splitAt="large" compactView={showDetail ? "detail" : "list"} listLabel="채널 목록" />
 			)}
@@ -295,7 +295,7 @@ function ChannelTree({
 			{selecting && (
 				<div className="flex min-h-10 items-center gap-2 px-3 text-xs text-muted-foreground">
 					<span aria-live="polite" className="flex-1">
-						{selectedIds.size > 0 ? `${selectedIds.size}개 골랐어요` : "바꿀 채널을 골라요"}
+						{selectedIds.size > 0 ? `${selectedIds.size}개 선택됨` : "채널 선택"}
 					</span>
 					{onOpenBulk && (
 						<Button variant="secondary" size="sm" className="pointer-coarse:min-h-11" disabled={selectedIds.size === 0} onClick={onOpenBulk}>
@@ -304,7 +304,7 @@ function ChannelTree({
 					)}
 				</div>
 			)}
-			{groups.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">맞는 채널이 없어요.</p>}
+			{groups.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">일치하는 채널 없음</p>}
 			{groups.map((group) => {
 				const ids = group.channels.map((channel) => channel.id);
 				const allSelected = ids.every((id) => selectedIds.has(id));
@@ -389,7 +389,8 @@ function ChannelDetail({
 					<span className="min-w-0 truncate">{channel.name}</span>
 				</h3>
 				<p className="text-xs text-muted-foreground">
-					{categoryName} · {differing > 0 ? `기본값과 다른 기능 ${differing}개` : "모든 기능이 기본값을 따라요"}
+					{categoryName}
+					{differing > 0 ? ` · 예외 ${differing}개` : ""}
 				</p>
 			</div>
 			<ul className="flex flex-col divide-y divide-border-subtle">
@@ -397,7 +398,6 @@ function ChannelDetail({
 					<ChannelFeatureRow key={feature.id} channel={channel} feature={feature} moduleOff={feature.module !== null && isModuleDisabled(disabledModules, feature.module)} />
 				))}
 			</ul>
-			<p className="text-xs text-muted-foreground">서버 기본값과 자세한 옵션은 각 기능 페이지에서 바꿔요.</p>
 		</section>
 	);
 }
@@ -407,15 +407,15 @@ function ChannelFeatureRow({ channel, feature, moduleOff }: { channel: ToggleCha
 	const on = resolveChannelToggle(toggle, channel.id);
 	const exception = isException(toggle, channel.id);
 	const before = useRef(toggle);
-	const resetCopy = `#${channel.name}에서 ${feature.label} 기본값(${onOffLabel(toggle.enabled)})으로 되돌렸어요.`;
+	const resetCopy = `#${channel.name} ${feature.label} 기본값(${onOffLabel(toggle.enabled)}) 복원됨`;
 
 	const binding = useInstantToggle({
 		key: `channel-feature:${feature.id}:${channel.id}`,
 		label: `#${channel.name} ${feature.label}`,
 		checked: on,
 		// Switching an exception to the default value is the same as "기본값으로": the channel value is cleared.
-		onCopy: exception && toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label} 켜짐으로 바꿨어요.`,
-		offCopy: exception && !toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label} 꺼짐으로 바꿨어요.`,
+		onCopy: exception && toggle.enabled ? resetCopy : `#${channel.name} ${feature.label} 켜짐`,
+		offCopy: exception && !toggle.enabled ? resetCopy : `#${channel.name} ${feature.label} 꺼짐`,
 		onOptimistic: (next) => {
 			before.current = feature.toggle;
 			feature.apply(setChannelToggleValue(before.current, channel.id, channelSwitchValue(before.current, next)));
@@ -426,11 +426,11 @@ function ChannelFeatureRow({ channel, feature, moduleOff }: { channel: ToggleCha
 
 	const alwaysOn = !moduleOff && feature.alwaysOnChannelId === channel.id;
 	const state = moduleOff
-		? "모듈이 꺼져 있어서 동작하지 않아요"
+		? "모듈 비활성화됨"
 		: alwaysOn
-			? "고정 패널 채널이라 항상 쓸 수 있어요"
+			? "고정 패널 채널 (항상 활성)"
 			: exception
-				? `이 채널만 ${onOffLabel(on)}`
+				? `채널 예외 · ${onOffLabel(on)}`
 				: `기본값 · ${onOffLabel(on)}`;
 
 	return (

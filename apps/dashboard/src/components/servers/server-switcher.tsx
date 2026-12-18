@@ -97,7 +97,7 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
   const list = (
     <div data-stagger className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2" aria-label="관리할 서버 목록">
       {isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">서버 불러오는 중...</p>
-        : error ? <div className="space-y-2 p-3 text-sm"><p>서버 목록을 불러오지 못했어요.</p><Button variant="secondary" className="min-h-11" onClick={() => void mutate()}>다시 시도</Button></div>
+        : error ? <div className="space-y-2 p-3 text-sm"><p>서버 목록 불러오기 실패</p><Button variant="secondary" className="min-h-11" onClick={() => void mutate()}>다시 시도</Button></div>
         : manageableGuilds.length ? <>
           {installedGuilds.map(renderGuild)}
           {installedGuilds.length > 0 && invitableGuilds.length > 0 && (
@@ -106,7 +106,7 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
             </p>
           )}
           {invitableGuilds.map(renderGuild)}
-        </> : <p className="p-4 text-sm text-muted-foreground">{query ? "검색 결과가 없어요. 다른 이름으로 검색해 주세요." : "관리할 수 있는 서버가 없어요."}</p>}
+        </> : <p className="p-4 text-sm text-muted-foreground">{query ? "검색 결과 없음" : "관리 가능한 서버 없음"}</p>}
     </div>
   );
   const triggerClass = (open: boolean) =>
@@ -129,13 +129,13 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
       {!popoverOnly && <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetTrigger render={<Button ref={mobileTriggerRef} variant="ghost" aria-label={`${guildName} 서버 선택`} className={`sm:hidden ${triggerClass(mobileOpen)}`}>{triggerContent(mobileOpen)}</Button>} />
         <SheetContent side="bottom" className="max-h-[85dvh] overflow-hidden rounded-t-dialog pb-[env(safe-area-inset-bottom)]">
-          <SheetHeader className="px-4 pt-5"><SheetTitle>서버 선택</SheetTitle><SheetDescription>관리할 서버를 고르거나 봇을 초대해요.</SheetDescription></SheetHeader>
+          <SheetHeader className="px-4 pt-5"><SheetTitle>서버 선택</SheetTitle><SheetDescription>서버 선택 또는 봇 초대</SheetDescription></SheetHeader>
           {searchBox}{list}
         </SheetContent>
       </Sheet>}
       <Dialog open={pendingGuild !== null} onOpenChange={(open) => { if (!open) setPendingGuild(null); }}>
         <DialogContent initialFocus={cancelRef} finalFocus={() => window.matchMedia("(min-width: 640px)").matches ? desktopTriggerRef.current : mobileTriggerRef.current} showCloseButton={false}>
-          <DialogHeader><DialogTitle>저장하지 않고 서버를 바꿀까요?</DialogTitle><DialogDescription>저장하지 않은 변경 사항이 있어요. {pendingGuild?.name} 서버로 이동하면 현재 서버에서 편집한 내용은 사라져요.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>서버를 전환할까요?</DialogTitle><DialogDescription>{pendingGuild?.name} 서버로 이동하면 저장하지 않은 변경 사항이 사라져요.</DialogDescription></DialogHeader>
           <DialogFooter>
             <Button ref={cancelRef} variant="secondary" className="min-h-11" onClick={() => setPendingGuild(null)}>계속 편집</Button>
             <Button variant="danger" className="min-h-11" onClick={() => { if (pendingGuild) navigate(pendingGuild); setPendingGuild(null); }}>변경 사항 버리고 이동</Button>

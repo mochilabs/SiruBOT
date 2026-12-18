@@ -49,7 +49,7 @@ describe("CountingSettings", () => {
 		await render();
 
 		expect(headSwitch().getAttribute("aria-checked")).toBe("false");
-		expect(host.textContent).toContain("꺼져 있어요.");
+		expect(host.textContent).toContain("비활성화됨");
 		expect(host.textContent).toContain("카운팅할 채널");
 	});
 
@@ -61,7 +61,7 @@ describe("CountingSettings", () => {
 
 		expect(fetchMock).not.toHaveBeenCalled();
 		expect(headSwitch().getAttribute("aria-checked")).toBe("true");
-		expect(host.textContent).toContain("켜려면 카운팅할 채널을 골라 주세요.");
+		expect(host.textContent).toContain("카운팅 채널 선택 필요");
 
 		await act(async () => headSwitch().click());
 
