@@ -10,7 +10,7 @@ import { SkeletonCard } from "@/components/ui/skeleton";
 import { createApiFetcher, useAuthedSWR } from "@/lib/swr";
 import type { AdminUsageResponse } from "@/lib/usage-summary";
 
-const usageFetcher = createApiFetcher<AdminUsageResponse>("사용 지표를 불러오지 못했어요.");
+const usageFetcher = createApiFetcher<AdminUsageResponse>("사용 지표 불러오기 실패");
 
 const PLAYBACK_LABELS: Record<string, string> = {
 	track_start: "재생 시작",
@@ -40,7 +40,7 @@ export function UsagePanel() {
 	if (error && !data) {
 		return (
 			<WarningBox>
-				사용 지표를 불러오지 못했어요. ({error.message}) <RetryLink onRetry={() => void mutate()} />
+				사용 지표 불러오기 실패 ({error.message}) <RetryLink onRetry={() => void mutate()} />
 			</WarningBox>
 		);
 	}
@@ -55,7 +55,7 @@ export function UsagePanel() {
 			<Card padding="md" className="space-y-6">
 				<PanelHeader
 					title="신규 서버 활성화"
-					description={`최근 ${activationDays}일 동안 들어온 서버 중 24시간 안에 기능을 하나라도 쓴 서버예요.`}
+					description={`최근 ${activationDays}일 신규 서버 24시간 내 기능 사용`}
 					action={
 						<Button variant="secondary" size="sm" icon={<RefreshSpinIcon spinning={isValidating} size={14} />} onClick={() => void mutate()}>
 							새로고침
@@ -68,7 +68,6 @@ export function UsagePanel() {
 					<StatCard
 						label="활성화율"
 						value={activation.rate === null ? "-" : `${Math.round(activation.rate * 100)}%`}
-						sub={activation.rate === null ? "아직 들어온 서버가 없어요" : undefined}
 					/>
 				</div>
 			</Card>
@@ -76,7 +75,7 @@ export function UsagePanel() {
 			<Card padding="md" className="space-y-4">
 				<PanelHeader
 					title="모듈별 사용량 (익명)"
-					description={`최근 ${usageDays}일(KST) 동안 전체 서버에서 익명으로 집계된 모듈별 사용 횟수예요.`}
+					description={`최근 ${usageDays}일 (KST)`}
 				/>
 				<div className="divide-y divide-border-subtle">
 					{modules.map((m) => (
@@ -95,10 +94,10 @@ export function UsagePanel() {
 			<Card padding="md" className="space-y-4">
 				<PanelHeader
 					title="재생 결과"
-					description={`최근 ${usageDays}일(KST) 동안의 재생 시작과 실패 유형별 횟수예요.`}
+					description={`최근 ${usageDays}일 (KST)`}
 				/>
 				{playback.length === 0 ? (
-					<EmptyState size="sm" title="아직 재생 기록이 없어요" />
+					<EmptyState size="sm" title="재생 기록 없음" />
 				) : (
 					<div className="divide-y divide-border-subtle">
 						{playback.map((p) => (

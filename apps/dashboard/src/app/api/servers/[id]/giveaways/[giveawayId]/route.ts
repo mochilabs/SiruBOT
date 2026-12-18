@@ -11,7 +11,7 @@ const actionSchema = z
   .object({ action: z.enum(["end", "cancel", "reroll"]), count: giveawayWinnerCountSchema.optional() })
   .superRefine((value, ctx) => {
     if (value.action === "reroll" && value.count === undefined) {
-      ctx.addIssue({ code: "custom", path: ["count"], message: "다시 뽑을 인원을 입력해 주세요." });
+      ctx.addIssue({ code: "custom", path: ["count"], message: "다시 추첨할 인원을 입력해 주세요." });
     }
   });
 
@@ -23,7 +23,7 @@ export const POST = createGuildApiHandler({
   handler: async ({ guildId, authz, params, data }) => {
     const giveawayId = params.giveawayId;
     if (!giveawayId || giveawayId.length > 64) {
-      return NextResponse.json({ error: "나눔 ID가 올바르지 않아요." }, { status: 400 });
+      return NextResponse.json({ error: "올바르지 않은 나눔 ID" }, { status: 400 });
     }
     const result = await requestGiveawayManage(
       guildId,
@@ -34,7 +34,7 @@ export const POST = createGuildApiHandler({
     );
     if (!result.ok) {
       return NextResponse.json(
-        { error: result.error ?? "나눔 요청을 처리하지 못했어요." },
+        { error: result.error ?? "나눔 요청 처리 실패" },
         { status: result.status >= 400 ? result.status : 502 },
       );
     }

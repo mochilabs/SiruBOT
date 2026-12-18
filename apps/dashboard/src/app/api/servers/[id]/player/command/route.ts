@@ -25,7 +25,7 @@ const commandSchema = z
     if (body.action === "volume" && typeof body.value !== "number") {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "volume 제어에는 value(0~150)가 필요해요.",
+        message: "음량 조절 값(0~150)을 입력해 주세요.",
       });
     }
     if (
@@ -34,20 +34,20 @@ const commandSchema = z
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: `${body.action} 제어에는 index가 필요해요.`,
+        message: "대상 대기열 항목을 지정해 주세요.",
       });
     }
     if (body.action === "seek" && typeof body.positionMs !== "number") {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "seek 제어에는 positionMs가 필요해요.",
+        message: "이동할 재생 위치를 입력해 주세요.",
       });
     }
     if (body.action === "queue-move") {
       if (typeof body.from !== "number" || typeof body.to !== "number") {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "queue-move 제어에는 from과 to가 필요해요.",
+          message: "이동할 곡의 시작 위치와 목표 위치를 입력해 주세요.",
         });
       } else if (body.from === body.to) {
         ctx.addIssue({
@@ -59,13 +59,13 @@ const commandSchema = z
     if (body.action === "filter-toggles" && !body.toggles) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "filter-toggles 제어에는 toggles가 필요해요.",
+        message: "적용할 오디오 필터 목록을 지정해 주세요.",
       });
     }
     if (body.action === "filter-eq" && !body.bands) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "filter-eq 제어에는 10개의 bands가 필요해요.",
+        message: "이퀄라이저 10개 대역 값을 모두 입력해 주세요.",
       });
     }
     if (
@@ -76,7 +76,7 @@ const commandSchema = z
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "filter-preset-builtin 제어에는 presetId(1~32자)가 필요해요.",
+        message: "기본 오디오 프리셋을 선택해 주세요.",
       });
     }
     if (
@@ -85,7 +85,7 @@ const commandSchema = z
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "filter-preset-user 제어에는 올바른 presetId(UUID)가 필요해요.",
+        message: "사용자 오디오 프리셋 형식이 올바르지 않아요.",
       });
     }
   });
@@ -95,7 +95,7 @@ export const POST = createGuildApiHandler({
   rate: PLAYER_CONTROL_RATE,
   key: "player-command",
   schema: commandSchema,
-  invalidMessage: "명령 형식이 올바르지 않아요.",
+  invalidMessage: "올바르지 않은 제어 요청 형식",
   handler: async ({ guildId, authz, data }) => {
     const result = await requestPlayerControl(guildId, authz.userId, data.action, {
       value: data.value,
@@ -112,7 +112,7 @@ export const POST = createGuildApiHandler({
         {
           error:
             result.error ??
-            "명령을 전달하지 못했어요. 잠시 후 다시 시도해 주세요.",
+            "재생 제어 요청 실패",
         },
         { status: result.status },
       );

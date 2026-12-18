@@ -60,15 +60,15 @@ export function validateEditorDraft(draft: EditorDraft): string | null {
 	const nameError = validateCustomCommandName(draft.name, draft.method);
 	if (nameError) return nameError;
 	if (draft.method === "slash" && draft.description.trim().length === 0) {
-		return "슬래시 명령어는 설명이 필요해요 (슬래시 목록에 보여요).";
+		return "슬래시 명령어 설명을 입력해 주세요.";
 	}
-	if (draft.steps.length < 1) return "스텝은 1개 이상이어야 해요.";
-	if (draft.steps.length > CUSTOM_COMMAND_MAX_STEPS) return `스텝은 ${CUSTOM_COMMAND_MAX_STEPS}개 이하로 넣을 수 있어요.`;
+	if (draft.steps.length < 1) return "스텝을 1개 이상 추가해 주세요.";
+	if (draft.steps.length > CUSTOM_COMMAND_MAX_STEPS) return `스텝은 최대 ${CUSTOM_COMMAND_MAX_STEPS}개까지 가능해요.`;
 	if (hasRoleAction(draft.steps) && (draft.access === null || draft.access.mode === "everyone")) {
-		return "역할 변경 액션은 실행 제한(역할/권한)이 필요해요.";
+		return "역할 변경 스텝에는 실행 제한이 필요해요.";
 	}
 	if (totalDelaySeconds(draft.steps) > CUSTOM_COMMAND_MAX_TOTAL_DELAY_SECONDS) {
-		return `대기 시간 합계는 ${CUSTOM_COMMAND_MAX_TOTAL_DELAY_SECONDS}초를 넘길 수 없어요.`;
+		return `총 대기 시간은 ${CUSTOM_COMMAND_MAX_TOTAL_DELAY_SECONDS}초 이하로 설정해 주세요.`;
 	}
 	const spec = buildSpec(draft);
 	return spec.ok ? null : spec.error;

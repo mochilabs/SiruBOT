@@ -2,7 +2,7 @@ import { pickRpcCorrelation, type RedisEventContract, type RedisRpcContract, typ
 import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import type { Guild } from 'discord.js';
 import type { z } from 'zod';
-import { AppError, plainUserMessage } from './appError.ts';
+import { AppError, plainUserMessage, stripCustomEmoji } from './appError.ts';
 import { inGuildTheme } from './guildThemeScope.ts';
 import type { RedisLogger, RedisPublisher } from './redisPublisher.ts';
 
@@ -19,7 +19,7 @@ export interface RedisBinding {
 	handle(raw: string, runtime: RedisRuntime): Promise<void>;
 }
 
-export const DEFAULT_RESPONDER_ERROR_MESSAGE = '처리 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.';
+export const DEFAULT_RESPONDER_ERROR_MESSAGE = '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 export interface RedisResponderOptions<TRequest> {
 	errorMessage?: string | ((request: TRequest, error: unknown) => string);
@@ -77,8 +77,10 @@ function parseMessage<TSchema extends z.ZodType>(
 }
 
 function errorText(message: RedisResponderOptions<never>['errorMessage'], request: unknown, error: unknown): string {
-	if (typeof message === 'function') return (message as (request: unknown, error: unknown) => string)(request, error);
-	return message ?? DEFAULT_RESPONDER_ERROR_MESSAGE;
+	if (typeof message === 'function') {
+		return stripCustomEmoji((message as (request: unknown, error: unknown) => string)(request, error));
+	}
+	return stripCustomEmoji(message ?? DEFAULT_RESPONDER_ERROR_MESSAGE);
 }
 
 function buildResponder<TContract extends RedisRpcContract>(

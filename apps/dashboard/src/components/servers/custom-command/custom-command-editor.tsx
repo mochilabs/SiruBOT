@@ -43,7 +43,7 @@ function ChatPanelLabel() {
 	return (
 		<span className="space-y-0.5">
 			<span className="block text-sm font-medium text-foreground">AI 도우미</span>
-			<span className="block text-xs text-muted-foreground">말로 부탁하면 초안을 채워요</span>
+			<span className="block text-xs text-muted-foreground">자연어로 명령어 초안 생성</span>
 		</span>
 	);
 }
@@ -83,7 +83,7 @@ export function CustomCommandEditor({
 		applyDraftMetadata,
 		saving,
 		handleSave,
-	} = useCustomCommandEditor({ guildId, command, prefix, onSaved });
+	} = useCustomCommandEditor({ guildId, command, onSaved });
 	const {
 		prompt,
 		setPrompt,
@@ -141,7 +141,7 @@ export function CustomCommandEditor({
 				<DialogHeader>
 					<DialogTitle>{command ? "커스텀 명령어 수정" : "새 커스텀 명령어"}</DialogTitle>
 					<DialogDescription className="sr-only">
-						AI 도우미에게 부탁하거나 스텝을 직접 조립해 명령어를 만들어요.
+						AI 도우미 또는 스텝 편집으로 커스텀 명령어 구성
 					</DialogDescription>
 				</DialogHeader>
 
@@ -150,7 +150,7 @@ export function CustomCommandEditor({
 						<Field
 							label="실행 방식"
 							description={
-								command ? "만든 뒤에는 바꿀 수 없어요." : undefined
+								command ? "생성 후 변경 불가" : undefined
 							}
 						>
 							<div className="flex flex-wrap gap-2">
@@ -179,7 +179,7 @@ export function CustomCommandEditor({
 							description={
 								method === "slash"
 									? "한글, 영문 소문자, 숫자, -, _로 20자 이하"
-									: "공백 없이 20자 이하, '도움말'은 쓸 수 없어요"
+									: "공백 제외 20자 이하 ('도움말' 불가)"
 							}
 						>
 							<Input
@@ -200,14 +200,14 @@ export function CustomCommandEditor({
 							label={method === "slash" ? "설명 (필수)" : "설명 (선택사항)"}
 							description={
 								method === "slash"
-									? "명령어 목록에 보여요"
+									? "슬래시 명령어 목록에 표시"
 									: undefined
 							}
 						>
 							<Input
 								id="cc-desc"
 								type="text"
-								placeholder="이 명령어가 뭘 하는지 한 줄로"
+								placeholder="명령어 설명 입력"
 								value={description}
 								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
 									setDescription(e.target.value)
@@ -221,7 +221,7 @@ export function CustomCommandEditor({
 							label="실행 제한"
 							description={
 								roleAction
-									? "역할을 바꾸는 스텝이 있어서 제한이 꼭 필요해요."
+									? "역할 변경 스텝 포함 시 제한 필수"
 									: undefined
 							}
 						>
@@ -261,7 +261,7 @@ export function CustomCommandEditor({
 										onChange={(roleIds) =>
 											setAccess({ mode: "roles", roleIds: roleIds.slice(0, 10) })
 										}
-										placeholder="실행을 허용할 역할을 선택해 주세요 (하나 이상)"
+										placeholder="허용할 역할 선택 (1개 이상)"
 										disabled={saving}
 									/>
 								)}
@@ -320,7 +320,7 @@ export function CustomCommandEditor({
 							/>
 							<p className="flex items-center gap-1 text-xs text-muted-foreground">
 								<ArrowRight size={12} />
-								{"메시지에 {argv0}, {argv1} 등을 넣으면 실행자가 입력한 인수로 바뀌어요."}
+								{"{argv0}, {argv1}으로 실행 인수 치환"}
 							</p>
 						</div>
 					</div>
@@ -354,7 +354,7 @@ export function CustomCommandEditor({
 							>
 								{chat.length === 0 ? (
 									<p className="px-1 py-6 text-center text-xs text-muted-foreground">
-										만들고 싶은 동작을 적어 보세요.
+										원하는 동작을 입력해 주세요.
 									</p>
 								) : (
 									chat.map((turn, index) =>
@@ -404,10 +404,6 @@ export function CustomCommandEditor({
 									onClick={() => void sendPrompt()}
 								/>
 							</div>
-
-							<p className="shrink-0 text-sm text-muted-foreground">
-								완료 버튼을 눌러야 서버에 저장돼요.
-							</p>
 						</div>
 					</div>
 				</div>
@@ -425,7 +421,7 @@ export function CustomCommandEditor({
 
 		<ConfirmDialog
 			open={confirmDiscardOpen}
-			title="변경 사항을 버릴까요?"
+			title="변경 사항 폐기"
 			confirmLabel="닫기"
 			onClose={() => setConfirmDiscardOpen(false)}
 			onConfirm={() => {
@@ -433,7 +429,7 @@ export function CustomCommandEditor({
 				onClose();
 			}}
 		>
-			저장하지 않은 명령어 설정이나 AI 도우미 대화가 사라져요.
+			저장하지 않은 변경 사항과 AI 대화가 사라져요.
 		</ConfirmDialog>
 		</>
 	);

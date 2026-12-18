@@ -17,7 +17,7 @@ export function FortuneCard({ zodiac, fortune }: { zodiac: ZodiacInfo | null; fo
     <Card>
       <CardHeader>
         <CardTitle>오늘의 운세</CardTitle>
-        <CardDescription>{zodiac ? `${zodiac.ko} 오늘의 별자리 운세` : "생일을 등록하면 오늘의 운세가 표시돼요."}</CardDescription>
+        <CardDescription>{zodiac ? `${zodiac.ko} 오늘의 별자리 운세` : "생일 등록 필요"}</CardDescription>
       </CardHeader>
       {zodiac && (
         <CardContent>
@@ -26,14 +26,18 @@ export function FortuneCard({ zodiac, fortune }: { zodiac: ZodiacInfo | null; fo
               {fortune.content.replaceAll("\t", "\n")}
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground">지금은 운세를 불러오지 못했어요. 잠시 후 다시 방문해 주세요.</p>
+            <p className="text-sm text-muted-foreground">운세 불러오기 실패</p>
           )}
           {fortune && (
             <div className="mt-3 flex flex-wrap items-center gap-2 pt-3 text-xs font-medium text-muted-foreground">
               <Badge variant="default">{zodiac.ko}</Badge>
               {fortune.rank > 0 && <Badge variant="primary">{fortune.rank}위</Badge>}
               <span className="ml-auto tabular-nums">{formatFortuneDate(fortune.date)} 기준</span>
-              {!fortune.translated && <span>(번역 대기, 일본어 원문)</span>}
+              {!fortune.translated && (
+                <Badge variant="secondary" size="sm" title="번역 대기 중 · 일본어 원문">
+                  원문
+                </Badge>
+              )}
               <Link
                 href={`/ohaasa?sign=${zodiac.code}`}
                 className="rounded-sm text-primary-text underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

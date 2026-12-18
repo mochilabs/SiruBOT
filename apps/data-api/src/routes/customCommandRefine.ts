@@ -6,11 +6,11 @@ import { CUSTOM_COMMAND_SPEC_RULES, generateValidated, type DraftProvider } from
 export const CUSTOM_COMMAND_REFINE_MAX_HISTORY = 16;
 
 export const customCommandRefineRequestSchema = z.object({
-	prompt: z.string().trim().min(1, '수정 지시를 입력해 주세요.').max(500),
+	prompt: z.string().trim().min(1, '수정 지시 입력 필요').max(500),
 	currentSpec: customCommandSpecSchemaV2,
 	history: z
 		.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(1000) }))
-		.max(CUSTOM_COMMAND_REFINE_MAX_HISTORY, `대화 기억은 ${CUSTOM_COMMAND_REFINE_MAX_HISTORY}개까지 보낼 수 있어요.`)
+		.max(CUSTOM_COMMAND_REFINE_MAX_HISTORY, `대화 기록 최대 ${CUSTOM_COMMAND_REFINE_MAX_HISTORY}개 초과`)
 		.default([])
 });
 export type CustomCommandRefineRequest = z.infer<typeof customCommandRefineRequestSchema>;

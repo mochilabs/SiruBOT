@@ -20,7 +20,7 @@ import { fetchReleases } from "@/lib/releases";
 
 export const metadata: Metadata = {
   title: "만든 사람들",
-  description: "시루봇을 함께 만들어 나가는 모든 분을 소개해요.",
+  description: "시루봇 기여자 목록",
   alternates: markdownAlternates("/contributors"),
 };
 
@@ -34,7 +34,7 @@ const CHANNELS = [
 
 function ChannelActivity({ weeks }: { weeks: CommitWeek[] | null }) {
   if (weeks === null) {
-    return <p className="text-sm text-muted-foreground">GitHub에서 커밋 기록을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</p>;
+    return <p className="text-sm text-muted-foreground">커밋 기록 불러오기 실패</p>;
   }
   const total = weeks.reduce((sum, week) => sum + week.days.reduce((a, b) => a + b, 0), 0);
 
@@ -97,14 +97,13 @@ export default async function ContributorsPage() {
     <Container>
       <PageHeader
         title="만든 사람들"
-        description="코드, 문서, 기획으로 시루봇을 함께 만드는 분들이에요."
+        description="코드·문서·기획 기여자"
       />
 
       {failed ? (
         <Card padding="lg" className="gap-3">
           <Users size={20} className="text-muted-foreground" aria-hidden />
-          <p className="text-sm font-medium text-foreground">만든 사람들 목록을 불러오지 못했어요.</p>
-          <p className="text-sm text-muted-foreground">GitHub 상태나 네트워크를 확인한 뒤 새로고침해 주세요.</p>
+          <p className="text-sm font-medium text-foreground">기여자 목록 로드 실패</p>
           <a
             href={`https://github.com/${REPO}/graphs/contributors`}
             target="_blank"
@@ -115,10 +114,7 @@ export default async function ContributorsPage() {
           </a>
         </Card>
       ) : contributors.length === 0 ? (
-        <EmptyState
-          title="아직 목록이 비어 있어요."
-          description="첫 기여가 기록되면 여기에 소개돼요."
-        />
+        <EmptyState title="기여자 없음" />
       ) : (
         <div className="flex flex-col gap-6 sm:gap-8">
           <div className="space-y-4">

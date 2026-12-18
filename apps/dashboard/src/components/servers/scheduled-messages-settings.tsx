@@ -43,7 +43,7 @@ interface ScheduledMessagesPayload {
 }
 
 const fetcher = createApiFetcher<ScheduledMessagesPayload>(
-  "예약 메시지를 불러오지 못했어요.",
+  "예약 메시지 불러오기 실패",
   { sessionRetry: true },
 );
 
@@ -68,7 +68,7 @@ async function putLimits(base: string, form: LimitForm): Promise<ScheduledMessag
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ maxActive: Number(form.maxActive), minIntervalMinutes: Number(form.minIntervalMinutes) }),
   });
-  if (!res.ok) throw await toApiError(res, "설정을 저장하지 못했어요.");
+  if (!res.ok) throw await toApiError(res, "설정 저장 실패");
   return (await res.json()) as ScheduledMessageSettings;
 }
 
@@ -116,11 +116,11 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
     const result = await limits.submit().then(
       () => true,
       (err: unknown) => {
-        notifyApiError(err, "저장에 실패했어요.");
+        notifyApiError(err, "저장 실패");
         return false;
       },
     );
-    if (result) notifySaved("상한과 간격을 저장했어요.");
+    if (result) notifySaved("상한 및 간격 저장됨");
     return result;
   }, [limits]);
 
@@ -135,15 +135,15 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ channelId, content, runAt: runAt.replace("T", " "), repeat }),
         });
-        if (!res.ok) throw await toApiError(res, "예약하지 못했어요.");
+        if (!res.ok) throw await toApiError(res, "예약 실패");
         setContent("");
         setRepeat("none");
         setRunAt(defaultRunAt());
         setShowAdd(false);
         await mutate();
-        toast.success("예약했어요.");
+        toast.success("예약됨");
       } catch (err) {
-        setFormError(toError(err, "예약하지 못했어요.").message);
+        setFormError(toError(err, "예약 실패").message);
       }
     });
   }, [base, channelId, content, runAt, repeat, mutate]);
@@ -153,12 +153,12 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
     await withPending(setDeleting, async () => {
       try {
         const res = await fetch(`${base}/${deleteTarget.seriesId}`, { method: "DELETE" });
-        if (!res.ok) throw await toApiError(res, "예약을 지우지 못했어요.");
+        if (!res.ok) throw await toApiError(res, "예약 삭제 실패");
         setDeleteTarget(null);
         await mutate();
-        toast.success("예약을 지웠어요.");
+        toast.success("예약 삭제됨");
       } catch (err) {
-        notifyApiError(err, "삭제에 실패했어요.");
+        notifyApiError(err, "삭제 실패");
       }
     });
   }, [base, deleteTarget, mutate]);
@@ -166,7 +166,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
   const header = {
     icon: <CalendarClock className="h-5 w-5" />,
     title: "예약 메시지",
-    description: "정해진 시각에 채널로 메시지를 보내요. 한 번만 보내거나 매일, 매주, 매월 반복할 수 있어요.",
+    description: "지정 시각 채널 메시지 자동 발송",
     action: (
       <Button variant="primary" size="sm" icon={<Plus size={16} />} onClick={() => setShowAdd(true)}>
         예약 추가
@@ -179,7 +179,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
       <FeaturePage
         header={header}
         loading={!error}
-        error={error ? toError(error, "예약 메시지를 불러오지 못했어요.") : null}
+        error={error ? toError(error, "예약 메시지 불러오기 실패") : null}
         onRetry={() => void mutate()}
       >
         {null}
@@ -200,13 +200,13 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
                 onChange={setChannelId}
                 types={CHANNEL_TYPE_GROUP.chat}
                 disabled={creating}
-                placeholder="채널을 선택해 주세요"
+                placeholder="채널 선택"
               />
             )}
           </Field>
           <Field
             label="메시지"
-            description={`@everyone, @here는 쓸 수 없어요. 사용자와 역할 멘션은 그대로 보내요. (${content.length}/${SCHEDULED_MESSAGE_CONTENT_MAX})`}
+            description={`@everyone·@here 사용 불가 (${content.length}/${SCHEDULED_MESSAGE_CONTENT_MAX})`}
           >
             {({ id }) => (
               <Textarea
@@ -233,7 +233,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
                 />
               )}
             </Field>
-            <Field label="반복" description="매주/매월 반복은 위 일시의 요일과 날짜를 따라요.">
+            <Field label="반복" description="선택 일시의 요일·날짜 기준">
               <Select
                 value={repeat}
                 disabled={creating}
@@ -267,13 +267,12 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
         <CollectionSection
           title="예약 목록"
           count={`${data.items.length}/${settings?.maxActive}`}
-          footer="봇에게 채널 보기와 메시지 보내기 권한이 필요해요. 보내지 못하면 두 번 더 시도하고, 그래도 안 되면 만든 사람에게 DM으로 알려요. 디스코드 /공지 명령어로도 만들고 지울 수 있어요."
+          footer="봇에 채널 보기·메시지 보내기 권한 필요"
         >
           {data.items.length === 0 ? (
             <CollectionEmpty
               icon={CalendarClock}
-              title="예약된 메시지가 없어요"
-              description="정해진 시각에 보낼 메시지를 예약해 보세요."
+              title="예약된 메시지 없음"
               action={
                 <Button variant="primary" icon={<Plus size={16} />} onClick={() => setShowAdd(true)}>
                   예약 추가
@@ -345,7 +344,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
           onClose={() => setDeleteTarget(null)}
           onConfirm={() => void handleDelete()}
         >
-          {deleteTarget ? <>{deleteTarget.runAt} 예약({deleteTarget.repeat})을 지울까요? 반복 예약이면 이후 회차도 모두 사라져요.</> : null}
+          {deleteTarget ? <>{deleteTarget.runAt} 예약({deleteTarget.repeat})을 삭제해요. 반복 예약이면 이후 회차도 모두 삭제돼요.</> : null}
         </ConfirmDialog>
 
     </FeaturePage>

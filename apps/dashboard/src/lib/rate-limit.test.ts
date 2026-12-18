@@ -51,7 +51,7 @@ describe("guardRateLimit — 인메모리 슬라이딩 윈도우", () => {
 		expect(blocked).not.toBeNull();
 		expect(blocked!.status).toBe(429);
 		await expect(blocked!.json()).resolves.toEqual({
-			error: "너무 잦은 요청이에요. 잠시 후 다시 시도해 주세요.",
+			error: "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.",
 		});
 		expect(Number(blocked!.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
 	});

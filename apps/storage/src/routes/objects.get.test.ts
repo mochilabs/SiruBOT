@@ -40,7 +40,7 @@ describe('GET /:bucket/*', () => {
 	it('없으면 404 JSON을 줘요', async () => {
 		const res = await fastify.inject({ method: 'GET', url: '/guild-assets/g1/none.png' });
 		expect(res.statusCode).toBe(404);
-		expect(res.json()).toEqual({ error: '이미지를 찾을 수 없어요.' });
+		expect(res.json()).toEqual({ error: '파일 없음' });
 	});
 
 	it('경로 탈출 키는 400이에요', async () => {

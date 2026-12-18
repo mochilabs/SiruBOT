@@ -17,7 +17,7 @@ type ChatTurn = { role: "user" | "assistant"; content: string };
 
 const REFINE_MAX_TURNS = 8;
 
-const REFINE_REPLY = "스펙을 수정했어요. 폼에서 변경 내용을 확인하고 저장 버튼으로 반영해 주세요.";
+const REFINE_REPLY = "스텝을 업데이트했어요.";
 
 export interface CommandAssistantState {
 	prompt: string;
@@ -66,7 +66,7 @@ export function useCommandAssistant({
 		if (isEditing || draftApplied) {
 			const built = buildSpec(draft);
 			if (!built.ok) {
-				toast.error(built.error, "AI에 맡기기 전에 스텝 구성부터 맞춰 주세요.");
+				toast.error(built.error, "스텝 구성을 먼저 확인해 주세요.");
 				return;
 			}
 			await withPending(setBusy, async () => {
@@ -80,7 +80,7 @@ export function useCommandAssistant({
 							history: chat.slice(-REFINE_MAX_TURNS * 2),
 						}),
 					});
-					if (!res.ok) throw await toApiError(res, "AI 수정에 실패했어요.");
+					if (!res.ok) throw await toApiError(res, "AI 수정 실패");
 					const data = (await res.json()) as { spec: CustomCommandSpecV2 };
 					applySpec(data.spec);
 					setChat((prev) =>
@@ -90,7 +90,7 @@ export function useCommandAssistant({
 					);
 					setPrompt("");
 				} catch (error) {
-					const apiError = toError(error, "AI 수정에 실패했어요.");
+					const apiError = toError(error, "AI 수정 실패");
 					toast.error(
 						apiError.message,
 						apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,
@@ -107,7 +107,7 @@ export function useCommandAssistant({
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ prompt: text }),
 				});
-				if (!res.ok) throw await toApiError(res, "AI 초안 생성에 실패했어요.");
+				if (!res.ok) throw await toApiError(res, "AI 초안 생성 실패");
 				const data = (await res.json()) as {
 					draft: {
 						name: string;
@@ -127,12 +127,12 @@ export function useCommandAssistant({
 					{ role: "user", content: text },
 					{
 						role: "assistant",
-						content: `「${data.draft.name}」 초안을 채웠어요. 폼에서 내용을 확인하고 저장 버튼으로 반영해 주세요.`,
+						content: `「${data.draft.name}」 초안을 적용했어요.`,
 					},
 				]);
 				setPrompt("");
 			} catch (error) {
-				const apiError = toError(error, "AI 초안 생성에 실패했어요.");
+				const apiError = toError(error, "AI 초안 생성 실패");
 				toast.error(
 					apiError.message,
 					apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,

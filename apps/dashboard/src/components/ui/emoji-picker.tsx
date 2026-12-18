@@ -397,8 +397,8 @@ export function EmojiPicker({
 								{filteredCategories.length === 0 && !directInputCandidate ? (
 									<div className="flex flex-col items-center justify-center gap-1.5 py-6 text-center text-xs text-muted-foreground">
 										<Smile className="size-5 opacity-60" />
-										<p>일치하는 이모지가 없어요.</p>
-										<p className="text-2xs">원하는 유니코드 이모지를 검색창에 직접 붙여넣을 수 있어요.</p>
+										<p>일치하는 이모지 없음</p>
+										<p className="text-2xs">원하는 이모지를 직접 붙여넣을 수 있어요.</p>
 									</div>
 								) : null}
 							</div>

@@ -105,7 +105,7 @@ export function AvatarCropModal({ source, shape, onClose, onApply }: AvatarCropM
 				y: (spec.viewportHeight - image.height * cover) / 2,
 			});
 		};
-		image.onerror = () => toast.error("이미지를 불러오지 못했어요.", "다른 이미지로 시도해 주세요.");
+		image.onerror = () => toast.error("이미지 로드 실패");
 		image.src = url;
 		return () => URL.revokeObjectURL(url);
 		// spec은 shape에 따라 고정이에요 — source가 바뀔 때만 다시 적재해요. toast는 정숫값이라 deps에 안 돼요.
@@ -203,7 +203,7 @@ export function AvatarCropModal({ source, shape, onClose, onApply }: AvatarCropM
 		out.height = spec.outputHeight;
 		const ctx = out.getContext("2d");
 		if (!ctx) {
-			toast.error("이미지를 잘라내지 못했어요.", "잠시 후 다시 시도해 주세요.");
+			toast.error("이미지 자르기 실패");
 			return;
 		}
 		const ratio = 1 / crop.scale;
@@ -222,7 +222,7 @@ export function AvatarCropModal({ source, shape, onClose, onApply }: AvatarCropM
 		out.toBlob(
 			(blob) => {
 				if (!blob) {
-					toast.error("이미지를 잘라내지 못했어요.", "잠시 후 다시 시도해 주세요.");
+					toast.error("이미지 자르기 실패");
 					return;
 				}
 				onApply(new File([blob], spec.outputName, { type: "image/png" }));
@@ -248,7 +248,7 @@ export function AvatarCropModal({ source, shape, onClose, onApply }: AvatarCropM
 				<DialogHeader>
 					<DialogTitle>{spec.title}</DialogTitle>
 					<DialogDescription>
-						드래그로 위치를 옮기고, 휠이나 슬라이더로 크기를 조절해요. GIF는 자르지 않고 그대로 저장돼요.
+						드래그로 위치 이동, 휠·슬라이더로 확대/축소
 					</DialogDescription>
 				</DialogHeader>
 				<div className="space-y-4">
@@ -256,7 +256,7 @@ export function AvatarCropModal({ source, shape, onClose, onApply }: AvatarCropM
 						<div
 							ref={viewportRef}
 							role="application"
-							aria-label="크롭 영역, 드래그로 위치를 옮기고 방향키도 쓸 수 있어요"
+							aria-label="이미지 크롭 영역 (드래그 또는 방향키 이동)"
 							tabIndex={0}
 							onPointerDown={handlePointerDown}
 							onPointerMove={handlePointerMove}

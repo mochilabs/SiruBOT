@@ -37,12 +37,12 @@ export async function parseUploadedImageFile(
 		const maxMb = Math.floor(maxBytes / 1024 / 1024);
 		return {
 			ok: false,
-			error: options.tooLargeMessage ?? `이미지가 너무 커요. 최대 ${maxMb}MB까지 올릴 수 있어요.`,
+			error: options.tooLargeMessage ?? `파일 크기가 최대 용량(${maxMb}MB)을 초과했어요.`,
 		};
 	}
 
 	const allowedTypes = allowGif ? ALLOWED_BACKGROUND_TYPES : ALLOWED_IMAGE_TYPES;
-	const unsupportedError = allowGif ? "PNG, JPEG, WebP, GIF 이미지만 지원해요." : "PNG, JPEG, WebP 이미지만 지원해요.";
+	const unsupportedError = allowGif ? "PNG, JPEG, WebP, GIF 형식만 지원해요." : "PNG, JPEG, WebP 형식만 지원해요.";
 	if (!allowedTypes.has(file.type)) {
 		return { ok: false, error: unsupportedError };
 	}
@@ -82,14 +82,14 @@ export async function handleGreetingImageUpload(
 
 	const form = await request.formData().catch(() => null);
 	if (!form) {
-		return NextResponse.json({ error: "요청 형식이 올바르지 않아요." }, { status: 400 });
+		return NextResponse.json({ error: "올바르지 않은 요청 형식" }, { status: 400 });
 	}
 
 	const parsed = await parseUploadedImageFile(form.get("file"), {
 		maxBytes: MAX_IMAGE_BYTES,
 		allowGif: options.allowGif ?? false,
 		missingMessage: `${options.label}를 선택해 주세요.`,
-		tooLargeMessage: `${options.label}가 너무 커요. 최대 3MB까지 올릴 수 있어요.`,
+		tooLargeMessage: `${options.label} 용량이 최대 3MB를 초과했어요.`,
 	});
 	if (!parsed.ok) {
 		return NextResponse.json({ error: parsed.error }, { status: 400 });
@@ -99,7 +99,7 @@ export async function handleGreetingImageUpload(
 		dataUri: parsed.dataUri,
 	});
 	if (!result.ok) {
-		return dataApiFailResponse(result, `${options.label}를 준비하지 못했어요. 잠시 후 다시 시도해 주세요.`);
+		return dataApiFailResponse(result, `${options.label} 처리 실패`);
 	}
 
 	const savedCheck = z
@@ -112,7 +112,7 @@ export async function handleGreetingImageUpload(
 			`Greeting ${options.logName} response off-spec (guild ${guildId}), length: ${result.data?.dataUri.length ?? 0}`,
 		);
 		return NextResponse.json(
-			{ error: `${options.label} 저장 규격을 벗어났어요. 잠시 후 다시 시도해 주세요.` },
+			{ error: `${options.label} 저장 형식 오류` },
 			{ status: 502 },
 		);
 	}

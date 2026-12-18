@@ -50,7 +50,7 @@ export async function serveCached<T>(options: {
 
 	const data = await deduped(key, async () => {
 		if (!breaker.canAttempt(provider)) {
-			throw new DataApiError(503, 'provider_circuit_open', '외부 API가 일시적으로 차단됐어요. 잠시 후 다시 시도해 주세요.');
+			throw new DataApiError(503, 'provider_circuit_open', '외부 서비스 일시 제한. 잠시 후 다시 시도해 주세요.');
 		}
 		const start = Date.now();
 		try {
@@ -68,13 +68,13 @@ export async function serveCached<T>(options: {
 				throw error;
 			}
 			if (error instanceof ProxyUnavailableError) {
-				throw new DataApiError(503, 'upstream_blocked', '외부 API가 일시적으로 요청을 막고 있어요. 잠시 후 다시 시도해 주세요.');
+				throw new DataApiError(503, 'upstream_blocked', '외부 서비스 요청 제한. 잠시 후 다시 시도해 주세요.');
 			}
 			if (error instanceof DataApiError) throw error;
 			if (error instanceof Error && error.name !== 'Error' && error.name !== 'TypeError' && error.name !== 'AbortError') throw error;
 			breaker.recordFailure(provider);
 			// Omit upstream error details from response; fetch errors can contain request URLs.
-			throw new DataApiError(502, 'upstream_failed', '외부 API 호출에 실패했어요. 잠시 후 다시 시도해 주세요.');
+			throw new DataApiError(502, 'upstream_failed', '외부 서비스 응답 실패. 잠시 후 다시 시도해 주세요.');
 		}
 	});
 	return { data, cached: false };

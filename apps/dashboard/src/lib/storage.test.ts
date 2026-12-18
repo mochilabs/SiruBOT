@@ -59,13 +59,13 @@ describe("putAssetObject", () => {
 
 	it("영문 기술 원문(Route not found 등)은 노출하지 않고 상태 폴백으로 대체해요", async () => {
 		fetchMock.mockResolvedValueOnce(jsonResponse({ message: "Route PUT:/assets/guild/a.png not found" }, 502));
-		await expect(putAssetObject("guild/a.png", PNG_BYTES)).rejects.toThrow("이미지를 저장하지 못했어요.");
+		await expect(putAssetObject("guild/a.png", PNG_BYTES)).rejects.toThrow("이미지 저장 실패");
 	});
 
 	it("본문 없는 401은 상태 코드에 맞는 안내로 바꿔서 throw해요", async () => {
 		fetchMock.mockResolvedValueOnce(new Response("", { status: 401 }));
 		await expect(putAssetObject("guild/a.png", PNG_BYTES)).rejects.toThrow(
-			"이미지 저장소 인증에 실패했어요. 관리자에게 문의해 주세요.",
+			"이미지 저장소 인증 실패. 관리자에게 문의해 주세요.",
 		);
 	});
 });

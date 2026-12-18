@@ -15,13 +15,13 @@ export function registerAiRoutes(fastify: FastifyInstance, deps: { draftProvider
 			if (!deps.draftProvider.available) {
 				return reply.code(503).send({
 					error: 'draft_unavailable',
-					message: 'AI 초안 생성기가 설정되지 않았어요. 봇 관리자에게 OPENAI_API_KEY 설정을 문의해 주세요.'
+					message: 'AI 초안 생성 미설정 (관리자 문의)'
 				});
 			}
 			const result = await generateCustomCommandDraft(deps.draftProvider, prompt);
 			if (!result.ok) {
 				logger.warn(`custom command draft failed: ${result.reason}`);
-				return reply.code(502).send({ error: 'draft_failed', message: 'AI 초안 생성에 실패했어요. 잠시 후 다시 시도해 주세요.' });
+				return reply.code(502).send({ error: 'draft_failed', message: 'AI 초안 생성 실패. 잠시 후 다시 시도해 주세요.' });
 			}
 			metrics.request('custom-command-draft');
 			return reply.send(result.draft);
@@ -36,13 +36,13 @@ export function registerAiRoutes(fastify: FastifyInstance, deps: { draftProvider
 			if (!deps.draftProvider.available) {
 				return reply.code(503).send({
 					error: 'draft_unavailable',
-					message: 'AI 수정 기능이 설정되지 않았어요. 봇 관리자에게 OPENAI_API_KEY 설정을 문의해 주세요.'
+					message: 'AI 수정 기능 미설정 (관리자 문의)'
 				});
 			}
 			const result = await generateCustomCommandRefine(deps.draftProvider, refineRequest);
 			if (!result.ok) {
 				logger.warn(`custom command refine failed: ${result.reason}`);
-				return reply.code(502).send({ error: 'refine_failed', message: 'AI 수정에 실패했어요. 잠시 후 다시 시도해 주세요.' });
+				return reply.code(502).send({ error: 'refine_failed', message: 'AI 수정 실패. 잠시 후 다시 시도해 주세요.' });
 			}
 			metrics.request('custom-command-refine');
 			return reply.send({ spec: result.spec });

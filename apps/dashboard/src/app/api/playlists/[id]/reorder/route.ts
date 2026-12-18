@@ -8,11 +8,11 @@ import { WRITE_RATE } from "@/lib/rate-limit";
 const reorderSchema = z.object({
   sourceIndex: z
     .number()
-    .int("순서는 정수여야 해요.")
+    .int("순서는 정수로 입력해 주세요.")
     .min(0, "순서는 0 이상이어야 해요."),
   destinationIndex: z
     .number()
-    .int("순서는 정수여야 해요.")
+    .int("순서는 정수로 입력해 주세요.")
     .min(0, "순서는 0 이상이어야 해요."),
 });
 
@@ -41,7 +41,7 @@ export const POST = createGuildApiHandler({
     );
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "이동 경로 정보가 유효하지 않아요." },
+        { error: "올바르지 않은 이동 경로" },
         { status: 400 },
       );
     }
@@ -72,7 +72,7 @@ export const POST = createGuildApiHandler({
     const trackCount = await db.playlistTrack.count({ where: { playlistId } });
     if (destinationIndex >= trackCount) {
       return NextResponse.json(
-        { error: "이동 경로 정보가 유효하지 않아요." },
+        { error: "올바르지 않은 이동 경로" },
         { status: 400 },
       );
     }

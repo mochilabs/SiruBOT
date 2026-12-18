@@ -10,14 +10,14 @@ const bodySchema = z.object({
   channelId: z.string().trim().min(8).max(64),
 });
 
-const FALLBACK = "치지직 채널 정보를 불러오지 못했어요.";
+const FALLBACK = "치지직 채널 정보 불러오기 실패";
 
 export const POST = createGuildApiHandler({
   role: "manage",
   rate: READ_RATE,
   key: "social-chzzk-profile",
   schema: bodySchema,
-  invalidMessage: "요청 형식이 올바르지 않아요.",
+  invalidMessage: "올바르지 않은 요청 형식",
   handler: async ({ data }) => {
     const result = await forwardDataApiPost<ChzzkProfileResponse>(
       `/v1/social/chzzk/profile`,

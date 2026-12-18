@@ -27,9 +27,9 @@ type BulkValue = boolean | null;
 const NAMES_SHOWN = 4;
 
 const ACTIONS: ReadonlyArray<{ value: BulkValue; label: string; done: string }> = [
-	{ value: true, label: "켜기", done: "켜짐으로 바꿨어요" },
-	{ value: false, label: "끄기", done: "꺼짐으로 바꿨어요" },
-	{ value: null, label: "기본값으로", done: "기본값으로 되돌렸어요" },
+	{ value: true, label: "켜기", done: "켜짐" },
+	{ value: false, label: "끄기", done: "꺼짐" },
+	{ value: null, label: "기본값으로", done: "기본값 복원됨" },
 ];
 
 function selectionTitle(channels: readonly ToggleChannel[]): string {
@@ -49,7 +49,7 @@ function useBulkWrite(feature: BulkFeature, channelIds: readonly string[]) {
 		void trackInstantSave(feature.persist(next))
 			.then(onDone, (error: unknown) => {
 				feature.apply(previous);
-				notifyApiError(error, `${feature.label} 상태를 바꾸지 못했어요.`);
+				notifyApiError(error, `${feature.label} 상태 변경 실패`);
 			})
 			.finally(() => setPending(false));
 	};
@@ -58,8 +58,8 @@ function useBulkWrite(feature: BulkFeature, channelIds: readonly string[]) {
 		const previous = feature.toggle;
 		const next = setChannelsValue(previous, channelIds, action.value);
 		write(next, previous, () =>
-			notifyUndoable(`channel-bulk:${feature.id}`, `채널 ${channelIds.length}개의 ${feature.label} ${action.done}.`, () =>
-				write(previous, next, () => notifySaved("되돌렸어요.", null)),
+			notifyUndoable(`channel-bulk:${feature.id}`, `채널 ${channelIds.length}개 ${feature.label} ${action.done}`, () =>
+				write(previous, next, () => notifySaved("변경 취소됨", null)),
 			),
 		);
 	};
@@ -86,9 +86,9 @@ function BulkFeatureRow({ feature, channelIds, moduleOff }: { feature: BulkFeatu
 				<p className="text-sm font-semibold text-foreground">{feature.label}</p>
 				<p className={cn("text-xs", moduleOff ? "text-warning-foreground" : "text-muted-foreground")}>
 					{moduleOff
-						? "모듈이 꺼져 있어서 동작하지 않아요"
-						: `켜짐 ${counts.on} · 꺼짐 ${counts.off}${counts.exceptions > 0 ? ` · 기본값과 다름 ${counts.exceptions}` : ""}`}
-					{includesPanel && !moduleOff && " · 고정 패널 채널은 항상 켜져요"}
+						? "모듈 비활성화됨"
+						: `켜짐 ${counts.on} · 꺼짐 ${counts.off}${counts.exceptions > 0 ? ` · 예외 ${counts.exceptions}` : ""}`}
+					{includesPanel && !moduleOff && " · 고정 패널 채널 항상 활성"}
 				</p>
 			</div>
 			<div role="group" aria-label={`선택한 채널의 ${feature.label}`} aria-busy={pending || undefined} className="flex shrink-0 gap-1">
@@ -133,7 +133,7 @@ export function ChannelBulkDetail({
 			<div className="flex items-start gap-3">
 				<div className="min-w-0 flex-1">
 					<h3 id="channel-bulk-title" className="text-lg font-bold text-foreground">
-						채널 {channels.length}개 한 번에 바꾸기
+						선택 채널 {channels.length}개 일괄 변경
 					</h3>
 					<p className="truncate text-xs text-muted-foreground">{selectionTitle(channels)}</p>
 				</div>
@@ -151,7 +151,6 @@ export function ChannelBulkDetail({
 					/>
 				))}
 			</ul>
-			<p className="text-xs text-muted-foreground">기본값으로를 누르면 고른 채널이 서버 기본값을 따라요.</p>
 		</section>
 	);
 }

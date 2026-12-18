@@ -15,13 +15,13 @@ import { db } from "@/lib/db";
 
 export const startGiveawaySchema = z
   .object({
-    channelId: z.string().regex(/^\d{17,20}$/, "올바른 ID 형식이 아니에요."),
+    channelId: z.string().regex(/^\d{17,20}$/, "올바른 ID 형식이 아닙니다."),
     prize: giveawayPrizeSchema,
     winnerCount: giveawayWinnerCountSchema,
     endsAt: z.string().transform((text, ctx) => {
       const parsed = parseKstDateTime(text);
       if (!parsed) {
-        ctx.addIssue({ code: "custom", message: '마감은 "2026-12-25 21:00"처럼 적어 주세요. (한국 시간)' });
+        ctx.addIssue({ code: "custom", message: '마감 시각은 "2026-12-25 21:00" 형식으로 입력해 주세요. (한국 시간)' });
         return z.NEVER;
       }
       return parsed;

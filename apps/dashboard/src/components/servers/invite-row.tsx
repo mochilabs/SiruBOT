@@ -28,7 +28,7 @@ export function InviteRow({ guild, inviteUrl }: InviteRowProps) {
 					/>
 				</a>
 			) : (
-				<Button disabled variant="ghost" size="sm" title="초대 링크가 없어요" className="pointer-coarse:min-h-11">
+				<Button disabled variant="ghost" size="sm" title="초대 링크 없음" className="pointer-coarse:min-h-11">
 					초대
 				</Button>
 			)}

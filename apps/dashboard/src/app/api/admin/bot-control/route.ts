@@ -29,7 +29,7 @@ export const GET = createGuildApiHandler({
 			kind: "nodes-status",
 		});
 		if (!res.ok) {
-			return dataApiFailResponse(res, "봇 Lavalink 노드 상태를 불러오지 못했어요.");
+			return dataApiFailResponse(res, "봇 Lavalink 노드 상태 불러오기 실패");
 		}
 		return NextResponse.json({ nodes: res.data.nodes ?? [] });
 	},
@@ -50,7 +50,7 @@ export const POST = createGuildApiHandler({
 			{ timeoutMs: 25_000 },
 		);
 		if (!res.ok) {
-			return dataApiFailResponse(res, "봇 제어 요청을 처리하지 못했어요.");
+			return dataApiFailResponse(res, "봇 제어 요청 처리 실패");
 		}
 		return NextResponse.json(res.data);
 	},

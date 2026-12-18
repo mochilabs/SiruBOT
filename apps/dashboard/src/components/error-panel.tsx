@@ -14,8 +14,8 @@ interface ErrorPanelProps {
 }
 
 export function ErrorPanel({
-  title = "데이터를 불러오지 못했어요",
-  message = "잠시 후 다시 시도해 주세요.",
+  title = "데이터 로드 실패",
+  message,
   onRetry,
   className
 }: ErrorPanelProps) {

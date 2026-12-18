@@ -22,12 +22,12 @@ export function createGiveawayManageResponder(getService: () => GiveawayService)
 			}
 			case 'end': {
 				const result = await service.endNow(guildId, request.giveawayId);
-				if (result !== 'ended') throw new AppError('not_found', '진행 중인 그 나눔을 찾지 못했어요.');
+				if (result !== 'ended') throw new AppError('not_found', '진행 중인 나눔을 찾을 수 없어요.');
 				return { giveawayId: request.giveawayId };
 			}
 			case 'cancel': {
 				const result = await service.cancel(guildId, request.giveawayId);
-				if (result !== 'cancelled') throw new AppError('not_found', '진행 중인 그 나눔을 찾지 못했어요.');
+				if (result !== 'cancelled') throw new AppError('not_found', '진행 중인 나눔을 찾을 수 없어요.');
 				return { giveawayId: request.giveawayId };
 			}
 			case 'reroll': {

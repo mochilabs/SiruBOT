@@ -18,13 +18,13 @@ import {
 import { BOT_MODULES } from "@sirubot/utils/modules";
 import { z } from "zod";
 
-const snowflake = z.string().regex(/^\d{17,20}$/, "올바른 ID 형식이 아니에요.");
+const snowflake = z.string().regex(/^\d{17,20}$/, "올바른 ID 형식이 아닙니다.");
 const nullableSnowflake = snowflake.nullable();
 
 const CHANNEL_VALUES_MAX = 500;
 const channelValueList = (label: string) =>
 	z
-		.array(snowflake, "채널 ID 목록이 잘못됐어요.")
+		.array(snowflake, "올바르지 않은 채널 목록")
 		.max(CHANNEL_VALUES_MAX, `${label} 채널은 최대 ${CHANNEL_VALUES_MAX}개까지 등록할 수 있어요.`)
 		.optional();
 
@@ -39,13 +39,13 @@ function rejectChannelOverlap(
 		const disabled = body[pair.disabledChannelIds] as string[] | undefined;
 		if (!enabled || !disabled) continue;
 		if (channelToggleOverlap(enabled, disabled).length === 0) continue;
-		ctx.addIssue({ code: "custom", path: [pair.disabledChannelIds], message: "같은 채널을 켜짐과 꺼짐에 함께 넣을 수 없어요." });
+		ctx.addIssue({ code: "custom", path: [pair.disabledChannelIds], message: "동일한 채널을 켜짐과 꺼짐에 동시에 지정할 수 없어요." });
 	}
 }
 
 export const aiSettingsSchema = z
 	.object({
-		enabled: z.boolean("기본값은 켜짐/꺼짐만 가능해요.").optional(),
+		enabled: z.boolean("기본값은 켜짐/꺼짐만 선택할 수 있어요.").optional(),
 		enabledChannelIds: channelValueList("켠"),
 		disabledChannelIds: channelValueList("끈"),
 	})
@@ -55,41 +55,41 @@ export const aiSettingsSchema = z
 export const guildSettingsFieldsSchema = z.object({
 	volume: z
 		.number()
-		.int("볼륨은 정수여야 해요.")
-		.min(MUSIC_VOLUME_RANGE.min, `볼륨은 ${MUSIC_VOLUME_RANGE.min} 이상이에요.`)
+		.int("볼륨은 정수로 입력해 주세요.")
+		.min(MUSIC_VOLUME_RANGE.min, `볼륨은 ${MUSIC_VOLUME_RANGE.min} 이상이어야 해요.`)
 		.max(MUSIC_VOLUME_RANGE.max, `볼륨은 ${MUSIC_VOLUME_RANGE.max} 이하여야 해요.`)
 		.optional(),
 	ttsVolume: z
 		.number()
-		.int("볼륨은 정수여야 해요.")
-		.min(TTS_VOLUME_RANGE.min, `볼륨은 ${TTS_VOLUME_RANGE.min} 이상이에요.`)
+		.int("볼륨은 정수로 입력해 주세요.")
+		.min(TTS_VOLUME_RANGE.min, `볼륨은 ${TTS_VOLUME_RANGE.min} 이상이어야 해요.`)
 		.max(TTS_VOLUME_RANGE.max, `볼륨은 ${TTS_VOLUME_RANGE.max} 이하여야 해요.`)
 		.optional(),
 	ttsDuckLevel: z
 		.number()
-		.min(TTS_DUCK_LEVEL_RANGE.min, "덕킹 비율은 0 이상이에요.")
-		.max(TTS_DUCK_LEVEL_RANGE.max, "덕킹 비율은 1 이하여야 해요.")
+		.min(TTS_DUCK_LEVEL_RANGE.min, "덕킹 볼륨은 0 이상이어야 해요.")
+		.max(TTS_DUCK_LEVEL_RANGE.max, "덕킹 볼륨은 1 이하여야 해요.")
 		.optional(),
-	repeat: z.enum(REPEAT_MODES, "반복 모드가 잘못됐어요.").optional(),
+	repeat: z.enum(REPEAT_MODES, "올바르지 않은 반복 모드").optional(),
 	related: z.boolean().optional(),
 	enableController: z.boolean().optional(),
-	sponsorBlockSegments: z.array(z.enum(SPONSORBLOCK_SEGMENTS, "SponsorBlock 구간이 잘못됐어요.")).max(SPONSORBLOCK_SEGMENTS.length).optional(),
+	sponsorBlockSegments: z.array(z.enum(SPONSORBLOCK_SEGMENTS, "올바르지 않은 SponsorBlock 구간")).max(SPONSORBLOCK_SEGMENTS.length).optional(),
 	djRoleId: nullableSnowflake.optional(),
 	panelChannelId: nullableSnowflake.optional(),
 	voiceChannelId: nullableSnowflake.optional(),
-	panelInputMode: z.enum(PANEL_INPUT_MODES, "패널 입력 동작이 잘못됐어요.").optional(),
+	panelInputMode: z.enum(PANEL_INPUT_MODES, "올바르지 않은 패널 입력 동작").optional(),
 	jtcEnabled: z.boolean().optional(),
 	jtcCategoryId: nullableSnowflake.optional(),
 	jtcMarkerChannelId: nullableSnowflake.optional(),
 	jtcTemplate: z
 		.string()
-		.min(1, "방 이름 템플릿은 비울 수 없어요.")
-		.max(JTC_TEMPLATE_MAX_LENGTH, `템플릿은 ${JTC_TEMPLATE_MAX_LENGTH}자 이하여야 해요.`)
+		.min(1, "방 이름 템플릿을 입력해 주세요.")
+		.max(JTC_TEMPLATE_MAX_LENGTH, `템플릿은 ${JTC_TEMPLATE_MAX_LENGTH}자 이하로 입력해 주세요.`)
 		.optional(),
 	jtcUserLimit: z
 		.number()
-		.int("인원 제한은 정수여야 해요.")
-		.min(JTC_USER_LIMIT_RANGE.min, "인원 제한은 0 이상이에요.")
+		.int("인원 제한은 정수로 입력해 주세요.")
+		.min(JTC_USER_LIMIT_RANGE.min, "인원 제한은 0 이상이어야 해요.")
 		.max(JTC_USER_LIMIT_RANGE.max, `인원 제한은 ${JTC_USER_LIMIT_RANGE.max} 이하여야 해요.`)
 		.optional(),
 	silenceSkip: z.boolean().optional(),
@@ -97,41 +97,41 @@ export const guildSettingsFieldsSchema = z.object({
 	automixEnabled: z.boolean().optional(),
 	crossfadeMs: z
 		.number()
-		.int("크로스페이드는 정수여야 해요.")
-		.min(CROSSFADE_MS_RANGE.min, "크로스페이드는 0.5초 이상이에요.")
-		.max(CROSSFADE_MS_RANGE.max, "크로스페이드는 15초 이하여야 해요.")
+		.int("크로스페이드 시간은 정수로 입력해 주세요.")
+		.min(CROSSFADE_MS_RANGE.min, "크로스페이드 시간은 0.5초 이상이어야 해요.")
+		.max(CROSSFADE_MS_RANGE.max, "크로스페이드 시간은 15초 이하여야 해요.")
 		.optional(),
 	normalizationEnabled: z.boolean().optional(),
 	// Omit .default(): zod fills it for absent keys and a partial PUT would overwrite the stored value.
 	ttsAnnounceMode: z.enum(TTS_ANNOUNCE_MODES).optional(),
 	// Channel-scoped features: server default + channels explicitly turned on / off.
-	emojiEnlargeEnabled: z.boolean("이모지 확대 기본값이 잘못됐어요.").optional(),
+	emojiEnlargeEnabled: z.boolean("올바르지 않은 이모지 확대 기본값").optional(),
 	emojiEnlargeEnabledChannelIds: channelValueList("켠"),
 	emojiEnlargeDisabledChannelIds: channelValueList("끈"),
-	quoteEnabled: z.boolean("메시지 인용 기본값이 잘못됐어요.").optional(),
+	quoteEnabled: z.boolean("올바르지 않은 메시지 인용 기본값").optional(),
 	quoteEnabledChannelIds: channelValueList("켠"),
 	quoteDisabledChannelIds: channelValueList("끈"),
-	embedFixEnabled: z.boolean("임베드 복구 기본값이 잘못됐어요.").optional(),
+	embedFixEnabled: z.boolean("올바르지 않은 임베드 복구 기본값").optional(),
 	embedFixEnabledChannelIds: channelValueList("켠"),
 	embedFixDisabledChannelIds: channelValueList("끈"),
-	musicCommandsEnabled: z.boolean("음악 명령어 기본값이 잘못됐어요.").optional(),
+	musicCommandsEnabled: z.boolean("올바르지 않은 음악 명령어 기본값").optional(),
 	musicCommandsEnabledChannelIds: channelValueList("켠"),
 	musicCommandsDisabledChannelIds: channelValueList("끈"),
-	commandsEnabled: z.boolean("명령어 기본값이 잘못됐어요.").optional(),
+	commandsEnabled: z.boolean("올바르지 않은 명령어 기본값").optional(),
 	commandsEnabledChannelIds: channelValueList("켠"),
 	commandsDisabledChannelIds: channelValueList("끈"),
 	embedFixSites: z
-		.array(z.enum(EMBED_FIX_SITES, "임베드 복구 사이트가 잘못됐어요."))
-		.max(EMBED_FIX_SITES.length, `사이트는 최대 ${EMBED_FIX_SITES.length}개까지 선택할 수 있어요.`)
+		.array(z.enum(EMBED_FIX_SITES, "올바르지 않은 임베드 복구 사이트"))
+		.max(EMBED_FIX_SITES.length, `사이트는 최대 ${EMBED_FIX_SITES.length}개까지 선택 가능해요.`)
 		.optional(),
 	embedFixSuppressOriginal: z.boolean().optional(),
-	embedFixTranslateLang: z.enum(EMBED_FIX_TRANSLATE_LANGS, "임베드 번역 언어가 잘못됐어요.").optional(),
+	embedFixTranslateLang: z.enum(EMBED_FIX_TRANSLATE_LANGS, "올바르지 않은 임베드 번역 언어").optional(),
 	countingEnabled: z.boolean().optional(),
 	countingChannelId: nullableSnowflake.optional(),
 	flightEnabled: z.boolean().optional(),
 	// Omit .default() so partial PUTs do not overwrite themePreset.
-	themePreset: z.enum(THEME_PRESETS, "테마가 잘못됐어요.").optional(),
-	disabledModules: z.array(z.string().max(32, "모듈 ID가 잘못됐어요."), "모듈 목록이 잘못됐어요.").max(BOT_MODULES.length, "모듈 목록이 잘못됐어요.").optional(),
+	themePreset: z.enum(THEME_PRESETS, "올바르지 않은 테마").optional(),
+	disabledModules: z.array(z.string().max(32, "올바르지 않은 기능 항목"), "올바르지 않은 기능 목록").max(BOT_MODULES.length, "올바르지 않은 기능 목록").optional(),
 });
 
 export const guildSettingsSchema = guildSettingsFieldsSchema.superRefine((body, ctx) =>
@@ -167,7 +167,7 @@ function unknownKeys(body: unknown, allowed: readonly string[]): string[] {
 
 export function zodError(error: z.ZodError): string {
 	const issue = error.issues[0];
-	if (!issue) return "잘못된 요청이에요.";
+	if (!issue) return "올바르지 않은 요청 형식";
 	const path = issue.path.join(".");
 	return path ? `${path}: ${issue.message}` : issue.message;
 }
@@ -182,7 +182,7 @@ export async function parseSettingBody<S extends z.ZodTypeAny>(
 ): Promise<SettingBodyResult<z.infer<S>>> {
 	const body: unknown = await request.json().catch(() => null);
 	if (!body || typeof body !== "object" || Array.isArray(body)) {
-		return { ok: false, response: NextResponse.json({ error: "잘못된 요청이에요." }, { status: 400 }) };
+		return { ok: false, response: NextResponse.json({ error: "올바르지 않은 요청 형식" }, { status: 400 }) };
 	}
 
 	const unknown = unknownKeys(body, allowedKeys);
@@ -190,7 +190,7 @@ export async function parseSettingBody<S extends z.ZodTypeAny>(
 		return {
 			ok: false,
 			response: NextResponse.json(
-				{ error: `지원하지 않는 필드예요: ${unknown.join(", ")}` },
+				{ error: `지원하지 않는 설정 항목: ${unknown.join(", ")}` },
 				{ status: 400 },
 			),
 		};

@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -39,10 +38,7 @@ export function GreetingImageEditCard({
   const [editorOpen, setEditorOpen] = useState(false);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-5">
-      <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-        카드 이미지와 레이어를 편집해요.
-      </p>
+    <div className="border-t border-border-subtle pt-5">
       <Button
         variant="secondary"
         size="sm"
@@ -56,10 +52,6 @@ export function GreetingImageEditCard({
         <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-6xl overflow-y-auto sm:max-h-[90dvh] sm:max-w-6xl">
           <DialogHeader>
             <DialogTitle>{heading} 카드 이미지</DialogTitle>
-            <DialogDescription>
-              미리보기에서 요소를 옮기고, 선택 핸들을 드래그해 크기를
-              조절할 수 있어요.
-            </DialogDescription>
           </DialogHeader>
           {draft.image && (
             <GreetingImageEditor

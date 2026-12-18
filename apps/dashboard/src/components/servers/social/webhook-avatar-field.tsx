@@ -51,11 +51,11 @@ export function WebhookAvatarField({
 	const handlePick = async (picked: File | null) => {
 		if (!picked) return;
 		if (picked.size > MAX_AVATAR_BYTES) {
-			toast.error("이미지가 너무 커요. 최대 3MB까지 올릴 수 있어요.");
+			toast.error("파일 크기는 3MB 이하여야 해요.");
 			return;
 		}
 		if (!ACCEPTED_MIME.has(picked.type)) {
-			toast.error("PNG, JPEG, GIF, WebP 이미지만 지원해요.");
+			toast.error("PNG, JPEG, GIF, WebP 형식만 지원해요.");
 			return;
 		}
 		setFile(picked);
@@ -64,13 +64,13 @@ export function WebhookAvatarField({
 				const form = new FormData();
 				form.append("file", picked);
 				const res = await fetch(`/api/servers/${guildId}/assets`, { method: "POST", body: form });
-				if (!res.ok) throw await toApiError(res, "프로필 사진을 업로드하지 못했어요.");
+				if (!res.ok) throw await toApiError(res, "프로필 사진 업로드 실패");
 				const payload = (await res.json()) as { asset?: { url?: string } } | null;
 				const url = payload?.asset?.url;
-				if (!url) throw new Error("업로드한 이미지 주소를 받지 못했어요.");
+				if (!url) throw new Error("이미지 주소 수신 실패");
 				onChange(url);
 			} catch (error) {
-				notifyApiError(error, "프로필 사진을 업로드하지 못했어요.");
+				notifyApiError(error, "프로필 사진 업로드 실패");
 				setFile(null);
 			}
 		});
@@ -84,13 +84,13 @@ export function WebhookAvatarField({
 	const preview = previewUrl ?? value ?? fallbackGuildAvatarUrl ?? fallbackGlobalAvatarUrl;
 	const caption = previewUrl
 		? uploading
-			? "이미지를 업로드하는 중이에요."
-			: "새 프로필 사진 미리보기에요."
+			? "업로드 중"
+			: "미리보기"
 		: value
-			? "커스텀 프로필 사진으로 보내요."
+			? "커스텀 이미지"
 			: fallbackGuildAvatarUrl
-				? "이 서버 봇 프로필 사진을 그대로 써요."
-				: "기본 프로필 사진으로 보내요.";
+				? "서버 봇 프로필 사용"
+				: "기본 프로필 사용";
 	const canClear = Boolean(value) || Boolean(file);
 
 	return (

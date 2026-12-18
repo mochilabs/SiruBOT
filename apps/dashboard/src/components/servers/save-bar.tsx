@@ -125,8 +125,8 @@ export function SaveBar({
       }
     },
   };
-  const statusText = busy ? "변경 사항을 저장하고 있어요..." : (blockedReason ?? "저장하지 않은 변경 사항이 있어요!");
-  const dockedStatusText = busy ? "저장하고 있어요..." : (blockedReason ?? "변경 사항이 있어요");
+  const statusText = busy ? "저장 중..." : (blockedReason ?? "저장하지 않은 변경 사항");
+  const dockedStatusText = busy ? "저장 중..." : (blockedReason ?? "변경 사항 있음");
   const registeredDiscard = getRegisteredDiscardHandler();
   const actions = (buttonClass: string) => (
     <div className="flex shrink-0 items-center gap-1.5">

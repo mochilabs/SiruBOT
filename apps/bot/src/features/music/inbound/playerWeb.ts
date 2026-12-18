@@ -31,6 +31,7 @@ import { actorFromMember, type Actor } from '../application/actor.ts';
 import { canAddTracks, canControlMusic, MUSIC_ACCESS_MESSAGES } from '../application/access.ts';
 import type { MusicRequester } from '../application/play.ts';
 import { getUserQueuedTracks } from '../lavalink/autoPlayRelated.ts';
+import { AppError, stripCustomEmoji } from '../../../lib/appError.ts';
 import { getConfig } from '../../../lib/config.ts';
 import type { RedisLogger } from '../../../lib/redisPublisher.ts';
 import { createRedisResponder, DEFAULT_RESPONDER_ERROR_MESSAGE, type RedisBinding, type RedisRpcPayload } from '../../../lib/redisResponder.ts';
@@ -54,10 +55,51 @@ function toTrackSummaries(tracks: readonly (Track | UnresolvedTrack)[]): PlayerW
 	}));
 }
 
-const PREVIOUS_PLAY_IN_FLIGHT_MESSAGE = '이 서버의 이전 재생 요청을 아직 처리하고 있어요. 잠시 후 다시 시도해 주세요.';
-const PLAY_TOO_FAST_MESSAGE = '너무 빠르게 연속 요청하고 있어요. 잠시 후 다시 시도해 주세요.';
-const INVALID_PAYLOAD_MESSAGE = '요청 형식이 올바르지 않아요.';
-const MEMBER_NOT_FOUND_MESSAGE = '서버에서 회원님을 찾을 수 없어요.';
+const PREVIOUS_PLAY_IN_FLIGHT_MESSAGE = '이전 재생 요청을 처리 중이에요. 잠시 후 다시 시도해 주세요.';
+const PLAY_TOO_FAST_MESSAGE = '요청이 너무 빨라요. 잠시 후 다시 시도해 주세요.';
+const INVALID_PAYLOAD_MESSAGE = '올바르지 않은 요청 형식이에요.';
+const MEMBER_NOT_FOUND_MESSAGE = '서버에서 멤버를 찾을 수 없어요.';
+
+const UNICODE_MUSIC_EMOJI = /[🎵🔗🔇🔍❌ℹ️⚠️]\uFE0F?\s*/g;
+const DISCORD_BOLD_MARKDOWN = /\*\*([^*]+)\*\*/g;
+const DISCORD_INLINE_CODE = /`([^`]+)`/g;
+const DISCORD_CHANNEL_MENTION = /<#\d+>/g;
+
+const WEB_PLAYER_TEXT_OVERRIDES: readonly [RegExp, string][] = [
+	[/^이 명령어는 음성 채널에 접속한 사용자만 사용 가능해요\.$/, '음성 채널에 접속한 사용자만 사용할 수 있어요.'],
+	[/^이 명령어를 사용하려면 봇과 같은 음성 채널에 연결해야 해요\.$/, '봇과 같은 음성 채널에 접속해야 해요.'],
+	[/^이 명령어는 DJ 역할을 가지고 있거나, 채널에 혼자 있을 때만 사용 가능해요\.$/, 'DJ 역할이 있거나 음성 채널에 혼자 있을 때만 사용할 수 있어요.'],
+	[/^현재 곡이 없어요\. 먼저 \/재생으로 곡을 추가해 주세요\.$/, '현재 곡이 없어요. 먼저 곡을 추가해 주세요.'],
+	[/^이어 재생할 곡이 없어요\. \/재생으로 곡을 추가해 주세요\.$/, '이어 재생할 곡이 없어요. 먼저 곡을 추가해 주세요.'],
+	[/^올바른 시간 형식이 아니에요\.\s*\(예:[^)]+\)$/, '올바른 시간 형식이 아니에요.'],
+	[/^재생은 <#\d+>에서 실행해 주세요\.$/, '지정된 음악 채널에서만 재생할 수 있어요.'],
+	[
+		/^먼저 음성 채널에 들어가 주세요\. 목록 관리는 음성 입장 없이도 할 수 있어요\.$/,
+		'먼저 음성 채널에 접속해 주세요. 목록 관리는 음성 입장 없이도 가능해요.'
+	],
+	[
+		/^다른 플레이리스트를 대기열에 이어 붙이는 중이에요\. 끝난 뒤 다시 시도해 주세요\.$/,
+		'다른 플레이리스트를 대기열에 추가하는 중이에요. 완료 후 다시 시도해 주세요.'
+	],
+	[/^지금 음악 서버에 연결할 수 없어요\. 목록은 그대로 유지돼요\.$/, '현재 음악 서버에 연결할 수 없어요. 목록은 유지돼요.'],
+	[/^음성 채널이 바뀌었어요\. 현재 채널에서 다시 실행해 주세요\.$/, '음성 채널이 변경됐어요. 현재 채널에서 다시 시도해 주세요.'],
+	[
+		/^(\d+곡(?:\(첫 묶음\))?)을 모두 불러오지 못했어요\. 대기열에는 아무 곡도 추가하지 않았어요\. 잠시 후 다시 시도해 주세요\.$/,
+		'$1을 모두 불러오지 못했어요. 대기열에 곡이 추가되지 않았어요. 잠시 후 다시 시도해 주세요.'
+	]
+];
+
+function sanitizeWebPlayerText(raw: string): string {
+	const plain = stripCustomEmoji(raw).replace(UNICODE_MUSIC_EMOJI, '').trim();
+	for (const [pattern, replacement] of WEB_PLAYER_TEXT_OVERRIDES) {
+		if (pattern.test(plain)) return plain.replace(pattern, replacement);
+	}
+	return plain.replace(DISCORD_BOLD_MARKDOWN, '$1').replace(DISCORD_INLINE_CODE, '$1').replace(DISCORD_CHANNEL_MENTION, '해당 채널').trim();
+}
+
+export function toWebPlayerError(error: AppError): string {
+	return sanitizeWebPlayerText(error.userMessage);
+}
 
 export function createPlayerWebResponder(): RedisBinding {
 	const inFlight = singleFlightPerGuild();
@@ -200,7 +242,11 @@ export function createPlayerWebResponder(): RedisBinding {
 				if (!playlist) return { error: '플레이리스트를 찾을 수 없어요.' };
 				const { canPlay } = await musicCapabilities(guild, member);
 				if (!canPlay) {
-					return { error: member.voice.channelId ? MUSIC_ACCESS_MESSAGES.sameVoiceRequired() : MUSIC_ACCESS_MESSAGES.voiceRequired() };
+					return {
+						error: sanitizeWebPlayerText(
+							member.voice.channelId ? MUSIC_ACCESS_MESSAGES.sameVoiceRequired() : MUSIC_ACCESS_MESSAGES.voiceRequired()
+						)
+					};
 				}
 
 				const picked = request.trackIds ? new Set(request.trackIds) : null;
@@ -240,44 +286,50 @@ export function createPlayerWebResponder(): RedisBinding {
 				logger.debug(`웹 플레이어 ${kind} 요청 본문 검증 실패 (guild ${guildId})`);
 				return { error: INVALID_PAYLOAD_MESSAGE };
 			};
-			switch (kind) {
-				case 'filter-preset-list': {
-					const parsed = playerWebFilterPresetListRequestSchema.safeParse(request);
-					return parsed.success ? handleFilterPresetList(guild, parsed.data) : rejectPayload();
+			try {
+				switch (kind) {
+					case 'filter-preset-list': {
+						const parsed = playerWebFilterPresetListRequestSchema.safeParse(request);
+						return parsed.success ? await handleFilterPresetList(guild, parsed.data) : rejectPayload();
+					}
+					case 'filter-preset-save': {
+						const parsed = playerWebFilterPresetSaveRequestSchema.safeParse(request);
+						return parsed.success ? await handleFilterPresetSave(guild, parsed.data) : rejectPayload();
+					}
+					case 'filter-preset-delete': {
+						const parsed = playerWebFilterPresetDeleteRequestSchema.safeParse(request);
+						return parsed.success ? await handleFilterPresetDelete(guild, parsed.data) : rejectPayload();
+					}
+					case 'voice-context': {
+						const parsed = playerWebVoiceContextRequestSchema.safeParse(request);
+						return parsed.success ? await handleVoiceContext(guild, parsed.data) : rejectPayload();
+					}
+					case 'search': {
+						const parsed = playerWebSearchRequestSchema.safeParse(request);
+						return parsed.success ? await handleSearch(guild, parsed.data) : rejectPayload();
+					}
+					case 'play': {
+						const parsed = playerWebPlayRequestSchema.safeParse(request);
+						return parsed.success ? await handlePlay(guild, parsed.data, logger) : rejectPayload();
+					}
+					case 'play-playlist': {
+						const parsed = playerWebPlayPlaylistRequestSchema.safeParse(request);
+						return parsed.success ? await handlePlayPlaylist(guild, parsed.data) : rejectPayload();
+					}
+					case 'control': {
+						const parsed = playerWebControlRequestSchema.safeParse(request);
+						return parsed.success ? await handleControl(guild, parsed.data) : rejectPayload();
+					}
 				}
-				case 'filter-preset-save': {
-					const parsed = playerWebFilterPresetSaveRequestSchema.safeParse(request);
-					return parsed.success ? handleFilterPresetSave(guild, parsed.data) : rejectPayload();
+			} catch (error) {
+				if (error instanceof AppError) {
+					throw new AppError(error.kind, toWebPlayerError(error), { code: error.code, cause: error });
 				}
-				case 'filter-preset-delete': {
-					const parsed = playerWebFilterPresetDeleteRequestSchema.safeParse(request);
-					return parsed.success ? handleFilterPresetDelete(guild, parsed.data) : rejectPayload();
-				}
-				case 'voice-context': {
-					const parsed = playerWebVoiceContextRequestSchema.safeParse(request);
-					return parsed.success ? handleVoiceContext(guild, parsed.data) : rejectPayload();
-				}
-				case 'search': {
-					const parsed = playerWebSearchRequestSchema.safeParse(request);
-					return parsed.success ? handleSearch(guild, parsed.data) : rejectPayload();
-				}
-				case 'play': {
-					const parsed = playerWebPlayRequestSchema.safeParse(request);
-					return parsed.success ? handlePlay(guild, parsed.data, logger) : rejectPayload();
-				}
-				case 'play-playlist': {
-					const parsed = playerWebPlayPlaylistRequestSchema.safeParse(request);
-					return parsed.success ? handlePlayPlaylist(guild, parsed.data) : rejectPayload();
-				}
-				case 'control': {
-					const parsed = playerWebControlRequestSchema.safeParse(request);
-					return parsed.success ? handleControl(guild, parsed.data) : rejectPayload();
-				}
+				throw error;
 			}
 		},
 		{
-			errorMessage: (request) =>
-				request.kind === 'control' ? '제어를 적용하지 못했어요. 잠시 후 다시 시도해 주세요.' : DEFAULT_RESPONDER_ERROR_MESSAGE
+			errorMessage: (request) => (request.kind === 'control' ? '재생 제어 적용 실패' : DEFAULT_RESPONDER_ERROR_MESSAGE)
 		}
 	);
 }

@@ -13,10 +13,10 @@ export const PUT = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "birthday-optin-put",
   schema: bodySchema,
-  invalidMessage: "요청 값이 올바르지 않아요.",
+  invalidMessage: "올바르지 않은 요청 형식",
   handler: async ({ guildId, authz, data }) => {
     const installed = await db.guild.findUnique({ where: { id: guildId }, select: { id: true } });
-    if (!installed) return NextResponse.json({ error: "시루봇이 있는 서버가 아니에요." }, { status: 404 });
+    if (!installed) return NextResponse.json({ error: "SiruBOT이 설치된 서버가 아닙니다." }, { status: 404 });
     await setMyBirthdayOptIn(guildId, authz.userId, data.enabled);
     return NextResponse.json({ enabled: data.enabled });
   },

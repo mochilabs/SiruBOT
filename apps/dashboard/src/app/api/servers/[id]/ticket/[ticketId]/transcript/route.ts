@@ -11,7 +11,7 @@ export const GET = createGuildApiHandler({
 	key: "ticket-transcript-get",
 	handler: async ({ guildId, params }) => {
 		const ticketId = params.ticketId ?? "";
-		if (!ticketId) return NextResponse.json({ error: "티켓 ID가 필요해요." }, { status: 400 });
+		if (!ticketId) return NextResponse.json({ error: "티켓 ID를 지정해 주세요." }, { status: 400 });
 
 		const ticket = await db.ticket.findFirst({
 			where: { id: ticketId, guildId },
@@ -19,7 +19,7 @@ export const GET = createGuildApiHandler({
 		});
 		if (!ticket) return NextResponse.json({ error: "티켓을 찾을 수 없어요." }, { status: 404 });
 		if (!ticket.transcriptKey) {
-			return NextResponse.json({ error: "이 티켓에는 저장된 대화 기록이 없어요." }, { status: 404 });
+			return NextResponse.json({ error: "저장된 대화 기록이 없어요." }, { status: 404 });
 		}
 
 		const { url, authKey } = getDataApiEnv();
@@ -34,7 +34,7 @@ export const GET = createGuildApiHandler({
 			});
 			if (!res.ok) {
 				const status = res.status === 404 ? 404 : 502;
-				return NextResponse.json({ error: "대화 기록을 불러오지 못했어요." }, { status });
+				return NextResponse.json({ error: "대화 기록 불러오기 실패" }, { status });
 			}
 			const json = await new Response(res.body?.pipeThrough(new DecompressionStream("gzip"))).text();
 			return new NextResponse(json, {
@@ -42,7 +42,7 @@ export const GET = createGuildApiHandler({
 			});
 		} catch (error) {
 			console.error("Failed to load ticket transcript:", error);
-			return NextResponse.json({ error: "대화 기록을 불러오지 못했어요." }, { status: 502 });
+			return NextResponse.json({ error: "대화 기록 불러오기 실패" }, { status: 502 });
 		}
 	}
 });

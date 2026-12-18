@@ -128,7 +128,7 @@ export class MemberGreetingService {
 			member = null;
 		}
 		if (!member) {
-			this.publishTestResult(guildId, requestId, kind, { ok: false, error: '요청자를 이 서버에서 찾지 못했어요' });
+			this.publishTestResult(guildId, requestId, kind, { ok: false, error: '요청자를 이 서버에서 찾을 수 없어요.' });
 			return;
 		}
 
@@ -136,7 +136,7 @@ export class MemberGreetingService {
 		if (!config.channelId) {
 			this.publishTestResult(guildId, requestId, kind, {
 				ok: false,
-				error: '인사 채널이 설정되지 않았어요. 설정 화면에서 채널을 지정해 주세요'
+				error: '인사 채널이 설정되지 않았어요. 설정 화면에서 채널을 지정해 주세요.'
 			});
 			return;
 		}
@@ -153,7 +153,12 @@ export class MemberGreetingService {
 			guild.memberCount,
 			config,
 			{ isTest: true }
-		).catch((error) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }));
+		).catch((error) => {
+			this.logger.warn(
+				`멤버 인사 테스트 전송 실패 (guild ${guildId}, kind ${kind}): ${error instanceof Error ? error.message : String(error)}`
+			);
+			return { ok: false as const, error: '테스트 전송 실패' };
+		});
 		this.publishTestResult(guildId, requestId, kind, result);
 	}
 
@@ -186,7 +191,7 @@ export class MemberGreetingService {
 				isTest: false
 			});
 			if (!result.ok) {
-				this.logger.warn(`멤버 인사 전송 실패 (guild ${guild.id}, kind ${kind}): ${result.error ?? '원인을 알 수 없어요'}`);
+				this.logger.warn(`멤버 인사 전송 실패 (guild ${guild.id}, kind ${kind}): ${result.error ?? '원인을 알 수 없음'}`);
 			}
 		} catch (error) {
 			this.logger.warn(`멤버 인사 처리 중 오류 (guild ${guild.id}, kind ${kind}): ${error}`);
@@ -202,7 +207,7 @@ export class MemberGreetingService {
 		opts: { isTest: boolean }
 	): Promise<GreetingSendResult> {
 		const guild = this.deps.getGuild(guildId);
-		if (!guild) return { ok: false, error: '봇이 그 서버의 최신 정보를 갖고 있지 않아요' };
+		if (!guild) return { ok: false, error: '봇이 해당 서버의 최신 정보를 갖고 있지 않아요.' };
 
 		const channelOrError = await this.resolveSendableChannel(guild, config);
 		if (typeof channelOrError === 'string') return { ok: false, error: channelOrError };
@@ -229,9 +234,9 @@ export class MemberGreetingService {
 
 		const hasContent = content.trim().length > 0;
 		if (config.useImage && config.image && !card && opts.isTest) {
-			return { ok: false, error: '카드 이미지를 만들지 못했어요. 잠시 후 다시 시도해 주세요' };
+			return { ok: false, error: '카드 이미지를 만들지 못했어요. 잠시 후 다시 시도해 주세요.' };
 		}
-		if (!card && !hasContent) return { ok: false, error: '인사 문구가 비어 있어요. 설정 화면에서 템플릿을 확인해 주세요' };
+		if (!card && !hasContent) return { ok: false, error: '인사 문구가 비어 있어요. 설정 화면에서 템플릿을 확인해 주세요.' };
 		if (config.useImage && config.image && !card) {
 			this.logger.warn(`멤버 인사 카드 렌더 실패, 텍스트로 폴백 (guild ${guildId}, kind ${kind})`);
 		}
@@ -258,7 +263,10 @@ export class MemberGreetingService {
 				allowedMentions: { parse: [], users: [member.user.id] }
 			});
 		} catch (error) {
-			return { ok: false, error: `메시지 전송에 실패했어요 (${error instanceof Error ? error.message : String(error)})` };
+			this.logger.warn(
+				`멤버 인사 메시지 전송 실패 (guild ${guildId}, kind ${kind}): ${error instanceof Error ? error.message : String(error)}`
+			);
+			return { ok: false, error: '메시지를 전송하지 못했어요. 채널 권한을 확인해 주세요.' };
 		}
 		return { ok: true };
 	}
@@ -266,20 +274,20 @@ export class MemberGreetingService {
 	private async resolveSendableChannel(guild: Guild, config: GreetingConfig): Promise<SendableChannels | string> {
 		const channel = config.channelId ? guild.channels.cache.get(config.channelId) : null;
 		if (!channel?.isSendable()) {
-			return '인사 채널을 이 서버에서 찾지 못했어요. 삭제되지 않았는지 설정 화면에서 확인해 주세요';
+			return '인사 채널을 이 서버에서 찾을 수 없어요. 삭제되지 않았는지 설정 화면에서 확인해 주세요.';
 		}
 		if (!('permissionsFor' in channel)) {
-			return '봇이 그 채널에서 메시지를 보낼 수 있는지 확인하지 못했어요';
+			return '봇이 해당 채널에서 메시지를 보낼 수 있는지 확인하지 못했어요.';
 		}
 		const me = guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
-		if (!me) return '봇이 그 채널에서 메시지를 보낼 수 있는지 확인하지 못했어요';
+		if (!me) return '봇이 해당 채널에서 메시지를 보낼 수 있는지 확인하지 못했어요.';
 
 		const permissions = channel.permissionsFor(me);
 		if (!permissions?.has(PermissionFlagsBits.ViewChannel) || !permissions.has(PermissionFlagsBits.SendMessages)) {
-			return '봇이 그 채널에서 메시지를 보낼 권한이 없어요. 채널 권한 설정에서 봇이 볼 수 있고 메시지를 보낼 수 있어야 해요';
+			return '봇에 채널 메시지 전송 권한이 없어요. 채널 권한 설정에서 채널 보기 및 메시지 전송 권한을 허용해 주세요.';
 		}
 		if (config.useImage && config.image && !permissions.has(PermissionFlagsBits.AttachFiles)) {
-			return '봇이 그 채널에 파일을 첨부할 권한이 없어요. 권한을 주거나 설정에서 이미지 사용을 꺼 주세요';
+			return '봇에 채널 파일 첨부 권한이 없어요. 권한을 부여하거나 설정에서 이미지 사용을 꺼 주세요.';
 		}
 		return channel;
 	}

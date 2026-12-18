@@ -42,7 +42,7 @@ export function useDesignUpload(
 					const asset = await uploadAssetFile(guildId, file);
 					uploadedUrls.push(asset.url);
 				} catch (err) {
-					const apiError = toError(err, `\`${file.name}\` 업로드에 실패했어요.`);
+					const apiError = toError(err, `\`${file.name}\` 업로드 실패`);
 					toast.error(apiError.message, apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined);
 				}
 			}

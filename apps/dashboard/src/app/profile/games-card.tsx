@@ -24,7 +24,7 @@ export function GamesCard({ games }: { games: ProfileGamesStats }) {
             {(games.rpsSampled || games.guessSampled) && <span className="text-xs text-muted-foreground">(최근 기록 기준)</span>}
           </div>
         ) : (
-          <EmptyState size="sm" title="아직 게임 기록이 없어요." description="디스코드에서 가위바위보 한 판으로 시작할 수 있어요." />
+          <EmptyState size="sm" title="게임 기록 없음" />
         )}
       </CardContent>
     </Card>

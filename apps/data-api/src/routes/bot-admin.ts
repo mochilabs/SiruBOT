@@ -12,7 +12,7 @@ const botAdminActionBodySchema = z
 		nodeId: redisIdSchema.optional()
 	})
 	.refine((val) => (val.kind !== 'node-reconnect' && val.kind !== 'node-disconnect') || typeof val.nodeId === 'string', {
-		message: '노드 제어에는 nodeId가 필요해요.'
+		message: '대상 노드 ID 필요'
 	});
 
 export function registerBotAdminRoutes(fastify: FastifyInstance): void {
@@ -29,7 +29,7 @@ export function registerBotAdminRoutes(fastify: FastifyInstance): void {
 				return replyBotRelayFailure(reply, result.reason, {
 					code: result.code ?? 'bot_admin_rejected',
 					message: result.message,
-					fallback: '봇 제어 요청을 처리하지 못했어요.'
+					fallback: '봇 제어 요청 실패'
 				});
 			}
 			return {

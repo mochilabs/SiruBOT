@@ -27,7 +27,7 @@ export function AttendanceCard({ attendance }: { attendance: ProfileAttendance }
             </Badge>
           ) : (
             <Badge variant="secondary" size="sm">
-              오늘 미출석, /출석
+              오늘 미출석
             </Badge>
           )}
         </div>

@@ -55,7 +55,7 @@ interface AdminGuildSummary {
 	updatedAt: string;
 }
 
-const guildsFetcher = createApiFetcher<{ guilds: AdminGuildSummary[] }>("서버 목록을 불러오지 못했어요.");
+const guildsFetcher = createApiFetcher<{ guilds: AdminGuildSummary[] }>("서버 목록 불러오기 실패");
 
 export function GuildsDataPanel() {
 	const [query, setQuery] = useState("");
@@ -75,7 +75,7 @@ export function GuildsDataPanel() {
 			<Card padding="md" className="space-y-5">
 				<PanelHeader
 					title="길드(서버) 데이터 조회·수정"
-					description="DB에 저장된 모든 서버의 오디오, AI, 믹서, 채널, 접두사 설정을 직접 편집하거나 초기화해요."
+					description="저장된 서버 설정 편집 및 초기화"
 				/>
 
 				<div className="flex flex-col gap-3 sm:flex-row">
@@ -86,7 +86,7 @@ export function GuildsDataPanel() {
 						<InputGroupInput
 							value={query}
 							onChange={(e) => setQuery(e.target.value)}
-							placeholder="서버 ID로 검색..."
+							placeholder="서버 ID 검색"
 							aria-label="서버 ID 검색"
 						/>
 					</InputGroup>
@@ -99,7 +99,7 @@ export function GuildsDataPanel() {
 							if (/^\d{17,20}$/.test(trimmed)) {
 								setSelectedGuildId(trimmed);
 							} else {
-								toast.error("올바른 17~20자리 Discord 서버 ID를 입력해 주세요.");
+								toast.error("올바른 17~20자리 Discord 서버 ID 입력 필요");
 							}
 						}}
 					>
@@ -124,14 +124,13 @@ export function GuildsDataPanel() {
 					</div>
 				) : error && !data ? (
 					<WarningBox>
-						서버 목록을 불러오지 못했어요. ({error.message}) <RetryLink onRetry={() => void mutate()} />
+						서버 목록 불러오기 실패 ({error.message}) <RetryLink onRetry={() => void mutate()} />
 					</WarningBox>
 				) : guilds.length === 0 ? (
 					<EmptyState
 						icon={Server}
 						size="sm"
-						title="일치하는 서버 데이터가 없어요."
-						description="검색어를 지우거나 위 입력창에 서버 ID를 직접 입력해 열 수 있어요."
+						title="일치하는 항목 없음"
 					/>
 				) : (
 					<div className="divide-y divide-border-subtle">

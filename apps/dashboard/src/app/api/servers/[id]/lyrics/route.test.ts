@@ -36,7 +36,7 @@ describe("GET /api/servers/[id]/lyrics", () => {
 			params: Promise.resolve({ id: guildId }),
 		});
 		expect(res.status).toBe(404);
-		await expect(res.json()).resolves.toEqual({ error: "가사를 찾지 못했어요." });
+		await expect(res.json()).resolves.toEqual({ error: "가사를 찾을 수 없어요." });
 	});
 
 	it("data-api 미설정이나 502/503 장애는 404가 아니라 502로 응답해요", async () => {

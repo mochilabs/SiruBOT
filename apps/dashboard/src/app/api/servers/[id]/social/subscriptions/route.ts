@@ -18,8 +18,8 @@ const createSchema = z.object({
   showThumbnail: z.boolean().optional(),
 });
 
-const LIST_FALLBACK = "알림 구독 목록을 불러오지 못했어요.";
-const CREATE_FALLBACK = "알림 구독을 추가하지 못했어요.";
+const LIST_FALLBACK = "알림 구독 목록 불러오기 실패";
+const CREATE_FALLBACK = "알림 구독 추가 실패";
 
 export const GET = createGuildApiHandler({
   role: "manage",
@@ -42,7 +42,7 @@ export const POST = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "social-subscriptions-create",
   schema: createSchema,
-  invalidMessage: "요청 형식이 올바르지 않아요.",
+  invalidMessage: "올바르지 않은 요청 형식",
   handler: async ({ guildId, data }) => {
     const result = await forwardDataApiPost<SocialSubscriptionResponse>(
       `/v1/guilds/${guildId}/social/subscriptions`,

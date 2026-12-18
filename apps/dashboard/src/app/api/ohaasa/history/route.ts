@@ -13,11 +13,11 @@ export async function GET(request: Request) {
 
 	const { searchParams } = new URL(request.url);
 	const parsed = ohaasaHistoryQuerySchema.safeParse({ days: searchParams.get("days") || undefined });
-	if (!parsed.success) return NextResponse.json({ error: "요청 형식이 올바르지 않아요." }, { status: 400 });
+	if (!parsed.success) return NextResponse.json({ error: "올바르지 않은 요청 형식" }, { status: 400 });
 
 	const data = await fetchDataApi<OhaasaHistoryResponse>(`/v1/ohaasa/history?days=${parsed.data.days}`);
 	if (!data || !Array.isArray(data.days)) {
-		return NextResponse.json({ error: "운세 기록을 불러오지 못했어요." }, { status: 502 });
+		return NextResponse.json({ error: "운세 기록 불러오기 실패" }, { status: 502 });
 	}
 	return NextResponse.json({ days: data.days } satisfies OhaasaHistoryResponse);
 }

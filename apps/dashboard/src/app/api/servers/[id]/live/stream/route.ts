@@ -22,7 +22,7 @@ export const GET = createGuildApiHandler({
     const active = activeStreams.get(userId) ?? 0;
     if (active >= MAX_STREAMS_PER_USER) {
       return NextResponse.json(
-        { error: "실시간 스트림을 너무 많이 열었어요. 기존 창을 닫고 다시 시도해 주세요." },
+        { error: "실시간 스트림 연결 수가 초과됐어요. 기존 창을 닫고 다시 시도해 주세요." },
         { status: 429 },
       );
     }
@@ -33,7 +33,7 @@ export const GET = createGuildApiHandler({
     if (!source) {
       releaseStream(userId);
       return NextResponse.json(
-        { error: "실시간 상태 스트림에 연결하지 못했어요." },
+        { error: "실시간 상태 스트림 연결 실패" },
         { status: 502 },
       );
     }

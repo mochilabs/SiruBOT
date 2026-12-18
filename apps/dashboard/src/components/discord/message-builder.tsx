@@ -16,8 +16,8 @@ export interface MessageStyle {
 }
 
 const LAYOUT_OPTIONS: readonly { value: MessageLayout; label: string; hint: string }[] = [
-  { value: "container", label: "컨테이너", hint: "강조색 테두리로 묶어요" },
-  { value: "components", label: "컴포넌트 목록", hint: "꾸밈 없이 나열해요" },
+  { value: "container", label: "컨테이너", hint: "강조색 테두리 카드" },
+  { value: "components", label: "컴포넌트 목록", hint: "테두리 없이 나열" },
 ];
 const LAYOUT_VALUES = LAYOUT_OPTIONS.map((option) => option.value);
 
