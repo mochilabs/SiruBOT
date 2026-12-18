@@ -1,0 +1,98 @@
+import { describe, expect, it, vi } from 'vitest';
+
+const { readFileMock } = vi.hoisted(() => ({ readFileMock: vi.fn() }));
+vi.mock('node:fs/promises', () => ({ readFile: readFileMock }));
+
+async function flushMicrotasks(): Promise<void> {
+	for (let i = 0; i < 50; i++) await Promise.resolve();
+}
+
+describe('app emoji id map', () => {
+	it('uses a standard emoji sequence for repeat-off fallback buttons', async () => {
+		vi.resetModules();
+		const { emoji } = await import('./appEmoji.ts');
+		expect(emoji('repeat_off')).toMatch(new RegExp('^\\p{RGI_Emoji}$', 'v'));
+	});
+
+	it('keeps cached ids when a later sync returns a partial map and prefers refreshed ids', async () => {
+		vi.resetModules();
+		const { emoji, setAppEmojiIdMap } = await import('./appEmoji.ts');
+
+		setAppEmojiIdMap({ pause: 'old-pause', play: 'cached-play' });
+		setAppEmojiIdMap({ pause: 'new-pause' });
+
+		expect(emoji('pause')).toBe('<:pause:new-pause>');
+		expect(emoji('play')).toBe('<:play:cached-play>');
+	});
+
+	it('이모지 이름 규칙에 안 맞는 매핑은 폴백으로 방어해요', async () => {
+		vi.resetModules();
+		const { emoji, setAppEmojiIdMap } = await import('./appEmoji.ts');
+
+		setAppEmojiIdMap({ 'bad name': '999', a: '1' });
+
+		expect(emoji('bad name', '(폴백)')).toBe('(폴백)');
+		expect(emoji('a', '(폴백)')).toBe('(폴백)');
+	});
+});
+
+describe('서버 테마 이모지', () => {
+	it('테마 세트가 있으면 접미사 이모지를, 없으면 기본(분홍) 이모지로 폴백해요', async () => {
+		vi.resetModules();
+		const { emoji, setAppEmojiIdMap } = await import('./appEmoji.ts');
+		const { setContextThemeResolver } = await import('./themeContext.ts');
+
+		setAppEmojiIdMap({ star: '1', star_blue: '2' });
+		try {
+			setContextThemeResolver(() => 'blue');
+			expect(emoji('star')).toBe('<:star_blue:2>');
+			setAppEmojiIdMap({ heart: '3' });
+			expect(emoji('heart')).toBe('<:heart:3>');
+			setContextThemeResolver(() => 'pink');
+			expect(emoji('star')).toBe('<:star:1>');
+			setContextThemeResolver(null);
+			expect(emoji('star')).toBe('<:star:1>');
+		} finally {
+			setContextThemeResolver(null);
+		}
+	});
+});
+
+describe('app emoji load contract', () => {
+	it('빈 매핑은 캐시하지 않고 loadPromise를 리셋한 뒤 30초 재시도를 상한까지 예약해요', async () => {
+		vi.useFakeTimers();
+		vi.resetModules();
+		readFileMock.mockReset();
+		readFileMock.mockRejectedValue(new Error('ENOENT'));
+		try {
+			const { emoji, ensureAppEmojisLoaded } = await import('./appEmoji.ts');
+
+			await ensureAppEmojisLoaded();
+			expect(emoji('pause')).toBe('⏸️');
+			expect(vi.getTimerCount()).toBe(1);
+
+			const callsAfterFirstLoad = readFileMock.mock.calls.length;
+			await ensureAppEmojisLoaded();
+			expect(readFileMock.mock.calls.length).toBeGreaterThan(callsAfterFirstLoad);
+			expect(vi.getTimerCount()).toBe(1);
+
+			const callsBeforeTimer = readFileMock.mock.calls.length;
+			await vi.advanceTimersByTimeAsync(30_000);
+			await flushMicrotasks();
+			expect(readFileMock.mock.calls.length).toBeGreaterThan(callsBeforeTimer);
+
+			// Retries are capped, so the chain stops on its own instead of looping forever.
+			for (let i = 0; i < 6; i++) {
+				await vi.advanceTimersByTimeAsync(30_000);
+				await flushMicrotasks();
+			}
+			const callsAfterRetries = readFileMock.mock.calls.length;
+			await vi.advanceTimersByTimeAsync(60_000);
+			await flushMicrotasks();
+			expect(readFileMock.mock.calls.length).toBe(callsAfterRetries);
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});

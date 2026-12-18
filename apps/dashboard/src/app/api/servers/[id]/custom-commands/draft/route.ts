@@ -1,0 +1,48 @@
+import { NextResponse } from "next/server";
+import { customCommandPayloadSchema } from "@sirubot/utils/customCommand";
+import { z } from "zod";
+
+import { createGuildApiHandler } from "@/lib/api-handler";
+import { dataApiFailResponse, forwardDataApiPost } from "@/lib/data-api/client";
+import { HEAVY_WRITE_RATE } from "@/lib/rate-limit";
+import { parseSettingBody } from "@/lib/schemas";
+
+const draftBodySchema = z.object({
+  prompt: z
+    .string()
+    .trim()
+    .min(1, "명령어 설명을 입력해 주세요.")
+    .max(500, "500자 이내로 입력해 주세요."),
+});
+
+export const POST = createGuildApiHandler({
+  role: "manage",
+  rate: HEAVY_WRITE_RATE,
+  key: "custom-commands-draft",
+  handler: async ({ request }) => {
+    const body = await parseSettingBody(request, draftBodySchema, ["prompt"]);
+    if (!body.ok) return body.response;
+
+    const result = await forwardDataApiPost<unknown>(
+      "/v1/ai/custom-command-draft",
+      { prompt: body.data.prompt },
+      { timeoutMs: 60_000 },
+    );
+    if (!result.ok) {
+      return dataApiFailResponse(
+        result,
+        "AI 초안 생성 실패",
+      );
+    }
+
+    const draft = customCommandPayloadSchema.safeParse(result.data);
+    if (!draft.success) {
+      return NextResponse.json(
+        { error: "올바르지 않은 AI 초안 형식" },
+        { status: 502 },
+      );
+    }
+
+    return NextResponse.json({ ok: true, draft: draft.data });
+  },
+});

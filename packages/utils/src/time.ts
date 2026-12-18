@@ -31,3 +31,24 @@ export function formatTimeToKorean(seconds: number): string {
 
 	return parts.join(' ');
 }
+
+export function sleep(ms: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function formatUptime(secondsValue: number): string {
+	const seconds = Math.floor(secondsValue);
+	const days = Math.floor(seconds / 86400);
+	const hours = Math.floor((seconds % 86400) / 3600);
+	const minutes = Math.floor((seconds % 3600) / 60);
+	if (days > 0) return `${days}일 ${hours}시간`;
+	if (hours > 0) return `${hours}시간 ${minutes}분`;
+	return `${minutes}분`;
+}
+
+export function formatDuration(ms: number): string {
+	const seconds = Math.floor(ms / 1000);
+	const minutes = Math.floor(seconds / 60);
+	const remaining = seconds % 60;
+	return `${minutes}:${remaining.toString().padStart(2, '0')}`;
+}

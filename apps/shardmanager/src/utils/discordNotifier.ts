@@ -66,12 +66,10 @@ export class DiscordNotifier {
 		}
 	}
 
-	// ── Events ──────────────────────────────────────────
-
 	async managerStarted(shardCount: number, shardsPerProcess: number): Promise<void> {
 		await this.send({
 			title: '🟢 Shard Manager 시작',
-			description: 'Shard Manager가 시작되었습니다.',
+			description: 'Shard Manager가 시작됐어요.',
 			color: Colors.GREEN,
 			fields: [
 				{ name: '샤드 수', value: `${shardCount}`, inline: true },
@@ -83,7 +81,7 @@ export class DiscordNotifier {
 	async managerStopped(): Promise<void> {
 		await this.send({
 			title: '🔴 Shard Manager 종료',
-			description: 'Shard Manager가 종료되었습니다.',
+			description: 'Shard Manager가 종료됐어요.',
 			color: Colors.RED
 		});
 	}
@@ -92,72 +90,46 @@ export class DiscordNotifier {
 		return hostname ? `${wsId} (${hostname})` : wsId;
 	}
 
-	async shardConnected(wsId: string, shardIds: number[], hostname?: string): Promise<void> {
+	private async sendProcessNotice(
+		title: string,
+		color: number,
+		wsId: string,
+		shardIds: number[],
+		hostname?: string,
+		description?: string
+	): Promise<void> {
 		await this.send({
-			title: '📡 샤드 프로세스 연결',
-			color: Colors.BLUE,
+			title,
+			description,
+			color,
 			fields: [
-				{
-					name: '프로세스',
-					value: this.formatProcess(wsId, hostname),
-					inline: true
-				},
+				{ name: '프로세스', value: this.formatProcess(wsId, hostname), inline: true },
 				{ name: '샤드', value: `[${shardIds.join(', ')}]`, inline: true }
 			]
 		});
 	}
 
+	async shardConnected(wsId: string, shardIds: number[], hostname?: string): Promise<void> {
+		await this.sendProcessNotice('📡 샤드 프로세스 연결', Colors.BLUE, wsId, shardIds, hostname);
+	}
+
 	async shardReady(wsId: string, shardIds: number[], hostname?: string): Promise<void> {
-		await this.send({
-			title: '✅ 샤드 준비 완료',
-			color: Colors.GREEN,
-			fields: [
-				{
-					name: '프로세스',
-					value: this.formatProcess(wsId, hostname),
-					inline: true
-				},
-				{ name: '샤드', value: `[${shardIds.join(', ')}]`, inline: true }
-			]
-		});
+		await this.sendProcessNotice('✅ 샤드 준비 완료', Colors.GREEN, wsId, shardIds, hostname);
 	}
 
 	async allShardsReady(shardCount: number): Promise<void> {
 		await this.send({
 			title: '🎉 모든 샤드 준비 완료',
-			description: `총 **${shardCount}**개의 샤드가 모두 성공적으로 연결되고 준비되었습니다.`,
+			description: `총 **${shardCount}**개의 샤드가 모두 성공적으로 연결되고 준비됐어요.`,
 			color: Colors.GREEN
 		});
 	}
 
 	async shardDisconnected(wsId: string, shardIds: number[], hostname?: string): Promise<void> {
-		await this.send({
-			title: '⚠️ 샤드 연결 해제',
-			color: Colors.YELLOW,
-			fields: [
-				{
-					name: '프로세스',
-					value: this.formatProcess(wsId, hostname),
-					inline: true
-				},
-				{ name: '샤드', value: `[${shardIds.join(', ')}]`, inline: true }
-			]
-		});
+		await this.sendProcessNotice('⚠️ 샤드 연결 해제', Colors.YELLOW, wsId, shardIds, hostname);
 	}
 
 	async shardHeartbeatTimeout(wsId: string, shardIds: number[], hostname?: string): Promise<void> {
-		await this.send({
-			title: '💀 하트비트 타임아웃',
-			description: '샤드 프로세스가 응답하지 않아 연결을 해제합니다.',
-			color: Colors.RED,
-			fields: [
-				{
-					name: '프로세스',
-					value: this.formatProcess(wsId, hostname),
-					inline: true
-				},
-				{ name: '샤드', value: `[${shardIds.join(', ')}]`, inline: true }
-			]
-		});
+		await this.sendProcessNotice('💀 하트비트 타임아웃', Colors.RED, wsId, shardIds, hostname, '샤드 프로세스가 응답하지 않아 연결을 해제해요.');
 	}
 }

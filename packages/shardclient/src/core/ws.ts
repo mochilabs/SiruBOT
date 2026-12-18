@@ -1,6 +1,6 @@
 import WebSocket from 'ws';
 import { type ILogger } from '../types/logger.ts';
-import type { WsMessage } from '../ws-types/index.ts';
+import { type ParsedWsMessage, type WsMessage, WsMessageSchema, type WsOp } from '../ws-types/index.ts';
 
 export type WebsocketOptions = {
 	logger: ILogger;
@@ -8,14 +8,16 @@ export type WebsocketOptions = {
 	authKey?: string;
 };
 
-export type WsEventHandler = (message: WsMessage) => void;
+const CONNECT_TIMEOUT_MS = 10_000;
+
+export type WsEventHandler<Op extends WsOp = WsOp> = (message: Extract<ParsedWsMessage, { op: Op }>) => void;
 
 export class ShardWebSocket {
 	private ws: WebSocket | null = null;
 	private readonly serverURL: string;
 	private readonly logger: ILogger;
 	private readonly authKey?: string;
-	private handlers: Map<string, WsEventHandler[]> = new Map();
+	private handlers: Map<WsOp, Array<(message: ParsedWsMessage) => void>> = new Map();
 	private isDestroyed = false;
 	private onCloseCallback: ((code: number, reason: string) => void) | null = null;
 
@@ -32,14 +34,12 @@ export class ShardWebSocket {
 				return;
 			}
 
-			// Close any existing connection before creating a new one
 			if (this.ws) {
 				try {
 					this.ws.removeAllListeners();
-					this.ws.close();
-				} catch {
-					// ignore close errors on old socket
-				}
+					this.ws.on('error', () => {}); // swallow trailing errors so they don't surface as unhandled
+					this.ws.terminate();
+				} catch {}
 				this.ws = null;
 			}
 
@@ -48,34 +48,59 @@ export class ShardWebSocket {
 				if (this.authKey) {
 					options.headers = { Authorization: this.authKey };
 				}
-				this.ws = new WebSocket(this.serverURL, options);
+				const socket = new WebSocket(this.serverURL, options);
+				this.ws = socket;
 
-				this.ws.on('open', () => {
-					this.logger.info(`Connected to shard manager: ${this.serverURL}`);
-					resolve();
+				// close without error, or silence, before open would leave this promise pending forever.
+				let opened = false;
+				let settled = false;
+				let connectTimeout: ReturnType<typeof setTimeout> | null = null;
+				const settle = (action: () => void) => {
+					if (settled) return;
+					settled = true;
+					if (connectTimeout) clearTimeout(connectTimeout);
+					action();
+				};
+
+				connectTimeout = setTimeout(() => {
+					settle(() => {
+						socket.removeAllListeners();
+						socket.on('error', () => {});
+						reject(new Error(`WebSocket connect timeout (${CONNECT_TIMEOUT_MS / 1000}s)`));
+						socket.terminate();
+					});
+				}, CONNECT_TIMEOUT_MS);
+
+				socket.on('open', () => {
+					opened = true;
+					settle(() => {
+						this.logger.info(`Connected to shard manager: ${this.serverURL}`);
+						resolve();
+					});
 				});
 
-				this.ws.on('message', (data) => {
+				socket.on('message', (data) => {
 					try {
-						const message: WsMessage = JSON.parse(data.toString());
+						const parsed: unknown = JSON.parse(data.toString());
+						const message = WsMessageSchema.parse(parsed);
 						this.emit(message.op, message);
 					} catch (error) {
-						this.logger.error('Failed to parse message:', error);
+						this.logger.error('Failed to parse/validate message:', error);
 					}
 				});
 
-				this.ws.on('close', (code, reason) => {
+				socket.on('close', (code, reason) => {
 					const reasonStr = reason.toString();
 					this.logger.warn(`WebSocket closed: ${code} ${reasonStr}`);
-					// Do NOT auto-reconnect — let the caller handle reconnection
-					if (this.onCloseCallback) {
+					if (!opened) settle(() => reject(new Error(`WebSocket closed before open: ${code} ${reasonStr}`)));
+					if (opened && this.onCloseCallback) {
 						this.onCloseCallback(code, reasonStr);
 					}
 				});
 
-				this.ws.on('error', (error) => {
+				socket.on('error', (error) => {
 					this.logger.error('WebSocket error:', error);
-					reject(error);
+					settle(() => reject(error));
 				});
 			} catch (error) {
 				reject(error);
@@ -83,10 +108,6 @@ export class ShardWebSocket {
 		});
 	}
 
-	/**
-	 * Set a callback for when the WebSocket closes (after successful connection).
-	 * This is how the caller knows to handle reconnection or process exit.
-	 */
 	public onClose(callback: (code: number, reason: string) => void): void {
 		this.onCloseCallback = callback;
 	}
@@ -99,13 +120,17 @@ export class ShardWebSocket {
 		}
 	}
 
-	public on(op: string, handler: WsEventHandler): void {
+	public terminate(): void {
+		this.ws?.terminate();
+	}
+
+	public on<Op extends WsOp>(op: Op, handler: WsEventHandler<Op>): void {
 		const handlers = this.handlers.get(op) || [];
-		handlers.push(handler);
+		handlers.push(handler as (message: ParsedWsMessage) => void);
 		this.handlers.set(op, handlers);
 	}
 
-	public removeAllListeners(op?: string): void {
+	public removeAllListeners(op?: WsOp): void {
 		if (op) {
 			this.handlers.delete(op);
 		} else {
@@ -113,7 +138,7 @@ export class ShardWebSocket {
 		}
 	}
 
-	private emit(op: string, message: WsMessage): void {
+	private emit(op: WsOp, message: ParsedWsMessage): void {
 		const handlers = this.handlers.get(op);
 		if (handlers) {
 			for (const handler of handlers) {
@@ -127,6 +152,7 @@ export class ShardWebSocket {
 		this.onCloseCallback = null;
 		if (this.ws) {
 			this.ws.removeAllListeners();
+			this.ws.on('error', () => {});
 			this.ws.close();
 		}
 		this.handlers.clear();

@@ -1,0 +1,128 @@
+import { enqueueOperation } from '@sirubot/utils';
+import type { Track, UnresolvedTrack } from 'lavalink-client';
+import { AppError } from '../../../lib/appError.ts';
+import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
+import { MUSIC_ACCESS_MESSAGES, type MusicAccess } from './access.ts';
+import type { Actor } from './actor.ts';
+
+type QueueTrack = Track | UnresolvedTrack;
+
+export interface QueueControlDeps {
+	access: MusicAccess;
+	getPlayer(guildId: string): CustomPlayer | undefined;
+	getUserQueuedTracks(player: CustomPlayer): QueueTrack[];
+	removeStaleRelatedTracks(player: CustomPlayer): Promise<unknown>;
+	preloadUpcoming(player: CustomPlayer): Promise<unknown>;
+	publishState(player: CustomPlayer, source: string): void;
+}
+
+export interface QueueMutationOptions {
+	source?: string;
+}
+
+export interface QueueControlService {
+	shuffle(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
+	clear(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
+	remove(actor: Actor, index: number, options?: QueueMutationOptions): Promise<{ track: QueueTrack; position: number }>;
+	move(actor: Actor, from: number, to: number, options?: QueueMutationOptions): Promise<{ track: QueueTrack; from: number; to: number }>;
+}
+
+export function createQueueControl(deps: QueueControlDeps): QueueControlService {
+	const guildChains = new Map<string, Promise<void>>();
+
+	function requirePlayer(guildId: string): CustomPlayer {
+		const player = deps.getPlayer(guildId);
+		if (!player) throw new AppError('not_found', MUSIC_ACCESS_MESSAGES.noSong(), { ephemeral: true });
+		return player;
+	}
+
+	function finishMutation(player: CustomPlayer, source?: string): void {
+		void deps.preloadUpcoming(player).catch(() => null);
+		if (source) deps.publishState(player, source);
+	}
+
+	return {
+		async shuffle(actor, options) {
+			await deps.access.authorize(actor);
+			return enqueueOperation(guildChains, actor.guildId, async () => {
+				const player = requirePlayer(actor.guildId);
+				const userTracks = deps.getUserQueuedTracks(player);
+				if (userTracks.length === 0) {
+					throw new AppError('not_found', '대기열이 비어 있어요.', { ephemeral: true });
+				}
+				if (userTracks.length < 2) {
+					throw new AppError('invalid_input', '셔플할 곡이 2곡 이상 필요해요.', { ephemeral: true });
+				}
+				await deps.removeStaleRelatedTracks(player);
+				await player.queue.shuffle();
+				finishMutation(player, options?.source);
+				return { count: deps.getUserQueuedTracks(player).length };
+			});
+		},
+
+		async clear(actor, options) {
+			await deps.access.authorize(actor);
+			return enqueueOperation(guildChains, actor.guildId, async () => {
+				const player = requirePlayer(actor.guildId);
+				const userTracks = deps.getUserQueuedTracks(player);
+				if (userTracks.length === 0) {
+					throw new AppError('not_found', '대기열이 비어 있어요.', { ephemeral: true });
+				}
+				// Pre-added related tracks may be interleaved, so remove by identity instead of a leading slice.
+				for (const track of userTracks) {
+					const rawIndex = player.queue.tracks.indexOf(track);
+					if (rawIndex >= 0) await player.queue.splice(rawIndex, 1);
+				}
+				finishMutation(player, options?.source);
+				return { count: userTracks.length };
+			});
+		},
+
+		async remove(actor, index, options) {
+			await deps.access.authorize(actor);
+			return enqueueOperation(guildChains, actor.guildId, async () => {
+				const player = requirePlayer(actor.guildId);
+				const userTracks = deps.getUserQueuedTracks(player);
+				if (!Number.isInteger(index) || index < 0 || index >= userTracks.length) {
+					throw new AppError('not_found', '해당 번호의 곡이 대기열에 없어요.', { ephemeral: true });
+				}
+				const targetTrack = userTracks[index];
+				const rawIndex = targetTrack ? player.queue.tracks.indexOf(targetTrack) : -1;
+				if (!targetTrack || rawIndex < 0) {
+					throw new AppError('not_found', '해당 곡을 찾을 수 없어요.', { ephemeral: true });
+				}
+				const removed = await player.queue.splice(rawIndex, 1);
+				const removedTrack = (Array.isArray(removed) ? removed[0] : removed) ?? targetTrack;
+				finishMutation(player, options?.source);
+				return { track: removedTrack, position: index + 1 };
+			});
+		},
+
+		async move(actor, from, to, options) {
+			await deps.access.authorize(actor);
+			return enqueueOperation(guildChains, actor.guildId, async () => {
+				const player = requirePlayer(actor.guildId);
+				const userTracks = deps.getUserQueuedTracks(player);
+				if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= userTracks.length || to >= userTracks.length) {
+					throw new AppError('not_found', '해당 번호의 곡이 대기열에 없어요.', { ephemeral: true });
+				}
+				if (from === to) {
+					throw new AppError('invalid_input', '같은 위치로는 이동할 수 없어요.', { ephemeral: true });
+				}
+				const fromTrack = userTracks[from];
+				const toTrack = userTracks[to];
+				const fromRawIndex = fromTrack ? player.queue.tracks.indexOf(fromTrack) : -1;
+				if (!fromTrack || fromRawIndex < 0) {
+					throw new AppError('not_found', '해당 곡을 찾을 수 없어요.', { ephemeral: true });
+				}
+				const removed = await player.queue.splice(fromRawIndex, 1);
+				const track = (Array.isArray(removed) ? removed[0] : removed) ?? fromTrack;
+				const toRawIndex = toTrack ? player.queue.tracks.indexOf(toTrack) : -1;
+				const targetIndex = toRawIndex >= 0 ? (from < to ? toRawIndex + 1 : toRawIndex) : player.queue.tracks.length;
+				await player.queue.splice(targetIndex, 0, track);
+				finishMutation(player, options?.source);
+				return { track, from: from + 1, to: to + 1 };
+			});
+		}
+	};
+}

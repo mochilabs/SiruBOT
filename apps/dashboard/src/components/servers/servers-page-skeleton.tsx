@@ -1,40 +1,51 @@
-export function ServersGridSkeleton({ count = 9 }: { count?: number }) {
-    return (
-        <section className="space-y-12" aria-busy="true" aria-live="polite">
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {Array.from({ length: count }).map((_, index) => (
-                    <div
-                        key={index}
-                        className="glass-panel flex flex-col gap-6 p-6"
-                    >
-                        <div className="flex items-center gap-4">
-                            <div className="h-14 w-14 animate-pulse rounded-full bg-foreground/10" />
-                            <div className="flex-1 space-y-2">
-                                <div className="h-4 w-2/3 animate-pulse rounded bg-foreground/10" />
-                                <div className="h-3 w-1/2 animate-pulse rounded bg-foreground/10" />
-                            </div>
-                        </div>
+import { PageHeader } from "@/components/layout/page-header";
+import { SERVERS_GRID_CLASS } from "@/components/servers/guild-card";
+import { Card } from "@/components/ui/card";
+import { Skeleton, SkeletonCircle, SkeletonLine } from "@/components/ui/skeleton";
 
-                        <div className="mt-auto h-12 w-full animate-pulse rounded-xl bg-foreground/10" />
-                    </div>
-                ))}
-            </div>
-        </section>
-    );
+export function ServersGridSkeleton({ count = 4, rows = 4 }: { count?: number; rows?: number }) {
+	return (
+		<div className="flex flex-col gap-6 sm:gap-8" aria-busy="true" aria-live="polite">
+			<div className="space-y-4">
+				<SkeletonLine width="10rem" height="h-7" />
+				<div className={SERVERS_GRID_CLASS}>
+					{Array.from({ length: count }).map((_, index) => (
+						<Card key={index} padding="none" className="flex-row items-center gap-3 p-4 sm:flex-col sm:items-stretch sm:gap-4 sm:p-5">
+							<div className="flex min-w-0 flex-1 items-center gap-3 sm:flex-none">
+								<SkeletonCircle size="h-10 w-10 shrink-0 sm:h-12 sm:w-12" />
+								<SkeletonLine width="60%" height="h-5" />
+							</div>
+							<div className="flex shrink-0 items-center gap-2">
+								<Skeleton className="h-11 w-11 rounded-control sm:h-10 sm:w-auto sm:flex-1" />
+								<Skeleton className="h-11 w-11 rounded-control sm:h-10 sm:w-auto sm:flex-1" />
+							</div>
+						</Card>
+					))}
+				</div>
+			</div>
+			<div className="space-y-4 max-sm:hidden">
+				<SkeletonLine width="9rem" height="h-7" />
+				<div>
+					{Array.from({ length: rows }).map((_, index) => (
+						<div key={index} className="flex items-center gap-3 px-3 py-2.5">
+							<SkeletonCircle size="h-8 w-8 shrink-0" />
+							<SkeletonLine width="40%" height="h-4" />
+						</div>
+					))}
+				</div>
+			</div>
+		</div>
+	);
 }
 
 export function ServersPageSkeleton() {
-    return (
-        <>
-            <header className="mb-6 flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
-                <div className="w-full max-w-2xl space-y-4">
-                    <div className="h-10 w-72 animate-pulse rounded bg-foreground/10 md:h-12" />
-                    <div className="h-5 w-full animate-pulse rounded bg-foreground/10" />
-                </div>
-                <div className="h-16 w-full max-w-sm animate-pulse rounded-2xl bg-foreground/10" />
-            </header>
+	return (
+		<>
+			<PageHeader title="서버" description="관리할 서버를 고르거나 새로 초대해 주세요">
+				<Skeleton className="h-10 w-full rounded-control lg:w-72" />
+			</PageHeader>
 
-            <ServersGridSkeleton />
-        </>
-    );
+			<ServersGridSkeleton />
+		</>
+	);
 }

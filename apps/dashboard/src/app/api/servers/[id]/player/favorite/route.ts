@@ -1,0 +1,95 @@
+import { NextResponse } from "next/server";
+import { advisoryXactLock } from "@sirubot/utils/advisoryLock";
+import { playerWebPlayUriSchema } from "@sirubot/utils/playerWeb";
+import { z } from "zod";
+
+import { createGuildApiHandler } from "@/lib/api-handler";
+import { db } from "@/lib/db";
+import { FAVORITES_PLAYLIST_NAME, MAX_TRACKS_PER_PLAYLIST } from "@/lib/playlist-constants";
+import { ensureUserAndFavorites } from "@/lib/playlist-favorites";
+import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
+
+const favoriteSchema = z.object({ uri: playerWebPlayUriSchema });
+
+export interface PlayerFavoriteState {
+  trackId: string | null;
+  favorite: boolean;
+}
+
+export const GET = createGuildApiHandler({
+  role: "member",
+  rate: READ_RATE,
+  key: "player-favorite-get",
+  handler: async ({ request, authz }) => {
+    const uri = playerWebPlayUriSchema.safeParse(new URL(request.url).searchParams.get("uri"));
+    if (!uri.success) {
+      return NextResponse.json({ error: "올바르지 않은 곡 주소" }, { status: 400 });
+    }
+    const track = await db.track.findFirst({ where: { url: uri.data }, select: { id: true } });
+    if (!track) return NextResponse.json<PlayerFavoriteState>({ trackId: null, favorite: false });
+    const item = await db.playlistTrack.findFirst({
+      where: { trackId: track.id, playlist: { userId: authz.userId, name: FAVORITES_PLAYLIST_NAME } },
+      select: { id: true },
+    });
+    return NextResponse.json<PlayerFavoriteState>({ trackId: track.id, favorite: item !== null });
+  },
+});
+
+export const POST = createGuildApiHandler({
+  role: "member",
+  rate: WRITE_RATE,
+  key: "player-favorite",
+  schema: favoriteSchema,
+  invalidMessage: "올바르지 않은 곡 정보",
+  handler: async ({ authz, data }) => {
+    const track = await db.track.findFirst({ where: { url: data.uri } });
+    if (!track) {
+      return NextResponse.json(
+        { error: "아직 곡 정보가 저장되지 않았어요." },
+        { status: 404 },
+      );
+    }
+
+    const playlist = await ensureUserAndFavorites(authz.userId);
+
+    const added = await db.$transaction(async (tx) => {
+      await advisoryXactLock(tx, `playlist:${playlist.id}`);
+
+      const existing = await tx.playlistTrack.findFirst({
+        where: { playlistId: playlist.id, trackId: track.id },
+      });
+      if (existing) return "exists" as const;
+
+      const count = await tx.playlistTrack.count({ where: { playlistId: playlist.id } });
+      if (count >= MAX_TRACKS_PER_PLAYLIST) return "full" as const;
+
+      const max = await tx.playlistTrack.aggregate({
+        where: { playlistId: playlist.id },
+        _max: { position: true },
+      });
+      await tx.playlistTrack.create({
+        data: {
+          playlistId: playlist.id,
+          trackId: track.id,
+          position: (max._max.position ?? -1) + 1,
+        },
+      });
+      return "added" as const;
+    });
+
+    if (added === "exists") {
+      return NextResponse.json(
+        { error: "이미 즐겨찾기에 추가된 곡이에요.", alreadyAdded: true },
+        { status: 409 },
+      );
+    }
+    if (added === "full") {
+      return NextResponse.json(
+        { error: `즐겨찾기에는 최대 ${MAX_TRACKS_PER_PLAYLIST.toLocaleString()}곡까지 추가할 수 있어요.` },
+        { status: 400 },
+      );
+    }
+
+    return NextResponse.json({ success: true });
+  },
+});

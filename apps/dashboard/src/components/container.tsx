@@ -1,6 +1,8 @@
-export default function Container({ children }: { children: React.ReactNode }) {
+import { cn } from "@/lib/utils";
+
+export default function Container({ children, className, wide }: { children: React.ReactNode; className?: string; wide?: boolean }) {
     return (
-        <main className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-16 lg:pt-24 pb-16 min-h-[100vh]">
+        <main className={cn("mx-auto w-full max-w-7xl px-(--page-margin) pt-0 pb-16 sm:pt-8 min-h-[calc(100svh-var(--navbar-h))]", wide && "xlarge:max-w-(--page-max-xl)", className)}>
             {children}
         </main>
     )

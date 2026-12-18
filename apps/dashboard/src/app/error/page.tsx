@@ -1,0 +1,57 @@
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
+
+import { ErrorRoom } from "@/components/error-room";
+import { RetryCtaIcon } from "@/components/home/cta-icons";
+import { StatusScreen, statusSecondaryActionClass } from "@/components/status-screen";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { cn } from "@/lib/utils";
+
+interface ErrorPageProps {
+	searchParams: Promise<{ error?: string }>;
+}
+
+const ERROR_MESSAGES: Record<string, { title: string; description: string }> = {
+	AccessDenied: {
+		title: "접근 권한 없음",
+		description: "로그인 계정의 접근 권한을 확인해 주세요.",
+	},
+	Configuration: {
+		title: "로그인 오류",
+		description: "Discord 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.",
+	},
+	Verification: {
+		title: "인증 만료",
+		description: "인증 링크가 만료되었거나 이미 사용됐어요. 다시 로그인해 주세요.",
+	},
+	default: {
+		title: "로그인 실패",
+		description: "Discord 로그인을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.",
+	},
+};
+
+export default async function ErrorPage({ searchParams }: ErrorPageProps) {
+	const { error } = await searchParams;
+	const content = ERROR_MESSAGES[error ?? "default"] ?? ERROR_MESSAGES.default;
+
+	return (
+		<StatusScreen
+			title={content.title}
+			description={content.description}
+			meta={error && <p className="pt-1 font-mono text-2xs text-muted-foreground">코드: {error}</p>}
+			illustration={<ErrorRoom className="block h-auto w-full" />}
+			actions={
+				<>
+					<Link href="/login" className={cn(buttonVariants({ variant: "cta" }), "group/cta h-11 gap-2.5 px-8 text-base font-bold")}>
+						<RetryCtaIcon />
+						다시 로그인하기
+					</Link>
+					<Link href="/" className={statusSecondaryActionClass}>
+						<ChevronLeft className="h-4 w-4" aria-hidden />
+						홈으로 가기
+					</Link>
+				</>
+			}
+		/>
+	);
+}

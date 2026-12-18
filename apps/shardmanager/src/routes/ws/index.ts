@@ -3,17 +3,24 @@ import type { WebSocket } from '@fastify/websocket';
 import {
 	type WsMessage,
 	type IdentifyPayload,
+	type IdentifyRejectReason,
 	type HeartbeatPayload,
 	type ShardStatusPayload,
-	type ShardStatsPayload,
-	type BroadcastEvalPayload,
-	type BroadcastEvalResultPayload,
 	WsOp,
 	WsMessageSchema
 } from '@sirubot/shardclient/ws-types';
 import { getLogger } from '../../utils/logger.ts';
+import { timingSafeKeyEqual } from '@sirubot/app-kit';
 
 const logger = getLogger('websocket');
+
+const HEARTBEAT_INTERVAL_MS = 30_000;
+const IDENTIFY_TIMEOUT_MS = 30_000;
+
+const CLOSE_NO_SHARDS = 4000;
+const CLOSE_INVALID_SHARDS = 4002;
+const CLOSE_IDENTIFY_TIMEOUT = 4003;
+const CLOSE_INVALID_TOKEN = 4008;
 
 let wsIdCounter = 0;
 
@@ -21,52 +28,60 @@ function send<T>(socket: WebSocket, message: WsMessage<T>) {
 	socket.send(JSON.stringify(message));
 }
 
-export default async function routes(fastify: FastifyInstance) {
-	const HEARTBEAT_INTERVAL = 30_000;
+function rejectIdentify(socket: WebSocket, closeCode: number, reason: string, rejectReason: IdentifyRejectReason) {
+	send(socket, { op: WsOp.IDENTIFY_ACK, payload: { shardIds: [], shardCount: 0, reason: rejectReason } });
+	socket.close(closeCode, reason);
+}
 
+export default async function routes(fastify: FastifyInstance) {
 	fastify.get('/', { websocket: true }, (socket, _request) => {
 		const wsId = `ws-${++wsIdCounter}`;
 		logger.info(`[${wsId}] WebSocket connection established`);
 
 		const registry = fastify.manager.getRegistry();
 		const notifier = fastify.manager.getNotifier();
+		const wsAuthKey = fastify.manager.getAuthKey() ?? '';
 
-		// Send HELLO
+		// The heartbeat monitor only reclaims identified processes, so a socket that never identifies would otherwise pile up.
+		const identifyTimeout = setTimeout(() => {
+			if (registry.getProcess(wsId)) return;
+			logger.warn(`[${wsId}] Identify timeout: closing unidentified socket`);
+			socket.close(CLOSE_IDENTIFY_TIMEOUT, 'Identify timeout');
+		}, IDENTIFY_TIMEOUT_MS);
+
 		send(socket, {
 			op: WsOp.HELLO,
 			payload: {
 				shardCount: registry.getShardCount(),
 				shardsPerProcess: registry.getShardsPerProcess(),
-				heartbeatInterval: HEARTBEAT_INTERVAL
+				heartbeatInterval: HEARTBEAT_INTERVAL_MS
 			}
 		});
 
 		socket.on('message', (raw) => {
 			try {
-				const parsed = JSON.parse(raw.toString());
-				const message = WsMessageSchema.parse(parsed);
+				const message = WsMessageSchema.parse(JSON.parse(raw.toString()));
+
+				if (message.op !== WsOp.IDENTIFY && !registry.getProcess(wsId)) {
+					logger.warn(`[${wsId}] Rejected op ${message.op}: socket is not identified`);
+					return;
+				}
 
 				switch (message.op) {
 					case WsOp.IDENTIFY:
-						handleIdentify(wsId, socket, message.payload as IdentifyPayload);
+						handleIdentify(message.payload);
 						break;
 					case WsOp.HEARTBEAT:
-						handleHeartbeat(wsId, socket, message.payload as HeartbeatPayload);
+						handleHeartbeat(message.payload);
 						break;
 					case WsOp.SHARD_STATUS:
-						handleShardStatus(wsId, message.payload as ShardStatusPayload);
+						handleShardStatus(message.payload);
 						break;
 					case WsOp.SHARD_STATS:
-						handleShardStats(wsId, message.payload as ShardStatsPayload);
-						break;
-					case WsOp.BROADCASTEVAL:
-						handleBroadcastEval(wsId, message.payload as BroadcastEvalPayload);
-						break;
-					case WsOp.BROADCASTEVAL_RESULT:
-						handleBroadcastEvalResult(message.payload as BroadcastEvalResultPayload);
+						registry.updateStats(wsId, message.payload);
 						break;
 					default:
-						logger.warn(`[${wsId}] Unknown op: ${(message as any).op}`);
+						logger.warn(`[${wsId}] Unknown op: ${message.op}`);
 				}
 			} catch (error) {
 				logger.error(`[${wsId}] Message parse error:`, error);
@@ -74,10 +89,9 @@ export default async function routes(fastify: FastifyInstance) {
 		});
 
 		socket.on('close', () => {
+			clearTimeout(identifyTimeout);
 			logger.info(`[${wsId}] WebSocket connection closed`);
-			// Get hostname before releasing
-			const processInfo = registry.getProcess(wsId);
-			const hostname = processInfo?.hostname;
+			const hostname = registry.getProcess(wsId)?.hostname;
 			const released = registry.release(wsId);
 			if (released) {
 				logger.info(`[${wsId}] Released shards: [${released.join(', ')}]`);
@@ -89,89 +103,62 @@ export default async function routes(fastify: FastifyInstance) {
 			logger.error(`[${wsId}] WebSocket error:`, error);
 		});
 
-		// --- Handlers ---
-
-		function handleIdentify(id: string, ws: WebSocket, payload: IdentifyPayload) {
-			let shardIds: number[] | null;
-
-			// Re-identification: bot sends its current shard IDs
-			if (payload.shardIds && payload.shardIds.length > 0) {
-				logger.info(`[${id}] Re-identifying with existing shards [${payload.shardIds.join(', ')}]`);
-				// Mark these shards as allocated
-				for (const shardId of payload.shardIds) {
-					registry.forceAllocate(shardId);
-				}
-				shardIds = payload.shardIds;
-			} else {
-				// First-time identification: allocate new shards
-				shardIds = registry.allocateShardIds();
-			}
-
-			if (!shardIds) {
-				logger.warn(`[${id}] No shards available, closing connection`);
-				send(ws, {
-					op: WsOp.IDENTIFY_ACK,
-					payload: { shardIds: [], shardCount: 0 }
-				});
-				ws.close(4000, 'No shards available');
+		function handleIdentify(payload: IdentifyPayload) {
+			// Refreshing an existing registration would leak its old shard IDs in the allocated set forever (allocation exhaustion DoS).
+			if (registry.getProcess(wsId)) {
+				logger.warn(`[${wsId}] IDENTIFY rejected: socket is already identified`);
 				return;
 			}
 
-			registry.register(id, shardIds, ws, payload.hostname);
+			// The Authorization header was already verified; the identify token is a second check.
+			if (!payload.token || !wsAuthKey || !timingSafeKeyEqual(payload.token, wsAuthKey)) {
+				logger.warn(`[${wsId}] IDENTIFY rejected: invalid identify token`);
+				rejectIdentify(socket, CLOSE_INVALID_TOKEN, 'Invalid identify token', 'invalid_token');
+				return;
+			}
 
-			send(ws, {
-				op: WsOp.IDENTIFY_ACK,
-				payload: {
-					shardIds,
-					shardCount: registry.getShardCount()
+			const isReidentify = Boolean(payload.shardIds && payload.shardIds.length > 0);
+			const shardIds = isReidentify ? claimRequestedShards(payload.shardIds!) : registry.allocateShardIds();
+
+			if (!shardIds) {
+				if (isReidentify) {
+					logger.warn(`[${wsId}] IDENTIFY rejected: invalid or already-claimed shard ids [${payload.shardIds!.join(', ')}]`);
+					rejectIdentify(socket, CLOSE_INVALID_SHARDS, 'Invalid shard ids', 'invalid_shards');
+				} else {
+					logger.warn(`[${wsId}] No shards available, closing connection`);
+					rejectIdentify(socket, CLOSE_NO_SHARDS, 'No shards available', 'no_shards');
 				}
-			});
+				return;
+			}
 
-			notifier.shardConnected(id, shardIds, payload.hostname);
+			registry.register(wsId, shardIds, socket, payload.hostname);
+			clearTimeout(identifyTimeout);
+
+			send(socket, { op: WsOp.IDENTIFY_ACK, payload: { shardIds, shardCount: registry.getShardCount() } });
+
+			notifier.shardConnected(wsId, shardIds, payload.hostname);
 
 			logger.info(
-				`[${id}] Identified with shards [${shardIds.join(', ')}] / ${registry.getShardCount()}${payload.hostname ? ` (host: ${payload.hostname})` : ''}`
+				`[${wsId}] Identified with shards [${shardIds.join(', ')}] / ${registry.getShardCount()}${payload.hostname ? ` (host: ${payload.hostname})` : ''}`
 			);
 		}
 
-		function handleHeartbeat(id: string, ws: WebSocket, payload: HeartbeatPayload) {
-			registry.heartbeat(id);
-			send(ws, {
-				op: WsOp.HEARTBEAT_ACK,
-				payload: { timestamp: payload.timestamp }
-			});
+		function claimRequestedShards(requested: number[]): number[] | null {
+			logger.info(`[${wsId}] Re-identifying with existing shards [${requested.join(', ')}]`);
+			return registry.claimShards(wsId, requested);
 		}
 
-		function handleShardStatus(id: string, payload: ShardStatusPayload) {
-			registry.updateStatus(id, payload.status);
-
-			if (payload.status === 'ready') {
-				const allProcesses = registry.getAllProcesses();
-				const matched = allProcesses.find((p: { wsId: string; shardIds: number[] }) => p.wsId === id);
-				if (matched) {
-					notifier.shardReady(id, matched.shardIds, matched.hostname);
-				}
-			}
+		function handleHeartbeat(payload: HeartbeatPayload) {
+			registry.heartbeat(wsId);
+			send(socket, { op: WsOp.HEARTBEAT_ACK, payload: { timestamp: payload.timestamp } });
 		}
 
-		function handleShardStats(id: string, payload: ShardStatsPayload) {
-			registry.updateStats(id, payload);
-		}
+		function handleShardStatus(payload: ShardStatusPayload) {
+			registry.updateStatus(wsId, payload.status, payload.shardIds);
+			if (payload.status !== 'ready') return;
 
-		function handleBroadcastEval(_fromId: string, payload: BroadcastEvalPayload) {
-			// Forward to all connected processes
-			registry.broadcast({
-				op: WsOp.BROADCASTEVAL,
-				payload
-			});
-		}
-
-		function handleBroadcastEvalResult(payload: BroadcastEvalResultPayload) {
-			// Forward result back to all (the requester will match by id)
-			registry.broadcast({
-				op: WsOp.BROADCASTEVAL_RESULT,
-				payload
-			});
+			const info = registry.getProcess(wsId);
+			if (info) notifier.shardReady(wsId, info.shardIds, info.hostname);
 		}
 	});
 }

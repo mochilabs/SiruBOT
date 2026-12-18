@@ -1,118 +1,77 @@
 "use client";
 
-import Link from "next/link";
-import { m } from "framer-motion";
-import {
-  ArrowRight,
-  DollarSign,
-  ListMusicIcon,
-  Music,
-  Shield,
-  Sparkles,
-  Users,
-} from "lucide-react";
+import { AutomixStage } from "@/components/home/automix-stage";
+import { type ChapterFeature, FeatureChapter } from "@/components/home/feature-chapter";
+import { FeatureShowcaseSection } from "@/components/home/feature-showcase-section";
+import { AccentThemePreview } from "@/components/home/previews/accent-theme-preview";
+import { AiChatPreview } from "@/components/home/previews/ai-chat-preview";
+import { AudioFilterPreview } from "@/components/home/previews/audio-filter-preview";
+import { ChatTtsPreview } from "@/components/home/previews/chat-tts-preview";
+import { BotProfilePreview, EmojiMakerPreview, LinkEmbedPreview } from "@/components/home/previews/chat-utils-previews";
+import { CustomCommandPreview } from "@/components/home/previews/custom-command-preview";
+import { MemberGreetingPreview } from "@/components/home/previews/member-greeting-preview";
+import { PlayerPreview } from "@/components/home/previews/player-preview";
+import { SocialAlertPreview } from "@/components/home/previews/social-alert-preview";
+import { WebPlayerMock } from "@/components/home/previews/web-player-mock";
+import { StackedPreviews } from "@/components/home/stacked-previews";
+
+const MUSIC: readonly ChapterFeature[] = [
+	{
+		title: "재생도 설정도 웹에서 바로",
+		description: "Discord에서 쓰던 플레이어를 브라우저에서도 그대로 써요. 재생, 건너뛰기, 대기열을 명령어 없이 바꿔요.",
+		steps: 2,
+		preview: (step) => (
+			<StackedPreviews
+				active={step}
+				cards={[
+					{ label: "웹 플레이어", content: <WebPlayerMock /> },
+					{ label: "Discord", content: <PlayerPreview /> },
+				]}
+			/>
+		),
+	},
+	{ title: "마이크 없이도 같이 떠들어요", description: "채팅을 음성 채널에서 읽어줘요. 노래가 나오는 중에도 곡 위에 겹쳐 들려요.", preview: <ChatTtsPreview /> },
+	{ title: "곡이 바뀌어도 흐름은 그대로", description: "오토믹스가 두 곡의 박자를 맞추고, 곡마다 어울리는 전환 효과를 골라 이어 붙여요.", preview: <AutomixStage /> },
+	{
+		title: "10밴드 EQ로 내 취향대로",
+		description: "베이스 부스트, 나이트코어, 노래방 같은 필터를 한 번에 바꾸고, 싱크 가사가 곡 속도에 맞춰 따라와요.",
+		preview: <AudioFilterPreview />,
+	},
+];
+
+const CHAT: readonly ChapterFeature[] = [
+	{ title: "말로 부탁해도 알아들어요", description: "시루를 멘션하면 대화 맥락을 기억하고 음악, 날씨, 택배 조회를 직접 실행해요.", preview: <AiChatPreview /> },
+	{ title: "설명만 쓰면 이모지가 나와요", description: "AI가 후보 네 개를 그려주고, 마음에 드는 걸 골라 바로 서버 이모지로 등록해요.", preview: <EmojiMakerPreview /> },
+	{ title: "안 뜨던 링크 미리보기도", description: "X, Instagram, Pixiv 링크를 올리면 시루가 내용이 보이는 카드로 고쳐 보여줘요.", preview: <LinkEmbedPreview /> },
+];
+
+const SERVER: readonly ChapterFeature[] = [
+	{ title: "좋아하는 방송, 바로 알려줘요", description: "YouTube 새 영상, Twitch와 치지직 방송 시작을 원하는 채널에 알려요.", preview: <SocialAlertPreview /> },
+	{
+		title: "우리 서버만의 시루로",
+		description: "자주 하는 안내는 커스텀 명령어로 만들고, 봇 이름과 프로필도 서버마다 따로 꾸며요.",
+		steps: 2,
+		preview: (step) => (
+			<StackedPreviews
+				active={step}
+				cards={[
+					{ label: "커스텀 명령어", content: <CustomCommandPreview /> },
+					{ label: "봇 프로필", content: <BotProfilePreview /> },
+				]}
+			/>
+		),
+	},
+	{ title: "시루 색도 우리 서버에 맞게", description: "음악 카드, 버튼, 진행 바에 쓰이는 강조 색을 여섯 가지 중에서 골라요.", preview: <AccentThemePreview /> },
+	{ title: "움직이는 환영 카드로 인사해요", description: "GIF 배경을 올리면 새 멤버를 움직이는 카드로 맞아요. 글자, 아바타, 배경은 웹에서 바로 바꿔요.", preview: <MemberGreetingPreview /> },
+];
 
 export function FeaturesSection() {
-  const features = [
-    {
-      icon: Music,
-      title: "고품질 음악",
-      desc: "고음질로 Spotify, YouTube 등 스트리밍을 지원해요.",
-      gradient: "from-primary to-pink-400",
-    },
-    {
-      icon: Sparkles,
-      title: "추천 곡 재생",
-      desc: "노래를 직접 고르지 않아도 시루봇이 추천해드려요.",
-      gradient: "from-secondary to-yellow-500",
-    },
-    {
-      icon: ListMusicIcon,
-      title: "나만의 재생목록",
-      desc: "자주 듣는 노래들을 저장하고 언제든 다시 불러올 수 있어요.",
-      gradient: "from-pink-500 to-rose-400",
-    },
-    {
-      icon: Users,
-      title: "쉬운 사용",
-      desc: "누구나 쉽게 쓸 수 있는 명령어와 대시보드를 준비했어요.",
-      gradient: "from-primary to-purple-500",
-    },
-    {
-      icon: Shield,
-      title: "안정적 운영",
-      desc: "언제 어디서나 끊김 없이 음악을 즐길 수 있어요.",
-      gradient: "from-secondary to-orange-500",
-    },
-    {
-      icon: DollarSign,
-      title: "무료",
-      desc: "대부분의 기능이 무료예요.",
-      gradient: "from-secondary to-green-500",
-    },
-  ];
-
-  return (
-    <section
-      id="features"
-      className="relative flex items-center py-24 sm:py-32"
-    >
-      <div className="mx-auto w-full max-w-7xl space-y-16 px-4 sm:space-y-20 sm:px-6 lg:px-8">
-        <m.div
-          className="text-center space-y-6 sm:space-y-8"
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.8 }}
-        >
-          <div className="space-y-4">
-            <h2 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tighter text-title-gradient">
-              왜 시루봇인가요?
-            </h2>
-            <p className="text-lg sm:text-xl font-medium text-muted-foreground/80">
-              왜 수천 개 서버가 쓰는지 확인해 보세요.
-            </p>
-          </div>
-
-          <div className="flex justify-center">
-            <Link
-              href="/invite"
-              className="inline-flex items-center gap-3 px-8 py-4 bg-primary/10 border border-primary/20 text-primary font-bold rounded-2xl hover:bg-primary/20 transition-all duration-300"
-            >
-              지금 초대하기
-              <ArrowRight size={20} />
-            </Link>
-          </div>
-        </m.div>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-4">
-          {features.map((feature, i) => (
-            <m.div
-              key={i}
-              className="group glass-panel p-8 space-y-6"
-              initial={{ opacity: 0, scale: 0.9, y: 30 }}
-              whileInView={{ opacity: 1, scale: 1, y: 0 }}
-              whileHover={{ y: -8 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: i * 0.1 }}
-            >
-              <div
-                className={`w-14 h-14 rounded-2xl bg-linear-to-br ${feature.gradient} flex items-center justify-center text-white shadow-lg`}
-              >
-                <feature.icon size={26} />
-              </div>
-              <div className="space-y-3">
-                <h3 className="text-xl sm:text-2xl font-black tracking-tighter text-foreground">
-                  {feature.title}
-                </h3>
-                <p className="text-muted-foreground/70 font-medium leading-relaxed">
-                  {feature.desc}
-                </p>
-              </div>
-            </m.div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
+	return (
+		<div id="features">
+			<FeatureChapter name="음악" title="음악은 끊기지 않게" features={MUSIC} />
+			<FeatureChapter name="AI 채팅" title="AI가 채팅방을 거들어요" features={CHAT} reverse />
+			<FeatureChapter name="서버 꾸미기" title="우리 서버답게 꾸며요" features={SERVER} />
+			<FeatureShowcaseSection />
+		</div>
+	);
 }
