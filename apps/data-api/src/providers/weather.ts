@@ -271,8 +271,13 @@ export async function fetchWeather(location: string, scope: WeatherScope = 'now'
 		airQuality,
 		daily,
 		scope,
-		observedAt: String(current.time ?? daily[0]?.date ?? '')
+		observedAt: formatObservedAt(String(current.time ?? daily[0]?.date ?? ''))
 	};
+}
+
+/** Open-Meteo gives local ISO time (`2026-12-18T20:45`); cards and embeds show it as `2026-12-18 20:45`. */
+export function formatObservedAt(value: string): string {
+	return value.replace(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2})?$/, '$1 $2');
 }
 
 export function weatherCacheKey(location: string, scope: WeatherScope): string {

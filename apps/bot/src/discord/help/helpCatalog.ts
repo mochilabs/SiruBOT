@@ -1,7 +1,7 @@
 import { BOT_MODULES, getBotModule, type BotModule, type BotModuleId } from '@sirubot/utils/modules';
 import type { ApplicationCommand } from 'discord.js';
 import { MUSIC_PROMOTED_COMMANDS, MUSIC_SUBCOMMANDS } from '../../features/music/index.ts';
-import { commandMention } from '../../lib/commandMention.ts';
+import { commandMention, subcommandMention } from '../../lib/commandMention.ts';
 import { INFO_SUBCOMMANDS } from '../commands/info.ts';
 import * as avatar from '../subcommands/avatar.ts';
 
@@ -45,11 +45,6 @@ export interface HelpContext {
 
 export function visibleHelpModules(ctx: Pick<HelpContext, 'canManageGuild' | 'isModuleEnabled'>): BotModule[] {
 	return BOT_MODULES.filter((m) => (m.id !== 'admin' || ctx.canManageGuild) && (ctx.isModuleEnabled?.(m.id) ?? true));
-}
-
-function subcommandMention(commandName: string, subcommandName: string, index: ReadonlyMap<string, ApplicationCommand>): string {
-	const command = index.get(commandName);
-	return command ? `</${commandName} ${subcommandName}:${command.id}>` : `\`/${commandName} ${subcommandName}\``;
 }
 
 export function helpCategoryLines(moduleId: BotModuleId, ctx: HelpContext): string[] {
