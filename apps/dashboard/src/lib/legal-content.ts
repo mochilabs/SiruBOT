@@ -4,7 +4,7 @@ export interface LegalSection {
   link?: { label: string; href: string };
 }
 
-export const PRIVACY_UPDATED = "2026년 11월 21일";
+export const PRIVACY_UPDATED = "2026년 12월 18일";
 export const TERMS_UPDATED = "2026년 10월 25일";
 
 export const PRIVACY_SECTIONS: readonly LegalSection[] = [
@@ -26,7 +26,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
   {
     title: "서드파티 서비스",
     description:
-      "시루봇은 Discord API, Lavalink(음악 스트리밍), 외부 차트, 날씨, 택배 정보 API 등 외부 서비스와 연동될 수 있어요. 외부 서비스가 개인정보를 직접 수집하는 경우 해당 서비스의 개인정보처리방침이 적용돼요.",
+      "시루봇은 Discord API, Lavalink(음악 스트리밍), 외부 차트, 날씨, 택배 정보 API 등 외부 서비스와 연동될 수 있어요. AI 채팅과 이모지 이미지 읽기를 쓰면 답변을 만들기 위해 대화 내용, 첨부한 이미지, 관련 AI 기억이 AI 모델 제공자(현재 Google Gemini)에게 전송돼요. 외부 서비스가 개인정보를 직접 수집하는 경우 해당 서비스의 개인정보처리방침이 적용돼요.",
   },
   {
     title: "이용자의 권리",
