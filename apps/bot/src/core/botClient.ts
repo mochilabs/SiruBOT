@@ -25,8 +25,8 @@ export const createBotClient = (shardIds: number[] | 'auto', shardCount: number)
 			GatewayIntentBits.GuildMessages,
 			GatewayIntentBits.Guilds,
 			GatewayIntentBits.GuildVoiceStates,
-			// 고정 채널(commandChannel) 입력용 프리빌리지 인텐트
-			GatewayIntentBits.MessageContent
+			// Privileged: Discord closes the gateway (4014) unless the portal grants it, so production can turn it off until approved.
+			...(config.discord.messageContentIntent ? [GatewayIntentBits.MessageContent] : [])
 		],
 		// 재시작 전 게시된 역할 패널 반응 이벤트 수신에 partial 필요
 		partials: [Partials.Channel, Partials.GuildMember, Partials.Message, Partials.Reaction, Partials.User],

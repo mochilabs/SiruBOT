@@ -54,6 +54,7 @@ const botEnvSchema = z.object({
 	SIRU_MOJI_AUTH_KEY: z.string().optional(),
 	SEARXNG_BASE_URL: z.string().optional(),
 	ENABLE_SEARXNG: z.string().optional(),
+	DISCORD_MESSAGE_CONTENT_INTENT: z.string().optional(),
 
 	LOGLEVEL: logLevel,
 	SHARD_IDENTIFY_RETRY_MS: optionalNumber,
@@ -92,6 +93,7 @@ export interface Config {
 		readonly owners: readonly string[];
 		readonly devGuildIds: readonly string[];
 		readonly botActivity: string;
+		readonly messageContentIntent: boolean;
 	};
 	readonly lavalink: {
 		readonly hosts: string;
@@ -229,7 +231,8 @@ export function loadConfig(env: RawEnv): Config {
 					.split(/[\s,]+/)
 					.filter(Boolean)
 			),
-			botActivity: requiredRaw(env, 'BOT_ACTIVITY')
+			botActivity: requiredRaw(env, 'BOT_ACTIVITY'),
+			messageContentIntent: (env.DISCORD_MESSAGE_CONTENT_INTENT ?? 'true').toLowerCase() !== 'false'
 		}),
 		lavalink: Object.freeze({
 			hosts: lavalinkHostsRaw,
