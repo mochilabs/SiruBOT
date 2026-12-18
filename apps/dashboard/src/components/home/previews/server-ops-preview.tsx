@@ -226,7 +226,7 @@ export function ServerOpsPreview({ tab: controlledTab }: { tab?: TabKey }) {
 	}, [inView, tab, manual, shouldReduce]);
 
 	return (
-		<div ref={ref} className="overflow-hidden rounded-card bg-discord-embed ring-1 ring-border-subtle">
+		<div ref={ref} className="flex min-h-0 flex-1 flex-col overflow-hidden">
 			<div
 				ref={tabListRef}
 				role="tablist"
@@ -260,7 +260,7 @@ export function ServerOpsPreview({ tab: controlledTab }: { tab?: TabKey }) {
 				id="server-ops-tabpanel"
 				role="tabpanel"
 				aria-labelledby={`server-ops-tab-${tab}`}
-				className="relative min-h-48 px-4 py-4 sm:min-h-44"
+				className="relative my-auto min-h-48 px-4 py-4 sm:min-h-44"
 			>
 				<AnimatePresence mode="wait" initial={false}>
 					<m.div

@@ -1,19 +1,20 @@
 "use client";
 
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { useInView } from "react-intersection-observer";
 import Image from "next/image";
 import Link from "next/link";
-import { AnimatePresence, LayoutGroup, m, useMotionValueEvent, useReducedMotion, useScroll } from "framer-motion";
+import { AnimatePresence, LayoutGroup, m, useReducedMotion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
-import { CalendarCheck2, ChevronDown, PartyPopper, ShieldCheck, Ticket, Volume2 } from "lucide-react";
+import { CalendarCheck2, ChevronDown, Hash, PartyPopper, ShieldCheck, Ticket, Volume2 } from "lucide-react";
 
 import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
 import { GamesLifePreview } from "@/components/home/previews/games-life-preview";
 import { ServerOpsPreview } from "@/components/home/previews/server-ops-preview";
 import { SiruIcon } from "@/components/home/siru-icon";
-import { useScrollSlots } from "@/components/home/use-scroll-slots";
+import { motionBase } from "@/components/motion/durations";
 import { Collapse } from "@/components/motion/primitives";
-import { M3_SPRING } from "@/components/motion/tokens";
+import { M3_EASE, M3_SPRING } from "@/components/motion/tokens";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { buttonVariants } from "@/components/ui/button";
 import { CTA_HOVER } from "@/components/ui/button-variants";
@@ -158,7 +159,8 @@ interface Beat {
 	preview: ReactNode;
 }
 
-const INTRO = { title: "서버에 봇이 이렇게 많아요", line: "스크롤하면 하던 일이 시루 한 줄로 모여요." };
+const INTRO = { title: "서버에 봇이 이렇게 많아요", line: "하던 일이 하나씩 시루 한 줄로 모여요." };
+const FINALE = { title: "초대도 권한 설정도 한 번이면 끝", line: "다섯 개 봇을 따로 초대할 필요가 없어요." };
 
 const BEATS: readonly Beat[] = [
 	{ previewKey: "roles", title: "버튼만 누르면 역할이 붙어요", line: "멤버가 직접 고르니 운영진은 손 뗄 수 있어요.", preview: <ServerOpsPreview tab="roles" /> },
@@ -169,97 +171,142 @@ const BEATS: readonly Beat[] = [
 ];
 
 const FINALE_SLOT = BEATS.length + 1;
-const TOTAL_SLOTS = BEATS.length + 2;
-const FINALE_TAIL = 0.6;
-const SLOT_SVH = 44;
-const LIST_MIN_HEIGHT = "min-h-48";
+const INTRO_MS = 2600;
+const BEAT_MS = 2800;
+const FINALE_MS = 5600;
 
 const goneAt = (slot: number): ReadonlySet<string> => new Set(BOTS.slice(0, Math.max(0, slot)).map((bot) => bot.id));
 
-function SiruRow({ skills }: { skills: readonly Bot[] }) {
+function Avatar({ icon: Icon }: { icon?: LucideIcon }) {
 	return (
-		<m.li layout className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-control bg-discord-btn-active px-3 py-2">
-			<span className="relative size-8 shrink-0">
+		<span aria-hidden className="relative size-8 shrink-0">
+			{Icon ? (
+				<span className="absolute inset-0 flex items-center justify-center rounded-full bg-discord-btn-active text-discord-text-muted">
+					<Icon size={14} aria-hidden />
+				</span>
+			) : (
 				<span className="absolute inset-0 overflow-hidden rounded-full">
 					<Image src={SIRU_ASSETS.avatar} alt="" fill sizes="32px" className="object-cover" />
 				</span>
-				<StatusDot status="ready" size="md" className="absolute -bottom-0.5 -right-0.5 ring-2 ring-discord-embed" />
-			</span>
-			<span className="text-sm font-semibold text-discord-text">시루</span>
-			<span className="rounded-sm bg-discord-primary px-1 py-0.5 text-2xs font-bold leading-none text-white">앱</span>
-			{skills.map((bot) => (
-				<m.span
-					key={bot.id}
-					layoutId={`skill-${bot.id}`}
-					transition={M3_SPRING.expressive.defaultSpatial}
-					className="rounded-full bg-primary-control px-2.5 py-0.5 text-xs font-semibold text-primary-control-text"
-				>
-					+ {bot.skill}
-				</m.span>
-			))}
-		</m.li>
+			)}
+			<StatusDot status="ready" size="md" className="absolute -bottom-0.5 -right-0.5 ring-2 ring-discord-embed" />
+		</span>
 	);
 }
 
-function BotRow({ bot, tall }: { bot: Bot; tall: boolean }) {
+function AppBadge() {
+	return <span className="rounded-sm bg-discord-primary px-1 py-0.5 text-2xs font-bold leading-none text-white">앱</span>;
+}
+
+function BotRow({ bot }: { bot: Bot }) {
 	return (
-		<m.li
-			layout
-			initial={false}
-			exit={{ opacity: 0, height: 0, minHeight: 0 }}
-			transition={M3_SPRING.expressive.defaultSpatial}
-			className={cn("flex items-center gap-2.5 overflow-hidden rounded-control px-3", tall ? "min-h-12" : "min-h-11")}
-		>
-			<span aria-hidden className="relative size-8 shrink-0">
-				<span className="absolute inset-0 flex items-center justify-center rounded-full bg-discord-btn-active text-discord-text-muted">
-					<bot.icon size={14} aria-hidden />
-				</span>
-				<StatusDot status="ready" size="md" className="absolute -bottom-0.5 -right-0.5 ring-2 ring-discord-embed" />
-			</span>
-			<span className="text-sm font-medium text-discord-text-muted">{bot.name}</span>
-			<span className="rounded-sm bg-discord-primary px-1 py-0.5 text-2xs font-bold leading-none text-white">앱</span>
-			<m.span layoutId={`skill-${bot.id}`} className="ml-auto rounded-full bg-discord-btn-active px-2 py-0.5 text-2xs font-medium text-discord-text-muted">
-				{bot.skill}
-			</m.span>
+		<m.li layoutId={`bot-row-${bot.id}`} className="flex items-center gap-2.5 rounded-control px-2 py-1">
+			<Avatar icon={bot.icon} />
+			<div className="min-w-0 flex-1">
+				<div className="flex items-center gap-1.5">
+					<span className="truncate text-sm font-medium text-discord-text">{bot.name}</span>
+					<AppBadge />
+				</div>
+				<p className="truncate text-2xs font-medium text-discord-text-muted">{bot.skill}</p>
+			</div>
 		</m.li>
 	);
 }
 
-function BotCounter({ count }: { count: number }) {
+function CapabilityRow({ bot, index }: { bot: Bot; index: number }) {
+	const Icon = bot.icon;
+	return (
+		<m.li layoutId={`bot-row-${bot.id}`} className="flex items-center gap-2 py-1 pr-1.5">
+			<span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full bg-discord-embed text-discord-text-muted">
+				<Icon size={12} aria-hidden />
+			</span>
+			<div className="min-w-0 flex-1">
+				<p className="truncate text-sm font-medium text-discord-text">{bot.skill}</p>
+				<p className="truncate text-2xs text-discord-text-muted">{BEATS[index].line}</p>
+			</div>
+		</m.li>
+	);
+}
+
+function SiruCard({ absorbed }: { absorbed: readonly Bot[] }) {
+	return (
+		<m.li layout className="rounded-control bg-discord-btn-active p-1.5">
+			<div className="flex items-center gap-2.5 px-1.5 py-0.5">
+				<Avatar />
+				<span className="text-sm font-semibold text-discord-text">시루</span>
+				<AppBadge />
+			</div>
+			{absorbed.length > 0 && (
+				<ul className="ml-[21px] flex flex-col gap-0.5 border-l-2 border-discord-btn-hover pb-0.5 pl-2">
+					{absorbed.map((bot) => (
+						<CapabilityRow key={bot.id} bot={bot} index={BOTS.indexOf(bot)} />
+					))}
+				</ul>
+			)}
+		</m.li>
+	);
+}
+
+function RollingCount({ count, className }: { count: number; className?: string }) {
+	return (
+		<span className={cn("relative inline-flex justify-center overflow-hidden tabular-nums", className)}>
+			<AnimatePresence initial={false} mode="popLayout">
+				<m.span key={count} initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "-100%" }} transition={M3_SPRING.expressive.defaultSpatial}>
+					{count}
+				</m.span>
+			</AnimatePresence>
+		</span>
+	);
+}
+
+function BotCounter({ count, compact }: { count: number; compact?: boolean }) {
+	if (compact) {
+		return (
+			<span className="flex items-center gap-1.5 px-2 text-2xs font-semibold text-discord-text-muted" aria-live="polite">
+				<span>서버의 봇</span>
+				<span aria-hidden>—</span>
+				<RollingCount count={count} className="h-4 min-w-4 text-discord-text" />
+			</span>
+		);
+	}
 	return (
 		<span className="flex items-baseline gap-1.5" aria-live="polite">
 			<span className="text-xs font-semibold text-discord-text-muted">서버의 봇</span>
-			<span className="relative inline-flex h-11 min-w-8 justify-center overflow-hidden font-title text-5xl font-bold leading-none tabular-nums text-discord-text">
-				<AnimatePresence initial={false} mode="popLayout">
-					<m.span key={count} initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "-100%" }} transition={M3_SPRING.expressive.defaultSpatial}>
-						{count}
-					</m.span>
-				</AnimatePresence>
-			</span>
+			<RollingCount count={count} className="h-11 min-w-8 font-title text-5xl font-bold leading-none text-discord-text" />
 			<span className="text-xs font-semibold text-discord-text-muted">개</span>
 		</span>
 	);
 }
 
-function MemberList({ gone, tall = false, footer }: { gone: ReadonlySet<string>; tall?: boolean; footer?: ReactNode }) {
-	const staying = BOTS.filter((bot) => !gone.has(bot.id));
+function MemberList({ gone, footer, sidebar }: { gone: ReadonlySet<string>; footer?: ReactNode; sidebar?: boolean }) {
 	const absorbed = BOTS.filter((bot) => gone.has(bot.id));
+	const staying = BOTS.filter((bot) => !gone.has(bot.id));
+	const rows = (
+		<ul className="flex flex-col gap-0.5">
+			<SiruCard absorbed={absorbed} />
+			<AnimatePresence initial={false}>
+				{staying.map((bot) => (
+					<BotRow key={bot.id} bot={bot} />
+				))}
+			</AnimatePresence>
+		</ul>
+	);
 	return (
 		<LayoutGroup>
-			<div className="rounded-card border border-border-subtle bg-discord-embed p-4">
-				<div className="pb-3">
-					<BotCounter count={BOTS.length + 1 - gone.size} />
+			{sidebar ? (
+				<aside className="flex w-64 shrink-0 flex-col overflow-hidden bg-discord-embed py-3" aria-label="서버의 봇 목록">
+					<BotCounter compact count={BOTS.length + 1 - gone.size} />
+					<div className="my-auto px-2 pt-2">{rows}</div>
+				</aside>
+			) : (
+				<div className="flex min-w-0 flex-1 flex-col p-4">
+					<div className="pb-3">
+						<BotCounter count={BOTS.length + 1 - gone.size} />
+					</div>
+					{rows}
+					{footer}
 				</div>
-				<ul className={cn("flex flex-col gap-0.5", absorbed.length < BOTS.length && LIST_MIN_HEIGHT)}>
-					<SiruRow skills={absorbed} />
-					<AnimatePresence initial={false}>
-						{staying.map((bot) => (
-							<BotRow key={bot.id} bot={bot} tall={tall} />
-						))}
-					</AnimatePresence>
-				</ul>
-				{footer}
-			</div>
+			)}
 		</LayoutGroup>
 	);
 }
@@ -299,114 +346,183 @@ function SectionHeading() {
 	);
 }
 
-function StageHint() {
+function BotJoinFeed() {
 	return (
-		<div className="flex flex-col items-start gap-3 rounded-card bg-surface-1 p-6 ring-1 ring-border-subtle">
-			<p className="break-keep text-lg font-semibold text-foreground">봇마다 따로 초대하고, 권한도 따로 맞췄죠.</p>
-			<ChevronDown aria-hidden className="text-muted-foreground motion-safe:animate-bounce" />
-		</div>
+		<ul className="m-auto flex w-full max-w-md flex-col gap-1 px-4">
+			{BOTS.map((bot, index) => (
+				<m.li
+					key={bot.id}
+					initial={{ opacity: 0, y: 6 }}
+					animate={{ opacity: 1, y: 0, transition: { delay: 0.08 * index, duration: motionBase, ease: M3_EASE.effectsDefault } }}
+					className="flex items-center gap-3 border-l-2 border-success py-1.5 pl-3"
+				>
+					<span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-discord-btn-active text-discord-text-muted">
+						<bot.icon size={12} aria-hidden />
+					</span>
+					<p className="text-sm text-discord-text-muted">
+						<span className="font-medium text-discord-text">{bot.name}</span> <AppBadge /> 님이 서버에 참가했어요.
+					</p>
+				</m.li>
+			))}
+		</ul>
 	);
 }
 
-function FinaleSummary({ onOpenDirectory }: { onOpenDirectory: () => void }) {
+function FinaleStage({ onOpenDirectory }: { onOpenDirectory: () => void }) {
 	return (
-		<div className="flex flex-col items-start gap-5">
-			<h3 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">
+		<div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
+			<h3 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-discord-text sm:text-4xl">
 				다섯 개 봇이 하던 일,
 				<br />
 				이제 시루 한 줄로
 			</h3>
-			<DirectoryLink onOpen={onOpenDirectory} />
+			<div className="flex w-full min-w-0 max-w-xs flex-col items-center gap-4">
+				<InviteButton />
+				<DirectoryLink onOpen={onOpenDirectory} />
+			</div>
 		</div>
 	);
 }
 
-function PinnedCollapse({ onOpenDirectory }: { onOpenDirectory: () => void }) {
-	const targetRef = useRef<HTMLElement>(null);
-	const slot = useScrollSlots(targetRef, TOTAL_SLOTS, FINALE_TAIL);
-	const beat = slot >= 1 && slot <= BEATS.length ? BEATS[slot - 1] : null;
-	const caption = beat ?? (slot === 0 ? INTRO : null);
-	const stageKey = slot === 0 ? "intro" : slot === FINALE_SLOT ? "finale" : (beat?.previewKey ?? "intro");
+const CHANNELS = [
+	{ name: "공지", current: false, voice: false },
+	{ name: "수다방", current: true, voice: false },
+	{ name: "운영", current: false, voice: false },
+	{ name: "음악-라운지", current: false, voice: true },
+] as const;
 
+function ChannelSidebar() {
 	return (
-		<section
-			ref={targetRef}
-			className="relative border-t border-border-subtle"
-			style={{ height: `calc(${(TOTAL_SLOTS + FINALE_TAIL) * SLOT_SVH}svh + 100svh)` }}
-		>
-			<div className="sticky top-0 flex h-svh items-start pt-[max(5rem,12svh)]">
-				<div className="mx-auto grid w-full max-w-6xl grid-cols-12 items-start gap-8 px-6 lg:gap-14 lg:px-8">
-					<div className="col-span-5 min-w-0">
-						<SectionHeading />
-						<div className="mt-8">
-							<MemberList
-								gone={goneAt(slot)}
-								footer={
-									<Collapse open={slot === FINALE_SLOT}>
-										<InviteButton className="mt-4 w-full" />
-									</Collapse>
-								}
-							/>
-							<div className="relative mt-4 h-16">
-								<AnimatePresence initial={false} mode="popLayout">
-									{caption && (
-										<m.div key={slot} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }}>
-											<p className="break-keep text-base font-semibold text-foreground">{caption.title}</p>
-											<p className="mt-1 break-keep text-sm font-medium text-muted-foreground">{caption.line}</p>
-										</m.div>
-									)}
-								</AnimatePresence>
-							</div>
-						</div>
-					</div>
-					<div className="col-span-7 grid min-w-0 self-center">
-						<AnimatePresence initial={false}>
-							<m.div
-								key={stageKey}
-								className="col-start-1 row-start-1 min-w-0 self-center [@media(max-height:759px)]:[zoom:0.78] [@media(max-width:959px)]:[zoom:0.78]"
-								initial={{ opacity: 0 }}
-								animate={{ opacity: 1, transition: { duration: 0.2, delay: 0.12 } }}
-								exit={{ opacity: 0, transition: { duration: 0.12 } }}
-							>
-								{slot === FINALE_SLOT ? <FinaleSummary onOpenDirectory={onOpenDirectory} /> : beat ? beat.preview : <StageHint />}
-							</m.div>
-						</AnimatePresence>
-					</div>
+		<div className="hidden w-44 shrink-0 flex-col justify-between border-r border-discord-btn-active bg-discord-embed lg:flex">
+			<div>
+				<div className="flex h-11 shrink-0 items-center gap-2 border-b border-discord-btn-active px-3.5">
+					<span className="relative h-5 w-5 shrink-0 overflow-hidden rounded-full">
+						<Image src={SIRU_ASSETS.avatar} alt="" fill sizes="20px" className="object-cover" />
+					</span>
+					<span className="truncate text-xs font-bold text-discord-text">시루 라운지</span>
 				</div>
+				<ul className="space-y-0.5 p-2">
+					{CHANNELS.map((channel) => (
+						<li key={channel.name}>
+							<div
+								aria-current={channel.current ? "page" : undefined}
+								className={cn(
+									"flex items-center gap-1.5 rounded-control-inner px-2 py-1.5 text-xs font-semibold",
+									channel.current ? "bg-discord-btn-active text-discord-text" : "text-discord-text-muted",
+								)}
+							>
+								{channel.voice ? <Volume2 size={13} className="shrink-0" aria-hidden /> : <Hash size={13} className="shrink-0" aria-hidden />}
+								<span className="min-w-0 flex-1 truncate">{channel.name}</span>
+							</div>
+							{channel.voice && (
+								<div className="flex items-center gap-1.5 pl-6 pr-2 text-2xs text-discord-text-muted">
+									<span className="relative h-4 w-4 shrink-0 overflow-hidden rounded-full ring-1 ring-discord-voice">
+										<Image src={SIRU_ASSETS.avatar} alt="" fill sizes="16px" className="object-cover" />
+									</span>
+									<span className="truncate font-medium text-discord-text">시루</span>
+									<span className="ml-auto rounded-sm bg-discord-primary px-1 py-px text-3xs font-bold text-white">앱</span>
+								</div>
+							)}
+						</li>
+					))}
+				</ul>
 			</div>
-		</section>
+			<div className="border-t border-discord-btn-active px-3 py-2.5">
+				<div className="flex items-center gap-1.5 text-2xs font-bold text-discord-voice">
+					<span className="size-1.5 rounded-full bg-discord-voice" aria-hidden />
+					<span>음성 연결됨</span>
+				</div>
+				<p className="mt-0.5 truncate text-2xs text-discord-text-muted">음악-라운지 · 시루 라운지</p>
+			</div>
+		</div>
 	);
 }
 
-function FlowCollapse({ onOpenDirectory, reducedMotion }: { onOpenDirectory: () => void; reducedMotion: boolean }) {
-	const targetRef = useRef<HTMLDivElement>(null);
-	const { scrollYProgress } = useScroll({ target: targetRef, offset: ["start 0.55", "end 0.95"] });
-	const [leftCount, setLeftCount] = useState(reducedMotion ? BOTS.length : 0);
+function useStorySlot(active: boolean, reduced: boolean) {
+	const [slot, setSlot] = useState(reduced ? FINALE_SLOT : 0);
 
-	useMotionValueEvent(scrollYProgress, "change", (progress) => {
-		if (!reducedMotion) setLeftCount(Math.min(BOTS.length, Math.max(0, Math.floor(progress * (BOTS.length + 1)))));
-	});
+	useEffect(() => {
+		if (!active || reduced) return;
+		const delay = slot === 0 ? INTRO_MS : slot === FINALE_SLOT ? FINALE_MS : BEAT_MS;
+		const timer = setTimeout(() => setSlot(slot === FINALE_SLOT ? 0 : slot + 1), delay);
+		return () => clearTimeout(timer);
+	}, [active, reduced, slot]);
 
-	const gone = new Set(BOTS.slice(0, leftCount).map((bot) => bot.id));
+	return slot;
+}
+
+function StoryStage({ onOpenDirectory, reducedMotion }: { onOpenDirectory: () => void; reducedMotion: boolean }) {
+	const { ref, inView } = useInView({ threshold: 0.3 });
+	const wide = useMediaQuery(minWidth("md"));
+	const slot = useStorySlot(inView, reducedMotion);
+	const beat = slot >= 1 && slot <= BEATS.length ? BEATS[slot - 1] : null;
+	const caption = beat ?? (slot === 0 ? INTRO : slot === FINALE_SLOT ? FINALE : null);
+	const stageKey = slot === 0 ? "intro" : slot === FINALE_SLOT ? "finale" : (beat?.previewKey ?? "intro");
 
 	return (
-		<section className="border-t border-border-subtle py-20 sm:py-28">
-			<div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+		<section ref={ref} className="border-t border-border-subtle py-12 sm:py-16">
+			<div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
 				<SectionHeading />
-				<div ref={targetRef} className={cn("mt-8 max-w-md", !reducedMotion && "min-h-[150svh]")}>
-					<div className={cn(!reducedMotion && "sticky top-20")}>
+				<div className="mt-6 overflow-hidden rounded-card border border-border-subtle bg-discord-bg shadow-md md:flex md:h-[29rem] md:flex-col">
+					<div className="flex min-h-0 flex-1">
+						{wide && <ChannelSidebar />}
+						{wide && (
+							<div className="flex min-w-0 flex-1 flex-col">
+								<div className="flex h-11 shrink-0 items-center gap-2 border-b border-discord-btn-active px-4">
+									<Hash size={15} className="shrink-0 text-discord-text-muted" aria-hidden />
+									<span className="truncate text-sm font-semibold text-discord-text">수다방</span>
+									<span className="h-3.5 w-px shrink-0 bg-discord-btn-active" aria-hidden />
+									<span className="hidden min-w-0 truncate text-xs text-discord-text-muted sm:inline">시루 테스트 서버 · 운영진이 모인 채널</span>
+								</div>
+								<div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-1">
+									<AnimatePresence initial={false} mode="wait">
+										<m.div
+											key={stageKey}
+											className="col-start-1 row-start-1 flex min-h-0 flex-col"
+											initial={{ opacity: 0 }}
+											animate={{ opacity: 1 }}
+											exit={{ opacity: 0 }}
+											transition={{ duration: 0.2 }}
+										>
+											{slot === FINALE_SLOT ? <FinaleStage onOpenDirectory={onOpenDirectory} /> : beat ? beat.preview : <BotJoinFeed />}
+										</m.div>
+									</AnimatePresence>
+								</div>
+								<div className="shrink-0 border-t border-discord-btn-active px-4 py-2.5">
+									<div className="flex min-h-10 items-center rounded-control bg-discord-embed px-3 text-sm text-discord-text-muted">#수다방에 메시지 보내기</div>
+								</div>
+							</div>
+						)}
 						<MemberList
-							gone={gone}
-							tall
+							sidebar={wide}
+							gone={goneAt(slot)}
 							footer={
-								<Collapse open={leftCount === BOTS.length}>
+								<Collapse open={slot === FINALE_SLOT}>
 									<InviteButton className="mt-4 w-full" />
 								</Collapse>
 							}
 						/>
 					</div>
+					{wide && (
+						<div className="border-t border-border-subtle px-4 py-2.5">
+							<div className="relative mx-auto h-10 max-w-xl">
+								<AnimatePresence initial={false} mode="popLayout">
+									{caption && (
+										<m.div key={slot} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }}>
+											<p className="break-keep text-center text-sm font-semibold text-discord-text">{caption.title}</p>
+											<p className="mt-1 break-keep text-center text-xs font-medium text-discord-text-muted">{caption.line}</p>
+										</m.div>
+									)}
+								</AnimatePresence>
+							</div>
+						</div>
+					)}
 				</div>
-				<DirectoryLink onOpen={onOpenDirectory} />
+				{!wide && (
+					<div className="mt-6">
+						<DirectoryLink onOpen={onOpenDirectory} />
+					</div>
+				)}
 			</div>
 		</section>
 	);
@@ -414,7 +530,6 @@ function FlowCollapse({ onOpenDirectory, reducedMotion }: { onOpenDirectory: () 
 
 export function FeatureShowcaseSection() {
 	const reducedMotion = Boolean(useReducedMotion());
-	const pinned = useMediaQuery(`${minWidth("md")} and (min-height: 640px)`) && !reducedMotion;
 	const [directoryOpen, setDirectoryOpen] = useState(false);
 
 	const openDirectory = () => {
@@ -424,7 +539,7 @@ export function FeatureShowcaseSection() {
 
 	return (
 		<>
-			{pinned ? <PinnedCollapse onOpenDirectory={openDirectory} /> : <FlowCollapse onOpenDirectory={openDirectory} reducedMotion={reducedMotion} />}
+			<StoryStage onOpenDirectory={openDirectory} reducedMotion={reducedMotion} />
 			<Collapse open={directoryOpen}>
 				<div className="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6 sm:pb-28 lg:px-8">
 					<FeatureDirectory />
