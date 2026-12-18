@@ -55,8 +55,8 @@ describe('나눔 관리 응답자', () => {
 		await send({ action: 'end', giveawayId: 'g1' });
 		await send({ action: 'cancel', giveawayId: 'g1' });
 		expect(publish.mock.calls[0][1]).toEqual({ requestId: REQUEST_ID, guildId: GUILD, giveawayId: 'g1' });
-		expect(publish.mock.calls[1][1]).toMatchObject({ error: '진행 중인 그 나눔을 찾지 못했어요.' });
-		expect(publish.mock.calls[2][1]).toMatchObject({ error: '진행 중인 그 나눔을 찾지 못했어요.' });
+		expect(publish.mock.calls[1][1]).toMatchObject({ error: '진행 중인 나눔을 찾을 수 없어요.' });
+		expect(publish.mock.calls[2][1]).toMatchObject({ error: '진행 중인 나눔을 찾을 수 없어요.' });
 	});
 
 	it('다시 뽑기는 새 당첨자를 응답하고, 서비스의 AppError는 안내 문구로 응답해요', async () => {

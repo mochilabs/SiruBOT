@@ -52,9 +52,9 @@ async function sendFavoriteToggle(trackId: string, wasFavorite: boolean): Promis
 			: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) },
 	);
 	const json = (await res.json().catch(() => ({}))) as { error?: string; alreadyRemoved?: boolean };
-	if (res.status === 401) throw new Error("로그인하면 즐겨찾기를 쓸 수 있어요.");
+	if (res.status === 401) throw new Error("로그인 후 즐겨찾기를 사용할 수 있어요.");
 	if (!res.ok && res.status !== 409 && !(res.status === 404 && json.alreadyRemoved)) {
-		throw new Error(json.error || "요청을 처리하지 못했어요.");
+		throw new Error(json.error || "요청 처리 실패");
 	}
 }
 
@@ -77,7 +77,7 @@ export function TrackListSkeleton({ rows = 8 }: { rows?: number }) {
 					<Skeleton className="h-10 w-10 shrink-0 rounded-control" />
 				</div>
 			))}
-			<span className="sr-only">차트를 불러오는 중이에요.</span>
+			<span className="sr-only">차트 불러오는 중</span>
 		</div>
 	);
 }
@@ -135,7 +135,7 @@ function FavoriteButton({
 			try {
 				await onToggle(trackId);
 			} catch (err) {
-				toast.error(err instanceof Error ? err.message : "즐겨찾기 처리에 실패했어요.");
+				toast.error(err instanceof Error ? err.message : "즐겨찾기 처리 실패");
 			}
 		});
 	};

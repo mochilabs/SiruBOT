@@ -224,7 +224,7 @@ function StepFields({ guildId, step, roles, channels, saving, onChange }: StepFi
 			) : (
 				<div className="space-y-2">
 					<Textarea
-						placeholder="보낼 메시지 (디스코드 마크다운, {argv0} 인수 치환, 멘션은 무시돼요)"
+						placeholder="메시지 내용 (마크다운·{argv0} 지원, 멘션 비활성)"
 						value={step.text ?? ""}
 						onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
 							onChange({ type: "send_message", text: e.target.value })
@@ -268,7 +268,7 @@ function StepFields({ guildId, step, roles, channels, saving, onChange }: StepFi
 					roles={roles}
 					value={step.roleId}
 					onChange={(roleId) => onChange({ type: step.type, roleId })}
-					placeholder="대상 역할을 선택해 주세요"
+					placeholder="역할 선택"
 					disabled={saving}
 				/>
 			);
@@ -288,7 +288,7 @@ function StepFields({ guildId, step, roles, channels, saving, onChange }: StepFi
 		case "pin_message":
 			return (
 				<p className="text-xs text-muted-foreground">
-					실행을 유발한 메시지를 채널에 고정해요.
+					트리거 메시지 고정
 				</p>
 			);
 		case "delete_trigger":
@@ -310,9 +310,6 @@ function StepFields({ guildId, step, roles, channels, saving, onChange }: StepFi
 		case "if":
 			return (
 				<div className="space-y-2 border-t border-border-subtle pt-3">
-					<p className="text-xs font-medium text-muted-foreground">
-						조건이 맞으면 위쪽 블록을, 아니면 아래쪽 블록을 실행해요 (중첩 불가)
-					</p>
 					<Select
 						value={step.condition.kind}
 						onValueChange={(value: string | null) => {
@@ -368,7 +365,7 @@ function StepFields({ guildId, step, roles, channels, saving, onChange }: StepFi
 									...(step.else ? { else: step.else } : {}),
 								})
 							}
-							placeholder="확인할 역할을 선택해 주세요"
+							placeholder="역할 선택"
 							disabled={saving}
 						/>
 					)}
@@ -377,7 +374,7 @@ function StepFields({ guildId, step, roles, channels, saving, onChange }: StepFi
 							channels={channels}
 							types={CHANNEL_TYPE_GROUP.chat}
 							value={step.condition.channelId}
-							placeholder="확인할 채널을 선택해 주세요"
+							placeholder="채널 선택"
 							onChange={(value: string) =>
 								onChange({
 									type: "if",

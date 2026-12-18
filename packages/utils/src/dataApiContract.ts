@@ -3,7 +3,7 @@ import { REPEAT_MODES, THEME_PRESET_DEFAULT, THEME_PRESETS } from './guildSettin
 import { greetingConfigSchema } from './memberGreeting.js';
 import { redisIdSchema } from './redisChannels.js';
 
-export const discordUserIdSchema = redisIdSchema.regex(/^\d+$/, 'userId는 Discord 유저 ID 형식이어야 해요.');
+export const discordUserIdSchema = redisIdSchema.regex(/^\d+$/, 'Discord 유저 ID 형식이어야 해요.');
 
 const nullableNumber = z.number().finite().nullable().default(null);
 
@@ -53,7 +53,7 @@ export const profileCardSchema = z.object({
 		.trim()
 		.min(1)
 		.max(8)
-		.regex(/^[A-Za-z0-9]+$/, '영문/숫자 태그만 지원해요 (최대 8자)')
+		.regex(/^[A-Za-z0-9]+$/, '영문/숫자 태그만 지원해요 (최대 8자).')
 		.nullable()
 		.default(null),
 	guildTagBadgeUrl: z.string().url().nullable().default(null),
@@ -251,7 +251,7 @@ export const lyricsQuerySchema = z
 			.regex(/^[\w-]{11}$/)
 			.optional()
 	})
-	.refine((v) => v.q || v.title, { message: 'q 또는 title이 필요해요.' });
+	.refine((v) => v.q || v.title, { message: '검색어 또는 곡 제목이 필요해요.' });
 export type LyricsQuery = z.input<typeof lyricsQuerySchema>;
 
 export interface LyricsResult {

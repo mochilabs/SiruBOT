@@ -51,7 +51,7 @@ describe("buildChannelOptions", () => {
 
 	it("목록을 못 불러왔으면 삭제됐다고 단정하지 않는다", () => {
 		const options = buildChannelOptions(null, { selectedIds: ["saved-1"] });
-		expect(options.at(-1)).toEqual({ value: "saved-1", label: "saved-1 (이름을 불러오지 못했어요)" });
+		expect(options.at(-1)).toEqual({ value: "saved-1", label: "saved-1 (이름 미확인)" });
 	});
 
 	it("이미 목록에 있는 선택값은 중복으로 넣지 않는다", () => {
@@ -125,6 +125,6 @@ describe("buildRoleOptions", () => {
 
 	it("역할 목록을 못 불러왔으면 삭제됐다고 단정하지 않는다", () => {
 		const options = buildRoleOptions(null, { selectedIds: ["saved"] });
-		expect(options.at(-1)).toEqual({ value: "saved", label: "saved (이름을 불러오지 못했어요)" });
+		expect(options.at(-1)).toEqual({ value: "saved", label: "saved (이름 미확인)" });
 	});
 });

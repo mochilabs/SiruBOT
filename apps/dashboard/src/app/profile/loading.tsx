@@ -5,7 +5,7 @@ import { SkeletonCard, SkeletonCircle, SkeletonLine } from "@/components/ui/skel
 export default function ProfileLoading() {
   return (
     <Container>
-      <div role="status" aria-busy="true" aria-label="프로필을 불러오는 중">
+      <div role="status" aria-busy="true" aria-label="프로필 불러오는 중">
         <div className="mb-8 flex items-center gap-4 sm:gap-6">
           <SkeletonCircle size="size-20 shrink-0" />
           <div className="min-w-0 flex-1 space-y-2">
@@ -30,7 +30,6 @@ export default function ProfileLoading() {
           <SkeletonCard lines={2} avatar={false} className="expanded:col-span-2" />
           <SkeletonCard lines={5} avatar={false} className="expanded:col-span-2" />
         </div>
-        <span className="sr-only">프로필을 불러오는 중이에요.</span>
       </div>
     </Container>
   );

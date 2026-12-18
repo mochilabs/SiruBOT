@@ -20,7 +20,7 @@ type ObjectParams = { bucket: string; '*': string };
 type StoreCallResult<T> = { ok: true; value: T } | { ok: false; reply: FastifyReply };
 
 const MAX_LIST_KEYS = 1000;
-const NOT_FOUND_MESSAGE = '이미지를 찾을 수 없어요.';
+const NOT_FOUND_MESSAGE = '파일 없음';
 const PUBLIC_BUCKETS: ReadonlySet<string> = new Set([ASSET_BUCKET]);
 const TRANSCRIPT_EXTENSION = '.json.gz';
 const TRANSCRIPT_MIME = 'application/gzip';
@@ -45,8 +45,8 @@ function publicObjectUrl(publicUrl: string, bucket: string, key: string): string
 }
 
 async function uploadTranscript({ store, reply, bucket, key, bytes }: UploadContext) {
-	if (!key.endsWith(TRANSCRIPT_EXTENSION)) return reply.code(400).send({ error: `transcript는 ${TRANSCRIPT_EXTENSION} 형식이어야 해요.` });
-	if (bytes.length > TRANSCRIPT_MAX_BYTES) return reply.code(413).send({ error: 'transcript가 너무 커요. 최대 16MB까지 올릴 수 있어요.' });
+	if (!key.endsWith(TRANSCRIPT_EXTENSION)) return reply.code(400).send({ error: `대화 기록은 ${TRANSCRIPT_EXTENSION} 형식만 지원` });
+	if (bytes.length > TRANSCRIPT_MAX_BYTES) return reply.code(413).send({ error: '대화 기록 크기 초과 (최대 16MB)' });
 
 	const put = await storeCall(reply, () => store.put(bucket, key, bytes, TRANSCRIPT_MIME));
 	if (!put.ok) return put.reply;
@@ -55,11 +55,11 @@ async function uploadTranscript({ store, reply, bucket, key, bytes }: UploadCont
 }
 
 async function uploadImage({ store, reply, bucket, key, bytes }: UploadContext, publicUrl: string) {
-	if (bytes.length > ASSET_MAX_BYTES) return reply.code(413).send({ error: '이미지가 너무 커요. 최대 8MB까지 올릴 수 있어요.' });
+	if (bytes.length > ASSET_MAX_BYTES) return reply.code(413).send({ error: '이미지 크기 초과 (최대 8MB)' });
 
 	const mime = sniffImageMime(bytes);
-	if (!mime || !ASSET_ALLOWED_MIME_TYPES.has(mime)) return reply.code(400).send({ error: 'PNG, JPEG, WebP, GIF 이미지만 지원해요.' });
-	if (contentTypeForKey(key) !== mime) return reply.code(400).send({ error: '이미지 형식과 확장자가 맞지 않아요.' });
+	if (!mime || !ASSET_ALLOWED_MIME_TYPES.has(mime)) return reply.code(400).send({ error: 'PNG, JPEG, WebP, GIF만 지원' });
+	if (contentTypeForKey(key) !== mime) return reply.code(400).send({ error: '이미지 형식과 확장자 불일치' });
 
 	const put = await storeCall(reply, () => store.put(bucket, key, bytes, mime));
 	if (!put.ok) return put.reply;
@@ -83,9 +83,8 @@ export async function registerObjectRoutes(fastify: FastifyInstance, options: Ob
 			const { bucket } = request.params;
 			const key = request.params['*'];
 			const body: unknown = request.body;
-			if (body === undefined || (Buffer.isBuffer(body) && body.length === 0))
-				return reply.code(400).send({ error: '빈 파일은 올릴 수 없어요.' });
-			if (!Buffer.isBuffer(body)) return reply.code(400).send({ error: '파일 본문이 필요해요.' });
+			if (body === undefined || (Buffer.isBuffer(body) && body.length === 0)) return reply.code(400).send({ error: '빈 파일 업로드 불가' });
+			if (!Buffer.isBuffer(body)) return reply.code(400).send({ error: '파일 본문 필요' });
 
 			const upload: UploadContext = { store, reply, bucket, key, bytes: new Uint8Array(body) };
 			return bucket === TICKET_TRANSCRIPT_BUCKET ? uploadTranscript(upload) : uploadImage(upload, publicUrl);

@@ -304,7 +304,7 @@ export function DateTimePicker({
 	max,
 	minuteStep = 1,
 	disabled = false,
-	placeholder = "날짜와 시간을 선택해 주세요",
+	placeholder = "날짜·시간 선택",
 	className,
 	...aria
 }: DateTimePickerProps) {
@@ -336,7 +336,7 @@ export function DateTimePicker({
 			<Popover.Portal>
 				<Popover.Positioner sideOffset={6} align="start" collisionPadding={8} className="isolate z-(--z-overlay) outline-none">
 					<Popover.Popup className={POPUP_CLASS}>
-						<Popover.Title className="sr-only">날짜와 시간 선택</Popover.Title>
+						<Popover.Title className="sr-only">날짜·시간 선택</Popover.Title>
 						<div className="flex flex-col gap-3 sm:flex-row">
 							<CalendarPanel
 								selected={parsed}
@@ -356,7 +356,7 @@ export function DateTimePicker({
 							</div>
 						</div>
 						<div className="mt-3 flex items-center justify-between gap-3 border-t border-border-subtle pt-3">
-							<p className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">{displayDateTime(value) ?? "아직 고르지 않았어요"}</p>
+							<p className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">{displayDateTime(value) ?? "선택 안 됨"}</p>
 							<Popover.Close render={<Button variant="primary" size="sm" />}>확인</Popover.Close>
 						</div>
 					</Popover.Popup>
@@ -372,7 +372,7 @@ export function TimePicker({
 	onChange,
 	minuteStep = 1,
 	disabled = false,
-	placeholder = "시간을 선택해 주세요",
+	placeholder = "시간 선택",
 	className,
 	...aria
 }: TimePickerProps) {
@@ -395,7 +395,7 @@ export function TimePicker({
 							onPick={(hour, minute) => onChange(formatTime(hour, minute))}
 						/>
 						<div className="mt-3 flex items-center justify-between gap-3 border-t border-border-subtle pt-3">
-							<p className="text-xs tabular-nums text-muted-foreground">{parsed ? value : "아직 고르지 않았어요"}</p>
+							<p className="text-xs tabular-nums text-muted-foreground">{parsed ? value : "선택 안 됨"}</p>
 							<Popover.Close render={<Button variant="primary" size="sm" />}>확인</Popover.Close>
 						</div>
 					</Popover.Popup>

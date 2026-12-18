@@ -58,18 +58,18 @@ export function PlaylistPlayPicker({ guildId, canPlay }: PlaylistPlayPickerProps
 	const play = async (playlist: Playlist, trackIds?: string[]) => {
 		if (pendingKey) return;
 		if (!canPlay) {
-			toast.error(playerErrorMessage("봇과 같은 음성 채널에 접속하면 곡을 추가할 수 있어요.", "지금은 곡을 추가할 수 없어요."));
+			toast.error(playerErrorMessage("같은 음성 채널 접속 필요", "곡 추가 불가"));
 			return;
 		}
 		setPendingKey(trackIds ? `${playlist.id}:picked` : playlist.id);
 		const result = await requestPlayPlaylist(guildId, playlist.id, trackIds);
 		setPendingKey(null);
 		if (!result.ok) {
-			toast.error(playerErrorMessage(result.error, "플레이리스트를 재생하지 못했어요."));
+			toast.error(playerErrorMessage(result.error, "플레이리스트 재생 실패"));
 			return;
 		}
 		const count = result.play?.count;
-		toast.success(result.play?.status === "queued" ? "대기열에 추가했어요." : "재생을 시작했어요.", count ? `${playlist.name}, ${count}곡` : playlist.name);
+		toast.success(result.play?.status === "queued" ? "대기열에 추가됨" : "재생 시작됨", count ? `${playlist.name} · ${count}곡` : playlist.name);
 		close();
 	};
 
@@ -98,9 +98,9 @@ export function PlaylistPlayPicker({ guildId, canPlay }: PlaylistPlayPickerProps
 			{listLoading ? (
 				skeleton
 			) : listError ? (
-				<p className="py-6 text-center text-sm text-destructive">플레이리스트를 불러오지 못했어요.</p>
+				<p className="py-6 text-center text-sm text-destructive">플레이리스트 불러오기 실패</p>
 			) : playlists.length === 0 ? (
-				<p className="py-6 text-center text-sm text-muted-foreground">재생할 수 있는 플레이리스트가 없어요. 곡이 담긴 플레이리스트를 먼저 만들어 주세요.</p>
+				<p className="py-6 text-center text-sm text-muted-foreground">재생할 플레이리스트 없음</p>
 			) : (
 				playlists.map((playlist) => (
 					<div key={playlist.id} className="flex min-w-0 items-center gap-2 rounded-card bg-surface-2 p-2 pl-3">
@@ -133,7 +133,7 @@ export function PlaylistPlayPicker({ guildId, canPlay }: PlaylistPlayPickerProps
 			{detailLoading ? (
 				skeleton
 			) : detailError ? (
-				<p className="py-6 text-center text-sm text-destructive">곡 목록을 불러오지 못했어요.</p>
+				<p className="py-6 text-center text-sm text-destructive">곡 목록 불러오기 실패</p>
 			) : (
 				<ul className="space-y-1">
 					{tracks.map((track) => {
@@ -166,7 +166,7 @@ export function PlaylistPlayPicker({ guildId, canPlay }: PlaylistPlayPickerProps
 			<ResponsiveModal
 				open={open}
 				onOpenChange={(isOpen) => { if (!isOpen && !pendingKey) close(); }}
-				title={picking ? "곡 선택해서 재생" : "내 플레이리스트에서 재생"}
+				title={picking ? "곡 선택 재생" : "내 플레이리스트에서 재생"}
 				dialogClassName="sm:max-w-md"
 				footer={
 					<>
@@ -192,7 +192,7 @@ export function PlaylistPlayPicker({ guildId, canPlay }: PlaylistPlayPickerProps
 					{picking ? pickView : listView}
 					{!picking && playlists.length > 0 && (
 						<p className="px-1 text-2xs text-muted-foreground">
-							전체 재생은 앞에서 {PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS}곡까지 추가해요. 첫 곡부터 재생하고 나머지는 뒤에서 이어 붙여요.
+							최대 {PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS}곡까지 재생
 						</p>
 					)}
 				</div>

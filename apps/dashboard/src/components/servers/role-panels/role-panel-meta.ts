@@ -26,13 +26,13 @@ export interface RolePanelWithButtons {
 
 
 export const MODE_LABELS: Record<RolePanelMode, string> = {
-  button: "버튼 (클릭해서 받기)",
-  reaction: "반응 (이모지로 받기)",
+  button: "버튼",
+  reaction: "반응",
 };
 
 export const IMAGE_LAYOUT_LABELS: Record<RolePanelImageLayout, string> = {
-  gallery: "미디어 갤러리 (큰 이미지)",
-  thumbnail: "섬네일 (제목·안내문 옆)",
+  gallery: "큰 이미지",
+  thumbnail: "섬네일",
 };
 
 export const IMAGE_POSITION_LABELS: Record<RolePanelImagePosition, string> = {

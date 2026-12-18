@@ -8,7 +8,7 @@ import { replyBotRelayFailure, sendError } from './common.ts';
 const ticketCloseBodySchema = z.object({
 	guildId: redisIdSchema,
 	ticketId: z.string().min(1).max(64),
-	userId: z.string().regex(/^\d{17,20}$/, 'userId는 Discord 유저 ID 형식이어야 해요.'),
+	userId: z.string().regex(/^\d{17,20}$/, '올바르지 않은 Discord 사용자 ID'),
 	reason: z.string().trim().max(200).optional()
 });
 
@@ -22,7 +22,7 @@ export function registerTicketRoutes(fastify: FastifyInstance): void {
 				return replyBotRelayFailure(reply, result.reason, {
 					code: result.code ?? 'ticket_close_rejected',
 					message: result.message,
-					fallback: '티켓 마감 요청을 처리하지 못했어요.'
+					fallback: '티켓 닫기 실패'
 				});
 			}
 			return reply.send({ ok: true });

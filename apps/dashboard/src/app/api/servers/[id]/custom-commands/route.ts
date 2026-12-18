@@ -59,7 +59,7 @@ export const POST = createGuildApiHandler({
     if (count >= MAX_CUSTOM_COMMANDS_PER_GUILD) {
       return NextResponse.json(
         {
-          error: `커스텀 명령어는 서버당 최대 ${MAX_CUSTOM_COMMANDS_PER_GUILD}개까지 만들 수 있어요.`,
+          error: `커스텀 명령어는 서버당 최대 ${MAX_CUSTOM_COMMANDS_PER_GUILD}개까지 생성할 수 있어요.`,
         },
         { status: 400 },
       );
@@ -72,7 +72,7 @@ export const POST = createGuildApiHandler({
       if (slashCount >= MAX_SLASH_COMMANDS_PER_GUILD) {
         return NextResponse.json(
           {
-            error: `슬래시 명령어는 서버당 최대 ${MAX_SLASH_COMMANDS_PER_GUILD}개까지 등록할 수 있어요 (봇 명령어 슬롯 보호).`,
+            error: `슬래시 명령어는 서버당 최대 ${MAX_SLASH_COMMANDS_PER_GUILD}개까지 등록할 수 있어요.`,
           },
           { status: 400 },
         );
@@ -84,7 +84,7 @@ export const POST = createGuildApiHandler({
     });
     if (existing) {
       return NextResponse.json(
-        { error: "이미 있는 이름이에요." },
+        { error: "이미 사용 중인 이름이에요." },
         { status: 409 },
       );
     }

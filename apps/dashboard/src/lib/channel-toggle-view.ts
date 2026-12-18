@@ -119,12 +119,10 @@ export function defaultStateText(toggle: ChannelToggle, channels: readonly Toggl
 	return exceptions > 0 ? `${base} · ${exceptions}개 채널에서 ${onOffLabel(!toggle.enabled)}` : base;
 }
 
-/** "70개 채널에서 켜져 있고, 3개에서 꺼져 있어요." */
+/** "활성 채널 70 / 73" */
 export function countsSentence(counts: ChannelToggleCounts): string {
-	if (counts.total === 0) return "텍스트 채널이 아직 없어요.";
-	if (counts.off === 0) return `텍스트 채널 ${counts.total}개 모두에서 켜져 있어요.`;
-	if (counts.on === 0) return `텍스트 채널 ${counts.total}개 모두에서 꺼져 있어요.`;
-	return `${counts.on}개 채널에서 켜져 있고, ${counts.off}개에서 꺼져 있어요.`;
+	if (counts.total === 0) return "텍스트 채널 없음";
+	return `활성 채널 ${counts.on} / ${counts.total}`;
 }
 
 export function matchesChannelQuery(channel: ToggleChannel, categoryName: string, query: string): boolean {

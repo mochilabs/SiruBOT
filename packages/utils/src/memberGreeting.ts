@@ -174,7 +174,7 @@ export const greetingConfigSchema = z
 		accentColor: z.string().regex(HEX_COLOR).nullable().default(null)
 	})
 	.refine((config) => (config.useImage ? config.image !== null : true), {
-		error: 'useImage가 true일 때 image는 필수예요.'
+		error: '이미지 카드 사용 시 이미지 설정이 필요해요.'
 	});
 export type GreetingConfig = z.infer<typeof greetingConfigSchema>;
 
@@ -247,7 +247,7 @@ export const DEFAULT_GREETINGS: Record<GreetingKind, GreetingConfig> = {
 export type GreetingTemplateVariable = { token: string; description: string; usableInImage: boolean };
 
 export const GREETING_TEMPLATE_VARIABLES: readonly GreetingTemplateVariable[] = [
-	{ token: '{유저}', description: '멘션(@유저)으로 표시 (봇 메시지 전용, 이미지 카드에는 못 써요)', usableInImage: false },
+	{ token: '{유저}', description: '멘션(@유저) 표시 · 봇 메시지 전용', usableInImage: false },
 	{ token: '{유저이름}', description: '멤버 표시 이름(닉네임)', usableInImage: true },
 	{ token: '{서버}', description: '서버 이름', usableInImage: true },
 	{ token: '{멤버수}', description: '서버 멤버 수', usableInImage: true }

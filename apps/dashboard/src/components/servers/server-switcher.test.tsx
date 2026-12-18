@@ -35,7 +35,7 @@ describe("server switch confirmation", () => {
       await act(async () => { [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.endsWith("다음 서버"))!.click(); });
     };
     await open();
-    expect(document.body.textContent).toContain("저장하지 않고 서버를 바꿀까요?");
+    expect(document.body.textContent).toContain("서버를 전환할까요?");
     expect(mocks.push).not.toHaveBeenCalled();
     await act(async () => { [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "계속 편집")!.click(); });
     expect(mocks.push).not.toHaveBeenCalled();

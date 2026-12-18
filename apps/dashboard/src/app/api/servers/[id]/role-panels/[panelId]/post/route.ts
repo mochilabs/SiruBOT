@@ -9,7 +9,7 @@ import { WRITE_RATE } from "@/lib/rate-limit";
 const postSchema = z.object({
   channelId: z
     .string()
-    .regex(/^\d{17,20}$/, "올바른 ID 형식이 아니에요.")
+    .regex(/^\d{17,20}$/, "올바른 ID 형식이 아닙니다.")
     .optional(),
 });
 
@@ -36,7 +36,7 @@ export const POST = createGuildApiHandler({
     });
     if (!result.ok) {
       return NextResponse.json(
-        { error: result.error ?? "패널을 게시하지 못했어요." },
+        { error: result.error ?? "패널 게시 실패" },
         { status: result.status >= 400 ? result.status : 502 },
       );
     }

@@ -56,7 +56,7 @@ describe('sendError', () => {
 		expect(state.status).toBe(500);
 		expect(spy).toHaveBeenCalledWith(err);
 		const body = state.body as { error: string; message: string };
-		expect(body).toEqual({ error: 'internal_error', message: '일시적인 오류예요. 잠시 후 다시 시도해 주세요.' });
+		expect(body).toEqual({ error: 'internal_error', message: '일시적 오류. 잠시 후 다시 시도해 주세요.' });
 		expect(JSON.stringify(body)).not.toContain('내부 DB 연결 끊김');
 	});
 });

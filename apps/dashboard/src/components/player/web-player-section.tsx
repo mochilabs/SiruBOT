@@ -25,6 +25,7 @@ import { useMinWidth } from "@/hooks/use-window-class";
 import { playerErrorMessage } from "@/lib/player-error";
 import { prettySourceName } from "@/utils";
 
+import { CONTROL_BLOCKED_HINT } from "./player-command";
 import { useVoiceContext } from "./voice-context";
 interface TrackSummary {
 	title: string;
@@ -69,7 +70,7 @@ function VoiceStatusBadge({ guildId, compact = false }: { guildId: string; compa
 				</Badge>
 			)}
 			{!voice.canControl && !compact && (
-				<Badge variant="warning">제어는 봇과 같은 음성 채널에서 할 수 있어요</Badge>
+				<Badge variant="warning">{CONTROL_BLOCKED_HINT}</Badge>
 			)}
 		</span>
 	);
@@ -130,11 +131,11 @@ function SearchResultRow({
 }
 
 function playOutcomeToast(play: PlayerWebPlayOutcome | null): [string, string | undefined] {
-	if (!play) return ["재생을 요청했어요.", undefined];
+	if (!play) return ["재생 요청됨", undefined];
 	const extra = play.count > 1 ? ` 외 ${play.count - 1}곡` : "";
-	if (play.status === "started") return ["재생을 시작했어요.", `${play.title}${extra}`];
-	const where = play.position ? `, 대기열 ${play.position}번째` : "";
-	return ["대기열에 추가했어요.", `${play.title}${extra}${where}`];
+	if (play.status === "started") return ["재생 시작됨", `${play.title}${extra}`];
+	const where = play.position ? ` · 대기열 ${play.position}번째` : "";
+	return ["대기열에 추가됨", `${play.title}${extra}${where}`];
 }
 
 type PlayRequestResult = { ok: true; play: PlayerWebPlayOutcome | null } | { ok: false; error: string | null };
@@ -205,7 +206,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const playTrack = async (uri: string) => {
 		if (playPendingRef.current) return;
 		if (!canPlay) {
-			showToastError("봇과 같은 음성 채널에 접속하면 곡을 추가할 수 있어요.", "지금은 곡을 추가할 수 없어요.");
+			showToastError("같은 음성 채널 접속 필요", "곡 추가 불가");
 			return;
 		}
 		playPendingRef.current = true;
@@ -217,7 +218,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 			const [title, description] = playOutcomeToast(result.play);
 			toast.success(title, description);
 		} else {
-			showToastError(result.error, "재생을 시작하지 못했어요.");
+			showToastError(result.error, "재생 시작 실패");
 		}
 	};
 
@@ -241,7 +242,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 				setVisibleCount(RESULT_PAGE_SIZE);
 				return;
 			}
-			const message = result.network ? "검색을 처리하지 못했어요." : playerErrorMessage(result.message, "검색을 처리하지 못했어요.");
+			const message = result.network ? "검색 처리 실패" : playerErrorMessage(result.message, "검색 처리 실패");
 			if (!result.network) setResults(null);
 			setSearchNotice(message);
 			if (options?.notifyOnError) toast.error(message);
@@ -339,7 +340,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 
 		{!canPlay && (
 			<p className="rounded-row bg-surface-2 px-4 py-3 text-sm text-muted-foreground">
-				봇과 같은 음성 채널에 접속하면 검색 결과에서 바로 재생할 수 있어요.
+				봇과 같은 음성 채널 접속 시 재생 가능
 			</p>
 		)}
 		{searchNotice && (
@@ -375,8 +376,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 					<EmptyState
 						icon={ListMusic}
 						size="sm"
-						title="검색 결과가 없어요."
-						description="다른 검색어로 다시 시도해 주세요."
+						title="검색 결과 없음"
 					/>
 				) : (
 					<div className="space-y-0.5 sm:max-h-[28rem] sm:overflow-y-auto sm:scrollbar-none">

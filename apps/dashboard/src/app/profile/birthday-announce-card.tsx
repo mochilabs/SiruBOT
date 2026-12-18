@@ -32,7 +32,7 @@ export function BirthdayAnnounceCard({ hasBirthday }: { hasBirthday: boolean }) 
       });
       if (!res.ok) {
         const payload = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(payload?.error ?? "설정을 저장하지 못했어요.");
+        throw new Error(payload?.error ?? "설정 저장 실패");
       }
       await saved.mutate(
         (current) => {
@@ -43,9 +43,9 @@ export function BirthdayAnnounceCard({ hasBirthday }: { hasBirthday: boolean }) 
         },
         { revalidate: false },
       );
-      toast.success(enabled ? "이 서버에서 생일 축하를 받아요." : "이 서버에서 생일 축하를 받지 않아요.");
+      toast.success(enabled ? "생일 축하 수신 켜짐" : "생일 축하 수신 꺼짐");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "설정을 저장하지 못했어요.");
+      toast.error(error instanceof Error ? error.message : "설정 저장 실패");
     } finally {
       setPendingId(null);
     }
@@ -56,8 +56,7 @@ export function BirthdayAnnounceCard({ hasBirthday }: { hasBirthday: boolean }) 
       <CardHeader>
         <CardTitle>생일 축하 받기</CardTitle>
         <CardDescription className="text-xs leading-tight">
-          서버마다 따로 켜요. 켠 서버가 생일 축하를 사용 중이면 생일 당일에 카드로 축하해요.
-          {!hasBirthday && " 먼저 위에서 생일을 등록해 주세요."}
+          서버별 생일 축하 수신{!hasBirthday && " · 생일 등록 필요"}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
@@ -65,7 +64,7 @@ export function BirthdayAnnounceCard({ hasBirthday }: { hasBirthday: boolean }) 
           <Skeleton className="h-11 w-full" />
         ) : guilds.error || saved.error ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted-foreground">서버 목록과 현재 설정을 불러오지 못했어요.</p>
+            <p className="text-sm text-muted-foreground">서버 목록 불러오기 실패</p>
             <Button
               variant="secondary"
               size="sm"
@@ -78,7 +77,7 @@ export function BirthdayAnnounceCard({ hasBirthday }: { hasBirthday: boolean }) 
             </Button>
           </div>
         ) : installed.length === 0 ? (
-          <EmptyState size="sm" icon={PartyPopper} title="시루봇이 있는 서버가 없어요" description="서버에 시루봇을 초대하면 여기서 켤 수 있어요." />
+          <EmptyState size="sm" icon={PartyPopper} title="봇이 있는 서버 없음" />
         ) : (
           installed.map((guild) => (
             <div key={guild.id} className="flex items-center gap-x-3 border-b border-border-subtle py-2 last:border-b-0">

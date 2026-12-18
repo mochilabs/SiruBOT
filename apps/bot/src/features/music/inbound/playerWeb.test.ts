@@ -155,7 +155,7 @@ describe('web player permissions', () => {
 			requestId: 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e',
 			guildId: 'guild',
 			kind: 'search',
-			error: '요청 형식이 올바르지 않아요.'
+			error: '올바르지 않은 요청 형식이에요.'
 		});
 	});
 
@@ -243,7 +243,7 @@ describe('web player permissions', () => {
 				.fn()
 				.mockRejectedValue(new AppError('forbidden', '<:link:123> 이 명령어를 사용하려면 봇과 같은 음성 채널에 연결해야 해요.'));
 			const { response, logger } = await control({ action: 'volume', value: 90 }, { setVolume });
-			expect(response.error).toBe('이 명령어를 사용하려면 봇과 같은 음성 채널에 연결해야 해요.');
+			expect(response.error).toBe('봇과 같은 음성 채널에 접속해야 해요.');
 			expect(logger.error).not.toHaveBeenCalled();
 		});
 

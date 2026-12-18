@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { useSearchStore } from "@/store/use-search-store";
 
 export function SearchInput({ 
-	placeholder = "어떤 노래를 찾아볼까요?",
+	placeholder = "노래 검색",
 	className = "",
 	basePath = "/track"
 }: { 

@@ -135,8 +135,8 @@ describe("authorizeUser / authorizeDashboardAdmin", () => {
 describe("denied* 한국어 응답 매핑", () => {
 	const guildCases = [
 		{ status: 401, message: "로그인이 필요해요." },
-		{ status: 403, message: "이 서버를 관리할 권한이 없어요." },
-		{ status: 502, message: "Discord 상태가 좋지 않아 권한을 확인하지 못했어요. 잠시 후 다시 시도해 주세요." },
+		{ status: 403, message: "서버 관리 권한이 없어요." },
+		{ status: 502, message: "Discord 연결 불안정으로 권한 확인 실패" },
 	] as const;
 
 	it.each(guildCases)("deniedGuildManage는 $status에 맞는 메시지를 실어요", async ({ status, message }) => {
@@ -147,8 +147,8 @@ describe("denied* 한국어 응답 매핑", () => {
 
 	const memberCases = [
 		{ status: 401, message: "로그인이 필요해요." },
-		{ status: 403, message: "이 서버의 멤버만 사용할 수 있어요." },
-		{ status: 502, message: "Discord 상태가 좋지 않아 멤버십을 확인하지 못했어요. 잠시 후 다시 시도해 주세요." },
+		{ status: 403, message: "서버 멤버만 사용할 수 있어요." },
+		{ status: 502, message: "Discord 연결 불안정으로 멤버십 확인 실패" },
 	] as const;
 
 	it.each(memberCases)("deniedGuildMember는 $status에 맞는 메시지를 실어요", async ({ status, message }) => {

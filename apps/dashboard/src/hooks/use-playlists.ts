@@ -145,7 +145,7 @@ export function usePlaylists() {
 			if (messages.success) toast.success(messages.success);
 			return data as T;
 		} catch (err: unknown) {
-			toast.error(err instanceof Error ? err.message : "오류가 발생했어요.");
+			toast.error(err instanceof Error ? err.message : "요청 처리 실패");
 			return null;
 		}
 	}
@@ -160,7 +160,7 @@ export function usePlaylists() {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ name: nameInput, description: descInput })
-		}, { success: "플레이리스트를 만들었어요.", failure: "플레이리스트를 만들지 못했어요." });
+		}, { success: "플레이리스트 생성 완료", failure: "플레이리스트 생성 실패" });
 		if (data) {
 			setNameInput("");
 			setDescInput("");
@@ -182,7 +182,7 @@ export function usePlaylists() {
 			method: "PATCH",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ name: nameInput, description: descInput })
-		}, { success: "플레이리스트 정보를 수정했어요.", failure: "플레이리스트를 수정하지 못했어요." });
+		}, { success: "플레이리스트 수정 완료", failure: "플레이리스트 수정 실패" });
 		if (data) {
 			setEditModalOpen(false);
 			setEditingPlaylist(null);
@@ -199,7 +199,7 @@ export function usePlaylists() {
 	const confirmDeletePlaylist = async () => {
 		if (!deletePlaylistTarget) return;
 		setLoadingSubmit(true);
-		const data = await callApi(`/api/playlists/${deletePlaylistTarget.id}`, { method: "DELETE" }, { success: "플레이리스트를 삭제했어요.", failure: "플레이리스트를 삭제하지 못했어요." });
+		const data = await callApi(`/api/playlists/${deletePlaylistTarget.id}`, { method: "DELETE" }, { success: "플레이리스트 삭제 완료", failure: "플레이리스트 삭제 실패" });
 		if (data) {
 			setDeleteModalOpen(false);
 			if (activePlaylistId === deletePlaylistTarget.id) {
@@ -215,7 +215,7 @@ export function usePlaylists() {
 		const trimmedInput = trackInput.trim();
 		const youtubeUrl = targetYoutubeUrl ?? (!targetTrackId && isYoutubeUrl(trimmedInput) ? trimmedInput : undefined);
 		if (!targetTrackId && !youtubeUrl) {
-			toast.error("유튜브 링크를 붙여넣거나 검색 결과에서 곡을 골라 주세요.");
+			toast.error("YouTube 링크를 붙여넣거나 검색 결과에서 곡을 선택해 주세요.");
 			return;
 		}
 
@@ -224,7 +224,7 @@ export function usePlaylists() {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(targetTrackId ? { trackId: targetTrackId } : { youtubeUrl })
-		}, { success: "플레이리스트에 곡을 추가했어요.", failure: "곡을 추가하지 못했어요." });
+		}, { success: "플레이리스트에 곡 추가 완료", failure: "곡 추가 실패" });
 		if (data) {
 			setTrackInput("");
 			setAddTrackModalOpen(false);
@@ -243,7 +243,7 @@ export function usePlaylists() {
 		if (!activePlaylistId || !removeTrackTarget) return;
 		const { position } = removeTrackTarget;
 		setLoadingSubmit(true);
-		const data = await callApi(`/api/playlists/${activePlaylistId}/tracks?position=${position}`, { method: "DELETE" }, { success: "곡을 삭제했어요.", failure: "곡을 삭제하지 못했어요." });
+		const data = await callApi(`/api/playlists/${activePlaylistId}/tracks?position=${position}`, { method: "DELETE" }, { success: "곡 삭제 완료", failure: "곡 삭제 실패" });
 		setRemoveTrackTarget(null);
 		if (data) {
 			mutateDetail();
@@ -259,7 +259,7 @@ export function usePlaylists() {
 			method: "DELETE",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ playlistTrackIds: removeTrackIds })
-		}, { success: `${removeTrackIds.length}곡을 삭제했어요.`, failure: "곡을 삭제하지 못했어요." });
+		}, { success: `${removeTrackIds.length}곡 삭제 완료`, failure: "곡 삭제 실패" });
 		setRemoveTrackIds(null);
 		if (data) {
 			mutateDetail();
@@ -285,7 +285,7 @@ export function usePlaylists() {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ sourceIndex, destinationIndex })
-		}, { success: null, failure: "곡 순서를 바꾸지 못했어요." });
+		}, { success: null, failure: "곡 순서 변경 실패" });
 		await mutateDetail();
 		reorderingRef.current = false;
 		setReordering(false);

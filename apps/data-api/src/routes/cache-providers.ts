@@ -43,7 +43,7 @@ export function registerCacheProviderRoutes(fastify: FastifyInstance, deps: Pick
 					try {
 						return await (track ? fetchLyricsForTrack(track) : fetchLyrics(q!));
 					} catch (error) {
-						if (error instanceof LyricsNotFoundError) throw new DataApiError(404, 'lyrics_not_found', '가사를 찾지 못했어요.');
+						if (error instanceof LyricsNotFoundError) throw new DataApiError(404, 'lyrics_not_found', '가사 없음');
 						throw error;
 					}
 				},

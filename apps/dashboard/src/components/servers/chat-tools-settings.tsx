@@ -149,7 +149,7 @@ export function EmojiEnlargeSettings({ guildId }: { guildId: string }) {
 			feature="emojiEnlarge"
 			map={toEmojiEnlargeForm}
 			title="이모지 확대"
-			savedMessage="이모지 확대 설정을 저장했어요."
+			savedMessage="이모지 확대 설정 저장됨"
 		/>
 	);
 }
@@ -161,8 +161,8 @@ export function QuoteSettings({ guildId }: { guildId: string }) {
 			feature="quote"
 			map={toQuoteForm}
 			title="메시지 인용"
-			savedMessage="메시지 인용 설정을 저장했어요."
-			note="같은 서버의 공개 채널만 인용하고, 비공개나 연령 제한 채널은 건너뛰어요."
+			savedMessage="메시지 인용 설정 저장됨"
+			note="같은 서버 공개 채널만 지원"
 		/>
 	);
 }

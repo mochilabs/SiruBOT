@@ -33,7 +33,7 @@ export class SocialWebhookHub {
 			timeoutResult: (requestId) => {
 				const guildId = this.pendingGuilds.get(requestId) ?? '';
 				this.pendingGuilds.delete(requestId);
-				return { requestId, guildId, error: '봇이 응답하지 않았어요. 봇이 이 서버에 없거나 아직 연결되지 않았을 수 있어요.' };
+				return { requestId, guildId, error: '봇 응답 없음. 서버 참여 및 연결 상태를 확인해 주세요.' };
 			}
 		});
 		this.subscriber = redisUrl
@@ -84,10 +84,10 @@ export class SocialWebhookHub {
 		const subscribed = await this.ensureSubscription();
 		const client = this.redis.getClient();
 		if (!subscribed || !client) {
-			return { requestId: request.requestId, guildId: request.guildId, error: '봇과 통신할 Redis 연결이 없어요. 관리자에게 문의해 주세요.' };
+			return { requestId: request.requestId, guildId: request.guildId, error: '봇 연결 일시 불가 (관리자 문의)' };
 		}
 		if (this.pending.size >= PENDING_LIMIT) {
-			return { requestId: request.requestId, guildId: request.guildId, error: '요청이 너무 몰려 있어요. 잠시 후 다시 시도해 주세요.' };
+			return { requestId: request.requestId, guildId: request.guildId, error: '요청 과다. 잠시 후 다시 시도해 주세요.' };
 		}
 		this.pendingGuilds.set(request.requestId, request.guildId);
 		const promise = this.pending.register(request.requestId, REQUEST_TIMEOUT_MS);
@@ -101,7 +101,7 @@ export class SocialWebhookHub {
 					this.pending.fail(request.requestId, {
 						requestId: request.requestId,
 						guildId: request.guildId,
-						error: '웹훅 생성 요청을 보내지 못했어요. 잠시 후 다시 시도해 주세요.'
+						error: '알림 생성 요청 실패. 잠시 후 다시 시도해 주세요.'
 					})
 				) {
 					this.pendingGuilds.delete(request.requestId);
@@ -112,7 +112,7 @@ export class SocialWebhookHub {
 	}
 
 	async stop(): Promise<void> {
-		this.pending.failAll((requestId) => ({ requestId, guildId: '', error: '서비스가 종료되고 있어요.' }));
+		this.pending.failAll((requestId) => ({ requestId, guildId: '', error: '서비스 재시작 중. 잠시 후 다시 시도해 주세요.' }));
 		this.pendingGuilds.clear();
 		if (this.subscriber) {
 			await this.subscriber.stop();

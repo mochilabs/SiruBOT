@@ -6,4 +6,4 @@ export const MAX_PLAYLIST_DESCRIPTION_LENGTH = 500;
 
 export const FAVORITES_PLAYLIST_NAME = "즐겨찾기";
 
-export const FAVORITES_PLAYLIST_DESCRIPTION = "즐겨찾기한 음악 목록이에요.";
+export const FAVORITES_PLAYLIST_DESCRIPTION = "즐겨찾기한 음악 목록";

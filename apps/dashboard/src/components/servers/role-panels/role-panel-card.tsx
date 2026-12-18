@@ -60,7 +60,7 @@ function validateButtonsBeforeSave(buttons: RolePanelButton[], mode: RolePanelMo
   const filled = buttons.filter((b) => b.roleId);
   const badEmoji = filled.find((b) => b.emoji && !isValidRolePanelEmoji(b.emoji));
   if (badEmoji) {
-    return "올바른 이모지가 아니에요. 유니코드 이모지(😀)나 서버 커스텀 이모지(<:이름:ID>)만 쓸 수 있어요.";
+    return "유니코드 이모지(😀) 또는 커스텀 이모지(<:이름:ID>)만 사용할 수 있어요.";
   }
   return mode === "reaction" ? validateReactionButtons(filled) : null;
 }
@@ -129,7 +129,7 @@ export function RolePanelCard({
       try {
         const validationError = validateButtonsBeforeSave(buttons, mode);
         if (validationError) {
-          notifyApiError(validationError, "저장에 실패했어요.");
+          notifyApiError(validationError, "저장 실패");
           return;
         }
         const payload = {
@@ -159,8 +159,8 @@ export function RolePanelCard({
         });
         if (!res.ok) {
           notifyApiError(
-            await toApiError(res, "역할 패널을 저장하지 못했어요."),
-            "저장에 실패했어요.",
+            await toApiError(res, "역할 패널 저장 실패"),
+            "저장 실패",
           );
           return;
         }
@@ -169,9 +169,9 @@ export function RolePanelCard({
           setButtons(updated.buttons);
         }
         await onMutate();
-        notifySaved("역할 패널을 저장했어요.");
+        notifySaved("역할 패널 저장됨");
       } catch (err) {
-        notifyApiError(err, "저장에 실패했어요.");
+        notifyApiError(err, "저장 실패");
       }
     });
   };
@@ -214,7 +214,7 @@ export function RolePanelCard({
       <div id={bodyId} hidden={!open} className="space-y-5 pt-5">
         <Field
           label="게시 채널"
-          description="게시 버튼을 누르면 이 채널에 패널을 올려요. 이미 게시된 패널을 다시 게시하면 이전 메시지는 지워져요."
+          description="재게시 시 기존 메시지는 삭제돼요."
         >
           {channelsError ? (
             <ChannelListError error={channelsError} onRetry={reloadChannels} />
@@ -226,13 +226,13 @@ export function RolePanelCard({
               types={CHANNEL_TYPE_GROUP.chat}
               noneLabel="채널 선택 안 함"
               disabled={busy}
-              placeholder="게시할 채널을 선택해 주세요"
+              placeholder="채널 선택"
             />
           )}
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="패널 이름" description="목록에서 식별할 이름이에요.">
+          <Field label="패널 이름" description="대시보드 표시용">
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -244,7 +244,7 @@ export function RolePanelCard({
 
           <Field
             label="패널 제목"
-            description="디스코드에 게시될 패널 제목이에요."
+            description="Discord 메시지 제목"
           >
             <Input
               value={title}
@@ -258,7 +258,7 @@ export function RolePanelCard({
 
         <Field
           label="받는 방식"
-          description={`버튼은 최대 ${ROLE_PANEL_MAX_BUTTONS}개, 반응은 이모지가 필수이고 최대 ${ROLE_PANEL_MAX_REACTIONS}개예요. 저장하면 게시된 패널에도 바로 반영돼요.`}
+          description={`버튼 최대 ${ROLE_PANEL_MAX_BUTTONS}개 · 반응 최대 ${ROLE_PANEL_MAX_REACTIONS}개 (이모지 필수)`}
         >
           <Select
             value={mode}
@@ -280,14 +280,14 @@ export function RolePanelCard({
           </Select>
         </Field>
 
-        <Field label="안내 문구" description="패널에 들어갈 안내 메시지예요.">
+        <Field label="안내 문구">
           <Textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={1000}
             disabled={saving}
             rows={2}
-            placeholder="아래 버튼을 눌러 원하는 역할을 받거나 해제하세요."
+            placeholder="아래 버튼을 눌러 원하는 역할을 받거나 해제해 주세요."
           />
         </Field>
 
@@ -306,11 +306,6 @@ export function RolePanelCard({
 
         <Field
           label={`역할 ${mode === "reaction" ? "반응" : "버튼"} (${buttons.length}/${maxItems})`}
-          description={
-            mode === "reaction"
-              ? "이모지를 누르면 해당 역할이 부여되고, 반응을 취소하면 해제돼요. 이모지는 필수예요."
-              : "버튼을 누르면 해당 역할이 부여/해제돼요. 디스코드 메시지 컨테이너 안에 함께 표시돼요."
-          }
         >
           {rolesError ? (
             <ChannelListError error={rolesError} onRetry={reloadRoles} />
@@ -327,10 +322,7 @@ export function RolePanelCard({
         </Field>
 
         <FeaturePreview>
-          <Field
-            label="디스코드 미리보기"
-            description="게시했을 때 메시지가 이렇게 보여요."
-          >
+          <Field label="디스코드 미리보기">
             <RolePanelPreview
               title={title}
               description={description}
@@ -361,7 +353,7 @@ export function RolePanelCard({
                 setSendBurst((n) => n + 1);
                 onPost(postChannelId || null);
               }}
-              title={dirty ? "먼저 변경 사항을 저장한 뒤 게시해 주세요." : undefined}
+              title={dirty ? "저장 후 게시 가능" : undefined}
               disabled={
                 busy ||
                 saving ||
@@ -393,10 +385,10 @@ export function RolePanelCard({
           setConfirmDeleteOpen(false);
         }}
       >
-        <strong>{panel.name}</strong> 패널을 삭제할까요? 삭제하면 되돌릴 수 없어요.
+        <strong>{panel.name}</strong> 패널을 삭제해요. 복구할 수 없
         {panel.channelId
-          ? " 디스코드에 게시된 메시지는 자동으로 지워지지 않아요."
-          : ""}
+          ? "으며, 게시된 Discord 메시지는 유지돼요."
+          : "어요."}
       </ConfirmDeleteModal>
     </div>
   );

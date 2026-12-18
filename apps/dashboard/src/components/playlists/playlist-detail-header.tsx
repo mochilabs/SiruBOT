@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, Edit, GripVertical, Heart, Music, Plus, Settings, Trash2 } from "lucide-react";
+import { Clock, Edit, Heart, Music, Plus, Settings, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -62,11 +62,6 @@ export function PlaylistDetailHeader({
                 <Clock size={14} className="text-primary-text" />
                 <span>{formatTotalDuration(stats.duration)}</span>
               </div>
-              <div className="h-1 w-1 rounded-full bg-border max-md:hidden" aria-hidden />
-              <span className="flex items-center gap-1 max-md:hidden">
-                <GripVertical size={13} className="text-muted-foreground" aria-hidden />
-                드래그하거나 길게 눌러 순서 변경 (키보드는 Alt+↑/↓)
-              </span>
             </div>
             {playlist.description && (
               <p className="break-keep text-xs font-medium text-muted-foreground">{playlist.description}</p>

@@ -16,11 +16,11 @@ export default async function InviteRedirectPage({ searchParams }: InviteRedirec
   if (error) {
     return (
       <StatusScreen
-        title="초대가 취소되었어요"
+        title="초대 취소됨"
         description={
           error === "access_denied"
-            ? "Discord 서버 권한 승인이 취소되어 봇을 초대하지 못했어요."
-            : "Discord 연동 중 문제가 발생해 봇을 초대하지 못했어요. 다시 시도해 주세요."
+            ? "Discord 서버 권한 승인이 취소됐어요."
+            : "Discord 연동 중 문제가 발생했어요. 다시 시도해 주세요."
         }
         actions={
           <>
@@ -43,14 +43,7 @@ export default async function InviteRedirectPage({ searchParams }: InviteRedirec
 
   return (
     <StatusScreen
-      title="초대해줘서 고마워요!"
-      description={
-        <>
-          이제 다 됐어요!
-          <br />
-          나에게 딱 맞는 설정으로 대시보드를 꾸며볼까요?
-        </>
-      }
+      title="초대 완료"
       actions={
         <>
           <Link href={targetHref} className={cn(buttonVariants({ variant: "cta" }), "h-11 gap-2.5 px-8 text-base font-bold")}>

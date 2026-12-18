@@ -99,13 +99,12 @@ function OhaasaContent() {
 
   let body: React.ReactNode;
   if (!data) {
-    body = <ErrorPanel title="운세 기록을 불러오지 못했어요" message={error?.message} onRetry={() => void mutate()} />;
+    body = <ErrorPanel title="운세 기록 불러오기 실패" message={error?.message} onRetry={() => void mutate()} />;
   } else if (data.days.length === 0) {
     body = (
       <EmptyState
         icon={CalendarDays}
-        title="아직 쌓인 기록이 없어요"
-        description="매일 아침 오하아사 순위가 발표되면 여기에 하루씩 쌓여요."
+        title="기록 없음"
       />
     );
   } else {
@@ -178,7 +177,7 @@ function OhaasaContent() {
 
   return (
     <Container>
-      <PageHeader title="오하아사 순위 기록" description="아사히 TV 오하아사의 별자리 순위를 날마다 모아 둔 기록이에요." />
+      <PageHeader title="오하아사 순위 기록" description="아사히 TV 오하아사 일별 별자리 순위" />
       <div className="flex flex-col gap-6 sm:gap-8">
         {toolbar}
         {body}

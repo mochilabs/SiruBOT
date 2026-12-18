@@ -46,7 +46,7 @@ export function ChannelSelect(props: ChannelSelectProps) {
 		keepMissing = true,
 		groupByCategory = true,
 		noneLabel,
-		placeholder = "채널을 선택해 주세요",
+		placeholder = "채널 선택",
 		searchPlaceholder = "채널 검색...",
 		disabled = false,
 		className,

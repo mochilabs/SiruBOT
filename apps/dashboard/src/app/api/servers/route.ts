@@ -14,7 +14,7 @@ export const GET = createGuildApiHandler({
     const accessToken = await getSessionAccessToken();
     if (!accessToken) {
       return NextResponse.json(
-        { error: "세션이 만료됐어요. 다시 로그인해 주세요." },
+        { error: "세션 만료. 다시 로그인해 주세요." },
         { status: 401 },
       );
     }
@@ -22,14 +22,14 @@ export const GET = createGuildApiHandler({
     const fetched = await fetchUserDiscordGuilds(accessToken);
     if (fetched.status === "invalid-token") {
       return NextResponse.json(
-        { error: "세션이 만료됐어요. 다시 로그인해 주세요." },
+        { error: "세션 만료. 다시 로그인해 주세요." },
         { status: 401 },
       );
     }
     if (fetched.status !== "ok") {
       // 429/5xx — 일시 장애. 401이 아니라 502로 구분해 재시도 가능으로 안내해요.
       return NextResponse.json(
-        { error: "Discord 서버를 잠시 확인하지 못했어요." },
+        { error: "Discord 서버 목록 확인 실패" },
         { status: 502 },
       );
     }

@@ -67,7 +67,7 @@ export async function createScheduledMessage(
   input: CreateScheduledMessageInput,
 ): Promise<ScheduledMessageItem> {
   const runAt = parseKstDateTime(input.runAt);
-  if (!runAt) throw new ScheduledMessageRejected("일시가 올바르지 않아요.", "invalid");
+  if (!runAt) throw new ScheduledMessageRejected("올바르지 않은 날짜·시간 형식", "invalid");
   const recurrence = buildRecurrence(input.repeat, runAt);
   const payload: ScheduledMessagePayload = {
     seriesId: crypto.randomUUID(),

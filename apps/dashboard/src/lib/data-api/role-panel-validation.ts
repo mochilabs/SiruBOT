@@ -14,7 +14,7 @@ export async function rejectUnassignableRoles(
     return NextResponse.json(
       {
         error:
-          "부여할 수 없는 역할이 포함되어 있어요. 관리형 역할, @everyone, 봇보다 높은 역할이나 관리자 권한이 있는 역할은 쓸 수 없어요.",
+          "부여할 수 없는 역할이 포함되어 있어요. 관리형 역할, @everyone, 봇보다 상위 역할, 관리자 권한 역할은 사용할 수 없어요.",
         invalidRoleIds: validation.invalidRoleIds,
       },
       { status: 400 },

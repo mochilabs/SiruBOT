@@ -40,12 +40,10 @@ export interface CustomCommandEditorState {
 export function useCustomCommandEditor({
 	guildId,
 	command,
-	prefix,
 	onSaved,
 }: {
 	guildId: string;
 	command: CustomCommandSummary | null;
-	prefix: string;
 	onSaved: (state: CustomCommandsState) => void;
 }): CustomCommandEditorState {
 	const toast = useToast();
@@ -106,18 +104,13 @@ export function useCustomCommandEditor({
 						),
 					},
 				);
-				if (!res.ok) throw await toApiError(res, "저장에 실패했어요.");
+				if (!res.ok) throw await toApiError(res, "저장 실패");
 				onSaved((await res.json()) as CustomCommandsState);
-				const runHint =
-					method === "slash"
-						? `슬래시 \`/${name.trim().toLowerCase()}\`로 실행해요.`
-						: `디스코드에서 \`${prefix}${name.trim().toLowerCase()}\`로 실행해요.`;
 				toast.success(
-					command ? "커스텀 명령어를 수정했어요." : "커스텀 명령어를 만들었어요.",
-					runHint,
+					command ? "커스텀 명령어 수정됨" : "커스텀 명령어 생성됨",
 				);
 			} catch (error) {
-				const apiError = toError(error, "저장에 실패했어요.");
+				const apiError = toError(error, "저장 실패");
 				toast.error(
 					apiError.message,
 					apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,

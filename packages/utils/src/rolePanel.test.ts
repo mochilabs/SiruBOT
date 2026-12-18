@@ -18,7 +18,7 @@ describe('rolePanelSchema', () => {
 	it('기본값으로 올바르게 파싱된다', () => {
 		const parsed = rolePanelSchema.parse({ name: '게임' });
 		expect(parsed.title).toBe('역할 패널');
-		expect(parsed.description).toBe('아래 버튼을 눌러 원하는 역할을 받거나 해제하세요.');
+		expect(parsed.description).toBe('아래 버튼을 눌러 원하는 역할을 받거나 해제해 주세요.');
 		expect(parsed.channelId).toBeNull();
 		expect(parsed.messageId).toBeNull();
 	});

@@ -122,7 +122,7 @@ export function createBotAdminResponder(): RedisBinding {
 			// 실패 응답도 대표 프로세스만 내려요 — 팩토리의 일반 오류 응답 경로를 쓰면 모든 프로세스가 답해 버려요.
 			const msg = error instanceof Error ? error.message : String(error);
 			logger.error(`봇 관리자 제어 실패 (${request.kind}): ${msg}`);
-			return isPrimaryProcess() ? { error: `봇 제어 중 오류가 발생했어요: ${msg}` } : null;
+			return isPrimaryProcess() ? { error: '봇 제어 처리 실패' } : null;
 		}
 	});
 }

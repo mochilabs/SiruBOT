@@ -5,6 +5,35 @@ import type { RedisStore } from '../../music/index.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import { consumeSignedPendingJson } from '../../../lib/pendingRedisJson.ts';
 import type { RedisPublisher } from '../../../lib/redisPublisher.ts';
+import { thrownCode } from '../../../lib/thrownError.ts';
+
+const DISCORD_MISSING_PERMISSIONS = 50013;
+const DISCORD_INVALID_FORM_BODY = 50035;
+const HTTP_RATE_LIMITED = 429;
+
+function mapApplyError(error: unknown, rawMessage: string): string {
+	const code = thrownCode(error);
+	const status = typeof error === 'object' && error !== null ? (error as { status?: unknown }).status : undefined;
+	if (code === DISCORD_MISSING_PERMISSIONS || code === String(DISCORD_MISSING_PERMISSIONS)) {
+		return 'missing_permission';
+	}
+	if (
+		status === HTTP_RATE_LIMITED ||
+		code === HTTP_RATE_LIMITED ||
+		code === String(HTTP_RATE_LIMITED) ||
+		/rate\s*limit|too fast|too many requests|avatar.*cooldown/i.test(rawMessage)
+	) {
+		return '현재 프로필을 변경할 수 없어요. 잠시 후 다시 시도해 주세요.';
+	}
+	if (
+		code === DISCORD_INVALID_FORM_BODY ||
+		code === String(DISCORD_INVALID_FORM_BODY) ||
+		/invalid form body|image|avatar.*invalid|banner.*invalid/i.test(rawMessage)
+	) {
+		return '올바르지 않은 프로필 설정이에요.';
+	}
+	return '프로필 적용 실패';
+}
 
 export type BotProfileState = BotProfileStatePayload;
 
@@ -83,7 +112,7 @@ export class BotProfileService {
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			this.deps.logger.warn(`봇 프로필 Discord 적용 실패 (guild ${guildId}): ${message}`);
-			this.recordLastApply(guildId, { ok: false, error: message, at: startedAt });
+			this.recordLastApply(guildId, { ok: false, error: mapApplyError(error, message), at: startedAt });
 		}
 
 		this.publishGuildProfile(guildId);

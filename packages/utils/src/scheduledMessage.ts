@@ -27,8 +27,8 @@ export const scheduledMessageContentSchema = z
 	.string()
 	.trim()
 	.min(1, '메시지 내용을 입력해 주세요.')
-	.max(SCHEDULED_MESSAGE_CONTENT_MAX, `메시지는 ${SCHEDULED_MESSAGE_CONTENT_MAX}자까지 쓸 수 있어요.`)
-	.refine((text) => !EVERYONE_PATTERN.test(text), '@everyone, @here 멘션은 예약 메시지에 쓸 수 없어요.');
+	.max(SCHEDULED_MESSAGE_CONTENT_MAX, `메시지는 ${SCHEDULED_MESSAGE_CONTENT_MAX}자까지 입력할 수 있어요.`)
+	.refine((text) => !EVERYONE_PATTERN.test(text), '@everyone, @here 멘션은 예약 메시지에 사용할 수 없어요.');
 
 export const SCHEDULED_MESSAGE_REPEATS = ['none', 'daily', 'weekly', 'monthly'] as const;
 export type ScheduledMessageRepeat = (typeof SCHEDULED_MESSAGE_REPEATS)[number];
@@ -110,7 +110,7 @@ export const SCHEDULED_MESSAGE_SETTINGS_DEFAULTS: ScheduledMessageSettings = {
 export const createScheduledMessageSchema = z.object({
 	channelId: snowflake,
 	content: scheduledMessageContentSchema,
-	runAt: z.string().refine((text) => parseKstDateTime(text) !== null, '일시는 "2026-12-25 09:00"처럼 적어 주세요. (한국 시간)'),
+	runAt: z.string().refine((text) => parseKstDateTime(text) !== null, '일시는 "2026-12-25 09:00" 형식으로 입력해 주세요 (한국 시간).'),
 	repeat: z.enum(SCHEDULED_MESSAGE_REPEATS)
 });
 export type CreateScheduledMessageInput = z.infer<typeof createScheduledMessageSchema>;
@@ -147,14 +147,18 @@ export function checkNewScheduledMessage(input: {
 }): ScheduleCheck {
 	const { now, runAt, channelId, recurrence, existing, settings } = input;
 	if (runAt.getTime() < now.getTime() + SCHEDULED_MESSAGE_MIN_LEAD_MS) {
-		return { ok: false, code: 'past', message: '지금부터 1분 뒤 이후의 시각을 골라 주세요.' };
+		return { ok: false, code: 'past', message: '지금부터 1분 뒤 이후의 시각을 선택해 주세요.' };
 	}
 	if (runAt.getTime() > now.getTime() + SCHEDULED_MESSAGE_MAX_LEAD_MS) {
-		return { ok: false, code: 'too-far', message: '예약은 앞으로 1년 안의 시각만 고를 수 있어요.' };
+		return { ok: false, code: 'too-far', message: '예약은 앞으로 1년 이내의 시각만 선택할 수 있어요.' };
 	}
 	const active = new Set(existing.map((item) => item.seriesId));
 	if (active.size >= settings.maxActive) {
-		return { ok: false, code: 'limit', message: `이 서버의 활성 예약은 최대 ${settings.maxActive}개예요. 하나를 지우고 다시 시도해 주세요.` };
+		return {
+			ok: false,
+			code: 'limit',
+			message: `이 서버의 활성 예약은 최대 ${settings.maxActive}개예요. 기존 예약을 삭제하고 다시 시도해 주세요.`
+		};
 	}
 	const gap = settings.minIntervalMinutes * 60_000;
 	const until = runAt.getTime() + CONFLICT_HORIZON_MS;

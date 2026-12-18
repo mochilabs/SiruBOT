@@ -77,7 +77,7 @@ export const GET = createGuildApiHandler({
       const parsed = daysSchema.safeParse(daysParam);
       if (!parsed.success) {
         return NextResponse.json(
-          { error: "days는 1~90 사이의 숫자 또는 'safe'여야 해요." },
+          { error: "조회 기간이 올바르지 않아요." },
           { status: 400 },
         );
       }
@@ -87,7 +87,7 @@ export const GET = createGuildApiHandler({
     const guild = await db.guild.findUnique({ where: { id: guildId } });
     if (!guild) {
       return NextResponse.json(
-        { error: "봇이 설치된 서버가 아니에요." },
+        { error: "봇이 설치된 서버가 아닙니다." },
         { status: 404 },
       );
     }

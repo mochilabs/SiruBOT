@@ -83,7 +83,7 @@ export function Footer() {
 								<span className="text-xl font-bold tracking-[-0.02em] text-foreground sm:text-2xl">시루봇</span>
 							</Link>
 							<p className="hidden max-w-xs break-keep text-sm font-medium leading-relaxed text-muted-foreground sm:block">
-								음악, AI 채팅, 서버 관리를 한 곳에서. 초대하고 바로 시작하세요.
+								음악 · AI 채팅 · 서버 관리
 							</p>
 						</div>
 						<Link href="/invite" className={cn(buttonVariants({ variant: "secondary" }), "group/cta h-11 gap-1.5 px-4 text-sm font-bold active:scale-[0.97] sm:h-10 sm:px-5")}>
@@ -114,7 +114,7 @@ export function Footer() {
 				</div>
 
 				<p className="mt-5 border-t border-border-subtle pt-4 text-xs font-medium text-muted-foreground sm:mt-10 sm:pt-6">
-					© 2026 mochiLabs. 시루봇은 Discord와 무관한 커뮤니티 프로젝트예요.
+					© 2026 mochiLabs · Discord 비공식 프로젝트
 				</p>
 			</div>
 		</footer>
