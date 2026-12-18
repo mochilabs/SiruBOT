@@ -1,6 +1,6 @@
 # Production runbook
 
-> **As of**: 2026-12-12
+> **As of**: 2026-12-18
 
 Architecture and contracts are in `./architecture.md`; the cross-app environment table is `./architecture.md#10-environment-variables`. This page covers operational behavior only.
 
@@ -20,6 +20,19 @@ Architecture and contracts are in `./architecture.md`; the cross-app environment
 - Without `SHARD_MANAGER_URL` the bot exits immediately, and with it set, `AUTH_KEY` is also required (`apps/bot/src/core/shardIdentity.ts`). Development mode runs standalone on shard 0 and skips both checks.
 - data-api, storage and notifier refuse to start without their auth key (`<APP>_AUTH_KEY ?? AUTH_KEY`).
 - With `NODE_ENV=production`, bot, data-api and notifier also refuse to start unless `REDIS_AUTH_KEY` or `AUTH_KEY` is set: it signs Redis messages, and unsigned messages would let anyone with Redis access drive the bot (`resolveRedisSigningKey` in `packages/utils/src/redisEnvelope.ts`).
+- The bot requests the privileged Message Content intent unless `DISCORD_MESSAGE_CONTENT_INTENT=false`. Without Developer Portal approval Discord closes the gateway with 4014 and the bot stays offline, so set it to `false` until the intent is granted. With it off, mention AI chat and slash commands still work; channel context, counting, prefix commands, chat TTS, embed fix, quote, emoji enlarge, starboard keywords and purge filters only see messages that mention the bot.
+
+## Moving to a new database
+
+`scripts/migrate-database.mjs` copies the current database into a new, empty one and upgrades the copy to this checkout's schema. The old database is only read (every session the script opens on it is `default_transaction_read_only`), so it stays as the rollback.
+
+1. Create an empty database on the new server (same or newer PostgreSQL major than the old one). Install `pg_dump`, `pg_restore` and `psql` at least as new as the old server, run `yarn install` and `yarn generate` in this checkout.
+2. Dry run: `node scripts/migrate-database.mjs --old "$OLD_URL" --new "$NEW_URL" --check`. It stops if the new database has any table, if the old one has no `_prisma_migrations` table or unfinished migrations, or if the old one has a migration this checkout does not have. 5.x images never ran migrations, so a database built with `db push` may lack `_prisma_migrations`; baseline it before moving (`prisma migrate resolve --applied <name>` for each migration its schema already has).
+3. Stop every writer (bot, dashboard, data-api, notifier). The script warns when other sessions are active on the old database.
+4. Run it without `--check`. It dumps the old database, restores it into the new one in a single transaction, compares row counts per table and stops on any difference, then runs `prisma migrate deploy` against the new database (`--skip-migrate` leaves that step to you).
+5. Point `DATABASE_URL` of every app at the new database and start them. To roll back, point them back at the old database: nothing was written to it.
+
+If the copy or the migrations fail, drop and recreate the new database before running again.
 
 ## Rolling updates and shard incidents
 
