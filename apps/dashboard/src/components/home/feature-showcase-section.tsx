@@ -4,7 +4,8 @@ import { type ReactNode, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, LayoutGroup, m, useMotionValueEvent, useReducedMotion, useScroll } from "framer-motion";
-import { ChevronDown } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { CalendarCheck2, ChevronDown, PartyPopper, ShieldCheck, Ticket, Volume2 } from "lucide-react";
 
 import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
 import { GamesLifePreview } from "@/components/home/previews/games-life-preview";
@@ -13,6 +14,7 @@ import { SiruIcon } from "@/components/home/siru-icon";
 import { useScrollSlots } from "@/components/home/use-scroll-slots";
 import { Collapse } from "@/components/motion/primitives";
 import { M3_SPRING } from "@/components/motion/tokens";
+import { StatusDot } from "@/components/primitives/status-dot";
 import { buttonVariants } from "@/components/ui/button";
 import { CTA_HOVER } from "@/components/ui/button-variants";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -138,14 +140,15 @@ interface Bot {
 	id: string;
 	name: string;
 	skill: string;
+	icon: LucideIcon;
 }
 
 const BOTS: readonly Bot[] = [
-	{ id: "roles", name: "역할 봇", skill: "역할 패널" },
-	{ id: "ticket", name: "티켓 봇", skill: "문의 티켓" },
-	{ id: "voice", name: "음성방 봇", skill: "임시 음성 채널" },
-	{ id: "attendance", name: "출석 봇", skill: "출석" },
-	{ id: "giveaway", name: "추첨 봇", skill: "추첨" },
+	{ id: "roles", name: "역할 봇", skill: "역할 패널", icon: ShieldCheck },
+	{ id: "ticket", name: "티켓 봇", skill: "문의 티켓", icon: Ticket },
+	{ id: "voice", name: "음성방 봇", skill: "임시 음성 채널", icon: Volume2 },
+	{ id: "attendance", name: "출석 봇", skill: "출석", icon: CalendarCheck2 },
+	{ id: "giveaway", name: "추첨 봇", skill: "추첨", icon: PartyPopper },
 ];
 
 interface Beat {
@@ -169,17 +172,20 @@ const FINALE_SLOT = BEATS.length + 1;
 const TOTAL_SLOTS = BEATS.length + 2;
 const FINALE_TAIL = 0.6;
 const SLOT_SVH = 44;
-const LIST_MIN_HEIGHT = "min-h-72";
+const LIST_MIN_HEIGHT = "min-h-48";
 
 const goneAt = (slot: number): ReadonlySet<string> => new Set(BOTS.slice(0, Math.max(0, slot)).map((bot) => bot.id));
 
 function SiruRow({ skills }: { skills: readonly Bot[] }) {
 	return (
-		<m.li layout className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-control bg-surface-2 px-3 py-2">
-			<span className="relative size-8 shrink-0 overflow-hidden rounded-full">
-				<Image src={SIRU_ASSETS.avatar} alt="" fill sizes="32px" className="object-cover" />
+		<m.li layout className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-control bg-discord-btn-active px-3 py-2">
+			<span className="relative size-8 shrink-0">
+				<span className="absolute inset-0 overflow-hidden rounded-full">
+					<Image src={SIRU_ASSETS.avatar} alt="" fill sizes="32px" className="object-cover" />
+				</span>
+				<StatusDot status="ready" size="md" className="absolute -bottom-0.5 -right-0.5 ring-2 ring-discord-embed" />
 			</span>
-			<span className="text-base font-semibold text-foreground">시루</span>
+			<span className="text-sm font-semibold text-discord-text">시루</span>
 			<span className="rounded-sm bg-discord-primary px-1 py-0.5 text-2xs font-bold leading-none text-white">앱</span>
 			{skills.map((bot) => (
 				<m.span
@@ -204,12 +210,15 @@ function BotRow({ bot, tall }: { bot: Bot; tall: boolean }) {
 			transition={M3_SPRING.expressive.defaultSpatial}
 			className={cn("flex items-center gap-2.5 overflow-hidden rounded-control px-3", tall ? "min-h-12" : "min-h-11")}
 		>
-			<span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-xs font-semibold text-muted-foreground">
-				{bot.name.slice(0, 1)}
+			<span aria-hidden className="relative size-8 shrink-0">
+				<span className="absolute inset-0 flex items-center justify-center rounded-full bg-discord-btn-active text-discord-text-muted">
+					<bot.icon size={14} aria-hidden />
+				</span>
+				<StatusDot status="ready" size="md" className="absolute -bottom-0.5 -right-0.5 ring-2 ring-discord-embed" />
 			</span>
-			<span className="text-sm font-medium text-muted-foreground">{bot.name}</span>
-			<span className="rounded-sm bg-surface-3 px-1 py-0.5 text-2xs font-bold leading-none text-muted-foreground">앱</span>
-			<m.span layoutId={`skill-${bot.id}`} className="ml-auto rounded-full bg-surface-3 px-2 py-0.5 text-2xs font-medium text-muted-foreground">
+			<span className="text-sm font-medium text-discord-text-muted">{bot.name}</span>
+			<span className="rounded-sm bg-discord-primary px-1 py-0.5 text-2xs font-bold leading-none text-white">앱</span>
+			<m.span layoutId={`skill-${bot.id}`} className="ml-auto rounded-full bg-discord-btn-active px-2 py-0.5 text-2xs font-medium text-discord-text-muted">
 				{bot.skill}
 			</m.span>
 		</m.li>
@@ -219,15 +228,15 @@ function BotRow({ bot, tall }: { bot: Bot; tall: boolean }) {
 function BotCounter({ count }: { count: number }) {
 	return (
 		<span className="flex items-baseline gap-1.5" aria-live="polite">
-			<span className="text-sm font-medium text-muted-foreground">서버의 봇</span>
-			<span className="relative inline-flex h-12 min-w-8 justify-center overflow-hidden font-title text-5xl font-bold leading-none tabular-nums text-foreground">
+			<span className="text-xs font-semibold text-discord-text-muted">서버의 봇</span>
+			<span className="relative inline-flex h-11 min-w-8 justify-center overflow-hidden font-title text-5xl font-bold leading-none tabular-nums text-discord-text">
 				<AnimatePresence initial={false} mode="popLayout">
 					<m.span key={count} initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "-100%" }} transition={M3_SPRING.expressive.defaultSpatial}>
 						{count}
 					</m.span>
 				</AnimatePresence>
 			</span>
-			<span className="text-sm font-medium text-muted-foreground">개</span>
+			<span className="text-xs font-semibold text-discord-text-muted">개</span>
 		</span>
 	);
 }
@@ -237,7 +246,7 @@ function MemberList({ gone, tall = false, footer }: { gone: ReadonlySet<string>;
 	const absorbed = BOTS.filter((bot) => gone.has(bot.id));
 	return (
 		<LayoutGroup>
-			<div className="rounded-card bg-surface-1 p-4 ring-1 ring-border-subtle">
+			<div className="rounded-card border border-border-subtle bg-discord-embed p-4">
 				<div className="pb-3">
 					<BotCounter count={BOTS.length + 1 - gone.size} />
 				</div>
