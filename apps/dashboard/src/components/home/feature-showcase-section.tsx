@@ -159,8 +159,6 @@ interface Beat {
 	preview: ReactNode;
 }
 
-const INTRO = { title: "서버에 봇이 이렇게 많아요", line: "하던 일이 하나씩 시루 한 줄로 모여요." };
-const FINALE = { title: "초대도 권한 설정도 한 번이면 끝", line: "다섯 개 봇을 따로 초대할 필요가 없어요." };
 
 const BEATS: readonly Beat[] = [
 	{ previewKey: "roles", title: "버튼만 누르면 역할이 붙어요", line: "멤버가 직접 고르니 운영진은 손 뗄 수 있어요.", preview: <ServerOpsPreview tab="roles" /> },
@@ -456,14 +454,13 @@ function StoryStage({ onOpenDirectory, reducedMotion }: { onOpenDirectory: () =>
 	const wide = useMediaQuery(minWidth("md"));
 	const slot = useStorySlot(inView, reducedMotion);
 	const beat = slot >= 1 && slot <= BEATS.length ? BEATS[slot - 1] : null;
-	const caption = beat ?? (slot === 0 ? INTRO : slot === FINALE_SLOT ? FINALE : null);
 	const stageKey = slot === 0 ? "intro" : slot === FINALE_SLOT ? "finale" : (beat?.previewKey ?? "intro");
 
 	return (
 		<section ref={ref} className="border-t border-border-subtle py-12 sm:py-16">
 			<div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
 				<SectionHeading />
-				<div className="mt-6 overflow-hidden rounded-card border border-border-subtle bg-discord-bg shadow-md md:flex md:h-[29rem] md:flex-col">
+				<div className="mt-6 overflow-hidden rounded-card border border-border-subtle bg-discord-bg shadow-md md:flex md:h-[26rem] md:flex-col">
 					<div className="flex min-h-0 flex-1">
 						{wide && <ChannelSidebar />}
 						{wide && (
@@ -503,20 +500,6 @@ function StoryStage({ onOpenDirectory, reducedMotion }: { onOpenDirectory: () =>
 							}
 						/>
 					</div>
-					{wide && (
-						<div className="border-t border-border-subtle px-4 py-2.5">
-							<div className="relative mx-auto h-10 max-w-xl">
-								<AnimatePresence initial={false} mode="popLayout">
-									{caption && (
-										<m.div key={slot} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }}>
-											<p className="break-keep text-center text-sm font-semibold text-discord-text">{caption.title}</p>
-											<p className="mt-1 break-keep text-center text-xs font-medium text-discord-text-muted">{caption.line}</p>
-										</m.div>
-									)}
-								</AnimatePresence>
-							</div>
-						</div>
-					)}
 				</div>
 				{!wide && (
 					<div className="mt-6">
