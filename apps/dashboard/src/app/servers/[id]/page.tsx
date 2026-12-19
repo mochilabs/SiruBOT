@@ -63,6 +63,7 @@ export default async function ServerDashboardPage({
       <h1 className="sr-only">{guildMeta?.name || "서버 대시보드"}</h1>
       <ServerDashboard
         switcher={<ServerSwitcher variant="navbar" guildId={id} guildName={guildMeta?.name || "서버 대시보드"} icon={guildMeta?.icon ?? null} />}
+        sidebarSwitcher={<ServerSwitcher variant="sidebar" guildId={id} guildName={guildMeta?.name || "서버 대시보드"} icon={guildMeta?.icon ?? null} />}
         key={id}
         guildId={id}
         manageable={manageableResolved}

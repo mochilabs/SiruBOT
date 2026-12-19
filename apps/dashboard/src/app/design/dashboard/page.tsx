@@ -26,6 +26,7 @@ export default function DashboardLayoutPreview() {
               icon={null}
             />
           }
+          sidebarSwitcher={<ServerSwitcher variant="sidebar" guildId={STUB_GUILD_ID} guildName="데모 서버" icon={null} />}
         />
       </StubGate>
     </Container>

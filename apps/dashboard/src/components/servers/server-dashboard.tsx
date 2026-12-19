@@ -85,11 +85,15 @@ export function ServerDashboard({
   manageable,
   guildName,
   switcher,
+  sidebarSwitcher,
 }: {
   guildId: string;
   manageable: boolean;
   guildName: string | null;
+  /** Shown in the navbar on phones. */
   switcher?: React.ReactNode;
+  /** Shown atop the feature sidebar on wide screens and atop the feature menu in between. */
+  sidebarSwitcher?: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -264,14 +268,14 @@ export function ServerDashboard({
     <FeaturePreviewRegistryProvider value={previewRegistry}>
     <div className="animate-page-in">
       <UnsavedNavigationGuard />
-      {switcher && <NavbarContextPortal>{switcher}</NavbarContextPortal>}
+      {switcher && <NavbarContextPortal><div className="min-w-0 md:hidden">{switcher}</div></NavbarContextPortal>}
       <NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
       <DockSearchRegistration />
       <ListDetailLayout
         compactView="detail"
         support={<FeaturePreviewPane />}
         supportActive={previewCount > 0}
-        list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} />}
+        list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={sidebarSwitcher} />}
         detail={
         <div className="w-full min-w-0">
           <Tabs
@@ -280,7 +284,7 @@ export function ServerDashboard({
             className="w-full"
             aria-label="서버 설정 패널"
           >
-            <ServerMobileNav items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} open={menuOpen} onOpenChange={setMenuOpen} />
+            <ServerMobileNav items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={sidebarSwitcher} open={menuOpen} onOpenChange={setMenuOpen} />
             {activeDisabledModule && (
               <FeatureOffNotice
                 className="mb-4"

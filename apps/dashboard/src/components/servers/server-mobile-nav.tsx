@@ -49,7 +49,7 @@ export function ServerMobileNav({
           <SheetDescription>이동할 기능 선택</SheetDescription>
         </SheetHeader>
         {header && (
-          <div className="shrink-0 border-b border-border-subtle p-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+          <div className="shrink-0 border-b border-border-subtle p-2 pt-[max(0.5rem,env(safe-area-inset-top))] max-md:hidden">
             {header}
           </div>
         )}

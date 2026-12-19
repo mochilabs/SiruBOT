@@ -73,13 +73,13 @@ export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry:
 
 export const FEATURE_CARD_CLASS = "gap-6 overflow-visible";
 
-const FRAME_CLASS = "bg-transparent p-0 shadow-none";
+const FRAME_CLASS = "bg-transparent shadow-none";
 const CONTENT_CARD_CLASS =
   "flex flex-col gap-6 rounded-card bg-card p-4 shadow-sm sm:p-5 has-[[data-feature-section]]:bg-transparent has-[[data-feature-section]]:p-0 has-[[data-feature-section]]:shadow-none";
 
 export function FeaturePageFrame({ header, children, bare, ...rest }: { header: ReactNode; children: ReactNode; bare?: boolean } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
   return (
-    <Card padding="lg" className={cn("min-w-0", FEATURE_CARD_CLASS, FRAME_CLASS)} {...rest}>
+    <Card padding="none" className={cn("min-w-0", FEATURE_CARD_CLASS, FRAME_CLASS)} {...rest}>
       <div className="-mb-2">{header}</div>
       {bare ? children : <div className={CONTENT_CARD_CLASS}>{children}</div>}
     </Card>
