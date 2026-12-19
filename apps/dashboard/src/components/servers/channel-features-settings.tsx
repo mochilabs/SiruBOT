@@ -237,7 +237,6 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 
 	return (
 		<FeaturePage
-			bare
 			header={{ title: "채널별 기능" }}
 			loading={loading || (!features && !error)}
 			error={error}
