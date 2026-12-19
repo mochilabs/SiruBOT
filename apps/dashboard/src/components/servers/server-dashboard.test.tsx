@@ -130,7 +130,7 @@ describe("ServerDashboard", () => {
 		expect(nav.replace).not.toHaveBeenCalled();
 	});
 
-	it("지금 탭이 든 그룹을 펼치고, 펼친 그룹은 다른 탭으로 가도 펼친 채로 둬요", async () => {
+	it("지금 탭이 든 그룹만 펼치고, 다른 그룹의 탭으로 가면 이전 그룹은 접어요", async () => {
 		nav.search = "tab=ticket";
 		await render(<ServerDashboard guildId="guild-1" manageable guildName="테스트 서버" />);
 
@@ -154,8 +154,9 @@ describe("ServerDashboard", () => {
 		);
 		await act(async () => musicItem?.click());
 
-		expect(toggleFor("커뮤니티")?.getAttribute("aria-expanded")).toBe("true");
-		expect(useNavGroupsStore.getState().openGroups).toEqual(["community", "music"]);
+		expect(toggleFor("커뮤니티")?.getAttribute("aria-expanded")).toBe("false");
+		expect(toggleFor("음악")?.getAttribute("aria-expanded")).toBe("true");
+		expect(useNavGroupsStore.getState().openGroups).toEqual(["music"]);
 	});
 
 	it("옛 별칭 탭(?tab=greeting)으로 들어오면 새 키(?tab=welcome)로 router.replace 해요", async () => {

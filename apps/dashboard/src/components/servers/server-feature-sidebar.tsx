@@ -58,14 +58,14 @@ function toSections(
   return sections;
 }
 
-// Opened groups stay open across pages and reloads; arriving on a page also opens its group.
+// Arriving on a page leaves only its group open, so the sidebar stays short however far you browse.
 function useOpenGroups(activeGroup: string | undefined) {
   const openGroups = useNavGroupsStore((state) => state.openGroups);
-  const openGroup = useNavGroupsStore((state) => state.openGroup);
+  const focusGroup = useNavGroupsStore((state) => state.focusGroup);
   const toggle = useNavGroupsStore((state) => state.toggleGroup);
   useLayoutEffect(() => {
-    if (activeGroup) openGroup(activeGroup);
-  }, [activeGroup, openGroup]);
+    focusGroup(activeGroup ?? null);
+  }, [activeGroup, focusGroup]);
   return { openGroups, toggle };
 }
 

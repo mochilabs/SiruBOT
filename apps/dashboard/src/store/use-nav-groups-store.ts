@@ -3,7 +3,8 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 interface NavGroupsState {
 	openGroups: readonly string[];
-	openGroup: (group: string) => void;
+	/** Leaves only this group open, or none. */
+	focusGroup: (group: string | null) => void;
 	toggleGroup: (group: string) => void;
 }
 
@@ -11,8 +12,7 @@ export const useNavGroupsStore = create<NavGroupsState>()(
 	persist(
 		(set) => ({
 			openGroups: [],
-			openGroup: (group) =>
-				set((state) => (state.openGroups.includes(group) ? state : { openGroups: [...state.openGroups, group] })),
+			focusGroup: (group) => set({ openGroups: group ? [group] : [] }),
 			toggleGroup: (group) =>
 				set((state) => ({
 					openGroups: state.openGroups.includes(group)
