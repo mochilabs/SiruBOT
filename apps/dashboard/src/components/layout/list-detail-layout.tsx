@@ -25,12 +25,14 @@ interface ListDetailLayoutProps {
 	compactView?: "list" | "detail" | "both";
 	splitAt?: SplitAt;
 	listLabel?: string;
+	/** Keeps the list in view while the detail scrolls. Off for a list that should scroll away with the page. */
+	stickyList?: boolean;
 	support?: React.ReactNode;
 	supportActive?: boolean;
 	className?: string;
 }
 
-export function ListDetailLayout({ list, detail, compactView = "both", splitAt = "expanded", listLabel, support, supportActive = true, className }: ListDetailLayoutProps) {
+export function ListDetailLayout({ list, detail, compactView = "both", splitAt = "expanded", listLabel, stickyList = true, support, supportActive = true, className }: ListDetailLayoutProps) {
 	const split = SPLIT_CLASSES[splitAt];
 	return (
 		<div className={cn(
@@ -39,7 +41,7 @@ export function ListDetailLayout({ list, detail, compactView = "both", splitAt =
 				support && supportActive && "xlarge:grid-cols-[var(--pane-list)_minmax(0,1fr)_var(--pane-support)]",
 				className,
 			)}>
-			<aside aria-label={listLabel} className={cn("min-w-0", split.list, compactView === "detail" && split.compactHidden)}>
+			<aside aria-label={listLabel} className={cn("min-w-0", stickyList && split.list, compactView === "detail" && split.compactHidden)}>
 				{list}
 			</aside>
 			<div className={cn("min-w-0", compactView === "list" && split.compactHidden)}>{detail}</div>

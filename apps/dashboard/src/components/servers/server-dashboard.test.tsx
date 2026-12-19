@@ -184,7 +184,8 @@ describe("ServerDashboard", () => {
 
 		const list = host.querySelector("aside");
 		expect(list?.className).toContain("max-expanded:hidden");
-		expect(list?.className).toContain("expanded:sticky");
+		// The feature sidebar scrolls away with the page instead of staying pinned.
+		expect(list?.className).not.toContain("sticky");
 		expect(list?.querySelector('nav[aria-label="서버 설정 기능"]')).not.toBeNull();
 
 		const trigger = host.querySelector<HTMLButtonElement>('#navbar-menu-slot button[aria-label="기능 메뉴 열기"]');

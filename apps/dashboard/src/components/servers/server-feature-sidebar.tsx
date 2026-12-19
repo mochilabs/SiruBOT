@@ -240,14 +240,14 @@ function ServerNavItem({
 export function ServerFeatureSidebar({ header, label = SERVER_NAV_LABEL, ...listProps }: ServerFeatureSidebarProps) {
   return (
     // The card fits the pane and only the item list scrolls, so the scrollbar stays inside the rounded card.
-    <nav className="flex w-full flex-col expanded:max-h-(--pane-max-h)" aria-label={label}>
-      <Card padding="none" className="flex min-h-0 flex-col overflow-hidden">
+    <nav className="flex w-full flex-col" aria-label={label}>
+      <Card padding="none" className="flex flex-col overflow-hidden">
         {header && (
           <div className="shrink-0 border-b border-border-subtle p-2">
             {header}
           </div>
         )}
-        <div className="mr-1 mb-2 min-h-0 overflow-y-auto overscroll-contain p-2 pr-1">
+        <div className="mb-2 p-2">
           <ServerFeatureNavList {...listProps} />
         </div>
       </Card>

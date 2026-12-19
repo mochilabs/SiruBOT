@@ -273,6 +273,7 @@ export function ServerDashboard({
       <DockSearchRegistration onOpenMenu={openMenu} menuOpen={menuOpen} />
       <ListDetailLayout
         compactView="detail"
+        stickyList={false}
         support={<FeaturePreviewPane />}
         supportActive={previewCount > 0}
         list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={sidebarSwitcher} />}

@@ -14,6 +14,12 @@ describe("ListDetailLayout", () => {
 		expect(html).toContain("expanded:top-(--pane-sticky-top)");
 	});
 
+	it("leaves the list unpinned when stickyList is off", () => {
+		const html = render({ stickyList: false });
+		expect(html).not.toContain("sticky");
+		expect(html).toContain("expanded:grid-cols-[var(--pane-list)_minmax(0,1fr)]");
+	});
+
 	it("labels the list pane as an aside", () => {
 		expect(render()).toMatch(/<aside aria-label="목록 판"/);
 	});
