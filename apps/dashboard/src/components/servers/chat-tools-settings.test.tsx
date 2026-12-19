@@ -64,12 +64,12 @@ describe("chat-tools split screens", () => {
 		const headSwitch = host.querySelector<HTMLElement>('[role="switch"][aria-label="이모지 확대 서버 기본값"]')!;
 		expect(headSwitch.getAttribute("aria-checked")).toBe("false");
 		expect(host.textContent).toContain("기본값 · 꺼짐");
-		expect(host.textContent).not.toContain("어느 채널에서도 동작하지 않아요.");
+		expect(host.textContent).toContain("어느 채널에서도 동작하지 않아요.");
 		expect(host.textContent).toContain("활성 채널 0 / 3");
 
 		await act(async () => headSwitch.click());
 		expect(fetchMock).not.toHaveBeenCalled();
-		expect(document.body.textContent).toContain("기본값 적용 채널 3개 켜짐으로 변경");
+		expect(document.body.textContent).toContain("기본값을 따르는 채널 3개가 켜짐으로 바뀌어요.");
 
 		await act(async () => buttonByText("켜짐으로 변경")!.click());
 		expect(fetchMock).toHaveBeenCalledTimes(1);
