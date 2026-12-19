@@ -251,7 +251,7 @@ function ServerNavItem({
 
 export function ServerFeatureSidebar({ header, label = SERVER_NAV_LABEL, variant = "card", ...listProps }: ServerFeatureSidebarProps) {
   if (variant === "window") {
-    // The app-shell column under ShellTopBar: only the feature list scrolls.
+    // The app-shell column under the navbar: only the feature list scrolls.
     return (
       <nav className="flex w-full flex-col gap-3 bg-surface-1 p-3 expanded:sticky expanded:top-(--navbar-h) expanded:h-[calc(100svh-var(--navbar-h))] expanded:border-r expanded:border-border-subtle" aria-label={label}>
         {header && <div className="shrink-0">{header}</div>}

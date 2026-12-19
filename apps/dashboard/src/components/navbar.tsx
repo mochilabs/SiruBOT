@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { m, useReducedMotion } from "framer-motion";
 import { LogOut, Search, ShieldCheck } from "lucide-react";
@@ -36,7 +35,6 @@ export function Navbar() {
   const serversHref = useLastServerHref();
   const { mounted, currentTheme, toggleTheme } = useThemeToggle();
   const reduce = useReducedMotion();
-  const serverContext = /^\/servers\/[^/]+/.test(usePathname());
 
   const scrolled = useUIStore((s) => s.scrolled);
   const updateScrollState = useUIStore((s) => s.updateScrollState);
@@ -105,7 +103,7 @@ export function Navbar() {
                   className="object-cover"
                 />
               </div>
-              <span className={`font-title translate-y-[0.1em] text-2xl font-normal tracking-[-0.02em] text-foreground ${serverContext ? "max-sm:hidden" : ""}`}>시루봇</span>
+              <span className="font-title translate-y-[0.1em] text-2xl font-normal tracking-[-0.02em] text-foreground">시루봇</span>
             </Link>
             <div id={NAVBAR_CONTEXT_SLOT_ID} className="min-w-0 empty:hidden max-md:ml-auto" />
           </div>
@@ -133,7 +131,7 @@ export function Navbar() {
                   href={href}
                   onClick={(event) => handleNavPillClick(href, event)}
                   aria-current={active ? "page" : undefined}
-                  className={`relative whitespace-nowrap px-2.5 py-2 rounded-menu text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-3.5 ${active
+                  className={`relative whitespace-nowrap px-2.5 py-2 rounded-menu text-[0.8125rem] font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-3.5 ${active
                       ? "text-accent-foreground"
                       : "text-muted-foreground state-layer [--state-color:var(--primary-control)] hover:text-primary-text"
                     }`}

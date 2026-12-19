@@ -9,7 +9,7 @@ import { LayoutGrid, Power, ShieldAlert } from "lucide-react";
 import { ListDetailLayout } from "@/components/layout/list-detail-layout";
 import { DockSearchRegistration } from "@/components/navbar/dock-menu";
 import { NavbarContextPortal, NavbarMenuButton } from "@/components/navbar/navbar-slots";
-import { ShellCorner, ShellTopBar, useAppShell } from "@/components/navbar/sidebar-chrome";
+import { ShellCorner, useAppShell } from "@/components/navbar/sidebar-chrome";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -274,7 +274,6 @@ export function ServerDashboard({
       {switcher && <NavbarContextPortal><div className="min-w-0 md:hidden">{switcher}</div></NavbarContextPortal>}
       <NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
       <DockSearchRegistration onOpenMenu={openMenu} menuOpen={menuOpen} />
-      {manageable && <ShellTopBar />}
       <ListDetailLayout
         compactView="detail"
         className="expanded:gap-0"

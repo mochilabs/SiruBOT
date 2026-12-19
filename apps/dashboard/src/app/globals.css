@@ -753,15 +753,28 @@
 	--navbar-h: 4rem;
 }
 
-/* 앱 셸(서버 대시보드): 넓은 화면에서는 위쪽 navbar 대신 ShellTopBar가 로고·메뉴·계정을 맡아요.
-   navbar 높이에 맞춘 오프셋은 본문 위 ShellTopBar 높이를 따라요. sidebar-chrome.tsx의 useAppShell이 켜요. */
+/* 앱 셸(서버 대시보드): 넓은 화면에서는 같은 navbar가 화면 끝까지 펼쳐지고 사이드바 색을 입어요.
+   아래 선은 사이드바 오른쪽 끝부터만 그어서 navbar와 사이드바가 한 면처럼 이어져요. sidebar-chrome.tsx의 useAppShell이 켜요. */
 @media (width >= 52.5rem) {
-	html[data-app-shell] {
-		--navbar-h: 3.5rem; /* ShellTopBar (h-14) */
+	html[data-app-shell] [data-site-chrome="top"] {
+		background-color: var(--surface-1);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
 	}
 
-	html[data-app-shell] [data-site-chrome="top"] {
-		display: none;
+	html[data-app-shell] [data-site-chrome="top"]::after {
+		content: "";
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		left: calc(var(--pane-list) - 1px);
+		height: 1px;
+		background-color: var(--color-border-subtle);
+	}
+
+	html[data-app-shell] [data-site-chrome="top"] > nav > div {
+		max-width: none;
+		padding-inline: 1rem;
 	}
 }
 
