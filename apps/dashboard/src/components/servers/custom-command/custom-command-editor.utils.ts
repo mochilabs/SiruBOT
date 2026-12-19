@@ -63,7 +63,7 @@ export function validateEditorDraft(draft: EditorDraft): string | null {
 		return "슬래시 명령어 설명을 입력해 주세요.";
 	}
 	if (draft.steps.length < 1) return "스텝을 1개 이상 추가해 주세요.";
-	if (draft.steps.length > CUSTOM_COMMAND_MAX_STEPS) return `스텝은 최대 ${CUSTOM_COMMAND_MAX_STEPS}개까지 가능해요.`;
+	if (draft.steps.length > CUSTOM_COMMAND_MAX_STEPS) return `스텝은 최대 ${CUSTOM_COMMAND_MAX_STEPS}개까지 넣을 수 있어요.`;
 	if (hasRoleAction(draft.steps) && (draft.access === null || draft.access.mode === "everyone")) {
 		return "역할 변경 스텝에는 실행 제한이 필요해요.";
 	}

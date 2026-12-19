@@ -63,7 +63,7 @@ export const POST = createGuildApiHandler({
     );
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "올바르지 않은 곡 정보" },
+        { error: "추가할 곡 정보가 올바르지 않아요." },
         { status: 400 },
       );
     }
@@ -87,7 +87,7 @@ export const POST = createGuildApiHandler({
 
       if (!videoId) {
         return NextResponse.json(
-          { error: "올바르지 않은 YouTube 링크" },
+          { error: "유튜브 주소가 올바르지 않아요. 링크를 다시 확인해 주세요." },
           { status: 400 },
         );
       }
@@ -137,7 +137,7 @@ export const POST = createGuildApiHandler({
 
     if (!finalTrackId) {
       return NextResponse.json(
-        { error: "올바르지 않은 곡 정보" },
+        { error: "추가할 곡 정보가 올바르지 않아요." },
         { status: 400 },
       );
     }
@@ -251,7 +251,7 @@ export const DELETE = createGuildApiHandler({
 
     if (!Number.isInteger(position) || position < 0) {
       return NextResponse.json(
-        { error: "올바르지 않은 곡 위치" },
+        { error: "삭제할 곡의 순서가 올바르지 않아요." },
         { status: 400 },
       );
     }

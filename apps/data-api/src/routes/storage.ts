@@ -22,7 +22,7 @@ export function registerStorageProxyRoutes(fastify: FastifyInstance, deps: Stora
 	const authKey = deps.storageAuthKey ?? '';
 	const keys: TranscriptKeys = deps.keys ?? { primary: null, candidates: [] };
 
-	const unavailable = (reply: FastifyReply) => reply.code(503).send({ error: 'storage_unavailable', message: '저장소 미설정' });
+	const unavailable = (reply: FastifyReply) => reply.code(503).send({ error: 'storage_unavailable', message: '저장소가 설정되지 않았어요.' });
 
 	fastify.addContentTypeParser('application/gzip', { parseAs: 'buffer' }, (_request, body, done) => {
 		done(null, body);
@@ -31,8 +31,8 @@ export function registerStorageProxyRoutes(fastify: FastifyInstance, deps: Stora
 	const uploadTranscript = async (request: FastifyRequest<{ Params: { '*': string } }>, reply: FastifyReply) => {
 		if (!base || !authKey) return unavailable(reply);
 		const key = request.params['*'];
-		if (!TRANSCRIPT_KEY_PATTERN.test(key)) return reply.code(400).send({ error: '올바르지 않은 대화 기록 키' });
-		if (!Buffer.isBuffer(request.body) || request.body.length === 0) return reply.code(400).send({ error: '요청 본문 필요' });
+		if (!TRANSCRIPT_KEY_PATTERN.test(key)) return reply.code(400).send({ error: '대화 기록 키 형식이 올바르지 않아요.' });
+		if (!Buffer.isBuffer(request.body) || request.body.length === 0) return reply.code(400).send({ error: '요청 본문이 필요해요.' });
 
 		try {
 			const res = await fetch(`${base}/${TICKET_TRANSCRIPT_BUCKET}/${key}`, {
@@ -42,12 +42,12 @@ export function registerStorageProxyRoutes(fastify: FastifyInstance, deps: Stora
 				signal: AbortSignal.timeout(15_000)
 			});
 			if (!res.ok) {
-				return reply.code(502).send({ error: 'storage_write_failed', message: '대화 기록 업로드 실패' });
+				return reply.code(502).send({ error: 'storage_write_failed', message: '대화 기록을 저장소에 올리지 못했어요.' });
 			}
 			const saved = (await res.json().catch(() => ({}))) as { key?: unknown; size?: unknown };
 			return reply.code(201).send({ key: typeof saved.key === 'string' ? saved.key : key, url: null });
 		} catch {
-			return reply.code(502).send({ error: 'storage_unreachable', message: '저장소 연결 실패' });
+			return reply.code(502).send({ error: 'storage_unreachable', message: '저장소에 연결하지 못했어요.' });
 		}
 	};
 
@@ -57,22 +57,22 @@ export function registerStorageProxyRoutes(fastify: FastifyInstance, deps: Stora
 	fastify.get<{ Params: { '*': string } }>('/v1/storage/transcripts/*', async (request, reply) => {
 		if (!base || !authKey) return unavailable(reply);
 		const key = request.params['*'];
-		if (!TRANSCRIPT_KEY_PATTERN.test(key)) return reply.code(400).send({ error: '올바르지 않은 대화 기록 키' });
+		if (!TRANSCRIPT_KEY_PATTERN.test(key)) return reply.code(400).send({ error: '대화 기록 키 형식이 올바르지 않아요.' });
 
 		try {
 			const res = await fetch(`${base}/${TICKET_TRANSCRIPT_BUCKET}/${key}`, {
 				headers: { authorization: authKey },
 				signal: AbortSignal.timeout(15_000)
 			});
-			if (res.status === 404) return reply.code(404).send({ error: 'transcript_not_found', message: '대화 기록 없음' });
-			if (!res.ok) return reply.code(502).send({ error: 'storage_read_failed', message: '대화 기록 불러오기 실패' });
+			if (res.status === 404) return reply.code(404).send({ error: 'transcript_not_found', message: '대화 기록이 없어요.' });
+			if (!res.ok) return reply.code(502).send({ error: 'storage_read_failed', message: '대화 기록을 불러오지 못했어요.' });
 			const stored = Buffer.from(await res.arrayBuffer());
 			// 암호화 도입 전에 올라간 대화록은 gzip 평문이라 그대로 돌려줘요.
 			const body = isEncryptedBytes(stored) ? decryptBytes(stored, keys.candidates) : stored;
-			if (!body) return reply.code(502).send({ error: 'transcript_decrypt_failed', message: '대화 기록 복호화 실패' });
+			if (!body) return reply.code(502).send({ error: 'transcript_decrypt_failed', message: '대화 기록을 열지 못했어요.' });
 			return reply.header('content-type', 'application/gzip').header('cache-control', 'no-store').send(body);
 		} catch {
-			return reply.code(502).send({ error: 'storage_unreachable', message: '저장소 연결 실패' });
+			return reply.code(502).send({ error: 'storage_unreachable', message: '저장소에 연결하지 못했어요.' });
 		}
 	});
 }

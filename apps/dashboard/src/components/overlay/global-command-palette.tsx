@@ -123,7 +123,7 @@ export function GlobalCommandPalette() {
 			<Command>
 				<CommandInput placeholder="페이지 또는 서버 검색" />
 				<CommandList>
-					<CommandEmpty>검색 결과 없음</CommandEmpty>
+					<CommandEmpty>검색 결과가 없어요. 다른 이름으로 검색해 주세요.</CommandEmpty>
 					<CommandGroup heading="이동">
 						{items.map((item) => (
 							<CommandItem key={item.id} value={item.id} keywords={[item.label]} onSelect={handleSelect}>

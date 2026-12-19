@@ -34,7 +34,7 @@ export function VoiceServerSection() {
 							<SkeletonLine width="4rem" height="h-7" />
 						</div>
 					) : (
-						<p className="text-sm text-muted-foreground">음성 서버 상태 불러오기 실패</p>
+						<p className="text-sm text-muted-foreground">음성 서버 상태를 불러오지 못했어요.</p>
 					)}
 				</Card>
 			</section>

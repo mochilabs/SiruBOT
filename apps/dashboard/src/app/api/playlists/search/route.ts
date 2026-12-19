@@ -16,7 +16,7 @@ export const GET = createGuildApiHandler({
 
 		const result = await forwardDataApiGet<{ tracks: SearchedTrack[] }>(`/v1/youtube/search?query=${encodeURIComponent(parsed.data.query)}&limit=30`);
 		if (!result.ok) {
-			return dataApiFailResponse(result, "검색 결과 불러오기 실패");
+			return dataApiFailResponse(result, "검색 결과를 불러오지 못했어요.");
 		}
 
 		return NextResponse.json({

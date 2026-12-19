@@ -121,7 +121,7 @@ export function defaultStateText(toggle: ChannelToggle, channels: readonly Toggl
 
 /** "활성 채널 70 / 73" */
 export function countsSentence(counts: ChannelToggleCounts): string {
-	if (counts.total === 0) return "텍스트 채널 없음";
+	if (counts.total === 0) return "텍스트 채널이 아직 없어요.";
 	return `활성 채널 ${counts.on} / ${counts.total}`;
 }
 

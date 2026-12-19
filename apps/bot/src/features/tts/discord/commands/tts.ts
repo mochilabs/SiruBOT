@@ -29,7 +29,7 @@ export class TtsCommand extends Command {
 						.setName('on')
 						.setNameLocalizations({ ko: '켜기' })
 						.setDescription('Enable TTS reading for this channel.')
-						.setDescriptionLocalizations({ ko: '현재 채널에서 보낸 메시지를 읽어드려요.' })
+						.setDescriptionLocalizations({ ko: '현재 채널에서 보낸 메시지를 읽어요.' })
 				)
 				.addSubcommand((sub) =>
 					sub
@@ -168,7 +168,7 @@ export class TtsCommand extends Command {
 		if (subcommand === 'on' && !this.container.ttsService.isEnabled()) {
 			throw new UserError({
 				identifier: 'tts_service_disabled',
-				message: `${emoji('error')} TTS 서버가 연결되어 있지 않아서 낭독을 켤 수 없어요. 잠시 후 다시 시도해 주세요.`,
+				message: `${emoji('error')} TTS 서버에 연결하지 못해서 낭독을 켤 수 없어요. 잠시 후 다시 시도해 주세요.`,
 				context: { ephemeral: true }
 			});
 		}
@@ -186,7 +186,7 @@ export class TtsCommand extends Command {
 			if (enabled && !this.container.ttsService.isEnabled()) {
 				throw new UserError({
 					identifier: 'tts_service_disabled',
-					message: `${emoji('error')} TTS 서버가 연결되어 있지 않아서 ${label} 알림을 켤 수 없어요.`,
+					message: `${emoji('error')} TTS 서버에 연결하지 못해서 ${label} 알림을 켤 수 없어요.`,
 					context: { ephemeral: true }
 				});
 			}
@@ -199,7 +199,7 @@ export class TtsCommand extends Command {
 					settingResultView({
 						icon: 'speech',
 						title: `음성 채널 ${label} 알림 ${enabled ? '켜짐' : '꺼짐'}`,
-						details: enabled ? [`봇이 있는 음성 채널에서 누군가 ${subcommand === 'join' ? '들어오면' : '나가면'} 이름을 읽어드려요.`] : []
+						details: enabled ? [`봇이 있는 음성 채널에서 누군가 ${subcommand === 'join' ? '들어오면' : '나가면'} 이름을 읽어요.`] : []
 					})
 				]
 			});

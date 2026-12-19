@@ -57,7 +57,7 @@ export function RolePanelImageField({
         const asset = await uploadAssetFile(guildId, file);
         setImageUrl(asset.url);
       } catch (err) {
-        notifyApiError(err, "이미지 업로드 실패");
+        notifyApiError(err, "이미지를 올리지 못했어요.");
       }
     });
   };

@@ -140,7 +140,7 @@ function LivePlayerSession({ guildId, compact, leading, visible }: { guildId: st
       />
       {!compact && (
         <p className="text-xs text-muted-foreground">
-          컨트롤러 명령은 봇이 음성 채널에 들어가 있을 때만 적용돼요. 검색, 재생, 기록은{" "}
+          봇이 음성 채널에 들어가 있으면 컨트롤러 명령을 쓸 수 있어요. 검색, 재생, 기록은{" "}
           <Link
             href={`/player/${guildId}`}
             className="font-semibold text-primary-text hover:underline"

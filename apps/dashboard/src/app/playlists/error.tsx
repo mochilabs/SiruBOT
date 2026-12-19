@@ -11,7 +11,7 @@ export default function PlaylistsError({
 }) {
 	return (
 		<ErrorScreen
-			title="플레이리스트 불러오기 실패"
+			title="플레이리스트를 불러오지 못했어요"
 			message={userFacingErrorMessage(error)}
 			onRetry={reset}
 		/>

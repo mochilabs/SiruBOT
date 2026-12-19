@@ -135,7 +135,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 					<CollectionEmpty
 						icon={Bell}
 						title="등록된 알림이 없어요"
-						description="유튜브 업로드와 치지직, 트위치 방송 시작을 디스코드 채널로 보내는 알림을 만들어 보세요."
+						description="유튜브 업로드와 치지직·트위치 방송 시작을 Discord 채널로 보내는 알림을 만들어 보세요."
 						action={addButton}
 					/>
 				) : (
@@ -212,9 +212,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 								>
 									{subscription.status === "failed" && (
 										<WarningBox>
-											이 알림은 전송에 계속 실패하고 있어요. 웹훅이나 대상 채널이 삭제되었을 수 있어요. 채널을 확인한 뒤 알림을
-											삭제하고 다시 추가해 주세요.
-										</WarningBox>
+											이 알림은 전송에 계속 실패하고 있어요. 웹훅이나 대상 채널이 삭제됐을 수 있어요. 채널을 확인한 뒤 알림을 삭제하고 다시 추가해 주세요.</WarningBox>
 									)}
 								</CollectionRow>
 							);

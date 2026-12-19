@@ -23,7 +23,7 @@ export const GET = createGuildApiHandler({
   handler: async ({ request, authz }) => {
     const uri = playerWebPlayUriSchema.safeParse(new URL(request.url).searchParams.get("uri"));
     if (!uri.success) {
-      return NextResponse.json({ error: "올바르지 않은 곡 주소" }, { status: 400 });
+      return NextResponse.json({ error: "곡 주소가 올바르지 않아요." }, { status: 400 });
     }
     const track = await db.track.findFirst({ where: { url: uri.data }, select: { id: true } });
     if (!track) return NextResponse.json<PlayerFavoriteState>({ trackId: null, favorite: false });
@@ -40,12 +40,12 @@ export const POST = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "player-favorite",
   schema: favoriteSchema,
-  invalidMessage: "올바르지 않은 곡 정보",
+  invalidMessage: "추가할 곡 정보가 올바르지 않아요.",
   handler: async ({ authz, data }) => {
     const track = await db.track.findFirst({ where: { url: data.uri } });
     if (!track) {
       return NextResponse.json(
-        { error: "아직 곡 정보가 저장되지 않았어요." },
+        { error: "아직 곡 정보가 저장되지 않았어요. 잠시 후 다시 시도해 주세요." },
         { status: 404 },
       );
     }

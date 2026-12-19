@@ -50,8 +50,7 @@ function PlayResult({
       <Subtext>
         <span className="inline-flex items-center gap-1.5">
           <SiruIcon name="musicNote" size={12} />
-          노래를 대기열 4번에 추가했어요.
-        </span>
+          노래를 대기열 4번째에 추가했어요.</span>
       </Subtext>
       <Section thumbnail={featured.thumbnail}>
         <Heading>
@@ -267,7 +266,7 @@ function NowPlayingResult({
         </DiscordButton>
       </div>
       <Separator />
-      <Footer left={<NodeMeta />} right="다음 곡 3곡 대기 중" />
+      <Footer left={<NodeMeta />} right="다음 3곡 대기 중" />
     </Container>
   );
 }
@@ -304,8 +303,7 @@ function PlaylistResult() {
         <Heading>
           <span className="inline-flex items-center gap-1.5">
             <SiruIcon name="scroll" size={14} />
-            재생목록의 노래 12곡이 추가되었어요.
-          </span>
+            플레이리스트의 12곡을 추가했어요.</span>
         </Heading>
         <Subtext>
           <strong className="font-semibold text-discord-text">내 노래모음</strong> · 약 {Math.round((total * 3) / 60)}분
@@ -519,7 +517,7 @@ export function commandResult(
     case "/주사위":
       return <DiceResult clicked={clicked} onInteract={onInteract} />;
     case "/tts 말하기":
-      return <TextResult title="재생 중인 곡 위에 문장을 읽어드려요." note="“5분 뒤에 시작할게요”" />;
+      return <TextResult title="재생 중인 곡 위에 문장을 읽어요." note="“5분 뒤에 시작할게요”" />;
     case "/출석":
       return <TextResult title="출석 완료! 12일 연속 출석 중이에요." note="내일 다시 출석하면 스트릭이 이어져요." />;
     default:

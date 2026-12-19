@@ -10,7 +10,7 @@ import { ThemeColorSync } from "@/components/theme-color-sync";
 import { Toaster } from "@/components/ui/toast";
 import { createApiFetcher } from "@/lib/swr";
 
-const defaultFetcher = createApiFetcher<unknown>("요청 처리 실패");
+const defaultFetcher = createApiFetcher<unknown>("요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
 
 export function Providers({ children }: { children: React.ReactNode }) {
 	return (

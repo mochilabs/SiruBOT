@@ -19,7 +19,7 @@ type RedisClient = NonNullable<ReturnType<typeof sharedCache.getClient>>;
 function requireRedis(reply: ReplySink): RedisClient | null {
 	const client = sharedCache.getClient();
 	if (!client) {
-		reply.code(503).send({ error: 'redis_unavailable', message: '장애 공지 저장소 연결 불가. 잠시 후 다시 시도해 주세요.' });
+		reply.code(503).send({ error: 'redis_unavailable', message: '지금은 장애 공지를 처리할 수 없어요. 잠시 후 다시 시도해 주세요.' });
 		return null;
 	}
 	return client;

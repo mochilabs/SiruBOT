@@ -265,8 +265,8 @@ function ModuleFeatureGroup({
 		key: `module:${moduleId}`,
 		label: `${group.label} 모듈`,
 		checked: enabled,
-		onCopy: `${group.label} 모듈 켜짐`,
-		offCopy: `${group.label} 모듈 꺼짐`,
+		onCopy: `${group.label} 모듈을 켰어요.`,
+		offCopy: `${group.label} 모듈을 껐어요.`,
 		onOptimistic: (next) => {
 			previousDisabledRef.current = summary.disabledModules;
 			baseDisabledRef.current = summary.disabledModules;

@@ -277,7 +277,7 @@ export const customCommandSpecSchemaV2 = specObjectV2.superRefine((spec, ctx) =>
 		if (step.type === 'add_role' || step.type === 'remove_role') hasRoleAction = true;
 	});
 	if (hasRoleAction && (spec.access === undefined || spec.access.mode === 'everyone')) {
-		ctx.addIssue({ code: 'custom', message: '역할 변경 액션은 실행 제한(역할/권한)이 필요해요.' });
+		ctx.addIssue({ code: 'custom', message: '역할 변경 스텝에는 실행 제한(역할/권한)이 필요해요.' });
 	}
 	if (totalDelaySeconds(spec.steps) > CUSTOM_COMMAND_MAX_TOTAL_DELAY_SECONDS) {
 		ctx.addIssue({ code: 'custom', message: `대기 시간 합계는 ${CUSTOM_COMMAND_MAX_TOTAL_DELAY_SECONDS}초를 넘길 수 없어요.` });

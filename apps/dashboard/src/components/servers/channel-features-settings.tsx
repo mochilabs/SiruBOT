@@ -218,7 +218,7 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 			) : !list ? (
 				<p className="text-sm text-muted-foreground">채널 목록을 불러오는 중...</p>
 			) : list.channels.length === 0 ? (
-				<EmptyState size="sm" icon={Hash} title="텍스트 채널이 아직 없어요" description="디스코드에서 텍스트 채널을 만들면 여기에 보여요." />
+				<EmptyState size="sm" icon={Hash} title="텍스트 채널이 아직 없어요" description="Discord에서 텍스트 채널을 만들면 여기에 보여요." />
 			) : (
 				<ListDetailLayout list={tree} detail={detail} splitAt="large" compactView={showDetail ? "detail" : "list"} listLabel="채널 목록" />
 			)}
@@ -415,8 +415,8 @@ function ChannelFeatureRow({ channel, feature, moduleOff }: { channel: ToggleCha
 		label: `#${channel.name} ${feature.label}`,
 		checked: on,
 		// Switching an exception to the default value is the same as "기본값으로": the channel value is cleared.
-		onCopy: exception && toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label} 켜짐으로 바꿨어요.`,
-		offCopy: exception && !toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label} 꺼짐으로 바꿨어요.`,
+		onCopy: exception && toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label}을(를) 켰어요.`,
+		offCopy: exception && !toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label}을(를) 껐어요.`,
 		onOptimistic: (next) => {
 			before.current = feature.toggle;
 			feature.apply(setChannelToggleValue(before.current, channel.id, channelSwitchValue(before.current, next)));

@@ -12,7 +12,7 @@ const querySchema = z.object({
   size: z.coerce.number().int().min(1).max(20).default(10),
 });
 
-const FALLBACK = "치지직 채널 검색 실패";
+const FALLBACK = "치지직 채널을 검색하지 못했어요.";
 
 export const GET = createGuildApiHandler({
   role: "manage",
@@ -26,7 +26,7 @@ export const GET = createGuildApiHandler({
       size: url.searchParams.get("size") ?? undefined,
     });
     if (!parsed.success) {
-      return NextResponse.json({ error: "올바르지 않은 요청 형식" }, { status: 400 });
+      return NextResponse.json({ error: "요청 형식이 올바르지 않아요." }, { status: 400 });
     }
 
     const query = new URLSearchParams({

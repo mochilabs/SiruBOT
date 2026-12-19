@@ -110,7 +110,7 @@ export class SocialSubscriptionService {
 		};
 		const { webhookId, webhookToken, error: hubError } = await this.deps.hub.requestWebhookCreate(hubRequest);
 		if (hubError || !webhookId || !webhookToken) {
-			return { ok: false, status: 502, error: 'webhook_create_failed', message: hubError ?? '알림 웹훅 생성 실패' };
+			return { ok: false, status: 502, error: 'webhook_create_failed', message: hubError ?? '웹훅을 만들지 못했어요.' };
 		}
 
 		try {
@@ -133,7 +133,7 @@ export class SocialSubscriptionService {
 		} catch (error) {
 			void deleteDiscordWebhook(webhookId, webhookToken, this.deps.fetchFn);
 			if (prismaErrorCode(error) === 'P2002') {
-				return { ok: false, status: 409, error: 'duplicate_subscription', message: '이미 등록된 알림' };
+				return { ok: false, status: 409, error: 'duplicate_subscription', message: '이미 등록된 알림이에요.' };
 			}
 			throw error;
 		}
@@ -151,7 +151,7 @@ export class SocialSubscriptionService {
 			return { ok: true, subscription: publicSubscription(row) };
 		} catch (error) {
 			if (prismaErrorCode(error) === 'P2025') {
-				return { ok: false, status: 404, error: 'subscription_not_found', message: '알림 구독 없음' };
+				return { ok: false, status: 404, error: 'subscription_not_found', message: '알림 구독을 찾을 수 없어요.' };
 			}
 			throw error;
 		}
@@ -160,7 +160,7 @@ export class SocialSubscriptionService {
 	public async remove(db: PrismaClient, guildId: string, id: string): Promise<{ ok: true } | SubscriptionFailure> {
 		const row = await db.socialSubscription.findFirst({ where: { id, guildId } });
 		if (!row) {
-			return { ok: false, status: 404, error: 'subscription_not_found', message: '알림 구독 없음' };
+			return { ok: false, status: 404, error: 'subscription_not_found', message: '알림 구독을 찾을 수 없어요.' };
 		}
 		// Twitch EventSub 구독은 스트리머 단위라 공유돼요. 마지막 활성 구독일 때만 해지해요.
 		const remainingTwitch =

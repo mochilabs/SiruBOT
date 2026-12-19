@@ -54,7 +54,7 @@ describe('notifier error contract', () => {
 		const app = await build();
 		const res = await app.inject({ method: 'GET', url: '/v1/unknown' });
 		expect(res.statusCode).toBe(404);
-		expect(res.json()).toEqual({ error: 'not_found', message: '요청한 리소스를 찾을 수 없어요.' });
+		expect(res.json()).toEqual({ error: 'not_found', message: '요청한 항목을 찾을 수 없어요.' });
 	});
 
 	it('JSON 본문 파싱 실패는 400 invalid_params shape예요', async () => {

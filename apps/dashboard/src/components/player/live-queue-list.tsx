@@ -115,7 +115,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
     setPendingKey(key);
     const result = await sendPlayerCommand(guildId, action, params).finally(() => setPendingKey(null));
     if (!result.ok) {
-      toast.error(result.message ?? "명령 전달 실패");
+      toast.error(result.message ?? "명령을 전달하지 못했어요.");
       void refreshVoiceContext();
       return false;
     }
@@ -135,7 +135,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
     const task = async () => {
       const result = await sendPlayerCommand(guildId, action, params);
       if (!result.ok) {
-        toast.error(result.message ?? "명령 전달 실패");
+        toast.error(result.message ?? "명령을 전달하지 못했어요.");
         setOptimistic(null);
         void refreshVoiceContext();
       }
@@ -178,7 +178,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
               title={controlBlocked ? CONTROL_BLOCKED_HINT : "대기열 섞기"}
               onClick={() => {
                 pendingShuffleRef.current = true;
-                void runQueueAction("shuffle", "queue-shuffle", undefined, "대기열 셔플됨").then((ok) => {
+                void runQueueAction("shuffle", "queue-shuffle", undefined, "대기열을 섞었어요.").then((ok) => {
                   if (!ok) pendingShuffleRef.current = false;
                 });
               }}
@@ -203,7 +203,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
         <EmptyState
           icon={ListMusic}
           size="sm"
-          title="대기열 비어 있음"
+          title="대기열이 비어 있어요"
           className="bg-transparent p-6"
         />
       ) : (
@@ -362,7 +362,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
         loading={pendingKey === "clear"}
         onClose={() => setConfirmClear(false)}
         onConfirm={() =>
-          void runQueueAction("clear", "queue-clear", undefined, "대기열 비워짐").then(() => setConfirmClear(false))
+          void runQueueAction("clear", "queue-clear", undefined, "대기열을 비웠어요.").then(() => setConfirmClear(false))
         }
       >
         대기 중인 {queueLength}곡을 모두 삭제해요.

@@ -182,7 +182,7 @@ export function createMusicSettingsTools(
 				if (hasPlayer) {
 					updated.repeat = (await withAppError(() => deps.getMusic().setRepeat(musicActor(ctx, deps.musicPort), repeat))).mode;
 				} else {
-					if (!isRepeatMode(repeat)) throw new Error('잘못된 반복 모드 값이에요.');
+					if (!isRepeatMode(repeat)) throw new Error('반복 모드 값이 올바르지 않아요.');
 					updated.repeat = await deps.settings.setRepeat(guildId, repeat);
 				}
 			}

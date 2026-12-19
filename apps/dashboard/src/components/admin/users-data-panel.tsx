@@ -32,7 +32,7 @@ interface AdminUserSummary {
 	updatedAt: string;
 }
 
-const usersFetcher = createApiFetcher<{ users: AdminUserSummary[] }>("유저 목록 불러오기 실패");
+const usersFetcher = createApiFetcher<{ users: AdminUserSummary[] }>("사용자 목록을 불러오지 못했어요.");
 
 export function UsersDataPanel() {
 	const [query, setQuery] = useState("");
@@ -51,8 +51,8 @@ export function UsersDataPanel() {
 		<div className="space-y-6">
 			<Card padding="md" className="space-y-5">
 				<PanelHeader
-					title="유저 프로필과 AI 기억 데이터 수정"
-					description="프로필·AI 장기·단기 기억 조회 및 편집"
+					title="사용자 프로필과 AI 기억 데이터 수정"
+					description="사용자별 한줄 소개와 생일, 시루 AI 장기 기억(MEMORY.md)과 단기 대화 기억을 조회하고 편집해요."
 				/>
 
 				<div className="flex flex-col gap-3 sm:flex-row">
@@ -63,8 +63,8 @@ export function UsersDataPanel() {
 						<InputGroupInput
 							value={query}
 							onChange={(e) => setQuery(e.target.value)}
-							placeholder="유저 ID 또는 한줄 소개 검색"
-							aria-label="유저 검색"
+							placeholder="사용자 ID 또는 한 줄 소개로 검색"
+							aria-label="사용자 검색"
 						/>
 					</InputGroup>
 
@@ -76,16 +76,16 @@ export function UsersDataPanel() {
 							if (/^\d{17,20}$/.test(trimmed)) {
 								setSelectedUserId(trimmed);
 							} else {
-								toast.error("올바른 17~20자리 Discord 유저 ID 입력 필요");
+								toast.error("올바른 17~20자리 Discord 사용자 ID를 입력해 주세요.");
 							}
 						}}
 					>
 						<Input
 							value={directId}
 							onChange={(e) => setDirectId(e.target.value)}
-							placeholder="유저 ID 직접 열기 (17~20자리)"
+							placeholder="사용자 ID 직접 열기 (17~20자리)"
 							className="w-56 font-mono text-xs"
-							aria-label="유저 ID 직접 열기"
+							aria-label="사용자 ID 직접 열기"
 						/>
 						<Button type="submit" variant="secondary" size="md">
 							열기
@@ -100,7 +100,7 @@ export function UsersDataPanel() {
 					</div>
 				) : error && !data ? (
 					<WarningBox>
-						유저 목록 불러오기 실패 ({error.message}) <RetryLink onRetry={() => void mutate()} />
+						사용자 목록을 불러오지 못했어요. ({error.message}) <RetryLink onRetry={() => void mutate()} />
 					</WarningBox>
 				) : users.length === 0 ? (
 					<EmptyState

@@ -72,8 +72,8 @@ function RolesPanel({
 	return (
 		<BotMessage>
 			<div className="space-y-0.5">
-				<p className="text-sm font-bold text-discord-text">역할을 골라주세요</p>
-				<p className="text-xs text-discord-text-muted">버튼을 누르면 역할이 지급되고, 다시 누르면 해제돼요.</p>
+				<p className="text-sm font-bold text-discord-text">역할을 골라 주세요</p>
+				<p className="text-xs text-discord-text-muted">버튼을 누르면 역할을 받고, 다시 누르면 해제돼요.</p>
 			</div>
 			<div className="flex flex-wrap gap-2">
 				{roles.map((role, index) => {
@@ -87,8 +87,7 @@ function RolesPanel({
 				})}
 			</div>
 			<p className={cn("text-2xs text-discord-text-muted transition-opacity duration-base", selectedRoles.length > 0 ? "opacity-100" : "opacity-0")}>
-				역할 {selectedRoles.length}개를 가지고 있어요. (나에게만 보이는 메시지)
-			</p>
+				역할 {selectedRoles.length}개를 가지고 있어요. (나만 볼 수 있어요)</p>
 		</BotMessage>
 	);
 }

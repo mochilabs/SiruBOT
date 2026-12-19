@@ -6,11 +6,11 @@ import { CUSTOM_COMMAND_SPEC_RULES, generateValidated, type DraftProvider } from
 export const CUSTOM_COMMAND_REFINE_MAX_HISTORY = 16;
 
 export const customCommandRefineRequestSchema = z.object({
-	prompt: z.string().trim().min(1, '수정 지시 입력 필요').max(500),
+	prompt: z.string().trim().min(1, '수정 지시를 입력해 주세요.').max(500),
 	currentSpec: customCommandSpecSchemaV2,
 	history: z
 		.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(1000) }))
-		.max(CUSTOM_COMMAND_REFINE_MAX_HISTORY, `대화 기록 최대 ${CUSTOM_COMMAND_REFINE_MAX_HISTORY}개 초과`)
+		.max(CUSTOM_COMMAND_REFINE_MAX_HISTORY, `대화 기록은 ${CUSTOM_COMMAND_REFINE_MAX_HISTORY}개까지 보낼 수 있어요.`)
 		.default([])
 });
 export type CustomCommandRefineRequest = z.infer<typeof customCommandRefineRequestSchema>;
@@ -18,7 +18,7 @@ export type CustomCommandRefineRequest = z.infer<typeof customCommandRefineReque
 export type CustomCommandRefineResult = { ok: true; spec: CustomCommandSpecV2 } | { ok: false; reason: string };
 
 const REFINE_SYSTEM_PROMPT = [
-	'당신은 디스코드 봇 시루(SiruBOT)의 "커스텀 명령어" 편집기예요. 현재 스펙 JSON과 사용자의 수정 지시를 받아, 지시된 부분만 바꾼 **전체 스펙 JSON**을 만들어요.',
+	'당신은 Discord 봇 시루(SiruBOT)의 "커스텀 명령어" 편집기예요. 현재 스펙 JSON과 사용자의 수정 지시를 받아, 지시된 부분만 바꾼 **전체 스펙 JSON**을 만들어요.',
 	'',
 	'## 출력 형식',
 	'반드시 스펙 객체 하나만 출력해요. 인사·설명·코드 펜스를 붙이지 않아요.',

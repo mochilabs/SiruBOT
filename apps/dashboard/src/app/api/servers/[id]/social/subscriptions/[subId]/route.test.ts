@@ -63,7 +63,7 @@ describe("DELETE 소셜 알림 구독 라우트", () => {
 
 		const res = await callDelete();
 		expect(res.status).toBe(404);
-		await expect(res.json()).resolves.toEqual({ error: "알림 구독 삭제 실패" });
+		await expect(res.json()).resolves.toEqual({ error: "알림 구독을 삭제하지 못했어요." });
 	});
 
 	it("upstream의 한국어 안내 메시지는 그대로 전달해요", async () => {
@@ -84,7 +84,7 @@ describe("DELETE 소셜 알림 구독 라우트", () => {
 
 		const res = await callDelete();
 		expect(res.status).toBe(404);
-		await expect(res.json()).resolves.toEqual({ error: "알림 구독 확인 실패" });
+		await expect(res.json()).resolves.toEqual({ error: "알림 구독을 확인하지 못했어요." });
 		expect(forwardPost).not.toHaveBeenCalled();
 	});
 

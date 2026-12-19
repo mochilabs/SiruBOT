@@ -129,7 +129,7 @@ export function RolePanelCard({
       try {
         const validationError = validateButtonsBeforeSave(buttons, mode);
         if (validationError) {
-          notifyApiError(validationError, "저장 실패");
+          notifyApiError(validationError, "저장하지 못했어요.");
           return;
         }
         const payload = {
@@ -159,8 +159,8 @@ export function RolePanelCard({
         });
         if (!res.ok) {
           notifyApiError(
-            await toApiError(res, "역할 패널 저장 실패"),
-            "저장 실패",
+            await toApiError(res, "역할 패널을 저장하지 못했어요."),
+            "저장하지 못했어요.",
           );
           return;
         }
@@ -169,9 +169,9 @@ export function RolePanelCard({
           setButtons(updated.buttons);
         }
         await onMutate();
-        notifySaved("역할 패널 저장됨");
+        notifySaved("역할 패널을 저장했어요.");
       } catch (err) {
-        notifyApiError(err, "저장 실패");
+        notifyApiError(err, "저장하지 못했어요.");
       }
     });
   };
@@ -214,7 +214,7 @@ export function RolePanelCard({
       <div id={bodyId} hidden={!open} className="space-y-5 pt-5">
         <Field
           label="게시 채널"
-          description="재게시 시 기존 메시지는 삭제돼요."
+          description="다시 게시하면 기존 메시지는 삭제돼요."
         >
           {channelsError ? (
             <ChannelListError error={channelsError} onRetry={reloadChannels} />
@@ -232,7 +232,7 @@ export function RolePanelCard({
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="패널 이름" description="대시보드 표시용">
+          <Field label="패널 이름" description="대시보드에서만 보이는 이름이에요.">
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -244,7 +244,7 @@ export function RolePanelCard({
 
           <Field
             label="패널 제목"
-            description="Discord 메시지 제목"
+            description="Discord에 게시할 패널 제목이에요."
           >
             <Input
               value={title}
@@ -258,7 +258,7 @@ export function RolePanelCard({
 
         <Field
           label="받는 방식"
-          description={`버튼 최대 ${ROLE_PANEL_MAX_BUTTONS}개 · 반응 최대 ${ROLE_PANEL_MAX_REACTIONS}개 (이모지 필수)`}
+          description={`버튼은 최대 ${ROLE_PANEL_MAX_BUTTONS}개, 반응은 이모지가 필수이고 최대 ${ROLE_PANEL_MAX_REACTIONS}개예요. 저장하면 게시된 패널에도 바로 반영돼요.`}
         >
           <Select
             value={mode}
@@ -322,7 +322,7 @@ export function RolePanelCard({
         </Field>
 
         <FeaturePreview>
-          <Field label="디스코드 미리보기">
+          <Field label="Discord 미리보기">
             <RolePanelPreview
               title={title}
               description={description}
@@ -353,7 +353,7 @@ export function RolePanelCard({
                 setSendBurst((n) => n + 1);
                 onPost(postChannelId || null);
               }}
-              title={dirty ? "저장 후 게시 가능" : undefined}
+              title={dirty ? "먼저 변경 사항을 저장한 뒤 게시해 주세요." : undefined}
               disabled={
                 busy ||
                 saving ||

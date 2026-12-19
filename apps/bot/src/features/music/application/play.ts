@@ -27,7 +27,7 @@ export interface PlaySearchOutcome<T, L> {
 
 export const MUSIC_SEARCH_MESSAGES = {
 	empty: () => `${emoji('mag')} 검색 결과가 없어요. 다른 검색어로 다시 시도해 주세요.`,
-	error: () => `${emoji('error')} 음악 검색 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.`,
+	error: () => `${emoji('error')} 음악을 검색하지 못했어요. 잠시 후 다시 시도해 주세요.`,
 	noNode: () => `${emoji('error')} 현재 사용 가능한 노드가 없어요. 잠시 후 다시 시도해 주세요.`
 } as const;
 

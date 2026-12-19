@@ -73,11 +73,9 @@ function NotManageable() {
       className="text-sm text-muted-foreground space-y-2 border-0"
     >
       <p className="flex items-center gap-2 font-bold text-foreground">
-        <ShieldAlert size={16} className="text-warning" /> 서버 관리 권한 필요
-      </p>
+        <ShieldAlert size={16} className="text-warning" /> 설정은 서버 관리자만 변경할 수 있어요.</p>
       <p>
-        서버 관리자(Manage Server) 권한이 필요해요.
-      </p>
+        서버 관리자(Manage Server) 권한이 필요해요. 서버 설정에서 권한을 받은 뒤 다시 시도해 주세요.</p>
     </Card>
   );
 }
@@ -176,9 +174,9 @@ export function ServerDashboard({
       await saveSettings({
         disabledModules: toggleModuleDisabled(disabledModules, activeDisabledModule.id, true),
       });
-      notifySaved(`${activeDisabledModule.label} 모듈 켜짐`);
+      notifySaved(`${activeDisabledModule.label} 모듈을 켰어요.`);
     } catch (err) {
-      notifyApiError(err, "모듈 상태 변경 실패");
+      notifyApiError(err, "모듈 상태를 바꾸지 못했어요.");
     }
   };
 
@@ -335,8 +333,7 @@ export function ServerDashboard({
               계속 편집
             </Button>
             <Button variant="secondary" className="min-h-11" disabled={savingBeforeLeave} onClick={discardAndLeave}>
-              변경 취소
-            </Button>
+              저장하지 않고 이동</Button>
             <Button variant="cta" className="min-h-11" loading={savingBeforeLeave} onClick={() => void saveAndLeave()}>
               저장하기
             </Button>

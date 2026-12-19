@@ -29,9 +29,9 @@ function weatherCodeToTextKo(code: number | null): string {
 	if ([1, 2, 3].includes(code)) return '구름 조금~많음';
 	if ([45, 48].includes(code)) return '안개';
 	if ([51, 53, 55].includes(code)) return '이슬비';
-	if ([56, 57].includes(code)) return '동결 이슬비';
+	if ([56, 57].includes(code)) return '어는 이슬비';
 	if ([61, 63, 65].includes(code)) return '비';
-	if ([66, 67].includes(code)) return '동결 비';
+	if ([66, 67].includes(code)) return '어는 비';
 	if ([71, 73, 75].includes(code)) return '눈';
 	if (code === 77) return '싸락눈';
 	if ([80, 81, 82].includes(code)) return '소나기';

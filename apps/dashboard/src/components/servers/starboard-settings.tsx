@@ -155,7 +155,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 				return true;
 			},
 			(err: unknown) => {
-				notifyApiError(err, "저장에 실패했어요.");
+				notifyApiError(err, "저장하지 못했어요.");
 				return false;
 			},
 		);
@@ -207,7 +207,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 
 						<Field
 							label="이모지"
-							description={`이 이모지가 달린 수를 세요. 서버 커스텀 이모지는 <:이름:ID> 형식으로 붙여넣어 쓸 수 있어요. 기본은 ${STARBOARD_DEFAULT_EMOJI}예요.`}
+							description={`이 이모지가 달린 횟수를 세요. 서버 커스텀 이모지는 <:이름:ID> 형식으로 붙여넣어 쓸 수 있어요. 기본은 ${STARBOARD_DEFAULT_EMOJI}예요.`}
 						>
 							<EmojiPicker value={current.emoji} onChange={(emoji) => patch({ emoji: emoji ?? STARBOARD_DEFAULT_EMOJI })} required disabled={saving} />
 						</Field>
@@ -237,7 +237,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 							description="연령 제한 채널의 메시지는 올리지 않아요."
 							control={<InstantSwitch binding={excludeNsfwToggle} aria-label="NSFW 채널 제외" />}
 						/>
-						<Field label="무시할 채널" description={`선택한 채널의 메시지는 스타보드 대상이 아니에요. 최대 ${STARBOARD_IGNORED_CHANNELS_MAX}개까지 고를 수 있어요.`}>
+						<Field label="무시할 채널" description={`선택한 채널의 메시지는 스타보드에 올리지 않아요. 최대 ${STARBOARD_IGNORED_CHANNELS_MAX}개까지 고를 수 있어요.`}>
 							{channelsError ? (
 								<ChannelListError error={channelsError} onRetry={reloadChannels} />
 							) : (

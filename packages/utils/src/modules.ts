@@ -42,7 +42,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 			{ id: 'counting', summary: '카운팅 채널에서 다 같이 숫자를 이어 세요' },
 			{ id: 'birthday', summary: '생일을 켠 멤버를 정해진 시각에 카드와 함께 축하해요' },
 			{ id: 'starboard', summary: '반응이 많이 달린 메시지를 스타보드 채널에 모아요' },
-			{ id: 'custom-command', summary: '서버가 만든 커스텀 명령에 답해요' },
+			{ id: 'custom-command', summary: '서버가 만든 커스텀 명령어에 답해요' },
 			{ id: 'temp-voice', summary: '입장용 음성 채널에 들어가면 내 음성 채널을 만들어 줘요' }
 		],
 		toggleable: true

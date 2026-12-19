@@ -22,7 +22,7 @@ export default function NotFound() {
 
   return (
     <StatusScreen
-      title="페이지를 찾을 수 없음"
+      title="앗, 없는 주소예요"
       illustration={<NotFoundRoom className="w-full" />}
       actions={
         <>

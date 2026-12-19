@@ -36,7 +36,8 @@ export function botInfoView(stats: BotInfoStats, links: BotInfoLinks = { dashboa
 		.addTextDisplayComponents((t) =>
 			t.setContent(
 				`### ${emoji('robot')} ${BOT_NAME}\n` +
-					`${emoji('sparkle')} 재생, 자동 추천, 믹서, 가사를 지원하는 디스코드 음악 봇이에요.\n` +
+					`${emoji('sparkle')} 재생, 자동 추천, 믹서, 가사를 지원하는 Discord 음악 봇이에요.
+` +
 					`-# ${emoji('box')} 버전 ${versionInfo.getVersion()} (\`${versionInfo.getGitHash()}\`)`
 			)
 		)
@@ -44,7 +45,7 @@ export function botInfoView(stats: BotInfoStats, links: BotInfoLinks = { dashboa
 		.addTextDisplayComponents((t) =>
 			t.setContent(
 				[
-					`${emoji('chart')} **서버** ${guilds.toLocaleString()}개  •  **유저** ${users.toLocaleString()}명`,
+					`${emoji('chart')} **서버** ${guilds.toLocaleString()}개  •  **사용자** ${users.toLocaleString()}명`,
 					`${emoji('music_note')} **활성 플레이어** ${players}개  •  **채널** ${channels.toLocaleString()}개`,
 					`${emoji('disk')} **메모리** ${heapUsedMB}MB / ${heapTotalMB}MB  •  ${emoji('clock')} **업타임** ${uptimeStr}`,
 					`${emoji('link')} **${shardInfo}**  •  ${emoji('radio_wave')} **지연** ${latency}ms`

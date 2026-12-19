@@ -40,7 +40,7 @@ function replyInvalidParams(reply: FastifyReply, message: string) {
 }
 
 function replyDbUnavailable(reply: FastifyReply) {
-	return replyError(reply, 503, 'db_unavailable', '알림 데이터베이스 연결 불가');
+	return replyError(reply, 503, 'db_unavailable', '알림 데이터베이스에 연결할 수 없어요.');
 }
 
 function isValidGuildId(guildId: string): boolean {
@@ -48,8 +48,8 @@ function isValidGuildId(guildId: string): boolean {
 }
 
 function subscriptionParamsError(guildId: string, id: string): string | null {
-	if (!isValidGuildId(guildId)) return '올바르지 않은 서버 ID';
-	if (!SUBSCRIPTION_ID_PATTERN.test(id)) return '올바르지 않은 구독 ID';
+	if (!isValidGuildId(guildId)) return '서버 ID 형식이 올바르지 않아요.';
+	if (!SUBSCRIPTION_ID_PATTERN.test(id)) return '구독 ID 형식이 올바르지 않아요.';
 	return null;
 }
 
@@ -65,7 +65,7 @@ export default async function subscriptionRoutes(fastify: FastifyInstance, optio
 
 	fastify.get<GuildParams>('/v1/guilds/:guildId/social/subscriptions', { preHandler: guard }, async (request, reply) => {
 		const { guildId } = request.params;
-		if (!isValidGuildId(guildId)) return replyInvalidParams(reply, '올바르지 않은 서버 ID');
+		if (!isValidGuildId(guildId)) return replyInvalidParams(reply, '서버 ID 형식이 올바르지 않아요.');
 		const db = getDb();
 		if (!db) return replyDbUnavailable(reply);
 		const subscriptions = await service.list(db, guildId);
@@ -110,7 +110,7 @@ export default async function subscriptionRoutes(fastify: FastifyInstance, optio
 
 	fastify.delete<GuildParams>('/v1/guilds/:guildId/social/subscriptions', { preHandler: guard }, async (request, reply) => {
 		const { guildId } = request.params;
-		if (!isValidGuildId(guildId)) return replyInvalidParams(reply, '올바르지 않은 서버 ID');
+		if (!isValidGuildId(guildId)) return replyInvalidParams(reply, '서버 ID 형식이 올바르지 않아요.');
 		const db = getDb();
 		if (!db) return replyDbUnavailable(reply);
 		const { deleted } = await service.removeAllForGuild(db, guildId);

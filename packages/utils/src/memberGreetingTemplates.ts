@@ -281,7 +281,7 @@ const STATIC_TEMPLATES: readonly GreetingTemplate[] = [
 					color: '#ffb3d9',
 					bold: false,
 					align: 'center',
-					text: '{멤버수}번째 멤버가 되었어요'
+					text: '{멤버수}번째 멤버가 됐어요'
 				}
 			]
 		}
@@ -420,7 +420,7 @@ const STATIC_TEMPLATES: readonly GreetingTemplate[] = [
 				shapeLayer('divider', 'diamond', 50, 76, 16, '#9db4ff', 1),
 				shapeLayer('divider-l', 'rect', 41, 76, [160, 2], '#9db4ff', 0.6),
 				shapeLayer('divider-r', 'rect', 59, 76, [160, 2], '#9db4ff', 0.6),
-				textLayer('subtitle', 50, 86, 24, '#9db4ff', '{서버}의 {멤버수}번째 별이 되었어요')
+				textLayer('subtitle', 50, 86, 24, '#9db4ff', '{서버}의 {멤버수}번째 별이 됐어요')
 			]
 		}
 	}

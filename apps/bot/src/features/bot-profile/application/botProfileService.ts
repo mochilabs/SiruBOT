@@ -32,7 +32,7 @@ function mapApplyError(error: unknown, rawMessage: string): string {
 	) {
 		return '올바르지 않은 프로필 설정이에요.';
 	}
-	return '프로필 적용 실패';
+	return '프로필을 적용하지 못했어요.';
 }
 
 export type BotProfileState = BotProfileStatePayload;

@@ -51,7 +51,7 @@ describe("MemberGreetingSettings", () => {
 
     expect(host.querySelector('[role="tablist"]')).toBeNull();
     expect(host.querySelector("h2")?.textContent).toBe("환영 메시지");
-    expect(host.textContent).toContain("비활성화됨");
+    expect(host.textContent).toContain("꺼져 있어요.");
 
     const headSwitch = host.querySelector<HTMLElement>('[role="switch"][aria-label="환영 메시지 켜기"]')!;
     await act(async () => headSwitch.click());
@@ -74,6 +74,6 @@ describe("MemberGreetingSettings", () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(headSwitch.getAttribute("aria-checked")).toBe("true");
-    expect(host.textContent).toContain("메시지 채널 선택 필요");
+    expect(host.textContent).toContain("켜려면 메시지 채널을 골라 주세요.");
   });
 });

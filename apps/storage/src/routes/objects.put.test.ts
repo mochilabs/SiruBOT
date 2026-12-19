@@ -114,7 +114,7 @@ describe('PUT /:bucket/*', () => {
 			payload: Buffer.from('plain text, not an image')
 		});
 		expect(res.statusCode).toBe(400);
-		expect(res.json()).toEqual({ error: 'PNG, JPEG, WebP, GIF만 지원' });
+		expect(res.json()).toEqual({ error: 'PNG, JPEG, WebP, GIF 이미지만 지원해요.' });
 	});
 
 	describe('비공개 transcript 버킷', () => {
@@ -142,7 +142,7 @@ describe('PUT /:bucket/*', () => {
 		it('.json.gz가 아니면 400이에요', async () => {
 			const res = await put('t1/log.json', Buffer.from([1, 2, 3]));
 			expect(res.statusCode).toBe(400);
-			expect(res.json()).toEqual({ error: '대화 기록은 .json.gz 형식만 지원' });
+			expect(res.json()).toEqual({ error: '대화 기록은 .json.gz 형식이어야 해요.' });
 		});
 
 		it('16MB를 넘으면 413이에요', async () => {

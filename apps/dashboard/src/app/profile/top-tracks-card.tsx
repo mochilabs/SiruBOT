@@ -47,7 +47,7 @@ export function TopTracksCard({ tracks }: { tracks: ProfileTopTrack[] }) {
             ))}
           </RevealGroup>
         ) : (
-          <EmptyState size="sm" title="신청 기록 없음" />
+          <EmptyState size="sm" title="아직 신청 기록이 없어요." />
         )}
       </CardContent>
     </Card>

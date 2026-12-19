@@ -35,7 +35,7 @@ interface ChannelToggleControlOptions {
 }
 
 function flipCopy(label: string, next: boolean): string {
-	return `${label} 기본값 ${onOffLabel(next)}`;
+	return `${label} 기본값을 ${onOffLabel(next)}으로 바꿨어요.`;
 }
 
 /**
@@ -115,7 +115,7 @@ function DefaultFlipDialog({ label, next, impact, onCancel, onConfirm }: { label
 			onOpenChange={(open) => {
 				if (!open) onCancel();
 			}}
-			title={`${label} 기본값을 ${state}으로 변경`}
+			title={`${label} 기본값을 ${state}으로 바꿀까요?`}
 			dialogClassName="sm:max-w-md"
 			footer={
 				<>
@@ -132,7 +132,7 @@ function DefaultFlipDialog({ label, next, impact, onCancel, onConfirm }: { label
 				<p className="font-medium text-foreground">
 					{impact.switching === null
 						? `기본값을 따르는 채널을 ${state}으로 변경`
-						: `기본값 적용 채널 ${impact.switching}개 ${state}으로 변경`}
+						: `기본값을 따르는 채널 ${impact.switching}개가 ${state}으로 바뀌어요.`}
 				</p>
 				{impact.kept > 0 && <p>예외 {impact.kept}개 유지</p>}
 			</div>

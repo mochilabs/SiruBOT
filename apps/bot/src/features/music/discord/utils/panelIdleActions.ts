@@ -82,7 +82,7 @@ export async function playRecent(interaction: StringSelectMenuInteraction<'cache
 export async function replyPanelError(interaction: ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>, error: unknown) {
 	const known = error instanceof AppError || error instanceof UserError;
 	if (!known) container.logger.error(`[panelIdle] ${error}`);
-	const message = known ? error.message : `${emoji('error')} 처리 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.`;
+	const message = known ? error.message : `${emoji('error')} 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.`;
 	const payload = { flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] as const, components: [errorView(message)] };
 	if (interaction.deferred || interaction.replied) await interaction.followUp(payload).catch(() => null);
 	else await interaction.reply(payload).catch(() => null);

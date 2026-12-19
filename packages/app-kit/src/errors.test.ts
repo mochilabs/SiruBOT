@@ -33,7 +33,7 @@ describe('toHttpErrorResponse', () => {
 	it('Fastify 4xx statusCode는 코드·한국어 문구로 매핑돼요', () => {
 		expect(toHttpErrorResponse({ statusCode: 404 })).toEqual({
 			status: 404,
-			body: { error: 'not_found', message: '요청한 리소스를 찾을 수 없어요.' }
+			body: { error: 'not_found', message: '요청한 항목을 찾을 수 없어요.' }
 		});
 		expect(toHttpErrorResponse({ statusCode: 415 })).toEqual({
 			status: 415,

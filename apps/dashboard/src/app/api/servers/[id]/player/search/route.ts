@@ -15,7 +15,7 @@ export const POST = createGuildApiHandler({
     const result = await requestPlayerSearch(guildId, authz.userId, data.query);
     if (!result.ok) {
       return NextResponse.json(
-        { error: result.error ?? "검색 요청 처리 실패", ...(result.code ? { code: result.code } : {}) },
+        { error: result.error ?? "검색을 처리하지 못했어요.", ...(result.code ? { code: result.code } : {}) },
         { status: result.status },
       );
     }

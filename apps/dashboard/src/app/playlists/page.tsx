@@ -90,7 +90,7 @@ function PlaylistsContent() {
 			<Container>
 				<PageHeader title="플레이리스트" />
 				<ErrorPanel
-					title="플레이리스트 불러오기 실패"
+					title="플레이리스트를 불러오지 못했어요"
 					onRetry={() => { void mutateList(); }}
 				/>
 			</Container>

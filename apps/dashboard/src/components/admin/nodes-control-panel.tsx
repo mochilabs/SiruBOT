@@ -19,7 +19,7 @@ import { formatMemory } from "@/lib/format";
 import { notifyApiError } from "@/lib/notify";
 import { createApiFetcher, useAuthedSWR } from "@/lib/swr";
 
-const botNodesFetcher = createApiFetcher<{ nodes: BotAdminNodeItem[] }>("노드 상태 불러오기 실패");
+const botNodesFetcher = createApiFetcher<{ nodes: BotAdminNodeItem[] }>("노드 상태를 불러오지 못했어요.");
 
 export function NodesAndControlPanel() {
 	const { data, error, isLoading, isValidating, mutate } = useAuthedSWR<{ nodes: BotAdminNodeItem[] }>(
@@ -80,7 +80,7 @@ export function NodesAndControlPanel() {
 			<Card padding="md" className="space-y-5">
 				<PanelHeader
 					title="봇 Lavalink 노드 연결 제어"
-					description="Lavalink 노드 세션·핑·부하 확인 및 연결 제어"
+					description="봇 프로세스에 연결된 Lavalink 노드의 세션, 핑, 부하를 확인하고 재연결하거나 연결을 해제해요."
 					action={
 						<Button variant="secondary" size="sm" icon={<RefreshSpinIcon spinning={isValidating} size={14} />} onClick={() => void mutate()}>
 							상태 새로고침
@@ -95,14 +95,14 @@ export function NodesAndControlPanel() {
 					</div>
 				) : error && !data ? (
 					<WarningBox>
-						봇 노드 상태 조회 실패 ({error.message}) <RetryLink onRetry={() => void mutate()} />
+						봇 노드 상태를 확인하지 못했어요. ({error.message})<RetryLink onRetry={() => void mutate()} />
 					</WarningBox>
 				) : nodes.length === 0 ? (
 					<EmptyState
 						icon={RadioTower}
 						size="sm"
-						title="연결된 노드 없음"
-						description="미초기화 또는 응답 없음"
+						title="등록된 Lavalink 노드가 없어요."
+						description="봇이 아직 오디오 노드를 초기화하지 않았거나 응답하지 않았어요."
 					/>
 				) : (
 					<ul className="divide-y divide-border-subtle">
@@ -139,7 +139,7 @@ export function NodesAndControlPanel() {
 													void runBotAction(
 														reconnectKey,
 														{ kind: "node-reconnect", nodeId: node.id },
-														"노드 재연결 요청 실패",
+														"노드를 다시 연결하지 못했어요.",
 													)
 												}
 											>
@@ -190,7 +190,7 @@ export function NodesAndControlPanel() {
 				<section className="space-y-4">
 					<PanelHeader
 						title="앱 이모지"
-						description="애플리케이션 등록 이모지 조회 및 동기화"
+						description="애플리케이션에 등록된 이모지를 조회하거나 로컬 리소스와 동기화해요."
 						action={
 							<div className="flex items-center gap-2">
 								<Button
@@ -199,7 +199,7 @@ export function NodesAndControlPanel() {
 									loading={busyKey === "emojis-list"}
 									disabled={busyKey !== null}
 									onClick={() =>
-										void runBotAction("emojis-list", { kind: "emojis-list" }, "앱 이모지 조회 실패")
+										void runBotAction("emojis-list", { kind: "emojis-list" }, "앱 이모지를 불러오지 못했어요.")
 									}
 								>
 									목록 조회
@@ -211,7 +211,7 @@ export function NodesAndControlPanel() {
 									disabled={busyKey !== null}
 									icon={<RefreshSpinIcon spinning={busyKey === "emojis-sync"} size={14} />}
 									onClick={() =>
-										void runBotAction("emojis-sync", { kind: "emojis-sync" }, "앱 이모지 동기화 실패")
+										void runBotAction("emojis-sync", { kind: "emojis-sync" }, "앱 이모지를 동기화하지 못했어요.")
 									}
 								>
 									동기화 실행
@@ -239,7 +239,7 @@ export function NodesAndControlPanel() {
 				<section className="mt-6 space-y-4 border-t border-border-subtle pt-6">
 					<PanelHeader
 						title="Sapphire 스토어 리로드"
-						description="명령어·리스너·인터랙션 핸들러 무중단 리로드"
+						description="모든 봇 프로세스의 명령어, 리스너, 인터랙션 핸들러를 재시작 없이 다시 불러와요."
 						action={
 							<Button
 								variant="secondary"
@@ -248,7 +248,7 @@ export function NodesAndControlPanel() {
 								disabled={busyKey !== null}
 								icon={<RotateCcw size={14} />}
 								onClick={() =>
-									void runBotAction("reload-stores", { kind: "reload-stores" }, "스토어 리로드 실패")
+									void runBotAction("reload-stores", { kind: "reload-stores" }, "스토어를 다시 불러오지 못했어요.")
 								}
 							>
 								전체 스토어 리로드
@@ -284,7 +284,7 @@ export function NodesAndControlPanel() {
 					void runBotAction(
 						`disconnect:${target}`,
 						{ kind: "node-disconnect", nodeId: target },
-						"노드 연결 해제 실패",
+						"노드 연결을 해제하지 못했어요.",
 					).finally(() => setDisconnectTarget(null));
 				}}
 			>

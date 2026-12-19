@@ -22,7 +22,7 @@ function replyGuildDataFailure(reply: ReplySink, reason: GuildDataFailureReason,
 	return replyBotRelayFailure(reply, reason, {
 		code: code ?? 'guild_data_rejected',
 		message,
-		fallback: '서버 데이터 불러오기 실패'
+		fallback: '봇이 서버 데이터를 불러오지 못했어요.'
 	});
 }
 
@@ -70,7 +70,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 	fastify.post('/v1/internal/guild-settings/invalidate', async (request, reply) => {
 		try {
 			const { guildId, reason } = invalidateSchema.parse(request.body);
-			const client = requireRedisClient(reply, '설정 동기화 일시 불가');
+			const client = requireRedisClient(reply, '지금은 설정을 동기화할 수 없어요. 잠시 후 다시 시도해 주세요.');
 			if (!client) return reply;
 			await client.publish(GUILD_SETTINGS_INVALIDATE_CHANNEL, wrapRedisMessage(redisSigningKey, reason ? { guildId, reason } : { guildId }));
 			metrics.request('guild-settings-invalidate');
@@ -94,7 +94,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 		return replyBotRelayFailure(reply, result.reason, {
 			code: result.code ?? 'jtc_setup_rejected',
 			message: result.message,
-			fallback: '임시방 생성 채널 준비 실패'
+			fallback: '임시방 채널을 준비하지 못했어요. 잠시 후 다시 시도해 주세요.'
 		});
 	}
 
@@ -122,7 +122,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			avatar: z.union([z.string().startsWith('data:image/').max(5_500_000), z.null()]).optional(),
 			banner: z.union([z.string().startsWith('data:image/').max(5_500_000), z.null()]).optional()
 		})
-		.refine((body) => 'nickname' in body || 'avatar' in body || 'banner' in body, { message: '변경할 프로필 항목 없음' });
+		.refine((body) => 'nickname' in body || 'avatar' in body || 'banner' in body, { message: '변경할 프로필 항목이 없어요.' });
 	const BOT_PROFILE_PENDING_TTL_SECONDS = 120;
 
 	fastify.post('/v1/internal/bot-profile/set', { bodyLimit: 8 * 1024 * 1024 }, async (request, reply) => {
@@ -141,7 +141,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 				payload.banner = body.banner;
 			}
 
-			const client = requireRedisClient(reply, '봇 프로필 적용 일시 불가');
+			const client = requireRedisClient(reply, '지금은 봇 프로필을 적용할 수 없어요. 잠시 후 다시 시도해 주세요.');
 			if (!client) return reply;
 			// Reject concurrent updates with 409 before the bot consumes the NX pending key.
 			await claimPendingSlot(
@@ -169,7 +169,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 	fastify.post('/v1/internal/greeting/send', async (request, reply) => {
 		try {
 			const body = greetingSendSchema.parse(request.body);
-			const client = requireRedisClient(reply, '테스트 전송 일시 불가');
+			const client = requireRedisClient(reply, '지금은 테스트 메시지를 보낼 수 없어요. 잠시 후 다시 시도해 주세요.');
 			if (!client) return reply;
 			const requestId = crypto.randomUUID();
 			// Reject concurrent sends with 409; overwriting would drop the first requestId's reply.

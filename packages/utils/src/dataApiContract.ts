@@ -3,7 +3,7 @@ import { REPEAT_MODES, THEME_PRESET_DEFAULT, THEME_PRESETS } from './guildSettin
 import { greetingConfigSchema } from './memberGreeting.js';
 import { redisIdSchema } from './redisChannels.js';
 
-export const discordUserIdSchema = redisIdSchema.regex(/^\d+$/, 'Discord 유저 ID 형식이어야 해요.');
+export const discordUserIdSchema = redisIdSchema.regex(/^\d+$/, 'Discord 사용자 ID 형식이어야 해요.');
 
 const nullableNumber = z.number().finite().nullable().default(null);
 

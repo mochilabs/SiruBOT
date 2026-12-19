@@ -313,7 +313,7 @@ function FormStateDemos() {
         <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
           <input type="checkbox" className="peer sr-only" checked={checked} onChange={() => setChecked((v) => !v)} />
           <CheckBoxIcon checked={checked} className="peer-focus-visible:ring-2 peer-focus-visible:ring-ring" />
-          {checked ? "선택됨" : "선택 안 됨"}
+          {checked ? "선택됨" : "아직 고르지 않았어요"}
         </label>
         <ResetButton onClick={() => setChecked(false)} />
       </ShowcaseRow>

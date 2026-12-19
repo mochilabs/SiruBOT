@@ -68,7 +68,7 @@ const EVALUATORS: { [T in GiveawayCondition['type']]: (condition: ConditionOf<T>
 	},
 	blockedRoles(condition, member) {
 		const blocked = condition.roleIds.filter((id) => member.roleIds.includes(id));
-		return blocked.length === 0 ? null : `이 역할이 있으면 참여할 수 없어요: ${roleList(blocked)}`;
+		return blocked.length === 0 ? null : `다음 역할이 있으면 참여할 수 없어요: ${roleList(blocked)}`;
 	},
 	minJoinDays(condition, member, now) {
 		if (!member.joinedAt) return '서버에 들어온 시각을 확인할 수 없어요.';
@@ -77,7 +77,7 @@ const EVALUATORS: { [T in GiveawayCondition['type']]: (condition: ConditionOf<T>
 	},
 	minAccountAgeDays(condition, member, now) {
 		const age = elapsedDays(member.accountCreatedAt, now);
-		return age >= condition.days ? null : `디스코드 계정을 만든 지 ${condition.days}일 이상이어야 해요. (지금 ${Math.max(0, age)}일)`;
+		return age >= condition.days ? null : `Discord 계정을 만든 지 ${condition.days}일 이상이어야 해요. (지금 ${Math.max(0, age)}일)`;
 	}
 };
 
@@ -168,7 +168,7 @@ export function parseGiveawayDuration(text: string): number | null {
 
 export function checkGiveawayEnd(now: Date, endsAt: Date): string | null {
 	const lead = endsAt.getTime() - now.getTime();
-	if (lead < GIVEAWAY_MIN_DURATION_MS) return '마감은 지금부터 1분 뒤 이후여야 해요.';
+	if (lead < GIVEAWAY_MIN_DURATION_MS) return '마감은 1분 이후로 설정해 주세요.';
 	if (lead > GIVEAWAY_MAX_DURATION_MS) return '마감은 30일 이내로 설정해 주세요.';
 	return null;
 }

@@ -179,13 +179,13 @@ export function VoiceServerHistory() {
 			</div>
 		) : (
 			<Card padding="md">
-				<p className="text-sm text-muted-foreground">변화 추이 불러오기 실패</p>
+				<p className="text-sm text-muted-foreground">변화 추이를 불러오지 못했어요.</p>
 			</Card>
 		);
 	} else if (data.length === 0) {
 		chartArea = (
 			<Card padding="md">
-				<p className="text-sm text-muted-foreground">수집된 데이터 없음</p>
+				<p className="text-sm text-muted-foreground">아직 수집된 변화 추이가 없어요. 잠시 후 다시 확인해 주세요.</p>
 			</Card>
 		);
 	} else {

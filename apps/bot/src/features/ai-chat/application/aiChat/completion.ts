@@ -208,7 +208,7 @@ export async function streamChatCompletion(
 				logger.warn('chat.stream_interrupted', { error: String(e) });
 				return { content: finalizeText(fullText, config), toolCalls: [] };
 			}
-			throw new ChatServiceError('chat_stream_failed', 'AI 응답을 받는 중 문제가 발생했어요. 잠시 후 다시 시도해 주세요.');
+			throw new ChatServiceError('chat_stream_failed', 'AI 응답을 받지 못했어요. 잠시 후 다시 시도해 주세요.');
 		}
 
 		const cleanedCalls = toolCalls.filter((tc) => tc.name);

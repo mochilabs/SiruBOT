@@ -14,7 +14,7 @@ interface ErrorPanelProps {
 }
 
 export function ErrorPanel({
-  title = "데이터 로드 실패",
+  title = "데이터를 불러오지 못했어요",
   message,
   onRetry,
   className
@@ -30,8 +30,7 @@ export function ErrorPanel({
         onRetry && (
           <Button variant="cta" className="group/cta h-11 gap-2.5 px-8 text-base font-bold" onClick={onRetry}>
             <RetryCtaIcon />
-            다시 시도하기
-          </Button>
+            다시 시도</Button>
         )
       }
     />

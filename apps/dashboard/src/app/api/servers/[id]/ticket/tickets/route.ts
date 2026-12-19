@@ -57,7 +57,7 @@ export const POST = createGuildApiHandler({
 		const result = await requestTicketClose(guildId, ticketId, authz.userId, reason);
 		if (!result.ok) {
 			return NextResponse.json(
-				{ error: result.error ?? "티켓 마감 실패" },
+				{ error: result.error ?? "티켓을 마감하지 못했어요." },
 				{ status: result.status >= 400 ? result.status : 502 }
 			);
 		}

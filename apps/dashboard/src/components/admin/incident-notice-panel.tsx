@@ -27,7 +27,7 @@ const EXPIRY_OPTIONS = [
 	{ minutes: 7 * 24 * 60, label: "7일" },
 ] as const;
 
-const noticeFetcher = createApiFetcher<{ notice: IncidentNotice | null }>("장애 공지 불러오기 실패");
+const noticeFetcher = createApiFetcher<{ notice: IncidentNotice | null }>("장애 공지를 불러오지 못했어요.");
 
 function formatExpiry(expiresAt: number): string {
 	return new Date(expiresAt).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
@@ -57,14 +57,14 @@ export function IncidentNoticePanel() {
 			});
 			const body = await res.json().catch(() => ({}));
 			if (!res.ok) {
-				toast.error(body?.error ?? "장애 공지 등록 실패");
+				toast.error(body?.error ?? "장애 공지를 올리지 못했어요.");
 				return;
 			}
 			await mutate({ notice: body.notice }, { revalidate: false });
 			setMessage("");
-			toast.success("장애 공지 등록됨");
+			toast.success("장애 공지를 올렸어요.");
 		} catch (err) {
-			notifyApiError(err, "장애 공지 등록 실패");
+			notifyApiError(err, "장애 공지를 올리지 못했어요.");
 		} finally {
 			setBusy(null);
 		}
@@ -76,13 +76,13 @@ export function IncidentNoticePanel() {
 			const res = await fetch("/api/admin/incident-notice", { method: "DELETE" });
 			const body = await res.json().catch(() => ({}));
 			if (!res.ok) {
-				toast.error(body?.error ?? "장애 공지 해제 실패");
+				toast.error(body?.error ?? "장애 공지를 내리지 못했어요.");
 				return;
 			}
 			await mutate({ notice: null }, { revalidate: false });
-			toast.success("장애 공지 해제됨");
+			toast.success("장애 공지를 내렸어요.");
 		} catch (err) {
-			notifyApiError(err, "장애 공지 해제 실패");
+			notifyApiError(err, "장애 공지를 내리지 못했어요.");
 		} finally {
 			setBusy(null);
 		}
@@ -94,14 +94,14 @@ export function IncidentNoticePanel() {
 		<Card padding="md" className="space-y-5">
 			<PanelHeader
 				title="장애 공지"
-				description="오류 화면 및 재생 실패 알림에 동시 표시"
+				description="오류 화면과 재생 실패 알림에 함께 표시돼요."
 			/>
 
 			{isLoading && !data ? (
 				<SkeletonCard className="h-24" />
 			) : error && !data ? (
 				<WarningBox>
-					현재 공지 불러오기 실패 ({error.message}) <RetryLink onRetry={() => void mutate()} />
+					현재 공지를 불러오지 못했어요. ({error.message}) <RetryLink onRetry={() => void mutate()} />
 				</WarningBox>
 			) : notice ? (
 				<div className="space-y-3 rounded-control bg-surface-2 p-4">
@@ -120,23 +120,23 @@ export function IncidentNoticePanel() {
 					</Button>
 				</div>
 			) : (
-				<InfoBox>활성 공지 없음</InfoBox>
+				<InfoBox>지금 올라가 있는 공지가 없어요.</InfoBox>
 			)}
 
 			<div className="space-y-3">
 				<Label htmlFor="incident-notice-message" className="text-sm font-bold text-foreground">
-					새 공지 {notice ? "(등록 시 기존 공지 덮어씀)" : ""}
+					새 공지 {notice ? "(올리면 지금 공지를 덮어써요)" : ""}
 				</Label>
 				<Textarea
 					id="incident-notice-message"
 					value={message}
 					maxLength={INCIDENT_NOTICE_MAX_LENGTH + 50}
 					aria-invalid={validationMessage ? true : undefined}
-					placeholder="예: YouTube 재생 불안정 — 복구 작업 중"
+					placeholder="예: 유튜브 재생이 불안정해요. 복구 중이에요."
 					onChange={(event) => setMessage(event.target.value)}
 				/>
 				<div className="flex items-center justify-between text-xs text-muted-foreground">
-					<span className={validationMessage ? "text-destructive" : undefined}>{validationMessage ?? "한 줄 입력"}</span>
+					<span className={validationMessage ? "text-destructive" : undefined}>{validationMessage ?? "한 줄로 입력해 주세요"}</span>
 					<span className="tabular-nums">
 						{message.length} / {INCIDENT_NOTICE_MAX_LENGTH}
 					</span>

@@ -31,7 +31,7 @@ export class PrivacyCommand extends Subcommand {
 						.setName('view')
 						.setNameLocalizations({ ko: '보기' })
 						.setDescription('Show what data I store about you.')
-						.setDescriptionLocalizations({ ko: '저장 중인 내 데이터 종류와 개수를 보여줘요.' })
+						.setDescriptionLocalizations({ ko: '저장된 내 데이터 종류와 개수를 보여줘요.' })
 				)
 				.addSubcommand((sub) =>
 					sub
@@ -55,7 +55,7 @@ export class PrivacyCommand extends Subcommand {
 		const summary = await summarizeUserData(this.container.db, interaction.user.id);
 
 		const lines = [
-			`### ${emoji('lock')} 저장 중인 내 데이터`,
+			`### ${emoji('lock')} 저장된 내 데이터`,
 			'',
 			`${emoji('robot')} AI 장기 기억: ${summary.memoryFacts}개`,
 			`${emoji('speech')} AI 단기 기억: ${summary.shortTermTurns}개${summary.hasShortTermSummary ? ' (대화 요약 포함)' : ''}`,
@@ -69,8 +69,8 @@ export class PrivacyCommand extends Subcommand {
 			`${emoji('music_note')} 음악 이용 기록: ${summary.listeningHistory}건`,
 			`${emoji('lock')} 대시보드 로그인 정보: ${summary.hasDashboardLogin ? '저장됨 (암호화)' : '없음'}`,
 			'',
-			'-# 채널 AI 대화 기록에는 회원님 발화가 섞여 있어요. 이 기록은 서버 단위로만 지울 수 있고, 90일 동안 쓰이지 않으면 자동으로 지워져요.',
-			'-# 채널 기록은 서버 관리자에게 /설정의 AI 채팅 페이지에서 대화 기록 초기화를 요청해 주세요.',
+			'-# 채널 AI 대화 기록에는 회원님이 보낸 메시지가 섞여 있어요. 이 기록은 서버 단위로만 지울 수 있고, 90일 동안 쓰이지 않으면 자동으로 지워져요.',
+			'-# 채널 기록은 서버 관리자에게 요청해 주세요. /설정의 AI 채팅 페이지에서 대화 기록을 초기화할 수 있어요.',
 			'-# /개인정보 삭제는 개인 설정(AI 기억, 생일, 소개, TTS 설정, 게임 전적)만 지워요. 플레이리스트와 로그인 정보까지 모두 지우려면 /개인정보 탈퇴를 실행해 주세요.'
 		];
 

@@ -94,7 +94,7 @@ function buildDefaultBirthdayCard(): GreetingConfig {
 	for (const layer of image.layers) {
 		if (layer.type !== 'text') continue;
 		if (layer.id === 'title') layer.text = '{유저이름} 님 생일 축하해요!';
-		if (layer.id === 'subtitle') layer.text = '{서버}가 함께 축하해요';
+		if (layer.id === 'subtitle') layer.text = '{서버}에서 함께 축하해요';
 	}
 	return {
 		version: 2,

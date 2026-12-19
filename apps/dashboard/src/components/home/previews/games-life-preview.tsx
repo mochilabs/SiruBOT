@@ -115,7 +115,7 @@ export function GamesLifePreview() {
 								<CountUp to={streak} active={inView} />일 연속
 							</strong>
 							<span className="mt-0.5 block text-2xs text-discord-text-muted">
-								{checkedIn ? "오늘 출석 완료 (+100P)" : "오늘 출석을 아직 안 했어요"}
+								{checkedIn ? "오늘 출석했어요 (+100P)" : "오늘 출석을 아직 안 했어요"}
 							</span>
 						</div>
 						<button

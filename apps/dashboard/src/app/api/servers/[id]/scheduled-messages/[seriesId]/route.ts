@@ -14,7 +14,7 @@ export const DELETE = createGuildApiHandler({
   handler: async ({ guildId, params }) => {
     const seriesId = seriesIdSchema.safeParse(params.seriesId);
     if (!seriesId.success) {
-      return NextResponse.json({ error: "올바르지 않은 예약 ID" }, { status: 400 });
+      return NextResponse.json({ error: "예약 ID가 올바르지 않아요." }, { status: 400 });
     }
     const removed = await deleteScheduledMessage(guildId, seriesId.data);
     if (!removed) {

@@ -12,7 +12,7 @@ export const GET = createGuildApiHandler({
     const result = await fetchPlayerVoiceContext(guildId, authz.userId);
     if (!result.ok || !result.voice) {
       return NextResponse.json(
-        { error: result.error ?? "음성 채널 상태 확인 실패" },
+        { error: result.error ?? "음성 상태를 확인하지 못했어요." },
         { status: result.ok ? 502 : result.status },
       );
     }

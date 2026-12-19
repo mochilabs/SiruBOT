@@ -147,7 +147,7 @@ export function checkNewScheduledMessage(input: {
 }): ScheduleCheck {
 	const { now, runAt, channelId, recurrence, existing, settings } = input;
 	if (runAt.getTime() < now.getTime() + SCHEDULED_MESSAGE_MIN_LEAD_MS) {
-		return { ok: false, code: 'past', message: '지금부터 1분 뒤 이후의 시각을 선택해 주세요.' };
+		return { ok: false, code: 'past', message: '1분 뒤 이후의 시각을 선택해 주세요.' };
 	}
 	if (runAt.getTime() > now.getTime() + SCHEDULED_MESSAGE_MAX_LEAD_MS) {
 		return { ok: false, code: 'too-far', message: '예약은 앞으로 1년 이내의 시각만 선택할 수 있어요.' };

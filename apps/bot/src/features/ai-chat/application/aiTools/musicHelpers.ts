@@ -24,7 +24,7 @@ export async function requireDjOrAlone(ctx: AiToolContext, port: Pick<MusicToolP
 	const guildId = requireGuild(ctx);
 	if (!ctx.member) throw new Error('DM에서는 음악을 제어할 수 없어요.');
 	const allowed = await port.checkDJOrAlone(guildId, ctx.member);
-	if (!allowed) throw new Error('이 작업은 DJ 역할을 가지고 있거나, 채널에 혼자 있을 때만 사용 가능해요.');
+	if (!allowed) throw new Error('이 작업은 DJ 역할이 있거나 채널에 혼자 있을 때만 할 수 있어요.');
 }
 
 export function trackInfo(track: { info: { title?: string; author?: string; duration?: number; uri?: string; artworkUrl?: string | null } }) {

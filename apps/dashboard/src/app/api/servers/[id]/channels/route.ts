@@ -15,7 +15,7 @@ const channelsResponseSchema = z.object({
   channels: z.array(guildChannelItemSchema),
 });
 
-const CHANNELS_FALLBACK = "채널 목록 불러오기 실패";
+const CHANNELS_FALLBACK = "봇에서 채널 목록을 불러오지 못했어요.";
 
 export const GET = createGuildApiHandler({
   role: "manage",

@@ -104,13 +104,13 @@ export function useCustomCommandEditor({
 						),
 					},
 				);
-				if (!res.ok) throw await toApiError(res, "저장 실패");
+				if (!res.ok) throw await toApiError(res, "저장하지 못했어요.");
 				onSaved((await res.json()) as CustomCommandsState);
 				toast.success(
-					command ? "커스텀 명령어 수정됨" : "커스텀 명령어 생성됨",
+					command ? "커스텀 명령어를 수정했어요." : "커스텀 명령어를 만들었어요.",
 				);
 			} catch (error) {
-				const apiError = toError(error, "저장 실패");
+				const apiError = toError(error, "저장하지 못했어요.");
 				toast.error(
 					apiError.message,
 					apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,

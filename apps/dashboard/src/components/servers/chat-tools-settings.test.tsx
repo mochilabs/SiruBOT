@@ -86,7 +86,7 @@ describe("chat-tools split screens", () => {
 		await act(async () => headSwitch.click());
 
 		const dialog = document.body.textContent ?? "";
-		expect(dialog).toContain("기본값 적용 채널 1개 꺼짐으로 변경");
+		expect(dialog).toContain("기본값을 따르는 채널 1개가 꺼짐으로 바뀌어요.");
 		expect(dialog).toContain("예외 1개 유지");
 		await act(async () => buttonByText("꺼짐으로 변경")!.click());
 
@@ -116,7 +116,7 @@ describe("chat-tools split screens", () => {
 		expect(host.textContent).toContain("기본값 · 켜짐 · 1개 채널에서 꺼짐");
 		await act(async () => host.querySelector<HTMLElement>('[role="switch"][aria-label="메시지 인용 서버 기본값"]')!.click());
 		const dialog = document.body.textContent ?? "";
-		expect(dialog).toContain("기본값 적용 채널 2개 꺼짐으로 변경");
+		expect(dialog).toContain("기본값을 따르는 채널 2개가 꺼짐으로 바뀌어요.");
 
 		await act(async () => buttonByText("꺼짐으로 변경")!.click());
 		expect(bodyOf(0)).toEqual({ quoteEnabled: false, quoteEnabledChannelIds: [], quoteDisabledChannelIds: [] });

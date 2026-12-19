@@ -17,7 +17,7 @@ function RankTooltip({ active, payload, label }: TooltipContentProps) {
   return (
     <div className="rounded-menu border border-border-subtle bg-popover px-2.5 py-2 shadow-2xl">
       <p className="text-2xs font-medium text-muted-foreground">{dayLabel(String(label ?? ""))}</p>
-      <p className="text-sm font-semibold tabular-nums text-foreground">{point?.rank != null ? `${point.rank}위` : "기록 없음"}</p>
+      <p className="text-sm font-semibold tabular-nums text-foreground">{point?.rank != null ? `${point.rank}위` : "아직 쌓인 기록이 없어요"}</p>
       {point?.average != null && <p className="text-2xs tabular-nums text-muted-foreground">7일 평균 {point.average.toFixed(1)}위</p>}
     </div>
   );

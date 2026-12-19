@@ -233,7 +233,7 @@ describe('setRepeat', () => {
 		const { control, saveRepeat, player } = harness();
 		const error = await rejection(control.setRepeat(actor, 'shuffle'));
 		expect(error.kind).toBe('invalid_input');
-		expect(error.userMessage).toContain('잘못된 반복 모드 값이에요.');
+		expect(error.userMessage).toContain('반복 모드 값이 올바르지 않아요.');
 		expect(saveRepeat).not.toHaveBeenCalled();
 		expect(player!.setRepeatMode).not.toHaveBeenCalled();
 	});

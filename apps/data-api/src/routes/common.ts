@@ -51,7 +51,7 @@ export function replyBotRelayFailure(
 	if (reason === 'timeout') {
 		return reply.code(502).send({
 			error: 'bot_timeout',
-			message: '봇 응답 없음. 서버 참여 및 연결 상태를 확인해 주세요.'
+			message: '봇이 응답하지 않았어요. 봇이 이 서버에 없거나 아직 연결되지 않았을 수 있어요. 잠시 후 다시 시도해 주세요.'
 		});
 	}
 	return reply.code(400).send({
@@ -62,4 +62,4 @@ export function replyBotRelayFailure(
 
 export const guildIdParams = z.object({ guildId: redisIdSchema });
 
-export const playerUserIdSchema = redisIdSchema.regex(/^\d+$/, '올바르지 않은 Discord 사용자 ID');
+export const playerUserIdSchema = redisIdSchema.regex(/^\d+$/, 'Discord 사용자 ID 형식이 아니에요.');

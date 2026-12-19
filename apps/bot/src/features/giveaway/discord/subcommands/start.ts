@@ -96,7 +96,7 @@ export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcomman
 				.setName('min_account_days')
 				.setNameLocalizations({ ko: '계정일수' })
 				.setDescription('Days since the Discord account was created.')
-				.setDescriptionLocalizations({ ko: '디스코드 계정을 만든 지 N일 이상' })
+				.setDescriptionLocalizations({ ko: 'Discord 계정을 만든 지 N일 이상' })
 				.setMinValue(1)
 				.setMaxValue(GIVEAWAY_DAYS_MAX)
 		);

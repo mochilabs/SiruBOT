@@ -43,7 +43,7 @@ interface ScheduledMessagesPayload {
 }
 
 const fetcher = createApiFetcher<ScheduledMessagesPayload>(
-  "예약 메시지 불러오기 실패",
+  "예약 메시지를 불러오지 못했어요.",
   { sessionRetry: true },
 );
 
@@ -68,7 +68,7 @@ async function putLimits(base: string, form: LimitForm): Promise<ScheduledMessag
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ maxActive: Number(form.maxActive), minIntervalMinutes: Number(form.minIntervalMinutes) }),
   });
-  if (!res.ok) throw await toApiError(res, "설정 저장 실패");
+  if (!res.ok) throw await toApiError(res, "설정을 저장하지 못했어요.");
   return (await res.json()) as ScheduledMessageSettings;
 }
 
@@ -116,11 +116,11 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
     const result = await limits.submit().then(
       () => true,
       (err: unknown) => {
-        notifyApiError(err, "저장 실패");
+        notifyApiError(err, "저장하지 못했어요.");
         return false;
       },
     );
-    if (result) notifySaved("상한 및 간격 저장됨");
+    if (result) notifySaved("상한과 간격을 저장했어요.");
     return result;
   }, [limits]);
 
@@ -135,15 +135,15 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ channelId, content, runAt: runAt.replace("T", " "), repeat }),
         });
-        if (!res.ok) throw await toApiError(res, "예약 실패");
+        if (!res.ok) throw await toApiError(res, "예약하지 못했어요.");
         setContent("");
         setRepeat("none");
         setRunAt(defaultRunAt());
         setShowAdd(false);
         await mutate();
-        toast.success("예약됨");
+        toast.success("예약했어요.");
       } catch (err) {
-        setFormError(toError(err, "예약 실패").message);
+        setFormError(toError(err, "예약하지 못했어요.").message);
       }
     });
   }, [base, channelId, content, runAt, repeat, mutate]);
@@ -153,12 +153,12 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
     await withPending(setDeleting, async () => {
       try {
         const res = await fetch(`${base}/${deleteTarget.seriesId}`, { method: "DELETE" });
-        if (!res.ok) throw await toApiError(res, "예약 삭제 실패");
+        if (!res.ok) throw await toApiError(res, "예약을 지우지 못했어요.");
         setDeleteTarget(null);
         await mutate();
-        toast.success("예약 삭제됨");
+        toast.success("예약을 지웠어요.");
       } catch (err) {
-        notifyApiError(err, "삭제 실패");
+        notifyApiError(err, "삭제하지 못했어요.");
       }
     });
   }, [base, deleteTarget, mutate]);
@@ -166,7 +166,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
   const header = {
     icon: <CalendarClock className="h-5 w-5" />,
     title: "예약 메시지",
-    description: "지정 시각 채널 메시지 자동 발송",
+    description: "정해진 시각에 채널로 메시지를 보내요. 한 번만 보내거나 매일, 매주, 매월 반복할 수 있어요.",
     action: (
       <Button variant="primary" size="sm" icon={<Plus size={16} />} onClick={() => setShowAdd(true)}>
         예약 추가
@@ -179,7 +179,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
       <FeaturePage
         header={header}
         loading={!error}
-        error={error ? toError(error, "예약 메시지 불러오기 실패") : null}
+        error={error ? toError(error, "예약 메시지를 불러오지 못했어요.") : null}
         onRetry={() => void mutate()}
       >
         {null}
@@ -233,7 +233,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
                 />
               )}
             </Field>
-            <Field label="반복" description="선택 일시의 요일·날짜 기준">
+            <Field label="반복" description="매주/매월 반복은 위 일시의 요일과 날짜를 따라요.">
               <Select
                 value={repeat}
                 disabled={creating}
@@ -272,7 +272,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
           {data.items.length === 0 ? (
             <CollectionEmpty
               icon={CalendarClock}
-              title="예약된 메시지 없음"
+              title="예약된 메시지가 없어요"
               action={
                 <Button variant="primary" icon={<Plus size={16} />} onClick={() => setShowAdd(true)}>
                   예약 추가

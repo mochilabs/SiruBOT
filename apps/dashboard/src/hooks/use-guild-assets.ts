@@ -40,7 +40,7 @@ interface UseGuildAssetsResult {
 	refresh: () => void;
 }
 
-const assetsFetcher = createApiFetcher<GuildAssetsResponse>("이미지 에셋 불러오기 실패");
+const assetsFetcher = createApiFetcher<GuildAssetsResponse>("이미지 에셋을 불러오지 못했어요.");
 
 export function useGuildAssets(guildId: string): UseGuildAssetsResult {
 	const toast = useToast();
@@ -57,17 +57,17 @@ export function useGuildAssets(guildId: string): UseGuildAssetsResult {
 						const form = new FormData();
 						form.append("file", file);
 						const res = await fetch(guildUrl, { method: "POST", body: form });
-						if (!res.ok) throw await toApiError(res, `\`${file.name}\` 업로드 실패`);
+						if (!res.ok) throw await toApiError(res, `\`${file.name}\` 파일을 올리지 못했어요.`);
 						uploaded += 1;
 					} catch (error) {
-						notifyApiError(error, `\`${file.name}\` 업로드 실패`);
+						notifyApiError(error, `\`${file.name}\` 파일을 올리지 못했어요.`);
 					}
 				}
 				if (uploaded > 0) {
 					toast.success(
 						uploaded === files.length
-							? `이미지 ${uploaded}개 업로드 완료`
-							: `이미지 ${uploaded}개 업로드 완료. 실패한 파일은 위에서 확인해 주세요.`
+							? `이미지 ${uploaded}개를 업로드했어요.`
+							: `이미지 ${uploaded}개를 업로드했어요. 실패한 파일은 위에서 확인해 주세요.`
 					);
 					await mutate();
 				}
@@ -85,12 +85,12 @@ export function useGuildAssets(guildId: string): UseGuildAssetsResult {
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ name })
 				});
-				if (!res.ok) throw await toApiError(res, "이미지 이름 변경 실패");
+				if (!res.ok) throw await toApiError(res, "이미지 이름을 바꾸지 못했어요.");
 				await mutate();
-				toast.success(`\`${name}\`(으)로 이름 변경 완료`);
+				toast.success(`\`${name}\`(으)로 이름을 바꿨어요.`);
 				return true;
 			} catch (error) {
-				notifyApiError(error, "이미지 이름 변경 실패");
+				notifyApiError(error, "이미지 이름을 바꾸지 못했어요.");
 				return false;
 			}
 		},
@@ -101,17 +101,17 @@ export function useGuildAssets(guildId: string): UseGuildAssetsResult {
 		async (id: string): Promise<boolean> => {
 			try {
 				const res = await fetch(`${guildUrl}/${id}`, { method: "DELETE" });
-				if (!res.ok) throw await toApiError(res, "이미지 삭제 실패");
+				if (!res.ok) throw await toApiError(res, "이미지를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.");
 				const data = (await res.json()) as Partial<DeleteAssetResponse>;
 				await mutate();
-				toast.success("이미지 삭제 완료");
+				toast.success("이미지를 삭제했어요.");
 				const referencedBy = data.referencedBy ?? [];
 				if (referencedBy.length > 0) {
-					toast.warning(`이 이미지를 사용하는 명령어: ${referencedBy.join(", ")}`, "기존 이미지 주소가 만료되므로 새 이미지를 지정해 주세요.");
+					toast.warning(`이 이미지를 쓰는 명령어: ${referencedBy.join(", ")}`, "기존 이미지 주소가 만료되므로 새 이미지를 지정해 주세요.");
 				}
 				return true;
 			} catch (error) {
-				notifyApiError(error, "이미지 삭제 실패");
+				notifyApiError(error, "이미지를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.");
 				return false;
 			}
 		},
@@ -124,7 +124,7 @@ export function useGuildAssets(guildId: string): UseGuildAssetsResult {
 
 	return {
 		assets: data?.assets ?? [],
-		error: error ? toError(error, "이미지 에셋 불러오기 실패") : null,
+		error: error ? toError(error, "이미지 에셋을 불러오지 못했어요.") : null,
 		loading: isLoading,
 		uploading,
 		upload,

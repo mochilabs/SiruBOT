@@ -21,7 +21,7 @@ export class PlaylistCommand extends Command {
 						.setName('create')
 						.setNameLocalizations({ ko: '생성' })
 						.setDescription('Create a new playlist.')
-						.setDescriptionLocalizations({ ko: '새로운 플레이리스트를 생성해요.' })
+						.setDescriptionLocalizations({ ko: '새 플레이리스트를 만들어요.' })
 						.addStringOption((opt) =>
 							opt
 								.setName('name')
