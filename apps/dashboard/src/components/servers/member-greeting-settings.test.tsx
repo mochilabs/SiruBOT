@@ -51,7 +51,7 @@ describe("MemberGreetingSettings", () => {
 
     expect(host.querySelector('[role="tablist"]')).toBeNull();
     expect(host.querySelector("h2")?.textContent).toBe("환영 메시지");
-    expect(host.textContent).toContain("꺼져 있어요.");
+    expect(host.querySelector("header")?.textContent).toContain("꺼짐");
 
     const headSwitch = host.querySelector<HTMLElement>('[role="switch"][aria-label="환영 메시지 켜기"]')!;
     await act(async () => headSwitch.click());

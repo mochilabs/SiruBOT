@@ -44,12 +44,12 @@ afterEach(async () => {
 });
 
 describe("CountingSettings", () => {
-	it("shows the off notice and keeps the channel field visible when disabled", async () => {
+	it("shows the off state in the header and keeps the channel field visible when disabled", async () => {
 		remote.settings = { ...GUILD_SETTINGS_DEFAULTS, countingEnabled: false, countingChannelId: null };
 		await render();
 
 		expect(headSwitch().getAttribute("aria-checked")).toBe("false");
-		expect(host.textContent).toContain("꺼져 있어요.");
+		expect(host.textContent).toContain("꺼짐");
 		expect(host.textContent).toContain("카운팅할 채널");
 	});
 

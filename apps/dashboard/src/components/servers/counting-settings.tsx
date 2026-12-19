@@ -69,7 +69,6 @@ function CountingSettingsPanel({ guildId }: { guildId: string }) {
 			panel={panel}
 			title="카운팅"
 			toggle={toggle}
-			enabled={countingOn}
 			blockedReason={countingBlocked ? COUNTING_CHANNEL_REQUIRED : undefined}
 			notice={
 				<InfoBox>

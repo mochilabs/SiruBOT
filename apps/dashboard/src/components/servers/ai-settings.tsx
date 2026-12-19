@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { isChannelToggleActiveAnywhere } from "@sirubot/utils/guildSettingsContract";
 import { Trash2 } from "lucide-react";
 
 import { Field } from "@/components/primitives/field";
@@ -125,8 +124,6 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
       toggle={control.binding}
       toggleLabel="AI 채팅 서버 기본값"
       toggleState={control.stateText}
-      enabled={isChannelToggleActiveAnywhere(current)}
-      offNotice="어느 채널에서도 답하지 않아요. 기본값을 켜거나 채널별 기능에서 켤 채널을 골라 주세요."
       notice={
         <InfoBox>
           <p>

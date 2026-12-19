@@ -22,7 +22,7 @@ import { withPending } from "@/lib/with-pending";
 import { FeatureOffNotice } from "./feature-layout";
 import { FeatureList } from "./feature-list";
 import { FeaturePreviewPane, FeaturePreviewRegistryProvider, useFeaturePreviewRegistry } from "./feature-preview";
-import { FeatureIcon, FEATURES } from "./feature-registry";
+import { FEATURE_MAP, FeatureIcon, type FeatureKey, FEATURES } from "./feature-registry";
 import { ModuleIcon } from "./module-icon";
 import { toggleModuleDisabled } from "./module-toggle";
 import { type ServerFeatureItem, ServerFeatureSidebar } from "./server-feature-sidebar";
@@ -35,7 +35,7 @@ import {
   SERVER_TABS,
   type ServerTabKey,
 } from "./server-tabs";
-import { hasUnsavedActiveSettings, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, saveActiveSettings, SelectServerTab, SettingsPanelActive } from "./settings-shared";
+import { hasUnsavedActiveSettings, PanelDescription, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, saveActiveSettings, SelectServerTab, SettingsPanelActive } from "./settings-shared";
 import { UnsavedNavigationGuard } from "./unsaved-navigation-guard";
 
 function TabLoadingFallback() {
@@ -310,6 +310,7 @@ export function ServerDashboard({
                 keepMounted
               >
                 <SettingsPanelActive.Provider value={tab === item.key}>
+                <PanelDescription.Provider value={FEATURE_MAP.get(item.key as FeatureKey)?.description}>
                 <PanelNavIcon.Provider value={navItems.find((nav) => nav.key === item.key)?.icon}>
                 <SelectServerTab.Provider value={selectTab}>
                 {visitedTabs.has(item.key) && (
@@ -319,6 +320,7 @@ export function ServerDashboard({
                 )}
                 </SelectServerTab.Provider>
                 </PanelNavIcon.Provider>
+                </PanelDescription.Provider>
                 </SettingsPanelActive.Provider>
               </TabsContent>
             ))}

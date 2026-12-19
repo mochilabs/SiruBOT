@@ -130,7 +130,6 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
     <SettingsPanel
       panel={panel}
       toggle={toggle}
-      enabled={current?.jtcEnabled}
       blockedReason={waitingForMarker ? PENDING_REASON : undefined}
       title="임시 음성"
       notice={

@@ -92,7 +92,6 @@ export function MemberGreetingSettings({
         title: meta.label,
         toggle: enabledToggle,
       }}
-      enabled={draft?.enabled}
       loading={isLoading || (!ready && !error)}
       error={error}
       onRetry={reload}

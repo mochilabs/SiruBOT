@@ -176,8 +176,6 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 			panel={panel}
 			title="스타보드"
 			toggle={toggle}
-			enabled={hasChannel || effectivePendingOn}
-			offNotice="꺼져 있어요. 스타보드 채널을 고르고 저장하면 켜져요."
 			blockedReason={waitingForChannel ? PENDING_REASON : undefined}
 			notice={
 				<InfoBox>

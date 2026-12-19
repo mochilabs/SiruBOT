@@ -137,7 +137,6 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 			panel={panel}
 			title="티켓"
 			toggle={toggle}
-			enabled={form?.enabled}
 		>
 			{(current) => (
 				<div className="flex flex-col gap-6">

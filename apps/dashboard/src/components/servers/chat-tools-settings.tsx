@@ -1,6 +1,6 @@
 "use client";
 
-import { type ChannelToggle, channelToggleColumns, isChannelToggleActiveAnywhere, readChannelToggle } from "@sirubot/utils/guildSettingsContract";
+import { type ChannelToggle, channelToggleColumns, readChannelToggle } from "@sirubot/utils/guildSettingsContract";
 
 import { Field } from "@/components/primitives/field";
 import { Button } from "@/components/ui/button";
@@ -71,8 +71,6 @@ function readFormToggle(form: Partial<GuildSettings> | null | undefined, feature
 	return form ? readChannelToggle(form as GuildSettings, feature) : OFF_TOGGLE;
 }
 
-const OFF_NOTICE = "어느 채널에서도 동작하지 않아요. 기본값을 켜거나 채널별 기능에서 켤 채널을 골라 주세요.";
-
 function useChatToolControl<F extends Partial<GuildSettings>>({
 	guildId,
 	feature,
@@ -104,7 +102,7 @@ function useChatToolControl<F extends Partial<GuildSettings>>({
 		save: (toggle) => save(columns(toggle)),
 	});
 
-	return { panel, save, control, active: isChannelToggleActiveAnywhere(current) };
+	return { panel, save, control };
 }
 
 interface SimpleChatToolProps<F extends Partial<GuildSettings>> {
@@ -124,7 +122,7 @@ function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
 	savedMessage,
 	note,
 }: SimpleChatToolProps<F>) {
-	const { panel, control, active } = useChatToolControl({ guildId, feature, label: title, map, savedMessage });
+	const { panel, control } = useChatToolControl({ guildId, feature, label: title, map, savedMessage });
 
 	return (
 		<SettingsPanel
@@ -133,8 +131,6 @@ function SimpleChatToolScreen<F extends Partial<GuildSettings>>({
 			toggle={control.binding}
 			toggleLabel={`${title} 서버 기본값`}
 			toggleState={control.stateText}
-			enabled={active}
-			offNotice={OFF_NOTICE}
 			notice={CHAT_TOOLS_NOTICE}
 		>
 			{() => (
@@ -179,13 +175,13 @@ export function FlightSettings({ guildId }: { guildId: string }) {
 			map={toFlightForm}
 			title="항공편 조회"
 			savedMessage="항공편 조회 설정을 저장했어요."
-			note="메시지마다 ✈️ 반응만 달고, 누군가 ✈️ 반응을 누를 때만 운항 정보를 조회해 답장해요."
+			note="반응을 누른 메시지만 운항 정보를 조회해서 답장해요."
 		/>
 	);
 }
 
 export function EmbedFixSettings({ guildId }: { guildId: string }) {
-	const { panel, save, control, active } = useChatToolControl({
+	const { panel, save, control } = useChatToolControl({
 		guildId,
 		feature: "embedFix",
 		label: "임베드 복구",
@@ -217,8 +213,6 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 			toggle={control.binding}
 			toggleLabel="임베드 복구 서버 기본값"
 			toggleState={control.stateText}
-			enabled={active}
-			offNotice={OFF_NOTICE}
 			notice={CHAT_TOOLS_NOTICE}
 		>
 			{(form) => {

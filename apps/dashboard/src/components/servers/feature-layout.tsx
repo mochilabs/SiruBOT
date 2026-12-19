@@ -35,12 +35,11 @@ export function FeatureSection({ title, titleSuffix, action, children, className
 	const nested = useContext(InsideAdvancedContext);
 	return (
 		<section data-feature-section className={cn(nested ? "flex flex-col py-2" : SECTION_CARD_CLASS, "gap-4", className)}>
-			<div className="flex min-h-6 items-center gap-3">
-				<h3 className="shrink-0 text-base font-bold text-foreground">
+			<div className="flex min-h-6 items-center justify-between gap-3 border-b border-border-subtle pb-3">
+				<h3 className="min-w-0 text-base font-bold text-foreground">
 					{title}
 					{titleSuffix}
 				</h3>
-				<span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
 				{action && <div className="shrink-0">{action}</div>}
 			</div>
 			{children}

@@ -37,7 +37,7 @@ export function Field({ label, description, error, required = false, htmlFor, cl
 	const labelFor = htmlFor ?? (isRenderProp ? id : undefined);
 
 	return (
-		<div className={cn("space-y-2.5", className)}>
+		<div className={cn("space-y-2.5 sm:max-w-120", className)}>
 			<Label htmlFor={labelFor} className="block text-sm font-medium text-muted-foreground">
 				{label}
 				{required && (

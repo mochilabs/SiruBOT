@@ -50,12 +50,12 @@ describe("starboard head switch", () => {
     expect(fetchMock.mock.calls[0]![1].method).toBe("PUT");
   });
 
-  it("shows the starboard off notice and keeps settings visible when turned off", async () => {
+  it("shows the off state in the header and keeps settings visible when turned off", async () => {
     remote.data = STARBOARD_SETTINGS_DEFAULTS;
     await render();
 
     expect(headSwitch().getAttribute("aria-checked")).toBe("false");
-    expect(host.textContent).toContain("스타보드 채널을 고르고 저장하면 켜져요.");
+    expect(host.querySelector("header")?.textContent).toContain("꺼짐");
     expect(host.textContent).toContain("스타보드 채널");
     expect(host.textContent).toContain("본인 반응 제외");
   });
@@ -68,7 +68,6 @@ describe("starboard head switch", () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(headSwitch().getAttribute("aria-checked")).toBe("true");
-    expect(host.textContent).not.toContain("스타보드 채널을 고르고 저장하면 켜져요.");
     expect(host.textContent).toContain("스타보드 채널을 골라 주세요");
   });
 });

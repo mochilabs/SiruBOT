@@ -14,6 +14,8 @@ import type { ApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 export const PanelNavIcon = createContext<ReactNode>(null);
+/** One-line description of the feature shown under the page title. */
+export const PanelDescription = createContext<string | undefined>(undefined);
 /** Switches the server page to another tab (keeps the unsaved-changes guard); null outside the server page. */
 export const SelectServerTab = createContext<((tab: string) => void) | null>(null);
 
@@ -45,7 +47,7 @@ export function PanelHeader({
         </h2>
         {action && <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
       </div>
-      {description && <p className={cn("font-medium text-pretty text-muted-foreground", "text-sm")}>{description}</p>}
+      {description && <p className="max-w-2xl text-sm font-medium text-pretty text-muted-foreground">{description}</p>}
     </header>
   );
 }
