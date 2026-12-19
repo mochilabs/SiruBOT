@@ -25,6 +25,7 @@ export function HeroSection() {
 							<br />
 							서버에 필요한 건<br className="md:hidden" /> <span className="text-primary-text">시루봇</span> 하나로.
 						</h1>
+						<p className="max-w-xl break-keep text-base font-medium text-pretty text-muted-foreground sm:text-lg">초대만 하면 바로 써요. 설정은 웹에서, 기능은 전부 무료로.</p>
 					</div>
 					<div className="grid w-full grid-cols-2 gap-3 sm:w-[26rem]">
 						<Link
