@@ -10,9 +10,9 @@ const FREE_POINTS = ["프리미엄 플랜 없음", "광고 없음", "기능 잠�
 
 export function FreeTile({ className }: { className?: string }) {
 	return (
-		<m.li variants={TILE_VARIANTS} className={cn("min-w-0 rounded-card bg-surface-1 p-6 sm:p-8", className)}>
-			<h3 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-4xl">
-				<Gift strokeWidth={2.25} className="mr-2 inline-block size-[0.85em] align-[-0.08em] text-primary-text" aria-hidden />
+		<m.li variants={TILE_VARIANTS} className={cn("relative min-w-0 rounded-card bg-surface-1 p-6 sm:p-8", className)}>
+			<Gift strokeWidth={2} className="absolute right-6 top-6 size-7 text-primary-text sm:right-8 sm:top-8" aria-hidden />
+			<h3 className="font-title break-keep pr-10 text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-4xl">
 				위 기능,
 				<br />
 				전부 무료예요
@@ -36,10 +36,10 @@ export function FreeTile({ className }: { className?: string }) {
 
 export function FailoverTile({ reducedMotion, className }: { reducedMotion: boolean; className?: string }) {
 	return (
-		<m.li variants={TILE_VARIANTS} className={cn("flex min-w-0 flex-col justify-between rounded-card bg-surface-1 p-6 sm:p-8", className)}>
+		<m.li variants={TILE_VARIANTS} className={cn("relative flex min-w-0 flex-col justify-between rounded-card bg-surface-1 p-6 sm:p-8", className)}>
+			<Headphones strokeWidth={2} className="absolute right-6 top-6 size-7 text-primary-text sm:right-8 sm:top-8" aria-hidden />
 			<div>
-				<h3 className="font-title break-keep text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground">
-					<Headphones strokeWidth={2.25} className="mr-2 inline-block size-[0.85em] align-[-0.08em] text-primary-text" aria-hidden />
+				<h3 className="font-title break-keep pr-10 text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground">
 					음악 서버가 멈춰도
 					<br />
 					노래는 이어져요
