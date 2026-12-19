@@ -55,7 +55,7 @@ export class PlaylistService {
 				await advisoryXactLock(tx, `playlist-create:${userId}:${name}`);
 				const existing = await tx.playlist.count({ where: { userId, name } });
 				if (existing > 0) {
-					throw new AppError('conflict', '이미 같은 이름의 플레이리스트가 존재해요.');
+					throw new AppError('conflict', '이미 같은 이름의 플레이리스트가 있어요.');
 				}
 				return tx.playlist.create({
 					data: {
@@ -68,7 +68,7 @@ export class PlaylistService {
 		} catch (error) {
 			// The unique index is the final guard if two processes race past the advisory lock.
 			if (typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002') {
-				throw new AppError('conflict', '이미 같은 이름의 플레이리스트가 존재해요.');
+				throw new AppError('conflict', '이미 같은 이름의 플레이리스트가 있어요.');
 			}
 			throw error;
 		}

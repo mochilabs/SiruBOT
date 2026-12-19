@@ -89,7 +89,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "social",
 		label: "소셜 알림",
-		description: "방송과 영상 알림을 디스코드 채널로 받아요.",
+		description: "방송과 영상 알림을 Discord 채널로 받아요.",
 		icon: Bell,
 		group: "general",
 	},
@@ -258,7 +258,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "quote",
 		label: "메시지 인용",
-		description: "디스코드 메시지 링크를 카드로 인용해요.",
+		description: "Discord 메시지 링크를 카드로 인용해요.",
 		icon: Quote,
 		group: "utility",
 		module: "utility",

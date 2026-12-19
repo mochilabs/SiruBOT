@@ -133,7 +133,7 @@ export class TicketService implements Stoppable {
 	): Promise<{ ok: true; ticket: Ticket; channel: TextChannel } | { ok: false; reason: string }> {
 		const config = await this.getConfig(guild.id);
 		if (!config || !config.enabled) {
-			return { ok: false, reason: '이 서버에서는 티켓 기능이 비활성화되어 있어요.' };
+			return { ok: false, reason: '이 서버는 티켓 기능을 꺼 두었어요.' };
 		}
 
 		const openCount = await this.db.ticket.count({
@@ -301,7 +301,7 @@ export class TicketService implements Stoppable {
 		// 채널 삭제 (스케줄링 또는 즉시 삭제)
 		const channel = guild.channels.cache.get(channelId);
 		if (channel && channel.isTextBased()) {
-			await channel.send(this.deps.messages.notice(`${emoji('lock')} 티켓이 마감되었어요. 곧 채널이 삭제돼요.`)).catch(() => null);
+			await channel.send(this.deps.messages.notice(`${emoji('lock')} 티켓이 마감됐어요. 곧 채널이 삭제돼요.`)).catch(() => null);
 			this.scheduleChannelDelete(channelId, () =>
 				channel.delete('티켓 마감 및 채널 정리').then(
 					() => undefined,
@@ -368,7 +368,7 @@ export class TicketService implements Stoppable {
 		const channel = guild.channels.cache.get(channelId);
 		if (channel && channel.isTextBased()) {
 			const msg = nextClaimedById
-				? `${emoji('user')} <@${member.id}> 님이 이 티켓의 담당자로 지정되었어요.`
+				? `${emoji('user')} <@${member.id}> 님이 이 티켓의 담당자로 지정됐어요.`
 				: `${emoji('repeat')} <@${member.id}> 님이 티켓 담당을 해제했어요.`;
 			await (channel as TextChannel).send({ ...this.deps.messages.notice(msg), allowedMentions: { parse: [] } }).catch(() => null);
 		}
@@ -416,13 +416,13 @@ export class TicketService implements Stoppable {
 					ReadMessageHistory: true
 				});
 				await channel.send({
-					...this.deps.messages.notice(`${emoji('wave')} <@${targetMemberId}> 님이 티켓에 초대되었어요.`),
+					...this.deps.messages.notice(`${emoji('wave')} <@${targetMemberId}> 님이 티켓에 초대됐어요.`),
 					allowedMentions: { parse: [] }
 				});
 			} else {
 				await channel.permissionOverwrites.delete(targetMemberId);
 				await channel.send({
-					...this.deps.messages.notice(`${emoji('arrow_forward')} <@${targetMemberId}> 님이 티켓에서 제외되었어요.`),
+					...this.deps.messages.notice(`${emoji('arrow_forward')} <@${targetMemberId}> 님이 티켓에서 제외됐어요.`),
 					allowedMentions: { parse: [] }
 				});
 			}

@@ -17,7 +17,7 @@ type ChatTurn = { role: "user" | "assistant"; content: string };
 
 const REFINE_MAX_TURNS = 8;
 
-const REFINE_REPLY = "스텝을 업데이트했어요.";
+const REFINE_REPLY = "스텝을 바꿨어요. 내용을 확인한 뒤 저장해 주세요.";
 
 export interface CommandAssistantState {
 	prompt: string;
@@ -80,7 +80,7 @@ export function useCommandAssistant({
 							history: chat.slice(-REFINE_MAX_TURNS * 2),
 						}),
 					});
-					if (!res.ok) throw await toApiError(res, "AI 수정 실패");
+					if (!res.ok) throw await toApiError(res, "AI로 고치지 못했어요. 잠시 후 다시 시도해 주세요.");
 					const data = (await res.json()) as { spec: CustomCommandSpecV2 };
 					applySpec(data.spec);
 					setChat((prev) =>
@@ -90,7 +90,7 @@ export function useCommandAssistant({
 					);
 					setPrompt("");
 				} catch (error) {
-					const apiError = toError(error, "AI 수정 실패");
+					const apiError = toError(error, "AI로 고치지 못했어요. 잠시 후 다시 시도해 주세요.");
 					toast.error(
 						apiError.message,
 						apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,
@@ -107,7 +107,7 @@ export function useCommandAssistant({
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ prompt: text }),
 				});
-				if (!res.ok) throw await toApiError(res, "AI 초안 생성 실패");
+				if (!res.ok) throw await toApiError(res, "AI 초안을 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
 				const data = (await res.json()) as {
 					draft: {
 						name: string;
@@ -127,12 +127,12 @@ export function useCommandAssistant({
 					{ role: "user", content: text },
 					{
 						role: "assistant",
-						content: `「${data.draft.name}」 초안을 적용했어요.`,
+						content: `「${data.draft.name}」 초안을 적용했어요. 내용을 확인한 뒤 저장해 주세요.`,
 					},
 				]);
 				setPrompt("");
 			} catch (error) {
-				const apiError = toError(error, "AI 초안 생성 실패");
+				const apiError = toError(error, "AI 초안을 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
 				toast.error(
 					apiError.message,
 					apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,

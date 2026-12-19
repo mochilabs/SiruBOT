@@ -19,7 +19,7 @@ export const PUT = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "birthday-put",
   schema: birthdaySettingsInputSchema,
-  invalidMessage: "올바르지 않은 생일 축하 설정",
+  invalidMessage: "생일 축하 설정이 올바르지 않아요.",
   handler: async ({ guildId, data }) => {
     try {
       return NextResponse.json(await saveBirthdaySettings(guildId, data));

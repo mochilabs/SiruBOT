@@ -14,7 +14,7 @@ describe('social proxy routes', () => {
 		const response = await fastify.inject({ method: 'GET', url: '/v1/guilds/123456789012345678/social/subscriptions' });
 
 		expect(response.statusCode).toBe(503);
-		expect(response.json()).toEqual({ error: 'notifier_not_configured', message: '알림 서비스 미설정' });
+		expect(response.json()).toEqual({ error: 'notifier_not_configured', message: '알림 서비스가 설정되지 않았어요.' });
 		await fastify.close();
 	});
 
@@ -32,7 +32,7 @@ describe('social proxy routes', () => {
 		const response = await fastify.inject({ method: 'GET', url: '/v1/guilds/bad!id/social/subscriptions' });
 
 		expect(response.statusCode).toBe(400);
-		expect(response.json()).toEqual({ error: 'invalid_params', message: '올바르지 않은 서버 ID' });
+		expect(response.json()).toEqual({ error: 'invalid_params', message: '서버 ID 형식이 올바르지 않아요.' });
 		await fastify.close();
 	});
 
@@ -41,7 +41,7 @@ describe('social proxy routes', () => {
 		const response = await fastify.inject({ method: 'PATCH', url: '/v1/guilds/123456789012345678/social/subscriptions/not-a-uuid' });
 
 		expect(response.statusCode).toBe(400);
-		expect(response.json()).toEqual({ error: 'invalid_params', message: '올바르지 않은 구독 ID' });
+		expect(response.json()).toEqual({ error: 'invalid_params', message: '구독 ID 형식이 올바르지 않아요.' });
 		await fastify.close();
 	});
 });

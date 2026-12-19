@@ -45,15 +45,15 @@ export function useGreetingUpload({
     ): Promise<string | null> => {
       if (!file) return null;
       if (file.size > MAX_UPLOAD_BYTES) {
-        toast.error("파일 크기 초과 (최대 3MB)");
+        toast.error("이미지가 너무 커요. 최대 3MB까지 올릴 수 있어요.");
         return null;
       }
       const accepted = mode === "background" ? ACCEPTED_BACKGROUND_TYPES : ACCEPTED_IMAGE_TYPES;
       if (!accepted.split(",").includes(file.type)) {
         toast.error(
           mode === "background"
-            ? "PNG, JPEG, WebP, GIF만 지원"
-            : "PNG, JPEG, WebP만 지원",
+            ? "PNG, JPEG, WebP, GIF 이미지만 지원해요."
+            : "PNG, JPEG, WebP 이미지만 지원해요.",
         );
         return null;
       }
@@ -64,13 +64,13 @@ export function useGreetingUpload({
         method: "POST",
         body: form,
       });
-      if (!res.ok) throw await toApiError(res, "이미지 업로드 실패");
+      if (!res.ok) throw await toApiError(res, "이미지를 올리지 못했어요.");
       const body = (await res.json()) as { dataUri?: unknown };
       if (
         typeof body.dataUri !== "string" ||
         !body.dataUri.startsWith("data:image/")
       ) {
-        throw new Error("이미지 응답 오류");
+        throw new Error("이미지 응답이 올바르지 않아요.");
       }
       return body.dataUri;
     },
@@ -94,9 +94,9 @@ export function useGreetingUpload({
             );
           }
           addLayer(createImageLayer(dataUri, width, height));
-          toast.success("이미지 레이어 추가됨");
+          toast.success("이미지 레이어를 추가했어요.");
         } catch (err) {
-          const apiError = toError(err, "이미지 업로드 실패");
+          const apiError = toError(err, "이미지를 올리지 못했어요.");
           toast.error(
             apiError.message,
             apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,
@@ -117,11 +117,11 @@ export function useGreetingUpload({
           commit();
           toast.success(
             dataUri.startsWith("data:image/gif;")
-              ? "움직이는 배경 적용됨"
-              : "배경 이미지 적용됨",
+              ? "움직이는 배경을 넣었어요."
+              : "배경 이미지를 넣었어요.",
           );
         } catch (err) {
-          const apiError = toError(err, "배경 이미지 업로드 실패");
+          const apiError = toError(err, "배경 이미지를 준비하지 못했어요.");
           toast.error(
             apiError.message,
             apiError.retryable ? "잠시 후 다시 시도해 주세요." : undefined,

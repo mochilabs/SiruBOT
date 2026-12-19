@@ -16,11 +16,11 @@ export default async function InviteRedirectPage({ searchParams }: InviteRedirec
   if (error) {
     return (
       <StatusScreen
-        title="초대 취소됨"
+        title="초대를 취소했어요"
         description={
           error === "access_denied"
-            ? "Discord 서버 권한 승인이 취소됐어요."
-            : "Discord 연동 중 문제가 발생했어요. 다시 시도해 주세요."
+            ? "Discord에서 권한 승인을 취소해서 봇을 초대하지 못했어요."
+            : "Discord와 연결하지 못해서 봇을 초대하지 못했어요. 다시 시도해 주세요."
         }
         actions={
           <>

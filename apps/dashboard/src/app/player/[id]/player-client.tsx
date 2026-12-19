@@ -43,7 +43,7 @@ interface PlayerStats {
 
 const PAGE_SIZE = 10;
 
-const playerStatsFetcher = createApiFetcher<PlayerStats>("재생 기록 불러오기 실패");
+const playerStatsFetcher = createApiFetcher<PlayerStats>("재생 기록을 불러오지 못했어요.");
 
 function SectionHeading({ title }: { title: string }) {
 	return <h2 className="text-base font-semibold text-foreground">{title}</h2>;
@@ -147,7 +147,7 @@ export function PlayerClient({
 			<div className="py-8">
 				<EmptyState
 					icon={History}
-					title="재생 기록 불러오기 실패"
+					title="재생 기록을 불러오지 못했어요."
 					action={
 						<Button variant="secondary" onClick={handleRetry}>
 							다시 시도
@@ -168,7 +168,7 @@ export function PlayerClient({
 			<div className="py-8">
 				<EmptyState
 					icon={Music2}
-					title="재생 기록 없음"
+					title="아직 재생 기록이 없어요."
 				/>
 				<p className="mt-6">
 					<Link
@@ -214,7 +214,7 @@ export function PlayerClient({
 							))}
 						</div>
 					) : (
-						<EmptyState icon={Trophy} title="인기 트랙 없음" size="sm" />
+						<EmptyState icon={Trophy} title="아직 인기 트랙이 없어요." size="sm" />
 					)
 				) : recent.length > 0 ? (
 					<div className="space-y-0.5">
@@ -235,7 +235,7 @@ export function PlayerClient({
 						))}
 					</div>
 				) : (
-					<EmptyState icon={History} title="최근 재생 기록 없음" size="sm" />
+					<EmptyState icon={History} title="최근 재생 기록이 없어요." size="sm" />
 				)}
 
 				{(tab === "top" ? top : recent).length > visible && (

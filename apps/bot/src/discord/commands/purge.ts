@@ -23,7 +23,7 @@ export class PurgeCommand extends Command {
 				.setName(this.name)
 				.setNameLocalizations({ ko: '청소' })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '최근 14일 이내의 메시지를 확인 후 삭제해요.' })
+				.setDescriptionLocalizations({ ko: '최근 14일 이내의 메시지를 확인한 뒤 삭제해요.' })
 				.addIntegerOption((option) =>
 					option
 						.setName('amount')

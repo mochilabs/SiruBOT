@@ -55,7 +55,7 @@ describe("starboard head switch", () => {
     await render();
 
     expect(headSwitch().getAttribute("aria-checked")).toBe("false");
-    expect(host.textContent).toContain("채널 선택 후 저장 시 활성화");
+    expect(host.textContent).toContain("스타보드 채널을 고르고 저장하면 켜져요.");
     expect(host.textContent).toContain("스타보드 채널");
     expect(host.textContent).toContain("본인 반응 제외");
   });
@@ -68,7 +68,7 @@ describe("starboard head switch", () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(headSwitch().getAttribute("aria-checked")).toBe("true");
-    expect(host.textContent).not.toContain("채널 선택 후 저장 시 활성화");
-    expect(host.textContent).toContain("스타보드 채널 선택 필요");
+    expect(host.textContent).not.toContain("스타보드 채널을 고르고 저장하면 켜져요.");
+    expect(host.textContent).toContain("스타보드 채널을 골라 주세요");
   });
 });

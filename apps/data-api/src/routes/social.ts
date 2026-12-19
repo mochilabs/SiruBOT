@@ -37,7 +37,7 @@ async function forwardToNotifier(
 
 function replyProxyResult(reply: FastifyReply, result: ForwardResult) {
 	if (!result) {
-		return reply.code(503).send({ error: 'notifier_not_configured', message: '알림 서비스 미설정' });
+		return reply.code(503).send({ error: 'notifier_not_configured', message: '알림 서비스가 설정되지 않았어요.' });
 	}
 	return reply.code(result.status).send(result.body);
 }
@@ -68,28 +68,28 @@ function parseParamsOr400<Output>(reply: FastifyReply, schema: z.ZodType<Output>
 
 export async function registerSocialRoutes(fastify: FastifyInstance, deps: { notifierUrl?: string; notifierAuthKey?: string }): Promise<void> {
 	fastify.get('/v1/guilds/:guildId/social/subscriptions', async (request, reply) => {
-		const parsed = parseParamsOr400(reply, guildIdParams, request.params, '올바르지 않은 서버 ID');
+		const parsed = parseParamsOr400(reply, guildIdParams, request.params, '서버 ID 형식이 올바르지 않아요.');
 		if (!parsed) return reply;
 		metrics.request('social-subscriptions-list');
 		return handleProxy(deps, reply, 'GET', `/v1/guilds/${parsed.guildId}/social/subscriptions`);
 	});
 
 	fastify.post('/v1/guilds/:guildId/social/subscriptions', async (request, reply) => {
-		const parsed = parseParamsOr400(reply, guildIdParams, request.params, '올바르지 않은 서버 ID');
+		const parsed = parseParamsOr400(reply, guildIdParams, request.params, '서버 ID 형식이 올바르지 않아요.');
 		if (!parsed) return reply;
 		metrics.request('social-subscriptions-create');
 		return handleProxy(deps, reply, 'POST', `/v1/guilds/${parsed.guildId}/social/subscriptions`, { body: request.body });
 	});
 
 	fastify.patch('/v1/guilds/:guildId/social/subscriptions/:id', async (request, reply) => {
-		const parsed = parseParamsOr400(reply, subscriptionRouteParams, request.params, '올바르지 않은 구독 ID');
+		const parsed = parseParamsOr400(reply, subscriptionRouteParams, request.params, '구독 ID 형식이 올바르지 않아요.');
 		if (!parsed) return reply;
 		metrics.request('social-subscriptions-update');
 		return handleProxy(deps, reply, 'PATCH', `/v1/guilds/${parsed.guildId}/social/subscriptions/${parsed.id}`, { body: request.body });
 	});
 
 	fastify.delete('/v1/guilds/:guildId/social/subscriptions/:id', async (request, reply) => {
-		const parsed = parseParamsOr400(reply, subscriptionRouteParams, request.params, '올바르지 않은 구독 ID');
+		const parsed = parseParamsOr400(reply, subscriptionRouteParams, request.params, '구독 ID 형식이 올바르지 않아요.');
 		if (!parsed) return reply;
 		metrics.request('social-subscriptions-delete');
 		return handleProxy(deps, reply, 'DELETE', `/v1/guilds/${parsed.guildId}/social/subscriptions/${parsed.id}`);

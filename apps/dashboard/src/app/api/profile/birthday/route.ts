@@ -11,7 +11,7 @@ export const PUT = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "profile-birthday-put",
   schema: birthdayInputSchema,
-  invalidMessage: "올바르지 않은 생일 날짜",
+  invalidMessage: "생일 날짜가 올바르지 않아요.",
   handler: async ({ data, authz }) => {
     const { month, day } = data;
     await db.user.upsert({

@@ -32,7 +32,7 @@ export function createSocialWebhookResponder(): RedisBinding {
 					const channel = guild.channels.cache.get(targetChannelId);
 					if (!channel) throw new AppError('not_found', '채널을 찾을 수 없어요.');
 					if (!('createWebhook' in channel)) {
-						throw new AppError('invalid_input', '이 채널 종류에는 웹훅을 만들 수 없어요. 텍스트·음성 채널에서 선택해 주세요.');
+						throw new AppError('invalid_input', '이 채널 종류에는 웹훅을 만들 수 없어요. 텍스트·음성 채널에서 다시 시도해 주세요.');
 					}
 					const webhook = await channel.createWebhook({ name, reason: '대시보드 소셜 알림 구독 추가' });
 					if (!webhook.token) throw new AppError('unavailable', '웹훅 토큰을 가져오지 못했어요. 잠시 후 다시 시도해 주세요.');

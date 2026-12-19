@@ -34,7 +34,7 @@ export default class TicketButtonHandler extends InteractionHandler {
 					await interaction.editReply(ticketMessageView(`${emoji('error')} ${result.reason}`));
 					return;
 				}
-				await interaction.editReply(ticketMessageView(`${emoji('success')} 티켓 채널이 개설되었어요: <#${result.channel.id}>`));
+				await interaction.editReply(ticketMessageView(`${emoji('success')} 티켓 채널을 만들었어요: <#${result.channel.id}>`));
 				return;
 			}
 
@@ -43,8 +43,8 @@ export default class TicketButtonHandler extends InteractionHandler {
 				await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 				const confirmed = await confirmAction(
 					interaction,
-					`${emoji('lock')} 티켓을 닫으시겠어요?`,
-					'닫기를 누르면 유저의 채널 접근이 종료되고 티켓이 마감돼요.'
+					`${emoji('lock')} 티켓을 닫을까요?`,
+					'닫기를 누르면 사용자의 채널 접근이 종료되고 티켓이 마감돼요.'
 				);
 				if (!confirmed) return;
 				const result = await ticketService.closeTicket(guild, interaction.channelId, member);
@@ -52,7 +52,7 @@ export default class TicketButtonHandler extends InteractionHandler {
 					await interaction.editReply(ticketMessageView(`${emoji('error')} ${result.reason}`));
 					return;
 				}
-				await interaction.editReply(ticketMessageView(`${emoji('success')} 티켓이 성공적으로 닫혔어요.`));
+				await interaction.editReply(ticketMessageView(`${emoji('success')} 티켓을 닫았어요.`));
 				return;
 			}
 
@@ -65,9 +65,7 @@ export default class TicketButtonHandler extends InteractionHandler {
 				}
 				const isClaimed = Boolean(result.ticket.claimedById);
 				await interaction.editReply(
-					ticketMessageView(
-						isClaimed ? `${emoji('success')} 이 티켓의 담당자로 등록되었어요.` : `${emoji('success')} 티켓 담당을 해제했어요.`
-					)
+					ticketMessageView(isClaimed ? `${emoji('success')} 이 티켓의 담당자가 됐어요.` : `${emoji('success')} 티켓 담당을 해제했어요.`)
 				);
 				return;
 			}

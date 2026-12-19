@@ -72,7 +72,7 @@ export const POST = createGuildApiHandler({
 	handler: async ({ guildId, authz, request }) => {
 		const form = await request.formData().catch(() => null);
 		if (!form) {
-			return NextResponse.json({ error: "올바르지 않은 요청 형식" }, { status: 400 });
+			return NextResponse.json({ error: "요청 형식이 올바르지 않아요." }, { status: 400 });
 		}
 
 		const file = form.get("file");
@@ -80,7 +80,7 @@ export const POST = createGuildApiHandler({
 			return NextResponse.json({ error: "이미지를 선택해 주세요." }, { status: 400 });
 		}
 		if (file.size > ASSET_MAX_BYTES) {
-			return NextResponse.json({ error: `파일 크기가 최대 용량(${Math.floor(ASSET_MAX_BYTES / 1024 / 1024)}MB)을 초과했어요.` }, { status: 400 });
+			return NextResponse.json({ error: `이미지가 너무 커요. 최대 ${Math.floor(ASSET_MAX_BYTES / 1024 / 1024)}MB까지 올릴 수 있어요.` }, { status: 400 });
 		}
 		if (!ASSET_ALLOWED_MIME_TYPES.has(file.type)) {
 			return NextResponse.json({ error: "PNG, JPEG, WebP, GIF 형식만 지원해요." }, { status: 400 });
@@ -98,7 +98,7 @@ export const POST = createGuildApiHandler({
 		try {
 			key = assetKeyFor(guildId, crypto.randomUUID(), mime);
 		} catch {
-			return NextResponse.json({ error: "올바르지 않은 요청 형식" }, { status: 400 });
+			return NextResponse.json({ error: "요청 형식이 올바르지 않아요." }, { status: 400 });
 		}
 
 		let uploaded: PutAssetResult;
@@ -107,7 +107,7 @@ export const POST = createGuildApiHandler({
 		} catch (error) {
 			console.error(`Failed to upload guild asset (guild ${guildId}):`, error);
 			return NextResponse.json(
-				{ error: error instanceof Error ? error.message : "이미지 저장 실패" },
+				{ error: error instanceof Error ? error.message : "이미지를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
 				{ status: 502 },
 			);
 		}

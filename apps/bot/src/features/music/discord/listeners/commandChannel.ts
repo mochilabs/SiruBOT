@@ -34,7 +34,7 @@ export class CommandChannelListener extends Listener {
 			this.container.logger.error(`[commandChannel] unhandled error (guild ${message.guildId}): ${error}`);
 			await message
 				.reply({
-					components: [await unexpectedErrorView(`${emoji('error')} 처리 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.`)],
+					components: [await unexpectedErrorView(`${emoji('error')} 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.`)],
 					flags: [MessageFlags.IsComponentsV2],
 					allowedMentions: { repliedUser: false }
 				})

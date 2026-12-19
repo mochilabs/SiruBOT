@@ -11,7 +11,7 @@ export default function GlobalError({
 }) {
 	return (
 		<ErrorScreen
-			title="페이지 로드 실패"
+			title="페이지를 불러오지 못했어요"
 			message={userFacingErrorMessage(error)}
 			onRetry={reset}
 		/>

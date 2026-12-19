@@ -20,7 +20,7 @@ async function requestBirthday(method: "PUT" | "DELETE", body?: { month: number;
   });
   if (!res.ok) {
     const payload = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(payload?.error ?? "요청 처리 실패");
+    throw new Error(payload?.error ?? "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
   }
 }
 
@@ -50,11 +50,11 @@ export function BirthdayCard({ birthday }: { birthday: ProfileBirthday }) {
     setPending(kind);
     try {
       await requestBirthday(kind === "save" ? "PUT" : "DELETE", kind === "save" ? { month, day } : undefined);
-      toast.success(kind === "save" ? "생일 저장됨" : "생일 삭제됨");
+      toast.success(kind === "save" ? "생일을 저장했어요." : "생일을 지웠어요.");
       setEditing(false);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "요청 처리 실패");
+      toast.error(error instanceof Error ? error.message : "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setPending(null);
     }
@@ -73,10 +73,10 @@ export function BirthdayCard({ birthday }: { birthday: ProfileBirthday }) {
         </div>
         <CardDescription className="text-xs leading-tight">
           {editing
-            ? "생일 비공개 · 별자리만 공개"
+            ? "생일은 나만 볼 수 있어요. 다른 사람에게는 별자리만 보여요."
             : hasBirthday
               ? `${birthday.month}월 ${birthday.day}일, ${birthday.zodiac?.ko ?? "별자리 없음"}`
-              : "생일 미등록"}
+              : "생일을 등록하면 별자리와 오늘의 운세를 볼 수 있어요."}
         </CardDescription>
       </CardHeader>
 

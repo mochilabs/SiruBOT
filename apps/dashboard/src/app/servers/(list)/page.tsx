@@ -128,14 +128,14 @@ export default function ServersPage() {
             </PageHeader>
 
             {error ? (
-                <ErrorPanel title="서버 목록 불러오기 실패" onRetry={() => mutate()} />
+                <ErrorPanel title="서버 목록과 현재 설정을 불러오지 못했어요." onRetry={() => mutate()} />
             ) : isLoading ? (
                 <ServersGridSkeleton />
             ) : guilds.length === 0 ? (
                 <section className="py-12">
                     <EmptyState
                         icon={Server}
-                        title="관리 가능한 서버 없음"
+                        title="관리할 수 있는 서버가 아직 없어요."
                         action={
                             <a
                                 href={buildInviteUrl({})}
@@ -159,17 +159,17 @@ export default function ServersPage() {
                                     ))}
                                 </div>
                             ) : (
-                                <p className="text-sm text-muted-foreground">검색 결과 없음</p>
+                                <p className="text-sm text-muted-foreground">검색 결과가 없어요. 다른 이름으로 검색해 주세요.</p>
                             )}
                         </PageSection>
                     ) : (
-                        <p className="text-sm text-muted-foreground">시루봇이 설치된 서버 없음</p>
+                        <p className="text-sm text-muted-foreground">아직 시루봇이 있는 서버가 없어요. 아래에서 초대해 보세요.</p>
                     )}
                     {hasInvitable &&
                         (invitable.length > 0 ? (
                             <InviteGroup guilds={invitable} searching={searching} />
                         ) : (
-                            <p className="text-sm text-muted-foreground">초대 가능한 서버 중 검색 결과 없음</p>
+                            <p className="text-sm text-muted-foreground">초대할 수 있는 서버 중 검색 결과가 없어요.</p>
                         ))}
                 </div>
             )}

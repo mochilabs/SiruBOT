@@ -55,7 +55,7 @@ export class GuessCommand extends Command {
 						`**${interaction.user.displayName}** 님의 게임이 열렸어요.`,
 						`1~100 사이 숫자를 맞추면 돼요. 기회는 **${MAX_ATTEMPTS}번**.`,
 						'',
-						'-# \`/숫자맞히기 입력:42\` 형태로 도전하세요.'
+						'-# `/숫자맞히기 입력:42`처럼 입력하면 돼요.'
 					])
 				],
 				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]

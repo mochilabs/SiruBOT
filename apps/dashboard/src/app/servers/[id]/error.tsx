@@ -11,7 +11,7 @@ export default function ServerDashboardError({
 }) {
 	return (
 		<ErrorScreen
-			title="대시보드 불러오기 실패"
+			title="서버 대시보드를 불러오지 못했어요"
 			message={userFacingErrorMessage(error)}
 			onRetry={reset}
 		/>

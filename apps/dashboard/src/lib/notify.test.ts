@@ -23,8 +23,8 @@ beforeEach(() => {
 
 describe("notifyApiError", () => {
 	it("ApiError면 서버 메시지를 그대로 보여주고 재시도 가능일 때만 재시도 안내를 덧붙여요", () => {
-		notifyApiError(new ApiError("저장에 실패했어요.", true, 500), "폴백 메시지");
-		expect(toastMock.error).toHaveBeenCalledWith("저장에 실패했어요.", "잠시 후 다시 시도해 주세요.");
+		notifyApiError(new ApiError("저장하지 못했어요.", true, 500), "폴백 메시지");
+		expect(toastMock.error).toHaveBeenCalledWith("저장하지 못했어요.", "잠시 후 다시 시도해 주세요.");
 	});
 
 	it("401/403(retryable=false)은 재시도 안내를 붙이지 않아요", () => {
@@ -33,8 +33,8 @@ describe("notifyApiError", () => {
 	});
 
 	it("ApiError가 아니면 fallback 메시지를 써요", () => {
-		notifyApiError(new Error("network down"), "저장에 실패했어요.");
-		expect(toastMock.error).toHaveBeenCalledWith("저장에 실패했어요.", "잠시 후 다시 시도해 주세요.");
+		notifyApiError(new Error("network down"), "저장하지 못했어요.");
+		expect(toastMock.error).toHaveBeenCalledWith("저장하지 못했어요.", "잠시 후 다시 시도해 주세요.");
 	});
 });
 

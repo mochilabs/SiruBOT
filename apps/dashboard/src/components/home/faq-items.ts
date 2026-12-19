@@ -26,6 +26,6 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
 	},
 	{
 		question: "오픈소스인가요? 직접 호스팅할 수도 있나요?",
-		answer: "네. GitHub(mochiLabs/SiruBOT)에 전체 소스 코드가 공개되어 있어 라이선스 범위 안에서 자유롭게 확인하고 직접 운영할 수 있어요.",
+		answer: "네. GitHub(mochiLabs/SiruBOT)에 전체 소스 코드가 공개돼 있어서 라이선스 범위 안에서 자유롭게 확인하고 직접 운영할 수 있어요.",
 	},
 ];

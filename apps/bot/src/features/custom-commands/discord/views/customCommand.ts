@@ -41,7 +41,7 @@ export function customCommandListView(state: { hasCommands: boolean }, lines: st
 	}
 	if (lines.length === 0) {
 		container.addTextDisplayComponents(
-			new TextDisplayBuilder().setContent('이 서버의 커스텀 명령어는 슬래시로 등록되어 있어요.\n-# 슬래시 명령어 목록에서 확인해 주세요.')
+			new TextDisplayBuilder().setContent('이 서버의 커스텀 명령어는 슬래시로 등록돼 있어요.\n-# 슬래시 명령어 목록에서 확인해 주세요.')
 		);
 	} else {
 		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')));

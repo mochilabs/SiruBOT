@@ -6,7 +6,7 @@ import { isOwner } from '../../lib/owners.ts';
 export class OwnerOnlyPrecondition extends AllFlowsPrecondition {
 	// 스토어 로드 시점엔 이모지 매핑이 아직 안 로드되므로 접근 때 평가해요
 	get #message(): string {
-		return `${emoji('error')}  이 명령어는 봇 제작자만 사용 가능한 명령어에요.`;
+		return `${emoji('error')} 이 명령어는 봇 제작자만 사용할 수 있어요.`;
 	}
 
 	public override chatInputRun(interaction: CommandInteraction) {

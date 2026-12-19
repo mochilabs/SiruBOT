@@ -69,14 +69,14 @@ export function SocialEditDialog({
 				});
 				const body = await res.json().catch(() => ({}));
 				if (!res.ok) {
-					toast.error(body?.error ?? "구독 수정에 실패했어요.");
+					toast.error(body?.error ?? "구독을 수정하지 못했어요.");
 					return;
 				}
 				onSaved();
 				onOpenChange(false);
 				notifySaved("소셜 알림 구독을 수정했어요.", null);
 			} catch (err) {
-				notifyApiError(err, "구독 수정에 실패했어요.");
+				notifyApiError(err, "구독을 수정하지 못했어요.");
 			}
 		});
 	}
@@ -96,7 +96,7 @@ export function SocialEditDialog({
 						<Input value={sourceName} onChange={(e) => setSourceName(e.target.value)} maxLength={120} />
 					</Field>
 
-					<Field label="배달 상태">
+					<Field label="전송 상태">
 						<Select
 							items={STATUS_ITEMS}
 							value={status}
@@ -113,7 +113,7 @@ export function SocialEditDialog({
 						</Select>
 					</Field>
 
-					<Field label="웹훅 표시 이름 오버라이드 (비우면 기본값)">
+					<Field label="웹훅 표시 이름 덮어쓰기 (비우면 기본값)">
 						<Input value={webhookName} onChange={(e) => setWebhookName(e.target.value)} maxLength={80} />
 					</Field>
 
@@ -135,7 +135,7 @@ export function SocialEditDialog({
 				</div>
 
 				<DialogFooter>
-					<DialogClose render={<Button variant="ghost" />}>취소</DialogClose>
+					<DialogClose render={<Button variant="ghost" />}>닫기</DialogClose>
 					<Button variant="primary" loading={saving} onClick={() => void handleSave()}>
 						저장하기
 					</Button>

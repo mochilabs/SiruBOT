@@ -381,6 +381,6 @@ describe('music_lyrics ai tool (결과 없음과 실패 구분)', () => {
 
 	it('실제 실패는 검색 오류로 알린다', async () => {
 		vi.mocked(searchLyrics).mockRejectedValue(new GatewayDomainError('upstream_failed', '외부 API 호출에 실패했어요.'));
-		await expect(lyricsTool.execute({ query: '노래' }, ctx)).rejects.toThrow('가사를 검색하는 중 오류가 발생했어요.');
+		await expect(lyricsTool.execute({ query: '노래' }, ctx)).rejects.toThrow('가사를 검색하지 못했어요.');
 	});
 });

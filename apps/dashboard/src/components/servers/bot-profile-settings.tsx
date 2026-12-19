@@ -168,7 +168,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
       toast.success("봇 프로필을 저장했어요.", "봇이 Discord에 곧 적용해요.");
       return true;
     } catch (err) {
-      notifyApiError(err, "저장에 실패했어요.");
+      notifyApiError(err, "저장하지 못했어요.");
       return false;
     }
   };
@@ -183,7 +183,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
       notifySaved("봇 테마를 저장했어요.");
       return true;
     } catch (err) {
-      notifyApiError(err, "테마 저장에 실패했어요.");
+      notifyApiError(err, "테마를 저장하지 못했어요.");
       return false;
     }
   };

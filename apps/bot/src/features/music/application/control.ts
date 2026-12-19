@@ -104,7 +104,7 @@ export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<
 			if (!Number.isInteger(volume) || volume < MUSIC_VOLUME_MIN || volume > MUSIC_VOLUME_MAX) {
 				throw new AppError(
 					'invalid_input',
-					`${emoji('error')} 노래 볼륨은(는) **${MUSIC_VOLUME_MIN}**부터 **${MUSIC_VOLUME_MAX}**까지 설정할 수 있어요.`,
+					`${emoji('error')} 볼륨은 **${MUSIC_VOLUME_MIN}**부터 **${MUSIC_VOLUME_MAX}**까지 설정할 수 있어요.`,
 					{
 						ephemeral: true
 					}
@@ -139,7 +139,7 @@ export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<
 
 		async setRepeat(actor, mode) {
 			await access.authorize(actor);
-			if (!isRepeatMode(mode)) throw new AppError('invalid_input', `${emoji('error')} 잘못된 반복 모드 값이에요.`, { ephemeral: true });
+			if (!isRepeatMode(mode)) throw new AppError('invalid_input', `${emoji('error')} 반복 모드 값이 올바르지 않아요.`, { ephemeral: true });
 			const saved = await enqueueOperation(guildChains, actor.guildId, async () => {
 				const savedMode = await settings.saveRepeat(actor.guildId, mode);
 				const player = getPlayer(actor.guildId);

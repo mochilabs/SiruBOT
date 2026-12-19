@@ -131,7 +131,7 @@ export class DiceCommand extends Command {
 		if (roll.count < 1 || roll.count > MAX_COUNT || roll.sides < 2 || roll.sides > MAX_SIDES || Math.abs(roll.modifier) > MAX_MODIFIER) {
 			throw new UserError({
 				identifier: 'dice_out_of_range',
-				message: `${emoji('error')} 주사위는 \`1~${MAX_COUNT}\`개, 면은 \`2~${MAX_SIDES}\` 사이, 보정은 \`±${MAX_MODIFIER}\`까지 가능해요.`,
+				message: `${emoji('error')} 주사위는 \`1~${MAX_COUNT}\`개, 면은 \`2~${MAX_SIDES}\` 사이, 보정은 \`±${MAX_MODIFIER}\`까지 쓸 수 있어요.`,
 				context: { ephemeral: true }
 			});
 		}

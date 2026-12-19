@@ -4,7 +4,7 @@ import { ApiError, toError } from "@/lib/api-error";
 import { type ServerSummary, serverSummarySchema } from "@/lib/server-summary-schema";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 
-const FALLBACK_ERROR = "상태 불러오기 실패";
+const FALLBACK_ERROR = "상태를 불러오지 못했어요.";
 const rawSummaryFetcher = createApiFetcher<unknown>(FALLBACK_ERROR, { sessionRetry: true });
 
 export async function fetchServerSummary(url: string): Promise<ServerSummary> {

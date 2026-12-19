@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useInView } from "react-intersection-observer";
 import { animate, m, useReducedMotion } from "framer-motion";
-import { Check, CloudSun, Hash, RotateCcw } from "lucide-react";
+import { Check, CloudSun, RotateCcw } from "lucide-react";
 
 import { SiruIcon } from "@/components/home/siru-icon";
 import { motionBase } from "@/components/motion/durations";
@@ -95,12 +95,7 @@ export function GamesLifePreview() {
 	};
 
 	return (
-		<div ref={ref} className="overflow-hidden rounded-card bg-discord-embed ring-1 ring-border-subtle">
-			<div className="flex items-center gap-1.5 border-b border-discord-btn-active px-4 py-2.5">
-				<Hash size={14} className="text-discord-text-muted" aria-hidden />
-				<span className="text-xs font-semibold text-discord-text">수다방</span>
-				<span className="ml-auto text-2xs text-discord-text-muted">직접 눌러 체험해 보세요</span>
-			</div>
+		<div ref={ref} className="flex min-h-0 flex-1 flex-col overflow-hidden">
 			<m.ul
 				className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2"
 				variants={{ hidden: {}, visible: { transition: { staggerChildren: shouldReduce ? 0 : 0.05 } } }}
@@ -115,7 +110,7 @@ export function GamesLifePreview() {
 								<CountUp to={streak} active={inView} />일 연속
 							</strong>
 							<span className="mt-0.5 block text-2xs text-discord-text-muted">
-								{checkedIn ? "오늘 출석 완료 (+100P)" : "오늘 출석을 아직 안 했어요"}
+								{checkedIn ? "오늘 출석했어요 (+100P)" : "오늘 출석을 아직 안 했어요"}
 							</span>
 						</div>
 						<button

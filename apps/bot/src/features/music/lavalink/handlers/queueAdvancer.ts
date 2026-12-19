@@ -125,7 +125,7 @@ export class QueueAdvancer {
 				this.host.armWatchdog(player);
 				return;
 			}
-			await this.sendFailureNotification(player, `${emoji('error')} **${track?.info.title ?? '알 수 없는 곡'}** 재생 중 오류가 발생했어요.`);
+			await this.sendFailureNotification(player, `${emoji('error')} **${track?.info.title ?? '알 수 없는 곡'}**을(를) 재생하지 못했어요.`);
 			player.transitionState.stopByCommand = true;
 			cancelPendingInvalidate(player);
 			await sendOverride(this.deps, player, 'STOP', null).catch(() => null);
@@ -139,7 +139,7 @@ export class QueueAdvancer {
 				this.host.armWatchdog(player);
 			});
 		} else {
-			await this.sendFailureNotification(player, `${emoji('error')} **${track?.info.title ?? '알 수 없는 곡'}** 재생 중 오류가 발생했어요.`);
+			await this.sendFailureNotification(player, `${emoji('error')} **${track?.info.title ?? '알 수 없는 곡'}**을(를) 재생하지 못했어요.`);
 			player.transitionState.stopByCommand = true;
 			cancelPendingInvalidate(player);
 			await sendOverride(this.deps, player, 'STOP', null).catch(() => null);

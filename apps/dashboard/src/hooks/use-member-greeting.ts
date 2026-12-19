@@ -29,8 +29,8 @@ export function toggleChanges(base: GreetingConfig, defaults: GreetingConfig, fi
 	return { [field]: value };
 }
 
-const greetingFetcher = createApiFetcher<GreetingPair>("인사 설정 불러오기 실패");
-const statusFetcher = createApiFetcher<GreetingTestStatus>("테스트 전송 결과 불러오기 실패");
+const greetingFetcher = createApiFetcher<GreetingPair>("인사 설정을 불러오지 못했어요.");
+const statusFetcher = createApiFetcher<GreetingTestStatus>("테스트 전송 결과를 불러오지 못했어요.");
 
 async function patchGreeting(
 	url: string,
@@ -43,7 +43,7 @@ async function patchGreeting(
 		body: JSON.stringify(body),
 	});
 	if (!res.ok) {
-		const apiError = await toApiError(res, "인사 설정 저장 실패");
+		const apiError = await toApiError(res, "인사 설정을 저장하지 못했어요.");
 		if (apiError.status === 401) onUnauthorized();
 		throw apiError;
 	}
@@ -80,14 +80,14 @@ function useGreetingTest(guildId: string, guildUrl: string, redirectToLogin: () 
 		if (matched.length > 0) {
 			for (const ticket of matched) {
 				const ok = status?.ok === true;
-				resolve(ticket, { ok, error: ok ? null : (status?.error ?? "테스트 전송 실패") });
+				resolve(ticket, { ok, error: ok ? null : (status?.error ?? "테스트 메시지를 보내지 못했어요.") });
 			}
 			remove(matched);
 			return;
 		}
 		if (expired.length > 0) {
 			for (const ticket of expired) {
-				resolve(ticket, { ok: false, error: "테스트 전송 결과를 확인할 수 없어요. Discord 채널을 직접 확인해 주세요.", timedOut: true });
+				resolve(ticket, { ok: false, error: "테스트 전송 결과를 확인하지 못했어요. Discord 채널을 직접 확인해 주세요.", timedOut: true });
 			}
 			remove(expired);
 		}
@@ -100,14 +100,14 @@ function useGreetingTest(guildId: string, guildUrl: string, redirectToLogin: () 
 			body: JSON.stringify({ kind }),
 		});
 		if (!res.ok) {
-			const apiError = await toApiError(res, "테스트 전송 요청 실패");
+			const apiError = await toApiError(res, "테스트 전송을 요청하지 못했어요.");
 			if (apiError.status === 401) redirectToLogin();
 			throw apiError;
 		}
 		const body = (await res.json()) as { requestId?: unknown };
 		const requestId = body.requestId;
 		if (typeof requestId !== "string" || requestId.length === 0) {
-			throw new ApiError("테스트 전송 요청이 반영되지 않았어요.", true);
+			throw new ApiError("테스트 전송 요청이 반영되지 않았어요. 잠시 후 다시 시도해 주세요.", true);
 		}
 		setTestResults((prev) => ({ ...prev, [kind]: null }));
 		setTickets((prev) => [...prev, { kind, requestId, at: Date.now() }]);
@@ -219,7 +219,7 @@ export function useGreetingKind(guildId: string, kind: GreetingKind) {
 		draft,
 		dirty: draft !== null && !sameGreetingConfig(draft, saved),
 		ready: pair !== undefined && draft !== null,
-		error: error ? toError(error, "인사 설정 불러오기 실패") : null,
+		error: error ? toError(error, "인사 설정을 불러오지 못했어요.") : null,
 		isLoading,
 		saving,
 		save,

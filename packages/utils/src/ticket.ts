@@ -9,7 +9,7 @@ const ticketConfigBaseSchema = z.object({
 	categoryId: nullableSnowflake,
 	supportRoleIds: z.array(snowflake, '역할 ID 목록이 올바르지 않아요.').max(10, '담당자 역할은 최대 10개까지 설정할 수 있어요.'),
 	logChannelId: nullableSnowflake,
-	maxOpenPerUser: z.number().int('티켓 수는 정수여야 해요.').min(1, '최소 1개 이상이어야 해요.').max(5, '동시 티켓은 최대 5개까지예요.'),
+	maxOpenPerUser: z.number().int('티켓 수는 정수여야 해요.').min(1, '동시 티켓은 1개 이상이어야 해요.').max(5, '동시 티켓은 최대 5개까지예요.'),
 	panelTitle: z.string().min(1, '패널 제목을 입력해 주세요.').max(100, '제목은 100자 이하여야 해요.'),
 	panelDescription: z.string().min(1, '패널 안내문을 입력해 주세요.').max(1000, '안내문은 1000자 이하여야 해요.'),
 	panelChannelId: nullableSnowflake,
@@ -21,13 +21,18 @@ export const ticketConfigSchema = z.object({
 	categoryId: nullableSnowflake.optional().default(null),
 	supportRoleIds: z.array(snowflake, '역할 ID 목록이 올바르지 않아요.').max(10, '담당자 역할은 최대 10개까지 설정할 수 있어요.').default([]),
 	logChannelId: nullableSnowflake.optional().default(null),
-	maxOpenPerUser: z.number().int('티켓 수는 정수여야 해요.').min(1, '최소 1개 이상이어야 해요.').max(5, '동시 티켓은 최대 5개까지예요.').default(1),
+	maxOpenPerUser: z
+		.number()
+		.int('티켓 수는 정수여야 해요.')
+		.min(1, '동시 티켓은 1개 이상이어야 해요.')
+		.max(5, '동시 티켓은 최대 5개까지예요.')
+		.default(1),
 	panelTitle: z.string().min(1, '패널 제목을 입력해 주세요.').max(100, '제목은 100자 이하여야 해요.').default('고객지원 티켓'),
 	panelDescription: z
 		.string()
 		.min(1, '패널 안내문을 입력해 주세요.')
 		.max(1000, '안내문은 1000자 이하여야 해요.')
-		.default('아래 버튼을 눌러 담당자와 1:1 비공개 상담 채널을 열어 주세요.'),
+		.default('아래 버튼을 누르면 담당자와 1:1로 대화할 수 있는 비공개 채널이 열려요.'),
 	panelChannelId: nullableSnowflake.optional().default(null),
 	panelMessageId: nullableSnowflake.optional().default(null)
 });
@@ -44,7 +49,7 @@ export const TICKET_CONFIG_DEFAULTS: TicketConfig = {
 	logChannelId: null,
 	maxOpenPerUser: 1,
 	panelTitle: '고객지원 티켓',
-	panelDescription: '아래 버튼을 눌러 담당자와 1:1 비공개 상담 채널을 열어 주세요.',
+	panelDescription: '아래 버튼을 누르면 담당자와 1:1로 대화할 수 있는 비공개 채널이 열려요.',
 	panelChannelId: null,
 	panelMessageId: null
 };

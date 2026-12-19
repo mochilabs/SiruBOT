@@ -14,7 +14,7 @@ export async function GET() {
 	return markdownResponse([
 		"# 만든 사람들",
 		"",
-		`코드, 문서, 기획으로 시루봇을 함께 만드는 분들이에요. 전체 소스 코드는 [GitHub ${REPO}](https://github.com/${REPO})에 공개되어 있어요.`,
+		`코드, 문서, 기획으로 시루봇을 함께 만드는 분들이에요. 전체 소스 코드는 [GitHub ${REPO}](https://github.com/${REPO})에 공개돼 있어요.`,
 		"",
 		...contributors
 			.filter((entry) => entry.type !== "Bot")

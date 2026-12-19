@@ -46,7 +46,7 @@ const linkGroups: Array<{ title: string; links: FooterLink[] }> = [
 	{
 		title: '지원',
 		links: [
-			...(SUPPORT_SERVER ? [{ label: '공식 디스코드', href: SUPPORT_SERVER, internal: false }] : []),
+			...(SUPPORT_SERVER ? [{ label: '공식 Discord', href: SUPPORT_SERVER, internal: false }] : []),
 			{ label: '이용약관', href: TOS_URL || '/terms', internal: !TOS_URL },
 			{ label: '개인정보처리방침', href: PRIVACY_URL || '/privacy', internal: !PRIVACY_URL },
 		],

@@ -49,7 +49,7 @@ function useBulkWrite(feature: BulkFeature, channelIds: readonly string[]) {
 		void trackInstantSave(feature.persist(next))
 			.then(onDone, (error: unknown) => {
 				feature.apply(previous);
-				notifyApiError(error, `${feature.label} 상태 변경 실패`);
+				notifyApiError(error, `${feature.label} 상태를 바꾸지 못했어요.`);
 			})
 			.finally(() => setPending(false));
 	};
@@ -59,7 +59,7 @@ function useBulkWrite(feature: BulkFeature, channelIds: readonly string[]) {
 		const next = setChannelsValue(previous, channelIds, action.value);
 		write(next, previous, () =>
 			notifyUndoable(`channel-bulk:${feature.id}`, `채널 ${channelIds.length}개 ${feature.label} ${action.done}`, () =>
-				write(previous, next, () => notifySaved("변경 취소됨", null)),
+				write(previous, next, () => notifySaved("되돌렸어요.", null)),
 			),
 		);
 	};
@@ -86,7 +86,7 @@ function BulkFeatureRow({ feature, channelIds, moduleOff }: { feature: BulkFeatu
 				<p className="text-sm font-semibold text-foreground">{feature.label}</p>
 				<p className={cn("text-xs", moduleOff ? "text-warning-foreground" : "text-muted-foreground")}>
 					{moduleOff
-						? "모듈 비활성화됨"
+						? "모듈이 꺼져 있어서 동작하지 않아요"
 						: `켜짐 ${counts.on} · 꺼짐 ${counts.off}${counts.exceptions > 0 ? ` · 예외 ${counts.exceptions}` : ""}`}
 					{includesPanel && !moduleOff && " · 고정 패널 채널 항상 활성"}
 				</p>
@@ -133,8 +133,7 @@ export function ChannelBulkDetail({
 			<div className="flex items-start gap-3">
 				<div className="min-w-0 flex-1">
 					<h3 id="channel-bulk-title" className="text-lg font-bold text-foreground">
-						선택 채널 {channels.length}개 일괄 변경
-					</h3>
+						채널 {channels.length}개 한 번에 바꾸기</h3>
 					<p className="truncate text-xs text-muted-foreground">{selectionTitle(channels)}</p>
 				</div>
 				<Button variant="ghost" size="sm" className="shrink-0 pointer-coarse:min-h-11" onClick={onClear}>

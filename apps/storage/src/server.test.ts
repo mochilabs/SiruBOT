@@ -34,7 +34,7 @@ describe('storage error contract', () => {
 	it('라우트 미존재 404는 공용 not_found shape예요 (Fastify 기본 shape 아님)', async () => {
 		const res = await fastify.inject({ method: 'PUT', url: '/single-segment' });
 		expect(res.statusCode).toBe(404);
-		expect(res.json()).toEqual({ error: 'not_found', message: '요청한 리소스를 찾을 수 없어요.' });
+		expect(res.json()).toEqual({ error: 'not_found', message: '요청한 항목을 찾을 수 없어요.' });
 	});
 
 	it('모든 응답에 x-request-id 헤더를 실어요', async () => {
@@ -46,6 +46,6 @@ describe('storage error contract', () => {
 	it('라우트 레벨 개별 400 매핑은 그대로 유지돼요', async () => {
 		const res = await fastify.inject({ method: 'GET', url: '/guild-assets/g1/%252e%252e/etc/passwd' });
 		expect(res.statusCode).toBe(400);
-		expect(res.json()).toEqual({ error: '올바르지 않은 경로' });
+		expect(res.json()).toEqual({ error: '경로가 올바르지 않아요.' });
 	});
 });

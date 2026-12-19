@@ -31,7 +31,7 @@ export default function PrivacyPage() {
         ))}
         </Card>
         <p className="text-xs font-medium text-muted-foreground">
-          본 방침은 서비스 특성에 따라 업데이트될 수 있으며, 중요한 변경 시 공식 디스코드 서버나 GitHub 공지사항을 통해 안내해요.{" "}
+          본 방침은 서비스 특성에 따라 업데이트될 수 있으며, 중요한 변경 시 공식 Discord 서버나 GitHub 공지사항을 통해 안내해요.{" "}
           <Link href="/terms" className="font-semibold text-primary-text hover:underline">
             이용약관
           </Link>

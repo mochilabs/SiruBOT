@@ -15,7 +15,7 @@ import { db } from "@/lib/db";
 
 export const startGiveawaySchema = z
   .object({
-    channelId: z.string().regex(/^\d{17,20}$/, "올바른 ID 형식이 아닙니다."),
+    channelId: z.string().regex(/^\d{17,20}$/, "올바른 ID 형식이 아니에요."),
     prize: giveawayPrizeSchema,
     winnerCount: giveawayWinnerCountSchema,
     endsAt: z.string().transform((text, ctx) => {

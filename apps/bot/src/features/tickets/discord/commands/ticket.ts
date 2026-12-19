@@ -32,7 +32,7 @@ export class TicketCommand extends Subcommand {
 						.setName('panel')
 						.setNameLocalizations({ ko: '패널' })
 						.setDescription('Post a ticket open panel users can click (admins only).')
-						.setDescriptionLocalizations({ ko: '지정한 채널에 유저가 누를 수 있는 티켓 오픈 패널을 게시해요 (관리자 전용).' })
+						.setDescriptionLocalizations({ ko: '지정한 채널에 사용자가 누를 수 있는 티켓 오픈 패널을 게시해요 (관리자 전용).' })
 						.addChannelOption((opt) =>
 							opt
 								.setName('channel')
@@ -62,13 +62,13 @@ export class TicketCommand extends Subcommand {
 						.setName('add')
 						.setNameLocalizations({ ko: '초대' })
 						.setDescription('Invite another user to this ticket channel.')
-						.setDescriptionLocalizations({ ko: '현재 티켓 채널에 다른 유저를 초대해요.' })
+						.setDescriptionLocalizations({ ko: '현재 티켓 채널에 다른 사용자를 초대해요.' })
 						.addUserOption((opt) =>
 							opt
 								.setName('user')
 								.setNameLocalizations({ ko: '유저' })
 								.setDescription('User to add to the ticket.')
-								.setDescriptionLocalizations({ ko: '티켓에 참여시킬 대상 유저' })
+								.setDescriptionLocalizations({ ko: '티켓에 참여시킬 대상 사용자' })
 								.setRequired(true)
 						)
 				)
@@ -77,13 +77,13 @@ export class TicketCommand extends Subcommand {
 						.setName('remove')
 						.setNameLocalizations({ ko: '제외' })
 						.setDescription('Remove a user from this ticket channel.')
-						.setDescriptionLocalizations({ ko: '현재 티켓 채널에서 유저를 제외해요.' })
+						.setDescriptionLocalizations({ ko: '현재 티켓 채널에서 사용자를 제외해요.' })
 						.addUserOption((opt) =>
 							opt
 								.setName('user')
 								.setNameLocalizations({ ko: '유저' })
 								.setDescription('User to remove from the ticket.')
-								.setDescriptionLocalizations({ ko: '티켓에서 제외할 대상 유저' })
+								.setDescriptionLocalizations({ ko: '티켓에서 제외할 대상 사용자' })
 								.setRequired(true)
 						)
 				);

@@ -281,10 +281,10 @@ interface LayerPropertiesProps {
 
 export function LayerProperties({ layer, selectedCount = layer ? 1 : 0, saving, onPatchLayer, onCommit }: LayerPropertiesProps) {
   if (selectedCount > 1) {
-    return <p className="text-sm text-muted-foreground">레이어 {selectedCount}개 선택됨 — 개별 속성 편집은 1개만 선택 시 가능</p>;
+    return <p className="text-sm text-muted-foreground">레이어 {selectedCount}개를 선택했어요. 속성을 편집하려면 레이어를 하나만 선택해 주세요.</p>;
   }
   if (!layer) {
-    return <p className="text-sm text-muted-foreground">편집할 레이어 선택</p>;
+    return <p className="text-sm text-muted-foreground">편집할 레이어를 선택해 주세요. 미리보기에서 레이어를 클릭하거나 위 목록에서 골라 주세요.</p>;
   }
 
   const patch = (partial: Partial<GreetingLayer>) => onPatchLayer(layer.id, partial);
@@ -377,7 +377,7 @@ export function LayerProperties({ layer, selectedCount = layer ? 1 : 0, saving, 
       </Field>
       {animation ? (
         <>
-          <div title="가장 긴 레이어 주기에 맞춰 전체 카드 길이가 동기화돼요.">
+          <div title="카드 길이는 가장 긴 레이어 주기에 맞춰져요.">
             <Field label="한 번 움직이는 시간">
               <Slider size="sm" hideLabel value={animation.durationMs} min={500} max={GREETING_ANIMATION_MAX_MS} step={100} label="움직임 시간" showValue formatValue={(value) => `${(value / 1000).toFixed(1)}초`} disabled={saving} onChange={(durationMs) => patch({ animation: { ...animation, durationMs } })} onCommit={onCommit} />
             </Field>

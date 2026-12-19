@@ -43,7 +43,7 @@ function ChatPanelLabel() {
 	return (
 		<span className="space-y-0.5">
 			<span className="block text-sm font-medium text-foreground">AI 도우미</span>
-			<span className="block text-xs text-muted-foreground">자연어로 명령어 초안 생성</span>
+			<span className="block text-xs text-muted-foreground">말로 부탁하면 초안을 채워요</span>
 		</span>
 	);
 }
@@ -141,8 +141,7 @@ export function CustomCommandEditor({
 				<DialogHeader>
 					<DialogTitle>{command ? "커스텀 명령어 수정" : "새 커스텀 명령어"}</DialogTitle>
 					<DialogDescription className="sr-only">
-						AI 도우미 또는 스텝 편집으로 커스텀 명령어 구성
-					</DialogDescription>
+						AI 도우미에게 부탁하거나 스텝을 직접 조립해 명령어를 만들어요.</DialogDescription>
 				</DialogHeader>
 
 				<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
@@ -150,7 +149,7 @@ export function CustomCommandEditor({
 						<Field
 							label="실행 방식"
 							description={
-								command ? "생성 후 변경 불가" : undefined
+								command ? "만든 뒤에는 바꿀 수 없어요." : undefined
 							}
 						>
 							<div className="flex flex-wrap gap-2">
@@ -221,7 +220,7 @@ export function CustomCommandEditor({
 							label="실행 제한"
 							description={
 								roleAction
-									? "역할 변경 스텝 포함 시 제한 필수"
+									? "역할을 바꾸는 스텝이 있어서 제한이 꼭 필요해요."
 									: undefined
 							}
 						>
@@ -320,7 +319,7 @@ export function CustomCommandEditor({
 							/>
 							<p className="flex items-center gap-1 text-xs text-muted-foreground">
 								<ArrowRight size={12} />
-								{"{argv0}, {argv1}으로 실행 인수 치환"}
+								{"메시지에 {argv0}, {argv1} 등을 넣으면 실행자가 입력한 인수로 바뀌어요."}
 							</p>
 						</div>
 					</div>
@@ -421,7 +420,7 @@ export function CustomCommandEditor({
 
 		<ConfirmDialog
 			open={confirmDiscardOpen}
-			title="변경 사항 폐기"
+			title="변경 사항을 버릴까요?"
 			confirmLabel="닫기"
 			onClose={() => setConfirmDiscardOpen(false)}
 			onConfirm={() => {

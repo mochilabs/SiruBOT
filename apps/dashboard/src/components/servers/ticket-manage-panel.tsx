@@ -69,14 +69,14 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 				const body = (await res.json().catch(() => null)) as { tickets?: TicketRow[]; error?: string } | null;
 				if (seq !== requestSeq.current) return;
 				if (!res.ok || !body?.tickets) {
-					setError(body?.error ?? "티켓 목록 불러오기 실패");
+					setError(body?.error ?? "티켓 목록을 불러오지 못했어요.");
 					setTickets([]);
 					return;
 				}
 				setTickets(body.tickets);
 			} catch {
 				if (seq !== requestSeq.current) return;
-				setError("티켓 목록 불러오기 실패");
+				setError("티켓 목록을 불러오지 못했어요.");
 				setTickets([]);
 			}
 		});
@@ -96,7 +96,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 				});
 				if (!res.ok) {
 					const body = (await res.json().catch(() => null)) as { error?: string } | null;
-					setError(body?.error ?? "티켓 마감 실패");
+					setError(body?.error ?? "티켓을 마감하지 못했어요.");
 					return;
 				}
 				setCloseTarget(null);
@@ -115,12 +115,12 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 					const res = await fetch(`/api/servers/${guildId}/ticket/${ticket.id}/transcript`, { cache: "no-store" });
 					if (!res.ok) {
 						const body = (await res.json().catch(() => null)) as { error?: string } | null;
-						setTranscriptError(body?.error ?? "대화 기록 불러오기 실패");
+						setTranscriptError(body?.error ?? "대화 기록을 불러오지 못했어요.");
 						return;
 					}
 					setTranscript((await res.json()) as TranscriptFile);
 				} catch {
-					setTranscriptError("대화 기록 불러오기 실패");
+					setTranscriptError("대화 기록을 불러오지 못했어요.");
 				}
 			});
 		},
@@ -142,7 +142,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 		<section className="space-y-4">
 			<header className="flex flex-wrap items-center justify-between gap-2">
 				<div>
-					<p className="text-xs text-muted-foreground sm:text-sm">마감 시 채널은 삭제되며 대화 기록만 보관돼요.</p>
+					<p className="text-xs text-muted-foreground sm:text-sm">티켓을 마감하면 채널은 삭제되고 대화 기록만 남아요.</p>
 				</div>
 				<div className="flex gap-2">
 					{(["open", "closed"] as const).map((value) => (
@@ -161,7 +161,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 
 			{error ? <p className="text-xs text-destructive">{error}</p> : null}
 			{loading && !tickets ? <p className="text-xs text-muted-foreground">불러오는 중...</p> : null}
-			{!loading && tickets?.length === 0 ? <p className="text-xs text-muted-foreground">티켓 없음</p> : null}
+			{!loading && tickets?.length === 0 ? <p className="text-xs text-muted-foreground">티켓이 없어요.</p> : null}
 
 			{tickets && tickets.length > 0 ? (
 				<ul className="divide-y divide-border-subtle">
@@ -202,7 +202,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 				</ul>
 			) : null}
 
-			{transcriptLoading ? <p className="text-xs text-muted-foreground">대화 기록 불러오는 중...</p> : null}
+			{transcriptLoading ? <p className="text-xs text-muted-foreground">대화 기록을 불러오는 중이에요</p> : null}
 			{transcriptError ? <p className="text-xs text-destructive">{transcriptError}</p> : null}
 			{transcript ? (
 				<div className="space-y-2 border-t border-border-subtle pt-5">

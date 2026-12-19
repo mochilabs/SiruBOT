@@ -6,7 +6,7 @@ import { toApiError, toError } from "@/lib/api-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 import type { BotProfileResponse } from "@/types/bot-profile";
-const profileFetcher = createApiFetcher<BotProfileResponse>("봇 프로필 상태 불러오기 실패");
+const profileFetcher = createApiFetcher<BotProfileResponse>("봇 프로필 상태를 불러오지 못했어요.");
 
 export function useBotProfile(guildId: string) {
   const { data, error, isLoading, mutate, guildUrl, redirectToLogin } = useGuildResource<BotProfileResponse>(guildId, "/bot-profile", {
@@ -21,7 +21,7 @@ export function useBotProfile(guildId: string) {
         body: form,
       });
       if (!res.ok) {
-        const apiError = await toApiError(res, "프로필 저장 실패");
+        const apiError = await toApiError(res, "프로필을 저장하지 못했어요.");
         if (apiError.status === 401) redirectToLogin();
         throw apiError;
       }
@@ -41,7 +41,7 @@ export function useBotProfile(guildId: string) {
     hub: data?.hub ?? null,
     refreshFailed: data?.refreshFailed ?? false,
     isLoading,
-    error: error ? toError(error, "봇 프로필 상태 불러오기 실패") : null,
+    error: error ? toError(error, "봇 프로필 상태를 불러오지 못했어요.") : null,
     saving,
     save,
     reload,

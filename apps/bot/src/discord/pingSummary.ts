@@ -72,7 +72,7 @@ function mainSentence(facts: PingFacts): string {
 	];
 	const status: Status = problems.length > 0 ? 'error' : latencyStatus(Math.max(commandMs, gatewayMs, ...connected.map((node) => node.ping)));
 	const headline =
-		problems.length > 0 ? `${problems.join(', ')}.` : status === 'success' ? '모든 연결이 정상이에요.' : '연결은 되어 있지만 조금 느려요.';
+		problems.length > 0 ? `${problems.join(', ')}.` : status === 'success' ? '모든 연결이 정상이에요.' : '연결은 돼 있지만 조금 느려요.';
 	return `${emoji(status)} ${headline} 응답 속도는 ${timings.join(', ')}예요.`;
 }
 

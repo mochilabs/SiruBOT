@@ -109,7 +109,7 @@ export function PlaylistSidebar({
 					})}
 
 					{filteredPlaylists.length === 0 && (
-						<EmptyState size="sm" title="검색 결과 없음" />
+						<EmptyState size="sm" title="검색 결과가 없어요. 다른 이름으로 검색해 주세요." />
 					)}
 
 					<div className="pt-2 mt-1">

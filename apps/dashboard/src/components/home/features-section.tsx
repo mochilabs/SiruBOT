@@ -31,7 +31,7 @@ const MUSIC: readonly ChapterFeature[] = [
 		),
 	},
 	{ title: "마이크 없이도 같이 떠들어요", description: "채팅을 음성 채널에서 읽어줘요. 노래가 나오는 중에도 곡 위에 겹쳐 들려요.", preview: <ChatTtsPreview /> },
-	{ title: "곡이 바뀌어도 흐름은 그대로", description: "오토믹스가 두 곡의 박자를 맞추고, 곡마다 어울리는 전환 효과를 골라 이어 붙여요.", preview: <AutomixStage /> },
+	{ title: "곡이 바뀌어도 흐름은 그대로", description: "오토믹스가 두 곡의 박자를 맞추고 전환 효과를 골라 이어 붙여요. 목록이 끝나면 어울리는 곡을 이어 틀어요.", preview: <AutomixStage /> },
 	{
 		title: "10밴드 EQ로 내 취향대로",
 		description: "베이스 부스트, 나이트코어, 노래방 같은 필터를 한 번에 바꾸고, 싱크 가사가 곡 속도에 맞춰 따라와요.",

@@ -120,7 +120,7 @@ export function createGuildApiHandler<R extends ApiRouteRole, S extends z.ZodTyp
 				guildId,
 				userId: authz.userId ?? '',
 			});
-			return NextResponse.json({ error: "요청 처리 실패" }, { status: 500 });
+			return NextResponse.json({ error: "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요." }, { status: 500 });
 		}
 		return handlerResult;
 	};

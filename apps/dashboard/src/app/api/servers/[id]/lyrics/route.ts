@@ -47,7 +47,7 @@ export const GET = createGuildApiHandler({
       Object.fromEntries(new URL(request.url).searchParams),
     );
     if (!query.success) {
-      return NextResponse.json({ error: "올바르지 않은 곡 정보" }, { status: 400 });
+      return NextResponse.json({ error: "추가할 곡 정보가 올바르지 않아요." }, { status: 400 });
     }
     const { title, artist, durationMs, source, videoId } = query.data;
     const params = new URLSearchParams({ title, artist, durationMs: String(durationMs) });
@@ -61,13 +61,13 @@ export const GET = createGuildApiHandler({
       }
       return dataApiFailResponse(
         { ...result, message: dataApiUserMessage(result.message, null) },
-        "가사 불러오기 실패",
+        "가사를 불러오지 못했어요.",
       );
     }
 
     const parsed = lyricsResponseSchema.safeParse(result.data);
     if (!parsed.success) {
-      return NextResponse.json({ error: "가사 불러오기 실패" }, { status: 502 });
+      return NextResponse.json({ error: "가사를 불러오지 못했어요." }, { status: 502 });
     }
     return NextResponse.json(parsed.data);
   },

@@ -14,7 +14,7 @@ export function registerGiveawayRoutes(fastify: FastifyInstance): void {
 			return replyBotRelayFailure(reply, result.reason, {
 				code: result.code ?? 'giveaway_manage_rejected',
 				message: result.message,
-				fallback: '나눔 요청 처리 실패'
+				fallback: '나눔 요청을 처리하지 못했어요.'
 			});
 		} catch (error) {
 			return sendError(reply, error);

@@ -95,7 +95,7 @@ export const POST = createGuildApiHandler({
   rate: PLAYER_CONTROL_RATE,
   key: "player-command",
   schema: commandSchema,
-  invalidMessage: "올바르지 않은 제어 요청 형식",
+  invalidMessage: "명령 형식이 올바르지 않아요.",
   handler: async ({ guildId, authz, data }) => {
     const result = await requestPlayerControl(guildId, authz.userId, data.action, {
       value: data.value,
@@ -112,7 +112,7 @@ export const POST = createGuildApiHandler({
         {
           error:
             result.error ??
-            "재생 제어 요청 실패",
+            "재생을 제어하지 못했어요. 잠시 후 다시 시도해 주세요.",
         },
         { status: result.status },
       );

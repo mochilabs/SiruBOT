@@ -87,7 +87,7 @@ export const GET = createGuildApiHandler({
     const guild = await db.guild.findUnique({ where: { id: guildId } });
     if (!guild) {
       return NextResponse.json(
-        { error: "봇이 설치된 서버가 아닙니다." },
+        { error: "봇이 설치된 서버가 아니에요." },
         { status: 404 },
       );
     }

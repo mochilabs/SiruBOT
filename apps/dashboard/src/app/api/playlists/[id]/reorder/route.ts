@@ -41,7 +41,7 @@ export const POST = createGuildApiHandler({
     );
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "올바르지 않은 이동 경로" },
+        { error: "이동 경로 정보가 올바르지 않아요." },
         { status: 400 },
       );
     }
@@ -72,7 +72,7 @@ export const POST = createGuildApiHandler({
     const trackCount = await db.playlistTrack.count({ where: { playlistId } });
     if (destinationIndex >= trackCount) {
       return NextResponse.json(
-        { error: "올바르지 않은 이동 경로" },
+        { error: "이동 경로 정보가 올바르지 않아요." },
         { status: 400 },
       );
     }

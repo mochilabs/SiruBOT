@@ -157,7 +157,7 @@ export class MemberGreetingService {
 			this.logger.warn(
 				`멤버 인사 테스트 전송 실패 (guild ${guildId}, kind ${kind}): ${error instanceof Error ? error.message : String(error)}`
 			);
-			return { ok: false as const, error: '테스트 전송 실패' };
+			return { ok: false as const, error: '테스트 메시지를 보내지 못했어요.' };
 		});
 		this.publishTestResult(guildId, requestId, kind, result);
 	}

@@ -17,7 +17,7 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { notifyApiError } from "@/lib/notify";
 import { createApiFetcher, useAuthedSWR } from "@/lib/swr";
 
-const socialFetcher = createApiFetcher<{ subscriptions: AdminSocialSubscription[] }>("소셜 구독 목록 불러오기 실패");
+const socialFetcher = createApiFetcher<{ subscriptions: AdminSocialSubscription[] }>("소셜 구독 목록을 불러오지 못했어요.");
 
 const STATUS_FILTER_ITEMS = [
 	{ value: "all", label: "전체 상태" },
@@ -59,13 +59,13 @@ export function SocialSubscriptionsPanel() {
 			});
 			const body = await res.json().catch(() => ({}));
 			if (!res.ok) {
-				toast.error(body?.error ?? "구독 상태 변경 실패");
+				toast.error(body?.error ?? "구독 상태를 바꾸지 못했어요.");
 				return;
 			}
 			await mutate();
-			toast.success(nextStatus === "active" ? "구독 정상 복구됨" : "구독 일시정지됨");
+			toast.success(nextStatus === "active" ? "구독을 정상 상태로 복구했어요." : "구독을 일시정지했어요.");
 		} catch (err) {
-			notifyApiError(err, "구독 상태 변경 실패");
+			notifyApiError(err, "구독 상태를 바꾸지 못했어요.");
 		} finally {
 			setBusyId(null);
 		}
@@ -77,13 +77,13 @@ export function SocialSubscriptionsPanel() {
 			const res = await fetch(`/api/admin/social/${subId}`, { method: "DELETE" });
 			if (!res.ok) {
 				const body = await res.json().catch(() => ({}));
-				toast.error(body?.error ?? "구독 삭제 실패");
+				toast.error(body?.error ?? "구독을 삭제하지 못했어요.");
 				return;
 			}
 			await mutate();
-			toast.success("소셜 알림 구독 삭제됨");
+			toast.success("소셜 알림 구독을 삭제했어요.");
 		} catch (err) {
-			notifyApiError(err, "구독 삭제 실패");
+			notifyApiError(err, "구독을 삭제하지 못했어요.");
 		} finally {
 			setBusyId(null);
 		}
@@ -94,7 +94,7 @@ export function SocialSubscriptionsPanel() {
 			<Card padding="md" className="space-y-5">
 				<PanelHeader
 					title="소셜 알림 구독 전역 관리"
-					description="유튜브·치지직·트위치 구독 상태 및 템플릿 관리"
+					description="유튜브, 치지직, 트위치 알림 구독의 전송 상태와 메시지 템플릿을 관리해요."
 				/>
 
 				<div className="flex flex-col gap-3 sm:flex-row">
@@ -129,7 +129,7 @@ export function SocialSubscriptionsPanel() {
 					</div>
 				) : error && !data ? (
 					<WarningBox>
-						소셜 알림 구독 목록 불러오기 실패 ({error.message}) <RetryLink onRetry={() => void mutate()} />
+						소셜 알림 구독 목록을 불러오지 못했어요. ({error.message}) <RetryLink onRetry={() => void mutate()} />
 					</WarningBox>
 				) : subscriptions.length === 0 ? (
 					<p className="py-2 text-sm text-muted-foreground">일치하는 항목 없음</p>

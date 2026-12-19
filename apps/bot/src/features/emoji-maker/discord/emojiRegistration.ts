@@ -30,7 +30,7 @@ export function emojiCreateErrorText(error: unknown): string {
 		if (error.code === MAX_EMOJIS_REACHED) return `${emoji('error')} 서버 이모지 칸이 가득 찼어요. 안 쓰는 이모지를 지우고 다시 시도해 주세요.`;
 		if (error.code === MISSING_PERMISSIONS) return `${emoji('error')} 시루에게 **표현 만들기** 권한이 없어서 등록할 수 없어요.`;
 		if (error.code === INVALID_FORM_BODY)
-			return `${emoji('error')} 디스코드가 이 이름이나 이미지를 받지 않았어요. 다른 이름으로 다시 시도해 주세요.`;
+			return `${emoji('error')} Discord가 이 이름이나 이미지를 받지 않았어요. 다른 이름으로 다시 시도해 주세요.`;
 	}
 	return `${emoji('error')} 이모지를 등록하지 못했어요. 잠시 뒤 다시 시도해 주세요.`;
 }

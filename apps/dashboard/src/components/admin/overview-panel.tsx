@@ -35,7 +35,7 @@ interface OverviewData {
 	dataApi: DataApiStatus | null;
 }
 
-const overviewFetcher = createApiFetcher<OverviewData>("현황 데이터 불러오기 실패");
+const overviewFetcher = createApiFetcher<OverviewData>("현황 데이터를 불러오지 못했어요.");
 
 export function OverviewPanel() {
 	const { data, error, isLoading, isValidating, mutate } = useAuthedSWR<OverviewData>(
@@ -61,7 +61,7 @@ export function OverviewPanel() {
 	if (error && !data) {
 		return (
 			<WarningBox>
-				운영자 현황 불러오기 실패 ({error.message}) <RetryLink onRetry={() => void mutate()} />
+				운영자 현황을 불러오지 못했어요. ({error.message}) <RetryLink onRetry={() => void mutate()} />
 			</WarningBox>
 		);
 	}
@@ -89,7 +89,7 @@ export function OverviewPanel() {
 						sub={shards ? `실시간 샤드 길드 ${shards.stats.totalGuilds.toLocaleString("ko-KR")}개` : undefined}
 					/>
 					<StatCard
-						label="등록 유저"
+						label="등록 사용자"
 						value={counts.users}
 						sub={`AI 기억 보유 ${counts.userMemories.toLocaleString("ko-KR")}명`}
 					/>

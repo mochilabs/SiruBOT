@@ -174,7 +174,7 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 		container.logger.error(`[lyrics] lyrics search failed (guild ${interaction.guildId}): ${error}`);
 		throw new UserError({
 			identifier: 'lyrics_search_failed',
-			message: `${emoji('error')} 가사를 검색하는 중 오류가 발생했어요.`,
+			message: `${emoji('error')} 가사를 검색하지 못했어요.`,
 			context: { ephemeral: true }
 		});
 	}

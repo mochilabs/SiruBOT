@@ -28,7 +28,7 @@ export const GET = createGuildApiHandler({
     const result = await fetchPlayerFilterPresets(guildId, authz.userId);
     if (!result.ok) {
       return NextResponse.json(
-        { error: result.error ?? "프리셋 목록 불러오기 실패" },
+        { error: result.error ?? "프리셋 목록을 불러오지 못했어요." },
         { status: result.status },
       );
     }
@@ -42,7 +42,7 @@ export const POST = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "player-filter-presets-post",
   schema: savePresetSchema,
-  invalidMessage: "올바르지 않은 프리셋 형식",
+  invalidMessage: "프리셋 형식이 올바르지 않아요.",
   handler: async ({ guildId, authz, data }) => {
     const result = await savePlayerFilterPreset(guildId, authz.userId, {
       presetId: data.presetId,
@@ -51,7 +51,7 @@ export const POST = createGuildApiHandler({
     });
     if (!result.ok) {
       return NextResponse.json(
-        { error: result.error ?? "프리셋 저장 실패" },
+        { error: result.error ?? "프리셋을 저장하지 못했어요." },
         { status: result.status },
       );
     }
@@ -65,7 +65,7 @@ export const DELETE = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "player-filter-presets-delete",
   schema: deletePresetSchema,
-  invalidMessage: "올바르지 않은 프리셋 ID",
+  invalidMessage: "삭제할 프리셋 ID가 올바르지 않아요.",
   handler: async ({ guildId, authz, data }) => {
     const result = await deletePlayerFilterPreset(
       guildId,
@@ -74,7 +74,7 @@ export const DELETE = createGuildApiHandler({
     );
     if (!result.ok) {
       return NextResponse.json(
-        { error: result.error ?? "프리셋 삭제 실패" },
+        { error: result.error ?? "프리셋을 삭제하지 못했어요." },
         { status: result.status },
       );
     }

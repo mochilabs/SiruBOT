@@ -33,7 +33,7 @@ const COMMAND_PRESETS: ReadonlyArray<{
     steps: [
       { type: "message", text: "환영해요! 채널을 편하게 쓰기 위한 기본 안내예요." },
       { type: "delay", label: "0.5초 대기" },
-      { type: "message", text: "1. 서로 존중하며 대화해요\n2. 음악 요청은 #음악-라운지에서 해주세요" },
+      { type: "message", text: "1. 서로 존중하며 대화해요\n2. 음악 요청은 #음악-라운지에서 해 주세요" },
     ],
   },
 ];

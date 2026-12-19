@@ -18,14 +18,13 @@ export function HeroSection() {
 	return (
 		<section id="hero-section" ref={ref} className="relative isolate overflow-hidden">
 			<div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10 sm:pb-20 lg:px-8 lg:pt-10 lg:pb-24">
-				<div className="flex flex-col items-center gap-8 text-center">
+				<div className="flex flex-col items-center gap-8 text-center lg:min-h-[calc(100svh-37rem)] lg:justify-center">
 					<div className="flex flex-col items-center gap-4">
 						<h1 className="font-title break-keep text-[clamp(2.5rem,12vw,3rem)] font-bold leading-[1.18] tracking-[-0.04em] text-foreground sm:text-5xl lg:text-[3.5rem]">
 							<WordRotator words={HERO_WORDS} running={inView} />
 							<br />
 							서버에 필요한 건<br className="md:hidden" /> <span className="text-primary-text">시루봇</span> 하나로.
 						</h1>
-						<p className="max-w-xl break-keep text-base text-pretty text-muted-foreground sm:text-lg">Discord 명령어로 쓰고, 설정은 웹 대시보드에서 해요. 무료 오픈소스예요.</p>
 					</div>
 					<div className="grid w-full grid-cols-2 gap-3 sm:w-[26rem]">
 						<Link

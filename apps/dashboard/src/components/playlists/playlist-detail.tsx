@@ -131,14 +131,14 @@ export function PlaylistDetail({ playlist, actions, drag, virtual }: PlaylistDet
   if (detailError && !activePlaylist) {
     return (
       <ErrorPanel
-        message="플레이리스트 불러오기 실패"
+        message="플레이리스트를 불러오지 못했어요"
         onRetry={onRetryDetail}
       />
     );
   }
 
   if (!activePlaylist) {
-    return <EmptyState icon={Music} title="선택된 플레이리스트 없음" className="lg:min-h-[400px]" />;
+    return <EmptyState icon={Music} title="선택된 플레이리스트가 없어요." className="lg:min-h-[400px]" />;
   }
 
   return (
@@ -160,7 +160,7 @@ export function PlaylistDetail({ playlist, actions, drag, virtual }: PlaylistDet
           <EmptyState
             className="flex-1 border-none bg-transparent"
             icon={Music}
-            title="곡 없음"
+            title="플레이리스트가 비어 있어요."
             action={
               <Button variant="primary" icon={<Plus size={16} />} onClick={onOpenAddTrack}>
                 곡 추가하기

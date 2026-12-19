@@ -17,7 +17,7 @@ export const POST = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "favorites-post",
   schema: favoriteSchema,
-  invalidMessage: "올바르지 않은 곡 정보",
+  invalidMessage: "추가할 곡 정보가 올바르지 않아요.",
   handler: async ({ data, authz }) => {
     const { trackId } = data;
     const userId = authz.userId;
@@ -87,7 +87,7 @@ export const DELETE = createGuildApiHandler({
     const trackId = searchParams.get("trackId");
     if (!trackId || trackId.length > 64) {
       return NextResponse.json(
-        { error: "올바르지 않은 곡 정보" },
+        { error: "추가할 곡 정보가 올바르지 않아요." },
         { status: 400 },
       );
     }

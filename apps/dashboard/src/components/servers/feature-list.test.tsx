@@ -214,7 +214,7 @@ describe("FeatureList", () => {
 		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={onSelect} />));
 
 		const ticketRow = Array.from(host.querySelectorAll("li")).find((li) => li.textContent?.includes("티켓"))!;
-		expect(ticketRow.textContent).toContain("불러오기 실패");
+		expect(ticketRow.textContent).toContain("상태를 불러오지 못했어요");
 
 		await act(async () => ticketRow.querySelector<HTMLButtonElement>("button")!.click());
 		expect(onSelect).toHaveBeenCalledWith("ticket");

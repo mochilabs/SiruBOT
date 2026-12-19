@@ -77,7 +77,7 @@ describe("live player context and recovery", () => {
   it("provides a working retry action for an initial HTTP error", async () => {
     remote.error = new Error("offline");
     await render();
-    expect(element.textContent).toContain("라이브 상태 불러오기 실패");
+    expect(element.textContent).toContain("라이브 상태를 불러오지 못했어요.");
     const retry = [...element.querySelectorAll("button")].find((button) => button.textContent === "다시 시도");
     expect(retry).toBeDefined();
     await act(async () => { retry?.click(); });
@@ -88,7 +88,7 @@ describe("live player context and recovery", () => {
     await render();
     await act(async () => { Source.instances[0].emit(snapshot({ ...player, stale: true })); });
     expect(element.querySelector('button[aria-label="일시정지"]')?.hasAttribute("disabled")).toBe(true);
-    expect(element.textContent).toContain("연결 끊김 · 마지막 상태 표시 중");
+    expect(element.textContent).toContain("마지막으로 확인한 재생 정보예요");
   });
 
   it("marks a frame stale once no newer frame arrives within staleMs", async () => {
@@ -98,7 +98,7 @@ describe("live player context and recovery", () => {
       await act(async () => { Source.instances[0].emit(snapshot({ ...player, playing: false })); });
       expect(element.textContent).not.toContain("마지막으로 확인한 재생 정보");
       await act(async () => { vi.advanceTimersByTime(11_000); });
-      expect(element.textContent).toContain("연결 끊김 · 마지막 상태 표시 중");
+      expect(element.textContent).toContain("마지막으로 확인한 재생 정보예요");
     } finally {
       vi.useRealTimers();
     }
@@ -172,7 +172,7 @@ describe("live player context and recovery", () => {
     const source = Source.instances[0];
     await act(async () => { source.emit(snapshot()); source.onerror?.(); });
     expect(element.querySelector<HTMLButtonElement>('button[aria-label="일시정지"]')?.disabled).toBe(true);
-    expect(element.textContent).toContain("연결 끊김 · 마지막 상태 표시 중");
+    expect(element.textContent).toContain("마지막으로 확인한 재생 정보예요");
     await act(async () => { source.onopen?.(); });
     expect(element.querySelector<HTMLButtonElement>('button[aria-label="일시정지"]')?.disabled).toBe(true);
     await act(async () => { source.emit(snapshot()); });

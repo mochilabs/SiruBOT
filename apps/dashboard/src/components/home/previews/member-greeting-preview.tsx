@@ -32,7 +32,7 @@ const CARD_PRESETS = [
     surfaceClass: "bg-discord-bg text-discord-text",
     accentClass: "bg-discord-primary text-white",
     tag: "PARTY",
-    title: "다들 박수로 맞아주세요",
+    title: "다들 박수로 맞아 주세요",
     sub: "서름님이 새 친구로 합류했어요",
   },
   {

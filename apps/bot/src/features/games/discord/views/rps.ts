@@ -13,7 +13,7 @@ export function rpsChoiceView(displayName: string) {
 		'',
 		`**${displayName}** 님, 무엇을 낼까요?`,
 		'',
-		'-# 아래 버튼을 눌러주세요. 결과는 나만 보여요.'
+		'-# 아래 버튼을 눌러 주세요. 결과는 나만 보여요.'
 	]);
 	container.addActionRowComponents(
 		new ActionRowBuilder<ButtonBuilder>().addComponents(

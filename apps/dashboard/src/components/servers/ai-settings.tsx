@@ -38,7 +38,7 @@ export async function putAiPolicy(url: string, body: Partial<AiForm>, onUnauthor
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    const error = await toApiError(res, "저장에 실패했어요.");
+    const error = await toApiError(res, "저장하지 못했어요.");
     if (error.status === 401) onUnauthorized();
     throw error;
   }
@@ -47,7 +47,7 @@ export async function putAiPolicy(url: string, body: Partial<AiForm>, onUnauthor
 
 async function deleteAiHistory(url: string): Promise<void> {
   const res = await fetch(url, { method: "DELETE" });
-  if (!res.ok) throw await toApiError(res, "기록 삭제에 실패했어요.");
+  if (!res.ok) throw await toApiError(res, "기록을 삭제하지 못했어요.");
 }
 
 function AiSettingsPanel({ guildId }: { guildId: string }) {
@@ -88,7 +88,7 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
       notifySaved("AI 설정을 저장했어요.");
       return true;
     } catch (err) {
-      notifyApiError(err, "저장에 실패했어요.");
+      notifyApiError(err, "저장하지 못했어요.");
       return false;
     }
   };
@@ -102,7 +102,7 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
           void mutate((prev) => (prev ? { ...prev, historyCount: 0 } : prev), { revalidate: false });
           toast.success("이 서버의 AI 대화 기록을 삭제했어요.");
         },
-        (err: unknown) => notifyApiError(err, "기록 삭제에 실패했어요."),
+        (err: unknown) => notifyApiError(err, "기록을 삭제하지 못했어요."),
       )
       .finally(() => setDeleting(false));
   };
@@ -130,7 +130,7 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
       notice={
         <InfoBox>
           <p>
-            디스코드에서 <span className="font-semibold text-foreground">/설정</span> 명령어의 AI 채팅 페이지에서도 사용 범위를 바꿀 수 있어요.
+            Discord에서 <span className="font-semibold text-foreground">/설정</span> 명령어의 AI 채팅 페이지에서도 사용 범위를 바꿀 수 있어요.
           </p>
         </InfoBox>
       }
@@ -139,7 +139,7 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
         <div className="flex flex-col gap-6">
           <ChannelToggleSection {...control.section} note="켜진 채널에서 봇을 멘션하면 답해요. (@everyone 제외)" />
 
-          <FeatureAdvanced summary={`대화 기록 ${historyCount}개 채널`}>
+          <FeatureAdvanced summary={`대화 기록이 있는 채널 ${historyCount}개`}>
             <Field label="대화 기록 삭제" description="AI가 기억하는 이 서버의 대화 기록을 전부 지워요.">
               <Button
                 variant="danger"

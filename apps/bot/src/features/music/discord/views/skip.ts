@@ -87,6 +87,7 @@ export function alreadySkipped() {
 
 export function voteSkipTimeout({ requiredVotes, votes }: Pick<voteSkipProps, 'requiredVotes' | 'votes'>) {
 	return createContainer().addTextDisplayComponents((textDisplay) =>
-		textDisplay.setContent(`${emoji('arrow_forward')} 투표 시간이 종료되었어요.\n-# **${votes}**표 / **${requiredVotes}**표 필요`)
+		textDisplay.setContent(`${emoji('arrow_forward')} 투표 시간이 종료됐어요.
+-# **${votes}**표 / **${requiredVotes}**표 필요`)
 	);
 }

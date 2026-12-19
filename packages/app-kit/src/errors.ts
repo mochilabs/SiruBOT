@@ -12,7 +12,7 @@ const CLIENT_ERROR_BY_STATUS: Record<number, Pick<HttpErrorResponse, 'error' | '
 	400: { error: 'invalid_params', message: '요청 형식이 올바르지 않아요.' },
 	401: { error: 'unauthorized', message: '인증에 실패했어요.' },
 	403: { error: 'forbidden', message: '접근 권한이 없어요.' },
-	404: { error: 'not_found', message: '요청한 리소스를 찾을 수 없어요.' },
+	404: { error: 'not_found', message: '요청한 항목을 찾을 수 없어요.' },
 	405: { error: 'method_not_allowed', message: '지원하지 않는 요청 방식이에요.' },
 	409: { error: 'conflict', message: '이미 처리된 요청이에요.' },
 	413: { error: 'payload_too_large', message: '요청 본문이 너무 커요.' },
@@ -88,6 +88,6 @@ export function registerAppErrorHandler(fastify: FastifyInstance, options: AppEr
 	fastify.setErrorHandler(createAppErrorHandler(options));
 	fastify.setNotFoundHandler((request, reply) => {
 		options.logger.warn(`[${request.method}] ${request.url} 404: not_found`);
-		void reply.code(404).send({ error: 'not_found', message: '요청한 리소스를 찾을 수 없어요.' } satisfies HttpErrorResponse);
+		void reply.code(404).send({ error: 'not_found', message: '요청한 항목을 찾을 수 없어요.' } satisfies HttpErrorResponse);
 	});
 }

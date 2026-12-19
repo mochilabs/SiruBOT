@@ -41,17 +41,17 @@ interface AssetPickerProps {
 
 export async function uploadAssetFile(guildId: string, file: File): Promise<GuildAsset> {
 	if (file.size > ASSET_MAX_BYTES) {
-		throw new ApiError("이미지 크기 초과 (최대 8MB)", false);
+		throw new ApiError("이미지가 너무 커요. 최대 8MB까지 올릴 수 있어요.", false);
 	}
 	if (!(ASSET_ALLOWED_MIME as readonly string[]).includes(file.type)) {
-		throw new ApiError("PNG, JPEG, WebP, GIF만 지원", false);
+		throw new ApiError("PNG, JPEG, WebP, GIF 이미지만 지원해요.", false);
 	}
 	const form = new FormData();
 	form.append("file", file);
 	const res = await fetch(`/api/servers/${guildId}/assets`, { method: "POST", body: form });
-	if (!res.ok) throw await toApiError(res, "이미지 업로드 실패");
+	if (!res.ok) throw await toApiError(res, "이미지를 올리지 못했어요.");
 	const body = (await res.json()) as { asset?: GuildAsset };
-	if (!body.asset?.url) throw new ApiError("이미지 업로드 응답 오류", false);
+	if (!body.asset?.url) throw new ApiError("이미지 업로드 응답이 올바르지 않아요.", false);
 	return body.asset;
 }
 
@@ -93,15 +93,15 @@ export function AssetPicker({ guildId, multiple = false, open, onClose, onSelect
 					const asset = await uploadAssetFile(guildId, file);
 					uploadedUrls.push(asset.url);
 				} catch (err) {
-					notifyApiError(err, `\`${file.name}\` 업로드 실패`);
+					notifyApiError(err, `\`${file.name}\` 파일을 올리지 못했어요.`);
 				}
 			}
 			if (uploadedUrls.length === 0) return;
 			refresh();
 			toast.success(
 				uploadedUrls.length === list.length
-					? `${uploadedUrls.length}개 업로드 완료`
-					: `${uploadedUrls.length}개 업로드 완료 (일부 실패)`
+					? `이미지 ${uploadedUrls.length}개를 업로드했어요.`
+					: `이미지 ${uploadedUrls.length}개를 업로드했어요. 실패한 파일은 위에서 확인해 주세요.`
 			);
 			if (multiple) {
 				setSelectedUrls((prev) => [...prev, ...uploadedUrls]);
@@ -158,7 +158,7 @@ export function AssetPicker({ guildId, multiple = false, open, onClose, onSelect
 					<EmptyState
 						icon={AlertCircle}
 						size="sm"
-						title="이미지 로드 실패"
+						title="이미지를 불러오지 못했어요"
 						description={error.message}
 						action={
 							<Button variant="secondary" icon={<RotateCcw size={16} />} onClick={refresh}>
@@ -170,7 +170,7 @@ export function AssetPicker({ guildId, multiple = false, open, onClose, onSelect
 					<EmptyState
 						icon={Images}
 						size="sm"
-						title="등록된 에셋 없음"
+						title="아직 등록된 에셋이 없어요"
 						action={
 							<Button variant="primary" icon={<UploadProgressIcon uploading={uploading} size={16} />} disabled={uploading} onClick={() => fileInputRef.current?.click()}>
 								이미지 올리기

@@ -4,7 +4,7 @@ import { emoji } from '@sirubot/utils';
 
 export class MemberListenable extends AllFlowsPrecondition {
 	get #message() {
-		return `${emoji('volume_muted')} 음성 채널에서 듣기 상태가 꺼져있어요. 듣기 상태를 켜주세요.`;
+		return `${emoji('volume_muted')} 음성 채널에서 듣기 상태가 꺼져 있어요. 듣기 상태를 켜 주세요.`;
 	}
 	#ephemeral = true;
 

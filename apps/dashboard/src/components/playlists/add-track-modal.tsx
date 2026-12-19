@@ -90,7 +90,7 @@ export function AddTrackModal({
 					<div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-0.5">
 						{isUrl ? (
 							<div className="flex h-full items-center justify-center px-4 text-center">
-								<p className="text-sm font-medium text-foreground">유튜브 링크 감지됨</p>
+								<p className="text-sm font-medium text-foreground">유튜브 링크를 인식했어요.</p>
 							</div>
 						) : !trackInput.trim() ? null : searchLoading ? (
 							<div role="status" aria-label="곡 검색 중" className="space-y-1.5">
@@ -109,13 +109,12 @@ export function AddTrackModal({
 							</div>
 						) : searchError ? (
 							<div className="flex h-full items-center justify-center px-4 text-center">
-								<p className="text-sm text-destructive">YouTube 검색 실패</p>
+								<p className="text-sm text-destructive">유튜브에서 검색하지 못했어요. 잠시 후 다시 시도해 주세요.</p>
 							</div>
 						) : searchedTracks.length === 0 ? (
 							<div className="flex h-full items-center justify-center">
 								<p className="text-sm font-medium text-muted-foreground text-center">
-									검색 결과 없음
-								</p>
+									검색 결과가 없어요. 다른 이름으로 검색해 주세요.</p>
 							</div>
 						) : (
 							<div className="space-y-1.5">

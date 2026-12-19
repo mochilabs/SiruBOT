@@ -45,7 +45,7 @@ export const POST = createGuildApiHandler({
     if (!result.ok) {
       return dataApiFailResponse(
         result,
-        "AI 수정 실패",
+        "AI로 고치지 못했어요. 잠시 후 다시 시도해 주세요.",
       );
     }
 
@@ -53,7 +53,7 @@ export const POST = createGuildApiHandler({
     const spec = customCommandSpecSchemaV2.safeParse(payload?.spec);
     if (!spec.success) {
       return NextResponse.json(
-        { error: "올바르지 않은 AI 수정 결과 형식" },
+        { error: "AI 수정 결과 형식이 올바르지 않아요. 다시 시도해 주세요." },
         { status: 502 },
       );
     }

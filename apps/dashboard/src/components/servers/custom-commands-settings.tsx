@@ -86,11 +86,11 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ prefix: prefixInput }),
         });
-        if (!res.ok) throw await toApiError(res, "접두사 저장에 실패했어요.");
+        if (!res.ok) throw await toApiError(res, "접두사를 저장하지 못했어요.");
         applyState((await res.json()) as CustomCommandsState);
         toast.success("접두사를 저장했어요.", "봇이 곧 새 접두사를 적용해요.");
       } catch (error) {
-        notifyApiError(error, "접두사 저장에 실패했어요.");
+        notifyApiError(error, "접두사를 저장하지 못했어요.");
       }
     });
   };
@@ -137,7 +137,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
         <Field
           htmlFor="cc-prefix"
           label="접두사"
-          description={`채팅에 \`${prefixInput}아침브리핑\`처럼 입력하면 실행돼요. 길이 1~3자, 공백 불가. \`${prefixInput}도움말\`은 목록을 보여주는 예약어예요.`}
+          description={`채팅에 \`${prefixInput}아침브리핑\`처럼 입력하면 실행돼요. 길이는 1~3자이고 공백은 쓸 수 없어요. \`${prefixInput}도움말\`은 목록을 보여주는 예약어예요.`}
         >
           <Input
             id="cc-prefix"

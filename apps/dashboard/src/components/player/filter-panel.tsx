@@ -115,7 +115,7 @@ export function FilterPanel({
     });
     if (eqInFlightRef.current > 0) return;
     if (!result.ok) {
-      toast.error(result.message ?? "EQ 적용 실패");
+      toast.error(result.message ?? "EQ를 적용하지 못했어요.");
       void refreshVoiceContext();
       if (!isDraggingRef.current) updateDraftEq(null);
       return;
@@ -207,7 +207,7 @@ export function FilterPanel({
     const task = async () => {
       const result = await sendPlayerCommand(guildId, "filter-toggles", { toggles: nextToggles });
       if (!result.ok) {
-        toast.error(result.message ?? "필터 변경 실패");
+        toast.error(result.message ?? "필터를 변경하지 못했어요.");
         setToggleGuess(null);
         void refreshVoiceContext();
       }
@@ -258,21 +258,21 @@ export function FilterPanel({
     setResetBurst((n) => n + 1);
     discardDraftEq();
     await toggleChainRef.current;
-    await runFilterCommand("filter-reset", undefined, "필터 초기화 실패");
+    await runFilterCommand("filter-reset", undefined, "필터를 초기화하지 못했어요.");
   };
 
   const handleApplyBuiltin = async (presetId: string) => {
     if (controlsDisabled || commandPending) return;
     discardDraftEq();
     await toggleChainRef.current;
-    await runFilterCommand("filter-preset-builtin", { presetId }, "프리셋 적용 실패");
+    await runFilterCommand("filter-preset-builtin", { presetId }, "프리셋을 적용하지 못했어요.");
   };
 
   const handleApplyUser = async (presetId: string) => {
     if (controlsDisabled || commandPending) return;
     discardDraftEq();
     await toggleChainRef.current;
-    await runFilterCommand("filter-preset-user", { presetId }, "프리셋 적용 실패");
+    await runFilterCommand("filter-preset-user", { presetId }, "프리셋을 적용하지 못했어요.");
   };
 
   const filtersEmpty =

@@ -21,7 +21,7 @@ export function useSettingsPanel<T extends Partial<GuildSettings>>(guildId: stri
 			else notifySaved(savedMessage, savedHint);
 			return true;
 		} catch (err) {
-			notifyApiError(err, "저장에 실패했어요.");
+			notifyApiError(err, "저장하지 못했어요.");
 			return false;
 		}
 	};

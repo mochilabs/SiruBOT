@@ -13,7 +13,7 @@ vi.mock("@/components/admin/nodes-control-panel", () => ({ NodesAndControlPanel:
 vi.mock("@/components/admin/overview-panel", () => ({ OverviewPanel: () => <PanelHeader title="전체 현황" /> }));
 vi.mock("@/components/admin/social-subscriptions-panel", () => ({ SocialSubscriptionsPanel: () => <PanelHeader title="소셜 알림 구독" /> }));
 vi.mock("@/components/admin/usage-panel", () => ({ UsagePanel: () => <PanelHeader title="사용 지표" /> }));
-vi.mock("@/components/admin/users-data-panel", () => ({ UsersDataPanel: () => <PanelHeader title="유저·기억 데이터" /> }));
+vi.mock("@/components/admin/users-data-panel", () => ({ UsersDataPanel: () => <PanelHeader title="사용자·기억 데이터" /> }));
 vi.mock("@/components/primitives/sidebar-indicator", () => ({
 	SidebarIndicatorOverlay: () => null,
 	useSidebarIndicator: () => ({ ready: false, top: 0, height: 0 }),

@@ -28,9 +28,9 @@ const updateSchema = z
     },
   );
 
-const UPDATE_FALLBACK = "알림 구독 수정 실패";
-const DELETE_FALLBACK = "알림 구독 삭제 실패";
-const OWNERSHIP_FALLBACK = "알림 구독 확인 실패";
+const UPDATE_FALLBACK = "알림 구독을 수정하지 못했어요.";
+const DELETE_FALLBACK = "알림 구독을 삭제하지 못했어요.";
+const OWNERSHIP_FALLBACK = "알림 구독을 확인하지 못했어요.";
 const NOT_FOUND = "이 서버의 알림 구독을 찾을 수 없어요.";
 
 // subId가 해당 길드 소유가 아니거나 목록 조회 실패 시 위임하지 않아요 (IDOR 방지, fail-closed).
@@ -55,11 +55,11 @@ export const PATCH = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "social-subscriptions-update",
   schema: updateSchema,
-  invalidMessage: "올바르지 않은 요청 형식",
+  invalidMessage: "요청 형식이 올바르지 않아요.",
   handler: async ({ guildId, params, data }) => {
     const { subId } = params;
     if (!idSchema.safeParse(subId).success) {
-      return NextResponse.json({ error: "올바르지 않은 요청 형식" }, { status: 400 });
+      return NextResponse.json({ error: "요청 형식이 올바르지 않아요." }, { status: 400 });
     }
 
     const ownershipDenied = await verifySubscriptionOwnership(guildId, subId);
@@ -85,7 +85,7 @@ export const DELETE = createGuildApiHandler({
   handler: async ({ guildId, params }) => {
     const { subId } = params;
     if (!idSchema.safeParse(subId).success) {
-      return NextResponse.json({ error: "올바르지 않은 요청 형식" }, { status: 400 });
+      return NextResponse.json({ error: "요청 형식이 올바르지 않아요." }, { status: 400 });
     }
 
     const ownershipDenied = await verifySubscriptionOwnership(guildId, subId);
