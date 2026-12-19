@@ -303,7 +303,8 @@ function ChannelTree({
 	const rowClass = "flex min-h-10 items-center gap-2 rounded-row px-3 py-2 text-left text-sm transition-colors duration-fast pointer-coarse:min-h-11";
 
 	return (
-		<nav aria-label="채널 목록" className="flex flex-col gap-3">
+		// Side by side, search stays put and only the channels scroll, so a long server doesn't stretch the page.
+		<nav aria-label="채널 목록" className="flex flex-col gap-3 large:max-h-[calc(100svh-var(--navbar-h)-12rem)]">
 			<div className="flex items-center gap-2">
 				<InputGroup className="min-w-0 flex-1 bg-input">
 					<InputGroupAddon className="pl-3">
@@ -334,6 +335,7 @@ function ChannelTree({
 					)}
 				</div>
 			)}
+			<div className="flex flex-col gap-3 large:-mx-1 large:min-h-0 large:flex-1 large:overflow-y-auto large:px-1 large:[scrollbar-width:thin]">
 			{groups.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">맞는 채널이 없어요.</p>}
 			{groups.map((group) => {
 				const ids = group.channels.map((channel) => channel.id);
@@ -382,6 +384,7 @@ function ChannelTree({
 					</div>
 				);
 			})}
+			</div>
 		</nav>
 	);
 }
