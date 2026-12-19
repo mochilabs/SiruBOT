@@ -161,7 +161,7 @@ function SiruRow({ absorbed }: { absorbed: readonly Bot[] }) {
 						animate={{ height: "auto" }}
 						exit={{ height: 0, opacity: 0 }}
 						transition={{ height: SPATIAL, opacity: FADE }}
-						className="flex flex-wrap gap-1 overflow-hidden pl-10"
+						className="grid grid-cols-[repeat(3,max-content)] gap-x-1 overflow-hidden pl-10"
 					>
 						{absorbed.map((bot, index) => {
 							const Icon = bot.icon;
@@ -172,10 +172,10 @@ function SiruRow({ absorbed }: { absorbed: readonly Bot[] }) {
 									variants={CHIP_VARIANTS}
 									initial="hidden"
 									animate="shown"
-									className="mt-2 flex items-center gap-1 rounded-full bg-discord-embed px-2 py-0.5 text-2xs font-semibold text-discord-text"
+									className="mt-1.5 flex min-w-0 items-center gap-1 rounded-full bg-discord-embed px-2 py-0.5 text-2xs font-semibold text-discord-text"
 								>
 									<Icon size={11} className="shrink-0 text-discord-text-muted" />
-									{bot.skill}
+									<span className="truncate">{bot.skill}</span>
 								</m.li>
 							);
 						})}
