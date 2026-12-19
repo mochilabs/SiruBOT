@@ -117,46 +117,31 @@ afterEach(async () => {
 });
 
 describe("ServerDashboard", () => {
-	it("기본 탭으로 기능 목록(home)을 렌더하고 사이드바 그룹은 모두 접혀 있어요", async () => {
+	it("기본 탭으로 기능 목록(home)을 렌더하고, 사이드바는 모든 분야를 제목 아래에 펼쳐 보여요", async () => {
 		await render(<ServerDashboard guildId="guild-1" manageable guildName="테스트 서버" />);
 
 		expect(host.querySelector('[data-testid="feature-list"]')).not.toBeNull();
 		const sidebar = host.querySelector('nav[aria-label="서버 설정 기능"]');
-		const toggles = [...(sidebar?.querySelectorAll("button[aria-expanded]") ?? [])];
-		expect(toggles.length).toBeGreaterThan(0);
-		expect(toggles.every((toggle) => toggle.getAttribute("aria-expanded") === "false")).toBe(true);
+		expect(sidebar?.querySelectorAll("button[aria-expanded]").length).toBe(0);
 		expect(sidebar?.textContent).toContain("기능 목록");
-		expect(sidebar?.textContent).not.toContain("티켓");
+		expect(sidebar?.textContent).toContain("음악 재생");
+		expect(sidebar?.textContent).toContain("티켓");
 		expect(nav.replace).not.toHaveBeenCalled();
 	});
 
-	it("지금 탭이 든 그룹만 펼치고, 다른 그룹의 탭으로 가면 이전 그룹은 접어요", async () => {
+	it("사이드바에서 다른 분야의 기능을 누르면 그 탭으로 가요", async () => {
 		nav.search = "tab=ticket";
 		await render(<ServerDashboard guildId="guild-1" manageable guildName="테스트 서버" />);
 
 		const sidebar = host.querySelector('nav[aria-label="서버 설정 기능"]');
-		const toggleFor = (title: string) =>
-			[...(sidebar?.querySelectorAll<HTMLButtonElement>("button[aria-expanded]") ?? [])].find((button) =>
-				button.textContent?.includes(title),
-			);
-		expect(toggleFor("커뮤니티")?.getAttribute("aria-expanded")).toBe("true");
-		expect(toggleFor("음악")?.getAttribute("aria-expanded")).toBe("false");
-		expect(sidebar?.textContent).toContain("티켓");
-		expect(sidebar?.textContent).not.toContain("음악 재생");
+		const itemFor = (label: string) =>
+			[...(sidebar?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((button) => button.textContent === label);
+		expect(itemFor("티켓")?.getAttribute("aria-current")).toBe("true");
 
-		await act(async () => toggleFor("음악")?.click());
+		await act(async () => itemFor("음악 재생")?.click());
 
-		expect(toggleFor("음악")?.getAttribute("aria-expanded")).toBe("true");
-		expect(sidebar?.textContent).toContain("음악 재생");
-
-		const musicItem = [...(sidebar?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
-			(button) => button.textContent === "음악 재생",
-		);
-		await act(async () => musicItem?.click());
-
-		expect(toggleFor("커뮤니티")?.getAttribute("aria-expanded")).toBe("false");
-		expect(toggleFor("음악")?.getAttribute("aria-expanded")).toBe("true");
-		expect(useNavGroupsStore.getState().openGroups).toEqual(["music"]);
+		expect(itemFor("음악 재생")?.getAttribute("aria-current")).toBe("true");
+		expect(itemFor("티켓")?.getAttribute("aria-current")).toBeNull();
 	});
 
 	it("옛 별칭 탭(?tab=greeting)으로 들어오면 새 키(?tab=welcome)로 router.replace 해요", async () => {

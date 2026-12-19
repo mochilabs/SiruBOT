@@ -273,11 +273,12 @@ export function ServerDashboard({
       <DockSearchRegistration onOpenMenu={openMenu} menuOpen={menuOpen} />
       <ListDetailLayout
         compactView="detail"
+        className="expanded:gap-0 expanded:overflow-hidden expanded:rounded-card expanded:bg-background expanded:ring-1 expanded:ring-border-subtle"
         support={<FeaturePreviewPane />}
         supportActive={previewCount > 0}
-        list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={sidebarSwitcher} />}
+        list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={sidebarSwitcher} variant="window" />}
         detail={
-        <div className="w-full min-w-0">
+        <div className="w-full min-w-0 expanded:p-8">
           <Tabs
             value={tab}
             onValueChange={(value) => selectTab(String(value))}

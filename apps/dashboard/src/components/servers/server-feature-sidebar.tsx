@@ -28,6 +28,8 @@ interface ServerFeatureSidebarProps {
   groupLabels?: Readonly<Record<string, string>>;
   header?: React.ReactNode;
   label?: string;
+  /** "window" is the left column of the server dashboard window: every group open under a plain title. */
+  variant?: "card" | "window";
 }
 
 export const SERVER_NAV_LABEL = "서버 설정 기능";
@@ -67,6 +69,12 @@ function useOpenGroups(activeGroup: string | undefined) {
     focusGroup(activeGroup ?? null);
   }, [activeGroup, focusGroup]);
   return { openGroups, toggle };
+}
+
+function ServerNavGroupTitle({ title, first }: { title: string; first: boolean }) {
+  return (
+    <p className={cn("px-2.5 pb-1 text-2xs font-bold tracking-wide text-muted-foreground", first ? "pt-1" : "pt-4")}>{title}</p>
+  );
 }
 
 function ServerNavGroupToggle({
@@ -112,7 +120,8 @@ export function ServerFeatureNavList({
   active,
   onSelect,
   groupLabels,
-}: Omit<ServerFeatureSidebarProps, "header" | "label">) {
+  collapsible: groupsCollapse = true,
+}: Omit<ServerFeatureSidebarProps, "header" | "label" | "variant"> & { collapsible?: boolean }) {
   const listId = useId();
   const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const activeIndex = items.findIndex((item) => item.key === active);
@@ -120,7 +129,7 @@ export function ServerFeatureNavList({
   const { openGroups, toggle } = useOpenGroups(activeGroup);
   const sections = toSections(items, groupLabels);
   const isHidden = (group: string | undefined) =>
-    Boolean(group && groupLabels?.[group]) && !openGroups.includes(group as string);
+    groupsCollapse && Boolean(group && groupLabels?.[group]) && !openGroups.includes(group as string);
   const visibleActiveIndex = isHidden(activeGroup) ? -1 : activeIndex;
   const getItemEl = (index: number) => itemRefs.current[index];
   const indicator = useSidebarIndicator(items, visibleActiveIndex, getItemEl);
@@ -129,7 +138,8 @@ export function ServerFeatureNavList({
     <div className="relative flex flex-col gap-0.5">
       <SidebarIndicatorOverlay indicator={indicator} />
       {sections.map((section, sectionIdx) => {
-        const collapsible = Boolean(section.group && section.title);
+        const titled = Boolean(section.group && section.title);
+        const collapsible = groupsCollapse && titled;
         const open = !collapsible || openGroups.includes(section.group as string);
         const panelId = `${listId}-${section.group ?? sectionIdx}`;
         return (
@@ -143,6 +153,8 @@ export function ServerFeatureNavList({
                 controls={panelId}
                 onToggle={() => toggle(section.group as string)}
               />
+            ) : titled ? (
+              <ServerNavGroupTitle title={section.title as string} first={sectionIdx === 0} />
             ) : (
               sectionIdx !== 0 && (
                 <div role="separator" className="mx-3 my-1 h-px bg-border" />
@@ -237,7 +249,15 @@ function ServerNavItem({
   );
 }
 
-export function ServerFeatureSidebar({ header, label = SERVER_NAV_LABEL, ...listProps }: ServerFeatureSidebarProps) {
+export function ServerFeatureSidebar({ header, label = SERVER_NAV_LABEL, variant = "card", ...listProps }: ServerFeatureSidebarProps) {
+  if (variant === "window") {
+    return (
+      <nav className="flex h-full w-full flex-col border-r border-border-subtle bg-surface-1 p-3" aria-label={label}>
+        {header && <div className="mb-3 shrink-0">{header}</div>}
+        <ServerFeatureNavList {...listProps} collapsible={false} />
+      </nav>
+    );
+  }
   return (
     // The card fits the pane and only the item list scrolls, so the scrollbar stays inside the rounded card.
     <nav className="flex w-full flex-col" aria-label={label}>
