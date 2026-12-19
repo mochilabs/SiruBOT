@@ -258,7 +258,7 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 			) : list.channels.length === 0 ? (
 				<EmptyState size="sm" icon={Hash} title="텍스트 채널이 아직 없어요" description="Discord에서 텍스트 채널을 만들면 여기에 보여요." />
 			) : (
-				<ListDetailLayout list={tree} detail={detail} splitAt="large" compactView={showDetail ? "detail" : "list"} listLabel="채널 목록" />
+				<ListDetailLayout list={tree} detail={detail} stickyList={false} splitAt="large" compactView={showDetail ? "detail" : "list"} listLabel="채널 목록" />
 			)}
 		</FeaturePage>
 	);

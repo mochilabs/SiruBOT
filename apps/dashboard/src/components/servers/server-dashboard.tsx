@@ -274,6 +274,7 @@ export function ServerDashboard({
       <ListDetailLayout
         compactView="detail"
         stickyList={false}
+        stickyDetail
         support={<FeaturePreviewPane />}
         supportActive={previewCount > 0}
         list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={sidebarSwitcher} />}

@@ -20,6 +20,12 @@ describe("ListDetailLayout", () => {
 		expect(html).toContain("expanded:grid-cols-[var(--pane-list)_minmax(0,1fr)]");
 	});
 
+	it("pins the detail instead of the list when asked", () => {
+		const html = render({ stickyList: false, stickyDetail: true });
+		expect(html).toMatch(/<aside aria-label="목록 판" class="min-w-0"/);
+		expect(html).toContain("expanded:sticky");
+	});
+
 	it("labels the list pane as an aside", () => {
 		expect(render()).toMatch(/<aside aria-label="목록 판"/);
 	});
