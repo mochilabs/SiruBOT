@@ -11,19 +11,10 @@ describe("ListDetailLayout", () => {
 		const html = render();
 		expect(html).toContain("expanded:grid-cols-[var(--pane-list)_minmax(0,1fr)]");
 		expect(html).toContain("gap-(--pane-gap)");
-		expect(html).toContain("expanded:top-(--pane-sticky-top)");
 	});
 
-	it("leaves the list unpinned when stickyList is off", () => {
-		const html = render({ stickyList: false });
-		expect(html).not.toContain("sticky");
-		expect(html).toContain("expanded:grid-cols-[var(--pane-list)_minmax(0,1fr)]");
-	});
-
-	it("pins the detail instead of the list when asked", () => {
-		const html = render({ stickyList: false, stickyDetail: true });
-		expect(html).toMatch(/<aside aria-label="목록 판" class="min-w-0"/);
-		expect(html).toContain("expanded:sticky");
+	it("pins no pane, so every pane scrolls with the page", () => {
+		expect(render({ support: <p>미리보기</p> })).not.toContain("sticky");
 	});
 
 	it("labels the list pane as an aside", () => {
@@ -48,7 +39,7 @@ describe("ListDetailLayout", () => {
 	it("adds the third column from xlarge only when the support pane is active", () => {
 		const active = render({ support: <p>미리보기</p> });
 		expect(active).toContain("xlarge:grid-cols-[var(--pane-list)_minmax(0,1fr)_var(--pane-support)]");
-		expect(active).toContain("xlarge:sticky");
+		expect(active).toContain("xlarge:block");
 		const inactive = render({ support: <p>미리보기</p>, supportActive: false });
 		expect(inactive).not.toContain("xlarge:grid-cols");
 		expect(inactive).not.toContain("xlarge:block");
@@ -58,7 +49,6 @@ describe("ListDetailLayout", () => {
 	it("splits from large when nested next to another navigation pane", () => {
 		const html = render({ splitAt: "large", compactView: "detail" });
 		expect(html).toContain("large:grid-cols-[var(--pane-list)_minmax(0,1fr)]");
-		expect(html).toContain("large:sticky");
 		expect(html).toMatch(/<aside[^>]*max-large:hidden/);
 		expect(html).not.toContain("expanded:");
 	});

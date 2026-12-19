@@ -17,8 +17,7 @@ describe("SupportingPaneLayout", () => {
 		expect(render()).toMatch(/<aside aria-label="보조 판"/);
 	});
 
-	it("is not sticky unless asked", () => {
-		expect(render()).not.toContain("expanded:sticky");
-		expect(render({ stickySupport: true })).toContain("expanded:top-(--pane-sticky-top)");
+	it("scrolls the support pane with the page", () => {
+		expect(render()).not.toContain("sticky");
 	});
 });
