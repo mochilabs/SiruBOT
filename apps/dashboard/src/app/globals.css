@@ -443,6 +443,28 @@
 	}
 }
 
+/* 커밋 히트맵: 커밋한 날 칸이 작게 튀어나오며 채워져요. 지연은 칸마다 인라인으로 줘요. */
+@keyframes cell-fill {
+	from {
+		opacity: 0;
+		transform: scale(0.3);
+	}
+
+	60% {
+		opacity: 1;
+		transform: scale(1.15);
+	}
+
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+@utility animate-cell-fill {
+	animation: cell-fill 360ms var(--ease-spatial-fast, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+
 /* 홈 기능 탄막: 같은 줄을 두 번 이어 붙이고 절반만큼 흘려 끊김 없이 돌아요. 속도는 --danmaku-duration으로 줄마다 달라요. */
 @keyframes danmaku {
 	from {

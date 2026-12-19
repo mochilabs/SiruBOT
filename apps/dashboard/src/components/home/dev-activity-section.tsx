@@ -33,7 +33,7 @@ export async function DevActivitySection() {
 				)}
 				{weeks && (
 					<div className="mt-6">
-						<CommitHeatmapGrid weeks={weeks} />
+						<CommitHeatmapGrid weeks={weeks} reveal />
 					</div>
 				)}
 			</div>

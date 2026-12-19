@@ -1,6 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type CSSProperties, useRef, useState } from "react";
+import { useInView } from "react-intersection-observer";
+
+import { cn } from "@/lib/utils";
 
 export interface CommitWeek {
 	week: number;
@@ -20,6 +23,13 @@ const HEAT_CLASSES = ["bg-surface-2", "bg-primary/25", "bg-primary/50", "bg-prim
 const formatDay = (seconds: number) =>
 	new Date(seconds * 1000).toLocaleDateString("ko-KR", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
 
+const FILL_SPREAD_MS = 1400;
+
+/** A stable 0..1 scatter per cell, so the fill order looks random but matches between server and client. */
+function scatter(index: number): number {
+	return (((index + 1) * 2654435761) >>> 0) / 4294967296;
+}
+
 interface Tip {
 	text: string;
 	x: number;
@@ -27,8 +37,10 @@ interface Tip {
 }
 
 // compact는 좁은 카드용이라 가로 스크롤 없이 칸이 폭에 맞춰 줄어요.
-export function CommitHeatmapGrid({ weeks, compact = false }: { weeks: CommitWeek[]; compact?: boolean }) {
+// reveal은 화면에 들어올 때 빈 칸 위로 커밋한 날이 무작위 순서로 하나씩 채워져요.
+export function CommitHeatmapGrid({ weeks, compact = false, reveal = false }: { weeks: CommitWeek[]; compact?: boolean; reveal?: boolean }) {
 	const [tip, setTip] = useState<Tip | null>(null);
+	const { ref: viewRef, inView } = useInView({ threshold: 0.3, triggerOnce: true, skip: !reveal });
 	const rootRef = useRef<HTMLDivElement>(null);
 
 	const show = (cell: HTMLElement, text: string) => {
@@ -51,18 +63,32 @@ export function CommitHeatmapGrid({ weeks, compact = false }: { weeks: CommitWee
 					if (el) el.scrollLeft = el.scrollWidth;
 				}}
 			>
-				<div className={`flex gap-[3px] ${compact ? "" : "min-w-[690px]"}`}>
-					{weeks.map((week) => (
+				<div ref={viewRef} className={`flex gap-[3px] ${compact ? "" : "min-w-[690px]"}`}>
+					{weeks.map((week, weekIndex) => (
 						<div key={week.week} className="flex min-w-0 flex-1 flex-col gap-[3px]">
 							{week.days.map((commits, dayIndex) => {
 								const text = `${formatDay(week.week + dayIndex * 86400)}, ${commits}커밋`;
+								const level = heatLevel(commits);
+								const handlers = {
+									onPointerEnter: (event: React.PointerEvent<HTMLElement>) => show(event.currentTarget, text),
+									onClick: (event: React.MouseEvent<HTMLElement>) => show(event.currentTarget, text),
+								};
+								if (!reveal || level === 0) {
+									return <span key={dayIndex} {...handlers} className={`aspect-square w-full rounded-[2px] hover:ring-1 hover:ring-foreground/60 ${HEAT_CLASSES[level]}`} />;
+								}
+								const delay = Math.round(scatter(weekIndex * 7 + dayIndex) * FILL_SPREAD_MS);
 								return (
-									<span
-										key={dayIndex}
-										onPointerEnter={(event) => show(event.currentTarget, text)}
-										onClick={(event) => show(event.currentTarget, text)}
-										className={`aspect-square w-full rounded-[2px] hover:ring-1 hover:ring-foreground/60 ${HEAT_CLASSES[heatLevel(commits)]}`}
-									/>
+									<span key={dayIndex} {...handlers} className="relative aspect-square w-full rounded-[2px] bg-surface-2 hover:ring-1 hover:ring-foreground/60">
+										<span
+											aria-hidden
+											className={cn(
+												"absolute inset-0 rounded-[2px] opacity-0 motion-reduce:opacity-100",
+												HEAT_CLASSES[level],
+												inView && "animate-cell-fill motion-reduce:animate-none",
+											)}
+											style={{ animationDelay: `${delay}ms` } as CSSProperties}
+										/>
+									</span>
 								);
 							})}
 						</div>
