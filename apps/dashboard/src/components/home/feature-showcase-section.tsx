@@ -1,15 +1,15 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 import { useInView } from "react-intersection-observer";
 import Link from "next/link";
 import { m, useReducedMotion } from "framer-motion";
-import { ChevronDown } from "lucide-react";
 
 import { ConsolidationTile, type ShowcaseCategory, useAbsorbStory } from "@/components/home/bot-showcase/consolidation-tile";
 import { DiceDemo, GiveawayDemo, RolesDemo } from "@/components/home/bot-showcase/demos";
 import { GRID_VARIANTS, TILE_VARIANTS, useStep } from "@/components/home/bot-showcase/motion";
 import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
+import { FailoverTile, FreeTile } from "@/components/home/promise-tiles";
 import { SiruIcon } from "@/components/home/siru-icon";
 import { buttonVariants } from "@/components/ui/button";
 import { CTA_HOVER } from "@/components/ui/button-variants";
@@ -82,40 +82,59 @@ const FEATURE_GROUPS: readonly FeatureGroup[] = [
 ];
 
 const FEATURE_COUNT = FEATURE_GROUPS.reduce((sum, group) => sum + group.features.length, 0);
-function FeatureDirectory() {
-	const [openGroup, setOpenGroup] = useState<string | null>(null);
+const DANMAKU_LANES = 4;
+const LANE_SECONDS = [46, 38, 52, 42] as const;
 
+// Each lane mixes the four fields so neighbouring chips differ; lane order is offset so columns never line up.
+const LANES = Array.from({ length: DANMAKU_LANES }, (_, lane) =>
+	FEATURE_GROUPS.flatMap((_, step) => {
+		const group = FEATURE_GROUPS[(lane + step) % FEATURE_GROUPS.length]!;
+		return group.features.filter((_, index) => index % DANMAKU_LANES === lane).map((feature) => ({ feature, icon: group.icon }));
+	}),
+);
+
+function DanmakuChip({ feature, icon }: { feature: string; icon: SiruIconName }) {
 	return (
-		<div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-4">
-			{FEATURE_GROUPS.map((group) => {
-				const isOpen = openGroup === group.name;
-				return (
-					<div key={group.name} className="border-b border-border-subtle last:border-0 sm:border-0">
-						<button
-							type="button"
-							aria-expanded={isOpen}
-							onClick={() => setOpenGroup(isOpen ? null : group.name)}
-							className="flex w-full cursor-pointer items-center gap-2.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 sm:pointer-events-none sm:py-0"
-						>
-							<SiruIcon name={group.icon} size={18} />
-							<span className="flex-1 text-base font-semibold text-foreground">{group.name}</span>
-							<span className="text-xs tabular-nums text-muted-foreground">{group.features.length}</span>
-							<ChevronDown size={16} aria-hidden className={cn("text-muted-foreground transition-transform duration-fast sm:hidden", isOpen && "rotate-180")} />
-						</button>
-						<ul className={cn("space-y-2 pb-4 pl-7 sm:mt-4 sm:block sm:pb-0", isOpen ? "block" : "hidden")}>
-							{group.features.map((feature) => (
-								<li key={feature} className="break-keep text-sm font-medium text-muted-foreground">
-									{feature}
-								</li>
-							))}
-						</ul>
-					</div>
-				);
-			})}
-		</div>
+		<span className="flex shrink-0 items-center gap-2 rounded-full bg-surface-2 px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground">
+			<SiruIcon name={icon} size={16} />
+			{feature}
+		</span>
 	);
 }
 
+/** Feature names drift across like chat comments; the real list is for screen readers. */
+function FeatureDanmaku({ reducedMotion }: { reducedMotion: boolean }) {
+	return (
+		<>
+			<ul className="sr-only">
+				{FEATURE_GROUPS.flatMap((group) => group.features).map((feature) => (
+					<li key={feature}>{feature}</li>
+				))}
+			</ul>
+			<div
+				aria-hidden
+				className="group/danmaku -mx-6 flex flex-col gap-2.5 overflow-hidden mask-x-from-85% mask-x-to-100% sm:-mx-8"
+			>
+				{LANES.map((lane, index) => (
+					<div
+						key={index}
+						className={cn("flex w-max group-hover/danmaku:[animation-play-state:paused]", !reducedMotion && "animate-danmaku")}
+						style={{ "--danmaku-duration": `${LANE_SECONDS[index]}s`, marginLeft: `${index * -3.5}rem` } as CSSProperties}
+					>
+						{/* Two equal copies, each with trailing gap, so sliding by -50% lands exactly on the seam. */}
+						{(reducedMotion ? [0] : [0, 1]).map((copy) => (
+							<div key={copy} className="flex gap-2.5 pr-2.5">
+								{lane.map((item) => (
+									<DanmakuChip key={item.feature} {...item} />
+								))}
+							</div>
+						))}
+					</div>
+				))}
+			</div>
+		</>
+	);
+}
 
 interface Category {
 	id: ShowcaseCategory;
@@ -201,9 +220,9 @@ function InviteButton({ className }: { className?: string }) {
 	);
 }
 
-function CtaTile({ className }: { className?: string }) {
+function CtaTile({ reducedMotion, className }: { reducedMotion: boolean; className?: string }) {
 	return (
-		<m.li variants={TILE_VARIANTS} className={cn("min-w-0 rounded-card bg-surface-1 p-6 sm:p-8", className)}>
+		<m.li variants={TILE_VARIANTS} className={cn("min-w-0 overflow-hidden rounded-card bg-surface-1 p-6 sm:p-8", className)}>
 			<div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
 				<div>
 					<h3 className="font-title break-keep text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground sm:text-3xl">초대 한 번이면 준비 끝이에요</h3>
@@ -221,8 +240,8 @@ function CtaTile({ className }: { className?: string }) {
 				</div>
 				<InviteButton className="w-full shrink-0 sm:w-auto" />
 			</div>
-			<div className="mt-6 border-t border-border-subtle pt-6 sm:mt-8 sm:pt-8">
-				<FeatureDirectory />
+			<div className="mt-8">
+				<FeatureDanmaku reducedMotion={reducedMotion} />
 			</div>
 		</m.li>
 	);
@@ -252,7 +271,9 @@ function BentoStage({ reducedMotion }: { reducedMotion: boolean }) {
 					<CategoryTile {...tileProps(manage)} wide className="md:col-span-2" />
 					<CategoryTile {...tileProps(events)} />
 					<CategoryTile {...tileProps(play)} />
-					<CtaTile className="md:col-span-2 lg:col-span-3" />
+					<FreeTile className="md:col-span-2" />
+					<FailoverTile reducedMotion={reducedMotion} className="md:col-span-2 lg:col-span-1" />
+					<CtaTile reducedMotion={reducedMotion} className="md:col-span-2 lg:col-span-3" />
 				</m.ul>
 			</div>
 		</section>

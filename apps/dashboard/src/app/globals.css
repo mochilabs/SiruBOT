@@ -443,6 +443,21 @@
 	}
 }
 
+/* 홈 기능 탄막: 같은 줄을 두 번 이어 붙이고 절반만큼 흘려 끊김 없이 돌아요. 속도는 --danmaku-duration으로 줄마다 달라요. */
+@keyframes danmaku {
+	from {
+		transform: translateX(0);
+	}
+
+	to {
+		transform: translateX(-50%);
+	}
+}
+
+@utility animate-danmaku {
+	animation: danmaku var(--danmaku-duration, 40s) linear infinite;
+}
+
 @utility animate-pulse-soft {
 	animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 	will-change: transform, opacity;
