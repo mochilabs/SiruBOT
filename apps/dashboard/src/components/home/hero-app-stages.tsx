@@ -5,7 +5,7 @@ import { useInView } from "react-intersection-observer";
 import { m, useReducedMotion } from "framer-motion";
 import { LayoutDashboard, MessageSquare } from "lucide-react";
 
-import { DiscordCommandAnimation, type ShowcasePlayerSync } from "@/components/home/discord-command-animation";
+import { AUTOPLAY_SLIDES, DiscordCommandAnimation, type ShowcasePlayerSync } from "@/components/home/discord-command-animation";
 import { useDemoPlayback } from "@/components/home/hero-demo-playback";
 import { HeroDashboardStage } from "@/components/home/hero-stage-dashboard";
 import { PILL_SWITCH_GROUP, pillSwitchItem } from "@/components/home/pill-switch";
@@ -21,7 +21,6 @@ const TABS = [
 type HeroStageTab = (typeof TABS)[number]["id"];
 type HeroStagePauseReason = "pointer" | "focus" | "manual";
 
-const COMMAND_SLIDES = [1, 0, 2, 3] as const;
 const ROTATE_MS = 8500;
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
@@ -32,7 +31,7 @@ const BACK_NARROW = { x: 14, y: -14, scale: 0.99 };
 
 export function HeroCompositeStage() {
 	const [tab, setTab] = useState<HeroStageTab>("discord");
-	const [slide, setSlide] = useState<number>(COMMAND_SLIDES[0]);
+	const [slide, setSlide] = useState<number>(AUTOPLAY_SLIDES[0]!);
 	const [pauseReasons, setPauseReasons] = useState<ReadonlySet<HeroStagePauseReason>>(() => new Set());
 	const tabRefs = useRef(new Map<HeroStageTab, HTMLButtonElement>());
 	const shouldReduce = Boolean(useReducedMotion());
@@ -150,8 +149,8 @@ export function HeroCompositeStage() {
 										onDone={() => {
 											if (!demoRunning || !isFront) return;
 											setSlide((current) => {
-												const index = COMMAND_SLIDES.indexOf(current as (typeof COMMAND_SLIDES)[number]);
-												return COMMAND_SLIDES[(index + 1) % COMMAND_SLIDES.length];
+												const index = AUTOPLAY_SLIDES.indexOf(current);
+												return AUTOPLAY_SLIDES[(index + 1) % AUTOPLAY_SLIDES.length]!;
 											});
 										}}
 									/>

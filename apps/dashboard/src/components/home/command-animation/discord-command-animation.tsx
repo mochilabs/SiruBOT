@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils";
 import {
   BOT_AVATAR,
   EASE_OUT,
-  FEATURED_COMMAND,
   MEMBER_GROUPS,
   MEMBER_STATUS,
   type Phase,
@@ -59,12 +58,13 @@ export function DiscordCommandAnimation({
 }: DiscordCommandAnimationProps) {
   const { featured } = useAnimationTracks();
   const slides = useMemo(
-    () => slideConfigs.map((slide) => (slide.command === FEATURED_COMMAND ? { ...slide, args: featured.title } : slide)),
+    () => slideConfigs.map((slide) => (slide.id === "play" ? { ...slide, args: `검색어:${featured.title}` } : slide)),
     [featured.title],
   );
   const safeIndex = Math.min(Math.max(activeSlide, 0), slides.length - 1);
   const currentSlide = slides[safeIndex];
   const shouldReduce = useReducedMotion();
+  const isEvent = Boolean(currentSlide.event);
   const fullText = currentSlide.args ? `${currentSlide.command} ${currentSlide.args}` : currentSlide.command;
 
   const [slideTrail, setSlideTrail] = useState<{ current: number; previous: number | null }>({
@@ -177,6 +177,15 @@ export function DiscordCommandAnimation({
       setFocused(false);
       setClicked(false);
       t = 900;
+    } else if (isEvent) {
+      // 멤버 입장·퇴장이나 게시된 패널은 누가 명령을 치지 않아도 시루가 먼저 보내요.
+      setPhase("sent");
+      setTyped(0);
+      setFocused(false);
+      setClicked(false);
+      t = 520;
+      at(t, () => setPhase("reply"));
+      t += 900;
     } else {
       setPhase("typing");
       setTyped(0);
@@ -222,9 +231,9 @@ export function DiscordCommandAnimation({
     at(t, () => onDoneRef.current?.());
 
     return () => timers.forEach(clearTimeout);
-  }, [safeIndex, active, shouldReduce, fullText, currentSlide.hasTarget, scrollProgress]);
+  }, [safeIndex, active, shouldReduce, fullText, isEvent, currentSlide.hasTarget, scrollProgress]);
 
-  const composing = phase === "typing";
+  const composing = phase === "typing" && !isEvent;
   const showAutocomplete = composing && focused && typed > 0 && !shouldReduce;
   const commandLength = currentSlide.command.length;
   const typedCommand = fullText.slice(0, Math.min(typed, commandLength));
@@ -353,7 +362,6 @@ export function DiscordCommandAnimation({
               clicked={clicked}
               playing={active}
               playerSync={playerSync}
-              onSelectSlide={onSelectSlide}
               onInteract={handleUserInteract}
             />
           </div>

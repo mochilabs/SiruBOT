@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import { m } from "framer-motion";
+import { ArrowRight } from "lucide-react";
 
 import { motionBase, motionFast } from "@/components/motion/durations";
 import { cn } from "@/lib/utils";
 
 import { commandResult } from "./command-results";
-import { BOT_AVATAR, EASE_OUT, type Phase, PHASES, type ShowcasePlayerSync, type SlideConfig } from "./data";
+import { BOT_AVATAR, EASE_OUT, GREETING_MEMBER, type Phase, PHASES, type ShowcasePlayerSync, type SlideConfig } from "./data";
 import { COMMAND_MENTION } from "./discord-primitives";
 
 export interface ExchangeProps {
@@ -17,7 +18,6 @@ export interface ExchangeProps {
   playing: boolean;
   muted?: boolean;
   playerSync?: ShowcasePlayerSync;
-  onSelectSlide?: (index: number) => void;
   onInteract?: () => void;
 }
 
@@ -28,11 +28,14 @@ export function Exchange({
   playing,
   muted = false,
   playerSync,
-  onSelectSlide,
   onInteract,
 }: ExchangeProps) {
   const reached = (target: Phase) => PHASES.indexOf(phase) >= PHASES.indexOf(target);
   const enter = muted ? false : { opacity: 0, y: 10 };
+  const event = slide.event;
+  // 입장 인사는 Discord의 입장 메시지가 먼저 뜨고 시루가 이어서 보내요.
+  const showBot = event === "join" ? reached("reply") : event ? reached("sent") : reached("thinking");
+  const thinking = !event && phase === "thinking";
   return (
     <div
       data-current={muted ? undefined : ""}
@@ -40,7 +43,24 @@ export function Exchange({
       inert={muted}
       className={cn("space-y-3.5 transition-opacity duration-base", muted && "pointer-events-none opacity-45")}
     >
-      {reached("sent") && (
+      {event === "join" && reached("sent") && (
+        <m.p
+          initial={enter}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: motionFast, ease: EASE_OUT }}
+          className="flex items-center gap-3 text-sm text-discord-text-muted"
+        >
+          <span className="flex w-9 shrink-0 justify-center">
+            <ArrowRight size={16} className="text-discord-voice" aria-hidden />
+          </span>
+          <span className="min-w-0">
+            <span className="font-semibold text-discord-text">{GREETING_MEMBER}</span>님이 서버에 들어왔어요.
+            <span className="ml-2 text-2xs">오후 8:12</span>
+          </span>
+        </m.p>
+      )}
+
+      {!event && reached("sent") && (
         <m.div
           initial={enter}
           animate={{ opacity: 1, y: 0 }}
@@ -63,7 +83,7 @@ export function Exchange({
         </m.div>
       )}
 
-      {reached("thinking") && (
+      {showBot && (
         <m.div
           initial={enter}
           animate={{ opacity: 1, y: 0 }}
@@ -79,7 +99,7 @@ export function Exchange({
               <span className="rounded-sm bg-discord-primary px-1 py-0.5 text-2xs font-bold leading-none text-white">앱</span>
               <span className="text-2xs text-discord-text-muted">오후 8:12</span>
             </div>
-            {phase === "thinking" ? (
+            {thinking ? (
               <p className="flex items-center gap-1.5 text-sm text-discord-text-muted">
                 시루가 생각하는 중
                 <span aria-hidden className="flex gap-0.5">
@@ -98,7 +118,7 @@ export function Exchange({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: motionBase, ease: EASE_OUT }}
               >
-                {commandResult(slide, clicked, playing && !muted, muted ? undefined : playerSync, onSelectSlide, onInteract)}
+                {commandResult(slide, clicked, playing && !muted, muted ? undefined : playerSync, onInteract)}
               </m.div>
             )}
           </div>
