@@ -25,7 +25,6 @@ export function HeroSection() {
 							<br />
 							서버에 필요한 건<br className="md:hidden" /> <span className="text-primary-text">시루봇</span> 하나로.
 						</h1>
-						<p className="max-w-xl break-keep text-base text-pretty text-muted-foreground sm:text-lg">Discord 명령어로 쓰고, 설정은 웹 대시보드에서 해요. 무료 오픈소스예요.</p>
 					</div>
 					<div className="grid w-full grid-cols-2 gap-3 sm:w-[26rem]">
 						<Link

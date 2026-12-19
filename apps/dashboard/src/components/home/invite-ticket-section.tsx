@@ -50,7 +50,7 @@ export function InviteTicketSection() {
 						<br />
 						시루한테 맡겨요
 					</h2>
-					<p className="mt-5 break-keep text-base font-semibold">초대하면 바로 쓸 수 있어요. 무료 오픈소스예요.</p>
+					<p className="mt-5 break-keep text-base font-semibold">초대하고 첫 곡을 틀어 보세요. 나머지는 시루가 이어갈게요.</p>
 					<div className="mt-10 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
 						<Link href="/invite" className={`${link} bg-background text-foreground`}>
 							<InviteCtaIcon />
