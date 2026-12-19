@@ -64,7 +64,7 @@ export function SettingsPanel<T>({ panel, title, action, notice, toggle, toggleL
 		>
 			{form && (
 				<>
-					<div>{children(form)}</div>
+					<div className="contents">{children(form)}</div>
 					{notice}
 				</>
 			)}
