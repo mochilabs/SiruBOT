@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, LayoutGroup, m } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
@@ -45,6 +45,9 @@ const ROW_HEIGHT = 48;
 const STAGGER_S = 0.04;
 const CHIP_DELAY_S = 0.3;
 const FINALE_MS = 4800;
+/** Members follow the bots up one after another, a beat behind the first bot leaving. */
+const FOLLOW_DELAY_S = 0.08;
+const FOLLOW_STAGGER_S = 0.035;
 
 // Alternates between every bot listed and all of them absorbed into Siru at once.
 export function useAbsorbStory(active: boolean, reduced: boolean) {
@@ -63,9 +66,9 @@ function AppBadge() {
 	return <span className="shrink-0 rounded-sm bg-discord-primary px-1 py-0.5 text-2xs font-bold leading-none text-white">앱</span>;
 }
 
-function GroupHeader({ label, count }: { label: string; count: number }) {
+function GroupHeader({ label, count, delay = 0 }: { label: string; count: number; delay?: number }) {
 	return (
-		<m.h4 layout="position" transition={SPATIAL} className="flex items-center gap-1 px-2 pb-1 pt-4 text-2xs font-semibold text-discord-text-muted first:pt-1">
+		<m.h4 layout="position" transition={{ ...SPATIAL, delay }} className="flex items-center gap-1 px-2 pb-1 pt-4 text-2xs font-semibold text-discord-text-muted first:pt-1">
 			{label}
 			<span aria-hidden>—</span>
 			<RollingCount count={count} className="h-3.5 min-w-2 leading-3.5" />
@@ -101,10 +104,12 @@ const CHIP_VARIANTS = {
 	},
 };
 
-function BotRow({ bot, index }: { bot: Bot; index: number }) {
+// popLayout pops the leaving row out of the flow at once, so it needs the row's DOM node.
+function BotRow({ bot, index, ref }: { bot: Bot; index: number; ref?: Ref<HTMLLIElement> }) {
 	const Icon = bot.icon;
 	return (
 		<m.li
+			ref={ref}
 			layout="position"
 			custom={index}
 			variants={BOT_ROW_VARIANTS}
@@ -186,9 +191,13 @@ function SiruRow({ absorbed }: { absorbed: readonly Bot[] }) {
 	);
 }
 
-function HumanRow({ member }: { member: (typeof MEMBERS)[number] }) {
+function HumanRow({ member, index }: { member: (typeof MEMBERS)[number]; index: number }) {
 	return (
-		<m.li layout="position" transition={SPATIAL} className="flex items-center gap-2.5 rounded-control px-2 py-1">
+		<m.li
+			layout="position"
+			transition={{ ...SPATIAL, delay: FOLLOW_DELAY_S + (index + 1) * FOLLOW_STAGGER_S }}
+			className="flex items-center gap-2.5 rounded-control px-2 py-1"
+		>
 			<MemberAvatar status={member.status}>
 				<span className="text-xs font-bold text-discord-text">{member.initial}</span>
 			</MemberAvatar>
@@ -208,7 +217,7 @@ export function ConsolidationTile({ absorbedAll, className }: { absorbedAll: boo
 	return (
 		<m.li
 			variants={TILE_VARIANTS}
-			className={cn("flex min-w-0 flex-col overflow-hidden rounded-card border border-border-subtle bg-discord-embed", className)}
+			className={cn("flex min-w-0 flex-col overflow-hidden rounded-card bg-discord-embed", className)}
 			aria-label="서버 멤버 목록 목업"
 		>
 			<div className="flex h-12 shrink-0 items-center gap-2 border-b border-discord-btn-active px-4">
@@ -225,18 +234,18 @@ export function ConsolidationTile({ absorbedAll, className }: { absorbedAll: boo
 				<div className="absolute inset-0 overflow-hidden px-2 py-2">
 				<LayoutGroup>
 					<GroupHeader label="앱" count={botCount} />
-					<ul className="flex flex-col gap-0.5">
+					<ul className="relative flex flex-col gap-0.5">
 						<SiruRow absorbed={absorbed} />
-						<AnimatePresence initial={false}>
+						<AnimatePresence initial={false} mode="popLayout">
 							{staying.map((bot, index) => (
 								<BotRow key={bot.id} bot={bot} index={index} />
 							))}
 						</AnimatePresence>
 					</ul>
-					<GroupHeader label="온라인" count={MEMBERS.length} />
+					<GroupHeader label="온라인" count={MEMBERS.length} delay={FOLLOW_DELAY_S} />
 					<ul className="flex flex-col gap-0.5">
-						{MEMBERS.map((member) => (
-							<HumanRow key={member.name} member={member} />
+						{MEMBERS.map((member, index) => (
+							<HumanRow key={member.name} member={member} index={index} />
 						))}
 					</ul>
 				</LayoutGroup>

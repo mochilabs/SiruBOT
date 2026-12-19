@@ -185,7 +185,7 @@ function CategoryTile({ category, active, reduced, wide, className }: { category
 		<m.li
 			variants={TILE_VARIANTS}
 			className={cn(
-				"flex min-w-0 flex-col gap-6 rounded-card bg-surface-1 p-5 ring-1 ring-border-subtle transition-control sm:p-6",
+				"flex min-w-0 flex-col gap-6 rounded-card bg-surface-1 p-5 transition-control sm:p-6",
 				wide && "lg:grid lg:grid-cols-2 lg:items-center lg:gap-8",
 				className,
 			)}
@@ -221,7 +221,7 @@ function CtaTile({ onOpenDirectory, className }: { onOpenDirectory: () => void; 
 	return (
 		<m.li
 			variants={TILE_VARIANTS}
-			className={cn("flex min-w-0 flex-col justify-between gap-6 rounded-card bg-surface-1 p-6 ring-1 ring-border-subtle sm:flex-row sm:items-center", className)}
+			className={cn("flex min-w-0 flex-col justify-between gap-6 rounded-card bg-surface-1 p-6 sm:flex-row sm:items-center", className)}
 		>
 			<div>
 				<h3 className="font-title break-keep text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground sm:text-3xl">초대 한 번이면 준비 끝이에요</h3>
@@ -253,13 +253,13 @@ function BentoStage({ onOpenDirectory, reducedMotion }: { onOpenDirectory: () =>
 					역할 봇, 티켓 봇, 추첨 봇을 따로 들일 필요 없어요. 권한도 설정도 한 번이면 끝나요.
 				</p>
 				<m.ul
-					className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+					className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-flow-dense lg:grid-cols-3"
 					variants={GRID_VARIANTS}
 					initial="hidden"
 					whileInView="visible"
 					viewport={{ once: true, margin: "-80px" }}
 				>
-					<ConsolidationTile absorbedAll={absorbedAll} className="md:col-span-2 lg:col-span-1 lg:row-span-2" />
+					<ConsolidationTile absorbedAll={absorbedAll} className="md:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-1" />
 					<CategoryTile {...tileProps(manage)} wide className="md:col-span-2" />
 					<CategoryTile {...tileProps(events)} />
 					<CategoryTile {...tileProps(play)} />
