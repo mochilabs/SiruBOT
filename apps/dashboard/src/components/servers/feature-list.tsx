@@ -171,7 +171,8 @@ export function FeatureGroup({
 					{label}
 				</SectionLabel>
 				{toggle && (
-					<div className="flex shrink-0 items-center gap-2">
+					<div className="flex shrink-0 items-center gap-2.5 text-sm font-medium text-muted-foreground">
+						<span aria-hidden>{toggle.checked ? "켜짐" : "꺼짐"}</span>
 						<div className="flex items-center justify-center pointer-coarse:-my-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
 							<InstantSwitch binding={toggle} aria-label={`${label} 모듈`} />
 						</div>
