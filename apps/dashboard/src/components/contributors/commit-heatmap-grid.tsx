@@ -24,10 +24,24 @@ const formatDay = (seconds: number) =>
 	new Date(seconds * 1000).toLocaleDateString("ko-KR", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
 
 const FILL_SPREAD_MS = 1400;
+const FILL_JITTER_MS = 90;
 
-/** A stable 0..1 scatter per cell, so the fill order looks random but matches between server and client. */
+/** A stable 0..1 scatter per cell, so the jitter matches between server and client. */
 function scatter(index: number): number {
 	return (((index + 1) * 2654435761) >>> 0) / 4294967296;
+}
+
+/**
+ * The fill ripples out from the middle of the grid. Distance runs through sin(d·π/2), so the wave leaves
+ * the centre quickly and slows as it reaches the edges; a little jitter keeps the ring from looking drawn.
+ */
+function fillDelay(weekIndex: number, dayIndex: number, weekCount: number): number {
+	const dx = weekIndex - (weekCount - 1) / 2;
+	const dy = dayIndex - 3;
+	const maxDistance = Math.hypot((weekCount - 1) / 2, 3) || 1;
+	const distance = Math.hypot(dx, dy) / maxDistance;
+	const jitter = (scatter(weekIndex * 7 + dayIndex) - 0.5) * FILL_JITTER_MS;
+	return Math.max(0, Math.round(Math.sin((distance * Math.PI) / 2) * FILL_SPREAD_MS + jitter));
 }
 
 interface Tip {
@@ -37,7 +51,7 @@ interface Tip {
 }
 
 // compact는 좁은 카드용이라 가로 스크롤 없이 칸이 폭에 맞춰 줄어요.
-// reveal은 화면에 들어올 때 빈 칸 위로 커밋한 날이 무작위 순서로 하나씩 채워져요.
+// reveal은 화면에 들어올 때 가운데부터 바깥으로 퍼지며 커밋한 날 칸이 채워져요.
 export function CommitHeatmapGrid({ weeks, compact = false, reveal = false }: { weeks: CommitWeek[]; compact?: boolean; reveal?: boolean }) {
 	const [tip, setTip] = useState<Tip | null>(null);
 	const { ref: viewRef, inView } = useInView({ threshold: 0.3, triggerOnce: true, skip: !reveal });
@@ -76,7 +90,7 @@ export function CommitHeatmapGrid({ weeks, compact = false, reveal = false }: { 
 								if (!reveal || level === 0) {
 									return <span key={dayIndex} {...handlers} className={`aspect-square w-full rounded-[2px] hover:ring-1 hover:ring-foreground/60 ${HEAT_CLASSES[level]}`} />;
 								}
-								const delay = Math.round(scatter(weekIndex * 7 + dayIndex) * FILL_SPREAD_MS);
+								const delay = fillDelay(weekIndex, dayIndex, weeks.length);
 								return (
 									<span key={dayIndex} {...handlers} className="relative aspect-square w-full rounded-[2px] bg-surface-2 hover:ring-1 hover:ring-foreground/60">
 										<span
