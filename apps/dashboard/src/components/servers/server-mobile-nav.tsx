@@ -1,6 +1,8 @@
 "use client";
 
+import { m, useReducedMotion } from "framer-motion";
 
+import { M3_SPRING } from "@/components/motion/tokens";
 import {
   Sheet,
   SheetContent,
@@ -36,6 +38,7 @@ export function ServerMobileNav({
   open,
   onOpenChange,
 }: ServerMobileNavProps) {
+  const reduce = useReducedMotion();
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -60,12 +63,19 @@ export function ServerMobileNav({
             if ((event.target as HTMLElement).closest("a, button:not([data-nav-group-toggle])")) onOpenChange(false);
           }}
         >
-          <ServerFeatureNavList
-            items={items}
-            active={active}
-            onSelect={onSelect}
-            groupLabels={groupLabels}
-          />
+          {/* The list trails the sheet by a beat so the panel reads as arriving, then filling in. */}
+          <m.div
+            initial={reduce ? false : { opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={reduce ? { duration: 0 } : { ...M3_SPRING.expressive.defaultSpatial, delay: 0.06 }}
+          >
+            <ServerFeatureNavList
+              items={items}
+              active={active}
+              onSelect={onSelect}
+              groupLabels={groupLabels}
+            />
+          </m.div>
         </nav>
       </SheetContent>
     </Sheet>

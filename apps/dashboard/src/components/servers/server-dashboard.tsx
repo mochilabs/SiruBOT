@@ -270,7 +270,7 @@ export function ServerDashboard({
       <UnsavedNavigationGuard />
       {switcher && <NavbarContextPortal><div className="min-w-0 md:hidden">{switcher}</div></NavbarContextPortal>}
       <NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
-      <DockSearchRegistration onOpenMenu={openMenu} />
+      <DockSearchRegistration onOpenMenu={openMenu} menuOpen={menuOpen} />
       <ListDetailLayout
         compactView="detail"
         support={<FeaturePreviewPane />}

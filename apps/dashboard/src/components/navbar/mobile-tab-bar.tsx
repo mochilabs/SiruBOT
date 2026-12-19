@@ -4,7 +4,7 @@ import { type ComponentType, type ReactNode, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { LazyMotion, m, useReducedMotion } from "framer-motion";
-import { Menu, Search } from "lucide-react";
+import { Search } from "lucide-react";
 
 import {
 	ActivityPulseIcon,
@@ -15,6 +15,7 @@ import {
 	UserNodIcon
 } from "@/components/motion/tab-icons";
 import { M3_SPRING } from "@/components/motion/tokens";
+import { MenuToggleIcon } from "@/components/motion/ui-icons";
 import { SkeletonCircle } from "@/components/ui/skeleton";
 import { discordAvatarUrl } from "@/lib/discord-cdn";
 import { useLastServerHref } from "@/lib/last-server";
@@ -111,6 +112,7 @@ export function MobileTabBar({ status, user }: { status: SessionStatus; user?: D
 	const currentPath = useNavActivePath();
 	const dockSearch = useDockSearch((state) => state.active);
 	const openMenu = useDockSearch((state) => state.openMenu);
+	const menuOpen = useDockSearch((state) => state.menuOpen);
 	const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen);
 	const dockRef = useRef<HTMLElement>(null);
 	useDockHeightVar(dockRef);
@@ -134,7 +136,7 @@ export function MobileTabBar({ status, user }: { status: SessionStatus; user?: D
 							return <DockButton key="dock-search" label="검색" icon={<Search size={20} />} onClick={() => setCommandPaletteOpen(true)} />;
 						}
 						if (openMenu && link.href === PROFILE_HREF) {
-							return <DockButton key="dock-menu" label="메뉴" icon={<Menu size={20} />} onClick={openMenu} />;
+							return <DockButton key="dock-menu" label="메뉴" icon={<MenuToggleIcon open={menuOpen} size={20} />} onClick={openMenu} />;
 						}
 						const active = currentPath === link.href || currentPath.startsWith(`${link.href}/`);
 						const isProfile = link.href === PROFILE_HREF;

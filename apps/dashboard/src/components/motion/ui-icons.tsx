@@ -327,3 +327,38 @@ export function TrashConfirmIcon({
     </m.svg>
   );
 }
+
+const MENU_LINES = {
+  top: { closed: "M4 6L20 6", open: "M6 6L18 18" },
+  middle: { closed: "M4 12L20 12", open: "M12 12L12 12" },
+  bottom: { closed: "M4 18L20 18", open: "M6 18L18 6" },
+} as const;
+
+/** Three menu lines that fold into an X while the menu it opens is showing. */
+export function MenuToggleIcon({ open, size = 16, className }: { open: boolean; size?: number; className?: string }) {
+  const reduce = useReducedMotion();
+  const transition = reduce ? { duration: 0 } : SPRING_SNAPPY;
+
+  return (
+    <svg
+      className={cn("overflow-visible", size === 16 && "size-4", className)}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      {(Object.keys(MENU_LINES) as (keyof typeof MENU_LINES)[]).map((line) => (
+        <m.path
+          key={line}
+          initial={false}
+          animate={{ d: open ? MENU_LINES[line].open : MENU_LINES[line].closed, opacity: line === "middle" && open ? 0 : 1 }}
+          transition={transition}
+        />
+      ))}
+    </svg>
+  );
+}
