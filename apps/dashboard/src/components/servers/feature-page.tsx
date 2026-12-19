@@ -24,7 +24,7 @@ export function FeaturePage({ header, loading, error, onRetry, saveBar, bare, ch
 	return (
 		<FeaturePageFrame bare={bare} header={<FeaturePageHeader {...header} {...(!ready && { action: undefined, toggle: undefined })} />}>
 			<FeatureScreen>
-				{loading && <PanelLoadingBody label={`${header.title} 불러오는 중...`} />}
+				{loading && <PanelLoadingBody label={`${header.title} 설정을 불러오고 있어요...`} />}
 				{!loading && error && <PanelError error={error} onRetry={onRetry ?? (() => {})} />}
 				{ready && children}
 				{ready && saveBar && <SaveBar {...saveBar} />}

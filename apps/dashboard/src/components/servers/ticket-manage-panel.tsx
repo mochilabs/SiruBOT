@@ -160,7 +160,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 			</header>
 
 			{error ? <p className="text-xs text-destructive">{error}</p> : null}
-			{loading && !tickets ? <p className="text-xs text-muted-foreground">불러오는 중...</p> : null}
+			{loading && !tickets ? <p className="text-xs text-muted-foreground">티켓을 불러오고 있어요...</p> : null}
 			{!loading && tickets?.length === 0 ? <p className="text-xs text-muted-foreground">티켓이 없어요.</p> : null}
 
 			{tickets && tickets.length > 0 ? (

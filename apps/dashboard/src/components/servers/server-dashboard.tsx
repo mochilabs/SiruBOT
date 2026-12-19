@@ -39,7 +39,7 @@ import { hasUnsavedActiveSettings, PanelDescription, PanelLoading, PanelNavIcon,
 import { UnsavedNavigationGuard } from "./unsaved-navigation-guard";
 
 function TabLoadingFallback() {
-  return <PanelLoading label="불러오는 중..." decorative />;
+  return <PanelLoading label="불러오고 있어요..." decorative />;
 }
 
 const AiSettings = dynamic(() => import("./ai-settings").then((m) => m.AiSettings), { loading: TabLoadingFallback });

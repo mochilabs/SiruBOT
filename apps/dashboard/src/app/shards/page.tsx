@@ -54,7 +54,7 @@ export default function ShardsPage() {
         <Container>
             <PageHeader
                 title="시스템 상태"
-                description={isValidating && !pollFailed ? "샤드 정보 동기화 중..." : undefined}
+                description={isValidating && !pollFailed ? "샤드 정보를 새로 받아 오고 있어요..." : undefined}
             >
                 <div className="flex flex-wrap items-center gap-2">
                     {pollFailed && (

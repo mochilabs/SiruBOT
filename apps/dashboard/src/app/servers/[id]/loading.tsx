@@ -14,7 +14,7 @@ export default function ServerDashboardLoading() {
     <Container>
       <section aria-busy="true" aria-label="서버 대시보드">
         <span role="status" className="sr-only">
-          대시보드를 불러오는 중...
+          대시보드를 불러오고 있어요...
         </span>
 
         <ListDetailLayout

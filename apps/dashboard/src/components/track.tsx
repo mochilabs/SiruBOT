@@ -167,7 +167,7 @@ function RankChange({ change }: { change: ChartEntry["rankChange"] }) {
 	}
 	if (change === 0) {
 		return (
-			<span className="text-2xs font-medium text-muted-foreground" title="순위 변동 없음">
+			<span className="text-2xs font-medium text-muted-foreground" title="순위 변동이 없어요">
 				–
 			</span>
 		);

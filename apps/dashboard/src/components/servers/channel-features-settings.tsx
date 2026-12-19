@@ -246,7 +246,7 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 			{channelsError ? (
 				<ChannelListError error={channelsError} onRetry={reloadChannels} />
 			) : !list ? (
-				<p className="text-sm text-muted-foreground">채널 목록을 불러오는 중...</p>
+				<p className="text-sm text-muted-foreground">채널 목록을 불러오고 있어요...</p>
 			) : list.channels.length === 0 ? (
 				<EmptyState size="sm" icon={Hash} title="텍스트 채널이 아직 없어요" description="Discord에서 텍스트 채널을 만들면 여기에 보여요." />
 			) : (

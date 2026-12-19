@@ -324,7 +324,7 @@ function FeatureListHeader() {
 
 function FeatureListSkeleton() {
 	return (
-		<div className="flex flex-col gap-5" role="status" aria-label="기능 목록 불러오는 중...">
+		<div className="flex flex-col gap-5" role="status" aria-label="기능 목록을 불러오고 있어요">
 				{[4, 3, 5].map((rows, groupIdx) => (
 					<div
 						key={groupIdx}

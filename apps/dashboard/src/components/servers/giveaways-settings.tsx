@@ -331,7 +331,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
               <RoleSelect multiple roles={roles} value={blockedRoleIds} onChange={setBlockedRoleIds} disabled={creating} placeholder="역할 선택" />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="서버 가입 일수" description={`N일 이상 (1~${GIVEAWAY_DAYS_MAX}, 비우면 제한 없음)`}>
+              <Field label="서버 가입 일수" description={`1~${GIVEAWAY_DAYS_MAX}일 사이로 적어 주세요. 비워 두면 제한하지 않아요.`}>
                 {({ id }) => (
                   <Input id={id} type="number" min={1} max={GIVEAWAY_DAYS_MAX} value={minJoinDays} onChange={(event) => setMinJoinDays(event.target.value)} disabled={creating} />
                 )}

@@ -193,7 +193,7 @@ export async function parseSettingBody<S extends z.ZodTypeAny>(
 		return {
 			ok: false,
 			response: NextResponse.json(
-				{ error: `지원하지 않는 설정 항목: ${unknown.join(", ")}` },
+				{ error: `지원하지 않는 설정 항목이 있어요: ${unknown.join(", ")}` },
 				{ status: 400 },
 			),
 		};

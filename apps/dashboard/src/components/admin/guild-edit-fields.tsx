@@ -161,7 +161,7 @@ export function GuildEditForm({
           <Input
             value={current.panelChannelId ?? ""}
             onChange={(e) => setDraft((prev) => ({ ...prev, panelChannelId: e.target.value || null }))}
-            placeholder="비우면 패널 없음"
+            placeholder="비워 두면 패널을 쓰지 않아요"
             className="font-mono text-xs"
           />
         </Field>

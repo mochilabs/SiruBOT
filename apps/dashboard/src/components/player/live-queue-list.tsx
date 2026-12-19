@@ -351,7 +351,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
             </li>
           ))}
           {hiddenCount > 0 && (
-            <li className="px-3 py-2 text-center text-xs text-muted-foreground">외 {hiddenCount}곡 대기 중</li>
+            <li className="px-3 py-2 text-center text-xs text-muted-foreground">{hiddenCount}곡이 더 기다리고 있어요</li>
           )}
         </ol>
       )}
