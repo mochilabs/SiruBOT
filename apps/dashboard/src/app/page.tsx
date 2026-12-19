@@ -38,9 +38,9 @@ export default async function Home() {
 
 			<FeatureShowcaseSection />
 
-			<FaqSection />
-
 			<InviteTicketSection />
+
+			<FaqSection />
 		</main>
 	);
 }
