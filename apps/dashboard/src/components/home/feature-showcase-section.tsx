@@ -82,8 +82,8 @@ const FEATURE_GROUPS: readonly FeatureGroup[] = [
 ];
 
 const FEATURE_COUNT = FEATURE_GROUPS.reduce((sum, group) => sum + group.features.length, 0);
-const DANMAKU_LANES = 4;
-const LANE_SECONDS = [46, 38, 52, 42] as const;
+const DANMAKU_LANES = 2;
+const LANE_SECONDS = [70, 58] as const;
 
 // Each lane mixes the four fields so neighbouring chips differ; lane order is offset so columns never line up.
 const LANES = Array.from({ length: DANMAKU_LANES }, (_, lane) =>
@@ -188,7 +188,7 @@ function CategoryTile({ category, active, reduced, wide, className }: { category
 		<m.li
 			variants={TILE_VARIANTS}
 			className={cn(
-				"flex min-w-0 flex-col gap-6 rounded-card bg-surface-1 p-5 transition-control sm:p-6",
+				"flex min-w-0 flex-col gap-6 rounded-card bg-surface-1 p-5 transition-control sm:p-6 lg:gap-4",
 				wide && "lg:grid lg:grid-cols-2 lg:items-center lg:gap-8",
 				className,
 			)}
@@ -198,11 +198,11 @@ function CategoryTile({ category, active, reduced, wide, className }: { category
 					<SiruIcon name={category.icon} size={18} />
 					{category.name}
 				</span>
-				<h3 className="font-title mt-3 break-keep text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground">{category.title}</h3>
+				<h3 className="font-title mt-3 break-keep text-2xl lg:mt-2 lg:text-xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground">{category.title}</h3>
 				<p className="mt-2 break-keep text-sm font-medium leading-relaxed text-muted-foreground">{category.line}</p>
-				<p className="mt-4 break-keep text-xs font-medium text-muted-foreground">{category.includes}</p>
+				<p className="mt-4 break-keep text-xs font-medium text-muted-foreground lg:hidden">{category.includes}</p>
 			</div>
-			<div aria-hidden className={cn("flex h-40 flex-col justify-center overflow-hidden rounded-control bg-surface-2 p-5", !wide && "order-first")}>
+			<div aria-hidden className={cn("flex h-40 flex-col justify-center overflow-hidden rounded-control bg-surface-2 p-5", !wide && "order-first lg:h-28 lg:p-4")}>
 				<Demo step={step} />
 			</div>
 		</m.li>
@@ -222,7 +222,7 @@ function InviteButton({ className }: { className?: string }) {
 
 function CtaTile({ reducedMotion, className }: { reducedMotion: boolean; className?: string }) {
 	return (
-		<m.li variants={TILE_VARIANTS} className={cn("min-w-0 overflow-hidden rounded-card bg-surface-1 p-6 sm:p-8", className)}>
+		<m.li variants={TILE_VARIANTS} className={cn("min-w-0 overflow-hidden rounded-card bg-surface-1 p-6 sm:p-8 lg:p-6", className)}>
 			<div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
 				<div>
 					<h3 className="font-title break-keep text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground sm:text-3xl">초대 한 번이면 준비 끝이에요</h3>
@@ -240,7 +240,7 @@ function CtaTile({ reducedMotion, className }: { reducedMotion: boolean; classNa
 				</div>
 				<InviteButton className="w-full shrink-0 sm:w-auto" />
 			</div>
-			<div className="mt-8">
+			<div className="mt-8 lg:mt-5">
 				<FeatureDanmaku reducedMotion={reducedMotion} />
 			</div>
 		</m.li>
@@ -261,19 +261,19 @@ function BentoStage({ reducedMotion }: { reducedMotion: boolean }) {
 					역할 봇, 티켓 봇, 추첨 봇을 따로 들일 필요 없어요. 권한도 설정도 한 번이면 끝나요.
 				</p>
 				<m.ul
-					className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-flow-dense lg:grid-cols-3"
+					className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-flow-dense lg:grid-cols-4"
 					variants={GRID_VARIANTS}
 					initial="hidden"
 					whileInView="visible"
 					viewport={{ once: true, margin: "-80px" }}
 				>
-					<ConsolidationTile absorbedAll={absorbedAll} className="md:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-1" />
+					<ConsolidationTile absorbedAll={absorbedAll} className="md:col-span-2 lg:col-span-1 lg:col-start-4 lg:row-span-2 lg:row-start-1" />
 					<CategoryTile {...tileProps(manage)} wide className="md:col-span-2" />
 					<CategoryTile {...tileProps(events)} />
 					<CategoryTile {...tileProps(play)} />
-					<FreeTile className="md:col-span-2" />
+					<FreeTile className="md:col-span-2 lg:col-span-1" />
 					<FailoverTile reducedMotion={reducedMotion} className="md:col-span-2 lg:col-span-1" />
-					<CtaTile reducedMotion={reducedMotion} className="md:col-span-2 lg:col-span-3" />
+					<CtaTile reducedMotion={reducedMotion} className="md:col-span-2 lg:col-span-4" />
 				</m.ul>
 			</div>
 		</section>

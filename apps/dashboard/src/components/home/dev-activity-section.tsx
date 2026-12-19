@@ -14,7 +14,7 @@ export async function DevActivitySection() {
 				<div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 					<div>
 						<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">지금도 계속 만들고 있어요</h2>
-						<p className="mt-2 break-keep text-sm font-medium text-muted-foreground sm:text-base">실제 GitHub 커밋과 개발 활동이 그대로 반영돼요.</p>
+						<p className="mt-2 break-keep text-sm font-medium text-muted-foreground sm:text-base">새로운 기능을 위해 열심히 만들고 있어요.</p>
 					</div>
 					<a
 						href={`https://github.com/${REPO}`}
