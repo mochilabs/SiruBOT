@@ -166,7 +166,7 @@ function SiruRow({ absorbed }: { absorbed: readonly Bot[] }) {
 						animate={{ height: "auto" }}
 						exit={{ height: 0, opacity: 0 }}
 						transition={{ height: SPATIAL, opacity: FADE }}
-						className="flex flex-wrap gap-x-1 overflow-hidden pl-10"
+						className="grid grid-cols-[repeat(3,max-content)] gap-x-1 overflow-hidden pl-10"
 					>
 						{absorbed.map((bot, index) => {
 							const Icon = bot.icon;
