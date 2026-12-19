@@ -2,7 +2,6 @@
 
 import { AutomixStage } from "@/components/home/automix-stage";
 import { type ChapterFeature, FeatureChapter } from "@/components/home/feature-chapter";
-import { FeatureShowcaseSection } from "@/components/home/feature-showcase-section";
 import { AccentThemePreview } from "@/components/home/previews/accent-theme-preview";
 import { AiChatPreview } from "@/components/home/previews/ai-chat-preview";
 import { AudioFilterPreview } from "@/components/home/previews/audio-filter-preview";
@@ -71,7 +70,6 @@ export function FeaturesSection() {
 			<FeatureChapter name="음악" title="음악은 끊기지 않게" features={MUSIC} />
 			<FeatureChapter name="AI 채팅" title="AI가 채팅방을 거들어요" features={CHAT} reverse />
 			<FeatureChapter name="서버 꾸미기" title="우리 서버답게 꾸며요" features={SERVER} />
-			<FeatureShowcaseSection />
 		</div>
 	);
 }
