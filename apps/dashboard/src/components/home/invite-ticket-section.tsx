@@ -8,7 +8,6 @@ import { m, useMotionValueEvent, useReducedMotion, useScroll, useTransform } fro
 import { FADE, SPATIAL } from "@/components/home/bot-showcase/motion";
 import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
 import { FeatureDanmaku } from "@/components/home/feature-danmaku";
-import { HELP_LINK } from "@/components/home/help-link";
 import { PixelSpectrum } from "@/components/home/pixel-spectrum";
 import { cn } from "@/lib/utils";
 
@@ -86,18 +85,6 @@ export function InviteTicketSection() {
 					</m.div>
 					<m.div variants={ITEM_VARIANTS} className="mt-12 w-full sm:mt-14">
 						<FeatureDanmaku reducedMotion={reduceMotion} />
-					</m.div>
-					<m.div variants={ITEM_VARIANTS} className="mt-10 flex flex-col items-center gap-3 border-t border-primary-control-text/20 pt-8 sm:mt-14 sm:flex-row sm:gap-4">
-						<p className="break-keep text-sm font-semibold">아이디어가 있거나 쓰다가 막히셨나요?</p>
-						<a
-							href={HELP_LINK.href}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="group/cta inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold ring-1 ring-inset ring-primary-control-text/40 transition-colors duration-fast hover:bg-primary-control-text/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-						>
-							{HELP_LINK.label}
-							<ArrowCtaIcon size={16} />
-						</a>
 					</m.div>
 				</m.div>
 			</div>
