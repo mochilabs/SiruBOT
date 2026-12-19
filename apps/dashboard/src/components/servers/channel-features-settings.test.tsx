@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { STARBOARD_SETTINGS_DEFAULTS, type StarboardSettings } from "@sirubot/utils/starboard";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GUILD_SETTINGS_DEFAULTS, type GuildSettings } from "@/lib/schemas";
@@ -16,7 +17,7 @@ const CHANNELS = [
 	{ id: "104", name: "라운지", type: 2, parentId: "c1", position: 2 },
 ];
 
-const remote = vi.hoisted(() => ({ settings: null as GuildSettings | null, policy: null as AiPolicy | null, wide: true }));
+const remote = vi.hoisted(() => ({ settings: null as GuildSettings | null, policy: null as AiPolicy | null, starboard: null as StarboardSettings | null, wide: true }));
 vi.mock("@/lib/swr", () => ({
 	createApiFetcher: () => vi.fn(),
 	fetchWithSessionRetry: (url: string, init: RequestInit) => fetch(url, init),
@@ -24,6 +25,7 @@ vi.mock("@/lib/swr", () => ({
 		const base = { error: undefined, isLoading: false, mutate: vi.fn(), redirectToLogin: vi.fn(), guildUrl: `/api/servers/g${path}` };
 		if (path === "/settings") return { ...base, data: remote.settings };
 		if (path === "/ai") return { ...base, data: remote.policy };
+		if (path === "/starboard") return { ...base, data: remote.starboard };
 		return { ...base, data: { channels: CHANNELS } };
 	},
 }));
@@ -55,6 +57,7 @@ beforeEach(() => {
 		embedFixDisabledChannelIds: ["102"],
 	};
 	remote.policy = { enabled: true, enabledChannelIds: [], disabledChannelIds: [], historyCount: 0 };
+	remote.starboard = STARBOARD_SETTINGS_DEFAULTS;
 	host = document.createElement("div");
 	document.body.append(host);
 	root = createRoot(host);
@@ -85,6 +88,23 @@ describe("ChannelFeaturesSettings", () => {
 
 		await act(async () => channelButton("규칙").click());
 		expect(channelButton("규칙").getAttribute("aria-current")).toBe("true");
+	});
+
+	it("hides starboard until a starboard channel is set, then turns it back on for an ignored channel", async () => {
+		await act(async () => root.render(<ChannelFeaturesSettings guildId="g" />));
+		await act(async () => channelButton("메모").click());
+		expect(switchFor("#메모에서 스타보드")).toBeNull();
+
+		await act(async () => root.unmount());
+		root = createRoot(host);
+		remote.starboard = { ...STARBOARD_SETTINGS_DEFAULTS, channelId: "999", ignoredChannelIds: ["102"] };
+		await act(async () => root.render(<ChannelFeaturesSettings guildId="g" />));
+		await act(async () => channelButton("메모").click());
+		expect(switchFor("#메모에서 스타보드").getAttribute("aria-checked")).toBe("false");
+
+		await act(async () => switchFor("#메모에서 스타보드").click());
+		expect(fetchMock.mock.calls[0]![0]).toBe("/api/servers/g/starboard");
+		expect(bodyOf(0)).toEqual({ ignoredChannelIds: [] });
 	});
 
 	it("shows each feature for the picked channel and turns AI off for that channel only", async () => {

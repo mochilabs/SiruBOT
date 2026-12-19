@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
 	STARBOARD_DEFAULT_EMOJI,
-	STARBOARD_IGNORED_CHANNELS_MAX,
 	STARBOARD_THRESHOLD_DEFAULT,
 	STARBOARD_THRESHOLD_MAX,
 	STARBOARD_THRESHOLD_MIN,
 	type StarboardSettings,
 } from "@sirubot/utils/starboard";
+import { ArrowRight } from "lucide-react";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
 import { Field } from "@/components/primitives/field";
+import { Button } from "@/components/ui/button";
 import { EmojiPicker } from "@/components/ui/emoji-picker";
 import { Slider } from "@/components/ui/slider";
 import { useGuildChannels } from "@/hooks/use-guild-settings";
@@ -21,19 +22,20 @@ import { toApiError, toError } from "@/lib/api-error";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 
+import { CHANNEL_FEATURES_TAB } from "./channel-toggle-section";
 import { FeatureSection, SettingsToggleRow } from "./feature-layout";
 import { InstantSwitch, type InstantToggleBinding, useInstantToggle } from "./instant-switch";
 import { SettingsPanel } from "./settings-panel";
-import { ChannelListError, InfoBox, WarningBox } from "./settings-shared";
+import { ChannelListError, InfoBox, SelectServerTab } from "./settings-shared";
 
-const starboardFetcher = createApiFetcher<StarboardSettings>("스타보드 설정을 불러오지 못했어요.", { sessionRetry: true });
+export const starboardFetcher = createApiFetcher<StarboardSettings>("스타보드 설정을 불러오지 못했어요.", { sessionRetry: true });
 
 const identity = (settings: StarboardSettings): StarboardSettings => settings;
 
 const CHANNEL_FIELD_ID = "starboard-channel";
 const PENDING_REASON = "켜려면 스타보드 채널을 골라 주세요.";
 
-async function putStarboard(url: string, body: Partial<StarboardSettings>, onUnauthorized: () => void): Promise<StarboardSettings> {
+export async function putStarboard(url: string, body: Partial<StarboardSettings>, onUnauthorized: () => void): Promise<StarboardSettings> {
 	const res = await fetch(url, {
 		method: "PUT",
 		headers: { "Content-Type": "application/json" },
@@ -47,6 +49,23 @@ async function putStarboard(url: string, body: Partial<StarboardSettings>, onUna
 	return (await res.json()) as StarboardSettings;
 }
 
+function IgnoredChannelsRow({ count }: { count: number }) {
+	const selectTab = useContext(SelectServerTab);
+	return (
+		<SettingsToggleRow
+			title="채널별 제외"
+			description={count > 0 ? `스타보드를 끈 채널이 ${count}개 있어요. 채널별 기능에서 채널마다 켜고 꺼요.` : "채널별 기능에서 채널마다 켜고 꺼요."}
+			control={
+				selectTab && (
+					<Button variant="secondary" size="sm" className="pointer-coarse:min-h-11" icon={<ArrowRight size={14} aria-hidden />} onClick={() => selectTab(CHANNEL_FEATURES_TAB)}>
+						채널별 기능
+					</Button>
+				)
+			}
+		/>
+	);
+}
+
 export function StarboardSettings({ guildId }: { guildId: string }) {
 	const { data, error, isLoading, mutate, guildUrl, redirectToLogin } = useGuildResource<StarboardSettings>(guildId, "/starboard", { fetcher: starboardFetcher });
 	const { channels, error: channelsError, reload: reloadChannels } = useGuildChannels(guildId, true);
@@ -55,7 +74,8 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		data,
 		map: identity,
 		save: async (draft) => {
-			const saved = await putStarboard(guildUrl, draft, redirectToLogin);
+			// Ignored channels are edited on the channel-features screen, so a save here never overwrites them.
+			const saved = await putStarboard(guildUrl, { ...draft, ignoredChannelIds: undefined }, redirectToLogin);
 			await mutate(saved, { revalidate: false });
 			return saved;
 		},
@@ -235,23 +255,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 							description="연령 제한 채널의 메시지는 올리지 않아요."
 							control={<InstantSwitch binding={excludeNsfwToggle} aria-label="NSFW 채널 제외" />}
 						/>
-						<Field label="무시할 채널" description={`선택한 채널의 메시지는 스타보드에 올리지 않아요. 최대 ${STARBOARD_IGNORED_CHANNELS_MAX}개까지 고를 수 있어요.`}>
-							{channelsError ? (
-								<ChannelListError error={channelsError} onRetry={reloadChannels} />
-							) : (
-								<ChannelSelect
-									multiple
-									channels={channels}
-									types={CHANNEL_TYPE_GROUP.chat}
-									searchPlaceholder="채널 검색..."
-									placeholder="채널을 선택해 주세요"
-									value={current.ignoredChannelIds}
-									onChange={(ids) => patch({ ignoredChannelIds: ids.slice(0, STARBOARD_IGNORED_CHANNELS_MAX) })}
-									disabled={saving}
-								/>
-							)}
-						</Field>
-						{current.ignoredChannelIds.length >= STARBOARD_IGNORED_CHANNELS_MAX && <WarningBox>무시할 채널은 최대 {STARBOARD_IGNORED_CHANNELS_MAX}개예요.</WarningBox>}
+						<IgnoredChannelsRow count={current.ignoredChannelIds.length} />
 					</FeatureSection>
 				</div>
 			)}

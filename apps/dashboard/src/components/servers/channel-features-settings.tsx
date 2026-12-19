@@ -9,6 +9,7 @@ import {
 	setChannelToggleValue,
 } from "@sirubot/utils/guildSettingsContract";
 import { type BotModuleId, isModuleDisabled } from "@sirubot/utils/modules";
+import { STARBOARD_IGNORED_CHANNELS_MAX, type StarboardSettings } from "@sirubot/utils/starboard";
 import { ArrowLeft, Hash, ListChecks, Search } from "lucide-react";
 
 import { ListDetailLayout } from "@/components/layout/list-detail-layout";
@@ -39,8 +40,9 @@ import { ChannelBulkDetail } from "./channel-features-bulk";
 import { FeaturePage } from "./feature-page";
 import { InstantSwitch, useInstantToggle } from "./instant-switch";
 import { ChannelListError } from "./settings-shared";
+import { putStarboard, starboardFetcher } from "./starboard-settings";
 
-type FeatureId = "ai" | "emojiEnlarge" | "quote" | "embedFix" | "flight" | "musicCommands" | "commands";
+type FeatureId = "ai" | "emojiEnlarge" | "quote" | "embedFix" | "flight" | "starboard" | "musicCommands" | "commands";
 
 interface ChannelFeature {
 	id: FeatureId;
@@ -61,11 +63,12 @@ const FEATURE_LABELS: Record<FeatureId, string> = {
 	quote: "메시지 인용",
 	embedFix: "임베드 복구",
 	flight: "항공편 조회",
+	starboard: "스타보드",
 	musicCommands: "음악 명령어",
 	commands: "그 밖의 명령어",
 };
 
-const CHAT_TOOL_MODULE: Record<Exclude<FeatureId, "ai">, BotModuleId | null> = {
+const CHAT_TOOL_MODULE: Record<Exclude<FeatureId, "ai" | "starboard">, BotModuleId | null> = {
 	emojiEnlarge: "utility",
 	quote: "utility",
 	embedFix: "utility",
@@ -78,7 +81,9 @@ function useChannelFeatures(guildId: string) {
 	const { settings, error: settingsError, isLoading: settingsLoading, save, syncCache, reload } = useGuildSettings(guildId);
 	const ai = useGuildResource<AiPolicy>(guildId, "/ai", { fetcher: aiFetcher });
 
-	const chatTool = (id: Exclude<FeatureId, "ai">): ChannelFeature | null =>
+	const starboard = useGuildResource<StarboardSettings>(guildId, "/starboard", { fetcher: starboardFetcher });
+
+	const chatTool = (id: Exclude<FeatureId, "ai" | "starboard">): ChannelFeature | null =>
 		settings && {
 			id,
 			label: FEATURE_LABELS[id],
@@ -104,18 +109,41 @@ function useChannelFeatures(guildId: string) {
 			}
 		: null;
 
-	const features = [aiFeature, chatTool("emojiEnlarge"), chatTool("quote"), chatTool("embedFix"), chatTool("flight"), chatTool("musicCommands"), chatTool("commands")];
-	const ready = features.every((feature): feature is ChannelFeature => feature !== null);
+	// Starboard counts every channel except the ignored ones, so it reads as a toggle that is on by default; it only shows once a starboard channel is set.
+	const starboardFeature: ChannelFeature | null | undefined = starboard.data
+		? starboard.data.channelId
+			? {
+					id: "starboard",
+					label: FEATURE_LABELS.starboard,
+					module: "community",
+					toggle: { enabled: true, enabledChannelIds: [], disabledChannelIds: starboard.data.ignoredChannelIds },
+					apply: (toggle) => void starboard.mutate((prev) => (prev ? { ...prev, ignoredChannelIds: toggle.disabledChannelIds } : prev), { revalidate: false }),
+					persist: async (toggle) => {
+						if (toggle.disabledChannelIds.length > STARBOARD_IGNORED_CHANNELS_MAX) throw new Error(`스타보드를 끈 채널은 최대 ${STARBOARD_IGNORED_CHANNELS_MAX}개예요.`);
+						const saved = await putStarboard(starboard.guildUrl, { ignoredChannelIds: toggle.disabledChannelIds }, starboard.redirectToLogin);
+						await starboard.mutate(saved, { revalidate: false });
+						return saved;
+					},
+				}
+			: null
+		: starboard.error
+			? null
+			: undefined;
+
+	const required = [aiFeature, chatTool("emojiEnlarge"), chatTool("quote"), chatTool("embedFix"), chatTool("flight"), chatTool("musicCommands"), chatTool("commands")];
+	const ready = required.every((feature): feature is ChannelFeature => feature !== null) && starboardFeature !== undefined;
+	const features = [...required.slice(0, 5), ...(starboardFeature ? [starboardFeature] : []), ...required.slice(5)];
 	const error = settingsError ?? (ai.error ? toError(ai.error, "AI 설정을 불러오지 못했어요.") : null);
 
 	return {
 		features: ready ? (features as ChannelFeature[]) : null,
 		disabledModules: settings?.disabledModules ?? [],
-		loading: !ready && !error && (settingsLoading || ai.isLoading),
+		loading: !ready && !error && (settingsLoading || ai.isLoading || starboard.isLoading),
 		error,
 		reload: () => {
 			reload();
 			void ai.mutate();
+			void starboard.mutate();
 		},
 	};
 }
