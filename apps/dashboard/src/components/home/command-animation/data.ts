@@ -157,8 +157,8 @@ export const MEMBER_STATUS: Record<"online" | "idle" | "dnd" | "offline", string
   offline: "bg-discord-text-muted/50",
 };
 
-export const SIDEBAR_CHANNELS: ReadonlyArray<{ name: string; voice?: boolean; slideIndex: number }> = [
-  { name: "공지", slideIndex: 6 },
+export const SIDEBAR_CHANNELS: ReadonlyArray<{ name: string; voice?: boolean; slideIndex?: number }> = [
+  { name: "공지" },
   { name: "수다방", slideIndex: 7 },
   { name: "ai-라운지", slideIndex: 4 },
   { name: "음악-라운지", voice: true, slideIndex: 0 },

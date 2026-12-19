@@ -258,6 +258,15 @@ export function DiscordCommandAnimation({
             <div className="space-y-0.5 p-2">
               {SIDEBAR_CHANNELS.map((ch) => {
                 const isCurrent = ch.name === currentSlide.channel;
+                const { slideIndex } = ch;
+                if (slideIndex === undefined) {
+                  return (
+                    <div key={ch.name} className="flex items-center gap-1.5 px-2 py-1.5 text-xs font-semibold text-discord-text-muted">
+                      <Hash size={13} className="shrink-0" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate">{ch.name}</span>
+                    </div>
+                  );
+                }
                 return (
                   <div key={ch.name} className="space-y-1">
                     <button
@@ -265,7 +274,7 @@ export function DiscordCommandAnimation({
                       aria-pressed={isCurrent}
                       aria-label={`${ch.name} 채널 예시 보기`}
                       onClick={() => {
-                        onSelectSlide?.(ch.slideIndex);
+                        onSelectSlide?.(slideIndex);
                         handleUserInteract();
                       }}
                       className={cn(
