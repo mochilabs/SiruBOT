@@ -1,8 +1,9 @@
 "use client";
 
-import { type ReactNode, useRef, useState } from "react";
-import { AnimatePresence, m, useMotionValueEvent, useReducedMotion, useScroll } from "framer-motion";
+import { type ReactNode, useRef } from "react";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 
+import { useScrollSlots } from "@/components/home/use-scroll-slots";
 import { Collapse } from "@/components/motion/primitives";
 import { M3_SPRING } from "@/components/motion/tokens";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -36,16 +37,11 @@ function ChapterHeading({ title }: { title: string }) {
 
 function PinnedChapter({ name, title, features, reverse }: ChapterProps) {
 	const targetRef = useRef<HTMLElement>(null);
-	const [slot, setSlot] = useState(0);
 	const reducedMotion = useReducedMotion();
 	const starts = features.map((_, index) => features.slice(0, index).reduce((sum, feature) => sum + (feature.steps ?? 1), 0));
 	const totalSlots = features.reduce((sum, feature) => sum + (feature.steps ?? 1), 0);
+	const slot = useScrollSlots(targetRef, totalSlots);
 	const active = starts.findLastIndex((start) => start <= slot);
-	const { scrollYProgress } = useScroll({ target: targetRef, offset: ["start start", "end end"] });
-
-	useMotionValueEvent(scrollYProgress, "change", (progress) => {
-		setSlot(Math.min(totalSlots - 1, Math.max(0, Math.floor(progress * totalSlots))));
-	});
 
 	const jumpTo = (index: number) => {
 		const target = targetRef.current;

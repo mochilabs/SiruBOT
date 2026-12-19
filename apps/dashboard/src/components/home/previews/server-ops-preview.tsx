@@ -17,7 +17,7 @@ const TABS = [
 	{ key: "voice", label: "임시 음성 채널" }
 ] as const;
 
-type TabKey = (typeof TABS)[number]["key"];
+export type TabKey = (typeof TABS)[number]["key"];
 
 function MockButton({
 	children,
@@ -155,15 +155,19 @@ function VoicePanel({ step }: { step: number }) {
 	);
 }
 
-export function ServerOpsPreview() {
+export function ServerOpsPreview({ tab: controlledTab }: { tab?: TabKey }) {
 	const shouldReduce = useReducedMotion();
 	const { ref, inView } = useInView({ threshold: 0.3 });
-	const [tab, setTab] = useState<TabKey>("roles");
+	const [tab, setTab] = useState<TabKey>(controlledTab ?? "roles");
 	const [step, setStep] = useState(0);
-	const [manual, setManual] = useState(false);
+	const [manual, setManual] = useState(controlledTab !== undefined);
 	const [customRoles, setCustomRoles] = useState<number[] | null>(null);
 	const [customTicket, setCustomTicket] = useState<boolean | null>(null);
 	const tabListRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		if (controlledTab) setTab(controlledTab);
+	}, [controlledTab]);
 
 	const autoRoles = step >= 2 ? [0, 1] : step >= 1 ? [1] : [];
 	const selectedRoles = customRoles ?? autoRoles;
@@ -221,7 +225,7 @@ export function ServerOpsPreview() {
 	}, [inView, tab, manual, shouldReduce]);
 
 	return (
-		<div ref={ref} className="overflow-hidden rounded-card bg-discord-embed ring-1 ring-border-subtle">
+		<div ref={ref} className="flex min-h-0 flex-1 flex-col overflow-hidden">
 			<div
 				ref={tabListRef}
 				role="tablist"
@@ -255,7 +259,7 @@ export function ServerOpsPreview() {
 				id="server-ops-tabpanel"
 				role="tabpanel"
 				aria-labelledby={`server-ops-tab-${tab}`}
-				className="relative min-h-48 px-4 py-4 sm:min-h-44"
+				className="relative my-auto min-h-48 px-4 py-4 sm:min-h-44"
 			>
 				<AnimatePresence mode="wait" initial={false}>
 					<m.div
