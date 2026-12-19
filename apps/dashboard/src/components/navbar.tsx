@@ -188,7 +188,7 @@ export function Navbar() {
                         <Button
                           variant="ghost"
                           aria-label="계정 메뉴"
-                          className="-mr-2 h-auto gap-2 px-2 py-1.5 hover:bg-primary-control/5 max-md:hidden"
+                          className={`-mr-2 h-auto gap-2 px-2 py-1.5 hover:bg-primary-control/5 ${dockSearch ? "" : "max-md:hidden"}`}
                         />
                       }
                     >

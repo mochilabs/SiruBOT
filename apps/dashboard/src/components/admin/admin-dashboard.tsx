@@ -60,7 +60,7 @@ export function AdminDashboard() {
 	return (
 		<>
 			<NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
-      <DockSearchRegistration />
+      <DockSearchRegistration onOpenMenu={openMenu} />
 			<ServerMobileNav items={ADMIN_TABS} active={activeTab} onSelect={selectTab} label={ADMIN_NAV_LABEL} open={menuOpen} onOpenChange={setMenuOpen} />
 			<ListDetailLayout
 				compactView="detail"
