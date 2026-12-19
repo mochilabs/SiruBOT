@@ -1,7 +1,7 @@
 "use client";
 
 import { m } from "framer-motion";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Gift } from "lucide-react";
 
 import { TILE_VARIANTS } from "@/components/home/bot-showcase/motion";
 import { SiruIcon } from "@/components/home/siru-icon";
@@ -12,7 +12,8 @@ const FREE_POINTS = ["프리미엄 플랜 없음", "광고 없음", "기능 잠�
 export function FreeTile({ className }: { className?: string }) {
 	return (
 		<m.li variants={TILE_VARIANTS} className={cn("min-w-0 rounded-card bg-surface-1 p-6 sm:p-8", className)}>
-			<h3 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-4xl">
+			<Gift size={28} strokeWidth={2.25} className="text-primary-text" aria-hidden />
+			<h3 className="font-title mt-5 break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-4xl">
 				위 기능,
 				<br />
 				전부 무료예요
