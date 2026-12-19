@@ -756,13 +756,13 @@
 /* 앱 셸(서버 대시보드): 넓은 화면에서는 같은 navbar가 화면 끝까지 펼쳐지고 사이드바 색을 입어요.
    아래 선은 사이드바 오른쪽 끝부터만 그어서 navbar와 사이드바가 한 면처럼 이어져요. sidebar-chrome.tsx의 useAppShell이 켜요. */
 @media (width >= 52.5rem) {
-	html[data-app-shell] [data-site-chrome="top"] {
-		background-color: var(--surface-1);
-		-webkit-backdrop-filter: none;
-		backdrop-filter: none;
+	[data-site-chrome="top"] > nav > div {
+		transition-property: max-width, padding-inline;
+		transition-duration: var(--motion-effects-slow);
+		transition-timing-function: var(--ease-effects-slow);
 	}
 
-	html[data-app-shell] [data-site-chrome="top"]::after {
+	[data-site-chrome="top"]::after {
 		content: "";
 		position: absolute;
 		right: 0;
@@ -770,11 +770,36 @@
 		left: calc(var(--pane-list) - 1px);
 		height: 1px;
 		background-color: var(--color-border-subtle);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity var(--motion-effects-slow) var(--ease-effects-slow);
 	}
 
+	html[data-app-shell] [data-site-chrome="top"] {
+		background-color: var(--surface-1);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
+
+	html[data-app-shell] [data-site-chrome="top"]::after {
+		opacity: 1;
+	}
+
+	/* 100%라서 7xl에서 펼쳐지는 폭도 트랜지션돼요(none은 보간이 안 돼요) */
 	html[data-app-shell] [data-site-chrome="top"] > nav > div {
-		max-width: none;
+		max-width: 100%;
 		padding-inline: 1rem;
+	}
+
+	html[data-app-shell="enter"] [data-shell-sidebar] {
+		animation: shell-sidebar-in var(--motion-effects-slow) var(--ease-effects-slow) both;
+	}
+}
+
+@keyframes shell-sidebar-in {
+	from {
+		opacity: 0;
+		transform: translateX(-0.75rem);
 	}
 }
 

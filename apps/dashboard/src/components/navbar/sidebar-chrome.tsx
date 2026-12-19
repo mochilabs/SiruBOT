@@ -7,15 +7,37 @@ import { useEffect } from "react";
  * sidebar's colour and the page's sidebar sits under it (see `html[data-app-shell]` in globals.css).
  * Narrow screens keep the navbar and dock as they are.
  */
+const SHELL_ENTER_MS = 500;
+let shellUsers = 0;
+let enterTimer: ReturnType<typeof setTimeout> | undefined;
+
 export function useAppShell(enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     const root = document.documentElement;
-    root.dataset.appShell = "";
+    shellUsers += 1;
+    if (root.dataset.appShell === undefined) {
+      // "enter" plays the navbar/sidebar entrance once; the skeleton handing over to the page keeps the shell on.
+      root.dataset.appShell = "enter";
+      clearTimeout(enterTimer);
+      enterTimer = setTimeout(() => {
+        if (root.dataset.appShell === "enter") root.dataset.appShell = "";
+      }, SHELL_ENTER_MS);
+    }
     return () => {
-      delete root.dataset.appShell;
+      shellUsers -= 1;
+      // Deferred so an unmount followed by a mount in the same commit (skeleton → page) doesn't flash the plain navbar.
+      setTimeout(() => {
+        if (shellUsers === 0) delete root.dataset.appShell;
+      }, 0);
     };
   }, [enabled]);
+}
+
+/** Turns the app shell on from a server component such as a route's loading skeleton. */
+export function AppShellMarker() {
+  useAppShell();
+  return null;
 }
 
 /**
