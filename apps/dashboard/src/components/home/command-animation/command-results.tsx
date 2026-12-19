@@ -2,10 +2,11 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 import { m, useReducedMotion } from "framer-motion";
+import { ExternalLink } from "lucide-react";
 
 import { motionFast } from "@/components/motion/durations";
 
-import { EASE_OUT, GREETING_MEMBER, type ShowcasePlayerSync, type SlideConfig, useAnimationTracks } from "./data";
+import { EASE_OUT, GREETING_MEMBER, SERVER_NAME, type ShowcasePlayerSync, type SlideConfig, useAnimationTracks } from "./data";
 import {
   ButtonRow,
   Container,
@@ -76,25 +77,30 @@ function NowPlayingResult({
   clicked,
   playing,
   playerSync,
+  startIndex = 0,
+  panel = false,
   onInteract,
 }: {
   clicked: boolean;
   playing: boolean;
   playerSync?: ShowcasePlayerSync;
+  startIndex?: number;
+  /** The pinned panel adds repeat and pause state to the footer. */
+  panel?: boolean;
   onInteract?: () => void;
 }) {
   const shouldReduce = useReducedMotion();
   const { nowPlaying } = useAnimationTracks();
-  const [localTrackIdx, setLocalTrackIdx] = useState(0);
+  const [localTrackIdx, setLocalTrackIdx] = useState(startIndex);
   const [localPlaying, setLocalPlaying] = useState(true);
   const [repeat, setRepeat] = useState<RepeatMode>("off");
   const [localElapsed, setLocalElapsed] = useState(0);
 
   useEffect(() => {
     if (playerSync) return;
-    setLocalTrackIdx(clicked ? 1 : 0);
+    setLocalTrackIdx((startIndex + (clicked ? 1 : 0)) % nowPlaying.length);
     setLocalElapsed(0);
-  }, [clicked, playerSync]);
+  }, [clicked, playerSync, startIndex, nowPlaying.length]);
 
   const count = nowPlaying.length;
   const trackIdx = playerSync ? Math.min(Math.max(playerSync.trackIdx, 0), count - 1) : localTrackIdx;
@@ -214,7 +220,20 @@ function NowPlayingResult({
         </>
       ) : null}
       <Subtext>
-        <Emoji name="radio_wave" /> {NODE_ID} <Emoji name="volume_up" /> {VOLUME}% <Emoji name="user" /> <UserMention>{REQUESTER}</UserMention>
+        <Emoji name="radio_wave" /> {NODE_ID} <Emoji name="volume_up" /> {VOLUME}%
+        {panel && repeat !== "off" ? (
+          <>
+            {" "}
+            <Emoji name={REPEAT_EMOJI[repeat]} /> {REPEAT_LABEL[repeat]}
+          </>
+        ) : null}
+        {panel && !userPlaying ? (
+          <>
+            {" "}
+            <Emoji name="pause" /> 일시정지
+          </>
+        ) : null}{" "}
+        <Emoji name="user" /> <UserMention>{REQUESTER}</UserMention>
       </Subtext>
     </Container>
   );
@@ -391,8 +410,8 @@ function GreetingResult({ kind }: { kind: "welcome" | "goodbye" }) {
         <Line>{GREETING_MEMBER}님이 서버를 떠났어요.</Line>
       )}
       <Gallery
-        src={kind === "welcome" ? "/images/demo-welcome.png" : "/images/demo-goodbye.png"}
-        alt={kind === "welcome" ? `${GREETING_MEMBER} 님 반가워요! 시루 라운지의 128번째 멤버` : `잘 가요, ${GREETING_MEMBER}. 다음에 또 만나요`}
+        src={kind === "welcome" ? "/images/demo-welcome.webp" : "/images/demo-goodbye.png"}
+        alt={kind === "welcome" ? `🎉 ${GREETING_MEMBER} 님 환영해요! ${SERVER_NAME} · 128번째 멤버` : `잘 가요, ${GREETING_MEMBER}. 다음에 또 만나요`}
         width={800}
         height={450}
       />
@@ -481,6 +500,68 @@ function RolePanelResult({ clicked, onInteract }: { clicked: boolean; onInteract
   );
 }
 
+/** `panelIdleView` in features/music/discord/views/panelIdle.ts (즉시 재생, DJ 역할 지정, 대시보드 링크 있음) */
+function MusicPanelIdle() {
+  const { playing, queued } = useAnimationTracks();
+  const recent = [playing, ...queued.slice(0, 2)];
+  return (
+    <Container>
+      <div>
+        <H3>
+          <Emoji name="pin" /> 재생 중인 곡이 없어요
+        </H3>
+        <Line>
+          이 채널에 <strong>곡 제목이나 링크</strong>를 입력하면 바로 재생해요.
+        </Line>
+        <Subtext>
+          <Emoji name="cd" /> DJ 역할: <RoleMention color="#6ea8ff">DJ</RoleMention> · <Emoji name="inbox_tray" /> 입력: 즉시 재생
+        </Subtext>
+        <Subtext>재생이 시작되면 이 메시지가 지금 재생 중인 곡으로 바뀌어요.</Subtext>
+      </div>
+      <Spacer />
+      <div>
+        <Line>
+          <strong>
+            <Emoji name="scroll" /> 최근 재생한 곡
+          </strong>
+        </Line>
+        {recent.map((track, index) => (
+          <Subtext key={track.title}>
+            {index + 1}. {track.title} — {track.artist}
+          </Subtext>
+        ))}
+      </div>
+      <SelectMenu placeholder="최근 곡 다시 재생" />
+      <ButtonRow>
+        <DiscordButton label="내 플레이리스트 불러오기" className="px-3">
+          <Emoji name="scroll" /> 내 플레이리스트 불러오기
+        </DiscordButton>
+        <DiscordButton label="대시보드 열기" className="px-3">
+          <Emoji name="globe" /> 대시보드 열기
+          <ExternalLink size={12} className="text-discord-text-muted" aria-hidden />
+        </DiscordButton>
+      </ButtonRow>
+    </Container>
+  );
+}
+
+/**
+ * The pinned panel in the music channel: idle until someone types a title, then the same message
+ * turns into the controller. This is the text controller the bot shows until the now-playing card is ready.
+ */
+export function MusicPanelMessage({ state, playing, onInteract }: { state: "idle" | "playing"; playing: boolean; onInteract?: () => void }) {
+  const { nowPlaying, featured } = useAnimationTracks();
+  return (
+    <m.div key={state} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: motionFast, ease: EASE_OUT }}>
+      {state === "idle" ? (
+        <MusicPanelIdle />
+      ) : (
+        <NowPlayingResult clicked={false} playing={playing} panel startIndex={Math.max(0, nowPlaying.indexOf(featured))} onInteract={onInteract} />
+      )}
+    </m.div>
+  );
+}
+
 export function commandResult(
   slide: SlideConfig,
   clicked: boolean,
@@ -515,5 +596,7 @@ export function commandResult(
       return <GreetingResult kind="goodbye" />;
     case "rolePanel":
       return <RolePanelResult clicked={clicked} onInteract={onInteract} />;
+    case "musicPanel":
+      return <MusicPanelMessage state="playing" playing={playing} onInteract={onInteract} />;
   }
 }

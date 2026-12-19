@@ -215,7 +215,7 @@ export function ConsolidationTile({ absorbedAll, className }: { absorbedAll: boo
 				<span className="relative size-5 shrink-0 overflow-hidden rounded-full">
 					<Image src={SIRU_ASSETS.avatar} alt="" fill sizes="20px" className="object-cover" />
 				</span>
-				<span className="truncate text-sm font-bold text-discord-text">시루 라운지</span>
+				<span className="truncate text-sm font-bold text-discord-text">새벽 음감회</span>
 				<ChevronDown size={14} className="shrink-0 text-discord-text-muted" aria-hidden />
 				<Users size={16} className="ml-auto shrink-0 text-discord-text" aria-hidden />
 			</div>

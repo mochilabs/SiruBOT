@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { commandResult } from "./command-results";
+import { commandResult, MusicPanelMessage } from "./command-results";
 import { slideConfigs, type SlideId } from "./data";
 
 let container: HTMLDivElement;
@@ -51,7 +51,7 @@ describe("홈 Discord 데모 응답", () => {
 
 	it("입장·퇴장 인사는 기본 문구와 카드를 보내요", () => {
 		expect(renderSlide("welcome")).toContain("@지우님이 입장했어요. 반가워요!");
-		expect(container.querySelector("img[src*='demo-welcome']")).not.toBeNull();
+		expect(container.querySelector("img[src*='demo-welcome.webp']")).not.toBeNull();
 		expect(renderSlide("goodbye")).toContain("지우님이 서버를 떠났어요.");
 		expect(container.querySelector("img[src*='demo-goodbye']")).not.toBeNull();
 	});
@@ -64,5 +64,14 @@ describe("홈 Discord 데모 응답", () => {
 		const gamer = container.querySelector<HTMLButtonElement>("[aria-label='게이머 역할 해제']")!;
 		act(() => gamer.click());
 		expect(container.textContent).toContain("@게이머 역할을 해제했어요.");
+	});
+
+	it("음악 패널은 비어 있을 때 사용법을 보이고, 곡이 들어오면 같은 메시지가 컨트롤러로 바뀌어요", () => {
+		act(() => root.render(<MusicPanelMessage state="idle" playing={false} />));
+		expect(container.textContent).toContain("재생 중인 곡이 없어요");
+		expect(container.textContent).toContain("곡 제목이나 링크를 입력하면 바로 재생해요.");
+		act(() => root.render(<MusicPanelMessage state="playing" playing={false} />));
+		expect(container.textContent).toContain("에서 재생 중");
+		expect(container.querySelector("[aria-label='Discord 다음 곡']")).not.toBeNull();
 	});
 });
