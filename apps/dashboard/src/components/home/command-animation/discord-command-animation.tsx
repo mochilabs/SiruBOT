@@ -388,6 +388,26 @@ export function DiscordCommandAnimation({
             )}
           </AnimatePresence>
 
+          <div className="mb-2 flex items-center gap-1 overflow-x-auto">
+            {QUICK_COMMANDS.map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={() => {
+                  onSelectSlide?.(chip.slide);
+                  handleUserInteract();
+                }}
+                className={cn(
+                  "shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  safeIndex === chip.slide
+                    ? "bg-discord-primary text-white"
+                    : "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",
+                )}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
           <div
             ref={composerRef}
             className={cn(
@@ -409,26 +429,6 @@ export function DiscordCommandAnimation({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 overflow-x-auto border-t border-discord-btn-active px-3 py-2 sm:px-4">
-          {QUICK_COMMANDS.map((chip) => (
-            <button
-              key={chip.label}
-              type="button"
-              onClick={() => {
-                onSelectSlide?.(chip.slide);
-                handleUserInteract();
-              }}
-              className={cn(
-                "shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                safeIndex === chip.slide
-                  ? "bg-discord-primary text-white"
-                  : "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",
-              )}
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       {showMembers && (
