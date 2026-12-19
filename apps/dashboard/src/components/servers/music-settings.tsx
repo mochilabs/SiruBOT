@@ -169,7 +169,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
           <div className="flex flex-col gap-6">
             <FeatureSection title="재생">
               <Field label="반복 모드">
-                <SegmentedControl className="grid w-full" label="반복 모드" value={form.repeat} options={REPEAT_OPTIONS} onChange={(value) => patch({ repeat: value })} disabled={saving} />
+                <SegmentedControl className="grid w-full sm:inline-grid sm:w-auto" label="반복 모드" value={form.repeat} options={REPEAT_OPTIONS} onChange={(value) => patch({ repeat: value })} disabled={saving} />
               </Field>
               <SettingsToggleRow
                 title="재생 컨트롤러 메시지"
@@ -193,7 +193,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                   </span>
                 }
               >
-                <SegmentedControl className="grid w-full" label="곡 전환 방식" value={mode} options={TRANSITION_OPTIONS} onChange={(value) => patch(transitionFlags(value))} disabled={saving} />
+                <SegmentedControl className="grid w-full sm:inline-grid sm:w-auto" label="곡 전환 방식" value={mode} options={TRANSITION_OPTIONS} onChange={(value) => patch(transitionFlags(value))} disabled={saving} />
               </Field>
               {mode !== "off" && (
                 <Slider

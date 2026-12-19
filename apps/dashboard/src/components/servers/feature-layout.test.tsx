@@ -36,6 +36,21 @@ describe("FeatureSection", () => {
 		expect(host.querySelector<HTMLElement>('[aria-label="필드"]')?.closest("[hidden]")).toBeNull();
 		expect(host.textContent).toContain("사용");
 	});
+
+	it("drops its own card inside FeatureAdvanced so cards do not nest", async () => {
+		await render(
+			<FeatureScreen>
+				<FeatureSection title="바깥">바깥 본문</FeatureSection>
+				<FeatureAdvanced>
+					<FeatureSection title="안쪽">안쪽 본문</FeatureSection>
+				</FeatureAdvanced>
+			</FeatureScreen>,
+		);
+		const section = (title: string) =>
+			Array.from(host.querySelectorAll<HTMLElement>("section[data-feature-section]")).find((el) => el.querySelector("h3")?.textContent === title);
+		expect(section("바깥")?.className).toContain("bg-card");
+		expect(section("안쪽")?.className).not.toContain("bg-card");
+	});
 });
 
 describe("FeatureAdvanced", () => {
