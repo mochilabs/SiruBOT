@@ -90,7 +90,7 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 			return;
 		}
 		setChzzkResults(result.data);
-		if (result.data.length === 0) toast.info("검색 결과 없음");
+		if (result.data.length === 0) toast.info("검색 결과가 없어요.");
 	};
 
 	const pickChzzk = (channel: ChzzkChannelSummary) => {

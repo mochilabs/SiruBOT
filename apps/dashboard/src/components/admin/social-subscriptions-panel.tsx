@@ -132,7 +132,7 @@ export function SocialSubscriptionsPanel() {
 						소셜 알림 구독 목록을 불러오지 못했어요. ({error.message}) <RetryLink onRetry={() => void mutate()} />
 					</WarningBox>
 				) : subscriptions.length === 0 ? (
-					<p className="py-2 text-sm text-muted-foreground">일치하는 항목 없음</p>
+					<p className="py-2 text-sm text-muted-foreground">일치하는 항목이 없어요.</p>
 				) : (
 					<div className="divide-y divide-border-subtle">
 						{subscriptions.map((sub) => (

@@ -93,7 +93,7 @@ describe("floating save actions", () => {
     host.remove();
   });
 
-  it("blockedReason replaces the message, locks the save button and makes saveActiveSettings fail", async () => {
+  it("blockedReason keeps the bar message, explains itself in a dialog on save and makes saveActiveSettings fail", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     const host = document.createElement("div");
@@ -102,9 +102,11 @@ describe("floating save actions", () => {
     const onSave = vi.fn(async () => true);
     await act(async () => { root.render(<SaveBar dirty saving={false} active blockedReason="켜려면 채널을 골라 주세요" onSave={onSave} />); });
     const island = document.querySelector('[data-slot="settings-save-island"]')!;
-    expect(island.textContent).toContain("켜려면 채널을 골라 주세요");
-    expect(island.textContent).not.toContain("저장하지 않은 변경 사항");
-    expect(island.querySelector<HTMLButtonElement>("button:last-of-type")!.disabled).toBe(true);
+    expect(island.textContent).toContain("저장하지 않은 변경 사항이 있어요.");
+    expect(island.textContent).not.toContain("켜려면 채널을 골라 주세요");
+    await act(async () => { island.querySelector<HTMLButtonElement>("button:last-of-type")!.click(); });
+    expect(onSave).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("켜려면 채널을 골라 주세요");
     expect(await saveActiveSettings()).toBe(false);
     expect(onSave).not.toHaveBeenCalled();
     await act(async () => { root.render(<SaveBar dirty saving={false} active onSave={onSave} />); });

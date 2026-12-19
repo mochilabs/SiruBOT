@@ -106,7 +106,7 @@ export function UsersDataPanel() {
 					<EmptyState
 						icon={UserRound}
 						size="sm"
-						title="일치하는 항목 없음"
+						title="일치하는 항목이 없어요"
 					/>
 				) : (
 					<div className="divide-y divide-border-subtle">

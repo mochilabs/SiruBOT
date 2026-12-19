@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { DOCK_SAVE_SLOT_ID } from "@/components/navbar/links";
 import { Portal } from "@/components/overlay/portal";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMaxWidth } from "@/hooks/use-window-class";
 import { cn } from "@/lib/utils";
 import { withPending } from "@/lib/with-pending";
@@ -59,6 +60,7 @@ export function SaveBar({
   };
   const savingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
+  const [blockedOpen, setBlockedOpen] = useState(false);
   const instantSaving = useInstantSavesInFlight() > 0;
   // 섬은 fixed라 본문을 밀지 않고, 앵커에 높이를 예약하면 설정 패널이 갑자기 커져요.
   const [geometry, setGeometry] = useState({ left: 16, width: 0 });
@@ -125,8 +127,7 @@ export function SaveBar({
       }
     },
   };
-  const statusText = busy ? "저장 중..." : (blockedReason ?? "저장하지 않은 변경 사항");
-  const dockedStatusText = busy ? "저장 중..." : (blockedReason ?? "변경 사항 있음");
+  const statusText = busy ? "저장하고 있어요..." : "저장하지 않은 변경 사항이 있어요.";
   const registeredDiscard = getRegisteredDiscardHandler();
   const actions = (buttonClass: string) => (
     <div className="flex shrink-0 items-center gap-1.5">
@@ -147,8 +148,8 @@ export function SaveBar({
         size="sm"
         className={cn("px-4", buttonClass)}
         loading={busy}
-        disabled={!dirty || Boolean(blockedReason) || instantSaving}
-        onClick={() => void handleSave()}
+        disabled={!dirty || instantSaving}
+        onClick={() => (blockedReason ? setBlockedOpen(true) : void handleSave())}
       >
         <span className="sm:hidden">저장</span>
         <span className="hidden sm:inline">{busy ? "저장 중..." : "변경 사항 저장"}</span>
@@ -158,6 +159,19 @@ export function SaveBar({
 
   return (
     <div ref={anchorRef} data-slot="settings-save-island-anchor" aria-hidden className="pointer-events-none absolute inset-x-6 bottom-0 h-0">
+      <Dialog open={blockedOpen && Boolean(blockedReason)} onOpenChange={setBlockedOpen}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>아직 저장할 수 없어요</DialogTitle>
+            <DialogDescription>{blockedReason}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="cta" className="min-h-11" onClick={() => setBlockedOpen(false)}>
+              확인
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {visible && dockSlot && createPortal(
         <div
           ref={setIslandRef}
@@ -166,7 +180,7 @@ export function SaveBar({
           {...focusHandlers}
           className="flex items-center justify-between gap-3 border-b border-border-subtle py-2 pl-4 pr-2 text-foreground animate-savebar-in"
         >
-          <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{dockedStatusText}</p>
+          <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{statusText}</p>
           {actions("h-11")}
         </div>,
         dockSlot,

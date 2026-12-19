@@ -199,7 +199,7 @@ describe("ChannelFeaturesSettings", () => {
 		await act(async () => [...quoteRow.querySelectorAll("button")].find((button) => button.textContent === "켜기")!.click());
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(bodyOf(0)).toEqual({ quoteEnabled: false, quoteEnabledChannelIds: ["103", "101", "102"], quoteDisabledChannelIds: [] });
-		expect(notify.notifyUndoable).toHaveBeenCalledWith("channel-bulk:quote", "채널 3개 메시지 인용 켜짐", expect.any(Function));
+		expect(notify.notifyUndoable).toHaveBeenCalledWith("channel-bulk:quote", "채널 3개에서 메시지 인용을(를) 켰어요.", expect.any(Function));
 	});
 
 	it("opens the bulk change from the list on narrow screens", async () => {

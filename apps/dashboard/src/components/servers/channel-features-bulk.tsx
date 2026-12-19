@@ -27,9 +27,9 @@ type BulkValue = boolean | null;
 const NAMES_SHOWN = 4;
 
 const ACTIONS: ReadonlyArray<{ value: BulkValue; label: string; done: string }> = [
-	{ value: true, label: "켜기", done: "켜짐" },
-	{ value: false, label: "끄기", done: "꺼짐" },
-	{ value: null, label: "기본값으로", done: "기본값 복원됨" },
+	{ value: true, label: "켜기", done: "켰어요" },
+	{ value: false, label: "끄기", done: "껐어요" },
+	{ value: null, label: "기본값으로", done: "기본값으로 되돌렸어요" },
 ];
 
 function selectionTitle(channels: readonly ToggleChannel[]): string {
@@ -58,7 +58,7 @@ function useBulkWrite(feature: BulkFeature, channelIds: readonly string[]) {
 		const previous = feature.toggle;
 		const next = setChannelsValue(previous, channelIds, action.value);
 		write(next, previous, () =>
-			notifyUndoable(`channel-bulk:${feature.id}`, `채널 ${channelIds.length}개 ${feature.label} ${action.done}`, () =>
+			notifyUndoable(`channel-bulk:${feature.id}`, `채널 ${channelIds.length}개에서 ${feature.label}을(를) ${action.done}.`, () =>
 				write(previous, next, () => notifySaved("되돌렸어요.", null)),
 			),
 		);

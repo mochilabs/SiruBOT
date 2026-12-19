@@ -189,7 +189,7 @@ export function NowPlaying({
         if (res.ok || body?.alreadyRemoved) toast.success("즐겨찾기에서 뺐어요.");
         else toast.error(body?.error ?? "즐겨찾기에서 빼지 못했어요.");
       } else if (!res.ok) {
-        if (body?.alreadyAdded) toast.info("이미 즐겨찾기에 있는 곡");
+        if (body?.alreadyAdded) toast.info("이미 즐겨찾기에 있는 곡이에요.");
         else toast.error(body?.error ?? "즐겨찾기에 추가하지 못했어요.");
       }
     } catch {

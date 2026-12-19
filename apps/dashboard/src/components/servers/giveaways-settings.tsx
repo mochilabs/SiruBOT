@@ -254,7 +254,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
               <p className="mt-1 break-all font-mono">{item.winnerIds.join(", ")}</p>
             </details>
           ) : (
-            <p className="text-xs text-muted-foreground">당첨자 없음</p>
+            <p className="text-xs text-muted-foreground">당첨자가 없어요.</p>
           ))}
       </div>
     </CollectionRow>
