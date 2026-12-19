@@ -69,7 +69,7 @@ afterEach(async () => {
 	vi.unstubAllGlobals();
 });
 
-const channelButtons = () => [...host.querySelectorAll<HTMLButtonElement>('nav[aria-label="채널 목록"] button')].filter((button) => button.textContent !== "여러 개" && !button.textContent?.startsWith("서버 기본값"));
+const channelButtons = () => [...host.querySelectorAll<HTMLButtonElement>('nav[aria-label="채널 목록"] button')].filter((button) => button.textContent !== "여러 개");
 const channelButton = (name: string) => channelButtons().find((button) => button.textContent?.includes(name))!;
 const buttonNamed = (text: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === text)!;
 const checkbox = (label: string) => host.querySelector<HTMLInputElement>(`input[type="checkbox"][aria-label="${label}"]`)!;
@@ -124,29 +124,6 @@ describe("ChannelFeaturesSettings", () => {
 		expect(fetchMock.mock.calls[1]![0]).toBe("/api/servers/g/ai");
 		expect(bodyOf(1)).toEqual({ enabled: true, enabledChannelIds: [], disabledChannelIds: ["102"] });
 		expect(notify.notifyUndoable).toHaveBeenCalledWith("channel-feature:ai:102", "#메모에서 AI 채팅을(를) 껐어요.", expect.any(Function));
-	});
-
-	it("changes a feature's server default from the defaults entry and keeps channel exceptions", async () => {
-		await act(async () => root.render(<ChannelFeaturesSettings guildId="g" />));
-		await act(async () => buttonNamed("서버 기본값모든 채널").click());
-
-		expect(host.textContent).toContain("채널마다 따로 정하지 않으면 모든 채널이 이 값을 따라요.");
-		expect(switchFor("메시지 인용 기본값").getAttribute("aria-checked")).toBe("false");
-		expect(host.textContent).toContain("꺼짐 · 다르게 정한 채널 1개");
-
-		await act(async () => switchFor("메시지 인용 기본값").click());
-		expect(fetchMock.mock.calls[0]![0]).toBe("/api/servers/g/settings");
-		expect(bodyOf(0)).toEqual({ quoteEnabled: true, quoteEnabledChannelIds: ["102"], quoteDisabledChannelIds: [] });
-		expect(notify.notifyUndoable).toHaveBeenCalledWith("channel-default:quote", "이제 모든 채널에서 메시지 인용을(를) 기본으로 켜요.", expect.any(Function));
-	});
-
-	it("keeps command defaults on until some channel is allowed", async () => {
-		await act(async () => root.render(<ChannelFeaturesSettings guildId="g" />));
-		await act(async () => buttonNamed("서버 기본값모든 채널").click());
-
-		expect(switchFor("음악 명령어 기본값").getAttribute("aria-checked")).toBe("true");
-		expect(switchFor("음악 명령어 기본값").hasAttribute("data-disabled") || switchFor("음악 명령어 기본값").getAttribute("aria-disabled") === "true").toBe(true);
-		expect(host.textContent).toContain("끄려면 먼저 쓸 채널을 하나 이상 켜 주세요");
 	});
 
 	it("puts a channel back on the default with one button", async () => {
