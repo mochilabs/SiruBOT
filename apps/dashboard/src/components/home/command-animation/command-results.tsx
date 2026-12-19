@@ -68,7 +68,7 @@ function PlayResult({
             <span className={cn(COMMAND_MENTION, "shrink-0 leading-4")}>@사용자</span>
           </span>
         </Subtext>
-        <Subtext>대기열 3곡 남음 · 12:36 재생 예정</Subtext>
+        <Subtext>대기열에 3곡이 남았어요 · 12:36에 재생해요</Subtext>
       </Section>
       <div className="flex">
         <DiscordButton

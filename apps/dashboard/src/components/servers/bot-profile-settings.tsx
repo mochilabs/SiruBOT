@@ -236,7 +236,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
       ? "배너를 제거하고 있어요."
       : profile.guildBannerUrl
         ? "이 서버 전용 배너를 사용 중이에요."
-        : "배너 없음. 이 서버 전용 배너를 설정할 수 있어요.";
+        : "아직 배너가 없어요. 이 서버 전용 배너를 넣을 수 있어요.";
   const lastApplyError =
     profile.lastApply && !profile.lastApply.ok && profile.lastApply.error
       ? describeApplyError(profile.lastApply.error)
@@ -362,7 +362,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
             <p className="text-xs text-muted-foreground">
               {profile.nickname
                 ? `현재 "${profile.nickname}"(으)로 표시 중이에요`
-                : `닉네임 없음. 사용자명 "${profile.username}"으로 표시 중이에요`}
+                : `닉네임이 없어서 사용자명 "${profile.username}"(으)로 표시 중이에요`}
               {", "}
               {nickname.length}/{MAX_NICKNAME_LENGTH}
             </p>
@@ -408,7 +408,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
               <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground">
                 <ImagePlus className="h-5 w-5" aria-hidden />
                 <span className="text-xs">
-                  배너 없음, 공개 서버 목록 등에 떠요
+                  배너가 없어요. 넣으면 공개 서버 목록 등에 보여요
                 </span>
               </div>
             )}
