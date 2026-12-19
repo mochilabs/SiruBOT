@@ -112,7 +112,10 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
   );
   const triggerClass = (open: boolean) =>
     (navbar ? `h-11 max-w-full min-w-0 justify-start gap-2 px-2 text-sm font-bold tracking-normal lg:max-w-60 ` : sidebar ? `h-auto min-h-12 w-full max-w-full min-w-0 justify-start gap-3 px-3 py-1 text-base font-bold tracking-normal ` : `h-auto min-h-10 max-w-full min-w-0 justify-start gap-2.5 px-2 py-0.5 text-lg font-bold tracking-normal sm:min-h-12 sm:gap-3 sm:py-1 sm:text-2xl `) +
-    (`bg-surface-1 transition-[background-color,transform] duration-fast hover:bg-surface-2 active:scale-[0.98] ${open ? "bg-surface-2" : ""}`);
+    // In the sidebar it sits on surface-1, so it steps up a tone and gets an outline to read as its own control.
+    (sidebar
+      ? `bg-surface-2 text-foreground shadow-control-boundary transition-[background-color,transform] duration-fast hover:bg-surface-3 active:scale-[0.98] ${open ? "bg-surface-3" : ""}`
+      : `bg-surface-1 transition-[background-color,transform] duration-fast hover:bg-surface-2 active:scale-[0.98] ${open ? "bg-surface-2" : ""}`);
 
   return (
     <div className={sidebar ? "min-w-0 w-full" : "min-w-0 max-w-full"}>
