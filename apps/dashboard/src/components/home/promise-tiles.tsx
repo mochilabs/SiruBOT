@@ -1,10 +1,9 @@
 "use client";
 
 import { m } from "framer-motion";
-import { Check, ChevronRight, Gift } from "lucide-react";
+import { Check, ChevronRight, Gift, Headphones } from "lucide-react";
 
 import { TILE_VARIANTS } from "@/components/home/bot-showcase/motion";
-import { SiruIcon } from "@/components/home/siru-icon";
 import { cn } from "@/lib/utils";
 
 const FREE_POINTS = ["프리미엄 플랜 없음", "광고 없음", "기능 잠금 없음", "코드 전부 공개"] as const;
@@ -12,8 +11,8 @@ const FREE_POINTS = ["프리미엄 플랜 없음", "광고 없음", "기능 잠�
 export function FreeTile({ className }: { className?: string }) {
 	return (
 		<m.li variants={TILE_VARIANTS} className={cn("min-w-0 rounded-card bg-surface-1 p-6 sm:p-8", className)}>
-			<Gift size={28} strokeWidth={2.25} className="text-primary-text" aria-hidden />
-			<h3 className="font-title mt-5 break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-4xl">
+			<h3 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-4xl">
+				<Gift strokeWidth={2.25} className="mr-2 inline-block size-[0.85em] align-[-0.08em] text-primary-text" aria-hidden />
 				위 기능,
 				<br />
 				전부 무료예요
@@ -39,8 +38,8 @@ export function FailoverTile({ reducedMotion, className }: { reducedMotion: bool
 	return (
 		<m.li variants={TILE_VARIANTS} className={cn("flex min-w-0 flex-col justify-between rounded-card bg-surface-1 p-6 sm:p-8", className)}>
 			<div>
-				<SiruIcon name="headphone" size={28} />
-				<h3 className="font-title mt-5 break-keep text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground">
+				<h3 className="font-title break-keep text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground">
+					<Headphones strokeWidth={2.25} className="mr-2 inline-block size-[0.85em] align-[-0.08em] text-primary-text" aria-hidden />
 					음악 서버가 멈춰도
 					<br />
 					노래는 이어져요
