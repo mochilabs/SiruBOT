@@ -71,7 +71,7 @@ function FooterAnchor({ link }: { link: FooterLink }) {
 
 export function Footer() {
 	return (
-		<footer className="bg-surface-1 pb-(--bottom-chrome)">
+		<footer data-site-chrome="footer" className="bg-surface-1 pb-(--bottom-chrome)">
 			<div className="mx-auto w-full max-w-7xl px-(--page-margin) pt-7 pb-6 sm:pt-12 sm:pb-8">
 				<div className="grid gap-6 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] lg:gap-16">
 					<div className="flex items-center justify-between gap-3 sm:gap-6 lg:flex-col lg:items-start lg:justify-start lg:gap-5">

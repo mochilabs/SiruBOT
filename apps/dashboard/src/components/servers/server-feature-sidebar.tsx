@@ -251,10 +251,13 @@ function ServerNavItem({
 
 export function ServerFeatureSidebar({ header, label = SERVER_NAV_LABEL, variant = "card", ...listProps }: ServerFeatureSidebarProps) {
   if (variant === "window") {
+    // The app-shell column under ShellTopBar: only the feature list scrolls.
     return (
-      <nav className="flex h-full w-full flex-col border-r border-border-subtle bg-surface-1 p-3" aria-label={label}>
-        {header && <div className="mb-3 shrink-0">{header}</div>}
-        <ServerFeatureNavList {...listProps} collapsible={false} />
+      <nav className="flex w-full flex-col gap-3 bg-surface-1 p-3 expanded:sticky expanded:top-(--navbar-h) expanded:h-[calc(100svh-var(--navbar-h))] expanded:border-r expanded:border-border-subtle" aria-label={label}>
+        {header && <div className="shrink-0">{header}</div>}
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 scrollbar-none">
+          <ServerFeatureNavList {...listProps} collapsible={false} />
+        </div>
       </nav>
     );
   }

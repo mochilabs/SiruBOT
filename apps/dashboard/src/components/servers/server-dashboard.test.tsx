@@ -31,6 +31,11 @@ vi.mock("next/navigation", () => ({
 	useSearchParams: () => new URLSearchParams(nav.search),
 }));
 
+vi.mock("next-auth/react", () => ({
+	useSession: () => ({ data: null, status: "unauthenticated" }),
+	signOut: vi.fn(),
+}));
+
 vi.mock("next/dynamic", () => ({
 	default: (loader: () => Promise<unknown>) => {
 		const source = loader.toString();

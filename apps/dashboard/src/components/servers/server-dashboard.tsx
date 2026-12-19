@@ -9,6 +9,7 @@ import { LayoutGrid, Power, ShieldAlert } from "lucide-react";
 import { ListDetailLayout } from "@/components/layout/list-detail-layout";
 import { DockSearchRegistration } from "@/components/navbar/dock-menu";
 import { NavbarContextPortal, NavbarMenuButton } from "@/components/navbar/navbar-slots";
+import { ShellCorner, ShellTopBar, useAppShell } from "@/components/navbar/sidebar-chrome";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -100,6 +101,8 @@ export function ServerDashboard({
   const searchParams = useSearchParams();
   const search = searchParams.toString();
   const initialTab = resolveServerTab(searchParams.get("tab"));
+  // Without manage rights there is no sidebar to carry the site chrome, so the navbar stays.
+  useAppShell(manageable);
   const [tab, setTab] = useState<ServerTabKey>(initialTab);
   const [visitedTabs, setVisitedTabs] = useState<Set<ServerTabKey>>(() => new Set([initialTab]));
   const [pendingNav, setPendingNav] = useState<{ tab: ServerTabKey } | null>(null);
@@ -271,14 +274,17 @@ export function ServerDashboard({
       {switcher && <NavbarContextPortal><div className="min-w-0 md:hidden">{switcher}</div></NavbarContextPortal>}
       <NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
       <DockSearchRegistration onOpenMenu={openMenu} menuOpen={menuOpen} />
+      {manageable && <ShellTopBar />}
       <ListDetailLayout
         compactView="detail"
-        className="expanded:gap-0 expanded:overflow-hidden expanded:rounded-card expanded:bg-background expanded:ring-1 expanded:ring-border-subtle"
+        className="expanded:gap-0"
         support={<FeaturePreviewPane />}
         supportActive={previewCount > 0}
         list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={sidebarSwitcher} variant="window" />}
         detail={
-        <div className="w-full min-w-0 expanded:p-8">
+        <div className="w-full min-w-0">
+          {manageable && <ShellCorner />}
+          <div className="expanded:px-8 expanded:pt-8 expanded:pb-16 large:px-12">
           <Tabs
             value={tab}
             onValueChange={(value) => selectTab(String(value))}
@@ -326,6 +332,7 @@ export function ServerDashboard({
               </TabsContent>
             ))}
           </Tabs>
+          </div>
         </div>
         }
       />
