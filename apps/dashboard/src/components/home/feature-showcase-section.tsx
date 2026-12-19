@@ -11,7 +11,6 @@ import { DiceDemo, GiveawayDemo, RolesDemo } from "@/components/home/bot-showcas
 import { GRID_VARIANTS, TILE_VARIANTS, useStep } from "@/components/home/bot-showcase/motion";
 import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
 import { SiruIcon } from "@/components/home/siru-icon";
-import { Collapse } from "@/components/motion/primitives";
 import { buttonVariants } from "@/components/ui/button";
 import { CTA_HOVER } from "@/components/ui/button-variants";
 import { type SiruIconName } from "@/lib/brand-assets";
@@ -87,47 +86,32 @@ function FeatureDirectory() {
 	const [openGroup, setOpenGroup] = useState<string | null>(null);
 
 	return (
-		<div id="feature-directory" className="border-t border-border-subtle pt-10">
-			<div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-				<div>
-					<h3 className="break-keep text-xl font-bold tracking-[-0.02em] text-foreground sm:text-2xl">시루가 할 수 있는 모든 기능</h3>
-					<p className="mt-2 break-keep text-sm font-medium text-muted-foreground">기능 {FEATURE_COUNT}가지를 분야별로 모았어요.</p>
-				</div>
-				<Link
-					href="/servers"
-					className="group/cta inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-control text-sm font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0 sm:self-auto"
-				>
-					웹 대시보드에서 전체 설정 보기
-					<ArrowCtaIcon />
-				</Link>
-			</div>
-			<div className="mt-8 grid grid-cols-1 gap-x-8 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-4">
-				{FEATURE_GROUPS.map((group) => {
-					const isOpen = openGroup === group.name;
-					return (
-						<div key={group.name} className="border-b border-border-subtle sm:border-0">
-							<button
-								type="button"
-								aria-expanded={isOpen}
-								onClick={() => setOpenGroup(isOpen ? null : group.name)}
-								className="flex w-full cursor-pointer items-center gap-2.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 sm:pointer-events-none sm:py-0"
-							>
-								<SiruIcon name={group.icon} size={18} />
-								<span className="flex-1 text-base font-semibold text-foreground">{group.name}</span>
-								<span className="text-xs tabular-nums text-muted-foreground sm:hidden">{group.features.length}</span>
-								<ChevronDown size={16} aria-hidden className={cn("text-muted-foreground transition-transform duration-fast sm:hidden", isOpen && "rotate-180")} />
-							</button>
-							<ul className={cn("space-y-2 pb-4 pl-7 sm:mt-4 sm:block sm:pb-0", isOpen ? "block" : "hidden")}>
-								{group.features.map((feature) => (
-									<li key={feature} className="break-keep text-sm font-medium text-muted-foreground">
-										{feature}
-									</li>
-								))}
-							</ul>
-						</div>
-					);
-				})}
-			</div>
+		<div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-4">
+			{FEATURE_GROUPS.map((group) => {
+				const isOpen = openGroup === group.name;
+				return (
+					<div key={group.name} className="border-b border-border-subtle last:border-0 sm:border-0">
+						<button
+							type="button"
+							aria-expanded={isOpen}
+							onClick={() => setOpenGroup(isOpen ? null : group.name)}
+							className="flex w-full cursor-pointer items-center gap-2.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 sm:pointer-events-none sm:py-0"
+						>
+							<SiruIcon name={group.icon} size={18} />
+							<span className="flex-1 text-base font-semibold text-foreground">{group.name}</span>
+							<span className="text-xs tabular-nums text-muted-foreground">{group.features.length}</span>
+							<ChevronDown size={16} aria-hidden className={cn("text-muted-foreground transition-transform duration-fast sm:hidden", isOpen && "rotate-180")} />
+						</button>
+						<ul className={cn("space-y-2 pb-4 pl-7 sm:mt-4 sm:block sm:pb-0", isOpen ? "block" : "hidden")}>
+							{group.features.map((feature) => (
+								<li key={feature} className="break-keep text-sm font-medium text-muted-foreground">
+									{feature}
+								</li>
+							))}
+						</ul>
+					</div>
+				);
+			})}
 		</div>
 	);
 }
@@ -217,29 +201,34 @@ function InviteButton({ className }: { className?: string }) {
 	);
 }
 
-function CtaTile({ onOpenDirectory, className }: { onOpenDirectory: () => void; className?: string }) {
+function CtaTile({ className }: { className?: string }) {
 	return (
-		<m.li
-			variants={TILE_VARIANTS}
-			className={cn("flex min-w-0 flex-col justify-between gap-6 rounded-card bg-surface-1 p-6 sm:flex-row sm:items-center", className)}
-		>
-			<div>
-				<h3 className="font-title break-keep text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground sm:text-3xl">초대 한 번이면 준비 끝이에요</h3>
-				<button
-					type="button"
-					onClick={onOpenDirectory}
-					className="group/cta mt-1 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control text-sm font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-				>
-					기능 {FEATURE_COUNT}가지 전부 보기
-					<ChevronDown size={16} aria-hidden />
-				</button>
+		<m.li variants={TILE_VARIANTS} className={cn("min-w-0 rounded-card bg-surface-1 p-6 sm:p-8", className)}>
+			<div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+				<div>
+					<h3 className="font-title break-keep text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground sm:text-3xl">초대 한 번이면 준비 끝이에요</h3>
+					<p className="mt-2 break-keep text-sm font-medium text-muted-foreground">
+						기능 {FEATURE_COUNT}가지가 한 봇에 들어 있어요. 설정은{" "}
+						<Link
+							href="/servers"
+							className="group/cta inline-flex items-center gap-1 rounded-control font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						>
+							웹 대시보드
+							<ArrowCtaIcon />
+						</Link>
+						에서 해요.
+					</p>
+				</div>
+				<InviteButton className="w-full shrink-0 sm:w-auto" />
 			</div>
-			<InviteButton className="w-full shrink-0 sm:w-auto" />
+			<div className="mt-6 border-t border-border-subtle pt-6 sm:mt-8 sm:pt-8">
+				<FeatureDirectory />
+			</div>
 		</m.li>
 	);
 }
 
-function BentoStage({ onOpenDirectory, reducedMotion }: { onOpenDirectory: () => void; reducedMotion: boolean }) {
+function BentoStage({ reducedMotion }: { reducedMotion: boolean }) {
 	const { ref, inView } = useInView({ threshold: 0.2 });
 	const absorbedAll = useAbsorbStory(inView, reducedMotion);
 	const [manage, events, play] = CATEGORIES;
@@ -263,7 +252,7 @@ function BentoStage({ onOpenDirectory, reducedMotion }: { onOpenDirectory: () =>
 					<CategoryTile {...tileProps(manage)} wide className="md:col-span-2" />
 					<CategoryTile {...tileProps(events)} />
 					<CategoryTile {...tileProps(play)} />
-					<CtaTile onOpenDirectory={onOpenDirectory} className="md:col-span-2 lg:col-span-3" />
+					<CtaTile className="md:col-span-2 lg:col-span-3" />
 				</m.ul>
 			</div>
 		</section>
@@ -272,21 +261,5 @@ function BentoStage({ onOpenDirectory, reducedMotion }: { onOpenDirectory: () =>
 
 export function FeatureShowcaseSection() {
 	const reducedMotion = Boolean(useReducedMotion());
-	const [directoryOpen, setDirectoryOpen] = useState(false);
-
-	const openDirectory = () => {
-		setDirectoryOpen(true);
-		requestAnimationFrame(() => document.getElementById("feature-directory")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" }));
-	};
-
-	return (
-		<>
-			<BentoStage onOpenDirectory={openDirectory} reducedMotion={reducedMotion} />
-			<Collapse open={directoryOpen}>
-				<div className="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6 sm:pb-28 lg:px-8">
-					<FeatureDirectory />
-				</div>
-			</Collapse>
-		</>
-	);
+	return <BentoStage reducedMotion={reducedMotion} />;
 }
