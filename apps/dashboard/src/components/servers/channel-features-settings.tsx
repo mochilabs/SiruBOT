@@ -10,7 +10,7 @@ import {
 } from "@sirubot/utils/guildSettingsContract";
 import { type BotModuleId, isModuleDisabled } from "@sirubot/utils/modules";
 import { STARBOARD_IGNORED_CHANNELS_MAX, type StarboardSettings } from "@sirubot/utils/starboard";
-import { ArrowLeft, Hash, ListChecks, Search } from "lucide-react";
+import { ArrowLeft, Hash, Layers, ListChecks, Search } from "lucide-react";
 
 import { ListDetailLayout } from "@/components/layout/list-detail-layout";
 import { CheckBoxIcon } from "@/components/motion/check-box-icon";
@@ -67,6 +67,12 @@ const FEATURE_LABELS: Record<FeatureId, string> = {
 	musicCommands: "음악 명령어",
 	commands: "그 밖의 명령어",
 };
+
+/** List entry for the server defaults, kept apart from channel ids (Discord snowflakes are digits only). */
+const DEFAULTS_ID = "defaults";
+
+/** Command scopes need at least one allowed channel when their default is off, or no channel could run them. */
+const NEEDS_ALLOWED_CHANNEL: ReadonlySet<FeatureId> = new Set(["musicCommands", "commands"]);
 
 const CHAT_TOOL_MODULE: Record<Exclude<FeatureId, "ai" | "starboard">, BotModuleId | null> = {
 	emojiEnlarge: "utility",
@@ -161,6 +167,7 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 	const [bulkOpen, setBulkOpen] = useState(false);
 
 	const visible = useMemo(() => (list ? list.channels.filter((channel) => matchesChannelQuery(channel, categoryNameOf(channel, list.categories), query)) : []), [list, query]);
+	const defaultsPicked = pickedId === DEFAULTS_ID;
 	const picked = list?.channels.find((channel) => channel.id === pickedId) ?? null;
 	const selectedChannels = useMemo(() => list?.channels.filter((channel) => selectedIds.has(channel.id)) ?? [], [list, selectedIds]);
 
@@ -186,7 +193,7 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 			features={features}
 			query={query}
 			onQuery={setQuery}
-			activeId={twoPane && !selecting ? (picked?.id ?? null) : null}
+			activeId={twoPane && !selecting ? (defaultsPicked ? DEFAULTS_ID : (picked?.id ?? null)) : null}
 			onPick={setPickedId}
 			selecting={selecting}
 			onSelecting={startSelecting}
@@ -220,7 +227,9 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 							/>
 						)
 					: twoPane && placeholder
-				: picked
+				: defaultsPicked
+					? <DefaultsDetail features={features} disabledModules={disabledModules} onBack={twoPane ? null : () => setPickedId(null)} />
+					: picked
 					? (
 							<ChannelDetail
 								key={picked.id}
@@ -233,7 +242,7 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 						)
 					: twoPane && placeholder
 			: null;
-	const showDetail = selecting ? bulkOpen && selectedChannels.length > 0 : picked !== null;
+	const showDetail = selecting ? bulkOpen && selectedChannels.length > 0 : defaultsPicked || picked !== null;
 
 	return (
 		<FeaturePage
@@ -334,6 +343,18 @@ function ChannelTree({
 					)}
 				</div>
 			)}
+			{!selecting && (
+				<button
+					type="button"
+					aria-current={activeId === DEFAULTS_ID ? "true" : undefined}
+					onClick={() => onPick(DEFAULTS_ID)}
+					className={cn(rowClass, activeId === DEFAULTS_ID ? "bg-accent font-semibold text-accent-foreground" : "state-layer text-foreground")}
+				>
+					<Layers size={14} aria-hidden className="shrink-0 opacity-70" />
+					<span className="min-w-0 flex-1 truncate">서버 기본값</span>
+					<span className="shrink-0 text-xs text-muted-foreground">모든 채널</span>
+				</button>
+			)}
 			{groups.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">맞는 채널이 없어요.</p>}
 			{groups.map((group) => {
 				const ids = group.channels.map((channel) => channel.id);
@@ -427,7 +448,7 @@ function ChannelDetail({
 					<ChannelFeatureRow key={feature.id} channel={channel} feature={feature} moduleOff={feature.module !== null && isModuleDisabled(disabledModules, feature.module)} />
 				))}
 			</ul>
-			<p className="text-xs text-muted-foreground">서버 기본값과 자세한 옵션은 각 기능 페이지에서 바꿔요.</p>
+			<p className="text-xs text-muted-foreground">서버 기본값은 목록 맨 위 &lsquo;서버 기본값&rsquo;에서, 자세한 옵션은 각 기능 페이지에서 바꿔요.</p>
 		</section>
 	);
 }
@@ -482,6 +503,78 @@ function ChannelFeatureRow({ channel, feature, moduleOff }: { channel: ToggleCha
 				</Button>
 			)}
 			<InstantSwitch binding={{ ...binding, checked: binding.checked || alwaysOn, locked: binding.locked || moduleOff || alwaysOn }} aria-label={`#${channel.name}에서 ${feature.label}`} />
+		</li>
+	);
+}
+
+function DefaultsDetail({ features, disabledModules, onBack }: { features: readonly ChannelFeature[]; disabledModules: readonly string[]; onBack: (() => void) | null }) {
+	const sectionRef = useRef<HTMLElement>(null);
+	const compact = onBack !== null;
+	useEffect(() => {
+		if (compact) sectionRef.current?.scrollIntoView({ block: "start" });
+	}, [compact]);
+	return (
+		<section ref={sectionRef} aria-labelledby="channel-defaults" className="flex scroll-mt-24 flex-col gap-4">
+			{onBack && (
+				<Button variant="ghost" size="sm" className="-ml-2 self-start pointer-coarse:min-h-11" icon={<ArrowLeft size={16} aria-hidden />} onClick={onBack}>
+					채널 목록
+				</Button>
+			)}
+			<div className="flex flex-col gap-1">
+				<h3 id="channel-defaults" className="flex items-center gap-1.5 text-lg font-bold text-foreground">
+					<Layers size={18} aria-hidden className="shrink-0 text-muted-foreground" />
+					<span className="min-w-0 truncate">서버 기본값</span>
+				</h3>
+				<p className="text-xs text-muted-foreground">채널마다 따로 정하지 않으면 모든 채널이 이 값을 따라요.</p>
+			</div>
+			<ul className="flex flex-col divide-y divide-border-subtle">
+				{features.map((feature) => (
+					<DefaultFeatureRow key={feature.id} feature={feature} moduleOff={feature.module !== null && isModuleDisabled(disabledModules, feature.module)} />
+				))}
+			</ul>
+		</section>
+	);
+}
+
+function DefaultFeatureRow({ feature, moduleOff }: { feature: ChannelFeature; moduleOff: boolean }) {
+	const { toggle } = feature;
+	const before = useRef(toggle);
+	const differing = toggle.enabled ? toggle.disabledChannelIds.length : toggle.enabledChannelIds.length;
+	// Starboard has no server default: it counts every channel except the ones turned off.
+	const fixedOn = feature.id === "starboard";
+	const needsChannel = NEEDS_ALLOWED_CHANNEL.has(feature.id) && toggle.enabled && toggle.enabledChannelIds.length === 0;
+
+	const binding = useInstantToggle({
+		key: `channel-default:${feature.id}`,
+		label: `${feature.label} 기본값`,
+		checked: toggle.enabled,
+		onCopy: `이제 모든 채널에서 ${feature.label}을(를) 기본으로 켜요.`,
+		offCopy: `이제 모든 채널에서 ${feature.label}을(를) 기본으로 꺼요.`,
+		onOptimistic: (next) => {
+			before.current = feature.toggle;
+			feature.apply({ ...before.current, enabled: next });
+		},
+		write: (next) => feature.persist({ ...before.current, enabled: next }),
+		onRollback: () => feature.apply(before.current),
+	});
+
+	const state = moduleOff
+		? "모듈이 꺼져 있어서 동작하지 않아요"
+		: fixedOn
+			? "모든 채널에서 동작하고, 채널마다 끌 수 있어요"
+			: needsChannel
+				? "끄려면 먼저 쓸 채널을 하나 이상 켜 주세요"
+				: differing > 0
+					? `${onOffLabel(toggle.enabled)} · 다르게 정한 채널 ${differing}개`
+					: onOffLabel(toggle.enabled);
+
+	return (
+		<li className="flex min-h-14 items-center gap-3 py-2.5">
+			<div className="min-w-0 flex-1">
+				<p className="text-sm font-semibold text-foreground">{feature.label}</p>
+				<p className={cn("text-xs", moduleOff ? "text-warning-foreground" : "text-muted-foreground")}>{state}</p>
+			</div>
+			<InstantSwitch binding={{ ...binding, locked: binding.locked || moduleOff || fixedOn || needsChannel }} aria-label={`${feature.label} 기본값`} />
 		</li>
 	);
 }
