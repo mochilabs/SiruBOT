@@ -271,16 +271,37 @@ function BentoStage({ reducedMotion }: { reducedMotion: boolean }) {
 					<CategoryTile {...tileProps(manage)} wide className="md:col-span-2" />
 					<CategoryTile {...tileProps(events)} />
 					<CategoryTile {...tileProps(play)} />
-					<FreeTile className="md:col-span-2" />
-					<FailoverTile reducedMotion={reducedMotion} className="md:col-span-2 lg:col-span-1" />
-					<CtaTile reducedMotion={reducedMotion} className="md:col-span-2 lg:col-span-3" />
 				</m.ul>
 			</div>
 		</section>
 	);
 }
 
+/** The second screen of the bento: what it costs, why it keeps playing, and the invite. */
+function PromiseStage({ reducedMotion }: { reducedMotion: boolean }) {
+	return (
+		<section className="pb-12 sm:pb-16">
+			<m.ul
+				className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-4 px-4 sm:px-6 md:grid-cols-2 lg:grid-cols-3 lg:px-8"
+				variants={GRID_VARIANTS}
+				initial="hidden"
+				whileInView="visible"
+				viewport={{ once: true, margin: "-80px" }}
+			>
+				<FreeTile className="md:col-span-2" />
+				<FailoverTile reducedMotion={reducedMotion} className="md:col-span-2 lg:col-span-1" />
+				<CtaTile reducedMotion={reducedMotion} className="md:col-span-2 lg:col-span-3" />
+			</m.ul>
+		</section>
+	);
+}
+
 export function FeatureShowcaseSection() {
 	const reducedMotion = Boolean(useReducedMotion());
-	return <BentoStage reducedMotion={reducedMotion} />;
+	return (
+		<>
+			<BentoStage reducedMotion={reducedMotion} />
+			<PromiseStage reducedMotion={reducedMotion} />
+		</>
+	);
 }
