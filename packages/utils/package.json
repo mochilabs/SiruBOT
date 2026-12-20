@@ -27,6 +27,11 @@
             "import": "./dist/kst.js",
             "require": "./dist/kst.cjs"
         },
+        "./errorCode": {
+            "types": "./dist/errorCode.d.ts",
+            "import": "./dist/errorCode.js",
+            "require": "./dist/errorCode.cjs"
+        },
         "./botProfile": {
             "types": "./dist/botProfile.d.ts",
             "import": "./dist/botProfile.js",

@@ -7,6 +7,7 @@ import * as searchView from '../views/search.ts';
 import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { unexpectedErrorView } from '../../../../lib/unexpectedErrorView.ts';
+import { reportError } from '../../../../lib/errorReport.ts';
 import { AppError } from '../../../../lib/appError.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
@@ -31,10 +32,14 @@ export class CommandChannelListener extends Listener {
 		try {
 			await inGuildTheme(message.guildId, () => this.handle(message));
 		} catch (error) {
-			this.container.logger.error(`[commandChannel] unhandled error (guild ${message.guildId}): ${error}`);
+			const stamp = reportError(error, (scope) => {
+				scope.setTag('type', 'commandChannelError');
+				if (message.guildId) scope.setTag('guild_id', message.guildId);
+			});
+			this.container.logger.error(`[commandChannel] unhandled error [${stamp.code}] (guild ${message.guildId}): ${error}`);
 			await message
 				.reply({
-					components: [await unexpectedErrorView(`${emoji('error')} 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.`)],
+					components: [await unexpectedErrorView(`${emoji('error')} 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.`, { stamp })],
 					flags: [MessageFlags.IsComponentsV2],
 					allowedMentions: { repliedUser: false }
 				})
