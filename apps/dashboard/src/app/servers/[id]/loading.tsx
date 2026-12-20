@@ -13,7 +13,7 @@ const FEATURE_LIST_SKELETON_GROUPS = [4, 3, 5] as const;
 // Mirrors server-dashboard's app shell (window sidebar + padded detail) so the page swaps in without a jump.
 export default function ServerDashboardLoading() {
   return (
-    <Container wide appShell>
+    <Container appShell>
       <AppShellMarker />
       <section aria-busy="true" aria-label="서버 대시보드">
         <span role="status" className="sr-only">
