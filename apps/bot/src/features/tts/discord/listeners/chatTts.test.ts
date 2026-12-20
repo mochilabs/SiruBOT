@@ -25,7 +25,7 @@ vi.mock('../../application/chatTts.ts', () => ({ preprocessTtsMessage: (message:
 import { ChatTtsListener } from './chatTts.ts';
 vi.mock('../../../../services/guildSettings/chatPolicy.ts', async (orig) => ({ ...(await orig()), ...mocks.container.guildChatPolicy }));
 
-const PRESET = { enabled: true, voice: null, channel: 'both', emotion: 'neutral' };
+const PRESET = { enabled: true, voice: null, channel: 'both' };
 
 function message(channelId: string, content = '안녕') {
 	return {

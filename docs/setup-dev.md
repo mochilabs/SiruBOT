@@ -35,6 +35,7 @@ Structure and contracts are in `./architecture.md`. This page is the shortest pa
 
 ## Environment essentials
 
+- TTS needs the Siru TTS Router (`SIRU_TTS_URL` in the bot and data-api). Set the router's `server.public_base_url` to an address Lavalink can reach, and keep Lavalink's HTTP source (`lavalink.server.sources.http`) on.
 - The Lavalink in `docker/docker-compose.yml` is the stock image without plugins, so YouTube playback and the mixer (gapless, crossfade, AutoMix) do not work against it. Point `LAVALINK_HOSTS` at a node with the plugins from `./3rdparty.md` §1 when you need them.
 - `LAVALINK_HOSTS` is a comma-separated list of `id_host_port[_password]`, for example `main_localhost_2333_youshallnotpass`. The parser is `packages/utils/src/lavalinkHosts.ts`; a malformed value stops the bot before it boots.
 - The data-api key is `DATA_API_AUTH_KEY ?? AUTH_KEY`. The bot, the dashboard and data-api must share it. Callers send the raw key in `Authorization`, with no `Bearer` prefix.

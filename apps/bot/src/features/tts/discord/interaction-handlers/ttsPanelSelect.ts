@@ -2,7 +2,7 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import type { StringSelectMenuInteraction } from 'discord.js';
 import type { TtsUserSettingsService } from '../../application/ttsUserSettings.ts';
-import { normalizeTtsChannel, normalizeTtsEmotion } from '../../application/ttsUserSettings.ts';
+import { normalizeTtsChannel } from '../../application/ttsUserSettings.ts';
 import { applyTtsPanelUpdate } from '../ttsPanel.ts';
 import { normalizePanelLang, TTS_VOICE_DEFAULT_VALUE } from '../views/ttsView.ts';
 import { ttsId } from '../customIds.ts';
@@ -20,7 +20,6 @@ export class TtsPanelSelectHandler extends InteractionHandler {
 		if (decoded.action === 'lang') return this.some({ patch: null, lang: value });
 		if (decoded.action === 'voice') return this.some({ patch: { voice: value === TTS_VOICE_DEFAULT_VALUE ? null : value }, lang });
 		if (decoded.action === 'channel') return this.some({ patch: { channel: normalizeTtsChannel(value) }, lang });
-		if (decoded.action === 'emotion') return this.some({ patch: { emotion: normalizeTtsEmotion(value) }, lang });
 		return this.none();
 	}
 

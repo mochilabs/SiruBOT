@@ -2,6 +2,7 @@ import type { Client } from 'discord.js';
 import type { Track, UnresolvedTrack } from 'lavalink-client';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import type { Stoppable } from '../../../lib/lifecycle.ts';
+import { isTtsClip } from '../lavalink/requester.ts';
 import type { DataApiConfig } from '../../../services/dataApiClient.ts';
 
 type PlaybackReportType = 'track_start' | 'track_end' | 'track_stuck' | 'track_error' | 'queue_end' | 'playback_abort';
@@ -56,6 +57,7 @@ export class PlaybackReporter implements Stoppable {
 		extra?: { reason?: string; consecutiveErrors?: number }
 	): void {
 		if (USAGE_PLAYBACK_TYPES.has(type)) this.deps.recordUsage?.(guildId, type);
+		if (isTtsClip(track)) return;
 		this.post({
 			type,
 			guildId,

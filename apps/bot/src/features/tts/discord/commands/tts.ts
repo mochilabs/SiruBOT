@@ -1,10 +1,18 @@
 import { channelToggleView, settingResultView, settingWarningView } from '../../../../lib/settingResult.ts';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
-import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import {
+	ApplicationIntegrationType,
+	AutocompleteInteraction,
+	ChatInputCommandInteraction,
+	MessageFlags,
+	PermissionFlagsBits,
+	type SlashCommandStringOption
+} from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { handleTtsPronunciation, handleTtsSpeak } from '../ttsCommandHandlers.ts';
 import { buildTtsPanel } from '../ttsPanel.ts';
+import { handleTtsVoice, respondTtsVoiceAutocomplete, type TtsVoiceSubcommand } from '../ttsVoiceCloneHandlers.ts';
 import { TTS_CLIP_MAX_CHARS } from '../../application/chatTts.ts';
 import { TTS_PRONUNCIATION_READING_MAX, TTS_PRONUNCIATION_TERM_MAX } from '../../application/ttsPronunciation.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
@@ -53,6 +61,14 @@ export class TtsCommand extends Command {
 								.setMinLength(1)
 								.setMaxLength(TTS_CLIP_MAX_CHARS)
 								.setRequired(true)
+						)
+						.addStringOption((option) =>
+							option
+								.setName('voice')
+								.setNameLocalizations({ ko: '음성' })
+								.setDescription('Voice for this sentence only (defaults to your setting).')
+								.setDescriptionLocalizations({ ko: '이번 문장만 읽을 음성이에요. 비우면 내 설정을 써요.' })
+								.setAutocomplete(true)
 						)
 				)
 				.addSubcommand((sub) =>
@@ -136,6 +152,82 @@ export class TtsCommand extends Command {
 						.setDescription('List the pronunciation entries of this server.')
 						.setDescriptionLocalizations({ ko: '이 서버에 등록된 발음을 보여줘요.' })
 				)
+				.addSubcommandGroup((group) =>
+					group
+						.setName('voice')
+						.setNameLocalizations({ ko: '음성' })
+						.setDescription('Clone and manage your own voices. Only clone voices you have consent to use.')
+						.setDescriptionLocalizations({ ko: '내 목소리를 복제하고 관리해요. 동의받은 목소리만 복제해 주세요.' })
+						.addSubcommand((sub) =>
+							sub
+								.setName('clone')
+								.setNameLocalizations({ ko: '복제' })
+								.setDescription('Clone a voice from an audio sample. You are responsible for how it is used.')
+								.setDescriptionLocalizations({ ko: '오디오 샘플로 음성을 복제해요. 사용에 대한 책임은 만든 사람에게 있어요.' })
+								.addAttachmentOption((option) =>
+									option
+										.setName('audio')
+										.setNameLocalizations({ ko: '오디오' })
+										.setDescription('A clear voice sample (WAV, MP3, OGG, FLAC; up to 20MB).')
+										.setDescriptionLocalizations({ ko: '잡음 없는 목소리 샘플이에요. (WAV, MP3, OGG, FLAC, 20MB 이하)' })
+										.setRequired(true)
+								)
+								.addStringOption((option) =>
+									option
+										.setName('name')
+										.setNameLocalizations({ ko: '이름' })
+										.setDescription('Display name of the voice.')
+										.setDescriptionLocalizations({ ko: '음성 목록에 보일 이름이에요.' })
+										.setMinLength(1)
+										.setMaxLength(40)
+										.setRequired(true)
+								)
+								.addStringOption((option) => visibilityOption(option))
+								.addStringOption((option) =>
+									option
+										.setName('languages')
+										.setNameLocalizations({ ko: '언어' })
+										.setDescription('Comma-separated language codes, e.g. ko,en (default: ko).')
+										.setDescriptionLocalizations({ ko: 'ko,en처럼 쉼표로 적어요. 비우면 한국어예요.' })
+										.setMaxLength(20)
+								)
+								.addStringOption((option) => referenceTextOption(option))
+						)
+						.addSubcommand((sub) =>
+							sub
+								.setName('edit')
+								.setNameLocalizations({ ko: '수정' })
+								.setDescription('Rename a cloned voice or change who can use it.')
+								.setDescriptionLocalizations({ ko: '복제 음성의 이름이나 공개 범위를 바꿔요.' })
+								.addStringOption((option) => cloneVoiceOption(option))
+								.addStringOption((option) =>
+									option
+										.setName('name')
+										.setNameLocalizations({ ko: '이름' })
+										.setDescription('New display name.')
+										.setDescriptionLocalizations({ ko: '새 이름이에요.' })
+										.setMinLength(1)
+										.setMaxLength(40)
+								)
+								.addStringOption((option) => visibilityOption(option))
+								.addStringOption((option) => referenceTextOption(option))
+						)
+						.addSubcommand((sub) =>
+							sub
+								.setName('delete')
+								.setNameLocalizations({ ko: '삭제' })
+								.setDescription('Delete a cloned voice.')
+								.setDescriptionLocalizations({ ko: '복제 음성을 지워요.' })
+								.addStringOption((option) => cloneVoiceOption(option))
+						)
+						.addSubcommand((sub) =>
+							sub
+								.setName('list')
+								.setNameLocalizations({ ko: '목록' })
+								.setDescription('List the voices you cloned.')
+								.setDescriptionLocalizations({ ko: '내가 만든 복제 음성을 보여줘요.' })
+						)
+				)
 				.addSubcommand((sub) =>
 					sub
 						.setName('settings')
@@ -144,6 +236,10 @@ export class TtsCommand extends Command {
 						.setDescriptionLocalizations({ ko: '내 낭독 켜기/끄기, 음성, 위치 설정 패널을 열어요.' })
 				);
 		});
+	}
+
+	public override async autocompleteRun(interaction: AutocompleteInteraction) {
+		await respondTtsVoiceAutocomplete(this.container, interaction).catch(() => interaction.respond([]).catch(() => undefined));
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
@@ -156,9 +252,11 @@ export class TtsCommand extends Command {
 		}
 
 		const subcommand = interaction.options.getSubcommand(true);
+		const group = interaction.options.getSubcommandGroup(false);
 		// 켜기/끄기는 채널 전체에 영향을 주는 길드 정책이라 서버 관리 권한이 필요해요.
-		// 설정 패널과 즉석 발화는 자기 행동이라 누구나 쓸 수 있어요.
-		if (subcommand !== 'settings' && subcommand !== 'say' && !interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
+		// 설정 패널, 즉석 발화, 내 음성 관리는 자기 행동이라 누구나 쓸 수 있어요.
+		const selfService = group === 'voice' || subcommand === 'settings' || subcommand === 'say';
+		if (!selfService && !interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
 			throw new UserError({
 				identifier: 'tts_channel_permission',
 				message: `${emoji('error')} 채널 낭독 on/off는 서버 관리 권한이 필요해요. 개인 설정은 \`/tts 설정\`을 사용해 주세요.`,
@@ -174,6 +272,11 @@ export class TtsCommand extends Command {
 		}
 
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+
+		if (group === 'voice') {
+			await handleTtsVoice(this.container, interaction, subcommand as TtsVoiceSubcommand);
+			return;
+		}
 
 		if (subcommand === 'say') {
 			await handleTtsSpeak(this.container, interaction);
@@ -269,4 +372,37 @@ export class TtsCommand extends Command {
 				];
 		await interaction.editReply({ flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] }, components });
 	}
+}
+
+type StringOption = SlashCommandStringOption;
+
+function visibilityOption(option: StringOption): StringOption {
+	return option
+		.setName('visibility')
+		.setNameLocalizations({ ko: '공개범위' })
+		.setDescription('Who can use the voice (default: only you).')
+		.setDescriptionLocalizations({ ko: '이 음성을 쓸 수 있는 사람이에요. 비우면 나만 써요.' })
+		.addChoices(
+			{ name: 'Only me', name_localizations: { ko: '나만 쓰기' }, value: 'private' },
+			{ name: 'Everyone', name_localizations: { ko: '모두에게 공개' }, value: 'public' }
+		);
+}
+
+function referenceTextOption(option: StringOption): StringOption {
+	return option
+		.setName('reference_text')
+		.setNameLocalizations({ ko: '대본' })
+		.setDescription('Exact transcript of the sample, for better quality.')
+		.setDescriptionLocalizations({ ko: '샘플에서 말한 문장을 그대로 적으면 품질이 좋아져요.' })
+		.setMaxLength(500);
+}
+
+function cloneVoiceOption(option: StringOption): StringOption {
+	return option
+		.setName('voice')
+		.setNameLocalizations({ ko: '음성' })
+		.setDescription('One of your cloned voices.')
+		.setDescriptionLocalizations({ ko: '내가 만든 복제 음성이에요.' })
+		.setAutocomplete(true)
+		.setRequired(true);
 }

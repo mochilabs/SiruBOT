@@ -5,10 +5,23 @@ import { ttsId } from '../customIds.ts';
 import type { TtsUserPreset } from '../../application/ttsUserSettings.ts';
 import type { TtsVoice } from '../../application/ttsService.ts';
 
-const DEFAULT_PRESET: TtsUserPreset = { enabled: false, voice: null, channel: 'both', emotion: 'neutral' };
+const DEFAULT_PRESET: TtsUserPreset = { enabled: false, voice: null, channel: 'both' };
 
-function voice(id: string, name = id, engine = 'edge'): TtsVoice {
-	return { id, engine, name, languages: ['ko-KR'] };
+function voice(id: string, name = id, backend = 'edge', extra: Partial<TtsVoice> = {}): TtsVoice {
+	return {
+		id,
+		name,
+		backend,
+		languages: ['ko-KR'],
+		kind: 'preset',
+		available: true,
+		credit: null,
+		previewUrl: null,
+		ttftP50Ms: null,
+		visibility: null,
+		ownerUserId: null,
+		...extra
+	};
 }
 
 interface PlainComponent {
@@ -37,14 +50,12 @@ function rowsOf(json: PlainComponent): PlainComponent[][] {
 describe('ttsPanelView', () => {
 	it('꺼짐 상태에서는 켜기 버튼을 Success로 보이고, 기본 프리셋이면 복구 버튼을 비활성화한다', () => {
 		const json = panelJson({ preset: DEFAULT_PRESET, voices: [], serviceReady: true, lang: 'ko' });
-		const [langRow, selectRow, channelRow, emotionRow, actionRow, resetRow] = rowsOf(json);
+		const [langRow, selectRow, channelRow, actionRow, resetRow] = rowsOf(json);
 
 		expect(langRow[0].custom_id).toBe(ttsId.encode('lang', { lang: 'ko' }));
 		expect(langRow[0].options?.find((option) => option.default)?.value).toBe('ko');
 		expect(selectRow[0].custom_id).toBe(ttsId.encode('voice', { lang: 'ko' }));
 		expect(channelRow[0].custom_id).toBe(ttsId.encode('channel', { lang: 'ko' }));
-		expect(emotionRow[0].custom_id).toBe(ttsId.encode('emotion', { lang: 'ko' }));
-		expect(emotionRow[0].options?.find((option) => option.default)?.value).toBe('neutral');
 		expect(actionRow[0].custom_id).toBe(ttsId.encode('toggle', { lang: 'ko' }));
 		expect(actionRow[0].label).toBe('낭독 켜기');
 		expect(actionRow[0].style).toBe(ButtonStyle.Success);
@@ -54,12 +65,12 @@ describe('ttsPanelView', () => {
 
 	it('켜짐 상태와 커스텀 프리셋이면 끄기 버튼(Danger)과 활성화된 복구 버튼을 보인다', () => {
 		const json = panelJson({
-			preset: { enabled: true, voice: 'edge:ko-1', channel: 'left', emotion: 'neutral' },
+			preset: { enabled: true, voice: 'edge:ko-1', channel: 'left' },
 			voices: [],
 			serviceReady: true,
 			lang: 'ko'
 		});
-		const [, , , , actionRow, resetRow] = rowsOf(json);
+		const [, , , actionRow, resetRow] = rowsOf(json);
 
 		expect(actionRow[0].label).toBe('낭독 끄기');
 		expect(actionRow[0].style).toBe(ButtonStyle.Danger);
@@ -69,7 +80,7 @@ describe('ttsPanelView', () => {
 	it('상태 본문에 음성·위치 값을 보여 준다', () => {
 		const withValues = textsOf(
 			panelJson({
-				preset: { enabled: true, voice: 'edge:ko-1', channel: 'right', emotion: 'neutral' },
+				preset: { enabled: true, voice: 'edge:ko-1', channel: 'right' },
 				voices: [voice('edge:ko-1', 'Nayeon')],
 				serviceReady: true,
 				lang: 'ko'
@@ -82,6 +93,19 @@ describe('ttsPanelView', () => {
 		const withDefaults = textsOf(panelJson({ preset: DEFAULT_PRESET, voices: [], serviceReady: true, lang: 'ko' })).join('\n');
 		expect(withDefaults).toContain('꺼짐');
 		expect(withDefaults).toContain('가운데');
+	});
+
+	it('선택한 음성에 크레딧이 있으면 상태 본문에 보여 준다', () => {
+		const text = textsOf(
+			panelJson({
+				preset: { enabled: true, voice: 'vv:1', channel: 'both' },
+				voices: [voice('vv:1', 'ずんだもん', 'voicevox', { credit: 'VOICEVOX:ずんだもん' })],
+				serviceReady: true,
+				lang: 'ja'
+			})
+		).join('\n');
+		expect(text).toContain('ずんだもん (voicevox)\n-# VOICEVOX:ずんだもん');
+		expect(text).not.toContain('감정');
 	});
 
 	it('서비스가 준비되지 않았을 때만 준비 안내를 붙인다', () => {
@@ -116,10 +140,35 @@ describe('buildVoiceOptions', () => {
 		expect(options.at(-1)?.default).toBe(true);
 	});
 
+	it('사용할 수 없는 음성은 목록에서 건너뛴다', () => {
+		const options = buildVoiceOptions(DEFAULT_PRESET, [voice('a'), voice('b', 'B', 'edge', { available: false })]).map((option) =>
+			option.toJSON()
+		);
+		expect(options.map((option) => option.value)).toEqual([TTS_VOICE_DEFAULT_VALUE, 'a']);
+	});
+
+	it('저장된 음성이 사용 불가면 끝에 선택된 옵션으로 붙인다', () => {
+		const options = buildVoiceOptions({ ...DEFAULT_PRESET, voice: 'b' }, [voice('a'), voice('b', 'B', 'edge', { available: false })]).map(
+			(option) => option.toJSON()
+		);
+		expect(options.map((option) => option.value)).toEqual([TTS_VOICE_DEFAULT_VALUE, 'a', 'b']);
+		expect(options.at(-1)).toMatchObject({ default: true, description: '지금 사용할 수 없어요', label: 'B' });
+	});
+
+	it('설명에 backend·언어·크레딧과 복제 음성 접두를 담는다', () => {
+		const options = buildVoiceOptions(DEFAULT_PRESET, [
+			voice('vv:1', 'Z', 'voicevox', { credit: 'VOICEVOX:Z' }),
+			voice('c:1', 'Mine', 'qwen', { kind: 'clone' })
+		]).map((option) => option.toJSON());
+		expect(options[1].description).toBe('voicevox · ko-KR · VOICEVOX:Z');
+		expect(options[2].description).toBe('복제 음성 · qwen · ko-KR');
+	});
+
 	it('옵션 개수는 Discord 한도 25개를 넘지 않는다', () => {
 		const many = Array.from({ length: 100 }, (_, index) => voice(`edge:ko-${index}`, `Voice ${index}`));
 		const options = buildVoiceOptions({ ...DEFAULT_PRESET, voice: 'edge:missing' }, many);
-		expect(options.length).toBeLessThanOrEqual(25);
+		expect(options.length).toBe(25);
+		expect(options.at(-1)?.toJSON().value).toBe('edge:missing');
 	});
 });
 
@@ -131,7 +180,7 @@ describe('customId 계약', () => {
 			.map((component) => component.custom_id ?? '');
 
 		expect(customIds.map((customId) => ttsId.decode(customId))).toEqual(
-			['lang', 'voice', 'channel', 'emotion', 'toggle', 'reset'].map((action) => ({ action, lang: 'ja' }))
+			['lang', 'voice', 'channel', 'toggle', 'reset'].map((action) => ({ action, lang: 'ja' }))
 		);
 	});
 });

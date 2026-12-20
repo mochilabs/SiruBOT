@@ -1,7 +1,6 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import { MemoryCache } from '@sirubot/utils';
 import type { AppLogger } from '../../../lib/appLogger.ts';
-import type { TtsEmotion } from './ttsService.ts';
 
 export type TtsChannel = 'both' | 'left' | 'right';
 
@@ -11,20 +10,13 @@ export function normalizeTtsChannel(value: string | null | undefined): TtsChanne
 	return TTS_CHANNELS.includes(value as TtsChannel) ? (value as TtsChannel) : 'both';
 }
 
-export const TTS_EMOTIONS: readonly TtsEmotion[] = ['neutral', 'happy', 'sad', 'angry', 'whisper'];
-
-export function normalizeTtsEmotion(value: string | null | undefined): TtsEmotion {
-	return TTS_EMOTIONS.includes(value as TtsEmotion) ? (value as TtsEmotion) : 'neutral';
-}
-
 export interface TtsUserPreset {
 	enabled: boolean;
 	voice: string | null;
 	channel: TtsChannel;
-	emotion: TtsEmotion;
 }
 
-export const DEFAULT_TTS_USER_PRESET: TtsUserPreset = { enabled: false, voice: null, channel: 'both', emotion: 'neutral' };
+export const DEFAULT_TTS_USER_PRESET: TtsUserPreset = { enabled: false, voice: null, channel: 'both' };
 
 const CACHE_TTL_MS = 60_000;
 
@@ -49,8 +41,7 @@ export class TtsUserSettingsService {
 				preset = {
 					enabled: row.enabled,
 					voice: row.voice,
-					channel: normalizeTtsChannel(row.channel),
-					emotion: normalizeTtsEmotion(row.emotion)
+					channel: normalizeTtsChannel(row.channel)
 				};
 		} catch (error) {
 			this.deps.logger.error(
@@ -73,8 +64,7 @@ export class TtsUserSettingsService {
 			const next: TtsUserPreset = {
 				enabled: patch.enabled ?? current.enabled,
 				voice: patch.voice !== undefined ? patch.voice : current.voice,
-				channel: patch.channel ?? current.channel,
-				emotion: patch.emotion ?? current.emotion
+				channel: patch.channel ?? current.channel
 			};
 			await this.deps.db.ttsUserSetting.upsert({
 				where: { guildId_userId: { guildId, userId } },

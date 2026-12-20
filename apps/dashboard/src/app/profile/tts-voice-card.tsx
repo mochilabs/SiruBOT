@@ -27,18 +27,28 @@ export function TtsVoiceCard() {
   const [pending, setPending] = useState(false);
 
   const catalog = voices.data?.items;
+  const savedId = saved.data?.voices[editingId ?? ""];
+  const keepId = editingId ? (draft === AUTO ? savedId : draft) : undefined;
   const options = useMemo<SearchableOption[]>(
     () => [
       { value: AUTO, label: "자동 (글 언어에 맞춰 선택)" },
-      ...(catalog ?? []).map((voice) => ({
-        value: voice.id,
-        label: voice.languages.length > 0 ? `${voice.name}, ${voice.languages.join(", ")}` : voice.name,
-        group: voice.engine || "기타",
-      })),
+      ...(catalog ?? [])
+        .filter((voice) => voice.available || voice.id === keepId)
+        .map((voice) => ({
+          value: voice.id,
+          label: `${voice.name}${voice.languages.length > 0 ? `, ${voice.languages.join(", ")}` : ""}${voice.credit ? ` · ${voice.credit}` : ""}${voice.available ? "" : " (지금 사용할 수 없어요)"}`,
+          group: voice.backend || "기타",
+        })),
     ],
-    [catalog],
+    [catalog, keepId],
   );
-  const labelOf = (id: string | undefined) => (id ? (options.find((option) => option.value === id)?.label ?? id) : null);
+  const voiceOf = (id: string | undefined) => (id ? catalog?.find((voice) => voice.id === id) : undefined);
+  const labelOf = (id: string | undefined) => {
+    if (!id) return null;
+    const voice = voiceOf(id);
+    if (!voice) return id;
+    return `${voice.name}${voice.available ? "" : " (지금 사용할 수 없어요)"}`;
+  };
 
   const installed = (guilds.data?.guilds ?? []).filter((guild) => guild.isInstalled);
   const loading = guilds.isLoading || saved.isLoading;
@@ -109,6 +119,7 @@ export function TtsVoiceCard() {
           installed.map((guild) => {
             const editing = editingId === guild.id;
             const current = labelOf(saved.data?.voices[guild.id]);
+            const credit = voiceOf(saved.data?.voices[guild.id])?.credit;
             return (
               <div key={guild.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-subtle py-2 last:border-b-0">
                 <GuildIcon guild={guild} className="h-8 w-8 text-sm" />
@@ -134,8 +145,11 @@ export function TtsVoiceCard() {
                   </div>
                 ) : (
                   <>
-                    <span className={current ? "truncate text-sm font-medium text-foreground/90" : "text-sm text-muted-foreground"}>
-                      {current ?? "자동"}
+                    <span className="flex min-w-0 flex-col">
+                      <span className={current ? "truncate text-sm font-medium text-foreground/90" : "text-sm text-muted-foreground"}>
+                        {current ?? "자동"}
+                      </span>
+                      {credit ? <span className="truncate text-xs text-muted-foreground">{credit}</span> : null}
                     </span>
                     <Button variant="secondary" size="sm" className="shrink-0" onClick={() => startEditing(guild.id)}>
                       변경

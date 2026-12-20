@@ -1,3 +1,4 @@
+import { redactTtsStreamUrls } from '../../../lib/ttsStreamUrl.ts';
 import type { OverrideAction } from './player/customPlayer.ts';
 
 export interface MixerStateResponse {
@@ -51,7 +52,7 @@ export class MixerRequestError extends Error {
 		message: string,
 		extra?: { lastKnownEpoch?: number; v2WindowOpenAt?: number }
 	) {
-		super(message);
+		super(redactTtsStreamUrls(message));
 		this.name = 'MixerRequestError';
 		this.lastKnownEpoch = extra?.lastKnownEpoch;
 		this.v2WindowOpenAt = extra?.v2WindowOpenAt;

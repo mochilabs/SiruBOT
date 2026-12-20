@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setConfigForTesting } from '../../../lib/config.ts';
 import { makeTestConfig } from '../../../lib/config.testing.ts';
-import { TtsService } from './ttsService.ts';
+import { resolveTtsVoiceId, TtsError, ttsErrorMessage, TtsService } from './ttsService.ts';
 import { getTtsConfig } from '../ttsConfig.ts';
 
 const mocks = vi.hoisted(() => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
@@ -9,39 +9,54 @@ const mocks = vi.hoisted(() => ({ logger: { warn: vi.fn(), info: vi.fn(), error:
 const fetchMock = vi.hoisted(() => vi.fn());
 vi.stubGlobal('fetch', fetchMock);
 
-/** undici-types의 Response 이중화(TS2741) 회피 */
+const STREAM_URL = 'http://router:8000/tts/stream/0123456789abcdef0123456789abcdef';
+
+/** Avoids the duplicated undici-types Response (TS2741). */
 function respondJson(status: number, body: unknown, headers?: Record<string, string>) {
 	return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 }
 
-function routeFetch(handlers: { usage?: () => any; readyz?: () => any; synthesize?: () => any; voices?: () => any }): void {
+function errorEnvelope(status: number, code: string, headers?: Record<string, string>) {
+	return respondJson(status, { error: { code, message: code } }, headers);
+}
+
+const PREPARED = {
+	stream_url: STREAM_URL,
+	stream_id: '01JSTREAM',
+	expires_at: 1_797_755_230,
+	voice_id: 'supertonic:F1',
+	backend: 'supertonic'
+};
+
+function routeFetch(handlers: { readyz?: () => any; prepare?: () => any; voices?: () => any }): void {
 	fetchMock.mockImplementation(async (input: string | URL | Request) => {
 		const url = String(input instanceof Request ? input.url : input);
 		if (url.includes('/readyz')) return handlers.readyz ? handlers.readyz() : new Response('', { status: 200 });
-		if (url.includes('/v1/voices'))
-			return handlers.voices ? handlers.voices() : respondJson(200, { items: [], total: 0, page: 1, page_size: 25 });
-		if (url.includes('/v1/synthesize'))
-			return handlers.synthesize
-				? handlers.synthesize()
-				: respondJson(200, {
-						url: 'https://tts.example.com/v1/shared/token',
-						expires_in: 600,
-						format: 'wav',
-						cache: 'miss',
-						duration_ms: 120
-					});
+		if (url.includes('/tts/prepare')) return handlers.prepare ? handlers.prepare() : respondJson(200, PREPARED);
+		if (url.includes('/v1/voices')) return handlers.voices ? handlers.voices() : respondJson(200, { voices: [] });
 		throw new Error(`unexpected fetch: ${url}`);
 	});
 }
 
-const TTS_ON = { SIRU_TTS_URL: 'http://tts.invalid', SIRU_TTS_DEFAULT_VOICE: 'edge:ko-KR-SunHiNeural' };
-
 function envOn(): void {
-	setConfigForTesting(makeTestConfig(TTS_ON));
+	setConfigForTesting(makeTestConfig({ SIRU_TTS_URL: 'http://tts.invalid' }));
 }
 
 function envOff(): void {
 	setConfigForTesting(makeTestConfig());
+}
+
+function service() {
+	return new TtsService({ logger: mocks.logger as never, getTtsConfig });
+}
+
+function callsTo(path: string) {
+	return fetchMock.mock.calls.filter(([input]) => String(input).includes(path));
+}
+
+function bodyOf(path: string): Record<string, unknown> {
+	const call = callsTo(path)[0];
+	return JSON.parse(String((call[1] as RequestInit).body)) as Record<string, unknown>;
 }
 
 beforeEach(() => {
@@ -56,289 +71,321 @@ afterEach(() => {
 });
 
 describe('getTtsConfig', () => {
-	it('requires only the url — the default voice is optional', () => {
-		expect(getTtsConfig()).toEqual({ url: 'http://tts.invalid', defaultVoice: 'edge:ko-KR-SunHiNeural' });
-		setConfigForTesting(makeTestConfig({ SIRU_TTS_URL: 'http://tts.invalid' }));
-		expect(getTtsConfig()).toEqual({ url: 'http://tts.invalid', defaultVoice: null });
-		setConfigForTesting(makeTestConfig());
-		expect(getTtsConfig()).toBeNull();
-	});
-
-	it('trims trailing slashes from the url', () => {
+	it('is null without a url and trims trailing slashes', () => {
+		expect(getTtsConfig()).toEqual({ url: 'http://tts.invalid' });
 		setConfigForTesting(makeTestConfig({ SIRU_TTS_URL: 'http://tts.invalid///' }));
 		expect(getTtsConfig()?.url).toBe('http://tts.invalid');
-	});
-});
-
-describe('TtsService disabled state', () => {
-	it('warns once at startup and refuses to synthesize', async () => {
 		envOff();
-		const service = new TtsService({ logger: mocks.logger, getTtsConfig });
-		expect(mocks.logger.warn).toHaveBeenCalledOnce();
-		expect(service.isEnabled()).toBe(false);
-		await expect(service.synthesize('안녕')).rejects.toMatchObject({ name: 'TtsError', code: 'not_configured' });
+		expect(getTtsConfig()).toBeNull();
 	});
 });
 
-describe('TtsService synthesize', () => {
-	it('parses the return_url response and sends the documented request body', async () => {
-		let sentBody: unknown;
-		let headers: Record<string, string> = {};
-		routeFetch({
-			synthesize: () => {
-				const init = fetchMock.mock.calls.at(-1)?.[1] as RequestInit;
-				sentBody = JSON.parse(String(init.body));
-				headers = init.headers as Record<string, string>;
-				return respondJson(200, {
-					url: 'https://tts.example.com/v1/shared/Ab3',
-					expires_in: 600,
-					format: 'wav',
-					cache: 'hit',
-					duration_ms: 120
-				});
-			}
-		});
-		const clip = await new TtsService({ logger: mocks.logger, getTtsConfig }).synthesize('안녕하세요');
-		expect(clip).toEqual({
-			url: 'https://tts.example.com/v1/shared/Ab3',
-			expiresIn: 600,
-			format: 'wav',
-			cache: 'hit',
-			durationMs: 120,
-			warnings: []
-		});
-		expect(sentBody).toEqual({ text: '안녕하세요', voice: 'edge:ko-KR-SunHiNeural', voice_fallback: true, return_url: true });
-		// siru_tts 2.0은 인증 헤더가 없다
-		expect(headers).toEqual({ 'Content-Type': 'application/json' });
-	});
-
-	it('sends the user voice and a non-neutral emotion', async () => {
-		let sentBody: Record<string, unknown> = {};
-		routeFetch({
-			synthesize: () => {
-				const init = fetchMock.mock.calls.at(-1)?.[1] as RequestInit;
-				sentBody = JSON.parse(String(init.body));
-				return respondJson(200, {
-					url: 'https://tts.example.com/v1/shared/p',
-					expires_in: 600,
-					format: 'wav',
-					cache: 'miss',
-					duration_ms: 1
-				});
-			}
-		});
-		await new TtsService({ logger: mocks.logger, getTtsConfig }).synthesize('안녕', { voice: 'melo:KR', emotion: 'happy' });
-		expect(sentBody).toEqual({ text: '안녕', voice: 'melo:KR', voice_fallback: true, return_url: true, emotion: 'happy' });
-	});
-
-	it('omits emotion when neutral and omits voice when no default is configured', async () => {
-		let sentBody: Record<string, unknown> = {};
-		routeFetch({
-			synthesize: () => {
-				const init = fetchMock.mock.calls.at(-1)?.[1] as RequestInit;
-				sentBody = JSON.parse(String(init.body));
-				return respondJson(200, {
-					url: 'https://tts.example.com/v1/shared/p',
-					expires_in: 600,
-					format: 'wav',
-					cache: 'miss',
-					duration_ms: 1
-				});
-			}
-		});
-		setConfigForTesting(makeTestConfig({ SIRU_TTS_URL: 'http://tts.invalid' }));
-		await new TtsService({ logger: mocks.logger, getTtsConfig }).synthesize('안녕', { emotion: 'neutral' });
-		expect(sentBody).toEqual({ text: '안녕', return_url: true });
-	});
-
-	it('retries once on 503 honoring Retry-After', async () => {
-		let calls = 0;
-		routeFetch({
-			synthesize: () => {
-				calls++;
-				return calls === 1
-					? respondJson(503, { error: { code: 'queue_full', message: 'slow down' } }, { 'Retry-After': '0' })
-					: respondJson(200, { url: 'https://tts.example.com/v1/shared/x', expires_in: 600, format: 'wav', cache: 'miss', duration_ms: 1 });
-			}
-		});
-		await expect(new TtsService({ logger: mocks.logger, getTtsConfig }).synthesize('안녕')).resolves.toMatchObject({
-			url: 'https://tts.example.com/v1/shared/x'
-		});
-		expect(calls).toBe(2);
-	});
-
-	it('gives up without retrying when Retry-After exceeds the budget', async () => {
-		let calls = 0;
-		routeFetch({
-			synthesize: () => {
-				calls++;
-				return respondJson(503, { error: { code: 'queue_full', message: 'slow down' } }, { 'Retry-After': '3600' });
-			}
-		});
-		await expect(new TtsService({ logger: mocks.logger, getTtsConfig }).synthesize('안녕')).rejects.toMatchObject({ code: 'queue_full' });
-		expect(calls).toBe(1);
-	});
-
-	it('retries once on 503 and fails after the retry is exhausted', async () => {
-		let calls = 0;
-		routeFetch({
-			synthesize: () => {
-				calls++;
-				return respondJson(503, { error: { code: 'engine_circuit_open', message: 'warming up' } }, { 'Retry-After': '0' });
-			}
-		});
-		await expect(new TtsService({ logger: mocks.logger, getTtsConfig }).synthesize('안녕')).rejects.toMatchObject({
-			code: 'engine_circuit_open'
-		});
-		expect(calls).toBe(2);
-	});
-
-	it('exposes server warnings such as voice_language_mismatch', async () => {
-		routeFetch({
-			synthesize: () =>
-				respondJson(200, {
-					url: 'https://tts.example.com/v1/shared/w',
-					expires_in: 600,
-					format: 'mp3',
-					cache: 'miss',
-					duration_ms: 5,
-					warnings: ['voice_language_mismatch:ja', 7]
-				})
-		});
-		await expect(new TtsService({ logger: mocks.logger, getTtsConfig }).synthesize('こんにちは')).resolves.toMatchObject({
-			warnings: ['voice_language_mismatch:ja']
-		});
-	});
-
-	it('does not retry 504 timeouts', async () => {
-		let calls = 0;
-		routeFetch({
-			synthesize: () => {
-				calls++;
-				return respondJson(504, { error: { code: 'engine_timeout', message: 'slow' } });
-			}
-		});
-		await expect(new TtsService({ logger: mocks.logger, getTtsConfig }).synthesize('안녕')).rejects.toMatchObject({ code: 'engine_timeout' });
-		expect(calls).toBe(1);
-	});
-
-	it('discards 4xx validation errors immediately', async () => {
-		let calls = 0;
-		routeFetch({
-			synthesize: () => {
-				calls++;
-				return respondJson(400, { error: { code: 'ambiguous_routing', message: 'voice and language' } });
-			}
-		});
-		await expect(new TtsService({ logger: mocks.logger, getTtsConfig }).synthesize('안녕')).rejects.toMatchObject({ code: 'ambiguous_routing' });
-		expect(calls).toBe(1);
-	});
-
-	it('checks readyz before the first synthesis and does not re-check afterwards', async () => {
-		let readyzCalls = 0;
-		routeFetch({
-			readyz: () => {
-				readyzCalls++;
-				return new Response('', { status: 503 });
-			}
-		});
-		const service = new TtsService({ logger: mocks.logger, getTtsConfig });
-		await expect(service.synthesize('안녕')).rejects.toMatchObject({ code: 'not_ready' });
-		expect(fetchMock.mock.calls.filter(([u]) => String(u).includes('/v1/synthesize'))).toHaveLength(0);
-
-		routeFetch({
-			readyz: () => {
-				readyzCalls++;
-				return new Response('', { status: 200 });
-			}
-		});
-		await expect(service.synthesize('안녕')).resolves.toMatchObject({ url: 'https://tts.example.com/v1/shared/token' });
-		await expect(service.synthesize('두 번째')).resolves.toMatchObject({ cache: 'miss' });
-		expect(readyzCalls).toBe(2);
-	});
-
-	it('rejects malformed success bodies', async () => {
-		routeFetch({ synthesize: () => respondJson(200, { expires_in: 600, format: 'wav' }) });
-		await expect(new TtsService({ logger: mocks.logger, getTtsConfig }).synthesize('안녕')).rejects.toMatchObject({ code: 'bad_response' });
+describe('resolveTtsVoiceId', () => {
+	it('prefers utterance override, then user, then guild, then the router default', () => {
+		expect(resolveTtsVoiceId({ override: 'voicevox:3', user: 'supertonic:F1', guild: 'supertonic:M1' })).toBe('voicevox:3');
+		expect(resolveTtsVoiceId({ user: 'supertonic:F1', guild: 'supertonic:M1' })).toBe('supertonic:F1');
+		expect(resolveTtsVoiceId({ user: null, guild: 'supertonic:M1' })).toBe('supertonic:M1');
+		expect(resolveTtsVoiceId({ override: null, user: null })).toBeUndefined();
 	});
 });
 
-describe('TtsService listVoices', () => {
-	it('parses catalog items and passes the query through', async () => {
-		let requestedUrl = '';
-		routeFetch({
-			voices: () => {
-				requestedUrl = String(fetchMock.mock.calls.at(-1)?.[0]);
-				return respondJson(200, {
-					items: [
-						{
-							id: 'edge:ko-KR-SunHiNeural',
-							engine: 'edge',
-							name: 'SunHiNeural',
-							languages: ['ko-KR'],
-							styles: [],
-							emotions: [],
-							sample_url: null
-						},
-						{ id: 'melo:KR', engine: 'melo', name: '한국어', languages: ['ko'], styles: [], emotions: [], sample_url: null },
-						{ id: 42 }
-					],
-					total: 2,
-					page: 1,
-					page_size: 25
-				});
-			}
+describe('TtsService.prepare', () => {
+	it('refuses when not configured', async () => {
+		envOff();
+		const tts = service();
+		expect(tts.isEnabled()).toBe(false);
+		expect(mocks.logger.warn).toHaveBeenCalledTimes(1);
+		await expect(tts.prepare('hi')).rejects.toMatchObject({ code: 'not_configured' });
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('sends the v3 body and maps the stream response', async () => {
+		const stream = await service().prepare('안녕하세요', {
+			voiceId: 'voxcpm2:clone:01J',
+			guildId: 'g1',
+			userId: 'u1',
+			idempotencyKey: 'msg-1',
+			prefetch: true
 		});
-		const voices = await new TtsService({ logger: mocks.logger, getTtsConfig }).listVoices({ query: 'ko-KR' });
-		expect(requestedUrl).toContain('/v1/voices?');
-		expect(requestedUrl).toContain('q=ko-KR');
-		expect(voices).toEqual([
-			{ id: 'edge:ko-KR-SunHiNeural', engine: 'edge', name: 'SunHiNeural', languages: ['ko-KR'] },
-			{ id: 'melo:KR', engine: 'melo', name: '한국어', languages: ['ko'] }
+		expect(bodyOf('/tts/prepare')).toEqual({
+			text: '안녕하세요',
+			voice_id: 'voxcpm2:clone:01J',
+			guild_id: 'g1',
+			user_id: 'u1',
+			idempotency_key: 'msg-1',
+			language_fallback: true,
+			prefetch: true
+		});
+		expect(stream).toEqual({
+			streamUrl: STREAM_URL,
+			streamId: '01JSTREAM',
+			expiresAt: 1_797_755_230_000,
+			voiceId: 'supertonic:F1',
+			backend: 'supertonic',
+			fallbackFrom: null
+		});
+	});
+
+	it('omits optional fields and never sends v2 fields', async () => {
+		await service().prepare('hi');
+		const body = bodyOf('/tts/prepare');
+		expect(body).toEqual({ text: 'hi', language_fallback: true });
+		for (const key of ['return_url', 'voice_fallback', 'emotion', 'voice']) expect(body).not.toHaveProperty(key);
+	});
+
+	it('exposes fallback_from', async () => {
+		routeFetch({ prepare: () => respondJson(200, { ...PREPARED, fallback_from: 'voicevox:3' }) });
+		await expect(service().prepare('hello', { voiceId: 'voicevox:3' })).resolves.toMatchObject({ fallbackFrom: 'voicevox:3' });
+	});
+
+	it('checks readyz once before the first prepare', async () => {
+		routeFetch({ readyz: () => errorEnvelope(503, 'not_ready') });
+		const tts = service();
+		await expect(tts.prepare('a')).rejects.toMatchObject({ code: 'not_ready' });
+		expect(callsTo('/tts/prepare')).toHaveLength(0);
+
+		routeFetch({});
+		await tts.prepare('b');
+		await tts.prepare('c');
+		expect(callsTo('/readyz')).toHaveLength(2);
+	});
+
+	it('re-checks readiness after a 503 not_ready from prepare', async () => {
+		const tts = service();
+		await tts.prepare('a');
+		routeFetch({ prepare: () => errorEnvelope(503, 'not_ready', { 'Retry-After': '30' }) });
+		await expect(tts.prepare('b')).rejects.toMatchObject({ code: 'not_ready', status: 503 });
+		routeFetch({});
+		await tts.prepare('c');
+		expect(callsTo('/readyz')).toHaveLength(2);
+	});
+
+	it('retries once on 503 no_backend honoring Retry-After', async () => {
+		let calls = 0;
+		routeFetch({ prepare: () => (++calls === 1 ? errorEnvelope(503, 'no_backend', { 'Retry-After': '0' }) : respondJson(200, PREPARED)) });
+		await expect(service().prepare('hi')).resolves.toMatchObject({ streamUrl: STREAM_URL });
+		expect(calls).toBe(2);
+	});
+
+	it('retries 502 synthesis_failed once, then gives up', async () => {
+		routeFetch({ prepare: () => errorEnvelope(502, 'synthesis_failed', { 'Retry-After': '0' }) });
+		await expect(service().prepare('hi')).rejects.toMatchObject({ code: 'synthesis_failed', status: 502 });
+		expect(callsTo('/tts/prepare')).toHaveLength(2);
+	});
+
+	it('does not retry 4xx errors', async () => {
+		routeFetch({ prepare: () => errorEnvelope(404, 'voice_not_found') });
+		await expect(service().prepare('hi', { voiceId: 'nope:1' })).rejects.toMatchObject({ code: 'voice_not_found', status: 404 });
+		expect(callsTo('/tts/prepare')).toHaveLength(1);
+	});
+
+	it('falls back to an http_<status> code when the body is not an envelope', async () => {
+		routeFetch({ prepare: () => new Response('boom', { status: 400 }) });
+		await expect(service().prepare('hi')).rejects.toMatchObject({ code: 'http_400' });
+	});
+
+	it('rejects a success body without stream_url', async () => {
+		routeFetch({ prepare: () => respondJson(200, { stream_id: 'x' }) });
+		await expect(service().prepare('hi')).rejects.toMatchObject({ code: 'bad_response' });
+	});
+
+	it('never puts the stream url in an error message', async () => {
+		routeFetch({ prepare: () => errorEnvelope(400, 'empty_text') });
+		const error = await service()
+			.prepare('')
+			.catch((e: unknown) => e);
+		expect(String((error as Error).message)).not.toContain('/tts/stream/');
+	});
+});
+
+describe('TtsService.listVoices', () => {
+	const catalog = {
+		voices: [
+			{
+				id: 'supertonic:F1',
+				name: 'Supertonic F1',
+				backend: 'supertonic',
+				languages: ['ko', 'en'],
+				kind: 'preset',
+				preview_url: '/v1/voices/supertonic:F1/preview',
+				available: true,
+				ttft_p50_ms: 87
+			},
+			{
+				id: 'voicevox:3',
+				name: 'ずんだもん',
+				backend: 'voicevox',
+				languages: ['ja'],
+				kind: 'preset',
+				credit: 'VOICEVOX:ずんだもん',
+				available: false
+			},
+			{ id: 'voxcpm2:clone:A', name: 'Mine', backend: 'voxcpm2', languages: ['ko'], kind: 'clone', owner_user_id: 'u1', visibility: 'private' },
+			{
+				id: 'voxcpm2:clone:B',
+				name: 'Theirs',
+				backend: 'voxcpm2',
+				languages: ['ko'],
+				kind: 'clone',
+				owner_user_id: 'u2',
+				visibility: 'private'
+			},
+			{
+				id: 'voxcpm2:clone:C',
+				name: 'Shared',
+				backend: 'voxcpm2',
+				languages: ['ko'],
+				kind: 'clone',
+				owner_user_id: 'u2',
+				visibility: 'public'
+			},
+			{ name: 'no id' }
+		]
+	};
+
+	it('maps v3 fields', async () => {
+		routeFetch({ voices: () => respondJson(200, catalog) });
+		const voices = await service().listVoices({ userId: 'u1' });
+		expect(voices[0]).toEqual({
+			id: 'supertonic:F1',
+			name: 'Supertonic F1',
+			backend: 'supertonic',
+			languages: ['ko', 'en'],
+			kind: 'preset',
+			available: true,
+			credit: null,
+			previewUrl: '/v1/voices/supertonic:F1/preview',
+			ttftP50Ms: 87,
+			visibility: null,
+			ownerUserId: null
+		});
+		expect(voices.find((voice) => voice.id === 'voicevox:3')).toMatchObject({ available: false, credit: 'VOICEVOX:ずんだもん' });
+	});
+
+	it("hides other users' private clones and keeps one shared cache", async () => {
+		routeFetch({ voices: () => respondJson(200, catalog) });
+		const tts = service();
+		expect((await tts.listVoices({ userId: 'u1' })).map((voice) => voice.id)).toEqual([
+			'supertonic:F1',
+			'voicevox:3',
+			'voxcpm2:clone:A',
+			'voxcpm2:clone:C'
 		]);
+		expect((await tts.listVoices({})).map((voice) => voice.id)).not.toContain('voxcpm2:clone:A');
+		expect((await tts.listVoices({ includePrivate: true })).map((voice) => voice.id)).toContain('voxcpm2:clone:B');
+		expect(callsTo('/v1/voices')).toHaveLength(1);
+		expect(String(callsTo('/v1/voices')[0][0])).not.toContain('user_id');
 	});
 
-	it('passes the language filter and caches successful lists', async () => {
-		let calls = 0;
-		let requestedUrl = '';
-		routeFetch({
-			voices: () => {
-				calls++;
-				requestedUrl = String(fetchMock.mock.calls.at(-1)?.[0]);
-				return respondJson(200, { items: [{ id: 'voicevox:3', engine: 'voicevox', name: 'ずんだもん', languages: ['ja'] }] });
-			}
-		});
-		const service = new TtsService({ logger: mocks.logger, getTtsConfig });
-		await expect(service.listVoices({ lang: 'JA' })).resolves.toHaveLength(1);
-		await service.listVoices({ lang: 'ja' });
-		expect(requestedUrl).toContain('lang=ja');
-		expect(calls).toBe(1);
-		// 다른 언어는 별도 캐시 키
-		await service.listVoices({ lang: 'ko' });
-		expect(calls).toBe(2);
+	it('passes lang and backend filters and caches per filter', async () => {
+		routeFetch({ voices: () => respondJson(200, catalog) });
+		const tts = service();
+		await tts.listVoices({ lang: 'JA', backend: 'voicevox' });
+		await tts.listVoices({ lang: 'ja', backend: 'voicevox' });
+		expect(callsTo('/v1/voices')).toHaveLength(1);
+		const url = new URL(String(callsTo('/v1/voices')[0][0]));
+		expect(url.searchParams.get('lang')).toBe('ja');
+		expect(url.searchParams.get('backend')).toBe('voicevox');
+		expect(url.searchParams.has('page_size')).toBe(false);
 	});
 
-	it('does not cache empty results', async () => {
-		let calls = 0;
-		routeFetch({
-			voices: () => {
-				calls++;
-				return respondJson(200, { items: [] });
-			}
-		});
-		const service = new TtsService({ logger: mocks.logger, getTtsConfig });
-		await service.listVoices({ lang: 'ko' });
-		await service.listVoices({ lang: 'ko' });
-		expect(calls).toBe(2);
-	});
-
-	it('returns an empty list when disabled, on error, or on a bad body', async () => {
+	it('returns [] when disabled, on error, or on a bad body, and does not cache empty lists', async () => {
+		const tts = service();
+		routeFetch({ voices: () => respondJson(200, { voices: [] }) });
+		await tts.listVoices();
+		await tts.listVoices();
+		expect(callsTo('/v1/voices')).toHaveLength(2);
+		routeFetch({ voices: () => respondJson(200, { items: [] }) });
+		await expect(tts.listVoices({ lang: 'x' })).resolves.toEqual([]);
+		routeFetch({ voices: () => errorEnvelope(503, 'not_ready') });
+		await expect(tts.listVoices({ lang: 'y' })).resolves.toEqual([]);
 		envOff();
-		expect(await new TtsService({ logger: mocks.logger, getTtsConfig }).listVoices({ query: 'x' })).toEqual([]);
-		envOn();
-		routeFetch({ voices: () => Promise.reject(new Error('down')) });
-		expect(await new TtsService({ logger: mocks.logger, getTtsConfig }).listVoices()).toEqual([]);
-		routeFetch({ voices: () => respondJson(200, { items: 'nope' }) });
-		expect(await new TtsService({ logger: mocks.logger, getTtsConfig }).listVoices()).toEqual([]);
+		await expect(tts.listVoices()).resolves.toEqual([]);
+	});
+});
+
+describe('TtsService voice cloning', () => {
+	const created = {
+		id: 'voxcpm2:clone:NEW',
+		name: 'My Clone',
+		backend: 'voxcpm2',
+		languages: ['ko'],
+		kind: 'clone',
+		owner_user_id: 'u1',
+		visibility: 'private'
+	};
+
+	it('posts multipart clone fields and invalidates the catalog cache', async () => {
+		routeFetch({ voices: () => respondJson(200, { voices: [created] }) });
+		const tts = service();
+		await tts.listVoices({ userId: 'u1' });
+		fetchMock.mockImplementationOnce(async () => respondJson(201, created));
+		const voice = await tts.cloneVoice({
+			audio: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/wav' }),
+			filename: 'me.wav',
+			name: 'My Clone',
+			ownerUserId: 'u1',
+			languages: ['ko', 'en'],
+			visibility: 'public',
+			referenceText: '안녕'
+		});
+		expect(voice).toMatchObject({ id: 'voxcpm2:clone:NEW', kind: 'clone', ownerUserId: 'u1' });
+		const [url, init] = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/v1/voices/clone'))!;
+		expect(String(url)).toBe('http://tts.invalid/v1/voices/clone');
+		const form = (init as RequestInit).body as FormData;
+		expect(form.get('name')).toBe('My Clone');
+		expect(form.get('owner_user_id')).toBe('u1');
+		expect(form.get('languages')).toBe('ko,en');
+		expect(form.get('visibility')).toBe('public');
+		expect(form.get('reference_text')).toBe('안녕');
+		expect((form.get('audio') as unknown as File).name).toBe('me.wav');
+
+		routeFetch({ voices: () => respondJson(200, { voices: [created] }) });
+		await tts.listVoices({ userId: 'u1' });
+		expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/v1/voices'))).toHaveLength(2);
+	});
+
+	it('surfaces 429 clone_limit_reached with a user message', async () => {
+		fetchMock.mockImplementationOnce(async () => errorEnvelope(429, 'clone_limit_reached'));
+		const error = await service()
+			.cloneVoice({ audio: new Blob(['x']), filename: 'a.wav', name: 'n', ownerUserId: 'u1' })
+			.catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(TtsError);
+		expect(error).toMatchObject({ code: 'clone_limit_reached', status: 429 });
+		expect(ttsErrorMessage(error)).toContain('복제 음성 수');
+	});
+
+	it('patches with requester fields and an encoded id', async () => {
+		fetchMock.mockImplementationOnce(async () => respondJson(200, { ...created, name: 'Renamed' }));
+		const voice = await service().updateVoice('voxcpm2:clone:NEW', { requesterUserId: 'u1', isAdmin: false }, { name: 'Renamed' });
+		expect(voice?.name).toBe('Renamed');
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(String(url)).toBe('http://tts.invalid/v1/voices/voxcpm2%3Aclone%3ANEW');
+		expect((init as RequestInit).method).toBe('PATCH');
+		expect(JSON.parse(String((init as RequestInit).body))).toEqual({ requester_user_id: 'u1', is_admin: false, name: 'Renamed' });
+	});
+
+	it('deletes with requester query params and maps 403 forbidden', async () => {
+		fetchMock.mockImplementationOnce(async () => new Response(null, { status: 204 }));
+		const tts = service();
+		await tts.deleteVoice('voxcpm2:clone:NEW', { requesterUserId: 'owner', isAdmin: true });
+		const url = new URL(String(fetchMock.mock.calls[0][0]));
+		expect(url.pathname).toBe('/v1/voices/voxcpm2%3Aclone%3ANEW');
+		expect(url.searchParams.get('requester_user_id')).toBe('owner');
+		expect(url.searchParams.get('is_admin')).toBe('true');
+		expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe('DELETE');
+
+		fetchMock.mockImplementationOnce(async () => errorEnvelope(403, 'forbidden'));
+		const error = await tts.deleteVoice('voxcpm2:clone:X', { requesterUserId: 'u9', isAdmin: false }).catch((e: unknown) => e);
+		expect(error).toMatchObject({ code: 'forbidden', status: 403 });
+		expect(ttsErrorMessage(error)).toContain('내가 만든');
+	});
+});
+
+describe('ttsErrorMessage', () => {
+	it('has a generic fallback for unknown codes and non-TTS errors', () => {
+		expect(ttsErrorMessage(new TtsError('weird', 'x'))).toContain('문제가 생겼어요');
+		expect(ttsErrorMessage(new Error('x'))).toContain('문제가 생겼어요');
+		expect(ttsErrorMessage(new TtsError('no_backend', 'x'))).toContain('음성 엔진');
 	});
 });

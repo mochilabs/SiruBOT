@@ -9,8 +9,8 @@ export const GET = createGuildApiHandler({
   role: "user",
   rate: READ_RATE,
   key: "tts-voices-get",
-  handler: async () => {
-    const result = await fetchTtsVoices();
+  handler: async ({ authz }) => {
+    const result = await fetchTtsVoices(undefined, authz.userId);
     if (!result.ok) return dataApiFailResponse(result, "음성 목록을 불러오지 못했어요.");
     return NextResponse.json({ items: result.data.items ?? [] });
   },
