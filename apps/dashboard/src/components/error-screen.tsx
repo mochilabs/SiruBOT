@@ -78,13 +78,12 @@ function ErrorStamp({ code, time }: ErrorReport) {
 			onClick={copy}
 			className="group flex items-center gap-3 self-start rounded-control bg-surface-2 py-2.5 pl-3.5 pr-3 text-left transition-colors duration-fast hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 		>
-			<span className="min-w-0 font-mono">
-				<span className="block text-sm font-semibold text-foreground">
-					오류 코드 {code}
+			<span className="min-w-0 tabular-nums">
+				<span className="flex items-baseline gap-1.5 text-sm">
+					<span className="font-medium text-muted-foreground">오류 코드</span>
+					<span className="font-semibold tracking-[0.06em] text-foreground">{code}</span>
 				</span>
-				<span className="block text-xs text-muted-foreground">
-					{time}
-				</span>
+				<span className="block text-xs text-muted-foreground">{time}</span>
 			</span>
 			<span aria-hidden className="text-muted-foreground transition-colors duration-fast group-hover:text-foreground">
 				{copied ? <Check size={16} className="text-success" /> : <Copy size={16} />}
