@@ -105,13 +105,15 @@ export function Footer() {
 							<p className="hidden break-keep text-sm lg:max-w-xs font-medium leading-relaxed text-muted-foreground sm:block">
 								음악 재생부터 AI 채팅, 서버 관리까지 하는 Discord 봇이에요.
 							</p>
-							<SocialLinks className="hidden sm:flex" />
 						</div>
-						<Link href="/invite" className={cn(buttonVariants({ variant: "secondary" }), "group/cta h-11 shrink-0 gap-1.5 px-4 text-sm font-bold active:scale-[0.97] sm:h-10 sm:px-5")}>
-							<InviteCtaIcon size={16} />
-							<span className="sm:hidden">초대하기</span>
-							<span className="hidden sm:inline">시루봇 초대하기</span>
-						</Link>
+						<div className="flex shrink-0 items-center gap-2">
+							<SocialLinks className="hidden sm:flex" />
+							<Link href="/invite" className={cn(buttonVariants({ variant: "secondary" }), "group/cta h-11 shrink-0 gap-1.5 px-4 text-sm font-bold active:scale-[0.97] sm:h-10 sm:px-5")}>
+								<InviteCtaIcon size={16} />
+								<span className="sm:hidden">초대하기</span>
+								<span className="hidden sm:inline">시루봇 초대하기</span>
+							</Link>
+						</div>
 					</div>
 
 					<div className="divide-y divide-border-subtle sm:flex sm:justify-between sm:divide-y-0 lg:justify-end lg:gap-16 xl:gap-20">
