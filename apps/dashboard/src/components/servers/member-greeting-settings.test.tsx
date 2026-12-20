@@ -18,6 +18,8 @@ vi.mock("@/lib/swr", () => ({
 }));
 vi.mock("@/lib/notify", () => ({ notifyUndoable: vi.fn(), notifySaved: vi.fn(), notifyApiError: vi.fn() }));
 vi.mock("./member-greeting/greeting-image-edit-card", () => ({ GreetingImageEditCard: () => null }));
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "unauthenticated" }) }));
+vi.mock("./member-greeting/use-greeting-svg", () => ({ useGreetingSvg: () => ({ src: null, error: false }) }));
 
 let host: HTMLDivElement;
 let root: Root;

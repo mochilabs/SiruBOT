@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useSession } from "next-auth/react";
 import {
   GreetingConfig,
 } from "@sirubot/utils/memberGreeting";
@@ -16,7 +15,6 @@ import {
 } from "@/components/ui/dialog";
 
 import { GreetingImageEditor } from "./greeting-image-editor";
-import { useGreetingSvg } from "./use-greeting-svg";
 
 interface GreetingImageEditCardProps {
   heading: string;
@@ -25,6 +23,8 @@ interface GreetingImageEditCardProps {
   draft: GreetingConfig;
   saving: boolean;
   visible: boolean;
+  preview: { src: string | null; error: boolean };
+  onEditorOpenChange: (open: boolean) => void;
   onPatch: (next: GreetingConfig) => void;
 }
 
@@ -35,17 +35,15 @@ export function GreetingImageEditCard({
   draft,
   saving,
   visible,
+  preview,
+  onEditorOpenChange,
   onPatch,
 }: GreetingImageEditCardProps) {
-  const [editorOpen, setEditorOpen] = useState(false);
-  const { data: session } = useSession();
-  const preview = useGreetingSvg({
-    active: visible && !editorOpen && Boolean(draft.image),
-    image: draft.image!,
-    avatarSrc: session?.user?.image ?? null,
-    guildName: guildName ?? "",
-    paused: false,
-  });
+  const [editorOpen, setEditorOpenState] = useState(false);
+  const setEditorOpen = (open: boolean) => {
+    setEditorOpenState(open);
+    onEditorOpenChange(open);
+  };
 
   return (
     <div className="flex flex-col gap-3">

@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
 import { DEFAULT_CARD_CONFIGS, type GreetingCardKind } from "@sirubot/utils/birthdayCelebration";
 import { GREETING_LAYOUTS, type GreetingConfig, type GreetingLayout } from "@sirubot/utils/memberGreeting";
 import { RotateCcw } from "lucide-react";
@@ -18,8 +19,10 @@ import { FeatureAdvanced, FeatureSection, SettingsToggleRow } from "../feature-l
 import { InstantSwitch, type InstantToggleBinding, useInstantToggle } from "../instant-switch";
 
 import { GreetingImageEditCard } from "./greeting-image-edit-card";
+import { GreetingMessageMockup } from "./greeting-message-mockup";
 import { GreetingTemplateField } from "./greeting-template-field";
 import { GreetingTestPanel } from "./greeting-test-panel";
+import { useGreetingSvg } from "./use-greeting-svg";
 
 const DEFAULT_ACCENT_COLOR_HEX = "#ffdaff";
 
@@ -160,6 +163,20 @@ export function GreetingSection({
   const enabledToggle = useGreetingToggle({ ...toggleOptions, field: "enabled" });
   const imageToggle = useGreetingToggle({ ...toggleOptions, field: "useImage" });
 
+  const { data: session } = useSession();
+  const avatarSrc = session?.user?.image ?? null;
+  const [editorOpen, setEditorOpen] = useState(false);
+  const withCard = draft.useImage && draft.image !== null;
+  // One render feeds both the card section and the Discord mockup; the editor draws its own while open.
+  const cardPreview = useGreetingSvg({
+    active: visible && withCard && !editorOpen,
+    // Default configs always ship a card image; it only stands in while the card is off (the hook stays idle then).
+    image: (draft.image ?? DEFAULT_CARD_CONFIGS[kind].image)!,
+    avatarSrc,
+    guildName: guildName ?? "",
+    paused: false,
+  });
+
   const testReady = saved.enabled && saved.channelId !== null;
   const waitingForChannel = isGreetingChannelMissing(draft, saved);
 
@@ -204,6 +221,8 @@ export function GreetingSection({
             draft={draft}
             saving={saving}
             visible={visible}
+            preview={cardPreview}
+            onEditorOpenChange={setEditorOpen}
             onPatch={onPatch}
           />
         ) : null}
@@ -211,6 +230,14 @@ export function GreetingSection({
 
       {onTest && (
         <FeatureSection title="테스트">
+          <GreetingMessageMockup
+            kind={kind}
+            config={draft}
+            guildName={guildName ?? ""}
+            defaultAccent={DEFAULT_ACCENT_COLOR_HEX}
+            cardSrc={cardPreview.src}
+            avatarSrc={avatarSrc}
+          />
           <GreetingTestPanel ready={testReady} pending={testPending ?? false} result={testResult ?? null} onTest={onTest} />
         </FeatureSection>
       )}
