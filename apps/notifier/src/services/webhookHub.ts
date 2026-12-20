@@ -116,7 +116,11 @@ export class SocialWebhookHub {
 	}
 
 	async stop(): Promise<void> {
-		this.pending.failAll((requestId) => ({ requestId, guildId: '', error: '서비스를 다시 시작하고 있어요. 잠시 후 다시 시도해 주세요.' }));
+		this.pending.failAll((requestId) => ({
+			requestId,
+			guildId: this.pendingGuilds.get(requestId) ?? '',
+			error: '서비스를 다시 시작하고 있어요. 잠시 후 다시 시도해 주세요.'
+		}));
 		this.pendingGuilds.clear();
 		if (this.subscriber) {
 			await this.subscriber.stop();

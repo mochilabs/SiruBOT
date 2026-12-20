@@ -171,7 +171,10 @@ describe('SocialWebhookHub', () => {
 		const pending = hub.requestWebhookCreate(REQUEST);
 		await vi.advanceTimersByTimeAsync(10);
 		await hub.stop();
-		await expect(pending).resolves.toMatchObject({ error: '서비스를 다시 시작하고 있어요. 잠시 후 다시 시도해 주세요.' });
+		await expect(pending).resolves.toMatchObject({
+			guildId: REQUEST.guildId,
+			error: '서비스를 다시 시작하고 있어요. 잠시 후 다시 시도해 주세요.'
+		});
 	});
 
 	it('publishes on the request channel and subscribes on the response channel', async () => {

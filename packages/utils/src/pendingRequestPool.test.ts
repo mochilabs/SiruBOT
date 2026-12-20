@@ -31,6 +31,17 @@ describe('PendingRequestPool', () => {
 		vi.useRealTimers();
 	});
 
+	it('fails a duplicate id alone even when the pool is full, keeping the live request', async () => {
+		const { pool, timeouts } = makePool(1);
+		const live = pool.register('req-1', 3_000);
+
+		await expect(pool.register('req-1', 3_000)).resolves.toEqual(TIMEOUT_RESULT);
+		expect(timeouts).toEqual([]);
+
+		expect(pool.resolve('req-1', { ok: true, value: 'done' })).toBe(true);
+		await expect(live).resolves.toEqual({ ok: true, value: 'done' });
+	});
+
 	it('registers a request and resolves it with the success payload', async () => {
 		const { pool, timeouts } = makePool();
 		const promise = pool.register('req-1', 3_000);

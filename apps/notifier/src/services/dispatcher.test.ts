@@ -64,7 +64,7 @@ function makeDb(
 }
 
 function makeDispatcher(db: PrismaClient | null, redis: NotifierRedis, fetchFn?: ReturnType<typeof vi.fn>): SocialDispatcher {
-	return new SocialDispatcher({ getDb: () => db, redis, fetchFn: fetchFn as never });
+	return new SocialDispatcher({ getDb: () => db, redis, fetchFn: fetchFn as never, sleep: async () => {} });
 }
 
 describe('SocialDispatcher.dispatch', () => {
@@ -210,6 +210,29 @@ describe('SocialDispatcher.dispatch', () => {
 		expect(fetchFn).toHaveBeenCalledTimes(2);
 		expect(redis.del).toHaveBeenCalledWith('sirubot:social:delivery-fail:sub-1');
 		expect(update).not.toHaveBeenCalled();
+	});
+
+	it('retries a 5xx or network failure for the same subscription and succeeds', async () => {
+		const redis = new FakeRedis() as unknown as NotifierRedis;
+		const update = vi.fn(async () => ({}));
+		const db = makeDb({ update });
+		const fetchFn = vi
+			.fn()
+			.mockRejectedValueOnce(new Error('ECONNRESET'))
+			.mockResolvedValueOnce(new Response('', { status: 502 }))
+			.mockResolvedValueOnce(new Response(null, { status: 204 }));
+		await makeDispatcher(db, redis, fetchFn).dispatch(EVENT);
+		expect(fetchFn).toHaveBeenCalledTimes(3);
+		expect(redis.incrWithTtl).not.toHaveBeenCalled();
+		expect(update).not.toHaveBeenCalled();
+	});
+
+	it('does not retry a 4xx that is not a rate limit', async () => {
+		const redis = new FakeRedis() as unknown as NotifierRedis;
+		const fetchFn = vi.fn(async () => new Response('', { status: 400 }));
+		await makeDispatcher(makeDb(), redis, fetchFn).dispatch(EVENT);
+		expect(fetchFn).toHaveBeenCalledTimes(1);
+		expect(redis.incrWithTtl).toHaveBeenCalledTimes(1);
 	});
 
 	it('marks the subscription failed after five consecutive delivery failures', async () => {
