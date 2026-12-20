@@ -199,7 +199,7 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 	const placeholder = (
 		<EmptyState
 			size="sm"
-			className="bg-transparent"
+			className="h-full bg-transparent"
 			icon={selecting ? ListChecks : Hash}
 			title={selecting ? "바꿀 채널을 골라 주세요" : "채널을 골라 주세요"}
 			description={selecting ? "카테고리 이름을 누르면 그 카테고리의 채널을 모두 골라요." : "채널마다 어떤 기능이 켜져 있는지 보여 줘요."}
