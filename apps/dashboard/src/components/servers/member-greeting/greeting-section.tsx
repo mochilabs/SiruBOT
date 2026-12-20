@@ -228,23 +228,7 @@ export function GreetingSection({
         ) : null}
       </FeatureSection>
 
-      {onTest && (
-        <FeatureSection title="테스트">
-          <GreetingMessageMockup
-            kind={kind}
-            config={draft}
-            guildName={guildName ?? ""}
-            defaultAccent={DEFAULT_ACCENT_COLOR_HEX}
-            cardSrc={cardPreview.src}
-            avatarSrc={avatarSrc}
-          />
-          <GreetingTestPanel ready={testReady} pending={testPending ?? false} result={testResult ?? null} onTest={onTest} />
-        </FeatureSection>
-      )}
-
-      {children}
-
-      <FeatureAdvanced>
+      <FeatureSection title="메시지 모양">
         <Field label="메시지 레이아웃" description={LAYOUT_DESCRIPTIONS[draft.layout]}>
           <SegmentedControl
             label="메시지 레이아웃"
@@ -276,7 +260,25 @@ export function GreetingSection({
             )}
           </Field>
         )}
+      </FeatureSection>
 
+      {onTest && (
+        <FeatureSection title="테스트">
+          <GreetingMessageMockup
+            kind={kind}
+            config={draft}
+            guildName={guildName ?? ""}
+            defaultAccent={DEFAULT_ACCENT_COLOR_HEX}
+            cardSrc={cardPreview.src}
+            avatarSrc={avatarSrc}
+          />
+          <GreetingTestPanel ready={testReady} pending={testPending ?? false} result={testResult ?? null} onTest={onTest} />
+        </FeatureSection>
+      )}
+
+      {children}
+
+      <FeatureAdvanced>
         <div>
           <Button variant="ghost" size="sm" icon={<RotateCcw size={14} />} onClick={onReset} disabled={saving}>
             기본값으로 초기화
