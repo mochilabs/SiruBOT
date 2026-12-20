@@ -212,11 +212,6 @@ export class AiMemoryService {
 		});
 	}
 
-	/** 압축할 게 없을 때 단기 기억 원본만 비워요 (요약은 유지). */
-	public async clearShortTerm(userId: string): Promise<void> {
-		await userMemoryStore.write(this.store, userId, { shortTerm: [] });
-	}
-
 	/** 시스템 프롬프트에 넣을 기억 블록 — MEMORY.md 파일 + 압축 요약 + 단기 기억. 셋 다 없으면 null. */
 	public async buildPromptBlock(userId: string): Promise<string | null> {
 		const row = await userMemoryStore.read(this.store, userId);

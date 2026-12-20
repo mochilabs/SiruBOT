@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({
 	readFile: vi.fn(),
 	mergeLongTerm: vi.fn(),
 	compactShortTerm: vi.fn(),
-	clearShortTerm: vi.fn(),
 	streamChatCompletion: vi.fn()
 }));
 
@@ -17,8 +16,7 @@ const deps = {
 		getShortTermSummary: mocks.getShortTermSummary,
 		readFile: mocks.readFile,
 		mergeLongTerm: mocks.mergeLongTerm,
-		compactShortTerm: mocks.compactShortTerm,
-		clearShortTerm: mocks.clearShortTerm
+		compactShortTerm: mocks.compactShortTerm
 	} as never,
 	promotions: new MemoryPromotionJobs(),
 	logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() }
@@ -44,7 +42,6 @@ describe('scheduleMemoryPromotion', () => {
 		mocks.readFile.mockResolvedValue('# MEMORY.md\n\n## Facts\n\n## Preferences\n\n## Commitments');
 		mocks.mergeLongTerm.mockResolvedValue(2);
 		mocks.compactShortTerm.mockResolvedValue(undefined);
-		mocks.clearShortTerm.mockResolvedValue(undefined);
 		mocks.streamChatCompletion.mockResolvedValue({ content: '{"summary":"","entries":[]}', toolCalls: [] });
 	});
 
@@ -98,7 +95,7 @@ describe('scheduleMemoryPromotion', () => {
 		expect(mocks.compactShortTerm).toHaveBeenCalledWith('user-1', '음악 대화가 이어졌어요.', expect.any(Array));
 	});
 
-	it('모델 출력이 올바른 JSON이 아니면 안전하게 빈 요약·빈 entries로 처리한다', async () => {
+	it('모델 출력이 올바른 JSON이 아니면 단기 기억을 지우지 않고 다음 기회로 넘긴다', async () => {
 		mocks.getShortTermTurns.mockResolvedValue(turns(PROMOTION_MIN_TURNS));
 		mocks.streamChatCompletion.mockResolvedValue({ content: '그냥 텍스트 응답', toolCalls: [] });
 
@@ -107,7 +104,24 @@ describe('scheduleMemoryPromotion', () => {
 		await flushPromises();
 
 		expect(mocks.mergeLongTerm).not.toHaveBeenCalled();
-		expect(mocks.clearShortTerm).toHaveBeenCalledWith('user-1');
+		expect(mocks.compactShortTerm).not.toHaveBeenCalled();
+	});
+
+	it('요약 없이 entries만 오면 기존 요약을 유지한 채 압축한 턴만 뺀다', async () => {
+		const compressed = turns(PROMOTION_MIN_TURNS);
+		mocks.getShortTermTurns.mockResolvedValue(compressed);
+		mocks.getShortTermSummary.mockResolvedValue('이전 요약');
+		mocks.streamChatCompletion.mockResolvedValue({
+			content: JSON.stringify({ summary: '', entries: [{ category: 'facts', text: '부산에 살아요' }] }),
+			toolCalls: []
+		});
+
+		scheduleMemoryPromotion(deps, 'user-1', config);
+		await flushPromises();
+		await flushPromises();
+
+		expect(mocks.mergeLongTerm).toHaveBeenCalledWith('user-1', [{ category: 'facts', text: '부산에 살아요' }]);
+		expect(mocks.compactShortTerm).toHaveBeenCalledWith('user-1', '이전 요약', compressed);
 	});
 
 	it('잘못된 카테고리/빈 텍스트 항목은 걸러진다', async () => {
