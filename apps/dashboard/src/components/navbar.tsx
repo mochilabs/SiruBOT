@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { m, useReducedMotion } from "framer-motion";
 import { LogOut, Search, ShieldCheck } from "lucide-react";
@@ -20,6 +21,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { discordAvatarUrl } from "@/lib/discord-cdn";
+import { cn } from "@/lib/utils";
 import { useUIStore } from "@/store/use-ui-store";
 
 import { getNavHref, navLinks } from "./navbar/links";
@@ -30,8 +32,12 @@ import { NAVBAR_CONTEXT_SLOT_ID, NAVBAR_MENU_SLOT_ID } from "./navbar/navbar-slo
 // The login page has its own sign-in button; a second one in the navbar pulls the eye away from it.
 const LOGIN_PATHS = new Set(["/login", "/design/login"]);
 
+// Server dashboards use the wide Container (`Container wide`); the bar follows so its edges line up with the page.
+const WIDE_PAGE = /^\/servers\/[^/]+/;
+
 export function Navbar() {
   const { data: session, status } = useSession();
+  const wide = WIDE_PAGE.test(usePathname() ?? "");
   const reduce = useReducedMotion();
 
   const scrolled = useUIStore((s) => s.scrolled);
@@ -88,7 +94,7 @@ export function Navbar() {
         }`}
     >
       <nav className="h-[var(--navbar-h)] w-full shrink-0">
-        <div className="mx-auto grid h-full w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-2 px-(--page-margin) md:grid-cols-[auto_1fr_auto] lg:gap-4">
+        <div className={cn("mx-auto grid h-full w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-2 px-(--page-margin) md:grid-cols-[auto_1fr_auto] lg:gap-4", wide && "xlarge:max-w-(--page-max-xl) xlarge:px-4")}>
           <div className="flex min-w-0 items-center gap-2 justify-self-start max-md:w-full">
             <Link href="/" className="group -ml-1 flex min-h-11 shrink-0 items-center gap-2 justify-self-start rounded-control px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0">
