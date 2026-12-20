@@ -4,7 +4,7 @@ import { CHOICE_LIMIT, clipChoiceName } from '../../../../lib/autocomplete.ts';
 import { getSimpleYouTubeSuggestions } from '../../../../services/dataApiClient.ts';
 import type { TrackSuggestion } from '../../application/trackSuggestions.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
-import { queueSelectionValue } from './queueSelection.ts';
+import { queueSelectionValue, queueVersion } from './queueSelection.ts';
 
 export async function respondQueuedTracks(interaction: AutocompleteInteraction): Promise<void> {
 	if (!interaction.inCachedGuild()) return interaction.respond([]);
@@ -17,10 +17,14 @@ export async function respondQueuedTracks(interaction: AutocompleteInteraction):
 	const parsed = Number.parseInt(typed, 10);
 	const offset = Number.isInteger(parsed) && parsed > 0 ? parsed - 1 : 0;
 
+	const version = player ? queueVersion(player) : '';
 	await interaction.respond(
 		player
 			? tracks
-					.map((track, index) => ({ name: clipChoiceName(`#${index + 1} ${track.info.title}`), value: queueSelectionValue(player, index) }))
+					.map((track, index) => ({
+						name: clipChoiceName(`#${index + 1} ${track.info.title}`),
+						value: queueSelectionValue(player, index, version)
+					}))
 					.filter((entry, index) =>
 						Number.isInteger(parsed) ? index >= offset : entry.name.toLocaleLowerCase().includes(typed.toLocaleLowerCase())
 					)

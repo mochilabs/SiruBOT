@@ -29,8 +29,6 @@ export class PlaylistCommand extends Command {
 								.setDescription('Playlist name.')
 								.setDescriptionLocalizations({ ko: '플레이리스트 이름이에요.' })
 								.setMaxLength(80)
-								.setDescriptionLocalizations({ ko: '플레이리스트 이름이에요.' })
-								.setDescriptionLocalizations({ ko: '플레이리스트 이름이에요.' })
 								.setRequired(true)
 						)
 						.addStringOption((opt) =>
