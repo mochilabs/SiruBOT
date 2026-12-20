@@ -26,6 +26,7 @@ export default function ServerDashboardLoading() {
           list={
           <div
             aria-hidden
+            data-shell-sidebar
             className="flex w-full flex-col gap-3 bg-surface-1 p-3 expanded:sticky expanded:top-(--navbar-h) expanded:h-[calc(100svh-var(--navbar-h))] expanded:border-r expanded:border-border-subtle"
           >
             <div className="flex min-h-12 shrink-0 items-center gap-3 rounded-control bg-surface-2 px-3 py-1">

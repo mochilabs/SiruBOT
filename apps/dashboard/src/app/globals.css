@@ -754,7 +754,9 @@
 }
 
 /* 앱 셸(서버 대시보드): 넓은 화면에서는 navbar 폭은 다른 페이지와 같게 두고 사이드바 색만 입어요.
-   아래 선은 사이드바 오른쪽 끝부터만 그어서 navbar와 사이드바가 한 면처럼 이어져요. sidebar-chrome.tsx의 useAppShell이 켜요. */
+   아래 선은 사이드바 오른쪽 끝부터만 그어서 navbar와 사이드바가 한 면처럼 이어져요.
+   셸 사이드바(data-shell-sidebar)가 보이는 동안 :has()로 켜져서, 새로고침 첫 화면(SSR)부터 사이드바와 같은 색이에요.
+   숨겨진 이전 페이지(PageTransition의 hidden)에 남은 사이드바는 세지 않아요. */
 @media (width >= 52.5rem) {
 	[data-site-chrome="top"]::after {
 		content: "";
@@ -771,7 +773,7 @@
 	}
 
 	/* 색·선이 페이지 페이드(animate-page-in)와 같은 시간·곡선으로 함께 바뀌어요 */
-	html[data-app-shell] [data-site-chrome="top"] {
+	html:has([data-shell-sidebar]:not([hidden] *)) [data-site-chrome="top"] {
 		transition-duration: var(--motion-effects-default);
 		transition-timing-function: var(--ease-effects-default);
 		background-color: var(--surface-1);
@@ -779,7 +781,7 @@
 		backdrop-filter: none;
 	}
 
-	html[data-app-shell] [data-site-chrome="top"]::after {
+	html:has([data-shell-sidebar]:not([hidden] *)) [data-site-chrome="top"]::after {
 		opacity: 1;
 	}
 }

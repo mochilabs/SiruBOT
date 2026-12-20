@@ -3,10 +3,11 @@
 import { useLayoutEffect } from "react";
 
 let shellUsers = 0;
+let shellOn = false;
 let shellStartedAt = 0;
 
 // Skeleton → loading → page each remount the route fade wrappers; resuming their fade from when the shell
-// turned on makes the swaps read as one fade instead of the sidebar blinking back to transparent.
+// appeared makes the swaps read as one fade instead of the sidebar blinking back to transparent.
 function resumeRouteFades(elapsed: number) {
   for (const el of document.querySelectorAll<HTMLElement>("[data-route-fade]")) {
     for (const animation of el.getAnimations()) animation.currentTime = elapsed;
@@ -14,27 +15,25 @@ function resumeRouteFades(elapsed: number) {
 }
 
 /**
- * While mounted, wide screens run the page as an app shell: the site navbar keeps its width but takes the
- * sidebar's colour and the page's sidebar sits under it (see `html[data-app-shell]` in globals.css).
- * Narrow screens keep the navbar and dock as they are.
+ * Keeps the route fade continuous while app-shell pages hand over to each other. The shell look itself
+ * (navbar in the sidebar's colour) is pure CSS keyed on `[data-shell-sidebar]` in globals.css, so it is
+ * already right in the server-rendered first paint.
  */
 export function useAppShell(enabled = true) {
-  // Layout effect: the navbar starts changing colour in the same frame the page starts fading in.
   useLayoutEffect(() => {
     if (!enabled) return;
-    const root = document.documentElement;
     shellUsers += 1;
-    if (root.dataset.appShell === undefined) {
-      root.dataset.appShell = "";
+    if (!shellOn) {
+      shellOn = true;
       shellStartedAt = performance.now();
     } else {
       resumeRouteFades(performance.now() - shellStartedAt);
     }
     return () => {
       shellUsers -= 1;
-      // Deferred so an unmount followed by a mount in the same commit (skeleton → page) doesn't flash the plain navbar.
+      // Deferred so an unmount followed by a mount in the same commit (skeleton → page) counts as staying on.
       setTimeout(() => {
-        if (shellUsers === 0) delete root.dataset.appShell;
+        if (shellUsers === 0) shellOn = false;
       }, 0);
     };
   }, [enabled]);
