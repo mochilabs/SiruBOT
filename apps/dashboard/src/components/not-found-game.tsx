@@ -62,6 +62,7 @@ export function NotFoundGame({ onExit }: { onExit: () => void }) {
 		let spawnIn = 0.8;
 		let last = performance.now();
 		let raf = 0;
+		let shownScore = 0;
 		let bestScore = readBest();
 		setBest(bestScore);
 
@@ -73,16 +74,25 @@ export function NotFoundGame({ onExit }: { onExit: () => void }) {
 			spawnIn = 0.9;
 		};
 
+		// The loop runs only while playing; ready and game-over screens are drawn once.
+		const startLoop = () => {
+			if (raf !== 0) return;
+			last = performance.now();
+			raf = requestAnimationFrame(tick);
+		};
+
 		const jump = () => {
 			if (state === "over") {
 				reset();
 				state = "running";
 				setPhase("running");
+				startLoop();
 				return;
 			}
 			if (state === "ready") {
 				state = "running";
 				setPhase("running");
+				startLoop();
 			}
 			if (y >= GROUND - SIZE - 0.5) vy = -JUMP_V;
 		};
@@ -164,7 +174,11 @@ export function NotFoundGame({ onExit }: { onExit: () => void }) {
 				obstacles = obstacles.filter((o) => o.x + o.w > -10);
 
 				const hit = obstacles.some((o) => PLAYER_X + SIZE - 2 > o.x && PLAYER_X + 2 < o.x + o.w && y + SIZE - 2 > GROUND - o.h);
-				setScore(Math.floor(distance / 10));
+				const nextScore = Math.floor(distance / 10);
+				if (nextScore !== shownScore) {
+					shownScore = nextScore;
+					setScore(nextScore);
+				}
 				if (hit) {
 					state = "over";
 					setPhase("over");
@@ -177,9 +191,9 @@ export function NotFoundGame({ onExit }: { onExit: () => void }) {
 				}
 			}
 			draw();
-			raf = requestAnimationFrame(tick);
+			raf = state === "running" ? requestAnimationFrame(tick) : 0;
 		};
-		raf = requestAnimationFrame(tick);
+		draw();
 
 		return () => {
 			cancelAnimationFrame(raf);

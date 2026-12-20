@@ -26,32 +26,42 @@ function k(key: string): string {
 	return KEY_PREFIX + key;
 }
 
+// One client for the process: node-redis keeps reconnecting on its own, so a slow or dead
+// Redis must never make us open another one.
+function createSharedClient(): RedisClientType {
+	const client = createClient({ url: getRedisUrl() }) as RedisClientType;
+	client.on("error", () => {});
+	state.client = client;
+	const connecting = client.connect().then(
+		() => client,
+		() => {
+			client.destroy();
+			if (state.client === client) state.client = null;
+			return null;
+		},
+	);
+	state.connecting = connecting;
+	void connecting.finally(() => {
+		if (state.connecting === connecting) state.connecting = null;
+	});
+	return client;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeout = new Promise<T>((resolve) => {
+		timer = setTimeout(() => resolve(fallback), ms);
+	});
+	return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 function getClient(): Promise<RedisClientType | null> {
 	if (!isRedisEnabled()) return Promise.resolve(null);
-	if (state.client?.isReady) return Promise.resolve(state.client);
-
-	if (!state.connecting) {
-		state.connecting = (async () => {
-			const client = createClient({ url: getRedisUrl() }) as RedisClientType;
-			client.on("error", () => {});
-			try {
-				await Promise.race([
-					client.connect(),
-					new Promise<null>((resolve) => setTimeout(() => resolve(null), CONNECT_TIMEOUT_MS)),
-				]);
-				if (client.isReady) {
-					state.client = client;
-					return client;
-				}
-				return null;
-			} catch {
-				return null;
-			} finally {
-				state.connecting = null;
-			}
-		})();
-	}
-	return state.connecting;
+	const client = state.client ?? createSharedClient();
+	if (client.isReady) return Promise.resolve(client);
+	// After the first connect, a not-ready client is reconnecting in the background: skip Redis for now.
+	if (!state.connecting) return Promise.resolve(null);
+	return withTimeout(state.connecting, CONNECT_TIMEOUT_MS, null);
 }
 
 async function ready(): Promise<RedisClientType | null> {

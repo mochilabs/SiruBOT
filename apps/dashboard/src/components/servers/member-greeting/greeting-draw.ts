@@ -1,3 +1,4 @@
+import { BoundedMap } from "@sirubot/utils/boundedMap";
 import {
 	GREETING_CARD_H,
 	GREETING_CARD_W,
@@ -23,7 +24,12 @@ function sampleGreetingText(text: string, guildName = ""): string {
 		.replaceAll("{멤버수}", "1");
 }
 
-const imageCache = new Map<string, HTMLImageElement | null>();
+// Uploads arrive as data URIs, used once and heavy to keep: only URL sources are cached.
+const imageCache = new BoundedMap<string, HTMLImageElement | null>(16);
+
+function rememberImage(src: string, img: HTMLImageElement | null): void {
+	if (!src.startsWith("data:")) imageCache.set(src, img);
+}
 
 export function loadImage(src: string): Promise<HTMLImageElement | null> {
 	const cached = imageCache.get(src);
@@ -31,11 +37,11 @@ export function loadImage(src: string): Promise<HTMLImageElement | null> {
 	return new Promise((resolve) => {
 		const img = new Image();
 		img.onload = () => {
-			imageCache.set(src, img);
+			rememberImage(src, img);
 			resolve(img);
 		};
 		img.onerror = () => {
-			imageCache.set(src, null);
+			rememberImage(src, null);
 			resolve(null);
 		};
 		img.src = src;
