@@ -68,7 +68,7 @@ export function Footer() {
 	return (
 		<footer className="overflow-hidden bg-surface-1 pb-(--bottom-chrome)">
 			<div className="mx-auto w-full max-w-7xl px-(--page-margin) pt-10 sm:pt-14">
-				<div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4">
+				<div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:flex sm:justify-between">
 					{linkGroups.map((group) => (
 						<nav key={group.title} aria-label={group.title} className="space-y-3">
 							<h2 className="text-sm font-bold text-foreground">{group.title}</h2>
