@@ -3,7 +3,7 @@ import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import type { Track } from 'lavalink-client';
 import { getUserQueuedTracks } from './autoPlayRelated.ts';
 import { nowPlayingTrack } from './player/nowPlaying.ts';
-import { requesterIdOf, requesterUsernameOf, resolveRequesterAvatarUrl, resolveRequesterName } from './requester.ts';
+import { isTtsClip, requesterIdOf, requesterUsernameOf, resolveRequesterAvatarUrl, resolveRequesterName } from './requester.ts';
 import type { CustomPlayer } from './player/customPlayer.ts';
 import { lavalinkConfig, type LavalinkDeps } from './deps.ts';
 
@@ -21,7 +21,7 @@ function summarizeTrack(track: CustomPlayer['queue']['current'], requesterName: 
 		author: track.info.author?.slice(0, 120) ?? '알 수 없는 아티스트',
 		durationMs: track.info.duration ?? 0,
 		artworkUrl: track.info.artworkUrl ?? null,
-		uri: track.info.uri ?? null,
+		uri: isTtsClip(track) ? null : (track.info.uri ?? null),
 		isStream: track.info.isStream ?? false,
 		requesterName
 	};
@@ -53,7 +53,7 @@ export function buildPlayerStatePayload(deps: LavalinkDeps, player: CustomPlayer
 		trackTitle: current?.info.title?.slice(0, 200) ?? null,
 		trackAuthor: current?.info.author?.slice(0, 120) ?? null,
 		artworkUrl: current?.info.artworkUrl ?? null,
-		trackUri: current?.info.uri ?? null,
+		trackUri: isTtsClip(current) ? null : (current?.info.uri ?? null),
 		isStream,
 		queue: queued.slice(0, PLAYER_STATE_QUEUE_MAX).map((track) => {
 			return summarizeTrack(

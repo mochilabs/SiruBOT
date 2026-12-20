@@ -22,6 +22,6 @@ export class TtsPanelButtonHandler extends InteractionHandler {
 			await applyTtsPanelUpdate(this.container, interaction, { enabled: !preset.enabled }, lang);
 			return;
 		}
-		await applyTtsPanelUpdate(this.container, interaction, { voice: null, channel: 'both', emotion: 'neutral' }, lang);
+		await applyTtsPanelUpdate(this.container, interaction, { voice: null, channel: 'both' }, lang);
 	}
 }

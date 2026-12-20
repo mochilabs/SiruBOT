@@ -4,7 +4,8 @@ import type { Track, UnresolvedTrack } from 'lavalink-client';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import type { Stoppable } from '../../../lib/lifecycle.ts';
 import { isTtsClip, TTS_CLIP_REQUESTER_ID, type AudioService, type CustomPlayer, type MixerService } from '../../music/index.ts';
-import { TtsClip, TtsError, type TtsService } from './ttsService.ts';
+import { resolveTtsVoiceId, TtsError, type TtsService, type TtsStream } from './ttsService.ts';
+import { redactTtsStreamUrls } from '../../../lib/ttsStreamUrl.ts';
 import type { TtsPronunciationService } from './ttsPronunciation.ts';
 import type { TtsAnnounceMode } from '../../../services/guildSettings/playback.ts';
 import { isChannelToggleActiveAnywhere, type ChannelToggle } from '@sirubot/utils/guildSettingsContract';
@@ -18,6 +19,8 @@ export const TTS_CLIP_MAX_CHARS = 200;
 export const TTS_SOLO_QUEUE_MAX = 5;
 export const TTS_OVERLAY_QUEUE_MAX = 5;
 const TTS_GUILD_CONCURRENT_SYNTH = 2;
+/** Re-prepare a queued clip whose router token expires within this window (TTL 60s, 5s grace after first GET). */
+const TTS_STREAM_REFRESH_MARGIN_MS = 10_000;
 export const TTS_GUILD_CHARS_PER_MIN = 1000;
 export const TTS_USER_CHARS_PER_MIN = 300;
 
@@ -28,13 +31,22 @@ interface MergeBatch {
 	timer: ReturnType<typeof setTimeout>;
 	/** 발화 시작 시점의 사용자 프리셋 — 병합된 메시지는 이 값으로 합성한다 */
 	preset?: TtsUserPreset;
+	/** 병합 창을 연 메시지 id — 재시도 때 같은 토큰을 받도록 idempotency key로 써요 */
+	messageId: string;
+}
+
+/** 한 번의 발화 요청 — 토큰이 만료되면 이 값으로 다시 prepare해요. */
+interface TtsUtterance {
+	text: string;
+	userId: string;
+	voiceId?: string;
+	idempotencyKey?: string;
+	channel: TtsChannel;
 }
 
 interface SoloClip {
-	url: string;
-	text: string;
-	/** 단독 재생은 메인 트랙이라 위치를 줄 수 없다 — 음악이 시작돼 오버레이로 넘어갈 때 쓴다 */
-	channel: TtsChannel;
+	utterance: TtsUtterance;
+	stream: TtsStream;
 }
 
 interface GuildTtsState {
@@ -60,7 +72,7 @@ export interface ChatTtsSettingsPort {
 
 export interface ChatTtsDeps {
 	logger: AppLogger;
-	tts: Pick<TtsService, 'synthesize' | 'isEnabled'>;
+	tts: Pick<TtsService, 'prepare' | 'isEnabled'>;
 	pronunciation: Pick<TtsPronunciationService, 'apply'>;
 	mixer: Pick<MixerService, 'getState' | 'clearAnnounceQueue' | 'announce'>;
 	playback: Pick<AudioService, 'ensurePlayback'>;
@@ -117,13 +129,13 @@ export class ChatTtsService implements Stoppable {
 			const timer = setTimeout(() => {
 				void this.flushBatch(guildId, batchKey);
 			}, TTS_MERGE_WINDOW_MS);
-			state.batches.set(batchKey, { parts: [text], startedAt: now, userId, timer, preset });
+			state.batches.set(batchKey, { parts: [text], startedAt: now, userId, timer, preset, messageId: message.id });
 			return;
 		}
 
 		// 첫 메시지는 지연 없이 바로 합성한다
 		state.lastSynthAt.set(userId, now);
-		this.enqueueSynthesis(guildId, text.slice(0, TTS_CLIP_MAX_CHARS), preset);
+		this.enqueueSynthesis(guildId, chatUtterance(text.slice(0, TTS_CLIP_MAX_CHARS), userId, message.id, preset));
 	}
 
 	/** 사용자당 분당 글자 예산을 차감한다 — 초과하면 false(메시지를 읽지 않는다) */
@@ -153,18 +165,21 @@ export class ChatTtsService implements Stoppable {
 		state.batches.delete(batchKey);
 		clearTimeout(batch.timer);
 		state.lastSynthAt.set(batch.userId, Date.now());
-		this.enqueueSynthesis(guildId, batch.parts.join(' ').slice(0, TTS_CLIP_MAX_CHARS), batch.preset);
+		this.enqueueSynthesis(
+			guildId,
+			chatUtterance(batch.parts.join(' ').slice(0, TTS_CLIP_MAX_CHARS), batch.userId, batch.messageId, batch.preset)
+		);
 	}
 
 	/** 합성 작업을 길드당 동시 2개 제한 아래로 넣고, dispatch는 메시지 순서대로 이어 붙인다. */
-	private enqueueSynthesis(guildId: string, text: string, preset?: TtsUserPreset): void {
+	private enqueueSynthesis(guildId: string, utterance: TtsUtterance): void {
 		const state = this.getGuildState(guildId);
 		const now = Date.now();
 		if (now - state.charWindow.start >= 60_000) {
 			state.charWindow.start = now;
 			state.charWindow.chars = 0;
 		}
-		state.charWindow.chars += text.length;
+		state.charWindow.chars += utterance.text.length;
 		if (state.charWindow.chars > TTS_GUILD_CHARS_PER_MIN) {
 			this.warnOnce(
 				guildId,
@@ -174,27 +189,25 @@ export class ChatTtsService implements Stoppable {
 			return;
 		}
 
-		const synth = this.withSynthSlot(state, async () =>
-			this.deps.tts.synthesize(await this.deps.pronunciation.apply(guildId, text), {
-				voice: preset?.voice ?? undefined,
-				emotion: preset?.emotion
-			})
-		);
+		const synth = this.withSynthSlot(state, async () => this.prepareStream(guildId, utterance));
 		// dispatch는 seq 순서로 이어 붙인다 — 합성은 병렬로 끝나도 재생 순서는 메시지 순서를 지킨다
 		state.dispatchChain = state.dispatchChain
 			.then(async () => {
 				if (this.stopped) return;
-				let clip: TtsClip;
+				let stream: TtsStream;
 				try {
-					clip = await synth;
+					stream = await synth;
 				} catch (error) {
 					const code = error instanceof TtsError ? error.code : 'error';
-					this.warnOnce(guildId, `synth:${code}`, `[chatTts] 합성 실패(${code}) — 클립을 버렸어요 (guild ${guildId}): ${error}`);
+					this.warnOnce(
+						guildId,
+						`synth:${code}`,
+						`[chatTts] 합성 실패(${code}) — 클립을 버렸어요 (guild ${guildId}): ${redactError(error)}`
+					);
 					return;
 				}
 				if (this.stopped) return;
-				this.logWarnings(guildId, clip);
-				await this.dispatchClip(guildId, clip, text, preset?.channel ?? 'both');
+				await this.dispatchClip(guildId, { utterance, stream });
 			})
 			.catch((error) => {
 				this.deps.logger.error(`[chatTts] dispatch failed (guild ${guildId}): ${error}`);
@@ -216,15 +229,46 @@ export class ChatTtsService implements Stoppable {
 	}
 
 	/** 모드를 dispatch 시점에 재판정한다 (명세 4.2) — 메인 트랙 유무로 오버레이/단독을 가른다. */
-	private async dispatchClip(guildId: string, clip: TtsClip, text: string, channel: TtsChannel): Promise<void> {
+	private async dispatchClip(guildId: string, clip: SoloClip): Promise<void> {
 		const player = this.deps.getPlayer(guildId);
 		if (!player) return; // 플레이어가 사라졌으면 클립은 조용히 소멸한다
-		const hasMusic = (!!player.queue.current && !isTtsClip(player.queue.current)) || player.queue.tracks.some((track) => !isTtsClip(track));
-		if (hasMusic) {
-			await this.dispatchOverlay(player, clip, channel);
+		if (hasMusic(player)) {
+			await this.dispatchOverlay(player, clip);
 			return;
 		}
-		await this.dispatchIdle(player, clip, text, channel);
+		await this.dispatchIdle(player, clip);
+	}
+
+	/** 발음 사전을 적용해 라우터 스트림을 준비해요. 언어 폴백은 원인별로 한 번만 warn해요. */
+	private async prepareStream(guildId: string, utterance: TtsUtterance, prefetch = false): Promise<TtsStream> {
+		const spoken = await this.deps.pronunciation.apply(guildId, utterance.text);
+		const stream = await this.deps.tts.prepare(spoken, {
+			voiceId: utterance.voiceId,
+			guildId,
+			userId: utterance.userId,
+			idempotencyKey: prefetch ? undefined : utterance.idempotencyKey,
+			prefetch
+		});
+		if (stream.fallbackFrom) {
+			this.warnOnce(
+				guildId,
+				`tts_fallback:${stream.fallbackFrom}`,
+				`[chatTts] 언어 폴백: ${stream.fallbackFrom} → ${stream.voiceId} (guild ${guildId})`
+			);
+		}
+		return stream;
+	}
+
+	/** 대기열에서 오래 기다린 클립은 토큰이 곧 만료되니 다시 준비해요. 실패하면 null(조용히 폐기). */
+	private async freshClip(guildId: string, clip: SoloClip): Promise<SoloClip | null> {
+		if (clip.stream.expiresAt - Date.now() > TTS_STREAM_REFRESH_MARGIN_MS) return clip;
+		try {
+			return { utterance: clip.utterance, stream: await this.prepareStream(guildId, clip.utterance, true) };
+		} catch (error) {
+			const code = error instanceof TtsError ? error.code : 'error';
+			this.warnOnce(guildId, `refresh:${code}`, `[chatTts] 만료된 클립 재준비 실패(${code}) (guild ${guildId}): ${redactError(error)}`);
+			return null;
+		}
 	}
 
 	/**
@@ -234,27 +278,37 @@ export class ChatTtsService implements Stoppable {
 	 * 음악이 재생 중이면 오버레이로 겹쳐 읽고, 없으면 플레이어 큐에 단독 재생해요
 	 * (dispatchClip의 판단을 그대로 재사용). 반환값은 예약/단독 재생 결과예요.
 	 */
-	public async speakNow(player: CustomPlayer, text: string, preset: TtsUserPreset): Promise<'overlay' | 'solo'> {
-		const spoken = await this.deps.pronunciation.apply(player.guildId, text);
-		const clip = await this.deps.tts.synthesize(spoken, { voice: preset.voice ?? undefined, emotion: preset.emotion });
-		const hasMusic = (!!player.queue.current && !isTtsClip(player.queue.current)) || player.queue.tracks.some((track) => !isTtsClip(track));
-		if (hasMusic) {
-			await this.dispatchOverlay(player, clip, preset.channel, true);
-			return 'overlay';
+	public async speakNow(
+		player: CustomPlayer,
+		text: string,
+		preset: TtsUserPreset,
+		options: { userId: string; voiceOverride?: string; idempotencyKey?: string }
+	): Promise<{ mode: 'overlay' | 'solo'; voiceId: string }> {
+		const utterance: TtsUtterance = {
+			text,
+			userId: options.userId,
+			voiceId: resolveTtsVoiceId({ override: options.voiceOverride, user: preset.voice }),
+			idempotencyKey: options.idempotencyKey,
+			channel: preset.channel
+		};
+		const clip: SoloClip = { utterance, stream: await this.prepareStream(player.guildId, utterance) };
+		if (hasMusic(player)) {
+			await this.dispatchOverlay(player, clip, true);
+			return { mode: 'overlay', voiceId: clip.stream.voiceId };
 		}
-		await this.dispatchIdle(player, clip, text, preset.channel, true);
-		return 'solo';
+		await this.dispatchIdle(player, clip, true);
+		return { mode: 'solo', voiceId: clip.stream.voiceId };
 	}
 
 	/** 오버레이: mixer announce로 음악 위에 겹쳐 읽는다 (큐잉·순차는 mixer가 담당). */
-	private async dispatchOverlay(player: CustomPlayer, clip: TtsClip, channel: TtsChannel, reportFailure = false): Promise<void> {
+	private async dispatchOverlay(player: CustomPlayer, clip: SoloClip, reportFailure = false): Promise<void> {
 		const state = await this.deps.mixer.getState(player).catch(() => null);
 		if ((state?.announcementsQueued ?? 0) >= TTS_OVERLAY_QUEUE_MAX) {
 			this.warnOnce(player.guildId, 'overlay_overflow', `[chatTts] 안내 대기열 초과 (guild ${player.guildId})`);
 			if (reportFailure) throw new TtsError('queue_full', '음성 안내가 밀려 있어요. 잠시 후 다시 말하기를 실행해 주세요.');
 			return;
 		}
-		await this.speakOverlay(player, clip.url, channel, reportFailure);
+		await this.speakOverlay(player, clip.stream.streamUrl, clip.utterance.channel, reportFailure);
 	}
 
 	/**
@@ -274,7 +328,7 @@ export class ChatTtsService implements Stoppable {
 			}
 			await this.deps.mixer.announce(player, url, duckLevel, mode === 'parallel' ? 'parallel' : 'sequential', channel);
 		} catch (error) {
-			this.deps.logger.warn(`[chatTts] 오버레이 예약 실패 (guild ${player.guildId}): ${error}`);
+			this.deps.logger.warn(`[chatTts] 오버레이 예약 실패 (guild ${player.guildId}): ${redactError(error)}`);
 			if (reportFailure) throw new TtsError('playback_failed', '음성을 재생하지 못했어요. 잠시 후 다시 시도해 주세요.');
 		}
 	}
@@ -283,14 +337,14 @@ export class ChatTtsService implements Stoppable {
 	 * 메인이 빈 상태 — mixer 0.5+는 무음 캐리어로 공지를 흘려 스테레오 위치까지 지킨다.
 	 * 이미 단독 클립이 이어지는 중이면 기존 단독 경로로 이어 붙인다.
 	 */
-	private async dispatchIdle(player: CustomPlayer, clip: TtsClip, text: string, channel: TtsChannel, reportFailure = false): Promise<void> {
+	private async dispatchIdle(player: CustomPlayer, clip: SoloClip, reportFailure = false): Promise<void> {
 		const state = this.getGuildState(player.guildId);
 		const soloActive = isTtsClip(player.queue.current) || state.soloQueue.length > 0;
 		if (!soloActive) {
-			await this.dispatchOverlay(player, clip, channel, reportFailure);
+			await this.dispatchOverlay(player, clip, reportFailure);
 			return;
 		}
-		await this.dispatchSolo(player, { url: clip.url, text, channel }, reportFailure);
+		await this.dispatchSolo(player, clip, reportFailure);
 	}
 
 	/** 단독: 클립을 메인 플레이어 트랙으로 재생한다. 이미 클립이 이어지는 중이면 내부 큐에 쌓는다. */
@@ -320,7 +374,7 @@ export class ChatTtsService implements Stoppable {
 			await player.queue.add(track);
 			await this.deps.playback.ensurePlayback(player);
 		} catch (error) {
-			this.deps.logger.warn(`[chatTts] 단독 재생 시작 실패 (guild ${player.guildId}): ${error}`);
+			this.deps.logger.warn(`[chatTts] 단독 재생 시작 실패 (guild ${player.guildId}): ${redactError(error)}`);
 			if (reportFailure) throw new TtsError('playback_failed', '음성을 재생하지 못했어요. 잠시 후 다시 시도해 주세요.');
 		}
 	}
@@ -333,13 +387,14 @@ export class ChatTtsService implements Stoppable {
 		const state = this.guildStates.get(player.guildId);
 		if (!state) return false;
 		while (state.soloQueue.length > 0) {
-			const clip = state.soloQueue.shift()!;
+			const clip = await this.freshClip(player.guildId, state.soloQueue.shift()!);
+			if (!clip) continue;
 			const track = await this.resolveTtsClip(player, clip);
 			if (!track) continue;
 			try {
 				await player.queue.add(track);
 			} catch (error) {
-				this.warnOnce(player.guildId, 'seed_failed', `[chatTts] 클립 큐 추가 실패 (guild ${player.guildId}): ${error}`);
+				this.warnOnce(player.guildId, 'seed_failed', `[chatTts] 클립 큐 추가 실패 (guild ${player.guildId}): ${redactError(error)}`);
 				continue;
 			}
 			return true;
@@ -352,8 +407,9 @@ export class ChatTtsService implements Stoppable {
 		const state = this.guildStates.get(player.guildId);
 		if (!state || state.soloQueue.length === 0) return;
 		const clips = state.soloQueue.splice(0, state.soloQueue.length);
-		for (const clip of clips) {
-			await this.speakOverlay(player, clip.url, clip.channel);
+		for (const queued of clips) {
+			const clip = await this.freshClip(player.guildId, queued);
+			if (clip) await this.speakOverlay(player, clip.stream.streamUrl, clip.utterance.channel);
 		}
 	}
 
@@ -436,16 +492,16 @@ export class ChatTtsService implements Stoppable {
 	/** 클립 공개 URL을 Lavalink 트랙으로 resolve하고 제목을 붙인다. 실패 시 null (조용히 폐기). */
 	private async resolveTtsClip(player: CustomPlayer, clip: SoloClip): Promise<Track | null> {
 		try {
-			const result = await player.search({ query: clip.url }, { id: TTS_CLIP_REQUESTER_ID, username: '채팅 TTS' });
+			const result = await player.search({ query: clip.stream.streamUrl }, { id: TTS_CLIP_REQUESTER_ID, username: '채팅 TTS' });
 			const track = result?.tracks?.[0] as Track | undefined;
 			if (!track) {
 				this.warnOnce(player.guildId, 'resolve_empty', `[chatTts] 클립 resolve 결과가 비었어요 (guild ${player.guildId})`);
 				return null;
 			}
-			track.info.title = `TTS: ${clip.text.slice(0, 20)}`;
+			track.info.title = `TTS: ${clip.utterance.text.slice(0, 20)}`;
 			return track;
 		} catch (error) {
-			this.warnOnce(player.guildId, 'resolve_failed', `[chatTts] 클립 resolve 실패 (guild ${player.guildId}): ${error}`);
+			this.warnOnce(player.guildId, 'resolve_failed', `[chatTts] 클립 resolve 실패 (guild ${player.guildId}): ${redactError(error)}`);
 			return null;
 		}
 	}
@@ -478,13 +534,6 @@ export class ChatTtsService implements Stoppable {
 		return state;
 	}
 
-	/** 서버가 알려 준 폴백(다른 언어 목소리·엔진 교체)은 원인별로 1회만 warn한다 */
-	private logWarnings(guildId: string, clip: TtsClip): void {
-		for (const warning of clip.warnings) {
-			this.warnOnce(guildId, `tts_warning:${warning}`, `[chatTts] siru_tts 폴백: ${warning} (guild ${guildId})`);
-		}
-	}
-
 	private warnOnce(guildId: string, cause: string, message: string): void {
 		const key = `${guildId}:${cause}`;
 		if (this.warned.has(key)) {
@@ -494,4 +543,23 @@ export class ChatTtsService implements Stoppable {
 		this.warned.set(key, true);
 		this.deps.logger.warn(message);
 	}
+}
+
+function hasMusic(player: CustomPlayer): boolean {
+	return (!!player.queue.current && !isTtsClip(player.queue.current)) || player.queue.tracks.some((track) => !isTtsClip(track));
+}
+
+function chatUtterance(text: string, userId: string, messageId: string, preset?: TtsUserPreset): TtsUtterance {
+	return {
+		text,
+		userId,
+		voiceId: resolveTtsVoiceId({ user: preset?.voice }),
+		idempotencyKey: `msg-${messageId}`,
+		channel: preset?.channel ?? 'both'
+	};
+}
+
+/** Lavalink and mixer errors can echo the clip identifier, which is a bearer URL. */
+function redactError(error: unknown): string {
+	return redactTtsStreamUrls(String(error));
 }

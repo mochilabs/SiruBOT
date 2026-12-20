@@ -49,7 +49,6 @@ const botEnvSchema = z.object({
 	CHAT_STREAM_UPDATE_MS: optionalNumber,
 	ENABLE_THINK_TOKEN: z.string().optional(),
 	SIRU_TTS_URL: z.string().optional(),
-	SIRU_TTS_DEFAULT_VOICE: z.string().optional(),
 	SIRU_MOJI_URL: z.string().optional(),
 	SIRU_MOJI_AUTH_KEY: z.string().optional(),
 	SEARXNG_BASE_URL: z.string().optional(),
@@ -138,7 +137,6 @@ export interface Config {
 	};
 	readonly tts: {
 		readonly url: string;
-		readonly defaultVoice: string | null;
 	};
 	readonly moji: {
 		readonly url: string;
@@ -214,7 +212,6 @@ export function loadConfig(env: RawEnv): Config {
 	validateEnv(env);
 	assertPrivateDataKey(env);
 
-	const ttsDefaultVoice = (env.SIRU_TTS_DEFAULT_VOICE ?? '').trim();
 	const lavalinkHostsRaw = requiredRaw(env, 'LAVALINK_HOSTS');
 	const lavalinkDefaultPassword = env.LAVALINK_DEFAULT_PASSWORD || '';
 	const parsedLavalink = parseLavalinkHosts(lavalinkHostsRaw, lavalinkDefaultPassword);
@@ -277,8 +274,7 @@ export function loadConfig(env: RawEnv): Config {
 			contextTokenBudget: parseContextTokenBudget(env.CHAT_CONTEXT_TOKEN_BUDGET)
 		}),
 		tts: Object.freeze({
-			url: trimUrl(env.SIRU_TTS_URL ?? ''),
-			defaultVoice: ttsDefaultVoice || null
+			url: trimUrl(env.SIRU_TTS_URL ?? '')
 		}),
 		moji: Object.freeze({
 			url: trimUrl(env.SIRU_MOJI_URL ?? ''),

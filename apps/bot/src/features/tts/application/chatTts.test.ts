@@ -4,12 +4,13 @@ import { TTS_CLIP_REQUESTER_ID, type CustomPlayer } from '../../music/index.ts';
 import { setConfigForTesting } from '../../../lib/config.ts';
 import { makeTestConfig } from '../../../lib/config.testing.ts';
 import { getTtsConfig } from '../ttsConfig.ts';
+import type { TtsStream } from './ttsService.ts';
 import type { Message, User } from 'discord.js';
 import type { Track } from 'lavalink-client';
 
 const mocks = vi.hoisted(() => ({
 	logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
-	ttsService: { synthesize: vi.fn() },
+	ttsService: { prepare: vi.fn() },
 	mixerService: { getState: vi.fn(), announce: vi.fn(), clearAnnounceQueue: vi.fn() },
 	audioService: { ensurePlayback: vi.fn() },
 	guildPlayback: { getTtsDuck: vi.fn(), getTtsAnnounceMode: vi.fn() },
@@ -20,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 
 const deps = {
 	logger: mocks.logger,
-	tts: { synthesize: mocks.ttsService.synthesize, isEnabled: () => getTtsConfig() !== null },
+	tts: { prepare: mocks.ttsService.prepare, isEnabled: () => getTtsConfig() !== null },
 	pronunciation: mocks.ttsPronunciation,
 	mixer: mocks.mixerService,
 	playback: mocks.audioService,
@@ -35,7 +36,7 @@ const deps = {
 function ttsTrack(encoded: string, title = 'x'): Track {
 	return {
 		encoded,
-		info: { title, identifier: `https://tts.example/v1/shared/${encoded}` },
+		info: { title, identifier: `https://tts.example/tts/stream/${encoded}` },
 		requester: { id: TTS_CLIP_REQUESTER_ID, username: '채팅 TTS' }
 	} as unknown as Track;
 }
@@ -67,8 +68,9 @@ function makePlayer() {
 	};
 }
 
-function makeMessage(overrides: { guildId?: string; channelId?: string; userId?: string; content?: string } = {}): Message<true> {
+function makeMessage(overrides: { id?: string; guildId?: string; channelId?: string; userId?: string; content?: string } = {}): Message<true> {
 	return {
+		id: overrides.id ?? 'm1',
 		guildId: overrides.guildId ?? 'guild-1',
 		channelId: overrides.channelId ?? 'channel-1',
 		content: overrides.content ?? '안녕하세요',
@@ -78,8 +80,16 @@ function makeMessage(overrides: { guildId?: string; channelId?: string; userId?:
 	} as unknown as Message<true>;
 }
 
-function clip(url: string) {
-	return { url, expiresIn: 600, format: 'wav', cache: 'miss', durationMs: 100, warnings: [] as string[] };
+function stream(url: string, overrides: Partial<TtsStream> = {}): TtsStream {
+	return {
+		streamUrl: url,
+		streamId: 'sid',
+		expiresAt: Date.now() + 600_000,
+		voiceId: 'voice-default',
+		backend: 'edge',
+		fallbackFrom: null,
+		...overrides
+	};
 }
 
 /** 비동기 체인(dispatch chain)을 비운다 — fake 타이머 여부에 맞춰 동작한다 */
@@ -106,8 +116,8 @@ beforeEach(() => {
 	mocks.mixerService.announce.mockResolvedValue({ guildId: 'guild-1', id: 1, position: 1, queueLength: 1 });
 	mocks.mixerService.getState.mockResolvedValue({ announcementsQueued: 0 });
 	mocks.audioService.ensurePlayback.mockResolvedValue(undefined);
-	mocks.ttsService.synthesize.mockImplementation(async (text: string) =>
-		clip(`https://tts.example/v1/shared/${encodeURIComponent(text.slice(0, 8))}`)
+	mocks.ttsService.prepare.mockImplementation(async (text: string) =>
+		stream(`https://tts.example/tts/stream/${encodeURIComponent(text.slice(0, 8))}`)
 	);
 	mocks.ttsPronunciation.apply.mockImplementation(async (_guildId: string, text: string) => text);
 	mocks.audio.getPlayer.mockReturnValue(undefined);
@@ -174,7 +184,7 @@ describe('preprocessTtsText (명세 4.5 전처리 표)', () => {
 });
 
 describe('ChatTtsService — 병합 창·간격 (명세 4.4)', () => {
-	it('synthesizes the first message immediately without a merge delay', async () => {
+	it('prepares the first message immediately without a merge delay', async () => {
 		const service = new ChatTtsService(deps);
 		const player = makePlayer();
 		mocks.audio.getPlayer.mockReturnValue(player);
@@ -182,7 +192,13 @@ describe('ChatTtsService — 병합 창·간격 (명세 4.4)', () => {
 		await service.handleMessage(makeMessage(), '첫 메시지');
 		await flushAsync();
 
-		expect(mocks.ttsService.synthesize).toHaveBeenCalledWith('첫 메시지', { voice: undefined });
+		expect(mocks.ttsService.prepare).toHaveBeenCalledWith('첫 메시지', {
+			voiceId: undefined,
+			guildId: 'guild-1',
+			userId: 'user-1',
+			idempotencyKey: 'msg-m1',
+			prefetch: false
+		});
 	});
 
 	it('merges messages arriving inside the 3s window into one clip', async () => {
@@ -195,11 +211,17 @@ describe('ChatTtsService — 병합 창·간격 (명세 4.4)', () => {
 		await flushAsync();
 		await service.handleMessage(makeMessage(), '두 번째');
 		await service.handleMessage(makeMessage(), '세 번째');
-		expect(mocks.ttsService.synthesize).toHaveBeenCalledTimes(1);
+		expect(mocks.ttsService.prepare).toHaveBeenCalledTimes(1);
 
 		await vi.advanceTimersByTimeAsync(TTS_MERGE_WINDOW_MS);
-		expect(mocks.ttsService.synthesize).toHaveBeenCalledTimes(2);
-		expect(mocks.ttsService.synthesize).toHaveBeenLastCalledWith('두 번째 세 번째', { voice: undefined });
+		expect(mocks.ttsService.prepare).toHaveBeenCalledTimes(2);
+		expect(mocks.ttsService.prepare).toHaveBeenLastCalledWith('두 번째 세 번째', {
+			voiceId: undefined,
+			guildId: 'guild-1',
+			userId: 'user-1',
+			idempotencyKey: 'msg-m1',
+			prefetch: false
+		});
 	});
 
 	it('stop() clears pending merge-window timers and ignores later messages', async () => {
@@ -212,17 +234,17 @@ describe('ChatTtsService — 병합 창·간격 (명세 4.4)', () => {
 		await flushAsync();
 		await service.handleMessage(makeMessage(), '두 번째');
 		expect(vi.getTimerCount()).toBeGreaterThan(0);
-		expect(mocks.ttsService.synthesize).toHaveBeenCalledTimes(1);
+		expect(mocks.ttsService.prepare).toHaveBeenCalledTimes(1);
 
 		await service.stop();
 		expect(vi.getTimerCount()).toBe(0);
 		await service.handleMessage(makeMessage(), '세 번째');
 		expect(vi.getTimerCount()).toBe(0);
 		await vi.advanceTimersByTimeAsync(TTS_MERGE_WINDOW_MS * 2);
-		expect(mocks.ttsService.synthesize).toHaveBeenCalledTimes(1);
+		expect(mocks.ttsService.prepare).toHaveBeenCalledTimes(1);
 	});
 
-	it('passes the user voice to synthesize', async () => {
+	it('passes the user voice to prepare', async () => {
 		const service = new ChatTtsService(deps);
 		const player = makePlayer();
 		mocks.audio.getPlayer.mockReturnValue(player);
@@ -230,12 +252,17 @@ describe('ChatTtsService — 병합 창·간격 (명세 4.4)', () => {
 		await service.handleMessage(makeMessage(), '프리셋 적용', {
 			enabled: true,
 			voice: 'edge:ko-KR-YoonNeural',
-			channel: 'both',
-			emotion: 'happy'
+			channel: 'both'
 		});
 		await flushAsync();
 
-		expect(mocks.ttsService.synthesize).toHaveBeenCalledWith('프리셋 적용', { voice: 'edge:ko-KR-YoonNeural', emotion: 'happy' });
+		expect(mocks.ttsService.prepare).toHaveBeenCalledWith('프리셋 적용', {
+			voiceId: 'edge:ko-KR-YoonNeural',
+			guildId: 'guild-1',
+			userId: 'user-1',
+			idempotencyKey: 'msg-m1',
+			prefetch: false
+		});
 	});
 
 	it('drops a user message once their per-minute character budget is spent, without affecting others', async () => {
@@ -251,8 +278,14 @@ describe('ChatTtsService — 병합 창·간격 (명세 4.4)', () => {
 		await service.handleMessage(makeMessage({ userId: 'other' }), '다른 사람');
 		await flushAsync();
 
-		expect(mocks.ttsService.synthesize).toHaveBeenCalledTimes(2);
-		expect(mocks.ttsService.synthesize).toHaveBeenLastCalledWith('다른 사람', { voice: undefined });
+		expect(mocks.ttsService.prepare).toHaveBeenCalledTimes(2);
+		expect(mocks.ttsService.prepare).toHaveBeenLastCalledWith('다른 사람', {
+			voiceId: undefined,
+			guildId: 'guild-1',
+			userId: 'other',
+			idempotencyKey: 'msg-m1',
+			prefetch: false
+		});
 	});
 
 	it('carries the preset of the batch-seeding message through a merge batch', async () => {
@@ -263,13 +296,16 @@ describe('ChatTtsService — 병합 창·간격 (명세 4.4)', () => {
 
 		await service.handleMessage(makeMessage(), '첫 발화');
 		await flushAsync();
-		await service.handleMessage(makeMessage(), '배치 시작', { enabled: true, voice: 'melo:KR', channel: 'both', emotion: 'neutral' });
+		await service.handleMessage(makeMessage(), '배치 시작', { enabled: true, voice: 'melo:KR', channel: 'both' });
 		await service.handleMessage(makeMessage(), '이어 말하기');
 		await vi.advanceTimersByTimeAsync(TTS_MERGE_WINDOW_MS);
 
-		expect(mocks.ttsService.synthesize).toHaveBeenLastCalledWith('배치 시작 이어 말하기', {
-			voice: 'melo:KR',
-			emotion: 'neutral'
+		expect(mocks.ttsService.prepare).toHaveBeenLastCalledWith('배치 시작 이어 말하기', {
+			voiceId: 'melo:KR',
+			guildId: 'guild-1',
+			userId: 'user-1',
+			idempotencyKey: 'msg-m1',
+			prefetch: false
 		});
 	});
 
@@ -287,7 +323,7 @@ describe('ChatTtsService — 병합 창·간격 (명세 4.4)', () => {
 		await service.handleMessage(makeMessage(), '창 밖 입력');
 		await flushAsync();
 
-		expect(mocks.ttsService.synthesize).toHaveBeenCalledTimes(1);
+		expect(mocks.ttsService.prepare).toHaveBeenCalledTimes(1);
 		expect(mocks.logger.warn).toHaveBeenCalled();
 	});
 
@@ -299,7 +335,7 @@ describe('ChatTtsService — 병합 창·간격 (명세 4.4)', () => {
 		await service.handleMessage(makeMessage(), '글자'.repeat(250));
 		await flushAsync();
 
-		const text = mocks.ttsService.synthesize.mock.calls[0][0] as string;
+		const text = mocks.ttsService.prepare.mock.calls[0][0] as string;
 		expect(text).toHaveLength(TTS_CLIP_MAX_CHARS);
 	});
 });
@@ -327,7 +363,7 @@ describe('ChatTtsService — 모드 결정 (명세 4.2)', () => {
 		player.queue.current = musicTrack('music');
 		mocks.audio.getPlayer.mockReturnValue(player);
 
-		await service.handleMessage(makeMessage(), '왼쪽에서 읽어줘', { enabled: true, voice: null, channel: 'left', emotion: 'neutral' });
+		await service.handleMessage(makeMessage(), '왼쪽에서 읽어줘', { enabled: true, voice: null, channel: 'left' });
 		await flushAsync();
 
 		expect(mocks.mixerService.announce).toHaveBeenCalledWith(player, expect.stringContaining('https://tts.example'), 0.35, 'sequential', 'left');
@@ -366,7 +402,7 @@ describe('ChatTtsService — 모드 결정 (명세 4.2)', () => {
 		mocks.audio.getPlayer.mockReturnValue(player);
 		mocks.guildPlayback.getTtsDuck.mockResolvedValue(0.35);
 
-		await service.handleMessage(makeMessage(), '노래 없이 읽기', { enabled: true, voice: null, channel: 'right', emotion: 'neutral' });
+		await service.handleMessage(makeMessage(), '노래 없이 읽기', { enabled: true, voice: null, channel: 'right' });
 		await flushAsync();
 
 		expect(mocks.mixerService.announce).toHaveBeenCalledWith(player, expect.stringContaining('https://tts.example'), 0.35, 'sequential', 'right');
@@ -405,7 +441,7 @@ describe('ChatTtsService — 스로틀·주문 (명세 4.4)', () => {
 		}
 
 		// 200자 * 6 = 1200 > 1000 — 6번째부터 버려진다
-		expect(mocks.ttsService.synthesize).toHaveBeenCalledTimes(5);
+		expect(mocks.ttsService.prepare).toHaveBeenCalledTimes(5);
 		expect(mocks.logger.warn).toHaveBeenCalled();
 	});
 
@@ -415,23 +451,23 @@ describe('ChatTtsService — 스로틀·주문 (명세 4.4)', () => {
 		player.queue.current = musicTrack('music');
 		mocks.audio.getPlayer.mockReturnValue(player);
 
-		const first = deferred<ReturnType<typeof clip>>();
-		const second = deferred<ReturnType<typeof clip>>();
-		mocks.ttsService.synthesize.mockImplementationOnce(() => first.promise).mockImplementationOnce(() => second.promise);
+		const first = deferred<TtsStream>();
+		const second = deferred<TtsStream>();
+		mocks.ttsService.prepare.mockImplementationOnce(() => first.promise).mockImplementationOnce(() => second.promise);
 
 		await service.handleMessage(makeMessage({ userId: 'user-a' }), '첫째');
 		await flushAsync();
 		await service.handleMessage(makeMessage({ userId: 'user-b' }), '둘째');
 		await flushAsync();
 
-		second.resolve(clip('https://tts.example/v1/shared/second'));
+		second.resolve(stream('https://tts.example/tts/stream/second'));
 		await flushAsync();
-		first.resolve(clip('https://tts.example/v1/shared/first'));
+		first.resolve(stream('https://tts.example/tts/stream/first'));
 		await flushAsync();
 
 		expect(mocks.mixerService.announce.mock.calls.map((call) => call[1])).toEqual([
-			'https://tts.example/v1/shared/first',
-			'https://tts.example/v1/shared/second'
+			'https://tts.example/tts/stream/first',
+			'https://tts.example/tts/stream/second'
 		]);
 	});
 
@@ -440,26 +476,26 @@ describe('ChatTtsService — 스로틀·주문 (명세 4.4)', () => {
 		const player = makePlayer();
 		mocks.audio.getPlayer.mockReturnValue(player);
 
-		const gates = [deferred<ReturnType<typeof clip>>(), deferred<ReturnType<typeof clip>>(), deferred<ReturnType<typeof clip>>()];
+		const gates = [deferred<TtsStream>(), deferred<TtsStream>(), deferred<TtsStream>()];
 		let call = 0;
-		mocks.ttsService.synthesize.mockImplementation(() => gates[call++].promise);
+		mocks.ttsService.prepare.mockImplementation(() => gates[call++].promise);
 
 		for (const userId of ['user-a', 'user-b', 'user-c']) {
 			await service.handleMessage(makeMessage({ userId }), '동시 합성');
 			await flushAsync();
 		}
-		expect(mocks.ttsService.synthesize).toHaveBeenCalledTimes(2);
+		expect(mocks.ttsService.prepare).toHaveBeenCalledTimes(2);
 
-		gates[0].resolve(clip('https://tts.example/v1/shared/1'));
+		gates[0].resolve(stream('https://tts.example/tts/stream/1'));
 		await flushAsync();
-		expect(mocks.ttsService.synthesize).toHaveBeenCalledTimes(3);
+		expect(mocks.ttsService.prepare).toHaveBeenCalledTimes(3);
 	});
 
 	it('silently drops the clip when synthesis fails', async () => {
 		const service = new ChatTtsService(deps);
 		const player = makePlayer();
 		mocks.audio.getPlayer.mockReturnValue(player);
-		mocks.ttsService.synthesize.mockRejectedValue(new Error('quota'));
+		mocks.ttsService.prepare.mockRejectedValue(new Error('quota'));
 
 		await expect(service.handleMessage(makeMessage(), '실패')).resolves.toBeUndefined();
 		await flushAsync();
@@ -576,5 +612,135 @@ describe('ChatTtsService — 단독 큐 drain·scrub·keep-alive', () => {
 		} finally {
 			setConfigForTesting(null);
 		}
+	});
+});
+
+describe('ChatTtsService — v3 stream 수명·idempotency·로그', () => {
+	async function queueSoloClip(service: ChatTtsService, player: ReturnType<typeof makePlayer>, userId: string, text: string) {
+		await service.handleMessage(makeMessage({ userId }), text);
+		await flushAsync();
+		void player;
+	}
+
+	it('uses the first message id of a merged batch as the idempotency key', async () => {
+		vi.useFakeTimers();
+		const service = new ChatTtsService(deps);
+		mocks.audio.getPlayer.mockReturnValue(makePlayer());
+
+		await service.handleMessage(makeMessage({ id: 'first' }), '첫 발화');
+		await flushAsync();
+		await service.handleMessage(makeMessage({ id: 'batch-a' }), '배치 하나');
+		await service.handleMessage(makeMessage({ id: 'batch-b' }), '배치 둘');
+		await vi.advanceTimersByTimeAsync(TTS_MERGE_WINDOW_MS);
+
+		expect(mocks.ttsService.prepare).toHaveBeenLastCalledWith(
+			'배치 하나 배치 둘',
+			expect.objectContaining({ idempotencyKey: 'msg-batch-a', prefetch: false })
+		);
+	});
+
+	it('re-prepares an expiring queued clip with prefetch and no idempotency key before seeding', async () => {
+		const service = new ChatTtsService(deps);
+		const player = makePlayer();
+		player.queue.current = ttsTrack('enc-playing');
+		mocks.audio.getPlayer.mockReturnValue(player);
+		mocks.ttsService.prepare.mockResolvedValueOnce(stream('https://tts.example/tts/stream/old', { expiresAt: Date.now() + 5_000 }));
+		await queueSoloClip(service, player, 'user-a', '곧 만료');
+
+		player.queue.current = null;
+		mocks.ttsService.prepare.mockResolvedValueOnce(stream('https://tts.example/tts/stream/fresh'));
+		expect(await service.seedNextSoloClip(player)).toBe(true);
+
+		expect(mocks.ttsService.prepare).toHaveBeenCalledTimes(2);
+		expect(mocks.ttsService.prepare).toHaveBeenLastCalledWith('곧 만료', {
+			voiceId: undefined,
+			guildId: 'guild-1',
+			userId: 'user-a',
+			idempotencyKey: undefined,
+			prefetch: true
+		});
+		expect(player.search).toHaveBeenCalledWith({ query: 'https://tts.example/tts/stream/fresh' }, expect.anything());
+	});
+
+	it('does not re-prepare a queued clip that is not about to expire', async () => {
+		const service = new ChatTtsService(deps);
+		const player = makePlayer();
+		player.queue.current = ttsTrack('enc-playing');
+		mocks.audio.getPlayer.mockReturnValue(player);
+		await queueSoloClip(service, player, 'user-a', '충분히 남음');
+
+		player.queue.current = null;
+		expect(await service.seedNextSoloClip(player)).toBe(true);
+
+		expect(mocks.ttsService.prepare).toHaveBeenCalledTimes(1);
+	});
+
+	it('skips an expiring clip whose re-prepare fails and tries the next one', async () => {
+		const service = new ChatTtsService(deps);
+		const player = makePlayer();
+		player.queue.current = ttsTrack('enc-playing');
+		mocks.audio.getPlayer.mockReturnValue(player);
+		mocks.ttsService.prepare.mockResolvedValueOnce(stream('https://tts.example/tts/stream/old', { expiresAt: Date.now() + 1_000 }));
+		await queueSoloClip(service, player, 'user-a', '만료 임박');
+		await queueSoloClip(service, player, 'user-b', '멀쩡한 클립');
+
+		player.queue.current = null;
+		mocks.ttsService.prepare.mockRejectedValueOnce(new Error('router down'));
+		expect(await service.seedNextSoloClip(player)).toBe(true);
+
+		expect(player.search).toHaveBeenCalledTimes(1);
+		expect(player.search.mock.calls[0][0].query).toContain('tts/stream/');
+		expect(player.queue.add.mock.calls[0][0].info.title).toBe('TTS: 멀쩡한 클립');
+	});
+
+	it('announces the refreshed URL when draining an expiring clip', async () => {
+		const service = new ChatTtsService(deps);
+		const player = makePlayer();
+		player.queue.current = ttsTrack('enc-playing');
+		mocks.audio.getPlayer.mockReturnValue(player);
+		mocks.guildPlayback.getTtsDuck.mockResolvedValue(0.35);
+		mocks.ttsService.prepare.mockResolvedValueOnce(stream('https://tts.example/tts/stream/old', { expiresAt: Date.now() + 2_000 }));
+		await queueSoloClip(service, player, 'user-a', '드레인');
+
+		mocks.ttsService.prepare.mockResolvedValueOnce(stream('https://tts.example/tts/stream/fresh'));
+		await service.drainSoloQueueToAnnounce(player);
+
+		expect(mocks.ttsService.prepare).toHaveBeenLastCalledWith('드레인', expect.objectContaining({ prefetch: true, idempotencyKey: undefined }));
+		expect(mocks.mixerService.announce).toHaveBeenCalledTimes(1);
+		expect(mocks.mixerService.announce.mock.calls[0][1]).toBe('https://tts.example/tts/stream/fresh');
+	});
+
+	it('warns once per fallback cause even when it repeats', async () => {
+		const service = new ChatTtsService(deps);
+		mocks.audio.getPlayer.mockReturnValue(makePlayer());
+		mocks.ttsService.prepare.mockImplementation(async () => stream('https://tts.example/tts/stream/fb', { fallbackFrom: 'ko-voice' }));
+
+		await service.handleMessage(makeMessage({ userId: 'user-a' }), '하나');
+		await flushAsync();
+		await service.handleMessage(makeMessage({ userId: 'user-b' }), '둘');
+		await flushAsync();
+
+		const fallbackWarns = mocks.logger.warn.mock.calls.filter(([message]) => String(message).includes('언어 폴백'));
+		expect(mocks.ttsService.prepare).toHaveBeenCalledTimes(2);
+		expect(fallbackWarns).toHaveLength(1);
+	});
+
+	it('redacts stream tokens from logged errors', async () => {
+		const service = new ChatTtsService(deps);
+		const token = '0123456789abcdef0123456789abcdef';
+		mocks.audio.getPlayer.mockReturnValue(makePlayer());
+		mocks.ttsService.prepare.mockRejectedValue(new Error(`fetch failed http://r/tts/stream/${token}`));
+
+		await service.handleMessage(makeMessage(), '토큰 노출');
+		await flushAsync();
+
+		const logged = Object.values(mocks.logger)
+			.flatMap((fn) => fn.mock.calls)
+			.flat()
+			.map(String)
+			.join('\n');
+		expect(logged).toContain('[chatTts]');
+		expect(logged).not.toContain(token);
+		expect(logged).toContain('/tts/stream/[redacted]');
 	});
 });

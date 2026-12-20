@@ -24,7 +24,7 @@ vi.mock('@sapphire/framework', () => ({
 import { TtsMemberAnnounceListener } from './ttsMemberAnnounce.ts';
 vi.mock('../../../../services/guildSettings/chatPolicy.ts', () => mocks.container.guildChatPolicy);
 
-const PRESET = { enabled: false, voice: null, channel: 'left', emotion: 'neutral' };
+const PRESET = { enabled: false, voice: null, channel: 'left' };
 
 function state(channelId: string | null, name = '시루', bot = false) {
 	return { channelId, guild: { id: 'guild-1' }, member: { id: 'user-1', displayName: name, user: { bot } } } as never;
@@ -41,18 +41,18 @@ beforeEach(() => {
 	mocks.container.guildChatPolicy.getTtsJoinAnnounce.mockResolvedValue(true);
 	mocks.container.guildChatPolicy.getTtsLeaveAnnounce.mockResolvedValue(true);
 	mocks.container.ttsUserSettings.get.mockResolvedValue(PRESET);
-	mocks.container.chatTtsService.speakNow.mockResolvedValue('overlay');
+	mocks.container.chatTtsService.speakNow.mockResolvedValue({ mode: 'overlay', voiceId: '' });
 });
 
 describe('TtsMemberAnnounceListener', () => {
 	it('봇 채널에 들어오면 입장 안내를 사용자 프리셋으로 읽는다', async () => {
 		await run(state(null), state('vc-bot'));
-		expect(mocks.container.chatTtsService.speakNow).toHaveBeenCalledWith(expect.anything(), '시루님이 입장했어요', PRESET);
+		expect(mocks.container.chatTtsService.speakNow).toHaveBeenCalledWith(expect.anything(), '시루님이 입장했어요', PRESET, { userId: 'user-1' });
 	});
 
 	it('봇 채널에서 나가면 퇴장 안내를 읽는다', async () => {
 		await run(state('vc-bot'), state(null));
-		expect(mocks.container.chatTtsService.speakNow).toHaveBeenCalledWith(expect.anything(), '시루님이 퇴장했어요', PRESET);
+		expect(mocks.container.chatTtsService.speakNow).toHaveBeenCalledWith(expect.anything(), '시루님이 퇴장했어요', PRESET, { userId: 'user-1' });
 	});
 
 	it('길드 설정이 꺼져 있으면 읽지 않는다', async () => {

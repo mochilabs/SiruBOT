@@ -43,6 +43,6 @@ export class TtsMemberAnnounceListener extends Listener {
 
 		const preset = await this.container.ttsUserSettings.get(guildId, member.id);
 		const name = truncateText(member.displayName.replace(/\s+/g, ' ').trim(), ANNOUNCE_NAME_MAX_CHARS);
-		await this.container.chatTtsService.speakNow(player, `${name}님이 ${joined ? '입장' : '퇴장'}했어요`, preset);
+		await this.container.chatTtsService.speakNow(player, `${name}님이 ${joined ? '입장' : '퇴장'}했어요`, preset, { userId: member.id });
 	}
 }

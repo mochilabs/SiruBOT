@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Track, TrackEndEvent } from 'lavalink-client';
 import { sleep } from '@sirubot/utils/time';
+import { redactTtsStreamUrls } from '../../../../lib/ttsStreamUrl.ts';
 import { CustomPlayer } from '../player/customPlayer.ts';
 import type { LavalinkDeps } from '../deps.ts';
 import { cancelPendingInvalidate, getTargetNextTrack, getTrackUid, notifyQueueMutated, type QueueMutationOptions } from '../queue/queueWrapper.ts';
@@ -206,7 +207,7 @@ export async function handleMixerNeedNext(deps: LavalinkDeps, player: CustomPlay
 		);
 	} catch (error: unknown) {
 		rt(player).armedStart = null;
-		const msg = error instanceof Error ? error.message : String(error);
+		const msg = redactTtsStreamUrls(error instanceof Error ? error.message : String(error));
 		if (retried) deps.logger.error(`[mixer] arm retry failed on guild ${player.guildId}: ${msg}`);
 		else deps.logger.warn(`[mixer] arm failed on guild ${player.guildId}: ${msg}`);
 	}
@@ -245,7 +246,11 @@ export async function handleMixerAdvanced(deps: LavalinkDeps, player: CustomPlay
 	}
 
 	if (!target || !isSameEncodedTrack(target.encoded, event.encodedTrack)) {
-		deps.logger.error(`[mixer] desync assert failed: plugin=${event.encodedTrack}, target=${target?.encoded} on guild ${player.guildId}`);
+		deps.logger.error(
+			isTtsClip(target)
+				? `[mixer] desync assert failed on guild ${player.guildId} (TTS clip target)`
+				: `[mixer] desync assert failed: plugin=${event.encodedTrack}, target=${target?.encoded} on guild ${player.guildId}`
+		);
 		await recover(deps, player, 'desync', event.encodedTrack);
 		return;
 	}

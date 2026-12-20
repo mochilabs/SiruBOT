@@ -99,7 +99,7 @@ describe('loadConfig — 기본값 (선택 키가 전부 없을 때)', () => {
 		expect(config.redis.signingKey).toBe('');
 		expect(config.dataApi).toEqual({ baseUrl: null, authKey: '' });
 		expect(config.links).toEqual({ dashboardUrl: null, supportServerUrl: null });
-		expect(config.tts).toEqual({ url: '', defaultVoice: null });
+		expect(config.tts).toEqual({ url: '' });
 		expect(config.moji).toEqual({ url: '', authKey: '' });
 		expect(config.search).toEqual({ searxngEnabled: true, searxngBaseUrl: undefined });
 		expect(config.mixer).toEqual({ callTimeoutMs: 5000, confirmTimeoutMs: 5000 });
@@ -283,11 +283,9 @@ describe('loadConfig — 문자열·truthiness 규칙', () => {
 		expect(configWith({ CHAT_MODEL: '  m  ', OPENAI_API_KEY: ' k ' }).aiChat).toMatchObject({ model: 'm', apiKey: 'k' });
 	});
 
-	it('TTS — URL이 없으면 off(빈 문자열), 슬래시를 자르고, 기본 음성은 비면 null', () => {
+	it('TTS — URL이 없으면 off(빈 문자열), 슬래시를 잘라요', () => {
 		expect(configWith({ SIRU_TTS_URL: ' http://tts.invalid/// ' }).tts.url).toBe('http://tts.invalid');
 		expect(configWith({ SIRU_TTS_URL: '   ' }).tts.url).toBe('');
-		expect(configWith({ SIRU_TTS_DEFAULT_VOICE: ' edge:ko ' }).tts.defaultVoice).toBe('edge:ko');
-		expect(configWith({ SIRU_TTS_DEFAULT_VOICE: '  ' }).tts.defaultVoice).toBeNull();
 	});
 
 	it('이모지 생성 — URL이 없으면 off, 슬래시를 자르고, 키는 SIRU_MOJI_AUTH_KEY ?? AUTH_KEY', () => {

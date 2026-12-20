@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { redactTtsStreamUrls } from '../../../../lib/ttsStreamUrl.ts';
 import { sleep } from '@sirubot/utils/time';
 import { CustomPlayer, OverrideAction } from '../player/customPlayer.ts';
 import type { LavalinkDeps } from '../deps.ts';
@@ -127,7 +128,7 @@ export async function sendOverride(
 		clearTimeout(timer);
 		state.pending.delete(activeIdemKey);
 		deps.logger.error(
-			`[mixer] override failed twice on guild ${player.guildId}: ${fatalError instanceof Error ? fatalError.message : String(fatalError)}`
+			`[mixer] override failed twice on guild ${player.guildId}: ${redactTtsStreamUrls(fatalError instanceof Error ? fatalError.message : String(fatalError))}`
 		);
 		// Reject when even the resync fails so callers can fall back to a plain play()/stop().
 		if (!(await hardResync(deps, player))) throw fatalError;
@@ -182,7 +183,7 @@ export async function hardResync(deps: LavalinkDeps, player: CustomPlayer): Prom
 		return true;
 	} catch (resyncError: unknown) {
 		deps.logger.error(
-			`[mixer] hard resync failed on guild ${player.guildId}: ${resyncError instanceof Error ? resyncError.message : String(resyncError)}`
+			`[mixer] hard resync failed on guild ${player.guildId}: ${redactTtsStreamUrls(resyncError instanceof Error ? resyncError.message : String(resyncError))}`
 		);
 		return false;
 	}

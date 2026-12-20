@@ -26,7 +26,7 @@ export async function buildTtsPanel(
 	const panelLang = normalizePanelLang(lang);
 	const [preset, voices, policy] = await Promise.all([
 		deps.ttsUserSettings.get(guildId, userId),
-		deps.ttsService.listVoices({ lang: panelLang }),
+		deps.ttsService.listVoices({ lang: panelLang, userId }),
 		guildChatPolicy.getTtsSettings(deps.guildService, guildId)
 	]);
 	const channelActive = channelId !== null && resolveChannelToggle(policy, channelId);

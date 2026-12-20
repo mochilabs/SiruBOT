@@ -8,7 +8,6 @@ export const ttsId = defineCustomId({
 		reset: { lang: field.token({ maxLength: 8 }) },
 		lang: { lang: field.token({ maxLength: 8 }) },
 		voice: { lang: field.token({ maxLength: 8 }) },
-		channel: { lang: field.token({ maxLength: 8 }) },
-		emotion: { lang: field.token({ maxLength: 8 }) }
+		channel: { lang: field.token({ maxLength: 8 }) }
 	}
 });

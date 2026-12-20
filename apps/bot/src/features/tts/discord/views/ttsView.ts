@@ -8,7 +8,7 @@ import {
 	type ContainerBuilder
 } from 'discord.js';
 import { addSeparator, createContainer, emoji } from '@sirubot/utils';
-import type { TtsEmotion, TtsVoice } from '../../application/ttsService.ts';
+import type { TtsVoice } from '../../application/ttsService.ts';
 import type { TtsChannel, TtsUserPreset } from '../../application/ttsUserSettings.ts';
 import { ttsId } from '../customIds.ts';
 import { truncateText } from '../../../../lib/text.ts';
@@ -47,24 +47,6 @@ const CHANNEL_LABELS: Record<TtsChannel, { label: string; description: string }>
 	right: { label: '오른쪽', description: '오른쪽 스피커로만 들려요' }
 };
 
-const EMOTION_LABELS: Record<TtsEmotion, { label: string; description: string }> = {
-	neutral: { label: '중립', description: '기본 말투로 읽어요' },
-	happy: { label: '기쁨', description: '밝은 말투로 읽어요' },
-	sad: { label: '슬픔', description: '가라앉은 말투로 읽어요' },
-	angry: { label: '화남', description: '거친 말투로 읽어요' },
-	whisper: { label: '속삭임', description: '작게 속삭이듯 읽어요' }
-};
-
-export function buildEmotionOptions(preset: TtsUserPreset): StringSelectMenuOptionBuilder[] {
-	return (Object.keys(EMOTION_LABELS) as TtsEmotion[]).map((emotion) =>
-		new StringSelectMenuOptionBuilder()
-			.setLabel(EMOTION_LABELS[emotion].label)
-			.setValue(emotion)
-			.setDescription(EMOTION_LABELS[emotion].description)
-			.setDefault(preset.emotion === emotion)
-	);
-}
-
 function channelLabel(channel: TtsChannel): string {
 	return CHANNEL_LABELS[channel].label;
 }
@@ -83,40 +65,47 @@ function voiceLabel(preset: TtsUserPreset, voices: TtsVoice[]): string {
 	if (preset.voice === null) return '기본 음성';
 	const match = voices.find((voice) => voice.id === preset.voice);
 	if (!match) return truncateText(preset.voice, 60);
-	return match.engine ? `${match.name} (${match.engine})` : match.name;
+	return match.backend ? `${match.name} (${match.backend})` : match.name;
+}
+
+function voiceDescription(voice: TtsVoice): string {
+	const parts = [voice.kind === 'clone' ? '복제 음성' : null, voice.backend, voice.languages[0], voice.credit].filter(Boolean);
+	return truncateText(parts.join(' · ') || '사용자 지정 음성', 100);
 }
 
 export function buildVoiceOptions(preset: TtsUserPreset, voices: TtsVoice[]): StringSelectMenuOptionBuilder[] {
-	const catalog = voices.filter((voice) => voice.id.length > 0 && voice.id !== TTS_VOICE_DEFAULT_VALUE).slice(0, TTS_VOICE_OPTION_LIMIT - 1);
-	const currentMissing = preset.voice !== null && !catalog.some((voice) => voice.id === preset.voice);
-	const shown = currentMissing ? catalog.slice(0, TTS_VOICE_OPTION_LIMIT - 2) : catalog;
+	const usable = voices.filter((voice) => voice.id.length > 0 && voice.id !== TTS_VOICE_DEFAULT_VALUE && voice.available);
+	const saved = preset.voice;
+	const savedUsable = saved !== null && usable.some((voice) => voice.id === saved);
+	const needsSavedOption = saved !== null && !savedUsable;
+	const shown = usable.slice(0, TTS_VOICE_OPTION_LIMIT - (needsSavedOption ? 2 : 1));
 
 	const options = [
 		new StringSelectMenuOptionBuilder()
 			.setLabel('기본 음성')
 			.setValue(TTS_VOICE_DEFAULT_VALUE)
 			.setDescription('봇 기본 음성을 사용해요')
-			.setDefault(preset.voice === null)
+			.setDefault(saved === null)
 	];
 
 	for (const voice of shown) {
-		const detail = [voice.engine, voice.languages[0]].filter(Boolean).join(' · ');
 		options.push(
 			new StringSelectMenuOptionBuilder()
 				.setLabel(truncateText(voice.name, 100))
 				.setValue(voice.id)
-				.setDescription(truncateText(detail || '사용자 지정 음성', 100))
-				.setDefault(preset.voice === voice.id)
+				.setDescription(voiceDescription(voice))
+				.setDefault(saved === voice.id)
 		);
 	}
 
-	// 목록에 없지만 저장된 음성은 현재 선택을 표시하기 위해 끝에 붙인다.
-	if (currentMissing && preset.voice !== null) {
+	// 목록에서 빠졌거나 지금 쓸 수 없지만 저장된 음성은 현재 선택을 보이도록 끝에 붙인다.
+	if (needsSavedOption) {
+		const known = voices.find((voice) => voice.id === saved);
 		options.push(
 			new StringSelectMenuOptionBuilder()
-				.setLabel(truncateText(preset.voice, 100))
-				.setValue(preset.voice)
-				.setDescription('현재 설정된 음성이에요')
+				.setLabel(truncateText(known?.name ?? saved, 100))
+				.setValue(saved)
+				.setDescription(known ? '지금 사용할 수 없어요' : '현재 설정된 음성이에요')
 				.setDefault(true)
 		);
 	}
@@ -127,11 +116,11 @@ export function buildVoiceOptions(preset: TtsUserPreset, voices: TtsVoice[]): St
 export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive }: TtsPanelProps): ContainerBuilder {
 	const container = createContainer();
 
+	const selectedCredit = preset.voice === null ? null : (voices.find((voice) => voice.id === preset.voice)?.credit ?? null);
 	const statusLines = [
 		`${preset.enabled ? '🟢' : '⚪'} **낭독** · ${preset.enabled ? '켜짐' : '꺼짐'}`,
-		`**음성** · ${voiceLabel(preset, voices)}`,
-		`**위치** · ${channelLabel(preset.channel)}`,
-		`**감정** · ${EMOTION_LABELS[preset.emotion].label}`
+		`**음성** · ${voiceLabel(preset, voices)}${selectedCredit ? `\n-# ${truncateText(selectedCredit, 120)}` : ''}`,
+		`**위치** · ${channelLabel(preset.channel)}`
 	];
 
 	container.addTextDisplayComponents(
@@ -188,17 +177,6 @@ export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive
 	);
 
 	container.addActionRowComponents(
-		new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-			new StringSelectMenuBuilder()
-				.setCustomId(ttsId.encode('emotion', { lang: normalizePanelLang(lang) }))
-				.setPlaceholder('말투(감정)를 선택하세요')
-				.setMinValues(1)
-				.setMaxValues(1)
-				.addOptions(buildEmotionOptions(preset))
-		)
-	);
-
-	container.addActionRowComponents(
 		new ActionRowBuilder<ButtonBuilder>().addComponents(
 			new ButtonBuilder()
 				.setCustomId(ttsId.encode('toggle', { lang: normalizePanelLang(lang) }))
@@ -208,7 +186,7 @@ export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive
 		)
 	);
 
-	const isDefaultPreset = preset.voice === null && preset.channel === 'both' && preset.emotion === 'neutral';
+	const isDefaultPreset = preset.voice === null && preset.channel === 'both';
 	container.addActionRowComponents(
 		new ActionRowBuilder<ButtonBuilder>().addComponents(
 			new ButtonBuilder()
@@ -229,7 +207,7 @@ export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive
 	}
 
 	const notes = [
-		'-# 서버 정책에 따라 읽지 않는 채널에서는 읽히지 않아요. 위치는 음악 위에 겹쳐 읽을 때 적용돼요. 감정은 지원하는 음성에서만 반영돼요.',
+		'-# 서버 정책에 따라 읽지 않는 채널에서는 읽히지 않아요. 위치는 음악 위에 겹쳐 읽을 때 적용돼요.',
 		'-# 고른 음성이 읽을 수 없는 언어의 글은 그 언어에 맞는 다른 음성으로 읽어요.',
 		...(serviceReady ? [] : ['-# 봇의 TTS 서비스가 아직 준비되지 않았어요. 관리자가 설정 중이에요.'])
 	];

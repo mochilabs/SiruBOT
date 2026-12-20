@@ -367,8 +367,6 @@ model TtsUserSetting {
   voice   String?
   // "both" | "left" | "right"
   channel String  @default("both")
-  // "neutral" | "happy" | "sad" | "angry" | "whisper"
-  emotion String  @default("neutral")
 
   updatedAt DateTime @updatedAt
 

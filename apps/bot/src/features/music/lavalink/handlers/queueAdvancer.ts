@@ -6,6 +6,7 @@ import { ILogObj, Logger } from 'tslog';
 import { emoji } from '@sirubot/utils';
 import { getInFlightRelatedFetch } from '../autoPlayRelated.ts';
 import { isTtsClip } from '../requester.ts';
+import { redactTtsStreamUrls } from '../../../../lib/ttsStreamUrl.ts';
 import { clearPlayerStateTracker, publishPlayerEnded, publishPlayerState } from '../playerStatePublisher.ts';
 import { CustomPlayer, destroyStoppedPlayer } from '../player/customPlayer.ts';
 import { isSameEncodedTrack, isSameTrack, normalizeTrackEncoded, syncPlayingFlagFromProbe, syncQueueToNowPlaying } from './playbackWatchdog.ts';
@@ -16,7 +17,7 @@ import { cancelPendingInvalidate, getTargetNextTrack } from '../queue/queueWrapp
 
 function extractExceptionReason(payload: TrackExceptionEvent): string | null {
 	const raw = payload.exception?.message?.trim() || payload.exception?.cause?.trim() || payload.error?.trim() || '';
-	return raw ? raw.slice(0, 200) : null;
+	return raw ? redactTtsStreamUrls(raw.slice(0, 200)) : null;
 }
 
 export class QueueAdvancer {
@@ -41,9 +42,13 @@ export class QueueAdvancer {
 		this.logger.info(
 			`Track ended: ${ended?.info?.title ?? track?.info.title} by ${ended?.info?.author ?? track?.info.author} (reason: ${payload.reason})`
 		);
-		this.deps.playbackReporter.reportPlaybackEvent(player.guildId, 'track_end', ended, { reason: payload.reason });
+		const ttsEnded = this.deps.chatTtsService.isTtsEnded(player, ended);
+		// A TTS clip's identifier is the router stream URL (a bearer token); keep it out of data-api.
+		if (!ttsEnded) {
+			this.deps.playbackReporter.reportPlaybackEvent(player.guildId, 'track_end', ended, { reason: payload.reason });
+		}
 
-		if (this.deps.chatTtsService.isTtsEnded(player, ended)) {
+		if (ttsEnded) {
 			if (payload.reason === 'replaced') {
 				this.deps.chatTtsService.scrubTtsClips(player, ended);
 				return;
@@ -76,8 +81,9 @@ export class QueueAdvancer {
 		player: CustomPlayer,
 		track: Track | UnresolvedTrack | null,
 		kind: 'stuck' | 'error',
-		reason: string | null = null
+		reasonRaw: string | null = null
 	) {
+		const reason = reasonRaw ? redactTtsStreamUrls(reasonRaw) : null;
 		// Solo TTS playback has an empty music queue; mixerService.skip would send STOP.
 		if (isTtsClip(track)) {
 			this.logger.warn(`[chatTts] TTS clip ${kind} silently skipped (guild ${player.guildId})${reason ? ` (${reason})` : ''}`);

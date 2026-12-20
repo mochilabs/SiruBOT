@@ -4,7 +4,7 @@ import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import { notice } from '../../../lib/notice.ts';
 import { TTS_PRONUNCIATION_MAX_ENTRIES } from '../application/ttsPronunciation.ts';
-import { TtsError } from '../application/ttsService.ts';
+import { TtsError, ttsErrorMessage } from '../application/ttsService.ts';
 
 export async function handleTtsPronunciation(
 	services: typeof container,
@@ -90,15 +90,22 @@ export async function handleTtsSpeak(services: typeof container, interaction: Ch
 		});
 	}
 	try {
-		const mode = await services.chatTtsService.speakNow(player, text, preset);
+		const { mode, voiceId } = await services.chatTtsService.speakNow(player, text, preset, {
+			userId: interaction.user.id,
+			voiceOverride: interaction.options.getString('voice') ?? undefined,
+			idempotencyKey: `interaction-${interaction.id}`
+		});
+		const credit = voiceId
+			? (await services.ttsService.listVoices({ userId: interaction.user.id })).find((voice) => voice.id === voiceId)?.credit
+			: null;
 		await interaction.editReply({
 			flags: [MessageFlags.IsComponentsV2],
 			allowedMentions: { parse: [] },
 			components: [
 				notice(
-					mode === 'overlay'
+					(mode === 'overlay'
 						? `${emoji('volume_up')} 재생 중인 곡 위에 문장을 읽어요.`
-						: `${emoji('volume_up')} 읽을게요. (음악이 시작되면 남은 문장은 곡 위로 옮겨 읽어요.)`
+						: `${emoji('volume_up')} 읽을게요. (음악이 시작되면 남은 문장은 곡 위로 옮겨 읽어요.)`) + (credit ? `\n-# ${credit}` : '')
 				)
 			]
 		});
@@ -106,7 +113,7 @@ export async function handleTtsSpeak(services: typeof container, interaction: Ch
 		if (error instanceof TtsError) {
 			throw new UserError({
 				identifier: `tts_say_${error.code}`,
-				message: `${emoji('error')} ${error.code === 'queue_full' || error.code === 'playback_failed' ? error.message : '음성을 만들지 못했어요. 잠시 후 다시 시도해 주세요.'}`,
+				message: `${emoji('error')} ${error.code === 'queue_full' || error.code === 'playback_failed' ? error.message : ttsErrorMessage(error)}`,
 				context: { ephemeral: true }
 			});
 		}

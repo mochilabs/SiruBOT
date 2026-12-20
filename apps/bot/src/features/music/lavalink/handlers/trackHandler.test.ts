@@ -217,6 +217,22 @@ describe('trackError 사유 보고 (상태 페이지 최근 재생 오류)', () 
 		expect(reportPlaybackEvent.mock.calls[0][3].reason).toHaveLength(200);
 	});
 
+	it('redacts TTS stream tokens from the reported reason', async () => {
+		const { handler } = makeHandler();
+		await handler.handleTrackError(playerStub(), track('enc-1'), {
+			exception: {
+				severity: 'COMMON',
+				message: 'Not found: http://router:8000/tts/stream/0123456789abcdef0123456789abcdef',
+				cause: '',
+				causeStackTrace: ''
+			},
+			error: ''
+		});
+		const reason = reportPlaybackEvent.mock.calls[0][3].reason as string;
+		expect(reason).toContain('/tts/stream/[redacted]');
+		expect(reason).not.toContain('0123456789abcdef');
+	});
+
 	it('omits the reason key when the payload carries no text', async () => {
 		const { handler } = makeHandler();
 		await handler.handleTrackError(playerStub(), track('enc-1'), {
@@ -428,6 +444,23 @@ describe('handleTrackEnd: overlap abort 직후 진행 분기', () => {
 			transitionState: { stopByCommand: false, lastStartedEncoded: 'a-enc', preloadConsumedAt: null }
 		} as unknown as { [key: string]: any };
 	}
+
+	it('TTS 클립의 trackEnd는 data-api로 보고하지 않는다', () => {
+		const { handler } = makeHandler();
+		const player = endPlayer();
+		Object.assign(container, {
+			chatTtsService: { isTtsEnded: vi.fn(() => true), scrubTtsClips: vi.fn() }
+		});
+		const ttsTrack = {
+			encoded: 'tts-enc',
+			info: { identifier: 'http://router:8000/tts/stream/0123456789abcdef0123456789abcdef', title: 'tts' },
+			requester: { id: 'chat_tts_clip' }
+		} as unknown as Track;
+
+		handler.handleTrackEnd(player, ttsTrack, { reason: 'replaced' });
+
+		expect(reportPlaybackEvent).not.toHaveBeenCalled();
+	});
 
 	it('abort 직후엔 v2 플러그인 전이로 위임되고 클라이언트 소유 진행은 생략된다', () => {
 		const { handler } = makeHandler();
