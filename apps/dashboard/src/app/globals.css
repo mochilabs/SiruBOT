@@ -761,7 +761,8 @@
 		position: absolute;
 		right: 0;
 		bottom: 0;
-		left: calc(var(--pane-list) - 1px);
+		/* 곡선(ShellCorner)이 끝나는 곳부터 그어서 모서리 위에 직선이 겹치지 않아요 */
+		left: calc(var(--pane-list) - 1px + var(--radius-card));
 		height: 1px;
 		background-color: var(--color-border-subtle);
 		opacity: 0;
