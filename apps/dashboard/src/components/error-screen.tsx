@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import * as Sentry from "@sentry/nextjs";
 import { createErrorCode, ERROR_CODE_TAG, formatErrorTime } from "@sirubot/utils/errorCode";
-import { Check, Copy, Home, MessageCircle, Signal } from "lucide-react";
+import { Home, MessageCircle, Signal } from "lucide-react";
 
 import { RetryCtaIcon } from "@/components/home/cta-icons";
+import { CopyCheckIcon } from "@/components/motion/ui-icons";
 import { statusButtonClass, StatusPage, StatusRowBody, statusRowClass } from "@/components/status-page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CTA_HOVER } from "@/components/ui/button-variants";
@@ -76,7 +77,7 @@ function ErrorStamp({ code, time }: ErrorReport) {
 		<button
 			type="button"
 			onClick={copy}
-			className="group flex items-center gap-3 self-start rounded-control bg-surface-2 py-2.5 pl-3.5 pr-3 text-left transition-colors duration-fast hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+			className="group flex items-center gap-3 self-start rounded-control bg-surface-2 py-2.5 pl-3.5 pr-3 text-left transition-[background-color,scale] duration-fast hover:bg-surface-3 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 		>
 			<span className="min-w-0 tabular-nums">
 				<span className="flex items-baseline gap-1.5 text-sm">
@@ -86,7 +87,7 @@ function ErrorStamp({ code, time }: ErrorReport) {
 				<span className="block text-xs text-muted-foreground">{time}</span>
 			</span>
 			<span aria-hidden className="text-muted-foreground transition-colors duration-fast group-hover:text-foreground">
-				{copied ? <Check size={16} className="text-success" /> : <Copy size={16} />}
+				<CopyCheckIcon copied={copied} className={cn("transition-colors duration-fast", copied && "text-success")} />
 			</span>
 			<span className="sr-only" aria-live="polite">
 				{copied ? "오류 코드를 복사했어요" : "눌러서 복사"}
