@@ -176,7 +176,7 @@ async function runSteps(steps: readonly CustomCommandStep[], ctx: CustomCommandC
 				try {
 					await ctx.triggerMessage.pin();
 				} catch {
-					state.failed = { stepIndex, reason: '메시지를 고정하지 못했어요 (권한 확인이 필요해요)' };
+					state.failed = { stepIndex, reason: '메시지를 고정하지 못했어요. 권한을 확인해 주세요.' };
 					return;
 				}
 				break;

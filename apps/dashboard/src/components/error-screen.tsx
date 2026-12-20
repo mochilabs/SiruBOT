@@ -9,7 +9,7 @@ import { StatusScreen, statusSecondaryActionClass } from "@/components/status-sc
 import { Button } from "@/components/ui/button";
 
 const HANGUL = /[가-힣]/;
-const FALLBACK_MESSAGE = "예상치 못한 오류가 발생했어요.";
+const FALLBACK_MESSAGE = "화면을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
 
 // Server errors arrive as raw library text in dev and a generic English line in production; show only our own Korean copy.
 export function userFacingErrorMessage(error: Error | null | undefined): string {
@@ -33,8 +33,7 @@ export function ErrorScreen({ title, message, onRetry }: ErrorScreenProps) {
 				<>
 					<Button variant="cta" onClick={onRetry} className="group/cta h-11 gap-2.5 px-8 text-base font-bold">
 						<RetryCtaIcon />
-						다시 시도하기
-					</Button>
+						다시 시도</Button>
 					<Link href="/" className={statusSecondaryActionClass}>
 						<Home className="h-4 w-4" aria-hidden />
 						홈으로 가기

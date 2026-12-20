@@ -6,15 +6,13 @@ import { cn } from "@/lib/utils";
  */
 type SplitAt = "expanded" | "large";
 
-const SPLIT_CLASSES: Record<SplitAt, { grid: string; list: string; compactHidden: string }> = {
+const SPLIT_CLASSES: Record<SplitAt, { grid: string; compactHidden: string }> = {
 	expanded: {
 		grid: "expanded:grid-cols-[var(--pane-list)_minmax(0,1fr)]",
-		list: "expanded:sticky expanded:top-(--pane-sticky-top) expanded:max-h-(--pane-max-h) expanded:self-start expanded:overflow-y-auto",
 		compactHidden: "max-expanded:hidden",
 	},
 	large: {
 		grid: "large:grid-cols-[var(--pane-list)_minmax(0,1fr)]",
-		list: "large:sticky large:top-(--pane-sticky-top) large:max-h-(--pane-max-h) large:self-start large:overflow-y-auto",
 		compactHidden: "max-large:hidden",
 	},
 };
@@ -39,17 +37,12 @@ export function ListDetailLayout({ list, detail, compactView = "both", splitAt =
 				support && supportActive && "xlarge:grid-cols-[var(--pane-list)_minmax(0,1fr)_var(--pane-support)]",
 				className,
 			)}>
-			<aside aria-label={listLabel} className={cn("min-w-0", split.list, compactView === "detail" && split.compactHidden)}>
+			<aside aria-label={listLabel} className={cn("min-w-0", compactView === "detail" && split.compactHidden)}>
 				{list}
 			</aside>
 			<div className={cn("min-w-0", compactView === "list" && split.compactHidden)}>{detail}</div>
 			{support && (
-				<aside
-					className={cn(
-						"hidden min-w-0",
-						supportActive && "xlarge:sticky xlarge:top-(--pane-sticky-top) xlarge:block xlarge:max-h-(--pane-max-h) xlarge:self-start xlarge:overflow-y-auto",
-					)}
-				>
+				<aside className={cn("hidden min-w-0", supportActive && "xlarge:block")}>
 					{support}
 				</aside>
 			)}

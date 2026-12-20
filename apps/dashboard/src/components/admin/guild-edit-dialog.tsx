@@ -16,7 +16,7 @@ import { withPending } from "@/lib/with-pending";
 
 import { GuildCountsSummary, GuildEditForm } from "./guild-edit-fields";
 
-const guildDetailFetcher = createApiFetcher<{ guild: AdminGuildDetail }>("서버 상세 정보 불러오기 실패");
+const guildDetailFetcher = createApiFetcher<{ guild: AdminGuildDetail }>("서버 상세 정보를 불러오지 못했어요.");
 
 function buildAdminGuildPayload(current: AdminGuildDetail) {
   return {
@@ -87,15 +87,15 @@ export function GuildEditDialog({
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
-          toast.error(body?.error ?? "서버 데이터 저장 실패");
+          toast.error(body?.error ?? "서버 데이터를 저장하지 못했어요.");
           return;
         }
         setDraft({});
         await mutate(body, { revalidate: false });
         onSaved();
-        notifySaved("서버 데이터 저장됨");
+        notifySaved("서버 데이터를 저장했어요.");
       } catch (err) {
-        notifyApiError(err, "서버 데이터 저장 실패");
+        notifyApiError(err, "서버 데이터를 저장하지 못했어요.");
       }
     });
   }
@@ -110,14 +110,14 @@ export function GuildEditDialog({
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
-          toast.error(body?.error ?? "대화 기록 삭제 실패");
+          toast.error(body?.error ?? "대화 기록을 삭제하지 못했어요.");
           return;
         }
         await mutate(body, { revalidate: false });
         onSaved();
-        toast.success("AI 채널 대화 기록 비워짐");
+        toast.success("이 서버의 AI 채널 대화 기록을 모두 비웠어요.");
       } catch (err) {
-        notifyApiError(err, "대화 기록 삭제 실패");
+        notifyApiError(err, "대화 기록을 삭제하지 못했어요.");
       }
     });
   }
@@ -130,14 +130,14 @@ export function GuildEditDialog({
         });
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
-          toast.error(body?.error ?? "서버 데이터 삭제 실패");
+          toast.error(body?.error ?? "서버 데이터를 삭제하지 못했어요.");
           return;
         }
         onSaved();
         onOpenChange(false);
-        toast.success(`서버(${guildId}) 데이터 초기화됨`);
+        toast.success(`서버(${guildId}) 데이터를 초기화했어요.`);
       } catch (err) {
-        notifyApiError(err, "서버 데이터 삭제 실패");
+        notifyApiError(err, "서버 데이터를 삭제하지 못했어요.");
       }
     });
   }
@@ -149,8 +149,7 @@ export function GuildEditDialog({
           <DialogHeader>
             <DialogTitle>서버 데이터 편집 <span className="font-mono text-muted-foreground">{guildId}</span></DialogTitle>
             <DialogDescription>
-              저장 시 즉시 반영
-            </DialogDescription>
+              저장하면 DB에 바로 반영되고 봇 캐시도 자동으로 새로고침돼요.</DialogDescription>
           </DialogHeader>
 
           {isLoading && !current ? (
@@ -160,8 +159,7 @@ export function GuildEditDialog({
             </div>
           ) : error && !current ? (
             <WarningBox>
-              서버 상세 정보 불러오기 실패 ({error.message})
-            </WarningBox>
+              서버 상세 정보를 불러오지 못했어요. ({error.message})</WarningBox>
           ) : current ? (
             <div className="space-y-5 py-2">
               <GuildCountsSummary counts={current.counts} />

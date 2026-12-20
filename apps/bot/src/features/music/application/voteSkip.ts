@@ -10,7 +10,7 @@ export const VOTE_SKIP_MESSAGES = {
 	invalidIndex: () => `${emoji('info')} 건너뛸 곡이 대기열에 존재하지 않아요.`,
 	mixerFailed: () => `${emoji('warning')} 예열된 곡을 정리하지 못해 스킵하지 못했어요. 잠시 후 다시 시도해 주세요.`,
 	alreadyVoted: () => `${emoji('error')} 이미 투표에 참여했어요.`,
-	notInVoice: () => `${emoji('error')} 음성 채널에 접속한 사용자만 투표에 참여할 수 있어요.`
+	notInVoice: () => `${emoji('error')} 음성 채널에 접속하면 투표에 참여할 수 있어요.`
 } as const;
 
 export function requiredSkipVotes(listenerIds: ReadonlySet<string>): number {

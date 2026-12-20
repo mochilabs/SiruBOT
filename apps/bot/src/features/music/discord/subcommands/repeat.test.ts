@@ -39,7 +39,7 @@ describe('repeat subcommand run', () => {
 	});
 
 	it('유스케이스의 거절은 응답 없이 그대로 던져요', async () => {
-		const refusal = new AppError('invalid_input', '잘못된 반복 모드 값이에요.');
+		const refusal = new AppError('invalid_input', '반복 모드 값이 올바르지 않아요.');
 		mocks.setRepeat.mockRejectedValueOnce(refusal);
 		const target = interaction('bogus');
 		await expect(run(target as unknown as Parameters<typeof run>[0])).rejects.toBe(refusal);

@@ -9,8 +9,7 @@ const memory = {
 	getShortTermSummary: vi.fn(async () => null),
 	readFile: vi.fn(async () => ''),
 	mergeLongTerm: vi.fn(async () => 0),
-	compactShortTerm: vi.fn(async () => undefined),
-	clearShortTerm: vi.fn(async () => undefined)
+	compactShortTerm: vi.fn(async () => undefined)
 };
 const promotions = new MemoryPromotionJobs();
 const deps = { memory: memory as never, promotions, logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } };

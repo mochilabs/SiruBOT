@@ -15,11 +15,11 @@ export const POST = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "player-play",
   schema: playSchema,
-  invalidMessage: "올바르지 않은 곡 주소 형식",
+  invalidMessage: "재생할 곡 주소 형식이 올바르지 않아요.",
   handler: async ({ guildId, authz, data }) => {
     const result = await requestPlayerPlay(guildId, authz.userId, data.uri);
     if (!result.ok) {
-      return NextResponse.json({ error: result.error ?? "재생 시작 실패" }, { status: result.status });
+      return NextResponse.json({ error: result.error ?? "재생을 시작하지 못했어요." }, { status: result.status });
     }
 
     return NextResponse.json({ ok: true, play: result.play });

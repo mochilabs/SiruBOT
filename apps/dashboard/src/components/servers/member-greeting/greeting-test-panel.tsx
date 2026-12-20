@@ -28,13 +28,13 @@ export function GreetingTestPanel({
       try {
         await onTest();
       } catch (err) {
-        notifyApiError(err, "테스트 전송 요청 실패");
+        notifyApiError(err, "테스트 전송을 요청하지 못했어요.");
       }
     });
   };
 
   return (
-    <div className="space-y-2 border-t border-border-subtle pt-5">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="secondary"
@@ -57,20 +57,19 @@ export function GreetingTestPanel({
       </div>
       <p className="text-sm text-muted-foreground">
         {ready
-          ? "저장된 설정으로 본인 프로필 테스트 발송"
-          : "활성화 및 채널 저장 후 사용 가능"}
+          ? "저장된 설정대로 본인 멤버 카드를 그려 메시지 채널에 보내요."
+          : "테스트 전송은 저장된 설정으로 진행돼요. 저장한 뒤 활성화와 채널이 준비되면 보낼 수 있어요."}
       </p>
       {!pending &&
         result &&
         (result.ok ? (
           <p className="text-xs text-success">
-            전송 완료 — Discord 채널을 확인해 주세요.
-          </p>
+            테스트 메시지를 전송했어요. Discord 채널을 확인해 주세요.</p>
         ) : (
           <p role="alert" className="text-xs text-destructive">
             {result.timedOut
               ? "전송 결과를 확인하지 못했어요. Discord 채널을 확인해 주세요."
-              : (result.error ?? "테스트 전송 실패")}
+              : (result.error ?? "테스트 메시지를 보내지 못했어요.")}
           </p>
         ))}
     </div>

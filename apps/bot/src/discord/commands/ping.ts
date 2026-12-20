@@ -18,7 +18,7 @@ export class PingCommand extends Command {
 				.setName(this.name)
 				.setDescription(this.description)
 				.setNameLocalizations({ ko: '핑' })
-				.setDescriptionLocalizations({ ko: '봇과 각 구간의 연결 상태를 보여드려요.' });
+				.setDescriptionLocalizations({ ko: '봇과 각 구간의 연결 상태를 보여줘요.' });
 		});
 	}
 

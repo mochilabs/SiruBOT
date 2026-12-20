@@ -1,22 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { normalizeThemePreset, type ThemePreset } from "@sirubot/utils/guildSettingsContract";
-import { ImagePlus, RotateCcw, UserRoundCog } from "lucide-react";
+import { useEffect, useState } from "react";
+import { normalizeThemePreset, THEME_PRESET_HEX, type ThemePreset } from "@sirubot/utils/guildSettingsContract";
 
-import { Field } from "@/components/primitives/field";
 import {
   AvatarCropModal,
   shouldSkipCrop,
 } from "@/components/servers/avatar-crop-modal";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useBotProfile } from "@/hooks/use-bot-profile";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import type { GuildSettings } from "@/types/settings";
 
-import { FeatureAdvanced, FeatureSection } from "./feature-layout";
+import { BotProfileCard } from "./bot-profile-card";
+import { FeatureSection } from "./feature-layout";
 import { FeaturePage } from "./feature-page";
 import { SettingsPanel, useSettingsPanel } from "./settings-panel";
 import {
@@ -63,8 +60,6 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
     file: File;
     shape: "avatar" | "banner";
   } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const bannerInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!profile || nicknameTouched) return;
@@ -168,7 +163,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
       toast.success("봇 프로필을 저장했어요.", "봇이 Discord에 곧 적용해요.");
       return true;
     } catch (err) {
-      notifyApiError(err, "저장에 실패했어요.");
+      notifyApiError(err, "저장하지 못했어요.");
       return false;
     }
   };
@@ -183,7 +178,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
       notifySaved("봇 테마를 저장했어요.");
       return true;
     } catch (err) {
-      notifyApiError(err, "테마 저장에 실패했어요.");
+      notifyApiError(err, "테마를 저장하지 못했어요.");
       return false;
     }
   };
@@ -221,22 +216,8 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
     (avatarReset ? profile.globalAvatarUrl : null) ??
     profile.guildAvatarUrl ??
     profile.globalAvatarUrl;
-  const previewCaption = avatarPreviewUrl
-    ? "새 아바타 미리보기예요. 저장하면 이 서버에서만 보여요."
-    : avatarReset
-      ? "기본 아바타로 초기화되고 있어요."
-      : profile.guildAvatarUrl
-        ? "이 서버 전용 아바타를 사용 중이에요."
-        : "전역(앱) 아바타를 그대로 사용 중이에요. 이 서버에만 다른 사진을 넣을 수 있어요.";
   const bannerPreview =
     bannerPreviewUrl ?? (bannerReset ? null : profile.guildBannerUrl);
-  const bannerCaption = bannerPreviewUrl
-    ? "새 배너 미리보기예요. 16:5 비율로 잘려요. 저장하면 이 서버에서만 보여요."
-    : bannerReset
-      ? "배너를 제거하고 있어요."
-      : profile.guildBannerUrl
-        ? "이 서버 전용 배너를 사용 중이에요."
-        : "배너 없음. 이 서버 전용 배너를 설정할 수 있어요.";
   const lastApplyError =
     profile.lastApply && !profile.lastApply.ok && profile.lastApply.error
       ? describeApplyError(profile.lastApply.error)
@@ -250,6 +231,18 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
   const handleNicknameReset = () => {
     handleNicknameChange("");
   };
+
+  const resets = [
+    ...(avatarFile || profile.guildAvatarUrl
+      ? [{ label: "기본 사진으로", onClick: () => { setAvatarFile(null); setAvatarReset(Boolean(profile.guildAvatarUrl)); } }]
+      : []),
+    ...(bannerFile || profile.guildBannerUrl
+      ? [{ label: "배너 지우기", onClick: () => { setBannerFile(null); setBannerReset(Boolean(profile.guildBannerUrl)); } }]
+      : []),
+    ...(!nicknameDisabled && nickname !== ""
+      ? [{ label: "기본 이름으로", onClick: handleNicknameReset }]
+      : []),
+  ];
 
   const panel = { form: profile, isLoading: false, error: null, dirty, saving, handleSave, reload };
 
@@ -282,102 +275,31 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
         </WarningBox>
       )}
 
-          <FeatureSection title="이름과 사진">
-
-        <Field label="프로필 사진" description={previewCaption}>
-          <div className="flex items-center gap-3">
-            <span className="relative inline-flex h-16 w-16 shrink-0 overflow-hidden rounded-full bg-surface-2">
-              {previewUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={previewUrl}
-                  alt="봇 아바타 미리보기"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <UserRoundCog
-                  className="m-auto h-6 w-6 text-muted-foreground"
-                  aria-hidden
-                />
-              )}
-            </span>
-            <div className="flex flex-col items-start gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept={ACCEPTED_IMAGE_TYPES}
-                className="sr-only"
-                onChange={(event) => {
-                  handleAvatarPick(event.target.files?.[0] ?? null);
-                  event.target.value = "";
-                }}
-              />
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<ImagePlus size={14} />}
-                onClick={() => fileInputRef.current?.click()}
-                disabled={saving}
-              >
-                이미지 선택
-              </Button>
-              {(profile.guildAvatarUrl || avatarReset) && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon={<RotateCcw size={14} />}
-                  onClick={() => {
-                    setAvatarFile(null);
-                    setAvatarReset(true);
-                  }}
-                  disabled={saving}
-                >
-                  기본 아바타 사용
-                </Button>
-              )}
-            </div>
-          </div>
-        </Field>
-
-        <Field
-          label="서버 닉네임"
-          description={
-            nicknameDisabled
-              ? "봇에게 닉네임 변경 권한(CHANGE_NICKNAME)이 없어 변경할 수 없어요. 서버 역할 설정에서 권한을 추가하면 쓸 수 있어요."
-              : "빈 칸으로 저장하면 봇 사용자명으로 표시돼요."
-          }
-        >
-          {({ id, describedBy }) => (
-          <div className="space-y-2">
-            <Input
-              id={id}
-              aria-describedby={describedBy}
-              value={nickname}
-              onChange={(event) => handleNicknameChange(event.target.value)}
-              maxLength={MAX_NICKNAME_LENGTH}
-              placeholder={profile.username}
-              disabled={saving || nicknameDisabled}
-              className="max-w-sm"
-            />
-            <p className="text-xs text-muted-foreground">
-              {profile.nickname
-                ? `현재 "${profile.nickname}"(으)로 표시 중이에요`
-                : `닉네임 없음. 사용자명 "${profile.username}"으로 표시 중이에요`}
-              {", "}
-              {nickname.length}/{MAX_NICKNAME_LENGTH}
+          <FeatureSection title="프로필">
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              배너, 사진, 이름을 눌러서 바꿔요. 이 서버에서만 바뀌어요.
             </p>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<RotateCcw size={14} />}
-              onClick={handleNicknameReset}
-              disabled={saving || nicknameDisabled}
-            >
-              기본 이름 사용
-            </Button>
-          </div>
-          )}
-        </Field>
+            <BotProfileCard
+              bannerUrl={bannerPreview}
+              avatarUrl={previewUrl}
+              displayName={nickname.trim() || profile.username}
+              username={profile.username}
+              nickname={nickname}
+              maxNicknameLength={MAX_NICKNAME_LENGTH}
+              accent={THEME_PRESET_HEX[theme.form?.themePreset ?? "pink"]}
+              nicknameLocked={nicknameDisabled}
+              disabled={saving}
+              acceptedTypes={ACCEPTED_IMAGE_TYPES}
+              onPickBanner={handleBannerPick}
+              onPickAvatar={handleAvatarPick}
+              onNicknameChange={handleNicknameChange}
+              resets={resets}
+            />
+            {nicknameDisabled && (
+              <p className="text-xs text-muted-foreground">
+                봇에게 닉네임 변경 권한(CHANGE_NICKNAME)이 없어 이름은 바꿀 수 없어요. 서버 역할 설정에서 권한을 추가하면 쓸 수 있어요.
+              </p>
+            )}
           </FeatureSection>
 
           {theme.form && (
@@ -393,66 +315,6 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
             </FeatureSection>
           )}
 
-          <FeatureAdvanced summary={bannerPreview ? "배너 설정됨" : "배너 없음"}>
-      <Field label="배너 이미지" description={bannerCaption}>
-        <div className="space-y-2">
-          <div className="relative aspect-[16/5] w-full max-w-lg overflow-hidden rounded-card bg-surface-2">
-            {bannerPreview ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={bannerPreview}
-                alt="봇 배너 미리보기"
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground">
-                <ImagePlus className="h-5 w-5" aria-hidden />
-                <span className="text-xs">
-                  배너 없음, 공개 서버 목록 등에 떠요
-                </span>
-              </div>
-            )}
-          </div>
-          <div className="flex flex-col items-start gap-2">
-            <input
-              ref={bannerInputRef}
-              type="file"
-              accept={ACCEPTED_IMAGE_TYPES}
-              className="sr-only"
-              onChange={(event) => {
-                handleBannerPick(event.target.files?.[0] ?? null);
-                event.target.value = "";
-              }}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<ImagePlus size={14} />}
-                onClick={() => bannerInputRef.current?.click()}
-                disabled={saving}
-              >
-                배너 선택
-              </Button>
-              {profile.guildBannerUrl && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon={<RotateCcw size={14} />}
-                  onClick={() => {
-                    setBannerFile(null);
-                    setBannerReset(true);
-                  }}
-                  disabled={saving}
-                >
-                  배너 제거
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      </Field>
-          </FeatureAdvanced>
         </>
       )}
     </SettingsPanel>

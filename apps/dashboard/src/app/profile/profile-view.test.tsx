@@ -49,7 +49,7 @@ describe("profile copy", () => {
   it("offers registration when no birthday is saved", () => {
     const html = renderToStaticMarkup(<ProfileView {...props} birthday={{ month: null, day: null, zodiac: null }} fortune={null} />);
     expect(html).toContain("등록");
-    expect(html).toContain("생일 등록 필요");
+    expect(html).toContain("생일을 등록하면 오늘의 운세를 볼 수 있어요.");
   });
 
   it("also formats the documented hyphenated date without leading zeroes", () => {

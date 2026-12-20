@@ -21,7 +21,7 @@ export function useSettingsPanel<T extends Partial<GuildSettings>>(guildId: stri
 			else notifySaved(savedMessage, savedHint);
 			return true;
 		} catch (err) {
-			notifyApiError(err, "저장에 실패했어요.");
+			notifyApiError(err, "저장하지 못했어요.");
 			return false;
 		}
 	};
@@ -47,20 +47,16 @@ interface SettingsPanelProps<T> {
 	toggle?: InstantToggleBinding;
 	toggleLabel?: string;
 	toggleState?: string;
-	enabled?: boolean;
-	offNotice?: ReactNode;
 	blockedReason?: string;
 	children: (form: T) => ReactNode;
 }
 
-export function SettingsPanel<T>({ panel, title, action, notice, toggle, toggleLabel, toggleState, enabled, offNotice, blockedReason, children }: SettingsPanelProps<T>) {
+export function SettingsPanel<T>({ panel, title, action, notice, toggle, toggleLabel, toggleState, blockedReason, children }: SettingsPanelProps<T>) {
 	const { form, isLoading, error, dirty, saving, handleSave, reload } = panel;
 
 	return (
 		<FeaturePage
 			header={{ title, action, toggle, toggleLabel, toggleState }}
-			enabled={enabled}
-			offNotice={offNotice}
 			loading={isLoading || (!form && !error)}
 			error={error}
 			onRetry={reload}
@@ -68,7 +64,7 @@ export function SettingsPanel<T>({ panel, title, action, notice, toggle, toggleL
 		>
 			{form && (
 				<>
-					<div>{children(form)}</div>
+					<div className="contents">{children(form)}</div>
 					{notice}
 				</>
 			)}

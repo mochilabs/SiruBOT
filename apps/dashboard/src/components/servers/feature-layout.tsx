@@ -7,6 +7,7 @@ import { ExpandChevron } from "@/components/motion/form-icons";
 import { cn } from "@/lib/utils";
 
 const AdvancedCounterContext = createContext<RefObject<number> | null>(null);
+const InsideAdvancedContext = createContext(false);
 
 const SECTION_CARD_CLASS = "flex flex-col rounded-card bg-card p-4 shadow-sm sm:p-5";
 
@@ -30,14 +31,15 @@ export function FeatureScreen({ children }: { children: ReactNode }) {
 }
 
 export function FeatureSection({ title, titleSuffix, action, children, className }: { title: string; titleSuffix?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+	// Inside FeatureAdvanced the outer card already frames the content, so nested sections stay flat.
+	const nested = useContext(InsideAdvancedContext);
 	return (
-		<section data-feature-section className={cn(SECTION_CARD_CLASS, "gap-4", className)}>
-			<div className="flex min-h-6 items-center gap-3">
-				<h3 className="shrink-0 text-base font-bold text-foreground">
+		<section data-feature-section className={cn(nested ? "flex flex-col py-2" : SECTION_CARD_CLASS, "gap-4", className)}>
+			<div className="flex min-h-6 items-center justify-between gap-3 border-b border-border-subtle pb-3">
+				<h3 className="min-w-0 text-base font-bold text-foreground">
 					{title}
 					{titleSuffix}
 				</h3>
-				<span aria-hidden className="h-px min-w-4 flex-1 bg-border" />
 				{action && <div className="shrink-0">{action}</div>}
 			</div>
 			{children}
@@ -81,7 +83,7 @@ export function FeatureAdvanced({ children, summary }: { children: ReactNode; su
 				</button>
 			</h3>
 			<div id={bodyId} hidden={!open} className="flex flex-col gap-4 pb-2">
-				{children}
+				<InsideAdvancedContext.Provider value={true}>{children}</InsideAdvancedContext.Provider>
 			</div>
 		</section>
 	);

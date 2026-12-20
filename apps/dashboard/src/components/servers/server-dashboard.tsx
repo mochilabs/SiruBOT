@@ -9,20 +9,20 @@ import { LayoutGrid, Power, ShieldAlert } from "lucide-react";
 import { ListDetailLayout } from "@/components/layout/list-detail-layout";
 import { DockSearchRegistration } from "@/components/navbar/dock-menu";
 import { NavbarContextPortal, NavbarMenuButton } from "@/components/navbar/navbar-slots";
+import { ShellCorner, useAppShell } from "@/components/navbar/sidebar-chrome";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useGuildSettings } from "@/hooks/use-guild-settings";
 import { useServerSummary } from "@/hooks/use-server-summary";
-import { rememberLastServer } from "@/lib/last-server";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { withPending } from "@/lib/with-pending";
 
 import { FeatureOffNotice } from "./feature-layout";
 import { FeatureList } from "./feature-list";
 import { FeaturePreviewPane, FeaturePreviewRegistryProvider, useFeaturePreviewRegistry } from "./feature-preview";
-import { FeatureIcon, FEATURES } from "./feature-registry";
+import { FEATURE_MAP, FeatureIcon, type FeatureKey, FEATURES } from "./feature-registry";
 import { ModuleIcon } from "./module-icon";
 import { toggleModuleDisabled } from "./module-toggle";
 import { type ServerFeatureItem, ServerFeatureSidebar } from "./server-feature-sidebar";
@@ -35,11 +35,11 @@ import {
   SERVER_TABS,
   type ServerTabKey,
 } from "./server-tabs";
-import { hasUnsavedActiveSettings, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, saveActiveSettings, SelectServerTab, SettingsPanelActive } from "./settings-shared";
+import { hasUnsavedActiveSettings, PanelDescription, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, saveActiveSettings, SelectServerTab, SettingsPanelActive } from "./settings-shared";
 import { UnsavedNavigationGuard } from "./unsaved-navigation-guard";
 
 function TabLoadingFallback() {
-  return <PanelLoading label="불러오는 중..." decorative />;
+  return <PanelLoading label="불러오고 있어요..." decorative />;
 }
 
 const AiSettings = dynamic(() => import("./ai-settings").then((m) => m.AiSettings), { loading: TabLoadingFallback });
@@ -52,7 +52,7 @@ const ChannelSettings = dynamic(() => import("./channel-settings").then((m) => m
 const CommandChannelsSettings = dynamic(() => import("./command-channels-settings").then((m) => m.CommandChannelsSettings), { loading: TabLoadingFallback });
 const ChannelFeaturesSettings = dynamic(() => import("./channel-features-settings").then((m) => m.ChannelFeaturesSettings), { loading: TabLoadingFallback });
 const CountingSettings = dynamic(() => import("./counting-settings").then((m) => m.CountingSettings), { loading: TabLoadingFallback });
-const FlightSettings = dynamic(() => import("./flight-settings").then((m) => m.FlightSettings), { loading: TabLoadingFallback });
+const FlightSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.FlightSettings), { loading: TabLoadingFallback });
 const EmojiEnlargeSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.EmojiEnlargeSettings), { loading: TabLoadingFallback });
 const QuoteSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.QuoteSettings), { loading: TabLoadingFallback });
 const EmbedFixSettings = dynamic(() => import("./chat-tools-settings").then((m) => m.EmbedFixSettings), { loading: TabLoadingFallback });
@@ -73,11 +73,9 @@ function NotManageable() {
       className="text-sm text-muted-foreground space-y-2 border-0"
     >
       <p className="flex items-center gap-2 font-bold text-foreground">
-        <ShieldAlert size={16} className="text-warning" /> 서버 관리 권한 필요
-      </p>
+        <ShieldAlert size={16} className="text-warning" /> 설정은 서버 관리자만 변경할 수 있어요.</p>
       <p>
-        서버 관리자(Manage Server) 권한이 필요해요.
-      </p>
+        서버 관리자(Manage Server) 권한이 필요해요. 서버 설정에서 권한을 받은 뒤 다시 시도해 주세요.</p>
     </Card>
   );
 }
@@ -87,17 +85,23 @@ export function ServerDashboard({
   manageable,
   guildName,
   switcher,
+  sidebarSwitcher,
 }: {
   guildId: string;
   manageable: boolean;
   guildName: string | null;
+  /** Shown in the navbar on phones. */
   switcher?: React.ReactNode;
+  /** Shown atop the feature sidebar on wide screens and atop the feature menu in between. */
+  sidebarSwitcher?: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const search = searchParams.toString();
   const initialTab = resolveServerTab(searchParams.get("tab"));
+  // Without manage rights there is no sidebar to carry the site chrome, so the navbar stays.
+  useAppShell(manageable);
   const [tab, setTab] = useState<ServerTabKey>(initialTab);
   const [visitedTabs, setVisitedTabs] = useState<Set<ServerTabKey>>(() => new Set([initialTab]));
   const [pendingNav, setPendingNav] = useState<{ tab: ServerTabKey } | null>(null);
@@ -124,10 +128,6 @@ export function ServerDashboard({
   const activeTabModule = getTabModule(tab);
   const activeDisabledModule =
     activeTabModule && isModuleDisabled(disabledModules, activeTabModule) ? getBotModule(activeTabModule) : null;
-
-  useEffect(() => {
-    if (manageable) rememberLastServer(guildId);
-  }, [guildId, manageable]);
 
   useEffect(() => {
     if (prevTabRef.current !== "home" && tab === "home") {
@@ -176,9 +176,9 @@ export function ServerDashboard({
       await saveSettings({
         disabledModules: toggleModuleDisabled(disabledModules, activeDisabledModule.id, true),
       });
-      notifySaved(`${activeDisabledModule.label} 모듈 켜짐`);
+      notifySaved(`${activeDisabledModule.label} 모듈을 켰어요.`);
     } catch (err) {
-      notifyApiError(err, "모듈 상태 변경 실패");
+      notifyApiError(err, "모듈 상태를 바꾸지 못했어요.");
     }
   };
 
@@ -264,25 +264,28 @@ export function ServerDashboard({
 
   return (
     <FeaturePreviewRegistryProvider value={previewRegistry}>
-    <div className="animate-page-in">
+    <div data-route-fade className="animate-page-in">
       <UnsavedNavigationGuard />
-      {switcher && <NavbarContextPortal>{switcher}</NavbarContextPortal>}
+      {switcher && <NavbarContextPortal><div className="min-w-0 md:hidden">{switcher}</div></NavbarContextPortal>}
       <NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
-      <DockSearchRegistration />
+      <DockSearchRegistration onOpenMenu={openMenu} menuOpen={menuOpen} />
       <ListDetailLayout
         compactView="detail"
+        className="expanded:gap-0"
         support={<FeaturePreviewPane />}
         supportActive={previewCount > 0}
-        list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} />}
+        list={<ServerFeatureSidebar items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={sidebarSwitcher} variant="window" />}
         detail={
         <div className="w-full min-w-0">
+          {manageable && <ShellCorner />}
+          <div className="animate-page-in expanded:px-8 expanded:pt-8 expanded:pb-16 large:px-12">
           <Tabs
             value={tab}
             onValueChange={(value) => selectTab(String(value))}
             className="w-full"
             aria-label="서버 설정 패널"
           >
-            <ServerMobileNav items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} open={menuOpen} onOpenChange={setMenuOpen} />
+            <ServerMobileNav items={navItems} active={tab} onSelect={selectTab} groupLabels={SERVER_TAB_GROUPS} header={sidebarSwitcher} open={menuOpen} onOpenChange={setMenuOpen} />
             {activeDisabledModule && (
               <FeatureOffNotice
                 className="mb-4"
@@ -308,6 +311,7 @@ export function ServerDashboard({
                 keepMounted
               >
                 <SettingsPanelActive.Provider value={tab === item.key}>
+                <PanelDescription.Provider value={FEATURE_MAP.get(item.key as FeatureKey)?.description}>
                 <PanelNavIcon.Provider value={navItems.find((nav) => nav.key === item.key)?.icon}>
                 <SelectServerTab.Provider value={selectTab}>
                 {visitedTabs.has(item.key) && (
@@ -317,10 +321,12 @@ export function ServerDashboard({
                 )}
                 </SelectServerTab.Provider>
                 </PanelNavIcon.Provider>
+                </PanelDescription.Provider>
                 </SettingsPanelActive.Provider>
               </TabsContent>
             ))}
           </Tabs>
+          </div>
         </div>
         }
       />
@@ -335,8 +341,7 @@ export function ServerDashboard({
               계속 편집
             </Button>
             <Button variant="secondary" className="min-h-11" disabled={savingBeforeLeave} onClick={discardAndLeave}>
-              변경 취소
-            </Button>
+              저장하지 않고 이동</Button>
             <Button variant="cta" className="min-h-11" loading={savingBeforeLeave} onClick={() => void saveAndLeave()}>
               저장하기
             </Button>

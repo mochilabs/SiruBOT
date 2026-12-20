@@ -71,17 +71,17 @@ export function UserEditDialog({
 			});
 			const body = await res.json().catch(() => ({}));
 			if (!res.ok) {
-				toast.error(body?.error ?? "세부 데이터 비우기 실패");
+				toast.error(body?.error ?? "세부 데이터를 비우지 못했어요.");
 				return;
 			}
 			await mutate(body, { revalidate: false });
 			onSaved();
 			notifySaved(
-				kind === "shortTerm" ? "단기 대화 기억 비워짐" : "미니게임 전적 초기화됨",
+				kind === "shortTerm" ? "단기 대화 기억을 비웠어요." : "미니게임 전적을 초기화했어요.",
 				null,
 			);
 		} catch (err) {
-			notifyApiError(err, "세부 데이터 비우기 실패");
+			notifyApiError(err, "세부 데이터를 비우지 못했어요.");
 		} finally {
 			setClearingAction(null);
 		}
@@ -115,7 +115,7 @@ export function UserEditDialog({
 				});
 				const body = await res.json().catch(() => ({}));
 				if (!res.ok) {
-					toast.error(body?.error ?? "유저 데이터 저장 실패");
+					toast.error(body?.error ?? "사용자 데이터를 저장하지 못했어요.");
 					return;
 				}
 				setBirthMonth(null);
@@ -124,9 +124,9 @@ export function UserEditDialog({
 				setLongTermMemory(null);
 				await mutate(body, { revalidate: false });
 				onSaved();
-				notifySaved("유저 데이터 저장됨", null);
+				notifySaved("사용자 데이터를 저장했어요.", null);
 			} catch (err) {
-				notifyApiError(err, "유저 데이터 저장 실패");
+				notifyApiError(err, "사용자 데이터를 저장하지 못했어요.");
 			}
 		});
 	}
@@ -137,14 +137,14 @@ export function UserEditDialog({
 				const res = await fetch(`/api/admin/users/${userId}`, { method: "DELETE" });
 				if (!res.ok) {
 					const body = await res.json().catch(() => ({}));
-					toast.error(body?.error ?? "유저 개인정보 초기화 실패");
+					toast.error(body?.error ?? "사용자 개인정보를 초기화하지 못했어요.");
 					return;
 				}
 				onSaved();
 				onOpenChange(false);
-				toast.success(`유저(${userId}) 개인 데이터 초기화됨`);
+				toast.success(`${userId} 사용자의 개인 데이터를 모두 초기화했어요`);
 			} catch (err) {
-				notifyApiError(err, "유저 개인정보 초기화 실패");
+				notifyApiError(err, "사용자 개인정보를 초기화하지 못했어요.");
 			}
 		});
 	}
@@ -154,10 +154,9 @@ export function UserEditDialog({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="max-h-[88svh] overflow-y-auto sm:max-w-2xl">
 				<DialogHeader>
-					<DialogTitle>유저 데이터 편집 <span className="font-mono text-muted-foreground">{userId}</span></DialogTitle>
+					<DialogTitle>사용자 데이터 편집 <span className="font-mono text-muted-foreground">{userId}</span></DialogTitle>
 					<DialogDescription>
-						프로필 및 AI 장기 기억(MEMORY.md) 편집
-					</DialogDescription>
+						사용자의 프로필 정보와 AI 장기 기억(MEMORY.md 마크다운)을 수정하거나 초기화해요.</DialogDescription>
 				</DialogHeader>
 
 				{isLoading && !user ? (
@@ -166,7 +165,7 @@ export function UserEditDialog({
 						<SkeletonCard className="h-40" />
 					</div>
 				) : error && !user ? (
-					<WarningBox>유저 정보 불러오기 실패 ({error.message})</WarningBox>
+					<WarningBox>사용자 정보를 불러오지 못했어요. ({error.message})</WarningBox>
 				) : user ? (
 					<div className="space-y-5 py-2">
 						<div className="grid grid-cols-2 gap-2 rounded-control bg-surface-2 p-3 text-xs sm:grid-cols-4">
@@ -211,7 +210,7 @@ export function UserEditDialog({
 							</Field>
 						</div>
 
-						<Field label="프로필 한줄 소개 (최대 120자)">
+						<Field label="프로필 한 줄 소개 (최대 120자)">
 							<Input
 								value={currentIntro}
 								maxLength={120}
@@ -222,7 +221,7 @@ export function UserEditDialog({
 
 						<Field
 							label="AI 장기 기억 (MEMORY.md)"
-							description="## Facts, ## Preferences, ## Commitments 아래 - 항목 형식"
+							description="## Facts, ## Preferences, ## Commitments 섹션 아래 `- 항목` 형식으로 저장돼요."
 						>
 							<Textarea
 								value={currentMemory}
@@ -294,7 +293,7 @@ export function UserEditDialog({
 				void handlePurgeUser().finally(() => setConfirmPurgeOpen(false));
 			}}
 		>
-			유저 <strong className="font-mono">{userId}</strong>의 프로필, 기억, 전적 등 개인 데이터를 모두 삭제해요. 되돌릴 수 없어요.
+			사용자 <strong className="font-mono">{userId}</strong>의 프로필, 기억, 전적 등 개인 데이터를 모두 삭제해요. 되돌릴 수 없어요.
 		</ConfirmDialog>
 		</>
 	);

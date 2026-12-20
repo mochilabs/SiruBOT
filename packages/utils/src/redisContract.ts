@@ -134,7 +134,16 @@ export type GreetingTestResult = z.infer<typeof memberGreetingTestStateSchema>;
 
 const triggerGuildIdSchema = z.string().min(1).max(32);
 
-export const guildSettingsInvalidateSchema = z.object({ guildId: triggerGuildIdSchema, reason: z.unknown().optional() });
+export const guildSettingsInvalidateReasonSchema = z.enum(['mixer', 'panel', 'music']);
+export type GuildSettingsInvalidateReason = z.infer<typeof guildSettingsInvalidateReasonSchema>;
+
+export const guildSettingsInvalidateChangedKeysSchema = z.array(z.string().min(1).max(64)).max(64);
+
+export const guildSettingsInvalidateSchema = z.object({
+	guildId: triggerGuildIdSchema,
+	reason: z.unknown().optional(),
+	changedKeys: guildSettingsInvalidateChangedKeysSchema.optional()
+});
 export const botProfileTriggerSchema = z.object({ guildId: triggerGuildIdSchema });
 export const memberGreetingSendSchema = z.object({
 	guildId: triggerGuildIdSchema,

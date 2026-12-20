@@ -19,7 +19,7 @@ export interface FeatureStatusLookups {
 	channels: readonly Pick<DiscordChannelSummary, "id" | "name">[] | null;
 }
 
-const FAILED_STATUS: StatusLine = { text: "불러오기 실패", tone: "warning" };
+const FAILED_STATUS: StatusLine = { text: "상태를 불러오지 못했어요", tone: "warning" };
 const OFF_STATUS: StatusLine = { text: "꺼짐", tone: "muted" };
 
 function formatChannel(channelId: string, channels: FeatureStatusLookups["channels"]): string {
@@ -34,7 +34,7 @@ function greetingStatus(
 ): StatusLine {
 	if (!data) return FAILED_STATUS;
 	if (!data.enabled) return OFF_STATUS;
-	if (!data.channelId) return { text: "채널 미지정", tone: "warning" };
+	if (!data.channelId) return { text: "채널을 골라 주세요", tone: "warning" };
 	const channel = formatChannel(data.channelId, channels);
 	return { text: data.useImage ? `${channel}, 카드 이미지` : channel, tone: "default" };
 }
@@ -136,21 +136,21 @@ export function featureStatusLine(
 			const data = features.jtc;
 			if (!data) return FAILED_STATUS;
 			if (!data.enabled) return OFF_STATUS;
-			if (!data.markerChannelId) return { text: "마커 채널 미지정", tone: "warning" };
+			if (!data.markerChannelId) return { text: "마커 채널을 만들어 주세요", tone: "warning" };
 			return { text: `마커 ${formatChannel(data.markerChannelId, channels)}`, tone: "default" };
 		}
 		case "birthday": {
 			const data = features.birthday;
 			if (!data) return FAILED_STATUS;
 			if (!data.enabled) return OFF_STATUS;
-			if (!data.channelId) return { text: "채널 미지정", tone: "warning" };
+			if (!data.channelId) return { text: "채널을 골라 주세요", tone: "warning" };
 			return { text: `${formatChannel(data.channelId, channels)}, 매일 ${data.sendTime}`, tone: "default" };
 		}
 		case "counting": {
 			const data = features.counting;
 			if (!data) return FAILED_STATUS;
 			if (!data.enabled) return OFF_STATUS;
-			if (!data.channelId) return { text: "채널 미지정", tone: "warning" };
+			if (!data.channelId) return { text: "채널을 골라 주세요", tone: "warning" };
 			return { text: formatChannel(data.channelId, channels), tone: "default" };
 		}
 		case "custom-commands": {
@@ -194,14 +194,11 @@ export function featureStatusLine(
 			const scopeText = chatScopeText(data);
 			if (!scopeText) return OFF_STATUS;
 			if (data.siteCount === 0) {
-				return { text: "사이트 미지정", tone: "warning" };
+				return { text: "사이트를 골라 주세요", tone: "warning" };
 			}
 			return { text: `${scopeText}, 사이트 ${data.siteCount}개`, tone: "default" };
 		}
-		case "flight": {
-			const data = features.flight;
-			if (!data) return FAILED_STATUS;
-			return data.enabled ? { text: "켜짐", tone: "default" } : OFF_STATUS;
-		}
+		case "flight":
+			return chatScopeStatus(features.flight);
 	}
 }

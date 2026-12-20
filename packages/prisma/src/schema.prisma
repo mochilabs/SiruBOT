@@ -72,6 +72,8 @@ model Guild {
   countingEnabled  Boolean @default(false)
   countingChannelId String?
   flightEnabled    Boolean @default(false)
+  flightEnabledChannelIds  String[] @default([])
+  flightDisabledChannelIds String[] @default([])
   disabledModules  String[] @default([])
   welcome       Json?
   goodbye       Json?

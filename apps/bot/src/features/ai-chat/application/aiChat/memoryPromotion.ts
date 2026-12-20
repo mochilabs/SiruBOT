@@ -119,12 +119,15 @@ async function runPromotion(deps: PromotionDeps, userId: string, config: ChatCon
 		added = await deps.memory.mergeLongTerm(userId, entries);
 	}
 
-	// 단기 기억 원본을 비우고, 압축 요약을 새 것으로 교체해요
+	// Only the compressed turns are dropped; turns that arrived meanwhile are kept.
 	if (summary) {
-		// Only the turns that were compressed are dropped; newer turns are kept.
 		await deps.memory.compactShortTerm(userId, summary, turns);
+	} else if (entries.length > 0) {
+		await deps.memory.compactShortTerm(userId, existingSummary ?? '', turns);
 	} else {
-		await deps.memory.clearShortTerm(userId);
+		// Unusable model output: keep the turns (capped at SHORT_TERM_MAX) for the next attempt.
+		deps.logger.warn(`[aiChat] memory compression returned no summary for user ${userId}; short-term kept`);
+		return;
 	}
 
 	deps.logger.info(`[aiChat] memory compression done for user ${userId} (summary: ${summary.length} chars, added ${added} entries)`);

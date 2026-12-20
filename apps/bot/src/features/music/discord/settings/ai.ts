@@ -37,7 +37,7 @@ export const aiActions = {
 			const confirmed = await confirmAction(
 				interaction,
 				'이 채널의 AI 기록을 지울까요?',
-				'이 채널에서 함께 나눈 AI 대화와 요약을 삭제해요. 개인 AI 기억과 디스코드 메시지는 유지돼요.'
+				'이 채널에서 함께 나눈 AI 대화와 요약을 삭제해요. 개인 AI 기억과 Discord 메시지는 유지돼요.'
 			);
 			if (!confirmed) return;
 			if (!services.aiChat.acquireChannelTurn(channelId)) {

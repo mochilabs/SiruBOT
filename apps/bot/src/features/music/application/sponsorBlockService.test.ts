@@ -148,4 +148,29 @@ describe('BOT SponsorBlock ownership', () => {
 		expect(mixerService.isOverlapActive).toHaveBeenCalledWith('guild');
 		lazy.stop(playing);
 	});
+
+	it('refreshSettings updates crossfadeMs and re-arms the mixer when intro/outro categories change', async () => {
+		vi.mocked(fetchSponsorBlockSegments).mockResolvedValue([{ category: 'outro', startMs: 54000, endMs: 60000 }]);
+		guildService.getGuild.mockResolvedValueOnce({ sponsorBlockSegments: [] } as never);
+		getMixerSettings.mockResolvedValueOnce({ crossfadeEnabled: true, automixEnabled: false, crossfadeMs: 10000 });
+		const service = makeService();
+		const current = track();
+		const playing = Object.assign(player(current), {
+			position: 48000,
+			currentEpoch: 1,
+			mixerRuntime: { pending: new Map(), lastTargetUid: null, invalidateTimer: null }
+		}) as unknown as CustomPlayer;
+		service.startTrack(playing, current);
+		await vi.waitFor(() => expect(fetchSponsorBlockSegments).toHaveBeenCalled());
+		await Promise.resolve();
+		expect(service.outgoingEndPositionMs(playing)).toBeUndefined();
+
+		guildService.getGuild.mockResolvedValueOnce({ sponsorBlockSegments: ['outro'] } as never);
+		getMixerSettings.mockResolvedValueOnce({ crossfadeEnabled: true, automixEnabled: false, crossfadeMs: 2000 });
+		await service.refreshSettings(playing);
+
+		expect(service.outgoingEndPositionMs(playing)).toBe(54000);
+		expect(playing.currentEpoch).toBeGreaterThan(1);
+		service.stop(playing);
+	});
 });

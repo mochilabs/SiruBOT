@@ -52,9 +52,9 @@ async function sendFavoriteToggle(trackId: string, wasFavorite: boolean): Promis
 			: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) },
 	);
 	const json = (await res.json().catch(() => ({}))) as { error?: string; alreadyRemoved?: boolean };
-	if (res.status === 401) throw new Error("로그인 후 즐겨찾기를 사용할 수 있어요.");
+	if (res.status === 401) throw new Error("로그인하면 즐겨찾기를 쓸 수 있어요.");
 	if (!res.ok && res.status !== 409 && !(res.status === 404 && json.alreadyRemoved)) {
-		throw new Error(json.error || "요청 처리 실패");
+		throw new Error(json.error || "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
 	}
 }
 
@@ -135,7 +135,7 @@ function FavoriteButton({
 			try {
 				await onToggle(trackId);
 			} catch (err) {
-				toast.error(err instanceof Error ? err.message : "즐겨찾기 처리 실패");
+				toast.error(err instanceof Error ? err.message : "즐겨찾기를 처리하지 못했어요.");
 			}
 		});
 	};
@@ -167,7 +167,7 @@ function RankChange({ change }: { change: ChartEntry["rankChange"] }) {
 	}
 	if (change === 0) {
 		return (
-			<span className="text-2xs font-medium text-muted-foreground" title="순위 변동 없음">
+			<span className="text-2xs font-medium text-muted-foreground" title="순위 변동이 없어요">
 				–
 			</span>
 		);

@@ -12,6 +12,8 @@ const WEBHOOK_TIMEOUT_MS = 10_000;
 const MAX_CONSECUTIVE_FAILURES = 5;
 const FAILURE_COUNTER_TTL_SECONDS = 30 * 24 * 60 * 60;
 const RETRY_AFTER_MAX_SECONDS = 60;
+const MAX_DELIVERY_RETRIES = 2;
+const TRANSIENT_RETRY_BASE_MS = 1_000;
 const DELIVERY_CONCURRENCY = 8;
 const EMBED_TITLE_MAX = 256;
 
@@ -42,12 +44,20 @@ interface SocialWebhookPayload {
 export class SocialDispatcher {
 	private readonly fetchFn: FetchFn;
 	private readonly secretStorage: SecretStorage;
+	private readonly sleep: (ms: number) => Promise<void>;
 
 	public constructor(
-		private readonly options: { getDb: () => PrismaClient | null; redis: NotifierRedis; fetchFn?: FetchFn; secretStorage?: SecretStorage }
+		private readonly options: {
+			getDb: () => PrismaClient | null;
+			redis: NotifierRedis;
+			fetchFn?: FetchFn;
+			secretStorage?: SecretStorage;
+			sleep?: (ms: number) => Promise<void>;
+		}
 	) {
 		this.fetchFn = options.fetchFn ?? fetch;
 		this.secretStorage = options.secretStorage ?? new SecretStorage({});
+		this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 	}
 
 	public async dispatch(event: SocialEvent): Promise<void> {
@@ -126,13 +136,7 @@ export class SocialDispatcher {
 		const url = `${DISCORD_WEBHOOK_URL}/${subscription.webhookId}/${webhookToken}`;
 		const payload = this.buildPayload(subscription, event);
 
-		let response = await this.postWebhook(url, payload);
-		if (response?.status === 429) {
-			const raw = Number(response.headers.get('retry-after'));
-			const delaySeconds = Number.isFinite(raw) && raw > 0 ? Math.min(raw, RETRY_AFTER_MAX_SECONDS) : 1;
-			await new Promise((resolve) => setTimeout(resolve, delaySeconds * 1000 + Math.random() * 250));
-			response = await this.postWebhook(url, payload);
-		}
+		const response = await this.postWithRetry(url, payload);
 
 		if (response?.ok) {
 			await this.options.redis.del(this.failureKey(subscription.id));
@@ -146,6 +150,28 @@ export class SocialDispatcher {
 		if (failures >= MAX_CONSECUTIVE_FAILURES) {
 			await this.markFailed(subscription, `웹훅 전송이 ${MAX_CONSECUTIVE_FAILURES}회 연속 실패했어요`);
 		}
+	}
+
+	// The event log already claims this content, so a failed subscription gets no later poll: retry it here.
+	private async postWithRetry(url: string, payload: SocialWebhookPayload): Promise<Response | null> {
+		for (let attempt = 0; ; attempt++) {
+			const response = await this.postWebhook(url, payload);
+			const waitMs = this.retryDelayMs(response, attempt);
+			if (waitMs === null) return response;
+			await this.sleep(waitMs);
+		}
+	}
+
+	private retryDelayMs(response: Response | null, attempt: number): number | null {
+		if (attempt >= MAX_DELIVERY_RETRIES) return null;
+		const jitterMs = Math.random() * 250;
+		if (response?.status === 429) {
+			const raw = Number(response.headers.get('retry-after'));
+			const delaySeconds = Number.isFinite(raw) && raw > 0 ? Math.min(raw, RETRY_AFTER_MAX_SECONDS) : 1;
+			return delaySeconds * 1000 + jitterMs;
+		}
+		if (!response || response.status >= 500) return TRANSIENT_RETRY_BASE_MS * 3 ** attempt + jitterMs;
+		return null;
 	}
 
 	private async postWebhook(url: string, payload: SocialWebhookPayload): Promise<Response | null> {

@@ -3,7 +3,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, 
 import { Player, Track, UnresolvedTrack } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { truncateText } from '../../../../lib/text.ts';
-import { queueSelectionValue } from '../utils/queueSelection.ts';
+import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
 import { queueViewId, QUEUE_VIEW_INDICATOR_ID } from '../utils/queueViewId.ts';
 
 type QueueViewProps = {
@@ -42,6 +42,7 @@ export function queueList({ player, page, totalPages, authorId, selectedIndex = 
 
 	containerComponent.addTextDisplayComponents(new TextDisplayBuilder().setContent(content));
 
+	const version = queueVersion(player);
 	const selectMenu = new StringSelectMenuBuilder()
 		.setCustomId(queueViewId.encode('sel', { ownerId: authorId, page }))
 		.setPlaceholder('곡을 선택하세요')
@@ -52,7 +53,7 @@ export function queueList({ player, page, totalPages, authorId, selectedIndex = 
 				const globalIndex = start + index;
 				return {
 					label: truncateText(`#${globalIndex + 1} ${(track as Track).info.title ?? '(제목 없음)'}`, 100),
-					value: queueSelectionValue(player, globalIndex),
+					value: queueSelectionValue(player, globalIndex, version),
 					description: truncateText(
 						`${(track as Track).info.author ?? '알 수 없음'} · ${formatTime(((track as Track).info.duration ?? 0) / 1000)}`,
 						100
@@ -64,7 +65,7 @@ export function queueList({ player, page, totalPages, authorId, selectedIndex = 
 
 	containerComponent.addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(selectMenu));
 
-	const selectedToken = selectedIndex === null ? null : queueSelectionValue(player, selectedIndex);
+	const selectedToken = selectedIndex === null ? null : queueSelectionValue(player, selectedIndex, version);
 	const jumpButton = new ButtonBuilder()
 		.setCustomId(queueViewId.encode('jump', { ownerId: authorId, page, token: selectedToken }))
 		.setEmoji(emoji('arrow_forward'))
@@ -107,7 +108,7 @@ export function queueList({ player, page, totalPages, authorId, selectedIndex = 
 }
 
 export function queueEmpty() {
-	return createContainer().addTextDisplayComponents(new TextDisplayBuilder().setContent(`${emoji('inbox_tray')} 대기열이 비어있어요.`));
+	return createContainer().addTextDisplayComponents(new TextDisplayBuilder().setContent(`${emoji('inbox_tray')} 대기열이 비어 있어요.`));
 }
 
 export function queueShuffled({ count }: { count: number }) {

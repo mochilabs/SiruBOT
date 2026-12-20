@@ -83,7 +83,7 @@ function TrackContent() {
   if (error && !data) {
     return (
       <Container>
-        <ErrorPanel title="차트 불러오기 실패" onRetry={() => mutate()} />
+        <ErrorPanel title="차트를 불러오지 못했어요" onRetry={() => mutate()} />
       </Container>
     );
   }
@@ -111,14 +111,14 @@ function TrackContent() {
         >
           <div className="flex flex-col gap-6 sm:gap-8" aria-busy={loading || isValidating}>
             {error && data && (
-              <ErrorPanel title="최신 차트 불러오기 실패" onRetry={() => mutate()} />
+              <ErrorPanel title="최신 차트를 불러오지 못했어요" onRetry={() => mutate()} />
             )}
             {loading ? (
               <TrackListSkeleton />
             ) : entries.length === 0 ? (
               <EmptyState
                 icon={Search}
-                title={query ? "검색 결과 없음" : "재생 기록 없음"}
+                title={query ? "검색 결과가 없어요. 다른 이름으로 검색해 주세요." : "아직 재생 기록이 없어요."}
               />
             ) : (
               <div className="flex flex-col gap-6 sm:gap-8">

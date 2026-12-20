@@ -105,7 +105,7 @@ export function GreetingPreviewSection({
         )}
         {!previewSrc && (
           <p className="absolute inset-0 grid place-items-center text-sm font-medium text-muted-foreground">
-            {previewError ? "미리보기 생성 실패" : "미리보기 생성 중..."}
+            {previewError ? "미리보기를 그리지 못했어요" : "미리보기를 만들고 있어요..."}
           </p>
         )}
         <canvas
@@ -161,12 +161,11 @@ export function GreetingPreviewSection({
       )}
       {animated && autoPaused && (
         <p className="pt-1 text-2xs text-muted-foreground">
-          렌더링 지연으로 일시정지됨 (저장 시 서버에서 정상 생성)
-        </p>
+          미리보기가 느려 재생을 멈췄어요. 레이어를 줄인 뒤 다시 재생해 주세요. 실제 저장된 카드는 서버에서 렌더링돼요.</p>
       )}
       {previewError && previewSrc && (
         <p className="pt-1 text-2xs text-muted-foreground">
-          미리보기 갱신 실패 (저장에는 영향 없음)
+          미리보기를 새로 그리지 못했어요. 저장에는 영향이 없어요.
         </p>
       )}
     </div>

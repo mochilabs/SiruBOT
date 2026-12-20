@@ -52,7 +52,7 @@ function makeSummary(overrides: Partial<ServerSummary["features"]> = {}): Server
 			quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 			commandChannels: { music: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 }, other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 } },
 			embedFix: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 7 },
-			flight: { enabled: false },
+			flight: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 			...overrides,
 		},
 	};
@@ -190,7 +190,7 @@ const CASES: readonly Case[] = [
 		key: "welcome",
 		summary: makeSummary({ welcome: { enabled: true, channelId: null, useImage: false } }),
 		lookups: CHANNELS,
-		expected: { text: "채널 미지정", tone: "warning" },
+		expected: { text: "채널을 골라 주세요", tone: "warning" },
 	},
 	{
 		name: "goodbye: 꺼짐",
@@ -258,7 +258,7 @@ const CASES: readonly Case[] = [
 		key: "jtc",
 		summary: makeSummary({ jtc: { enabled: true, markerChannelId: null } }),
 		lookups: CHANNELS,
-		expected: { text: "마커 채널 미지정", tone: "warning" },
+		expected: { text: "마커 채널을 만들어 주세요", tone: "warning" },
 	},
 	{
 		name: "jtc: 꺼짐",
@@ -279,7 +279,7 @@ const CASES: readonly Case[] = [
 		key: "birthday",
 		summary: makeSummary({ birthday: { enabled: true, channelId: null, sendTime: "09:00" } }),
 		lookups: CHANNELS,
-		expected: { text: "채널 미지정", tone: "warning" },
+		expected: { text: "채널을 골라 주세요", tone: "warning" },
 	},
 	{
 		name: "birthday: 꺼짐",
@@ -300,7 +300,7 @@ const CASES: readonly Case[] = [
 		key: "counting",
 		summary: makeSummary({ counting: { enabled: true, channelId: null } }),
 		lookups: CHANNELS,
-		expected: { text: "채널 미지정", tone: "warning" },
+		expected: { text: "채널을 골라 주세요", tone: "warning" },
 	},
 	{
 		name: "counting: 꺼짐",
@@ -397,7 +397,7 @@ const CASES: readonly Case[] = [
 		name: "embed-fix: 사이트 0개 경고",
 		key: "embed-fix",
 		summary: makeSummary({ embedFix: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 } }),
-		expected: { text: "사이트 미지정", tone: "warning" },
+		expected: { text: "사이트를 골라 주세요", tone: "warning" },
 	},
 	{
 		name: "embed-fix: 꺼짐",
@@ -423,13 +423,13 @@ const CASES: readonly Case[] = [
 		name: "항목이 null이면 불러오기 실패",
 		key: "social",
 		summary: makeSummary({ social: null }),
-		expected: { text: "불러오기 실패", tone: "warning" },
+		expected: { text: "상태를 불러오지 못했어요", tone: "warning" },
 	},
 	{
 		name: "전체 요약이 null이면 불러오기 실패",
 		key: "ticket",
 		summary: null,
-		expected: { text: "불러오기 실패", tone: "warning" },
+		expected: { text: "상태를 불러오지 못했어요", tone: "warning" },
 	},
 ];
 

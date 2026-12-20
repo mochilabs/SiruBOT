@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentType, useEffect, useRef } from "react";
+import { type ComponentType, type ReactNode, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { LazyMotion, m, useReducedMotion } from "framer-motion";
@@ -15,9 +15,9 @@ import {
 	UserNodIcon
 } from "@/components/motion/tab-icons";
 import { M3_SPRING } from "@/components/motion/tokens";
+import { MenuToggleIcon } from "@/components/motion/ui-icons";
 import { SkeletonCircle } from "@/components/ui/skeleton";
 import { discordAvatarUrl } from "@/lib/discord-cdn";
-import { useLastServerHref } from "@/lib/last-server";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/store/use-ui-store";
 
@@ -87,11 +87,30 @@ function ProfileTabAvatar({ status, user, active }: { status: SessionStatus; use
 	);
 }
 
+function DockButton({ label, icon, onClick }: { label: string; icon: ReactNode; onClick: () => void }) {
+	return (
+		<li className="min-w-0">
+			<button
+				type="button"
+				onClick={onClick}
+				aria-label={label}
+				className="group flex h-full min-h-11 w-full touch-manipulation flex-col items-center justify-center gap-1 px-1 text-xs font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+			>
+				<span aria-hidden className="relative flex h-8 w-14 items-center justify-center rounded-full transition-transform duration-fast group-active:scale-95">
+					{icon}
+				</span>
+				<span className="max-w-full truncate">{label}</span>
+			</button>
+		</li>
+	);
+}
+
 export function MobileTabBar({ status, user }: { status: SessionStatus; user?: DockUser }) {
-	const serversHref = useLastServerHref();
 	const reduce = useReducedMotion();
 	const currentPath = useNavActivePath();
 	const dockSearch = useDockSearch((state) => state.active);
+	const openMenu = useDockSearch((state) => state.openMenu);
+	const menuOpen = useDockSearch((state) => state.menuOpen);
 	const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen);
 	const dockRef = useRef<HTMLElement>(null);
 	useDockHeightVar(dockRef);
@@ -112,26 +131,15 @@ export function MobileTabBar({ status, user }: { status: SessionStatus; user?: D
 				<ul className="grid h-(--tabbar-h) grid-cols-5">
 					{navLinks.map((link) => {
 						if (dockSearch && link.href === "/servers") {
-							return (
-								<li key="dock-search" className="min-w-0">
-									<button
-										type="button"
-										onClick={() => setCommandPaletteOpen(true)}
-										aria-label="검색"
-										className="group flex h-full min-h-11 w-full touch-manipulation flex-col items-center justify-center gap-1 px-1 text-xs font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-									>
-										<span aria-hidden className="relative flex h-8 w-14 items-center justify-center rounded-full transition-transform duration-fast group-active:scale-95">
-											<Search size={20} />
-										</span>
-										<span className="max-w-full truncate">검색</span>
-									</button>
-								</li>
-							);
+							return <DockButton key="dock-search" label="검색" icon={<Search size={20} />} onClick={() => setCommandPaletteOpen(true)} />;
+						}
+						if (openMenu && link.href === PROFILE_HREF) {
+							return <DockButton key="dock-menu" label="메뉴" icon={<MenuToggleIcon open={menuOpen} size={20} />} onClick={openMenu} />;
 						}
 						const active = currentPath === link.href || currentPath.startsWith(`${link.href}/`);
 						const isProfile = link.href === PROFILE_HREF;
 						const Icon = tabIcons[link.href] ?? GridTilesIcon;
-						const href = getNavHref(link.href === "/servers" ? { ...link, href: serversHref } : link, status);
+						const href = getNavHref(link, status);
 						const label = isProfile && status === "unauthenticated" ? "로그인" : (link.shortLabel ?? link.label);
 						return (
 							<li key={link.href} className="min-w-0">

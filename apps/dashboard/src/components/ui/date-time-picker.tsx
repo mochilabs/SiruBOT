@@ -356,7 +356,7 @@ export function DateTimePicker({
 							</div>
 						</div>
 						<div className="mt-3 flex items-center justify-between gap-3 border-t border-border-subtle pt-3">
-							<p className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">{displayDateTime(value) ?? "선택 안 됨"}</p>
+							<p className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">{displayDateTime(value) ?? "아직 고르지 않았어요"}</p>
 							<Popover.Close render={<Button variant="primary" size="sm" />}>확인</Popover.Close>
 						</div>
 					</Popover.Popup>
@@ -395,7 +395,7 @@ export function TimePicker({
 							onPick={(hour, minute) => onChange(formatTime(hour, minute))}
 						/>
 						<div className="mt-3 flex items-center justify-between gap-3 border-t border-border-subtle pt-3">
-							<p className="text-xs tabular-nums text-muted-foreground">{parsed ? value : "선택 안 됨"}</p>
+							<p className="text-xs tabular-nums text-muted-foreground">{parsed ? value : "아직 고르지 않았어요"}</p>
 							<Popover.Close render={<Button variant="primary" size="sm" />}>확인</Popover.Close>
 						</div>
 					</Popover.Popup>

@@ -34,7 +34,7 @@ export interface SocialSubscriptionPatch {
 
 export type SocialActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
-const listFetcher = createApiFetcher<SocialSubscriptionsResponse>("알림 구독 목록 불러오기 실패");
+const listFetcher = createApiFetcher<SocialSubscriptionsResponse>("알림 구독 목록을 불러오지 못했어요.");
 
 export function useSocialAlerts(guildId: string, enabled = true) {
 	const { data, error, isLoading, mutate, guildUrl, redirectToLogin } = useGuildResource<SocialSubscriptionsResponse>(guildId, "/social/subscriptions", {
@@ -58,7 +58,7 @@ export function useSocialAlerts(guildId: string, enabled = true) {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(input),
 		});
-		if (!res.ok) return failure(res, "알림 구독 추가 실패");
+		if (!res.ok) return failure(res, "알림 구독을 추가하지 못했어요.");
 		const payload = (await res.json()) as { subscription: SocialSubscription };
 		const current = data?.subscriptions ?? [];
 		await mutate({ subscriptions: [payload.subscription, ...current] }, { revalidate: false });
@@ -75,7 +75,7 @@ export function useSocialAlerts(guildId: string, enabled = true) {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(patch),
 		});
-		if (!res.ok) return failure(res, "알림 구독 수정 실패");
+		if (!res.ok) return failure(res, "알림 구독을 수정하지 못했어요.");
 		const payload = (await res.json()) as { subscription: SocialSubscription };
 		const current = data?.subscriptions ?? [];
 		await mutate(
@@ -90,7 +90,7 @@ export function useSocialAlerts(guildId: string, enabled = true) {
 		const res = await fetch(`${guildUrl}/${subscriptionId}`, {
 			method: "DELETE",
 		});
-		if (!res.ok) return failure(res, "알림 구독 삭제 실패");
+		if (!res.ok) return failure(res, "알림 구독을 삭제하지 못했어요.");
 		const current = data?.subscriptions ?? [];
 		await mutate(
 			{ subscriptions: current.filter((item) => item.id !== subscriptionId) },
@@ -109,7 +109,7 @@ export function useSocialAlerts(guildId: string, enabled = true) {
 		const res = await fetch(`/api/servers/${guildId}/social/chzzk/search?${query.toString()}`, {
 			cache: "no-store",
 		});
-		if (!res.ok) return failure(res, "치지직 채널 검색 실패");
+		if (!res.ok) return failure(res, "치지직 채널을 검색하지 못했어요.");
 		const payload = (await res.json()) as ChzzkSearchResponse;
 		return { ok: true, data: payload.channels };
 	};
@@ -122,7 +122,7 @@ export function useSocialAlerts(guildId: string, enabled = true) {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ channelId }),
 		});
-		if (!res.ok) return failure(res, "치지직 채널 정보 불러오기 실패");
+		if (!res.ok) return failure(res, "치지직 채널 정보를 불러오지 못했어요.");
 		const payload = (await res.json()) as ChzzkProfileResponse;
 		return { ok: true, data: payload.channel };
 	};
@@ -133,7 +133,7 @@ export function useSocialAlerts(guildId: string, enabled = true) {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ input }),
 		});
-		if (!res.ok) return failure(res, "YouTube 채널 확인 실패");
+		if (!res.ok) return failure(res, "유튜브 채널을 확인하지 못했어요.");
 		return { ok: true, data: (await res.json()) as YouTubeResolveResponse };
 	};
 
@@ -143,14 +143,14 @@ export function useSocialAlerts(guildId: string, enabled = true) {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ login }),
 		});
-		if (!res.ok) return failure(res, "Twitch 사용자 확인 실패");
+		if (!res.ok) return failure(res, "트위치 사용자를 확인하지 못했어요.");
 		return { ok: true, data: (await res.json()) as TwitchResolveResponse };
 	};
 
 	return {
 		subscriptions,
 		isLoading,
-		error: error ? toError(error, "알림 구독 목록 불러오기 실패") : null,
+		error: error ? toError(error, "알림 구독 목록을 불러오지 못했어요.") : null,
 		reload: () => void mutate(),
 		createSubscription,
 		updateSubscription,

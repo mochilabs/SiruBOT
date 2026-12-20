@@ -7,7 +7,7 @@ export default function ContributorsLoading() {
 	return (
 		<Container>
 			<span role="status" className="sr-only">
-				만든 사람들을 불러오는 중...
+				만든 사람들을 불러오고 있어요...
 			</span>
 
 			<PageHeader title="만든 사람들" description="코드, 문서, 기획으로 시루봇을 함께 만드는 분들이에요." />

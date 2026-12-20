@@ -82,7 +82,7 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
           toast.success(
             "마커 채널을 준비했어요.",
             trimmedName
-              ? `해당 카테고리에 '${trimmedName}' 채널이 준비되었어요.`
+              ? `이 카테고리에 '${trimmedName}' 채널을 준비했어요.`
               : "해당 카테고리에 '🔊 임시방 만들기' 채널이 생기거나 옮겨졌어요.",
           );
         } catch (err) {
@@ -130,7 +130,6 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
     <SettingsPanel
       panel={panel}
       toggle={toggle}
-      enabled={current?.jtcEnabled}
       blockedReason={waitingForMarker ? PENDING_REASON : undefined}
       title="임시 음성"
       notice={

@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
 import { DEFAULT_CARD_CONFIGS, type GreetingCardKind } from "@sirubot/utils/birthdayCelebration";
 import { GREETING_LAYOUTS, type GreetingConfig, type GreetingLayout } from "@sirubot/utils/memberGreeting";
 import { RotateCcw } from "lucide-react";
@@ -18,12 +19,14 @@ import { FeatureAdvanced, FeatureSection, SettingsToggleRow } from "../feature-l
 import { InstantSwitch, type InstantToggleBinding, useInstantToggle } from "../instant-switch";
 
 import { GreetingImageEditCard } from "./greeting-image-edit-card";
+import { GreetingMessageMockup } from "./greeting-message-mockup";
 import { GreetingTemplateField } from "./greeting-template-field";
 import { GreetingTestPanel } from "./greeting-test-panel";
+import { useGreetingSvg } from "./use-greeting-svg";
 
 const DEFAULT_ACCENT_COLOR_HEX = "#ffdaff";
 
-export const GREETING_CHANNEL_REASON = "메시지 채널 선택 필요";
+export const GREETING_CHANNEL_REASON = "켜려면 메시지 채널을 골라 주세요.";
 
 const LAYOUT_OPTIONS: readonly { value: GreetingLayout; label: string }[] = GREETING_LAYOUTS.map((layout) => ({
   value: layout,
@@ -31,8 +34,8 @@ const LAYOUT_OPTIONS: readonly { value: GreetingLayout; label: string }[] = GREE
 }));
 
 const LAYOUT_DESCRIPTIONS: Record<GreetingLayout, string> = {
-  container: "본문과 이미지를 강조색 테두리로 묶음",
-  components: "본문과 이미지를 테두리 없이 나열",
+  container: "본문과 이미지를 강조색 테두리로 묶어요.",
+  components: "본문과 이미지를 테두리 없이 이어서 보여요.",
 };
 
 export const GREETING_META: Record<
@@ -42,19 +45,19 @@ export const GREETING_META: Record<
   welcome: {
     heading: "환영",
     label: "환영 메시지",
-    description: "멤버 입장 시 발송",
+    description: "멤버가 이 서버에 입장할 때 보내는 메시지예요.",
     switchLabel: "환영 메시지 보내기",
   },
   goodbye: {
     heading: "작별",
     label: "작별 메시지",
-    description: "멤버 퇴장 시 발송",
+    description: "멤버가 이 서버에서 퇴장할 때 보내는 메시지예요.",
     switchLabel: "작별 메시지 보내기",
   },
   birthday: {
     heading: "생일 축하",
     label: "생일 축하",
-    description: "같은 날 생일 멤버를 카드 한 장에 표시",
+    description: "같은 날 생일이 여럿이면 카드 한 장에 모아요.",
     switchLabel: "생일 축하 보내기",
   },
 };
@@ -75,8 +78,8 @@ interface GreetingToggleOptions {
 }
 
 const TOGGLE_COPY: Record<GreetingToggleField, (label: string) => { on: string; off: string }> = {
-  enabled: (label) => ({ on: `${label} 켜짐`, off: `${label} 꺼짐` }),
-  useImage: (label) => ({ on: `${label} 카드 이미지 켜짐`, off: `${label} 카드 이미지 꺼짐` }),
+  enabled: (label) => ({ on: `${label}을(를) 켰어요.`, off: `${label}을(를) 껐어요.` }),
+  useImage: (label) => ({ on: `${label} 카드 이미지를 켰어요.`, off: `${label} 카드 이미지를 껐어요.` }),
 };
 
 export function isGreetingEnablePending(draft: GreetingConfig, saved: GreetingConfig): boolean {
@@ -160,6 +163,20 @@ export function GreetingSection({
   const enabledToggle = useGreetingToggle({ ...toggleOptions, field: "enabled" });
   const imageToggle = useGreetingToggle({ ...toggleOptions, field: "useImage" });
 
+  const { data: session } = useSession();
+  const avatarSrc = session?.user?.image ?? null;
+  const [editorOpen, setEditorOpen] = useState(false);
+  const withCard = draft.useImage && draft.image !== null;
+  // One render feeds both the card section and the Discord mockup; the editor draws its own while open.
+  const cardPreview = useGreetingSvg({
+    active: visible && withCard && !editorOpen,
+    // Default configs always ship a card image; it only stands in while the card is off (the hook stays idle then).
+    image: (draft.image ?? DEFAULT_CARD_CONFIGS[kind].image)!,
+    avatarSrc,
+    guildName: guildName ?? "",
+    paused: false,
+  });
+
   const testReady = saved.enabled && saved.channelId !== null;
   const waitingForChannel = isGreetingChannelMissing(draft, saved);
 
@@ -177,7 +194,7 @@ export function GreetingSection({
         <Field
           htmlFor={`greeting-channel-${kind}`}
           label="메시지 채널"
-          error={waitingForChannel ? "메시지 채널 선택 필요" : undefined}
+          error={waitingForChannel ? "켜려면 메시지 채널을 골라 주세요." : undefined}
         >
           <ChannelSelect
             id={`greeting-channel-${kind}`}
@@ -204,20 +221,15 @@ export function GreetingSection({
             draft={draft}
             saving={saving}
             visible={visible}
+            preview={cardPreview}
+            editorOpen={editorOpen}
+            onEditorOpenChange={setEditorOpen}
             onPatch={onPatch}
           />
         ) : null}
       </FeatureSection>
 
-      {onTest && (
-        <FeatureSection title="테스트">
-          <GreetingTestPanel ready={testReady} pending={testPending ?? false} result={testResult ?? null} onTest={onTest} />
-        </FeatureSection>
-      )}
-
-      {children}
-
-      <FeatureAdvanced>
+      <FeatureSection title="메시지 모양">
         <Field label="메시지 레이아웃" description={LAYOUT_DESCRIPTIONS[draft.layout]}>
           <SegmentedControl
             label="메시지 레이아웃"
@@ -249,7 +261,28 @@ export function GreetingSection({
             )}
           </Field>
         )}
+      </FeatureSection>
 
+      {onTest && (
+        <FeatureSection title="테스트">
+          <GreetingMessageMockup
+            kind={kind}
+            config={draft}
+            guildName={guildName ?? ""}
+            defaultAccent={DEFAULT_ACCENT_COLOR_HEX}
+            cardSrc={cardPreview.src}
+            avatarSrc={avatarSrc}
+            disabled={saving}
+            onTemplateChange={(template) => onPatch({ ...draft, template })}
+            onEditCard={() => setEditorOpen(true)}
+          />
+          <GreetingTestPanel ready={testReady} pending={testPending ?? false} result={testResult ?? null} onTest={onTest} />
+        </FeatureSection>
+      )}
+
+      {children}
+
+      <FeatureAdvanced>
         <div>
           <Button variant="ghost" size="sm" icon={<RotateCcw size={14} />} onClick={onReset} disabled={saving}>
             기본값으로 초기화

@@ -89,7 +89,7 @@ describe('SocialWebhookHub', () => {
 			})
 		);
 		await vi.advanceTimersByTimeAsync(5_100);
-		await expect(pending).resolves.toMatchObject({ error: expect.stringContaining('봇 응답 없음') });
+		await expect(pending).resolves.toMatchObject({ error: expect.stringContaining('봇이 응답하지 않았어요') });
 		await hub.stop();
 	});
 
@@ -109,7 +109,7 @@ describe('SocialWebhookHub', () => {
 		await expect(pending).resolves.toMatchObject({
 			requestId: REQUEST.requestId,
 			guildId: REQUEST.guildId,
-			error: expect.stringContaining('봇 응답 없음')
+			error: expect.stringContaining('봇이 응답하지 않았어요')
 		});
 		await hub.stop();
 	});
@@ -122,14 +122,14 @@ describe('SocialWebhookHub', () => {
 		await expect(pending).resolves.toMatchObject({
 			requestId: REQUEST.requestId,
 			guildId: REQUEST.guildId,
-			error: expect.stringContaining('봇 응답 없음')
+			error: expect.stringContaining('봇이 응답하지 않았어요')
 		});
 		await hub.stop();
 	});
 
 	it('answers with an error when redis is not ready', async () => {
 		const hub = makeHub(false);
-		await expect(hub.requestWebhookCreate(REQUEST)).resolves.toMatchObject({ error: expect.stringContaining('봇 연결 일시 불가') });
+		await expect(hub.requestWebhookCreate(REQUEST)).resolves.toMatchObject({ error: expect.stringContaining('지금은 봇과 연결할 수 없어요') });
 	});
 
 	it('rejects unsigned or malformed responses', async () => {
@@ -141,7 +141,7 @@ describe('SocialWebhookHub', () => {
 		);
 		fakeRedis.state.responseHandler?.('json 아님');
 		await vi.advanceTimersByTimeAsync(5_100);
-		await expect(pending).resolves.toMatchObject({ error: expect.stringContaining('봇 응답 없음') });
+		await expect(pending).resolves.toMatchObject({ error: expect.stringContaining('봇이 응답하지 않았어요') });
 		await hub.stop();
 	});
 
@@ -161,7 +161,7 @@ describe('SocialWebhookHub', () => {
 		await expect(pending).resolves.toMatchObject({
 			requestId: REQUEST.requestId,
 			guildId: REQUEST.guildId,
-			error: expect.stringContaining('봇 응답 없음')
+			error: expect.stringContaining('봇이 응답하지 않았어요')
 		});
 		await hub.stop();
 	});
@@ -171,7 +171,10 @@ describe('SocialWebhookHub', () => {
 		const pending = hub.requestWebhookCreate(REQUEST);
 		await vi.advanceTimersByTimeAsync(10);
 		await hub.stop();
-		await expect(pending).resolves.toMatchObject({ error: '서비스 재시작 중. 잠시 후 다시 시도해 주세요.' });
+		await expect(pending).resolves.toMatchObject({
+			guildId: REQUEST.guildId,
+			error: '서비스를 다시 시작하고 있어요. 잠시 후 다시 시도해 주세요.'
+		});
 	});
 
 	it('publishes on the request channel and subscribes on the response channel', async () => {

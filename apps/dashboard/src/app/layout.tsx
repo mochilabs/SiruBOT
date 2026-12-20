@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   applicationName: "시루봇",
   alternates: { canonical: "./" },
-  keywords: ["시루봇", "디스코드 음악봇", "Discord 음악 봇", "디스코드 봇", "AI 채팅", "서버 관리"],
+  keywords: ["시루봇", "Discord 음악봇", "Discord 음악 봇", "Discord 봇", "AI 채팅", "서버 관리"],
   ...socialMetadata({
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,

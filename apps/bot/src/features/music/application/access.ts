@@ -3,9 +3,9 @@ import { AppError } from '../../../lib/appError.ts';
 import type { Actor } from './actor.ts';
 
 export const MUSIC_ACCESS_MESSAGES = {
-	voiceRequired: () => `${emoji('music_note')} 이 명령어는 음성 채널에 접속한 사용자만 사용 가능해요.`,
+	voiceRequired: () => `${emoji('music_note')} 음성 채널에 접속하면 사용할 수 있어요.`,
 	sameVoiceRequired: () => `${emoji('link')} 이 명령어를 사용하려면 봇과 같은 음성 채널에 연결해야 해요.`,
-	djOnly: () => `${emoji('volume_muted')} 이 명령어는 DJ 역할을 가지고 있거나, 채널에 혼자 있을 때만 사용 가능해요.`,
+	djOnly: () => `${emoji('volume_muted')} 이 명령어는 DJ 역할이 있거나 채널에 혼자 있을 때만 사용할 수 있어요.`,
 	noSong: () => `${emoji('music_note')} 현재 곡이 없어요. 먼저 /재생으로 곡을 추가해 주세요.`
 } as const;
 

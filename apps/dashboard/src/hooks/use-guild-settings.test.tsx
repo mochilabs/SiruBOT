@@ -25,9 +25,17 @@ const saved: GuildSettings = {
   musicCommandsEnabled: true, musicCommandsEnabledChannelIds: [], musicCommandsDisabledChannelIds: [],
   commandsEnabled: true, commandsEnabledChannelIds: [], commandsDisabledChannelIds: [],
   embedFixSites: ["x", "instagram", "booth"], embedFixSuppressOriginal: false, embedFixTranslateLang: "off",
-  countingEnabled: false, countingChannelId: null, flightEnabled: false, themePreset: "pink", disabledModules: [],
+  countingEnabled: false, countingChannelId: null,
+  flightEnabled: false, flightEnabledChannelIds: [], flightDisabledChannelIds: [],
+  themePreset: "pink", disabledModules: [],
 };
-const editable = (settings: GuildSettings) => ({ volume: settings.volume, sponsorBlockSegments: settings.sponsorBlockSegments });
+const editable = (settings: GuildSettings) => ({
+  volume: settings.volume,
+  repeat: settings.repeat,
+  sponsorBlockSegments: settings.sponsorBlockSegments,
+  crossfadeEnabled: settings.crossfadeEnabled,
+  automixEnabled: settings.automixEnabled,
+});
 let current: ReturnType<typeof useSettingsForm<ReturnType<typeof editable>>>;
 let root: Root;
 let element: HTMLDivElement;
@@ -112,5 +120,26 @@ describe("settings draft integrity", () => {
     await act(async () => { await current.submit(); });
     expect(current.dirty).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("submits only dirty fields so unchanged volume is not sent when changing repeat", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({ ...saved, repeat: "track" }));
+    vi.stubGlobal("fetch", fetch);
+    await act(async () => { current.patch({ repeat: "track" }); });
+    await act(async () => { await current.submit(); });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(body).toEqual({ repeat: "track" });
+  });
+
+  it("sends paired crossfadeEnabled and automixEnabled together when either changes", async () => {
+    remote.settings = { ...saved, crossfadeEnabled: true, automixEnabled: false };
+    await render();
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({ ...saved, crossfadeEnabled: true, automixEnabled: true }));
+    vi.stubGlobal("fetch", fetch);
+    await act(async () => { current.patch({ automixEnabled: true }); });
+    await act(async () => { await current.submit(); });
+    const body = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(body).toEqual({ crossfadeEnabled: true, automixEnabled: true });
   });
 });

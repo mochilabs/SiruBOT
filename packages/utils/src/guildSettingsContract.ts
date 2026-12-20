@@ -80,9 +80,21 @@ export const JTC_USER_LIMIT_RANGE = { min: 0, max: 99 } as const;
 
 export const JTC_TEMPLATE_MAX_LENGTH = 100;
 
+export const MIXER_SETTING_KEYS = ['silenceSkip', 'crossfadeEnabled', 'crossfadeMs', 'normalizationEnabled', 'automixEnabled'] as const;
+export type MixerSettingKey = (typeof MIXER_SETTING_KEYS)[number];
+
+export const PANEL_SETTING_KEYS = ['panelChannelId', 'panelInputMode', 'djRoleId'] as const;
+export type PanelSettingKey = (typeof PANEL_SETTING_KEYS)[number];
+
+export const MUSIC_LIVE_SETTING_KEYS = ['repeat', 'related', 'volume', 'enableController', 'sponsorBlockSegments', ...MIXER_SETTING_KEYS] as const;
+export type MusicLiveSettingKey = (typeof MUSIC_LIVE_SETTING_KEYS)[number];
+
+export const GUILD_SETTINGS_INVALIDATE_REASONS = ['mixer', 'panel', 'music'] as const;
+export type GuildSettingsInvalidateReason = (typeof GUILD_SETTINGS_INVALIDATE_REASONS)[number];
+
 // Channel-scoped features: a server default plus explicit per-channel on/off values.
 // A channel with no value follows the server default, so channels created later follow it too.
-export const CHANNEL_TOGGLE_FEATURES = ['ai', 'tts', 'emojiEnlarge', 'quote', 'embedFix', 'musicCommands', 'commands'] as const;
+export const CHANNEL_TOGGLE_FEATURES = ['ai', 'tts', 'emojiEnlarge', 'quote', 'embedFix', 'flight', 'musicCommands', 'commands'] as const;
 export type ChannelToggleFeature = (typeof CHANNEL_TOGGLE_FEATURES)[number];
 
 export const CHANNEL_TOGGLE_FIELDS = {
@@ -95,6 +107,7 @@ export const CHANNEL_TOGGLE_FIELDS = {
 	},
 	quote: { enabled: 'quoteEnabled', enabledChannelIds: 'quoteEnabledChannelIds', disabledChannelIds: 'quoteDisabledChannelIds' },
 	embedFix: { enabled: 'embedFixEnabled', enabledChannelIds: 'embedFixEnabledChannelIds', disabledChannelIds: 'embedFixDisabledChannelIds' },
+	flight: { enabled: 'flightEnabled', enabledChannelIds: 'flightEnabledChannelIds', disabledChannelIds: 'flightDisabledChannelIds' },
 	musicCommands: {
 		enabled: 'musicCommandsEnabled',
 		enabledChannelIds: 'musicCommandsEnabledChannelIds',
@@ -110,6 +123,7 @@ export const CHANNEL_TOGGLE_DEFAULT_ENABLED: Record<ChannelToggleFeature, boolea
 	emojiEnlarge: false,
 	quote: false,
 	embedFix: false,
+	flight: false,
 	musicCommands: true,
 	commands: true
 };

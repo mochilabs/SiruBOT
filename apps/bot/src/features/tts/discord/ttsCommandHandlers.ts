@@ -19,7 +19,7 @@ export async function handleTtsPronunciation(
 		const entries = await service.list(interaction.guildId);
 		await reply(
 			entries.length === 0
-				? `${emoji('speech')} 등록된 발음이 없어요. \`/tts 발음추가\`로 알려주세요.`
+				? `${emoji('speech')} 등록된 발음이 없어요. \`/tts 발음추가\`로 추가할 수 있어요.`
 				: `${emoji('speech')} **발음 사전** (${entries.length}/${TTS_PRONUNCIATION_MAX_ENTRIES})\n${entries.map((entry) => `• ${entry.term} → ${entry.reading}`).join('\n')}`
 		);
 		return;
@@ -76,7 +76,7 @@ export async function handleTtsSpeak(services: typeof container, interaction: Ch
 	if (!player?.voiceChannelId || !player.connected) {
 		throw new UserError({
 			identifier: 'tts_say_not_in_voice',
-			message: `${emoji('error')} 음성 채널에 연결되어 있을 때만 읽을 수 있어요. \`/재생\`으로 먼저 입장해 주세요.`,
+			message: `${emoji('error')} 음성 채널에 연결돼 있어야 읽을 수 있어요. \`/재생\`으로 먼저 입장해 주세요.`,
 			context: { ephemeral: true }
 		});
 	}
@@ -97,8 +97,8 @@ export async function handleTtsSpeak(services: typeof container, interaction: Ch
 			components: [
 				notice(
 					mode === 'overlay'
-						? `${emoji('volume_up')} 재생 중인 곡 위에 문장을 읽어드려요.`
-						: `${emoji('volume_up')} 읽어드릴게요. (음악이 시작되면 남은 문장은 곡 위로 옮겨 읽어요.)`
+						? `${emoji('volume_up')} 재생 중인 곡 위에 문장을 읽어요.`
+						: `${emoji('volume_up')} 읽을게요. (음악이 시작되면 남은 문장은 곡 위로 옮겨 읽어요.)`
 				)
 			]
 		});

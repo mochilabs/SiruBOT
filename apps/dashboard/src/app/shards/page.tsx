@@ -40,7 +40,7 @@ export default function ShardsPage() {
     // 최초 로드 실패 시에만 에러 페이지로 넘기고, 폴링 실패 시에는 마지막 데이터를 유지
     const initialLoadFailed = (error || (data && "error" in data)) && !data;
     if (initialLoadFailed && !isValidating) {
-        throw new Error("샤드 매니저 연결 실패", {
+        throw new Error("샤드 매니저와 연결하지 못했어요. 서버가 점검 중이거나 오프라인 상태일 수 있어요.", {
             cause: error ?? data
         });
     }
@@ -54,7 +54,7 @@ export default function ShardsPage() {
         <Container>
             <PageHeader
                 title="시스템 상태"
-                description={isValidating && !pollFailed ? "샤드 정보 동기화 중..." : undefined}
+                description={isValidating && !pollFailed ? "샤드 정보를 새로 받아 오고 있어요..." : undefined}
             >
                 <div className="flex flex-wrap items-center gap-2">
                     {pollFailed && (
@@ -91,8 +91,8 @@ export default function ShardsPage() {
                     {processes.length === 0 ? (
                         <EmptyState
                             icon={RadioTower}
-                            title="활성 프로세스 없음"
-                            description="응답 대기 중"
+                            title="연결된 샤드 프로세스가 없어요."
+                            description="샤드 매니저의 생존 신호를 기다리고 있어요."
                         />
                     ) : (
                         <div className={processes.length === 1 ? "grid gap-6" : "grid gap-6 md:grid-cols-2"}>

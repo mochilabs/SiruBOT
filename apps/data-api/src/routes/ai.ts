@@ -15,7 +15,7 @@ export function registerAiRoutes(fastify: FastifyInstance, deps: { draftProvider
 			if (!deps.draftProvider.available) {
 				return reply.code(503).send({
 					error: 'draft_unavailable',
-					message: 'AI 초안 생성 미설정 (관리자 문의)'
+					message: 'AI 초안 생성기가 설정되지 않았어요. 봇 관리자에게 문의해 주세요.'
 				});
 			}
 			const result = await generateCustomCommandDraft(deps.draftProvider, prompt);
@@ -36,7 +36,7 @@ export function registerAiRoutes(fastify: FastifyInstance, deps: { draftProvider
 			if (!deps.draftProvider.available) {
 				return reply.code(503).send({
 					error: 'draft_unavailable',
-					message: 'AI 수정 기능 미설정 (관리자 문의)'
+					message: 'AI 수정 기능이 설정되지 않았어요. 봇 관리자에게 문의해 주세요.'
 				});
 			}
 			const result = await generateCustomCommandRefine(deps.draftProvider, refineRequest);

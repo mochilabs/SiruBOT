@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, m, type MotionValue, useReducedMotion } from "framer-motion";
-import { Hash, Volume2 } from "lucide-react";
+import { ChevronDown, Hash, Volume2 } from "lucide-react";
 
 import { CURSOR_MOVE_S, CURSOR_PRESS_MS, HIDDEN_CURSOR, MockCursor, type MockCursorState, pointInside } from "@/components/home/mock-cursor";
 import { motionFast } from "@/components/motion/durations";
@@ -13,13 +13,13 @@ import { cn } from "@/lib/utils";
 import {
   BOT_AVATAR,
   EASE_OUT,
-  FEATURED_COMMAND,
   MEMBER_GROUPS,
   MEMBER_STATUS,
   type Phase,
   QUICK_COMMANDS,
+  SERVER_NAME,
   type ShowcasePlayerSync,
-  SIDEBAR_CHANNELS,
+  SIDEBAR_CATEGORIES,
   slideConfigs,
   useAnimationTracks,
 } from "./data";
@@ -59,13 +59,19 @@ export function DiscordCommandAnimation({
 }: DiscordCommandAnimationProps) {
   const { featured } = useAnimationTracks();
   const slides = useMemo(
-    () => slideConfigs.map((slide) => (slide.command === FEATURED_COMMAND ? { ...slide, args: featured.title } : slide)),
+    () =>
+      slideConfigs.map((slide) => {
+        if (slide.id === "play") return { ...slide, args: `검색어:${featured.title}` };
+        if (slide.id === "musicPanel") return { ...slide, args: featured.title };
+        return slide;
+      }),
     [featured.title],
   );
   const safeIndex = Math.min(Math.max(activeSlide, 0), slides.length - 1);
   const currentSlide = slides[safeIndex];
   const shouldReduce = useReducedMotion();
-  const fullText = currentSlide.args ? `${currentSlide.command} ${currentSlide.args}` : currentSlide.command;
+  const isEvent = Boolean(currentSlide.event);
+  const fullText = [currentSlide.command, currentSlide.args].filter(Boolean).join(" ");
 
   const [slideTrail, setSlideTrail] = useState<{ current: number; previous: number | null }>({
     current: safeIndex,
@@ -177,6 +183,15 @@ export function DiscordCommandAnimation({
       setFocused(false);
       setClicked(false);
       t = 900;
+    } else if (isEvent) {
+      // 멤버 입장·퇴장이나 게시된 패널은 누가 명령을 치지 않아도 시루가 먼저 보내요.
+      setPhase("sent");
+      setTyped(0);
+      setFocused(false);
+      setClicked(false);
+      t = 520;
+      at(t, () => setPhase("reply"));
+      t += 900;
     } else {
       setPhase("typing");
       setTyped(0);
@@ -222,10 +237,10 @@ export function DiscordCommandAnimation({
     at(t, () => onDoneRef.current?.());
 
     return () => timers.forEach(clearTimeout);
-  }, [safeIndex, active, shouldReduce, fullText, currentSlide.hasTarget, scrollProgress]);
+  }, [safeIndex, active, shouldReduce, fullText, isEvent, currentSlide.hasTarget, scrollProgress]);
 
-  const composing = phase === "typing";
-  const showAutocomplete = composing && focused && typed > 0 && !shouldReduce;
+  const composing = phase === "typing" && !isEvent;
+  const showAutocomplete = composing && focused && typed > 0 && !shouldReduce && !currentSlide.plain;
   const commandLength = currentSlide.command.length;
   const typedCommand = fullText.slice(0, Math.min(typed, commandLength));
   const typedArgs = fullText.slice(commandLength, typed);
@@ -249,15 +264,30 @@ export function DiscordCommandAnimation({
         >
           <div>
             <div className="flex h-11 shrink-0 items-center gap-2 border-b border-discord-btn-active px-3.5">
-              <span className="relative h-5 w-5 shrink-0 overflow-hidden rounded-full">
-                <Image src={BOT_AVATAR} alt="" fill loading="eager" className="object-cover" sizes="20px" />
+              <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-control text-3xs font-bold text-primary-control-text">
+                {SERVER_NAME.slice(0, 1)}
               </span>
-              <span className="truncate text-xs font-bold text-discord-text">시루 라운지</span>
+              <span className="truncate text-xs font-bold text-discord-text">{SERVER_NAME}</span>
             </div>
 
-            <div className="space-y-0.5 p-2">
-              {SIDEBAR_CHANNELS.map((ch) => {
+            <div className="space-y-3 p-2">
+              {SIDEBAR_CATEGORIES.map((category) => (
+                <div key={category.name} className="space-y-0.5">
+                  <p className="flex items-center gap-0.5 px-0.5 pb-0.5 text-2xs font-semibold text-discord-text-muted">
+                    <ChevronDown size={11} className="shrink-0" aria-hidden />
+                    {category.name}
+                  </p>
+              {category.channels.map((ch) => {
                 const isCurrent = ch.name === currentSlide.channel;
+                const { slideIndex } = ch;
+                if (slideIndex === undefined) {
+                  return (
+                    <div key={ch.name} className="flex items-center gap-1.5 px-2 py-1.5 text-xs font-semibold text-discord-text-muted">
+                      <Hash size={13} className="shrink-0" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate">{ch.name}</span>
+                    </div>
+                  );
+                }
                 return (
                   <div key={ch.name} className="space-y-1">
                     <button
@@ -265,7 +295,7 @@ export function DiscordCommandAnimation({
                       aria-pressed={isCurrent}
                       aria-label={`${ch.name} 채널 예시 보기`}
                       onClick={() => {
-                        onSelectSlide?.(ch.slideIndex);
+                        onSelectSlide?.(slideIndex);
                         handleUserInteract();
                       }}
                       className={cn(
@@ -296,6 +326,8 @@ export function DiscordCommandAnimation({
                   </div>
                 );
               })}
+                </div>
+              ))}
             </div>
           </div>
 
@@ -304,7 +336,7 @@ export function DiscordCommandAnimation({
               <span className="size-1.5 rounded-full bg-discord-voice" aria-hidden />
               <span>음성 연결됨</span>
             </div>
-            <p className="mt-0.5 truncate text-2xs text-discord-text-muted">음악-라운지 · 시루 라운지</p>
+            <p className="mt-0.5 truncate text-2xs text-discord-text-muted">음악-라운지 · {SERVER_NAME}</p>
           </div>
         </div>
       )}
@@ -344,7 +376,6 @@ export function DiscordCommandAnimation({
               clicked={clicked}
               playing={active}
               playerSync={playerSync}
-              onSelectSlide={onSelectSlide}
               onInteract={handleUserInteract}
             />
           </div>
@@ -379,6 +410,26 @@ export function DiscordCommandAnimation({
             )}
           </AnimatePresence>
 
+          <div className="mb-2 flex items-center gap-1 overflow-x-auto">
+            {QUICK_COMMANDS.map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={() => {
+                  onSelectSlide?.(chip.slide);
+                  handleUserInteract();
+                }}
+                className={cn(
+                  "shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  safeIndex === chip.slide
+                    ? "bg-discord-primary text-white"
+                    : "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",
+                )}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
           <div
             ref={composerRef}
             className={cn(
@@ -400,26 +451,6 @@ export function DiscordCommandAnimation({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 overflow-x-auto border-t border-discord-btn-active px-3 py-2 sm:px-4">
-          {QUICK_COMMANDS.map((chip) => (
-            <button
-              key={chip.label}
-              type="button"
-              onClick={() => {
-                onSelectSlide?.(chip.slide);
-                handleUserInteract();
-              }}
-              className={cn(
-                "shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                safeIndex === chip.slide
-                  ? "bg-discord-primary text-white"
-                  : "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",
-              )}
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       {showMembers && (

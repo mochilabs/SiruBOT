@@ -13,7 +13,7 @@ export const GET = createGuildApiHandler({
 	key: "admin-incident-notice-get",
 	handler: async () => {
 		const res = await forwardDataApiGet<{ notice: IncidentNotice | null }>(PATH);
-		if (!res.ok) return dataApiFailResponse(res, "장애 공지 불러오기 실패");
+		if (!res.ok) return dataApiFailResponse(res, "장애 공지를 불러오지 못했어요.");
 		return NextResponse.json({ notice: res.data.notice });
 	},
 });
@@ -25,7 +25,7 @@ export const POST = createGuildApiHandler({
 	schema: incidentNoticeInputSchema,
 	handler: async ({ data }) => {
 		const res = await forwardDataApiPost<{ ok: true; notice: IncidentNotice }>(PATH, data);
-		if (!res.ok) return dataApiFailResponse(res, "장애 공지 게시 실패");
+		if (!res.ok) return dataApiFailResponse(res, "장애 공지를 올리지 못했어요.");
 		return NextResponse.json({ notice: res.data.notice });
 	},
 });
@@ -36,7 +36,7 @@ export const DELETE = createGuildApiHandler({
 	key: "admin-incident-notice-delete",
 	handler: async () => {
 		const res = await forwardDataApiPost<{ ok: true }>(PATH, undefined, { method: "DELETE" });
-		if (!res.ok) return dataApiFailResponse(res, "장애 공지 내리기 실패");
+		if (!res.ok) return dataApiFailResponse(res, "장애 공지를 내리지 못했어요.");
 		return NextResponse.json({ ok: true });
 	},
 });

@@ -202,7 +202,7 @@ export function SearchableSelect(props: SearchableSelectProps) {
 						<SelectPrimitive.List className="max-h-60 space-y-0.5 overflow-y-auto p-1.5">
 							{grouped.length === 0 && (
 								<div className="flex flex-col items-center justify-center gap-1 py-6 text-center text-xs text-muted-foreground">
-									<p>검색 결과 없음</p>
+									<p>검색 결과가 없어요. 다른 이름으로 검색해 주세요.</p>
 								</div>
 							)}
 							{grouped.map(([groupName, items]) => (

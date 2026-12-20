@@ -8,7 +8,8 @@ import type { SettingsContext, SettingsEntry } from './types.ts';
 export const CHAT_TOOL_LABELS: Record<ChatToolName, string> = {
 	emojiEnlarge: '이모지 확대',
 	quote: '메시지 인용',
-	embedFix: '임베드 복구'
+	embedFix: '임베드 복구',
+	flight: '항공편 조회'
 };
 
 export function chatToolEnabledIn(guild: Guild, tool: ChatToolName, channelId: string | undefined): boolean {
@@ -39,6 +40,7 @@ export const chatToolsActions = {
 	toggleEmojiEnlarge: { mode: 'chatTools', apply: toggleTool('emojiEnlarge'), control: toolButton('emojiEnlarge') },
 	toggleQuote: { mode: 'chatTools', apply: toggleTool('quote'), control: toolButton('quote') },
 	toggleEmbedFix: { mode: 'chatTools', apply: toggleTool('embedFix'), control: toolButton('embedFix') },
+	toggleFlight: { mode: 'chatTools', apply: toggleTool('flight'), control: toolButton('flight') },
 	selectCountingChannel: {
 		mode: 'chatTools',
 		apply: async ({ interaction, guildId, services }) => {

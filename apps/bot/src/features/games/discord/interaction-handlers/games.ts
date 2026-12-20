@@ -55,7 +55,7 @@ export default class GamesInteractionHandler extends InteractionHandler {
 			const userPick = decoded.pick;
 			if (!Number.isInteger(userPick) || userPick < 0 || userPick > 2) {
 				await interaction.editReply({
-					components: [textContainer([`${emoji('error')} 잘못된 가위바위보 선택이에요.`])],
+					components: [textContainer([`${emoji('error')} 가위바위보 선택을 읽지 못했어요. 다시 골라 주세요.`])],
 					flags: [MessageFlags.IsComponentsV2]
 				});
 				return;

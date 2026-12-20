@@ -26,13 +26,13 @@ export class ProfileCommand extends Command {
 						.setName('view')
 						.setNameLocalizations({ ko: '보기' })
 						.setDescription('Show a profile.')
-						.setDescriptionLocalizations({ ko: '프로필을 보여줘요. 유저를 지정하면 다른 사람의 프로필을 봐요.' })
+						.setDescriptionLocalizations({ ko: '프로필을 보여줘요. 사용자를 지정하면 다른 사람의 프로필을 봐요.' })
 						.addUserOption((option) =>
 							option
 								.setName('user')
 								.setNameLocalizations({ ko: '유저' })
 								.setDescription('The user to show the profile for.')
-								.setDescriptionLocalizations({ ko: '프로필을 확인할 유저예요. 비우면 내 프로필을 보여줘요.' })
+								.setDescriptionLocalizations({ ko: '프로필을 확인할 사용자예요. 비우면 내 프로필을 보여줘요.' })
 								.setRequired(false)
 						)
 						.addBooleanOption((option) =>

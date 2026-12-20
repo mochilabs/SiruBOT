@@ -1,23 +1,13 @@
 import { container } from '@sapphire/framework';
 import { guildSettingsInvalidateEvent } from '@sirubot/utils';
+import { PANEL_SETTING_KEYS } from '@sirubot/utils/guildSettingsContract';
 import { createRedisEventListener, type RedisBinding } from '../../../lib/redisResponder.ts';
-import type { RedisLogger } from '../../../lib/redisPublisher.ts';
 
-async function applyMixerToPlayer(guildId: string, logger: RedisLogger): Promise<void> {
-	try {
-		const player = container.audio.getPlayer(guildId);
-		if (!player) return;
-		await container.mixerService.pushCrossfadeConfig(player);
-		await container.mixerService.preloadUpcoming(player, { force: true }).catch(() => null);
-		logger.debug(`믹서 설정을 재생 중 플레이어에 적용: ${guildId}`);
-	} catch (error) {
-		logger.warn(`믹서 라이브 적용 실패 (guild ${guildId}): ${error instanceof Error ? error.message : String(error)}`);
-	}
-}
+const PANEL_KEY_SET = new Set<string>(PANEL_SETTING_KEYS);
 
 export function createGuildSettingsInvalidationListener(): RedisBinding {
 	return createRedisEventListener(guildSettingsInvalidateEvent, ({ event, logger }) => {
-		const { guildId } = event;
+		const { guildId, changedKeys, reason } = event;
 		// 무효화 전에 이전 채널을 읽어야 패널 이동 여부를 알 수 있어요
 		const previousPanelChannelId = container.guildService.peekCached(guildId)?.panelChannelId ?? null;
 		container.guildService.invalidate(guildId);
@@ -25,8 +15,11 @@ export function createGuildSettingsInvalidationListener(): RedisBinding {
 		container.customCommandStore.clearGuildCustomCommandsCache(guildId);
 		void container.customSlashRegistry.syncGuildSlashCommands(guildId, logger);
 		logger.debug(`길드 설정 캐시 무효화: ${guildId}`);
-		if (event.reason === 'mixer') void applyMixerToPlayer(guildId, logger);
-		if (event.reason === 'panel' && container.client.guilds.cache.has(guildId)) {
+
+		void container.musicSettingsSync.syncFromInvalidation(guildId, changedKeys, reason);
+
+		const touchesPanel = reason === 'panel' || Boolean(changedKeys?.some((key) => PANEL_KEY_SET.has(key)));
+		if (touchesPanel && container.client.guilds.cache.has(guildId)) {
 			void container.lavalink.playerNotifier.syncPanel(guildId, previousPanelChannelId);
 		}
 	});

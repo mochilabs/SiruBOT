@@ -59,7 +59,7 @@ const SAMPLE_SUMMARY: ServerSummary = {
 		quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 		commandChannels: { music: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 }, other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 } },
 		embedFix: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 },
-		flight: { enabled: false },
+		flight: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 	},
 };
 
@@ -112,7 +112,7 @@ describe("fetchServerSummary", () => {
 		vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ broken: true })));
 		const err = await fetchServerSummary("/api/servers/123456789012345678/summary").catch((e: unknown) => e);
 		expect(err).toBeInstanceOf(ApiError);
-		expect((err as ApiError).message).toBe("상태 불러오기 실패");
+		expect((err as ApiError).message).toBe("상태를 불러오지 못했어요.");
 		expect((err as ApiError).retryable).toBe(true);
 	});
 });
@@ -148,6 +148,6 @@ describe("useServerSummary", () => {
 		expect(remote.calls.at(-1)?.options.enabled).toBe(false);
 		expect(lastResult?.data).toBeNull();
 		expect(lastResult?.error).toBeInstanceOf(ApiError);
-		expect(lastResult?.error?.message).toBe("상태 불러오기 실패");
+		expect(lastResult?.error?.message).toBe("상태를 불러오지 못했어요.");
 	});
 });

@@ -212,7 +212,7 @@ export class RolePanelService {
 	 */
 	private isRoleAssignable(guild: Guild, role: Role | undefined): { ok: true } | { ok: false; reason: string } {
 		if (!role) {
-			return { ok: false, reason: '역할을 찾을 수 없어요. 역할이 삭제되었는지 확인해 주세요.' };
+			return { ok: false, reason: '역할을 찾을 수 없어요. 역할이 삭제됐는지 확인해 주세요.' };
 		}
 		if (role.id === guild.roles.everyone.id) {
 			return { ok: false, reason: `@everyone 역할은 부여할 수 없어요.` };

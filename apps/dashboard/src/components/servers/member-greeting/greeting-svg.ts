@@ -1,4 +1,5 @@
 import { CARD_FONT, greetingAnimationCss, greetingCard } from "@sirubot/cards";
+import { BoundedMap } from "@sirubot/utils/boundedMap";
 import {
   GREETING_CARD_H,
   GREETING_CARD_W,
@@ -77,7 +78,7 @@ function loadRuntime() {
   return runtimePromise;
 }
 
-const avatarCache = new Map<string, Promise<string | null>>();
+const avatarCache = new BoundedMap<string, Promise<string | null>>(32);
 
 export function loadAvatarDataUri(url: string | null): Promise<string | null> {
   if (!url) return Promise.resolve(null);

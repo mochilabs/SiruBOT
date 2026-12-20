@@ -54,7 +54,7 @@ export function DataApiSection() {
                             ))}
                         </div>
                     ) : (
-                        <p className="text-sm text-muted-foreground">데이터 게이트웨이 상태 불러오기 실패</p>
+                        <p className="text-sm text-muted-foreground">데이터 API 상태를 불러오지 못했어요.</p>
                     )}
                 </Card>
             </section>
@@ -120,7 +120,7 @@ export function DataApiSection() {
                         })}
                     </ul>
                 ) : (
-                    <p className="text-sm text-muted-foreground">오류 없음</p>
+                    <p className="text-sm text-muted-foreground">최근 재생 오류가 없어요.</p>
                 )}
                 </div>
             </Card>

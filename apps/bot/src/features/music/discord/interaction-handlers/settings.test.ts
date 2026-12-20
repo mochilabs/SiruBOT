@@ -107,7 +107,7 @@ describe('settings 액션 표', () => {
 
 	it('표의 모든 항목이 settingsId 액션과 일치해요 (모달 ID 제외)', () => {
 		const actions = Object.keys(SETTINGS_ACTIONS).sort();
-		expect(actions).toHaveLength(32);
+		expect(actions).toHaveLength(33);
 		for (const action of actions) expect(settingsId.decode(settingsId.encode(action as 'back'))?.action).toBe(action);
 	});
 
@@ -425,10 +425,16 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 		const toggles = {
 			emojiEnlarge: { enabled: false, enabledChannelIds: [], disabledChannelIds: [] },
 			quote: { enabled: true, enabledChannelIds: [], disabledChannelIds: ['other'] },
-			embedFix: { enabled: false, enabledChannelIds: ['c1'], disabledChannelIds: [] }
+			embedFix: { enabled: false, enabledChannelIds: ['c1'], disabledChannelIds: [] },
+			flight: { enabled: false, enabledChannelIds: [], disabledChannelIds: [] }
 		};
 		vi.mocked(guildChatPolicy.getChannelToggle).mockImplementation(async (_store, _guildId, feature) => toggles[feature as keyof typeof toggles]);
-		const expected = { toggleEmojiEnlarge: ['emojiEnlarge', true], toggleQuote: ['quote', false], toggleEmbedFix: ['embedFix', false] } as const;
+		const expected = {
+			toggleEmojiEnlarge: ['emojiEnlarge', true],
+			toggleQuote: ['quote', false],
+			toggleEmbedFix: ['embedFix', false],
+			toggleFlight: ['flight', true]
+		} as const;
 		for (const [action, [tool, enable]] of Object.entries(expected)) {
 			const interaction = makeInteraction('button');
 			interaction.channelId = 'c1';

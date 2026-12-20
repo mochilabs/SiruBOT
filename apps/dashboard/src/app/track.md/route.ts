@@ -20,7 +20,7 @@ export async function GET() {
 	return markdownResponse([
 		"# 음악 차트",
 		"",
-		"Discord에서 시루봇으로 많이 재생된 곡이에요. 이번 주 순위예요.",
+		"Discord에서 시루봇이 많이 재생한 곡이에요. 이번 주 순위예요.",
 		"",
 		`이번 주 ${chart.totalCount.toLocaleString("ko-KR")}곡, ${chart.totalPlays.toLocaleString("ko-KR")}회 재생`,
 		"",

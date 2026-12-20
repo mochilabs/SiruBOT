@@ -157,7 +157,7 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 			}
 			const results = await searchLyrics(query).catch((error: unknown) => {
 				if (isLyricsNotFound(error)) return [];
-				throw new Error('가사를 검색하는 중 오류가 발생했어요.');
+				throw new Error('가사를 검색하지 못했어요.');
 			});
 			if (!results.length || (!results[0]!.plainLyrics && !results[0]!.syncedLyrics))
 				throw new Error(`**${query}**에 대한 가사를 찾을 수 없었어요.`);

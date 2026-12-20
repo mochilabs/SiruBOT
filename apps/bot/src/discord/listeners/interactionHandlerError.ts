@@ -11,7 +11,7 @@ import { presentError } from '../../lib/errorPresenter.ts';
 @ApplyOptions<Listener.Options>({ name: 'CoreInteractionHandlerError', event: Events.InteractionHandlerError })
 export class InteractionHandlerError extends Listener {
 	public override async run(error: Error, { handler, interaction }: InteractionHandlerErrorPayload) {
-		const presentation = presentError(error, `${emoji('tools')} 처리 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.`);
+		const presentation = presentError(error, `${emoji('tools')} 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.`);
 
 		if (presentation.report) {
 			Sentry.withScope((scope) => {

@@ -69,6 +69,7 @@ export const settingsId = defineCustomId({
 		toggleEmojiEnlarge: {},
 		toggleQuote: {},
 		toggleEmbedFix: {},
+		toggleFlight: {},
 		selectCountingChannel: {},
 		disableCounting: {},
 		jtcTemplateModal: {},

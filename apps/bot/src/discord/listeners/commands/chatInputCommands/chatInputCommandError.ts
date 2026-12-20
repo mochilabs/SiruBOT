@@ -13,7 +13,7 @@ import * as Sentry from '@sentry/node';
 @ApplyOptions<Listener.Options>({ name: 'CoreChatInputCommandError', event: Events.ChatInputCommandError })
 export class ChatInputCommandError extends Listener {
 	public override async run(error: Error, { interaction, command }: ChatInputCommandErrorPayload) {
-		const presentation = presentError(error, `${emoji('tools')} 명령어를 실행하는 도중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.`);
+		const presentation = presentError(error, `${emoji('tools')} 명령어를 실행하지 못했어요. 잠시 후 다시 시도해 주세요.`);
 
 		if (presentation.report) {
 			Sentry.withScope((scope) => {

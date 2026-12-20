@@ -57,7 +57,7 @@ export const DELETE = createGuildApiHandler({
 		const referencedBy = [
 			...commands.filter((command) => JSON.stringify(command.spec).includes(asset.url)).map((command) => command.name),
 			...panels.map((panel) => `역할 패널: ${panel.name}`),
-			...(subscriptionCount > 0 ? [`알림 구독 ${subscriptionCount}개의 웹후크 프로필`] : []),
+			...(subscriptionCount > 0 ? [`알림 구독 ${subscriptionCount}개가 쓰는 웹후크 프로필`] : []),
 		];
 
 		try {
@@ -65,7 +65,7 @@ export const DELETE = createGuildApiHandler({
 		} catch (error) {
 			console.error(`Failed to delete guild asset object (guild ${guildId}):`, error);
 			return NextResponse.json(
-				{ error: error instanceof Error ? error.message : "이미지 삭제 실패" },
+				{ error: error instanceof Error ? error.message : "이미지를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
 				{ status: 502 },
 			);
 		}

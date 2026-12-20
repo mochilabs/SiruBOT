@@ -99,12 +99,12 @@ function OhaasaContent() {
 
   let body: React.ReactNode;
   if (!data) {
-    body = <ErrorPanel title="운세 기록 불러오기 실패" message={error?.message} onRetry={() => void mutate()} />;
+    body = <ErrorPanel title="운세 기록을 불러오지 못했어요." message={error?.message} onRetry={() => void mutate()} />;
   } else if (data.days.length === 0) {
     body = (
       <EmptyState
         icon={CalendarDays}
-        title="기록 없음"
+        title="아직 쌓인 기록이 없어요"
       />
     );
   } else {

@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useDockSearch } from "./dock-menu";
 import { MobileTabBar } from "./mobile-tab-bar";
 
 const mocks = vi.hoisted(() => ({ pathname: "/shards", reduce: false }));
@@ -41,6 +42,7 @@ afterEach(() => {
 	host?.remove();
 	root = null;
 	host = null;
+	useDockSearch.setState({ active: false, openMenu: null });
 });
 
 describe("MobileTabBar", () => {
@@ -119,5 +121,16 @@ describe("MobileTabBar", () => {
 	it("독 안에 저장 행 슬롯을 둬요", () => {
 		const el = render("authenticated");
 		expect(el.querySelector("nav #dock-save-slot")).not.toBeNull();
+	});
+
+	it("페이지가 기능 메뉴를 등록하면 서버 탭은 검색, 프로필 탭은 메뉴 버튼이 돼요", () => {
+		const openMenu = vi.fn();
+		useDockSearch.setState({ active: true, openMenu });
+		const el = render("authenticated");
+		const menu = el.querySelector<HTMLButtonElement>('button[aria-label="메뉴"]')!;
+		expect(el.querySelector('button[aria-label="검색"]')).not.toBeNull();
+		expect(el.querySelector('a[href="/profile"]')).toBeNull();
+		act(() => menu.click());
+		expect(openMenu).toHaveBeenCalledTimes(1);
 	});
 });

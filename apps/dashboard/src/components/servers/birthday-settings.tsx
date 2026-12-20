@@ -121,7 +121,7 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
         return true;
       })
       .catch((err: unknown) => {
-        notifyApiError(err, "저장에 실패했어요.");
+        notifyApiError(err, "저장하지 못했어요.");
         return false;
       })
       .finally(() => setSaving(false));
@@ -133,7 +133,6 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
         title: "생일 축하",
         toggle: enabledToggle,
       }}
-      enabled={card.enabled}
       loading={isLoading || (!data && !error)}
       error={error ? toError(error, "생일 축하 설정을 불러오지 못했어요.") : null}
       onRetry={() => void mutate()}
@@ -175,7 +174,7 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
                 />
               )}
             </Field>
-            <Field label="생일 역할 (선택)" description="생일 당일 줄 역할이에요. 다음 날 자동으로 거둬요. 봇 역할이 이 역할보다 위에 있어야 해요.">
+            <Field label="생일 역할 (선택)" description="생일 당일에 주는 역할이에요. 다음 날 자동으로 거둬요. 봇 역할이 이 역할보다 위에 있어야 해요.">
               <RoleSelect
                 roles={roles}
                 noneLabel="역할을 주지 않아요"

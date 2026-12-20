@@ -21,7 +21,7 @@ export class ChatCancelHandler extends InteractionHandler {
 			const message =
 				result === 'forbidden'
 					? `${emoji('warning')} 이 답변은 다른 사용자의 대화예요.`
-					: `${emoji('warning')} 이미 완료되었거나 만료된 요청이에요.`;
+					: `${emoji('warning')} 이미 완료됐거나 만료된 요청이에요.`;
 			await interaction
 				.reply({ flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral], components: [notice(message)] })
 				.catch(() => undefined);

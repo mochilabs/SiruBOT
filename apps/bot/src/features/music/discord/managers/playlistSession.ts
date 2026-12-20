@@ -70,7 +70,7 @@ export async function openPlaylistPanel(
 			const selected = playlists.find((playlist) => playlist.id === selectedId);
 			if (selected) {
 				detail = await container.playlistService.getPlaylistTracks(interaction.user.id, selected.name);
-				if (detail.playlist.id !== selectedId) throw new Error('목록이 변경됐어요. 다시 열어 주세요.');
+				if (detail.playlist.id !== selectedId) throw new Error('목록이 바뀌었어요. 다시 열어 주세요.');
 			} else {
 				state = { kind: 'list', page: 0 };
 			}
@@ -158,7 +158,7 @@ export async function openPlaylistPanel(
 				} else if (action === 'confirm' && state.kind === 'remove') {
 					const removed = await container.playlistService.removeEntryById(interaction.user.id, playlist.id, state.entryId);
 					state = { kind: 'tracks', playlistId: playlist.id, page: state.page };
-					feedback = removed ? '선택한 곡을 목록에서 뺐어요.' : '이미 삭제된 곡이에요. 현재 목록을 보여드릴게요.';
+					feedback = removed ? '선택한 곡을 목록에서 뺐어요.' : '이미 삭제된 곡이에요. 현재 목록을 보여줄게요.';
 				} else if (action === 'play') {
 					const { tracks } = await container.playlistService.getPlaylistTracks(interaction.user.id, playlist.name);
 					feedback = await container.playlistPlayback.playSavedTracks(component, tracks);

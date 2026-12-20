@@ -92,7 +92,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 		submit().then(
 			() => true,
 			(err: unknown) => {
-				notifyApiError(err, "저장에 실패했어요.");
+				notifyApiError(err, "저장하지 못했어요.");
 				return false;
 			},
 		);
@@ -111,7 +111,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 					notifySaved("티켓 패널을 게시했어요.");
 					setPostBurst((n) => n + 1);
 				},
-				(err: unknown) => notifyApiError(err, "게시에 실패했어요."),
+				(err: unknown) => notifyApiError(err, "패널을 게시하지 못했어요."),
 			);
 		});
 	};
@@ -137,12 +137,11 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 			panel={panel}
 			title="티켓"
 			toggle={toggle}
-			enabled={form?.enabled}
 		>
 			{(current) => (
 				<div className="flex flex-col gap-6">
 					<FeatureSection title="기본">
-						<Field label="티켓 생성 카테고리" description="유저가 티켓을 열었을 때 채널이 생성될 카테고리를 선택해요.">
+						<Field label="티켓 생성 카테고리" description="사용자가 티켓을 열었을 때 채널이 생성될 카테고리를 선택해요.">
 							{channelsError ? (
 								<ChannelListError error={channelsError} onRetry={reloadChannels} />
 							) : (
@@ -184,8 +183,8 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 						</Field>
 
 						<Slider
-							label="유저당 동시 오픈 티켓 수"
-							description="유저 한 명이 동시에 열어둘 수 있는 최대 티켓 개수예요 (도배 방지)."
+							label="사용자당 동시 오픈 티켓 수"
+							description="사용자 한 명이 동시에 열어둘 수 있는 최대 티켓 개수예요 (도배 방지)."
 							value={current.maxOpenPerUser}
 							onChange={(val) => patch({ maxOpenPerUser: val })}
 							min={1}
@@ -199,10 +198,10 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 
 					<FeatureSection title="패널">
 						<p className="text-xs text-muted-foreground sm:text-sm">
-							디스코드에서 <code>/티켓 패널</code> 명령어로도 게시할 수 있어요. 이미 게시된 패널이 있으면 이전 메시지는 지워져요.
+							Discord에서 <code>/티켓 패널</code> 명령어로도 게시할 수 있어요. 이미 게시된 패널이 있으면 이전 메시지는 지워져요.
 						</p>
 
-						<Field label="패널 제목" description="디스코드 채널에 게시될 티켓 오픈 패널의 제목이에요.">
+						<Field label="패널 제목" description="Discord 채널에 게시될 티켓 오픈 패널의 제목이에요.">
 							<Input value={current.panelTitle} onChange={(e) => patch({ panelTitle: e.target.value })} maxLength={100} disabled={saving} placeholder="고객지원 티켓" />
 						</Field>
 

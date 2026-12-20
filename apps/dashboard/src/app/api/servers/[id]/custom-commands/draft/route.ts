@@ -31,14 +31,14 @@ export const POST = createGuildApiHandler({
     if (!result.ok) {
       return dataApiFailResponse(
         result,
-        "AI 초안 생성 실패",
+        "AI 초안을 만들지 못했어요. 잠시 후 다시 시도해 주세요.",
       );
     }
 
     const draft = customCommandPayloadSchema.safeParse(result.data);
     if (!draft.success) {
       return NextResponse.json(
-        { error: "올바르지 않은 AI 초안 형식" },
+        { error: "AI 초안 형식이 올바르지 않아요. 다시 시도해 주세요." },
         { status: 502 },
       );
     }

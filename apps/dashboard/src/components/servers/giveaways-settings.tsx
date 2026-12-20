@@ -26,7 +26,7 @@ import { withPending } from "@/lib/with-pending";
 import { CollectionAddPanel, CollectionEmpty, CollectionList, CollectionRow, CollectionSection } from "./feature-collection";
 import { FeaturePage } from "./feature-page";
 import { ChannelListError } from "./settings-shared";
-const fetcher = createApiFetcher<GiveawayList>("나눔 목록 불러오기 실패", { sessionRetry: true });
+const fetcher = createApiFetcher<GiveawayList>("나눔을 불러오지 못했어요.", { sessionRetry: true });
 
 const STATUS_BADGE = {
   running: { label: "진행 중", variant: "info" },
@@ -56,9 +56,9 @@ function defaultEndsAt(): string {
 type PendingAction = { kind: "end" | "cancel" | "reroll"; item: GiveawayItem };
 
 const ACTION_COPY = {
-  end: { title: "지금 마감", confirm: "마감하고 추첨", error: "나눔 마감 실패", done: "나눔 마감 및 당첨자 추첨됨" },
-  cancel: { title: "나눔 취소", confirm: "취소하기", error: "나눔 취소 실패", done: "나눔 취소됨" },
-  reroll: { title: "다시 뽑기", confirm: "다시 뽑기", error: "재추첨 실패", done: "새 당첨자 추첨됨" },
+  end: { title: "지금 마감", confirm: "마감하고 추첨", error: "나눔을 마감하지 못했어요.", done: "나눔을 마감하고 당첨자를 뽑았어요." },
+  cancel: { title: "나눔 취소", confirm: "취소하기", error: "나눔을 취소하지 못했어요.", done: "나눔을 취소했어요." },
+  reroll: { title: "다시 뽑기", confirm: "다시 뽑기", error: "당첨자를 다시 뽑지 못했어요.", done: "새 당첨자를 뽑았어요." },
 } as const;
 
 export function GiveawaysSettings({ guildId }: { guildId: string }) {
@@ -108,7 +108,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
 
   const handleCreate = useCallback(async () => {
     setFormError(null);
-    if (!channelId) return setFormError("나눔 채널을 선택해 주세요.");
+    if (!channelId) return setFormError("나눔 카드를 올릴 채널을 선택해 주세요.");
     if (!prize.trim()) return setFormError("상품을 입력해 주세요.");
     await withPending(setCreating, async () => {
       try {
@@ -129,7 +129,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
             }),
           }),
         });
-        if (!res.ok) throw await toApiError(res, "나눔 생성 실패");
+        if (!res.ok) throw await toApiError(res, "나눔을 시작하지 못했어요.");
         setPrize("");
         setWinnerCount("1");
         setEndsAt(defaultEndsAt());
@@ -141,9 +141,9 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
         setFilter("running");
         setShowAdd(false);
         await mutate();
-        toast.success("나눔 시작됨");
+        toast.success("나눔을 시작했어요.");
       } catch (err) {
-        setFormError(toError(err, "나눔 생성 실패").message);
+        setFormError(toError(err, "나눔을 시작하지 못했어요.").message);
       }
     });
   }, [base, channelId, prize, winnerCount, endsAt, requiredRoleIds, requiredMatch, blockedRoleIds, minJoinDays, minAccountDays, mutate]);
@@ -172,7 +172,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
   const header = {
     icon: <Gift className="h-5 w-5" />,
     title: "나눔",
-    description: "참여 조건별 나눔 생성 및 관리",
+    description: "참여 조건을 직접 정해 나눔을 열고, 진행 중, 종료, 취소 상태별로 관리해요. Discord의 /나눔 명령어와 같은 기능이에요.",
     action: (
       <Button variant="primary" size="sm" icon={<Plus size={16} />} onClick={openAdd}>
         나눔 추가
@@ -182,7 +182,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
 
   if (!data) {
     return (
-      <FeaturePage header={header} loading={!error} error={error ? toError(error, "나눔 목록 불러오기 실패") : null} onRetry={() => void mutate()}>
+      <FeaturePage header={header} loading={!error} error={error ? toError(error, "나눔을 불러오지 못했어요.") : null} onRetry={() => void mutate()}>
         {null}
       </FeaturePage>
     );
@@ -254,7 +254,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
               <p className="mt-1 break-all font-mono">{item.winnerIds.join(", ")}</p>
             </details>
           ) : (
-            <p className="text-xs text-muted-foreground">당첨자 없음</p>
+            <p className="text-xs text-muted-foreground">당첨자가 없어요.</p>
           ))}
       </div>
     </CollectionRow>
@@ -331,12 +331,12 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
               <RoleSelect multiple roles={roles} value={blockedRoleIds} onChange={setBlockedRoleIds} disabled={creating} placeholder="역할 선택" />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="서버 가입 일수" description={`N일 이상 (1~${GIVEAWAY_DAYS_MAX}, 비우면 제한 없음)`}>
+              <Field label="서버 가입 일수" description={`1~${GIVEAWAY_DAYS_MAX}일 사이로 적어 주세요. 비워 두면 제한하지 않아요.`}>
                 {({ id }) => (
                   <Input id={id} type="number" min={1} max={GIVEAWAY_DAYS_MAX} value={minJoinDays} onChange={(event) => setMinJoinDays(event.target.value)} disabled={creating} />
                 )}
               </Field>
-              <Field label="계정 생성 일수" description={`디스코드 계정을 만든 지 N일 이상 (1~${GIVEAWAY_DAYS_MAX})`}>
+              <Field label="계정 생성 일수" description={`Discord 계정을 만든 지 N일 이상 (1~${GIVEAWAY_DAYS_MAX})`}>
                 {({ id }) => (
                   <Input id={id} type="number" min={1} max={GIVEAWAY_DAYS_MAX} value={minAccountDays} onChange={(event) => setMinAccountDays(event.target.value)} disabled={creating} />
                 )}
@@ -372,12 +372,12 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
               ))}
             </div>
           }
-          footer="진행 중 최대 10개 · 마감 시 참여 조건 재검증"
+          footer="진행 중인 나눔은 서버당 최대 10개예요. 마감할 때 참여 조건을 한 번 더 확인해요."
         >
           {visible.length === 0 ? (
             <CollectionEmpty
               icon={Gift}
-              title={filter === "all" ? "나눔 없음" : `${FILTERS.find((item) => item.key === filter)?.label} 나눔 없음`}
+              title={filter === "all" ? "아직 나눔이 없어요" : `${FILTERS.find((item) => item.key === filter)?.label} 상태인 나눔이 없어요`}
               action={
                 filter === "all" || filter === "running" ? (
                   <Button variant="primary" icon={<Plus size={16} />} onClick={openAdd}>

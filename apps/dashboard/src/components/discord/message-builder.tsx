@@ -282,7 +282,7 @@ export function MessageBuilder({
           </div>
         )}
       </div>
-      <div className="min-w-0 max-lg:order-1 lg:sticky lg:top-24 lg:self-start">
+      <div className="min-w-0 max-lg:order-1">
         <p className="mb-2 text-xs text-muted-foreground">미리보기</p>
         <DiscordMessagePreview style={style} defaultAccent={defaultAccent} author={author}>
           {preview}

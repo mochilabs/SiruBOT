@@ -93,7 +93,7 @@ function makeSummary(
 			quote: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 			commandChannels: { music: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 }, other: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0 } },
 			embedFix: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 7 },
-			flight: { enabled: false },
+			flight: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0 },
 			...overrides.features,
 		},
 	};
@@ -214,7 +214,7 @@ describe("FeatureList", () => {
 		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={onSelect} />));
 
 		const ticketRow = Array.from(host.querySelectorAll("li")).find((li) => li.textContent?.includes("티켓"))!;
-		expect(ticketRow.textContent).toContain("불러오기 실패");
+		expect(ticketRow.textContent).toContain("상태를 불러오지 못했어요");
 
 		await act(async () => ticketRow.querySelector<HTMLButtonElement>("button")!.click());
 		expect(onSelect).toHaveBeenCalledWith("ticket");
@@ -236,5 +236,57 @@ describe("FeatureList", () => {
 		expect(communitySwitch.getAttribute("aria-checked")).toBe("true");
 		expect(notify.notifyApiError).toHaveBeenCalledOnce();
 		expect(notify.notifyUndoable).not.toHaveBeenCalled();
+	});
+	it("채팅 기능의 사용 버튼은 서버 기본값을 바꾸고, 그 기본값과 같아진 채널 예외만 지워요", async () => {
+		summaryState.current = makeSummary({ features: { quote: { enabled: false, enabledChannelCount: 1, disabledChannelCount: 0 } } });
+		fetchMock
+			.mockResolvedValueOnce({ ok: true, json: async () => ({ quoteEnabled: false, quoteEnabledChannelIds: ["101"], quoteDisabledChannelIds: [] }) })
+			.mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={vi.fn()} />));
+
+		const quoteRow = Array.from(host.querySelectorAll("li")).find((li) => li.textContent?.includes("메시지 인용"))!;
+		const button = quoteRow.querySelector<HTMLButtonElement>('button[aria-label="메시지 인용 켜기"]')!;
+		expect(button.textContent).toBe("사용");
+
+		await act(async () => button.click());
+
+		expect(fetchMock).toHaveBeenNthCalledWith(1, "/api/servers/guild-1/settings", { cache: "no-store" });
+		expect(fetchMock).toHaveBeenNthCalledWith(
+			2,
+			"/api/servers/guild-1/settings",
+			expect.objectContaining({
+				method: "PUT",
+				body: JSON.stringify({ quoteEnabled: true, quoteEnabledChannelIds: [], quoteDisabledChannelIds: [] }),
+			}),
+		);
+		expect(button.textContent).toBe("사용 중");
+		expect(notify.notifyUndoable).toHaveBeenCalledOnce();
+	});
+
+	it("AI 채팅은 꺼진 채널 예외를 지우며 기본값을 꺼요", async () => {
+		summaryState.current = makeSummary({ features: { ai: { enabled: true, enabledChannelCount: 0, disabledChannelCount: 1 } } });
+		fetchMock
+			.mockResolvedValueOnce({ ok: true, json: async () => ({ enabled: true, enabledChannelIds: [], disabledChannelIds: ["102"], model: "x" }) })
+			.mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={vi.fn()} />));
+
+		await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="AI 채팅 끄기"]')!.click());
+
+		expect(fetchMock).toHaveBeenNthCalledWith(
+			2,
+			"/api/servers/guild-1/ai",
+			expect.objectContaining({ method: "PUT", body: JSON.stringify({ enabled: false, enabledChannelIds: [], disabledChannelIds: [] }) }),
+		);
+	});
+
+	it("사이트를 고르지 않은 임베드 복구는 켜는 대신 설정 화면을 열어요", async () => {
+		summaryState.current = makeSummary({ features: { embedFix: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 } } });
+		const onSelect = vi.fn();
+		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={onSelect} />));
+
+		await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="임베드 복구 설정 열기"]')!.click());
+
+		expect(onSelect).toHaveBeenCalledWith("embed-fix");
+		expect(fetchMock).not.toHaveBeenCalled();
 	});
 });

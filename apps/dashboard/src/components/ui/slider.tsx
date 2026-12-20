@@ -434,7 +434,7 @@ function SliderCore({
 					}}
 					onKeyDown={() => setJumping(true)}
 					onDoubleClick={resetToDefault}
-					title={resetValue !== undefined && !disabled ? `더블클릭하여 기본값(${formatValue(resetValue)})으로 초기화` : undefined}
+					title={resetValue !== undefined && !disabled ? `두 번 누르면 기본값(${formatValue(resetValue)})으로 돌아가요` : undefined}
 					style={rubber.style(controlWidth)}
 					className={cn(
 						"relative flex w-full cursor-pointer touch-none items-center rounded-full select-none",

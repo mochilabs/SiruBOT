@@ -11,7 +11,7 @@ export default function DashboardLayoutPreview() {
   if (process.env.NODE_ENV === "production") notFound();
 
   return (
-    <Container>
+    <Container wide appShell>
       <StubGate>
         <h1 className="sr-only">데모 서버</h1>
         <ServerDashboard
@@ -26,6 +26,7 @@ export default function DashboardLayoutPreview() {
               icon={null}
             />
           }
+          sidebarSwitcher={<ServerSwitcher variant="sidebar" guildId={STUB_GUILD_ID} guildName="데모 서버" icon={null} />}
         />
       </StubGate>
     </Container>

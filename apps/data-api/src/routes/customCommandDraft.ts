@@ -33,11 +33,11 @@ export const CUSTOM_COMMAND_SPEC_RULES = [
 	'    조건 종류: {"kind":"has_role","roleId":"..."}(실행자 역할 보유) · {"kind":"channel_match","channelId":"..."}(채널 일치) · {"kind":"arg_matches","index":0,"value":"..."}(인수 값 일치)',
 	`- 인수 치환: 텍스트에 {argv0}~{argv${CUSTOM_COMMAND_MAX_ARGS - 1}}를 쓰면 실행자가 입력한 인수로 바뀌어요.`,
 	'- access(실행 제한): 역할 변경(add_role/remove_role) 스텝이 하나라도 있으면 필수예요 — {"mode":"roles","roleIds":["<역할 ID>"]} 또는 {"mode":"permissions","permissions":["ManageRoles|ManageChannels|ManageMessages|Administrator"]}',
-	'- 디스코드 마크다운만 써요. @everyone·@here 같은 멘션은 넣지 않아요 (실행 시 무시돼요).'
+	'- Discord 마크다운만 써요. @everyone·@here 같은 멘션은 넣지 않아요 (실행 시 무시돼요).'
 ].join('\n');
 
 const DRAFT_SYSTEM_PROMPT = [
-	'당신은 디스코드 봇 시루(SiruBOT)의 "커스텀 명령어" 초안 생성기예요. 사용자의 설명을 받아 실행할 수 있는 JSON 초안을 만들어요.',
+	'당신은 Discord 봇 시루(SiruBOT)의 "커스텀 명령어" 초안 생성기예요. 사용자의 설명을 받아 실행할 수 있는 JSON 초안을 만들어요.',
 	'',
 	'## 출력 형식',
 	'반드시 아래 형태의 JSON 객체 하나만 출력해요. 인사·설명·코드 펜스를 붙이지 않아요.',

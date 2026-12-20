@@ -125,16 +125,6 @@ describe('AiMemoryService short-term → long-term promotion helpers', () => {
 			})
 		);
 	});
-
-	it('clearShortTerm은 단기 기억만 빈 배열로 비운다', async () => {
-		await new AiMemoryService({ db }).clearShortTerm('user');
-		expect(upsert).toHaveBeenCalledWith(
-			expect.objectContaining({
-				where: { userId: 'user' },
-				update: { shortTerm: [] }
-			})
-		);
-	});
 });
 
 describe('AiMemoryService encryption at rest', () => {

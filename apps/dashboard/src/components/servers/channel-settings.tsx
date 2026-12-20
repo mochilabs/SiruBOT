@@ -117,7 +117,7 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
               </Button>
             )}
 
-            <Field label="기본 음성 채널" htmlFor="channel-default-voice" description="/재생 커맨드로 자동 입장하는 채널이에요.">
+            <Field label="기본 음성 채널" htmlFor="channel-default-voice" description="/재생 명령어로 자동 입장하는 채널이에요.">
               <ChannelSelect
                 id="channel-default-voice"
                 channels={channels}
@@ -135,7 +135,7 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
             <Field
               htmlFor="channel-dj-role"
               label="DJ 역할"
-              description="이 역할을 가진 멤버만 정지, 스킵, 볼륨 등 컨트롤 명령어를 쓸 수 있어요. 관리자는 항상 가능해요."
+              description="이 역할을 가진 멤버만 정지, 스킵, 볼륨 등 컨트롤 명령어를 쓸 수 있어요. 관리자는 항상 쓸 수 있어요."
             >
               <RoleSelect
                 id="channel-dj-role"

@@ -14,10 +14,10 @@ export const PUT = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "tts-me-put",
   schema: voiceSchema,
-  invalidMessage: "올바르지 않은 음성 설정",
+  invalidMessage: "음성 값이 올바르지 않아요.",
   handler: async ({ guildId, authz, data }) => {
     const installed = await db.guild.findUnique({ where: { id: guildId }, select: { id: true } });
-    if (!installed) return NextResponse.json({ error: "SiruBOT이 설치된 서버가 아닙니다." }, { status: 404 });
+    if (!installed) return NextResponse.json({ error: "시루봇이 있는 서버가 아니에요." }, { status: 404 });
     await db.ttsUserSetting.upsert({
       where: { guildId_userId: { guildId, userId: authz.userId } },
       create: { guildId, userId: authz.userId, voice: data.voice },

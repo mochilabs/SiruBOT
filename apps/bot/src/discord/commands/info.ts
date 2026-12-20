@@ -24,7 +24,7 @@ export class InfoCommand extends Command {
 				.setName('info')
 				.setNameLocalizations({ ko: '정보' })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '봇, 서버, 유저 정보를 보여줘요.' });
+				.setDescriptionLocalizations({ ko: '봇, 서버, 사용자 정보를 보여줘요.' });
 
 			for (const subcommand of SUBCOMMANDS) {
 				builder.addSubcommand((sub) => subcommand.build(sub));

@@ -71,11 +71,11 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 			const result = await fetchChzzkProfile(directId);
 			setLooking(false);
 			if (!result.ok) {
-				toast.error("치지직 채널 확인 실패", result.error);
+				toast.error("치지직 채널을 확인하지 못했어요.", result.error);
 				return;
 			}
 			if (!result.data) {
-				toast.error("치지직 채널을 찾을 수 없음", "채널 ID를 확인해 주세요.");
+				toast.error("치지직 채널을 찾을 수 없어요.", "채널 ID를 확인해 주세요.");
 				return;
 			}
 			pickChzzk(result.data);
@@ -86,11 +86,11 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 		const result = await searchChzzk(input);
 		setLooking(false);
 		if (!result.ok) {
-			toast.error("치지직 검색 실패", result.error);
+			toast.error("치지직을 검색하지 못했어요.", result.error);
 			return;
 		}
 		setChzzkResults(result.data);
-		if (result.data.length === 0) toast.info("검색 결과 없음");
+		if (result.data.length === 0) toast.info("검색 결과가 없어요.");
 	};
 
 	const pickChzzk = (channel: ChzzkChannelSummary) => {
@@ -117,7 +117,7 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 			const result = await resolveYouTube(input);
 			setLooking(false);
 			if (!result.ok) {
-				toast.error("유튜브 채널 확인 실패", result.error);
+				toast.error("유튜브 채널을 확인하지 못했어요.", result.error);
 				return;
 			}
 			setResolved({
@@ -138,7 +138,7 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 			const result = await resolveTwitch(input);
 			setLooking(false);
 			if (!result.ok) {
-				toast.error("트위치 사용자 확인 실패", result.error);
+				toast.error("트위치 사용자를 확인하지 못했어요.", result.error);
 				return;
 			}
 			setResolved({
@@ -172,10 +172,10 @@ export function AddSubscriptionForm({ guildId, onDone }: AddSubscriptionFormProp
 		const result = await createSubscription(input);
 		setSaving(false);
 		if (!result.ok) {
-			toast.error("알림 구독 추가 실패", result.error);
+			toast.error("알림 구독을 추가하지 못했어요.", result.error);
 			return;
 		}
-		toast.success("알림 구독 추가됨");
+		toast.success("알림 구독을 추가했어요.");
 		onDone();
 	};
 

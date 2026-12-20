@@ -37,7 +37,10 @@ const EMPTY_TOGGLES = {
 	quoteDisabledChannelIds: [],
 	embedFixEnabled: false,
 	embedFixEnabledChannelIds: [],
-	embedFixDisabledChannelIds: []
+	embedFixDisabledChannelIds: [],
+	flightEnabled: false,
+	flightEnabledChannelIds: [],
+	flightDisabledChannelIds: []
 } satisfies Partial<Guild>;
 
 function guild(id = 'guild', overrides: Partial<Guild> = {}): Guild {
@@ -134,7 +137,8 @@ describe('removeChannelFromAllFeatures', () => {
 				ttsEnabledChannelIds: ['gone'],
 				emojiEnlargeEnabledChannelIds: ['keep'],
 				quoteEnabledChannelIds: ['gone'],
-				embedFixDisabledChannelIds: ['gone']
+				embedFixDisabledChannelIds: ['gone'],
+				flightEnabledChannelIds: ['gone']
 			})
 		);
 		const store = new GuildSettingsStore({ db });
@@ -153,7 +157,10 @@ describe('removeChannelFromAllFeatures', () => {
 			quoteDisabledChannelIds: [],
 			embedFixEnabled: false,
 			embedFixEnabledChannelIds: [],
-			embedFixDisabledChannelIds: []
+			embedFixDisabledChannelIds: [],
+			flightEnabled: false,
+			flightEnabledChannelIds: [],
+			flightDisabledChannelIds: []
 		});
 	});
 

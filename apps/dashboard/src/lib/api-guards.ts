@@ -51,7 +51,7 @@ export function deniedGuildManage(authz: Extract<
   const messages: Record<401 | 403 | 502, string> = {
     401: "로그인이 필요해요.",
     403: "서버 관리 권한이 없어요.",
-    502: "Discord 연결 불안정으로 권한 확인 실패",
+    502: "Discord 연결이 불안정해서 권한을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
   };
   return NextResponse.json({ error: messages[authz.status] }, { status: authz.status });
 }
@@ -60,7 +60,7 @@ export function deniedGuildMember(authz: Extract<AuthorizeResult, { ok: false }>
   const messages: Record<401 | 403 | 502, string> = {
     401: "로그인이 필요해요.",
     403: "서버 멤버만 사용할 수 있어요.",
-    502: "Discord 연결 불안정으로 멤버십 확인 실패",
+    502: "Discord 연결이 불안정해서 멤버인지 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
   };
   return NextResponse.json({ error: messages[authz.status] }, { status: authz.status });
 }

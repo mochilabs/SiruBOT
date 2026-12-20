@@ -24,14 +24,14 @@ export const HELP_COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
 	ohaasa: '일본 아사히 방송의 오늘 별자리 운세를 확인해요.',
 	avatar: avatar.description,
 	delivery: '택배 배송 상태를 조회해요.',
-	info: '봇, 서버, 유저 정보를 보여줘요.',
+	info: '봇, 서버, 사용자 정보를 보여줘요.',
 	invite: '봇 초대 링크를 보여줘요.',
-	ping: '봇과 각 구간의 연결 상태를 보여드려요.',
+	ping: '봇과 각 구간의 연결 상태를 보여줘요.',
 	weather: '현재 날씨와 예보를 확인해요.',
 	privacy: '내 데이터를 확인하거나 지워요. (AI 기억, 프로필, 게임 전적)',
 	help: '사용 가능한 명령어 목록을 보여줘요.',
 	settings: '음악, 믹서, 채널, AI 채팅 등 봇의 서버 설정을 관리해요.',
-	purge: '최근 14일 이내의 메시지를 확인 후 삭제해요.'
+	purge: '최근 14일 이내의 메시지를 확인한 뒤 삭제해요.'
 };
 
 const MUSIC_PROMOTED_NAMES = new Set(MUSIC_PROMOTED_COMMANDS.map((c) => c.name));

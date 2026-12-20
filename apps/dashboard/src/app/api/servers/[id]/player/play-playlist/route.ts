@@ -16,11 +16,11 @@ export const POST = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "player-play-playlist",
   schema: playPlaylistSchema,
-  invalidMessage: "올바르지 않은 플레이리스트 또는 곡 선택",
+  invalidMessage: "재생할 플레이리스트나 곡 선택이 올바르지 않아요.",
   handler: async ({ guildId, authz, data }) => {
     const result = await requestPlayerPlayPlaylist(guildId, authz.userId, data.playlistId, data.trackIds);
     if (!result.ok) {
-      return NextResponse.json({ error: result.error ?? "플레이리스트 재생 실패" }, { status: result.status });
+      return NextResponse.json({ error: result.error ?? "플레이리스트를 재생하지 못했어요." }, { status: result.status });
     }
     return NextResponse.json({ ok: true, play: result.play });
   },

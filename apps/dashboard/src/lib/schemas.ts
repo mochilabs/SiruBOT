@@ -18,13 +18,13 @@ import {
 import { BOT_MODULES } from "@sirubot/utils/modules";
 import { z } from "zod";
 
-const snowflake = z.string().regex(/^\d{17,20}$/, "올바른 ID 형식이 아닙니다.");
+const snowflake = z.string().regex(/^\d{17,20}$/, "올바른 ID 형식이 아니에요.");
 const nullableSnowflake = snowflake.nullable();
 
 const CHANNEL_VALUES_MAX = 500;
 const channelValueList = (label: string) =>
 	z
-		.array(snowflake, "올바르지 않은 채널 목록")
+		.array(snowflake, "채널 ID 목록이 올바르지 않아요.")
 		.max(CHANNEL_VALUES_MAX, `${label} 채널은 최대 ${CHANNEL_VALUES_MAX}개까지 등록할 수 있어요.`)
 		.optional();
 
@@ -39,7 +39,7 @@ function rejectChannelOverlap(
 		const disabled = body[pair.disabledChannelIds] as string[] | undefined;
 		if (!enabled || !disabled) continue;
 		if (channelToggleOverlap(enabled, disabled).length === 0) continue;
-		ctx.addIssue({ code: "custom", path: [pair.disabledChannelIds], message: "동일한 채널을 켜짐과 꺼짐에 동시에 지정할 수 없어요." });
+		ctx.addIssue({ code: "custom", path: [pair.disabledChannelIds], message: "같은 채널을 켜짐과 꺼짐에 함께 넣을 수 없어요." });
 	}
 }
 
@@ -70,14 +70,14 @@ export const guildSettingsFieldsSchema = z.object({
 		.min(TTS_DUCK_LEVEL_RANGE.min, "덕킹 볼륨은 0 이상이어야 해요.")
 		.max(TTS_DUCK_LEVEL_RANGE.max, "덕킹 볼륨은 1 이하여야 해요.")
 		.optional(),
-	repeat: z.enum(REPEAT_MODES, "올바르지 않은 반복 모드").optional(),
+	repeat: z.enum(REPEAT_MODES, "반복 모드가 올바르지 않아요.").optional(),
 	related: z.boolean().optional(),
 	enableController: z.boolean().optional(),
-	sponsorBlockSegments: z.array(z.enum(SPONSORBLOCK_SEGMENTS, "올바르지 않은 SponsorBlock 구간")).max(SPONSORBLOCK_SEGMENTS.length).optional(),
+	sponsorBlockSegments: z.array(z.enum(SPONSORBLOCK_SEGMENTS, "SponsorBlock 구간이 올바르지 않아요.")).max(SPONSORBLOCK_SEGMENTS.length).optional(),
 	djRoleId: nullableSnowflake.optional(),
 	panelChannelId: nullableSnowflake.optional(),
 	voiceChannelId: nullableSnowflake.optional(),
-	panelInputMode: z.enum(PANEL_INPUT_MODES, "올바르지 않은 패널 입력 동작").optional(),
+	panelInputMode: z.enum(PANEL_INPUT_MODES, "패널 입력 동작이 올바르지 않아요.").optional(),
 	jtcEnabled: z.boolean().optional(),
 	jtcCategoryId: nullableSnowflake.optional(),
 	jtcMarkerChannelId: nullableSnowflake.optional(),
@@ -105,33 +105,35 @@ export const guildSettingsFieldsSchema = z.object({
 	// Omit .default(): zod fills it for absent keys and a partial PUT would overwrite the stored value.
 	ttsAnnounceMode: z.enum(TTS_ANNOUNCE_MODES).optional(),
 	// Channel-scoped features: server default + channels explicitly turned on / off.
-	emojiEnlargeEnabled: z.boolean("올바르지 않은 이모지 확대 기본값").optional(),
+	emojiEnlargeEnabled: z.boolean("이모지 확대 기본값이 올바르지 않아요.").optional(),
 	emojiEnlargeEnabledChannelIds: channelValueList("켠"),
 	emojiEnlargeDisabledChannelIds: channelValueList("끈"),
-	quoteEnabled: z.boolean("올바르지 않은 메시지 인용 기본값").optional(),
+	quoteEnabled: z.boolean("메시지 인용 기본값이 올바르지 않아요.").optional(),
 	quoteEnabledChannelIds: channelValueList("켠"),
 	quoteDisabledChannelIds: channelValueList("끈"),
-	embedFixEnabled: z.boolean("올바르지 않은 임베드 복구 기본값").optional(),
+	embedFixEnabled: z.boolean("임베드 복구 기본값이 올바르지 않아요.").optional(),
 	embedFixEnabledChannelIds: channelValueList("켠"),
 	embedFixDisabledChannelIds: channelValueList("끈"),
-	musicCommandsEnabled: z.boolean("올바르지 않은 음악 명령어 기본값").optional(),
+	musicCommandsEnabled: z.boolean("음악 명령어 기본값이 올바르지 않아요.").optional(),
 	musicCommandsEnabledChannelIds: channelValueList("켠"),
 	musicCommandsDisabledChannelIds: channelValueList("끈"),
-	commandsEnabled: z.boolean("올바르지 않은 명령어 기본값").optional(),
+	commandsEnabled: z.boolean("명령어 기본값이 올바르지 않아요.").optional(),
 	commandsEnabledChannelIds: channelValueList("켠"),
 	commandsDisabledChannelIds: channelValueList("끈"),
 	embedFixSites: z
-		.array(z.enum(EMBED_FIX_SITES, "올바르지 않은 임베드 복구 사이트"))
-		.max(EMBED_FIX_SITES.length, `사이트는 최대 ${EMBED_FIX_SITES.length}개까지 선택 가능해요.`)
+		.array(z.enum(EMBED_FIX_SITES, "임베드 복구 사이트가 올바르지 않아요."))
+		.max(EMBED_FIX_SITES.length, `사이트는 최대 ${EMBED_FIX_SITES.length}개까지 선택할 수 있어요.`)
 		.optional(),
 	embedFixSuppressOriginal: z.boolean().optional(),
-	embedFixTranslateLang: z.enum(EMBED_FIX_TRANSLATE_LANGS, "올바르지 않은 임베드 번역 언어").optional(),
+	embedFixTranslateLang: z.enum(EMBED_FIX_TRANSLATE_LANGS, "임베드 번역 언어가 올바르지 않아요.").optional(),
 	countingEnabled: z.boolean().optional(),
 	countingChannelId: nullableSnowflake.optional(),
-	flightEnabled: z.boolean().optional(),
+	flightEnabled: z.boolean("항공편 조회 기본값이 잘못됐어요.").optional(),
+	flightEnabledChannelIds: channelValueList("켠"),
+	flightDisabledChannelIds: channelValueList("끈"),
 	// Omit .default() so partial PUTs do not overwrite themePreset.
-	themePreset: z.enum(THEME_PRESETS, "올바르지 않은 테마").optional(),
-	disabledModules: z.array(z.string().max(32, "올바르지 않은 기능 항목"), "올바르지 않은 기능 목록").max(BOT_MODULES.length, "올바르지 않은 기능 목록").optional(),
+	themePreset: z.enum(THEME_PRESETS, "테마가 올바르지 않아요.").optional(),
+	disabledModules: z.array(z.string().max(32, "기능 항목이 올바르지 않아요."), "기능 목록이 올바르지 않아요.").max(BOT_MODULES.length, "기능 목록이 올바르지 않아요.").optional(),
 });
 
 export const guildSettingsSchema = guildSettingsFieldsSchema.superRefine((body, ctx) =>
@@ -139,6 +141,7 @@ export const guildSettingsSchema = guildSettingsFieldsSchema.superRefine((body, 
 		CHANNEL_TOGGLE_FIELDS.emojiEnlarge,
 		CHANNEL_TOGGLE_FIELDS.quote,
 		CHANNEL_TOGGLE_FIELDS.embedFix,
+		CHANNEL_TOGGLE_FIELDS.flight,
 		CHANNEL_TOGGLE_FIELDS.musicCommands,
 		CHANNEL_TOGGLE_FIELDS.commands,
 	]),
@@ -167,7 +170,7 @@ function unknownKeys(body: unknown, allowed: readonly string[]): string[] {
 
 export function zodError(error: z.ZodError): string {
 	const issue = error.issues[0];
-	if (!issue) return "올바르지 않은 요청 형식";
+	if (!issue) return "요청 형식이 올바르지 않아요.";
 	const path = issue.path.join(".");
 	return path ? `${path}: ${issue.message}` : issue.message;
 }
@@ -182,7 +185,7 @@ export async function parseSettingBody<S extends z.ZodTypeAny>(
 ): Promise<SettingBodyResult<z.infer<S>>> {
 	const body: unknown = await request.json().catch(() => null);
 	if (!body || typeof body !== "object" || Array.isArray(body)) {
-		return { ok: false, response: NextResponse.json({ error: "올바르지 않은 요청 형식" }, { status: 400 }) };
+		return { ok: false, response: NextResponse.json({ error: "요청 형식이 올바르지 않아요." }, { status: 400 }) };
 	}
 
 	const unknown = unknownKeys(body, allowedKeys);
@@ -190,7 +193,7 @@ export async function parseSettingBody<S extends z.ZodTypeAny>(
 		return {
 			ok: false,
 			response: NextResponse.json(
-				{ error: `지원하지 않는 설정 항목: ${unknown.join(", ")}` },
+				{ error: `지원하지 않는 설정 항목이 있어요: ${unknown.join(", ")}` },
 				{ status: 400 },
 			),
 		};

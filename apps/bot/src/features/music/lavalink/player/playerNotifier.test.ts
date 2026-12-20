@@ -511,4 +511,36 @@ describe('non-blocking player notifications', () => {
 		await expect(new PlayerNotifier(deps).sendController(player(), interaction as unknown as ChatInputCommandInteraction)).rejects.toThrow(error);
 		expect(interaction.deleteReply).toHaveBeenCalledTimes(1);
 	});
+
+	it('keeps rendering and updating a pinned panel channel even when enableController is false', async () => {
+		vi.useFakeTimers();
+		mocks.pinned.mockResolvedValue('channel');
+		mocks.guild.mockResolvedValue({ enableController: false, volume: 10 });
+		const notifier = new PlayerNotifier(deps);
+		const current = player();
+		await notifier.sendController(current);
+		expect(mocks.send).toHaveBeenCalledTimes(1);
+
+		Object.defineProperty(current, 'position', { value: 2000, configurable: true });
+		notifier.updateController(current);
+		await vi.advanceTimersByTimeAsync(300);
+		expect(mocks.edits).toHaveBeenCalledTimes(1);
+	});
+
+	it('skips automatic send and updates on a non-pinned channel when enableController is false', async () => {
+		mocks.pinned.mockResolvedValue(null);
+		mocks.guild.mockResolvedValue({ enableController: false, volume: 10 });
+		const notifier = new PlayerNotifier(deps);
+		const current = player();
+		await notifier.sendController(current);
+		expect(mocks.send).not.toHaveBeenCalled();
+	});
+
+	it('renders the live player.volume over the stored guild volume', async () => {
+		mocks.guild.mockResolvedValue({ enableController: true, volume: 100 });
+		const notifier = new PlayerNotifier(deps);
+		const current = Object.assign(player(), { volume: 42 }) as unknown as CustomPlayer;
+		await notifier.sendController(current);
+		expect(mocks.send.mock.calls[0]![0].components[0].toJSON().volume).toBe(42);
+	});
 });

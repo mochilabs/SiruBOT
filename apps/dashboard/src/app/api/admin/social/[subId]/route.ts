@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { WRITE_RATE } from "@/lib/rate-limit";
 import { parseSettingBody } from "@/lib/schemas";
 
-const uuidSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "올바른 구독 ID 형식이 아닙니다.");
+const uuidSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "올바른 구독 ID 형식이 아니에요.");
 
 const adminSocialPatchSchema = z.object({
 	status: z.enum(["active", "failed", "disabled"]).optional(),
@@ -26,7 +26,7 @@ export const PATCH = createGuildApiHandler({
 	handler: async ({ params, request }) => {
 		const idParsed = uuidSchema.safeParse(params.subId);
 		if (!idParsed.success) {
-			return NextResponse.json({ error: "올바른 구독 ID 형식이 아닙니다." }, { status: 400 });
+			return NextResponse.json({ error: "올바른 구독 ID 형식이 아니에요." }, { status: 400 });
 		}
 		const subId = idParsed.data;
 		const parsed = await parseSettingBody(request, adminSocialPatchSchema, ALLOWED_KEYS);
@@ -78,7 +78,7 @@ export const DELETE = createGuildApiHandler({
 	handler: async ({ params }) => {
 		const idParsed = uuidSchema.safeParse(params.subId);
 		if (!idParsed.success) {
-			return NextResponse.json({ error: "올바른 구독 ID 형식이 아닙니다." }, { status: 400 });
+			return NextResponse.json({ error: "올바른 구독 ID 형식이 아니에요." }, { status: 400 });
 		}
 		const subId = idParsed.data;
 
@@ -97,7 +97,7 @@ export const DELETE = createGuildApiHandler({
 		);
 		if (!proxyRes.ok) {
 			return NextResponse.json(
-				{ error: "알림 서버에서 구독 삭제 실패" },
+				{ error: "알림 서버에서 구독을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
 				{ status: 502 },
 			);
 		}

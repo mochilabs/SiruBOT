@@ -14,6 +14,8 @@ import type { ApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 export const PanelNavIcon = createContext<ReactNode>(null);
+/** One-line description of the feature shown under the page title. */
+export const PanelDescription = createContext<string | undefined>(undefined);
 /** Switches the server page to another tab (keeps the unsaved-changes guard); null outside the server page. */
 export const SelectServerTab = createContext<((tab: string) => void) | null>(null);
 
@@ -45,7 +47,7 @@ export function PanelHeader({
         </h2>
         {action && <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
       </div>
-      {description && <p className={cn("font-medium text-pretty text-muted-foreground", "text-sm")}>{description}</p>}
+      {description && <p className="max-w-2xl text-sm font-medium text-pretty text-muted-foreground">{description}</p>}
     </header>
   );
 }
@@ -65,7 +67,7 @@ export function RetryLink({ onRetry, className }: { onRetry: () => void; classNa
 export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry: () => void }) {
   return (
     <WarningBox>
-      채널 목록 불러오기 실패 ({error.message}){" "}
+      채널 목록을 불러오지 못했어요. ({error.message}){" "}
       <RetryLink onRetry={onRetry} />
     </WarningBox>
   );
@@ -73,13 +75,13 @@ export function ChannelListError({ error, onRetry }: { error: ApiError; onRetry:
 
 export const FEATURE_CARD_CLASS = "gap-6 overflow-visible";
 
-const FRAME_CLASS = "bg-transparent p-0 shadow-none";
+const FRAME_CLASS = "bg-transparent shadow-none";
 const CONTENT_CARD_CLASS =
   "flex flex-col gap-6 rounded-card bg-card p-4 shadow-sm sm:p-5 has-[[data-feature-section]]:bg-transparent has-[[data-feature-section]]:p-0 has-[[data-feature-section]]:shadow-none";
 
 export function FeaturePageFrame({ header, children, bare, ...rest }: { header: ReactNode; children: ReactNode; bare?: boolean } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
   return (
-    <Card padding="lg" className={cn("min-w-0", FEATURE_CARD_CLASS, FRAME_CLASS)} {...rest}>
+    <Card padding="none" className={cn("min-w-0", FEATURE_CARD_CLASS, FRAME_CLASS)} {...rest}>
       <div className="-mb-2">{header}</div>
       {bare ? children : <div className={CONTENT_CARD_CLASS}>{children}</div>}
     </Card>

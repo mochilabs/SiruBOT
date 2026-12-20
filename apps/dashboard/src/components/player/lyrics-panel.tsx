@@ -28,7 +28,7 @@ import {
 
 const USER_SCROLL_PAUSE_MS = 4000;
 
-const lyricsFetcher = createApiFetcher<LyricsPayload>("가사 불러오기 실패");
+const lyricsFetcher = createApiFetcher<LyricsPayload>("가사를 불러오지 못했어요.");
 
 interface LyricsPanelProps {
   state: LivePlayerState;
@@ -63,7 +63,7 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
   const toggleable = lyrics !== null;
   const open = toggleable && (openOverride?.trackKey === trackKey ? openOverride.open : true);
   const bodyId = `lyrics-body-${trackKey}`;
-  const status = lyrics ? null : finished ? "가사 없음" : "찾는 중";
+  const status = lyrics ? null : finished ? "가사를 찾을 수 없어요." : "가사를 찾고 있어요...";
 
   return (
     <section

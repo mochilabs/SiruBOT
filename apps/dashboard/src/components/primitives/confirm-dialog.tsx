@@ -31,7 +31,7 @@ export function ConfirmDialog({
 	onConfirm,
 	loading = false,
 	confirmLabel = "확인",
-	cancelLabel = "취소",
+	cancelLabel = "닫기",
 	variant = "danger",
 }: ConfirmDialogProps) {
 	return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BoundedMap } from "@sirubot/utils/boundedMap";
 import {
   GREETING_TEMPLATES,
 } from "@sirubot/utils/memberGreeting";
@@ -24,7 +25,7 @@ export type GreetingTemplate = (typeof GREETING_TEMPLATES)[number];
 const THUMB_SCALE = 0.25;
 
 let thumbQueue: Promise<unknown> = Promise.resolve();
-const thumbCache = new Map<string, string>();
+const thumbCache = new BoundedMap<string, string>(24);
 
 function renderThumb(template: GreetingTemplate, avatarSrc: string | null, guildName: string): Promise<string> {
   const key = `${template.id}|${avatarSrc ?? ""}|${guildName}`;

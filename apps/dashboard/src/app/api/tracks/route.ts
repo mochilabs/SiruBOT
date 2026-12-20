@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   });
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "올바르지 않은 요청 형식" }, { status: 400 });
+    return NextResponse.json({ error: "요청 형식이 올바르지 않아요." }, { status: 400 });
   }
 
   try {
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("Failed to fetch tracks:", error);
     return NextResponse.json(
-      { error: "곡 목록 불러오기 실패" },
+      { error: "곡 목록을 불러오지 못했어요." },
       { status: 500 },
     );
   }

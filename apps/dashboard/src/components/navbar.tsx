@@ -3,14 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { m, useReducedMotion } from "framer-motion";
 import { LogOut, Search, ShieldCheck } from "lucide-react";
 
 import { M3_SPRING } from "@/components/motion/tokens";
 import { useDockSearch } from "@/components/navbar/dock-menu";
-import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -20,10 +18,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useThemeToggle } from "@/hooks/use-theme-toggle";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { discordAvatarUrl } from "@/lib/discord-cdn";
-import { useLastServerHref } from "@/lib/last-server";
 import { useUIStore } from "@/store/use-ui-store";
 
 import { getNavHref, navLinks } from "./navbar/links";
@@ -31,12 +27,12 @@ import { MobileTabBar } from "./navbar/mobile-tab-bar";
 import { handleNavPillClick, NavPendingReporter, useNavActivePath } from "./navbar/nav-pending";
 import { NAVBAR_CONTEXT_SLOT_ID, NAVBAR_MENU_SLOT_ID } from "./navbar/navbar-slots";
 
+// The login page has its own sign-in button; a second one in the navbar pulls the eye away from it.
+const LOGIN_PATHS = new Set(["/login", "/design/login"]);
+
 export function Navbar() {
   const { data: session, status } = useSession();
-  const serversHref = useLastServerHref();
-  const { mounted, currentTheme, toggleTheme } = useThemeToggle();
   const reduce = useReducedMotion();
-  const serverContext = /^\/servers\/[^/]+/.test(usePathname());
 
   const scrolled = useUIStore((s) => s.scrolled);
   const updateScrollState = useUIStore((s) => s.updateScrollState);
@@ -54,7 +50,6 @@ export function Navbar() {
   const navRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
 
-  const signedIn = status === "authenticated";
   const activePath = useNavActivePath();
   const isActiveLink = useCallback(
     (href: string) => activePath === href || (href !== "/" && activePath.startsWith(`${href}/`)),
@@ -105,7 +100,7 @@ export function Navbar() {
                   className="object-cover"
                 />
               </div>
-              <span className={`font-title translate-y-[0.1em] text-2xl font-normal tracking-[-0.02em] text-foreground ${serverContext ? "max-sm:hidden" : ""}`}>시루봇</span>
+              <span className="font-title translate-y-[0.1em] text-2xl font-normal tracking-[-0.02em] text-foreground">시루봇</span>
             </Link>
             <div id={NAVBAR_CONTEXT_SLOT_ID} className="min-w-0 empty:hidden max-md:ml-auto" />
           </div>
@@ -125,7 +120,7 @@ export function Navbar() {
               )}
               {navLinks.map((link, i) => {
                 const active = isActiveLink(link.href);
-                const href = getNavHref(link.href === "/servers" ? { ...link, href: serversHref } : link, status);
+                const href = getNavHref(link, status);
                 return (
                 <Link
                   key={link.label}
@@ -133,7 +128,7 @@ export function Navbar() {
                   href={href}
                   onClick={(event) => handleNavPillClick(href, event)}
                   aria-current={active ? "page" : undefined}
-                  className={`relative whitespace-nowrap px-2.5 py-2 rounded-menu text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-3.5 ${active
+                  className={`relative whitespace-nowrap px-2.5 py-2 rounded-menu text-[0.8125rem] font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-3.5 ${active
                       ? "text-accent-foreground"
                       : "text-muted-foreground state-layer [--state-color:var(--primary-control)] hover:text-primary-text"
                     }`}
@@ -148,39 +143,19 @@ export function Navbar() {
             <div className="flex items-center gap-2 justify-self-end">
               <div className="flex items-center gap-2">
                 <div id={NAVBAR_MENU_SLOT_ID} className="empty:hidden" />
-                <div className={`flex h-11 items-center overflow-hidden rounded-control bg-surface-1 shadow-control-boundary ${dockSearch ? "max-md:hidden" : ""}`}>
-                  <Button
-                    variant="ghost"
-                    onClick={() => setCommandPaletteOpen(true)}
-                    title="명령 팔레트 (⌘K)"
-                    aria-label="검색"
-                    className={`h-full min-w-11 gap-2 rounded-none rounded-l-control px-0 text-muted-foreground hover:bg-foreground/5 hover:text-foreground lg:px-3 ${signedIn ? "max-md:rounded-r-control" : ""}`}
-                  >
-                    <Search size={16} />
-                    <span className="hidden lg:inline text-sm">검색</span>
-                    <kbd aria-hidden className="hidden lg:inline-flex h-5 items-center rounded-control-inner bg-muted px-1.5 text-2xs font-medium text-foreground">
-                      ⌘K
-                    </kbd>
-                  </Button>
-                  <div aria-hidden className={`h-5 w-px bg-border ${signedIn ? "max-md:hidden" : ""}`} />
-                  {/* 하이드레이션 전에도 44px 자리를 미리 그려 토글이 나중에 튀어오르지 않게 해요.
-                      테마 아이콘은 localStorage 읽기 전에 확정할 수 없으니 mounted 전엔 비활성화. */}
-                  <Button
-                    variant="ghost"
-                    onClick={toggleTheme}
-                    disabled={!mounted}
-                    aria-label={mounted ? (currentTheme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환") : "테마 전환"}
-                    className={`relative h-full w-11 overflow-hidden rounded-none rounded-r-control px-0 text-muted-foreground hover:bg-foreground/5 hover:text-foreground ${signedIn ? "max-md:hidden" : ""}`}
-                  >
-                    {mounted && (
-                      <ThemeSwitcher
-                        theme={currentTheme === "light" ? "light" : "dark"}
-                        size={18}
-                        className="pointer-events-none"
-                      />
-                    )}
-                  </Button>
-                </div>
+                <Button
+                  variant="ghost"
+                  onClick={() => setCommandPaletteOpen(true)}
+                  title="명령 팔레트 (⌘K)"
+                  aria-label="검색"
+                  className={`h-11 min-w-11 gap-2 rounded-control bg-surface-2 px-0 text-muted-foreground hover:bg-surface-3 hover:text-foreground lg:px-3 ${dockSearch ? "max-md:hidden" : ""}`}
+                >
+                  <span className="hidden lg:inline text-sm">검색</span>
+                  <kbd aria-hidden className="hidden lg:inline-flex h-5 items-center rounded-control-inner bg-surface-1 px-1.5 text-2xs font-medium text-foreground">
+                    ⌘K
+                  </kbd>
+                  <Search size={16} className="lg:ml-1" />
+                </Button>
                 {status === "authenticated" ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger
@@ -188,7 +163,7 @@ export function Navbar() {
                         <Button
                           variant="ghost"
                           aria-label="계정 메뉴"
-                          className="-mr-2 h-auto gap-2 px-2 py-1.5 hover:bg-primary-control/5 max-md:hidden"
+                          className={`-mr-2 h-auto gap-2 px-2 py-1.5 hover:bg-primary-control/5 ${dockSearch ? "" : "max-md:hidden"}`}
                         />
                       }
                     >
@@ -220,7 +195,7 @@ export function Navbar() {
                   </DropdownMenu>
                 ) : status === "loading" ? (
                   <Skeleton.Line width="6rem" height="h-11" className="shrink-0 max-md:hidden" />
-                ) : (
+                ) : LOGIN_PATHS.has(activePath) ? null : (
                   <div className="flex items-center gap-2">
                     <Button
                       variant="secondary"

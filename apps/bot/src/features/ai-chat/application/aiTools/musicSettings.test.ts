@@ -264,7 +264,7 @@ describe('musicSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 			mocks.hasDJRole.mockResolvedValue(true);
 
 			await expect(musicSettingsSetTool.execute({ volume: 999 }, createMockContext())).rejects.toThrow('노래 볼륨은');
-			await expect(musicSettingsSetTool.execute({ repeat: 'invalid' }, createMockContext())).rejects.toThrow('잘못된 반복 모드 값이에요.');
+			await expect(musicSettingsSetTool.execute({ repeat: 'invalid' }, createMockContext())).rejects.toThrow('반복 모드 값이 올바르지 않아요.');
 			expect(mocks.updateVolume).not.toHaveBeenCalled();
 			expect(mocks.setRepeat).not.toHaveBeenCalled();
 		});
@@ -274,9 +274,9 @@ describe('musicSettingsSetTool (2차 권한 검사 및 설정 변경)', () => {
 		mocks.checkManageGuild.mockReturnValue(true);
 		const ctx = createMockContext();
 
-		mocks.setRepeatUseCase.mockRejectedValueOnce(new AppError('invalid_input', '<:error:1> 잘못된 반복 모드 값이에요.'));
+		mocks.setRepeatUseCase.mockRejectedValueOnce(new AppError('invalid_input', '<:error:1> 반복 모드 값이 올바르지 않아요.'));
 
-		await expect(musicSettingsSetTool.execute({ repeat: 'invalid' }, ctx)).rejects.toThrow(new Error('잘못된 반복 모드 값이에요.'));
+		await expect(musicSettingsSetTool.execute({ repeat: 'invalid' }, ctx)).rejects.toThrow(new Error('반복 모드 값이 올바르지 않아요.'));
 	});
 
 	it('크로스페이드 지속 시간 유효성 검사 (1초~10초)', async () => {

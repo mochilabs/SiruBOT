@@ -158,7 +158,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
       title="음악 설정"
       notice={
         <InfoBox>
-          <p>변경 사항은 다음 곡부터 적용돼요. 지금 재생 중인 곡의 볼륨은 /볼륨 커맨드로 바로 바꿀 수 있어요.</p>
+          <p>재생 중에 바꾼 설정은 지금 플레이어에 바로 적용돼요. TTS 설정은 다음 음성 안내부터 반영돼요.</p>
         </InfoBox>
       }
     >
@@ -169,7 +169,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
           <div className="flex flex-col gap-6">
             <FeatureSection title="재생">
               <Field label="반복 모드">
-                <SegmentedControl className="grid w-full" label="반복 모드" value={form.repeat} options={REPEAT_OPTIONS} onChange={(value) => patch({ repeat: value })} disabled={saving} />
+                <SegmentedControl className="grid w-full sm:inline-grid sm:w-auto" label="반복 모드" value={form.repeat} options={REPEAT_OPTIONS} onChange={(value) => patch({ repeat: value })} disabled={saving} />
               </Field>
               <SettingsToggleRow
                 title="재생 컨트롤러 메시지"
@@ -193,7 +193,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                   </span>
                 }
               >
-                <SegmentedControl className="grid w-full" label="곡 전환 방식" value={mode} options={TRANSITION_OPTIONS} onChange={(value) => patch(transitionFlags(value))} disabled={saving} />
+                <SegmentedControl className="grid w-full sm:inline-grid sm:w-auto" label="곡 전환 방식" value={mode} options={TRANSITION_OPTIONS} onChange={(value) => patch(transitionFlags(value))} disabled={saving} />
               </Field>
               {mode !== "off" && (
                 <Slider
@@ -214,7 +214,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
             <FeatureSection title="볼륨">
               <Slider
                 label="음악 볼륨"
-                description="서버 기본 음악 볼륨이에요. 다음 곡부터 적용돼요."
+                description="서버 음악 볼륨이에요. 재생 중이면 지금 볼륨에도 바로 적용돼요."
                 value={form.volume}
                 onChange={(value) => patch({ volume: value })}
                 min={0}
@@ -281,7 +281,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                 <Field
                   htmlFor="music-sponsorblock-segments"
                   label="건너뛸 구간"
-                  description="YouTube 영상에서 선택한 구간을 자동으로 건너뛰어요. 재생 중인 곡에는 다음 곡부터 반영돼요."
+                  description="YouTube 영상에서 선택한 구간을 자동으로 건너뛰어요. 재생 중인 곡에도 바로 반영돼요."
                 >
                   <SearchableSelect
                     id="music-sponsorblock-segments"

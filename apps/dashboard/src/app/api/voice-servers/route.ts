@@ -13,10 +13,10 @@ export async function GET() {
 
 	try {
 		const data = await fetchVoiceServerStats();
-		if (!data) return NextResponse.json({ error: "음성 서버 정보 불러오기 실패" }, { status: 500 });
+		if (!data) return NextResponse.json({ error: "음성 서버 정보를 불러오지 못했어요." }, { status: 500 });
 		return NextResponse.json(toPublicVoiceServerSummary(data));
 	} catch (error) {
 		console.error("Failed to fetch voice server stats:", error);
-		return NextResponse.json({ error: "요청 처리 실패" }, { status: 500 });
+		return NextResponse.json({ error: "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요." }, { status: 500 });
 	}
 }

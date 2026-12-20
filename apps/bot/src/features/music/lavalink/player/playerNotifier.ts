@@ -87,7 +87,13 @@ export class PlayerNotifier implements Stoppable {
 				if (interaction) throw new AppError('unavailable', `Controller settings unavailable for guild ${player.guildId}`);
 				return;
 			}
-			if (!options.enableController && !interaction) return;
+			if (
+				!options.enableController &&
+				!interaction &&
+				!(player.textChannelId && (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId)))
+			) {
+				return;
+			}
 			if (!this.canSend(player, version, interaction)) return;
 			if (superseded()) {
 				if (interaction?.deferred) await interaction.deleteReply().catch(() => null);
@@ -110,7 +116,7 @@ export class PlayerNotifier implements Stoppable {
 				components,
 				files
 			} = await buildControllerCardPayload(this.deps, player, {
-				volume: options.volume,
+				volume: player.volume ?? options.volume,
 				textChannelId
 			});
 
@@ -263,7 +269,14 @@ export class PlayerNotifier implements Stoppable {
 		if (!message || player.messageId !== message.id || !this.canSend(player, version)) return;
 		try {
 			const options = await this.getControllerOptions(player.guildId);
-			if (!options || (!options.enableController && !allowDisabled)) return;
+			if (!options) return;
+			if (
+				!options.enableController &&
+				!allowDisabled &&
+				!(player.textChannelId && (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId)))
+			) {
+				return;
+			}
 			if (!this.canSend(player, version) || player.messageId !== message.id || player.controller?.id !== message.id) return;
 			const textChannelId = player.textChannelId;
 			const {
@@ -273,7 +286,7 @@ export class PlayerNotifier implements Stoppable {
 				attachments,
 				files
 			} = await buildControllerCardPayload(this.deps, player, {
-				volume: options.volume,
+				volume: player.volume ?? options.volume,
 				textChannelId,
 				message,
 				previousTrackKey: this.cardTrackKeys.get(message) ?? ''

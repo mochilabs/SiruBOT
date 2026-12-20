@@ -8,7 +8,7 @@ export default function PlaylistsLoading() {
 	return (
 		<Container>
 			<span role="status" className="sr-only">
-				플레이리스트를 불러오는 중...
+				플레이리스트를 불러오고 있어요...
 			</span>
 
 			<PageHeader title="플레이리스트" />

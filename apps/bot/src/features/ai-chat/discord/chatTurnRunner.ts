@@ -3,7 +3,7 @@ import type { AiToolContext } from '../application/aiTools/index.ts';
 import { toolConfirmText } from './views/toolConfirm.ts';
 import { errorPayload, finalPayloads, livePayload, statusPayload, stoppedPayload, type ChatPayload } from './views/chatView.ts';
 
-const GENERIC_ERROR_TEXT = '일시적인 오류가 발생했어요. 잠시 후 다시 시도해 주세요.';
+const GENERIC_ERROR_TEXT = '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 export interface ChatTurnScreen {
 	create(cancelKey: string): Promise<{ id: string }>;

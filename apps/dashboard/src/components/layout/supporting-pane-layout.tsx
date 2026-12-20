@@ -4,22 +4,14 @@ interface SupportingPaneLayoutProps {
 	main: React.ReactNode;
 	support: React.ReactNode;
 	supportLabel?: string;
-	stickySupport?: boolean;
 	className?: string;
 }
 
-export function SupportingPaneLayout({ main, support, supportLabel, stickySupport = false, className }: SupportingPaneLayoutProps) {
+export function SupportingPaneLayout({ main, support, supportLabel, className }: SupportingPaneLayoutProps) {
 	return (
 		<div className={cn("grid gap-(--pane-gap) expanded:grid-cols-[minmax(0,1fr)_var(--pane-support)]", className)}>
 			<div className="min-w-0">{main}</div>
-			<aside
-				aria-label={supportLabel}
-				className={cn(
-					"min-w-0",
-					stickySupport &&
-						"expanded:sticky expanded:top-(--pane-sticky-top) expanded:max-h-(--pane-max-h) expanded:self-start expanded:overflow-y-auto",
-				)}
-			>
+			<aside aria-label={supportLabel} className="min-w-0">
 				{support}
 			</aside>
 		</div>

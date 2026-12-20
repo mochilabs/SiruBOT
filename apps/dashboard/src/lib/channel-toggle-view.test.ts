@@ -50,7 +50,7 @@ describe("countChannelToggle", () => {
 		expect(countsSentence({ total: 73, on: 70, off: 3, following: 70 })).toBe("활성 채널 70 / 73");
 		expect(countsSentence({ total: 5, on: 5, off: 0, following: 5 })).toBe("활성 채널 5 / 5");
 		expect(countsSentence({ total: 5, on: 0, off: 5, following: 5 })).toBe("활성 채널 0 / 5");
-		expect(countsSentence({ total: 0, on: 0, off: 0, following: 0 })).toBe("텍스트 채널 없음");
+		expect(countsSentence({ total: 0, on: 0, off: 0, following: 0 })).toBe("텍스트 채널이 아직 없어요.");
 	});
 });
 

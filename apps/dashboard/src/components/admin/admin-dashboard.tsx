@@ -23,7 +23,7 @@ const ADMIN_TABS = [
 	{ key: "nodes", label: "노드·봇 제어", icon: <RadioTower size={16} /> },
 	{ key: "notice", label: "장애 공지", icon: <Megaphone size={16} /> },
 	{ key: "guilds", label: "길드 데이터", icon: <Server size={16} /> },
-	{ key: "users", label: "유저·기억 데이터", icon: <UserRound size={16} /> },
+	{ key: "users", label: "사용자·기억 데이터", icon: <UserRound size={16} /> },
 	{ key: "social", label: "소셜 알림 구독", icon: <Bell size={16} /> },
 ] as const;
 
@@ -60,7 +60,7 @@ export function AdminDashboard() {
 	return (
 		<>
 			<NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
-      <DockSearchRegistration />
+      <DockSearchRegistration onOpenMenu={openMenu} menuOpen={menuOpen} />
 			<ServerMobileNav items={ADMIN_TABS} active={activeTab} onSelect={selectTab} label={ADMIN_NAV_LABEL} open={menuOpen} onOpenChange={setMenuOpen} />
 			<ListDetailLayout
 				compactView="detail"

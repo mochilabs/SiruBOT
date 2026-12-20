@@ -14,7 +14,7 @@ describe('ticketMessages (Discord 렌더링)', () => {
 	it('welcome은 신청자 멘션과 티켓 번호가 담긴 환영 메시지를 만들어요', () => {
 		const ticket = { id: 't1', ownerId: '42', ticketNumber: 7, claimedById: null } as Ticket;
 		const json = JSON.stringify(ticketMessages.welcome(ticket));
-		expect(json).toContain('<@42> 님의 티켓이 생성되었어요.');
+		expect(json).toContain('<@42> 님의 티켓을 만들었어요.');
 		expect(json).toContain('#0007');
 		expect(json).toContain('미배정');
 	});

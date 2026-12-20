@@ -171,7 +171,8 @@ export function FeatureGroup({
 					{label}
 				</SectionLabel>
 				{toggle && (
-					<div className="flex shrink-0 items-center gap-2">
+					<div className="flex shrink-0 items-center gap-2.5 text-sm font-medium text-muted-foreground">
+						<span aria-hidden>{toggle.checked ? "켜짐" : "꺼짐"}</span>
 						<div className="flex items-center justify-center pointer-coarse:-my-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
 							<InstantSwitch binding={toggle} aria-label={`${label} 모듈`} />
 						</div>
@@ -265,8 +266,8 @@ function ModuleFeatureGroup({
 		key: `module:${moduleId}`,
 		label: `${group.label} 모듈`,
 		checked: enabled,
-		onCopy: `${group.label} 모듈 켜짐`,
-		offCopy: `${group.label} 모듈 꺼짐`,
+		onCopy: `${group.label} 모듈을 켰어요.`,
+		offCopy: `${group.label} 모듈을 껐어요.`,
 		onOptimistic: (next) => {
 			previousDisabledRef.current = summary.disabledModules;
 			baseDisabledRef.current = summary.disabledModules;
@@ -324,7 +325,7 @@ function FeatureListHeader() {
 
 function FeatureListSkeleton() {
 	return (
-		<div className="flex flex-col gap-5" role="status" aria-label="기능 목록 불러오는 중...">
+		<div className="flex flex-col gap-5" role="status" aria-label="기능 목록을 불러오고 있어요">
 				{[4, 3, 5].map((rows, groupIdx) => (
 					<div
 						key={groupIdx}

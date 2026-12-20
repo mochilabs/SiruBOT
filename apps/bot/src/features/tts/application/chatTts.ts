@@ -183,6 +183,7 @@ export class ChatTtsService implements Stoppable {
 		// dispatch는 seq 순서로 이어 붙인다 — 합성은 병렬로 끝나도 재생 순서는 메시지 순서를 지킨다
 		state.dispatchChain = state.dispatchChain
 			.then(async () => {
+				if (this.stopped) return;
 				let clip: TtsClip;
 				try {
 					clip = await synth;
@@ -191,6 +192,7 @@ export class ChatTtsService implements Stoppable {
 					this.warnOnce(guildId, `synth:${code}`, `[chatTts] 합성 실패(${code}) — 클립을 버렸어요 (guild ${guildId}): ${error}`);
 					return;
 				}
+				if (this.stopped) return;
 				this.logWarnings(guildId, clip);
 				await this.dispatchClip(guildId, clip, text, preset?.channel ?? 'both');
 			})

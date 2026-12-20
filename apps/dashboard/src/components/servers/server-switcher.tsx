@@ -97,8 +97,8 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
   );
   const list = (
     <div data-stagger className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2" aria-label="관리할 서버 목록">
-      {isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">서버 불러오는 중...</p>
-        : error ? <div className="space-y-2 p-3 text-sm"><p>서버 목록 불러오기 실패</p><Button variant="secondary" className="min-h-11" onClick={() => void mutate()}>다시 시도</Button></div>
+      {isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">서버 목록을 불러오고 있어요...</p>
+        : error ? <div className="space-y-2 p-3 text-sm"><p>서버 목록과 현재 설정을 불러오지 못했어요.</p><Button variant="secondary" className="min-h-11" onClick={() => void mutate()}>다시 시도</Button></div>
         : manageableGuilds.length ? <>
           {installedGuilds.map(renderGuild)}
           {installedGuilds.length > 0 && invitableGuilds.length > 0 && (
@@ -107,12 +107,15 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
             </p>
           )}
           {invitableGuilds.map(renderGuild)}
-        </> : <p className="p-4 text-sm text-muted-foreground">{query ? "검색 결과 없음" : "관리 가능한 서버 없음"}</p>}
+        </> : <p className="p-4 text-sm text-muted-foreground">{query ? "검색 결과가 없어요. 다른 이름으로 검색해 주세요." : "관리할 수 있는 서버가 아직 없어요."}</p>}
     </div>
   );
   const triggerClass = (open: boolean) =>
     (navbar ? `h-11 max-w-full min-w-0 justify-start gap-2 px-2 text-sm font-bold tracking-normal lg:max-w-60 ` : sidebar ? `h-auto min-h-12 w-full max-w-full min-w-0 justify-start gap-3 px-3 py-1 text-base font-bold tracking-normal ` : `h-auto min-h-10 max-w-full min-w-0 justify-start gap-2.5 px-2 py-0.5 text-lg font-bold tracking-normal sm:min-h-12 sm:gap-3 sm:py-1 sm:text-2xl `) +
-    (`bg-surface-1 transition-[background-color,transform] duration-fast hover:bg-surface-2 active:scale-[0.98] ${open ? "bg-surface-2" : ""}`);
+    // In the sidebar it sits on surface-1, so it steps up a tone to read as its own control.
+    (sidebar
+      ? `bg-surface-2 text-foreground transition-[background-color,transform] duration-fast hover:bg-surface-3 active:scale-[0.98] ${open ? "bg-surface-3" : ""}`
+      : `bg-surface-1 transition-[background-color,transform] duration-fast hover:bg-surface-2 active:scale-[0.98] ${open ? "bg-surface-2" : ""}`);
 
   return (
     <div className={sidebar ? "min-w-0 w-full" : "min-w-0 max-w-full"}>
@@ -130,13 +133,13 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
       {!popoverOnly && <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetTrigger render={<Button ref={mobileTriggerRef} variant="ghost" aria-label={`${guildName} 서버 선택`} className={`sm:hidden ${triggerClass(mobileOpen)}`}>{triggerContent(mobileOpen)}</Button>} />
         <SheetContent side="bottom" className="max-h-[85dvh] overflow-hidden rounded-t-dialog pb-[env(safe-area-inset-bottom)]">
-          <SheetHeader className="px-4 pt-5"><SheetTitle>서버 선택</SheetTitle><SheetDescription>서버 선택 또는 봇 초대</SheetDescription></SheetHeader>
+          <SheetHeader className="px-4 pt-5"><SheetTitle>서버 선택</SheetTitle><SheetDescription>관리할 서버를 고르거나 봇을 초대해요.</SheetDescription></SheetHeader>
           {searchBox}{list}
         </SheetContent>
       </Sheet>}
       <Dialog open={pendingGuild !== null} onOpenChange={(open) => { if (!open) setPendingGuild(null); }}>
         <DialogContent initialFocus={cancelRef} finalFocus={() => window.matchMedia("(min-width: 640px)").matches ? desktopTriggerRef.current : mobileTriggerRef.current} showCloseButton={false}>
-          <DialogHeader><DialogTitle>서버를 전환할까요?</DialogTitle><DialogDescription>{pendingGuild?.name} 서버로 이동하면 저장하지 않은 변경 사항이 사라져요.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>저장하지 않고 서버를 바꿀까요?</DialogTitle><DialogDescription>{pendingGuild?.name} 서버로 이동하면 저장하지 않은 변경 사항이 사라져요.</DialogDescription></DialogHeader>
           <DialogFooter>
             <Button ref={cancelRef} variant="secondary" className="min-h-11" onClick={() => setPendingGuild(null)}>계속 편집</Button>
             <Button variant="danger" className="min-h-11" onClick={() => { if (pendingGuild) navigate(pendingGuild); setPendingGuild(null); }}>변경 사항 버리고 이동</Button>

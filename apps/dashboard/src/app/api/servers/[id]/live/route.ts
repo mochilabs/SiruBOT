@@ -21,7 +21,7 @@ export const GET = createGuildApiHandler({
     const data = await fetchDataApi<DataApiLiveResponse>(`/v1/player/${guildId}`);
     if (!data) {
       return NextResponse.json(
-        { error: "라이브 상태 불러오기 실패" },
+        { error: "라이브 상태를 불러오지 못했어요." },
         { status: 502 },
       );
     }
@@ -30,7 +30,7 @@ export const GET = createGuildApiHandler({
       const result = playerStateResponseSchema.safeParse(data.player);
       if (!result.success) {
         return NextResponse.json(
-          { error: "올바르지 않은 라이브 상태 형식" },
+          { error: "라이브 상태 형식이 올바르지 않아요." },
           { status: 502 },
         );
       }

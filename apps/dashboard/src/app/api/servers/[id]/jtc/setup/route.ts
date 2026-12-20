@@ -19,7 +19,7 @@ export const POST = createGuildApiHandler({
     );
     if (!result.ok) {
       return NextResponse.json(
-        { error: result.error ?? "마커 채널 준비 실패" },
+        { error: result.error ?? "임시 방 마커 채널을 준비하지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: result.status },
       );
     }

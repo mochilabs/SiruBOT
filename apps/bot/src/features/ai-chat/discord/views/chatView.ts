@@ -71,7 +71,7 @@ function runningStopRow(cancelKey: string): ActionRowBuilder<ButtonBuilder> {
 
 /** 스트리밍 중 본문 — 서두가 비면 생각 중 표시. 커서로 타이핑 감각을 내고 cancelKey를 주면 중지 버튼을 붙여요 */
 export function livePayload(text: string, cancelKey?: string): ChatPayload {
-	let body = text.trim() || '-# 시루가 생각 중..';
+	let body = text.trim() || '-# 시루가 생각 중...';
 	if (body.length > FINAL_SEGMENT_LIMIT) body = splitTextForDisplay(body)[0] ?? body.slice(0, FINAL_SEGMENT_LIMIT);
 	body = clampSingleText(body, DISCORD_V2_TEXT_LIMIT - TYPING_CURSOR.length);
 	const components: (TextDisplayBuilder | ActionRowBuilder<ButtonBuilder>)[] = [new TextDisplayBuilder().setContent(`${body}${TYPING_CURSOR}`)];

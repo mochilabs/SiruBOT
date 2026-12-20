@@ -18,6 +18,8 @@ vi.mock("@/lib/swr", () => ({
 }));
 vi.mock("@/lib/notify", () => ({ notifyUndoable: vi.fn(), notifySaved: vi.fn(), notifyApiError: vi.fn() }));
 vi.mock("./member-greeting/greeting-image-edit-card", () => ({ GreetingImageEditCard: () => null }));
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "unauthenticated" }) }));
+vi.mock("./member-greeting/use-greeting-svg", () => ({ useGreetingSvg: () => ({ src: null, error: false }) }));
 
 let host: HTMLDivElement;
 let root: Root;
@@ -51,7 +53,7 @@ describe("MemberGreetingSettings", () => {
 
     expect(host.querySelector('[role="tablist"]')).toBeNull();
     expect(host.querySelector("h2")?.textContent).toBe("환영 메시지");
-    expect(host.textContent).toContain("비활성화됨");
+    expect(host.querySelector("header")?.textContent).toContain("꺼짐");
 
     const headSwitch = host.querySelector<HTMLElement>('[role="switch"][aria-label="환영 메시지 켜기"]')!;
     await act(async () => headSwitch.click());
@@ -74,6 +76,6 @@ describe("MemberGreetingSettings", () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(headSwitch.getAttribute("aria-checked")).toBe("true");
-    expect(host.textContent).toContain("메시지 채널 선택 필요");
+    expect(host.textContent).toContain("켜려면 메시지 채널을 골라 주세요.");
   });
 });

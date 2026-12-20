@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "플레이리스트",
-  description: "내 음악 플레이리스트 관리",
+  description: "내 음악 플레이리스트를 만들고 관리해요.",
   robots: { index: false },
 };
 

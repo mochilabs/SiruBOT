@@ -28,16 +28,16 @@ export class PendingRequestPool<TPayload> {
 	}
 
 	public register(id: string, timeoutMs: number): Promise<TPayload> {
+		// Checked first: onTimeout would clean up the live request's state, so the duplicate fails alone.
+		if (this.entries.has(id)) {
+			this.options.logger?.warn(`Duplicate pending request id ${id}, failing the new registration immediately`);
+			return Promise.resolve(this.options.timeoutResult(id));
+		}
 		if (this.entries.size >= this.options.capacity) {
 			this.options.logger?.warn(`Pending request pool limit reached (${this.options.capacity}), failing request ${id} immediately`);
 			const payload = this.options.timeoutResult(id);
 			this.options.onTimeout?.(id);
 			return Promise.resolve(payload);
-		}
-		if (this.entries.has(id)) {
-			// onTimeout would clean up the live request's state, so the duplicate fails alone.
-			this.options.logger?.warn(`Duplicate pending request id ${id}, failing the new registration immediately`);
-			return Promise.resolve(this.options.timeoutResult(id));
 		}
 		let resolve!: (payload: TPayload) => void;
 		const promise = new Promise<TPayload>((res) => {

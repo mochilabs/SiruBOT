@@ -5,6 +5,7 @@ export {
   FEATURE_CARD_CLASS,
   FeaturePageFrame,
   InfoBox,
+  PanelDescription,
   PanelError,
   PanelHeader,
   PanelLoading,

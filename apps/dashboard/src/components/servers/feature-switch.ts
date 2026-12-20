@@ -1,9 +1,11 @@
 import type { BirthdaySettings } from "@sirubot/utils/birthdayCelebration";
+import { type ChannelToggle, channelToggleColumns, normalizeChannelToggle, readChannelToggle, setChannelToggleDefault } from "@sirubot/utils/guildSettingsContract";
 import type { GreetingConfig } from "@sirubot/utils/memberGreeting";
 
 import { toApiError } from "@/lib/api-error";
 import type { ServerSummary } from "@/lib/server-summary-schema";
 import { fetchWithSessionRetry } from "@/lib/swr";
+import type { GuildSettings } from "@/types/settings";
 
 import type { FeatureKey } from "./feature-status";
 
@@ -32,7 +34,7 @@ async function putJson(url: string, body: unknown, fallback: string, method: "PU
 }
 
 async function getJson<T>(url: string, fallback: string): Promise<T> {
-	const res = await fetchWithSessionRetry(url);
+	const res = await fetchWithSessionRetry(url, { cache: "no-store" });
 	if (!res.ok) throw await toApiError(res, fallback);
 	return (await res.json()) as T;
 }
@@ -66,30 +68,43 @@ function greetingSwitch(key: GreetingKey, label: string): FeatureSwitchDef {
 const putSettings = (guildId: string, body: Record<string, boolean>, label: string) =>
 	putJson(`/api/servers/${guildId}/settings`, body, `${label} 상태를 바꾸지 못했어요.`);
 
-type ChatScopeKey = "ai" | "emojiEnlarge" | "quote" | "embedFix";
+type ChatScopeKey = "ai" | "emojiEnlarge" | "quote" | "embedFix" | "flight";
 
-function chatScopeSwitch(key: ChatScopeKey, label: string, column: string, needsSites = false, route?: string): FeatureSwitchDef {
+/**
+ * Flips the server default the same way the feature page's header switch does: channel exceptions
+ * stay, except the ones the new default makes redundant.
+ */
+async function writeChannelDefault(guildId: string, key: ChatScopeKey, next: boolean, label: string): Promise<void> {
+	const fail = `${label} 상태를 바꾸지 못했어요.`;
+	if (key === "ai") {
+		const url = `/api/servers/${guildId}/ai`;
+		const policy = await getJson<ChannelToggle>(url, fail);
+		const current = normalizeChannelToggle({ enabled: policy.enabled, enabledChannelIds: policy.enabledChannelIds, disabledChannelIds: policy.disabledChannelIds });
+		await putJson(url, setChannelToggleDefault(current, next), fail);
+		return;
+	}
+	const url = `/api/servers/${guildId}/settings`;
+	const settings = await getJson<GuildSettings>(url, fail);
+	await putJson(url, channelToggleColumns(key, setChannelToggleDefault(readChannelToggle(settings, key), next)), fail);
+}
+
+/** The list switch is the server default, the value the feature page's header switch shows. */
+function chatScopeSwitch(key: ChatScopeKey, label: string, needsSites = false): FeatureSwitchDef {
 	return {
 		label,
-		isOn: (f) => {
-			const data = f[key];
-			return data ? data.enabled || data.enabledChannelCount > 0 : null;
-		},
+		isOn: (f) => f[key]?.enabled ?? null,
 		direct: {
 			canWrite: (f, next) => {
 				const data = f[key];
 				if (!data) return false;
-				if (next) return !needsSites || ("siteCount" in data && data.siteCount > 0);
-				return data.enabledChannelCount === 0;
+				return !next || !needsSites || ("siteCount" in data && data.siteCount > 0);
 			},
 			patch: (f, next) => {
 				const data = f[key];
-				return data ? { ...f, [key]: { ...data, enabled: next } } : f;
+				if (!data) return f;
+				return { ...f, [key]: { ...data, enabled: next, ...(next ? { enabledChannelCount: 0 } : { disabledChannelCount: 0 }) } };
 			},
-			write: (guildId, next) =>
-					route
-						? putJson(`/api/servers/${guildId}/${route}`, { [column]: next }, `${label} 상태를 바꾸지 못했어요.`)
-						: putSettings(guildId, { [column]: next }, label),
+			write: (guildId, next) => writeChannelDefault(guildId, key, next, label),
 		},
 	};
 }
@@ -115,7 +130,7 @@ const FEATURE_SWITCHES: Partial<Record<FeatureKey, FeatureSwitchDef>> = {
 		label: "스타보드",
 		isOn: (f) => (f.starboard ? Boolean(f.starboard.channelId) : null),
 	},
-	ai: chatScopeSwitch("ai", "AI 채팅", "enabled", false, "ai"),
+	ai: chatScopeSwitch("ai", "AI 채팅"),
 	ticket: {
 		label: "티켓",
 		isOn: (f) => f.ticket?.enabled ?? null,
@@ -143,18 +158,10 @@ const FEATURE_SWITCHES: Partial<Record<FeatureKey, FeatureSwitchDef>> = {
 			write: (guildId, next) => putSettings(guildId, { countingEnabled: next }, "카운팅"),
 		},
 	},
-	flight: {
-		label: "항공편 조회",
-		isOn: (f) => f.flight?.enabled ?? null,
-		direct: {
-			canWrite: (f) => f.flight !== null,
-			patch: (f, next) => (f.flight ? { ...f, flight: { enabled: next } } : f),
-			write: (guildId, next) => putSettings(guildId, { flightEnabled: next }, "항공편 조회"),
-		},
-	},
-	"emoji-enlarge": chatScopeSwitch("emojiEnlarge", "이모지 확대", "emojiEnlargeEnabled"),
-	quote: chatScopeSwitch("quote", "메시지 인용", "quoteEnabled"),
-	"embed-fix": chatScopeSwitch("embedFix", "임베드 복구", "embedFixEnabled", true),
+	flight: chatScopeSwitch("flight", "항공편 조회"),
+	"emoji-enlarge": chatScopeSwitch("emojiEnlarge", "이모지 확대"),
+	quote: chatScopeSwitch("quote", "메시지 인용"),
+	"embed-fix": chatScopeSwitch("embedFix", "임베드 복구", true),
 };
 
 export function getFeatureSwitch(key: FeatureKey): FeatureSwitchDef | null {

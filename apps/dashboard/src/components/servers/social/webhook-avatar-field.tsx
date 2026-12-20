@@ -51,7 +51,7 @@ export function WebhookAvatarField({
 	const handlePick = async (picked: File | null) => {
 		if (!picked) return;
 		if (picked.size > MAX_AVATAR_BYTES) {
-			toast.error("파일 크기는 3MB 이하여야 해요.");
+			toast.error("이미지가 너무 커요. 최대 3MB까지 올릴 수 있어요.");
 			return;
 		}
 		if (!ACCEPTED_MIME.has(picked.type)) {
@@ -64,13 +64,13 @@ export function WebhookAvatarField({
 				const form = new FormData();
 				form.append("file", picked);
 				const res = await fetch(`/api/servers/${guildId}/assets`, { method: "POST", body: form });
-				if (!res.ok) throw await toApiError(res, "프로필 사진 업로드 실패");
+				if (!res.ok) throw await toApiError(res, "프로필 사진을 업로드하지 못했어요.");
 				const payload = (await res.json()) as { asset?: { url?: string } } | null;
 				const url = payload?.asset?.url;
-				if (!url) throw new Error("이미지 주소 수신 실패");
+				if (!url) throw new Error("업로드한 이미지 주소를 받지 못했어요.");
 				onChange(url);
 			} catch (error) {
-				notifyApiError(error, "프로필 사진 업로드 실패");
+				notifyApiError(error, "프로필 사진을 업로드하지 못했어요.");
 				setFile(null);
 			}
 		});

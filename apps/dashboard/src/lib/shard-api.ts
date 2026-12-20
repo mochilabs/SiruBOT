@@ -65,7 +65,7 @@ export function toPublicShardsSummary(data: ShardsResponse): PublicShardsRespons
 function getShardManagerAuthKey(): string {
 	const key = getShardManagerEnv().authKey;
 	if (!key) {
-		throw new Error('[shard-api] SHARD_MANAGER_AUTH_KEY 환경변수가 설정되지 않았습니다.');
+		throw new Error('[shard-api] SHARD_MANAGER_AUTH_KEY 환경변수가 설정되지 않았어요.');
 	}
 	return key;
 }

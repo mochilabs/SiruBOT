@@ -46,7 +46,7 @@ const linkGroups: Array<{ title: string; links: FooterLink[] }> = [
 	{
 		title: '지원',
 		links: [
-			...(SUPPORT_SERVER ? [{ label: '공식 디스코드', href: SUPPORT_SERVER, internal: false }] : []),
+			...(SUPPORT_SERVER ? [{ label: '공식 Discord', href: SUPPORT_SERVER, internal: false }] : []),
 			{ label: '이용약관', href: TOS_URL || '/terms', internal: !TOS_URL },
 			{ label: '개인정보처리방침', href: PRIVACY_URL || '/privacy', internal: !PRIVACY_URL },
 		],
@@ -74,7 +74,7 @@ export function Footer() {
 		<footer className="bg-surface-1 pb-(--bottom-chrome)">
 			<div className="mx-auto w-full max-w-7xl px-(--page-margin) pt-7 pb-6 sm:pt-12 sm:pb-8">
 				<div className="grid gap-6 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] lg:gap-16">
-					<div className="flex items-center justify-between gap-3 sm:flex-col sm:items-start sm:justify-start sm:gap-5">
+					<div className="flex items-center justify-between gap-3 sm:gap-6 lg:flex-col lg:items-start lg:justify-start lg:gap-5">
 						<div className="space-y-3">
 							<Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5">
 								<span className="relative block h-8 w-8 overflow-hidden rounded-full sm:h-10 sm:w-10">
@@ -82,11 +82,11 @@ export function Footer() {
 								</span>
 								<span className="text-xl font-bold tracking-[-0.02em] text-foreground sm:text-2xl">시루봇</span>
 							</Link>
-							<p className="hidden max-w-xs break-keep text-sm font-medium leading-relaxed text-muted-foreground sm:block">
-								음악 · AI 채팅 · 서버 관리
+							<p className="hidden break-keep text-sm lg:max-w-xs font-medium leading-relaxed text-muted-foreground sm:block">
+								음악 재생부터 AI 채팅, 서버 관리까지 하는 Discord 봇이에요.
 							</p>
 						</div>
-						<Link href="/invite" className={cn(buttonVariants({ variant: "secondary" }), "group/cta h-11 gap-1.5 px-4 text-sm font-bold active:scale-[0.97] sm:h-10 sm:px-5")}>
+						<Link href="/invite" className={cn(buttonVariants({ variant: "secondary" }), "group/cta h-11 shrink-0 gap-1.5 px-4 text-sm font-bold active:scale-[0.97] sm:h-10 sm:px-5")}>
 							<InviteCtaIcon size={16} />
 							<span className="sm:hidden">초대하기</span>
 							<span className="hidden sm:inline">시루봇 초대하기</span>
@@ -114,7 +114,7 @@ export function Footer() {
 				</div>
 
 				<p className="mt-5 border-t border-border-subtle pt-4 text-xs font-medium text-muted-foreground sm:mt-10 sm:pt-6">
-					© 2026 mochiLabs · Discord 비공식 프로젝트
+					© 2026 mochiLabs. Discord와 관계없는 커뮤니티 프로젝트예요.
 				</p>
 			</div>
 		</footer>

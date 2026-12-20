@@ -13,19 +13,19 @@ interface ErrorPageProps {
 
 const ERROR_MESSAGES: Record<string, { title: string; description: string }> = {
 	AccessDenied: {
-		title: "접근 권한 없음",
+		title: "이 페이지에 들어갈 수 없어요.",
 		description: "로그인 계정의 접근 권한을 확인해 주세요.",
 	},
 	Configuration: {
-		title: "로그인 오류",
-		description: "Discord 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.",
+		title: "로그인하지 못했어요",
+		description: "Discord 로그인을 마치지 못했어요. 잠시 후 다시 시도해 주세요. 계속되면 운영자에게 알려 주세요.",
 	},
 	Verification: {
-		title: "인증 만료",
-		description: "인증 링크가 만료되었거나 이미 사용됐어요. 다시 로그인해 주세요.",
+		title: "로그인을 완료하지 못했어요",
+		description: "인증 링크가 만료되거나 이미 사용됐어요. 다시 로그인해 주세요.",
 	},
 	default: {
-		title: "로그인 실패",
+		title: "로그인하지 못했어요",
 		description: "Discord 로그인을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.",
 	},
 };

@@ -226,7 +226,7 @@ function chatToolsText(guild: Guild, ctx: SettingsViewContext): string {
 		ctx.channelId ? `기능 켜기/끄기는 이 채널(<#${ctx.channelId}>)에 적용돼요.` : '기능 켜기/끄기는 패널이 열린 채널에 적용돼요.',
 		``
 	];
-	for (const tool of ['emojiEnlarge', 'quote', 'embedFix'] as const) {
+	for (const tool of ['emojiEnlarge', 'quote', 'embedFix', 'flight'] as const) {
 		lines.push(`**${CHAT_TOOL_LABELS[tool]}**: ${chatToolEnabledIn(guild, tool, ctx.channelId) ? '🟢 켜짐' : '🔴 꺼짐'}`);
 	}
 	if (chatToolEnabledIn(guild, 'embedFix', ctx.channelId) && normalizeEmbedFixSites(guild.embedFixSites).length === 0) {

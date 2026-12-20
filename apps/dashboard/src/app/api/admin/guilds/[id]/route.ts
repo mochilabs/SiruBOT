@@ -6,9 +6,9 @@ import { z } from "zod";
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { forwardDataApiDelete, notifyGuildSettingsChanged } from "@/lib/data-api/client";
 import { db } from "@/lib/db";
+import { buildGuildSettingsInvalidation } from "@/lib/guild-settings-invalidation";
 import { normalizeGuildSettings } from "@/lib/guild-settings-mapper";
-import { MIXER_SETTING_KEYS, normalizeMixerToggles } from "@/lib/mixer-settings";
-import { PANEL_SETTING_KEYS } from "@/lib/panel-settings";
+import { normalizeMixerToggles } from "@/lib/mixer-settings";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 import { guildSettingsFieldsSchema, parseSettingBody } from "@/lib/schemas";
 
@@ -110,7 +110,7 @@ export const GET = createGuildApiHandler({
 	handler: async ({ params }) => {
 		const idParsed = snowflakeSchema.safeParse(params.id);
 		if (!idParsed.success) {
-			return NextResponse.json({ error: "올바른 Discord 서버 ID 형식이 아닙니다." }, { status: 400 });
+			return NextResponse.json({ error: "올바른 Discord 서버 ID 형식이 아니에요." }, { status: 400 });
 		}
 		const detail = await loadGuildDetail(idParsed.data);
 		if (!detail) {
@@ -127,7 +127,7 @@ export const PATCH = createGuildApiHandler({
 	handler: async ({ params, request }) => {
 		const idParsed = snowflakeSchema.safeParse(params.id);
 		if (!idParsed.success) {
-			return NextResponse.json({ error: "올바른 Discord 서버 ID 형식이 아닙니다." }, { status: 400 });
+			return NextResponse.json({ error: "올바른 Discord 서버 ID 형식이 아니에요." }, { status: 400 });
 		}
 		const guildId = idParsed.data;
 		const parsed = await parseSettingBody(request, adminGuildPatchSchema, ALLOWED_KEYS);
@@ -140,7 +140,9 @@ export const PATCH = createGuildApiHandler({
 			updateData.customCommandPrefix = fields.customCommandPrefix.trim();
 		}
 
-		if (Object.keys(updateData).length > 0) {
+		const hasUpdates = Object.keys(updateData).length > 0;
+		const stored = hasUpdates ? await db.guild.findUnique({ where: { id: guildId } }) : null;
+		if (hasUpdates) {
 			await db.guild.upsert({
 				where: { id: guildId },
 				create: { id: guildId, ...updateData },
@@ -152,11 +154,8 @@ export const PATCH = createGuildApiHandler({
 			await db.channelChatHistory.deleteMany({ where: { guildId } });
 		}
 
-		const touchesMixer = MIXER_SETTING_KEYS.some(
-			(key) => key in updateData,
-		);
-		const touchesPanel = PANEL_SETTING_KEYS.some((key) => key in updateData);
-		notifyGuildSettingsChanged(guildId, touchesMixer ? "mixer" : touchesPanel ? "panel" : undefined).catch((error) => {
+		const invalidation = buildGuildSettingsInvalidation(stored, updateData);
+		notifyGuildSettingsChanged(guildId, invalidation).catch((error) => {
 			console.warn(`Failed to notify guild settings change from admin (guild ${guildId}):`, error);
 		});
 
@@ -172,7 +171,7 @@ export const DELETE = createGuildApiHandler({
 	handler: async ({ params }) => {
 		const idParsed = snowflakeSchema.safeParse(params.id);
 		if (!idParsed.success) {
-			return NextResponse.json({ error: "올바른 Discord 서버 ID 형식이 아닙니다." }, { status: 400 });
+			return NextResponse.json({ error: "올바른 Discord 서버 ID 형식이 아니에요." }, { status: 400 });
 		}
 		const guildId = idParsed.data;
 		// 스토리지 파일·알림 웹후크까지 지워야 해서 data-api의 서버 데이터 정리를 그대로 써요.
@@ -180,7 +179,7 @@ export const DELETE = createGuildApiHandler({
 		if (!result.ok) {
 			console.error(`Failed to delete guild data (guild ${guildId}): ${result.status} ${result.message ?? ""}`);
 			return NextResponse.json(
-				{ error: result.message ?? "서버 데이터 삭제 실패" },
+				{ error: result.message ?? "서버 데이터를 삭제하지 못했어요." },
 				{ status: result.status >= 500 ? 502 : result.status },
 			);
 		}

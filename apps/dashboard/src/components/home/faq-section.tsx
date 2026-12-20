@@ -20,7 +20,7 @@ export function FaqSection() {
 				<div className="lg:col-span-4">
 					<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">자주 묻는 질문</h2>
 					<p className="mt-3 max-w-xs break-keep text-sm font-medium leading-relaxed text-muted-foreground sm:text-base">
-						시루봇을 초대하기 전에 가장 많이 궁금해하시는 내용을 모았어요.
+						처음 쓰다가 자주 막히는 부분을 모았어요.
 					</p>
 					<a
 						href={HELP_LINK.href}

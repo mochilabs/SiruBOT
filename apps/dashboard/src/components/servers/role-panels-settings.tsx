@@ -56,7 +56,7 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
       }
       notifySaved("역할 패널을 만들었어요.");
     } catch (err) {
-      notifyApiError(err, "생성에 실패했어요.");
+      notifyApiError(err, "역할 패널을 만들지 못했어요.");
     } finally {
       setBusyId(null);
     }
@@ -75,7 +75,7 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
         await mutate();
         notifySaved("역할 패널을 게시했어요.");
       } catch (err) {
-        notifyApiError(err, "게시에 실패했어요.");
+        notifyApiError(err, "패널을 게시하지 못했어요.");
       } finally {
         setBusyId(null);
       }
@@ -122,7 +122,7 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
       <CollectionSection
         title="패널 목록"
         count={`${panels.length}개`}
-        footer="패널을 열어 역할 버튼을 추가하고 저장한 뒤 게시하세요. 디스코드 /역할패널 게시 명령어로도 게시할 수 있고, 이미 게시된 패널은 저장하면 메시지에 바로 반영돼요."
+        footer="패널을 열어 역할 버튼을 추가하고 저장한 뒤 게시하세요. Discord /역할패널 게시 명령어로도 게시할 수 있고, 이미 게시된 패널은 저장하면 메시지에 바로 반영돼요."
       >
         {panels.length === 0 ? (
           <CollectionEmpty

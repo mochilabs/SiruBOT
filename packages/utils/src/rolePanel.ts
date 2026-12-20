@@ -38,7 +38,7 @@ export function rolePanelEmojiKey(value: string): string {
 
 export function validateReactionButtons(buttons: ReadonlyArray<{ emoji?: string | null }>): string | null {
 	if (buttons.length > ROLE_PANEL_MAX_REACTIONS) {
-		return `반응 방식은 역할을 최대 ${ROLE_PANEL_MAX_REACTIONS}개까지 설정할 수 있어요.`;
+		return `반응 방식에서는 역할을 최대 ${ROLE_PANEL_MAX_REACTIONS}개까지 설정할 수 있어요.`;
 	}
 	const seen = new Set<string>();
 	for (const button of buttons) {

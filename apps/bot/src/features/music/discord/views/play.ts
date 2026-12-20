@@ -131,7 +131,8 @@ export function playlistQueued({ playlist, tracks }: playlistQueuedViewProps) {
 
 	const playlistDuration = formatTimeToKorean(tracks.reduce((acc, track) => acc + (track.info.duration ?? 0), 0) / 1000);
 
-	const content = `### ${emoji('clipboard')} 재생목록의 노래 ${tracks.length}곡이 추가되었어요.\n-# **${playlist.name || '플레이리스트'}** (${playlistDuration})`;
+	const content = `### ${emoji('clipboard')} 재생목록의 노래 ${tracks.length}곡을 추가했어요.
+-# **${playlist.name || '플레이리스트'}** (${playlistDuration})`;
 
 	container.addTextDisplayComponents(new TextDisplayBuilder().setContent(content));
 
@@ -152,7 +153,8 @@ type askPlaylistAddViewProps = {
 export function askPlaylistAdd({ playlist, selectedTrack, remainTracks, player }: askPlaylistAddViewProps) {
 	const container = trackAdded(trackAddedProps(player, selectedTrack));
 
-	const askText = `### ${emoji('scroll')} 플레이리스트의 나머지 곡들도 추가하시겠어요?\n**${playlist.name || '플레이리스트'}**에 ${remainTracks.length}곡이 더 있어요.`;
+	const askText = `### ${emoji('scroll')} 플레이리스트의 나머지 곡들도 추가할까요?
+**${playlist.name || '플레이리스트'}**에 ${remainTracks.length}곡이 더 있어요.`;
 
 	addSeparator(container);
 	container.addTextDisplayComponents(new TextDisplayBuilder().setContent(askText));

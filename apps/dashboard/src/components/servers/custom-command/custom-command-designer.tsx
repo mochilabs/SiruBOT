@@ -109,7 +109,7 @@ export function CustomCommandDesigner({
 			urls: merged.slice(0, MEDIA_URL_LIMIT),
 		});
 		if (merged.length > MEDIA_URL_LIMIT) {
-			toast.warning(`이미지 최대 ${MEDIA_URL_LIMIT}개까지 추가 가능`);
+			toast.warning(`이미지는 ${MEDIA_URL_LIMIT}개까지만 넣을 수 있어요.`);
 		}
 	};
 

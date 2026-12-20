@@ -9,6 +9,7 @@ import {
 	setChannelToggleValue,
 } from "@sirubot/utils/guildSettingsContract";
 import { type BotModuleId, isModuleDisabled } from "@sirubot/utils/modules";
+import { STARBOARD_IGNORED_CHANNELS_MAX, type StarboardSettings } from "@sirubot/utils/starboard";
 import { ArrowLeft, Hash, ListChecks, Search } from "lucide-react";
 
 import { ListDetailLayout } from "@/components/layout/list-detail-layout";
@@ -39,8 +40,9 @@ import { ChannelBulkDetail } from "./channel-features-bulk";
 import { FeaturePage } from "./feature-page";
 import { InstantSwitch, useInstantToggle } from "./instant-switch";
 import { ChannelListError } from "./settings-shared";
+import { putStarboard, starboardFetcher } from "./starboard-settings";
 
-type FeatureId = "ai" | "emojiEnlarge" | "quote" | "embedFix" | "musicCommands" | "commands";
+type FeatureId = "ai" | "emojiEnlarge" | "quote" | "embedFix" | "flight" | "starboard" | "musicCommands" | "commands";
 
 interface ChannelFeature {
 	id: FeatureId;
@@ -60,14 +62,17 @@ const FEATURE_LABELS: Record<FeatureId, string> = {
 	emojiEnlarge: "이모지 확대",
 	quote: "메시지 인용",
 	embedFix: "임베드 복구",
+	flight: "항공편 조회",
+	starboard: "스타보드",
 	musicCommands: "음악 명령어",
 	commands: "그 밖의 명령어",
 };
 
-const CHAT_TOOL_MODULE: Record<Exclude<FeatureId, "ai">, BotModuleId | null> = {
+const CHAT_TOOL_MODULE: Record<Exclude<FeatureId, "ai" | "starboard">, BotModuleId | null> = {
 	emojiEnlarge: "utility",
 	quote: "utility",
 	embedFix: "utility",
+	flight: "utility",
 	musicCommands: "music",
 	commands: null,
 };
@@ -76,7 +81,9 @@ function useChannelFeatures(guildId: string) {
 	const { settings, error: settingsError, isLoading: settingsLoading, save, syncCache, reload } = useGuildSettings(guildId);
 	const ai = useGuildResource<AiPolicy>(guildId, "/ai", { fetcher: aiFetcher });
 
-	const chatTool = (id: Exclude<FeatureId, "ai">): ChannelFeature | null =>
+	const starboard = useGuildResource<StarboardSettings>(guildId, "/starboard", { fetcher: starboardFetcher });
+
+	const chatTool = (id: Exclude<FeatureId, "ai" | "starboard">): ChannelFeature | null =>
 		settings && {
 			id,
 			label: FEATURE_LABELS[id],
@@ -102,18 +109,41 @@ function useChannelFeatures(guildId: string) {
 			}
 		: null;
 
-	const features = [aiFeature, chatTool("emojiEnlarge"), chatTool("quote"), chatTool("embedFix"), chatTool("musicCommands"), chatTool("commands")];
-	const ready = features.every((feature): feature is ChannelFeature => feature !== null);
+	// Starboard counts every channel except the ignored ones, so it reads as a toggle that is on by default; it only shows once a starboard channel is set.
+	const starboardFeature: ChannelFeature | null | undefined = starboard.data
+		? starboard.data.channelId
+			? {
+					id: "starboard",
+					label: FEATURE_LABELS.starboard,
+					module: "community",
+					toggle: { enabled: true, enabledChannelIds: [], disabledChannelIds: starboard.data.ignoredChannelIds },
+					apply: (toggle) => void starboard.mutate((prev) => (prev ? { ...prev, ignoredChannelIds: toggle.disabledChannelIds } : prev), { revalidate: false }),
+					persist: async (toggle) => {
+						if (toggle.disabledChannelIds.length > STARBOARD_IGNORED_CHANNELS_MAX) throw new Error(`스타보드를 끈 채널은 최대 ${STARBOARD_IGNORED_CHANNELS_MAX}개예요.`);
+						const saved = await putStarboard(starboard.guildUrl, { ignoredChannelIds: toggle.disabledChannelIds }, starboard.redirectToLogin);
+						await starboard.mutate(saved, { revalidate: false });
+						return saved;
+					},
+				}
+			: null
+		: starboard.error
+			? null
+			: undefined;
+
+	const required = [aiFeature, chatTool("emojiEnlarge"), chatTool("quote"), chatTool("embedFix"), chatTool("flight"), chatTool("musicCommands"), chatTool("commands")];
+	const ready = required.every((feature): feature is ChannelFeature => feature !== null) && starboardFeature !== undefined;
+	const features = [...required.slice(0, 5), ...(starboardFeature ? [starboardFeature] : []), ...required.slice(5)];
 	const error = settingsError ?? (ai.error ? toError(ai.error, "AI 설정을 불러오지 못했어요.") : null);
 
 	return {
 		features: ready ? (features as ChannelFeature[]) : null,
 		disabledModules: settings?.disabledModules ?? [],
-		loading: !ready && !error && (settingsLoading || ai.isLoading),
+		loading: !ready && !error && (settingsLoading || ai.isLoading || starboard.isLoading),
 		error,
 		reload: () => {
 			reload();
 			void ai.mutate();
+			void starboard.mutate();
 		},
 	};
 }
@@ -169,7 +199,7 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 	const placeholder = (
 		<EmptyState
 			size="sm"
-			className="bg-transparent"
+			className="h-full bg-transparent"
 			icon={selecting ? ListChecks : Hash}
 			title={selecting ? "바꿀 채널을 골라 주세요" : "채널을 골라 주세요"}
 			description={selecting ? "카테고리 이름을 누르면 그 카테고리의 채널을 모두 골라요." : "채널마다 어떤 기능이 켜져 있는지 보여 줘요."}
@@ -207,7 +237,6 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 
 	return (
 		<FeaturePage
-			bare
 			header={{ title: "채널별 기능" }}
 			loading={loading || (!features && !error)}
 			error={error}
@@ -216,9 +245,9 @@ export function ChannelFeaturesSettings({ guildId }: { guildId: string }) {
 			{channelsError ? (
 				<ChannelListError error={channelsError} onRetry={reloadChannels} />
 			) : !list ? (
-				<p className="text-sm text-muted-foreground">채널 목록을 불러오는 중...</p>
+				<p className="text-sm text-muted-foreground">채널 목록을 불러오고 있어요...</p>
 			) : list.channels.length === 0 ? (
-				<EmptyState size="sm" icon={Hash} title="텍스트 채널이 아직 없어요" description="디스코드에서 텍스트 채널을 만들면 여기에 보여요." />
+				<EmptyState size="sm" icon={Hash} title="텍스트 채널이 아직 없어요" description="Discord에서 텍스트 채널을 만들면 여기에 보여요." />
 			) : (
 				<ListDetailLayout list={tree} detail={detail} splitAt="large" compactView={showDetail ? "detail" : "list"} listLabel="채널 목록" />
 			)}
@@ -274,10 +303,11 @@ function ChannelTree({
 	const rowClass = "flex min-h-10 items-center gap-2 rounded-row px-3 py-2 text-left text-sm transition-colors duration-fast pointer-coarse:min-h-11";
 
 	return (
-		<nav aria-label="채널 목록" className="flex flex-col gap-3">
+		// Side by side, search stays put and only the channels scroll, so a long server doesn't stretch the page.
+		<nav aria-label="채널 목록" className="flex flex-col gap-3 large:max-h-[calc(100svh-var(--navbar-h)-12rem)]">
 			<div className="flex items-center gap-2">
-				<InputGroup className="min-w-0 flex-1 bg-input">
-					<InputGroupAddon className="pl-3">
+				<InputGroup className="h-10 min-w-0 flex-1 bg-surface-2 shadow-none transition-colors duration-fast hover:bg-surface-3">
+					<InputGroupAddon className="pl-3 text-muted-foreground">
 						<Search size={16} aria-hidden />
 					</InputGroupAddon>
 					<InputGroupInput type="search" value={query} onChange={(event: React.ChangeEvent<HTMLInputElement>) => onQuery(event.target.value)} placeholder="채널 검색" aria-label="채널 검색" />
@@ -305,6 +335,7 @@ function ChannelTree({
 					)}
 				</div>
 			)}
+			<div className="flex flex-col gap-3 large:-mx-1 large:min-h-0 large:flex-1 large:overflow-y-auto large:px-1 large:[scrollbar-width:thin]">
 			{groups.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">맞는 채널이 없어요.</p>}
 			{groups.map((group) => {
 				const ids = group.channels.map((channel) => channel.id);
@@ -353,6 +384,7 @@ function ChannelTree({
 					</div>
 				);
 			})}
+			</div>
 		</nav>
 	);
 }
@@ -398,7 +430,6 @@ function ChannelDetail({
 					<ChannelFeatureRow key={feature.id} channel={channel} feature={feature} moduleOff={feature.module !== null && isModuleDisabled(disabledModules, feature.module)} />
 				))}
 			</ul>
-			<p className="text-xs text-muted-foreground">서버 기본값과 자세한 옵션은 각 기능 페이지에서 바꿔요.</p>
 		</section>
 	);
 }
@@ -415,8 +446,8 @@ function ChannelFeatureRow({ channel, feature, moduleOff }: { channel: ToggleCha
 		label: `#${channel.name} ${feature.label}`,
 		checked: on,
 		// Switching an exception to the default value is the same as "기본값으로": the channel value is cleared.
-		onCopy: exception && toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label} 켜짐으로 바꿨어요.`,
-		offCopy: exception && !toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label} 꺼짐으로 바꿨어요.`,
+		onCopy: exception && toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label}을(를) 켰어요.`,
+		offCopy: exception && !toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label}을(를) 껐어요.`,
 		onOptimistic: (next) => {
 			before.current = feature.toggle;
 			feature.apply(setChannelToggleValue(before.current, channel.id, channelSwitchValue(before.current, next)));

@@ -16,12 +16,12 @@ const KIND_COPY: Record<
 > = {
   welcome: {
     savedTitle: "환영 메시지 설정을 저장했어요.",
-    savedHint: "멤버 입장 때 새 설정이 적용돼요.",
+    savedHint: "멤버가 들어오면 새 설정이 적용돼요.",
     saveError: "환영 메시지 설정을 저장하지 못했어요.",
   },
   goodbye: {
     savedTitle: "작별 메시지 설정을 저장했어요.",
-    savedHint: "멤버 퇴장 때 새 설정이 적용돼요.",
+    savedHint: "멤버가 나가면 새 설정이 적용돼요.",
     saveError: "작별 메시지 설정을 저장하지 못했어요.",
   },
 };
@@ -92,7 +92,6 @@ export function MemberGreetingSettings({
         title: meta.label,
         toggle: enabledToggle,
       }}
-      enabled={draft?.enabled}
       loading={isLoading || (!ready && !error)}
       error={error}
       onRetry={reload}
