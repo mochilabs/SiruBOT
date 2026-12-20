@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 /**
- * While mounted, wide screens run the page as an app shell: the site navbar spans the full width in the
+ * While mounted, wide screens run the page as an app shell: the site navbar keeps its width but takes the
  * sidebar's colour and the page's sidebar sits under it (see `html[data-app-shell]` in globals.css).
  * Narrow screens keep the navbar and dock as they are.
  */
