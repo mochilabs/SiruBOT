@@ -8,7 +8,7 @@ import { Field } from "@/components/primitives/field";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
-const TEMPLATE_MAX = 500;
+export const TEMPLATE_MAX = 500;
 
 function sampleTemplate(template: string): string {
   return template

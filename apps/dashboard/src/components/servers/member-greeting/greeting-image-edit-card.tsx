@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   GreetingConfig,
 } from "@sirubot/utils/memberGreeting";
@@ -24,6 +23,7 @@ interface GreetingImageEditCardProps {
   saving: boolean;
   visible: boolean;
   preview: { src: string | null; error: boolean };
+  editorOpen: boolean;
   onEditorOpenChange: (open: boolean) => void;
   onPatch: (next: GreetingConfig) => void;
 }
@@ -36,15 +36,10 @@ export function GreetingImageEditCard({
   saving,
   visible,
   preview,
-  onEditorOpenChange,
+  editorOpen,
+  onEditorOpenChange: setEditorOpen,
   onPatch,
 }: GreetingImageEditCardProps) {
-  const [editorOpen, setEditorOpenState] = useState(false);
-  const setEditorOpen = (open: boolean) => {
-    setEditorOpenState(open);
-    onEditorOpenChange(open);
-  };
-
   return (
     <div className="flex flex-col gap-3">
       <button

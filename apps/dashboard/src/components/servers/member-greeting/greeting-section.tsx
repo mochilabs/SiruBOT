@@ -222,6 +222,7 @@ export function GreetingSection({
             saving={saving}
             visible={visible}
             preview={cardPreview}
+            editorOpen={editorOpen}
             onEditorOpenChange={setEditorOpen}
             onPatch={onPatch}
           />
@@ -271,6 +272,9 @@ export function GreetingSection({
             defaultAccent={DEFAULT_ACCENT_COLOR_HEX}
             cardSrc={cardPreview.src}
             avatarSrc={avatarSrc}
+            disabled={saving}
+            onTemplateChange={(template) => onPatch({ ...draft, template })}
+            onEditCard={() => setEditorOpen(true)}
           />
           <GreetingTestPanel ready={testReady} pending={testPending ?? false} result={testResult ?? null} onTest={onTest} />
         </FeatureSection>
