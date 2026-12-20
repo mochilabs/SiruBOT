@@ -227,7 +227,7 @@ function RolesScene({ step }: { step: number }) {
 				))}
 				<li data-cursor="roles-2" className="px-3 py-2.5 text-sm text-muted-foreground">+ 역할 추가</li>
 			</ul>
-			<div className="flex flex-col gap-3 rounded-control bg-discord-embed p-4 ring-1 ring-border-subtle">
+			<div className="flex flex-col gap-3 rounded-control bg-discord-embed p-4">
 				<div className="border-l-4 border-primary pl-3">
 					<p className="text-sm font-bold text-discord-text">알림 역할</p>
 					<p className="mt-1 text-xs text-discord-text-muted">받고 싶은 알림을 눌러 주세요</p>
@@ -517,7 +517,7 @@ export function HeroDashboardStage({ active = true }: { active?: boolean }) {
 								<p className="text-xl font-bold tracking-[-0.02em] text-foreground">{current.label}</p>
 								<p className="mt-1 text-sm text-muted-foreground">{current.hint}</p>
 							</div>
-							<div className="rounded-card bg-surface-1 p-5 ring-1 ring-border-subtle">
+							<div className="rounded-card bg-surface-1 p-5">
 								{scene === "music" && <MusicScene step={step} />}
 								{scene === "stats" && <StatsScene step={step} />}
 								{scene === "greeting" && <GreetingScene step={step} />}

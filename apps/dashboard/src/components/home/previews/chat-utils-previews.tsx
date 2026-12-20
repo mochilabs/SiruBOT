@@ -26,7 +26,7 @@ function useCycle(length: number) {
 
 function Frame({ channel, children }: { channel: string; children: ReactNode }) {
 	return (
-		<div className="overflow-hidden rounded-card border border-border-subtle bg-discord-embed shadow-md">
+		<div className="overflow-hidden rounded-card bg-discord-embed shadow-md">
 			<div className="flex items-center gap-2 border-b border-discord-btn-active px-4 py-2.5">
 				<Hash size={14} className="text-discord-text-muted" aria-hidden />
 				<span className="text-xs font-semibold text-discord-text">{channel}</span>

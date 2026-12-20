@@ -55,7 +55,7 @@ export function ChatTtsPreview() {
 	}, [inView, paused, reduceMotion]);
 
 	return (
-		<div ref={ref} className="relative rounded-card bg-surface-1 p-5 ring-1 ring-border-subtle sm:p-8">
+		<div ref={ref} className="relative rounded-card bg-surface-1 p-5 sm:p-8">
 			<Button
 				variant="icon"
 				size="icon-sm"

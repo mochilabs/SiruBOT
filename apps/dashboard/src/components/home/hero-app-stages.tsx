@@ -132,7 +132,7 @@ export function HeroCompositeStage() {
 							}}
 							style={{ zIndex: isFront ? 2 : 1 }}
 							className={cn(
-								"absolute bottom-0 left-0 right-3.5 top-3.5 origin-top-right overflow-hidden rounded-card shadow-xl ring-1 ring-border-subtle transition-colors duration-slow sm:right-7 sm:top-7",
+								"absolute bottom-0 left-0 right-3.5 top-3.5 origin-top-right overflow-hidden rounded-card shadow-xl transition-colors duration-slow sm:right-7 sm:top-7",
 								"bg-surface-1",
 							)}
 						>
