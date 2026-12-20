@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { cn } from "@/lib/utils";
 
-const footerLink = "inline-flex min-h-7 items-center rounded-control-inner text-sm font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11";
+const footerLink = "inline-flex min-h-7 items-center rounded-control-inner text-sm font-medium text-foreground transition-colors duration-fast hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11";
 
 interface FooterLink {
 	label: string;
@@ -73,7 +73,7 @@ export function Footer() {
 	return (
 		<footer className="bg-surface-1 pb-(--bottom-chrome)">
 			<div className="mx-auto w-full max-w-7xl px-(--page-margin) pt-7 pb-6 sm:pt-12 sm:pb-8">
-				<div className="grid gap-6 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] lg:gap-16">
+				<div className="grid gap-6 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
 					<div className="flex items-center justify-between gap-3 sm:gap-6 lg:flex-col lg:items-start lg:justify-start lg:gap-5">
 						<div className="sm:space-y-3">
 							<Link href="/" className="flex w-fit min-h-11 items-center gap-2.5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5">
@@ -93,15 +93,15 @@ export function Footer() {
 						</Link>
 					</div>
 
-					<div className="divide-y divide-border-subtle sm:grid sm:grid-cols-4 sm:gap-8 sm:divide-y-0">
+					<div className="divide-y divide-border-subtle sm:flex sm:justify-between sm:divide-y-0 lg:justify-end lg:gap-16 xl:gap-20">
 						{linkGroups.map((group) => (
 							<nav
 								key={group.title}
 								aria-label={group.title}
-								className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-baseline gap-x-3 py-0.5 first:pt-0 last:pb-0 sm:block sm:space-y-3 sm:py-0"
+								className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-baseline gap-x-3 py-0.5 first:pt-0 last:pb-0 sm:block sm:space-y-4 sm:py-0"
 							>
-								<h2 className="text-sm font-bold text-foreground">{group.title}</h2>
-								<ul className="flex flex-wrap gap-x-5 sm:block sm:space-y-1">
+								<h2 className="text-xs font-semibold text-muted-foreground sm:text-sm">{group.title}</h2>
+								<ul className="flex flex-wrap gap-x-5 sm:block sm:space-y-2">
 									{group.links.map((link) => (
 										<li key={link.label}>
 											<FooterAnchor link={link} />
