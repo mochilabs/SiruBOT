@@ -6,7 +6,6 @@ import { getOnboardingIntent } from "@sirubot/utils/onboarding";
 import { ArrowRight, Check, Circle, X } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { useServerOnboarding } from "@/hooks/use-server-onboarding";
 import { notifyApiError } from "@/lib/notify";
 import type { ServerSummary } from "@/lib/server-summary-schema";
@@ -45,14 +44,14 @@ export function OnboardingChecklist({ guildId, summary, onSelect }: OnboardingCh
 
 	if (data.intents.length === 0) {
 		return (
-			<Card padding="sm" className="flex-row flex-wrap items-center gap-3">
+			<section className="flex flex-wrap items-center gap-3 border-b border-border-subtle pb-5">
 				<p className="min-w-0 flex-1 text-sm text-foreground">시루를 어떻게 쓰실지 고르면 맞는 설정부터 안내해 드려요.</p>
 				<Link href={`/servers/${guildId}/onboarding`} className={buttonVariants({ variant: "secondary", size: "sm", className: "pointer-coarse:min-h-11" })}>
 					목적 고르고 시작하기
 					<ArrowRight size={14} aria-hidden />
 				</Link>
 				{closeButton}
-			</Card>
+			</section>
 		);
 	}
 
@@ -61,7 +60,7 @@ export function OnboardingChecklist({ guildId, summary, onSelect }: OnboardingCh
 	if (total === 0 || done === total) return null;
 
 	return (
-		<Card padding="sm" className="gap-3">
+		<section aria-label="시작하기" className="flex flex-col gap-3 border-b border-border-subtle pb-5">
 			<div className="flex items-center justify-between gap-3">
 				<div className="min-w-0">
 					<h2 className="text-base font-semibold text-foreground">시작하기</h2>
@@ -93,6 +92,6 @@ export function OnboardingChecklist({ guildId, summary, onSelect }: OnboardingCh
 					</section>
 				))}
 			</div>
-		</Card>
+		</section>
 	);
 }
