@@ -2,9 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { DiscordMark } from "@/components/discord-mark";
+import { FooterInviteButton } from "@/components/footer-invite-button";
 import { GitHubMark } from "@/components/github-mark";
-import { InviteCtaIcon } from "@/components/home/cta-icons";
-import { buttonVariants } from "@/components/ui/button-variants";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { cn } from "@/lib/utils";
 
@@ -108,11 +107,7 @@ export function Footer() {
 						</div>
 						<div className="flex shrink-0 items-center gap-2">
 							<SocialLinks className="hidden sm:flex" />
-							<Link href="/invite" className={cn(buttonVariants({ variant: "secondary" }), "group/cta h-11 shrink-0 gap-1.5 px-4 text-sm font-bold active:scale-[0.97] sm:h-10 sm:px-5")}>
-								<InviteCtaIcon size={16} />
-								<span className="sm:hidden">초대하기</span>
-								<span className="hidden sm:inline">시루봇 초대하기</span>
-							</Link>
+							<FooterInviteButton />
 						</div>
 					</div>
 

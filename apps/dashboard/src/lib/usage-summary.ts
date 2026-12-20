@@ -1,4 +1,5 @@
 import { BOT_MODULES, type BotModuleId, featureModule } from "@sirubot/utils/modules";
+import { ONBOARDING_INTENTS, type OnboardingIntentId, sanitizeIntents } from "@sirubot/utils/onboarding";
 
 export const ACTIVATION_WINDOW_MS = 24 * 60 * 60_000;
 
@@ -32,10 +33,31 @@ export interface PlaybackUsage {
 	count: number;
 }
 
+export interface IntentLifecycleRow {
+	intents: readonly string[];
+	firstUseAt: Date | null;
+}
+
+export interface IntentDistributionItem {
+	id: OnboardingIntentId | "none";
+	label: string;
+	count: number;
+}
+
+export interface IntentActivationItem {
+	id: OnboardingIntentId;
+	label: string;
+	guilds: number;
+	firstUsed: number;
+	rate: number | null;
+}
+
 export interface UsageSummary {
 	activation: ActivationSummary;
 	modules: ModuleUsage[];
 	playback: PlaybackUsage[];
+	intentDistribution: IntentDistributionItem[];
+	intentActivation: IntentActivationItem[];
 }
 
 export type AdminUsageResponse = UsageSummary & { activationDays: number; usageDays: number };
@@ -74,4 +96,29 @@ export function summarizePlayback(rows: readonly UsageGroupRow[]): PlaybackUsage
 		totals.set(type, (totals.get(type) ?? 0) + row.count);
 	}
 	return [...totals.entries()].map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count);
+}
+
+export function summarizeIntentDistribution(rows: readonly IntentLifecycleRow[]): IntentDistributionItem[] {
+	const picks = rows.map((r) => sanitizeIntents(r.intents));
+	const byIntent = ONBOARDING_INTENTS.map((i) => ({
+		id: i.id,
+		label: i.label,
+		count: picks.filter((p) => p.includes(i.id)).length,
+	}));
+	return [...byIntent, { id: "none", label: "고르지 않음", count: picks.filter((p) => p.length === 0).length }];
+}
+
+export function summarizeIntentActivation(rows: readonly IntentLifecycleRow[]): IntentActivationItem[] {
+	const picks = rows.map((r) => ({ intents: sanitizeIntents(r.intents), used: r.firstUseAt !== null }));
+	return ONBOARDING_INTENTS.map((i) => {
+		const withIntent = picks.filter((p) => p.intents.includes(i.id));
+		const firstUsed = withIntent.filter((p) => p.used).length;
+		return {
+			id: i.id,
+			label: i.label,
+			guilds: withIntent.length,
+			firstUsed,
+			rate: withIntent.length > 0 ? firstUsed / withIntent.length : null,
+		};
+	});
 }

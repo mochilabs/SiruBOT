@@ -1,0 +1,95 @@
+import { ONBOARDING_INTENT_IDS, type OnboardingIntentId } from '@sirubot/utils/onboarding';
+import { describe, expect, it } from 'vitest';
+import { onboardingId } from '../customIds.ts';
+import { onboardingSetupView, type OnboardingSetupOptions } from './onboardingSetup.ts';
+import { welcomeGuideView } from './welcomeGuide.ts';
+
+const GUILD_ID = '123456789012345678';
+
+function subsets(): OnboardingIntentId[][] {
+	const result: OnboardingIntentId[][] = [];
+	for (let mask = 1; mask < 1 << ONBOARDING_INTENT_IDS.length; mask++) {
+		result.push(ONBOARDING_INTENT_IDS.filter((_, i) => mask & (1 << i)));
+	}
+	return result;
+}
+
+function walk(node: unknown, visit: (n: Record<string, unknown>) => void): void {
+	if (!node || typeof node !== 'object') return;
+	const record = node as Record<string, unknown>;
+	if ('type' in record) visit(record);
+	const children = record.components;
+	if (Array.isArray(children)) children.forEach((c) => walk(c, visit));
+}
+
+function inspect(json: unknown) {
+	const customIds: string[] = [];
+	const urls: string[] = [];
+	let total = 0;
+	walk(json, (n) => {
+		total++;
+		if (typeof n.custom_id === 'string') customIds.push(n.custom_id);
+		if (typeof n.url === 'string') urls.push(n.url);
+	});
+	return { total, customIds, urls };
+}
+
+const base = (intents: OnboardingIntentId[], extra: Partial<OnboardingSetupOptions> = {}): OnboardingSetupOptions => ({
+	guildId: GUILD_ID,
+	intents,
+	index: new Map(),
+	dashboardUrl: 'https://siru.example',
+	interactive: true,
+	state: { panelChannelId: '223456789012345678', welcomeChannelId: null, aiEnabled: false },
+	...extra
+});
+
+describe('onboardingSetupView', () => {
+	it('모든 목적 조합이 컴포넌트 40개 안이고 custom id가 되돌려져요', () => {
+		for (const intents of subsets()) {
+			const { total, customIds } = inspect(onboardingSetupView(base(intents)).toJSON());
+			expect(total, intents.join(',')).toBeLessThanOrEqual(40);
+			for (const id of customIds) {
+				expect(id.length).toBeLessThanOrEqual(100);
+				expect(onboardingId.decode(id), id).not.toBeNull();
+			}
+		}
+	});
+
+	it('목적마다 대시보드 딥링크가 붙어요', () => {
+		const { urls } = inspect(onboardingSetupView(base(['music', 'alerts'])).toJSON());
+		expect(urls).toEqual([
+			`https://siru.example/servers/${GUILD_ID}?tab=channels&from=onboarding`,
+			`https://siru.example/servers/${GUILD_ID}?tab=social&from=onboarding`
+		]);
+	});
+
+	it('DM에서는 링크만 있고 선택·토글은 없어요', () => {
+		const { customIds, urls } = inspect(onboardingSetupView(base([...ONBOARDING_INTENT_IDS], { interactive: false })).toJSON());
+		expect(customIds).toEqual([]);
+		expect(urls).toHaveLength(4);
+	});
+
+	it('AI 토글은 현재 값의 반대를 보내요', () => {
+		const off = inspect(onboardingSetupView(base(['ai'])).toJSON()).customIds.map((id) => onboardingId.decode(id));
+		expect(off).toEqual([{ action: 'ai-toggle', enabled: 'on' }]);
+		const on = inspect(onboardingSetupView(base(['ai'], { state: { panelChannelId: null, welcomeChannelId: null, aiEnabled: true } })).toJSON());
+		expect(on.customIds.map((id) => onboardingId.decode(id))).toEqual([{ action: 'ai-toggle', enabled: 'off' }]);
+	});
+
+	it('대시보드 주소가 없으면 빈 버튼 줄을 만들지 않아요', () => {
+		expect(inspect(onboardingSetupView(base(['alerts'], { dashboardUrl: null })).toJSON()).urls).toEqual([]);
+	});
+});
+
+describe('welcomeGuideView', () => {
+	it('고른 목적의 안내와 도움말을 보여주고 관리자 버튼은 옵션이에요', () => {
+		const withButton = welcomeGuideView({ guildId: GUILD_ID, intents: ['music'], index: new Map(), showSetupButton: true });
+		const text = JSON.stringify(withButton.toJSON());
+		expect(text).toContain('/재생');
+		expect(text).toContain('/help');
+		expect(inspect(withButton.toJSON()).customIds.map((id) => onboardingId.decode(id))).toEqual([{ action: 'setup', guildId: GUILD_ID }]);
+		const without = welcomeGuideView({ guildId: GUILD_ID, intents: [], index: new Map(), showSetupButton: false });
+		expect(inspect(without.toJSON()).customIds).toEqual([]);
+	});
+});

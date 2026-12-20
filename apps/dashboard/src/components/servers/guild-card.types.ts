@@ -11,5 +11,4 @@ export interface GuildCardProps {
 
 export interface InviteRowProps {
 	guild: EnrichedGuild;
-	inviteUrl: string | null;
 }

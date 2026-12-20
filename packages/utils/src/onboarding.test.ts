@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOT_MODULES } from './modules.ts';
-import { getOnboardingIntent, isOnboardingIntentId, ONBOARDING_INTENTS, sanitizeIntents } from './onboardingIntents.ts';
+import { getOnboardingIntent, isOnboardingIntentId, ONBOARDING_INTENTS, sanitizeIntents } from './onboarding.ts';
 
 describe('ONBOARDING_INTENTS', () => {
 	it('id가 겹치지 않고 모듈은 실제 모듈이에요', () => {

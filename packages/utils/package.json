@@ -198,9 +198,9 @@
             "require": "./dist/modules.cjs"
         },
         "./onboarding": {
-            "types": "./dist/onboardingIntents.d.ts",
-            "import": "./dist/onboardingIntents.js",
-            "require": "./dist/onboardingIntents.cjs"
+            "types": "./dist/onboarding.d.ts",
+            "import": "./dist/onboarding.js",
+            "require": "./dist/onboarding.cjs"
         },
         "./lrc": {
             "types": "./dist/lrc.d.ts",

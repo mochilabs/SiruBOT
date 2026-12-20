@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@sirubot/prisma';
+import { sanitizeIntents, type OnboardingIntentId } from '@sirubot/utils/onboarding';
 
 export const FRESH_JOIN_WINDOW_MS = 10 * 60_000;
 
@@ -8,11 +9,20 @@ export interface GuildLifecycleDeps {
 	db: Pick<PrismaClient, 'guildLifecycle'>;
 }
 
+export interface GuildOnboarding {
+	intents: OnboardingIntentId[];
+	welcomeChannelId: string | null;
+	welcomeMessageId: string | null;
+}
+
 export interface GuildLifecycleService {
 	recordJoin(guildId: string, botJoinedAt: Date | null, now?: Date): Promise<JoinKind>;
 	markOnboarded(guildId: string, at?: Date): Promise<void>;
 	recordLeave(guildId: string, at?: Date): Promise<void>;
 	markFirstUse(guildIds: readonly string[], at: Date): Promise<void>;
+	setIntents(guildId: string, intents: readonly OnboardingIntentId[], at?: Date): Promise<void>;
+	getOnboarding(guildId: string): Promise<GuildOnboarding>;
+	setWelcomeMessage(guildId: string, channelId: string | null, messageId: string | null): Promise<void>;
 }
 
 export function isFreshJoin(botJoinedAt: Date | null, now: Date): boolean {
@@ -55,6 +65,31 @@ export function createGuildLifecycleService(deps: GuildLifecycleDeps): GuildLife
 		async markFirstUse(guildIds, at) {
 			if (guildIds.length === 0) return;
 			await db.guildLifecycle.updateMany({ where: { guildId: { in: [...guildIds] }, firstUseAt: null }, data: { firstUseAt: at } });
+		},
+
+		async setIntents(guildId, intents, at = new Date()) {
+			const picked = sanitizeIntents(intents);
+			await db.guildLifecycle.upsert({
+				where: { guildId },
+				create: { guildId, joinedAt: at, joinCount: 1, intents: picked, intentsSetAt: at },
+				update: { intents: picked, intentsSetAt: at }
+			});
+		},
+
+		async getOnboarding(guildId) {
+			const row = await db.guildLifecycle.findUnique({
+				where: { guildId },
+				select: { intents: true, welcomeChannelId: true, welcomeMessageId: true }
+			});
+			return {
+				intents: sanitizeIntents(row?.intents),
+				welcomeChannelId: row?.welcomeChannelId ?? null,
+				welcomeMessageId: row?.welcomeMessageId ?? null
+			};
+		},
+
+		async setWelcomeMessage(guildId, channelId, messageId) {
+			await db.guildLifecycle.updateMany({ where: { guildId }, data: { welcomeChannelId: channelId, welcomeMessageId: messageId } });
 		}
 	};
 }

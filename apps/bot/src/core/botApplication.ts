@@ -88,6 +88,7 @@ import { BotProfileService, createBotProfileListeners } from '../features/bot-pr
 import { createStarboardService, createStarboardDiscord } from '../features/starboard/index.ts';
 import { createScheduledMessageService, createScheduledMessageDiscord } from '../features/scheduled-messages/index.ts';
 import { createGiveawayService, createGiveawayDiscord, createGiveawayManageResponder } from '../features/giveaway/index.ts';
+import { createOnboardingIntentsSetListener } from '../discord/onboarding/intentsSetListener.ts';
 import { createMemberGreetingService, greetingMessages, createMemberGreetingSendListener } from '../features/greeting/index.ts';
 import { createBirthdayService, createBirthdayDiscord } from '../features/birthday/index.ts';
 import {
@@ -554,6 +555,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			createGuildSettingsInvalidationListener(),
 			...createBotProfileListeners(),
 			createMemberGreetingSendListener(),
+			createOnboardingIntentsSetListener(),
 			createPlayerWebResponder(),
 			createJtcSetupResponder(),
 			createGuildDataResponder(),

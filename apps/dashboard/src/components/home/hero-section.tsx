@@ -8,11 +8,13 @@ import { HeroCompositeStage } from "@/components/home/hero-app-stages";
 import { WordRotator } from "@/components/home/word-rotator";
 import { buttonVariants } from "@/components/ui/button";
 import { CTA_HOVER } from "@/components/ui/button-variants";
+import { useInvitePopup } from "@/hooks/use-invite-popup";
 import { cn } from "@/lib/utils";
 
 const HERO_WORDS = ["음악부터 AI까지,", "TTS부터 알림까지,", "게임부터 인사까지,"] as const;
 
 export function HeroSection() {
+	const { openInvite } = useInvitePopup();
 	const { ref, inView } = useInView({ threshold: 0.15 });
 
 	return (
@@ -28,15 +30,16 @@ export function HeroSection() {
 						<p className="max-w-xl break-keep text-base font-medium text-pretty text-muted-foreground sm:text-lg">초대만 하면 돼요. 설정은 웹에서, 기능은 전부 무료로.</p>
 					</div>
 					<div className="grid w-full grid-cols-2 gap-3 sm:w-[26rem]">
-						<Link
-							href="/invite"
+						<button
+							type="button"
+							onClick={() => openInvite()}
 							className={cn(
 								buttonVariants({ variant: "cta", size: "xl" }),
 								"h-12 w-full justify-center gap-2 px-3 text-sm font-bold pointer-coarse:min-h-11 sm:text-base",
 							)}
 						>
 							<InviteCtaIcon />시루 초대하기
-						</Link>
+						</button>
 						<Link
 							href="/servers"
 							className={cn(
