@@ -16,7 +16,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useGuildSettings } from "@/hooks/use-guild-settings";
 import { useServerSummary } from "@/hooks/use-server-summary";
-import { rememberLastServer } from "@/lib/last-server";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import { withPending } from "@/lib/with-pending";
 
@@ -129,10 +128,6 @@ export function ServerDashboard({
   const activeTabModule = getTabModule(tab);
   const activeDisabledModule =
     activeTabModule && isModuleDisabled(disabledModules, activeTabModule) ? getBotModule(activeTabModule) : null;
-
-  useEffect(() => {
-    if (manageable) rememberLastServer(guildId);
-  }, [guildId, manageable]);
 
   useEffect(() => {
     if (prevTabRef.current !== "home" && tab === "home") {

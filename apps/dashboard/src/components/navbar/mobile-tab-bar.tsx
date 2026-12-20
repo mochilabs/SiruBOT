@@ -18,7 +18,6 @@ import { M3_SPRING } from "@/components/motion/tokens";
 import { MenuToggleIcon } from "@/components/motion/ui-icons";
 import { SkeletonCircle } from "@/components/ui/skeleton";
 import { discordAvatarUrl } from "@/lib/discord-cdn";
-import { useLastServerHref } from "@/lib/last-server";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/store/use-ui-store";
 
@@ -107,7 +106,6 @@ function DockButton({ label, icon, onClick }: { label: string; icon: ReactNode; 
 }
 
 export function MobileTabBar({ status, user }: { status: SessionStatus; user?: DockUser }) {
-	const serversHref = useLastServerHref();
 	const reduce = useReducedMotion();
 	const currentPath = useNavActivePath();
 	const dockSearch = useDockSearch((state) => state.active);
@@ -141,7 +139,7 @@ export function MobileTabBar({ status, user }: { status: SessionStatus; user?: D
 						const active = currentPath === link.href || currentPath.startsWith(`${link.href}/`);
 						const isProfile = link.href === PROFILE_HREF;
 						const Icon = tabIcons[link.href] ?? GridTilesIcon;
-						const href = getNavHref(link.href === "/servers" ? { ...link, href: serversHref } : link, status);
+						const href = getNavHref(link, status);
 						const label = isProfile && status === "unauthenticated" ? "로그인" : (link.shortLabel ?? link.label);
 						return (
 							<li key={link.href} className="min-w-0">

@@ -22,7 +22,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useThemeToggle } from "@/hooks/use-theme-toggle";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { discordAvatarUrl } from "@/lib/discord-cdn";
-import { useLastServerHref } from "@/lib/last-server";
 import { useUIStore } from "@/store/use-ui-store";
 
 import { getNavHref, navLinks } from "./navbar/links";
@@ -32,7 +31,6 @@ import { NAVBAR_CONTEXT_SLOT_ID, NAVBAR_MENU_SLOT_ID } from "./navbar/navbar-slo
 
 export function Navbar() {
   const { data: session, status } = useSession();
-  const serversHref = useLastServerHref();
   const { mounted, currentTheme, toggleTheme } = useThemeToggle();
   const reduce = useReducedMotion();
 
@@ -123,7 +121,7 @@ export function Navbar() {
               )}
               {navLinks.map((link, i) => {
                 const active = isActiveLink(link.href);
-                const href = getNavHref(link.href === "/servers" ? { ...link, href: serversHref } : link, status);
+                const href = getNavHref(link, status);
                 return (
                 <Link
                   key={link.label}
