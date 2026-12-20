@@ -430,7 +430,6 @@ function ChannelDetail({
 					<ChannelFeatureRow key={feature.id} channel={channel} feature={feature} moduleOff={feature.module !== null && isModuleDisabled(disabledModules, feature.module)} />
 				))}
 			</ul>
-			<p className="text-xs text-muted-foreground">서버 기본값은 기능 목록이나 각 기능 페이지에서 바꿔요.</p>
 		</section>
 	);
 }
