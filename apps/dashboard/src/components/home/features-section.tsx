@@ -17,7 +17,7 @@ import { StackedPreviews } from "@/components/home/stacked-previews";
 const MUSIC: readonly ChapterFeature[] = [
 	{
 		title: "재생도 설정도 웹에서 바로",
-		description: "Discord에서 쓰던 플레이어를 브라우저에서도 그대로 써요. 재생, 건너뛰기, 대기열을 명령어 없이 바꿔요.",
+		description: "지금 나오는 곡을 웹에서 보고 바로 넘기거나 대기열을 정리해요. 서버 설정도 명령어 없이 같은 곳에서 바꿔요.",
 		steps: 2,
 		preview: (step) => (
 			<StackedPreviews
@@ -68,7 +68,7 @@ export function FeaturesSection() {
 	return (
 		<div id="features">
 			<FeatureChapter name="음악" title="음악은 끊기지 않게" features={MUSIC} />
-			<FeatureChapter name="AI 채팅" title="AI가 채팅방을 거들어요" features={CHAT} reverse />
+			<FeatureChapter name="AI 채팅" title="채팅방에 AI 친구가 생겨요" features={CHAT} reverse />
 			<FeatureChapter name="서버 꾸미기" title="우리 서버답게 꾸며요" features={SERVER} />
 		</div>
 	);
