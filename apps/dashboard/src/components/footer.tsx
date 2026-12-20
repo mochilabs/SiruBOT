@@ -76,11 +76,11 @@ export function Footer() {
 				<div className="grid gap-6 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] lg:gap-16">
 					<div className="flex items-center justify-between gap-3 sm:gap-6 lg:flex-col lg:items-start lg:justify-start lg:gap-5">
 						<div className="sm:space-y-3">
-							<Link href="/" className="flex w-fit min-h-11 items-center gap-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5">
-								<span className="relative block h-8 w-8 overflow-hidden rounded-full sm:h-10 sm:w-10">
-									<Image src={SIRU_ASSETS.avatar} alt="" fill className="object-cover" sizes="40px" />
+							<Link href="/" className="flex w-fit min-h-11 items-center gap-2.5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5">
+								<span className="relative block size-11 overflow-hidden rounded-full sm:size-12">
+									<Image src={SIRU_ASSETS.avatar} alt="" fill className="object-cover" sizes="48px" />
 								</span>
-								<span className="font-title translate-y-[0.1em] text-xl font-normal tracking-[-0.02em] text-foreground sm:text-2xl">시루봇</span>
+								<span className="font-title translate-y-[0.1em] text-[1.75rem] font-normal tracking-[-0.02em] text-foreground sm:text-3xl">시루봇</span>
 							</Link>
 							<p className="hidden break-keep text-sm lg:max-w-xs font-medium leading-relaxed text-muted-foreground sm:block">
 								음악 재생부터 AI 채팅, 서버 관리까지 하는 Discord 봇이에요.
