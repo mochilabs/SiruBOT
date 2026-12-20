@@ -34,7 +34,7 @@ export const FeaturePreviewRegistryProvider = PreviewRegistryContext.Provider;
 
 export function FeaturePreviewPane() {
 	return (
-		<div className="flex flex-col gap-2">
+		<div className="flex flex-col gap-2 xlarge:pt-8 xlarge:pr-12 xlarge:pb-16">
 			<SectionLabel>미리보기</SectionLabel>
 			<div id={FEATURE_PREVIEW_SLOT_ID} className="flex flex-col gap-4" />
 		</div>

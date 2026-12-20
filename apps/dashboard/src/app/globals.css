@@ -753,7 +753,7 @@
 	--navbar-h: 4rem;
 }
 
-/* 앱 셸(서버 대시보드): 넓은 화면에서는 navbar 폭은 다른 페이지와 같게 두고 사이드바 색만 입어요.
+/* 앱 셸(서버 대시보드): 넓은 화면에서는 navbar도 화면 끝까지 펼쳐지고 사이드바 색을 입어요.
    아래 선은 사이드바 오른쪽 끝부터만 그어서 navbar와 사이드바가 한 면처럼 이어져요.
    셸 사이드바(data-shell-sidebar)가 보이는 동안 :has()로 켜져서, 새로고침 첫 화면(SSR)부터 사이드바와 같은 색이에요.
    숨겨진 이전 페이지(PageTransition의 hidden)에 남은 사이드바는 세지 않아요. */
@@ -779,6 +779,11 @@
 		background-color: var(--surface-1);
 		-webkit-backdrop-filter: none;
 		backdrop-filter: none;
+	}
+
+	html:has([data-shell-sidebar]:not([hidden] *)) [data-site-chrome="top"] [data-navbar-inner] {
+		max-width: none;
+		padding-inline: 1rem;
 	}
 
 	html:has([data-shell-sidebar]:not([hidden] *)) [data-site-chrome="top"]::after {
