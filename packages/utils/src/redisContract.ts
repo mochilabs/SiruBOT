@@ -21,6 +21,7 @@ import {
 	JTC_SETUP_RESPONSE_CHANNEL,
 	MEMBER_GREETING_SEND_CHANNEL,
 	MEMBER_GREETING_STATE_CHANNEL_PREFIX,
+	ONBOARDING_INTENTS_SET_CHANNEL,
 	GIVEAWAY_MANAGE_REQUEST_CHANNEL,
 	GIVEAWAY_MANAGE_RESPONSE_CHANNEL,
 	PANEL_POST_REQUEST_CHANNEL,
@@ -150,6 +151,11 @@ export const memberGreetingSendSchema = z.object({
 	requestId: z.string().min(1).max(64).optional().catch(undefined)
 });
 
+export const onboardingIntentsSetSchema = z.object({
+	guildId: triggerGuildIdSchema,
+	intents: z.array(z.string().max(32)).max(8)
+});
+
 export const guildDataRpc = defineRedisRpc({
 	name: '길드 데이터',
 	requestChannel: GUILD_DATA_REQUEST_CHANNEL,
@@ -231,6 +237,12 @@ export const memberGreetingSendEvent = defineRedisEvent({
 	name: '멤버 인사 전송',
 	channel: MEMBER_GREETING_SEND_CHANNEL,
 	schema: memberGreetingSendSchema
+});
+
+export const onboardingIntentsSetEvent = defineRedisEvent({
+	name: '온보딩 목적 저장',
+	channel: ONBOARDING_INTENTS_SET_CHANNEL,
+	schema: onboardingIntentsSetSchema
 });
 
 export const botProfileStateEvent = defineRedisGuildEvent({

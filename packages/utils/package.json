@@ -197,6 +197,11 @@
             "import": "./dist/modules.js",
             "require": "./dist/modules.cjs"
         },
+        "./onboarding": {
+            "types": "./dist/onboardingIntents.d.ts",
+            "import": "./dist/onboardingIntents.js",
+            "require": "./dist/onboardingIntents.cjs"
+        },
         "./lrc": {
             "types": "./dist/lrc.d.ts",
             "import": "./dist/lrc.js",
