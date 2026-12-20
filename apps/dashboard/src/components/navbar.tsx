@@ -144,17 +144,17 @@ export function Navbar() {
             <div className="flex items-center gap-2 justify-self-end">
               <div className="flex items-center gap-2">
                 <div id={NAVBAR_MENU_SLOT_ID} className="empty:hidden" />
-                <div className={`flex h-11 items-center overflow-hidden rounded-control bg-surface-1 shadow-control-boundary ${dockSearch ? "max-md:hidden" : ""}`}>
+                <div className={`flex h-11 items-center overflow-hidden rounded-control bg-surface-2 ${dockSearch ? "max-md:hidden" : ""}`}>
                   <Button
                     variant="ghost"
                     onClick={() => setCommandPaletteOpen(true)}
                     title="명령 팔레트 (⌘K)"
                     aria-label="검색"
-                    className={`h-full min-w-11 gap-2 rounded-none rounded-l-control px-0 text-muted-foreground hover:bg-foreground/5 hover:text-foreground lg:px-3 ${signedIn ? "max-md:rounded-r-control" : ""}`}
+                    className={`h-full min-w-11 gap-2 rounded-none rounded-l-control px-0 text-muted-foreground hover:bg-surface-3 hover:text-foreground lg:px-3 ${signedIn ? "max-md:rounded-r-control" : ""}`}
                   >
                     <Search size={16} />
                     <span className="hidden lg:inline text-sm">검색</span>
-                    <kbd aria-hidden className="hidden lg:inline-flex h-5 items-center rounded-control-inner bg-muted px-1.5 text-2xs font-medium text-foreground">
+                    <kbd aria-hidden className="hidden lg:inline-flex h-5 items-center rounded-control-inner bg-surface-1 px-1.5 text-2xs font-medium text-foreground">
                       ⌘K
                     </kbd>
                   </Button>
@@ -166,7 +166,7 @@ export function Navbar() {
                     onClick={toggleTheme}
                     disabled={!mounted}
                     aria-label={mounted ? (currentTheme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환") : "테마 전환"}
-                    className={`relative h-full w-11 overflow-hidden rounded-none rounded-r-control px-0 text-muted-foreground hover:bg-foreground/5 hover:text-foreground ${signedIn ? "max-md:hidden" : ""}`}
+                    className={`relative h-full w-11 overflow-hidden rounded-none rounded-r-control px-0 text-muted-foreground hover:bg-surface-3 hover:text-foreground ${signedIn ? "max-md:hidden" : ""}`}
                   >
                     {mounted && (
                       <ThemeSwitcher

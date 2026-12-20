@@ -306,8 +306,8 @@ function ChannelTree({
 		// Side by side, search stays put and only the channels scroll, so a long server doesn't stretch the page.
 		<nav aria-label="채널 목록" className="flex flex-col gap-3 large:max-h-[calc(100svh-var(--navbar-h)-12rem)]">
 			<div className="flex items-center gap-2">
-				<InputGroup className="min-w-0 flex-1 bg-input">
-					<InputGroupAddon className="pl-3">
+				<InputGroup className="h-10 min-w-0 flex-1 bg-surface-2 shadow-none transition-colors duration-fast hover:bg-surface-3">
+					<InputGroupAddon className="pl-3 text-muted-foreground">
 						<Search size={16} aria-hidden />
 					</InputGroupAddon>
 					<InputGroupInput type="search" value={query} onChange={(event: React.ChangeEvent<HTMLInputElement>) => onQuery(event.target.value)} placeholder="채널 검색" aria-label="채널 검색" />
