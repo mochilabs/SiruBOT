@@ -264,7 +264,7 @@ export function ServerDashboard({
 
   return (
     <FeaturePreviewRegistryProvider value={previewRegistry}>
-    <div className="animate-page-in">
+    <div data-route-fade className="animate-page-in">
       <UnsavedNavigationGuard />
       {switcher && <NavbarContextPortal><div className="min-w-0 md:hidden">{switcher}</div></NavbarContextPortal>}
       <NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
@@ -278,7 +278,7 @@ export function ServerDashboard({
         detail={
         <div className="w-full min-w-0">
           {manageable && <ShellCorner />}
-          <div className="expanded:px-8 expanded:pt-8 expanded:pb-16 large:px-12">
+          <div className="animate-page-in expanded:px-8 expanded:pt-8 expanded:pb-16 large:px-12">
           <Tabs
             value={tab}
             onValueChange={(value) => selectTab(String(value))}

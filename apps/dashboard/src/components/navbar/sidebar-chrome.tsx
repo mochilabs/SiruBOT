@@ -3,6 +3,15 @@
 import { useLayoutEffect } from "react";
 
 let shellUsers = 0;
+let shellStartedAt = 0;
+
+// Skeleton → loading → page each remount the route fade wrappers; resuming their fade from when the shell
+// turned on makes the swaps read as one fade instead of the sidebar blinking back to transparent.
+function resumeRouteFades(elapsed: number) {
+  for (const el of document.querySelectorAll<HTMLElement>("[data-route-fade]")) {
+    for (const animation of el.getAnimations()) animation.currentTime = elapsed;
+  }
+}
 
 /**
  * While mounted, wide screens run the page as an app shell: the site navbar keeps its width but takes the
@@ -15,7 +24,12 @@ export function useAppShell(enabled = true) {
     if (!enabled) return;
     const root = document.documentElement;
     shellUsers += 1;
-    root.dataset.appShell = "";
+    if (root.dataset.appShell === undefined) {
+      root.dataset.appShell = "";
+      shellStartedAt = performance.now();
+    } else {
+      resumeRouteFades(performance.now() - shellStartedAt);
+    }
     return () => {
       shellUsers -= 1;
       // Deferred so an unmount followed by a mount in the same commit (skeleton → page) doesn't flash the plain navbar.

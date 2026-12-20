@@ -52,7 +52,7 @@ export default function ServerDashboardLoading() {
           detail={
           <div className="w-full min-w-0">
             <ShellCorner />
-            <div aria-hidden className="flex flex-col gap-4 sm:gap-6 expanded:px-8 expanded:pt-8 expanded:pb-16 large:px-12">
+            <div aria-hidden className="animate-page-in flex flex-col gap-4 sm:gap-6 expanded:px-8 expanded:pt-8 expanded:pb-16 large:px-12">
               <div className="space-y-2">
                 <Skeleton.Line width="9rem" height="h-9" />
                 <Skeleton.Line width="16rem" height="h-4" />

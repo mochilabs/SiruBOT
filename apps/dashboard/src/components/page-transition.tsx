@@ -28,11 +28,11 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
 	return (
 		<>
 			{/* The old page stays mounted so a cancelled navigation can show it again without a refetch. */}
-			<div className="animate-page-in" hidden={Boolean(skeleton)}>
+			<div data-route-fade className="animate-page-in" hidden={Boolean(skeleton)}>
 				{children}
 			</div>
 			{skeleton && (
-				<div className="animate-page-in">
+				<div data-route-fade className="animate-page-in">
 					{skeleton}
 				</div>
 			)}
