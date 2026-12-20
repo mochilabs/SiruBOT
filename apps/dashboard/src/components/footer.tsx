@@ -80,7 +80,7 @@ export function Footer() {
 								<span className="relative block h-8 w-8 overflow-hidden rounded-full sm:h-10 sm:w-10">
 									<Image src={SIRU_ASSETS.avatar} alt="" fill className="object-cover" sizes="40px" />
 								</span>
-								<span className="text-xl font-bold tracking-[-0.02em] text-foreground sm:text-2xl">시루봇</span>
+								<span className="font-title translate-y-[0.1em] text-xl font-normal tracking-[-0.02em] text-foreground sm:text-2xl">시루봇</span>
 							</Link>
 							<p className="hidden break-keep text-sm lg:max-w-xs font-medium leading-relaxed text-muted-foreground sm:block">
 								음악 재생부터 AI 채팅, 서버 관리까지 하는 Discord 봇이에요.
