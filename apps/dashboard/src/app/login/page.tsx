@@ -4,11 +4,9 @@ import { redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
 import { DiscordMark } from "@/components/discord-mark";
-import { HeroDashboardStage } from "@/components/home/hero-stage-dashboard";
-import { HomeTracksProvider } from "@/components/home/home-tracks-context";
+import { LOGIN_LEAD, LOGIN_PRIVACY, LOGIN_TITLE, LoginBenefits, MutedLoginBento } from "@/components/login/login-showcase";
 import { Button } from "@/components/ui/button";
 import { auth, signIn } from "@/lib/auth";
-import { getHomeTopTracks } from "@/lib/home-top-tracks";
 import { getSessionTokenState } from "@/lib/session-token";
 
 import { sanitizeCallbackUrl } from "./sanitize-callback-url";
@@ -33,18 +31,15 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 		redirect(redirectTarget);
 	}
 
-	const tracks = await getHomeTopTracks();
-
 	return (
-		<main className="mx-auto grid min-h-[calc(100svh-var(--navbar-h))] w-full max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
-			<div className="flex flex-col items-start gap-8">
+		<main className="mx-auto grid min-h-[calc(100svh-var(--navbar-h))] w-full max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-8">
+			<div className="mx-auto flex w-full max-w-md flex-col gap-7 lg:mx-0">
 				<div className="space-y-4">
-					<h1 className="break-keep text-4xl font-bold tracking-[-0.02em] text-foreground sm:text-5xl">로그인하고 서버를 관리해요</h1>
-					<p className="max-w-md break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">
-						Discord 계정으로 로그인하면 플레이리스트, 서버 설정, 웹 플레이어를 이어서 쓸 수 있어요.</p>
+					<h1 className="break-keep text-4xl font-bold tracking-[-0.02em] text-foreground sm:text-5xl">{LOGIN_TITLE}</h1>
+					<p className="break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">{LOGIN_LEAD}</p>
 				</div>
 
-				<div className="flex w-full max-w-sm flex-col items-start gap-4">
+				<div className="flex flex-col gap-3">
 					<form
 						action={async () => {
 							"use server";
@@ -60,21 +55,22 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 							<DiscordMark className="h-5 w-5" />
 							Discord로 계속하기</Button>
 					</form>
-
-					<Link
-						href="/"
-						className="group flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground"
-					>
-						<ChevronLeft className="h-4 w-4 transition-transform duration-fast group-hover:-translate-x-0.5" aria-hidden />
-						홈으로 돌아가기
-					</Link>
+					<p className="break-keep text-xs text-muted-foreground">{LOGIN_PRIVACY}</p>
 				</div>
+
+				<LoginBenefits />
+
+				<Link
+					href="/"
+					className="group flex min-h-11 items-center gap-1.5 self-start text-sm font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground"
+				>
+					<ChevronLeft className="h-4 w-4 transition-transform duration-fast group-hover:-translate-x-0.5" aria-hidden />
+					홈으로 돌아가기
+				</Link>
 			</div>
 
-			<div className="hidden h-[30rem] overflow-hidden rounded-card ring-1 ring-border-subtle lg:block" aria-hidden inert>
-				<HomeTracksProvider tracks={tracks}>
-					<HeroDashboardStage />
-				</HomeTracksProvider>
+			<div className="hidden lg:block" aria-hidden inert>
+				<MutedLoginBento />
 			</div>
 		</main>
 	);
