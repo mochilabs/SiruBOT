@@ -246,8 +246,9 @@ function GazeLogin({ showOrder, side }: { showOrder: boolean; side: GazeSide }) 
 				<BackHome />
 			</div>
 			<div className={cn("relative hidden", side === "quiet" && "lg:block")}>
-				<div className="ml-auto max-w-lg opacity-35 saturate-0 [mask-image:linear-gradient(to_right,transparent,#000_45%)]">
-					<BentoGrid quiet className="h-[26rem]" />
+				{/* Shrink the whole grid with zoom; shrinking the tiles instead makes their content overflow. */}
+				<div className="ml-auto w-[40rem] opacity-35 saturate-0 [mask-image:linear-gradient(to_right,transparent,#000_45%)] [zoom:0.8]">
+					<BentoGrid quiet />
 				</div>
 				{showOrder && (
 					<span aria-hidden className="absolute right-4 top-4 flex size-6 items-center justify-center rounded-full bg-surface-3 text-xs font-bold text-foreground">
