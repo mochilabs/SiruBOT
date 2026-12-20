@@ -102,7 +102,7 @@ export function Footer() {
 								</span>
 								<span className="font-title translate-y-[0.1em] text-[1.75rem] font-normal tracking-[-0.02em] text-foreground sm:text-3xl">시루봇</span>
 							</Link>
-							<p className="hidden break-keep text-sm lg:max-w-xs font-medium leading-relaxed text-muted-foreground sm:block">
+							<p className="hidden break-keep text-balance text-sm font-medium leading-relaxed text-muted-foreground sm:block lg:max-w-sm">
 								음악 재생부터 AI 채팅, 서버 관리까지 하는 Discord 봇이에요.
 							</p>
 						</div>
