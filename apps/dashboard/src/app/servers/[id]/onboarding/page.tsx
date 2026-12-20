@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { sanitizeIntents } from "@sirubot/utils/onboarding";
 
 import Container from "@/components/container";
 import { GuildUnavailablePanel } from "@/components/servers/guild-unavailable-panel";
@@ -17,7 +18,8 @@ export default async function ServerOnboardingPage({
   searchParams: Promise<{ for?: string | string[] }>;
 }) {
   const [{ id }, { for: forParam }] = await Promise.all([params, searchParams]);
-  const callbackUrl = `/servers/${id}/onboarding`;
+  const preselected = sanitizeIntents(Array.isArray(forParam) ? forParam[0] : forParam);
+  const callbackUrl = encodeURIComponent(`/servers/${id}/onboarding${preselected.length ? `?for=${preselected.join(",")}` : ""}`);
   const session = await auth();
 
   if (!session?.user?.id) {
