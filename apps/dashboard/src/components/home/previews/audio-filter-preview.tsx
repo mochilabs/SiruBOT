@@ -84,7 +84,7 @@ export function AudioFilterPreview() {
 	};
 
 	return (
-		<div ref={ref} className="rounded-card bg-surface-1 p-5 ring-1 ring-border-subtle sm:p-8">
+		<div ref={ref} className="rounded-card bg-surface-1 p-5 sm:p-8">
 			<div className="flex flex-wrap items-end justify-between gap-3" aria-live="polite">
 				<div>
 					<p className="text-xs font-semibold text-muted-foreground">오디오 필터</p>

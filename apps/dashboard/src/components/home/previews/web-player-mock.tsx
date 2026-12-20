@@ -55,7 +55,7 @@ export function WebPlayerMock() {
 	}, [seconds, duration, index, tracks]);
 
 	return (
-		<div ref={ref} className="space-y-5 rounded-card bg-card p-5 shadow-md ring-1 ring-border-subtle">
+		<div ref={ref} className="space-y-5 rounded-card bg-card p-5 shadow-md">
 			<div className="flex min-w-0 items-center gap-4">
 				<div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-control bg-surface-2 sm:h-24 sm:w-24">
 					<Image src={track.thumbnail} alt="" fill sizes="96px" className="object-cover" unoptimized />

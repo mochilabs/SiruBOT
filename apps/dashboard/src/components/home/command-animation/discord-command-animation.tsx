@@ -251,7 +251,7 @@ export function DiscordCommandAnimation({
       variant="raised"
       padding="none"
       className={cn(
-        "relative flex flex-row gap-0 overflow-hidden border-0 bg-discord-bg font-sans shadow-md ring-1 ring-border-subtle",
+        "relative flex flex-row gap-0 overflow-hidden border-0 bg-discord-bg font-sans shadow-md",
         className,
       )}
     >

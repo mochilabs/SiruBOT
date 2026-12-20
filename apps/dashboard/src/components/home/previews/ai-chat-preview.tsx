@@ -270,7 +270,7 @@ function ChatPreview() {
 
 export function AiChatPreview() {
 	return (
-		<div className="flex min-w-0 flex-col overflow-hidden rounded-card bg-discord-embed ring-1 ring-border-subtle">
+		<div className="flex min-w-0 flex-col overflow-hidden rounded-card bg-discord-embed">
 			<div className="flex items-center gap-2 border-b border-discord-btn-active px-4 py-2.5">
 				<Hash size={14} className="text-discord-text-muted" aria-hidden />
 				<span className="text-xs font-semibold text-discord-text">ai-라운지</span>
