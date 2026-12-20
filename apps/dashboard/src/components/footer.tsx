@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { DiscordMark } from "@/components/discord-mark";
+import { GitHubMark } from "@/components/github-mark";
 import { InviteCtaIcon } from "@/components/home/cta-icons";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
@@ -17,6 +19,7 @@ interface FooterLink {
 const TOS_URL = process.env.NEXT_PUBLIC_TOS_URL;
 const PRIVACY_URL = process.env.NEXT_PUBLIC_PRIVACY_POLICY_URL;
 const SUPPORT_SERVER = process.env.NEXT_PUBLIC_SUPPORT_SERVER;
+const GITHUB_URL = "https://github.com/mochiLabs/SiruBOT";
 
 const linkGroups: Array<{ title: string; links: FooterLink[] }> = [
 	{
@@ -39,7 +42,7 @@ const linkGroups: Array<{ title: string; links: FooterLink[] }> = [
 		title: "도움",
 		links: [
 			...(SUPPORT_SERVER ? [{ label: "공식 Discord", href: SUPPORT_SERVER, internal: false }] : []),
-			{ label: "GitHub", href: "https://github.com/mochiLabs/SiruBOT", internal: false },
+			{ label: "GitHub", href: GITHUB_URL, internal: false },
 			{ label: "만든 사람들", href: "/contributors", internal: true },
 		],
 	},
@@ -69,6 +72,23 @@ function FooterAnchor({ link }: { link: FooterLink }) {
 	);
 }
 
+const socialLink = "flex size-9 items-center justify-center rounded-full bg-surface-2 text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11";
+
+function SocialLinks({ className }: { className?: string }) {
+	return (
+		<div className={cn("flex items-center gap-2", className)}>
+			{SUPPORT_SERVER && (
+				<a href={SUPPORT_SERVER} target="_blank" rel="noopener noreferrer" aria-label="공식 Discord" className={socialLink}>
+					<DiscordMark className="size-4" />
+				</a>
+			)}
+			<a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" aria-label="GitHub" className={socialLink}>
+				<GitHubMark className="size-4" />
+			</a>
+		</div>
+	);
+}
+
 export function Footer() {
 	return (
 		<footer className="bg-surface-1 pb-(--bottom-chrome)">
@@ -85,6 +105,7 @@ export function Footer() {
 							<p className="hidden break-keep text-sm lg:max-w-xs font-medium leading-relaxed text-muted-foreground sm:block">
 								음악 재생부터 AI 채팅, 서버 관리까지 하는 Discord 봇이에요.
 							</p>
+							<SocialLinks className="hidden sm:flex" />
 						</div>
 						<Link href="/invite" className={cn(buttonVariants({ variant: "secondary" }), "group/cta h-11 shrink-0 gap-1.5 px-4 text-sm font-bold active:scale-[0.97] sm:h-10 sm:px-5")}>
 							<InviteCtaIcon size={16} />
@@ -113,9 +134,10 @@ export function Footer() {
 					</div>
 				</div>
 
-				<p className="mt-5 border-t border-border-subtle pt-4 text-xs font-medium text-muted-foreground sm:mt-10 sm:pt-6">
-					© 2026 mochiLabs. Discord와 관계없는 커뮤니티 프로젝트예요.
-				</p>
+				<div className="mt-5 flex items-center justify-between gap-4 border-t border-border-subtle pt-4 sm:mt-10 sm:pt-6">
+					<p className="break-keep text-xs font-medium text-muted-foreground">© 2026 mochiLabs. Discord와 관계없는 커뮤니티 프로젝트예요.</p>
+					<SocialLinks className="sm:hidden" />
+				</div>
 			</div>
 		</footer>
 	);
