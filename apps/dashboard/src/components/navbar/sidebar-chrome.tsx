@@ -1,29 +1,21 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
+
+let shellUsers = 0;
 
 /**
  * While mounted, wide screens run the page as an app shell: the site navbar keeps its width but takes the
  * sidebar's colour and the page's sidebar sits under it (see `html[data-app-shell]` in globals.css).
  * Narrow screens keep the navbar and dock as they are.
  */
-const SHELL_ENTER_MS = 500;
-let shellUsers = 0;
-let enterTimer: ReturnType<typeof setTimeout> | undefined;
-
 export function useAppShell(enabled = true) {
-  useEffect(() => {
+  // Layout effect: the navbar starts changing colour in the same frame the page starts fading in.
+  useLayoutEffect(() => {
     if (!enabled) return;
     const root = document.documentElement;
     shellUsers += 1;
-    if (root.dataset.appShell === undefined) {
-      // "enter" plays the navbar/sidebar entrance once; the skeleton handing over to the page keeps the shell on.
-      root.dataset.appShell = "enter";
-      clearTimeout(enterTimer);
-      enterTimer = setTimeout(() => {
-        if (root.dataset.appShell === "enter") root.dataset.appShell = "";
-      }, SHELL_ENTER_MS);
-    }
+    root.dataset.appShell = "";
     return () => {
       shellUsers -= 1;
       // Deferred so an unmount followed by a mount in the same commit (skeleton → page) doesn't flash the plain navbar.

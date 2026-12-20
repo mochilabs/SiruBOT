@@ -767,10 +767,13 @@
 		background-color: var(--color-border-subtle);
 		opacity: 0;
 		pointer-events: none;
-		transition: opacity var(--motion-effects-slow) var(--ease-effects-slow);
+		transition: opacity var(--motion-effects-default) var(--ease-effects-default);
 	}
 
+	/* 색·선이 페이지 페이드(animate-page-in)와 같은 시간·곡선으로 함께 바뀌어요 */
 	html[data-app-shell] [data-site-chrome="top"] {
+		transition-duration: var(--motion-effects-default);
+		transition-timing-function: var(--ease-effects-default);
 		background-color: var(--surface-1);
 		-webkit-backdrop-filter: none;
 		backdrop-filter: none;
@@ -778,17 +781,6 @@
 
 	html[data-app-shell] [data-site-chrome="top"]::after {
 		opacity: 1;
-	}
-
-	html[data-app-shell="enter"] [data-shell-sidebar] {
-		animation: shell-sidebar-in var(--motion-effects-slow) var(--ease-effects-slow) both;
-	}
-}
-
-@keyframes shell-sidebar-in {
-	from {
-		opacity: 0;
-		transform: translateX(-0.75rem);
 	}
 }
 
