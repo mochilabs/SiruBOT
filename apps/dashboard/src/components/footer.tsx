@@ -20,35 +20,35 @@ const SUPPORT_SERVER = process.env.NEXT_PUBLIC_SUPPORT_SERVER;
 
 const linkGroups: Array<{ title: string; links: FooterLink[] }> = [
 	{
-		title: '기능',
+		title: "시루봇",
 		links: [
-			{ label: '주요 기능', href: '/#features', internal: true },
-			{ label: '차트', href: '/track', internal: true },
-			{ label: '플레이리스트', href: '/playlists', internal: true },
+			{ label: "주요 기능", href: "/#features", internal: true },
+			{ label: "차트", href: "/track", internal: true },
+			{ label: "서비스 상태", href: "/shards", internal: true },
 		],
 	},
 	{
-		title: '바로가기',
+		title: "대시보드",
 		links: [
-			{ label: '서버', href: '/servers', internal: true },
-			{ label: '프로필', href: '/profile', internal: true },
-			{ label: '상태', href: '/shards', internal: true },
+			{ label: "내 서버", href: "/servers", internal: true },
+			{ label: "플레이리스트", href: "/playlists", internal: true },
+			{ label: "프로필", href: "/profile", internal: true },
 		],
 	},
 	{
-		title: '프로젝트',
+		title: "도움",
 		links: [
-			{ label: 'GitHub', href: 'https://github.com/mochiLabs/SiruBOT', internal: false },
-			{ label: '오픈소스 라이선스', href: '/licenses', internal: true },
-			{ label: '만든 사람들', href: '/contributors', internal: true },
+			...(SUPPORT_SERVER ? [{ label: "공식 Discord", href: SUPPORT_SERVER, internal: false }] : []),
+			{ label: "GitHub", href: "https://github.com/mochiLabs/SiruBOT", internal: false },
+			{ label: "만든 사람들", href: "/contributors", internal: true },
 		],
 	},
 	{
-		title: '지원',
+		title: "정책",
 		links: [
-			...(SUPPORT_SERVER ? [{ label: '공식 Discord', href: SUPPORT_SERVER, internal: false }] : []),
-			{ label: '이용약관', href: TOS_URL || '/terms', internal: !TOS_URL },
-			{ label: '개인정보처리방침', href: PRIVACY_URL || '/privacy', internal: !PRIVACY_URL },
+			{ label: "이용약관", href: TOS_URL || "/terms", internal: !TOS_URL },
+			{ label: "개인정보처리방침", href: PRIVACY_URL || "/privacy", internal: !PRIVACY_URL },
+			{ label: "라이선스", href: "/licenses", internal: true },
 		],
 	},
 ];
