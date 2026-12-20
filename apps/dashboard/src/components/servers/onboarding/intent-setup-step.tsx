@@ -17,6 +17,8 @@ import type { GreetingPair } from "@/types/member-greeting";
 import { FeatureSwitchButton } from "../feature-list";
 import { FEATURE_MAP } from "../feature-registry";
 
+import { INTENT_ICONS } from "./intent-icons";
+
 interface SetupProps {
 	guildId: string;
 	summary: ServerSummary;
@@ -206,13 +208,14 @@ interface IntentSetupStepProps extends SetupProps {
 }
 
 export function IntentSetupStep({ intent, last, onNext, ...setup }: IntentSetupStepProps) {
-	const { label, emoji, description } = getOnboardingIntent(intent);
+	const { label, description } = getOnboardingIntent(intent);
+	const Icon = INTENT_ICONS[intent];
 	const Setup = SETUPS[intent];
 	return (
 		<div className="flex flex-col gap-5">
-			<div className="space-y-1 text-center">
-				<span aria-hidden className="text-3xl leading-none">
-					{emoji}
+			<div className="flex flex-col items-center gap-1 text-center">
+				<span aria-hidden className="mb-2 flex size-12 items-center justify-center rounded-control bg-surface-3 text-primary-text">
+					<Icon size={24} />
 				</span>
 				<h2 className="text-xl font-bold text-foreground">{label}</h2>
 				<p className="text-sm text-muted-foreground">{description}</p>

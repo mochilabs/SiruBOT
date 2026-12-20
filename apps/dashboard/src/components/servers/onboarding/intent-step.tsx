@@ -4,6 +4,8 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { INTENT_ICONS } from "./intent-icons";
+
 interface IntentStepProps {
 	selected: readonly OnboardingIntentId[];
 	saving: boolean;
@@ -21,6 +23,7 @@ export function IntentStep({ selected, saving, onToggle, onNext }: IntentStepPro
 			<div role="group" aria-label="사용 목적" className="grid gap-3 sm:grid-cols-2">
 				{ONBOARDING_INTENTS.map((intent) => {
 					const active = selected.includes(intent.id);
+					const Icon = INTENT_ICONS[intent.id];
 					return (
 						<button
 							key={intent.id}
@@ -28,23 +31,26 @@ export function IntentStep({ selected, saving, onToggle, onNext }: IntentStepPro
 							aria-pressed={active}
 							onClick={() => onToggle(intent.id)}
 							className={cn(
-								"relative flex flex-col gap-1.5 rounded-card bg-card p-4 text-left shadow-sm transition-control duration-fast outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99] pointer-coarse:min-h-11",
-								active && "ring-2 ring-primary",
+								"flex items-start gap-3 rounded-card p-4 text-left shadow-sm transition-colors duration-fast outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11",
+								active ? "bg-accent text-accent-foreground" : "bg-card text-foreground hover:bg-surface-2",
 							)}
 						>
-							<span className="flex items-center justify-between gap-2">
-								<span aria-hidden className="text-2xl leading-none">
-									{intent.emoji}
-								</span>
-								<span
-									aria-hidden
-									className={cn("flex size-5 items-center justify-center rounded-full transition-colors duration-fast", active ? "bg-primary text-primary-foreground" : "bg-surface-3 text-transparent")}
-								>
-									<Check size={12} />
-								</span>
+							<span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-control bg-surface-3 text-primary-text">
+								<Icon size={20} />
 							</span>
-							<span className="text-base font-semibold text-foreground">{intent.label}</span>
-							<span className="text-xs text-muted-foreground sm:text-sm">{intent.description}</span>
+							<span className="flex min-w-0 flex-1 flex-col gap-0.5">
+								<span className="text-base font-semibold">{intent.label}</span>
+								<span className="text-xs break-keep text-muted-foreground sm:text-sm">{intent.description}</span>
+							</span>
+							<span
+								aria-hidden
+								className={cn(
+									"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full transition-colors duration-fast",
+									active ? "bg-primary-control text-primary-control-text" : "border border-border text-transparent",
+								)}
+							>
+								<Check size={12} strokeWidth={3} />
+							</span>
 						</button>
 					);
 				})}
