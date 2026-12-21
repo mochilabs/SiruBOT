@@ -1,6 +1,9 @@
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { MessageFlags, type ButtonInteraction } from 'discord.js';
+import { ActionRowBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, type ButtonInteraction } from 'discord.js';
+import { randomUUID } from 'node:crypto';
+import { playGuess, startGuessGame } from '../guessFlow.ts';
+import { DICE_MODIFIER_OFFSET, diceResultView, rollDice } from '../views/dice.ts';
 import { rpsChoiceView, rpsResultView } from '../views/rps.ts';
 import type { GameRecords, GameResult } from '../../application/gameRecords.ts';
 import { textContainer } from '../views/textContainer.ts';
@@ -40,6 +43,35 @@ export default class GamesInteractionHandler extends InteractionHandler {
 	}
 
 	public override async run(interaction: ButtonInteraction<'cached'>, decoded: GameButtonId) {
+		if (decoded.action === 'diceAgain') {
+			if (interaction.user.id !== decoded.userId) {
+				await interaction.reply({
+					components: [textContainer([`${emoji('error')} 처음 굴린 분만 다시 굴릴 수 있어요. \`/주사위\`로 직접 굴려 주세요.`])],
+					flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+				});
+				return;
+			}
+			const roll = { count: decoded.count, sides: decoded.sides, modifier: decoded.modifier - DICE_MODIFIER_OFFSET };
+			await interaction.update({
+				components: [diceResultView(roll, rollDice(roll), interaction.user)],
+				flags: [MessageFlags.IsComponentsV2]
+			});
+			return;
+		}
+
+		if (decoded.action === 'guessStart') {
+			await interaction.update({
+				components: [startGuessGame(this.container.gameRecords, interaction.guildId, interaction.user)],
+				flags: [MessageFlags.IsComponentsV2]
+			});
+			return;
+		}
+
+		if (decoded.action === 'guessOpen') {
+			await this.askGuess(interaction);
+			return;
+		}
+
 		if (decoded.action === 'rpsAgain') {
 			await interaction.deferUpdate();
 			await interaction.editReply({
@@ -70,5 +102,46 @@ export default class GamesInteractionHandler extends InteractionHandler {
 			});
 			return;
 		}
+	}
+
+	private async askGuess(interaction: ButtonInteraction<'cached'>) {
+		const modalId = `game-guess-${randomUUID()}`;
+		await interaction.showModal(
+			new ModalBuilder()
+				.setCustomId(modalId)
+				.setTitle('숫자맞히기')
+				.addComponents(
+					new ActionRowBuilder<TextInputBuilder>().addComponents(
+						new TextInputBuilder()
+							.setCustomId('guess')
+							.setLabel('1~100 사이 숫자')
+							.setStyle(TextInputStyle.Short)
+							.setMinLength(1)
+							.setMaxLength(3)
+							.setRequired(true)
+					)
+				)
+		);
+		const submit = await interaction
+			.awaitModalSubmit({ time: 5 * 60_000, filter: (i) => i.customId === modalId && i.user.id === interaction.user.id })
+			.catch(() => null);
+		if (!submit) return;
+
+		const guess = Number(submit.fields.getTextInputValue('guess').trim());
+		if (!Number.isInteger(guess) || guess < 1 || guess > 100) {
+			await submit.reply({ content: `${emoji('error')} 1~100 사이 숫자를 입력해 주세요.`, flags: [MessageFlags.Ephemeral] });
+			return;
+		}
+		const outcome = await playGuess(this.container.gameRecords, interaction.guildId, interaction.user, guess);
+		if (outcome.kind === 'no-session') {
+			await submit.reply({
+				content: `${emoji('error')} 진행 중인 게임이 없어요. \`/숫자맞히기 입력:시작\`으로 새로 시작해 주세요.`,
+				flags: [MessageFlags.Ephemeral]
+			});
+			return;
+		}
+		const payload = { components: [outcome.view], flags: [MessageFlags.IsComponentsV2] as MessageFlags.IsComponentsV2[] };
+		if (submit.isFromMessage()) await submit.update(payload);
+		else await submit.reply({ ...payload, flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] });
 	}
 }

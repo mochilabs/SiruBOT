@@ -2,19 +2,13 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
-import { textContainer } from '../views/textContainer.ts';
+import { diceResultView, rollDice, type DiceRoll } from '../views/dice.ts';
 
 const FORMULA_PATTERN = /^(\d{1,2})?d(\d{1,3})(?:\s*([+-])\s*(\d{1,3}))?$/i;
 
 const MAX_COUNT = 20;
 const MAX_SIDES = 1000;
 const MAX_MODIFIER = 100;
-
-interface DiceRoll {
-	count: number;
-	sides: number;
-	modifier: number;
-}
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
@@ -77,21 +71,8 @@ export class DiceCommand extends Command {
 
 		await interaction.deferReply();
 
-		const rolls = Array.from({ length: roll.count }, () => Math.floor(Math.random() * roll.sides) + 1);
-		const sum = rolls.reduce((acc, value) => acc + value, 0);
-		const total = sum + roll.modifier;
-
-		const modifierText = roll.modifier === 0 ? '' : ` ${roll.modifier > 0 ? '+' : '−'} ${Math.abs(roll.modifier)}`;
-		const displayFormula = `${roll.count}d${roll.sides}${roll.modifier === 0 ? '' : `${roll.modifier > 0 ? '+' : '-'}${Math.abs(roll.modifier)}`}`;
-
 		await interaction.editReply({
-			components: [
-				textContainer([
-					`### ${emoji('dice')} 주사위 굴림`,
-					`**${displayFormula}** → \`${rolls.join(' + ')}\`${modifierText} = **${total}**`,
-					`-# ${interaction.user.displayName} 님이 굴렸어요.`
-				])
-			],
+			components: [diceResultView(roll, rollDice(roll), interaction.user)],
 			flags: [MessageFlags.IsComponentsV2]
 		});
 	}
