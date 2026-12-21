@@ -10,7 +10,7 @@ import * as guildPlayback from '../../../../services/guildSettings/playback.ts';
 import * as guildModules from '../../../../services/guildSettings/modules.ts';
 import * as guildMixer from '../../../../services/guildSettings/mixer.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
-import { confirmAction } from '../../../../lib/confirmation.ts';
+import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { queueRelatedUpfront } from '../../lavalink/autoPlayRelated.ts';
 import { checkManageGuild } from '../utils/permissionCheck.ts';
 import { settingsView } from '../views/settings.ts';
@@ -29,7 +29,7 @@ vi.mock('../../../../services/guildSettings/playback.ts');
 vi.mock('../../../../services/guildSettings/modules.ts');
 vi.mock('../../../../services/guildSettings/mixer.ts');
 vi.mock('../../../../services/guildSettings/chatPolicy.ts');
-vi.mock('../../../../lib/confirmation.ts', () => ({ confirmAction: vi.fn() }));
+vi.mock('../../../../lib/confirmation.ts', () => ({ confirmInFollowUp: vi.fn() }));
 vi.mock('../../lavalink/autoPlayRelated.ts', () => ({ queueRelatedUpfront: vi.fn() }));
 vi.mock('../utils/permissionCheck.ts', () => ({ checkManageGuild: vi.fn(() => true) }));
 vi.mock('../views/settings.ts', async (importOriginal) => ({ ...(await importOriginal<object>()), settingsView: vi.fn(() => 'VIEW') }));
@@ -397,28 +397,31 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 		expect(guildChatPolicy.setFeatureDefaultEnabled).not.toHaveBeenCalled();
 	});
 
-	it('resetAiHistory는 확인을 받은 뒤 패널 채널의 기록을 지워요', async () => {
-		vi.mocked(confirmAction).mockResolvedValue(true);
+	it('resetAiHistory는 확인을 받은 뒤 패널 채널의 기록을 지우고 같은 후속 메시지에 결과를 보여줘요', async () => {
+		const finish = vi.fn();
+		vi.mocked(confirmInFollowUp).mockResolvedValue({ confirmed: true, finish });
 		const interaction = makeInteraction('button');
 		interaction.channelId = 'c1';
 		const { services } = await run('resetAiHistory', interaction);
 		expect(services.aiChat.acquireChannelTurn).toHaveBeenCalledWith('c1');
 		expect(services.aiChatHistory.clearChannelHistory).toHaveBeenCalledWith('c1');
 		expect(services.aiChat.releaseChannelTurn).toHaveBeenCalledWith('c1');
-		expect(interaction.followUp).toHaveBeenCalledTimes(1);
+		expect(finish).toHaveBeenCalledTimes(1);
+		expect(interaction.followUp).not.toHaveBeenCalled();
 	});
 
 	it('resetAiHistory는 취소하면 지우지 않고, 답변 중이면 안내만 해요', async () => {
-		vi.mocked(confirmAction).mockResolvedValue(false);
+		vi.mocked(confirmInFollowUp).mockResolvedValue({ confirmed: false, reason: 'cancelled' });
 		const cancel = await run('resetAiHistory', makeInteraction('button'));
 		expect(cancel.services.aiChatHistory.clearChannelHistory).not.toHaveBeenCalled();
-		vi.mocked(confirmAction).mockResolvedValue(true);
+		const finish = vi.fn();
+		vi.mocked(confirmInFollowUp).mockResolvedValue({ confirmed: true, finish });
 		const interaction = makeInteraction('button');
 		const ctx = setup();
 		ctx.services.aiChat.acquireChannelTurn.mockReturnValue(false);
 		await ctx.handler.run(interaction, { action: 'resetAiHistory' });
 		expect(ctx.services.aiChatHistory.clearChannelHistory).not.toHaveBeenCalled();
-		expect(JSON.stringify(interaction.followUp.mock.calls)).toContain('답변 중');
+		expect(JSON.stringify(finish.mock.calls)).toContain('답변 중');
 	});
 
 	it('채팅 유틸 토글은 패널 채널 값만 뒤집고 전체 채널 목록을 넘기지 않아요', async () => {

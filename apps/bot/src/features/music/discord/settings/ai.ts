@@ -1,6 +1,7 @@
-import { emoji } from '@sirubot/utils';
+import { emoji, WARN_COLOR } from '@sirubot/utils';
 import { ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
-import { confirmAction } from '../../../../lib/confirmation.ts';
+import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
+import { notice } from '../../../../lib/notice.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
 import { readChannelToggle } from '../../../../services/guildSettings/types.ts';
 import type { SettingsEntry } from './types.ts';
@@ -34,21 +35,22 @@ export const aiActions = {
 		mode: 'ai',
 		apply: async ({ interaction, channelId, services }) => {
 			if (!interaction.isButton()) return;
-			const confirmed = await confirmAction(
-				interaction,
-				'이 채널의 AI 기록을 지울까요?',
-				'이 채널에서 함께 나눈 AI 대화와 요약을 삭제해요. 개인 AI 기억과 Discord 메시지는 유지돼요.'
-			);
-			if (!confirmed) return;
+			const result = await confirmInFollowUp(interaction, {
+				title: '이 채널의 AI 기록을 지울까요?',
+				body: '이 채널에서 함께 나눈 AI 대화와 요약을 삭제해요. 개인 AI 기억과 Discord 메시지는 유지돼요.',
+				confirmLabel: '기록 지우기'
+			});
+			if (!result.confirmed) return;
 			if (!services.aiChat.acquireChannelTurn(channelId)) {
-				return { notice: `${emoji('error')} 지금 답변 중이에요. 답변이 끝난 뒤 초기화를 다시 실행해 주세요.`, warn: true };
+				await result.finish(notice(`${emoji('error')} 지금 답변 중이에요. 답변이 끝난 뒤 초기화를 다시 실행해 주세요.`, WARN_COLOR));
+				return;
 			}
 			try {
 				await services.aiChatHistory.clearChannelHistory(channelId);
 			} finally {
 				services.aiChat.releaseChannelTurn(channelId);
 			}
-			return { notice: `${emoji('trash')} 이 채널의 AI 대화와 요약을 지웠어요. 봇을 멘션하면 새 대화를 시작해요.` };
+			await result.finish(notice(`${emoji('trash')} 이 채널의 AI 대화와 요약을 지웠어요. 봇을 멘션하면 새 대화를 시작해요.`));
 		},
 		control: {
 			screen: 'ai',
