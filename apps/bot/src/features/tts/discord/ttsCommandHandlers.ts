@@ -3,6 +3,7 @@ import type { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import { notice } from '../../../lib/notice.ts';
+import { openTtsDictionaryPanel } from './ttsDictionaryPanel.ts';
 import { TTS_PRONUNCIATION_MAX_ENTRIES } from '../application/ttsPronunciation.ts';
 import { TtsError, ttsErrorMessage } from '../application/ttsService.ts';
 
@@ -16,12 +17,7 @@ export async function handleTtsPronunciation(
 		interaction.editReply({ flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] }, components: [notice(content)] });
 
 	if (subcommand === 'pronounce-list') {
-		const entries = await service.list(interaction.guildId);
-		await reply(
-			entries.length === 0
-				? `${emoji('speech')} 등록된 발음이 없어요. \`/tts 발음추가\`로 추가할 수 있어요.`
-				: `${emoji('speech')} **발음 사전** (${entries.length}/${TTS_PRONUNCIATION_MAX_ENTRIES})\n${entries.map((entry) => `• ${entry.term} → ${entry.reading}`).join('\n')}`
-		);
+		await openTtsDictionaryPanel(interaction, { ttsPronunciation: service, logger: services.logger });
 		return;
 	}
 
