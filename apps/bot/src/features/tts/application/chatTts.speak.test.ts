@@ -17,7 +17,7 @@ const deps = {
 		getState: async () => ({ announcementsQueued: 0 }),
 		clearAnnounceQueue: vi.fn()
 	} as never,
-	playback: { ensurePlayback: mocks.ensurePlayback },
+	playback: { ensurePlayback: mocks.ensurePlayback, getOrCreatePlayer: vi.fn(), connectPlayer: vi.fn() },
 	settings: {
 		getTtsDuck: async () => 0.35,
 		getTtsAnnounceMode: async () => 'sequential' as const,

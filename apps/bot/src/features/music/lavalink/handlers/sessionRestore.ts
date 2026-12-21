@@ -9,6 +9,7 @@ import type { CachedPlayerSaver } from '../player/playerSaver.ts';
 import { getTargetNextTrack, getTrackUid } from '../queue/queueWrapper.ts';
 import { commitLocal } from './mixerHandlers.ts';
 import { isSameEncodedTrack, isSameTrack, normalizeTrackEncoded } from './playbackWatchdog.ts';
+import { withoutIdleCarrier } from './idleCarrier.ts';
 type SavedPlayer = NonNullable<Awaited<ReturnType<CachedPlayerSaver['get']>>>;
 
 const FRESH_RESTORE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
@@ -85,7 +86,7 @@ export class SessionRestoreEngine {
 
 		const validPlayers: LavalinkPlayer[] = [];
 		const pendingGuildPlayers: LavalinkPlayer[] = [];
-		players.forEach((lavalinkPlayer) => {
+		players.map(withoutIdleCarrier).forEach((lavalinkPlayer) => {
 			if (!lavalinkPlayer.state.connected) {
 				this.logger.debug(`Player at ${lavalinkPlayer.guildId} is already disconnected`);
 				playerSaver.delete(lavalinkPlayer.guildId);

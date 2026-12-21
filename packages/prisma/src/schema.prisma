@@ -49,6 +49,7 @@ model Guild {
   ttsDisabledChannelIds    String[] @default([])
   ttsJoinAnnounce      Boolean  @default(false)
   ttsLeaveAnnounce     Boolean  @default(false)
+  ttsAutoJoin          Boolean  @default(false)
   customCommandPrefix String @default("!")
   emojiEnlargeEnabled             Boolean  @default(false)
   emojiEnlargeEnabledChannelIds   String[] @default([])
