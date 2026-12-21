@@ -14,7 +14,9 @@ import {
 } from 'discord.js';
 import { RepeatMode } from 'lavalink-client';
 import { queueRelatedUpfront } from '../../lavalink/autoPlayRelated.ts';
+import { confirmInFollowUp, type ConfirmResult } from '../../../../lib/confirmation.ts';
 import { errorView } from '../../../../lib/errorView.ts';
+import { notice } from '../../../../lib/notice.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 import * as guildJtc from '../../../../services/guildSettings/jtc.ts';
 import * as guildModules from '../../../../services/guildSettings/modules.ts';
@@ -372,8 +374,25 @@ export const coreActions = {
 		mode: 'jtc',
 		apply: async ({ interaction, guildId, services }) => {
 			if (!interaction.isChannelSelectMenu()) return;
+			const categoryId = interaction.values[0];
+			const settings = await guildJtc.getJtcSettings(services.guildService, guildId);
+			if (settings.markerChannelId && settings.categoryId === categoryId) {
+				return { notice: '이미 이 채널이 임시 음성 채널 만들기 채널이에요.' };
+			}
+			let confirmation: ConfirmResult | null = null;
+			if (settings.markerChannelId) {
+				confirmation = await confirmInFollowUp(interaction, {
+					title: '임시 음성 채널 생성 채널을 바꿀까요?',
+					body: `기존 <#${settings.markerChannelId}> 채널은 더 이상 방을 만들지 않고, 선택한 카테고리 <#${categoryId}>에 새 생성 채널을 만들어요. 이미 만들어진 임시 방은 비워질 때까지 그대로 유지돼요.`,
+					confirmLabel: '바꾸기'
+				});
+				if (!confirmation.confirmed) return;
+			}
 			try {
-				await services.tempVoiceService.setupMarkerChannel(guildId, interaction.values[0]);
+				const newMarkerId = await services.tempVoiceService.setupMarkerChannel(guildId, categoryId);
+				if (confirmation?.confirmed) {
+					await confirmation.finish(notice(`${emoji('volume_up')} 임시 음성 채널 생성 채널을 <#${newMarkerId}>(으)로 바꿨어요.`));
+				}
 			} catch (error) {
 				services.logger.error(`[tempVoice] marker setup failed (guild ${guildId}): ${error}`);
 				await interaction.followUp({
@@ -381,6 +400,7 @@ export const coreActions = {
 					components: [errorView(`${emoji('error')} 카테고리를 설정하지 못했어요. 봇에게 채널 관리 권한이 있는지 확인해 주세요.`)]
 				});
 			}
+			return undefined;
 		},
 		control: {
 			screen: 'jtc',
