@@ -1,7 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { ApplicationIntegrationType, ChatInputCommandInteraction, type Attachment } from 'discord.js';
+import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags, type Attachment } from 'discord.js';
 import { MAX_DESCRIPTION_LENGTH } from '../../application/emojiMaker.ts';
 import { MAX_IMAGE_BYTES, normalizeImageType } from '../../../../lib/imageDataUrl.ts';
 import { runEmojiMakerSession } from '../emojiMakerSession.ts';
@@ -35,8 +35,8 @@ export class EmojiMakerCommand extends Command {
 					option
 						.setName('image')
 						.setNameLocalizations({ ko: '이미지' })
-						.setDescription('A PNG, JPG or WEBP image to turn into an emoji. NSFW images are rejected.')
-						.setDescriptionLocalizations({ ko: '이모지로 만들 PNG, JPG, WEBP 이미지 (부적절한 이미지는 거절해요)' })
+						.setDescription('A PNG, JPG or WEBP image to turn into an emoji. Analyzed by external AI; reply is ephemeral.')
+						.setDescriptionLocalizations({ ko: '이모지로 만들 PNG, JPG, WEBP 이미지 (외부 AI로 분석하며 결과는 본인에게만 보여요)' })
 						.setRequired(false)
 				)
 		);
@@ -67,7 +67,7 @@ export class EmojiMakerCommand extends Command {
 			});
 		}
 		if (image) this.assertImage(image);
-		await interaction.deferReply();
+		await interaction.deferReply(image ? { flags: [MessageFlags.Ephemeral] } : undefined);
 		await runEmojiMakerSession(interaction, this.container.emojiMaker, this.container.logger, {
 			description,
 			imageUrl: image?.url ?? null,

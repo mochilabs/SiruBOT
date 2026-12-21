@@ -16,7 +16,7 @@ import type { AppLogger } from '../../../lib/appLogger.ts';
 import { createComponentSession } from '../../../lib/componentSession.ts';
 import { notice } from '../../../lib/notice.ts';
 import { normalizeEmojiName } from '../application/emojiName.ts';
-import type { EmojiMaker, PrepareInput, PreparedPrompt } from '../application/emojiMaker.ts';
+import { REROLL_LIMIT, type EmojiMaker, type PrepareInput, type PreparedPrompt } from '../application/emojiMaker.ts';
 import { mojiId } from './customIds.ts';
 import { createGuildEmoji, emojiPermissionProblem } from './emojiRegistration.ts';
 import { createProgressPainter } from './progressPainter.ts';
@@ -93,7 +93,7 @@ export async function runEmojiMakerSession(
 		progress.readDone = true;
 		progress.readPrompt = prepared.translated ? prepared.prompt : null;
 		paintProgress(true);
-		images = (await maker.draw(interaction.user.id, prepared.prompt, onProgress)).images;
+		images = (await maker.draw(interaction.user.id, prepared.prompt, onProgress, interaction.guildId)).images;
 	} finally {
 		// 늦게 도착한 진행 화면이 결과나 오류 안내를 덮어쓰지 않게 기다려요.
 		await painter.settle();
@@ -107,6 +107,7 @@ export async function runEmojiMakerSession(
 		registered: new Map(),
 		phase: 'active'
 	};
+	let rerolls = 0;
 	const render = () => [emojiMakerView(state)];
 
 	const message = await interaction.editReply({
@@ -185,14 +186,20 @@ export async function runEmojiMakerSession(
 	}
 
 	async function reroll(component: MessageComponentInteraction): Promise<void> {
+		if (rerolls >= REROLL_LIMIT)
+			return replyNotice(
+				component,
+				`${emoji('error')} 다시 그리기는 한 번에 ${REROLL_LIMIT}번까지예요. 마음에 드는 후보가 없으면 \`/이모지만들기\`로 새로 시작해 주세요.`
+			);
 		await component.deferUpdate();
+		rerolls += 1;
 		state.phase = 'busy';
 		state.feedback = undefined;
 		resetDrawing();
 		progress.reroll = true;
 		paintProgress(true);
 		try {
-			images = (await maker.draw(interaction.user.id, prepared.prompt, onProgress)).images;
+			images = (await maker.draw(interaction.user.id, prepared.prompt, onProgress, interaction.guildId)).images;
 			state.registered.clear();
 			state.candidateCount = images.length;
 		} catch (error) {

@@ -71,6 +71,8 @@ describe('emojiMakerView', () => {
 		);
 		expect(text).toContain('📎 첨부한 이미지');
 		expect(text).toContain('이미지를 보고 이렇게 그렸어요: orange cat');
+		expect(text).toContain('외부 AI로 분석해 그렸어요');
+		expect(text).toContain('본인에게만 보여요');
 		expect(text).not.toContain('영어로 옮겨서');
 	});
 });

@@ -71,6 +71,7 @@ export function emojiMakerView(state: EmojiMakerViewState) {
 			? '-# 사용 시간이 지났어요. 새로 만들려면 명령어를 다시 써 주세요.'
 			: '-# 등록하려면 서버 이모지 관리 권한이 필요해요 · 5분 동안 쓸 수 있어요'
 	);
+	if (state.fromImage) footer.push('-# 첨부한 이미지는 외부 AI로 분석해 그렸어요 · 이 화면은 본인에게만 보여요');
 	footer.push('-# Tessera-small (CC BY-NC 4.0)');
 	addSeparator(container);
 	container.addTextDisplayComponents((text) => text.setContent(footer.join('\n')));

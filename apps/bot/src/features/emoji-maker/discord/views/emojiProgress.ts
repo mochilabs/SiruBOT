@@ -49,6 +49,8 @@ export function emojiProgressView(state: EmojiProgressViewState) {
 		);
 	}
 	addSeparator(container);
-	container.addTextDisplayComponents((text) => text.setContent('-# 후보 4장을 그리고 있어요 · 보통 몇 초면 끝나요'));
+	const footer = ['-# 후보 4장을 그리고 있어요 · 보통 몇 초면 끝나요'];
+	if (state.fromImage) footer.push('-# 첨부한 이미지는 분석을 위해 외부 AI로 전송되며, 결과는 본인에게만 보여요');
+	container.addTextDisplayComponents((text) => text.setContent(footer.join('\n')));
 	return container;
 }
