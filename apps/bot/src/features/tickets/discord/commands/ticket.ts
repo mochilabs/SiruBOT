@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../../lib/confirmation.ts';
 import { ApplyOptions } from '@sapphire/decorators';
 import { UserError } from '@sapphire/framework';
 import { Subcommand } from '@sapphire/plugin-subcommands';
@@ -132,6 +133,13 @@ export class TicketCommand extends Subcommand {
 	public async chatInputClose(interaction: ChatInputCommandInteraction<'cached'>) {
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 		const reason = interaction.options.getString('reason') ?? undefined;
+
+		const confirmed = await confirmAction(
+			interaction,
+			`${emoji('lock')} 티켓을 닫을까요?`,
+			`닫으면 신청자의 채널 접근이 종료되고 티켓이 마감돼요.${reason ? `\n사유: ${reason}` : ''}`
+		);
+		if (!confirmed) return;
 
 		const result = await this.container.ticketService.closeTicket(interaction.guild, interaction.channelId, interaction.member, reason);
 
