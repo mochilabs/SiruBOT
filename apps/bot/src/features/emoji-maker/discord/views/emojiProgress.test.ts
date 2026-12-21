@@ -35,5 +35,13 @@ describe('emojiProgressView', () => {
 		expect(reroll).not.toContain('읽었어요');
 		expect(reroll).toContain('붓을 준비하는 중');
 		expect(reroll).not.toContain('attachment://');
+		expect(reroll).not.toContain('외부 AI');
+	});
+
+	it('shows an external AI and ephemeral notice only when an image is attached', () => {
+		expect(text(base)).not.toContain('외부 AI');
+		const withImage = text({ ...base, fromImage: true });
+		expect(withImage).toContain('외부 AI');
+		expect(withImage).toContain('본인에게만');
 	});
 });
