@@ -129,7 +129,29 @@ export function controllerView({ player, volume, nowPlayingCardUrl, panel = fals
 		})
 	);
 
-	const utilityRows: ActionRowBuilder<ButtonBuilder | StringSelectMenuBuilder>[] = [];
+	const secondaryActionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+		new ButtonBuilder()
+			.setCustomId(controllerId.encode('volume', { direction: 'down' }))
+			.setEmoji(emoji('volume_down'))
+			.setStyle(ButtonStyle.Secondary),
+		new ButtonBuilder()
+			.setCustomId(controllerId.encode('volume', { direction: 'up' }))
+			.setEmoji(emoji('volume_up'))
+			.setStyle(ButtonStyle.Secondary),
+		new ButtonBuilder()
+			.setCustomId(controllerId.encode('shuffle'))
+			.setEmoji(emoji('shuffle'))
+			.setStyle(ButtonStyle.Secondary)
+			.setDisabled(queueCount < 2),
+		new ButtonBuilder().setCustomId(controllerId.encode('autoplay')).setEmoji(emoji('sparkle')).setStyle(ButtonStyle.Secondary),
+		new ButtonBuilder()
+			.setCustomId(controllerId.encode('favorite'))
+			.setEmoji(emoji('heart'))
+			.setStyle(ButtonStyle.Secondary)
+			.setDisabled(!current)
+	);
+
+	const utilityRows: ActionRowBuilder<ButtonBuilder | StringSelectMenuBuilder>[] = [secondaryActionRow];
 	const chapterRow = chapterSelectRow(player);
 	if (chapterRow) utilityRows.push(chapterRow);
 	if (nowPlayingCardUrl) {

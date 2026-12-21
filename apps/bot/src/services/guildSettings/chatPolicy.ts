@@ -1,5 +1,11 @@
 import type { Prisma } from '@sirubot/prisma';
-import { normalizeCustomCommandPrefix, normalizeEmbedFixSites, normalizeEmbedFixTranslateLang } from '@sirubot/utils';
+import {
+	normalizeCustomCommandPrefix,
+	normalizeEmbedFixSites,
+	normalizeEmbedFixTranslateLang,
+	type EmbedFixSite,
+	type EmbedFixTranslateLang
+} from '@sirubot/utils';
 import {
 	CHANNEL_TOGGLE_FEATURES,
 	channelToggleColumns,
@@ -127,4 +133,25 @@ export async function setCountingChannel(
 export async function setCountingEnabled(store: GuildSettingsStore, guildId: string, enabled: boolean): Promise<boolean> {
 	const guild = await store.upsertField(guildId, 'countingEnabled', enabled);
 	return guild.countingEnabled;
+}
+
+export async function setEmbedFixSites(store: GuildSettingsStore, guildId: string, sites: readonly string[]): Promise<EmbedFixSite[]> {
+	const normalized = normalizeEmbedFixSites(sites);
+	const guild = await store.upsertField(guildId, 'embedFixSites', normalized);
+	return normalizeEmbedFixSites(guild.embedFixSites);
+}
+
+export async function setEmbedFixSuppressOriginal(store: GuildSettingsStore, guildId: string, suppress: boolean): Promise<boolean> {
+	const guild = await store.upsertField(guildId, 'embedFixSuppressOriginal', suppress);
+	return guild.embedFixSuppressOriginal;
+}
+
+export async function setEmbedFixTranslateLang(
+	store: GuildSettingsStore,
+	guildId: string,
+	lang: string | null | undefined
+): Promise<EmbedFixTranslateLang> {
+	const normalized = normalizeEmbedFixTranslateLang(lang);
+	const guild = await store.upsertField(guildId, 'embedFixTranslateLang', normalized);
+	return normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang);
 }

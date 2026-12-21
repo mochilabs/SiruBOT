@@ -14,3 +14,12 @@ export async function enableWelcomeGreeting(store: GuildSettingsStore, guildId: 
 	await store.upsertData(guildId, { welcome: next as Prisma.InputJsonValue });
 	return next;
 }
+
+/** Turns the welcome greeting off while preserving the saved channel and template. */
+export async function disableWelcomeGreeting(store: GuildSettingsStore, guildId: string): Promise<GreetingConfig | null> {
+	const current = await getWelcomeGreeting(store, guildId);
+	if (!current) return null;
+	const next: GreetingConfig = { ...current, enabled: false };
+	await store.upsertData(guildId, { welcome: next as Prisma.InputJsonValue });
+	return next;
+}

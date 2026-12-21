@@ -11,7 +11,11 @@ import {
 	type ScheduledMessageRepeat
 } from '@sirubot/utils/scheduledMessage';
 import { AppError } from '../../../../lib/appError.ts';
+import { confirm } from '../../../../lib/confirmation.ts';
+import { notice } from '../../../../lib/notice.ts';
 import { scheduledMessageNoticeView } from '../views/scheduledMessageViews.ts';
+
+const MENTION_PATTERN = /<@(?:&|!?)?\d{17,20}>/g;
 
 export const name = 'create';
 export const ko = '만들기';
@@ -73,6 +77,19 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>) {
 	if (!runAt) throw new AppError('invalid_input', '일시는 "2026-12-25 09:00"처럼 적어 주세요. (한국 시간)', { ephemeral: true });
 
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+	const mentions = [...new Set(content.match(MENTION_PATTERN) ?? [])];
+	let finishReply: (text: string) => Promise<unknown> = (text) => interaction.editReply(scheduledMessageNoticeView(text));
+	if (mentions.length > 0) {
+		const answer = await confirm(interaction, {
+			title: '멘션이 포함된 공지를 예약할까요?',
+			body: `예약 시각이 되면 아래 대상에게 알림이 갈 수 있어요.\n멘션: ${mentions.slice(0, 10).join(', ')}${mentions.length > 10 ? ` 외 ${mentions.length - 10}개` : ''}`,
+			summary: `채널 <#${channel.id}> · ${formatKstDateTime(runAt)}`,
+			confirmLabel: '예약하기',
+			cancelLabel: '취소'
+		});
+		if (!answer.confirmed) return;
+		finishReply = (text) => answer.finish(notice(text));
+	}
 	const entry = await container.scheduledMessages.create({
 		guildId: interaction.guildId,
 		userId: interaction.user.id,
@@ -81,9 +98,7 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>) {
 		runAt,
 		repeat
 	});
-	await interaction.editReply(
-		scheduledMessageNoticeView(
-			`${emoji('success')} 예약했어요.\n- 채널: <#${entry.channelId}>\n- 시각: ${formatKstDateTime(entry.runAt)} (${describeRecurrence(entry.recurrence)})\n-# 예약 ID: ${entry.seriesId}`
-		)
+	await finishReply(
+		`${emoji('success')} 예약했어요.\n- 채널: <#${entry.channelId}>\n- 시각: ${formatKstDateTime(entry.runAt)} (${describeRecurrence(entry.recurrence)})\n-# 예약 ID: ${entry.seriesId}`
 	);
 }

@@ -7,13 +7,17 @@ import { AI_ENABLE_CONFIRM } from '../../lib/aiEnableConfirm.ts';
 import { confirmInFollowUp } from '../../lib/confirmation.ts';
 import { notice } from '../../lib/notice.ts';
 import * as guildChatPolicy from '../../services/guildSettings/chatPolicy.ts';
+import * as guildGreeting from '../../services/guildSettings/greeting.ts';
 import { onboardingId } from '../customIds.ts';
 import { runHelpSession } from '../help/helpSession.ts';
 import { buildSetupCard, canManageOnboarding, recordOnboardingUsage, replyRefusal, V2_EPHEMERAL_FLAGS } from '../onboarding/onboardingFlow.ts';
 
-type OnboardingButton = Extract<NonNullable<ReturnType<typeof onboardingId.decode>>, { action: 'settings' | 'tour' | 'setup' | 'ai-toggle' }>;
+type OnboardingButton = Extract<
+	NonNullable<ReturnType<typeof onboardingId.decode>>,
+	{ action: 'settings' | 'tour' | 'setup' | 'ai-toggle' | 'welcome-disable' }
+>;
 
-const BUTTON_ACTIONS = new Set<string>(['settings', 'tour', 'setup', 'ai-toggle']);
+const BUTTON_ACTIONS = new Set<string>(['settings', 'tour', 'setup', 'ai-toggle', 'welcome-disable']);
 
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.Button })
 export class OnboardingButtonHandler extends InteractionHandler {
@@ -33,6 +37,10 @@ export class OnboardingButtonHandler extends InteractionHandler {
 		}
 		if (decoded.action === 'ai-toggle') {
 			await this.toggleAi(interaction, decoded.enabled === 'on');
+			return;
+		}
+		if (decoded.action === 'welcome-disable') {
+			await this.disableWelcome(interaction);
 			return;
 		}
 
@@ -79,6 +87,17 @@ export class OnboardingButtonHandler extends InteractionHandler {
 		}
 		await guildChatPolicy.setFeatureDefaultEnabled(this.container.guildService, guildId, 'ai', false);
 		recordOnboardingUsage(guildId, 'step.ai-toggle');
+		await interaction.update({ components: [await buildSetupCard(guildId, true)] });
+	}
+
+	private async disableWelcome(interaction: ButtonInteraction) {
+		const guildId = interaction.guildId;
+		if (!guildId || !(await canManageOnboarding(interaction, guildId))) {
+			await replyRefusal(interaction, guildId);
+			return;
+		}
+		await guildGreeting.disableWelcomeGreeting(this.container.guildService, guildId);
+		recordOnboardingUsage(guildId, 'step.welcome-disable');
 		await interaction.update({ components: [await buildSetupCard(guildId, true)] });
 	}
 }

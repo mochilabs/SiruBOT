@@ -1,3 +1,4 @@
+import { confirm } from '../../../lib/confirmation.ts';
 import { notice } from '../../../lib/notice.ts';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, RegisterBehavior } from '@sapphire/framework';
@@ -95,17 +96,19 @@ export class EmojisCommand extends Command {
 	}
 
 	private async handleReupload(interaction: ChatInputCommandInteraction, manager: AppEmojiManager) {
+		const answer = await confirm(interaction, {
+			title: `${emoji('warning')} 앱 이모지를 전부 지우고 다시 올릴까요?`,
+			body: '기존 앱 이모지 ID가 모두 새로 발급되고, 재업로드 중 일시적으로 이모지가 표시되지 않을 수 있어요.',
+			confirmLabel: '전부 재업로드',
+			cancelLabel: '취소',
+			confirmStyle: 'danger'
+		});
+		if (!answer.confirmed) return;
 		try {
 			const { created, failed } = await manager.forceReupload();
-			await interaction.editReply({
-				components: [notice(`### ${emoji('success')} 전체 재업로드 완료\n신규 ${created}개 / 실패 ${failed}개 (ID 갱신됨)`)],
-				flags: [MessageFlags.IsComponentsV2]
-			});
+			await answer.finish(notice(`### ${emoji('success')} 전체 재업로드 완료\n신규 ${created}개 / 실패 ${failed}개 (ID 갱신됨)`));
 		} catch (error) {
-			await interaction.editReply({
-				flags: [MessageFlags.IsComponentsV2],
-				components: [notice(`${emoji('error')} 재업로드 실패: ${error instanceof Error ? error.message : String(error)}`)]
-			});
+			await answer.finish(notice(`${emoji('error')} 재업로드 실패: ${error instanceof Error ? error.message : String(error)}`));
 		}
 	}
 }

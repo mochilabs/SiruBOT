@@ -9,7 +9,7 @@ import { getChatToolSettings } from '../../../../services/guildSettings/chatPoli
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
 import { resolveChannelToggle } from '../../../../services/guildSettings/types.ts';
 import { lookupFlight } from '../../application/flightGateway.ts';
-import { flightReplyPayload } from '../views/flightReply.ts';
+import { flightReplyPayload, type FlightReplyPayload } from '../views/flightReply.ts';
 import { createFlightQuota, type FlightQuota } from '../../application/flightQuota.ts';
 import { FLIGHT_EMOJI } from './flightReact.ts';
 
@@ -38,7 +38,13 @@ export class FlightLookupListener extends Listener {
 			const allowed = this.quota.allow(message.guildId, user.id);
 			if (allowed === 'cooldown') return;
 			if (allowed === 'daily_limit') {
-				await this.reply(message, { content: '오늘 항공편 조회 한도를 모두 썼어요. 내일 다시 시도해 주세요.' });
+				await this.reply(
+					message,
+					flightReplyPayload(
+						{ kind: 'unavailable', message: '오늘 항공편 조회 한도를 모두 썼어요. 내일 다시 시도해 주세요.' },
+						`${mention.iata}${mention.number}`
+					)
+				);
 				return;
 			}
 
@@ -83,12 +89,14 @@ export class FlightLookupListener extends Listener {
 		return found;
 	}
 
-	private async reply(
-		message: Message<true>,
-		payload: { content?: string; files?: { attachment: Buffer; name: string }[] }
-	): Promise<Message | null> {
+	private async reply(message: Message<true>, payload: FlightReplyPayload): Promise<Message | null> {
 		return message
-			.reply({ ...payload, allowedMentions: { parse: [], repliedUser: false }, flags: [MessageFlags.SuppressNotifications] })
+			.reply({
+				components: payload.components,
+				files: payload.files,
+				allowedMentions: { parse: [], repliedUser: false },
+				flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications]
+			})
 			.catch((error) => {
 				this.container.logger.debug(`[flight] reply failed: ${error}`);
 				return null;

@@ -1,7 +1,16 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { ApplicationIntegrationType, AttachmentBuilder, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
+import {
+	ActionRowBuilder,
+	ApplicationIntegrationType,
+	AttachmentBuilder,
+	ChatInputCommandInteraction,
+	MessageFlags,
+	StringSelectMenuBuilder,
+	type StringSelectMenuInteraction
+} from 'discord.js';
+import { createComponentSession } from '../../../../lib/componentSession.ts';
 import { fetchOhaasaKo } from '../../../../services/dataApiClient.ts';
 import { getZodiacFromDate, ZODIAC_CHOICES, ZODIAC_MAP } from '../../application/ohaasaService.ts';
 import { ohaasaSingleLines, ohaasaTopLines, ohaasaView, formatOhaasaDate } from '../views/ohaasa.ts';
@@ -107,18 +116,59 @@ export class OhaasaCommand extends Command {
 		}
 
 		const date = formatOhaasaDate(daily.date);
-		const png = target
-			? await this.container.dataApi.renderOhaasaCard(buildOhaasaCardRequest(target, date)).catch(() => null)
-			: await this.container.dataApi.renderOhaasaTopCard(buildOhaasaTopCardRequest(daily.horoscopes, date)).catch(() => null);
-		const filename = target ? `ohaasa-${target.zodiacCode}.png` : 'ohaasa-top.png';
+		const renderOhaasa = async (zodiacCode: string | null, note: string | null, withSelect: boolean) => {
+			const resolved = zodiacCode ? this.resolveTarget(daily, zodiacCode) : null;
+			const png = resolved
+				? await this.container.dataApi.renderOhaasaCard(buildOhaasaCardRequest(resolved, date)).catch(() => null)
+				: await this.container.dataApi.renderOhaasaTopCard(buildOhaasaTopCardRequest(daily.horoscopes, date)).catch(() => null);
+			const filename = resolved ? `ohaasa-${resolved.zodiacCode}.png` : 'ohaasa-top.png';
+			const lines = resolved ? ohaasaSingleLines(daily, resolved, !!png) : ohaasaTopLines(daily, !!png);
+			if (note) lines.push('', note);
+			const view = ohaasaView(lines, png ? filename : null);
+			if (withSelect) {
+				view.addActionRowComponents(
+					new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+						new StringSelectMenuBuilder()
+							.setCustomId('ohaasa-zodiac-select')
+							.setPlaceholder('다른 별자리 운세 보기')
+							.addOptions(
+								{ label: '오늘의 TOP 3', value: 'top', default: zodiacCode === null },
+								...ZODIAC_CHOICES.map((item) => ({
+									label: `${item.ko} (${item.jp})`,
+									value: item.code,
+									default: zodiacCode === item.code
+								}))
+							)
+					)
+				);
+			}
+			return {
+				components: [view],
+				files: png ? [new AttachmentBuilder(png, { name: filename })] : [],
+				attachments: [] as const,
+				flags: [MessageFlags.IsComponentsV2] as MessageFlags.IsComponentsV2[]
+			};
+		};
 
-		const lines = target ? ohaasaSingleLines(daily, target, !!png) : ohaasaTopLines(daily, !!png);
-		if (autoNote) lines.push('', autoNote);
+		let currentCode: string | null = target ? target.zodiacCode : null;
+		let currentNote: string | null = autoNote;
+		const message = await interaction.editReply(await renderOhaasa(currentCode, currentNote, true));
 
-		await interaction.editReply({
-			components: [ohaasaView(lines, png ? filename : null)],
-			...(png ? { files: [new AttachmentBuilder(png, { name: filename })] } : {}),
-			flags: [MessageFlags.IsComponentsV2]
+		createComponentSession<StringSelectMenuInteraction>(message, {
+			owner: { userId: interaction.user.id },
+			time: 5 * 60_000,
+			idle: 2 * 60_000,
+			onCollect: async (component) => {
+				await component.deferUpdate();
+				const picked = component.values[0];
+				currentCode = picked === 'top' || !picked ? null : picked;
+				currentNote = null;
+				await interaction.editReply(await renderOhaasa(currentCode, currentNote, true));
+			},
+			onTimeout: async () => {
+				await interaction.editReply(await renderOhaasa(currentCode, currentNote, false)).catch(() => undefined);
+			},
+			logger: this.container.logger
 		});
 	}
 

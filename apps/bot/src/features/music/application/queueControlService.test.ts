@@ -85,8 +85,26 @@ describe('queueControlService', () => {
 		const res = await service.shuffle(actor);
 
 		expect(res.count).toBe(2);
+		expect(service.canUndoShuffle(actor.guildId)).toBe(true);
 		expect(removeStaleRelatedTracks).toHaveBeenCalledOnce();
 		expect(player.queue.shuffle).toHaveBeenCalledOnce();
+	});
+
+	it('undoShuffle은 직전 셔플 전 순서로 되돌리고 기록을 비워요', async () => {
+		const tracks = [track('A'), track('B'), track('C')];
+		const { service, player, rawTracks } = makeHarness(tracks);
+		player.queue.shuffle.mockImplementationOnce(async () => {
+			rawTracks.reverse();
+		});
+
+		await service.shuffle(actor);
+		expect(rawTracks.map((t: { info: { identifier: string } }) => t.info.identifier)).toEqual(['C', 'B', 'A']);
+
+		const undone = await service.undoShuffle(actor);
+		expect(undone.count).toBe(3);
+		expect(rawTracks.map((t: { info: { identifier: string } }) => t.info.identifier)).toEqual(['A', 'B', 'C']);
+		expect(service.canUndoShuffle(actor.guildId)).toBe(false);
+		await expect(service.undoShuffle(actor)).rejects.toBeInstanceOf(AppError);
 	});
 
 	it('범위 밖이거나 같은 위치면 AppError를 던져요', async () => {

@@ -12,7 +12,7 @@ import type {
 import type { Guild } from '@sirubot/prisma';
 import type { settingsId } from '../customIds.ts';
 
-export const SETTINGS_SCREENS = ['main', 'music', 'sponsorblock', 'dj', 'channel', 'jtc', 'audio', 'ai', 'chatTools'] as const;
+export const SETTINGS_SCREENS = ['main', 'music', 'sponsorblock', 'dj', 'channel', 'jtc', 'audio', 'ai', 'chatTools', 'tts', 'embedFix'] as const;
 export type SettingsScreen = (typeof SETTINGS_SCREENS)[number];
 
 export const SETTINGS_PAGES = SETTINGS_SCREENS.filter((s): s is Exclude<SettingsScreen, 'main'> => s !== 'main');
@@ -22,6 +22,13 @@ export type MusicSubpage = (typeof MUSIC_SUBPAGES)[number];
 
 export function isMusicSubpage(screen: SettingsScreen): screen is MusicSubpage {
 	return (MUSIC_SUBPAGES as readonly string[]).includes(screen);
+}
+
+export const CHAT_TOOLS_SUBPAGES = ['chatTools', 'tts', 'embedFix'] as const satisfies readonly SettingsScreen[];
+export type ChatToolsSubpage = (typeof CHAT_TOOLS_SUBPAGES)[number];
+
+export function isChatToolsSubpage(screen: SettingsScreen): screen is ChatToolsSubpage {
+	return (CHAT_TOOLS_SUBPAGES as readonly string[]).includes(screen);
 }
 
 export const SETTINGS_MODAL_ACTIONS = ['jtcTemplateModal', 'jtcTemplateInput', 'crossfadeModal', 'crossfadeInput'] as const;

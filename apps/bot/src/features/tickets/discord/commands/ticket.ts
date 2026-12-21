@@ -186,6 +186,13 @@ export class TicketCommand extends Subcommand {
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 		const user = interaction.options.getUser('user', true);
 
+		const confirmed = await confirmAction(
+			interaction,
+			`${emoji('warning')} 티켓에서 제외할까요?`,
+			`<@${user.id}> 님의 이 티켓 채널 접근 권한을 제거해요.`
+		);
+		if (!confirmed) return;
+
 		const result = await this.container.ticketService.modifyMemberAccess(
 			interaction.guild,
 			interaction.channelId,
