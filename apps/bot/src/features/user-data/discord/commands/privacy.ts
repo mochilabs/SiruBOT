@@ -6,6 +6,20 @@ import { emoji } from '@sirubot/utils';
 import { deleteAccountData, purgeUserData, summarizeUserData } from '../../application/userDataService.ts';
 import { confirmAction } from '../../../../lib/confirmation.ts';
 
+async function eraseCloneVoices(
+	tts: { isEnabled(): boolean; deleteOwnedClones(userId: string): Promise<{ deleted: number; failed: number }> } | undefined,
+	userId: string
+): Promise<string | null> {
+	if (!tts?.isEnabled()) return null;
+	try {
+		const { deleted, failed } = await tts.deleteOwnedClones(userId);
+		if (failed > 0) return `-# 복제 음성 ${deleted}개를 지웠고 ${failed}개는 지우지 못했어요. \`/tts 음성 삭제\`로 직접 지워 주세요.`;
+		return deleted > 0 ? `-# 복제 음성 ${deleted}개도 TTS 서버에서 지웠어요.` : null;
+	} catch {
+		return '-# TTS 서버에 연결하지 못해 복제 음성은 지우지 못했어요. 나중에 `/tts 음성 삭제`로 직접 지워 주세요.';
+	}
+}
+
 @ApplyOptions<Subcommand.Options>({
 	enabled: true,
 	name: 'privacy',
@@ -84,12 +98,13 @@ export class PrivacyCommand extends Subcommand {
 			!(await confirmAction(
 				interaction,
 				'내 개인 설정을 삭제할까요?',
-				`AI 장기 기억 ${summary.memoryFacts}개 · 단기 기억 ${summary.shortTermTurns}개${summary.hasShortTermSummary ? '(대화 요약 포함)' : ''}\n생일·소개 · TTS 설정 ${summary.ttsSettings}개 서버 · 게임 전적 ${summary.gameRecords}건 · 생일 축하 ${summary.birthdayOptIns}곳 · 나눔 참여 ${summary.giveawayEntries}건\n\n모든 서버에 걸친 위 데이터를 삭제하며 되돌릴 수 없어요.\n채널 AI 기록, 플레이리스트, 즐겨찾기, 음악 이용 기록은 유지돼요.`
+				`AI 장기 기억 ${summary.memoryFacts}개 · 단기 기억 ${summary.shortTermTurns}개${summary.hasShortTermSummary ? '(대화 요약 포함)' : ''}\n생일·소개 · TTS 설정 ${summary.ttsSettings}개 서버 · 게임 전적 ${summary.gameRecords}건 · 생일 축하 ${summary.birthdayOptIns}곳 · 나눔 참여 ${summary.giveawayEntries}건\nTTS 복제 음성(있다면 모두)\n\n모든 서버에 걸친 위 데이터를 삭제하며 되돌릴 수 없어요.\n채널 AI 기록, 플레이리스트, 즐겨찾기, 음악 이용 기록은 유지돼요.`
 			))
 		)
 			return;
 		const result = await purgeUserData(this.container.db, interaction.user.id);
 		this.container.ttsUserSettings?.forgetUser(interaction.user.id);
+		const cloneLine = await eraseCloneVoices(this.container.ttsService, interaction.user.id);
 
 		await interaction.editReply({
 			flags: [MessageFlags.IsComponentsV2],
@@ -98,7 +113,8 @@ export class PrivacyCommand extends Subcommand {
 				notice(
 					[
 						`${emoji('trash')} 확인한 개인 설정과 AI 기억·게임 전적을 지웠어요.`,
-						`-# AI 기억 ${result.memoryRows} · 프로필 ${result.profileRows} · TTS 설정 ${result.ttsRows} · 게임 전적 ${result.gameRecords}건 · 생일 축하 ${result.birthdayOptIns}곳 · 나눔 참여 ${result.giveawayEntries}건 삭제`
+						`-# AI 기억 ${result.memoryRows} · 프로필 ${result.profileRows} · TTS 설정 ${result.ttsRows} · 게임 전적 ${result.gameRecords}건 · 생일 축하 ${result.birthdayOptIns}곳 · 나눔 참여 ${result.giveawayEntries}건 삭제`,
+						...(cloneLine ? [cloneLine] : [])
 					].join('\n')
 				)
 			]
@@ -112,12 +128,13 @@ export class PrivacyCommand extends Subcommand {
 			!(await confirmAction(
 				interaction,
 				'시루봇에서 탈퇴할까요?',
-				`AI 기억 · 생일·소개 · TTS 설정 ${summary.ttsSettings}개 서버 · 게임 전적 ${summary.gameRecords}건 · 생일 축하 ${summary.birthdayOptIns}곳 · 나눔 참여 ${summary.giveawayEntries}건\n플레이리스트 ${summary.playlists}개 · EQ 프리셋 ${summary.eqPresets}개 · 대시보드 로그인 정보\n\n모든 서버에 걸친 위 데이터를 지우고, 음악 이용 기록에서 회원님 연결을 끊어요. 되돌릴 수 없어요.\n서버 소유 기록(티켓, 채널 AI 대화 기록)은 서버 관리자가 관리해요.`
+				`AI 기억 · 생일·소개 · TTS 설정 ${summary.ttsSettings}개 서버 · 게임 전적 ${summary.gameRecords}건 · 생일 축하 ${summary.birthdayOptIns}곳 · 나눔 참여 ${summary.giveawayEntries}건 · TTS 복제 음성(있다면 모두)\n플레이리스트 ${summary.playlists}개 · EQ 프리셋 ${summary.eqPresets}개 · 대시보드 로그인 정보\n\n모든 서버에 걸친 위 데이터를 지우고, 음악 이용 기록에서 회원님 연결을 끊어요. 되돌릴 수 없어요.\n서버 소유 기록(티켓, 채널 AI 대화 기록)은 서버 관리자가 관리해요.`
 			))
 		)
 			return;
 		const result = await deleteAccountData(this.container.db, interaction.user.id);
 		this.container.ttsUserSettings?.forgetUser(interaction.user.id);
+		const cloneLine = await eraseCloneVoices(this.container.ttsService, interaction.user.id);
 
 		await interaction.editReply({
 			flags: [MessageFlags.IsComponentsV2],
@@ -127,6 +144,7 @@ export class PrivacyCommand extends Subcommand {
 					[
 						`${emoji('trash')} 저장된 내 데이터를 모두 지웠어요.`,
 						`-# 계정 ${result.userRows} · AI 기억 ${result.memoryRows} · TTS 설정 ${result.ttsRows} · 나눔 참여 ${result.giveawayEntries}건 · 로그인 정보 ${result.dashboardTokens} 삭제, 음악 이용 기록 ${result.historyDetached}건 연결 해제`,
+						...(cloneLine ? [cloneLine] : []),
 						'-# 대시보드는 열려 있는 창에서 다시 로그인하면 새로 가입돼요.'
 					].join('\n')
 				)
