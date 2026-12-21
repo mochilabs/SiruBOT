@@ -20,7 +20,7 @@ export type QueueSelectView = Extract<QueueViewDecoded, { action: 'sel' }>;
 export const QUEUE_VIEW_INDICATOR_ID = queueViewId.encode('ind');
 
 export const QUEUE_VIEW_MESSAGES = {
-	notOwner: `${emoji('error')} 명령어를 실행한 사람만 사용할 수 있어요.`,
+	notOwner: `${emoji('error')} 명령어를 실행한 사람만 사용할 수 있어요. \`/대기열 목록\`으로 내 목록을 열어 보세요.`,
 	noSelection: `${emoji('error')} 먼저 목록에서 곡을 선택해 주세요.`
 } as const;
 
