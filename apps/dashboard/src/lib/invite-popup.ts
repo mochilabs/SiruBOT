@@ -1,6 +1,6 @@
 import { type OnboardingIntentId } from "@sirubot/utils/onboarding";
 
-import { buildInviteState, buildInviteUrl, createInviteNonce, parseInviteState } from "@/utils";
+import { BOT_INVITE_PERMISSIONS, BOT_INVITE_SCOPE, buildInviteState, buildInviteUrl, createInviteNonce, DISCORD_LOGIN_SCOPE, parseInviteState } from "@/utils";
 
 export const INVITE_NONCE_KEY = "sirubot:invite-nonce";
 export const INVITE_NONCE_TTL_MS = 15 * 60 * 1000;
@@ -19,6 +19,26 @@ export interface InviteMessage {
 export function onboardingPath(guildId: string, intents: readonly OnboardingIntentId[]): string {
 	const query = intents.length > 0 ? `?for=${encodeURIComponent(intents.join(","))}` : "";
 	return `/servers/${guildId}/onboarding${query}`;
+}
+
+export function inviteCompletePath(intents: readonly OnboardingIntentId[]): string {
+	return intents.length > 0 ? `/invite/complete?for=${encodeURIComponent(intents.join(","))}` : "/invite/complete";
+}
+
+// 로그아웃 상태에서는 봇 초대를 로그인 OAuth에 실어 Discord 동의 한 번으로 둘 다 끝내요.
+export function inviteSignInParams(guildId?: string): Record<string, string> {
+	const params: Record<string, string> = { scope: `${DISCORD_LOGIN_SCOPE} ${BOT_INVITE_SCOPE}`, permissions: BOT_INVITE_PERMISSIONS };
+	if (guildId && GUILD_ID_PATTERN.test(guildId)) {
+		params.guild_id = guildId;
+		params.disable_guild_select = "true";
+	}
+	return params;
+}
+
+export function readInvitedGuildId(account: object): string | null {
+	const guild = "guild" in account ? account.guild : null;
+	if (!guild || typeof guild !== "object" || !("id" in guild)) return null;
+	return typeof guild.id === "string" && GUILD_ID_PATTERN.test(guild.id) ? guild.id : null;
 }
 
 export function storeInviteNonce(nonce: string, now = Date.now()): void {

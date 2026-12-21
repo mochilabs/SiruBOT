@@ -3,6 +3,8 @@ import DiscordProvider from "next-auth/providers/discord";
 
 import { isDashboardAdmin } from "@/lib/admin-ids";
 import { getDiscordOAuthEnv } from "@/lib/env";
+import { readInvitedGuildId } from "@/lib/invite-popup";
+import { DISCORD_LOGIN_SCOPE } from "@/utils";
 
 import { ensureFreshToken, replaceTokenSet, revokeAndDeleteTokenSet } from "./token-store";
 
@@ -15,7 +17,7 @@ export const { handlers, auth, signIn } = NextAuth({
       // (미설정 시 콜백에서 unexpected "iss" → Configuration 에러. next-auth#12687)
       issuer: "https://discord.com",
       authorization: {
-        params: { scope: "identify guilds" },
+        params: { scope: DISCORD_LOGIN_SCOPE },
       },
     }),
   ],
@@ -41,6 +43,9 @@ export const { handlers, auth, signIn } = NextAuth({
         token.id = account.providerAccountId;
         token.accessToken = accessToken;
         token.accessTokenExpires = Date.now() + expiresIn * 1000;
+        const invitedGuildId = readInvitedGuildId(account);
+        if (invitedGuildId) token.invitedGuildId = invitedGuildId;
+        else delete token.invitedGuildId;
         if (accessToken) {
           await replaceTokenSet(account.providerAccountId, {
             accessToken,
@@ -95,6 +100,7 @@ export const { handlers, auth, signIn } = NextAuth({
         session.user.id = userId;
         session.user.isAdmin = isDashboardAdmin(userId);
       }
+      if (token.invitedGuildId) session.invitedGuildId = token.invitedGuildId;
       return session;
     },
   },

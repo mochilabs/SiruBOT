@@ -1,8 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { signIn, useSession } from "next-auth/react";
 import { sanitizeIntents } from "@sirubot/utils/onboarding";
 import { Home } from "lucide-react";
 
@@ -11,22 +12,34 @@ import Loader from "@/components/loader";
 import { Swap } from "@/components/motion/primitives";
 import { StatusScreen, statusSecondaryActionClass } from "@/components/status-screen";
 import { buttonVariants } from "@/components/ui/button";
-import { prepareInvite } from "@/lib/invite-popup";
+import { inviteCompletePath, inviteSignInParams, prepareInvite } from "@/lib/invite-popup";
 import { cn } from "@/lib/utils";
 
 function InviteContent() {
 	const intentsParam = useSearchParams().get("for");
+	const { status } = useSession();
 	const [inviteUrl, setInviteUrl] = useState<string | null>(null);
 	const [count, setCount] = useState(5);
+	const ready = status !== "loading";
+	const needsSignIn = status === "unauthenticated";
 
 	useEffect(() => {
-		setInviteUrl(prepareInvite({ intents: sanitizeIntents(intentsParam ?? "") }).url);
-	}, [intentsParam]);
+		if (status === "authenticated") setInviteUrl(prepareInvite({ intents: sanitizeIntents(intentsParam ?? "") }).url);
+	}, [intentsParam, status]);
 
-	useEffect(() => {
-		if (!inviteUrl) return;
-		if (count <= 0) {
+	const startInvite = useCallback(() => {
+		if (needsSignIn) {
+			const intents = sanitizeIntents(intentsParam ?? "");
+			void signIn("discord", { redirectTo: inviteCompletePath(intents) }, inviteSignInParams());
+		} else if (inviteUrl) {
 			window.location.href = inviteUrl;
+		}
+	}, [needsSignIn, intentsParam, inviteUrl]);
+
+	useEffect(() => {
+		if (!ready || (!needsSignIn && !inviteUrl)) return;
+		if (count <= 0) {
+			startInvite();
 			return;
 		}
 
@@ -35,7 +48,7 @@ function InviteContent() {
 		}, 1000);
 
 		return () => clearInterval(timer);
-	}, [count, inviteUrl]);
+	}, [count, ready, needsSignIn, inviteUrl, startInvite]);
 
 	return (
 		<StatusScreen
@@ -50,14 +63,16 @@ function InviteContent() {
 			}
 			actions={
 				<>
-					<a
-						href={inviteUrl ?? "#"}
+					<button
+						type="button"
+						onClick={startInvite}
+						disabled={!ready}
 						className={cn(buttonVariants({ variant: "cta" }), "group/cta h-11 gap-2.5 px-8 text-base font-bold")}
 					>
 						<InviteCtaIcon size={20} />
 						지금 초대하기
 						<ArrowCtaIcon size={16} />
-					</a>
+					</button>
 					<Link href="/" className={statusSecondaryActionClass}>
 						<Home className="h-4 w-4" />
 						홈으로 가기

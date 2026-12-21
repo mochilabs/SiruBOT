@@ -2,11 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { signIn, useSession } from "next-auth/react";
 import { type OnboardingIntentId } from "@sirubot/utils/onboarding";
 
 import { toast } from "@/components/ui/toast";
 import { useWindowClass } from "@/hooks/use-window-class";
-import { clearInviteNonce, INVITE_POPUP_NAME, onboardingPath, parseInviteMessage, popupFeatures, prepareInvite } from "@/lib/invite-popup";
+import {
+	clearInviteNonce,
+	INVITE_POPUP_NAME,
+	inviteCompletePath,
+	inviteSignInParams,
+	onboardingPath,
+	parseInviteMessage,
+	popupFeatures,
+	prepareInvite,
+} from "@/lib/invite-popup";
 
 const CLOSED_POLL_MS = 500;
 
@@ -17,6 +27,7 @@ export interface OpenInviteOptions {
 
 export function useInvitePopup() {
 	const router = useRouter();
+	const { status } = useSession();
 	const compact = useWindowClass() === "compact";
 	const [pending, setPending] = useState(false);
 	const cleanupRef = useRef<(() => void) | null>(null);
@@ -26,6 +37,10 @@ export function useInvitePopup() {
 	const openInvite = useCallback(
 		(options: OpenInviteOptions = {}) => {
 			cleanupRef.current?.();
+			if (status !== "authenticated") {
+				void signIn("discord", { redirectTo: inviteCompletePath(options.intents ?? []) }, inviteSignInParams(options.guildId));
+				return;
+			}
 			const { url, nonce } = prepareInvite(options);
 			const coarse = window.matchMedia("(pointer: coarse)").matches;
 			if (compact || coarse) {
@@ -63,7 +78,7 @@ export function useInvitePopup() {
 			}, CLOSED_POLL_MS);
 			cleanupRef.current = stop;
 		},
-		[compact, router],
+		[compact, router, status],
 	);
 
 	return { openInvite, pending };
