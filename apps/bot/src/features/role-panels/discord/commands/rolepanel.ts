@@ -4,6 +4,7 @@ import { Subcommand } from '@sapphire/plugin-subcommands';
 import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { AppError } from '../../../../lib/appError.ts';
+import { confirmAction } from '../../../../lib/confirmation.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { respondRolePanelNames } from '../autocomplete.ts';
 
@@ -102,6 +103,17 @@ export class RolePanelCommand extends Subcommand {
 
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 
+		const existing = await this.container.rolePanelService.getPanel(panelId, interaction.guildId);
+		const movesChannel = Boolean(existing?.messageId && existing.channelId && targetChannel && existing.channelId !== targetChannel.id);
+		if (movesChannel && existing) {
+			const confirmedMove = await confirmAction(
+				interaction,
+				'역할 패널을 다른 채널로 옮길까요?',
+				`"${existing.name}" 패널이 <#${existing.channelId}>에 게시되어 있어요. <#${targetChannel?.id}>에 새로 게시하면 기존 메시지는 삭제돼요.`
+			);
+			if (!confirmedMove) return;
+		}
+
 		try {
 			// 길드 소유 검증·채널 타입 검증·이전 메시지 정리는 서비스가 한곳에서 해요 (대시보드 게시와 동일).
 			const posted = await this.container.rolePanelService.publishPanel(interaction.guild, panelId, targetChannel?.id);
@@ -163,6 +175,16 @@ export class RolePanelCommand extends Subcommand {
 		const panelId = interaction.options.getString('panel', true);
 
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+
+		const target = await this.container.rolePanelService.getPanel(panelId, interaction.guildId);
+		if (target) {
+			const confirmedDelete = await confirmAction(
+				interaction,
+				`역할 패널 "${target.name}"을(를) 삭제할까요?`,
+				`${target.channelId ? `<#${target.channelId}>에 게시된 메시지도 함께 지워져요.\n` : ''}역할 ${target.buttons.length}개 설정이 사라지고, 대시보드의 같은 패널도 없어져요. 되돌릴 수 없어요.`
+			);
+			if (!confirmedDelete) return;
+		}
 
 		try {
 			// 이 길드 소유 패널만 삭제돼요 — 다른 길드의 panelId는 '찾을 수 없음'.
