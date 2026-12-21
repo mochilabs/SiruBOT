@@ -8,6 +8,7 @@ import { isOwner } from '../../../lib/owners.ts';
 import { truncateText } from '../../../lib/text.ts';
 import { TtsError, ttsErrorMessage, type TtsVoice, type TtsVoiceVisibility } from '../application/ttsService.ts';
 import { cloneConsentOptions, deleteVoiceOptions, publicVisibilityOptions, TTS_VOICE_VISIBILITY_LABELS } from './ttsVoiceConsent.ts';
+import { openTtsVoiceManagePanel } from './ttsVoiceManagePanel.ts';
 
 export type TtsVoiceSubcommand = 'clone' | 'edit' | 'delete' | 'list';
 
@@ -74,12 +75,7 @@ export async function handleTtsVoice(
 		interaction.editReply({ flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] }, components: [notice(content)] });
 
 	if (subcommand === 'list') {
-		const mine = (await tts.listVoices({ userId })).filter((voice) => voice.kind === 'clone' && voice.ownerUserId === userId);
-		await reply(
-			mine.length === 0
-				? `${emoji('speech')} 아직 만든 복제 음성이 없어요. \`/tts 음성 복제\`로 만들 수 있어요.`
-				: `${emoji('speech')} **내 복제 음성** (${mine.length})\n${mine.map(voiceLine).join('\n')}`
-		);
+		await openTtsVoiceManagePanel(interaction, requester, { ttsService: tts, logger: services.logger });
 		return;
 	}
 
