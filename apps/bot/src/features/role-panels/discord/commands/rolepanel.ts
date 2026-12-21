@@ -27,6 +27,7 @@ export class RolePanelCommand extends Subcommand {
 				.setDescription('Manage role panels.')
 				.setDescriptionLocalizations({ ko: '역할 패널을 관리해요.' })
 				.setIntegrationTypes([ApplicationIntegrationType.GuildInstall])
+				.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
 				.addSubcommand((sub) =>
 					sub
 						.setName('post')

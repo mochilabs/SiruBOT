@@ -3,7 +3,7 @@ import { ButtonInteraction, MessageFlags } from 'discord.js';
 import { ticketId } from '../customIds.ts';
 import { emoji } from '@sirubot/utils';
 import { confirmAction } from '../../../../lib/confirmation.ts';
-import { ticketMessageView } from '../views/ticket.ts';
+import { ticketMessageView, ticketWelcomeView } from '../views/ticket.ts';
 
 type TicketAction = NonNullable<ReturnType<typeof ticketId.decode>>['action'];
 
@@ -63,6 +63,9 @@ export default class TicketButtonHandler extends InteractionHandler {
 					await interaction.editReply(ticketMessageView(`${emoji('error')} ${result.reason}`));
 					return;
 				}
+				await interaction.message.edit(ticketWelcomeView(result.ticket)).catch((error) => {
+					this.container.logger.warn(`[ticket] 환영 메시지 갱신 실패 (channel ${interaction.channelId}): ${error}`);
+				});
 				const isClaimed = Boolean(result.ticket.claimedById);
 				await interaction.editReply(
 					ticketMessageView(isClaimed ? `${emoji('success')} 이 티켓의 담당자가 됐어요.` : `${emoji('success')} 티켓 담당을 해제했어요.`)

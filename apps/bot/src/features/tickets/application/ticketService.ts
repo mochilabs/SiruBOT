@@ -402,6 +402,11 @@ export class TicketService implements Stoppable {
 			return { ok: false, reason: '티켓 신청자나 스태프만 참여자를 관리할 수 있어요.' };
 		}
 
+		if (action === 'remove') {
+			if (targetMemberId === guild.client.user.id) return { ok: false, reason: '시루는 티켓에서 제외할 수 없어요.' };
+			if (targetMemberId === ticket.ownerId) return { ok: false, reason: '티켓 신청자는 제외할 수 없어요. 티켓을 닫아 주세요.' };
+		}
+
 		const channel = guild.channels.cache.get(channelId) as TextChannel | undefined;
 		if (!channel) {
 			return { ok: false, reason: '채널을 찾을 수 없어요.' };
