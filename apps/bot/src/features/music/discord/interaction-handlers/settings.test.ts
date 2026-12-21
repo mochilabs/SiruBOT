@@ -223,8 +223,10 @@ describe('settings 액션 표', () => {
 		expect(guildJtc.setJtcEnabled).toHaveBeenLastCalledWith(expect.anything(), 'g1', false);
 	});
 
-	it('selectJtcCategory는 마커 채널을 만들고, 실패하면 로그와 ephemeral 안내를 남겨요', async () => {
+	it('selectJtcCategory는 기존 마커 채널이 없으면 확인 없이 바로 만들고, 실패하면 로그와 ephemeral 안내를 남겨요', async () => {
+		vi.mocked(guildJtc.getJtcSettings).mockResolvedValue({ categoryId: null, markerChannelId: null } as never);
 		const ok = await run('selectJtcCategory', makeInteraction('channel', ['cat']));
+		expect(confirmInFollowUp).not.toHaveBeenCalled();
 		expect(ok.services.tempVoiceService.setupMarkerChannel).toHaveBeenCalledWith('g1', 'cat');
 		const interaction = makeInteraction('channel', ['cat']);
 		const ctx = setup();
@@ -233,6 +235,55 @@ describe('settings 액션 표', () => {
 		expect(ctx.services.logger.error).toHaveBeenCalledTimes(1);
 		expect(interaction.followUp).toHaveBeenCalledTimes(1);
 		expect(interaction.editReply).toHaveBeenCalledTimes(1);
+	});
+
+	it('selectJtcCategory는 이미 같은 카테고리면 아무것도 하지 않고 안내만 해요', async () => {
+		vi.mocked(guildJtc.getJtcSettings).mockResolvedValue({ categoryId: 'cat', markerChannelId: 'old-m' } as never);
+		const interaction = makeInteraction('channel', ['cat']);
+		const { services } = await run('selectJtcCategory', interaction);
+		expect(confirmInFollowUp).not.toHaveBeenCalled();
+		expect(services.tempVoiceService.setupMarkerChannel).not.toHaveBeenCalled();
+		expect(interaction.followUp).toHaveBeenCalledTimes(1);
+		expect(JSON.stringify(interaction.followUp.mock.calls)).toContain('이미 이 채널이 임시 음성 채널 만들기 채널이에요.');
+	});
+
+	it('selectJtcCategory는 기존 마커가 있고 다른 카테고리면 확인 뒤 생성하고 새 마커를 안내해요', async () => {
+		vi.mocked(guildJtc.getJtcSettings).mockResolvedValue({ categoryId: 'cat1', markerChannelId: 'old-m' } as never);
+		const finish = vi.fn().mockResolvedValue(undefined);
+		vi.mocked(confirmInFollowUp).mockResolvedValue({ confirmed: true, finish });
+		const interaction = makeInteraction('channel', ['cat2']);
+		const ctx = setup();
+		ctx.services.tempVoiceService.setupMarkerChannel.mockResolvedValue('new-m' as never);
+		await ctx.handler.run(interaction, { action: 'selectJtcCategory' });
+		expect(confirmInFollowUp).toHaveBeenCalledWith(
+			interaction,
+			expect.objectContaining({
+				title: '임시 음성 채널 생성 채널을 바꿀까요?',
+				confirmLabel: '바꾸기',
+				body: expect.stringContaining('<#old-m>')
+			})
+		);
+		expect(vi.mocked(confirmInFollowUp).mock.calls[0]![1].body).toContain('<#cat2>');
+		expect(ctx.services.tempVoiceService.setupMarkerChannel).toHaveBeenCalledWith('g1', 'cat2');
+		expect(finish).toHaveBeenCalledTimes(1);
+		expect(JSON.stringify(finish.mock.calls)).toContain('<#new-m>');
+		expect(interaction.followUp).not.toHaveBeenCalled();
+	});
+
+	it('selectJtcCategory는 변경 확인을 취소하면 생성하지 않고, 실패하면 로그와 followUp 안내를 남겨요', async () => {
+		vi.mocked(guildJtc.getJtcSettings).mockResolvedValue({ categoryId: 'cat1', markerChannelId: 'old-m' } as never);
+		vi.mocked(confirmInFollowUp).mockResolvedValue({ confirmed: false, reason: 'cancelled' });
+		const cancelled = await run('selectJtcCategory', makeInteraction('channel', ['cat2']));
+		expect(cancelled.services.tempVoiceService.setupMarkerChannel).not.toHaveBeenCalled();
+		const finish = vi.fn().mockResolvedValue(undefined);
+		vi.mocked(confirmInFollowUp).mockResolvedValue({ confirmed: true, finish });
+		const interaction = makeInteraction('channel', ['cat2']);
+		const ctx = setup();
+		ctx.services.tempVoiceService.setupMarkerChannel.mockRejectedValue(new Error('x'));
+		await ctx.handler.run(interaction, { action: 'selectJtcCategory' });
+		expect(ctx.services.logger.error).toHaveBeenCalledTimes(1);
+		expect(interaction.followUp).toHaveBeenCalledTimes(1);
+		expect(finish).not.toHaveBeenCalled();
 	});
 
 	it('selectJtcLimit은 숫자로 바꿔 저장해요', async () => {
@@ -390,7 +441,7 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 		expect(guildChatPolicy.setFeatureDefaultEnabled).toHaveBeenCalledWith(services.guildService, 'g1', 'ai', false);
 		expect(lastMode()).toBe('ai');
 		vi.clearAllMocks();
-		await run('selectAiMode', makeInteraction('string', ['on']));
+		await run('selectAiMode', makeInteraction('string', ['on']), { aiEnabled: true });
 		expect(guildChatPolicy.setFeatureDefaultEnabled).toHaveBeenCalledWith(expect.anything(), 'g1', 'ai', true);
 		vi.clearAllMocks();
 		await run('selectAiMode', makeInteraction('button'));
@@ -447,12 +498,44 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 		}
 	});
 
-	it('카운팅 채널 지정과 끄기는 기록을 새로 시작해요', async () => {
-		const set = await run('selectCountingChannel', makeInteraction('channel', ['ch9']));
+	it('카운팅을 처음 켜면 기록을 새로 시작하고, 끄면 기록을 남겨요', async () => {
+		const set = await run('selectCountingChannel', makeInteraction('channel', ['ch9']), { countingEnabled: false, countingChannelId: null });
 		expect(guildChatPolicy.setCountingChannel).toHaveBeenCalledWith(set.services.guildService, 'g1', 'ch9');
 		expect(set.services.countingState.reset).toHaveBeenCalledWith('g1');
 		const off = await run('disableCounting', makeInteraction('button'));
 		expect(guildChatPolicy.setCountingEnabled).toHaveBeenCalledWith(off.services.guildService, 'g1', false);
-		expect(off.services.countingState.reset).toHaveBeenCalledWith('g1');
+		expect(off.services.countingState.reset).not.toHaveBeenCalled();
+	});
+
+	it('같은 카운팅 채널을 다시 고르면 기록을 건드리지 않아요', async () => {
+		vi.mocked(confirmInFollowUp).mockClear();
+		const same = await run('selectCountingChannel', makeInteraction('channel', ['ch9']), { countingEnabled: true, countingChannelId: 'ch9' });
+		expect(same.services.countingState.reset).not.toHaveBeenCalled();
+		expect(confirmInFollowUp).not.toHaveBeenCalled();
+		const resume = await run('selectCountingChannel', makeInteraction('channel', ['ch9']), { countingEnabled: false, countingChannelId: 'ch9' });
+		expect(resume.services.countingState.reset).not.toHaveBeenCalled();
+	});
+
+	it('켜져 있는 카운팅을 다른 채널로 옮기면 확인 후에만 기록을 지워요', async () => {
+		vi.mocked(confirmInFollowUp).mockResolvedValue({ confirmed: false, reason: 'cancelled' });
+		const cancel = await run('selectCountingChannel', makeInteraction('channel', ['ch2']), { countingEnabled: true, countingChannelId: 'ch1' });
+		expect(cancel.services.countingState.reset).not.toHaveBeenCalled();
+		const finish = vi.fn();
+		vi.mocked(confirmInFollowUp).mockResolvedValue({ confirmed: true, finish });
+		const ok = await run('selectCountingChannel', makeInteraction('channel', ['ch2']), { countingEnabled: true, countingChannelId: 'ch1' });
+		expect(ok.services.countingState.reset).toHaveBeenCalledWith('g1');
+		expect(finish).toHaveBeenCalledTimes(1);
+	});
+
+	it('AI 서버 기본값은 켤 때만 확인하고, 이미 켜져 있으면 묻지 않아요', async () => {
+		vi.mocked(confirmInFollowUp).mockResolvedValue({ confirmed: false, reason: 'cancelled' });
+		vi.clearAllMocks();
+		await run('selectAiMode', makeInteraction('string', ['on']), { aiEnabled: false });
+		expect(guildChatPolicy.setFeatureDefaultEnabled).not.toHaveBeenCalled();
+		const finish = vi.fn();
+		vi.mocked(confirmInFollowUp).mockResolvedValue({ confirmed: true, finish });
+		await run('selectAiMode', makeInteraction('string', ['on']), { aiEnabled: false });
+		expect(guildChatPolicy.setFeatureDefaultEnabled).toHaveBeenCalledWith(expect.anything(), 'g1', 'ai', true);
+		expect(finish).toHaveBeenCalledTimes(1);
 	});
 });

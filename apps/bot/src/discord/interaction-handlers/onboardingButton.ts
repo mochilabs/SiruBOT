@@ -3,6 +3,8 @@ import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework
 import { emoji } from '@sirubot/utils';
 import { MessageFlags, PermissionFlagsBits, type ButtonInteraction } from 'discord.js';
 import { openSettingsPanel } from '../../features/music/index.ts';
+import { AI_ENABLE_CONFIRM } from '../../lib/aiEnableConfirm.ts';
+import { confirmInFollowUp } from '../../lib/confirmation.ts';
 import { notice } from '../../lib/notice.ts';
 import * as guildChatPolicy from '../../services/guildSettings/chatPolicy.ts';
 import { onboardingId } from '../customIds.ts';
@@ -65,7 +67,17 @@ export class OnboardingButtonHandler extends InteractionHandler {
 			await replyRefusal(interaction, guildId);
 			return;
 		}
-		await guildChatPolicy.setFeatureDefaultEnabled(this.container.guildService, guildId, 'ai', enabled);
+		if (enabled) {
+			await interaction.deferUpdate();
+			const result = await confirmInFollowUp(interaction, AI_ENABLE_CONFIRM);
+			if (!result.confirmed) return;
+			await guildChatPolicy.setFeatureDefaultEnabled(this.container.guildService, guildId, 'ai', true);
+			recordOnboardingUsage(guildId, 'step.ai-toggle');
+			await interaction.editReply({ components: [await buildSetupCard(guildId, true)] });
+			await result.finish(notice(`${emoji('robot')} AI 채팅을 켰어요.`));
+			return;
+		}
+		await guildChatPolicy.setFeatureDefaultEnabled(this.container.guildService, guildId, 'ai', false);
 		recordOnboardingUsage(guildId, 'step.ai-toggle');
 		await interaction.update({ components: [await buildSetupCard(guildId, true)] });
 	}

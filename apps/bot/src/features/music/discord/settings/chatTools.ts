@@ -1,6 +1,8 @@
 import { emoji } from '@sirubot/utils';
 import type { Guild } from '@sirubot/prisma';
 import { ButtonBuilder, ButtonStyle, ChannelSelectMenuBuilder, ChannelType } from 'discord.js';
+import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
+import { notice } from '../../../../lib/notice.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
 import { readChannelToggle, resolveChannelToggle, type ChatToolName } from '../../../../services/guildSettings/types.ts';
 import type { SettingsContext, SettingsEntry } from './types.ts';
@@ -45,9 +47,30 @@ export const chatToolsActions = {
 		mode: 'chatTools',
 		apply: async ({ interaction, guildId, services }) => {
 			if (!interaction.isChannelSelectMenu()) return;
-			await guildChatPolicy.setCountingChannel(services.guildService, guildId, interaction.values[0]);
+			const channelId = interaction.values[0];
+			const guild = await services.guildService.getGuild(guildId);
+			if (guild.countingEnabled && guild.countingChannelId === channelId) {
+				return { notice: `${emoji('info')} 이미 <#${channelId}> 채널에서 카운팅 중이에요. 기록은 그대로예요.` };
+			}
+			if (guild.countingChannelId === channelId) {
+				await guildChatPolicy.setCountingChannel(services.guildService, guildId, channelId);
+				return { notice: `${emoji('crown')} <#${channelId}> 채널에서 카운팅을 다시 시작해요. 이전 기록을 이어가요.` };
+			}
+			if (guild.countingEnabled) {
+				const result = await confirmInFollowUp(interaction, {
+					title: '카운팅 채널을 바꿀까요?',
+					body: `<#${guild.countingChannelId}> 대신 <#${channelId}> 채널에서 숫자를 세요.\n지금까지의 기록(현재 숫자와 최고 기록)은 0으로 새로 시작하고 되돌릴 수 없어요.`,
+					confirmLabel: '바꾸고 기록 초기화'
+				});
+				if (!result.confirmed) return;
+				await guildChatPolicy.setCountingChannel(services.guildService, guildId, channelId);
+				await services.countingState.reset(guildId);
+				await result.finish(notice(`${emoji('crown')} <#${channelId}> 채널에서 1부터 차례로 숫자를 세어요. 기록은 0으로 새로 시작했어요.`));
+				return;
+			}
+			await guildChatPolicy.setCountingChannel(services.guildService, guildId, channelId);
 			await services.countingState.reset(guildId);
-			return { notice: `${emoji('crown')} <#${interaction.values[0]}> 채널에서 1부터 차례로 숫자를 세어요. 기록은 0으로 새로 시작했어요.` };
+			return { notice: `${emoji('crown')} <#${channelId}> 채널에서 1부터 차례로 숫자를 세어요. 기록은 0으로 새로 시작했어요.` };
 		},
 		control: {
 			screen: 'chatTools',
@@ -62,7 +85,7 @@ export const chatToolsActions = {
 		mode: 'chatTools',
 		apply: async ({ guildId, services }) => {
 			await guildChatPolicy.setCountingEnabled(services.guildService, guildId, false);
-			await services.countingState.reset(guildId);
+			return { notice: `${emoji('info')} 카운팅을 껐어요. 기록은 남겨 뒀어요. 같은 채널을 다시 고르면 이어서 세요.` };
 		},
 		control: {
 			screen: 'chatTools',

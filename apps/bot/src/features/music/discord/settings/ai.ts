@@ -1,5 +1,6 @@
 import { emoji, WARN_COLOR } from '@sirubot/utils';
 import { ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
+import { AI_ENABLE_CONFIRM } from '../../../../lib/aiEnableConfirm.ts';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { notice } from '../../../../lib/notice.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
@@ -16,7 +17,15 @@ export const aiActions = {
 		mode: 'ai',
 		apply: async ({ interaction, guildId, services }) => {
 			if (!interaction.isStringSelectMenu()) return;
-			await guildChatPolicy.setFeatureDefaultEnabled(services.guildService, guildId, 'ai', interaction.values[0] === 'on');
+			const enable = interaction.values[0] === 'on';
+			if (enable && !readChannelToggle(await services.guildService.getGuild(guildId), 'ai').enabled) {
+				const result = await confirmInFollowUp(interaction, AI_ENABLE_CONFIRM);
+				if (!result.confirmed) return;
+				await guildChatPolicy.setFeatureDefaultEnabled(services.guildService, guildId, 'ai', true);
+				await result.finish(notice(`${emoji('robot')} AI 채팅을 서버 기본값으로 켰어요.`));
+				return;
+			}
+			await guildChatPolicy.setFeatureDefaultEnabled(services.guildService, guildId, 'ai', enable);
 		},
 		control: {
 			screen: 'ai',
