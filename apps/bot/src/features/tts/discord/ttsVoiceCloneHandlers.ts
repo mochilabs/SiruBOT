@@ -2,10 +2,12 @@ import { UserError } from '@sapphire/framework';
 import type { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { MessageFlags, type Attachment, type AutocompleteInteraction, type ChatInputCommandInteraction } from 'discord.js';
+import { confirm } from '../../../lib/confirmation.ts';
 import { notice } from '../../../lib/notice.ts';
 import { isOwner } from '../../../lib/owners.ts';
 import { truncateText } from '../../../lib/text.ts';
 import { TtsError, ttsErrorMessage, type TtsVoice, type TtsVoiceVisibility } from '../application/ttsService.ts';
+import { cloneConsentOptions, deleteVoiceOptions, publicVisibilityOptions, TTS_VOICE_VISIBILITY_LABELS } from './ttsVoiceConsent.ts';
 
 export type TtsVoiceSubcommand = 'clone' | 'edit' | 'delete' | 'list';
 
@@ -15,10 +17,10 @@ const CLONE_AUDIO_EXTENSIONS = /\.(wav|mp3|ogg|oga|opus|flac|aac|m4a|mp4)$/i;
 const LANGUAGE_LIST = /^[a-z]{2}(\s*,\s*[a-z]{2})*$/i;
 const AUTOCOMPLETE_LIMIT = 25;
 
+export const TTS_CLONE_CONSENT_VERSION = 1;
+
 export const TTS_CLONE_RESPONSIBILITY_NOTICE =
 	'-# 다른 사람의 목소리는 그 사람의 동의를 받은 경우에만 복제해 주세요. 복제한 음성을 어떻게 쓰는지에 대한 책임은 만든 사람에게 있어요.';
-
-const VISIBILITY_LABELS: Record<TtsVoiceVisibility, string> = { private: '나만 쓰기', public: '모두에게 공개' };
 
 function fail(identifier: string, message: string): never {
 	throw new UserError({ identifier, message: `${emoji('error')} ${message}`, context: { ephemeral: true } });
@@ -35,14 +37,17 @@ function readVisibility(interaction: ChatInputCommandInteraction<'cached'>): Tts
 }
 
 function voiceLine(voice: TtsVoice): string {
-	const visibility = voice.visibility ? VISIBILITY_LABELS[voice.visibility] : '';
+	const visibility = voice.visibility ? TTS_VOICE_VISIBILITY_LABELS[voice.visibility] : '';
 	return `• **${voice.name}** · ${[visibility, voice.languages.join(', ')].filter(Boolean).join(' · ')}\n-# \`${voice.id}\``;
 }
 
-async function downloadAudio(attachment: Attachment): Promise<Blob> {
+function validateAttachment(attachment: Attachment): void {
 	const looksLikeAudio = attachment.contentType?.startsWith('audio/') || CLONE_AUDIO_EXTENSIONS.test(attachment.name);
 	if (!looksLikeAudio) fail('tts_clone_not_audio', '오디오 파일만 복제할 수 있어요. WAV, MP3, OGG, FLAC 파일을 올려 주세요.');
 	if (attachment.size > CLONE_AUDIO_MAX_BYTES) fail('tts_clone_too_large', ttsErrorMessage(new TtsError('audio_too_large', '')));
+}
+
+async function fetchAudio(attachment: Attachment): Promise<Blob> {
 	let res: Response;
 	try {
 		res = await fetch(attachment.url, { signal: AbortSignal.timeout(CLONE_DOWNLOAD_TIMEOUT_MS) });
@@ -85,7 +90,20 @@ export async function handleTtsVoice(
 		if (languagesRaw && !LANGUAGE_LIST.test(languagesRaw))
 			fail('tts_clone_languages', '언어는 ko, en, ja처럼 두 글자 코드를 쉼표로 이어서 적어 주세요.');
 		const attachment = interaction.options.getAttachment('audio', true);
-		const audio = await downloadAudio(attachment);
+		validateAttachment(attachment);
+		const visibility = readVisibility(interaction);
+		const consent = await confirm(
+			interaction,
+			cloneConsentOptions({ name, filename: attachment.name, sizeBytes: attachment.size, visibility, languages: languagesRaw })
+		);
+		if (!consent.confirmed) return;
+		services.logger.info(`[tts] clone consent accepted (v${TTS_CLONE_CONSENT_VERSION}, visibility ${visibility ?? 'private'})`);
+		const finish = (content: string) => consent.finish(notice(content));
+		const audio = await fetchAudio(attachment).catch(async (error: unknown) => {
+			await finish(error instanceof UserError ? error.message : `${emoji('error')} 올린 파일을 받지 못했어요.`);
+			return null;
+		});
+		if (!audio) return;
 		const voice = await tts
 			.cloneVoice({
 				audio,
@@ -93,11 +111,15 @@ export async function handleTtsVoice(
 				name,
 				ownerUserId: userId,
 				languages: languagesRaw ? languagesRaw.split(',').map((code) => code.trim().toLowerCase()) : undefined,
-				visibility: readVisibility(interaction),
+				visibility,
 				referenceText: interaction.options.getString('reference_text')?.trim() || undefined
 			})
-			.catch((error: unknown) => failFromTts('tts_clone', error));
-		await reply(
+			.catch(async (error: unknown) => {
+				await finish(`${emoji('error')} ${ttsErrorMessage(error)}`);
+				return null;
+			});
+		if (!voice) return;
+		await finish(
 			[
 				`${emoji('speech')} 복제 음성 **${voice.name}**을(를) 만들었어요. \`/tts 설정\`에서 고르거나 \`/tts 말하기\`의 음성으로 쓸 수 있어요.`,
 				voiceLine(voice),
@@ -109,8 +131,16 @@ export async function handleTtsVoice(
 
 	const voiceId = interaction.options.getString('voice', true);
 	if (subcommand === 'delete') {
-		await tts.deleteVoice(voiceId, requester).catch((error: unknown) => failFromTts('tts_clone_delete', error));
-		await reply(`${emoji('speech')} 복제 음성을 지웠어요. 이 음성을 고른 설정은 기본 음성으로 읽어요.`);
+		const target = (await tts.listVoices({ userId, includePrivate: requester.isAdmin })).find((voice) => voice.id === voiceId);
+		const answer = await confirm(interaction, deleteVoiceOptions(target, !target || target.ownerUserId === userId));
+		if (!answer.confirmed) return;
+		try {
+			await tts.deleteVoice(voiceId, requester);
+		} catch (error) {
+			await answer.finish(notice(`${emoji('error')} ${ttsErrorMessage(error)}`));
+			return;
+		}
+		await answer.finish(notice(`${emoji('speech')} 복제 음성을 지웠어요. 이 음성을 고른 설정은 기본 음성으로 읽어요.`));
 		return;
 	}
 
@@ -121,8 +151,24 @@ export async function handleTtsVoice(
 	};
 	if (!patch.name && !patch.visibility && !patch.referenceText)
 		fail('tts_clone_edit_empty', '바꿀 이름, 공개 범위, 대본 중 하나 이상을 입력해 주세요.');
-	const updated = await tts.updateVoice(voiceId, requester, patch).catch((error: unknown) => failFromTts('tts_clone_edit', error));
-	await reply(`${emoji('speech')} 복제 음성을 수정했어요.${updated ? `\n${voiceLine(updated)}` : ''}`);
+	let finishEdit: (content: string) => Promise<unknown> = reply;
+	if (patch.visibility === 'public') {
+		const current = (await tts.listVoices({ userId, includePrivate: requester.isAdmin })).find((voice) => voice.id === voiceId);
+		if (current?.visibility !== 'public') {
+			const answer = await confirm(interaction, publicVisibilityOptions(patch.name ?? current?.name ?? '이 음성'));
+			if (!answer.confirmed) return;
+			finishEdit = (content) => answer.finish(notice(content));
+		}
+	}
+	let updated: TtsVoice | null;
+	try {
+		updated = await tts.updateVoice(voiceId, requester, patch);
+	} catch (error) {
+		if (finishEdit === reply) failFromTts('tts_clone_edit', error);
+		await finishEdit(`${emoji('error')} ${ttsErrorMessage(error)}`);
+		return;
+	}
+	await finishEdit(`${emoji('speech')} 복제 음성을 수정했어요.${updated ? `\n${voiceLine(updated)}` : ''}`);
 }
 
 function matches(voice: TtsVoice, typed: string): boolean {

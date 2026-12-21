@@ -382,6 +382,36 @@ describe('TtsService voice cloning', () => {
 	});
 });
 
+describe('TtsService owned clones', () => {
+	const voices = [
+		{ id: 'c:1', name: 'a', kind: 'clone', owner_user_id: 'u1' },
+		{ id: 'c:2', name: 'b', kind: 'clone', owner_user_id: 'u1' },
+		{ id: 'c:3', name: 'c', kind: 'clone', owner_user_id: 'u2' },
+		{ id: 'p:1', name: 'preset', kind: 'preset' }
+	];
+
+	it('내 복제 음성만 골라서 모두 지우고, 이미 없는 것은 지운 것으로 세요', async () => {
+		fetchMock.mockImplementationOnce(async () => respondJson(200, { voices }));
+		fetchMock.mockImplementationOnce(async () => new Response(null, { status: 204 }));
+		fetchMock.mockImplementationOnce(async () => errorEnvelope(404, 'clone_not_found'));
+		const result = await service().deleteOwnedClones('u1');
+		expect(result).toEqual({ deleted: 2, failed: 0 });
+		expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit)?.method === 'DELETE')).toHaveLength(2);
+	});
+
+	it('일부가 실패해도 나머지는 계속 지우고 실패 수를 알려줘요', async () => {
+		fetchMock.mockImplementationOnce(async () => respondJson(200, { voices }));
+		fetchMock.mockImplementationOnce(async () => errorEnvelope(500, 'boom'));
+		fetchMock.mockImplementationOnce(async () => new Response(null, { status: 204 }));
+		expect(await service().deleteOwnedClones('u1')).toEqual({ deleted: 1, failed: 1 });
+	});
+
+	it('목록 조회가 실패하면 0개로 착각하지 않고 오류를 던져요', async () => {
+		fetchMock.mockImplementationOnce(async () => errorEnvelope(503, 'warming_up'));
+		await expect(service().deleteOwnedClones('u1')).rejects.toBeInstanceOf(TtsError);
+	});
+});
+
 describe('ttsErrorMessage', () => {
 	it('has a generic fallback for unknown codes and non-TTS errors', () => {
 		expect(ttsErrorMessage(new TtsError('weird', 'x'))).toContain('문제가 생겼어요');
