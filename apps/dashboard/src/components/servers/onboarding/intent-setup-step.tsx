@@ -6,7 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
 import { Field } from "@/components/primitives/field";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { useGuildChannels, useGuildSettings } from "@/hooks/use-guild-settings";
 import { ApiError, toApiError } from "@/lib/api-error";
@@ -203,33 +203,25 @@ const SETUPS: Record<OnboardingIntentId, (props: SetupProps) => React.ReactNode>
 
 interface IntentSetupStepProps extends SetupProps {
 	intent: OnboardingIntentId;
-	last: boolean;
-	onNext: () => void;
 }
 
-export function IntentSetupStep({ intent, last, onNext, ...setup }: IntentSetupStepProps) {
+export function IntentSetupStep({ intent, ...setup }: IntentSetupStepProps) {
 	const { label, description } = getOnboardingIntent(intent);
 	const Icon = INTENT_ICONS[intent];
 	const Setup = SETUPS[intent];
 	return (
 		<div className="flex flex-col gap-5">
 			<div className="flex flex-col items-center gap-1 text-center">
-				<span aria-hidden className="mb-2 flex size-12 items-center justify-center rounded-control bg-surface-3 text-primary-text">
-					<Icon size={24} />
-				</span>
-				<h2 className="text-xl font-bold text-foreground">{label}</h2>
+				<div className="flex items-center gap-3">
+					<span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-control bg-surface-3 text-primary-text">
+						<Icon size={20} />
+					</span>
+					<h2 className="text-xl font-bold text-foreground">{label}</h2>
+				</div>
 				<p className="text-sm text-muted-foreground">{description}</p>
 			</div>
 			<div className="rounded-card bg-card p-4 shadow-sm sm:p-6">
 				<Setup {...setup} />
-			</div>
-			<div className="flex items-center justify-between gap-3">
-				<Button variant="ghost" onClick={onNext} className="pointer-coarse:min-h-11">
-					건너뛰기
-				</Button>
-				<Button variant="cta" onClick={onNext} className="pointer-coarse:min-h-11">
-					{last ? "마치기" : "다음"}
-				</Button>
 			</div>
 		</div>
 	);

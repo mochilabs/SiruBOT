@@ -1,19 +1,16 @@
 import { ONBOARDING_INTENTS, type OnboardingIntentId } from "@sirubot/utils/onboarding";
 import { Check } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { INTENT_ICONS } from "./intent-icons";
 
 interface IntentStepProps {
 	selected: readonly OnboardingIntentId[];
-	saving: boolean;
 	onToggle: (id: OnboardingIntentId) => void;
-	onNext: () => void;
 }
 
-export function IntentStep({ selected, saving, onToggle, onNext }: IntentStepProps) {
+export function IntentStep({ selected, onToggle }: IntentStepProps) {
 	return (
 		<div className="flex flex-col gap-5">
 			<div className="space-y-1 text-center">
@@ -55,9 +52,6 @@ export function IntentStep({ selected, saving, onToggle, onNext }: IntentStepPro
 					);
 				})}
 			</div>
-			<Button variant="cta" size="lg" loading={saving} disabled={selected.length === 0} onClick={onNext} className="w-full pointer-coarse:min-h-11">
-				다음
-			</Button>
 		</div>
 	);
 }

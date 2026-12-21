@@ -1,23 +1,24 @@
 import Link from "next/link";
-import { getOnboardingIntent, type OnboardingIntentId } from "@sirubot/utils/onboarding";
+import { getOnboardingIntent } from "@sirubot/utils/onboarding";
 import { Check, Circle } from "lucide-react";
 
-import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { countOnboardingProgress, type OnboardingIntentProgress } from "../onboarding-progress";
 
+import { Celebration } from "./celebration";
+
 interface DoneStepProps {
 	guildId: string;
-	intents: readonly OnboardingIntentId[];
 	progress: OnboardingIntentProgress[];
 }
 
-export function DoneStep({ guildId, intents, progress }: DoneStepProps) {
+export function DoneStep({ guildId, progress }: DoneStepProps) {
 	const { done, total } = countOnboardingProgress(progress);
 	return (
 		<div className="flex flex-col gap-5">
-			<div className="space-y-1 text-center">
+			<div className="flex flex-col items-center gap-1 text-center">
+				<Celebration />
 				<h2 className="text-xl font-bold text-foreground">{total > 0 && done === total ? "준비가 끝났어요" : "기본 설정이 끝났어요"}</h2>
 				{total > 0 && <p className="text-sm text-muted-foreground">{total}개 중 {done}개를 마쳤어요. 남은 건 언제든 이어서 할 수 있어요.</p>}
 			</div>
@@ -41,16 +42,6 @@ export function DoneStep({ guildId, intents, progress }: DoneStepProps) {
 						</ul>
 					</section>
 				))}
-			</div>
-			<div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-				<Link href={`/servers/${guildId}`} className={buttonVariants({ variant: "cta", className: "pointer-coarse:min-h-11" })}>
-					기능 목록으로
-				</Link>
-				{intents.includes("music") && (
-					<Link href={`/player/${guildId}`} className={buttonVariants({ variant: "secondary", className: "pointer-coarse:min-h-11" })}>
-						웹 플레이어 열기
-					</Link>
-				)}
 			</div>
 		</div>
 	);

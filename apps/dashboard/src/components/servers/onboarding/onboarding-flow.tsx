@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { type OnboardingIntentId, sanitizeIntents } from "@sirubot/utils/onboarding";
 import { ArrowLeft } from "lucide-react";
 
 import { type SlideDirection,SlideSwap } from "@/components/motion/primitives";
 import { NavbarContextPortal } from "@/components/navbar/navbar-slots";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useServerOnboarding } from "@/hooks/use-server-onboarding";
 import { useServerSummary } from "@/hooks/use-server-summary";
 import { notifyApiError } from "@/lib/notify";
+import { cn } from "@/lib/utils";
 
 import { getOnboardingProgress } from "../onboarding-progress";
 
@@ -18,6 +20,7 @@ import { BotWaitStep } from "./bot-wait-step";
 import { DoneStep } from "./done-step";
 import { IntentSetupStep } from "./intent-setup-step";
 import { IntentStep } from "./intent-step";
+import { StepActionBar } from "./step-action-bar";
 import { StepDots } from "./step-dots";
 
 export const BOT_WAIT_LIMIT_MS = 15_000;
@@ -93,7 +96,7 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 
 	const renderStage = () => {
 		if (stage.kind === "wait") return <BotWaitStep expired={waitExpired} onRetry={() => setWaitExpired(false)} />;
-		if (stage.kind === "intents") return <IntentStep selected={selected} saving={saving} onToggle={toggle} onNext={() => void submitIntents()} />;
+		if (stage.kind === "intents") return <IntentStep selected={selected} onToggle={toggle} />;
 		if (!summary.data) {
 			return (
 				<div role="status" aria-label="불러오고 있어요" className="flex flex-col gap-3">
@@ -109,19 +112,61 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 				<IntentSetupStep
 					guildId={guildId}
 					intent={intent}
-					last={stage.index + 1 >= selected.length}
 					summary={summary.data}
 					patchSummary={summary.patch}
 					reloadSummary={summary.reload}
-					onNext={() => nextAfterSetup(stage.index)}
 				/>
 			);
 		}
-		return <DoneStep guildId={guildId} intents={selected} progress={getOnboardingProgress(selected, summary.data)} />;
+		return <DoneStep guildId={guildId} progress={getOnboardingProgress(selected, summary.data)} />;
 	};
 
+	const renderActions = () => {
+		if (stage.kind === "intents") {
+			return (
+				<>
+					<span />
+					<Button variant="cta" loading={saving} disabled={selected.length === 0} onClick={() => void submitIntents()} className="min-w-24 pointer-coarse:min-h-11">
+						다음
+					</Button>
+				</>
+			);
+		}
+		if (stage.kind === "setup") {
+			const next = () => nextAfterSetup(stage.index);
+			return (
+				<>
+					<Button variant="ghost" onClick={next} className="pointer-coarse:min-h-11">
+						건너뛰기
+					</Button>
+					<Button variant="cta" onClick={next} className="min-w-24 pointer-coarse:min-h-11">
+						{stage.index + 1 >= selected.length ? "마치기" : "다음"}
+					</Button>
+				</>
+			);
+		}
+		if (stage.kind === "done") {
+			return (
+				<>
+					{selected.includes("music") ? (
+						<Link href={`/player/${guildId}`} className={buttonVariants({ variant: "ghost", className: "pointer-coarse:min-h-11" })}>
+							웹 플레이어 열기
+						</Link>
+					) : (
+						<span />
+					)}
+					<Link href={`/servers/${guildId}`} className={buttonVariants({ variant: "cta", className: "min-w-24 pointer-coarse:min-h-11" })}>
+						기능 목록으로
+					</Link>
+				</>
+			);
+		}
+		return null;
+	};
+	const actions = renderActions();
+
 	return (
-		<div className="mx-auto flex w-full max-w-xl flex-col gap-6 pt-4 sm:pt-8">
+		<div className={cn("mx-auto flex w-full max-w-xl flex-col gap-6 pt-4 sm:pt-8", actions && "pb-24")}>
 			<NavbarContextPortal>
 				<div className="min-w-0">{switcher}</div>
 			</NavbarContextPortal>
@@ -138,6 +183,7 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 			<SlideSwap slideKey={stageKey(stage)} direction={direction}>
 				{renderStage()}
 			</SlideSwap>
+			{actions && <StepActionBar>{actions}</StepActionBar>}
 		</div>
 	);
 }
