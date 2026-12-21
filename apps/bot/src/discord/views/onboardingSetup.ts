@@ -71,6 +71,14 @@ function addSection(container: ContainerBuilder, intent: OnboardingIntent, optio
 			container.addActionRowComponents(
 				channelSelect(onboardingId.encode('welcome-channel'), '환영 메시지 채널 선택', options.state.welcomeChannelId)
 			);
+			if (options.state.welcomeChannelId) {
+				row.addComponents(
+					new ButtonBuilder()
+						.setCustomId(onboardingId.encode('welcome-disable'))
+						.setLabel('환영 메시지 끄기')
+						.setStyle(ButtonStyle.Secondary)
+				);
+			}
 		} else if (intent.id === 'ai') {
 			const turnOn = !options.state.aiEnabled;
 			row.addComponents(

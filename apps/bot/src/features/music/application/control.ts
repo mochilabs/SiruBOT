@@ -49,6 +49,8 @@ export interface MusicControlDeps<P extends PlayerPort> {
 	settings: {
 		saveVolume(guildId: string, volume: number): Promise<number>;
 		saveRepeat(guildId: string, mode: MusicRepeatMode): Promise<MusicRepeatMode>;
+		getRelated?(guildId: string): Promise<boolean>;
+		saveRelated?(guildId: string, enabled: boolean): Promise<boolean>;
 	};
 	mixer: {
 		clearNext(player: P): Promise<unknown>;
@@ -59,6 +61,7 @@ export interface MusicControlDeps<P extends PlayerPort> {
 		stopPlayback(player: P): Promise<unknown>;
 		removeController(player: P): Promise<unknown>;
 		playPrevious(player: P): Promise<TrackSummaryPort>;
+		onAutoplayChanged?(player: P, enabled: boolean): Promise<unknown>;
 	};
 }
 
@@ -67,6 +70,7 @@ export interface MusicControl {
 	pause(actor: Actor): Promise<{ paused: true }>;
 	resume(actor: Actor): Promise<{ resumed: true }>;
 	setRepeat(actor: Actor, mode: string): Promise<{ mode: MusicRepeatMode; playing: boolean }>;
+	setAutoplay(actor: Actor, enabled?: boolean): Promise<{ enabled: boolean }>;
 	seek(actor: Actor, positionMs: number): Promise<{ positionMs: number; track: TrackPort }>;
 	stop(actor: Actor): Promise<{ stopped: true }>;
 	skipNow(actor: Actor, options?: { to?: number }): Promise<{ skipped: true }>;
@@ -151,6 +155,23 @@ export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<
 				return savedMode;
 			});
 			return { mode: saved, playing: getPlayer(actor.guildId) !== undefined };
+		},
+
+		async setAutoplay(actor, enabled) {
+			await access.authorize(actor);
+			if (!settings.saveRelated) {
+				throw new AppError('internal', `${emoji('error')} 자동재생 설정을 변경할 수 없어요.`, { ephemeral: true });
+			}
+			const saved = await enqueueOperation(guildChains, actor.guildId, async () => {
+				const next = enabled ?? !(settings.getRelated ? await settings.getRelated(actor.guildId) : false);
+				const result = await settings.saveRelated!(actor.guildId, next);
+				const player = getPlayer(actor.guildId);
+				if (player && playback.onAutoplayChanged) {
+					await playback.onAutoplayChanged(player, result).catch(() => null);
+				}
+				return result;
+			});
+			return { enabled: saved };
 		},
 
 		async seek(actor, positionMs) {

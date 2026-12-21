@@ -5,7 +5,7 @@ import type { Guild } from '@sirubot/prisma';
 import { ComponentType } from 'discord.js';
 import { settingsId } from '../customIds.ts';
 import { musicNavDescription } from '../settings/core.ts';
-import { MUSIC_SUBPAGES, type SettingsScreen } from '../settings/types.ts';
+import { CHAT_TOOLS_SUBPAGES, MUSIC_SUBPAGES, type SettingsScreen } from '../settings/types.ts';
 import { settingsView } from './settings.ts';
 
 const GUILD = {
@@ -27,6 +27,14 @@ const GUILD = {
 	aiDisabledChannelIds: [],
 	disabledModules: [],
 	embedFixSites: [],
+	embedFixSuppressOriginal: false,
+	embedFixTranslateLang: 'off',
+	ttsEnabled: false,
+	ttsEnabledChannelIds: [],
+	ttsDisabledChannelIds: [],
+	ttsJoinAnnounce: false,
+	ttsLeaveAnnounce: false,
+	ttsAutoJoin: false,
 	flightEnabled: false,
 	flightEnabledChannelIds: [],
 	flightDisabledChannelIds: [],
@@ -83,7 +91,7 @@ describe('settings 뷰: 음악 하위 이동', () => {
 	});
 
 	it('chatTools 화면의 채팅 유틸 토글 버튼 4개는 한 줄에 놓여요', () => {
-		const buttonRows = rows('chatTools').filter((r) => r.components![0].type === ComponentType.Button && r.components!.length > 1);
+		const buttonRows = rows('chatTools').filter((r) => r.components![0].type === ComponentType.Button && r.components!.length === 4);
 		expect(buttonRows[0].components).toHaveLength(4);
 		expect(buttonRows[0].components!.map((c) => settingsId.decode(c.custom_id ?? '')?.action)).toEqual([
 			'toggleEmojiEnlarge',
@@ -91,6 +99,19 @@ describe('settings 뷰: 음악 하위 이동', () => {
 			'toggleEmbedFix',
 			'toggleFlight'
 		]);
+	});
+
+	it.each(CHAT_TOOLS_SUBPAGES)('%s 화면은 채팅 유틸 하위 이동 셀렉트가 있고 행이 5개 이하예요', (screen) => {
+		const view = settingsView(GUILD, screen).toJSON();
+		const actionRows = (view.components as unknown as Json[]).filter((c) => c.type === ComponentType.ActionRow);
+		const nav = actionRows[0].components![0];
+		expect(nav.custom_id).toBe(settingsId.encode('navigate'));
+		expect(nav.options!.map((o) => o.value)).toEqual([...CHAT_TOOLS_SUBPAGES]);
+		expect(nav.options!.filter((o) => o.default).map((o) => o.value)).toEqual([screen]);
+		expect(actionRows.length).toBeLessThanOrEqual(5);
+		expect(countAll(view as unknown as Json)).toBeLessThanOrEqual(40);
+		const last = actionRows.at(-1)!.components!;
+		expect(last.some((c) => c.custom_id === settingsId.encode('back'))).toBe(true);
 	});
 });
 

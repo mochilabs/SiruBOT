@@ -1,11 +1,26 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { UserError } from '@sapphire/framework';
 import { Subcommand } from '@sapphire/plugin-subcommands';
-import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import {
+	ActionRowBuilder,
+	ApplicationIntegrationType,
+	AutocompleteInteraction,
+	ButtonBuilder,
+	ButtonStyle,
+	ChatInputCommandInteraction,
+	ComponentType,
+	MessageFlags,
+	PermissionFlagsBits,
+	StringSelectMenuBuilder,
+	type ButtonInteraction,
+	type StringSelectMenuInteraction
+} from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { AppError } from '../../../../lib/appError.ts';
-import { confirmAction } from '../../../../lib/confirmation.ts';
+import { createComponentSession } from '../../../../lib/componentSession.ts';
+import { confirmAction, confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { notice } from '../../../../lib/notice.ts';
+import { truncateText } from '../../../../lib/text.ts';
 import { respondRolePanelNames } from '../autocomplete.ts';
 
 @ApplyOptions<Subcommand.Options>({
@@ -140,30 +155,146 @@ export class RolePanelCommand extends Subcommand {
 	}
 
 	/**
-	 * /rolepanel list — 이 서버의 역할 패널 목록.
+	 * /rolepanel list — 이 서버의 역할 패널 목록 관리 화면.
 	 */
 	public async chatInputList(interaction: ChatInputCommandInteraction<'cached'>) {
 		this.checkManagePermission(interaction);
 
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 
-		const panels = await this.container.rolePanelService.getPanels(interaction.guildId);
-		if (panels.length === 0) {
-			await interaction.editReply({
-				components: [notice(`${emoji('info')} 아직 역할 패널이 없어요. 대시보드에서 만들어 주세요.`)],
-				flags: [MessageFlags.IsComponentsV2]
-			});
-			return;
-		}
+		const V2 = [MessageFlags.IsComponentsV2] as MessageFlags.IsComponentsV2[];
+		const SELECT_ID = 'rolepanel-list-select';
+		const POST_ID = 'rolepanel-list-post';
+		const DELETE_ID = 'rolepanel-list-delete';
+		const load = () => this.container.rolePanelService.getPanels(interaction.guildId);
 
-		const lines = panels.map((panel) => {
-			const location = panel.channelId ? `<#${panel.channelId}>` : '미게시';
-			return `- **${panel.name}** · 역할 ${panel.buttons.length}개 · ${location} · 총 ${panel.clickCount}회 클릭`;
-		});
+		let panels = await load();
+		let selectedId: string | null = panels[0]?.id ?? null;
 
-		await interaction.editReply({
-			components: [notice(`### ${emoji('info')} 역할 패널 ${panels.length}개\n${lines.join('\n')}`)],
-			flags: [MessageFlags.IsComponentsV2]
+		const render = (banner?: string) => {
+			const selected = panels.find((panel) => panel.id === selectedId) ?? null;
+			const lines = [
+				`### ${emoji('info')} 역할 패널 (${panels.length})`,
+				panels.length === 0
+					? '아직 역할 패널이 없어요. 대시보드에서 만들어 주세요.'
+					: panels
+							.map((panel) => {
+								const location = panel.channelId ? `<#${panel.channelId}>` : '미게시';
+								return `- **${panel.name}** · 역할 ${panel.buttons.length}개 · ${location} · 총 ${panel.clickCount}회 클릭`;
+							})
+							.join('\n')
+			];
+			if (banner) lines.unshift(banner, '');
+			const view = notice(lines.join('\n'));
+			if (panels.length > 0) {
+				view.addActionRowComponents(
+					new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+						new StringSelectMenuBuilder()
+							.setCustomId(SELECT_ID)
+							.setPlaceholder('관리할 역할 패널을 골라요')
+							.addOptions(
+								panels.slice(0, 25).map((panel) => ({
+									label: truncateText(panel.name, 100),
+									description: truncateText(`역할 ${panel.buttons.length}개 · ${panel.channelId ? '게시됨' : '미게시'}`, 100),
+									value: panel.id,
+									default: panel.id === selected?.id
+								}))
+							)
+					)
+				);
+				view.addActionRowComponents(
+					new ActionRowBuilder<ButtonBuilder>().addComponents(
+						new ButtonBuilder().setCustomId(POST_ID).setLabel('이 채널에 게시').setStyle(ButtonStyle.Primary).setDisabled(!selected),
+						new ButtonBuilder().setCustomId(DELETE_ID).setLabel('삭제').setStyle(ButtonStyle.Danger).setDisabled(!selected)
+					)
+				);
+			}
+			return view;
+		};
+
+		const message = await interaction.editReply({ components: [render()], flags: V2, allowedMentions: { parse: [] } });
+		if (panels.length === 0) return;
+
+		const refresh = async (banner?: string) => {
+			panels = await load();
+			if (!panels.some((panel) => panel.id === selectedId)) selectedId = panels[0]?.id ?? null;
+			await interaction.editReply({ components: [render(banner)], flags: V2, allowedMentions: { parse: [] } });
+		};
+
+		createComponentSession<ButtonInteraction | StringSelectMenuInteraction>(message, {
+			owner: { userId: interaction.user.id },
+			time: 10 * 60_000,
+			idle: 3 * 60_000,
+			onCollect: async (component) => {
+				if (component.componentType === ComponentType.StringSelect) {
+					selectedId = component.values[0] ?? null;
+					await component.update({ components: [render()], flags: V2, allowedMentions: { parse: [] } });
+					return;
+				}
+				const target = panels.find((panel) => panel.id === selectedId);
+				if (!target) {
+					await component.deferUpdate();
+					await refresh(`${emoji('error')} 선택한 역할 패널을 찾지 못했어요.`);
+					return;
+				}
+				await component.deferUpdate();
+				if (component.customId === POST_ID) {
+					const movesChannel = Boolean(target.messageId && target.channelId && target.channelId !== interaction.channelId);
+					if (movesChannel) {
+						const answer = await confirmInFollowUp(component, {
+							title: '역할 패널을 다른 채널로 옮길까요?',
+							body: `"${target.name}" 패널이 <#${target.channelId}>에 게시되어 있어요. <#${interaction.channelId}>에 새로 게시하면 기존 메시지는 삭제돼요.`,
+							confirmLabel: '옮겨서 게시'
+						});
+						if (!answer.confirmed) return;
+						try {
+							const posted = await this.container.rolePanelService.publishPanel(interaction.guild, target.id, interaction.channelId);
+							await answer.finish(notice(`${emoji('success')} <#${posted?.channelId}> 채널에 역할 패널을 게시했어요.`));
+							await refresh();
+						} catch (error) {
+							await answer.finish(
+								notice(`${emoji('error')} ${error instanceof AppError ? error.message : '패널을 전송하지 못했어요.'}`)
+							);
+						}
+						return;
+					}
+					try {
+						const posted = await this.container.rolePanelService.publishPanel(interaction.guild, target.id, interaction.channelId);
+						await refresh(`${emoji('success')} <#${posted?.channelId}> 채널에 역할 패널을 게시했어요.`);
+					} catch (error) {
+						await refresh(`${emoji('error')} ${error instanceof AppError ? error.message : '패널을 전송하지 못했어요.'}`);
+					}
+					return;
+				}
+				if (component.customId === DELETE_ID) {
+					const answer = await confirmInFollowUp(component, {
+						title: `역할 패널 "${target.name}"을(를) 삭제할까요?`,
+						body: `${target.channelId ? `<#${target.channelId}>에 게시된 메시지도 함께 지워져요.\n` : ''}역할 ${target.buttons.length}개 설정이 사라지고, 대시보드의 같은 패널도 없어져요. 되돌릴 수 없어요.`,
+						confirmLabel: '삭제',
+						confirmStyle: 'danger'
+					});
+					if (!answer.confirmed) return;
+					try {
+						const deleted = await this.container.rolePanelService.deletePanel(interaction.guild, target.id);
+						await answer.finish(
+							notice(
+								deleted
+									? `${emoji('success')} 역할 패널 "${deleted.name}"을(를) 삭제했어요.`
+									: `${emoji('error')} 역할 패널을 찾을 수 없어요.`
+							)
+						);
+						await refresh();
+					} catch {
+						await answer.finish(notice(`${emoji('error')} 역할 패널을 삭제하지 못했어요.`));
+					}
+				}
+			},
+			onTimeout: async () => {
+				await interaction
+					.editReply({ components: [notice('이 화면은 시간이 지나 닫았어요. 다시 열려면 `/역할패널 목록`을 써 주세요.')], flags: V2 })
+					.catch(() => undefined);
+			},
+			logger: this.container.logger
 		});
 	}
 

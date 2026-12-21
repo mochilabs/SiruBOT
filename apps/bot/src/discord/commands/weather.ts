@@ -4,18 +4,41 @@ import { emoji } from '@sirubot/utils';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
 import type { WeatherResult, WeatherScope } from '@sirubot/utils/weather';
 import {
+	ActionRowBuilder,
 	ApplicationIntegrationType,
 	AttachmentBuilder,
 	AutocompleteInteraction,
+	ButtonBuilder,
+	ButtonStyle,
 	ChatInputCommandInteraction,
 	MessageFlags,
+	type ButtonInteraction,
 	type SlashCommandStringOption
 } from 'discord.js';
 import { clipChoiceName } from '../../lib/autocomplete.ts';
+import { createComponentSession } from '../../lib/componentSession.ts';
 import { fetchWeather, GatewayDomainError, type DataApiClient, type WeatherCardRequest } from '../../services/dataApiClient.ts';
 import { buildWeatherAltText, weatherImageView, weatherTextView } from '../views/weather.ts';
 
 const RECENT_LOCATION_LIMIT = 20;
+const WEATHER_SCOPES: Array<{ scope: WeatherScope; label: string }> = [
+	{ scope: 'now', label: '지금' },
+	{ scope: 'today', label: '오늘' },
+	{ scope: 'tomorrow', label: '내일' },
+	{ scope: 'week', label: '이번주' }
+];
+
+function weatherControlsRow(activeScope: WeatherScope): ActionRowBuilder<ButtonBuilder> {
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(
+		...WEATHER_SCOPES.map(({ scope, label }) =>
+			new ButtonBuilder()
+				.setCustomId(`weather-scope-${scope}`)
+				.setLabel(label)
+				.setStyle(scope === activeScope ? ButtonStyle.Primary : ButtonStyle.Secondary)
+		),
+		new ButtonBuilder().setCustomId('weather-refresh').setLabel('새로고침').setEmoji('🔄').setStyle(ButtonStyle.Secondary)
+	);
+}
 
 function toCardRequest(result: WeatherResult): WeatherCardRequest {
 	return {
@@ -162,14 +185,43 @@ export class WeatherCommand extends Command {
 
 		this.rememberLocation(interaction.channelId, location);
 
-		const image = await buildImageReply(this.container.dataApi, result);
-		if (image) {
-			await interaction.editReply({ files: image.files, components: [image.container], flags: [MessageFlags.IsComponentsV2] });
-			return;
-		}
-		await interaction.editReply({
-			components: [weatherTextView(result)],
-			flags: [MessageFlags.IsComponentsV2]
+		const renderPayload = async (nextScope: WeatherScope, res: WeatherResult, withControls: boolean) => {
+			const image = await buildImageReply(this.container.dataApi, res);
+			const container = image ? image.container : weatherTextView(res);
+			if (withControls) container.addActionRowComponents(weatherControlsRow(nextScope));
+			return {
+				files: image ? image.files : [],
+				attachments: [] as const,
+				components: [container],
+				flags: [MessageFlags.IsComponentsV2] as MessageFlags.IsComponentsV2[]
+			};
+		};
+
+		let currentScope: WeatherScope = scope;
+		let lastResult: WeatherResult = result;
+		const message = await interaction.editReply(await renderPayload(currentScope, lastResult, true));
+
+		createComponentSession<ButtonInteraction>(message, {
+			owner: { userId: interaction.user.id },
+			time: 5 * 60_000,
+			idle: 2 * 60_000,
+			onCollect: async (component) => {
+				await component.deferUpdate();
+				const nextScope: WeatherScope = component.customId.startsWith('weather-scope-')
+					? (component.customId.replace('weather-scope-', '') as WeatherScope)
+					: currentScope;
+				try {
+					lastResult = await fetchWeather(location, nextScope);
+					currentScope = nextScope;
+					await interaction.editReply(await renderPayload(currentScope, lastResult, true));
+				} catch {
+					// Keep the last rendered card on transient refresh errors.
+				}
+			},
+			onTimeout: async () => {
+				await interaction.editReply(await renderPayload(currentScope, lastResult, false)).catch(() => undefined);
+			},
+			logger: this.container.logger
 		});
 	}
 }

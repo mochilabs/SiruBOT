@@ -106,12 +106,13 @@ describe('controllerView action rows', () => {
 		mocks.chapterIndex.mockReturnValue(null);
 	});
 
-	it('대기열도 챕터도 없으면 빈 ActionRow를 보내지 않는다', () => {
+	it('대기열도 챕터도 없으면 기본 2줄 컨트롤러만 보낸다', () => {
 		const rows = actionRows(controllerJson());
 
 		expectValidActionRows(rows);
-		expect(rows).toHaveLength(1);
+		expect(rows).toHaveLength(2);
 		expect(rows[0]).toHaveLength(5);
+		expect(rows[1]).toHaveLength(5);
 	});
 
 	it('대기열이 미리보기(5곡)를 넘으면 대기열 보기 행을 추가한다', () => {
@@ -119,8 +120,8 @@ describe('controllerView action rows', () => {
 		const rows = actionRows(controllerJson());
 
 		expectValidActionRows(rows);
-		expect(rows).toHaveLength(2);
-		expect(rows[1]!.map((button) => button.custom_id)).toEqual(['controller:v1:queueView']);
+		expect(rows).toHaveLength(3);
+		expect(rows[2]!.map((button) => button.custom_id)).toEqual(['controller:v1:queueView']);
 	});
 
 	it('대기열이 5곡 이하이면 대기열 보기 버튼을 만들지 않는다', () => {
@@ -128,7 +129,7 @@ describe('controllerView action rows', () => {
 		const rows = actionRows(controllerJson());
 
 		expectValidActionRows(rows);
-		expect(rows).toHaveLength(1);
+		expect(rows).toHaveLength(2);
 	});
 
 	it('챕터가 있으면 챕터 행을 추가한다', () => {
@@ -136,9 +137,9 @@ describe('controllerView action rows', () => {
 		const rows = actionRows(controllerJson({ player: player({ chapters: CHAPTERS, chaptersTrackIdentifier: 'vid' }) }));
 
 		expectValidActionRows(rows);
-		expect(rows).toHaveLength(2);
-		expect(rows[1]!.map((menu) => menu.custom_id)).toEqual(['controller:v1:chapterPick']);
-		const menu = rows[1]![0] as PlainComponent & { options: { label: string; value: string }[]; placeholder: string };
+		expect(rows).toHaveLength(3);
+		expect(rows[2]!.map((menu) => menu.custom_id)).toEqual(['controller:v1:chapterPick']);
+		const menu = rows[2]![0] as PlainComponent & { options: { label: string; value: string }[]; placeholder: string };
 		expect(menu.options).toEqual([expect.objectContaining({ label: '1. 1장', value: '0:0:vid' })]);
 		expect(menu.placeholder).toBe('현재 1/1: 1장');
 	});
@@ -149,16 +150,16 @@ describe('controllerView action rows', () => {
 		const rows = actionRows(controllerJson({ player: player({ chapters: CHAPTERS }) }));
 
 		expectValidActionRows(rows);
-		expect(rows).toHaveLength(3);
-		expect(rows[1]!.map((menu) => menu.custom_id)).toEqual(['controller:v1:chapterPick']);
-		expect(rows[2]!.map((button) => button.custom_id)).toEqual(['controller:v1:queueView']);
+		expect(rows).toHaveLength(4);
+		expect(rows[2]!.map((menu) => menu.custom_id)).toEqual(['controller:v1:chapterPick']);
+		expect(rows[3]!.map((button) => button.custom_id)).toEqual(['controller:v1:queueView']);
 	});
 
 	it('카드 모드에서도 ActionRow 길이 제약을 지킨다', () => {
 		const rows = actionRows(controllerJson({ nowPlayingCardUrl: 'attachment://card.png' }));
 
 		expectValidActionRows(rows);
-		expect(rows).toHaveLength(1);
+		expect(rows).toHaveLength(2);
 	});
 
 	it('카드 모드에서는 노드·볼륨·추천 곡 footer와 대기열 텍스트를 카드에 맡긴다', () => {
@@ -166,7 +167,7 @@ describe('controllerView action rows', () => {
 		mocks.remaining.mockReturnValue(60_000);
 		const json = controllerJson({ nowPlayingCardUrl: 'attachment://card.png' });
 		expect(collectTexts(json)).toEqual([]);
-		expect(actionRows(json)).toHaveLength(1);
+		expect(actionRows(json)).toHaveLength(2);
 	});
 
 	it('카드 모드에서 대기열이 카드의 다음 곡 3개보다 길면 대기열 보기 버튼만 남긴다', () => {
@@ -370,6 +371,11 @@ describe('controllerView customId round trip', () => {
 			{ action: 'next' },
 			{ action: 'stop' },
 			{ action: 'repeat', mode: 'off' },
+			{ action: 'volume', direction: 'down' },
+			{ action: 'volume', direction: 'up' },
+			{ action: 'shuffle' },
+			{ action: 'autoplay' },
+			{ action: 'favorite' },
 			{ action: 'chapterPick' },
 			{ action: 'queueView' }
 		]);

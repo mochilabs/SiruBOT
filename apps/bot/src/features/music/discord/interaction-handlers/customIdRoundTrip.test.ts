@@ -8,7 +8,7 @@ import { SettingsModalHandler } from './settingsModal.ts';
 import { filterView } from '../views/filter.ts';
 import { settingsView, type SettingsMode } from '../views/settings.ts';
 import { crossfadeModal, jtcTemplateModal } from '../settings/modals.ts';
-import { SETTINGS_SCREENS, isMusicSubpage } from '../settings/types.ts';
+import { SETTINGS_SCREENS, isChatToolsSubpage, isMusicSubpage } from '../settings/types.ts';
 import { searchResults } from '../views/search.ts';
 import { playlistLibraryView } from '../views/playlist.ts';
 import { askPlaylistAdd } from '../views/play.ts';
@@ -172,7 +172,7 @@ describe('audio custom id round trips', () => {
 			if (!entry.control) continue;
 			expect(renderedActions(entry.control.screen), `${action} on ${entry.control.screen}`).toContain(action);
 			for (const other of SETTINGS_SCREENS.filter(
-				(screen) => screen !== entry.control!.screen && !(action === 'navigate' && isMusicSubpage(screen))
+				(screen) => screen !== entry.control!.screen && !(action === 'navigate' && (isMusicSubpage(screen) || isChatToolsSubpage(screen)))
 			)) {
 				expect(renderedActions(other), `${action} not on ${other}`).not.toContain(action);
 			}

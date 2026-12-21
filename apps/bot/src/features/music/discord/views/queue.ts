@@ -80,7 +80,23 @@ export function queueList({ player, page, totalPages, authorId, selectedIndex = 
 		.setLabel('선택한 곡 제거')
 		.setStyle(ButtonStyle.Danger);
 
-	containerComponent.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(jumpButton, removeButton));
+	const shuffleButton = new ButtonBuilder()
+		.setCustomId(queueViewId.encode('shuffle', { ownerId: authorId, page }))
+		.setDisabled(tracks.length < 2)
+		.setEmoji(emoji('shuffle'))
+		.setLabel('셔플')
+		.setStyle(ButtonStyle.Secondary);
+
+	const clearButton = new ButtonBuilder()
+		.setCustomId(queueViewId.encode('clear', { ownerId: authorId, page }))
+		.setDisabled(tracks.length === 0)
+		.setEmoji(emoji('trash'))
+		.setLabel('비우기')
+		.setStyle(ButtonStyle.Danger);
+
+	containerComponent.addActionRowComponents(
+		new ActionRowBuilder<ButtonBuilder>().addComponents(jumpButton, removeButton, shuffleButton, clearButton)
+	);
 
 	if (totalPages > 1) {
 		const prevButton = new ButtonBuilder()

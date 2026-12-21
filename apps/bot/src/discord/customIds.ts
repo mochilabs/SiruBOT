@@ -22,6 +22,7 @@ export const onboardingId = defineCustomId({
 		setup: { guildId: field.snowflake() },
 		'music-panel': {},
 		'welcome-channel': {},
+		'welcome-disable': {},
 		'ai-toggle': { enabled: field.oneOf(['on', 'off']) }
 	}
 });

@@ -1,6 +1,6 @@
 import { ActionRowBuilder, TextDisplayBuilder, type ContainerBuilder } from 'discord.js';
 import { Guild } from '@sirubot/prisma';
-import { addSeparator, emoji, createContainer, normalizeEmbedFixSites } from '@sirubot/utils';
+import { addSeparator, emoji, createContainer, normalizeEmbedFixSites, normalizeEmbedFixTranslateLang } from '@sirubot/utils';
 import { BOT_MODULES, isModuleDisabled } from '@sirubot/utils/modules';
 import { TRANSITION_LABELS, transitionMode } from '@sirubot/utils/mixerTransition';
 import { settingsId } from '../customIds.ts';
@@ -9,9 +9,17 @@ import { readChannelToggle, resolveChannelToggle } from '../../../../services/gu
 import { normalizeAnnounceMode } from '../../../../services/guildSettings/playback.ts';
 import { SETTINGS_ACTIONS } from '../settings/index.ts';
 import { buildBackButton, buildMusicSubNav } from '../settings/core.ts';
-import { chatToolEnabledIn, CHAT_TOOL_LABELS } from '../settings/chatTools.ts';
+import {
+	buildChatToolsSubNav,
+	chatToolEnabledIn,
+	CHAT_TOOL_LABELS,
+	EMBED_FIX_SITE_LABELS,
+	EMBED_FIX_TRANSLATE_LABELS,
+	ttsEnabledIn
+} from '../settings/chatTools.ts';
 import { ANNOUNCE_MODE_LABELS, channelToggleSummary, SPONSORBLOCK_SEGMENTS, repeatLabels, sponsorBlockSegmentEmoji } from '../settings/labels.ts';
 import {
+	isChatToolsSubpage,
 	isMusicSubpage,
 	type SettingsComponentAction,
 	type SettingsControlBuilder,
@@ -27,13 +35,15 @@ type Part =
 	| { separator: true }
 	| { row: string; back?: boolean }
 	| { back: true }
-	| { musicNav: true };
+	| { musicNav: true }
+	| { chatToolsNav: true };
 
 const DEFAULT_JTC_EMPTY_GRACE_MS = 300_000;
 
 const TEXT = (text: (guild: Guild, ctx: SettingsViewContext) => string): Part => ({ text });
 const SEPARATOR: Part = { separator: true };
 const MUSIC_NAV: Part = { musicNav: true };
+const CHAT_TOOLS_NAV: Part = { chatToolsNav: true };
 
 const onOff = (value: boolean) => (value ? '켜짐' : '꺼짐');
 
@@ -70,7 +80,9 @@ const SCREEN_PARTS: Record<SettingsScreen, Part[]> = {
 	],
 	audio: [TEXT(audioText), SEPARATOR, MUSIC_NAV, { row: 'transition' }, { row: 'toggles' }, { row: 'announce' }, { back: true }],
 	ai: [TEXT(aiText), SEPARATOR, { row: 'mode' }, { row: 'actions', back: true }],
-	chatTools: [TEXT(chatToolsText), SEPARATOR, { row: 'tools' }, { row: 'counting' }, { row: 'actions', back: true }]
+	chatTools: [TEXT(chatToolsText), SEPARATOR, CHAT_TOOLS_NAV, { row: 'tools' }, { row: 'counting' }, { row: 'actions', back: true }],
+	tts: [TEXT(ttsText), SEPARATOR, CHAT_TOOLS_NAV, { row: 'toggles' }, { back: true }],
+	embedFix: [TEXT(embedFixText), SEPARATOR, CHAT_TOOLS_NAV, { row: 'sites' }, { row: 'translate' }, { row: 'actions', back: true }]
 };
 
 export function settingsView(guild: Guild, mode: SettingsMode = 'main', ctx: SettingsViewContext = {}): ContainerBuilder {
@@ -87,6 +99,14 @@ export function settingsView(guild: Guild, mode: SettingsMode = 'main', ctx: Set
 			if (isMusicSubpage(screen)) {
 				container.addActionRowComponents(
 					new ActionRowBuilder<SettingsControlBuilder>().addComponents(buildMusicSubNav(screen).setCustomId(settingsId.encode('navigate')))
+				);
+			}
+		} else if ('chatToolsNav' in part) {
+			if (isChatToolsSubpage(screen)) {
+				container.addActionRowComponents(
+					new ActionRowBuilder<SettingsControlBuilder>().addComponents(
+						buildChatToolsSubNav(screen).setCustomId(settingsId.encode('navigate'))
+					)
 				);
 			}
 		} else if ('row' in part) {
@@ -235,4 +255,32 @@ function chatToolsText(guild: Guild, ctx: SettingsViewContext): string {
 	lines.push(`**카운팅**: ${guild.countingEnabled && guild.countingChannelId ? `<#${guild.countingChannelId}>` : '꺼짐'}`);
 	lines.push(`-# 카운팅 채널을 고르면 1부터 새로 시작해요.`);
 	return lines.join('\n');
+}
+
+function ttsText(guild: Guild, ctx: SettingsViewContext): string {
+	const toggle = readChannelToggle(guild, 'tts');
+	const lines = [`### ${emoji('speech')} TTS 낭독 설정`, ``, `**서버**: ${channelToggleSummary(toggle)}`];
+	if (ctx.channelId) {
+		lines.push(`**이 채널** <#${ctx.channelId}>: ${ttsEnabledIn(guild, ctx.channelId) ? '🟢 켜짐' : '🔴 꺼짐'}`);
+	}
+	lines.push(
+		`**입장 알림**: ${onOff(guild.ttsJoinAnnounce)}`,
+		`**퇴장 알림**: ${onOff(guild.ttsLeaveAnnounce)}`,
+		`**자동 입장**: ${onOff(guild.ttsAutoJoin)}`,
+		`-# 자동 입장을 켜면 낭독 채널에 메시지가 올 때 봇이 음성 채널에 자동으로 들어가 읽어요.`
+	);
+	return lines.join('\n');
+}
+
+function embedFixText(guild: Guild, ctx: SettingsViewContext): string {
+	const sites = normalizeEmbedFixSites(guild.embedFixSites);
+	const translate = normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang);
+	return [
+		`### ${emoji('link')} 임베드 복구 설정`,
+		``,
+		`**이 채널 상태**: ${chatToolEnabledIn(guild, 'embedFix', ctx.channelId) ? '🟢 켜짐' : '🔴 꺼짐'}`,
+		`**복구할 사이트**: ${sites.length > 0 ? sites.map((s) => EMBED_FIX_SITE_LABELS[s]).join(', ') : '선택 없음 (꺼짐)'}`,
+		`**원본 임베드 숨김**: ${onOff(guild.embedFixSuppressOriginal)}`,
+		`**번역 언어**: ${EMBED_FIX_TRANSLATE_LABELS[translate]}`
+	].join('\n');
 }

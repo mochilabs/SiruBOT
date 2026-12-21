@@ -623,7 +623,9 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			getPlayer: (guildId) => container.audio.getPlayer(guildId),
 			settings: {
 				saveVolume: async (guildId, volume) => (await guildPlayback.updateVolume(container.guildService, guildId, volume)).volume,
-				saveRepeat: (guildId, mode) => guildPlayback.setRepeat(container.guildService, guildId, mode)
+				saveRepeat: (guildId, mode) => guildPlayback.setRepeat(container.guildService, guildId, mode),
+				getRelated: (guildId) => guildPlayback.getRelated(container.guildService, guildId),
+				saveRelated: (guildId, enabled) => guildPlayback.setRelated(container.guildService, guildId, enabled)
 			},
 			mixer: {
 				clearNext: (player) => container.mixerService.clearNext(player),
@@ -633,7 +635,13 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 				ensurePlayback: (player) => container.audioService.ensurePlayback(player),
 				stopPlayback: (player) => container.audioService.stopPlayback(player),
 				removeController: (player) => container.playerNotifier.deleteController(player),
-				playPrevious: (player) => container.audioService.playPrevious(player)
+				playPrevious: (player) => container.audioService.playPrevious(player),
+				onAutoplayChanged: (player, enabled) =>
+					enabled
+						? player.queue.current
+							? queueRelatedUpfront(container.lavalink, player, player.queue.current)
+							: Promise.resolve()
+						: removeStaleRelatedTracks(container.lavalink, player)
 			}
 		});
 	}

@@ -1,7 +1,7 @@
 import { controllerId } from '../customIds.ts';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { MessageFlags, type ButtonInteraction } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ButtonInteraction } from 'discord.js';
 import { queueEmpty, queueList, QUEUE_PAGE_SIZE } from '../views/queue.ts';
 import { RepeatMode } from 'lavalink-client';
 import { stop } from '../views/stop.ts';
@@ -34,8 +34,31 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		return decoded ? this.some(decoded) : this.none();
 	}
 
-	private static readonly DJ_COMMANDS = new Set(['pause', 'resume', 'stop', 'prev', 'next', 'repeat', 'chapter', 'volume']);
-	private static readonly MUSIC_USE_CASE_COMMANDS = new Set(['pause', 'resume', 'repeat', 'stop', 'volume', 'next', 'prev']);
+	private static readonly DJ_COMMANDS = new Set([
+		'pause',
+		'resume',
+		'stop',
+		'prev',
+		'next',
+		'repeat',
+		'chapter',
+		'volume',
+		'shuffle',
+		'undoShuffle',
+		'autoplay'
+	]);
+	private static readonly MUSIC_USE_CASE_COMMANDS = new Set([
+		'pause',
+		'resume',
+		'repeat',
+		'stop',
+		'volume',
+		'next',
+		'prev',
+		'shuffle',
+		'undoShuffle',
+		'autoplay'
+	]);
 
 	public async run(interaction: ButtonInteraction<'cached'>, decoded: ControllerButtonId) {
 		const command = decoded.action;
@@ -81,6 +104,18 @@ export default class ControllerButtonHandler extends InteractionHandler {
 				break;
 			case 'volume':
 				await this.handleVolume(interaction, player, decoded.direction);
+				break;
+			case 'shuffle':
+				await this.handleShuffle(interaction, player);
+				break;
+			case 'undoShuffle':
+				await this.handleUndoShuffle(interaction, player);
+				break;
+			case 'autoplay':
+				await this.handleAutoplay(interaction, player);
+				break;
+			case 'favorite':
+				await this.handleFavorite(interaction, player);
 				break;
 		}
 	}
@@ -215,6 +250,60 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		await interaction.reply({
 			components: [queueList({ player, page: 1, totalPages, authorId: interaction.user.id })],
 			flags: [MessageFlags.IsComponentsV2]
+		});
+	}
+
+	private async handleShuffle(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
+		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		const { count } = await this.container.queueControl.shuffle(actorFromMember(interaction.member), { source: 'controller' });
+		const view = notice(`${emoji('shuffle')} 대기열의 **${count}곡**을 셔플했어요.`);
+		view.addActionRowComponents(
+			new ActionRowBuilder<ButtonBuilder>().addComponents(
+				new ButtonBuilder().setCustomId(controllerId.encode('undoShuffle')).setLabel('셔플 되돌리기').setStyle(ButtonStyle.Secondary)
+			)
+		);
+		await interaction.editReply({ components: [view], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
+		await updateControllerOrFail(interaction, player);
+	}
+
+	private async handleUndoShuffle(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
+		await interaction.deferUpdate();
+		const { count } = await this.container.queueControl.undoShuffle(actorFromMember(interaction.member), { source: 'controller' });
+		await interaction.editReply({
+			components: [notice(`${emoji('success')} 셔플 전 순서로 **${count}곡**을 되돌렸어요.`)],
+			flags: [MessageFlags.IsComponentsV2],
+			allowedMentions: { parse: [] }
+		});
+		await updateControllerOrFail(interaction, player);
+	}
+
+	private async handleAutoplay(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
+		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		const { enabled } = await this.container.music.setAutoplay(actorFromMember(interaction.member));
+		await interaction.editReply({
+			components: [notice(`${emoji('sparkle')} 추천 곡 자동재생을 **${enabled ? '켰어요' : '껐어요'}**.`)],
+			flags: [MessageFlags.IsComponentsV2],
+			allowedMentions: { parse: [] }
+		});
+		await updateControllerOrFail(interaction, player);
+	}
+
+	private async handleFavorite(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
+		const current = player.queue.current;
+		if (!current || !('encoded' in current)) {
+			await interaction.reply({
+				flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
+				components: [errorView(`${emoji('error')} 현재 재생 중인 곡이 없어요.`)]
+			});
+			return;
+		}
+		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		await this.container.playlistService.getOrCreateFavoritesPlaylist(interaction.user.id);
+		await this.container.playlistService.addTrack(interaction.user.id, '즐겨찾기', current);
+		await interaction.editReply({
+			components: [notice(`${emoji('heart')} **${current.info.title}**을(를) 즐겨찾기에 추가했어요.`)],
+			flags: [MessageFlags.IsComponentsV2],
+			allowedMentions: { parse: [] }
 		});
 	}
 }

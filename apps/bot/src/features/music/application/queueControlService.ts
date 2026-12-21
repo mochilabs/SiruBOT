@@ -22,6 +22,8 @@ export interface QueueMutationOptions {
 
 export interface QueueControlService {
 	shuffle(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
+	undoShuffle(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
+	canUndoShuffle(guildId: string): boolean;
 	clear(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
 	remove(actor: Actor, index: number, options?: QueueMutationOptions): Promise<{ track: QueueTrack; position: number }>;
 	move(actor: Actor, from: number, to: number, options?: QueueMutationOptions): Promise<{ track: QueueTrack; from: number; to: number }>;
@@ -29,6 +31,7 @@ export interface QueueControlService {
 
 export function createQueueControl(deps: QueueControlDeps): QueueControlService {
 	const guildChains = new Map<string, Promise<void>>();
+	const lastShuffleOrder = new Map<string, QueueTrack[]>();
 
 	function requirePlayer(guildId: string): CustomPlayer {
 		const player = deps.getPlayer(guildId);
@@ -54,9 +57,46 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 					throw new AppError('invalid_input', '셔플할 곡이 2곡 이상 필요해요.', { ephemeral: true });
 				}
 				await deps.removeStaleRelatedTracks(player);
+				lastShuffleOrder.set(actor.guildId, [...deps.getUserQueuedTracks(player)]);
 				await player.queue.shuffle();
 				finishMutation(player, options?.source);
 				return { count: deps.getUserQueuedTracks(player).length };
+			});
+		},
+
+		canUndoShuffle(guildId) {
+			return (lastShuffleOrder.get(guildId)?.length ?? 0) > 0;
+		},
+
+		async undoShuffle(actor, options) {
+			await deps.access.authorize(actor);
+			return enqueueOperation(guildChains, actor.guildId, async () => {
+				const player = requirePlayer(actor.guildId);
+				const saved = lastShuffleOrder.get(actor.guildId);
+				if (!saved || saved.length === 0) {
+					throw new AppError('not_found', '되돌릴 셔플 기록이 없어요.', { ephemeral: true });
+				}
+				const current = deps.getUserQueuedTracks(player);
+				if (current.length === 0) {
+					lastShuffleOrder.delete(actor.guildId);
+					throw new AppError('not_found', '대기열이 비어 있어요.', { ephemeral: true });
+				}
+				const remaining = new Set(current);
+				const restored: QueueTrack[] = [];
+				for (const track of saved) {
+					if (remaining.delete(track)) restored.push(track);
+				}
+				for (const extra of remaining) restored.push(extra);
+				for (const track of current) {
+					const rawIndex = player.queue.tracks.indexOf(track);
+					if (rawIndex >= 0) await player.queue.splice(rawIndex, 1);
+				}
+				for (const track of restored) {
+					await player.queue.splice(player.queue.tracks.length, 0, track);
+				}
+				lastShuffleOrder.delete(actor.guildId);
+				finishMutation(player, options?.source);
+				return { count: restored.length };
 			});
 		},
 

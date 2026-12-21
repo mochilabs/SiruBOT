@@ -15,6 +15,10 @@ export const controllerId = defineCustomId({
 		chapter: { direction: field.oneOf(['prev', 'next'] as const) },
 		chapterPick: {},
 		volume: { direction: field.oneOf(['up', 'down'] as const) },
+		shuffle: {},
+		undoShuffle: {},
+		autoplay: {},
+		favorite: {},
 		queueView: {}
 	}
 });
@@ -72,6 +76,14 @@ export const settingsId = defineCustomId({
 		toggleFlight: {},
 		selectCountingChannel: {},
 		disableCounting: {},
+		resetCounting: {},
+		toggleTtsChannel: {},
+		toggleTtsJoin: {},
+		toggleTtsLeave: {},
+		toggleTtsAutoJoin: {},
+		selectEmbedFixSites: {},
+		toggleEmbedFixSuppress: {},
+		selectEmbedFixTranslate: {},
 		jtcTemplateModal: {},
 		jtcTemplateInput: {},
 		crossfadeModal: {},

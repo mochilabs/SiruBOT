@@ -9,12 +9,14 @@ export const queueViewId = defineCustomId({
 		sel: { ownerId: field.snowflake(), page: field.uint({ maxDigits: 7 }) },
 		jump: { ownerId: field.snowflake(), page: field.uint({ maxDigits: 7 }), token: field.nullable(field.token()) },
 		rm: { ownerId: field.snowflake(), page: field.uint({ maxDigits: 7 }), token: field.nullable(field.token()) },
+		shuffle: { ownerId: field.snowflake(), page: field.uint({ maxDigits: 7 }) },
+		clear: { ownerId: field.snowflake(), page: field.uint({ maxDigits: 7 }) },
 		ind: {}
 	}
 });
 
 type QueueViewDecoded = NonNullable<ReturnType<typeof queueViewId.decode>>;
-export type QueueButtonView = Extract<QueueViewDecoded, { action: 'page' | 'jump' | 'rm' }>;
+export type QueueButtonView = Extract<QueueViewDecoded, { action: 'page' | 'jump' | 'rm' | 'shuffle' | 'clear' }>;
 export type QueueSelectView = Extract<QueueViewDecoded, { action: 'sel' }>;
 
 export const QUEUE_VIEW_INDICATOR_ID = queueViewId.encode('ind');
@@ -26,7 +28,14 @@ export const QUEUE_VIEW_MESSAGES = {
 
 export function decodeQueueButtonId(customId: string): QueueButtonView | null {
 	const decoded = queueViewId.decode(customId);
-	return decoded && (decoded.action === 'page' || decoded.action === 'jump' || decoded.action === 'rm') ? decoded : null;
+	return decoded &&
+		(decoded.action === 'page' ||
+			decoded.action === 'jump' ||
+			decoded.action === 'rm' ||
+			decoded.action === 'shuffle' ||
+			decoded.action === 'clear')
+		? decoded
+		: null;
 }
 
 export function decodeQueueSelectId(customId: string): QueueSelectView | null {
