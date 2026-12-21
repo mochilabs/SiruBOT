@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AttachmentBuilder, Collection, MessagePayload, type ButtonInteraction, type InteractionUpdateOptions, type Message } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
+const queued = vi.hoisted(() => ({ override: null as unknown[] | null, confirm: vi.fn() }));
+vi.mock('../../lavalink/autoPlayRelated.ts', async (orig) => {
+	const actual = await orig<typeof import('../../lavalink/autoPlayRelated.ts')>();
+	return { ...actual, getUserQueuedTracks: (player: never) => queued.override ?? actual.getUserQueuedTracks(player) };
+});
+vi.mock('../../../../lib/confirmation.ts', () => ({ confirmInFollowUp: queued.confirm }));
 import ControllerButtonHandler from './controllerButton.ts';
 import { controllerId } from '../customIds.ts';
 vi.mock('../../../../services/guildSettings/channels.ts', async (orig) => ({
@@ -111,6 +117,7 @@ function attachmentIds(payload: InteractionUpdateOptions) {
 describe('controller button cached rendering', () => {
 	beforeEach(() => {
 		vi.resetAllMocks();
+		queued.override = null;
 		mocks.allowed.mockResolvedValue(true);
 		mocks.cached.mockReturnValue(null);
 		mocks.pinned.mockResolvedValue(null);
@@ -282,6 +289,7 @@ describe('controller button cached rendering', () => {
 	});
 
 	it('stop button delegates stopping to the use case and replaces the clicked message with the stop view', async () => {
+		queued.override = [];
 		const { edit, interaction, handler } = context();
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'stop' });
 		expect(mocks.stop).toHaveBeenCalledExactlyOnceWith(actor);
@@ -289,7 +297,26 @@ describe('controller button cached rendering', () => {
 		expect(edit).toHaveBeenCalledTimes(1);
 	});
 
+	it('stop button asks first when many tracks are queued and keeps playing on cancel', async () => {
+		queued.override = new Array(5).fill({});
+		queued.confirm.mockResolvedValue({ confirmed: false, reason: 'cancelled' });
+		const { edit, interaction, handler } = context();
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'stop' });
+		expect(queued.confirm).toHaveBeenCalledTimes(1);
+		expect(mocks.stop).not.toHaveBeenCalled();
+		expect(edit).not.toHaveBeenCalled();
+	});
+
+	it('stop button stops after the confirmation is accepted', async () => {
+		queued.override = new Array(5).fill({});
+		queued.confirm.mockResolvedValue({ confirmed: true, finish: vi.fn() });
+		const { interaction, handler } = context();
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'stop' });
+		expect(mocks.stop).toHaveBeenCalledExactlyOnceWith(actor);
+	});
+
 	it('stop button falls back to a follow-up when the controller message is already gone', async () => {
+		queued.override = [];
 		const { edit, interaction, handler } = context();
 		edit.mockRejectedValue(Object.assign(new Error('Unknown Message'), { code: 10008 }));
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'stop' });
@@ -297,6 +324,7 @@ describe('controller button cached rendering', () => {
 	});
 
 	it('stop button does not touch the message when the use case refuses', async () => {
+		queued.override = [];
 		const refusal = new AppError('forbidden', 'DJ만 가능해요.', { ephemeral: true });
 		mocks.stop.mockRejectedValue(refusal);
 		const { edit, interaction, handler } = context();

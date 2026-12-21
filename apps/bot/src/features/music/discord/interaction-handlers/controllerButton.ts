@@ -9,10 +9,14 @@ import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { updateControllerOrFail } from '../utils/controllerRefresh.ts';
 import { currentChapterIndex } from '../../lavalink/player/chapters.ts';
+import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { errorView } from '../../../../lib/errorView.ts';
+import { notice } from '../../../../lib/notice.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from '@sirubot/utils/playerLimits';
+
+const STOP_CONFIRM_MIN_QUEUED = 5;
 
 type ControllerButtonId = NonNullable<ReturnType<typeof controllerId.decode>>;
 
@@ -61,7 +65,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 				await this.handleRepeat(interaction, player, decoded.mode);
 				break;
 			case 'stop':
-				await this.handleStop(interaction);
+				await this.handleStop(interaction, player);
 				break;
 			case 'prev':
 				await this.handlePrev(interaction);
@@ -156,8 +160,19 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		await updateControllerOrFail(interaction, player);
 	}
 
-	private async handleStop(interaction: ButtonInteraction<'cached'>) {
+	private async handleStop(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
 		await interaction.deferUpdate();
+		const queued = getUserQueuedTracks(player).length;
+		if (queued >= STOP_CONFIRM_MIN_QUEUED) {
+			const result = await confirmInFollowUp(interaction, {
+				title: '재생을 멈추고 대기열을 비울까요?',
+				body: `대기열에 담긴 곡 ${queued}곡이 모두 사라지고 되돌릴 수 없어요.`,
+				confirmLabel: '멈추고 비우기',
+				cancelLabel: '계속 들을래요'
+			});
+			if (!result.confirmed) return;
+			await result.finish(notice(`${emoji('stop')} 재생을 멈췄어요.`));
+		}
 		await this.container.music.stop(actorFromMember(interaction.member));
 		try {
 			await interaction.message.edit({
