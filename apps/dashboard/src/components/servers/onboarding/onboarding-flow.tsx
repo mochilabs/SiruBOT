@@ -170,7 +170,7 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 			<NavbarContextPortal>
 				<div className="min-w-0">{switcher}</div>
 			</NavbarContextPortal>
-			<div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+			<div className="grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-3">
 				<div>
 					{previous && (
 						<Button variant="ghost" size="sm" icon={<ArrowLeft size={16} aria-hidden />} onClick={() => goTo(previous, -1)} className="pointer-coarse:min-h-11">
