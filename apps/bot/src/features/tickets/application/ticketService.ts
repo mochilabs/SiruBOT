@@ -10,6 +10,8 @@ import { deletePostedMessage, resolvePanelChannel } from '../../../lib/panelChan
 
 const CHANNEL_DELETE_DELAY_MS = 5000;
 
+export const TOPIC_MAX_CHARS = 1000;
+
 export interface TicketMessagePort {
 	panel(config: TicketConfig): MessageCreateOptions;
 	welcome(ticket: Ticket): MessageCreateOptions;
@@ -114,14 +116,15 @@ export class TicketService implements Stoppable {
 
 	public async createTicket(
 		guild: Guild,
-		member: GuildMember
+		member: GuildMember,
+		topic?: string
 	): Promise<{ ok: true; ticket: Ticket; channel: TextChannel } | { ok: false; reason: string }> {
 		// 같은 멤버가 연달아 눌러도 열린 티켓 수를 세는 시점이 겹치지 않게 한 번에 하나만 만들어요
 		const createKey = `${guild.id}:${member.id}`;
 		if (this.creating.has(createKey)) return { ok: false, reason: '티켓을 만드는 중이에요. 잠시만 기다려 주세요.' };
 		this.creating.add(createKey);
 		try {
-			return await this.createTicketLocked(guild, member);
+			return await this.createTicketLocked(guild, member, topic);
 		} finally {
 			this.creating.delete(createKey);
 		}
@@ -129,7 +132,8 @@ export class TicketService implements Stoppable {
 
 	private async createTicketLocked(
 		guild: Guild,
-		member: GuildMember
+		member: GuildMember,
+		topic?: string
 	): Promise<{ ok: true; ticket: Ticket; channel: TextChannel } | { ok: false; reason: string }> {
 		const config = await this.getConfig(guild.id);
 		if (!config || !config.enabled) {
@@ -241,6 +245,18 @@ export class TicketService implements Stoppable {
 		// 채널 첫 메시지 전송
 		const welcomePayload = this.deps.messages.welcome(ticket);
 		await channel.send(welcomePayload).catch((err) => this.deps.logger.warn(`[ticket] Failed to send welcome in channel ${channel.id}: ${err}`));
+
+		const topicText = topic?.trim();
+		if (topicText) {
+			const quoted = topicText
+				.slice(0, TOPIC_MAX_CHARS)
+				.split('\n')
+				.map((line) => `> ${line}`)
+				.join('\n');
+			await channel
+				.send({ content: `**문의 내용**\n${quoted}`, allowedMentions: { parse: [] } })
+				.catch((err) => this.deps.logger.warn(`[ticket] Failed to send topic in channel ${channel.id}: ${err}`));
+		}
 
 		return { ok: true, ticket, channel };
 	}
