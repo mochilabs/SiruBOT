@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
 	botPresent: false,
 	polls: [] as boolean[],
+	dismiss: vi.fn(),
+	push: vi.fn(),
 }));
 
 vi.mock("@/hooks/use-server-onboarding", () => ({
@@ -19,7 +21,7 @@ vi.mock("@/hooks/use-server-onboarding", () => ({
 			isLoading: false,
 			reload: vi.fn(),
 			saveIntents: vi.fn(),
-			dismiss: vi.fn(),
+			dismiss: state.dismiss,
 		};
 	},
 }));
@@ -30,7 +32,7 @@ vi.mock("@/components/navbar/navbar-slots", () => ({ NavbarContextPortal: () => 
 vi.mock("@/components/motion/primitives", () => ({
 	SlideSwap: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock("next/link", () => ({
 	default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
@@ -48,6 +50,8 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	state.botPresent = false;
 	state.polls = [];
+	state.dismiss.mockReset().mockResolvedValue(undefined);
+	state.push.mockReset();
 	container = document.createElement("div");
 	document.body.append(container);
 	root = createRoot(container);
@@ -79,6 +83,27 @@ describe("OnboardingFlow", () => {
 		const pressed = [...container.querySelectorAll('button[aria-pressed="true"]')].map((button) => button.textContent);
 		expect(pressed).toHaveLength(1);
 		expect(pressed[0]).toContain("AI 채팅");
+	});
+
+	it("skips the whole onboarding without picking a purpose", async () => {
+		state.botPresent = true;
+		render();
+		const skip = [...document.body.querySelectorAll('[aria-label="단계 이동"] button')].find((button) => button.textContent === "건너뛰기");
+		expect(skip).toBeTruthy();
+
+		await act(async () => skip?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+		expect(state.dismiss).toHaveBeenCalledOnce();
+		expect(state.push).toHaveBeenCalledWith("/servers/123456789012345678");
+	});
+
+	it("still lets them in when closing the prompt fails", async () => {
+		state.botPresent = true;
+		state.dismiss.mockRejectedValue(new Error("offline"));
+		render();
+		const skip = [...document.body.querySelectorAll('[aria-label="단계 이동"] button')].find((button) => button.textContent === "건너뛰기");
+
+		await act(async () => skip?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+		expect(state.push).toHaveBeenCalledWith("/servers/123456789012345678");
 	});
 });
 

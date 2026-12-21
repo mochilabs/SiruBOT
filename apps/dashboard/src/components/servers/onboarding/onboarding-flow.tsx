@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type OnboardingIntentId, sanitizeIntents } from "@sirubot/utils/onboarding";
 import { ArrowLeft } from "lucide-react";
 
@@ -51,6 +52,8 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 	const [waitExpired, setWaitExpired] = useState(false);
 	const [picked, setPicked] = useState<OnboardingIntentId[] | null>(null);
 	const [saving, setSaving] = useState(false);
+	const [skipping, setSkipping] = useState(false);
+	const router = useRouter();
 
 	const polling = stage.kind === "wait" && !waitExpired;
 	const onboarding = useServerOnboarding(guildId, { poll: polling });
@@ -86,6 +89,16 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 		} finally {
 			setSaving(false);
 		}
+	};
+
+	const skipOnboarding = async () => {
+		setSkipping(true);
+		try {
+			await onboarding.dismiss();
+		} catch {
+			// Not dismissing only leaves the 시작하기 prompt on the feature list; still let them in.
+		}
+		router.push(`/servers/${guildId}`);
 	};
 
 	const nextAfterSetup = (index: number) => goTo(index + 1 < selected.length ? { kind: "setup", index: index + 1 } : { kind: "done" }, 1);
@@ -125,8 +138,10 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 		if (stage.kind === "intents") {
 			return (
 				<>
-					<span />
-					<Button variant="cta" loading={saving} disabled={selected.length === 0} onClick={() => void submitIntents()} className="min-w-24 pointer-coarse:min-h-11">
+					<Button variant="ghost" loading={skipping} disabled={saving} onClick={() => void skipOnboarding()} className="pointer-coarse:min-h-11">
+						건너뛰기
+					</Button>
+					<Button variant="cta" loading={saving} disabled={selected.length === 0 || skipping} onClick={() => void submitIntents()} className="min-w-24 pointer-coarse:min-h-11">
 						다음
 					</Button>
 				</>
