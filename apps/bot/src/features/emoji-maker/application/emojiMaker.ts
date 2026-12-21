@@ -1,3 +1,4 @@
+import { kstDayKey } from '@sirubot/utils/kst';
 import { AppError } from '../../../lib/appError.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import { suggestEmojiName } from './emojiName.ts';
@@ -7,6 +8,9 @@ import type { PromptTranslator } from './promptTranslator.ts';
 
 export const MAX_DESCRIPTION_LENGTH = 200;
 export const CANDIDATE_COUNT = 4;
+export const USER_DAILY_LIMIT = 10;
+export const GUILD_DAILY_LIMIT = 40;
+export const REROLL_LIMIT = 3;
 
 export interface PreparedPrompt {
 	description: string;
@@ -33,11 +37,51 @@ export interface EmojiMaker {
 	isEnabled(): boolean;
 	canReadImages(): boolean;
 	prepare(input: PrepareInput): Promise<PreparedPrompt>;
-	draw(userId: string, prompt: string, onProgress?: (progress: MojiProgress) => void): Promise<{ images: Buffer[]; seed: number }>;
+	draw(
+		userId: string,
+		prompt: string,
+		onProgress?: (progress: MojiProgress) => void,
+		guildId?: string
+	): Promise<{ images: Buffer[]; seed: number }>;
 }
 
 export function createEmojiMaker(deps: EmojiMakerDeps): EmojiMaker {
 	const drawing = new Set<string>();
+	const usage = new Map<string, { day: string; count: number }>();
+
+	function usedToday(key: string, day: string): number {
+		const entry = usage.get(key);
+		return entry && entry.day === day ? entry.count : 0;
+	}
+
+	function bump(key: string, day: string, delta: number): void {
+		usage.set(key, { day, count: Math.max(0, usedToday(key, day) + delta) });
+	}
+
+	function reserve(userId: string, guildId: string | undefined): () => void {
+		const day = kstDayKey();
+		for (const [key, entry] of usage) if (entry.day !== day) usage.delete(key);
+		const userKey = `u:${userId}`;
+		const guildKey = guildId ? `g:${guildId}` : null;
+		if (usedToday(userKey, day) >= USER_DAILY_LIMIT) {
+			throw new AppError('conflict', `오늘 그릴 수 있는 횟수(${USER_DAILY_LIMIT}번)를 다 썼어요. 내일 다시 시도해 주세요.`, {
+				ephemeral: true,
+				code: 'daily_limit'
+			});
+		}
+		if (guildKey && usedToday(guildKey, day) >= GUILD_DAILY_LIMIT) {
+			throw new AppError('conflict', `이 서버가 오늘 그릴 수 있는 횟수(${GUILD_DAILY_LIMIT}번)를 다 썼어요. 내일 다시 시도해 주세요.`, {
+				ephemeral: true,
+				code: 'daily_limit'
+			});
+		}
+		bump(userKey, day, 1);
+		if (guildKey) bump(guildKey, day, 1);
+		return () => {
+			bump(userKey, day, -1);
+			if (guildKey) bump(guildKey, day, -1);
+		};
+	}
 
 	async function readImage(imageUrl: string, note: string, imageType?: string | null): Promise<{ prompt: string; subject: string | null }> {
 		let reading;
@@ -79,15 +123,17 @@ export function createEmojiMaker(deps: EmojiMakerDeps): EmojiMaker {
 			return { description, prompt, source: 'text', translated, suggestedName: suggestEmojiName(prompt) };
 		},
 
-		async draw(userId, prompt, onProgress) {
+		async draw(userId, prompt, onProgress, guildId) {
 			if (drawing.has(userId)) {
 				throw new AppError('conflict', '이미 그리고 있는 이모지가 있어요. 끝나면 다시 시도해 주세요.', { ephemeral: true });
 			}
+			const refund = reserve(userId, guildId);
 			drawing.add(userId);
 			try {
 				const result = await deps.client.generate(prompt, { n: CANDIDATE_COUNT, onProgress });
 				return { images: result.images, seed: result.seed };
 			} catch (error) {
+				refund();
 				if (error instanceof MojiError) {
 					if (error.code === 'not_configured') {
 						throw new AppError('unavailable', '이 봇에서는 이모지 생성이 꺼져 있어요.', { cause: error, ephemeral: true });

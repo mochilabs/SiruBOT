@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../../lib/appError.ts';
-import { createEmojiMaker } from './emojiMaker.ts';
+import { createEmojiMaker, GUILD_DAILY_LIMIT, USER_DAILY_LIMIT } from './emojiMaker.ts';
 import { ImageReaderError, type ImageReader, type ImageReading } from './imageReader.ts';
 import { MojiError, type MojiClient } from './mojiClient.ts';
 
@@ -98,5 +98,30 @@ describe('createEmojiMaker', () => {
 		});
 		await expect(prepare(imageReader(new ImageReaderError('failed', 'x')))).rejects.toMatchObject({ kind: 'unavailable' });
 		await expect(prepare(imageReader(new ImageReaderError('not_configured', 'x')))).rejects.toMatchObject({ kind: 'unavailable' });
+	});
+});
+
+describe('emoji maker daily limits', () => {
+	const ok = () => vi.fn(async () => ({ images: [Buffer.from('a')], seed: 1, device: 'webgpu' }));
+
+	it('한 사용자는 하루 한도까지만 그릴 수 있다', async () => {
+		const maker = createEmojiMaker({ logger, translator, imageReader: noImages, client: client(ok()) });
+		for (let i = 0; i < USER_DAILY_LIMIT; i++) await maker.draw('u1', 'cat', undefined, 'g1');
+		await expect(maker.draw('u1', 'cat', undefined, 'g1')).rejects.toMatchObject({ code: 'daily_limit' });
+		await expect(maker.draw('u2', 'cat', undefined, 'g1')).resolves.toBeDefined();
+	});
+
+	it('서버도 하루 한도가 있다', async () => {
+		const maker = createEmojiMaker({ logger, translator, imageReader: noImages, client: client(ok()) });
+		for (let i = 0; i < GUILD_DAILY_LIMIT; i++) await maker.draw(`user${i}`, 'cat', undefined, 'g1');
+		await expect(maker.draw('another', 'cat', undefined, 'g1')).rejects.toMatchObject({ code: 'daily_limit' });
+		await expect(maker.draw('another', 'cat', undefined, 'g2')).resolves.toBeDefined();
+	});
+
+	it('그리기에 실패하면 횟수를 돌려준다', async () => {
+		const generate = vi.fn().mockRejectedValue(new MojiError('unavailable', '실패'));
+		const maker = createEmojiMaker({ logger, translator, imageReader: noImages, client: client(generate) });
+		for (let i = 0; i < USER_DAILY_LIMIT + 2; i++)
+			await expect(maker.draw('u1', 'cat', undefined, 'g1')).rejects.toMatchObject({ kind: 'unavailable' });
 	});
 });
