@@ -553,6 +553,22 @@ describe('guardIdleCarrierEvents (mixer 무음 캐리어)', () => {
 		expect(handleEvent).not.toHaveBeenCalled();
 	});
 
+	it('fetchPlayer 결과에서 캐리어 트랙을 숨긴다', async () => {
+		const fetchPlayer = vi.fn().mockResolvedValue({ guildId: '1', paused: false, track: { info: { identifier: MIXER_IDLE_CARRIER_ID } } });
+		const node = { handleEvent: vi.fn(), fetchPlayer } as never as { fetchPlayer: (guildId: string) => Promise<{ track: unknown }> };
+		guardIdleCarrierEvents(node as never);
+		expect((await node.fetchPlayer('1')).track).toBeNull();
+	});
+
+	it('fetchPlayer는 일반 트랙을 그대로 돌려준다', async () => {
+		const player = { guildId: '1', paused: false, track: { info: { identifier: 'abc' } } };
+		const node = { handleEvent: vi.fn(), fetchPlayer: vi.fn().mockResolvedValue(player) } as never as {
+			fetchPlayer: (guildId: string) => Promise<unknown>;
+		};
+		guardIdleCarrierEvents(node as never);
+		expect(await node.fetchPlayer('1')).toBe(player);
+	});
+
 	it('일반 트랙과 다른 이벤트는 그대로 통과시킨다', async () => {
 		const { node, handleEvent } = makeNode();
 		await node.handleEvent({ type: 'TrackStartEvent', guildId: '1', track: { info: { identifier: 'abc' } } });

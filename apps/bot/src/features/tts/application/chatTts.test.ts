@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 	logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 	ttsService: { prepare: vi.fn() },
 	mixerService: { getState: vi.fn(), announce: vi.fn(), clearAnnounceQueue: vi.fn() },
-	audioService: { ensurePlayback: vi.fn() },
+	audioService: { ensurePlayback: vi.fn(), getOrCreatePlayer: vi.fn(), connectPlayer: vi.fn() },
 	guildPlayback: { getTtsDuck: vi.fn(), getTtsAnnounceMode: vi.fn() },
 	guildChatPolicy: { getTtsSettings: vi.fn() },
 	audio: { getPlayer: vi.fn() },
@@ -180,6 +180,37 @@ describe('preprocessTtsText (명세 4.5 전처리 표)', () => {
 
 	it('returns empty for whitespace-only input', () => {
 		expect(preprocessTtsText('   ', resolvers)).toBe('');
+	});
+});
+
+describe('ChatTtsService — 자동 조인', () => {
+	it('joins the voice channel once for concurrent calls and returns the player', async () => {
+		const service = new ChatTtsService(deps);
+		const player = makePlayer();
+		mocks.audioService.getOrCreatePlayer.mockResolvedValue(player);
+		mocks.audioService.connectPlayer.mockResolvedValue(undefined);
+
+		const [a, b] = await Promise.all([
+			service.ensureVoiceSession('guild-1', 'vc-1', 'text-1'),
+			service.ensureVoiceSession('guild-1', 'vc-1', 'text-1')
+		]);
+
+		expect(a).toBe(player);
+		expect(b).toBe(player);
+		expect(mocks.audioService.getOrCreatePlayer).toHaveBeenCalledTimes(1);
+		expect(mocks.audioService.getOrCreatePlayer).toHaveBeenCalledWith('guild-1', 'vc-1', 'text-1');
+		expect(mocks.audioService.connectPlayer).toHaveBeenCalledWith(player);
+	});
+
+	it('returns null and allows a retry when the join fails', async () => {
+		const service = new ChatTtsService(deps);
+		mocks.audioService.getOrCreatePlayer.mockRejectedValueOnce(new Error('no permission'));
+
+		expect(await service.ensureVoiceSession('guild-1', 'vc-1', 'text-1')).toBeNull();
+
+		const player = makePlayer();
+		mocks.audioService.getOrCreatePlayer.mockResolvedValue(player);
+		expect(await service.ensureVoiceSession('guild-1', 'vc-1', 'text-1')).toBe(player);
 	});
 });
 

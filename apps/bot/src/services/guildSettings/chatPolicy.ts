@@ -84,6 +84,16 @@ export async function setTtsJoinAnnounce(store: GuildSettingsStore, guildId: str
 	return guild.ttsJoinAnnounce;
 }
 
+export async function getTtsAutoJoin(store: GuildSettingsStore, guildId: string): Promise<boolean> {
+	const guild = await store.getGuild(guildId);
+	return guild.ttsAutoJoin;
+}
+
+export async function setTtsAutoJoin(store: GuildSettingsStore, guildId: string, enabled: boolean): Promise<boolean> {
+	const guild = await store.upsertField(guildId, 'ttsAutoJoin', enabled);
+	return guild.ttsAutoJoin;
+}
+
 export async function getCustomCommandPrefix(store: GuildSettingsStore, guildId: string): Promise<string> {
 	const guild = await store.getGuild(guildId);
 	return normalizeCustomCommandPrefix(guild.customCommandPrefix);

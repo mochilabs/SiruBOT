@@ -75,7 +75,7 @@ export interface ChatTtsDeps {
 	tts: Pick<TtsService, 'prepare' | 'isEnabled'>;
 	pronunciation: Pick<TtsPronunciationService, 'apply'>;
 	mixer: Pick<MixerService, 'getState' | 'clearAnnounceQueue' | 'announce'>;
-	playback: Pick<AudioService, 'ensurePlayback'>;
+	playback: Pick<AudioService, 'ensurePlayback' | 'getOrCreatePlayer' | 'connectPlayer'>;
 	settings: ChatTtsSettingsPort;
 	getPlayer: (guildId: string) => CustomPlayer | null | undefined;
 }
@@ -84,10 +84,34 @@ export class ChatTtsService implements Stoppable {
 	public readonly name = '채팅 TTS 병합 타이머';
 	private stopped = false;
 	private readonly guildStates = new Map<string, GuildTtsState>();
+	private readonly joining = new Map<string, Promise<CustomPlayer | null>>();
 	/** 원인별 1회만 warn — 반복되는 동일 원인은 debug로 낮춘다 (명세 4.6) */
 	private readonly warned = new BoundedMap<string, true>(1_000);
 
 	public constructor(private readonly deps: ChatTtsDeps) {}
+
+	/**
+	 * 음악 없이 TTS만 쓰는 길드용 자동 조인 — 플레이어가 없을 때만 음성 채널에 입장해요.
+	 * 같은 길드에서 동시에 들어온 메시지는 진행 중인 조인 하나를 공유해요. 실패하면 null(조용히 스킵).
+	 */
+	public ensureVoiceSession(guildId: string, voiceChannelId: string, textChannelId: string): Promise<CustomPlayer | null> {
+		const pending = this.joining.get(guildId);
+		if (pending) return pending;
+		const join = (async () => {
+			try {
+				const player = (await this.deps.playback.getOrCreatePlayer(guildId, voiceChannelId, textChannelId)) as CustomPlayer;
+				await this.deps.playback.connectPlayer(player);
+				return player;
+			} catch (error) {
+				this.warnOnce(guildId, 'auto_join_failed', `[chatTts] 자동 조인 실패 (guild ${guildId}): ${error}`);
+				return null;
+			} finally {
+				this.joining.delete(guildId);
+			}
+		})();
+		this.joining.set(guildId, join);
+		return join;
+	}
 
 	/**
 	 * 채팅 메시지를 받아 스로틀/병합을 거쳐 합성 → dispatch까지 보낸다.

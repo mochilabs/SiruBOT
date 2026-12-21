@@ -103,6 +103,21 @@ export class TtsCommand extends Command {
 				)
 				.addSubcommand((sub) =>
 					sub
+						.setName('autojoin')
+						.setNameLocalizations({ ko: '자동입장' })
+						.setDescription('Join the voice channel automatically when a TTS user chats.')
+						.setDescriptionLocalizations({ ko: '음악이 없어도 낭독 중인 사용자가 채팅하면 봇이 음성 채널에 들어와요.' })
+						.addBooleanOption((option) =>
+							option
+								.setName('enabled')
+								.setNameLocalizations({ ko: '사용' })
+								.setDescription('Turn auto join on or off.')
+								.setDescriptionLocalizations({ ko: '자동 입장을 켤지 꺼요.' })
+								.setRequired(true)
+						)
+				)
+				.addSubcommand((sub) =>
+					sub
 						.setName('pronounce-add')
 						.setNameLocalizations({ ko: '발음추가' })
 						.setDescription('Teach the bot how to read a word in this server.')
@@ -303,6 +318,30 @@ export class TtsCommand extends Command {
 						icon: 'speech',
 						title: `음성 채널 ${label} 알림 ${enabled ? '켜짐' : '꺼짐'}`,
 						details: enabled ? [`봇이 있는 음성 채널에서 누군가 ${subcommand === 'join' ? '들어오면' : '나가면'} 이름을 읽어요.`] : []
+					})
+				]
+			});
+			return;
+		}
+
+		if (subcommand === 'autojoin') {
+			const enabled = interaction.options.getBoolean('enabled', true);
+			if (enabled && !this.container.ttsService.isEnabled()) {
+				throw new UserError({
+					identifier: 'tts_service_disabled',
+					message: `${emoji('error')} TTS 서버에 연결하지 못해서 자동 입장을 켤 수 없어요.`,
+					context: { ephemeral: true }
+				});
+			}
+			await guildChatPolicy.setTtsAutoJoin(this.container.guildService, interaction.guildId, enabled);
+			await interaction.editReply({
+				flags: [MessageFlags.IsComponentsV2],
+				allowedMentions: { parse: [] },
+				components: [
+					settingResultView({
+						icon: 'speech',
+						title: `TTS 자동 입장 ${enabled ? '켜짐' : '꺼짐'}`,
+						details: enabled ? ['음성 채널에 있는 낭독 사용자가 채팅하면 봇이 그 채널에 들어와서 읽어요.'] : []
 					})
 				]
 			});

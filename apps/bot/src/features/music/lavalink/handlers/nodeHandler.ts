@@ -12,7 +12,9 @@ import {
 	type MixerAdvancedEventPayload,
 	type MixerOverriddenEventPayload
 } from './mixerHandlers.ts';
-export const MIXER_IDLE_CARRIER_ID = 'lavalink-mixer:idle-carrier';
+import { MIXER_IDLE_CARRIER_ID, withoutIdleCarrier } from './idleCarrier.ts';
+
+export { MIXER_IDLE_CARRIER_ID };
 
 interface IdleCarrierPayload {
 	type: string;
@@ -21,14 +23,19 @@ interface IdleCarrierPayload {
 
 const TRACK_EVENT_TYPES = new Set(['TrackStartEvent', 'TrackEndEvent', 'TrackStuckEvent', 'TrackExceptionEvent']);
 
-/** Drop internal idle-carrier track events before lavalink-client treats them as real playback. */
+/** Drop internal idle-carrier track events and hide the carrier from player fetches so it never shows as now playing. */
 export function guardIdleCarrierEvents(node: LavalinkNode): void {
-	const target = node as unknown as { handleEvent: (payload: IdleCarrierPayload) => Promise<void> };
+	const target = node as unknown as {
+		handleEvent: (payload: IdleCarrierPayload) => Promise<void>;
+		fetchPlayer?: (guildId: string) => Promise<unknown>;
+	};
 	const original = target.handleEvent.bind(node);
 	target.handleEvent = (payload) => {
 		if (TRACK_EVENT_TYPES.has(payload.type) && payload.track?.info?.identifier === MIXER_IDLE_CARRIER_ID) return Promise.resolve();
 		return original(payload);
 	};
+	const originalFetchPlayer = target.fetchPlayer?.bind(node);
+	if (originalFetchPlayer) target.fetchPlayer = async (guildId) => withoutIdleCarrier(await originalFetchPlayer(guildId));
 }
 
 export class NodeHandler extends BaseLavalinkHandler {

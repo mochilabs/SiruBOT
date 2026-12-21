@@ -6,9 +6,9 @@ const mocks = vi.hoisted(() => ({
 		audio: { getPlayer: vi.fn() },
 		ttsService: { isEnabled: vi.fn() },
 		guildService: {},
-		guildChatPolicy: { getTtsSettings: vi.fn(), getCustomCommandPrefix: vi.fn() },
+		guildChatPolicy: { getTtsSettings: vi.fn(), getCustomCommandPrefix: vi.fn(), getTtsAutoJoin: vi.fn() },
 		ttsUserSettings: { get: vi.fn() },
-		chatTtsService: { handleMessage: vi.fn() }
+		chatTtsService: { handleMessage: vi.fn(), ensureVoiceSession: vi.fn() }
 	}
 }));
 
@@ -27,13 +27,14 @@ vi.mock('../../../../services/guildSettings/chatPolicy.ts', async (orig) => ({ .
 
 const PRESET = { enabled: true, voice: null, channel: 'both' };
 
-function message(channelId: string, content = '안녕') {
+function message(channelId: string, content = '안녕', voiceChannelId: string | null = 'vc-1') {
 	return {
 		inGuild: () => true,
 		author: { bot: false, id: 'user-1' },
 		webhookId: null,
 		channel: { type: 0 },
 		content,
+		member: { voice: { channelId: voiceChannelId } },
 		channelId,
 		guildId: 'guild-1'
 	} as never;
@@ -50,6 +51,8 @@ beforeEach(() => {
 	mocks.container.guildChatPolicy.getTtsSettings.mockResolvedValue({ enabled: false, enabledChannelIds: ['allowed'], disabledChannelIds: [] });
 	mocks.container.guildChatPolicy.getCustomCommandPrefix.mockResolvedValue('!');
 	mocks.container.ttsUserSettings.get.mockResolvedValue(PRESET);
+	mocks.container.guildChatPolicy.getTtsAutoJoin.mockResolvedValue(true);
+	mocks.container.chatTtsService.ensureVoiceSession.mockResolvedValue({ connected: true, voiceChannelId: 'vc-1' });
 });
 
 describe('ChatTtsListener 채널 정책', () => {
@@ -74,10 +77,45 @@ describe('ChatTtsListener 채널 정책', () => {
 		expect(mocks.container.chatTtsService.handleMessage).not.toHaveBeenCalled();
 	});
 
-	it('봇이 음성에 연결돼 있지 않으면 읽지 않는다', async () => {
+	it('플레이어가 연결 중이면 조인하지 않고 읽지 않는다', async () => {
+		mocks.container.audio.getPlayer.mockReturnValue({ connected: false, voiceChannelId: 'vc-1' });
+		await run(message('allowed'));
+		expect(mocks.container.chatTtsService.ensureVoiceSession).not.toHaveBeenCalled();
+		expect(mocks.container.chatTtsService.handleMessage).not.toHaveBeenCalled();
+	});
+
+	it('플레이어가 없고 자동 입장이 켜져 있으면 작성자의 음성 채널에 들어가 읽는다', async () => {
 		mocks.container.audio.getPlayer.mockReturnValue(null);
 		await run(message('allowed'));
+		expect(mocks.container.chatTtsService.ensureVoiceSession).toHaveBeenCalledWith('guild-1', 'vc-1', 'allowed');
+		expect(mocks.container.chatTtsService.handleMessage).toHaveBeenCalledTimes(1);
+	});
+
+	it('자동 입장이 꺼져 있으면 들어가지 않는다', async () => {
+		mocks.container.audio.getPlayer.mockReturnValue(null);
+		mocks.container.guildChatPolicy.getTtsAutoJoin.mockResolvedValue(false);
+		await run(message('allowed'));
+		expect(mocks.container.chatTtsService.ensureVoiceSession).not.toHaveBeenCalled();
 		expect(mocks.container.chatTtsService.handleMessage).not.toHaveBeenCalled();
+	});
+
+	it('작성자가 음성 채널에 없으면 들어가지 않는다', async () => {
+		mocks.container.audio.getPlayer.mockReturnValue(null);
+		await run(message('allowed', '안녕', null));
+		expect(mocks.container.chatTtsService.ensureVoiceSession).not.toHaveBeenCalled();
+	});
+
+	it('조인에 실패하면 읽지 않는다', async () => {
+		mocks.container.audio.getPlayer.mockReturnValue(null);
+		mocks.container.chatTtsService.ensureVoiceSession.mockResolvedValue(null);
+		await run(message('allowed'));
+		expect(mocks.container.chatTtsService.handleMessage).not.toHaveBeenCalled();
+	});
+
+	it('플레이어가 없으면 세션 채널 예외 없이 허용 채널만 읽는다', async () => {
+		mocks.container.audio.getPlayer.mockReturnValue(null);
+		await run(message('other'));
+		expect(mocks.container.chatTtsService.ensureVoiceSession).not.toHaveBeenCalled();
 	});
 
 	it('사용자가 opt-in하지 않았으면 세션 채널이라도 읽지 않는다', async () => {
