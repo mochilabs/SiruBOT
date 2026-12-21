@@ -70,7 +70,7 @@ function legacyToMarkdown(facts: unknown[]): string {
  */
 /** 기억 서비스가 쓰는 의존성 — DB 접근만 받아요 */
 export interface AiMemoryServiceDeps {
-	db: Pick<PrismaClient, 'userMemory' | '$transaction'>;
+	db: Pick<PrismaClient, 'userMemory' | 'user' | '$transaction'>;
 }
 
 const userMemoryStore = new UserMemoryStore({ dbNull: Prisma.DbNull });
@@ -88,6 +88,56 @@ export class AiMemoryService {
 
 	private get store(): UserMemoryDb {
 		return asStoreDb(this.deps.db);
+	}
+
+	/** AI 기억을 끈 사용자인지 확인해요. 끈 사용자는 기억을 읽지도 쓰지도 않아요. */
+	public async isOptedOut(userId: string): Promise<boolean> {
+		const row = await this.deps.db.user.findUnique({ where: { id: userId }, select: { aiMemoryOptOut: true } });
+		return row?.aiMemoryOptOut === true;
+	}
+
+	public async setOptOut(userId: string, optOut: boolean): Promise<void> {
+		await this.deps.db.user.upsert({
+			where: { id: userId },
+			create: { id: userId, aiMemoryOptOut: optOut },
+			update: { aiMemoryOptOut: optOut }
+		});
+	}
+
+	/** 기억이 처음 저장됐을 때 한 번만 true를 돌려줘요. 안내 문구를 한 번만 보여 주기 위한 거예요. */
+	public async claimFirstNotice(userId: string): Promise<boolean> {
+		await this.deps.db.user.createMany({ data: [{ id: userId }], skipDuplicates: true });
+		const { count } = await this.deps.db.user.updateMany({
+			where: { id: userId, aiMemoryNoticedAt: null },
+			data: { aiMemoryNoticedAt: new Date() }
+		});
+		return count > 0;
+	}
+
+	/** 저장된 장기 기억을 섹션 구분 없이 순서대로 나열해요. */
+	public async listEntries(userId: string): Promise<{ category: MemoryCategory; text: string }[]> {
+		const sections = parseMemoryMarkdown(await this.readFile(userId), { strictSections: false });
+		return MEMORY_CATEGORIES.flatMap((category) => sections[category].map((text) => ({ category, text })));
+	}
+
+	/** 항목 하나를 정확히 일치하는 문구로 지워요. 동시에 쓰는 저장과 겹치지 않게 행을 잠가요. */
+	public async forgetExact(userId: string, category: MemoryCategory, text: string): Promise<boolean> {
+		return this.deps.db.$transaction(async (tx) => {
+			await tx.$queryRaw`SELECT 1 FROM "UserMemory" WHERE "userId" = ${userId} FOR UPDATE`;
+			const row = await userMemoryStore.read(asStoreDb(tx), userId);
+			const sections = parseMemoryMarkdown(this.storedFileToMarkdown(row?.longTerm), { strictSections: false });
+			const index = sections[category].indexOf(text);
+			if (index < 0) return false;
+			sections[category].splice(index, 1);
+			await userMemoryStore.write(asStoreDb(tx), userId, { longTerm: renderMemoryMarkdown(sections) });
+			return true;
+		});
+	}
+
+	/** 장기·단기 기억과 대화 요약을 모두 비워요. */
+	public async forgetAll(userId: string): Promise<void> {
+		await this.writeFile(userId, renderMemoryMarkdown(createEmptyMemorySections()));
+		await this.compactShortTerm(userId, '');
 	}
 
 	/** 장기 기억 파일(MEMORY.md) 마크다운을 불러와요. 아직 없으면 빈 파일 형태 */
@@ -121,6 +171,7 @@ export class AiMemoryService {
 		const trimmed = clip(text.trim().replace(/\s+/g, ' '), FACT_MAX_CHARS);
 		if (!trimmed) throw new Error('저장할 내용이 없어요.');
 		if (!MEMORY_CATEGORIES.includes(category)) throw new Error('알 수 없는 기억 섹션이에요.');
+		if (await this.isOptedOut(userId)) throw new Error('이 사용자는 AI 기억을 꺼 두었어요. 저장하지 않아요.');
 
 		const sections = parseMemoryMarkdown(await this.readFile(userId), { strictSections: false });
 		const duplicated = MEMORY_CATEGORIES.some((c) => sections[c].some((entry) => entry.toLowerCase() === trimmed.toLowerCase()));
@@ -156,6 +207,7 @@ export class AiMemoryService {
 
 	/** 한 턴의 대화를 단기 기억에 밀어 넣어요 (최근 8개 유지). */
 	public async pushTurn(userId: string, channelId: string, q: string, a: string): Promise<void> {
+		if (await this.isOptedOut(userId)) return;
 		const turn: MemoryTurn = { q: clip(q, PROMPT_TURN_CHARS), a: clip(a, PROMPT_TURN_CHARS), at: Date.now(), channelId };
 		await this.deps.db.$transaction(async (tx) => {
 			// Serialize concurrent turns for the same user (they can arrive from different channels).
@@ -174,6 +226,7 @@ export class AiMemoryService {
 
 	/** 추출된 장기 기억 항목들을 MEMORY.md에 병합해요. 중복은 무시하고, 이미 저장된 항목과 겹치지 않는 것만 추가해요. */
 	public async mergeLongTerm(userId: string, entries: { category: MemoryCategory; text: string }[]): Promise<number> {
+		if (await this.isOptedOut(userId)) return 0;
 		const sections = parseMemoryMarkdown(await this.readFile(userId), { strictSections: false });
 		let added = 0;
 		for (const entry of entries) {
@@ -214,6 +267,7 @@ export class AiMemoryService {
 
 	/** 시스템 프롬프트에 넣을 기억 블록 — MEMORY.md 파일 + 압축 요약 + 단기 기억. 셋 다 없으면 null. */
 	public async buildPromptBlock(userId: string): Promise<string | null> {
+		if (await this.isOptedOut(userId)) return null;
 		const row = await userMemoryStore.read(this.store, userId);
 		const file = this.storedFileToMarkdown(row?.longTerm);
 		const sections = parseMemoryMarkdown(file, { strictSections: false });
