@@ -5,10 +5,11 @@ import { emoji } from '@sirubot/utils';
 import { runSubcommandPreconditions, type SubcommandModule } from '../../../../lib/subcommandDispatcher.ts';
 import * as cancel from '../subcommands/cancel.ts';
 import * as end from '../subcommands/end.ts';
+import * as manage from '../subcommands/manage.ts';
 import * as reroll from '../subcommands/reroll.ts';
 import * as start from '../subcommands/start.ts';
 
-const SUBCOMMANDS: SubcommandModule[] = [start, reroll, end, cancel];
+const SUBCOMMANDS: SubcommandModule[] = [start, manage, reroll, end, cancel];
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
