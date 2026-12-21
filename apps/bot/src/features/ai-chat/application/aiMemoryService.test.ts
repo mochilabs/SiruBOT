@@ -1,9 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiMemoryService } from './aiMemoryService.ts';
 
-const { findUnique, upsert } = vi.hoisted(() => ({ findUnique: vi.fn(), upsert: vi.fn() }));
+const { findUnique, upsert, userFindUnique, userUpdateMany } = vi.hoisted(() => ({
+	findUnique: vi.fn(),
+	upsert: vi.fn(),
+	userFindUnique: vi.fn(),
+	userUpdateMany: vi.fn()
+}));
 const tx = { userMemory: { findUnique, upsert }, $queryRaw: vi.fn(async () => []) };
-const db = { userMemory: { findUnique, upsert }, $transaction: async (fn: (client: typeof tx) => unknown) => fn(tx) } as never;
+const db = {
+	userMemory: { findUnique, upsert },
+	user: { findUnique: userFindUnique, createMany: vi.fn(), updateMany: userUpdateMany, upsert: vi.fn() },
+	$transaction: async (fn: (client: typeof tx) => unknown) => fn(tx)
+} as never;
+
+beforeEach(() => {
+	userFindUnique.mockReset().mockResolvedValue(null);
+	userUpdateMany.mockReset().mockResolvedValue({ count: 1 });
+});
 
 describe('AiMemoryService prompt reads', () => {
 	beforeEach(() => {
@@ -149,5 +163,41 @@ describe('AiMemoryService encryption at rest', () => {
 		const prompt = await service.buildPromptBlock('user');
 		expect(prompt).toContain('부산에 살아요');
 		expect(prompt).toContain('사용자: 비밀 질문');
+	});
+});
+
+describe('AiMemoryService privacy', () => {
+	beforeEach(() => {
+		findUnique.mockReset();
+		upsert.mockReset();
+	});
+
+	it('끈 사용자는 기억을 읽지도 저장하지도 않는다', async () => {
+		userFindUnique.mockResolvedValue({ aiMemoryOptOut: true });
+		const service = new AiMemoryService({ db });
+		expect(await service.buildPromptBlock('user')).toBeNull();
+		await service.pushTurn('user', 'c', 'q', 'a');
+		expect(await service.mergeLongTerm('user', [{ category: 'facts', text: '부산 거주' }])).toBe(0);
+		await expect(service.saveFact('user', 'facts', '부산 거주')).rejects.toThrow();
+		expect(findUnique).not.toHaveBeenCalled();
+		expect(upsert).not.toHaveBeenCalled();
+	});
+
+	it('안내는 처음 한 번만 true다', async () => {
+		const service = new AiMemoryService({ db });
+		expect(await service.claimFirstNotice('user')).toBe(true);
+		userUpdateMany.mockResolvedValue({ count: 0 });
+		expect(await service.claimFirstNotice('user')).toBe(false);
+	});
+
+	it('forgetExact는 정확히 일치하는 항목 하나만 지운다', async () => {
+		findUnique.mockResolvedValue({ longTerm: '# MEMORY.md\n\n## Facts\n- 부산 거주\n- 부산 거주 (확인)\n\n## Preferences\n\n## Commitments' });
+		const service = new AiMemoryService({ db });
+		expect(await service.forgetExact('user', 'facts', '부산 거주')).toBe(true);
+		expect(upsert).toHaveBeenCalledTimes(1);
+		const written = JSON.stringify(upsert.mock.calls[0]);
+		expect(written).toContain('부산 거주 (확인)');
+		expect(await service.forgetExact('user', 'facts', '없는 항목')).toBe(false);
+		expect(upsert).toHaveBeenCalledTimes(1);
 	});
 });

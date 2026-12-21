@@ -7,6 +7,8 @@ const FINAL_SEGMENT_LIMIT = 3_900;
 const MAX_FINAL_SEGMENTS = 4;
 const TYPING_CURSOR = '▍';
 const MEMORY_FOOTER = '-# (메모리 업데이트됨)';
+const MEMORY_FIRST_NOTICE =
+	'-# (메모리 업데이트됨) 시루가 대화에서 기억할 내용을 처음 저장했어요. `/개인정보 보기`에서 확인하고, 지우거나 끌 수 있어요.';
 const TRUNCATED_SUFFIX = '\n... (답장이 너무 길어 잘렸어요)';
 
 export interface ChatPayload {
@@ -96,14 +98,15 @@ export function stoppedPayload(): ChatPayload {
 }
 
 /** 최종 답변 — Discord V2 메시지당 TextDisplay 4,000자 제한을 지키도록 메시지 단위로 분할해요 */
-export function finalPayloads(text: string, options?: { memoryUpdated?: boolean }): ChatPayload[] {
+export function finalPayloads(text: string, options?: { memoryUpdated?: boolean; memoryNotice?: boolean }): ChatPayload[] {
 	const chunks = splitTextForDisplay(text.trim() || '…');
 	return chunks.map((chunk, index) => {
 		const isLast = index === chunks.length - 1;
 		const includeFooter = isLast && options?.memoryUpdated === true;
-		const maxChunkLen = includeFooter ? DISCORD_V2_TEXT_LIMIT - MEMORY_FOOTER.length : DISCORD_V2_TEXT_LIMIT;
+		const footer = options?.memoryNotice ? MEMORY_FIRST_NOTICE : MEMORY_FOOTER;
+		const maxChunkLen = includeFooter ? DISCORD_V2_TEXT_LIMIT - footer.length : DISCORD_V2_TEXT_LIMIT;
 		const components: TextDisplayBuilder[] = [new TextDisplayBuilder().setContent(clampSingleText(chunk, maxChunkLen))];
-		if (includeFooter) components.push(new TextDisplayBuilder().setContent(MEMORY_FOOTER));
+		if (includeFooter) components.push(new TextDisplayBuilder().setContent(footer));
 		return payload(components);
 	});
 }

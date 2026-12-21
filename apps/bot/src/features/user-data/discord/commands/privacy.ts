@@ -1,7 +1,17 @@
 import { notice } from '../../../../lib/notice.ts';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Subcommand } from '@sapphire/plugin-subcommands';
-import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
+import {
+	ActionRowBuilder,
+	ApplicationIntegrationType,
+	ButtonBuilder,
+	ButtonStyle,
+	ChatInputCommandInteraction,
+	MessageFlags,
+	type ButtonInteraction
+} from 'discord.js';
+import { createComponentSession } from '../../../../lib/componentSession.ts';
+import { AI_MEMORY_OPEN_ID, openAiMemoryPanel } from '../aiMemoryPanel.ts';
 import { emoji } from '@sirubot/utils';
 import { deleteAccountData, purgeUserData, summarizeUserData } from '../../application/userDataService.ts';
 import { confirmAction } from '../../../../lib/confirmation.ts';
@@ -74,7 +84,20 @@ export class PrivacyCommand extends Subcommand {
 			'-# /개인정보 삭제는 개인 설정(AI 기억, 생일, 소개, TTS 설정, 게임 전적)만 지워요. 플레이리스트와 로그인 정보까지 모두 지우려면 /개인정보 탈퇴를 실행해 주세요.'
 		];
 
-		await interaction.editReply({ flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] }, components: [notice(lines.join('\n'))] });
+		const view = notice(lines.join('\n')).addActionRowComponents(
+			new ActionRowBuilder<ButtonBuilder>().addComponents(
+				new ButtonBuilder().setCustomId(AI_MEMORY_OPEN_ID).setLabel('내 AI 기억 보기·관리').setStyle(ButtonStyle.Secondary)
+			)
+		);
+		const message = await interaction.editReply({ flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] }, components: [view] });
+		createComponentSession<ButtonInteraction>(message, {
+			owner: { userId: interaction.user.id, accept: (component) => component.customId === AI_MEMORY_OPEN_ID },
+			time: 5 * 60_000,
+			onCollect: async (button) => {
+				await openAiMemoryPanel(button, { memory: this.container.aiMemoryService, logger: this.container.logger });
+			},
+			logger: this.container.logger
+		});
 	}
 
 	public async chatInputForget(interaction: ChatInputCommandInteraction<'cached'>) {

@@ -237,5 +237,15 @@ export async function runChatTurn(
 		scheduleMemoryPromotion(deps, userId, config);
 	}
 
-	return { answer, memoryUpdated };
+	const memoryNotice = memoryUpdated && (await claimMemoryNotice(deps, userId));
+	return { answer, memoryUpdated, ...(memoryNotice ? { memoryNotice } : {}) };
+}
+
+async function claimMemoryNotice(deps: Pick<AiChatDeps, 'memory' | 'logger'>, userId: string): Promise<boolean> {
+	try {
+		return await deps.memory.claimFirstNotice(userId);
+	} catch (error) {
+		deps.logger.error('[aiChat] failed to claim memory notice:', error);
+		return false;
+	}
 }

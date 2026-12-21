@@ -51,6 +51,7 @@ export async function runChatTurnToScreen(invocation: ChatTurnInvocation): Promi
 
 		let answer: string;
 		let memoryUpdated = false;
+		let memoryNotice = false;
 		try {
 			const turn = await invocation.runChatTurn({
 				channelId: invocation.channelId,
@@ -72,6 +73,7 @@ export async function runChatTurnToScreen(invocation: ChatTurnInvocation): Promi
 			});
 			answer = turn.answer;
 			memoryUpdated = turn.memoryUpdated;
+			memoryNotice = turn.memoryNotice === true;
 		} catch (error) {
 			if (error instanceof ChatServiceError) {
 				await edit(error.identifier === 'chat_cancelled' ? stoppedPayload() : errorPayload(error.message));
@@ -86,7 +88,7 @@ export async function runChatTurnToScreen(invocation: ChatTurnInvocation): Promi
 			return;
 		}
 
-		const [firstPayload, ...followUps] = finalPayloads(answer, { memoryUpdated });
+		const [firstPayload, ...followUps] = finalPayloads(answer, { memoryUpdated, memoryNotice });
 		if (firstPayload) await edit(firstPayload);
 		for (const followUp of followUps) {
 			await invocation.screen.sendFollowUp?.(followUp).catch(() => undefined);

@@ -67,4 +67,6 @@ export interface StreamCompletionResult {
 export interface ChatTurnResult {
 	answer: string;
 	memoryUpdated: boolean;
+	/** 이 사용자에게 기억이 처음 저장된 턴이면 true — 안내 문구를 한 번만 붙여요 */
+	memoryNotice?: boolean;
 }
