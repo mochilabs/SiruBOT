@@ -28,7 +28,7 @@ vi.mock("@/hooks/use-server-summary", () => ({
 }));
 vi.mock("@/components/navbar/navbar-slots", () => ({ NavbarContextPortal: () => null }));
 vi.mock("@/components/motion/primitives", () => ({
-	Swap: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+	SlideSwap: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/link", () => ({
@@ -36,7 +36,7 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("@/lib/notify", () => ({ notifyApiError: vi.fn(), notifySaved: vi.fn() }));
 
-import { BOT_WAIT_LIMIT_MS, OnboardingFlow } from "./onboarding-flow";
+import { BOT_WAIT_LIMIT_MS, OnboardingFlow, previousStage } from "./onboarding-flow";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -79,5 +79,18 @@ describe("OnboardingFlow", () => {
 		const pressed = [...container.querySelectorAll('button[aria-pressed="true"]')].map((button) => button.textContent);
 		expect(pressed).toHaveLength(1);
 		expect(pressed[0]).toContain("AI 채팅");
+	});
+});
+
+describe("previousStage", () => {
+	it("walks back through the setup steps to the intent picker", () => {
+		expect(previousStage({ kind: "done" }, 2)).toEqual({ kind: "setup", index: 1 });
+		expect(previousStage({ kind: "setup", index: 1 }, 2)).toEqual({ kind: "setup", index: 0 });
+		expect(previousStage({ kind: "setup", index: 0 }, 2)).toEqual({ kind: "intents" });
+	});
+
+	it("has nothing before the intent picker or the bot wait", () => {
+		expect(previousStage({ kind: "intents" }, 2)).toBeNull();
+		expect(previousStage({ kind: "wait" }, 2)).toBeNull();
 	});
 });

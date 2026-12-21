@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { type OnboardingIntentId, sanitizeIntents } from "@sirubot/utils/onboarding";
+import { ArrowLeft } from "lucide-react";
 
-import { Swap } from "@/components/motion/primitives";
+import { type SlideDirection,SlideSwap } from "@/components/motion/primitives";
 import { NavbarContextPortal } from "@/components/navbar/navbar-slots";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useServerOnboarding } from "@/hooks/use-server-onboarding";
 import { useServerSummary } from "@/hooks/use-server-summary";
@@ -20,10 +22,17 @@ import { StepDots } from "./step-dots";
 
 export const BOT_WAIT_LIMIT_MS = 15_000;
 
-type Stage = { kind: "wait" } | { kind: "intents" } | { kind: "setup"; index: number } | { kind: "done" };
+export type Stage = { kind: "wait" } | { kind: "intents" } | { kind: "setup"; index: number } | { kind: "done" };
 
 function stageKey(stage: Stage): string {
 	return stage.kind === "setup" ? `setup-${stage.index}` : stage.kind;
+}
+
+/** The bot-wait stage resolves by itself, so going back stops at the intent picker. */
+export function previousStage(stage: Stage, intentCount: number): Stage | null {
+	if (stage.kind === "setup") return stage.index > 0 ? { kind: "setup", index: stage.index - 1 } : { kind: "intents" };
+	if (stage.kind === "done") return intentCount > 0 ? { kind: "setup", index: intentCount - 1 } : { kind: "intents" };
+	return null;
 }
 
 interface OnboardingFlowProps {
@@ -35,6 +44,7 @@ interface OnboardingFlowProps {
 
 export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlowProps) {
 	const [stage, setStage] = useState<Stage>({ kind: "wait" });
+	const [direction, setDirection] = useState<SlideDirection>(1);
 	const [waitExpired, setWaitExpired] = useState(false);
 	const [picked, setPicked] = useState<OnboardingIntentId[] | null>(null);
 	const [saving, setSaving] = useState(false);
@@ -53,6 +63,11 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 		return () => clearTimeout(timer);
 	}, [polling]);
 
+	function goTo(next: Stage, nextDirection: SlideDirection) {
+		setDirection(nextDirection);
+		setStage(next);
+	}
+
 	const hinted = sanitizeIntents(initialFor);
 	const selected = picked ?? (hinted.length > 0 ? hinted : (onboarding.data?.intents ?? []));
 
@@ -62,7 +77,7 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 		setSaving(true);
 		try {
 			await onboarding.saveIntents(selected);
-			setStage({ kind: "setup", index: 0 });
+			goTo({ kind: "setup", index: 0 }, 1);
 		} catch (error) {
 			notifyApiError(error, "목적을 저장하지 못했어요.");
 		} finally {
@@ -70,7 +85,8 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 		}
 	};
 
-	const nextAfterSetup = (index: number) => setStage(index + 1 < selected.length ? { kind: "setup", index: index + 1 } : { kind: "done" });
+	const nextAfterSetup = (index: number) => goTo(index + 1 < selected.length ? { kind: "setup", index: index + 1 } : { kind: "done" }, 1);
+	const previous = previousStage(stage, selected.length);
 
 	const dotCount = 3 + selected.length;
 	const dotIndex = stage.kind === "wait" ? 0 : stage.kind === "intents" ? 1 : stage.kind === "setup" ? 2 + stage.index : dotCount - 1;
@@ -109,10 +125,19 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 			<NavbarContextPortal>
 				<div className="min-w-0">{switcher}</div>
 			</NavbarContextPortal>
-			<StepDots current={dotIndex} total={dotCount} />
-			<Swap swapKey={stageKey(stage)} className="grid w-full">
-				<div className="w-full">{renderStage()}</div>
-			</Swap>
+			<div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+				<div>
+					{previous && (
+						<Button variant="ghost" size="sm" icon={<ArrowLeft size={16} aria-hidden />} onClick={() => goTo(previous, -1)} className="pointer-coarse:min-h-11">
+							이전
+						</Button>
+					)}
+				</div>
+				<StepDots current={dotIndex} total={dotCount} />
+			</div>
+			<SlideSwap slideKey={stageKey(stage)} direction={direction}>
+				{renderStage()}
+			</SlideSwap>
 		</div>
 	);
 }
