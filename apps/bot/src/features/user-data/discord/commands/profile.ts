@@ -3,6 +3,7 @@ import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { isValidBirthday } from '../../index.ts';
+import { openProfilePanel } from '../profilePanel.ts';
 import { presentProfileView, resolveBirthdayZodiacLabel, type ProfileCardPreset } from '../profilePresenter.ts';
 import { birthdayAnnounceView, birthdayClearedView, birthdaySavedView, introClearedView, introSavedView } from '../views/profile.ts';
 
@@ -126,6 +127,13 @@ export class ProfileCommand extends Command {
 				)
 				.addSubcommand((sub) =>
 					sub
+						.setName('manage')
+						.setNameLocalizations({ ko: '관리' })
+						.setDescription('Manage my birthday, intro and birthday celebration in one panel.')
+						.setDescriptionLocalizations({ ko: '생일, 소개, 이 서버의 생일 축하를 한 화면에서 관리해요.' })
+				)
+				.addSubcommand((sub) =>
+					sub
 						.setName('clear-intro')
 						.setNameLocalizations({ ko: '소개삭제' })
 						.setDescription('Delete my saved intro.')
@@ -136,6 +144,15 @@ export class ProfileCommand extends Command {
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
 		const subcommand = interaction.options.getSubcommand(true);
+
+		if (subcommand === 'manage') {
+			await openProfilePanel(interaction, {
+				userProfile: this.container.userProfile,
+				birthday: this.container.birthday,
+				logger: this.container.logger
+			});
+			return;
+		}
 
 		if (subcommand === 'set-birthday') {
 			await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
