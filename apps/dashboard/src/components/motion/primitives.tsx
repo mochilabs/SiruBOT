@@ -98,6 +98,39 @@ export function Swap({ swapKey, direction = "up", className, children }: { swapK
 	);
 }
 
+export type SlideDirection = 1 | -1;
+
+const SLIDE_VARIANTS = {
+	enter: (direction: SlideDirection) => ({ x: `${100 * direction}%`, opacity: 0 }),
+	center: { x: "0%", opacity: 1 },
+	exit: (direction: SlideDirection) => ({ x: `${-100 * direction}%`, opacity: 0 }),
+};
+
+/** Step-to-step carousel: 1 brings the next step in from the right, -1 from the left. */
+export function SlideSwap({ slideKey, direction, className, children }: { slideKey: string | number; direction: SlideDirection; className?: string; children: ReactNode }) {
+	const reduce = useReducedMotion();
+
+	return (
+		<div className={cn("grid overflow-x-clip", className)}>
+			{/* custom on AnimatePresence lets the leaving step read the latest direction, not the one it entered with. */}
+			<AnimatePresence initial={false} custom={direction}>
+				<m.div
+					key={slideKey}
+					custom={direction}
+					className="min-w-0 [grid-area:1/1]"
+					variants={reduce ? { enter: { opacity: 0 }, center: { opacity: 1 }, exit: { opacity: 0 } } : SLIDE_VARIANTS}
+					initial="enter"
+					animate="center"
+					exit="exit"
+					transition={reduce ? INSTANT : { x: SPRING.defaultSpatial, opacity: SPRING.fastEffects }}
+				>
+					{children}
+				</m.div>
+			</AnimatePresence>
+		</div>
+	);
+}
+
 const STAGGER_STEP = 0.04;
 const STAGGER_CAP = 8;
 
