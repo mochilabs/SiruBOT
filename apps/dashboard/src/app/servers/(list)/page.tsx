@@ -13,12 +13,12 @@ import { GuildCard, SERVERS_GRID_CLASS, SOFT_PRIMARY_LINK_CLASS } from "@/compon
 import type { EnrichedGuild } from "@/components/servers/guild-card.types";
 import { InviteRow } from "@/components/servers/invite-row";
 import { ServersGridSkeleton, ServersPageSkeleton } from "@/components/servers/servers-page-skeleton";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { useInvitePopup } from "@/hooks/use-invite-popup";
 import { useMaxWidth } from "@/hooks/use-window-class";
 import { useAuthedSWR } from "@/lib/swr";
 import { cn } from "@/lib/utils";
-import { buildInviteUrl } from "@/utils";
 
 const SEARCH_THRESHOLD = 8;
 const INVITE_PREVIEW_COUNT = 5;
@@ -64,7 +64,7 @@ function InviteGroup({ guilds, searching }: { guilds: EnrichedGuild[]; searching
                 <>
                     <ul className="space-y-0.5">
                         {visible.map((guild) => (
-                            <InviteRow key={guild.id} guild={guild} inviteUrl={buildInviteUrl({ guildId: guild.id })} />
+                            <InviteRow key={guild.id} guild={guild} />
                         ))}
                     </ul>
                     {canToggleAll && (
@@ -80,6 +80,7 @@ function InviteGroup({ guilds, searching }: { guilds: EnrichedGuild[]; searching
 
 export default function ServersPage() {
     const { status } = useSession();
+    const { openInvite, pending } = useInvitePopup();
     const [query, setQuery] = useState("");
     const { data, error, isLoading, mutate } = useAuthedSWR<{ guilds: EnrichedGuild[] }>("/api/servers", "/servers");
 
@@ -137,14 +138,9 @@ export default function ServersPage() {
                         icon={Server}
                         title="관리할 수 있는 서버가 아직 없어요."
                         action={
-                            <a
-                                href={buildInviteUrl({})}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className={cn(buttonVariants(), "h-10 px-4 font-bold", SOFT_PRIMARY_LINK_CLASS)}
-                            >
+                            <Button disabled={pending} onClick={() => openInvite()} className={cn("h-10 px-4 font-bold", SOFT_PRIMARY_LINK_CLASS)}>
                                 시루봇 초대하기
-                            </a>
+                            </Button>
                         }
                     />
                 </section>

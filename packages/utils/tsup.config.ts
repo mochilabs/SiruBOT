@@ -41,6 +41,7 @@ export default createConfig({
 		'src/guildSettingsContract.ts',
 		'src/trackIdentity.ts',
 		'src/modules.ts',
+		'src/onboarding.ts',
 		'src/brand.ts',
 		'src/lrc.ts',
 		'src/incidentNotice.ts',

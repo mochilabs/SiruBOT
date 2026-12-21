@@ -9,6 +9,7 @@ import { FADE, SPATIAL } from "@/components/home/bot-showcase/motion";
 import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
 import { FeatureDanmaku } from "@/components/home/feature-danmaku";
 import { PixelSpectrum } from "@/components/home/pixel-spectrum";
+import { useInvitePopup } from "@/hooks/use-invite-popup";
 import { cn } from "@/lib/utils";
 
 /** Once the pink card has nearly finished opening, its contents rise in from the top down. */
@@ -20,6 +21,7 @@ const ITEM_VARIANTS = {
 } as const;
 
 export function InviteTicketSection() {
+	const { openInvite } = useInvitePopup();
 	const sectionRef = useRef<HTMLElement>(null);
 	const reduceMotion = Boolean(useReducedMotion());
 	const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start end", "start start"] });
@@ -74,10 +76,10 @@ export function InviteTicketSection() {
 					</m.h2>
 					<m.p variants={ITEM_VARIANTS} className="mt-5 break-keep text-base font-semibold">초대하고 첫 곡을 틀어 보세요. 나머지는 시루가 이어갈게요.</m.p>
 					<m.div variants={ITEM_VARIANTS} className="mt-10 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
-						<Link href="/invite" className={`${link} bg-background text-foreground`}>
+						<button type="button" onClick={() => openInvite()} className={`${link} bg-background text-foreground`}>
 							<InviteCtaIcon />
 							내 서버에 시루 초대하기
-						</Link>
+						</button>
 						<Link href="/servers" className={`${link} underline-offset-4 hover:underline`}>
 							웹 대시보드 열기
 							<ArrowCtaIcon />

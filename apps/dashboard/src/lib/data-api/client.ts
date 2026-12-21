@@ -92,6 +92,29 @@ export async function postDataApi<T>(
   }
 }
 
+/** For endpoints that answer 204; `postDataApi` would read the empty body as a failure. */
+export async function postDataApiNoContent(
+  path: string,
+  body: unknown,
+): Promise<boolean> {
+  const env = requireDataApi();
+  if (!env) return false;
+  const { url, authKey } = env;
+
+  try {
+    const res = await fetch(`${url}${path}`, {
+      method: "POST",
+      cache: "no-store",
+      headers: { Authorization: authKey, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function forwardDataApiPost<T>(
   path: string,
   body: unknown,

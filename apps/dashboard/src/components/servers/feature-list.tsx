@@ -4,6 +4,7 @@ import { Fragment, type ReactNode, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type BotModuleId, isModuleDisabled } from "@sirubot/utils/modules";
+import { ONBOARDING_INTENTS, type OnboardingIntentId } from "@sirubot/utils/onboarding";
 import { ChevronRight, ExternalLink, Search } from "lucide-react";
 import { useSWRConfig } from "swr";
 
@@ -14,6 +15,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDragScroll } from "@/hooks/use-drag-scroll";
 import { useGuildChannels } from "@/hooks/use-guild-settings";
+import { useServerOnboarding } from "@/hooks/use-server-onboarding";
 import { useServerSummary } from "@/hooks/use-server-summary";
 import { ApiError } from "@/lib/api-error";
 import type { ServerSummary } from "@/lib/server-summary-schema";
@@ -24,6 +26,7 @@ import { featureStatusLine, type FeatureStatusLookups, type StatusLine } from ".
 import { getFeatureSwitch } from "./feature-switch";
 import { InstantSwitch, type InstantToggleBinding, useInstantToggle } from "./instant-switch";
 import { toggleModuleDisabled } from "./module-toggle";
+import { OnboardingChecklist } from "./onboarding-checklist";
 import type { ServerTabKey } from "./server-tabs";
 import { FeaturePageFrame, PanelError, PanelHeader } from "./settings-shared";
 
@@ -83,7 +86,7 @@ export function FeatureRow({ feature, guildId, status, onOpen, action }: Feature
 	);
 }
 
-interface FeatureSwitchButtonProps {
+export interface FeatureSwitchButtonProps {
 	guildId: string;
 	feature: FeatureDef;
 	summary: ServerSummary;
@@ -94,7 +97,7 @@ interface FeatureSwitchButtonProps {
 	onAuthError: (error: unknown) => void;
 }
 
-function FeatureSwitchButton({ guildId, feature, summary, moduleOff, patchSummary, reloadSummary, onOpen, onAuthError }: FeatureSwitchButtonProps) {
+export function FeatureSwitchButton({ guildId, feature, summary, moduleOff, patchSummary, reloadSummary, onOpen, onAuthError }: FeatureSwitchButtonProps) {
 	const { mutate: globalMutate } = useSWRConfig();
 	const definition = getFeatureSwitch(feature.key);
 	const previousRef = useRef(summary.features);
@@ -354,9 +357,15 @@ function FeatureListSkeleton() {
 
 type CategoryFilter = "all" | FeatureGroupDef["id"];
 
-function filterFeatureGroups(query: string, category: CategoryFilter): FeatureGroupDef[] {
+export function orderGroupsByIntents(groups: readonly FeatureGroupDef[], intents: readonly OnboardingIntentId[]): FeatureGroupDef[] {
+	const wanted = new Set<BotModuleId>(ONBOARDING_INTENTS.filter((intent) => intents.includes(intent.id)).flatMap((intent) => intent.modules));
+	const chosen = groups.filter((group) => group.module && wanted.has(group.module));
+	return [...chosen, ...groups.filter((group) => !chosen.includes(group))];
+}
+
+function filterFeatureGroups(query: string, category: CategoryFilter, intents: readonly OnboardingIntentId[]): FeatureGroupDef[] {
 	const needle = query.trim().toLocaleLowerCase();
-	return FEATURE_GROUPS.filter((group) => category === "all" || group.id === category).flatMap((group) => {
+	return orderGroupsByIntents(FEATURE_GROUPS, intents).filter((group) => category === "all" || group.id === category).flatMap((group) => {
 		if (!needle) return [group];
 		const features = group.features.filter(
 			(feature) => feature.label.toLocaleLowerCase().includes(needle) || feature.description.toLocaleLowerCase().includes(needle),
@@ -422,7 +431,9 @@ export function FeatureList({ guildId, onSelect }: FeatureListProps) {
 	const { channels } = useGuildChannels(guildId, true);
 	const [query, setQuery] = useState("");
 	const [category, setCategory] = useState<CategoryFilter>("all");
-	const visibleGroups = useMemo(() => filterFeatureGroups(query, category), [query, category]);
+	const { data: onboarding } = useServerOnboarding(guildId);
+	const intents = onboarding?.intents;
+	const visibleGroups = useMemo(() => filterFeatureGroups(query, category, intents ?? []), [query, category, intents]);
 
 	if (!summary || error) {
 		return (
@@ -443,6 +454,7 @@ export function FeatureList({ guildId, onSelect }: FeatureListProps) {
 	return (
 		<FeaturePageFrame header={<FeatureListHeader />}>
 			<div className="flex flex-col gap-5">
+				<OnboardingChecklist guildId={guildId} summary={summary} onSelect={onSelect} />
 				<FeatureListControls query={query} onQueryChange={setQuery} category={category} onCategoryChange={setCategory} />
 				{visibleGroups.length === 0 && (
 					<EmptyState size="sm" icon={Search} title="찾는 기능이 없어요" description="다른 이름으로 검색하거나 카테고리를 바꿔 보세요." />

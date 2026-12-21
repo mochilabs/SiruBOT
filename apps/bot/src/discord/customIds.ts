@@ -1,4 +1,4 @@
-import { defineCustomId } from '../lib/customId.ts';
+import { defineCustomId, field } from '../lib/customId.ts';
 
 export const evalId = defineCustomId({
 	namespace: 'eval',
@@ -15,5 +15,13 @@ export const helpId = defineCustomId({
 export const onboardingId = defineCustomId({
 	namespace: 'onboarding',
 	version: 1,
-	actions: { settings: {}, tour: {} }
+	actions: {
+		settings: {},
+		tour: {},
+		intent: { guildId: field.snowflake() },
+		setup: { guildId: field.snowflake() },
+		'music-panel': {},
+		'welcome-channel': {},
+		'ai-toggle': { enabled: field.oneOf(['on', 'off']) }
+	}
 });

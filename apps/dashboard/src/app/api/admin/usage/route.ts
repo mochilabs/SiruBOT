@@ -4,7 +4,14 @@ import { kstDay } from "@sirubot/utils/trackIdentity";
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { db } from "@/lib/db";
 import { READ_RATE } from "@/lib/rate-limit";
-import { type AdminUsageResponse,summarizeActivation, summarizeModules, summarizePlayback } from "@/lib/usage-summary";
+import {
+	type AdminUsageResponse,
+	summarizeActivation,
+	summarizeIntentActivation,
+	summarizeIntentDistribution,
+	summarizeModules,
+	summarizePlayback,
+} from "@/lib/usage-summary";
 
 const DAY_MS = 24 * 60 * 60_000;
 const ACTIVATION_DAYS = 30;
@@ -20,7 +27,7 @@ export const GET = createGuildApiHandler({
 		const [lifecycles, grouped] = await Promise.all([
 			db.guildLifecycle.findMany({
 				where: { joinedAt: { gte: new Date(now.getTime() - ACTIVATION_DAYS * DAY_MS) } },
-				select: { joinedAt: true, firstUseAt: true, leftAt: true },
+				select: { joinedAt: true, firstUseAt: true, leftAt: true, intents: true },
 			}),
 			db.featureDailyUse.groupBy({
 				by: ["feature"],
@@ -34,6 +41,8 @@ export const GET = createGuildApiHandler({
 			activation: summarizeActivation(lifecycles),
 			modules: summarizeModules(rows),
 			playback: summarizePlayback(rows),
+			intentDistribution: summarizeIntentDistribution(lifecycles),
+			intentActivation: summarizeIntentActivation(lifecycles),
 			activationDays: ACTIVATION_DAYS,
 			usageDays: USAGE_DAYS,
 		};

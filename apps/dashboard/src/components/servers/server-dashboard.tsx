@@ -66,7 +66,7 @@ const ScheduledMessagesSettings = dynamic(() => import("./scheduled-messages-set
 const GiveawaysSettings = dynamic(() => import("./giveaways-settings").then((m) => m.GiveawaysSettings), { loading: TabLoadingFallback });
 const RolePanelsSettings = dynamic(() => import("./role-panels-settings").then((m) => m.RolePanelsSettings), { loading: TabLoadingFallback });
 
-function NotManageable() {
+export function NotManageable() {
   return (
     <Card
       padding="lg"

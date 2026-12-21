@@ -201,6 +201,13 @@ model GuildLifecycle {
   joinCount   Int       @default(0)
   // 나간 서버의 데이터를 보존 기간 뒤 정리한 시각. 다시 나가면 null로 돌아가요.
   dataPurgedAt DateTime?
+  // 관리자가 고른 가입 목적(@sirubot/utils/onboarding). 웹과 봇 환영 메시지 어느 쪽에서 골라도 여기에 남아요.
+  intents              String[]  @default([])
+  intentsSetAt         DateTime?
+  checklistDismissedAt DateTime?
+  // 가입 때 보낸 환영 메시지. 웹에서 목적을 고르면 봇이 이 메시지를 멤버용 안내로 고쳐요. DM이면 비어 있어요.
+  welcomeChannelId     String?
+  welcomeMessageId     String?
 
   @@index([joinedAt])
   @@index([leftAt])

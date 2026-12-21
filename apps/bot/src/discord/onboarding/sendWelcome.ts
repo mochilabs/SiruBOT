@@ -5,6 +5,7 @@ import { getConfig } from '../../lib/config.ts';
 import type { JoinKind } from '../../services/guildLifecycle.ts';
 import { fetchCommandIndex } from '../utils/commandMentions.ts';
 import { welcomeView } from '../views/welcome.ts';
+import { welcomeGuideView } from '../views/welcomeGuide.ts';
 import { pickWelcomeTarget, type WelcomeChannelCandidate } from './welcomeTarget.ts';
 
 function canSend(channel: GuildBasedChannel | null | undefined, me: GuildMember): boolean {
@@ -32,28 +33,24 @@ export async function sendWelcome(guild: Guild, kind: Exclude<JoinKind, 'skip'>)
 	const me = guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
 	if (!me) return false;
 	const { links } = getConfig();
-	const payload = {
-		components: [
-			welcomeView({
-				kind,
-				index: await fetchCommandIndex(guild.id),
-				dashboardUrl: links.dashboardUrl,
-				supportServerUrl: links.supportServerUrl
-			})
-		],
-		flags: MessageFlags.IsComponentsV2 as const,
-		allowedMentions: { parse: [] }
-	};
+	const saved = kind === 'first' ? await container.guildLifecycle.getOnboarding(guild.id) : null;
+	const view =
+		saved && saved.intents.length > 0
+			? welcomeGuideView({ guildId: guild.id, intents: saved.intents, index: await fetchCommandIndex(guild.id), showSetupButton: true })
+			: welcomeView({ kind, guildId: guild.id, dashboardUrl: links.dashboardUrl, supportServerUrl: links.supportServerUrl });
+	const payload = { components: [view], flags: MessageFlags.IsComponentsV2 as const, allowedMentions: { parse: [] } };
 
 	const target = pickWelcomeTarget(candidates(guild, me));
 	try {
 		if (target.type === 'channel') {
 			const channel = guild.channels.cache.get(target.channelId);
 			if (!channel?.isSendable()) return false;
-			await channel.send(payload);
+			const sent = await channel.send(payload);
+			await container.guildLifecycle.setWelcomeMessage(guild.id, channel.id, sent.id).catch(() => undefined);
 		} else {
 			const owner = await guild.fetchOwner();
 			await owner.send(payload);
+			await container.guildLifecycle.setWelcomeMessage(guild.id, null, null).catch(() => undefined);
 		}
 	} catch (error) {
 		container.logger.warn(`[onboarding] 안내를 보내지 못했어요 (guild ${guild.id}, ${target.type}): ${error}`);

@@ -12,9 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useInvitePopup } from "@/hooks/use-invite-popup";
 import { discordGuildIconUrl } from "@/lib/discord-cdn";
 import { useAuthedSWR } from "@/lib/swr";
-import { buildInviteUrl } from "@/utils";
 
 import { resolveServerTab } from "./server-tabs";
 import { hasUnsavedSettings } from "./settings-shared";
@@ -34,6 +34,7 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
   const navbar = variant === "navbar";
   const popoverOnly = sidebar;
   const router = useRouter();
+  const { openInvite } = useInvitePopup();
   const searchParams = useSearchParams();
   const { data, error, isLoading, mutate } = useAuthedSWR<ServerListResponse>("/api/servers", "/servers");
   const [query, setQuery] = useState("");
@@ -56,7 +57,7 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
     router.push(`/servers/${guild.id}?tab=${encodeURIComponent(tab)}`);
   };
   const selectGuild = (guild: EnrichedGuild) => {
-    if (!guild.isInstalled) { window.open(buildInviteUrl({ guildId: guild.id }), "_blank", "noopener,noreferrer"); return; }
+    if (!guild.isInstalled) { openInvite({ guildId: guild.id }); return; }
     if (guild.id === guildId) { closePicker(); return; }
     if (hasUnsavedSettings()) { closePicker(); setPendingGuild(guild); return; }
     navigate(guild);

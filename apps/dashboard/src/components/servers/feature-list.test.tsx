@@ -47,6 +47,19 @@ vi.mock("@/hooks/use-server-summary", () => ({
 	},
 }));
 
+const onboardingState = vi.hoisted(() => ({ intents: [] as string[], dismissed: true }));
+
+vi.mock("@/hooks/use-server-onboarding", () => ({
+	useServerOnboarding: () => ({
+		data: { intents: onboardingState.intents, dismissed: onboardingState.dismissed, botPresent: true },
+		error: null,
+		isLoading: false,
+		reload: vi.fn(),
+		saveIntents: vi.fn(),
+		dismiss: vi.fn(),
+	}),
+}));
+
 vi.mock("@/hooks/use-guild-settings", () => ({
 	useGuildChannels: () => ({
 		channels: summaryState.channels,

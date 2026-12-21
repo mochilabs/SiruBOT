@@ -10,6 +10,7 @@ import {
 	JTC_SETUP_REQUEST_CHANNEL,
 	JTC_SETUP_RESPONSE_CHANNEL,
 	MEMBER_GREETING_SEND_CHANNEL,
+	ONBOARDING_INTENTS_SET_CHANNEL,
 	memberGreetingStateChannel,
 	PANEL_POST_REQUEST_CHANNEL,
 	PANEL_POST_RESPONSE_CHANNEL,
@@ -37,6 +38,7 @@ import {
 	guildSettingsInvalidateEvent,
 	jtcSetupRpc,
 	memberGreetingSendEvent,
+	onboardingIntentsSetEvent,
 	memberGreetingStateEvent,
 	giveawayManageRpc,
 	panelPostRpc,
@@ -102,6 +104,8 @@ describe('Redis 계약의 채널 문자열', () => {
 		expect(botProfileRefreshEvent.channel).toBe(BOT_PROFILE_REFRESH_CHANNEL);
 		expect(memberGreetingSendEvent.channel).toBe('sirubot:member-greeting:send');
 		expect(memberGreetingSendEvent.channel).toBe(MEMBER_GREETING_SEND_CHANNEL);
+		expect(onboardingIntentsSetEvent.channel).toBe('sirubot:onboarding:intents-set');
+		expect(onboardingIntentsSetEvent.channel).toBe(ONBOARDING_INTENTS_SET_CHANNEL);
 	});
 
 	it('길드별 상태 채널이 기존 빌더와 같아요', () => {

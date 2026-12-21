@@ -25,6 +25,8 @@ export function botProfilePendingKey(guildId: string): string {
 
 export const MEMBER_GREETING_SEND_CHANNEL = 'sirubot:member-greeting:send';
 
+export const ONBOARDING_INTENTS_SET_CHANNEL = 'sirubot:onboarding:intents-set';
+
 export function memberGreetingPendingKey(guildId: string): string {
 	return `sirubot:member-greeting:pending:${guildId}`;
 }

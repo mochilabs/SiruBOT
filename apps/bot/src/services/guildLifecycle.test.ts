@@ -12,7 +12,8 @@ function setup({ exists, reopened }: { exists: boolean; reopened: number }) {
 				return {};
 			}),
 			updateMany: vi.fn(async () => ({ count: reopened })),
-			upsert: vi.fn(async () => ({}))
+			upsert: vi.fn(async () => ({})),
+			findUnique: vi.fn(async (): Promise<unknown> => null)
 		}
 	};
 	return { db, service: createGuildLifecycleService({ db: db as never }) };
@@ -79,6 +80,38 @@ describe('recordLeave · markFirstUse', () => {
 		expect(db.guildLifecycle.updateMany).toHaveBeenCalledWith({
 			where: { guildId: { in: ['g1', 'g2'] }, firstUseAt: null },
 			data: { firstUseAt: NOW }
+		});
+	});
+});
+
+describe('온보딩 목적', () => {
+	it('setIntents는 알려진 목적만 표 순서대로 upsert해요', async () => {
+		const { service, db } = setup({ exists: false, reopened: 0 });
+		await service.setIntents('g1', ['ai', 'music', 'bogus' as never], NOW);
+		expect(db.guildLifecycle.upsert).toHaveBeenCalledWith({
+			where: { guildId: 'g1' },
+			create: { guildId: 'g1', joinedAt: NOW, joinCount: 1, intents: ['music', 'ai'], intentsSetAt: NOW },
+			update: { intents: ['music', 'ai'], intentsSetAt: NOW }
+		});
+	});
+
+	it('getOnboarding은 행이 없으면 빈 값이에요', async () => {
+		const { service } = setup({ exists: false, reopened: 0 });
+		await expect(service.getOnboarding('g1')).resolves.toEqual({ intents: [], welcomeChannelId: null, welcomeMessageId: null });
+	});
+
+	it('getOnboarding은 저장된 목적과 환영 메시지 위치를 돌려줘요', async () => {
+		const { service, db } = setup({ exists: false, reopened: 0 });
+		db.guildLifecycle.findUnique.mockResolvedValueOnce({ intents: ['community', 'x'], welcomeChannelId: 'c1', welcomeMessageId: 'm1' });
+		await expect(service.getOnboarding('g1')).resolves.toEqual({ intents: ['community'], welcomeChannelId: 'c1', welcomeMessageId: 'm1' });
+	});
+
+	it('setWelcomeMessage는 채널과 메시지 id를 같이 저장해요', async () => {
+		const { service, db } = setup({ exists: true, reopened: 0 });
+		await service.setWelcomeMessage('g1', null, null);
+		expect(db.guildLifecycle.updateMany).toHaveBeenCalledWith({
+			where: { guildId: 'g1' },
+			data: { welcomeChannelId: null, welcomeMessageId: null }
 		});
 	});
 });

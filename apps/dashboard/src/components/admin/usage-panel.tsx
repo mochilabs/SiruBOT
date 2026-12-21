@@ -47,7 +47,7 @@ export function UsagePanel() {
 
 	if (!data) return null;
 
-	const { activation, modules, playback, activationDays, usageDays } = data;
+	const { activation, modules, playback, intentDistribution, intentActivation, activationDays, usageDays } = data;
 	const playbackStarts = playback.find((p) => p.type === "track_start")?.count ?? 0;
 
 	return (
@@ -85,6 +85,47 @@ export function UsagePanel() {
 							</span>
 							<span className="tabular-nums text-muted-foreground">
 								<span className="font-semibold text-foreground">{formatCount(m.uses)}</span>회
+							</span>
+						</div>
+					))}
+				</div>
+			</Card>
+
+			<Card padding="md" className="space-y-4">
+				<PanelHeader
+					title="가입 목적 분포"
+					description={`최근 ${activationDays}일 동안 들어온 서버가 고른 목적이에요. 여러 개 고를 수 있어요.`}
+				/>
+				<div className="divide-y divide-border-subtle">
+					{intentDistribution.map((item) => (
+						<div key={item.id} className="flex items-center justify-between gap-4 py-3 text-sm">
+							<span className="font-medium text-foreground">{item.label}</span>
+							<span className="tabular-nums text-muted-foreground">
+								<span className="font-semibold text-foreground">{formatCount(item.count)}</span>곳
+							</span>
+						</div>
+					))}
+				</div>
+			</Card>
+
+			<Card padding="md" className="space-y-4">
+				<PanelHeader
+					title="목적별 첫 사용률"
+					description={`최근 ${activationDays}일 동안 들어온 서버 중, 목적을 고른 서버가 기능을 한 번이라도 쓴 비율이에요.`}
+				/>
+				<div className="divide-y divide-border-subtle">
+					{intentActivation.map((item) => (
+						<div key={item.id} className="flex items-center justify-between gap-4 py-3 text-sm">
+							<span className="font-medium text-foreground">{item.label}</span>
+							<span className="tabular-nums text-muted-foreground">
+								{item.rate === null ? (
+									"-"
+								) : (
+									<>
+										<span className="font-semibold text-foreground">{Math.round(item.rate * 100)}%</span>
+										{` (${formatCount(item.firstUsed)}/${formatCount(item.guilds)}곳)`}
+									</>
+								)}
 							</span>
 						</div>
 					))}

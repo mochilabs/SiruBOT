@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { summarizeActivation, summarizeModules, summarizePlayback } from "./usage-summary";
+import {
+	summarizeActivation,
+	summarizeIntentActivation,
+	summarizeIntentDistribution,
+	summarizeModules,
+	summarizePlayback,
+} from "./usage-summary";
 
 const at = (h: number) => new Date(Date.UTC(2026, 10, 1, h));
 
@@ -51,6 +57,41 @@ describe("summarizePlayback", () => {
 		).toEqual([
 			{ type: "track_start", count: 15 },
 			{ type: "track_error", count: 2 },
+		]);
+	});
+});
+
+describe("summarizeIntentDistribution", () => {
+	it("목적별 서버 수를 세고 고르지 않은 서버를 따로 세요", () => {
+		const distribution = summarizeIntentDistribution([
+			{ intents: ["music", "ai"], firstUseAt: null },
+			{ intents: ["music"], firstUseAt: null },
+			{ intents: [], firstUseAt: null },
+			{ intents: ["unknown"], firstUseAt: null },
+		]);
+		expect(distribution).toEqual([
+			{ id: "music", label: "음악 듣기", count: 2 },
+			{ id: "community", label: "커뮤니티 운영", count: 0 },
+			{ id: "ai", label: "AI 채팅·TTS", count: 1 },
+			{ id: "alerts", label: "방송·영상 알림", count: 0 },
+			{ id: "none", label: "고르지 않음", count: 2 },
+		]);
+	});
+});
+
+describe("summarizeIntentActivation", () => {
+	it("목적을 고른 서버 중 첫 사용 비율을 목적별로 계산해요", () => {
+		const activation = summarizeIntentActivation([
+			{ intents: ["music"], firstUseAt: at(1) },
+			{ intents: ["music", "community"], firstUseAt: null },
+			{ intents: ["community"], firstUseAt: at(2) },
+			{ intents: [], firstUseAt: at(3) },
+		]);
+		expect(activation).toEqual([
+			{ id: "music", label: "음악 듣기", guilds: 2, firstUsed: 1, rate: 0.5 },
+			{ id: "community", label: "커뮤니티 운영", guilds: 2, firstUsed: 1, rate: 0.5 },
+			{ id: "ai", label: "AI 채팅·TTS", guilds: 0, firstUsed: 0, rate: null },
+			{ id: "alerts", label: "방송·영상 알림", guilds: 0, firstUsed: 0, rate: null },
 		]);
 	});
 });

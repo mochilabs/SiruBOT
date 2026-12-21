@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
-import { db } from "@/lib/db";
+import { findInstalledGuildIds } from "@/lib/guild-installed";
 import { fetchUserDiscordGuilds, hasManageablePermissions } from "@/lib/guild-permissions";
 import { READ_RATE } from "@/lib/rate-limit";
 import { getSessionAccessToken } from "@/lib/session-token";
@@ -37,11 +37,7 @@ export const GET = createGuildApiHandler({
     const guilds = fetched.guilds;
     const allGuildIds = guilds.map((g) => g.id);
 
-    const installedGuilds = await db.guild.findMany({
-      where: { id: { in: allGuildIds } },
-      select: { id: true },
-    });
-    const installedSet = new Set(installedGuilds.map((g) => g.id));
+    const installedSet = await findInstalledGuildIds(allGuildIds);
 
     const enriched = guilds
       .map((guild) => {

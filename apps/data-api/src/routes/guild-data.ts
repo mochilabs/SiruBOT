@@ -8,6 +8,7 @@ import {
 	guildSettingsInvalidateChangedKeysSchema,
 	guildSettingsInvalidateReasonSchema,
 	memberGreetingPendingKey,
+	onboardingIntentsSetEvent,
 	redisIdSchema
 } from '@sirubot/utils';
 import { resolveRedisSigningKey, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
@@ -189,6 +190,26 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			await client.publish(MEMBER_GREETING_SEND_CHANNEL, wrapRedisMessage(redisSigningKey, { guildId: body.guildId, requestId }));
 			metrics.request('greeting-send');
 			return reply.send({ ok: true, requestId });
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	const onboardingIntentsBody = z.object({
+		intents: z.array(z.string().max(32)).max(8)
+	});
+	const onboardingGuildParams = z.object({ guildId: z.string().regex(/^\d{17,20}$/, '올바른 ID 형식이 아니에요.') });
+
+	fastify.post('/v1/guilds/:guildId/onboarding/intents', async (request, reply) => {
+		try {
+			const { guildId } = onboardingGuildParams.parse(request.params);
+			const { intents } = onboardingIntentsBody.parse(request.body);
+			const client = requireRedisClient(reply, '지금은 온보딩 목적을 저장할 수 없어요. 잠시 후 다시 시도해 주세요.');
+			if (!client) return reply;
+			const payload = onboardingIntentsSetEvent.schema.parse({ guildId, intents });
+			await client.publish(onboardingIntentsSetEvent.channel, wrapRedisMessage(redisSigningKey, payload));
+			metrics.request('onboarding-intents-set');
+			return reply.code(204).send();
 		} catch (error) {
 			return sendError(reply, error);
 		}
