@@ -1,9 +1,49 @@
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
-import { ButtonInteraction, MessageFlags } from 'discord.js';
+import {
+	ActionRowBuilder,
+	ButtonInteraction,
+	MessageFlags,
+	ModalBuilder,
+	TextInputBuilder,
+	TextInputStyle,
+	type ModalSubmitInteraction
+} from 'discord.js';
+import { randomUUID } from 'node:crypto';
+import { TOPIC_MAX_CHARS } from '../../application/ticketService.ts';
 import { ticketId } from '../customIds.ts';
 import { emoji } from '@sirubot/utils';
 import { confirmAction } from '../../../../lib/confirmation.ts';
 import { ticketMessageView, ticketWelcomeView } from '../views/ticket.ts';
+
+const MODAL_TIME_MS = 5 * 60_000;
+const REASON_MAX_CHARS = 200;
+
+async function askText(
+	interaction: ButtonInteraction<'cached'>,
+	options: { title: string; label: string; placeholder: string; maxLength: number }
+): Promise<{ submit: ModalSubmitInteraction; text: string } | null> {
+	const modalId = `ticket-${randomUUID()}`;
+	await interaction.showModal(
+		new ModalBuilder()
+			.setCustomId(modalId)
+			.setTitle(options.title)
+			.addComponents(
+				new ActionRowBuilder<TextInputBuilder>().addComponents(
+					new TextInputBuilder()
+						.setCustomId('text')
+						.setLabel(options.label)
+						.setPlaceholder(options.placeholder)
+						.setStyle(TextInputStyle.Paragraph)
+						.setMaxLength(options.maxLength)
+						.setRequired(false)
+				)
+			)
+	);
+	const submit = await interaction
+		.awaitModalSubmit({ time: MODAL_TIME_MS, filter: (i) => i.customId === modalId && i.user.id === interaction.user.id })
+		.catch(() => null);
+	return submit ? { submit, text: submit.fields.getTextInputValue('text').trim() } : null;
+}
 
 type TicketAction = NonNullable<ReturnType<typeof ticketId.decode>>['action'];
 
@@ -28,31 +68,44 @@ export default class TicketButtonHandler extends InteractionHandler {
 
 		switch (action) {
 			case 'open': {
-				await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-				const result = await ticketService.createTicket(guild, member);
+				const answer = await askText(interaction, {
+					title: '티켓 열기',
+					label: '문의 내용 (비워도 돼요)',
+					placeholder: '어떤 도움이 필요한지 적어 주세요.',
+					maxLength: TOPIC_MAX_CHARS
+				});
+				if (!answer) return;
+				await answer.submit.deferReply({ flags: [MessageFlags.Ephemeral] });
+				const result = await ticketService.createTicket(guild, member, answer.text);
 				if (!result.ok) {
-					await interaction.editReply(ticketMessageView(`${emoji('error')} ${result.reason}`));
+					await answer.submit.editReply(ticketMessageView(`${emoji('error')} ${result.reason}`));
 					return;
 				}
-				await interaction.editReply(ticketMessageView(`${emoji('success')} 티켓 채널을 만들었어요: <#${result.channel.id}>`));
+				await answer.submit.editReply(ticketMessageView(`${emoji('success')} 티켓 채널을 만들었어요: <#${result.channel.id}>`));
 				return;
 			}
 
 			case 'close': {
-				// 확인은 공용 confirmAction으로 받고, 결과는 같은 ephemeral 응답에 이어서 보여줘요.
-				await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+				const answer = await askText(interaction, {
+					title: '티켓 닫기',
+					label: '닫는 이유 (비워도 돼요)',
+					placeholder: '예: 해결됐어요',
+					maxLength: REASON_MAX_CHARS
+				});
+				if (!answer) return;
+				await answer.submit.deferReply({ flags: [MessageFlags.Ephemeral] });
 				const confirmed = await confirmAction(
-					interaction,
+					answer.submit,
 					`${emoji('lock')} 티켓을 닫을까요?`,
 					'닫기를 누르면 사용자의 채널 접근이 종료되고 티켓이 마감돼요.'
 				);
 				if (!confirmed) return;
-				const result = await ticketService.closeTicket(guild, interaction.channelId, member);
+				const result = await ticketService.closeTicket(guild, interaction.channelId, member, answer.text || undefined);
 				if (!result.ok) {
-					await interaction.editReply(ticketMessageView(`${emoji('error')} ${result.reason}`));
+					await answer.submit.editReply(ticketMessageView(`${emoji('error')} ${result.reason}`));
 					return;
 				}
-				await interaction.editReply(ticketMessageView(`${emoji('success')} 티켓을 닫았어요.`));
+				await answer.submit.editReply(ticketMessageView(`${emoji('success')} 티켓을 닫았어요.`));
 				return;
 			}
 
