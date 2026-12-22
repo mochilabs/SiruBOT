@@ -16,6 +16,8 @@ export type MemoryTurn = {
 	a: string;
 	at: number;
 	channelId: string;
+	/** The answer was written with text the user did not write in view, so nothing in it becomes a long-term fact. */
+	tainted?: true;
 };
 
 const LONG_TERM_MAX = 40;
@@ -206,9 +208,15 @@ export class AiMemoryService {
 	}
 
 	/** 한 턴의 대화를 단기 기억에 밀어 넣어요 (최근 8개 유지). */
-	public async pushTurn(userId: string, channelId: string, q: string, a: string): Promise<void> {
+	public async pushTurn(userId: string, channelId: string, q: string, a: string, options: { tainted?: boolean } = {}): Promise<void> {
 		if (await this.isOptedOut(userId)) return;
-		const turn: MemoryTurn = { q: clip(q, PROMPT_TURN_CHARS), a: clip(a, PROMPT_TURN_CHARS), at: Date.now(), channelId };
+		const turn: MemoryTurn = {
+			q: clip(q, PROMPT_TURN_CHARS),
+			a: clip(a, PROMPT_TURN_CHARS),
+			at: Date.now(),
+			channelId,
+			...(options.tainted ? { tainted: true } : {})
+		};
 		await this.deps.db.$transaction(async (tx) => {
 			// Serialize concurrent turns for the same user (they can arrive from different channels).
 			await tx.$queryRaw`SELECT 1 FROM "UserMemory" WHERE "userId" = ${userId} FOR UPDATE`;

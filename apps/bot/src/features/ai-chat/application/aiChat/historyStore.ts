@@ -55,7 +55,8 @@ export function historyLine(message: ChatMessage): string {
 
 function buildHistoryLine(message: ChatMessage): string {
 	if (message.role !== 'user') return `시루: ${contentText(message.content)}`;
-	const text = contentText(message.content);
+	// Indented continuations keep a multi-line message from posing as another speaker's line.
+	const text = contentText(message.content).replace(/\r?\n/g, '\n  ');
 	const images = message.imageCount ? `[이미지 ${message.imageCount}장]` : '';
 	const prefix = `${message.author ?? '사용자'}:`;
 	return images ? (text ? `${prefix} ${text} ${images}` : `${prefix} ${images}`) : `${prefix} ${text}`;

@@ -4,8 +4,7 @@ interface SourceItem {
 	url: string;
 }
 
-function parseSourcesFromResult(parsed: Record<string, unknown> | null): SourceItem[] {
-	if (!parsed) return [];
+function parseSourcesFromResult(parsed: Record<string, unknown>): SourceItem[] {
 	const raw = parsed.sources ?? (Array.isArray(parsed.results) ? parsed.results : null);
 	if (!Array.isArray(raw)) return [];
 	return raw
@@ -20,6 +19,15 @@ function parseSourcesFromResult(parsed: Record<string, unknown> | null): SourceI
 		.filter((s): s is SourceItem => Boolean(s && s.id && s.url));
 }
 
+export function parseSearchSources(output: string): SourceItem[] {
+	try {
+		const parsed = JSON.parse(output) as unknown;
+		return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parseSourcesFromResult(parsed as Record<string, unknown>) : [];
+	} catch {
+		return [];
+	}
+}
+
 export function extractWebSearchSources(
 	messages: ReadonlyArray<{ role: string; content?: unknown; tool_call_id?: string; name?: string }>
 ): Map<string, { title: string; url: string }> {
@@ -28,21 +36,7 @@ export function extractWebSearchSources(
 
 	for (const msg of messages) {
 		if (!msg || msg.role !== 'tool') continue;
-		const content = typeof msg.content === 'string' ? msg.content.trim() : '';
-		if (!content) continue;
-
-		let parsed: Record<string, unknown> | null = null;
-		try {
-			const obj = JSON.parse(content) as unknown;
-			if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
-				parsed = obj as Record<string, unknown>;
-			}
-		} catch {
-			parsed = null;
-		}
-
-		if (!parsed) continue;
-		const sources = parseSourcesFromResult(parsed);
+		const sources = parseSearchSources(typeof msg.content === 'string' ? msg.content : '');
 		for (const s of sources) {
 			const id = s.id.toUpperCase();
 			if (!/^S\d+$/.test(id) || !s.url) continue;

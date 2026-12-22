@@ -1,4 +1,5 @@
 import type { AiToolSearchConfig } from './deps.ts';
+import { decodeEntities, elements, stripTags } from './htmlText.ts';
 
 export interface WebSearchResultItem {
 	id: string;
@@ -8,22 +9,6 @@ export interface WebSearchResultItem {
 }
 
 const SEARCH_TIMEOUT_MS = 10_000;
-
-function decodeEntities(text: string): string {
-	return text
-		.replace(/&amp;/g, '&')
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&quot;/g, '"')
-		.replace(/&#x27;|&#39;/g, "'")
-		.replace(/&nbsp;/g, ' ');
-}
-
-export function stripTags(html: string): string {
-	return decodeEntities(html.replace(/<[^>]*>/g, ''))
-		.replace(/\s+/g, ' ')
-		.trim();
-}
 
 function unwrapUrl(raw: string): string {
 	const decoded = decodeEntities(raw);
@@ -93,11 +78,13 @@ export async function searchLite(query: string, maxResults: number): Promise<Web
 		if (!res.ok) throw new Error(`검색 엔진이 응답하지 않아요. (HTTP ${res.status})`);
 		const html = await res.text();
 
-		const links = [...html.matchAll(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
-			.map((match) => ({ url: unwrapUrl(match[1] ?? ''), title: stripTags(match[2] ?? '') }))
+		const links = [...elements(html, 'a')]
+			.map(({ tag, body }) => ({ url: unwrapUrl(/\shref=["']([^"']+)["']/i.exec(tag)?.[1] ?? ''), title: stripTags(body) }))
 			.filter((item) => item.url.startsWith('http') && item.title && !item.url.includes('duckduckgo.com'));
 
-		const snippets = [...html.matchAll(/<td class=["']result-snippet["']>([\s\S]*?)<\/td>/gi)].map((match) => stripTags(match[1] ?? ''));
+		const snippets = [...elements(html, 'td')]
+			.filter(({ tag }) => /\sclass=["']result-snippet["']/i.test(tag))
+			.map(({ body }) => stripTags(body));
 
 		const results = links.slice(0, maxResults).map((link, index) => ({
 			id: `S${index + 1}`,

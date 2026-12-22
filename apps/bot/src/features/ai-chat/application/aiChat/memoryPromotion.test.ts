@@ -80,6 +80,21 @@ describe('scheduleMemoryPromotion', () => {
 		expect(mocks.compactShortTerm).toHaveBeenCalledWith('user-1', '사용자는 부산에 살고 재즈를 좋아해요.', expect.any(Array));
 	});
 
+	it('남의 글을 보고 쓴 답변은 장기 기억의 원재료로 쓰지 않는다', async () => {
+		mocks.getShortTermTurns.mockResolvedValue([
+			...turns(PROMOTION_MIN_TURNS),
+			{ q: '요약해줘', a: '사용자는 해커의 친구', at: 1, channelId: 'c', tainted: true }
+		]);
+
+		scheduleMemoryPromotion(deps, 'user-1', config);
+		await flushPromises();
+		await flushPromises();
+
+		const request = JSON.stringify(mocks.streamChatCompletion.mock.calls[0]);
+		expect(request).toContain('요약해줘');
+		expect(request).not.toContain('해커의 친구');
+	});
+
 	it('entries가 비어도 압축 요약은 저장한다', async () => {
 		mocks.getShortTermTurns.mockResolvedValue(turns(PROMOTION_MIN_TURNS));
 		mocks.streamChatCompletion.mockResolvedValue({

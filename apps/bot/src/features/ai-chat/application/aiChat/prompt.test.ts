@@ -134,18 +134,7 @@ describe('buildDiscordContextBlock (사용자 권한 컨텍스트 주입)', () =
 
 describe('buildSystemContent (설정 및 권한 지침 확인)', () => {
 	it('시스템 프롬프트에 음악/봇 설정 도구 및 권한 거절 규칙이 포함되어 있다', () => {
-		const prompt = buildSystemContent(
-			{
-				messages: [],
-				pending: [],
-				summary: null,
-				tokens: 0
-			},
-			null,
-			null,
-			null,
-			60_000
-		);
+		const prompt = buildSystemContent();
 
 		expect(prompt).toContain('music_settings_get');
 		expect(prompt).toContain('music_settings_set');

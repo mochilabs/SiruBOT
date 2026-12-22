@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
 const toolMocks = vi.hoisted(() => ({
 	getDefinitions: vi.fn(() => []),
 	getStatus: vi.fn(() => '도구 실행 중이에요'),
+	needsConfirm: vi.fn(() => false),
 	getEffect: vi.fn(() => 'read' as const),
 	returnsExternalContent: vi.fn(() => false),
 	describeCall: vi.fn(() => '요약'),
@@ -695,7 +696,7 @@ describe('runChatTurn agent loop', () => {
 		const messages = JSON.parse(secondRequest?.body as string).messages;
 		expect(messages[2]).toMatchObject({ role: 'assistant', tool_calls: [{ id: 'c1', function: { name: 'memory_save' } }] });
 		expect(messages[3]).toMatchObject({ role: 'tool', tool_call_id: 'c1', content: '{"status":"ok"}' });
-		expect(mocks.pushTurn).toHaveBeenCalledWith('user', 'agent-tools', '안녕', '기억했어요');
+		expect(mocks.pushTurn).toHaveBeenCalledWith('user', 'agent-tools', '안녕', '기억했어요', { tainted: false });
 	});
 
 	it('stops before calling the model when the user already cancelled', async () => {

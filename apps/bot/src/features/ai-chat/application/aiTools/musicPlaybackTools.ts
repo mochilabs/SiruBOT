@@ -109,7 +109,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 	const musicStopTool: AiTool = {
 		name: 'music_stop',
 		effect: 'music',
-		summarize: () => '재생을 멈추고 음성 채널에서 내보내기',
+		needsConfirm: () => true,
+		summarize: () => '대기열을 비우고 재생을 멈춘 뒤 음성 채널에서 내보내기',
 		description: '대기열을 비우고 재생을 중지한 뒤 음성 채널에서 봇이 나가요. 완전히 끄고 싶을 때만 쓰세요.',
 		properties: {},
 		required: [],
