@@ -1,6 +1,5 @@
 import type { SearchPlatform } from 'lavalink-client';
 import { VOICE_CHANNEL_REQUIRED_MESSAGE } from '@sirubot/utils';
-import type { MusicToolPort } from '../../../music/index.ts';
 import type { AiToolContext } from './types.ts';
 
 export const PLATFORM_MAP: Record<string, SearchPlatform> = {
@@ -18,13 +17,6 @@ export function requireVoice(ctx: AiToolContext): { guildId: string; voiceChanne
 	const guildId = requireGuild(ctx);
 	if (!ctx.voiceChannelId) throw new Error(VOICE_CHANNEL_REQUIRED_MESSAGE);
 	return { guildId, voiceChannelId: ctx.voiceChannelId };
-}
-
-export async function requireDjOrAlone(ctx: AiToolContext, port: Pick<MusicToolPort, 'checkDJOrAlone'>): Promise<void> {
-	const guildId = requireGuild(ctx);
-	if (!ctx.member) throw new Error('DM에서는 음악을 제어할 수 없어요.');
-	const allowed = await port.checkDJOrAlone(guildId, ctx.member);
-	if (!allowed) throw new Error('이 작업은 DJ 역할이 있거나 채널에 혼자 있을 때만 할 수 있어요.');
 }
 
 export function trackInfo(track: { info: { title?: string; author?: string; duration?: number; uri?: string; artworkUrl?: string | null } }) {

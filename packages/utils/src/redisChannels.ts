@@ -19,6 +19,9 @@ export const BOT_PROFILE_REFRESH_CHANNEL = 'sirubot:bot-profile:refresh';
 
 export const BOT_PROFILE_STATE_CHANNEL_PREFIX = 'sirubot:bot-profile:state:';
 
+/** How long a request body waits in its pending key for the bot to pick it up. */
+export const PENDING_PAYLOAD_TTL_SECONDS = 120;
+
 export function botProfilePendingKey(guildId: string): string {
 	return `sirubot:bot-profile:pending:${guildId}`;
 }

@@ -38,18 +38,18 @@ Counted from the command pieces and `BOT_MODULES` on current `origin/beta`: **36
 | Module (`BOT_MODULES`) | Commands now | Count | Subcommands (sum) |
 |---|---|---|---|
 | `music` | `music`, `play`, `skip`, `stop`, `nowplaying`, `queue`, `playlist`, `favorites` | 8 | 32 (music 15, playlist 8, queue 5, favorites 4) |
-| `community` | `rolepanel`, `ticket`, `profile`, `checkin`, `announce`, `giveaway` | 6 | 20 (ticket 4, profile 6, rolepanel 3, giveaway 4, announce 3) |
-| `ai` | `tts`, `emojimaker` | 2 | 9 (tts 9) |
+| `community` | `rolepanel`, `ticket`, `profile`, `checkin`, `announce`, `giveaway` | 6 | 22 (ticket 4, profile 7, rolepanel 3, giveaway 5, announce 3) |
+| `ai` | `tts`, `emojimaker` | 2 | 14 (tts 14) |
 | `fun` | `dice`, `guess`, `rps`, `ohaasa` | 4 | 0 |
 | `utility` | `avatar`, `delivery`, `info`, `invite`, `ping`, `weather`, `privacy`, `help` | 8 | 9 (weather 4, info 2, privacy 3) |
 | `admin` | `settings`, `purge` | 2 | 0 |
-| Total global | | 30 | 70 |
+| Total global | | 30 | 77 |
 | Dev-only (not global) | `emojis`, `eval`, `nodes`, `reload`, `shards`, `wrapped` | 6 | |
 
 How to recount:
 
 1. Command names: the `EXPECTED_COMMAND_CATEGORIES` list in `apps/bot/src/core/pieceInventory.test.ts`, minus entries ending in `=개발`; or the `commands` arrays in `packages/utils/src/modules.ts`.
-2. Subcommands: the number of `addSubcommand(` calls in the command file. `music` and `info` build their subcommands from a `SUBCOMMANDS` array in `apps/bot/src/features/music/discord/commands/music.ts` and `apps/bot/src/discord/commands/info.ts`, so count the array entries there.
+2. Subcommands: the number of `addSubcommand(` calls in the command file. `music`, `info`, `giveaway` and `announce` build their subcommands from a `SUBCOMMANDS` array in their command file, so count the array entries there.
 
 ### 1.4 New command or subcommand?
 

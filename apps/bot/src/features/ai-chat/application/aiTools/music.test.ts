@@ -7,7 +7,6 @@ import { isSameTrack } from '../../../music/lavalink/handlers/playbackWatchdog.t
 
 const {
 	getPlayer,
-	checkDJOrAlone,
 	reapplyMixerFilter,
 	filters,
 	enqueueTrack,
@@ -41,7 +40,6 @@ const {
 		humansInVoiceChannel: 1
 	},
 	getPlayer: vi.fn(),
-	checkDJOrAlone: vi.fn(),
 	reapplyMixerFilter: vi.fn(),
 	filters: {
 		getState: vi.fn(),
@@ -74,12 +72,9 @@ const musicPlay = createMusicPlay({
 
 const musicPort = {
 	actorFromMember: () => actor,
-	checkDJOrAlone,
 	checkManageGuild: vi.fn(),
 	nowPlayingTrack,
 	isSameTrack,
-	getUserQueuedTracks: vi.fn(),
-	removeStaleRelatedTracks: vi.fn(),
 	queueRelatedUpfront: vi.fn(),
 	parseTimeToMs
 } as never;
@@ -125,7 +120,6 @@ const ctx = {
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	checkDJOrAlone.mockResolvedValue(true);
 	getPlayer.mockReturnValue({ guildId: 'g1' });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -346,7 +340,6 @@ describe('music_skip ai tool (즉시 건너뛰기 유스케이스 위임)', () =
 		music.skipNow.mockResolvedValue({ skipped: true });
 		const result = JSON.parse(await skipTool.execute({}, ctx));
 		expect(music.skipNow).toHaveBeenCalledExactlyOnceWith(actor);
-		expect(checkDJOrAlone).not.toHaveBeenCalled();
 		expect(skip).not.toHaveBeenCalled();
 		expect(result).toMatchObject({ status: 'ok', now_playing: { title: '다음 곡' } });
 	});
@@ -364,7 +357,6 @@ describe('music_previous ai tool (이전곡 유스케이스 위임)', () => {
 		music.previous.mockResolvedValue({ track: { info: { title: '이전 곡', author: '가수', duration: 1000, uri: 'u', artworkUrl: null } } });
 		const result = JSON.parse(await previousTool.execute({}, ctx));
 		expect(music.previous).toHaveBeenCalledExactlyOnceWith(actor);
-		expect(checkDJOrAlone).not.toHaveBeenCalled();
 		expect(result).toMatchObject({ status: 'ok', playing: { title: '이전 곡' } });
 	});
 
