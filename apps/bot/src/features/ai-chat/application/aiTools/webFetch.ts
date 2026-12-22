@@ -1,10 +1,12 @@
 import { parseHttpUrl, ssrfDispatcher } from '@sirubot/utils/safeFetch';
-import { stripTags } from './search.ts';
+import { normalizeUrl } from '../aiChat/knownUrls.ts';
+import { elements, stripTags } from './htmlText.ts';
 import type { AiTool } from './types.ts';
 
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_BYTES = 400_000;
 const MAX_TEXT_CHARS = 6_000;
+const MAX_URL_CHARS = 1_500;
 const ALLOWED_CONTENT_TYPES = ['text/html', 'text/plain', 'application/xhtml+xml'];
 
 async function readCapped(body: ReadableStream<Uint8Array>): Promise<{ bytes: Buffer; capped: boolean }> {
@@ -29,6 +31,13 @@ export const webFetchTool: AiTool = {
 	name: 'web_fetch',
 	effect: 'read',
 	returnsExternalContent: true,
+	// A URL the model composed itself can carry the user's memory to its host, so the user has to see all of it first.
+	needsConfirm: (args, { knownUrls }) => !knownUrls.has(normalizeUrl(String(args.url ?? '')) ?? ''),
+	summarize: (args) => {
+		const url = normalizeUrl(String(args.url ?? '')) ?? String(args.url ?? '');
+		if (url.length > MAX_URL_CHARS) return '주소가 너무 길어서 열 수 없는 웹 페이지예요.';
+		return `웹 페이지 열기\n\`${url.replaceAll('`', '%60').replace(/\s+/g, ' ')}\``;
+	},
 	description:
 		'웹 페이지의 본문 텍스트를 가져와요. web_search 결과 URL의 원문이 필요하거나 사용자가 준 주소를 요약할 때 써요. http/https만 가능하고 텍스트(HTML·plain)만 읽어요. 결과의 text를 바탕으로 한국어로 요약하세요.',
 	properties: {
@@ -41,6 +50,7 @@ export const webFetchTool: AiTool = {
 	status: '시루가 웹 페이지를 가져오는 중..',
 	execute: async (args) => {
 		const url = parseHttpUrl(String(args.url ?? ''));
+		if (url.href.length > MAX_URL_CHARS) throw new Error('주소가 너무 길어서 열 수 없어요.');
 
 		let res: Response;
 		try {
@@ -74,13 +84,9 @@ export const webFetchTool: AiTool = {
 		if (contentType === 'text/plain') {
 			text = raw.replace(/\s+/g, ' ').trim();
 		} else {
-			const titleMatch = raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-			if (titleMatch) title = stripTags(titleMatch[1] ?? '').slice(0, 200);
-			const cleaned = raw
-				.replace(/<script[\s\S]*?<\/script>/gi, ' ')
-				.replace(/<style[\s\S]*?<\/style>/gi, ' ')
-				.replace(/<!--[\s\S]*?-->/g, ' ');
-			text = stripTags(cleaned);
+			const [titleElement] = elements(raw, 'title');
+			if (titleElement) title = stripTags(titleElement.body).slice(0, 200);
+			text = stripTags(raw);
 		}
 
 		if (!text) throw new Error('페이지에서 텍스트를 찾지 못했어요.');

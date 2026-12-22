@@ -55,6 +55,15 @@ describe('TtsMemberAnnounceListener', () => {
 		expect(mocks.container.chatTtsService.speakNow).toHaveBeenCalledWith(expect.anything(), '시루님이 퇴장했어요', PRESET, { userId: 'user-1' });
 	});
 
+	it('들락날락해도 같은 안내는 30초에 한 번만 만든다', async () => {
+		const listener = new (TtsMemberAnnounceListener as unknown as new () => { run: (a: never, b: never) => Promise<void> })();
+		for (let index = 0; index < 3; index++) {
+			await listener.run(state(null), state('vc-bot'));
+			await listener.run(state('vc-bot'), state(null));
+		}
+		expect(mocks.container.chatTtsService.speakNow).toHaveBeenCalledTimes(2);
+	});
+
 	it('길드 설정이 꺼져 있으면 읽지 않는다', async () => {
 		mocks.container.guildChatPolicy.getTtsJoinAnnounce.mockResolvedValue(false);
 		await run(state(null), state('vc-bot'));

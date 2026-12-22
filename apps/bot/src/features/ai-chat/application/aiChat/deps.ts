@@ -1,7 +1,7 @@
 import type { Client } from 'discord.js';
 import type { AppLogger } from '../../../../lib/appLogger.ts';
 import type { AiMemoryService } from '../aiMemoryService.ts';
-import type { AiToolContext, AiToolDefinition, AiToolEffect } from '../aiTools/types.ts';
+import type { AiToolContext, AiToolDefinition, AiToolEffect, ToolTurnState } from '../aiTools/types.ts';
 import type { AiChatPolicy } from './config.ts';
 import type { ChannelHistoryStore } from './historyStore.ts';
 import type { MemoryPromotionJobs } from './memoryPromotion.ts';
@@ -12,6 +12,7 @@ export interface AiToolRegistry {
 	getStatus(name: string, rawArguments?: string): string;
 	getEffect(name: string): AiToolEffect | undefined;
 	returnsExternalContent(name: string): boolean;
+	needsConfirm(name: string, rawArguments: string, turn: ToolTurnState): boolean;
 	describeCall(name: string, rawArguments: string): string;
 	execute(name: string, rawArguments: string, ctx: AiToolContext): Promise<string>;
 }

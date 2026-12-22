@@ -62,7 +62,7 @@ describe('web player permissions', () => {
 							{
 								id: 'guild',
 								members: { cache: new Map([['user', member]]), me: { voice: { channelId: botChannel } } },
-								channels: { cache: new Map() }
+								channels: { cache: new Map([['text', {}]]) }
 							}
 						]
 					])
@@ -86,7 +86,9 @@ describe('web player permissions', () => {
 		Object.assign(container, {
 			client: {
 				guilds: {
-					cache: new Map([['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map() } }]])
+					cache: new Map([
+						['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map([['text', {}]]) } }]
+					])
 				}
 			},
 			audio: { getPlayer: vi.fn().mockReturnValue(null) },
@@ -123,7 +125,9 @@ describe('web player permissions', () => {
 		Object.assign(container, {
 			client: {
 				guilds: {
-					cache: new Map([['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map() } }]])
+					cache: new Map([
+						['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map([['text', {}]]) } }]
+					])
 				}
 			},
 			audio: { getPlayer: vi.fn().mockReturnValue(null) },
@@ -144,7 +148,9 @@ describe('web player permissions', () => {
 		const publish = vi.fn();
 		const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 		Object.assign(container, {
-			client: { guilds: { cache: new Map([['guild', { id: 'guild', members: { cache: new Map() }, channels: { cache: new Map() } }]]) } },
+			client: {
+				guilds: { cache: new Map([['guild', { id: 'guild', members: { cache: new Map() }, channels: { cache: new Map([['text', {}]]) } }]]) }
+			},
 			guildService: {}
 		});
 		start(logger, publish);
@@ -181,7 +187,9 @@ describe('web player permissions', () => {
 			Object.assign(container, {
 				client: {
 					guilds: {
-						cache: new Map([['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map() } }]])
+						cache: new Map([
+							['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map([['text', {}]]) } }]
+						])
 					}
 				},
 				audio: { getPlayer: vi.fn().mockReturnValue(player) },
@@ -255,7 +263,9 @@ describe('web player permissions', () => {
 			Object.assign(container, {
 				client: {
 					guilds: {
-						cache: new Map([['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map() } }]])
+						cache: new Map([
+							['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map([['text', {}]]) } }]
+						])
 					}
 				},
 				queueControl,
@@ -325,7 +335,9 @@ describe('web player permissions', () => {
 		Object.assign(container, {
 			client: {
 				guilds: {
-					cache: new Map([['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map() } }]])
+					cache: new Map([
+						['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map([['text', {}]]) } }]
+					])
 				}
 			},
 			filters,
@@ -366,7 +378,9 @@ describe('web player permissions', () => {
 		Object.assign(container, {
 			client: {
 				guilds: {
-					cache: new Map([['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map() } }]])
+					cache: new Map([
+						['guild', { id: 'guild', members: { cache: new Map([['user', member]]) }, channels: { cache: new Map([['text', {}]]) } }]
+					])
 				}
 			},
 			audio: { getPlayer: vi.fn().mockReturnValue(null) },
@@ -417,7 +431,7 @@ describe('web player permissions', () => {
 								{
 									id: 'guild',
 									members: { cache: new Map([['user', member]]), me: { voice: { channelId: 'vc-bot' } } },
-									channels: { cache: new Map() }
+									channels: { cache: new Map([['text', {}]]) }
 								}
 							]
 						])

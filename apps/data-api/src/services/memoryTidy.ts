@@ -108,12 +108,22 @@ function normalizeStored(stored: unknown): string | null {
 	return null;
 }
 
-async function tidyUser(db: PrismaClient, provider: TranslationProvider, userId: string): Promise<'ok' | 'rejected' | 'failed'> {
+export async function tidyUser(
+	db: PrismaClient,
+	provider: Pick<TranslationProvider, 'chatCompletion'>,
+	userId: string
+): Promise<'ok' | 'rejected' | 'failed'> {
+	const store = asStoreDb(db);
 	try {
-		const row = await userMemoryStore.read(asStoreDb(db), userId);
-		const original = normalizeStored(row?.longTerm);
+		const row = await userMemoryStore.read(store, userId);
+		if (!row) return 'ok';
+		if (row.unreadable) {
+			logger.error(`memory cannot be decrypted, leaving it untouched: ${userId}`);
+			return 'failed';
+		}
+		const original = normalizeStored(row.longTerm);
 		if (!original || !hasMemoryEntries(parseMemoryMarkdown(original))) {
-			await userMemoryStore.write(asStoreDb(db), userId, { tidiedAt: new Date() });
+			await userMemoryStore.update(store, userId, { tidiedAt: new Date() });
 			return 'ok';
 		}
 
@@ -122,16 +132,21 @@ async function tidyUser(db: PrismaClient, provider: TranslationProvider, userId:
 		if (tidyOutputValid(original, output)) {
 			const sections = parseMemoryMarkdown(output);
 			capMemorySections(sections);
-			await userMemoryStore.write(asStoreDb(db), userId, { longTerm: renderMemoryMarkdown(sections), tidiedAt: new Date() });
-			return 'ok';
+			const saved = await userMemoryStore.updateIfUnchanged(store, userId, row.updatedAt, {
+				longTerm: renderMemoryMarkdown(sections),
+				tidiedAt: new Date()
+			});
+			if (saved) return 'ok';
+			logger.info(`memory changed while tidying, dropping the result: ${userId}`);
+			return 'rejected';
 		}
 		logger.warn(`tidy output rejected, keeping original: ${userId}`);
-		await userMemoryStore.write(asStoreDb(db), userId, { tidiedAt: new Date() });
+		await userMemoryStore.update(store, userId, { tidiedAt: new Date() });
 		return 'rejected';
 	} catch (error) {
 		logger.error(`memory tidy failed: ${userId}`, String(error));
 		// Still mark tidied on failure so broken entries don't retry every night.
-		await userMemoryStore.write(asStoreDb(db), userId, { tidiedAt: new Date() }).catch(() => undefined);
+		await userMemoryStore.update(store, userId, { tidiedAt: new Date() }).catch(() => undefined);
 		return 'failed';
 	}
 }

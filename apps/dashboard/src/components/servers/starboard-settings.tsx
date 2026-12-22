@@ -84,7 +84,6 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 	const previousChannelRef = useRef<string | null>(null);
 	const channelRollbackRef = useRef<{ form: string | null; baseline: string | null }>({ form: null, baseline: null });
 	const excludeSelfRollbackRef = useRef<{ form: boolean; baseline: boolean }>({ form: false, baseline: false });
-	const excludeNsfwRollbackRef = useRef<{ form: boolean; baseline: boolean }>({ form: false, baseline: false });
 
 	const hasChannel = Boolean(form?.channelId);
 	const effectivePendingOn = pendingOn && (dirty || !hasChannel);
@@ -150,22 +149,6 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		onRollback: () => restoreExternal({ excludeSelf: excludeSelfRollbackRef.current.form }, { excludeSelf: excludeSelfRollbackRef.current.baseline }),
 	});
 
-	const excludeNsfwToggle = useInstantToggle<StarboardSettings>({
-		key: "starboard:excludeNsfw",
-		label: "NSFW 채널 제외",
-		checked: form?.excludeNsfw ?? false,
-		locked: saving,
-		onCopy: "NSFW 채널 제외를 켰어요.",
-		offCopy: "NSFW 채널 제외를 껐어요.",
-		onOptimistic: (next) => {
-			excludeNsfwRollbackRef.current = { form: form?.excludeNsfw ?? false, baseline: baseline?.excludeNsfw ?? false };
-			commitExternal({ excludeNsfw: next });
-		},
-		write: (next) => putStarboard(guildUrl, { excludeNsfw: next }, redirectToLogin),
-		onCommitted: (_next, saved) => void mutate(saved, { revalidate: false }),
-		onRollback: () => restoreExternal({ excludeNsfw: excludeNsfwRollbackRef.current.form }, { excludeNsfw: excludeNsfwRollbackRef.current.baseline }),
-	});
-
 	const handleSave = async (): Promise<boolean> => {
 		if (waitingForChannel) return false;
 		return submit().then(
@@ -200,6 +183,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 			notice={
 				<InfoBox>
 					<p>봇에게 스타보드 채널의 읽기와 보내기 권한이 필요해요.</p>
+					<p>비공개 채널과 연령 제한 채널의 글은 올리지 않아요. 스타보드 채널도 똑같이 비공개이거나 연령 제한이면 올려요.</p>
 				</InfoBox>
 			}
 		>
@@ -249,11 +233,6 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 							title="본인 반응 제외"
 							description="글쓴이가 자기 메시지에 단 반응은 세지 않아요."
 							control={<InstantSwitch binding={excludeSelfToggle} aria-label="본인 반응 제외" />}
-						/>
-						<SettingsToggleRow
-							title="NSFW 채널 제외"
-							description="연령 제한 채널의 메시지는 올리지 않아요."
-							control={<InstantSwitch binding={excludeNsfwToggle} aria-label="NSFW 채널 제외" />}
 						/>
 						<IgnoredChannelsRow count={current.ignoredChannelIds.length} />
 					</FeatureSection>

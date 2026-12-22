@@ -39,6 +39,7 @@ export function createMemoryTools(deps: Pick<AiToolDeps, 'aiMemory'>): AiTool[] 
 	const memoryForgetTool: AiTool = {
 		name: 'memory_forget',
 		effect: 'memory',
+		needsConfirm: () => true,
 		summarize: (args) => `기억 삭제: ${inlineValue(args.match)}`,
 		description:
 			'장기 기억 파일(MEMORY.md)에서 항목을 삭제해요. 사용자가 "그건 틀렸어 / 잊어 / 지워"라고 했을 때 쓰세요. ' +

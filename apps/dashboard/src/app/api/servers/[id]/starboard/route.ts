@@ -3,6 +3,7 @@ import type { StarboardSettings as StarboardSettingsRow } from '@sirubot/prisma'
 import { STARBOARD_SETTINGS_DEFAULTS, type StarboardSettings,starboardSettingsPatchSchema } from '@sirubot/utils/starboard';
 
 import { createGuildApiHandler } from '@/lib/api-handler';
+import { rejectForeignChannel } from '@/lib/data-api/channel-ownership';
 import { notifyGuildSettingsChanged } from '@/lib/data-api/client';
 import { db } from '@/lib/db';
 import { READ_RATE, WRITE_RATE } from '@/lib/rate-limit';
@@ -14,7 +15,6 @@ function toSettings(row: StarboardSettingsRow | null): StarboardSettings {
 		emoji: row.emoji,
 		threshold: row.threshold,
 		excludeSelf: row.excludeSelf,
-		excludeNsfw: row.excludeNsfw,
 		ignoredChannelIds: row.ignoredChannelIds
 	};
 }
@@ -34,7 +34,12 @@ export const PUT = createGuildApiHandler({
 	rate: WRITE_RATE,
 	key: 'starboard-settings-put',
 	schema: starboardSettingsPatchSchema,
-	handler: async ({ guildId, data }) => {
+	handler: async ({ guildId, data: body }) => {
+		const data = { ...body };
+		delete data.excludeNsfw;
+		const rejected = await rejectForeignChannel(guildId, data.channelId);
+		if (rejected) return rejected;
+
 		await db.guild.upsert({ where: { id: guildId }, create: { id: guildId }, update: {} });
 
 		const row = await db.starboardSettings.upsert({

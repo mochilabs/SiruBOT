@@ -5,6 +5,7 @@ import {
 	isStarboardEligible,
 	STARBOARD_DEBOUNCE_MS,
 	StarboardService,
+	type StarboardAudience,
 	type StarboardDiscordPort,
 	type StarboardSource
 } from './starboardService.ts';
@@ -24,6 +25,7 @@ const source = (overrides: Partial<StarboardSource> = {}): StarboardSource => ({
 	messageId: 'm1',
 	parentChannelId: null,
 	channelNsfw: false,
+	channelHidden: false,
 	authorId: 'author',
 	authorIsBot: false,
 	isSystem: false,
@@ -37,6 +39,8 @@ const source = (overrides: Partial<StarboardSource> = {}): StarboardSource => ({
 	...overrides
 });
 
+const board = (overrides: Partial<StarboardAudience> = {}): StarboardAudience => ({ nsfw: false, hidden: false, ...overrides });
+
 describe('countStars / isStarboardEligible (기준 판정)', () => {
 	it('본인 반응 제외가 켜져 있으면 글쓴이의 반응을 빼고 세요', () => {
 		expect(countStars(settings(), source({ reactionCount: 3, authorReacted: true }))).toBe(2);
@@ -45,27 +49,33 @@ describe('countStars / isStarboardEligible (기준 판정)', () => {
 	});
 
 	it('기준 수 미만이면 올리지 않아요', () => {
-		expect(isStarboardEligible(settings({ threshold: 3 }), source(), 2)).toBe(false);
-		expect(isStarboardEligible(settings({ threshold: 3 }), source(), 3)).toBe(true);
+		expect(isStarboardEligible(settings({ threshold: 3 }), source(), board(), 2)).toBe(false);
+		expect(isStarboardEligible(settings({ threshold: 3 }), source(), board(), 3)).toBe(true);
 	});
 
-	it('NSFW 채널은 제외 옵션이 켜져 있을 때만 막아요', () => {
-		expect(isStarboardEligible(settings(), source({ channelNsfw: true }), 5)).toBe(false);
-		expect(isStarboardEligible(settings({ excludeNsfw: false }), source({ channelNsfw: true }), 5)).toBe(true);
+	it('NSFW 채널의 글은 스타보드 채널도 NSFW일 때만 올려요', () => {
+		expect(isStarboardEligible(settings(), source({ channelNsfw: true }), board(), 5)).toBe(false);
+		expect(isStarboardEligible(settings(), source({ channelNsfw: true }), board({ nsfw: true }), 5)).toBe(true);
+	});
+
+	it('비공개 채널의 글은 스타보드 채널도 비공개일 때만 올려요', () => {
+		expect(isStarboardEligible(settings(), source({ channelHidden: true }), board(), 5)).toBe(false);
+		expect(isStarboardEligible(settings(), source({ channelHidden: true }), board({ hidden: true }), 5)).toBe(true);
+		expect(isStarboardEligible(settings(), source(), board({ hidden: true }), 5)).toBe(true);
 	});
 
 	it('무시 채널(스레드는 부모 채널 포함)과 스타보드 채널, 봇·시스템 메시지는 대상이 아니에요', () => {
 		const s = settings({ ignoredChannelIds: ['ignored'] });
-		expect(isStarboardEligible(s, source({ channelId: 'ignored' }), 5)).toBe(false);
-		expect(isStarboardEligible(s, source({ channelId: 'thread', parentChannelId: 'ignored' }), 5)).toBe(false);
-		expect(isStarboardEligible(s, source({ channelId: STARBOARD }), 5)).toBe(false);
-		expect(isStarboardEligible(s, source({ authorIsBot: true }), 5)).toBe(false);
-		expect(isStarboardEligible(s, source({ isSystem: true }), 5)).toBe(false);
-		expect(isStarboardEligible(s, source(), 5)).toBe(true);
+		expect(isStarboardEligible(s, source({ channelId: 'ignored' }), board(), 5)).toBe(false);
+		expect(isStarboardEligible(s, source({ channelId: 'thread', parentChannelId: 'ignored' }), board(), 5)).toBe(false);
+		expect(isStarboardEligible(s, source({ channelId: STARBOARD }), board(), 5)).toBe(false);
+		expect(isStarboardEligible(s, source({ authorIsBot: true }), board(), 5)).toBe(false);
+		expect(isStarboardEligible(s, source({ isSystem: true }), board(), 5)).toBe(false);
+		expect(isStarboardEligible(s, source(), board(), 5)).toBe(true);
 	});
 
 	it('스타보드 채널이 없으면(꺼짐) 올리지 않아요', () => {
-		expect(isStarboardEligible(settings({ channelId: null }), source(), 5)).toBe(false);
+		expect(isStarboardEligible(settings({ channelId: null }), source(), board(), 5)).toBe(false);
 	});
 });
 
@@ -98,6 +108,7 @@ describe('StarboardService', () => {
 		current = source();
 		discord = {
 			fetchSource: vi.fn(async () => current),
+			fetchAudience: vi.fn(async () => board()),
 			publish: vi.fn(async () => 'sb-msg-1'),
 			update: vi.fn(async () => 'ok' as const),
 			remove: vi.fn(async () => undefined)
@@ -185,6 +196,21 @@ describe('StarboardService', () => {
 		expect(entries.get('m1')?.count).toBe(1);
 	});
 
+	it('원문 채널이 비공개로 바뀌면 이미 올린 글에 새 내용을 복사하지 않아요', async () => {
+		seedEntry(3);
+		current = source({ reactionCount: 5, channelHidden: true });
+		await service.schedule(ref, star);
+		await settle();
+		expect(discord.update).not.toHaveBeenCalled();
+	});
+
+	it('스타보드 채널이 이 서버에 없으면 올리지 않아요', async () => {
+		discord.fetchAudience.mockResolvedValue(null);
+		await service.schedule(ref, star);
+		await settle();
+		expect(discord.publish).not.toHaveBeenCalled();
+	});
+
 	it('수가 그대로면 수정하지 않아요', async () => {
 		seedEntry(3);
 		await service.schedule(ref, star);
@@ -205,7 +231,7 @@ describe('StarboardService', () => {
 		await service.handleSourcesDeleted(GUILD, ['m1', 'other']);
 
 		expect(discord.remove).toHaveBeenCalledTimes(1);
-		expect(discord.remove).toHaveBeenCalledWith(STARBOARD, 'sb-msg-1');
+		expect(discord.remove).toHaveBeenCalledWith(GUILD, STARBOARD, 'sb-msg-1');
 		expect(entries.has('m1')).toBe(false);
 	});
 

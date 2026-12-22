@@ -1,7 +1,7 @@
 import { DEFAULT_BIRTHDAY_CARD } from "@sirubot/utils/birthdayCelebration";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getMock, saveMock } = vi.hoisted(() => ({ getMock: vi.fn(), saveMock: vi.fn() }));
+const { getMock, saveMock, validateRoles } = vi.hoisted(() => ({ getMock: vi.fn(), saveMock: vi.fn(), validateRoles: vi.fn() }));
 vi.mock("@/lib/api-guards", () => ({
   authorizeDashboardAdmin: vi.fn(),
   authorizeGuildManage: vi.fn(async () => ({ ok: true, userId: "user", accessToken: "token" })),
@@ -12,6 +12,7 @@ vi.mock("@/lib/rate-limit", () => ({
   READ_RATE: { limit: 30, windowMs: 60_000 }, WRITE_RATE: { limit: 12, windowMs: 60_000 },
   guardRateLimit: vi.fn(async () => null), rateKey: vi.fn((key: string) => key),
 }));
+vi.mock("@/lib/data-api/panel", () => ({ requestRoleValidation: validateRoles }));
 vi.mock("@/lib/birthday-celebration", () => {
   class BirthdayRejected extends Error {}
   return { BirthdayRejected, getBirthdaySettings: getMock, saveBirthdaySettings: saveMock };
@@ -57,5 +58,12 @@ describe("생일 축하 설정 API", () => {
     const res = await put({ ...valid, card: { ...DEFAULT_BIRTHDAY_CARD, enabled: true } });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "축하 메시지를 보낼 채널을 선택해 주세요." });
+  });
+
+  it("관리자 권한처럼 줄 수 없는 역할은 저장 전에 거절해요", async () => {
+    const roleId = "323456789012345678";
+    validateRoles.mockResolvedValueOnce({ ok: true, invalidRoleIds: [roleId], error: null, status: 200 });
+    expect((await put({ ...valid, roleId })).status).toBe(400);
+    expect(saveMock).not.toHaveBeenCalled();
   });
 });

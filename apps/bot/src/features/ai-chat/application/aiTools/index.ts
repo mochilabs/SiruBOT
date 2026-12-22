@@ -6,7 +6,7 @@ import { createOhaasaTool } from './ohaasa.ts';
 import { createWebSearchTool } from './search.ts';
 import type { AiToolRegistry } from '../aiChat/deps.ts';
 import type { AiToolDeps } from './deps.ts';
-import type { AiTool, AiToolContext, AiToolDefinition } from './types.ts';
+import type { AiTool, AiToolContext, AiToolDefinition, ToolTurnState } from './types.ts';
 import { inlineValue } from './summary.ts';
 import { weatherTool } from './weather.ts';
 import { webFetchTool } from './webFetch.ts';
@@ -45,6 +45,10 @@ function toolStatus(toolMap: Map<string, AiTool>, name: string, rawArguments = '
 	if (!tool?.status) return `${name} 사용 중..`;
 	if (typeof tool.status === 'string') return tool.status;
 	return tool.status(parseArguments(rawArguments) ?? {});
+}
+
+function needsConfirm(toolMap: Map<string, AiTool>, name: string, rawArguments: string, turn: ToolTurnState): boolean {
+	return toolMap.get(name)?.needsConfirm?.(parseArguments(rawArguments) ?? {}, turn) ?? false;
 }
 
 /** 확인 창에 보여줄 호출 요약 — 도구가 요약기를 안 주면 이름과 인자를 그대로 보여줘요 */
@@ -104,6 +108,7 @@ export function createToolRegistry(tools: AiTool[]): AiToolRegistry {
 		getStatus: (name, rawArguments = '') => toolStatus(toolMap, name, rawArguments),
 		getEffect: (name) => toolMap.get(name)?.effect,
 		returnsExternalContent: (name) => toolMap.get(name)?.returnsExternalContent === true,
+		needsConfirm: (name, rawArguments, turn) => needsConfirm(toolMap, name, rawArguments, turn),
 		describeCall: (name, rawArguments) => describeCall(toolMap, name, rawArguments),
 		execute: (name, rawArguments, ctx) => executeTool(toolMap, name, rawArguments, ctx)
 	};

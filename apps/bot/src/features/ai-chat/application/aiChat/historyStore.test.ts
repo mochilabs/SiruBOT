@@ -2,11 +2,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
 	upsert: vi.fn(),
+	findUnique: vi.fn(),
+	updateMany: vi.fn(),
 	logger: { error: vi.fn(), warn: vi.fn() }
 }));
 
 const deps = {
-	db: { channelChatHistory: { upsert: mocks.upsert, findUnique: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() } } as never,
+	db: {
+		channelChatHistory: {
+			upsert: mocks.upsert,
+			findUnique: mocks.findUnique,
+			updateMany: mocks.updateMany,
+			update: vi.fn(),
+			delete: vi.fn(),
+			deleteMany: vi.fn()
+		}
+	} as never,
 	logger: { ...mocks.logger, info: vi.fn(), debug: vi.fn() },
 	getContextTokenBudget: () => 60_000
 };
@@ -77,5 +88,53 @@ describe('ChannelHistoryStore 수명주기', () => {
 		const store = new ChannelHistoryStore(deps);
 		await store.stop();
 		expect(mocks.upsert).not.toHaveBeenCalled();
+	});
+});
+
+describe('ChannelHistoryStore 삭제와 복호 실패', () => {
+	const row = { channelId: 'c1', guildId: 'g1', messages: { messages: [], summary: null, pending: [] }, updatedAt: new Date(1_000) };
+
+	beforeEach(() => {
+		vi.resetAllMocks();
+		mocks.upsert.mockResolvedValue({});
+	});
+
+	it('답변하는 사이 대시보드에서 지운 기록을 되살리지 않아요', async () => {
+		mocks.findUnique.mockResolvedValueOnce(row).mockResolvedValue(null);
+		mocks.updateMany.mockResolvedValue({ count: 0 });
+		const store = new ChannelHistoryStore(deps);
+		await store.loadChannelHistory('c1');
+		store.pushChannelHistory('c1', user('안녕', 'm1'));
+		await store.stop();
+
+		expect(mocks.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { channelId: 'c1', updatedAt: row.updatedAt } }));
+		expect(mocks.upsert).not.toHaveBeenCalled();
+		expect(store.getStoredHistoryState('c1')).toBeUndefined();
+	});
+
+	it('이어지는 저장은 방금 쓴 updatedAt을 기준으로 써요', async () => {
+		mocks.findUnique.mockResolvedValue(row);
+		mocks.updateMany.mockResolvedValue({ count: 1 });
+		const store = new ChannelHistoryStore(deps);
+		await store.loadChannelHistory('c1');
+		store.pushChannelHistory('c1', user('하나', 'm1'));
+		await store.flushChannelHistoryPersist();
+		store.pushChannelHistory('c1', user('둘', 'm2'));
+		await store.flushChannelHistoryPersist();
+		const [first, second] = mocks.updateMany.mock.calls.map(([args]) => args);
+		expect(second.where.updatedAt).toEqual(first.data.updatedAt);
+	});
+
+	it('복호하지 못한 기록은 덮어쓰지 않아요', async () => {
+		mocks.findUnique.mockResolvedValue({ ...row, messages: { $sealed: 'broken' } });
+		vi.stubEnv('DATA_ENCRYPTION_KEY', 'current-key');
+		const store = new ChannelHistoryStore(deps);
+		await store.loadChannelHistory('c1');
+		store.pushChannelHistory('c1', user('안녕', 'm1'));
+		await store.stop();
+		expect(mocks.logger.error).toHaveBeenCalledWith(expect.stringContaining('복호하지 못해'));
+		expect(mocks.updateMany).not.toHaveBeenCalled();
+		expect(mocks.upsert).not.toHaveBeenCalled();
+		vi.unstubAllEnvs();
 	});
 });

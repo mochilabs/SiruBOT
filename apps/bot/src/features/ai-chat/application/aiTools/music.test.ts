@@ -17,8 +17,10 @@ const {
 	ensurePlayback,
 	search,
 	music,
+	queueControl,
 	actor
 } = vi.hoisted(() => ({
+	queueControl: { shuffle: vi.fn(), remove: vi.fn(), move: vi.fn() },
 	music: {
 		skipNow: vi.fn(),
 		previous: vi.fn(),
@@ -90,6 +92,7 @@ const deps = {
 	mixerService: { reapplyMixerFilter, skip } as never,
 	playlistService: {} as never,
 	getMusic: () => music as never,
+	getQueueControl: () => queueControl as never,
 	getFilters: () => filters as never,
 	getMusicPlay: () => musicPlay as never,
 	getAudio: () => ({ getPlayer }) as never
@@ -382,5 +385,31 @@ describe('music_lyrics ai tool (결과 없음과 실패 구분)', () => {
 	it('실제 실패는 검색 오류로 알린다', async () => {
 		vi.mocked(searchLyrics).mockRejectedValue(new GatewayDomainError('upstream_failed', '외부 API 호출에 실패했어요.'));
 		await expect(lyricsTool.execute({ query: '노래' }, ctx)).rejects.toThrow('가사를 검색하지 못했어요.');
+	});
+});
+
+describe('대기열 도구는 공용 유스케이스로 인가받아요', () => {
+	const track = { info: { title: '곡', author: '가수', duration: 1_000 } };
+
+	it('1부터 세는 위치를 0부터 세는 인덱스로 바꿔 넘겨요', async () => {
+		queueControl.shuffle.mockResolvedValue({ count: 3 });
+		queueControl.remove.mockResolvedValue({ track, position: 2 });
+		queueControl.move.mockResolvedValue({ track, from: 3, to: 1 });
+
+		expect(JSON.parse(await tool('music_shuffle').execute({}, ctx))).toMatchObject({ status: 'ok', queue_size: 3 });
+		await tool('music_remove').execute({ position: 2 }, ctx);
+		await tool('music_move').execute({ from: 3, to: 1 }, ctx);
+
+		expect(queueControl.shuffle).toHaveBeenCalledWith(actor, expect.anything());
+		expect(queueControl.remove).toHaveBeenCalledWith(actor, 1, expect.anything());
+		expect(queueControl.move).toHaveBeenCalledWith(actor, 2, 0, expect.anything());
+	});
+
+	it('다른 음성 채널에 있어 거절되면 안내 문구로 전해요', async () => {
+		const denied = new AppError('forbidden', '같은 음성 채널에 들어와 주세요.');
+		for (const method of Object.values(queueControl)) method.mockRejectedValue(denied);
+		await expect(tool('music_shuffle').execute({}, ctx)).rejects.toThrow('같은 음성 채널');
+		await expect(tool('music_remove').execute({ position: 1 }, ctx)).rejects.toThrow('같은 음성 채널');
+		await expect(tool('music_move').execute({ from: 1, to: 2 }, ctx)).rejects.toThrow('같은 음성 채널');
 	});
 });

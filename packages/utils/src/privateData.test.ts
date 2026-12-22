@@ -133,6 +133,19 @@ describe('UserMemoryStore', () => {
 	});
 });
 
+describe('UserMemoryStore.updateIfUnchanged', () => {
+	it('읽은 시점과 같을 때만 쓰고, 버려졌는지 알려 줘요', async () => {
+		const db = memoryDb([]);
+		const store = new UserMemoryStore({ dbNull: DB_NULL, keys });
+		const readAt = new Date(1_000);
+		expect(await store.updateIfUnchanged(db, 'u1', readAt, { longTerm: '기억' })).toBe(true);
+		expect(db.userMemory.updateMany.mock.calls[0]![0].where).toEqual({ userId: 'u1', updatedAt: readAt });
+		db.userMemory.updateMany.mockResolvedValue({ count: 0 });
+		expect(await store.updateIfUnchanged(db, 'u1', readAt, { longTerm: '기억' })).toBe(false);
+		expect(db.userMemory.upsert).not.toHaveBeenCalled();
+	});
+});
+
 describe('ChannelChatHistoryStore', () => {
 	const store = new ChannelChatHistoryStore({ keys });
 
@@ -153,13 +166,23 @@ describe('ChannelChatHistoryStore', () => {
 
 	it('대화 기록을 암호화해서 쓰고 다시 읽어요', async () => {
 		const db = historyDb([]);
-		await store.write(db, 'c1', 'g1', { messages: [{ content: '비밀' }] });
+		await store.write(db, 'c1', 'g1', { messages: [{ content: '비밀' }] }, null);
 		const { create, update } = db.channelChatHistory.upsert.mock.calls[0]![0];
 		expect(JSON.stringify([create, update])).not.toContain('비밀');
 		expect(create.guildId).toBe('g1');
 
 		const readDb = historyDb([{ channelId: 'c1', guildId: 'g1', messages: create.messages, updatedAt: new Date(0) }]);
 		expect(await store.read(readDb, 'c1')).toMatchObject({ messages: { messages: [{ content: '비밀' }] }, unreadable: false });
+	});
+
+	it('읽은 뒤 지워지거나 바뀐 기록은 다시 만들지 않아요', async () => {
+		const db = historyDb([]);
+		const readAt = new Date(1_000);
+		expect(await store.write(db, 'c1', 'g1', {}, readAt)).toBeInstanceOf(Date);
+		expect(db.channelChatHistory.updateMany.mock.calls[0]![0].where).toEqual({ channelId: 'c1', updatedAt: readAt });
+		db.channelChatHistory.updateMany.mockResolvedValue({ count: 0 });
+		expect(await store.write(db, 'c1', 'g1', {}, readAt)).toBeNull();
+		expect(db.channelChatHistory.upsert).not.toHaveBeenCalled();
 	});
 
 	it('resealAll은 평문 기록을 봉인하면서 보존 기간 기준인 updatedAt을 유지해요', async () => {

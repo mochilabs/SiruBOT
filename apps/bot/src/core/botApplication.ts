@@ -22,6 +22,7 @@ import { createGuildLifecycleService } from '../services/guildLifecycle.ts';
 import { GuildJobScheduler } from '../services/guildJobScheduler.ts';
 import { createIncidentNoticeService } from '../services/incidentNotice.ts';
 import { BotActivityService } from '../services/botActivity.ts';
+import { ownedChannelId } from '../lib/guildChannelChecks.ts';
 import { KeyedTimers } from '../lib/keyedTimers.ts';
 import { fetchCommandIndex } from '../discord/utils/commandMentions.ts';
 import { AiMemoryService, ChannelHistoryStore, MemoryPromotionJobs, createAiChat, createAiTools } from '../features/ai-chat/index.ts';
@@ -261,6 +262,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.trackService = new TrackService({ db: container.db, logger: appLogger });
 		container.trackSuggestions = new TrackSuggestionService({ db: container.db });
 		container.playlistService = new PlaylistService({ db: container.db });
+		const getOwnedPanelChannel = async (guildId: string) =>
+			ownedChannelId(container.client.guilds.cache.get(guildId), await guildChannels.getPanelChannel(container.guildService, guildId));
 		container.audioService = new AudioService({
 			logger: appLogger,
 			guildService: container.guildService,
@@ -268,7 +271,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			getAudio: () => container.audio,
 			getClient: () => container.client,
 			getMixerService: () => container.mixerService,
-			getPanelChannel: (guildId) => guildChannels.getPanelChannel(container.guildService, guildId)
+			getPanelChannel: getOwnedPanelChannel
 		});
 		container.mixerService = new MixerService({
 			logger: appLogger,
@@ -289,7 +292,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		});
 		container.stoppables.push(container.sponsorBlockService);
 		container.playlistPlayback = createPlaylistPlayback({
-			getPanelChannel: (guildId) => guildChannels.getPanelChannel(container.guildService, guildId),
+			getPanelChannel: getOwnedPanelChannel,
 			audioService: container.audioService,
 			getAudio: () => container.audio,
 			logger: appLogger
@@ -342,7 +345,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			getPlayerCount: () => container.audio?.players?.size ?? 0
 		});
 		container.stoppables.push(container.voiceLeaveTimers, container.customCommandTimers, container.botActivity);
-		container.aiMemoryService = new AiMemoryService({ db: container.db });
+		container.aiMemoryService = new AiMemoryService({ db: container.db, logger: appLogger });
 		container.aiChatHistory = new ChannelHistoryStore({
 			db: container.db,
 			logger: appLogger,
@@ -369,7 +372,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 				setDefaultVoiceChannel: (guildId, channelId) => guildChannels.setDefaultVoiceChannel(svc, guildId, channelId),
 				setPanelInputMode: (guildId, mode) => guildChannels.setPanelInputMode(svc, guildId, mode),
 				setDJRole: (guildId, roleId) => guildPlayback.setDJRole(svc, guildId, roleId),
-				hasDJRole: (guildId, member) => guildPlayback.hasDJRole(svc, guildId, member),
+				getDJRole: (guildId) => guildPlayback.getDJRole(svc, guildId),
 				getVolume: (guildId) => guildPlayback.getVolume(svc, guildId),
 				updateVolume: (guildId, volume) => guildPlayback.updateVolume(svc, guildId, volume),
 				getRepeat: (guildId) => guildPlayback.getRepeat(svc, guildId),
@@ -407,6 +410,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			playlistService: container.playlistService,
 			tempVoice: container.tempVoiceService,
 			getMusic: () => container.music,
+			getQueueControl: () => container.queueControl,
 			getFilters: () => container.filters,
 			getMusicPlay: () => container.musicPlay,
 			getAudio: () => container.audio,
@@ -501,7 +505,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			db: container.db,
 			logger: appLogger,
 			messages: ticketMessages,
-			uploadObject: container.dataApi.uploadObject
+			uploadObject: container.dataApi.uploadObject,
+			isArchiveConfigured: () => gatewayBaseUrl() !== null
 		});
 		container.rolePanelService = createRolePanelService({ db: container.db, logger: appLogger, messages: rolePanelMessages });
 		container.stoppables.push(container.ticketService);

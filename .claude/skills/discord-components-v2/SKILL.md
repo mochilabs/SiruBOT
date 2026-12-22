@@ -54,7 +54,7 @@ Detailed examples, builder methods, and caveats per component live in [`referenc
 Minimal working message:
 
 ```js
-const { TextDisplayBuilder, MessageFlags } = require('discord.js');
+import { TextDisplayBuilder, MessageFlags } from 'discord.js';
 
 const text = new TextDisplayBuilder()
   .setContent('Hello **world**! Markdown works here.');

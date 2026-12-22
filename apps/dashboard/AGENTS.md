@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Before writing code, always read
 
-1. **Context7 docs** — for any library, framework, SDK or API the task touches (including Next.js itself), fetch the current docs via the Context7 MCP tool first. Training data may be stale; the docs are the source of truth.
+1. **Library docs** — when the task depends on a library API that the code you are editing does not already show, read its current docs: the bundled guides named above for Next.js, the Context7 MCP tool for anything else.
 2. **Skills** — `dashboard-conventions` for pages, API routes, hooks and stores; `dashboard-ui` for visual work.
 
 ## Dashboard-only rules

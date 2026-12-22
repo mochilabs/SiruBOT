@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '@sirubot/prisma';
-import { UserMemoryStore, type UserMemoryDb } from '@sirubot/utils/privateData';
+import { UserMemoryStore, type UserMemoryData, type UserMemoryDb, type UserMemoryPatch } from '@sirubot/utils/privateData';
 import {
 	MEMORY_CATEGORIES,
 	createEmptyMemorySections,
@@ -9,6 +9,7 @@ import {
 	type MemoryCategory,
 	type MemorySections
 } from '@sirubot/utils';
+import type { AppLogger } from '../../../lib/appLogger.ts';
 import { kstDayKey } from '@sirubot/utils/kst';
 
 export type MemoryTurn = {
@@ -16,6 +17,8 @@ export type MemoryTurn = {
 	a: string;
 	at: number;
 	channelId: string;
+	/** The answer was written with text the user did not write in view, so nothing in it becomes a long-term fact. */
+	tainted?: true;
 };
 
 const LONG_TERM_MAX = 40;
@@ -68,9 +71,9 @@ function legacyToMarkdown(facts: unknown[]): string {
  * 장기 기억은 Muse식 MEMORY.md 파일(마크다운)으로 저장하고, 단기 기억은 매 턴 자동으로 쌓여요.
  * 옛 구조로 저장된 데이터는 읽을 때 자동으로 파일 형식으로 변환돼요.
  */
-/** 기억 서비스가 쓰는 의존성 — DB 접근만 받아요 */
 export interface AiMemoryServiceDeps {
 	db: Pick<PrismaClient, 'userMemory' | 'user' | '$transaction'>;
+	logger: AppLogger;
 }
 
 const userMemoryStore = new UserMemoryStore({ dbNull: Prisma.DbNull });
@@ -81,6 +84,32 @@ function asStoreDb(db: Pick<PrismaClient, 'userMemory'>): UserMemoryDb {
 
 function readTurns(shortTerm: unknown): MemoryTurn[] {
 	return Array.isArray(shortTerm) ? (shortTerm as MemoryTurn[]).filter((t) => t && typeof t.q === 'string') : [];
+}
+
+/** What a promotion read before calling the model. Its result only counts while this still matches the row. */
+export interface PromotionSnapshot {
+	file: string;
+	summary: string | null;
+	turns: MemoryTurn[];
+}
+
+export class MemoryUnreadableError extends Error {
+	public constructor() {
+		super('저장된 기억을 읽지 못해서 바꾸지 않았어요. 봇 관리자에게 알려 주세요.');
+		this.name = 'MemoryUnreadableError';
+	}
+}
+
+function sameTurn(a: MemoryTurn, b: MemoryTurn): boolean {
+	return a.at === b.at && a.channelId === b.channelId && a.q === b.q;
+}
+
+function entryCount(sections: MemorySections): number {
+	return MEMORY_CATEGORIES.reduce((sum, category) => sum + sections[category].length, 0);
+}
+
+function hasEntry(sections: MemorySections, text: string): boolean {
+	return MEMORY_CATEGORIES.some((category) => sections[category].some((entry) => entry.toLowerCase() === text.toLowerCase()));
 }
 
 export class AiMemoryService {
@@ -120,24 +149,42 @@ export class AiMemoryService {
 		return MEMORY_CATEGORIES.flatMap((category) => sections[category].map((text) => ({ category, text })));
 	}
 
-	/** 항목 하나를 정확히 일치하는 문구로 지워요. 동시에 쓰는 저장과 겹치지 않게 행을 잠가요. */
-	public async forgetExact(userId: string, category: MemoryCategory, text: string): Promise<boolean> {
+	/**
+	 * Every read-modify-write goes through here: the row lock serializes them, and a row that cannot be decrypted is
+	 * never overwritten, because its content comes back once the right key is restored.
+	 */
+	private async mutate<T>(userId: string, change: (row: UserMemoryData | null) => { patch: UserMemoryPatch | null; result: T }): Promise<T> {
 		return this.deps.db.$transaction(async (tx) => {
 			await tx.$queryRaw`SELECT 1 FROM "UserMemory" WHERE "userId" = ${userId} FOR UPDATE`;
 			const row = await userMemoryStore.read(asStoreDb(tx), userId);
-			const sections = parseMemoryMarkdown(this.storedFileToMarkdown(row?.longTerm), { strictSections: false });
-			const index = sections[category].indexOf(text);
-			if (index < 0) return false;
-			sections[category].splice(index, 1);
-			await userMemoryStore.write(asStoreDb(tx), userId, { longTerm: renderMemoryMarkdown(sections) });
-			return true;
+			if (row?.unreadable) {
+				this.deps.logger.error(`[aiMemory] 기억을 복호하지 못해 쓰기를 거부했어요. DATA_ENCRYPTION_KEY를 확인해 주세요 (user ${userId})`);
+				throw new MemoryUnreadableError();
+			}
+			const { patch, result } = change(row);
+			if (patch) await userMemoryStore.write(asStoreDb(tx), userId, patch);
+			return result;
 		});
 	}
 
-	/** 장기·단기 기억과 대화 요약을 모두 비워요. */
+	private sectionsOf(row: UserMemoryData | null): MemorySections {
+		return parseMemoryMarkdown(this.storedFileToMarkdown(row?.longTerm), { strictSections: false });
+	}
+
+	/** 항목 하나를 정확히 일치하는 문구로 지워요. */
+	public async forgetExact(userId: string, category: MemoryCategory, text: string): Promise<boolean> {
+		return this.mutate(userId, (row) => {
+			const sections = this.sectionsOf(row);
+			const index = sections[category].indexOf(text);
+			if (index < 0) return { patch: null, result: false };
+			sections[category].splice(index, 1);
+			return { patch: { longTerm: renderMemoryMarkdown(sections) }, result: true };
+		});
+	}
+
+	/** 장기·단기 기억과 대화 요약을 모두 비워요. 사용자가 지우라고 한 것이라 복호하지 못하는 값도 지워요. */
 	public async forgetAll(userId: string): Promise<void> {
-		await this.writeFile(userId, renderMemoryMarkdown(createEmptyMemorySections()));
-		await this.compactShortTerm(userId, '');
+		await userMemoryStore.update(this.store, userId, { longTerm: null, shortTerm: [], shortTermSummary: null });
 	}
 
 	/** 장기 기억 파일(MEMORY.md) 마크다운을 불러와요. 아직 없으면 빈 파일 형태 */
@@ -162,10 +209,6 @@ export class AiMemoryService {
 		return renderMemoryMarkdown(createEmptyMemorySections());
 	}
 
-	public async writeFile(userId: string, markdown: string): Promise<void> {
-		await userMemoryStore.write(this.store, userId, { longTerm: markdown });
-	}
-
 	/** MEMORY.md의 특정 섹션에 항목 하나를 추가해요. 같은 문구는 중복 저장하지 않아요. */
 	public async saveFact(userId: string, category: MemoryCategory, text: string): Promise<{ added: boolean; total: number }> {
 		const trimmed = clip(text.trim().replace(/\s+/g, ' '), FACT_MAX_CHARS);
@@ -173,16 +216,13 @@ export class AiMemoryService {
 		if (!MEMORY_CATEGORIES.includes(category)) throw new Error('알 수 없는 기억 섹션이에요.');
 		if (await this.isOptedOut(userId)) throw new Error('이 사용자는 AI 기억을 꺼 두었어요. 저장하지 않아요.');
 
-		const sections = parseMemoryMarkdown(await this.readFile(userId), { strictSections: false });
-		const duplicated = MEMORY_CATEGORIES.some((c) => sections[c].some((entry) => entry.toLowerCase() === trimmed.toLowerCase()));
-		if (duplicated) {
-			return { added: false, total: MEMORY_CATEGORIES.reduce((sum, c) => sum + sections[c].length, 0) };
-		}
-
-		sections[category].push(trimmed);
-		capMemorySections(sections);
-		await this.writeFile(userId, renderMemoryMarkdown(sections));
-		return { added: true, total: MEMORY_CATEGORIES.reduce((sum, c) => sum + sections[c].length, 0) };
+		return this.mutate<{ added: boolean; total: number }>(userId, (row) => {
+			const sections = this.sectionsOf(row);
+			if (hasEntry(sections, trimmed)) return { patch: null, result: { added: false, total: entryCount(sections) } };
+			sections[category].push(trimmed);
+			capMemorySections(sections);
+			return { patch: { longTerm: renderMemoryMarkdown(sections) }, result: { added: true, total: entryCount(sections) } };
+		});
 	}
 
 	/** 항목 텍스트 일부로 MEMORY.md에서 기억을 지워요. 일치하는 항목 모두 제거. */
@@ -190,78 +230,90 @@ export class AiMemoryService {
 		const needle = match.trim().toLowerCase();
 		if (!needle) throw new Error('지울 기억의 텍스트가 필요해요.');
 
-		const sections = parseMemoryMarkdown(await this.readFile(userId), { strictSections: false });
-		const removed: string[] = [];
-		for (const category of MEMORY_CATEGORIES) {
-			const kept: string[] = [];
-			for (const entry of sections[category]) {
-				if (entry.toLowerCase().includes(needle)) removed.push(entry);
-				else kept.push(entry);
+		return this.mutate(userId, (row) => {
+			const sections = this.sectionsOf(row);
+			const removed: string[] = [];
+			for (const category of MEMORY_CATEGORIES) {
+				removed.push(...sections[category].filter((entry) => entry.toLowerCase().includes(needle)));
+				sections[category] = sections[category].filter((entry) => !entry.toLowerCase().includes(needle));
 			}
-			sections[category] = kept;
-		}
-		if (removed.length === 0) return [];
-		await this.writeFile(userId, renderMemoryMarkdown(sections));
-		return removed;
-	}
-
-	/** 한 턴의 대화를 단기 기억에 밀어 넣어요 (최근 8개 유지). */
-	public async pushTurn(userId: string, channelId: string, q: string, a: string): Promise<void> {
-		if (await this.isOptedOut(userId)) return;
-		const turn: MemoryTurn = { q: clip(q, PROMPT_TURN_CHARS), a: clip(a, PROMPT_TURN_CHARS), at: Date.now(), channelId };
-		await this.deps.db.$transaction(async (tx) => {
-			// Serialize concurrent turns for the same user (they can arrive from different channels).
-			await tx.$queryRaw`SELECT 1 FROM "UserMemory" WHERE "userId" = ${userId} FOR UPDATE`;
-			const row = await userMemoryStore.read(asStoreDb(tx), userId);
-			const next = [...readTurns(row?.shortTerm), turn].slice(-SHORT_TERM_MAX);
-			await userMemoryStore.write(asStoreDb(tx), userId, { shortTerm: next });
+			return { patch: removed.length > 0 ? { longTerm: renderMemoryMarkdown(sections) } : null, result: removed };
 		});
 	}
 
-	/** 단기 기억(최근 대화) 턴 목록을 읽어요 — 장기 기억 승격(promotion)의 원재료. */
-	public async getShortTermTurns(userId: string): Promise<MemoryTurn[]> {
+	/**
+	 * 한 턴의 대화를 단기 기억에 밀어 넣어요 (최근 8개 유지).
+	 * `hadMemory`는 턴을 시작할 때 기억이 있었는지예요. 있던 기억이 지금 비어 있으면 답변하는 사이 사용자가 지운 것이라 저장하지 않아요.
+	 */
+	public async pushTurn(
+		userId: string,
+		channelId: string,
+		q: string,
+		a: string,
+		options: { tainted?: boolean; hadMemory?: boolean } = {}
+	): Promise<void> {
+		if (await this.isOptedOut(userId)) return;
+		const turn: MemoryTurn = {
+			q: clip(q, PROMPT_TURN_CHARS),
+			a: clip(a, PROMPT_TURN_CHARS),
+			at: Date.now(),
+			channelId,
+			...(options.tainted ? { tainted: true } : {})
+		};
+		await this.mutate(userId, (row) => {
+			const turns = readTurns(row?.shortTerm);
+			const isEmpty = turns.length === 0 && !row?.shortTermSummary?.trim() && !hasMemoryEntries(this.sectionsOf(row));
+			if (options.hadMemory && isEmpty) return { patch: null, result: undefined };
+			return { patch: { shortTerm: [...turns, turn].slice(-SHORT_TERM_MAX) }, result: undefined };
+		});
+	}
+
+	/** 장기 기억 승격(promotion)의 원재료를 한 번에 읽어요. */
+	public async readForPromotion(userId: string): Promise<PromotionSnapshot> {
 		const row = await userMemoryStore.read(this.store, userId);
-		return readTurns(row?.shortTerm);
+		return {
+			file: this.storedFileToMarkdown(row?.longTerm),
+			summary: row?.shortTermSummary?.trim() || null,
+			turns: readTurns(row?.shortTerm)
+		};
 	}
 
-	/** 추출된 장기 기억 항목들을 MEMORY.md에 병합해요. 중복은 무시하고, 이미 저장된 항목과 겹치지 않는 것만 추가해요. */
-	public async mergeLongTerm(userId: string, entries: { category: MemoryCategory; text: string }[]): Promise<number> {
-		if (await this.isOptedOut(userId)) return 0;
-		const sections = parseMemoryMarkdown(await this.readFile(userId), { strictSections: false });
-		let added = 0;
-		for (const entry of entries) {
-			const trimmed = clip(entry.text.trim().replace(/\s+/g, ' '), FACT_MAX_CHARS);
-			if (!trimmed) continue;
-			if (!MEMORY_CATEGORIES.includes(entry.category)) continue;
-			const duplicated = MEMORY_CATEGORIES.some((c) => sections[c].some((existing) => existing.toLowerCase() === trimmed.toLowerCase()));
-			if (duplicated) continue;
-			sections[entry.category].push(trimmed);
-			added++;
-		}
-		if (added === 0) return 0;
-		capMemorySections(sections);
-		await this.writeFile(userId, renderMemoryMarkdown(sections));
-		return added;
-	}
-
-	/** 압축된 단기 기억 요약을 읽어요. 없으면 null. */
-	public async getShortTermSummary(userId: string): Promise<string | null> {
-		const row = await userMemoryStore.read(this.store, userId);
-		const summary = row?.shortTermSummary?.trim();
-		return summary ? summary : null;
-	}
-
-	/** 승격/압축 후 압축에 쓰인 턴만 지우고, 압축 요약을 새 것으로 교체해요. */
-	public async compactShortTerm(userId: string, summary: string, compressedTurns: readonly MemoryTurn[] = []): Promise<void> {
-		const trimmed = summary.trim();
-		const compressed = new Set(compressedTurns.map((turn) => `${turn.at}:${turn.channelId}:${turn.q}`));
-		await this.deps.db.$transaction(async (tx) => {
-			await tx.$queryRaw`SELECT 1 FROM "UserMemory" WHERE "userId" = ${userId} FOR UPDATE`;
-			const row = await userMemoryStore.read(asStoreDb(tx), userId);
+	/**
+	 * 추출한 항목을 장기 기억에 더하고, 압축에 쓴 턴을 요약으로 바꿔요. 더한 항목 수를 돌려줘요.
+	 * 모델이 답하는 사이 사용자가 기억을 지우거나 고쳤으면 아무것도 쓰지 않고 null을 돌려줘요.
+	 */
+	public async applyPromotion(
+		userId: string,
+		snapshot: PromotionSnapshot,
+		promoted: { entries: { category: MemoryCategory; text: string }[]; summary: string }
+	): Promise<number | null> {
+		if (await this.isOptedOut(userId)) return null;
+		return this.mutate<number | null>(userId, (row) => {
 			const current = readTurns(row?.shortTerm);
-			// Keep turns that arrived while the compression LLM was running.
-			const remaining = compressed.size === 0 ? [] : current.filter((turn) => !compressed.has(`${turn.at}:${turn.channelId}:${turn.q}`));
-			await userMemoryStore.write(asStoreDb(tx), userId, { shortTerm: remaining, shortTermSummary: trimmed });
+			const lastTurn = snapshot.turns.at(-1);
+			const isStale =
+				!row ||
+				this.storedFileToMarkdown(row.longTerm) !== snapshot.file ||
+				(lastTurn !== undefined && !current.some((turn) => sameTurn(turn, lastTurn)));
+			if (isStale) return { patch: null, result: null };
+
+			const sections = this.sectionsOf(row);
+			let added = 0;
+			for (const entry of promoted.entries) {
+				const text = clip(entry.text.trim().replace(/\s+/g, ' '), FACT_MAX_CHARS);
+				if (!text || !MEMORY_CATEGORIES.includes(entry.category) || hasEntry(sections, text)) continue;
+				sections[entry.category].push(text);
+				added++;
+			}
+			capMemorySections(sections);
+			return {
+				patch: {
+					...(added > 0 ? { longTerm: renderMemoryMarkdown(sections) } : {}),
+					shortTerm: current.filter((turn) => !snapshot.turns.some((compressed) => sameTurn(turn, compressed))),
+					shortTermSummary: promoted.summary.trim()
+				},
+				result: added
+			};
 		});
 	}
 
