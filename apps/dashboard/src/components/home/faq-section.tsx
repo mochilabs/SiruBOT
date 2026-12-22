@@ -16,17 +16,17 @@ export function FaqSection() {
 
 	return (
 		<section className="border-t border-border-subtle py-20 sm:py-28">
-			<div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+			<div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-10 px-(--page-margin) lg:grid-cols-12 lg:gap-12">
 				<div className="lg:col-span-4">
-					<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">자주 묻는 질문</h2>
-					<p className="mt-3 max-w-xs break-keep text-sm font-medium leading-relaxed text-muted-foreground sm:text-base">
+					<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl lg:text-[3.5rem]">자주 묻는 질문</h2>
+					<p className="mt-3 max-w-xs break-keep text-sm font-medium leading-relaxed text-muted-foreground sm:text-base lg:text-lg">
 						처음 쓰다가 자주 막히는 부분을 모았어요.
 					</p>
 					<a
 						href={HELP_LINK.href}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="group/cta mt-5 inline-flex min-h-11 items-center gap-1.5 rounded-control text-sm font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+						className="group/cta mt-5 inline-flex min-h-11 items-center gap-1.5 rounded-control text-sm font-semibold text-primary-text lg:text-base underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
 					>
 						{HELP_LINK.label}
 						<ArrowCtaIcon />
@@ -48,7 +48,7 @@ export function FaqSection() {
 										aria-expanded={isOpen}
 										aria-controls={panelId}
 										onClick={() => setOpenIndex((prev) => (prev === index ? null : index))}
-										className="flex w-full min-h-14 cursor-pointer items-center justify-between gap-4 rounded-control-inner py-5 text-left text-base font-semibold text-foreground transition-colors duration-fast hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+										className="flex w-full min-h-14 cursor-pointer items-center justify-between gap-4 rounded-control-inner py-5 text-left text-base font-semibold lg:text-xl text-foreground transition-colors duration-fast hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 									>
 										<span className="break-keep">{item.question}</span>
 										<ChevronDown
@@ -62,7 +62,7 @@ export function FaqSection() {
 									</button>
 								</h3>
 								<Collapse open={isOpen} id={panelId} role="region" aria-labelledby={btnId}>
-									<p className="pb-5 pr-8 break-keep text-sm font-medium leading-relaxed text-muted-foreground">
+									<p className="pb-5 pr-8 break-keep text-sm font-medium leading-relaxed text-muted-foreground lg:text-lg">
 												{item.answer}
 											</p>
 								</Collapse>

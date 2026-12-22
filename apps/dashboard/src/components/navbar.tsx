@@ -91,16 +91,16 @@ export function Navbar() {
         <div data-navbar-inner className="mx-auto grid h-full w-full max-w-7xl grid-cols-[1fr_auto] items-center gap-2 px-(--page-margin) md:grid-cols-[auto_1fr_auto] lg:gap-4">
           <div className="flex min-w-0 items-center gap-2 justify-self-start max-md:w-full">
             <Link href="/" className="group -ml-1 flex min-h-11 shrink-0 items-center gap-2 justify-self-start rounded-control px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0">
+              <div className="relative size-8 rounded-full lg:size-10 overflow-hidden shrink-0">
                 <Image
                   src={SIRU_ASSETS.avatar}
                   alt=""
                   fill
-                  sizes="32px"
+                  sizes="40px"
                   className="object-cover"
                 />
               </div>
-              <span className="font-title translate-y-[0.1em] text-2xl font-normal tracking-[-0.02em] text-foreground">시루봇</span>
+              <span className="font-title translate-y-[0.1em] text-2xl lg:text-3xl font-normal tracking-[-0.02em] text-foreground">시루봇</span>
             </Link>
             <div id={NAVBAR_CONTEXT_SLOT_ID} className="min-w-0 empty:hidden max-md:ml-auto" />
           </div>
@@ -128,7 +128,7 @@ export function Navbar() {
                   href={href}
                   onClick={(event) => handleNavPillClick(href, event)}
                   aria-current={active ? "page" : undefined}
-                  className={`relative whitespace-nowrap px-2.5 py-2 rounded-menu text-[0.8125rem] font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-3.5 ${active
+                  className={`relative whitespace-nowrap px-2.5 py-2 rounded-menu text-sm font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-4 lg:py-2.5 lg:text-base ${active
                       ? "text-accent-foreground"
                       : "text-muted-foreground state-layer [--state-color:var(--primary-control)] hover:text-primary-text"
                     }`}
@@ -150,7 +150,7 @@ export function Navbar() {
                   aria-label="검색"
                   className={`h-11 min-w-11 gap-2 rounded-control bg-surface-2 px-0 text-muted-foreground hover:bg-surface-3 hover:text-foreground lg:px-3 ${dockSearch ? "max-md:hidden" : ""}`}
                 >
-                  <span className="hidden lg:inline text-sm">검색</span>
+                  <span className="hidden lg:inline text-base">검색</span>
                   <kbd aria-hidden className="hidden lg:inline-flex h-5 items-center rounded-control-inner bg-surface-1 px-1.5 text-2xs font-medium text-foreground">
                     ⌘K
                   </kbd>
@@ -168,7 +168,7 @@ export function Navbar() {
                       }
                     >
                       <ProfileAvatar image={session.user?.image} name={session.user?.name} />
-                      <span className="hidden lg:block text-sm font-medium text-foreground/80 pl-1">
+                      <span className="hidden lg:block text-base font-medium text-foreground/80 pl-1">
                         {session.user?.name}
                       </span>
                     </DropdownMenuTrigger>
@@ -200,7 +200,7 @@ export function Navbar() {
                     <Button
                       variant="secondary"
                       onClick={() => signIn("discord")}
-                      className="h-11 px-4 sm:px-6 bg-surface-1 font-bold text-foreground/80 hover:bg-primary-control/10 hover:text-primary-text duration-base"
+                      className="h-11 px-4 sm:px-6 bg-surface-1 font-bold lg:h-12 lg:text-base text-foreground/80 hover:bg-primary-control/10 hover:text-primary-text duration-base"
                     >
                       시작하기
                     </Button>

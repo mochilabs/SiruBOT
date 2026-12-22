@@ -37,7 +37,7 @@ export function InviteTicketSection() {
 	}, [shrink]);
 
 	const link =
-		"group/cta inline-flex h-14 items-center justify-center gap-2 rounded-control px-8 text-base font-bold transition-[opacity,scale,translate] duration-fast hover:-translate-y-0.5 hover:opacity-85 active:translate-y-0 active:scale-[0.97] motion-reduce:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+		"group/cta inline-flex h-14 items-center justify-center gap-2 rounded-control px-8 text-base font-bold lg:text-lg transition-[opacity,scale,translate] duration-fast hover:-translate-y-0.5 hover:opacity-85 active:translate-y-0 active:scale-[0.97] motion-reduce:hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 	return (
 		<section
@@ -67,14 +67,14 @@ export function InviteTicketSection() {
 					variants={CONTENT_VARIANTS}
 					initial={reduceMotion ? false : "hidden"}
 					animate={reduceMotion || opened ? "shown" : "hidden"}
-					className="mx-auto flex w-full max-w-6xl flex-col items-center px-8 py-16 text-center sm:px-12 sm:py-24 lg:px-6 lg:py-16"
+					className="mx-auto flex w-full max-w-7xl flex-col items-center px-8 py-16 text-center sm:px-12 sm:py-24 lg:px-6 lg:py-16"
 				>
-					<m.h2 variants={ITEM_VARIANTS} className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] sm:text-5xl">
+					<m.h2 variants={ITEM_VARIANTS} className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] sm:text-5xl lg:text-7xl">
 						오늘 밤 선곡은
 						<br />
 						시루한테 맡겨요
 					</m.h2>
-					<m.p variants={ITEM_VARIANTS} className="mt-5 break-keep text-base font-semibold">초대하고 첫 곡을 틀어 보세요. 나머지는 시루가 이어갈게요.</m.p>
+					<m.p variants={ITEM_VARIANTS} className="mt-5 break-keep text-base font-semibold lg:text-xl">초대하고 첫 곡을 틀어 보세요. 나머지는 시루가 이어갈게요.</m.p>
 					<m.div variants={ITEM_VARIANTS} className="mt-10 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
 						<button type="button" onClick={() => openInvite()} className={`${link} bg-background text-foreground`}>
 							<InviteCtaIcon />

@@ -25,7 +25,7 @@ import { useOptimisticPlayer } from "./use-optimistic-player";
 import { useVoiceContext } from "./voice-context";
 
 const VOLUME_SEND_DEBOUNCE_MS = 400;
-const NAVBAR_HEIGHT_PX = 64;
+const navbarHeight = () => document.querySelector<HTMLElement>('[data-site-chrome="top"]')?.offsetHeight ?? 0;
 const favoriteFetcher = createApiFetcher<PlayerFavoriteState>("즐겨찾기 상태를 불러오지 못했어요.");
 
 interface NowPlayingProps {
@@ -52,9 +52,10 @@ export function NowPlaying({
   useEffect(() => {
     const node = sectionRef.current;
     if (!node) return;
+    const navbarPx = navbarHeight();
     const observer = new IntersectionObserver(
-      ([entry]) => setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < NAVBAR_HEIGHT_PX),
-      { threshold: 1, rootMargin: `-${NAVBAR_HEIGHT_PX}px 0px 0px 0px` },
+      ([entry]) => setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < navbarPx),
+      { threshold: 1, rootMargin: `-${navbarPx}px 0px 0px 0px` },
     );
     observer.observe(node);
     return () => observer.disconnect();

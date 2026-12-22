@@ -70,13 +70,13 @@ function CategoryTile({ category, active, reduced, wide, className }: { category
 			)}
 		>
 			<div className="flex flex-col">
-				<span className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+				<span className="flex items-center gap-2 text-sm font-semibold lg:text-base text-muted-foreground">
 					<SiruIcon name={category.icon} size={18} />
 					{category.name}
 				</span>
-				<h3 className="font-title mt-3 break-keep text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground">{category.title}</h3>
-				<p className="mt-2 break-keep text-sm font-medium leading-relaxed text-muted-foreground">{category.line}</p>
-				<p className="mt-4 break-keep text-xs font-medium text-muted-foreground">{category.includes}</p>
+				<h3 className="font-title mt-3 break-keep text-2xl font-bold leading-[1.2] lg:text-3xl lg:leading-[1.2] tracking-[-0.02em] text-foreground">{category.title}</h3>
+				<p className="mt-2 break-keep text-sm font-medium leading-relaxed text-muted-foreground lg:text-base">{category.line}</p>
+				<p className="mt-4 break-keep text-xs font-medium text-muted-foreground lg:text-sm">{category.includes}</p>
 			</div>
 			<div aria-hidden className={cn("flex h-40 flex-col justify-center overflow-hidden rounded-control bg-surface-2 p-5", !wide && "order-first")}>
 				<Demo step={step} />
@@ -93,9 +93,9 @@ function BentoStage({ reducedMotion }: { reducedMotion: boolean }) {
 
 	return (
 		<section ref={ref} className="border-t border-border-subtle py-12 sm:py-16">
-			<div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
-				<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">봇은 시루 하나면 돼요</h2>
-				<p className="mt-3 max-w-xl break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg">
+			<div className="mx-auto w-full max-w-7xl px-(--page-margin)">
+				<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl lg:text-[3.5rem]">봇은 시루 하나면 돼요</h2>
+				<p className="mt-3 max-w-2xl break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg lg:text-xl">
 					역할 봇, 티켓 봇, 추첨 봇을 따로 들일 필요 없어요. 권한도 설정도 한 번이면 끝나요.
 				</p>
 				<m.ul
