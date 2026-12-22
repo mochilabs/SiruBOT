@@ -1,3 +1,4 @@
+import { createRedisSigning, type RedisSigning } from '@sirubot/utils/redisEnvelope';
 import type { Client } from 'discord.js';
 import type { LavalinkManager, Track } from 'lavalink-client';
 import type { ILogObj, Logger } from 'tslog';
@@ -37,7 +38,7 @@ export type PlayerStatePublishTracker = Map<
 >;
 
 export interface LavalinkConfigSlice {
-	readonly redisSigningKey: string;
+	readonly redisSigning: RedisSigning;
 	readonly dashboardUrl: string | null;
 	readonly notifier: {
 		readonly debounceMs: number;
@@ -58,7 +59,7 @@ export interface LavalinkConfigSlice {
 }
 
 export const DEFAULT_LAVALINK_CONFIG: LavalinkConfigSlice = {
-	redisSigningKey: '',
+	redisSigning: createRedisSigning(''),
 	dashboardUrl: null,
 	notifier: {
 		debounceMs: 300,

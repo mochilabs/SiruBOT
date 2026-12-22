@@ -258,8 +258,7 @@ export const memberGreetingStateEvent = defineRedisGuildEvent({
 export const playerStateEvent = defineRedisGuildEvent({
 	name: '플레이어 상태',
 	channelPrefix: PLAYER_STATE_CHANNEL_PREFIX,
-	schema: playerStateSchema,
-	signed: false
+	schema: playerStateSchema
 });
 
 export const ticketCloseRpc = defineRedisRpc({

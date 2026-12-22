@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { createRedisSigning, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { PLAYER_STATE_QUEUE_MAX } from '@sirubot/utils';
 import { setConfigForTesting } from '../../../lib/config.ts';
 import { makeTestConfig } from '../../../lib/config.testing.ts';
@@ -248,17 +248,17 @@ describe('서명된 메시지', () => {
 	});
 
 	it('서명 키가 있으면 검증 가능한 봉투로 감싸 발행해요', () => {
-		const deps = { ...container, config: { ...DEFAULT_LAVALINK_CONFIG, redisSigningKey: 'test-signing-key' } };
+		const deps = { ...container, config: { ...DEFAULT_LAVALINK_CONFIG, redisSigning: createRedisSigning('test-signing-key') } };
 		publishPlayerState(deps as never, player() as never, { source: 'test' });
 		const [, payload] = store.publishRawPlayerState.mock.calls[0] as [string, string];
-		const body = unwrapRedisMessage('test-signing-key', payload);
+		const { body } = unwrapRedisMessage(createRedisSigning('test-signing-key'), 'sirubot:player:g1', payload);
 		expect(body).not.toBeNull();
 		expect(JSON.parse(body as string)).toMatchObject({ guildId: 'g1' });
 		expect(payload).toContain('"sig"');
 	});
 
 	it('키가 없으면 구버전 평문으로 발행해요', () => {
-		const deps = { ...container, config: { ...DEFAULT_LAVALINK_CONFIG, redisSigningKey: '' } };
+		const deps = { ...container, config: { ...DEFAULT_LAVALINK_CONFIG, redisSigning: createRedisSigning('') } };
 		publishPlayerState(deps as never, player() as never, { source: 'test' });
 		const [, payload] = store.publishRawPlayerState.mock.calls[0] as [string, string];
 		expect(JSON.parse(payload)).toMatchObject({ guildId: 'g1' });

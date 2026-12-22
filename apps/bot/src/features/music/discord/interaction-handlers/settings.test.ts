@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { createRedisSigning, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { setConfigForTesting } from '../../../../lib/config.ts';
 import { makeTestConfig } from '../../../../lib/config.testing.ts';
 import { settingsId } from '../customIds.ts';
@@ -164,7 +164,9 @@ describe('settings 액션 표', () => {
 		expect(guildModules.setDisabledModules).toHaveBeenCalledWith(services.guildService, 'g1', ['fun']);
 		expect(services.redisStore.publish).toHaveBeenCalledWith('sirubot:guild-settings:invalidate', expect.any(String), expect.any(String));
 		const publishedPayload = services.redisStore.publish.mock.calls[0]![1] as string;
-		expect(unwrapRedisMessage('test-key', publishedPayload)).toBe(JSON.stringify({ guildId: 'g1' }));
+		expect(unwrapRedisMessage(createRedisSigning('test-key'), 'sirubot:guild-settings:invalidate', publishedPayload).body).toBe(
+			JSON.stringify({ guildId: 'g1' })
+		);
 		expect(lastMode()).toBe('main');
 	});
 

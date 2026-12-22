@@ -1,3 +1,4 @@
+import type { RedisSigning } from '@sirubot/utils/redisEnvelope';
 import {
 	DEFAULT_GREETINGS,
 	GreetingConfig,
@@ -76,7 +77,7 @@ export interface GreetingPendingStore {
 
 export interface MemberGreetingServiceDeps {
 	logger: AppLogger;
-	signingKey: string;
+	signing: RedisSigning;
 	publisher: Pick<RedisPublisher, 'publish'>;
 	getPendingStore: () => GreetingPendingStore | undefined;
 	getGuild(guildId: string): Guild | undefined;
@@ -110,7 +111,7 @@ export class MemberGreetingService {
 		const pending = await consumeSignedPendingJson<PendingPayload>(
 			store,
 			memberGreetingPendingKey(guildId),
-			this.deps.signingKey,
+			this.deps.signing,
 			this.logger,
 			`멤버 인사 (guild ${guildId})`
 		);

@@ -3,6 +3,8 @@ import { z } from 'zod';
 export const INCIDENT_NOTICE_MAX_LENGTH = 200;
 
 export const INCIDENT_NOTICE_MAX_MINUTES = 7 * 24 * 60;
+/** 봉투의 유효 시간이에요. 실제 만료는 공지의 expiresAt이 정해요. */
+export const INCIDENT_NOTICE_MAX_AGE_MS = (INCIDENT_NOTICE_MAX_MINUTES + 1) * 60_000;
 
 export const incidentNoticeInputSchema = z.object({
 	message: z

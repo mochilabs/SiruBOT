@@ -6,7 +6,8 @@ import { AppError } from '../../../lib/appError.ts';
 import type { RedisRuntime } from '../../../lib/redisResponder.ts';
 import { createPlayerWebResponder } from './playerWeb.ts';
 import { createMusicPlay } from '../application/play.ts';
-import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { PLAYER_WEB_REQUEST_CHANNEL } from '@sirubot/utils';
+import { createRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 vi.mock('../../../services/guildSettings/playback.ts', async (orig) => ({
 	...(await orig()),
 	hasDJRole: vi.fn().mockResolvedValue(false),
@@ -20,7 +21,7 @@ function start(logger: RedisRuntime['logger'], publish: Mock, signingKey = '') {
 	const binding = createPlayerWebResponder();
 	const runtime: RedisRuntime = {
 		logger,
-		signingKey,
+		signing: createRedisSigning(signingKey),
 		publisher: { publish: publish as RedisRuntime['publisher']['publish'] },
 		resolveGuild: (id) => container.client.guilds.cache.get(id)
 	};
@@ -137,10 +138,10 @@ describe('web player permissions', () => {
 		const payload = { requestId: 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e', guildId: 'guild', userId: 'user', kind: 'voice-context' };
 
 		harness.receive!(JSON.stringify(payload));
-		await vi.waitFor(() => expect(logger.warn).toHaveBeenCalledWith('웹 플레이어 요청 거부: 서명 검증 실패'));
+		await vi.waitFor(() => expect(logger.warn).toHaveBeenCalledWith('웹 플레이어 요청 거부: 서명 검증 실패 (malformed)'));
 		expect(publish).not.toHaveBeenCalled();
 
-		harness.receive!(wrapRedisMessage('test-key', payload));
+		harness.receive!(wrapRedisMessage(createRedisSigning('test-key'), PLAYER_WEB_REQUEST_CHANNEL, payload));
 		await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
 	});
 

@@ -6,7 +6,7 @@ import {
 	botProfileStateSchema,
 	type BotProfileStatePayload
 } from '@sirubot/utils';
-import { resolveRedisSigningKey, unwrapRedisMessage, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { resolveRedisSigning, unwrapRedisMessage, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 
 import { sharedCache } from '../utils/cache.ts';
 import { getLogger } from '../utils/logger.ts';
@@ -60,10 +60,10 @@ export function handleBotProfileStateMessage(message: string, channel: string): 
 	const guildId = channel.slice(BOT_PROFILE_STATE_CHANNEL_PREFIX.length);
 	if (!guildId) return;
 
-	// Read signing key per message so tests can swap env; reject unsigned frames when set.
-	const body = unwrapRedisMessage(resolveRedisSigningKey(process.env), message);
+	// Read signing config per message so tests can swap env; reject unsigned frames when set.
+	const { body, reason } = unwrapRedisMessage(resolveRedisSigning(process.env), channel, message);
 	if (body === null) {
-		logger.warn(`Rejected bot profile state from ${channel} with invalid signature`);
+		logger.warn(`Rejected bot profile state from ${channel} with invalid signature (${reason})`);
 		return;
 	}
 
@@ -127,7 +127,10 @@ export async function refreshBotProfile(guildId: string): Promise<boolean> {
 	}, REFRESH_TIMEOUT_MS);
 	refreshRequests.set(guildId, { promise: response, resolve, timer });
 	try {
-		await client.publish(BOT_PROFILE_REFRESH_CHANNEL, wrapRedisMessage(resolveRedisSigningKey(process.env), { guildId }));
+		await client.publish(
+			BOT_PROFILE_REFRESH_CHANNEL,
+			wrapRedisMessage(resolveRedisSigning(process.env), BOT_PROFILE_REFRESH_CHANNEL, { guildId })
+		);
 	} catch (error) {
 		clearTimeout(timer);
 		refreshRequests.delete(guildId);

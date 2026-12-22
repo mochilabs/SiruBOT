@@ -11,7 +11,7 @@ import {
 	onboardingIntentsSetEvent,
 	redisIdSchema
 } from '@sirubot/utils';
-import { resolveRedisSigningKey, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { resolveRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { sharedCache } from '../utils/cache.ts';
 import { metrics } from '../utils/metrics.ts';
 import { sendError, guildIdParams, playerUserIdSchema, replyBotRelayFailure, type ReplySink } from './common.ts';
@@ -50,7 +50,7 @@ async function claimPendingSlot(
 }
 
 export function registerGuildDataRoutes(fastify: FastifyInstance): void {
-	const redisSigningKey = resolveRedisSigningKey(process.env);
+	const redisSigning = resolveRedisSigning(process.env);
 
 	fastify.get('/v1/bot-profile/:guildId', async (request, reply) => {
 		try {
@@ -79,7 +79,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			const payload: Record<string, unknown> = { guildId };
 			if (reason) payload.reason = reason;
 			if (changedKeys && changedKeys.length > 0) payload.changedKeys = changedKeys;
-			await client.publish(GUILD_SETTINGS_INVALIDATE_CHANNEL, wrapRedisMessage(redisSigningKey, payload));
+			await client.publish(GUILD_SETTINGS_INVALIDATE_CHANNEL, wrapRedisMessage(redisSigning, GUILD_SETTINGS_INVALIDATE_CHANNEL, payload));
 			metrics.request('guild-settings-invalidate');
 			return reply.send({ ok: true });
 		} catch (error) {
@@ -154,11 +154,11 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			await claimPendingSlot(
 				client,
 				botProfilePendingKey(guildId),
-				wrapRedisMessage(redisSigningKey, payload),
+				wrapRedisMessage(redisSigning, botProfilePendingKey(guildId), payload),
 				BOT_PROFILE_PENDING_TTL_SECONDS,
 				{ code: 'bot_profile_pending_conflict', message: '이전 프로필 적용 처리 중. 잠시 후 다시 시도해 주세요.' }
 			);
-			await client.publish(BOT_PROFILE_SET_CHANNEL, wrapRedisMessage(redisSigningKey, { guildId }));
+			await client.publish(BOT_PROFILE_SET_CHANNEL, wrapRedisMessage(redisSigning, BOT_PROFILE_SET_CHANNEL, { guildId }));
 			metrics.request('bot-profile-set');
 			return reply.send({ ok: true });
 		} catch (error) {
@@ -183,11 +183,14 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			await claimPendingSlot(
 				client,
 				memberGreetingPendingKey(body.guildId),
-				wrapRedisMessage(redisSigningKey, { kind: body.kind, userId: body.userId, requestId }),
+				wrapRedisMessage(redisSigning, memberGreetingPendingKey(body.guildId), { kind: body.kind, userId: body.userId, requestId }),
 				GREETING_PENDING_TTL_SECONDS,
 				{ code: 'greeting_pending_conflict', message: '이전 테스트 전송 처리 중. 잠시 후 다시 시도해 주세요.' }
 			);
-			await client.publish(MEMBER_GREETING_SEND_CHANNEL, wrapRedisMessage(redisSigningKey, { guildId: body.guildId, requestId }));
+			await client.publish(
+				MEMBER_GREETING_SEND_CHANNEL,
+				wrapRedisMessage(redisSigning, MEMBER_GREETING_SEND_CHANNEL, { guildId: body.guildId, requestId })
+			);
 			metrics.request('greeting-send');
 			return reply.send({ ok: true, requestId });
 		} catch (error) {
@@ -207,7 +210,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			const client = requireRedisClient(reply, '지금은 온보딩 목적을 저장할 수 없어요. 잠시 후 다시 시도해 주세요.');
 			if (!client) return reply;
 			const payload = onboardingIntentsSetEvent.schema.parse({ guildId, intents });
-			await client.publish(onboardingIntentsSetEvent.channel, wrapRedisMessage(redisSigningKey, payload));
+			await client.publish(onboardingIntentsSetEvent.channel, wrapRedisMessage(redisSigning, onboardingIntentsSetEvent.channel, payload));
 			metrics.request('onboarding-intents-set');
 			return reply.code(204).send();
 		} catch (error) {

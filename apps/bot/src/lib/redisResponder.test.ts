@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { defineRedisEvent, defineRedisRpc } from '@sirubot/utils';
-import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { createRedisSigning, type RedisEnvelopeMode, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { AppError } from './appError.ts';
 import {
 	createGlobalRedisResponder,
@@ -36,13 +36,13 @@ const adminContract = defineRedisRpc({
 	responseSchema: z.object({ requestId: z.string(), kind: z.string(), error: z.string().optional(), message: z.string().optional() })
 });
 
-function makeRuntime(options: { guild?: boolean; signingKey?: string } = {}) {
+function makeRuntime(options: { guild?: boolean; signingKey?: string; mode?: RedisEnvelopeMode } = {}) {
 	const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 	const publish = vi.fn();
 	const guild = { id: 'g1' };
 	const runtime: RedisRuntime = {
 		logger,
-		signingKey: options.signingKey ?? KEY,
+		signing: createRedisSigning(options.signingKey ?? KEY, { mode: options.mode }),
 		publisher: { publish },
 		resolveGuild: (id) => (options.guild === false ? undefined : id === 'g1' ? (guild as never) : undefined)
 	};
@@ -50,7 +50,8 @@ function makeRuntime(options: { guild?: boolean; signingKey?: string } = {}) {
 }
 
 const request = (extra: Record<string, unknown> = {}) => ({ requestId: REQUEST_ID, guildId: 'g1', kind: 'a', ...extra });
-const signed = (payload: unknown) => wrapRedisMessage(KEY, payload);
+const signed = (payload: unknown, channel = contract.requestChannel, mode: RedisEnvelopeMode = 'compat') =>
+	wrapRedisMessage(createRedisSigning(KEY, { mode }), channel, payload);
 
 describe('createRedisResponder', () => {
 	it('채널은 계약의 요청 채널이에요', () => {
@@ -60,7 +61,10 @@ describe('createRedisResponder', () => {
 	it('서명이 틀리면 거부하고 핸들러·응답이 없어요', async () => {
 		const { runtime, logger, publish } = makeRuntime();
 		const handler = vi.fn(async () => ({}));
-		await createRedisResponder(contract, handler).handle(wrapRedisMessage('other-key', request()), runtime);
+		await createRedisResponder(contract, handler).handle(
+			wrapRedisMessage(createRedisSigning('other-key'), contract.requestChannel, request()),
+			runtime
+		);
 		expect(handler).not.toHaveBeenCalled();
 		expect(publish).not.toHaveBeenCalled();
 		expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('서명 검증 실패'));
@@ -104,6 +108,39 @@ describe('createRedisResponder', () => {
 		await createRedisResponder(contract, handler as never).handle(signed(request({ n: 7 })), runtime);
 		expect(handler).toHaveBeenCalledWith(expect.objectContaining({ guild, request: expect.objectContaining({ n: 7 }) }));
 		expect(publish).toHaveBeenCalledWith('test:response', { requestId: REQUEST_ID, guildId: 'g1', kind: 'a', echo: 7 }, '테스트 응답');
+	});
+
+	it('같은 requestId가 다시 오면 한 번만 실행하고, 유효 시간이 지나면 잊어요', async () => {
+		vi.useFakeTimers();
+		try {
+			const { runtime, publish, logger } = makeRuntime();
+			const handler = vi.fn(async () => ({}));
+			const responder = createRedisResponder(contract, handler);
+			const raw = signed(request());
+			await Promise.all([responder.handle(raw, runtime), responder.handle(raw, runtime)]);
+			expect(handler).toHaveBeenCalledTimes(1);
+			expect(publish).toHaveBeenCalledTimes(1);
+			expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('이미 처리한 requestId'));
+
+			vi.advanceTimersByTime(120_001);
+			await responder.handle(raw, runtime);
+			expect(handler).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('strict에서는 다른 채널로 옮긴 요청과 옛 형식을 거부하고 이유를 남겨요', async () => {
+		const { runtime, logger } = makeRuntime({ mode: 'strict' });
+		const handler = vi.fn(async () => ({}));
+		const responder = createRedisResponder(contract, handler);
+		await responder.handle(signed(request(), 'other:request', 'v2'), runtime);
+		expect(logger.warn).toHaveBeenLastCalledWith(expect.stringContaining('(channel)'));
+		await responder.handle(signed(request()), runtime);
+		expect(logger.warn).toHaveBeenLastCalledWith(expect.stringContaining('(legacy)'));
+		expect(handler).not.toHaveBeenCalled();
+		await responder.handle(signed(request(), contract.requestChannel, 'v2'), runtime);
+		expect(handler).toHaveBeenCalledTimes(1);
 	});
 
 	it('핸들러가 null을 돌려주면 응답하지 않아요', async () => {
@@ -193,7 +230,7 @@ describe('createRedisEventListener', () => {
 		const handler = vi.fn();
 		const listener = createRedisEventListener(signedEvent, handler);
 		expect(listener.channel).toBe('evt:signed');
-		await listener.handle(wrapRedisMessage('other', { guildId: 'g1' }), runtime);
+		await listener.handle(wrapRedisMessage(createRedisSigning('other'), 'evt', { guildId: 'g1' }), runtime);
 		await listener.handle(signed({ nope: 1 }), runtime);
 		expect(handler).not.toHaveBeenCalled();
 		expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('서명 검증 실패'));

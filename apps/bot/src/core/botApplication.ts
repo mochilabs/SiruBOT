@@ -197,7 +197,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			get config() {
 				const cfg = getConfig();
 				return {
-					redisSigningKey: cfg.redis.signingKey,
+					redisSigning: cfg.redis.signing,
 					dashboardUrl: cfg.links.dashboardUrl,
 					notifier: cfg.notifier,
 					playback: { maxConsecutiveErrors: cfg.playback.maxConsecutiveErrors },
@@ -450,7 +450,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.stoppables.push(container.voiceStatus);
 		container.incidentNotice = createIncidentNoticeService({
 			getRedisStore: () => container.redisStore,
-			signingKey: getConfig().redis.signingKey,
+			signing: getConfig().redis.signing,
 			logger: appLogger
 		});
 		container.guildLifecycle = createGuildLifecycleService({ db: container.db });
@@ -512,11 +512,11 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.stoppables.push(container.ticketService);
 
 		// REDIS_AUTH_KEY ?? AUTH_KEY; 미설정 시 서명 없는 구버전 모드로 동작해요.
-		const redisSigningKey = getConfig().redis.signingKey;
-		const redisPublisher = new RedisPublisher({ getStore: () => container.redisStore, signingKey: redisSigningKey, logger: subscriberLogger });
+		const redisSigning = getConfig().redis.signing;
+		const redisPublisher = new RedisPublisher({ getStore: () => container.redisStore, signing: redisSigning, logger: subscriberLogger });
 		container.botProfileService = new BotProfileService({
 			logger: subscriberLogger,
-			signingKey: redisSigningKey,
+			signing: redisSigning,
 			publisher: redisPublisher,
 			getRedisStore: () => container.redisStore,
 			getGuild: (guildId) => container.client.guilds.cache.get(guildId),
@@ -524,7 +524,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		});
 		container.memberGreetingService = createMemberGreetingService({
 			logger: subscriberLogger,
-			signingKey: redisSigningKey,
+			signing: redisSigning,
 			publisher: redisPublisher,
 			getPendingStore: () => container.redisStore,
 			getGuild: (guildId) => container.client.guilds.cache.get(guildId),
@@ -552,7 +552,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 
 		const redisRuntime: RedisRuntime = {
 			logger: subscriberLogger,
-			signingKey: redisSigningKey,
+			signing: redisSigning,
 			publisher: redisPublisher,
 			resolveGuild: (guildId) => container.client.guilds.cache.get(guildId)
 		};

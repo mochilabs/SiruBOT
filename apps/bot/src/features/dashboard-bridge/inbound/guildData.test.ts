@@ -1,3 +1,4 @@
+import { createRedisSigning } from '@sirubot/utils/redisEnvelope';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sapphire/framework', () => ({
@@ -69,7 +70,7 @@ describe('길드 데이터 응답자', () => {
 		const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 		await createGuildDataResponder().handle(JSON.stringify({ requestId: REQUEST_ID, guildId: '123', kind }), {
 			logger,
-			signingKey: '',
+			signing: createRedisSigning(''),
 			publisher: { publish },
 			resolveGuild: (id) => (id === '123' ? (guild as never) : undefined)
 		});

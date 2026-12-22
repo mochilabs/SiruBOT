@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOT_PROFILE_STATE_CHANNEL_PREFIX } from '@sirubot/utils';
-import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { createRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { getBotProfile, handleBotProfileStateMessage } from './botProfileHub.ts';
 
 const SIGNING_KEY = 'bot-profile-hub-test-key';
@@ -81,13 +81,17 @@ describe('서명 검증', () => {
 	});
 
 	it('올바른 키로 서명된 프레임은 받아들여요', () => {
-		const signed = wrapRedisMessage(SIGNING_KEY, state({ guildId: 'signed-guild', username: '서명봇' }));
+		const signed = wrapRedisMessage(
+			createRedisSigning(SIGNING_KEY),
+			channel('signed-guild'),
+			state({ guildId: 'signed-guild', username: '서명봇' })
+		);
 		handleBotProfileStateMessage(signed, channel('signed-guild'));
 		expect(getBotProfile('signed-guild')?.username).toBe('서명봇');
 	});
 
 	it('다른 키로 서명된 프레임도 거부해요', () => {
-		const signed = wrapRedisMessage('다른-키', state({ guildId: 'wrongkey-guild' }));
+		const signed = wrapRedisMessage(createRedisSigning('다른-키'), channel('wrongkey-guild'), state({ guildId: 'wrongkey-guild' }));
 		handleBotProfileStateMessage(signed, channel('wrongkey-guild'));
 		expect(getBotProfile('wrongkey-guild')).toBeNull();
 	});

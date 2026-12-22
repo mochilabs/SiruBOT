@@ -1,20 +1,21 @@
+import { randomUUID } from 'node:crypto';
+import { createRedisSigning } from '@sirubot/utils/redisEnvelope';
 import { describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../../lib/appError.ts';
 import type { GiveawayService } from '../application/giveawayService.ts';
 import { createGiveawayManageResponder } from './giveawayManage.ts';
 
-const REQUEST_ID = 'c9d3a1b2-4e5f-4a6b-8c7d-2b1e3f4a5c61';
 const GUILD = '123456789012345678';
 const USER = '223456789012345678';
 const CHANNEL = '323456789012345678';
-const base = { requestId: REQUEST_ID, guildId: GUILD, userId: USER };
+const base = { guildId: GUILD, userId: USER };
 
 function setup(service: Partial<Record<'start' | 'endNow' | 'cancel' | 'reroll', ReturnType<typeof vi.fn>>>) {
 	const publish = vi.fn();
 	const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
-	const runtime = { logger, signingKey: '', publisher: { publish }, resolveGuild: () => ({}) as never };
+	const runtime = { logger, signing: createRedisSigning(''), publisher: { publish }, resolveGuild: () => ({}) as never };
 	const binding = createGiveawayManageResponder(() => service as unknown as GiveawayService);
-	const send = (body: object) => binding.handle(JSON.stringify({ ...base, ...body }), runtime);
+	const send = (body: object) => binding.handle(JSON.stringify({ requestId: randomUUID(), ...base, ...body }), runtime);
 	return { publish, send };
 }
 
@@ -42,7 +43,7 @@ describe('나눔 관리 응답자', () => {
 		});
 		expect(publish.mock.calls[0]).toEqual([
 			'sirubot:giveaway-manage:response',
-			{ requestId: REQUEST_ID, guildId: GUILD, giveawayId: 'g1' },
+			{ requestId: expect.any(String), guildId: GUILD, giveawayId: 'g1' },
 			expect.any(String)
 		]);
 	});
@@ -54,7 +55,7 @@ describe('나눔 관리 응답자', () => {
 		await send({ action: 'end', giveawayId: 'g1' });
 		await send({ action: 'end', giveawayId: 'g1' });
 		await send({ action: 'cancel', giveawayId: 'g1' });
-		expect(publish.mock.calls[0][1]).toEqual({ requestId: REQUEST_ID, guildId: GUILD, giveawayId: 'g1' });
+		expect(publish.mock.calls[0][1]).toEqual({ requestId: expect.any(String), guildId: GUILD, giveawayId: 'g1' });
 		expect(publish.mock.calls[1][1]).toMatchObject({ error: '진행 중인 나눔을 찾을 수 없어요.' });
 		expect(publish.mock.calls[2][1]).toMatchObject({ error: '진행 중인 나눔을 찾을 수 없어요.' });
 	});
@@ -68,7 +69,7 @@ describe('나눔 관리 응답자', () => {
 		await send({ action: 'reroll', giveawayId: 'g1', count: 1 });
 		await send({ action: 'reroll', giveawayId: 'g1', count: 1 });
 		expect(reroll).toHaveBeenCalledWith(GUILD, 'g1', 1);
-		expect(publish.mock.calls[0][1]).toEqual({ requestId: REQUEST_ID, guildId: GUILD, giveawayId: 'g1', winnerIds: [USER] });
+		expect(publish.mock.calls[0][1]).toEqual({ requestId: expect.any(String), guildId: GUILD, giveawayId: 'g1', winnerIds: [USER] });
 		expect(publish.mock.calls[1][1]).toMatchObject({ error: '새로 뽑을 수 있는 참여자가 없어요.' });
 	});
 

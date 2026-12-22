@@ -99,7 +99,7 @@ export const coreActions = {
 			await guildModules.setDisabledModules(services.guildService, guildId, disabled);
 			services.redisStore?.publish(
 				GUILD_SETTINGS_INVALIDATE_CHANNEL,
-				wrapRedisMessage(getConfig().redis.signingKey, { guildId }),
+				wrapRedisMessage(getConfig().redis.signing, GUILD_SETTINGS_INVALIDATE_CHANNEL, { guildId }),
 				`Guild settings invalidate (guild ${guildId})`
 			);
 		},

@@ -1,5 +1,8 @@
-import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { unwrapRedisMessage, type RedisSigning } from '@sirubot/utils/redisEnvelope';
 import type { AppLogger } from './appLogger.ts';
+
+// data-api가 pending 키에 주는 TTL(120초)에 시계 차이를 더한 값이에요.
+const PENDING_MAX_AGE_MS = 180_000;
 
 export interface PendingRedisStore {
 	getCacheValue(key: string): Promise<string | null>;
@@ -9,7 +12,7 @@ export interface PendingRedisStore {
 export async function consumeSignedPendingJson<T extends object>(
 	store: PendingRedisStore,
 	key: string,
-	signingKey: string,
+	signing: RedisSigning,
 	logger: Pick<AppLogger, 'warn' | 'debug'>,
 	label: string
 ): Promise<T | null> {
@@ -27,9 +30,9 @@ export async function consumeSignedPendingJson<T extends object>(
 		return null;
 	}
 
-	const body = unwrapRedisMessage(signingKey, raw);
+	const { body, reason } = unwrapRedisMessage(signing, key, raw, { maxAgeMs: PENDING_MAX_AGE_MS });
 	if (body === null) {
-		logger.warn(`${label} pending 페이로드 서명 검증 실패`);
+		logger.warn(`${label} pending 페이로드 서명 검증 실패 (${reason})`);
 		return null;
 	}
 

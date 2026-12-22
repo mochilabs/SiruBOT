@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Fastify from 'fastify';
 import { GUILD_SETTINGS_INVALIDATE_CHANNEL, ONBOARDING_INTENTS_SET_CHANNEL } from '@sirubot/utils';
-import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { createRedisSigning, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 
 const { publish, getClient } = vi.hoisted(() => ({
 	publish: vi.fn(async () => 1),
@@ -48,7 +48,7 @@ describe('guild-settings invalidate route', () => {
 		expect(publish).toHaveBeenCalledTimes(1);
 		const [channel, raw] = publish.mock.calls[0] as unknown as [string, string];
 		expect(channel).toBe(GUILD_SETTINGS_INVALIDATE_CHANNEL);
-		expect(JSON.parse(unwrapRedisMessage('test-signing-key', raw)!)).toEqual({
+		expect(JSON.parse(unwrapRedisMessage(createRedisSigning('test-signing-key'), channel, raw).body!)).toEqual({
 			guildId: '123456789',
 			reason: 'music',
 			changedKeys: ['repeat', 'volume']
@@ -64,8 +64,8 @@ describe('guild-settings invalidate route', () => {
 			payload: { guildId: '123456789', changedKeys: [] }
 		});
 		expect(response.statusCode).toBe(200);
-		const [, raw] = publish.mock.calls[0] as unknown as [string, string];
-		expect(JSON.parse(unwrapRedisMessage('test-signing-key', raw)!)).toEqual({ guildId: '123456789' });
+		const [channel, raw] = publish.mock.calls[0] as unknown as [string, string];
+		expect(JSON.parse(unwrapRedisMessage(createRedisSigning('test-signing-key'), channel, raw).body!)).toEqual({ guildId: '123456789' });
 		await fastify.close();
 	});
 
@@ -113,7 +113,7 @@ describe('onboarding intents route', () => {
 		expect(publish).toHaveBeenCalledTimes(1);
 		const [channel, raw] = publish.mock.calls[0] as unknown as [string, string];
 		expect(channel).toBe(ONBOARDING_INTENTS_SET_CHANNEL);
-		expect(JSON.parse(unwrapRedisMessage('test-signing-key', raw)!)).toEqual({
+		expect(JSON.parse(unwrapRedisMessage(createRedisSigning('test-signing-key'), channel, raw).body!)).toEqual({
 			guildId: '123456789012345678',
 			intents: ['music', 'community']
 		});

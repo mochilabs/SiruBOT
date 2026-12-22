@@ -6,7 +6,7 @@ import {
 	type PlayerStatePayload,
 	type PlayerStateResponse
 } from '@sirubot/utils';
-import { resolveRedisSigningKey, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { resolveRedisSigning, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { sharedCache } from '../utils/cache.ts';
 import { getLogger } from '../utils/logger.ts';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
@@ -55,10 +55,10 @@ export function handlePlayerStateMessage(message: string, channel: string): void
 	const guildId = guildIdFromPlayerStateChannel(channel);
 	if (!guildId) return;
 
-	// Read signing key per message so tests can swap env; reject unsigned frames when set.
-	const body = unwrapRedisMessage(resolveRedisSigningKey(process.env), message);
+	// Read signing config per message so tests can swap env; reject unsigned frames when set.
+	const { body, reason } = unwrapRedisMessage(resolveRedisSigning(process.env), channel, message);
 	if (body === null) {
-		logger.warn(`Rejected player state from ${channel} with invalid signature`);
+		logger.warn(`Rejected player state from ${channel} with invalid signature (${reason})`);
 		return;
 	}
 

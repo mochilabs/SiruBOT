@@ -1,3 +1,4 @@
+import { createRedisSigning } from '@sirubot/utils/redisEnvelope';
 import { describe, expect, it, vi } from 'vitest';
 import { createMemberGreetingService } from './memberGreetingService.ts';
 import type { GreetingConfig, GreetingKind } from '@sirubot/utils';
@@ -48,7 +49,7 @@ const member = {
 function makeService(renderMemberCard: (...args: never[]) => Promise<{ buffer: Buffer; contentType: string } | null> = async () => null) {
 	return createMemberGreetingService({
 		logger,
-		signingKey: '',
+		signing: createRedisSigning(''),
 		publisher: { publish: vi.fn() },
 		getPendingStore: () => undefined,
 		getGuild,

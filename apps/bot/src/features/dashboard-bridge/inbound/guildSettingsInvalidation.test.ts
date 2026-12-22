@@ -20,17 +20,18 @@ const { clearGuildCustomCommandsCache, syncGuildSlashCommands, containerStub } =
 
 vi.mock('@sapphire/framework', () => ({ container: containerStub }));
 
-import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { GUILD_SETTINGS_INVALIDATE_CHANNEL } from '@sirubot/utils';
+import { createRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import type { RedisRuntime } from '../../../lib/redisResponder.ts';
 import { createGuildSettingsInvalidationListener } from './guildSettingsInvalidation.ts';
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 
-const KEY = 'test-signing-key';
-const runtime: RedisRuntime = { logger, signingKey: KEY, publisher: { publish: vi.fn() }, resolveGuild: () => undefined };
+const SIGNING = createRedisSigning('test-signing-key');
+const runtime: RedisRuntime = { logger, signing: SIGNING, publisher: { publish: vi.fn() }, resolveGuild: () => undefined };
 const listener = createGuildSettingsInvalidationListener();
 const receiveRaw = (raw: string) => listener.handle(raw, runtime);
-const receive = (payload: unknown) => receiveRaw(wrapRedisMessage(KEY, payload));
+const receive = (payload: unknown) => receiveRaw(wrapRedisMessage(SIGNING, GUILD_SETTINGS_INVALIDATE_CHANNEL, payload));
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -51,7 +52,7 @@ describe('길드 설정 무효화 리스너 (pub/sub 캐시 무효화)', () => {
 	});
 
 	it('형식이 깨진 페이로드는 조용히 무시한다', async () => {
-		await receiveRaw(wrapRedisMessage(KEY, 'not json'));
+		await receiveRaw(wrapRedisMessage(SIGNING, GUILD_SETTINGS_INVALIDATE_CHANNEL, 'not json'));
 		await receive({ guildId: '' });
 		await receive({ guildId: 'x'.repeat(40) });
 		await receive({ noGuildId: true });

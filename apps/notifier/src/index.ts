@@ -1,4 +1,4 @@
-import { resolveRedisSigningKey } from '@sirubot/utils/redisEnvelope';
+import { resolveRedisSigning } from '@sirubot/utils/redisEnvelope';
 import { initSentry, registerProcessErrorHandlers } from '@sirubot/utils/sentry';
 import { validateEnv } from './config/env.ts';
 import { buildServer } from './server.ts';
@@ -20,7 +20,7 @@ registerProcessErrorHandlers(logger);
 
 async function main(): Promise<void> {
 	const env = validateEnv();
-	const redisSigningKey = resolveRedisSigningKey(process.env);
+	const redisSigning = resolveRedisSigning(process.env);
 	const secretStorage = new SecretStorage(env);
 
 	const db = await connectDb(env.DATABASE_URL);
@@ -38,7 +38,7 @@ async function main(): Promise<void> {
 	await redis.connect(env.REDIS_URL);
 
 	const dispatcher = new SocialDispatcher({ getDb: () => db, redis, secretStorage });
-	const hub = new SocialWebhookHub(redis, redisSigningKey, env.REDIS_URL);
+	const hub = new SocialWebhookHub(redis, redisSigning, env.REDIS_URL);
 	const twitchClient =
 		env.TWITCH_CLIENT_ID && env.TWITCH_CLIENT_SECRET
 			? new TwitchApiClient({ clientId: env.TWITCH_CLIENT_ID, clientSecret: env.TWITCH_CLIENT_SECRET })

@@ -1,3 +1,4 @@
+import { createRedisSigning } from '@sirubot/utils/redisEnvelope';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../../lib/appError.ts';
 
@@ -8,6 +9,7 @@ vi.mock('../../tickets/index.ts', () => ({ postTicketPanel }));
 import { createPanelPostResponder } from './panelPost.ts';
 
 const REQUEST_ID = 'c9d3a1b2-4e5f-4a6b-8c7d-2b1e3f4a5c61';
+const OTHER_REQUEST_ID = 'd9d3a1b2-4e5f-4a6b-8c7d-2b1e3f4a5c62';
 const base = { requestId: REQUEST_ID, guildId: '123456789012345678' };
 const MESSAGE_ID = '223456789012345678';
 const CHANNEL_ID = '323456789012345678';
@@ -15,7 +17,7 @@ const CHANNEL_ID = '323456789012345678';
 function makeRuntime() {
 	const publish = vi.fn();
 	const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
-	return { publish, logger, runtime: { logger, signingKey: '', publisher: { publish }, resolveGuild: () => ({}) as never } };
+	return { publish, logger, runtime: { logger, signing: createRedisSigning(''), publisher: { publish }, resolveGuild: () => ({}) as never } };
 }
 
 describe('패널 게시 디스패처', () => {
@@ -30,7 +32,7 @@ describe('패널 게시 디스패처', () => {
 		const { publish, runtime } = makeRuntime();
 		const binding = createPanelPostResponder();
 		await binding.handle(JSON.stringify({ ...base, type: 'ticket', channelId: CHANNEL_ID }), runtime);
-		await binding.handle(JSON.stringify({ ...base, type: 'rolePanel', panelId: 'p1', refresh: true }), runtime);
+		await binding.handle(JSON.stringify({ ...base, requestId: OTHER_REQUEST_ID, type: 'rolePanel', panelId: 'p1', refresh: true }), runtime);
 
 		expect(postTicketPanel).toHaveBeenCalledWith(expect.anything(), CHANNEL_ID);
 		expect(postRolePanel).toHaveBeenCalledWith(expect.anything(), { panelId: 'p1', channelId: undefined, refresh: true });
@@ -64,7 +66,7 @@ describe('패널 게시 디스패처', () => {
 		const { publish, runtime } = makeRuntime();
 		const binding = createPanelPostResponder();
 		const first = binding.handle(JSON.stringify({ ...base, type: 'ticket' }), runtime);
-		await binding.handle(JSON.stringify({ ...base, type: 'ticket' }), runtime);
+		await binding.handle(JSON.stringify({ ...base, requestId: OTHER_REQUEST_ID, type: 'ticket' }), runtime);
 		expect(publish.mock.calls[0][1].error).toBe('이전 패널 게시 요청을 처리 중이에요. 잠시 후 다시 시도해 주세요.');
 		release({ messageId: MESSAGE_ID, channelId: CHANNEL_ID });
 		await first;

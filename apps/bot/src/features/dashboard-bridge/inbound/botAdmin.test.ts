@@ -1,3 +1,4 @@
+import { createRedisSigning } from '@sirubot/utils/redisEnvelope';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockPublish, mockGetSession, mockContainer } = vi.hoisted(() => {
@@ -38,7 +39,7 @@ function createResponder() {
 		debug: vi.fn()
 	};
 	const binding = createBotAdminResponder();
-	const runtime: RedisRuntime = { logger, signingKey: '', publisher: { publish: mockPublish }, resolveGuild: () => undefined };
+	const runtime: RedisRuntime = { logger, signing: createRedisSigning(''), publisher: { publish: mockPublish }, resolveGuild: () => undefined };
 	return { responder: { handleRequest: (raw: string) => binding.handle(raw, runtime) }, logger };
 }
 

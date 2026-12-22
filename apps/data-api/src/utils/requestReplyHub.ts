@@ -1,5 +1,5 @@
 import { ManagedRedisSubscriber, PendingRequestPool, type RedisRpcContract, type RedisRpcRequestInput, type RedisRpcResponse } from '@sirubot/utils';
-import { resolveRedisSigningKey, unwrapRedisMessage, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { resolveRedisSigning, unwrapRedisMessage, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import type { ILogObj, Logger } from 'tslog';
 import type { z } from 'zod';
 import { sharedCache } from './cache.ts';
@@ -53,7 +53,7 @@ export function createRequestReplyHub<TContract extends HubContract, TMeta, TRes
 		onTimeout: (requestId) => pendingMeta.delete(requestId)
 	});
 
-	const redisSigningKey = resolveRedisSigningKey(process.env);
+	const redisSigning = resolveRedisSigning(process.env);
 
 	const correlate: RequestReplyHub<TContract, TMeta, TResult>['correlate'] = (raw, pool = pending, metaMap = pendingMeta) =>
 		correlateHubResponse<TResponse, TMeta, TResult>({
@@ -86,9 +86,9 @@ export function createRequestReplyHub<TContract extends HubContract, TMeta, TRes
 					{
 						channel: contract.responseChannel,
 						onMessage: (message) => {
-							const body = unwrapRedisMessage(redisSigningKey, message);
+							const { body, reason } = unwrapRedisMessage(redisSigning, contract.responseChannel, message);
 							if (body === null) {
-								logger.warn(`Rejected ${label} response with invalid signature`);
+								logger.warn(`Rejected ${label} response with invalid signature (${reason})`);
 								return;
 							}
 							correlate(body);
@@ -113,7 +113,7 @@ export function createRequestReplyHub<TContract extends HubContract, TMeta, TRes
 			pendingMeta.set(requestId, meta);
 			const promise = pending.register(requestId, timeoutMs);
 			try {
-				await client.publish(contract.requestChannel, wrapRedisMessage(redisSigningKey, payload));
+				await client.publish(contract.requestChannel, wrapRedisMessage(redisSigning, contract.requestChannel, payload));
 			} catch (error) {
 				if (pending.fail(requestId, config.unavailableResult())) {
 					pendingMeta.delete(requestId);

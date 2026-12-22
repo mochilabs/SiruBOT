@@ -5,7 +5,7 @@ import {
 	type SocialWebhookCreateRequest,
 	type SocialWebhookCreateResponse
 } from '@sirubot/utils';
-import { unwrapRedisMessage, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { unwrapRedisMessage, wrapRedisMessage, type RedisSigning } from '@sirubot/utils/redisEnvelope';
 import { getLogger } from '../utils/logger.ts';
 import type { NotifierRedis } from './redis.ts';
 
@@ -15,7 +15,7 @@ const REQUEST_TIMEOUT_MS = 5_000;
 const PENDING_LIMIT = 200;
 
 export class SocialWebhookHub {
-	private readonly signingKey: string;
+	private readonly signing: RedisSigning;
 	private readonly pending: PendingRequestPool<SocialWebhookCreateResponse>;
 	private readonly pendingGuilds = new Map<string, string>();
 	private readonly subscriber: ManagedRedisSubscriber | null;
@@ -23,10 +23,10 @@ export class SocialWebhookHub {
 
 	constructor(
 		private readonly redis: NotifierRedis,
-		signingKey: string,
+		signing: RedisSigning,
 		redisUrl?: string
 	) {
-		this.signingKey = signingKey;
+		this.signing = signing;
 		this.pending = new PendingRequestPool<SocialWebhookCreateResponse>({
 			capacity: PENDING_LIMIT,
 			logger,
@@ -60,8 +60,11 @@ export class SocialWebhookHub {
 	}
 
 	private handleResponse(raw: string): void {
-		const body = unwrapRedisMessage(this.signingKey, raw);
-		if (!body) return;
+		const { body, reason } = unwrapRedisMessage(this.signing, socialWebhookCreateRpc.responseChannel, raw);
+		if (body === null) {
+			logger.warn(`웹훅 생성 응답 거부: 서명 검증 실패 (${reason})`);
+			return;
+		}
 		let parsedJson: unknown;
 		try {
 			parsedJson = JSON.parse(body);
@@ -96,7 +99,7 @@ export class SocialWebhookHub {
 		this.pendingGuilds.set(request.requestId, request.guildId);
 		const promise = this.pending.register(request.requestId, REQUEST_TIMEOUT_MS);
 		void client
-			.publish(socialWebhookCreateRpc.requestChannel, wrapRedisMessage(this.signingKey, request))
+			.publish(socialWebhookCreateRpc.requestChannel, wrapRedisMessage(this.signing, socialWebhookCreateRpc.requestChannel, request))
 			.then(() => {
 				logger.info(`웹훅 생성 요청 전송 (guildId=${request.guildId}, target=${request.targetChannelId})`);
 			})

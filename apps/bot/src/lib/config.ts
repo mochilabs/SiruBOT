@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { parseLavalinkHosts } from '@sirubot/utils';
 
 export type LavalinkNodeConfig = ReturnType<typeof parseLavalinkHosts>['hosts'][number];
-import { resolveRedisSigningKey } from '@sirubot/utils/redisEnvelope';
+import { resolveRedisSigning, type RedisSigning } from '@sirubot/utils/redisEnvelope';
 import { assertPrivateDataKey } from '@sirubot/utils/privateData';
 
 const optionalNumber = z.preprocess((value) => (typeof value === 'string' && value.trim() === '' ? undefined : value), z.coerce.number().optional());
@@ -102,7 +102,7 @@ export interface Config {
 	};
 	readonly redis: {
 		readonly url: string;
-		readonly signingKey: string;
+		readonly signing: RedisSigning;
 	};
 	readonly database: {
 		readonly url: string;
@@ -239,7 +239,7 @@ export function loadConfig(env: RawEnv): Config {
 		}),
 		redis: Object.freeze({
 			url: requiredRaw(env, 'REDIS_URL'),
-			signingKey: resolveRedisSigningKey(env)
+			signing: resolveRedisSigning(env)
 		}),
 		database: Object.freeze({
 			url: requiredRaw(env, 'DATABASE_URL')

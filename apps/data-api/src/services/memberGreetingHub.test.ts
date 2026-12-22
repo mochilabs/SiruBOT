@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MEMBER_GREETING_STATE_CHANNEL_PREFIX } from '@sirubot/utils';
-import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { createRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { getGreetingTestResult, handleMemberGreetingStateMessage } from './memberGreetingHub.ts';
 
 const SIGNING_KEY = 'member-greeting-hub-test-key';
@@ -85,12 +85,18 @@ describe('서명 검증', () => {
 	});
 
 	it('올바른 키로 서명된 프레임은 받아들여요', () => {
-		handleMemberGreetingStateMessage(wrapRedisMessage(SIGNING_KEY, frame({ requestId: 'req-signed' })), channel('signed-guild'));
+		handleMemberGreetingStateMessage(
+			wrapRedisMessage(createRedisSigning(SIGNING_KEY), channel('signed-guild'), frame({ requestId: 'req-signed' })),
+			channel('signed-guild')
+		);
 		expect(getGreetingTestResult('signed-guild')).toMatchObject({ found: true, requestId: 'req-signed' });
 	});
 
 	it('다른 키로 서명된 프레임도 거부해요', () => {
-		handleMemberGreetingStateMessage(wrapRedisMessage('다른-키', frame()), channel('wrongkey-guild'));
+		handleMemberGreetingStateMessage(
+			wrapRedisMessage(createRedisSigning('다른-키'), channel('wrongkey-guild'), frame()),
+			channel('wrongkey-guild')
+		);
 		expect(getGreetingTestResult('wrongkey-guild')).toEqual({ found: false });
 	});
 });
