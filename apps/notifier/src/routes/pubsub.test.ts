@@ -42,14 +42,14 @@ function makeDb(activeChannelIds: string[] = [CHANNEL_ID]) {
 }
 
 async function start(options: { hubSecret?: string; db?: PrismaClient | null } = {}) {
-	const dispatch = vi.fn(async () => {});
+	const dispatch = vi.fn(async () => ({ delivery: Promise.resolve() }));
 	const db = 'db' in options ? (options.db ?? null) : makeDb();
 	const app = Fastify();
 	app.addContentTypeParser(['application/atom+xml', 'application/xml', 'text/xml'], { parseAs: 'string' }, (_request, body, done) =>
 		done(null, body)
 	);
 	await pubsubRoutes(app, {
-		dispatcher: { dispatch } as unknown as SocialDispatcher,
+		dispatcher: { accept: dispatch } as unknown as SocialDispatcher,
 		hubSecret: options.hubSecret ?? HUB_SECRET,
 		getDb: () => db
 	});

@@ -7,7 +7,6 @@ import {
 	type PlayerStateResponse
 } from '@sirubot/utils';
 import { resolveRedisSigning, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
-import { sharedCache } from '../utils/cache.ts';
 import { getLogger } from '../utils/logger.ts';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
 
@@ -97,7 +96,6 @@ export async function startPlayerHub(redisUrl: string | undefined): Promise<void
 		name: 'player hub',
 		url: redisUrl,
 		logger,
-		createClient: () => sharedCache.getClient()?.duplicate() ?? null,
 		bindings: [{ channel: PLAYER_STATE_CHANNEL_PATTERN, pattern: true, onMessage: (raw, channel = '') => handlePlayerStateMessage(raw, channel) }]
 	});
 	await subscriber.start();

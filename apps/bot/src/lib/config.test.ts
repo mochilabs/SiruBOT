@@ -94,7 +94,7 @@ describe('loadConfig — 기본값 (선택 키가 전부 없을 때)', () => {
 		expect(config.logLevel).toBe(3);
 		expect(config.registerCommands).toBe(false);
 		expect(config.health.port).toBe(8080);
-		expect(config.shard).toEqual({ managerUrl: undefined, authKey: undefined, identifyRetryMs: 5000 });
+		expect(config.shard).toEqual({ managerUrl: undefined, authKey: undefined, identifyRetryMs: 5000, selfStopMs: 60_000 });
 		expect(config.lavalink.defaultPassword).toBe('');
 		expect(config.redis.signing.key).toBe('');
 		expect(config.dataApi).toEqual({ baseUrl: null, authKey: '' });
@@ -346,6 +346,24 @@ describe('loadConfig — 키 하나를 서로 다르게 읽던 소비자들 (일
 	it('샤드 설정 — SHARD_MANAGER_URL·AUTH_KEY는 원본 그대로 노출 (프로덕션 fail-fast 판단은 shardIdentity가 falsy로 해요)', () => {
 		expect(configWith({ SHARD_MANAGER_URL: 'ws://sm:3001' }).shard.managerUrl).toBe('ws://sm:3001');
 		expect(configWith({ SHARD_MANAGER_URL: '' }).shard.managerUrl).toBe('');
+	});
+});
+
+describe('SHARD_SELF_STOP_MS', () => {
+	it('기본은 60초이고 값을 바꿀 수 있어요', () => {
+		expect(makeTestConfig({ SHARD_SELF_STOP_MS: '' }).shard.selfStopMs).toBe(60_000);
+		expect(makeTestConfig({ SHARD_SELF_STOP_MS: '120000' }).shard.selfStopMs).toBe(120_000);
+	});
+});
+
+describe('SHUTDOWN_TIMEOUT_MS', () => {
+	it('기본 9초이고 양의 정수만 받아요', () => {
+		expect(makeTestConfig().shutdown.timeoutMs).toBe(9_000);
+		expect(makeTestConfig({ SHUTDOWN_TIMEOUT_MS: '' }).shutdown.timeoutMs).toBe(9_000);
+		expect(makeTestConfig({ SHUTDOWN_TIMEOUT_MS: '20000' }).shutdown.timeoutMs).toBe(20_000);
+		for (const value of ['0', '-1', '1.5', 'abc']) {
+			expect(() => makeTestConfig({ SHUTDOWN_TIMEOUT_MS: value })).toThrow(/SHUTDOWN_TIMEOUT_MS/);
+		}
 	});
 });
 

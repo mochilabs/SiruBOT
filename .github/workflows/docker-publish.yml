@@ -8,8 +8,14 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  checks:
+    uses: ./.github/workflows/lint.yml
+    permissions:
+      contents: read
+
   # Release: bot, dashboard, shardmanager, data-api, storage, notifier 전부 빌드
   build-and-push-image:
+    needs: checks
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     # 대시보드 NEXT_PUBLIC_* 변수를 production 환경 값으로 읽어요 (환경 변수가 없으면 저장소 변수로 폴백)

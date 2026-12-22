@@ -2,6 +2,7 @@ import { resolveRedisSigning } from '@sirubot/utils/redisEnvelope';
 import { initSentry, registerProcessErrorHandlers } from '@sirubot/utils/sentry';
 import { validateEnv } from './config/env.ts';
 import { buildServer } from './server.ts';
+import { createShutdown } from './shutdown.ts';
 import { connectDb, disconnectDb } from './services/db.ts';
 import { NotifierRedis } from './services/redis.ts';
 import { SocialDispatcher } from './services/dispatcher.ts';
@@ -89,18 +90,17 @@ async function main(): Promise<void> {
 		logger.info('TWITCH_CLIENT_ID/SECRET/EVENTSUB_SECRET 또는 NOTIFIER_PUBLIC_URL이 세트가 아니에요. 트위치 EventSub 푸시가 꺼져요.');
 	}
 
-	let closing = false;
-	const close = async () => {
-		if (closing) return;
-		closing = true;
-		poller.stop();
-		scheduler.stop();
-		twitchScheduler?.stop();
-		await hub.stop();
-		await disconnectDb();
-		await redis.disconnect();
-		await fastify.close();
-	};
+	const close = createShutdown(
+		{
+			server: fastify,
+			pollers: [poller, scheduler, ...(twitchScheduler ? [twitchScheduler] : [])],
+			dispatcher,
+			hub,
+			redis,
+			disconnectDb
+		},
+		env.SHUTDOWN_TIMEOUT_MS
+	);
 	process.on('SIGINT', () => void close().then(() => process.exit(0)));
 	process.on('SIGTERM', () => void close().then(() => process.exit(0)));
 

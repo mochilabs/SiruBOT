@@ -3,9 +3,18 @@ import { parseLavalinkHosts } from '@sirubot/utils';
 
 export type LavalinkNodeConfig = ReturnType<typeof parseLavalinkHosts>['hosts'][number];
 import { resolveRedisSigning, type RedisSigning } from '@sirubot/utils/redisEnvelope';
+import { DEFAULT_SHARD_SELF_STOP_MS } from '@sirubot/shardclient/ws-types';
 import { assertPrivateDataKey } from '@sirubot/utils/privateData';
 
 const optionalNumber = z.preprocess((value) => (typeof value === 'string' && value.trim() === '' ? undefined : value), z.coerce.number().optional());
+
+const optionalPositiveInt = z.preprocess(
+	(value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+	z.coerce.number().int().positive().optional()
+);
+
+// Docker's default stop grace period is 10 s, then SIGKILL.
+const DEFAULT_SHUTDOWN_TIMEOUT_MS = 9_000;
 
 const LOG_LEVEL_BY_NAME = { silly: 0, trace: 1, debug: 2, info: 3, warn: 4, error: 5, fatal: 6 } as const;
 type LogLevelName = keyof typeof LOG_LEVEL_BY_NAME;
@@ -57,7 +66,9 @@ const botEnvSchema = z.object({
 
 	LOGLEVEL: logLevel,
 	SHARD_IDENTIFY_RETRY_MS: optionalNumber,
+	SHARD_SELF_STOP_MS: optionalPositiveInt,
 	HEALTH_PORT: optionalNumber,
+	SHUTDOWN_TIMEOUT_MS: optionalPositiveInt,
 	JTC_EMPTY_GRACE_MS: optionalNumber,
 	MIXER_CALL_TIMEOUT_MS: optionalNumber,
 	MIXER_CONFIRM_TIMEOUT_MS: optionalNumber,
@@ -111,9 +122,13 @@ export interface Config {
 		readonly managerUrl: string | undefined;
 		readonly authKey: string | undefined;
 		readonly identifyRetryMs: number;
+		readonly selfStopMs: number;
 	};
 	readonly health: {
 		readonly port: number;
+	};
+	readonly shutdown: {
+		readonly timeoutMs: number;
 	};
 	readonly links: {
 		readonly dashboardUrl: string | null;
@@ -247,10 +262,14 @@ export function loadConfig(env: RawEnv): Config {
 		shard: Object.freeze({
 			managerUrl: env.SHARD_MANAGER_URL,
 			authKey: env.AUTH_KEY,
-			identifyRetryMs: Math.max(intOrDefault(env.SHARD_IDENTIFY_RETRY_MS, 5000), 1000)
+			identifyRetryMs: Math.max(intOrDefault(env.SHARD_IDENTIFY_RETRY_MS, 5000), 1000),
+			selfStopMs: intOrDefault(env.SHARD_SELF_STOP_MS, DEFAULT_SHARD_SELF_STOP_MS)
 		}),
 		health: Object.freeze({
 			port: intOrDefault(env.HEALTH_PORT, 8080)
+		}),
+		shutdown: Object.freeze({
+			timeoutMs: intOrDefault(env.SHUTDOWN_TIMEOUT_MS, DEFAULT_SHUTDOWN_TIMEOUT_MS)
 		}),
 		links: Object.freeze({
 			dashboardUrl: linkUrlOrNull(env.DASHBOARD_URL),

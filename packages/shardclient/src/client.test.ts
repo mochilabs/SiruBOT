@@ -4,7 +4,7 @@ import { ShardClient } from './client.ts';
 import { NoShardsAvailableError } from './errors/NoShardsAvailableError.ts';
 import { ShardIdentifyRejectedError } from './errors/ShardIdentifyRejectedError.ts';
 import type { ILogger } from './types/logger.ts';
-import { WsOp } from './ws-types/index.ts';
+import { DEFAULT_SHARD_SELF_STOP_MS, SHARDS_RELEASED_CLOSE_CODE, WsOp } from './ws-types/index.ts';
 
 type Handler = (message: { op: string; payload: unknown }) => void;
 
@@ -16,6 +16,8 @@ const wsState = vi.hoisted(() => ({
 	connectCalls: 0,
 	connectFailures: 0,
 	terminated: 0,
+	aborted: 0,
+	destroyCodes: [] as Array<number | undefined>,
 	sent: [] as Array<{ op: string; payload: unknown }>
 }));
 
@@ -55,7 +57,14 @@ vi.mock('./core/ws.ts', () => ({
 			wsState.closeCallback?.(1006, 'terminated');
 		}
 
-		destroy(): void {
+		abort(): void {
+			wsState.aborted += 1;
+			wsState.closeCallback = null;
+			wsState.handlers.clear();
+		}
+
+		destroy(code?: number): void {
+			wsState.destroyCodes.push(code);
 			wsState.handlers.clear();
 			wsState.closeCallback = null;
 		}
@@ -91,6 +100,8 @@ beforeEach(() => {
 	wsState.connectCalls = 0;
 	wsState.connectFailures = 0;
 	wsState.terminated = 0;
+	wsState.aborted = 0;
+	wsState.destroyCodes.length = 0;
 	wsState.sent.length = 0;
 	logCalls = [];
 	logger = {
@@ -213,7 +224,7 @@ describe('ShardClient 하트비트 ACK 감시', () => {
 		await identified();
 
 		for (let i = 0; i < 3; i += 1) {
-			await vi.advanceTimersByTimeAsync(30_000);
+			await vi.advanceTimersByTimeAsync(10_000);
 			emit(WsOp.HEARTBEAT_ACK, { timestamp: 1 });
 		}
 		expect(wsState.terminated).toBe(0);
@@ -224,9 +235,9 @@ describe('ShardClient 하트비트 ACK 감시', () => {
 		vi.useFakeTimers();
 		await identified();
 
-		await vi.advanceTimersByTimeAsync(30_000);
+		await vi.advanceTimersByTimeAsync(10_000);
 		expect(wsState.terminated).toBe(0);
-		await vi.advanceTimersByTimeAsync(30_000);
+		await vi.advanceTimersByTimeAsync(10_000);
 		expect(wsState.terminated).toBe(1);
 		expect(hasLog('warn', 'HEARTBEAT_ACK not received')).toBe(true);
 
@@ -237,6 +248,19 @@ describe('ShardClient 하트비트 ACK 감시', () => {
 });
 
 describe('ShardClient 하트비트 주기', () => {
+	it('알려 준 주기가 길면 자가 종료 시간 안에 여러 번 보내도록 줄여요', async () => {
+		vi.useFakeTimers();
+		const instance = makeClient();
+		const promise = instance.identify();
+		await flush();
+		emit(WsOp.HELLO, HELLO);
+		emit(WsOp.IDENTIFY_ACK, { shardIds: [0], shardCount: 4 });
+		await promise;
+
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(wsState.sent.filter((message) => message.op === WsOp.HEARTBEAT)).toHaveLength(1);
+	});
+
 	it('HELLO가 알려 준 주기로 HEARTBEAT를 보내요', async () => {
 		vi.useFakeTimers();
 		const instance = makeClient();
@@ -270,5 +294,154 @@ describe('ShardClient.destroy', () => {
 		await vi.advanceTimersByTimeAsync(30_000);
 		expect(wsState.connectCalls).toBe(calls);
 		random.mockRestore();
+	});
+});
+
+describe('ShardClient 샤드 상실 (자가 종료)', () => {
+	const ACK = { shardIds: [0], shardCount: 4 };
+
+	async function identified(): Promise<{ instance: ShardClient; reasons: string[] }> {
+		const instance = makeClient();
+		const reasons: string[] = [];
+		instance.onFenced((reason) => reasons.push(reason));
+		const promise = instance.identify();
+		await flush();
+		emit(WsOp.HELLO, HELLO);
+		emit(WsOp.IDENTIFY_ACK, ACK);
+		await promise;
+		return { instance, reasons };
+	}
+
+	const identifyMessages = () => wsState.sent.filter((message) => message.op === WsOp.IDENTIFY);
+
+	it('매니저에 다시 붙지 못하면 정해진 시간 뒤에 한 번만 알리고 재연결을 그만둬요', async () => {
+		vi.useFakeTimers();
+		const { instance, reasons } = await identified();
+
+		wsState.connectFailures = Number.POSITIVE_INFINITY;
+		wsState.closeCallback?.(1006, 'gone');
+		await vi.advanceTimersByTimeAsync(DEFAULT_SHARD_SELF_STOP_MS - 1);
+		expect(reasons).toEqual([]);
+		expect(instance.isFenced()).toBe(false);
+
+		await vi.advanceTimersByTimeAsync(1);
+		expect(reasons).toHaveLength(1);
+		expect(instance.isFenced()).toBe(true);
+		expect(wsState.aborted).toBe(1);
+
+		const calls = wsState.connectCalls;
+		await vi.advanceTimersByTimeAsync(120_000);
+		expect(wsState.connectCalls).toBe(calls);
+		expect(reasons).toHaveLength(1);
+	});
+
+	it('HEARTBEAT_ACK를 받는 동안에는 알리지 않고, 확인된 하트비트를 보낸 시각부터 재요', async () => {
+		vi.useFakeTimers();
+		const { reasons } = await identified();
+
+		for (let i = 0; i < 12; i += 1) {
+			await vi.advanceTimersByTimeAsync(10_000);
+			emit(WsOp.HEARTBEAT_ACK, { timestamp: 1 });
+		}
+		expect(reasons).toEqual([]);
+
+		await vi.advanceTimersByTimeAsync(10_000 + 5_000);
+		emit(WsOp.HEARTBEAT_ACK, { timestamp: 1 });
+		wsState.connectFailures = Number.POSITIVE_INFINITY;
+		wsState.closeCallback?.(1006, 'gone');
+		await vi.advanceTimersByTimeAsync(DEFAULT_SHARD_SELF_STOP_MS - 5_000);
+		expect(reasons).toHaveLength(1);
+	});
+
+	it('잠깐 끊겼다가 다시 식별되면 계속 돌아요', async () => {
+		vi.useFakeTimers();
+		const { reasons } = await identified();
+
+		wsState.connectFailures = 3;
+		wsState.closeCallback?.(1006, 'manager restart');
+		await vi.advanceTimersByTimeAsync(15_000);
+		emit(WsOp.HELLO, HELLO);
+		emit(WsOp.IDENTIFY_ACK, ACK);
+		await flush();
+		for (let i = 0; i < 12; i += 1) {
+			await vi.advanceTimersByTimeAsync(10_000);
+			emit(WsOp.HEARTBEAT_ACK, { timestamp: 1 });
+		}
+		expect(reasons).toEqual([]);
+	});
+
+	it('매니저가 40초 만에 돌아오면 자가 종료 전에 다시 붙어요', async () => {
+		vi.useFakeTimers();
+		vi.spyOn(Math, 'random').mockReturnValue(0.999);
+		const { reasons } = await identified();
+
+		wsState.connectFailures = Number.POSITIVE_INFINITY;
+		wsState.closeCallback?.(1006, 'manager restart');
+		await vi.advanceTimersByTimeAsync(40_000);
+		wsState.connectFailures = 0;
+		await vi.advanceTimersByTimeAsync(10_000);
+		emit(WsOp.HELLO, HELLO);
+		emit(WsOp.IDENTIFY_ACK, ACK);
+		await flush();
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(reasons).toEqual([]);
+		vi.mocked(Math.random).mockRestore();
+	});
+
+	it('재식별이 invalid_shards로 거절되면 다시 시도하다가, 계속 거절되면 알려요', async () => {
+		vi.useFakeTimers();
+		const { reasons } = await identified();
+
+		wsState.closeCallback?.(1006, 'half-open');
+		for (let elapsed = 0; elapsed < DEFAULT_SHARD_SELF_STOP_MS; elapsed += 1_000) {
+			await vi.advanceTimersByTimeAsync(1_000);
+			const before = identifyMessages().length;
+			emit(WsOp.HELLO, HELLO);
+			if (identifyMessages().length > before) emit(WsOp.IDENTIFY_ACK, { shardIds: [], shardCount: 0, reason: 'invalid_shards' });
+			await flush();
+		}
+		expect(identifyMessages().length).toBeGreaterThan(2);
+		expect(reasons).toHaveLength(1);
+	});
+
+	it('재식별이 invalid_token으로 거절되면 바로 알려요', async () => {
+		vi.useFakeTimers();
+		const { reasons } = await identified();
+
+		wsState.closeCallback?.(1006, 'gone');
+		await vi.advanceTimersByTimeAsync(1_000);
+		emit(WsOp.HELLO, HELLO);
+		emit(WsOp.IDENTIFY_ACK, { shardIds: [], shardCount: 0, reason: 'invalid_token' });
+		await flush();
+		expect(reasons).toHaveLength(1);
+		expect(wsState.aborted).toBe(1);
+	});
+
+	it('늦게 등록한 콜백도 호출해요', async () => {
+		vi.useFakeTimers();
+		const { instance } = await identified();
+		await vi.advanceTimersByTimeAsync(DEFAULT_SHARD_SELF_STOP_MS);
+
+		const late = vi.fn();
+		instance.onFenced(late);
+		expect(late).toHaveBeenCalledTimes(1);
+	});
+
+	it('정상 종료는 샤드를 바로 넘겨도 된다는 코드로 닫고, 이후에는 알리지 않아요', async () => {
+		vi.useFakeTimers();
+		const { instance, reasons } = await identified();
+
+		instance.destroy();
+		expect(wsState.destroyCodes).toEqual([SHARDS_RELEASED_CLOSE_CODE]);
+		await vi.advanceTimersByTimeAsync(DEFAULT_SHARD_SELF_STOP_MS * 2);
+		expect(reasons).toEqual([]);
+	});
+
+	it('IDENTIFY에 프로세스 ID와 자가 종료 시간을 실어요', async () => {
+		await identified();
+		expect(identifyMessages()[0]!.payload).toMatchObject({
+			instanceId: expect.any(String),
+			selfStopMs: DEFAULT_SHARD_SELF_STOP_MS
+		});
 	});
 });

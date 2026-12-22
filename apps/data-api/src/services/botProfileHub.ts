@@ -91,7 +91,6 @@ export async function startBotProfileHub(redisUrl: string | undefined): Promise<
 		name: 'bot profile hub',
 		url: redisUrl,
 		logger,
-		createClient: () => sharedCache.getClient()?.duplicate() ?? null,
 		bindings: [{ channel: CHANNEL_PATTERN, pattern: true, onMessage: (raw, channel = '') => handleBotProfileStateMessage(raw, channel) }]
 	});
 	await subscriber.start();

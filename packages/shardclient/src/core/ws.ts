@@ -147,13 +147,25 @@ export class ShardWebSocket {
 		}
 	}
 
-	public destroy(): void {
+	/** Drops the connection without a close frame, so the server cannot take it as a release. */
+	public abort(): void {
 		this.isDestroyed = true;
 		this.onCloseCallback = null;
 		if (this.ws) {
 			this.ws.removeAllListeners();
 			this.ws.on('error', () => {});
-			this.ws.close();
+			this.ws.terminate();
+		}
+		this.handlers.clear();
+	}
+
+	public destroy(code?: number): void {
+		this.isDestroyed = true;
+		this.onCloseCallback = null;
+		if (this.ws) {
+			this.ws.removeAllListeners();
+			this.ws.on('error', () => {});
+			this.ws.close(code);
 		}
 		this.handlers.clear();
 	}

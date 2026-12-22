@@ -93,6 +93,8 @@ export class NodeSessionStore {
 	}
 }
 
+const CONNECT_WAIT_MS = 5_000;
+
 type RedisClientOptionsType = Parameters<typeof createClient>[0];
 
 export interface RedisStoreDeps {
@@ -244,8 +246,20 @@ export class RedisStore {
 		this.publish(playerStateChannel(guildId), payload, `Player state (guild ${guildId})`);
 	}
 
-	public async connect() {
-		await this.redis.connect();
+	// node-redis keeps retrying inside connect() until Redis answers, so boot waits only a moment and leaves it running.
+	public async connect(waitMs: number = CONNECT_WAIT_MS): Promise<boolean> {
+		const connected = this.redis.connect().then(
+			() => true,
+			(error: unknown) => {
+				this.logger.warn(`Redis connect failed: ${error}`);
+				return false;
+			}
+		);
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const timedOut = new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(false), waitMs)));
+		const result = await Promise.race([connected, timedOut]);
+		clearTimeout(timer);
+		return result;
 	}
 
 	public async disconnect() {

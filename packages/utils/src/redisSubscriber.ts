@@ -21,6 +21,22 @@ export interface ManagedRedisSubscriberOptions {
 	createClient?: () => RedisClientType | null;
 	reconnectDelayMs?: number;
 	reconnectMaxDelayMs?: number;
+	startTimeoutMs?: number;
+}
+
+// Longer than node-redis's own connect timeout (5 s).
+const STOP_TIMEOUT_MS = 6_000;
+
+interface Attempt {
+	client: RedisClientType | null;
+	socketOpen: boolean;
+	done: Promise<void>;
+}
+
+async function settleWithin(promise: Promise<void>, ms: number): Promise<void> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	await Promise.race([promise, new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))]);
+	clearTimeout(timer);
 }
 
 // Dedicated subscriber connection; call stop() before disconnecting the main Redis store.
@@ -29,30 +45,54 @@ export class ManagedRedisSubscriber {
 	private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 	private attempts = 0;
 	private stopped = false;
+	private attempt: Attempt | null = null;
 	private readonly baseDelay: number;
 	private readonly maxDelay: number;
 
 	public constructor(private readonly options: ManagedRedisSubscriberOptions) {
-		this.baseDelay = options.reconnectDelayMs ?? 5_000;
-		this.maxDelay = options.reconnectMaxDelayMs ?? 60_000;
+		this.baseDelay = options.reconnectDelayMs ?? 1_000;
+		this.maxDelay = options.reconnectMaxDelayMs ?? 5_000;
 	}
 
 	public get isSubscribed(): boolean {
 		return this.subscriber !== null;
 	}
 
+	// Waits for the first attempt only for a bounded time, so an unreachable Redis never blocks startup.
 	public async start(): Promise<void> {
 		this.stopped = false;
-		await this.connectOnce();
+		await settleWithin(this.beginAttempt(), this.options.startTimeoutMs ?? 2_000);
 	}
 
-	private async connectOnce(): Promise<void> {
+	private beginAttempt(): Promise<void> {
+		const attempt: Attempt = { client: null, socketOpen: false, done: Promise.resolve() };
+		this.attempt = attempt;
+		attempt.done = this.connectOnce(attempt).finally(() => {
+			if (this.attempt === attempt) this.attempt = null;
+		});
+		return attempt.done;
+	}
+
+	// Until the first 'ready', connect() must fail instead of retrying forever: a pending one cannot be cancelled cleanly.
+	private createDefaultClient(): RedisClientType {
+		let wasReady = false;
+		const client = createClient({
+			url: this.options.url,
+			socket: { reconnectStrategy: (retries) => (wasReady && !this.stopped ? Math.min(2 ** retries * 50, 2_000) : false) }
+		}) as RedisClientType;
+		client.on('ready', () => (wasReady = true));
+		return client;
+	}
+
+	private async connectOnce(attempt: Attempt): Promise<void> {
 		if (this.stopped) return;
 		const previous = this.subscriber;
 		let client: RedisClientType | null = null;
 		try {
-			client = this.options.createClient?.() ?? (createClient({ url: this.options.url }) as RedisClientType);
+			client = this.options.createClient?.() ?? this.createDefaultClient();
 			const connecting = client;
+			attempt.client = connecting;
+			connecting.on('connect', () => (attempt.socketOpen = true));
 			connecting.on('error', (error) => this.options.logger.warn(`${this.options.name} 구독 오류: ${error.message}`));
 			// node-redis does not auto-reconnect after 'end'.
 			connecting.on('end', () => {
@@ -98,7 +138,7 @@ export class ManagedRedisSubscriber {
 		this.attempts++;
 		this.reconnectTimer = setTimeout(() => {
 			this.reconnectTimer = null;
-			void this.connectOnce();
+			void this.beginAttempt();
 		}, delay);
 	}
 
@@ -107,6 +147,13 @@ export class ManagedRedisSubscriber {
 		if (this.reconnectTimer) {
 			clearTimeout(this.reconnectTimer);
 			this.reconnectTimer = null;
+		}
+		const attempt = this.attempt;
+		if (attempt) {
+			// destroy() before the socket is open would leave it connecting, so let that attempt finish first.
+			if (attempt.socketOpen && attempt.client?.isOpen) attempt.client.destroy();
+			await settleWithin(attempt.done, STOP_TIMEOUT_MS);
+			if (this.attempt === attempt && attempt.client?.isOpen) attempt.client.destroy();
 		}
 		const client = this.subscriber;
 		this.subscriber = null;

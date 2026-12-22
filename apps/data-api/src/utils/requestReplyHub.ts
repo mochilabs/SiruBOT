@@ -81,7 +81,6 @@ export function createRequestReplyHub<TContract extends HubContract, TMeta, TRes
 				name,
 				url: redisUrl,
 				logger,
-				createClient: () => sharedCache.getClient()?.duplicate() ?? null,
 				bindings: [
 					{
 						channel: contract.responseChannel,

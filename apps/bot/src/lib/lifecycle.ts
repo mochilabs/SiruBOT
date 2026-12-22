@@ -3,7 +3,7 @@ export interface Stoppable {
 	stop(): Promise<void>;
 }
 
-export const STOPPABLES_TIMEOUT_MS = 5_000;
+export const STOPPABLES_TIMEOUT_MS = 3_000;
 
 type LifecycleLogger = { warn: (msg: string) => unknown; error: (msg: string) => unknown };
 

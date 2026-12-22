@@ -22,7 +22,7 @@ description: Conventions for packages/prisma schema and migrations, packages/uti
 - Entry `src/index.ts` (`main: dist/index.js`), server `src/server.ts` (`ShardManagerServer`), config `src/config`, shard registry `src/core/shardRegistry.ts`, routes `src/routes/{api,ws}`, `src/plugins` (auth only). Fastify WebSocket; bot's `ShardClient` performs identify. Protocol changes must be reviewed together with `packages/shardclient`. Auth via `AUTH_KEY`, fail-closed. Shard allocation/failover is bot-ops territory.
 
 ## CI/CD (`.github/workflows/`)
-- `lint.yml`: `yarn install --immutable` → lint → typecheck → build → test.
+- `lint.yml`: job `lint` (`yarn install --immutable` → lint → typecheck → build → test) and job `schema-drift` (applies all migrations to an empty PostgreSQL and fails when the result differs from `schema.prisma`). Runs on PRs and `main` pushes; `docker-beta.yml` and `docker-publish.yml` call it and build images only when it passes. A branch pushed without a PR gets no CI.
 - `docker-beta.yml` / `docker-publish.yml` / `docker-branch.yml` (PR test images via the `docker-build` label): image matrix covers all six apps — review fully on Dockerfile, secret injection, or tag-rule changes. Never commit plaintext secrets.
 
 ## Sentry / Logging

@@ -137,10 +137,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 				getAudio: () => container.audio
 			}
 		);
-		try {
-			await redisStore.connect();
-		} catch (error) {
-			this.logger.warn(`Redis connection failed, continuing in memory-only mode: ${error}`);
+		if (!(await redisStore.connect())) {
+			this.logger.warn('Redis is not reachable yet, continuing in memory-only mode while retrying in the background');
 		}
 
 		container.redisStore = redisStore;

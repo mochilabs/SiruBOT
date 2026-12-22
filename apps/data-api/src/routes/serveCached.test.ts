@@ -130,6 +130,16 @@ describe('serveCached', () => {
 		).rejects.toMatchObject({ status: 502, code: 'upstream_failed' });
 	});
 
+	it('AbortSignal.timeout 시간 초과는 502가 되고 회로 실패로 세요', async () => {
+		const fetchFresh = vi.fn(async () => {
+			throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+		});
+		await expect(
+			serveCached({ route: 'test-timeout', key: 'timeout-key', ttlSeconds: 60, provider: 'provider-timeout', fetchFresh })
+		).rejects.toMatchObject({ status: 502, code: 'upstream_failed' });
+		expect(breaker.snapshot()['provider-timeout']?.failures).toBe(1);
+	});
+
 	it('연속 실패로 회로가 열리면 503을 던지고 upstream을 부르지 않는다', async () => {
 		const fetchFresh = vi.fn(async () => {
 			throw new Error('down');

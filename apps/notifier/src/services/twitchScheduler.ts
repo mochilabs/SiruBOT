@@ -57,6 +57,7 @@ export class TwitchScheduler extends SubscriptionPoller {
 
 		let tickFailed = false;
 		for (const broadcasterId of broadcasterIds) {
+			if (this.isStopped) return 'skipped';
 			const state = await this.readJsonState<SubscriptionState>(
 				twitchSubscriptionStateKey(broadcasterId),
 				(s) => typeof s.subscriptionId === 'string' && typeof s.createdAt === 'number'

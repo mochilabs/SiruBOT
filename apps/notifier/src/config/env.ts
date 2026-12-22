@@ -5,6 +5,9 @@ import { getLogger } from '../utils/logger.ts';
 
 const logger = getLogger('env');
 
+// stop_grace_period가 없으면 Docker는 10초 뒤 SIGKILL을 보내요.
+const DEFAULT_SHUTDOWN_TIMEOUT_MS = 9_000;
+
 const envSchema = z
 	.object({
 		NODE_ENV: z.string().optional(),
@@ -26,7 +29,8 @@ const envSchema = z
 		CHZZK_POLLING_ENABLED: z.string().optional(),
 		// 웹훅 토큰 암호화 전용 키. 회전 시 옛 값은 DATA_ENCRYPTION_KEY_PREVIOUS에 두면 기동 때 새 키로 재봉인돼요.
 		DATA_ENCRYPTION_KEY: z.string().optional(),
-		DATA_ENCRYPTION_KEY_PREVIOUS: z.string().optional()
+		DATA_ENCRYPTION_KEY_PREVIOUS: z.string().optional(),
+		SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(DEFAULT_SHUTDOWN_TIMEOUT_MS)
 	})
 	.transform((env) => ({
 		...env,

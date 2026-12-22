@@ -1,17 +1,28 @@
+import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { ILogger } from './types/logger.ts';
 import { ShardWebSocket } from './core/ws.ts';
 import { NoShardsAvailableError } from './errors/NoShardsAvailableError.ts';
 import { ShardIdentifyRejectedError } from './errors/ShardIdentifyRejectedError.ts';
-import { WsOp, type ShardStatsPayload, type ShardStatusPayload } from './ws-types/index.ts';
+import {
+	DEFAULT_SHARD_SELF_STOP_MS,
+	MAX_SHARD_SELF_STOP_MS,
+	MIN_SHARD_SELF_STOP_MS,
+	SHARDS_RELEASED_CLOSE_CODE,
+	WsOp,
+	type ShardStatsPayload,
+	type ShardStatusPayload
+} from './ws-types/index.ts';
 
 const DEFAULT_HEARTBEAT_MS = 30_000;
+const HEARTBEATS_PER_SELF_STOP = 6;
 const STATS_INTERVAL_MS = 60_000;
 const IDENTIFY_ACK_TIMEOUT_MS = 10_000;
 const IDENTIFY_RETRY_BASE_MS = 1_000;
 const IDENTIFY_RETRY_MAX_MS = 30_000;
 const IDENTIFY_MAX_ATTEMPTS = 10;
-const RECONNECT_MAX_DELAY_MS = 30_000;
+// Short, so a manager that comes back is reached well within the self-stop time.
+const RECONNECT_MAX_DELAY_MS = 10_000;
 const RECONNECT_BASE_DELAY_MS = 1_000;
 
 function errorMessage(error: unknown): string {
@@ -29,7 +40,14 @@ export type ShardClientOptions = {
 	serverURL: string;
 	authToken?: string;
 	authKey?: string;
+	/** How long the process keeps its shards without an acknowledged heartbeat before it is fenced. */
+	selfStopMs?: number;
 };
+
+function resolveSelfStopMs(value: number | undefined): number {
+	if (!value || !Number.isFinite(value)) return DEFAULT_SHARD_SELF_STOP_MS;
+	return Math.min(MAX_SHARD_SELF_STOP_MS, Math.max(MIN_SHARD_SELF_STOP_MS, Math.trunc(value)));
+}
 
 export interface ShardIdentity {
 	shardIds: number[];
@@ -48,10 +66,17 @@ export class ShardClient {
 	private isReconnecting = false;
 	private isDestroyed = false;
 	private awaitingHeartbeatAck = false;
+	private heartbeatSentAt = 0;
+	private readonly instanceId = randomUUID();
+	private readonly selfStopMs: number;
+	private fenceTimer: ReturnType<typeof setTimeout> | null = null;
+	private fenceReason: string | null = null;
+	private fenceCallback: ((reason: string) => void) | null = null;
 
 	constructor(options: ShardClientOptions) {
 		this.logger = options.logger;
 		this.authToken = options.authToken ?? options.authKey ?? '';
+		this.selfStopMs = resolveSelfStopMs(options.selfStopMs);
 		this.ws = new ShardWebSocket({
 			logger: options.logger,
 			serverURL: options.serverURL,
@@ -63,10 +88,7 @@ export class ShardClient {
 		let attempt = 0;
 		while (!this.isDestroyed) {
 			try {
-				this.ws.removeAllListeners();
-				await this.ws.connect();
-
-				return await this.sendIdentify({ withShardIds: false });
+				return await this.connectAndIdentify({ withShardIds: false });
 			} catch (error) {
 				if (error instanceof NoShardsAvailableError || error instanceof ShardIdentifyRejectedError) {
 					throw error;
@@ -99,18 +121,17 @@ export class ShardClient {
 			const delay = backoffDelay(attempt, RECONNECT_BASE_DELAY_MS, RECONNECT_MAX_DELAY_MS);
 			this.logger.info(`Reconnecting to shard manager in ${Math.round(delay)}ms (attempt ${attempt})...`);
 			await new Promise((resolve) => setTimeout(resolve, delay));
+			if (!this.isReconnecting) return;
 
 			try {
-				this.ws.removeAllListeners();
-				await this.ws.connect();
-				await this.sendIdentify({ withShardIds: true });
+				await this.connectAndIdentify({ withShardIds: true });
 				this.isReconnecting = false;
 				this.logger.info('Successfully re-identified with shard manager');
 				return;
 			} catch (error) {
-				if (error instanceof ShardIdentifyRejectedError) {
-					this.isReconnecting = false;
-					this.logger.error(`Shard manager rejected re-identify (${error.reason}); stopping reconnect attempts`);
+				// Other rejections are retried: a half-open old connection clears itself before the fence deadline.
+				if (error instanceof ShardIdentifyRejectedError && error.reason === 'invalid_token') {
+					this.fence('shard manager rejected the identify token');
 					return;
 				}
 				const cause =
@@ -122,9 +143,10 @@ export class ShardClient {
 		}
 	}
 
-	private sendIdentify(options: { withShardIds: boolean }): Promise<ShardIdentity> {
+	private connectAndIdentify(options: { withShardIds: boolean }): Promise<ShardIdentity> {
 		return new Promise<ShardIdentity>((resolve, reject) => {
 			let settled = false;
+			let identifySentAt = Date.now();
 			let timeout: ReturnType<typeof setTimeout> | null = null;
 
 			const settle = (action: () => void) => {
@@ -134,31 +156,35 @@ export class ShardClient {
 				action();
 			};
 
-			timeout = setTimeout(() => {
-				settle(() => {
-					this.ws.removeAllListeners();
-					reject(new Error('IDENTIFY_ACK timeout (10s)'));
-				});
-			}, IDENTIFY_ACK_TIMEOUT_MS);
+			this.ws.removeAllListeners();
 
 			this.ws.on(WsOp.HELLO, (msg) => {
 				if (settled) return;
 				const hello = msg.payload;
-				this.heartbeatMs = hello.heartbeatInterval > 0 ? hello.heartbeatInterval : DEFAULT_HEARTBEAT_MS;
+				// Several heartbeats must fit in the self-stop time, or one lost ACK would fence before a reconnect.
+				const askedMs = hello.heartbeatInterval > 0 ? hello.heartbeatInterval : DEFAULT_HEARTBEAT_MS;
+				this.heartbeatMs = Math.min(askedMs, Math.floor(this.selfStopMs / HEARTBEATS_PER_SELF_STOP));
 				this.logger.info(
 					`Received HELLO: ${hello.shardCount} shards, ${hello.shardsPerProcess}/process, heartbeat ${hello.heartbeatInterval}ms`
 				);
 
+				identifySentAt = Date.now();
 				this.ws.send({
 					op: WsOp.IDENTIFY,
-					payload: options.withShardIds
-						? { token: this.authToken, shardIds: this.identity?.shardIds, hostname: hostname() }
-						: { token: this.authToken, hostname: hostname() }
+					payload: {
+						token: this.authToken,
+						...(options.withShardIds && { shardIds: this.identity?.shardIds }),
+						hostname: hostname(),
+						instanceId: this.instanceId,
+						selfStopMs: this.selfStopMs
+					}
 				});
 			});
 
 			this.ws.on(WsOp.HEARTBEAT_ACK, () => {
+				if (!this.awaitingHeartbeatAck) return;
 				this.awaitingHeartbeatAck = false;
+				this.armFence(this.heartbeatSentAt);
 			});
 
 			this.ws.on(WsOp.IDENTIFY_ACK, (msg) => {
@@ -182,6 +208,7 @@ export class ShardClient {
 				this.logger.info(`${options.withShardIds ? 'Re-identified' : 'Identified'}: shards [${ack.shardIds.join(', ')}] / ${ack.shardCount}`);
 
 				this.startHeartbeat();
+				this.armFence(identifySentAt);
 
 				this.ws.onClose((_code, reason) => {
 					this.logger.warn(`Shard manager disconnected (${reason}). Will reconnect...`);
@@ -191,7 +218,60 @@ export class ShardClient {
 
 				settle(() => resolve(identity));
 			});
+
+			// Connect only after the handlers exist: HELLO can arrive together with the upgrade response.
+			this.ws.connect().then(
+				() => {
+					if (settled) return;
+					timeout = setTimeout(() => {
+						settle(() => {
+							this.ws.removeAllListeners();
+							reject(new Error('IDENTIFY_ACK timeout (10s)'));
+						});
+					}, IDENTIFY_ACK_TIMEOUT_MS);
+				},
+				(error: unknown) => settle(() => reject(error))
+			);
 		});
+	}
+
+	/** Called once when this process may no longer run its shards and must shut down. */
+	public onFenced(callback: (reason: string) => void): void {
+		this.fenceCallback = callback;
+		if (this.fenceReason) callback(this.fenceReason);
+	}
+
+	public isFenced(): boolean {
+		return this.fenceReason !== null;
+	}
+
+	/** `provenAt` is when the last message the manager answered was sent, so it is never later than the manager's own record. */
+	private armFence(provenAt: number): void {
+		this.clearFence();
+		if (this.isDestroyed || this.fenceReason) return;
+		this.fenceTimer = setTimeout(
+			() => this.fence(`no answer from the shard manager for ${this.selfStopMs}ms`),
+			Math.max(0, provenAt + this.selfStopMs - Date.now())
+		);
+	}
+
+	private clearFence(): void {
+		if (this.fenceTimer) {
+			clearTimeout(this.fenceTimer);
+			this.fenceTimer = null;
+		}
+	}
+
+	private fence(reason: string): void {
+		if (this.isDestroyed || this.fenceReason) return;
+		this.fenceReason = reason;
+		this.isReconnecting = false;
+		this.clearFence();
+		this.stopHeartbeat();
+		this.stopStatsReporter();
+		this.ws.abort();
+		this.logger.error(`Lost ownership of shards: ${reason}`);
+		this.fenceCallback?.(reason);
 	}
 
 	public reportStatus(status: ShardStatusPayload['status'], shardId?: number): void {
@@ -228,9 +308,10 @@ export class ShardClient {
 				return;
 			}
 			this.awaitingHeartbeatAck = true;
+			this.heartbeatSentAt = Date.now();
 			this.ws.send({
 				op: WsOp.HEARTBEAT,
-				payload: { timestamp: Date.now() }
+				payload: { timestamp: this.heartbeatSentAt }
 			});
 		}, this.heartbeatMs);
 	}
@@ -268,8 +349,10 @@ export class ShardClient {
 	public destroy(): void {
 		this.isDestroyed = true;
 		this.isReconnecting = false;
+		this.clearFence();
 		this.stopHeartbeat();
 		this.stopStatsReporter();
-		this.ws.destroy();
+		// A fenced client already dropped its socket; the manager then waits out the handover time.
+		if (!this.fenceReason) this.ws.destroy(SHARDS_RELEASED_CLOSE_CODE);
 	}
 }

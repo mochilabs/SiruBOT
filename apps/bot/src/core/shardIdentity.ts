@@ -1,4 +1,5 @@
 import { container } from '@sapphire/framework';
+import { SHARD_SHUTDOWN_CAP_MS } from '@sirubot/shardclient/ws-types';
 import { sleep } from '@sirubot/utils/time';
 import type { Config } from '../lib/config.ts';
 
@@ -6,6 +7,19 @@ export interface ShardIdentity {
 	shardIds: number[] | 'auto';
 	shardCount: number;
 }
+
+/** 샤드를 잃으면 정상 종료를 시작하고, 종료가 걸리면 상한 뒤에 강제로 끝내요. */
+export const stopOnFence = (
+	shardClient: { onFenced: (callback: (reason: string) => void) => void },
+	stop: () => Promise<void>,
+	forceExit: () => void = () => process.exit(1)
+): void => {
+	shardClient.onFenced((reason) => {
+		console.error(`Stopping: ${reason}`);
+		setTimeout(forceExit, SHARD_SHUTDOWN_CAP_MS).unref();
+		void stop();
+	});
+};
 
 export const resolveShardIdentity = async (isDevMode: boolean, shardConfig: Config['shard']): Promise<ShardIdentity> => {
 	let shardIds: number[] | 'auto' = isDevMode ? [0] : 'auto';
@@ -29,6 +43,7 @@ export const resolveShardIdentity = async (isDevMode: boolean, shardConfig: Conf
 		const shardClient = new ShardClient({
 			serverURL: shardManagerUrl,
 			authKey,
+			selfStopMs: shardConfig.selfStopMs,
 			logger: console
 		});
 

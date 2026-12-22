@@ -27,6 +27,7 @@ export class PollingLoop {
 	private readonly options: PollingLoopOptions;
 	private timer: ReturnType<typeof setTimeout> | null = null;
 	private ticking = false;
+	private currentTick: Promise<void> = Promise.resolve();
 	private stopped = true;
 	/** start/stop마다 증가해 이전 세대 타이머 연쇄를 무효화해요. */
 	private generation = 0;
@@ -56,6 +57,10 @@ export class PollingLoop {
 		}
 	}
 
+	public settled(): Promise<void> {
+		return this.currentTick;
+	}
+
 	private scheduleNext(generation: number): void {
 		if (this.stopped || generation !== this.generation) return;
 		this.timer = setTimeout(() => void this.runTick(generation), this.options.intervalMs);
@@ -64,7 +69,10 @@ export class PollingLoop {
 	private async runTick(generation: number): Promise<void> {
 		if (this.stopped || generation !== this.generation) return;
 		try {
-			if (!this.ticking) await this.tickOnce();
+			if (!this.ticking) {
+				this.currentTick = this.tickOnce();
+				await this.currentTick;
+			}
 		} finally {
 			this.scheduleNext(generation);
 		}
@@ -112,6 +120,7 @@ export abstract class SubscriptionPoller {
 	private readonly config: SubscriptionPollerConfig;
 	private consecutiveFailures = 0;
 	private breakerOpenUntil = 0;
+	private stopRequested = false;
 	protected readonly now: () => number;
 
 	protected constructor(
@@ -126,11 +135,21 @@ export abstract class SubscriptionPoller {
 	public start(): void {
 		if (this.loop.isRunning) return;
 		this.config.logger.info(this.config.startMessage);
+		this.stopRequested = false;
 		this.loop.start();
 	}
 
 	public stop(): void {
+		this.stopRequested = true;
 		this.loop.stop();
+	}
+
+	public settled(): Promise<void> {
+		return this.loop.settled();
+	}
+
+	protected get isStopped(): boolean {
+		return this.stopRequested;
 	}
 
 	private async pollTick(): Promise<void> {

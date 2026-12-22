@@ -6,7 +6,8 @@ import { startHealthServer } from './healthServer.ts';
 import { PIECE_ROOTS } from './pieceRoots.ts';
 import { setupLavalink } from './lavalinkSetup.ts';
 import { startRedisSubscribers } from './redisSubscribers.ts';
-import { resolveShardIdentity } from './shardIdentity.ts';
+import { refuseInteractions } from './refuseInteractions.ts';
+import { resolveShardIdentity, stopOnFence } from './shardIdentity.ts';
 import { createShutdownHandler } from './shutdown.ts';
 import { setSentryShardTags } from './sentry.ts';
 import * as Sentry from '@sentry/node';
@@ -31,10 +32,13 @@ export const main = async () => {
 		getHealthServer: () => healthServer,
 		shardIds,
 		closeSentry: (timeoutMs) => Sentry.close(timeoutMs),
-		exit: (code) => process.exit(code)
+		exit: (code) => process.exit(container.shardClient?.isFenced() ? 1 : code),
+		refuseInteractions: () => refuseInteractions(client),
+		timeoutMs: config.shutdown.timeoutMs
 	});
 	process.once('SIGINT', () => void shutdown('SIGINT'));
 	process.once('SIGTERM', () => void shutdown('SIGTERM'));
+	if (container.shardClient) stopOnFence(container.shardClient, () => shutdown('Shard ownership lost'));
 
 	try {
 		client.logger.info(`Starting SiruBOT with PID: ${process.pid}`);

@@ -86,12 +86,28 @@ describe('ManagedRedisSubscriber', () => {
 
 		const starting = subscriber.start();
 		await flush();
-		await subscriber.stop();
+		const stopping = subscriber.stop();
 
 		resolveConnect();
-		await starting;
+		await Promise.all([starting, stopping]);
 		expect(client.subscribe).toHaveBeenCalled();
 		expect(client.quit).toHaveBeenCalled();
+		expect(subscriber.isSubscribed).toBe(false);
+	});
+
+	it('connect가 끝나지 않아도 start()는 제한 시간 뒤에 돌아와요', async () => {
+		const client = makeClient();
+		client.connect.mockImplementation(() => new Promise<void>(() => {}));
+		harness.createClient = () => client;
+		const subscriber = new ManagedRedisSubscriber({
+			name: '테스트',
+			url: 'redis://localhost',
+			logger: silentLogger(),
+			bindings: [{ channel: 'ch1', onMessage: vi.fn() }],
+			startTimeoutMs: 10
+		});
+
+		await subscriber.start();
 		expect(subscriber.isSubscribed).toBe(false);
 	});
 

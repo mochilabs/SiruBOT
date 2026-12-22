@@ -28,6 +28,7 @@ import { deriveKeyFromSecret } from '@sirubot/utils/secretBox';
 import { Prisma } from '@sirubot/prisma';
 import { ChannelChatHistoryStore, UserMemoryStore, type ChannelChatHistoryDb, type UserMemoryDb } from '@sirubot/utils/privateData';
 import { createGuildPurgeDeps, startDataRetentionScheduler } from './services/dataRetention.ts';
+import { createClose } from './shutdown.ts';
 
 const HUBS: { start: (redisUrl: string | undefined) => Promise<void>; stop: () => Promise<void> }[] = [
 	{ start: startPlayerHub, stop: stopPlayerHub },
@@ -47,7 +48,8 @@ export async function buildServer(env: Env) {
 
 	await sharedCache.connect(env.REDIS_URL);
 	configureOutboundPool(env.OUTBOUND_PROXY_URLS);
-	for (const hub of HUBS) await hub.start(env.REDIS_URL);
+	// Each start gives up waiting after a moment and keeps retrying, so Redis being down never blocks listen().
+	await Promise.all(HUBS.map((hub) => hub.start(env.REDIS_URL)));
 
 	await getCardRenderer();
 
@@ -119,16 +121,16 @@ export async function buildServer(env: Env) {
 
 	const stopRetention = startDataRetentionScheduler(db, guildPurge, { at: env.DATA_RETENTION_AT });
 
-	const close = async () => {
-		stopScheduler();
-		stopRetention();
-		stopTidy();
-		stopIsrc();
-		for (const hub of HUBS) await hub.stop();
-		await sharedCache.disconnect();
-		await disconnectDb();
-		await fastify.close();
-	};
+	const close = createClose(
+		{
+			fastify,
+			schedulers: [stopScheduler, stopRetention, stopTidy, stopIsrc],
+			hubs: HUBS,
+			disconnectCache: () => sharedCache.disconnect(),
+			disconnectDb
+		},
+		env.SHUTDOWN_TIMEOUT_MS
+	);
 
 	return { fastify, close };
 }

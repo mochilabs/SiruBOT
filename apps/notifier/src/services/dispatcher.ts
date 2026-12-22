@@ -2,6 +2,7 @@ import { extractSocialTemplateRoleIds, renderSocialContent, SOCIAL_PLATFORM_LABE
 import type { PrismaClient, SocialSubscription } from '@sirubot/prisma';
 import { getLogger } from '../utils/logger.ts';
 import type { FetchFn } from '../utils/fetch.ts';
+import { prismaErrorCode } from '../utils/prismaError.ts';
 import type { NotifierRedis } from './redis.ts';
 import { SecretStorage } from './secretStorage.ts';
 
@@ -16,6 +17,8 @@ const MAX_DELIVERY_RETRIES = 2;
 const TRANSIENT_RETRY_BASE_MS = 1_000;
 const DELIVERY_CONCURRENCY = 8;
 const EMBED_TITLE_MAX = 256;
+// Twitch는 몇 초 안에 응답하지 않으면 전송 실패로 봐요.
+export const CALLBACK_ACCEPT_TIMEOUT_MS = 5_000;
 
 const PLATFORM_COLORS: Record<SocialPlatform, number> = {
 	youtube: 0xff0000,
@@ -45,6 +48,7 @@ export class SocialDispatcher {
 	private readonly fetchFn: FetchFn;
 	private readonly secretStorage: SecretStorage;
 	private readonly sleep: (ms: number) => Promise<void>;
+	private readonly inFlight = new Set<Promise<unknown>>();
 
 	public constructor(
 		private readonly options: {
@@ -61,13 +65,37 @@ export class SocialDispatcher {
 	}
 
 	public async dispatch(event: SocialEvent): Promise<void> {
-		const db = this.options.getDb();
-		if (!db) return;
+		const { delivery } = await this.accept(event);
+		await delivery;
+	}
 
-		const existing = await db.socialEventLog
-			.findUnique({ where: { platform_contentId: { platform: event.platform, contentId: event.contentId } } })
-			.catch(() => null);
-		if (existing) return;
+	/** 구독 조회와 이벤트 기록까지 끝나면 resolve해요. 실패하면 reject하니 호출부가 다시 시도해야 해요. */
+	public async accept(event: SocialEvent): Promise<{ delivery: Promise<void> }> {
+		const claimed = this.track(this.claim(event));
+		const delivery = this.track(claimed.then((subscriptions) => this.deliverAll(subscriptions, event)));
+		await claimed;
+		return { delivery };
+	}
+
+	public async drain(): Promise<void> {
+		while (this.inFlight.size > 0) await Promise.allSettled([...this.inFlight]);
+	}
+
+	private track<T>(work: Promise<T>): Promise<T> {
+		this.inFlight.add(work);
+		const done = () => void this.inFlight.delete(work);
+		work.then(done, done);
+		return work;
+	}
+
+	private async claim(event: SocialEvent): Promise<SocialSubscription[]> {
+		const db = this.options.getDb();
+		if (!db) throw new Error('DB 연결이 없어요.');
+
+		const existing = await db.socialEventLog.findUnique({
+			where: { platform_contentId: { platform: event.platform, contentId: event.contentId } }
+		});
+		if (existing) return [];
 
 		// 구독 생성 이전 콘텐츠는 제외해 RSS 감사 백필 폭발을 막아요.
 		let subscriptions: SocialSubscription[];
@@ -83,15 +111,18 @@ export class SocialDispatcher {
 		} catch (error) {
 			// 중복 기록을 남기기 전이라 다음 폴링·재전송에서 다시 시도돼요
 			logger.error('구독 목록 조회 실패: 이벤트 알림을 다음에 다시 시도해요:', String(error));
-			return;
+			throw error;
 		}
 		try {
 			await db.socialEventLog.create({ data: { platform: event.platform, contentId: event.contentId, payload: event } });
-		} catch {
-			return;
+		} catch (error) {
+			if (prismaErrorCode(error) === 'P2002') return [];
+			throw error;
 		}
-		if (subscriptions.length === 0) return;
+		return subscriptions;
+	}
 
+	private async deliverAll(subscriptions: SocialSubscription[], event: SocialEvent): Promise<void> {
 		// Bounded fan-out: each delivery can sleep on a 429, so do not open one socket per subscription.
 		for (let i = 0; i < subscriptions.length; i += DELIVERY_CONCURRENCY) {
 			await Promise.allSettled(subscriptions.slice(i, i + DELIVERY_CONCURRENCY).map((subscription) => this.deliver(subscription, event)));

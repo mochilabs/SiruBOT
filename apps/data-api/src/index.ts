@@ -7,16 +7,25 @@ import { getLogger } from './utils/logger.ts';
 
 const logger = getLogger('bootstrap');
 
+const SENTRY_FLUSH_MS = 500;
+
 registerProcessErrorHandlers(logger);
 
 async function main(): Promise<void> {
 	const env = validateEnv();
 	const { fastify, close } = await buildServer(env);
 
+	let shuttingDown = false;
 	const shutdown = async (signal: string) => {
+		if (shuttingDown) return;
+		shuttingDown = true;
 		logger.warn(`Received ${signal}, shutting down...`);
+		setTimeout(() => {
+			logger.error(`Shutdown did not finish within ${env.SHUTDOWN_TIMEOUT_MS}ms, exiting`);
+			process.exit(1);
+		}, env.SHUTDOWN_TIMEOUT_MS).unref();
 		await close();
-		await Sentry.close(2000);
+		await Sentry.close(SENTRY_FLUSH_MS);
 		process.exit(0);
 	};
 	process.on('SIGTERM', () => void shutdown('SIGTERM'));

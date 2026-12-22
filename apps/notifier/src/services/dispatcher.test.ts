@@ -68,10 +68,10 @@ function makeDispatcher(db: PrismaClient | null, redis: NotifierRedis, fetchFn?:
 }
 
 describe('SocialDispatcher.dispatch', () => {
-	it('does nothing without a database connection', async () => {
+	it('fails without a database connection instead of treating it as no subscribers', async () => {
 		const redis = new FakeRedis() as unknown as NotifierRedis;
 		const fetchFn = vi.fn();
-		await makeDispatcher(null, redis, fetchFn).dispatch(EVENT);
+		await expect(makeDispatcher(null, redis, fetchFn).dispatch(EVENT)).rejects.toThrow();
 		expect(fetchFn).not.toHaveBeenCalled();
 	});
 
@@ -88,7 +88,7 @@ describe('SocialDispatcher.dispatch', () => {
 		const redis = new FakeRedis() as unknown as NotifierRedis;
 		const db = makeDb({
 			create: async () => {
-				throw new Error('Unique constraint failed');
+				throw Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
 			}
 		});
 		const fetchFn = vi.fn();
@@ -104,8 +104,20 @@ describe('SocialDispatcher.dispatch', () => {
 			}
 		});
 		const fetchFn = vi.fn();
-		await makeDispatcher(db, redis, fetchFn).dispatch(EVENT);
+		await expect(makeDispatcher(db, redis, fetchFn).dispatch(EVENT)).rejects.toThrow('connection reset');
 		expect(db.socialEventLog.create).not.toHaveBeenCalled();
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	it.each(['findUnique', 'create'] as const)('fails when the event log %s errors', async (method) => {
+		const redis = new FakeRedis() as unknown as NotifierRedis;
+		const db = makeDb({
+			[method]: async () => {
+				throw new Error('connection reset');
+			}
+		});
+		const fetchFn = vi.fn();
+		await expect(makeDispatcher(db, redis, fetchFn).dispatch(EVENT)).rejects.toThrow('connection reset');
 		expect(fetchFn).not.toHaveBeenCalled();
 	});
 

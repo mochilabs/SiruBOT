@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import WebSocket from 'ws';
 import fastifyWebsocket from '@fastify/websocket';
-import { WsOp, type WsMessage } from '@sirubot/shardclient/ws-types';
+import { SHARDS_RELEASED_CLOSE_CODE, WsOp, type WsMessage } from '@sirubot/shardclient/ws-types';
 import wsRoutes from './index.ts';
 import { ShardRegistry } from '../../core/shardRegistry.ts';
 import type { DiscordNotifier } from '../../utils/discordNotifier.ts';
@@ -194,6 +194,46 @@ describe('ws IDENTIFY route', () => {
 		sockets[0]!.close();
 		await vi.waitFor(() => expect(notifier.shardDisconnected).toHaveBeenCalledWith(wsId, [0, 1], 'host-a'));
 		expect(registry.getAllProcesses()).toEqual([]);
+	});
+
+	describe('same shards are never handed to two processes', () => {
+		async function identify(port: number, payload: Record<string, unknown> = {}) {
+			const client = await TestClient.connect(port);
+			client.send(WsOp.IDENTIFY, { token: AUTH_KEY, ...payload });
+			const ack = await client.waitFor((message) => message.op === WsOp.IDENTIFY_ACK);
+			return { client, ack: ack.payload };
+		}
+
+		async function dropped(port: number, registry: ShardRegistry, close: (socket: WebSocket) => void) {
+			await identify(port, { instanceId: 'a' });
+			close(sockets.at(-1)!);
+			await vi.waitFor(() => expect(registry.getAllProcesses()).toEqual([]));
+		}
+
+		it('holds the shards of a dropped connection but gives them back to their runner', async () => {
+			const { registry, port } = await startServer(2, 2);
+			await dropped(port, registry, (socket) => socket.terminate());
+
+			expect((await identify(port)).ack).toMatchObject({ reason: 'no_shards' });
+			expect((await identify(port, { instanceId: 'a', shardIds: [0, 1] })).ack).toMatchObject({ shardIds: [0, 1] });
+		});
+
+		it.each([
+			['the release code', SHARDS_RELEASED_CLOSE_CODE],
+			['no close code (older bot shutdown)', undefined]
+		])('hands shards over at once after a close with %s', async (_label, code) => {
+			const { registry, port } = await startServer(2, 2);
+			await dropped(port, registry, (socket) => socket.close(code));
+
+			expect((await identify(port)).ack).toMatchObject({ shardIds: [0, 1] });
+		});
+
+		it('accepts a half-open reconnect from the same process', async () => {
+			const { port } = await startServer(2, 2);
+			await identify(port, { instanceId: 'a' });
+
+			expect((await identify(port, { instanceId: 'a', shardIds: [0, 1] })).ack).toMatchObject({ shardIds: [0, 1] });
+		});
 	});
 
 	it('ignores non-IDENTIFY ops before identification without closing the socket', async () => {

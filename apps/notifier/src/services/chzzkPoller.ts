@@ -61,6 +61,7 @@ export class ChzzkPoller extends SubscriptionPoller {
 
 		let tickFailed = false;
 		for (const channel of channels) {
+			if (this.isStopped) return 'skipped';
 			const channelId = channel.sourcePlatformId;
 			const state = await this.readJsonState<ChannelState>(
 				`${STATE_KEY_PREFIX}${channelId}`,

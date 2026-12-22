@@ -17,6 +17,7 @@ on:
       - 'yarn.lock'
       - 'turbo.json'
       - '.github/workflows/docker-beta.yml'
+      - '.github/workflows/lint.yml'
   workflow_dispatch:
     inputs:
       app:
@@ -40,10 +41,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  checks:
+    uses: ./.github/workflows/lint.yml
+    permissions:
+      contents: read
+
   changes:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     outputs:
       bot: ${{ steps.filter.outputs.bot }}
       dashboard: ${{ steps.filter.outputs.dashboard }}
@@ -59,6 +66,9 @@ jobs:
 
       - name: Detect changed apps
         id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             TARGET="${{ inputs.app }}"
@@ -80,10 +90,12 @@ jobs:
             exit 0
           fi
 
-          BASE="${{ github.event.before }}"
+          # 직전 push가 아니라 마지막으로 성공한 실행과 비교해요. 검사 실패나 취소로 빌드하지 못한 변경이 빠지지 않게요.
+          BASE="$(gh api -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/docker-beta.yml/runs" \
+            -f branch="$REF_NAME" -f event=push -f status=success -f per_page=1 \
+            --jq '.workflow_runs[0].head_sha // empty')"
           HEAD="${{ github.sha }}"
-          ZERO_SHA="0000000000000000000000000000000000000000"
-          if [[ "$BASE" == "$ZERO_SHA" ]] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+          if [[ -z "$BASE" ]] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
             echo "Previous commit unavailable, building all apps"
             FILES=""
             FORCE_ALL=true
@@ -111,7 +123,7 @@ jobs:
           echo "notifier=$NOTIFIER" >> "$GITHUB_OUTPUT"
 
   build-beta:
-    needs: changes
+    needs: [checks, changes]
     runs-on: ubuntu-latest
     # 대시보드 NEXT_PUBLIC_* 변수를 beta 환경 값으로 읽어요 (환경 변수가 없으면 저장소 변수로 폴백)
     environment: beta

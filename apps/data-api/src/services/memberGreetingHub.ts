@@ -7,7 +7,6 @@ import {
 } from '@sirubot/utils';
 import { resolveRedisSigning, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 
-import { sharedCache } from '../utils/cache.ts';
 import { getLogger } from '../utils/logger.ts';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
 
@@ -69,7 +68,6 @@ export async function startMemberGreetingHub(redisUrl: string | undefined): Prom
 		name: 'member greeting hub',
 		url: redisUrl,
 		logger,
-		createClient: () => sharedCache.getClient()?.duplicate() ?? null,
 		bindings: [{ channel: CHANNEL_PATTERN, pattern: true, onMessage: (raw, channel = '') => handleMemberGreetingStateMessage(raw, channel) }]
 	});
 	await subscriber.start();
