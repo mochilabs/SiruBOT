@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from '@fastify/websocket';
+import { DEFAULT_SHARD_HANDOVER_MS } from '@sirubot/shardclient/ws-types';
 import { ShardRegistry, HEARTBEAT_TIMEOUT_MS, type ShardRegistryOptions } from './shardRegistry.ts';
 import type { DiscordNotifier } from '../utils/discordNotifier.ts';
 
@@ -77,7 +78,7 @@ describe('ShardRegistry', () => {
 			const registry = makeRegistry(4, 2);
 			const first = registry.allocateShardIds()!;
 			registerProcess(registry, 'ws-a', first);
-			registry.release('ws-a');
+			registry.release('ws-a', true);
 
 			expect(registry.allocateShardIds()).toEqual([0, 1]);
 		});
@@ -96,7 +97,7 @@ describe('ShardRegistry', () => {
 			const registry = makeRegistry(4, 2);
 			const first = registry.allocateShardIds()!;
 			registerProcess(registry, 'ws-a', first);
-			registry.release('ws-a');
+			registry.release('ws-a', true);
 
 			expect(registry.claimShards('ws-b', first)).toEqual(first);
 
@@ -187,6 +188,7 @@ describe('ShardRegistry', () => {
 			expect(socket.close).toHaveBeenCalled();
 			expect(registry.getProcess('ws-a')).toBeUndefined();
 
+			vi.advanceTimersByTime(DEFAULT_SHARD_HANDOVER_MS);
 			expect(registry.allocateShardIds()).toEqual(shardIds);
 		});
 
@@ -205,6 +207,72 @@ describe('ShardRegistry', () => {
 			vi.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS + 15_000);
 			expect(notifier.shardHeartbeatTimeout).toHaveBeenCalledWith('ws-a', shardIds, 'host-ws-a');
 			expect(registry.getProcess('ws-a')).toBeUndefined();
+		});
+	});
+
+	describe('handover hold', () => {
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+		});
+
+		function lostProcess(selfStopMs?: number) {
+			const registry = makeRegistry(2, 2);
+			const shardIds = registry.allocateShardIds()!;
+			registry.register('ws-a', shardIds, fakeSocket(), 'host-a', { instanceId: 'a', selfStopMs });
+			return { registry, shardIds };
+		}
+
+		it('keeps lost shards from other processes until the handover time after the last heartbeat', () => {
+			const { registry, shardIds } = lostProcess();
+			vi.advanceTimersByTime(10_000);
+			registry.heartbeat('ws-a');
+			vi.advanceTimersByTime(5_000);
+			registry.release('ws-a');
+
+			vi.advanceTimersByTime(DEFAULT_SHARD_HANDOVER_MS - 5_000 - 1);
+			expect(registry.allocateShardIds()).toBeNull();
+			vi.advanceTimersByTime(1);
+			expect(registry.allocateShardIds()).toEqual(shardIds);
+		});
+
+		it('frees shards at once when the process released them', () => {
+			const { registry, shardIds } = lostProcess();
+			registry.release('ws-a', true);
+			expect(registry.allocateShardIds()).toEqual(shardIds);
+		});
+
+		it('lets the process that runs held shards claim them back', () => {
+			const { registry, shardIds } = lostProcess();
+			registry.release('ws-a');
+
+			expect(registry.claimShards('ws-b', shardIds, 'a')).toEqual(shardIds);
+			registerProcess(registry, 'ws-b', shardIds);
+			registry.release('ws-b', true);
+			expect(registry.allocateShardIds()).toEqual(shardIds);
+		});
+
+		it('takes over a half-open registration of the same process only', () => {
+			const registry = makeRegistry(2, 2);
+			const shardIds = registry.allocateShardIds()!;
+			const socket = { ...fakeSocket(), terminate: vi.fn() } as unknown as WebSocket;
+			registry.register('ws-a', shardIds, socket, 'host-a', { instanceId: 'a' });
+
+			expect(registry.claimShards('ws-b', shardIds, 'other')).toBeNull();
+			expect(registry.claimShards('ws-b', shardIds)).toBeNull();
+			expect(registry.claimShards('ws-b', shardIds, 'a')).toEqual(shardIds);
+			expect(registry.getProcess('ws-a')).toBeUndefined();
+			expect(socket.terminate).toHaveBeenCalled();
+			expect(registry.allocateShardIds()).toBeNull();
+		});
+
+		it('waits longer for a process that reports a longer self-stop time', () => {
+			const { registry, shardIds } = lostProcess(200_000);
+			registry.release('ws-a');
+
+			vi.advanceTimersByTime(200_000 + 19_999);
+			expect(registry.allocateShardIds()).toBeNull();
+			vi.advanceTimersByTime(1);
+			expect(registry.allocateShardIds()).toEqual(shardIds);
 		});
 	});
 

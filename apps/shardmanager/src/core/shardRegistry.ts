@@ -1,6 +1,12 @@
 import type { WebSocket } from '@fastify/websocket';
 import { getLogger } from '../utils/logger.ts';
-import type { ShardStatus, ShardStatsPayload } from '@sirubot/shardclient/ws-types';
+import {
+	DEFAULT_SHARD_HANDOVER_MS,
+	SHARD_HANDOVER_MARGIN_MS,
+	SHARD_SHUTDOWN_CAP_MS,
+	type ShardStatus,
+	type ShardStatsPayload
+} from '@sirubot/shardclient/ws-types';
 import type { DiscordNotifier } from '../utils/discordNotifier.ts';
 
 const logger = getLogger('shardRegistry');
@@ -16,6 +22,13 @@ const BYTES_PER_MB = 1024 * 1024;
 export interface ShardRegistryOptions {
 	/** 재시작 직후 기존 봇의 re-identify가 끝날 때까지 신규 할당을 보류하는 시간(ms). */
 	allocationGraceMs?: number;
+	/** 연락이 끊긴 프로세스의 샤드를 마지막 하트비트부터 다른 프로세스에 주지 않는 시간(ms). */
+	handoverMs?: number;
+}
+
+export interface ShardProcessIdentity {
+	instanceId?: string;
+	selfStopMs?: number;
 }
 
 interface ShardProcessInfo {
@@ -29,12 +42,14 @@ interface ShardProcessInfo {
 	lastHeartbeat: number;
 	connectedAt: number;
 	wsConnection: WebSocket;
+	instanceId?: string;
+	handoverMs: number;
 }
 
-type ProcessSnapshot = Omit<ShardProcessInfo, 'wsConnection'> & { wsId: string };
+type ProcessSnapshot = Omit<ShardProcessInfo, 'wsConnection' | 'instanceId' | 'handoverMs'> & { wsId: string };
 
 function snapshotOf(wsId: string, info: ShardProcessInfo): ProcessSnapshot {
-	const { wsConnection, ...rest } = info;
+	const { wsConnection, instanceId, handoverMs, ...rest } = info;
 	return { wsId, ...rest };
 }
 
@@ -46,6 +61,9 @@ export class ShardRegistry {
 	private processes: Map<string, ShardProcessInfo> = new Map();
 	private allocatedShards: Set<number> = new Set();
 	private shardStatuses: Map<number, ShardStatus> = new Map();
+	/** 샤드 ID → 다른 프로세스에 줄 수 있게 되는 시각. 원래 돌리던 프로세스는 바로 되찾을 수 있어요. */
+	private heldShards: Map<number, number> = new Map();
+	private readonly handoverMs: number;
 	private shardCount: number;
 	private shardsPerProcess: number;
 	private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -58,6 +76,7 @@ export class ShardRegistry {
 		this.shardsPerProcess = shardsPerProcess;
 		this.notifier = notifier;
 		this.allocationGraceUntil = Date.now() + (options.allocationGraceMs ?? 0);
+		this.handoverMs = options.handoverMs ?? DEFAULT_SHARD_HANDOVER_MS;
 		this.startHeartbeatMonitor();
 	}
 
@@ -85,9 +104,17 @@ export class ShardRegistry {
 	private findFreeShardIds(limit: number): number[] {
 		const free: number[] = [];
 		for (let id = 0; id < this.shardCount && free.length < limit; id++) {
-			if (!this.allocatedShards.has(id)) free.push(id);
+			if (!this.allocatedShards.has(id) && !this.isHeld(id)) free.push(id);
 		}
 		return free;
+	}
+
+	private isHeld(shardId: number): boolean {
+		const until = this.heldShards.get(shardId);
+		if (until === undefined) return false;
+		if (Date.now() < until) return true;
+		this.heldShards.delete(shardId);
+		return false;
 	}
 
 	private isValidShardId(shardId: number): boolean {
@@ -95,7 +122,7 @@ export class ShardRegistry {
 	}
 
 	/** Re-identify 시 요청된 샤드 ID를 검증·점유하며, 끊긴 소켓의 잔여 점유는 회수하고 하나라도 유효하지 않으면 null을 반환해요. */
-	public claimShards(wsId: string, requested: number[]): number[] | null {
+	public claimShards(wsId: string, requested: number[], instanceId?: string): number[] | null {
 		const claimed: number[] = [];
 		const seen = new Set<number>();
 
@@ -105,20 +132,30 @@ export class ShardRegistry {
 
 			const owner = this.findShardOwner(shardId);
 			if (owner && owner.wsId !== wsId) {
-				if (!isSocketClosing(owner.info.wsConnection)) return null;
+				const sameProcess = instanceId !== undefined && owner.info.instanceId === instanceId;
+				if (!sameProcess && !isSocketClosing(owner.info.wsConnection)) return null;
 				// stale registration of a dead socket: detach so a later release doesn't free this ID again
 				owner.info.shardIds = owner.info.shardIds.filter((id) => id !== shardId);
 				this.shardStatuses.delete(shardId);
 				logger.info(`Shard ${shardId} reclaimed from disconnected process ${owner.wsId}`);
+				if (sameProcess && owner.info.shardIds.length === 0) this.dropHalfOpen(owner.wsId, owner.info);
 			}
 			claimed.push(shardId);
 		}
 
 		for (const shardId of claimed) {
 			this.allocatedShards.add(shardId);
+			this.heldShards.delete(shardId);
 		}
 		logger.info(`Claimed shard IDs for ${wsId}: [${claimed.join(', ')}]`);
 		return claimed;
+	}
+
+	private dropHalfOpen(wsId: string, info: ShardProcessInfo): void {
+		this.processes.delete(wsId);
+		try {
+			info.wsConnection.terminate();
+		} catch {}
 	}
 
 	private findShardOwner(shardId: number): { wsId: string; info: ShardProcessInfo } | null {
@@ -128,7 +165,8 @@ export class ShardRegistry {
 		return null;
 	}
 
-	public register(wsId: string, shardIds: number[], ws: WebSocket, hostname?: string): void {
+	public register(wsId: string, shardIds: number[], ws: WebSocket, hostname?: string, identity: ShardProcessIdentity = {}): void {
+		const selfStopHandoverMs = (identity.selfStopMs ?? 0) + SHARD_SHUTDOWN_CAP_MS + SHARD_HANDOVER_MARGIN_MS;
 		this.processes.set(wsId, {
 			shardIds,
 			status: 'connecting',
@@ -139,7 +177,9 @@ export class ShardRegistry {
 			uptime: 0,
 			lastHeartbeat: Date.now(),
 			connectedAt: Date.now(),
-			wsConnection: ws
+			wsConnection: ws,
+			instanceId: identity.instanceId,
+			handoverMs: Math.max(this.handoverMs, selfStopHandoverMs)
 		});
 
 		logger.info(`Registered process ${wsId}${hostname ? ` (${hostname})` : ''} with shards [${shardIds.join(', ')}]`);
@@ -149,7 +189,8 @@ export class ShardRegistry {
 		return this.processes.get(wsId);
 	}
 
-	public release(wsId: string): number[] | undefined {
+	/** `voluntary`는 봇이 게이트웨이를 닫고 샤드를 내놓았을 때만 참이에요. */
+	public release(wsId: string, voluntary = false): number[] | undefined {
 		const info = this.processes.get(wsId);
 		if (!info) return undefined;
 
@@ -157,6 +198,7 @@ export class ShardRegistry {
 		for (const id of released) {
 			this.allocatedShards.delete(id);
 			this.shardStatuses.delete(id);
+			if (!voluntary) this.heldShards.set(id, info.lastHeartbeat + info.handoverMs);
 		}
 		this.processes.delete(wsId);
 

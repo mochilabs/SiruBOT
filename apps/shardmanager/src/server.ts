@@ -28,7 +28,10 @@ export class ShardManagerServer {
 		this.shardCount = shardCount;
 		this.shardsPerProcess = shardsPerProcess;
 		this.notifier = new DiscordNotifier(env.DISCORD_WEBHOOK_URL);
-		this.registry = new ShardRegistry(shardCount, shardsPerProcess, this.notifier, { allocationGraceMs: env.ALLOCATION_GRACE_MS });
+		this.registry = new ShardRegistry(shardCount, shardsPerProcess, this.notifier, {
+			allocationGraceMs: Math.max(env.ALLOCATION_GRACE_MS, env.SHARD_HANDOVER_MS),
+			handoverMs: env.SHARD_HANDOVER_MS
+		});
 	}
 
 	public async setupRoutes() {

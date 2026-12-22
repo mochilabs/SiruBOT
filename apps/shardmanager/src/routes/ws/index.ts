@@ -7,7 +7,8 @@ import {
 	type HeartbeatPayload,
 	type ShardStatusPayload,
 	WsOp,
-	WsMessageSchema
+	WsMessageSchema,
+	SHARDS_RELEASED_CLOSE_CODE
 } from '@sirubot/shardclient/ws-types';
 import { getLogger } from '../../utils/logger.ts';
 import { timingSafeKeyEqual } from '@sirubot/app-kit';
@@ -21,6 +22,8 @@ const CLOSE_NO_SHARDS = 4000;
 const CLOSE_INVALID_SHARDS = 4002;
 const CLOSE_IDENTIFY_TIMEOUT = 4003;
 const CLOSE_INVALID_TOKEN = 4008;
+// 코드 없는 close()는 이전 버전 봇의 정상 종료예요. 끊김은 1006으로 와요.
+const CLOSE_NO_STATUS = 1005;
 
 let wsIdCounter = 0;
 
@@ -88,11 +91,11 @@ export default async function routes(fastify: FastifyInstance) {
 			}
 		});
 
-		socket.on('close', () => {
+		socket.on('close', (code) => {
 			clearTimeout(identifyTimeout);
 			logger.info(`[${wsId}] WebSocket connection closed`);
 			const hostname = registry.getProcess(wsId)?.hostname;
-			const released = registry.release(wsId);
+			const released = registry.release(wsId, code === SHARDS_RELEASED_CLOSE_CODE || code === CLOSE_NO_STATUS);
 			if (released) {
 				logger.info(`[${wsId}] Released shards: [${released.join(', ')}]`);
 				notifier.shardDisconnected(wsId, released, hostname);
@@ -118,7 +121,7 @@ export default async function routes(fastify: FastifyInstance) {
 			}
 
 			const isReidentify = Boolean(payload.shardIds && payload.shardIds.length > 0);
-			const shardIds = isReidentify ? claimRequestedShards(payload.shardIds!) : registry.allocateShardIds();
+			const shardIds = isReidentify ? claimRequestedShards(payload.shardIds!, payload.instanceId) : registry.allocateShardIds();
 
 			if (!shardIds) {
 				if (isReidentify) {
@@ -131,7 +134,7 @@ export default async function routes(fastify: FastifyInstance) {
 				return;
 			}
 
-			registry.register(wsId, shardIds, socket, payload.hostname);
+			registry.register(wsId, shardIds, socket, payload.hostname, { instanceId: payload.instanceId, selfStopMs: payload.selfStopMs });
 			clearTimeout(identifyTimeout);
 
 			send(socket, { op: WsOp.IDENTIFY_ACK, payload: { shardIds, shardCount: registry.getShardCount() } });
@@ -143,9 +146,9 @@ export default async function routes(fastify: FastifyInstance) {
 			);
 		}
 
-		function claimRequestedShards(requested: number[]): number[] | null {
+		function claimRequestedShards(requested: number[], instanceId?: string): number[] | null {
 			logger.info(`[${wsId}] Re-identifying with existing shards [${requested.join(', ')}]`);
-			return registry.claimShards(wsId, requested);
+			return registry.claimShards(wsId, requested, instanceId);
 		}
 
 		function handleHeartbeat(payload: HeartbeatPayload) {
