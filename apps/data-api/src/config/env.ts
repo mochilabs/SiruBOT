@@ -6,6 +6,7 @@ import { resolveRedisSigning } from '@sirubot/utils/redisEnvelope';
 const envSchema = z
 	.object({
 		PORT: z.coerce.number().default(3002),
+		SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(9_000),
 		REDIS_URL: z.string().optional(),
 		DATA_API_AUTH_KEY: z.string().optional(),
 		AUTH_KEY: z.string().optional(),

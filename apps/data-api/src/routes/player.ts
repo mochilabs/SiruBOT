@@ -1,3 +1,4 @@
+import type { ServerResponse } from 'node:http';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS, playerWebControlRequestSchema, playerWebPlayUriSchema, redisIdSchema } from '@sirubot/utils';
@@ -9,6 +10,12 @@ import { getPlayerState, playerHubStatus, subscribeSse } from '../services/playe
 import { requestPlayerWeb, type PlayerWebResult } from '../services/playerWebHub.ts';
 
 export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkRestUrl?: string; lavalinkPassword?: string }): void {
+	// Hijacked responses are invisible to fastify.close(), which would wait on them forever.
+	const openStreams = new Set<ServerResponse>();
+	fastify.addHook('preClose', async () => {
+		for (const stream of openStreams) stream.end();
+	});
+
 	fastify.get('/v1/youtube/search', async (request, reply) => {
 		const parsed = z
 			.object({ query: z.string().trim().min(1).max(200), limit: z.coerce.number().int().min(1).max(30).optional() })
@@ -87,6 +94,7 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 
 		send(JSON.stringify({ player: getPlayerState(guildId), hub: playerHubStatus() }));
 
+		openStreams.add(raw);
 		const unsubscribe = subscribeSse(guildId, send);
 		const keepalive = setInterval(() => {
 			try {
@@ -95,6 +103,7 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 		}, 15_000);
 
 		raw.once('close', () => {
+			openStreams.delete(raw);
 			clearInterval(keepalive);
 			unsubscribe();
 		});

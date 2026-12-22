@@ -40,7 +40,21 @@ If the copy or the migrations fail, drop and recreate the new database before ru
 - When a release first includes the `GuildLifecycle` backfill, deploy the bot before the dashboard. The dashboard treats a server without an open `GuildLifecycle` row as "bot not installed" and refuses settings writes, and the bot fills in missing rows when it becomes ready.
 - On `NoShardsAvailableError` the bot retries identify forever, every `SHARD_IDENTIFY_RETRY_MS` (default 5 s, minimum 1 s), waiting for the old process to release its slot (`apps/bot/src/core/shardIdentity.ts`, `apps/bot/src/lib/config.ts`). An empty assignment during a rolling update is normal.
 - `ShardClient.identify()` retries failed connections up to 10 attempts using 1 s–30 s equal-jitter backoff and times out waiting for `IDENTIFY_ACK` after 10 s (`packages/shardclient/src/client.ts`).
-- After a dropped connection the client reconnects with 1 s–30 s equal-jitter exponential backoff (`packages/shardclient/src/client.ts`).
+- After a dropped connection the client reconnects with 1 s to 10 s equal-jitter exponential backoff (`packages/shardclient/src/client.ts`).
+- One shard never runs in two processes. The times count from the last heartbeat the manager answered:
+
+  | Event | Default | Setting |
+  |---|---|---|
+  | The bot shuts itself down and exits with code 1 | 60 s | `SHARD_SELF_STOP_MS`, same value on bot and shardmanager (45 s to 600 s) |
+  | The manager may give its shards to another process | 90 s | `SHARD_HANDOVER_MS`, must exceed the self-stop time by more than 20 s or the manager refuses to start |
+  | A restarted manager starts giving out new shards | 90 s after its start | `ALLOCATION_GRACE_MS`, never shorter than the handover time |
+
+  What this means in practice:
+  - A clean stop releases the shards at once, so a normal update waits for nothing.
+  - After a crash or `SIGKILL` the replacement gets its shards 80 to 90 s later.
+  - **A manager that is down for more than about 40 s stops every bot**, and they come back only once the manager is up. Raise `SHARD_SELF_STOP_MS` and `SHARD_HANDOVER_MS` together to survive longer outages, at the cost of a slower recovery after a crash.
+  - Restarting the manager and the bot in one deploy leaves the bot without shards for up to 90 s. Update them separately, the manager first when the release changes `packages/shardclient`.
+  - The bot service needs a restart policy of `any` or `on-failure`.
 - Right after a bot restarts, dashboard channel, role and player requests can fail with 502 `bot_timeout` for a few seconds. The bot subscribes to Redis before it logs in, and until a guild is in its cache the responder ignores requests for it (only the process that owns a guild may reply), so data-api waits out its timeout (`apps/bot/src/lib/redisResponder.ts`, `apps/data-api/src/services/guildDataHub.ts`). This is expected and clears once the guilds arrive.
 - shardmanager tracks assignments and failures with `ShardRegistry` and reports them through `DiscordNotifier` to `DISCORD_WEBHOOK_URL` (`apps/shardmanager/src/server.ts`).
 
@@ -72,18 +86,21 @@ To rotate the signing key without dropping messages, change all three apps at ea
 
 ## Shutdown order
 
-- **bot** (`apps/bot/src/core/shutdown.ts`): close the health server → save Lavalink node sessions to Redis → clean up the Lavalink handler and audio listeners → stop the shared Redis subscription (`container.redisSubscribers`) → stop state owners in `container.stoppables` (flush pending writes, clear timers; capped at 5 s by `apps/bot/src/lib/lifecycle.ts`) → flush the pending-write journal → disconnect Redis → disconnect the database → destroy the gateway client → destroy the shard client → flush Sentry.
-- **data-api** (`apps/data-api/src/server.ts`): stop the four schedulers (horoscope, memory tidy, ISRC enrichment, data retention) → stop the ten hubs (player, bot-profile, greeting, guild-data, player-web, jtc, bot-admin, panel, giveaway, ticket) → disconnect Redis → disconnect the database → close Fastify.
+- **bot** (`apps/bot/src/core/shutdown.ts`): refuse new interactions and messages → close the health server → save Lavalink node sessions to Redis → clean up the Lavalink handler and audio listeners → stop the shared Redis subscription (`container.redisSubscribers`) → stop state owners in `container.stoppables` (flush pending writes, clear timers; capped at 3 s by `apps/bot/src/lib/lifecycle.ts`) → flush the pending-write journal → disconnect Redis → disconnect the database → destroy the gateway client → destroy the shard client → flush Sentry.
+- **data-api** (`apps/data-api/src/shutdown.ts`): refuse new requests and end SSE streams → wait for running requests → stop the four schedulers (horoscope, memory tidy, ISRC enrichment, data retention) → stop the ten hubs (player, bot-profile, greeting, guild-data, player-web, jtc, bot-admin, panel, giveaway, ticket) → disconnect Redis → disconnect the database.
 - **shardmanager** (`apps/shardmanager/src/server.ts`): destroy the registry → close Fastify.
 - **storage** (`apps/storage/src/index.ts`): close Fastify. It has a local volume only, with no database or other connection.
-- **notifier** (`apps/notifier/src/index.ts`): stop the poller, the scheduler, the Twitch scheduler and the hub → disconnect the database → disconnect Redis → close Fastify.
+- **notifier** (`apps/notifier/src/shutdown.ts`): stop the pollers and close Fastify → wait for running requests and polls, then for alerts being sent → stop the hub → disconnect Redis → disconnect the database. The last 3 s of the total are kept for closing connections, and alerts still being sent at that point are lost.
 
 Session save happens before Redis disconnects on purpose: changing the bot's order loses player sessions across a restart.
+
+bot, data-api and notifier limit each step and stop after `SHUTDOWN_TIMEOUT_MS` in total (default 9 s, just under Docker's default `stop_grace_period` of 10 s). Keep it below the service's `stop_grace_period`: raise both together to give work in progress more time.
 
 ## What the in-memory fallback means
 
 - data-api's `sharedCache` falls back to a process-local `Map` when Redis is unavailable (`apps/data-api/src/utils/cache.ts`). Cached entries are lost on restart, and with several replicas each instance keeps its own copy.
-- If the bot's shared Redis subscription fails, the bot keeps booting; only the dashboard integrations time out (`apps/bot/src/core/redisSubscribers.ts`). During an incident this looks like "the bot is alive but the dashboard cannot reach it".
+- bot, data-api and notifier start without Redis and keep retrying in the background. Subscriptions resume by themselves once it is back (`packages/utils/src/redisSubscriber.ts`). A bot that waits more than 5 s for Redis at startup does not resume the previous Lavalink sessions.
+- While the bot's shared Redis subscription is down, only the dashboard integrations time out (`apps/bot/src/core/redisSubscribers.ts`). During an incident this looks like "the bot is alive but the dashboard cannot reach it".
 
 ## Health checks
 
@@ -96,4 +113,4 @@ Session save happens before Redis disconnects on purpose: changing the bot's ord
 | storage | `GET /health` returns `{ ok: true }`. Unauthenticated paths are `/health` and public object GET | HTTP ok | `apps/storage/src/routes/health.ts`, `apps/storage/src/routes/objects.ts` |
 | notifier | `GET /health` returns `{ ok: true }`. Unauthenticated paths are `/health` and the platform callback routes | HTTP ok | `apps/notifier/src/routes/health.ts`, `apps/notifier/src/routes/pubsub.ts`, `apps/notifier/src/routes/eventsub.ts` |
 
-The bot answers 503 until it is first ready. After that it keeps answering 200 through a gateway reconnect for up to 2 minutes, so a brief reconnect does not trigger a restart loop (`apps/bot/src/core/healthServer.ts`).
+The bot answers 503 until it is first ready. After that it judges each shard's gateway status and answers 503 once any shard has been disconnected for 2 minutes, so a brief reconnect does not trigger a restart loop (`apps/bot/src/core/healthServer.ts`).

@@ -292,7 +292,7 @@ graph LR
 - Core: `ShardRegistry(shardCount, shardsPerProcess)` — the shard ↔ process assignment ledger — and `DiscordNotifier` (webhook) for failure alerts.
 - Endpoints: REST `/api/health` · `/api/shards` · `/api/shards/:id`, WS `/ws` (`src/routes/`).
 - The auth key is `AUTH_KEY`. The dashboard sends `SHARD_MANAGER_AUTH_KEY`, so the two values must match.
-- Startup grace: for `ALLOCATION_GRACE_MS` (default 40 s, `0` disables) after boot, brand-new shard allocation is deferred (`NoShardsAvailableError` on the client) while re-identify claims of existing shards are still accepted. This keeps a new process from taking shards that bots still in reconnect backoff are about to reclaim after a manager restart.
+- Startup grace: for `ALLOCATION_GRACE_MS` (default 90 s, never below `SHARD_HANDOVER_MS`) after boot, brand-new shard allocation is deferred (`NoShardsAvailableError` on the client) while re-identify claims of existing shards are still accepted. This keeps a new process from taking shards that bots still in reconnect backoff are about to reclaim after a manager restart.
 - Client liveness: `ShardClient` terminates the socket and reconnects when a HEARTBEAT gets no `HEARTBEAT_ACK` within one interval, so a half-open connection can't leave a bot believing it still owns shards the manager already released.
 - Graceful stop: registry destroy → Fastify close.
 
@@ -341,10 +341,10 @@ sequenceDiagram
     else normal
         SC->>SM: periodic heartbeat
     end
-    Note over SC,SM: on disconnect, exponential backoff reconnect - 1s→2s→...→30s cap<br/>re-identify with current shardIds
+    Note over SC,SM: on disconnect, exponential backoff reconnect - 1s→2s→...→10s cap<br/>re-identify with current shardIds
 ```
 
-Source: `client.ts` (10 s ACK timeout, empty shardIds → `NoShardsAvailableError`, initial `identify()` retries up to 10 attempts with 1 s–30 s equal-jitter backoff, dropped-connection reconnect uses 1 s–30 s equal-jitter backoff and re-identifies), bot `core/shardIdentity.ts` (outer retry interval and `AUTH_KEY` passed on the WS connection).
+Source: `client.ts` (10 s ACK timeout, empty shardIds → `NoShardsAvailableError`, initial `identify()` retries up to 10 attempts with 1 s–30 s equal-jitter backoff, dropped-connection reconnect uses 1 s to 10 s equal-jitter backoff and re-identifies), bot `core/shardIdentity.ts` (outer retry interval and `AUTH_KEY` passed on the WS connection).
 
 ### 5.2 Redis pub/sub channel map
 
@@ -494,7 +494,7 @@ flowchart TD
     F --> G["setupStore per PIECE_ROOTS → setupDatabase<br/>→ setupServices → setupRedis (memory on failure)<br/>→ start the shared Redis subscriber"]
     G --> H["Discord login → setupAudio<br/>→ LavalinkHandler · connect nodes · resume sessions"]
     H --> I["SIGINT / SIGTERM"]
-    I --> N["close health server → save node sessions to Redis<br/>→ clean up Lavalink listeners → stop the shared subscriber<br/>→ stop state owners in container.stoppables (flush pending saves, clear timers; 5 s bound)<br/>→ flush pending journal → Redis → DB<br/>→ destroy gateway → destroy shardClient → Sentry flush"]
+    I --> N["refuse new interactions → close health server → save node sessions to Redis<br/>→ clean up Lavalink listeners → stop the shared subscriber<br/>→ stop state owners in container.stoppables (flush pending saves, clear timers; 3 s bound)<br/>→ flush pending journal → Redis → DB<br/>→ destroy gateway → destroy shardClient → Sentry flush"]
 ```
 
 Source: `index.ts`, `core/bootstrap.ts`, `core/shutdown.ts` (re-entry guard in `createShutdownHandler`; if Redis is down, session save is skipped and logged as a failure), `core/botApplication.ts`. State owners (`container.stoppables`, contract in `lib/lifecycle.ts`) run their `stop()` in parallel after the Redis subscribers stop and before the journal flush, Redis and DB are closed; a failing `stop()` is logged without blocking the others and the step is capped by `STOPPABLES_TIMEOUT_MS`. Reordering shutdown loses sessions — read `.claude/skills/bot-ops/SKILL.md` before changing it.
@@ -579,6 +579,8 @@ This section lists only values that **must match across apps** or are required t
 | `STORAGE_PUBLIC_URL` | storage | Required. Public https address, baked into issued URLs |
 | `NOTIFIER_PUBLIC_URL` | notifier | Callback address for YouTube WebSub and Twitch EventSub. Without it, those pushes are off |
 | `DATABASE_URL` | bot · dashboard · data-api · notifier | Same DB. Without it, data-api (memory tidy) and notifier (social worker) only lose those features |
+| `SHUTDOWN_TIMEOUT_MS` | bot · data-api · notifier | Total shutdown time, default 9000. Keep it below `stop_grace_period` |
+| `SHARD_SELF_STOP_MS` | bot · shardmanager | Same in both, default 60000. `SHARD_HANDOVER_MS` (shardmanager, default 90000) must be more than 20 s longer |
 | `REDIS_URL` | bot · dashboard · data-api · notifier | Same Redis. Missing or failing mostly falls back to memory (single-process assumption) |
 | `DISCORD_TOKEN` | bot · shardmanager | Same bot token |
 | `LAVALINK_HOSTS` / `LAVALINK_REST_URL` · `LAVALINK_PASSWORD` | bot / data-api | Same Lavalink. The bot zod-parses the `id_host_port[_password]` list and stops booting on failure |

@@ -35,6 +35,8 @@ const makeDeps = (calls: string[]) => {
 			shardClient: { destroy: () => void calls.push('shardClient.destroy') }
 		},
 		client: { destroy: async () => void calls.push('client.destroy') },
+		refuseInteractions: () => void calls.push('interactions.refuse'),
+		timeoutMs: 9_000,
 		getHealthServer: () => ({ close: () => void calls.push('health.close') }),
 		shardIds: [0],
 		closeSentry: async () => void calls.push('sentry.close'),
@@ -44,6 +46,7 @@ const makeDeps = (calls: string[]) => {
 };
 
 const EXPECTED_ORDER = [
+	'interactions.refuse',
 	'health.close',
 	'session.save:n1',
 	'lavalinkHandler.cleanup',
@@ -110,6 +113,47 @@ describe('shutdown 시퀀스', () => {
 			await done;
 			expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining(`${STOPPABLES_TIMEOUT_MS}ms`));
 			expect(calls).toEqual(EXPECTED_ORDER.filter((c) => c !== 'stoppable.stop:o1'));
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('모든 단계가 멈춰도 각자 제한 시간 뒤에 넘어가 상한 안에 종료해요', async () => {
+		vi.useFakeTimers();
+		try {
+			const calls: string[] = [];
+			const { deps } = makeDeps(calls);
+			const never = () => new Promise<never>(() => {});
+			deps.container.redisStore!.getNodeSessionStore = () => ({ save: never }) as never;
+			deps.container.redisSubscribers![0].stop = never;
+			deps.container.stoppables![0].stop = never;
+			deps.container.redisStore!.flushPendingWrites = never;
+			deps.container.redisStore!.disconnect = never;
+			deps.container.db!.$disconnect = never;
+			deps.client.destroy = never;
+			deps.closeSentry = never;
+			void runShutdown(deps, 'SIGTERM');
+			await vi.advanceTimersByTimeAsync(8_999);
+			expect(calls).toContain('shardClient.destroy');
+			expect(calls.at(-1)).toBe('exit:0');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('전체 상한이 지나면 남은 단계를 버리고 종료해요. 세션 저장은 그 전에 끝나요', async () => {
+		vi.useFakeTimers();
+		try {
+			const calls: string[] = [];
+			const { deps } = makeDeps(calls);
+			deps.timeoutMs = 1_000;
+			deps.container.stoppables![0].stop = () => new Promise<void>(() => {});
+			void runShutdown(deps, 'SIGTERM');
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(calls).toContain('session.save:n1');
+			expect(calls.slice(-2)).toEqual(['shardClient.destroy', 'exit:1']);
+			await vi.advanceTimersByTimeAsync(20_000);
+			expect(calls.filter((call) => call.startsWith('exit:'))).toEqual(['exit:1']);
 		} finally {
 			vi.useRealTimers();
 		}

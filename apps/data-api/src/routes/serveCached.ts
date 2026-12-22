@@ -71,7 +71,15 @@ export async function serveCached<T>(options: {
 				throw new DataApiError(503, 'upstream_blocked', '외부 서비스 요청 제한. 잠시 후 다시 시도해 주세요.');
 			}
 			if (error instanceof DataApiError) throw error;
-			if (error instanceof Error && error.name !== 'Error' && error.name !== 'TypeError' && error.name !== 'AbortError') throw error;
+			if (
+				error instanceof Error &&
+				error.name !== 'Error' &&
+				error.name !== 'TypeError' &&
+				error.name !== 'AbortError' &&
+				error.name !== 'TimeoutError'
+			) {
+				throw error;
+			}
 			breaker.recordFailure(provider);
 			// Omit upstream error details from response; fetch errors can contain request URLs.
 			throw new DataApiError(502, 'upstream_failed', '외부 서비스 응답 실패. 잠시 후 다시 시도해 주세요.');
