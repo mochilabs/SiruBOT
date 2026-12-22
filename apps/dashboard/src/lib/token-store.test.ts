@@ -74,12 +74,12 @@ describe("encryptToken/decryptToken", () => {
 		expect(decryptToken("not:valid:base64")).toBeNull();
 	});
 
-	it("AUTH_SECRET이 없으면 암호화 없이 빈 문자열이에요", () => {
+	it("키가 없으면 빈 값을 남기지 않고 오류를 내요", () => {
 		const saved = process.env.AUTH_SECRET;
 		delete process.env.AUTH_SECRET;
 		delete process.env.NEXTAUTH_SECRET;
 		try {
-			expect(encryptToken("x")).toBe("");
+			expect(() => encryptToken("x")).toThrow();
 			expect(decryptToken("x")).toBeNull();
 		} finally {
 			process.env.AUTH_SECRET = saved;
@@ -264,7 +264,7 @@ describe("프로덕션 암호화 키", () => {
 		vi.stubEnv("NODE_ENV", "production");
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		delete process.env.TOKEN_ENCRYPTION_KEY;
-		expect(encryptToken("access")).toBe("");
+		expect(() => encryptToken("access")).toThrow();
 	});
 
 	it("프로덕션에서도 세션 시크릿으로 쓴 옛 토큰은 읽어서 옮길 수 있어요", () => {

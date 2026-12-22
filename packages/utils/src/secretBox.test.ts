@@ -27,4 +27,29 @@ describe('secretBox', () => {
 		expect(isEncryptedBytes(gzip)).toBe(false);
 		expect(decryptBytes(gzip, [key])).toBeNull();
 	});
+
+	it('이전 버전이 만든 암호문을 그대로 읽어요', () => {
+		expect(decryptSecret('Sqc4FKTCqlmaIRgX:YAj6RhZIiNxMAgsv9h20bg:F4cwjCw', [key])).toBe('hello');
+		expect(decryptBytes(Buffer.from('U0JYMQOs0pxCnT3-rX3BOudLRTp8_YBajDeFMwU38Aqsg1wyKA', 'base64url'), [key])?.toString('utf8')).toBe('hello');
+	});
+
+	it('빈 값도 암호화한 뒤 그대로 복원해요', () => {
+		expect(decryptSecret(encryptSecret('', key), [key])).toBe('');
+		expect(decryptBytes(encryptBytes(new Uint8Array(0), key), [key])).toEqual(Buffer.alloc(0));
+		expect(decryptSecret(encryptSecret('', key), [other])).toBeNull();
+	});
+
+	it('잘린 인증 태그, 길이가 다른 IV, 조각 수가 다른 값은 거절해요', () => {
+		const [iv, tag, data] = encryptSecret('hello', key).split(':') as [string, string, string];
+		const shortTag = Buffer.from(tag, 'base64url').subarray(0, 4).toString('base64url');
+		const longIv = Buffer.concat([Buffer.from(iv, 'base64url'), Buffer.from([0])]).toString('base64url');
+		expect(decryptSecret([iv, shortTag, data].join(':'), [key])).toBeNull();
+		expect(decryptSecret([longIv, tag, data].join(':'), [key])).toBeNull();
+		expect(decryptSecret([iv, tag, data, 'extra'].join(':'), [key])).toBeNull();
+		expect(decryptSecret([iv, tag].join(':'), [key])).toBeNull();
+	});
+
+	it('키 없이 암호화하면 빈 값 대신 오류를 내요', () => {
+		expect(() => encryptSecret('hello', null as never)).toThrow();
+	});
 });

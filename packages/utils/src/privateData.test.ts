@@ -121,7 +121,7 @@ describe('UserMemoryStore', () => {
 			memoryRow({ userId: 'plain', longTerm: '# MEMORY.md 평문', shortTerm: [{ q: '평문' }], updatedAt }),
 			memoryRow({ userId: 'old', longTerm: sealJson('old', previousOnly), shortTerm: sealJson([], previousOnly), updatedAt }),
 			memoryRow({ userId: 'current', longTerm: sealJson('ok', keys), shortTerm: sealJson([], keys), updatedAt }),
-			memoryRow({ userId: 'lost', longTerm: { $sealed: encryptSecret('x', deriveKeyFromSecret('gone')) }, updatedAt })
+			memoryRow({ userId: 'lost', longTerm: { $sealed: encryptSecret('x', deriveKeyFromSecret('gone')!) }, updatedAt })
 		]);
 		const result = await store.resealAll(db);
 		expect(result).toEqual({ resealed: 2, unreadable: 1 });
@@ -130,6 +130,13 @@ describe('UserMemoryStore', () => {
 		expect(JSON.stringify(calls[0]!.data)).not.toContain('평문');
 		expect(calls[0]!.data.updatedAt).toEqual(updatedAt);
 		expect(openJson(calls[1]!.data.longTerm, resolvePrivateDataKeys({ DATA_ENCRYPTION_KEY: 'current-data-key' }))).toBe('old');
+	});
+
+	it('요약이 빈 문자열인 행도 읽고, 키를 바꾸면 새 키로 옮겨요', async () => {
+		const row = memoryRow({ longTerm: sealJson('기억', previousOnly), shortTermSummary: sealText('', previousOnly) });
+		const db = memoryDb([row]);
+		expect(await store.read(db, 'u1')).toMatchObject({ longTerm: '기억', shortTermSummary: '', unreadable: false });
+		expect(await store.resealAll(db)).toEqual({ resealed: 1, unreadable: 0 });
 	});
 });
 

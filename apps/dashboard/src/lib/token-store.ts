@@ -70,7 +70,9 @@ function decryptionKeys(): (Buffer | null)[] {
 }
 
 export function encryptToken(plain: string): string {
-  return encryptSecret(plain, encryptionKey());
+  const key = encryptionKey();
+  if (!key) throw new Error("Discord 토큰을 암호화할 키가 없어요.");
+  return encryptSecret(plain, key);
 }
 
 export function decryptToken(enc: string): string | null {
@@ -89,7 +91,7 @@ export async function readTokenSet(userId: string): Promise<TokenSet | null> {
     if (!row) return null;
     const accessToken = decryptToken(row.accessToken);
     const refreshToken = decryptToken(row.refreshToken);
-    if (accessToken === null || refreshToken === null) return null;
+    if (!accessToken || !refreshToken) return null;
     if (needsRekey(row.accessToken) || needsRekey(row.refreshToken)) {
       void db.userToken
         .update({
