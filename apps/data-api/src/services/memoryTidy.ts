@@ -117,6 +117,12 @@ export async function tidyUser(
 	try {
 		const row = await userMemoryStore.read(store, userId);
 		if (!row) return 'ok';
+		const owner = await db.user.findUnique({ where: { id: userId }, select: { aiMemoryOptOut: true } });
+		if (owner?.aiMemoryOptOut) {
+			// Marking it keeps opted-out rows from filling every nightly batch.
+			await userMemoryStore.update(store, userId, { tidiedAt: new Date() });
+			return 'ok';
+		}
 		if (row.unreadable) {
 			logger.error(`memory cannot be decrypted, leaving it untouched: ${userId}`);
 			return 'failed';

@@ -9,6 +9,7 @@ import {
 	type MemoryCategory,
 	type MemorySections
 } from '@sirubot/utils';
+import { AppError } from '../../../lib/appError.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import { kstDayKey } from '@sirubot/utils/kst';
 
@@ -93,13 +94,6 @@ export interface PromotionSnapshot {
 	turns: MemoryTurn[];
 }
 
-export class MemoryUnreadableError extends Error {
-	public constructor() {
-		super('저장된 기억을 읽지 못해서 바꾸지 않았어요. 봇 관리자에게 알려 주세요.');
-		this.name = 'MemoryUnreadableError';
-	}
-}
-
 function sameTurn(a: MemoryTurn, b: MemoryTurn): boolean {
 	return a.at === b.at && a.channelId === b.channelId && a.q === b.q;
 }
@@ -159,7 +153,7 @@ export class AiMemoryService {
 			const row = await userMemoryStore.read(asStoreDb(tx), userId);
 			if (row?.unreadable) {
 				this.deps.logger.error(`[aiMemory] 기억을 복호하지 못해 쓰기를 거부했어요. DATA_ENCRYPTION_KEY를 확인해 주세요 (user ${userId})`);
-				throw new MemoryUnreadableError();
+				throw new AppError('unavailable', '저장된 기억을 읽지 못해서 바꾸지 않았어요. 봇 관리자에게 알려 주세요.');
 			}
 			const { patch, result } = change(row);
 			if (patch) await userMemoryStore.write(asStoreDb(tx), userId, patch);
@@ -244,6 +238,7 @@ export class AiMemoryService {
 	/**
 	 * 한 턴의 대화를 단기 기억에 밀어 넣어요 (최근 8개 유지).
 	 * `hadMemory`는 턴을 시작할 때 기억이 있었는지예요. 있던 기억이 지금 비어 있으면 답변하는 사이 사용자가 지운 것이라 저장하지 않아요.
+	 * 저장했으면 true를 돌려줘요.
 	 */
 	public async pushTurn(
 		userId: string,
@@ -251,8 +246,8 @@ export class AiMemoryService {
 		q: string,
 		a: string,
 		options: { tainted?: boolean; hadMemory?: boolean } = {}
-	): Promise<void> {
-		if (await this.isOptedOut(userId)) return;
+	): Promise<boolean> {
+		if (await this.isOptedOut(userId)) return false;
 		const turn: MemoryTurn = {
 			q: clip(q, PROMPT_TURN_CHARS),
 			a: clip(a, PROMPT_TURN_CHARS),
@@ -260,16 +255,17 @@ export class AiMemoryService {
 			channelId,
 			...(options.tainted ? { tainted: true } : {})
 		};
-		await this.mutate(userId, (row) => {
+		return this.mutate<boolean>(userId, (row) => {
 			const turns = readTurns(row?.shortTerm);
 			const isEmpty = turns.length === 0 && !row?.shortTermSummary?.trim() && !hasMemoryEntries(this.sectionsOf(row));
-			if (options.hadMemory && isEmpty) return { patch: null, result: undefined };
-			return { patch: { shortTerm: [...turns, turn].slice(-SHORT_TERM_MAX) }, result: undefined };
+			if (options.hadMemory && isEmpty) return { patch: null, result: false };
+			return { patch: { shortTerm: [...turns, turn].slice(-SHORT_TERM_MAX) }, result: true };
 		});
 	}
 
-	/** 장기 기억 승격(promotion)의 원재료를 한 번에 읽어요. */
-	public async readForPromotion(userId: string): Promise<PromotionSnapshot> {
+	/** 장기 기억 승격(promotion)의 원재료를 한 번에 읽어요. 기억을 끈 사용자는 모델에 보내면 안 되므로 null이에요. */
+	public async readForPromotion(userId: string): Promise<PromotionSnapshot | null> {
+		if (await this.isOptedOut(userId)) return null;
 		const row = await userMemoryStore.read(this.store, userId);
 		return {
 			file: this.storedFileToMarkdown(row?.longTerm),
@@ -341,7 +337,12 @@ export class AiMemoryService {
 			lines.push('', '## 최근 대화 요약 (압축)', summary);
 		}
 		if (shortTerm.length > 0) {
-			lines.push('', '## 단기 기억 (최근 대화)', ...shortTerm.map((turn) => `- 사용자: ${turn.q}\n  시루: ${turn.a}`));
+			// 외부 글을 보고 한 답은 그 글의 지시를 담고 있을 수 있어서 시스템 프롬프트에 다시 넣지 않아요.
+			lines.push(
+				'',
+				'## 단기 기억 (최근 대화)',
+				...shortTerm.map((turn) => (turn.tainted ? `- 사용자: ${turn.q}` : `- 사용자: ${turn.q}\n  시루: ${turn.a}`))
+			);
 		}
 		return lines.join('\n');
 	}
