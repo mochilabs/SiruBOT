@@ -37,7 +37,7 @@ export const CHANNEL_PROBLEM_MESSAGES: Record<ChannelProblem, string> = {
 
 export interface ScheduledMessageDiscordPort {
 	checkChannel(guildId: string, channelId: string): Promise<ChannelProblem | null>;
-	send(channelId: string, content: string): Promise<void>;
+	send(message: { guildId: string; channelId: string; content: string; createdBy: string }): Promise<void>;
 	notifyCreator(userId: string, guildId: string, text: string): Promise<boolean>;
 }
 
@@ -90,6 +90,10 @@ export class ScheduledMessageService {
 		const content = scheduledMessageContentSchema.safeParse(input.content);
 		if (!content.success)
 			throw new AppError('invalid_input', content.error.issues[0]?.message ?? '메시지 내용이 올바르지 않아요.', { ephemeral: true });
+
+		if (content.data.includes(`<@&${input.guildId}>`)) {
+			throw new AppError('invalid_input', '@everyone 멘션은 예약 메시지에 사용할 수 없어요.', { ephemeral: true });
+		}
 
 		const problem = await this.deps.discord.checkChannel(input.guildId, input.channelId);
 		if (problem) throw new AppError('invalid_input', CHANNEL_PROBLEM_MESSAGES[problem], { ephemeral: true });
@@ -206,7 +210,12 @@ export class ScheduledMessageService {
 		try {
 			const problem = await this.deps.discord.checkChannel(job.guildId, payload.channelId);
 			if (problem) throw new Error(CHANNEL_PROBLEM_MESSAGES[problem]);
-			await this.deps.discord.send(payload.channelId, payload.content);
+			await this.deps.discord.send({
+				guildId: job.guildId,
+				channelId: payload.channelId,
+				content: payload.content,
+				createdBy: job.createdBy
+			});
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
 			if (job.attempts + 1 >= JOB_MAX_ATTEMPTS) await this.notifyFailure(job, payload, reason);

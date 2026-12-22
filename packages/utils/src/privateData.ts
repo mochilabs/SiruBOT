@@ -234,6 +234,12 @@ export class UserMemoryStore {
 		return count;
 	}
 
+	/** Writes only if nobody changed or deleted the row since it was read. Returns false when the write was dropped. */
+	public async updateIfUnchanged(db: UserMemoryDb, userId: string, readAt: Date, patch: UserMemoryPatch): Promise<boolean> {
+		const { count } = await db.userMemory.updateMany({ where: { userId, updatedAt: readAt }, data: this.encodePatch(patch) });
+		return count > 0;
+	}
+
 	/** 평문·옛 키 행을 주 키로 다시 봉인해요. 복호 못 하는 행은 그대로 둬요. */
 	public async resealAll(db: UserMemoryDb, batchSize = 200): Promise<{ resealed: number; unreadable: number }> {
 		const keys = this.keys;
@@ -315,17 +321,33 @@ export class ChannelChatHistoryStore {
 		return { ...row, messages: messages ?? null, unreadable: messages === undefined };
 	}
 
-	public async write(db: ChannelChatHistoryDb, channelId: string, guildId: string | null, messages: unknown): Promise<void> {
-		const sealed = sealJson(messages, this.keys);
-		await db.channelChatHistory.upsert({
-			where: { channelId },
-			create: { channelId, guildId, messages: sealed },
-			update: { messages: sealed, ...(guildId ? { guildId } : {}) }
-		});
+	/**
+	 * `readAt` is the `updatedAt` this content is based on, or null when no row existed.
+	 * Returns the new `updatedAt`, or null when the row was changed or deleted meanwhile; a deleted row is never recreated.
+	 */
+	public async write(
+		db: ChannelChatHistoryDb,
+		channelId: string,
+		guildId: string | null,
+		messages: unknown,
+		readAt: Date | null
+	): Promise<Date | null> {
+		const updatedAt = new Date();
+		const update = { messages: sealJson(messages, this.keys), updatedAt, ...(guildId ? { guildId } : {}) };
+		if (readAt) {
+			const { count } = await db.channelChatHistory.updateMany({ where: { channelId, updatedAt: readAt }, data: update });
+			return count > 0 ? updatedAt : null;
+		}
+		await db.channelChatHistory.upsert({ where: { channelId }, create: { channelId, ...update, guildId }, update });
+		return updatedAt;
 	}
 
-	public async setGuild(db: ChannelChatHistoryDb, channelId: string, guildId: string): Promise<void> {
-		await db.channelChatHistory.updateMany({ where: { channelId }, data: { guildId } });
+	/** Keeps `updatedAt` so a backfill neither breaks a pending `write` nor extends retention. */
+	public async setGuild(db: ChannelChatHistoryDb, row: Pick<ChannelChatHistoryRow, 'channelId' | 'updatedAt'>, guildId: string): Promise<void> {
+		await db.channelChatHistory.updateMany({
+			where: { channelId: row.channelId, updatedAt: row.updatedAt },
+			data: { guildId, updatedAt: row.updatedAt }
+		});
 	}
 
 	public async resealAll(db: ChannelChatHistoryDb, batchSize = 100): Promise<{ resealed: number; unreadable: number }> {

@@ -2,7 +2,6 @@ import type { PrismaClient } from '@sirubot/prisma';
 import type { RepeatMode } from 'lavalink-client';
 import type { ApplicationCommand, Client } from 'discord.js';
 import type { LavalinkManager } from 'lavalink-client';
-import type { MemberPermissionPort } from '../../../../lib/discordPorts.ts';
 import type {
 	AudioService,
 	CustomPlayer,
@@ -12,6 +11,7 @@ import type {
 	MusicPlayService,
 	MusicToolPort,
 	PlaylistService,
+	QueueControlService,
 	SponsorBlockService
 } from '../../../music/index.ts';
 import type { TempVoiceService } from '../../../temp-voice/index.ts';
@@ -33,7 +33,7 @@ export interface AiToolSettingsPort {
 	setDefaultVoiceChannel: (guildId: string, channelId: string | null) => Promise<unknown>;
 	setPanelInputMode: (guildId: string, mode: PanelInputMode) => Promise<unknown>;
 	setDJRole: (guildId: string, roleId: string | null) => Promise<unknown>;
-	hasDJRole: (guildId: string, member: MemberPermissionPort) => Promise<boolean>;
+	getDJRole: (guildId: string) => Promise<string | null>;
 	getVolume: (guildId: string) => Promise<number>;
 	updateVolume: (guildId: string, volume: number) => Promise<{ volume: number }>;
 	getRepeat: (guildId: string) => Promise<RepeatMode>;
@@ -88,6 +88,7 @@ export interface AiToolDeps {
 	playlistService: PlaylistService;
 	tempVoice: Pick<TempVoiceService, 'setupMarkerChannel'>;
 	getMusic: () => MusicControl;
+	getQueueControl: () => QueueControlService;
 	getFilters: () => FilterService;
 	getMusicPlay: () => MusicPlayService;
 	getAudio: () => LavalinkManager<CustomPlayer> | undefined;

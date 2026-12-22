@@ -2,22 +2,17 @@ import { BUILTIN_EQ_PRESETS, FILTER_TOGGLE_NAMES, isFilterToggle } from '@sirubo
 import { isLyricsNotFound, searchLyrics } from '../../../../services/dataApiClient.ts';
 import type { AiToolDeps } from './deps.ts';
 import { musicActor, withAppError } from './musicControlBridge.ts';
-import { PLATFORM_MAP, requireDjOrAlone, requireGuild, requireVoice, trackInfo } from './musicHelpers.ts';
+import { PLATFORM_MAP, requireGuild, requireVoice, trackInfo } from './musicHelpers.ts';
 import { inlineValue } from './summary.ts';
 import type { AiTool } from './types.ts';
 
 export type MusicExtrasToolDeps = Pick<
 	AiToolDeps,
-	'db' | 'audioService' | 'mixerService' | 'playlistService' | 'musicPort' | 'getFilters' | 'getAudio'
+	'db' | 'audioService' | 'mixerService' | 'playlistService' | 'musicPort' | 'getQueueControl' | 'getFilters' | 'getAudio'
 >;
 
 export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 	const port = deps.musicPort;
-	function requirePlayer(guildId: string) {
-		const player = deps.getAudio()!.getPlayer(guildId);
-		if (!player) throw new Error('현재 재생 중인 곡이 없어요.');
-		return player;
-	}
 
 	const musicRemoveTool: AiTool = {
 		name: 'music_remove',
@@ -30,18 +25,9 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 		required: ['position'],
 		status: '시루가 대기열에서 곡을 삭제하는 중..',
 		execute: async (args, ctx) => {
-			await requireDjOrAlone(ctx, port);
-			const guildId = requireGuild(ctx);
-			const player = requirePlayer(guildId);
-			const position = Math.round(Number(args.position));
-			const queueLength = port.getUserQueuedTracks(player).length;
-			if (!Number.isFinite(position) || position < 1 || position > queueLength)
-				throw new Error(`대기열 범위를 벗어났어요. 현재 대기열: ${queueLength}곡`);
-			const removed = await player.queue.splice(position - 1, 1);
-			const removedTracks = Array.isArray(removed) ? removed : [removed];
-			if (removedTracks.length === 0) throw new Error('곡을 삭제할 수 없었어요.');
-			void deps.mixerService.preloadUpcoming(player).catch(() => null);
-			return JSON.stringify({ status: 'ok', removed: trackInfo(removedTracks[0]!) });
+			const index = Math.round(Number(args.position)) - 1;
+			const { track } = await withAppError(() => deps.getQueueControl().remove(musicActor(ctx, port), index, { source: 'ai-remove' }));
+			return JSON.stringify({ status: 'ok', removed: trackInfo(track) });
 		}
 	};
 
@@ -57,20 +43,11 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 		required: ['from', 'to'],
 		status: '시루가 대기열 순서를 바꾸는 중..',
 		execute: async (args, ctx) => {
-			await requireDjOrAlone(ctx, port);
-			const guildId = requireGuild(ctx);
-			const player = requirePlayer(guildId);
-			const from = Math.round(Number(args.from));
-			const to = Math.round(Number(args.to));
-			const queueLength = port.getUserQueuedTracks(player).length;
-			// Math.round(Number('abc')) is NaN, and every NaN comparison is false, so check it explicitly.
-			if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || from > queueLength || to < 1 || to > queueLength)
-				throw new Error(`대기열 범위를 벗어났어요. 현재 대기열: ${queueLength}곡`);
-			if (from === to) throw new Error('같은 위치로는 이동할 수 없어요.');
-			const [track] = await player.queue.splice(from - 1, 1);
-			if (!track) throw new Error('곡을 이동할 수 없었어요.');
-			await player.queue.splice(to - 1, 0, track);
-			void deps.mixerService.preloadUpcoming(player).catch(() => null);
+			const fromIndex = Math.round(Number(args.from)) - 1;
+			const toIndex = Math.round(Number(args.to)) - 1;
+			const { track, from, to } = await withAppError(() =>
+				deps.getQueueControl().move(musicActor(ctx, port), fromIndex, toIndex, { source: 'ai-move' })
+			);
 			return JSON.stringify({ status: 'ok', moved: trackInfo(track), from, to });
 		}
 	};

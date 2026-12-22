@@ -3,7 +3,7 @@ import type { ScheduledJob } from '@sirubot/prisma';
 import { SCHEDULED_MESSAGE_KIND } from '@sirubot/utils/scheduledMessage';
 import { AppError } from '../../../lib/appError.ts';
 import { JOB_MAX_ATTEMPTS } from '../../../services/guildJobScheduler.ts';
-import { scheduledMessageSendOptions } from '../discord/scheduledMessageDiscord.ts';
+import { createScheduledMessageDiscord, scheduledMessageSendOptions } from '../discord/scheduledMessageDiscord.ts';
 import { ScheduledMessageService, type ChannelProblem } from './scheduledMessageService.ts';
 
 const NOW = new Date('2026-12-01T00:00:00Z');
@@ -82,7 +82,7 @@ describe('handle — 전송', () => {
 		const { service, discord, db } = setup();
 		await service.handle(makeJob());
 		expect(discord.checkChannel).toHaveBeenCalledWith(GUILD, CHANNEL);
-		expect(discord.send).toHaveBeenCalledWith(CHANNEL, '안녕하세요');
+		expect(discord.send).toHaveBeenCalledWith(expect.objectContaining({ guildId: GUILD, channelId: CHANNEL, content: '안녕하세요' }));
 		expect(db.scheduledJob.create).not.toHaveBeenCalled();
 	});
 
@@ -221,6 +221,7 @@ describe('create — 상한·간격·본문', () => {
 		const { service, db, discord } = setup();
 		await expect(service.create({ ...input, content: '@everyone 공지예요' })).rejects.toBeInstanceOf(AppError);
 		await expect(service.create({ ...input, content: '모두 @here' })).rejects.toBeInstanceOf(AppError);
+		await expect(service.create({ ...input, content: `<@&${GUILD}>` })).rejects.toBeInstanceOf(AppError);
 		expect(db.scheduledJob.create).not.toHaveBeenCalled();
 		expect(discord.checkChannel).not.toHaveBeenCalled();
 	});
@@ -232,11 +233,45 @@ describe('create — 상한·간격·본문', () => {
 	});
 });
 
+const LOCKED_ROLE = '323456789012345678';
+const OPEN_ROLE = '423456789012345678';
+
 describe('allowedMentions', () => {
-	it('전송 옵션은 everyone을 파싱하지 않아요 (본문에 남은 @everyone도 핑되지 않아요)', () => {
-		const options = scheduledMessageSendOptions('@everyone 테스트 <@&123456789012345678>');
-		expect(options.allowedMentions?.parse).toEqual(['users', 'roles']);
-		expect(options.allowedMentions?.parse).not.toContain('everyone');
+	it('everyone과 허용되지 않은 역할은 핑하지 않아요', () => {
+		const options = scheduledMessageSendOptions('@everyone <@&123456789012345678> <@&223456789012345678>', (id) => id.startsWith('2'));
+		expect(options.allowedMentions).toEqual({ parse: ['users'], roles: ['223456789012345678'] });
+	});
+
+	it.each([
+		{ name: '멘션 권한이 없으면 멘션 가능한 역할만', canMention: false, expected: [OPEN_ROLE] },
+		{ name: '멘션 권한이 있으면 서버 ID를 뺀 모든 역할을', canMention: true, expected: [LOCKED_ROLE, OPEN_ROLE] }
+	])('만든 사람에게 $name 핑해요', async ({ canMention, expected }) => {
+		const send = vi.fn();
+		const channel = {
+			guildId: GUILD,
+			guild: {
+				id: GUILD,
+				members: { fetch: async () => ({}) },
+				roles: {
+					cache: new Map([
+						[LOCKED_ROLE, { mentionable: false }],
+						[OPEN_ROLE, { mentionable: true }]
+					])
+				}
+			},
+			isDMBased: () => false,
+			isSendable: () => true,
+			permissionsFor: () => ({ has: () => canMention }),
+			send
+		};
+		const discord = createScheduledMessageDiscord({
+			getClient: () => ({ channels: { cache: new Map([[CHANNEL, channel]]) } }) as never,
+			logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
+		});
+		const content = `<@&${LOCKED_ROLE}> <@&${OPEN_ROLE}> <@&${GUILD}>`;
+		await discord.send({ guildId: GUILD, channelId: CHANNEL, content, createdBy: 'u' });
+		expect(send).toHaveBeenCalledWith({ content, allowedMentions: { parse: ['users'], roles: expected } });
+		await expect(discord.send({ guildId: 'other', channelId: CHANNEL, content, createdBy: 'u' })).rejects.toThrow();
 	});
 });
 

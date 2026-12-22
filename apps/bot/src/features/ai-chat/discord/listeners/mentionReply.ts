@@ -17,7 +17,7 @@ import { inGuildTheme } from '../../../../lib/guildThemeScope.ts';
 })
 export class MentionReplyListener extends Listener {
 	public override async run(message: Message) {
-		if (message.author.bot) return;
+		if (!message.inGuild() || message.author.bot) return;
 		const client = this.container.client;
 		if (!client.user) return;
 
@@ -103,13 +103,13 @@ export class MentionReplyListener extends Listener {
 		}
 	}
 
-	private async respond(message: Message, prompt: string, images: readonly ChatImage[], config: ChatConfig) {
+	private async respond(message: Message<true>, prompt: string, images: readonly ChatImage[], config: ChatConfig) {
 		const channelId = message.channelId;
 		const toolContext: AiToolContext = {
 			guildId: message.guildId,
 			channelId,
 			voiceChannelId: message.member?.voice?.channelId ?? null,
-			member: message.inGuild() ? (message.member ?? null) : null,
+			member: message.member,
 			userId: message.author.id,
 			username: message.author.username
 		};

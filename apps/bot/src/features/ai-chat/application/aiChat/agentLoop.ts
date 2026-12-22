@@ -2,7 +2,9 @@ import type { AiToolContext } from '../aiTools/types.ts';
 import type { AiChatDeps } from './deps.ts';
 import { assertChatEnabled, getAiChatPolicy } from './config.ts';
 import { streamChatCompletion } from './completion.ts';
-import { buildDiscordContextBlock, buildRecentChannelBlock, buildSystemContent } from './prompt.ts';
+import { buildChannelDataContent, buildDiscordContextBlock, buildSystemContent, historyHasOthers, readRecentChannelMessages } from './prompt.ts';
+import { urlsInSearchOutput, urlsInText } from './knownUrls.ts';
+import { estimateTokens } from './tokenBudget.ts';
 import { scheduleMemoryPromotion } from './memoryPromotion.ts';
 import { scheduleSummary } from './summarizer.ts';
 import { ChatServiceError, type ChatConfig, type ChatContent, type ChatContentPart, type ChatMessage, type ChatTurnResult } from './types.ts';
@@ -103,14 +105,15 @@ export async function runChatTurn(
 		if (options.signal?.aborted) throw new ChatServiceError('chat_cancelled', '응답 생성을 중지했어요.');
 	};
 
+	if (!options.toolContext.guildId) throw new ChatServiceError('chat_disabled', 'AI 채팅은 서버에서만 쓸 수 있어요.');
 	const policy = await getAiChatPolicy(deps, options.toolContext.guildId);
 	assertChatEnabled(policy, channelId);
 
 	deps.history.setChannelGuild(channelId, options.toolContext.guildId);
 	// 정책 확인 후, 서로 독립적인 맥락 조회를 함께 시작한다.
-	const [, channelBlock, memoryBlock, discordContextBlock, imageDataUrls] = await Promise.all([
+	const [, recentMessages, memoryBlock, discordContextBlock, imageDataUrls] = await Promise.all([
 		deps.history.loadChannelHistory(channelId),
-		buildRecentChannelBlock(deps, channelId, options.excludeMessageId),
+		readRecentChannelMessages(deps, channelId, userId, options.excludeMessageId),
 		deps.memory.buildPromptBlock(userId).catch((error) => {
 			deps.logger.error('[aiChat] failed to load user memory:', error);
 			return null;
@@ -119,25 +122,21 @@ export async function runChatTurn(
 		toImageDataUrls(deps, options.images)
 	]);
 
+	const history = deps.history.getChannelHistoryState(channelId);
+	const systemContent = buildSystemContent(memoryBlock, discordContextBlock);
+	const channelData = buildChannelDataContent(history, recentMessages, deps.getContextTokenBudget() - estimateTokens(systemContent));
 	const messages: ChatMessage[] = [
-		{
-			role: 'system',
-			content: buildSystemContent(
-				deps.history.getChannelHistoryState(channelId),
-				channelBlock,
-				memoryBlock,
-				discordContextBlock,
-				deps.getContextTokenBudget()
-			)
-		},
+		{ role: 'system', content: systemContent },
+		...(channelData ? [{ role: 'user' as const, content: channelData }] : []),
 		{ role: 'user', content: buildUserContent(options.prompt, imageDataUrls) }
 	];
 
 	let answer = '';
 	let memoryUpdated = false;
 	let forceNoTools = false;
-	// 이 턴에 외부(웹) 내용이 대화에 들어왔는지 — 한 번 켜지면 턴이 끝날 때까지 유지돼요
-	let externalContentSeen = false;
+	// 요청자가 쓰지 않은 내용(다른 사람의 글, 웹)이 대화에 들어왔는지 — 한 번 켜지면 턴이 끝날 때까지 유지돼요
+	let externalContentSeen = recentMessages?.fromOthers === true || historyHasOthers(history, userId);
+	const knownUrls = new Set(urlsInText(options.prompt));
 	for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
 		throwIfCancelled();
 		const result = await streamChatCompletion(deps.logger, {
@@ -164,7 +163,7 @@ export async function runChatTurn(
 		for (const toolCall of result.toolCalls) {
 			throwIfCancelled();
 			const effect = deps.tools.getEffect(toolCall.name);
-			if (requiresConfirmation(effect, externalContentSeen)) {
+			if (requiresConfirmation(effect, externalContentSeen) || deps.tools.needsConfirm(toolCall.name, toolCall.arguments, { knownUrls })) {
 				// 확인을 받기 전에는 도구를 실행하지 않아요. 확인 수단이 없거나 실패해도 거절로 봐요 (fail-closed).
 				const approved = await askConfirmation(deps, options.confirmToolCall, {
 					toolName: toolCall.name,
@@ -182,6 +181,7 @@ export async function runChatTurn(
 			// 외부 내용은 결과가 대화에 들어가기 전에 표시해요 — 실패 결과에도 외부 문구가 섞일 수 있어서 성공 여부와 상관없어요
 			if (deps.tools.returnsExternalContent(toolCall.name)) externalContentSeen = true;
 			const output = await deps.tools.execute(toolCall.name, toolCall.arguments, options.toolContext);
+			if (toolCall.name === 'web_search') for (const url of urlsInSearchOutput(output)) knownUrls.add(url);
 			if (toolCall.name.startsWith('memory_') && !memoryUpdated) {
 				try {
 					const parsed: unknown = JSON.parse(output);
@@ -230,9 +230,11 @@ export async function runChatTurn(
 	scheduleSummary(deps, channelId, config);
 
 	if (hasPrompt) {
-		await deps.memory.pushTurn(userId, channelId, options.prompt, answer).catch((error) => {
-			deps.logger.error('[aiChat] failed to push short-term memory:', error);
-		});
+		await deps.memory
+			.pushTurn(userId, channelId, options.prompt, answer, { tainted: externalContentSeen, hadMemory: memoryBlock !== null })
+			.catch((error) => {
+				deps.logger.error('[aiChat] failed to push short-term memory:', error);
+			});
 		// 단기 기억이 충분히 쌓이면 백그라운드에서 장기 기억으로 승격해요 (응답 지연 없음, 배치 단위라 비용 낮음)
 		scheduleMemoryPromotion(deps, userId, config);
 	}

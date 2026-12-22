@@ -29,7 +29,7 @@ description: apps/dashboard (Next.js 16 App Router) conventions — SWR/fetcher,
 
 Every route, in order:
 1. Guild gate (`@/lib/api-guards`): `authorizeGuildManage(id)`/`authorizeGuildMember(id)` → `{ ok, token, userId } | { ok: false, status: 401|403|502 }`; on failure return `deniedGuildManage(authz)`/`deniedGuildMember(authz)` — never call `auth()`/`canManage()` directly. Manage gate checks guild management permission only (DJ/control is the bot's call); `502` = Discord unreachable, not a disguised 403.
-2. Rate limit: `guardRateLimit(rateKey(name, authz.userId, guildId), RULE)` (`@/lib/rate-limit`), return the 429 response if limited. `WRITE_RATE` 12/min, `READ_RATE` 30/min, `HEAVY_WRITE_RATE` 5/min, `RENDER_RATE` 60/min. Redis sliding window (Lua) + in-memory fallback, fail-open on Redis outage.
+2. Rate limit: `guardRateLimit(rateKey(name, authz.userId, guildId), RULE)` (`@/lib/rate-limit`), return the 429 response if limited. `WRITE_RATE` 12/min, `READ_RATE` 30/min, `HEAVY_WRITE_RATE` 5/min, `PLAYER_CONTROL_RATE` 40/min, `UPLOAD_RATE` 10/min, `PUBLIC_RATE` 120/min. Redis sliding window (Lua) + in-memory fallback, fail-open on Redis outage.
 3. Zod v4: `bodySchema.safeParse(await request.json().catch(() => null))` → 400 `{ error }` (Korean). Shared schemas in `@/lib/schemas`; queries via `z.coerce.number().int().min(1)`.
 4. Logic in `try`; `console.error` server-side only; 500 `{ error }` Korean. Never leak stacks.
 
@@ -38,7 +38,7 @@ Every route, in order:
 - Admin-only infra routes (`api/data-api/route.ts`, `api/admin/*`): `isDashboardAdmin` from `DASHBOARD_ADMIN_IDS`, **fail-closed** — unset blocks everyone.
 - Refs: `api/servers/[id]/channels/route.ts`, `api/servers/[id]/settings/route.ts`.
 
-## data-api proxy — src/lib/data-api/ (`client.ts`, `player-web.ts`, `jtc.ts`, `guild-members.ts`)
+## data-api proxy — src/lib/data-api/ (`client.ts` plus one file per feature)
 
 - Bot-scope Discord data (channels, roles, members, player, JTC) goes through data-api. The user OAuth token is only for user-scope Discord calls: `users/@me/guilds` (`lib/guild-permissions.ts`, `api/servers`), token refresh (`lib/discord-token.ts`), and greeting-preview guild meta.
 - Env: `DATA_API_URL` (default `http://localhost:3002`) + `DATA_API_AUTH_KEY` (falls back to `AUTH_KEY`). No dashboard key → skip call (null/503); data-api refuses to start without a key (fail-closed). `Authorization` = raw key, no `Bearer` (sha256+timingSafeEqual, `apps/data-api/src/plugins/auth.ts`).

@@ -1,5 +1,6 @@
 import { type Client, type GuildBasedChannel, type Message, MessageFlags, type MessageCreateOptions, type TextBasedChannel } from 'discord.js';
 import { rolePanelEmojiKey } from '@sirubot/utils/rolePanel';
+import { isHiddenFromEveryone, resolveGuildChannel } from '../../../lib/guildChannelChecks.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import type { StarboardDiscordPort, StarboardMessageRef, StarboardSource } from '../application/starboardService.ts';
 import { inGuildTheme } from '../../../lib/guildThemeScope.ts';
@@ -18,11 +19,15 @@ const sendOptions: Pick<MessageCreateOptions, 'flags' | 'allowedMentions'> = {
 };
 
 export function createStarboardDiscord(deps: StarboardDiscordDeps): StarboardDiscordPort {
-	const getTextChannel = async (channelId: string): Promise<(GuildBasedChannel & TextBasedChannel) | null> => {
-		const client = deps.getClient();
-		const channel = client.channels.cache.get(channelId) ?? (await client.channels.fetch(channelId).catch(() => null));
-		if (!channel || channel.isDMBased() || !channel.isTextBased()) return null;
+	const getTextChannel = async (guildId: string, channelId: string): Promise<(GuildBasedChannel & TextBasedChannel) | null> => {
+		const channel = await resolveGuildChannel(deps.getClient(), channelId);
+		if (!channel || channel.guildId !== guildId || !channel.isTextBased()) return null;
 		return channel as GuildBasedChannel & TextBasedChannel;
+	};
+
+	const isNsfw = (channel: GuildBasedChannel): boolean => {
+		const holder = channel.isThread() ? (channel.parent ?? channel) : channel;
+		return 'nsfw' in holder && Boolean(holder.nsfw);
 	};
 
 	const firstImage = (message: Message): string | null => {
@@ -38,7 +43,7 @@ export function createStarboardDiscord(deps: StarboardDiscordDeps): StarboardDis
 	return {
 		async fetchSource(ref: StarboardMessageRef, emoji: string, options): Promise<StarboardSource | null> {
 			try {
-				const channel = await getTextChannel(ref.channelId);
+				const channel = await getTextChannel(ref.guildId, ref.channelId);
 				if (!channel) return null;
 				// 반응 수가 정확하도록 캐시를 쓰지 않고 새로 읽어요
 				const message = await channel.messages.fetch({ message: ref.messageId, force: true }).catch(() => null);
@@ -54,14 +59,13 @@ export function createStarboardDiscord(deps: StarboardDiscordDeps): StarboardDis
 					authorReacted = users?.has(message.author.id) ?? false;
 				}
 
-				const parent = channel.isThread() ? channel.parent : null;
-				const nsfwHolder = parent ?? channel;
 				return {
 					guildId: ref.guildId,
 					channelId: ref.channelId,
 					messageId: ref.messageId,
 					parentChannelId: channel.isThread() ? channel.parentId : null,
-					channelNsfw: 'nsfw' in nsfwHolder ? Boolean(nsfwHolder.nsfw) : false,
+					channelNsfw: isNsfw(channel),
+					channelHidden: isHiddenFromEveryone(channel),
 					authorId: message.author.id,
 					authorIsBot: message.author.bot,
 					isSystem: message.system,
@@ -81,9 +85,14 @@ export function createStarboardDiscord(deps: StarboardDiscordDeps): StarboardDis
 			}
 		},
 
+		async fetchAudience(guildId, channelId) {
+			const channel = await getTextChannel(guildId, channelId);
+			return channel ? { nsfw: isNsfw(channel), hidden: isHiddenFromEveryone(channel) } : null;
+		},
+
 		async publish(channelId, source, count, emoji) {
 			try {
-				const channel = await getTextChannel(channelId);
+				const channel = await getTextChannel(source.guildId, channelId);
 				if (!channel || !channel.isSendable()) return null;
 				const sent = await channel.send({
 					components: [await inGuildTheme(source.guildId, () => starboardCard(source, count, emoji))],
@@ -98,7 +107,7 @@ export function createStarboardDiscord(deps: StarboardDiscordDeps): StarboardDis
 
 		async update(channelId, messageId, source, count, emoji) {
 			try {
-				const channel = await getTextChannel(channelId);
+				const channel = await getTextChannel(source.guildId, channelId);
 				if (!channel) return 'gone';
 				await channel.messages.edit(messageId, {
 					components: [await inGuildTheme(source.guildId, () => starboardCard(source, count, emoji))],
@@ -116,8 +125,8 @@ export function createStarboardDiscord(deps: StarboardDiscordDeps): StarboardDis
 			}
 		},
 
-		async remove(channelId, messageId) {
-			const channel = await getTextChannel(channelId);
+		async remove(guildId, channelId, messageId) {
+			const channel = await getTextChannel(guildId, channelId);
 			await channel?.messages.delete(messageId).catch(() => undefined);
 		}
 	};

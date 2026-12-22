@@ -10,6 +10,22 @@ export async function resolveGuildChannel(client: Client, channelId: string): Pr
 	return channel;
 }
 
+export function ownedGuildChannel(client: Client, guildId: string, channelId: string): GuildBasedChannel | null {
+	const channel = client.channels.cache.get(channelId);
+	return channel && !channel.isDMBased() && channel.guildId === guildId ? channel : null;
+}
+
+export function ownedChannelId(guild: Guild | undefined, channelId: string | null): string | null {
+	return channelId && guild?.channels.cache.has(channelId) ? channelId : null;
+}
+
+/** Hidden from @everyone: anything read here must not be copied to a channel everyone can see. */
+export function isHiddenFromEveryone(channel: GuildBasedChannel): boolean {
+	if (channel.type === ChannelType.PrivateThread) return true;
+	const holder = channel.isThread() ? channel.parent : channel;
+	return !holder?.permissionsFor(channel.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel);
+}
+
 export async function checkSendableGuildChannel(client: Client, guildId: string, channelId: string): Promise<GuildChannelProblem | null> {
 	const channel = await resolveGuildChannel(client, channelId);
 	if (!channel) return 'missing';

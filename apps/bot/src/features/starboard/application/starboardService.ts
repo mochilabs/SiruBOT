@@ -17,6 +17,7 @@ export interface StarboardMessageRef {
 export interface StarboardSource extends StarboardMessageRef {
 	parentChannelId: string | null;
 	channelNsfw: boolean;
+	channelHidden: boolean;
 	authorId: string;
 	authorIsBot: boolean;
 	isSystem: boolean;
@@ -29,13 +30,19 @@ export interface StarboardSource extends StarboardMessageRef {
 	authorReacted: boolean;
 }
 
+export interface StarboardAudience {
+	nsfw: boolean;
+	hidden: boolean;
+}
+
 export type StarboardUpdateResult = 'ok' | 'gone' | 'failed';
 
 export interface StarboardDiscordPort {
 	fetchSource(ref: StarboardMessageRef, emoji: string, options: { needAuthorStarred: boolean }): Promise<StarboardSource | null>;
+	fetchAudience(guildId: string, channelId: string): Promise<StarboardAudience | null>;
 	publish(channelId: string, source: StarboardSource, count: number, emoji: string): Promise<string | null>;
 	update(channelId: string, messageId: string, source: StarboardSource, count: number, emoji: string): Promise<StarboardUpdateResult>;
-	remove(channelId: string, messageId: string): Promise<void>;
+	remove(guildId: string, channelId: string, messageId: string): Promise<void>;
 }
 
 export interface StarboardServiceDeps {
@@ -53,15 +60,18 @@ export function countStars(
 	return Math.max(0, source.reactionCount - own);
 }
 
-export function isStarboardEligible(settings: StarboardSettings, source: StarboardSource, stars: number): boolean {
+export function fitsStarboardAudience(source: Pick<StarboardSource, 'channelNsfw' | 'channelHidden'>, board: StarboardAudience): boolean {
+	return (board.nsfw || !source.channelNsfw) && (board.hidden || !source.channelHidden);
+}
+
+export function isStarboardEligible(settings: StarboardSettings, source: StarboardSource, board: StarboardAudience, stars: number): boolean {
 	if (!settings.channelId) return false;
 	if (stars < settings.threshold) return false;
 	if (source.authorIsBot || source.isSystem) return false;
 	if (source.channelId === settings.channelId) return false;
 	if (settings.ignoredChannelIds.includes(source.channelId)) return false;
 	if (source.parentChannelId && settings.ignoredChannelIds.includes(source.parentChannelId)) return false;
-	if (settings.excludeNsfw && source.channelNsfw) return false;
-	return true;
+	return fitsStarboardAudience(source, board);
 }
 
 export class StarboardService implements Stoppable {
@@ -84,7 +94,6 @@ export class StarboardService implements Stoppable {
 					emoji: row.emoji,
 					threshold: row.threshold,
 					excludeSelf: row.excludeSelf,
-					excludeNsfw: row.excludeNsfw,
 					ignoredChannelIds: row.ignoredChannelIds
 				}
 			: STARBOARD_SETTINGS_DEFAULTS;
@@ -111,7 +120,7 @@ export class StarboardService implements Stoppable {
 		try {
 			const entries = await this.deps.db.starboardEntry.findMany({ where: { guildId, sourceMessageId: { in: [...messageIds] } } });
 			if (entries.length === 0) return;
-			await Promise.all(entries.map((entry) => this.deps.discord.remove(entry.starboardChannelId, entry.starboardMessageId)));
+			await Promise.all(entries.map((entry) => this.deps.discord.remove(guildId, entry.starboardChannelId, entry.starboardMessageId)));
 			await this.deps.db.starboardEntry.deleteMany({
 				where: { guildId, sourceMessageId: { in: entries.map((entry) => entry.sourceMessageId) } }
 			});
@@ -154,6 +163,8 @@ export class StarboardService implements Stoppable {
 
 			if (entry) {
 				if (stars === entry.count) return;
+				const board = await this.deps.discord.fetchAudience(ref.guildId, entry.starboardChannelId);
+				if (board && !fitsStarboardAudience(source, board)) return;
 				const result = await this.deps.discord.update(entry.starboardChannelId, entry.starboardMessageId, source, stars, settings.emoji);
 				// 스타보드 글을 누군가 지웠으면('gone') 다시 올리지 않고 기록만 맞춰 둬요
 				if (result !== 'failed') {
@@ -162,7 +173,8 @@ export class StarboardService implements Stoppable {
 				return;
 			}
 
-			if (!isStarboardEligible(settings, source, stars)) return;
+			const board = await this.deps.discord.fetchAudience(ref.guildId, settings.channelId);
+			if (!board || !isStarboardEligible(settings, source, board, stars)) return;
 			const starboardMessageId = await this.deps.discord.publish(settings.channelId, source, stars, settings.emoji);
 			if (!starboardMessageId) return;
 			await this.deps.db.starboardEntry.create({

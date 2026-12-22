@@ -66,6 +66,12 @@ describe('ChatTtsListener 채널 정책', () => {
 		expect(mocks.container.chatTtsService.handleMessage).toHaveBeenCalledTimes(1);
 	});
 
+	it('봇과 다른 음성 채널에 있거나 음성 채널에 없으면 읽지 않는다', async () => {
+		await run(message('allowed', '안녕', 'vc-other'));
+		await run(message('allowed', '안녕', null));
+		expect(mocks.container.chatTtsService.handleMessage).not.toHaveBeenCalled();
+	});
+
 	it('허용 목록도 세션 채널도 아니면 읽지 않는다', async () => {
 		await run(message('other'));
 		expect(mocks.container.chatTtsService.handleMessage).not.toHaveBeenCalled();

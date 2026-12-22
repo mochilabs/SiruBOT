@@ -1,17 +1,22 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
 import type { VoiceState } from 'discord.js';
+import { BoundedMap } from '@sirubot/utils/boundedMap';
 import { truncateText } from '../../../../lib/text.ts';
 import type { CustomPlayer } from '../../../music/index.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
 
 const ANNOUNCE_NAME_MAX_CHARS = 20;
+const ANNOUNCE_COOLDOWN_MS = 30_000;
 
 @ApplyOptions<Listener.Options>({
 	event: Events.VoiceStateUpdate
 })
 export class TtsMemberAnnounceListener extends Listener {
+	/** key: guild, member and direction, so hopping in and out cannot trigger synthesis every time. */
+	private readonly lastAnnouncedAt = new BoundedMap<string, number>(5_000);
+
 	public override async run(oldState: VoiceState, newState: VoiceState): Promise<void> {
 		try {
 			await this.handle(oldState, newState);
@@ -40,6 +45,11 @@ export class TtsMemberAnnounceListener extends Listener {
 			? await guildChatPolicy.getTtsJoinAnnounce(this.container.guildService, guildId)
 			: await guildChatPolicy.getTtsLeaveAnnounce(this.container.guildService, guildId);
 		if (!enabled) return;
+
+		const cooldownKey = `${guildId}:${member.id}:${joined ? 'join' : 'leave'}`;
+		const now = Date.now();
+		if (now - (this.lastAnnouncedAt.get(cooldownKey) ?? 0) < ANNOUNCE_COOLDOWN_MS) return;
+		this.lastAnnouncedAt.set(cooldownKey, now);
 
 		const preset = await this.container.ttsUserSettings.get(guildId, member.id);
 		const name = truncateText(member.displayName.replace(/\s+/g, ' ').trim(), ANNOUNCE_NAME_MAX_CHARS);

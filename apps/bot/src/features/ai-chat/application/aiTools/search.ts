@@ -1,8 +1,6 @@
-import { performWebSearch, stripTags } from './searchEngine.ts';
+import { performWebSearch } from './searchEngine.ts';
 import type { AiToolDeps } from './deps.ts';
 import type { AiTool } from './types.ts';
-
-export { stripTags };
 
 export function createWebSearchTool(deps: Pick<AiToolDeps, 'getSearchConfig'>): AiTool {
 	return {

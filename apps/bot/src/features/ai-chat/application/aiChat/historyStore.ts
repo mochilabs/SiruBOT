@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
+import { enqueueOperation } from '@sirubot/utils';
 import { ChannelChatHistoryStore, type ChannelChatHistoryDb } from '@sirubot/utils/privateData';
 import type { AppLogger } from '../../../../lib/appLogger.ts';
 import type { Stoppable } from '../../../../lib/lifecycle.ts';
@@ -55,7 +56,8 @@ export function historyLine(message: ChatMessage): string {
 
 function buildHistoryLine(message: ChatMessage): string {
 	if (message.role !== 'user') return `시루: ${contentText(message.content)}`;
-	const text = contentText(message.content);
+	// Indented continuations keep a multi-line message from posing as another speaker's line.
+	const text = contentText(message.content).replace(/\r?\n/g, '\n  ');
 	const images = message.imageCount ? `[이미지 ${message.imageCount}장]` : '';
 	const prefix = `${message.author ?? '사용자'}:`;
 	return images ? (text ? `${prefix} ${text} ${images}` : `${prefix} ${images}`) : `${prefix} ${text}`;
@@ -133,6 +135,12 @@ export class ChannelHistoryStore implements Stoppable {
 	private readonly channelGuilds = new BoundedMap<string, string>(MAX_RESIDENT_CHANNELS);
 	/** persist가 예약된 채널 (값=타이머) — 여기에 있으면 dirty */
 	private readonly pendingPersists = new Map<string, ReturnType<typeof setTimeout>>();
+	/** `updatedAt` of the row each cached channel is based on; absent when the channel had no row. */
+	private readonly rowVersions = new Map<string, Date>();
+	/** Rows that failed to decrypt: keep them out of reach of writes so restoring the key brings them back. */
+	private readonly unreadableChannels = new Set<string>();
+	/** One DB operation at a time per channel, so a write always knows the version the previous one left. */
+	private readonly channelOperations = new Map<string, Promise<void>>();
 	/** 진행 중인 DB 기록 — stop()이 끝까지 기다려요 */
 	private readonly inFlightWrites = new Set<Promise<void>>();
 	/** Channel ids with a rolling-summary LLM job; stop() drains them before closing the DB. */
@@ -158,10 +166,16 @@ export class ChannelHistoryStore implements Stoppable {
 		for (const channelId of this.channelHistories.keys()) {
 			if (this.channelHistories.size <= MAX_RESIDENT_CHANNELS) return;
 			if (this.pendingPersists.has(channelId)) continue;
-			this.channelHistories.delete(channelId);
-			this.channelGuilds.delete(channelId);
-			this.emptyChannelIds.delete(channelId);
+			this.forgetChannel(channelId);
 		}
+	}
+
+	private forgetChannel(channelId: string): void {
+		this.channelHistories.delete(channelId);
+		this.channelGuilds.delete(channelId);
+		this.emptyChannelIds.delete(channelId);
+		this.rowVersions.delete(channelId);
+		this.unreadableChannels.delete(channelId);
 	}
 
 	/** 저장된 상태를 직접 들여다봐요 — 없으면 생성하지 않고 undefined (요약기처럼 "있을 때만" 동작하는 용도) */
@@ -181,23 +195,34 @@ export class ChannelHistoryStore implements Stoppable {
 		try {
 			// persist가 대기 중이면 먼저 기록하고 읽어요 — 방금 쓴 턴이 로드에 밀려 유실되지 않게
 			await this.flushChannelHistoryPersist(channelId);
-			const row = await channelHistoryStore.read(this.historyDb, channelId);
-			if (!row) {
-				this.channelHistories.delete(channelId);
-				this.emptyChannelIds.set(channelId, true);
-				return;
-			}
-			this.emptyChannelIds.delete(channelId);
-			this.channelHistories.set(channelId, parseStoredHistory(row.messages));
-			this.evictHistories();
-			// 옛 기록에 guildId가 없으면 백필 (서버 단위 기록 삭제용)
-			const knownGuildId = this.channelGuilds.get(channelId);
-			if (knownGuildId && row.guildId !== knownGuildId) {
-				void channelHistoryStore.setGuild(this.historyDb, channelId, knownGuildId).catch(() => undefined);
-			}
+			await enqueueOperation(this.channelOperations, channelId, () => this.readChannelHistory(channelId));
 		} catch (error) {
 			// DB 오류 시 기존 캐시 유지
 			this.deps.logger.error('[aiChat] failed to load channel history:', error);
+		}
+	}
+
+	private async readChannelHistory(channelId: string): Promise<void> {
+		const row = await channelHistoryStore.read(this.historyDb, channelId);
+		this.unreadableChannels.delete(channelId);
+		if (!row) {
+			this.channelHistories.delete(channelId);
+			this.rowVersions.delete(channelId);
+			this.emptyChannelIds.set(channelId, true);
+			return;
+		}
+		this.emptyChannelIds.delete(channelId);
+		if (row.unreadable) {
+			this.unreadableChannels.add(channelId);
+			this.deps.logger.error(`[aiChat] 채널 기록을 복호하지 못해 덮어쓰지 않아요. DATA_ENCRYPTION_KEY를 확인해 주세요 (channel ${channelId})`);
+		}
+		this.rowVersions.set(channelId, row.updatedAt);
+		this.channelHistories.set(channelId, parseStoredHistory(row.messages));
+		this.evictHistories();
+		// 옛 기록에 guildId가 없으면 백필 (서버 단위 기록 삭제용)
+		const knownGuildId = this.channelGuilds.get(channelId);
+		if (knownGuildId && row.guildId !== knownGuildId) {
+			void channelHistoryStore.setGuild(this.historyDb, row, knownGuildId).catch(() => undefined);
 		}
 	}
 
@@ -214,7 +239,11 @@ export class ChannelHistoryStore implements Stoppable {
 		// 삭제가 방금 예약된 변경을 덮어쓰므로 대기 중 persist를 버려요
 		this.cancelPendingPersist(channelId);
 		try {
-			await this.deps.db.channelChatHistory.deleteMany({ where: { channelId } });
+			await enqueueOperation(this.channelOperations, channelId, async () => {
+				await this.deps.db.channelChatHistory.deleteMany({ where: { channelId } });
+				this.rowVersions.delete(channelId);
+				this.unreadableChannels.delete(channelId);
+			});
 		} catch (error) {
 			this.persistChannelHistory(channelId);
 			throw error;
@@ -226,14 +255,11 @@ export class ChannelHistoryStore implements Stoppable {
 	/** 채널 삭제 시 캐시·설정 지도와 DB 기록을 함께 비워요 (대시보드 집계에 고아 행이 남지 않게) */
 	public dropChannelHistory(channelId: string): void {
 		this.cancelPendingPersist(channelId);
-		this.channelHistories.delete(channelId);
-		this.channelGuilds.delete(channelId);
-		this.emptyChannelIds.delete(channelId);
-		try {
-			void this.deps.db.channelChatHistory.delete({ where: { channelId } }).catch(() => undefined);
-		} catch {
-			// client 미초기화 등은 무시
-		}
+		this.forgetChannel(channelId);
+		void enqueueOperation(this.channelOperations, channelId, async () => {
+			await this.deps.db.channelChatHistory.delete({ where: { channelId } });
+			this.rowVersions.delete(channelId);
+		}).catch(() => undefined);
 	}
 
 	private cancelPendingPersist(channelId: string): void {
@@ -263,7 +289,7 @@ export class ChannelHistoryStore implements Stoppable {
 
 	/** 현재 상태를 DB에 기록해요 (암호화는 privateData 저장소가 해요) */
 	private writeChannelHistory(channelId: string): Promise<void> {
-		const write = this.doWriteChannelHistory(channelId);
+		const write = enqueueOperation(this.channelOperations, channelId, () => this.doWriteChannelHistory(channelId));
 		this.inFlightWrites.add(write);
 		void write.finally(() => this.inFlightWrites.delete(write));
 		return write;
@@ -271,12 +297,19 @@ export class ChannelHistoryStore implements Stoppable {
 
 	private async doWriteChannelHistory(channelId: string): Promise<void> {
 		const state = this.channelHistories.get(channelId);
-		if (!state) return;
+		if (!state || this.unreadableChannels.has(channelId)) return;
 		this.emptyChannelIds.delete(channelId);
 		const payload = { messages: state.messages, summary: state.summary, pending: state.pending };
 		const guildId = this.channelGuilds.get(channelId) ?? null;
 		try {
-			await channelHistoryStore.write(this.historyDb, channelId, guildId, payload);
+			const version = await channelHistoryStore.write(this.historyDb, channelId, guildId, payload, this.rowVersions.get(channelId) ?? null);
+			if (version) {
+				this.rowVersions.set(channelId, version);
+				return;
+			}
+			// The row was deleted (dashboard, retention) or replaced since it was read: the cache is outdated, not the DB.
+			this.cancelPendingPersist(channelId);
+			await this.readChannelHistory(channelId);
 		} catch (error) {
 			this.deps.logger.error('[aiChat] failed to persist channel history:', error);
 		}

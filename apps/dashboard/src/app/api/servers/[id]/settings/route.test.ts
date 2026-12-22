@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { upsert, findUnique, notify } = vi.hoisted(() => ({
+const { upsert, findUnique, notify, forwardGet } = vi.hoisted(() => ({
   upsert: vi.fn(), findUnique: vi.fn(), notify: vi.fn(async () => undefined),
+  forwardGet: vi.fn(async (): Promise<unknown> => ({ ok: false, status: 502, message: null })),
 }));
 vi.mock("@/lib/api-guards", () => ({
   authorizeDashboardAdmin: vi.fn(async () => ({ ok: true, userId: "admin" })),
@@ -17,7 +18,7 @@ vi.mock("@/lib/db", () => ({ db: {
   guild: { upsert, findUnique }, channelChatHistory: { count: vi.fn(async () => 0) },
   socialSubscription: { count: vi.fn(async () => 0) },
 } }));
-vi.mock("@/lib/data-api/client", () => ({ notifyGuildSettingsChanged: notify }));
+vi.mock("@/lib/data-api/client", () => ({ notifyGuildSettingsChanged: notify, forwardDataApiGet: forwardGet }));
 
 import { PATCH } from "../../../admin/guilds/[id]/route";
 
@@ -78,5 +79,16 @@ describe.each([{ name: "서버", handler: PUT, method: "PUT" }, { name: "관리�
     expect((await update({ crossfadeMs: 99999 })).status).toBe(400);
     expect(upsert).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe("음악 패널 채널", () => {
+  it("다른 서버의 채널은 저장하지 않아요", async () => {
+    forwardGet.mockResolvedValueOnce({ ok: true, data: { channels: [{ id: "111111111111111111" }] } });
+    const res = await PUT(new Request("http://localhost", { method: "PUT", body: JSON.stringify({ panelChannelId: "222222222222222222" }) }), {
+      params: Promise.resolve({ id: guildId }),
+    });
+    expect(res.status).toBe(400);
+    expect(upsert).not.toHaveBeenCalled();
   });
 });

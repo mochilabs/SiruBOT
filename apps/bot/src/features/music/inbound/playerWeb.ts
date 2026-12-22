@@ -33,6 +33,7 @@ import type { MusicRequester } from '../application/play.ts';
 import { getUserQueuedTracks } from '../lavalink/autoPlayRelated.ts';
 import { AppError, stripCustomEmoji } from '../../../lib/appError.ts';
 import { getConfig } from '../../../lib/config.ts';
+import { ownedChannelId } from '../../../lib/guildChannelChecks.ts';
 import type { RedisLogger } from '../../../lib/redisPublisher.ts';
 import { createRedisResponder, DEFAULT_RESPONDER_ERROR_MESSAGE, type RedisBinding, type RedisRpcPayload } from '../../../lib/redisResponder.ts';
 import * as guildChannels from '../../../services/guildSettings/channels.ts';
@@ -413,7 +414,7 @@ async function resolvePlaybackMember(
 ): Promise<{ error: string } | { actor: Actor; requester: MusicRequester; textChannelId: string | null; pinTextChannel: boolean }> {
 	const member = await fetchMember(guild, userId);
 	if (!member) return { error: MEMBER_NOT_FOUND_MESSAGE };
-	const defaultChannel = await guildChannels.getPanelChannel(container.guildService, guild.id);
+	const defaultChannel = ownedChannelId(guild, await guildChannels.getPanelChannel(container.guildService, guild.id));
 	// 이미 컨트롤러가 떠 있는 플레이어의 채널은 덮어쓰지 않아요 — 덮어쓰면 컨트롤러 메시지와 채널이 어긋나 갱신이 멈춰요.
 	const existingChannel = container.audio.getPlayer(guild.id)?.textChannelId ?? null;
 	return {

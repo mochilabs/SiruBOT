@@ -2,20 +2,14 @@ import { REPEAT_MODES } from '@sirubot/utils/guildSettingsContract';
 import { assertSafeMusicQuery, type CustomPlayer } from '../../../music/index.ts';
 import type { AiToolDeps } from './deps.ts';
 import { musicActor, withAppError } from './musicControlBridge.ts';
-import { PLATFORM_MAP, requireDjOrAlone, requireGuild, trackInfo } from './musicHelpers.ts';
+import { PLATFORM_MAP, requireGuild, trackInfo } from './musicHelpers.ts';
 import { inlineValue } from './summary.ts';
 import type { AiTool } from './types.ts';
 
-export type MusicPlaybackToolDeps = Pick<AiToolDeps, 'settings' | 'mixerService' | 'musicPort' | 'getMusic' | 'getMusicPlay' | 'getAudio'>;
+export type MusicPlaybackToolDeps = Pick<AiToolDeps, 'settings' | 'musicPort' | 'getMusic' | 'getQueueControl' | 'getMusicPlay' | 'getAudio'>;
 
 export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] {
 	const port = deps.musicPort;
-	function requirePlayer(guildId: string) {
-		const player = deps.getAudio()!.getPlayer(guildId);
-		if (!player) throw new Error('현재 재생 중인 곡이 없어요.');
-		return player;
-	}
-
 	const musicPlayTool: AiTool = {
 		name: 'music_play',
 		effect: 'music',
@@ -109,7 +103,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 	const musicStopTool: AiTool = {
 		name: 'music_stop',
 		effect: 'music',
-		summarize: () => '재생을 멈추고 음성 채널에서 내보내기',
+		needsConfirm: () => true,
+		summarize: () => '대기열을 비우고 재생을 멈춘 뒤 음성 채널에서 내보내기',
 		description: '대기열을 비우고 재생을 중지한 뒤 음성 채널에서 봇이 나가요. 완전히 끄고 싶을 때만 쓰세요.',
 		properties: {},
 		required: [],
@@ -195,15 +190,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 		required: [],
 		status: '시루가 대기열을 섞는 중..',
 		execute: async (_args, ctx) => {
-			await requireDjOrAlone(ctx, port);
-			const guildId = requireGuild(ctx);
-			const player = requirePlayer(guildId);
-			const queueLength = port.getUserQueuedTracks(player).length;
-			if (queueLength === 0) throw new Error('섞을 대기열 곡이 없어요.');
-			await port.removeStaleRelatedTracks(player);
-			await player.queue.shuffle();
-			void deps.mixerService.preloadUpcoming(player).catch(() => null);
-			return JSON.stringify({ status: 'ok', queue_size: queueLength });
+			const { count } = await withAppError(() => deps.getQueueControl().shuffle(musicActor(ctx, port), { source: 'ai-shuffle' }));
+			return JSON.stringify({ status: 'ok', queue_size: count });
 		}
 	};
 

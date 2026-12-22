@@ -11,10 +11,17 @@ export interface AiToolContext {
 
 export type AiToolEffect = 'read' | 'music' | 'settings' | 'memory';
 
+export interface ToolTurnState {
+	/** URLs the user typed or web_search returned in this turn. */
+	knownUrls: ReadonlySet<string>;
+}
+
 export interface AiTool {
 	name: string;
 	effect: AiToolEffect;
 	returnsExternalContent?: true;
+	/** Asks the user even when the effect alone would not need it. */
+	needsConfirm?: (args: Record<string, unknown>, turn: ToolTurnState) => boolean;
 	summarize?: (args: Record<string, unknown>) => string;
 	description: string;
 	properties: Record<string, unknown>;

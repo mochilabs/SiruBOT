@@ -1,14 +1,18 @@
+import { gunzipSync } from 'node:zlib';
+import { OverwriteType } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrismaClient } from '@sirubot/prisma';
 import { createTicketService } from './ticketService.ts';
+import { MAX_TRANSCRIPT_MESSAGES, type TranscriptFile, type UploadObject } from './ticketTranscript.ts';
 
 const makeService = (db: unknown = {}) =>
 	createTicketService({
 		db: db as PrismaClient,
 		logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 		messages: { panel: vi.fn(), welcome: vi.fn(), notice: vi.fn() },
-		uploadObject: vi.fn(async () => null)
+		uploadObject: vi.fn(async () => null),
+		isArchiveConfigured: () => true
 	});
 
 describe('TicketService 채널 정리 예약', () => {
@@ -102,5 +106,118 @@ describe('TicketService 참여자 제외 가드', () => {
 		const result = await service.modifyMemberAccess(guild as never, 'c1', 'user-2', 'remove', operator as never);
 		expect(result).toEqual({ ok: true });
 		expect(permissionOverwrites.delete).toHaveBeenCalledWith('user-2');
+	});
+});
+
+describe('TicketService 마감과 대화 기록', () => {
+	beforeEach(() => void vi.useFakeTimers());
+	afterEach(() => void vi.useRealTimers());
+
+	function setup(options: { messageCount?: number; upload?: 'ok' | 'fail'; archive?: boolean } = {}) {
+		const total = options.messageCount ?? 3;
+		const message = (n: number) => ({
+			id: String(n),
+			author: { id: 'u', tag: 'u', bot: false },
+			createdAt: new Date(0),
+			content: `m${n}`,
+			editedAt: null,
+			attachments: new Map()
+		});
+		const fetch = vi.fn(async ({ limit, before }: { limit: number; before?: string }) => {
+			const top = before ? Number(before) - 1 : total;
+			const page = Array.from({ length: Math.max(0, Math.min(limit, top)) }, (_, i) => message(top - i));
+			return { size: page.length, values: () => page, last: () => page.at(-1) };
+		});
+		const overwrites = new Map([
+			['owner-1', { id: 'owner-1', type: OverwriteType.Member }],
+			['bot-1', { id: 'bot-1', type: OverwriteType.Member }],
+			['staff-role', { id: 'staff-role', type: OverwriteType.Role }]
+		]);
+		const channel = {
+			id: 'c1',
+			isTextBased: () => true,
+			messages: { fetch },
+			send: vi.fn(async () => undefined),
+			delete: vi.fn(async () => undefined),
+			permissionOverwrites: { cache: overwrites, delete: vi.fn(async () => undefined) }
+		};
+		const ticket = {
+			id: 't1',
+			guildId: 'g1',
+			channelId: 'c1',
+			ticketNumber: 1,
+			ownerId: 'owner-1',
+			status: 'open',
+			closedById: 'owner-1',
+			closeReason: null,
+			createdAt: new Date(0)
+		};
+		const db = {
+			ticket: {
+				findUnique: vi.fn(async () => ticket),
+				findUniqueOrThrow: vi.fn(async () => ({ ...ticket, status: 'closed' })),
+				updateMany: vi.fn(async () => ({ count: 1 })),
+				update: vi.fn(async () => ticket)
+			},
+			ticketConfig: { findUnique: vi.fn(async () => ({ supportRoleIds: [] })) }
+		};
+		const uploadObject = vi.fn<UploadObject>(async (_bucket, key) => (options.upload === 'fail' ? null : { key, url: null }));
+		const service = createTicketService({
+			db: db as unknown as PrismaClient,
+			logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+			messages: { panel: vi.fn(), welcome: vi.fn(), notice: vi.fn() },
+			uploadObject,
+			isArchiveConfigured: () => options.archive ?? true
+		});
+		const guild = { id: 'g1', client: { user: { id: 'bot-1' } }, channels: { cache: new Map([['c1', channel]]) } };
+		const member = { id: 'owner-1', permissions: { has: () => false }, roles: { cache: new Map() } };
+		const close = async () => {
+			const result = await service.closeTicket(guild as never, 'c1', member as never);
+			await service.stop();
+			return result;
+		};
+		const savedFile = () => JSON.parse(gunzipSync(uploadObject.mock.calls[0]![2]).toString()) as TranscriptFile;
+		return { close, channel, db, uploadObject, savedFile };
+	}
+
+	it('기록을 저장한 뒤에만 채널을 지워요', async () => {
+		const { close, channel, db } = setup();
+		expect((await close()).ok).toBe(true);
+		expect(db.ticket.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ transcriptKey: 'g1/t1.json.gz' }) }));
+		expect(channel.delete).toHaveBeenCalledOnce();
+	});
+
+	it('저장에 실패하면 채널을 남기고 신청자의 접근만 닫아요', async () => {
+		const { close, channel } = setup({ upload: 'fail' });
+		expect((await close()).ok).toBe(true);
+		expect(channel.delete).not.toHaveBeenCalled();
+		expect(channel.permissionOverwrites.delete.mock.calls.map((call: unknown[]) => call[0])).toEqual(['owner-1']);
+	});
+
+	it('500개가 넘는 대화도 시간순으로 모두 저장해요', async () => {
+		const { close, channel, savedFile } = setup({ messageCount: 1_234 });
+		await close();
+		const file = savedFile();
+		expect(file).toMatchObject({ messageCount: 1_234, truncated: false });
+		expect(file.messages.at(0)?.content).toBe('m1');
+		expect(file.messages.at(-1)?.content).toBe('m1234');
+		expect(channel.delete).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		{ messageCount: MAX_TRANSCRIPT_MESSAGES, deleted: 1 },
+		{ messageCount: MAX_TRANSCRIPT_MESSAGES + 1, deleted: 0 }
+	])('상한을 넘은 대화($messageCount개)는 일부만 저장되므로 채널을 남겨요', async ({ messageCount, deleted }) => {
+		const { close, channel, savedFile } = setup({ messageCount });
+		await close();
+		expect(savedFile().truncated).toBe(deleted === 0);
+		expect(channel.delete).toHaveBeenCalledTimes(deleted);
+	});
+
+	it('기록 저장소가 없는 배포에서는 바로 지워요', async () => {
+		const { close, channel, uploadObject } = setup({ archive: false });
+		await close();
+		expect(uploadObject).not.toHaveBeenCalled();
+		expect(channel.delete).toHaveBeenCalledOnce();
 	});
 });
