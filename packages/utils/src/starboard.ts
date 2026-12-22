@@ -33,7 +33,7 @@ export const starboardSettingsSchema = z.object({
 export type StarboardSettings = z.infer<typeof starboardSettingsSchema>;
 
 // A dashboard tab opened before the NSFW rule became fixed still sends excludeNsfw; accept and drop it.
-export const starboardSettingsPatchSchema = starboardSettingsSchema.partial().extend({ excludeNsfw: z.unknown().optional() });
+export const starboardSettingsPatchSchema = starboardSettingsSchema.partial().extend({ excludeNsfw: z.boolean().optional() });
 export type StarboardSettingsPatch = Partial<StarboardSettings>;
 
 export const STARBOARD_SETTINGS_DEFAULTS: StarboardSettings = {

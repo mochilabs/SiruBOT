@@ -35,7 +35,8 @@ export const PUT = createGuildApiHandler({
 	key: 'starboard-settings-put',
 	schema: starboardSettingsPatchSchema,
 	handler: async ({ guildId, data: body }) => {
-		const { excludeNsfw: _legacy, ...data } = body;
+		const data = { ...body };
+		delete data.excludeNsfw;
 		const rejected = await rejectForeignChannel(guildId, data.channelId);
 		if (rejected) return rejected;
 
