@@ -19,8 +19,8 @@ export function HeroSection() {
 
 	return (
 		<section id="hero-section" ref={ref} className="relative isolate overflow-hidden">
-			<div className="mx-auto w-full max-w-7xl px-(--page-margin) pt-8 pb-10 sm:pt-10 sm:pb-12 lg:pt-10 lg:pb-14">
-				<div className="flex flex-col items-center gap-8 text-center lg:min-h-[calc(100svh-37rem)] lg:justify-center">
+			<div className="mx-auto w-full max-w-7xl px-(--page-margin) pt-8 pb-10 sm:pt-10 sm:pb-12 lg:pt-[clamp(2.5rem,7svh,5rem)] lg:pb-14">
+				<div className="flex flex-col items-center gap-8 text-center">
 					<div className="flex flex-col items-center gap-4">
 						<h1 className="font-title break-keep text-[clamp(2.5rem,12vw,3rem)] font-bold leading-[1.18] tracking-[-0.04em] text-foreground sm:text-5xl lg:text-[4.25rem]">
 							<WordRotator words={HERO_WORDS} running={inView} />

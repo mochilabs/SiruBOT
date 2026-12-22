@@ -14,7 +14,6 @@ import {
   BOT_AVATAR,
   EASE_OUT,
   type Phase,
-  QUICK_COMMANDS,
   SERVER_NAME,
   type ShowcasePlayerSync,
   SIDEBAR_CATEGORIES,
@@ -25,8 +24,6 @@ import { COMMAND_MENTION } from "./discord-primitives";
 import { Exchange } from "./exchange";
 
 const TYPE_MS = 48;
-const HOLD_AFTER_CLICK_MS = 2400;
-const HOLD_NO_TARGET_MS = 3200;
 
 export interface DiscordCommandAnimationProps {
   activeSlide?: number;
@@ -38,7 +35,6 @@ export interface DiscordCommandAnimationProps {
   className?: string;
   onSelectSlide?: (index: number) => void;
   onUserInteract?: () => void;
-  onDone?: () => void;
 }
 
 export function DiscordCommandAnimation({
@@ -51,7 +47,6 @@ export function DiscordCommandAnimation({
   className,
   onSelectSlide,
   onUserInteract,
-  onDone,
 }: DiscordCommandAnimationProps) {
   const { featured } = useAnimationTracks();
   const slides = useMemo(
@@ -86,18 +81,6 @@ export function DiscordCommandAnimation({
   const cursorPlacedRef = useRef(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
-  const chipRowRef = useRef<HTMLDivElement>(null);
-  // scrollIntoView would also scroll the page, so only the row moves.
-  useEffect(() => {
-    const row = chipRowRef.current;
-    const chip = row?.querySelector<HTMLElement>("[data-active]");
-    if (!row || !chip) return;
-    const chipCenter = chip.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft + chip.offsetWidth / 2;
-    row.scrollTo({ left: chipCenter - row.clientWidth / 2, behavior: shouldReduce ? "auto" : "smooth" });
-  }, [safeIndex, shouldReduce]);
-
-  const onDoneRef = useRef(onDone);
-  onDoneRef.current = onDone;
 
   const handleUserInteract = () => {
     setPhase("reply");
@@ -236,11 +219,7 @@ export function DiscordCommandAnimation({
         click();
         setClicked(true);
       });
-      t += HOLD_AFTER_CLICK_MS;
-    } else {
-      t += HOLD_NO_TARGET_MS;
     }
-    at(t, () => onDoneRef.current?.());
 
     return () => timers.forEach(clearTimeout);
   }, [safeIndex, active, shouldReduce, fullText, isEvent, currentSlide.hasTarget, scrollProgress]);
@@ -416,30 +395,6 @@ export function DiscordCommandAnimation({
             )}
           </AnimatePresence>
 
-          <div
-            ref={chipRowRef}
-            className="mb-2 flex items-center gap-1 overflow-x-auto pr-6 scrollbar-none [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]"
-          >
-            {QUICK_COMMANDS.map((chip) => (
-              <button
-                key={chip.label}
-                type="button"
-                data-active={safeIndex === chip.slide || undefined}
-                onClick={() => {
-                  onSelectSlide?.(chip.slide);
-                  handleUserInteract();
-                }}
-                className={cn(
-                  "shrink-0 cursor-pointer rounded-full px-2.5 py-1 pointer-coarse:py-2 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  safeIndex === chip.slide
-                    ? "bg-discord-primary text-white"
-                    : "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",
-                )}
-              >
-                {chip.label}
-              </button>
-            ))}
-          </div>
           <div
             ref={composerRef}
             className={cn(

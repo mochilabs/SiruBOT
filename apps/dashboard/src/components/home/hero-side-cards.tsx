@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m, type MotionValue, useReducedMotion, useTransform } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion, useTransform } from "framer-motion";
 import {
 	AudioLines,
 	Bot,
@@ -15,11 +15,14 @@ import {
 	MonitorPlay,
 	Pin,
 	Sparkles,
+	SquareSlash,
 	Tags,
 } from "lucide-react";
 
-import type { SlideId } from "@/components/home/command-animation/data";
+import { slideConfigs, type SlideId } from "@/components/home/command-animation/data";
+import { motionFast } from "@/components/motion/durations";
 import { M3_SPRING } from "@/components/motion/tokens";
+import { type PointerDrift, usePointerDrift } from "@/hooks/use-pointer-drift";
 import { cn } from "@/lib/utils";
 
 interface SideCard {
@@ -28,11 +31,6 @@ interface SideCard {
 	detail: string;
 	/** Shows a switched-on toggle; only for features that have one in the dashboard. */
 	toggle?: boolean;
-}
-
-interface Parallax {
-	x: MotionValue<number>;
-	y: MotionValue<number>;
 }
 
 interface SideCardPair {
@@ -60,60 +58,75 @@ const PAIRS: Record<SlideId | "dashboard", SideCardPair> = {
 	dashboard: { web: { icon: MonitorPlay, title: "설치 없이 웹에서", detail: "서버를 고르고 바로 바꿔요" }, server: { icon: Sparkles, title: "바로 반영", detail: "바꾼 설정이 Discord에 적용돼요" } },
 };
 
+/** How a scene without a typed command starts. */
+const NO_COMMAND_DETAIL: Partial<Record<SlideId, string>> = {
+	welcome: "멤버가 들어오면 시루가 먼저 보내요",
+	goodbye: "멤버가 나가면 시루가 알아서 보내요",
+	rolePanel: "올려 둔 패널에서 버튼만 눌러요",
+	musicPanel: "정해 둔 채널에 곡 제목만 적어요",
+};
+
+function triggerCard(scene: SlideId | "dashboard"): SideCard {
+	if (scene === "dashboard") return { icon: SquareSlash, title: "/설정", detail: "Discord 안에서도 바꿀 수 있어요" };
+	const detail = NO_COMMAND_DETAIL[scene];
+	if (detail) return { icon: SquareSlash, title: "명령어 없이", detail };
+	const config = slideConfigs.find((slide) => slide.id === scene)!;
+	return { icon: SquareSlash, title: config.command, detail: config.hint };
+}
+
 interface FloatingCardProps {
 	card: SideCard;
 	source: string;
-	side: "left" | "right";
-	parallax: Parallax;
-	/** Pixels the card travels at the edge of the viewport. */
-	depth: number;
+	drift: PointerDrift;
+	/** Pixels the card moves away from the mouse at the edge of the viewport. */
+	travel: number;
+	delay: number;
 	className: string;
 }
 
-function FloatingCard({ card, source, side, parallax, depth, className }: FloatingCardProps) {
+function FloatingCard({ card, source, drift, travel, delay, className }: FloatingCardProps) {
 	const shouldReduce = useReducedMotion();
-	const x = useTransform(parallax.x, (value) => value * depth);
-	const y = useTransform(parallax.y, (value) => value * depth);
-	const offset = shouldReduce ? 0 : side === "left" ? -16 : 16;
+	const x = useTransform(drift.x, (value) => value * -travel);
+	const y = useTransform(drift.y, (value) => value * -travel);
+	const hidden = shouldReduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 };
 
 	return (
-		<m.div style={{ x, y }} className={cn("absolute z-10 w-56", className)}>
+		<m.div style={{ x, y }} className={cn("absolute z-10 w-48", className)}>
 			<AnimatePresence mode="wait" initial={false}>
 				<m.div
-					key={card.title}
-					initial={{ opacity: 0, x: offset }}
-					animate={{ opacity: 1, x: 0 }}
-					exit={{ opacity: 0, x: offset }}
-					transition={shouldReduce ? { duration: 0 } : { x: M3_SPRING.expressive.defaultSpatial, opacity: M3_SPRING.expressive.defaultEffects }}
-					className="flex items-center gap-3 rounded-card bg-surface-2 p-4 shadow-lg ring-1 ring-border-subtle"
+					key={`${card.title}-${card.detail}`}
+					initial={hidden}
+					animate={{ opacity: 1, y: 0, scale: 1, transition: shouldReduce ? { duration: 0 } : { ...M3_SPRING.expressive.slowSpatial, delay } }}
+					exit={{ ...hidden, transition: { duration: shouldReduce ? 0 : motionFast } }}
+					className="rounded-card bg-surface-2 p-4 shadow-2xl ring-1 ring-border-subtle"
 				>
-					<div className="min-w-0 flex-1">
-						<p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-							<card.icon size={14} className="shrink-0 text-primary-text" />
-							{source}
-						</p>
-						<p className="mt-1.5 break-keep text-base font-bold text-foreground">{card.title}</p>
-						<p className="mt-0.5 break-keep text-xs text-muted-foreground">{card.detail}</p>
+					<div className="flex h-5 items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+						<card.icon size={14} className="shrink-0 text-primary-text" />
+						{source}
+						{card.toggle && (
+							<span className="relative ml-auto h-5 w-9 shrink-0 rounded-full bg-primary-control">
+								<span className="absolute top-0.5 size-4 translate-x-4.5 rounded-full bg-white shadow-sm" />
+							</span>
+						)}
 					</div>
-					{card.toggle && (
-						<span className="relative h-5 w-9 shrink-0 rounded-full bg-primary-control">
-							<span className="absolute top-0.5 size-4 translate-x-4.5 rounded-full bg-white shadow-sm" />
-						</span>
-					)}
+					<p className="mt-2 break-keep text-base font-bold text-foreground">{card.title}</p>
+					<p className="mt-0.5 break-keep text-xs leading-relaxed text-muted-foreground">{card.detail}</p>
 				</m.div>
 			</AnimatePresence>
 		</m.div>
 	);
 }
 
-/** Decorative cards beside the hero stage that follow the example being played. */
-export function HeroSideCards({ scene, parallax }: { scene: SlideId | "dashboard"; parallax: Parallax }) {
+/** Decorative cards around the hero stage that follow the example being played. */
+export function HeroSideCards({ scene }: { scene: SlideId | "dashboard" }) {
 	const { web, server } = PAIRS[scene];
+	const drift = usePointerDrift();
 
 	return (
 		<div aria-hidden className="pointer-events-none hidden xl:block">
-			<FloatingCard card={server} source="서버에서" side="right" parallax={parallax} depth={18} className="top-9 -right-(--hero-card-outset)" />
-			<FloatingCard card={web} source="대시보드에서" side="left" parallax={parallax} depth={26} className="-bottom-3 -left-(--hero-card-outset)" />
+			<FloatingCard card={web} source="대시보드에서" drift={drift} travel={14} delay={0} className="top-28 -left-(--hero-card-outset)" />
+			<FloatingCard card={server} source="서버에서" drift={drift} travel={6} delay={0.08} className="top-4 -right-[calc(var(--hero-card-outset)-1.75rem)]" />
+			<FloatingCard card={triggerCard(scene)} source="이렇게 시작해요" drift={drift} travel={10} delay={0.16} className="-right-(--hero-card-outset) bottom-20" />
 		</div>
 	);
 }

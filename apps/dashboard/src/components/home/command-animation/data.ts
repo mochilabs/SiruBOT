@@ -74,24 +74,6 @@ export const slideConfigs: SlideConfig[] = [
 
 const slideIndex = (id: SlideId) => slideConfigs.findIndex((slide) => slide.id === id);
 
-export const QUICK_COMMANDS: ReadonlyArray<{ label: string; slide: number }> = [
-  { label: "재생", slide: slideIndex("play") },
-  { label: "추천", slide: slideIndex("recommend") },
-  { label: "대기열", slide: slideIndex("queue") },
-  { label: "TTS", slide: slideIndex("tts") },
-  { label: "AI", slide: slideIndex("ai") },
-  { label: "날씨", slide: slideIndex("weather") },
-  { label: "출석", slide: slideIndex("checkin") },
-  { label: "주사위", slide: slideIndex("dice") },
-  { label: "환영", slide: slideIndex("welcome") },
-  { label: "작별", slide: slideIndex("goodbye") },
-  { label: "역할", slide: slideIndex("rolePanel") },
-  { label: "음악 패널", slide: slideIndex("musicPanel") },
-];
-
-/** Slides the hero plays on its own, in order. */
-export const AUTOPLAY_SLIDES: readonly number[] = (["play", "nowplaying", "recommend", "queue", "musicPanel", "welcome", "rolePanel"] as const).map(slideIndex);
-
 export interface SidebarChannel {
   name: string;
   voice?: boolean;
