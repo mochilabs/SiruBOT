@@ -13,10 +13,7 @@ import { cn } from "@/lib/utils";
 import {
   BOT_AVATAR,
   EASE_OUT,
-  MEMBER_GROUPS,
-  MEMBER_STATUS,
   type Phase,
-  QUICK_COMMANDS,
   SERVER_NAME,
   type ShowcasePlayerSync,
   SIDEBAR_CATEGORIES,
@@ -27,21 +24,17 @@ import { COMMAND_MENTION } from "./discord-primitives";
 import { Exchange } from "./exchange";
 
 const TYPE_MS = 48;
-const HOLD_AFTER_CLICK_MS = 2400;
-const HOLD_NO_TARGET_MS = 3200;
 
 export interface DiscordCommandAnimationProps {
   activeSlide?: number;
   active?: boolean;
   compactSidebar?: boolean;
   hideSidebar?: boolean;
-  showMembers?: boolean;
   playerSync?: ShowcasePlayerSync;
   scrollProgress?: MotionValue<number>;
   className?: string;
   onSelectSlide?: (index: number) => void;
   onUserInteract?: () => void;
-  onDone?: () => void;
 }
 
 export function DiscordCommandAnimation({
@@ -49,13 +42,11 @@ export function DiscordCommandAnimation({
   active = true,
   compactSidebar = false,
   hideSidebar = false,
-  showMembers = false,
   playerSync,
   scrollProgress,
   className,
   onSelectSlide,
   onUserInteract,
-  onDone,
 }: DiscordCommandAnimationProps) {
   const { featured } = useAnimationTracks();
   const slides = useMemo(
@@ -90,8 +81,6 @@ export function DiscordCommandAnimation({
   const cursorPlacedRef = useRef(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
-  const onDoneRef = useRef(onDone);
-  onDoneRef.current = onDone;
 
   const handleUserInteract = () => {
     setPhase("reply");
@@ -230,11 +219,7 @@ export function DiscordCommandAnimation({
         click();
         setClicked(true);
       });
-      t += HOLD_AFTER_CLICK_MS;
-    } else {
-      t += HOLD_NO_TARGET_MS;
     }
-    at(t, () => onDoneRef.current?.());
 
     return () => timers.forEach(clearTimeout);
   }, [safeIndex, active, shouldReduce, fullText, isEvent, currentSlide.hasTarget, scrollProgress]);
@@ -410,26 +395,6 @@ export function DiscordCommandAnimation({
             )}
           </AnimatePresence>
 
-          <div className="mb-2 flex items-center gap-1 overflow-x-auto">
-            {QUICK_COMMANDS.map((chip) => (
-              <button
-                key={chip.label}
-                type="button"
-                onClick={() => {
-                  onSelectSlide?.(chip.slide);
-                  handleUserInteract();
-                }}
-                className={cn(
-                  "shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  safeIndex === chip.slide
-                    ? "bg-discord-primary text-white"
-                    : "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",
-                )}
-              >
-                {chip.label}
-              </button>
-            ))}
-          </div>
           <div
             ref={composerRef}
             className={cn(
@@ -452,30 +417,6 @@ export function DiscordCommandAnimation({
         </div>
 
       </div>
-
-      {showMembers && (
-        <div className="hidden w-40 shrink-0 flex-col gap-3 overflow-hidden bg-discord-embed p-3 md:flex">
-          {MEMBER_GROUPS.map((group) => (
-            <div key={group.name}>
-              <p className="mb-1 px-1 text-2xs font-bold text-discord-text-muted">{group.name} — {group.members.length}</p>
-              <ul className="space-y-0.5">
-                {group.members.map((member) => (
-                  <li key={member.name} className="flex items-center gap-2 rounded-control-inner px-1 py-1">
-                    <span className="relative shrink-0">
-                      <span className="flex size-6 items-center justify-center rounded-full bg-discord-btn-active text-3xs font-bold text-discord-text">
-                        {member.name.slice(0, 1)}
-                      </span>
-                      <span className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-discord-embed", MEMBER_STATUS[member.status])} aria-hidden />
-                    </span>
-                    <span className={cn("min-w-0 flex-1 truncate text-xs font-semibold", member.status === "offline" ? "text-discord-text-muted" : "text-discord-text")}>{member.name}</span>
-                    {member.role && <span className="shrink-0 rounded-sm bg-discord-btn-active px-1 py-px text-3xs font-bold text-discord-text">{member.role}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      )}
 
       <MockCursor cursor={cursor} />
     </Card>

@@ -17,12 +17,12 @@ export function FreeTile({ className }: { className?: string }) {
 				<br />
 				전부 무료예요
 			</h3>
-			<p className="mt-4 max-w-md break-keep text-base font-medium leading-relaxed text-muted-foreground">
+			<p className="mt-4 max-w-md break-keep text-base font-medium leading-relaxed lg:text-lg text-muted-foreground">
 				오토믹스도, AI 대화도, 움직이는 환영 카드도 돈 내고 여는 기능이 아니에요.
 			</p>
 			<ul className="mt-8 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
 				{FREE_POINTS.map((point) => (
-					<li key={point} className="flex items-center gap-3 text-sm font-medium text-foreground">
+					<li key={point} className="flex items-center gap-3 text-sm font-medium text-foreground lg:text-base">
 						<span className="flex shrink-0 items-center justify-center rounded-control-inner bg-primary-control/15 p-1 text-primary-text">
 							<Check size={14} strokeWidth={3} aria-hidden />
 						</span>
@@ -39,12 +39,12 @@ export function FailoverTile({ reducedMotion, className }: { reducedMotion: bool
 		<m.li variants={TILE_VARIANTS} className={cn("relative flex min-w-0 flex-col justify-between rounded-card bg-surface-1 p-6 sm:p-8", className)}>
 			<Headphones strokeWidth={2} className="absolute right-6 top-6 size-7 text-primary-text sm:right-8 sm:top-8" aria-hidden />
 			<div>
-				<h3 className="font-title break-keep pr-10 text-2xl font-bold leading-[1.2] tracking-[-0.02em] text-foreground">
+				<h3 className="font-title break-keep pr-10 text-2xl font-bold leading-[1.2] lg:text-3xl lg:leading-[1.2] tracking-[-0.02em] text-foreground">
 					음악 서버가 멈춰도
 					<br />
 					노래는 이어져요
 				</h3>
-				<p className="mt-3 break-keep text-sm font-medium leading-relaxed text-muted-foreground">
+				<p className="mt-3 break-keep text-sm font-medium leading-relaxed text-muted-foreground lg:text-base">
 					재생 중인 음악 서버에 문제가 생기면 시루가 다른 서버로 옮겨서, 듣던 곡과 대기열을 그대로 이어 틀어요.
 				</p>
 			</div>

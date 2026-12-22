@@ -32,7 +32,7 @@ const render = (feature: ChapterFeature, step?: number) => (typeof feature.previ
 const STEP_SVH = 44;
 
 function ChapterHeading({ title }: { title: string }) {
-	return <h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl">{title}</h2>;
+	return <h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl lg:text-[3.5rem]">{title}</h2>;
 }
 
 function PinnedChapter({ name, title, features, reverse }: ChapterProps) {
@@ -54,7 +54,7 @@ function PinnedChapter({ name, title, features, reverse }: ChapterProps) {
 	return (
 		<section ref={targetRef} className="relative border-t border-border-subtle" style={{ height: `calc(${totalSlots * STEP_SVH}svh + 100svh)` }}>
 			<div className="sticky top-0 flex h-svh items-center">
-				<div className="mx-auto grid w-full max-w-6xl grid-cols-12 items-center gap-8 px-6 lg:gap-14 lg:px-8">
+				<div className="mx-auto grid w-full max-w-7xl grid-cols-12 items-center gap-8 px-(--page-margin) lg:gap-16">
 					<div className={cn("col-span-5", reverse && "order-2")}>
 						<ChapterHeading title={title} />
 						<ol className="mt-10 space-y-1 border-l border-border-subtle">
@@ -78,9 +78,9 @@ function PinnedChapter({ name, title, features, reverse }: ChapterProps) {
 												isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
 											)}
 										>
-											<span className="block break-keep text-base font-semibold sm:text-lg">{feature.title}</span>
+											<span className="block break-keep text-base font-semibold sm:text-lg lg:text-[1.375rem] lg:leading-snug">{feature.title}</span>
 											<Collapse open={isActive} as="span">
-												<span className="block pt-2 break-keep text-sm font-medium leading-relaxed text-muted-foreground">{feature.description}</span>
+												<span className="block pt-2 break-keep text-sm font-medium lg:text-lg lg:leading-relaxed leading-relaxed text-muted-foreground">{feature.description}</span>
 											</Collapse>
 										</button>
 									</li>
@@ -118,7 +118,7 @@ function PinnedChapter({ name, title, features, reverse }: ChapterProps) {
 function FlowChapter({ name, title, features }: Omit<ChapterProps, "reverse">) {
 	return (
 		<section aria-label={name} className="border-t border-border-subtle py-20 sm:py-28">
-			<div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+			<div className="mx-auto w-full max-w-7xl px-(--page-margin)">
 				<ChapterHeading title={title} />
 				<ol className="mt-10 space-y-16">
 					{features.map((feature) => (

@@ -810,6 +810,7 @@
 @media (min-width: 64rem) {
 	:root {
 		--page-margin: 2rem;
+		--navbar-h: 5rem;
 	}
 }
 

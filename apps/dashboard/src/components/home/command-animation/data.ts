@@ -74,58 +74,6 @@ export const slideConfigs: SlideConfig[] = [
 
 const slideIndex = (id: SlideId) => slideConfigs.findIndex((slide) => slide.id === id);
 
-export const QUICK_COMMANDS: ReadonlyArray<{ label: string; slide: number }> = [
-  { label: "재생", slide: slideIndex("play") },
-  { label: "추천", slide: slideIndex("recommend") },
-  { label: "대기열", slide: slideIndex("queue") },
-  { label: "TTS", slide: slideIndex("tts") },
-  { label: "AI", slide: slideIndex("ai") },
-  { label: "날씨", slide: slideIndex("weather") },
-  { label: "출석", slide: slideIndex("checkin") },
-  { label: "주사위", slide: slideIndex("dice") },
-  { label: "환영", slide: slideIndex("welcome") },
-  { label: "작별", slide: slideIndex("goodbye") },
-  { label: "역할", slide: slideIndex("rolePanel") },
-  { label: "음악 패널", slide: slideIndex("musicPanel") },
-];
-
-/** Slides the hero plays on its own, in order. */
-export const AUTOPLAY_SLIDES: readonly number[] = (["play", "nowplaying", "recommend", "queue", "musicPanel", "welcome", "rolePanel"] as const).map(slideIndex);
-
-export const MEMBER_GROUPS: ReadonlyArray<{
-  name: string;
-  members: ReadonlyArray<{ name: string; status: "online" | "idle" | "dnd" | "offline"; role?: string }>;
-}> = [
-  {
-    name: "운영진",
-    members: [
-      { name: "서누", status: "online", role: "관리자" },
-      { name: "하나", status: "online", role: "운영진" },
-    ],
-  },
-  {
-    name: "DJ",
-    members: [{ name: "민준", status: "idle", role: "DJ" }],
-  },
-  {
-    name: "멤버",
-    members: [
-      { name: "지우", status: "online" },
-      { name: "수아", status: "dnd" },
-      { name: "도윤", status: "online" },
-      { name: "예린", status: "idle" },
-      { name: "시루", status: "online", role: "봇" },
-    ],
-  },
-];
-
-export const MEMBER_STATUS: Record<"online" | "idle" | "dnd" | "offline", string> = {
-  online: "bg-success",
-  idle: "bg-warning",
-  dnd: "bg-destructive",
-  offline: "bg-discord-text-muted/50",
-};
-
 export interface SidebarChannel {
   name: string;
   voice?: boolean;

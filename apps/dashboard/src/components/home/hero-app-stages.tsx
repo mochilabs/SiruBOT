@@ -3,22 +3,43 @@
 import { useEffect, useRef, useState } from "react";
 import { useInView } from "react-intersection-observer";
 import { m, useReducedMotion } from "framer-motion";
-import { LayoutDashboard, MessageSquare } from "lucide-react";
+import { Dices, LayoutDashboard, type LucideIcon, Mic, Music, Sparkles, Tags, UserPlus } from "lucide-react";
 
-import { AUTOPLAY_SLIDES, DiscordCommandAnimation, type ShowcasePlayerSync } from "@/components/home/discord-command-animation";
+import { slideConfigs, type SlideId } from "@/components/home/command-animation/data";
+import { DiscordCommandAnimation, type ShowcasePlayerSync } from "@/components/home/discord-command-animation";
 import { useDemoPlayback } from "@/components/home/hero-demo-playback";
+import { HeroSideCards } from "@/components/home/hero-side-cards";
 import { HeroDashboardStage } from "@/components/home/hero-stage-dashboard";
-import { PILL_SWITCH_GROUP, pillSwitchItem } from "@/components/home/pill-switch";
 import { motionSlow } from "@/components/motion/durations";
+import { useCenteredActive } from "@/hooks/use-centered-active";
 import { useMinWidth } from "@/hooks/use-window-class";
 import { cn } from "@/lib/utils";
 
-const TABS = [
-	{ id: "discord", label: "Discord", icon: MessageSquare },
-	{ id: "dashboard", label: "웹 대시보드", icon: LayoutDashboard },
-] as const;
+type HeroPanel = "discord" | "dashboard";
 
-type HeroStageTab = (typeof TABS)[number]["id"];
+const PANELS: readonly HeroPanel[] = ["discord", "dashboard"];
+
+interface HeroFeature {
+	id: string;
+	label: string;
+	icon: LucideIcon;
+	/** Discord examples that belong to this tab, shown in turn. None means the web dashboard. */
+	slides: readonly SlideId[];
+}
+
+const FEATURES: readonly HeroFeature[] = [
+	{ id: "music", label: "음악", icon: Music, slides: ["nowplaying", "play", "recommend", "queue", "playlist", "musicPanel"] },
+	{ id: "greeting", label: "환영 인사", icon: UserPlus, slides: ["welcome", "goodbye"] },
+	{ id: "roles", label: "역할 패널", icon: Tags, slides: ["rolePanel"] },
+	{ id: "ai", label: "AI 대화", icon: Sparkles, slides: ["ai", "weather"] },
+	{ id: "tts", label: "TTS", icon: Mic, slides: ["tts"] },
+	{ id: "play", label: "놀이", icon: Dices, slides: ["dice", "checkin"] },
+	{ id: "dashboard", label: "웹 대시보드", icon: LayoutDashboard, slides: [] },
+];
+
+const slideIndexOf = (id: SlideId) => slideConfigs.findIndex((config) => config.id === id);
+const panelOf = (feature: HeroFeature): HeroPanel => (feature.slides.length > 0 ? "discord" : "dashboard");
+
 type HeroStagePauseReason = "pointer" | "focus" | "manual";
 
 const ROTATE_MS = 8500;
@@ -30,10 +51,17 @@ const BACK_WIDE = { x: 28, y: -28, scale: 0.985 };
 const BACK_NARROW = { x: 14, y: -14, scale: 0.99 };
 
 export function HeroCompositeStage() {
-	const [tab, setTab] = useState<HeroStageTab>("discord");
-	const [slide, setSlide] = useState<number>(AUTOPLAY_SLIDES[0]!);
+	const [panel, setPanel] = useState<HeroPanel>("discord");
+	const [slide, setSlide] = useState<number>(() => slideIndexOf(FEATURES[0]!.slides[0]!));
 	const [pauseReasons, setPauseReasons] = useState<ReadonlySet<HeroStagePauseReason>>(() => new Set());
-	const tabRefs = useRef(new Map<HeroStageTab, HTMLButtonElement>());
+	const tabRefs = useRef(new Map<string, HTMLButtonElement>());
+	// Each visit to a tab opens its next example. The music tab starts open, so its first is already used.
+	const visitsRef = useRef(new Map<string, number>([[FEATURES[0]!.id, 1]]));
+	const tabRowRef = useRef<HTMLDivElement>(null);
+	const slideId = slideConfigs[slide]!.id;
+	const featureIndex = FEATURES.findIndex((feature) => (panel === "dashboard" ? feature.slides.length === 0 : feature.slides.includes(slideId)));
+	const activeFeature = FEATURES[featureIndex]!;
+	useCenteredActive(tabRowRef, activeFeature.id);
 	const shouldReduce = Boolean(useReducedMotion());
 	const isWide = useMinWidth("sm");
 	const { ref, inView } = useInView({ threshold: 0.2 });
@@ -52,36 +80,41 @@ export function HeroCompositeStage() {
 		});
 	};
 
-	const selectTab = (next: HeroStageTab) => {
-		setTab(next);
+	const showFeature = (feature: HeroFeature) => {
+		setPanel(panelOf(feature));
+		if (feature.slides.length === 0) return;
+		const visit = visitsRef.current.get(feature.id) ?? 0;
+		visitsRef.current.set(feature.id, visit + 1);
+		setSlide(slideIndexOf(feature.slides[visit % feature.slides.length]!));
+	};
+
+	const selectFeature = (feature: HeroFeature) => {
+		showFeature(feature);
 		updatePauseReason("manual", true);
 	};
 
 	useEffect(() => {
 		if (!rotationEnabled || !inView) return undefined;
-		const timer = window.setTimeout(() => {
-			setTab((current) => TABS[(TABS.findIndex((item) => item.id === current) + 1) % TABS.length].id);
-		}, ROTATE_MS);
+		const timer = window.setTimeout(() => showFeature(FEATURES[(featureIndex + 1) % FEATURES.length]!), ROTATE_MS);
 		return () => window.clearTimeout(timer);
-	}, [rotationEnabled, inView, tab]);
+	}, [rotationEnabled, inView, featureIndex]);
 
 	const onTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-		const currentIndex = TABS.findIndex((item) => item.id === tab);
 		const nextIndex =
 			event.key === "ArrowRight"
-				? (currentIndex + 1) % TABS.length
+				? (featureIndex + 1) % FEATURES.length
 				: event.key === "ArrowLeft"
-					? (currentIndex - 1 + TABS.length) % TABS.length
+					? (featureIndex - 1 + FEATURES.length) % FEATURES.length
 					: event.key === "Home"
 						? 0
 						: event.key === "End"
-							? TABS.length - 1
+							? FEATURES.length - 1
 							: null;
 		if (nextIndex === null) return;
 		event.preventDefault();
-		const next = TABS[nextIndex].id;
-		selectTab(next);
-		tabRefs.current.get(next)?.focus();
+		const next = FEATURES[nextIndex]!;
+		selectFeature(next);
+		tabRefs.current.get(next.id)?.focus({ preventScroll: true });
 	};
 
 	const playerSync: ShowcasePlayerSync = {
@@ -99,7 +132,7 @@ export function HeroCompositeStage() {
 	return (
 		<div
 			ref={ref}
-			className="relative mx-auto w-full"
+			className="relative mx-auto w-full xl:max-w-4xl xl:[--hero-card-outset:min(10.75rem,calc((100vw-56rem)/2-1.5rem))] 2xl:max-w-5xl"
 			onPointerEnter={() => updatePauseReason("pointer", true)}
 			onPointerLeave={() => updatePauseReason("pointer", false)}
 			onFocusCapture={() => updatePauseReason("focus", true)}
@@ -113,15 +146,57 @@ export function HeroCompositeStage() {
 				if (event.key !== "Tab") updatePauseReason("manual", true);
 			}}
 		>
+			<div
+				ref={tabRowRef}
+				role="tablist"
+				aria-label="시루 기능 미리보기"
+				onKeyDown={onTabKeyDown}
+				className="relative z-20 mx-auto mb-5 flex w-fit max-w-full gap-1 overflow-x-auto scrollbar-none max-md:pr-6 max-md:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] lg:mb-6"
+			>
+				{FEATURES.map((feature) => {
+					const selected = feature.id === activeFeature.id;
+					return (
+						<button
+							key={feature.id}
+							ref={(node) => {
+								if (node) tabRefs.current.set(feature.id, node);
+								else tabRefs.current.delete(feature.id);
+							}}
+							type="button"
+							role="tab"
+							id={`hero-tab-${feature.id}`}
+							data-active={selected || undefined}
+							aria-selected={selected}
+							aria-controls={`hero-panel-${panelOf(feature)}`}
+							tabIndex={selected ? 0 : -1}
+							onClick={() => selectFeature(feature)}
+							className={cn(
+								"relative inline-flex shrink-0 cursor-pointer items-center gap-2 overflow-hidden whitespace-nowrap rounded-control px-3.5 py-2.5 text-sm font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+								selected ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
+							)}
+						>
+							<feature.icon size={16} aria-hidden />
+							{feature.label}
+							{selected && (
+								<span
+									aria-hidden
+									className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-primary-control"
+									style={rotationEnabled && inView ? { animation: `toast-progress ${ROTATE_MS}ms linear reverse forwards` } : undefined}
+								/>
+							)}
+						</button>
+					);
+				})}
+			</div>
 			<div className="relative h-[30rem] sm:h-[32rem]">
-				{TABS.map((item) => {
-					const isFront = item.id === tab;
+				{PANELS.map((item) => {
+					const isFront = item === panel;
 					return (
 						<m.div
-							key={item.id}
+							key={item}
 							role="tabpanel"
-							id={`hero-panel-${item.id}`}
-							aria-labelledby={`hero-tab-${item.id}`}
+							id={`hero-panel-${item}`}
+							aria-labelledby={`hero-tab-${isFront ? activeFeature.id : FEATURES.find((feature) => panelOf(feature) === item)!.id}`}
 							aria-hidden={!isFront}
 							inert={!isFront}
 							initial={false}
@@ -137,22 +212,14 @@ export function HeroCompositeStage() {
 							)}
 						>
 							<div className={cn("absolute inset-0 transition-opacity duration-slow", !isFront && "opacity-55")}>
-								{item.id === "discord" ? (
+								{item === "discord" ? (
 									<DiscordCommandAnimation
 										activeSlide={slide}
 										active={demoRunning && isFront}
-										showMembers
 										className="h-full w-full max-w-none rounded-none shadow-none ring-0 [&>div.flex-1>div:nth-child(2)]:min-h-0 [&>div.flex-1>div:nth-child(2)]:flex-1 [&>div.flex-1>div:nth-child(2)]:max-h-none"
 										playerSync={playerSync}
 										onSelectSlide={setSlide}
 										onUserInteract={() => updatePauseReason("manual", true)}
-										onDone={() => {
-											if (!demoRunning || !isFront) return;
-											setSlide((current) => {
-												const index = AUTOPLAY_SLIDES.indexOf(current);
-												return AUTOPLAY_SLIDES[(index + 1) % AUTOPLAY_SLIDES.length]!;
-											});
-										}}
 									/>
 								) : (
 									<HeroDashboardStage active={demoRunning && isFront} />
@@ -161,39 +228,7 @@ export function HeroCompositeStage() {
 						</m.div>
 					);
 				})}
-				<div role="tablist" aria-label="시루 미리보기" className={cn(PILL_SWITCH_GROUP, "absolute left-1/2 top-full z-30 mt-4 -translate-x-1/2")} onKeyDown={onTabKeyDown}>
-					{TABS.map((item) => {
-						const selected = item.id === tab;
-						return (
-							<button
-								key={item.id}
-								ref={(node) => {
-									if (node) tabRefs.current.set(item.id, node);
-									else tabRefs.current.delete(item.id);
-								}}
-								type="button"
-								role="tab"
-								id={`hero-tab-${item.id}`}
-								aria-selected={selected}
-								aria-controls={`hero-panel-${item.id}`}
-								tabIndex={selected ? 0 : -1}
-								onClick={() => selectTab(item.id)}
-								className={pillSwitchItem(selected, "bg-surface-2")}
-							>
-								{selected && (
-									<span
-										key={tab}
-										aria-hidden
-										className="absolute inset-0 origin-left bg-accent"
-										style={rotationEnabled && inView ? { animation: `toast-progress ${ROTATE_MS}ms linear reverse forwards` } : undefined}
-									/>
-								)}
-								<item.icon size={14} aria-hidden className="relative" />
-								<span className="relative whitespace-nowrap">{item.label}</span>
-							</button>
-						);
-					})}
-				</div>
+				<HeroSideCards scene={panel === "dashboard" ? "dashboard" : slideId} />
 			</div>
 		</div>
 	);
