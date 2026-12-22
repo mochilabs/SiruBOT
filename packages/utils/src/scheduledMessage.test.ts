@@ -6,6 +6,7 @@ import {
 	formatKstDateTime,
 	parseKstDateTime,
 	parseScheduledMessagePayload,
+	mentionsEveryoneRole,
 	SCHEDULED_MESSAGE_CONTENT_MAX,
 	SCHEDULED_MESSAGE_SETTINGS_DEFAULTS,
 	scheduledMessageContentSchema,
@@ -46,6 +47,11 @@ describe('본문 검증', () => {
 		expect(scheduledMessageContentSchema.safeParse('공지 @everyone 모여요').success).toBe(false);
 		expect(scheduledMessageContentSchema.safeParse('@HERE').success).toBe(false);
 		expect(scheduledMessageContentSchema.safeParse('<@123456789012345678> 안녕').success).toBe(true);
+	});
+
+	it('서버 ID를 역할처럼 쓴 멘션은 @everyone으로 봐요', () => {
+		expect(mentionsEveryoneRole('공지 <@&123456789012345678>', '123456789012345678')).toBe(true);
+		expect(mentionsEveryoneRole('공지 <@&123456789012345678>', '999999999999999999')).toBe(false);
 	});
 
 	it('대시보드 만들기 본문은 일시 형식과 반복 값을 확인해요', () => {

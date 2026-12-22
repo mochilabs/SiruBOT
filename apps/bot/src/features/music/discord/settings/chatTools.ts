@@ -63,6 +63,10 @@ export function ttsEnabledIn(guild: Guild, channelId: string | undefined): boole
 	return resolveChannelToggle(readChannelToggle(guild, 'tts'), channelId);
 }
 
+function ttsUnavailable() {
+	return { notice: `${emoji('error')} TTS 서버에 연결하지 못해서 켤 수 없어요.`, warn: true };
+}
+
 /** Flips only this channel's value; the server default and other channels stay as they are. */
 function toggleTool(tool: ChatToolName) {
 	return async ({ guildId, channelId, services }: SettingsContext) => {
@@ -162,7 +166,7 @@ export const chatToolsActions = {
 			const current = await guildChatPolicy.getTtsSettings(services.guildService, guildId);
 			const next = !resolveChannelToggle(current, channelId);
 			if (next && !services.ttsService.isEnabled()) {
-				return { notice: `${emoji('error')} TTS 서버에 연결하지 못해서 낭독을 켤 수 없어요.`, warn: true };
+				return ttsUnavailable();
 			}
 			await guildChatPolicy.setChannelFeatureEnabled(services.guildService, guildId, 'tts', channelId, next);
 			return undefined;
@@ -178,7 +182,9 @@ export const chatToolsActions = {
 		mode: 'tts',
 		apply: async ({ guildId, services }) => {
 			const current = await guildChatPolicy.getTtsJoinAnnounce(services.guildService, guildId);
+			if (!current && !services.ttsService.isEnabled()) return ttsUnavailable();
 			await guildChatPolicy.setTtsJoinAnnounce(services.guildService, guildId, !current);
+			return undefined;
 		},
 		control: {
 			screen: 'tts',
@@ -190,7 +196,9 @@ export const chatToolsActions = {
 		mode: 'tts',
 		apply: async ({ guildId, services }) => {
 			const current = await guildChatPolicy.getTtsLeaveAnnounce(services.guildService, guildId);
+			if (!current && !services.ttsService.isEnabled()) return ttsUnavailable();
 			await guildChatPolicy.setTtsLeaveAnnounce(services.guildService, guildId, !current);
+			return undefined;
 		},
 		control: {
 			screen: 'tts',
@@ -202,7 +210,9 @@ export const chatToolsActions = {
 		mode: 'tts',
 		apply: async ({ guildId, services }) => {
 			const current = await guildChatPolicy.getTtsAutoJoin(services.guildService, guildId);
+			if (!current && !services.ttsService.isEnabled()) return ttsUnavailable();
 			await guildChatPolicy.setTtsAutoJoin(services.guildService, guildId, !current);
+			return undefined;
 		},
 		control: {
 			screen: 'tts',

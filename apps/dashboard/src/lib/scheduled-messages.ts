@@ -5,7 +5,9 @@ import {
   checkNewScheduledMessage,
   type CreateScheduledMessageInput,
   describeRecurrence,
+  EVERYONE_ROLE_MENTION_MESSAGE,
   formatKstDateTime,
+  mentionsEveryoneRole,
   parseKstDateTime,
   parseScheduledMessagePayload,
   SCHEDULED_MESSAGE_KIND,
@@ -68,6 +70,9 @@ export async function createScheduledMessage(
 ): Promise<ScheduledMessageItem> {
   const runAt = parseKstDateTime(input.runAt);
   if (!runAt) throw new ScheduledMessageRejected("일시가 올바르지 않아요.", "invalid");
+  if (mentionsEveryoneRole(input.content, guildId)) {
+    throw new ScheduledMessageRejected(EVERYONE_ROLE_MENTION_MESSAGE, "invalid");
+  }
   const recurrence = buildRecurrence(input.repeat, runAt);
   const payload: ScheduledMessagePayload = {
     seriesId: crypto.randomUUID(),

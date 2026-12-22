@@ -11,6 +11,8 @@ import {
 	SCHEDULED_MESSAGE_KIND,
 	SCHEDULED_MESSAGE_MISSED_SKIP_MS,
 	SCHEDULED_MESSAGE_SETTINGS_DEFAULTS,
+	EVERYONE_ROLE_MENTION_MESSAGE,
+	mentionsEveryoneRole,
 	scheduledMessageContentSchema,
 	type ActiveScheduledMessage,
 	type Recurrence,
@@ -91,8 +93,8 @@ export class ScheduledMessageService {
 		if (!content.success)
 			throw new AppError('invalid_input', content.error.issues[0]?.message ?? '메시지 내용이 올바르지 않아요.', { ephemeral: true });
 
-		if (content.data.includes(`<@&${input.guildId}>`)) {
-			throw new AppError('invalid_input', '@everyone 멘션은 예약 메시지에 사용할 수 없어요.', { ephemeral: true });
+		if (mentionsEveryoneRole(content.data, input.guildId)) {
+			throw new AppError('invalid_input', EVERYONE_ROLE_MENTION_MESSAGE, { ephemeral: true });
 		}
 
 		const problem = await this.deps.discord.checkChannel(input.guildId, input.channelId);

@@ -37,6 +37,9 @@ export class ReadyEvent extends Listener {
 		await this.container.birthday
 			?.reconcile([...this.container.client.guilds.cache.keys()])
 			.catch((error: unknown) => this.container.logger.warn(`[birthday] 작업 복구 실패: ${error}`));
+		await this.container.ticketService
+			.resumeInterruptedCloses(this.container.client.guilds.cache)
+			.catch((error: unknown) => this.container.logger.error(`[ticket] 중단된 마감 복구 실패: ${error}`));
 	}
 
 	private async printBanner() {
