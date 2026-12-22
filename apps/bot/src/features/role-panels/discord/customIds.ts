@@ -5,3 +5,9 @@ export const rolePanelId = defineCustomId({
 	version: 1,
 	actions: { grant: { buttonId: field.token({ maxLength: 36 }), roleId: field.snowflake() } }
 });
+
+export const rolePanelManageId = defineCustomId({
+	namespace: 'role-panel-manage',
+	version: 1,
+	actions: { select: {}, post: {}, delete: {} }
+});

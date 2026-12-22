@@ -26,3 +26,15 @@ export const onboardingId = defineCustomId({
 		'ai-toggle': { enabled: field.oneOf(['on', 'off']) }
 	}
 });
+
+export const weatherId = defineCustomId({
+	namespace: 'weather',
+	version: 1,
+	actions: { scope: { scope: field.oneOf(['now', 'today', 'tomorrow', 'week']) }, refresh: {} }
+});
+
+export const deliveryId = defineCustomId({
+	namespace: 'delivery',
+	version: 1,
+	actions: { refresh: {} }
+});

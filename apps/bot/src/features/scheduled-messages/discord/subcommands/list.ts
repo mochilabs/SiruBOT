@@ -18,6 +18,7 @@ import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { notice } from '../../../../lib/notice.ts';
 import type { ScheduledMessageEntry } from '../../application/scheduledMessageService.ts';
 import { emoji } from '@sirubot/utils';
+import { announceListId } from '../customIds.ts';
 import { contentSnippet, scheduledMessageListView, scheduledMessageNoticeView } from '../views/scheduledMessageViews.ts';
 
 export const name = 'list';
@@ -30,8 +31,8 @@ export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcomman
 	return sub.setName(name).setNameLocalizations({ ko }).setDescription(descriptionEn).setDescriptionLocalizations({ ko: description });
 }
 
-const SELECT_ID = 'announce-list-select';
-const DELETE_ID = 'announce-list-delete';
+const SELECT_ID = announceListId.encode('select');
+const DELETE_ID = announceListId.encode('delete');
 const SELECT_MAX = 25;
 const V2 = [MessageFlags.IsComponentsV2] as MessageFlags.IsComponentsV2[];
 

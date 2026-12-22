@@ -25,9 +25,10 @@ import {
 	type TtsPronunciationEntry,
 	type TtsPronunciationService
 } from '../application/ttsPronunciation.ts';
+import { ttsDictionaryId } from './customIds.ts';
 
-const SELECT_ID = 'tts-dictionary-remove';
-const ADD_ID = 'tts-dictionary-add';
+const SELECT_ID = ttsDictionaryId.encode('remove');
+const ADD_ID = ttsDictionaryId.encode('add');
 const SELECT_MAX = 25;
 const V2 = [MessageFlags.IsComponentsV2] as MessageFlags.IsComponentsV2[];
 
@@ -101,7 +102,7 @@ export async function openTtsDictionaryPanel(
 				await refresh(removed ? `${emoji('trash')} \`${term}\` 발음을 지웠어요.` : `${emoji('error')} 이미 지워졌거나 없는 단어예요.`);
 				return;
 			}
-			const modalId = `tts-dictionary-${randomUUID()}`;
+			const modalId = ttsDictionaryId.encode('form', { formId: randomUUID() });
 			await component.showModal(
 				new ModalBuilder()
 					.setCustomId(modalId)

@@ -13,17 +13,18 @@ import {
 import { confirmInFollowUp } from '../../../lib/confirmation.ts';
 import { createComponentSession } from '../../../lib/componentSession.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
+import { presentError } from '../../../lib/errorPresenter.ts';
 import { notice } from '../../../lib/notice.ts';
+import { aiMemoryId } from './customIds.ts';
 
 const SESSION_TIME_MS = 10 * 60_000;
 const SESSION_IDLE_MS = 3 * 60_000;
 const SELECT_MAX = 25;
 const OPTION_LABEL_MAX = 100;
 
-export const AI_MEMORY_OPEN_ID = 'ai-memory-open';
-const TOGGLE_ID = 'ai-memory-toggle';
-const CLEAR_ID = 'ai-memory-clear';
-const FORGET_ID = 'ai-memory-forget';
+const TOGGLE_ID = aiMemoryId.encode('toggle');
+const CLEAR_ID = aiMemoryId.encode('clear');
+const FORGET_ID = aiMemoryId.encode('forget');
 
 const CATEGORY_LABELS: Record<MemoryCategory, string> = { facts: '사실', preferences: '선호', commitments: '약속' };
 
@@ -119,8 +120,15 @@ export async function openAiMemoryPanel(interaction: PanelInteraction, deps: AiM
 			if (component.componentType === ComponentType.StringSelect) {
 				const picked = state.entries[Number(component.values[0])];
 				await component.deferUpdate();
-				const removed = picked ? await deps.memory.forgetExact(userId, picked.category, picked.text) : false;
-				await refresh(removed ? `${emoji('trash')} 기억 하나를 지웠어요.` : `${emoji('info')} 이미 지워졌거나 바뀐 기억이에요.`);
+				let banner: string;
+				try {
+					const removed = picked ? await deps.memory.forgetExact(userId, picked.category, picked.text) : false;
+					banner = removed ? `${emoji('trash')} 기억 하나를 지웠어요.` : `${emoji('info')} 이미 지워졌거나 바뀐 기억이에요.`;
+				} catch (error) {
+					deps.logger.error(`[aiMemory] 기억 삭제 실패 (user ${userId}): ${error}`);
+					banner = `${emoji('error')} ${presentError(error, '기억을 지우지 못했어요. 잠시 후 다시 시도해 주세요.').message}`;
+				}
+				await refresh(banner);
 				return;
 			}
 			if (component.customId === TOGGLE_ID) {

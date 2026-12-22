@@ -20,21 +20,17 @@ import { confirmInFollowUp } from '../../../lib/confirmation.ts';
 import { notice } from '../../../lib/notice.ts';
 import { truncateText } from '../../../lib/text.ts';
 import { ttsErrorMessage, type TtsService, type TtsVoice, type TtsVoiceRequester, type TtsVoiceVisibility } from '../application/ttsService.ts';
-import { deleteVoiceOptions, publicVisibilityOptions, TTS_VOICE_VISIBILITY_LABELS } from './ttsVoiceConsent.ts';
+import { ttsVoiceId } from './customIds.ts';
+import { deleteVoiceOptions, publicVisibilityOptions, TTS_VOICE_VISIBILITY_LABELS, voiceLine } from './ttsVoiceConsent.ts';
 
-const SELECT_ID = 'tts-voice-select';
-const EDIT_ID = 'tts-voice-edit';
-const VISIBILITY_ID = 'tts-voice-visibility';
-const DELETE_ID = 'tts-voice-delete';
+const SELECT_ID = ttsVoiceId.encode('select');
+const EDIT_ID = ttsVoiceId.encode('edit');
+const VISIBILITY_ID = ttsVoiceId.encode('visibility');
+const DELETE_ID = ttsVoiceId.encode('delete');
 const SELECT_MAX = 25;
 const NAME_MAX_LENGTH = 40;
 const REFERENCE_TEXT_MAX_LENGTH = 200;
 const V2 = [MessageFlags.IsComponentsV2] as MessageFlags.IsComponentsV2[];
-
-function voiceLine(voice: TtsVoice): string {
-	const visibility = voice.visibility ? TTS_VOICE_VISIBILITY_LABELS[voice.visibility] : '';
-	return `• **${voice.name}** · ${[visibility, voice.languages.join(', ')].filter(Boolean).join(' · ')}\n-# \`${voice.id}\``;
-}
 
 export function voiceManagePanelView(voices: TtsVoice[], selectedId: string | null, banner?: string) {
 	const selected = voices.find((voice) => voice.id === selectedId) ?? null;
@@ -137,7 +133,7 @@ export async function openTtsVoiceManagePanel(
 			}
 
 			if (component.customId === EDIT_ID) {
-				const modalId = `tts-voice-edit-${randomUUID()}`;
+				const modalId = ttsVoiceId.encode('form', { formId: randomUUID() });
 				await component.showModal(
 					new ModalBuilder()
 						.setCustomId(modalId)

@@ -1,6 +1,7 @@
 import { ComponentType } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TtsVoice } from '../application/ttsService.ts';
+import { ttsVoiceId } from './customIds.ts';
 
 const confirmInFollowUpMock = vi.hoisted(() => vi.fn());
 const sessionCallbacks = vi.hoisted(() => ({ onCollect: null as null | ((component: unknown) => Promise<void>) }));
@@ -41,8 +42,8 @@ describe('voiceManagePanelView', () => {
 	it('renders an empty notice without select or action buttons when there are no clones', () => {
 		const json = JSON.stringify(voiceManagePanelView([], null).toJSON());
 		expect(json).toContain('아직 만든 복제 음성이 없어요');
-		expect(json).not.toContain('tts-voice-select');
-		expect(json).not.toContain('tts-voice-delete');
+		expect(json).not.toContain(ttsVoiceId.encode('select'));
+		expect(json).not.toContain(ttsVoiceId.encode('delete'));
 	});
 
 	it('places colon-containing voice IDs in select values and flips the visibility button label', () => {
@@ -83,7 +84,7 @@ describe('openTtsVoiceManagePanel', () => {
 		const deferUpdate = vi.fn(async () => undefined);
 		await sessionCallbacks.onCollect!({
 			componentType: ComponentType.Button,
-			customId: 'tts-voice-visibility',
+			customId: ttsVoiceId.encode('visibility'),
 			deferUpdate
 		});
 		expect(deferUpdate).toHaveBeenCalledTimes(1);
@@ -94,7 +95,7 @@ describe('openTtsVoiceManagePanel', () => {
 		confirmInFollowUpMock.mockResolvedValueOnce({ confirmed: true, finish });
 		await sessionCallbacks.onCollect!({
 			componentType: ComponentType.Button,
-			customId: 'tts-voice-visibility',
+			customId: ttsVoiceId.encode('visibility'),
 			deferUpdate
 		});
 		expect(ttsService.updateVoice).toHaveBeenCalledWith(voice.id, requester, { visibility: 'public' });
@@ -109,7 +110,7 @@ describe('openTtsVoiceManagePanel', () => {
 		const deferUpdate = vi.fn(async () => undefined);
 		await sessionCallbacks.onCollect!({
 			componentType: ComponentType.Button,
-			customId: 'tts-voice-visibility',
+			customId: ttsVoiceId.encode('visibility'),
 			deferUpdate
 		});
 		expect(confirmInFollowUpMock).not.toHaveBeenCalled();
@@ -126,7 +127,7 @@ describe('openTtsVoiceManagePanel', () => {
 		const deferUpdate = vi.fn(async () => undefined);
 		await sessionCallbacks.onCollect!({
 			componentType: ComponentType.Button,
-			customId: 'tts-voice-delete',
+			customId: ttsVoiceId.encode('delete'),
 			deferUpdate
 		});
 		expect(confirmInFollowUpMock).toHaveBeenCalledTimes(1);

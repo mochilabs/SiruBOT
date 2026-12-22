@@ -108,7 +108,7 @@ export default class GamesInteractionHandler extends InteractionHandler {
 	}
 
 	private async askGuess(interaction: ButtonInteraction<'cached'>) {
-		const modalId = `game-guess-${randomUUID()}`;
+		const modalId = gameId.encode('guessForm', { formId: randomUUID() });
 		await interaction.showModal(
 			new ModalBuilder()
 				.setCustomId(modalId)

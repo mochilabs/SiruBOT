@@ -31,3 +31,9 @@ export const giveawaySetupId = defineCustomId({
 		accountDaysInput: {}
 	}
 });
+
+export const giveawayManageId = defineCustomId({
+	namespace: 'giveaway-manage',
+	version: 1,
+	actions: { select: {}, end: {}, cancel: {} }
+});

@@ -7,7 +7,7 @@ import { notice } from '../../../lib/notice.ts';
 import { isOwner } from '../../../lib/owners.ts';
 import { truncateText } from '../../../lib/text.ts';
 import { TtsError, ttsErrorMessage, type TtsVoice, type TtsVoiceVisibility } from '../application/ttsService.ts';
-import { cloneConsentOptions, deleteVoiceOptions, publicVisibilityOptions, TTS_VOICE_VISIBILITY_LABELS } from './ttsVoiceConsent.ts';
+import { cloneConsentOptions, deleteVoiceOptions, publicVisibilityOptions, voiceLine } from './ttsVoiceConsent.ts';
 import { openTtsVoiceManagePanel } from './ttsVoiceManagePanel.ts';
 
 export type TtsVoiceSubcommand = 'clone' | 'edit' | 'delete' | 'list';
@@ -35,11 +35,6 @@ function failFromTts(identifier: string, error: unknown): never {
 function readVisibility(interaction: ChatInputCommandInteraction<'cached'>): TtsVoiceVisibility | undefined {
 	const value = interaction.options.getString('visibility');
 	return value === 'private' || value === 'public' ? value : undefined;
-}
-
-function voiceLine(voice: TtsVoice): string {
-	const visibility = voice.visibility ? TTS_VOICE_VISIBILITY_LABELS[voice.visibility] : '';
-	return `• **${voice.name}** · ${[visibility, voice.languages.join(', ')].filter(Boolean).join(' · ')}\n-# \`${voice.id}\``;
 }
 
 function validateAttachment(attachment: Attachment): void {

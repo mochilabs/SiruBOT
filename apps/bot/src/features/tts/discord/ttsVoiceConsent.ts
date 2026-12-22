@@ -74,3 +74,8 @@ export function deleteVoiceOptions(voice: TtsVoice | undefined, ownedByRequester
 		cancelLabel: '아니요'
 	};
 }
+
+export function voiceLine(voice: TtsVoice): string {
+	const visibility = voice.visibility ? TTS_VOICE_VISIBILITY_LABELS[voice.visibility] : '';
+	return `• **${voice.name}** · ${[visibility, voice.languages.join(', ')].filter(Boolean).join(' · ')}\n-# \`${voice.id}\``;
+}

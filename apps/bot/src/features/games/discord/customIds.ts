@@ -15,6 +15,8 @@ export const gameId = defineCustomId({
 			userId: field.snowflake()
 		},
 		guessOpen: {},
-		guessStart: {}
+		guessStart: {},
+		guessForm: { formId: field.token({ maxLength: 36 }) },
+		ohaasaZodiac: {}
 	}
 });
