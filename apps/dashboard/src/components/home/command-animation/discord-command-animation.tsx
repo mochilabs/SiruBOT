@@ -316,7 +316,7 @@ export function DiscordCommandAnimation({
             </div>
           </div>
 
-          <div className="border-t border-discord-btn-active px-3 py-2.5">
+          <div className="flex h-16 shrink-0 flex-col justify-center border-t border-discord-btn-active px-3">
             <div className="flex items-center gap-1.5 text-2xs font-bold text-discord-voice">
               <span className="size-1.5 rounded-full bg-discord-voice" aria-hidden />
               <span>음성 연결됨</span>
@@ -366,7 +366,7 @@ export function DiscordCommandAnimation({
           </div>
         </div>
 
-        <div className="relative border-t border-discord-btn-active p-3 sm:px-4">
+        <div className="relative flex h-16 shrink-0 flex-col justify-center border-t border-discord-btn-active px-3 sm:px-4">
           <AnimatePresence>
             {showAutocomplete && (
               <m.div

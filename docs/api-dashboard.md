@@ -69,12 +69,22 @@ Rules are defined in `lib/rate-limit.ts`. All windows are one minute.
 | `PLAYER_CONTROL_RATE` | 40 | Web player control commands (`servers/[id]/player/command`) |
 | `HEAVY_WRITE_RATE` | 5 | Channel creation (`jtc/setup`), LLM calls (`custom-commands/draft`, `refine`), greeting image uploads |
 | `UPLOAD_RATE` | 10 | Asset uploads |
-| `PUBLIC_RATE` | 120 | Anonymous requests to public routes, in one shared bucket. Signed-in callers get `READ_RATE` per user |
+| `GUILD_ACCESS_RATE` | 300 | All guild-scoped requests of one user, counted before the Discord permission check |
+| `PUBLIC_RATE` | 120 | Anonymous requests to public routes, per client IP when `CLIENT_IP_HEADER` is set, otherwise in one shared bucket. Signed-in callers get `READ_RATE` per user |
 
 - The limiter is a Redis sliding window. Server time is read inside the Lua script with `TIME`, which removes clock skew between instances.
 - If the Redis script fails, the limiter fails open and logs a warning.
-- Public routes never use request headers as the rate-limit subject, because a client can forge them.
+- Public routes read the client IP only from the header named in `CLIENT_IP_HEADER` (IPv6 is grouped by /64). The front proxy must always overwrite that header, because a client can forge it otherwise. Unset, or with a value that is not an IP, the request falls into the shared bucket.
 - `live/stream` has no rate limit on purpose: it is one long-lived connection, bounded instead by `MAX_STREAMS_PER_USER` (`3` per server instance, `429` when exceeded).
+
+## Request bodies
+
+- `createGuildApiHandler` counts bytes while the body is read and answers `413` past the limit, whatever `Content-Length` says (`lib/limited-body.ts`). The default is 1 MB; upload and greeting card routes set `maxBodyBytes`.
+- A greeting or birthday card may hold at most 3.6 million characters of images in total (`GREETING_IMAGES_MAX_LENGTH`), so that it fits the 4 MB data-api render limit. The check runs on save only; larger cards stored earlier still load.
+
+## Writes need the bot in the server
+
+`manage` routes other than `GET` and `DELETE` answer `409` when the bot is not in the server. Presence means a `GuildLifecycle` row with `leftAt` null, which the bot writes on join and backfills at startup (`apps/bot/src/services/guildLifecycle.ts`).
 
 ## Validation
 

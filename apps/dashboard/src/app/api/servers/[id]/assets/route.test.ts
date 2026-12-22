@@ -16,6 +16,7 @@ const { aggregate, txAggregate, create, putAssetObject, deleteAssetObject, db } 
     deleteAssetObject: vi.fn(async () => undefined),
   };
 });
+vi.mock("@/lib/guild-installed", () => ({ isGuildInstalled: async () => true }));
 vi.mock("@/lib/api-guards", () => ({
   authorizeDashboardAdmin: vi.fn(),
   authorizeGuildManage: vi.fn(async () => ({ ok: true, userId: "user", accessToken: "token" })),

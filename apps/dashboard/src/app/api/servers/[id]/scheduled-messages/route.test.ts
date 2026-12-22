@@ -5,6 +5,7 @@ const { createMock, listMock, settingsMock } = vi.hoisted(() => ({
   listMock: vi.fn(),
   settingsMock: vi.fn(),
 }));
+vi.mock("@/lib/guild-installed", () => ({ isGuildInstalled: async () => true }));
 vi.mock("@/lib/api-guards", () => ({
   authorizeDashboardAdmin: vi.fn(),
   authorizeGuildManage: vi.fn(async () => ({ ok: true, userId: "user", accessToken: "token" })),

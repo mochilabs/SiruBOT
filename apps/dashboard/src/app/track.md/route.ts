@@ -5,9 +5,9 @@ import { fetchChart } from "@/lib/track-chart";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
 	const session = await auth();
-	const limit = publicReadLimit(session?.user?.id);
+	const limit = publicReadLimit(session?.user?.id, request.headers);
 	const limited = await guardRateLimit(rateKey("tracks-get", limit.subject), limit.rule);
 	if (limited) return limited;
 

@@ -3,6 +3,8 @@ import { sanitizeIntents, type OnboardingIntentId } from '@sirubot/utils/onboard
 
 export const FRESH_JOIN_WINDOW_MS = 10 * 60_000;
 
+const BACKFILL_BATCH = 1_000;
+
 export type JoinKind = 'first' | 'rejoin' | 'skip';
 
 export interface GuildLifecycleDeps {
@@ -15,8 +17,14 @@ export interface GuildOnboarding {
 	welcomeMessageId: string | null;
 }
 
+export interface PresentGuild {
+	id: string;
+	joinedAt: Date | null;
+}
+
 export interface GuildLifecycleService {
 	recordJoin(guildId: string, botJoinedAt: Date | null, now?: Date): Promise<JoinKind>;
+	backfillPresent(guilds: readonly PresentGuild[], seenAt: Date): Promise<number>;
 	markOnboarded(guildId: string, at?: Date): Promise<void>;
 	recordLeave(guildId: string, at?: Date): Promise<void>;
 	markFirstUse(guildIds: readonly string[], at: Date): Promise<void>;
@@ -47,6 +55,25 @@ export function createGuildLifecycleService(deps: GuildLifecycleDeps): GuildLife
 				data: { joinedAt: now, leftAt: null, joinCount: { increment: 1 } }
 			});
 			return reopened.count === 1 && fresh ? 'rejoin' : 'skip';
+		},
+
+		// 대시보드는 이 행으로 설치 여부를 판단해요. 행이 생기기 전부터 있던 서버와, 봇이 꺼진 사이 들어온 서버를 채워요.
+		// seenAt 뒤에 기록된 퇴장은 목록을 읽은 다음 나간 서버라 되돌리지 않아요.
+		async backfillPresent(guilds, seenAt) {
+			let changed = 0;
+			for (let start = 0; start < guilds.length; start += BACKFILL_BATCH) {
+				const batch = guilds.slice(start, start + BACKFILL_BATCH);
+				const created = await db.guildLifecycle.createMany({
+					data: batch.map(({ id, joinedAt }) => ({ guildId: id, joinedAt: joinedAt ?? seenAt, joinCount: 1 })),
+					skipDuplicates: true
+				});
+				const reopened = await db.guildLifecycle.updateMany({
+					where: { guildId: { in: batch.map(({ id }) => id) }, leftAt: { lt: seenAt } },
+					data: { leftAt: null, joinCount: { increment: 1 } }
+				});
+				changed += created.count + reopened.count;
+			}
+			return changed;
 		},
 
 		async markOnboarded(guildId, at = new Date()) {

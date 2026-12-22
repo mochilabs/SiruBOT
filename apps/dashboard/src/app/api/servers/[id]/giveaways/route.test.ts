@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { listMock, manageMock } = vi.hoisted(() => ({ listMock: vi.fn(), manageMock: vi.fn() }));
+vi.mock("@/lib/guild-installed", () => ({ isGuildInstalled: async () => true }));
 vi.mock("@/lib/api-guards", () => ({
   authorizeDashboardAdmin: vi.fn(),
   authorizeGuildManage: vi.fn(async () => ({ ok: true, userId: "user", accessToken: "token" })),

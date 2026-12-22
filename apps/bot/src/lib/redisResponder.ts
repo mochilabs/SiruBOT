@@ -1,5 +1,5 @@
 import { pickRpcCorrelation, type RedisEventContract, type RedisRpcContract, type RedisRpcRequest, type RedisRpcResponse } from '@sirubot/utils';
-import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { REDIS_MESSAGE_MAX_AGE_MS, unwrapRedisMessage, type RedisSigning } from '@sirubot/utils/redisEnvelope';
 import type { Guild } from 'discord.js';
 import type { z } from 'zod';
 import { AppError, plainUserMessage, stripCustomEmoji } from './appError.ts';
@@ -8,7 +8,7 @@ import type { RedisLogger, RedisPublisher } from './redisPublisher.ts';
 
 export interface RedisRuntime {
 	logger: RedisLogger;
-	signingKey: string;
+	signing: RedisSigning;
 	publisher: Pick<RedisPublisher, 'publish'>;
 	resolveGuild: (guildId: string) => Guild | undefined;
 }
@@ -50,15 +50,16 @@ export type RedisGlobalResponderHandler<TContract extends RedisRpcContract> = (
 
 function parseMessage<TSchema extends z.ZodType>(
 	raw: string,
+	channel: string,
 	name: string,
 	kind: '요청' | '트리거',
 	schema: TSchema,
 	signed: boolean,
 	runtime: RedisRuntime
 ): z.output<TSchema> | null {
-	const body = signed ? unwrapRedisMessage(runtime.signingKey, raw) : raw;
+	const { body, reason } = signed ? unwrapRedisMessage(runtime.signing, channel, raw) : { body: raw };
 	if (body === null) {
-		runtime.logger.warn(`${name} ${kind} 거부: 서명 검증 실패`);
+		runtime.logger.warn(`${name} ${kind} 거부: 서명 검증 실패 (${reason})`);
 		return null;
 	}
 	let payload: unknown;
@@ -76,6 +77,23 @@ function parseMessage<TSchema extends z.ZodType>(
 	return parsed.data;
 }
 
+// 시계 차이로 앞선 메시지도 유효하므로, 한 메시지가 유효할 수 있는 가장 긴 시간만큼 기억해요.
+const REPLAY_WINDOW_MS = 2 * REDIS_MESSAGE_MAX_AGE_MS;
+
+function createReplayGuard(): (requestId: string) => boolean {
+	const seen = new Map<string, number>();
+	return (requestId) => {
+		const now = Date.now();
+		for (const [id, expiresAt] of seen) {
+			if (expiresAt > now) break;
+			seen.delete(id);
+		}
+		if (seen.has(requestId)) return false;
+		seen.set(requestId, now + REPLAY_WINDOW_MS);
+		return true;
+	};
+}
+
 function errorText(message: RedisResponderOptions<never>['errorMessage'], request: unknown, error: unknown): string {
 	if (typeof message === 'function') {
 		return stripCustomEmoji((message as (request: unknown, error: unknown) => string)(request, error));
@@ -90,16 +108,29 @@ function buildResponder<TContract extends RedisRpcContract>(
 	requiresGuild: boolean
 ): RedisBinding {
 	const label = `${contract.name} 응답`;
+	const firstSeen = createReplayGuard();
 	return {
 		name: contract.name,
 		channel: contract.requestChannel,
 		async handle(raw, runtime) {
 			try {
-				const request = parseMessage(raw, contract.name, '요청', contract.requestSchema, true, runtime) as RedisRpcRequest<TContract> | null;
+				const request = parseMessage(
+					raw,
+					contract.requestChannel,
+					contract.name,
+					'요청',
+					contract.requestSchema,
+					true,
+					runtime
+				) as RedisRpcRequest<TContract> | null;
 				if (!request) return;
 				if (requiresGuild && !runtime.resolveGuild((request as unknown as { guildId: string }).guildId)) return;
 
 				const correlation = pickRpcCorrelation(request);
+				if (!firstSeen(correlation.requestId)) {
+					runtime.logger.warn(`${contract.name} 요청 거부: 이미 처리한 requestId`);
+					return;
+				}
 				const respond = (body: object) => runtime.publisher.publish(contract.responseChannel, { ...correlation, ...body }, label);
 				try {
 					const payload = await run(request, runtime);
@@ -158,7 +189,7 @@ export function createRedisEventListener<TContract extends RedisEventContract>(
 		channel: contract.channel,
 		async handle(raw, runtime) {
 			try {
-				const event = parseMessage(raw, contract.name, '트리거', contract.schema, contract.signed, runtime) as z.output<
+				const event = parseMessage(raw, contract.channel, contract.name, '트리거', contract.schema, contract.signed, runtime) as z.output<
 					TContract['schema']
 				> | null;
 				if (event === null) return;

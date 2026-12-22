@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { fetchDataApi, postDataApi } from "@/lib/data-api/client";
 import { parseUploadedImageFile } from "@/lib/greeting-image";
+import { MULTIPART_OVERHEAD_BYTES } from "@/lib/limited-body";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 import type { BotProfilePatch, BotProfileResponse } from "@/types/bot-profile";
 
@@ -32,6 +33,8 @@ export const PATCH = createGuildApiHandler({
   role: "manage",
   rate: WRITE_RATE,
   key: "bot-profile-patch",
+  // 아바타와 배너를 함께 보낼 수 있어요.
+  maxBodyBytes: 2 * MAX_AVATAR_BYTES + MULTIPART_OVERHEAD_BYTES,
   handler: async ({ guildId, request }) => {
     const form = await request.formData().catch(() => null);
     if (!form) {

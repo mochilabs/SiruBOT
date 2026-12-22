@@ -7,7 +7,7 @@ const DATA = 'dedicated-data-encryption-key-32-chars-min';
 const OLD_DATA = 'previous-data-encryption-key-32-chars-min';
 
 function sealedWith(secret: string, token: string): string {
-	return `enc:v1:${encryptSecret(token, deriveKeyFromSecret(secret))}`;
+	return `enc:v1:${encryptSecret(token, deriveKeyFromSecret(secret)!)}`;
 }
 
 describe('SecretStorage', () => {

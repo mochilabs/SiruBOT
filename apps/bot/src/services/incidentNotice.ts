@@ -1,13 +1,19 @@
 import { INCIDENT_NOTICE_KEY } from '@sirubot/utils';
-import { appendIncidentNotice, incidentNoticeSchema, isIncidentNoticeActive, type IncidentNotice } from '@sirubot/utils/incidentNotice';
-import { unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import {
+	appendIncidentNotice,
+	INCIDENT_NOTICE_MAX_AGE_MS,
+	incidentNoticeSchema,
+	isIncidentNoticeActive,
+	type IncidentNotice
+} from '@sirubot/utils/incidentNotice';
+import { unwrapRedisMessage, type RedisSigning } from '@sirubot/utils/redisEnvelope';
 import type { AppLogger } from '../lib/appLogger.ts';
 
 export const INCIDENT_NOTICE_CACHE_MS = 30_000;
 
 export interface IncidentNoticeDeps {
 	getRedisStore: () => { getCacheValue(key: string): Promise<string | null> } | undefined;
-	signingKey: string;
+	signing: RedisSigning;
 	logger: AppLogger;
 	now?: () => number;
 }
@@ -25,9 +31,9 @@ export function createIncidentNoticeService(deps: IncidentNoticeDeps): IncidentN
 	async function load(): Promise<IncidentNotice | null> {
 		const raw = await deps.getRedisStore()?.getCacheValue(INCIDENT_NOTICE_KEY);
 		if (!raw) return null;
-		const body = unwrapRedisMessage(deps.signingKey, raw);
+		const { body, reason } = unwrapRedisMessage(deps.signing, INCIDENT_NOTICE_KEY, raw, { maxAgeMs: INCIDENT_NOTICE_MAX_AGE_MS, now: now() });
 		if (body === null) {
-			deps.logger.warn('장애 공지 서명 검증에 실패했어요. 무시해요.');
+			deps.logger.warn(`장애 공지 서명 검증에 실패했어요 (${reason}). 무시해요.`);
 			return null;
 		}
 		try {

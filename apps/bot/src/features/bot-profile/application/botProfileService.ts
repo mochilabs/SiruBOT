@@ -1,3 +1,4 @@
+import type { RedisSigning } from '@sirubot/utils/redisEnvelope';
 import { botProfilePendingKey, botProfileStateEvent, type BotProfileStatePayload } from '@sirubot/utils';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
 import { Guild, PermissionFlagsBits } from 'discord.js';
@@ -45,7 +46,7 @@ interface PendingPayload {
 
 export interface BotProfileServiceDeps {
 	logger: AppLogger;
-	signingKey: string;
+	signing: RedisSigning;
 	publisher: Pick<RedisPublisher, 'publish'>;
 	getRedisStore: () => Pick<RedisStore, 'getCacheValue' | 'deleteCacheValue'> | undefined;
 	getGuild: (guildId: string) => Guild | undefined;
@@ -80,7 +81,7 @@ export class BotProfileService {
 		const payload = await consumeSignedPendingJson<PendingPayload>(
 			publish,
 			botProfilePendingKey(guildId),
-			this.deps.signingKey,
+			this.deps.signing,
 			this.deps.logger,
 			`봇 프로필 (guild ${guildId})`
 		);

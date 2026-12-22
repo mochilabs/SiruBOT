@@ -131,7 +131,7 @@ export function AddTrackModal({
 												className="shrink-0 rounded-control"
 											/>
 											<div className="min-w-0 flex-1">
-												{track.youtubeUrl ? (
+												{/^https?:\/\//i.test(track.youtubeUrl ?? "") ? (
 													<a
 														href={track.youtubeUrl}
 														target="_blank"

@@ -1,5 +1,6 @@
 // SSRF guard for server-side fetches of user-supplied URLs (node-only).
 import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import { Agent, buildConnector } from 'undici';
 import { assertPublicHost, isInternalHost, normalizeHostKey } from './publicHost.js';
 
@@ -28,8 +29,10 @@ const ssrfGuardAgent = new Agent({
 				// 듀얼스택이면 IPv4 우선 — 기본 동작과 비슷한 도달성을 유지해요
 				const pick = addresses.find((a) => a.family === 4) ?? addresses[0];
 				if (!pick) throw new Error('호스트를 찾지 못했어요.');
-				// SNI·인증서 검증은 원래 hostname 기준을 유지해요
-				connect({ ...options, hostname: pick.address, servername: options.servername ?? normalizeHostKey(options.hostname) }, callback);
+				// SNI·인증서 검증은 원래 hostname 기준을 유지해요. IP 주소는 SNI로 보낼 수 없어요 (RFC 6066).
+				const host = normalizeHostKey(options.hostname);
+				const servername = options.servername ?? (isIP(host) ? undefined : host);
+				connect({ ...options, hostname: pick.address, servername }, callback);
 			})
 			.catch((error) => callback(error instanceof Error ? error : new Error(String(error)), null));
 	}

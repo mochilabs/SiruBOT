@@ -45,6 +45,10 @@ const redisEnvSchema = z.object({
   REDIS_URL: z.string().optional(),
 });
 
+const clientIpEnvSchema = z.object({
+  CLIENT_IP_HEADER: z.string().trim().optional(),
+});
+
 const databaseEnvSchema = z.object({
   DATABASE_URL: z.string().optional(),
 });
@@ -83,6 +87,10 @@ export function getDashboardAdminIdsRaw(): string {
 
 export function getRedisUrl(): string | undefined {
   return redisEnvSchema.parse(process.env).REDIS_URL;
+}
+
+export function getClientIpHeader(): string | undefined {
+  return clientIpEnvSchema.parse(process.env).CLIENT_IP_HEADER || undefined;
 }
 
 export function getDatabaseUrl(): string | undefined {

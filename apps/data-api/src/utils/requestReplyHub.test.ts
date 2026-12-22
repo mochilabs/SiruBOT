@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { defineRedisRpc, type ManagedRedisSubscriberOptions } from '@sirubot/utils';
-import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { createRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { sharedCache } from './cache.ts';
 import { createRequestReplyHub } from './requestReplyHub.ts';
 
@@ -139,10 +139,13 @@ describe('createRequestReplyHub', () => {
 		expect(binding?.channel).toBe('test:response');
 
 		binding?.onMessage(reply(REQUEST_ID), 'test:response');
-		expect(logger.warn).toHaveBeenCalledWith('Rejected test response with invalid signature');
+		expect(logger.warn).toHaveBeenCalledWith('Rejected test response with invalid signature (malformed)');
 		expect(hub.status().pending).toBe(1);
 
-		binding?.onMessage(wrapRedisMessage('shared-key', { requestId: REQUEST_ID, guildId: GUILD_ID }), 'test:response');
+		binding?.onMessage(
+			wrapRedisMessage(createRedisSigning('shared-key'), 'test:response', { requestId: REQUEST_ID, guildId: GUILD_ID }),
+			'test:response'
+		);
 		await expect(promise).resolves.toEqual({ ok: true });
 	});
 

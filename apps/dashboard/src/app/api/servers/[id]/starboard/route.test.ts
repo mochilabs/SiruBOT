@@ -7,6 +7,7 @@ const { guildUpsert, settingsUpsert, settingsFind, notify, forwardGet } = vi.hoi
   notify: vi.fn(async () => undefined),
   forwardGet: vi.fn(),
 }));
+vi.mock("@/lib/guild-installed", () => ({ isGuildInstalled: async () => true }));
 vi.mock("@/lib/api-guards", () => ({
   authorizeDashboardAdmin: vi.fn(),
   authorizeGuildManage: vi.fn(async () => ({ ok: true, userId: "user", accessToken: "token" })),

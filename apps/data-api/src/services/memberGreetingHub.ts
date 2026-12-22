@@ -5,7 +5,7 @@ import {
 	memberGreetingTestStateSchema,
 	type GreetingTestResult
 } from '@sirubot/utils';
-import { resolveRedisSigningKey, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { resolveRedisSigning, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 
 import { sharedCache } from '../utils/cache.ts';
 import { getLogger } from '../utils/logger.ts';
@@ -44,10 +44,10 @@ export function handleMemberGreetingStateMessage(message: string, channel: strin
 	const guildId = channel.slice(MEMBER_GREETING_STATE_CHANNEL_PREFIX.length);
 	if (!guildId) return;
 
-	// Read signing key per message so tests can swap env; reject unsigned frames when set.
-	const body = unwrapRedisMessage(resolveRedisSigningKey(process.env), message);
+	// Read signing config per message so tests can swap env; reject unsigned frames when set.
+	const { body, reason } = unwrapRedisMessage(resolveRedisSigning(process.env), channel, message);
 	if (body === null) {
-		logger.warn(`Rejected member greeting state from ${channel} with invalid signature`);
+		logger.warn(`Rejected member greeting state from ${channel} with invalid signature (${reason})`);
 		return;
 	}
 

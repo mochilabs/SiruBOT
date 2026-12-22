@@ -18,6 +18,10 @@ export class ReadyEvent extends Listener {
 		// once: true는 CoreReady와 Piece.unload() 경합(UNLOADED_PIECE)이 날 수 있어 수동 비활성화해요.
 		this.enabled = false;
 
+		// 배너를 그리는 사이 새로 들어온 서버는 guildCreate가 환영 메시지와 함께 처리해요.
+		const seenAt = new Date();
+		const presentGuilds = this.container.client.guilds.cache.map(({ id, joinedAt }) => ({ id, joinedAt: joinedAt ?? null }));
+
 		await this.printBanner().catch((error) => this.container.logger.error('Failed to print banner:', error));
 
 		const shard = this.container.shardInfo;
@@ -27,6 +31,9 @@ export class ReadyEvent extends Listener {
 		this.container.botActivity.start();
 		this.container.usageRecorder.start();
 		this.container.guildJobScheduler.start();
+		await this.container.guildLifecycle
+			.backfillPresent(presentGuilds, seenAt)
+			.catch((error: unknown) => this.container.logger.error(`[onboarding] 서버 가입 기록 채우기 실패: ${error}`));
 		await this.container.birthday
 			?.reconcile([...this.container.client.guilds.cache.keys()])
 			.catch((error: unknown) => this.container.logger.warn(`[birthday] 작업 복구 실패: ${error}`));

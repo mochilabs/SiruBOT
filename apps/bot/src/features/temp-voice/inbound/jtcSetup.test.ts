@@ -1,3 +1,4 @@
+import { createRedisSigning } from '@sirubot/utils/redisEnvelope';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { setupMarkerChannel } = vi.hoisted(() => ({ setupMarkerChannel: vi.fn() }));
@@ -12,7 +13,12 @@ const request = { requestId: REQUEST_ID, guildId: '123', userId: '456', category
 function run(raw = JSON.stringify(request)) {
 	const publish = vi.fn();
 	const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
-	const done = createJtcSetupResponder().handle(raw, { logger, signingKey: '', publisher: { publish }, resolveGuild: () => ({}) as never });
+	const done = createJtcSetupResponder().handle(raw, {
+		logger,
+		signing: createRedisSigning(''),
+		publisher: { publish },
+		resolveGuild: () => ({}) as never
+	});
 	return { publish, logger, done };
 }
 
@@ -50,12 +56,12 @@ describe('JTC 셋업 응답자', () => {
 		const publish = vi.fn();
 		const runtime = {
 			logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-			signingKey: '',
+			signing: createRedisSigning(''),
 			publisher: { publish },
 			resolveGuild: () => ({}) as never
 		};
 		const first = binding.handle(JSON.stringify(request), runtime);
-		await binding.handle(JSON.stringify(request), runtime);
+		await binding.handle(JSON.stringify({ ...request, requestId: 'd9d3a1b2-4e5f-4a6b-8c7d-2b1e3f4a5c62' }), runtime);
 		expect(publish.mock.calls[0][1].error).toBe('이전 마커 채널 설정 요청을 처리 중이에요. 잠시 후 다시 시도해 주세요.');
 		release('1');
 		await first;

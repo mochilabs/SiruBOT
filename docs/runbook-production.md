@@ -19,7 +19,7 @@ Architecture and contracts are in `./architecture.md`; the cross-app environment
 
 - Without `SHARD_MANAGER_URL` the bot exits immediately, and with it set, `AUTH_KEY` is also required (`apps/bot/src/core/shardIdentity.ts`). Development mode runs standalone on shard 0 and skips both checks.
 - data-api, storage and notifier refuse to start without their auth key (`<APP>_AUTH_KEY ?? AUTH_KEY`).
-- With `NODE_ENV=production`, bot, data-api and notifier also refuse to start unless `REDIS_AUTH_KEY` or `AUTH_KEY` is set: it signs Redis messages, and unsigned messages would let anyone with Redis access drive the bot (`resolveRedisSigningKey` in `packages/utils/src/redisEnvelope.ts`).
+- With `NODE_ENV=production`, bot, data-api and notifier also refuse to start unless `REDIS_AUTH_KEY` or `AUTH_KEY` is set: it signs Redis messages, and unsigned messages would let anyone with Redis access drive the bot (`resolveRedisSigning` in `packages/utils/src/redisEnvelope.ts`).
 - The bot requests the privileged Message Content intent unless `DISCORD_MESSAGE_CONTENT_INTENT=false`. Without Developer Portal approval Discord closes the gateway with 4014 and the bot stays offline, so set it to `false` until the intent is granted. With it off, mention AI chat and slash commands still work; channel context, counting, prefix commands, chat TTS, embed fix, quote, emoji enlarge, starboard keywords and purge filters only see messages that mention the bot.
 
 ## Moving to a new database
@@ -36,11 +36,38 @@ If the copy or the migrations fail, drop and recreate the new database before ru
 
 ## Rolling updates and shard incidents
 
+- When a release first includes the `GuildLifecycle` backfill, deploy the bot before the dashboard. The dashboard treats a server without an open `GuildLifecycle` row as "bot not installed" and refuses settings writes, and the bot fills in missing rows when it becomes ready.
 - On `NoShardsAvailableError` the bot retries identify forever, every `SHARD_IDENTIFY_RETRY_MS` (default 5 s, minimum 1 s), waiting for the old process to release its slot (`apps/bot/src/core/shardIdentity.ts`, `apps/bot/src/lib/config.ts`). An empty assignment during a rolling update is normal.
 - `ShardClient.identify()` retries failed connections up to 10 attempts using 1 s–30 s equal-jitter backoff and times out waiting for `IDENTIFY_ACK` after 10 s (`packages/shardclient/src/client.ts`).
 - After a dropped connection the client reconnects with 1 s–30 s equal-jitter exponential backoff (`packages/shardclient/src/client.ts`).
 - Right after a bot restarts, dashboard channel, role and player requests can fail with 502 `bot_timeout` for a few seconds. The bot subscribes to Redis before it logs in, and until a guild is in its cache the responder ignores requests for it (only the process that owns a guild may reply), so data-api waits out its timeout (`apps/bot/src/lib/redisResponder.ts`, `apps/data-api/src/services/guildDataHub.ts`). This is expected and clears once the guilds arrive.
 - shardmanager tracks assignments and failures with `ShardRegistry` and reports them through `DiscordNotifier` to `DISCORD_WEBHOOK_URL` (`apps/shardmanager/src/server.ts`).
+
+## Redis message signing: modes and key rotation
+
+bot, data-api and notifier read `REDIS_ENVELOPE_MODE`. Any other value than the three below stops the app at startup.
+
+| Mode | Sends | Accepts |
+|---|---|---|
+| `compat` (default) | v1 | v1, v2 |
+| `v2` | v2 | v1, v2 |
+| `strict` | v2 | v2 only |
+
+A v1 signature covers only the body, so a captured message can be sent again later or on another channel. A v2 signature also covers the channel and the time: messages older than 60 seconds are rejected, and pending keys and the incident notice have their own longer limits. Replays are blocked only once every app runs `strict`.
+
+1. Deploy a release that supports v2 to all three apps and leave the mode unset.
+2. When no older release is running, set `REDIS_ENVELOPE_MODE=v2` on all three. The order does not matter.
+3. When all three run `v2`, set `strict` on all three. An incident notice posted before step 2 becomes unreadable, so post it again if it is still needed.
+
+- Before rolling back to a release without v2 support, set the mode back to `compat` everywhere. Older releases cannot read v2 messages.
+- v2 compares clocks between hosts. Keep them synchronized (NTP). `(expired)` in a rejection log means a stale message or clock drift, `(legacy)` means an app still sends v1 to a `strict` one, and `(signature)` means the keys differ.
+- The bot runs a given `requestId` only once within two minutes, in every mode.
+
+To rotate the signing key without dropping messages, change all three apps at each step (when `REDIS_AUTH_KEY` is unset, the current key is `AUTH_KEY`):
+
+1. Keep the current key in `REDIS_AUTH_KEY` and put the new key in `REDIS_AUTH_KEY_PREVIOUS`. Every app now accepts both.
+2. Swap them: the new key in `REDIS_AUTH_KEY`, the old one in `REDIS_AUTH_KEY_PREVIOUS`.
+3. Remove `REDIS_AUTH_KEY_PREVIOUS`.
 
 ## Shutdown order
 

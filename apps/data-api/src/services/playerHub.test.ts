@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { createRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { getPlayerState, handlePlayerStateMessage, subscribeSse } from './playerHub.ts';
 
 const SIGNING_KEY = 'player-hub-test-key';
@@ -100,13 +100,21 @@ describe('서명 검증', () => {
 	});
 
 	it('올바른 키로 서명된 프레임은 받아들여요', () => {
-		const signed = wrapRedisMessage(SIGNING_KEY, JSON.parse(frame({ guildId: 'signed-guild' })));
+		const signed = wrapRedisMessage(
+			createRedisSigning(SIGNING_KEY),
+			'sirubot:player:signed-guild',
+			JSON.parse(frame({ guildId: 'signed-guild' }))
+		);
 		handlePlayerStateMessage(signed, 'sirubot:player:signed-guild');
 		expect(getPlayerState('signed-guild')?.trackTitle).toBe('곡');
 	});
 
 	it('다른 키로 서명된 프레임도 거부해요', () => {
-		const signed = wrapRedisMessage('다른-키', JSON.parse(frame({ guildId: 'wrongkey-guild' })));
+		const signed = wrapRedisMessage(
+			createRedisSigning('다른-키'),
+			'sirubot:player:wrongkey-guild',
+			JSON.parse(frame({ guildId: 'wrongkey-guild' }))
+		);
 		handlePlayerStateMessage(signed, 'sirubot:player:wrongkey-guild');
 		expect(getPlayerState('wrongkey-guild')).toBeNull();
 	});

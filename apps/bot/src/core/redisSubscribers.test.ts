@@ -1,3 +1,4 @@
+import { createRedisSigning } from '@sirubot/utils/redisEnvelope';
 import type { ManagedRedisSubscriberOptions } from '@sirubot/utils';
 import { describe, expect, it, vi } from 'vitest';
 import type { RedisBinding } from '../lib/redisResponder.ts';
@@ -50,7 +51,7 @@ describe('createSharedRedisSubscriber', () => {
 		const start = vi.fn(async () => undefined);
 		const stop = vi.fn(async () => undefined);
 		const log = logger();
-		const runtime = { logger: log, signingKey: '', publisher: { publish: vi.fn() }, resolveGuild: () => undefined };
+		const runtime = { logger: log, signing: createRedisSigning(''), publisher: { publish: vi.fn() }, resolveGuild: () => undefined };
 		const entry = createSharedRedisSubscriber({
 			name: '대시보드 연동',
 			logger: log,

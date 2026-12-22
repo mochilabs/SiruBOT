@@ -7,7 +7,7 @@ import { guardRateLimit, publicReadLimit, rateKey } from "@/lib/rate-limit";
 
 export async function GET(request: Request) {
 	const session = await auth();
-	const limit = publicReadLimit(session?.user?.id);
+	const limit = publicReadLimit(session?.user?.id, request.headers);
 	const limited = await guardRateLimit(rateKey("ohaasa-history", limit.subject), limit.rule);
 	if (limited) return limited;
 

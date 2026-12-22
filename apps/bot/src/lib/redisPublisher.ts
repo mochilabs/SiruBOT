@@ -1,4 +1,4 @@
-import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { wrapRedisMessage, type RedisSigning } from '@sirubot/utils/redisEnvelope';
 
 export interface RedisLogger {
 	info(msg: string): void;
@@ -13,7 +13,7 @@ export interface RawRedisPublisher {
 
 export interface RedisPublisherOptions {
 	getStore: () => RawRedisPublisher | undefined;
-	signingKey: string;
+	signing: RedisSigning;
 	logger: RedisLogger;
 }
 
@@ -26,6 +26,6 @@ export class RedisPublisher {
 			this.options.logger.warn(`${label} 퍼블리시를 위한 redisStore가 없어요`);
 			return;
 		}
-		store.publish(channel, wrapRedisMessage(this.options.signingKey, payload), label);
+		store.publish(channel, wrapRedisMessage(this.options.signing, channel, payload), label);
 	}
 }

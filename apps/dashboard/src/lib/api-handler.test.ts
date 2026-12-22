@@ -9,6 +9,7 @@ import {
 	authorizeUser,
 	deniedGuildManage,
 } from "@/lib/api-guards";
+import { isGuildInstalled } from "@/lib/guild-installed";
 import { guardRateLimit } from "@/lib/rate-limit";
 
 import { createGuildApiHandler } from "./api-handler";
@@ -25,6 +26,8 @@ vi.mock("@/lib/api-guards", async () => {
 		deniedUser: vi.fn(denied("user")),
 	};
 });
+
+vi.mock("@/lib/guild-installed", () => ({ isGuildInstalled: vi.fn() }));
 
 vi.mock("@/lib/rate-limit", () => ({
 	guardRateLimit: vi.fn().mockResolvedValue(null),
@@ -51,6 +54,7 @@ beforeEach(() => {
 	vi.mocked(authorizeUser).mockResolvedValue({ ok: true, userId: "user-1" });
 	vi.mocked(authorizeDashboardAdmin).mockResolvedValue({ ok: true, userId: "user-1" });
 	vi.mocked(guardRateLimit).mockResolvedValue(null);
+	vi.mocked(isGuildInstalled).mockResolvedValue(true);
 });
 
 describe("createGuildApiHandler — 게이트 순서", () => {
@@ -207,5 +211,121 @@ describe("createGuildApiHandler — 본문 스키마", () => {
 		const res = await route(makeRequest(), { params: Promise.resolve({ id: "guild-1", cmdId: "cmd-9" }) });
 
 		await expect(res.json()).resolves.toEqual({ guildId: "guild-1", token: "token-1", extra: "cmd-9" });
+	});
+});
+
+describe("createGuildApiHandler — 봇이 없는 서버", () => {
+	const requestWith = (method: string) => new Request("http://localhost/api/test", { method });
+	const run = async (role: "manage" | "member", method: string) => {
+		vi.mocked(isGuildInstalled).mockResolvedValue(false);
+		const handler = vi.fn().mockResolvedValue(NextResponse.json({ ok: true }));
+		const res = await createGuildApiHandler({ role, rate: null, handler })(requestWith(method), guildContext);
+		return { res, handler };
+	};
+
+	it.each(["POST", "PUT", "PATCH"])("관리자의 %s는 409로 막고 핸들러를 부르지 않아요", async (method) => {
+		const { res, handler } = await run("manage", method);
+		expect(res.status).toBe(409);
+		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it.each(["GET", "DELETE"])("조회와 삭제(%s)는 그대로 돼요", async (method) => {
+		const { res } = await run("manage", method);
+		expect(res.status).toBe(200);
+		expect(isGuildInstalled).not.toHaveBeenCalled();
+	});
+
+	it("설치 확인이 실패하면 한국어 500이에요", async () => {
+		vi.mocked(isGuildInstalled).mockRejectedValueOnce(new Error("db down"));
+		const handler = vi.fn();
+		const res = await createGuildApiHandler({ role: "manage", rate: null, handler })(requestWith("POST"), guildContext);
+		expect(res.status).toBe(500);
+		expect((await res.json()).error).toContain("다시 시도해 주세요");
+		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it("멤버 권한 라우트는 확인하지 않아요", async () => {
+		const { res } = await run("member", "POST");
+		expect(res.status).toBe(200);
+	});
+});
+
+describe("createGuildApiHandler — 본문 크기", () => {
+	const LIMIT = 64;
+
+	function streamedRequest(totalBytes: number) {
+		const chunk = new Uint8Array(16).fill(0x20);
+		let sent = 0;
+		const body = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				if (sent >= totalBytes) return controller.close();
+				sent += chunk.byteLength;
+				controller.enqueue(chunk);
+			},
+		});
+		const init: RequestInit & { duplex: "half" } = { method: "POST", body, duplex: "half" };
+		return { request: new Request("http://localhost/api/test", init), sentBytes: () => sent };
+	}
+
+	it("길이 헤더 없이 온 큰 본문은 끝까지 읽지 않고 413이에요", async () => {
+		const handler = vi.fn().mockResolvedValue(NextResponse.json({ ok: true }));
+		const route = createGuildApiHandler({ role: "manage", rate: null, schema: z.object({ a: z.string() }), maxBodyBytes: LIMIT, handler });
+		const { request, sentBytes } = streamedRequest(1_000_000);
+		const res = await route(request, guildContext);
+		expect(res.status).toBe(413);
+		expect(handler).not.toHaveBeenCalled();
+		expect(sentBytes()).toBeLessThan(1_000);
+	});
+
+	it("핸들러가 직접 읽는 업로드도 한도를 넘으면 413이에요", async () => {
+		const route = createGuildApiHandler({
+			role: "manage",
+			rate: null,
+			maxBodyBytes: LIMIT,
+			handler: async ({ request }) => {
+				const form = await request.formData().catch(() => null);
+				return NextResponse.json({ ok: form !== null }, { status: form ? 200 : 400 });
+			},
+		});
+		const form = new FormData();
+		form.append("file", new File([new Uint8Array(1_000)], "a.png", { type: "image/png" }));
+		expect((await route(new Request("http://localhost/api/test", { method: "POST", body: form }), guildContext)).status).toBe(413);
+	});
+
+	it("Next가 Proxy로 감싼 요청의 본문도 읽어요", async () => {
+		const original = new Request("http://localhost/api/test", { method: "POST", body: JSON.stringify({ a: "ok" }) });
+		const proxied = new Proxy(original, {
+			get(target, key) {
+				const value = Reflect.get(target, key, target);
+				return typeof value === "function" ? value.bind(target) : value;
+			},
+		});
+		const handler = vi.fn().mockResolvedValue(NextResponse.json({ ok: true }));
+		const route = createGuildApiHandler({ role: "manage", rate: null, schema: z.object({ a: z.string() }), handler });
+		expect((await route(proxied, guildContext)).status).toBe(200);
+		expect(handler).toHaveBeenCalledWith(expect.objectContaining({ data: { a: "ok" } }));
+	});
+
+	it("Content-Length가 한도보다 크면 읽기 전에 막아요", async () => {
+		const handler = vi.fn();
+		const request = new Request("http://localhost/api/test", { method: "POST", body: "{}", headers: { "content-length": "100000" } });
+		expect((await createGuildApiHandler({ role: "manage", rate: null, maxBodyBytes: LIMIT, handler })(request, guildContext)).status).toBe(413);
+		expect(handler).not.toHaveBeenCalled();
+		expect(request.bodyUsed).toBe(false);
+	});
+
+	it("한도 안의 업로드는 그대로 읽혀요", async () => {
+		const route = createGuildApiHandler({
+			role: "manage",
+			rate: null,
+			handler: async ({ request }) => {
+				const file = (await request.formData()).get("file") as File;
+				return NextResponse.json({ size: file.size, name: file.name });
+			},
+		});
+		const form = new FormData();
+		form.append("file", new File([new Uint8Array(100_000)], "a.png", { type: "image/png" }));
+		const res = await route(new Request("http://localhost/api/test", { method: "POST", body: form }), guildContext);
+		await expect(res.json()).resolves.toEqual({ size: 100_000, name: "a.png" });
 	});
 });

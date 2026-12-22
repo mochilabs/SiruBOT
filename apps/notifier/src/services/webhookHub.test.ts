@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL, SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL } from '@sirubot/utils';
-import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
+import { createRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { SocialWebhookHub } from './webhookHub.ts';
 import type { NotifierRedis } from './redis.ts';
 
-const SIGNING_KEY = 'signing-key';
+const SIGNING = createRedisSigning('signing-key');
 const REQUEST = {
 	requestId: 'd7a1f3c5-2b8e-4a9d-8f61-3c2b5e7a9d41',
 	guildId: '123456789012345678',
@@ -41,7 +41,7 @@ function makeHub(withRedis = true): SocialWebhookHub {
 		})
 	};
 	const redis = { getClient: () => (withRedis ? fakeClient : null) } as unknown as NotifierRedis;
-	return new SocialWebhookHub(redis, SIGNING_KEY, withRedis ? 'redis://notifier.test:6379' : undefined);
+	return new SocialWebhookHub(redis, SIGNING, withRedis ? 'redis://notifier.test:6379' : undefined);
 }
 
 describe('SocialWebhookHub', () => {
@@ -63,9 +63,9 @@ describe('SocialWebhookHub', () => {
 		const pending = hub.requestWebhookCreate(REQUEST);
 		await vi.advanceTimersByTimeAsync(10);
 		expect(fakeRedis.state.published).toHaveLength(1);
-		expect(fakeRedis.state.published[0]).toBe(wrapRedisMessage(SIGNING_KEY, REQUEST));
+		expect(fakeRedis.state.published[0]).toBe(wrapRedisMessage(SIGNING, SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL, REQUEST));
 		fakeRedis.state.responseHandler?.(
-			wrapRedisMessage(SIGNING_KEY, {
+			wrapRedisMessage(SIGNING, SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL, {
 				requestId: REQUEST.requestId,
 				guildId: REQUEST.guildId,
 				webhookId: '0192837465f1e2d3c4',
@@ -81,7 +81,7 @@ describe('SocialWebhookHub', () => {
 		const pending = hub.requestWebhookCreate(REQUEST);
 		await vi.advanceTimersByTimeAsync(10);
 		fakeRedis.state.responseHandler?.(
-			wrapRedisMessage(SIGNING_KEY, {
+			wrapRedisMessage(SIGNING, SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL, {
 				requestId: '00000000-0000-4000-8000-000000000000',
 				guildId: REQUEST.guildId,
 				webhookId: 'other',
@@ -98,7 +98,7 @@ describe('SocialWebhookHub', () => {
 		const pending = hub.requestWebhookCreate(REQUEST);
 		await vi.advanceTimersByTimeAsync(10);
 		fakeRedis.state.responseHandler?.(
-			wrapRedisMessage(SIGNING_KEY, {
+			wrapRedisMessage(SIGNING, SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL, {
 				requestId: REQUEST.requestId,
 				guildId: '999999999999999999',
 				webhookId: '0192837465f1e2d3c4',
@@ -137,7 +137,12 @@ describe('SocialWebhookHub', () => {
 		const pending = hub.requestWebhookCreate(REQUEST);
 		await vi.advanceTimersByTimeAsync(10);
 		fakeRedis.state.responseHandler?.(
-			wrapRedisMessage('다른-키', { requestId: REQUEST.requestId, guildId: REQUEST.guildId, webhookId: 'x', webhookToken: 'y' })
+			wrapRedisMessage(createRedisSigning('다른-키'), SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL, {
+				requestId: REQUEST.requestId,
+				guildId: REQUEST.guildId,
+				webhookId: 'x',
+				webhookToken: 'y'
+			})
 		);
 		fakeRedis.state.responseHandler?.('json 아님');
 		await vi.advanceTimersByTimeAsync(5_100);
@@ -150,7 +155,7 @@ describe('SocialWebhookHub', () => {
 		const pending = hub.requestWebhookCreate(REQUEST);
 		await vi.advanceTimersByTimeAsync(10);
 		fakeRedis.state.responseHandler?.(
-			wrapRedisMessage(SIGNING_KEY, {
+			wrapRedisMessage(SIGNING, SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL, {
 				requestId: REQUEST.requestId,
 				guildId: '999999999999999999',
 				webhookId: '0192837465f1e2d3c4',
@@ -182,7 +187,11 @@ describe('SocialWebhookHub', () => {
 		const pending = hub.requestWebhookCreate(REQUEST);
 		await vi.advanceTimersByTimeAsync(10);
 		fakeRedis.state.responseHandler?.(
-			wrapRedisMessage(SIGNING_KEY, { requestId: REQUEST.requestId, guildId: REQUEST.guildId, error: '테스트 종료' })
+			wrapRedisMessage(SIGNING, SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL, {
+				requestId: REQUEST.requestId,
+				guildId: REQUEST.guildId,
+				error: '테스트 종료'
+			})
 		);
 		await pending;
 		expect(SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL).toBe('sirubot:social:webhook-create:request');

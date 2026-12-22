@@ -96,7 +96,7 @@ describe('loadConfig — 기본값 (선택 키가 전부 없을 때)', () => {
 		expect(config.health.port).toBe(8080);
 		expect(config.shard).toEqual({ managerUrl: undefined, authKey: undefined, identifyRetryMs: 5000 });
 		expect(config.lavalink.defaultPassword).toBe('');
-		expect(config.redis.signingKey).toBe('');
+		expect(config.redis.signing.key).toBe('');
 		expect(config.dataApi).toEqual({ baseUrl: null, authKey: '' });
 		expect(config.links).toEqual({ dashboardUrl: null, supportServerUrl: null });
 		expect(config.tts).toEqual({ url: '' });
@@ -313,7 +313,7 @@ describe('loadConfig — 키 하나를 서로 다르게 읽던 소비자들 (일
 		const config = configWith({ AUTH_KEY: ' key ' });
 		expect(config.shard.authKey).toBe(' key ');
 		expect(config.dataApi.authKey).toBe('key');
-		expect(config.redis.signingKey).toBe('key');
+		expect(config.redis.signing.key).toBe('key');
 	});
 
 	it('data-api 인증 키 — DATA_API_AUTH_KEY 우선, 빈 문자열이어도 AUTH_KEY로 폴백하지 않아요 (`??`)', () => {
@@ -331,10 +331,10 @@ describe('loadConfig — 키 하나를 서로 다르게 읽던 소비자들 (일
 		expect(configWith({ SUPPORT_SERVER_URL: 'discord.gg/abc' }).links.supportServerUrl).toBeNull();
 	});
 
-	it('Redis 서명 키 — REDIS_AUTH_KEY가 비어 있지 않으면 우선, 비어 있으면 AUTH_KEY로 폴백 (resolveRedisSigningKey)', () => {
-		expect(configWith({ REDIS_AUTH_KEY: ' r ', AUTH_KEY: 'a' }).redis.signingKey).toBe('r');
-		expect(configWith({ REDIS_AUTH_KEY: '', AUTH_KEY: 'a' }).redis.signingKey).toBe('a');
-		expect(configWith({ REDIS_AUTH_KEY: '  ', AUTH_KEY: '' }).redis.signingKey).toBe('');
+	it('Redis 서명 키 — REDIS_AUTH_KEY가 비어 있지 않으면 우선, 비어 있으면 AUTH_KEY로 폴백 (resolveRedisSigning)', () => {
+		expect(configWith({ REDIS_AUTH_KEY: ' r ', AUTH_KEY: 'a' }).redis.signing.key).toBe('r');
+		expect(configWith({ REDIS_AUTH_KEY: '', AUTH_KEY: 'a' }).redis.signing.key).toBe('a');
+		expect(configWith({ REDIS_AUTH_KEY: '  ', AUTH_KEY: '' }).redis.signing.key).toBe('');
 	});
 
 	it('DATA_API_URL — trim·끝 슬래시 제거, 비면 null(게이트웨이 off)', () => {

@@ -2,11 +2,24 @@ import { randomUUID } from 'node:crypto';
 import { emoji } from '@sirubot/utils';
 import { container, UserError } from '@sapphire/framework';
 import { MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction, type MessageComponentInteraction } from 'discord.js';
+import { AppError } from '../../../../lib/appError.ts';
 import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
+import { presentError } from '../../../../lib/errorPresenter.ts';
+import { reportError } from '../../../../lib/errorReport.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { assertSafeMusicQuery } from '../../application/queryGuard.ts';
 import { libraryId } from '../customIds.ts';
 import { PLAYLIST_PAGE_SIZE, playlistLibraryView, playlistModalView, type LibraryState } from '../views/playlist.ts';
+
+// 컬렉터 안의 오류는 전역 오류 처리로 가지 않아, 내부 오류는 여기서 기록하고 일반 문구로 바꿔요.
+export function playlistErrorMessage(error: unknown, genericMessage: string): string {
+	const { message, report } = presentError(error, genericMessage);
+	if (report) {
+		container.logger.error('[playlistSession]', error);
+		reportError(error);
+	}
+	return message;
+}
 
 export async function addPlaylistQuery(userId: string, name: string, query: string): Promise<string> {
 	assertSafeMusicQuery(query);
@@ -70,7 +83,7 @@ export async function openPlaylistPanel(
 			const selected = playlists.find((playlist) => playlist.id === selectedId);
 			if (selected) {
 				detail = await container.playlistService.getPlaylistTracks(interaction.user.id, selected.name);
-				if (detail.playlist.id !== selectedId) throw new Error('목록이 바뀌었어요. 다시 열어 주세요.');
+				if (detail.playlist.id !== selectedId) throw new AppError('conflict', '목록이 바뀌었어요. 다시 열어 주세요.');
 			} else {
 				state = { kind: 'list', page: 0 };
 			}
@@ -95,9 +108,9 @@ export async function openPlaylistPanel(
 		if (!submitted) return;
 		await submitted.deferReply({ flags: [MessageFlags.Ephemeral] });
 		try {
-			if (session.settled) throw new Error('보관함 사용 시간이 지났어요. /플레이리스트 목록을 다시 열어 주세요.');
+			if (session.settled) throw new AppError('conflict', '보관함 사용 시간이 지났어요. /플레이리스트 목록을 다시 열어 주세요.');
 			const value = submitted.fields.getTextInputValue(libraryId.encode('formValue')).trim();
-			if (!value) throw new Error('내용을 입력해 주세요.');
+			if (!value) throw new AppError('invalid_input', '내용을 입력해 주세요.');
 			let feedback: string;
 			if (create) {
 				const playlist = await container.playlistService.createPlaylist(interaction.user.id, value);
@@ -105,14 +118,14 @@ export async function openPlaylistPanel(
 				feedback = '플레이리스트를 만들었어요. 곡 추가 버튼으로 첫 곡을 담아 보세요.';
 			} else {
 				const playlist = playlistId ? await container.playlistService.getPlaylistById(interaction.user.id, playlistId) : null;
-				if (!playlist) throw new Error('플레이리스트가 삭제됐어요. 목록을 다시 열어 주세요.');
+				if (!playlist) throw new AppError('not_found', '플레이리스트가 삭제됐어요. 목록을 다시 열어 주세요.');
 				feedback = await addPlaylistQuery(interaction.user.id, playlist.name, value);
 			}
 			await submitted.editReply({ components: [notice(feedback)], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
 			if (!session.settled) await interaction.editReply({ components: [await render(feedback)] });
 		} catch (error) {
 			await submitted.editReply({
-				components: [notice(error instanceof Error ? error.message : '저장하지 못했어요. 다시 시도해 주세요.')],
+				components: [notice(playlistErrorMessage(error, '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'))],
 				flags: [MessageFlags.IsComponentsV2]
 			});
 		}
@@ -166,7 +179,7 @@ export async function openPlaylistPanel(
 			}
 			if (!session.settled) await interaction.editReply({ components: [await render(feedback)] });
 		} catch (error) {
-			const feedback = error instanceof Error ? error.message : '처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
+			const feedback = playlistErrorMessage(error, '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
 			if (!session.settled) await interaction.editReply({ components: [await render(feedback)] }).catch(() => undefined);
 		} finally {
 			busy = false;
