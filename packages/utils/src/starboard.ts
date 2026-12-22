@@ -28,20 +28,19 @@ export const starboardSettingsSchema = z.object({
 	emoji: emojiSchema,
 	threshold: thresholdSchema,
 	excludeSelf: z.boolean(),
-	excludeNsfw: z.boolean(),
 	ignoredChannelIds: ignoredChannelsSchema
 });
 export type StarboardSettings = z.infer<typeof starboardSettingsSchema>;
 
-export const starboardSettingsPatchSchema = starboardSettingsSchema.partial();
-export type StarboardSettingsPatch = z.infer<typeof starboardSettingsPatchSchema>;
+// A dashboard tab opened before the NSFW rule became fixed still sends excludeNsfw; accept and drop it.
+export const starboardSettingsPatchSchema = starboardSettingsSchema.partial().extend({ excludeNsfw: z.unknown().optional() });
+export type StarboardSettingsPatch = Partial<StarboardSettings>;
 
 export const STARBOARD_SETTINGS_DEFAULTS: StarboardSettings = {
 	channelId: null,
 	emoji: STARBOARD_DEFAULT_EMOJI,
 	threshold: STARBOARD_THRESHOLD_DEFAULT,
 	excludeSelf: true,
-	excludeNsfw: true,
 	ignoredChannelIds: []
 };
 

@@ -22,6 +22,7 @@ import { createGuildLifecycleService } from '../services/guildLifecycle.ts';
 import { GuildJobScheduler } from '../services/guildJobScheduler.ts';
 import { createIncidentNoticeService } from '../services/incidentNotice.ts';
 import { BotActivityService } from '../services/botActivity.ts';
+import { ownedChannelId } from '../lib/guildChannelChecks.ts';
 import { KeyedTimers } from '../lib/keyedTimers.ts';
 import { fetchCommandIndex } from '../discord/utils/commandMentions.ts';
 import { AiMemoryService, ChannelHistoryStore, MemoryPromotionJobs, createAiChat, createAiTools } from '../features/ai-chat/index.ts';
@@ -261,6 +262,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.trackService = new TrackService({ db: container.db, logger: appLogger });
 		container.trackSuggestions = new TrackSuggestionService({ db: container.db });
 		container.playlistService = new PlaylistService({ db: container.db });
+		const getOwnedPanelChannel = async (guildId: string) =>
+			ownedChannelId(container.client.guilds.cache.get(guildId), await guildChannels.getPanelChannel(container.guildService, guildId));
 		container.audioService = new AudioService({
 			logger: appLogger,
 			guildService: container.guildService,
@@ -268,7 +271,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			getAudio: () => container.audio,
 			getClient: () => container.client,
 			getMixerService: () => container.mixerService,
-			getPanelChannel: (guildId) => guildChannels.getPanelChannel(container.guildService, guildId)
+			getPanelChannel: getOwnedPanelChannel
 		});
 		container.mixerService = new MixerService({
 			logger: appLogger,
@@ -289,7 +292,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		});
 		container.stoppables.push(container.sponsorBlockService);
 		container.playlistPlayback = createPlaylistPlayback({
-			getPanelChannel: (guildId) => guildChannels.getPanelChannel(container.guildService, guildId),
+			getPanelChannel: getOwnedPanelChannel,
 			audioService: container.audioService,
 			getAudio: () => container.audio,
 			logger: appLogger

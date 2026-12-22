@@ -3,6 +3,7 @@ import { CHANNEL_TOGGLE_FIELDS, mergeChannelToggleColumns } from "@sirubot/utils
 import { sanitizeDisabledModules } from "@sirubot/utils/modules";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
+import { rejectForeignChannel } from "@/lib/data-api/channel-ownership";
 import { notifyGuildSettingsChanged } from "@/lib/data-api/client";
 import { db } from "@/lib/db";
 import { buildGuildSettingsInvalidation } from "@/lib/guild-settings-invalidation";
@@ -34,6 +35,9 @@ export const PUT = createGuildApiHandler({
   handler: async ({ guildId, request }) => {
     const body = await parseSettingBody(request, guildSettingsSchema, GUILD_SETTING_KEYS);
     if (!body.ok) return body.response;
+
+    const rejected = await rejectForeignChannel(guildId, body.data.panelChannelId);
+    if (rejected) return rejected;
 
     let data = normalizeMixerToggles(body.data);
     if (data.disabledModules) data.disabledModules = sanitizeDisabledModules(data.disabledModules);

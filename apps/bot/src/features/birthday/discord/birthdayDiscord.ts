@@ -3,6 +3,7 @@ import { formatBirthdayNames, type GreetingCardKind } from '@sirubot/utils/birth
 import { renderGreetingTemplate, type GreetingConfig } from '@sirubot/utils/memberGreeting';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import { fetchGuildMembersChunked } from '../../../lib/guildChannelChecks.ts';
+import { dangerousRolePermission } from '../../../lib/roleAssignability.ts';
 import type { GreetingMessagePort } from '../../greeting/index.ts';
 import type { BirthdayDiscordPort } from '../application/birthdayService.ts';
 
@@ -101,6 +102,11 @@ export function createBirthdayDiscord(deps: BirthdayDiscordDeps): BirthdayDiscor
 			const guild = deps.getClient().guilds.cache.get(guildId);
 			const member = guild ? await guild.members.fetch(userId).catch(() => null) : null;
 			if (!guild || !member) return false;
+			const role = guild.roles.cache.get(roleId);
+			if (!role || role.managed || role.id === guild.id || dangerousRolePermission(role.permissions.bitfield)) {
+				deps.logger.warn(`[birthday] 줄 수 없는 역할이라 부여하지 않아요 (guild ${guildId}, role ${roleId})`);
+				return false;
+			}
 			try {
 				await member.roles.add(roleId, '생일 축하');
 				return true;

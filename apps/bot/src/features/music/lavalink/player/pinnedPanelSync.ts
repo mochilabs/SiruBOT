@@ -1,5 +1,6 @@
 import { MessageFlags, type Message } from 'discord.js';
 import type { ILogObj, Logger } from 'tslog';
+import { ownedGuildChannel } from '../../../../lib/guildChannelChecks.ts';
 import { withGuildTheme } from '../../../../lib/guildTheme.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 import { panelIdleView } from '../../discord/views/panelIdle.ts';
@@ -50,7 +51,7 @@ export async function fetchPinnedPanelMessage(deps: LavalinkDeps, player: Custom
 			guildChannels.getPanelMessage(deps.guildService, player.guildId)
 		]);
 		if (!channelId || !messageId || channelId !== player.textChannelId) return null;
-		const channel = deps.client.channels.cache.get(channelId);
+		const channel = ownedGuildChannel(deps.client, player.guildId, channelId);
 		if (!channel?.isTextBased() || !('messages' in channel)) return null;
 		const message = await channel.messages.fetch(messageId).catch(() => null);
 		return message?.editable ? message : null;
@@ -74,7 +75,7 @@ export async function syncPinnedPanel(
 
 		if (channelId && oldMessageId && (previousChannelId === null || previousChannelId === channelId)) {
 			if (playing) return;
-			const channel = deps.client.channels.cache.get(channelId);
+			const channel = ownedGuildChannel(deps.client, guildId, channelId);
 			if (channel?.isTextBased() && 'messages' in channel) {
 				const existing = await channel.messages.fetch(oldMessageId).catch(() => null);
 				if (existing?.editable) {
@@ -94,7 +95,7 @@ export async function syncPinnedPanel(
 		await guildChannels.setPanelMessage(deps.guildService, guildId, null);
 		const oldChannelId = previousChannelId ?? channelId ?? (await guildChannels.getPanelChannel(deps.guildService, guildId));
 		if (oldMessageId && oldChannelId) {
-			const oldChannel = deps.client.channels.cache.get(oldChannelId);
+			const oldChannel = ownedGuildChannel(deps.client, guildId, oldChannelId);
 			if (oldChannel?.isTextBased() && 'messages' in oldChannel) {
 				await oldChannel.messages.delete(oldMessageId).catch(() => null);
 			}
@@ -103,7 +104,7 @@ export async function syncPinnedPanel(
 			if (player && playing) await sendLiveController(player);
 			return;
 		}
-		const channel = deps.client.channels.cache.get(channelId);
+		const channel = ownedGuildChannel(deps.client, guildId, channelId);
 		if (!channel?.isSendable()) return;
 		if (player && playing) {
 			player.textChannelId = channelId;
