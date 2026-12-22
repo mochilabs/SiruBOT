@@ -7,6 +7,7 @@ import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
 import { Field } from "@/components/primitives/field";
 import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
 import { useGuildChannels, useGuildSettings } from "@/hooks/use-guild-settings";
 import { ApiError, toApiError } from "@/lib/api-error";
@@ -220,9 +221,9 @@ export function IntentSetupStep({ intent, ...setup }: IntentSetupStepProps) {
 				</div>
 				<p className="text-sm text-muted-foreground">{description}</p>
 			</div>
-			<div className="rounded-card bg-card p-4 shadow-sm sm:p-6">
+			<Card>
 				<Setup {...setup} />
-			</div>
+			</Card>
 		</div>
 	);
 }

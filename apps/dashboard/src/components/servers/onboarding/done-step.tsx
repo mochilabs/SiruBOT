@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getOnboardingIntent } from "@sirubot/utils/onboarding";
 import { Check, Circle } from "lucide-react";
 
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 import { countOnboardingProgress, type OnboardingIntentProgress } from "../onboarding-progress";
@@ -22,7 +23,7 @@ export function DoneStep({ guildId, progress }: DoneStepProps) {
 				<h2 className="text-xl font-bold text-foreground">{total > 0 && done === total ? "준비가 끝났어요" : "기본 설정이 끝났어요"}</h2>
 				{total > 0 && <p className="text-sm text-muted-foreground">{total}개 중 {done}개를 마쳤어요. 남은 건 언제든 이어서 할 수 있어요.</p>}
 			</div>
-			<div className="flex flex-col gap-4 rounded-card bg-card p-4 shadow-sm sm:p-6">
+			<Card>
 				{progress.map((entry, index) => (
 					<section key={entry.intent} aria-label={getOnboardingIntent(entry.intent).label} className={cn("flex flex-col gap-1", index > 0 && "border-t border-border-subtle pt-4")}>
 						<h3 className="px-3 text-sm font-semibold text-foreground">{getOnboardingIntent(entry.intent).label}</h3>
@@ -42,7 +43,7 @@ export function DoneStep({ guildId, progress }: DoneStepProps) {
 						</ul>
 					</section>
 				))}
-			</div>
+			</Card>
 		</div>
 	);
 }
