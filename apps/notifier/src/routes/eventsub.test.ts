@@ -14,12 +14,12 @@ function sign(raw: string, timestamp: string, secret = SECRET): string {
 }
 
 function buildApp(options: { secret?: string; dispatch?: ReturnType<typeof vi.fn> } = {}) {
-	const dispatch = options.dispatch ?? vi.fn(async () => {});
+	const dispatch = options.dispatch ?? vi.fn(async () => ({ delivery: Promise.resolve() }));
 	const app = Fastify();
 	return {
 		app,
 		dispatch,
-		ready: eventsubRoutes(app, { dispatcher: { dispatch } as unknown as SocialDispatcher, secret: options.secret ?? SECRET }).then(() =>
+		ready: eventsubRoutes(app, { dispatcher: { accept: dispatch } as unknown as SocialDispatcher, secret: options.secret ?? SECRET }).then(() =>
 			app.ready()
 		)
 	};

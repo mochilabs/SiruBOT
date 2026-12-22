@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import type { SocialEvent } from '@sirubot/utils';
-import type { SocialDispatcher } from '../services/dispatcher.ts';
+import { CALLBACK_ACCEPT_TIMEOUT_MS, type SocialDispatcher } from '../services/dispatcher.ts';
 import { isEventSubTimestampFresh, verifyEventSubSignature } from '../services/twitchApi.ts';
 import { getLogger } from '../utils/logger.ts';
+import { withDeadline } from '../utils/withDeadline.ts';
 
 const logger = getLogger('eventsub');
 
@@ -14,7 +15,10 @@ interface StreamOnlineEvent {
 	started_at: string;
 }
 
-export async function eventsubRoutes(fastify: FastifyInstance, options: { dispatcher: SocialDispatcher; secret: string }): Promise<void> {
+export async function eventsubRoutes(
+	fastify: FastifyInstance,
+	options: { dispatcher: SocialDispatcher; secret: string; acceptTimeoutMs?: number }
+): Promise<void> {
 	// HMAC 서명 검증에 raw JSON 본문이 필요해요.
 	await fastify.register(async (scope) => {
 		scope.addContentTypeParser('application/json', { parseAs: 'string' }, (_request, body, done) => done(null, body));
@@ -57,9 +61,15 @@ export async function eventsubRoutes(fastify: FastifyInstance, options: { dispat
 						const event = envelope.event;
 						// 200을 반환하지 않으면 Twitch가 계속 재전송하므로 필드 결손 시에도 200으로 응답해요.
 						if (isStreamOnlineEvent(event)) {
-							void options.dispatcher.dispatch(normalizeStreamOnline(event)).catch((error: unknown) => {
-								logger.warn('stream.online 디스패치 실패:', String(error));
-							});
+							try {
+								await withDeadline(
+									options.dispatcher.accept(normalizeStreamOnline(event)),
+									options.acceptTimeoutMs ?? CALLBACK_ACCEPT_TIMEOUT_MS
+								);
+							} catch (error) {
+								logger.warn('stream.online 접수 실패:', String(error));
+								return reply.code(503).send({ error: '알림을 접수하지 못했어요. 다시 보내 주세요.' });
+							}
 						} else {
 							logger.warn('stream.online 이벤트 필드가 불완전해요. 알림을 건너뛸게요.');
 						}

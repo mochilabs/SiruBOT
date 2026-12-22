@@ -1,7 +1,11 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PrismaClient } from '@sirubot/prisma';
-import type { SocialDispatcher } from '../services/dispatcher.ts';
+import { CALLBACK_ACCEPT_TIMEOUT_MS, type SocialDispatcher } from '../services/dispatcher.ts';
 import { parseYouTubeAtomFeed, verifyWebSubSignature } from '../services/youtubeWebSub.ts';
+import { getLogger } from '../utils/logger.ts';
+import { withDeadline } from '../utils/withDeadline.ts';
+
+const logger = getLogger('pubsub');
 
 const CHANNEL_ID_PATTERN = /^[\w-]{1,64}$/;
 
@@ -44,7 +48,7 @@ export default async function pubsubRoutes(
 		return reply.code(200).type('text/plain').send(challenge);
 	});
 
-	// hub 타임아웃(구독 취소)을 막기 위해 dispatch는 비동기로 처리하고 즉시 200을 반환해요.
+	// 조회와 기록까지만 기다려요. 웹훅 전송까지 기다리면 hub 타임아웃(구독 취소)에 걸릴 수 있어요.
 	fastify.post('/pubsub/youtube', async (request: FastifyRequest, reply: FastifyReply) => {
 		if (!options.hubSecret) return reply.code(403).send({ error: 'WebSub 푸시가 비활성 상태예요.' });
 		const raw = typeof request.body === 'string' ? request.body : '';
@@ -54,9 +58,15 @@ export default async function pubsubRoutes(
 			return reply.code(403).send({ error: '서명 검증에 실패했어요.' });
 		}
 		const { events } = parseYouTubeAtomFeed(raw);
-		void (async () => {
-			for (const event of events) await options.dispatcher.dispatch(event).catch(() => undefined);
-		})();
+		const acceptAll = async () => {
+			for (const event of events) await options.dispatcher.accept(event);
+		};
+		try {
+			await withDeadline(acceptAll(), CALLBACK_ACCEPT_TIMEOUT_MS);
+		} catch (error) {
+			logger.warn('WebSub 알림 접수 실패:', String(error));
+			return reply.code(503).send({ error: '알림을 접수하지 못했어요. 다시 보내 주세요.' });
+		}
 		return reply.code(200).send({ ok: true });
 	});
 }

@@ -5,7 +5,7 @@ vi.mock('../utils/logger.ts', () => ({ getLogger: () => mockLogger }));
 
 import { validateEnv } from './env.ts';
 
-const KEY_NAMES = ['NOTIFIER_AUTH_KEY', 'AUTH_KEY', 'TWITCH_EVENTSUB_SECRET'] as const;
+const KEY_NAMES = ['NOTIFIER_AUTH_KEY', 'AUTH_KEY', 'TWITCH_EVENTSUB_SECRET', 'SHUTDOWN_TIMEOUT_MS'] as const;
 const STRONG_DATA_KEY = 'a'.repeat(32);
 
 describe('validateEnv fail-closed', () => {
@@ -87,5 +87,18 @@ describe('validateEnv fail-closed', () => {
 
 		process.env.TWITCH_EVENTSUB_SECRET = 'valid-eventsub-secret-20';
 		expect(validateEnv().TWITCH_EVENTSUB_SECRET).toBe('valid-eventsub-secret-20');
+	});
+
+	it('SHUTDOWN_TIMEOUT_MS는 기본 9초이고 양의 정수만 받아요', () => {
+		process.env.AUTH_KEY = 'shared-key';
+		expect(validateEnv().SHUTDOWN_TIMEOUT_MS).toBe(9_000);
+
+		process.env.SHUTDOWN_TIMEOUT_MS = '25000';
+		expect(validateEnv().SHUTDOWN_TIMEOUT_MS).toBe(25_000);
+
+		for (const invalid of ['0', '-1', '1.5', 'abc']) {
+			process.env.SHUTDOWN_TIMEOUT_MS = invalid;
+			expect(() => validateEnv()).toThrow('SHUTDOWN_TIMEOUT_MS');
+		}
 	});
 });

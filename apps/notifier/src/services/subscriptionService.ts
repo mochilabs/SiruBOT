@@ -10,6 +10,7 @@ import type { SecretStorage } from './secretStorage.ts';
 import type { TwitchApiClient } from './twitchApi.ts';
 import { twitchSubscriptionStateKey } from './twitchScheduler.ts';
 import type { SocialWebhookHub } from './webhookHub.ts';
+import { prismaErrorCode } from '../utils/prismaError.ts';
 
 const logger = getLogger('subscriptionService');
 
@@ -53,13 +54,6 @@ export function publicSubscription(row: SubscriptionRow) {
 		createdAt: row.createdAt,
 		updatedAt: row.updatedAt
 	};
-}
-
-function prismaErrorCode(error: unknown): string | null {
-	if (error instanceof Error && 'code' in error && typeof (error as { code?: unknown }).code === 'string') {
-		return (error as { code: string }).code;
-	}
-	return null;
 }
 
 async function deleteDiscordWebhook(webhookId: string, webhookToken: string, fetchFn: FetchFn = fetch): Promise<void> {

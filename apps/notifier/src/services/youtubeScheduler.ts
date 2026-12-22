@@ -61,6 +61,7 @@ export class YouTubeScheduler extends SubscriptionPoller {
 
 		if (this.callbackUrl && this.hubSecret) {
 			for (const channelId of channelIds) {
+				if (this.isStopped) return 'skipped';
 				const lease = await this.readJsonState<LeaseState>(`${LEASE_KEY_PREFIX}${channelId}`, (s) => typeof s.leaseUntil === 'number');
 				if (lease && lease.leaseUntil - now > RENEW_THRESHOLD_MS) continue;
 				const ok = await subscribeYouTubeChannel({
@@ -83,14 +84,14 @@ export class YouTubeScheduler extends SubscriptionPoller {
 
 		// WebSub 재전송이 없어 놓친 영상을 저빈도 RSS 폴링으로 회수해요.
 		for (const channelId of channelIds) {
+			if (this.isStopped) return 'skipped';
 			const auditKey = `${AUDIT_KEY_PREFIX}${channelId}`;
 			if (await this.options.redis.get(auditKey)) continue;
 			try {
 				const xml = await fetchYouTubeUploadsFeed(channelId, this.fetchFn);
 				const { events } = parseYouTubeAtomFeed(xml);
-				for (const event of events) {
-					await this.dispatcher.dispatch(event).catch(() => undefined);
-				}
+				// 전송에 실패하면 감사 표시를 남기지 않아 다음 틱에 다시 해요.
+				for (const event of events) await this.dispatcher.dispatch(event);
 				const ttl = AUDIT_INTERVAL_BASE_SECONDS + Math.floor(Math.random() * AUDIT_JITTER_SECONDS);
 				await this.options.redis.set(auditKey, '1', ttl);
 			} catch (error) {
