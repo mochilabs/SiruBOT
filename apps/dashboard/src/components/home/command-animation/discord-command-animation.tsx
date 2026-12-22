@@ -13,8 +13,6 @@ import { cn } from "@/lib/utils";
 import {
   BOT_AVATAR,
   EASE_OUT,
-  MEMBER_GROUPS,
-  MEMBER_STATUS,
   type Phase,
   QUICK_COMMANDS,
   SERVER_NAME,
@@ -35,7 +33,6 @@ export interface DiscordCommandAnimationProps {
   active?: boolean;
   compactSidebar?: boolean;
   hideSidebar?: boolean;
-  showMembers?: boolean;
   playerSync?: ShowcasePlayerSync;
   scrollProgress?: MotionValue<number>;
   className?: string;
@@ -49,7 +46,6 @@ export function DiscordCommandAnimation({
   active = true,
   compactSidebar = false,
   hideSidebar = false,
-  showMembers = false,
   playerSync,
   scrollProgress,
   className,
@@ -452,30 +448,6 @@ export function DiscordCommandAnimation({
         </div>
 
       </div>
-
-      {showMembers && (
-        <div className="hidden w-40 shrink-0 flex-col gap-3 overflow-hidden bg-discord-embed p-3 md:flex">
-          {MEMBER_GROUPS.map((group) => (
-            <div key={group.name}>
-              <p className="mb-1 px-1 text-2xs font-bold text-discord-text-muted">{group.name} — {group.members.length}</p>
-              <ul className="space-y-0.5">
-                {group.members.map((member) => (
-                  <li key={member.name} className="flex items-center gap-2 rounded-control-inner px-1 py-1">
-                    <span className="relative shrink-0">
-                      <span className="flex size-6 items-center justify-center rounded-full bg-discord-btn-active text-3xs font-bold text-discord-text">
-                        {member.name.slice(0, 1)}
-                      </span>
-                      <span className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-discord-embed", MEMBER_STATUS[member.status])} aria-hidden />
-                    </span>
-                    <span className={cn("min-w-0 flex-1 truncate text-xs font-semibold", member.status === "offline" ? "text-discord-text-muted" : "text-discord-text")}>{member.name}</span>
-                    {member.role && <span className="shrink-0 rounded-sm bg-discord-btn-active px-1 py-px text-3xs font-bold text-discord-text">{member.role}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      )}
 
       <MockCursor cursor={cursor} />
     </Card>

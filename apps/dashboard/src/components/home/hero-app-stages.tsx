@@ -141,7 +141,6 @@ export function HeroCompositeStage() {
 									<DiscordCommandAnimation
 										activeSlide={slide}
 										active={demoRunning && isFront}
-										showMembers
 										className="h-full w-full max-w-none rounded-none shadow-none ring-0 [&>div.flex-1>div:nth-child(2)]:min-h-0 [&>div.flex-1>div:nth-child(2)]:flex-1 [&>div.flex-1>div:nth-child(2)]:max-h-none"
 										playerSync={playerSync}
 										onSelectSlide={setSlide}
