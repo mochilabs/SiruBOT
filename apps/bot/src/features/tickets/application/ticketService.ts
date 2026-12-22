@@ -23,12 +23,14 @@ export interface TicketServiceDeps {
 	logger: AppLogger;
 	messages: TicketMessagePort;
 	uploadObject: UploadObject;
+	/** Without a data-api gateway there is nowhere to keep transcripts, so closing deletes the channel as before. */
+	isArchiveConfigured: () => boolean;
 }
 
 export class TicketService implements Stoppable {
 	public readonly name = '티켓 채널 정리 예약';
 	private readonly pendingChannelDeletes = new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => Promise<void> }>();
-	private readonly inFlightDeletes = new Set<Promise<void>>();
+	private readonly inFlight = new Set<Promise<void>>();
 	private readonly creating = new Set<string>();
 	private stopped = false;
 
@@ -38,13 +40,13 @@ export class TicketService implements Stoppable {
 		return this.deps.db;
 	}
 
-	private trackDelete(run: () => Promise<void>): Promise<void> {
+	private track(run: () => Promise<void>): Promise<void> {
 		const promise = (async () => {
 			await run();
 		})().finally(() => {
-			this.inFlightDeletes.delete(promise);
+			this.inFlight.delete(promise);
 		});
-		this.inFlightDeletes.add(promise);
+		this.inFlight.add(promise);
 		return promise;
 	}
 
@@ -56,12 +58,12 @@ export class TicketService implements Stoppable {
 			this.pendingChannelDeletes.delete(channelId);
 		}
 		if (this.stopped) {
-			void this.trackDelete(run);
+			void this.track(run);
 			return;
 		}
 		const timer = setTimeout(() => {
 			this.pendingChannelDeletes.delete(channelId);
-			void this.trackDelete(run);
+			void this.track(run);
 		}, CHANNEL_DELETE_DELAY_MS);
 		this.pendingChannelDeletes.set(channelId, { timer, run });
 	}
@@ -71,7 +73,8 @@ export class TicketService implements Stoppable {
 		const pending = [...this.pendingChannelDeletes.values()];
 		this.pendingChannelDeletes.clear();
 		for (const entry of pending) clearTimeout(entry.timer);
-		await Promise.all([...pending.map((entry) => this.trackDelete(entry.run)), ...this.inFlightDeletes]);
+		for (const entry of pending) void this.track(entry.run);
+		while (this.inFlight.size > 0) await Promise.all(this.inFlight);
 	}
 
 	public getConfig(guildId: string) {
@@ -300,32 +303,10 @@ export class TicketService implements Stoppable {
 		if (closed.count !== 1) return { ok: false, reason: '진행 중인 티켓 채널이 아니에요.' };
 		const updatedTicket = await this.db.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
 
-		// 채널이 사라지기 전에 대화 기록을 비공개 버킷에 남겨요 — 실패해도 마감은 계속돼요
-		const ticketChannel = guild.channels.cache.get(updatedTicket.channelId);
-		const transcriptChannel = ticketChannel?.isTextBased() ? ticketChannel : null;
-		const transcriptKey = await saveTicketTranscript(
-			this.deps,
-			transcriptChannel,
-			updatedTicket,
-			closedByMember.id,
-			updatedTicket.closeReason
-		).catch(() => null);
-		const ticketWithTranscript = transcriptKey
-			? await this.db.ticket.update({ where: { id: ticket.id }, data: { transcriptKey, transcribedAt: new Date() } })
-			: updatedTicket;
-
-		// 채널 삭제 (스케줄링 또는 즉시 삭제)
 		const channel = guild.channels.cache.get(channelId);
-		if (channel && channel.isTextBased()) {
-			await channel.send(this.deps.messages.notice(`${emoji('lock')} 티켓이 마감됐어요. 곧 채널이 삭제돼요.`)).catch(() => null);
-			this.scheduleChannelDelete(channelId, () =>
-				channel.delete('티켓 마감 및 채널 정리').then(
-					() => undefined,
-					(err) => {
-						this.deps.logger.warn(`[ticket] Failed to delete channel ${channelId}: ${err}`);
-					}
-				)
-			);
+		if (channel?.isTextBased()) {
+			// Reading a long channel takes minutes under Discord's rate limit, so the caller does not wait for it.
+			void this.track(() => this.archiveAndDelete(guild, channel as TextChannel, updatedTicket));
 		}
 
 		// 로그 채널 알림 (설정되어 있다면)
@@ -348,7 +329,53 @@ export class TicketService implements Stoppable {
 			}
 		}
 
-		return { ok: true, ticket: ticketWithTranscript };
+		return { ok: true, ticket: updatedTicket };
+	}
+
+	private async archiveAndDelete(guild: Guild, channel: TextChannel, ticket: Ticket): Promise<void> {
+		const { messages, logger } = this.deps;
+		if (this.deps.isArchiveConfigured()) {
+			const result = await saveTicketTranscript(this.deps, channel, ticket, ticket.closedById, ticket.closeReason);
+			let recorded = false;
+			if (result.ok) {
+				recorded = await this.db.ticket
+					.update({ where: { id: ticket.id }, data: { transcriptKey: result.key, transcribedAt: new Date() } })
+					.then(
+						() => true,
+						(error) => {
+							logger.error(`[ticket] Failed to record transcript key for ${ticket.id}: ${error}`);
+							return false;
+						}
+					);
+			}
+			if (!result.ok || !result.complete || !recorded) {
+				await this.keepClosedChannel(guild, channel, result.ok && recorded);
+				return;
+			}
+		}
+
+		await channel.send(messages.notice(`${emoji('lock')} 티켓이 마감됐어요. 곧 채널이 삭제돼요.`)).catch(() => null);
+		this.scheduleChannelDelete(channel.id, () =>
+			channel.delete('티켓 마감 및 채널 정리').then(
+				() => undefined,
+				(err) => logger.warn(`[ticket] Failed to delete channel ${channel.id}: ${err}`)
+			)
+		);
+	}
+
+	private async keepClosedChannel(guild: Guild, channel: TextChannel, partiallySaved: boolean): Promise<void> {
+		const reason = partiallySaved ? '대화가 너무 길어 최근 내용만 저장했어요.' : '대화 기록을 저장하지 못했어요.';
+		const participants = [...channel.permissionOverwrites.cache.values()].filter(
+			(overwrite) => overwrite.type === OverwriteType.Member && overwrite.id !== guild.client.user.id
+		);
+		for (const { id } of participants) {
+			await channel.permissionOverwrites
+				.delete(id, '티켓 마감')
+				.catch((error) => this.deps.logger.warn(`[ticket] Failed to revoke access of ${id} in ${channel.id}: ${error}`));
+		}
+		await channel
+			.send(this.deps.messages.notice(`${emoji('warning')} 티켓을 마감했지만 ${reason} 채널을 남겨 뒀으니 확인한 뒤 직접 지워 주세요.`))
+			.catch(() => null);
 	}
 
 	/**

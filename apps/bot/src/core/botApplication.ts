@@ -504,7 +504,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			db: container.db,
 			logger: appLogger,
 			messages: ticketMessages,
-			uploadObject: container.dataApi.uploadObject
+			uploadObject: container.dataApi.uploadObject,
+			isArchiveConfigured: () => gatewayBaseUrl() !== null
 		});
 		container.rolePanelService = createRolePanelService({ db: container.db, logger: appLogger, messages: rolePanelMessages });
 		container.stoppables.push(container.ticketService);
