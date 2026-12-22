@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { INVITE_MESSAGE_TYPE, onboardingPath, parseInviteMessage, popupFeatures } from "./invite-popup";
+import { INVITE_MESSAGE_TYPE, inviteCompletePath, inviteSignInParams, onboardingPath, parseInviteMessage, popupFeatures, readInvitedGuildId } from "./invite-popup";
 
 const popup = {};
 const ctx = { origin: "https://sirubot.test", popup, nonce: "abcdefgh1234" };
@@ -30,5 +30,28 @@ describe("helpers", () => {
 
 	it("팝업을 현재 창 가운데에 둬요", () => {
 		expect(popupFeatures({ screenX: 100, screenY: 0, outerWidth: 1500, outerHeight: 1000 })).toBe("popup,width=500,height=800,left=600,top=100");
+	});
+});
+
+describe("로그인과 함께 초대", () => {
+	it("로그인 스코프에 봇 스코프와 권한을 더해요", () => {
+		expect(inviteSignInParams()).toEqual({ scope: "identify guilds bot applications.commands", permissions: "274914929984" });
+	});
+
+	it("서버를 정하면 선택을 잠그고, 잘못된 ID는 무시해요", () => {
+		expect(inviteSignInParams("123456789012345678")).toMatchObject({ guild_id: "123456789012345678", disable_guild_select: "true" });
+		expect(inviteSignInParams("12")).not.toHaveProperty("guild_id");
+	});
+
+	it("완료 경로에 목적을 실어요", () => {
+		expect(inviteCompletePath([])).toBe("/invite/complete");
+		expect(inviteCompletePath(["music", "ai"])).toBe("/invite/complete?for=music%2Cai");
+	});
+
+	it("토큰 응답의 guild에서 올바른 서버 ID만 읽어요", () => {
+		expect(readInvitedGuildId({ guild: { id: "123456789012345678", name: "x" } })).toBe("123456789012345678");
+		expect(readInvitedGuildId({ guild: { id: "nope" } })).toBeNull();
+		expect(readInvitedGuildId({ guild: null })).toBeNull();
+		expect(readInvitedGuildId({})).toBeNull();
 	});
 });

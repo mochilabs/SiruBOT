@@ -2,6 +2,10 @@ import { type OnboardingIntentId, sanitizeIntents } from "@sirubot/utils/onboard
 
 const STATE_NONCE_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
+export const DISCORD_LOGIN_SCOPE = "identify guilds";
+export const BOT_INVITE_SCOPE = "bot applications.commands";
+export const BOT_INVITE_PERMISSIONS = "274914929984";
+
 export function createInviteNonce(): string {
 	const bytes = crypto.getRandomValues(new Uint8Array(16));
 	return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -27,7 +31,7 @@ export function inviteRedirectUri(): string {
 export function buildInviteUrl({ guildId, intents, state }: { guildId?: string; intents?: readonly OnboardingIntentId[]; state?: string } = {}) {
 	const clientId = process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID;
 	const inviteState = state ?? buildInviteState(createInviteNonce(), intents);
-	const base = `https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=274914929984&scope=bot%20applications.commands&redirect_uri=${encodeURIComponent(inviteRedirectUri())}&response_type=code&state=${encodeURIComponent(inviteState)}`;
+	const base = `https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=${BOT_INVITE_PERMISSIONS}&scope=${encodeURIComponent(BOT_INVITE_SCOPE)}&redirect_uri=${encodeURIComponent(inviteRedirectUri())}&response_type=code&state=${encodeURIComponent(inviteState)}`;
 	return guildId ? `${base}&guild_id=${guildId}&disable_guild_select=true` : base;
 }
 
