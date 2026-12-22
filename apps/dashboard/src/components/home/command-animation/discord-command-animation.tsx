@@ -86,6 +86,16 @@ export function DiscordCommandAnimation({
   const cursorPlacedRef = useRef(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
+  const chipRowRef = useRef<HTMLDivElement>(null);
+  // scrollIntoView would also scroll the page, so only the row moves.
+  useEffect(() => {
+    const row = chipRowRef.current;
+    const chip = row?.querySelector<HTMLElement>("[data-active]");
+    if (!row || !chip) return;
+    const chipCenter = chip.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft + chip.offsetWidth / 2;
+    row.scrollTo({ left: chipCenter - row.clientWidth / 2, behavior: shouldReduce ? "auto" : "smooth" });
+  }, [safeIndex, shouldReduce]);
+
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
 
@@ -406,17 +416,21 @@ export function DiscordCommandAnimation({
             )}
           </AnimatePresence>
 
-          <div className="mb-2 flex items-center gap-1 overflow-x-auto">
+          <div
+            ref={chipRowRef}
+            className="mb-2 flex items-center gap-1 overflow-x-auto pr-6 scrollbar-none [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]"
+          >
             {QUICK_COMMANDS.map((chip) => (
               <button
                 key={chip.label}
                 type="button"
+                data-active={safeIndex === chip.slide || undefined}
                 onClick={() => {
                   onSelectSlide?.(chip.slide);
                   handleUserInteract();
                 }}
                 className={cn(
-                  "shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "shrink-0 cursor-pointer rounded-full px-2.5 py-1 pointer-coarse:py-2 text-2xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   safeIndex === chip.slide
                     ? "bg-discord-primary text-white"
                     : "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",

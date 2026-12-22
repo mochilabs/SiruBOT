@@ -2,14 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useInView } from "react-intersection-observer";
-import { m, useReducedMotion } from "framer-motion";
+import { m, useReducedMotion, useTransform } from "framer-motion";
 import { LayoutDashboard, MessageSquare } from "lucide-react";
 
+import { slideConfigs } from "@/components/home/command-animation/data";
 import { AUTOPLAY_SLIDES, DiscordCommandAnimation, type ShowcasePlayerSync } from "@/components/home/discord-command-animation";
 import { useDemoPlayback } from "@/components/home/hero-demo-playback";
+import { HeroSideCards } from "@/components/home/hero-side-cards";
 import { HeroDashboardStage } from "@/components/home/hero-stage-dashboard";
 import { PILL_SWITCH_GROUP, pillSwitchItem } from "@/components/home/pill-switch";
 import { motionSlow } from "@/components/motion/durations";
+import { usePointerParallax } from "@/hooks/use-pointer-parallax";
 import { useMinWidth } from "@/hooks/use-window-class";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +25,7 @@ type HeroStageTab = (typeof TABS)[number]["id"];
 type HeroStagePauseReason = "pointer" | "focus" | "manual";
 
 const ROTATE_MS = 8500;
+const STAGE_PARALLAX_PX = 6;
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
 // 뒤 카드는 오른쪽 위로 비켜 서고, 앞 카드는 그 위를 덮어요. 두 카드의 크기는 항상 같아요.
@@ -40,6 +44,9 @@ export function HeroCompositeStage() {
 
 	const rotationEnabled = pauseReasons.size === 0 && !shouldReduce;
 	const demoRunning = inView && !shouldReduce;
+	const parallax = usePointerParallax(inView);
+	const stageX = useTransform(parallax.x, (value) => value * -STAGE_PARALLAX_PX);
+	const stageY = useTransform(parallax.y, (value) => value * -STAGE_PARALLAX_PX);
 	const playback = useDemoPlayback(inView, shouldReduce);
 
 	const updatePauseReason = (reason: HeroStagePauseReason, paused: boolean) => {
@@ -99,7 +106,7 @@ export function HeroCompositeStage() {
 	return (
 		<div
 			ref={ref}
-			className="relative mx-auto w-full"
+			className="relative mx-auto w-full xl:max-w-5xl xl:[--hero-card-outset:min(13rem,calc((100vw-64rem)/2-1.5rem))]"
 			onPointerEnter={() => updatePauseReason("pointer", true)}
 			onPointerLeave={() => updatePauseReason("pointer", false)}
 			onFocusCapture={() => updatePauseReason("focus", true)}
@@ -113,7 +120,7 @@ export function HeroCompositeStage() {
 				if (event.key !== "Tab") updatePauseReason("manual", true);
 			}}
 		>
-			<div className="relative h-[30rem] sm:h-[32rem]">
+			<m.div style={{ x: stageX, y: stageY }} className="relative h-[30rem] sm:h-[32rem]">
 				{TABS.map((item) => {
 					const isFront = item.id === tab;
 					return (
@@ -160,39 +167,40 @@ export function HeroCompositeStage() {
 						</m.div>
 					);
 				})}
-				<div role="tablist" aria-label="시루 미리보기" className={cn(PILL_SWITCH_GROUP, "absolute left-1/2 top-full z-30 mt-4 -translate-x-1/2")} onKeyDown={onTabKeyDown}>
-					{TABS.map((item) => {
-						const selected = item.id === tab;
-						return (
-							<button
-								key={item.id}
-								ref={(node) => {
-									if (node) tabRefs.current.set(item.id, node);
-									else tabRefs.current.delete(item.id);
-								}}
-								type="button"
-								role="tab"
-								id={`hero-tab-${item.id}`}
-								aria-selected={selected}
-								aria-controls={`hero-panel-${item.id}`}
-								tabIndex={selected ? 0 : -1}
-								onClick={() => selectTab(item.id)}
-								className={pillSwitchItem(selected, "bg-surface-2")}
-							>
-								{selected && (
-									<span
-										key={tab}
-										aria-hidden
-										className="absolute inset-0 origin-left bg-accent"
-										style={rotationEnabled && inView ? { animation: `toast-progress ${ROTATE_MS}ms linear reverse forwards` } : undefined}
-									/>
-								)}
-								<item.icon size={14} aria-hidden className="relative" />
-								<span className="relative whitespace-nowrap">{item.label}</span>
-							</button>
-						);
-					})}
-				</div>
+				<HeroSideCards scene={tab === "dashboard" ? "dashboard" : slideConfigs[slide]!.id} parallax={parallax} />
+			</m.div>
+			<div role="tablist" aria-label="시루 미리보기" className={cn(PILL_SWITCH_GROUP, "relative z-30 mx-auto mt-4")} onKeyDown={onTabKeyDown}>
+				{TABS.map((item) => {
+					const selected = item.id === tab;
+					return (
+						<button
+							key={item.id}
+							ref={(node) => {
+								if (node) tabRefs.current.set(item.id, node);
+								else tabRefs.current.delete(item.id);
+							}}
+							type="button"
+							role="tab"
+							id={`hero-tab-${item.id}`}
+							aria-selected={selected}
+							aria-controls={`hero-panel-${item.id}`}
+							tabIndex={selected ? 0 : -1}
+							onClick={() => selectTab(item.id)}
+							className={pillSwitchItem(selected, "bg-surface-2")}
+						>
+							{selected && (
+								<span
+									key={tab}
+									aria-hidden
+									className="absolute inset-0 origin-left bg-accent"
+									style={rotationEnabled && inView ? { animation: `toast-progress ${ROTATE_MS}ms linear reverse forwards` } : undefined}
+								/>
+							)}
+							<item.icon size={14} aria-hidden className="relative" />
+							<span className="relative whitespace-nowrap">{item.label}</span>
+						</button>
+					);
+				})}
 			</div>
 		</div>
 	);

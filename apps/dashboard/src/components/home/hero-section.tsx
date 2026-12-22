@@ -19,7 +19,7 @@ export function HeroSection() {
 
 	return (
 		<section id="hero-section" ref={ref} className="relative isolate overflow-hidden">
-			<div className="mx-auto w-full max-w-7xl px-(--page-margin) pt-8 pb-16 sm:pt-10 sm:pb-20 lg:pt-10 lg:pb-24">
+			<div className="mx-auto w-full max-w-7xl px-(--page-margin) pt-8 pb-10 sm:pt-10 sm:pb-12 lg:pt-10 lg:pb-14">
 				<div className="flex flex-col items-center gap-8 text-center lg:min-h-[calc(100svh-37rem)] lg:justify-center">
 					<div className="flex flex-col items-center gap-4">
 						<h1 className="font-title break-keep text-[clamp(2.5rem,12vw,3rem)] font-bold leading-[1.18] tracking-[-0.04em] text-foreground sm:text-5xl lg:text-[4.25rem]">
@@ -27,7 +27,9 @@ export function HeroSection() {
 							<br />
 							서버에 필요한 건<br className="md:hidden" /> <span className="text-primary-text">시루봇</span> 하나로.
 						</h1>
-						<p className="max-w-xl break-keep text-base font-medium text-pretty text-muted-foreground sm:text-lg lg:text-xl">초대만 하면 돼요. 설정은 웹에서, 기능은 전부 무료로.</p>
+						<p className="max-w-2xl lg:max-w-3xl break-keep text-base font-medium text-balance text-muted-foreground sm:text-lg lg:text-xl lg:leading-relaxed">
+							새 멤버를 반기고, 같이 듣고 놀 거리를 챙기고, 번거로운 관리까지 시루가 맡아요.<br className="hidden lg:block" /> 여러분은 커뮤니티를 즐기기만 하세요.
+						</p>
 					</div>
 					<div className="grid w-full grid-cols-2 gap-3 sm:w-[26rem] lg:w-[29rem]">
 						<button
