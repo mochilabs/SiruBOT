@@ -109,7 +109,7 @@ export async function handleTtsSpeak(services: typeof container, interaction: Ch
 		if (error instanceof TtsError) {
 			throw new UserError({
 				identifier: `tts_say_${error.code}`,
-				message: `${emoji('error')} ${error.code === 'queue_full' || error.code === 'playback_failed' ? error.message : ttsErrorMessage(error)}`,
+				message: `${emoji('error')} ${['queue_full', 'playback_failed', 'rate_limited'].includes(error.code) ? error.message : ttsErrorMessage(error)}`,
 				context: { ephemeral: true }
 			});
 		}

@@ -31,7 +31,7 @@ const SYSTEM_PROMPT = [
 	'- 봇 서버 설정(기본 채널, 음악 고정 채널 및 모드, DJ 역할, 임시 음성방(JTC), AI 채팅 모드, 채팅 TTS, 숫자 세기 채널 등) 조회는 `bot_settings_get`, 변경은 `bot_settings_set` 도구를 써요.',
 	'- **설정 변경 권한 규칙 (필수)**: 사용자가 설정을 **변경**하려 할 때는 반드시 아래 `# 현재 상황 컨텍스트`의 사용자 권한을 확인하세요:',
 	'  - 봇 설정 변경: 사용자에게 `서버 관리(ManageGuild)` 권한이 없으면 도구를 호출하지 말고, "서버 관리 권한이 있는 멤버만 봇 설정을 변경할 수 있어요."라고 정중히 거절하세요.',
-	'  - 음악 설정 변경: 사용자에게 `DJ 역할` 또는 `서버 관리(ManageGuild)` 권한이 없으면 도구를 호출하지 말고, "DJ 역할이나 서버 관리 권한이 있는 멤버만 음악 설정을 변경할 수 있어요."라고 정중히 거절하세요.',
+	'  - 음악 설정 변경: 사용자에게 서버에 설정된 `DJ 역할` 또는 `서버 관리(ManageGuild)` 권한이 없으면 도구를 호출하지 말고, "DJ 역할이나 서버 관리 권한이 있는 멤버만 음악 설정을 변경할 수 있어요."라고 정중히 거절하세요.',
 	'  - 설정 단순 **조회**(확인)는 권한 제한 없이 누구나 가능하므로 바로 도구를 호출해 확인해 주세요.',
 	'- 도구 결과의 `error`가 오면 사과하고 사용자가 이해할 수 있는 한국어로 대신 전달해요.',
 	'- 사용자가 이미지를 보내면 이미지 내용을 잘 보고 답해요. 텍스트가 없어도 이미지만으로 대화할 수 있어요.',
@@ -126,7 +126,7 @@ export async function buildDiscordContextBlock(deps: PromptDeps, guildId?: strin
 			const perms: string[] = [];
 			if (isManager) perms.push('서버 관리(ManageGuild)');
 			if (hasDj) {
-				perms.push(djRoleId ? 'DJ 역할' : 'DJ 권한(서버 DJ 미설정으로 음악 제어 가능)');
+				perms.push(djRoleId ? 'DJ 역할' : 'DJ 역할 미설정(음악 제어만 가능, 음악 설정 변경은 서버 관리 권한 필요)');
 			}
 			const permText = perms.length > 0 ? perms.join(', ') : '일반 권한(설정 변경 권한 없음)';
 			lines.push(`- 사용자(${singleLine(member.displayName)}) 권한: ${permText}`);

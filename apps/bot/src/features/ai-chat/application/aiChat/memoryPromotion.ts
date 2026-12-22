@@ -100,17 +100,15 @@ export function scheduleMemoryPromotion(deps: PromotionDeps, userId: string, con
 }
 
 async function runPromotion(deps: PromotionDeps, userId: string, config: ChatConfig): Promise<void> {
-	const turns = await deps.memory.getShortTermTurns(userId);
-	if (turns.length < PROMOTION_MIN_TURNS) return;
-
-	const [existingSummary, existingFile] = await Promise.all([deps.memory.getShortTermSummary(userId), deps.memory.readFile(userId)]);
+	const snapshot = await deps.memory.readForPromotion(userId);
+	if (snapshot.turns.length < PROMOTION_MIN_TURNS) return;
 
 	const result = await streamChatCompletion(deps.logger, {
 		messages: [
 			{ role: 'system', content: COMPRESS_SYSTEM_PROMPT },
 			{
 				role: 'user',
-				content: [existingFile ? `[기존 기억]\n${existingFile}\n\n` : '', buildCompressPrompt(existingSummary, turns)].join('')
+				content: `[기존 기억]\n${snapshot.file}\n\n${buildCompressPrompt(snapshot.summary, snapshot.turns)}`
 			}
 		],
 		config: { ...config, timeoutMs: Math.min(config.timeoutMs, 45_000) }
@@ -118,22 +116,16 @@ async function runPromotion(deps: PromotionDeps, userId: string, config: ChatCon
 
 	const { summary, entries } = parseCompressResult(result.content);
 
-	// 장기 기억에 새 사실 병합
-	let added = 0;
-	if (entries.length > 0) {
-		added = await deps.memory.mergeLongTerm(userId, entries);
-	}
-
-	// Only the compressed turns are dropped; turns that arrived meanwhile are kept.
-	if (summary) {
-		await deps.memory.compactShortTerm(userId, summary, turns);
-	} else if (entries.length > 0) {
-		await deps.memory.compactShortTerm(userId, existingSummary ?? '', turns);
-	} else {
+	if (!summary && entries.length === 0) {
 		// Unusable model output: keep the turns (capped at SHORT_TERM_MAX) for the next attempt.
 		deps.logger.warn(`[aiChat] memory compression returned no summary for user ${userId}; short-term kept`);
 		return;
 	}
 
+	const added = await deps.memory.applyPromotion(userId, snapshot, { entries, summary: summary || (snapshot.summary ?? '') });
+	if (added === null) {
+		deps.logger.info(`[aiChat] memory changed during compression for user ${userId}; result dropped`);
+		return;
+	}
 	deps.logger.info(`[aiChat] memory compression done for user ${userId} (summary: ${summary.length} chars, added ${added} entries)`);
 }

@@ -32,6 +32,7 @@ export class ChatTtsListener extends Listener {
 		let player = this.container.audio.getPlayer(message.guildId) as CustomPlayer | null | undefined;
 		const needsJoin = !player;
 		if (player && (!player.voiceChannelId || !player.connected)) return;
+		if (player && message.member?.voice.channelId !== player.voiceChannelId) return;
 
 		// 정책: siru_tts 설정 + 채널 값(없으면 서버 기본값). 기능이 어딘가에서 켜져 있으면
 		// 이 플레이어 세션의 텍스트 채널도 읽되, 그 채널을 명시적으로 끈 경우는 존중해요.

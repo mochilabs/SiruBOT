@@ -85,7 +85,7 @@ describe('buildDiscordContextBlock (사용자 권한 컨텍스트 주입)', () =
 		expect(block).toContain('- 사용자(일반유저) 권한: 일반 권한(설정 변경 권한 없음)');
 	});
 
-	it('서버에 DJ 역할이 미설정된 경우 DJ 권한 허용 상태를 명시한다', async () => {
+	it('서버에 DJ 역할이 미설정이면 음악 제어만 가능하다고 명시한다', async () => {
 		mocks.getDJRole.mockResolvedValue(null);
 		mockGuildMembers.set('u-guest', {
 			id: 'u-guest',
@@ -96,7 +96,7 @@ describe('buildDiscordContextBlock (사용자 권한 컨텍스트 주입)', () =
 		});
 
 		const block = await buildDiscordContextBlock(deps, 'g-1', 'u-guest');
-		expect(block).toContain('- 사용자(게스트) 권한: DJ 권한(서버 DJ 미설정으로 음악 제어 가능)');
+		expect(block).toContain('- 사용자(게스트) 권한: DJ 역할 미설정(음악 제어만 가능, 음악 설정 변경은 서버 관리 권한 필요)');
 	});
 
 	it('현재 재생 중인 음악과 음성 채널 정보도 함께 포함한다', async () => {

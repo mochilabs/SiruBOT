@@ -38,22 +38,20 @@ function checkMemberManageGuild(ctx: AiToolContext, port: Pick<MusicToolPort, 'c
 export function createMusicSettingsTools(
 	deps: Pick<AiToolDeps, 'guildService' | 'settings' | 'mixerService' | 'sponsorBlock' | 'musicPort' | 'getMusic' | 'getAudio'>
 ): AiTool[] {
-	async function checkMemberDJRole(guildId: string, ctx: AiToolContext): Promise<boolean> {
+	/** Unlike playback control, a guild without a DJ role does not open its saved settings to everyone. */
+	async function hasConfiguredDJRole(guildId: string, ctx: AiToolContext): Promise<boolean> {
 		if (!ctx.member) return false;
-		try {
-			return await deps.settings.hasDJRole(guildId, memberPermissionPort(ctx.member));
-		} catch {
-			return false;
-		}
+		const djRoleId = await deps.settings.getDJRole(guildId).catch(() => null);
+		return djRoleId !== null && memberPermissionPort(ctx.member).hasRole(djRoleId);
 	}
 
 	async function requireMusicSettingsPermission(ctx: AiToolContext): Promise<void> {
 		const guildId = requireGuild(ctx);
 		if (!ctx.member) throw new Error('사용자 권한을 확인할 수 없어요.');
 		const isManager = checkMemberManageGuild(ctx, deps.musicPort);
-		const isDj = await checkMemberDJRole(guildId, ctx);
+		const isDj = await hasConfiguredDJRole(guildId, ctx);
 		if (!isManager && !isDj) {
-			throw new Error('음악 설정을 변경할 권한이 없어요. DJ 역할을 가지고 있거나 서버 관리 권한이 필요해요.');
+			throw new Error('음악 설정을 변경할 권한이 없어요. 서버에 설정된 DJ 역할 또는 서버 관리 권한이 필요해요.');
 		}
 	}
 
@@ -105,7 +103,7 @@ export function createMusicSettingsTools(
 		name: 'music_settings_set',
 		effect: 'settings',
 		description:
-			'서버의 음악 재생 설정을 변경해요. DJ 역할 또는 서버 관리자 권한이 필요해요. ' +
+			'서버의 음악 재생 설정을 변경해요. 서버에 설정된 DJ 역할 또는 서버 관리 권한이 필요해요. ' +
 			'지정한 항목만 변경돼요. 볼륨, 반복(off|track|queue), 연관재생(autoplay), 무음 스킵(silence_skip), 크로스페이드(crossfade_enabled, crossfade_duration_seconds), ' +
 			'음량 평준화(normalization), 곡 안내 낭독(announce_mode: sequential|parallel|interrupt), 컨트롤러(controller), 스폰서블록(sponsorblock).',
 		properties: {

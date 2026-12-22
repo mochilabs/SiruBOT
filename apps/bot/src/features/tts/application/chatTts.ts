@@ -195,23 +195,26 @@ export class ChatTtsService implements Stoppable {
 		);
 	}
 
-	/** 합성 작업을 길드당 동시 2개 제한 아래로 넣고, dispatch는 메시지 순서대로 이어 붙인다. */
-	private enqueueSynthesis(guildId: string, utterance: TtsUtterance): void {
-		const state = this.getGuildState(guildId);
+	private consumeGuildChars(state: GuildTtsState, guildId: string, chars: number): boolean {
 		const now = Date.now();
 		if (now - state.charWindow.start >= 60_000) {
 			state.charWindow.start = now;
 			state.charWindow.chars = 0;
 		}
-		state.charWindow.chars += utterance.text.length;
-		if (state.charWindow.chars > TTS_GUILD_CHARS_PER_MIN) {
-			this.warnOnce(
-				guildId,
-				'char_bucket',
-				`[chatTts] 길드 분당 글자 한도(${TTS_GUILD_CHARS_PER_MIN}자) 초과 — 클립을 버렸어요 (guild ${guildId})`
-			);
-			return;
-		}
+		state.charWindow.chars += chars;
+		if (state.charWindow.chars <= TTS_GUILD_CHARS_PER_MIN) return true;
+		this.warnOnce(
+			guildId,
+			'char_bucket',
+			`[chatTts] 길드 분당 글자 한도(${TTS_GUILD_CHARS_PER_MIN}자) 초과 — 클립을 버렸어요 (guild ${guildId})`
+		);
+		return false;
+	}
+
+	/** 합성 작업을 길드당 동시 2개 제한 아래로 넣고, dispatch는 메시지 순서대로 이어 붙인다. */
+	private enqueueSynthesis(guildId: string, utterance: TtsUtterance): void {
+		const state = this.getGuildState(guildId);
+		if (!this.consumeGuildChars(state, guildId, utterance.text.length)) return;
 
 		const synth = this.withSynthSlot(state, async () => this.prepareStream(guildId, utterance));
 		// dispatch는 seq 순서로 이어 붙인다 — 합성은 병렬로 끝나도 재생 순서는 메시지 순서를 지킨다
@@ -315,13 +318,29 @@ export class ChatTtsService implements Stoppable {
 			idempotencyKey: options.idempotencyKey,
 			channel: preset.channel
 		};
-		const clip: SoloClip = { utterance, stream: await this.prepareStream(player.guildId, utterance) };
+		// Synthesis is the expensive step, so every limit is checked before it.
+		const state = this.getGuildState(player.guildId);
+		if (!this.consumeUserChars(state, options.userId, text.length, Date.now()) || !this.consumeGuildChars(state, player.guildId, text.length)) {
+			throw new TtsError('rate_limited', '1분 동안 읽을 수 있는 글자 수를 넘었어요. 잠시 후 다시 시도해 주세요.');
+		}
+		await this.assertOverlayRoom(player);
+		const clip: SoloClip = {
+			utterance,
+			stream: await this.withSynthSlot(state, () => this.prepareStream(player.guildId, utterance))
+		};
 		if (hasMusic(player)) {
 			await this.dispatchOverlay(player, clip, true);
 			return { mode: 'overlay', voiceId: clip.stream.voiceId };
 		}
 		await this.dispatchIdle(player, clip, true);
 		return { mode: 'solo', voiceId: clip.stream.voiceId };
+	}
+
+	private async assertOverlayRoom(player: CustomPlayer): Promise<void> {
+		const mixerState = await this.deps.mixer.getState(player).catch(() => null);
+		if ((mixerState?.announcementsQueued ?? 0) >= TTS_OVERLAY_QUEUE_MAX) {
+			throw new TtsError('queue_full', '음성 안내가 밀려 있어요. 잠시 후 다시 말하기를 실행해 주세요.');
+		}
 	}
 
 	/** 오버레이: mixer announce로 음악 위에 겹쳐 읽는다 (큐잉·순차는 mixer가 담당). */

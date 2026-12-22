@@ -5,11 +5,12 @@ const mocks = vi.hoisted(() => ({ streamChatCompletion: vi.fn() }));
 vi.mock('./completion.ts', () => ({ streamChatCompletion: mocks.streamChatCompletion }));
 
 const memory = {
-	getShortTermTurns: vi.fn(async () => new Array(PROMOTION_MIN_TURNS).fill({ q: '부산에 살아요', a: '그렇군요', at: 0, channelId: 'c' })),
-	getShortTermSummary: vi.fn(async () => null),
-	readFile: vi.fn(async () => ''),
-	mergeLongTerm: vi.fn(async () => 0),
-	compactShortTerm: vi.fn(async () => undefined)
+	readForPromotion: vi.fn(async () => ({
+		file: '',
+		summary: null,
+		turns: new Array(PROMOTION_MIN_TURNS).fill({ q: '부산에 살아요', a: '그렇군요', at: 0, channelId: 'c' })
+	})),
+	applyPromotion: vi.fn(async () => 0)
 };
 const promotions = new MemoryPromotionJobs();
 const deps = { memory: memory as never, promotions, logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } };
@@ -25,14 +26,14 @@ describe('memoryPromotionJobs.stop', () => {
 		const stopping = promotions.stop().then(() => (stopResolved = true));
 		await new Promise((resolve) => setImmediate(resolve));
 		expect(stopResolved).toBe(false);
-		expect(memory.compactShortTerm).not.toHaveBeenCalled();
+		expect(memory.applyPromotion).not.toHaveBeenCalled();
 
 		finishCompletion({ content: '{"summary":"부산 거주","entries":[]}', toolCalls: [] });
 		await stopping;
-		expect(memory.compactShortTerm).toHaveBeenCalledExactlyOnceWith('user-1', '부산 거주', expect.any(Array));
+		expect(memory.applyPromotion).toHaveBeenCalledExactlyOnceWith('user-1', expect.anything(), { entries: [], summary: '부산 거주' });
 
 		scheduleMemoryPromotion(deps, 'user-2', config);
 		await new Promise((resolve) => setImmediate(resolve));
-		expect(memory.getShortTermTurns).toHaveBeenCalledTimes(1);
+		expect(memory.readForPromotion).toHaveBeenCalledTimes(1);
 	});
 });

@@ -117,7 +117,7 @@ beforeEach(() => {
 	mocks.history.mockResolvedValue(null);
 	mocks.persist.mockResolvedValue({});
 	mocks.deleteRow.mockResolvedValue(null);
-	mocks.updateRow.mockResolvedValue(null);
+	mocks.updateRow.mockResolvedValue({ count: 1 });
 	mocks.pushTurn.mockResolvedValue(undefined);
 	mocks.redisStore = undefined;
 	vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ choices: [{ message: { content: '반가워요' } }] })));
@@ -397,7 +397,7 @@ describe('channel history store', () => {
 		// 빈 편집은 삭제로 처리되고, 삭제된 사용자 메시지의 직후 봇 답변(b1)도 한 쌍으로 함께 빠진다
 		await expect(updateChannelHistoryMessage(channelId, 'u1', '   ')).resolves.toBe(true);
 		await flushChannelHistoryPersist(channelId);
-		expect(mocks.persist.mock.calls.at(-1)?.[0]?.create?.messages.messages).toEqual([]);
+		expect(mocks.updateRow.mock.calls.at(-1)?.[0]?.data?.messages.messages).toEqual([]);
 	});
 
 	it('parses the legacy array-only storage format', async () => {
@@ -408,11 +408,14 @@ describe('channel history store', () => {
 
 	it('backfills the guild id when a stored row predates the guild column', async () => {
 		const channelId = 'hist-backfill';
-		mocks.history.mockResolvedValueOnce({ channelId, guildId: null, messages: { messages: [], summary: null, pending: [] } });
+		const updatedAt = new Date(1_000);
+		mocks.history.mockResolvedValueOnce({ channelId, guildId: null, messages: { messages: [], summary: null, pending: [] }, updatedAt });
 		mocks.channel.mockReturnValueOnce(Promise.resolve(null));
 		mocks.memory.mockResolvedValueOnce(null);
 		await runChatTurn({ ...options, channelId, toolContext: { ...options.toolContext, guildId: 'guild-9', channelId } });
-		await vi.waitFor(() => expect(mocks.updateRow).toHaveBeenCalledWith({ where: { channelId }, data: { guildId: 'guild-9' } }));
+		await vi.waitFor(() =>
+			expect(mocks.updateRow).toHaveBeenCalledWith({ where: { channelId, updatedAt }, data: { guildId: 'guild-9', updatedAt } })
+		);
 	});
 
 	it('clearChannelHistory returns the removed message count and deletes the row', async () => {
@@ -445,7 +448,7 @@ describe('channel history store', () => {
 			.mockResolvedValueOnce(null);
 		await loadChannelHistory(channelId);
 		dropChannelHistory(channelId);
-		expect(mocks.deleteRow).toHaveBeenCalledWith({ where: { channelId } });
+		await vi.waitFor(() => expect(mocks.deleteRow).toHaveBeenCalledWith({ where: { channelId } }));
 		// 캐시와 negative set이 모두 비워졌으므로 다음 접근은 DB를 다시 조회한다
 		await removeFromChannelHistory(channelId, new Set(['d1']));
 		expect(mocks.history).toHaveBeenCalledTimes(2);
@@ -477,13 +480,13 @@ describe('channel history persist coalescing', () => {
 		expect(mocks.persist).toHaveBeenCalledTimes(1);
 	});
 
-	it('auto-flushes once the coalesce window elapses', () => {
+	it('auto-flushes once the coalesce window elapses', async () => {
 		vi.useFakeTimers();
 		try {
 			const channelId = 'coalesce-window';
 			pushChannelHistory(channelId, { role: 'user', content: 'hi' });
 			expect(mocks.persist).not.toHaveBeenCalled();
-			vi.advanceTimersByTime(500);
+			await vi.advanceTimersByTimeAsync(500);
 			expect(mocks.persist).toHaveBeenCalledTimes(1);
 		} finally {
 			vi.useRealTimers();
@@ -696,7 +699,7 @@ describe('runChatTurn agent loop', () => {
 		const messages = JSON.parse(secondRequest?.body as string).messages;
 		expect(messages[2]).toMatchObject({ role: 'assistant', tool_calls: [{ id: 'c1', function: { name: 'memory_save' } }] });
 		expect(messages[3]).toMatchObject({ role: 'tool', tool_call_id: 'c1', content: '{"status":"ok"}' });
-		expect(mocks.pushTurn).toHaveBeenCalledWith('user', 'agent-tools', '안녕', '기억했어요', { tainted: false });
+		expect(mocks.pushTurn).toHaveBeenCalledWith('user', 'agent-tools', '안녕', '기억했어요', expect.objectContaining({ tainted: false }));
 	});
 
 	it('stops before calling the model when the user already cancelled', async () => {

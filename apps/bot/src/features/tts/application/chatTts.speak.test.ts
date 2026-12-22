@@ -45,6 +45,30 @@ function playerWith(tracks: unknown[], current: unknown = null) {
 	};
 }
 
+describe('speakNow 한도', () => {
+	it('1분 글자 한도를 넘으면 합성하지 않고 알려요', async () => {
+		mocks.prepare.mockReset().mockResolvedValue(stream('https://tts.example/clip'));
+		mocks.announce.mockResolvedValue({ guildId: 'g1', id: 1, position: 1, queueLength: 1 });
+		const service = new ChatTtsService(deps);
+		const player = playerWith([], { info: { identifier: 'music-track' } }) as never;
+		const speak = () => service.speakNow(player, '가'.repeat(100), preset, options);
+		await speak();
+		await speak();
+		await speak();
+		await expect(speak()).rejects.toMatchObject({ code: 'rate_limited' });
+		expect(mocks.prepare).toHaveBeenCalledTimes(3);
+	});
+
+	it('안내 대기열이 가득하면 합성하기 전에 거절해요', async () => {
+		mocks.prepare.mockReset();
+		const mixer = { getState: async () => ({ announcementsQueued: 99 }), announce: mocks.announce, clearAnnounceQueue: vi.fn() } as never;
+		const service = new ChatTtsService({ ...deps, mixer });
+		const player = playerWith([], { info: { identifier: 'music-track' } }) as never;
+		await expect(service.speakNow(player, '안녕', preset, options)).rejects.toMatchObject({ code: 'queue_full' });
+		expect(mocks.prepare).not.toHaveBeenCalled();
+	});
+});
+
 describe('speakNow', () => {
 	it('오버레이 예약 실패를 성공으로 알리지 않아요', async () => {
 		mocks.prepare.mockResolvedValue(stream('https://tts.example/clip'));

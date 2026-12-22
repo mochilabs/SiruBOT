@@ -345,7 +345,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			getPlayerCount: () => container.audio?.players?.size ?? 0
 		});
 		container.stoppables.push(container.voiceLeaveTimers, container.customCommandTimers, container.botActivity);
-		container.aiMemoryService = new AiMemoryService({ db: container.db });
+		container.aiMemoryService = new AiMemoryService({ db: container.db, logger: appLogger });
 		container.aiChatHistory = new ChannelHistoryStore({
 			db: container.db,
 			logger: appLogger,
@@ -372,7 +372,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 				setDefaultVoiceChannel: (guildId, channelId) => guildChannels.setDefaultVoiceChannel(svc, guildId, channelId),
 				setPanelInputMode: (guildId, mode) => guildChannels.setPanelInputMode(svc, guildId, mode),
 				setDJRole: (guildId, roleId) => guildPlayback.setDJRole(svc, guildId, roleId),
-				hasDJRole: (guildId, member) => guildPlayback.hasDJRole(svc, guildId, member),
+				getDJRole: (guildId) => guildPlayback.getDJRole(svc, guildId),
 				getVolume: (guildId) => guildPlayback.getVolume(svc, guildId),
 				updateVolume: (guildId, volume) => guildPlayback.updateVolume(svc, guildId, volume),
 				getRepeat: (guildId) => guildPlayback.getRepeat(svc, guildId),
@@ -410,6 +410,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			playlistService: container.playlistService,
 			tempVoice: container.tempVoiceService,
 			getMusic: () => container.music,
+			getQueueControl: () => container.queueControl,
 			getFilters: () => container.filters,
 			getMusicPlay: () => container.musicPlay,
 			getAudio: () => container.audio,

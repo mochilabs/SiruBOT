@@ -230,9 +230,11 @@ export async function runChatTurn(
 	scheduleSummary(deps, channelId, config);
 
 	if (hasPrompt) {
-		await deps.memory.pushTurn(userId, channelId, options.prompt, answer, { tainted: externalContentSeen }).catch((error) => {
-			deps.logger.error('[aiChat] failed to push short-term memory:', error);
-		});
+		await deps.memory
+			.pushTurn(userId, channelId, options.prompt, answer, { tainted: externalContentSeen, hadMemory: memoryBlock !== null })
+			.catch((error) => {
+				deps.logger.error('[aiChat] failed to push short-term memory:', error);
+			});
 		// 단기 기억이 충분히 쌓이면 백그라운드에서 장기 기억으로 승격해요 (응답 지연 없음, 배치 단위라 비용 낮음)
 		scheduleMemoryPromotion(deps, userId, config);
 	}
