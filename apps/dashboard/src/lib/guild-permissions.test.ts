@@ -144,7 +144,7 @@ describe("권한 캐시 TTL", () => {
 	});
 });
 
-describe("단일 비행 — 같은 user:guild 조회는 Discord 호출 하나로 합쳐요", () => {
+describe("단일 비행 — 같은 사용자의 조회는 Discord 호출 하나로 합쳐요", () => {
 	it("권한 확인과 메타 조회가 동시에 와도 fetch는 1회예요", async () => {
 		const { userId, guildId } = freshIds();
 		let resolveFetch!: (value: Response) => void;
@@ -182,14 +182,37 @@ describe("단일 비행 — 같은 user:guild 조회는 Discord 호출 하나로
 	});
 });
 
+describe("서버 ID를 바꿔 가며 보내는 요청", () => {
+	it("서버마다 Discord를 부르지 않고 사용자 목록 하나로 답해요", async () => {
+		const { userId, guildId } = freshIds();
+		fetchMock().mockImplementation(async () => discordGuildsResponse([{ id: guildId, permissions: "32" }]));
+		expect(await resolveCanManage("token", userId, guildId)).toEqual({ status: "ok", manageable: true });
+		for (let i = 0; i < 50; i++) {
+			expect(await resolveCanManage("token", userId, `random-${i}`)).toEqual({ status: "ok", manageable: false });
+		}
+		expect(await resolveCanManage("token", userId, "constructor")).toEqual({ status: "ok", manageable: false });
+		expect(fetchMock()).toHaveBeenCalledTimes(1);
+	});
+
+	it("새로 들어간 서버는 10초 뒤 다시 확인해서 보여요", async () => {
+		const { userId, guildId } = freshIds();
+		fetchMock().mockImplementation(async () => discordGuildsResponse([]));
+		await resolveGuildMembership("token", userId, guildId);
+		fetchMock().mockImplementation(async () => discordGuildsResponse([{ id: guildId, permissions: "32" }]));
+		fakeNowMs += 10_001;
+		expect(await resolveGuildMembership("token", userId, guildId)).toEqual({ status: "ok", isMember: true, manageable: true });
+		expect(fetchMock()).toHaveBeenCalledTimes(2);
+	});
+});
+
 describe("Redis 공유 캐시", () => {
 	it("다른 인스턴스가 캐시한 결과는 Discord 호출 없이 재사용해요", async () => {
 		const { userId, guildId } = freshIds();
 		vi.mocked(isRedisEnabled).mockReturnValue(true);
 		vi.mocked(redisGet).mockResolvedValue(
 			JSON.stringify({
-				result: { status: "ok", manageable: true },
-				meta: { name: "캐시된 서버", icon: "cached" },
+				fetchedAt: fakeNowMs,
+				list: { status: "ok", guilds: { [guildId]: { name: "캐시된 서버", icon: "cached", manageable: true } } },
 			}),
 		);
 

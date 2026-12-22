@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/redis", () => ({
 	isRedisEnabled: vi.fn(),
@@ -12,17 +12,40 @@ import { guardRateLimit, PUBLIC_RATE, publicReadLimit, rateKey, READ_RATE } from
 let seq = 0;
 const freshKey = (action: string) => `test:${action}:${++seq}`;
 
-describe("publicReadLimit — 무인증 요청은 전역 공용 버킷", () => {
-	it("비로그인 요청은 헤더와 무관하게 anonymous 주체 하나로 묶여요", () => {
-		const first = publicReadLimit(undefined);
-		const second = publicReadLimit(undefined);
-		expect(first.subject).toBe("anonymous");
-		expect(second.subject).toBe(first.subject);
-		expect(first.rule).toBe(PUBLIC_RATE);
+describe("publicReadLimit", () => {
+	afterEach(() => vi.unstubAllEnvs());
+
+	const subjectFor = (headers: Record<string, string>) => publicReadLimit(undefined, new Headers(headers)).subject;
+
+	it("프록시 헤더를 지정하지 않으면 비로그인 요청은 헤더와 무관하게 한 버킷이에요", () => {
+		expect(subjectFor({})).toBe("anonymous");
+		expect(subjectFor({ "x-real-ip": "1.1.1.1", "x-forwarded-for": "2.2.2.2" })).toBe("anonymous");
+		expect(publicReadLimit(undefined, new Headers()).rule).toBe(PUBLIC_RATE);
+	});
+
+	it("지정한 헤더의 IP로 나누고 다른 헤더는 믿지 않아요", () => {
+		vi.stubEnv("CLIENT_IP_HEADER", "X-Real-IP");
+		expect(subjectFor({ "x-real-ip": "1.1.1.1" })).toBe("ip:1.1.1.1");
+		expect(subjectFor({ "x-real-ip": "2.2.2.2" })).toBe("ip:2.2.2.2");
+		expect(subjectFor({ "x-forwarded-for": "3.3.3.3" })).toBe("anonymous");
+	});
+
+	it("IP가 아닌 값은 새 버킷을 만들지 못해요", () => {
+		vi.stubEnv("CLIENT_IP_HEADER", "X-Real-IP");
+		for (const value of ["", "abc", "1.1.1.1, 2.2.2.2", "1.1.1.1:80"]) expect(subjectFor({ "x-real-ip": value })).toBe("anonymous");
+	});
+
+	it("IPv6는 /64로 묶어요", () => {
+		vi.stubEnv("CLIENT_IP_HEADER", "X-Real-IP");
+		const network = subjectFor({ "x-real-ip": "2001:db8:1:2::1" });
+		expect(network).toBe("ip:2001:db8:1:2");
+		expect(subjectFor({ "x-real-ip": "2001:0db8:0001:0002:ffff:ffff:ffff:ffff" })).toBe(network);
+		expect(subjectFor({ "x-real-ip": "2001:db8:1:3::1" })).not.toBe(network);
+		expect(subjectFor({ "x-real-ip": "2001:db8::1" })).toBe("ip:2001:db8:0:0");
 	});
 
 	it("로그인 사용자는 userId 버킷에 READ_RATE가 적용돼요", () => {
-		const limit = publicReadLimit("123456789012345678");
+		const limit = publicReadLimit("123456789012345678", new Headers());
 		expect(limit.subject).toBe("123456789012345678");
 		expect(limit.rule).toBe(READ_RATE);
 	});

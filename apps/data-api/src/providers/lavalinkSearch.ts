@@ -61,7 +61,7 @@ export async function searchLavalinkYoutube(
 				artist: info.author?.trim() || '아티스트 없음',
 				duration: info.length ?? 0,
 				thumbnail: info.artworkUrl ?? null,
-				url: info.uri || `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`,
+				url: info.uri && /^https?:\/\//i.test(info.uri) ? info.uri : `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`,
 				source: 'youtube' as const
 			}
 		];

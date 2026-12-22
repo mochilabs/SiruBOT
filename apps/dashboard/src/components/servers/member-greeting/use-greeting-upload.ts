@@ -1,6 +1,9 @@
 import { useCallback, useState } from "react";
 import {
+  GREETING_IMAGES_MAX_LENGTH,
+  GREETING_IMAGES_TOO_LARGE,
   GreetingImage,
+  greetingImagesLength,
   GreetingLayer,
 } from "@sirubot/utils/memberGreeting";
 
@@ -9,6 +12,11 @@ import { toApiError, toError } from "@/lib/api-error";
 import { withPending } from "@/lib/with-pending";
 
 import { createImageLayer, loadImage } from "./greeting-draw";
+
+function assertImagesFit(image: GreetingImage, addedLength: number): void {
+  if (greetingImagesLength(image) + addedLength > GREETING_IMAGES_MAX_LENGTH) throw new Error(GREETING_IMAGES_TOO_LARGE);
+}
+
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/webp";
 const ACCEPTED_BACKGROUND_TYPES = `${ACCEPTED_IMAGE_TYPES},image/gif`;
@@ -83,6 +91,7 @@ export function useGreetingUpload({
         try {
           const dataUri = await uploadFile(file, "layer");
           if (!dataUri) return;
+          assertImagesFit(image, dataUri.length);
           const img = await loadImage(dataUri);
           let width = 400;
           let height = 400;
@@ -104,7 +113,7 @@ export function useGreetingUpload({
         }
       });
     },
-    [addLayer, uploadFile, toast],
+    [image, addLayer, uploadFile, toast],
   );
 
   const handleBackgroundUpload = useCallback(
@@ -113,7 +122,9 @@ export function useGreetingUpload({
         try {
           const dataUri = await uploadFile(file, "background");
           if (!dataUri) return;
-          patchImage({ ...image, background: { presetId: null, dataUri } });
+          const next = { ...image, background: { presetId: null, dataUri } };
+          assertImagesFit(next, 0);
+          patchImage(next);
           commit();
           toast.success(
             dataUri.startsWith("data:image/gif;")

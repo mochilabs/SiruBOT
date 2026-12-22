@@ -16,6 +16,11 @@ const DATA_URI = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const BACKGROUND_DATA_URI = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
 const DATA_URI_MAX_LENGTH = 1_500_000;
 
+/** data-api가 카드를 그릴 때 받는 본문 한도예요. */
+export const GREETING_RENDER_BODY_BYTES = 4 * 1024 * 1024;
+/** 한 카드에 담긴 이미지의 합계 한도예요. 나머지 설정이 들어갈 자리를 남겨요. */
+export const GREETING_IMAGES_MAX_LENGTH = 3_600_000;
+
 export const GREETING_TEXT_WEIGHTS = [400, 600, 700, 900] as const;
 export type GreetingTextWeight = (typeof GREETING_TEXT_WEIGHTS)[number];
 
@@ -177,6 +182,19 @@ export const greetingConfigSchema = z
 		error: '이미지 카드 사용 시 이미지 설정이 필요해요.'
 	});
 export type GreetingConfig = z.infer<typeof greetingConfigSchema>;
+
+export function greetingImagesLength(image: GreetingImage): number {
+	const layers = image.layers.reduce((total, layer) => total + (layer.type === 'image' ? layer.dataUri.length : 0), 0);
+	return layers + (image.background.dataUri?.length ?? 0);
+}
+
+export const GREETING_IMAGES_TOO_LARGE = '카드에 넣은 이미지가 너무 커요. 배경이나 이미지 레이어를 줄여 주세요.';
+
+/** 저장할 때만 써요. 읽을 때 거르면 이미 저장된 큰 카드가 빈 설정으로 보여요. */
+export const greetingConfigInputSchema = greetingConfigSchema.refine(
+	(config) => config.image === null || greetingImagesLength(config.image) <= GREETING_IMAGES_MAX_LENGTH,
+	{ error: GREETING_IMAGES_TOO_LARGE }
+);
 
 function backgroundGifTiming(image: GreetingImage): GifTiming | null {
 	const timing = parseGifDataUriTiming(image.background.dataUri);

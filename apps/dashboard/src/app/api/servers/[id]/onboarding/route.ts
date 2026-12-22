@@ -43,10 +43,6 @@ export const PATCH = createGuildApiHandler({
 	schema: patchSchema,
 	handler: async ({ guildId, data }) => {
 		const now = new Date();
-		// A row created here before the bot joins would make the bot's recordJoin treat the join as old and skip the welcome message.
-		if (!(await isGuildInstalled(guildId))) {
-			return NextResponse.json({ error: "시루가 아직 이 서버에 없어요. 초대한 뒤 다시 시도해 주세요." }, { status: 409 });
-		}
 
 		if (data.dismiss) {
 			await db.guildLifecycle.upsert({

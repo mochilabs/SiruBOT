@@ -3,9 +3,11 @@ import { sniffImageMime } from "@sirubot/utils/storage";
 import { z } from "zod";
 
 import { dataApiFailResponse, forwardDataApiPost } from "@/lib/data-api/client";
+import { MULTIPART_OVERHEAD_BYTES } from "@/lib/limited-body";
 import { guardRateLimit, HEAVY_WRITE_RATE, rateKey } from "@/lib/rate-limit";
 
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+export const GREETING_UPLOAD_BODY_BYTES = MAX_IMAGE_BYTES + MULTIPART_OVERHEAD_BYTES;
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 const ALLOWED_BACKGROUND_TYPES = new Set([...ALLOWED_IMAGE_TYPES, "image/gif"]);
 const MAX_SAVED_DATA_URI_LENGTH = 1_500_000;

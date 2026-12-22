@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { birthdaySettingsInputSchema } from "@sirubot/utils/birthdayCelebration";
+import { GREETING_RENDER_BODY_BYTES } from "@sirubot/utils/memberGreeting";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { BirthdayRejected, getBirthdaySettings, saveBirthdaySettings } from "@/lib/birthday-celebration";
@@ -20,7 +21,7 @@ export const PUT = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "birthday-put",
   schema: birthdaySettingsInputSchema,
-  invalidMessage: "생일 축하 설정이 올바르지 않아요.",
+  maxBodyBytes: GREETING_RENDER_BODY_BYTES,
   handler: async ({ guildId, data }) => {
     if (data.roleId) {
       const rejected = await rejectUnassignableRoles(guildId, [data.roleId]);

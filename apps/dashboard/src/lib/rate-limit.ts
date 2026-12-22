@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { isIP } from "node:net";
 
+import { getClientIpHeader } from "@/lib/env";
 import { isRedisEnabled, redisEval } from "@/lib/redis";
 
 export interface RateRule {
@@ -13,6 +15,8 @@ export const READ_RATE: RateRule = { limit: 30, windowMs: 60_000 };
 export const PLAYER_CONTROL_RATE: RateRule = { limit: 40, windowMs: 60_000 };
 export const HEAVY_WRITE_RATE: RateRule = { limit: 5, windowMs: 60_000 };
 export const UPLOAD_RATE: RateRule = { limit: 10, windowMs: 60_000 };
+// 권한 확인 전에 거는 사용자 단위 총량이라, 설정 화면이 한 번에 보내는 요청보다 넉넉해요.
+export const GUILD_ACCESS_RATE: RateRule = { limit: 300, windowMs: 60_000 };
 export const PUBLIC_RATE: RateRule = { limit: 120, windowMs: 60_000 };
 
 // Re-seed math.random per call: Redis < 7 fixes the PRNG seed per Lua script execution.
@@ -74,13 +78,34 @@ export function rateKey(...parts: (string | null | undefined)[]): string {
   return parts.map((part) => part ?? "-").join(":");
 }
 
-// Intentionally ignores request headers (e.g. X-Forwarded-For) to prevent bucket spoofing.
+const ANONYMOUS_SUBJECT = "anonymous";
+
+// Only the header named in CLIENT_IP_HEADER is trusted: the front proxy must overwrite it, or clients could spoof buckets.
+function anonymousSubject(headers: Headers): string {
+  const headerName = getClientIpHeader();
+  const ip = headerName ? headers.get(headerName)?.trim() ?? "" : "";
+  const version = isIP(ip);
+  if (version === 0) return ANONYMOUS_SUBJECT;
+  return `ip:${version === 6 ? ipv6Network(ip) : ip}`;
+}
+
+// 한 사람이 /64 대역을 통째로 쓰므로 IPv6는 앞 64비트로 묶어요.
+function ipv6Network(ip: string): string {
+  const canonical = new URL(`http://[${ip.replace(/%.*$/, "")}]/`).hostname.slice(1, -1);
+  const [head, tail] = canonical.split("::") as [string, string?];
+  const headGroups = head ? head.split(":") : [];
+  const tailGroups = tail ? tail.split(":") : [];
+  const zeros = tail === undefined ? 0 : 8 - headGroups.length - tailGroups.length;
+  return [...headGroups, ...Array<string>(zeros).fill("0"), ...tailGroups].slice(0, 4).join(":");
+}
+
 export function publicReadLimit(
   userId: string | undefined,
+  headers: Headers,
 ): { subject: string; rule: RateRule } {
   return userId
     ? { subject: userId, rule: READ_RATE }
-    : { subject: "anonymous", rule: PUBLIC_RATE };
+    : { subject: anonymousSubject(headers), rule: PUBLIC_RATE };
 }
 
 export async function guardRateLimit(

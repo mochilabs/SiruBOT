@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { flightStatusSchema } from '@sirubot/utils';
+import { GREETING_RENDER_BODY_BYTES } from '@sirubot/utils/memberGreeting';
 import {
 	greetingBackgroundSchema,
 	memberCardSchema,
@@ -85,7 +86,7 @@ export function registerRenderRoutes(fastify: FastifyInstance, deps: RenderRoute
 		}
 	});
 
-	fastify.post('/v1/image/member-card', { bodyLimit: 4 * 1024 * 1024 }, async (request, reply) => {
+	fastify.post('/v1/image/member-card', { bodyLimit: GREETING_RENDER_BODY_BYTES }, async (request, reply) => {
 		try {
 			const body = memberCardSchema.parse(request.body);
 			const image = body.config.image;

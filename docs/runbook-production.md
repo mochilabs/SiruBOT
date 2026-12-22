@@ -36,6 +36,7 @@ If the copy or the migrations fail, drop and recreate the new database before ru
 
 ## Rolling updates and shard incidents
 
+- When a release first includes the `GuildLifecycle` backfill, deploy the bot before the dashboard. The dashboard treats a server without an open `GuildLifecycle` row as "bot not installed" and refuses settings writes, and the bot fills in missing rows when it becomes ready.
 - On `NoShardsAvailableError` the bot retries identify forever, every `SHARD_IDENTIFY_RETRY_MS` (default 5 s, minimum 1 s), waiting for the old process to release its slot (`apps/bot/src/core/shardIdentity.ts`, `apps/bot/src/lib/config.ts`). An empty assignment during a rolling update is normal.
 - `ShardClient.identify()` retries failed connections up to 10 attempts using 1 s–30 s equal-jitter backoff and times out waiting for `IDENTIFY_ACK` after 10 s (`packages/shardclient/src/client.ts`).
 - After a dropped connection the client reconnects with 1 s–30 s equal-jitter exponential backoff (`packages/shardclient/src/client.ts`).

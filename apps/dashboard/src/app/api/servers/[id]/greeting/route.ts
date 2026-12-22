@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@sirubot/prisma";
-import { type GreetingConfig, greetingConfigSchema, validateGreetingConfig } from "@sirubot/utils/memberGreeting";
+import { GREETING_RENDER_BODY_BYTES, type GreetingConfig, greetingConfigInputSchema, validateGreetingConfig } from "@sirubot/utils/memberGreeting";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
@@ -12,10 +12,9 @@ import type { GreetingPair } from "@/types/member-greeting";
 
 const ALLOWED_KEYS = ["welcome", "goodbye"] as const;
 
-// 배경 dataURI(최대 150만 자, 공용 스키마 상한)가 본문에 같이 오니 zod 검증이 내 요청 크기의 유일한 한도역할이에요.
 const patchSchema = z.object({
-	welcome: greetingConfigSchema.nullable().optional(),
-	goodbye: greetingConfigSchema.nullable().optional(),
+	welcome: greetingConfigInputSchema.nullable().optional(),
+	goodbye: greetingConfigInputSchema.nullable().optional(),
 });
 
 function readConfig(value: unknown): GreetingConfig | null {
@@ -45,6 +44,8 @@ export const PATCH = createGuildApiHandler({
 	role: "manage",
 	rate: WRITE_RATE,
 	key: "greeting-patch",
+	// 입장과 퇴장 카드를 함께 저장할 수 있어요.
+	maxBodyBytes: 2 * GREETING_RENDER_BODY_BYTES,
 	handler: async ({ guildId, request }) => {
 		const body = await parseSettingBody(request, patchSchema, ALLOWED_KEYS);
 		if (!body.ok) return body.response;

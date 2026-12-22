@@ -27,76 +27,68 @@ export type CanManageResult =
 
 const OK_CACHE_TTL_MS = 60_000;
 const UNAVAILABLE_CACHE_TTL_MS = 10_000;
-const CACHE_MAX_ENTRIES = 1_000;
+// 방금 만들거나 들어간 서버가 60초 동안 안 보이지 않게, 목록에 없는 서버는 이 간격으로 다시 확인해요.
+const MISSING_GUILD_REFRESH_MS = 10_000;
+const CACHE_MAX_ENTRIES = 500;
 const DISCORD_TIMEOUT_MS = 8_000;
 
-const resolveCache = new BoundedMap<
-  string,
-  { expires: number; result: CanManageResult; meta: GuildMeta | null }
->(CACHE_MAX_ENTRIES);
-
-// Coalesce concurrent /users/@me/guilds calls per user:guild to avoid 429s.
-const inflight = new Map<string, Promise<{ result: CanManageResult; meta: GuildMeta | null }>>();
-
-function readEntry(cacheKey: string): { expires: number; result: CanManageResult; meta: GuildMeta | null } | null {
-  const cached = resolveCache.get(cacheKey);
-  if (!cached) return null;
-  if (cached.expires <= Date.now()) {
-    resolveCache.delete(cacheKey);
-    return null;
-  }
-  return cached;
+interface CachedGuild extends GuildMeta {
+  manageable: boolean;
 }
 
-function writeCache(cacheKey: string, result: CanManageResult, meta: GuildMeta | null): void {
-  const ttl = cacheTtlMs(result);
-  if (ttl === 0) return;
+type GuildList =
+  | { status: "ok"; guilds: Record<string, CachedGuild> }
+  | { status: "unavailable" }
+  | { status: "invalid-token" };
 
-  resolveCache.set(cacheKey, { expires: Date.now() + ttl, result, meta });
+interface GuildListEntry {
+  fetchedAt: number;
+  list: GuildList;
 }
 
-function redisKey(userId: string, guildId: string): string {
-  return `guild-perm:${userId}:${guildId}`;
-}
+// Keyed by user, not user:guild: cycling through guild ids must not cause a Discord call per id.
+const listCache = new BoundedMap<string, GuildListEntry>(CACHE_MAX_ENTRIES);
 
-function cacheTtlMs(result: CanManageResult): number {
-  return result.status === "ok"
+// Coalesce concurrent /users/@me/guilds calls per user to avoid 429s.
+const inflight = new Map<string, Promise<GuildList>>();
+
+function cacheTtlMs(list: GuildList): number {
+  return list.status === "ok"
     ? OK_CACHE_TTL_MS
-    : result.status === "unavailable"
+    : list.status === "unavailable"
       ? UNAVAILABLE_CACHE_TTL_MS
       : 0;
 }
 
-async function readRedisCache(
-  userId: string,
-  guildId: string,
-): Promise<{ result: CanManageResult; meta: GuildMeta | null } | null> {
+function answersFor(entry: GuildListEntry, guildId: string): boolean {
+  const age = Date.now() - entry.fetchedAt;
+  if (age >= cacheTtlMs(entry.list)) return false;
+  if (entry.list.status !== "ok" || Object.hasOwn(entry.list.guilds, guildId)) return true;
+  return age < MISSING_GUILD_REFRESH_MS;
+}
+
+function redisKey(userId: string): string {
+  return `guild-list:${userId}`;
+}
+
+async function readRedisEntry(userId: string): Promise<GuildListEntry | null> {
   if (!isRedisEnabled()) return null;
-  let raw: string | null;
   try {
-    raw = await redisGet(redisKey(userId, guildId));
-  } catch {
-    return null;
-  }
-  if (raw === null) return null;
-  try {
-    const parsed = JSON.parse(raw) as { result: CanManageResult; meta: GuildMeta | null };
-    return parsed;
+    const raw = await redisGet(redisKey(userId));
+    return raw === null ? null : (JSON.parse(raw) as GuildListEntry);
   } catch {
     return null;
   }
 }
 
-async function writeRedisCache(
-  userId: string,
-  guildId: string,
-  result: CanManageResult,
-  meta: GuildMeta | null,
-): Promise<void> {
-  const ttl = cacheTtlMs(result);
-  if (ttl === 0 || !isRedisEnabled()) return;
+async function writeCaches(userId: string, list: GuildList): Promise<void> {
+  const ttl = cacheTtlMs(list);
+  if (ttl === 0) return;
+  const entry: GuildListEntry = { fetchedAt: Date.now(), list };
+  listCache.set(userId, entry);
+  if (!isRedisEnabled()) return;
   try {
-    await redisSet(redisKey(userId, guildId), JSON.stringify({ result, meta }), ttl);
+    await redisSet(redisKey(userId), JSON.stringify(entry), ttl);
   } catch {
   }
 }
@@ -143,38 +135,17 @@ export async function fetchUserDiscordGuilds(
   }
 }
 
-async function fetchGuildsOnce(
-  accessToken: string,
-  guildId: string,
-): Promise<{
-  result: CanManageResult;
-  retryable: boolean;
-  meta: GuildMeta | null;
-}> {
-  const fetched = await fetchUserDiscordGuilds(accessToken);
-  if (fetched.status === "invalid-token") {
-    return { result: { status: "invalid-token" }, retryable: false, meta: null };
-  }
-  if (fetched.status === "unavailable") {
-    return { result: { status: "unavailable" }, retryable: fetched.retryable, meta: null };
-  }
-  if (fetched.status === "error") {
-    return { result: { status: "ok", manageable: false }, retryable: false, meta: null };
-  }
-  const guild = fetched.guilds.find((g) => g.id === guildId);
-  return {
-    result: {
-      status: "ok",
-      manageable: guild !== undefined
-        ? hasManageablePermissions(guild.permissions)
-        : false,
-    },
-    retryable: false,
-    meta:
-      guild !== undefined
-        ? { name: guild.name ?? "", icon: guild.icon ?? null }
-        : null,
-  };
+async function fetchGuildList(accessToken: string): Promise<GuildList> {
+  let fetched = await fetchUserDiscordGuilds(accessToken);
+  if (fetched.status === "unavailable" && fetched.retryable) fetched = await fetchUserDiscordGuilds(accessToken);
+
+  if (fetched.status === "invalid-token" || fetched.status === "unavailable") return { status: fetched.status };
+  if (fetched.status === "error") return { status: "ok", guilds: {} };
+  const entries = fetched.guilds.map((guild): [string, CachedGuild] => [
+    guild.id,
+    { name: guild.name ?? "", icon: guild.icon ?? null, manageable: hasManageablePermissions(guild.permissions) },
+  ]);
+  return { status: "ok", guilds: Object.fromEntries(entries) };
 }
 
 export async function resolveCanManage(
@@ -202,36 +173,43 @@ export async function resolveGuildMembership(
   return { status: "ok", isMember: meta !== null, manageable: result.manageable };
 }
 
+function pickGuild(list: GuildList, guildId: string): { result: CanManageResult; meta: GuildMeta | null } {
+  if (list.status !== "ok") return { result: { status: list.status }, meta: null };
+  const guild = Object.hasOwn(list.guilds, guildId) ? list.guilds[guildId] : undefined;
+  return {
+    result: { status: "ok", manageable: guild?.manageable ?? false },
+    meta: guild ? { name: guild.name, icon: guild.icon } : null,
+  };
+}
+
+async function loadGuildList(accessToken: string, userId: string): Promise<GuildList> {
+  const existing = inflight.get(userId);
+  if (existing) return existing;
+
+  const pending = (async () => {
+    const list = await fetchGuildList(accessToken);
+    await writeCaches(userId, list);
+    return list;
+  })().finally(() => {
+    if (inflight.get(userId) === pending) inflight.delete(userId);
+  });
+
+  inflight.set(userId, pending);
+  return pending;
+}
+
 async function resolveGuildsInfo(
   accessToken: string,
   userId: string,
   guildId: string,
 ): Promise<{ result: CanManageResult; meta: GuildMeta | null }> {
-  const cacheKey = `${userId}:${guildId}`;
-  const cached = readEntry(cacheKey);
-  if (cached) return { result: cached.result, meta: cached.meta };
+  const cached = listCache.get(userId);
+  if (cached && answersFor(cached, guildId)) return pickGuild(cached.list, guildId);
 
-  const redisCached = await readRedisCache(userId, guildId);
-  if (redisCached) return redisCached;
+  const shared = await readRedisEntry(userId);
+  if (shared && answersFor(shared, guildId)) return pickGuild(shared.list, guildId);
 
-  const existing = inflight.get(cacheKey);
-  if (existing) return existing;
-
-  const pending = (async (): Promise<{ result: CanManageResult; meta: GuildMeta | null }> => {
-    const first = await fetchGuildsOnce(accessToken, guildId);
-    let attempt = first;
-    if (first.retryable) {
-      attempt = await fetchGuildsOnce(accessToken, guildId);
-    }
-    writeCache(cacheKey, attempt.result, attempt.meta);
-    await writeRedisCache(userId, guildId, attempt.result, attempt.meta);
-    return { result: attempt.result, meta: attempt.meta };
-  })().finally(() => {
-    if (inflight.get(cacheKey) === pending) inflight.delete(cacheKey);
-  });
-
-  inflight.set(cacheKey, pending);
-  return pending;
+  return pickGuild(await loadGuildList(accessToken, userId), guildId);
 }
 
 export async function resolveGuildMeta(

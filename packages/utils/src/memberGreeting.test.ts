@@ -4,6 +4,8 @@ import {
 	DEFAULT_GOODBYE_GREETING,
 	DEFAULT_GREETINGS,
 	DEFAULT_WELCOME_GREETING,
+	GREETING_IMAGES_TOO_LARGE,
+	GREETING_RENDER_BODY_BYTES,
 	GREETING_ANIMATIONS,
 	GREETING_AVATAR_SHAPES,
 	GREETING_TEXT_WEIGHTS,
@@ -11,6 +13,7 @@ import {
 	greetingAnimationDurationMs,
 	hasGreetingAnimation,
 	GREETING_TEMPLATES,
+	greetingConfigInputSchema,
 	greetingConfigSchema,
 	PRESET_BACKGROUNDS,
 	renderGreetingTemplate,
@@ -342,5 +345,51 @@ describe('텍스트 효과·아바타 옵션', () => {
 		expect(ok({ ...avatar, ringWidth: -1 })).toBe(false);
 		expect(ok({ ...avatar, cornerRadius: 999 })).toBe(false);
 		expect(ok({ ...avatar, glow: { color: '#ffffff', opacity: 1, blur: 500, spread: 0 } })).toBe(false);
+	});
+});
+
+describe('이미지 합계 한도', () => {
+	const uri = (length: number) => `data:image/png;base64,${'A'.repeat(length)}`;
+	const configWith = (lengths: number[]) => {
+		const image = structuredClone(DEFAULT_WELCOME_GREETING.image!);
+		image.background = { presetId: null, dataUri: uri(lengths[0]!) };
+		const layers = lengths.slice(1).map((length, index) => ({
+			id: `img${index}`,
+			type: 'image' as const,
+			x: 50,
+			y: 50,
+			width: 100,
+			height: 100,
+			opacity: 1,
+			dataUri: uri(length)
+		}));
+		return { ...DEFAULT_WELCOME_GREETING, image: { ...image, layers } };
+	};
+
+	it('저장할 때는 합계가 넘으면 거절하고, 이미 저장된 설정은 그대로 읽어요', () => {
+		const tooLarge = configWith([1_400_000, 1_400_000, 1_400_000]);
+		const result = greetingConfigInputSchema.safeParse(tooLarge);
+		expect(result.success).toBe(false);
+		expect(result.error?.issues[0]?.message).toBe(GREETING_IMAGES_TOO_LARGE);
+		expect(validateGreetingConfig(tooLarge)).not.toBeNull();
+	});
+
+	it('한도 안의 카드는 텍스트를 가득 채워도 data-api 본문 한도에 들어가요', () => {
+		const config = configWith([1_400_000, 1_400_000, 799_000 - 66]);
+		expect(greetingConfigInputSchema.safeParse(config).success).toBe(true);
+		const textLayer = {
+			id: 'x'.repeat(64),
+			type: 'text',
+			x: 50,
+			y: 50,
+			size: 30,
+			color: '#ffffff',
+			bold: true,
+			align: 'left',
+			text: '가'.repeat(500)
+		};
+		const full = { ...config, image: { ...config.image, layers: [...config.image.layers, ...Array(78).fill(textLayer)] } };
+		expect(greetingConfigInputSchema.safeParse(full).success).toBe(true);
+		expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(GREETING_RENDER_BODY_BYTES * 0.95);
 	});
 });

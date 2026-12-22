@@ -28,10 +28,11 @@ description: apps/dashboard (Next.js 16 App Router) conventions — SWR/fetcher,
 ## API Routes (src/app/api/**/route.ts)
 
 Every route, in order:
-1. Guild gate (`@/lib/api-guards`): `authorizeGuildManage(id)`/`authorizeGuildMember(id)` → `{ ok, token, userId } | { ok: false, status: 401|403|502 }`; on failure return `deniedGuildManage(authz)`/`deniedGuildMember(authz)` — never call `auth()`/`canManage()` directly. Manage gate checks guild management permission only (DJ/control is the bot's call); `502` = Discord unreachable, not a disguised 403.
-2. Rate limit: `guardRateLimit(rateKey(name, authz.userId, guildId), RULE)` (`@/lib/rate-limit`), return the 429 response if limited. `WRITE_RATE` 12/min, `READ_RATE` 30/min, `HEAVY_WRITE_RATE` 5/min, `PLAYER_CONTROL_RATE` 40/min, `UPLOAD_RATE` 10/min, `PUBLIC_RATE` 120/min. Redis sliding window (Lua) + in-memory fallback, fail-open on Redis outage.
-3. Zod v4: `bodySchema.safeParse(await request.json().catch(() => null))` → 400 `{ error }` (Korean). Shared schemas in `@/lib/schemas`; queries via `z.coerce.number().int().min(1)`.
-4. Logic in `try`; `console.error` server-side only; 500 `{ error }` Korean. Never leak stacks.
+1. Guild gate (`@/lib/api-guards`): `authorizeGuildManage(id)`/`authorizeGuildMember(id)` → `{ ok, token, userId } | { ok: false, status: 401|403|429|502 }`; on failure return `deniedGuildManage(authz)`/`deniedGuildMember(authz)` — never call `auth()`/`canManage()` directly. Manage gate checks guild management permission only (DJ/control is the bot's call); `502` = Discord unreachable, not a disguised 403.
+2. Rate limit: `guardRateLimit(rateKey(name, authz.userId, guildId), RULE)` (`@/lib/rate-limit`), return the 429 response if limited. `WRITE_RATE` 12/min, `READ_RATE` 30/min, `HEAVY_WRITE_RATE` 5/min, `PLAYER_CONTROL_RATE` 40/min, `UPLOAD_RATE` 10/min, `PUBLIC_RATE` 120/min; the guards also count every guild request per user (`GUILD_ACCESS_RATE` 300/min) before calling Discord. Redis sliding window (Lua) + in-memory fallback, fail-open on Redis outage.
+3. Body size: `createGuildApiHandler` caps it at 1 MB (413); uploads and card routes raise it with `maxBodyBytes`. `manage` writes other than DELETE need the bot in the server (409).
+4. Zod v4: `bodySchema.safeParse(await request.json().catch(() => null))` → 400 `{ error }` (Korean). Shared schemas in `@/lib/schemas`; queries via `z.coerce.number().int().min(1)`.
+5. Logic in `try`; `console.error` server-side only; 500 `{ error }` Korean. Never leak stacks.
 
 - Mutations use POST/PUT/PATCH/DELETE; GET read-only. Codes: 401 / 403 / 400 / 429 / 502 upstream / 500.
 - Client on 401: `router.push("/api/auth/signin?callbackUrl=...")`; avoid redirect loops (`login/page.tsx`).

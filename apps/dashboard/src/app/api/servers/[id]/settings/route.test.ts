@@ -4,6 +4,7 @@ const { upsert, findUnique, notify, forwardGet } = vi.hoisted(() => ({
   upsert: vi.fn(), findUnique: vi.fn(), notify: vi.fn(async () => undefined),
   forwardGet: vi.fn(async (): Promise<unknown> => ({ ok: false, status: 502, message: null })),
 }));
+vi.mock("@/lib/guild-installed", () => ({ isGuildInstalled: async () => true }));
 vi.mock("@/lib/api-guards", () => ({
   authorizeDashboardAdmin: vi.fn(async () => ({ ok: true, userId: "admin" })),
   authorizeGuildManage: vi.fn(async () => ({ ok: true, userId: "user", accessToken: "token" })),

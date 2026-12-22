@@ -12,6 +12,8 @@ import {
 	deniedUser,
 	type UserAuthorizeResult,
 } from "@/lib/api-guards";
+import { isGuildInstalled } from "@/lib/guild-installed";
+import { bodyTooLargeResponse, DEFAULT_MAX_BODY_BYTES, limitBody } from "@/lib/limited-body";
 import { guardRateLimit, rateKey as buildRateKey, type RateRule } from "@/lib/rate-limit";
 import { parseSettingBody } from "@/lib/schemas";
 import { reportRouteError } from "@/lib/sentry";
@@ -45,6 +47,7 @@ export type ApiHandlerOptions<R extends ApiRouteRole, S extends z.ZodType | unde
 	role: R;
 	schema?: S;
 	invalidMessage?: string;
+	maxBodyBytes?: number;
 	handler: (context: ApiHandlerContext<R, S>) => Response | Promise<Response>;
 };
 
@@ -77,10 +80,19 @@ function schemaAllowedKeys(schema: z.ZodType): readonly string[] {
 	return Object.keys((schema as unknown as { shape?: Record<string, unknown> }).shape ?? {});
 }
 
+// 삭제는 봇이 나간 서버에서도 남은 데이터를 지울 수 있게 열어 둬요.
+function requiresInstalledBot(role: ApiRouteRole, method: string): boolean {
+	return role === "manage" && !["GET", "HEAD", "DELETE"].includes(method);
+}
+
+function notInstalledResponse(): NextResponse {
+	return NextResponse.json({ error: "시루가 아직 이 서버에 없어요. 초대한 뒤 다시 시도해 주세요." }, { status: 409 });
+}
+
 export function createGuildApiHandler<R extends ApiRouteRole, S extends z.ZodType | undefined = undefined>(
 	options: ApiHandlerOptions<R, S>,
 ): ApiRouteHandler {
-	return async (request, context) => {
+	return async (incoming, context) => {
 		const params = await context.params;
 		const guildId: string | null = isGuildRole(options.role) ? params.id : null;
 
@@ -97,10 +109,31 @@ export function createGuildApiHandler<R extends ApiRouteRole, S extends z.ZodTyp
 			if (limited) return limited;
 		}
 
+		const failed = (error: unknown): NextResponse => {
+			reportRouteError(error, {
+				key: String(options.key ?? ''),
+				role: options.role,
+				guildId,
+				userId: authz.userId ?? '',
+			});
+			return NextResponse.json({ error: "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요." }, { status: 500 });
+		};
+
+		if (guildId !== null && requiresInstalledBot(options.role, incoming.method)) {
+			try {
+				if (!(await isGuildInstalled(guildId))) return notInstalledResponse();
+			} catch (error) {
+				return failed(error);
+			}
+		}
+
+		const { request, exceeded } = limitBody(incoming, options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES);
+		if (exceeded()) return bodyTooLargeResponse();
+
 		let data: unknown = undefined;
 		if (options.schema) {
 			const parsed = await parseSettingBody(request, options.schema, schemaAllowedKeys(options.schema), options.invalidMessage);
-			if (!parsed.ok) return parsed.response;
+			if (!parsed.ok) return exceeded() ? bodyTooLargeResponse() : parsed.response;
 			data = parsed.data;
 		}
 
@@ -114,14 +147,8 @@ export function createGuildApiHandler<R extends ApiRouteRole, S extends z.ZodTyp
 				data,
 			} as unknown as ApiHandlerContext<R, S>);
 		} catch (error) {
-			reportRouteError(error, {
-				key: String(options.key ?? ''),
-				role: options.role,
-				guildId,
-				userId: authz.userId ?? '',
-			});
-			return NextResponse.json({ error: "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요." }, { status: 500 });
+			return failed(error);
 		}
-		return handlerResult;
+		return exceeded() ? bodyTooLargeResponse() : handlerResult;
 	};
 }

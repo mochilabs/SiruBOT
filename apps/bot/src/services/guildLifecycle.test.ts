@@ -61,6 +61,44 @@ describe('recordJoin', () => {
 	});
 });
 
+describe('backfillPresent', () => {
+	function backfillSetup() {
+		const createMany = vi.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length }));
+		const updateMany = vi.fn(async (_args: { where: { guildId: { in: string[] } } }) => ({ count: 0 }));
+		return { createMany, updateMany, service: createGuildLifecycleService({ db: { guildLifecycle: { createMany, updateMany } } as never }) };
+	}
+
+	it('행이 없는 서버만 만들고, 나간 것으로 남은 서버는 다시 열어요', async () => {
+		const { service, createMany, updateMany } = backfillSetup();
+		const joinedAt = new Date('2025-01-01T00:00:00Z');
+		await service.backfillPresent(
+			[
+				{ id: 'g1', joinedAt },
+				{ id: 'g2', joinedAt: null }
+			],
+			NOW
+		);
+		expect(createMany).toHaveBeenCalledWith({
+			data: [
+				{ guildId: 'g1', joinedAt, joinCount: 1 },
+				{ guildId: 'g2', joinedAt: NOW, joinCount: 1 }
+			],
+			skipDuplicates: true
+		});
+		expect(updateMany).toHaveBeenCalledWith({
+			where: { guildId: { in: ['g1', 'g2'] }, leftAt: { lt: NOW } },
+			data: { leftAt: null, joinCount: { increment: 1 } }
+		});
+	});
+
+	it('서버가 많으면 나눠서 저장해요', async () => {
+		const { service, createMany } = backfillSetup();
+		const guilds = Array.from({ length: 2_500 }, (_, i) => ({ id: `g${i}`, joinedAt: null }));
+		await expect(service.backfillPresent(guilds, NOW)).resolves.toBe(2_500);
+		expect(createMany.mock.calls.map(([args]) => args.data.length)).toEqual([1_000, 1_000, 500]);
+	});
+});
+
 describe('recordLeave · markFirstUse', () => {
 	it('나간 기록은 행이 없어도 만들어요', async () => {
 		const { service, db } = setup({ exists: false, reopened: 0 });

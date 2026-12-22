@@ -6,11 +6,13 @@ vi.mock("@/lib/guild-permissions", () => ({
 	resolveCanManage: vi.fn(),
 	resolveGuildMembership: vi.fn(),
 }));
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({ ...(await importOriginal<object>()), guardRateLimit: vi.fn() }));
 vi.mock("@/lib/admin-ids", () => ({ isDashboardAdmin: vi.fn() }));
 
 import { isDashboardAdmin } from "@/lib/admin-ids";
 import { auth } from "@/lib/auth";
 import { resolveCanManage, resolveGuildMembership } from "@/lib/guild-permissions";
+import { guardRateLimit } from "@/lib/rate-limit";
 import { getSessionAccessToken } from "@/lib/session-token";
 
 import {
@@ -37,6 +39,25 @@ beforeEach(() => {
 	manageMock().mockResolvedValue({ status: "ok", manageable: true });
 	memberMock().mockResolvedValue({ status: "ok", isMember: true, manageable: true });
 	adminMock().mockReturnValue(true);
+	vi.mocked(guardRateLimit).mockResolvedValue(null);
+});
+
+describe("사용자 단위 한도", () => {
+	it("서버 ID가 달라도 한 버킷으로 세고, 넘으면 Discord를 부르기 전에 429예요", async () => {
+		await authorizeGuildManage("guild-1");
+		await authorizeGuildMember("guild-2");
+		const keys = vi.mocked(guardRateLimit).mock.calls.map(([key]) => key);
+		expect(new Set(keys)).toEqual(new Set(["guild-access:user-1"]));
+
+		manageMock().mockClear();
+		memberMock().mockClear();
+		vi.mocked(guardRateLimit).mockResolvedValue(new Response(null, { status: 429 }) as never);
+		await expect(authorizeGuildManage("guild-3")).resolves.toEqual({ ok: false, status: 429 });
+		await expect(authorizeGuildMember("guild-3")).resolves.toEqual({ ok: false, status: 429 });
+		expect(manageMock()).not.toHaveBeenCalled();
+		expect(memberMock()).not.toHaveBeenCalled();
+		expect(deniedGuildManage({ ok: false, status: 429 }).status).toBe(429);
+	});
 });
 
 describe("authorizeGuildManage — 3상태 분기", () => {

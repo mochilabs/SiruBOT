@@ -4,6 +4,7 @@ import { ASSET_ALLOWED_MIME_TYPES, ASSET_BUCKET, ASSET_MAX_BYTES, ASSET_NAME_MAX
 
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { db } from "@/lib/db";
+import { MULTIPART_OVERHEAD_BYTES } from "@/lib/limited-body";
 import { READ_RATE, UPLOAD_RATE } from "@/lib/rate-limit";
 import { deleteAssetObject, putAssetObject, type PutAssetResult } from "@/lib/storage";
 
@@ -69,6 +70,7 @@ export const POST = createGuildApiHandler({
 	role: "manage",
 	rate: UPLOAD_RATE,
 	key: "asset-upload",
+	maxBodyBytes: ASSET_MAX_BYTES + MULTIPART_OVERHEAD_BYTES,
 	handler: async ({ guildId, authz, request }) => {
 		const form = await request.formData().catch(() => null);
 		if (!form) {
