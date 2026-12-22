@@ -1,6 +1,12 @@
 name: Run lint
 
-on: [push, pull_request]
+# PR은 여기서 바로 돌고, beta push와 릴리스는 docker-*.yml이 workflow_call로 불러요. 같은 커밋을 두 번 검사하지 않게 push는 main만 받아요.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
 jobs:
   lint:
     runs-on: ubuntu-latest 
@@ -55,3 +61,48 @@ jobs:
 
       - name: Test
         run: yarn test
+
+  schema-drift:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Enable Corepack and set Yarn version
+        run: |
+          corepack enable
+          corepack prepare yarn@4.19.0 --activate
+
+      - name: Setup Node.js environment
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: 'yarn'
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Apply migrations
+        run: yarn workspace @sirubot/prisma migrate:deploy
+
+      - name: Compare migrations with schema
+        run: yarn workspace @sirubot/prisma prisma migrate diff --from-config-datasource --to-schema=src/schema.prisma --exit-code
