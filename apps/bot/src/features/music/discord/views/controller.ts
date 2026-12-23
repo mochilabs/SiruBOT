@@ -29,6 +29,8 @@ const GAP = '  ';
 
 const NEXT_TITLE_MAX = 24;
 
+const UP_NEXT_LIMIT = { pinned: 5, normal: 3 };
+
 /** 디스코드 셀렉트 메뉴 옵션 상한 */
 const CHAPTER_OPTION_LIMIT = 25;
 
@@ -79,12 +81,14 @@ interface ControllerViewProps {
 export function controllerView({ player, volume, autoplay = false, pinned = false }: ControllerViewProps) {
 	const container = createContainer();
 	const current = nowPlayingTrack(player);
+	const queued = getUserQueuedTracks(player);
+	const upNext = queued.filter((track) => requesterId(track) !== TTS_CLIP_REQUESTER_ID);
 	const status = new TextDisplayBuilder().setContent(
 		[
 			playbackLine(player, current),
 			...trackLines(current),
 			progressLine(player, current, volume),
-			peopleLine(player, current),
+			peopleLine(player, current, upNext.length === 0),
 			filterLine(player)
 		]
 			.filter(Boolean)
@@ -99,13 +103,18 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 		container.addTextDisplayComponents(status);
 	}
 
+	if (upNext.length > 0) {
+		container.addTextDisplayComponents(
+			new TextDisplayBuilder().setContent(upNextText(upNext.slice(0, pinned ? UP_NEXT_LIMIT.pinned : UP_NEXT_LIMIT.normal)))
+		);
+	}
+
 	container.addActionRowComponents(playbackRow(player));
 	if (pinned) container.addActionRowComponents(soundRow(player, current, autoplay));
 	const chapterRow = chapterSelectRow(player);
 	if (chapterRow) container.addActionRowComponents(chapterRow);
-	const queuedCount = getUserQueuedTracks(player).length;
-	container.addActionRowComponents(playerMenuRow({ pinned, canShuffle: queuedCount >= 2, autoplay }));
-	if (pinned || queuedCount > 0) container.addActionRowComponents(queueRow(player, { count: queuedCount, pinned }));
+	container.addActionRowComponents(playerMenuRow({ pinned, canShuffle: queued.length >= 2, autoplay }));
+	if (pinned || queued.length > 0) container.addActionRowComponents(queueRow(player, { count: queued.length, pinned }));
 	return container;
 }
 
@@ -146,10 +155,18 @@ function playbackLine(player: CustomPlayer, current: Track | null): string | nul
 	return `-# <#${voiceChannelId}>에서 ${status}`;
 }
 
-/** 신청한 사람과 다음 곡 줄이에요. */
-function peopleLine(player: CustomPlayer, current: Track | null): string | null {
+function upNextText(tracks: Track[]): string {
+	const lines = tracks.map((track, index) => {
+		const length = track.info.isStream ? '라이브' : formatTime((track.info.duration ?? 0) / 1000);
+		return `-# ${index + 1}. ${truncateText(removeEmojis(track.info.title), NEXT_TITLE_MAX)} (${length})`;
+	});
+	return [`-# ${emoji('arrow_forward')} **다음 곡**`, ...lines].join('\n');
+}
+
+/** 신청한 사람 줄이에요. 대기열 목록이 없을 때는 자동재생이 고른 다음 곡도 붙여요. */
+function peopleLine(player: CustomPlayer, current: Track | null, showNext: boolean): string | null {
 	if (!current) return null;
-	const next = player.queue.tracks.find((track) => requesterId(track) !== TTS_CLIP_REQUESTER_ID);
+	const next = showNext && player.queue.tracks.find((track) => requesterId(track) !== TTS_CLIP_REQUESTER_ID);
 	const parts = [
 		requesterLabel(current),
 		next && `${emoji('arrow_forward')} ${truncateText(removeEmojis(next.info.title), NEXT_TITLE_MAX)}`

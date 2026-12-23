@@ -216,7 +216,26 @@ describe('controllerView 라벨·타이틀', () => {
 		]);
 	});
 
-	it('신청한 사람 옆에 다음 곡을 보여요', () => {
+	it('대기열 앞쪽을 고정 패널은 5곡, 일반 패널은 3곡까지 보여요', () => {
+		const queued = Array.from({ length: 7 }, (_, index) => ({
+			info: { title: `노래${index + 1}`, duration: 180_000 },
+			requester: { id: 'user-2' }
+		}));
+		const clip = { info: { title: '낭독' }, requester: { id: 'chat_tts_clip' } };
+		mocks.queued.mockReturnValue([clip, ...queued]);
+		const texts = (pinned: boolean) =>
+			collectTexts(controllerJson({ pinned, player: player({ queue: { current: TRACK, previous: [], tracks: [clip, ...queued] } }) }));
+		expect(texts(true)[1]!.split('\n')).toHaveLength(6);
+		expect(texts(false)[1]!.split('\n')).toEqual([
+			'-# arrow_forward **다음 곡**',
+			'-# 1. 노래1 (03:00)',
+			'-# 2. 노래2 (03:00)',
+			'-# 3. 노래3 (03:00)'
+		]);
+		expect(texts(false)[0]).not.toContain('노래1');
+	});
+
+	it('대기열이 없으면 신청한 사람 옆에 자동재생이 고른 다음 곡을 보여요', () => {
 		const lastLine = (tracks: unknown[]) =>
 			collectTexts(controllerJson({ player: player({ queue: { current: TRACK, previous: [], tracks } }) }))[0]!
 				.split('\n')
