@@ -5,6 +5,7 @@ import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
 import { queueViewId, QUEUE_VIEW_INDICATOR_ID } from '../utils/queueViewId.ts';
+import { josa } from '../../../../lib/josa.ts';
 
 type QueueViewProps = {
 	player: Player;
@@ -139,12 +140,16 @@ export function queueCleared({ count }: { count: number }) {
 
 export function queueRemoved({ track, position }: { track: Track | UnresolvedTrack; position: number }) {
 	return createContainer().addTextDisplayComponents(
-		new TextDisplayBuilder().setContent(`${emoji('trash')} \`#${position}\` **${track.info.title}**을(를) 대기열에서 제거했어요.`)
+		new TextDisplayBuilder().setContent(
+			`${emoji('trash')} \`#${position}\` **${track.info.title}**${josa(track.info.title, '을/를')} 대기열에서 제거했어요.`
+		)
 	);
 }
 
 export function queueMoved({ track, from, to }: { track: Track | UnresolvedTrack; from: number; to: number }) {
 	return createContainer().addTextDisplayComponents(
-		new TextDisplayBuilder().setContent(`${emoji('arrow_up')} **${track.info.title}**을(를) \`#${from}\` → \`#${to}\`(으)로 이동했어요.`)
+		new TextDisplayBuilder().setContent(
+			`${emoji('arrow_up')} **${track.info.title}**${josa(track.info.title, '을/를')} \`#${from}\` → \`#${to}\`(으)로 이동했어요.`
+		)
 	);
 }

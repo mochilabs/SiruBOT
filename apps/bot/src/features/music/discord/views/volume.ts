@@ -1,4 +1,5 @@
 import { createContainer, emoji, emojiProgressBar, volumeToEmoji } from '@sirubot/utils';
+import { josa } from '../../../../lib/josa.ts';
 
 export type VolumeTarget = 'music' | 'tts' | 'duck';
 
@@ -24,7 +25,7 @@ export function volumeUpdated({ volume, target, isPlaying }: volumeUpdatedProps)
 	const label = target === 'music' ? '노래 볼륨' : target === 'tts' ? 'TTS 볼륨' : 'TTS 덕킹 볼륨';
 	return createContainer().addTextDisplayComponents((textDisplay) =>
 		textDisplay.setContent(
-			`${volumeToEmoji(volume)} ${isPlaying ? '현재 ' : ''}${label}을(를) **${volume}%**로 설정했어요.${!isPlaying ? `\n-# ${emoji('sparkle')} 설정된 볼륨은 다음 재생 시 적용돼요.` : ''}`
+			`${volumeToEmoji(volume)} ${isPlaying ? '현재 ' : ''}${label}${josa(label, '을/를')} **${volume}%**로 설정했어요.${!isPlaying ? `\n-# ${emoji('sparkle')} 설정된 볼륨은 다음 재생 시 적용돼요.` : ''}`
 		)
 	);
 }

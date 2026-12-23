@@ -22,6 +22,7 @@ import { truncateText } from '../../../lib/text.ts';
 import { ttsErrorMessage, type TtsService, type TtsVoice, type TtsVoiceRequester, type TtsVoiceVisibility } from '../application/ttsService.ts';
 import { ttsVoiceId } from './customIds.ts';
 import { deleteVoiceOptions, publicVisibilityOptions, TTS_VOICE_VISIBILITY_LABELS, voiceLine } from './ttsVoiceConsent.ts';
+import { josa } from '../../../lib/josa.ts';
 
 const SELECT_ID = ttsVoiceId.encode('select');
 const EDIT_ID = ttsVoiceId.encode('edit');
@@ -209,7 +210,7 @@ export async function openTtsVoiceManagePanel(
 				if (!answer.confirmed) return;
 				try {
 					await deps.ttsService.deleteVoice(selected.id, requester);
-					await answer.finish(notice(`${emoji('trash')} 복제 음성 **${selected.name}**을(를) 지웠어요.`));
+					await answer.finish(notice(`${emoji('trash')} 복제 음성 **${selected.name}**${josa(selected.name, '을/를')} 지웠어요.`));
 					await refresh();
 				} catch (error) {
 					await answer.finish(notice(`${emoji('error')} ${ttsErrorMessage(error)}`));

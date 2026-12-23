@@ -18,3 +18,6 @@ export const TRANSITION_LABELS: Record<TransitionMode, string> = {
 	crossfade: '크로스페이드',
 	automix: '자동 믹스'
 };
+
+/** 고르는 메뉴가 아니라 지금 상태를 보여줄 때 써요. */
+export const TRANSITION_STATUS_LABELS: Record<TransitionMode, string> = { ...TRANSITION_LABELS, off: '꺼짐' };

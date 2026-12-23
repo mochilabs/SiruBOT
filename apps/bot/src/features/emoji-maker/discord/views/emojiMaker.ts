@@ -19,6 +19,8 @@ export interface EmojiMakerViewState {
 	feedback?: string;
 }
 
+const GALLERY_COLUMNS = 2;
+
 export const candidateFileName = (index: number) => `moji-${index + 1}.png`;
 
 export function emojiMakerHeader(description: string, fromImage: boolean): string[] {
@@ -33,11 +35,14 @@ export function emojiMakerView(state: EmojiMakerViewState) {
 	}
 	const container = createContainer().addTextDisplayComponents((text) => text.setContent(lines.join('\n')));
 
-	const gallery = new MediaGalleryBuilder();
-	for (let i = 0; i < state.candidateCount; i++) {
-		gallery.addItems(new MediaGalleryItemBuilder().setURL(`attachment://${candidateFileName(i)}`).setDescription(`${i + 1}번 후보`));
+	// 한 묶음에 3장 이상 넣으면 디스코드가 그림의 위아래를 잘라요.
+	for (let start = 0; start < state.candidateCount; start += GALLERY_COLUMNS) {
+		const gallery = new MediaGalleryBuilder();
+		for (let i = start; i < Math.min(start + GALLERY_COLUMNS, state.candidateCount); i++) {
+			gallery.addItems(new MediaGalleryItemBuilder().setURL(`attachment://${candidateFileName(i)}`).setDescription(`${i + 1}번 후보`));
+		}
+		container.addMediaGalleryComponents(gallery);
 	}
-	container.addMediaGalleryComponents(gallery);
 
 	const locked = state.phase !== 'active';
 	// Discord 셀렉트 메뉴는 비활성화 상태여도 옵션이 최소 1개 필요해요.

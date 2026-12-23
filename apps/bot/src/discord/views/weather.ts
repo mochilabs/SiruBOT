@@ -51,11 +51,14 @@ function buildForecastLines(result: WeatherResult): string[] {
 	return lines;
 }
 
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const weekdayOf = (date: string) => WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()] ?? '';
+
 function buildWeekLines(result: WeatherResult): string[] {
 	if (result.daily.length === 0) return ['예보 정보를 가져올 수 없어요.'];
 	return result.daily.map(
 		(day) =>
-			`${day.date.slice(5)} (${day.date.slice(0, 4)}): ${day.weatherTextKo} · ${formatTempRange(day)}${day.precipitationProbabilityMaxPct != null ? ` · 강수 ${Math.round(day.precipitationProbabilityMaxPct)}%` : ''}`
+			`${day.date.slice(5)} (${weekdayOf(day.date)}): ${day.weatherTextKo} · ${formatTempRange(day)}${day.precipitationProbabilityMaxPct != null ? ` · 강수 ${Math.round(day.precipitationProbabilityMaxPct)}%` : ''}`
 	);
 }
 

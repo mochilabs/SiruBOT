@@ -1,6 +1,7 @@
 import { emoji } from '@sirubot/utils';
 import type { ConfirmOptions } from '../../../lib/confirmation.ts';
 import type { TtsVoice, TtsVoiceVisibility } from '../application/ttsService.ts';
+import { josa } from '../../../lib/josa.ts';
 
 export const TTS_VOICE_VISIBILITY_LABELS: Record<TtsVoiceVisibility, string> = { private: '나만 쓰기', public: '모두에게 공개' };
 
@@ -59,7 +60,7 @@ export function publicVisibilityOptions(voiceName: string): ConfirmOptions {
 export function deleteVoiceOptions(voice: TtsVoice | undefined, ownedByRequester: boolean): ConfirmOptions {
 	const name = voice?.name ?? '선택한 복제 음성';
 	return {
-		title: `복제 음성 **${name}**을(를) 지울까요?`,
+		title: `복제 음성 **${name}**${josa(name, '을/를')} 지울까요?`,
 		body: [
 			{
 				bullets: [

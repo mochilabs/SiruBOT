@@ -10,6 +10,7 @@ import { notice } from '../../../../lib/notice.ts';
 import { assertSafeMusicQuery } from '../../application/queryGuard.ts';
 import { libraryId } from '../customIds.ts';
 import { PLAYLIST_PAGE_SIZE, playlistLibraryView, playlistModalView, type LibraryState } from '../views/playlist.ts';
+import { josa } from '../../../../lib/josa.ts';
 
 // 컬렉터 안의 오류는 전역 오류 처리로 가지 않아, 내부 오류는 여기서 기록하고 일반 문구로 바꿔요.
 export function playlistErrorMessage(error: unknown, genericMessage: string): string {
@@ -41,7 +42,7 @@ export async function addPlaylistQuery(userId: string, name: string, query: stri
 		});
 	}
 	await container.playlistService.addTrack(userId, name, track);
-	return `**${track.info.title.slice(0, 100)}**을(를) 추가했어요.`;
+	return `**${track.info.title.slice(0, 100)}**${josa(track.info.title.slice(0, 100), '을/를')} 추가했어요.`;
 }
 
 export async function openPlaylistPanel(

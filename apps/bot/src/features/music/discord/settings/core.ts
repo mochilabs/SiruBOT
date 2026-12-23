@@ -1,7 +1,7 @@
 import { emoji, GUILD_SETTINGS_INVALIDATE_CHANNEL } from '@sirubot/utils';
 import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { BOT_MODULES, isModuleDisabled } from '@sirubot/utils/modules';
-import { transitionMode, TRANSITION_LABELS } from '@sirubot/utils/mixerTransition';
+import { transitionMode, TRANSITION_STATUS_LABELS } from '@sirubot/utils/mixerTransition';
 import { getConfig } from '../../../../lib/config.ts';
 import {
 	ButtonBuilder,
@@ -33,7 +33,7 @@ export function musicNavDescription(
 	guild: Pick<Guild, 'sponsorBlockSegments' | 'djRoleId' | 'silenceSkip'> & Parameters<typeof transitionMode>[0]
 ): string {
 	const sponsorBlock = guild.sponsorBlockSegments.length > 0 ? `스폰서블록 ${guild.sponsorBlockSegments.length}개 구간` : '스폰서블록 꺼짐';
-	return `곡 전환 ${TRANSITION_LABELS[transitionMode(guild)]} · 무음 스킵 ${guild.silenceSkip ? '켜짐' : '꺼짐'} · DJ ${guild.djRoleId ? '설정됨' : '미설정'} · ${sponsorBlock}`;
+	return `곡 전환 ${TRANSITION_STATUS_LABELS[transitionMode(guild)]} · 무음 스킵 ${guild.silenceSkip ? '켜짐' : '꺼짐'} · DJ ${guild.djRoleId ? '설정됨' : '미설정'} · ${sponsorBlock}`;
 }
 
 const MUSIC_SUBPAGE_OPTIONS: Array<{ value: MusicSubpage; emoji: string; label: string; description: string }> = [
@@ -203,7 +203,7 @@ export const coreActions = {
 			row: 'toggle',
 			build: (guild) =>
 				new ButtonBuilder()
-					.setLabel(guild.jtcEnabled ? '설정 끄기' : '설정 켜기')
+					.setLabel(guild.jtcEnabled ? '임시 음성 끄기' : '임시 음성 켜기')
 					.setStyle(guild.jtcEnabled ? ButtonStyle.Danger : ButtonStyle.Success)
 					.setDisabled(!guild.jtcMarkerChannelId && !guild.jtcEnabled)
 		}

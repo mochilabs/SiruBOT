@@ -13,6 +13,7 @@ import { errorView } from '../../../../lib/errorView.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { panelId } from '../customIds.ts';
+import { josa } from '../../../../lib/josa.ts';
 
 export async function openPlaylists(interaction: ButtonInteraction<'cached'>) {
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
@@ -71,7 +72,7 @@ export async function playRecent(interaction: StringSelectMenuInteraction<'cache
 	await interaction.editReply({
 		components: [
 			notice(
-				`${emoji('success')} **${(queued?.info.title ?? track.title).slice(0, 100)}**을(를) ${result.wasIdle ? '재생해요' : '대기열에 추가했어요'}.`
+				`${emoji('success')} **${(queued?.info.title ?? track.title).slice(0, 100)}**${josa((queued?.info.title ?? track.title).slice(0, 100), '을/를')} ${result.wasIdle ? '재생해요' : '대기열에 추가했어요'}.`
 			)
 		],
 		flags: [MessageFlags.IsComponentsV2],

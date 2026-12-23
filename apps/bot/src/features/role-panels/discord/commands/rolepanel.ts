@@ -23,6 +23,7 @@ import { notice } from '../../../../lib/notice.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { respondRolePanelNames } from '../autocomplete.ts';
 import { rolePanelManageId } from '../customIds.ts';
+import { josa } from '../../../../lib/josa.ts';
 
 @ApplyOptions<Subcommand.Options>({
 	enabled: true,
@@ -269,7 +270,7 @@ export class RolePanelCommand extends Subcommand {
 				}
 				if (component.customId === DELETE_ID) {
 					const answer = await confirmInFollowUp(component, {
-						title: `역할 패널 "${target.name}"을(를) 삭제할까요?`,
+						title: `역할 패널 "${target.name}"${josa(target.name, '을/를')} 삭제할까요?`,
 						body: `${target.channelId ? `<#${target.channelId}>에 게시된 메시지도 함께 지워져요.\n` : ''}역할 ${target.buttons.length}개 설정이 사라지고, 대시보드의 같은 패널도 없어져요. 되돌릴 수 없어요.`,
 						confirmLabel: '삭제',
 						confirmStyle: 'danger'
@@ -280,7 +281,7 @@ export class RolePanelCommand extends Subcommand {
 						await answer.finish(
 							notice(
 								deleted
-									? `${emoji('success')} 역할 패널 "${deleted.name}"을(를) 삭제했어요.`
+									? `${emoji('success')} 역할 패널 "${deleted.name}"${josa(deleted.name, '을/를')} 삭제했어요.`
 									: `${emoji('error')} 역할 패널을 찾을 수 없어요.`
 							)
 						);
@@ -313,7 +314,7 @@ export class RolePanelCommand extends Subcommand {
 		if (target) {
 			const confirmedDelete = await confirmAction(
 				interaction,
-				`역할 패널 "${target.name}"을(를) 삭제할까요?`,
+				`역할 패널 "${target.name}"${josa(target.name, '을/를')} 삭제할까요?`,
 				`${target.channelId ? `<#${target.channelId}>에 게시된 메시지도 함께 지워져요.\n` : ''}역할 ${target.buttons.length}개 설정이 사라지고, 대시보드의 같은 패널도 없어져요. 되돌릴 수 없어요.`
 			);
 			if (!confirmedDelete) return;
@@ -330,7 +331,7 @@ export class RolePanelCommand extends Subcommand {
 				});
 			}
 			await interaction.editReply({
-				components: [notice(`${emoji('success')} 역할 패널 "${panel.name}"을(를) 삭제했어요.`)],
+				components: [notice(`${emoji('success')} 역할 패널 "${panel.name}"${josa(panel.name, '을/를')} 삭제했어요.`)],
 				flags: [MessageFlags.IsComponentsV2]
 			});
 		} catch (error) {

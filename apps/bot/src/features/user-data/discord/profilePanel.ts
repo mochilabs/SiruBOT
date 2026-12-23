@@ -60,7 +60,7 @@ function panelView(state: PanelState, banner?: string) {
 		hasBirthday
 			? `${emoji('cake')} 생일: **${state.birthMonth}월 ${state.birthDay}일** (${resolveBirthdayZodiacLabel(state.birthMonth!, state.birthDay!)})`
 			: `${emoji('cake')} 생일: 등록하지 않았어요`,
-		`${emoji('speech')} 소개: ${state.intro ? `> ${state.intro}` : '등록하지 않았어요'}`,
+		`${emoji('speech')} 소개: ${state.intro || '등록하지 않았어요'}`,
 		state.announce === null
 			? '-# 이 서버의 생일 축하 설정은 서버 채널에서 열면 바꿀 수 있어요.'
 			: `${emoji('party')} 이 서버에서 생일 축하 받기: **${state.announce ? '켜짐' : '꺼짐'}**`,

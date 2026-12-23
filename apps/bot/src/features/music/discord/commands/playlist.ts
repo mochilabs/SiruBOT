@@ -5,6 +5,7 @@ import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandIn
 import { respondPlaylistNames, respondPlaylistTrackPositions } from '../utils/autocomplete.ts';
 import { openPlaylistPanel, addPlaylistQuery } from '../managers/playlistSession.ts';
 import { notice } from '../../../../lib/notice.ts';
+import { josa } from '../../../../lib/josa.ts';
 
 @ApplyOptions<Command.Options>({ name: 'playlist', description: 'Manage your playlists.', fullCategory: ['음악'] })
 export class PlaylistCommand extends Command {
@@ -223,7 +224,7 @@ export class PlaylistCommand extends Command {
 				});
 			await this.container.playlistService.addTrack(interaction.user.id, interaction.options.getString('name', true), track);
 			await interaction.editReply({
-				components: [notice(`${emoji('success')} **${track.info.title}**을(를) 목록에 추가했어요.`)],
+				components: [notice(`${emoji('success')} **${track.info.title}**${josa(track.info.title, '을/를')} 목록에 추가했어요.`)],
 				flags: [MessageFlags.IsComponentsV2],
 				allowedMentions: { parse: [] }
 			});

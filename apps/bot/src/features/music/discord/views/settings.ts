@@ -2,7 +2,7 @@ import { ActionRowBuilder, TextDisplayBuilder, type ContainerBuilder } from 'dis
 import { Guild } from '@sirubot/prisma';
 import { addSeparator, emoji, createContainer, normalizeEmbedFixSites, normalizeEmbedFixTranslateLang } from '@sirubot/utils';
 import { BOT_MODULES, isModuleDisabled } from '@sirubot/utils/modules';
-import { TRANSITION_LABELS, transitionMode } from '@sirubot/utils/mixerTransition';
+import { TRANSITION_STATUS_LABELS, transitionMode } from '@sirubot/utils/mixerTransition';
 import { settingsId } from '../customIds.ts';
 import { jtcEmptyGraceText } from '../../../temp-voice/index.ts';
 import { readChannelToggle, resolveChannelToggle } from '../../../../services/guildSettings/types.ts';
@@ -136,7 +136,7 @@ function mainText(guild: Guild): string {
 		`${emoji('repeat')} **반복 모드**: ${repeatLabels[guild.repeat] ?? '반복 없음'}`,
 		`${emoji('sparkle')} **추천 곡 자동재생**: ${onOff(guild.related)}`,
 		`${emoji('spectrum')} **컨트롤러**: ${onOff(guild.enableController)}`,
-		`${emoji('spectrum')} **곡 전환**: ${TRANSITION_LABELS[transitionMode(guild)]} · 무음 스킵 ${onOff(guild.silenceSkip)}`,
+		`${emoji('spectrum')} **곡 전환**: ${TRANSITION_STATUS_LABELS[transitionMode(guild)]} · 무음 스킵 ${onOff(guild.silenceSkip)}`,
 		`${emoji('arrow_forward')} **SponsorBlock**: ${sponsorBlockStatus}`,
 		`${emoji('cd')} **DJ 역할**: ${guild.djRoleId ? `<@&${guild.djRoleId}>` : '없음 (모든 사용자)'}`,
 		`${emoji('scroll')} **패널 채널**: ${guild.panelChannelId ? `<#${guild.panelChannelId}>` : '설정 안 됨'}`,
@@ -217,7 +217,7 @@ function audioText(guild: Guild): string {
 		`### ${emoji('spectrum')} 오디오(믹서) 설정`,
 		`-# 바꾸면 재생 중인 곡에도 바로 적용돼요. 서버 관리 권한이 필요해요.`,
 		``,
-		`**곡 전환**: ${TRANSITION_LABELS[mode]}${mode === 'crossfade' ? ` · 겹침 ${(guild.crossfadeMs / 1000).toFixed(1)}초` : ''}`,
+		`**곡 전환**: ${TRANSITION_STATUS_LABELS[mode]}${mode === 'crossfade' ? ` · 겹침 ${(guild.crossfadeMs / 1000).toFixed(1)}초` : ''}`,
 		`**무음 스킵**: ${onOff(guild.silenceSkip)}`,
 		`**볼륨 정규화**: ${onOff(guild.normalizationEnabled)}`,
 		`**음성 안내 방식**: ${ANNOUNCE_MODE_LABELS[normalizeAnnounceMode(guild.ttsAnnounceMode)]}`

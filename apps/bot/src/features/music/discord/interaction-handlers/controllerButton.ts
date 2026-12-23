@@ -15,6 +15,7 @@ import { notice } from '../../../../lib/notice.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from '@sirubot/utils/playerLimits';
+import { josa } from '../../../../lib/josa.ts';
 
 const STOP_CONFIRM_MIN_QUEUED = 5;
 
@@ -301,7 +302,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		await this.container.playlistService.getOrCreateFavoritesPlaylist(interaction.user.id);
 		await this.container.playlistService.addTrack(interaction.user.id, '즐겨찾기', current);
 		await interaction.editReply({
-			components: [notice(`${emoji('heart')} **${current.info.title}**을(를) 즐겨찾기에 추가했어요.`)],
+			components: [notice(`${emoji('heart')} **${current.info.title}**${josa(current.info.title, '을/를')} 즐겨찾기에 추가했어요.`)],
 			flags: [MessageFlags.IsComponentsV2],
 			allowedMentions: { parse: [] }
 		});

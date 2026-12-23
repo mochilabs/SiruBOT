@@ -9,6 +9,7 @@ import { truncateText } from '../../../lib/text.ts';
 import { TtsError, ttsErrorMessage, type TtsVoice, type TtsVoiceVisibility } from '../application/ttsService.ts';
 import { cloneConsentOptions, deleteVoiceOptions, publicVisibilityOptions, voiceLine } from './ttsVoiceConsent.ts';
 import { openTtsVoiceManagePanel } from './ttsVoiceManagePanel.ts';
+import { josa } from '../../../lib/josa.ts';
 
 export type TtsVoiceSubcommand = 'clone' | 'edit' | 'delete' | 'list';
 
@@ -112,7 +113,7 @@ export async function handleTtsVoice(
 		if (!voice) return;
 		await finish(
 			[
-				`${emoji('speech')} 복제 음성 **${voice.name}**을(를) 만들었어요. \`/tts 설정\`에서 고르거나 \`/tts 말하기\`의 음성으로 쓸 수 있어요.`,
+				`${emoji('speech')} 복제 음성 **${voice.name}**${josa(voice.name, '을/를')} 만들었어요. \`/tts 설정\`에서 고르거나 \`/tts 말하기\`의 음성으로 쓸 수 있어요.`,
 				voiceLine(voice),
 				TTS_CLONE_RESPONSIBILITY_NOTICE
 			].join('\n')

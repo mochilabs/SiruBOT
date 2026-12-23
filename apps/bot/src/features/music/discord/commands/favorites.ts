@@ -4,6 +4,7 @@ import { Command, UserError } from '@sapphire/framework';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { openPlaylistPanel } from '../managers/playlistSession.ts';
 import { notice } from '../../../../lib/notice.ts';
+import { josa } from '../../../../lib/josa.ts';
 
 @ApplyOptions<Command.Options>({ name: 'favorites', description: 'Manage your favorite tracks.', fullCategory: ['음악'] })
 export class FavoritesCommand extends Command {
@@ -71,7 +72,7 @@ export class FavoritesCommand extends Command {
 				});
 			await this.container.playlistService.addTrack(interaction.user.id, '즐겨찾기', current);
 			await interaction.editReply({
-				components: [notice(`${emoji('success')} **${current.info.title}**을(를) 즐겨찾기에 추가했어요.`)],
+				components: [notice(`${emoji('success')} **${current.info.title}**${josa(current.info.title, '을/를')} 즐겨찾기에 추가했어요.`)],
 				flags: [MessageFlags.IsComponentsV2],
 				allowedMentions: { parse: [] }
 			});
