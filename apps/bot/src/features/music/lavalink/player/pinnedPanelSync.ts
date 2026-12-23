@@ -26,7 +26,7 @@ export async function buildIdlePanelView(deps: LavalinkDeps, logger: Logger<ILog
 			panelIdleView({
 				inputMode: !pinned ? null : guild.panelInputMode === 'select' ? 'select' : 'play',
 				recent,
-				dashboardUrl: lavalinkConfig(deps).dashboardUrl,
+				dashboardUrl: pinned ? lavalinkConfig(deps).dashboardUrl : null,
 				guildId
 			}),
 		{ fresh: true }

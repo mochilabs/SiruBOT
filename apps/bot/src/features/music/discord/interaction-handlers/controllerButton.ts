@@ -1,15 +1,15 @@
 import { controllerId } from '../customIds.ts';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ButtonInteraction, type ContainerBuilder } from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type ContainerBuilder } from 'discord.js';
 import { queueScreen } from '../utils/queueScreen.ts';
 import { saveToFavorites } from '../utils/favorites.ts';
+import { replyResult, shuffleQueue, toggleAutoplay } from '../utils/playerActions.ts';
 import type { RepeatMode, Track } from 'lavalink-client';
 import { stop, stopConfirmation, STOP_CONFIRM_MIN_QUEUED } from '../views/stop.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { updateControllerOrFail } from '../utils/controllerRefresh.ts';
-import { relatedUpdated } from '../views/related.ts';
 import { repeatUpdated } from '../views/repeat.ts';
 import { paused, resumed } from '../views/pause.ts';
 import { currentChapterIndex } from '../../lavalink/player/chapters.ts';
@@ -126,9 +126,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 
 	/** 껐다 켜는 버튼은 결과를 누른 사람에게만 알리고, 플레이어를 새 상태로 다시 그려요. */
 	private async replyToggle(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, toggle: () => Promise<ContainerBuilder>) {
-		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-		const view = await toggle();
-		await interaction.editReply({ components: [view], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
+		await replyResult(interaction, toggle);
 		await updateControllerOrFail(interaction, player);
 	}
 
@@ -273,15 +271,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	}
 
 	private async handleShuffle(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
-		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-		const { count } = await this.container.queueControl.shuffle(actorFromMember(interaction.member), { source: 'controller' });
-		const view = notice(`${emoji('shuffle')} 대기열의 **${count}곡**을 셔플했어요.`);
-		view.addActionRowComponents(
-			new ActionRowBuilder<ButtonBuilder>().addComponents(
-				new ButtonBuilder().setCustomId(controllerId.encode('undoShuffle')).setLabel('셔플 되돌리기').setStyle(ButtonStyle.Secondary)
-			)
-		);
-		await interaction.editReply({ components: [view], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
+		await shuffleQueue(interaction);
 		await updateControllerOrFail(interaction, player);
 	}
 
@@ -297,10 +287,8 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	}
 
 	private async handleAutoplay(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
-		await this.replyToggle(interaction, player, async () => {
-			const { enabled } = await this.container.music.setAutoplay(actorFromMember(interaction.member));
-			return relatedUpdated(enabled);
-		});
+		await toggleAutoplay(interaction);
+		await updateControllerOrFail(interaction, player);
 	}
 
 	private async handleFavorite(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {

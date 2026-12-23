@@ -72,9 +72,11 @@ interface ControllerViewProps {
 	player: CustomPlayer;
 	volume?: number;
 	autoplay?: boolean;
+	/** 음악 고정 채널의 패널이에요. 아니면 채팅 사이에 놓이니 버튼을 한 줄로 줄여요. */
+	pinned?: boolean;
 }
 
-export function controllerView({ player, volume, autoplay = false }: ControllerViewProps) {
+export function controllerView({ player, volume, autoplay = false, pinned = false }: ControllerViewProps) {
 	const container = createContainer();
 	const current = nowPlayingTrack(player);
 	const status = new TextDisplayBuilder().setContent(
@@ -97,11 +99,13 @@ export function controllerView({ player, volume, autoplay = false }: ControllerV
 		container.addTextDisplayComponents(status);
 	}
 
-	container.addActionRowComponents(playbackRow(player), soundRow(player, current, autoplay));
+	container.addActionRowComponents(playbackRow(player));
+	if (pinned) container.addActionRowComponents(soundRow(player, current, autoplay));
 	const chapterRow = chapterSelectRow(player);
 	if (chapterRow) container.addActionRowComponents(chapterRow);
-	container.addActionRowComponents(playerMenuRow());
-	container.addActionRowComponents(queueRow(player));
+	const queuedCount = getUserQueuedTracks(player).length;
+	container.addActionRowComponents(playerMenuRow({ pinned, canShuffle: queuedCount >= 2, autoplay }));
+	if (pinned || queuedCount > 0) container.addActionRowComponents(queueRow(player, { count: queuedCount, pinned }));
 	return container;
 }
 
@@ -127,10 +131,10 @@ function soundRow(player: CustomPlayer, current: Track | null, autoplay: boolean
 	);
 }
 
-function queueRow(player: CustomPlayer): ActionRowBuilder<ButtonBuilder> {
-	const count = getUserQueuedTracks(player).length;
+/** 대시보드 버튼은 늘 떠 있는 고정 패널에만 하나 둬요. */
+function queueRow(player: CustomPlayer, { count, pinned }: { count: number; pinned: boolean }): ActionRowBuilder<ButtonBuilder> {
 	const queue = iconButton(controllerId.encode('queueView'), emoji('queue')).setLabel(count > 0 ? `대기열 ${count}곡` : '대기열');
-	const webPlayer = webPlayerButton(player.guildId, '대시보드')?.setEmoji(emoji('globe'));
+	const webPlayer = pinned ? webPlayerButton(player.guildId, '대시보드')?.setEmoji(emoji('globe')) : null;
 	return new ActionRowBuilder<ButtonBuilder>().addComponents(webPlayer ? [queue, webPlayer] : [queue]);
 }
 

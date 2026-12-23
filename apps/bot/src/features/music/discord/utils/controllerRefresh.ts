@@ -6,11 +6,11 @@ import { thrownCode } from '../../../../lib/thrownError.ts';
 import { buildControllerView } from '../../lavalink/player/controllerPayload.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 
-type ControllerInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
+export type ControllerInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
 
 /** 누른 플레이어 메시지를 지금 상태로 다시 그려요. 인터랙션에는 응답하지 않아요. */
 export async function redrawController(interaction: ControllerInteraction, player: CustomPlayer): Promise<void> {
-	const components = await buildControllerView(container.lavalink, player, player.volume);
+	const components = await buildControllerView(container.lavalink, player, player.volume, interaction.message.channelId);
 	const updated = await interaction.message.edit({
 		components: [components],
 		attachments: [],

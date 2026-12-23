@@ -10,27 +10,37 @@ import {
 } from 'discord.js';
 import { controllerId } from '../customIds.ts';
 
+/** inline은 고정 패널에서 버튼으로 나와 있는 일이에요. 버튼이 한 줄뿐인 일반 패널에서만 메뉴에 넣어요. */
 const PLAYER_MENU = [
 	{ value: 'lyrics', label: '가사', icon: 'mic' },
+	{ value: 'favorite', label: '즐겨찾기에 담기', icon: 'heart', inline: true },
 	{ value: 'save', label: '플레이리스트에 담기', icon: 'inbox_tray' },
+	{ value: 'shuffle', label: '대기열 섞기', icon: 'shuffle', inline: true },
+	{ value: 'autoplay', label: '추천 곡 자동재생 켜기', icon: 'autoplay', inline: true },
 	{ value: 'recommend', label: '추천 곡', icon: 'sparkle' },
 	{ value: 'recent', label: '최근 들은 곡', icon: 'clock' },
-	{ value: 'filter', label: '음색·필터', icon: 'spectrum' },
+	{ value: 'filter', label: '음색과 필터', icon: 'spectrum' },
 	{ value: 'volume', label: '볼륨 직접 쓰기', icon: 'volume_up' },
 	{ value: 'seek', label: '시간 이동', icon: 'arrow_forward' }
-] as const satisfies readonly { value: string; label: string; icon: AppEmojiFallbackKey }[];
+] as const satisfies readonly { value: string; label: string; icon: AppEmojiFallbackKey; inline?: boolean }[];
 
 export type PlayerMenuChoice = (typeof PLAYER_MENU)[number]['value'];
 
 export const isPlayerMenuChoice = (value: string | undefined): value is PlayerMenuChoice => PLAYER_MENU.some((item) => item.value === value);
 
-export function playerMenuRow(): ActionRowBuilder<StringSelectMenuBuilder> {
+export interface PlayerMenuState {
+	pinned: boolean;
+	canShuffle: boolean;
+	autoplay: boolean;
+}
+
+export function playerMenuRow({ pinned, canShuffle, autoplay }: PlayerMenuState): ActionRowBuilder<StringSelectMenuBuilder> {
+	const items = PLAYER_MENU.filter((item) => !('inline' in item) || (!pinned && (item.value !== 'shuffle' || canShuffle)));
+	const labelOf = (item: (typeof PLAYER_MENU)[number]) => (item.value === 'autoplay' && autoplay ? '추천 곡 자동재생 끄기' : item.label);
 	const menu = new StringSelectMenuBuilder()
 		.setCustomId(controllerId.encode('more'))
 		.setPlaceholder('더 보기')
-		.addOptions(
-			PLAYER_MENU.map(({ value, label, icon }) => new StringSelectMenuOptionBuilder().setValue(value).setLabel(label).setEmoji(emoji(icon)))
-		);
+		.addOptions(items.map((item) => new StringSelectMenuOptionBuilder().setValue(item.value).setLabel(labelOf(item)).setEmoji(emoji(item.icon))));
 	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
 }
 

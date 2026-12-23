@@ -82,11 +82,12 @@ function actionRows(json: PlainComponent): PlainComponent[][] {
 	return (json.components ?? []).filter((component) => component.type === 1).map((row) => row.components ?? []);
 }
 
-function controllerJson(options: { player?: CustomPlayer; autoplay?: boolean } = {}): PlainComponent {
+function controllerJson(options: { player?: CustomPlayer; autoplay?: boolean; pinned?: boolean } = {}): PlainComponent {
 	return controllerView({
 		player: options.player ?? player(),
 		volume: 50,
-		autoplay: options.autoplay
+		autoplay: options.autoplay,
+		pinned: options.pinned ?? true
 	}).toJSON() as unknown as PlainComponent;
 }
 
@@ -121,6 +122,32 @@ describe('controllerView action rows', () => {
 		expectValidActionRows(rows);
 		expect(rows.map((row) => row.length)).toEqual([5, 5, 1, 1]);
 		expect(rows.at(-1)!.map((button) => button.custom_id)).toEqual(['controller:v1:queueView']);
+	});
+
+	it('일반 패널은 버튼 한 줄과 메뉴만 두고, 대기열이 있을 때만 대기열 버튼을 더해요', () => {
+		const ids = (rows: PlainComponent[][]) => rows.map((row) => row.map((component) => component.custom_id?.split(':')[2]));
+		mocks.dashboardUrl = DASHBOARD;
+		expect(ids(actionRows(controllerJson({ pinned: false })))).toEqual([['prev', 'pause', 'next', 'stop', 'repeat'], ['more']]);
+		mocks.queued.mockReturnValue([TRACK]);
+		expect(ids(actionRows(controllerJson({ pinned: false }))).at(-1)).toEqual(['queueView']);
+		mocks.dashboardUrl = null;
+	});
+
+	it('버튼에서 빠진 일은 일반 패널의 더 보기 메뉴에만 넣어요', () => {
+		const choices = (pinned: boolean, autoplay = false) => {
+			const rows = actionRows(controllerJson({ pinned, autoplay }));
+			const menu = rows.flat().find((component) => component.custom_id === 'controller:v1:more') as unknown as {
+				options: { value: string; label: string }[];
+			};
+			return menu.options;
+		};
+		const values = (pinned: boolean) => choices(pinned).map((option) => option.value);
+		mocks.queued.mockReturnValue([TRACK, TRACK]);
+		expect(values(true)).not.toEqual(expect.arrayContaining(['shuffle']));
+		expect(values(false)).toEqual(expect.arrayContaining(['favorite', 'shuffle', 'autoplay', 'volume']));
+		expect(choices(false, true).find((option) => option.value === 'autoplay')?.label).toBe('추천 곡 자동재생 끄기');
+		mocks.queued.mockReturnValue([TRACK]);
+		expect(values(false)).not.toContain('shuffle');
 	});
 
 	it('챕터가 있으면 챕터 행을 추가한다', () => {
@@ -291,12 +318,15 @@ describe('controllerView customId round trip', () => {
 		['queue', 'track'],
 		['track', 'off']
 	] as const)('반복 버튼은 %s 상태에서 누르면 %s 로 바뀌는 ID를 담아요', (current, next) => {
-		const json = controllerView({ player: player({ repeatMode: current }) }).toJSON() as unknown as PlainComponent;
+		const json = controllerView({ player: player({ repeatMode: current }), pinned: true }).toJSON() as unknown as PlainComponent;
 		expect(controllerId.decode(actionRows(json)[0]![4]!.custom_id!)).toEqual({ action: 'repeat', mode: next });
 	});
 
 	it('모든 버튼의 customId를 controllerId 선언이 해석해요', () => {
-		const json = controllerView({ player: player({ chapters: CHAPTERS, repeatMode: 'track' }) }).toJSON() as unknown as PlainComponent;
+		const json = controllerView({
+			player: player({ chapters: CHAPTERS, repeatMode: 'track' }),
+			pinned: true
+		}).toJSON() as unknown as PlainComponent;
 		const ids = actionRows(json)
 			.flat()
 			.map((button) => button.custom_id!);

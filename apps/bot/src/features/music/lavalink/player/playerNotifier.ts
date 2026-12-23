@@ -111,7 +111,12 @@ export class PlayerNotifier implements Stoppable {
 			}
 			if (!this.canSend(player, version, interaction)) return;
 
-			const components = await buildControllerView(this.deps, player, player.volume ?? options.volume);
+			const components = await buildControllerView(
+				this.deps,
+				player,
+				player.volume ?? options.volume,
+				interaction?.channelId ?? player.textChannelId
+			);
 
 			let message;
 			if (interaction) {
@@ -183,7 +188,7 @@ export class PlayerNotifier implements Stoppable {
 
 	/** 고정 패널이 다른 채널에 있으면 패널은 그대로 두고, 명령어를 쓴 채널에는 지금 상태만 보여줘요. */
 	private async replySnapshot(player: CustomPlayer, interaction: ChatInputCommandInteraction, volume: number): Promise<void> {
-		const components = await buildControllerView(this.deps, player, player.volume ?? volume);
+		const components = await buildControllerView(this.deps, player, player.volume ?? volume, interaction.channelId);
 		const payload = { components: [components], allowedMentions: { roles: [], users: [] } };
 		if (interaction.deferred || interaction.replied) await interaction.editReply({ ...payload, flags: [MessageFlags.IsComponentsV2] });
 		else await interaction.reply({ ...payload, flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications] });
@@ -283,7 +288,7 @@ export class PlayerNotifier implements Stoppable {
 				return;
 			}
 			if (!this.canSend(player, version) || player.messageId !== message.id || player.controller?.id !== message.id) return;
-			const components = await buildControllerView(this.deps, player, player.volume ?? options.volume);
+			const components = await buildControllerView(this.deps, player, player.volume ?? options.volume, player.textChannelId);
 			if (revision !== undefined && this.updateRevisions.get(player.guildId) !== revision) return;
 			const signature = this.renderSignature(player, components);
 			if (this.renderedSignatures.get(message) === signature) {

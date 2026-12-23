@@ -4,12 +4,18 @@ import type { CustomPlayer } from './customPlayer.ts';
 import type { LavalinkDeps } from '../deps.ts';
 import { withGuildTheme } from '../../../../lib/guildTheme.ts';
 
-export async function buildControllerView(deps: LavalinkDeps, player: CustomPlayer, volume: number): Promise<ContainerBuilder> {
+/** channelId는 이 화면을 올릴 채널이에요. 음악 고정 채널이면 고정 패널 모양으로 그려요. */
+export async function buildControllerView(
+	deps: LavalinkDeps,
+	player: CustomPlayer,
+	volume: number,
+	channelId: string | null
+): Promise<ContainerBuilder> {
 	const guild = await deps.guildService.getGuild(player.guildId);
 	return withGuildTheme(
 		player.guildId,
 		async () => guild.themePreset,
-		() => controllerView({ player, volume, autoplay: guild.related }),
+		() => controllerView({ player, volume, autoplay: guild.related, pinned: channelId !== null && channelId === guild.panelChannelId }),
 		{ fresh: true }
 	);
 }
