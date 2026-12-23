@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ButtonInteraction } from 'discord.js';
+import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 const queued = vi.hoisted(() => ({ override: null as unknown[] | null, confirm: vi.fn() }));
 vi.mock('../../lavalink/autoPlayRelated.ts', async (orig) => {
@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
 	pause: vi.fn(),
 	resume: vi.fn(),
 	setRepeat: vi.fn(),
+	setAutoplay: vi.fn(),
 	stop: vi.fn(),
 	skipNow: vi.fn(),
 	requestSkip: vi.fn(),
@@ -46,6 +47,7 @@ vi.mock('@sapphire/framework', () => ({
 				pause: mocks.pause,
 				resume: mocks.resume,
 				setRepeat: mocks.setRepeat,
+				setAutoplay: mocks.setAutoplay,
 				stop: mocks.stop,
 				skipNow: mocks.skipNow,
 				previous: mocks.previous,
@@ -91,6 +93,10 @@ function context() {
 		deferUpdate: vi.fn(async () => {
 			interaction.deferred = true;
 		}),
+		deferReply: vi.fn(async () => {
+			interaction.deferred = true;
+		}),
+		editReply: vi.fn().mockResolvedValue(undefined),
 		reply: vi.fn().mockResolvedValue(undefined),
 		followUp: vi.fn().mockResolvedValue(undefined)
 	};
@@ -118,7 +124,23 @@ describe('controller button', () => {
 		mocks.allowed.mockResolvedValue(true);
 		mocks.pinned.mockResolvedValue(null);
 		mocks.getGuild.mockResolvedValue({ related: false, themePreset: null });
+		mocks.setRepeat.mockImplementation(async (_actor: unknown, mode: string) => ({ mode }));
+		mocks.setAutoplay.mockResolvedValue({ enabled: true });
 		mocks.setVolume.mockImplementation(async (_actor: unknown, volume: number) => ({ volume, playing: true }));
+	});
+
+	it.each([
+		[{ action: 'pause' }, '일시정지'],
+		[{ action: 'resume' }, '재생'],
+		[{ action: 'repeat', mode: 'queue' }, '전체 곡 반복을 켰어요.'],
+		[{ action: 'repeat', mode: 'off' }, '반복을 껐어요.'],
+		[{ action: 'autoplay' }, '자동재생을 켰어요.']
+	] as const)('%o 버튼은 누른 사람에게만 결과를 알리고 플레이어를 다시 그려요', async (pressed, message) => {
+		const { edit, interaction, handler } = context();
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, pressed);
+		expect(interaction.deferReply).toHaveBeenCalledExactlyOnceWith({ flags: [MessageFlags.Ephemeral] });
+		expect(JSON.stringify(interaction.editReply.mock.calls[0]![0].components[0].toJSON())).toContain(message);
+		expect(edit).toHaveBeenCalledTimes(1);
 	});
 
 	it('updates the controller after a pause press', async () => {

@@ -1,7 +1,7 @@
 import { controllerId } from '../customIds.ts';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ButtonInteraction } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ButtonInteraction, type ContainerBuilder } from 'discord.js';
 import { queueScreen } from '../utils/queueScreen.ts';
 import { saveToFavorites } from '../utils/favorites.ts';
 import type { RepeatMode, Track } from 'lavalink-client';
@@ -9,7 +9,9 @@ import { stop, stopConfirmation, STOP_CONFIRM_MIN_QUEUED } from '../views/stop.t
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { updateControllerOrFail } from '../utils/controllerRefresh.ts';
-import { autoplayEmoji } from '../views/related.ts';
+import { relatedUpdated } from '../views/related.ts';
+import { repeatUpdated } from '../views/repeat.ts';
+import { paused, resumed } from '../views/pause.ts';
 import { currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { errorView } from '../../../../lib/errorView.ts';
@@ -122,22 +124,33 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		}
 	}
 
-	private async handlePause(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
-		await interaction.deferUpdate();
-		await this.container.music.pause(actorFromMember(interaction.member));
+	/** 껐다 켜는 버튼은 결과를 누른 사람에게만 알리고, 플레이어를 새 상태로 다시 그려요. */
+	private async replyToggle(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, toggle: () => Promise<ContainerBuilder>) {
+		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		const view = await toggle();
+		await interaction.editReply({ components: [view], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
 		await updateControllerOrFail(interaction, player);
+	}
+
+	private async handlePause(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
+		await this.replyToggle(interaction, player, async () => {
+			await this.container.music.pause(actorFromMember(interaction.member));
+			return paused();
+		});
 	}
 
 	private async handleResume(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
-		await interaction.deferUpdate();
-		await this.container.music.resume(actorFromMember(interaction.member));
-		await updateControllerOrFail(interaction, player);
+		await this.replyToggle(interaction, player, async () => {
+			await this.container.music.resume(actorFromMember(interaction.member));
+			return resumed();
+		});
 	}
 
 	private async handleRepeat(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, mode: RepeatMode) {
-		await interaction.deferUpdate();
-		await this.container.music.setRepeat(actorFromMember(interaction.member), mode);
-		await updateControllerOrFail(interaction, player);
+		await this.replyToggle(interaction, player, async () => {
+			const result = await this.container.music.setRepeat(actorFromMember(interaction.member), mode);
+			return repeatUpdated({ mode: result.mode });
+		});
 	}
 
 	private async handleChapter(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, direction: 'prev' | 'next') {
@@ -284,14 +297,10 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	}
 
 	private async handleAutoplay(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
-		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-		const { enabled } = await this.container.music.setAutoplay(actorFromMember(interaction.member));
-		await interaction.editReply({
-			components: [notice(`${autoplayEmoji(enabled)} 추천 곡 자동재생을 **${enabled ? '켰어요' : '껐어요'}**.`)],
-			flags: [MessageFlags.IsComponentsV2],
-			allowedMentions: { parse: [] }
+		await this.replyToggle(interaction, player, async () => {
+			const { enabled } = await this.container.music.setAutoplay(actorFromMember(interaction.member));
+			return relatedUpdated(enabled);
 		});
-		await updateControllerOrFail(interaction, player);
 	}
 
 	private async handleFavorite(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
