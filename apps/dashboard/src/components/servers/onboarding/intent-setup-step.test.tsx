@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { DEFAULT_GREETINGS } from "@sirubot/utils/memberGreeting";
 import { createRoot, type Root } from "react-dom/client";
+import { DEFAULT_GREETINGS } from "@sirubot/utils/memberGreeting";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ServerSummary } from "@/lib/server-summary-schema";
