@@ -16,6 +16,8 @@ type Features = ServerSummary["features"];
 export type UndoWrite = () => Promise<void>;
 
 interface DirectWrite {
+	/** The resource the feature's own screen loads, reloaded after the write so that screen never saves old values back. */
+	path: "/greeting" | "/birthday" | "/ai" | "/ticket" | "/settings";
 	canWrite: (features: Features, next: boolean) => boolean;
 	patch: (features: Features, next: boolean) => Features;
 	write: (guildId: string, next: boolean) => Promise<void | UndoWrite>;
@@ -55,6 +57,7 @@ function greetingSwitch(key: GreetingKind, label: string): FeatureSwitchDef {
 		label,
 		isOn: (f) => f[key]?.enabled ?? null,
 		direct: {
+			path: "/greeting",
 			canWrite: (f, next) => {
 				const data = f[key];
 				return data !== null && (!next || Boolean(data.channelId));
@@ -105,6 +108,7 @@ function chatScopeSwitch(key: ChatScopeKey, label: string, needsSites = false): 
 		label,
 		isOn: (f) => f[key]?.enabled ?? null,
 		direct: {
+			path: key === "ai" ? "/ai" : "/settings",
 			canWrite: (f, next) => {
 				const data = f[key];
 				if (!data) return false;
@@ -127,6 +131,7 @@ const FEATURE_SWITCHES: Partial<Record<FeatureKey, FeatureSwitchDef>> = {
 		label: "생일 축하",
 		isOn: (f) => f.birthday?.enabled ?? null,
 		direct: {
+			path: "/birthday",
 			canWrite: (f, next) => f.birthday !== null && (!next || Boolean(f.birthday.channelId)),
 			patch: (f, next) => (f.birthday ? { ...f, birthday: { ...f.birthday, enabled: next } } : f),
 			write: async (guildId, next) => {
@@ -146,6 +151,7 @@ const FEATURE_SWITCHES: Partial<Record<FeatureKey, FeatureSwitchDef>> = {
 		label: "티켓",
 		isOn: (f) => f.ticket?.enabled ?? null,
 		direct: {
+			path: "/ticket",
 			canWrite: (f) => f.ticket !== null,
 			patch: (f, next) => (f.ticket ? { ...f, ticket: { ...f.ticket, enabled: next } } : f),
 			write: (guildId, next) => putJson(`/api/servers/${guildId}/ticket`, { enabled: next }, "티켓 상태를 바꾸지 못했어요."),
@@ -155,6 +161,7 @@ const FEATURE_SWITCHES: Partial<Record<FeatureKey, FeatureSwitchDef>> = {
 		label: "임시 음성",
 		isOn: (f) => f.jtc?.enabled ?? null,
 		direct: {
+			path: "/settings",
 			canWrite: (f, next) => Boolean(f.jtc) && (!next || Boolean(f.jtc?.markerChannelId)),
 			patch: (f, next) => (f.jtc ? { ...f, jtc: { ...f.jtc, enabled: next } } : f),
 			write: (guildId, next) => putSettings(guildId, { jtcEnabled: next }, "임시 음성"),
@@ -164,6 +171,7 @@ const FEATURE_SWITCHES: Partial<Record<FeatureKey, FeatureSwitchDef>> = {
 		label: "카운팅",
 		isOn: (f) => f.counting?.enabled ?? null,
 		direct: {
+			path: "/settings",
 			canWrite: (f, next) => Boolean(f.counting) && (!next || Boolean(f.counting?.channelId)),
 			patch: (f, next) => (f.counting ? { ...f, counting: { ...f.counting, enabled: next } } : f),
 			write: (guildId, next) => putSettings(guildId, { countingEnabled: next }, "카운팅"),

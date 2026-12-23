@@ -315,6 +315,20 @@ describe("FeatureList", () => {
 		expect(notify.notifySaved).toHaveBeenCalledWith("되돌렸어요.", null);
 	});
 
+	it.each([
+		["환영 메시지", "/greeting", { welcome: null, goodbye: null }],
+		["AI 채팅", "/ai", { enabled: true, enabledChannelIds: [], disabledChannelIds: [] }],
+		["이모지 확대", "/settings", { emojiEnlargeEnabled: true, emojiEnlargeEnabledChannelIds: [], emojiEnlargeDisabledChannelIds: [] }],
+	])("%s 끄기는 설정 화면이 쓰는 %s를 다시 불러와요", async (label, path, stored) => {
+		summaryState.current = makeSummary();
+		fetchMock.mockResolvedValue({ ok: true, json: async () => stored });
+		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={vi.fn()} />));
+
+		await act(async () => host.querySelector<HTMLButtonElement>(`button[aria-label="${label} 끄기"]`)!.click());
+
+		expect(globalMutate.mock.calls.map(([key]) => key)).toEqual([`/api/servers/guild-1${path}`]);
+	});
+
 	it("사이트를 고르지 않은 임베드 복구는 켜는 대신 설정 화면을 열어요", async () => {
 		summaryState.current = makeSummary({ features: { embedFix: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 } } });
 		const onSelect = vi.fn();
