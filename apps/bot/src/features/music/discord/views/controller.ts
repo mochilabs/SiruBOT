@@ -79,18 +79,24 @@ interface ControllerViewProps {
 export function controllerView({ player, volume, autoplay = false }: ControllerViewProps) {
 	const container = createContainer();
 	const current = nowPlayingTrack(player);
-	const titleText = new TextDisplayBuilder().setContent([playbackLine(player, current), ...trackLines(player, current)].filter(Boolean).join('\n'));
+	const status = new TextDisplayBuilder().setContent(
+		[
+			playbackLine(player, current),
+			...trackLines(player, current),
+			progressLine(player, current),
+			...stateLines(player, current, volume, autoplay)
+		]
+			.filter(Boolean)
+			.join('\n')
+	);
 
 	if (current?.info.artworkUrl) {
 		container.addSectionComponents(
-			new SectionBuilder().addTextDisplayComponents(titleText).setThumbnailAccessory(createThumbnail(current.info.artworkUrl))
+			new SectionBuilder().addTextDisplayComponents(status).setThumbnailAccessory(createThumbnail(current.info.artworkUrl))
 		);
 	} else {
-		container.addTextDisplayComponents(titleText);
+		container.addTextDisplayComponents(status);
 	}
-	container.addTextDisplayComponents(
-		new TextDisplayBuilder().setContent([progressLine(player, current), ...stateLines(player, volume, autoplay)].filter(Boolean).join('\n'))
-	);
 
 	container.addActionRowComponents(playbackRow(player), soundRow(player, current));
 	const chapterRow = chapterSelectRow(player);
@@ -148,14 +154,11 @@ function buildEpisodeLine(player: Player): string | null {
 }
 
 function trackLines(player: Player, track: Track | null): (string | null)[] {
-	if (!track) return ['### 재생 중인 곡이 없어요'];
+	if (!track) return ['**재생 중인 곡이 없어요**'];
 	const title = removeEmojis(track.info.title);
 	const linkable = track.info.uri && track.info.uri.length <= MAX_TRACK_URL_LENGTH;
-	return [
-		`### ${linkable ? `[${title}](${track.info.uri})` : title}`,
-		[track.info.author, requesterLabel(track)].filter(Boolean).join(' · '),
-		buildEpisodeLine(player)
-	];
+	// 제목(###)은 위아래에 여백이 생겨서, 크기가 같은 굵은 글씨로 써요.
+	return [`**${linkable ? `[${title}](${track.info.uri})` : title}**`, track.info.author, buildEpisodeLine(player)];
 }
 
 function requesterLabel(track: Track): string | null {
@@ -174,7 +177,7 @@ function progressLine(player: Player, track: Track | null): string | null {
 
 const REPEAT_STATUS = { off: '반복 꺼짐', track: '한 곡 반복', queue: '전체 반복' } as const;
 
-function stateLines(player: CustomPlayer, volume: number | undefined, autoplay: boolean): string[] {
+function stateLines(player: CustomPlayer, track: Track | null, volume: number | undefined, autoplay: boolean): string[] {
 	const queued = getUserQueuedTracks(player);
 	const queueText =
 		queued.length > 0
@@ -185,7 +188,8 @@ function stateLines(player: CustomPlayer, volume: number | undefined, autoplay: 
 	const sound = [
 		`${volumeToEmoji(level)} ${level}%`,
 		`${emoji('sparkle')} 자동재생 ${autoplay ? '켜짐' : '꺼짐'}`,
-		describeFilterState(player.filterState)
+		describeFilterState(player.filterState),
+		track && requesterLabel(track)
 	];
 	return [
 		`-# ${emoji('scroll')} ${queueText} · ${repeatEmoji(repeatMode)} ${REPEAT_STATUS[repeatMode]}`,
