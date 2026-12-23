@@ -1,3 +1,4 @@
+import { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import {
 	ActionRowBuilder,
@@ -10,218 +11,214 @@ import {
 	TextInputBuilder,
 	TextInputStyle,
 	type ButtonInteraction,
-	type ChatInputCommandInteraction,
+	type RepliableInteraction,
 	type StringSelectMenuInteraction
 } from 'discord.js';
 import { randomUUID } from 'node:crypto';
-import type { AppLogger } from '../../../lib/appLogger.ts';
+import { AppError } from '../../../lib/appError.ts';
+import { replyComponentError } from '../../../lib/componentErrors.ts';
 import { createComponentSession } from '../../../lib/componentSession.ts';
 import { confirmInFollowUp } from '../../../lib/confirmation.ts';
-import { notice } from '../../../lib/notice.ts';
-import { truncateText } from '../../../lib/text.ts';
-import { ttsErrorMessage, type TtsService, type TtsVoice, type TtsVoiceRequester, type TtsVoiceVisibility } from '../application/ttsService.ts';
-import { ttsVoiceId } from './customIds.ts';
-import { deleteVoiceOptions, publicVisibilityOptions, TTS_VOICE_VISIBILITY_LABELS, voiceLine } from './ttsVoiceConsent.ts';
+import { expiredScreen } from '../../../lib/expiredScreen.ts';
 import { josa } from '../../../lib/josa.ts';
+import { notice } from '../../../lib/notice.ts';
+import { isOwner } from '../../../lib/owners.ts';
+import { truncateText } from '../../../lib/text.ts';
+import { TtsError, ttsErrorMessage, type TtsVoice } from '../application/ttsService.ts';
+import { ttsVoiceId } from './customIds.ts';
+import { openTtsPanel } from './ttsPanel.ts';
+import { createVoiceFromForm, TTS_REFERENCE_TEXT_MAX, TTS_VOICE_NAME_MAX } from './ttsVoiceClone.ts';
+import { deleteVoiceOptions, publicVisibilityOptions, voiceLanguagesText, voiceSummary } from './ttsVoiceConsent.ts';
 
-const SELECT_ID = ttsVoiceId.encode('select');
-const EDIT_ID = ttsVoiceId.encode('edit');
-const VISIBILITY_ID = ttsVoiceId.encode('visibility');
-const DELETE_ID = ttsVoiceId.encode('delete');
 const SELECT_MAX = 25;
-const NAME_MAX_LENGTH = 40;
-const REFERENCE_TEXT_MAX_LENGTH = 200;
-const V2 = [MessageFlags.IsComponentsV2] as MessageFlags.IsComponentsV2[];
+const V2 = { flags: [MessageFlags.IsComponentsV2] as const, allowedMentions: { parse: [] } };
 
-export function voiceManagePanelView(voices: TtsVoice[], selectedId: string | null, banner?: string) {
-	const selected = voices.find((voice) => voice.id === selectedId) ?? null;
+type VoiceAction = 'create' | 'edit' | 'visibility' | 'delete' | 'list' | 'home';
+
+const button = (action: VoiceAction, label: string, style = ButtonStyle.Secondary) =>
+	new ButtonBuilder().setCustomId(ttsVoiceId.encode(action)).setLabel(label).setStyle(style);
+const buttonRow = (...buttons: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
+
+export function voiceListView(voices: TtsVoice[], feedback?: string) {
 	const lines = [
+		feedback,
 		`### ${emoji('speech')} 내 복제 음성 (${voices.length})`,
-		voices.length === 0 ? '아직 만든 복제 음성이 없어요. `/tts 음성 복제`로 만들 수 있어요.' : voices.map(voiceLine).join('\n'),
-		'-# 아래 목록에서 음성을 고르면 이름·대본 수정, 공개 범위 전환, 삭제를 할 수 있어요.'
+		...(voices.length > 0
+			? voices.map((voice) => `**${voice.name}** · ${voiceSummary(voice)}`)
+			: ['아직 만든 복제 음성이 없어요. 새 음성 만들기로 만들 수 있어요.'])
 	];
-	if (banner) lines.unshift(banner, '');
-	const view = notice(lines.join('\n'));
+	const view = notice(lines.filter(Boolean).join('\n'));
 	if (voices.length > 0) {
 		view.addActionRowComponents(
 			new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
 				new StringSelectMenuBuilder()
-					.setCustomId(SELECT_ID)
-					.setPlaceholder('관리할 복제 음성을 골라요')
+					.setCustomId(ttsVoiceId.encode('select'))
+					.setPlaceholder('관리할 음성을 골라요')
 					.addOptions(
 						voices.slice(0, SELECT_MAX).map((voice) => ({
 							label: truncateText(voice.name, 100),
-							description: truncateText(
-								[voice.visibility ? TTS_VOICE_VISIBILITY_LABELS[voice.visibility] : '', voice.languages.join(', ')]
-									.filter(Boolean)
-									.join(' · ') || '복제 음성',
-								100
-							),
-							value: voice.id,
-							default: voice.id === selected?.id
+							description: truncateText(voiceSummary(voice), 100) || undefined,
+							value: voice.id
 						}))
 					)
 			)
 		);
-		const isPublic = selected?.visibility === 'public';
-		view.addActionRowComponents(
-			new ActionRowBuilder<ButtonBuilder>().addComponents(
-				new ButtonBuilder().setCustomId(EDIT_ID).setLabel('이름·대본 수정').setStyle(ButtonStyle.Primary).setDisabled(!selected),
-				new ButtonBuilder()
-					.setCustomId(VISIBILITY_ID)
-					.setLabel(isPublic ? '나만 쓰기로 바꾸기' : '모두에게 공개')
-					.setStyle(ButtonStyle.Secondary)
-					.setDisabled(!selected),
-				new ButtonBuilder().setCustomId(DELETE_ID).setLabel('삭제').setStyle(ButtonStyle.Danger).setDisabled(!selected)
+	}
+	return view.addActionRowComponents(
+		buttonRow(button('create', '새 음성 만들기', ButtonStyle.Primary).setEmoji(emoji('mic')), button('home', '내 목소리로'))
+	);
+}
+
+export function voiceDetailView(voice: TtsVoice, feedback?: string) {
+	const isPublic = voice.visibility === 'public';
+	const visibility = isPublic ? `${emoji('globe')} 모두에게 공개` : `${emoji('lock')} 나만 쓰기`;
+	const lines = [feedback, `### ${emoji('mic')} ${voice.name}`, [visibility, voiceLanguagesText(voice.languages)].filter(Boolean).join(' · ')];
+	return notice(lines.filter(Boolean).join('\n')).addActionRowComponents(
+		buttonRow(
+			button('edit', '이름·대본 수정'),
+			button('visibility', isPublic ? '나만 쓰기로 바꾸기' : '모두에게 공개').setEmoji(emoji(isPublic ? 'lock' : 'globe')),
+			button('delete', '지우기', ButtonStyle.Danger),
+			button('list', '목록으로')
+		)
+	);
+}
+
+function editModal(formId: string, voice: TtsVoice): ModalBuilder {
+	return new ModalBuilder()
+		.setCustomId(formId)
+		.setTitle('복제 음성 수정')
+		.addComponents(
+			new ActionRowBuilder<TextInputBuilder>().addComponents(
+				new TextInputBuilder()
+					.setCustomId('name')
+					.setLabel('새 이름')
+					.setStyle(TextInputStyle.Short)
+					.setMaxLength(TTS_VOICE_NAME_MAX)
+					.setValue(voice.name.slice(0, TTS_VOICE_NAME_MAX))
+			),
+			new ActionRowBuilder<TextInputBuilder>().addComponents(
+				new TextInputBuilder()
+					.setCustomId('reference')
+					.setLabel('대본 (비우면 그대로 둬요)')
+					.setStyle(TextInputStyle.Paragraph)
+					.setMaxLength(TTS_REFERENCE_TEXT_MAX)
+					.setRequired(false)
 			)
 		);
+}
+
+async function askVoiceEdit(component: ButtonInteraction<'cached'>, voice: TtsVoice) {
+	const formId = ttsVoiceId.encode('form', { formId: randomUUID() });
+	await component.showModal(editModal(formId, voice));
+	const submitted = await component
+		.awaitModalSubmit({ time: 5 * 60_000, filter: (form) => form.customId === formId && form.user.id === component.user.id })
+		.catch(() => null);
+	if (!submitted) return null;
+	await submitted.deferUpdate();
+	return {
+		name: submitted.fields.getTextInputValue('name').trim() || undefined,
+		referenceText: submitted.fields.getTextInputValue('reference').trim() || undefined
+	};
+}
+
+/** `deferUpdate`나 `deferReply`를 마친 상호작용의 답장에 내 복제 음성 목록을 열어요. */
+export async function openTtsVoiceManagePanel(interaction: RepliableInteraction<'cached'>): Promise<void> {
+	const tts = container.ttsService;
+	if (!tts.isEnabled()) {
+		throw new AppError('conflict', `${emoji('error')} ${ttsErrorMessage(new TtsError('not_configured', ''))}`, { ephemeral: true });
 	}
-	return view;
-}
-
-export interface TtsVoiceManageDeps {
-	ttsService: Pick<TtsService, 'listVoices' | 'updateVoice' | 'deleteVoice'>;
-	logger: AppLogger;
-}
-
-export async function openTtsVoiceManagePanel(
-	interaction: ChatInputCommandInteraction<'cached'>,
-	requester: TtsVoiceRequester,
-	deps: TtsVoiceManageDeps
-): Promise<void> {
 	const userId = interaction.user.id;
-	const load = async () => (await deps.ttsService.listVoices({ userId })).filter((voice) => voice.kind === 'clone' && voice.ownerUserId === userId);
+	const requester = { requesterUserId: userId, isAdmin: isOwner(userId) };
+	let selectedId: string | null = null;
 
-	let voices = await load();
-	let selectedId: string | null = voices[0]?.id ?? null;
-	const message = await interaction.editReply({
-		components: [voiceManagePanelView(voices, selectedId)],
-		flags: V2,
-		allowedMentions: { parse: [] }
-	});
-	if (voices.length === 0) return;
-
-	const refresh = async (banner?: string) => {
-		voices = await load();
-		if (!voices.some((voice) => voice.id === selectedId)) selectedId = voices[0]?.id ?? null;
-		await interaction.editReply({
-			components: [voiceManagePanelView(voices, selectedId, banner)],
-			flags: V2,
-			allowedMentions: { parse: [] }
-		});
+	const load = async () => (await tts.listVoices({ userId })).filter((voice) => voice.kind === 'clone' && voice.ownerUserId === userId);
+	const show = async (feedback?: string) => {
+		const voices = await load();
+		const selected = voices.find((voice) => voice.id === selectedId);
+		if (!selected) selectedId = null;
+		return interaction.editReply({ components: [selected ? voiceDetailView(selected, feedback) : voiceListView(voices, feedback)], ...V2 });
 	};
 
-	createComponentSession<ButtonInteraction | StringSelectMenuInteraction>(message, {
-		owner: { userId },
+	const setVisibility = async (component: ButtonInteraction<'cached'>, voice: TtsVoice) => {
+		await component.deferUpdate();
+		if (voice.visibility === 'public') {
+			await tts.updateVoice(voice.id, requester, { visibility: 'private' });
+			await show(`${emoji('success')} 이제 나만 쓸 수 있어요.`);
+			return;
+		}
+		const answer = await confirmInFollowUp(component, publicVisibilityOptions(voice.name));
+		if (!answer.confirmed) return;
+		try {
+			await tts.updateVoice(voice.id, requester, { visibility: 'public' });
+			await answer.finish(notice(`${emoji('success')} **${voice.name}** 음성을 모두에게 공개했어요.`));
+		} catch (error) {
+			await answer.finish(notice(`${emoji('error')} ${ttsErrorMessage(error)}`));
+		}
+		await show();
+	};
+
+	const remove = async (component: ButtonInteraction<'cached'>, voice: TtsVoice) => {
+		await component.deferUpdate();
+		const answer = await confirmInFollowUp(component, deleteVoiceOptions(voice, true));
+		if (!answer.confirmed) return;
+		try {
+			await tts.deleteVoice(voice.id, requester);
+			await answer.finish(notice(`${emoji('trash')} 복제 음성 **${voice.name}**${josa(voice.name, '을/를')} 지웠어요.`));
+		} catch (error) {
+			await answer.finish(notice(`${emoji('error')} ${ttsErrorMessage(error)}`));
+		}
+		await show();
+	};
+
+	const edit = async (component: ButtonInteraction<'cached'>, voice: TtsVoice) => {
+		const patch = await askVoiceEdit(component, voice);
+		if (!patch) return;
+		await tts.updateVoice(voice.id, requester, patch);
+		await show(`${emoji('success')} 복제 음성을 수정했어요.`);
+	};
+
+	createComponentSession<ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>>(await show(), {
+		owner: { userId, accept: (component) => ttsVoiceId.decode(component.customId) !== null },
 		time: 10 * 60_000,
-		idle: 3 * 60_000,
-		onCollect: async (component) => {
-			if (component.componentType === ComponentType.StringSelect) {
-				selectedId = component.values[0] ?? null;
-				await component.update({
-					components: [voiceManagePanelView(voices, selectedId)],
-					flags: V2,
-					allowedMentions: { parse: [] }
-				});
-				return;
-			}
-
-			const selected = voices.find((voice) => voice.id === selectedId);
-			if (!selected) {
-				await component.deferUpdate();
-				await refresh(`${emoji('error')} 선택한 복제 음성을 찾지 못했어요. 목록을 새로 불러왔어요.`);
-				return;
-			}
-
-			if (component.customId === EDIT_ID) {
-				const modalId = ttsVoiceId.encode('form', { formId: randomUUID() });
-				await component.showModal(
-					new ModalBuilder()
-						.setCustomId(modalId)
-						.setTitle('복제 음성 수정')
-						.addComponents(
-							new ActionRowBuilder<TextInputBuilder>().addComponents(
-								new TextInputBuilder()
-									.setCustomId('name')
-									.setLabel('새 이름')
-									.setStyle(TextInputStyle.Short)
-									.setMinLength(1)
-									.setMaxLength(NAME_MAX_LENGTH)
-									.setValue(selected.name.slice(0, NAME_MAX_LENGTH))
-									.setRequired(true)
-							),
-							new ActionRowBuilder<TextInputBuilder>().addComponents(
-								new TextInputBuilder()
-									.setCustomId('reference_text')
-									.setLabel('대본 (선택, 비우면 기존 유지)')
-									.setStyle(TextInputStyle.Paragraph)
-									.setMaxLength(REFERENCE_TEXT_MAX_LENGTH)
-									.setRequired(false)
-							)
-						)
-				);
-				const submit = await component
-					.awaitModalSubmit({ time: 5 * 60_000, filter: (i) => i.customId === modalId && i.user.id === userId })
-					.catch(() => null);
-				if (!submit) return;
-				const name = submit.fields.getTextInputValue('name').trim();
-				const referenceText = submit.fields.getTextInputValue('reference_text').trim() || undefined;
-				if (!name) {
-					await submit.reply({ content: `${emoji('error')} 이름을 입력해 주세요.`, flags: [MessageFlags.Ephemeral] });
+		idle: 5 * 60_000,
+		logger: container.logger,
+		onCollect: async (component, session) => {
+			try {
+				if (component.componentType === ComponentType.StringSelect) {
+					selectedId = component.values[0] ?? null;
+					await component.deferUpdate();
+					await show();
 					return;
 				}
-				await submit.deferUpdate();
-				try {
-					await deps.ttsService.updateVoice(selected.id, requester, { name, referenceText });
-					await refresh(`${emoji('success')} 복제 음성 **${name}**의 정보를 수정했어요.`);
-				} catch (error) {
-					await refresh(`${emoji('error')} ${ttsErrorMessage(error)}`);
-				}
-				return;
-			}
-
-			if (component.customId === VISIBILITY_ID) {
-				const next: TtsVoiceVisibility = selected.visibility === 'public' ? 'private' : 'public';
-				await component.deferUpdate();
-				if (next === 'public') {
-					const answer = await confirmInFollowUp(component, publicVisibilityOptions(selected.name));
-					if (!answer.confirmed) return;
-					try {
-						await deps.ttsService.updateVoice(selected.id, requester, { visibility: 'public' });
-						await answer.finish(notice(`${emoji('success')} **${selected.name}** 음성을 모두에게 공개했어요.`));
-						await refresh();
-					} catch (error) {
-						await answer.finish(notice(`${emoji('error')} ${ttsErrorMessage(error)}`));
-					}
+				const action = ttsVoiceId.decode(component.customId)?.action;
+				if (action === 'home') {
+					session.settle();
+					await component.deferUpdate();
+					await openTtsPanel(component);
 					return;
 				}
-				try {
-					await deps.ttsService.updateVoice(selected.id, requester, { visibility: 'private' });
-					await refresh(`${emoji('success')} **${selected.name}** 음성을 나만 쓰기로 바꿨어요.`);
-				} catch (error) {
-					await refresh(`${emoji('error')} ${ttsErrorMessage(error)}`);
+				if (action === 'create') {
+					const created = await createVoiceFromForm(component);
+					if (!created || session.settled) return;
+					selectedId = created.id;
+					await show();
+					return;
 				}
-				return;
-			}
-
-			if (component.customId === DELETE_ID) {
-				await component.deferUpdate();
-				const answer = await confirmInFollowUp(component, deleteVoiceOptions(selected, true));
-				if (!answer.confirmed) return;
-				try {
-					await deps.ttsService.deleteVoice(selected.id, requester);
-					await answer.finish(notice(`${emoji('trash')} 복제 음성 **${selected.name}**${josa(selected.name, '을/를')} 지웠어요.`));
-					await refresh();
-				} catch (error) {
-					await answer.finish(notice(`${emoji('error')} ${ttsErrorMessage(error)}`));
-				}
+				const voice = selectedId ? (await load()).find(({ id }) => id === selectedId) : undefined;
+				if (action === 'list' || !voice) {
+					selectedId = null;
+					await component.deferUpdate();
+					await show(action === 'list' ? undefined : `${emoji('info')} 이미 지운 음성이에요.`);
+				} else if (action === 'edit') await edit(component, voice);
+				else if (action === 'visibility') await setVisibility(component, voice);
+				else if (action === 'delete') await remove(component, voice);
+			} catch (error) {
+				const known = error instanceof TtsError ? new AppError('conflict', `${emoji('error')} ${ttsErrorMessage(error)}`) : error;
+				await replyComponentError(component, known);
 			}
 		},
 		onTimeout: async () => {
-			await interaction
-				.editReply({ components: [notice('이 화면은 시간이 지나 닫았어요. 다시 열려면 `/tts 음성 목록`을 써 주세요.')], flags: V2 })
-				.catch(() => undefined);
-		},
-		logger: deps.logger
+			await interaction.editReply({ components: [expiredScreen('tts-voices')], ...V2 }).catch(() => undefined);
+		}
 	});
 }

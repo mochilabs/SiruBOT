@@ -1,4 +1,3 @@
-import { emoji } from '@sirubot/utils';
 import { isTransitionMode, transitionMode, TRANSITION_LABELS, TRANSITION_MODES } from '@sirubot/utils/mixerTransition';
 import { ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
 import * as guildMixer from '../../../../services/guildSettings/mixer.ts';
@@ -36,7 +35,7 @@ export const audioActions = {
 			row: 'transition',
 			build: (guild) =>
 				new StringSelectMenuBuilder()
-					.setPlaceholder('곡 전환 방식을 선택하세요')
+					.setPlaceholder('곡 전환 방식을 골라요')
 					.setMinValues(1)
 					.setMaxValues(1)
 					.addOptions(
@@ -82,7 +81,8 @@ export const audioActions = {
 		control: {
 			screen: 'audio',
 			row: 'toggles',
-			build: () => new ButtonBuilder().setEmoji(emoji('repeat')).setLabel('겹침 시간 수정').setStyle(ButtonStyle.Secondary)
+			when: (guild) => transitionMode(guild) === 'crossfade',
+			build: () => new ButtonBuilder().setLabel('겹침 시간 수정').setStyle(ButtonStyle.Secondary)
 		}
 	},
 	selectAnnounceMode: {
@@ -97,7 +97,7 @@ export const audioActions = {
 			build: (guild) => {
 				const current = guildPlayback.normalizeAnnounceMode(guild.ttsAnnounceMode);
 				return new StringSelectMenuBuilder()
-					.setPlaceholder('음성 안내 방식')
+					.setPlaceholder('음성 안내 방식을 골라요')
 					.setMinValues(1)
 					.setMaxValues(1)
 					.addOptions(

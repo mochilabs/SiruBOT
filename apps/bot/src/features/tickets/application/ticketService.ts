@@ -15,7 +15,7 @@ export const TOPIC_MAX_CHARS = 1000;
 
 export interface TicketMessagePort {
 	panel(config: TicketConfig): MessageCreateOptions;
-	welcome(ticket: Ticket): MessageCreateOptions;
+	welcome(ticket: Ticket, options: { archives: boolean }): MessageCreateOptions;
 	notice(message: string): MessageCreateOptions;
 }
 
@@ -92,7 +92,7 @@ export class TicketService implements Stoppable {
 		}
 		const channel = resolvePanelChannel(guild, channelId ?? config.panelChannelId);
 		if (!channel) {
-			throw new AppError('not_found', '게시할 텍스트 채널을 찾을 수 없어요. 채널을 선택해 주세요.');
+			throw new AppError('not_found', '올릴 텍스트 채널을 찾을 수 없어요. 채널을 골라 주세요.');
 		}
 
 		const message = await channel.send(this.deps.messages.panel(config));
@@ -156,7 +156,7 @@ export class TicketService implements Stoppable {
 		if (openCount >= config.maxOpenPerUser) {
 			return {
 				ok: false,
-				reason: `동시에 열 수 있는 티켓 수(${config.maxOpenPerUser}개)에 도달했어요. 기존 티켓을 먼저 종료해 주세요.`
+				reason: `동시에 열 수 있는 티켓 수(${config.maxOpenPerUser}개)에 도달했어요. 열려 있는 티켓을 먼저 닫아 주세요.`
 			};
 		}
 
@@ -225,7 +225,7 @@ export class TicketService implements Stoppable {
 			})) as TextChannel;
 		} catch (error) {
 			this.deps.logger.error(`[ticket] Failed to create channel for guild ${guild.id}: ${error}`);
-			return { ok: false, reason: '채널을 생성하지 못했어요. 봇의 권한(Manage Channels)을 확인해 주세요.' };
+			return { ok: false, reason: '채널을 만들지 못했어요. 시루에게 채널 관리 권한이 있는지 서버 관리자에게 확인해 주세요.' };
 		}
 
 		// DB 레코드 생성
@@ -248,8 +248,9 @@ export class TicketService implements Stoppable {
 		}
 
 		// 채널 첫 메시지 전송
-		const welcomePayload = this.deps.messages.welcome(ticket);
-		await channel.send(welcomePayload).catch((err) => this.deps.logger.warn(`[ticket] Failed to send welcome in channel ${channel.id}: ${err}`));
+		await this.sendMenu(channel, ticket).catch((err) =>
+			this.deps.logger.warn(`[ticket] Failed to send welcome in channel ${channel.id}: ${err}`)
+		);
 
 		const topicText = topic?.trim();
 		if (topicText) {
@@ -264,6 +265,41 @@ export class TicketService implements Stoppable {
 		}
 
 		return { ok: true, ticket, channel };
+	}
+
+	public get archivesOnClose(): boolean {
+		return this.deps.isArchiveConfigured();
+	}
+
+	/** 대화가 길어져도 버튼을 다시 찾을 수 있게 고정해요. 고정 권한이 없으면 메시지만 남겨요. */
+	private async sendMenu(channel: TextChannel, ticket: Ticket): Promise<void> {
+		const message = await channel.send(this.deps.messages.welcome(ticket, { archives: this.archivesOnClose }));
+		await message.pin('티켓 메뉴').catch((error) => this.deps.logger.debug(`[ticket] Failed to pin menu in ${channel.id}: ${error}`));
+	}
+
+	public getOpenTicket(guildId: string, channelId: string): Promise<Ticket | null> {
+		return this.db.ticket.findFirst({ where: { guildId, channelId, status: 'open' } });
+	}
+
+	public async repostMenu(guild: Guild, channelId: string): Promise<void> {
+		const ticket = await this.getOpenTicket(guild.id, channelId);
+		const channel = guild.channels.cache.get(channelId);
+		if (!ticket || channel?.type !== ChannelType.GuildText) throw new AppError('not_found', '열려 있는 티켓 채널이 아니에요.');
+		await this.sendMenu(channel, ticket);
+	}
+
+	/** 신청자를 뺀, 이 채널에 따로 추가한 사람들의 ID예요. */
+	public invitedMemberIds(guild: Guild, ticket: Ticket): string[] {
+		const channel = guild.channels.cache.get(ticket.channelId);
+		if (channel?.type !== ChannelType.GuildText) return [];
+		return [...channel.permissionOverwrites.cache.values()]
+			.filter((overwrite) => overwrite.type === OverwriteType.Member)
+			.map((overwrite) => overwrite.id)
+			.filter((id) => id !== guild.client.user.id && id !== ticket.ownerId);
+	}
+
+	public async canManageMembers(guild: Guild, ticket: Ticket, member: GuildMember): Promise<boolean> {
+		return ticket.ownerId === member.id || this.isStaff(member, await this.getConfig(guild.id));
 	}
 
 	/**
@@ -379,7 +415,7 @@ export class TicketService implements Stoppable {
 			}
 		}
 
-		await channel.send(messages.notice(`${emoji('lock')} 티켓이 마감됐어요. 곧 채널이 삭제돼요.`)).catch(() => null);
+		await channel.send(messages.notice(`${emoji('lock')} 티켓을 닫았어요. 이 채널은 곧 지워져요.`)).catch(() => null);
 		this.scheduleChannelDelete(channel.id, () =>
 			channel.delete('티켓 마감 및 채널 정리').then(
 				() => undefined,
@@ -399,7 +435,7 @@ export class TicketService implements Stoppable {
 				.catch((error) => this.deps.logger.warn(`[ticket] Failed to revoke access of ${id} in ${channel.id}: ${error}`));
 		}
 		await channel
-			.send(this.deps.messages.notice(`${emoji('warning')} 티켓을 마감했지만 ${reason} 채널을 남겨 뒀으니 확인한 뒤 직접 지워 주세요.`))
+			.send(this.deps.messages.notice(`${emoji('warning')} 티켓을 닫았지만 ${reason} 채널을 남겨 뒀으니 확인한 뒤 직접 지워 주세요.`))
 			.catch(() => null);
 	}
 
@@ -471,8 +507,8 @@ export class TicketService implements Stoppable {
 		}
 
 		if (action === 'remove') {
-			if (targetMemberId === guild.client.user.id) return { ok: false, reason: '시루는 티켓에서 제외할 수 없어요.' };
-			if (targetMemberId === ticket.ownerId) return { ok: false, reason: '티켓 신청자는 제외할 수 없어요. 티켓을 닫아 주세요.' };
+			if (targetMemberId === guild.client.user.id) return { ok: false, reason: '시루는 티켓에서 뺄 수 없어요.' };
+			if (targetMemberId === ticket.ownerId) return { ok: false, reason: '티켓 신청자는 뺄 수 없어요. 티켓을 닫아 주세요.' };
 		}
 
 		const channel = guild.channels.cache.get(channelId) as TextChannel | undefined;
@@ -489,20 +525,20 @@ export class TicketService implements Stoppable {
 					ReadMessageHistory: true
 				});
 				await channel.send({
-					...this.deps.messages.notice(`${emoji('wave')} <@${targetMemberId}> 님이 티켓에 초대됐어요.`),
+					...this.deps.messages.notice(`${emoji('wave')} <@${targetMemberId}> 님을 티켓에 추가했어요.`),
 					allowedMentions: { parse: [] }
 				});
 			} else {
 				await channel.permissionOverwrites.delete(targetMemberId);
 				await channel.send({
-					...this.deps.messages.notice(`${emoji('arrow_forward')} <@${targetMemberId}> 님이 티켓에서 제외됐어요.`),
+					...this.deps.messages.notice(`${emoji('arrow_forward')} <@${targetMemberId}> 님을 티켓에서 뺐어요.`),
 					allowedMentions: { parse: [] }
 				});
 			}
 			return { ok: true };
 		} catch (error) {
 			this.deps.logger.error(`[ticket] Failed to ${action} member ${targetMemberId} in channel ${channelId}: ${error}`);
-			return { ok: false, reason: '채널 권한 수정에 실패했어요.' };
+			return { ok: false, reason: '채널 권한을 바꾸지 못했어요. 시루에게 채널 관리 권한이 있는지 확인해 주세요.' };
 		}
 	}
 }

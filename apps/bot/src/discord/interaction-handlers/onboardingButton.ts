@@ -58,7 +58,7 @@ export class OnboardingButtonHandler extends InteractionHandler {
 			});
 			return;
 		}
-		await openSettingsPanel(interaction, { ephemeral: true });
+		await openSettingsPanel(interaction);
 	}
 
 	private async openSetup(interaction: ButtonInteraction, guildId: string) {

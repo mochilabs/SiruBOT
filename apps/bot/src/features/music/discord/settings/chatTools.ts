@@ -13,7 +13,9 @@ import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { notice } from '../../../../lib/notice.ts';
 import * as guildChatPolicy from '../../../../services/guildSettings/chatPolicy.ts';
 import { readChannelToggle, resolveChannelToggle, type ChatToolName } from '../../../../services/guildSettings/types.ts';
-import type { ChatToolsSubpage, SettingsContext, SettingsEntry } from './types.ts';
+import type { SettingsEntry } from './types.ts';
+
+export const CHAT_TOOLS = ['emojiEnlarge', 'quote', 'embedFix', 'flight'] as const satisfies readonly ChatToolName[];
 
 export const CHAT_TOOL_LABELS: Record<ChatToolName, string> = {
 	emojiEnlarge: '이모지 확대',
@@ -39,58 +41,57 @@ export const EMBED_FIX_TRANSLATE_LABELS: Record<EmbedFixTranslateLang, string> =
 	ja: '일본어로 번역'
 };
 
-const CHAT_TOOLS_SUBPAGE_OPTIONS: Array<{ value: ChatToolsSubpage; emoji: string; label: string; description: string }> = [
-	{ value: 'chatTools', emoji: emoji('sparkle'), label: '채팅 유틸·카운팅', description: '이모지 확대, 인용, 항공편, 카운팅' },
-	{ value: 'tts', emoji: emoji('speech'), label: 'TTS 낭독', description: '채널 낭독, 입퇴장 알림, 자동 입장' },
-	{ value: 'embedFix', emoji: emoji('link'), label: '임베드 복구', description: '복구할 사이트, 원본 숨김, 번역 언어' }
-];
-
-export function buildChatToolsSubNav(current: ChatToolsSubpage): StringSelectMenuBuilder {
-	return new StringSelectMenuBuilder()
-		.setPlaceholder('채팅 유틸 설정 페이지 이동')
-		.setMinValues(1)
-		.setMaxValues(1)
-		.addOptions(CHAT_TOOLS_SUBPAGE_OPTIONS.map((option) => ({ ...option, default: option.value === current })));
-}
-
 export function chatToolEnabledIn(guild: Guild, tool: ChatToolName, channelId: string | undefined): boolean {
 	if (!channelId) return false;
 	return resolveChannelToggle(readChannelToggle(guild, tool), channelId);
 }
 
-export function ttsEnabledIn(guild: Guild, channelId: string | undefined): boolean {
-	if (!channelId) return false;
-	return resolveChannelToggle(readChannelToggle(guild, 'tts'), channelId);
-}
-
-function ttsUnavailable() {
-	return { notice: `${emoji('error')} TTS 서버에 연결하지 못해서 켤 수 없어요.`, warn: true };
-}
-
-/** Flips only this channel's value; the server default and other channels stay as they are. */
-function toggleTool(tool: ChatToolName) {
-	return async ({ guildId, channelId, services }: SettingsContext) => {
-		const current = await guildChatPolicy.getChannelToggle(services.guildService, guildId, tool);
-		await guildChatPolicy.setChannelFeatureEnabled(services.guildService, guildId, tool, channelId, !resolveChannelToggle(current, channelId));
-	};
-}
-
-function toolButton(tool: ChatToolName) {
-	return {
-		screen: 'chatTools' as const,
-		row: 'tools',
-		build: (guild: Guild, ctx: { channelId?: string }) =>
-			new ButtonBuilder()
-				.setLabel(`${CHAT_TOOL_LABELS[tool]} ${chatToolEnabledIn(guild, tool, ctx.channelId) ? '끄기' : '켜기'}`)
-				.setStyle(ButtonStyle.Secondary)
-	};
-}
+const CHAT_TOOL_DESCRIPTIONS: Record<ChatToolName, string> = {
+	emojiEnlarge: '이모지 하나만 보내면 크게 보여줘요',
+	quote: '메시지 링크를 붙이면 내용을 보여줘요',
+	embedFix: '링크 미리보기가 안 나오는 사이트를 대신 보여줘요',
+	flight: '항공편 코드를 쓰면 운항 상태를 알려줘요'
+};
 
 export const chatToolsActions = {
-	toggleEmojiEnlarge: { mode: 'chatTools', apply: toggleTool('emojiEnlarge'), control: toolButton('emojiEnlarge') },
-	toggleQuote: { mode: 'chatTools', apply: toggleTool('quote'), control: toolButton('quote') },
-	toggleEmbedFix: { mode: 'chatTools', apply: toggleTool('embedFix'), control: toolButton('embedFix') },
-	toggleFlight: { mode: 'chatTools', apply: toggleTool('flight'), control: toolButton('flight') },
+	selectChatTools: {
+		mode: 'chatTools',
+		apply: async ({ interaction, guildId, channelId, services }) => {
+			if (!interaction.isStringSelectMenu()) return;
+			const wanted = new Set(interaction.values);
+			for (const tool of CHAT_TOOLS) {
+				const current = resolveChannelToggle(await guildChatPolicy.getChannelToggle(services.guildService, guildId, tool), channelId);
+				if (current === wanted.has(tool)) continue;
+				await guildChatPolicy.setChannelFeatureEnabled(services.guildService, guildId, tool, channelId, !current);
+			}
+		},
+		control: {
+			screen: 'chatTools',
+			row: 'tools',
+			build: (guild, ctx) =>
+				new StringSelectMenuBuilder()
+					.setPlaceholder('켤 채팅 도구를 골라요')
+					.setMinValues(0)
+					.setMaxValues(CHAT_TOOLS.length)
+					.addOptions(
+						CHAT_TOOLS.map((tool) => ({
+							label: CHAT_TOOL_LABELS[tool],
+							description: CHAT_TOOL_DESCRIPTIONS[tool],
+							value: tool,
+							default: chatToolEnabledIn(guild, tool, ctx.channelId)
+						}))
+					)
+		}
+	},
+	openEmbedFix: {
+		mode: 'embedFix',
+		control: {
+			screen: 'chatTools',
+			row: 'actions',
+			when: (guild, ctx) => chatToolEnabledIn(guild, 'embedFix', ctx.channelId),
+			build: () => new ButtonBuilder().setLabel('임베드 복구 설정').setEmoji(emoji('link')).setStyle(ButtonStyle.Secondary)
+		}
+	},
 	selectCountingChannel: {
 		mode: 'chatTools',
 		apply: async ({ interaction, guildId, services }) => {
@@ -108,7 +109,7 @@ export const chatToolsActions = {
 				const result = await confirmInFollowUp(interaction, {
 					title: '카운팅 채널을 바꿀까요?',
 					body: `<#${guild.countingChannelId}> 대신 <#${channelId}> 채널에서 숫자를 세요.\n지금까지의 기록(현재 숫자와 최고 기록)은 0으로 새로 시작하고 되돌릴 수 없어요.`,
-					confirmLabel: '바꾸고 기록 초기화'
+					confirmLabel: '바꾸고 기록 지우기'
 				});
 				if (!result.confirmed) return;
 				await guildChatPolicy.setCountingChannel(services.guildService, guildId, channelId);
@@ -125,7 +126,7 @@ export const chatToolsActions = {
 			row: 'counting',
 			build: () =>
 				new ChannelSelectMenuBuilder()
-					.setPlaceholder('카운팅 채널을 선택하세요')
+					.setPlaceholder('카운팅 채널을 골라요')
 					.setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
 		}
 	},
@@ -138,86 +139,27 @@ export const chatToolsActions = {
 		control: {
 			screen: 'chatTools',
 			row: 'actions',
-			build: (guild) => new ButtonBuilder().setLabel('카운팅 끄기').setStyle(ButtonStyle.Danger).setDisabled(!guild.countingEnabled)
+			when: (guild) => guild.countingEnabled,
+			build: () => new ButtonBuilder().setLabel('카운팅 끄기').setStyle(ButtonStyle.Secondary)
 		}
 	},
 	resetCounting: {
 		mode: 'chatTools',
 		apply: async ({ interaction, guildId, services }) => {
 			const result = await confirmInFollowUp(interaction, {
-				title: '카운팅 기록을 초기화할까요?',
+				title: '카운팅 기록을 지울까요?',
 				body: '현재 숫자와 최고 기록이 모두 0으로 돌아가고 되돌릴 수 없어요.',
-				confirmLabel: '기록 초기화',
-				confirmStyle: 'danger'
+				confirmLabel: '기록 지우기'
 			});
 			if (!result.confirmed) return;
 			await services.countingState.reset(guildId);
-			await result.finish(notice(`${emoji('crown')} 카운팅 기록을 0으로 초기화했어요.`));
+			await result.finish(notice(`${emoji('crown')} 카운팅 기록을 지웠어요. 1부터 다시 세어요.`));
 		},
 		control: {
 			screen: 'chatTools',
 			row: 'actions',
-			build: (guild) => new ButtonBuilder().setLabel('기록 초기화').setStyle(ButtonStyle.Secondary).setDisabled(!guild.countingEnabled)
-		}
-	},
-	toggleTtsChannel: {
-		mode: 'tts',
-		apply: async ({ guildId, channelId, services }) => {
-			const current = await guildChatPolicy.getTtsSettings(services.guildService, guildId);
-			const next = !resolveChannelToggle(current, channelId);
-			if (next && !services.ttsService.isEnabled()) {
-				return ttsUnavailable();
-			}
-			await guildChatPolicy.setChannelFeatureEnabled(services.guildService, guildId, 'tts', channelId, next);
-			return undefined;
-		},
-		control: {
-			screen: 'tts',
-			row: 'toggles',
-			build: (guild, ctx) =>
-				new ButtonBuilder().setLabel(`이 채널 낭독 ${ttsEnabledIn(guild, ctx.channelId) ? '끄기' : '켜기'}`).setStyle(ButtonStyle.Secondary)
-		}
-	},
-	toggleTtsJoin: {
-		mode: 'tts',
-		apply: async ({ guildId, services }) => {
-			const current = await guildChatPolicy.getTtsJoinAnnounce(services.guildService, guildId);
-			if (!current && !services.ttsService.isEnabled()) return ttsUnavailable();
-			await guildChatPolicy.setTtsJoinAnnounce(services.guildService, guildId, !current);
-			return undefined;
-		},
-		control: {
-			screen: 'tts',
-			row: 'toggles',
-			build: (guild) => new ButtonBuilder().setLabel(`입장 알림 ${guild.ttsJoinAnnounce ? '끄기' : '켜기'}`).setStyle(ButtonStyle.Secondary)
-		}
-	},
-	toggleTtsLeave: {
-		mode: 'tts',
-		apply: async ({ guildId, services }) => {
-			const current = await guildChatPolicy.getTtsLeaveAnnounce(services.guildService, guildId);
-			if (!current && !services.ttsService.isEnabled()) return ttsUnavailable();
-			await guildChatPolicy.setTtsLeaveAnnounce(services.guildService, guildId, !current);
-			return undefined;
-		},
-		control: {
-			screen: 'tts',
-			row: 'toggles',
-			build: (guild) => new ButtonBuilder().setLabel(`퇴장 알림 ${guild.ttsLeaveAnnounce ? '끄기' : '켜기'}`).setStyle(ButtonStyle.Secondary)
-		}
-	},
-	toggleTtsAutoJoin: {
-		mode: 'tts',
-		apply: async ({ guildId, services }) => {
-			const current = await guildChatPolicy.getTtsAutoJoin(services.guildService, guildId);
-			if (!current && !services.ttsService.isEnabled()) return ttsUnavailable();
-			await guildChatPolicy.setTtsAutoJoin(services.guildService, guildId, !current);
-			return undefined;
-		},
-		control: {
-			screen: 'tts',
-			row: 'toggles',
-			build: (guild) => new ButtonBuilder().setLabel(`자동 입장 ${guild.ttsAutoJoin ? '끄기' : '켜기'}`).setStyle(ButtonStyle.Secondary)
+			when: (guild) => guild.countingEnabled,
+			build: () => new ButtonBuilder().setLabel('카운팅 기록 지우기').setStyle(ButtonStyle.Danger)
 		}
 	},
 	selectEmbedFixSites: {
@@ -232,7 +174,7 @@ export const chatToolsActions = {
 			build: (guild) => {
 				const active = new Set(normalizeEmbedFixSites(guild.embedFixSites));
 				return new StringSelectMenuBuilder()
-					.setPlaceholder('임베드 복구할 사이트를 골라요')
+					.setPlaceholder('복구할 사이트를 골라요')
 					.setMinValues(0)
 					.setMaxValues(EMBED_FIX_SITES.length)
 					.addOptions(
@@ -257,7 +199,7 @@ export const chatToolsActions = {
 			build: (guild) => {
 				const current = normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang);
 				return new StringSelectMenuBuilder()
-					.setPlaceholder('임베드 본문 번역 언어')
+					.setPlaceholder('본문을 번역할 언어를 골라요')
 					.setMinValues(1)
 					.setMaxValues(1)
 					.addOptions(
@@ -281,6 +223,14 @@ export const chatToolsActions = {
 			row: 'actions',
 			build: (guild) =>
 				new ButtonBuilder().setLabel(`원본 임베드 숨김 ${guild.embedFixSuppressOriginal ? '끄기' : '켜기'}`).setStyle(ButtonStyle.Secondary)
+		}
+	},
+	backToChatTools: {
+		mode: 'chatTools',
+		control: {
+			screen: 'embedFix',
+			row: 'actions',
+			build: () => new ButtonBuilder().setLabel('채팅 유틸로').setStyle(ButtonStyle.Secondary)
 		}
 	}
 } satisfies Record<string, SettingsEntry>;

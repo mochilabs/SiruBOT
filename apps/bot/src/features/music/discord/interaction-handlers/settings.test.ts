@@ -15,13 +15,14 @@ import { queueRelatedUpfront } from '../../lavalink/autoPlayRelated.ts';
 import { checkManageGuild } from '../utils/permissionCheck.ts';
 import { settingsView } from '../views/settings.ts';
 
+const containerMock = vi.hoisted(() => ({}) as Record<string, unknown>);
 vi.mock('@sapphire/framework', () => ({
 	InteractionHandler: class {
 		some = (value?: unknown) => ({ isSome: () => true, unwrap: () => value });
 		none = () => ({ isSome: () => false });
 	},
 	InteractionHandlerTypes: { MessageComponent: 'message-component' },
-	container: { lavalink: { marker: 'lavalink' } }
+	container: containerMock
 }));
 vi.mock('../../../../services/guildSettings/channels.ts');
 vi.mock('../../../../services/guildSettings/jtc.ts');
@@ -72,7 +73,9 @@ function setup(guild: Record<string, unknown> = GUILD) {
 		},
 		aiChat: { acquireChannelTurn: vi.fn(() => true), releaseChannelTurn: vi.fn() },
 		aiChatHistory: { clearChannelHistory: vi.fn().mockResolvedValue(undefined) },
-		countingState: { reset: vi.fn().mockResolvedValue(undefined) },
+		countingState: { reset: vi.fn().mockResolvedValue(undefined), load: vi.fn().mockResolvedValue(null) },
+		rolePanelService: { getPanels: vi.fn().mockResolvedValue([]) },
+		ticketService: { getConfig: vi.fn().mockResolvedValue(null) },
 		sponsorBlockService: { refreshSettings: vi.fn() },
 		ttsService: { isEnabled: vi.fn(() => true) },
 		tempVoiceService: { setupMarkerChannel: vi.fn().mockResolvedValue(undefined) },
@@ -84,6 +87,7 @@ function setup(guild: Record<string, unknown> = GUILD) {
 		run: (i: unknown, a: { action: string }) => Promise<void>;
 	};
 	handler.container = services;
+	Object.assign(containerMock, services);
 	return { handler, services, player };
 }
 
@@ -108,7 +112,7 @@ describe('settings 액션 표', () => {
 
 	it('표의 모든 항목이 settingsId 액션과 일치해요 (모달 ID 제외)', () => {
 		const actions = Object.keys(SETTINGS_ACTIONS).sort();
-		expect(actions).toHaveLength(41);
+		expect(actions).toHaveLength(35);
 		for (const action of actions) expect(settingsId.decode(settingsId.encode(action as 'back'))?.action).toBe(action);
 	});
 
@@ -133,7 +137,7 @@ describe('settings 액션 표', () => {
 	it('navigate는 고른 화면으로, 알 수 없는 값이나 다른 컴포넌트면 메인으로 그려요', async () => {
 		await run('navigate', makeInteraction('string', ['dj']));
 		expect(lastMode()).toBe('dj');
-		for (const page of ['music', 'audio', 'sponsorblock', 'ai', 'chatTools', 'tts', 'embedFix']) {
+		for (const page of ['music', 'audio', 'sponsorblock', 'ai', 'chatTools', 'embedFix']) {
 			await run('navigate', makeInteraction('string', [page]));
 			expect(lastMode()).toBe(page);
 		}
@@ -152,7 +156,7 @@ describe('settings 액션 표', () => {
 		expect(interaction.editReply).toHaveBeenCalledWith({
 			components: ['VIEW'],
 			flags: [expect.anything()],
-			allowedMentions: { roles: [], users: [] }
+			allowedMentions: { parse: [] }
 		});
 		expect(settingsView).toHaveBeenCalledWith(GUILD, 'music', {
 			channelId: undefined,
@@ -247,7 +251,7 @@ describe('settings 액션 표', () => {
 		expect(confirmInFollowUp).not.toHaveBeenCalled();
 		expect(services.tempVoiceService.setupMarkerChannel).not.toHaveBeenCalled();
 		expect(interaction.followUp).toHaveBeenCalledTimes(1);
-		expect(JSON.stringify(interaction.followUp.mock.calls)).toContain('이미 이 채널이 임시 음성 채널 만들기 채널이에요.');
+		expect(JSON.stringify(interaction.followUp.mock.calls)).toContain('이미 이 카테고리에서 방을 만들고 있어요.');
 	});
 
 	it('selectJtcCategory는 생성 채널을 손으로 지웠으면 같은 카테고리라도 확인 없이 다시 만들어요', async () => {
@@ -268,7 +272,7 @@ describe('settings 액션 표', () => {
 		expect(confirmInFollowUp).toHaveBeenCalledWith(
 			interaction,
 			expect.objectContaining({
-				title: '임시 음성 채널 생성 채널을 바꿀까요?',
+				title: '방을 만들 카테고리를 바꿀까요?',
 				confirmLabel: '바꾸기',
 				body: expect.stringContaining('<#old-m>')
 			})
@@ -301,12 +305,12 @@ describe('settings 액션 표', () => {
 		expect(guildJtc.setJtcUserLimit).toHaveBeenCalledWith(expect.anything(), 'g1', 5);
 	});
 
-	it('selectSponsorblock과 resetSponsorblock은 저장한 뒤 플레이어 설정을 새로 읽어요', async () => {
+	it('selectSponsorblock은 모두 빼도 저장한 뒤 플레이어 설정을 새로 읽어요', async () => {
 		const a = await run('selectSponsorblock', makeInteraction('string', ['sponsor', 'intro']));
 		expect(guildPlayback.setSponsorBlockSegments).toHaveBeenCalledWith(a.services.guildService, 'g1', ['sponsor', 'intro']);
 		expect(a.services.sponsorBlockService.refreshSettings).toHaveBeenCalledWith(a.player);
 		vi.clearAllMocks();
-		const b = await run('resetSponsorblock', makeInteraction('button'));
+		const b = await run('selectSponsorblock', makeInteraction('string', []));
 		expect(guildPlayback.setSponsorBlockSegments).toHaveBeenCalledWith(b.services.guildService, 'g1', []);
 		expect(b.services.sponsorBlockService.refreshSettings).toHaveBeenCalledWith(b.player);
 	});
@@ -434,27 +438,6 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 		expect(guildPlayback.setTtsAnnounceMode).toHaveBeenLastCalledWith(expect.anything(), 'g1', 'parallel');
 	});
 
-	it.each([
-		['toggleTtsJoin', 'getTtsJoinAnnounce', 'setTtsJoinAnnounce'],
-		['toggleTtsLeave', 'getTtsLeaveAnnounce', 'setTtsLeaveAnnounce'],
-		['toggleTtsAutoJoin', 'getTtsAutoJoin', 'setTtsAutoJoin']
-	] as const)('%s는 TTS 서버가 없으면 켜지 않고 안내하지만, 끄기는 돼요', async (action, getter, setter) => {
-		const press = async (current: boolean) => {
-			vi.mocked(guildChatPolicy[getter]).mockResolvedValue(current);
-			const interaction = makeInteraction('button');
-			const ctx = setup();
-			ctx.services.ttsService.isEnabled.mockReturnValue(false);
-			await ctx.handler.run(interaction, { action });
-			return interaction;
-		};
-		const on = await press(false);
-		expect(guildChatPolicy[setter]).not.toHaveBeenCalled();
-		expect(JSON.stringify(on.followUp.mock.calls)).toContain('TTS 서버에 연결하지 못해서');
-
-		await press(true);
-		expect(guildChatPolicy[setter]).toHaveBeenCalledWith(expect.anything(), 'g1', false);
-	});
-
 	it('editCrossfade는 deferUpdate 없이 모달만 열어요', async () => {
 		vi.mocked(guildMixer.getMixerSettings).mockResolvedValue({
 			crossfadeMs: 5000
@@ -506,7 +489,7 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 		expect(JSON.stringify(finish.mock.calls)).toContain('답변 중');
 	});
 
-	it('채팅 유틸 토글은 패널 채널 값만 뒤집고 전체 채널 목록을 넘기지 않아요', async () => {
+	it('채팅 도구를 고르면 이 채널에서 바뀐 것만 저장해요', async () => {
 		const toggles = {
 			emojiEnlarge: { enabled: false, enabledChannelIds: [], disabledChannelIds: [] },
 			quote: { enabled: true, enabledChannelIds: [], disabledChannelIds: ['other'] },
@@ -514,19 +497,24 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 			flight: { enabled: false, enabledChannelIds: [], disabledChannelIds: [] }
 		};
 		vi.mocked(guildChatPolicy.getChannelToggle).mockImplementation(async (_store, _guildId, feature) => toggles[feature as keyof typeof toggles]);
-		const expected = {
-			toggleEmojiEnlarge: ['emojiEnlarge', true],
-			toggleQuote: ['quote', false],
-			toggleEmbedFix: ['embedFix', false],
-			toggleFlight: ['flight', true]
-		} as const;
-		for (const [action, [tool, enable]] of Object.entries(expected)) {
-			const interaction = makeInteraction('button');
-			interaction.channelId = 'c1';
-			const { services } = await run(action, interaction);
-			expect(guildChatPolicy.setChannelFeatureEnabled, action).toHaveBeenLastCalledWith(services.guildService, 'g1', tool, 'c1', enable);
-			expect(lastMode()).toBe('chatTools');
-		}
+		const interaction = makeInteraction('string', ['emojiEnlarge', 'quote']);
+		interaction.channelId = 'c1';
+		await run('selectChatTools', interaction);
+		expect(vi.mocked(guildChatPolicy.setChannelFeatureEnabled).mock.calls.map((call) => call.slice(1))).toEqual([
+			['g1', 'emojiEnlarge', 'c1', true],
+			['g1', 'embedFix', 'c1', false]
+		]);
+		expect(lastMode()).toBe('chatTools');
+	});
+
+	it('다른 기능의 화면을 고르면 그 기능의 핸들러에 넘겨요', () => {
+		const { handler } = setup();
+		const parse = (value: string) =>
+			(handler as unknown as { parse(i: unknown): { isSome(): boolean } })
+				.parse({ ...makeInteraction('string', [value]), customId: settingsId.encode('navigate'), inCachedGuild: () => true })
+				.isSome();
+		expect(['tts', 'rolePanels', 'ticket'].map(parse)).toEqual([false, false, false]);
+		expect(parse('music')).toBe(true);
 	});
 
 	it('카운팅을 처음 켜면 기록을 새로 시작하고, 끄면 기록을 남겨요', async () => {

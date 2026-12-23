@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { TOPIC_MAX_CHARS } from '../../application/ticketService.ts';
 import { ticketFormId, ticketId } from '../customIds.ts';
 import { emoji } from '@sirubot/utils';
-import { confirmAction } from '../../../../lib/confirmation.ts';
+import { confirm } from '../../../../lib/confirmation.ts';
 import { ticketMessageView, ticketWelcomeView } from '../views/ticket.ts';
 
 const MODAL_TIME_MS = 5 * 60_000;
@@ -45,7 +45,8 @@ async function askText(
 	return submit ? { submit, text: submit.fields.getTextInputValue('text').trim() } : null;
 }
 
-type TicketAction = NonNullable<ReturnType<typeof ticketId.decode>>['action'];
+type TicketAction = 'open' | 'close' | 'claim';
+const BUTTON_ACTIONS: readonly string[] = ['open', 'close', 'claim'] satisfies TicketAction[];
 
 export default class TicketButtonHandler extends InteractionHandler {
 	public constructor(ctx: InteractionHandler.LoaderContext, options: InteractionHandler.Options) {
@@ -58,7 +59,7 @@ export default class TicketButtonHandler extends InteractionHandler {
 	public override parse(interaction: ButtonInteraction) {
 		if (!interaction.inCachedGuild()) return this.none();
 		const decoded = ticketId.decode(interaction.customId);
-		return decoded ? this.some({ action: decoded.action }) : this.none();
+		return decoded && BUTTON_ACTIONS.includes(decoded.action) ? this.some({ action: decoded.action as TicketAction }) : this.none();
 	}
 
 	public async run(interaction: ButtonInteraction<'cached'>, { action }: { action: TicketAction }) {
@@ -94,18 +95,23 @@ export default class TicketButtonHandler extends InteractionHandler {
 				});
 				if (!answer) return;
 				await answer.submit.deferReply({ flags: [MessageFlags.Ephemeral] });
-				const confirmed = await confirmAction(
-					answer.submit,
-					`${emoji('lock')} 티켓을 닫을까요?`,
-					'닫기를 누르면 사용자의 채널 접근이 종료되고 티켓이 마감돼요.'
-				);
+				const { archivesOnClose } = ticketService;
+				const { confirmed } = await confirm(answer.submit, {
+					title: `${emoji('lock')} 티켓을 닫을까요?`,
+					body: `${archivesOnClose ? '대화 내용을 저장하고 이 채널을 지워요.' : '이 채널과 대화를 지워요.'} 다시 열 수 없어요.`,
+					confirmLabel: '티켓 닫기'
+				});
 				if (!confirmed) return;
 				const result = await ticketService.closeTicket(guild, interaction.channelId, member, answer.text || undefined);
 				if (!result.ok) {
 					await answer.submit.editReply(ticketMessageView(`${emoji('error')} ${result.reason}`));
 					return;
 				}
-				await answer.submit.editReply(ticketMessageView(`${emoji('success')} 티켓을 닫았어요.`));
+				await answer.submit.editReply(
+					ticketMessageView(
+						`${emoji('success')} 티켓을 닫았어요. ${archivesOnClose ? '대화를 저장한 뒤 이 채널을 지워요.' : '이 채널은 곧 지워져요.'}`
+					)
+				);
 				return;
 			}
 
@@ -116,12 +122,12 @@ export default class TicketButtonHandler extends InteractionHandler {
 					await interaction.editReply(ticketMessageView(`${emoji('error')} ${result.reason}`));
 					return;
 				}
-				await interaction.message.edit(ticketWelcomeView(result.ticket)).catch((error) => {
+				await interaction.message.edit(ticketWelcomeView(result.ticket, { archives: ticketService.archivesOnClose })).catch((error) => {
 					this.container.logger.warn(`[ticket] 환영 메시지 갱신 실패 (channel ${interaction.channelId}): ${error}`);
 				});
 				const isClaimed = Boolean(result.ticket.claimedById);
 				await interaction.editReply(
-					ticketMessageView(isClaimed ? `${emoji('success')} 이 티켓의 담당자가 됐어요.` : `${emoji('success')} 티켓 담당을 해제했어요.`)
+					ticketMessageView(`${emoji('success')} ${isClaimed ? '이 티켓의 담당자가 됐어요.' : '티켓 담당을 취소했어요.'}`)
 				);
 				return;
 			}

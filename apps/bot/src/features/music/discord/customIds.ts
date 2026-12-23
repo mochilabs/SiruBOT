@@ -71,7 +71,6 @@ export const settingsId = defineCustomId({
 		toggleRepeat: {},
 		toggleJtc: {},
 		selectSponsorblock: {},
-		resetSponsorblock: {},
 		selectDj: {},
 		removeDj: {},
 		selectText: {},
@@ -90,17 +89,12 @@ export const settingsId = defineCustomId({
 		selectAnnounceMode: {},
 		selectAiMode: {},
 		resetAiHistory: {},
-		toggleEmojiEnlarge: {},
-		toggleQuote: {},
-		toggleEmbedFix: {},
-		toggleFlight: {},
+		selectChatTools: {},
+		openEmbedFix: {},
+		backToChatTools: {},
 		selectCountingChannel: {},
 		disableCounting: {},
 		resetCounting: {},
-		toggleTtsChannel: {},
-		toggleTtsJoin: {},
-		toggleTtsLeave: {},
-		toggleTtsAutoJoin: {},
 		selectEmbedFixSites: {},
 		toggleEmbedFixSuppress: {},
 		selectEmbedFixTranslate: {},
@@ -142,12 +136,6 @@ export const playlistAddId = defineCustomId({
 	namespace: 'playlist-add',
 	version: 1,
 	actions: { addRemaining: {}, skipRemaining: {} }
-});
-
-export const retryId = defineCustomId({
-	namespace: 'play-retry',
-	version: 1,
-	actions: { retry: {} }
 });
 
 export const addedTrackId = defineCustomId({

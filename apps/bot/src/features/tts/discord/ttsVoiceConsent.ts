@@ -2,6 +2,7 @@ import { emoji } from '@sirubot/utils';
 import type { ConfirmOptions } from '../../../lib/confirmation.ts';
 import type { TtsVoice, TtsVoiceVisibility } from '../application/ttsService.ts';
 import { josa } from '../../../lib/josa.ts';
+import { TTS_PANEL_LANGUAGES } from './views/ttsView.ts';
 
 export const TTS_VOICE_VISIBILITY_LABELS: Record<TtsVoiceVisibility, string> = { private: '나만 쓰기', public: '모두에게 공개' };
 
@@ -14,14 +15,14 @@ export interface CloneConsentInput {
 	filename: string;
 	sizeBytes: number;
 	visibility: TtsVoiceVisibility | undefined;
-	languages: string | undefined;
+	languages: readonly string[];
 }
 
 export function cloneConsentOptions(input: CloneConsentInput): ConfirmOptions {
 	const visibilityLine =
 		input.visibility === 'public'
 			? '**모두에게 공개**로 만들면 시루봇이 있는 **모든 서버의 누구나** 이 목소리로 낭독할 수 있어요.'
-			: '지금은 나만 쓸 수 있어요. 나중에 `/tts 음성 수정`으로 공개하면 모든 서버의 누구나 쓸 수 있어요.';
+			: '지금은 나만 쓸 수 있어요. 나중에 공개하면 모든 서버의 누구나 쓸 수 있어요.';
 	return {
 		title: `${emoji('warning')} 음성을 복제하기 전에 꼭 읽어 주세요`,
 		body: [
@@ -34,10 +35,10 @@ export function cloneConsentOptions(input: CloneConsentInput): ConfirmOptions {
 				]
 			}
 		],
-		summary: `이름 **${input.name}** · 파일 ${input.filename} (${formatMegabytes(input.sizeBytes)}) · ${TTS_VOICE_VISIBILITY_LABELS[input.visibility ?? 'private']}${input.languages ? ` · 언어 ${input.languages}` : ''}`,
-		acknowledgement: '예를 누르면 위 내용을 확인하고 동의한 것으로 봐요.',
-		confirmLabel: '예, 동의하고 복제할게요',
-		cancelLabel: '아니요'
+		summary: `이름 **${input.name}** · 파일 ${input.filename} (${formatMegabytes(input.sizeBytes)}) · ${TTS_VOICE_VISIBILITY_LABELS[input.visibility ?? 'private']} · 언어 ${voiceLanguagesText(input.languages)}`,
+		acknowledgement: '버튼을 누르면 위 내용을 확인하고 동의한 것으로 봐요.',
+		confirmLabel: '동의하고 복제하기',
+		confirmStyle: 'primary'
 	};
 }
 
@@ -52,8 +53,8 @@ export function publicVisibilityOptions(voiceName: string): ConfirmOptions {
 				]
 			}
 		],
-		confirmLabel: '예, 공개할게요',
-		cancelLabel: '아니요'
+		confirmLabel: '공개하기',
+		confirmStyle: 'primary'
 	};
 }
 
@@ -71,12 +72,16 @@ export function deleteVoiceOptions(voice: TtsVoice | undefined, ownedByRequester
 				]
 			}
 		],
-		confirmLabel: '예, 지울게요',
-		cancelLabel: '아니요'
+		confirmLabel: '지우기'
 	};
 }
 
-export function voiceLine(voice: TtsVoice): string {
-	const visibility = voice.visibility ? TTS_VOICE_VISIBILITY_LABELS[voice.visibility] : '';
-	return `• **${voice.name}** · ${[visibility, voice.languages.join(', ')].filter(Boolean).join(' · ')}\n-# \`${voice.id}\``;
+export function voiceLanguagesText(codes: readonly string[]): string {
+	return codes.map((code) => TTS_PANEL_LANGUAGES.find((language) => code.startsWith(language.code))?.label ?? code).join(', ');
+}
+
+export function voiceSummary(voice: TtsVoice): string {
+	return [voice.visibility ? TTS_VOICE_VISIBILITY_LABELS[voice.visibility] : null, voiceLanguagesText(voice.languages) || null]
+		.filter((part) => part !== null)
+		.join(' · ');
 }

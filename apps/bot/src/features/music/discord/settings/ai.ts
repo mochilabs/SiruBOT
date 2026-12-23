@@ -33,7 +33,7 @@ export const aiActions = {
 			build: (guild) => {
 				const current = readChannelToggle(guild, 'ai').enabled ? 'on' : 'off';
 				return new StringSelectMenuBuilder()
-					.setPlaceholder('AI 채팅 서버 기본값')
+					.setPlaceholder('AI 채팅 기본값을 골라요')
 					.setMinValues(1)
 					.setMaxValues(1)
 					.addOptions(AI_DEFAULT_OPTIONS.map((option) => ({ ...option, default: current === option.value })));
@@ -45,13 +45,13 @@ export const aiActions = {
 		apply: async ({ interaction, channelId, services }) => {
 			if (!interaction.isButton()) return;
 			const result = await confirmInFollowUp(interaction, {
-				title: '이 채널의 AI 기록을 지울까요?',
-				body: '이 채널에서 함께 나눈 AI 대화와 요약을 삭제해요. 개인 AI 기억과 Discord 메시지는 유지돼요.',
+				title: '이 채널 대화 기록을 지울까요?',
+				body: '이 채널에서 함께 나눈 AI 대화와 요약을 삭제해요. 개인 AI 기억과 Discord 메시지는 그대로 남아요. 되돌릴 수 없어요.',
 				confirmLabel: '기록 지우기'
 			});
 			if (!result.confirmed) return;
 			if (!services.aiChat.acquireChannelTurn(channelId)) {
-				await result.finish(notice(`${emoji('error')} 지금 답변 중이에요. 답변이 끝난 뒤 초기화를 다시 실행해 주세요.`, WARN_COLOR));
+				await result.finish(notice(`${emoji('error')} 지금 답변 중이에요. 답변이 끝나면 다시 눌러 주세요.`, WARN_COLOR));
 				return;
 			}
 			try {
@@ -64,7 +64,7 @@ export const aiActions = {
 		control: {
 			screen: 'ai',
 			row: 'actions',
-			build: () => new ButtonBuilder().setEmoji(emoji('trash')).setLabel('이 채널 대화 기록 초기화').setStyle(ButtonStyle.Danger)
+			build: () => new ButtonBuilder().setLabel('이 채널 대화 기록 지우기').setStyle(ButtonStyle.Danger)
 		}
 	}
 } satisfies Record<string, SettingsEntry>;

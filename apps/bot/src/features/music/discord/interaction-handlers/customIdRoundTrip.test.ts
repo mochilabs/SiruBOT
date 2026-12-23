@@ -8,7 +8,7 @@ import { SettingsModalHandler } from './settingsModal.ts';
 import { filterView } from '../views/filter.ts';
 import { settingsView, type SettingsMode } from '../views/settings.ts';
 import { crossfadeModal, jtcTemplateModal } from '../settings/modals.ts';
-import { SETTINGS_SCREENS, isChatToolsSubpage, isMusicSubpage } from '../settings/types.ts';
+import { SETTINGS_SCREENS, isMusicSubpage } from '../settings/types.ts';
 import { searchResults, songSearchModal } from '../views/search.ts';
 import { playlistLibraryView } from '../views/playlist.ts';
 import { addedTrackCard, askPlaylistAdd, trackChoicesView } from '../views/play.ts';
@@ -99,8 +99,18 @@ const EXTRA_GUILD = {
 	countingEnabled: true,
 	countingChannelId: '8'
 };
+/** 조건이 맞을 때만 보이는 버튼까지 모두 나오는 설정이에요. */
+const EVERY_CONTROL = {
+	...EXTRA_GUILD,
+	djRoleId: '1',
+	panelChannelId: '2',
+	voiceChannelId: '3',
+	jtcEnabled: true,
+	jtcMarkerChannelId: '5',
+	crossfadeEnabled: true
+};
 const claims = (handler: { parse(i: never): { isSome(): boolean } }, customId: string) =>
-	handler.parse({ customId, inCachedGuild: () => true } as never).isSome();
+	handler.parse({ customId, inCachedGuild: () => true, isStringSelectMenu: () => false } as never).isSome();
 
 const TRACK = { info: { title: '곡', author: '가수', identifier: 'id-1', duration: 1000 } } as never;
 
@@ -220,38 +230,34 @@ describe('audio custom id round trips', () => {
 			expect(settingsId.decode(id), id).not.toBeNull();
 			expect(claims(handler as never, id), id).toBe(true);
 		}
-		if (mode !== 'main') expect(rendered).toContain(settingsId.encode('back'));
+		if (mode !== 'main') expect(rendered).toContain(settingsId.encode(mode === 'embedFix' ? 'backToChatTools' : 'back'));
 		expect(claims(handler as never, 'settings:toggle:controller')).toBe(false);
 	});
 
 	it('every settings action redraws the screen that holds its own control', () => {
 		const guild = {
 			sponsorBlockSegments: ['sponsor'],
-			djRoleId: '1',
 			textChannelId: '2',
-			voiceChannelId: '3',
 			pinnedChannelId: '4',
 			panelInputMode: 'play',
 			textChannelDeleteInput: false,
 			enableController: true,
 			related: false,
 			repeat: 'off',
-			jtcEnabled: true,
-			jtcMarkerChannelId: '5',
 			jtcTemplate: '{user}',
 			jtcUserLimit: 0,
-			...EXTRA_GUILD
+			...EVERY_CONTROL
 		};
 		for (const [action, entry] of Object.entries(SETTINGS_ACTIONS)) {
 			if (!('apply' in entry) || typeof entry.mode !== 'string' || !entry.control) continue;
 			const mode = entry.mode;
-			const actions = ids(settingsView(guild as never, mode).toJSON()).map((id) => settingsId.decode(id)?.action);
+			const actions = ids(settingsView(guild as never, mode, { channelId: '9' }).toJSON()).map((id) => settingsId.decode(id)?.action);
 			expect(actions, `${action} -> ${mode}`).toContain(action);
 		}
 	});
 
 	it('표의 모든 컨트롤이 자기 화면에만 그려지고, 컨트롤 없는 액션은 뒤로가기와 옛 버튼 별칭뿐이에요 (B-08)', () => {
-		const guild = { ...BASE_GUILD, ...EXTRA_GUILD };
+		const guild = { ...BASE_GUILD, ...EVERY_CONTROL };
 		const noControl = Object.entries(SETTINGS_ACTIONS)
 			.filter(([, entry]) => !entry.control)
 			.map(([action]) => action);
@@ -262,7 +268,7 @@ describe('audio custom id round trips', () => {
 			if (!entry.control) continue;
 			expect(renderedActions(entry.control.screen), `${action} on ${entry.control.screen}`).toContain(action);
 			for (const other of SETTINGS_SCREENS.filter(
-				(screen) => screen !== entry.control!.screen && !(action === 'navigate' && (isMusicSubpage(screen) || isChatToolsSubpage(screen)))
+				(screen) => screen !== entry.control!.screen && !(action === 'navigate' && isMusicSubpage(screen))
 			)) {
 				expect(renderedActions(other), `${action} not on ${other}`).not.toContain(action);
 			}

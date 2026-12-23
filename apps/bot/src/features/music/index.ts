@@ -24,6 +24,7 @@ export { SponsorBlockService } from './application/sponsorBlockService.ts';
 export { MUSIC_PROMOTED_COMMANDS, MUSIC_SUBCOMMANDS } from './discord/commandCatalog.ts';
 export { setMusicPanelChannel, type PanelChannelDeps } from './application/panelChannel.ts';
 export { openSettingsPanel } from './discord/openSettingsPanel.ts';
+export { SETTINGS_BACK_ID, settingsPageOf } from './discord/settings/links.ts';
 export { LavalinkHandler } from './lavalink/handlers/lavalinkHandler.ts';
 export { handleMixerNeedNext } from './lavalink/handlers/mixerHandlers.ts';
 export type { LavalinkDeps, LavalinkLogger, LavalinkShardInfo } from './lavalink/deps.ts';

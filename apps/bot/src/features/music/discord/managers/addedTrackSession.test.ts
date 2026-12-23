@@ -25,7 +25,7 @@ vi.mock('@sapphire/framework', () => ({
 vi.mock('../../../../lib/componentSession.ts', () => ({ createComponentSession: mocks.session }));
 vi.mock('../../application/actor.ts', () => ({ actorFromMember: () => 'actor' }));
 vi.mock('../../lavalink/queue/queueWrapper.ts', () => ({ ensureTrackUid: (track: { uid: string }) => track.uid }));
-vi.mock('../utils/componentErrors.ts', () => ({ replyComponentError: mocks.error }));
+vi.mock('../../../../lib/componentErrors.ts', () => ({ replyComponentError: mocks.error }));
 vi.mock('../utils/favorites.ts', () => ({ saveToFavorites: mocks.favorite }));
 vi.mock('./voteSkip.ts', () => ({ listenerIdsOf: () => new Set() }));
 

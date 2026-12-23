@@ -5,6 +5,6 @@ import { ticketPanelView, ticketWelcomeView } from './views/ticket.ts';
 
 export const ticketMessages: TicketMessagePort = {
 	panel: (config) => ticketPanelView(config),
-	welcome: (ticket) => ticketWelcomeView(ticket),
+	welcome: (ticket, options) => ticketWelcomeView(ticket, options),
 	notice: (message) => ({ components: [notice(message)], flags: [MessageFlags.IsComponentsV2] })
 };

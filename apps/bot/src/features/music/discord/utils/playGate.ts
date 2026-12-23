@@ -1,33 +1,15 @@
 import { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { readChannelToggle } from '@sirubot/utils/guildSettingsContract';
-import {
-	ActionRowBuilder,
-	ButtonBuilder,
-	ButtonStyle,
-	MessageFlags,
-	type ButtonInteraction,
-	type GuildMember,
-	type RepliableInteraction
-} from 'discord.js';
+import type { ButtonInteraction, GuildMember, RepliableInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
+import { ensureUnblocked, type Blocker } from '../../../../lib/blockedScreen.ts';
 import { checkCommandChannel } from '../../../../lib/commandChannelGate.ts';
-import { createComponentSession } from '../../../../lib/componentSession.ts';
-import { notice } from '../../../../lib/notice.ts';
 import * as guildPlayback from '../../../../services/guildSettings/playback.ts';
 import { canAddTracks, MUSIC_ACCESS_MESSAGES } from '../../application/access.ts';
 import { actorFromMember } from '../../application/actor.ts';
-import { retryId } from '../customIds.ts';
-import { replyComponentError } from './componentErrors.ts';
 
-const RETRY_WINDOW_MS = 5 * 60_000;
-
-export interface PlayBlocker {
-	message: string;
-	retryLabel: string;
-}
-
-export async function findPlayBlocker(member: GuildMember): Promise<PlayBlocker | null> {
+export async function findPlayBlocker(member: GuildMember): Promise<Blocker | null> {
 	const guildId = member.guild.id;
 	if (container.audio.nodeManager.nodes.filter((node) => node.connected).size === 0) {
 		return {
@@ -52,47 +34,11 @@ export async function findPlayBlocker(member: GuildMember): Promise<PlayBlocker 
 	return null;
 }
 
-function blockerView({ message, retryLabel }: PlayBlocker) {
-	return notice(message).addActionRowComponents(
-		new ActionRowBuilder<ButtonBuilder>().addComponents(
-			new ButtonBuilder().setCustomId(retryId.encode('retry')).setLabel(retryLabel).setEmoji(emoji('repeat')).setStyle(ButtonStyle.Primary)
-		)
-	);
-}
-
-/** 막힌 이유를 고친 뒤 버튼을 누르면 명령을 다시 치지 않아도 `retry`로 이어져요. */
-export async function ensurePlayable(
+export function ensurePlayable(
 	interaction: RepliableInteraction<'cached'>,
 	retry: (button: ButtonInteraction<'cached'>) => Promise<void>
 ): Promise<boolean> {
-	const blocker = await findPlayBlocker(interaction.member);
-	if (!blocker) return true;
-
-	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-	const message = await interaction.editReply({ components: [blockerView(blocker)], flags: [MessageFlags.IsComponentsV2] });
-	createComponentSession<ButtonInteraction<'cached'>>(message, {
-		owner: { userId: interaction.user.id, accept: (component) => retryId.decode(component.customId) !== null },
-		time: RETRY_WINDOW_MS,
-		logger: container.logger,
-		onCollect: async (button, session) => {
-			const stillBlocked = await findPlayBlocker(button.member);
-			if (stillBlocked) {
-				await button.update({ components: [blockerView(stillBlocked)], flags: [MessageFlags.IsComponentsV2] });
-				return;
-			}
-			if (!session.settle()) return;
-			try {
-				await retry(button);
-			} catch (error) {
-				await replyComponentError(button, error);
-			}
-			await interaction.deleteReply().catch(() => null);
-		},
-		onTimeout: async () => {
-			await interaction.editReply({ components: [notice(blocker.message)], flags: [MessageFlags.IsComponentsV2] }).catch(() => null);
-		}
-	});
-	return false;
+	return ensureUnblocked(interaction, findPlayBlocker, retry);
 }
 
 /** 버튼과 입력 창은 명령어 채널 제한(CommandChannelAllowed)을 지나지 않아서 여기서 같은 규칙을 확인해요. */

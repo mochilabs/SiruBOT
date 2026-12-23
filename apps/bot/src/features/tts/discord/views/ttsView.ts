@@ -4,13 +4,12 @@ import {
 	ButtonStyle,
 	StringSelectMenuBuilder,
 	StringSelectMenuOptionBuilder,
-	TextDisplayBuilder,
 	type ContainerBuilder
 } from 'discord.js';
-import { addSeparator, createContainer, emoji } from '@sirubot/utils';
+import { createContainer, emoji } from '@sirubot/utils';
 import type { TtsVoice } from '../../application/ttsService.ts';
 import type { TtsChannel, TtsUserPreset } from '../../application/ttsUserSettings.ts';
-import { ttsId } from '../customIds.ts';
+import { ttsId, type TtsServerOrigin } from '../customIds.ts';
 import { truncateText } from '../../../../lib/text.ts';
 
 export const TTS_PANEL_LANGUAGES: ReadonlyArray<{ code: string; label: string }> = [
@@ -38,7 +37,8 @@ export interface TtsPanelProps {
 	voices: TtsVoice[];
 	serviceReady: boolean;
 	lang: string;
-	channelActive?: boolean;
+	channelActive: boolean;
+	canManageServer: boolean;
 }
 
 const CHANNEL_LABELS: Record<TtsChannel, { label: string; description: string }> = {
@@ -113,105 +113,116 @@ export function buildVoiceOptions(preset: TtsUserPreset, voices: TtsVoice[]): St
 	return options;
 }
 
-export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive }: TtsPanelProps): ContainerBuilder {
-	const container = createContainer();
+type Control = ButtonBuilder | StringSelectMenuBuilder;
+const row = (...components: Control[]) => new ActionRowBuilder<Control>().addComponents(components);
+const button = (customId: string, label: string, style = ButtonStyle.Secondary) =>
+	new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
 
+function channelHint(preset: TtsUserPreset, channelActive: boolean, canManageServer: boolean): string {
+	if (!channelActive) {
+		return canManageServer
+			? '이 채널은 낭독이 꺼져 있어서 지금은 읽지 않아요. 서버 낭독 설정에서 켤 수 있어요.'
+			: '이 채널은 낭독이 꺼져 있어서 지금은 읽지 않아요. 서버 관리자가 켤 수 있어요.';
+	}
+	return preset.enabled ? '시루와 같은 음성 채널에 있으면 내 메시지를 읽어요.' : '내 메시지를 읽게 하려면 낭독 켜기를 눌러 주세요.';
+}
+
+export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive, canManageServer }: TtsPanelProps): ContainerBuilder {
+	const panelLang = normalizePanelLang(lang);
 	const selectedCredit = preset.voice === null ? null : (voices.find((voice) => voice.id === preset.voice)?.credit ?? null);
-	const statusLines = [
+	const lines = [
+		`### ${emoji('speech')} 채팅 TTS 설정`,
+		'서버 채팅에서 내가 쓴 메시지를 음성으로 읽어 드려요. 이 설정은 나에게만 적용돼요.',
 		`${preset.enabled ? '🟢' : '⚪'} **낭독** · ${preset.enabled ? '켜짐' : '꺼짐'}`,
-		`**음성** · ${voiceLabel(preset, voices)}${selectedCredit ? `\n-# ${truncateText(selectedCredit, 120)}` : ''}`,
-		`**위치** · ${channelLabel(preset.channel)}`
+		`**음성** · ${voiceLabel(preset, voices)} / **위치** · ${channelLabel(preset.channel)}`,
+		selectedCredit ? `-# ${truncateText(selectedCredit, 120)}` : null,
+		`**현재 채널** · 낭독 ${channelActive ? '켜짐' : '꺼짐'}`,
+		`-# ${channelHint(preset, channelActive, canManageServer)}`,
+		serviceReady ? null : '-# 봇의 TTS 서비스가 아직 준비되지 않았어요. 관리자가 설정 중이에요.'
 	];
 
-	container.addTextDisplayComponents(
-		new TextDisplayBuilder().setContent(
-			[
-				`### ${emoji('speech')} 채팅 TTS 설정`,
-				'서버 채팅에서 내가 쓴 메시지를 음성으로 읽어 드려요. 이 설정은 나에게만 적용돼요.',
-				'',
-				...statusLines
-			].join('\n')
+	const actions = [
+		button(ttsId.encode('toggle', { lang: panelLang }), preset.enabled ? '낭독 끄기' : '낭독 켜기').setStyle(
+			preset.enabled ? ButtonStyle.Secondary : ButtonStyle.Primary
 		)
-	);
+	];
+	if (preset.voice !== null || preset.channel !== 'both') {
+		actions.push(button(ttsId.encode('reset', { lang: panelLang }), '기본값으로 되돌리기').setEmoji(emoji('repeat')));
+	}
+	const links = [
+		button(ttsId.encode('voices'), '내 복제 음성').setEmoji(emoji('mic')),
+		button(ttsId.encode('dictionary'), '발음 사전').setEmoji(emoji('clipboard'))
+	];
+	if (canManageServer) links.push(button(ttsId.encode('server'), '서버 낭독 설정').setEmoji(emoji('tools')));
 
-	addSeparator(container);
+	return createContainer()
+		.addTextDisplayComponents((text) => text.setContent(lines.filter((line) => line !== null).join('\n')))
+		.addActionRowComponents(
+			row(
+				new StringSelectMenuBuilder()
+					.setCustomId(ttsId.encode('lang', { lang: panelLang }))
+					.setPlaceholder('음성 목록의 언어를 골라요')
+					.addOptions(TTS_PANEL_LANGUAGES.map(({ code, label }) => ({ label, value: code, default: code === panelLang })))
+			),
+			row(
+				new StringSelectMenuBuilder()
+					.setCustomId(ttsId.encode('voice', { lang: panelLang }))
+					.setPlaceholder('낭독할 음성을 골라요')
+					.addOptions(buildVoiceOptions(preset, voices))
+			),
+			row(
+				new StringSelectMenuBuilder()
+					.setCustomId(ttsId.encode('channel', { lang: panelLang }))
+					.setPlaceholder('들릴 위치를 골라요')
+					.addOptions(buildChannelOptions(preset))
+			),
+			row(...actions),
+			row(...links)
+		);
+}
 
-	container.addActionRowComponents(
-		new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-			new StringSelectMenuBuilder()
-				.setCustomId(ttsId.encode('lang', { lang: normalizePanelLang(lang) }))
-				.setPlaceholder('음성 목록의 언어를 선택하세요')
-				.setMinValues(1)
-				.setMaxValues(1)
-				.addOptions(
-					TTS_PANEL_LANGUAGES.map((language) =>
-						new StringSelectMenuOptionBuilder()
-							.setLabel(language.label)
-							.setValue(language.code)
-							.setDefault(language.code === lang)
-					)
-				)
-		)
-	);
+export const TTS_ALERTS = ['join', 'leave', 'autoJoin'] as const;
+export type TtsAlert = (typeof TTS_ALERTS)[number];
 
-	container.addActionRowComponents(
-		new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-			new StringSelectMenuBuilder()
-				.setCustomId(ttsId.encode('voice', { lang: normalizePanelLang(lang) }))
-				.setPlaceholder('낭독에 사용할 음성을 선택하세요')
-				.setMinValues(1)
-				.setMaxValues(1)
-				.addOptions(buildVoiceOptions(preset, voices))
-		)
-	);
+const ALERT_LABELS: Record<TtsAlert, { label: string; description: string }> = {
+	join: { label: '입장 알림', description: '음성 채널에 누가 들어오면 이름을 읽어요' },
+	leave: { label: '퇴장 알림', description: '음성 채널에서 누가 나가면 이름을 읽어요' },
+	autoJoin: { label: '자동 입장', description: '낭독을 켠 사람이 채팅하면 시루가 음성 채널에 들어와요' }
+};
 
-	container.addActionRowComponents(
-		new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-			new StringSelectMenuBuilder()
-				.setCustomId(ttsId.encode('channel', { lang: normalizePanelLang(lang) }))
-				.setPlaceholder('음성이 들릴 위치를 선택하세요')
-				.setMinValues(1)
-				.setMaxValues(1)
-				.addOptions(buildChannelOptions(preset))
-		)
-	);
+export interface TtsServerViewProps {
+	channelId: string;
+	channelActive: boolean;
+	alerts: Record<TtsAlert, boolean>;
+	from: TtsServerOrigin;
+	/** `/설정`으로 돌아가는 버튼의 ID예요. */
+	backId: string;
+	feedback?: string;
+}
 
-	container.addActionRowComponents(
-		new ActionRowBuilder<ButtonBuilder>().addComponents(
-			new ButtonBuilder()
-				.setCustomId(ttsId.encode('toggle', { lang: normalizePanelLang(lang) }))
-				.setEmoji(emoji(preset.enabled ? 'volume_muted' : 'volume_up'))
-				.setLabel(preset.enabled ? '낭독 끄기' : '낭독 켜기')
-				.setStyle(preset.enabled ? ButtonStyle.Danger : ButtonStyle.Success)
-		)
-	);
-
-	const isDefaultPreset = preset.voice === null && preset.channel === 'both';
-	container.addActionRowComponents(
-		new ActionRowBuilder<ButtonBuilder>().addComponents(
-			new ButtonBuilder()
-				.setCustomId(ttsId.encode('reset', { lang: normalizePanelLang(lang) }))
-				.setEmoji(emoji('repeat'))
-				.setLabel('기본값 복구')
-				.setStyle(ButtonStyle.Secondary)
-				.setDisabled(isDefaultPreset)
-		)
-	);
-
-	if (typeof channelActive === 'boolean') {
-		container.addTextDisplayComponents((text) =>
-			text.setContent(
-				`**현재 채널** · ${channelActive ? '낭독 허용' : '낭독 꺼짐'}\n${!channelActive ? '개인 낭독을 켜도 이 채널에서는 읽지 않아요. 관리자에게 /tts 켜기를 요청해 주세요.' : !preset.enabled ? '내 메시지를 읽으려면 낭독 켜기를 눌러 주세요.' : '봇과 같은 음성 채널에 들어가면 내 메시지를 읽어요.'}`
+export function ttsServerView({ channelId, channelActive, alerts, from, backId, feedback }: TtsServerViewProps): ContainerBuilder {
+	const lines = [
+		feedback,
+		`### ${emoji('speech')} 서버 낭독 설정`,
+		`${channelActive ? '🟢' : '🔴'} 이 채널(<#${channelId}>) 낭독: ${channelActive ? '켜짐' : '꺼짐'}`,
+		TTS_ALERTS.map((alert) => `${ALERT_LABELS[alert].label}: ${alerts[alert] ? '켜짐' : '꺼짐'}`).join(' · ')
+	];
+	return createContainer()
+		.addTextDisplayComponents((text) => text.setContent(lines.filter(Boolean).join('\n')))
+		.addActionRowComponents(
+			row(
+				new StringSelectMenuBuilder()
+					.setCustomId(ttsId.encode('serverAlerts', { from }))
+					.setPlaceholder('켤 알림과 자동 입장을 골라요')
+					.setMinValues(0)
+					.setMaxValues(TTS_ALERTS.length)
+					.addOptions(TTS_ALERTS.map((alert) => ({ ...ALERT_LABELS[alert], value: alert, default: alerts[alert] })))
+			),
+			row(
+				button(ttsId.encode('serverChannel', { from }), channelActive ? '이 채널 낭독 끄기' : '이 채널 낭독 켜기')
+					.setEmoji(emoji(channelActive ? 'volume_muted' : 'volume_up'))
+					.setStyle(channelActive ? ButtonStyle.Secondary : ButtonStyle.Primary),
+				button(backId, from === 'settings' ? '설정으로' : '내 목소리로')
 			)
 		);
-	}
-
-	const notes = [
-		'-# 서버 정책에 따라 읽지 않는 채널에서는 읽히지 않아요. 위치는 음악 위에 겹쳐 읽을 때 적용돼요.',
-		'-# 고른 음성이 읽을 수 없는 언어의 글은 그 언어에 맞는 다른 음성으로 읽어요.',
-		...(serviceReady ? [] : ['-# 봇의 TTS 서비스가 아직 준비되지 않았어요. 관리자가 설정 중이에요.'])
-	];
-	container.addTextDisplayComponents(new TextDisplayBuilder().setContent(notes.join('\n')));
-
-	return container;
 }

@@ -8,6 +8,7 @@ import '../features/music/discord/customIds.ts';
 import '../features/music/discord/utils/queueViewId.ts';
 import '../discord/customIds.ts';
 import './confirmationId.ts';
+import './screenIds.ts';
 import '../features/tickets/discord/customIds.ts';
 import '../features/role-panels/discord/customIds.ts';
 import '../features/games/discord/customIds.ts';

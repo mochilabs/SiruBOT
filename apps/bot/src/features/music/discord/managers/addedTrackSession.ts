@@ -4,6 +4,7 @@ import { MessageFlags, type ButtonInteraction, type RepliableInteraction, type S
 import type { Player, Track } from 'lavalink-client';
 import { AppError } from '../../../../lib/appError.ts';
 import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
+import { replyComponentError } from '../../../../lib/componentErrors.ts';
 import { josa } from '../../../../lib/josa.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { truncateText } from '../../../../lib/text.ts';
@@ -11,7 +12,6 @@ import { actorFromMember } from '../../application/actor.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { ensureTrackUid } from '../../lavalink/queue/queueWrapper.ts';
 import { addedTrackId } from '../customIds.ts';
-import { replyComponentError } from '../utils/componentErrors.ts';
 import { saveToFavorites } from '../utils/favorites.ts';
 import type { PlayTrack } from '../utils/playFeedback.ts';
 import { RESULT_LIMIT } from '../utils/searchSelect.ts';

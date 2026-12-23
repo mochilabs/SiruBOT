@@ -36,8 +36,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 			'panel',
 			'recommend',
 			'track-save',
-			'added-track',
-			'play-retry'
+			'added-track'
 		],
 		messageFeatures: [{ id: 'music-channel', summary: '음악 고정 채널에 곡 이름이나 링크를 쓰면 바로 재생해요' }],
 		toggleable: true
@@ -48,12 +47,13 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🏡',
 		appEmoji: 'people',
 		description: '역할 패널, 티켓, 프로필, 출석, 나눔, 인사 메시지',
-		commands: ['rolepanel', 'ticket', 'profile', 'checkin', 'announce', 'giveaway'],
+		commands: ['profile', 'checkin', 'announce', 'giveaway'],
 		componentNamespaces: [
 			'role-panel',
 			'role-panel-manage',
 			'ticket',
 			'ticket-form',
+			'ticket-settings',
 			'giveaway',
 			'giveaway-setup',
 			'giveaway-manage',
@@ -76,7 +76,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🤖',
 		appEmoji: 'robot',
 		description: 'AI 대화, 채팅 읽어주기, 이모지 만들기',
-		commands: ['tts', 'emojimaker'],
+		commands: ['tts', 'say', 'emojimaker'],
 		componentNamespaces: ['chat-cancel', 'tts', 'tts-dictionary', 'tts-voice', 'moji'],
 		messageFeatures: [
 			{ id: 'ai-mention', summary: '채팅에서 저를 멘션하면 AI가 대답해요' },
@@ -118,7 +118,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'shield',
 		description: '서버 설정(믹서, AI 채팅, 채팅 유틸 포함), 메시지 청소',
 		commands: ['settings', 'purge'],
-		componentNamespaces: ['settings', 'confirm'],
+		componentNamespaces: ['settings', 'confirm', 'retry', 'reopen'],
 		messageFeatures: [],
 		toggleable: false
 	}

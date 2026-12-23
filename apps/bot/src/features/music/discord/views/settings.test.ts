@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setConfigForTesting } from '../../../../lib/config.ts';
 import { makeTestConfig } from '../../../../lib/config.testing.ts';
 import type { Guild } from '@sirubot/prisma';
-import { ComponentType } from 'discord.js';
+import { ButtonStyle, ComponentType } from 'discord.js';
 import { settingsId } from '../customIds.ts';
 import { musicNavDescription } from '../settings/core.ts';
-import { CHAT_TOOLS_SUBPAGES, MUSIC_SUBPAGES, type SettingsScreen } from '../settings/types.ts';
+import { MUSIC_SUBPAGES, SETTINGS_SCREENS, type SettingsScreen } from '../settings/types.ts';
 import { settingsView } from './settings.ts';
 
 const GUILD = {
@@ -45,6 +45,7 @@ const GUILD = {
 interface Json {
 	type: number;
 	custom_id?: string;
+	style?: number;
 	components?: Json[];
 	options?: Array<{ value: string; label: string; description?: string; default?: boolean }>;
 }
@@ -52,15 +53,17 @@ interface Json {
 const rows = (screen: SettingsScreen) =>
 	(settingsView(GUILD, screen).toJSON().components as unknown as Json[]).filter((c) => c.type === ComponentType.ActionRow);
 
+const ids = (view: unknown) => [...JSON.stringify(view).matchAll(/"custom_id":"([^"]+)"/g)].map((match) => match[1]!);
+
 const countAll = (c: Json): number => 1 + (c.components ?? []).reduce((n, child) => n + countAll(child), 0);
 
 describe('settings 뷰: 음악 하위 이동', () => {
 	beforeEach(() => setConfigForTesting(makeTestConfig()));
 	afterEach(() => setConfigForTesting(null));
 
-	it('첫 화면 이동 셀렉트는 5개 항목이고 음악이 첫 번째예요', () => {
+	it('첫 화면 이동 셀렉트는 8개 항목이고 음악이 첫 번째예요', () => {
 		const nav = rows('main')[0].components![0];
-		expect(nav.options!.map((o) => o.value)).toEqual(['music', 'channel', 'jtc', 'ai', 'chatTools']);
+		expect(nav.options!.map((o) => o.value)).toEqual(['music', 'channel', 'jtc', 'ai', 'chatTools', 'tts', 'rolePanels', 'ticket']);
 		expect(nav.options![0].label).toBe('음악');
 		expect(nav.options!.every((o) => (o.description ?? '').length <= 100)).toBe(true);
 	});
@@ -85,33 +88,42 @@ describe('settings 뷰: 음악 하위 이동', () => {
 		}
 	});
 
-	it('audio 화면의 버튼 3개는 한 줄에 놓여요', () => {
-		const buttonRows = rows('audio').filter((r) => r.components![0].type === ComponentType.Button && r.components!.length > 1);
-		expect(buttonRows[0].components).toHaveLength(3);
-	});
-
-	it('chatTools 화면의 채팅 유틸 토글 버튼 4개는 한 줄에 놓여요', () => {
-		const buttonRows = rows('chatTools').filter((r) => r.components![0].type === ComponentType.Button && r.components!.length === 4);
-		expect(buttonRows[0].components).toHaveLength(4);
-		expect(buttonRows[0].components!.map((c) => settingsId.decode(c.custom_id ?? '')?.action)).toEqual([
-			'toggleEmojiEnlarge',
-			'toggleQuote',
-			'toggleEmbedFix',
-			'toggleFlight'
-		]);
-	});
-
-	it.each(CHAT_TOOLS_SUBPAGES)('%s 화면은 채팅 유틸 하위 이동 셀렉트가 있고 행이 5개 이하예요', (screen) => {
-		const view = settingsView(GUILD, screen).toJSON();
-		const actionRows = (view.components as unknown as Json[]).filter((c) => c.type === ComponentType.ActionRow);
-		const nav = actionRows[0].components![0];
-		expect(nav.custom_id).toBe(settingsId.encode('navigate'));
-		expect(nav.options!.map((o) => o.value)).toEqual([...CHAT_TOOLS_SUBPAGES]);
-		expect(nav.options!.filter((o) => o.default).map((o) => o.value)).toEqual([screen]);
+	it.each(SETTINGS_SCREENS)('%s 화면은 5줄, 한 줄에 버튼 5개를 넘지 않고 파란 버튼은 하나까지예요', (screen) => {
+		const actionRows = rows(screen);
 		expect(actionRows.length).toBeLessThanOrEqual(5);
-		expect(countAll(view as unknown as Json)).toBeLessThanOrEqual(40);
-		const last = actionRows.at(-1)!.components!;
-		expect(last.some((c) => c.custom_id === settingsId.encode('back'))).toBe(true);
+		for (const row of actionRows) expect(row.components!.length).toBeLessThanOrEqual(5);
+		expect(actionRows.flatMap((row) => row.components!).filter((c) => c.style === ButtonStyle.Primary).length).toBeLessThanOrEqual(1);
+	});
+
+	const actionsOn = (screen: SettingsScreen, guild: Partial<Guild> = {}, channelId?: string) =>
+		ids(settingsView({ ...GUILD, ...guild } as Guild, screen, { channelId })).map((id) => settingsId.decode(id)?.action);
+
+	it('겹침 시간은 크로스페이드일 때만 고쳐요', () => {
+		expect(actionsOn('audio')).not.toContain('editCrossfade');
+		expect(actionsOn('audio', { automixEnabled: false, crossfadeEnabled: true })).toContain('editCrossfade');
+	});
+
+	it('정해 둔 값이 없으면 해제 버튼을 숨겨요', () => {
+		expect(actionsOn('dj')).toContain('removeDj');
+		expect(actionsOn('dj', { djRoleId: null })).not.toContain('removeDj');
+		expect(actionsOn('channel')).not.toContain('removeText');
+		expect(actionsOn('chatTools')).not.toContain('resetCounting');
+	});
+
+	it('임베드 복구 설정은 이 채널에서 켰을 때만 열 수 있어요', () => {
+		expect(actionsOn('chatTools', { embedFixEnabled: false, embedFixEnabledChannelIds: ['c1'], embedFixDisabledChannelIds: [] }, 'c1')).toContain(
+			'openEmbedFix'
+		);
+		expect(
+			actionsOn('chatTools', { embedFixEnabled: false, embedFixEnabledChannelIds: ['c1'], embedFixDisabledChannelIds: [] }, 'c2')
+		).not.toContain('openEmbedFix');
+	});
+
+	it('첫 화면은 켠 것과 끈 것을 나눠 보여줘요', () => {
+		const text = JSON.stringify(settingsView(GUILD, 'main', { rolePanelCount: 2, ticketPanelChannelId: '9' }));
+		expect(text).toContain('🟢 **켜짐** · DJ 역할 <@&123>');
+		expect(text).toContain('🔴 **꺼짐** · AI 채팅, 고정 패널, 카운팅, 임시 음성');
+		expect(text).toContain('역할 패널 2개');
 	});
 });
 
