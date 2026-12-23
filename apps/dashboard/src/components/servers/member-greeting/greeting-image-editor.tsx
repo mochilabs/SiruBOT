@@ -72,14 +72,17 @@ export function GreetingImageEditor({
     image.background.presetId ?? PRESET_BACKGROUNDS[0].id,
   );
 
+  // An upload finishes long after the render that started it, so it reads and patches through these.
   const imageRef = useRef(image);
+  const configRef = useRef(config);
   useEffect(() => {
     imageRef.current = image;
-  }, [image]);
+    configRef.current = config;
+  }, [image, config]);
 
   const patchImage = (next: GreetingImage) => {
     imageRef.current = next;
-    onPatch({ ...config, useImage: true, image: next });
+    onPatch({ ...configRef.current, useImage: true, image: next });
   };
 
   const { canUndo, canRedo, commit, undo, redo } = useGreetingHistory({
@@ -140,7 +143,8 @@ export function GreetingImageEditor({
   }, [active, image, selectedIds, overlay]);
 
   const addLayer = (layer: GreetingLayer) => {
-    patchImage({ ...image, layers: [...image.layers, layer] });
+    const latest = imageRef.current;
+    patchImage({ ...latest, layers: [...latest.layers, layer] });
     setSelectedIds([layer.id]);
     commit();
   };
@@ -247,7 +251,7 @@ export function GreetingImageEditor({
   };
 
   const { uploading, backgroundUploading, handleImageUpload, handleBackgroundUpload } =
-    useGreetingUpload({ guildId, image, patchImage, commit, addLayer });
+    useGreetingUpload({ guildId, getImage: () => imageRef.current, patchImage, commit, addLayer });
 
   const selectedLayer =
     selectedIds.length === 1 ? (image.layers.find((layer) => layer.id === selectedIds[0]) ?? null) : null;

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   GREETING_IMAGES_MAX_LENGTH,
   GREETING_IMAGES_TOO_LARGE,
@@ -31,13 +31,14 @@ export interface GreetingUpload {
 
 export function useGreetingUpload({
   guildId,
-  image,
+  getImage,
   patchImage,
   commit,
   addLayer,
 }: {
   guildId: string;
-  image: GreetingImage;
+  /** The image as it is now: edits made while a file uploads must survive the result. */
+  getImage: () => GreetingImage;
   patchImage: (next: GreetingImage) => void;
   commit: () => void;
   addLayer: (layer: GreetingLayer) => void;
@@ -46,10 +47,18 @@ export function useGreetingUpload({
   const [uploading, setUploading] = useState(false);
   const [backgroundUploading, setBackgroundUploading] = useState(false);
 
+  const mountedRef = useRef(new AbortController());
+  useEffect(() => {
+    const controller = new AbortController();
+    mountedRef.current = controller;
+    return () => controller.abort();
+  }, []);
+
   const uploadFile = useCallback(
     async (
       file: File | null,
       mode: "layer" | "background",
+      signal: AbortSignal,
     ): Promise<string | null> => {
       if (!file) return null;
       if (file.size > MAX_UPLOAD_BYTES) {
@@ -71,6 +80,7 @@ export function useGreetingUpload({
       const res = await fetch(`/api/servers/${guildId}/greeting/${endpoint}`, {
         method: "POST",
         body: form,
+        signal,
       });
       if (!res.ok) throw await toApiError(res, "이미지를 올리지 못했어요.");
       const body = (await res.json()) as { dataUri?: unknown };
@@ -87,12 +97,14 @@ export function useGreetingUpload({
 
   const handleImageUpload = useCallback(
     async (file: File | null) => {
+      const { signal } = mountedRef.current;
       await withPending(setUploading, async () => {
         try {
-          const dataUri = await uploadFile(file, "layer");
+          const dataUri = await uploadFile(file, "layer", signal);
           if (!dataUri) return;
-          assertImagesFit(image, dataUri.length);
           const img = await loadImage(dataUri);
+          if (signal.aborted) return;
+          assertImagesFit(getImage(), dataUri.length);
           let width = 400;
           let height = 400;
           if (img && img.naturalWidth > 0) {
@@ -105,6 +117,7 @@ export function useGreetingUpload({
           addLayer(createImageLayer(dataUri, width, height));
           toast.success("이미지 레이어를 추가했어요.");
         } catch (err) {
+          if (signal.aborted) return;
           const apiError = toError(err, "이미지를 올리지 못했어요.");
           toast.error(
             apiError.message,
@@ -113,16 +126,17 @@ export function useGreetingUpload({
         }
       });
     },
-    [image, addLayer, uploadFile, toast],
+    [getImage, addLayer, uploadFile, toast],
   );
 
   const handleBackgroundUpload = useCallback(
     async (file: File | null) => {
+      const { signal } = mountedRef.current;
       await withPending(setBackgroundUploading, async () => {
         try {
-          const dataUri = await uploadFile(file, "background");
-          if (!dataUri) return;
-          const next = { ...image, background: { presetId: null, dataUri } };
+          const dataUri = await uploadFile(file, "background", signal);
+          if (!dataUri || signal.aborted) return;
+          const next = { ...getImage(), background: { presetId: null, dataUri } };
           assertImagesFit(next, 0);
           patchImage(next);
           commit();
@@ -132,6 +146,7 @@ export function useGreetingUpload({
               : "배경 이미지를 넣었어요.",
           );
         } catch (err) {
+          if (signal.aborted) return;
           const apiError = toError(err, "배경 이미지를 준비하지 못했어요.");
           toast.error(
             apiError.message,
@@ -140,7 +155,7 @@ export function useGreetingUpload({
         }
       });
     },
-    [image, patchImage, commit, uploadFile, toast],
+    [getImage, patchImage, commit, uploadFile, toast],
   );
 
   return { uploading, backgroundUploading, handleImageUpload, handleBackgroundUpload };
