@@ -34,7 +34,6 @@ export const MUSIC_SEARCH_MESSAGES = {
 export interface MusicPlayDeps<P, T extends PlayTrackLike, L extends PlayPlaylistLike<T>> {
 	access: MusicAccessDeps;
 	getOrCreatePlayer(guildId: string, voiceChannelId: string, textChannelId: string | null, options: { pinText: boolean }): Promise<P>;
-	search(player: P, query: string, platform: MusicSearchPlatform, requester: MusicRequester): Promise<PlaySearchOutcome<T, L>>;
 	searchWithoutPlayer(query: string, platform: MusicSearchPlatform, requester: MusicRequester): Promise<PlaySearchOutcome<T, L>>;
 	connect(player: P): Promise<void>;
 	enqueue(player: P, tracks: T | T[]): Promise<{ wasIdle: boolean }>;
@@ -108,10 +107,11 @@ export function createMusicPlay<P, T extends PlayTrackLike, L extends PlayPlayli
 
 	async function search(actor: Actor, input: MusicSearchInput): Promise<MusicSearchResult<P, T, L>> {
 		const voiceChannelId = await resolveVoiceChannel(actor);
+		// Search first: a player left behind by a failed search would claim this voice channel and lock everyone else out.
+		const outcome = requireResults(await deps.searchWithoutPlayer(input.query, input.platform, input.requester));
 		const player = await deps.getOrCreatePlayer(actor.guildId, voiceChannelId, input.textChannelId, {
 			pinText: input.pinTextChannel === true
 		});
-		const outcome = requireResults(await deps.search(player, input.query, input.platform, input.requester));
 		await deps.connect(player);
 		return { ...outcome, player, voiceChannelId };
 	}

@@ -96,7 +96,6 @@ describe('web player permissions', () => {
 			musicPlay: createMusicPlay({
 				access: { getBotVoiceChannelId: () => null, getDjRoleId: async () => null },
 				getOrCreatePlayer: vi.fn(),
-				search: vi.fn(),
 				searchWithoutPlayer: vi.fn(),
 				connect: vi.fn(),
 				enqueue: vi.fn(),

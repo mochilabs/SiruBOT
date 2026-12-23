@@ -61,10 +61,7 @@ const musicPlay = createMusicPlay({
 	access: { getBotVoiceChannelId: () => null, getDjRoleId: async () => null },
 	getOrCreatePlayer: (guildId, voiceChannelId, textChannelId, options) =>
 		getOrCreatePlayer(guildId, voiceChannelId, textChannelId, options) as Promise<never>,
-	search: (player, query, platform, requester) => search(player, query, platform, requester),
-	searchWithoutPlayer: async () => {
-		throw new Error('music_play 테스트에서는 쓰지 않아요');
-	},
+	searchWithoutPlayer: (query, platform, requester) => search(query, platform, requester),
 	connect: (player) => connectPlayer(player),
 	enqueue: (player, tracks) => enqueueTrack(player, tracks),
 	ensurePlayback: (player) => ensurePlayback(player)

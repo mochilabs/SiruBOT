@@ -65,6 +65,11 @@ export class AudioService {
 		}
 		if (existing) {
 			if (options.pinText && textChannelId) existing.textChannelId = textChannelId;
+			const botInVoice = this.deps.getClient().guilds.cache.get(guildId)?.members.me?.voice.channelId;
+			if (!botInVoice && !existing.resettingVoice && existing.voiceChannelId !== voiceChannelId) {
+				existing.voiceChannelId = voiceChannelId;
+				existing.options.voiceChannelId = voiceChannelId;
+			}
 			return existing;
 		}
 		return audio.createPlayer({
@@ -81,7 +86,19 @@ export class AudioService {
 
 	public async connectPlayer(player: Player): Promise<void> {
 		if (player.connected) return;
+		try {
+			await this.joinVoice(player);
+		} catch (error) {
+			if (!player.queue.current && player.queue.tracks.length === 0) {
+				await player
+					.destroy('ConnectFailed')
+					.catch((cause: unknown) => this.deps.logger.warn(`[audio] 플레이어 정리 실패 (guild ${player.guildId}): ${cause}`));
+			}
+			throw error;
+		}
+	}
 
+	private async joinVoice(player: Player): Promise<void> {
 		const guild = this.deps.getClient().guilds.cache.get(player.guildId);
 		const voiceChannelId = player.voiceChannelId;
 		if (!voiceChannelId) throw new AppError('not_found', `${emoji('error')} 음성 채널 정보를 찾을 수 없어요.`);

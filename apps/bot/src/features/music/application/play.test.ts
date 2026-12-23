@@ -46,7 +46,6 @@ function harness(
 	const outcome = options.outcome ?? { loadType: 'track' as const, tracks: [track('a')], playlist: null };
 
 	const getOrCreatePlayer = vi.fn<MusicPlayDeps<FakePlayer, FakeTrack, FakePlaylist>['getOrCreatePlayer']>(async () => player);
-	const search = vi.fn<MusicPlayDeps<FakePlayer, FakeTrack, FakePlaylist>['search']>(async () => outcome);
 	const searchWithoutPlayer = vi.fn<MusicPlayDeps<FakePlayer, FakeTrack, FakePlaylist>['searchWithoutPlayer']>(async () => outcome);
 	const connect = vi.fn<MusicPlayDeps<FakePlayer, FakeTrack, FakePlaylist>['connect']>(async () => undefined);
 	const enqueue = vi.fn<MusicPlayDeps<FakePlayer, FakeTrack, FakePlaylist>['enqueue']>(async () => ({ wasIdle: options.wasIdle ?? true }));
@@ -55,13 +54,12 @@ function harness(
 	const musicPlay = createMusicPlay<FakePlayer, FakeTrack, FakePlaylist>({
 		access: { getBotVoiceChannelId: () => botChannel, getDjRoleId: async () => options.djRole ?? null },
 		getOrCreatePlayer,
-		search,
 		searchWithoutPlayer,
 		connect,
 		enqueue,
 		ensurePlayback
 	});
-	return { musicPlay, player, getOrCreatePlayer, search, connect, enqueue, ensurePlayback, searchWithoutPlayer };
+	return { musicPlay, player, getOrCreatePlayer, connect, enqueue, ensurePlayback, searchWithoutPlayer };
 }
 
 const request = {
@@ -201,8 +199,18 @@ describe('createMusicPlay: 검색 결과와 후속 호출', () => {
 
 		expect(error.kind).toBe('not_found');
 		expect(error.userMessage).toBe(MUSIC_SEARCH_MESSAGES.empty());
+		expect(h.getOrCreatePlayer).not.toHaveBeenCalled();
 		expect(h.connect).not.toHaveBeenCalled();
 		expect(h.enqueue).not.toHaveBeenCalled();
+	});
+
+	it('검색이 실패하면 플레이어를 만들지 않는다 (남은 플레이어가 다른 음성 채널 사용자를 막지 않게)', async () => {
+		const h = harness({ botChannel: null });
+		h.searchWithoutPlayer.mockRejectedValue(new AppError('unavailable', MUSIC_SEARCH_MESSAGES.error()));
+
+		await rejection(h.musicPlay.play(actor(), request, { kind: 'first' }));
+
+		expect(h.getOrCreatePlayer).not.toHaveBeenCalled();
 	});
 
 	it('enqueue와 startPlayback은 고른 곡을 대기열에 넣고 재생을 보장한다 (검색 뒤 선택 흐름)', async () => {
