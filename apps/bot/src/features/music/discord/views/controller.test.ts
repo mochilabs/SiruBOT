@@ -256,7 +256,7 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(collectTexts(json).join('\n')).not.toContain('1장');
 	});
 
-	it('자동재생은 버튼 색이 아니라 그림으로 켜짐과 꺼짐을 보여요', () => {
+	it('자동재생은 버튼 색이 아니라 이모지로 켜짐과 꺼짐을 보여요', () => {
 		const autoplayButton = (autoplay: boolean) => actionRows(controllerJson({ autoplay }))[1]![3];
 		const icon = (autoplay: boolean) => ({ name: autoplayEmoji(autoplay), animated: false });
 		expect(autoplayEmoji(true)).not.toBe(autoplayEmoji(false));

@@ -162,7 +162,7 @@ export const coreActions = {
 			row: 'toggles',
 			build: (guild) =>
 				new ButtonBuilder()
-					.setEmoji(emoji('sparkle'))
+					.setEmoji(emoji('autoplay'))
 					.setLabel(guild.related ? '자동재생 끄기' : '자동재생 켜기')
 					.setStyle(ButtonStyle.Secondary)
 		}

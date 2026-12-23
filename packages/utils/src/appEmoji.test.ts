@@ -8,7 +8,7 @@ async function flushMicrotasks(): Promise<void> {
 }
 
 describe('app emoji id map', () => {
-	it.each(['repeat_off', 'sparkle_off'] as const)('uses a standard emoji sequence for %s fallback buttons', async (key) => {
+	it.each(['repeat_off', 'autoplay_off'] as const)('uses a standard emoji sequence for %s fallback buttons', async (key) => {
 		vi.resetModules();
 		const { emoji } = await import('./appEmoji.ts');
 		expect(emoji(key)).toMatch(new RegExp('^\\p{RGI_Emoji}$', 'v'));

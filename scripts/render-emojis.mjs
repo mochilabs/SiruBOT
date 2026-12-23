@@ -99,12 +99,14 @@ function parseParams(args) {
 const FILLED = new Set(["play", "pause"]); // 면이 주인 아이콘만 fill(나머지는 stroke)
 
 // 물결 수만 다른 아이콘은 스피커가 같은 자리에 오도록 volume_up의 자리에 맞춰요.
-const ALIGN_WITH = { volume_down: "volume_up", volume_muted: "volume_up", sparkle_off: "sparkle" };
+const ALIGN_WITH = { volume_down: "volume_up", volume_muted: "volume_up" };
 
-// lucide에 꺼짐(-off) 그림이 없는 아이콘은 repeat-off와 같은 사선을 긋고, 사선 주변을 비워요.
-const SLASHED = new Set(["sparkle_off"]);
-const SLASH = "m2 2 20 20";
-const SLASH_GAP = 1.4; // 사선 양옆에 비우는 폭(viewBox 24칸 기준)
+// 아이콘 왼쪽 위에 채운 별을 얹고, 별 주변의 선은 비워요.
+const STARRED = new Set(["autoplay", "autoplay_off"]);
+const STAR = "M5.5 .5Q6.7 4.3 10.5 5.5Q6.7 6.7 5.5 10.5Q4.3 6.7 .5 5.5Q4.3 4.3 5.5 .5z";
+
+// 꺼짐을 색으로 알리는 이모지예요. 어두운 테마와 밝은 테마에서 모두 보이는 회색이고, 서버 테마 색을 따르지 않아요.
+const FIXED_ACCENT = { autoplay_off: "#8e9099" };
 
 // 이모지 이름 → lucide 아이콘(kebab-case). 새 이모지 추가 시 여기 한 줄만.
 const EMOJI_LUCIDE_MAP = {
@@ -124,6 +126,8 @@ const EMOJI_LUCIDE_MAP = {
   repeat_one: "repeat-1",
   repeat_off: "repeat-off",
   shuffle: "shuffle",
+  autoplay: "shuffle",
+  autoplay_off: "shuffle",
   volume_up: "volume-2",
   volume_down: "volume-1",
   volume_muted: "volume-x",
@@ -136,7 +140,6 @@ const EMOJI_LUCIDE_MAP = {
   camera: "camera",
   star: "star",
   sparkle: "sparkles",
-  sparkle_off: "sparkle", // 작은 점까지 넣고 사선을 그으면 ※처럼 보여서 별 하나만 써요
   success: "circle-check",
   error: "circle-x",
   warning: "triangle-alert",
@@ -251,12 +254,11 @@ function iconSvg(shapes, filled, params, px) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${px}" height="${px}" ${paint}>${shapes.join("")}</svg>`;
 }
 
-function slashShapes(shapes, params) {
-  const cut = params.stroke + SLASH_GAP * 2;
+function starShapes(shapes, params) {
   return [
-    `<mask id="slash" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff" stroke="none"/><path d="${SLASH}" stroke="#000" stroke-width="${cut}"/></mask>`,
-    `<g mask="url(#slash)">${shapes.join("")}</g>`,
-    `<path d="${SLASH}"/>`,
+    `<mask id="star" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff" stroke="none"/><path d="${STAR}" fill="#000" stroke="#000" stroke-width="4"/></mask>`,
+    `<g mask="url(#star)">${shapes.join("")}</g>`,
+    `<path d="${STAR}" fill="${params.accent}" stroke-width="1"/>`,
   ];
 }
 
@@ -295,9 +297,9 @@ async function measureInk(shapes, filled, params) {
 }
 
 // 아이콘을 모두 같은 배율로 SIZE 캔버스에 그려요. ink를 가운데에 놓고, alignNodes가 있으면 그 아이콘의 자리에 맞춰요.
-async function renderIconPng(nodes, filled, params, { alignNodes, slashed } = {}) {
+async function renderIconPng(nodes, filled, params, { alignNodes, starred } = {}) {
   const { shapes: drawn, skipped } = iconShapes(nodes);
-  const shapes = slashed ? slashShapes(drawn, params) : drawn;
+  const shapes = starred ? starShapes(drawn, params) : drawn;
   const ink = await measureInk(shapes, filled, params);
   if (!ink) return { png: null, skipped, empty: true };
   const place = alignNodes ? await measureInk(iconShapes(alignNodes).shapes, filled, params) : ink;
@@ -452,6 +454,7 @@ async function main() {
       `경고: 매핑 없는 이름 ${unmapped.length}개 건너뜀 — ${unmapped.join(", ")}`,
     );
   if (only) names = names.filter((n) => only.includes(n));
+  if (suffix) names = names.filter((n) => !FIXED_ACCENT[n]);
 
   if (args.includes("--list")) {
     console.log(names.sort().join("\n"));
@@ -478,10 +481,10 @@ async function main() {
       const { png, skipped, empty } = await renderIconPng(
         nodes,
         isFilled,
-        params,
+        { ...params, accent: FIXED_ACCENT[name] ?? params.accent },
         {
           alignNodes: ALIGN_WITH[name] && (await loadIconNodes(EMOJI_LUCIDE_MAP[ALIGN_WITH[name]])),
-          slashed: SLASHED.has(name),
+          starred: STARRED.has(name),
         },
       );
       if (empty)

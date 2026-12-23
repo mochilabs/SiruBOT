@@ -1,6 +1,6 @@
 import { createContainer, emoji } from '@sirubot/utils';
 
-export const autoplayEmoji = (enabled: boolean) => emoji(enabled ? 'sparkle' : 'sparkle_off');
+export const autoplayEmoji = (enabled: boolean) => emoji(enabled ? 'autoplay' : 'autoplay_off');
 
 export function relatedUpdated(related: boolean) {
 	return createContainer().addTextDisplayComponents((textDisplay) =>
