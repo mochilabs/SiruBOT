@@ -5,7 +5,14 @@ import { chapterWindow, controllerView } from './controller.ts';
 import { repeatEmoji } from './repeat.ts';
 import { controllerId } from '../customIds.ts';
 
-const mocks = vi.hoisted(() => ({ queued: vi.fn(), remaining: vi.fn(), nowPlaying: vi.fn(), chapter: vi.fn(), chapterIndex: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	queued: vi.fn(),
+	remaining: vi.fn(),
+	nowPlaying: vi.fn(),
+	chapter: vi.fn(),
+	chapterIndex: vi.fn(),
+	dashboardUrl: null as string | null
+}));
 
 vi.mock('../../lavalink/player/customPlayer.ts', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../../lavalink/player/customPlayer.ts')>()),
@@ -15,6 +22,8 @@ vi.mock('@sirubot/utils', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@sirubot/utils')>()),
 	emoji: vi.fn((name: string) => name)
 }));
+const DASHBOARD = 'https://dash.example';
+vi.mock('../../../../lib/config.ts', () => ({ getConfig: () => ({ links: { dashboardUrl: mocks.dashboardUrl } }) }));
 vi.mock('../../lavalink/autoPlayRelated.ts', () => ({
 	getUserQueuedTracks: mocks.queued,
 	remainingUntilQueueEnd: mocks.remaining
@@ -55,6 +64,7 @@ interface PlainComponent {
 
 function player(overrides: Record<string, unknown> = {}): CustomPlayer {
 	return {
+		guildId: 'guild-1',
 		paused: false,
 		position: 30_000,
 		volume: 50,
@@ -106,11 +116,11 @@ describe('controllerView action rows', () => {
 		mocks.chapterIndex.mockReturnValue(null);
 	});
 
-	it('아이콘 버튼 두 줄, 더 보기 메뉴, 대기열 버튼을 늘 보여요', () => {
+	it('아이콘 버튼 한 줄, 더 보기 메뉴, 대기열 버튼을 늘 보여요', () => {
 		const rows = actionRows(controllerJson());
 
 		expectValidActionRows(rows);
-		expect(rows.map((row) => row.length)).toEqual([5, 5, 1, 1]);
+		expect(rows.map((row) => row.length)).toEqual([5, 1, 1]);
 		expect(rows.at(-1)!.map((button) => button.custom_id)).toEqual(['controller:v1:queueView']);
 	});
 
@@ -119,9 +129,9 @@ describe('controllerView action rows', () => {
 		const rows = actionRows(controllerJson({ player: player({ chapters: CHAPTERS, chaptersTrackIdentifier: 'vid' }) }));
 
 		expectValidActionRows(rows);
-		expect(rows).toHaveLength(5);
-		expect(rows[2]!.map((menu) => menu.custom_id)).toEqual(['controller:v1:chapterPick']);
-		const menu = rows[2]![0] as PlainComponent & { options: { label: string; value: string }[]; placeholder: string };
+		expect(rows).toHaveLength(4);
+		expect(rows[1]!.map((menu) => menu.custom_id)).toEqual(['controller:v1:chapterPick']);
+		const menu = rows[1]![0] as PlainComponent & { options: { label: string; value: string }[]; placeholder: string };
 		expect(menu.options).toEqual([expect.objectContaining({ label: '1. 1장', value: '0:0:vid' })]);
 		expect(menu.placeholder).toBe('현재 1/1: 1장');
 	});
@@ -171,21 +181,36 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts.some((text) => text.includes('(00:30 / 03:00)'))).toBe(true);
 	});
 
-	it('신청한 사람을 마지막 줄 끝에 보여요', () => {
-		const texts = collectTexts(controllerJson()).join('\n');
-		expect(texts).toContain('\n아티스트\n');
-		expect(texts.endsWith('자동재생 꺼짐 · user <@user-1>')).toBe(true);
-	});
-
-	it('여백이 생기는 제목 문법 없이 한 덩어리로 보여요', () => {
+	it('제목이 맨 위에 크게, 아티스트는 그 아래 작게 나와요', () => {
 		const texts = collectTexts(controllerJson());
 		expect(texts).toHaveLength(1);
-		expect(texts[0]).not.toMatch(/^#+ /m);
+		expect(texts[0]!.split('\n').slice(0, 2)).toEqual(['### [테스트 곡](https://example.com/track)', '-# artist 아티스트']);
+	});
+
+	it('신청한 사람을 재생 중인 채널 옆에 보여요', () => {
+		expect(collectTexts(controllerJson()).join('\n')).toContain('\n-# <#voice-channel>에서 재생 중 · user <@user-1>\n');
+	});
+
+	it('대시보드 주소가 있을 때만 웹 플레이어 버튼을 보여요', () => {
+		mocks.dashboardUrl = DASHBOARD;
+		const withLink = actionRows(controllerJson()).at(-1)! as Array<PlainComponent & { url?: string }>;
+		mocks.dashboardUrl = null;
+		expect(withLink.map((button) => button.url)).toEqual([undefined, `${DASHBOARD}/player/guild-1`]);
+		expect(actionRows(controllerJson()).at(-1)).toHaveLength(1);
+	});
+
+	it('섞기는 두 곡 이상일 때만, 자동재생은 지금 상태의 반대로 메뉴에 보여요', () => {
+		const labels = (autoplay: boolean) =>
+			(actionRows(controllerJson({ autoplay }))[1]![0] as unknown as { options: { label: string }[] }).options.map((option) => option.label);
+		expect(labels(false)).not.toContain('대기열 섞기');
+		expect(labels(false)).toContain('추천 곡 자동재생 켜기');
+		mocks.queued.mockReturnValue([TRACK, TRACK]);
+		expect(labels(true)).toEqual(expect.arrayContaining(['대기열 섞기', '추천 곡 자동재생 끄기']));
 	});
 
 	it.each([
-		['related_track', '자동재생 꺼짐 · sparkle 추천 곡'],
-		['chat_tts_clip', '자동재생 꺼짐 · 채팅 TTS']
+		['related_track', '재생 중 · sparkle 추천 곡'],
+		['chat_tts_clip', '재생 중 · 채팅 TTS']
 	])('봇이 넣은 곡(%s)은 멘션 대신 종류를 보여요', (id, line) => {
 		const track = { ...TRACK, requester: { id } };
 		mocks.nowPlaying.mockReturnValue(track);
@@ -197,7 +222,7 @@ describe('controllerView 라벨·타이틀', () => {
 	it('짧은 URL이면 타이틀에 원본 링크를 건다', () => {
 		const texts = collectTexts(controllerJson());
 
-		expect(texts.some((text) => text.includes(`**[테스트 곡](https://example.com/track)**`))).toBe(true);
+		expect(texts.some((text) => text.includes(`### [테스트 곡](https://example.com/track)`))).toBe(true);
 	});
 
 	it('URL이 너무 길면 타이틀 링크를 걸지 않는다', () => {
@@ -206,7 +231,7 @@ describe('controllerView 라벨·타이틀', () => {
 
 		const texts = collectTexts(controllerJson());
 
-		expect(texts.some((text) => text.includes(`**테스트 곡**`))).toBe(true);
+		expect(texts.some((text) => text.includes(`### 테스트 곡`))).toBe(true);
 		expect(texts.some((text) => text.includes(longUri))).toBe(false);
 	});
 
@@ -304,11 +329,6 @@ describe('controllerView customId round trip', () => {
 			{ action: 'next' },
 			{ action: 'stop' },
 			{ action: 'repeat', mode: 'off' },
-			{ action: 'volume', direction: 'down' },
-			{ action: 'volume', direction: 'up' },
-			{ action: 'shuffle' },
-			{ action: 'autoplay' },
-			{ action: 'favorite' },
 			{ action: 'chapterPick' },
 			{ action: 'more' },
 			{ action: 'queueView' }

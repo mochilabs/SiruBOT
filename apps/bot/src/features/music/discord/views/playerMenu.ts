@@ -12,11 +12,14 @@ import { controllerId } from '../customIds.ts';
 
 const PLAYER_MENU = [
 	{ value: 'lyrics', label: '가사', icon: 'mic' },
+	{ value: 'favorite', label: '즐겨찾기에 담기', icon: 'heart' },
 	{ value: 'save', label: '플레이리스트에 담기', icon: 'inbox_tray' },
-	{ value: 'recommend', label: '추천 곡', icon: 'sparkle' },
+	{ value: 'shuffle', label: '대기열 섞기', icon: 'shuffle' },
+	{ value: 'autoplay', label: '추천 곡 자동재생 켜기', icon: 'sparkle' },
+	{ value: 'recommend', label: '추천 곡 고르기', icon: 'music_note' },
 	{ value: 'recent', label: '최근 들은 곡', icon: 'clock' },
 	{ value: 'filter', label: '음색·필터', icon: 'spectrum' },
-	{ value: 'volume', label: '볼륨 직접 쓰기', icon: 'volume_up' },
+	{ value: 'volume', label: '볼륨', icon: 'volume_up' },
 	{ value: 'seek', label: '시간 이동', icon: 'arrow_forward' }
 ] as const satisfies readonly { value: string; label: string; icon: AppEmojiFallbackKey }[];
 
@@ -24,13 +27,18 @@ export type PlayerMenuChoice = (typeof PLAYER_MENU)[number]['value'];
 
 export const isPlayerMenuChoice = (value: string | undefined): value is PlayerMenuChoice => PLAYER_MENU.some((item) => item.value === value);
 
-export function playerMenuRow(): ActionRowBuilder<StringSelectMenuBuilder> {
+export interface PlayerMenuState {
+	canShuffle: boolean;
+	autoplay: boolean;
+}
+
+export function playerMenuRow({ canShuffle, autoplay }: PlayerMenuState): ActionRowBuilder<StringSelectMenuBuilder> {
+	const items = PLAYER_MENU.filter(({ value }) => value !== 'shuffle' || canShuffle);
+	const labelOf = (item: (typeof PLAYER_MENU)[number]) => (item.value === 'autoplay' && autoplay ? '추천 곡 자동재생 끄기' : item.label);
 	const menu = new StringSelectMenuBuilder()
 		.setCustomId(controllerId.encode('more'))
 		.setPlaceholder('더 보기')
-		.addOptions(
-			PLAYER_MENU.map(({ value, label, icon }) => new StringSelectMenuOptionBuilder().setValue(value).setLabel(label).setEmoji(emoji(icon)))
-		);
+		.addOptions(items.map((item) => new StringSelectMenuOptionBuilder().setValue(item.value).setLabel(labelOf(item)).setEmoji(emoji(item.icon))));
 	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
 }
 

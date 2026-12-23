@@ -27,6 +27,7 @@ import { RELATED_TRACK_REQUESTER_ID, TTS_CLIP_REQUESTER_ID } from '../../lavalin
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { nowPlayingTrack } from '../../lavalink/player/nowPlaying.ts';
 import { chapterPickValue, currentChapter, currentChapterIndex } from '../../lavalink/player/chapters.ts';
+import { webPlayerButton } from '../../../../lib/dashboardLink.ts';
 import { truncateText } from '../../../../lib/text.ts';
 
 const MAX_TRACK_URL_LENGTH = 70;
@@ -80,12 +81,7 @@ export function controllerView({ player, volume, autoplay = false }: ControllerV
 	const container = createContainer();
 	const current = nowPlayingTrack(player);
 	const status = new TextDisplayBuilder().setContent(
-		[
-			playbackLine(player, current),
-			...trackLines(player, current),
-			progressLine(player, current),
-			...stateLines(player, current, volume, autoplay)
-		]
+		[...trackLines(player, current), progressLine(player, current), playbackLine(player, current), ...stateLines(player, volume, autoplay)]
 			.filter(Boolean)
 			.join('\n')
 	);
@@ -98,11 +94,11 @@ export function controllerView({ player, volume, autoplay = false }: ControllerV
 		container.addTextDisplayComponents(status);
 	}
 
-	container.addActionRowComponents(playbackRow(player), soundRow(player, current));
+	container.addActionRowComponents(playbackRow(player));
 	const chapterRow = chapterSelectRow(player);
 	if (chapterRow) container.addActionRowComponents(chapterRow);
-	container.addActionRowComponents(playerMenuRow());
-	container.addActionRowComponents(queueRow());
+	container.addActionRowComponents(playerMenuRow({ canShuffle: getUserQueuedTracks(player).length >= 2, autoplay }));
+	container.addActionRowComponents(queueRow(player.guildId));
 	return container;
 }
 
@@ -118,26 +114,19 @@ function playbackRow(player: CustomPlayer): ActionRowBuilder<ButtonBuilder> {
 	);
 }
 
-function soundRow(player: CustomPlayer, current: Track | null): ActionRowBuilder<ButtonBuilder> {
-	return new ActionRowBuilder<ButtonBuilder>().addComponents(
-		iconButton(controllerId.encode('volume', { direction: 'down' }), emoji('volume_down')),
-		iconButton(controllerId.encode('volume', { direction: 'up' }), emoji('volume_up')),
-		iconButton(controllerId.encode('shuffle'), emoji('shuffle')).setDisabled(getUserQueuedTracks(player).length < 2),
-		iconButton(controllerId.encode('autoplay'), emoji('sparkle')),
-		iconButton(controllerId.encode('favorite'), emoji('heart')).setDisabled(!current)
-	);
-}
-
-function queueRow(): ActionRowBuilder<ButtonBuilder> {
-	return new ActionRowBuilder<ButtonBuilder>().addComponents(iconButton(controllerId.encode('queueView'), emoji('scroll')).setLabel('대기열'));
+function queueRow(guildId: string): ActionRowBuilder<ButtonBuilder> {
+	const queue = iconButton(controllerId.encode('queueView'), emoji('scroll')).setLabel('대기열');
+	const webPlayer = webPlayerButton(guildId, '대시보드')?.setEmoji(emoji('globe'));
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(webPlayer ? [queue, webPlayer] : [queue]);
 }
 
 function playbackLine(player: CustomPlayer, current: Track | null): string | null {
 	// lavalink-client가 voiceChannelId를 비우는 순간에도 줄이 유지되도록 options.voiceChannelId를 대신 써요.
 	const voiceChannelId = player.voiceChannelId ?? player.options?.voiceChannelId;
-	if (!current || !voiceChannelId) return null;
+	if (!current) return null;
 	const status = current.info.isStream ? '실시간으로 재생 중' : player.paused ? '일시정지됨' : '재생 중';
-	return `-# <#${voiceChannelId}>에서 ${status}`;
+	const parts = [voiceChannelId && `<#${voiceChannelId}>에서 ${status}`, requesterLabel(current)].filter(Boolean);
+	return parts.length > 0 ? `-# ${parts.join(' · ')}` : null;
 }
 
 /**
@@ -154,11 +143,14 @@ function buildEpisodeLine(player: Player): string | null {
 }
 
 function trackLines(player: Player, track: Track | null): (string | null)[] {
-	if (!track) return ['**재생 중인 곡이 없어요**'];
+	if (!track) return ['### 재생 중인 곡이 없어요'];
 	const title = removeEmojis(track.info.title);
 	const linkable = track.info.uri && track.info.uri.length <= MAX_TRACK_URL_LENGTH;
-	// 제목(###)은 위아래에 여백이 생겨서, 크기가 같은 굵은 글씨로 써요.
-	return [`**${linkable ? `[${title}](${track.info.uri})` : title}**`, track.info.author, buildEpisodeLine(player)];
+	return [
+		`### ${linkable ? `[${title}](${track.info.uri})` : title}`,
+		track.info.author ? `-# ${emoji('artist')} ${track.info.author}` : null,
+		buildEpisodeLine(player)
+	];
 }
 
 function requesterLabel(track: Track): string | null {
@@ -177,7 +169,7 @@ function progressLine(player: Player, track: Track | null): string | null {
 
 const REPEAT_STATUS = { off: '반복 꺼짐', track: '한 곡 반복', queue: '전체 반복' } as const;
 
-function stateLines(player: CustomPlayer, track: Track | null, volume: number | undefined, autoplay: boolean): string[] {
+function stateLines(player: CustomPlayer, volume: number | undefined, autoplay: boolean): string[] {
 	const queued = getUserQueuedTracks(player);
 	const queueText =
 		queued.length > 0
@@ -188,8 +180,7 @@ function stateLines(player: CustomPlayer, track: Track | null, volume: number | 
 	const sound = [
 		`${volumeToEmoji(level)} ${level}%`,
 		`${emoji('sparkle')} 자동재생 ${autoplay ? '켜짐' : '꺼짐'}`,
-		describeFilterState(player.filterState),
-		track && requesterLabel(track)
+		describeFilterState(player.filterState)
 	];
 	return [
 		`-# ${emoji('scroll')} ${queueText} · ${repeatEmoji(repeatMode)} ${REPEAT_STATUS[repeatMode]}`,

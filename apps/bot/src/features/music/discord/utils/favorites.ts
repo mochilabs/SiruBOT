@@ -1,12 +1,13 @@
 import { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { MessageFlags, type ButtonInteraction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import type { Track } from 'lavalink-client';
 import { josa } from '../../../../lib/josa.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { truncateText } from '../../../../lib/text.ts';
+import type { ControllerInteraction } from './controllerRefresh.ts';
 
-export async function saveToFavorites(interaction: ButtonInteraction<'cached'>, track: Track): Promise<void> {
+export async function saveToFavorites(interaction: ControllerInteraction, track: Track): Promise<void> {
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 	const { name } = await container.playlistService.getOrCreateFavoritesPlaylist(interaction.user.id);
 	await container.playlistService.addTrack(interaction.user.id, name, track);
