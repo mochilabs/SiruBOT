@@ -104,7 +104,7 @@ const ALIGN_WITH = { volume_down: "volume_up", volume_muted: "volume_up", sparkl
 // lucide에 꺼짐(-off) 그림이 없는 아이콘은 repeat-off와 같은 사선을 긋고, 사선 주변을 비워요.
 const SLASHED = new Set(["sparkle_off"]);
 const SLASH = "m2 2 20 20";
-const SLASH_GAP = 2; // 사선 양옆에 비우는 폭(viewBox 24칸 기준)
+const SLASH_GAP = 1.4; // 사선 양옆에 비우는 폭(viewBox 24칸 기준)
 
 // 이모지 이름 → lucide 아이콘(kebab-case). 새 이모지 추가 시 여기 한 줄만.
 const EMOJI_LUCIDE_MAP = {
@@ -136,7 +136,7 @@ const EMOJI_LUCIDE_MAP = {
   camera: "camera",
   star: "star",
   sparkle: "sparkles",
-  sparkle_off: "sparkles",
+  sparkle_off: "sparkle", // 작은 점까지 넣고 사선을 그으면 ※처럼 보여서 별 하나만 써요
   success: "circle-check",
   error: "circle-x",
   warning: "triangle-alert",
