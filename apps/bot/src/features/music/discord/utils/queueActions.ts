@@ -1,0 +1,37 @@
+import { container } from '@sapphire/framework';
+import { MessageFlags, type ButtonInteraction, type ModalSubmitInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import { errorView } from '../../../../lib/errorView.ts';
+import { actorFromMember } from '../../application/actor.ts';
+import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
+import { queueMovedText, queuePageOf } from '../views/queue.ts';
+import { queueScreen } from './queueScreen.ts';
+import { resolveQueueSelection } from './queueSelection.ts';
+import { QUEUE_NOT_OWNER_MESSAGE } from './queueViewId.ts';
+
+export type QueueInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'> | ModalSubmitInteraction<'cached'>;
+
+export async function replyNotQueueOwner(interaction: QueueInteraction): Promise<void> {
+	await interaction.reply({
+		flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
+		components: [errorView(QUEUE_NOT_OWNER_MESSAGE)]
+	});
+}
+
+/** `deferUpdate`를 마친 상호작용의 대기열 화면을 지금 대기열로 다시 그려요. */
+export async function redrawQueue(
+	interaction: QueueInteraction,
+	player: CustomPlayer | undefined,
+	options: { page?: number; feedback?: string } = {}
+): Promise<void> {
+	await interaction.editReply({
+		components: [queueScreen(player, { ownerId: interaction.user.id, ...options })],
+		flags: [MessageFlags.IsComponentsV2],
+		allowedMentions: { parse: [] }
+	});
+}
+
+export async function moveQueuedTrack(interaction: QueueInteraction, player: CustomPlayer, token: string, position: number): Promise<void> {
+	const from = resolveQueueSelection(player, token);
+	const { track, to } = await container.queueControl.move(actorFromMember(interaction.member), from, position - 1, { source: 'queue-view' });
+	await redrawQueue(interaction, player, { page: queuePageOf(to - 1), feedback: queueMovedText(track, to) });
+}

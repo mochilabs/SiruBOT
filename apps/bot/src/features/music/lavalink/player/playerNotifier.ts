@@ -206,6 +206,11 @@ export class PlayerNotifier implements Stoppable {
 		return Boolean(live) && live !== player;
 	}
 
+	/** 고정 패널이 아닌 곳에서 여는, 재생 중인 곡이 없을 때의 화면이에요. */
+	public idleView(guildId: string) {
+		return buildIdlePanelView(this.deps, this.logger, guildId, { pinned: false });
+	}
+
 	public updateController(player: CustomPlayer): void {
 		if (this.stopped) return;
 		if (this.isOrphanPlayer(player)) {

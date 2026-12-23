@@ -152,4 +152,30 @@ describe('queueControlService', () => {
 		await expect(service.move(actor, 0, 5)).rejects.toBeInstanceOf(AppError);
 		await expect(service.remove(actor, 5)).rejects.toBeInstanceOf(AppError);
 	});
+
+	describe('자기가 넣은 곡 빼기와 바꾸기', () => {
+		it('대기 중인 내 곡을 빼거나 같은 자리에서 바꿔요', async () => {
+			const { service, rawTracks } = makeHarness([uidTrack('A'), uidTrack('B'), uidTrack('C')]);
+			await expect(service.replaceOwn(actor, 'uid-B', uidTrack('X'))).resolves.toBe('changed');
+			expect(ids(rawTracks)).toEqual(['A', 'X', 'C']);
+			await expect(service.withdrawOwn(actor, 'uid-A')).resolves.toBe('changed');
+			expect(ids(rawTracks)).toEqual(['X', 'C']);
+		});
+
+		it('남이 넣은 곡과 이미 지나간 곡은 건드리지 않아요', async () => {
+			const { service, rawTracks } = makeHarness([uidTrack('A')]);
+			await expect(service.withdrawOwn({ ...actor, userId: 'other' }, 'uid-A')).resolves.toBe('gone');
+			await expect(service.withdrawOwn(actor, 'uid-Z')).resolves.toBe('gone');
+			expect(ids(rawTracks)).toEqual(['A']);
+		});
+
+		it('이미 재생 중이면 빼지 않고, 바꿀 곡은 바로 다음에 넣어요', async () => {
+			const { service, player, rawTracks } = makeHarness([uidTrack('B')]);
+			Object.assign(player.queue, { current: uidTrack('A') });
+			await expect(service.withdrawOwn(actor, 'uid-A')).resolves.toBe('playing');
+			expect(ids(rawTracks)).toEqual(['B']);
+			await expect(service.replaceOwn(actor, 'uid-A', uidTrack('X'))).resolves.toBe('playing');
+			expect(ids(rawTracks)).toEqual(['X', 'B']);
+		});
+	});
 });

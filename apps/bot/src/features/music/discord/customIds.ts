@@ -37,8 +37,7 @@ export const panelId = defineCustomId({
 	version: 1,
 	actions: {
 		recent: {},
-		playlist: {},
-		playlistPick: {}
+		playlist: {}
 	}
 });
 
@@ -115,7 +114,7 @@ export const settingsId = defineCustomId({
 export const searchId = defineCustomId({
 	namespace: 'search',
 	version: 1,
-	actions: { select: {}, cancel: {} }
+	actions: { select: {}, cancel: {}, open: {}, form: {}, query: {} }
 });
 
 export const libraryId = defineCustomId({
@@ -134,7 +133,8 @@ export const libraryId = defineCustomId({
 		confirm: { sessionId: field.token({ maxLength: 36 }) },
 		play: { sessionId: field.token({ maxLength: 36 }) },
 		form: { formId: field.token({ maxLength: 36 }) },
-		formValue: {}
+		formValue: {},
+		formDescription: {}
 	}
 });
 
@@ -142,6 +142,18 @@ export const playlistAddId = defineCustomId({
 	namespace: 'playlist-add',
 	version: 1,
 	actions: { addRemaining: {}, skipRemaining: {} }
+});
+
+export const retryId = defineCustomId({
+	namespace: 'play-retry',
+	version: 1,
+	actions: { retry: {} }
+});
+
+export const addedTrackId = defineCustomId({
+	namespace: 'added-track',
+	version: 1,
+	actions: { change: {}, favorite: {}, cancel: {}, pick: {}, platform: {} }
 });
 
 export const voteSkipId = defineCustomId({

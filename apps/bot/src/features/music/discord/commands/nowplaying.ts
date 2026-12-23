@@ -1,14 +1,13 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
-import * as view from '../views/nowplaying.ts';
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
 	name: 'nowplaying',
 	description: 'Show the currently playing track.',
 	fullCategory: ['음악'],
-	preconditions: ['NodeAvailable', 'SongPlaying']
+	preconditions: ['NodeAvailable']
 })
 export class NowPlayingCommand extends Command {
 	public override registerApplicationCommands(registry: Command.Registry) {
@@ -29,9 +28,10 @@ export class NowPlayingCommand extends Command {
 		const current = player?.queue.current;
 
 		if (!player || !current) {
-			await interaction.reply({
-				components: [view.nowplayingEmpty()],
-				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+			await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+			await interaction.editReply({
+				components: [await this.container.playerNotifier.idleView(interaction.guildId)],
+				flags: [MessageFlags.IsComponentsV2]
 			});
 			return;
 		}

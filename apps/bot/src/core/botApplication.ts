@@ -289,7 +289,6 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		});
 		container.stoppables.push(container.sponsorBlockService);
 		container.playlistPlayback = createPlaylistPlayback({
-			getPanelChannel: getOwnedPanelChannel,
 			audioService: container.audioService,
 			getAudio: () => container.audio,
 			logger: appLogger

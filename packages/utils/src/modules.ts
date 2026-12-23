@@ -25,7 +25,20 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'music_note',
 		description: '음성 채널에서 노래 재생, 대기열, 플레이리스트',
 		commands: ['music', 'play', 'skip', 'stop', 'nowplaying', 'queue', 'playlist', 'favorites'],
-		componentNamespaces: ['controller', 'filter', 'search', 'library', 'playlist-add', 'skip-vote', 'queue', 'panel'],
+		componentNamespaces: [
+			'controller',
+			'filter',
+			'search',
+			'library',
+			'playlist-add',
+			'skip-vote',
+			'queue',
+			'panel',
+			'recommend',
+			'track-save',
+			'added-track',
+			'play-retry'
+		],
 		messageFeatures: [{ id: 'music-channel', summary: '음악 고정 채널에 곡 이름이나 링크를 쓰면 바로 재생해요' }],
 		toggleable: true
 	},

@@ -16,7 +16,7 @@ async function fetchRecentTracks(deps: LavalinkDeps, logger: Logger<ILogObj>, gu
 	}
 }
 
-export async function buildIdlePanelView(deps: LavalinkDeps, logger: Logger<ILogObj>, guildId: string) {
+export async function buildIdlePanelView(deps: LavalinkDeps, logger: Logger<ILogObj>, guildId: string, { pinned = true }: { pinned?: boolean } = {}) {
 	const guild = await deps.guildService.getGuild(guildId);
 	const recent = await fetchRecentTracks(deps, logger, guildId);
 	return withGuildTheme(
@@ -24,8 +24,7 @@ export async function buildIdlePanelView(deps: LavalinkDeps, logger: Logger<ILog
 		async () => guild.themePreset,
 		() =>
 			panelIdleView({
-				inputMode: guild.panelInputMode === 'select' ? 'select' : 'play',
-				djRoleId: guild.djRoleId,
+				inputMode: !pinned ? null : guild.panelInputMode === 'select' ? 'select' : 'play',
 				recent,
 				dashboardUrl: lavalinkConfig(deps).dashboardUrl,
 				guildId

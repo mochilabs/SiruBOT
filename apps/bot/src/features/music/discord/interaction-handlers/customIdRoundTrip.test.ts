@@ -9,9 +9,14 @@ import { filterView } from '../views/filter.ts';
 import { settingsView, type SettingsMode } from '../views/settings.ts';
 import { crossfadeModal, jtcTemplateModal } from '../settings/modals.ts';
 import { SETTINGS_SCREENS, isChatToolsSubpage, isMusicSubpage } from '../settings/types.ts';
-import { searchResults } from '../views/search.ts';
+import { searchResults, songSearchModal } from '../views/search.ts';
 import { playlistLibraryView } from '../views/playlist.ts';
-import { askPlaylistAdd } from '../views/play.ts';
+import { addedTrackCard, askPlaylistAdd, trackChoicesView } from '../views/play.ts';
+import { panelIdleView } from '../views/panelIdle.ts';
+import SongSearchButtonHandler from './songSearchButton.ts';
+import SongSearchFormHandler from './songSearchForm.ts';
+import { decodeQueueButtonId, decodeQueueFormId } from '../utils/queueViewId.ts';
+import { queueEmpty, queueMoveModal } from '../views/queue.ts';
 import { voteSkip } from '../views/skip.ts';
 import PlayerMenuHandler from './playerMenu.ts';
 import PlayerFormsHandler from './playerForms.ts';
@@ -20,6 +25,7 @@ import { recommendView } from '../views/recommend.ts';
 import { recentTracksView } from '../views/recentTracks.ts';
 import { trackSaveView } from '../views/trackSave.ts';
 import {
+	addedTrackId,
 	controllerId,
 	filterId,
 	libraryId,
@@ -121,6 +127,45 @@ describe('player menu custom ids', () => {
 		expect(ids(trackSaveView(TRACK, targets).toJSON()).map((id) => trackSaveId.decode(id)?.action)).toEqual(['pick', 'create']);
 		const recent = [{ id: 't1', title: '곡', artist: '가수', playedAt: new Date(0) }];
 		expect(ids(recentTracksView(recent).toJSON()).map((id) => panelId.decode(id)?.action)).toEqual(['recent']);
+	});
+});
+
+describe('song search and queue custom ids', () => {
+	const inputIds = (modal: { toJSON(): unknown }) => ids(modal.toJSON());
+
+	it('the search button and its form are claimed by their own handlers only', () => {
+		const button = new SongSearchButtonHandler(ctx, ctx);
+		const form = new SongSearchFormHandler(ctx, ctx);
+		const [formId, field] = inputIds(songSearchModal());
+		expect(claims(button as never, searchId.encode('open'))).toBe(true);
+		expect(claims(form as never, searchId.encode('open'))).toBe(false);
+		expect([claims(button as never, formId!), claims(form as never, formId!)]).toEqual([false, true]);
+		expect(searchId.decode(field!)?.action).toBe('query');
+	});
+
+	it('the idle player view opens the search form, the recent menu and the library', () => {
+		const recent = [{ id: 't1', title: '곡', artist: '가수', url: 'https://music/1' }];
+		const rendered = ids(panelIdleView({ inputMode: null, recent, dashboardUrl: null, guildId: 'g' }).toJSON());
+		expect(rendered.map((id) => panelId.decode(id)?.action ?? searchId.decode(id)?.action)).toEqual(['recent', 'open', 'playlist']);
+	});
+
+	it('queue forms and the empty queue render decodable ids', () => {
+		const view = { ownerId: '111111111111111111', page: 1, token: 'v1.0.abc' };
+		expect(decodeQueueFormId(inputIds(queueMoveModal(view, 20))[0]!)).toMatchObject({ action: 'moveForm' });
+		const empty = ids(queueEmpty({ ownerId: view.ownerId, canRecommend: true }).toJSON());
+		expect(empty.map((id) => decodeQueueButtonId(id)?.action)).toEqual(['add', 'recommend']);
+	});
+
+	it('the added track card shows only the buttons that can work', () => {
+		const props = { track: TRACK, queued: true, position: 1 };
+		const actions = (canChange: boolean, canCancel: boolean) =>
+			ids(addedTrackCard(props, { canChange, canCancel }).toJSON()).map((id) => addedTrackId.decode(id)?.action);
+		expect(actions(true, true)).toEqual(['change', 'favorite', 'cancel']);
+		expect(actions(false, false)).toEqual(['favorite']);
+		const choices = (tracks: never[]) =>
+			ids(trackChoicesView({ query: 'q', tracks, platform: 'ytsearch' }).toJSON()).map((id) => addedTrackId.decode(id)?.action);
+		expect(choices([TRACK])).toEqual(['pick', 'platform']);
+		expect(choices([])).toEqual(['platform']);
 	});
 });
 

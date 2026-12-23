@@ -60,8 +60,7 @@ export class FavoritesCommand extends Command {
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 		await this.container.playlistService.getOrCreateFavoritesPlaylist(interaction.user.id);
 		const sub = interaction.options.getSubcommand(true);
-		if (sub === 'list' || sub === 'remove')
-			return openPlaylistPanel(interaction, { name: '즐겨찾기', page: interaction.options.getInteger('page') ?? 1 });
+		if (sub === 'list' || sub === 'remove') return openPlaylistPanel(interaction);
 		if (sub === 'add') {
 			const current = this.container.audio.getPlayer(interaction.guildId)?.queue.current;
 			if (!current || !('encoded' in current))

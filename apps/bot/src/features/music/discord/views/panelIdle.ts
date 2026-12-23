@@ -1,6 +1,7 @@
-import { createContainer, createSeparator, emoji } from '@sirubot/utils';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, TextDisplayBuilder } from 'discord.js';
-import { panelId } from '../customIds.ts';
+import { createContainer, emoji } from '@sirubot/utils';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
+import { truncateText } from '../../../../lib/text.ts';
+import { panelId, searchId } from '../customIds.ts';
 
 export interface PanelRecentTrack {
 	id: string;
@@ -10,48 +11,34 @@ export interface PanelRecentTrack {
 }
 
 export interface PanelIdleOptions {
-	inputMode: 'play' | 'select';
-	djRoleId: string | null;
+	/** 고정 패널이면 채널에 글을 썼을 때의 동작을 알려줘요. */
+	inputMode: 'play' | 'select' | null;
 	recent: PanelRecentTrack[];
 	dashboardUrl: string | null;
 	guildId: string;
 }
 
-export function panelIdleView(options: PanelIdleOptions) {
-	const usage = `이 채널에 **곡 제목이나 링크**를 입력하면 ${options.inputMode === 'select' ? '검색 결과 5개 중 골라서' : '바로'} 재생해요.`;
-	const settings = [
-		`${emoji('cd')} DJ 역할: ${options.djRoleId ? `<@&${options.djRoleId}>` : '없음'}`,
-		`${emoji('inbox_tray')} 입력: ${options.inputMode === 'select' ? '선택 재생' : '즉시 재생'}`
-	].join(' · ');
+const INPUT_HINTS = {
+	play: '-# 이 채널에 곡 제목이나 링크만 써도 재생돼요.',
+	select: '-# 이 채널에 곡 제목을 쓰면 검색 결과 5개에서 고를 수 있어요.'
+} as const;
 
-	const container = createContainer().addTextDisplayComponents(
-		new TextDisplayBuilder().setContent(
-			[
-				`### ${emoji('pin')} 재생 중인 곡이 없어요`,
-				usage,
-				`-# ${settings}`,
-				'-# 재생이 시작되면 이 메시지가 지금 재생 중인 곡으로 바뀌어요.'
-			].join('\n')
-		)
-	);
+export function panelIdleView({ inputMode, recent, dashboardUrl, guildId }: PanelIdleOptions) {
+	const lines = [
+		'### 재생 중인 곡이 없어요',
+		recent.length > 0 ? '최근 들은 곡을 고르거나 노래를 찾아보세요.' : '노래를 찾아 첫 곡을 틀어 보세요.',
+		inputMode && INPUT_HINTS[inputMode]
+	];
+	const container = createContainer().addTextDisplayComponents((text) => text.setContent(lines.filter(Boolean).join('\n')));
 
-	if (options.recent.length > 0) {
-		container.addSeparatorComponents(createSeparator().setDivider(false));
-		container.addTextDisplayComponents(
-			new TextDisplayBuilder().setContent(
-				[
-					`**${emoji('scroll')} 최근 재생한 곡**`,
-					...options.recent.map((track, index) => `-# ${index + 1}. ${track.title.slice(0, 60)} — ${track.artist.slice(0, 30)}`)
-				].join('\n')
-			)
-		);
+	if (recent.length > 0) {
 		const select = new StringSelectMenuBuilder()
 			.setCustomId(panelId.encode('recent'))
-			.setPlaceholder('최근 곡 다시 재생')
+			.setPlaceholder('다시 들을 곡을 골라요')
 			.addOptions(
-				options.recent.map((track) => ({
-					label: track.title.slice(0, 100),
-					description: track.artist.slice(0, 100) || undefined,
+				recent.map((track) => ({
+					label: truncateText(track.title, 100),
+					description: truncateText(track.artist, 100) || undefined,
 					value: track.id
 				}))
 			);
@@ -59,21 +46,21 @@ export function panelIdleView(options: PanelIdleOptions) {
 	}
 
 	const buttons = [
+		new ButtonBuilder().setCustomId(searchId.encode('open')).setLabel('노래 찾기').setEmoji(emoji('mag')).setStyle(ButtonStyle.Primary),
 		new ButtonBuilder()
 			.setCustomId(panelId.encode('playlist'))
-			.setLabel('내 플레이리스트 불러오기')
-			.setEmoji(emoji('scroll'))
+			.setLabel('내 플레이리스트')
+			.setEmoji(emoji('folder'))
 			.setStyle(ButtonStyle.Secondary)
 	];
-	if (options.dashboardUrl) {
+	if (dashboardUrl) {
 		buttons.push(
 			new ButtonBuilder()
-				.setURL(`${options.dashboardUrl}/servers/${options.guildId}`)
+				.setURL(`${dashboardUrl}/servers/${guildId}`)
 				.setLabel('대시보드 열기')
 				.setEmoji(emoji('globe'))
 				.setStyle(ButtonStyle.Link)
 		);
 	}
-	container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
-	return container;
+	return container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
 }

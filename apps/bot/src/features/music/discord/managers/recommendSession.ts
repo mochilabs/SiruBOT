@@ -14,7 +14,11 @@ import { recommendView } from '../views/recommend.ts';
 
 const RECOMMEND_COUNT = 5;
 
-export async function openRecommendations(interaction: StringSelectMenuInteraction<'cached'>, player: CustomPlayer, reference: Track): Promise<void> {
+export async function openRecommendations(
+	interaction: ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>,
+	player: CustomPlayer,
+	reference: Track
+): Promise<void> {
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 	const shown = new Set<string>();
 	const search = async () => {

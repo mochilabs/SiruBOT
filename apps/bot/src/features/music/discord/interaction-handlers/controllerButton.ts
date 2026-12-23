@@ -2,9 +2,10 @@ import { controllerId } from '../customIds.ts';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ButtonInteraction } from 'discord.js';
-import { queueEmpty, queueList, QUEUE_PAGE_SIZE } from '../views/queue.ts';
+import { queueScreen } from '../utils/queueScreen.ts';
+import { saveToFavorites } from '../utils/favorites.ts';
 import type { RepeatMode, Track } from 'lavalink-client';
-import { stop } from '../views/stop.ts';
+import { stop, stopConfirmation, STOP_CONFIRM_MIN_QUEUED } from '../views/stop.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { updateControllerOrFail } from '../utils/controllerRefresh.ts';
@@ -17,9 +18,6 @@ import { checkDJOrAlone } from '../utils/permissionCheck.ts';
 import { listenerIdsOf, showVoteSkip } from '../managers/voteSkip.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from '@sirubot/utils/playerLimits';
-import { josa } from '../../../../lib/josa.ts';
-
-const STOP_CONFIRM_MIN_QUEUED = 5;
 
 type ControllerButtonId = NonNullable<ReturnType<typeof controllerId.decode>>;
 
@@ -202,14 +200,9 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		await interaction.deferUpdate();
 		const queued = getUserQueuedTracks(player).length;
 		if (queued >= STOP_CONFIRM_MIN_QUEUED) {
-			const result = await confirmInFollowUp(interaction, {
-				title: '재생을 멈추고 대기열을 비울까요?',
-				body: `대기열에 담긴 곡 ${queued}곡이 모두 사라지고 되돌릴 수 없어요.`,
-				confirmLabel: '멈추고 비우기',
-				cancelLabel: '계속 들을래요'
-			});
+			const result = await confirmInFollowUp(interaction, stopConfirmation(queued));
 			if (!result.confirmed) return;
-			await result.finish(notice(`${emoji('stop')} 재생을 멈췄어요.`));
+			await result.finish(stop());
 		}
 		await this.container.music.stop(actorFromMember(interaction.member));
 		try {
@@ -250,9 +243,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		const outcome = await this.container.voteSkip.request({
 			requestId: interaction.id,
 			actor: actorFromMember(interaction.member),
-			listenerIds: listenerIdsOf(interaction.member),
-			force: false,
-			to: null
+			listenerIds: listenerIdsOf(interaction.member)
 		});
 		if (outcome.kind !== 'vote-started') return;
 		const { voteId, votes, requiredVotes, djCanForce } = outcome;
@@ -261,19 +252,9 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	}
 
 	private async handleQueueView(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
-		const tracks = getUserQueuedTracks(player);
-		if (tracks.length === 0) {
-			await interaction.reply({
-				flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-				components: [queueEmpty()]
-			});
-			return;
-		}
-
-		const totalPages = Math.ceil(tracks.length / QUEUE_PAGE_SIZE);
 		await interaction.reply({
-			components: [queueList({ player, page: 1, totalPages, authorId: interaction.user.id })],
-			flags: [MessageFlags.IsComponentsV2]
+			components: [queueScreen(player, { ownerId: interaction.user.id })],
+			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
 		});
 	}
 
@@ -321,13 +302,6 @@ export default class ControllerButtonHandler extends InteractionHandler {
 			});
 			return;
 		}
-		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-		await this.container.playlistService.getOrCreateFavoritesPlaylist(interaction.user.id);
-		await this.container.playlistService.addTrack(interaction.user.id, '즐겨찾기', current);
-		await interaction.editReply({
-			components: [notice(`${emoji('heart')} **${current.info.title}**${josa(current.info.title, '을/를')} 즐겨찾기에 추가했어요.`)],
-			flags: [MessageFlags.IsComponentsV2],
-			allowedMentions: { parse: [] }
-		});
+		await saveToFavorites(interaction, current);
 	}
 }

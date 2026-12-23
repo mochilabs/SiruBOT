@@ -22,7 +22,7 @@ export function resolveQueueSelection(player: Player, value: string): number {
 	if (!match || match[2] !== queueVersion(player) || position < 1 || position > getUserQueuedTracks(player).length) {
 		throw new UserError({
 			identifier: 'queue_selection_changed',
-			message: `${emoji('error')} 대기열이 바뀌었거나 선택 시간이 지났어요. /대기열 목록을 새로 열거나 곡 선택지를 다시 골라 주세요. 아무 곡도 변경하지 않았어요.`,
+			message: `${emoji('error')} 그사이 대기열이 바뀌었어요. 목록에서 곡을 다시 골라 주세요.`,
 			context: { ephemeral: true }
 		});
 	}

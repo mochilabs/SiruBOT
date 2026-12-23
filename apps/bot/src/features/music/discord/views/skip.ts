@@ -61,16 +61,6 @@ export function trackRelatedSkipped({ track }: trackSkippedProps) {
 	return containerComponent;
 }
 
-export function trackSkippedTo({ track, to }: trackSkippedProps & { to: number }) {
-	const containerComponent = createContainer();
-	addTextWithThumbnail(
-		containerComponent,
-		`${emoji('arrow_forward')} ${to}번째 곡으로 건너뛰었어요.\n### ${formatTrack(track, formatOptions)}`,
-		track.info.artworkUrl
-	);
-	return containerComponent;
-}
-
 type trackSkippedByVoteProps = trackSkippedProps & Pick<voteSkipProps, 'votes'>;
 
 export function trackSkippedByVote({ track, votes }: trackSkippedByVoteProps) {

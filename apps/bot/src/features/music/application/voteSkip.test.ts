@@ -69,8 +69,6 @@ function request(overrides: Partial<VoteSkipRequest> = {}): VoteSkipRequest {
 		requestId: '100000000000000001',
 		actor: actor(),
 		listenerIds: crowd(5),
-		force: false,
-		to: null,
 		...overrides
 	};
 }
@@ -99,7 +97,7 @@ describe('request: 바로 건너뛰기 분기 (투표 없음)', () => {
 	it('요청자 본인이 튼 곡이면 투표 없이 건너뛰어요', async () => {
 		const { service, skipApproved } = harness({ snapshot: snapshot({ current: { identifier: 't', requesterId: 'requester' } }) });
 		await expect(service.request(request({ listenerIds: crowd(5) }))).resolves.toEqual({ kind: 'skipped', by: 'requester' });
-		expect(skipApproved).toHaveBeenCalledExactlyOnceWith('g1', undefined);
+		expect(skipApproved).toHaveBeenCalledExactlyOnceWith('g1');
 	});
 
 	it('봇이 요청한 곡(봇 ID)은 여럿이 듣고 있어도 추천곡으로 바로 건너뛰어요', async () => {
@@ -129,7 +127,7 @@ describe('request: 바로 건너뛰기 분기 (투표 없음)', () => {
 			snapshot: snapshot({ current: { identifier: 't', requesterId: BOT_ID }, queueLength: 0, userQueuedCount: 0 })
 		});
 		await expect(service.request(request())).resolves.toEqual({ kind: 'skipped', by: 'related' });
-		expect(skipApproved).toHaveBeenCalledExactlyOnceWith('g1', undefined);
+		expect(skipApproved).toHaveBeenCalledExactlyOnceWith('g1');
 	});
 
 	it('빈 대기열에서 사용자 곡이면 건너뛸 노래가 없다고 거절하고 건너뛰지 않아요', async () => {
@@ -164,81 +162,20 @@ describe('request: 투표 시작', () => {
 });
 
 describe('request: 강제 스킵과 곡 번호 (DJ 게이트)', () => {
-	it('DJ 역할이 없으면 누구나 강제 스킵할 수 있어요', async () => {
-		const { service, skipApproved } = harness({ djRoleId: null });
-		await expect(service.request(request({ force: true, listenerIds: crowd(5) }))).resolves.toEqual({ kind: 'skipped', by: 'forced' });
-		expect(skipApproved).toHaveBeenCalledOnce();
+	it('DJ 역할을 정한 서버에서는 DJ와 관리자가 투표 없이 건너뛰어요', async () => {
+		for (const who of [actor({ roleIds: new Set(['dj']) }), actor({ isAdministrator: true })]) {
+			const { service, skipApproved } = harness({ djRoleId: 'dj' });
+			await expect(service.request(request({ actor: who }))).resolves.toEqual({ kind: 'skipped', by: 'dj' });
+			expect(skipApproved).toHaveBeenCalledOnce();
+		}
 	});
 
-	it('DJ 역할이 있으면 보유자나 관리자만 강제 스킵할 수 있어요', async () => {
-		const denied = harness({ djRoleId: 'dj' });
-		const error = await rejection(denied.service.request(request({ force: true })));
-		expect(error.kind).toBe('forbidden');
-		expect(error.userMessage).toBe(VOTE_SKIP_MESSAGES.noPermission());
-		expect(denied.skipApproved).not.toHaveBeenCalled();
-
-		const dj = harness({ djRoleId: 'dj' });
-		await expect(dj.service.request(request({ force: true, actor: actor({ roleIds: new Set(['dj']) }) }))).resolves.toEqual({
-			kind: 'skipped',
-			by: 'forced'
-		});
-
-		const admin = harness({ djRoleId: 'dj' });
-		await expect(admin.service.request(request({ force: true, actor: actor({ isAdministrator: true }) }))).resolves.toEqual({
-			kind: 'skipped',
-			by: 'forced'
-		});
-	});
-
-	it('서버 관리(ManageGuild)만으로는 강제 스킵 권한이 없어요 (기존 규칙 유지)', async () => {
-		const { service } = harness({ djRoleId: 'dj' });
-		await expect(service.request(request({ force: true, actor: actor({ canManageGuild: true }) }))).rejects.toBeInstanceOf(AppError);
-	});
-
-	it('DJ 게이트는 곡 번호 검증보다 먼저 거절해요', async () => {
-		const { service, skipApproved } = harness({ djRoleId: 'dj' });
-		const error = await rejection(service.request(request({ to: 1 })));
-		expect(error.kind).toBe('forbidden');
+	it('DJ 역할이 없는 서버에서는 관리자도 투표를 열어요', async () => {
+		const { service, skipApproved } = harness();
+		await expect(service.request(request({ actor: actor({ isAdministrator: true }) }))).resolves.toMatchObject({ kind: 'vote-started' });
 		expect(skipApproved).not.toHaveBeenCalled();
 	});
 
-	it('강제 스킵 + 빈 대기열의 추천곡은 추천곡으로 정리해요', async () => {
-		const { service, skipApproved } = harness({
-			snapshot: snapshot({ current: { identifier: 't', requesterId: BOT_ID }, queueLength: 0, userQueuedCount: 0 })
-		});
-		await expect(service.request(request({ force: true, actor: actor({ isAdministrator: true }) }))).resolves.toEqual({
-			kind: 'skipped',
-			by: 'related'
-		});
-		expect(skipApproved).toHaveBeenCalledExactlyOnceWith('g1', undefined);
-	});
-
-	it('강제 스킵 + 빈 대기열의 사용자 곡은 건너뛸 노래가 없다고 거절해요', async () => {
-		const { service, skipApproved } = harness({ snapshot: snapshot({ queueLength: 0, userQueuedCount: 0 }) });
-		const error = await rejection(service.request(request({ force: true, actor: actor({ isAdministrator: true }) })));
-		expect(error.userMessage).toBe(VOTE_SKIP_MESSAGES.noMoreTracks());
-		expect(skipApproved).not.toHaveBeenCalled();
-	});
-
-	it('곡 번호를 주면 그 번호로 건너뛰어요', async () => {
-		const { service, skipApproved } = harness({ snapshot: snapshot({ queueLength: 2, userQueuedCount: 2 }) });
-		await expect(service.request(request({ to: 2, actor: actor({ isAdministrator: true }) }))).resolves.toEqual({
-			kind: 'skipped-to',
-			to: 2
-		});
-		expect(skipApproved).toHaveBeenCalledExactlyOnceWith('g1', { to: 2 });
-	});
-
-	it('사용자 대기곡 수를 넘는 번호는 거절해요', async () => {
-		const { service, skipApproved } = harness({ snapshot: snapshot({ queueLength: 2, userQueuedCount: 1 }) });
-		const error = await rejection(service.request(request({ to: 2, actor: actor({ isAdministrator: true }) })));
-		expect(error.kind).toBe('not_found');
-		expect(error.userMessage).toBe(VOTE_SKIP_MESSAGES.invalidIndex());
-		expect(skipApproved).not.toHaveBeenCalled();
-	});
-});
-
-describe('request: 예열 정리 실패 (fail-closed)', () => {
 	it('mixer 정리가 실패하면 건너뛰지 않고 재시도 안내(unavailable)로 바꿔요', async () => {
 		const { service } = harness({
 			skipApproved: async () => {

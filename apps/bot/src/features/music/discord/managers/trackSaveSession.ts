@@ -4,11 +4,10 @@ import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import type { Track } from 'lavalink-client';
 import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
-import { josa } from '../../../../lib/josa.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { libraryId, trackSaveId } from '../customIds.ts';
-import { playlistModalView } from '../views/playlist.ts';
+import { playlistCreateInput, playlistCreateModal } from '../views/playlist.ts';
 import { trackSaveView, type SaveTarget } from '../views/trackSave.ts';
 import { playlistErrorMessage } from './playlistSession.ts';
 
@@ -34,13 +33,13 @@ export async function openTrackSave(interaction: StringSelectMenuInteraction<'ca
 		await container.playlistService.addTrack(userId, name, track);
 		session.settle();
 		const title = truncateText(track.info.title, 100);
-		await show([notice(`${emoji('success')} **${title}**${josa(title, '을/를')} **${name}**에 담았어요.`)]);
+		await show([notice(`${emoji('inbox_tray')} **${name}**에 담았어요 · ${title}`)]);
 	};
 	const showError = (error: unknown) => show([trackSaveView(track, targets, `${emoji('error')} ${playlistErrorMessage(error, SAVE_FAILED)}`)]);
 
 	const createAndSave = async (button: ButtonInteraction<'cached'>, session: ComponentSession) => {
 		const formId = libraryId.encode('form', { formId: randomUUID() });
-		await button.showModal(playlistModalView(formId, true));
+		await button.showModal(playlistCreateModal(formId));
 		const submitted = await button
 			.awaitModalSubmit({ time: 120_000, filter: (submission) => submission.user.id === userId && submission.customId === formId })
 			.catch(() => null);
@@ -48,10 +47,8 @@ export async function openTrackSave(interaction: StringSelectMenuInteraction<'ca
 		await submitted.deferUpdate();
 		if (session.settled) return;
 		try {
-			const playlist = await container.playlistService.createPlaylist(
-				userId,
-				submitted.fields.getTextInputValue(libraryId.encode('formValue'))
-			);
+			const { name, description } = playlistCreateInput(submitted);
+			const playlist = await container.playlistService.createPlaylist(userId, name, description);
 			await save(playlist.name, session);
 		} catch (error) {
 			await showError(error);

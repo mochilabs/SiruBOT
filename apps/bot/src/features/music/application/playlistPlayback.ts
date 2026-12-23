@@ -1,5 +1,7 @@
 import type { LavalinkManager, Player, Track } from 'lavalink-client';
+import { emoji } from '@sirubot/utils';
 import { AppError, type ErrorKind } from '../../../lib/appError.ts';
+import { MUSIC_ACCESS_MESSAGES } from './access.ts';
 import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
 import { lookupSource } from './source.ts';
 import type { AudioService } from './audioService.ts';
@@ -16,7 +18,6 @@ export type PlaylistPlaybackContext = {
 };
 
 export interface PlaylistPlaybackDeps {
-	getPanelChannel: (guildId: string) => Promise<string | null>;
 	audioService: AudioService;
 	getAudio: () => LavalinkManager<CustomPlayer>;
 	logger?: { warn(message: string): void };
@@ -78,11 +79,11 @@ async function playSavedTracks(
 	};
 	const checkVoice = () => {
 		const voice = context.member.voice;
-		if (!voice.channelId) return deny('forbidden', '먼저 음성 채널에 들어가 주세요. 목록 관리는 음성 입장 없이도 할 수 있어요.');
+		if (!voice.channelId) return deny('forbidden', MUSIC_ACCESS_MESSAGES.voiceRequired());
 		const existing = deps.getAudio().getPlayer(context.guildId);
 		if (existing?.voiceChannelId && existing.voiceChannelId !== voice.channelId)
-			return deny('forbidden', '봇과 같은 음성 채널에서 재생해 주세요.');
-		if (voice.deaf) return deny('forbidden', '헤드셋 음소거를 해제한 뒤 재생해 주세요.');
+			return deny('forbidden', MUSIC_ACCESS_MESSAGES.sameVoiceRequired());
+		if (voice.deaf) return deny('forbidden', `${emoji('volume_muted')} 헤드셋 소리가 꺼져 있어요. 소리를 켠 뒤 다시 눌러 주세요.`);
 		return voice.channelId;
 	};
 	const voiceChannelId = checkVoice();
@@ -90,8 +91,6 @@ async function playSavedTracks(
 	loading.add(context.guildId);
 	let handedOff = false;
 	try {
-		const textChannel = await deps.getPanelChannel(context.guildId);
-		if (textChannel && textChannel !== context.channelId) return deny('forbidden', `재생은 <#${textChannel}>에서 실행해 주세요.`);
 		if (!tracks.length) return deny('invalid_input', '목록이 비어 있어요. 먼저 곡을 추가해 주세요.');
 		const node = deps.getAudio().nodeManager.leastUsedNodes('players')[0];
 		if (!node) return deny('unavailable', '지금 음악 서버에 연결할 수 없어요. 목록은 그대로 유지돼요.');
@@ -134,7 +133,7 @@ async function playSavedTracks(
 			await deps.audioService.ensurePlayback(player);
 		} catch {
 			return outcome(
-				`${summary}\n재생 시작에 실패했어요. 곡은 이미 추가됐으니 전체 목록을 다시 추가하지 말고 /음악 재개를 실행해 주세요.`,
+				`${summary}\n재생 시작에 실패했어요. 곡은 이미 추가됐으니 목록을 다시 추가하지 말고 플레이어의 재생 버튼을 눌러 주세요.`,
 				false
 			);
 		}
