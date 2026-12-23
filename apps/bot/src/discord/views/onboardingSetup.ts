@@ -35,7 +35,6 @@ function dashboardLink(options: OnboardingSetupOptions, intent: OnboardingIntent
 	return new ButtonBuilder()
 		.setURL(`${options.dashboardUrl}/servers/${options.guildId}?tab=${intent.dashboardTab}&from=onboarding`)
 		.setLabel('대시보드에서 마저 하기')
-		.setEmoji(emoji('globe'))
 		.setStyle(ButtonStyle.Link);
 }
 
@@ -84,7 +83,7 @@ function addSection(container: ContainerBuilder, intent: OnboardingIntent, optio
 			row.addComponents(
 				new ButtonBuilder()
 					.setCustomId(onboardingId.encode('ai-toggle', { enabled: turnOn ? 'on' : 'off' }))
-					.setLabel(turnOn ? '서버 전체 AI 대화 켜기' : '서버 전체 AI 대화 끄기')
+					.setLabel(turnOn ? 'AI 대화 켜기' : 'AI 대화 끄기')
 					.setStyle(turnOn ? ButtonStyle.Success : ButtonStyle.Secondary)
 			);
 		}

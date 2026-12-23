@@ -47,20 +47,10 @@ export function panelIdleView({ inputMode, recent, dashboardUrl, guildId }: Pane
 
 	const buttons = [
 		new ButtonBuilder().setCustomId(searchId.encode('open')).setLabel('노래 찾기').setEmoji(emoji('mag')).setStyle(ButtonStyle.Primary),
-		new ButtonBuilder()
-			.setCustomId(panelId.encode('playlist'))
-			.setLabel('내 플레이리스트')
-			.setEmoji(emoji('folder'))
-			.setStyle(ButtonStyle.Secondary)
+		new ButtonBuilder().setCustomId(panelId.encode('playlist')).setLabel('내 플레이리스트').setStyle(ButtonStyle.Secondary)
 	];
 	if (dashboardUrl) {
-		buttons.push(
-			new ButtonBuilder()
-				.setURL(`${dashboardUrl}/servers/${guildId}`)
-				.setLabel('대시보드 열기')
-				.setEmoji(emoji('globe'))
-				.setStyle(ButtonStyle.Link)
-		);
+		buttons.push(new ButtonBuilder().setURL(`${dashboardUrl}/servers/${guildId}`).setLabel('대시보드').setStyle(ButtonStyle.Link));
 	}
 	return container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
 }

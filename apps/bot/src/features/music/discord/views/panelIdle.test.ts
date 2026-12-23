@@ -30,7 +30,7 @@ describe('panelIdleView', () => {
 	});
 
 	it('대시보드 URL이 있을 때만 링크 버튼을 보여요', () => {
-		expect(json({})).not.toContain('대시보드 열기');
+		expect(json({})).not.toContain('대시보드');
 		expect(json({ dashboardUrl: 'https://d.example' })).toContain('https://d.example/servers/123');
 	});
 
