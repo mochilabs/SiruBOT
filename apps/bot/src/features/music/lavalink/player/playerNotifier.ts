@@ -100,6 +100,11 @@ export class PlayerNotifier implements Stoppable {
 				return;
 			}
 
+			if (interaction && (await this.panelIsElsewhere(player.guildId, interaction.channelId))) {
+				await this.replySnapshot(player, interaction, options.volume);
+				return;
+			}
+
 			const pinnedPanel = interaction ? null : await fetchPinnedPanelMessage(this.deps, player);
 			if (pinnedPanel) {
 				if (player.controller && player.controller.id !== pinnedPanel.id) await this.removeController(player);
@@ -185,6 +190,22 @@ export class PlayerNotifier implements Stoppable {
 				throw error;
 			}
 		}
+	}
+
+	private async panelIsElsewhere(guildId: string, channelId: string): Promise<boolean> {
+		const panelChannelId = await guildChannels.getPanelChannel(this.deps.guildService, guildId).catch(() => null);
+		return Boolean(panelChannelId) && panelChannelId !== channelId;
+	}
+
+	/** 고정 패널이 다른 채널에 있으면 패널은 그대로 두고, 명령어를 쓴 채널에는 지금 상태만 보여줘요. */
+	private async replySnapshot(player: CustomPlayer, interaction: ChatInputCommandInteraction, volume: number): Promise<void> {
+		const { components } = await buildControllerCardPayload(this.deps, player, {
+			volume: player.volume ?? volume,
+			textChannelId: interaction.channelId
+		});
+		const payload = { components: [components], allowedMentions: { roles: [], users: [] } };
+		if (interaction.deferred || interaction.replied) await interaction.editReply({ ...payload, flags: [MessageFlags.IsComponentsV2] });
+		else await interaction.reply({ ...payload, flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications] });
 	}
 
 	public async stop(): Promise<void> {

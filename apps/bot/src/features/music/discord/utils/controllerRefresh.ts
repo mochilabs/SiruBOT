@@ -27,6 +27,8 @@ async function refreshController(interaction: ControllerInteraction, player: Cus
 		});
 		if (player.messageId === interaction.message.id) {
 			player.controller = updated;
+		} else {
+			container.playerNotifier.updateController(player);
 		}
 		return true;
 	} catch (error) {

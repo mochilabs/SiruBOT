@@ -174,6 +174,22 @@ describe('non-blocking player notifications', () => {
 		expect(interaction.fetchReply).not.toHaveBeenCalled();
 	});
 
+	it('keeps the pinned panel and the player channel when the command runs in another channel', async () => {
+		mocks.pinned.mockResolvedValue('channel');
+		const current = player();
+		const panel = message('panel');
+		current.controller = panel as unknown as Message;
+		current.messageId = 'panel';
+		const editReply = vi.fn().mockResolvedValue(message('reply'));
+		const interaction = { channelId: 'elsewhere', deferred: true, editReply } as unknown as ChatInputCommandInteraction;
+
+		await new PlayerNotifier(deps).sendController(current, interaction);
+
+		expect(editReply).toHaveBeenCalledOnce();
+		expect(panel.delete).not.toHaveBeenCalled();
+		expect(current).toMatchObject({ messageId: 'panel', textChannelId: 'channel' });
+	});
+
 	it('uses the callback message for a direct reply without an extra fetch', async () => {
 		const reply = vi.fn().mockResolvedValue({ resource: { message: message('slash') } });
 		const interaction = { deferred: false, replied: false, reply, fetchReply: vi.fn(), channelId: 'channel' };
