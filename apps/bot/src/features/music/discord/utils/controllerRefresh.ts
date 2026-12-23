@@ -6,7 +6,7 @@ import { thrownCode } from '../../../../lib/thrownError.ts';
 import { buildControllerView } from '../../lavalink/player/controllerPayload.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 
-export type ControllerInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
+type ControllerInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
 
 /** 누른 플레이어 메시지를 지금 상태로 다시 그려요. 인터랙션에는 응답하지 않아요. */
 export async function redrawController(interaction: ControllerInteraction, player: CustomPlayer): Promise<void> {

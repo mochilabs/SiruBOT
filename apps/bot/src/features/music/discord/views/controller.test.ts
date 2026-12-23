@@ -1,3 +1,4 @@
+import { ButtonStyle } from 'discord.js';
 import { emptyFilterState } from '@sirubot/utils/audioFilters';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
@@ -116,11 +117,11 @@ describe('controllerView action rows', () => {
 		mocks.chapterIndex.mockReturnValue(null);
 	});
 
-	it('아이콘 버튼 한 줄, 더 보기 메뉴, 대기열 버튼을 늘 보여요', () => {
+	it('아이콘 버튼 두 줄, 더 보기 메뉴, 대기열 버튼을 늘 보여요', () => {
 		const rows = actionRows(controllerJson());
 
 		expectValidActionRows(rows);
-		expect(rows.map((row) => row.length)).toEqual([5, 1, 1]);
+		expect(rows.map((row) => row.length)).toEqual([5, 5, 1, 1]);
 		expect(rows.at(-1)!.map((button) => button.custom_id)).toEqual(['controller:v1:queueView']);
 	});
 
@@ -129,9 +130,9 @@ describe('controllerView action rows', () => {
 		const rows = actionRows(controllerJson({ player: player({ chapters: CHAPTERS, chaptersTrackIdentifier: 'vid' }) }));
 
 		expectValidActionRows(rows);
-		expect(rows).toHaveLength(4);
-		expect(rows[1]!.map((menu) => menu.custom_id)).toEqual(['controller:v1:chapterPick']);
-		const menu = rows[1]![0] as PlainComponent & { options: { label: string; value: string }[]; placeholder: string };
+		expect(rows).toHaveLength(5);
+		expect(rows[2]!.map((menu) => menu.custom_id)).toEqual(['controller:v1:chapterPick']);
+		const menu = rows[2]![0] as PlainComponent & { options: { label: string; value: string }[]; placeholder: string };
 		expect(menu.options).toEqual([expect.objectContaining({ label: '1. 1장', value: '0:0:vid' })]);
 		expect(menu.placeholder).toBe('현재 1/1: 1장');
 	});
@@ -181,14 +182,25 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts.some((text) => text.includes('(00:30 / 03:00)'))).toBe(true);
 	});
 
-	it('제목이 맨 위에 크게, 아티스트는 그 아래 작게 나와요', () => {
+	it('재생 중인 채널, 제목, 아티스트 순서로 나와요', () => {
 		const texts = collectTexts(controllerJson());
 		expect(texts).toHaveLength(1);
-		expect(texts[0]!.split('\n').slice(0, 2)).toEqual(['### [테스트 곡](https://example.com/track)', '-# artist 아티스트']);
+		expect(texts[0]!.split('\n').slice(0, 3)).toEqual([
+			'-# <#voice-channel>에서 재생 중',
+			'**[테스트 곡](https://example.com/track)**',
+			'-# artist 아티스트'
+		]);
 	});
 
-	it('신청한 사람을 재생 중인 채널 옆에 보여요', () => {
-		expect(collectTexts(controllerJson()).join('\n')).toContain('\n-# <#voice-channel>에서 재생 중 · user <@user-1>\n');
+	it('신청한 사람 옆에 다음 곡을 보여요', () => {
+		const lastLine = (tracks: unknown[]) =>
+			collectTexts(controllerJson({ player: player({ queue: { current: TRACK, previous: [], tracks } }) }))[0]!
+				.split('\n')
+				.at(-1);
+		const next = { info: { title: '다음에 나올 노래' }, requester: { id: 'user-2' } };
+		const clip = { info: { title: '낭독' }, requester: { id: 'chat_tts_clip' } };
+		expect(lastLine([])).toBe('-# user <@user-1>');
+		expect(lastLine([clip, next])).toBe('-# user <@user-1>  arrow_forward 다음에 나올 노래');
 	});
 
 	it('대시보드 주소가 있을 때만 웹 플레이어 버튼을 보여요', () => {
@@ -199,18 +211,9 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(actionRows(controllerJson()).at(-1)).toHaveLength(1);
 	});
 
-	it('섞기는 두 곡 이상일 때만, 자동재생은 지금 상태의 반대로 메뉴에 보여요', () => {
-		const labels = (autoplay: boolean) =>
-			(actionRows(controllerJson({ autoplay }))[1]![0] as unknown as { options: { label: string }[] }).options.map((option) => option.label);
-		expect(labels(false)).not.toContain('대기열 섞기');
-		expect(labels(false)).toContain('추천 곡 자동재생 켜기');
-		mocks.queued.mockReturnValue([TRACK, TRACK]);
-		expect(labels(true)).toEqual(expect.arrayContaining(['대기열 섞기', '추천 곡 자동재생 끄기']));
-	});
-
 	it.each([
-		['related_track', '재생 중 · sparkle 추천 곡'],
-		['chat_tts_clip', '재생 중 · 채팅 TTS']
+		['related_track', '-# sparkle 추천 곡'],
+		['chat_tts_clip', '-# 채팅 TTS']
 	])('봇이 넣은 곡(%s)은 멘션 대신 종류를 보여요', (id, line) => {
 		const track = { ...TRACK, requester: { id } };
 		mocks.nowPlaying.mockReturnValue(track);
@@ -222,7 +225,7 @@ describe('controllerView 라벨·타이틀', () => {
 	it('짧은 URL이면 타이틀에 원본 링크를 건다', () => {
 		const texts = collectTexts(controllerJson());
 
-		expect(texts.some((text) => text.includes(`### [테스트 곡](https://example.com/track)`))).toBe(true);
+		expect(texts.some((text) => text.includes(`**[테스트 곡](https://example.com/track)**`))).toBe(true);
 	});
 
 	it('URL이 너무 길면 타이틀 링크를 걸지 않는다', () => {
@@ -231,7 +234,7 @@ describe('controllerView 라벨·타이틀', () => {
 
 		const texts = collectTexts(controllerJson());
 
-		expect(texts.some((text) => text.includes(`### 테스트 곡`))).toBe(true);
+		expect(texts.some((text) => text.includes(`**테스트 곡**`))).toBe(true);
 		expect(texts.some((text) => text.includes(longUri))).toBe(false);
 	});
 
@@ -240,21 +243,25 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts.some((text) => text.includes('■□□□□  (00:30 / 03:00)') || text.includes('■□□□□ (00:30 / 03:00)'))).toBe(true);
 	});
 
-	it('대기열, 반복, 볼륨, 자동재생의 지금 상태를 글로 보여요', () => {
-		mocks.queued.mockReturnValue([TRACK]);
-		mocks.remaining.mockReturnValue(60_000);
-		const texts = collectTexts(controllerJson({ player: player({ repeatMode: 'queue' }), autoplay: true })).join('\n');
-		expect(texts).toContain('대기열 1곡 (1분 남음)');
-		expect(texts).toContain('전체 반복');
-		expect(texts).toContain('50%');
-		expect(texts).toContain('자동재생 켜짐');
+	it('볼륨은 진행 시간 옆에, 대기열 곡 수는 버튼에 보여요', () => {
+		mocks.queued.mockReturnValue([TRACK, TRACK, TRACK]);
+		const json = controllerJson();
+		expect(collectTexts(json).join('\n')).toMatch(/03:00\) {2}volume_up 50%|03:00\) {2}\S+ 50%/);
+		expect(actionRows(json).at(-1)![0]).toMatchObject({ label: '대기열 3곡' });
+		mocks.queued.mockReturnValue([]);
+		expect(actionRows(controllerJson()).at(-1)![0]).toMatchObject({ label: '대기열' });
 	});
 
-	it('대기열이 비어도 상태를 글로 알려요', () => {
-		const texts = collectTexts(controllerJson()).join('\n');
-		expect(texts).toContain('대기열 비어 있음');
-		expect(texts).toContain('반복 꺼짐');
-		expect(texts).toContain('자동재생 꺼짐');
+	it('자동재생이 켜져 있으면 버튼이 파란색이에요', () => {
+		const autoplayButton = (autoplay: boolean) => actionRows(controllerJson({ autoplay }))[1]![3];
+		expect(autoplayButton(true)).toMatchObject({ custom_id: 'controller:v1:autoplay', style: ButtonStyle.Primary });
+		expect(autoplayButton(false)).toMatchObject({ style: ButtonStyle.Secondary });
+	});
+
+	it('필터를 안 켰으면 글은 다섯 줄이고, 가운뎃점을 쓰지 않아요', () => {
+		const [text] = collectTexts(controllerJson());
+		expect(text!.split('\n')).toHaveLength(5);
+		expect(text).not.toContain('·');
 	});
 
 	it('track-repeat off 아이콘은 slash가 포함된 별도 앱 이모지를 사용한다', () => {
@@ -329,6 +336,11 @@ describe('controllerView customId round trip', () => {
 			{ action: 'next' },
 			{ action: 'stop' },
 			{ action: 'repeat', mode: 'off' },
+			{ action: 'volume', direction: 'down' },
+			{ action: 'volume', direction: 'up' },
+			{ action: 'shuffle' },
+			{ action: 'autoplay' },
+			{ action: 'favorite' },
 			{ action: 'chapterPick' },
 			{ action: 'more' },
 			{ action: 'queueView' }

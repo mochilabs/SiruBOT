@@ -118,7 +118,7 @@ describe('player menu custom ids', () => {
 	it('the menu and its forms are claimed by their own handlers only', () => {
 		const menu = new PlayerMenuHandler(ctx, ctx);
 		const forms = new PlayerFormsHandler(ctx, ctx);
-		const [menuId] = ids(playerMenuRow({ canShuffle: true, autoplay: false }).toJSON());
+		const [menuId] = ids(playerMenuRow().toJSON());
 		const choose = (value: string) => menu.parse({ customId: menuId, values: [value], inCachedGuild: () => true } as never);
 		expect(choose('lyrics').isSome()).toBe(true);
 		expect(choose('unknown').isSome()).toBe(false);

@@ -8,8 +8,6 @@ import { openLyrics } from '../managers/lyricsSession.ts';
 import { openRecommendations } from '../managers/recommendSession.ts';
 import { openTrackSave } from '../managers/trackSaveSession.ts';
 import { redrawController } from '../utils/controllerRefresh.ts';
-import { saveToFavorites } from '../utils/favorites.ts';
-import { shuffleQueue, toggleAutoplay } from '../utils/playerActions.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
 import { openRecentTracks } from '../utils/panelIdleActions.ts';
 import { filterView } from '../views/filter.ts';
@@ -42,7 +40,6 @@ export default class PlayerMenuHandler extends InteractionHandler {
 				await openRecentTracks(interaction);
 				return;
 			case 'lyrics':
-			case 'favorite':
 			case 'save':
 			case 'recommend': {
 				const current = player?.queue.current;
@@ -58,15 +55,6 @@ export default class PlayerMenuHandler extends InteractionHandler {
 				await this.openFilter(interaction);
 				return;
 			}
-			case 'shuffle':
-			case 'autoplay': {
-				if (!player) {
-					await replyGuardError(interaction, GUARD_MESSAGES.noPlayer);
-					return;
-				}
-				await (choice === 'shuffle' ? shuffleQueue : toggleAutoplay)(interaction);
-				return;
-			}
 			case 'seek':
 			case 'volume': {
 				const guarded = await guardPlayerAccess(interaction, player, GUARD_MESSAGES.djOnlyControl);
@@ -79,12 +67,11 @@ export default class PlayerMenuHandler extends InteractionHandler {
 
 	private async openForTrack(
 		interaction: StringSelectMenuInteraction<'cached'>,
-		choice: 'lyrics' | 'favorite' | 'save' | 'recommend',
+		choice: 'lyrics' | 'save' | 'recommend',
 		player: CustomPlayer,
 		current: Track
 	) {
-		if (choice === 'favorite') await saveToFavorites(interaction, current);
-		else if (choice === 'save') await openTrackSave(interaction, current);
+		if (choice === 'save') await openTrackSave(interaction, current);
 		else if (choice === 'recommend') await openRecommendations(interaction, player, current);
 		else {
 			await interaction.deferReply();
