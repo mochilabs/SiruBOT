@@ -242,7 +242,19 @@ export const queueRelatedUpfront = async (deps: LavalinkDeps, player: CustomPlay
 	}
 };
 
-export const addManualRecommendation = async (deps: LavalinkDeps, player: CustomPlayer, reference: Track, count: number): Promise<Track[]> => {
+export interface ManualRecommendationOptions {
+	requester: { id: string; username: string };
+	enqueue(tracks: Track[]): Promise<unknown>;
+}
+
+/** Someone asked for these tracks, so they carry that person as requester; only automatic picks are hidden and removable. */
+export const addManualRecommendation = async (
+	deps: LavalinkDeps,
+	player: CustomPlayer,
+	reference: Track,
+	count: number,
+	{ requester, enqueue }: ManualRecommendationOptions
+): Promise<Track[]> => {
 	const gid = String(player.guildId);
 	if (deps.relatedFetchInFlight.has(gid)) return [];
 
@@ -250,24 +262,25 @@ export const addManualRecommendation = async (deps: LavalinkDeps, player: Custom
 	const operation = async (): Promise<Track[]> => {
 		if (!reference.info.identifier || !isYouTubeSource(reference.info.sourceName)) return [];
 
-		const added: Track[] = [];
-		const pickedIds: string[] = [];
+		const picked: Track[] = [];
 		for (let i = 0; i < count; i++) {
-			const selected = await fetchRelatedCandidate(deps, player, reference, pickedIds);
+			const selected = await fetchRelatedCandidate(
+				deps,
+				player,
+				reference,
+				picked.map((track) => track.info.identifier)
+			);
 			if (!selected) break;
-
-			const activeEncoded = (player.queue.current as { encoded?: unknown } | null)?.encoded;
-			if (player.transitionState.stopByCommand || (player.queue.current && !isSameEncodedTrack(activeEncoded, referenceEncoded))) break;
-
-			await player.queue.add(selected);
-			pickedIds.push(selected.info.identifier);
-			added.push(selected);
+			selected.requester = requester;
+			picked.push(selected);
 		}
 
-		if (added.length > 0 && player.playing) {
-			await deps.mixerService.preloadUpcoming(player).catch(() => null);
-		}
-		return added;
+		const activeEncoded = (player.queue.current as { encoded?: unknown } | null)?.encoded;
+		const movedOn = player.queue.current !== null && !isSameEncodedTrack(activeEncoded, referenceEncoded);
+		if (picked.length === 0 || player.transitionState.stopByCommand || movedOn) return [];
+
+		await enqueue(picked);
+		return picked;
 	};
 
 	// Shares the Promise<Track | null> in-flight guard with queueRelatedUpfront and autoPlayRelated.

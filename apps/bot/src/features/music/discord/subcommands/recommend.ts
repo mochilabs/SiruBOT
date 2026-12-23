@@ -53,7 +53,10 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 
 	await interaction.deferReply();
 
-	const added = await addManualRecommendation(container.lavalink, player, current, count);
+	const added = await addManualRecommendation(container.lavalink, player, current, count, {
+		requester: { id: interaction.user.id, username: interaction.user.username },
+		enqueue: (tracks) => container.audioService.enqueueTrack(player, tracks)
+	});
 
 	if (added.length === 0) {
 		await interaction.editReply({
