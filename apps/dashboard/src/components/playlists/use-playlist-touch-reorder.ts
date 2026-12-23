@@ -45,10 +45,14 @@ export function usePlaylistTouchReorder({
     }
   };
 
-  const clearTouchDrag = () => {
+  const cancelLongPress = () => {
     clearTouchTimer();
-    touchActiveRef.current = false;
     touchStartRef.current = null;
+  };
+
+  const clearTouchDrag = () => {
+    cancelLongPress();
+    touchActiveRef.current = false;
     setTouchDragIdx(null);
     setDragOverIdx(null);
   };
@@ -81,7 +85,13 @@ export function usePlaylistTouchReorder({
     setPendingMove({ from, to });
   };
 
+  const reorderingRef = useRef(reordering);
+  useEffect(() => {
+    reorderingRef.current = reordering;
+  });
+
   const beginTouchDrag = (idx: number) => {
+    if (reorderingRef.current) return;
     touchActiveRef.current = true;
     setTouchDragIdx(idx);
     setDragOverIdx(idx);
@@ -89,7 +99,8 @@ export function usePlaylistTouchReorder({
   };
 
   const handleTouchStart = (idx: number) => (e: React.TouchEvent) => {
-    if (e.touches.length !== 1) return;
+    if (reordering || e.touches.length !== 1) return;
+    if ((e.target as Element).closest("a, button, input, label")) return;
     const touch = e.touches[0]!;
     touchStartRef.current = { clientY: touch.clientY, clientX: touch.clientX };
     clearTouchTimer();
@@ -123,7 +134,10 @@ export function usePlaylistTouchReorder({
   };
 
   const handleTouchEnd = () => {
-    if (!touchActiveRef.current) return;
+    if (!touchActiveRef.current) {
+      cancelLongPress();
+      return;
+    }
     if (touchDragIdx !== null && dragOverIdx !== null && touchDragIdx !== dragOverIdx) {
       moveTrack(touchDragIdx, dragOverIdx);
     } else {
@@ -134,7 +148,7 @@ export function usePlaylistTouchReorder({
 
   const handleTouchCancel = () => {
     if (!touchActiveRef.current) {
-      clearTouchTimer();
+      cancelLongPress();
       return;
     }
     onDragEnd();

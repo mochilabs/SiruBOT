@@ -210,6 +210,33 @@ describe("플레이리스트 트랙 터치 드래그", () => {
     expect(drop.mock.calls[0][1]).toBe(1);
     expect(dragEnd).toHaveBeenCalledTimes(1);
   });
+
+  it("짧게 탭하고 손을 떼면 나중에 드래그가 시작되지 않아요", async () => {
+    await act(async () => { root.render(renderDetail(null)); });
+    const row = document.querySelector<HTMLDivElement>('[role="listitem"]')!;
+
+    await act(async () => {
+      row.dispatchEvent(touchEvent("touchstart", [{ clientX: 10, clientY: 10 }]));
+      vi.advanceTimersByTime(100);
+      row.dispatchEvent(touchEvent("touchend", []));
+    });
+    await act(async () => { vi.advanceTimersByTime(500); });
+
+    expect(dragStart).not.toHaveBeenCalled();
+    const move = touchEvent("touchmove", [{ clientX: 10, clientY: 70 }]);
+    await act(async () => { row.dispatchEvent(move); });
+    expect(move.defaultPrevented).toBe(false);
+  });
+
+  it("제목 링크를 길게 눌러도 드래그가 시작되지 않아요", async () => {
+    await act(async () => { root.render(renderDetail(null)); });
+    const link = document.querySelector<HTMLAnchorElement>('[role="listitem"] a')!;
+
+    await act(async () => { link.dispatchEvent(touchEvent("touchstart", [{ clientX: 10, clientY: 10 }])); });
+    await act(async () => { vi.advanceTimersByTime(300); });
+
+    expect(dragStart).not.toHaveBeenCalled();
+  });
 });
 
 describe("플레이리스트 여러 곡 선택", () => {
