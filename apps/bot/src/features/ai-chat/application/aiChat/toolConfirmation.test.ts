@@ -388,6 +388,6 @@ describe('AI 도구 effect 표', () => {
 	it('기억 저장·삭제 요약은 카테고리와 대상 문구를 포함해요', () => {
 		const registry = createAiTools(STUB_DEPS);
 		expect(registry.describeCall('memory_save', JSON.stringify({ category: 'facts', content: '부산 거주' }))).toContain('기억 저장');
-		expect(registry.describeCall('memory_forget', JSON.stringify({ match: '부산' }))).toContain('기억 삭제');
+		expect(registry.describeCall('memory_forget', JSON.stringify({ match: '부산' }))).toContain('기억과 최근 대화에서 삭제');
 	});
 });

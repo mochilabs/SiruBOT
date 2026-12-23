@@ -125,13 +125,73 @@ describe('AiMemoryService 승격', () => {
 		['모두 지웠으면', { longTerm: null, shortTerm: [], shortTermSummary: null }],
 		['계정 데이터를 지워 행이 없으면', null],
 		['장기 기억만 지웠으면', { longTerm: null, shortTerm: [turn('하나', 1)], shortTermSummary: null }],
-		['단기 기억만 지웠으면', { longTerm: FILE, shortTerm: [], shortTermSummary: null }]
+		['단기 기억만 지웠으면', { longTerm: FILE, shortTerm: [], shortTermSummary: null }],
+		['대화 하나만 지웠으면', { longTerm: FILE, shortTerm: [turn('둘', 2)], shortTermSummary: '옛 요약' }],
+		['요약만 지웠으면', { longTerm: FILE, shortTerm: [turn('하나', 1), turn('둘', 2)], shortTermSummary: null }]
 	])('모델이 답하는 사이 %s 결과를 버린다', async (_name, current) => {
-		findUnique.mockResolvedValueOnce({ longTerm: FILE, shortTerm: [turn('하나', 1)], shortTermSummary: null });
+		findUnique.mockResolvedValueOnce({ longTerm: FILE, shortTerm: [turn('하나', 1), turn('둘', 2)], shortTermSummary: '옛 요약' });
 		const snapshot = (await service().readForPromotion('user'))!;
 		findUnique.mockResolvedValue(current);
 		const promoted = { entries: [{ category: 'facts' as const, text: '서울에서 일함' }], summary: '요약' };
 		expect(await service().applyPromotion('user', snapshot, promoted)).toBeNull();
+		expect(upsert).not.toHaveBeenCalled();
+	});
+});
+
+describe('AiMemoryService 승격 중 턴이 밀려난 경우', () => {
+	it('새 턴 때문에 오래된 턴이 밀려나도 결과를 저장한다', async () => {
+		findUnique.mockReset();
+		upsert.mockReset();
+		const turns = Array.from({ length: 9 }, (_, index) => turn(`질문 ${index}`, index));
+		findUnique.mockResolvedValueOnce({ longTerm: FILE, shortTerm: turns.slice(0, 8), shortTermSummary: null });
+		const service = new AiMemoryService({ db, logger });
+		const snapshot = (await service.readForPromotion('user'))!;
+		findUnique.mockResolvedValue({ longTerm: FILE, shortTerm: turns.slice(1), shortTermSummary: null });
+		expect(await service.applyPromotion('user', snapshot, { entries: [], summary: '요약' })).toBe(0);
+		expect(upsert.mock.calls[0]![0].update.shortTerm).toEqual([turns[8]]);
+	});
+});
+
+describe('AiMemoryService 문구로 잊기', () => {
+	const stored = {
+		longTerm: '# MEMORY.md\n\n## Facts\n- 부산 거주 (2026-10-01 확인)\n- 재즈 선호\n\n## Preferences\n\n## Commitments',
+		shortTerm: [turn('나 부산  거주 중이야', 1), { ...turn('내가 어디 살지?', 2), a: '부산 거주라고 하셨어요' }, turn('노래 추천해줘', 3)],
+		shortTermSummary: '사용자는 부산 거주 중이고 재즈를 좋아해요.'
+	};
+	const service = () => new AiMemoryService({ db, logger });
+	const written = () => upsert.mock.calls[0]![0].update;
+
+	beforeEach(() => {
+		upsert.mockReset();
+		findUnique.mockReset().mockResolvedValue(stored);
+	});
+
+	it.each(['부산 거주', '부산 거주 (2026-10-01 확인)'])('"%s"가 나온 최근 대화와 요약도 함께 지운다', async (match) => {
+		expect(await service().forgetFact('user', match)).toEqual({
+			entries: ['부산 거주 (2026-10-01 확인)'],
+			turns: 2,
+			summaryCleared: true
+		});
+		expect(written().longTerm).not.toContain('부산');
+		expect(written().longTerm).toContain('재즈 선호');
+		expect(written().shortTerm.map(({ q }: { q: string }) => q)).toEqual(['노래 추천해줘']);
+		expect(written().shortTermSummary).toBeNull();
+	});
+
+	it('패널에서 고른 항목도 최근 대화와 요약에서 함께 지운다', async () => {
+		expect(await service().forgetExact('user', 'facts', '부산 거주 (2026-10-01 확인)')).toBe(true);
+		expect(written().shortTerm).toHaveLength(1);
+		expect(written().shortTermSummary).toBeNull();
+	});
+
+	it('장기 기억에 없고 최근 대화에만 있어도 지운다', async () => {
+		expect(await service().forgetFact('user', '노래 추천')).toEqual({ entries: [], turns: 1, summaryCleared: false });
+		expect(written()).not.toHaveProperty('longTerm');
+		expect(written()).not.toHaveProperty('shortTermSummary');
+	});
+
+	it('어디에도 없으면 아무것도 쓰지 않는다', async () => {
+		expect(await service().forgetFact('user', '없는 말')).toEqual({ entries: [], turns: 0, summaryCleared: false });
 		expect(upsert).not.toHaveBeenCalled();
 	});
 });

@@ -65,7 +65,8 @@ describe('MixerService v2 Protocol Tests', () => {
 	describe('skip to a queued track', () => {
 		const queued = (id: string) =>
 			({ encoded: id, info: { identifier: id }, requester: { id: 'u1' }, userData: { uid: `uid-${id}` } }) as unknown as Track;
-		const queuePlayer = (...tracks: Track[]) => ({ ...fakePlayer(), queue: { current: queued('now'), tracks, previous: [] } }) as unknown as CustomPlayer;
+		const queuePlayer = (...tracks: Track[]) =>
+			({ ...fakePlayer(), queue: { current: queued('now'), tracks, previous: [] } }) as unknown as CustomPlayer;
 
 		it.each([
 			['a position past the end', 4, undefined, 'not_found'],
