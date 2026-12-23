@@ -165,7 +165,7 @@ function requesterLabel(track: Track): string | null {
 	const id = (track.requester as { id?: string } | undefined)?.id;
 	if (id === RELATED_TRACK_REQUESTER_ID) return `${emoji('sparkle')} 추천 곡`;
 	if (id === TTS_CLIP_REQUESTER_ID) return '채팅 TTS';
-	return id ? `신청 <@${id}>` : null;
+	return id ? `${emoji('user')} <@${id}>` : null;
 }
 
 function progressLine(player: Player, track: Track | null): string | null {

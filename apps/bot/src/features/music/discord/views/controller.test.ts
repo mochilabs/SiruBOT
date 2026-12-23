@@ -174,7 +174,7 @@ describe('controllerView 라벨·타이틀', () => {
 	it('신청한 사람을 마지막 줄 끝에 보여요', () => {
 		const texts = collectTexts(controllerJson()).join('\n');
 		expect(texts).toContain('\n아티스트\n');
-		expect(texts.endsWith('자동재생 꺼짐 · 신청 <@user-1>')).toBe(true);
+		expect(texts.endsWith('자동재생 꺼짐 · user <@user-1>')).toBe(true);
 	});
 
 	it('여백이 생기는 제목 문법 없이 한 덩어리로 보여요', () => {
