@@ -12,6 +12,5 @@ export const TOOL_DENIED_OUTPUT = JSON.stringify({ status: 'denied', error: '사
 /** `tainted` means text the requester did not write (web pages, other members' messages) is in the conversation. */
 export function requiresConfirmation(effect: AiToolEffect | undefined, tainted: boolean): boolean {
 	if (effect === 'settings') return true;
-	if (effect === 'music' || effect === 'memory') return tainted;
-	return false;
+	return effect === 'memory' && tainted;
 }

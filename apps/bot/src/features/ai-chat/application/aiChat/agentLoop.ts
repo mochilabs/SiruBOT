@@ -168,7 +168,10 @@ export async function runChatTurn(
 		for (const toolCall of result.toolCalls) {
 			throwIfCancelled();
 			const effect = deps.tools.getEffect(toolCall.name);
-			if (requiresConfirmation(effect, externalContentSeen) || deps.tools.needsConfirm(toolCall.name, toolCall.arguments, { knownUrls })) {
+			if (
+				requiresConfirmation(effect, externalContentSeen) ||
+				deps.tools.needsConfirm(toolCall.name, toolCall.arguments, { knownUrls, tainted: externalContentSeen })
+			) {
 				// 확인을 받기 전에는 도구를 실행하지 않아요. 확인 수단이 없거나 실패해도 거절로 봐요 (fail-closed).
 				const approved = await askConfirmation(deps, options.confirmToolCall, {
 					toolName: toolCall.name,

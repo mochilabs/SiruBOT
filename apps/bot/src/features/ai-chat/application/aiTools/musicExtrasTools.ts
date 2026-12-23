@@ -17,6 +17,7 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 	const musicRemoveTool: AiTool = {
 		name: 'music_remove',
 		effect: 'music',
+		needsConfirm: (_args, { tainted }) => tainted,
 		summarize: (args) => `대기열 ${inlineValue(args.position)}번 곡 삭제`,
 		description: '대기열에서 특정 위치의 곡을 삭제해요. position은 music_queue에서 확인한 1-based 번호예요.',
 		properties: {
