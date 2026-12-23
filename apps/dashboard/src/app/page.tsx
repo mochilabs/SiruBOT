@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 export default async function Home() {
 	const tracks = await getHomeTopTracks();
 	return (
-		<main className="w-full relative isolate min-h-[calc(100svh-var(--navbar-h))]">
+		<main className="-mt-(--navbar-h) w-full relative isolate min-h-svh">
 			<DiscordEmbedLink name="home" />
 			<HomeJsonLd />
 			<HomeTracksProvider tracks={tracks}>

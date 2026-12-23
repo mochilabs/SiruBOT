@@ -67,9 +67,9 @@ const SERVER: readonly ChapterFeature[] = [
 export function FeaturesSection() {
 	return (
 		<div id="features">
-			<FeatureChapter name="음악" title="음악은 끊기지 않게" features={MUSIC} />
-			<FeatureChapter name="AI 채팅" title="채팅방에 AI 친구가 생겨요" features={CHAT} reverse />
-			<FeatureChapter name="서버 꾸미기" title="우리 서버답게 꾸며요" features={SERVER} />
+			<FeatureChapter name="음악" title="음악은 끊기지 않게" features={MUSIC} surface="alt" />
+			<FeatureChapter name="AI 채팅" title="채팅방에 AI 친구가 생겨요" features={CHAT} reverse surface="ambient" />
+			<FeatureChapter name="서버 꾸미기" title="우리 서버답게 꾸며요" features={SERVER} surface="alt" />
 		</div>
 	);
 }

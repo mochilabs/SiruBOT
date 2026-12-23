@@ -92,7 +92,7 @@ function BentoStage({ reducedMotion }: { reducedMotion: boolean }) {
 	const tileProps = (category: Category) => ({ category, active: inView, reduced: reducedMotion });
 
 	return (
-		<section ref={ref} className="border-t border-border-subtle py-12 sm:py-16">
+		<section ref={ref} className="home-band-alt border-t border-border-subtle py-12 sm:py-16">
 			<div className="mx-auto w-full max-w-7xl px-(--page-margin)">
 				<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl lg:text-[3.5rem]">봇은 시루 하나면 돼요</h2>
 				<p className="mt-3 max-w-2xl break-keep text-base font-medium leading-relaxed text-muted-foreground sm:text-lg lg:text-xl">
