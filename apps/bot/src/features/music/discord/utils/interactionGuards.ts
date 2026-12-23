@@ -1,10 +1,10 @@
 import { emoji } from '@sirubot/utils';
-import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type ModalSubmitInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import { errorView } from '../../../../lib/errorView.ts';
 import { checkDJOrAlone, checkInBotVoice } from './permissionCheck.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 
-type ControllerInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
+type ControllerInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'> | ModalSubmitInteraction<'cached'>;
 
 export const GUARD_MESSAGES = {
 	notInSameVoice: '봇과 같은 음성 채널에 있어야 사용할 수 있어요.',

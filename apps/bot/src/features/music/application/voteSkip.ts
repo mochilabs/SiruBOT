@@ -43,7 +43,7 @@ export interface VoteSkipRequest {
 export type VoteSkipOutcome =
 	| { kind: 'skipped'; by: 'requester' | 'alone' | 'forced' | 'related' }
 	| { kind: 'skipped-to'; to: number }
-	| { kind: 'vote-started'; voteId: string; votes: number; requiredVotes: number };
+	| { kind: 'vote-started'; voteId: string; votes: number; requiredVotes: number; djCanForce: boolean };
 
 export type VoteCastOutcome =
 	| { kind: 'closed' }
@@ -59,6 +59,7 @@ export interface VoteSummary {
 export interface VoteSkipService {
 	request(request: VoteSkipRequest): Promise<VoteSkipOutcome>;
 	castVote(voteId: string, userId: string): Promise<VoteCastOutcome>;
+	forceVote(voteId: string, actor: Actor): Promise<VoteCastOutcome>;
 	closeVote(voteId: string): VoteSummary | null;
 }
 
@@ -100,6 +101,30 @@ export function createVoteSkip(deps: VoteSkipDeps): VoteSkipService {
 
 	function isRequestedByBot(requesterId: string | null, botUserId: string | undefined): boolean {
 		return requesterId !== null && (requesterId === botUserId || requesterId === deps.relatedRequesterId);
+	}
+
+	function findOpenVote(voteId: string): ActiveVote | null {
+		const vote = activeVotes.get(voteId);
+		// 과반 처리 중인 투표에는 표를 더 받지 않아요 (건너뛰기는 한 번만).
+		if (!vote || vote.passing) return null;
+		const snapshot = deps.playback(vote.guildId);
+		if (!snapshot?.connected || snapshot.current?.identifier !== vote.trackIdentifier) {
+			activeVotes.delete(voteId);
+			return null;
+		}
+		return vote;
+	}
+
+	async function passVote(voteId: string, vote: ActiveVote): Promise<VoteCastOutcome> {
+		vote.passing = true;
+		try {
+			await deps.music.skipApproved(vote.guildId);
+		} catch (error) {
+			vote.passing = false;
+			throw error;
+		}
+		activeVotes.delete(voteId);
+		return { kind: 'passed', votes: vote.voterIds.size, requiredVotes: vote.requiredVotes };
 	}
 
 	async function skipEmptyQueue(guildId: string, requesterId: string | null, botUserId: string | undefined): Promise<VoteSkipOutcome> {
@@ -154,20 +179,13 @@ export function createVoteSkip(deps: VoteSkipDeps): VoteSkipService {
 				requiredVotes,
 				passing: false
 			});
-			return { kind: 'vote-started', voteId: requestId, votes: 1, requiredVotes };
+			const djCanForce = (await deps.getDjRoleId(actor.guildId)) !== null;
+			return { kind: 'vote-started', voteId: requestId, votes: 1, requiredVotes, djCanForce };
 		},
 
 		async castVote(voteId, userId) {
-			const vote = activeVotes.get(voteId);
+			const vote = findOpenVote(voteId);
 			if (!vote) return { kind: 'closed' };
-			// 과반 처리 중인 투표에는 표를 더 받지 않아요 (건너뛰기는 한 번만).
-			if (vote.passing) return { kind: 'closed' };
-
-			const snapshot = deps.playback(vote.guildId);
-			if (!snapshot?.connected || snapshot.current?.identifier !== vote.trackIdentifier) {
-				activeVotes.delete(voteId);
-				return { kind: 'closed' };
-			}
 			if (vote.voterIds.has(userId)) return { kind: 'rejected', message: VOTE_SKIP_MESSAGES.alreadyVoted() };
 			if (!vote.listenerIds.has(userId)) return { kind: 'rejected', message: VOTE_SKIP_MESSAGES.notInVoice() };
 
@@ -175,17 +193,21 @@ export function createVoteSkip(deps: VoteSkipDeps): VoteSkipService {
 			const votes = vote.voterIds.size;
 			if (votes < vote.requiredVotes) return { kind: 'counted', votes, requiredVotes: vote.requiredVotes };
 
-			vote.passing = true;
 			try {
-				await deps.music.skipApproved(vote.guildId);
+				return await passVote(voteId, vote);
 			} catch (error) {
-				// 실패하면 투표를 다시 열고 이 표도 빼요. 그래야 방금 누른 사람이 다시 눌러 재시도할 수 있어요.
-				vote.passing = false;
+				// 이 표를 빼야 방금 누른 사람이 다시 눌러 재시도할 수 있어요.
 				vote.voterIds.delete(userId);
 				throw error;
 			}
-			activeVotes.delete(voteId);
-			return { kind: 'passed', votes, requiredVotes: vote.requiredVotes };
+		},
+
+		async forceVote(voteId, actor) {
+			if (!findOpenVote(voteId)) return { kind: 'closed' };
+			const djRoleId = await deps.getDjRoleId(actor.guildId);
+			if (!canForce(actor, djRoleId)) return { kind: 'rejected', message: VOTE_SKIP_MESSAGES.noPermission() };
+			const vote = findOpenVote(voteId);
+			return vote ? passVote(voteId, vote) : { kind: 'closed' };
 		},
 
 		closeVote(voteId) {

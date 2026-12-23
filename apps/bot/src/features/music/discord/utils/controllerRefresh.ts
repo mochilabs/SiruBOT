@@ -8,23 +8,25 @@ import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 
 type ControllerInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
 
-/** 컨트롤러 메시지를 지금 상태로 다시 그려요. 메시지나 인터랙션이 만료됐으면 false. */
+/** 누른 플레이어 메시지를 지금 상태로 다시 그려요. 인터랙션에는 응답하지 않아요. */
+export async function redrawController(interaction: ControllerInteraction, player: CustomPlayer): Promise<void> {
+	const components = await buildControllerView(container.lavalink, player, player.volume);
+	const updated = await interaction.message.edit({
+		components: [components],
+		attachments: [],
+		flags: [MessageFlags.IsComponentsV2],
+		allowedMentions: { roles: [], users: [] }
+	});
+	if (player.messageId === interaction.message.id) player.controller = updated;
+	else container.playerNotifier.updateController(player);
+}
+
+/** 메시지나 인터랙션이 만료됐으면 false. */
 async function refreshController(interaction: ControllerInteraction, player: CustomPlayer): Promise<boolean> {
 	try {
 		// 채널 설정 조회가 끝나기 전에 interaction을 ACK해 Discord의 3초 제한을 피한다.
 		if (!interaction.deferred) await interaction.deferUpdate();
-		const components = await buildControllerView(container.lavalink, player, player.volume);
-		const updated = await interaction.message.edit({
-			components: [components],
-			attachments: [],
-			flags: [MessageFlags.IsComponentsV2],
-			allowedMentions: { roles: [], users: [] }
-		});
-		if (player.messageId === interaction.message.id) {
-			player.controller = updated;
-		} else {
-			container.playerNotifier.updateController(player);
-		}
+		await redrawController(interaction, player);
 		return true;
 	} catch (error) {
 		const code = thrownCode(error);

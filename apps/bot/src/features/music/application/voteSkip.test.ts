@@ -156,7 +156,8 @@ describe('request: 투표 시작', () => {
 			kind: 'vote-started',
 			voteId: '100000000000000001',
 			votes: 1,
-			requiredVotes: 3
+			requiredVotes: 3,
+			djCanForce: false
 		});
 		expect(skipApproved).not.toHaveBeenCalled();
 	});
@@ -247,6 +248,38 @@ describe('request: 예열 정리 실패 (fail-closed)', () => {
 		const error = await rejection(service.request(request({ listenerIds: crowd(1) })));
 		expect(error.kind).toBe('unavailable');
 		expect(error.userMessage).toBe(VOTE_SKIP_MESSAGES.mixerFailed());
+	});
+});
+
+describe('forceVote: DJ로 바로 넘기기', () => {
+	const VOTE = '100000000000000001';
+	const dj = actor({ userId: 'dj-user', roleIds: new Set(['dj']) });
+
+	it('DJ 역할을 정한 서버에서만 바로 넘기기를 알리고, DJ가 누르면 한 번만 건너뛰어요', async () => {
+		const { service, skipApproved } = harness({ djRoleId: 'dj' });
+		await expect(service.request(request({ listenerIds: crowd(5) }))).resolves.toMatchObject({ kind: 'vote-started', djCanForce: true });
+		await expect(service.forceVote(VOTE, dj)).resolves.toMatchObject({ kind: 'passed' });
+		await expect(service.forceVote(VOTE, dj)).resolves.toEqual({ kind: 'closed' });
+		expect(skipApproved).toHaveBeenCalledOnce();
+	});
+
+	it('DJ가 아니면 거절하고 투표는 이어져요', async () => {
+		const { service, skipApproved } = harness({ djRoleId: 'dj' });
+		await service.request(request({ listenerIds: crowd(5) }));
+		await expect(service.forceVote(VOTE, actor({ userId: 'm0' }))).resolves.toEqual({
+			kind: 'rejected',
+			message: VOTE_SKIP_MESSAGES.noPermission()
+		});
+		await expect(service.castVote(VOTE, 'm0')).resolves.toMatchObject({ kind: 'counted' });
+		expect(skipApproved).not.toHaveBeenCalled();
+	});
+
+	it('투표하던 곡이 이미 끝났으면 다음 곡을 넘기지 않아요', async () => {
+		const h = harness({ djRoleId: 'dj' });
+		await h.service.request(request({ listenerIds: crowd(5) }));
+		h.setState(snapshot({ current: { identifier: 'track-2', requesterId: 'someone-else' } }));
+		await expect(h.service.forceVote(VOTE, dj)).resolves.toEqual({ kind: 'closed' });
+		expect(h.skipApproved).not.toHaveBeenCalled();
 	});
 });
 

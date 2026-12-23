@@ -58,7 +58,7 @@ export function filterView({ state, presetOwner }: { state: PlayerFilterState; p
 
 	const toggleMenu = new StringSelectMenuBuilder()
 		.setCustomId(filterId.encode('select'))
-		.setPlaceholder('적용할 효과를 선택하세요')
+		.setPlaceholder('효과를 골라요')
 		.setMinValues(0)
 		.setMaxValues(FILTER_TOGGLES.length)
 		.addOptions(
@@ -74,7 +74,7 @@ export function filterView({ state, presetOwner }: { state: PlayerFilterState; p
 
 	const eqMenu = new StringSelectMenuBuilder()
 		.setCustomId(filterId.encode('eq'))
-		.setPlaceholder('이퀄라이저 프리셋을 선택하세요')
+		.setPlaceholder('이퀄라이저를 골라요')
 		.addOptions(
 			BUILTIN_EQ_PRESETS.map((preset) => ({
 				label: preset.label,
@@ -87,7 +87,7 @@ export function filterView({ state, presetOwner }: { state: PlayerFilterState; p
 	if (presetOwner && presetOwner.presets.length > 0) {
 		const userEqMenu = new StringSelectMenuBuilder()
 			.setCustomId(filterId.encode('userEq', { owner: presetOwner.userId }))
-			.setPlaceholder('내 EQ 프리셋을 선택하세요')
+			.setPlaceholder('내 이퀄라이저를 골라요')
 			.addOptions(
 				presetOwner.presets.map((preset) => ({
 					label: preset.name.slice(0, 100),
@@ -98,12 +98,13 @@ export function filterView({ state, presetOwner }: { state: PlayerFilterState; p
 		containerComponent.addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(userEqMenu));
 	}
 
+	if (isFilterStateEmpty(state)) return containerComponent;
+
 	const resetButton = new ButtonBuilder()
 		.setCustomId(filterId.encode('reset'))
 		.setLabel('필터 초기화')
 		.setEmoji(emoji('repeat'))
-		.setStyle(ButtonStyle.Danger)
-		.setDisabled(isFilterStateEmpty(state));
+		.setStyle(ButtonStyle.Secondary);
 	containerComponent.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(resetButton));
 
 	return containerComponent;

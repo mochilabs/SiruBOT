@@ -106,11 +106,11 @@ describe('controllerView action rows', () => {
 		mocks.chapterIndex.mockReturnValue(null);
 	});
 
-	it('아이콘 버튼 두 줄과 대기열 버튼을 늘 보여요', () => {
+	it('아이콘 버튼 두 줄, 더 보기 메뉴, 대기열 버튼을 늘 보여요', () => {
 		const rows = actionRows(controllerJson());
 
 		expectValidActionRows(rows);
-		expect(rows.map((row) => row.length)).toEqual([5, 5, 1]);
+		expect(rows.map((row) => row.length)).toEqual([5, 5, 1, 1]);
 		expect(rows.at(-1)!.map((button) => button.custom_id)).toEqual(['controller:v1:queueView']);
 	});
 
@@ -119,7 +119,7 @@ describe('controllerView action rows', () => {
 		const rows = actionRows(controllerJson({ player: player({ chapters: CHAPTERS, chaptersTrackIdentifier: 'vid' }) }));
 
 		expectValidActionRows(rows);
-		expect(rows).toHaveLength(4);
+		expect(rows).toHaveLength(5);
 		expect(rows[2]!.map((menu) => menu.custom_id)).toEqual(['controller:v1:chapterPick']);
 		const menu = rows[2]![0] as PlainComponent & { options: { label: string; value: string }[]; placeholder: string };
 		expect(menu.options).toEqual([expect.objectContaining({ label: '1. 1장', value: '0:0:vid' })]);
@@ -302,6 +302,7 @@ describe('controllerView customId round trip', () => {
 			{ action: 'autoplay' },
 			{ action: 'favorite' },
 			{ action: 'chapterPick' },
+			{ action: 'more' },
 			{ action: 'queueView' }
 		]);
 	});

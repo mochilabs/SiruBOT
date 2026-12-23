@@ -21,6 +21,7 @@ import { Player, Track } from 'lavalink-client';
 import { getUserQueuedTracks, remainingUntilQueueEnd } from '../../lavalink/autoPlayRelated.ts';
 import { describeFilterState } from './filter.ts';
 import { nextRepeatMode, repeatEmoji } from './repeat.ts';
+import { playerMenuRow } from './playerMenu.ts';
 import { controllerId } from '../customIds.ts';
 import { RELATED_TRACK_REQUESTER_ID, TTS_CLIP_REQUESTER_ID } from '../../lavalink/requester.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
@@ -94,6 +95,7 @@ export function controllerView({ player, volume, autoplay = false }: ControllerV
 	container.addActionRowComponents(playbackRow(player), soundRow(player, current));
 	const chapterRow = chapterSelectRow(player);
 	if (chapterRow) container.addActionRowComponents(chapterRow);
+	container.addActionRowComponents(playerMenuRow());
 	container.addActionRowComponents(queueRow());
 	return container;
 }

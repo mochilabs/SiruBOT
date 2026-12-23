@@ -5,7 +5,6 @@ import { emoji } from '@sirubot/utils';
 import {
 	AutocompleteInteraction,
 	ChatInputCommandInteraction,
-	GuildMember,
 	MessageFlags,
 	type SlashCommandOptionsOnlyBuilder,
 	SlashCommandSubcommandBuilder
@@ -13,7 +12,7 @@ import {
 import type { Track } from 'lavalink-client';
 import { actorFromMember } from '../../application/actor.ts';
 import * as skipView from '../views/skip.ts';
-import { showVoteSkip } from '../managers/voteSkip.ts';
+import { listenerIdsOf, showVoteSkip } from '../managers/voteSkip.ts';
 
 export const name = 'skip';
 export const ko = '건너뛰기';
@@ -65,11 +64,6 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 		});
 	}
 
-	const listenerIds = new Set(
-		voiceChannel.members
-			.filter((member: GuildMember) => !member.user.bot && member.voice.selfDeaf === false && member.voice.serverDeaf === false)
-			.keys()
-	);
 	const force = interaction.options.getBoolean('force') ?? false;
 	const selection = interaction.options.getString('to');
 	const to = selection ? resolveQueueSelection(player, selection) + 1 : null;
@@ -81,7 +75,7 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 	const outcome = await container.voteSkip.request({
 		requestId: interaction.id,
 		actor: actorFromMember(interaction.member),
-		listenerIds,
+		listenerIds: listenerIdsOf(interaction.member),
 		force,
 		to
 	});
@@ -107,6 +101,7 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 				voteId: outcome.voteId,
 				votes: outcome.votes,
 				requiredVotes: outcome.requiredVotes,
+				djCanForce: outcome.djCanForce,
 				currentTrack,
 				nextTrack: player.queue.tracks[0] as Track | undefined
 			});

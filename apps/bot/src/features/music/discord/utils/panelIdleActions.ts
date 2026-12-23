@@ -14,6 +14,9 @@ import { notice } from '../../../../lib/notice.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { panelId } from '../customIds.ts';
 import { josa } from '../../../../lib/josa.ts';
+import { recentTracksView } from '../views/recentTracks.ts';
+
+const RECENT_TRACK_LIMIT = 15;
 
 export async function openPlaylists(interaction: ButtonInteraction<'cached'>) {
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
@@ -54,30 +57,57 @@ export async function playPlaylist(interaction: StringSelectMenuInteraction<'cac
 	await interaction.editReply({ components: [notice(feedback)], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
 }
 
-export async function playRecent(interaction: StringSelectMenuInteraction<'cached'>) {
+export async function openRecentTracks(interaction: StringSelectMenuInteraction<'cached'>) {
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-	const track = await container.db.track.findUnique({ where: { id: interaction.values[0] } });
-	if (!track) throw new UserError({ identifier: 'track_missing', message: `${emoji('error')} 곡 정보를 찾을 수 없어요.` });
-	const result = await container.musicPlay.play(
-		actorFromMember(interaction.member),
-		{
-			query: track.url,
-			platform: 'ytsearch',
-			requester: { id: interaction.user.id, username: interaction.member.displayName },
-			textChannelId: interaction.channelId
-		},
-		{ kind: 'first' }
-	);
-	const queued = result.queued[0];
+	const recent = await container.trackService.getRecentGuildTracks(interaction.guildId, RECENT_TRACK_LIMIT);
 	await interaction.editReply({
-		components: [
-			notice(
-				`${emoji('success')} **${(queued?.info.title ?? track.title).slice(0, 100)}**${josa((queued?.info.title ?? track.title).slice(0, 100), '을/를')} ${result.wasIdle ? '재생해요' : '대기열에 추가했어요'}.`
-			)
-		],
+		components: [recent.length > 0 ? recentTracksView(recent) : notice(`${emoji('clock')} 이 서버에서 최근 들은 곡이 없어요.`)],
 		flags: [MessageFlags.IsComponentsV2],
 		allowedMentions: { parse: [] }
 	});
+}
+
+export async function playRecent(interaction: StringSelectMenuInteraction<'cached'>) {
+	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+	const found = await container.db.track.findMany({ where: { id: { in: interaction.values } } });
+	const tracks = interaction.values.map((id) => found.find((track) => track.id === id)).filter((track) => track !== undefined);
+	if (tracks.length === 0) throw new UserError({ identifier: 'track_missing', message: `${emoji('error')} 곡 정보를 찾을 수 없어요.` });
+
+	const titles: string[] = [];
+	let startedPlayback = false;
+	let firstError: unknown;
+	for (const track of tracks) {
+		try {
+			const result = await container.musicPlay.play(
+				actorFromMember(interaction.member),
+				{
+					query: track.url,
+					platform: 'ytsearch',
+					requester: { id: interaction.user.id, username: interaction.member.displayName },
+					textChannelId: interaction.channelId
+				},
+				{ kind: 'first' }
+			);
+			startedPlayback ||= result.wasIdle;
+			titles.push((result.queued[0]?.info.title ?? track.title).slice(0, 100));
+		} catch (error) {
+			firstError ??= error;
+		}
+	}
+	if (titles.length === 0) throw firstError;
+
+	await interaction.editReply({
+		components: [notice(`${emoji('success')} ${recentResultText(titles, tracks.length, startedPlayback)}`)],
+		flags: [MessageFlags.IsComponentsV2],
+		allowedMentions: { parse: [] }
+	});
+}
+
+function recentResultText(titles: string[], requested: number, startedPlayback: boolean): string {
+	const first = titles[0]!;
+	if (requested === 1) return `**${first}**${josa(first, '을/를')} ${startedPlayback ? '재생해요' : '대기열에 추가했어요'}.`;
+	const failed = requested - titles.length;
+	return `**${titles.length}곡**을 대기열에 추가했어요.${failed > 0 ? `\n-# ${failed}곡은 불러오지 못했어요.` : ''}`;
 }
 
 export async function replyPanelError(interaction: ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>, error: unknown) {

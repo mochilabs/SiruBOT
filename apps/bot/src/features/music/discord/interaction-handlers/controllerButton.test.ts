@@ -13,6 +13,7 @@ vi.mock('../../../../services/guildSettings/channels.ts', async (orig) => ({
 	...(await orig<Record<string, unknown>>()),
 	...{ getPanelChannel: mocks.pinned }
 }));
+vi.mock('../managers/voteSkip.ts', () => ({ showVoteSkip: mocks.showVote, listenerIdsOf: () => new Set(['user']) }));
 vi.mock('../../application/actor.ts', () => ({ actorFromMember: () => actor }));
 
 const mocks = vi.hoisted(() => ({
@@ -27,6 +28,8 @@ const mocks = vi.hoisted(() => ({
 	setRepeat: vi.fn(),
 	stop: vi.fn(),
 	skipNow: vi.fn(),
+	requestSkip: vi.fn(),
+	showVote: vi.fn(),
 	previous: vi.fn(),
 	seek: vi.fn()
 }));
@@ -37,6 +40,7 @@ vi.mock('@sapphire/framework', () => ({
 		none = () => ({ isSome: () => false });
 		container = {
 			audio: { getPlayer: mocks.getPlayer },
+			voteSkip: { request: mocks.requestSkip },
 			music: {
 				setVolume: mocks.setVolume,
 				pause: mocks.pause,
@@ -181,13 +185,35 @@ describe('controller button', () => {
 		await expect(handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'prev' })).rejects.toBe(refusal);
 	});
 
-	it('next button delegates skipping to the use case without checking DJ permission itself', async () => {
+	it('next button skips right away for a DJ', async () => {
 		const { edit, interaction, handler } = context();
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'next' });
 		expect(mocks.skipNow).toHaveBeenCalledExactlyOnceWith(actor);
-		expect(mocks.allowed).not.toHaveBeenCalled();
+		expect(mocks.requestSkip).not.toHaveBeenCalled();
 		expect(interaction.deferUpdate).toHaveBeenCalledOnce();
 		expect(edit).not.toHaveBeenCalled();
+	});
+
+	it('next button opens a vote for a listener without the DJ role', async () => {
+		mocks.allowed.mockResolvedValue(false);
+		mocks.requestSkip.mockResolvedValue({ kind: 'vote-started', voteId: '100000000000000001', votes: 1, requiredVotes: 2, djCanForce: true });
+		const { interaction, player, handler } = context();
+		const current = { info: { title: '곡' } };
+		Object.assign(player, { queue: { current, tracks: [], previous: [] } });
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'next' });
+		expect(mocks.skipNow).not.toHaveBeenCalled();
+		expect(mocks.showVote).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ currentTrack: current, requiredVotes: 2, djCanForce: true })
+		);
+	});
+
+	it('next button from another voice channel neither skips nor votes', async () => {
+		mocks.allowed.mockResolvedValue(false);
+		const { interaction, handler } = context();
+		interaction.member.voice.channelId = 'other';
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'next' });
+		expect(interaction.followUp).toHaveBeenCalledOnce();
+		expect(mocks.requestSkip).not.toHaveBeenCalled();
 	});
 
 	it('lets the use case refusal of a next press reach the central error listener', async () => {

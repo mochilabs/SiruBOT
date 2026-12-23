@@ -3,7 +3,7 @@ import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework
 import { emoji } from '@sirubot/utils';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ButtonInteraction } from 'discord.js';
 import { queueEmpty, queueList, QUEUE_PAGE_SIZE } from '../views/queue.ts';
-import { RepeatMode } from 'lavalink-client';
+import type { RepeatMode, Track } from 'lavalink-client';
 import { stop } from '../views/stop.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
@@ -13,6 +13,8 @@ import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
+import { checkDJOrAlone } from '../utils/permissionCheck.ts';
+import { listenerIdsOf, showVoteSkip } from '../managers/voteSkip.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from '@sirubot/utils/playerLimits';
 import { josa } from '../../../../lib/josa.ts';
@@ -95,7 +97,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 				await this.handlePrev(interaction);
 				break;
 			case 'next':
-				await this.handleNext(interaction);
+				await this.handleNext(interaction, player);
 				break;
 			case 'queueView':
 				await this.handleQueueView(interaction, player);
@@ -231,10 +233,31 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		await this.container.music.previous(actorFromMember(interaction.member));
 	}
 
-	private async handleNext(interaction: ButtonInteraction<'cached'>) {
+	private async handleNext(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
 		await interaction.deferUpdate();
 		// trackStart 또는 mixer가 컨트롤러를 갱신하므로 edit는 생략한다.
-		await this.container.music.skipNow(actorFromMember(interaction.member));
+		if (await checkDJOrAlone(interaction.guildId, interaction.member)) {
+			await this.container.music.skipNow(actorFromMember(interaction.member));
+			return;
+		}
+		if (!(await guardPlayerAccess(interaction, player))) return;
+		await this.startSkipVote(interaction, player);
+	}
+
+	private async startSkipVote(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
+		const currentTrack = player.queue.current;
+		if (!currentTrack) return;
+		const outcome = await this.container.voteSkip.request({
+			requestId: interaction.id,
+			actor: actorFromMember(interaction.member),
+			listenerIds: listenerIdsOf(interaction.member),
+			force: false,
+			to: null
+		});
+		if (outcome.kind !== 'vote-started') return;
+		const { voteId, votes, requiredVotes, djCanForce } = outcome;
+		const nextTrack = player.queue.tracks[0] as Track | undefined;
+		await showVoteSkip({ interaction, voteId, votes, requiredVotes, djCanForce, currentTrack, nextTrack });
 	}
 
 	private async handleQueueView(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {

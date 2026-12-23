@@ -19,7 +19,16 @@ export const controllerId = defineCustomId({
 		undoShuffle: {},
 		autoplay: {},
 		favorite: {},
-		queueView: {}
+		queueView: {},
+		more: {},
+		seekForm: {},
+		seekTime: {},
+		volumeForm: {},
+		volumeMusic: {},
+		volumeTts: {},
+		volumeDuck: {},
+		lyricsForm: {},
+		lyricsQuery: {}
 	}
 });
 
@@ -31,6 +40,18 @@ export const panelId = defineCustomId({
 		playlist: {},
 		playlistPick: {}
 	}
+});
+
+export const recommendId = defineCustomId({
+	namespace: 'recommend',
+	version: 1,
+	actions: { pick: {}, all: {}, more: {} }
+});
+
+export const trackSaveId = defineCustomId({
+	namespace: 'track-save',
+	version: 1,
+	actions: { pick: {}, create: {} }
 });
 
 export const filterId = defineCustomId({
@@ -126,5 +147,5 @@ export const playlistAddId = defineCustomId({
 export const voteSkipId = defineCustomId({
 	namespace: 'skip-vote',
 	version: 1,
-	actions: { vote: { interactionId: field.snowflake() } }
+	actions: { vote: { interactionId: field.snowflake() }, force: { interactionId: field.snowflake() } }
 });

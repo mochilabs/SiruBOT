@@ -13,7 +13,24 @@ import { searchResults } from '../views/search.ts';
 import { playlistLibraryView } from '../views/playlist.ts';
 import { askPlaylistAdd } from '../views/play.ts';
 import { voteSkip } from '../views/skip.ts';
-import { filterId, libraryId, playlistAddId, searchId, settingsId, voteSkipId } from '../customIds.ts';
+import PlayerMenuHandler from './playerMenu.ts';
+import PlayerFormsHandler from './playerForms.ts';
+import { lyricsSearchModal, playerMenuRow, seekModal, volumeModal } from '../views/playerMenu.ts';
+import { recommendView } from '../views/recommend.ts';
+import { recentTracksView } from '../views/recentTracks.ts';
+import { trackSaveView } from '../views/trackSave.ts';
+import {
+	controllerId,
+	filterId,
+	libraryId,
+	panelId,
+	playlistAddId,
+	recommendId,
+	searchId,
+	settingsId,
+	trackSaveId,
+	voteSkipId
+} from '../customIds.ts';
 
 vi.mock('@sapphire/framework', () => ({
 	InteractionHandler: class {
@@ -78,6 +95,34 @@ const EXTRA_GUILD = {
 };
 const claims = (handler: { parse(i: never): { isSome(): boolean } }, customId: string) =>
 	handler.parse({ customId, inCachedGuild: () => true } as never).isSome();
+
+const TRACK = { info: { title: '곡', author: '가수', identifier: 'id-1', duration: 1000 } } as never;
+
+describe('player menu custom ids', () => {
+	it('the menu and its forms are claimed by their own handlers only', () => {
+		const menu = new PlayerMenuHandler(ctx, ctx);
+		const forms = new PlayerFormsHandler(ctx, ctx);
+		const [menuId] = ids(playerMenuRow().toJSON());
+		const choose = (value: string) => menu.parse({ customId: menuId, values: [value], inCachedGuild: () => true } as never);
+		expect(choose('lyrics').isSome()).toBe(true);
+		expect(choose('unknown').isSome()).toBe(false);
+
+		for (const modal of [seekModal(), volumeModal({ music: 80, tts: 100, duck: 30 }), lyricsSearchModal()]) {
+			const [formId, ...inputs] = ids(modal.toJSON());
+			expect(claims(forms as never, formId!), formId).toBe(true);
+			for (const id of inputs) expect(controllerId.decode(id), id).not.toBeNull();
+		}
+		expect(claims(forms as never, menuId!)).toBe(false);
+	});
+
+	it('recommendation, save and recent track views only render decodable ids', () => {
+		expect(ids(recommendView(TRACK, [TRACK, TRACK]).toJSON()).map((id) => recommendId.decode(id)?.action)).toEqual(['pick', 'all', 'more']);
+		const targets = [{ id: 'p1', name: '즐겨찾기', trackCount: 3 }];
+		expect(ids(trackSaveView(TRACK, targets).toJSON()).map((id) => trackSaveId.decode(id)?.action)).toEqual(['pick', 'create']);
+		const recent = [{ id: 't1', title: '곡', artist: '가수', playedAt: new Date(0) }];
+		expect(ids(recentTracksView(recent).toJSON()).map((id) => panelId.decode(id)?.action)).toEqual(['recent']);
+	});
+});
 
 describe('audio custom id round trips', () => {
 	beforeEach(() => setConfigForTesting(makeTestConfig()));
@@ -231,13 +276,17 @@ describe('audio custom id round trips', () => {
 		} as never);
 		expect(ids(container.toJSON()).map((id) => playlistAddId.decode(id)?.action)).toEqual(['addRemaining', 'skipRemaining']);
 
-		const customId = voteSkipId.encode('vote', { interactionId: '100000000000000001' });
+		const interactionId = '100000000000000001';
 		const view = voteSkip({
 			requiredVotes: 2,
 			votes: 1,
 			trackToSkip: { info: { title: 't', author: 'a', duration: 1, uri: 'u', artworkUrl: null } } as never,
-			customId
+			customId: voteSkipId.encode('vote', { interactionId }),
+			forceCustomId: voteSkipId.encode('force', { interactionId })
 		});
-		expect(voteSkipId.decode(ids(view.toJSON())[0]!)).toEqual({ action: 'vote', interactionId: '100000000000000001' });
+		expect(ids(view.toJSON()).map((id) => voteSkipId.decode(id))).toEqual([
+			{ action: 'vote', interactionId },
+			{ action: 'force', interactionId }
+		]);
 	});
 });

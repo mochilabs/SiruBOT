@@ -15,6 +15,9 @@ export function formatRecordError(error: unknown): string {
 	return `${error.message}${codeText}${metaText}`;
 }
 
+/** 최근 곡은 셀렉트 메뉴의 값으로 쓰여요. 주소가 그대로 id가 된 긴 곡은 메뉴에 넣을 수 없어요. */
+const SELECT_VALUE_MAX = 100;
+
 export interface TrackServiceDeps {
 	db: PrismaClient;
 	logger?: Pick<AppLogger, 'warn'>;
@@ -31,11 +34,11 @@ export class TrackService {
 			include: { track: true }
 		});
 		const seen = new Set<string>();
-		const recent: { id: string; title: string; artist: string; url: string }[] = [];
+		const recent: { id: string; title: string; artist: string; url: string; playedAt: Date }[] = [];
 		for (const row of rows) {
-			if (!row.track || seen.has(row.trackId)) continue;
+			if (!row.track || row.trackId.length > SELECT_VALUE_MAX || seen.has(row.trackId)) continue;
 			seen.add(row.trackId);
-			recent.push({ id: row.track.id, title: row.track.title, artist: row.track.artist, url: row.track.url });
+			recent.push({ id: row.track.id, title: row.track.title, artist: row.track.artist, url: row.track.url, playedAt: row.createdAt });
 			if (recent.length >= limit) break;
 		}
 		return recent;
