@@ -632,7 +632,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			},
 			mixer: {
 				clearNext: (player) => container.mixerService.clearNext(player),
-				skip: (player, position) => container.mixerService.skip(player, position)
+				skip: (player, position, uid) => container.mixerService.skip(player, position, uid)
 			},
 			playback: {
 				ensurePlayback: (player) => container.audioService.ensurePlayback(player),
@@ -695,7 +695,6 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			access: this.musicAccessDeps(),
 			getOrCreatePlayer: (guildId, voiceChannelId, textChannelId, options) =>
 				container.audioService.getOrCreatePlayer(guildId, voiceChannelId, textChannelId, options),
-			search: (player, query, platform, requester) => container.audioService.search(player, query, platform, requester),
 			searchWithoutPlayer: (query, platform, requester) => container.audioService.searchWithoutPlayer(query, platform, requester),
 			connect: (player) => container.audioService.connectPlayer(player),
 			enqueue: (player, tracks) => container.audioService.enqueueTrack(player, tracks),

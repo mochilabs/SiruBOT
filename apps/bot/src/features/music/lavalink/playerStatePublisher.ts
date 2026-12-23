@@ -3,6 +3,7 @@ import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import type { Track } from 'lavalink-client';
 import { getUserQueuedTracks } from './autoPlayRelated.ts';
 import { nowPlayingTrack } from './player/nowPlaying.ts';
+import { ensureTrackUid } from './queue/queueWrapper.ts';
 import { isTtsClip, requesterIdOf, requesterUsernameOf, resolveRequesterAvatarUrl, resolveRequesterName } from './requester.ts';
 import type { CustomPlayer } from './player/customPlayer.ts';
 import { lavalinkConfig, type LavalinkDeps } from './deps.ts';
@@ -56,10 +57,11 @@ export function buildPlayerStatePayload(deps: LavalinkDeps, player: CustomPlayer
 		trackUri: isTtsClip(current) ? null : (current?.info.uri ?? null),
 		isStream,
 		queue: queued.slice(0, PLAYER_STATE_QUEUE_MAX).map((track) => {
-			return summarizeTrack(
+			const summary = summarizeTrack(
 				track as CustomPlayer['queue']['current'],
 				resolveRequesterName(deps, player, requesterIdOf(track as Track), requesterUsernameOf(track as Track))
 			)!;
+			return { uid: ensureTrackUid(track), ...summary };
 		}),
 		queueLength: queued.length,
 		repeatMode: player.repeatMode,

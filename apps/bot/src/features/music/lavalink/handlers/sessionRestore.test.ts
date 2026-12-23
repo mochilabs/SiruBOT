@@ -359,6 +359,125 @@ describe('resume of a player the client still holds', () => {
 	});
 });
 
+describe('resume of a node whose players moved away', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	function setupMoved() {
+		const base = setup();
+		const other = base.manager.nodeManager.createNode({ id: 'other', host: 'localhost', port: 2334, authorization: 'test' })!;
+		const player = base.manager.createPlayer({ guildId: GUILD_ID, voiceChannelId: VOICE_ID, node: 'main' });
+		player.playing = true;
+		const playerSaver = { get: vi.fn(async () => base.saved), delete: vi.fn(async () => undefined), listGuildIds: vi.fn(async () => []) };
+		Object.assign(container, { redisStore: { getPlayerSaver: () => playerSaver } });
+		Object.assign(container.mixerService, { ensureMixerFilter: vi.fn(async () => undefined) });
+		const destroyOnMain = vi.spyOn(base.node, 'destroyPlayer').mockResolvedValue(undefined as never);
+		const destroyOnOther = vi.spyOn(other, 'destroyPlayer').mockResolvedValue(undefined as never);
+		const left = (connected: boolean) =>
+			[
+				{
+					guildId: GUILD_ID,
+					track: track('current'),
+					volume: 100,
+					paused: true,
+					filters: {},
+					state: { time: Date.now(), position: 1, connected }
+				}
+			] as never;
+		const resume = (connected: boolean) =>
+			base.engine.handleResumedPlayers(base.node, { resumed: true, sessionId: 's', op: 'ready' }, left(connected));
+		return { ...base, other, player, playerSaver, destroyOnMain, destroyOnOther, resume };
+	}
+
+	it.each([true, false])('destroys the server player left behind and keeps the saved copy (connected=%s)', async (connected) => {
+		const { manager, other, player, playerSaver, destroyOnMain, resume } = setupMoved();
+		player.node = other;
+
+		await resume(connected);
+
+		expect(destroyOnMain).toHaveBeenCalledExactlyOnceWith(GUILD_ID);
+		expect(playerSaver.delete).not.toHaveBeenCalled();
+		expect(manager.getPlayer(GUILD_ID)).toBe(player);
+		expect(player.node).toBe(other);
+		expect(player.playing).toBe(true);
+	});
+
+	it('takes the player back when its migration had failed', async () => {
+		const { node, other, engine, player, destroyOnMain, destroyOnOther, resume } = setupMoved();
+		engine.markOrphanPlayers([player]);
+		player.node = other;
+
+		await resume(true);
+
+		expect(destroyOnMain).not.toHaveBeenCalled();
+		expect(destroyOnOther).toHaveBeenCalledExactlyOnceWith(GUILD_ID);
+		expect(player.node).toBe(node);
+		expect(player.paused).toBe(true);
+	});
+});
+
+describe('resume whose player list could not be fetched', () => {
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.useRealTimers();
+	});
+
+	function setupEmpty(savedNodeId = 'main') {
+		const base = setup();
+		const playerSaver = {
+			listGuildIds: vi.fn(async () => [GUILD_ID]),
+			get: vi.fn(async () => ({ ...base.saved, nodeId: savedNodeId })),
+			delete: vi.fn(async () => undefined)
+		};
+		Object.assign(container, { redisStore: { getPlayerSaver: () => playerSaver } });
+		const fetchAll = vi.spyOn(base.node, 'fetchAllPlayers');
+		const resumeSingle = vi.spyOn(base.engine, 'resumeSinglePlayer').mockResolvedValue(undefined);
+		const restoreFresh = vi.spyOn(base.engine, 'restoreFreshGuild').mockResolvedValue(undefined);
+		const resume = async () => {
+			const running = base.engine.handleResumedPlayers(base.node, { resumed: true, sessionId: 's', op: 'ready' }, []);
+			await vi.advanceTimersByTimeAsync(30_000);
+			await running;
+		};
+		return { ...base, fetchAll, resumeSingle, restoreFresh, resume };
+	}
+
+	it('asks again and resumes the players it finds', async () => {
+		const { fetchAll, resumeSingle, restoreFresh, resume } = setupEmpty();
+		const serverPlayer = { guildId: GUILD_ID, track: track('current'), paused: false, volume: 100, state: { time: Date.now(), connected: true } };
+		fetchAll.mockRejectedValueOnce(new Error('rest down')).mockResolvedValue([serverPlayer] as never);
+
+		await resume();
+
+		expect(fetchAll).toHaveBeenCalledTimes(2);
+		expect(resumeSingle).toHaveBeenCalledOnce();
+		expect(restoreFresh).not.toHaveBeenCalled();
+	});
+
+	it('restores from the saved copies when the list never arrives', async () => {
+		const { node, fetchAll, restoreFresh, resume } = setupEmpty();
+		fetchAll.mockRejectedValue(new Error('rest down'));
+
+		await resume();
+
+		expect(restoreFresh).toHaveBeenCalledOnce();
+		expect(restoreFresh.mock.calls[0]!.slice(0, 2)).toEqual([node, GUILD_ID]);
+	});
+
+	it('does not touch players saved on another node', async () => {
+		const { fetchAll, restoreFresh, resume } = setupEmpty('other');
+		await resume();
+		expect(fetchAll).not.toHaveBeenCalled();
+		expect(restoreFresh).not.toHaveBeenCalled();
+	});
+
+	it('accepts an empty list the server confirms', async () => {
+		const { fetchAll, restoreFresh, resume } = setupEmpty();
+		fetchAll.mockResolvedValue([] as never);
+		await resume();
+		expect(restoreFresh).not.toHaveBeenCalled();
+	});
+});
+
 describe('resume of a saved player after a bot restart', () => {
 	afterEach(() => vi.restoreAllMocks());
 

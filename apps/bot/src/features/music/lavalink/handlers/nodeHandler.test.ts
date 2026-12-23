@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NodeHandler, guardIdleCarrierEvents, MIXER_IDLE_CARRIER_ID } from './nodeHandler.ts';
+import { NodeHandler, guardNodeEvents, MIXER_IDLE_CARRIER_ID } from './nodeHandler.ts';
 import { RelatedTrackHistory } from '../player/relatedTrackHistory.ts';
 import type { Track } from 'lavalink-client';
 
@@ -156,6 +156,15 @@ describe('mixer op handling (raw + error)', () => {
 
 		expect(container.mixerService.observeMixerEvent).toHaveBeenCalledWith(payload);
 		expect(handler.sessionRestore.restoreTimers.size).toBe(0);
+	});
+
+	it('다른 노드로 옮긴 플레이어의 옛 노드 mixer op는 무시한다', () => {
+		Object.assign(container, { audio: { getPlayer: () => ({ node: { id: 'other' } }) } });
+		makeHandler().handleNodeRaw(
+			{ id: 'main', options: { id: 'main' }, sessionId: 's1' },
+			{ op: 'mixer', type: 'MixerAdvancedEvent', guildId: '123' }
+		);
+		expect(container.mixerService.observeMixerEvent).not.toHaveBeenCalled();
 	});
 
 	it('ready op는 여전히 세션 복구 타이머를 건다', () => {
@@ -537,11 +546,11 @@ describe('fresh 복구 신선도 판정 (세션 시작 시점 기준)', () => {
 	});
 });
 
-describe('guardIdleCarrierEvents (mixer 무음 캐리어)', () => {
+describe('guardNodeEvents (mixer 무음 캐리어)', () => {
 	function makeNode() {
 		const handleEvent = vi.fn().mockResolvedValue(undefined);
 		const node = { handleEvent } as never as { handleEvent: (payload: unknown) => Promise<void> };
-		guardIdleCarrierEvents(node as never);
+		guardNodeEvents(node as never);
 		return { node, handleEvent };
 	}
 
@@ -556,7 +565,7 @@ describe('guardIdleCarrierEvents (mixer 무음 캐리어)', () => {
 	it('fetchPlayer 결과에서 캐리어 트랙을 숨긴다', async () => {
 		const fetchPlayer = vi.fn().mockResolvedValue({ guildId: '1', paused: false, track: { info: { identifier: MIXER_IDLE_CARRIER_ID } } });
 		const node = { handleEvent: vi.fn(), fetchPlayer } as never as { fetchPlayer: (guildId: string) => Promise<{ track: unknown }> };
-		guardIdleCarrierEvents(node as never);
+		guardNodeEvents(node as never);
 		expect((await node.fetchPlayer('1')).track).toBeNull();
 	});
 
@@ -565,8 +574,24 @@ describe('guardIdleCarrierEvents (mixer 무음 캐리어)', () => {
 		const node = { handleEvent: vi.fn(), fetchPlayer: vi.fn().mockResolvedValue(player) } as never as {
 			fetchPlayer: (guildId: string) => Promise<unknown>;
 		};
-		guardIdleCarrierEvents(node as never);
+		guardNodeEvents(node as never);
 		expect(await node.fetchPlayer('1')).toBe(player);
+	});
+
+	it('다른 노드로 옮긴 플레이어의 옛 노드 이벤트는 넘기지 않는다', async () => {
+		const handleEvent = vi.fn().mockResolvedValue(undefined);
+		const players: Record<string, unknown> = { moved: { node: { id: 'other' } }, here: { node: { id: 'main' } } };
+		const node = { id: 'main', handleEvent, _LManager: { getPlayer: (guildId: string) => players[guildId] } } as never as {
+			handleEvent: (payload: unknown) => Promise<void>;
+		};
+		guardNodeEvents(node as never);
+
+		await node.handleEvent({ type: 'TrackEndEvent', guildId: 'moved', track: { info: { identifier: 'abc' } } });
+		await node.handleEvent({ type: 'WebSocketClosedEvent', guildId: 'moved' });
+		expect(handleEvent).not.toHaveBeenCalled();
+
+		await node.handleEvent({ type: 'TrackEndEvent', guildId: 'here', track: { info: { identifier: 'abc' } } });
+		expect(handleEvent).toHaveBeenCalledOnce();
 	});
 
 	it('일반 트랙과 다른 이벤트는 그대로 통과시킨다', async () => {

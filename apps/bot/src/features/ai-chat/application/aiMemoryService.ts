@@ -98,6 +98,42 @@ function sameTurn(a: MemoryTurn, b: MemoryTurn): boolean {
 	return a.at === b.at && a.channelId === b.channelId && a.q === b.q;
 }
 
+/** Pushing turns only drops the oldest ones. A gap anywhere else means the user deleted a turn. */
+function wereTurnsDeleted(before: MemoryTurn[], current: MemoryTurn[]): boolean {
+	const isKept = before.map((turn) => current.some((other) => sameTurn(turn, other)));
+	const droppedFromFront = isKept.indexOf(true);
+	if (droppedFromFront < 0) return before.length > 0;
+	if (droppedFromFront > 0 && current.length < SHORT_TERM_MAX) return true;
+	return isKept.slice(droppedFromFront).includes(false);
+}
+
+const CONFIRMED_DATE_SUFFIX = /\s*\(\d{4}-\d{2}-\d{2} 확인\)\s*$/;
+
+function normalizePhrase(text: string): string {
+	return text.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+export interface ForgetResult {
+	entries: string[];
+	turns: number;
+	summaryCleared: boolean;
+}
+
+/** Finds the phrase in recent turns and the summary. The summary is one paragraph, so it goes as a whole. */
+function forgetInConversation(row: UserMemoryData | null, phrase: string): { patch: UserMemoryPatch; turns: number; summaryCleared: boolean } {
+	const needle = normalizePhrase(phrase.replace(CONFIRMED_DATE_SUFFIX, ''));
+	if (!needle) return { patch: {}, turns: 0, summaryCleared: false };
+	const mentions = (text: unknown) => typeof text === 'string' && normalizePhrase(text).includes(needle);
+	const turns = readTurns(row?.shortTerm);
+	const kept = turns.filter((turn) => !mentions(turn.q) && !mentions(turn.a));
+	const summaryCleared = mentions(row?.shortTermSummary);
+	return {
+		patch: { ...(kept.length < turns.length ? { shortTerm: kept } : {}), ...(summaryCleared ? { shortTermSummary: null } : {}) },
+		turns: turns.length - kept.length,
+		summaryCleared
+	};
+}
+
 function entryCount(sections: MemorySections): number {
 	return MEMORY_CATEGORIES.reduce((sum, category) => sum + sections[category].length, 0);
 }
@@ -165,14 +201,14 @@ export class AiMemoryService {
 		return parseMemoryMarkdown(this.storedFileToMarkdown(row?.longTerm), { strictSections: false });
 	}
 
-	/** 항목 하나를 정확히 일치하는 문구로 지워요. */
+	/** 항목 하나를 정확히 일치하는 문구로 지우고, 같은 문구가 나온 최근 대화와 요약도 지워요. */
 	public async forgetExact(userId: string, category: MemoryCategory, text: string): Promise<boolean> {
 		return this.mutate(userId, (row) => {
 			const sections = this.sectionsOf(row);
 			const index = sections[category].indexOf(text);
 			if (index < 0) return { patch: null, result: false };
 			sections[category].splice(index, 1);
-			return { patch: { longTerm: renderMemoryMarkdown(sections) }, result: true };
+			return { patch: { longTerm: renderMemoryMarkdown(sections), ...forgetInConversation(row, text).patch }, result: true };
 		});
 	}
 
@@ -219,8 +255,8 @@ export class AiMemoryService {
 		});
 	}
 
-	/** 항목 텍스트 일부로 MEMORY.md에서 기억을 지워요. 일치하는 항목 모두 제거. */
-	public async forgetFact(userId: string, match: string): Promise<string[]> {
+	/** 문구가 들어간 장기 기억 항목, 최근 대화, 요약을 모두 지워요. */
+	public async forgetFact(userId: string, match: string): Promise<ForgetResult> {
 		const needle = match.trim().toLowerCase();
 		if (!needle) throw new Error('지울 기억의 텍스트가 필요해요.');
 
@@ -231,7 +267,9 @@ export class AiMemoryService {
 				removed.push(...sections[category].filter((entry) => entry.toLowerCase().includes(needle)));
 				sections[category] = sections[category].filter((entry) => !entry.toLowerCase().includes(needle));
 			}
-			return { patch: removed.length > 0 ? { longTerm: renderMemoryMarkdown(sections) } : null, result: removed };
+			const { patch: conversationPatch, turns, summaryCleared } = forgetInConversation(row, match);
+			const patch = { ...(removed.length > 0 ? { longTerm: renderMemoryMarkdown(sections) } : {}), ...conversationPatch };
+			return { patch: Object.keys(patch).length > 0 ? patch : null, result: { entries: removed, turns, summaryCleared } };
 		});
 	}
 
@@ -286,11 +324,11 @@ export class AiMemoryService {
 		if (await this.isOptedOut(userId)) return null;
 		return this.mutate<number | null>(userId, (row) => {
 			const current = readTurns(row?.shortTerm);
-			const lastTurn = snapshot.turns.at(-1);
 			const isStale =
 				!row ||
 				this.storedFileToMarkdown(row.longTerm) !== snapshot.file ||
-				(lastTurn !== undefined && !current.some((turn) => sameTurn(turn, lastTurn)));
+				(row.shortTermSummary?.trim() || null) !== snapshot.summary ||
+				wereTurnsDeleted(snapshot.turns, current);
 			if (isStale) return { patch: null, result: null };
 
 			const sections = this.sectionsOf(row);

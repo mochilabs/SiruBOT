@@ -14,6 +14,8 @@ export type AiToolEffect = 'read' | 'music' | 'settings' | 'memory';
 export interface ToolTurnState {
 	/** URLs the user typed or web_search returned in this turn. */
 	knownUrls: ReadonlySet<string>;
+	/** Text the requester did not write is in the conversation. */
+	tainted: boolean;
 }
 
 export interface AiTool {

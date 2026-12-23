@@ -100,6 +100,8 @@ const QUEUE_INDEX_MAX = 999;
 export const PLAYER_WEB_SEEK_MAX_MS = 86_400_000;
 
 const queueIndexSchema = z.number().int().min(0).max(QUEUE_INDEX_MAX);
+// The queue moves on while a request travels, so the uid decides which track is meant; the index is the fallback for older dashboards.
+const queueTrackUidSchema = z.string().min(1).max(64).optional();
 const rawEqBandsSchema = z.array(z.number().finite()).length(EQ_BAND_COUNT);
 const userEqPresetRawSchema = z.object({
 	id: z.string().uuid(),
@@ -118,16 +120,18 @@ export const playerWebControlRequestSchema = z.discriminatedUnion('action', [
 	z.object({ ...controlBase, action: z.literal('repeat') }),
 	z.object({ ...controlBase, action: z.literal('queue-shuffle') }),
 	z.object({ ...controlBase, action: z.literal('queue-clear') }),
-	z.object({ ...controlBase, action: z.literal('queue-remove'), index: queueIndexSchema }),
+	z.object({ ...controlBase, action: z.literal('queue-remove'), index: queueIndexSchema, uid: queueTrackUidSchema }),
 	z
 		.object({
 			...controlBase,
 			action: z.literal('queue-move'),
 			from: queueIndexSchema,
-			to: queueIndexSchema
+			to: queueIndexSchema,
+			uid: queueTrackUidSchema,
+			toUid: queueTrackUidSchema
 		})
 		.refine((body) => body.from !== body.to, { message: '같은 위치로는 이동할 수 없어요.' }),
-	z.object({ ...controlBase, action: z.literal('queue-jump'), index: queueIndexSchema }),
+	z.object({ ...controlBase, action: z.literal('queue-jump'), index: queueIndexSchema, uid: queueTrackUidSchema }),
 	z.object({ ...controlBase, action: z.literal('seek'), positionMs: z.number().int().min(0).max(PLAYER_WEB_SEEK_MAX_MS) }),
 	z.object({ ...controlBase, action: z.literal('previous') }),
 	z.object({ ...controlBase, action: z.literal('filter-toggles'), toggles: z.array(z.string()).max(10) }),

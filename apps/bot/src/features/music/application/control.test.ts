@@ -363,6 +363,12 @@ describe('skipNow', () => {
 		expect(skip).toHaveBeenCalledExactlyOnceWith(player, 3);
 	});
 
+	it('uid를 주면 번호와 함께 mixer에 넘겨요', async () => {
+		const { control, player, skip } = harness();
+		await control.skipNow(actor, { to: 1, uid: 'uid-A' });
+		expect(skip).toHaveBeenCalledExactlyOnceWith(player, 1, 'uid-A');
+	});
+
 	it.each([0, -1, 1.5, Number.NaN])('올바르지 않은 to %s는 invalid_input으로 거절해요', async (to) => {
 		const { control, skip } = harness();
 		const error = await rejection(control.skipNow(actor, { to }));

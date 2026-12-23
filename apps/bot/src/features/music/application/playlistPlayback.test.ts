@@ -50,11 +50,12 @@ describe('저장한 목록 재생', () => {
 		await expect(playSavedTracks(input, tracks)).rejects.toThrow('음성 채널이 바뀌었어요');
 		expect(mocks.audioService.connectPlayer).not.toHaveBeenCalled();
 	});
-	it('일시정지는 유지하면서 곡을 추가해요', async () => {
-		mocks.audioService.getOrCreatePlayer.mockResolvedValue({ paused: true });
-		await expect(playSavedTracks(context(), tracks)).resolves.toContain('일시정지 상태를 유지');
+	it('일시정지 중에 목록을 추가하면 이어서 재생해요', async () => {
+		const player = { paused: true };
+		mocks.audioService.getOrCreatePlayer.mockResolvedValue(player);
+		await expect(playSavedTracks(context(), tracks)).resolves.not.toContain('일시정지');
 		expect(mocks.audioService.enqueueTrack).toHaveBeenCalledOnce();
-		expect(mocks.audioService.ensurePlayback).not.toHaveBeenCalled();
+		expect(mocks.audioService.ensurePlayback).toHaveBeenCalledWith(player);
 	});
 	it('추가 후 재생 실패는 중복 추가 대신 재개로 안내해요', async () => {
 		mocks.audioService.ensurePlayback.mockRejectedValue(new Error('offline'));

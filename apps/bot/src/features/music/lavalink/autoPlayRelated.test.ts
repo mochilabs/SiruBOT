@@ -8,7 +8,9 @@ import {
 	pickBySimilarity,
 	weightedPick,
 	fetchRelatedCandidate,
+	addManualRecommendation,
 	autoPlayRelated,
+	getUserQueuedTracks,
 	isRelatedTrack,
 	queueRelatedUpfront
 } from './autoPlayRelated.ts';
@@ -501,5 +503,56 @@ describe('queueRelatedUpfront with 자동 믹스 (gapless=false)', () => {
 
 		expect(added).toBeNull();
 		expect(player.queue.tracks).toHaveLength(0);
+	});
+});
+
+describe('addManualRecommendation (/음악 추천)', () => {
+	const requester = { id: 'user-1', username: 'user' };
+
+	function setup(candidates: Track[]) {
+		const current = track('현재 곡', 'ref-1');
+		const tracks: Track[] = [];
+		const player = {
+			guildId: 'g-manual',
+			playing: true,
+			transitionState: { stopByCommand: false },
+			relatedTrackHistory: new RelatedTrackHistory(),
+			node: { search: vi.fn(async () => ({ loadType: 'playlist', tracks: candidates })) },
+			queue: { current: current as Track | null, previous: [] as Track[], tracks }
+		};
+		const enqueue = vi.fn(async (picked: Track[]) => {
+			tracks.push(...picked);
+		});
+		const run = (count: number) => addManualRecommendation(container as never, player as never, current, count, { requester, enqueue });
+		return { player, enqueue, run };
+	}
+
+	it('추천한 곡을 명령을 쓴 사람의 신청곡으로 넣어 대기열에 보이게 한다', async () => {
+		const { player, enqueue, run } = setup([track('추천 하나', 'rec-1'), track('추천 둘', 'rec-2')]);
+
+		const added = await run(2);
+
+		expect(added.map((entry) => entry.info.identifier).sort()).toEqual(['rec-1', 'rec-2']);
+		expect(enqueue).toHaveBeenCalledOnce();
+		expect(getUserQueuedTracks(player as never)).toHaveLength(2);
+		expect(added.every((entry) => (entry.requester as { id: string }).id === 'user-1')).toBe(true);
+	});
+
+	it('추천을 찾는 사이 정지했거나 다른 곡으로 넘어갔으면 넣지 않는다', async () => {
+		const stopped = setup([track('추천', 'rec-1')]);
+		stopped.player.transitionState.stopByCommand = true;
+		await expect(stopped.run(1)).resolves.toEqual([]);
+		expect(stopped.enqueue).not.toHaveBeenCalled();
+
+		const moved = setup([track('추천', 'rec-1')]);
+		moved.player.queue.current = track('다음 곡', 'other');
+		await expect(moved.run(1)).resolves.toEqual([]);
+		expect(moved.enqueue).not.toHaveBeenCalled();
+	});
+
+	it('찾은 추천이 없으면 대기열을 건드리지 않는다', async () => {
+		const { enqueue, run } = setup([]);
+		await expect(run(3)).resolves.toEqual([]);
+		expect(enqueue).not.toHaveBeenCalled();
 	});
 });

@@ -20,6 +20,7 @@ const RESUME_STALE_THRESHOLD_MS = 5 * 60 * 1000;
 const RESTORE_BATCH_SIZE = 10;
 const VOICE_LEAVE_TIMEOUT_MS = 5_000;
 const VOICE_LEAVE_POLL_MS = 100;
+const PLAYER_LIST_RETRY_DELAYS_MS = [1_000, 3_000, 5_000];
 function delay(ms: number): Promise<void> {
 	const { promise, resolve } = Promise.withResolvers<void>();
 	setTimeout(resolve, ms);
@@ -79,6 +80,18 @@ export class SessionRestoreEngine {
 		if (!Array.isArray(players)) {
 			throw new Error('Resume players is not an array');
 		}
+		if (players.length === 0) {
+			// lavalink-client also reports an empty list when fetching the players failed.
+			const savedHere = await this.listGuildsSavedOn(node);
+			if (savedHere.length === 0) return;
+			const refetched = await this.refetchPlayers(node);
+			if (!refetched) {
+				this.logger.warn(`Player list unavailable on node ${node.options.id}: restoring ${savedHere.length} saved player(s) instead`);
+				await this.restoreSavedGuilds(node, savedHere);
+				return;
+			}
+			players = refetched;
+		}
 		this.logger.debug(`Resuming players on node (${node.options.id}) session id (${payload.sessionId}) with ${players.length} players`);
 		const startTime = Date.now();
 		const playerSaver = this.deps.redisStore.getPlayerSaver();
@@ -87,6 +100,13 @@ export class SessionRestoreEngine {
 		const validPlayers: LavalinkPlayer[] = [];
 		const pendingGuildPlayers: LavalinkPlayer[] = [];
 		players.map(withoutIdleCarrier).forEach((lavalinkPlayer) => {
+			if (this.hasMovedAway(node, lavalinkPlayer.guildId)) {
+				this.logger.info(`Player at ${lavalinkPlayer.guildId} lives on another node now, destroying the one left on ${node.options.id}`);
+				void node
+					.destroyPlayer(lavalinkPlayer.guildId)
+					.catch((error) => this.logger.warn(`Failed to destroy the player left at ${lavalinkPlayer.guildId}: ${error}`));
+				return;
+			}
 			if (!lavalinkPlayer.state.connected) {
 				this.logger.debug(`Player at ${lavalinkPlayer.guildId} is already disconnected`);
 				playerSaver.delete(lavalinkPlayer.guildId);
@@ -131,6 +151,36 @@ export class SessionRestoreEngine {
 		}
 
 		this.logger.info(`Resume completed in ${Date.now() - startTime}ms (${validPlayers.length} players)`);
+	}
+
+	private hasMovedAway(node: LavalinkNode, guildId: string): boolean {
+		const player = this.deps.audio.players.get(guildId);
+		if (!player?.node || player.node.id === node.id) return false;
+		// changeNode() switches the reference before it can fail, so a failed migration still belongs to this node.
+		const migrationFailed = this.orphanPlayers.has(player) && player.getData('internal_nodeChanging') !== true;
+		if (!migrationFailed) return true;
+		void player.node.destroyPlayer(guildId).catch(() => null);
+		player.node = node;
+		return false;
+	}
+
+	private async refetchPlayers(node: LavalinkNode): Promise<LavalinkPlayer[] | null> {
+		for (const waitMs of PLAYER_LIST_RETRY_DELAYS_MS) {
+			await delay(waitMs);
+			const players = await node.fetchAllPlayers().catch((error: unknown) => {
+				this.logger.warn(`Fetching players on node ${node.options.id} failed: ${error}`);
+				return null;
+			});
+			if (Array.isArray(players)) return players;
+		}
+		return null;
+	}
+
+	private async listGuildsSavedOn(node: LavalinkNode): Promise<string[]> {
+		const playerSaver = this.deps.redisStore.getPlayerSaver();
+		const owned = (await playerSaver.listGuildIds()).filter((guildId) => this.isOwnedByThisShard(guildId));
+		const saved = await Promise.all(owned.map(async (guildId) => ({ guildId, nodeId: (await playerSaver.get(guildId))?.nodeId })));
+		return saved.filter(({ nodeId }) => nodeId === node.id).map(({ guildId }) => guildId);
 	}
 
 	public scheduleResumeRetry(
@@ -340,9 +390,7 @@ export class SessionRestoreEngine {
 	}
 
 	public async restoreFreshSession(node: LavalinkNode): Promise<void> {
-		const playerSaver = this.deps.redisStore.getPlayerSaver();
-		const sessionStartedAt = Date.now();
-		const savedGuildIds = await playerSaver.listGuildIds();
+		const savedGuildIds = await this.deps.redisStore.getPlayerSaver().listGuildIds();
 		if (savedGuildIds.length === 0) return;
 
 		const guildIds = savedGuildIds.filter((guildId) => this.isOwnedByThisShard(guildId));
@@ -352,7 +400,12 @@ export class SessionRestoreEngine {
 		}
 		if (guildIds.length === 0) return;
 		this.logger.info(`Fresh session restore: ${guildIds.length} saved player(s) found`);
+		await this.restoreSavedGuilds(node, guildIds);
+	}
 
+	private async restoreSavedGuilds(node: LavalinkNode, guildIds: string[]): Promise<void> {
+		const playerSaver = this.deps.redisStore.getPlayerSaver();
+		const sessionStartedAt = Date.now();
 		type RestoreTask = { guildId: string; arrived: Promise<boolean> };
 		const ready: RestoreTask[] = [];
 		const pending: RestoreTask[] = [];

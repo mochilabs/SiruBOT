@@ -7,6 +7,14 @@ function track(id: string, related = false) {
 	return { info: { identifier: id, title: id }, requester: { id: related ? '__related__' : 'u1' } } as never;
 }
 
+function uidTrack(id: string) {
+	return { info: { identifier: id, title: id }, requester: { id: 'u1' }, userData: { uid: `uid-${id}` } } as never;
+}
+
+function ids(tracks: { info: { identifier: string } }[]): string[] {
+	return tracks.map((queued) => queued.info.identifier);
+}
+
 const actor: Actor = {
 	guildId: 'g1',
 	userId: 'u1',
@@ -105,6 +113,37 @@ describe('queueControlService', () => {
 		expect(rawTracks.map((t: { info: { identifier: string } }) => t.info.identifier)).toEqual(['A', 'B', 'C']);
 		expect(service.canUndoShuffle(actor.guildId)).toBe(false);
 		await expect(service.undoShuffle(actor)).rejects.toBeInstanceOf(AppError);
+	});
+
+	it('uid를 주면 그 사이 순서가 바뀌어도 같은 곡을 지워요', async () => {
+		const { service, rawTracks } = makeHarness([uidTrack('B'), uidTrack('C'), uidTrack('D')]);
+
+		const res = await service.remove(actor, 1, { uid: 'uid-B' });
+
+		expect(res.position).toBe(1);
+		expect(ids(rawTracks)).toEqual(['C', 'D']);
+	});
+
+	it('uid의 곡이 대기열에 없으면 아무것도 지우지 않아요', async () => {
+		const { service, rawTracks } = makeHarness([uidTrack('B'), uidTrack('C')]);
+
+		await expect(service.remove(actor, 0, { uid: 'uid-A' })).rejects.toMatchObject({ kind: 'conflict' });
+		expect(ids(rawTracks)).toEqual(['B', 'C']);
+	});
+
+	it('uid로 옮기면 목표 곡의 지금 위치를 기준으로 옮겨요', async () => {
+		const { service, rawTracks } = makeHarness([uidTrack('B'), uidTrack('C'), uidTrack('D')]);
+
+		await service.move(actor, 3, 2, { uid: 'uid-D', toUid: 'uid-C' });
+
+		expect(ids(rawTracks)).toEqual(['B', 'D', 'C']);
+	});
+
+	it('목표 곡이 이미 재생되어 사라졌으면 옮기지 않아요', async () => {
+		const { service, rawTracks } = makeHarness([uidTrack('B'), uidTrack('C')]);
+
+		await expect(service.move(actor, 1, 0, { uid: 'uid-B', toUid: 'uid-A' })).rejects.toMatchObject({ kind: 'conflict' });
+		expect(ids(rawTracks)).toEqual(['B', 'C']);
 	});
 
 	it('범위 밖이거나 같은 위치면 AppError를 던져요', async () => {

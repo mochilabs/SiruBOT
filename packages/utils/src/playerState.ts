@@ -6,6 +6,7 @@ import { redisIdSchema } from './redisChannels.js';
 export const PLAYER_STATE_QUEUE_MAX = 200;
 
 export const queuedTrackSummarySchema = z.object({
+	uid: z.string().optional(),
 	title: z.string(),
 	author: z.string(),
 	durationMs: z.number(),

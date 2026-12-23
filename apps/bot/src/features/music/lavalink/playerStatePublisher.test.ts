@@ -195,6 +195,8 @@ describe('buildPlayerStatePayload', () => {
 		expect(payload.queueLength).toBe(1);
 		expect(payload.queue).toHaveLength(1);
 		expect(payload.queue[0]!.title).toBe('대기 곡');
+		expect(payload.queue[0]!.uid).toEqual(expect.any(String));
+		expect(buildPlayerStatePayload(container as never, p).queue[0]!.uid).toBe(payload.queue[0]!.uid);
 	});
 
 	it('sends the whole queue up to PLAYER_STATE_QUEUE_MAX and counts the rest', () => {

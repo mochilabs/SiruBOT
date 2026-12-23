@@ -12,6 +12,8 @@ export interface PlayerCommandParams {
   index?: number;
   from?: number;
   to?: number;
+  uid?: string;
+  toUid?: string;
   positionMs?: number;
   toggles?: string[];
   bands?: number[];
@@ -36,6 +38,8 @@ export async function sendPlayerCommand(
         ...(extra.index !== undefined ? { index: extra.index } : {}),
         ...(extra.from !== undefined ? { from: extra.from } : {}),
         ...(extra.to !== undefined ? { to: extra.to } : {}),
+        ...(extra.uid !== undefined ? { uid: extra.uid } : {}),
+        ...(extra.toUid !== undefined ? { toUid: extra.toUid } : {}),
         ...(extra.positionMs !== undefined
           ? { positionMs: extra.positionMs }
           : {}),

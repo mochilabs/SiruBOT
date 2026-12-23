@@ -144,3 +144,20 @@ describe("player command route — filter actions", () => {
     );
   });
 });
+
+describe("player command route: queue actions", () => {
+  it("대기열 곡의 uid를 함께 전달해요", async () => {
+    const res = await POST(
+      makeReq({ action: "queue-move", from: 2, to: 1, uid: "uid-c", toUid: "uid-b" }),
+      { params: Promise.resolve({ id: guildId }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(controlMock).toHaveBeenCalledWith(
+      guildId,
+      "user-1",
+      "queue-move",
+      expect.objectContaining({ from: 2, to: 1, uid: "uid-c", toUid: "uid-b" }),
+    );
+  });
+});
