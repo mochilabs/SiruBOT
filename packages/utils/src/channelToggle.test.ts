@@ -12,6 +12,7 @@ import {
 	normalizeChannelToggle,
 	readChannelToggle,
 	resolveChannelToggle,
+	restoreChannelToggleDefault,
 	setChannelToggleDefault,
 	setChannelToggleValue,
 	type ChannelToggle
@@ -86,6 +87,18 @@ describe('setChannelToggleDefault', () => {
 		const after = setChannelToggleDefault(before, true);
 		expect(resolveChannelToggle(after, 'a')).toBe(true);
 		expect(resolveChannelToggle(after, 'b')).toBe(false);
+	});
+});
+
+describe('restoreChannelToggleDefault', () => {
+	it.each([toggle(false, ['a', 'b'], ['c']), toggle(true, ['a'], ['c', 'd'])])('기본값을 바꾸기 전과 똑같이 되돌려요 (%o)', (before) => {
+		const after = setChannelToggleDefault(before, !before.enabled);
+		expect(restoreChannelToggleDefault(after, before)).toEqual(before);
+	});
+
+	it('그 사이 바꾼 채널 값은 그대로 둬요', () => {
+		const before = toggle(false, ['a', 'b'], []);
+		expect(restoreChannelToggleDefault(toggle(true, [], ['a', 'x']), before)).toEqual(toggle(false, ['b'], ['a', 'x']));
 	});
 });
 

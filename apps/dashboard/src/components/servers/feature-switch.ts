@@ -1,5 +1,5 @@
 import type { BirthdaySettings } from "@sirubot/utils/birthdayCelebration";
-import { type ChannelToggle, channelToggleColumns, normalizeChannelToggle, readChannelToggle, setChannelToggleDefault } from "@sirubot/utils/guildSettingsContract";
+import { type ChannelToggle, channelToggleColumns, normalizeChannelToggle, readChannelToggle, restoreChannelToggleDefault, setChannelToggleDefault } from "@sirubot/utils/guildSettingsContract";
 import { DEFAULT_GREETINGS, type GreetingConfig, type GreetingKind } from "@sirubot/utils/memberGreeting";
 
 import { toApiError } from "@/lib/api-error";
@@ -12,10 +12,13 @@ import type { FeatureKey } from "./feature-status";
 
 type Features = ServerSummary["features"];
 
+/** Puts back what the write changed; needed only when writing the opposite value would lose data. */
+export type UndoWrite = () => Promise<void>;
+
 interface DirectWrite {
 	canWrite: (features: Features, next: boolean) => boolean;
 	patch: (features: Features, next: boolean) => Features;
-	write: (guildId: string, next: boolean) => Promise<void>;
+	write: (guildId: string, next: boolean) => Promise<void | UndoWrite>;
 }
 
 interface FeatureSwitchDef {
@@ -74,18 +77,26 @@ type ChatScopeKey = "ai" | "emojiEnlarge" | "quote" | "embedFix" | "flight";
  * Flips the server default the same way the feature page's header switch does: channel exceptions
  * stay, except the ones the new default makes redundant.
  */
-async function writeChannelDefault(guildId: string, key: ChatScopeKey, next: boolean, label: string): Promise<void> {
+async function writeChannelDefault(guildId: string, key: ChatScopeKey, next: boolean, label: string): Promise<UndoWrite> {
 	const fail = `${label} 상태를 바꾸지 못했어요.`;
+	const previous = await updateChannelToggle(guildId, key, (current) => setChannelToggleDefault(current, next), fail);
+	return async () => {
+		await updateChannelToggle(guildId, key, (current) => restoreChannelToggleDefault(current, previous), fail);
+	};
+}
+
+async function updateChannelToggle(guildId: string, key: ChatScopeKey, change: (current: ChannelToggle) => ChannelToggle, fail: string): Promise<ChannelToggle> {
 	if (key === "ai") {
 		const url = `/api/servers/${guildId}/ai`;
 		const policy = await getJson<ChannelToggle>(url, fail);
 		const current = normalizeChannelToggle({ enabled: policy.enabled, enabledChannelIds: policy.enabledChannelIds, disabledChannelIds: policy.disabledChannelIds });
-		await putJson(url, setChannelToggleDefault(current, next), fail);
-		return;
+		await putJson(url, change(current), fail);
+		return current;
 	}
 	const url = `/api/servers/${guildId}/settings`;
-	const settings = await getJson<GuildSettings>(url, fail);
-	await putJson(url, channelToggleColumns(key, setChannelToggleDefault(readChannelToggle(settings, key), next)), fail);
+	const current = readChannelToggle(await getJson<GuildSettings>(url, fail), key);
+	await putJson(url, channelToggleColumns(key, change(current)), fail);
+	return current;
 }
 
 /** The list switch is the server default, the value the feature page's header switch shows. */

@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 
 import { FEATURE_GROUPS, type FeatureDef, type FeatureGroupDef, FeatureIcon, writeModuleToggle } from "./feature-registry";
 import { featureStatusLine, type FeatureStatusLookups, type StatusLine } from "./feature-status";
-import { getFeatureSwitch } from "./feature-switch";
+import { getFeatureSwitch, type UndoWrite } from "./feature-switch";
 import { InstantSwitch, type InstantToggleBinding, useInstantToggle } from "./instant-switch";
 import { toggleModuleDisabled } from "./module-toggle";
 import { OnboardingChecklist } from "./onboarding-checklist";
@@ -102,6 +102,8 @@ export function FeatureSwitchButton({ guildId, feature, summary, moduleOff, lock
 	const { mutate: globalMutate } = useSWRConfig();
 	const definition = getFeatureSwitch(feature.key);
 	const previousRef = useRef(summary.features);
+	const undoWriteRef = useRef<UndoWrite | null>(null);
+	const undoingRef = useRef(false);
 	const on = definition?.isOn(summary.features) ?? false;
 	const direct = definition?.direct;
 
@@ -112,11 +114,15 @@ export function FeatureSwitchButton({ guildId, feature, summary, moduleOff, lock
 		locked,
 		onCopy: `${feature.label} 기능을 켰어요.`,
 		offCopy: `${feature.label} 기능을 껐어요.`,
-		onOptimistic: (next) => {
+		onOptimistic: (next, undo) => {
+			undoingRef.current = undo;
 			previousRef.current = summary.features;
 			if (direct) patchSummary((prev) => ({ ...prev, features: direct.patch(prev.features, next) }));
 		},
-		write: (next) => (direct ? direct.write(guildId, next) : Promise.resolve()),
+		write: async (next) => {
+			if (undoingRef.current && undoWriteRef.current) return undoWriteRef.current();
+			undoWriteRef.current = (await direct?.write(guildId, next)) ?? null;
+		},
 		onCommitted: () => {
 			reloadSummary();
 			void globalMutate(`/api/servers/${guildId}/settings`);
