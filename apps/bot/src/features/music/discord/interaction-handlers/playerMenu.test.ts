@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
 	getPlayer: vi.fn(),
 	redraw: vi.fn(),
+	close: vi.fn(),
 	shuffle: vi.fn(),
 	setAutoplay: vi.fn(),
 	favorite: vi.fn()
@@ -26,7 +27,7 @@ vi.mock('../managers/lyricsSession.ts', () => ({ openLyrics: vi.fn() }));
 vi.mock('../managers/recommendSession.ts', () => ({ openRecommendations: vi.fn() }));
 vi.mock('../managers/trackSaveSession.ts', () => ({ openTrackSave: vi.fn() }));
 vi.mock('../utils/panelIdleActions.ts', () => ({ openRecentTracks: vi.fn() }));
-vi.mock('../utils/controllerRefresh.ts', () => ({ redrawController: mocks.redraw }));
+vi.mock('../utils/controllerRefresh.ts', () => ({ redrawController: mocks.redraw, closeEphemeralMenu: mocks.close }));
 vi.mock('../utils/favorites.ts', () => ({ saveToFavorites: mocks.favorite }));
 vi.mock('../utils/interactionGuards.ts', () => ({ GUARD_MESSAGES: { noPlayer: 'none' }, guardPlayerAccess: vi.fn(), replyGuardError: vi.fn() }));
 vi.mock('../../application/actor.ts', () => ({ actorFromMember: () => 'actor' }));
@@ -34,15 +35,10 @@ vi.mock('../../application/actor.ts', () => ({ actorFromMember: () => 'actor' })
 const { default: PlayerMenuHandler } = await import('./playerMenu.ts');
 const { replyGuardError } = await import('../utils/interactionGuards.ts');
 
-const pick = (ephemeral = false, deleteMessage = vi.fn()) =>
-	({
-		guildId: 'guild',
-		member: {},
-		message: { id: 'menu', flags: { has: () => ephemeral } },
-		webhook: { deleteMessage },
-		deferReply: vi.fn(),
-		editReply: vi.fn()
-	}) as never as Parameters<InstanceType<typeof PlayerMenuHandler>['run']>[0];
+const pick = () =>
+	({ guildId: 'guild', member: {}, deferReply: vi.fn(), editReply: vi.fn() }) as never as Parameters<
+		InstanceType<typeof PlayerMenuHandler>['run']
+	>[0];
 
 describe('더 보기 메뉴로 옮긴 버튼', () => {
 	const handler = new PlayerMenuHandler({} as never, {} as never);
@@ -69,12 +65,9 @@ describe('더 보기 메뉴로 옮긴 버튼', () => {
 		expect(mocks.favorite).toHaveBeenCalledExactlyOnceWith(expect.anything(), current);
 	});
 
-	it('버튼으로 연 나만 보이는 메뉴는 고르면 지워요', async () => {
-		const deleteMessage = vi.fn().mockResolvedValue(undefined);
-		await handler.run(pick(true, deleteMessage), 'shuffle');
-		expect(deleteMessage).toHaveBeenCalledExactlyOnceWith('menu');
-		await handler.run(pick(false, deleteMessage), 'shuffle');
-		expect(deleteMessage).toHaveBeenCalledOnce();
+	it('버튼으로 연 메뉴는 고르면 닫아요', async () => {
+		await handler.run(pick(), 'shuffle');
+		expect(mocks.close).toHaveBeenCalledOnce();
 	});
 
 	it('플레이어가 없으면 안내만 해요', async () => {

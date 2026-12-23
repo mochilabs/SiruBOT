@@ -76,29 +76,25 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 				)
 		)
 	);
-	container.addActionRowComponents(
-		row(
-			button(queueViewId.encode('add', { ownerId, page }), '노래 추가').setEmoji(emoji('inbox_tray')),
-			button(queueViewId.encode('shuffle', { ownerId, page }), '셔플')
-				.setEmoji(emoji('shuffle'))
-				.setDisabled(tracks.length < 2),
-			button(queueViewId.encode('clear', { ownerId, page }), '비우기', ButtonStyle.Danger)
-		)
-	);
+	const buttons = [
+		button(queueViewId.encode('add', { ownerId, page }), '노래 추가').setEmoji(emoji('inbox_tray')),
+		button(queueViewId.encode('shuffle', { ownerId, page }), '셔플')
+			.setEmoji(emoji('shuffle'))
+			.setDisabled(tracks.length < 2),
+		button(queueViewId.encode('clear', { ownerId, page }), '비우기', ButtonStyle.Danger)
+	];
 	if (totalPages > 1) {
 		const pageButton = (target: number, icon: string) =>
 			new ButtonBuilder()
 				.setCustomId(queueViewId.encode('page', { ownerId, page: target }))
 				.setEmoji(icon)
 				.setStyle(ButtonStyle.Secondary);
-		container.addActionRowComponents(
-			row(
-				pageButton(page - 1, emoji('arrow_back')).setDisabled(page <= 1),
-				pageButton(page + 1, emoji('arrow_forward')).setDisabled(page >= totalPages)
-			)
+		buttons.unshift(
+			pageButton(page - 1, emoji('arrow_back')).setDisabled(page <= 1),
+			pageButton(page + 1, emoji('arrow_forward')).setDisabled(page >= totalPages)
 		);
 	}
-	return container;
+	return container.addActionRowComponents(row(...buttons));
 }
 
 function moveOptions(index: number, total: number): Pick<APISelectMenuOption, 'label' | 'value'>[] {

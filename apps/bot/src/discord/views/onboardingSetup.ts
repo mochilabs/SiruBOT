@@ -97,7 +97,7 @@ function addSection(container: ContainerBuilder, intent: OnboardingIntent, optio
 export function onboardingSetupView(options: OnboardingSetupOptions): ContainerBuilder {
 	const container = createContainer();
 	container.addTextDisplayComponents((t) =>
-		t.setContent(`## 빠른 설정 ${emoji('tools')}\n고른 목적에 맞춰 첫 설정만 모았어요. 나머지는 나중에 해도 괜찮아요.`)
+		t.setContent(`## ${emoji('tools')} 빠른 설정\n고른 목적에 맞춰 첫 설정만 모았어요. 나머지는 나중에 해도 괜찮아요.`)
 	);
 	for (const id of options.intents) {
 		addSeparator(container);

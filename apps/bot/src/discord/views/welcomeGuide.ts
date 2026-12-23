@@ -21,7 +21,7 @@ function hintLines(options: WelcomeGuideOptions): string[] {
 export function welcomeGuideView(options: WelcomeGuideOptions): ContainerBuilder {
 	const container = createContainer();
 	container.addTextDisplayComponents((t) =>
-		t.setContent([`### 시루와 함께해요! ${emoji('music_note')}`, BOT_TAGLINE, '', '**이렇게 써 보세요**', ...hintLines(options)].join('\n'))
+		t.setContent([`### ${emoji('music_note')} 시루와 함께해요!`, BOT_TAGLINE, '', '**이렇게 써 보세요**', ...hintLines(options)].join('\n'))
 	);
 	if (options.showSetupButton) {
 		addSeparator(container);

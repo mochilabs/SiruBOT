@@ -200,13 +200,13 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts.some((text) => text.includes('(00:30 / 03:00)'))).toBe(true);
 	});
 
-	it('재생 중인 채널, 제목, 아티스트 순서로 나와요', () => {
+	it('재생 중인 채널, 제목, 아티스트와 신청한 사람 순서로 나와요', () => {
 		const texts = collectTexts(controllerJson());
 		expect(texts).toHaveLength(1);
 		expect(texts[0]!.split('\n').slice(0, 3)).toEqual([
 			'-# <#voice-channel>에서 재생 중',
 			'**[테스트 곡](https://example.com/track)**',
-			'-# artist 아티스트'
+			'-# artist 아티스트  user <@user-1>'
 		]);
 	});
 
@@ -229,15 +229,15 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts(false)[0]).not.toContain('노래1');
 	});
 
-	it('대기열이 없으면 신청한 사람 옆에 자동재생이 고른 다음 곡을 보여요', () => {
+	it('대기열이 없으면 마지막 줄에 자동재생이 고른 다음 곡을 보여요', () => {
 		const lastLine = (tracks: unknown[]) =>
 			collectTexts(controllerJson({ player: player({ queue: { current: TRACK, previous: [], tracks } }) }))[0]!
 				.split('\n')
 				.at(-1);
 		const next = { info: { title: '다음에 나올 노래' }, requester: { id: 'user-2' } };
 		const clip = { info: { title: '낭독' }, requester: { id: 'chat_tts_clip' } };
-		expect(lastLine([])).toBe('-# user <@user-1>');
-		expect(lastLine([clip, next])).toBe('-# user <@user-1>  arrow_forward 다음에 나올 노래');
+		expect(lastLine([])).toContain('50%');
+		expect(lastLine([clip, next])).toBe('-# arrow_forward 다음에 나올 노래');
 	});
 
 	it('대시보드 주소가 있을 때만 웹 플레이어 버튼을 보여요', () => {
@@ -249,8 +249,8 @@ describe('controllerView 라벨·타이틀', () => {
 	});
 
 	it.each([
-		['related_track', '-# sparkle 추천 곡'],
-		['chat_tts_clip', '-# 채팅 TTS']
+		['related_track', '  sparkle 추천 곡'],
+		['chat_tts_clip', '  채팅 TTS']
 	])('봇이 넣은 곡(%s)은 멘션 대신 종류를 보여요', (id, line) => {
 		const track = { ...TRACK, requester: { id } };
 		mocks.nowPlaying.mockReturnValue(track);
@@ -296,6 +296,14 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(collectTexts(json).join('\n')).not.toContain('1장');
 	});
 
+	it('일반 패널은 챕터를 메뉴 대신 버튼으로 보여요', () => {
+		mocks.chapterIndex.mockReturnValue(0);
+		const lastRow = () => actionRows(controllerJson({ pinned: false, player: player({ chapters: CHAPTERS }) })).at(-1)!;
+		expect(lastRow()).toEqual([expect.objectContaining({ custom_id: 'controller:v1:chapterMenu', label: '챕터 1/1' })]);
+		mocks.queued.mockReturnValue([TRACK]);
+		expect(lastRow().map((button) => button.custom_id?.split(':')[2])).toEqual(['queueView', 'chapterMenu', 'more']);
+	});
+
 	it('자동재생은 버튼 색이 아니라 이모지로 켜짐과 꺼짐을 보여요', () => {
 		const autoplayButton = (autoplay: boolean) => actionRows(controllerJson({ autoplay }))[1]![3];
 		const icon = (autoplay: boolean) => ({ name: autoplayEmoji(autoplay), animated: false });
@@ -304,9 +312,9 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(autoplayButton(false)).toMatchObject({ emoji: icon(false), style: ButtonStyle.Secondary });
 	});
 
-	it('필터를 안 켰으면 글은 다섯 줄이고, 가운뎃점을 쓰지 않아요', () => {
+	it('필터를 안 켰으면 글은 네 줄이고, 가운뎃점을 쓰지 않아요', () => {
 		const [text] = collectTexts(controllerJson());
-		expect(text!.split('\n')).toHaveLength(5);
+		expect(text!.split('\n')).toHaveLength(4);
 		expect(text).not.toContain('·');
 	});
 

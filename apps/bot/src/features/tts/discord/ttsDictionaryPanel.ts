@@ -64,20 +64,17 @@ export function dictionaryView({ entries, page, canManage, feedback }: Dictionar
 	}
 	const actions = [button('home').setLabel('내 목소리로')];
 	if (canManage) actions.unshift(button('add').setLabel('단어 추가').setEmoji(emoji('inbox_tray')).setStyle(ButtonStyle.Primary));
-	view.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(actions));
 	if (entries.length > PAGE_SIZE) {
-		view.addActionRowComponents(
-			new ActionRowBuilder<ButtonBuilder>().addComponents(
-				button('prev')
-					.setEmoji(emoji('arrow_back'))
-					.setDisabled(page === 0),
-				button('next')
-					.setEmoji(emoji('arrow_forward'))
-					.setDisabled(page >= lastPageOf(entries.length))
-			)
+		actions.unshift(
+			button('prev')
+				.setEmoji(emoji('arrow_back'))
+				.setDisabled(page === 0),
+			button('next')
+				.setEmoji(emoji('arrow_forward'))
+				.setDisabled(page >= lastPageOf(entries.length))
 		);
 	}
-	return view;
+	return view.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(actions));
 }
 
 function input(customId: string, label: string, maxLength: number) {

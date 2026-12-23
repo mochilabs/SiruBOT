@@ -7,7 +7,7 @@ import { controllerId } from '../customIds.ts';
 import { openLyrics } from '../managers/lyricsSession.ts';
 import { openRecommendations } from '../managers/recommendSession.ts';
 import { openTrackSave } from '../managers/trackSaveSession.ts';
-import { redrawController } from '../utils/controllerRefresh.ts';
+import { closeEphemeralMenu, redrawController } from '../utils/controllerRefresh.ts';
 import { saveToFavorites } from '../utils/favorites.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
 import { openRecentTracks } from '../utils/panelIdleActions.ts';
@@ -31,9 +31,7 @@ export default class PlayerMenuHandler extends InteractionHandler {
 		try {
 			await this.open(interaction, choice, player);
 		} finally {
-			if (interaction.message.flags.has(MessageFlags.Ephemeral)) {
-				await interaction.webhook.deleteMessage(interaction.message.id).catch(() => null);
-			}
+			await closeEphemeralMenu(interaction);
 			// 다시 그려야 고른 항목이 지워져 같은 항목을 또 고를 수 있어요.
 			if (player?.queue.current) await redrawController(interaction, player).catch(() => null);
 		}

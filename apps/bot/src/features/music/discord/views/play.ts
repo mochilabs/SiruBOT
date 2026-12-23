@@ -181,8 +181,8 @@ export function addedTrackCard(props: playViewProps, { canChange, canCancel }: A
 		new ButtonBuilder().setCustomId(addedTrackId.encode(action)).setStyle(ButtonStyle.Secondary);
 	const buttons = [
 		canChange ? button('change').setLabel('다른 곡 고르기') : null,
-		button('favorite').setEmoji(emoji('heart')),
-		canCancel ? button('cancel').setLabel('추가 취소') : null
+		canCancel ? button('cancel').setLabel('추가 취소') : null,
+		button('favorite').setEmoji(emoji('heart'))
 	].filter((item) => item !== null);
 	return trackAdded(props).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
 }

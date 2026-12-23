@@ -82,6 +82,19 @@ export function guideEdit(view: ReturnType<typeof welcomeGuideView>) {
 	return { components: [view], flags: MessageFlags.IsComponentsV2 as const, allowedMentions: { parse: [] } };
 }
 
+/** Saves the purposes, turns the welcome message into the member guide and opens the setup card. */
+export async function startWithIntents(
+	interaction: MessageComponentInteraction,
+	guildId: string,
+	intents: readonly OnboardingIntentId[]
+): Promise<void> {
+	await interaction.deferUpdate();
+	await container.guildLifecycle.setIntents(guildId, [...intents]);
+	for (const id of intents) recordOnboardingUsage(guildId, `intent.${id}`);
+	await interaction.editReply(guideEdit(await buildGuide(guildId, intents, true)));
+	await interaction.followUp({ components: [await buildSetupCard(guildId, interaction.inGuild())], flags: V2_EPHEMERAL_FLAGS });
+}
+
 /** Turns an already-sent "pick a purpose" message into the member guide once the purposes are known. */
 export async function syncWelcomeMessage(guildId: string, log: { debug(m: string): void; warn(m: string): void }): Promise<void> {
 	const guild = container.client.guilds.cache.get(guildId);

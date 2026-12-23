@@ -46,7 +46,7 @@ export function chapterWindow(total: number, currentIndex: number | null): { sta
  * 챕터 셀렉트 메뉴. 현재 챕터는 기본 선택값이 아니라 placeholder로 보여줘요 —
  * 기본 선택된 옵션은 다시 고를 수 없어서, 그러면 지금 챕터를 처음부터 다시 듣기가 막혀요.
  */
-function chapterSelectRow(player: CustomPlayer): ActionRowBuilder<StringSelectMenuBuilder> | null {
+export function chapterSelectRow(player: CustomPlayer): ActionRowBuilder<StringSelectMenuBuilder> | null {
 	const chapters = player.chapters ?? [];
 	if (chapters.length === 0) return null;
 	const currentIndex = currentChapterIndex(player);
@@ -88,7 +88,7 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 			playbackLine(player, current),
 			...trackLines(current),
 			progressLine(player, current, volume),
-			peopleLine(player, current, upNext.length === 0),
+			upNext.length === 0 ? autoplayNextLine(player, current) : null,
 			filterLine(player)
 		]
 			.filter(Boolean)
@@ -111,13 +111,14 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 
 	container.addActionRowComponents(playbackRow(player));
 	if (pinned) container.addActionRowComponents(soundRow(player, current, autoplay));
-	const chapterRow = chapterSelectRow(player);
-	if (chapterRow) container.addActionRowComponents(chapterRow);
 	if (pinned) {
+		const chapterRow = chapterSelectRow(player);
+		if (chapterRow) container.addActionRowComponents(chapterRow);
 		container.addActionRowComponents(playerMenuRow({ pinned, canShuffle: queued.length >= 2, autoplay }));
 		container.addActionRowComponents(pinnedQueueRow(player, queued.length));
-	} else if (queued.length > 0) {
-		container.addActionRowComponents(compactQueueRow(queued.length));
+	} else {
+		const buttons = compactButtons(player, queued.length);
+		if (buttons.length > 0) container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
 	}
 	return container;
 }
@@ -153,10 +154,16 @@ function pinnedQueueRow(player: CustomPlayer, count: number): ActionRowBuilder<B
 	return new ActionRowBuilder<ButtonBuilder>().addComponents(webPlayer ? [queueButton(count), webPlayer] : [queueButton(count)]);
 }
 
-/** 셀렉트 메뉴는 버튼과 한 줄에 못 놓아서, 일반 패널의 더 보기는 누르면 메뉴를 따로 여는 버튼이에요. */
-function compactQueueRow(count: number): ActionRowBuilder<ButtonBuilder> {
-	const more = iconButton(controllerId.encode('more'), emoji('tools')).setLabel('더 보기');
-	return new ActionRowBuilder<ButtonBuilder>().addComponents(queueButton(count), more);
+/** 셀렉트 메뉴는 버튼과 한 줄에 못 놓아서, 일반 패널의 챕터와 더 보기는 누르면 메뉴를 따로 여는 버튼이에요. */
+function compactButtons(player: CustomPlayer, queuedCount: number): ButtonBuilder[] {
+	const chapters = player.chapters?.length ?? 0;
+	const index = currentChapterIndex(player);
+	const chapterLabel = index === null ? `챕터 ${chapters}개` : `챕터 ${index + 1}/${chapters}`;
+	return [
+		queuedCount > 0 && queueButton(queuedCount),
+		chapters > 0 && iconButton(controllerId.encode('chapterMenu'), emoji('chapter')).setLabel(chapterLabel),
+		queuedCount > 0 && iconButton(controllerId.encode('more'), emoji('tools')).setLabel('더 보기')
+	].filter((button) => button !== false);
 }
 
 function playbackLine(player: CustomPlayer, current: Track | null): string | null {
@@ -175,25 +182,21 @@ function upNextText(tracks: Track[]): string {
 	return [`-# ${emoji('arrow_forward')} **다음 곡**`, ...lines].join('\n');
 }
 
-/** 신청한 사람 줄이에요. 대기열 목록이 없을 때는 자동재생이 고른 다음 곡도 붙여요. */
-function peopleLine(player: CustomPlayer, current: Track | null, showNext: boolean): string | null {
-	if (!current) return null;
-	const next = showNext && player.queue.tracks.find((track) => requesterId(track) !== TTS_CLIP_REQUESTER_ID);
-	const parts = [
-		requesterLabel(current),
-		next && `${emoji('arrow_forward')} ${truncateText(removeEmojis(next.info.title), NEXT_TITLE_MAX)}`
-	].filter(Boolean);
-	return parts.length > 0 ? `-# ${parts.join(GAP)}` : null;
+/** 대기열 목록이 없을 때 자동재생이 고른 다음 곡을 보여요. */
+function autoplayNextLine(player: CustomPlayer, current: Track | null): string | null {
+	const next = current && player.queue.tracks.find((track) => requesterId(track) !== TTS_CLIP_REQUESTER_ID);
+	return next ? `-# ${emoji('arrow_forward')} ${truncateText(removeEmojis(next.info.title), NEXT_TITLE_MAX)}` : null;
 }
 
 function trackLines(track: Track | null): (string | null)[] {
 	if (!track) return ['### 재생 중인 곡이 없어요'];
 	const title = removeEmojis(track.info.title);
+	const credits = [track.info.author && `${emoji('artist')} ${track.info.author}`, requesterLabel(track)].filter(Boolean);
 	const linkable = track.info.uri && track.info.uri.length <= MAX_TRACK_URL_LENGTH;
 	return [
 		// 제목 문법(###)은 위에 여백이 생겨 윗줄과 벌어져서 굵은 글씨로 써요.
 		`**${linkable ? `[${title}](${track.info.uri})` : title}**`,
-		track.info.author ? `-# ${emoji('artist')} ${track.info.author}` : null
+		credits.length > 0 ? `-# ${credits.join(GAP)}` : null
 	];
 }
 

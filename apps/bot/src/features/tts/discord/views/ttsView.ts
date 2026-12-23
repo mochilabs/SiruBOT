@@ -149,11 +149,11 @@ export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive
 	if (preset.voice !== null || preset.channel !== 'both') {
 		actions.push(button(ttsId.encode('reset', { lang: panelLang }), '기본값으로 되돌리기').setEmoji(emoji('repeat')));
 	}
-	const links = [
+	actions.push(
 		button(ttsId.encode('voices'), '내 복제 음성').setEmoji(emoji('mic')),
 		button(ttsId.encode('dictionary'), '발음 사전').setEmoji(emoji('clipboard'))
-	];
-	if (canManageServer) links.push(button(ttsId.encode('server'), '서버 낭독 설정').setEmoji(emoji('tools')));
+	);
+	if (canManageServer) actions.push(button(ttsId.encode('server'), '서버 낭독 설정').setEmoji(emoji('tools')));
 
 	return createContainer()
 		.addTextDisplayComponents((text) => text.setContent(lines.filter((line) => line !== null).join('\n')))
@@ -176,8 +176,7 @@ export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive
 					.setPlaceholder('들릴 위치를 골라요')
 					.addOptions(buildChannelOptions(preset))
 			),
-			row(...actions),
-			row(...links)
+			row(...actions)
 		);
 }
 

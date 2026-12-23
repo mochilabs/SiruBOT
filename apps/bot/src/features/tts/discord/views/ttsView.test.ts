@@ -52,21 +52,21 @@ function rowsOf(json: PlainComponent): PlainComponent[][] {
 describe('ttsPanelView', () => {
 	it('꺼져 있으면 켜기가 파란 버튼이고, 바꾼 값이 없으면 되돌리기를 숨겨요', () => {
 		const json = panelJson({ preset: DEFAULT_PRESET, voices: [], serviceReady: true, lang: 'ko' });
-		const [langRow, selectRow, channelRow, actionRow, linkRow] = rowsOf(json);
+		const [langRow, selectRow, channelRow, actionRow, ...rest] = rowsOf(json);
 
 		expect(langRow[0].custom_id).toBe(ttsId.encode('lang', { lang: 'ko' }));
 		expect(langRow[0].options?.find((option) => option.default)?.value).toBe('ko');
 		expect(selectRow[0].custom_id).toBe(ttsId.encode('voice', { lang: 'ko' }));
 		expect(channelRow[0].custom_id).toBe(ttsId.encode('channel', { lang: 'ko' }));
-		expect(actionRow).toHaveLength(1);
+		expect(rest).toEqual([]);
 		expect(actionRow[0]).toMatchObject({ custom_id: ttsId.encode('toggle', { lang: 'ko' }), label: '낭독 켜기', style: ButtonStyle.Primary });
-		expect(linkRow.map((item) => item.label)).toEqual(['내 복제 음성', '발음 사전']);
+		expect(actionRow.slice(1).map((item) => item.label)).toEqual(['내 복제 음성', '발음 사전']);
 	});
 
 	it('켜져 있고 값을 바꿨으면 끄기와 되돌리기를 보여줘요', () => {
 		const json = panelJson({ preset: { enabled: true, voice: 'edge:ko-1', channel: 'left' }, voices: [], serviceReady: true, lang: 'ko' });
 		const actionRow = rowsOf(json)[3]!;
-		expect(actionRow.map((item) => [item.label, item.style])).toEqual([
+		expect(actionRow.slice(0, 2).map((item) => [item.label, item.style])).toEqual([
 			['낭독 끄기', ButtonStyle.Secondary],
 			['기본값으로 되돌리기', ButtonStyle.Secondary]
 		]);
@@ -75,10 +75,10 @@ describe('ttsPanelView', () => {
 	it('서버 낭독 설정은 관리자에게만 보이고, 채널이 꺼져 있으면 누가 켤 수 있는지 알려줘요', () => {
 		const props = { preset: DEFAULT_PRESET, voices: [], serviceReady: true, lang: 'ko', channelActive: false };
 		const member = panelJson(props);
-		expect(rowsOf(member)[4]!.map((item) => item.label)).not.toContain('서버 낭독 설정');
+		expect(rowsOf(member)[3]!.map((item) => item.label)).not.toContain('서버 낭독 설정');
 		expect(textsOf(member).join()).toContain('서버 관리자가 켤 수 있어요');
 		const manager = panelJson({ ...props, canManageServer: true });
-		expect(rowsOf(manager)[4]!.map((item) => item.label)).toContain('서버 낭독 설정');
+		expect(rowsOf(manager)[3]!.map((item) => item.label)).toContain('서버 낭독 설정');
 		expect(textsOf(manager).join()).toContain('서버 낭독 설정에서 켤 수 있어요');
 	});
 

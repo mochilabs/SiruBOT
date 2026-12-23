@@ -72,7 +72,7 @@ vi.mock('../utils/permissionCheck.ts', () => ({
 		botVoiceChannelId: string | null
 	) => member.permissions.has() || (member.voice.channelId !== null && (botVoiceChannelId === null || member.voice.channelId === botVoiceChannelId))
 }));
-vi.mock('../views/controller.ts', () => ({ controllerView: () => ({}) }));
+vi.mock('../views/controller.ts', () => ({ controllerView: () => ({}), chapterSelectRow: () => null }));
 
 function context() {
 	const original = { id: 'controller', channelId: 'controller-channel' };

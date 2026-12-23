@@ -8,6 +8,12 @@ import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 
 export type ControllerInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
 
+/** 일반 패널의 버튼으로 연 나만 보이는 메뉴를 고른 뒤에 지워요. */
+export async function closeEphemeralMenu(interaction: ControllerInteraction): Promise<void> {
+	if (!interaction.message.flags.has(MessageFlags.Ephemeral)) return;
+	await interaction.webhook.deleteMessage(interaction.message.id).catch(() => null);
+}
+
 /** 플레이어 메시지를 지금 상태로 다시 그려요. 인터랙션에는 응답하지 않아요. */
 export async function redrawController(interaction: ControllerInteraction, player: CustomPlayer): Promise<void> {
 	// 나만 보이는 메뉴나 알림에서 눌렀으면 그 메시지는 플레이어가 아니에요.

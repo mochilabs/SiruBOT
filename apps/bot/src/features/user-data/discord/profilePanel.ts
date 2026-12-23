@@ -70,31 +70,27 @@ function panelView(state: PanelState, banner?: string) {
 	if (banner) lines.unshift(banner, '');
 
 	const view = notice(lines.join('\n'));
-	view.addActionRowComponents(
-		new ActionRowBuilder<ButtonBuilder>().addComponents(
-			new ButtonBuilder()
-				.setCustomId(BIRTHDAY_SET_ID)
-				.setLabel(hasBirthday ? '생일 바꾸기' : '생일 등록')
-				.setStyle(ButtonStyle.Primary),
-			new ButtonBuilder().setCustomId(BIRTHDAY_CLEAR_ID).setLabel('생일 지우기').setStyle(ButtonStyle.Secondary).setDisabled(!hasBirthday),
-			new ButtonBuilder()
-				.setCustomId(INTRO_SET_ID)
-				.setLabel(state.intro ? '소개 바꾸기' : '소개 등록')
-				.setStyle(ButtonStyle.Primary),
-			new ButtonBuilder().setCustomId(INTRO_CLEAR_ID).setLabel('소개 지우기').setStyle(ButtonStyle.Secondary).setDisabled(!state.intro)
-		)
-	);
+	const buttons = [
+		new ButtonBuilder()
+			.setCustomId(BIRTHDAY_SET_ID)
+			.setLabel(hasBirthday ? '생일 바꾸기' : '생일 등록')
+			.setStyle(ButtonStyle.Primary),
+		new ButtonBuilder().setCustomId(BIRTHDAY_CLEAR_ID).setLabel('생일 지우기').setStyle(ButtonStyle.Secondary).setDisabled(!hasBirthday),
+		new ButtonBuilder()
+			.setCustomId(INTRO_SET_ID)
+			.setLabel(state.intro ? '소개 바꾸기' : '소개 등록')
+			.setStyle(ButtonStyle.Primary),
+		new ButtonBuilder().setCustomId(INTRO_CLEAR_ID).setLabel('소개 지우기').setStyle(ButtonStyle.Secondary).setDisabled(!state.intro)
+	];
 	if (state.announce !== null) {
-		view.addActionRowComponents(
-			new ActionRowBuilder<ButtonBuilder>().addComponents(
-				new ButtonBuilder()
-					.setCustomId(ANNOUNCE_ID)
-					.setLabel(state.announce ? '이 서버 생일 축하 끄기' : '이 서버 생일 축하 받기')
-					.setStyle(state.announce ? ButtonStyle.Secondary : ButtonStyle.Success)
-			)
+		buttons.push(
+			new ButtonBuilder()
+				.setCustomId(ANNOUNCE_ID)
+				.setLabel(state.announce ? '이 서버 생일 축하 끄기' : '이 서버 생일 축하 받기')
+				.setStyle(state.announce ? ButtonStyle.Secondary : ButtonStyle.Success)
 		);
 	}
-	return view;
+	return view.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
 }
 
 function textInput(customId: string, label: string, options: { placeholder?: string; maxLength: number; style?: TextInputStyle; value?: string }) {

@@ -11,6 +11,7 @@ import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { updateControllerOrFail } from '../utils/controllerRefresh.ts';
 import { repeatUpdated } from '../views/repeat.ts';
+import { chapterSelectRow } from '../views/controller.ts';
 import { playerMenuRow } from '../views/playerMenu.ts';
 import { paused, resumed } from '../views/pause.ts';
 import { currentChapterIndex } from '../../lavalink/player/chapters.ts';
@@ -63,8 +64,9 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		'shuffle',
 		'undoShuffle',
 		'autoplay',
-		// 권한은 메뉴에서 고른 일마다 PlayerMenuHandler가 확인해요.
-		'more'
+		// 권한은 메뉴에서 고를 때 메뉴 핸들러가 확인해요.
+		'more',
+		'chapterMenu'
 	]);
 
 	public async run(interaction: ButtonInteraction<'cached'>, decoded: ControllerButtonId) {
@@ -108,6 +110,9 @@ export default class ControllerButtonHandler extends InteractionHandler {
 				break;
 			case 'more':
 				await this.handleMore(interaction, player);
+				break;
+			case 'chapterMenu':
+				await this.handleChapterMenu(interaction, player);
 				break;
 			case 'chapter':
 				await this.handleChapter(interaction, player, decoded.direction);
@@ -280,6 +285,13 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		const { related } = await this.container.guildService.getGuild(interaction.guildId);
 		await interaction.reply({
 			components: [playerMenuRow({ pinned: false, canShuffle: getUserQueuedTracks(player).length >= 2, autoplay: related })],
+			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
+		});
+	}
+
+	private async handleChapterMenu(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
+		await interaction.reply({
+			components: [chapterSelectRow(player) ?? errorView(`${emoji('info')} 이 곡에는 챕터가 없어요.`)],
 			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
 		});
 	}

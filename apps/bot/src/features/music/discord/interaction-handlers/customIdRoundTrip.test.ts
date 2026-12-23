@@ -170,7 +170,7 @@ describe('song search and queue custom ids', () => {
 		const props = { track: TRACK, queued: true, position: 1 };
 		const actions = (canChange: boolean, canCancel: boolean) =>
 			ids(addedTrackCard(props, { canChange, canCancel }).toJSON()).map((id) => addedTrackId.decode(id)?.action);
-		expect(actions(true, true)).toEqual(['change', 'favorite', 'cancel']);
+		expect(actions(true, true)).toEqual(['change', 'cancel', 'favorite']);
 		expect(actions(false, false)).toEqual(['favorite']);
 		const choices = (tracks: never[]) =>
 			ids(trackChoicesView({ query: 'q', tracks, platform: 'ytsearch' }).toJSON()).map((id) => addedTrackId.decode(id)?.action);
