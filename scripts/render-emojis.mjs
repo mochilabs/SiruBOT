@@ -3,7 +3,7 @@
  * resources/emoji_replacement 이모지 PNG를 생성하는 재사용 가능한 스크립트.
  *
  * - 정사각 이모지: lucide-react의 SVG 노드 데이터(__iconData.node)를 SVG로 만들어 Takumi(@takumi-rs/core)로 그려요.
- *   chapter.png에서 역설계한 렌더 파라미터(ink box 정규화, accent, stroke)로 전체 시각 크기를 통일해요.
+ *   모든 아이콘을 같은 배율로 그려서 lucide 원본의 크기 비율과 선 굵기를 그대로 유지해요.
  * - 프로그레스바(pb) 셀: filled/empty 색·캡 라운드를 직접 그려요 (pb_mid_end 포함 — mid에서 끝날 때 라운드).
  *
  * 사용법:
@@ -44,7 +44,7 @@ const ICONS_DIR = join(
   "icons",
 );
 
-// ── 렌더 파라미터 (chapter.png에서 역설계: ink box 449×449, #ff85c0, round cap/join) ──
+// ── 렌더 파라미터 ──
 // CLI로 재정의 가능해요: 아래 PARAMS 정의를 보세요.
 const SIZE = 512; // PNG 캔버스
 
@@ -52,7 +52,7 @@ const SIZE = 512; // PNG 캔버스
 const PARAMS = {
   ink: {
     def: 390,
-    desc: "정사각 이모지 목표 ink box max dim px (작을수록 이모지가 작아 보여요)",
+    desc: "24칸 중 20칸을 채우는 아이콘(circle-check 등)의 크기 px. 더 작은 아이콘은 같은 배율로 작게 나와요",
   },
   accent: { def: "#ff85c0", desc: "accent 색상(#rrggbb)" },
   stroke: { def: 2.4, desc: "lucide 24-viewbox 기준 스트로크 두께" },
@@ -97,6 +97,9 @@ function parseParams(args) {
 }
 
 const FILLED = new Set(["play", "pause"]); // 면이 주인 아이콘만 fill(나머지는 stroke)
+
+// 물결 수만 다른 아이콘은 스피커가 같은 자리에 오도록 volume_up의 자리에 맞춰요.
+const ALIGN_WITH = { volume_down: "volume_up", volume_muted: "volume_up" };
 
 // 이모지 이름 → lucide 아이콘(kebab-case). 새 이모지 추가 시 여기 한 줄만.
 const EMOJI_LUCIDE_MAP = {
@@ -250,52 +253,57 @@ function iconSvg(shapes, filled, params, px) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${px}" height="${px}" ${paint}>${shapes.join("")}</svg>`;
 }
 
-// SVG 노드를 그리고, ink box를 params.ink에 맞춰 SIZE 캔버스에 배치한 PNG를 반환해요.
-// 먼저 1024px로 그려 ink(알파 > 16) 범위를 재고, 같은 벡터를 ink 비율로 다시 그려 선명하게 배치해요.
-// anchorLeft=true(`_l` 접미사)면 가로는 왼쪽 정렬(ink 좌측 = 캔버스 좌측, padLeft=0), 세로는 가운데 정렬.
-async function renderIconPng(nodes, filled, params, anchorLeft = false) {
-  const T = 1024; // ink 측정용 임시 캔버스
-  const shapes = [];
-  let skipped = null;
-  for (const [tag, attrs] of nodes) {
-    const r = nodeToSvg(tag, attrs);
-    if (r.skipped) skipped = (skipped || []).concat(r.skipped);
-    else shapes.push(r.svg);
-  }
-  const probe = Buffer.from(
-    await renderer.render(image({ src: svgDataUri(iconSvg(shapes, filled, params, T)), style: { width: T, height: T } }), {
-      width: T,
-      height: T,
-      format: "raw",
-    }),
+const PROBE = 1024; // ink 측정용 임시 캔버스
+
+function iconShapes(nodes) {
+  const parts = nodes.map(([tag, attrs]) => nodeToSvg(tag, attrs));
+  return {
+    shapes: parts.filter((p) => p.svg).map((p) => p.svg),
+    skipped: parts.filter((p) => p.skipped).map((p) => p.skipped),
+  };
+}
+
+// 아이콘이 실제로 칠해지는 범위(알파 > 16)를 재요. 빈 아이콘이면 null.
+async function measureInk(shapes, filled, params) {
+  const pixels = Buffer.from(
+    await renderer.render(
+      image({ src: svgDataUri(iconSvg(shapes, filled, params, PROBE)), style: { width: PROBE, height: PROBE } }),
+      { width: PROBE, height: PROBE, format: "raw" },
+    ),
   );
-  let minX = T,
+  let minX = PROBE,
     maxX = 0,
-    minY = T,
+    minY = PROBE,
     maxY = 0;
-  for (let y = 0; y < T; y++)
-    for (let x = 0; x < T; x++)
-      if (probe[(y * T + x) * 4 + 3] > 16) {
+  for (let y = 0; y < PROBE; y++)
+    for (let x = 0; x < PROBE; x++)
+      if (pixels[(y * PROBE + x) * 4 + 3] > 16) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
         if (y > maxY) maxY = y;
       }
-  if (maxX <= minX) return { png: null, skipped, empty: true }; // 빈 아이콘
-  const iw = maxX - minX + 1,
-    ih = maxY - minY + 1;
-  const s = params.ink / Math.max(iw, ih);
-  const dw = iw * s,
-    dh = ih * s;
-  const destX = anchorLeft ? 0 : (SIZE - dw) / 2;
-  const destY = (SIZE - dh) / 2;
-  const full = Math.round(T * s); // 1024 캔버스를 s배 한 크기 — ink 좌상단이 dest에 오도록 평행이동해요
+  if (maxX <= minX) return null;
+  return { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
+}
+
+// 아이콘을 모두 같은 배율로 SIZE 캔버스에 그려요. ink를 가운데에 놓고, alignNodes가 있으면 그 아이콘의 자리에 맞춰요.
+// anchorLeft=true(`_l` 접미사)면 가로는 왼쪽 정렬(ink 좌측 = 캔버스 좌측), 세로는 가운데 정렬.
+async function renderIconPng(nodes, filled, params, { anchorLeft = false, alignNodes } = {}) {
+  const { shapes, skipped } = iconShapes(nodes);
+  const ink = await measureInk(shapes, filled, params);
+  if (!ink) return { png: null, skipped, empty: true };
+  const place = alignNodes ? await measureInk(iconShapes(alignNodes).shapes, filled, params) : ink;
+  const full = Math.round((params.ink * 24) / (20 + params.stroke)); // viewBox 24칸 전체의 px
+  const s = full / PROBE;
+  const destX = anchorLeft ? 0 : (SIZE - place.width * s) / 2;
+  const destY = (SIZE - place.height * s) / 2;
   const node = container({
     style: { width: SIZE, height: SIZE, position: "relative" },
     children: [
       image({
         src: svgDataUri(iconSvg(shapes, filled, params, full)),
-        style: { position: "absolute", left: destX - minX * s, top: destY - minY * s, width: full, height: full },
+        style: { position: "absolute", left: destX - place.x * s, top: destY - place.y * s, width: full, height: full },
       }),
     ],
   });
@@ -465,12 +473,15 @@ async function main() {
         nodes,
         isFilled,
         params,
-        name.endsWith("_l"),
+        {
+          anchorLeft: name.endsWith("_l"),
+          alignNodes: ALIGN_WITH[name] && (await loadIconNodes(EMOJI_LUCIDE_MAP[ALIGN_WITH[name]])),
+        },
       );
       if (empty)
         throw new Error(`빈 아이콘(ink 없음) — 미지원 태그만 있거나 노드 없음`);
       await writeFile(join(outDir, name + suffix + ".png"), png);
-      if (skipped?.length)
+      if (skipped.length)
         console.warn(`경고 ${name}: 미지원 태그 ${skipped.join(",")} 건너뜀`);
       ok++;
     } catch (e) {
