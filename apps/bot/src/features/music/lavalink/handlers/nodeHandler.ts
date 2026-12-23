@@ -1,4 +1,4 @@
-import { LavalinkNode, NodeManager } from 'lavalink-client';
+import { LavalinkManager, LavalinkNode, NodeManager } from 'lavalink-client';
 import { BaseLavalinkHandler } from './base.ts';
 import { RESUME_TIMEOUT_SECONDS, SessionRestoreEngine } from './sessionRestore.ts';
 import * as Sentry from '@sentry/node';
@@ -16,22 +16,34 @@ import { MIXER_IDLE_CARRIER_ID, withoutIdleCarrier } from './idleCarrier.ts';
 
 export { MIXER_IDLE_CARRIER_ID };
 
-interface IdleCarrierPayload {
+interface NodeEventPayload {
 	type: string;
+	guildId?: string;
 	track?: { info?: { identifier?: string } };
 }
 
 const TRACK_EVENT_TYPES = new Set(['TrackStartEvent', 'TrackEndEvent', 'TrackStuckEvent', 'TrackExceptionEvent']);
 
-/** Drop internal idle-carrier track events and hide the carrier from player fetches so it never shows as now playing. */
-export function guardIdleCarrierEvents(node: LavalinkNode): void {
+/** After a migration the old node can still report the player it kept, and lavalink-client matches events by guild only. */
+function isFromFormerNode(player: { node?: { id: string } } | null | undefined, node: { id: string }): boolean {
+	return Boolean(player?.node && player.node.id !== node.id);
+}
+
+/**
+ * Drop events for players that moved to another node and internal idle-carrier track events, and hide the carrier from
+ * player fetches so it never shows as now playing.
+ */
+export function guardNodeEvents(node: LavalinkNode): void {
 	const target = node as unknown as {
-		handleEvent: (payload: IdleCarrierPayload) => Promise<void>;
+		id: string;
+		_LManager?: LavalinkManager;
+		handleEvent: (payload: NodeEventPayload) => Promise<void>;
 		fetchPlayer?: (guildId: string) => Promise<unknown>;
 	};
 	const original = target.handleEvent.bind(node);
 	target.handleEvent = (payload) => {
 		if (TRACK_EVENT_TYPES.has(payload.type) && payload.track?.info?.identifier === MIXER_IDLE_CARRIER_ID) return Promise.resolve();
+		if (payload.guildId && isFromFormerNode(target._LManager?.getPlayer(payload.guildId), target)) return Promise.resolve();
 		return original(payload);
 	};
 	const originalFetchPlayer = target.fetchPlayer?.bind(node);
@@ -63,7 +75,7 @@ export class NodeHandler extends BaseLavalinkHandler {
 
 	private handleNodeCreate(node: LavalinkNode) {
 		this.logger.info(`Node created: ${node.options.id}`);
-		guardIdleCarrierEvents(node);
+		guardNodeEvents(node);
 	}
 
 	private async handleNodeConnect(node: LavalinkNode) {
@@ -85,8 +97,9 @@ export class NodeHandler extends BaseLavalinkHandler {
 			const mixerMsg = payload as { type?: string; guildId?: string };
 			const gid = mixerMsg.guildId;
 			if (!gid) return;
-			this.deps.mixerService?.observeMixerEvent?.(payload);
 			const player = this.deps.audio?.getPlayer?.(gid) as CustomPlayer | null;
+			if (isFromFormerNode(player, node)) return;
+			this.deps.mixerService?.observeMixerEvent?.(payload);
 			if (!player) return;
 
 			if (mixerMsg.type === 'MixerNeedNextTrackEvent') {
