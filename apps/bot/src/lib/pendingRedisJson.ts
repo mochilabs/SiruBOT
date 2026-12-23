@@ -1,8 +1,9 @@
+import { PENDING_PAYLOAD_TTL_SECONDS } from '@sirubot/utils';
 import { unwrapRedisMessage, type RedisSigning } from '@sirubot/utils/redisEnvelope';
 import type { AppLogger } from './appLogger.ts';
 
-// data-api가 pending 키에 주는 TTL(120초)에 시계 차이를 더한 값이에요.
-const PENDING_MAX_AGE_MS = 180_000;
+const CLOCK_SKEW_MS = 60_000;
+const PENDING_MAX_AGE_MS = PENDING_PAYLOAD_TTL_SECONDS * 1_000 + CLOCK_SKEW_MS;
 
 export interface PendingRedisStore {
 	getCacheValue(key: string): Promise<string | null>;

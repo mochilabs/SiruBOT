@@ -1,5 +1,5 @@
 import { gunzipSync } from 'node:zlib';
-import { OverwriteType } from 'discord.js';
+import { ChannelType, OverwriteType } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrismaClient } from '@sirubot/prisma';
@@ -135,6 +135,7 @@ describe('TicketService 마감과 대화 기록', () => {
 		]);
 		const channel = {
 			id: 'c1',
+			type: ChannelType.GuildText,
 			isTextBased: () => true,
 			messages: { fetch },
 			send: vi.fn(async () => undefined),
@@ -155,6 +156,7 @@ describe('TicketService 마감과 대화 기록', () => {
 		const db = {
 			ticket: {
 				findUnique: vi.fn(async () => ticket),
+				findMany: vi.fn(async () => [{ ...ticket, status: 'closed' }]),
 				findUniqueOrThrow: vi.fn(async () => ({ ...ticket, status: 'closed' })),
 				updateMany: vi.fn(async () => ({ count: 1 })),
 				update: vi.fn(async () => ticket)
@@ -177,13 +179,42 @@ describe('TicketService 마감과 대화 기록', () => {
 			return result;
 		};
 		const savedFile = () => JSON.parse(gunzipSync(uploadObject.mock.calls[0]![2]).toString()) as TranscriptFile;
-		return { close, channel, db, uploadObject, savedFile };
+		const resume = async () => {
+			await service.resumeInterruptedCloses(new Map([['g1', guild]]) as never);
+			await service.stop();
+		};
+		return { close, resume, service, guild, member, overwrites, channel, db, uploadObject, savedFile };
 	}
 
 	it('기록을 저장한 뒤에만 채널을 지워요', async () => {
 		const { close, channel, db } = setup();
 		expect((await close()).ok).toBe(true);
 		expect(db.ticket.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ transcriptKey: 'g1/t1.json.gz' }) }));
+		expect(channel.delete).toHaveBeenCalledOnce();
+	});
+
+	it('재시작으로 끊긴 마감을 이어서 기록을 저장하고 채널을 지워요', async () => {
+		const { resume, channel, db, uploadObject } = setup();
+		await resume();
+		expect(db.ticket.findMany).toHaveBeenCalledWith({ where: { status: 'closed', closedAt: { gte: expect.any(Date) } } });
+		expect(uploadObject).toHaveBeenCalledOnce();
+		expect(channel.delete).toHaveBeenCalledOnce();
+	});
+
+	it('일부러 남겨 둔 채널(신청자 접근이 이미 닫힘)은 다시 건드리지 않아요', async () => {
+		const { resume, overwrites, channel, uploadObject } = setup();
+		overwrites.delete('owner-1');
+		await resume();
+		expect(uploadObject).not.toHaveBeenCalled();
+		expect(channel.delete).not.toHaveBeenCalled();
+	});
+
+	it('지금 마감하고 있는 채널은 두 번 저장하지 않아요', async () => {
+		const { service, guild, member, uploadObject, channel } = setup();
+		await service.closeTicket(guild as never, 'c1', member as never);
+		await service.resumeInterruptedCloses(new Map([['g1', guild]]) as never);
+		await service.stop();
+		expect(uploadObject).toHaveBeenCalledOnce();
 		expect(channel.delete).toHaveBeenCalledOnce();
 	});
 

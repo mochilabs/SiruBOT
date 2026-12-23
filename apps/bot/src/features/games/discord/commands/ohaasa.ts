@@ -10,6 +10,7 @@ import {
 	StringSelectMenuBuilder,
 	type StringSelectMenuInteraction
 } from 'discord.js';
+import { gameId } from '../customIds.ts';
 import { createComponentSession } from '../../../../lib/componentSession.ts';
 import { fetchOhaasaKo } from '../../../../services/dataApiClient.ts';
 import { getZodiacFromDate, ZODIAC_CHOICES, ZODIAC_MAP } from '../../application/ohaasaService.ts';
@@ -129,7 +130,7 @@ export class OhaasaCommand extends Command {
 				view.addActionRowComponents(
 					new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
 						new StringSelectMenuBuilder()
-							.setCustomId('ohaasa-zodiac-select')
+							.setCustomId(gameId.encode('ohaasaZodiac'))
 							.setPlaceholder('다른 별자리 운세 보기')
 							.addOptions(
 								{ label: '오늘의 TOP 3', value: 'top', default: zodiacCode === null },

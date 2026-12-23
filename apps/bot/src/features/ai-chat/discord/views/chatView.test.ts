@@ -36,6 +36,12 @@ describe('finalPayloads V2 메시지 분할 및 4000자 상한', () => {
 		expect(messageTexts(payloads)[1]).toContain('-# (메모리 업데이트됨)');
 	});
 
+	it('대화만 저장된 첫 답장에도 기억 안내를 붙여요', () => {
+		const text = messageTexts(finalPayloads('답장', { memoryUpdated: false, memoryNotice: true }))[0];
+		expect(text).toContain('-# ');
+		expect(text).toContain('처음 저장했어요');
+	});
+
 	it('코드펜스 중간에서 자르지 않고 펜스 앞에서 끊어요', () => {
 		const payloads = finalPayloads(`${'a'.repeat(3_000)}\`\`\`${'b'.repeat(5_000)}`);
 		const texts = messageTexts(payloads);

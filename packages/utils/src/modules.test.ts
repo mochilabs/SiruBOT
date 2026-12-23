@@ -76,12 +76,13 @@ describe('모듈 켜기/끄기 판정', () => {
 		expect(gatedModuleForCommand('some-custom-command')).toBeNull();
 	});
 
-	it('컴포넌트 namespace로 검사 대상 모듈을 찾고, 도움말·온보딩은 제외해요', () => {
+	it('컴포넌트 namespace로 검사 대상 모듈을 찾고, 도움말·온보딩·AI 기억은 제외해요', () => {
 		expect(gatedModuleForNamespace('game')).toBe('fun');
 		expect(gatedModuleForNamespace('controller')).toBe('music');
 		expect(gatedModuleForNamespace('ticket')).toBe('community');
 		expect(gatedModuleForNamespace('help')).toBeNull();
 		expect(gatedModuleForNamespace('onboarding')).toBeNull();
+		expect(gatedModuleForNamespace('ai-memory')).toBeNull();
 		expect(gatedModuleForNamespace('unknown')).toBeNull();
 	});
 

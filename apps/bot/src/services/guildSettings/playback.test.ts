@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Guild } from '@sirubot/prisma';
 import type { RepeatMode } from 'lavalink-client';
-import type { MemberPermissionPort } from '../../lib/discordPorts.ts';
 
 const { upsert } = vi.hoisted(() => ({ upsert: vi.fn() }));
 
@@ -13,15 +12,11 @@ vi.mock('@sirubot/utils', async () => {
 	return { MemoryCache, normalizeCustomCommandPrefix, normalizeEmbedFixSites };
 });
 
-import { getDJRole, getEnableController, hasDJRole, setRepeat, setSponsorBlockSegments, updateVolume } from './playback.ts';
+import { getDJRole, getEnableController, setRepeat, setSponsorBlockSegments, updateVolume } from './playback.ts';
 import { GuildSettingsStore } from './store.ts';
 
 function guild(id = 'guild', overrides: Partial<Guild> = {}): Guild {
 	return { id, volume: 10, repeat: 'off', djRoleId: null, ...overrides } as Guild;
-}
-
-function member({ admin = false, roles = [] as string[] } = {}): MemberPermissionPort {
-	return { isAdministrator: () => admin, hasRole: (roleId) => roles.includes(roleId) };
 }
 
 describe('playback 도메인 CRUD', () => {
@@ -37,27 +32,6 @@ describe('playback 도메인 CRUD', () => {
 
 		await expect(getDJRole(store, 'guild')).resolves.toBeNull();
 		expect(upsert).toHaveBeenCalledTimes(1);
-	});
-
-	it('hasDJRole은 DJ 역할이 없거나 관리자면 항상 허용해요', async () => {
-		upsert.mockResolvedValueOnce(guild('guild', { djRoleId: null }));
-		const store = new GuildSettingsStore({ db });
-		await expect(hasDJRole(store, 'guild', member())).resolves.toBe(true);
-
-		upsert.mockReset();
-		upsert.mockResolvedValueOnce(guild('guild', { djRoleId: 'dj-1' }));
-		const withRole = new GuildSettingsStore({ db });
-		await expect(hasDJRole(withRole, 'guild', member({ admin: true }))).resolves.toBe(true);
-	});
-
-	it('hasDJRole은 DJ 역할을 가진 멤버만 통과시켜요', async () => {
-		upsert.mockResolvedValueOnce(guild('guild', { djRoleId: 'dj-1' }));
-		const store = new GuildSettingsStore({ db });
-		await expect(hasDJRole(store, 'guild', member({ roles: ['dj-1'] }))).resolves.toBe(true);
-
-		const another = new GuildSettingsStore({ db });
-		upsert.mockResolvedValueOnce(guild('guild', { djRoleId: 'dj-1' }));
-		await expect(hasDJRole(another, 'guild', member({ roles: ['other'] }))).resolves.toBe(false);
 	});
 
 	it('setRepeat는 허용된 값만 받고 그 외에는 예외를 던져요', async () => {

@@ -11,7 +11,8 @@ import {
 	type ButtonInteraction
 } from 'discord.js';
 import { createComponentSession } from '../../../../lib/componentSession.ts';
-import { AI_MEMORY_OPEN_ID, openAiMemoryPanel } from '../aiMemoryPanel.ts';
+import { openAiMemoryPanel } from '../aiMemoryPanel.ts';
+import { aiMemoryId } from '../customIds.ts';
 import { emoji } from '@sirubot/utils';
 import { deleteAccountData, purgeUserData, summarizeUserData } from '../../application/userDataService.ts';
 import { confirmAction } from '../../../../lib/confirmation.ts';
@@ -100,12 +101,12 @@ export class PrivacyCommand extends Subcommand {
 
 		const view = notice(lines.join('\n')).addActionRowComponents(
 			new ActionRowBuilder<ButtonBuilder>().addComponents(
-				new ButtonBuilder().setCustomId(AI_MEMORY_OPEN_ID).setLabel('내 AI 기억 보기·관리').setStyle(ButtonStyle.Secondary)
+				new ButtonBuilder().setCustomId(aiMemoryId.encode('open')).setLabel('내 AI 기억 보기·관리').setStyle(ButtonStyle.Secondary)
 			)
 		);
 		const message = await interaction.editReply({ flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] }, components: [view] });
 		createComponentSession<ButtonInteraction>(message, {
-			owner: { userId: interaction.user.id, accept: (component) => component.customId === AI_MEMORY_OPEN_ID },
+			owner: { userId: interaction.user.id, accept: (component) => aiMemoryId.decode(component.customId)?.action === 'open' },
 			time: 5 * 60_000,
 			onCollect: async (button) => {
 				await openAiMemoryPanel(button, { memory: this.container.aiMemoryService, logger: this.container.logger });

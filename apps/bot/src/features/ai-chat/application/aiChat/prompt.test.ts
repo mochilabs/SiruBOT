@@ -31,9 +31,9 @@ const deps = {
 		}) as never
 };
 
-import { buildDiscordContextBlock, buildSystemContent } from './prompt.ts';
+import { buildChannelDataContent, buildSystemContent, readDiscordSituation } from './prompt.ts';
 
-describe('buildDiscordContextBlock (사용자 권한 컨텍스트 주입)', () => {
+describe('readDiscordSituation (사용자 권한 컨텍스트 주입)', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGuildMembers.clear();
@@ -52,7 +52,7 @@ describe('buildDiscordContextBlock (사용자 권한 컨텍스트 주입)', () =
 			voice: null
 		});
 
-		const block = await buildDiscordContextBlock(deps, 'g-1', 'u-admin');
+		const block = (await readDiscordSituation(deps, 'g-1', 'u-admin'))?.trusted;
 		expect(block).toContain('# 현재 상황 컨텍스트');
 		expect(block).toContain('- 사용자(서버장) 권한: 서버 관리(ManageGuild), DJ 역할');
 	});
@@ -67,7 +67,7 @@ describe('buildDiscordContextBlock (사용자 권한 컨텍스트 주입)', () =
 			voice: null
 		});
 
-		const block = await buildDiscordContextBlock(deps, 'g-1', 'u-dj');
+		const block = (await readDiscordSituation(deps, 'g-1', 'u-dj'))?.trusted;
 		expect(block).toContain('- 사용자(디제이) 권한: DJ 역할');
 	});
 
@@ -81,7 +81,7 @@ describe('buildDiscordContextBlock (사용자 권한 컨텍스트 주입)', () =
 			voice: null
 		});
 
-		const block = await buildDiscordContextBlock(deps, 'g-1', 'u-normal');
+		const block = (await readDiscordSituation(deps, 'g-1', 'u-normal'))?.trusted;
 		expect(block).toContain('- 사용자(일반유저) 권한: 일반 권한(설정 변경 권한 없음)');
 	});
 
@@ -95,11 +95,11 @@ describe('buildDiscordContextBlock (사용자 권한 컨텍스트 주입)', () =
 			voice: null
 		});
 
-		const block = await buildDiscordContextBlock(deps, 'g-1', 'u-guest');
+		const block = (await readDiscordSituation(deps, 'g-1', 'u-guest'))?.trusted;
 		expect(block).toContain('- 사용자(게스트) 권한: DJ 역할 미설정(음악 제어만 가능, 음악 설정 변경은 서버 관리 권한 필요)');
 	});
 
-	it('현재 재생 중인 음악과 음성 채널 정보도 함께 포함한다', async () => {
+	it('채널 이름, 다른 사람 이름, 곡 제목은 시스템 프롬프트가 아닌 데이터 메시지로 넘긴다', async () => {
 		mocks.getDJRole.mockResolvedValue(null);
 		mockGuildMembers.set('u-voice', {
 			id: 'u-voice',
@@ -126,9 +126,14 @@ describe('buildDiscordContextBlock (사용자 권한 컨텍스트 주입)', () =
 			}
 		});
 
-		const block = await buildDiscordContextBlock(deps, 'g-1', 'u-voice');
-		expect(block).toContain('- 사용자 음성 채널: #음악감상실 (참여 2명: 청취자, 친구)');
-		expect(block).toContain('- 현재 음악: 좋은 날 (아이유) [재생 중]');
+		const situation = await readDiscordSituation(deps, 'g-1', 'u-voice');
+		expect(situation?.trusted).toContain('- 사용자 음성 채널: 접속 중 (참여 2명)');
+		expect(situation?.trusted).toContain('- 현재 음악: 재생 중');
+		expect(situation?.trusted).not.toMatch(/음악감상실|친구|좋은 날|아이유/);
+
+		const data = buildChannelDataContent({ messages: [], summary: null, pending: [] } as never, null, 1_000, situation?.untrusted);
+		expect(data).toContain('- 음성 채널: #음악감상실 (청취자, 친구)');
+		expect(data).toContain('- 현재 곡: 좋은 날 (아이유)');
 	});
 });
 

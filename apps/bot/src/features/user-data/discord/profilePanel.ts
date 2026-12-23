@@ -15,17 +15,18 @@ import type { AppLogger } from '../../../lib/appLogger.ts';
 import { createComponentSession } from '../../../lib/componentSession.ts';
 import { notice } from '../../../lib/notice.ts';
 import { isValidBirthday, isValidIntro } from '../application/userProfileService.ts';
+import { profilePanelId } from './customIds.ts';
 import { resolveBirthdayZodiacLabel } from './profilePresenter.ts';
 
 const SESSION_TIME_MS = 10 * 60_000;
 const SESSION_IDLE_MS = 3 * 60_000;
 const MODAL_TIME_MS = 5 * 60_000;
 
-const BIRTHDAY_SET_ID = 'profile-birthday-set';
-const BIRTHDAY_CLEAR_ID = 'profile-birthday-clear';
-const INTRO_SET_ID = 'profile-intro-set';
-const INTRO_CLEAR_ID = 'profile-intro-clear';
-const ANNOUNCE_ID = 'profile-announce';
+const BIRTHDAY_SET_ID = profilePanelId.encode('birthdaySet');
+const BIRTHDAY_CLEAR_ID = profilePanelId.encode('birthdayClear');
+const INTRO_SET_ID = profilePanelId.encode('introSet');
+const INTRO_CLEAR_ID = profilePanelId.encode('introClear');
+const ANNOUNCE_ID = profilePanelId.encode('announce');
 
 export interface ProfilePanelDeps {
 	userProfile: {
@@ -152,7 +153,7 @@ export async function openProfilePanel(interaction: ChatInputCommandInteraction,
 		onCollect: async (button) => {
 			switch (button.customId) {
 				case BIRTHDAY_SET_ID: {
-					const modalId = `profile-birthday-${randomUUID()}`;
+					const modalId = profilePanelId.encode('form', { formId: randomUUID() });
 					const modal = new ModalBuilder()
 						.setCustomId(modalId)
 						.setTitle('생일 등록')
@@ -183,7 +184,7 @@ export async function openProfilePanel(interaction: ChatInputCommandInteraction,
 				}
 				case INTRO_SET_ID: {
 					const modal = new ModalBuilder()
-						.setCustomId(`profile-intro-${randomUUID()}`)
+						.setCustomId(profilePanelId.encode('form', { formId: randomUUID() }))
 						.setTitle('한 줄 소개')
 						.addComponents(
 							textInput('intro', '프로필 카드에 보여줄 소개 (120자 이내)', {

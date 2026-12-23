@@ -18,6 +18,7 @@ import {
 import { clipChoiceName } from '../../lib/autocomplete.ts';
 import { createComponentSession } from '../../lib/componentSession.ts';
 import { fetchWeather, GatewayDomainError, type DataApiClient, type WeatherCardRequest } from '../../services/dataApiClient.ts';
+import { weatherId } from '../customIds.ts';
 import { buildWeatherAltText, weatherImageView, weatherTextView } from '../views/weather.ts';
 
 const RECENT_LOCATION_LIMIT = 20;
@@ -32,11 +33,11 @@ function weatherControlsRow(activeScope: WeatherScope): ActionRowBuilder<ButtonB
 	return new ActionRowBuilder<ButtonBuilder>().addComponents(
 		...WEATHER_SCOPES.map(({ scope, label }) =>
 			new ButtonBuilder()
-				.setCustomId(`weather-scope-${scope}`)
+				.setCustomId(weatherId.encode('scope', { scope }))
 				.setLabel(label)
 				.setStyle(scope === activeScope ? ButtonStyle.Primary : ButtonStyle.Secondary)
 		),
-		new ButtonBuilder().setCustomId('weather-refresh').setLabel('새로고침').setEmoji('🔄').setStyle(ButtonStyle.Secondary)
+		new ButtonBuilder().setCustomId(weatherId.encode('refresh')).setLabel('새로고침').setEmoji('🔄').setStyle(ButtonStyle.Secondary)
 	);
 }
 
@@ -207,9 +208,8 @@ export class WeatherCommand extends Command {
 			idle: 2 * 60_000,
 			onCollect: async (component) => {
 				await component.deferUpdate();
-				const nextScope: WeatherScope = component.customId.startsWith('weather-scope-')
-					? (component.customId.replace('weather-scope-', '') as WeatherScope)
-					: currentScope;
+				const picked = weatherId.decode(component.customId);
+				const nextScope: WeatherScope = picked?.action === 'scope' ? picked.scope : currentScope;
 				try {
 					lastResult = await fetchWeather(location, nextScope);
 					currentScope = nextScope;

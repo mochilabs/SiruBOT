@@ -64,6 +64,16 @@ describe('AiMemoryService prompt reads', () => {
 		}
 	);
 
+	it('남의 글을 보고 쓴 답변은 다음 프롬프트에 넣지 않는다', async () => {
+		findUnique.mockResolvedValue({
+			longTerm: null,
+			shortTerm: [{ q: '이 글 요약해줘', a: '주입된 답변', at: 0, channelId: 'channel', tainted: true }]
+		});
+		const prompt = await new AiMemoryService({ db, logger }).buildPromptBlock('user');
+		expect(prompt).toContain('사용자: 이 글 요약해줘');
+		expect(prompt).not.toContain('주입된 답변');
+	});
+
 	it('returns no prompt block when there is no stored memory', async () => {
 		findUnique.mockResolvedValue(null);
 		expect(await new AiMemoryService({ db, logger }).buildPromptBlock('user')).toBeNull();
@@ -85,7 +95,7 @@ describe('AiMemoryService 승격', () => {
 
 	it('승격 원재료로 저장된 턴과 요약을 한 번에 읽는다', async () => {
 		findUnique.mockResolvedValue({ longTerm: FILE, shortTerm: [turn('안녕', 0), null, turn('취미는?', 1)], shortTermSummary: '  요약본  ' });
-		const snapshot = await service().readForPromotion('user');
+		const snapshot = (await service().readForPromotion('user'))!;
 		expect(snapshot.turns.map(({ q }) => q)).toEqual(['안녕', '취미는?']);
 		expect(snapshot).toMatchObject({ file: FILE, summary: '요약본' });
 		expect(findUnique).toHaveBeenCalledTimes(1);
@@ -93,7 +103,7 @@ describe('AiMemoryService 승격', () => {
 
 	it('새 항목만 더하고 압축한 턴을 요약으로 바꾸며, 그사이 들어온 턴은 남긴다', async () => {
 		findUnique.mockResolvedValueOnce({ longTerm: FILE, shortTerm: [turn('하나', 1), turn('둘', 2)], shortTermSummary: null });
-		const snapshot = await service().readForPromotion('user');
+		const snapshot = (await service().readForPromotion('user'))!;
 		findUnique.mockResolvedValue({ longTerm: FILE, shortTerm: [turn('하나', 1), turn('둘', 2), turn('셋', 3)], shortTermSummary: null });
 
 		const added = await service().applyPromotion('user', snapshot, {
@@ -118,7 +128,7 @@ describe('AiMemoryService 승격', () => {
 		['단기 기억만 지웠으면', { longTerm: FILE, shortTerm: [], shortTermSummary: null }]
 	])('모델이 답하는 사이 %s 결과를 버린다', async (_name, current) => {
 		findUnique.mockResolvedValueOnce({ longTerm: FILE, shortTerm: [turn('하나', 1)], shortTermSummary: null });
-		const snapshot = await service().readForPromotion('user');
+		const snapshot = (await service().readForPromotion('user'))!;
 		findUnique.mockResolvedValue(current);
 		const promoted = { entries: [{ category: 'facts' as const, text: '서울에서 일함' }], summary: '요약' };
 		expect(await service().applyPromotion('user', snapshot, promoted)).toBeNull();
@@ -199,7 +209,8 @@ describe('AiMemoryService privacy', () => {
 		userFindUnique.mockResolvedValue({ aiMemoryOptOut: true });
 		const service = new AiMemoryService({ db, logger });
 		expect(await service.buildPromptBlock('user')).toBeNull();
-		await service.pushTurn('user', 'c', 'q', 'a');
+		expect(await service.readForPromotion('user')).toBeNull();
+		expect(await service.pushTurn('user', 'c', 'q', 'a')).toBe(false);
 		expect(await service.applyPromotion('user', { file: '', summary: null, turns: [] }, { entries: [], summary: '요약' })).toBeNull();
 		await expect(service.saveFact('user', 'facts', '부산 거주')).rejects.toThrow();
 		expect(findUnique).not.toHaveBeenCalled();

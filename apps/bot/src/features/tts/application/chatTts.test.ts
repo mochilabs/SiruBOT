@@ -212,6 +212,32 @@ describe('ChatTtsService — 자동 조인', () => {
 		mocks.audioService.getOrCreatePlayer.mockResolvedValue(player);
 		expect(await service.ensureVoiceSession('guild-1', 'vc-1', 'text-1')).toBe(player);
 	});
+
+	it('연결에 실패하면 이번에 만든 플레이어를 정리해서 다음 입장 때 다시 시도할 수 있어요', async () => {
+		const service = new ChatTtsService(deps);
+		const player = { ...makePlayer(), connected: false, destroy: vi.fn().mockResolvedValue(undefined) };
+		mocks.audio.getPlayer.mockReturnValueOnce(undefined).mockReturnValue(player);
+		mocks.audioService.getOrCreatePlayer.mockResolvedValue(player);
+		mocks.audioService.connectPlayer.mockRejectedValueOnce(new Error('timeout'));
+
+		expect(await service.ensureVoiceSession('guild-1', 'vc-1', 'text-1')).toBeNull();
+		expect(player.destroy).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		['원래 있던 플레이어', true, []],
+		['그사이 곡이 담긴 플레이어', false, [{}]]
+	])('%s는 연결에 실패해도 없애지 않아요', async (_name, existed, tracks) => {
+		const service = new ChatTtsService(deps);
+		const base = makePlayer();
+		const player = { ...base, connected: false, queue: { ...base.queue, tracks }, destroy: vi.fn().mockResolvedValue(undefined) };
+		mocks.audio.getPlayer.mockReturnValueOnce(existed ? player : undefined).mockReturnValue(player);
+		mocks.audioService.getOrCreatePlayer.mockResolvedValue(player);
+		mocks.audioService.connectPlayer.mockRejectedValueOnce(new Error('timeout'));
+
+		expect(await service.ensureVoiceSession('guild-1', 'vc-1', 'text-1')).toBeNull();
+		expect(player.destroy).not.toHaveBeenCalled();
+	});
 });
 
 describe('ChatTtsService — 병합 창·간격 (명세 4.4)', () => {

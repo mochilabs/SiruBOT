@@ -13,6 +13,7 @@ import {
 	type ButtonInteraction
 } from 'discord.js';
 import { createComponentSession } from '../../lib/componentSession.ts';
+import { deliveryId } from '../customIds.ts';
 import { deliveryResultView } from '../views/delivery.ts';
 import { GatewayDomainError, searchDeliveryCarriers, trackDelivery } from '../../services/dataApiClient.ts';
 
@@ -83,7 +84,11 @@ export class DeliveryCommand extends Command {
 				if (withRefresh) {
 					view.addActionRowComponents(
 						new ActionRowBuilder<ButtonBuilder>().addComponents(
-							new ButtonBuilder().setCustomId('delivery-refresh').setLabel('새로고침').setEmoji('🔄').setStyle(ButtonStyle.Secondary)
+							new ButtonBuilder()
+								.setCustomId(deliveryId.encode('refresh'))
+								.setLabel('새로고침')
+								.setEmoji('🔄')
+								.setStyle(ButtonStyle.Secondary)
 						)
 					);
 				}

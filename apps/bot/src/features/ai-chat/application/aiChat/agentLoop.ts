@@ -2,7 +2,7 @@ import type { AiToolContext } from '../aiTools/types.ts';
 import type { AiChatDeps } from './deps.ts';
 import { assertChatEnabled, getAiChatPolicy } from './config.ts';
 import { streamChatCompletion } from './completion.ts';
-import { buildChannelDataContent, buildDiscordContextBlock, buildSystemContent, historyHasOthers, readRecentChannelMessages } from './prompt.ts';
+import { buildChannelDataContent, buildSystemContent, historyHasOthers, readDiscordSituation, readRecentChannelMessages } from './prompt.ts';
 import { urlsInSearchOutput, urlsInText } from './knownUrls.ts';
 import { estimateTokens } from './tokenBudget.ts';
 import { scheduleMemoryPromotion } from './memoryPromotion.ts';
@@ -111,20 +111,25 @@ export async function runChatTurn(
 
 	deps.history.setChannelGuild(channelId, options.toolContext.guildId);
 	// 정책 확인 후, 서로 독립적인 맥락 조회를 함께 시작한다.
-	const [, recentMessages, memoryBlock, discordContextBlock, imageDataUrls] = await Promise.all([
+	const [, recentMessages, memoryBlock, situation, imageDataUrls] = await Promise.all([
 		deps.history.loadChannelHistory(channelId),
 		readRecentChannelMessages(deps, channelId, userId, options.excludeMessageId),
 		deps.memory.buildPromptBlock(userId).catch((error) => {
 			deps.logger.error('[aiChat] failed to load user memory:', error);
 			return null;
 		}),
-		buildDiscordContextBlock(deps, options.toolContext.guildId, userId),
+		readDiscordSituation(deps, options.toolContext.guildId, userId),
 		toImageDataUrls(deps, options.images)
 	]);
 
 	const history = deps.history.getChannelHistoryState(channelId);
-	const systemContent = buildSystemContent(memoryBlock, discordContextBlock);
-	const channelData = buildChannelDataContent(history, recentMessages, deps.getContextTokenBudget() - estimateTokens(systemContent));
+	const systemContent = buildSystemContent(memoryBlock, situation?.trusted);
+	const channelData = buildChannelDataContent(
+		history,
+		recentMessages,
+		deps.getContextTokenBudget() - estimateTokens(systemContent),
+		situation?.untrusted
+	);
 	const messages: ChatMessage[] = [
 		{ role: 'system', content: systemContent },
 		...(channelData ? [{ role: 'user' as const, content: channelData }] : []),
@@ -132,7 +137,7 @@ export async function runChatTurn(
 	];
 
 	let answer = '';
-	let memoryUpdated = false;
+	const memoryChanges = new Set<string>();
 	let forceNoTools = false;
 	// 요청자가 쓰지 않은 내용(다른 사람의 글, 웹)이 대화에 들어왔는지 — 한 번 켜지면 턴이 끝날 때까지 유지돼요
 	let externalContentSeen = recentMessages?.fromOthers === true || historyHasOthers(history, userId);
@@ -182,14 +187,7 @@ export async function runChatTurn(
 			if (deps.tools.returnsExternalContent(toolCall.name)) externalContentSeen = true;
 			const output = await deps.tools.execute(toolCall.name, toolCall.arguments, options.toolContext);
 			if (toolCall.name === 'web_search') for (const url of urlsInSearchOutput(output)) knownUrls.add(url);
-			if (toolCall.name.startsWith('memory_') && !memoryUpdated) {
-				try {
-					const parsed: unknown = JSON.parse(output);
-					memoryUpdated = Boolean(parsed && typeof parsed === 'object' && 'status' in parsed && parsed.status === 'ok');
-				} catch {
-					memoryUpdated = false;
-				}
-			}
+			if (toolCall.name.startsWith('memory_') && isOkOutput(output)) memoryChanges.add(toolCall.name);
 			messages.push({ role: 'tool', tool_call_id: toolCall.id, content: output });
 		}
 	}
@@ -229,18 +227,31 @@ export async function runChatTurn(
 	// 넘친 오래된 대화가 있으면 백그라운드에서 요약으로 압축해요
 	scheduleSummary(deps, channelId, config);
 
-	if (hasPrompt) {
-		await deps.memory
+	let turnStored = false;
+	// 잊어 달라고 한 턴에는 지울 내용이 그대로 적혀 있어서 단기 기억에 남기지 않아요
+	if (hasPrompt && !memoryChanges.has('memory_forget')) {
+		turnStored = await deps.memory
 			.pushTurn(userId, channelId, options.prompt, answer, { tainted: externalContentSeen, hadMemory: memoryBlock !== null })
 			.catch((error) => {
 				deps.logger.error('[aiChat] failed to push short-term memory:', error);
+				return false;
 			});
 		// 단기 기억이 충분히 쌓이면 백그라운드에서 장기 기억으로 승격해요 (응답 지연 없음, 배치 단위라 비용 낮음)
 		scheduleMemoryPromotion(deps, userId, config);
 	}
 
-	const memoryNotice = memoryUpdated && (await claimMemoryNotice(deps, userId));
-	return { answer, memoryUpdated, ...(memoryNotice ? { memoryNotice } : {}) };
+	const memorySaved = turnStored || memoryChanges.has('memory_save');
+	const memoryNotice = memorySaved && (await claimMemoryNotice(deps, userId));
+	return { answer, memoryUpdated: memoryChanges.size > 0, ...(memoryNotice ? { memoryNotice } : {}) };
+}
+
+function isOkOutput(output: string): boolean {
+	try {
+		const parsed: unknown = JSON.parse(output);
+		return Boolean(parsed && typeof parsed === 'object' && 'status' in parsed && parsed.status === 'ok');
+	} catch {
+		return false;
+	}
 }
 
 async function claimMemoryNotice(deps: Pick<AiChatDeps, 'memory' | 'logger'>, userId: string): Promise<boolean> {

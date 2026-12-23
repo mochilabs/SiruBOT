@@ -102,7 +102,7 @@ export function finalPayloads(text: string, options?: { memoryUpdated?: boolean;
 	const chunks = splitTextForDisplay(text.trim() || '…');
 	return chunks.map((chunk, index) => {
 		const isLast = index === chunks.length - 1;
-		const includeFooter = isLast && options?.memoryUpdated === true;
+		const includeFooter = isLast && (options?.memoryUpdated === true || options?.memoryNotice === true);
 		const footer = options?.memoryNotice ? MEMORY_FIRST_NOTICE : MEMORY_FOOTER;
 		const maxChunkLen = includeFooter ? DISCORD_V2_TEXT_LIMIT - footer.length : DISCORD_V2_TEXT_LIMIT;
 		const components: TextDisplayBuilder[] = [new TextDisplayBuilder().setContent(clampSingleText(chunk, maxChunkLen))];

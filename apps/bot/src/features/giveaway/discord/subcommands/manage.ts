@@ -16,6 +16,7 @@ import { createComponentSession } from '../../../../lib/componentSession.ts';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { clipChoiceName } from '../../../../lib/autocomplete.ts';
+import { giveawayManageId } from '../customIds.ts';
 
 export const name = 'manage';
 export const ko = '관리';
@@ -23,9 +24,9 @@ export const description = '진행 중인 나눔을 목록에서 골라 마감�
 export const descriptionEn = 'Pick a running giveaway from a list to end or cancel it.';
 export const preconditions: string[] = ['ManageGuild'];
 
-const SELECT_ID = 'giveaway-manage-select';
-const END_ID = 'giveaway-manage-end';
-const CANCEL_ID = 'giveaway-manage-cancel';
+const SELECT_ID = giveawayManageId.encode('select');
+const END_ID = giveawayManageId.encode('end');
+const CANCEL_ID = giveawayManageId.encode('cancel');
 const V2 = [MessageFlags.IsComponentsV2] as MessageFlags.IsComponentsV2[];
 
 export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {

@@ -4,6 +4,7 @@ import {
 	GUILD_SETTINGS_INVALIDATE_CHANNEL,
 	BOT_PROFILE_SET_CHANNEL,
 	MEMBER_GREETING_SEND_CHANNEL,
+	PENDING_PAYLOAD_TTL_SECONDS,
 	botProfilePendingKey,
 	guildSettingsInvalidateChangedKeysSchema,
 	guildSettingsInvalidateReasonSchema,
@@ -130,7 +131,6 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			banner: z.union([z.string().startsWith('data:image/').max(5_500_000), z.null()]).optional()
 		})
 		.refine((body) => 'nickname' in body || 'avatar' in body || 'banner' in body, { message: '변경할 프로필 항목이 없어요.' });
-	const BOT_PROFILE_PENDING_TTL_SECONDS = 120;
 
 	fastify.post('/v1/internal/bot-profile/set', { bodyLimit: 8 * 1024 * 1024 }, async (request, reply) => {
 		try {
@@ -155,7 +155,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 				client,
 				botProfilePendingKey(guildId),
 				wrapRedisMessage(redisSigning, botProfilePendingKey(guildId), payload),
-				BOT_PROFILE_PENDING_TTL_SECONDS,
+				PENDING_PAYLOAD_TTL_SECONDS,
 				{ code: 'bot_profile_pending_conflict', message: '이전 프로필 적용 처리 중. 잠시 후 다시 시도해 주세요.' }
 			);
 			await client.publish(BOT_PROFILE_SET_CHANNEL, wrapRedisMessage(redisSigning, BOT_PROFILE_SET_CHANNEL, { guildId }));
@@ -171,7 +171,6 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 		kind: z.enum(['welcome', 'goodbye']),
 		userId: redisIdSchema
 	});
-	const GREETING_PENDING_TTL_SECONDS = 120;
 
 	fastify.post('/v1/internal/greeting/send', async (request, reply) => {
 		try {
@@ -184,7 +183,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 				client,
 				memberGreetingPendingKey(body.guildId),
 				wrapRedisMessage(redisSigning, memberGreetingPendingKey(body.guildId), { kind: body.kind, userId: body.userId, requestId }),
-				GREETING_PENDING_TTL_SECONDS,
+				PENDING_PAYLOAD_TTL_SECONDS,
 				{ code: 'greeting_pending_conflict', message: '이전 테스트 전송 처리 중. 잠시 후 다시 시도해 주세요.' }
 			);
 			await client.publish(

@@ -118,6 +118,7 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 	const musicLyricsTool: AiTool = {
 		name: 'music_lyrics',
 		effect: 'read',
+		returnsExternalContent: true,
 		description: '곡 가사를 찾아줘요. query를 안 주면 현재 재생 중인 곡의 가사를 찾아요.',
 		properties: {
 			query: { type: 'string', description: '가사 검색어 (곡 제목/아티스트). 생략 시 현재 재생 곡' }

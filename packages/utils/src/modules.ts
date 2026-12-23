@@ -36,7 +36,17 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'people',
 		description: '역할 패널, 티켓, 프로필, 출석, 나눔, 인사 메시지',
 		commands: ['rolepanel', 'ticket', 'profile', 'checkin', 'announce', 'giveaway'],
-		componentNamespaces: ['role-panel', 'ticket', 'giveaway', 'giveaway-setup'],
+		componentNamespaces: [
+			'role-panel',
+			'role-panel-manage',
+			'ticket',
+			'ticket-form',
+			'giveaway',
+			'giveaway-setup',
+			'giveaway-manage',
+			'announce-list',
+			'profile'
+		],
 		messageFeatures: [
 			{ id: 'greeting', summary: '새 멤버가 오고 갈 때 인사 메시지와 카드를 보내요' },
 			{ id: 'counting', summary: '카운팅 채널에서 다 같이 숫자를 이어 세요' },
@@ -54,7 +64,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'robot',
 		description: 'AI 대화, 채팅 읽어주기, 이모지 만들기',
 		commands: ['tts', 'emojimaker'],
-		componentNamespaces: ['chat-cancel', 'tts', 'moji'],
+		componentNamespaces: ['chat-cancel', 'tts', 'tts-dictionary', 'tts-voice', 'moji'],
 		messageFeatures: [
 			{ id: 'ai-mention', summary: '채팅에서 저를 멘션하면 AI가 대답해요' },
 			{ id: 'chat-tts', summary: 'TTS 채널에 쓴 채팅을 음성 채널에서 읽어줘요' }
@@ -79,7 +89,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'tools',
 		description: '날씨, 택배 조회, 아바타, 봇·서버 정보',
 		commands: ['avatar', 'delivery', 'info', 'invite', 'ping', 'weather', 'privacy', 'help'],
-		componentNamespaces: ['help', 'onboarding'],
+		componentNamespaces: ['help', 'onboarding', 'weather', 'delivery', 'ai-memory'],
 		messageFeatures: [
 			{ id: 'emoji-enlarge', summary: '이모지 하나만 보내면 크게 보여줘요' },
 			{ id: 'message-quote', summary: '메시지 링크를 붙이면 내용을 인용해 보여줘요' },
@@ -117,7 +127,7 @@ export function commandModule(commandName: string): BotModuleId | null {
 }
 
 export const ALWAYS_ALLOWED_COMMANDS: readonly string[] = ['help', 'privacy'];
-export const ALWAYS_ALLOWED_NAMESPACES: readonly string[] = ['help', 'onboarding'];
+export const ALWAYS_ALLOWED_NAMESPACES: readonly string[] = ['help', 'onboarding', 'ai-memory'];
 
 export function sanitizeDisabledModules(input: readonly string[] | null | undefined): BotModuleId[] {
 	const wanted = new Set(input ?? []);

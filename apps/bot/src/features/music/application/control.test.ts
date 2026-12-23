@@ -54,9 +54,9 @@ function harness(options: { player?: FakePlayer | null; denied?: AppError } = {}
 	const control = createMusicControl<FakePlayer>({
 		access: { authorize },
 		getPlayer: () => player ?? undefined,
-		settings: { saveVolume, saveRepeat },
+		settings: { saveVolume, saveRepeat, getRelated: async () => false, saveRelated: async (_guildId, enabled) => enabled },
 		mixer: { clearNext, skip },
-		playback: { ensurePlayback, stopPlayback, removeController, playPrevious }
+		playback: { ensurePlayback, stopPlayback, removeController, playPrevious, onAutoplayChanged: async () => undefined }
 	});
 	return { control, player, authorize, saveVolume, saveRepeat, clearNext, ensurePlayback, stopPlayback, removeController, skip, playPrevious };
 }

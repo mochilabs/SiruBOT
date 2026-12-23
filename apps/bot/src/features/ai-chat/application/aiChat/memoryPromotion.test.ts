@@ -50,6 +50,17 @@ describe('scheduleMemoryPromotion', () => {
 		expect(mocks.streamChatCompletion).not.toHaveBeenCalled();
 	});
 
+	it('기억을 끈 사용자의 대화는 LLM에 보내지 않는다', async () => {
+		mocks.readForPromotion.mockResolvedValue(null);
+
+		scheduleMemoryPromotion(deps, 'user-1', config);
+		await flushPromises();
+		await flushPromises();
+
+		expect(mocks.streamChatCompletion).not.toHaveBeenCalled();
+		expect(mocks.applyPromotion).not.toHaveBeenCalled();
+	});
+
 	it('단기 기억이 충분하면 압축 요약을 저장하고 새 항목을 병합한다', async () => {
 		mocks.readForPromotion.mockResolvedValue(snapshot(turns(PROMOTION_MIN_TURNS)));
 		mocks.streamChatCompletion.mockResolvedValue({

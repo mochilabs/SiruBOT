@@ -22,6 +22,7 @@ import { confirmAction, confirmInFollowUp } from '../../../../lib/confirmation.t
 import { notice } from '../../../../lib/notice.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { respondRolePanelNames } from '../autocomplete.ts';
+import { rolePanelManageId } from '../customIds.ts';
 
 @ApplyOptions<Subcommand.Options>({
 	enabled: true,
@@ -163,9 +164,9 @@ export class RolePanelCommand extends Subcommand {
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 
 		const V2 = [MessageFlags.IsComponentsV2] as MessageFlags.IsComponentsV2[];
-		const SELECT_ID = 'rolepanel-list-select';
-		const POST_ID = 'rolepanel-list-post';
-		const DELETE_ID = 'rolepanel-list-delete';
+		const SELECT_ID = rolePanelManageId.encode('select');
+		const POST_ID = rolePanelManageId.encode('post');
+		const DELETE_ID = rolePanelManageId.encode('delete');
 		const load = () => this.container.rolePanelService.getPanels(interaction.guildId);
 
 		let panels = await load();

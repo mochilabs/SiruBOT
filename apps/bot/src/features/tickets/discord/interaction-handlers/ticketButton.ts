@@ -10,7 +10,7 @@ import {
 } from 'discord.js';
 import { randomUUID } from 'node:crypto';
 import { TOPIC_MAX_CHARS } from '../../application/ticketService.ts';
-import { ticketId } from '../customIds.ts';
+import { ticketFormId, ticketId } from '../customIds.ts';
 import { emoji } from '@sirubot/utils';
 import { confirmAction } from '../../../../lib/confirmation.ts';
 import { ticketMessageView, ticketWelcomeView } from '../views/ticket.ts';
@@ -22,7 +22,7 @@ async function askText(
 	interaction: ButtonInteraction<'cached'>,
 	options: { title: string; label: string; placeholder: string; maxLength: number }
 ): Promise<{ submit: ModalSubmitInteraction; text: string } | null> {
-	const modalId = `ticket-${randomUUID()}`;
+	const modalId = ticketFormId.encode('text', { formId: randomUUID() });
 	await interaction.showModal(
 		new ModalBuilder()
 			.setCustomId(modalId)

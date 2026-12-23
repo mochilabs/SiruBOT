@@ -101,7 +101,7 @@ export function scheduleMemoryPromotion(deps: PromotionDeps, userId: string, con
 
 async function runPromotion(deps: PromotionDeps, userId: string, config: ChatConfig): Promise<void> {
 	const snapshot = await deps.memory.readForPromotion(userId);
-	if (snapshot.turns.length < PROMOTION_MIN_TURNS) return;
+	if (!snapshot || snapshot.turns.length < PROMOTION_MIN_TURNS) return;
 
 	const result = await streamChatCompletion(deps.logger, {
 		messages: [

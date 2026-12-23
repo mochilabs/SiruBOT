@@ -93,13 +93,21 @@ export async function readRecentChannelMessages(
 	}
 }
 
+export interface DiscordSituation {
+	/** 시스템 프롬프트에 넣는 상태와 권한 */
+	trusted: string | null;
+	/** 다른 사람이 정한 이름과 곡 제목. 지시가 섞일 수 있어 데이터 메시지로만 넘겨요. */
+	untrusted: string[];
+}
+
 /** 질문 유저의 음성 채널 상태, 권한 및 서버 음악 재생 상황을 간결하게 컨텍스트로 제공해요 */
-export async function buildDiscordContextBlock(deps: PromptDeps, guildId?: string | null, userId?: string | null): Promise<string | null> {
+export async function readDiscordSituation(deps: PromptDeps, guildId?: string | null, userId?: string | null): Promise<DiscordSituation | null> {
 	if (!guildId) return null;
 	const client = deps.getClient();
 	const guild = client?.guilds?.cache?.get(guildId);
 	if (!guild) return null;
 	const lines: string[] = [];
+	const untrusted: string[] = [];
 
 	if (userId) {
 		const member = guild.members.cache.get(userId);
@@ -109,7 +117,8 @@ export async function buildDiscordContextBlock(deps: PromptDeps, guildId?: strin
 				const memberNames = voice.members.map((m) => singleLine(m.displayName)).slice(0, 10);
 				const moreCount = voice.members.size - memberNames.length;
 				const membersText = moreCount > 0 ? `${memberNames.join(', ')} 외 ${moreCount}명` : memberNames.join(', ');
-				lines.push(`- 사용자 음성 채널: #${singleLine(voice.name)} (참여 ${voice.members.size}명: ${membersText})`);
+				lines.push(`- 사용자 음성 채널: 접속 중 (참여 ${voice.members.size}명)`);
+				untrusted.push(`- 음성 채널: #${singleLine(voice.name)} (${membersText})`);
 			}
 
 			// 설정 변경 시 LLM이 권한을 직접 확인할 수 있도록 컨텍스트를 제공해요
@@ -137,15 +146,15 @@ export async function buildDiscordContextBlock(deps: PromptDeps, guildId?: strin
 	if (player && player.queue?.current) {
 		const track = player.queue.current;
 		const status = player.paused ? '일시정지' : '재생 중';
-		lines.push(`- 현재 음악: ${singleLine(track.info.title)} (${singleLine(track.info.author)}) [${status}]`);
+		lines.push(`- 현재 음악: ${status}`);
+		untrusted.push(`- 현재 곡: ${singleLine(track.info.title)} (${singleLine(track.info.author)})`);
 	}
 
-	if (lines.length === 0) return null;
-	return ['# 현재 상황 컨텍스트', ...lines].join('\n');
+	return { trusted: lines.length > 0 ? ['# 현재 상황 컨텍스트', ...lines].join('\n') : null, untrusted };
 }
 
-export function buildSystemContent(memoryBlock: string | null = null, discordContextBlock: string | null = null): string {
-	return [SYSTEM_PROMPT, discordContextBlock, memoryBlock].filter((block) => block !== null).join('\n\n');
+export function buildSystemContent(memoryBlock: string | null = null, situationBlock: string | null = null): string {
+	return [SYSTEM_PROMPT, situationBlock, memoryBlock].filter((block) => block !== null).join('\n\n');
 }
 
 /** Whether the shared channel record holds text the requester did not write. A summary has lost its authors, so it counts. */
@@ -158,11 +167,17 @@ export function historyHasOthers(state: ChannelHistoryState, requesterId: string
 const DATA_TAG = 'channel_data';
 
 /**
- * 채널 공유 기록(최근 채팅, 요약, 대화 기록)은 다른 사람이 쓴 글이라 시스템 프롬프트가 아닌 별도 데이터 메시지로 넘겨요.
+ * 채널 공유 기록(최근 채팅, 요약, 대화 기록)과 이름, 곡 제목은 다른 사람이 쓴 글이라 시스템 프롬프트가 아닌 별도 데이터 메시지로 넘겨요.
  * budget 안에 다 넣지 못하면 오래된 것부터 잘라내요. 우선순위: 최근 채팅·요약(고정) > 최신 대화 > 요약 대기 원문.
  */
-export function buildChannelDataContent(state: ChannelHistoryState, recent: RecentChannelMessages | null, budget: number): string | null {
+export function buildChannelDataContent(
+	state: ChannelHistoryState,
+	recent: RecentChannelMessages | null,
+	budget: number,
+	situation: readonly string[] = []
+): string | null {
 	const sections: string[] = [];
+	if (situation.length > 0) sections.push('# 지금 상황', ...situation);
 	if (recent) {
 		sections.push(
 			'# 채널 최근 채팅',

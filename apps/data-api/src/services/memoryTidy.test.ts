@@ -6,7 +6,8 @@ const TIDIED = '# MEMORY.md\n\n## Facts\n- 부산 거주\n\n## Preferences\n\n##
 const row = { userId: 'u1', longTerm: FILE, shortTerm: [], shortTermSummary: null, tidiedAt: null, updatedAt: new Date(1_000) };
 
 const userMemory = { findUnique: vi.fn(), updateMany: vi.fn(), upsert: vi.fn() };
-const db = { userMemory } as never;
+const user = { findUnique: vi.fn() };
+const db = { userMemory, user } as never;
 const provider = { chatCompletion: vi.fn() };
 
 describe('tidyUser', () => {
@@ -20,6 +21,14 @@ describe('tidyUser', () => {
 		userMemory.updateMany.mockResolvedValue({ count: 1 });
 		expect(await tidyUser(db, provider, 'u1')).toBe('ok');
 		expect(userMemory.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'u1', updatedAt: row.updatedAt } }));
+	});
+
+	it('기억을 끈 사용자의 기억은 LLM에 보내지 않아요', async () => {
+		user.findUnique.mockResolvedValue({ aiMemoryOptOut: true });
+		userMemory.updateMany.mockResolvedValue({ count: 1 });
+		expect(await tidyUser(db, provider, 'u1')).toBe('ok');
+		expect(provider.chatCompletion).not.toHaveBeenCalled();
+		expect(JSON.stringify(userMemory.updateMany.mock.calls)).not.toContain('longTerm');
 	});
 
 	it('정리하는 사이 지운 기억을 되살리지 않아요', async () => {

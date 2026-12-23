@@ -10,7 +10,6 @@ import { PLAYER_WEB_REQUEST_CHANNEL } from '@sirubot/utils';
 import { createRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 vi.mock('../../../services/guildSettings/playback.ts', async (orig) => ({
 	...(await orig()),
-	hasDJRole: vi.fn().mockResolvedValue(false),
 	getDJRole: vi.fn().mockResolvedValue(null)
 }));
 

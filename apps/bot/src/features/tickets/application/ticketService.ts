@@ -9,6 +9,7 @@ import type { AppLogger } from '../../../lib/appLogger.ts';
 import { deletePostedMessage, resolvePanelChannel } from '../../../lib/panelChannel.ts';
 
 const CHANNEL_DELETE_DELAY_MS = 5000;
+const INTERRUPTED_CLOSE_WINDOW_MS = 24 * 60 * 60_000;
 
 export const TOPIC_MAX_CHARS = 1000;
 
@@ -32,6 +33,7 @@ export class TicketService implements Stoppable {
 	private readonly pendingChannelDeletes = new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => Promise<void> }>();
 	private readonly inFlight = new Set<Promise<void>>();
 	private readonly creating = new Set<string>();
+	private readonly archiving = new Set<string>();
 	private stopped = false;
 
 	public constructor(private readonly deps: TicketServiceDeps) {}
@@ -306,7 +308,7 @@ export class TicketService implements Stoppable {
 		const channel = guild.channels.cache.get(channelId);
 		if (channel?.isTextBased()) {
 			// Reading a long channel takes minutes under Discord's rate limit, so the caller does not wait for it.
-			void this.track(() => this.archiveAndDelete(guild, channel as TextChannel, updatedTicket));
+			this.startArchive(guild, channel as TextChannel, updatedTicket);
 		}
 
 		// 로그 채널 알림 (설정되어 있다면)
@@ -330,6 +332,29 @@ export class TicketService implements Stoppable {
 		}
 
 		return { ok: true, ticket: updatedTicket };
+	}
+
+	private startArchive(guild: Guild, channel: TextChannel, ticket: Ticket): void {
+		if (this.archiving.has(channel.id) || this.pendingChannelDeletes.has(channel.id)) return;
+		this.archiving.add(channel.id);
+		void this.track(() => this.archiveAndDelete(guild, channel, ticket).finally(() => this.archiving.delete(channel.id)));
+	}
+
+	/**
+	 * A restart can cut a close off between the DB update and the channel cleanup, and the ticket cannot be closed again.
+	 * The requester's overwrite tells such a channel apart from one that was kept on purpose, where it is already gone.
+	 */
+	public async resumeInterruptedCloses(guilds: ReadonlyMap<string, Guild>): Promise<void> {
+		const tickets = await this.db.ticket.findMany({
+			where: { status: 'closed', closedAt: { gte: new Date(Date.now() - INTERRUPTED_CLOSE_WINDOW_MS) } }
+		});
+		for (const ticket of tickets) {
+			const guild = guilds.get(ticket.guildId);
+			const channel = guild?.channels.cache.get(ticket.channelId);
+			if (!guild || channel?.type !== ChannelType.GuildText || !channel.permissionOverwrites.cache.has(ticket.ownerId)) continue;
+			this.deps.logger.info(`[ticket] Resuming interrupted close of ${ticket.id} in channel ${channel.id}`);
+			this.startArchive(guild, channel, ticket);
+		}
 	}
 
 	private async archiveAndDelete(guild: Guild, channel: TextChannel, ticket: Ticket): Promise<void> {

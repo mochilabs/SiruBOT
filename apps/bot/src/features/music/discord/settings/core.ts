@@ -376,11 +376,13 @@ export const coreActions = {
 			if (!interaction.isChannelSelectMenu()) return;
 			const categoryId = interaction.values[0];
 			const settings = await guildJtc.getJtcSettings(services.guildService, guildId);
-			if (settings.markerChannelId && settings.categoryId === categoryId) {
+			// 생성 채널을 손으로 지웠으면 설정에는 남아 있어도 다시 만들어야 해요.
+			const hasMarker = Boolean(settings.markerChannelId && interaction.guild?.channels.cache.has(settings.markerChannelId));
+			if (hasMarker && settings.categoryId === categoryId) {
 				return { notice: '이미 이 채널이 임시 음성 채널 만들기 채널이에요.' };
 			}
 			let confirmation: ConfirmResult | null = null;
-			if (settings.markerChannelId) {
+			if (hasMarker) {
 				confirmation = await confirmInFollowUp(interaction, {
 					title: '임시 음성 채널 생성 채널을 바꿀까요?',
 					body: `기존 <#${settings.markerChannelId}> 채널은 더 이상 방을 만들지 않고, 선택한 카테고리 <#${categoryId}>에 새 생성 채널을 만들어요. 이미 만들어진 임시 방은 비워질 때까지 그대로 유지돼요.`,

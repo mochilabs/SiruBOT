@@ -98,12 +98,14 @@ export class ChatTtsService implements Stoppable {
 		const pending = this.joining.get(guildId);
 		if (pending) return pending;
 		const join = (async () => {
+			const hadPlayer = Boolean(this.deps.getPlayer(guildId));
 			try {
 				const player = (await this.deps.playback.getOrCreatePlayer(guildId, voiceChannelId, textChannelId)) as CustomPlayer;
 				await this.deps.playback.connectPlayer(player);
 				return player;
 			} catch (error) {
 				this.warnOnce(guildId, 'auto_join_failed', `[chatTts] 자동 조인 실패 (guild ${guildId}): ${error}`);
+				if (!hadPlayer) await this.discardUnusedPlayer(guildId);
 				return null;
 			} finally {
 				this.joining.delete(guildId);
@@ -111,6 +113,15 @@ export class ChatTtsService implements Stoppable {
 		})();
 		this.joining.set(guildId, join);
 		return join;
+	}
+
+	/** A player left behind by a failed join looks like a live session and would block every later auto-join. */
+	private async discardUnusedPlayer(guildId: string): Promise<void> {
+		const player = this.deps.getPlayer(guildId);
+		if (!player || player.connected || player.queue.current || player.queue.tracks.length > 0) return;
+		await player
+			.destroy('TtsAutoJoinFailed')
+			.catch((error: unknown) => this.deps.logger.warn(`[chatTts] 플레이어 정리 실패 (guild ${guildId}): ${error}`));
 	}
 
 	/**

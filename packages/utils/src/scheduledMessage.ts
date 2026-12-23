@@ -30,6 +30,13 @@ export const scheduledMessageContentSchema = z
 	.max(SCHEDULED_MESSAGE_CONTENT_MAX, `메시지는 ${SCHEDULED_MESSAGE_CONTENT_MAX}자까지 입력할 수 있어요.`)
 	.refine((text) => !EVERYONE_PATTERN.test(text), '@everyone, @here 멘션은 예약 메시지에 사용할 수 없어요.');
 
+export const EVERYONE_ROLE_MENTION_MESSAGE = '@everyone 멘션은 예약 메시지에 사용할 수 없어요.';
+
+/** The @everyone role has the guild's own ID, so the content schema cannot recognise this form without it. */
+export function mentionsEveryoneRole(content: string, guildId: string): boolean {
+	return content.includes(`<@&${guildId}>`);
+}
+
 export const SCHEDULED_MESSAGE_REPEATS = ['none', 'daily', 'weekly', 'monthly'] as const;
 export type ScheduledMessageRepeat = (typeof SCHEDULED_MESSAGE_REPEATS)[number];
 

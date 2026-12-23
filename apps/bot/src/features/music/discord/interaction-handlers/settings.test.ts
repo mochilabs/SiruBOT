@@ -42,7 +42,7 @@ function makeInteraction(kind: Kind, values: string[] = []) {
 		member: {},
 		values,
 		channelId: undefined as string | undefined,
-		guild: { channels: { cache: { filter: () => ({ map: () => [] as string[] }) } } },
+		guild: { channels: { cache: { filter: () => ({ map: () => [] as string[] }), has: (id: string) => id === 'old-m' } } },
 		isButton: () => kind === 'button',
 		isStringSelectMenu: () => kind === 'string',
 		isRoleSelectMenu: () => kind === 'role',
@@ -74,6 +74,7 @@ function setup(guild: Record<string, unknown> = GUILD) {
 		aiChatHistory: { clearChannelHistory: vi.fn().mockResolvedValue(undefined) },
 		countingState: { reset: vi.fn().mockResolvedValue(undefined) },
 		sponsorBlockService: { refreshSettings: vi.fn() },
+		ttsService: { isEnabled: vi.fn(() => true) },
 		tempVoiceService: { setupMarkerChannel: vi.fn().mockResolvedValue(undefined) },
 		redisStore: { publish: vi.fn() },
 		logger: { warn: vi.fn(), error: vi.fn() }
@@ -247,6 +248,13 @@ describe('settings 액션 표', () => {
 		expect(services.tempVoiceService.setupMarkerChannel).not.toHaveBeenCalled();
 		expect(interaction.followUp).toHaveBeenCalledTimes(1);
 		expect(JSON.stringify(interaction.followUp.mock.calls)).toContain('이미 이 채널이 임시 음성 채널 만들기 채널이에요.');
+	});
+
+	it('selectJtcCategory는 생성 채널을 손으로 지웠으면 같은 카테고리라도 확인 없이 다시 만들어요', async () => {
+		vi.mocked(guildJtc.getJtcSettings).mockResolvedValue({ categoryId: 'cat', markerChannelId: 'deleted-m' } as never);
+		const { services } = await run('selectJtcCategory', makeInteraction('channel', ['cat']));
+		expect(confirmInFollowUp).not.toHaveBeenCalled();
+		expect(services.tempVoiceService.setupMarkerChannel).toHaveBeenCalledWith('g1', 'cat');
 	});
 
 	it('selectJtcCategory는 기존 마커가 있고 다른 카테고리면 확인 뒤 생성하고 새 마커를 안내해요', async () => {
@@ -424,6 +432,27 @@ describe('설정 액션 표: 믹서·AI·채팅 유틸 페이지 (구 /믹서 /�
 		vi.mocked(guildPlayback.normalizeAnnounceMode).mockImplementation(((v: string) => (v === 'parallel' ? 'parallel' : 'sequential')) as never);
 		await run('selectAnnounceMode', makeInteraction('string', ['parallel']));
 		expect(guildPlayback.setTtsAnnounceMode).toHaveBeenLastCalledWith(expect.anything(), 'g1', 'parallel');
+	});
+
+	it.each([
+		['toggleTtsJoin', 'getTtsJoinAnnounce', 'setTtsJoinAnnounce'],
+		['toggleTtsLeave', 'getTtsLeaveAnnounce', 'setTtsLeaveAnnounce'],
+		['toggleTtsAutoJoin', 'getTtsAutoJoin', 'setTtsAutoJoin']
+	] as const)('%s는 TTS 서버가 없으면 켜지 않고 안내하지만, 끄기는 돼요', async (action, getter, setter) => {
+		const press = async (current: boolean) => {
+			vi.mocked(guildChatPolicy[getter]).mockResolvedValue(current);
+			const interaction = makeInteraction('button');
+			const ctx = setup();
+			ctx.services.ttsService.isEnabled.mockReturnValue(false);
+			await ctx.handler.run(interaction, { action });
+			return interaction;
+		};
+		const on = await press(false);
+		expect(guildChatPolicy[setter]).not.toHaveBeenCalled();
+		expect(JSON.stringify(on.followUp.mock.calls)).toContain('TTS 서버에 연결하지 못해서');
+
+		await press(true);
+		expect(guildChatPolicy[setter]).toHaveBeenCalledWith(expect.anything(), 'g1', false);
 	});
 
 	it('editCrossfade는 deferUpdate 없이 모달만 열어요', async () => {

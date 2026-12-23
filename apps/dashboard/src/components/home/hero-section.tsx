@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowCtaIcon, InviteCtaIcon } from "@/components/home/cta-icons";
 import { HeroCompositeStage } from "@/components/home/hero-app-stages";
 import { WordRotator } from "@/components/home/word-rotator";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { CTA_HOVER } from "@/components/ui/button-variants";
 import { useInvitePopup } from "@/hooks/use-invite-popup";
 import { cn } from "@/lib/utils";
@@ -32,16 +32,14 @@ export function HeroSection() {
 						</p>
 					</div>
 					<div className="grid w-full grid-cols-2 gap-3 sm:w-[26rem] lg:w-[29rem]">
-						<button
-							type="button"
+						<Button
+							variant="cta"
+							size="xl"
 							onClick={() => openInvite()}
-							className={cn(
-								buttonVariants({ variant: "cta", size: "xl" }),
-								"h-12 w-full justify-center gap-2 px-3 text-sm font-bold pointer-coarse:min-h-11 sm:text-base lg:h-14 lg:text-lg",
-							)}
+							className="h-12 w-full justify-center gap-2 px-3 text-sm font-bold pointer-coarse:min-h-11 sm:text-base lg:h-14 lg:text-lg"
 						>
 							<InviteCtaIcon />시루 초대하기
-						</button>
+						</Button>
 						<Link
 							href="/servers"
 							className={cn(

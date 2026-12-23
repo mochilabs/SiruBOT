@@ -1,7 +1,6 @@
 import type { Guild } from '@sirubot/prisma';
 import { isRepeatMode, normalizeRepeatMode, normalizeTtsAnnounceMode, type TtsAnnounceModeSetting } from '@sirubot/utils/guildSettingsContract';
 import type { RepeatMode } from 'lavalink-client';
-import type { MemberPermissionPort } from '../../lib/discordPorts.ts';
 import type { GuildSettingsStore } from './store.ts';
 
 export async function updateVolume(store: GuildSettingsStore, guildId: string, volume: number): Promise<Guild> {
@@ -56,12 +55,6 @@ export async function getDJRole(store: GuildSettingsStore, guildId: string): Pro
 export async function setDJRole(store: GuildSettingsStore, guildId: string, djRoleId: string | null) {
 	const guild = await store.upsertField(guildId, 'djRoleId', djRoleId);
 	return guild;
-}
-
-export async function hasDJRole(store: GuildSettingsStore, guildId: string, member: MemberPermissionPort) {
-	const djRoleId = await getDJRole(store, guildId);
-	if (djRoleId === null || member.isAdministrator()) return true;
-	return member.hasRole(djRoleId);
 }
 
 export async function getRepeat(store: GuildSettingsStore, guildId: string): Promise<RepeatMode> {

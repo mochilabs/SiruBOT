@@ -4,6 +4,7 @@ import {
 	DEFAULT_SHARD_HANDOVER_MS,
 	SHARD_HANDOVER_MARGIN_MS,
 	SHARD_SHUTDOWN_CAP_MS,
+	type IdentifyPayload,
 	type ShardStatus,
 	type ShardStatsPayload
 } from '@sirubot/shardclient/ws-types';
@@ -26,10 +27,7 @@ export interface ShardRegistryOptions {
 	handoverMs?: number;
 }
 
-export interface ShardProcessIdentity {
-	instanceId?: string;
-	selfStopMs?: number;
-}
+export type ShardProcessIdentity = Pick<IdentifyPayload, 'instanceId' | 'selfStopMs'>;
 
 interface ShardProcessInfo {
 	shardIds: number[];
