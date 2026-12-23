@@ -106,7 +106,8 @@ const STARRED = new Set(["autoplay"]);
 const STAR = "M5.5 .5Q6.7 4.3 10.5 5.5Q6.7 6.7 5.5 10.5Q4.3 6.7 .5 5.5Q4.3 4.3 5.5 .5z";
 
 // 꺼짐을 색으로 알리는 이모지예요. 어두운 테마와 밝은 테마에서 모두 보이는 회색이고, 서버 테마 색을 따르지 않아요.
-const FIXED_ACCENT = { autoplay_off: "#8e9099" };
+const OFF_GRAY = "#8e9099";
+const FIXED_ACCENT = { autoplay_off: OFF_GRAY, repeat_off: OFF_GRAY };
 
 // 이모지 이름 → lucide 아이콘(kebab-case). 새 이모지 추가 시 여기 한 줄만.
 const EMOJI_LUCIDE_MAP = {
@@ -124,7 +125,7 @@ const EMOJI_LUCIDE_MAP = {
   stop: "square",
   repeat: "repeat",
   repeat_one: "repeat-1",
-  repeat_off: "repeat-off",
+  repeat_off: "repeat",
   shuffle: "shuffle",
   queue: "list-music",
   autoplay: "list-music",
