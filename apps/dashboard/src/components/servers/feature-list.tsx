@@ -95,9 +95,10 @@ export interface FeatureSwitchButtonProps {
 	reloadSummary: () => void;
 	onOpen: () => void;
 	onAuthError: (error: unknown) => void;
+	locked?: boolean;
 }
 
-export function FeatureSwitchButton({ guildId, feature, summary, moduleOff, patchSummary, reloadSummary, onOpen, onAuthError }: FeatureSwitchButtonProps) {
+export function FeatureSwitchButton({ guildId, feature, summary, moduleOff, locked, patchSummary, reloadSummary, onOpen, onAuthError }: FeatureSwitchButtonProps) {
 	const { mutate: globalMutate } = useSWRConfig();
 	const definition = getFeatureSwitch(feature.key);
 	const previousRef = useRef(summary.features);
@@ -108,6 +109,7 @@ export function FeatureSwitchButton({ guildId, feature, summary, moduleOff, patc
 		key: `feature:${feature.key}`,
 		label: feature.label,
 		checked: on,
+		locked,
 		onCopy: `${feature.label} 기능을 켰어요.`,
 		offCopy: `${feature.label} 기능을 껐어요.`,
 		onOptimistic: (next) => {

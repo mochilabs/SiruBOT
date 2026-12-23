@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getOnboardingIntent, type OnboardingIntentId } from "@sirubot/utils/onboarding";
 import { ArrowRight } from "lucide-react";
+import { useSWRConfig } from "swr";
 
 import { ChannelSelect } from "@/components/discord/channel-select";
 import { CHANNEL_TYPE_GROUP } from "@/components/discord/discord-options";
@@ -10,13 +11,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
 import { useGuildChannels, useGuildSettings } from "@/hooks/use-guild-settings";
-import { ApiError, toApiError } from "@/lib/api-error";
+import { ApiError } from "@/lib/api-error";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import type { ServerSummary } from "@/lib/server-summary-schema";
-import type { GreetingPair } from "@/types/member-greeting";
 
 import { FeatureSwitchButton } from "../feature-list";
 import { FEATURE_MAP } from "../feature-registry";
+import { saveGreetingFields } from "../feature-switch";
+import { trackInstantSave, useInstantSavesInFlight } from "../settings-shared";
 
 import { INTENT_ICONS } from "./intent-icons";
 
@@ -83,36 +85,27 @@ function MusicSetup({ guildId, summary, reloadSummary }: SetupProps) {
 	);
 }
 
-async function saveWelcomeChannel(guildId: string, channelId: string | null): Promise<void> {
-	const fail = "환영 메시지 채널을 저장하지 못했어요.";
-	const url = `/api/servers/${guildId}/greeting`;
-	const current = await fetch(url, { cache: "no-store" });
-	if (!current.ok) throw await toApiError(current, fail);
-	const welcome = ((await current.json()) as GreetingPair).welcome;
-	if (!welcome) throw new Error(fail);
-	const res = await fetch(url, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ welcome: { ...welcome, channelId } }),
-	});
-	if (!res.ok) throw await toApiError(res, fail);
-}
+const WELCOME_CHANNEL_ERROR = "환영 메시지 채널을 저장하지 못했어요.";
 
 function CommunitySetup({ guildId, summary, patchSummary, reloadSummary }: SetupProps) {
 	const router = useRouter();
+	const { mutate } = useSWRConfig();
 	const { channels } = useGuildChannels(guildId, true);
+	const saving = useInstantSavesInFlight() > 0;
 	const welcome = summary.features.welcome;
 	const feature = FEATURE_MAP.get("welcome");
 
 	const changeChannel = async (value: string) => {
 		const channelId = value || null;
 		try {
-			await saveWelcomeChannel(guildId, channelId);
+			await trackInstantSave(saveGreetingFields(guildId, "welcome", { channelId }, WELCOME_CHANNEL_ERROR));
 			patchSummary((prev) => (prev.features.welcome ? { ...prev, features: { ...prev.features, welcome: { ...prev.features.welcome, channelId } } } : prev));
 			notifySaved("저장했어요.");
 			reloadSummary();
+			void mutate(`/api/servers/${guildId}/greeting`);
 		} catch (error) {
-			notifyApiError(error, "환영 메시지 채널을 저장하지 못했어요.");
+			handleAuthError(error);
+			notifyApiError(error, WELCOME_CHANNEL_ERROR);
 		}
 	};
 
@@ -130,7 +123,7 @@ function CommunitySetup({ guildId, summary, patchSummary, reloadSummary }: Setup
 					placeholder={NONE_LABEL}
 					value={welcome?.channelId ?? ""}
 					onChange={(value: string) => void changeChannel(value)}
-					disabled={channels === null || !welcome}
+					disabled={saving || channels === null || !welcome}
 				/>
 			</SetupField>
 			{feature && (
@@ -144,6 +137,7 @@ function CommunitySetup({ guildId, summary, patchSummary, reloadSummary }: Setup
 						feature={feature}
 						summary={summary}
 						moduleOff={false}
+						locked={saving}
 						patchSummary={patchSummary}
 						reloadSummary={reloadSummary}
 						onOpen={() => toast.info("환영 메시지 채널을 먼저 골라 주세요.")}
