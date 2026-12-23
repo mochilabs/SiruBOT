@@ -53,7 +53,7 @@ vi.mock('@sapphire/framework', () => ({
 				previous: mocks.previous,
 				seek: mocks.seek
 			},
-			guildService: {}
+			guildService: { getGuild: mocks.getGuild }
 		};
 	},
 	InteractionHandlerTypes: { Button: 'button' },
@@ -90,7 +90,7 @@ function context() {
 			voice: { channel: { id: 'voice' }, channelId: 'voice' }
 		},
 		deferred: false,
-		message: { ...original, edit },
+		message: { ...original, edit, flags: { has: vi.fn(() => false) } },
 		deferUpdate: vi.fn(async () => {
 			interaction.deferred = true;
 		}),
@@ -142,6 +142,26 @@ describe('controller button', () => {
 		expect(interaction.deferReply).toHaveBeenCalledExactlyOnceWith({ flags: [MessageFlags.Ephemeral] });
 		expect(JSON.stringify(interaction.editReply.mock.calls[0]![0].components[0].toJSON())).toContain(message);
 		expect(edit).toHaveBeenCalledTimes(1);
+	});
+
+	it('더 보기는 음성 채널 밖에서도 나만 보이는 메뉴를 열어요', async () => {
+		const { edit, interaction, handler } = context();
+		interaction.member.voice.channelId = null as never;
+		queued.override = [{}, {}];
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'more' });
+		const [reply] = interaction.reply.mock.calls[0]!;
+		expect(reply.flags).toContain(MessageFlags.Ephemeral);
+		expect(JSON.stringify(reply.components[0].toJSON())).toContain('대기열 섞기');
+		expect(edit).not.toHaveBeenCalled();
+	});
+
+	it('나만 보이는 메시지에서 누르면 그 메시지가 아니라 플레이어를 다시 그려요', async () => {
+		const { edit, interaction, player, handler } = context();
+		interaction.message.flags.has.mockReturnValue(true);
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'autoplay' });
+		expect(edit).not.toHaveBeenCalled();
+		expect(mocks.updateController).toHaveBeenCalledExactlyOnceWith(player);
+		expect(interaction.followUp).not.toHaveBeenCalled();
 	});
 
 	it('updates the controller after a pause press', async () => {

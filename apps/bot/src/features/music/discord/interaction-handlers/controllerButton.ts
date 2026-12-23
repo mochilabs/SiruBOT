@@ -11,6 +11,7 @@ import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { updateControllerOrFail } from '../utils/controllerRefresh.ts';
 import { repeatUpdated } from '../views/repeat.ts';
+import { playerMenuRow } from '../views/playerMenu.ts';
 import { paused, resumed } from '../views/pause.ts';
 import { currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
@@ -61,7 +62,9 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		'prev',
 		'shuffle',
 		'undoShuffle',
-		'autoplay'
+		'autoplay',
+		// 권한은 메뉴에서 고른 일마다 PlayerMenuHandler가 확인해요.
+		'more'
 	]);
 
 	public async run(interaction: ButtonInteraction<'cached'>, decoded: ControllerButtonId) {
@@ -102,6 +105,9 @@ export default class ControllerButtonHandler extends InteractionHandler {
 				break;
 			case 'queueView':
 				await this.handleQueueView(interaction, player);
+				break;
+			case 'more':
+				await this.handleMore(interaction, player);
 				break;
 			case 'chapter':
 				await this.handleChapter(interaction, player, decoded.direction);
@@ -266,6 +272,14 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	private async handleQueueView(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
 		await interaction.reply({
 			components: [queueScreen(player, { ownerId: interaction.user.id })],
+			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
+		});
+	}
+
+	private async handleMore(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
+		const { related } = await this.container.guildService.getGuild(interaction.guildId);
+		await interaction.reply({
+			components: [playerMenuRow({ pinned: false, canShuffle: getUserQueuedTracks(player).length >= 2, autoplay: related })],
 			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
 		});
 	}

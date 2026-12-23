@@ -74,7 +74,7 @@ interface ControllerViewProps {
 	player: CustomPlayer;
 	volume?: number;
 	autoplay?: boolean;
-	/** 음악 고정 채널의 패널이에요. 아니면 채팅 사이에 놓이니 버튼을 한 줄로 줄여요. */
+	/** 음악 고정 채널의 패널이에요. 아니면 채팅 사이에 놓이니 작게 그려요. */
 	pinned?: boolean;
 }
 
@@ -113,8 +113,12 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 	if (pinned) container.addActionRowComponents(soundRow(player, current, autoplay));
 	const chapterRow = chapterSelectRow(player);
 	if (chapterRow) container.addActionRowComponents(chapterRow);
-	container.addActionRowComponents(playerMenuRow({ pinned, canShuffle: queued.length >= 2, autoplay }));
-	if (pinned || queued.length > 0) container.addActionRowComponents(queueRow(player, { count: queued.length, pinned }));
+	if (pinned) {
+		container.addActionRowComponents(playerMenuRow({ pinned, canShuffle: queued.length >= 2, autoplay }));
+		container.addActionRowComponents(pinnedQueueRow(player, queued.length));
+	} else if (queued.length > 0) {
+		container.addActionRowComponents(compactQueueRow(queued.length));
+	}
 	return container;
 }
 
@@ -140,11 +144,19 @@ function soundRow(player: CustomPlayer, current: Track | null, autoplay: boolean
 	);
 }
 
+const queueButton = (count: number) =>
+	iconButton(controllerId.encode('queueView'), emoji('queue')).setLabel(count > 0 ? `대기열 ${count}곡` : '대기열');
+
 /** 대시보드 버튼은 늘 떠 있는 고정 패널에만 하나 둬요. */
-function queueRow(player: CustomPlayer, { count, pinned }: { count: number; pinned: boolean }): ActionRowBuilder<ButtonBuilder> {
-	const queue = iconButton(controllerId.encode('queueView'), emoji('queue')).setLabel(count > 0 ? `대기열 ${count}곡` : '대기열');
-	const webPlayer = pinned ? webPlayerButton(player.guildId, '대시보드')?.setEmoji(emoji('globe')) : null;
-	return new ActionRowBuilder<ButtonBuilder>().addComponents(webPlayer ? [queue, webPlayer] : [queue]);
+function pinnedQueueRow(player: CustomPlayer, count: number): ActionRowBuilder<ButtonBuilder> {
+	const webPlayer = webPlayerButton(player.guildId, '대시보드')?.setEmoji(emoji('globe'));
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(webPlayer ? [queueButton(count), webPlayer] : [queueButton(count)]);
+}
+
+/** 셀렉트 메뉴는 버튼과 한 줄에 못 놓아서, 일반 패널의 더 보기는 누르면 메뉴를 따로 여는 버튼이에요. */
+function compactQueueRow(count: number): ActionRowBuilder<ButtonBuilder> {
+	const more = iconButton(controllerId.encode('more'), emoji('tools')).setLabel('더 보기');
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(queueButton(count), more);
 }
 
 function playbackLine(player: CustomPlayer, current: Track | null): string | null {

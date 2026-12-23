@@ -34,10 +34,15 @@ vi.mock('../../application/actor.ts', () => ({ actorFromMember: () => 'actor' })
 const { default: PlayerMenuHandler } = await import('./playerMenu.ts');
 const { replyGuardError } = await import('../utils/interactionGuards.ts');
 
-const pick = () =>
-	({ guildId: 'guild', member: {}, deferReply: vi.fn(), editReply: vi.fn() }) as never as Parameters<
-		InstanceType<typeof PlayerMenuHandler>['run']
-	>[0];
+const pick = (ephemeral = false, deleteMessage = vi.fn()) =>
+	({
+		guildId: 'guild',
+		member: {},
+		message: { id: 'menu', flags: { has: () => ephemeral } },
+		webhook: { deleteMessage },
+		deferReply: vi.fn(),
+		editReply: vi.fn()
+	}) as never as Parameters<InstanceType<typeof PlayerMenuHandler>['run']>[0];
 
 describe('더 보기 메뉴로 옮긴 버튼', () => {
 	const handler = new PlayerMenuHandler({} as never, {} as never);
@@ -62,6 +67,14 @@ describe('더 보기 메뉴로 옮긴 버튼', () => {
 		expect(mocks.setAutoplay).toHaveBeenCalledExactlyOnceWith('actor');
 		await handler.run(pick(), 'favorite');
 		expect(mocks.favorite).toHaveBeenCalledExactlyOnceWith(expect.anything(), current);
+	});
+
+	it('버튼으로 연 나만 보이는 메뉴는 고르면 지워요', async () => {
+		const deleteMessage = vi.fn().mockResolvedValue(undefined);
+		await handler.run(pick(true, deleteMessage), 'shuffle');
+		expect(deleteMessage).toHaveBeenCalledExactlyOnceWith('menu');
+		await handler.run(pick(false, deleteMessage), 'shuffle');
+		expect(deleteMessage).toHaveBeenCalledOnce();
 	});
 
 	it('플레이어가 없으면 안내만 해요', async () => {

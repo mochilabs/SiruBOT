@@ -3,6 +3,7 @@ import { emptyFilterState } from '@sirubot/utils/audioFilters';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { chapterWindow, controllerView } from './controller.ts';
+import { playerMenuRow, type PlayerMenuState } from './playerMenu.ts';
 import { autoplayEmoji } from './related.ts';
 import { repeatEmoji } from './repeat.ts';
 import { controllerId } from '../customIds.ts';
@@ -124,30 +125,23 @@ describe('controllerView action rows', () => {
 		expect(rows.at(-1)!.map((button) => button.custom_id)).toEqual(['controller:v1:queueView']);
 	});
 
-	it('일반 패널은 버튼 한 줄과 메뉴만 두고, 대기열이 있을 때만 대기열 버튼을 더해요', () => {
+	it('일반 패널은 버튼 한 줄만 두고, 대기열이 있을 때만 대기열과 더 보기 버튼 줄을 더해요', () => {
 		const ids = (rows: PlainComponent[][]) => rows.map((row) => row.map((component) => component.custom_id?.split(':')[2]));
 		mocks.dashboardUrl = DASHBOARD;
-		expect(ids(actionRows(controllerJson({ pinned: false })))).toEqual([['prev', 'pause', 'next', 'stop', 'repeat'], ['more']]);
+		expect(ids(actionRows(controllerJson({ pinned: false })))).toEqual([['prev', 'pause', 'next', 'stop', 'repeat']]);
 		mocks.queued.mockReturnValue([TRACK]);
-		expect(ids(actionRows(controllerJson({ pinned: false }))).at(-1)).toEqual(['queueView']);
+		expect(ids(actionRows(controllerJson({ pinned: false }))).at(-1)).toEqual(['queueView', 'more']);
 		mocks.dashboardUrl = null;
 	});
 
-	it('버튼에서 빠진 일은 일반 패널의 더 보기 메뉴에만 넣어요', () => {
-		const choices = (pinned: boolean, autoplay = false) => {
-			const rows = actionRows(controllerJson({ pinned, autoplay }));
-			const menu = rows.flat().find((component) => component.custom_id === 'controller:v1:more') as unknown as {
-				options: { value: string; label: string }[];
-			};
-			return menu.options;
-		};
-		const values = (pinned: boolean) => choices(pinned).map((option) => option.value);
-		mocks.queued.mockReturnValue([TRACK, TRACK]);
-		expect(values(true)).not.toEqual(expect.arrayContaining(['shuffle']));
-		expect(values(false)).toEqual(expect.arrayContaining(['favorite', 'shuffle', 'autoplay', 'volume']));
-		expect(choices(false, true).find((option) => option.value === 'autoplay')?.label).toBe('추천 곡 자동재생 끄기');
-		mocks.queued.mockReturnValue([TRACK]);
-		expect(values(false)).not.toContain('shuffle');
+	it('버튼에서 빠진 일은 일반 패널에서 여는 더 보기 메뉴에만 넣어요', () => {
+		const choices = (state: Partial<PlayerMenuState>) =>
+			playerMenuRow({ pinned: false, canShuffle: true, autoplay: false, ...state }).toJSON().components[0]!.options;
+		const values = (state: Partial<PlayerMenuState>) => choices(state).map((option) => option.value);
+		for (const inline of ['favorite', 'shuffle', 'autoplay']) expect(values({ pinned: true })).not.toContain(inline);
+		expect(values({})).toEqual(expect.arrayContaining(['favorite', 'shuffle', 'autoplay', 'volume']));
+		expect(choices({ autoplay: true }).find((option) => option.value === 'autoplay')?.label).toBe('추천 곡 자동재생 끄기');
+		expect(values({ canShuffle: false })).not.toContain('shuffle');
 	});
 
 	it('챕터가 있으면 챕터 행을 추가한다', () => {
