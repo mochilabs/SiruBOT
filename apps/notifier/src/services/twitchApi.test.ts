@@ -112,6 +112,38 @@ describe('TwitchApiClient', () => {
 		).rejects.toThrow('HTTP 409');
 	});
 
+	it('lists stream.online subscriptions across pages', async () => {
+		const entry = (id: string, extra: object = {}) => ({
+			id,
+			status: 'enabled',
+			type: 'stream.online',
+			condition: { broadcaster_user_id: `user-${id}` },
+			transport: { method: 'webhook', callback: 'https://example.com/eventsub/twitch' },
+			...extra
+		});
+		const fetchFn: FetchFn = vi.fn(async (url: string) => {
+			if (url.startsWith('https://id.twitch.tv')) return tokenResponse();
+			const after = new URL(url).searchParams.get('after');
+			return after === 'page-2'
+				? Response.json({ data: [entry('b', { status: 'authorization_revoked' })], pagination: {} })
+				: Response.json({ data: [entry('a')], pagination: { cursor: 'page-2' } });
+		});
+		const client = new TwitchApiClient({ clientId: 'cid', clientSecret: 'cs', fetchFn });
+		await expect(client.listStreamOnlineSubscriptions()).resolves.toEqual([
+			{ id: 'a', status: 'enabled', broadcasterUserId: 'user-a', callbackUrl: 'https://example.com/eventsub/twitch' },
+			{ id: 'b', status: 'authorization_revoked', broadcasterUserId: 'user-b', callbackUrl: 'https://example.com/eventsub/twitch' }
+		]);
+	});
+
+	it('throws instead of returning a partial list when a page fails', async () => {
+		const fetchFn: FetchFn = vi.fn(async (url: string) => {
+			if (url.startsWith('https://id.twitch.tv')) return tokenResponse();
+			return new Response('', { status: 503 });
+		});
+		const client = new TwitchApiClient({ clientId: 'cid', clientSecret: 'cs', fetchFn });
+		await expect(client.listStreamOnlineSubscriptions()).rejects.toThrow('HTTP 503');
+	});
+
 	it('treats delete as success on 204 and 404', async () => {
 		let deleteCount = 0;
 		const fetchFn: FetchFn = vi.fn(async (url: string) => {

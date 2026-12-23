@@ -44,7 +44,7 @@ async function main(): Promise<void> {
 		env.TWITCH_CLIENT_ID && env.TWITCH_CLIENT_SECRET
 			? new TwitchApiClient({ clientId: env.TWITCH_CLIENT_ID, clientSecret: env.TWITCH_CLIENT_SECRET })
 			: null;
-	const { fastify } = await buildServer(env, { dispatcher, getDb: () => db, hub, twitchClient, redis, secretStorage });
+	const { fastify } = await buildServer(env, { dispatcher, getDb: () => db, hub, twitchClient, secretStorage });
 
 	const poller = new ChzzkPoller({ redis, getDb: () => db, dispatcher, fetchFn: fetch });
 	if (env.chzzkPollingEnabled && db) {

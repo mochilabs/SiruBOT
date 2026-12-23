@@ -308,7 +308,7 @@ graph LR
 - Fastify 5 social alert worker — stores subscriptions (DB), receives/polls, and posts Discord webhooks. Wiring in `src/index.ts`, routes in `src/server.ts`.
 - Three sources:
   - YouTube: `youtubeScheduler` (WebSub lease renewal + RSS audit polling) + callback `routes/pubsub.ts`. Without `NOTIFIER_PUBLIC_URL` and `YOUTUBE_HUB_SECRET`, only the RSS audit runs.
-  - Twitch: `twitchScheduler` + EventSub callback `routes/eventsub.ts`. Enabled only with client ID/secret, EventSub secret, and public URL all set.
+  - Twitch: `twitchScheduler` compares active sources with Twitch's own subscription list every hour, recreating revoked subscriptions and deleting unused ones, + EventSub callback `routes/eventsub.ts`. Enabled only with client ID/secret, EventSub secret, and public URL all set.
   - Chzzk: `chzzkPoller` (adaptive: 2 min live / 5 min offline). Off when `CHZZK_POLLING_ENABLED=false`.
   - Shared polling skeleton: `services/pollingLoop.ts` (5 consecutive failures → 30 min block).
 - Delivery: `services/dispatcher.ts` dedupes (`SocialEventLog`), marks a subscription `FAILED` after 5 consecutive delivery failures, and posts straight to the webhook. Creating the webhook in the target channel when a subscription is added needs the bot token, so it's requested through `services/webhookHub.ts` → Redis `sirubot:social:webhook-create:*` → bot `features/dashboard-bridge/inbound/socialWebhook.ts` (§5.2).

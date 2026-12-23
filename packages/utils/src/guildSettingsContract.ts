@@ -223,6 +223,22 @@ export function setChannelToggleDefault(toggle: ChannelToggle, enabled: boolean)
 	});
 }
 
+/**
+ * Undoes `setChannelToggleDefault(previous, …)` on the toggle as it is now: the old default and the channel values the
+ * change dropped come back, and channel values set since then stay.
+ */
+export function restoreChannelToggleDefault(current: ChannelToggle, previous: ChannelToggle): ChannelToggle {
+	const bringBack = (now: readonly string[], dropped: readonly string[], changedSince: readonly string[]) => [
+		...new Set([...now, ...dropped.filter((id) => !changedSince.includes(id))])
+	];
+	const { enabledChannelIds, disabledChannelIds } = current;
+	return normalizeChannelToggle({
+		enabled: previous.enabled,
+		enabledChannelIds: previous.enabled ? enabledChannelIds : bringBack(enabledChannelIds, previous.enabledChannelIds, disabledChannelIds),
+		disabledChannelIds: previous.enabled ? bringBack(disabledChannelIds, previous.disabledChannelIds, enabledChannelIds) : disabledChannelIds
+	});
+}
+
 /** Channel IDs that appear in both lists (an invalid update). */
 export function channelToggleOverlap(enabledChannelIds: readonly string[], disabledChannelIds: readonly string[]): string[] {
 	const disabled = new Set(disabledChannelIds);

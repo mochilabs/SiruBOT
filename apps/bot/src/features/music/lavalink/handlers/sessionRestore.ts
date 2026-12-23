@@ -8,7 +8,7 @@ import type { LavalinkDeps } from '../deps.ts';
 import type { CachedPlayerSaver } from '../player/playerSaver.ts';
 import { getTargetNextTrack, getTrackUid } from '../queue/queueWrapper.ts';
 import { commitLocal } from './mixerHandlers.ts';
-import { isSameEncodedTrack, isSameTrack, normalizeTrackEncoded } from './playbackWatchdog.ts';
+import { isSameEncodedTrack, normalizeTrackEncoded, syncQueueToNowPlaying } from './playbackWatchdog.ts';
 import { withoutIdleCarrier } from './idleCarrier.ts';
 type SavedPlayer = NonNullable<Awaited<ReturnType<CachedPlayerSaver['get']>>>;
 
@@ -209,26 +209,10 @@ export class SessionRestoreEngine {
 		});
 
 		if (lavalinkPlayer.track) {
-			const serverEncoded = lavalinkPlayer.track?.encoded;
-			const createdQueue = createdPlayer.queue as { tracks?: unknown[] } | undefined;
-			const queueTracks = Array.isArray(createdQueue?.tracks) ? (createdQueue.tracks as Track[]) : [];
-			const matchIndex = queueTracks.findIndex(
-				(t) => (typeof serverEncoded === 'string' && t?.encoded === serverEncoded) || isSameTrack(t, lavalinkPlayer.track)
+			syncQueueToNowPlaying(
+				createdPlayer,
+				this.deps.audio.utils.buildTrack(lavalinkPlayer.track, createdPlayer.queue.current?.requester || this.deps.client.user)
 			);
-			if (matchIndex >= 0) {
-				const [matched] = queueTracks.splice(0, matchIndex + 1).slice(-1);
-				if (createdPlayer.queue.current && !isSameTrack(createdPlayer.queue.current, matched)) {
-					createdPlayer.queue.previous.unshift(createdPlayer.queue.current);
-					while (createdPlayer.queue.previous.length > 25) createdPlayer.queue.previous.pop();
-				}
-				createdPlayer.queue.current = matched ?? null;
-				void createdPlayer.queue?.utils?.save?.()?.catch(() => null);
-			} else if (!createdPlayer.queue.current || !isSameTrack(createdPlayer.queue.current, lavalinkPlayer.track)) {
-				createdPlayer.queue.current = this.deps.audio.utils.buildTrack(
-					lavalinkPlayer.track,
-					createdPlayer.queue.current?.requester || this.deps.client.user
-				);
-			}
 		}
 		if (createdPlayer.transitionState && createdPlayer.queue.current) {
 			createdPlayer.transitionState.confirmedNowPlaying = createdPlayer.queue.current;

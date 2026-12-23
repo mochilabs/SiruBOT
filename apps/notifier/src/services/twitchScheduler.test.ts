@@ -1,91 +1,122 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '@sirubot/prisma';
-import { TwitchScheduler, twitchSubscriptionStateKey } from './twitchScheduler.ts';
+import { TwitchScheduler } from './twitchScheduler.ts';
 import type { NotifierRedis } from './redis.ts';
-import type { TwitchApiClient } from './twitchApi.ts';
+import type { StreamOnlineSubscription, TwitchApiClient } from './twitchApi.ts';
 import type { PollOutcome } from './pollingLoop.ts';
 
-const BROADCASTER_ID = '999888777';
-const STATE_KEY = twitchSubscriptionStateKey(BROADCASTER_ID);
-const NOW = 1_700_000_000_000;
+const CALLBACK = 'https://notifier.example.com/eventsub/twitch';
 
-type Pollable = { pollOnce(db: PrismaClient, now: number): Promise<PollOutcome> };
+type Pollable = { pollOnce(db: PrismaClient): Promise<PollOutcome> };
 
-function makeScheduler(options: { findMany: ReturnType<typeof vi.fn>; createSubscription?: ReturnType<typeof vi.fn>; seed?: string }) {
-	const store = new Map<string, string>();
-	if (options.seed) store.set(STATE_KEY, options.seed);
-	const redis = {
-		store,
-		acquireLock: vi.fn(async () => 'token'),
-		releaseLock: vi.fn(async () => undefined),
-		get: vi.fn(async (key: string) => store.get(key) ?? null),
-		set: vi.fn(async (key: string, value: string) => {
-			store.set(key, value);
-		})
-	};
-	const db = { socialSubscription: { findMany: options.findMany } } as unknown as PrismaClient;
-	const createStreamOnlineSubscription = options.createSubscription ?? vi.fn(async () => ({ subscriptionId: 'evt-sub-1' }));
-	const client = { createStreamOnlineSubscription } as unknown as TwitchApiClient;
-	const scheduler = new TwitchScheduler({
-		redis: redis as unknown as NotifierRedis,
-		getDb: () => db,
-		client,
-		callbackUrl: 'https://notifier.example.com/eventsub/twitch',
-		eventSubSecret: 'secret',
-		now: () => NOW
-	});
-	return { scheduler: scheduler as unknown as Pollable, db, redis, createStreamOnlineSubscription };
+function subscription(id: string, broadcasterUserId: string, overrides: Partial<StreamOnlineSubscription> = {}): StreamOnlineSubscription {
+	return { id, broadcasterUserId, status: 'enabled', callbackUrl: CALLBACK, ...overrides };
 }
 
-function rows(): { sourcePlatformId: string }[] {
-	return [{ sourcePlatformId: BROADCASTER_ID }];
+/** A stand-in for Twitch that keeps its own list, so a second tick sees what the first one did. */
+function setup(options: { active: string[]; existing?: StreamOnlineSubscription[] }) {
+	const twitch = [...(options.existing ?? [])];
+	const store = new Map<string, string>();
+	const redis = {
+		get: vi.fn(async (key: string) => store.get(key) ?? null),
+		set: vi.fn(async (key: string, value: string) => void store.set(key, value))
+	} as unknown as NotifierRedis;
+	const findMany = vi.fn(async () => options.active.map((sourcePlatformId) => ({ sourcePlatformId })));
+	const db = { socialSubscription: { findMany } } as unknown as PrismaClient;
+	const client = {
+		listStreamOnlineSubscriptions: vi.fn(async () => [...twitch]),
+		createStreamOnlineSubscription: vi.fn(async ({ broadcasterUserId }: { broadcasterUserId: string; secret: string }) => {
+			const id = `new-${broadcasterUserId}`;
+			twitch.push(subscription(id, broadcasterUserId));
+			return { subscriptionId: id };
+		}),
+		deleteSubscription: vi.fn(async (id: string) => {
+			const index = twitch.findIndex((entry) => entry.id === id);
+			if (index >= 0) twitch.splice(index, 1);
+			return true;
+		})
+	};
+	const poll = (eventSubSecret = 'secret') =>
+		(
+			new TwitchScheduler({
+				redis,
+				getDb: () => db,
+				client: client as unknown as TwitchApiClient,
+				callbackUrl: CALLBACK,
+				eventSubSecret
+			}) as unknown as Pollable
+		).pollOnce(db);
+	return { poll, client, findMany, ids: () => twitch.map((entry) => entry.id) };
 }
 
 describe('TwitchScheduler.pollOnce', () => {
-	it('counts DB failures as failed ticks instead of swallowing them as empty lists', async () => {
-		const { scheduler, db, createStreamOnlineSubscription } = makeScheduler({
-			findMany: vi.fn().mockRejectedValue(new Error('db down'))
+	it('counts DB failures as failed ticks without touching Twitch', async () => {
+		const { poll, client, findMany } = setup({ active: [], existing: [subscription('s1', '1')] });
+		findMany.mockRejectedValueOnce(new Error('db down'));
+		await expect(poll()).resolves.toBe('failed');
+		expect(client.deleteSubscription).not.toHaveBeenCalled();
+	});
+
+	it('changes nothing when the Twitch list cannot be read', async () => {
+		const { poll, client } = setup({ active: ['1'] });
+		client.listStreamOnlineSubscriptions.mockRejectedValueOnce(new Error('twitch down'));
+		await expect(poll()).resolves.toBe('failed');
+		expect(client.createStreamOnlineSubscription).not.toHaveBeenCalled();
+	});
+
+	it('creates only the missing subscriptions and is idle on the next tick', async () => {
+		const { poll, client, ids } = setup({ active: ['1', '2'], existing: [subscription('s1', '1')] });
+		await expect(poll()).resolves.toBe('ok');
+		await expect(poll()).resolves.toBe('ok');
+		expect(client.createStreamOnlineSubscription).toHaveBeenCalledTimes(1);
+		expect(client.createStreamOnlineSubscription).toHaveBeenCalledWith({ broadcasterUserId: '2', callbackUrl: CALLBACK, secret: 'secret' });
+		expect(client.deleteSubscription).not.toHaveBeenCalled();
+		expect(ids()).toEqual(['s1', 'new-2']);
+	});
+
+	it('replaces a subscription Twitch revoked', async () => {
+		const { poll, ids } = setup({ active: ['1'], existing: [subscription('s1', '1', { status: 'notification_failures_exceeded' })] });
+		await expect(poll()).resolves.toBe('ok');
+		expect(ids()).toEqual(['new-1']);
+	});
+
+	it('drops unused and duplicate subscriptions but leaves other callbacks alone', async () => {
+		const { poll, ids } = setup({
+			active: ['1'],
+			existing: [
+				subscription('s1', '1'),
+				subscription('s1-again', '1'),
+				subscription('unused', '2'),
+				subscription('other', '3', { callbackUrl: 'https://beta.example.com/eventsub/twitch' })
+			]
 		});
-		await expect(scheduler.pollOnce(db, NOW)).resolves.toBe('failed');
-		expect(createStreamOnlineSubscription).not.toHaveBeenCalled();
+		await expect(poll()).resolves.toBe('ok');
+		expect(ids()).toEqual(['s1', 'other']);
 	});
 
-	it('skips when there are no active subscriptions', async () => {
-		const { scheduler, db, createStreamOnlineSubscription } = makeScheduler({ findMany: vi.fn(async () => []) });
-		await expect(scheduler.pollOnce(db, NOW)).resolves.toBe('skipped');
-		expect(createStreamOnlineSubscription).not.toHaveBeenCalled();
+	it('cleans up even when no guild follows a streamer any more', async () => {
+		const { poll, ids } = setup({ active: [], existing: [subscription('s1', '1')] });
+		await expect(poll()).resolves.toBe('ok');
+		expect(ids()).toEqual([]);
 	});
 
-	it('creates a subscription and records the state key used by the DELETE cleanup path', async () => {
-		const { scheduler, db, redis, createStreamOnlineSubscription } = makeScheduler({ findMany: vi.fn(async () => rows()) });
-		await expect(scheduler.pollOnce(db, NOW)).resolves.toBe('ok');
-		expect(createStreamOnlineSubscription).toHaveBeenCalledWith({
-			broadcasterUserId: BROADCASTER_ID,
-			callbackUrl: 'https://notifier.example.com/eventsub/twitch',
-			secret: 'secret'
-		});
-		expect(JSON.parse(redis.store.get(STATE_KEY) ?? '{}')).toMatchObject({ subscriptionId: 'evt-sub-1', createdAt: NOW });
+	it('recreates every subscription after the secret changes, retrying failed deletes', async () => {
+		const { poll, client, ids } = setup({ active: ['1'], existing: [subscription('s1', '1')] });
+		await poll('old-secret');
+		expect(ids()).toEqual(['s1']);
+
+		client.deleteSubscription.mockResolvedValueOnce(false);
+		client.createStreamOnlineSubscription.mockRejectedValueOnce(new Error('409'));
+		await expect(poll('new-secret')).resolves.toBe('failed');
+		await expect(poll('new-secret')).resolves.toBe('ok');
+		expect(ids()).toEqual(['new-1']);
+		expect(client.createStreamOnlineSubscription).toHaveBeenLastCalledWith(expect.objectContaining({ secret: 'new-secret' }));
 	});
 
-	it('renews only when the recorded subscription is older than the renewal age', async () => {
-		const fresh = JSON.stringify({ subscriptionId: 'evt-sub-0', createdAt: NOW - 60_000 });
-		const { scheduler, db, createStreamOnlineSubscription } = makeScheduler({ findMany: vi.fn(async () => rows()), seed: fresh });
-		await expect(scheduler.pollOnce(db, NOW)).resolves.toBe('ok');
-		expect(createStreamOnlineSubscription).not.toHaveBeenCalled();
-
-		const stale = JSON.stringify({ subscriptionId: 'evt-sub-0', createdAt: NOW - 9 * 24 * 60 * 60 * 1000 });
-		const renewed = makeScheduler({ findMany: vi.fn(async () => rows()), seed: stale });
-		await expect(renewed.scheduler.pollOnce(renewed.db, NOW)).resolves.toBe('ok');
-		expect(renewed.createStreamOnlineSubscription).toHaveBeenCalledTimes(1);
-	});
-
-	it('counts Twitch API failures as failed ticks', async () => {
-		const { scheduler, db } = makeScheduler({
-			findMany: vi.fn(async () => rows()),
-			createSubscription: vi.fn(async () => {
-				throw new Error('twitch down');
-			})
-		});
-		await expect(scheduler.pollOnce(db, NOW)).resolves.toBe('failed');
+	it('counts Twitch create failures as failed ticks', async () => {
+		const { poll, client } = setup({ active: ['1', '2'] });
+		client.createStreamOnlineSubscription.mockRejectedValueOnce(new Error('twitch down'));
+		await expect(poll()).resolves.toBe('failed');
+		expect(client.createStreamOnlineSubscription).toHaveBeenCalledTimes(2);
 	});
 });

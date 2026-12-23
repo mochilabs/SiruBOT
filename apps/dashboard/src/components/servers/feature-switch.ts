@@ -1,20 +1,24 @@
 import type { BirthdaySettings } from "@sirubot/utils/birthdayCelebration";
-import { type ChannelToggle, channelToggleColumns, normalizeChannelToggle, readChannelToggle, setChannelToggleDefault } from "@sirubot/utils/guildSettingsContract";
-import type { GreetingConfig } from "@sirubot/utils/memberGreeting";
+import { type ChannelToggle, channelToggleColumns, normalizeChannelToggle, readChannelToggle, restoreChannelToggleDefault, setChannelToggleDefault } from "@sirubot/utils/guildSettingsContract";
+import { DEFAULT_GREETINGS, type GreetingConfig, type GreetingKind } from "@sirubot/utils/memberGreeting";
 
 import { toApiError } from "@/lib/api-error";
 import type { ServerSummary } from "@/lib/server-summary-schema";
 import { fetchWithSessionRetry } from "@/lib/swr";
+import type { GreetingPair } from "@/types/member-greeting";
 import type { GuildSettings } from "@/types/settings";
 
 import type { FeatureKey } from "./feature-status";
 
 type Features = ServerSummary["features"];
 
+/** Puts back what the write changed; needed only when writing the opposite value would lose data. */
+export type UndoWrite = () => Promise<void>;
+
 interface DirectWrite {
 	canWrite: (features: Features, next: boolean) => boolean;
 	patch: (features: Features, next: boolean) => Features;
-	write: (guildId: string, next: boolean) => Promise<void>;
+	write: (guildId: string, next: boolean) => Promise<void | UndoWrite>;
 }
 
 interface FeatureSwitchDef {
@@ -39,9 +43,14 @@ async function getJson<T>(url: string, fallback: string): Promise<T> {
 	return (await res.json()) as T;
 }
 
-type GreetingKey = "welcome" | "goodbye";
+/** A server that never saved a greeting has no row yet, so its changes start from the defaults. */
+export async function saveGreetingFields(guildId: string, kind: GreetingKind, changes: Partial<GreetingConfig>, fallback: string): Promise<void> {
+	const url = `/api/servers/${guildId}/greeting`;
+	const pair = await getJson<GreetingPair>(url, fallback);
+	await putJson(url, { [kind]: { ...(pair[kind] ?? DEFAULT_GREETINGS[kind]), ...changes } }, fallback, "PATCH");
+}
 
-function greetingSwitch(key: GreetingKey, label: string): FeatureSwitchDef {
+function greetingSwitch(key: GreetingKind, label: string): FeatureSwitchDef {
 	return {
 		label,
 		isOn: (f) => f[key]?.enabled ?? null,
@@ -54,13 +63,7 @@ function greetingSwitch(key: GreetingKey, label: string): FeatureSwitchDef {
 				const data = f[key];
 				return data ? { ...f, [key]: { ...data, enabled: next } } : f;
 			},
-			write: async (guildId, next) => {
-				const fail = `${label} 상태를 바꾸지 못했어요.`;
-				const pair = await getJson<Record<GreetingKey, GreetingConfig | null>>(`/api/servers/${guildId}/greeting`, fail);
-				const config = pair[key];
-				if (!config) throw new Error(fail);
-				await putJson(`/api/servers/${guildId}/greeting`, { [key]: { ...config, enabled: next } }, fail, "PATCH");
-			},
+			write: (guildId, next) => saveGreetingFields(guildId, key, { enabled: next }, `${label} 상태를 바꾸지 못했어요.`),
 		},
 	};
 }
@@ -74,18 +77,26 @@ type ChatScopeKey = "ai" | "emojiEnlarge" | "quote" | "embedFix" | "flight";
  * Flips the server default the same way the feature page's header switch does: channel exceptions
  * stay, except the ones the new default makes redundant.
  */
-async function writeChannelDefault(guildId: string, key: ChatScopeKey, next: boolean, label: string): Promise<void> {
+async function writeChannelDefault(guildId: string, key: ChatScopeKey, next: boolean, label: string): Promise<UndoWrite> {
 	const fail = `${label} 상태를 바꾸지 못했어요.`;
+	const previous = await updateChannelToggle(guildId, key, (current) => setChannelToggleDefault(current, next), fail);
+	return async () => {
+		await updateChannelToggle(guildId, key, (current) => restoreChannelToggleDefault(current, previous), fail);
+	};
+}
+
+async function updateChannelToggle(guildId: string, key: ChatScopeKey, change: (current: ChannelToggle) => ChannelToggle, fail: string): Promise<ChannelToggle> {
 	if (key === "ai") {
 		const url = `/api/servers/${guildId}/ai`;
 		const policy = await getJson<ChannelToggle>(url, fail);
 		const current = normalizeChannelToggle({ enabled: policy.enabled, enabledChannelIds: policy.enabledChannelIds, disabledChannelIds: policy.disabledChannelIds });
-		await putJson(url, setChannelToggleDefault(current, next), fail);
-		return;
+		await putJson(url, change(current), fail);
+		return current;
 	}
 	const url = `/api/servers/${guildId}/settings`;
-	const settings = await getJson<GuildSettings>(url, fail);
-	await putJson(url, channelToggleColumns(key, setChannelToggleDefault(readChannelToggle(settings, key), next)), fail);
+	const current = readChannelToggle(await getJson<GuildSettings>(url, fail), key);
+	await putJson(url, channelToggleColumns(key, change(current)), fail);
+	return current;
 }
 
 /** The list switch is the server default, the value the feature page's header switch shows. */

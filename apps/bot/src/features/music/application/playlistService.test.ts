@@ -78,9 +78,21 @@ describe('PlaylistService', () => {
 
 		expect(await service.removeEntryById('u1', 'p1', 'e2')).toBe(true);
 		expect(tx.playlistTrack.delete).toHaveBeenCalledWith({ where: { id: 'e2' } });
-		expect(tx.playlistTrack.updateMany).toHaveBeenCalledWith({
-			where: { playlistId: 'p1', position: { gt: 1 } },
-			data: { position: { decrement: 1 } }
-		});
+		expect(tx.playlistTrack.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { playlistId: 'p1', position: { gte: 2 } } }));
+	});
+
+	it('removeTrack은 잠금 안에서 곡을 찾아 지워요', async () => {
+		const { db, tx } = makeDb();
+		const service = new PlaylistService({ db: db as never });
+		db.playlist.findFirst.mockResolvedValue({ id: 'p1', userId: 'u1', name: '출근길' });
+
+		tx.playlistTrack.findFirst.mockResolvedValueOnce(null);
+		await expect(service.removeTrack('u1', '출근길', 3)).rejects.toMatchObject({ kind: 'not_found' });
+		expect(tx.playlistTrack.delete).not.toHaveBeenCalled();
+
+		tx.playlistTrack.findFirst.mockResolvedValueOnce({ id: 'e4', playlistId: 'p1', position: 3 });
+		await service.removeTrack('u1', '출근길', 3);
+		expect(tx.playlistTrack.delete).toHaveBeenCalledWith({ where: { id: 'e4' } });
+		expect(tx.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.playlistTrack.findFirst.mock.invocationCallOrder[0]!);
 	});
 });

@@ -13,7 +13,6 @@ import socialLookupRoutes from './routes/socialLookup.ts';
 import type { SocialDispatcher } from './services/dispatcher.ts';
 import type { SocialWebhookHub } from './services/webhookHub.ts';
 import type { TwitchApiClient } from './services/twitchApi.ts';
-import type { NotifierRedis } from './services/redis.ts';
 import { SecretStorage } from './services/secretStorage.ts';
 
 export async function buildServer(
@@ -23,7 +22,6 @@ export async function buildServer(
 		getDb: () => PrismaClient | null;
 		hub: SocialWebhookHub;
 		twitchClient: TwitchApiClient | null;
-		redis: NotifierRedis;
 		secretStorage?: SecretStorage;
 	}
 ) {
@@ -48,8 +46,6 @@ export async function buildServer(
 		guard,
 		getDb: services.getDb,
 		hub: services.hub,
-		twitchClient: services.twitchClient,
-		redis: services.redis,
 		secretStorage: services.secretStorage ?? new SecretStorage(env)
 	});
 	await socialLookupRoutes(fastify, {

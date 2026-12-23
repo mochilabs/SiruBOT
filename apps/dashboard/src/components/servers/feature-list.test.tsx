@@ -292,6 +292,29 @@ describe("FeatureList", () => {
 		);
 	});
 
+	it("되돌리면 지워졌던 채널 예외가 돌아오고 그 사이 바꾼 예외는 남아요", async () => {
+		summaryState.current = makeSummary({ features: { quote: { enabled: false, enabledChannelCount: 1, disabledChannelCount: 0 } } });
+		fetchMock
+			.mockResolvedValueOnce({ ok: true, json: async () => ({ quoteEnabled: false, quoteEnabledChannelIds: ["101"], quoteDisabledChannelIds: [] }) })
+			.mockResolvedValueOnce({ ok: true, json: async () => ({}) })
+			.mockResolvedValueOnce({ ok: true, json: async () => ({ quoteEnabled: true, quoteEnabledChannelIds: [], quoteDisabledChannelIds: ["102"] }) })
+			.mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={vi.fn()} />));
+		await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="메시지 인용 켜기"]')!.click());
+
+		const undo = notify.notifyUndoable.mock.calls[0]![2] as () => void;
+		await act(async () => undo());
+
+		expect(fetchMock).toHaveBeenLastCalledWith(
+			"/api/servers/guild-1/settings",
+			expect.objectContaining({
+				method: "PUT",
+				body: JSON.stringify({ quoteEnabled: false, quoteEnabledChannelIds: ["101"], quoteDisabledChannelIds: ["102"] }),
+			}),
+		);
+		expect(notify.notifySaved).toHaveBeenCalledWith("되돌렸어요.", null);
+	});
+
 	it("사이트를 고르지 않은 임베드 복구는 켜는 대신 설정 화면을 열어요", async () => {
 		summaryState.current = makeSummary({ features: { embedFix: { enabled: false, enabledChannelCount: 0, disabledChannelCount: 0, siteCount: 0 } } });
 		const onSelect = vi.fn();

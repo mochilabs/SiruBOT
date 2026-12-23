@@ -5,8 +5,6 @@ import type { PrismaClient } from '@sirubot/prisma';
 import subscriptionRoutes from './social.ts';
 import { requireAuth } from '../plugins/auth.ts';
 import type { SocialWebhookHub } from '../services/webhookHub.ts';
-import type { TwitchApiClient } from '../services/twitchApi.ts';
-import type { NotifierRedis } from '../services/redis.ts';
 import { getLogger } from '../utils/logger.ts';
 
 const AUTH_KEY = 'notifier-test-key';
@@ -61,37 +59,6 @@ function makeDb(rows: Row[]) {
 				async ({ where }: { where: { id: string; guildId: string } }) =>
 					rows.find((row) => row.id === where.id && row.guildId === where.guildId) ?? null
 			),
-			count: vi.fn(
-				async ({ where }: { where: { platform: string; sourcePlatformId: string; status: string; id?: { not: string } } }) =>
-					rows.filter(
-						(row) =>
-							row.platform === where.platform &&
-							row.sourcePlatformId === where.sourcePlatformId &&
-							row.status === where.status &&
-							row.id !== where.id?.not
-					).length
-			),
-			groupBy: vi.fn(
-				async ({
-					where
-				}: {
-					by: string[];
-					where: { platform: string; sourcePlatformId: { in: string[] }; status: string };
-					_count: { _all: boolean };
-				}) => {
-					const counts = new Map<string, number>();
-					for (const row of rows) {
-						if (
-							row.platform === where.platform &&
-							row.status === where.status &&
-							where.sourcePlatformId.in.includes(row.sourcePlatformId)
-						) {
-							counts.set(row.sourcePlatformId, (counts.get(row.sourcePlatformId) ?? 0) + 1);
-						}
-					}
-					return [...counts.entries()].map(([sourcePlatformId, count]) => ({ sourcePlatformId, _count: { _all: count } }));
-				}
-			),
 			update: vi.fn(async ({ where, data }: { where: { id: string; guildId: string }; data: Partial<Row> }) => {
 				const row = rows.find((candidate) => candidate.id === where.id && candidate.guildId === where.guildId);
 				if (!row) throw prismaError('P2025');
@@ -117,23 +84,16 @@ function makeDb(rows: Row[]) {
 	} as unknown as PrismaClient;
 }
 
-async function buildApp(options: {
-	db: PrismaClient | null;
-	twitchClient?: TwitchApiClient | null;
-	redis?: { get: ReturnType<typeof vi.fn>; del: ReturnType<typeof vi.fn> };
-}) {
+async function buildApp(options: { db: PrismaClient | null }) {
 	const app = Fastify();
 	registerAppErrorHandler(app, { logger: getLogger('test') });
 	const hub = {
 		requestWebhookCreate: vi.fn(async () => ({ requestId: 'req-1', guildId: GUILD_A, webhookId: 'wh-1', webhookToken: 'token-1' }))
 	} as unknown as SocialWebhookHub;
-	const redis = options.redis ?? { get: vi.fn(async () => null), del: vi.fn(async () => {}) };
 	await subscriptionRoutes(app, {
 		guard: requireAuth(AUTH_KEY),
 		getDb: () => options.db,
 		hub,
-		twitchClient: options.twitchClient ?? null,
-		redis: redis as unknown as NotifierRedis,
 		fetchFn: vi.fn(async () => new Response(null, { status: 204 }))
 	});
 	await app.ready();
@@ -265,31 +225,6 @@ describe('social routes', () => {
 		expect(rows).toHaveLength(1);
 	});
 
-	it('releases the shared twitch EventSub subscription only for the last active guild', async () => {
-		const twitchRow = makeRow(GUILD_A, { platform: 'twitch', sourcePlatformId: '999888777' });
-		const db = makeDb([
-			twitchRow,
-			makeRow(GUILD_B, { platform: 'twitch', sourcePlatformId: '999888777', id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' })
-		]);
-		const redis = { get: vi.fn(async () => JSON.stringify({ subscriptionId: 'evt-sub-1', createdAt: 1 })), del: vi.fn(async () => {}) };
-		const twitchClient = { deleteSubscription: vi.fn(async () => true) } as unknown as TwitchApiClient;
-		app = await build({ db, twitchClient, redis });
-
-		const shared = await app.inject({ method: 'DELETE', url: `/v1/guilds/${GUILD_A}/social/subscriptions/${SUB_ID}`, headers: authHeader });
-		expect(shared.statusCode).toBe(200);
-		await vi.waitFor(() => expect(db.socialSubscription.delete).toHaveBeenCalled());
-		expect(twitchClient.deleteSubscription).not.toHaveBeenCalled();
-
-		const last = await app.inject({
-			method: 'DELETE',
-			url: `/v1/guilds/${GUILD_B}/social/subscriptions/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee`,
-			headers: authHeader
-		});
-		expect(last.statusCode).toBe(200);
-		await vi.waitFor(() => expect(twitchClient.deleteSubscription).toHaveBeenCalledWith('evt-sub-1'));
-		await vi.waitFor(() => expect(redis.del).toHaveBeenCalledWith('sirubot:social:twitch:sub:999888777'));
-	});
-
 	it('deletes every subscription of one guild and its webhooks, leaving other guilds', async () => {
 		const rows = [
 			makeRow(GUILD_A),
@@ -305,8 +240,6 @@ describe('social routes', () => {
 			guard: requireAuth(AUTH_KEY),
 			getDb: () => db,
 			hub: {} as SocialWebhookHub,
-			twitchClient: null,
-			redis: { get: vi.fn(async () => null), del: vi.fn(async () => {}) } as unknown as NotifierRedis,
 			fetchFn
 		});
 		await app.ready();
@@ -320,29 +253,6 @@ describe('social routes', () => {
 			'https://discord.com/api/webhooks/webhook-id-0002/webhook-token-0002',
 			expect.objectContaining({ method: 'DELETE' })
 		);
-	});
-
-	it('batches twitch EventSub cleanup via groupBy when deleting all guild subscriptions', async () => {
-		const rows = [
-			makeRow(GUILD_A, { id: SUB_ID, platform: 'twitch', sourcePlatformId: 'twitch-only-a' }),
-			makeRow(GUILD_A, { id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', platform: 'twitch', sourcePlatformId: 'twitch-shared' }),
-			makeRow(GUILD_B, { id: 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee', platform: 'twitch', sourcePlatformId: 'twitch-shared' })
-		];
-		const db = makeDb(rows);
-		const redis = {
-			get: vi.fn(async (key: string) => JSON.stringify({ subscriptionId: `sub:${key}`, createdAt: 1 })),
-			del: vi.fn(async () => {})
-		};
-		const twitchClient = { deleteSubscription: vi.fn(async () => true) } as unknown as TwitchApiClient;
-		app = await build({ db, twitchClient, redis });
-
-		const response = await app.inject({ method: 'DELETE', url: `/v1/guilds/${GUILD_A}/social/subscriptions`, headers: authHeader });
-		expect(response.statusCode).toBe(200);
-		expect(response.json()).toEqual({ ok: true, deleted: 2 });
-		expect(db.socialSubscription.groupBy).toHaveBeenCalledTimes(1);
-		expect(db.socialSubscription.count).not.toHaveBeenCalled();
-		await vi.waitFor(() => expect(twitchClient.deleteSubscription).toHaveBeenCalledTimes(1));
-		expect(twitchClient.deleteSubscription).toHaveBeenCalledWith('sub:sirubot:social:twitch:sub:twitch-only-a');
 	});
 
 	it('rejects non-snowflake Discord IDs on subscription routes', async () => {

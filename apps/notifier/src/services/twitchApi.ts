@@ -28,6 +28,24 @@ export interface CreatedSubscription {
 	subscriptionId: string;
 }
 
+export interface StreamOnlineSubscription {
+	id: string;
+	status: string;
+	broadcasterUserId: string;
+	callbackUrl: string | null;
+}
+
+interface EventSubListResponse {
+	data?: Array<{
+		id: string;
+		status: string;
+		type: string;
+		condition: { broadcaster_user_id?: string };
+		transport: { callback?: string };
+	}>;
+	pagination?: { cursor?: string };
+}
+
 export function verifyEventSubSignature(
 	rawBody: string,
 	messageId: string,
@@ -145,6 +163,30 @@ export class TwitchApiClient {
 		const subscriptionId = body.data?.[0]?.id;
 		if (!subscriptionId) return null;
 		return { subscriptionId };
+	}
+
+	/** Every stream.online subscription of this client ID, including ones another deployment made with its own callback. */
+	public async listStreamOnlineSubscriptions(): Promise<StreamOnlineSubscription[]> {
+		const subscriptions: StreamOnlineSubscription[] = [];
+		let cursor: string | undefined;
+		do {
+			const query = new URLSearchParams({ type: 'stream.online', ...(cursor ? { after: cursor } : {}) });
+			const response = await this.helix(`${HELIX_BASE}/eventsub/subscriptions?${query}`, { method: 'GET' });
+			if (!response.ok) throw new Error(`Twitch EventSub 구독 목록 조회 실패: HTTP ${response.status}`);
+			const body = (await response.json()) as EventSubListResponse;
+			if (!body.data) throw new Error('Twitch EventSub 구독 목록 응답에 data가 없어요.');
+			for (const entry of body.data) {
+				if (entry.type !== 'stream.online' || !entry.condition.broadcaster_user_id) continue;
+				subscriptions.push({
+					id: entry.id,
+					status: entry.status,
+					broadcasterUserId: entry.condition.broadcaster_user_id,
+					callbackUrl: entry.transport.callback ?? null
+				});
+			}
+			cursor = body.pagination?.cursor || undefined;
+		} while (cursor);
+		return subscriptions;
 	}
 
 	public async deleteSubscription(subscriptionId: string): Promise<boolean> {
