@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
 	type ChannelToggle,
 	channelToggleColumns,
+	channelToggleValue,
 	readChannelToggle,
 	resolveChannelToggle,
 	setChannelToggleValue,
@@ -52,10 +53,14 @@ interface ChannelFeature {
 	/** A channel where the feature always runs whatever its value (music commands in the panel channel). */
 	alwaysOnChannelId?: string | null;
 	toggle: ChannelToggle;
+	/** The toggle as it is now, also from an undo toast that outlived the row. */
+	latest: () => ChannelToggle;
 	/** Updates the cached value right away (optimistic or rollback). */
 	apply: (toggle: ChannelToggle) => void;
 	persist: (toggle: ChannelToggle) => Promise<unknown>;
 }
+
+type LoadedFeature = Omit<ChannelFeature, "latest">;
 
 const FEATURE_LABELS: Record<FeatureId, string> = {
 	ai: "AI 채팅",
@@ -83,7 +88,7 @@ function useChannelFeatures(guildId: string) {
 
 	const starboard = useGuildResource<StarboardSettings>(guildId, "/starboard", { fetcher: starboardFetcher });
 
-	const chatTool = (id: Exclude<FeatureId, "ai" | "starboard">): ChannelFeature | null =>
+	const chatTool = (id: Exclude<FeatureId, "ai" | "starboard">): LoadedFeature | null =>
 		settings && {
 			id,
 			label: FEATURE_LABELS[id],
@@ -94,7 +99,7 @@ function useChannelFeatures(guildId: string) {
 			persist: (toggle) => save(channelToggleColumns(id, toggle)),
 		};
 
-	const aiFeature: ChannelFeature | null = ai.data
+	const aiFeature: LoadedFeature | null = ai.data
 		? {
 				id: "ai",
 				label: FEATURE_LABELS.ai,
@@ -110,7 +115,7 @@ function useChannelFeatures(guildId: string) {
 		: null;
 
 	// Starboard counts every channel except the ignored ones, so it reads as a toggle that is on by default; it only shows once a starboard channel is set.
-	const starboardFeature: ChannelFeature | null | undefined = starboard.data
+	const starboardFeature: LoadedFeature | null | undefined = starboard.data
 		? starboard.data.channelId
 			? {
 					id: "starboard",
@@ -131,12 +136,17 @@ function useChannelFeatures(guildId: string) {
 			: undefined;
 
 	const required = [aiFeature, chatTool("emojiEnlarge"), chatTool("quote"), chatTool("embedFix"), chatTool("flight"), chatTool("musicCommands"), chatTool("commands")];
-	const ready = required.every((feature): feature is ChannelFeature => feature !== null) && starboardFeature !== undefined;
-	const features = [...required.slice(0, 5), ...(starboardFeature ? [starboardFeature] : []), ...required.slice(5)];
+	const ready = required.every((feature): feature is LoadedFeature => feature !== null) && starboardFeature !== undefined;
+	const loaded = ready ? ([...required.slice(0, 5), ...(starboardFeature ? [starboardFeature] : []), ...required.slice(5)] as LoadedFeature[]) : null;
+	const latestToggles = useRef(new Map<FeatureId, ChannelToggle>());
+	useEffect(() => {
+		for (const feature of loaded ?? []) latestToggles.current.set(feature.id, feature.toggle);
+	});
+	const features = loaded?.map((feature): ChannelFeature => ({ ...feature, latest: () => latestToggles.current.get(feature.id) ?? feature.toggle })) ?? null;
 	const error = settingsError ?? (ai.error ? toError(ai.error, "AI 설정을 불러오지 못했어요.") : null);
 
 	return {
-		features: ready ? (features as ChannelFeature[]) : null,
+		features,
 		disabledModules: settings?.disabledModules ?? [],
 		loading: !ready && !error && (settingsLoading || ai.isLoading || starboard.isLoading),
 		error,
@@ -439,6 +449,8 @@ function ChannelFeatureRow({ channel, feature, moduleOff }: { channel: ToggleCha
 	const on = resolveChannelToggle(toggle, channel.id);
 	const exception = isException(toggle, channel.id);
 	const before = useRef(toggle);
+	const target = useRef(toggle);
+	const undoValue = useRef<boolean | null>(null);
 	const resetCopy = `#${channel.name}에서 ${feature.label} 기본값(${onOffLabel(toggle.enabled)})으로 되돌렸어요.`;
 
 	const binding = useInstantToggle({
@@ -448,11 +460,15 @@ function ChannelFeatureRow({ channel, feature, moduleOff }: { channel: ToggleCha
 		// Switching an exception to the default value is the same as "기본값으로": the channel value is cleared.
 		onCopy: exception && toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label}을(를) 켰어요.`,
 		offCopy: exception && !toggle.enabled ? resetCopy : `#${channel.name}에서 ${feature.label}을(를) 껐어요.`,
-		onOptimistic: (next) => {
-			before.current = feature.toggle;
-			feature.apply(setChannelToggleValue(before.current, channel.id, channelSwitchValue(before.current, next)));
+		onOptimistic: (next, undo) => {
+			const current = feature.latest();
+			const value = undo ? undoValue.current : channelSwitchValue(current, next);
+			if (!undo) undoValue.current = channelToggleValue(current, channel.id);
+			before.current = current;
+			target.current = setChannelToggleValue(current, channel.id, value);
+			feature.apply(target.current);
 		},
-		write: (next) => feature.persist(setChannelToggleValue(before.current, channel.id, channelSwitchValue(before.current, next))),
+		write: () => feature.persist(target.current),
 		onRollback: () => feature.apply(before.current),
 	});
 
