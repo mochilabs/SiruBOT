@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { advisoryXactLock } from "@sirubot/utils/advisoryLock";
+import { shiftPlaylistPositions } from "@sirubot/utils/playlistPositions";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
@@ -52,63 +54,37 @@ export const POST = createGuildApiHandler({
       return NextResponse.json({ success: true });
     }
 
-    const targetTrack = await db.playlistTrack.findUnique({
-      where: {
-        playlistId_position: {
-          playlistId,
-          position: sourceIndex,
-        },
-      },
+    const result = await db.$transaction(async (tx) => {
+      await advisoryXactLock(tx, `playlist:${playlistId}`);
+      const target = await tx.playlistTrack.findFirst({ where: { playlistId, position: sourceIndex } });
+      if (!target) return "missing" as const;
+
+      // destinationIndex에 상한이 없으면 목록 끝을 넘긴 position으로 빈틈이 생겨요
+      const trackCount = await tx.playlistTrack.count({ where: { playlistId } });
+      if (destinationIndex >= trackCount) return "out-of-range" as const;
+
+      await tx.playlistTrack.update({ where: { id: target.id }, data: { position: -1 } });
+      if (sourceIndex < destinationIndex) {
+        await shiftPlaylistPositions(tx, playlistId, { from: sourceIndex + 1, to: destinationIndex }, -1);
+      } else {
+        await shiftPlaylistPositions(tx, playlistId, { from: destinationIndex, to: sourceIndex - 1 }, 1);
+      }
+      await tx.playlistTrack.update({ where: { id: target.id }, data: { position: destinationIndex } });
+      return "moved" as const;
     });
 
-    if (!targetTrack) {
+    if (result === "missing") {
       return NextResponse.json(
         { error: "해당 위치의 곡을 찾을 수 없어요." },
         { status: 404 },
       );
     }
-
-    // destinationIndex에 상한이 없으면 목록 끝을 넘긴 position으로 빈틈이 생겨요
-    const trackCount = await db.playlistTrack.count({ where: { playlistId } });
-    if (destinationIndex >= trackCount) {
+    if (result === "out-of-range") {
       return NextResponse.json(
         { error: "이동 경로 정보가 올바르지 않아요." },
         { status: 400 },
       );
     }
-
-    await db.$transaction(async (tx) => {
-      // Same advisory-lock key as every other playlist mutation, so reorder can't race an add.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`playlist:${playlistId}`}))`;
-      // Temporarily move the target track to a position outside the unique bounds (-1)
-      await tx.playlistTrack.update({
-        where: { id: targetTrack.id },
-        data: { position: -1 },
-      });
-
-      if (sourceIndex < destinationIndex) {
-        await tx.playlistTrack.updateMany({
-          where: {
-            playlistId,
-            position: { gt: sourceIndex, lte: destinationIndex },
-          },
-          data: { position: { decrement: 1 } },
-        });
-      } else {
-        await tx.playlistTrack.updateMany({
-          where: {
-            playlistId,
-            position: { gte: destinationIndex, lt: sourceIndex },
-          },
-          data: { position: { increment: 1 } },
-        });
-      }
-
-      await tx.playlistTrack.update({
-        where: { id: targetTrack.id },
-        data: { position: destinationIndex },
-      });
-    });
 
     return NextResponse.json({ success: true });
   },

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { advisoryXactLock } from "@sirubot/utils/advisoryLock";
+import { shiftPlaylistPositions } from "@sirubot/utils/playlistPositions";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
@@ -104,23 +105,20 @@ export const DELETE = createGuildApiHandler({
       );
     }
 
-    const item = await db.playlistTrack.findFirst({
-      where: { playlistId: playlist.id, trackId },
+    const removed = await db.$transaction(async (tx) => {
+      await advisoryXactLock(tx, `playlist:${playlist.id}`);
+      const item = await tx.playlistTrack.findFirst({ where: { playlistId: playlist.id, trackId } });
+      if (!item) return false;
+      await tx.playlistTrack.delete({ where: { id: item.id } });
+      await shiftPlaylistPositions(tx, playlist.id, { from: item.position + 1 }, -1);
+      return true;
     });
-    if (!item) {
+    if (!removed) {
       return NextResponse.json(
         { error: "즐겨찾기에 없는 곡이에요.", alreadyRemoved: true },
         { status: 404 },
       );
     }
-
-    await db.$transaction([
-      db.playlistTrack.delete({ where: { id: item.id } }),
-      db.playlistTrack.updateMany({
-        where: { playlistId: playlist.id, position: { gt: item.position } },
-        data: { position: { decrement: 1 } },
-      }),
-    ]);
 
     return NextResponse.json({ success: true });
   },

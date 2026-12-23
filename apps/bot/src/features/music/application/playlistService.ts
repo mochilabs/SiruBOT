@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import { advisoryXactLock } from '@sirubot/utils/advisoryLock';
+import { shiftPlaylistPositions } from '@sirubot/utils/playlistPositions';
 import { Track } from 'lavalink-client';
 import { AppError } from '../../../lib/appError.ts';
 import { isrcFields } from './recordingLink.ts';
@@ -153,27 +154,16 @@ export class PlaylistService {
 			throw new AppError('not_found', '플레이리스트를 찾을 수 없어요.');
 		}
 
-		const track = await this.deps.db.playlistTrack.findUnique({
-			where: {
-				playlistId_position: {
-					playlistId: playlist.id,
-					position
-				}
+		await this.deps.db.$transaction(async (tx) => {
+			await advisoryXactLock(tx, `playlist:${playlist.id}`);
+			const track = await tx.playlistTrack.findFirst({ where: { playlistId: playlist.id, position } });
+			if (!track) {
+				throw new AppError('not_found', '해당 위치에 곡이 없어요.');
 			}
+			await tx.playlistTrack.delete({ where: { id: track.id } });
+			// Keep positions dense: the dashboard reorder endpoint addresses rows by position index.
+			await shiftPlaylistPositions(tx, playlist.id, { from: position + 1 }, -1);
 		});
-
-		if (!track) {
-			throw new AppError('not_found', '해당 위치에 곡이 없어요.');
-		}
-
-		// Keep positions dense: the dashboard reorder endpoint addresses rows by position index.
-		await this.deps.db.$transaction([
-			this.deps.db.playlistTrack.delete({ where: { id: track.id } }),
-			this.deps.db.playlistTrack.updateMany({
-				where: { playlistId: playlist.id, position: { gt: track.position } },
-				data: { position: { decrement: 1 } }
-			})
-		]);
 	}
 
 	public async removeEntryById(userId: string, playlistId: string, entryId: string): Promise<boolean> {
@@ -184,10 +174,7 @@ export class PlaylistService {
 			const entry = await tx.playlistTrack.findFirst({ where: { id: entryId, playlistId } });
 			if (!entry) return false;
 			await tx.playlistTrack.delete({ where: { id: entry.id } });
-			await tx.playlistTrack.updateMany({
-				where: { playlistId, position: { gt: entry.position } },
-				data: { position: { decrement: 1 } }
-			});
+			await shiftPlaylistPositions(tx, playlistId, { from: entry.position + 1 }, -1);
 			return true;
 		});
 	}

@@ -38,6 +38,7 @@ export default createConfig({
 		'src/memoryFile.ts',
 		'src/audioFilters.ts',
 		'src/playerLimits.ts',
+		'src/playlistPositions.ts',
 		'src/guildSettingsContract.ts',
 		'src/trackIdentity.ts',
 		'src/modules.ts',
