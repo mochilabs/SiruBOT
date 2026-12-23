@@ -21,6 +21,8 @@ import {
 } from "./settings-dirty-store";
 
 export const SettingsPanelActive = createContext(true);
+/** The tab's name, so a message about a hidden tab says which one it means. */
+export const SettingsPanelName = createContext<string | null>(null);
 
 export interface SaveBarProps {
   dirty: boolean;
@@ -43,7 +45,8 @@ export function SaveBar({
 }: SaveBarProps) {
   const id = useId();
   const panelActive = useContext(SettingsPanelActive);
-  const active = activeProp ?? panelActive;
+  const panelName = useContext(SettingsPanelName);
+  const active = panelActive && (activeProp ?? true);
   const anchorRef = useRef<HTMLDivElement>(null);
   const islandRef = useRef<HTMLDivElement>(null);
   const islandHadFocusRef = useRef(false);
@@ -113,8 +116,9 @@ export function SaveBar({
       dirty: dirty || saving || submitting,
       active,
       save: () => handleSaveRef.current(),
+      blockedReason: blockedReason && panelName ? `${panelName}: ${blockedReason}` : blockedReason,
     });
-  }, [dirty, saving, submitting, active, id]);
+  }, [dirty, saving, submitting, active, id, blockedReason, panelName]);
 
   const busy = saving || submitting;
   const focusHandlers = {

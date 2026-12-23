@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { withPending } from "@/lib/with-pending";
 
-import { hasUnsavedSettings, saveActiveSettings } from "./settings-shared";
+import { saveBeforeLeaving } from "./save-before-leaving";
+import { hasUnsavedSettings } from "./settings-shared";
+
 /** App Router에는 라우트 변경 이벤트가 없어 `next/link`의 `<a>` 클릭을 캡처 단계에서 잡는다. */
 export function internalNavigationTarget(event: MouseEvent, current: Location): string | null {
   if (event.defaultPrevented || event.button !== 0) return null;
@@ -48,7 +50,7 @@ export function UnsavedNavigationGuard() {
   const saveAndLeave = async () => {
     if (saving) return;
     await withPending(setSaving, async () => {
-      if (await saveActiveSettings()) leave();
+      if (await saveBeforeLeaving("all")) leave();
       else setPendingHref(null);
     });
   };

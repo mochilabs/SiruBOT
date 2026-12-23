@@ -8,6 +8,17 @@ export interface DirtySaveBarEntry {
   dirty: boolean;
   active: boolean;
   save: () => Promise<SaveResult>;
+  /** Why this panel cannot be saved yet. */
+  blockedReason?: string;
+}
+
+/** "active" is the open tab; "all" also covers tabs that keep their edits while hidden. */
+export type SaveScope = "active" | "all";
+
+export interface SaveOutcome {
+  saved: boolean;
+  /** Set when nothing was tried. A failed save reports its own error. */
+  reason?: string;
 }
 
 const dirtySaveBars = new Map<string, DirtySaveBarEntry>();
@@ -86,21 +97,31 @@ export function registerDirtySaveBar(id: string, entry: DirtySaveBarEntry): () =
   };
 }
 
+function dirtyEntries(scope: SaveScope): DirtySaveBarEntry[] {
+  return [...dirtySaveBars.values()].filter((entry) => entry.dirty && (scope === "all" || entry.active));
+}
+
 export function hasUnsavedSettings(): boolean {
-  return [...dirtySaveBars.values()].some((entry) => entry.dirty);
+  return dirtyEntries("all").length > 0;
 }
 
 export function hasUnsavedActiveSettings(): boolean {
-  return [...dirtySaveBars.values()].some((entry) => entry.dirty && entry.active);
+  return dirtyEntries("active").length > 0;
 }
 
-export async function saveActiveSettings(): Promise<boolean> {
-  const entries = [...dirtySaveBars.values()].filter((entry) => entry.dirty && entry.active);
-  const results = await Promise.all(entries.map((entry) => entry.save()));
-  if (results.some((result) => result === false)) return false;
-  if (results.every((result) => result === true)) return true;
+export async function saveDirtySettings(scope: SaveScope): Promise<SaveOutcome> {
+  const entries = dirtyEntries(scope);
+  const blocked = entries.find((entry) => entry.blockedReason);
+  if (blocked) return { saved: false, reason: blocked.blockedReason };
+  if (instantSavesInFlight > 0) return { saved: false, reason: "다른 설정을 저장하고 있어요. 잠시 후 다시 시도해 주세요." };
+
+  const results: SaveResult[] = [];
+  // One at a time: panels that share a resource would overwrite each other's cached copy.
+  for (const entry of entries) results.push(await entry.save());
+  if (results.includes(false)) return { saved: false };
+  if (results.every((result) => result === true)) return { saved: true };
   await new Promise((resolve) => setTimeout(resolve, 60));
-  return !hasUnsavedActiveSettings();
+  return { saved: dirtyEntries(scope).length === 0 };
 }
 
 export function useHasUnsavedActiveSettings(): boolean {

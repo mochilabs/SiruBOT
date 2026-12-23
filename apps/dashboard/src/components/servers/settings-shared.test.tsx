@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getInstantSavesInFlight, hasUnsavedActiveSettings, hasUnsavedSettings, saveActiveSettings, SaveBar, trackInstantSave } from "./settings-shared";
+import { getInstantSavesInFlight, hasUnsavedActiveSettings, hasUnsavedSettings, SaveBar, saveDirtySettings, trackInstantSave } from "./settings-shared";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/servers/fixture" }));
 
@@ -77,7 +77,7 @@ describe("floating save actions", () => {
     host.remove();
   });
 
-  it("saveActiveSettings reports success from the panel save result without waiting on dirty state", async () => {
+  it("saveDirtySettings reports success from the panel save result without waiting on dirty state", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     const host = document.createElement("div");
@@ -85,15 +85,15 @@ describe("floating save actions", () => {
     const root = createRoot(host);
     const onSave = vi.fn(async () => false);
     await act(async () => { root.render(<SaveBar dirty saving={false} active onSave={onSave} />); });
-    expect(await saveActiveSettings()).toBe(false);
+    expect((await saveDirtySettings("active")).saved).toBe(false);
     const okSave = vi.fn(async () => true);
     await act(async () => { root.render(<SaveBar dirty saving={false} active onSave={okSave} />); });
-    expect(await saveActiveSettings()).toBe(true);
+    expect((await saveDirtySettings("active")).saved).toBe(true);
     await act(async () => { root.unmount(); });
     host.remove();
   });
 
-  it("blockedReason keeps the bar message, explains itself in a dialog on save and makes saveActiveSettings fail", async () => {
+  it("blockedReason keeps the bar message, explains itself in a dialog on save and makes saveDirtySettings fail", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     const host = document.createElement("div");
@@ -107,16 +107,16 @@ describe("floating save actions", () => {
     await act(async () => { island.querySelector<HTMLButtonElement>("button:last-of-type")!.click(); });
     expect(onSave).not.toHaveBeenCalled();
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("켜려면 채널을 골라 주세요");
-    expect(await saveActiveSettings()).toBe(false);
+    expect((await saveDirtySettings("active")).saved).toBe(false);
     expect(onSave).not.toHaveBeenCalled();
     await act(async () => { root.render(<SaveBar dirty saving={false} active onSave={onSave} />); });
-    expect(await saveActiveSettings()).toBe(true);
+    expect((await saveDirtySettings("active")).saved).toBe(true);
     expect(onSave).toHaveBeenCalledOnce();
     await act(async () => { root.unmount(); });
     host.remove();
   });
 
-  it("disables saving and makes saveActiveSettings fail while an instant save is in flight", async () => {
+  it("disables saving and makes saveDirtySettings fail while an instant save is in flight", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     const host = document.createElement("div");
@@ -129,11 +129,11 @@ describe("floating save actions", () => {
     await act(async () => { void trackInstantSave(instant); });
     const saveButton = document.querySelector<HTMLButtonElement>('[data-slot="settings-save-island"] button:last-of-type')!;
     expect(saveButton.disabled).toBe(true);
-    expect(await saveActiveSettings()).toBe(false);
+    expect((await saveDirtySettings("active")).saved).toBe(false);
     expect(onSave).not.toHaveBeenCalled();
     await act(async () => { resolveInstant(); await instant; });
     expect(saveButton.disabled).toBe(false);
-    expect(await saveActiveSettings()).toBe(true);
+    expect((await saveDirtySettings("active")).saved).toBe(true);
     expect(onSave).toHaveBeenCalledOnce();
     await act(async () => { root.unmount(); });
     host.remove();
