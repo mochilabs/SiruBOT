@@ -129,7 +129,7 @@ function soundRow(player: CustomPlayer, current: Track | null, autoplay: boolean
 
 function queueRow(player: CustomPlayer): ActionRowBuilder<ButtonBuilder> {
 	const count = getUserQueuedTracks(player).length;
-	const queue = iconButton(controllerId.encode('queueView'), emoji('scroll')).setLabel(count > 0 ? `대기열 ${count}곡` : '대기열');
+	const queue = iconButton(controllerId.encode('queueView'), emoji('queue')).setLabel(count > 0 ? `대기열 ${count}곡` : '대기열');
 	const webPlayer = webPlayerButton(player.guildId, '대시보드')?.setEmoji(emoji('globe'));
 	return new ActionRowBuilder<ButtonBuilder>().addComponents(webPlayer ? [queue, webPlayer] : [queue]);
 }

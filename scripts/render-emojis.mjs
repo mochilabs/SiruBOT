@@ -98,11 +98,11 @@ function parseParams(args) {
 
 const FILLED = new Set(["play", "pause"]); // 면이 주인 아이콘만 fill(나머지는 stroke)
 
-// 물결 수만 다른 아이콘은 스피커가 같은 자리에 오도록 volume_up의 자리에 맞춰요.
-const ALIGN_WITH = { volume_down: "volume_up", volume_muted: "volume_up" };
+// 물결 수나 별만 다른 아이콘은 상태가 바뀔 때 움직이지 않도록 같은 자리에 맞춰요.
+const ALIGN_WITH = { volume_down: "volume_up", volume_muted: "volume_up", autoplay: "autoplay_off" };
 
 // 아이콘 왼쪽 위에 채운 별을 얹고, 별 주변의 선은 비워요.
-const STARRED = new Set(["autoplay", "autoplay_off"]);
+const STARRED = new Set(["autoplay"]);
 const STAR = "M5.5 .5Q6.7 4.3 10.5 5.5Q6.7 6.7 5.5 10.5Q4.3 6.7 .5 5.5Q4.3 4.3 5.5 .5z";
 
 // 꺼짐을 색으로 알리는 이모지예요. 어두운 테마와 밝은 테마에서 모두 보이는 회색이고, 서버 테마 색을 따르지 않아요.
@@ -126,8 +126,9 @@ const EMOJI_LUCIDE_MAP = {
   repeat_one: "repeat-1",
   repeat_off: "repeat-off",
   shuffle: "shuffle",
-  autoplay: "shuffle",
-  autoplay_off: "shuffle",
+  queue: "list-music",
+  autoplay: "list-music",
+  autoplay_off: "list-music",
   volume_up: "volume-2",
   volume_down: "volume-1",
   volume_muted: "volume-x",

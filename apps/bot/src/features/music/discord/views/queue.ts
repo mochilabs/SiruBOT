@@ -59,7 +59,7 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 
 	const container = createContainer();
 	if (feedback) container.addTextDisplayComponents((text) => text.setContent(feedback));
-	container.addTextDisplayComponents((text) => text.setContent([`### ${emoji('scroll')} 대기열 목록`, ...lines, `-# ${footer}`].join('\n')));
+	container.addTextDisplayComponents((text) => text.setContent([`### ${emoji('queue')} 대기열 목록`, ...lines, `-# ${footer}`].join('\n')));
 
 	const version = queueVersion(player);
 	container.addActionRowComponents(

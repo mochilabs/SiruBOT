@@ -75,6 +75,7 @@ const APP_EMOJI_FALLBACKS = {
 	plus: '➕',
 	radio_wave: '📡',
 	rain: '🌧️',
+	queue: '📜',
 	repeat: '🔁',
 	repeat_one: '🔂',
 	repeat_off: '➡️',
