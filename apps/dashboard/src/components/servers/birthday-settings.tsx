@@ -15,7 +15,7 @@ import { useGuildChannels, useGuildRoles } from "@/hooks/use-guild-settings";
 import { type GreetingToggleField, sameGreetingConfig, toggleChanges } from "@/hooks/use-member-greeting";
 import { toApiError, toError } from "@/lib/api-error";
 import { notifyApiError, notifySaved } from "@/lib/notify";
-import { createApiFetcher, useGuildResource } from "@/lib/swr";
+import { createApiFetcher, fetchWithSessionRetry, useGuildResource } from "@/lib/swr";
 
 import { GREETING_CHANNEL_REASON, GreetingSection, isGreetingChannelMissing, useGreetingToggle } from "./member-greeting/greeting-section";
 import { FeatureSection } from "./feature-layout";
@@ -27,7 +27,7 @@ const fetcher = createApiFetcher<BirthdaySettingsData>("생일 축하 설정을 
 type BirthdayInput = Pick<BirthdaySettingsData, "card" | "sendTime" | "roleId">;
 
 async function putBirthday(url: string, body: BirthdayInput, onUnauthorized: () => void): Promise<BirthdaySettingsData> {
-  const res = await fetch(url, {
+  const res = await fetchWithSessionRetry(url, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -49,6 +49,7 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
   const [sendTime, setSendTime] = useState(BIRTHDAY_SETTINGS_DEFAULTS.sendTime);
   const [roleId, setRoleId] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
+  const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const latestRef = useRef<BirthdaySettingsData | null>(null);
   const draftRef = useRef<BirthdayInput>({ card: DEFAULT_BIRTHDAY_CARD, sendTime: BIRTHDAY_SETTINGS_DEFAULTS.sendTime, roleId: null });
@@ -98,7 +99,13 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
     },
   };
 
+  const markSaving = (next: boolean) => {
+    savingRef.current = next;
+    setSaving(next);
+  };
+
   const patchCard = (next: GreetingConfig) => {
+    if (savingRef.current) return;
     setTouched(true);
     draftRef.current = { ...draftRef.current, card: next };
     setCard(next);
@@ -108,7 +115,7 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
 
   const handleSave = async (): Promise<boolean> => {
     if (waitingForChannel) return false;
-    setSaving(true);
+    markSaving(true);
     return enqueueWrite(async () => {
       const next = await putBirthday(guildUrl, draftRef.current, redirectToLogin);
       latestRef.current = next;
@@ -124,7 +131,7 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
         notifyApiError(err, "저장하지 못했어요.");
         return false;
       })
-      .finally(() => setSaving(false));
+      .finally(() => markSaving(false));
   };
 
   return (

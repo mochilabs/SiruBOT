@@ -8,10 +8,9 @@ import { Button } from "@/components/ui/button";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import { cn, radioArrowKeyDown } from "@/lib/utils";
 
 import { clampRatio } from "./greeting-draw";
-import { AvatarEffectFields, TextEffectFields } from "./layer-effects";
+import { AvatarEffectFields, Segmented, TextEffectFields } from "./layer-effects";
 
 const ALIGN_OPTIONS = [
   { value: "left", label: "왼쪽" },
@@ -19,7 +18,7 @@ const ALIGN_OPTIONS = [
   { value: "right", label: "오른쪽" },
 ] as const;
 
-const SHAPE_OPTIONS = [
+const SHAPE_OPTIONS: readonly { value: GreetingShapeKind; label: string }[] = [
   { value: "rect", label: "사각형" },
   { value: "circle", label: "원" },
   { value: "triangle", label: "삼각형" },
@@ -27,7 +26,7 @@ const SHAPE_OPTIONS = [
   { value: "hexagon", label: "육각형" },
   { value: "star", label: "별" },
   { value: "heart", label: "하트" },
-] as const;
+];
 
 const ANIMATION_OPTIONS: readonly { value: GreetingAnimationKind | "none"; label: string }[] = [
   { value: "none", label: "없음" },
@@ -69,24 +68,7 @@ const LAYER_REGISTRY: { [K in GreetingLayer["type"]]: (ctx: LayerRegistryContext
         <ColorPicker value={layer.color} disabled={saving} label="글자" onChange={(color) => patch({ color })} onCommit={onCommit} />
       </Field>
       <div className="flex flex-wrap items-center gap-4">
-        <div role="radiogroup" aria-label="정렬" className="inline-flex rounded-control bg-input p-0.5">
-          {ALIGN_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={layer.align === option.value}
-              onKeyDown={radioArrowKeyDown(ALIGN_OPTIONS.map((item) => item.value), layer.align, (key) => patchAndCommit({ align: key as "left" | "center" | "right" }))}
-              onClick={() => patchAndCommit({ align: option.value })}
-              className={cn(
-                "cursor-pointer rounded-control px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                layer.align === option.value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <Segmented label="정렬" options={ALIGN_OPTIONS} value={layer.align} disabled={saving} onChange={(align) => patchAndCommit({ align })} />
       </div>
       <TextEffectFields layer={layer} saving={saving} patch={patch} patchAndCommit={patchAndCommit} onCommit={onCommit} />
       {animationFields}
@@ -159,24 +141,7 @@ const LAYER_REGISTRY: { [K in GreetingLayer["type"]]: (ctx: LayerRegistryContext
         {positionFields}
         {rotationField}
         <Field label="도형">
-          <div role="radiogroup" aria-label="도형 종류" className="inline-flex flex-wrap rounded-control bg-input p-0.5">
-            {SHAPE_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                role="radio"
-                aria-checked={layer.shape === option.value}
-                onKeyDown={radioArrowKeyDown(SHAPE_OPTIONS.map((item) => item.value), layer.shape, (key) => patchAndCommit({ shape: key as GreetingShapeKind }))}
-                onClick={() => patchAndCommit({ shape: option.value })}
-                className={cn(
-                  "cursor-pointer rounded-control px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  layer.shape === option.value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <Segmented label="도형 종류" options={SHAPE_OPTIONS} value={layer.shape} disabled={saving} onChange={(shape) => patchAndCommit({ shape })} />
         </Field>
         <Field label="폭·높이 (px)">
           <div className="flex items-center gap-2">
@@ -351,29 +316,13 @@ export function LayerProperties({ layer, selectedCount = layer ? 1 : 0, saving, 
   const animationFields = (
     <div className="space-y-4">
       <Field label="움직임">
-        <div role="radiogroup" aria-label="움직임 종류" className="inline-flex flex-wrap rounded-control bg-input p-0.5">
-          {ANIMATION_OPTIONS.map((option) => {
-            const selected = (animation?.type ?? "none") === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onKeyDown={radioArrowKeyDown(ANIMATION_OPTIONS.map((item) => item.value), animation?.type ?? "none", (key) =>
-                  patchAndCommit({ animation: key === "none" ? undefined : { ...DEFAULT_ANIMATION, ...animation, type: key as GreetingAnimationKind } }),
-                )}
-                onClick={() => patchAndCommit({ animation: option.value === "none" ? undefined : { ...DEFAULT_ANIMATION, ...animation, type: option.value } })}
-                className={cn(
-                  "cursor-pointer rounded-control px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  selected ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
+        <Segmented
+          label="움직임 종류"
+          options={ANIMATION_OPTIONS}
+          value={animation?.type ?? "none"}
+          disabled={saving}
+          onChange={(type) => patchAndCommit({ animation: type === "none" ? undefined : { ...DEFAULT_ANIMATION, ...animation, type } })}
+        />
       </Field>
       {animation ? (
         <>

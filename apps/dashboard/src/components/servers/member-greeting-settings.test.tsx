@@ -11,6 +11,7 @@ import { MemberGreetingSettings } from "./member-greeting-settings";
 const remote = vi.hoisted(() => ({ pair: null as GreetingPair | null, mutate: vi.fn() }));
 vi.mock("@/lib/swr", () => ({
   createApiFetcher: () => vi.fn(),
+  fetchWithSessionRetry: (url: string, init: RequestInit) => fetch(url, init),
   useGuildResource: (_guildId: string, path: string) =>
     path === "/greeting"
       ? { data: remote.pair, error: undefined, isLoading: false, mutate: remote.mutate, guildUrl: "/api/servers/g/greeting", redirectToLogin: vi.fn() }

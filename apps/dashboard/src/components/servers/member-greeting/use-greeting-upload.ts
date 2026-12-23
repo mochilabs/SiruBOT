@@ -9,6 +9,7 @@ import {
 
 import { useToast } from "@/components/ui/toast";
 import { toApiError, toError } from "@/lib/api-error";
+import { fetchWithSessionRetry } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
 import { createImageLayer, loadImage } from "./greeting-draw";
@@ -77,7 +78,7 @@ export function useGreetingUpload({
       const form = new FormData();
       form.append("file", file);
       const endpoint = mode === "layer" ? "layer-image" : "background";
-      const res = await fetch(`/api/servers/${guildId}/greeting/${endpoint}`, {
+      const res = await fetchWithSessionRetry(`/api/servers/${guildId}/greeting/${endpoint}`, {
         method: "POST",
         body: form,
         signal,

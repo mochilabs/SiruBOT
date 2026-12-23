@@ -130,4 +130,38 @@ describe("useGreetingKind", () => {
     expect(Object.keys(first)).toEqual(["welcome"]);
     expect(second.welcome).toMatchObject({ template: "저장 문구", enabled: true });
   });
+
+  it("ignores edits while saving so they are not lost when the saved value comes back", async () => {
+    await act(async () => root.render(<KindProbe kind="welcome" />));
+    let respond!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { respond = resolve; })));
+
+    await act(async () => kindState.patch({ ...kindState.draft!, template: "저장 문구" }));
+    let request!: Promise<unknown>;
+    await act(async () => { request = kindState.save(); });
+    await act(async () => kindState.patch({ ...kindState.draft!, template: "저장 중에 쓴 문구" }));
+    expect(kindState.saving).toBe(true);
+    expect(kindState.draft?.template).toBe("저장 문구");
+
+    await act(async () => {
+      respond(new Response(JSON.stringify({ ...saved, welcome: { ...saved.welcome, template: "저장 문구" } }), { status: 200 }));
+      await request;
+    });
+    await act(async () => kindState.patch({ ...kindState.draft!, template: "저장 뒤 문구" }));
+    expect(kindState.draft?.template).toBe("저장 뒤 문구");
+  });
+
+  it("refreshes the session once and saves again on 401", async () => {
+    await act(async () => root.render(<KindProbe kind="welcome" />));
+    let writes = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === "/api/auth/session") return new Response(JSON.stringify({ user: { id: "1" } }), { status: 200 });
+      writes += 1;
+      return writes === 1 ? new Response("{}", { status: 401 }) : new Response(JSON.stringify(saved), { status: 200 });
+    }));
+
+    await act(async () => kindState.patch({ ...kindState.draft!, template: "저장 문구" }));
+    await act(async () => { await kindState.save(); });
+    expect(writes).toBe(2);
+  });
 });

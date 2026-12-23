@@ -81,6 +81,7 @@ export function GreetingImageEditor({
   }, [image, config]);
 
   const patchImage = (next: GreetingImage) => {
+    if (saving) return;
     imageRef.current = next;
     onPatch({ ...configRef.current, useImage: true, image: next });
   };
