@@ -24,7 +24,8 @@ function makePlayer(serverPlayer: unknown, queuedEncoded: string | null = 'x') {
 		queue: { current: queuedEncoded === null ? null : { encoded: queuedEncoded } },
 		transitionState: { stopByCommand: false },
 		node: { fetchPlayer: vi.fn(async () => serverPlayer) },
-		play: vi.fn()
+		play: vi.fn(),
+		resume: vi.fn()
 	} as any;
 }
 
@@ -42,10 +43,19 @@ describe('ensurePlayback', () => {
 		expect(player.play).toHaveBeenCalledTimes(1);
 	});
 
-	it('서버가 일시정지 상태면 resume용 play를 보낸다', async () => {
+	it('일시정지 중이면 멈춘 위치부터 이어서 재생한다', async () => {
 		const player = makePlayer({ track: { encoded: 'x' }, paused: true });
 		player.paused = true;
 		await makeAudioService().ensurePlayback(player);
+		expect(player.resume).toHaveBeenCalledOnce();
+		expect(player.play).not.toHaveBeenCalled();
+	});
+
+	it('일시정지 중인데 서버에 그 곡이 없으면 play()로 다시 시작한다', async () => {
+		const player = makePlayer({ track: null, paused: true });
+		player.paused = true;
+		await makeAudioService().ensurePlayback(player);
+		expect(player.resume).not.toHaveBeenCalled();
 		expect(player.play).toHaveBeenCalledWith({ paused: false });
 	});
 

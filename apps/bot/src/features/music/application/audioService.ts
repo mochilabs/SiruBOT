@@ -143,20 +143,19 @@ export class AudioService {
 
 	public async ensurePlayback(player: Player): Promise<void> {
 		if (player.playing) return;
-		// 명시적 재생 시작 시 stopByCommand를 해제하고, 서버가 이미 큐의 현재 곡을 재생 중이면 playing 플래그만 보정한다.
+		// play()는 곡을 처음부터 다시 보내므로, 서버에 큐의 현재 곡이 남아 있으면 이어서 재생하거나 playing 플래그만 보정한다.
 		(player as CustomPlayer).transitionState.stopByCommand = false;
 		const serverPlayer = await player.node.fetchPlayer(String(player.guildId)).catch(() => null);
 		const queued = player.queue.current?.encoded;
-		if (
-			serverPlayer &&
-			!('status' in serverPlayer) &&
-			serverPlayer.track &&
-			!serverPlayer.paused &&
-			queued &&
-			isSameEncodedTrack(serverPlayer.track.encoded, queued)
-		) {
-			player.playing = true;
-			return;
+		if (serverPlayer && !('status' in serverPlayer) && serverPlayer.track && queued && isSameEncodedTrack(serverPlayer.track.encoded, queued)) {
+			if (player.paused) {
+				await player.resume();
+				return;
+			}
+			if (!serverPlayer.paused) {
+				player.playing = true;
+				return;
+			}
 		}
 		// mixer 필터는 play op보다 먼저 도착해야 트랙 시작 시의 필터 체인에 포함된다.
 		await this.deps.getMixerService().primeForPlay(player);

@@ -130,7 +130,6 @@ async function playSavedTracks(
 			}
 			return { message, queued: resolved.length, total: tracks.length - failed.length };
 		};
-		if (player.paused) return outcome(`${summary}\n현재 일시정지 상태를 유지했어요. /음악 재개로 이어서 들을 수 있어요.`);
 		try {
 			await deps.audioService.ensurePlayback(player);
 		} catch {
