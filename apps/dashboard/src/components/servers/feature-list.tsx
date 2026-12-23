@@ -125,8 +125,7 @@ export function FeatureSwitchButton({ guildId, feature, summary, moduleOff, lock
 		},
 		onCommitted: () => {
 			reloadSummary();
-			void globalMutate(`/api/servers/${guildId}/settings`);
-			void globalMutate(`/api/servers/${guildId}/${feature.key}`);
+			if (direct) void globalMutate(`/api/servers/${guildId}${direct.path}`);
 		},
 		onRollback: () => {
 			const features = previousRef.current;

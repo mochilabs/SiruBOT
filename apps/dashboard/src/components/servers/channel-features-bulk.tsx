@@ -6,7 +6,7 @@ import { type BotModuleId, isModuleDisabled } from "@sirubot/utils/modules";
 import { ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { countSelection, setChannelsValue, type ToggleChannel } from "@/lib/channel-toggle-view";
+import { countSelection, restoreChannelsValue, setChannelsValue, type ToggleChannel } from "@/lib/channel-toggle-view";
 import { notifyApiError, notifySaved, notifyUndoable } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +18,8 @@ export interface BulkFeature {
 	module: BotModuleId | null;
 	alwaysOnChannelId?: string | null;
 	toggle: ChannelToggle;
+	/** The toggle as it is now, also from an undo toast that outlived the row. */
+	latest: () => ChannelToggle;
 	apply: (toggle: ChannelToggle) => void;
 	persist: (toggle: ChannelToggle) => Promise<unknown>;
 }
@@ -55,12 +57,13 @@ function useBulkWrite(feature: BulkFeature, channelIds: readonly string[]) {
 	};
 
 	const run = (action: (typeof ACTIONS)[number]) => {
-		const previous = feature.toggle;
+		const previous = feature.latest();
 		const next = setChannelsValue(previous, channelIds, action.value);
 		write(next, previous, () =>
-			notifyUndoable(`channel-bulk:${feature.id}`, `채널 ${channelIds.length}개에서 ${feature.label}을(를) ${action.done}.`, () =>
-				write(previous, next, () => notifySaved("되돌렸어요.", null)),
-			),
+			notifyUndoable(`channel-bulk:${feature.id}`, `채널 ${channelIds.length}개에서 ${feature.label}을(를) ${action.done}.`, () => {
+				const current = feature.latest();
+				write(restoreChannelsValue(current, previous, channelIds), current, () => notifySaved("되돌렸어요.", null));
+			}),
 		);
 	};
 

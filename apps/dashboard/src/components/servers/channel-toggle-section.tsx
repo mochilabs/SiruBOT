@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { type ChannelToggle, setChannelToggleDefault } from "@sirubot/utils/guildSettingsContract";
+import { type ChannelToggle, restoreChannelToggleDefault, setChannelToggleDefault } from "@sirubot/utils/guildSettingsContract";
 import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -69,6 +69,7 @@ export function useChannelToggleControl({ guildId, key, label, current, baseline
 		commit,
 		restore,
 		save,
+		undo: restoreChannelToggleDefault,
 	});
 
 	// Flipping the default changes every channel that follows it, so the switch asks first.

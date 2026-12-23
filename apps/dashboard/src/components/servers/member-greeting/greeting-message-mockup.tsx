@@ -86,6 +86,7 @@ export function GreetingMessageMockup({
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <textarea
               autoFocus
+              disabled={disabled}
               value={config.template}
               maxLength={TEMPLATE_MAX}
               rows={Math.min(6, Math.max(2, config.template.split("\n").length))}
@@ -99,7 +100,7 @@ export function GreetingMessageMockup({
                 }
                 if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) setEditing(false);
               }}
-              className="w-full resize-none rounded-control-inner bg-input px-2 py-1.5 text-sm leading-relaxed text-foreground outline-none ring-2 ring-ring"
+              className="w-full resize-none rounded-control-inner bg-input px-2 py-1.5 text-sm leading-relaxed text-foreground outline-none ring-2 ring-ring disabled:cursor-not-allowed disabled:opacity-60"
             />
             <span className="text-2xs text-discord-text-muted">
               {config.template.length}/{TEMPLATE_MAX}, {"{유저}"} {"{유저이름}"} {"{서버}"} {"{멤버수}"}를 쓸 수 있어요

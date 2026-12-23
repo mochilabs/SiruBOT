@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { DEFAULT_GREETINGS, type GreetingConfig, type GreetingKind } from "@sirubot/utils/memberGreeting";
 
 import { ApiError, toApiError, toError } from "@/lib/api-error";
-import { createApiFetcher, useGuildResource } from "@/lib/swr";
+import { createApiFetcher, fetchWithSessionRetry, useGuildResource } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 import type { GreetingPair, GreetingTestResult, GreetingTestStatus } from "@/types/member-greeting";
 
@@ -29,15 +29,15 @@ export function toggleChanges(base: GreetingConfig, defaults: GreetingConfig, fi
 	return { [field]: value };
 }
 
-const greetingFetcher = createApiFetcher<GreetingPair>("인사 설정을 불러오지 못했어요.");
-const statusFetcher = createApiFetcher<GreetingTestStatus>("테스트 전송 결과를 불러오지 못했어요.");
+const greetingFetcher = createApiFetcher<GreetingPair>("인사 설정을 불러오지 못했어요.", { sessionRetry: true });
+const statusFetcher = createApiFetcher<GreetingTestStatus>("테스트 전송 결과를 불러오지 못했어요.", { sessionRetry: true });
 
 async function patchGreeting(
 	url: string,
 	body: Partial<Record<GreetingKind, GreetingConfig>>,
 	onUnauthorized: () => void,
 ): Promise<GreetingPair> {
-	const res = await fetch(url, {
+	const res = await fetchWithSessionRetry(url, {
 		method: "PATCH",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(body),
@@ -94,7 +94,7 @@ function useGreetingTest(guildId: string, guildUrl: string, redirectToLogin: () 
 	}, [polling, status, tickets]);
 
 	const startTest = async (kind: GreetingKind): Promise<void> => {
-		const res = await fetch(`${guildUrl}/test`, {
+		const res = await fetchWithSessionRetry(`${guildUrl}/test`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ kind }),
@@ -151,7 +151,15 @@ export function useGreetingKind(guildId: string, kind: GreetingKind) {
 		}
 	}, [pair, kind]);
 
+	const [saving, setSaving] = useState(false);
+	const savingRef = useRef(false);
+	const markSaving = (next: boolean) => {
+		savingRef.current = next;
+		setSaving(next);
+	};
+
 	const patch = (next: GreetingConfig) => {
+		if (savingRef.current) return;
 		touchedRef.current = true;
 		draftRef.current = next;
 		setDraft(next);
@@ -191,10 +199,9 @@ export function useGreetingKind(guildId: string, kind: GreetingKind) {
 	const commitEnabled = (field: GreetingToggleField, value: boolean): Promise<GreetingPair> =>
 		enqueue(() => writeToggle(field, value));
 
-	const [saving, setSaving] = useState(false);
 	const save = (): Promise<GreetingPair | null> => {
 		if (!draftRef.current) return Promise.resolve(null);
-		return withPending(setSaving, () =>
+		return withPending(markSaving, () =>
 			enqueue(async () => {
 				const current = draftRef.current;
 				if (!current) return null;

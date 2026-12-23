@@ -25,6 +25,7 @@ import { FeaturePreviewPane, FeaturePreviewRegistryProvider, useFeaturePreviewRe
 import { FEATURE_MAP, FeatureIcon, type FeatureKey, FEATURES } from "./feature-registry";
 import { ModuleIcon } from "./module-icon";
 import { toggleModuleDisabled } from "./module-toggle";
+import { saveBeforeLeaving } from "./save-before-leaving";
 import { type ServerFeatureItem, ServerFeatureSidebar } from "./server-feature-sidebar";
 import { ServerMobileNav } from "./server-mobile-nav";
 import {
@@ -35,7 +36,7 @@ import {
   SERVER_TABS,
   type ServerTabKey,
 } from "./server-tabs";
-import { hasUnsavedActiveSettings, PanelDescription, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, saveActiveSettings, SelectServerTab, SettingsPanelActive } from "./settings-shared";
+import { hasUnsavedActiveSettings, PanelDescription, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, SelectServerTab, SettingsPanelActive, SettingsPanelName } from "./settings-shared";
 import { UnsavedNavigationGuard } from "./unsaved-navigation-guard";
 
 function TabLoadingFallback() {
@@ -197,7 +198,7 @@ export function ServerDashboard({
   const saveAndLeave = async () => {
     if (!pendingNav || savingBeforeLeave) return;
     await withPending(setSavingBeforeLeave, async () => {
-      const saved = await saveActiveSettings();
+      const saved = await saveBeforeLeaving("active");
       if (saved) {
         commitTab(pendingNav.tab);
       }
@@ -311,6 +312,7 @@ export function ServerDashboard({
                 keepMounted
               >
                 <SettingsPanelActive.Provider value={tab === item.key}>
+                <SettingsPanelName.Provider value={navItems.find((nav) => nav.key === item.key)?.label ?? null}>
                 <PanelDescription.Provider value={FEATURE_MAP.get(item.key as FeatureKey)?.description}>
                 <PanelNavIcon.Provider value={navItems.find((nav) => nav.key === item.key)?.icon}>
                 <SelectServerTab.Provider value={selectTab}>
@@ -322,6 +324,7 @@ export function ServerDashboard({
                 </SelectServerTab.Provider>
                 </PanelNavIcon.Provider>
                 </PanelDescription.Provider>
+                </SettingsPanelName.Provider>
                 </SettingsPanelActive.Provider>
               </TabsContent>
             ))}

@@ -147,6 +147,11 @@ export function setChannelsValue(toggle: ChannelToggle, channelIds: readonly str
 	return channelIds.reduce((current, channelId) => setChannelToggleValue(current, channelId, next === null ? null : channelSwitchValue(current, next)), toggle);
 }
 
+/** Gives these channels the values they had in `previous`; everything else stays as it is now. */
+export function restoreChannelsValue(current: ChannelToggle, previous: ChannelToggle, channelIds: readonly string[]): ChannelToggle {
+	return channelIds.reduce((toggle, channelId) => setChannelToggleValue(toggle, channelId, channelToggleValue(previous, channelId)), current);
+}
+
 export interface SelectionCounts {
 	on: number;
 	off: number;

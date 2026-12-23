@@ -21,6 +21,8 @@ vi.mock("@/lib/db", () => ({ db: {
 } }));
 vi.mock("@/lib/data-api/client", () => ({ notifyGuildSettingsChanged: notify, forwardDataApiGet: forwardGet }));
 
+import { GUILD_SETTINGS_DEFAULTS } from "@/lib/schemas";
+
 import { PATCH } from "../../../admin/guilds/[id]/route";
 
 import { PUT } from "./route";
@@ -91,5 +93,22 @@ describe("음악 패널 채널", () => {
     });
     expect(res.status).toBe(400);
     expect(upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("채널별 기능 부분 저장", () => {
+  it.each(["emojiEnlarge", "quote", "embedFix", "flight", "musicCommands", "commands"])("%s: 새로 허용한 채널은 저장돼 있던 차단 목록에서 빠져요", async (feature) => {
+    const channelId = "111111111111111111";
+    findUnique.mockResolvedValue({ ...GUILD_SETTINGS_DEFAULTS, id: guildId, [`${feature}Enabled`]: true, [`${feature}EnabledChannelIds`]: [], [`${feature}DisabledChannelIds`]: [channelId] });
+    const res = await PUT(
+      new Request("http://localhost", { method: "PUT", body: JSON.stringify({ [`${feature}Enabled`]: false, [`${feature}EnabledChannelIds`]: [channelId] }) }),
+      { params: Promise.resolve({ id: guildId }) },
+    );
+    expect(res.status).toBe(200);
+    expect(upsert.mock.calls[0]![0].update).toEqual({
+      [`${feature}Enabled`]: false,
+      [`${feature}EnabledChannelIds`]: [channelId],
+      [`${feature}DisabledChannelIds`]: [],
+    });
   });
 });

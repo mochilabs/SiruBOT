@@ -202,6 +202,37 @@ describe("ChannelFeaturesSettings", () => {
 		expect(notify.notifyUndoable).toHaveBeenCalledWith("channel-bulk:quote", "채널 3개에서 메시지 인용을(를) 켰어요.", expect.any(Function));
 	});
 
+	const undoOf = (call: number) => notify.notifyUndoable.mock.calls[call]![2] as () => void;
+	const rerender = () => act(async () => root.render(<ChannelFeaturesSettings guildId="g" />));
+
+	it("undoes only its own channel after another channel was changed", async () => {
+		await rerender();
+		await act(async () => channelButton("잡담").click());
+		await act(async () => switchFor("#잡담에서 AI 채팅").click());
+		remote.policy = { ...remote.policy!, disabledChannelIds: ["101"] };
+		await rerender();
+		await act(async () => channelButton("메모").click());
+		await act(async () => switchFor("#메모에서 AI 채팅").click());
+		remote.policy = { ...remote.policy!, disabledChannelIds: ["101", "102"] };
+		await rerender();
+
+		await act(async () => undoOf(0)());
+		expect(bodyOf(2)).toEqual({ enabled: true, enabledChannelIds: [], disabledChannelIds: ["102"] });
+	});
+
+	it("undoes a bulk change without touching other channels or the default", async () => {
+		await rerender();
+		await act(async () => buttonNamed("여러 개").click());
+		await act(async () => checkbox("일반 채널 모두 고르기").click());
+		const quoteRow = [...host.querySelectorAll("li")].find((row) => row.textContent?.includes("메시지 인용"))!;
+		await act(async () => [...quoteRow.querySelectorAll("button")].find((button) => button.textContent === "켜기")!.click());
+		remote.settings = { ...remote.settings!, quoteEnabledChannelIds: ["101", "102", "103"] };
+		await rerender();
+
+		await act(async () => undoOf(0)());
+		expect(bodyOf(1)).toEqual({ quoteEnabled: false, quoteEnabledChannelIds: ["103", "102"], quoteDisabledChannelIds: [] });
+	});
+
 	it("opens the bulk change from the list on narrow screens", async () => {
 		remote.wide = false;
 		await act(async () => root.render(<ChannelFeaturesSettings guildId="g" />));

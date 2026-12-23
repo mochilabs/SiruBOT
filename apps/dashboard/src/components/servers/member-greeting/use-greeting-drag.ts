@@ -251,7 +251,7 @@ export function useGreetingDrag({
 
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (saving || !drag || drag.pointerId !== event.pointerId) return;
     const point = canvasPoint(event.clientX, event.clientY);
     if (!point) return;
     dragPointRef.current = { ...point, alt: event.altKey };
@@ -272,7 +272,7 @@ export function useGreetingDrag({
     if (dragFrameRef.current != null) {
       cancelAnimationFrame(dragFrameRef.current);
       dragFrameRef.current = null;
-      if (dragPointRef.current) applyDrag(drag, dragPointRef.current);
+      if (!saving && dragPointRef.current) applyDrag(drag, dragPointRef.current);
     }
     dragRef.current = null;
     dragPointRef.current = null;
