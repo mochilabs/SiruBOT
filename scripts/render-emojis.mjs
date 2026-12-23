@@ -64,7 +64,7 @@ const PARAMS = {
   },
   pbPad: {
     def: 0,
-    desc: "셀 캔버스 여백 px — 도형은 왼쪽에 붙고 여백은 오른쪽에만 남겨요. 0이면 셀 전체가 도형(full-bleed)",
+    desc: "셀 캔버스 여백 px — 도형은 왼쪽에 붙고 여백은 오른쪽에만 남겨요. start 셀의 왼쪽 여백과는 별개예요",
   },
   pbEmptyColor: { def: "#fbd3e7", desc: "empty 셀 색상(#rrggbb)" },
 };
@@ -108,7 +108,6 @@ const EMOJI_LUCIDE_MAP = {
   arrow_up: "arrow-up",
   arrow_down: "arrow-down",
   artist: "disc-3",
-  artist_l: "disc-3",
   cd: "disc",
   headphone: "headphones",
   music_note: "music",
@@ -127,7 +126,6 @@ const EMOJI_LUCIDE_MAP = {
   mic: "mic",
   spectrum: "audio-lines",
   chapter: "clapperboard",
-  chapter_l: "clapperboard",
   film: "film",
   video: "video",
   camera: "camera",
@@ -232,13 +230,7 @@ function nodeToSvg(tag, attrs) {
   return { svg: `<${tag} ${attrText}/>` };
 }
 
-// 이모지 이름으로 lucide 아이콘을 찾아요. `<이름>_l`(가로 좌측 정렬 변형)은 원본 `<이름>` 매핑도 함께 봐요.
-function resolveLucideIcon(name) {
-  return (
-    EMOJI_LUCIDE_MAP[name] ??
-    (name.endsWith("_l") ? EMOJI_LUCIDE_MAP[name.slice(0, -2)] : undefined)
-  );
-}
+const resolveLucideIcon = (name) => EMOJI_LUCIDE_MAP[name];
 
 // Takumi 렌더러 하나를 재사용해요 (폰트가 필요 없는 도형·SVG만 그려요).
 const renderer = new Renderer();
@@ -288,15 +280,14 @@ async function measureInk(shapes, filled, params) {
 }
 
 // 아이콘을 모두 같은 배율로 SIZE 캔버스에 그려요. ink를 가운데에 놓고, alignNodes가 있으면 그 아이콘의 자리에 맞춰요.
-// anchorLeft=true(`_l` 접미사)면 가로는 왼쪽 정렬(ink 좌측 = 캔버스 좌측), 세로는 가운데 정렬.
-async function renderIconPng(nodes, filled, params, { anchorLeft = false, alignNodes } = {}) {
+async function renderIconPng(nodes, filled, params, { alignNodes } = {}) {
   const { shapes, skipped } = iconShapes(nodes);
   const ink = await measureInk(shapes, filled, params);
   if (!ink) return { png: null, skipped, empty: true };
   const place = alignNodes ? await measureInk(iconShapes(alignNodes).shapes, filled, params) : ink;
   const full = Math.round((params.ink * 24) / (20 + params.stroke)); // viewBox 24칸 전체의 px
   const s = full / PROBE;
-  const destX = anchorLeft ? 0 : (SIZE - place.width * s) / 2;
+  const destX = (SIZE - place.width * s) / 2;
   const destY = (SIZE - place.height * s) / 2;
   const node = container({
     style: { width: SIZE, height: SIZE, position: "relative" },
@@ -316,7 +307,7 @@ async function renderIconPng(nodes, filled, params, { anchorLeft = false, alignN
  * pb_mid_end: 진행바의 마지막 채워진 세그먼트가 mid일 때 — accent 끝을 오른쪽으로 둥글게 처리해 자연스러운 종단을 만들어요.
  *   mid_end_filled=오른쪽 둥근 채움, mid_end_half=왼쪽 절반 채움(끝 둥글게), mid_end_empty=빈 mid(사각).
  * end 셀은 오른쪽 라우드, start 셀은 왼쪽 라우드, mid는 사각이에요.
- * 셀 도형은 왼쪽에 붙이고 여백은 오른쪽에만 남겨 셀들이 왼쪽 기준으로 이어져요.
+ * start 셀은 아이콘과 같은 왼쪽 여백을 둬서, 윗줄·아랫줄 맨 앞의 아이콘과 바의 시작이 같은 선에 와요. 나머지 셀은 틈 없이 이어져요.
  * kind: 'start' | 'mid' | 'end' | 'mid_end', state: 'filled' | 'half' | 'empty'
  */
 async function renderProgressBarCell(kind, state, params) {
@@ -329,8 +320,8 @@ async function renderProgressBarCell(kind, state, params) {
   const rightCap = kind === "end" || kind === "mid_end"; // end·mid_end는 오른쪽 라우드
 
   // 셀 여백 — 도형은 왼쪽에 붙이고 여백은 오른쪽에만 남겨 셀들이 왼쪽 기준으로 이어져요.
-  // 기본 pbPad=0이면 전 셀이 full-bleed라 바 좌우에 빈 공간이 없어요.
-  const innerW = W - Math.max(0, params.pbPad);
+  const startX = kind === "start" ? Math.round((W * (SIZE - params.ink)) / 2 / SIZE) : 0;
+  const innerW = W - startX - Math.max(0, params.pbPad);
 
   // 한쪽 모서리만(또는 양쪽) 라운드된 사각형 — 왼쪽=왼쪽 두 모서리, 오른쪽=오른쪽 두 모서리.
   const box = (left, width, color, roundLeft, roundRight) => {
@@ -352,10 +343,10 @@ async function renderProgressBarCell(kind, state, params) {
   };
 
   // 1) 빈 배경: start는 왼쪽, end는 오른쪽만 둥글게 — mid·mid_end는 사각 그대로예요.
-  const layers = [box(0, innerW, params.pbEmptyColor, leftCap, kind === "end")];
+  const layers = [box(startX, innerW, params.pbEmptyColor, leftCap, kind === "end")];
   // 2) 채워진(accent) 면: filled는 전체 폭, half는 절반(오른쪽 끝은 항상 둥글게)을 배경 위에 덮어요.
-  if (state === "filled") layers.push(box(0, innerW, params.accent, leftCap, rightCap));
-  else if (state === "half") layers.push(box(0, Math.round(innerW / 2), params.accent, leftCap, true));
+  if (state === "filled") layers.push(box(startX, innerW, params.accent, leftCap, rightCap));
+  else if (state === "half") layers.push(box(startX, Math.round(innerW / 2), params.accent, leftCap, true));
 
   const node = container({ style: { width: W, height: H, position: "relative" }, children: layers });
   return Buffer.from(await renderer.render(node, { width: W, height: H, format: "png" }));
@@ -464,9 +455,8 @@ async function main() {
     fail = 0;
   for (const name of names) {
     const iconName = resolveLucideIcon(name);
-    const baseName = name.endsWith("_l") ? name.slice(0, -2) : name;
     try {
-      const isFilled = FILLED.has(name) || FILLED.has(baseName);
+      const isFilled = FILLED.has(name);
       if (isFilled) filled++;
       const nodes = await loadIconNodes(iconName);
       const { png, skipped, empty } = await renderIconPng(
@@ -474,7 +464,6 @@ async function main() {
         isFilled,
         params,
         {
-          anchorLeft: name.endsWith("_l"),
           alignNodes: ALIGN_WITH[name] && (await loadIconNodes(EMOJI_LUCIDE_MAP[ALIGN_WITH[name]])),
         },
       );

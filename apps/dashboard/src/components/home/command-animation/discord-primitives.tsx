@@ -6,14 +6,14 @@ import { ChevronDown, CornerUpLeft, Eye, Volume2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-export const COMMAND_MENTION = "whitespace-nowrap bg-discord-primary/15 px-1 rounded-sm font-semibold text-discord-light";
+export const COMMAND_MENTION =
+  "whitespace-nowrap bg-discord-primary/15 px-1 rounded-sm font-semibold text-discord-light";
 
 /** Bot app emoji, served from the same art the bot uploads (`resources/emoji_replacement`). */
 export type BotEmojiName =
   | "arrow_back"
   | "arrow_forward"
   | "artist"
-  | "artist_l"
   | "calendar"
   | "cd"
   | "globe"
@@ -41,7 +41,13 @@ export type BotEmojiName =
   | `pb_${"start" | "mid" | "mid_end" | "end"}_${"empty" | "half" | "filled"}`;
 
 /** Discord draws custom emoji in a 1.375em square, so they scale with the line they sit in. */
-export function Emoji({ name, className }: { name: BotEmojiName; className?: string }) {
+export function Emoji({
+  name,
+  className,
+}: {
+  name: BotEmojiName;
+  className?: string;
+}) {
   return (
     <Image
       src={`/images/icons/${name}.png`}
@@ -51,7 +57,10 @@ export function Emoji({ name, className }: { name: BotEmojiName; className?: str
       aria-hidden
       loading="eager"
       unoptimized
-      className={cn("inline-block size-[1.375em] object-contain align-[-0.35em]", className)}
+      className={cn(
+        "inline-block size-[1.375em] object-contain align-[-0.35em]",
+        className,
+      )}
     />
   );
 }
@@ -61,7 +70,9 @@ const PROGRESS_CELLS = 5;
 const STEPS_PER_CELL = 2;
 
 export function EmojiProgressBar({ ratio }: { ratio: number }) {
-  const steps = Math.round(Math.min(1, Math.max(0, ratio)) * PROGRESS_CELLS * STEPS_PER_CELL);
+  const steps = Math.round(
+    Math.min(1, Math.max(0, ratio)) * PROGRESS_CELLS * STEPS_PER_CELL,
+  );
   const stateOf = (i: number) => {
     const cellSteps = steps - i * STEPS_PER_CELL;
     if (cellSteps >= STEPS_PER_CELL) return "filled" as const;
@@ -72,10 +83,27 @@ export function EmojiProgressBar({ ratio }: { ratio: number }) {
     <span className="inline-flex align-[-0.35em]" aria-hidden>
       {Array.from({ length: PROGRESS_CELLS }, (_, i) => {
         const state = stateOf(i);
-        const restEmpty = Array.from({ length: PROGRESS_CELLS - 1 - i }, (_, k) => stateOf(i + 1 + k)).every((s) => s === "empty");
-        const midEnd = state !== "empty" && i > 0 && i < PROGRESS_CELLS - 1 && restEmpty;
-        const kind = i === 0 ? "start" : i === PROGRESS_CELLS - 1 ? "end" : midEnd ? "mid_end" : "mid";
-        return <Emoji key={i} name={`pb_${kind}_${state}`} className="align-baseline" />;
+        const restEmpty = Array.from(
+          { length: PROGRESS_CELLS - 1 - i },
+          (_, k) => stateOf(i + 1 + k),
+        ).every((s) => s === "empty");
+        const midEnd =
+          state !== "empty" && i > 0 && i < PROGRESS_CELLS - 1 && restEmpty;
+        const kind =
+          i === 0
+            ? "start"
+            : i === PROGRESS_CELLS - 1
+              ? "end"
+              : midEnd
+                ? "mid_end"
+                : "mid";
+        return (
+          <Emoji
+            key={i}
+            name={`pb_${kind}_${state}`}
+            className="align-baseline"
+          />
+        );
       })}
     </span>
   );
@@ -100,12 +128,21 @@ export function formatKoreanDuration(total: number): string {
 }
 
 /** A Components V2 container: accent bar on the left, components stacked 8px apart. */
-export function Container({ children, accent }: { children: ReactNode; accent?: string | null }) {
+export function Container({
+  children,
+  accent,
+}: {
+  children: ReactNode;
+  accent?: string | null;
+}) {
   return (
     <div className="relative w-full max-w-lg overflow-hidden rounded-control bg-discord-embed py-3.5 pl-4 pr-3.5">
       <span
         aria-hidden
-        className={cn("absolute inset-y-0 left-0 w-1", !accent && "bg-primary-control")}
+        className={cn(
+          "absolute inset-y-0 left-0 w-1",
+          !accent && "bg-primary-control",
+        )}
         style={accent ? { backgroundColor: accent } : undefined}
       />
       <div className="space-y-2">{children}</div>
@@ -113,13 +150,27 @@ export function Container({ children, accent }: { children: ReactNode; accent?: 
   );
 }
 
-export function Section({ children, thumbnail }: { children: ReactNode; thumbnail?: string }) {
+export function Section({
+  children,
+  thumbnail,
+}: {
+  children: ReactNode;
+  thumbnail?: string;
+}) {
   return (
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1 space-y-0.5">{children}</div>
       {thumbnail ? (
         <div className="relative size-16 shrink-0 overflow-hidden rounded-control-inner">
-          <Image src={thumbnail} alt="" fill loading="eager" className="object-cover" sizes="64px" unoptimized />
+          <Image
+            src={thumbnail}
+            alt=""
+            fill
+            loading="eager"
+            className="object-cover"
+            sizes="64px"
+            unoptimized
+          />
         </div>
       ) : null}
     </div>
@@ -127,18 +178,39 @@ export function Section({ children, thumbnail }: { children: ReactNode; thumbnai
 }
 
 /** A plain markdown line. */
-export function Line({ children, className }: { children?: ReactNode; className?: string }) {
-  return <p className={cn("min-h-[1em] text-sm leading-snug text-discord-text", className)}>{children}</p>;
+export function Line({
+  children,
+  className,
+}: {
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <p
+      className={cn(
+        "min-h-[1em] text-sm leading-snug text-discord-text",
+        className,
+      )}
+    >
+      {children}
+    </p>
+  );
 }
 
 /** `### heading` */
 export function H3({ children }: { children: ReactNode }) {
-  return <p className="text-base font-bold leading-snug text-discord-text">{children}</p>;
+  return (
+    <p className="text-base font-bold leading-snug text-discord-text">
+      {children}
+    </p>
+  );
 }
 
 /** `-# subtext` */
 export function Subtext({ children }: { children: ReactNode }) {
-  return <p className="text-2xs leading-snug text-discord-text-muted">{children}</p>;
+  return (
+    <p className="text-2xs leading-snug text-discord-text-muted">{children}</p>
+  );
 }
 
 export function MdLink({ children }: { children: ReactNode }) {
@@ -146,7 +218,11 @@ export function MdLink({ children }: { children: ReactNode }) {
 }
 
 export function InlineCode({ children }: { children: ReactNode }) {
-  return <code className="rounded-sm bg-discord-btn-active px-1 py-px font-mono text-[0.85em]">{children}</code>;
+  return (
+    <code className="rounded-sm bg-discord-btn-active px-1 py-px font-mono text-[0.85em]">
+      {children}
+    </code>
+  );
 }
 
 export function UserMention({ children }: { children: ReactNode }) {
@@ -155,16 +231,30 @@ export function UserMention({ children }: { children: ReactNode }) {
 
 export function VoiceMention({ children }: { children: ReactNode }) {
   return (
-    <span className={cn(COMMAND_MENTION, "inline-flex items-center gap-0.5 align-bottom")}>
+    <span
+      className={cn(
+        COMMAND_MENTION,
+        "inline-flex items-center gap-0.5 align-bottom",
+      )}
+    >
       <Volume2 size={11} aria-hidden />
       {children}
     </span>
   );
 }
 
-export function RoleMention({ color, children }: { color: string; children: ReactNode }) {
+export function RoleMention({
+  color,
+  children,
+}: {
+  color: string;
+  children: ReactNode;
+}) {
   return (
-    <span className="whitespace-nowrap rounded-sm px-1 font-semibold" style={{ color, backgroundColor: `${color}26` }}>
+    <span
+      className="whitespace-nowrap rounded-sm px-1 font-semibold"
+      style={{ color, backgroundColor: `${color}26` }}
+    >
       @{children}
     </span>
   );
@@ -175,10 +265,31 @@ export function Spacer() {
   return <div aria-hidden className="h-0.5" />;
 }
 
-export function Gallery({ src, alt, width, height }: { src: string; alt: string; width: number; height: number }) {
+export function Gallery({
+  src,
+  alt,
+  width,
+  height,
+}: {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+}) {
   return (
-    <div className="relative w-full max-w-sm overflow-hidden rounded-control-inner" style={{ aspectRatio: `${width} / ${height}` }}>
-      <Image src={src} alt={alt} fill loading="eager" className="object-cover" sizes="(min-width: 1024px) 480px, 90vw" unoptimized />
+    <div
+      className="relative w-full max-w-sm overflow-hidden rounded-control-inner"
+      style={{ aspectRatio: `${width} / ${height}` }}
+    >
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        loading="eager"
+        className="object-cover"
+        sizes="(min-width: 1024px) 480px, 90vw"
+        unoptimized
+      />
     </div>
   );
 }
@@ -188,13 +299,20 @@ export function EphemeralNote() {
   return (
     <p className="flex items-center gap-1 text-2xs text-discord-text-muted">
       <Eye size={12} aria-hidden />
-      나만 볼 수 있어요 · <span className="text-discord-light">메시지 닫기</span>
+      나만 볼 수 있어요 ·{" "}
+      <span className="text-discord-light">메시지 닫기</span>
     </p>
   );
 }
 
 /** The quote bar Discord draws above a reply to a button press. */
-export function ReplyBar({ author, children }: { author: string; children: ReactNode }) {
+export function ReplyBar({
+  author,
+  children,
+}: {
+  author: string;
+  children: ReactNode;
+}) {
   return (
     <p className="flex min-w-0 items-center gap-1.5 text-2xs text-discord-text-muted">
       <CornerUpLeft size={12} className="shrink-0" aria-hidden />
@@ -207,7 +325,8 @@ export function ReplyBar({ author, children }: { author: string; children: React
 export type DiscordButtonTone = "secondary" | "primary" | "success" | "danger";
 
 const TONE_CLASSES: Record<DiscordButtonTone, string> = {
-  secondary: "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",
+  secondary:
+    "bg-discord-btn-active text-discord-text hover:bg-discord-btn-hover",
   primary: "bg-discord-primary text-white hover:brightness-110",
   success: "bg-success text-white hover:brightness-110",
   danger: "bg-destructive text-white hover:brightness-110",
@@ -279,8 +398,19 @@ export function SelectMenu({
         pressed && "scale-[0.99] border-primary-control/60",
       )}
     >
-      <span className={cn("min-w-0 truncate", children ? "text-discord-text" : "text-discord-text-muted")}>{children ?? placeholder}</span>
-      <ChevronDown size={14} className="shrink-0 text-discord-text-muted" aria-hidden />
+      <span
+        className={cn(
+          "min-w-0 truncate",
+          children ? "text-discord-text" : "text-discord-text-muted",
+        )}
+      >
+        {children ?? placeholder}
+      </span>
+      <ChevronDown
+        size={14}
+        className="shrink-0 text-discord-text-muted"
+        aria-hidden
+      />
     </button>
   );
 }

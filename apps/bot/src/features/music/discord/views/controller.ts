@@ -139,7 +139,7 @@ function buildEpisodeLine(player: Player): string | null {
 
 	const start = formatTime(chapter.start / 1000);
 	const end = formatTime(chapter.end / 1000);
-	return `-# ${emoji('chapter_l')} ${chapter.name} (${start}~${end})`;
+	return `-# ${emoji('chapter')} ${chapter.name} (${start}~${end})`;
 }
 
 function trackLines(player: Player, track: Track | null): (string | null)[] {
