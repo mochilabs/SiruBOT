@@ -282,6 +282,20 @@ describe('web player permissions', () => {
 			expect(publish.mock.calls[0][1].error).toBeUndefined();
 		});
 
+		it('대기열 조작은 곡 uid를 함께 넘겨요', async () => {
+			const queueControl = { move: vi.fn().mockResolvedValue({}), remove: vi.fn().mockResolvedValue({}) };
+			const skipNow = vi.fn().mockResolvedValue({ skipped: true });
+			Object.assign(container, { queueControl });
+
+			await control({ action: 'queue-remove', index: 1, uid: 'uid-b' }, {});
+			await control({ action: 'queue-move', from: 2, to: 1, uid: 'uid-c', toUid: 'uid-b' }, {});
+			await control({ action: 'queue-jump', index: 1, uid: 'uid-b' }, { skipNow });
+
+			expect(queueControl.remove).toHaveBeenCalledWith(expect.anything(), 1, { source: 'playerWeb', uid: 'uid-b' });
+			expect(queueControl.move).toHaveBeenCalledWith(expect.anything(), 2, 1, { source: 'playerWeb', uid: 'uid-c', toUid: 'uid-b' });
+			expect(skipNow).toHaveBeenCalledWith(expect.anything(), { to: 2, uid: 'uid-b' });
+		});
+
 		it('filter 제어 액션들을 container.filters에 위임해요', async () => {
 			const filters = {
 				setToggles: vi.fn().mockResolvedValue({}),

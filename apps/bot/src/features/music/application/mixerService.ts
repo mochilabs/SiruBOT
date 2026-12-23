@@ -2,11 +2,19 @@ import type { Player, Track } from 'lavalink-client';
 import { randomUUID } from 'node:crypto';
 import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
 import { commitLocal, sendOverride } from '../lavalink/handlers/mixerHandlers.ts';
-import { cancelPendingInvalidate, getTargetNextTrack, notifyQueueMutated, type QueueMutationOptions } from '../lavalink/queue/queueWrapper.ts';
+import {
+	cancelPendingInvalidate,
+	getTargetNextTrack,
+	getTrackUid,
+	notifyQueueMutated,
+	type QueueMutationOptions
+} from '../lavalink/queue/queueWrapper.ts';
 import { getUserQueuedTracks, removeStaleRelatedTracks } from '../lavalink/autoPlayRelated.ts';
 import type { LavalinkDeps } from '../lavalink/deps.ts';
 import { normalizeTrackEncoded } from '../lavalink/trackEncoded.ts';
+import { AppError } from '../../../lib/appError.ts';
 import { thrownName } from '../../../lib/thrownError.ts';
+import { QUEUE_CHANGED_MESSAGE } from './queueControlService.ts';
 import {
 	MixerRequestError,
 	retryOnMixerConflict,
@@ -248,12 +256,18 @@ export class MixerService {
 		);
 	}
 
-	public async skip(player: CustomPlayer, position?: number): Promise<void> {
+	public async skip(player: CustomPlayer, position?: number, uid?: string): Promise<void> {
 		if (typeof position === 'number' && position >= 1) {
 			// position is 1-based over getUserQueuedTracks(); drop raw tracks up to that user track.
+			const userTracks = getUserQueuedTracks(player);
+			const target = uid === undefined ? userTracks[position - 1] : userTracks.find((track) => getTrackUid(track) === uid);
+			if (!target) {
+				if (uid !== undefined) throw new AppError('conflict', QUEUE_CHANGED_MESSAGE, { ephemeral: true });
+				throw new AppError('not_found', '해당 번호의 곡이 대기열에 없어요.', { ephemeral: true });
+			}
 			await removeStaleRelatedTracks(this.deps.lavalink, player);
-			const target = getUserQueuedTracks(player)[position - 1];
-			const rawIndex = target ? player.queue.tracks.indexOf(target) : player.queue.tracks.length;
+			const rawIndex = player.queue.tracks.indexOf(target);
+			if (rawIndex < 0) throw new AppError('conflict', QUEUE_CHANGED_MESSAGE, { ephemeral: true });
 			if (rawIndex > 0) player.queue.tracks.splice(0, rawIndex);
 		}
 

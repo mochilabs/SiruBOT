@@ -62,6 +62,30 @@ describe('MixerService v2 Protocol Tests', () => {
 		expect(notifier.updateController).toHaveBeenCalledWith(player);
 	});
 
+	describe('skip to a queued track', () => {
+		const queued = (id: string) =>
+			({ encoded: id, info: { identifier: id }, requester: { id: 'u1' }, userData: { uid: `uid-${id}` } }) as unknown as Track;
+		const queuePlayer = (...tracks: Track[]) => ({ ...fakePlayer(), queue: { current: queued('now'), tracks, previous: [] } }) as unknown as CustomPlayer;
+
+		it.each([
+			['a position past the end', 4, undefined, 'not_found'],
+			['a uid that already left the queue', 1, 'uid-gone', 'conflict']
+		])('rejects %s and leaves the queue untouched', async (_label, position, uid, kind) => {
+			const player = queuePlayer(queued('a'), queued('b'));
+			await expect(makeMixerService().skip(player, position, uid)).rejects.toMatchObject({ kind });
+			expect(player.queue.tracks.map((track) => track.encoded)).toEqual(['a', 'b']);
+			expect(player.queue.current?.encoded).toBe('now');
+			expect(fetchMock).not.toHaveBeenCalled();
+		});
+
+		it('follows the uid when the position is stale', async () => {
+			fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+			const player = queuePlayer(queued('b'), queued('c'), queued('d'));
+			await makeMixerService().skip(player, 3, 'uid-c');
+			expect(player.queue.current?.encoded).toBe('c');
+		});
+	});
+
 	it('retries busy analysis and clears a removed target', async () => {
 		const service = makeMixerService();
 		const player = fakePlayer() as CustomPlayer;

@@ -369,7 +369,7 @@ async function applyMusicControl(request: PlayerWebControlRequest, member: Guild
 			return;
 		case 'queue-jump':
 			if (typeof request.index !== 'number') throw new Error(`control queue-jump: index 누락 (guild ${request.guildId})`);
-			await container.music.skipNow(actor, { to: request.index + 1 });
+			await container.music.skipNow(actor, { to: request.index + 1, ...(request.uid ? { uid: request.uid } : {}) });
 			return;
 		case 'queue-shuffle':
 			await container.queueControl.shuffle(actor, { source: 'playerWeb' });
@@ -379,12 +379,16 @@ async function applyMusicControl(request: PlayerWebControlRequest, member: Guild
 			return;
 		case 'queue-remove':
 			if (typeof request.index !== 'number') throw new Error(`control queue-remove: index 누락 (guild ${request.guildId})`);
-			await container.queueControl.remove(actor, request.index, { source: 'playerWeb' });
+			await container.queueControl.remove(actor, request.index, { source: 'playerWeb', ...(request.uid ? { uid: request.uid } : {}) });
 			return;
 		case 'queue-move':
 			if (typeof request.from !== 'number' || typeof request.to !== 'number')
 				throw new Error(`control queue-move: from/to 누락 (guild ${request.guildId})`);
-			await container.queueControl.move(actor, request.from, request.to, { source: 'playerWeb' });
+			await container.queueControl.move(actor, request.from, request.to, {
+				source: 'playerWeb',
+				...(request.uid ? { uid: request.uid } : {}),
+				...(request.toUid ? { toUid: request.toUid } : {})
+			});
 			return;
 		case 'filter-toggles':
 			if (!request.toggles) throw new Error(`control filter-toggles: toggles 누락 (guild ${request.guildId})`);

@@ -36,6 +36,10 @@ interface QueueListProps {
 
 const ENTRY_ANIMATION_MS = 700;
 
+function uidParam(track: LivePlayerState["queue"][number]): { uid?: string } {
+  return track.uid ? { uid: track.uid } : {};
+}
+
 export function QueueList({ state, guildId, unavailable = false }: QueueListProps) {
   const toast = useToast();
   const [pendingKey, setPendingKey] = useState<string | null>(null);
@@ -71,7 +75,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
   const rowKeys = useMemo(() => {
     const seen = new Map<string, number>();
     return queue.map((track) => {
-      const base = track.uri || track.title;
+      const base = track.uid || track.uri || track.title;
       const n = (seen.get(base) ?? 0) + 1;
       seen.set(base, n);
       return `${base}#${n}`;
@@ -147,15 +151,20 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
     const next = [...queue];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
-    runOptimisticQueueAction(next, "queue-move", { from, to });
+    const toUid = queue[to].uid;
+    runOptimisticQueueAction(next, "queue-move", { from, to, ...uidParam(moved), ...(toUid ? { toUid } : {}) });
   }
 
   function removeRow(index: number) {
     runOptimisticQueueAction(
       queue.filter((_, i) => i !== index),
       "queue-remove",
-      { index },
+      { index, ...uidParam(queue[index]) },
     );
+  }
+
+  function jumpTo(index: number) {
+    void runQueueAction(`jump-${index}`, "queue-jump", { index, ...uidParam(queue[index]) });
   }
 
   return (
@@ -269,7 +278,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                   disabled={controlsDisabled}
                   title={controlBlocked ? CONTROL_BLOCKED_HINT : "이 곡 바로 재생"}
                   aria-label={`${track.title} 바로 재생`}
-                  onClick={() => void runQueueAction(`jump-${index}`, "queue-jump", { index })}
+                  onClick={() => jumpTo(index)}
                 />
                 <Button
                   variant="ghost"
@@ -319,7 +328,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                   />
                   <DropdownMenuContent align="end">
                     <DropdownMenuGroup>
-                      <DropdownMenuItem onClick={() => void runQueueAction(`jump-${index}`, "queue-jump", { index })}>
+                      <DropdownMenuItem onClick={() => jumpTo(index)}>
                         <Play size={14} />
                         바로 재생
                       </DropdownMenuItem>

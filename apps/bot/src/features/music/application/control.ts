@@ -54,7 +54,7 @@ export interface MusicControlDeps<P extends PlayerPort> {
 	};
 	mixer: {
 		clearNext(player: P): Promise<unknown>;
-		skip(player: P, position?: number): Promise<unknown>;
+		skip(player: P, position?: number, uid?: string): Promise<unknown>;
 	};
 	playback: {
 		ensurePlayback(player: P): Promise<unknown>;
@@ -73,7 +73,7 @@ export interface MusicControl {
 	setAutoplay(actor: Actor, enabled?: boolean): Promise<{ enabled: boolean }>;
 	seek(actor: Actor, positionMs: number): Promise<{ positionMs: number; track: TrackPort }>;
 	stop(actor: Actor): Promise<{ stopped: true }>;
-	skipNow(actor: Actor, options?: { to?: number }): Promise<{ skipped: true }>;
+	skipNow(actor: Actor, options?: { to?: number; uid?: string }): Promise<{ skipped: true }>;
 	skipApproved(guildId: string, options?: { to?: number }): Promise<{ skipped: true }>;
 	previous(actor: Actor): Promise<{ track: TrackSummaryPort }>;
 }
@@ -89,16 +89,16 @@ export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<
 		return { player, current };
 	}
 
-	async function skipCurrent(guildId: string, options: { to?: number }): Promise<{ skipped: true }> {
+	async function skipCurrent(guildId: string, options: { to?: number; uid?: string }): Promise<{ skipped: true }> {
 		const { player } = requireSong(guildId);
-		const { to } = options;
+		const { to, uid } = options;
 		if (to !== undefined && (!Number.isInteger(to) || to < 1)) {
 			throw new AppError('invalid_input', `${emoji('error')} 건너뛸 곡 번호가 올바르지 않아요.`, { ephemeral: true });
 		}
 		if (to !== undefined && player.queue.tracks.length === 0) {
 			throw new AppError('not_found', `${emoji('error')} 대기열에 곡이 없어요.`, { ephemeral: true });
 		}
-		await mixer.skip(player, to);
+		await (uid === undefined ? mixer.skip(player, to) : mixer.skip(player, to, uid));
 		return { skipped: true };
 	}
 

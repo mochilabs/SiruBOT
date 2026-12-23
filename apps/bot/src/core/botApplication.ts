@@ -632,7 +632,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			},
 			mixer: {
 				clearNext: (player) => container.mixerService.clearNext(player),
-				skip: (player, position) => container.mixerService.skip(player, position)
+				skip: (player, position, uid) => container.mixerService.skip(player, position, uid)
 			},
 			playback: {
 				ensurePlayback: (player) => container.audioService.ensurePlayback(player),

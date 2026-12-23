@@ -2,6 +2,7 @@ import { enqueueOperation } from '@sirubot/utils';
 import type { Track, UnresolvedTrack } from 'lavalink-client';
 import { AppError } from '../../../lib/appError.ts';
 import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
+import { getTrackUid } from '../lavalink/queue/queueWrapper.ts';
 import { MUSIC_ACCESS_MESSAGES, type MusicAccess } from './access.ts';
 import type { Actor } from './actor.ts';
 
@@ -20,13 +21,35 @@ export interface QueueMutationOptions {
 	source?: string;
 }
 
+/** With a uid the track is found by identity, so a queue that moved on since the caller saw it cannot hit another track. */
+export interface QueueTrackOptions extends QueueMutationOptions {
+	uid?: string;
+}
+
+export interface QueueMoveOptions extends QueueTrackOptions {
+	toUid?: string;
+}
+
+export const QUEUE_CHANGED_MESSAGE = '대기열이 바뀌었어요. 목록을 확인하고 다시 시도해 주세요.';
+
+function queueChanged(): AppError {
+	return new AppError('conflict', QUEUE_CHANGED_MESSAGE, { ephemeral: true });
+}
+
+function resolveIndex(tracks: QueueTrack[], index: number, uid: string | undefined): number {
+	if (uid === undefined) return index;
+	const found = tracks.findIndex((track) => getTrackUid(track) === uid);
+	if (found < 0) throw queueChanged();
+	return found;
+}
+
 export interface QueueControlService {
 	shuffle(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
 	undoShuffle(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
 	canUndoShuffle(guildId: string): boolean;
 	clear(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
-	remove(actor: Actor, index: number, options?: QueueMutationOptions): Promise<{ track: QueueTrack; position: number }>;
-	move(actor: Actor, from: number, to: number, options?: QueueMutationOptions): Promise<{ track: QueueTrack; from: number; to: number }>;
+	remove(actor: Actor, index: number, options?: QueueTrackOptions): Promise<{ track: QueueTrack; position: number }>;
+	move(actor: Actor, from: number, to: number, options?: QueueMoveOptions): Promise<{ track: QueueTrack; from: number; to: number }>;
 }
 
 export function createQueueControl(deps: QueueControlDeps): QueueControlService {
@@ -118,11 +141,12 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 			});
 		},
 
-		async remove(actor, index, options) {
+		async remove(actor, requestedIndex, options) {
 			await deps.access.authorize(actor);
 			return enqueueOperation(guildChains, actor.guildId, async () => {
 				const player = requirePlayer(actor.guildId);
 				const userTracks = deps.getUserQueuedTracks(player);
+				const index = resolveIndex(userTracks, requestedIndex, options?.uid);
 				if (!Number.isInteger(index) || index < 0 || index >= userTracks.length) {
 					throw new AppError('not_found', '해당 번호의 곡이 대기열에 없어요.', { ephemeral: true });
 				}
@@ -138,17 +162,20 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 			});
 		},
 
-		async move(actor, from, to, options) {
+		async move(actor, requestedFrom, requestedTo, options) {
 			await deps.access.authorize(actor);
 			return enqueueOperation(guildChains, actor.guildId, async () => {
 				const player = requirePlayer(actor.guildId);
 				const userTracks = deps.getUserQueuedTracks(player);
+				const from = resolveIndex(userTracks, requestedFrom, options?.uid);
+				const to = resolveIndex(userTracks, requestedTo, options?.toUid);
 				if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= userTracks.length || to >= userTracks.length) {
 					throw new AppError('not_found', '해당 번호의 곡이 대기열에 없어요.', { ephemeral: true });
 				}
 				if (from === to) {
 					throw new AppError('invalid_input', '같은 위치로는 이동할 수 없어요.', { ephemeral: true });
 				}
+				if (from < to !== requestedFrom < requestedTo) throw queueChanged();
 				const fromTrack = userTracks[from];
 				const toTrack = userTracks[to];
 				const fromRawIndex = fromTrack ? player.queue.tracks.indexOf(fromTrack) : -1;

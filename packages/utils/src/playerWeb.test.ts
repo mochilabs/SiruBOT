@@ -109,6 +109,12 @@ describe('playerWeb request contracts', () => {
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'queue-remove', index: 0 }).success).toBe(true);
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'queue-jump', index: 2 }).success).toBe(true);
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'queue-move', from: 1, to: 0 }).success).toBe(true);
+		expect(playerWebControlRequestSchema.parse({ ...VALID_BASE, kind: 'control', action: 'queue-remove', index: 0, uid: 'u1' })).toMatchObject({
+			uid: 'u1'
+		});
+		expect(
+			playerWebControlRequestSchema.parse({ ...VALID_BASE, kind: 'control', action: 'queue-move', from: 1, to: 0, uid: 'u1', toUid: 'u2' })
+		).toMatchObject({ uid: 'u1', toUid: 'u2' });
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'seek', positionMs: 90_000 }).success).toBe(true);
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'seek' }).success).toBe(false);
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'seek', positionMs: -1 }).success).toBe(false);
