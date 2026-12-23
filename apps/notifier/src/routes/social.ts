@@ -3,10 +3,8 @@ import type { PrismaClient } from '@sirubot/prisma';
 import { socialSubscriptionCreateSchema, socialSubscriptionUpdateSchema } from '@sirubot/utils';
 import { snowflakeSchema } from '@sirubot/utils/snowflake';
 import { requireAuth } from '../plugins/auth.ts';
-import type { NotifierRedis } from '../services/redis.ts';
 import { SecretStorage } from '../services/secretStorage.ts';
 import { SocialSubscriptionService } from '../services/subscriptionService.ts';
-import type { TwitchApiClient } from '../services/twitchApi.ts';
 import type { SocialWebhookHub } from '../services/webhookHub.ts';
 import type { FetchFn } from '../utils/fetch.ts';
 
@@ -24,8 +22,6 @@ export interface SocialRouteOptions {
 	guard: ReturnType<typeof requireAuth>;
 	getDb: () => PrismaClient | null;
 	hub: SocialWebhookHub;
-	twitchClient: TwitchApiClient | null;
-	redis: NotifierRedis;
 	secretStorage?: SecretStorage;
 	fetchFn?: FetchFn;
 }
@@ -54,11 +50,9 @@ function subscriptionParamsError(guildId: string, id: string): string | null {
 }
 
 export default async function subscriptionRoutes(fastify: FastifyInstance, options: SocialRouteOptions) {
-	const { guard, getDb, hub, twitchClient, redis, fetchFn } = options;
+	const { guard, getDb, hub, fetchFn } = options;
 	const service = new SocialSubscriptionService({
 		hub,
-		twitchClient,
-		redis,
 		secretStorage: options.secretStorage ?? new SecretStorage({}),
 		fetchFn
 	});

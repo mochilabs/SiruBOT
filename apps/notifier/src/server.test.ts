@@ -5,7 +5,6 @@ import type { Env } from './config/env.ts';
 import { buildServer } from './server.ts';
 import type { SocialDispatcher } from './services/dispatcher.ts';
 import type { SocialWebhookHub } from './services/webhookHub.ts';
-import type { NotifierRedis } from './services/redis.ts';
 
 const ENV = {
 	PORT: 0,
@@ -18,8 +17,7 @@ function stubServices() {
 		dispatcher: { dispatch: vi.fn(async () => undefined) } as unknown as SocialDispatcher,
 		getDb: () => null as PrismaClient | null,
 		hub: { requestWebhookCreate: vi.fn(async () => ({ requestId: 'r', guildId: 'g' })) } as unknown as SocialWebhookHub,
-		twitchClient: null,
-		redis: { get: vi.fn(async () => null), del: vi.fn(async () => undefined) } as unknown as NotifierRedis
+		twitchClient: null
 	};
 }
 
