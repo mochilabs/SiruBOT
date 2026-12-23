@@ -8,16 +8,17 @@ import {
 	StringSelectMenuOptionBuilder,
 	TextDisplayBuilder
 } from 'discord.js';
-import { Player, Track } from 'lavalink-client';
+import { Track } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { describeFilterState } from './filter.ts';
 import { nextRepeatMode, repeatEmoji } from './repeat.ts';
+import { autoplayEmoji } from './related.ts';
 import { playerMenuRow } from './playerMenu.ts';
 import { controllerId } from '../customIds.ts';
 import { RELATED_TRACK_REQUESTER_ID, TTS_CLIP_REQUESTER_ID } from '../../lavalink/requester.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { nowPlayingTrack } from '../../lavalink/player/nowPlaying.ts';
-import { chapterPickValue, currentChapter, currentChapterIndex } from '../../lavalink/player/chapters.ts';
+import { chapterPickValue, currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { webPlayerButton } from '../../../../lib/dashboardLink.ts';
 import { truncateText } from '../../../../lib/text.ts';
 
@@ -59,7 +60,7 @@ function chapterSelectRow(player: CustomPlayer): ActionRowBuilder<StringSelectMe
 	const placeholder =
 		currentIndex === null
 			? `챕터로 이동 (${chapters.length}개)`
-			: `현재 ${currentIndex + 1}/${chapters.length}: ${chapters[currentIndex]!.name}${hidden > 0 ? ` · 근처 ${end - start}개만 보여요` : ''}`;
+			: `현재 ${currentIndex + 1}/${chapters.length}: ${chapters[currentIndex]!.name}${hidden > 0 ? ` (근처 ${end - start}개만 보여요)` : ''}`;
 	const menu = new StringSelectMenuBuilder()
 		.setCustomId(controllerId.encode('chapterPick'))
 		.setPlaceholder(truncateText(placeholder, 150))
@@ -79,7 +80,7 @@ export function controllerView({ player, volume, autoplay = false }: ControllerV
 	const status = new TextDisplayBuilder().setContent(
 		[
 			playbackLine(player, current),
-			...trackLines(player, current),
+			...trackLines(current),
 			progressLine(player, current, volume),
 			peopleLine(player, current),
 			filterLine(player)
@@ -116,13 +117,12 @@ function playbackRow(player: CustomPlayer): ActionRowBuilder<ButtonBuilder> {
 	);
 }
 
-/** 자동재생은 글로 적지 않고, 켜져 있으면 버튼 색으로 알려요. */
 function soundRow(player: CustomPlayer, current: Track | null, autoplay: boolean): ActionRowBuilder<ButtonBuilder> {
 	return new ActionRowBuilder<ButtonBuilder>().addComponents(
 		iconButton(controllerId.encode('volume', { direction: 'down' }), emoji('volume_down')),
 		iconButton(controllerId.encode('volume', { direction: 'up' }), emoji('volume_up')),
 		iconButton(controllerId.encode('shuffle'), emoji('shuffle')).setDisabled(getUserQueuedTracks(player).length < 2),
-		iconButton(controllerId.encode('autoplay'), emoji('sparkle')).setStyle(autoplay ? ButtonStyle.Primary : ButtonStyle.Secondary),
+		iconButton(controllerId.encode('autoplay'), autoplayEmoji(autoplay)),
 		iconButton(controllerId.encode('favorite'), emoji('heart')).setDisabled(!current)
 	);
 }
@@ -153,28 +153,14 @@ function peopleLine(player: CustomPlayer, current: Track | null): string | null 
 	return parts.length > 0 ? `-# ${parts.join(GAP)}` : null;
 }
 
-/**
- * 현재 위치 기준 재생 중인 챕터 한 줄을 만든다. 챕터가 없으면 null.
- * 구간은 챕터의 시작~끝 시각만 보여준다 — 시작~끝이면 길이도 계산되므로 별도 표기는 생략한다.
- */
-function buildEpisodeLine(player: Player): string | null {
-	const chapter = currentChapter(player as CustomPlayer);
-	if (!chapter) return null;
-
-	const start = formatTime(chapter.start / 1000);
-	const end = formatTime(chapter.end / 1000);
-	return `-# ${emoji('chapter')} ${chapter.name} (${start}~${end})`;
-}
-
-function trackLines(player: Player, track: Track | null): (string | null)[] {
+function trackLines(track: Track | null): (string | null)[] {
 	if (!track) return ['### 재생 중인 곡이 없어요'];
 	const title = removeEmojis(track.info.title);
 	const linkable = track.info.uri && track.info.uri.length <= MAX_TRACK_URL_LENGTH;
 	return [
 		// 제목 문법(###)은 위에 여백이 생겨 윗줄과 벌어져서 굵은 글씨로 써요.
 		`**${linkable ? `[${title}](${track.info.uri})` : title}**`,
-		track.info.author ? `-# ${emoji('artist')} ${track.info.author}` : null,
-		buildEpisodeLine(player)
+		track.info.author ? `-# ${emoji('artist')} ${track.info.author}` : null
 	];
 }
 
@@ -190,7 +176,7 @@ function requesterLabel(track: Track): string | null {
 function progressLine(player: CustomPlayer, track: Track | null, volume: number | undefined): string | null {
 	if (!track) return null;
 	const level = volume ?? player.volume ?? 0;
-	const loudness = `${volumeToEmoji(level)} ${level}%`;
+	const loudness = `${volumeToEmoji(level)}\u00a0${level}%`;
 	if (track.info.isStream) return `-# ${emoji('radio_wave')} 라이브${GAP}${loudness}`;
 	const position = player.position ?? 0;
 	return `-# ${emojiProgressBar(position / (track.info.duration || 1))} (${formatTime(position / 1000)} / ${formatTime(track.info.duration / 1000)})${GAP}${loudness}`;

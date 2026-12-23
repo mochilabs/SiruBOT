@@ -99,7 +99,12 @@ function parseParams(args) {
 const FILLED = new Set(["play", "pause"]); // 면이 주인 아이콘만 fill(나머지는 stroke)
 
 // 물결 수만 다른 아이콘은 스피커가 같은 자리에 오도록 volume_up의 자리에 맞춰요.
-const ALIGN_WITH = { volume_down: "volume_up", volume_muted: "volume_up" };
+const ALIGN_WITH = { volume_down: "volume_up", volume_muted: "volume_up", sparkle_off: "sparkle" };
+
+// lucide에 꺼짐(-off) 그림이 없는 아이콘은 repeat-off와 같은 사선을 긋고, 사선 주변을 비워요.
+const SLASHED = new Set(["sparkle_off"]);
+const SLASH = "m2 2 20 20";
+const SLASH_GAP = 2; // 사선 양옆에 비우는 폭(viewBox 24칸 기준)
 
 // 이모지 이름 → lucide 아이콘(kebab-case). 새 이모지 추가 시 여기 한 줄만.
 const EMOJI_LUCIDE_MAP = {
@@ -131,6 +136,7 @@ const EMOJI_LUCIDE_MAP = {
   camera: "camera",
   star: "star",
   sparkle: "sparkles",
+  sparkle_off: "sparkles",
   success: "circle-check",
   error: "circle-x",
   warning: "triangle-alert",
@@ -245,6 +251,15 @@ function iconSvg(shapes, filled, params, px) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${px}" height="${px}" ${paint}>${shapes.join("")}</svg>`;
 }
 
+function slashShapes(shapes, params) {
+  const cut = params.stroke + SLASH_GAP * 2;
+  return [
+    `<mask id="slash" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff" stroke="none"/><path d="${SLASH}" stroke="#000" stroke-width="${cut}"/></mask>`,
+    `<g mask="url(#slash)">${shapes.join("")}</g>`,
+    `<path d="${SLASH}"/>`,
+  ];
+}
+
 const PROBE = 1024; // ink 측정용 임시 캔버스
 
 function iconShapes(nodes) {
@@ -280,8 +295,9 @@ async function measureInk(shapes, filled, params) {
 }
 
 // 아이콘을 모두 같은 배율로 SIZE 캔버스에 그려요. ink를 가운데에 놓고, alignNodes가 있으면 그 아이콘의 자리에 맞춰요.
-async function renderIconPng(nodes, filled, params, { alignNodes } = {}) {
-  const { shapes, skipped } = iconShapes(nodes);
+async function renderIconPng(nodes, filled, params, { alignNodes, slashed } = {}) {
+  const { shapes: drawn, skipped } = iconShapes(nodes);
+  const shapes = slashed ? slashShapes(drawn, params) : drawn;
   const ink = await measureInk(shapes, filled, params);
   if (!ink) return { png: null, skipped, empty: true };
   const place = alignNodes ? await measureInk(iconShapes(alignNodes).shapes, filled, params) : ink;
@@ -465,6 +481,7 @@ async function main() {
         params,
         {
           alignNodes: ALIGN_WITH[name] && (await loadIconNodes(EMOJI_LUCIDE_MAP[ALIGN_WITH[name]])),
+          slashed: SLASHED.has(name),
         },
       );
       if (empty)

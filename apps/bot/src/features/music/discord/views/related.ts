@@ -1,14 +1,16 @@
 import { createContainer, emoji } from '@sirubot/utils';
 
+export const autoplayEmoji = (enabled: boolean) => emoji(enabled ? 'sparkle' : 'sparkle_off');
+
 export function relatedUpdated(related: boolean) {
 	return createContainer().addTextDisplayComponents((textDisplay) =>
-		textDisplay.setContent(`${emoji('sparkle')} 추천 곡 자동재생을 ${related ? '켰어요.' : '껐어요.'}`)
+		textDisplay.setContent(`${autoplayEmoji(related)} 추천 곡 자동재생을 ${related ? '켰어요.' : '껐어요.'}`)
 	);
 }
 
 export function relatedCurrent(related: boolean) {
 	return createContainer().addTextDisplayComponents((textDisplay) =>
-		textDisplay.setContent(`${emoji('sparkle')} 현재 추천 곡 자동 재생은 **${related ? '켜져' : '꺼져'}** 있어요.`)
+		textDisplay.setContent(`${autoplayEmoji(related)} 현재 추천 곡 자동 재생은 **${related ? '켜져' : '꺼져'}** 있어요.`)
 	);
 }
 

@@ -3,6 +3,7 @@ import { emptyFilterState } from '@sirubot/utils/audioFilters';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { chapterWindow, controllerView } from './controller.ts';
+import { autoplayEmoji } from './related.ts';
 import { repeatEmoji } from './repeat.ts';
 import { controllerId } from '../customIds.ts';
 
@@ -10,7 +11,6 @@ const mocks = vi.hoisted(() => ({
 	queued: vi.fn(),
 	remaining: vi.fn(),
 	nowPlaying: vi.fn(),
-	chapter: vi.fn(),
 	chapterIndex: vi.fn(),
 	dashboardUrl: null as string | null
 }));
@@ -32,7 +32,6 @@ vi.mock('../../lavalink/autoPlayRelated.ts', () => ({
 vi.mock('../../lavalink/player/nowPlaying.ts', () => ({ nowPlayingTrack: mocks.nowPlaying }));
 vi.mock('../../lavalink/player/chapters.ts', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../../lavalink/player/chapters.ts')>()),
-	currentChapter: mocks.chapter,
 	currentChapterIndex: mocks.chapterIndex
 }));
 vi.mock('../../lavalink/requester.ts', () => ({
@@ -113,7 +112,6 @@ describe('controllerView action rows', () => {
 		mocks.queued.mockReturnValue([]);
 		mocks.remaining.mockReturnValue(0);
 		mocks.nowPlaying.mockReturnValue(TRACK);
-		mocks.chapter.mockReturnValue(null);
 		mocks.chapterIndex.mockReturnValue(null);
 	});
 
@@ -144,7 +142,6 @@ describe('controllerView 라벨·타이틀', () => {
 		mocks.queued.mockReturnValue([]);
 		mocks.remaining.mockReturnValue(0);
 		mocks.nowPlaying.mockReturnValue(TRACK);
-		mocks.chapter.mockReturnValue(null);
 		mocks.chapterIndex.mockReturnValue(null);
 	});
 
@@ -246,16 +243,25 @@ describe('controllerView 라벨·타이틀', () => {
 	it('볼륨은 진행 시간 옆에, 대기열 곡 수는 버튼에 보여요', () => {
 		mocks.queued.mockReturnValue([TRACK, TRACK, TRACK]);
 		const json = controllerJson();
-		expect(collectTexts(json).join('\n')).toMatch(/03:00\) {2}volume_up 50%|03:00\) {2}\S+ 50%/);
+		expect(collectTexts(json).join('\n')).toMatch(/03:00\) {2}\S+\u00a050%/);
 		expect(actionRows(json).at(-1)![0]).toMatchObject({ label: '대기열 3곡' });
 		mocks.queued.mockReturnValue([]);
 		expect(actionRows(controllerJson()).at(-1)![0]).toMatchObject({ label: '대기열' });
 	});
 
-	it('자동재생이 켜져 있으면 버튼이 파란색이에요', () => {
+	it('지금 챕터는 메뉴 안내 글에만 보여요', () => {
+		mocks.chapterIndex.mockReturnValue(0);
+		const json = controllerJson({ player: player({ chapters: CHAPTERS, chaptersTrackIdentifier: 'vid' }) });
+		expect(actionRows(json)[2]![0]).toMatchObject({ placeholder: '현재 1/1: 1장' });
+		expect(collectTexts(json).join('\n')).not.toContain('1장');
+	});
+
+	it('자동재생은 버튼 색이 아니라 그림으로 켜짐과 꺼짐을 보여요', () => {
 		const autoplayButton = (autoplay: boolean) => actionRows(controllerJson({ autoplay }))[1]![3];
-		expect(autoplayButton(true)).toMatchObject({ custom_id: 'controller:v1:autoplay', style: ButtonStyle.Primary });
-		expect(autoplayButton(false)).toMatchObject({ style: ButtonStyle.Secondary });
+		const icon = (autoplay: boolean) => ({ name: autoplayEmoji(autoplay), animated: false });
+		expect(autoplayEmoji(true)).not.toBe(autoplayEmoji(false));
+		expect(autoplayButton(true)).toMatchObject({ emoji: icon(true), style: ButtonStyle.Secondary });
+		expect(autoplayButton(false)).toMatchObject({ emoji: icon(false), style: ButtonStyle.Secondary });
 	});
 
 	it('필터를 안 켰으면 글은 다섯 줄이고, 가운뎃점을 쓰지 않아요', () => {
@@ -271,48 +277,12 @@ describe('controllerView 라벨·타이틀', () => {
 	});
 });
 
-describe('controllerView 챕터(에피소드) 줄', () => {
-	beforeEach(() => {
-		vi.resetAllMocks();
-		mocks.queued.mockReturnValue([]);
-		mocks.remaining.mockReturnValue(0);
-		mocks.nowPlaying.mockReturnValue(TRACK);
-		mocks.chapter.mockReturnValue(null);
-		mocks.chapterIndex.mockReturnValue(null);
-	});
-
-	it('챕터가 00:00부터 시작하면 시각 범위만 보여준다', () => {
-		mocks.chapter.mockReturnValue({ name: '1화', start: 0, end: 234_000, duration: 234_000 });
-
-		const texts = collectTexts(controllerJson());
-
-		expect(texts.some((text) => text.includes('chapter 1화 (00:00~03:54)'))).toBe(true);
-		expect(texts.some((text) => text.includes('(03:54)'))).toBe(false);
-	});
-
-	it('챕터 구간을 이모지와 괄호로 표시한다', () => {
-		mocks.chapter.mockReturnValue({ name: '1화', start: 0, end: 60_000, duration: 60_000 });
-		const texts = collectTexts(controllerJson());
-		expect(texts.some((text) => text.includes('chapter 1화 (00:00~01:00)'))).toBe(true);
-	});
-
-	it('영상 중간부터 시작하는 챕터도 길이 표기 없이 시각 범위만 보여준다', () => {
-		mocks.chapter.mockReturnValue({ name: '2화', start: 60_000, end: 120_000, duration: 60_000 });
-
-		const texts = collectTexts(controllerJson());
-
-		expect(texts.some((text) => text.includes('chapter 2화 (01:00~02:00)'))).toBe(true);
-		expect(texts.some((text) => text.includes('(01:00)'))).toBe(false);
-	});
-});
-
 describe('controllerView customId round trip', () => {
 	beforeEach(() => {
 		vi.resetAllMocks();
 		mocks.nowPlaying.mockReturnValue(TRACK);
 		mocks.queued.mockReturnValue(Array.from({ length: 6 }, () => TRACK));
 		mocks.remaining.mockReturnValue(0);
-		mocks.chapter.mockReturnValue(null);
 		mocks.chapterIndex.mockReturnValue(0);
 	});
 

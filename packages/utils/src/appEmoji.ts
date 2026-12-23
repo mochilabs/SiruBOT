@@ -87,6 +87,7 @@ const APP_EMOJI_FALLBACKS = {
 	sad: '😭',
 	smile: '😀',
 	sparkle: '✨',
+	sparkle_off: '💤',
 	spectrum: '📊',
 	speech: '💬',
 	sprout: '🌱',

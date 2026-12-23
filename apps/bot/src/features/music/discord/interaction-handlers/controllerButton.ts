@@ -9,6 +9,7 @@ import { stop, stopConfirmation, STOP_CONFIRM_MIN_QUEUED } from '../views/stop.t
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { updateControllerOrFail } from '../utils/controllerRefresh.ts';
+import { autoplayEmoji } from '../views/related.ts';
 import { currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { errorView } from '../../../../lib/errorView.ts';
@@ -286,7 +287,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 		const { enabled } = await this.container.music.setAutoplay(actorFromMember(interaction.member));
 		await interaction.editReply({
-			components: [notice(`${emoji('sparkle')} 추천 곡 자동재생을 **${enabled ? '켰어요' : '껐어요'}**.`)],
+			components: [notice(`${autoplayEmoji(enabled)} 추천 곡 자동재생을 **${enabled ? '켰어요' : '껐어요'}**.`)],
 			flags: [MessageFlags.IsComponentsV2],
 			allowedMentions: { parse: [] }
 		});
