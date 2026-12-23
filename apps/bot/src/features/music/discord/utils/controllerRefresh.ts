@@ -3,7 +3,7 @@ import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import { errorView } from '../../../../lib/errorView.ts';
 import { thrownCode } from '../../../../lib/thrownError.ts';
-import { buildControllerCardPayload } from '../../lavalink/player/controllerPayload.ts';
+import { buildControllerView } from '../../lavalink/player/controllerPayload.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 
 type ControllerInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
@@ -13,15 +13,10 @@ async function refreshController(interaction: ControllerInteraction, player: Cus
 	try {
 		// 채널 설정 조회가 끝나기 전에 interaction을 ACK해 Discord의 3초 제한을 피한다.
 		if (!interaction.deferred) await interaction.deferUpdate();
-		const { components, attachments, files } = await buildControllerCardPayload(container.lavalink, player, {
-			volume: player.volume,
-			textChannelId: interaction.message.channelId,
-			message: interaction.message
-		});
+		const components = await buildControllerView(container.lavalink, player, player.volume);
 		const updated = await interaction.message.edit({
 			components: [components],
-			attachments,
-			files,
+			attachments: [],
 			flags: [MessageFlags.IsComponentsV2],
 			allowedMentions: { roles: [], users: [] }
 		});

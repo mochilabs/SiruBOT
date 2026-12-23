@@ -172,7 +172,6 @@ export interface Config {
 	readonly notifier: {
 		readonly debounceMs: number;
 		readonly progressTickMs: number;
-		readonly cardProgressStepMs: number;
 		readonly operationTimeoutMs: number;
 	};
 	readonly playback: {
@@ -313,8 +312,7 @@ export function loadConfig(env: RawEnv): Config {
 		}),
 		notifier: Object.freeze({
 			debounceMs: numberOr(env.NOTIFIER_DEBOUNCE_MS, 300),
-			progressTickMs: numberOr(env.NOTIFIER_PROGRESS_TICK_MS, 5000),
-			cardProgressStepMs: numberOr(env.NOTIFIER_CARD_PROGRESS_STEP_MS, 30_000),
+			progressTickMs: numberOr(env.NOTIFIER_PROGRESS_TICK_MS, 15_000),
 			operationTimeoutMs: numberOr(env.NOTIFIER_OPERATION_TIMEOUT_MS, 20_000)
 		}),
 		playback: Object.freeze({

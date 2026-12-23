@@ -248,7 +248,6 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			get shardInfo(): LavalinkShardInfo | undefined {
 				return container.shardInfo;
 			},
-			nowPlayingCards: { cache: new Map(), pending: new Map(), retryAfter: new Map() },
 			playerStatePublishTracker: new Map(),
 			relatedFetchInFlight: new Map()
 		};

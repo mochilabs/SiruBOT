@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AttachmentBuilder, Collection, MessagePayload, type ButtonInteraction, type InteractionUpdateOptions, type Message } from 'discord.js';
+import type { ButtonInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 const queued = vi.hoisted(() => ({ override: null as unknown[] | null, confirm: vi.fn() }));
 vi.mock('../../lavalink/autoPlayRelated.ts', async (orig) => {
@@ -18,8 +18,8 @@ vi.mock('../../application/actor.ts', () => ({ actorFromMember: () => actor }));
 const mocks = vi.hoisted(() => ({
 	getPlayer: vi.fn(),
 	allowed: vi.fn(),
-	cached: vi.fn(),
-	render: vi.fn(),
+	getGuild: vi.fn(),
+	updateController: vi.fn(),
 	pinned: vi.fn(),
 	setVolume: vi.fn(),
 	pause: vi.fn(),
@@ -51,7 +51,11 @@ vi.mock('@sapphire/framework', () => ({
 		};
 	},
 	InteractionHandlerTypes: { Button: 'button' },
-	container: { guildService: {}, lavalink: { guildService: {} } }
+	container: {
+		guildService: {},
+		lavalink: { guildService: { getGuild: mocks.getGuild } },
+		playerNotifier: { updateController: mocks.updateController }
+	}
 }));
 vi.mock('../utils/permissionCheck.ts', () => ({
 	checkDJOrAlone: mocks.allowed,
@@ -61,15 +65,10 @@ vi.mock('../utils/permissionCheck.ts', () => ({
 		botVoiceChannelId: string | null
 	) => member.permissions.has() || (member.voice.channelId !== null && (botVoiceChannelId === null || member.voice.channelId === botVoiceChannelId))
 }));
-vi.mock('../../lavalink/player/nowPlayingCard.ts', () => ({
-	getCachedNowPlayingCard: mocks.cached,
-	getDisplayNowPlayingCard: mocks.cached,
-	resolveNowPlayingCard: mocks.render
-}));
 vi.mock('../views/controller.ts', () => ({ controllerView: () => ({}) }));
 
 function context() {
-	const original = { id: 'controller', channelId: 'controller-channel', attachments: new Collection<string, { id: string; name: string }>() };
+	const original = { id: 'controller', channelId: 'controller-channel' };
 	const updated = { ...original };
 	const edit = vi.fn().mockResolvedValue(updated);
 	const interaction = {
@@ -108,34 +107,23 @@ function context() {
 	return { original, updated, edit, interaction, player, handler };
 }
 
-function attachmentIds(payload: InteractionUpdateOptions) {
-	const target = { client: { options: { jsonTransformer: (value: unknown) => value } } } as unknown as Message;
-	const body = new MessagePayload(target, payload).resolveBody().body;
-	return body && 'attachments' in body ? body.attachments?.map((file: any) => file.id) : [];
-}
-
-describe('controller button cached rendering', () => {
+describe('controller button', () => {
 	beforeEach(() => {
 		vi.resetAllMocks();
 		queued.override = null;
 		mocks.allowed.mockResolvedValue(true);
-		mocks.cached.mockReturnValue(null);
 		mocks.pinned.mockResolvedValue(null);
-		mocks.render.mockImplementation(() => {
-			throw new Error('button must not request an image');
-		});
+		mocks.getGuild.mockResolvedValue({ related: false, themePreset: null });
 		mocks.setVolume.mockImplementation(async (_actor: unknown, volume: number) => ({ volume, playing: true }));
 	});
 
-	it('updates a pause button without starting or waiting for image rendering', async () => {
+	it('updates the controller after a pause press', async () => {
 		const { edit, updated, interaction, player, handler } = context();
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'pause' });
 		expect(mocks.pause).toHaveBeenCalledExactlyOnceWith(actor);
 		expect(player.pause).not.toHaveBeenCalled();
 		expect(edit).toHaveBeenCalledTimes(1);
-		expect(edit.mock.calls[0]![0].files).toEqual([]);
 		expect(player.controller).toBe(updated);
-		expect(mocks.render).not.toHaveBeenCalled();
 	});
 
 	it('lets the use case refusal of a pause press reach the central error listener without touching the controller', async () => {
@@ -144,7 +132,6 @@ describe('controller button cached rendering', () => {
 		const { edit, interaction, handler } = context();
 		await expect(handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'pause' })).rejects.toBe(refusal);
 		expect(edit).not.toHaveBeenCalled();
-		expect(mocks.cached).not.toHaveBeenCalled();
 	});
 
 	it('does not check DJ permission itself for pause and resume, the use case owns authorization', async () => {
@@ -154,34 +141,12 @@ describe('controller button cached rendering', () => {
 		expect(mocks.allowed).not.toHaveBeenCalled();
 	});
 
-	it('keeps an existing cached image without uploading it again', async () => {
-		mocks.cached.mockReturnValue({ url: 'attachment://card.png', filename: 'card.png', file: new AttachmentBuilder(Buffer.from('card')) });
-		mocks.pinned.mockResolvedValue('controller-channel');
-		const { edit, interaction, handler } = context();
-		const original = (interaction as unknown as { message: { attachments: Collection<string, { id: string; name: string }> } }).message;
-		original.attachments.set('attachment', { id: 'attachment', name: 'card.png' });
+	it('refreshes the player message too when the pressed message is only a snapshot', async () => {
+		const { edit, interaction, player, handler } = context();
+		player.messageId = 'panel';
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'pause' });
-		expect(edit.mock.calls[0]![0].files).toEqual([]);
-		expect(attachmentIds(edit.mock.calls[0]![0])).toEqual(['attachment']);
-		expect(mocks.render).not.toHaveBeenCalled();
-	});
-
-	it('uploads a prepared image when this message does not have it yet', async () => {
-		mocks.cached.mockReturnValue({ url: 'attachment://card.png', filename: 'card.png', file: new AttachmentBuilder(Buffer.from('card')) });
-		mocks.pinned.mockResolvedValue('controller-channel');
-		const { edit, interaction, handler } = context();
-		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'pause' });
-		expect(edit.mock.calls[0]![0].files).toHaveLength(1);
-	});
-
-	it('drops a previous track attachment when uploading the prepared current card', async () => {
-		mocks.cached.mockReturnValue({ url: 'attachment://card.png', filename: 'card.png', file: new AttachmentBuilder(Buffer.from('card')) });
-		mocks.pinned.mockResolvedValue('controller-channel');
-		const { edit, interaction, handler } = context();
-		const original = (interaction as unknown as { message: { attachments: Collection<string, { id: string; name: string }> } }).message;
-		original.attachments.set('old', { id: 'old', name: 'old.png' });
-		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'pause' });
-		expect(attachmentIds(edit.mock.calls[0]![0])).toEqual(['0']);
+		expect(edit).toHaveBeenCalledTimes(1);
+		expect(mocks.updateController).toHaveBeenCalledExactlyOnceWith(player);
 	});
 
 	it('handles resume button correctly', async () => {

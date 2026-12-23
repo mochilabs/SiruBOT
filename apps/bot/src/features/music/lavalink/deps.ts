@@ -14,7 +14,6 @@ import type { PlaybackReporter } from '../application/playbackReporter.ts';
 import type { VoiceStatusService } from '../application/voiceStatus.ts';
 import type { CustomPlayer } from './player/customPlayer.ts';
 import type { PlayerNotifier } from './player/playerNotifier.ts';
-import type { NowPlayingCardStore } from './player/nowPlayingCard.ts';
 import type { RedisStore } from './redisStore.ts';
 import type { GuildJobScheduler } from '../../../services/guildJobScheduler.ts';
 
@@ -43,7 +42,6 @@ export interface LavalinkConfigSlice {
 	readonly notifier: {
 		readonly debounceMs: number;
 		readonly progressTickMs: number;
-		readonly cardProgressStepMs: number;
 		readonly operationTimeoutMs: number;
 	};
 	readonly playback: {
@@ -63,8 +61,7 @@ export const DEFAULT_LAVALINK_CONFIG: LavalinkConfigSlice = {
 	dashboardUrl: null,
 	notifier: {
 		debounceMs: 300,
-		progressTickMs: 5_000,
-		cardProgressStepMs: 30_000,
+		progressTickMs: 15_000,
 		operationTimeoutMs: 20_000
 	},
 	playback: {
@@ -101,7 +98,6 @@ export interface LavalinkDeps {
 	readonly client: Client;
 	readonly redisStore: RedisStore;
 	readonly shardInfo: LavalinkShardInfo | undefined;
-	readonly nowPlayingCards: NowPlayingCardStore;
 	readonly playerStatePublishTracker: PlayerStatePublishTracker;
 	readonly relatedFetchInFlight: Map<string, Promise<Track | null>>;
 }

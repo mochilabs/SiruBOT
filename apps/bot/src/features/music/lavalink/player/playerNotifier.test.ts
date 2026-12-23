@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { setConfigForTesting } from '../../../../lib/config.ts';
 import { makeTestConfig } from '../../../../lib/config.testing.ts';
-import { AttachmentBuilder, Collection, MessagePayload, type ChatInputCommandInteraction, type Message } from 'discord.js';
+import type { ChatInputCommandInteraction, Message } from 'discord.js';
 import type { CustomPlayer } from './customPlayer.ts';
 import { DEFAULT_LAVALINK_CONFIG } from '../deps.ts';
 import { PlayerNotifier } from './playerNotifier.ts';
@@ -14,9 +14,6 @@ const mocks = vi.hoisted(() => ({
 	send: vi.fn(),
 	guild: vi.fn(),
 	pinned: vi.fn(),
-	cached: vi.fn(),
-	render: vi.fn(),
-	clear: vi.fn(),
 	edits: vi.fn(),
 	logger: { debug: vi.fn(), trace: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }));
@@ -34,21 +31,13 @@ const deps = {
 	guildService: { getGuild: mocks.guild },
 	client: { channels: { cache: new Map([['channel', { isSendable: () => true, send: mocks.send }]]) } }
 } as never;
-vi.mock('./nowPlayingCard.ts', () => ({
-	getCachedNowPlayingCard: mocks.cached,
-	getDisplayNowPlayingCard: mocks.cached,
-	getNowPlayingCardKey: (player: CustomPlayer) => player.queue.current?.info.identifier ?? null,
-	resolveNowPlayingCard: mocks.render,
-	clearNowPlayingCard: mocks.clear
-}));
 vi.mock('../../discord/views/controller.ts', () => ({
-	controllerView: ({ player, volume, nowPlayingCardUrl }: { player: CustomPlayer; volume: number; nowPlayingCardUrl?: string }) => {
+	controllerView: ({ player, volume }: { player: CustomPlayer; volume: number }) => {
 		const snapshot = {
 			track: player.queue.current?.info.identifier,
 			paused: player.paused,
 			second: Math.floor(player.position / 1000),
-			volume,
-			nowPlayingCardUrl
+			volume
 		};
 		return { toJSON: () => snapshot };
 	}
@@ -58,21 +47,8 @@ interface TestMessage {
 	id: string;
 	editable: boolean;
 	deletable: boolean;
-	attachments: Collection<string, { id: string; name: string }>;
 	edit: Mock;
 	delete: Mock;
-}
-
-function applyAttachments(result: TestMessage, payload: { files: AttachmentBuilder[]; attachments?: { id: string }[] }) {
-	const target = { client: { options: {} } } as unknown as Message;
-	const body = new MessagePayload(target, { files: payload.files, attachments: payload.attachments?.map((file) => ({ ...file })) }).resolveBody()
-		.body!;
-	const keptIds = new Set('attachments' in body ? body.attachments?.map((file: any) => file.id) : []);
-	result.attachments = result.attachments.filter((file) => keptIds.has(file.id));
-	for (const file of payload.files) {
-		const id = `attachment-${file.name}`;
-		result.attachments.set(id, { id, name: file.name! });
-	}
 }
 
 function message(id: string): TestMessage {
@@ -80,16 +56,12 @@ function message(id: string): TestMessage {
 		id,
 		editable: true,
 		deletable: true,
-		attachments: new Collection(),
 		edit: vi.fn(),
 		delete: vi.fn().mockResolvedValue(undefined)
 	};
-	result.edit.mockImplementation(async (payload: { files: AttachmentBuilder[]; attachments?: { id: string }[] }) => {
+	result.edit.mockImplementation(async (payload: unknown) => {
 		mocks.edits(id, payload);
-		const clone = message(id);
-		clone.attachments = new Collection(result.attachments);
-		applyAttachments(clone, payload);
-		return clone as unknown as Message;
+		return message(id) as unknown as Message;
 	});
 	return result;
 }
@@ -112,16 +84,6 @@ function pending<T>() {
 	return { promise, resolve };
 }
 
-function card(trackKey = 'a') {
-	return {
-		filename: 'card.png',
-		url: 'attachment://card.png',
-		fresh: false,
-		trackKey,
-		file: new AttachmentBuilder(Buffer.from('card'), { name: 'card.png' })
-	};
-}
-
 beforeEach(() => setConfigForTesting(makeTestConfig()));
 afterEach(() => setConfigForTesting(null));
 
@@ -130,42 +92,15 @@ describe('non-blocking player notifications', () => {
 		vi.resetAllMocks();
 		mocks.guild.mockResolvedValue({ enableController: true, volume: 10 });
 		mocks.pinned.mockResolvedValue(null);
-		mocks.cached.mockReturnValue(null);
-		mocks.render.mockResolvedValue(null);
 		let sequence = 0;
-		mocks.send.mockImplementation(async (payload: { files: AttachmentBuilder[] }) => {
-			const result = message(`message-${++sequence}`);
-			applyAttachments(result, payload);
-			return result;
-		});
+		mocks.send.mockImplementation(async () => message(`message-${++sequence}`));
 	});
 	afterEach(() => {
 		vi.useRealTimers();
 	});
 
-	it('sends the basic controller while the image is still pending, then attaches it', async () => {
+	it('finishes a deferred slash reply without fetching the reply again', async () => {
 		mocks.pinned.mockResolvedValue('channel');
-		const rendering = pending<ReturnType<typeof card> | null>();
-		mocks.render.mockReturnValue(rendering.promise);
-		const current = player();
-		await new PlayerNotifier(deps).sendController(current);
-		expect(mocks.send).toHaveBeenCalledTimes(1);
-		expect(mocks.send.mock.calls[0]![0].files).toEqual([]);
-		expect(current.messageId).toBe('message-1');
-		expect(mocks.edits).not.toHaveBeenCalled();
-		current.paused = true;
-		mocks.cached.mockReturnValue(card());
-		rendering.resolve(card());
-		await vi.waitFor(() => expect(mocks.edits).toHaveBeenCalledTimes(1));
-		const payload = mocks.edits.mock.calls[0]![1];
-		expect(payload.components[0].toJSON().paused).toBe(true);
-		expect(payload.files).toHaveLength(1);
-		expect(current.controller?.attachments.size).toBe(1);
-	});
-
-	it('finishes a deferred slash reply without waiting for the card or fetching the reply again', async () => {
-		mocks.pinned.mockResolvedValue('channel');
-		mocks.render.mockReturnValue(pending().promise);
 		const editReply = vi.fn().mockResolvedValue(message('slash'));
 		const interaction = { deferred: true, replied: false, editReply, reply: vi.fn(), fetchReply: vi.fn(), channelId: 'channel' };
 		await new PlayerNotifier(deps).sendController(player(), interaction as unknown as ChatInputCommandInteraction);
@@ -198,25 +133,9 @@ describe('non-blocking player notifications', () => {
 		expect(interaction.fetchReply).not.toHaveBeenCalled();
 	});
 
-	it('attaches a prepared card to a new message without starting another render', async () => {
-		mocks.pinned.mockResolvedValue('channel');
-		mocks.cached.mockReturnValue(card());
-		await new PlayerNotifier(deps).sendController(player());
-		expect(mocks.send.mock.calls[0]![0].files).toHaveLength(1);
-		expect(mocks.render).not.toHaveBeenCalled();
-	});
-
-	it('does not render a card for controllers outside the configured channel', async () => {
-		mocks.render.mockReturnValue(pending<ReturnType<typeof card> | null>().promise);
-		await new PlayerNotifier(deps).sendController(player());
-		expect(mocks.render).not.toHaveBeenCalled();
-		expect(mocks.send.mock.calls[0]![0].files).toEqual([]);
-	});
-
-	it('skips unchanged updates while sharing one pending image refresh', async () => {
+	it('skips edits when nothing on screen changed', async () => {
 		mocks.pinned.mockResolvedValue('channel');
 		vi.useFakeTimers();
-		mocks.render.mockReturnValue(pending().promise);
 		const notifier = new PlayerNotifier(deps);
 		const current = player();
 		await notifier.sendController(current);
@@ -225,7 +144,6 @@ describe('non-blocking player notifications', () => {
 			await vi.advanceTimersByTimeAsync(300);
 		}
 		expect(mocks.edits).not.toHaveBeenCalled();
-		expect(mocks.render).toHaveBeenCalledTimes(1);
 		Object.defineProperty(current, 'position', { value: 1000 });
 		notifier.updateController(current);
 		await vi.advanceTimersByTimeAsync(300);
@@ -269,59 +187,6 @@ describe('non-blocking player notifications', () => {
 		expect(mocks.edits.mock.calls[0]![1].components[0].toJSON().paused).toBe(true);
 	});
 
-	it('does not re-upload a cached attachment on every update', async () => {
-		mocks.pinned.mockResolvedValue('channel');
-		vi.useFakeTimers();
-		const notifier = new PlayerNotifier(deps);
-		const current = player();
-		await notifier.sendController(current);
-		mocks.cached.mockReturnValue(card());
-		notifier.updateController(current);
-		await vi.advanceTimersByTimeAsync(300);
-		expect(mocks.edits.mock.calls[0]![1].files).toHaveLength(1);
-		Object.defineProperty(current, 'position', { value: 1000 });
-		notifier.updateController(current);
-		await vi.advanceTimersByTimeAsync(300);
-		expect(mocks.edits.mock.calls[1]![1].files).toEqual([]);
-		expect(current.controller?.attachments.size).toBe(1);
-		expect(current.controller?.attachments.first()?.name).toBe('card.png');
-	});
-
-	it('replaces the previous track attachment instead of accumulating cards in a pinned message', async () => {
-		mocks.pinned.mockResolvedValue('channel');
-		vi.useFakeTimers();
-		mocks.cached.mockReturnValue(card());
-		const notifier = new PlayerNotifier(deps);
-		const current = player();
-		await notifier.sendController(current);
-		current.queue.current!.info.identifier = 'b';
-		mocks.cached.mockReturnValue({
-			...card('b'),
-			filename: 'next.png',
-			url: 'attachment://next.png',
-			file: new AttachmentBuilder(Buffer.from('next'), { name: 'next.png' })
-		});
-		notifier.updateController(current);
-		await vi.advanceTimersByTimeAsync(300);
-		expect(current.controller?.attachments.size).toBe(1);
-		expect(current.controller?.attachments.first()?.name).toBe('next.png');
-	});
-
-	it('does not restore a deleted controller when its old card finishes', async () => {
-		mocks.pinned.mockResolvedValue('channel');
-		const rendering = pending<ReturnType<typeof card> | null>();
-		mocks.render.mockReturnValue(rendering.promise);
-		const notifier = new PlayerNotifier(deps);
-		const current = player();
-		await notifier.sendController(current);
-		await notifier.deleteController(current);
-		mocks.cached.mockReturnValue(card());
-		rendering.resolve(card());
-		await new Promise((resolve) => setTimeout(resolve, 0));
-		expect(current.controller).toBeNull();
-		expect(mocks.edits).not.toHaveBeenCalled();
-	});
-
 	it('does not revive a controller after deletion while the send is in flight', async () => {
 		const posting = pending<TestMessage>();
 		mocks.send.mockReturnValue(posting.promise);
@@ -335,7 +200,6 @@ describe('non-blocking player notifications', () => {
 		await result;
 		expect(stale.delete).toHaveBeenCalledTimes(1);
 		expect(current.messageId).toBeNull();
-		expect(mocks.render).not.toHaveBeenCalled();
 	});
 
 	it('skips queued controller sends after the player is destroyed', async () => {
@@ -351,28 +215,6 @@ describe('non-blocking player notifications', () => {
 		await Promise.all([first, second]);
 		expect(mocks.send).toHaveBeenCalledTimes(1);
 		expect(current.messageId).toBeNull();
-	});
-
-	it('does not start another image request after a pending edit finishes on a destroyed player', async () => {
-		vi.useFakeTimers();
-		mocks.pinned.mockResolvedValue('channel');
-		const rendering = pending<ReturnType<typeof card> | null>();
-		mocks.render.mockReturnValue(rendering.promise);
-		const editing = pending<TestMessage>();
-		const notifier = new PlayerNotifier(deps);
-		const current = player();
-		await notifier.sendController(current);
-		expect(mocks.render).toHaveBeenCalledTimes(1);
-		(current.controller!.edit as Mock).mockReturnValue(editing.promise);
-		Object.defineProperty(current, 'position', { value: 1000 });
-		notifier.updateController(current);
-		await vi.advanceTimersByTimeAsync(300);
-		await notifier.onPlayerDestroy(current);
-		editing.resolve(message('message-1'));
-		rendering.resolve(null);
-		await vi.advanceTimersByTimeAsync(0);
-		expect(mocks.render).toHaveBeenCalledTimes(1);
-		expect(current.controller).toBeNull();
 	});
 
 	it('recreates a missing pinned controller without blocking the next queued update', async () => {
@@ -412,31 +254,6 @@ describe('non-blocking player notifications', () => {
 		await vi.advanceTimersByTimeAsync(0);
 		expect(mocks.send).toHaveBeenCalledTimes(1);
 		expect(current.messageId).toBeNull();
-	});
-
-	it('does not attach an old card after the current track changes', async () => {
-		mocks.pinned.mockResolvedValue('channel');
-		const rendering = pending<ReturnType<typeof card> | null>();
-		mocks.render.mockReturnValue(rendering.promise);
-		const current = player();
-		await new PlayerNotifier(deps).sendController(current);
-		current.queue.current!.info.identifier = 'b';
-		mocks.cached.mockReturnValue(card());
-		rendering.resolve(card());
-		await new Promise((resolve) => setTimeout(resolve, 0));
-		expect(mocks.edits).not.toHaveBeenCalled();
-	});
-
-	it('hydrates an explicitly requested controller even when automatic controllers are disabled', async () => {
-		mocks.pinned.mockResolvedValue('channel');
-		mocks.guild.mockResolvedValue({ enableController: false, volume: 10 });
-		const rendering = pending<ReturnType<typeof card> | null>();
-		mocks.render.mockReturnValue(rendering.promise);
-		const interaction = { deferred: true, editReply: vi.fn().mockResolvedValue(message('slash')), channelId: 'channel' };
-		await new PlayerNotifier(deps).sendController(player(), interaction as unknown as ChatInputCommandInteraction);
-		mocks.cached.mockReturnValue(card());
-		rendering.resolve(card());
-		await vi.waitFor(() => expect(mocks.edits).toHaveBeenCalledTimes(1));
 	});
 
 	it('runs a queued send before further updates even while updates keep arriving', async () => {

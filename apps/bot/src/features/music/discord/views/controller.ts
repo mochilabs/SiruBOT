@@ -1,12 +1,10 @@
 import {
 	createContainer,
-	createSeparator,
 	createThumbnail,
 	emoji,
 	emojiProgressBar,
 	formatTime,
 	formatTimeToKorean,
-	formatTrack,
 	removeEmojis,
 	volumeToEmoji
 } from '@sirubot/utils';
@@ -14,8 +12,6 @@ import {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
-	MediaGalleryBuilder,
-	MediaGalleryItemBuilder,
 	SectionBuilder,
 	StringSelectMenuBuilder,
 	StringSelectMenuOptionBuilder,
@@ -33,11 +29,6 @@ import { chapterPickValue, currentChapter, currentChapterIndex } from '../../lav
 import { truncateText } from '../../../../lib/text.ts';
 
 const MAX_TRACK_URL_LENGTH = 70;
-
-const QUEUE_PREVIEW_COUNT = 5;
-
-/** The now-playing card lists this many upcoming tracks itself. */
-const CARD_NEXT_TRACK_COUNT = 3;
 
 /** 디스코드 셀렉트 메뉴 옵션 상한 */
 const CHAPTER_OPTION_LIMIT = 25;
@@ -78,144 +69,67 @@ function chapterSelectRow(player: CustomPlayer): ActionRowBuilder<StringSelectMe
 	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
 }
 
-type controllerViewProps = {
+interface ControllerViewProps {
 	player: CustomPlayer;
 	volume?: number;
-	nowPlayingCardUrl?: string;
-	panel?: boolean;
-};
-
-const queueViewCustomId = controllerId.encode('queueView');
-
-export function controllerView({ player, volume, nowPlayingCardUrl, panel = false }: controllerViewProps) {
-	const containerComponent = createContainer();
-
-	const current = nowPlayingTrack(player);
-	const queuedTracks = getUserQueuedTracks(player);
-	const queueCount = queuedTracks.length;
-
-	const statusLabel = current ? (current.info.isStream ? '실시간으로 재생 중' : player.paused ? '일시정지됨' : '재생 중') : null;
-	// lavalink-client가 voiceChannelId를 비우는 순간에도 라벨이 유지되도록 options.voiceChannelId를 fallback으로 쓴다.
-	const voiceChannelId = player.voiceChannelId ?? player.options?.voiceChannelId;
-	const playbackLabel = current && voiceChannelId && statusLabel ? `-# <#${voiceChannelId}> 에서 ${statusLabel}` : null;
-
-	const trackLines = buildTrackDisplay(player, current, { progressEmoji: !nowPlayingCardUrl });
-	const nowplayingTextDisplay = new TextDisplayBuilder().setContent([...(playbackLabel ? [playbackLabel] : []), ...trackLines].join('\n'));
-
-	const prevButton = new ButtonBuilder()
-		.setCustomId(controllerId.encode('prev'))
-		.setEmoji(emoji('arrow_back'))
-		.setDisabled(player.queue.previous.length === 0);
-
-	const pauseButton = new ButtonBuilder()
-		.setCustomId(player.paused ? controllerId.encode('resume') : controllerId.encode('pause'))
-		.setEmoji(player.paused ? emoji('play') : emoji('pause'));
-
-	const nextButton = new ButtonBuilder()
-		.setCustomId(controllerId.encode('next'))
-		.setEmoji(emoji('arrow_forward'))
-		.setDisabled(player.queue.tracks.length === 0);
-
-	const stopButton = new ButtonBuilder().setCustomId(controllerId.encode('stop')).setEmoji(emoji('stop'));
-
-	const repeatButton = new ButtonBuilder()
-		.setCustomId(controllerId.encode('repeat', { mode: nextRepeatMode(player.repeatMode) }))
-		.setEmoji(repeatEmoji(player.repeatMode));
-
-	const primaryComponents: ButtonBuilder[] = [prevButton, pauseButton, nextButton, stopButton, repeatButton];
-	const controlActionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
-		primaryComponents.map((button) => {
-			return button.setStyle(ButtonStyle.Secondary);
-		})
-	);
-
-	const secondaryActionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
-		new ButtonBuilder()
-			.setCustomId(controllerId.encode('volume', { direction: 'down' }))
-			.setEmoji(emoji('volume_down'))
-			.setStyle(ButtonStyle.Secondary),
-		new ButtonBuilder()
-			.setCustomId(controllerId.encode('volume', { direction: 'up' }))
-			.setEmoji(emoji('volume_up'))
-			.setStyle(ButtonStyle.Secondary),
-		new ButtonBuilder()
-			.setCustomId(controllerId.encode('shuffle'))
-			.setEmoji(emoji('shuffle'))
-			.setStyle(ButtonStyle.Secondary)
-			.setDisabled(queueCount < 2),
-		new ButtonBuilder().setCustomId(controllerId.encode('autoplay')).setEmoji(emoji('sparkle')).setStyle(ButtonStyle.Secondary),
-		new ButtonBuilder()
-			.setCustomId(controllerId.encode('favorite'))
-			.setEmoji(emoji('heart'))
-			.setStyle(ButtonStyle.Secondary)
-			.setDisabled(!current)
-	);
-
-	const utilityRows: ActionRowBuilder<ButtonBuilder | StringSelectMenuBuilder>[] = [secondaryActionRow];
-	const chapterRow = chapterSelectRow(player);
-	if (chapterRow) utilityRows.push(chapterRow);
-	if (nowPlayingCardUrl) {
-		const gallery = new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(nowPlayingCardUrl));
-		containerComponent.addMediaGalleryComponents(gallery);
-	} else if (current?.info.artworkUrl) {
-		const titleSection = new SectionBuilder().addTextDisplayComponents(nowplayingTextDisplay);
-		titleSection.setThumbnailAccessory(createThumbnail(current.info.artworkUrl));
-		containerComponent.addSectionComponents(titleSection);
-	} else {
-		containerComponent.addTextDisplayComponents(nowplayingTextDisplay);
-	}
-
-	containerComponent.addActionRowComponents(controlActionRow);
-	for (const utilityRow of utilityRows) {
-		containerComponent.addActionRowComponents(utilityRow);
-	}
-
-	if (nowPlayingCardUrl) {
-		// The card already carries node, volume, requester, filters and the next tracks, so no text footer here.
-		if (queueCount > CARD_NEXT_TRACK_COUNT) containerComponent.addActionRowComponents(queueViewRow());
-	} else {
-		if (queueCount > 0) {
-			containerComponent.addTextDisplayComponents(
-				new TextDisplayBuilder().setContent(
-					`-# ${emoji('scroll')} 대기열 ${queueCount}곡 (${formatTimeToKorean(remainingUntilQueueEnd(player, queuedTracks) / 1000)} 남음)`
-				)
-			);
-			// divider 없는 SeparatorBuilder만 spacing과 함께 여백을 만든다.
-			containerComponent.addSeparatorComponents(createSeparator().setDivider(false));
-
-			const previewLines = queuedTracks.slice(0, QUEUE_PREVIEW_COUNT).map((track, index) => {
-				const title = formatTrack(track, { showLength: false, titleLength: { maxLength: 60 } });
-				return `-# ${index + 1}. ${title}`;
-			});
-			const preview = [new TextDisplayBuilder().setContent(previewLines.join('\n'))];
-			if (queueCount > QUEUE_PREVIEW_COUNT) {
-				preview.push(new TextDisplayBuilder().setContent(`-# 외 ${queueCount - QUEUE_PREVIEW_COUNT}곡 더`));
-			}
-			containerComponent.addTextDisplayComponents(...preview);
-			containerComponent.addSeparatorComponents(createSeparator().setDivider(false));
-
-			if (queueCount > QUEUE_PREVIEW_COUNT) containerComponent.addActionRowComponents(queueViewRow());
-		}
-		const footerSegments = buildFooterSegments(player, volume);
-		const activeFilters = describeFilterState(player.filterState);
-		if (activeFilters) footerSegments.push(activeFilters);
-		if (panel) footerSegments.push(...buildPanelStatusSegments(player));
-		const requesterMention = current ? footerRequesterMention(current) : null;
-		if (requesterMention) {
-			footerSegments.push(requesterMention);
-		}
-		containerComponent.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${footerSegments.join(' ')}`));
-	}
-	return containerComponent;
+	autoplay?: boolean;
 }
 
-function queueViewRow(): ActionRowBuilder<ButtonBuilder> {
-	const viewQueueButton = new ButtonBuilder()
-		.setCustomId(queueViewCustomId)
-		.setLabel('대기열 보기')
-		.setEmoji(emoji('scroll'))
-		.setStyle(ButtonStyle.Secondary);
-	return new ActionRowBuilder<ButtonBuilder>().addComponents(viewQueueButton);
+export function controllerView({ player, volume, autoplay = false }: ControllerViewProps) {
+	const container = createContainer();
+	const current = nowPlayingTrack(player);
+	const titleText = new TextDisplayBuilder().setContent([playbackLine(player, current), ...trackLines(player, current)].filter(Boolean).join('\n'));
+
+	if (current?.info.artworkUrl) {
+		container.addSectionComponents(
+			new SectionBuilder().addTextDisplayComponents(titleText).setThumbnailAccessory(createThumbnail(current.info.artworkUrl))
+		);
+	} else {
+		container.addTextDisplayComponents(titleText);
+	}
+	container.addTextDisplayComponents(
+		new TextDisplayBuilder().setContent([progressLine(player, current), ...stateLines(player, volume, autoplay)].filter(Boolean).join('\n'))
+	);
+
+	container.addActionRowComponents(playbackRow(player), soundRow(player, current));
+	const chapterRow = chapterSelectRow(player);
+	if (chapterRow) container.addActionRowComponents(chapterRow);
+	container.addActionRowComponents(queueRow());
+	return container;
+}
+
+const iconButton = (customId: string, icon: string) => new ButtonBuilder().setCustomId(customId).setEmoji(icon).setStyle(ButtonStyle.Secondary);
+
+function playbackRow(player: CustomPlayer): ActionRowBuilder<ButtonBuilder> {
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(
+		iconButton(controllerId.encode('prev'), emoji('arrow_back')).setDisabled(player.queue.previous.length === 0),
+		player.paused ? iconButton(controllerId.encode('resume'), emoji('play')) : iconButton(controllerId.encode('pause'), emoji('pause')),
+		iconButton(controllerId.encode('next'), emoji('arrow_forward')).setDisabled(player.queue.tracks.length === 0),
+		iconButton(controllerId.encode('stop'), emoji('stop')),
+		iconButton(controllerId.encode('repeat', { mode: nextRepeatMode(player.repeatMode) }), repeatEmoji(player.repeatMode))
+	);
+}
+
+function soundRow(player: CustomPlayer, current: Track | null): ActionRowBuilder<ButtonBuilder> {
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(
+		iconButton(controllerId.encode('volume', { direction: 'down' }), emoji('volume_down')),
+		iconButton(controllerId.encode('volume', { direction: 'up' }), emoji('volume_up')),
+		iconButton(controllerId.encode('shuffle'), emoji('shuffle')).setDisabled(getUserQueuedTracks(player).length < 2),
+		iconButton(controllerId.encode('autoplay'), emoji('sparkle')),
+		iconButton(controllerId.encode('favorite'), emoji('heart')).setDisabled(!current)
+	);
+}
+
+function queueRow(): ActionRowBuilder<ButtonBuilder> {
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(iconButton(controllerId.encode('queueView'), emoji('scroll')).setLabel('대기열'));
+}
+
+function playbackLine(player: CustomPlayer, current: Track | null): string | null {
+	// lavalink-client가 voiceChannelId를 비우는 순간에도 줄이 유지되도록 options.voiceChannelId를 대신 써요.
+	const voiceChannelId = player.voiceChannelId ?? player.options?.voiceChannelId;
+	if (!current || !voiceChannelId) return null;
+	const status = current.info.isStream ? '실시간으로 재생 중' : player.paused ? '일시정지됨' : '재생 중';
+	return `-# <#${voiceChannelId}>에서 ${status}`;
 }
 
 /**
@@ -231,65 +145,48 @@ function buildEpisodeLine(player: Player): string | null {
 	return `-# ${emoji('chapter_l')} ${chapter.name} (${start}~${end})`;
 }
 
-export function buildTrackDisplay(player: Player, track: Track | null, options: { progressEmoji?: boolean } = {}): string[] {
-	const contents = [];
-	if (!track) {
-		contents.push(`### 재생 중인 음악이 없어요.`);
-		return contents;
-	}
-
-	// 타이틀에 원본 링크를 되살린다 — 마크다운 제한에 안 걸리게 짧은 URL일 때만 건다.
-	const trackTitle = removeEmojis(track.info.title);
-	const hasValidUrl = track.info.uri && track.info.uri.length <= MAX_TRACK_URL_LENGTH;
-	contents.push(`### **${hasValidUrl ? `[${trackTitle}](${track.info.uri})` : trackTitle}**`);
-	// 신청자 멘션·추천곡 인디케이터는 footer로 옮겼고, 여기서는 채팅 TTS 라벨만 남긴다.
-	const requesterId = track.requester && typeof track.requester === 'object' ? (track.requester as Record<string, unknown>).id : undefined;
-	const requesterLabel = requesterId === TTS_CLIP_REQUESTER_ID ? '채팅 TTS' : null;
-	contents.push(requesterLabel ? `-# ${emoji('artist_l')} ${track.info.author} ${requesterLabel}` : `-# ${emoji('artist_l')} ${track.info.author}`);
-
-	// 챕터(에피소드) 표시
-	const episode = buildEpisodeLine(player);
-	if (episode) contents.push(episode);
-
-	// 진행 정보 — 재생 상태 라벨은 controllerView에서 트랙 줄 위에 붙인다.
-	if (track.info.isStream) {
-		// 라이브는 길이가 없어 진행바·타임이 무의미 — 라이브 표시만 남긴다.
-		contents.push(`-# ${emoji('radio_wave')} 라이브`);
-	} else {
-		// The bar precedes the elapsed/total time, matching the compact controller layout.
-		const progressText = options.progressEmoji ? `${emojiProgressBar((player.position ?? 0) / (track.info.duration || 1))} ` : '';
-		contents.push(`-# ${progressText}(${formatTime((player.position ?? 0) / 1000)} / ${formatTime(track.info.duration / 1000)})`);
-	}
-
-	return contents;
+function trackLines(player: Player, track: Track | null): (string | null)[] {
+	if (!track) return ['### 재생 중인 곡이 없어요'];
+	const title = removeEmojis(track.info.title);
+	const linkable = track.info.uri && track.info.uri.length <= MAX_TRACK_URL_LENGTH;
+	return [
+		`### ${linkable ? `[${title}](${track.info.uri})` : title}`,
+		[track.info.author, requesterLabel(track)].filter(Boolean).join(' · '),
+		buildEpisodeLine(player)
+	];
 }
 
-/** footer용 신청자·추천곡 인디케이터 — 사람이 신청한 곡은 멘션, 추천곡은 sparkle 라벨, 채팅 TTS 센티널은 null. */
-function footerRequesterMention(track: Track): string | null {
-	const requester = track.requester;
-	const id = requester && typeof requester === 'object' ? (requester as Record<string, unknown>).id : undefined;
+function requesterLabel(track: Track): string | null {
+	const id = (track.requester as { id?: string } | undefined)?.id;
 	if (id === RELATED_TRACK_REQUESTER_ID) return `${emoji('sparkle')} 추천 곡`;
-	if (typeof id !== 'string' || !id || id === TTS_CLIP_REQUESTER_ID) return null;
-	return `${emoji('user')} <@${id}>`;
+	if (id === TTS_CLIP_REQUESTER_ID) return '채팅 TTS';
+	return id ? `신청 <@${id}>` : null;
 }
 
-/** Footer segments: 음성 서버(node), 볼륨. */
-export function buildFooterSegments(player: Player, volume?: number): string[] {
-	const segments = [`${emoji('radio_wave')} ${player.node.id}`];
-	if (volume !== undefined) {
-		segments.push(`${volumeToEmoji(volume)} ${volume}%`);
-	} else if (player.volume !== undefined) {
-		segments.push(`${volumeToEmoji(player.volume)} ${player.volume}%`);
-	}
-	return segments;
+function progressLine(player: Player, track: Track | null): string | null {
+	if (!track) return null;
+	if (track.info.isStream) return `-# ${emoji('radio_wave')} 라이브`;
+	const position = player.position ?? 0;
+	return `-# ${emojiProgressBar(position / (track.info.duration || 1))} (${formatTime(position / 1000)} / ${formatTime(track.info.duration / 1000)})`;
 }
 
-/** 패널 전용 재생 상태 요약 — 반복 모드·일시정지·큐 길이를 footer에 덧붙인다. */
-export function buildPanelStatusSegments(player: Player): string[] {
-	const segments: string[] = [];
-	if (player.repeatMode && player.repeatMode !== 'off') {
-		segments.push(`${repeatEmoji(player.repeatMode)} ${player.repeatMode === 'track' ? '한 곡 반복' : '전체 반복'}`);
-	}
-	if (player.paused) segments.push(`${emoji('pause')} 일시정지`);
-	return segments;
+const REPEAT_STATUS = { off: '반복 꺼짐', track: '한 곡 반복', queue: '전체 반복' } as const;
+
+function stateLines(player: CustomPlayer, volume: number | undefined, autoplay: boolean): string[] {
+	const queued = getUserQueuedTracks(player);
+	const queueText =
+		queued.length > 0
+			? `대기열 ${queued.length}곡 (${formatTimeToKorean(remainingUntilQueueEnd(player, queued) / 1000)} 남음)`
+			: '대기열 비어 있음';
+	const level = volume ?? player.volume ?? 0;
+	const repeatMode = player.repeatMode ?? 'off';
+	const sound = [
+		`${volumeToEmoji(level)} ${level}%`,
+		`${emoji('sparkle')} 자동재생 ${autoplay ? '켜짐' : '꺼짐'}`,
+		describeFilterState(player.filterState)
+	];
+	return [
+		`-# ${emoji('scroll')} ${queueText} · ${repeatEmoji(repeatMode)} ${REPEAT_STATUS[repeatMode]}`,
+		`-# ${sound.filter(Boolean).join(' · ')}`
+	];
 }
