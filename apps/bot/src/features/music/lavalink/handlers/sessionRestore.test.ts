@@ -358,3 +358,54 @@ describe('resume of a player the client still holds', () => {
 		expect(player.paused).toBe(paused);
 	});
 });
+
+describe('resume of a saved player after a bot restart', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	async function resumeWith(serverTrack: Track, queue: { current: Track; tracks: Track[] }) {
+		const { manager, node, engine, queueStore, saved } = setup();
+		await queueStore.set(GUILD_ID, { ...queue, previous: [] });
+		Object.assign(container.mixerService, { ensureMixerFilter: vi.fn(async () => undefined), getState: vi.fn(async () => null) });
+		Object.assign(container, { redisStore: { getQueueStore: () => ({ get: async () => queueStore.get(GUILD_ID) }) } });
+		const lavalinkPlayer = {
+			guildId: GUILD_ID,
+			track: serverTrack,
+			volume: 100,
+			paused: false,
+			voice: { token: 'test', endpoint: 'localhost', sessionId: 'discord-session' },
+			filters: {},
+			state: { time: Date.now(), position: 30_000, connected: true, ping: 1 }
+		};
+		await engine.resumeSinglePlayer(node, lavalinkPlayer as never, { get: vi.fn(async () => saved) } as never, Date.now());
+		const restored = manager.getPlayer(GUILD_ID)!.queue;
+		return {
+			current: restored.current?.info.identifier,
+			tracks: restored.tracks.map((entry) => entry.info?.identifier),
+			previous: restored.previous.map((entry) => entry.info.identifier)
+		};
+	}
+
+	it('keeps the whole queue when the current song is queued again later', async () => {
+		await expect(resumeWith(track('a'), { current: track('a'), tracks: [track('b'), track('c'), track('a'), track('d')] })).resolves.toEqual({
+			current: 'a',
+			tracks: ['b', 'c', 'a', 'd'],
+			previous: []
+		});
+	});
+
+	it('moves to the song the server advanced to while the bot was away', async () => {
+		await expect(resumeWith(track('b'), { current: track('a'), tracks: [track('b'), track('c')] })).resolves.toEqual({
+			current: 'b',
+			tracks: ['c'],
+			previous: ['a']
+		});
+	});
+
+	it('does not drop the songs in front of the one the server is playing', async () => {
+		await expect(resumeWith(track('c'), { current: track('a'), tracks: [track('b'), track('c'), track('d')] })).resolves.toEqual({
+			current: 'c',
+			tracks: ['b', 'd'],
+			previous: ['a']
+		});
+	});
+});
