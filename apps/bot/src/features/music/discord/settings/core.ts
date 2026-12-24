@@ -49,6 +49,9 @@ export function buildMusicSubNav(current: MusicSubpage): StringSelectMenuBuilder
 		.addOptions(MUSIC_SUBPAGE_OPTIONS.map((option) => ({ ...option, default: option.value === current })));
 }
 
+/** 고정 패널이 없거나 봇에서 기능을 꺼 두면 눌러도 바뀌는 게 없어서 보여주지 않아요. */
+export const canUsePanelLyrics = (guild: Pick<Guild, 'panelChannelId'>): boolean => Boolean(guild.panelChannelId) && getConfig().notifier.panelLyrics;
+
 export const coreActions = {
 	navigate: {
 		mode: ({ interaction }): SettingsScreen => {
@@ -188,6 +191,30 @@ export const coreActions = {
 				new ButtonBuilder()
 					.setEmoji(emoji('repeat'))
 					.setLabel(guild.repeat === 'off' ? '한 곡 반복 켜기' : guild.repeat === 'track' ? '전체 반복 켜기' : '반복 끄기')
+					.setStyle(ButtonStyle.Secondary)
+		}
+	},
+	togglePanelLyrics: {
+		mode: 'music',
+		apply: async ({ guildId, services }) => {
+			const guild = await services.guildService.getGuild(guildId);
+			const enabled = await guildPlayback.setPanelLyrics(services.guildService, guildId, !guild.panelLyrics);
+			const player = services.audio.getPlayer(guildId);
+			if (player) services.lavalink.playerNotifier.updateController(player);
+			return {
+				notice: enabled
+					? `${emoji('success')} 고정 패널에 지금 부르는 가사를 보여드려요. 시간이 맞는 가사가 있는 곡에서만 나와요.`
+					: `${emoji('success')} 고정 패널에서 가사를 숨겼어요.`
+			};
+		},
+		control: {
+			screen: 'music',
+			row: 'toggles',
+			when: canUsePanelLyrics,
+			build: (guild) =>
+				new ButtonBuilder()
+					.setEmoji(emoji('mic'))
+					.setLabel(guild.panelLyrics ? '패널 가사 끄기' : '패널 가사 켜기')
 					.setStyle(ButtonStyle.Secondary)
 		}
 	},

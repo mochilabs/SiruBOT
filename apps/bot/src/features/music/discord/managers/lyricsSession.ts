@@ -61,7 +61,9 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 
 		let result = results[0];
 		let mode: LyricsViewMode = hasTranslation(result) ? 'both' : 'original';
-		const liveLines = current ? parseLiveLines(result.syncedLyrics) : null;
+		// 고정 패널이 이미 가사를 보여주는 채널에서는 같은 수정 제한을 나눠 써서 둘 다 느려져요.
+		const panelShowsLyrics = current !== null && (await container.playerNotifier.showsLyricsIn(interaction.guildId, interaction.channelId ?? ''));
+		const liveLines = current && !panelShowsLyrics ? parseLiveLines(result.syncedLyrics) : null;
 		const trackKey = (t: { info: { identifier: string; uri?: string | null } } | null | undefined) =>
 			t ? `${t.info.identifier}|${t.info.uri ?? ''}` : null;
 		const startKey = trackKey(container.audio.getPlayer(interaction.guildId)?.queue.current);

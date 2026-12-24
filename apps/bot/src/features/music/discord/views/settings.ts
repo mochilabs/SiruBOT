@@ -8,7 +8,7 @@ import { normalizeAnnounceMode } from '../../../../services/guildSettings/playba
 import { isChannelToggleActiveAnywhere, readChannelToggle, resolveChannelToggle } from '../../../../services/guildSettings/types.ts';
 import { settingsId } from '../customIds.ts';
 import { CHAT_TOOL_LABELS, CHAT_TOOLS, chatToolEnabledIn, EMBED_FIX_SITE_LABELS, EMBED_FIX_TRANSLATE_LABELS } from '../settings/chatTools.ts';
-import { buildBackButton, buildMusicSubNav } from '../settings/core.ts';
+import { buildBackButton, buildMusicSubNav, canUsePanelLyrics } from '../settings/core.ts';
 import { SETTINGS_ACTIONS } from '../settings/index.ts';
 import { ANNOUNCE_MODE_LABELS, channelToggleSummary, SPONSORBLOCK_SEGMENTS } from '../settings/labels.ts';
 import {
@@ -67,7 +67,8 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 		back: true,
 		text: (guild) => [
 			`### ${emoji('music_note')} 음악, 재생`,
-			`컨트롤러: ${onOff(guild.enableController)}, 자동재생: ${onOff(guild.related)}, ${repeatStatus(guild.repeat)}`
+			`컨트롤러: ${onOff(guild.enableController)}, 자동재생: ${onOff(guild.related)}, ${repeatStatus(guild.repeat)}`,
+			canUsePanelLyrics(guild) ? `고정 패널 실시간 가사: ${onOff(guild.panelLyrics)}` : null
 		]
 	},
 	audio: {

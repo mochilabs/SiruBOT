@@ -79,6 +79,7 @@ const botEnvSchema = z.object({
 	NOTIFIER_DEBOUNCE_MS: optionalNumber,
 	NOTIFIER_PROGRESS_TICK_MS: optionalNumber,
 	NOTIFIER_OPERATION_TIMEOUT_MS: optionalNumber,
+	NOTIFIER_PANEL_LYRICS: z.string().optional(),
 	CHAT_CONTEXT_TOKEN_BUDGET: optionalNumber
 });
 
@@ -173,6 +174,7 @@ export interface Config {
 		readonly debounceMs: number;
 		readonly progressTickMs: number;
 		readonly operationTimeoutMs: number;
+		readonly panelLyrics: boolean;
 	};
 	readonly playback: {
 		readonly maxConsecutiveErrors: number;
@@ -313,7 +315,8 @@ export function loadConfig(env: RawEnv): Config {
 		notifier: Object.freeze({
 			debounceMs: numberOr(env.NOTIFIER_DEBOUNCE_MS, 300),
 			progressTickMs: numberOr(env.NOTIFIER_PROGRESS_TICK_MS, 15_000),
-			operationTimeoutMs: numberOr(env.NOTIFIER_OPERATION_TIMEOUT_MS, 20_000)
+			operationTimeoutMs: numberOr(env.NOTIFIER_OPERATION_TIMEOUT_MS, 20_000),
+			panelLyrics: (env.NOTIFIER_PANEL_LYRICS ?? '').trim().toLowerCase() === 'true'
 		}),
 		playback: Object.freeze({
 			maxConsecutiveErrors: numberOr(env.MAX_CONSECUTIVE_ERRORS, 3),

@@ -3,6 +3,7 @@ import {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
+	escapeMarkdown,
 	SectionBuilder,
 	StringSelectMenuBuilder,
 	StringSelectMenuOptionBuilder,
@@ -17,6 +18,7 @@ import { playerMenuRow } from './playerMenu.ts';
 import { controllerId } from '../customIds.ts';
 import { RELATED_TRACK_REQUESTER_ID, TTS_CLIP_REQUESTER_ID } from '../../lavalink/requester.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
+import type { PanelLyricFrame } from '../../lavalink/player/lyricCues.ts';
 import { nowPlayingTrack } from '../../lavalink/player/nowPlaying.ts';
 import { chapterPickValue, currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { webPlayerButton } from '../../../../lib/dashboardLink.ts';
@@ -30,6 +32,14 @@ const GAP = '  ';
 const NEXT_TITLE_MAX = 24;
 
 const UP_NEXT_LIMIT = { pinned: 5, normal: 3 };
+
+const LYRIC_MAX = { current: 60, other: 40 };
+
+/**
+ * 고정 패널의 줄마다 정해 둔 컴포넌트 ID예요. 비워 두면 디스코드가 앞에서부터 번호를 매겨서,
+ * 가사 칸이 생길 때 아래 버튼과 메뉴의 번호가 모두 밀려요.
+ */
+const PINNED_ROW_IDS = { playback: 100, sound: 110, chapter: 120, menu: 130, queue: 140 };
 
 /** 디스코드 셀렉트 메뉴 옵션 상한 */
 const CHAPTER_OPTION_LIMIT = 25;
@@ -76,9 +86,11 @@ interface ControllerViewProps {
 	autoplay?: boolean;
 	/** 음악 고정 채널의 패널이에요. 아니면 채팅 사이에 놓이니 작게 그려요. */
 	pinned?: boolean;
+	/** 고정 패널에서만 보여요. */
+	lyric?: PanelLyricFrame | null;
 }
 
-export function controllerView({ player, volume, autoplay = false, pinned = false }: ControllerViewProps) {
+export function controllerView({ player, volume, autoplay = false, pinned = false, lyric = null }: ControllerViewProps) {
 	const container = createContainer();
 	const current = nowPlayingTrack(player);
 	const queued = getUserQueuedTracks(player);
@@ -103,24 +115,48 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 		container.addTextDisplayComponents(status);
 	}
 
+	if (pinned && lyric) container.addTextDisplayComponents(new TextDisplayBuilder().setContent(lyricText(lyric)));
+
 	if (upNext.length > 0) {
 		container.addTextDisplayComponents(
 			new TextDisplayBuilder().setContent(upNextText(upNext.slice(0, pinned ? UP_NEXT_LIMIT.pinned : UP_NEXT_LIMIT.normal)))
 		);
 	}
 
-	container.addActionRowComponents(playbackRow(player));
-	if (pinned) container.addActionRowComponents(soundRow(player, current, autoplay));
 	if (pinned) {
 		const chapterRow = chapterSelectRow(player);
-		if (chapterRow) container.addActionRowComponents(chapterRow);
-		container.addActionRowComponents(playerMenuRow({ pinned, canShuffle: queued.length >= 2, autoplay }));
-		container.addActionRowComponents(pinnedQueueRow(player, queued.length));
+		container.addActionRowComponents(
+			withFixedIds(playbackRow(player), PINNED_ROW_IDS.playback),
+			withFixedIds(soundRow(player, current, autoplay), PINNED_ROW_IDS.sound)
+		);
+		if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, PINNED_ROW_IDS.chapter));
+		container.addActionRowComponents(withFixedIds(playerMenuRow({ pinned, canShuffle: queued.length >= 2, autoplay }), PINNED_ROW_IDS.menu));
+		container.addActionRowComponents(withFixedIds(pinnedQueueRow(player, queued.length), PINNED_ROW_IDS.queue));
 	} else {
+		container.addActionRowComponents(playbackRow(player));
 		const buttons = compactButtons(player, queued.length);
 		if (buttons.length > 0) container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
 	}
 	return container;
+}
+
+function withFixedIds<T extends ButtonBuilder | StringSelectMenuBuilder>(row: ActionRowBuilder<T>, base: number): ActionRowBuilder<T> {
+	row.components.forEach((component, index) => component.setId(base + index + 1));
+	return row.setId(base);
+}
+
+/** 남이 쓴 글이라 꾸밈 기호, 링크, 멘션을 글자 그대로 보여줘요. */
+const lyricLine = (text: string, max: number) => escapeMarkdown(truncateText(text, max), { maskedLink: true }).replaceAll('<', '\\<');
+
+function lyricText({ previous, current, translation, next }: PanelLyricFrame): string {
+	return [
+		`-# ${lyricLine(previous, LYRIC_MAX.other)}`,
+		`**${emoji('music_notes')} ${lyricLine(current, LYRIC_MAX.current)}**`,
+		translation === null ? null : `-# ${lyricLine(translation, LYRIC_MAX.other)}`,
+		`-# ${lyricLine(next, LYRIC_MAX.other)}`
+	]
+		.filter((line) => line !== null)
+		.join('\n');
 }
 
 const iconButton = (customId: string, icon: string) => new ButtonBuilder().setCustomId(customId).setEmoji(icon).setStyle(ButtonStyle.Secondary);

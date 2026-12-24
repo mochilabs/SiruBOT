@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { buildLyricCues, cueIndexAt, lyricFrame, MIN_CUE_MS } from './lyricCues.ts';
+
+const line = (startMs: number, text: string) => ({ startMs, text });
+
+describe('buildLyricCues', () => {
+	it('줄이 아무리 촘촘해도 묶음은 3초 이상 떨어지고 빠지는 줄이 없어요', () => {
+		let seed = 7;
+		const random = () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647;
+		for (const gap of [0, 400, 1_500, 4_000, 12_000]) {
+			let at = 0;
+			const lines = Array.from({ length: 200 }, (_, index) =>
+				line((at += Math.floor(random() * gap * 2)), random() < 0.15 ? '' : `줄 ${index}`)
+			);
+			const cues = buildLyricCues(lines);
+			for (let i = 1; i < cues.length; i++) expect(cues[i]!.startMs - cues[i - 1]!.startMs).toBeGreaterThanOrEqual(MIN_CUE_MS);
+			expect(cues.flatMap((cue) => cue.lines)).toEqual(lines.map((item) => item.text).filter(Boolean));
+		}
+	});
+
+	it('같은 시각의 두 줄은 한 묶음이에요', () => {
+		expect(buildLyricCues([line(1_000, 'Hello'), line(1_000, '안녕'), line(5_000, 'Bye')])).toEqual([
+			{ startMs: 1_000, lines: ['Hello', '안녕'] },
+			{ startMs: 5_000, lines: ['Bye'] }
+		]);
+	});
+
+	it('짧은 빈 줄은 넘기고, 긴 간주와 끝난 뒤는 빈 묶음으로 보여줘요', () => {
+		expect(buildLyricCues([line(0, 'a'), line(3_000, ''), line(6_000, 'b')]).map((cue) => cue.lines)).toEqual([['a'], ['b']]);
+		expect(buildLyricCues([line(0, 'a'), line(1_000, ''), line(30_000, 'b'), line(35_000, '')])).toEqual([
+			{ startMs: 0, lines: ['a'] },
+			{ startMs: 3_000, lines: [] },
+			{ startMs: 30_000, lines: ['b'] },
+			{ startMs: 35_000, lines: [] }
+		]);
+	});
+});
+
+describe('lyricFrame', () => {
+	const cues = buildLyricCues([line(1_000, 'one'), line(2_000, 'two'), line(8_000, 'three')]);
+
+	it('첫 줄 전에는 -1이고, 없는 앞뒤 줄은 음표로 채워요', () => {
+		expect(cueIndexAt(cues, 500)).toBe(-1);
+		expect(lyricFrame(cues, -1, null)).toEqual({ cue: -1, previous: '♪', current: '♪', translation: null, next: 'one' });
+		expect(lyricFrame(cues, 0, null)).toMatchObject({ previous: '♪', current: 'one / two', next: 'three' });
+		expect(lyricFrame(cues, 1, null)).toMatchObject({ previous: 'two', next: '♪' });
+	});
+
+	it('번역이 있는 곡은 번역 없는 줄에서도 자리를 지켜요', () => {
+		const translation = { one: '하나', two: '둘' };
+		expect(lyricFrame(cues, 0, translation).translation).toBe('하나 / 둘');
+		expect(lyricFrame(cues, 1, translation).translation).toBe('♪');
+		expect(lyricFrame(cues, -1, translation).translation).toBe('♪');
+	});
+});

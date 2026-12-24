@@ -2,6 +2,7 @@ import { ButtonStyle } from 'discord.js';
 import { emptyFilterState } from '@sirubot/utils/audioFilters';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
+import type { PanelLyricFrame } from '../../lavalink/player/lyricCues.ts';
 import { chapterWindow, controllerView } from './controller.ts';
 import { playerMenuRow, type PlayerMenuState } from './playerMenu.ts';
 import { autoplayEmoji } from './related.ts';
@@ -83,12 +84,15 @@ function actionRows(json: PlainComponent): PlainComponent[][] {
 	return (json.components ?? []).filter((component) => component.type === 1).map((row) => row.components ?? []);
 }
 
-function controllerJson(options: { player?: CustomPlayer; autoplay?: boolean; pinned?: boolean } = {}): PlainComponent {
+function controllerJson(
+	options: { player?: CustomPlayer; autoplay?: boolean; pinned?: boolean; lyric?: PanelLyricFrame | null } = {}
+): PlainComponent {
 	return controllerView({
 		player: options.player ?? player(),
 		volume: 50,
 		autoplay: options.autoplay,
-		pinned: options.pinned ?? true
+		pinned: options.pinned ?? true,
+		lyric: options.lyric
 	}).toJSON() as unknown as PlainComponent;
 }
 
@@ -322,6 +326,52 @@ describe('controllerView 라벨·타이틀', () => {
 		const json = controllerJson();
 		const repeatButton = actionRows(json)[0]![4] as unknown as Record<string, unknown>;
 		expect(repeatButton.emoji).toEqual({ name: repeatEmoji('off'), animated: false });
+	});
+});
+
+describe('controllerView 실시간 가사 칸', () => {
+	const FRAME: PanelLyricFrame = { cue: 1, previous: '앞 줄', current: '지금 줄', translation: null, next: '다음 줄' };
+
+	beforeEach(() => {
+		vi.resetAllMocks();
+		mocks.queued.mockReturnValue([TRACK, TRACK]);
+		mocks.nowPlaying.mockReturnValue(TRACK);
+		mocks.chapterIndex.mockReturnValue(0);
+	});
+
+	it('고정 패널에서만 곡 정보와 다음 곡 사이에 나와요', () => {
+		const [, lyrics, upNext] = collectTexts(controllerJson({ lyric: FRAME }));
+		expect(lyrics!.split('\n')).toEqual(['-# 앞 줄', expect.stringMatching(/^\*\*.+ 지금 줄\*\*$/), '-# 다음 줄']);
+		expect(upNext).toContain('다음 곡');
+		expect(controllerJson({ pinned: false, lyric: FRAME })).toEqual(controllerJson({ pinned: false }));
+		expect(controllerJson({ lyric: null })).toEqual(controllerJson());
+	});
+
+	it('번역이 있는 곡은 지금 줄 아래에 한 줄을 더해요', () => {
+		const lines = collectTexts(controllerJson({ lyric: { ...FRAME, translation: '번역' } }))[1]!.split('\n');
+		expect(lines).toHaveLength(4);
+		expect(lines[2]).toBe('-# 번역');
+	});
+
+	it('긴 줄은 자르고, 꾸밈 기호와 링크와 멘션은 글자 그대로 보여줘요', () => {
+		const lyric = { ...FRAME, previous: '가'.repeat(80), current: '*별* <@1> [글](https://a.b)', next: '_밑줄_' };
+		const [previous, current, next] = collectTexts(controllerJson({ lyric }))[1]!.split('\n');
+		expect(previous).toBe(`-# ${'가'.repeat(39)}…`);
+		expect(current).toContain('\\*별\\* \\<@1> \\[글]');
+		expect(next).toBe('-# \\_밑줄\\_');
+	});
+
+	it('가사 칸이 생기거나 바뀌어도 버튼과 메뉴는 ID까지 그대로예요', () => {
+		const withChapters = player({ chapters: CHAPTERS, chaptersTrackIdentifier: 'vid' });
+		const rows = (lyric: PanelLyricFrame | null) =>
+			controllerJson({ player: withChapters, lyric }).components!.filter((component) => component.type === 1) as Array<{
+				id?: number;
+				components: Array<{ id?: number }>;
+			}>;
+		expect(rows(FRAME)).toEqual(rows(null));
+		const ids = rows(FRAME).flatMap((row) => [row.id, ...row.components.map((component) => component.id)]);
+		expect(ids.every(Number.isInteger)).toBe(true);
+		expect(new Set(ids).size).toBe(ids.length);
 	});
 });
 

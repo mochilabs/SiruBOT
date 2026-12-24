@@ -62,7 +62,7 @@ function setup(guild: Record<string, unknown> = GUILD) {
 	const player = { playing: true, queue: { current: { info: {} }, tracks: [] as unknown[] }, setRepeatMode: vi.fn() };
 	const services = {
 		guildService: { getGuild: vi.fn().mockResolvedValue(guild) },
-		lavalink: { marker: 'lavalink', playerNotifier: { syncPanel: vi.fn().mockResolvedValue(undefined) } },
+		lavalink: { marker: 'lavalink', playerNotifier: { syncPanel: vi.fn().mockResolvedValue(undefined), updateController: vi.fn() } },
 		audio: { getPlayer: vi.fn(() => player), players: { get: vi.fn(() => player) } },
 		mixerService: {
 			clearNext: vi.fn().mockResolvedValue(undefined),
@@ -112,7 +112,7 @@ describe('settings 액션 표', () => {
 
 	it('표의 모든 항목이 settingsId 액션과 일치해요 (모달 ID 제외)', () => {
 		const actions = Object.keys(SETTINGS_ACTIONS).sort();
-		expect(actions).toHaveLength(35);
+		expect(actions).toHaveLength(36);
 		for (const action of actions) expect(settingsId.decode(settingsId.encode(action as 'back'))?.action).toBe(action);
 	});
 
@@ -198,6 +198,15 @@ describe('settings 액션 표', () => {
 		await run('toggleRelated', makeInteraction('button'), { ...GUILD, related: true });
 		expect(guildPlayback.setRelated).toHaveBeenCalledWith(expect.anything(), 'g1', false);
 		expect(queueRelatedUpfront).not.toHaveBeenCalled();
+	});
+
+	it('togglePanelLyrics는 저장하고, 재생 중인 패널을 다시 그리고, 바뀐 것을 알려요', async () => {
+		vi.mocked(guildPlayback.setPanelLyrics).mockResolvedValue(false);
+		const interaction = makeInteraction('button');
+		const { services, player } = await run('togglePanelLyrics', interaction, { ...GUILD, panelLyrics: true });
+		expect(guildPlayback.setPanelLyrics).toHaveBeenCalledWith(services.guildService, 'g1', false);
+		expect(services.lavalink.playerNotifier.updateController).toHaveBeenCalledWith(player);
+		expect(interaction.followUp).toHaveBeenCalledOnce();
 	});
 
 	it('toggleRepeat는 off -> track -> queue -> off로 돌고 플레이어와 mixer를 갱신해요', async () => {

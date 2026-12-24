@@ -180,7 +180,7 @@ describe('song search and queue custom ids', () => {
 });
 
 describe('audio custom id round trips', () => {
-	beforeEach(() => setConfigForTesting(makeTestConfig()));
+	beforeEach(() => setConfigForTesting(makeTestConfig({ NOTIFIER_PANEL_LYRICS: 'true' })));
 	afterEach(() => setConfigForTesting(null));
 
 	it('filter view ids are claimed by exactly the matching handler', () => {

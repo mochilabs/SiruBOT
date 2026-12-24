@@ -110,6 +110,22 @@ describe('settings 뷰: 음악 하위 이동', () => {
 		expect(actionsOn('chatTools')).not.toContain('resetCounting');
 	});
 
+	it('고정 패널 가사는 봇에서 켰고 고정 패널이 있을 때만 바꿀 수 있어요', () => {
+		const panel = { panelChannelId: '7', panelLyrics: true };
+		expect(actionsOn('music', panel)).not.toContain('togglePanelLyrics');
+		setConfigForTesting(makeTestConfig({ NOTIFIER_PANEL_LYRICS: 'true' }));
+		expect(actionsOn('music')).not.toContain('togglePanelLyrics');
+		const view = settingsView({ ...GUILD, ...panel } as Guild, 'music').toJSON().components as unknown as Json[];
+		const buttons = view.filter((c) => c.type === ComponentType.ActionRow).at(-1)!.components!;
+		expect(buttons.map((c) => settingsId.decode(c.custom_id!)?.action)).toEqual([
+			'toggleController',
+			'toggleRelated',
+			'toggleRepeat',
+			'togglePanelLyrics',
+			'back'
+		]);
+	});
+
 	it('임베드 복구 설정은 이 채널에서 켰을 때만 열 수 있어요', () => {
 		expect(actionsOn('chatTools', { embedFixEnabled: false, embedFixEnabledChannelIds: ['c1'], embedFixDisabledChannelIds: [] }, 'c1')).toContain(
 			'openEmbedFix'
