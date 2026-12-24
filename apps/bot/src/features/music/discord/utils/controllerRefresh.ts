@@ -21,15 +21,18 @@ export async function redrawController(interaction: ControllerInteraction, playe
 		container.playerNotifier.updateController(player);
 		return;
 	}
+	if (player.messageId === interaction.message.id) {
+		await container.playerNotifier.redraw(player, interaction.message);
+		return;
+	}
 	const components = await buildControllerView(container.lavalink, player, player.volume, interaction.message.channelId);
-	const updated = await interaction.message.edit({
+	await interaction.message.edit({
 		components: [components],
 		attachments: [],
 		flags: [MessageFlags.IsComponentsV2],
 		allowedMentions: { roles: [], users: [] }
 	});
-	if (player.messageId === interaction.message.id) player.controller = updated;
-	else container.playerNotifier.updateController(player);
+	container.playerNotifier.updateController(player);
 }
 
 /** 메시지나 인터랙션이 만료됐으면 false. */

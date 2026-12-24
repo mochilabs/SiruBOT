@@ -7,10 +7,9 @@ import {
 	parseSetupPrize,
 	parseSetupWinners,
 	resolveSetupEnd,
-	setupConditions
+	setupConditions,
+	setupEndText
 } from './giveawaySetup.ts';
-import { giveawaySetupView } from '../discord/views/giveawaySetupView.ts';
-import { giveawaySetupId } from '../discord/customIds.ts';
 
 const CHANNEL = '111111111111111111';
 
@@ -43,6 +42,7 @@ describe('giveaway setup state', () => {
 		expect(parseSetupPrize('  선물  ')).toEqual({ ok: true, value: '선물' });
 		expect(parseSetupPrize('   ').ok).toBe(false);
 		expect(parseSetupWinners('3')).toEqual({ ok: true, value: 3 });
+		expect(parseSetupWinners('')).toEqual({ ok: true, value: 1 });
 		expect(parseSetupWinners('0').ok).toBe(false);
 		expect(parseSetupWinners('abc').ok).toBe(false);
 		expect(parseSetupDays('', '가입 일수')).toEqual({ ok: true, value: null });
@@ -61,34 +61,13 @@ describe('giveaway setup state', () => {
 	});
 });
 
-describe('giveaway setup view', () => {
-	const customIds = (state: ReturnType<typeof emptyGiveawaySetup>) =>
-		JSON.parse(JSON.stringify(giveawaySetupView(state).components[0])).components.flatMap(
-			(c: { components?: { custom_id: string; disabled?: boolean }[] }) => c.components ?? []
-		) as { custom_id: string; disabled?: boolean }[];
-
-	it('renders every control with a decodable custom id', () => {
-		const ids = customIds(emptyGiveawaySetup(CHANNEL));
-		expect(ids.map((c) => giveawaySetupId.decode(c.custom_id)?.action)).toEqual([
-			'prize',
-			'end',
-			'days',
-			'match',
-			'quick',
-			'channel',
-			'required',
-			'blocked',
-			'start',
-			'cancel'
-		]);
-	});
-
-	it('disables start until prize and end are set', () => {
-		const state = emptyGiveawaySetup(CHANNEL);
-		const start = () => customIds(state).find((c) => giveawaySetupId.decode(c.custom_id)?.action === 'start')!;
-		expect(start().disabled).toBe(true);
-		state.prize = '선물';
-		state.end = { kind: 'relative', ms: 3_600_000 };
-		expect(start().disabled).toBeFalsy();
+describe('setupEndText', () => {
+	it('메뉴로 못 고르는 마감만 입력창에 다시 채워요', () => {
+		expect(setupEndText(null)).toBeNull();
+		expect(setupEndText({ kind: 'relative', ms: 3_600_000 })).toBeNull();
+		for (const text of ['90분', '2026-12-25 21:00']) {
+			const end = parseSetupEnd(text);
+			expect(end.ok && setupEndText(end.value)).toBe(text);
+		}
 	});
 });

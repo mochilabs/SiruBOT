@@ -11,29 +11,26 @@ export const giveawayId = defineCustomId({
 
 export const giveawaySetupId = defineCustomId({
 	namespace: 'giveaway-setup',
-	version: 1,
+	version: 2,
 	actions: {
-		prize: {},
-		end: {},
-		days: {},
-		match: {},
-		quick: {},
 		channel: {},
+		start: {},
+		edit: {},
+		conditions: {},
+		cancel: {},
 		required: {},
 		blocked: {},
-		start: {},
-		cancel: {},
-		form: { formId: field.token({ maxLength: 36 }) },
-		prizeInput: {},
-		winnersInput: {},
-		endInput: {},
-		joinDaysInput: {},
-		accountDaysInput: {}
+		match: {},
+		days: {},
+		back: {},
+		form: { formId: field.token({ maxLength: 36 }) }
 	}
 });
 
+const id = field.token({ maxLength: 36 });
+
 export const giveawayManageId = defineCustomId({
 	namespace: 'giveaway-manage',
-	version: 1,
-	actions: { select: {}, end: {}, cancel: {} }
+	version: 2,
+	actions: { list: {}, select: {}, create: {}, end: { id }, cancel: { id }, reroll: { id }, form: { formId: id } }
 });

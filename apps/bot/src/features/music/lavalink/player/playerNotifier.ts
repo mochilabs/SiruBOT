@@ -15,6 +15,9 @@ import { normalizeTrackEncoded } from '../trackEncoded.ts';
 import { thrownCode, thrownMessage } from '../../../../lib/thrownError.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 
+/** 이보다 최근에 고친 화면은 진행 시간만 바꾸려고 또 고치지 않아요. 5초 갱신이 지연돼도 걸러지지 않게 5초보다 짧아요. */
+const PROGRESS_STALE_MS = 4_000;
+
 type ControllerOptions = Pick<Guild, 'enableController' | 'volume'>;
 
 export class PlayerNotifier implements Stoppable {
@@ -30,6 +33,7 @@ export class PlayerNotifier implements Stoppable {
 	private readonly filterIndicatorTimers = new Map<string, NodeJS.Timeout>();
 	private readonly progressTicks = new Map<string, NodeJS.Timeout>();
 	private readonly controllerVersions = new WeakMap<CustomPlayer, number>();
+	private readonly lastRenderedAt = new WeakMap<CustomPlayer, number>();
 	private readonly destroyedPlayers = new WeakSet<CustomPlayer>();
 
 	private get DEBOUNCE_MS(): number {
@@ -170,6 +174,7 @@ export class PlayerNotifier implements Stoppable {
 			player.messageId = message.id;
 			player.controller = message;
 			this.renderedSignatures.set(message, this.renderSignature(player, components));
+			this.lastRenderedAt.set(player, Date.now());
 			this.ensureProgressTick(player);
 			this.logger.debug(`Created new controller message for guild: ${player.guildId}`);
 		} catch (error) {
@@ -234,6 +239,19 @@ export class PlayerNotifier implements Stoppable {
 		this.debounceTimers.set(player.guildId, timer);
 	}
 
+	private updateProgress(player: CustomPlayer): void {
+		if (Date.now() - (this.lastRenderedAt.get(player) ?? 0) < PROGRESS_STALE_MS) return;
+		this.updateController(player);
+	}
+
+	/** 버튼을 누른 플레이어를 바로 다시 그려요. 메뉴에서 고른 표시를 지워야 해서 화면이 같아도 고쳐요. */
+	public redraw(player: CustomPlayer, message: Message): Promise<void> {
+		if (this.stopped || this.isOrphanPlayer(player)) return Promise.resolve();
+		// 봇이 다시 켜진 뒤에는 메시지 ID만 남아 있어요.
+		player.controller ??= message;
+		return this.sendQueue.enqueue(player.guildId, 'redraw', () => this.updateControllerNow(player, undefined, true));
+	}
+
 	public updateFilterIndicator(player: CustomPlayer): void {
 		if (this.stopped || this.isOrphanPlayer(player)) return;
 		clearTimeout(this.filterIndicatorTimers.get(player.guildId));
@@ -274,7 +292,7 @@ export class PlayerNotifier implements Stoppable {
 		return `${typeof encoded === 'string' ? normalizeTrackEncoded(encoded) : ''}::${JSON.stringify(components.toJSON())}`;
 	}
 
-	private async updateControllerNow(player: CustomPlayer, revision?: number): Promise<void> {
+	private async updateControllerNow(player: CustomPlayer, revision?: number, force = false): Promise<void> {
 		const message = player.controller;
 		const version = this.controllerVersions.get(player) ?? 0;
 		if (!message || player.messageId !== message.id || !this.canSend(player, version)) return;
@@ -282,6 +300,7 @@ export class PlayerNotifier implements Stoppable {
 			const options = await this.getControllerOptions(player.guildId);
 			if (!options) return;
 			if (
+				!force &&
 				!options.enableController &&
 				!(player.textChannelId && (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId)))
 			) {
@@ -291,11 +310,12 @@ export class PlayerNotifier implements Stoppable {
 			const components = await buildControllerView(this.deps, player, player.volume ?? options.volume, player.textChannelId);
 			if (revision !== undefined && this.updateRevisions.get(player.guildId) !== revision) return;
 			const signature = this.renderSignature(player, components);
-			if (this.renderedSignatures.get(message) === signature) {
+			if (!force && this.renderedSignatures.get(message) === signature) {
 				this.ensureProgressTick(player);
 				return;
 			}
 			if (message.editable) {
+				this.lastRenderedAt.set(player, Date.now());
 				const edited = await message.edit({
 					components: [components],
 					attachments: [],
@@ -342,7 +362,7 @@ export class PlayerNotifier implements Stoppable {
 				this.stopProgressTick(player.guildId);
 				return;
 			}
-			if (!player.paused) this.updateController(player);
+			if (!player.paused) this.updateProgress(player);
 		}, this.PROGRESS_TICK_MS);
 		timer.unref?.();
 		this.progressTicks.set(player.guildId, timer);
@@ -356,9 +376,28 @@ export class PlayerNotifier implements Stoppable {
 		}
 	}
 
+	/** 일반 플레이어는 지우고, 고정 패널은 그 자리에서 쉬는 화면으로 바꿔요. */
 	public async deleteController(player: CustomPlayer): Promise<void> {
+		const panel = player.controller;
+		const pinned =
+			panel?.editable === true &&
+			Boolean(player.textChannelId) &&
+			(await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId as string));
 		this.controllerVersions.set(player, (this.controllerVersions.get(player) ?? 0) + 1);
-		await this.removeController(player);
+		if (!panel || !pinned) {
+			await this.removeController(player);
+			return;
+		}
+		this.resetControllerState(player);
+		// 이미 나가고 있는 수정이 쉬는 화면을 덮지 않게 같은 줄에 세워요.
+		void this.sendQueue
+			.enqueue(player.guildId, 'idle panel', async () => {
+				const idleView = await buildIdlePanelView(this.deps, this.logger, player.guildId);
+				await panel.edit({ components: [idleView], attachments: [], files: [], flags: [MessageFlags.IsComponentsV2] });
+			})
+			.catch((error: unknown) => {
+				if (thrownCode(error) !== 10008) this.logger.warn(`Failed to reset panel for guild ${player.guildId}:`, error);
+			});
 	}
 
 	private resetControllerState(player: CustomPlayer): { controllerMessage: Message | null; messageId: string | null } {
@@ -436,24 +475,12 @@ export class PlayerNotifier implements Stoppable {
 			}
 			return;
 		}
-		this.updateController(player);
+		this.updateProgress(player);
 	}
 
 	public async onPlayerDestroy(player: CustomPlayer): Promise<void> {
 		this.logger.debug(`Player destroyed in guild: ${player.guildId}`);
 		this.destroyedPlayers.add(player);
-		const panel = player.controller as Message | null;
-		if (panel && player.textChannelId && panel.editable && (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId))) {
-			this.controllerVersions.set(player, (this.controllerVersions.get(player) ?? 0) + 1);
-			this.resetControllerState(player);
-			const idleView = await buildIdlePanelView(this.deps, this.logger, player.guildId);
-			void panel
-				.edit({ components: [idleView], attachments: [], files: [], flags: [MessageFlags.IsComponentsV2] })
-				.catch((error: { code?: number }) => {
-					if (error.code !== 10008) this.logger.warn(`Failed to reset panel for guild ${player.guildId}:`, error);
-				});
-			return;
-		}
 		await this.deleteController(player);
 	}
 

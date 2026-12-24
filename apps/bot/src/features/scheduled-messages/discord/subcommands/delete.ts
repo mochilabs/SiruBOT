@@ -9,9 +9,9 @@ import {
 import { emoji } from '@sirubot/utils';
 import { formatKstDateTime } from '@sirubot/utils/scheduledMessage';
 import { AppError } from '../../../../lib/appError.ts';
-import { confirmAction } from '../../../../lib/confirmation.ts';
+import { confirm } from '../../../../lib/confirmation.ts';
 import { CHOICE_LIMIT, clipChoiceName } from '../../../../lib/autocomplete.ts';
-import { contentSnippet, scheduledMessageNoticeView } from '../views/scheduledMessageViews.ts';
+import { contentSnippet, deleteConfirmation, scheduledMessageNoticeView } from '../views/scheduledMessageViews.ts';
 
 export const name = 'delete';
 export const ko = '삭제';
@@ -43,7 +43,7 @@ export async function autocomplete(interaction: AutocompleteInteraction) {
 	const entries = await container.scheduledMessages.list(interaction.guildId).catch(() => []);
 	await interaction.respond(
 		entries
-			.map((entry) => ({ entry, label: `${formatKstDateTime(entry.runAt)} · ${contentSnippet(entry.content, 50)}` }))
+			.map((entry) => ({ entry, label: `${formatKstDateTime(entry.runAt)}, ${contentSnippet(entry.content, 50)}` }))
 			.filter(({ label }) => label.toLowerCase().includes(typed))
 			.slice(0, CHOICE_LIMIT)
 			.map(({ entry, label }) => ({ name: clipChoiceName(label), value: entry.seriesId }))
@@ -53,15 +53,9 @@ export async function autocomplete(interaction: AutocompleteInteraction) {
 export async function run(interaction: ChatInputCommandInteraction<'cached'>) {
 	const id = interaction.options.getString('id', true);
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-	const entry = (await container.scheduledMessages.list(interaction.guildId).catch(() => [])).find((item) => item.seriesId === id);
-	const confirmed = await confirmAction(
-		interaction,
-		'예약 메시지를 지울까요?',
-		entry
-			? `${formatKstDateTime(entry.runAt)} · ${contentSnippet(entry.content, 80)}\n반복 예약이면 앞으로 보낼 모든 회차가 함께 지워져요. 되돌릴 수 없어요.`
-			: '반복 예약이면 앞으로 보낼 모든 회차가 함께 지워져요. 되돌릴 수 없어요.'
-	);
-	if (!confirmed) return;
+	const entry = (await container.scheduledMessages.list(interaction.guildId)).find((item) => item.seriesId === id);
+	if (!entry) throw new AppError('not_found', '그 예약을 찾지 못했어요. 이미 보냈거나 지워졌을 수 있어요.', { ephemeral: true });
+	if (!(await confirm(interaction, deleteConfirmation(entry))).confirmed) return;
 	const removed = await container.scheduledMessages.remove(interaction.guildId, id);
 	if (!removed) throw new AppError('not_found', '그 예약을 찾지 못했어요. 이미 보냈거나 지워졌을 수 있어요.', { ephemeral: true });
 	await interaction.editReply(scheduledMessageNoticeView(`${emoji('success')} 예약을 지웠어요.`));

@@ -53,7 +53,7 @@ function clip(text: string, max: number): string {
 function panelView(state: PanelState, banner?: string) {
 	const { optedOut, entries } = state;
 	const lines = [
-		`### ${emoji('robot')} 내 AI 기억`,
+		`### ${emoji('robot')} 내 AI 기억 (${entries.length})`,
 		optedOut
 			? '현재 **꺼짐**이에요. 시루는 새 기억을 저장하지 않고, 저장된 기억도 대화에 쓰지 않아요.'
 			: '현재 **켜짐**이에요. 시루가 대화에서 기억할 만한 내용을 저장하고 대화에 써요.',
@@ -143,7 +143,6 @@ export async function openAiMemoryPanel(interaction: PanelInteraction, deps: AiM
 					title: 'AI 기억을 모두 지울까요?',
 					body: `장기 기억 ${state.entries.length}개와 최근 대화 요약을 지워요. 되돌릴 수 없어요.`,
 					confirmLabel: '모두 지우기',
-					cancelLabel: '그대로 둘게요',
 					confirmStyle: 'danger'
 				});
 				if (!result.confirmed) return;

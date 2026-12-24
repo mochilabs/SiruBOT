@@ -1,5 +1,6 @@
 import { BUILTIN_EQ_PRESETS, FILTER_TOGGLE_NAMES, isFilterToggle } from '@sirubot/utils/audioFilters';
-import { isLyricsNotFound, searchLyrics } from '../../../../services/dataApiClient.ts';
+import { resolveYouTubeVideoId } from '@sirubot/utils';
+import { isLyricsNotFound, searchLyrics, searchLyricsForTrack } from '../../../../services/dataApiClient.ts';
 import type { AiToolDeps } from './deps.ts';
 import { musicActor, withAppError } from './musicControlBridge.ts';
 import { PLATFORM_MAP, requireGuild, requireVoice, trackInfo } from './musicHelpers.ts';
@@ -128,13 +129,22 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 		status: '시루가 가사를 찾는 중..',
 		execute: async (args, ctx) => {
 			let query = String(args.query ?? '').trim();
+			let search = () => searchLyrics(query);
 			if (!query) {
 				const player = deps.getAudio()!.getPlayer(requireGuild(ctx));
 				const current = player?.queue.current;
 				if (!current) throw new Error('검색어를 입력하거나 곡을 재생 중이어야 해요.');
-				query = `${current.info.author} ${current.info.title}`.replace(/\(.*?\)|\[.*?\]/g, '').trim();
+				query = `${current.info.author} ${current.info.title}`;
+				search = () =>
+					searchLyricsForTrack({
+						title: current.info.title,
+						artist: current.info.author ?? '',
+						durationMs: current.info.duration ?? 0,
+						sourceName: current.info.sourceName ?? null,
+						videoId: resolveYouTubeVideoId(current)
+					});
 			}
-			const results = await searchLyrics(query).catch((error: unknown) => {
+			const results = await search().catch((error: unknown) => {
 				if (isLyricsNotFound(error)) return [];
 				throw new Error('가사를 검색하지 못했어요.');
 			});

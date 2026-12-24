@@ -91,11 +91,12 @@ const deps = {
 };
 vi.mock('../../../../services/dataApiClient.ts', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../../../../services/dataApiClient.ts')>()),
-	searchLyrics: vi.fn()
+	searchLyrics: vi.fn(),
+	searchLyricsForTrack: vi.fn()
 }));
 
 import { createMusicTools } from './music.ts';
-import { GatewayDomainError, searchLyrics } from '../../../../services/dataApiClient.ts';
+import { GatewayDomainError, searchLyrics, searchLyricsForTrack } from '../../../../services/dataApiClient.ts';
 import { createMusicPlay } from '../../../music/application/play.ts';
 
 const musicTools = createMusicTools(deps);
@@ -369,6 +370,15 @@ describe('music_lyrics ai tool (결과 없음과 실패 구분)', () => {
 	it('data-api가 가사 없음으로 답하면 오류가 아니라 찾을 수 없다고 알린다', async () => {
 		vi.mocked(searchLyrics).mockRejectedValue(new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.'));
 		await expect(lyricsTool.execute({ query: '없는 노래' }, ctx)).rejects.toThrow('**없는 노래**에 대한 가사를 찾을 수 없었어요.');
+	});
+
+	it('지금 곡은 제목, 가수, 길이로 찾고 검색어로 넘어가지 않는다', async () => {
+		vi.mocked(searchLyrics).mockClear();
+		vi.mocked(searchLyricsForTrack).mockRejectedValue(new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.'));
+		getPlayer.mockReturnValue({ queue: { current: { info: { title: '밤편지', author: '아이유', duration: 253_000, sourceName: 'spotify' } } } });
+		await expect(lyricsTool.execute({}, ctx)).rejects.toThrow('가사를 찾을 수 없었어요.');
+		expect(searchLyricsForTrack).toHaveBeenCalledWith(expect.objectContaining({ title: '밤편지', artist: '아이유', durationMs: 253_000 }));
+		expect(searchLyrics).not.toHaveBeenCalled();
 	});
 
 	it('실제 실패는 검색 오류로 알린다', async () => {

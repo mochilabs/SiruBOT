@@ -6,7 +6,7 @@ import {
 	parseGiveawayDuration,
 	type GiveawayCondition
 } from '@sirubot/utils/giveaway';
-import { parseKstDateTime } from '@sirubot/utils/scheduledMessage';
+import { formatKstDateTime, parseKstDateTime } from '@sirubot/utils/scheduledMessage';
 
 export type GiveawaySetupEnd = { kind: 'relative'; ms: number } | { kind: 'absolute'; at: Date };
 
@@ -50,6 +50,13 @@ export function emptyGiveawaySetup(channelId: string): GiveawaySetupState {
 
 export function quickDuration(value: string) {
 	return GIVEAWAY_QUICK_DURATIONS.find((item) => item.value === value) ?? null;
+}
+
+/** 입력창에 다시 채워 넣을 마감 글자. 메뉴에서 고를 수 있는 기간이면 null이에요. */
+export function setupEndText(end: GiveawaySetupEnd | null): string | null {
+	if (!end) return null;
+	if (end.kind === 'absolute') return formatKstDateTime(end.at);
+	return GIVEAWAY_QUICK_DURATIONS.some((item) => item.ms === end.ms) ? null : `${Math.round(end.ms / 60_000)}분`;
 }
 
 export function resolveSetupEnd(end: GiveawaySetupEnd | null, now: Date): Date | null {
@@ -97,8 +104,9 @@ export function parseSetupPrize(text: string): SetupParse<string> {
 	return { ok: true, value: prize };
 }
 
+/** 비우면 1명 */
 export function parseSetupWinners(text: string): SetupParse<number> {
-	const source = text.trim();
+	const source = text.trim() || '1';
 	const count = /^\d+$/.test(source) ? Number(source) : NaN;
 	return Number.isInteger(count) && count >= 1 && count <= GIVEAWAY_WINNERS_MAX
 		? { ok: true, value: count }

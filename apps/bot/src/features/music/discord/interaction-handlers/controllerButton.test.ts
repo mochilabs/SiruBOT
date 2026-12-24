@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 	allowed: vi.fn(),
 	getGuild: vi.fn(),
 	updateController: vi.fn(),
+	redraw: vi.fn(),
 	pinned: vi.fn(),
 	setVolume: vi.fn(),
 	pause: vi.fn(),
@@ -61,7 +62,7 @@ vi.mock('@sapphire/framework', () => ({
 		guildService: {},
 		lavalink: { guildService: { getGuild: mocks.getGuild } },
 		music: { setAutoplay: mocks.setAutoplay },
-		playerNotifier: { updateController: mocks.updateController }
+		playerNotifier: { updateController: mocks.updateController, redraw: mocks.redraw }
 	}
 }));
 vi.mock('../utils/permissionCheck.ts', () => ({
@@ -115,7 +116,7 @@ function context() {
 		{} as ConstructorParameters<typeof ControllerButtonHandler>[0],
 		{} as ConstructorParameters<typeof ControllerButtonHandler>[1]
 	);
-	return { original, updated, edit, interaction, player, handler };
+	return { original, edit, interaction, player, handler };
 }
 
 describe('controller button', () => {
@@ -141,7 +142,8 @@ describe('controller button', () => {
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, pressed);
 		expect(interaction.deferReply).toHaveBeenCalledExactlyOnceWith({ flags: [MessageFlags.Ephemeral] });
 		expect(JSON.stringify(interaction.editReply.mock.calls[0]![0].components[0].toJSON())).toContain(message);
-		expect(edit).toHaveBeenCalledTimes(1);
+		expect(edit).not.toHaveBeenCalled();
+		expect(mocks.redraw).toHaveBeenCalledTimes(1);
 	});
 
 	it('더 보기는 음성 채널 밖에서도 나만 보이는 메뉴를 열어요', async () => {
@@ -165,12 +167,12 @@ describe('controller button', () => {
 	});
 
 	it('updates the controller after a pause press', async () => {
-		const { edit, updated, interaction, player, handler } = context();
+		const { edit, interaction, player, handler } = context();
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'pause' });
 		expect(mocks.pause).toHaveBeenCalledExactlyOnceWith(actor);
 		expect(player.pause).not.toHaveBeenCalled();
-		expect(edit).toHaveBeenCalledTimes(1);
-		expect(player.controller).toBe(updated);
+		expect(edit).not.toHaveBeenCalled();
+		expect(mocks.redraw).toHaveBeenCalledExactlyOnceWith(player, interaction.message);
 	});
 
 	it('lets the use case refusal of a pause press reach the central error listener without touching the controller', async () => {
@@ -197,12 +199,12 @@ describe('controller button', () => {
 	});
 
 	it('handles resume button correctly', async () => {
-		const { edit, updated, interaction, player, handler } = context();
+		const { edit, interaction, player, handler } = context();
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'resume' });
 		expect(mocks.resume).toHaveBeenCalledExactlyOnceWith(actor);
 		expect(player.resume).not.toHaveBeenCalled();
-		expect(edit).toHaveBeenCalledTimes(1);
-		expect(player.controller).toBe(updated);
+		expect(edit).not.toHaveBeenCalled();
+		expect(mocks.redraw).toHaveBeenCalledExactlyOnceWith(player, interaction.message);
 	});
 
 	it('rejects button interaction when player does not exist', async () => {
@@ -275,17 +277,17 @@ describe('controller button', () => {
 	});
 
 	it('raises volume by the step and applies it', async () => {
-		const { edit, interaction, handler } = context();
+		const { interaction, handler } = context();
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'volume', direction: 'up' });
 		expect(mocks.setVolume).toHaveBeenCalledWith(actor, 50);
-		expect(edit).toHaveBeenCalledTimes(1);
+		expect(mocks.redraw).toHaveBeenCalledTimes(1);
 	});
 
 	it('lowers volume by the step and applies it', async () => {
-		const { edit, interaction, handler } = context();
+		const { interaction, handler } = context();
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'volume', direction: 'down' });
 		expect(mocks.setVolume).toHaveBeenCalledWith(actor, 30);
-		expect(edit).toHaveBeenCalledTimes(1);
+		expect(mocks.redraw).toHaveBeenCalledTimes(1);
 	});
 
 	it('clamps volume at the lower bound without applying a change', async () => {
@@ -315,11 +317,11 @@ describe('controller button', () => {
 		['queue', 'queue'],
 		['off', 'off']
 	] as const)('repeat button %s sets the %s mode through the use case', async (mode, expected) => {
-		const { edit, interaction, handler } = context();
+		const { interaction, handler } = context();
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'repeat', mode });
 		expect(mocks.setRepeat).toHaveBeenCalledExactlyOnceWith(actor, expected);
 		expect(mocks.allowed).not.toHaveBeenCalled();
-		expect(edit).toHaveBeenCalledTimes(1);
+		expect(mocks.redraw).toHaveBeenCalledTimes(1);
 	});
 
 	it('stop button delegates stopping to the use case and replaces the clicked message with the stop view', async () => {
@@ -347,6 +349,15 @@ describe('controller button', () => {
 		const { interaction, handler } = context();
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'stop' });
 		expect(mocks.stop).toHaveBeenCalledExactlyOnceWith(actor);
+	});
+
+	it('고정 패널에서 정지하면 패널은 직접 고치지 않고 누른 사람에게만 알려요', async () => {
+		queued.override = [];
+		mocks.pinned.mockResolvedValue('controller-channel');
+		const { edit, interaction, handler } = context();
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'stop' });
+		expect(edit).not.toHaveBeenCalled();
+		expect(interaction.followUp.mock.calls[0]![0].flags).toContain(MessageFlags.Ephemeral);
 	});
 
 	it('stop button falls back to a follow-up when the controller message is already gone', async () => {

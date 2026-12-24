@@ -78,6 +78,22 @@ export class CustomPlayer extends Player {
 		super(options, LavalinkManager, dontEmitPlayerCreateEvent);
 	}
 
+	/** 멈춘 동안에도 Lavalink가 위치를 계속 보내서, 기준 시각이 있어도 흐르지 않게 해요. */
+	public override get position(): number {
+		return this.paused ? this.lastPosition : super.position;
+	}
+
+	// lavalink-client의 pause는 lastPositionChange만 비워서, 마지막 갱신 때의 위치로 되돌아가요.
+	public override async pause() {
+		if (!this.paused) this.lastPosition = this.position;
+		return super.pause();
+	}
+
+	public override async resume() {
+		if (this.paused) this.lastPositionChange = Date.now();
+		return super.resume();
+	}
+
 	public override toJSON() {
 		return {
 			...super.toJSON(),

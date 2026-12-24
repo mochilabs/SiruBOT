@@ -46,12 +46,10 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 
 	try {
 		// 가사 없음은 빈 결과로 바꿔 아래 "찾을 수 없었어요" 분기 하나로 처리해요.
-		const results = await (current ? searchLyricsForTrack(current).catch(() => searchLyrics(query)) : searchLyrics(query)).catch(
-			(error: unknown) => {
-				if (isLyricsNotFound(error)) return [];
-				throw error;
-			}
-		);
+		const results = await (current ? searchLyricsForTrack(current) : searchLyrics(query)).catch((error: unknown) => {
+			if (isLyricsNotFound(error)) return [];
+			throw error;
+		});
 
 		if (!results || results.length === 0 || (!results[0].plainLyrics && !results[0].syncedLyrics)) {
 			await interaction.editReply({
@@ -100,13 +98,17 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 						return;
 					}
 					if (button.customId === LYRICS_BUTTON_IDS.refresh) {
-						const refreshed = await searchLyrics(query!).catch(() => null);
+						await button.deferUpdate();
+						const refreshed = await (current ? searchLyricsForTrack(current, undefined, { refresh: true }) : searchLyrics(query!)).catch(
+							() => null
+						);
 						if (refreshed?.[0]) result = refreshed[0];
 						if (hasTranslation(result)) mode = 'both';
 					} else if (button.customId === LYRICS_BUTTON_IDS.mode && button.isStringSelectMenu()) {
 						mode = button.values[0] as LyricsViewMode;
 					}
-					await button.update(render());
+					if (button.deferred) await button.editReply(render());
+					else await button.update(render());
 				},
 				onTimeout: async () => {
 					await interaction.editReply(render(true)).catch(() => null);

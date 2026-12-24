@@ -11,13 +11,13 @@ import { buildGiveawayConditions, GIVEAWAY_DAYS_MAX, GIVEAWAY_PRIZE_MAX, GIVEAWA
 import { parseKstDateTime } from '@sirubot/utils/scheduledMessage';
 import { AppError } from '../../../../lib/appError.ts';
 import { emptyGiveawaySetup, type GiveawaySetupState } from '../../application/giveawaySetup.ts';
-import { runGiveawaySetupSession } from '../giveawaySetupSession.ts';
+import { askGiveawayDraft, openGiveawayDraft } from '../giveawaySetupSession.ts';
 import { giveawayNoticeView } from '../views/giveawayViews.ts';
 
 export const name = 'start';
 export const ko = '시작';
-export const description = '나눔을 열어요. 옵션 없이 쓰면 버튼과 메뉴로 설정해요.';
-export const descriptionEn = 'Start a giveaway. Without options, a setup panel opens.';
+export const description = '나눔을 열어요. 옵션 없이 쓰면 입력창이 열려요.';
+export const descriptionEn = 'Start a giveaway. Without options, a form opens.';
 export const preconditions: string[] = ['ManageGuild'];
 
 export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {
@@ -133,8 +133,6 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>) {
 		if (!endsAt) throw new AppError('invalid_input', '마감시각은 "2026-12-25 21:00"처럼 적어 주세요. (한국 시간)', { ephemeral: true });
 	}
 
-	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-
 	if (prize === null || endsAt === null) {
 		const state: GiveawaySetupState = {
 			...emptyGiveawaySetup(channelId),
@@ -147,9 +145,14 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>) {
 			minJoinDays,
 			minAccountDays
 		};
-		await runGiveawaySetupSession(interaction, state, { giveaways: container.giveaways });
+		const answer = await askGiveawayDraft(interaction, state);
+		if (!answer) return;
+		await answer.submitted.deferReply({ flags: [MessageFlags.Ephemeral] });
+		await openGiveawayDraft(answer.submitted, state, answer.problem);
 		return;
 	}
+
+	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 
 	await container.giveaways.start({
 		guildId: interaction.guildId,
