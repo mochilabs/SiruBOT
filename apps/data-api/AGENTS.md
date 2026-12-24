@@ -29,4 +29,5 @@ Repo-wide rules live in the root `AGENTS.md`. Paths are relative to `apps/data-a
 - Health: `GET /api/health`, the only unauthenticated path. `GET /dashboard` is a built-in status page and needs the key.
 - Calls need `Authorization: <raw key>`.
 - Single test: `yarn workspace @sirubot/data-api test src/routes/common.test.ts`.
+- Lyrics coverage: `yarn workspace @sirubot/data-api measure:lyrics` (100 most played tracks from `DATABASE_URL`, or `--file=tracks.json`). It calls the real providers and never touches the cache. Changing `lyricsMatch.ts` or `artistAliases.ts` needs a new `MATCH_RULES_VERSION` in `providers/lyrics.ts`.
 - One-off chart backfill: `yarn workspace @sirubot/data-api backfill:recordings` (dry run by default; `--apply`, `--enrich=N`). It writes to the database, so back it up first.

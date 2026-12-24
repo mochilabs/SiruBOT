@@ -23,6 +23,7 @@ import { startBotAdminHub, stopBotAdminHub } from './services/botAdminHub.ts';
 import { startGiveawayHub, stopGiveawayHub } from './services/giveawayHub.ts';
 import { startPanelHub, stopPanelHub } from './services/panelHub.ts';
 import { startTicketHub, stopTicketHub } from './services/ticketHub.ts';
+import { configureLyricsProviders } from './providers/lyricsSearch.ts';
 import { configureOutboundPool } from './utils/proxyPool.ts';
 import { deriveKeyFromSecret } from '@sirubot/utils/secretBox';
 import { Prisma } from '@sirubot/prisma';
@@ -48,6 +49,12 @@ export async function buildServer(env: Env) {
 
 	await sharedCache.connect(env.REDIS_URL);
 	configureOutboundPool(env.OUTBOUND_PROXY_URLS);
+	configureLyricsProviders({
+		lrclib: env.LYRICS_LRCLIB_ENABLED,
+		captions: env.LYRICS_CAPTIONS_ENABLED,
+		netease: env.LYRICS_NETEASE_ENABLED,
+		lrcmux: env.LYRICS_LRCMUX_ENABLED
+	});
 	// Each start gives up waiting after a moment and keeps retrying, so Redis being down never blocks listen().
 	await Promise.all(HUBS.map((hub) => hub.start(env.REDIS_URL)));
 
