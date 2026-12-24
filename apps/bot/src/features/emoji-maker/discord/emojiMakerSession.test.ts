@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sapphire/framework', () => ({ container: {}, UserError: class extends Error {} }));
 
+import { REROLL_LIMIT } from '../application/emojiMaker.ts';
 import { mojiId } from './customIds.ts';
 import { runEmojiMakerSession } from './emojiMakerSession.ts';
 
@@ -50,8 +51,19 @@ async function open() {
 		collector.emit('collect', button);
 		return { button, submitted };
 	}
+	function reroll(deferUpdate: () => Promise<void>) {
+		const button = {
+			customId: mojiId.encode('reroll'),
+			user: interaction.user,
+			inCachedGuild: () => true,
+			reply: vi.fn(),
+			deferUpdate: vi.fn(deferUpdate)
+		};
+		collector.emit('collect', button);
+		return button;
+	}
 	const screen = () => JSON.stringify(interaction.editReply.mock.lastCall![0].components[0]!.toJSON());
-	return { create, pick, screen, end: () => collector.emit('end') };
+	return { create, draw: maker.draw, logger, pick, reroll, screen, end: () => collector.emit('end') };
 }
 
 describe('이모지 후보 화면', () => {
@@ -72,6 +84,29 @@ describe('이모지 후보 화면', () => {
 		const revoked = pick(0, { now: allowed, later: none });
 		await vi.waitFor(() => expect(revoked.submitted.editReply).toHaveBeenCalledOnce());
 		expect(create).not.toHaveBeenCalled();
+	});
+
+	it('다시 그리기를 겹쳐 눌러도 한 번만 그려요', async () => {
+		const { draw, reroll } = await open();
+		const ack = Promise.withResolvers<void>();
+		const first = reroll(() => ack.promise);
+		const second = reroll(async () => {});
+		await vi.waitFor(() => expect(second.reply).toHaveBeenCalledOnce());
+		expect(first.deferUpdate).toHaveBeenCalledOnce();
+		expect(second.deferUpdate).not.toHaveBeenCalled();
+		ack.resolve();
+		await vi.waitFor(() => expect(draw).toHaveBeenCalledTimes(2));
+	});
+
+	it('다시 그리기 응답에 실패하면 횟수를 쓰지 않고 다시 누를 수 있어요', async () => {
+		const { draw, logger, reroll } = await open();
+		for (let i = 1; i <= REROLL_LIMIT; i++) {
+			reroll(() => Promise.reject(new Error('Unknown interaction')));
+			await vi.waitFor(() => expect(logger.error).toHaveBeenCalledTimes(i));
+		}
+		expect(draw).toHaveBeenCalledOnce();
+		reroll(async () => {});
+		await vi.waitFor(() => expect(draw).toHaveBeenCalledTimes(2));
 	});
 
 	it('시간이 지나면 버튼을 거둬요', async () => {

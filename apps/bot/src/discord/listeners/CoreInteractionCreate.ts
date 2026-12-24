@@ -1,7 +1,7 @@
 import { Events, Listener, container } from '@sapphire/framework';
 import { usageFeatureKey } from '@sirubot/utils/modules';
 import { MessageFlags, type Interaction } from 'discord.js';
-import { customIdNamespace } from '../../lib/customId.ts';
+import { customIdLabel, customIdNamespace } from '../../lib/customId.ts';
 import { gateNamespace } from '../../lib/moduleGate.ts';
 import { withGuildTheme } from '../../lib/guildTheme.ts';
 import { notice } from '../../lib/notice.ts';
@@ -42,7 +42,9 @@ export class CoreInteractionCreate extends Listener {
 						flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral],
 						allowedMentions: { parse: [] }
 					})
-					.catch((error: unknown) => container.logger.warn(`[module-gate] 거절 응답 실패 (${interaction.customId}): ${String(error)}`));
+					.catch((error: unknown) =>
+						container.logger.warn(`[module-gate] 거절 응답 실패 (${customIdLabel(interaction.customId)}): ${String(error)}`)
+					);
 				return;
 			}
 			if (namespace) container.usageRecorder?.record(interaction.guildId, usageFeatureKey('ns', namespace));

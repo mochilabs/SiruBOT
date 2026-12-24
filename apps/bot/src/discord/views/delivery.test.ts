@@ -30,6 +30,29 @@ describe('deliveryResultView', () => {
 		expect(text.indexOf('- 12월 22일 19:05, 집화 처리, 부산 사상')).toBeGreaterThan(text.indexOf('12월 23일'));
 	});
 
+	describe('when times alone cannot order the list', () => {
+		const step = (statusText: string, time: string | null) => ({ time, statusText, location: null, description: null });
+		const order = (progresses: DeliveryTrackResult['progresses']) =>
+			[...render({ ...result, progresses }).text.matchAll(/, (단계\d)$/gm)].map((match) => match[1]);
+		const tied = [
+			step('단계1', '2026-12-22T19:05:00+09:00'),
+			step('단계2', '2026-12-23T09:12:00+09:00'),
+			step('단계3', '2026-12-23T09:12:00+09:00')
+		];
+		const untimed = Array.from({ length: 8 }, (_, i) => step(`단계${i + 1}`, i === 3 ? null : `2026-12-2${i}T10:00:00+09:00`));
+
+		it('puts the later of two events at the same minute first', () => {
+			expect(order(tied)).toEqual(['단계3', '단계2', '단계1']);
+			expect(order(tied.toReversed())).toEqual(['단계3', '단계2', '단계1']);
+		});
+
+		it('still shows the latest events when one time is missing', () => {
+			const latest = ['단계8', '단계7', '단계6', '단계5', '단계4'];
+			expect(order(untimed)).toEqual(latest);
+			expect(order(untimed.toReversed())).toEqual(latest);
+		});
+	});
+
 	it('reads times without an offset as Korean time and keeps unreadable ones as they are', () => {
 		const at = (time: string) => render({ ...result, progresses: [{ time, statusText: '인수', location: null, description: null }] }).text;
 		expect(at('2026-10-23 10:00')).toContain('10월 23일 10:00, 인수');

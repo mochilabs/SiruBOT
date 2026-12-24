@@ -31,11 +31,14 @@ function formatTime(raw: string): string {
 	return `${month + 1}월 ${day}일 ${pad(hour)}:${pad(minute)}`;
 }
 
-/** 택배사마다 순서가 달라서, 시각을 모두 읽을 수 있으면 최근 것부터 보여줘요. */
+/** 보통 오래된 것부터 오지만 택배사마다 달라서 시각으로 방향을 정해요. 시각이 같거나 없는 내역은 받은 순서를 따라요. */
 function newestFirst(progresses: DeliveryProgress[]): DeliveryProgress[] {
 	const timed = progresses.map((progress) => ({ progress, at: parseTime(progress.time)?.getTime() }));
-	if (timed.some(({ at }) => at === undefined)) return progresses;
-	return timed.toSorted((a, b) => b.at! - a.at!).map(({ progress }) => progress);
+	const times = timed.flatMap(({ at }) => at ?? []);
+	const alreadyNewestFirst = times.length > 0 && times[0]! > times.at(-1)!;
+	const ordered = alreadyNewestFirst ? timed : timed.toReversed();
+	if (times.length === timed.length) ordered.sort((a, b) => b.at! - a.at!);
+	return ordered.map(({ progress }) => progress);
 }
 
 /** 배송이 끝났거나 번호가 customId에 담기지 않으면 새로고침 버튼이 없어요. */

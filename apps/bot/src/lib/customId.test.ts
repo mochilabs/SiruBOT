@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CUSTOM_ID_MAX_LENGTH, defineCustomId, field, registeredCustomIdNamespaces, resetCustomIdRegistryForTesting } from './customId.ts';
+import {
+	CUSTOM_ID_MAX_LENGTH,
+	customIdLabel,
+	defineCustomId,
+	field,
+	registeredCustomIdNamespaces,
+	resetCustomIdRegistryForTesting
+} from './customId.ts';
 
 const USER = '123456789012345678';
 
@@ -26,6 +33,12 @@ describe('customId codec', () => {
 		expect(id.decode(id.encode('pick', { token: 'x.1', mode: 'b' }))).toEqual({ action: 'pick', token: 'x.1', mode: 'b' });
 		expect(id.encode('pick', { token: null, mode: 'a' })).toBe('demo:v1:pick:-:a');
 		expect(id.decode('demo:v1:pick:-:a')).toEqual({ action: 'pick', token: null, mode: 'a' });
+	});
+
+	it('labels an id without its field values', () => {
+		expect(customIdLabel(demo().encode('page', { ownerId: USER, page: 3 }))).toBe('demo:v1:page');
+		expect(customIdLabel('demo:v1:open')).toBe('demo:v1:open');
+		expect(customIdLabel(`legacy:${USER}`)).toBe('legacy');
 	});
 
 	it('returns null for another namespace or version', () => {

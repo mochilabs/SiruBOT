@@ -195,9 +195,17 @@ export async function runEmojiMakerSession(
 				component,
 				`${emoji('error')} 다시 그리기는 한 번에 ${REROLL_LIMIT}번까지예요. 마음에 드는 후보가 없으면 \`/이모지만들기\`로 새로 시작해 주세요.`
 			);
-		await component.deferUpdate();
-		rerolls += 1;
+		// 응답을 기다리는 사이 한 번 더 눌러도 다시 그리기가 겹치지 않게 먼저 잠가요.
 		drawing = true;
+		rerolls += 1;
+		try {
+			await component.deferUpdate();
+		} catch (error) {
+			drawing = false;
+			rerolls -= 1;
+			if (state.expired) await refresh();
+			throw error;
+		}
 		state.feedback = undefined;
 		resetDrawing();
 		paintProgress(true);

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
 	session: vi.fn(),
 	assertChannel: vi.fn(),
+	getGuild: vi.fn(async () => ({ disabledModules: [] as string[] })),
 	maker: { isEnabled: vi.fn(() => true), canReadImages: vi.fn(() => true) }
 }));
 vi.mock('./emojiMakerSession.ts', () => ({ runEmojiMakerSession: mocks.session }));
@@ -16,7 +17,7 @@ vi.mock('@sapphire/framework', () => ({
 			this.identifier = options.identifier;
 		}
 	},
-	container: { emojiMaker: mocks.maker, logger: {} }
+	container: { emojiMaker: mocks.maker, guildService: { getGuild: mocks.getGuild }, logger: {} }
 }));
 
 import { mojiId } from './customIds.ts';
@@ -26,7 +27,7 @@ import { EMOJI_FORM_FIELDS } from './views/emojiMakerModal.ts';
 const png = { url: 'https://cdn.discordapp.com/ephemeral-attachments/1/2/a.png', contentType: 'image/png', size: 1024 };
 
 async function openedModal() {
-	const interaction = { showModal: vi.fn() };
+	const interaction = { guildId: 'g1', showModal: vi.fn() };
 	await openEmojiMaker(interaction as never);
 	return interaction.showModal.mock.lastCall![0].toJSON();
 }
@@ -82,6 +83,13 @@ describe('이모지 만들기 입력창', () => {
 		mocks.maker.isEnabled.mockReturnValue(true);
 		mocks.assertChannel.mockRejectedValue(new Error('blocked'));
 		await expect(openedModal()).rejects.toThrow('blocked');
+	});
+
+	it('서버에서 AI 기능을 껐으면 입력창을 열지 않아요', async () => {
+		mocks.getGuild.mockResolvedValueOnce({ disabledModules: ['ai'] });
+		const interaction = { guildId: 'g1', showModal: vi.fn() };
+		await expect(openEmojiMaker(interaction as never)).rejects.toThrow('기능이 꺼져 있어요');
+		expect(interaction.showModal).not.toHaveBeenCalled();
 	});
 
 	it('설명만 쓰면 모두에게, 그림을 올리면 나에게만 답해요', async () => {

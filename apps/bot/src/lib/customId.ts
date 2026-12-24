@@ -105,6 +105,12 @@ export function customIdNamespace(customId: string): string | null {
 	return registry.has(namespace) ? namespace : null;
 }
 
+/** 로그용 이름이에요. 필드에는 운송장번호 같은 개인정보가 담길 수 있어서 빼요. */
+export function customIdLabel(customId: string): string {
+	const [namespace = '', version = '', action = ''] = customId.split(DELIMITER);
+	return /^v\d+$/.test(version) ? [namespace, version, action].join(DELIMITER) : namespace;
+}
+
 export function resetCustomIdRegistryForTesting(): void {
 	registry.clear();
 }
