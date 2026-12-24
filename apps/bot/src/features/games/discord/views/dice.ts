@@ -44,7 +44,6 @@ export function diceCard({ roll, lines }: DiceTable) {
 	const card = textContainer([`### ${emoji('dice')} ${formatDiceFormula(roll)}`]).addTextDisplayComponents((text) =>
 		text.setContent(lines.join('\n'))
 	);
-	if (lines.length >= DICE_LINES_MAX) card.addTextDisplayComponents((text) => text.setContent('-# 최근 결과만 보여요.'));
 	card.addActionRowComponents(
 		new ActionRowBuilder<ButtonBuilder>().addComponents(
 			new ButtonBuilder()

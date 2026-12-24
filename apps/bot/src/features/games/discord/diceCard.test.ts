@@ -86,6 +86,7 @@ describe('주사위 카드', () => {
 		for (let i = 0; i < DICE_LINES_MAX * 3; i++) table = addDiceRoll(table, '12345678901234567890', biggest);
 		expect(table.lines).toHaveLength(DICE_LINES_MAX);
 		expect(table.lines.join('\n').length).toBeLessThan(3_500);
+		expect(linesOf(diceCard(table))).toEqual(table.lines);
 		for (const id of [...idsOf(diceCard(table)), diceFormulaModal(biggest).toJSON().custom_id]) {
 			expect(gameId.decode(id)).toMatchObject({ count: 20, sides: 1000, modifier: 0 });
 		}
