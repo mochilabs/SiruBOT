@@ -69,6 +69,20 @@ describe('닫힌 화면의 [다시 열기]', () => {
 
 	beforeEach(() => vi.clearAllMocks());
 
+	it('여는 동안 또 눌러도 한 번만 열고, 다 열린 뒤에는 다시 열 수 있어요', async () => {
+		let finish!: () => void;
+		mocks.openers.reopenRecommendations.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+		const first = reopen('recommend');
+		await vi.waitFor(() => expect(mocks.openers.reopenRecommendations).toHaveBeenCalledOnce());
+		const second = await reopen('recommend');
+		expect(second.deferUpdate).toHaveBeenCalledOnce();
+		expect(mocks.openers.reopenRecommendations).toHaveBeenCalledOnce();
+		finish();
+		await first;
+		await reopen('recommend');
+		expect(mocks.openers.reopenRecommendations).toHaveBeenCalledTimes(2);
+	});
+
 	it.each(REOPENABLE_SCREENS)('%s 화면은 같은 메시지에 다시 열려요', async (screen) => {
 		const interaction = await reopen(screen);
 		expect(interaction.deferUpdate).toHaveBeenCalledOnce();

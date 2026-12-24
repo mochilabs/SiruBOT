@@ -5,7 +5,7 @@ import { josa } from '../../../../lib/josa.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { recentTracksView } from '../views/recentTracks.ts';
-import { ensurePlayable } from './playGate.ts';
+import { assertMusicChannel, ensurePlayable } from './playGate.ts';
 
 const RECENT_TRACK_LIMIT = 15;
 
@@ -20,6 +20,7 @@ export async function openRecentTracks(interaction: StringSelectMenuInteraction<
 }
 
 export async function playRecent(interaction: RepliableInteraction<'cached'>, trackIds: string[]): Promise<void> {
+	await assertMusicChannel(interaction);
 	if (!(await ensurePlayable(interaction, (button) => playRecent(button, trackIds)))) return;
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 	const found = await container.db.track.findMany({ where: { id: { in: trackIds } } });

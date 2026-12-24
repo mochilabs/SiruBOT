@@ -141,11 +141,7 @@ export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive
 		serviceReady ? null : '-# 봇의 TTS 서비스가 아직 준비되지 않았어요. 관리자가 설정 중이에요.'
 	];
 
-	const actions = [
-		button(ttsId.encode('toggle', { lang: panelLang }), preset.enabled ? '낭독 끄기' : '낭독 켜기').setStyle(
-			preset.enabled ? ButtonStyle.Secondary : ButtonStyle.Primary
-		)
-	];
+	const actions = [button(ttsId.encode('toggle', { lang: panelLang }), preset.enabled ? '낭독 끄기' : '낭독 켜기').setStyle(ButtonStyle.Secondary)];
 	if (preset.voice !== null || preset.channel !== 'both') {
 		actions.push(button(ttsId.encode('reset', { lang: panelLang }), '기본값으로 되돌리기').setEmoji(emoji('repeat')));
 	}
@@ -220,7 +216,7 @@ export function ttsServerView({ channelId, channelActive, alerts, from, backId, 
 			row(
 				button(ttsId.encode('serverChannel', { from }), channelActive ? '이 채널 낭독 끄기' : '이 채널 낭독 켜기')
 					.setEmoji(emoji(channelActive ? 'volume_muted' : 'volume_up'))
-					.setStyle(channelActive ? ButtonStyle.Secondary : ButtonStyle.Primary),
+					.setStyle(ButtonStyle.Secondary),
 				button(backId, from === 'settings' ? '설정으로' : '내 목소리로')
 			)
 		);

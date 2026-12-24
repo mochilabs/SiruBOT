@@ -10,6 +10,7 @@ import { findRecommendations } from '../../lavalink/autoPlayRelated.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { recommendId } from '../customIds.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
+import { assertMusicChannel } from '../utils/playGate.ts';
 import { recommendAdded } from '../views/related.ts';
 import { recommendView } from '../views/recommend.ts';
 
@@ -59,6 +60,7 @@ async function showRecommendations(interaction: RecommendInteraction, player: Cu
 	const message = await interaction.editReply(render());
 
 	const enqueue = async (component: ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>, picked: Track[]): Promise<boolean> => {
+		await assertMusicChannel(component);
 		const live = await guardPlayerAccess(component, container.audio.getPlayer(component.guildId) as CustomPlayer | undefined);
 		if (!live) return false;
 		await container.audioService.enqueueTrack(live, picked);

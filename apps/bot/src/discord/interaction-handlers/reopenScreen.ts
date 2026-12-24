@@ -36,6 +36,9 @@ const SCREENS: Record<ReopenableScreen, ReopenEntry> = {
 
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.Button })
 export class ReopenScreenHandler extends InteractionHandler {
+	/** 여는 동안 버튼이 남아 있어서, 또 누르면 한 메시지를 세션 둘이 맡게 돼요. */
+	private readonly opening = new Set<string>();
+
 	public override parse(interaction: ButtonInteraction) {
 		const id = reopenId.decode(interaction.customId);
 		if (!id || (!SCREENS[id.screen].dm && !interaction.inCachedGuild())) return this.none();
@@ -57,6 +60,13 @@ export class ReopenScreenHandler extends InteractionHandler {
 			return;
 		}
 		await interaction.deferUpdate();
-		await open();
+		const messageId = interaction.message.id;
+		if (this.opening.has(messageId)) return;
+		this.opening.add(messageId);
+		try {
+			await open();
+		} finally {
+			this.opening.delete(messageId);
+		}
 	}
 }

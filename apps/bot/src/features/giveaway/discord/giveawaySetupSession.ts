@@ -116,6 +116,7 @@ export async function openGiveawayDraft(surface: ModalSubmitInteraction<'cached'
 		(component as unknown as RoleSelectMenuInteraction<'cached'>).values.filter((id) => id !== surface.guildId);
 
 	let expired = false;
+	let starting = false;
 	const redraw = async (
 		answer: { submitted: ModalSubmitInteraction<'cached'>; problem?: string } | null,
 		session: ComponentSession,
@@ -182,7 +183,16 @@ export async function openGiveawayDraft(surface: ModalSubmitInteraction<'cached'
 					await showGiveawayList(component);
 					return;
 				case 'start':
-					await start(component, state, session);
+					if (starting) {
+						await component.deferUpdate();
+						return;
+					}
+					starting = true;
+					try {
+						await start(component, state, session);
+					} finally {
+						starting = false;
+					}
 					return;
 				default:
 					return;

@@ -28,7 +28,7 @@ export interface PlaySearchOutcome<T, L> {
 export const MUSIC_SEARCH_MESSAGES = {
 	empty: () => `${emoji('mag')} 검색 결과가 없어요. 다른 검색어로 다시 시도해 주세요.`,
 	error: () => `${emoji('error')} 음악을 검색하지 못했어요. 잠시 후 다시 시도해 주세요.`,
-	noNode: () => `${emoji('error')} 현재 사용 가능한 노드가 없어요. 잠시 후 다시 시도해 주세요.`
+	noNode: () => `${emoji('error')} 지금 음악 서버에 연결할 수 없어요. 잠시 뒤 다시 해 주세요.`
 } as const;
 
 export interface MusicPlayDeps<P, T extends PlayTrackLike, L extends PlayPlaylistLike<T>> {

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ session: vi.fn(), showList: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), showList: vi.fn(), start: vi.fn() }));
 vi.mock('../../../lib/componentSession.ts', () => ({ createComponentSession: mocks.session }));
 vi.mock('./giveawayPanel.ts', () => ({ showGiveawayList: mocks.showList }));
-vi.mock('@sapphire/framework', () => ({ container: { logger: {}, giveaways: {} } }));
+vi.mock('@sapphire/framework', () => ({ container: { logger: {}, giveaways: { start: mocks.start } } }));
 
 import { emptyGiveawaySetup } from '../application/giveawaySetup.ts';
 import { giveawaySetupId } from './customIds.ts';
@@ -87,5 +87,24 @@ describe('나눔 초안의 입력창', () => {
 		expect(submitted.deferUpdate).toHaveBeenCalledOnce();
 		expect(submitted.editReply).not.toHaveBeenCalled();
 		expect(mocks.session).toHaveBeenCalledOnce();
+	});
+});
+
+describe('나눔 시작', () => {
+	it('저장하는 동안 [시작]을 또 눌러도 나눔은 하나만 열려요', async () => {
+		vi.clearAllMocks();
+		let save!: () => void;
+		mocks.start.mockImplementation(() => new Promise<void>((resolve) => (save = resolve)));
+		await openGiveawayDraft(form({}) as never, { ...emptyGiveawaySetup(CHANNEL), prize: '커피', end: { kind: 'relative', ms: 3_600_000 } });
+		const { onCollect } = mocks.session.mock.lastCall![1];
+		const press = () => ({ ...form({}), customId: giveawaySetupId.encode('start') });
+		const session = { settled: false, settle: vi.fn() };
+		const first = onCollect(press(), session);
+		await vi.waitFor(() => expect(mocks.start).toHaveBeenCalledOnce());
+		await onCollect(press(), session);
+		save();
+		await first;
+		expect(mocks.start).toHaveBeenCalledOnce();
+		expect(session.settle).toHaveBeenCalledExactlyOnceWith('started');
 	});
 });

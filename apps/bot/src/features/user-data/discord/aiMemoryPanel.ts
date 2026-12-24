@@ -87,7 +87,7 @@ function panelView(state: PanelState, banner?: string) {
 			new ButtonBuilder()
 				.setCustomId(TOGGLE_ID)
 				.setLabel(optedOut ? 'AI 기억 켜기' : 'AI 기억 끄기')
-				.setStyle(optedOut ? ButtonStyle.Success : ButtonStyle.Secondary),
+				.setStyle(ButtonStyle.Secondary),
 			new ButtonBuilder().setCustomId(CLEAR_ID).setLabel('모두 지우기').setStyle(ButtonStyle.Danger)
 		)
 	);
@@ -138,8 +138,13 @@ export async function showAiMemoryPanel(interaction: RepliableInteraction, deps:
 			}
 			if (component.customId === TOGGLE_ID) {
 				await component.deferUpdate();
-				await deps.memory.setOptOut(userId, !state.optedOut);
+				const optedOut = !state.optedOut;
+				await deps.memory.setOptOut(userId, optedOut);
 				await refresh(session);
+				await component.followUp({
+					components: [notice(`${emoji('success')} AI 기억을 ${optedOut ? '껐어요' : '켰어요'}.`)],
+					flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+				});
 				return;
 			}
 			if (component.customId === CLEAR_ID) {

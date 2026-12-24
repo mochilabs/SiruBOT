@@ -41,7 +41,7 @@ function helpMenu(page: HelpPage, ctx: HelpContext): ActionRowBuilder<StringSele
 function homeLines(ctx: HelpContext): string[] {
 	const lines: string[] = [HELP_CHANGED_NOTICE];
 	if (visibleHelpButtons(['song-search'], ctx).length > 0) lines.push('음성 채널에 들어간 뒤 **노래 찾기**를 눌러 보세요.');
-	else if (ctx.available.has('play')) lines.push(`서버의 음성 채널에 들어간 뒤 ${mention('play', ctx)}로 노래를 틀어 보세요.`);
+	else if (ctx.available.has('play')) lines.push(`서버의 음성 채널에 들어간 뒤 ${mention('play', ctx)}으로 노래를 틀어 보세요.`);
 	else lines.push('아래에서 하고 싶은 일을 골라 보세요.');
 	if (ctx.answersMentions) lines.push('저를 멘션해서 말로 시켜도 돼요.');
 	return lines;
