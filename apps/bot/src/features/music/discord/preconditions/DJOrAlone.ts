@@ -1,46 +1,23 @@
 import { AllFlowsPrecondition } from '@sapphire/framework';
 import { CommandInteraction, ContextMenuCommandInteraction, GuildMember, Message } from 'discord.js';
 import { MUSIC_ACCESS_MESSAGES } from '../../application/access.ts';
-import { checkDJOrAlone } from '../utils/permissionCheck.ts';
+import { djOnlyProblem } from '../utils/permissionCheck.ts';
 
 export class DJOrAlone extends AllFlowsPrecondition {
-	get #message() {
-		return MUSIC_ACCESS_MESSAGES.djOnly();
-	}
-	#ephemeral = true;
-
-	public async check(guildId: string, member: GuildMember) {
-		return checkDJOrAlone(guildId, member);
+	public override chatInputRun(interaction: CommandInteraction) {
+		return this.check(interaction.guildId, interaction.inCachedGuild() ? interaction.member : null);
 	}
 
-	public override async chatInputRun(interaction: CommandInteraction) {
-		if (!interaction.inCachedGuild()) return this.createError();
-
-		const canRun = await this.check(interaction.guildId, interaction.member);
-		if (!canRun) return this.createError();
-
-		return this.ok();
+	public override contextMenuRun(interaction: ContextMenuCommandInteraction) {
+		return this.check(interaction.guildId, interaction.inCachedGuild() ? interaction.member : null);
 	}
 
-	public override async contextMenuRun(interaction: ContextMenuCommandInteraction) {
-		if (!interaction.inCachedGuild()) return this.createError();
-
-		const canRun = await this.check(interaction.guildId, interaction.member);
-		if (!canRun) return this.createError();
-
-		return this.ok();
+	public override messageRun(message: Message) {
+		return this.check(message.guildId, message.member);
 	}
 
-	public override async messageRun(message: Message) {
-		if (!message.member || !message.guildId) return this.createError();
-
-		const canRun = await this.check(message.guildId, message.member);
-		if (!canRun) return this.createError();
-
-		return this.ok();
-	}
-
-	private createError() {
-		return this.error({ message: this.#message, context: { ephemeral: this.#ephemeral } });
+	private async check(guildId: string | null, member: GuildMember | null) {
+		const problem = guildId && member ? await djOnlyProblem(guildId, member) : MUSIC_ACCESS_MESSAGES.djOnly(null);
+		return problem ? this.error({ message: problem, context: { ephemeral: true } }) : this.ok();
 	}
 }

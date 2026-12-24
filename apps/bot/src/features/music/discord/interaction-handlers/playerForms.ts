@@ -8,7 +8,7 @@ import { actorFromMember } from '../../application/actor.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { controllerId } from '../customIds.ts';
 import { openLyrics } from '../managers/lyricsSession.ts';
-import { GUARD_MESSAGES, guardPlayerAccess } from '../utils/interactionGuards.ts';
+import { guardPlayerAccess } from '../utils/interactionGuards.ts';
 import { parseTimeToMs } from '../utils/timeParse.ts';
 import { seekSuccess } from '../views/seek.ts';
 import { volumeOverview } from '../views/volume.ts';
@@ -47,11 +47,9 @@ export default class PlayerFormsHandler extends InteractionHandler {
 			await openLyrics(interaction, interaction.fields.getTextInputValue(controllerId.encode('lyricsQuery')).trim());
 			return;
 		}
-		const player = await guardPlayerAccess(
-			interaction,
-			this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined,
-			GUARD_MESSAGES.djOnlyControl
-		);
+		const player = await guardPlayerAccess(interaction, this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined, {
+			dj: true
+		});
 		if (!player) return;
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 		const view = form === 'seekForm' ? await this.seek(interaction) : await this.changeVolume(interaction);

@@ -68,7 +68,8 @@ export async function showVoteSkip(options: ShowVoteSkipOptions): Promise<void> 
 				case 'rejected':
 					await button.reply({
 						components: [notice(outcome.message)],
-						flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
+						flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
+						allowedMentions: { parse: [] }
 					});
 					return;
 				case 'counted':

@@ -8,7 +8,7 @@ import { actorFromMember } from '../../application/actor.ts';
 import { assertSafeMusicQuery } from '../../application/queryGuard.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
-import { GUARD_MESSAGES, guardPlayerAccess } from '../utils/interactionGuards.ts';
+import { guardPlayerAccess } from '../utils/interactionGuards.ts';
 import { assertMusicChannel, ensurePlayable } from '../utils/playGate.ts';
 import { requestPlay } from '../utils/playRequest.ts';
 import { moveQueuedTrack, redrawQueue } from '../utils/queueActions.ts';
@@ -58,11 +58,9 @@ export default class QueueFormsHandler extends InteractionHandler {
 	}
 
 	private async move(interaction: ModalSubmitInteraction<'cached'>, token: string) {
-		const player = await guardPlayerAccess(
-			interaction,
-			this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined,
-			GUARD_MESSAGES.djOnlyControl
-		);
+		const player = await guardPlayerAccess(interaction, this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined, {
+			dj: true
+		});
 		if (!player) return;
 		const total = getUserQueuedTracks(player).length;
 		const typed = interaction.fields

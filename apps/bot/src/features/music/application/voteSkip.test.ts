@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../../lib/appError.ts';
 import type { Actor } from './actor.ts';
+import { MUSIC_ACCESS_MESSAGES } from './access.ts';
 import { createVoteSkip, requiredSkipVotes, VOTE_SKIP_MESSAGES, type VoteSkipPlaybackSnapshot, type VoteSkipRequest } from './voteSkip.ts';
 
 const BOT_ID = 'bot-self';
@@ -205,7 +206,7 @@ describe('forceVote: DJ로 바로 넘기기', () => {
 		await service.request(request({ listenerIds: crowd(5) }));
 		await expect(service.forceVote(VOTE, actor({ userId: 'm0' }))).resolves.toEqual({
 			kind: 'rejected',
-			message: VOTE_SKIP_MESSAGES.noPermission()
+			message: MUSIC_ACCESS_MESSAGES.djOnly('dj')
 		});
 		await expect(service.castVote(VOTE, 'm0')).resolves.toMatchObject({ kind: 'counted' });
 		expect(skipApproved).not.toHaveBeenCalled();

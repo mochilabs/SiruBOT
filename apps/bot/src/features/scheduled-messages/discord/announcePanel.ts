@@ -6,6 +6,7 @@ import type { InteractionEditReplyOptions, Message, MessageComponentInteraction,
 import { AppError } from '../../../lib/appError.ts';
 import { createComponentSession } from '../../../lib/componentSession.ts';
 import { confirmInFollowUp } from '../../../lib/confirmation.ts';
+import { expiredScreen } from '../../../lib/expiredScreen.ts';
 import { notice } from '../../../lib/notice.ts';
 import type { ScheduledMessageEntry } from '../application/scheduledMessageService.ts';
 import { announceDraftId } from './customIds.ts';
@@ -106,6 +107,12 @@ async function showProblem(submitted: ModalSubmitInteraction<'cached'>, draft: A
 		time: DRAFT_MS,
 		logger: container.logger,
 		// 입력창을 닫았다가 다시 누를 수 있어서 세션을 끝내지 않아요.
-		onCollect: (component) => createAnnouncement(component, draft)
+		onCollect: (component) => createAnnouncement(component, draft),
+		onTimeout: async () => {
+			// 그사이 예약을 마쳤거나 목록으로 갔으면 그 화면을 그대로 둬요.
+			const shown = await submitted.fetchReply().catch(() => null);
+			if (!shown || !JSON.stringify(shown.components).includes(formId)) return;
+			await submitted.editReply({ components: [expiredScreen('announce')] }).catch(() => undefined);
+		}
 	});
 }

@@ -4,22 +4,33 @@ import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction 
 import type { Track } from 'lavalink-client';
 import { createComponentSession } from '../../../../lib/componentSession.ts';
 import { errorView } from '../../../../lib/errorView.ts';
+import { expiredScreen } from '../../../../lib/expiredScreen.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { findRecommendations } from '../../lavalink/autoPlayRelated.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { recommendId } from '../customIds.ts';
-import { guardPlayerAccess } from '../utils/interactionGuards.ts';
+import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
 import { recommendAdded } from '../views/related.ts';
 import { recommendView } from '../views/recommend.ts';
 
 const RECOMMEND_COUNT = 5;
 
-export async function openRecommendations(
-	interaction: ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>,
-	player: CustomPlayer,
-	reference: Track
-): Promise<void> {
+type RecommendInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
+
+export async function openRecommendations(interaction: RecommendInteraction, player: CustomPlayer, reference: Track): Promise<void> {
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+	await showRecommendations(interaction, player, reference);
+}
+
+/** `deferUpdate`를 마친 상호작용의 메시지에 지금 나오는 곡으로 추천을 다시 열어요. */
+export async function reopenRecommendations(interaction: ButtonInteraction<'cached'>): Promise<void> {
+	const player = container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined;
+	const current = player?.queue.current;
+	if (player && current) await showRecommendations(interaction, player, current);
+	else await replyGuardError(interaction, GUARD_MESSAGES.noPlayer());
+}
+
+async function showRecommendations(interaction: RecommendInteraction, player: CustomPlayer, reference: Track): Promise<void> {
 	const shown = new Set<string>();
 	const search = async () => {
 		const tracks = await findRecommendations(container.lavalink, player, reference, {
@@ -95,9 +106,7 @@ export async function openRecommendations(
 			}
 		},
 		onTimeout: async () => {
-			await interaction
-				.editReply({ components: [notice(`${emoji('hourglass')} 시간이 지나 추천을 닫았어요.`)], flags: [MessageFlags.IsComponentsV2] })
-				.catch(() => null);
+			await interaction.editReply({ components: [expiredScreen('recommend')], flags: [MessageFlags.IsComponentsV2] }).catch(() => null);
 		}
 	});
 }

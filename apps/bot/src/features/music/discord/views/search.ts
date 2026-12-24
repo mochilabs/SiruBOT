@@ -12,6 +12,7 @@ import {
 	escapeMarkdown
 } from 'discord.js';
 import { Track, UnresolvedTrack } from 'lavalink-client';
+import { expiredScreen } from '../../../../lib/expiredScreen.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { searchId } from '../customIds.ts';
 
@@ -74,6 +75,9 @@ export function searchResults(query: string, tracks: (Track | UnresolvedTrack)[]
 	return container;
 }
 
+const searchAgainButton = (style: ButtonStyle.Primary | ButtonStyle.Secondary) =>
+	new ButtonBuilder().setCustomId(searchId.encode('open')).setLabel('다시 찾기').setEmoji(emoji('mag')).setStyle(style);
+
 export function noSearchResults(query: string): ContainerBuilder {
 	return createContainer()
 		.addTextDisplayComponents((text) =>
@@ -81,17 +85,11 @@ export function noSearchResults(query: string): ContainerBuilder {
 				`${emoji('mag')} **${escapeMarkdown(truncateText(query, 100))}** 검색 결과가 없어요. 제목을 짧게 쓰거나 링크를 붙여 넣어 보세요.`
 			)
 		)
-		.addActionRowComponents(
-			new ActionRowBuilder<ButtonBuilder>().addComponents(
-				new ButtonBuilder().setCustomId(searchId.encode('open')).setLabel('다시 찾기').setEmoji(emoji('mag')).setStyle(ButtonStyle.Primary)
-			)
-		);
+		.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(searchAgainButton(ButtonStyle.Primary)));
 }
 
 export function searchTimeout(): ContainerBuilder {
-	return createContainer().addTextDisplayComponents(
-		new TextDisplayBuilder().setContent(`${emoji('hourglass')} 시간이 지나 검색 결과를 닫았어요. \`/재생\`으로 다시 찾아 주세요.`)
-	);
+	return expiredScreen(searchAgainButton(ButtonStyle.Secondary));
 }
 
 export function searchCancelled(): ContainerBuilder {

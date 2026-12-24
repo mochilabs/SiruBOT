@@ -42,7 +42,7 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 				return;
 			case 'recommend':
 				if (player?.queue.current) await openRecommendations(interaction, player, player.queue.current);
-				else await replyGuardError(interaction, GUARD_MESSAGES.noPlayer);
+				else await replyGuardError(interaction, GUARD_MESSAGES.noPlayer());
 				return;
 			default:
 				await this.change(interaction, view, player);
@@ -54,7 +54,7 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 		view: Extract<QueueButtonView, { action: 'shuffle' | 'clear' | 'jump' | 'rm' }>,
 		current: CustomPlayer | undefined
 	) {
-		const player = await guardPlayerAccess(interaction, current, GUARD_MESSAGES.djOnlyControl);
+		const player = await guardPlayerAccess(interaction, current, { dj: view.action === 'jump' ? 'skipping' : true });
 		if (!player) return;
 		await interaction.deferUpdate();
 

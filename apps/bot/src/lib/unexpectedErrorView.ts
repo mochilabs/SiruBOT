@@ -1,10 +1,24 @@
 import { container } from '@sapphire/framework';
+import { createContainer, emoji } from '@sirubot/utils';
+import { SectionBuilder, TextDisplayBuilder, type ContainerBuilder } from 'discord.js';
+import { stripLeadingEmoji } from './appError.ts';
 import { getConfig } from './config.ts';
-import { errorView, type ErrorViewOptions } from './errorView.ts';
 import { errorStampLine, type ErrorStamp } from './errorReport.ts';
+import { supportButton } from './errorView.ts';
 
-export async function unexpectedErrorView(message: string, options: Pick<ErrorViewOptions, 'accentColor'> & { stamp?: ErrorStamp } = {}) {
-	const { stamp, ...viewOptions } = options;
-	const text = await container.incidentNotice.appendTo(message).catch(() => message);
-	return errorView(stamp ? `${text}\n${errorStampLine(stamp)}` : text, { ...viewOptions, supportUrl: getConfig().links.supportServerUrl });
+export const UNEXPECTED_ERROR_DETAIL = '잠시 뒤 다시 해 주세요.';
+
+const TITLE = '명령어를 실행하지 못했어요';
+
+/** 봇 잘못으로 실패했을 때의 화면이에요. `detail`은 제목 아래 한 줄이고, 앞에 붙은 이모지는 제목과 겹쳐서 빼요. */
+export async function unexpectedErrorView(detail: string = UNEXPECTED_ERROR_DETAIL, stamp?: ErrorStamp): Promise<ContainerBuilder> {
+	const message = `### ${emoji('error')} ${TITLE}\n${stripLeadingEmoji(detail)}`;
+	const withNotice = await container.incidentNotice.appendTo(message).catch(() => message);
+	const text = new TextDisplayBuilder().setContent(stamp ? `${withNotice}\n${errorStampLine(stamp)}` : withNotice);
+	const { supportServerUrl } = getConfig().links;
+	return supportServerUrl
+		? createContainer().addSectionComponents(
+				new SectionBuilder().addTextDisplayComponents(text).setButtonAccessory(supportButton(supportServerUrl, '문의'))
+			)
+		: createContainer().addTextDisplayComponents(text);
 }

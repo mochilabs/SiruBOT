@@ -6,6 +6,7 @@ import { openSettingsPanel } from '../../features/music/index.ts';
 import { AI_ENABLE_CONFIRM } from '../../lib/aiEnableConfirm.ts';
 import { getConfig } from '../../lib/config.ts';
 import { confirmInFollowUp } from '../../lib/confirmation.ts';
+import { missingPermissionMessage } from '../../lib/manageGuild.ts';
 import { notice } from '../../lib/notice.ts';
 import * as guildChatPolicy from '../../services/guildSettings/chatPolicy.ts';
 import * as guildGreeting from '../../services/guildSettings/greeting.ts';
@@ -66,7 +67,7 @@ export class OnboardingButtonHandler extends InteractionHandler {
 		}
 		if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
 			await interaction.reply({
-				components: [notice(`${emoji('error')} 서버 설정은 서버 관리 권한이 있는 분만 열 수 있어요.`)],
+				components: [notice(missingPermissionMessage())],
 				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
 			});
 			return;

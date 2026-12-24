@@ -1,19 +1,19 @@
 import { container } from '@sapphire/framework';
 import { MessageFlags, type ButtonInteraction, type ModalSubmitInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import { errorView } from '../../../../lib/errorView.ts';
+import { openerOnlyMessage } from '../../../../lib/ownerOnlyFilter.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { queueMovedText, queuePageOf } from '../views/queue.ts';
 import { queueScreen } from './queueScreen.ts';
 import { resolveQueueSelection } from './queueSelection.ts';
-import { QUEUE_NOT_OWNER_MESSAGE } from './queueViewId.ts';
 
 export type QueueInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'> | ModalSubmitInteraction<'cached'>;
 
 export async function replyNotQueueOwner(interaction: QueueInteraction): Promise<void> {
 	await interaction.reply({
 		flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-		components: [errorView(QUEUE_NOT_OWNER_MESSAGE)]
+		components: [errorView(openerOnlyMessage('/대기열'))]
 	});
 }
 

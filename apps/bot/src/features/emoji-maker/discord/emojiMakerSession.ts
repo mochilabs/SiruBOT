@@ -228,7 +228,7 @@ export async function runEmojiMakerSession(
 
 	const session = createComponentSession(message, {
 		time: SESSION_MS,
-		owner: { userId: interaction.user.id, accept: (component) => mojiId.decode(component.customId) !== null },
+		owner: { userId: interaction.user.id, command: '/이모지만들기', accept: (component) => mojiId.decode(component.customId) !== null },
 		logger,
 		onCollect: async (component) => {
 			const decoded = mojiId.decode(component.customId);

@@ -5,6 +5,7 @@ import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags, 
 import { emoji } from '@sirubot/utils';
 import { findMessagesToPurge, MAX_AGE_MS, type PurgeFilter } from '../utils/purgeMessages.ts';
 import { confirm } from '../../lib/confirmation.ts';
+import { missingPermissionMessage } from '../../lib/manageGuild.ts';
 import { thrownCode } from '../../lib/thrownError.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -95,7 +96,7 @@ export class PurgeCommand extends Command {
 		if (!(interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages) ?? false)) {
 			throw new UserError({
 				identifier: 'purge_no_permission',
-				message: `${emoji('error')} 메시지 관리(Manage Messages) 권한이 필요해요.`,
+				message: missingPermissionMessage('메시지 관리'),
 				context: { ephemeral: true }
 			});
 		}

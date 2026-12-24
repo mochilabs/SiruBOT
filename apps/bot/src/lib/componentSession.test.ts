@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
+import { AppError } from './appError.ts';
 import { createComponentSession } from './componentSession.ts';
 
 class FakeCollector extends EventEmitter {
@@ -60,6 +61,25 @@ describe('createComponentSession', () => {
 		expect(outsideScope.reply).not.toHaveBeenCalled();
 		collector.press(press('ok', 'owner'));
 		expect(onCollect).toHaveBeenCalledTimes(1);
+	});
+
+	it('여럿이 보는 화면이면 직접 열 수 있는 명령어도 알려요', () => {
+		const { collector } = setup({ filter: undefined, owner: { userId: 'owner', command: '/날씨' } });
+		const stranger = press('ok', 'stranger');
+		collector.press(stranger);
+		expect(JSON.stringify(stranger.reply.mock.calls[0]![0].components)).toContain(
+			'이 화면은 연 사람만 누를 수 있어요. `/날씨`로 직접 열어 주세요.'
+		);
+	});
+
+	it('핸들러가 예상한 이유로 거절하면 누른 사람에게 그 이유를 보여주고 오류로 남기지 않아요', async () => {
+		const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+		const { collector } = setup({ logger, onCollect: () => Promise.reject(new AppError('conflict', '이미 지나간 곡이에요.')) });
+		const component = press('a');
+		collector.press(component);
+		await vi.waitFor(() => expect(component.reply).toHaveBeenCalledOnce());
+		expect(JSON.stringify(component.reply.mock.calls[0]![0].components)).toContain('이미 지나간 곡이에요.');
+		expect(logger.error).not.toHaveBeenCalled();
 	});
 
 	it('settle은 한 번만 성공하고 사유와 함께 컬렉터를 멈추며 onTimeout은 부르지 않아요', () => {

@@ -1,5 +1,4 @@
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
-import { emoji } from '@sirubot/utils';
 import {
 	MessageFlags,
 	type ButtonInteraction,
@@ -14,6 +13,7 @@ import { SETTINGS_ACTIONS, isSettingsModalAction } from '../settings/index.ts';
 import type { SettingsComponentAction, SettingsContext, SettingsEntry, SettingsInteraction } from '../settings/types.ts';
 import { checkManageGuild } from '../utils/permissionCheck.ts';
 import { errorView } from '../../../../lib/errorView.ts';
+import { missingPermissionMessage } from '../../../../lib/manageGuild.ts';
 
 export { SETTINGS_ACTIONS };
 
@@ -37,7 +37,7 @@ export default class SettingsInteractionHandler extends InteractionHandler {
 		if (!checkManageGuild(interaction.member)) {
 			await interaction.reply({
 				flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-				components: [errorView(`${emoji('error')} 서버 설정은 서버 관리 권한이 있는 멤버만 변경할 수 있어요.`)]
+				components: [errorView(missingPermissionMessage())]
 			});
 			return;
 		}

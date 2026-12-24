@@ -4,7 +4,7 @@ import { filterPresetOwnerId, filterView } from '../views/filter.ts';
 import { filterId } from '../customIds.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
-import { GUARD_MESSAGES, guardPlayerAccess } from '../utils/interactionGuards.ts';
+import { guardPlayerAccess } from '../utils/interactionGuards.ts';
 
 export default class FilterInteractionHandler extends InteractionHandler {
 	public constructor(ctx: InteractionHandler.LoaderContext, options: InteractionHandler.Options) {
@@ -22,11 +22,9 @@ export default class FilterInteractionHandler extends InteractionHandler {
 
 	public async run(interaction: ButtonInteraction<'cached'>) {
 		await interaction.deferUpdate();
-		const player = await guardPlayerAccess(
-			interaction,
-			this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined,
-			GUARD_MESSAGES.djOnlyFilter
-		);
+		const player = await guardPlayerAccess(interaction, this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined, {
+			dj: true
+		});
 		if (!player) return;
 
 		const { filters } = this.container;

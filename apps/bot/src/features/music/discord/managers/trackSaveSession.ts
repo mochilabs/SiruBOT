@@ -4,6 +4,7 @@ import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import type { Track } from 'lavalink-client';
 import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
+import { expiredScreen } from '../../../../lib/expiredScreen.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { libraryId, trackSaveId } from '../customIds.ts';
@@ -73,7 +74,8 @@ export async function openTrackSave(interaction: StringSelectMenuInteraction<'ca
 			await save(target.name, session).catch(showError);
 		},
 		onTimeout: async () => {
-			await show([notice(`${emoji('hourglass')} 시간이 지나 담기를 닫았어요.`)]).catch(() => null);
+			// 다시 열면 그사이 바뀐 곡을 담을 수 있어서 [다시 열기]를 두지 않아요.
+			await show([expiredScreen()]).catch(() => null);
 		}
 	});
 }

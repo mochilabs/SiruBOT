@@ -3,6 +3,7 @@ import { MessageFlags, type ButtonInteraction, type ContainerBuilder, type Messa
 import { emoji } from '@sirubot/utils';
 import { createComponentSession } from '../../../lib/componentSession.ts';
 import { confirmInFollowUp } from '../../../lib/confirmation.ts';
+import { expiredScreen } from '../../../lib/expiredScreen.ts';
 import { notice } from '../../../lib/notice.ts';
 import { deleteAccountData, purgeUserData, summarizeUserData } from '../application/userDataService.ts';
 import { openAiMemoryPanel } from './aiMemoryPanel.ts';
@@ -39,7 +40,7 @@ async function privacyPayload(userId: string) {
 	};
 }
 
-/** deferReply를 마친 상호작용의 답장에 내 정보 화면을 띄워요. */
+/** deferReply나 deferUpdate를 마친 상호작용의 답장에 내 정보 화면을 띄워요. */
 export function showPrivacyPanel(interaction: RepliableInteraction): Promise<void> {
 	return runPrivacyPanel(interaction.user.id, (payload) => interaction.editReply(payload));
 }
@@ -65,7 +66,7 @@ async function runPrivacyPanel(userId: string, render: (payload: PrivacyPayload)
 		},
 		time: SESSION_MS,
 		logger: container.logger,
-		onCollect: async (button) => {
+		onCollect: async (button, session) => {
 			const scope = privacyId.decode(button.customId)?.action;
 			if (!scope) {
 				await openAiMemoryPanel(button, { memory: container.aiMemoryService, logger: container.logger });
@@ -80,7 +81,10 @@ async function runPrivacyPanel(userId: string, render: (payload: PrivacyPayload)
 				container.logger.error(`[privacy] ${scope} erase failed (user ${userId}): ${error}`);
 				await answer.finish(notice(`${emoji('error')} 데이터를 지우지 못했어요. 잠시 후 다시 시도해 주세요.`));
 			}
-			await show();
+			if (!session.settled) await show();
+		},
+		onTimeout: async () => {
+			await interaction.editReply({ components: [expiredScreen('privacy')], flags: [MessageFlags.IsComponentsV2] }).catch(() => undefined);
 		}
 	});
 }

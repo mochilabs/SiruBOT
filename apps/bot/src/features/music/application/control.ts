@@ -198,7 +198,7 @@ export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<
 		},
 
 		async skipNow(actor, options = {}) {
-			await access.authorize(actor);
+			await access.authorize(actor, { skipping: true });
 			return skipCurrent(actor.guildId, options);
 		},
 

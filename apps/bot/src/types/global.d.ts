@@ -65,6 +65,7 @@ declare module '@sapphire/pieces' {
 		voiceLeaveTimers: import('../lib/keyedTimers.ts').KeyedTimers;
 		customCommandTimers: import('../lib/keyedTimers.ts').KeyedTimers;
 		screenTurns: import('../lib/screenTurns.ts').ScreenTurns;
+		sessionMessages: import('../lib/sessionMessages.ts').SessionMessages;
 		botActivity: import('../services/botActivity.ts').BotActivityService;
 		aiChat: import('../features/ai-chat/index.ts').AiChat;
 		aiMemoryService: import('../features/ai-chat/index.ts').AiMemoryService;

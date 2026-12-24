@@ -1,10 +1,10 @@
 import { container } from '@sapphire/framework';
-import { emoji } from '@sirubot/utils';
 import { usageFeatureKey } from '@sirubot/utils/modules';
 import { getOnboardingIntent, type OnboardingIntentId } from '@sirubot/utils/onboarding';
 import { MessageFlags, PermissionFlagsBits, type Guild, type Message, type MessageComponentInteraction } from 'discord.js';
 import { getChatConfig } from '../../features/ai-chat/index.ts';
 import { getConfig } from '../../lib/config.ts';
+import { missingPermissionMessage } from '../../lib/manageGuild.ts';
 import { notice } from '../../lib/notice.ts';
 import * as guildChannels from '../../services/guildSettings/channels.ts';
 import * as guildChatPolicy from '../../services/guildSettings/chatPolicy.ts';
@@ -53,7 +53,7 @@ export async function buildGuide(guildId: string, intents: readonly OnboardingIn
 }
 
 export async function replyRefusal(interaction: MessageComponentInteraction, guildId: string | null): Promise<void> {
-	const refusal = notice(`${emoji('error')} 설정은 서버 관리 권한이 있는 분만 할 수 있어요.`);
+	const refusal = notice(missingPermissionMessage());
 	const guide = guildId ? await buildGuide(guildId, (await container.guildLifecycle.getOnboarding(guildId)).intents, false) : null;
 	await interaction.reply({
 		components: guide ? [refusal, guide] : [refusal],

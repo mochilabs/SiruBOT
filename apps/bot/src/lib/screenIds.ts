@@ -2,7 +2,17 @@ import { defineCustomId, field } from './customId.ts';
 
 export const retryId = defineCustomId({ namespace: 'retry', version: 1, actions: { retry: {} } });
 
-export const REOPENABLE_SCREENS = ['tts', 'tts-dictionary', 'tts-voices', 'giveaway'] as const;
+export const REOPENABLE_SCREENS = [
+	'tts',
+	'tts-dictionary',
+	'tts-voices',
+	'giveaway',
+	'announce',
+	'library',
+	'recommend',
+	'privacy',
+	'ai-memory'
+] as const;
 export type ReopenableScreen = (typeof REOPENABLE_SCREENS)[number];
 
 export const reopenId = defineCustomId({

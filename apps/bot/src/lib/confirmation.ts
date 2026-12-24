@@ -38,7 +38,7 @@ async function runConfirmation(target: ConfirmTarget, options: ConfirmOptions): 
 		selection = await message.awaitMessageComponent({
 			componentType: ComponentType.Button,
 			time: confirmTimeoutMs(options),
-			filter: ownerOnly(target.user.id, (button) => confirmId.decode(button.customId)?.sessionId === sessionId)
+			filter: ownerOnly(target.user.id, { accept: (button) => confirmId.decode(button.customId)?.sessionId === sessionId })
 		});
 	} catch {
 		await target.replace(notice(`${emoji('info')} 시간이 지나 취소했어요. 변경한 내용은 없어요.`)).catch(() => undefined);
@@ -46,7 +46,7 @@ async function runConfirmation(target: ConfirmTarget, options: ConfirmOptions): 
 	}
 	const confirmed = confirmId.decode(selection.customId)?.action === 'yes';
 	await selection.update({
-		components: [notice(confirmed ? '처리 중이에요...' : '취소했어요. 변경한 내용은 없어요.')],
+		components: [notice(confirmed ? `${emoji('hourglass')} 처리하고 있어요…` : '취소했어요. 변경한 내용은 없어요.')],
 		flags: [MessageFlags.IsComponentsV2]
 	});
 	if (!confirmed) return { confirmed: false, reason: 'cancelled' };

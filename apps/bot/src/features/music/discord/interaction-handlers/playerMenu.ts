@@ -48,21 +48,21 @@ export default class PlayerMenuHandler extends InteractionHandler {
 			case 'recommend': {
 				const current = player?.queue.current;
 				if (!player || !current) {
-					await replyGuardError(interaction, GUARD_MESSAGES.noPlayer);
+					await replyGuardError(interaction, GUARD_MESSAGES.noPlayer());
 					return;
 				}
 				await this.openForTrack(interaction, choice, player, current);
 				return;
 			}
 			case 'filter': {
-				if (!(await guardPlayerAccess(interaction, player, GUARD_MESSAGES.djOnlyFilter))) return;
+				if (!(await guardPlayerAccess(interaction, player, { dj: true }))) return;
 				await this.openFilter(interaction);
 				return;
 			}
 			case 'shuffle':
 			case 'autoplay': {
 				if (!player) {
-					await replyGuardError(interaction, GUARD_MESSAGES.noPlayer);
+					await replyGuardError(interaction, GUARD_MESSAGES.noPlayer());
 					return;
 				}
 				await (choice === 'shuffle' ? shuffleQueue : toggleAutoplay)(interaction);
@@ -70,7 +70,7 @@ export default class PlayerMenuHandler extends InteractionHandler {
 			}
 			case 'seek':
 			case 'volume': {
-				const guarded = await guardPlayerAccess(interaction, player, GUARD_MESSAGES.djOnlyControl);
+				const guarded = await guardPlayerAccess(interaction, player, { dj: true });
 				if (!guarded) return;
 				await interaction.showModal(choice === 'seek' ? seekModal() : volumeModal(await this.volumeLevels(interaction.guildId)));
 				return;

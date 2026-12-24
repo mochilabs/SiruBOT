@@ -1,9 +1,8 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, InteractionHandlerError as InteractionHandlerErrorPayload, Listener, UserError } from '@sapphire/framework';
 import { MessageFlags, InteractionReplyOptions } from 'discord.js';
-import { emoji } from '@sirubot/utils';
 import { errorView } from '../../lib/errorView.ts';
-import { unexpectedErrorView } from '../../lib/unexpectedErrorView.ts';
+import { UNEXPECTED_ERROR_DETAIL, unexpectedErrorView } from '../../lib/unexpectedErrorView.ts';
 import { presentError } from '../../lib/errorPresenter.ts';
 import { reportError, type ErrorStamp } from '../../lib/errorReport.ts';
 
@@ -11,7 +10,7 @@ import { reportError, type ErrorStamp } from '../../lib/errorReport.ts';
 @ApplyOptions<Listener.Options>({ name: 'CoreInteractionHandlerError', event: Events.InteractionHandlerError })
 export class InteractionHandlerError extends Listener {
 	public override async run(error: Error, { handler, interaction }: InteractionHandlerErrorPayload) {
-		const presentation = presentError(error, `${emoji('tools')} 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.`);
+		const presentation = presentError(error, UNEXPECTED_ERROR_DETAIL);
 
 		let stamp: ErrorStamp | undefined;
 		if (presentation.report) {
@@ -33,17 +32,13 @@ export class InteractionHandlerError extends Listener {
 		if (interaction.isRepliable()) {
 			try {
 				const { ephemeral, message } = presentation;
-				const view = presentation.showSupport ? await unexpectedErrorView(message, { stamp }) : errorView(message);
+				const view = presentation.showSupport ? await unexpectedErrorView(message, stamp) : errorView(message);
 
-				const payload = ephemeral
-					? ({
-							flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-							components: [view]
-						} satisfies InteractionReplyOptions)
-					: ({
-							flags: [MessageFlags.IsComponentsV2],
-							components: [view]
-						} satisfies InteractionReplyOptions);
+				const payload = {
+					flags: ephemeral ? [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] : [MessageFlags.IsComponentsV2],
+					components: [view],
+					allowedMentions: { parse: [] }
+				} satisfies InteractionReplyOptions;
 
 				if (interaction.replied || interaction.deferred) {
 					await interaction.followUp(payload);

@@ -132,11 +132,15 @@ export async function openTtsVoiceManagePanel(interaction: RepliableInteraction<
 	let selectedId: string | null = null;
 
 	const load = async () => (await tts.listVoices({ userId })).filter((voice) => voice.kind === 'clone' && voice.ownerUserId === userId);
-	const show = async (feedback?: string) => {
+	const draw = async (feedback?: string) => {
 		const voices = await load();
 		const selected = voices.find((voice) => voice.id === selectedId);
 		if (!selected) selectedId = null;
 		return interaction.editReply({ components: [selected ? voiceDetailView(selected, feedback) : voiceListView(voices, feedback)], ...V2 });
+	};
+	let expired = false;
+	const show = async (feedback?: string) => {
+		if (!expired) await draw(feedback);
 	};
 
 	const setVisibility = async (component: ButtonInteraction<'cached'>, voice: TtsVoice) => {
@@ -177,7 +181,7 @@ export async function openTtsVoiceManagePanel(interaction: RepliableInteraction<
 		await show(`${emoji('success')} 복제 음성을 수정했어요.`);
 	};
 
-	createComponentSession<ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>>(await show(), {
+	createComponentSession<ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>>(await draw(), {
 		owner: { userId, accept: (component) => ttsVoiceId.decode(component.customId) !== null },
 		time: 10 * 60_000,
 		idle: 5 * 60_000,
@@ -218,6 +222,7 @@ export async function openTtsVoiceManagePanel(interaction: RepliableInteraction<
 			}
 		},
 		onTimeout: async () => {
+			expired = true;
 			await interaction.editReply({ components: [expiredScreen('tts-voices')], ...V2 }).catch(() => undefined);
 		}
 	});

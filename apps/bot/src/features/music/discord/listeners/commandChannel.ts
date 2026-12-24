@@ -39,7 +39,7 @@ export class CommandChannelListener extends Listener {
 			this.container.logger.error(`[commandChannel] unhandled error [${stamp.code}] (guild ${message.guildId}): ${error}`);
 			await message
 				.reply({
-					components: [await unexpectedErrorView(`${emoji('error')} 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.`, { stamp })],
+					components: [await unexpectedErrorView(undefined, stamp)],
 					flags: [MessageFlags.IsComponentsV2],
 					allowedMentions: { repliedUser: false }
 				})
@@ -65,9 +65,7 @@ export class CommandChannelListener extends Listener {
 		}
 
 		if (this.container.audio.nodeManager.nodes.filter((node) => node.connected).size === 0) {
-			await this.replyNotice(message, [
-				await unexpectedErrorView(`${emoji('error')} 현재 사용 가능한 노드가 없어요. 잠시 후 다시 시도해 주세요.`)
-			]);
+			await this.replyNotice(message, [await unexpectedErrorView('지금 음악 서버에 연결할 수 없어요. 잠시 뒤 다시 해 주세요.')]);
 			return;
 		}
 

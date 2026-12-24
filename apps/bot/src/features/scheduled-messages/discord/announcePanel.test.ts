@@ -31,7 +31,8 @@ function form(over: { when?: string; content?: string } = {}) {
 		guildId: 'guild',
 		user: { id: 'user' },
 		deferUpdate: vi.fn(),
-		editReply: vi.fn(async () => ({})),
+		editReply: vi.fn(async (_payload: { components: unknown[] }) => ({})),
+		fetchReply: vi.fn(async () => ({ components: [] as unknown[] })),
 		fields: {
 			getTextInputValue: (id: string) => values[id],
 			getRadioGroup: () => 'none',
@@ -79,6 +80,21 @@ describe('새 공지', () => {
 		const again = form();
 		await mocks.session.mock.lastCall![1].onCollect(again.from);
 		expect(JSON.stringify(again.from.showModal.mock.calls[0]![0].toJSON())).toContain('남겨 둘 글');
+	});
+
+	it('[다시 쓰기] 화면이 그대로면 닫고, 그사이 다른 화면으로 갔으면 건드리지 않아요', async () => {
+		const { from, submitted } = form({ when: '내일 9시' });
+		await createAnnouncement(from as never, emptyAnnouncement());
+		const { onTimeout } = mocks.session.mock.lastCall![1];
+		const problem = submitted.editReply.mock.lastCall!;
+
+		submitted.fetchReply.mockResolvedValue({ components: [] });
+		await onTimeout();
+		expect(submitted.editReply).toHaveBeenCalledOnce();
+
+		submitted.fetchReply.mockResolvedValue(problem[0]);
+		await onTimeout();
+		expect(shown(submitted)).toContain('reopen:v1:open:announce');
 	});
 });
 

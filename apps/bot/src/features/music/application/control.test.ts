@@ -351,7 +351,7 @@ describe('skipNow', () => {
 	it('인가 뒤 mixer 건너뛰기를 인자 없이 호출해요 (컨트롤러 버튼과 같은 호출)', async () => {
 		const { control, player, authorize, skip } = harness();
 		await expect(control.skipNow(actor)).resolves.toEqual({ skipped: true });
-		expect(authorize).toHaveBeenCalledWith(actor);
+		expect(authorize).toHaveBeenCalledWith(actor, { skipping: true });
 		expect(skip).toHaveBeenCalledExactlyOnceWith(player, undefined);
 	});
 

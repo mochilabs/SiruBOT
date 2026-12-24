@@ -31,15 +31,13 @@ export default class FilterInteractionHandler extends InteractionHandler {
 		// 내 프리셋이 든 메뉴에도 기본 프리셋이 함께 있어서, 고른 값으로 구분해요.
 		const isUserPreset = action === 'userEq' && !findBuiltinEqPreset(value);
 		if (isUserPreset && owner !== interaction.user.id) {
-			await replyGuardError(interaction, GUARD_MESSAGES.presetOwnerOnly);
+			await replyGuardError(interaction, GUARD_MESSAGES.presetOwnerOnly());
 			return;
 		}
 		await interaction.deferUpdate();
-		const player = await guardPlayerAccess(
-			interaction,
-			this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined,
-			GUARD_MESSAGES.djOnlyFilter
-		);
+		const player = await guardPlayerAccess(interaction, this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined, {
+			dj: true
+		});
 		if (!player) return;
 
 		const actor = actorFromMember(interaction.member);

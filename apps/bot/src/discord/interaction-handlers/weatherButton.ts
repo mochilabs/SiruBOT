@@ -1,8 +1,8 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
-import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import { errorView } from '../../lib/errorView.ts';
+import { openerOnlyMessage } from '../../lib/ownerOnlyFilter.ts';
 import { weatherId } from '../customIds.ts';
 import { decodeWeatherPlace } from '../views/weather.ts';
 import { showWeather } from '../weatherCard.ts';
@@ -19,7 +19,7 @@ export class WeatherButtonHandler extends InteractionHandler {
 	public override async run(interaction: ButtonInteraction, id: ParsedId) {
 		if (interaction.user.id !== id.userId) {
 			await interaction.reply({
-				components: [errorView(`${emoji('error')} 이 화면은 연 사람만 누를 수 있어요. \`/날씨\`로 직접 열어 주세요.`)],
+				components: [errorView(openerOnlyMessage('/날씨'))],
 				flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
 			});
 			return;

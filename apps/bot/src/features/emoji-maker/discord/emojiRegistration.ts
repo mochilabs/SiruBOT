@@ -1,5 +1,6 @@
 import { emoji } from '@sirubot/utils';
 import { DiscordAPIError, PermissionFlagsBits, type Guild, type GuildMember, type PermissionsBitField } from 'discord.js';
+import { missingPermissionMessage } from '../../../lib/manageGuild.ts';
 
 const MAX_EMOJIS_REACHED = 30008;
 const MISSING_PERMISSIONS = 50013;
@@ -10,8 +11,7 @@ export function canCreateEmoji(permissions: Readonly<PermissionsBitField>): bool
 }
 
 export function emojiPermissionProblem(member: GuildMember, me: GuildMember | null): string | null {
-	if (!canCreateEmoji(member.permissions))
-		return `${emoji('error')} **표현 만들기** 또는 **표현 관리** 권한이 필요해요. 서버 관리자에게 부탁해 주세요.`;
+	if (!canCreateEmoji(member.permissions)) return missingPermissionMessage('**표현 만들기** 또는 **표현 관리**');
 	if (!me || !canCreateEmoji(me.permissions))
 		return `${emoji('error')} 시루에게 **표현 만들기** 권한이 없어서 등록할 수 없어요. 서버 관리자에게 부탁해 주세요.`;
 	return null;
