@@ -1,4 +1,7 @@
 import type { LyricLine } from '@sirubot/utils/lrc';
+import type { LyricsTiming } from './lyricsMatch.ts';
+
+export type LyricsProvider = 'lrclib' | 'captions' | 'netease' | 'lrcmux';
 
 export const ZODIAC_MAP: Record<string, { jp: string; ko: string; en: string }> = {
 	'01': { jp: 'おひつじ座', ko: '양자리', en: 'Aries' },
@@ -40,6 +43,9 @@ export interface LyricsResult {
 	wordSync?: LyricLine[] | null;
 	matchKind?: 'get' | 'search' | 'query' | 'captions' | 'netease' | 'lrcmux';
 	captionTranslation?: Record<string, string> | null;
-	captionStatus?: 'ok' | 'none' | 'error' | null;
+	provider?: LyricsProvider;
+	timing?: LyricsTiming;
+	/** 답하지 못한 제공처가 있으면 false. 저장 기간을 짧게 잡아요. */
+	complete?: boolean;
 	translation?: { status: 'ready' | 'pending' | 'none'; lines: Record<string, string> | null };
 }

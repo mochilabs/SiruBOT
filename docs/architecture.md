@@ -242,7 +242,7 @@ graph TB
 | `GET /api/health` | Health check (unauthenticated) | — |
 | `GET /dashboard` · `GET /v1/status` | Built-in monitoring shell (`GET /dashboard` HTML is auth-exempt; the page prompts for the key to poll `GET /v1/status` metrics) | — |
 | `GET /v1/ohaasa` · `GET /v1/ohaasa/history` | Ohaasa horoscope + LLM Korean translation · daily rank history from `OhaasaRank` | 7 days (prefilled by scheduler) · none |
-| `GET /v1/lyrics` | Lyrics (`lrclib`, `youtubeCaptions`, `neteaseLyrics`, `lrcmuxLyrics`) + background Korean translation | 30 days (15 min negative/blocked) |
+| `GET /v1/lyrics` | Lyrics (`lrclib`, `youtubeCaptions`, `neteaseLyrics`, `lrcmuxLyrics`) + background Korean translation | 30 days synced, 1 day plain, 6 h negative, 15 min when a provider was down |
 | `GET /v1/weather` | Geocoding + forecast + air quality (Open-Meteo) | 15 min |
 | `GET /v1/delivery/track` · `/carriers` | Parcel tracking (tracker.delivery) | 5 min |
 | `GET /v1/chapters` | YouTube.js chapter markers (outbound proxy pool `OUTBOUND_PROXY_URLS`) | 12 h, empty result 1 h |

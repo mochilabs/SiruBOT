@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { TranscriptKeys } from './storage.ts';
 import { sharedCache } from '../utils/cache.ts';
 import { breaker } from '../utils/breaker.ts';
+import { lyricsBreaker } from '../providers/lyricsSearch.ts';
 import { outboundPool } from '../utils/proxyPool.ts';
 import { inflightCount } from '../utils/dedup.ts';
 import { metrics } from '../utils/metrics.ts';
@@ -64,7 +65,7 @@ export async function registerRoutes(fastify: FastifyInstance, deps: RouteDeps):
 		cache: sharedCache.stats(),
 		inflight: inflightCount(),
 		routes: metrics.snapshot(),
-		breakers: breaker.snapshot(),
+		breakers: { ...breaker.snapshot(), ...lyricsBreaker.snapshot() },
 		outbound: outboundPool().snapshot(),
 		translation: {
 			provider: deps.translationProvider.name,

@@ -1,9 +1,8 @@
-import { normalizeTitle } from '@sirubot/utils/trackIdentity';
-import { artistMatches, CREDIT_PATTERN, toLrcTimestamp } from './lyricsShared.ts';
+import { matchTrack, type WantedTrack } from './lyricsMatch.ts';
+import { CREDIT_PATTERN, fetchLyricsJson, toLrcTimestamp, withTiming } from './lyricsShared.ts';
 import type { LyricsResult } from './types.ts';
 
 const LRCMUX_API = 'https://api.lrcmux.dev/get';
-const TIMEOUT_MS = 10_000;
 const HEADERS = { 'User-Agent': 'SiruBOT/1.0 (https://github.com/mochilabs/SiruBOT)' };
 
 interface LrcmuxLine {
@@ -32,31 +31,33 @@ function stripLeadingCredits(lines: LrcmuxLine[]): LrcmuxLine[] {
 }
 
 /** Lrcmux가 Musixmatch/KuGou/Deezer에서 집계한 라인 싱크(LRC)를 가져와요. 무료·인증 불필요. */
-export async function fetchLrcmuxLyricsForTrack(cleaned: { track: string; artist: string }): Promise<LyricsResult | null> {
-	if (!cleaned.track) return null;
-	const url = `${LRCMUX_API}?artist=${encodeURIComponent(cleaned.artist)}&title=${encodeURIComponent(cleaned.track)}&format=json&level=line`;
-	const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
-	if (!res.ok) throw new Error(`lrcmux failed: ${res.status}`);
-	const data = (await res.json()) as LrcmuxResponse;
-	const lines = data.lines ?? [];
+export async function fetchLrcmuxLyricsForTrack(wanted: WantedTrack, signal?: AbortSignal): Promise<LyricsResult | null> {
+	if (!wanted.track) return null;
+	const url = `${LRCMUX_API}?artist=${encodeURIComponent(wanted.artist)}&title=${encodeURIComponent(wanted.track)}&format=json&level=line`;
+	const data = await fetchLyricsJson<LrcmuxResponse>(url, HEADERS, signal);
+	const lines = data?.lines ?? [];
 	if (lines.length < 2) return null;
 
-	const title = data.track?.title?.trim() ?? '';
-	const artist = data.track?.artist?.trim() ?? '';
-	if (!title || normalizeTitle(title) !== normalizeTitle(cleaned.track)) return null;
-	if (cleaned.artist && artist && !artistMatches(artist, cleaned.artist)) return null;
+	const title = data?.track?.title?.trim() ?? '';
+	const artist = data?.track?.artist?.trim() ?? '';
+	const timing = matchTrack(wanted, { title, artist, durationMs: (data?.track?.duration ?? 0) * 1000 });
+	if (!timing) return null;
 
 	const timed = stripLeadingCredits(lines.filter((l) => typeof l.start === 'number' && Number.isFinite(l.start) && l.text.trim()));
 	if (timed.length < 2) return null;
 
-	return {
-		trackName: title,
-		artistName: artist || cleaned.artist,
-		plainLyrics: timed.map((l) => l.text.trim()).join('\n'),
-		syncedLyrics: timed.map((l) => `${toLrcTimestamp(l.start)}${l.text.trim()}`).join('\n'),
-		durationSec: data.track?.duration ?? null,
-		hasWordSync: false,
-		wordSync: null,
-		matchKind: 'lrcmux'
-	};
+	return withTiming(
+		{
+			trackName: title,
+			artistName: artist || wanted.artist,
+			plainLyrics: timed.map((l) => l.text.trim()).join('\n'),
+			syncedLyrics: timed.map((l) => `${toLrcTimestamp(l.start)}${l.text.trim()}`).join('\n'),
+			durationSec: data?.track?.duration ?? null,
+			hasWordSync: false,
+			wordSync: null,
+			matchKind: 'lrcmux',
+			provider: 'lrcmux'
+		},
+		timing
+	);
 }

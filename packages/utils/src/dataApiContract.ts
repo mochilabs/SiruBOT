@@ -249,7 +249,9 @@ export const lyricsQuerySchema = z
 		videoId: z
 			.string()
 			.regex(/^[\w-]{11}$/)
-			.optional()
+			.optional(),
+		/** Skips the stored result, at most once per 10 minutes for a track. */
+		refresh: z.literal('1').optional()
 	})
 	.refine((v) => v.q || v.title, { message: '검색어 또는 곡 제목이 필요해요.' });
 export type LyricsQuery = z.input<typeof lyricsQuerySchema>;
@@ -259,6 +261,9 @@ export interface LyricsResult {
 	artistName: string;
 	plainLyrics: string | null;
 	syncedLyrics: string | null;
+	provider?: 'lrclib' | 'captions' | 'netease' | 'lrcmux';
+	/** `near` is 3 to 10 seconds off the track length: fine to read, not to follow line by line. */
+	timing?: 'exact' | 'near' | 'unknown';
 	translation?: { status: 'ready' | 'pending' | 'none'; lines: Record<string, string> | null };
 }
 

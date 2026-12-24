@@ -1,21 +1,12 @@
 import { load as loadYaml } from 'js-yaml';
 import type { LyricLine, LyricWord } from '@sirubot/utils/lrc';
-import { displayMetadata, durationMatches, normalizeArtist, normalizeTitle } from '@sirubot/utils/trackIdentity';
+import { displayMetadata, normalizeArtist, normalizeMetadata } from '@sirubot/utils/trackIdentity';
 import type { LyricsResult } from './types.ts';
-import { fetchCaptionLyrics } from './youtubeCaptions.ts';
-import { fetchNeteaseLyrics, fetchNeteaseLyricsForTrack } from './neteaseLyrics.ts';
-import { fetchLrcmuxLyricsForTrack } from './lrcmuxLyrics.ts';
-import { artistMatches, toLrcTimestamp } from './lyricsShared.ts';
+import { fetchNeteaseLyrics } from './neteaseLyrics.ts';
+import { matchTrack, versionTags, type LyricsTiming, type WantedTrack } from './lyricsMatch.ts';
+import { fetchLyricsJson, LyricsNotFoundError, withTiming } from './lyricsShared.ts';
 
 const LRCLIB_API = 'https://lrclib.net/api';
-const TIMEOUT_MS = 10_000;
-
-export class LyricsNotFoundError extends Error {
-	public constructor() {
-		super('lyrics not found');
-		this.name = 'LyricsNotFoundError';
-	}
-}
 const HEADERS = { 'User-Agent': 'SiruBOT/1.0' };
 const MAX_LYRICSFILE_CHARS = 400_000;
 
@@ -85,11 +76,11 @@ export function cleanLyricsTerms(input: { title: string; artist: string; sourceN
 	return { track: title || meta.title, artist };
 }
 
-async function lrclibJson<T>(path: string): Promise<{ status: number; body: T | null }> {
-	const res = await fetch(`${LRCLIB_API}${path}`, { headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
-	if (res.status === 404) return { status: 404, body: null };
-	if (!res.ok) throw new Error(`lrclib failed: ${res.status}`);
-	return { status: res.status, body: (await res.json()) as T };
+const lrclibJson = <T>(path: string, signal?: AbortSignal) => fetchLyricsJson<T>(`${LRCLIB_API}${path}`, HEADERS, signal);
+
+export function wantedTrack(query: LyricsTrackQuery): WantedTrack {
+	const cleaned = cleanLyricsTerms(query);
+	return { rawTitle: query.title, track: cleaned.track, artist: cleaned.artist, durationMs: query.durationMs };
 }
 
 export function parseLyricsfileWords(yaml: string | null | undefined): LyricLine[] | null {
@@ -130,50 +121,20 @@ export function parseLyricsfileWords(yaml: string | null | undefined): LyricLine
 	return lines.sort((a, b) => a.startMs - b.startMs);
 }
 
-function titleMatches(candidate: string, wanted: string): boolean {
-	const a = normalizeTitle(candidate);
-	const b = normalizeTitle(wanted);
-	if (!a || !b) return false;
-	return a === b;
-}
-
-const LYRICS_DURATION_TOLERANCE_MS = 10_000;
-
-function isSameTrack(candidate: LrclibTrack, query: LyricsTrackQuery, cleaned: { track: string; artist: string }): boolean {
-	if (candidate.instrumental) return false;
-	if (!candidate.trackName || !titleMatches(candidate.trackName, cleaned.track)) return false;
-	if (cleaned.artist && !(candidate.artistName && artistMatches(candidate.artistName, cleaned.artist))) return false;
-	if (query.durationMs > 0 && !durationMatches(query.durationMs, (candidate.duration ?? 0) * 1000, LYRICS_DURATION_TOLERANCE_MS)) return false;
-	return true;
-}
-
-function isLooseSameTrack(candidate: LrclibTrack, query: LyricsTrackQuery, cleaned: { track: string; artist: string }): boolean {
-	if (candidate.instrumental || !candidate.trackName || !titleMatches(candidate.trackName, cleaned.track)) return false;
-	const artistOk = Boolean(cleaned.artist && candidate.artistName && artistMatches(candidate.artistName, cleaned.artist));
-	const durationOk = query.durationMs > 0 && durationMatches(query.durationMs, (candidate.duration ?? 0) * 1000, LYRICS_DURATION_TOLERANCE_MS);
-	return artistOk || durationOk;
-}
-
-export function pickBestCandidate(
-	candidates: LrclibTrack[],
-	query: LyricsTrackQuery,
-	cleaned: { track: string; artist: string }
-): LrclibTrack | null {
-	const rank = (t: LrclibTrack) => (t.hasWordSync && t.lyricsfile ? 2 : 0) + (t.syncedLyrics ? 2 : 0) + (t.plainLyrics ? 1 : 0);
-	const matching = candidates.filter((t) => isSameTrack(t, query, cleaned) && (t.syncedLyrics || t.plainLyrics));
-	let best: LrclibTrack | null = null;
-	let bestRank = -1;
-	let bestDelta = Infinity;
-	for (const t of matching) {
-		const r = rank(t);
-		const delta = query.durationMs > 0 ? Math.abs(query.durationMs - (t.duration ?? 0) * 1000) : 0;
-		if (r > bestRank || (r === bestRank && delta < bestDelta)) {
-			best = t;
-			bestRank = r;
-			bestDelta = delta;
-		}
-	}
-	return best;
+function pickBestCandidate(candidates: LrclibTrack[], wanted: WantedTrack): { track: LrclibTrack; timing: LyricsTiming } | null {
+	const score = ({ track, timing }: { track: LrclibTrack; timing: LyricsTiming }) =>
+		(track.syncedLyrics && timing !== 'unknown' ? 8 : 0) + (timing === 'exact' ? 4 : 0) + (track.hasWordSync && track.lyricsfile ? 2 : 0);
+	const delta = (track: LrclibTrack) => Math.abs(wanted.durationMs - (track.duration ?? 0) * 1000);
+	const matching = candidates.flatMap((track) => {
+		if (track.instrumental || !(track.syncedLyrics || track.plainLyrics)) return [];
+		const timing = matchTrack(wanted, {
+			title: track.trackName ?? '',
+			artist: track.artistName ?? '',
+			durationMs: (track.duration ?? 0) * 1000
+		});
+		return timing ? [{ track, timing }] : [];
+	});
+	return matching.sort((a, b) => score(b) - score(a) || delta(a.track) - delta(b.track))[0] ?? null;
 }
 
 function toResult(track: LrclibTrack, matchKind: NonNullable<LyricsResult['matchKind']>): LyricsResult {
@@ -186,108 +147,80 @@ function toResult(track: LrclibTrack, matchKind: NonNullable<LyricsResult['match
 		durationSec: track.duration ?? null,
 		hasWordSync: wordSync !== null,
 		wordSync,
-		matchKind
+		matchKind,
+		provider: 'lrclib'
 	};
 }
 
-async function captionResult(
-	query: LyricsTrackQuery,
-	cleaned: { track: string; artist: string }
-): Promise<{ result: LyricsResult | null; status: 'ok' | 'none' | 'error' | null }> {
-	if (!query.videoId) return { result: null, status: null };
-	const outcome = await fetchCaptionLyrics(query.videoId);
-	if (outcome.status !== 'ok') return { result: null, status: outcome.status };
-	const { captions } = outcome;
-	return {
-		status: 'ok',
-		result: {
-			trackName: cleaned.track,
-			artistName: cleaned.artist,
-			plainLyrics: captions.lines.map((l) => l.text).join('\n'),
-			syncedLyrics: captions.lines.map((l) => `${toLrcTimestamp(l.startMs)}${l.text}`).join('\n'),
-			durationSec: query.durationMs > 0 ? Math.round(query.durationMs / 1000) : null,
-			hasWordSync: false,
-			wordSync: null,
-			matchKind: 'captions',
-			captionTranslation: captions.koreanByLine,
-			captionStatus: 'ok'
-		}
-	};
+function bestResult(candidates: LrclibTrack[], wanted: WantedTrack, matchKind: NonNullable<LyricsResult['matchKind']>): LyricsResult | null {
+	const best = pickBestCandidate(candidates, wanted);
+	return best && withTiming(toResult(best.track, matchKind), best.timing);
 }
 
-async function searchByQuery(query: string, matchKind: 'query', accept?: (track: LrclibTrack) => boolean): Promise<LyricsResult | null> {
-	const q = query.replace(STRIP_PARENS, '').trim();
-	if (!q) return null;
-	const { body } = await lrclibJson<LrclibTrack[]>(`/search?q=${encodeURIComponent(q)}`);
-	const found = (body ?? []).find((t) => (t.plainLyrics || t.syncedLyrics) && (!accept || accept(t)));
-	return found ? toResult(found, matchKind) : null;
+async function fetchLrclibExact(wanted: WantedTrack, signal?: AbortSignal): Promise<LyricsResult | null> {
+	if (!wanted.track || !wanted.artist) return null;
+	const params = new URLSearchParams({ track_name: wanted.track, artist_name: wanted.artist });
+	if (wanted.durationMs >= 1000) params.set('duration', String(Math.round(wanted.durationMs / 1000)));
+	const track = await lrclibJson<LrclibTrack>(`/get?${params}`, signal);
+	return track ? bestResult([track], wanted, 'get') : null;
 }
 
+/** 가수 표기가 달라 못 찾으면 가수를 빼고 한 번 더 찾아요. */
+async function fetchLrclibSearch(wanted: WantedTrack, signal?: AbortSignal): Promise<LyricsResult | null> {
+	if (!wanted.track) return null;
+	if (wanted.artist) {
+		const params = new URLSearchParams({ track_name: wanted.track, artist_name: wanted.artist });
+		const found = bestResult((await lrclibJson<LrclibTrack[]>(`/search?${params}`, signal)) ?? [], wanted, 'search');
+		if (found) return found;
+	}
+	const params = new URLSearchParams({ track_name: wanted.track });
+	return bestResult((await lrclibJson<LrclibTrack[]>(`/search?${params}`, signal)) ?? [], wanted, 'query');
+}
+
+/** 요청이 몰리면 429를 주는 곳이라 두 주소에 동시에 묻지 않아요. */
+export async function fetchLrclibLyrics(wanted: WantedTrack, signal?: AbortSignal): Promise<LyricsResult | null> {
+	const exact = await fetchLrclibExact(wanted, signal);
+	if (exact?.syncedLyrics) return exact;
+	return (await fetchLrclibSearch(wanted, signal)) ?? exact;
+}
+
+/** 사용자가 직접 검색했을 때만 써요. 같은 곡인지 확인하지 않아요. */
 export async function fetchLyrics(query: string): Promise<LyricsResult> {
-	const found = await searchByQuery(query, 'query');
+	const q = query.replace(STRIP_PARENS, '').trim();
+	if (!q) throw new LyricsNotFoundError();
+	const lrclib = await lrclibJson<LrclibTrack[]>(`/search?q=${encodeURIComponent(q)}`).then(
+		(tracks) => ({ ok: true, track: (tracks ?? []).find((t) => t.plainLyrics || t.syncedLyrics) }),
+		() => ({ ok: false, track: undefined })
+	);
+	const found = lrclib.track ? toResult(lrclib.track, 'query') : null;
 	if (found?.syncedLyrics) return found;
 	// LRCLIB가 평문만 주면 싱크를 가진 Netease를 먼저 시도해요.
-	const netease = await fetchNeteaseLyrics(query).catch(() => null);
-	if (netease?.syncedLyrics) return netease;
-	if (found) return found;
-	throw new LyricsNotFoundError();
-}
-
-export async function fetchLyricsForTrack(query: LyricsTrackQuery): Promise<LyricsResult> {
-	const cleaned = cleanLyricsTerms({ title: query.title, artist: query.artist, sourceName: query.sourceName });
-	let plainOnly: { track: LrclibTrack; kind: 'get' | 'search' } | null = null;
-
-	if (cleaned.track && cleaned.artist) {
-		const params = new URLSearchParams({ track_name: cleaned.track, artist_name: cleaned.artist });
-		if (query.durationMs >= 1000) params.set('duration', String(Math.round(query.durationMs / 1000)));
-		try {
-			const { body } = await lrclibJson<LrclibTrack>(`/get?${params}`);
-			if (body && !body.instrumental) {
-				if (body.syncedLyrics) return toResult(body, 'get');
-				if (body.plainLyrics) plainOnly = { track: body, kind: 'get' };
-			}
-		} catch {}
-	}
-
-	if (cleaned.track) {
-		const params = new URLSearchParams({ track_name: cleaned.track });
-		if (cleaned.artist) params.set('artist_name', cleaned.artist);
-		const { body } = await lrclibJson<LrclibTrack[]>(`/search?${params}`);
-		const best = pickBestCandidate(body ?? [], query, cleaned);
-		if (best?.syncedLyrics) return toResult(best, 'search');
-		if (best && !plainOnly) plainOnly = { track: best, kind: 'search' };
-	}
-	const captions = await captionResult(query, cleaned);
-	if (captions.result) return captions.result;
-
-	// Netease·Lrcmux는 LRCLIB에 싱크가 없고 자막도 없을 때 싱크 가사(LRC)를 보강해요.
-	const netease = await fetchNeteaseLyricsForTrack(cleaned, query.durationMs).catch(() => null);
-	if (netease?.syncedLyrics) return netease;
-	const lrcmux = await fetchLrcmuxLyricsForTrack(cleaned).catch(() => null);
-	if (lrcmux?.syncedLyrics) return lrcmux;
-
-	if (plainOnly) return { ...toResult(plainOnly.track, plainOnly.kind), captionStatus: captions.status };
-
-	const fallback = await searchByQuery(`${cleaned.artist} ${cleaned.track}`, 'query', (t) => isLooseSameTrack(t, query, cleaned));
-	if (fallback) return { ...fallback, captionStatus: captions.status };
-
-	const neteaseQ = await fetchNeteaseLyrics(`${cleaned.artist} ${cleaned.track}`).catch(() => null);
-	if (neteaseQ) return neteaseQ;
-
-	throw new LyricsNotFoundError();
+	const netease = await fetchNeteaseLyrics(q).then(
+		(result) => ({ ok: true, result }),
+		() => ({ ok: false, result: null })
+	);
+	const complete = lrclib.ok && netease.ok;
+	if (netease.result?.syncedLyrics) return netease.result;
+	if (found) return { ...found, complete };
+	if (!lrclib.ok && !netease.ok) throw new Error('lyrics search failed');
+	throw new LyricsNotFoundError(complete);
 }
 
 /** 2: 번역 자막을 원문으로 쓰던 결과와 같은 줄을 다 합치던 결과를 버려요 */
 const CAPTION_RULES_VERSION = 2;
 
+/** 곡 맞추기 규칙이나 가수 별칭을 바꾸면 올려요. */
+const MATCH_RULES_VERSION = 3;
+
 export function lyricsCacheKey(query: string): string {
-	return `dataapi:v1:lyrics:${normalizeQuery(query)}`;
+	return `dataapi:v2:lyrics:${normalizeQuery(query)}`;
 }
 
 export function lyricsTrackCacheKey(query: LyricsTrackQuery): string {
-	const cleaned = cleanLyricsTerms({ title: query.title, artist: query.artist, sourceName: query.sourceName });
+	const wanted = wantedTrack(query);
 	const bucket = Math.round(query.durationMs / 5000);
-	const base = `dataapi:v2:lyrics-track:${normalizeQuery(cleaned.artist)}|${normalizeQuery(cleaned.track)}|${bucket}`;
-	// 자막을 고르는 규칙이 바뀌면 CAPTION_RULES_VERSION을 올려 예전 규칙으로 고른 결과를 버려요.
+	// 원곡과 라이브, 리믹스가 같은 칸을 쓰지 않게 괄호 안 글자와 버전 표시를 남겨요.
+	const versions = [...versionTags(query.title)].sort().join(',');
+	const base = `dataapi:v${MATCH_RULES_VERSION}:lyrics-track:${normalizeMetadata(wanted.artist)}|${normalizeMetadata(wanted.track)}|${versions}|${bucket}`;
 	return query.videoId ? `${base}|${query.videoId}|c${CAPTION_RULES_VERSION}` : base;
 }

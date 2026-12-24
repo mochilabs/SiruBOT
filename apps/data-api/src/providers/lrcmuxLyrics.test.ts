@@ -8,7 +8,7 @@ function json(body: unknown, status = 200) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('fetchLrcmuxLyricsForTrack', () => {
-	const cleaned = { track: 'Ditto', artist: 'NewJeans' };
+	const wanted = { rawTitle: 'Ditto', track: 'Ditto', artist: 'NewJeans', durationMs: 186_000 };
 
 	it('returns synced LRC with word data dropped', async () => {
 		vi.stubGlobal(
@@ -23,7 +23,7 @@ describe('fetchLrcmuxLyricsForTrack', () => {
 				})
 			)
 		);
-		const result = await fetchLrcmuxLyricsForTrack(cleaned);
+		const result = await fetchLrcmuxLyricsForTrack(wanted);
 		expect(result).toMatchObject({ matchKind: 'lrcmux', trackName: 'Ditto', artistName: 'NewJeans' });
 		expect(result!.syncedLyrics).toBe('[00:02.16]Woo woo\n[00:06.02]Stay in the middle');
 		expect(result!.plainLyrics).toBe('Woo woo\nStay in the middle');
@@ -43,7 +43,7 @@ describe('fetchLrcmuxLyricsForTrack', () => {
 				})
 			)
 		);
-		await expect(fetchLrcmuxLyricsForTrack(cleaned)).resolves.toBeNull();
+		await expect(fetchLrcmuxLyricsForTrack(wanted)).resolves.toBeNull();
 	});
 
 	it('rejects an artist mismatch', async () => {
@@ -59,7 +59,7 @@ describe('fetchLrcmuxLyricsForTrack', () => {
 				})
 			)
 		);
-		await expect(fetchLrcmuxLyricsForTrack(cleaned)).resolves.toBeNull();
+		await expect(fetchLrcmuxLyricsForTrack(wanted)).resolves.toBeNull();
 	});
 
 	it('strips leading credit and cover-banner lines', async () => {
@@ -76,7 +76,7 @@ describe('fetchLrcmuxLyricsForTrack', () => {
 				})
 			)
 		);
-		const result = await fetchLrcmuxLyricsForTrack({ track: 'Blueming', artist: 'IU' });
+		const result = await fetchLrcmuxLyricsForTrack({ rawTitle: 'Blueming', track: 'Blueming', artist: 'IU', durationMs: 217_000 });
 		expect(result!.syncedLyrics).not.toContain('翻唱');
 		expect(result!.syncedLyrics).toContain('뭐해라는 두 글자에');
 	});
@@ -86,6 +86,15 @@ describe('fetchLrcmuxLyricsForTrack', () => {
 			'fetch',
 			vi.fn().mockResolvedValue(json({ track: { title: 'Ditto', artist: 'NewJeans' }, lines: [{ text: 'only one', start: 1000 }] }))
 		);
-		await expect(fetchLrcmuxLyricsForTrack(cleaned)).resolves.toBeNull();
+		await expect(fetchLrcmuxLyricsForTrack(wanted)).resolves.toBeNull();
+	});
+
+	it('길이를 모르면 싱크는 버리고 글만 써요', async () => {
+		const lines = [
+			{ text: 'a', start: 1000 },
+			{ text: 'b', start: 2000 }
+		];
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ track: { title: 'Ditto', artist: 'NewJeans' }, lines })));
+		await expect(fetchLrcmuxLyricsForTrack(wanted)).resolves.toMatchObject({ plainLyrics: 'a\nb', syncedLyrics: null, timing: 'unknown' });
 	});
 });

@@ -14,7 +14,7 @@ const LRC = `[00:00.100]Ditto - NewJeans (뉴진스)\n[00:00.100]词：Ylva Dimb
 afterEach(() => vi.unstubAllGlobals());
 
 describe('fetchNeteaseLyricsForTrack', () => {
-	const cleaned = { track: 'Ditto', artist: 'NewJeans' };
+	const wanted = { rawTitle: 'Ditto', track: 'Ditto', artist: 'NewJeans', durationMs: 186_000 };
 
 	it('finds a same-artist same-title song and returns synced lyrics', async () => {
 		vi.stubGlobal(
@@ -24,7 +24,7 @@ describe('fetchNeteaseLyricsForTrack', () => {
 				.mockResolvedValueOnce(json({ result: { songs: [song(1, 'Ditto (Remix)', 'Other'), song(2, 'Ditto', 'NewJeans', 185572)] } }))
 				.mockResolvedValueOnce(json({ lrc: { lyric: LRC } }))
 		);
-		const result = await fetchNeteaseLyricsForTrack(cleaned, 186_000);
+		const result = await fetchNeteaseLyricsForTrack(wanted);
 		expect(result).toMatchObject({ matchKind: 'netease', trackName: 'Ditto', artistName: 'NewJeans' });
 		expect(result!.syncedLyrics).not.toContain('Ditto - NewJeans');
 		expect(result!.syncedLyrics).not.toContain('词：');
@@ -45,14 +45,14 @@ describe('fetchNeteaseLyricsForTrack', () => {
 				)
 				.mockResolvedValueOnce(json({ lrc: { lyric: LRC } }))
 		);
-		const result = await fetchNeteaseLyricsForTrack(cleaned, 186_000);
+		const result = await fetchNeteaseLyricsForTrack(wanted);
 		expect(result?.durationSec).toBe(186);
 		expect(vi.mocked(fetch).mock.calls[1]![0]).toContain('id=2');
 	});
 
 	it('returns null when no same-track candidate exists', async () => {
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json({ result: { songs: [song(1, 'Other Song', 'Someone')] } })));
-		await expect(fetchNeteaseLyricsForTrack(cleaned, 186_000)).resolves.toBeNull();
+		await expect(fetchNeteaseLyricsForTrack(wanted)).resolves.toBeNull();
 	});
 
 	it('returns null when the lyric has fewer than two real lines', async () => {
@@ -63,7 +63,7 @@ describe('fetchNeteaseLyricsForTrack', () => {
 				.mockResolvedValueOnce(json({ result: { songs: [song(2, 'Ditto', 'NewJeans', 185572)] } }))
 				.mockResolvedValueOnce(json({ lrc: { lyric: '[00:00.100]Ditto - NewJeans' } }))
 		);
-		await expect(fetchNeteaseLyricsForTrack(cleaned, 186_000)).resolves.toBeNull();
+		await expect(fetchNeteaseLyricsForTrack(wanted)).resolves.toBeNull();
 	});
 
 	it('tries the next same-track candidate when the first has only unsynced lyrics', async () => {
@@ -76,7 +76,7 @@ describe('fetchNeteaseLyricsForTrack', () => {
 				.mockResolvedValueOnce(json({ lrc: { lyric: unsynced } }))
 				.mockResolvedValueOnce(json({ lrc: { lyric: LRC } }))
 		);
-		const result = await fetchNeteaseLyricsForTrack(cleaned, 186_000);
+		const result = await fetchNeteaseLyricsForTrack(wanted);
 		expect(result).toMatchObject({ matchKind: 'netease', trackName: 'Ditto' });
 		expect(result!.syncedLyrics).toContain('[00:04.073]');
 		expect(vi.mocked(fetch).mock.calls[2]![0]).toContain('id=2');
