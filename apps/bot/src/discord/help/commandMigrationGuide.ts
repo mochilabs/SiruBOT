@@ -1,0 +1,35 @@
+import { createContainer, emoji } from '@sirubot/utils';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type ContainerBuilder } from 'discord.js';
+import { helpId } from '../customIds.ts';
+
+/** 명령어 교체 뒤 4주 동안만 두는 안내 화면이에요. 4주 뒤 이 파일과 호출 두 곳만 지우면 돼요. */
+export const HELP_CHANGED_NOTICE = '-# 명령어가 깔끔하게 정리됐어요. 예전 명령이 어디로 갔는지 아래 **바뀐 명령 보기**에서 볼 수 있어요.';
+
+export const changedCommandsButton = () =>
+	new ButtonBuilder().setCustomId(helpId.encode('changed')).setLabel('바뀐 명령 보기').setEmoji(emoji('clipboard')).setStyle(ButtonStyle.Secondary);
+
+const CHANGED_LINES = [
+	`### ${emoji('clipboard')} 바뀐 명령 보기`,
+	'하위 명령을 없애고, 자주 쓰는 명령과 화면 버튼으로 정리했어요.',
+	'',
+	'- `/음악 필터, 가사, 시간이동, 추천, 재생기록` → `/음악` 또는 `/현재곡`의 **더 보기**',
+	'- `/즐겨찾기 *` → `/플레이리스트` 또는 플레이어의 ❤️',
+	'- `/tts 켜기, 끄기, 발음*, 음성*` → `/tts` 화면 안의 버튼',
+	'- `/tts 말하기` → `/말하기` 또는 메시지 오른쪽 클릭 **소리 내어 읽기**',
+	'- `/오하아사` → `/운세`',
+	'- `/주사위, /가위바위보, /숫자맞히기` → `/게임`',
+	'- `/아바타` → `/프로필` → **아바타 크게 보기**',
+	'- `/정보, /초대` → `/도움말` 메뉴의 **봇 정보와 초대** (`/핑`은 그대로 공개)',
+	'- `/역할패널 *, /티켓 패널` → `/설정` 안의 메뉴',
+	'- `/날씨 오늘, 내일, 이번주` → `/날씨 위치` 화면의 날짜 버튼'
+];
+
+export function changedCommandsView(): ContainerBuilder {
+	return createContainer()
+		.addTextDisplayComponents((text) => text.setContent(CHANGED_LINES.join('\n')))
+		.addActionRowComponents(
+			new ActionRowBuilder<ButtonBuilder>().addComponents(
+				new ButtonBuilder().setCustomId(helpId.encode('home')).setLabel('도움말로').setStyle(ButtonStyle.Secondary)
+			)
+		);
+}

@@ -20,12 +20,10 @@ const written = new Set(
 
 /** 줄로 쓰지 않는 명령과, 도움말에서 그 기능에 닿는 길이에요. */
 const REACHED_ELSEWHERE: Record<string, string> = {
-	music: '플레이어 화면의 버튼과 더 보기',
-	favorites: '플레이리스트 화면',
-	avatar: '프로필 카드의 아바타 버튼',
-	info: '메뉴의 봇 정보와 초대',
-	invite: '메뉴의 봇 정보와 초대',
-	ping: '메뉴의 봇 정보와 초대',
+	'Play This': '노래 듣기 안내의 메시지 오른쪽 클릭 메뉴',
+	'Read Aloud': '채팅 읽어주기 안내의 메시지 오른쪽 클릭 메뉴',
+	'View Profile': '멤버 오른쪽 클릭 메뉴',
+	ping: '메뉴의 봇 정보와 초대 (또는 /핑 공개)',
 	privacy: '메뉴의 내 정보 보기와 지우기',
 	help: '도움말 자신'
 };
@@ -99,7 +97,7 @@ describe('도움말 화면', () => {
 			'내 정보 보기와 지우기',
 			'봇 정보와 초대'
 		]);
-		expect(labels('home')).toEqual([['노래 찾기', '플레이어 열기']]);
+		expect(labels('home')).toEqual([['노래 찾기', '플레이어 열기', '바뀐 명령 보기']]);
 	});
 
 	it.each([
@@ -128,7 +126,7 @@ describe('도움말 화면', () => {
 		const noMusic = ctx({ available: withoutModule('music') });
 		expect(render('home', noMusic).text).toContain('아래에서 하고 싶은 일을');
 		expect(render('home', noMusic).select.options.map(({ value }) => value)).not.toContain('music');
-		expect(labels('home', noMusic)).toEqual([]);
+		expect(labels('home', noMusic)).toEqual([['바뀐 명령 보기']]);
 
 		const noFun = ctx({ available: withoutModule('fun') });
 		expect(render('profile', noFun).text).toContain('프로필, 출석\n');
@@ -148,7 +146,7 @@ describe('도움말 화면', () => {
 
 	it('DM에서는 서버에서만 열리는 버튼을 빼고 명령으로 안내해요', () => {
 		const dm = ctx({ guildId: null, answersMentions: false });
-		expect(labels('home', dm)).toEqual([]);
+		expect(labels('home', dm)).toEqual([['바뀐 명령 보기']]);
 		expect(render('home', dm).text).toContain('`/play`');
 		expect(render('home', dm).text).not.toContain('멘션');
 	});

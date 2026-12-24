@@ -1,4 +1,4 @@
-import { ApplicationCommandOptionType, type ApplicationCommand } from 'discord.js';
+import { ApplicationCommandOptionType, ApplicationCommandType, type ApplicationCommand } from 'discord.js';
 import { commandMention, subcommandMention } from '../../../../lib/commandMention.ts';
 import type { AiToolDeps } from './deps.ts';
 import type { AiTool } from './types.ts';
@@ -80,9 +80,15 @@ export function createBotHelpTool(deps: Pick<AiToolDeps, 'getCommands' | 'fetchC
 				if (query && !`${cmd.name} ${description} ${category}`.toLowerCase().includes(query)) continue;
 
 				const registered = index.get(cmd.name);
+				const isContextMenu =
+					registered?.type === ApplicationCommandType.Message || registered?.type === ApplicationCommandType.User || cmd.name.includes(' ');
+				const koName = registered?.nameLocalizations?.ko ?? cmd.name;
+				const mention = isContextMenu
+					? `${registered?.type === ApplicationCommandType.User ? '멤버' : '메시지'} 메뉴 "${koName}"`
+					: commandMention(cmd.name, index);
 				const entry: CommandEntry = {
 					name: cmd.name,
-					mention: commandMention(cmd.name, index),
+					mention,
 					category,
 					description,
 					options: []

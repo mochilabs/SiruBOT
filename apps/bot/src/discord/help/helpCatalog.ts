@@ -26,13 +26,13 @@ interface HelpButton {
 
 export const HELP_BUTTONS: Record<HelpTarget, HelpButton> = {
 	'song-search': { label: '노래 찾기', icon: 'mag', command: 'play' },
-	player: { label: '플레이어 열기', icon: 'music_note', command: 'nowplaying' },
+	player: { label: '플레이어 열기', icon: 'music_note', command: 'music' },
 	playlists: { label: '내 플레이리스트', icon: 'folder', command: 'playlist' },
 	voice: { label: '내 목소리 고르기', icon: 'speech', command: 'tts' },
 	checkin: { label: '출석하기', icon: 'success', command: 'checkin' },
 	profile: { label: '내 프로필', icon: 'id', command: 'profile' },
-	fortune: { label: '오늘의 운세', icon: 'crystal_ball', command: 'ohaasa' },
-	games: { label: '게임', icon: 'gamepad', command: 'dice' },
+	fortune: { label: '오늘의 운세', icon: 'crystal_ball', command: 'horoscope' },
+	games: { label: '게임', icon: 'gamepad', command: 'game' },
 	emoji: { label: '이모지 만들기', icon: 'smile', command: 'emojimaker' },
 	settings: { label: '서버 설정', icon: 'tools', command: 'settings' },
 	giveaway: { label: '나눔', icon: 'party', command: 'giveaway' },
@@ -60,12 +60,16 @@ export const HELP_SECTIONS: Record<HelpSectionId, HelpSection> = {
 		topics: [['노래 듣기', 'play']],
 		lines: [
 			{ commands: ['play'], text: '제목이나 링크로 바로 틀어요. 내 플레이리스트 이름도 돼요.' },
-			{ commands: ['nowplaying'], text: '플레이어를 다시 불러요. 가사, 필터, 시간 이동도 여기 있어요.' },
+			{ commands: ['music', 'nowplaying'], text: '플레이어를 다시 불러요. 가사, 필터, 시간 이동도 여기 있어요.' },
 			{ commands: ['skip'], text: '지금 곡을 넘겨요.' },
 			{ commands: ['stop'], text: '멈추고 나가요.' },
 			{ commands: ['queue'], text: '다음에 나올 곡을 보고 바꿔요.' },
 			{ commands: ['playlist'], text: '모아 둔 곡과 즐겨찾기를 열어요.' }
 		],
+		note: (ctx) =>
+			ctx.available.has('Play This') || ctx.available.has('play this')
+				? '메시지를 오른쪽 클릭(길게 누르기) → 앱 → **이 노래 재생**으로도 바로 틀어요.'
+				: '',
 		buttons: ['song-search', 'player', 'playlists']
 	},
 	voice: {
@@ -75,7 +79,15 @@ export const HELP_SECTIONS: Record<HelpSectionId, HelpSection> = {
 			{ commands: ['say'], text: '쓴 글을 바로 읽어요.' },
 			{ commands: ['tts'], text: '내 목소리와 위치를 골라요.' }
 		],
-		note: (ctx) => `채널에 쓴 글을 모두 읽게 하려면 서버 관리자가 ${mention('tts', ctx)} → 서버 낭독 설정에서 켜야 해요.`,
+		note: (ctx) =>
+			[
+				ctx.available.has('Read Aloud') || ctx.available.has('read aloud')
+					? '메시지를 오른쪽 클릭 → 앱 → **소리 내어 읽기**로도 읽어요.'
+					: null,
+				`채널에 쓴 글을 모두 읽게 하려면 서버 관리자가 ${mention('tts', ctx)} → 서버 낭독 설정에서 켜야 해요.`
+			]
+				.filter(Boolean)
+				.join('\n'),
 		buttons: ['voice']
 	},
 	profile: {
@@ -83,14 +95,14 @@ export const HELP_SECTIONS: Record<HelpSectionId, HelpSection> = {
 		topics: [
 			['프로필', 'profile'],
 			['출석', 'checkin'],
-			['운세', 'ohaasa'],
-			['게임', 'dice']
+			['운세', 'horoscope'],
+			['게임', 'game']
 		],
 		lines: [
 			{ commands: ['checkin'], text: '매일 한 번 눌러 연속 기록을 쌓아요.' },
-			{ commands: ['profile view'], text: '내 카드를 보고 생일과 소개를 꾸며요.' },
-			{ commands: ['ohaasa'], text: '오늘의 별자리 운세를 봐요.' },
-			{ commands: ['dice', 'rps', 'guess'], text: '가볍게 게임을 해요.' }
+			{ commands: ['profile'], text: '내 카드를 보고 생일, 소개, 아바타를 관리해요.' },
+			{ commands: ['horoscope'], text: '오늘의 별자리 운세를 봐요.' },
+			{ commands: ['game'], text: '주사위, 가위바위보, 숫자맞히기를 해요.' }
 		],
 		buttons: ['checkin', 'profile', 'fortune', 'games']
 	},
@@ -102,7 +114,7 @@ export const HELP_SECTIONS: Record<HelpSectionId, HelpSection> = {
 			['이모지', 'emojimaker']
 		],
 		lines: [
-			{ commands: ['weather now'], text: '위치를 쓰면 바로 보여줘요.' },
+			{ commands: ['weather'], text: '위치를 쓰면 바로 보여줘요.' },
 			{ commands: ['delivery'], text: '배송을 찾아줘요. 나만 볼 수 있어요.' },
 			{ commands: ['emojimaker'], text: '설명이나 그림으로 서버 이모지를 그려요.' }
 		],
@@ -113,8 +125,8 @@ export const HELP_SECTIONS: Record<HelpSectionId, HelpSection> = {
 		topics: [['서버 관리', 'settings']],
 		lines: [
 			{ commands: ['settings'], text: '음악, 낭독, AI, 역할 패널, 티켓을 한곳에서 바꿔요.' },
-			{ commands: ['giveaway manage'], text: '나눔을 열고 마감하고 다시 뽑아요.' },
-			{ commands: ['announce list'], text: '정한 시각에 나갈 공지를 예약해요.' },
+			{ commands: ['giveaway'], text: '나눔을 열고 마감하고 다시 뽑아요.' },
+			{ commands: ['announce'], text: '정한 시각에 나갈 공지를 예약해요.' },
 			{ commands: ['purge'], text: '조건에 맞는 메시지를 한꺼번에 지워요.' }
 		],
 		buttons: ['settings', 'giveaway', 'announce']
@@ -150,7 +162,8 @@ export function helpSectionLines(id: HelpSectionId, ctx: HelpContext): string[] 
 		const usable = commands.filter((path) => ctx.available.has(rootCommand(path)));
 		return usable.length > 0 ? [`${usable.map((path) => mention(path, ctx)).join(' ')} ${text}`] : [];
 	});
-	return note ? [...shown, note(ctx)] : shown;
+	const extra = note?.(ctx);
+	return extra ? [...shown, extra] : shown;
 }
 
 /** 배포 전에 열어 둔 도움말의 옛 값은 처음 화면으로 보내요. */

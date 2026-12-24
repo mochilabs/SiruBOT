@@ -24,7 +24,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🎵',
 		appEmoji: 'music_note',
 		description: '음성 채널에서 노래 재생, 대기열, 플레이리스트',
-		commands: ['music', 'play', 'skip', 'stop', 'nowplaying', 'queue', 'playlist', 'favorites'],
+		commands: ['music', 'play', 'skip', 'stop', 'nowplaying', 'queue', 'playlist', 'Play This'],
 		componentNamespaces: [
 			'controller',
 			'filter',
@@ -47,7 +47,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🏡',
 		appEmoji: 'people',
 		description: '역할 패널, 티켓, 프로필, 출석, 나눔, 인사 메시지',
-		commands: ['profile', 'checkin', 'announce', 'giveaway'],
+		commands: ['profile', 'checkin', 'announce', 'giveaway', 'View Profile'],
 		componentNamespaces: [
 			'role-panel',
 			'role-panel-manage',
@@ -76,7 +76,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🤖',
 		appEmoji: 'robot',
 		description: 'AI 대화, 채팅 읽어주기, 이모지 만들기',
-		commands: ['tts', 'say', 'emojimaker'],
+		commands: ['tts', 'say', 'emojimaker', 'Read Aloud'],
 		componentNamespaces: ['chat-cancel', 'tts', 'tts-dictionary', 'tts-voice', 'moji'],
 		messageFeatures: [
 			{ id: 'ai-mention', summary: '채팅에서 저를 멘션하면 AI가 대답해요' },
@@ -90,7 +90,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🎲',
 		appEmoji: 'gamepad',
 		description: '주사위, 가위바위보, 숫자 맞히기, 오늘의 운세',
-		commands: ['dice', 'guess', 'rps', 'ohaasa'],
+		commands: ['game', 'horoscope'],
 		componentNamespaces: ['game', 'fortune'],
 		messageFeatures: [],
 		toggleable: true
@@ -101,7 +101,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🧰',
 		appEmoji: 'tools',
 		description: '날씨, 택배 조회, 아바타, 봇과 서버 정보',
-		commands: ['avatar', 'delivery', 'info', 'invite', 'ping', 'weather', 'privacy', 'help'],
+		commands: ['delivery', 'ping', 'weather', 'privacy', 'help'],
 		componentNamespaces: ['help', 'onboarding', 'weather', 'delivery', 'avatar', 'ai-memory'],
 		messageFeatures: [
 			{ id: 'emoji-enlarge', summary: '이모지 하나만 보내면 크게 보여줘요' },
@@ -125,7 +125,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 ];
 
 const MODULE_BY_ID = new Map(BOT_MODULES.map((m) => [m.id, m]));
-const MODULE_BY_COMMAND = new Map(BOT_MODULES.flatMap((m) => m.commands.map((c) => [c, m.id] as const)));
+const MODULE_BY_COMMAND = new Map(BOT_MODULES.flatMap((m) => m.commands.map((c) => [c.toLowerCase(), m.id] as const)));
 const MODULE_BY_NAMESPACE = new Map(BOT_MODULES.flatMap((m) => m.componentNamespaces.map((n) => [n, m.id] as const)));
 const MODULE_BY_MESSAGE_FEATURE = new Map(BOT_MODULES.flatMap((m) => m.messageFeatures.map((f) => [f.id, m.id] as const)));
 
@@ -136,7 +136,7 @@ export function getBotModule(id: BotModuleId): BotModule {
 }
 
 export function commandModule(commandName: string): BotModuleId | null {
-	return MODULE_BY_COMMAND.get(commandName) ?? null;
+	return MODULE_BY_COMMAND.get(commandName.toLowerCase()) ?? null;
 }
 
 export const ALWAYS_ALLOWED_COMMANDS: readonly string[] = ['help', 'privacy'];
@@ -152,8 +152,9 @@ export function isModuleDisabled(disabledModules: readonly string[] | null | und
 }
 
 export function gatedModuleForCommand(commandName: string): BotModuleId | null {
-	if (ALWAYS_ALLOWED_COMMANDS.includes(commandName)) return null;
-	return MODULE_BY_COMMAND.get(commandName) ?? null;
+	const key = commandName.toLowerCase();
+	if (ALWAYS_ALLOWED_COMMANDS.includes(key)) return null;
+	return MODULE_BY_COMMAND.get(key) ?? null;
 }
 
 export function gatedModuleForNamespace(namespace: string): BotModuleId | null {

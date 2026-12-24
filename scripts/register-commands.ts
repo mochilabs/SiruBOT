@@ -8,18 +8,21 @@ config({ path: join(process.cwd(), "apps", "bot", ".env") });
 import { BotApplication } from "../apps/bot/src/core/botApplication.ts";
 import { PIECE_ROOTS } from "../apps/bot/src/core/pieceRoots.ts";
 import {
+  CommandRegistrationCollector,
+  splitGuildIds,
+} from "../apps/bot/src/lib/commandRegistrationCollector.ts";
+import {
   diffCommandNames,
   formatCommandDiff,
   hasCommandDiff,
 } from "../apps/bot/src/lib/commandRegistrationDiff.ts";
 import {
+  ApplicationCommandType,
   GatewayIntentBits,
   Partials,
   REST,
   Routes,
-  SlashCommandBuilder,
 } from "discord.js";
-import { ApplicationCommandRegistry } from "@sapphire/framework";
 import { blue, green, yellow, red, bold, gray, cyan } from "colorette";
 
 // CLI 인자 파싱
@@ -76,56 +79,6 @@ if (showHelp) {
   process.exit(0);
 }
 
-interface CollectedChatInputCommand {
-  builder: SlashCommandBuilder;
-  guildIds?: string[];
-}
-
-function splitGuildIds(raw: string | undefined): string[] {
-  if (!raw) return [];
-  return raw
-    .split(/[\s,]+/)
-    .map((id) => id.trim())
-    .filter(Boolean);
-}
-
-// Discord API 등록을 위한 Mock Registry 구현
-// 실제 ApplicationCommandRegistry를 상속해 커맨드 쪽 시그니처(Command.Registry)와 타입을 그대로 맞추고,
-// 이 스크립트가 수집하는 빌더 동작만 오버라이드한다(레지스트리 내부 버퍼는 사용하지 않음).
-class MockRegistry extends ApplicationCommandRegistry {
-  public chatInputEntries: CollectedChatInputCommand[] = [];
-
-  public constructor() {
-    super("mock-registry");
-  }
-
-  public override registerChatInputCommand(
-    command:
-      | SlashCommandBuilder
-      | ((builder: SlashCommandBuilder) => SlashCommandBuilder | undefined),
-    options?: { guildIds?: string[] },
-  ): this {
-    const resolved =
-      typeof command === "function"
-        ? (() => {
-            const builder = new SlashCommandBuilder();
-            return command(builder) ?? builder;
-          })()
-        : command;
-    const guildIds = options?.guildIds?.flatMap((id) => splitGuildIds(id));
-    this.chatInputEntries.push({
-      builder: resolved,
-      ...(guildIds && guildIds.length > 0 ? { guildIds } : {}),
-    });
-
-    return this;
-  }
-
-  public override registerContextMenuCommand(): this {
-    return this;
-  }
-}
-
 async function main() {
   const token = process.env.DISCORD_TOKEN;
 
@@ -138,15 +91,6 @@ async function main() {
       // 파싱 실패
     }
   }
-
-  const DEV_ONLY_COMMAND_NAMES = new Set([
-    "eval",
-    "reload",
-    "nodes",
-    "shards",
-    "emojis",
-    "wrapped",
-  ]);
 
   // --guild 파싱 및 .env 환경변수 폴백 (GUILD_ID 또는 DEV_GUILD_IDS 지원)
   const envGuildIds = splitGuildIds(
@@ -233,7 +177,7 @@ async function main() {
     type CommandRegistry = Parameters<
       NonNullable<CommandPiece["registerApplicationCommands"]>
     >[0];
-    const mockRegistry = new MockRegistry();
+    const collector = new CommandRegistrationCollector();
 
     console.log(
       green(
@@ -243,12 +187,12 @@ async function main() {
     console.log(blue("명령어 메타데이터 파싱 및 스키마 직렬화 중..."));
 
     // 발견된 각 명령어 클래스 인스턴스의 registerApplicationCommands를 실행하여
-    // SlashCommandBuilder 객체 데이터를 MockRegistry에 적재합니다.
+    // 슬래시·컨텍스트 메뉴 빌더 데이터를 수집합니다.
     for (const command of commandsStore.values()) {
       try {
         // registerApplicationCommands은 선택 메서드 — 정의가 없으면 TypeError로 떨어져 기존과 동일하게 아래 catch에서 스킵된다.
         await command.registerApplicationCommands!(
-          mockRegistry as unknown as CommandRegistry,
+          collector as unknown as CommandRegistry,
         );
       } catch (error) {
         const reason =
@@ -263,20 +207,7 @@ async function main() {
       }
     }
 
-    // 적재된 모든 빌더 정보를 Discord REST 규격인 JSON으로 변환합니다.
-    const serializedCommands = mockRegistry.chatInputEntries.map((entry) => {
-      const json = entry.builder.toJSON();
-      return {
-        name: json.name,
-        description: json.description,
-        optionsCount: json.options?.length ?? 0,
-        guildIds: entry.guildIds,
-        isGuildScoped:
-          Boolean(entry.guildIds?.length) ||
-          DEV_ONLY_COMMAND_NAMES.has(json.name),
-        raw: json,
-      };
-    });
+    const serializedCommands = collector.entries;
 
     const globalCommands = serializedCommands.filter((c) => !c.isGuildScoped);
     const guildScopedCommands = serializedCommands.filter(
@@ -285,22 +216,30 @@ async function main() {
 
     if (serializedCommands.length === 0) {
       console.warn(
-        yellow(
-          "등록할 슬래시 커맨드가 존재하지 않습니다. 스크립트를 종료합니다.",
-        ),
+        yellow("등록할 명령어가 존재하지 않습니다. 스크립트를 종료합니다."),
       );
       return;
     }
 
-    console.log(gray("\n--- 동적으로 수집된 슬래시 커맨드 목록 ---"));
+    console.log(gray("\n--- 동적으로 수집된 명령어 목록 ---"));
     serializedCommands.forEach((cmd, idx) => {
       const scopeTag = cmd.isGuildScoped
         ? yellow(` [길드 전용: ${cmd.guildIds?.join(", ") ?? "dev"}]`)
         : "";
-      console.log(
-        `  ${bold(green(`${idx + 1}.`))} /${bold(blue(cmd.name))}${scopeTag} - ${gray(cmd.description)} ` +
-          `[${cyan(`옵션 ${cmd.optionsCount}개`)}]`,
-      );
+      if (cmd.kind === "contextMenu") {
+        const menuKind =
+          cmd.type === ApplicationCommandType.Message
+            ? "메시지 메뉴"
+            : "멤버 메뉴";
+        console.log(
+          `  ${bold(green(`${idx + 1}.`))} [${cyan(menuKind)}] ${bold(blue(cmd.name))}${scopeTag}`,
+        );
+      } else {
+        console.log(
+          `  ${bold(green(`${idx + 1}.`))} /${bold(blue(cmd.name))}${scopeTag} - ${gray(cmd.description)} ` +
+            `[${cyan(`옵션 ${cmd.optionsCount}개`)}]`,
+        );
+      }
     });
     console.log(gray("---------------------------------------------\n"));
 

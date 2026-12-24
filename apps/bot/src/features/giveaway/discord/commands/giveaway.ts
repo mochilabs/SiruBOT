@@ -1,43 +1,27 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
-import { ApplicationIntegrationType, type AutocompleteInteraction, type ChatInputCommandInteraction, PermissionFlagsBits } from 'discord.js';
 import { emoji } from '@sirubot/utils';
-import { runSubcommandPreconditions, type SubcommandModule } from '../../../../lib/subcommandDispatcher.ts';
-import * as cancel from '../subcommands/cancel.ts';
-import * as end from '../subcommands/end.ts';
-import * as manage from '../subcommands/manage.ts';
-import * as reroll from '../subcommands/reroll.ts';
-import * as start from '../subcommands/start.ts';
-
-const SUBCOMMANDS: SubcommandModule[] = [start, manage, reroll, end, cancel];
+import { ApplicationIntegrationType, type ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { assertCanManageGuild } from '../../../../lib/manageGuild.ts';
+import { showGiveawayList } from '../subcommands/manage.ts';
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
 	name: 'giveaway',
-	description: 'Run giveaways with custom entry conditions.',
+	description: 'Open the giveaway list to start, end or reroll giveaways.',
 	fullCategory: ['일반']
 })
 export class GiveawayCommand extends Command {
 	public override registerApplicationCommands(registry: Command.Registry) {
-		registry.registerChatInputCommand((builder) => {
+		registry.registerChatInputCommand((builder) =>
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-				.setName('giveaway')
+				.setName(this.name)
 				.setNameLocalizations({ ko: '나눔' })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '참여 조건을 직접 정하는 나눔을 열어요.' });
-
-			for (const subcommand of SUBCOMMANDS) {
-				builder.addSubcommand((sub) => subcommand.build(sub));
-			}
-		});
-	}
-
-	public override async autocompleteRun(interaction: AutocompleteInteraction) {
-		const subcommand = SUBCOMMANDS.find((s) => s.name === interaction.options.getSubcommand(false));
-		if (!subcommand?.autocomplete) return interaction.respond([]);
-		await subcommand.autocomplete(interaction);
+				.setDescriptionLocalizations({ ko: '나눔 목록을 열어요. 새로 열기, 마감, 다시 뽑기도 여기서 해요.' })
+		);
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
@@ -48,15 +32,8 @@ export class GiveawayCommand extends Command {
 				context: { ephemeral: true }
 			});
 		}
-		const subcommand = SUBCOMMANDS.find((s) => s.name === interaction.options.getSubcommand(true));
-		if (!subcommand) {
-			throw new UserError({
-				identifier: 'giveaway_unknown_subcommand',
-				message: `${emoji('error')} 알 수 없는 하위 명령어예요.`,
-				context: { ephemeral: true }
-			});
-		}
-		await runSubcommandPreconditions(this, interaction, subcommand.preconditions);
-		await subcommand.run(interaction);
+		assertCanManageGuild(interaction);
+		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		await showGiveawayList(interaction);
 	}
 }

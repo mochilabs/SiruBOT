@@ -2,6 +2,7 @@ import { createContainer, emoji } from '@sirubot/utils';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type ContainerBuilder } from 'discord.js';
 import { dashboardButton } from '../../lib/dashboardLink.ts';
 import { helpId, type HelpTarget } from '../customIds.ts';
+import { changedCommandsButton, HELP_CHANGED_NOTICE } from '../help/commandMigrationGuide.ts';
 import {
 	HELP_BUTTONS,
 	HELP_SECTIONS,
@@ -33,12 +34,12 @@ function helpMenu(page: HelpPage, ctx: HelpContext): ActionRowBuilder<StringSele
 		}))
 	);
 	if (ctx.available.has('privacy')) select.addOptions({ label: '내 정보 보기와 지우기', value: HELP_MENU_PRIVACY, emoji: emoji('lock') });
-	if (ctx.available.has('info')) select.addOptions({ label: '봇 정보와 초대', value: HELP_MENU_INFO, emoji: emoji('robot') });
+	if (ctx.available.has('ping')) select.addOptions({ label: '봇 정보와 초대', value: HELP_MENU_INFO, emoji: emoji('robot') });
 	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select);
 }
 
 function homeLines(ctx: HelpContext): string[] {
-	const lines: string[] = [];
+	const lines: string[] = [HELP_CHANGED_NOTICE];
 	if (visibleHelpButtons(['song-search'], ctx).length > 0) lines.push('음성 채널에 들어간 뒤 **노래 찾기**를 눌러 보세요.');
 	else if (ctx.available.has('play')) lines.push(`서버의 음성 채널에 들어간 뒤 ${mention('play', ctx)}로 노래를 틀어 보세요.`);
 	else lines.push('아래에서 하고 싶은 일을 골라 보세요.');
@@ -55,6 +56,7 @@ function helpButtons(page: HelpPage, ctx: HelpContext): ButtonBuilder[] {
 			.setEmoji(emoji(HELP_BUTTONS[target].icon))
 			.setStyle(index === 0 ? ButtonStyle.Primary : ButtonStyle.Secondary)
 	);
+	if (page === 'home') return [...buttons, changedCommandsButton()];
 	const dashboard = page === 'admin' && ctx.guildId ? dashboardButton(ctx.guildId, 'home', '대시보드 열기') : null;
 	return dashboard ? [...buttons, dashboard.setEmoji(emoji('globe'))] : buttons;
 }

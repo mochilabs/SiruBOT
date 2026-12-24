@@ -54,6 +54,7 @@ interface RenderedView {
 	pinned: boolean;
 	cue: number | null;
 	state: DrawnState | null;
+	showMore: boolean;
 }
 
 /** 플레이어 메시지에 마지막으로 그린 것과 그 시각이에요. */
@@ -64,6 +65,7 @@ interface ScreenRecord {
 	/** 마지막으로 그린 가사 묶음. 몫이 없어 건너뛴 묶음도 여기에 적어요. */
 	cue: number | null;
 	state: DrawnState | null;
+	showMore: boolean;
 }
 
 const FORBIDDEN_CODES = new Set<unknown>([50001, 50013]);
@@ -185,6 +187,7 @@ export class PlayerNotifier implements Stoppable {
 			}
 			if (!this.canSend(player, version, interaction)) return;
 
+			this.screenOf(player).showMore = Boolean(interaction);
 			const view = await this.render(player, options, interaction?.channelId ?? player.textChannelId);
 			const { components } = view;
 
@@ -260,7 +263,7 @@ export class PlayerNotifier implements Stoppable {
 
 	/** 고정 패널이 다른 채널에 있으면 패널은 그대로 두고, 명령어를 쓴 채널에는 지금 상태만 보여줘요. */
 	private async replySnapshot(player: CustomPlayer, interaction: PlayerScreenInteraction, volume: number): Promise<void> {
-		const components = await buildControllerView(this.deps, player, player.volume ?? volume, interaction.channelId);
+		const components = await buildControllerView(this.deps, player, player.volume ?? volume, interaction.channelId, undefined, true);
 		const payload = { components: [components], allowedMentions: { roles: [], users: [] } };
 		if (interaction.deferred || interaction.replied) await interaction.editReply({ ...payload, flags: [MessageFlags.IsComponentsV2] });
 		else await interaction.reply({ ...payload, flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications] });
@@ -289,7 +292,7 @@ export class PlayerNotifier implements Stoppable {
 	private screenOf(player: CustomPlayer): ScreenRecord {
 		let screen = this.screens.get(player);
 		if (!screen) {
-			screen = { renderedAt: 0, editedAt: 0, buttonAt: 0, cue: null, state: null };
+			screen = { renderedAt: 0, editedAt: 0, buttonAt: 0, cue: null, state: null, showMore: false };
 			this.screens.set(player, screen);
 		}
 		return screen;
@@ -311,14 +314,21 @@ export class PlayerNotifier implements Stoppable {
 
 		let cue: number | null = null;
 		let state: DrawnState | null = null;
-		const components = await buildControllerView(this.deps, player, player.volume ?? options.volume, channelId, () => {
-			// 지금 그리는 화면에 기다리던 부탁이 모두 담겨요.
-			if (edit) this.absorbPending(player, edit);
-			if (this.panelLyrics) state = { key: stateKey(player), positionMs: player.position, at: Date.now() };
-			const frame = lyrics?.frame(player) ?? null;
-			cue = frame?.cue ?? null;
-			return frame;
-		});
+		const components = await buildControllerView(
+			this.deps,
+			player,
+			player.volume ?? options.volume,
+			channelId,
+			() => {
+				// 지금 그리는 화면에 기다리던 부탁이 모두 담겨요.
+				if (edit) this.absorbPending(player, edit);
+				if (this.panelLyrics) state = { key: stateKey(player), positionMs: player.position, at: Date.now() };
+				const frame = lyrics?.frame(player) ?? null;
+				cue = frame?.cue ?? null;
+				return frame;
+			},
+			this.screenOf(player).showMore
+		);
 		return { components, pinned, cue, state };
 	}
 

@@ -55,7 +55,7 @@ export type HelpTarget = (typeof HELP_TARGETS)[number];
 export const helpId = defineCustomId({
 	namespace: 'help',
 	version: 1,
-	actions: { category: {}, home: {}, info: {}, server: {}, open: { target: field.oneOf(HELP_TARGETS) } }
+	actions: { category: {}, home: {}, changed: {}, info: {}, server: {}, open: { target: field.oneOf(HELP_TARGETS) } }
 });
 
 export const onboardingId = defineCustomId({

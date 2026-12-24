@@ -55,7 +55,7 @@ describe('panel custom id round trips', () => {
 
 	it('every panel action decodes back to itself', () => {
 		const ids = [
-			[helpId, ['category', 'home', 'info', 'server']],
+			[helpId, ['category', 'home', 'changed', 'info', 'server']],
 			[mojiId, ['form', 'reroll']],
 			[fortuneId, ['open', 'pick']],
 			[gameId, ['diceOpen', 'rpsAgain', 'guessOpen', 'guessStart']],

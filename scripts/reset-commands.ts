@@ -6,6 +6,7 @@ config();
 config({ path: join(process.cwd(), "apps", "bot", ".env") });
 
 import {
+  ApplicationCommandType,
   REST,
   Routes,
   type APIApplicationCommand,
@@ -23,8 +24,15 @@ const confirmed = args.includes("--yes") || args.includes("-y");
 
 const guildIdx = args.findIndex((arg) => arg === "--guild");
 const guildArg = guildIdx !== -1 ? args[guildIdx + 1] : undefined;
-if (guildIdx !== -1 && (!guildArg || guildArg.startsWith("-") || !/^\d+$/.test(guildArg))) {
-  console.error(red("에러: --guild 뒤에 길드 ID(숫자)를 지정해 주세요. 값이 없으면 전체 삭제로 넘어가지 않도록 중단합니다."));
+if (
+  guildIdx !== -1 &&
+  (!guildArg || guildArg.startsWith("-") || !/^\d+$/.test(guildArg))
+) {
+  console.error(
+    red(
+      "에러: --guild 뒤에 길드 ID(숫자)를 지정해 주세요. 값이 없으면 전체 삭제로 넘어가지 않도록 중단합니다.",
+    ),
+  );
   process.exit(1);
 }
 const onlyGuildId = guildArg;
@@ -99,7 +107,13 @@ async function fetchAllGuilds(): Promise<APIGuild[]> {
 }
 
 function describe(commands: APIApplicationCommand[]): string {
-  return commands.map((c) => `/${c.name}`).join(", ");
+  return commands
+    .map((c) =>
+      c.type === ApplicationCommandType.ChatInput
+        ? `/${c.name}`
+        : `[메뉴] ${c.name}`,
+    )
+    .join(", ");
 }
 
 async function main() {

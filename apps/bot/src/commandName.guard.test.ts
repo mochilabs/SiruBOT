@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 const SRC_ROOT = path.dirname(fileURLToPath(import.meta.url));
 
 const ALLOWED: Record<string, string> = {
-	'lib/commandMention.ts': '명령 이름을 한곳에 모아 두는 표예요'
+	'lib/commandMention.ts': '명령 이름을 한곳에 모아 두는 표예요',
+	'discord/help/commandMigrationGuide.ts': '명령어 교체 뒤 4주 동안만 두는 바뀐 명령 안내표예요'
 };
 
 /**

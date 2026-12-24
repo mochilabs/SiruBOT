@@ -88,9 +88,11 @@ interface ControllerViewProps {
 	pinned?: boolean;
 	/** 고정 패널에서만 보여요. */
 	lyric?: PanelLyricFrame | null;
+	/** `/음악`이나 `/현재곡`으로 직접 불렀으면 한 곡뿐이어도 [더 보기]를 남겨요. */
+	showMore?: boolean;
 }
 
-export function controllerView({ player, volume, autoplay = false, pinned = false, lyric = null }: ControllerViewProps) {
+export function controllerView({ player, volume, autoplay = false, pinned = false, lyric = null, showMore = false }: ControllerViewProps) {
 	const container = createContainer();
 	const current = nowPlayingTrack(player);
 	const queued = getUserQueuedTracks(player);
@@ -134,7 +136,7 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 		container.addActionRowComponents(withFixedIds(pinnedQueueRow(player, queued.length), PINNED_ROW_IDS.queue));
 	} else {
 		container.addActionRowComponents(playbackRow(player));
-		const buttons = compactButtons(player, queued.length);
+		const buttons = compactButtons(player, queued.length, showMore);
 		if (buttons.length > 0) container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
 	}
 	return container;
@@ -191,14 +193,14 @@ function pinnedQueueRow(player: CustomPlayer, count: number): ActionRowBuilder<B
 }
 
 /** 셀렉트 메뉴는 버튼과 한 줄에 못 놓아서, 일반 패널의 챕터와 더 보기는 누르면 메뉴를 따로 여는 버튼이에요. */
-function compactButtons(player: CustomPlayer, queuedCount: number): ButtonBuilder[] {
+function compactButtons(player: CustomPlayer, queuedCount: number, showMore = false): ButtonBuilder[] {
 	const chapters = player.chapters?.length ?? 0;
 	const index = currentChapterIndex(player);
 	const chapterLabel = index === null ? `챕터 ${chapters}개` : `챕터 ${index + 1}/${chapters}`;
 	return [
 		queuedCount > 0 && queueButton(queuedCount),
 		chapters > 0 && iconButton(controllerId.encode('chapterMenu'), emoji('chapter')).setLabel(chapterLabel),
-		queuedCount > 0 && iconButton(controllerId.encode('more'), emoji('tools')).setLabel('더 보기')
+		(queuedCount > 0 || showMore) && iconButton(controllerId.encode('more'), emoji('tools')).setLabel('더 보기')
 	].filter((button) => button !== false);
 }
 

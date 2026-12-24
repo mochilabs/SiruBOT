@@ -2,8 +2,7 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
-import { MAX_DESCRIPTION_LENGTH } from '../../application/emojiMaker.ts';
-import { openEmojiMaker, startEmojiMaker } from '../emojiMakerForm.ts';
+import { openEmojiMaker } from '../emojiMakerForm.ts';
 
 @ApplyOptions<Command.Options>({
 	name: 'emojimaker',
@@ -18,26 +17,7 @@ export class EmojiMakerCommand extends Command {
 				.setName(this.name)
 				.setNameLocalizations({ ko: '이모지만들기' })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '설명이나 이미지로 픽셀 이모지를 그려 주고, 마음에 드는 걸 서버 이모지로 등록해요.' })
-				.addStringOption((option) =>
-					option
-						.setName('description')
-						.setNameLocalizations({ ko: '설명' })
-						.setDescription('What to draw, e.g. "cat wearing sunglasses".')
-						.setDescriptionLocalizations({
-							ko: '그릴 내용 (예: 선글라스 낀 고양이). 이미지를 첨부하면 무엇을 그릴지 고르는 메모가 돼요.'
-						})
-						.setMaxLength(MAX_DESCRIPTION_LENGTH)
-						.setRequired(false)
-				)
-				.addAttachmentOption((option) =>
-					option
-						.setName('image')
-						.setNameLocalizations({ ko: '이미지' })
-						.setDescription('A PNG, JPG or WEBP image to turn into an emoji. Analyzed by external AI; reply is ephemeral.')
-						.setDescriptionLocalizations({ ko: '이모지로 만들 PNG, JPG, WEBP 이미지 (외부 AI로 분석하며 결과는 본인에게만 보여요)' })
-						.setRequired(false)
-				)
+				.setDescriptionLocalizations({ ko: '설명이나 그림을 넣는 입력창을 열어 서버 이모지를 만들어요.' })
 		);
 	}
 
@@ -49,9 +29,6 @@ export class EmojiMakerCommand extends Command {
 				context: { ephemeral: true }
 			});
 		}
-		const description = interaction.options.getString('description');
-		const image = interaction.options.getAttachment('image');
-		if (!description?.trim() && !image) return openEmojiMaker(interaction);
-		return startEmojiMaker(interaction, description, image);
+		return openEmojiMaker(interaction);
 	}
 }

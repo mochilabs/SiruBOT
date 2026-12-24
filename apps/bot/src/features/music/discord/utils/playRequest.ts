@@ -1,6 +1,6 @@
 import { container } from '@sapphire/framework';
 import { emoji, PLAYER_WEB_CODE_SEARCH_EMPTY } from '@sirubot/utils';
-import { MessageFlags, escapeMarkdown, type RepliableInteraction } from 'discord.js';
+import { MessageFlags, escapeMarkdown, type Message, type RepliableInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { notice } from '../../../../lib/notice.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
@@ -52,9 +52,28 @@ export async function requestPlay(interaction: RepliableInteraction<'cached'>, r
 	await showResult(interaction, result, /^https?:\/\//i.test(query) ? null : { query, platform });
 }
 
-/** 고정 패널 채널에서는 패널이 마지막 메시지로 남도록 버튼의 결과를 누른 사람에게만 보여줘요. */
+const URL_IN_TEXT = /https?:\/\/[^\s<>()]+/i;
+const MAX_MESSAGE_QUERY_CHARS = 200;
+
+/** 메시지에서 재생할 링크나 곡 제목을 뽑아요. 없으면 null이에요. */
+export function extractPlayableQuery(message: Pick<Message, 'content' | 'embeds'>): string | null {
+	const content = (message.content ?? '').trim();
+	const urlMatch = content.match(URL_IN_TEXT);
+	if (urlMatch) return urlMatch[0].replace(/[.,!?;:'"]+$/, '');
+	for (const embed of message.embeds ?? []) {
+		if (embed.url && /^https?:\/\//i.test(embed.url)) return embed.url;
+	}
+	const plain = content
+		.replace(/<a?:\w+:\d+>/g, '')
+		.replace(/<[@#][!&]?\d+>/g, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+	return plain ? plain.slice(0, MAX_MESSAGE_QUERY_CHARS) : null;
+}
+
+/** 고정 패널 채널에서는 패널이 마지막 메시지로 남도록 버튼·메뉴 결과를 누른 사람에게만 보여줘요. */
 async function repliesPrivately(interaction: RepliableInteraction<'cached'>): Promise<boolean> {
-	if (interaction.isCommand()) return false;
+	if (interaction.isChatInputCommand()) return false;
 	return (await guildChannels.getPanelChannel(container.guildService, interaction.guildId)) === interaction.channelId;
 }
 

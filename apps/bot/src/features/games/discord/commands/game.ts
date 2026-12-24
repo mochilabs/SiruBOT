@@ -1,27 +1,27 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
-import { openBotInfo } from '../help/botInfoScreen.ts';
+import { openGamePicker } from '../gamePicker.ts';
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
-	name: 'invite',
-	description: 'Show the bot invite link.',
-	fullCategory: ['일반']
+	name: 'game',
+	description: 'Pick a game to play (dice, rock-paper-scissors, number guess).',
+	fullCategory: ['게임']
 })
-export class InviteCommand extends Command {
+export class GameCommand extends Command {
 	public override registerApplicationCommands(registry: Command.Registry) {
-		registry.registerChatInputCommand((builder) => {
+		registry.registerChatInputCommand((builder) =>
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '초대' })
+				.setNameLocalizations({ ko: '게임' })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '봇 초대 링크를 보여줘요.' });
-		});
+				.setDescriptionLocalizations({ ko: '주사위, 가위바위보, 숫자맞히기 중 할 게임을 골라요.' })
+		);
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
-		await openBotInfo(interaction);
+		await openGamePicker(interaction);
 	}
 }

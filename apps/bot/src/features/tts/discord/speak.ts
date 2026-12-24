@@ -6,6 +6,7 @@ import { ensureUnblocked, type Blocker } from '../../../lib/blockedScreen.ts';
 import { notice } from '../../../lib/notice.ts';
 import { truncateText } from '../../../lib/text.ts';
 import type { CustomPlayer } from '../../music/index.ts';
+import { TTS_CLIP_MAX_CHARS, preprocessTtsText } from '../application/chatTts.ts';
 import { TtsError, ttsErrorMessage } from '../application/ttsService.ts';
 
 const AUTOCOMPLETE_LIMIT = 25;
@@ -41,8 +42,14 @@ async function ensurePlayer(interaction: RepliableInteraction<'cached'>): Promis
 
 /** `/말하기`와 메시지 메뉴 "소리 내어 읽기"가 함께 써요. 시루가 음성 채널에 없으면 부른 사람의 채널로 들어가요. */
 export async function speak(interaction: RepliableInteraction<'cached'>, input: { text: string; voiceId?: string }): Promise<void> {
-	const text = input.text.trim();
-	if (!text) throw new AppError('invalid_input', `${emoji('error')} 읽을 문장을 입력해 주세요.`, { ephemeral: true });
+	const cleaned = preprocessTtsText(input.text, {
+		memberName: (id) => interaction.guild.members.cache.get(id)?.displayName ?? null,
+		roleName: (id) => interaction.guild.roles.cache.get(id)?.name ?? null,
+		channelName: (id) => interaction.guild.channels.cache.get(id)?.name ?? null
+	})
+		.slice(0, TTS_CLIP_MAX_CHARS)
+		.trim();
+	if (!cleaned) throw new AppError('invalid_input', `${emoji('error')} 읽을 문장을 입력해 주세요.`, { ephemeral: true });
 	if (!container.ttsService.isEnabled()) {
 		throw new AppError('conflict', `${emoji('error')} ${ttsErrorMessage(new TtsError('not_configured', ''))}`, { ephemeral: true });
 	}
@@ -52,7 +59,7 @@ export async function speak(interaction: RepliableInteraction<'cached'>, input: 
 	const userId = interaction.user.id;
 	const [player, preset] = [await ensurePlayer(interaction), await container.ttsUserSettings.get(interaction.guildId, userId)];
 	try {
-		const { mode, voiceId } = await container.chatTtsService.speakNow(player, text, preset, {
+		const { mode, voiceId } = await container.chatTtsService.speakNow(player, cleaned, preset, {
 			userId,
 			voiceOverride: input.voiceId,
 			idempotencyKey: `interaction-${interaction.id}`

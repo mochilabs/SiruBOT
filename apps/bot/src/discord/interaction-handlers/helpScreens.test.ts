@@ -151,7 +151,9 @@ beforeEach(() => {
 	Object.assign(mocks.container, {
 		guildService: { getGuild: mocks.getGuild },
 		screenTurns: new ScreenTurns(),
-		stores: new Map([['commands', new Map(['play', 'nowplaying', 'tts', 'emojimaker', 'info', 'privacy', 'checkin'].map((name) => [name, {}]))]]),
+		stores: new Map([
+			['commands', new Map(['play', 'music', 'nowplaying', 'tts', 'emojimaker', 'ping', 'privacy', 'checkin'].map((name) => [name, {}]))]
+		]),
 		ttsService: { isEnabled: () => true },
 		emojiMaker: { isEnabled: () => true },
 		client: { user: { id: '1' }, guilds: { cache: { size: 3 } }, ws: { shards: new Collection([[0, { ping: 40 }]]) } },
@@ -239,6 +241,14 @@ describe('도움말 메뉴', () => {
 		const interaction = interactionWith({ values: ['info'] });
 		await choose(interaction);
 		expect(shown(interaction)).toContain('게이트웨이 40ms');
+		await press(interaction, helpId.encode('home'));
+		expect(shown(interaction)).toContain('안녕하세요');
+	});
+
+	it('바뀐 명령 보기 버튼을 누르면 안내 화면을 보여주고 도움말로 돌아가요', async () => {
+		const interaction = interactionWith();
+		await press(interaction, helpId.encode('changed'));
+		expect(shown(interaction)).toContain('바뀐 명령 보기');
 		await press(interaction, helpId.encode('home'));
 		expect(shown(interaction)).toContain('안녕하세요');
 	});

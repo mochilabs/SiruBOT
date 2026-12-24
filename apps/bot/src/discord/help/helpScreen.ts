@@ -10,8 +10,9 @@ import { helpView } from '../views/help.ts';
 import { parseHelpPage, type HelpContext } from './helpCatalog.ts';
 
 function hasBackend(commandName: string): boolean {
-	if (commandName === 'tts' || commandName === 'say') return container.ttsService.isEnabled();
-	return commandName !== 'emojimaker' || container.emojiMaker.isEnabled();
+	const name = commandName.toLowerCase();
+	if (name === 'tts' || name === 'say' || name === 'read aloud') return container.ttsService.isEnabled();
+	return name !== 'emojimaker' || container.emojiMaker.isEnabled();
 }
 
 async function availableCommands(guildId: string | null): Promise<Set<string>> {

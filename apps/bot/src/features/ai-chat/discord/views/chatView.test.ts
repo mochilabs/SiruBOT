@@ -39,7 +39,7 @@ describe('finalPayloads V2 메시지 분할 및 4000자 상한', () => {
 	it('대화만 저장된 첫 답장에도 기억 안내를 붙여요', () => {
 		const text = messageTexts(finalPayloads('답장', { memoryUpdated: false, memoryNotice: true }))[0];
 		expect(text).toContain('-# ');
-		expect(text).toContain('새로 기억한 게 있어요. `/개인정보 보기`에서');
+		expect(text).toContain('새로 기억한 게 있어요. `/개인정보`에서');
 	});
 
 	it('기억을 지우기만 한 턴은 지웠다고 알려요', () => {

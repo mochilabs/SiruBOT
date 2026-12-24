@@ -417,6 +417,15 @@ describe('controllerView customId round trip', () => {
 			{ action: 'queueView' }
 		]);
 	});
+
+	it('일반 패널에서 한 곡뿐이어도 showMore면 [더 보기]를 보여줘요', () => {
+		mocks.queued.mockReturnValue([]);
+		const withoutMore = controllerView({ player: player(), pinned: false }).toJSON() as unknown as PlainComponent;
+		expect(actionRows(withoutMore)).toHaveLength(1);
+		const withMore = controllerView({ player: player(), pinned: false, showMore: true }).toJSON() as unknown as PlainComponent;
+		expect(actionRows(withMore)).toHaveLength(2);
+		expect(actionRows(withMore)[1]!.map((button) => controllerId.decode(button.custom_id!))).toEqual([{ action: 'more' }]);
+	});
 });
 
 describe('chapterWindow', () => {

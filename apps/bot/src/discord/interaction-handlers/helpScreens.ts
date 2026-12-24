@@ -7,6 +7,7 @@ import { AppError } from '../../lib/appError.ts';
 import { assertCommandUsable } from '../../lib/commandChannelAccess.ts';
 import { helpId, type HelpTarget } from '../customIds.ts';
 import { openBotInfo, openServerInfo } from '../help/botInfoScreen.ts';
+import { changedCommandsView } from '../help/commandMigrationGuide.ts';
 import { showHelp } from '../help/helpScreen.ts';
 import { openHelpTarget } from '../help/helpTargets.ts';
 import { HELP_MENU_INFO, HELP_MENU_PRIVACY } from '../views/help.ts';
@@ -28,6 +29,14 @@ export class HelpScreensHandler extends InteractionHandler {
 				return this.chooseMenu(interaction as StringSelectMenuInteraction);
 			case 'home':
 				return this.redraw(interaction, () => showHelp(interaction));
+			case 'changed':
+				return this.redraw(interaction, () =>
+					this.container.screenTurns.edit(interaction, {
+						components: [changedCommandsView()],
+						flags: [MessageFlags.IsComponentsV2],
+						allowedMentions: { parse: [] }
+					})
+				);
 			case 'info':
 				return this.showInfo(interaction, () => openBotInfo(interaction));
 			case 'server':
@@ -52,7 +61,7 @@ export class HelpScreensHandler extends InteractionHandler {
 	}
 
 	private async showInfo(interaction: HelpInteraction, open: () => Promise<void>): Promise<void> {
-		await assertCommandUsable(interaction, 'info');
+		await assertCommandUsable(interaction, 'ping');
 		await this.container.screenTurns.run(interaction, open);
 	}
 
