@@ -49,7 +49,7 @@ export function registerCacheProviderRoutes(fastify: FastifyInstance, deps: Pick
 	const lyricsTranslator = new LyricsTranslator(getDb, deps.translationProvider);
 	fastify.get('/v1/lyrics', async (request, reply) => {
 		try {
-			const { q, title, artist, durationMs, source, videoId, refresh } = lyricsQuerySchema.parse(request.query);
+			const { q, title, artist, durationMs, source, videoId, refresh, translation: translationMode } = lyricsQuerySchema.parse(request.query);
 			const track = title ? { title, artist, durationMs, sourceName: source ?? null, videoId: videoId ?? null } : null;
 			const key = track ? lyricsTrackCacheKey(track) : lyricsCacheKey(q!);
 			const { data, cached } = await serveCached({
@@ -75,7 +75,7 @@ export function registerCacheProviderRoutes(fastify: FastifyInstance, deps: Pick
 				},
 				validate: (d) => Boolean(d.plainLyrics || d.syncedLyrics)
 			});
-			const translation = await lyricsTranslator.lookup(data);
+			const translation = await lyricsTranslator.lookup(data, { start: translationMode !== 'cached' });
 			const { captionTranslation: _hint, complete: _complete, ...body } = data;
 			return reply.send({ ...body, translation, _cached: cached });
 		} catch (error) {

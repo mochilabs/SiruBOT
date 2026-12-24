@@ -162,7 +162,7 @@ export async function searchLyricsForTrack(
 		videoId?: string | null;
 	},
 	config?: DataApiConfig,
-	{ refresh = false }: { refresh?: boolean } = {}
+	{ refresh = false, cachedTranslation = false }: { refresh?: boolean; cachedTranslation?: boolean } = {}
 ): Promise<LyricsResult[]> {
 	const title = track.title.trim().slice(0, 200);
 	if (!title) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
@@ -174,6 +174,7 @@ export async function searchLyricsForTrack(
 	if (track.sourceName) params.set('source', track.sourceName.slice(0, 40));
 	if (track.videoId && /^[\w-]{11}$/.test(track.videoId)) params.set('videoId', track.videoId);
 	if (refresh) params.set('refresh', '1');
+	if (cachedTranslation) params.set('translation', 'cached');
 	const data = await gatewayGet<LyricsResult>(`/v1/lyrics?${params}`, GATEWAY_TIMEOUT_MS, config);
 	if (!data?.trackName) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
 	return [data];
@@ -277,7 +278,8 @@ export function createDataApiClient(deps: DataApiClientDeps) {
 		fetchRecentPlaybackErrors: () => fetchRecentPlaybackErrors(cfg()),
 		fetchOhaasaKo: () => fetchOhaasaKo(cfg()),
 		searchLyrics: (query: string) => searchLyrics(query, cfg()),
-		searchLyricsForTrack: (track: Parameters<typeof searchLyricsForTrack>[0]) => searchLyricsForTrack(track, cfg()),
+		searchLyricsForTrack: (track: Parameters<typeof searchLyricsForTrack>[0], options?: Parameters<typeof searchLyricsForTrack>[2]) =>
+			searchLyricsForTrack(track, cfg(), options),
 		fetchYouTubeChapters: (videoId: string, durationMs: number) => fetchYouTubeChapters(videoId, durationMs, cfg()),
 		fetchSponsorBlockSegments: (videoId: string) => fetchSponsorBlockSegments(videoId, cfg()),
 		getSimpleYouTubeSuggestions: (query: string, maxResults?: number) => getSimpleYouTubeSuggestions(query, maxResults, cfg()),

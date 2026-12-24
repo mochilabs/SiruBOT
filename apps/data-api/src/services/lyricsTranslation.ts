@@ -126,7 +126,8 @@ export class LyricsTranslator {
 		private readonly provider: LyricsTranslationProvider
 	) {}
 
-	public async lookup(result: LyricsResult): Promise<LyricsTranslationResult> {
+	/** `start: false` returns only what is stored, so a caller that asks for every song costs no translation. */
+	public async lookup(result: LyricsResult, { start = true }: { start?: boolean } = {}): Promise<LyricsTranslationResult> {
 		const none: LyricsTranslationResult = { status: 'none', lines: null };
 		const db = this.getDb();
 		if (!db || !this.provider.available) return none;
@@ -157,6 +158,7 @@ export class LyricsTranslator {
 		}
 
 		if (this.inflight.has(hash)) return { status: 'pending', lines: null };
+		if (!start) return none;
 		const failed = this.failedAt.get(hash);
 		if (failed && Date.now() - failed < RETRY_AFTER_MS) return none;
 

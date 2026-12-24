@@ -55,6 +55,20 @@ describe('LyricsTranslator', () => {
 		expect(provider.chatCompletion).toHaveBeenCalledTimes(1);
 	});
 
+	it('returns only a stored translation when asked not to start one', async () => {
+		const stored = { lines: { 'Hello world': '안녕 세상' } };
+		const findUnique = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(stored);
+		const chatCompletion = vi.fn();
+		const translator = new LyricsTranslator(() => ({ lyricsTranslation: { findUnique } }) as never, {
+			available: true,
+			model: 'm',
+			chatCompletion
+		});
+		expect(await translator.lookup(lyrics, { start: false })).toEqual({ status: 'none', lines: null });
+		expect(await translator.lookup(lyrics, { start: false })).toEqual({ status: 'ready', lines: stored.lines });
+		expect(chatCompletion).not.toHaveBeenCalled();
+	});
+
 	it('does nothing without a key', async () => {
 		const translator = new LyricsTranslator(() => ({}) as never, { available: false, model: 'm', chatCompletion: vi.fn() });
 		expect(await translator.lookup(lyrics)).toEqual({ status: 'none', lines: null });
