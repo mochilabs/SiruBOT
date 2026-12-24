@@ -1,3 +1,4 @@
+import type { AppEmojiFallbackKey } from '@sirubot/utils';
 import type { GuildMember } from 'discord.js';
 
 export interface AiToolContext {
@@ -28,7 +29,9 @@ export interface AiTool {
 	description: string;
 	properties: Record<string, unknown>;
 	required: string[];
-	status?: string | ((args: Record<string, unknown>) => string);
+	/** 답을 기다리는 동안 보여줄 한 줄과 그 앞의 이모지예요. */
+	statusIcon: AppEmojiFallbackKey;
+	status: string | ((args: Record<string, unknown>) => string);
 	execute: (args: Record<string, unknown>, ctx: AiToolContext) => Promise<string>;
 }
 

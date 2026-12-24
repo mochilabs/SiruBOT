@@ -61,7 +61,8 @@ export function createBotHelpTool(deps: Pick<AiToolDeps, 'getCommands' | 'fetchC
 			}
 		},
 		required: [],
-		status: '시루가 명령어 목록을 확인하는 중..',
+		statusIcon: 'clipboard',
+		status: '명령어를 찾고 있어요…',
 		execute: async (args, ctx) => {
 			const query = String(args.query ?? '')
 				.trim()

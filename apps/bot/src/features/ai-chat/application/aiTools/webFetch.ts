@@ -47,7 +47,8 @@ export const webFetchTool: AiTool = {
 		}
 	},
 	required: ['url'],
-	status: '시루가 웹 페이지를 가져오는 중..',
+	statusIcon: 'globe',
+	status: '웹 페이지를 읽고 있어요…',
 	execute: async (args) => {
 		const url = parseHttpUrl(String(args.url ?? ''));
 		if (url.href.length > MAX_URL_CHARS) throw new Error('주소가 너무 길어서 열 수 없어요.');

@@ -132,6 +132,18 @@ describe('requiresConfirmation (D-8)', () => {
 	});
 });
 
+describe('도구를 쓰는 동안 보여줄 한 줄', () => {
+	it('모든 도구가 이모지와 하는 일을 적고, 값에 따라 문구가 달라져요', () => {
+		const registry = createAiTools({} as never);
+		for (const { function: definition } of registry.getDefinitions()) {
+			expect(registry.getStatus(definition.name), definition.name).toMatch(/^\p{Extended_Pictographic}\uFE0F? .+ 있어요…$/u);
+		}
+		expect(registry.getStatus('music_volume')).toContain('볼륨을 보고 있어요');
+		expect(registry.getStatus('music_volume', '{"volume":30}')).toContain('볼륨을 바꾸고 있어요');
+		expect(registry.getStatus('no_such_tool')).not.toContain('no_such_tool');
+	});
+});
+
 describe('runChatTurn 쓰기 도구 확인', () => {
 	it('웹 내용을 읽은 뒤의 bot_settings_set은 확인 없이 실행되지 않고, 거절하면 모델에 거절 결과를 돌려줘요', async () => {
 		const { run, turn, fetchMock } = setup([
@@ -260,7 +272,7 @@ describe('기억 저장과 첫 안내', () => {
 		expect(run.memoryForget).toHaveBeenCalledOnce();
 		expect(memory.pushTurn).not.toHaveBeenCalled();
 		expect(memory.claimFirstNotice).not.toHaveBeenCalled();
-		expect(result).toMatchObject({ memoryUpdated: true });
+		expect(result).toMatchObject({ memoryUpdated: true, memoryForgotten: true });
 	});
 
 	it('삭제를 취소한 턴은 평소처럼 저장해요', async () => {

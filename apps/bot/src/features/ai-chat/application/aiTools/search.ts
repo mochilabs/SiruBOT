@@ -20,7 +20,8 @@ export function createWebSearchTool(deps: Pick<AiToolDeps, 'getSearchConfig'>): 
 			}
 		},
 		required: ['query'],
-		status: '시루가 인터넷 검색을 하는 중..',
+		statusIcon: 'mag',
+		status: '인터넷에서 찾고 있어요…',
 		execute: async (args) => {
 			const query = String(args.query ?? '').trim();
 			if (!query) throw new Error('검색어가 필요해요.');

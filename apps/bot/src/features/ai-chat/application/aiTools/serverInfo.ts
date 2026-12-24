@@ -10,7 +10,8 @@ export function createServerInfoTool(deps: Pick<AiToolDeps, 'db' | 'getClient'>)
 			'사용자가 서버 현황, 인원 수, 개설일, 문의 방법/티켓 설정 등을 물어볼 때 사용하세요.',
 		properties: {},
 		required: [],
-		status: '서버 정보를 확인하는 중..',
+		statusIcon: 'house',
+		status: '서버 정보를 보고 있어요…',
 		execute: async (_args, ctx) => {
 			if (!ctx.guildId) {
 				return JSON.stringify({ error: '개인 DM에서는 서버 정보를 조회할 수 없어요.' });

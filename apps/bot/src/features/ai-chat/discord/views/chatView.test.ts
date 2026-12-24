@@ -1,7 +1,7 @@
 import { TextDisplayBuilder } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
-import { finalPayloads, livePayload, type ChatPayload } from './chatView.ts';
+import { finalPayloads, livePayload, stoppedPayload, type ChatPayload } from './chatView.ts';
 
 function totalTextChars(payload: ChatPayload): number {
 	return payload.components
@@ -24,7 +24,7 @@ describe('finalPayloads V2 메시지 분할 및 4000자 상한', () => {
 		const payloads = finalPayloads('x'.repeat(3_900), { memoryUpdated: true });
 		expect(payloads).toHaveLength(1);
 		expect(totalTextChars(payloads[0]!)).toBeLessThanOrEqual(4_000);
-		expect(messageTexts(payloads)[0]).toContain('-# (메모리 업데이트됨)');
+		expect(messageTexts(payloads)[0]).toContain('새로 기억했어요.');
 	});
 
 	it('3900자를 넘으면 각 4000자 이하의 후속 V2 메시지들로 분할해요', () => {
@@ -33,13 +33,28 @@ describe('finalPayloads V2 메시지 분할 및 4000자 상한', () => {
 		expect(payloads.every((p) => totalTextChars(p) <= 4_000)).toBe(true);
 		expect(messageTexts(payloads)[0]).toBe('x'.repeat(3_900));
 		expect(messageTexts(payloads)[1]).toContain('x');
-		expect(messageTexts(payloads)[1]).toContain('-# (메모리 업데이트됨)');
+		expect(messageTexts(payloads)[1]).toContain('새로 기억했어요.');
 	});
 
 	it('대화만 저장된 첫 답장에도 기억 안내를 붙여요', () => {
 		const text = messageTexts(finalPayloads('답장', { memoryUpdated: false, memoryNotice: true }))[0];
 		expect(text).toContain('-# ');
-		expect(text).toContain('처음 저장했어요');
+		expect(text).toContain('새로 기억한 게 있어요. `/개인정보 보기`에서');
+	});
+
+	it('기억을 지우기만 한 턴은 지웠다고 알려요', () => {
+		const text = messageTexts(finalPayloads('답장', { memoryUpdated: true, memoryForgotten: true }))[0];
+		expect(text).toContain('기억을 지웠어요.');
+		expect(text).not.toContain('새로 기억했어요');
+	});
+
+	it('답이 없는 동안은 작은 글씨나 커서 없이 하는 일과 중지 버튼만 보여요', () => {
+		const thinking = JSON.stringify(livePayload('', 'k1').components);
+		expect(thinking).toContain('생각하고 있어요…');
+		expect(thinking).not.toMatch(/-# |▍/);
+		expect(thinking).toContain('"label":"중지"');
+		expect(messageTexts([livePayload('내일은 맑아요', 'k1')])).toEqual(['내일은 맑아요▍']);
+		expect(messageTexts([stoppedPayload()])).toEqual(['⏹️ 답변을 멈췄어요.']);
 	});
 
 	it('코드펜스 중간에서 자르지 않고 펜스 앞에서 끊어요', () => {
@@ -57,7 +72,7 @@ describe('finalPayloads V2 메시지 분할 및 4000자 상한', () => {
 		}
 		const lastText = messageTexts(payloads)[3]!;
 		expect(lastText).toContain('답장이 너무 길어 잘렸어요');
-		expect(lastText).toContain('-# (메모리 업데이트됨)');
+		expect(lastText).toContain('새로 기억했어요.');
 	});
 
 	it('livePayload도 4000자를 넘지 않아요', () => {

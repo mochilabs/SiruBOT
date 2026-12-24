@@ -25,7 +25,8 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 			position: { type: 'integer', description: '삭제할 곡의 대기열 번호 (1부터)' }
 		},
 		required: ['position'],
-		status: '시루가 대기열에서 곡을 삭제하는 중..',
+		statusIcon: 'trash',
+		status: '대기열에서 빼고 있어요…',
 		execute: async (args, ctx) => {
 			const index = Math.round(Number(args.position)) - 1;
 			const { track } = await withAppError(() => deps.getQueueControl().remove(musicActor(ctx, port), index, { source: 'ai-remove' }));
@@ -43,7 +44,8 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 			to: { type: 'integer', description: '옮길 목표 위치 (1부터)' }
 		},
 		required: ['from', 'to'],
-		status: '시루가 대기열 순서를 바꾸는 중..',
+		statusIcon: 'queue',
+		status: '순서를 바꾸고 있어요…',
 		execute: async (args, ctx) => {
 			const fromIndex = Math.round(Number(args.from)) - 1;
 			const toIndex = Math.round(Number(args.to)) - 1;
@@ -77,7 +79,8 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 			}
 		},
 		required: [],
-		status: '시루가 음질 필터를 적용하는 중..',
+		statusIcon: 'spectrum',
+		status: '필터를 적용하고 있어요…',
 		execute: async (args, ctx) => {
 			const actor = musicActor(ctx, port);
 			const filters = deps.getFilters();
@@ -126,7 +129,8 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 			query: { type: 'string', description: '가사 검색어 (곡 제목/아티스트). 생략 시 현재 재생 곡' }
 		},
 		required: [],
-		status: '시루가 가사를 찾는 중..',
+		statusIcon: 'mic',
+		status: '가사를 찾고 있어요…',
 		execute: async (args, ctx) => {
 			let query = String(args.query ?? '').trim();
 			let search = () => searchLyrics(query);
@@ -165,7 +169,8 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 			limit: { type: 'integer', description: '가져올 개수 (1~15, 기본 10)' }
 		},
 		required: [],
-		status: '시루가 재생 기록을 확인하는 중..',
+		statusIcon: 'clock',
+		status: '재생 기록을 보고 있어요…',
 		execute: async (args, ctx) => {
 			const guildId = requireGuild(ctx);
 			const rawLimit = args.limit === undefined || args.limit === null ? 10 : Math.round(Number(args.limit));
@@ -201,7 +206,8 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 			name: { type: 'string', description: '플레이리스트 이름' }
 		},
 		required: ['name'],
-		status: '시루가 플레이리스트를 재생하는 중..',
+		statusIcon: 'folder',
+		status: '플레이리스트를 틀고 있어요…',
 		execute: async (args, ctx) => {
 			const { guildId, voiceChannelId } = requireVoice(ctx);
 			if (!ctx.member || !(await port.checkCanAddTracks(guildId, ctx.member))) {

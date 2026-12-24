@@ -13,7 +13,7 @@ export function createMemoryTools(deps: Pick<AiToolDeps, 'aiMemory'>): AiTool[] 
 		description:
 			'장기 기억 파일(MEMORY.md)에 항목 하나를 추가해요. 이름, 호칭, 선호, 취미, 약속, 상황 등 오래 기억할 만한 정보가 나올 때 쓰세요. ' +
 			'섹션은 사실이면 facts, 선호면 preferences, 약속이나 미결이면 commitments로 골라요. 날짜가 중요한 사실은 "(2026-10-01 확인)"처럼 날짜를 본문에 함께 적어요. ' +
-			'같은 내용은 중복 저장되지 않아요. 저장 여부는 UI가 자동으로 표시하므로 답변 본문에 "(메모리 업데이트됨)"을 직접 적지 마세요.',
+			'같은 내용은 중복 저장되지 않아요. 저장했다는 안내는 화면에 자동으로 붙으니 답변 본문에 따로 적지 마세요.',
 		properties: {
 			category: {
 				type: 'string',
@@ -26,7 +26,8 @@ export function createMemoryTools(deps: Pick<AiToolDeps, 'aiMemory'>): AiTool[] 
 			}
 		},
 		required: ['category', 'content'],
-		status: '시루가 메모리를 업데이트하는 중..',
+		statusIcon: 'robot',
+		status: '기억하고 있어요…',
 		execute: async (args, ctx) => {
 			const content = String(args.content ?? '').trim();
 			if (!content) throw new Error('저장할 내용이 필요해요.');
@@ -51,7 +52,8 @@ export function createMemoryTools(deps: Pick<AiToolDeps, 'aiMemory'>): AiTool[] 
 			}
 		},
 		required: ['match'],
-		status: '시루가 메모리를 삭제하는 중..',
+		statusIcon: 'trash',
+		status: '기억을 지우고 있어요…',
 		execute: async (args, ctx) => {
 			const match = String(args.match ?? '').trim();
 			if (!match) throw new Error('지울 기억의 텍스트가 필요해요.');

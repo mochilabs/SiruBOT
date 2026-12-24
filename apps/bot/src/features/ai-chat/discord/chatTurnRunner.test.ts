@@ -43,7 +43,7 @@ describe('runChatTurnToScreen', () => {
 		expect(payloadText(edit.mock.calls[0]![0]).length).toBeLessThanOrEqual(4_000);
 		const followUpText = payloadText(sendFollowUp.mock.calls[0]![0]);
 		expect(followUpText.length).toBeLessThanOrEqual(4_000);
-		expect(followUpText).toContain('-# (메모리 업데이트됨)');
+		expect(followUpText).toContain('새로 기억했어요.');
 		expect(releaseChatAbort).toHaveBeenCalledWith('cancel-1');
 	});
 });

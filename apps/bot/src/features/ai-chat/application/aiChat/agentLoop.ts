@@ -245,7 +245,13 @@ export async function runChatTurn(
 
 	const memorySaved = turnStored || memoryChanges.has('memory_save');
 	const memoryNotice = memorySaved && (await claimMemoryNotice(deps, userId));
-	return { answer, memoryUpdated: memoryChanges.size > 0, ...(memoryNotice ? { memoryNotice } : {}) };
+	const memoryForgotten = memoryChanges.has('memory_forget') && !memoryChanges.has('memory_save');
+	return {
+		answer,
+		memoryUpdated: memoryChanges.size > 0,
+		...(memoryForgotten ? { memoryForgotten } : {}),
+		...(memoryNotice ? { memoryNotice } : {})
+	};
 }
 
 function isOkOutput(output: string): boolean {

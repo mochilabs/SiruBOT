@@ -62,7 +62,8 @@ export function createMusicSettingsTools(
 			'현재 서버의 음악 재생 설정(기본 볼륨, 반복 모드, 추천곡 자동재생, 무음 스킵, 크로스페이드, 음량 평준화, 곡 안내 낭독 모드, 컨트롤러 카드 표시 여부, 스폰서블록 건너뛰기)을 조회해요. 모든 사용자가 조회할 수 있어요.',
 		properties: {},
 		required: [],
-		status: '시루가 음악 설정을 확인하는 중..',
+		statusIcon: 'music_note',
+		status: '음악 설정을 보고 있어요…',
 		execute: async (_args, ctx) => {
 			const guildId = requireGuild(ctx);
 			const [volume, repeat, autoplay, mixerSettings, announceMode, controllerEnabled, guild] = await Promise.all([
@@ -152,7 +153,8 @@ export function createMusicSettingsTools(
 		},
 		required: [],
 		summarize: (args) => `서버 음악 설정 변경\n${describeSettingLines(args, MUSIC_SETTING_LABELS)}`,
-		status: '시루가 음악 설정을 변경하는 중..',
+		statusIcon: 'music_note',
+		status: '음악 설정을 바꾸고 있어요…',
 		execute: async (args, ctx) => {
 			const guildId = requireGuild(ctx);
 			// 볼륨·반복은 재생 중인 플레이어가 있으면 듣는 사람에게 바로 영향을 주므로 공용 유스케이스(재생 제어 정책)가 인가해요.
