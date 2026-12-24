@@ -23,7 +23,6 @@ const REACHED_ELSEWHERE: Record<string, string> = {
 	'Play This': '노래 듣기 안내의 메시지 오른쪽 클릭 메뉴',
 	'Read Aloud': '채팅 읽어주기 안내의 메시지 오른쪽 클릭 메뉴',
 	'View Profile': '멤버 오른쪽 클릭 메뉴',
-	ping: '메뉴의 봇 정보와 초대 (또는 /핑 공개)',
 	privacy: '메뉴의 내 정보 보기와 지우기',
 	help: '도움말 자신'
 };

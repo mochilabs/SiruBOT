@@ -26,7 +26,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🎵',
 		appEmoji: 'music_note',
 		description: '음성 채널에서 노래 재생, 대기열, 플레이리스트',
-		commands: ['music', 'play', 'skip', 'stop', 'nowplaying', 'queue', 'playlist', 'Play This'],
+		commands: ['music', 'play', 'skip', 'stop', 'queue', 'playlist', 'Play This'],
 		componentNamespaces: [
 			'controller',
 			'filter',
@@ -104,7 +104,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🧰',
 		appEmoji: 'tools',
 		description: '날씨, 택배 조회, 아바타, 봇과 서버 정보',
-		commands: ['delivery', 'ping', 'weather', 'privacy', 'help'],
+		commands: ['delivery', 'weather', 'privacy', 'help'],
 		componentNamespaces: ['help', 'onboarding', 'weather', 'delivery', 'avatar', 'ai-memory'],
 		messageFeatures: [
 			{ id: 'emoji-enlarge', summary: '이모지 하나만 보내면 크게 보여줘요' },

@@ -88,7 +88,7 @@ interface ControllerViewProps {
 	pinned?: boolean;
 	/** 고정 패널에서만 보여요. */
 	lyric?: PanelLyricFrame | null;
-	/** `/음악`이나 `/현재곡`으로 직접 불렀으면 한 곡뿐이어도 [더 보기]를 남겨요. */
+	/** `/음악`으로 직접 불렀으면 한 곡뿐이어도 [더 보기]를 남겨요. */
 	showMore?: boolean;
 }
 

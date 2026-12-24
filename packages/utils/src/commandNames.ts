@@ -2,7 +2,6 @@
 export const COMMAND_NAMES = {
 	play: '재생',
 	music: '음악',
-	nowplaying: '현재곡',
 	skip: '건너뛰기',
 	stop: '정지',
 	queue: '대기열',
@@ -17,7 +16,6 @@ export const COMMAND_NAMES = {
 	delivery: '택배',
 	emojimaker: '이모지만들기',
 	help: '도움말',
-	ping: '핑',
 	privacy: '개인정보',
 	settings: '설정',
 	giveaway: '나눔',

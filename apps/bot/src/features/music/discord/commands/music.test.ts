@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { openPlayer } from '../musicScreens.ts';
-import { NowPlayingCommand } from './nowplaying.ts';
+import { MusicCommand } from './music.ts';
 
 const mocks = vi.hoisted(() => ({ nodes: [] as { connected: boolean }[], getPlayer: vi.fn(), sendController: vi.fn(), idleView: vi.fn() }));
 vi.mock('@sapphire/framework', () => ({
@@ -20,7 +20,7 @@ vi.mock('@sapphire/framework', () => ({
 }));
 vi.mock('@sapphire/decorators', () => ({ ApplyOptions: () => () => undefined }));
 
-describe('nowplaying reply acknowledgement', () => {
+describe('/음악', () => {
 	beforeEach(() => {
 		vi.resetAllMocks();
 		mocks.nodes = [{ connected: true }];
@@ -31,7 +31,7 @@ describe('nowplaying reply acknowledgement', () => {
 		mocks.getPlayer.mockReturnValue(player);
 		mocks.sendController.mockResolvedValue(undefined);
 		const interaction = { inCachedGuild: () => true, guildId: 'guild', deferReply: vi.fn().mockResolvedValue(undefined) };
-		await NowPlayingCommand.prototype.chatInputRun(interaction as unknown as ChatInputCommandInteraction);
+		await MusicCommand.prototype.chatInputRun(interaction as unknown as ChatInputCommandInteraction);
 		expect(mocks.sendController).toHaveBeenCalledWith(player, interaction);
 		expect(mocks.sendController.mock.invocationCallOrder[0]!).toBeGreaterThan(interaction.deferReply.mock.invocationCallOrder[0]!);
 	});
@@ -40,7 +40,7 @@ describe('nowplaying reply acknowledgement', () => {
 		mocks.getPlayer.mockReturnValue(undefined);
 		mocks.idleView.mockResolvedValue('idle-view');
 		const interaction = { inCachedGuild: () => true, guildId: 'guild', deferReply: vi.fn(), editReply: vi.fn() };
-		await NowPlayingCommand.prototype.chatInputRun(interaction as unknown as ChatInputCommandInteraction);
+		await MusicCommand.prototype.chatInputRun(interaction as unknown as ChatInputCommandInteraction);
 		expect(interaction.deferReply).toHaveBeenCalledWith({ flags: [MessageFlags.Ephemeral] });
 		expect(interaction.editReply).toHaveBeenCalledWith(expect.objectContaining({ components: ['idle-view'] }));
 	});

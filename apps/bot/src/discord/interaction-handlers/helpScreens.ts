@@ -4,7 +4,6 @@ import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import { openPrivacyPanel } from '../../features/user-data/index.ts';
 import { AppError } from '../../lib/appError.ts';
-import { assertCommandUsable } from '../../lib/commandChannelAccess.ts';
 import { helpId, type HelpTarget } from '../customIds.ts';
 import { openBotInfo, openServerInfo } from '../help/botInfoScreen.ts';
 import { changedCommandsView } from '../help/commandMigrationGuide.ts';
@@ -60,22 +59,11 @@ export class HelpScreensHandler extends InteractionHandler {
 		await openHelpTarget(interaction, target);
 	}
 
-	private async showInfo(interaction: HelpInteraction, open: () => Promise<void>): Promise<void> {
-		await assertCommandUsable(interaction, 'ping');
-		if (isPublicMessage(interaction)) {
-			await open();
-			return;
-		}
-		await this.container.screenTurns.run(interaction, open);
+	private showInfo(interaction: HelpInteraction, open: () => Promise<void>): Promise<void> {
+		return this.container.screenTurns.run(interaction, open);
 	}
 
 	private redraw(interaction: HelpInteraction, draw: () => Promise<void>): Promise<void> {
-		if (isPublicMessage(interaction)) {
-			return (async () => {
-				await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-				await draw();
-			})();
-		}
 		return this.container.screenTurns.run(interaction, async () => {
 			await interaction.deferUpdate();
 			await draw();
@@ -84,6 +72,3 @@ export class HelpScreensHandler extends InteractionHandler {
 }
 
 const currentPage = ({ component }: StringSelectMenuInteraction) => component.options.find((option) => option.default)?.value;
-
-const isPublicMessage = (interaction: HelpInteraction): boolean =>
-	Boolean(interaction.message.flags && !interaction.message.flags.has(MessageFlags.Ephemeral));

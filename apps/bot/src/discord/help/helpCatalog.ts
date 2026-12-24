@@ -65,7 +65,7 @@ export const HELP_SECTIONS: Record<HelpSectionId, HelpSection> = {
 		topics: [['노래 듣기', 'play']],
 		lines: [
 			{ commands: ['play'], text: '제목이나 링크로 바로 틀어요. 내 플레이리스트 이름도 돼요.' },
-			{ commands: ['music', 'nowplaying'], text: '플레이어를 다시 불러요. 가사, 필터, 시간 이동도 여기 있어요.' },
+			{ commands: ['music'], text: '플레이어를 다시 불러요. 가사, 필터, 시간 이동도 여기 있어요.' },
 			{ commands: ['skip'], text: '지금 곡을 넘겨요.' },
 			{ commands: ['stop'], text: '멈추고 나가요.' },
 			{ commands: ['queue'], text: '다음에 나올 곡을 보고 바꿔요.' },
