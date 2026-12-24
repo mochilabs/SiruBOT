@@ -49,6 +49,7 @@ const EXPECTED_PIECES: string[] = [
 	'interaction-handlers:filterButton',
 	'interaction-handlers:filterSelectMenu',
 	'interaction-handlers:fortuneScreens',
+	'interaction-handlers:gameForms',
 	'interaction-handlers:games',
 	'interaction-handlers:giveawayButton',
 	'interaction-handlers:giveawayManage',

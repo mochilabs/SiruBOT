@@ -1,14 +1,8 @@
 import { ApplyOptions } from '@sapphire/decorators';
-import { Command, UserError } from '@sapphire/framework';
-import { emoji } from '@sirubot/utils';
-import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
-import { diceResultView, rollDice, type DiceRoll } from '../views/dice.ts';
-
-const FORMULA_PATTERN = /^(\d{1,2})?d(\d{1,3})(?:\s*([+-])\s*(\d{1,3}))?$/i;
-
-const MAX_COUNT = 20;
-const MAX_SIDES = 1000;
-const MAX_MODIFIER = 100;
+import { Command } from '@sapphire/framework';
+import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
+import { assertDiceRange, DEFAULT_DICE, DICE_LIMITS, parseDiceFormula, type DiceRoll } from '../../application/dice.ts';
+import { postDiceCard } from '../diceCard.ts';
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
@@ -30,9 +24,9 @@ export class DiceCommand extends Command {
 						.setName('count')
 						.setNameLocalizations({ ko: '개수' })
 						.setDescription('Number of dice to roll (1-20).')
-						.setDescriptionLocalizations({ ko: `굴릴 주사위 개수 (1~${MAX_COUNT})` })
+						.setDescriptionLocalizations({ ko: `굴릴 주사위 개수 (1~${DICE_LIMITS.count})` })
 						.setMinValue(1)
-						.setMaxValue(MAX_COUNT)
+						.setMaxValue(DICE_LIMITS.count)
 						.setRequired(false)
 				)
 				.addIntegerOption((option) =>
@@ -40,9 +34,9 @@ export class DiceCommand extends Command {
 						.setName('sides')
 						.setNameLocalizations({ ko: '면' })
 						.setDescription('Faces per die (2-1000).')
-						.setDescriptionLocalizations({ ko: `주사위 면 수 (2~${MAX_SIDES}, 기본 6)` })
+						.setDescriptionLocalizations({ ko: `주사위 면 수 (2~${DICE_LIMITS.sides}, 기본 6)` })
 						.setMinValue(2)
-						.setMaxValue(MAX_SIDES)
+						.setMaxValue(DICE_LIMITS.sides)
 						.setRequired(false)
 				)
 				.addIntegerOption((option) =>
@@ -51,8 +45,8 @@ export class DiceCommand extends Command {
 						.setNameLocalizations({ ko: '보정' })
 						.setDescription('Added to the total (e.g. -2).')
 						.setDescriptionLocalizations({ ko: '합계에 더할 보정값 (예: -2)' })
-						.setMinValue(-MAX_MODIFIER)
-						.setMaxValue(MAX_MODIFIER)
+						.setMinValue(-DICE_LIMITS.modifier)
+						.setMaxValue(DICE_LIMITS.modifier)
 						.setRequired(false)
 				)
 				.addStringOption((option) =>
@@ -67,54 +61,16 @@ export class DiceCommand extends Command {
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
-		const roll = this.resolveRoll(interaction);
+		await postDiceCard(interaction, this.resolveRoll(interaction));
+	}
 
-		await interaction.deferReply();
-
-		await interaction.editReply({
-			components: [diceResultView(roll, rollDice(roll), interaction.user)],
-			flags: [MessageFlags.IsComponentsV2]
+	private resolveRoll({ options }: ChatInputCommandInteraction): DiceRoll {
+		const formula = options.getString('formula')?.trim();
+		if (formula) return parseDiceFormula(formula);
+		return assertDiceRange({
+			count: options.getInteger('count') ?? DEFAULT_DICE.count,
+			sides: options.getInteger('sides') ?? DEFAULT_DICE.sides,
+			modifier: options.getInteger('modifier') ?? DEFAULT_DICE.modifier
 		});
-	}
-
-	private resolveRoll(interaction: ChatInputCommandInteraction): DiceRoll {
-		const formula = interaction.options.getString('formula')?.trim();
-
-		if (formula) {
-			const match = FORMULA_PATTERN.exec(formula);
-			if (!match) {
-				throw new UserError({
-					identifier: 'dice_invalid_formula',
-					message: `${emoji('error')} 주사위식을 이해하지 못했어요. \`2d20+3\`, \`d20\`, \`1d6\` 같은 형식으로 입력해 주세요.`,
-					context: { ephemeral: true }
-				});
-			}
-
-			const roll: DiceRoll = {
-				count: match[1] ? Number(match[1]) : 1,
-				sides: Number(match[2]),
-				modifier: match[3] ? (match[3] === '-' ? -1 : 1) * Number(match[4] ?? 0) : 0
-			};
-			this.assertRange(roll);
-			return roll;
-		}
-
-		const roll: DiceRoll = {
-			count: interaction.options.getInteger('count') ?? 1,
-			sides: interaction.options.getInteger('sides') ?? 6,
-			modifier: interaction.options.getInteger('modifier') ?? 0
-		};
-		this.assertRange(roll);
-		return roll;
-	}
-
-	private assertRange(roll: DiceRoll): void {
-		if (roll.count < 1 || roll.count > MAX_COUNT || roll.sides < 2 || roll.sides > MAX_SIDES || Math.abs(roll.modifier) > MAX_MODIFIER) {
-			throw new UserError({
-				identifier: 'dice_out_of_range',
-				message: `${emoji('error')} 주사위는 \`1~${MAX_COUNT}\`개, 면은 \`2~${MAX_SIDES}\` 사이, 보정은 \`±${MAX_MODIFIER}\`까지 쓸 수 있어요.`,
-				context: { ephemeral: true }
-			});
-		}
 	}
 }

@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { playGuess, startGuessGame } from './guessFlow.ts';
-import { diceResultView } from './views/dice.ts';
 import { gameId } from './customIds.ts';
 
-const user = { id: '123456789012345678', displayName: '시루' };
+const user = { id: '123456789012345678' };
 
 function fakeRecords(target: number, attempts = 6) {
 	const session = { target, attempts };
@@ -44,14 +43,5 @@ describe('guess flow', () => {
 		const records = fakeRecords(50, 1);
 		const over = await playGuess(records, 'g', user, 10);
 		expect(over.kind === 'view' && json(over.view)).toContain(gameId.encode('guessStart'));
-	});
-});
-
-describe('dice reroll button', () => {
-	it('굴림 식과 굴린 사람이 버튼 ID에 담기고 다시 읽힌다', () => {
-		const view = diceResultView({ count: 20, sides: 1000, modifier: -100 }, [1], user);
-		const id = /"custom_id":"([^"]+)"/.exec(json(view))![1]!;
-		expect(id.length).toBeLessThanOrEqual(100);
-		expect(gameId.decode(id)).toEqual({ action: 'diceAgain', count: 20, sides: 1000, modifier: 0, userId: user.id });
 	});
 });

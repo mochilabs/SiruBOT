@@ -71,6 +71,7 @@ declare module '@sapphire/pieces' {
 		customCommandStore: import('../features/custom-commands/index.ts').CustomCommandStore;
 		customSlashRegistry: import('../features/custom-commands/index.ts').SlashRegistry;
 		gameRecords: import('../features/games/index.ts').GameRecords;
+		diceTables: import('../features/games/index.ts').DiceTables;
 		userProfile: import('../features/user-data/index.ts').UserProfileService;
 		embedFixService: import('../features/embed-fix/index.ts').EmbedFixService;
 		emojiMaker: import('../features/emoji-maker/index.ts').EmojiMaker;

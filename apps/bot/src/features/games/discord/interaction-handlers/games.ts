@@ -2,8 +2,12 @@ import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework
 import { emoji } from '@sirubot/utils';
 import { ActionRowBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, type ButtonInteraction } from 'discord.js';
 import { randomUUID } from 'node:crypto';
-import { playGuess, startGuessGame } from '../guessFlow.ts';
-import { DICE_MODIFIER_OFFSET, diceResultView, rollDice } from '../views/dice.ts';
+import { AppError } from '../../../../lib/appError.ts';
+import { replyComponentError } from '../../../../lib/componentErrors.ts';
+import { DEFAULT_DICE } from '../../application/dice.ts';
+import { postDiceCard, rollOnDiceCard } from '../diceCard.ts';
+import { guessClosedView, playGuess, startGuessGame } from '../guessFlow.ts';
+import { diceFormulaModal, fromDiceFields } from '../views/dice.ts';
 import { rpsChoiceView, rpsResultView } from '../views/rps.ts';
 import type { GameRecords, GameResult } from '../../application/gameRecords.ts';
 import { textContainer } from '../views/textContainer.ts';
@@ -43,19 +47,18 @@ export default class GamesInteractionHandler extends InteractionHandler {
 	}
 
 	public override async run(interaction: ButtonInteraction<'cached'>, decoded: GameButtonId) {
-		if (decoded.action === 'diceAgain') {
-			if (interaction.user.id !== decoded.userId) {
-				await interaction.reply({
-					components: [textContainer([`${emoji('error')} 처음 굴린 분만 다시 굴릴 수 있어요. \`/주사위\`로 직접 굴려 주세요.`])],
-					flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
-				});
-				return;
-			}
-			const roll = { count: decoded.count, sides: decoded.sides, modifier: decoded.modifier - DICE_MODIFIER_OFFSET };
-			await interaction.update({
-				components: [diceResultView(roll, rollDice(roll), interaction.user)],
-				flags: [MessageFlags.IsComponentsV2]
-			});
+		if (decoded.action === 'diceOpen') {
+			await postDiceCard(interaction, DEFAULT_DICE);
+			return;
+		}
+
+		if (decoded.action === 'diceRoll' || decoded.action === 'diceAgain') {
+			await rollOnDiceCard(interaction, fromDiceFields(decoded));
+			return;
+		}
+
+		if (decoded.action === 'diceEdit') {
+			await interaction.showModal(diceFormulaModal(fromDiceFields(decoded)));
 			return;
 		}
 
@@ -75,8 +78,9 @@ export default class GamesInteractionHandler extends InteractionHandler {
 		if (decoded.action === 'rpsAgain') {
 			await interaction.deferUpdate();
 			await interaction.editReply({
-				components: [rpsChoiceView(interaction.user.displayName)],
-				flags: [MessageFlags.IsComponentsV2]
+				components: [rpsChoiceView(interaction.user.id)],
+				flags: [MessageFlags.IsComponentsV2],
+				allowedMentions: { parse: [] }
 			});
 			return;
 		}
@@ -89,9 +93,10 @@ export default class GamesInteractionHandler extends InteractionHandler {
 				await interaction.editReply({
 					components: [
 						textContainer([`${emoji('error')} 가위바위보 선택을 읽지 못했어요. 다시 골라 주세요.`]),
-						rpsChoiceView(interaction.user.displayName)
+						rpsChoiceView(interaction.user.id)
 					],
-					flags: [MessageFlags.IsComponentsV2]
+					flags: [MessageFlags.IsComponentsV2],
+					allowedMentions: { parse: [] }
 				});
 				return;
 			}
@@ -100,8 +105,9 @@ export default class GamesInteractionHandler extends InteractionHandler {
 			const outcome = (userPick - botPick + 3) % 3;
 			const streakLine = await resolveStreakLine(this.container.gameRecords, interaction.user.id, outcome);
 			await interaction.editReply({
-				components: [rpsResultView(interaction.user.displayName, userPick, botPick, streakLine)],
-				flags: [MessageFlags.IsComponentsV2]
+				components: [rpsResultView(interaction.user.id, userPick, botPick, streakLine)],
+				flags: [MessageFlags.IsComponentsV2],
+				allowedMentions: { parse: [] }
 			});
 			return;
 		}
@@ -132,19 +138,14 @@ export default class GamesInteractionHandler extends InteractionHandler {
 
 		const guess = Number(submit.fields.getTextInputValue('guess').trim());
 		if (!Number.isInteger(guess) || guess < 1 || guess > 100) {
-			await submit.reply({ content: `${emoji('error')} 1~100 사이 숫자를 입력해 주세요.`, flags: [MessageFlags.Ephemeral] });
+			await replyComponentError(submit, new AppError('invalid_input', `${emoji('error')} 1~100 사이 숫자를 써 주세요.`));
 			return;
 		}
+		await submit.deferUpdate();
 		const outcome = await playGuess(this.container.gameRecords, interaction.guildId, interaction.user, guess);
-		if (outcome.kind === 'no-session') {
-			await submit.reply({
-				content: `${emoji('error')} 진행 중인 게임이 없어요. \`/숫자맞히기 입력:시작\`으로 새로 시작해 주세요.`,
-				flags: [MessageFlags.Ephemeral]
-			});
-			return;
-		}
-		const payload = { components: [outcome.view], flags: [MessageFlags.IsComponentsV2] as MessageFlags.IsComponentsV2[] };
-		if (submit.isFromMessage()) await submit.update(payload);
-		else await submit.reply({ ...payload, flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] });
+		await submit.editReply({
+			components: [outcome.kind === 'view' ? outcome.view : guessClosedView()],
+			flags: [MessageFlags.IsComponentsV2]
+		});
 	}
 }

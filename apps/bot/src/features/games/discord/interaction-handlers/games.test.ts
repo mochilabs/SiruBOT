@@ -11,8 +11,12 @@ vi.mock('@sapphire/framework', () => ({
 		some = (value?: unknown) => ({ isSome: () => true, unwrap: () => value });
 		none = () => ({ isSome: () => false });
 	},
-	InteractionHandlerTypes: { MessageComponent: 'message-component' }
+	InteractionHandlerTypes: { MessageComponent: 'message-component' },
+	UserError: class extends Error {},
+	container: {}
 }));
+
+const USER = '100000000000000001';
 
 function ids(container: { toJSON(): unknown }): string[] {
 	return [...JSON.stringify(container.toJSON()).matchAll(/"custom_id":"([^"]+)"/g)].map((match) => match[1]!);
@@ -26,18 +30,18 @@ const parse = (customId: string) => {
 
 describe('game custom ids', () => {
 	it('parses every button the rps views render', () => {
-		const choice = ids(rpsChoiceView('시루')).map(parse);
+		const choice = ids(rpsChoiceView(USER)).map(parse);
 		expect(choice).toEqual([
 			{ action: 'rps', pick: 0 },
 			{ action: 'rps', pick: 1 },
 			{ action: 'rps', pick: 2 }
 		]);
-		expect(ids(rpsResultView('시루', 0, 1, null)).map(parse)).toEqual([{ action: 'rpsAgain' }]);
+		expect(ids(rpsResultView(USER, 0, 1, null)).map(parse)).toEqual([{ action: 'rpsAgain' }]);
 		expect(gameId.encode('rps', { pick: 2 })).toBe('game:v1:rps:2');
 	});
 
 	it('runs a pick through the handler and updates the message', async () => {
-		const interaction = { user: { id: '100000000000000001', displayName: '시루' }, deferUpdate: vi.fn(), editReply: vi.fn() };
+		const interaction = { user: { id: USER }, deferUpdate: vi.fn(), editReply: vi.fn() };
 		await handler.run(interaction as never, parse(gameId.encode('rps', { pick: 1 })) as never);
 		expect(interaction.deferUpdate).toHaveBeenCalledOnce();
 		expect(interaction.editReply).toHaveBeenCalledOnce();

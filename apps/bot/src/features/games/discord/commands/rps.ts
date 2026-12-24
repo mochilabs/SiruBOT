@@ -23,8 +23,9 @@ export class RpsCommand extends Command {
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
 		await interaction.reply({
-			components: [rpsChoiceView(interaction.user.displayName)],
-			flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+			components: [rpsChoiceView(interaction.user.id)],
+			flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral],
+			allowedMentions: { parse: [] }
 		});
 	}
 }

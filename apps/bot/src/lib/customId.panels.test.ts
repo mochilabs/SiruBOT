@@ -28,6 +28,7 @@ describe('panel custom id round trips', () => {
 			[weatherId, ['refresh']],
 			[deliveryId, ['refresh']],
 			[fortuneId, ['open', 'pick']],
+			[gameId, ['diceOpen', 'rpsAgain', 'guessOpen', 'guessStart']],
 			[giveawayManageId, ['list', 'select', 'create']],
 			[giveawaySetupId, ['channel', 'start', 'edit', 'conditions', 'cancel', 'required', 'blocked', 'match', 'days', 'back']],
 			[rolePanelManageId, ['select', 'list']],
