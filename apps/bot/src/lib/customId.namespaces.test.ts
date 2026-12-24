@@ -62,6 +62,8 @@ describe('customId namespaces', () => {
 		['tts-voice', 'ai'],
 		['weather', 'utility'],
 		['delivery', 'utility'],
+		['avatar', 'utility'],
+		['fortune', 'fun'],
 		['ai-memory', null]
 	])('%s panels follow the module of their command', (namespace, moduleId) => {
 		expect(registeredCustomIdNamespaces()).toContain(namespace);

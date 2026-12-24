@@ -2,10 +2,9 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
-import { isValidBirthday } from '../../index.ts';
-import { openProfilePanel } from '../profilePanel.ts';
-import { presentProfileView, resolveBirthdayZodiacLabel, type ProfileCardPreset } from '../profilePresenter.ts';
-import { birthdayAnnounceView, birthdayClearedView, birthdaySavedView, introClearedView, introSavedView } from '../views/profile.ts';
+import { PROFILE_STYLES } from '../../../../lib/screenIds.ts';
+import { sharedProfileCard, showProfileCard, showProfileManage } from '../profilePanel.ts';
+import { announceMessage, PROFILE_STYLE_LABELS, type ProfileManageState } from '../views/profile.ts';
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
@@ -51,11 +50,11 @@ export class ProfileCommand extends Command {
 								.setDescription('Profile card design.')
 								.setDescriptionLocalizations({ ko: '프로필 카드 디자인이에요. 기본은 다크 퍼플 카드예요.' })
 								.addChoices(
-									{ name: 'Dark (default)', name_localizations: { ko: '다크 (기본)' }, value: 'dark' },
-									{ name: 'Member pass ticket', name_localizations: { ko: '멤버 패스 티켓' }, value: 'ticket' },
-									{ name: 'Dashboard (dark)', name_localizations: { ko: '대시보드 (다크)' }, value: 'dashboard' },
-									{ name: 'Dashboard (light)', name_localizations: { ko: '대시보드 (라이트)' }, value: 'light' },
-									{ name: 'Aura (banner colors)', name_localizations: { ko: '오라 (배너 색 번짐)' }, value: 'aura' }
+									PROFILE_STYLES.map((value) => ({
+										name: PROFILE_STYLE_LABELS[value].en,
+										name_localizations: { ko: PROFILE_STYLE_LABELS[value].ko },
+										value
+									}))
 								)
 								.setRequired(false)
 						)
@@ -144,104 +143,67 @@ export class ProfileCommand extends Command {
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
 		const subcommand = interaction.options.getSubcommand(true);
-
-		if (subcommand === 'manage') {
-			await openProfilePanel(interaction, {
-				userProfile: this.container.userProfile,
-				birthday: this.container.birthday,
-				logger: this.container.logger
+		if (subcommand === 'view') return this.view(interaction);
+		if (subcommand === 'birthday-announce' && !interaction.guildId) {
+			throw new UserError({
+				identifier: 'profile_birthday_announce_not_in_guild',
+				message: `${emoji('error')} 서버 안에서만 사용할 수 있어요.`,
+				context: { ephemeral: true }
 			});
+		}
+		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		await showProfileManage(interaction, await this.change(interaction, subcommand));
+	}
+
+	private async view(interaction: ChatInputCommandInteraction) {
+		const target = interaction.options.getUser('user') ?? interaction.user;
+		const picked = interaction.options.getString('style');
+		const style = PROFILE_STYLES.find((value) => value === picked);
+		// 나만보기를 직접 끈 때만 바로 채널에 올려요
+		if (interaction.options.getBoolean('private') === false) {
+			await interaction.deferReply();
+			await interaction.editReply(await sharedProfileCard(interaction, target, style ?? 'dark'));
 			return;
 		}
+		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		await showProfileCard(interaction, target, style);
+	}
 
-		if (subcommand === 'set-birthday') {
-			await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-			const month = interaction.options.getInteger('month', true);
-			const day = interaction.options.getInteger('day', true);
-			if (!isValidBirthday(month, day)) {
+	/** 하위 명령이 하는 일을 마치고, 관리 화면 위에 보여줄 말을 돌려줘요. */
+	private async change(interaction: ChatInputCommandInteraction, subcommand: string) {
+		const { userProfile, birthday } = this.container;
+		const userId = interaction.user.id;
+		switch (subcommand) {
+			case 'set-birthday': {
+				const saved = await userProfile.setBirthday(
+					userId,
+					interaction.options.getInteger('month', true),
+					interaction.options.getInteger('day', true)
+				);
+				if (saved) return `${emoji('success')} 생일을 저장했어요.`;
 				throw new UserError({
 					identifier: 'profile_invalid_birthday',
 					message: `${emoji('error')} 존재하지 않는 날짜예요. 달에 맞는 날짜를 입력해 주세요.`,
 					context: { ephemeral: true }
 				});
 			}
-			await this.container.userProfile.setBirthday(interaction.user.id, month, day);
-			await interaction.editReply({
-				components: [birthdaySavedView(month, day, resolveBirthdayZodiacLabel(month, day))],
-				flags: [MessageFlags.IsComponentsV2]
-			});
-			return;
-		}
-
-		if (subcommand === 'birthday-announce') {
-			if (!interaction.inCachedGuild()) {
-				throw new UserError({
-					identifier: 'profile_birthday_announce_not_in_guild',
-					message: `${emoji('error')} 서버 안에서만 사용할 수 있어요.`,
-					context: { ephemeral: true }
-				});
-			}
-			await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-			const enabled = interaction.options.getBoolean('enabled', true);
-			await this.container.birthday.setOptIn(interaction.guildId, interaction.user.id, enabled);
-			const profile = await this.container.userProfile.getProfile(interaction.user.id);
-			const hasBirthday = profile?.birthMonth != null && profile?.birthDay != null;
-			await interaction.editReply({
-				components: [birthdayAnnounceView(enabled, hasBirthday)],
-				flags: [MessageFlags.IsComponentsV2]
-			});
-			return;
-		}
-
-		if (subcommand === 'clear-birthday') {
-			await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-			const cleared = await this.container.userProfile.clearBirthday(interaction.user.id);
-			await interaction.editReply({
-				components: [birthdayClearedView(cleared)],
-				flags: [MessageFlags.IsComponentsV2]
-			});
-			return;
-		}
-
-		if (subcommand === 'set-intro') {
-			await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-			const intro = interaction.options.getString('intro', true);
-			const saved = await this.container.userProfile.setIntro(interaction.user.id, intro);
-			if (!saved) {
+			case 'clear-birthday':
+				return (await userProfile.clearBirthday(userId)) ? `${emoji('trash')} 생일을 지웠어요.` : `${emoji('info')} 등록된 생일이 없어요.`;
+			case 'set-intro': {
+				if (await userProfile.setIntro(userId, interaction.options.getString('intro', true))) return `${emoji('success')} 소개를 저장했어요.`;
 				throw new UserError({
 					identifier: 'profile_invalid_intro',
 					message: `${emoji('error')} 소개는 1~120자로 입력해 주세요.`,
 					context: { ephemeral: true }
 				});
 			}
-			await interaction.editReply({
-				components: [introSavedView(intro)],
-				flags: [MessageFlags.IsComponentsV2]
-			});
-			return;
+			case 'clear-intro':
+				return (await userProfile.clearIntro(userId)) ? `${emoji('trash')} 소개를 지웠어요.` : `${emoji('info')} 등록한 소개가 없어요.`;
+			default: {
+				const enabled = interaction.options.getBoolean('enabled', true);
+				await birthday.setOptIn(interaction.guildId!, userId, enabled);
+				return (state: ProfileManageState) => announceMessage(enabled, state.birthday !== null);
+			}
 		}
-
-		if (subcommand === 'clear-intro') {
-			await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-			const cleared = await this.container.userProfile.clearIntro(interaction.user.id);
-			await interaction.editReply({
-				components: [introClearedView(cleared)],
-				flags: [MessageFlags.IsComponentsV2]
-			});
-			return;
-		}
-
-		const target = interaction.options.getUser('user') ?? interaction.user;
-		const showPrivate = interaction.options.getBoolean('private') ?? target.id === interaction.user.id;
-		const preset = (interaction.options.getString('style') ?? 'dark') as ProfileCardPreset;
-		await interaction.deferReply({ flags: showPrivate ? [MessageFlags.Ephemeral] : undefined });
-
-		await presentProfileView(
-			{ userProfile: this.container.userProfile, dataApi: this.container.dataApi, audio: this.container.audio },
-			interaction,
-			target,
-			showPrivate,
-			preset
-		);
 	}
 }

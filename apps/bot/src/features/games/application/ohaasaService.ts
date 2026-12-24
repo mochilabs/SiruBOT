@@ -15,6 +15,9 @@ export const ZODIAC_MAP: Record<string, { jp: string; ko: string; en: string }> 
 
 export const ZODIAC_CHOICES = Object.entries(ZODIAC_MAP).map(([code, info]) => ({ code, ...info }));
 
+/** 별자리 코드이거나, 오늘의 TOP 3을 뜻하는 top이에요. */
+export const FORTUNE_PICKS: readonly string[] = ['top', ...ZODIAC_CHOICES.map(({ code }) => code)];
+
 export function getZodiacFromDate(month: number, day: number): string | null {
 	if ((month === 3 && day >= 21) || (month === 4 && day <= 19)) return '01';
 	if ((month === 4 && day >= 20) || (month === 5 && day <= 20)) return '02';

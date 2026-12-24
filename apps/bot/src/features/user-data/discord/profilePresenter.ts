@@ -1,10 +1,13 @@
 import { currentThemePreset, emoji, formatTimeToKorean } from '@sirubot/utils';
-import { AttachmentBuilder, type ChatInputCommandInteraction, type GuildMember, MessageFlags, type User } from 'discord.js';
+import { AttachmentBuilder, type ContainerBuilder, type GuildMember, type RepliableInteraction, type User } from 'discord.js';
 import type { LavalinkManager } from 'lavalink-client';
+import type { ProfileStyle } from '../../../lib/screenIds.ts';
 import type { DataApiClient } from '../../../services/dataApiClient.ts';
 import { getZodiacFromDate, streakBadge, ZODIAC_MAP } from '../../games/index.ts';
 import type { CustomPlayer } from '../../music/index.ts';
-import { formatGameStatsLines, type ProfileCardData, type UserProfileService } from '../index.ts';
+import { formatGameStatsLines, type ProfileCardData } from '../application/profileCardData.ts';
+import type { UserProfileService } from '../application/userProfileService.ts';
+import { findMember } from './screenPayload.ts';
 import { profileCardView, profileTextView } from './views/profile.ts';
 
 /** 카드 칸이 좁아서 가장 큰 단위 하나만 보여요. */
@@ -13,9 +16,7 @@ function cardListenText(listenMs: number): string {
 	return minutes >= 60 ? `${Math.floor(minutes / 60).toLocaleString('ko-KR')}시간` : `${minutes}분`;
 }
 
-export type ProfileCardPreset = Parameters<DataApiClient['renderProfileCard']>[0]['preset'];
-
-export function zodiacLabel(code: string): string {
+function zodiacLabel(code: string): string {
 	const info = ZODIAC_MAP[code];
 	return info ? `${info.ko} (${info.jp})` : '알 수 없음';
 }
@@ -40,14 +41,16 @@ function deriveStatus(observed: string | undefined) {
 	return null;
 }
 
+const trackText = ({ title, artist }: { title: string; artist: string }) => (artist ? `${title}, ${artist}` : title);
+
 function buildFallbackLines(
-	interaction: ChatInputCommandInteraction,
+	interaction: RepliableInteraction,
 	target: User,
 	member: GuildMember | null,
 	data: ProfileCardData,
 	showPrivate: boolean
 ): string[] {
-	const lines = [`### ${emoji('user')} ${target.displayName ?? target.username} 님의 프로필`, ''];
+	const lines = [`### ${emoji('user')} <@${target.id}> 님의 프로필`, ''];
 	if (data.intro) lines.push(`> ${data.intro}`, '');
 
 	if (data.isSelf && showPrivate) {
@@ -56,7 +59,6 @@ function buildFallbackLines(
 			lines.push(`${emoji('crystal_ball')} **별자리**: ${data.zodiacCode ? zodiacLabel(data.zodiacCode) : '알 수 없음'}`);
 		} else {
 			lines.push(`${emoji('cake')} **생일**: 미등록`);
-			lines.push('-# `/프로필 생일설정`으로 등록하면 오하아사가 내 운세를 자동으로 보여줘요.');
 		}
 	} else if (data.zodiacCode) {
 		lines.push(`${emoji('crystal_ball')} **별자리**: ${zodiacLabel(data.zodiacCode)}`);
@@ -91,22 +93,22 @@ function buildFallbackLines(
 	if (data.requestedCount > 0) {
 		const listen = formatTimeToKorean(Math.floor(data.listenMs / 1000));
 		lines.push(
-			`${emoji('music_note')} **플레이리스트**: ${data.playlistCount}개 · **신청한 곡**: ${data.requestedCount}곡 · **총 청취**: ${listen}${
+			`${emoji('music_note')} **플레이리스트**: ${data.playlistCount}개, **신청한 곡**: ${data.requestedCount}곡, **총 청취**: ${listen}${
 				data.listenSampled ? ' (최근 500건 기준)' : ''
 			}`
 		);
 	} else {
-		lines.push(`${emoji('music_note')} **플레이리스트**: ${data.playlistCount}개 · **신청한 곡**: 아직 없어요`);
+		lines.push(`${emoji('music_note')} **플레이리스트**: ${data.playlistCount}개, **신청한 곡**: 아직 없어요`);
 	}
 	if (data.topTracks.length > 0) {
 		lines.push('', `${emoji('trophy')} **자주 신청한 곡**`);
-		data.topTracks.forEach((t, i) => lines.push(`${i + 1}. ${t.title}${t.artist ? ` · ${t.artist}` : ''} (${t.count}회)`));
+		data.topTracks.forEach((t, i) => lines.push(`${i + 1}. ${trackText(t)} (${t.count}회)`));
 	}
 	if (data.recentTracks.length > 0) {
 		lines.push('', `${emoji('clock')} **최근 신청한 곡**`);
 		for (const t of data.recentTracks) {
 			const at = Math.floor(t.playedAt.getTime() / 1000);
-			lines.push(`· ${t.title}${t.artist ? ` · ${t.artist}` : ''} (<t:${at}:R>)`);
+			lines.push(`- ${trackText(t)} (<t:${at}:R>)`);
 		}
 	}
 	const gameLines = formatGameStatsLines(data.gameStats);
@@ -119,17 +121,20 @@ function buildFallbackLines(
 	return lines;
 }
 
-export async function presentProfileView(
+export interface ProfileCardOptions {
+	target: User;
+	style: ProfileStyle;
+	/** 내 생일은 나만 보는 화면에서만 보여요. */
+	showPrivate: boolean;
+}
+
+export async function renderProfileCard(
 	deps: { userProfile: UserProfileService; dataApi: DataApiClient; audio?: LavalinkManager<CustomPlayer> },
-	interaction: ChatInputCommandInteraction,
-	target: User,
-	showPrivate: boolean,
-	preset: ProfileCardPreset
-) {
+	interaction: RepliableInteraction,
+	{ target, style, showPrivate }: ProfileCardOptions
+): Promise<{ view: ContainerBuilder; files: AttachmentBuilder[] }> {
 	const data = await deps.userProfile.buildCardData(target.id, interaction.user.id, interaction.guildId);
-	const member = interaction.inCachedGuild()
-		? (interaction.guild.members.cache.get(target.id) ?? (await interaction.guild.members.fetch(target.id).catch(() => null)))
-		: null;
+	const member = await findMember(interaction, target.id);
 	const guildJoinedAt = member?.joinedTimestamp ? new Date(member.joinedTimestamp).toISOString() : null;
 
 	let bannerUrl: string | null = null;
@@ -161,7 +166,7 @@ export async function presentProfileView(
 
 	const cardPng = await deps.dataApi
 		.renderProfileCard({
-			preset,
+			preset: style,
 			themePreset: currentThemePreset(),
 			userId: target.id,
 			displayName: target.displayName ?? target.username,
@@ -195,21 +200,11 @@ export async function presentProfileView(
 		.catch(() => null);
 
 	if (cardPng) {
-		const attachment = new AttachmentBuilder(cardPng, { name: `profile-${target.id}.png` });
-		await interaction.editReply({
-			files: [attachment],
-			flags: [MessageFlags.IsComponentsV2],
-			components: [profileCardView(`profile-${target.id}.png`)]
-		});
-		return;
+		const name = `profile-${target.id}.png`;
+		return { view: profileCardView(name, target.displayName ?? target.username), files: [new AttachmentBuilder(cardPng, { name })] };
 	}
-
 	const lines = buildFallbackLines(interaction, target, member, data, showPrivate);
-	const avatarUrl = target.displayAvatarURL({ size: 256 });
-	await interaction.editReply({
-		components: [profileTextView(lines, avatarUrl)],
-		flags: [MessageFlags.IsComponentsV2]
-	});
+	return { view: profileTextView(lines, target.displayAvatarURL({ size: 256 })), files: [] };
 }
 
 export function resolveBirthdayZodiacLabel(month: number, day: number): string {

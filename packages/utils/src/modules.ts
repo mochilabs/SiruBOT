@@ -91,7 +91,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'gamepad',
 		description: '주사위, 가위바위보, 숫자 맞히기, 오늘의 운세',
 		commands: ['dice', 'guess', 'rps', 'ohaasa'],
-		componentNamespaces: ['game'],
+		componentNamespaces: ['game', 'fortune'],
 		messageFeatures: [],
 		toggleable: true
 	},
@@ -102,7 +102,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'tools',
 		description: '날씨, 택배 조회, 아바타, 봇·서버 정보',
 		commands: ['avatar', 'delivery', 'info', 'invite', 'ping', 'weather', 'privacy', 'help'],
-		componentNamespaces: ['help', 'onboarding', 'weather', 'delivery', 'ai-memory'],
+		componentNamespaces: ['help', 'onboarding', 'weather', 'delivery', 'avatar', 'ai-memory'],
 		messageFeatures: [
 			{ id: 'emoji-enlarge', summary: '이모지 하나만 보내면 크게 보여줘요' },
 			{ id: 'message-quote', summary: '메시지 링크를 붙이면 내용을 인용해 보여줘요' },

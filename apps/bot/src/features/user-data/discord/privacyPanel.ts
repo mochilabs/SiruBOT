@@ -1,5 +1,5 @@
 import { container } from '@sapphire/framework';
-import { MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction, type ContainerBuilder } from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type ContainerBuilder, type RepliableInteraction } from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { createComponentSession } from '../../../lib/componentSession.ts';
 import { confirmInFollowUp } from '../../../lib/confirmation.ts';
@@ -29,8 +29,8 @@ export async function eraseUserData(scope: EraseScope, userId: string): Promise<
 	return erasedView(scope, await cloneVoicesLeft(userId));
 }
 
-/** deferReply를 마친 명령의 답장에 내 정보 화면을 띄워요. */
-export async function showPrivacyPanel(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
+/** deferReply를 마친 상호작용의 답장에 내 정보 화면을 띄워요. */
+export async function showPrivacyPanel(interaction: RepliableInteraction): Promise<void> {
 	const userId = interaction.user.id;
 	const show = async () =>
 		interaction.editReply({

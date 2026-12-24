@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { deliveryId, weatherId } from '../discord/customIds.ts';
-import { gameId } from '../features/games/discord/customIds.ts';
+import { fortuneId, gameId } from '../features/games/discord/customIds.ts';
 import { giveawayManageId, giveawaySetupId } from '../features/giveaway/discord/customIds.ts';
 import { rolePanelManageId } from '../features/role-panels/discord/customIds.ts';
 import { announceListId } from '../features/scheduled-messages/discord/customIds.ts';
 import { ticketFormId } from '../features/tickets/discord/customIds.ts';
 import { ttsDictionaryId, ttsVoiceId } from '../features/tts/discord/customIds.ts';
-import { aiMemoryId, privacyId, profilePanelId } from '../features/user-data/discord/customIds.ts';
+import { aiMemoryId, avatarId, privacyId } from '../features/user-data/discord/customIds.ts';
+import { profileId } from './screenIds.ts';
 
 describe('panel custom id round trips', () => {
 	it.each(['now', 'today', 'tomorrow', 'week'] as const)('weather keeps the %s scope', (scope) => {
@@ -20,14 +21,13 @@ describe('panel custom id round trips', () => {
 		expect(gameId.decode(gameId.encode('guessForm', { formId }))).toEqual({ action: 'guessForm', formId });
 		expect(ttsDictionaryId.decode(ttsDictionaryId.encode('form', { formId }))).toEqual({ action: 'form', formId });
 		expect(ttsVoiceId.decode(ttsVoiceId.encode('form', { formId }))).toEqual({ action: 'form', formId });
-		expect(profilePanelId.decode(profilePanelId.encode('form', { formId }))).toEqual({ action: 'form', formId });
 	});
 
 	it('every panel action decodes back to itself', () => {
 		const ids = [
 			[weatherId, ['refresh']],
 			[deliveryId, ['refresh']],
-			[gameId, ['ohaasaZodiac']],
+			[fortuneId, ['open', 'pick']],
 			[giveawayManageId, ['list', 'select', 'create']],
 			[giveawaySetupId, ['channel', 'start', 'edit', 'conditions', 'cancel', 'required', 'blocked', 'match', 'days', 'back']],
 			[rolePanelManageId, ['select', 'list']],
@@ -36,10 +36,24 @@ describe('panel custom id round trips', () => {
 			[ttsVoiceId, ['select', 'create', 'edit', 'visibility', 'delete', 'list', 'home']],
 			[privacyId, ['settings', 'account']],
 			[aiMemoryId, ['open', 'toggle', 'clear', 'forget']],
-			[profilePanelId, ['birthdaySet', 'birthdayClear', 'introSet', 'introClear', 'announce']]
+			[profileId, ['open', 'style', 'manage', 'intro', 'privacy', 'introForm']]
 		] as const;
 		for (const [codec, actions] of ids) {
 			for (const action of actions) expect(codec.decode((codec.encode as (action: string) => string)(action))).toEqual({ action });
 		}
+	});
+
+	it('profile, avatar and fortune ids keep whose card and which picture they show', () => {
+		const userId = '111111111111111111';
+		expect(profileId.decode(profileId.encode('share', { userId, style: 'aura' }))).toEqual({ action: 'share', userId, style: 'aura' });
+		expect(profileId.decode(profileId.encode('birthdayForm', { from: 'fortune' }))).toEqual({ action: 'birthdayForm', from: 'fortune' });
+		expect(profileId.decode(profileId.encode('announce', { next: 'off' }))).toEqual({ action: 'announce', next: 'off' });
+		expect(avatarId.decode(avatarId.encode('show', { userId, kind: 'server', style: 'light' }))).toEqual({
+			action: 'show',
+			userId,
+			kind: 'server',
+			style: 'light'
+		});
+		expect(fortuneId.decode(fortuneId.encode('share', { pick: '12' }))).toEqual({ action: 'share', pick: '12' });
 	});
 });
