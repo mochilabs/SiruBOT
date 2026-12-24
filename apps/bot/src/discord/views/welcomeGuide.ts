@@ -8,15 +8,20 @@ export interface WelcomeGuideOptions {
 	guildId: string;
 	intents: readonly OnboardingIntentId[];
 	index: ReadonlyMap<string, ApplicationCommand>;
+	/** 이 봇에 실제로 연결된 기능만 안내해요. */
+	backends: { aiChat: boolean; tts: boolean };
 	/** The admin shortcut stays off when only members see the guide. */
 	showSetupButton: boolean;
 }
 
-function guideLines({ intents, index }: WelcomeGuideOptions): string[] {
+function guideLines({ intents, index, backends }: WelcomeGuideOptions): string[] {
 	const mention = (name: string) => commandMention(name, index);
 	const lines: Record<OnboardingIntentId, string[]> = {
 		music: [`${emoji('music_note')} ${mention('play')} 곡 이름, 노래 틀기`],
-		ai: [`${emoji('speech')} 저를 멘션, AI와 대화`, `${emoji('volume_up')} ${mention('tts')}, 채팅을 음성으로 듣기`],
+		ai: [
+			...(backends.aiChat ? [`${emoji('speech')} 저를 멘션, AI와 대화`] : []),
+			...(backends.tts ? [`${emoji('volume_up')} ${mention('tts')}, 채팅을 음성으로 듣기`] : [])
+		],
 		community: [`${emoji('calendar')} ${mention('checkin')}, 매일 출석하기`],
 		alerts: []
 	};

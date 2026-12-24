@@ -6,10 +6,11 @@ import { assertCommandChannel } from '../../../../lib/commandChannelAccess.ts';
 import * as guildPlayback from '../../../../services/guildSettings/playback.ts';
 import { canAddTracks, MUSIC_ACCESS_MESSAGES } from '../../application/access.ts';
 import { actorFromMember } from '../../application/actor.ts';
+import { hasConnectedNode } from './nodeGate.ts';
 
 export async function findPlayBlocker(member: GuildMember): Promise<Blocker | null> {
 	const guildId = member.guild.id;
-	if (container.audio.nodeManager.nodes.filter((node) => node.connected).size === 0) {
+	if (!hasConnectedNode()) {
 		return {
 			message: `${emoji('hourglass')} 지금 음악 서버에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요.`,
 			retryLabel: '다시 해 보기'

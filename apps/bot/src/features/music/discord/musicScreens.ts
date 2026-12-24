@@ -2,11 +2,13 @@ import { container } from '@sapphire/framework';
 import { MessageFlags, type ButtonInteraction, type RepliableInteraction } from 'discord.js';
 import type { PlayerScreenInteraction } from '../lavalink/player/playerNotifier.ts';
 import { openPlaylistPanel } from './managers/playlistSession.ts';
+import { assertNodeAvailable } from './utils/nodeGate.ts';
 import { assertMusicChannel } from './utils/playGate.ts';
 import { songSearchModal } from './views/search.ts';
 
 /** 새 답장으로 지금 나오는 곡을 모두에게, 없으면 빈 플레이어를 누른 사람에게만 보여줘요. */
 export async function openPlayer(interaction: PlayerScreenInteraction & { guildId: string }): Promise<void> {
+	assertNodeAvailable();
 	const player = container.audio.getPlayer(interaction.guildId);
 	if (!player?.queue.current) {
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });

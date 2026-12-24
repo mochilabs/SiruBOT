@@ -1,10 +1,7 @@
 import { AllFlowsPrecondition } from '@sapphire/framework';
-import { emoji } from '@sirubot/utils';
+import { hasConnectedNode, nodeUnavailableMessage } from '../utils/nodeGate.ts';
 
 export class NodeAvailable extends AllFlowsPrecondition {
-	get #message() {
-		return `${emoji('bulb')} 현재 사용 가능한 노드가 없어요. 잠시 후 다시 시도해 주세요.`;
-	}
 	#ephemeral = true;
 
 	public override chatInputRun() {
@@ -20,10 +17,10 @@ export class NodeAvailable extends AllFlowsPrecondition {
 	}
 
 	public check() {
-		return this.container.audio.nodeManager.nodes.filter((node) => node.connected).size > 0 ? this.ok() : this.createError();
+		return hasConnectedNode() ? this.ok() : this.createError();
 	}
 
 	private createError() {
-		return this.error({ message: this.#message, context: { ephemeral: this.#ephemeral } });
+		return this.error({ message: nodeUnavailableMessage(), context: { ephemeral: this.#ephemeral } });
 	}
 }

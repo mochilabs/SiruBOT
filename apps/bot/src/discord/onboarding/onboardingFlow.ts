@@ -40,8 +40,16 @@ export async function canManageOnboarding(interaction: MessageComponentInteracti
 	return guild?.ownerId === interaction.user.id;
 }
 
+/** 서버가 끈 기능에 기대는 목적은 안내와 설정 카드에서 빼요. */
+async function usableIntents(guildId: string, intents: readonly OnboardingIntentId[]): Promise<OnboardingIntentId[]> {
+	const disabled = await getDisabledModules(container.guildService, guildId);
+	return intents.filter((id) => !getOnboardingIntent(id).modules.some((moduleId) => disabled.includes(moduleId)));
+}
+
 export async function buildGuide(guildId: string, intents: readonly OnboardingIntentId[], showSetupButton: boolean) {
-	return welcomeGuideView({ guildId, intents, index: await fetchCommandIndex(guildId), showSetupButton });
+	const [usable, index] = await Promise.all([usableIntents(guildId, intents), fetchCommandIndex(guildId)]);
+	const backends = { aiChat: getChatConfig() !== null, tts: container.ttsService.isEnabled() };
+	return welcomeGuideView({ guildId, intents: usable, index, backends, showSetupButton });
 }
 
 export async function replyRefusal(interaction: MessageComponentInteraction, guildId: string | null): Promise<void> {
@@ -69,14 +77,12 @@ async function readSetupState(guildId: string): Promise<OnboardingSetupState> {
 }
 
 export async function buildSetupCard(guildId: string, interactive: boolean) {
-	const [{ intents }, state, index, disabled] = await Promise.all([
-		container.guildLifecycle.getOnboarding(guildId),
+	const [intents, state, index] = await Promise.all([
+		container.guildLifecycle.getOnboarding(guildId).then((saved) => usableIntents(guildId, saved.intents)),
 		readSetupState(guildId),
-		fetchCommandIndex(guildId),
-		getDisabledModules(container.guildService, guildId)
+		fetchCommandIndex(guildId)
 	]);
-	const usable = intents.filter((id) => !getOnboardingIntent(id).modules.some((moduleId) => disabled.includes(moduleId)));
-	return onboardingSetupView({ guildId, intents: usable, index, dashboardUrl: getConfig().links.dashboardUrl, interactive, state });
+	return onboardingSetupView({ guildId, intents, index, dashboardUrl: getConfig().links.dashboardUrl, interactive, state });
 }
 
 export function botCanPostIn(guild: Guild, channelId: string): boolean {

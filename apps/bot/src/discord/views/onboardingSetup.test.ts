@@ -104,14 +104,28 @@ describe('onboardingSetupView', () => {
 });
 
 describe('welcomeGuideView', () => {
+	const backends = { aiChat: true, tts: true };
+
 	it('고른 목적의 안내와 도움말을 보여주고 관리자 버튼은 옵션이에요', () => {
-		const withButton = welcomeGuideView({ guildId: GUILD_ID, intents: ['music'], index: new Map(), showSetupButton: true });
+		const withButton = welcomeGuideView({ guildId: GUILD_ID, intents: ['music'], index: new Map(), backends, showSetupButton: true });
 		const text = JSON.stringify(withButton.toJSON());
 		expect(text).toContain('/play');
 		expect(text).toContain('/help');
 		expect(text).not.toContain('/checkin');
 		expect(inspect(withButton.toJSON()).customIds.map((id) => onboardingId.decode(id))).toEqual([{ action: 'setup', guildId: GUILD_ID }]);
-		const without = welcomeGuideView({ guildId: GUILD_ID, intents: [], index: new Map(), showSetupButton: false });
+		const without = welcomeGuideView({ guildId: GUILD_ID, intents: [], index: new Map(), backends, showSetupButton: false });
 		expect(inspect(without.toJSON()).customIds).toEqual([]);
+	});
+
+	it.each([
+		{ aiChat: false, tts: true },
+		{ aiChat: true, tts: false },
+		{ aiChat: false, tts: false }
+	])('봇에 연결된 AI 기능만 안내해요 %o', (connected) => {
+		const view = welcomeGuideView({ guildId: GUILD_ID, intents: ['ai'], index: new Map(), backends: connected, showSetupButton: false });
+		const text = JSON.stringify(view.toJSON());
+		expect(text.includes('AI와 대화')).toBe(connected.aiChat);
+		expect(text.includes('/tts')).toBe(connected.tts);
+		expect(text).toContain('/help');
 	});
 });
