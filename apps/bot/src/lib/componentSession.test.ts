@@ -1,7 +1,9 @@
 import { EventEmitter } from 'node:events';
-import { describe, expect, it, vi } from 'vitest';
+import { container } from '@sapphire/framework';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from './appError.ts';
 import { createComponentSession } from './componentSession.ts';
+import { SessionMessages } from './sessionMessages.ts';
 
 class FakeCollector extends EventEmitter {
 	ended = false;
@@ -19,9 +21,10 @@ class FakeCollector extends EventEmitter {
 	}
 }
 
-function setup(options: Record<string, unknown>) {
+function setup(options: Record<string, unknown>, messageId?: string) {
 	let created!: FakeCollector;
 	const source = {
+		id: messageId,
 		createMessageComponentCollector: vi.fn((o: FakeCollector['options']) => (created = new FakeCollector(o)))
 	};
 	const onCollect = vi.fn();
@@ -148,5 +151,32 @@ describe('createComponentSession', () => {
 		collector.press(press('a'));
 		expect(collector.ended).toBe(true);
 		expect(onTimeout).not.toHaveBeenCalled();
+	});
+});
+
+describe('버튼을 받는 메시지 기억', () => {
+	const sessions = () => (container.sessionMessages = new SessionMessages());
+	afterEach(() => Reflect.deleteProperty(container, 'sessionMessages'));
+
+	it('시간이 지나 끝나면 잊어서, 그 뒤에 남은 버튼을 닫힌 화면으로 바꿀 수 있어요', () => {
+		const messages = sessions();
+		const { collector } = setup({}, 'm1');
+		expect(messages.has('m1')).toBe(true);
+		collector.emit('end', new Map(), 'time');
+		expect(messages.has('m1')).toBe(false);
+	});
+
+	it('같은 메시지를 새 세션이 맡았으면 옛 세션이 끝나도 남겨 둬요', () => {
+		const messages = sessions();
+		const old = setup({}, 'm1');
+		setup({}, 'm1');
+		old.collector.emit('end', new Map(), 'time');
+		expect(messages.has('m1')).toBe(true);
+	});
+
+	it('settle로 끝나면 다음 화면을 그리는 중이라 남겨 둬요', () => {
+		const messages = sessions();
+		setup({}, 'm1').session.settle('done');
+		expect(messages.has('m1')).toBe(true);
 	});
 });

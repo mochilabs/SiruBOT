@@ -62,7 +62,7 @@ export function createComponentSession<I extends MessageComponentInteraction = M
 	};
 
 	const messageId = (source as { id?: string }).id;
-	if (messageId) container.sessionMessages?.remember(messageId);
+	const claim = messageId ? container.sessionMessages?.remember(messageId) : undefined;
 
 	const report = (where: string) => (error: unknown) => {
 		const message = `[componentSession] ${where} handler failed: ${error}`;
@@ -83,6 +83,8 @@ export function createComponentSession<I extends MessageComponentInteraction = M
 	collector.once('end', () => {
 		if (settled) return;
 		settled = true;
+		// settle로 끝난 세션은 다음 화면을 그리는 중이라, 거듭 누른 버튼이 그 화면을 닫지 않게 남겨 둬요.
+		if (messageId && claim) container.sessionMessages.forget(messageId, claim);
 		try {
 			void inFreshGuildTheme(guildId, () => options.onTimeout?.(session)).catch(report('onTimeout'));
 		} catch (error) {

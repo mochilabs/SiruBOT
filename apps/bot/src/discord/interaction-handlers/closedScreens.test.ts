@@ -39,18 +39,18 @@ vi.mock('../../features/user-data/index.ts', () => mocks.openers);
 
 import { libraryId, trackSaveId } from '../../features/music/discord/customIds.ts';
 import { expiredScreen } from '../../lib/expiredScreen.ts';
-import { REOPENABLE_SCREENS } from '../../lib/screenIds.ts';
+import { REOPENABLE_SCREENS, reopenId } from '../../lib/screenIds.ts';
 import { ClosedSessionHandler } from './closedSession.ts';
 import { ReopenScreenHandler } from './reopenScreen.ts';
 
 const customIds = (rendered: unknown) => [...JSON.stringify(rendered).matchAll(/"custom_id":"([^"]+)"/g)].map((match) => match[1]!);
 
-function press(customId: string, { canManage = true, ephemeral = true } = {}) {
+function press(customId: string, { canManage = true, ephemeral = true, dm = false } = {}) {
 	return {
 		customId,
-		guildId: 'guild',
-		inCachedGuild: () => true,
-		memberPermissions: new PermissionsBitField(canManage ? PermissionsBitField.Flags.ManageGuild : 0n),
+		guildId: dm ? null : 'guild',
+		inCachedGuild: () => !dm,
+		memberPermissions: dm ? null : new PermissionsBitField(canManage ? PermissionsBitField.Flags.ManageGuild : 0n),
 		message: { id: 'message', flags: new MessageFlagsBitField(ephemeral ? MessageFlags.Ephemeral : 0) },
 		deferUpdate: vi.fn(),
 		reply: vi.fn(),
@@ -60,7 +60,7 @@ function press(customId: string, { canManage = true, ephemeral = true } = {}) {
 
 describe('닫힌 화면의 [다시 열기]', () => {
 	const handler = new ReopenScreenHandler({} as never, {} as never);
-	const reopen = async (screen: (typeof REOPENABLE_SCREENS)[number], options?: { canManage?: boolean }) => {
+	const reopen = async (screen: (typeof REOPENABLE_SCREENS)[number], options?: { canManage?: boolean; dm?: boolean }) => {
 		const [customId] = customIds(expiredScreen(screen).toJSON());
 		const interaction = press(customId!, options);
 		await handler.run(interaction as never, handler.parse(interaction as never).unwrap() as never);
@@ -77,6 +77,20 @@ describe('닫힌 화면의 [다시 열기]', () => {
 
 	it.each(['giveaway', 'announce'] as const)('%s 화면은 그사이 서버 관리 권한을 잃었으면 열지 않아요', async (screen) => {
 		await expect(reopen(screen, { canManage: false })).rejects.toThrow('서버 관리 권한이 필요해요');
+	});
+
+	it.each(['privacy', 'ai-memory'] as const)('%s 화면은 DM에서도 다시 열려요', async (screen) => {
+		const interaction = await reopen(screen, { dm: true });
+		expect(interaction.deferUpdate).toHaveBeenCalledOnce();
+		expect(Object.values(mocks.openers).flatMap((opener) => opener.mock.calls)).toHaveLength(1);
+	});
+
+	it('서버가 있어야 하는 화면은 DM에서 받지 않아요', () => {
+		const guildOnly = REOPENABLE_SCREENS.filter((screen) => screen !== 'privacy' && screen !== 'ai-memory');
+		for (const screen of guildOnly) {
+			const interaction = press(reopenId.encode('open', { screen }), { dm: true });
+			expect(handler.parse(interaction as never).isSome(), screen).toBe(false);
+		}
 	});
 
 	it('서버가 그 기능을 껐으면 열지 않고 알려요', async () => {

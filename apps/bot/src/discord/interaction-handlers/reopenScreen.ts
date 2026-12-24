@@ -12,12 +12,11 @@ import { notice } from '../../lib/notice.ts';
 import { reopenId, type ReopenableScreen } from '../../lib/screenIds.ts';
 import { isModuleEnabled } from '../../services/guildSettings/modules.ts';
 
-interface ReopenEntry {
-	/** 이 화면의 버튼이 쓰는 네임스페이스예요. 그 모듈이 꺼져 있으면 다시 열지 않아요. */
-	namespace: string;
-	manageGuild?: true;
-	open: (interaction: ButtonInteraction<'cached'>) => Promise<void>;
-}
+/** `namespace`는 이 화면의 버튼이 쓰는 네임스페이스예요. 그 모듈이 꺼져 있으면 다시 열지 않아요. */
+type ReopenEntry = { namespace: string } & (
+	| { dm: true; open: (interaction: ButtonInteraction) => Promise<void> }
+	| { dm?: never; manageGuild?: true; open: (interaction: ButtonInteraction<'cached'>) => Promise<void> }
+);
 
 const SCREENS: Record<ReopenableScreen, ReopenEntry> = {
 	tts: { namespace: 'tts', open: (interaction) => openTtsPanel(interaction) },
@@ -27,9 +26,10 @@ const SCREENS: Record<ReopenableScreen, ReopenEntry> = {
 	announce: { namespace: 'announce-list', manageGuild: true, open: (interaction) => showAnnounceList(interaction) },
 	library: { namespace: 'library', open: openPlaylistPanel },
 	recommend: { namespace: 'recommend', open: reopenRecommendations },
-	privacy: { namespace: 'privacy', open: showPrivacyPanel },
+	privacy: { namespace: 'privacy', dm: true, open: showPrivacyPanel },
 	'ai-memory': {
 		namespace: 'ai-memory',
+		dm: true,
 		open: (interaction) => showAiMemoryPanel(interaction, { memory: container.aiMemoryService, logger: container.logger })
 	}
 };
@@ -37,20 +37,26 @@ const SCREENS: Record<ReopenableScreen, ReopenEntry> = {
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.Button })
 export class ReopenScreenHandler extends InteractionHandler {
 	public override parse(interaction: ButtonInteraction) {
-		if (!interaction.inCachedGuild()) return this.none();
 		const id = reopenId.decode(interaction.customId);
-		return id ? this.some(id.screen) : this.none();
+		if (!id || (!SCREENS[id.screen].dm && !interaction.inCachedGuild())) return this.none();
+		return this.some(id.screen);
 	}
 
-	public override async run(interaction: ButtonInteraction<'cached'>, screen: ReopenableScreen) {
-		const { namespace, manageGuild, open } = SCREENS[screen];
-		if (manageGuild) assertCanManageGuild(interaction);
+	public override async run(interaction: ButtonInteraction, screen: ReopenableScreen) {
+		const entry = SCREENS[screen];
+		if (entry.dm) return this.reopen(interaction, entry.namespace, () => entry.open(interaction));
+		if (!interaction.inCachedGuild()) return;
+		if (entry.manageGuild) assertCanManageGuild(interaction);
+		return this.reopen(interaction, entry.namespace, () => entry.open(interaction));
+	}
+
+	private async reopen(interaction: ButtonInteraction, namespace: string, open: () => Promise<void>): Promise<void> {
 		const gate = await gateNamespace(namespace, (moduleId) => isModuleEnabled(this.container.guildService, interaction.guildId, moduleId));
 		if (!gate.allowed) {
 			await interaction.reply({ components: [notice(gate.message)], flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] });
 			return;
 		}
 		await interaction.deferUpdate();
-		await open(interaction);
+		await open();
 	}
 }

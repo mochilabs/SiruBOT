@@ -20,7 +20,7 @@ const SESSION_NAMESPACES: ReadonlyMap<string, ReopenableScreen | null> = new Map
 	['ai-memory', 'ai-memory']
 ]);
 
-/** 봇이 다시 켜지면 세션이 사라져서 버튼을 받을 곳이 없어요. 그런 화면을 누르면 닫힌 화면으로 바꿔 줘요. */
+/** 봇이 다시 켜졌거나 시간이 지나 세션이 끝난 화면은 버튼을 받을 곳이 없어요. 그런 화면을 누르면 닫힌 화면으로 바꿔 줘요. */
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.MessageComponent })
 export class ClosedSessionHandler extends InteractionHandler {
 	public override parse(interaction: SessionComponent) {
