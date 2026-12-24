@@ -36,10 +36,26 @@ export const developerId = defineCustomId({
 	}
 });
 
+export const HELP_TARGETS = [
+	'song-search',
+	'player',
+	'playlists',
+	'voice',
+	'checkin',
+	'profile',
+	'fortune',
+	'games',
+	'emoji',
+	'settings',
+	'giveaway',
+	'announce'
+] as const;
+export type HelpTarget = (typeof HELP_TARGETS)[number];
+
 export const helpId = defineCustomId({
 	namespace: 'help',
 	version: 1,
-	actions: { category: {} }
+	actions: { category: {}, home: {}, info: {}, server: {}, open: { target: field.oneOf(HELP_TARGETS) } }
 });
 
 export const onboardingId = defineCustomId({

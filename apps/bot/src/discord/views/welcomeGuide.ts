@@ -1,6 +1,5 @@
-import { addSeparator, createContainer, emoji } from '@sirubot/utils';
-import { BOT_TAGLINE } from '@sirubot/utils/brand';
-import { getOnboardingIntent, type OnboardingIntentId } from '@sirubot/utils/onboarding';
+import { createContainer, emoji } from '@sirubot/utils';
+import type { OnboardingIntentId } from '@sirubot/utils/onboarding';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type ApplicationCommand, type ContainerBuilder } from 'discord.js';
 import { commandMention } from '../../lib/commandMention.ts';
 import { onboardingId } from '../customIds.ts';
@@ -13,27 +12,30 @@ export interface WelcomeGuideOptions {
 	showSetupButton: boolean;
 }
 
-function hintLines(options: WelcomeGuideOptions): string[] {
-	const hints = options.intents.flatMap((id) => getOnboardingIntent(id).memberHints);
-	return [...hints, `${commandMention('help', options.index)}로 할 수 있는 일을 카테고리별로 볼 수 있어요.`].map((line) => `- ${line}`);
+function guideLines({ intents, index }: WelcomeGuideOptions): string[] {
+	const mention = (name: string) => commandMention(name, index);
+	const lines: Record<OnboardingIntentId, string[]> = {
+		music: [`${emoji('music_note')} ${mention('play')} 곡 이름, 노래 틀기`],
+		ai: [`${emoji('speech')} 저를 멘션, AI와 대화`, `${emoji('volume_up')} ${mention('tts')}, 채팅을 음성으로 듣기`],
+		community: [`${emoji('calendar')} ${mention('checkin')}, 매일 출석하기`],
+		alerts: []
+	};
+	const order = ['music', 'ai', 'community'] as const;
+	return [...order.filter((id) => intents.includes(id)).flatMap((id) => lines[id]), `❓ ${mention('help')}, 전체 기능 보기`];
 }
 
 export function welcomeGuideView(options: WelcomeGuideOptions): ContainerBuilder {
-	const container = createContainer();
-	container.addTextDisplayComponents((t) =>
-		t.setContent([`### ${emoji('music_note')} 시루와 함께해요!`, BOT_TAGLINE, '', '**이렇게 써 보세요**', ...hintLines(options)].join('\n'))
+	const container = createContainer().addTextDisplayComponents((text) =>
+		text.setContent([`### ${emoji('wave')} 시루와 함께해요!`, ...guideLines(options)].join('\n'))
 	);
-	if (options.showSetupButton) {
-		addSeparator(container);
-		container.addActionRowComponents(
-			new ActionRowBuilder<ButtonBuilder>().addComponents(
-				new ButtonBuilder()
-					.setCustomId(onboardingId.encode('setup', { guildId: options.guildId }))
-					.setLabel('빠른 설정 열기')
-					.setEmoji(emoji('tools'))
-					.setStyle(ButtonStyle.Secondary)
-			)
-		);
-	}
-	return container;
+	if (!options.showSetupButton) return container;
+	return container.addActionRowComponents(
+		new ActionRowBuilder<ButtonBuilder>().addComponents(
+			new ButtonBuilder()
+				.setCustomId(onboardingId.encode('setup', { guildId: options.guildId }))
+				.setLabel('빠른 설정')
+				.setEmoji(emoji('tools'))
+				.setStyle(ButtonStyle.Secondary)
+		)
+	);
 }

@@ -1,74 +1,159 @@
-import { BOT_MODULES, getBotModule, type BotModule, type BotModuleId } from '@sirubot/utils/modules';
+import type { AppEmojiFallbackKey } from '@sirubot/utils';
 import type { ApplicationCommand } from 'discord.js';
-import { MUSIC_PROMOTED_COMMANDS, MUSIC_SUBCOMMANDS } from '../../features/music/index.ts';
 import { commandMention, subcommandMention } from '../../lib/commandMention.ts';
-import { INFO_SUBCOMMANDS } from '../commands/info.ts';
-import * as avatar from '../subcommands/avatar.ts';
+import type { HelpTarget } from '../customIds.ts';
 
-export const HELP_COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
-	nowplaying: '현재 재생 중인 곡의 정보를 보여줘요.',
-	queue: '음악 대기열을 보거나 관리해요.',
-	playlist: '커스텀 플레이리스트를 관리해요.',
-	favorites: '즐겨찾기를 관리해요.',
-	announce: '정해진 시각에 채널로 메시지를 예약해요. 만들기, 목록, 삭제는 서버 관리 권한이 필요해요.',
-	giveaway: '참여 조건을 직접 정하는 나눔을 열고 추첨해요. 시작, 다시 뽑기, 종료, 취소는 서버 관리 권한이 필요해요.',
-	profile: '프로필(생일, 별자리, 음악 기록)을 확인하고 관리해요.',
-	checkin: '매일 출석 체크를 해요. 연속 출석하면 스트릭이 쌓여요.',
-	tts: '내 낭독 목소리를 골라요. 복제 음성, 발음 사전, 서버 낭독 설정도 있어요.',
-	say: '쓴 글을 음성 채널에서 읽어요.',
-	emojimaker: '설명이나 이미지로 픽셀 이모지를 그려 주고, 마음에 드는 걸 서버 이모지로 등록해요.',
-	dice: '주사위를 굴려요. 기본은 1d6이고, 개수, 면, 보정을 옵션으로 지정할 수 있어요.',
-	guess: '1~100 숫자를 맞히는 게임이에요. 6번 안에 맞히면 이겨요!',
-	rps: '가위바위보로 봇과 승부해요.',
-	ohaasa: '일본 아사히 방송의 오늘 별자리 운세를 확인해요.',
-	avatar: avatar.description,
-	delivery: '택배 배송 상태를 조회해요.',
-	info: '봇, 서버, 사용자 정보를 보여줘요.',
-	invite: '봇 초대 링크를 보여줘요.',
-	ping: '봇과 각 구간의 연결 상태를 보여줘요.',
-	weather: '현재 날씨와 예보를 확인해요.',
-	privacy: '내 데이터를 확인하거나 지워요. (AI 기억, 프로필, 게임 전적)',
-	help: '사용 가능한 명령어 목록을 보여줘요.',
-	settings: '음악, 채널, AI 채팅, 낭독, 역할 패널, 티켓을 이 서버에 맞게 바꿔요.',
-	purge: '최근 14일 이내의 메시지를 확인한 뒤 삭제해요.'
-};
-
-const MUSIC_PROMOTED_NAMES = new Set(MUSIC_PROMOTED_COMMANDS.map((c) => c.name));
+export const HELP_SECTION_IDS = ['music', 'voice', 'profile', 'daily', 'admin'] as const;
+export type HelpSectionId = (typeof HELP_SECTION_IDS)[number];
+export type HelpPage = 'home' | HelpSectionId;
 
 export interface HelpContext {
 	index: ReadonlyMap<string, ApplicationCommand>;
-	loadedCommands: ReadonlySet<string>;
+	/** 이 봇에 있고, 서버가 끄지 않았고, 필요한 외부 서비스도 연결된 명령이에요. */
+	available: ReadonlySet<string>;
+	guildId: string | null;
 	canManageGuild: boolean;
-	isModuleEnabled?: (moduleId: BotModuleId) => boolean;
+	/** 이 채널에서 저를 멘션하면 답하는지예요. */
+	answersMentions: boolean;
 }
 
-export function visibleHelpModules(ctx: Pick<HelpContext, 'canManageGuild' | 'isModuleEnabled'>): BotModule[] {
-	return BOT_MODULES.filter((m) => (m.id !== 'admin' || ctx.canManageGuild) && (ctx.isModuleEnabled?.(m.id) ?? true));
+interface HelpButton {
+	label: string;
+	icon: AppEmojiFallbackKey;
+	/** 버튼은 이 명령과 같은 기능 스위치와 채널 제한을 따라요. */
+	command: string;
 }
 
-export function helpCategoryLines(moduleId: BotModuleId, ctx: HelpContext): string[] {
-	const module = getBotModule(moduleId);
-	const lines: string[] = [];
+export const HELP_BUTTONS: Record<HelpTarget, HelpButton> = {
+	'song-search': { label: '노래 찾기', icon: 'mag', command: 'play' },
+	player: { label: '플레이어 열기', icon: 'music_note', command: 'nowplaying' },
+	playlists: { label: '내 플레이리스트', icon: 'folder', command: 'playlist' },
+	voice: { label: '내 목소리 고르기', icon: 'speech', command: 'tts' },
+	checkin: { label: '출석하기', icon: 'success', command: 'checkin' },
+	profile: { label: '내 프로필', icon: 'id', command: 'profile' },
+	fortune: { label: '오늘의 운세', icon: 'crystal_ball', command: 'ohaasa' },
+	games: { label: '게임', icon: 'gamepad', command: 'dice' },
+	emoji: { label: '이모지 만들기', icon: 'smile', command: 'emojimaker' },
+	settings: { label: '서버 설정', icon: 'tools', command: 'settings' },
+	giveaway: { label: '나눔', icon: 'party', command: 'giveaway' },
+	announce: { label: '공지', icon: 'megaphone', command: 'announce' }
+};
 
-	for (const name of module.commands) {
-		if (!ctx.loadedCommands.has(name)) continue;
-		if (name === 'music') {
-			for (const promoted of MUSIC_PROMOTED_COMMANDS) {
-				if (ctx.loadedCommands.has(promoted.name)) lines.push(`${commandMention(promoted.name, ctx.index)} · ${promoted.description}`);
-			}
-			for (const sub of MUSIC_SUBCOMMANDS) lines.push(`　└ ${subcommandMention('music', sub.name, ctx.index)} · ${sub.description}`);
-			continue;
-		}
-		if (MUSIC_PROMOTED_NAMES.has(name)) continue;
-		lines.push(`${commandMention(name, ctx.index)} · ${HELP_COMMAND_SUMMARIES[name] ?? ''}`.trimEnd());
-		if (name === 'info') {
-			for (const sub of INFO_SUBCOMMANDS) lines.push(`　└ ${subcommandMention('info', sub.name, ctx.index)} · ${sub.description}`);
-		}
-	}
+interface HelpLine {
+	/** 하위 명령이 있는 명령은 `profile view`처럼 끝까지 써야 눌러서 쓸 수 있어요. */
+	commands: readonly string[];
+	text: string;
+}
 
-	if (module.messageFeatures.length > 0) {
-		lines.push('', '**명령 없이 쓰는 기능**');
-		for (const feature of module.messageFeatures) lines.push(`- ${feature.summary}`);
+interface HelpSection {
+	icon: AppEmojiFallbackKey;
+	/** 뒤의 명령을 쓸 수 있을 때만 제목에 넣어요. */
+	topics: readonly (readonly [label: string, command: string])[];
+	lines: readonly HelpLine[];
+	note?: (ctx: HelpContext) => string;
+	buttons: readonly HelpTarget[];
+}
+
+export const HELP_SECTIONS: Record<HelpSectionId, HelpSection> = {
+	music: {
+		icon: 'music_note',
+		topics: [['노래 듣기', 'play']],
+		lines: [
+			{ commands: ['play'], text: '제목이나 링크로 바로 틀어요. 내 플레이리스트 이름도 돼요.' },
+			{ commands: ['nowplaying'], text: '플레이어를 다시 불러요. 가사, 필터, 시간 이동도 여기 있어요.' },
+			{ commands: ['skip'], text: '지금 곡을 넘겨요.' },
+			{ commands: ['stop'], text: '멈추고 나가요.' },
+			{ commands: ['queue'], text: '다음에 나올 곡을 보고 바꿔요.' },
+			{ commands: ['playlist'], text: '모아 둔 곡과 즐겨찾기를 열어요.' }
+		],
+		buttons: ['song-search', 'player', 'playlists']
+	},
+	voice: {
+		icon: 'speech',
+		topics: [['채팅 읽어주기', 'tts']],
+		lines: [
+			{ commands: ['say'], text: '쓴 글을 바로 읽어요.' },
+			{ commands: ['tts'], text: '내 목소리와 위치를 골라요.' }
+		],
+		note: (ctx) => `채널에 쓴 글을 모두 읽게 하려면 서버 관리자가 ${mention('tts', ctx)} → 서버 낭독 설정에서 켜야 해요.`,
+		buttons: ['voice']
+	},
+	profile: {
+		icon: 'id',
+		topics: [
+			['프로필', 'profile'],
+			['출석', 'checkin'],
+			['운세', 'ohaasa'],
+			['게임', 'dice']
+		],
+		lines: [
+			{ commands: ['checkin'], text: '매일 한 번 눌러 연속 기록을 쌓아요.' },
+			{ commands: ['profile view'], text: '내 카드를 보고 생일과 소개를 꾸며요.' },
+			{ commands: ['ohaasa'], text: '오늘의 별자리 운세를 봐요.' },
+			{ commands: ['dice', 'rps', 'guess'], text: '가볍게 게임을 해요.' }
+		],
+		buttons: ['checkin', 'profile', 'fortune', 'games']
+	},
+	daily: {
+		icon: 'sun_cloud',
+		topics: [
+			['날씨', 'weather'],
+			['택배', 'delivery'],
+			['이모지', 'emojimaker']
+		],
+		lines: [
+			{ commands: ['weather now'], text: '위치를 쓰면 바로 보여줘요.' },
+			{ commands: ['delivery'], text: '배송을 찾아줘요. 나만 볼 수 있어요.' },
+			{ commands: ['emojimaker'], text: '설명이나 그림으로 서버 이모지를 그려요.' }
+		],
+		buttons: ['emoji']
+	},
+	admin: {
+		icon: 'tools',
+		topics: [['서버 관리', 'settings']],
+		lines: [
+			{ commands: ['settings'], text: '음악, 낭독, AI, 역할 패널, 티켓을 한곳에서 바꿔요.' },
+			{ commands: ['giveaway manage'], text: '나눔을 열고 마감하고 다시 뽑아요.' },
+			{ commands: ['announce list'], text: '정한 시각에 나갈 공지를 예약해요.' },
+			{ commands: ['purge'], text: '조건에 맞는 메시지를 한꺼번에 지워요.' }
+		],
+		buttons: ['settings', 'giveaway', 'announce']
 	}
-	return lines;
+};
+
+const rootCommand = (path: string) => path.split(' ')[0]!;
+
+export function mention(path: string, ctx: Pick<HelpContext, 'index'>): string {
+	const [name, ...rest] = path.split(' ');
+	return rest.length > 0 ? subcommandMention(name!, rest.join(' '), ctx.index) : commandMention(name!, ctx.index);
+}
+
+export function helpSectionTitle(id: HelpSectionId, ctx: HelpContext): string {
+	return HELP_SECTIONS[id].topics
+		.filter(([, command]) => ctx.available.has(command))
+		.map(([label]) => label)
+		.join(', ');
+}
+
+export function visibleHelpSections(ctx: HelpContext): HelpSectionId[] {
+	return HELP_SECTION_IDS.filter((id) => (id !== 'admin' || ctx.canManageGuild) && helpSectionTitle(id, ctx) !== '');
+}
+
+/** 버튼이 여는 화면은 모두 서버 안에서만 온전히 움직여서, DM에서는 넣지 않아요. */
+export function visibleHelpButtons(targets: readonly HelpTarget[], ctx: HelpContext): HelpTarget[] {
+	return ctx.guildId ? targets.filter((target) => ctx.available.has(HELP_BUTTONS[target].command)) : [];
+}
+
+export function helpSectionLines(id: HelpSectionId, ctx: HelpContext): string[] {
+	const { lines, note } = HELP_SECTIONS[id];
+	const shown = lines.flatMap(({ commands, text }) => {
+		const usable = commands.filter((path) => ctx.available.has(rootCommand(path)));
+		return usable.length > 0 ? [`${usable.map((path) => mention(path, ctx)).join(' ')} ${text}`] : [];
+	});
+	return note ? [...shown, note(ctx)] : shown;
+}
+
+/** 배포 전에 열어 둔 도움말의 옛 값은 처음 화면으로 보내요. */
+export function parseHelpPage(value: string | undefined, ctx: HelpContext): HelpPage {
+	return visibleHelpSections(ctx).find((id) => id === value) ?? 'home';
 }

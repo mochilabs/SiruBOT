@@ -1,7 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
-import { runHelpSession } from '../help/helpSession.ts';
+import { openHelp } from '../help/helpScreen.ts';
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
@@ -22,6 +22,6 @@ export class HelpCommand extends Command {
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
-		await runHelpSession(interaction);
+		await openHelp(interaction);
 	}
 }

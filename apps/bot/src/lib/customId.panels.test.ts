@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { deliveryId, developerId, weatherId, WRAPPED_PERIODS, WRAPPED_SCOPES } from '../discord/customIds.ts';
+import { deliveryId, developerId, HELP_TARGETS, helpId, weatherId, WRAPPED_PERIODS, WRAPPED_SCOPES } from '../discord/customIds.ts';
 import { mojiId } from '../features/emoji-maker/discord/customIds.ts';
 import { fortuneId, gameId } from '../features/games/discord/customIds.ts';
 import { giveawayManageId, giveawaySetupId } from '../features/giveaway/discord/customIds.ts';
@@ -41,6 +41,10 @@ describe('panel custom id round trips', () => {
 		}
 	});
 
+	it.each(HELP_TARGETS)('help opens the %s screen', (target) => {
+		expect(helpId.decode(helpId.encode('open', { target }))).toEqual({ action: 'open', target });
+	});
+
 	it('modal forms carry a full UUID', () => {
 		const formId = randomUUID();
 		expect(ticketFormId.decode(ticketFormId.encode('text', { formId }))).toEqual({ action: 'text', formId });
@@ -51,6 +55,7 @@ describe('panel custom id round trips', () => {
 
 	it('every panel action decodes back to itself', () => {
 		const ids = [
+			[helpId, ['category', 'home', 'info', 'server']],
 			[mojiId, ['form', 'reroll']],
 			[fortuneId, ['open', 'pick']],
 			[gameId, ['diceOpen', 'rpsAgain', 'guessOpen', 'guessStart']],

@@ -56,6 +56,7 @@ const EXPECTED_PIECES: string[] = [
 	'interaction-handlers:games',
 	'interaction-handlers:giveawayButton',
 	'interaction-handlers:giveawayManage',
+	'interaction-handlers:helpScreens',
 	'interaction-handlers:onboardingButton',
 	'interaction-handlers:onboardingSelect',
 	'interaction-handlers:panelIdleButton',

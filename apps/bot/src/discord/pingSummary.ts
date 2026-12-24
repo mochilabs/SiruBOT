@@ -60,20 +60,20 @@ function noticeLine(notice: NonNullable<PingFacts['notice']>, now: number): stri
 function mainSentence(facts: PingFacts): string {
 	const { nodes, redisReady, commandMs, gatewayMs } = facts;
 	const problems: string[] = [];
-	if (!redisReady) problems.push('Redis 연결이 끊겨 있어요');
-	if (nodes.length === 0) problems.push('연결된 Lavalink 노드가 없어요');
-	for (const node of nodes) if (!node.connected) problems.push(`Lavalink ${node.id} 노드가 끊겨 있어요`);
+	if (!redisReady) problems.push('저장소(Redis) 연결이 끊겨 있어요');
+	if (nodes.length === 0) problems.push('연결된 음악 노드가 없어요');
+	for (const node of nodes) if (!node.connected) problems.push(`음악 노드 ${node.id} 연결이 끊겨 있어요`);
 
 	const connected = nodes.filter((node) => node.connected && node.ping >= 0);
 	const timings = [
-		`명령어 **${ms(commandMs)}**`,
-		...(gatewayMs >= 0 ? [`게이트웨이 **${ms(gatewayMs)}**`] : []),
-		...connected.map((node) => `Lavalink(${node.id}) **${ms(node.ping)}**`)
+		`명령어 ${ms(commandMs)}`,
+		...(gatewayMs >= 0 ? [`게이트웨이 ${ms(gatewayMs)}`] : []),
+		...connected.filter((node) => latencyStatus(node.ping) !== 'success').map((node) => `음악 노드 ${node.id} ${ms(node.ping)}`)
 	];
 	const status: Status = problems.length > 0 ? 'error' : latencyStatus(Math.max(commandMs, gatewayMs, ...connected.map((node) => node.ping)));
 	const headline =
 		problems.length > 0 ? `${problems.join(', ')}.` : status === 'success' ? '모든 연결이 정상이에요.' : '연결은 돼 있지만 조금 느려요.';
-	return `${emoji(status)} ${headline} 응답 속도는 ${timings.join(', ')}예요.`;
+	return `${emoji(status)} ${headline} ${timings.join(', ')}예요.`;
 }
 
 function errorLine(recent: RecentPlaybackError[], now: number): string | null {
@@ -81,7 +81,7 @@ function errorLine(recent: RecentPlaybackError[], now: number): string | null {
 	const total = recent.reduce((sum, error) => sum + error.count, 0);
 	const latest = recent.reduce((a, b) => (b.at > a.at ? b : a));
 	const label = `${latest.nodeId ? `${latest.nodeId} ` : ''}${ERROR_LABELS[latest.type] ?? latest.type}`;
-	return `-# ${emoji('warning')} 최근 10분 동안 오류 ${total}건 · 마지막은 ${ago(now - latest.at)} ${label}`;
+	return `-# ${emoji('warning')} 최근 10분 동안 오류 ${total}건, 마지막은 ${ago(now - latest.at)} ${label}`;
 }
 
 function guildLine(facts: PingFacts, recent: RecentPlaybackError[]): string | null {
@@ -94,7 +94,7 @@ function guildLine(facts: PingFacts, recent: RecentPlaybackError[]): string | nu
 	if (node && !node.connected) return `-# ${emoji('error')} 이 서버는 ${guildNodeId} 노드에서 재생 중인데 노드가 끊겨 있어서 영향을 받고 있어요.`;
 	if (guildErrors > 0)
 		return `-# ${emoji('warning')} 이 서버는 ${guildNodeId} 노드에서 재생 중이고, 최근 이 서버에서도 오류가 ${guildErrors}건 있었어요.`;
-	return `-# ${emoji('success')} 이 서버는 ${guildNodeId} 노드에서 재생 중이고 영향이 없어요.`;
+	return recent.length > 0 ? `-# ${emoji('success')} 이 서버는 ${guildNodeId} 노드에서 재생 중이고 영향이 없어요.` : null;
 }
 
 export function buildPingLines(facts: PingFacts): string[] {

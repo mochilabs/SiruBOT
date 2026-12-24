@@ -1,7 +1,7 @@
 import { ILogObj, Logger } from 'tslog';
 import { AppError } from '../../../../lib/appError.ts';
 import type { Stoppable } from '../../../../lib/lifecycle.ts';
-import { ChatInputCommandInteraction, MessageFlags, type Message } from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction, type Message } from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { Guild } from '@sirubot/prisma';
 
@@ -17,6 +17,9 @@ import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 
 /** 이보다 최근에 고친 화면은 진행 시간만 바꾸려고 또 고치지 않아요. 5초 갱신이 지연돼도 걸러지지 않게 5초보다 짧아요. */
 const PROGRESS_STALE_MS = 4_000;
+
+/** 플레이어를 새 답장으로 부르는 명령이나 버튼이에요. */
+export type PlayerScreenInteraction = ChatInputCommandInteraction | ButtonInteraction;
 
 type ControllerOptions = Pick<Guild, 'enableController' | 'volume'>;
 
@@ -48,7 +51,7 @@ export class PlayerNotifier implements Stoppable {
 		this.sendQueue = new ControllerSendQueue(this.logger, () => lavalinkConfig(this.deps).notifier.operationTimeoutMs);
 	}
 
-	public sendController(player: CustomPlayer, interaction?: ChatInputCommandInteraction): Promise<void> {
+	public sendController(player: CustomPlayer, interaction?: PlayerScreenInteraction): Promise<void> {
 		if (this.stopped) return Promise.resolve();
 		const version = this.controllerVersions.get(player) ?? 0;
 		return this.sendQueue.enqueueSend(player.guildId, Boolean(interaction), (ticket) =>
@@ -56,7 +59,7 @@ export class PlayerNotifier implements Stoppable {
 		);
 	}
 
-	private canSend(player: CustomPlayer, version: number, interaction?: ChatInputCommandInteraction): boolean {
+	private canSend(player: CustomPlayer, version: number, interaction?: PlayerScreenInteraction): boolean {
 		if (!this.stopped && !this.destroyedPlayers.has(player) && (this.controllerVersions.get(player) ?? 0) === version) return true;
 		if (interaction) {
 			throw new AppError('conflict', `${emoji('info')} 재생 상태가 바뀌었어요. \`/현재곡\`으로 다시 확인해 주세요.`, { ephemeral: true });
@@ -66,7 +69,7 @@ export class PlayerNotifier implements Stoppable {
 
 	private async sendControllerNow(
 		player: CustomPlayer,
-		interaction?: ChatInputCommandInteraction,
+		interaction?: PlayerScreenInteraction,
 		version = this.controllerVersions.get(player) ?? 0,
 		ticket = this.sendQueue.nextTicket(player.guildId, Boolean(interaction))
 	): Promise<void> {
@@ -192,7 +195,7 @@ export class PlayerNotifier implements Stoppable {
 	}
 
 	/** 고정 패널이 다른 채널에 있으면 패널은 그대로 두고, 명령어를 쓴 채널에는 지금 상태만 보여줘요. */
-	private async replySnapshot(player: CustomPlayer, interaction: ChatInputCommandInteraction, volume: number): Promise<void> {
+	private async replySnapshot(player: CustomPlayer, interaction: PlayerScreenInteraction, volume: number): Promise<void> {
 		const components = await buildControllerView(this.deps, player, player.volume ?? volume, interaction.channelId);
 		const payload = { components: [components], allowedMentions: { roles: [], users: [] } };
 		if (interaction.deferred || interaction.replied) await interaction.editReply({ ...payload, flags: [MessageFlags.IsComponentsV2] });

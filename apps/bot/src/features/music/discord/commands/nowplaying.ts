@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
+import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
+import { openPlayer } from '../musicScreens.ts';
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
@@ -23,20 +24,6 @@ export class NowPlayingCommand extends Command {
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
 		if (!interaction.inCachedGuild()) return;
-
-		const player = this.container.audio.getPlayer(interaction.guildId);
-		const current = player?.queue.current;
-
-		if (!player || !current) {
-			await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-			await interaction.editReply({
-				components: [await this.container.playerNotifier.idleView(interaction.guildId)],
-				flags: [MessageFlags.IsComponentsV2]
-			});
-			return;
-		}
-
-		await interaction.deferReply();
-		await this.container.playerNotifier.sendController(player, interaction);
+		await openPlayer(interaction);
 	}
 }

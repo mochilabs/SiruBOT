@@ -1,7 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
-import { openPlaylistPanel } from '../managers/playlistSession.ts';
+import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
+import { openPlaylists } from '../musicScreens.ts';
 
 @ApplyOptions<Command.Options>({ name: 'playlist', description: 'Open your playlists and favorites.', fullCategory: ['음악'] })
 export class PlaylistCommand extends Command {
@@ -18,7 +18,6 @@ export class PlaylistCommand extends Command {
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
 		if (!interaction.inCachedGuild()) return;
-		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-		await openPlaylistPanel(interaction);
+		await openPlaylists(interaction);
 	}
 }

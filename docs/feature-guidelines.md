@@ -64,7 +64,7 @@ Make it a new top-level command when the feature has its own noun and its own we
 Also required for any new command (enforced by tests):
 
 - Add its `name` to a module in `BOT_MODULES`, or `helpCatalog.test.ts` fails.
-- Add a Korean one-line summary in `HELP_COMMAND_SUMMARIES` in `apps/bot/src/discord/help/helpCatalog.ts` (the test requires it unless the help catalog draws the command from subcommand data).
+- Give it a line in the help section it belongs to (`HELP_SECTIONS` in `apps/bot/src/discord/help/helpCatalog.ts`), or say in `REACHED_ELSEWHERE` in `helpCatalog.test.ts` which screen leads to it (the test requires one of the two).
 - Add it to `EXPECTED_COMMAND_CATEGORIES` in `apps/bot/src/core/pieceInventory.test.ts`.
 - Usage is recorded automatically as `cmd:<name>` or `cmd:<name>.<subcommand>` by `apps/bot/src/discord/listeners/commands/chatInputCommands/chatInputCommandSuccess.ts`; no extra code is needed.
 

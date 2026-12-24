@@ -2,13 +2,11 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { emoji } from '@sirubot/utils';
-import { runSubcommandPreconditions, subcommandSummaries, type SubcommandModule } from '../../lib/subcommandDispatcher.ts';
+import { runSubcommandPreconditions, type SubcommandModule } from '../../lib/subcommandDispatcher.ts';
 import * as bot from '../subcommands/bot.ts';
 import * as server from '../subcommands/server.ts';
 
 const SUBCOMMANDS: SubcommandModule[] = [bot, server];
-
-export const INFO_SUBCOMMANDS = subcommandSummaries(SUBCOMMANDS);
 
 @ApplyOptions<Command.Options>({
 	enabled: true,

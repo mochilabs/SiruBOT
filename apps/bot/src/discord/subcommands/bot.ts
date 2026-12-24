@@ -1,8 +1,5 @@
-import { container } from '@sapphire/framework';
-import { botInfoView } from '../views/botInfo.ts';
-import { ChatInputCommandInteraction, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
-import { formatDayHourMinute } from '../utils/uptime.ts';
-import { getConfig } from '../../lib/config.ts';
+import type { ChatInputCommandInteraction, SlashCommandSubcommandBuilder } from 'discord.js';
+import { openBotInfo } from '../help/botInfoScreen.ts';
 
 export const name = 'bot';
 export const ko = '봇';
@@ -15,30 +12,5 @@ export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcomman
 }
 
 export async function run(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
-	await interaction.deferReply();
-
-	const client = container.client;
-	const guilds = client.guilds.cache.size;
-	const users = client.guilds.cache.reduce((acc, guild) => acc + guild.memberCount, 0);
-	const players = container.audio?.players?.size ?? 0;
-	const channels = client.channels.cache.size;
-
-	const memUsage = process.memoryUsage();
-	const heapUsedMB = (memUsage.heapUsed / 1024 / 1024).toFixed(1);
-	const heapTotalMB = (memUsage.heapTotal / 1024 / 1024).toFixed(1);
-
-	const uptimeStr = formatDayHourMinute(process.uptime());
-	const shard = container.shardInfo;
-	const shardInfo = shard ? `샤드 ${shard.shardIds.join(', ')} / 총 ${shard.shardCount}개` : '샤딩 없음';
-	const latency = Math.round(client.ws.ping);
-
-	const containerComponent = botInfoView(
-		{ guilds, users, players, channels, heapUsedMB, heapTotalMB, uptimeStr, shardInfo, latency },
-		getConfig().links
-	);
-
-	await interaction.editReply({
-		components: [containerComponent],
-		flags: [MessageFlags.IsComponentsV2]
-	});
+	await openBotInfo(interaction);
 }

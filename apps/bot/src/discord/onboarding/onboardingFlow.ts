@@ -1,13 +1,15 @@
 import { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { usageFeatureKey } from '@sirubot/utils/modules';
-import type { OnboardingIntentId } from '@sirubot/utils/onboarding';
+import { getOnboardingIntent, type OnboardingIntentId } from '@sirubot/utils/onboarding';
 import { MessageFlags, PermissionFlagsBits, type Guild, type Message, type MessageComponentInteraction } from 'discord.js';
+import { getChatConfig } from '../../features/ai-chat/index.ts';
 import { getConfig } from '../../lib/config.ts';
 import { notice } from '../../lib/notice.ts';
 import * as guildChannels from '../../services/guildSettings/channels.ts';
 import * as guildChatPolicy from '../../services/guildSettings/chatPolicy.ts';
 import * as guildGreeting from '../../services/guildSettings/greeting.ts';
+import { getDisabledModules } from '../../services/guildSettings/modules.ts';
 import { onboardingId } from '../customIds.ts';
 import { fetchCommandIndex } from '../utils/commandMentions.ts';
 import { onboardingSetupView, type OnboardingSetupState } from '../views/onboardingSetup.ts';
@@ -15,6 +17,11 @@ import { welcomeGuideView } from '../views/welcomeGuide.ts';
 
 export const V2_FLAGS = [MessageFlags.IsComponentsV2] as const;
 export const V2_EPHEMERAL_FLAGS = [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] as const;
+
+/** 켜고 끄는 버튼의 결과는 누른 사람에게만 따로 알려요. */
+export async function confirmToggle(interaction: MessageComponentInteraction, message: string): Promise<void> {
+	await interaction.followUp({ components: [notice(message)], flags: V2_EPHEMERAL_FLAGS, allowedMentions: { parse: [] } });
+}
 
 export function recordOnboardingUsage(guildId: string, name: string): void {
 	container.usageRecorder?.record(guildId, usageFeatureKey('onboarding', name));
@@ -54,16 +61,22 @@ async function readSetupState(guildId: string): Promise<OnboardingSetupState> {
 		guildGreeting.getWelcomeGreeting(store, guildId),
 		guildChatPolicy.getAiSettings(store, guildId)
 	]);
-	return { panelChannelId, welcomeChannelId: welcome?.enabled ? welcome.channelId : null, aiEnabled: ai.enabled };
+	return {
+		panelChannelId,
+		welcomeChannelId: welcome?.enabled ? welcome.channelId : null,
+		aiEnabled: getChatConfig() === null ? null : ai.enabled
+	};
 }
 
 export async function buildSetupCard(guildId: string, interactive: boolean) {
-	const [{ intents }, state, index] = await Promise.all([
+	const [{ intents }, state, index, disabled] = await Promise.all([
 		container.guildLifecycle.getOnboarding(guildId),
 		readSetupState(guildId),
-		fetchCommandIndex(guildId)
+		fetchCommandIndex(guildId),
+		getDisabledModules(container.guildService, guildId)
 	]);
-	return onboardingSetupView({ guildId, intents, index, dashboardUrl: getConfig().links.dashboardUrl, interactive, state });
+	const usable = intents.filter((id) => !getOnboardingIntent(id).modules.some((moduleId) => disabled.includes(moduleId)));
+	return onboardingSetupView({ guildId, intents: usable, index, dashboardUrl: getConfig().links.dashboardUrl, interactive, state });
 }
 
 export function botCanPostIn(guild: Guild, channelId: string): boolean {

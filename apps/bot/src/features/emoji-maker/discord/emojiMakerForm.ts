@@ -9,11 +9,8 @@ import {
 	type RepliableInteraction,
 	type StringSelectMenuInteraction
 } from 'discord.js';
-import { AppError } from '../../../lib/appError.ts';
-import { assertCommandChannel } from '../../../lib/commandChannelAccess.ts';
+import { assertCommandUsable } from '../../../lib/commandChannelAccess.ts';
 import { MAX_IMAGE_BYTES, normalizeImageType } from '../../../lib/imageDataUrl.ts';
-import { gateCommand } from '../../../lib/moduleGate.ts';
-import { isModuleEnabled } from '../../../services/guildSettings/modules.ts';
 import { runEmojiMakerSession } from './emojiMakerSession.ts';
 import { EMOJI_FORM_FIELDS, emojiMakerModal } from './views/emojiMakerModal.ts';
 
@@ -56,10 +53,8 @@ export async function startEmojiMaker(
 
 async function assertUsableHere(interaction: RepliableInteraction<'cached'>): Promise<void> {
 	assertEmojiMakerEnabled();
-	// 도움말 버튼은 ModuleEnabled를 지나지 않아서, 다 쓴 입력을 잃기 전에 여기서 막아요.
-	const gate = await gateCommand('emojimaker', (moduleId) => isModuleEnabled(container.guildService, interaction.guildId, moduleId));
-	if (!gate.allowed) throw new AppError('forbidden', gate.message, { ephemeral: true });
-	await assertCommandChannel(interaction, 'commands');
+	// 도움말 버튼은 명령의 검사를 지나지 않아서, 다 쓴 입력을 잃기 전에 여기서 막아요.
+	await assertCommandUsable(interaction, 'emojimaker');
 }
 
 /** 이모지 만들기 입력창을 열어요. 아직 응답하지 않은(defer 전) 상호작용이어야 해요. */

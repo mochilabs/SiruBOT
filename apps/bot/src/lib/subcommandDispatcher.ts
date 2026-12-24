@@ -20,7 +20,3 @@ export async function runSubcommandPreconditions(
 	const result = await new PreconditionContainerArray(preconditions as SimplePreconditionKeys[]).chatInputRun(interaction, command);
 	if (result.isErr()) throw result.unwrapErr();
 }
-
-export function subcommandSummaries(subcommands: readonly SubcommandModule[]) {
-	return subcommands.map(({ name, ko, description, descriptionEn }) => ({ name, ko, description, descriptionEn: descriptionEn ?? description }));
-}

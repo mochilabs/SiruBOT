@@ -10,14 +10,14 @@ import { notice } from '../../lib/notice.ts';
 import * as guildChatPolicy from '../../services/guildSettings/chatPolicy.ts';
 import * as guildGreeting from '../../services/guildSettings/greeting.ts';
 import { onboardingId } from '../customIds.ts';
-import { runHelpSession } from '../help/helpSession.ts';
+import { openHelp } from '../help/helpScreen.ts';
 import {
 	buildSetupCard,
 	canManageOnboarding,
+	confirmToggle,
 	recordOnboardingUsage,
 	replyRefusal,
-	startWithIntents,
-	V2_EPHEMERAL_FLAGS
+	startWithIntents
 } from '../onboarding/onboardingFlow.ts';
 import { pickedIntents, welcomeView } from '../views/welcome.ts';
 
@@ -37,7 +37,7 @@ export class OnboardingButtonHandler extends InteractionHandler {
 
 	public override async run(interaction: ButtonInteraction, decoded: OnboardingButton) {
 		if (decoded.action === 'tour') {
-			await runHelpSession(interaction);
+			await openHelp(interaction);
 			return;
 		}
 		if (decoded.action === 'intent-toggle' || decoded.action === 'intent-start') {
@@ -95,7 +95,8 @@ export class OnboardingButtonHandler extends InteractionHandler {
 			await replyRefusal(interaction, guildId);
 			return;
 		}
-		await interaction.reply({ components: [await buildSetupCard(guildId, interaction.inGuild())], flags: V2_EPHEMERAL_FLAGS });
+		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		await interaction.editReply({ components: [await buildSetupCard(guildId, interaction.inGuild())], flags: [MessageFlags.IsComponentsV2] });
 	}
 
 	private async toggleAi(interaction: ButtonInteraction, enabled: boolean) {
@@ -114,9 +115,11 @@ export class OnboardingButtonHandler extends InteractionHandler {
 			await result.finish(notice(`${emoji('robot')} AI 채팅을 켰어요.`));
 			return;
 		}
+		await interaction.deferUpdate();
 		await guildChatPolicy.setFeatureDefaultEnabled(this.container.guildService, guildId, 'ai', false);
 		recordOnboardingUsage(guildId, 'step.ai-toggle');
-		await interaction.update({ components: [await buildSetupCard(guildId, true)] });
+		await interaction.editReply({ components: [await buildSetupCard(guildId, true)] });
+		await confirmToggle(interaction, `${emoji('robot')} AI 채팅을 껐어요.`);
 	}
 
 	private async disableWelcome(interaction: ButtonInteraction) {
@@ -125,8 +128,10 @@ export class OnboardingButtonHandler extends InteractionHandler {
 			await replyRefusal(interaction, guildId);
 			return;
 		}
+		await interaction.deferUpdate();
 		await guildGreeting.disableWelcomeGreeting(this.container.guildService, guildId);
 		recordOnboardingUsage(guildId, 'step.welcome-disable');
-		await interaction.update({ components: [await buildSetupCard(guildId, true)] });
+		await interaction.editReply({ components: [await buildSetupCard(guildId, true)] });
+		await confirmToggle(interaction, `${emoji('success')} 환영 메시지를 껐어요.`);
 	}
 }

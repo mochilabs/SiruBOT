@@ -56,18 +56,39 @@ describe('onboardingSetupView', () => {
 		}
 	});
 
-	it('목적마다 대시보드 딥링크가 붙어요', () => {
-		const { urls } = inspect(onboardingSetupView(base(['music', 'alerts'])).toJSON());
-		expect(urls).toEqual([
-			`https://siru.example/servers/${GUILD_ID}?tab=channels&from=onboarding`,
-			`https://siru.example/servers/${GUILD_ID}?tab=social&from=onboarding`
-		]);
+	const text = (options: OnboardingSetupOptions) => JSON.stringify(onboardingSetupView(options).toJSON());
+
+	it('여러 목적을 골라도 대시보드 버튼은 하나고, 대시보드에서만 하는 알림 탭을 먼저 열어요', () => {
+		const url = (tab: string) => `https://siru.example/servers/${GUILD_ID}?tab=${tab}&from=onboarding`;
+		expect(inspect(onboardingSetupView(base(['music', 'alerts'])).toJSON()).urls).toEqual([url('social')]);
+		expect(inspect(onboardingSetupView(base(['music', 'community'])).toJSON()).urls).toEqual([url('channels')]);
 	});
 
-	it('DM에서는 링크만 있고 선택·토글은 없어요', () => {
-		const { customIds, urls } = inspect(onboardingSetupView(base([...ONBOARDING_INTENT_IDS], { interactive: false })).toJSON());
+	it('버튼은 한 줄에 모여 있고 켜짐과 꺼짐을 색으로 나누지 않아요', () => {
+		const state = { panelChannelId: null, welcomeChannelId: '223456789012345678', aiEnabled: true };
+		const json = onboardingSetupView(base([...ONBOARDING_INTENT_IDS], { state })).toJSON();
+		const rows: { label: string; style: number }[][] = [];
+		walk(json, (node) => {
+			const children = node.components as { type: number; label: string; style: number }[] | undefined;
+			if (children?.[0]?.type === 2) rows.push(children);
+		});
+		expect(rows.map((row) => row.map(({ label }) => label))).toEqual([['AI 대화 끄기', '환영 메시지 끄기', '대시보드에서 마저 하기']]);
+		expect(rows[0]!.slice(0, 2).every(({ style }) => style === 2)).toBe(true);
+	});
+
+	it('DM에서는 지금 값과 링크만 있고 /설정으로 안내해요', () => {
+		const dm = base([...ONBOARDING_INTENT_IDS], { interactive: false });
+		const { customIds, urls } = inspect(onboardingSetupView(dm).toJSON());
 		expect(customIds).toEqual([]);
-		expect(urls).toHaveLength(4);
+		expect(urls).toHaveLength(1);
+		expect(text(dm)).toContain('/settings');
+		expect(text(base(['music']))).not.toContain('/settings');
+	});
+
+	it('AI가 없는 봇에서는 AI 줄과 버튼이 없어요', () => {
+		const options = base(['ai'], { dashboardUrl: null, state: { panelChannelId: null, welcomeChannelId: null, aiEnabled: null } });
+		expect(inspect(onboardingSetupView(options).toJSON()).customIds).toEqual([]);
+		expect(text(options)).not.toContain('AI 대화');
 	});
 
 	it('AI 토글은 현재 값의 반대를 보내요', () => {
@@ -86,8 +107,9 @@ describe('welcomeGuideView', () => {
 	it('고른 목적의 안내와 도움말을 보여주고 관리자 버튼은 옵션이에요', () => {
 		const withButton = welcomeGuideView({ guildId: GUILD_ID, intents: ['music'], index: new Map(), showSetupButton: true });
 		const text = JSON.stringify(withButton.toJSON());
-		expect(text).toContain('/재생');
+		expect(text).toContain('/play');
 		expect(text).toContain('/help');
+		expect(text).not.toContain('/checkin');
 		expect(inspect(withButton.toJSON()).customIds.map((id) => onboardingId.decode(id))).toEqual([{ action: 'setup', guildId: GUILD_ID }]);
 		const without = welcomeGuideView({ guildId: GUILD_ID, intents: [], index: new Map(), showSetupButton: false });
 		expect(inspect(without.toJSON()).customIds).toEqual([]);
