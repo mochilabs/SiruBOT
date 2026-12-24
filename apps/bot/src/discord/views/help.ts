@@ -34,7 +34,7 @@ function helpMenu(page: HelpPage, ctx: HelpContext): ActionRowBuilder<StringSele
 		}))
 	);
 	if (ctx.available.has('privacy')) select.addOptions({ label: '내 정보 보기와 지우기', value: HELP_MENU_PRIVACY, emoji: emoji('lock') });
-	select.addOptions({ label: '봇 정보와 초대', value: HELP_MENU_INFO, emoji: emoji('robot') });
+	if (ctx.available.has('ping')) select.addOptions({ label: '봇 정보와 초대', value: HELP_MENU_INFO, emoji: emoji('robot') });
 	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select);
 }
 

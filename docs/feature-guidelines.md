@@ -10,17 +10,17 @@
 
 Source: Discord developer docs, "Application Commands" page (`https://docs.discord.com/developers/interactions/application-commands`; the older `discord.com/developers/docs/...` URL redirects there), read on 2026-11-22.
 
-| Limit                                            | Value                                                                                                                                                                                 | Docs section                         |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Global `CHAT_INPUT` (slash) commands per app     | 100                                                                                                                                                                                   | Registering a Command                |
-| Global user commands / message commands per app  | 15 each                                                                                                                                                                               | Registering a Command                |
-| Guild commands per guild                         | Same counts as global, counted separately from global                                                                                                                                 | Registering a Command                |
-| Command creates per day                          | 200 per day, counted per guild                                                                                                                                                        | Registering a Command (caution note) |
-| Options per command, and per subcommand or group | 25                                                                                                                                                                                    | Application Command Object           |
-| Choices per option                               | 25                                                                                                                                                                                    | Application Command Option Structure |
-| Subcommand nesting                               | One level of group (command, group, subcommand)                                                                                                                                       | Subcommands and Subcommand Groups    |
-| Command and option name                          | 1-32 characters; description 1-100                                                                                                                                                    | Application Command Object           |
-| Total size of one slash command                  | 8000 characters across names, descriptions and values of the command, its options, subcommands, groups and choices; with localizations, only the longest variant of each field counts | Slash Commands (warning)             |
+| Limit | Value | Docs section |
+|---|---|---|
+| Global `CHAT_INPUT` (slash) commands per app | 100 | Registering a Command |
+| Global user commands / message commands per app | 15 each | Registering a Command |
+| Guild commands per guild | Same counts as global, counted separately from global | Registering a Command |
+| Command creates per day | 200 per day, counted per guild | Registering a Command (caution note) |
+| Options per command, and per subcommand or group | 25 | Application Command Object |
+| Choices per option | 25 | Application Command Option Structure |
+| Subcommand nesting | One level of group (command, group, subcommand) | Subcommands and Subcommand Groups |
+| Command and option name | 1-32 characters; description 1-100 | Application Command Object |
+| Total size of one slash command | 8000 characters across names, descriptions and values of the command, its options, subcommands, groups and choices; with localizations, only the longest variant of each field counts | Slash Commands (warning) |
 
 Not verified here: the current 8000-character size of each existing command (nobody has measured it; `scripts/register-commands.ts --dry-run` only diffs names). The fetched page was summarized by a tool, so re-check the numbers on the page before relying on a limit that is close to being hit.
 
@@ -33,18 +33,18 @@ Not verified here: the current 8000-character size of each existing command (nob
 
 ### 1.3 Current count
 
-Counted from the command pieces and `BOT_MODULES`: **25 command pieces — 21 global slash commands (0 subcommands), 3 global context-menu commands (2 message, 1 user), and 1 dev-only guild command (`/개발`)**. That is 21% of the 100 global slash limit, with 79 slots free.
+Counted from the command pieces and `BOT_MODULES`: **27 command pieces — 23 global slash commands (0 subcommands), 3 global context-menu commands (2 message, 1 user), and 1 dev-only guild command (`/개발`)**. That is 23% of the 100 global slash limit, with 77 slots free.
 
-| Module (`BOT_MODULES`) | Commands now                                                                     | Count | Subcommands (sum) |
-| ---------------------- | -------------------------------------------------------------------------------- | ----- | ----------------- |
-| `music`                | `music`, `play`, `skip`, `stop`, `queue`, `playlist`, `Play This` (message menu) | 7     | 0                 |
-| `community`            | `profile`, `checkin`, `announce`, `giveaway`, `View Profile` (user menu)         | 5     | 0                 |
-| `ai`                   | `tts`, `say`, `emojimaker`, `Read Aloud` (message menu)                          | 4     | 0                 |
-| `fun`                  | `game`, `horoscope`                                                              | 2     | 0                 |
-| `utility`              | `delivery`, `weather`, `privacy`, `help`                                         | 4     | 0                 |
-| `admin`                | `settings`, `purge`                                                              | 2     | 0                 |
-| Total global           | 21 slash + 3 context menus                                                       | 24    | 0                 |
-| Dev-only (not global)  | `dev`                                                                            | 1     | 0                 |
+| Module (`BOT_MODULES`) | Commands now | Count | Subcommands (sum) |
+|---|---|---|---|
+| `music` | `music`, `play`, `skip`, `stop`, `nowplaying`, `queue`, `playlist`, `Play This` (message menu) | 8 | 0 |
+| `community` | `profile`, `checkin`, `announce`, `giveaway`, `View Profile` (user menu) | 5 | 0 |
+| `ai` | `tts`, `say`, `emojimaker`, `Read Aloud` (message menu) | 4 | 0 |
+| `fun` | `game`, `horoscope` | 2 | 0 |
+| `utility` | `delivery`, `ping`, `weather`, `privacy`, `help` | 5 | 0 |
+| `admin` | `settings`, `purge` | 2 | 0 |
+| Total global | 23 slash + 3 context menus | 26 | 0 |
+| Dev-only (not global) | `dev` | 1 | 0 |
 
 How to recount:
 
@@ -72,12 +72,12 @@ Also required for any new command (enforced by tests):
 
 Nothing in the code caps commands per module. Proposal, to keep half of Discord's limit unused as headroom for future modules:
 
-| Rule                                   | Proposed value                                                                        |
-| -------------------------------------- | ------------------------------------------------------------------------------------- |
-| Total global slash commands (soft cap) | 50, half of Discord's 100                                                             |
-| Per module (top-level commands)        | `music` 10, `community` 8, `ai` 4, `fun` 6, `utility` 10, `admin` 4 (sum 42, 8 spare) |
-| Subcommands per command                | 0 (enforced by `commandRegistrationCollector.test.ts`)                                |
-| Review trigger                         | A PR that takes the global count above 40 states the new total and justifies it       |
+| Rule | Proposed value |
+|---|---|
+| Total global slash commands (soft cap) | 50, half of Discord's 100 |
+| Per module (top-level commands) | `music` 10, `community` 8, `ai` 4, `fun` 6, `utility` 10, `admin` 4 (sum 42, 8 spare) |
+| Subcommands per command | 0 (enforced by `commandRegistrationCollector.test.ts`) |
+| Review trigger | A PR that takes the global count above 40 states the new total and justifies it |
 
 Go over a ceiling only by retiring or merging an existing command in the same PR, the way the `/설정` consolidation does.
 

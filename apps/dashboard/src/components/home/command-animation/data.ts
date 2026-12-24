@@ -56,7 +56,7 @@ const GREETING_TOPIC = "움직이는 환영 카드 · 떠난 멤버 배웅";
 export const GREETING_MEMBER = "지우";
 
 export const slideConfigs: SlideConfig[] = [
-  { id: "nowplaying", command: "/음악", args: "", hasTarget: true, channel: "음악-라운지", topic: MUSIC_TOPIC, hint: "지금 재생 중인 곡 정보와 조작 버튼을 띄워요", voice: true },
+  { id: "nowplaying", command: "/현재곡", args: "", hasTarget: true, channel: "음악-라운지", topic: MUSIC_TOPIC, hint: "지금 재생 중인 곡 정보와 조작 버튼을 띄워요", voice: true },
   { id: "play", command: "/재생", args: "", hasTarget: false, channel: "음악-라운지", topic: MUSIC_TOPIC, hint: "제목·링크로 곡을 찾아 대기열에 추가해요", voice: true },
   { id: "recommend", command: "/음악", args: "", hasTarget: false, channel: "음악-라운지", topic: MUSIC_TOPIC, hint: "플레이어의 더 보기에서 비슷한 추천 곡을 대기열에 추가해요", voice: true },
   { id: "queue", command: "/대기열", args: "", hasTarget: true, channel: "음악-라운지", topic: MUSIC_TOPIC, hint: "대기열을 보고 곡을 골라 바로 재생하거나 빼요", voice: true },

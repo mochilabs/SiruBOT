@@ -58,6 +58,7 @@ vi.mock('../../features/scheduled-messages/index.ts', () => ({ showAnnounceList:
 
 import { AppError } from '../../lib/appError.ts';
 import { HELP_TARGETS, helpId, type HelpTarget } from '../customIds.ts';
+import { openBotInfo } from '../help/botInfoScreen.ts';
 import { openHelp } from '../help/helpScreen.ts';
 import { HelpScreensHandler } from './helpScreens.ts';
 
@@ -85,8 +86,8 @@ const OPEN_GUILD = {
 	...channelToggleColumns('commands', everywhere)
 };
 
-function interactionWith(options: { manager?: boolean; values?: string[]; page?: string; command?: boolean } = {}) {
-	const { manager = true, values, page, command = false } = options;
+function interactionWith(options: { manager?: boolean; values?: string[]; page?: string; command?: boolean; publicMessage?: boolean } = {}) {
+	const { manager = true, values, page, command = false, publicMessage = false } = options;
 	return {
 		user: { id: '100000000000000001' },
 		guildId: GUILD_ID,
@@ -113,7 +114,10 @@ function interactionWith(options: { manager?: boolean; values?: string[]; page?:
 			bannerURL: () => null
 		},
 		createdTimestamp: Date.now(),
-		message: { id: '400000000000000001' },
+		message: {
+			id: '400000000000000001',
+			flags: { has: (flag: MessageFlags) => (flag === MessageFlags.Ephemeral ? !publicMessage : false) }
+		},
 		component: { options: page ? [{ value: page, default: true }] : [] },
 		values,
 		memberPermissions: new PermissionsBitField(manager ? PermissionFlagsBits.ManageGuild : 0n),
@@ -147,7 +151,9 @@ beforeEach(() => {
 	Object.assign(mocks.container, {
 		guildService: { getGuild: mocks.getGuild },
 		screenTurns: new ScreenTurns(),
-		stores: new Map([['commands', new Map(['play', 'music', 'tts', 'emojimaker', 'privacy', 'checkin'].map((name) => [name, {}]))]]),
+		stores: new Map([
+			['commands', new Map(['play', 'music', 'nowplaying', 'tts', 'emojimaker', 'ping', 'privacy', 'checkin'].map((name) => [name, {}]))]
+		]),
 		ttsService: { isEnabled: () => true },
 		emojiMaker: { isEnabled: () => true },
 		client: { user: { id: '1' }, guilds: { cache: { size: 3 } }, ws: { shards: new Collection([[0, { ping: 40 }]]) } },
@@ -248,11 +254,11 @@ describe('도움말 메뉴', () => {
 		expect(shown(interaction)).toContain('안녕하세요');
 	});
 
-	it('봇 정보는 도움말의 일부라 유틸 기능을 꺼도 열려요', async () => {
+	it('유틸 기능을 끄면 봇 정보를 열지 않아요', async () => {
 		mocks.getGuild.mockResolvedValue({ ...OPEN_GUILD, disabledModules: ['utility'] });
 		const interaction = interactionWith({ values: ['info'] });
-		await choose(interaction);
-		expect(shown(interaction)).toContain('게이트웨이 40ms');
+		await expect(choose(interaction)).rejects.toThrow('기능이 꺼져 있어요');
+		expect(interaction.editReply).not.toHaveBeenCalled();
 	});
 });
 
@@ -263,5 +269,22 @@ describe('openHelp', () => {
 		await openHelp(interaction as never);
 		expect(interaction.deferReply).toHaveBeenCalledWith({ flags: [MessageFlags.Ephemeral] });
 		expect(shown(interaction)).not.toContain('채팅 읽어주기');
+	});
+
+	it('공개 봇 정보(/핑)는 공개로 답장하고, 그 안의 버튼은 나만 보는 새 답장으로 열어요', async () => {
+		const cmd = interactionWith({ command: true });
+		await openBotInfo(cmd as never, { ephemeral: false });
+		expect(cmd.deferReply).toHaveBeenCalledWith(undefined);
+		expect(shown(cmd)).toContain('게이트웨이 40ms');
+
+		const homeBtn = interactionWith({ publicMessage: true });
+		await press(homeBtn, helpId.encode('home'));
+		expect(homeBtn.deferReply).toHaveBeenCalledWith({ flags: [MessageFlags.Ephemeral] });
+		expect(homeBtn.deferUpdate).not.toHaveBeenCalled();
+
+		const serverBtn = interactionWith({ publicMessage: true });
+		await press(serverBtn, helpId.encode('server'));
+		expect(serverBtn.deferReply).toHaveBeenCalledWith({ flags: [MessageFlags.Ephemeral] });
+		expect(serverBtn.deferUpdate).not.toHaveBeenCalled();
 	});
 });

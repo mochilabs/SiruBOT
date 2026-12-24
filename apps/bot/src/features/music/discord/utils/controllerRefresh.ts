@@ -50,13 +50,15 @@ async function refreshController(interaction: ControllerInteraction, player: Cus
 	}
 }
 
-/** 컨트롤러를 다시 그리고, 고칠 수 없으면 `/음악`으로 새로 불러오라고 알려요. */
+/** 컨트롤러를 다시 그리고, 고칠 수 없으면 `/현재곡`으로 새로 불러오라고 알려요. */
 export async function updateControllerOrFail(interaction: ControllerInteraction, player: CustomPlayer): Promise<void> {
 	if (!(await refreshController(interaction, player))) {
 		await interaction
 			.followUp({
 				flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-				components: [errorView(`${emoji('clock')} 오래된 플레이어라 바꿀 수 없어요. ${commandCode('music', '으로/로')} 새로 불러와 주세요.`)]
+				components: [
+					errorView(`${emoji('clock')} 오래된 플레이어라 바꿀 수 없어요. ${commandCode('nowplaying', '으로/로')} 새로 불러와 주세요.`)
+				]
 			})
 			.catch(() => null);
 	}
