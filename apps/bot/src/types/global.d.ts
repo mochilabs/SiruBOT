@@ -64,6 +64,7 @@ declare module '@sapphire/pieces' {
 		guildJobScheduler: import('../services/guildJobScheduler.ts').GuildJobScheduler;
 		voiceLeaveTimers: import('../lib/keyedTimers.ts').KeyedTimers;
 		customCommandTimers: import('../lib/keyedTimers.ts').KeyedTimers;
+		screenTurns: import('../lib/screenTurns.ts').ScreenTurns;
 		botActivity: import('../services/botActivity.ts').BotActivityService;
 		aiChat: import('../features/ai-chat/index.ts').AiChat;
 		aiMemoryService: import('../features/ai-chat/index.ts').AiMemoryService;

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { profileId } from '../../../lib/screenIds.ts';
+import { ScreenTurns } from '../../../lib/screenTurns.ts';
 
-const mocks = vi.hoisted(() => ({ guildService: { getGuild: vi.fn() } }));
+const mocks = vi.hoisted(() => ({ guildService: { getGuild: vi.fn() }, screenTurns: null as unknown }));
 vi.mock('@sapphire/framework', () => ({ container: mocks }));
 
 import { sharedAvatar, showAvatar } from './avatarPanel.ts';
@@ -25,7 +26,10 @@ const text = (view: { toJSON(): unknown }) => JSON.stringify(view.toJSON());
 const shown = (interaction: ReturnType<typeof surface>) => text(interaction.editReply.mock.lastCall![0].components[0]);
 
 describe('아바타 크게 보기', () => {
-	beforeEach(() => mocks.guildService.getGuild.mockResolvedValue({ disabledModules: [] }));
+	beforeEach(() => {
+		mocks.screenTurns = new ScreenTurns();
+		mocks.guildService.getGuild.mockResolvedValue({ disabledModules: [] });
+	});
 
 	it('서버 아바타가 있으면 두 그림을 오가고, 보던 카드 모양으로 돌아가요', async () => {
 		const interaction = surface('hash');

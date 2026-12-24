@@ -31,7 +31,7 @@ export async function showAvatar(
 		isModuleEnabled(container.guildService, interaction.guildId, 'community')
 	]);
 	const note = kind !== picture.kind ? '서버 아바타가 없어서 기본 아바타를 보여줘요.' : undefined;
-	await interaction.editReply(replacedView(avatarScreenView(picture, { style, showProfileLink, note })));
+	await container.screenTurns.edit(interaction, replacedView(avatarScreenView(picture, { style, showProfileLink, note })));
 }
 
 export async function sharedAvatar(interaction: RepliableInteraction, user: User, kind: AvatarKind) {

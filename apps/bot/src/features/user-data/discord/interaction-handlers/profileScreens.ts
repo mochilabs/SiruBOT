@@ -24,24 +24,19 @@ export class ProfileScreensHandler extends InteractionHandler {
 			case 'open':
 				return openProfileCard(interaction);
 			case 'card':
-				await interaction.deferUpdate();
-				return showProfileCard(interaction, await interaction.client.users.fetch(id.userId), id.style);
+				return this.redraw(interaction, async () => showProfileCard(interaction, await interaction.client.users.fetch(id.userId), id.style));
 			case 'style': {
 				const [picked] = (interaction as StringSelectMenuInteraction).values;
-				await interaction.deferUpdate();
-				return showProfileCard(
-					interaction,
-					interaction.user,
-					PROFILE_STYLES.find((style) => style === picked)
-				);
+				const style = PROFILE_STYLES.find((name) => name === picked);
+				return this.redraw(interaction, () => showProfileCard(interaction, interaction.user, style));
 			}
 			case 'share':
 				await interaction.deferUpdate();
-				await interaction.followUp(await sharedProfileCard(interaction, await interaction.client.users.fetch(id.userId), id.style));
-				return;
+				return this.container.screenTurns.shareOnce(interaction, async () =>
+					interaction.followUp(await sharedProfileCard(interaction, await interaction.client.users.fetch(id.userId), id.style))
+				);
 			case 'manage':
-				await interaction.deferUpdate();
-				await showProfileManage(interaction);
+				await this.redraw(interaction, () => showProfileManage(interaction));
 				return;
 			case 'birthday': {
 				const profile = await this.container.userProfile.getProfile(interaction.user.id);
@@ -57,11 +52,20 @@ export class ProfileScreensHandler extends InteractionHandler {
 		}
 	}
 
+	private redraw<T>(interaction: ScreenInteraction, draw: () => Promise<T>): Promise<T> {
+		return this.container.screenTurns.run(interaction, async () => {
+			await interaction.deferUpdate();
+			return draw();
+		});
+	}
+
 	private async setAnnounce(interaction: ScreenInteraction, enabled: boolean): Promise<void> {
-		if (!interaction.guildId) return;
-		await interaction.deferUpdate();
-		await this.container.birthday.setOptIn(interaction.guildId, interaction.user.id, enabled);
-		const { birthday } = await showProfileManage(interaction);
+		const { guildId, user } = interaction;
+		if (!guildId) return;
+		const { birthday } = await this.redraw(interaction, async () => {
+			await this.container.birthday.setOptIn(guildId, user.id, enabled);
+			return showProfileManage(interaction);
+		});
 		await interaction.followUp({
 			...sentView(notice(announceMessage(enabled, birthday !== null))),
 			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]

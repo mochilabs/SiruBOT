@@ -24,6 +24,7 @@ import { createIncidentNoticeService } from '../services/incidentNotice.ts';
 import { BotActivityService } from '../services/botActivity.ts';
 import { ownedChannelId } from '../lib/guildChannelChecks.ts';
 import { KeyedTimers } from '../lib/keyedTimers.ts';
+import { ScreenTurns } from '../lib/screenTurns.ts';
 import { fetchCommandIndex } from '../discord/utils/commandMentions.ts';
 import { AiMemoryService, ChannelHistoryStore, MemoryPromotionJobs, createAiChat, createAiTools } from '../features/ai-chat/index.ts';
 import { createTicketCloseResponder, createTicketService, ticketMessages } from '../features/tickets/index.ts';
@@ -335,6 +336,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.stoppables.push(container.chatTtsService, container.tempVoiceService);
 		container.voiceLeaveTimers = new KeyedTimers('빈 음성 채널 퇴장 타이머');
 		container.customCommandTimers = new KeyedTimers('커스텀 명령어 지연 삭제');
+		container.screenTurns = new ScreenTurns();
 		container.botActivity = new BotActivityService({
 			activity: getConfig().discord.botActivity,
 			getClient: () => container.client,

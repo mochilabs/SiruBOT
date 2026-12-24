@@ -8,7 +8,9 @@ import { parseBirthdayInput } from '../../application/birthdayInput.ts';
 import { showProfileManage } from '../profilePanel.ts';
 import { BIRTHDAY_FIELDS, INTRO_FIELD } from '../views/profile.ts';
 
-type ParsedForm = Extract<NonNullable<ReturnType<typeof profileId.decode>>, { action: 'birthdayForm' | 'introForm' }>;
+type ParsedId = NonNullable<ReturnType<typeof profileId.decode>>;
+type BirthdayForm = Extract<ParsedId, { action: 'birthdayForm' }>;
+type ParsedForm = BirthdayForm | Extract<ParsedId, { action: 'introForm' }>;
 
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.ModalSubmit })
 export class ProfileFormsHandler extends InteractionHandler {
@@ -18,17 +20,25 @@ export class ProfileFormsHandler extends InteractionHandler {
 	}
 
 	public override async run(interaction: ModalSubmitInteraction, form: ParsedForm) {
-		if (form.action === 'introForm') return this.saveIntro(interaction);
+		if (form.action === 'introForm') return this.container.screenTurns.run(interaction, () => this.saveIntro(interaction));
 
 		const { fields } = interaction;
 		const birthday = parseBirthdayInput(fields.getTextInputValue(BIRTHDAY_FIELDS.month), fields.getTextInputValue(BIRTHDAY_FIELDS.day));
+		return this.container.screenTurns.run(interaction, () => this.saveBirthday(interaction, form.from, birthday));
+	}
+
+	private async saveBirthday(
+		interaction: ModalSubmitInteraction,
+		from: BirthdayForm['from'],
+		birthday: ReturnType<typeof parseBirthdayInput>
+	): Promise<void> {
 		await interaction.deferUpdate();
 		const { userProfile } = this.container;
 		const userId = interaction.user.id;
 		if (birthday) await userProfile.setBirthday(userId, birthday.month, birthday.day);
 		else await userProfile.clearBirthday(userId);
 
-		if (form.from === 'fortune') return showFortune(interaction);
+		if (from === 'fortune') return showFortune(interaction);
 		await showProfileManage(interaction, birthday ? `${emoji('success')} 생일을 저장했어요.` : `${emoji('trash')} 생일을 지웠어요.`);
 	}
 

@@ -22,7 +22,7 @@ export async function showProfileCard(
 		renderCard(interaction, { target, style, showPrivate: own }),
 		isModuleEnabled(container.guildService, interaction.guildId, 'utility')
 	]);
-	await interaction.editReply(replacedView(addProfileControls(view, { userId: target.id, style, own, showAvatarLink }), files));
+	await container.screenTurns.edit(interaction, replacedView(addProfileControls(view, { userId: target.id, style, own, showAvatarLink }), files));
 }
 
 /** 새 답장으로 내 프로필 카드를 열어요. 누른 사람만 봐요. */
@@ -57,6 +57,9 @@ export async function showProfileManage(
 	feedback?: string | ((state: ProfileManageState) => string)
 ): Promise<ProfileManageState> {
 	const state = await loadManageState(interaction);
-	await interaction.editReply(replacedView(profileManageView(state, typeof feedback === 'function' ? feedback(state) : feedback)));
+	await container.screenTurns.edit(
+		interaction,
+		replacedView(profileManageView(state, typeof feedback === 'function' ? feedback(state) : feedback))
+	);
 	return state;
 }

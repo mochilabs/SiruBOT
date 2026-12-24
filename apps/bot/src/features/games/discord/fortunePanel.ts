@@ -51,7 +51,7 @@ export async function showFortune(interaction: RepliableInteraction, picked?: st
 	const own = profile?.birthMonth != null && profile.birthDay != null ? getZodiacFromDate(profile.birthMonth, profile.birthDay) : null;
 	const pick = picked ?? own ?? 'top';
 	const { view, files } = await renderFortune(pick);
-	await interaction.editReply({
+	await container.screenTurns.edit(interaction, {
 		flags: MessageFlags.IsComponentsV2,
 		components: [addFortuneControls(view, { pick, showBirthdayLink: own === null && canSetBirthday })],
 		files,

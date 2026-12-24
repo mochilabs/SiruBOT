@@ -1,6 +1,7 @@
 import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { profileId } from '../../../lib/screenIds.ts';
+import { ScreenTurns } from '../../../lib/screenTurns.ts';
 
 const mocks = vi.hoisted(() => ({
 	fetchOhaasaKo: vi.fn(),
@@ -9,7 +10,8 @@ const mocks = vi.hoisted(() => ({
 		userProfile: { getProfile: vi.fn() },
 		dataApi: { renderOhaasaCard: vi.fn(), renderOhaasaTopCard: vi.fn() },
 		guildService: { getGuild: vi.fn() },
-		gameRecords: { doCheckin: vi.fn() }
+		gameRecords: { doCheckin: vi.fn() },
+		screenTurns: null as unknown
 	}
 }));
 vi.mock('@sapphire/framework', () => ({ container: mocks.container, UserError: class extends Error {} }));
@@ -31,6 +33,7 @@ const surface = () => ({ user: { id: ME }, guildId: 'guild', deferReply: vi.fn()
 const shown = (interaction: ReturnType<typeof surface>) => JSON.stringify(interaction.editReply.mock.lastCall![0].components[0].toJSON());
 
 beforeEach(() => {
+	mocks.container.screenTurns = new ScreenTurns();
 	mocks.fetchOhaasaKo.mockResolvedValue({
 		date: '20261223',
 		source: 'ohaasa',

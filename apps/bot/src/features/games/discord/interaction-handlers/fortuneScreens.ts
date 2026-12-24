@@ -16,8 +16,14 @@ export class FortuneScreensHandler extends InteractionHandler {
 
 	public override async run(interaction: ScreenInteraction, id: ParsedId) {
 		if (id.action === 'open') return openFortune(interaction);
+		const { screenTurns } = this.container;
+		if (id.action === 'pick') {
+			return screenTurns.run(interaction, async () => {
+				await interaction.deferUpdate();
+				await showFortune(interaction, (interaction as StringSelectMenuInteraction).values[0]);
+			});
+		}
 		await interaction.deferUpdate();
-		if (id.action === 'pick') return showFortune(interaction, (interaction as StringSelectMenuInteraction).values[0]);
-		await interaction.followUp(await sharedFortune(interaction.user.id, id.pick));
+		await screenTurns.shareOnce(interaction, async () => interaction.followUp(await sharedFortune(interaction.user.id, id.pick)));
 	}
 }

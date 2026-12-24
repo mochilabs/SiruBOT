@@ -14,9 +14,15 @@ export class AvatarScreensHandler extends InteractionHandler {
 	}
 
 	public override async run(interaction: ButtonInteraction, id: ParsedId) {
+		const { screenTurns } = this.container;
+		const loadUser = () => interaction.client.users.fetch(id.userId);
+		if (id.action === 'show') {
+			return screenTurns.run(interaction, async () => {
+				await interaction.deferUpdate();
+				await showAvatar(interaction, await loadUser(), id);
+			});
+		}
 		await interaction.deferUpdate();
-		const user = await interaction.client.users.fetch(id.userId);
-		if (id.action === 'show') return showAvatar(interaction, user, id);
-		await interaction.followUp(await sharedAvatar(interaction, user, id.kind));
+		await screenTurns.shareOnce(interaction, async () => interaction.followUp(await sharedAvatar(interaction, await loadUser(), id.kind)));
 	}
 }

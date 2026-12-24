@@ -1,6 +1,7 @@
 import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../../../lib/appError.ts';
+import { ScreenTurns } from '../../../../lib/screenTurns.ts';
 import { profileId } from '../../../../lib/screenIds.ts';
 
 const mocks = vi.hoisted(() => {
@@ -15,7 +16,8 @@ const mocks = vi.hoisted(() => {
 		},
 		birthday: { isOptedIn: vi.fn(), setOptIn: vi.fn() },
 		dataApi: { renderProfileCard: vi.fn() },
-		guildService: { getGuild: vi.fn() }
+		guildService: { getGuild: vi.fn() },
+		screenTurns: null as unknown
 	};
 	return { container, showFortune: vi.fn() };
 });
@@ -69,6 +71,8 @@ const cardData = {
 
 function surface(fields: Record<string, string> = {}, values: string[] = []) {
 	return {
+		customId: '',
+		message: { id: 'message' },
 		user: user(ME),
 		guildId: GUILD,
 		inCachedGuild: () => false,
@@ -84,6 +88,7 @@ function surface(fields: Record<string, string> = {}, values: string[] = []) {
 }
 const handler = <T>(Handler: unknown) => new (Handler as new () => T)();
 async function press(customId: string, interaction = surface()) {
+	interaction.customId = customId;
 	await handler<ProfileScreensHandler>(ProfileScreensHandler).run(interaction as never, profileId.decode(customId)!);
 	return interaction;
 }
@@ -96,6 +101,7 @@ const shown = (mock: ReturnType<typeof vi.fn>) => JSON.stringify(mock.mock.lastC
 
 beforeEach(() => {
 	vi.resetAllMocks();
+	mocks.container.screenTurns = new ScreenTurns();
 	mocks.container.userProfile.getProfile.mockResolvedValue({ birthMonth: 3, birthDay: 14, intro: '노래 듣는 사람' });
 	mocks.container.userProfile.buildCardData.mockResolvedValue(cardData);
 	mocks.container.birthday.isOptedIn.mockResolvedValue(false);
@@ -139,6 +145,32 @@ describe('프로필 화면', () => {
 		const { editReply } = await press(profileId.encode('style'), surface({}, ['light']));
 		expect(mocks.container.dataApi.renderProfileCard).toHaveBeenCalledWith(expect.objectContaining({ preset: 'light' }));
 		expect(shown(editReply)).toContain(profileId.encode('share', { userId: ME, style: 'light' }));
+	});
+
+	it('그림을 그리는 사이 다른 화면을 열면 늦게 끝난 그림이 덮지 않아요', async () => {
+		const image = Promise.withResolvers<Buffer>();
+		mocks.container.dataApi.renderProfileCard.mockReturnValueOnce(image.promise);
+		const slow = surface({}, ['aura']);
+		const drawing = press(profileId.encode('style'), slow);
+		const { editReply } = await press(profileId.encode('manage'));
+		image.resolve(Buffer.from('png'));
+		await drawing;
+		expect(shown(editReply)).toContain('내 프로필 관리');
+		expect(slow.editReply).not.toHaveBeenCalled();
+	});
+
+	it('공유 버튼을 연달아 눌러도 채널에는 한 번만 올려요', async () => {
+		const image = Promise.withResolvers<Buffer>();
+		mocks.container.dataApi.renderProfileCard.mockReturnValueOnce(image.promise);
+		const share = profileId.encode('share', { userId: ME, style: 'dark' });
+		const first = surface();
+		const sharing = press(share, first);
+		const second = await press(share);
+		image.resolve(Buffer.from('png'));
+		await sharing;
+		expect(first.followUp).toHaveBeenCalledOnce();
+		expect(second.deferUpdate).toHaveBeenCalledOnce();
+		expect(second.followUp).not.toHaveBeenCalled();
 	});
 
 	it('꺼 둔 유틸 기능의 아바타 버튼은 숨겨요', async () => {
