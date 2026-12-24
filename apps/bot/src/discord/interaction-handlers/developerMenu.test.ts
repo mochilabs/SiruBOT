@@ -9,7 +9,6 @@ const STRANGER = '100000000000000002';
 
 const mocks = vi.hoisted(() => ({
 	confirm: vi.fn(),
-	finish: vi.fn(),
 	evaluated: vi.fn(),
 	emojis: { list: vi.fn(), countMissing: vi.fn(), sync: vi.fn(), forceReupload: vi.fn() },
 	tts: { isEnabled: vi.fn(), listClones: vi.fn(), deleteVoice: vi.fn() },
@@ -17,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 	logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 	container: {} as Record<string, unknown>
 }));
-vi.mock('../../lib/confirmation.ts', () => ({ confirmInFollowUp: mocks.confirm }));
+vi.mock('../../lib/confirmation.ts', () => ({ confirm: mocks.confirm }));
 vi.mock('@sapphire/decorators', () => ({ ApplyOptions: () => (target: unknown) => target }));
 vi.mock('@sapphire/framework', () => ({
 	InteractionHandler: class {
@@ -57,6 +56,7 @@ function press(id: ParsedId, { userId = OWNER, values = [] as string[] } = {}) {
 		guildId: '200000000000000001',
 		values,
 		deferUpdate: vi.fn(),
+		update: vi.fn(async (_payload: { components: { toJSON(): unknown }[] }) => undefined),
 		editReply: vi.fn(async (_payload: { components: { toJSON(): unknown }[] }) => undefined),
 		followUp: vi.fn(),
 		showModal: vi.fn()
@@ -95,7 +95,7 @@ beforeEach(() => {
 	mocks.emojis.forceReupload.mockResolvedValue({ created: 5, failed: 1 });
 	mocks.tts.isEnabled.mockReturnValue(true);
 	mocks.tts.listClones.mockResolvedValue([voice('clone:a', STRANGER), voice('clone:b', OWNER)]);
-	mocks.confirm.mockResolvedValue({ confirmed: true, finish: mocks.finish });
+	mocks.confirm.mockResolvedValue({ confirmed: true, finish: vi.fn() });
 	mocks.dataApi.renderWrappedCard.mockResolvedValue(Buffer.from('png'));
 	const commands = Object.assign(new Collection([['ping', { location: { name: 'ping', virtual: false }, reload }]]), { name: 'commands' });
 	Object.assign(mocks.container, {
@@ -117,7 +117,7 @@ describe('봇 소유자 확인', () => {
 	it.each(EVERY_PRESS)('소유자가 아니면 $action 을 하지 않아요', async (id) => {
 		const { interaction, run } = press(id, { userId: STRANGER, values: ['clone:a'] });
 		await expect(run()).rejects.toMatchObject({ kind: 'forbidden', ephemeral: true });
-		for (const used of [interaction.deferUpdate, interaction.editReply, interaction.followUp, interaction.showModal])
+		for (const used of [interaction.deferUpdate, interaction.update, interaction.editReply, interaction.followUp, interaction.showModal])
 			expect(used).not.toHaveBeenCalled();
 		for (const service of [mocks.emojis, mocks.tts, mocks.dataApi]) {
 			for (const method of Object.values(service)) expect(method).not.toHaveBeenCalled();
@@ -134,7 +134,7 @@ describe('봇 소유자 확인', () => {
 	it('확인창을 띄운 사이 소유자에서 빠지면 음성을 지우지 않아요', async () => {
 		mocks.confirm.mockImplementation(async () => {
 			setConfigForTesting(makeTestConfig({ OWNERS: STRANGER }));
-			return { confirmed: true, finish: mocks.finish };
+			return { confirmed: true, finish: vi.fn() };
 		});
 		await press({ action: 'voiceDelete', page: 0 }, { values: ['clone:a'] }).run();
 		expect(mocks.tts.deleteVoice).not.toHaveBeenCalled();
@@ -228,6 +228,24 @@ describe('개발자 메뉴', () => {
 		expect(confirmed.shown()).toContain('1개는 올리지 못했어요');
 	});
 
+	it.each<ParsedId>([
+		{ action: 'reload' },
+		{ action: 'emojiSync' },
+		{ action: 'emojiReuploadConfirm' },
+		{ action: 'wrappedCreate', period: 'month', scope: 'all' }
+	])('$action 은 버튼 없는 화면으로 첫 응답을 한 뒤에 시작해요', async (id) => {
+		const { interaction, run } = press(id);
+		const slowWork = [reload, mocks.emojis.sync, mocks.emojis.forceReupload, mocks.dataApi.renderWrappedCard];
+		interaction.update.mockImplementation(async ({ components }) => {
+			expect(JSON.stringify(components[0]!.toJSON())).not.toContain('custom_id');
+			for (const work of slowWork) expect(work).not.toHaveBeenCalled();
+		});
+		await run();
+		expect(interaction.update).toHaveBeenCalledOnce();
+		expect(interaction.deferUpdate).not.toHaveBeenCalled();
+		expect(slowWork.filter((work) => work.mock.calls.length > 0)).toHaveLength(1);
+	});
+
 	it('실패하면 이유와 메뉴로 돌아가는 버튼을 보여줘요', async () => {
 		mocks.emojis.sync.mockResolvedValue(null);
 		const { run, shown } = press({ action: 'emojiSync' });
@@ -252,9 +270,32 @@ describe('개발자 메뉴', () => {
 
 describe('복제 음성 관리', () => {
 	it('남이 만든 음성을 확인받고 운영자 권한으로 지워요', async () => {
-		await press({ action: 'voiceDelete', page: 0 }, { values: ['clone:a'] }).run();
+		const { interaction, run, shown } = press({ action: 'voiceDelete', page: 0 }, { values: ['clone:a'] });
+		await run();
+		expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith(interaction, expect.anything());
 		expect(mocks.tts.deleteVoice).toHaveBeenCalledExactlyOnceWith('clone:a', { requesterUserId: OWNER, isAdmin: true });
-		expect(mocks.finish).toHaveBeenCalledOnce();
+		expect(shown()).toContain('복제 음성을 지웠어요');
+	});
+
+	it('답을 기다리는 동안에는 메뉴를 다시 그리지 않아요', async () => {
+		let answer!: (result: { confirmed: false; reason: 'timeout' }) => void;
+		mocks.confirm.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+		const { interaction, run } = press({ action: 'voiceDelete', page: 0 }, { values: ['clone:a'] });
+		const running = run();
+		await vi.waitFor(() => expect(mocks.confirm).toHaveBeenCalledOnce());
+		expect(interaction.editReply).not.toHaveBeenCalled();
+		answer({ confirmed: false, reason: 'timeout' });
+		await running;
+		expect(interaction.editReply).toHaveBeenCalledOnce();
+		expect(interaction.followUp).not.toHaveBeenCalled();
+	});
+
+	it('지우지 못하면 목록에 이유를 보여줘요', async () => {
+		mocks.tts.deleteVoice.mockRejectedValue(new Error('api down'));
+		const { run, shown } = press({ action: 'voiceDelete', page: 0 }, { values: ['clone:a'] });
+		await run();
+		expect(shown()).not.toContain('복제 음성을 지웠어요');
+		expect(shown()).toContain('복제 음성 관리 (2)');
 	});
 
 	it('취소하면 지우지 않고 목록으로 돌아가요', async () => {

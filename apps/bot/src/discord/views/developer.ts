@@ -114,6 +114,10 @@ export function developerFailureView(reason: string): ContainerBuilder {
 	return developerResultView(`### ${emoji('error')} 명령어를 실행하지 못했어요\n${truncateText(reason, 1_500)}`);
 }
 
+export function reloadingView(): ContainerBuilder {
+	return notice(`${emoji('hourglass')} 명령어를 다시 불러오고 있어요.`);
+}
+
 export function reloadResultView(stores: readonly StoreReloadResult[]): ContainerBuilder {
 	const commands = stores.find(({ storeName }) => storeName === 'commands');
 	const failed = stores.flatMap((store) => store.failed.map((name) => `\`${store.storeName}/${name}\``));
@@ -199,15 +203,20 @@ export function wrappedPickerView(period: WrappedPeriod, scope: WrappedScope): C
 		);
 }
 
+export function wrappedCreatingView(): ContainerBuilder {
+	return notice(`${emoji('hourglass')} 결산 카드를 만들고 있어요.`);
+}
+
 function voiceDetail(voice: TtsVoice): string[] {
 	return [voice.visibility ? TTS_VOICE_VISIBILITY_LABELS[voice.visibility] : null, voiceLanguagesText(voice.languages) || null].filter(
 		(part) => part !== null
 	);
 }
 
-export function cloneVoicesView(voices: readonly TtsVoice[], page: number): ContainerBuilder {
+export function cloneVoicesView(voices: readonly TtsVoice[], page: number, feedback: string | null = null): ContainerBuilder {
 	const { current, last, shown } = pageOf(voices, page, VOICE_PAGE_SIZE);
 	const lines = [
+		feedback,
 		`### ${emoji('mic')} 복제 음성 관리 (${voices.length})`,
 		...(shown.length > 0
 			? shown.map((voice) =>

@@ -12,8 +12,7 @@ import {
 } from 'discord.js';
 import { deleteVoiceOptions, TtsError, ttsErrorMessage } from '../../features/tts/index.ts';
 import { AppError } from '../../lib/appError.ts';
-import { confirmInFollowUp } from '../../lib/confirmation.ts';
-import { notice } from '../../lib/notice.ts';
+import { confirm } from '../../lib/confirmation.ts';
 import { assertBotOwner } from '../../lib/owners.ts';
 import { reloadStores } from '../../lib/reloadStores.ts';
 import type { AppEmojiManager } from '../../services/appEmojiManager.ts';
@@ -181,8 +180,8 @@ export function createWrappedCard(surface: ButtonInteraction, period: WrappedPer
 	});
 }
 
-export function openCloneVoices(surface: DeveloperSurface, page: number): Promise<void> {
-	return asOwner(surface, async () => show(surface, cloneVoicesView(await container.ttsService.listClones(), page)));
+export function openCloneVoices(surface: DeveloperSurface, page: number, feedback?: string): Promise<void> {
+	return asOwner(surface, async () => show(surface, cloneVoicesView(await container.ttsService.listClones(), page, feedback)));
 }
 
 export function deleteCloneVoice(surface: StringSelectMenuInteraction, voiceId: string, page: number): Promise<void> {
@@ -190,28 +189,22 @@ export function deleteCloneVoice(surface: StringSelectMenuInteraction, voiceId: 
 		const tts = container.ttsService;
 		const userId = surface.user.id;
 		const voice = (await tts.listClones()).find(({ id }) => id === voiceId);
-		if (!voice) {
-			await openCloneVoices(surface, page);
-			await surface.followUp({
-				components: [notice(`${emoji('info')} 이미 지운 음성이에요.`)],
-				flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
-			});
-			return;
-		}
-		const answer = await confirmInFollowUp(surface, {
+		if (!voice) return openCloneVoices(surface, page, `${emoji('info')} 이미 지운 음성이에요.`);
+
+		// 메뉴 자체를 확인창으로 바꿔서, 답을 기다리는 동안 연 다른 화면을 목록이 덮어쓰지 않게 해요.
+		const answer = await confirm(surface, {
 			...deleteVoiceOptions(voice, voice.ownerUserId === userId),
 			summary: voice.ownerUserId ? `만든 사람: <@${voice.ownerUserId}>` : undefined
 		});
-		if (answer.confirmed) {
-			assertBotOwner(surface);
-			try {
-				await tts.deleteVoice(voice.id, { requesterUserId: userId, isAdmin: true });
-				await answer.finish(notice(`${emoji('trash')} 복제 음성을 지웠어요.`));
-			} catch (error) {
-				container.logger.warn(`[developer] 복제 음성 ${voice.id} 삭제 실패: ${error}`);
-				await answer.finish(notice(`${emoji('error')} ${ttsErrorMessage(error)}`));
-			}
+		if (!answer.confirmed) return openCloneVoices(surface, page);
+
+		assertBotOwner(surface);
+		try {
+			await tts.deleteVoice(voice.id, { requesterUserId: userId, isAdmin: true });
+		} catch (error) {
+			container.logger.warn(`[developer] 복제 음성 ${voice.id} 삭제 실패: ${error}`);
+			return openCloneVoices(surface, page, `${emoji('error')} ${ttsErrorMessage(error)}`);
 		}
-		await openCloneVoices(surface, page);
+		return openCloneVoices(surface, page, `${emoji('trash')} 복제 음성을 지웠어요.`);
 	});
 }

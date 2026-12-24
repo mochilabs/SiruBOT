@@ -1,6 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
-import type { ButtonInteraction, StringSelectMenuInteraction } from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type ContainerBuilder, type StringSelectMenuInteraction } from 'discord.js';
 import { assertBotOwner } from '../../lib/owners.ts';
 import { developerId, type WrappedPeriod, type WrappedScope } from '../customIds.ts';
 import {
@@ -15,9 +15,18 @@ import {
 	reloadPieces,
 	uploadEmojis
 } from '../developer/developerMenu.ts';
+import { emojiUploadingView, reloadingView, wrappedCreatingView } from '../views/developer.ts';
 import { evalModal } from '../views/eval.ts';
 
 type ParsedId = NonNullable<ReturnType<typeof developerId.decode>>;
+
+/** 버튼이 없는 화면으로 첫 응답을 해서, 오래 걸리는 작업을 두 번 누를 틈을 없애요. */
+const PROGRESS_VIEWS: Partial<Record<ParsedId['action'], () => ContainerBuilder>> = {
+	reload: reloadingView,
+	emojiSync: emojiUploadingView,
+	emojiReuploadConfirm: emojiUploadingView,
+	wrappedCreate: wrappedCreatingView
+};
 
 const pickedValue = (interaction: ButtonInteraction | StringSelectMenuInteraction) => (interaction as StringSelectMenuInteraction).values[0]!;
 
@@ -32,7 +41,10 @@ export class DeveloperMenuHandler extends InteractionHandler {
 		assertBotOwner(interaction);
 		if (id.action === 'eval') return void (await interaction.showModal(evalModal()));
 
-		await interaction.deferUpdate();
+		const progress = PROGRESS_VIEWS[id.action];
+		if (progress) await interaction.update({ components: [progress()], flags: [MessageFlags.IsComponentsV2] });
+		else await interaction.deferUpdate();
+
 		switch (id.action) {
 			case 'menu':
 				return openDeveloperMenu(interaction);
