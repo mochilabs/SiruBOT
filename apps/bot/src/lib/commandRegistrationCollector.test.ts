@@ -7,7 +7,7 @@ import {
 } from 'discord.js';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { collectPieces, SRC_ROOT } from '../core/pieceScan.testing.ts';
 import { CommandRegistrationCollector, type CollectedCommand } from './commandRegistrationCollector.ts';
 import { makeTestConfig } from './config.testing.ts';
@@ -18,8 +18,13 @@ const DEV_GUILD_ID = '999000000000000001';
 async function collectAllRealCommands(): Promise<CollectedCommand[]> {
 	const collector = new CommandRegistrationCollector();
 	const commandPieces = collectPieces().filter((piece) => piece.key.startsWith('commands:'));
-	for (const piece of commandPieces) {
-		const mod = (await import(pathToFileURL(path.join(SRC_ROOT, piece.file)).href)) as Record<string, unknown>;
+	const loaded = await Promise.all(
+		commandPieces.map(async (piece) => ({
+			piece,
+			mod: (await import(pathToFileURL(path.join(SRC_ROOT, piece.file)).href)) as Record<string, unknown>
+		}))
+	);
+	for (const { piece, mod } of loaded) {
 		for (const exported of Object.values(mod)) {
 			if (typeof exported !== 'function' || !(exported.prototype instanceof Command)) continue;
 			const instance = new (exported as new (ctx: unknown, opts: unknown) => Command)(
@@ -34,18 +39,20 @@ async function collectAllRealCommands(): Promise<CollectedCommand[]> {
 
 describe('등록 명령 목록 고정 (23 전역 슬래시 + 3 오른쪽 클릭 메뉴 + 1 개발 명령)', () => {
 	const prevClient = container.client;
-	beforeEach(() => {
+	let entries: CollectedCommand[] = [];
+
+	beforeAll(async () => {
 		setConfigForTesting(makeTestConfig({ DEV_GUILD_IDS: DEV_GUILD_ID }));
 		container.client = { options: {} } as never;
-	});
-	afterEach(() => {
+		entries = await collectAllRealCommands();
+	}, 30_000);
+
+	afterAll(() => {
 		container.client = prevClient;
 		setConfigForTesting(null);
 	});
 
-	it('전역 슬래시 23개, 컨텍스트 메뉴 3개, 개발 전용 1개가 정확히 수집돼요', async () => {
-		const entries = await collectAllRealCommands();
-
+	it('전역 슬래시 23개, 컨텍스트 메뉴 3개, 개발 전용 1개가 정확히 수집돼요', () => {
 		const globalSlash = entries
 			.filter((entry) => !entry.isGuildScoped && entry.kind === 'chatInput')
 			.map((entry) => {
@@ -149,8 +156,7 @@ describe('등록 명령 목록 고정 (23 전역 슬래시 + 3 오른쪽 클릭 
 		expect(devCommands).toEqual([{ name: 'dev', ko: '개발', guildIds: [DEV_GUILD_ID] }]);
 	});
 
-	it('하위 명령과 불리언 옵션이 없고, 설명 길이가 디스코드 제한(100자) 안이에요', async () => {
-		const entries = await collectAllRealCommands();
+	it('하위 명령과 불리언 옵션이 없고, 설명 길이가 디스코드 제한(100자) 안이에요', () => {
 		for (const entry of entries) {
 			if (entry.kind !== 'chatInput') continue;
 			const raw = entry.raw as RESTPostAPIChatInputApplicationCommandsJSONBody;
