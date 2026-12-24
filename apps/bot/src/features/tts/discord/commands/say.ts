@@ -1,6 +1,8 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { emoji } from '@sirubot/utils';
 import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction } from 'discord.js';
+import { AppError } from '../../../../lib/appError.ts';
 import { TTS_CLIP_MAX_CHARS } from '../../application/chatTts.ts';
 import { respondSpeakVoices, speak } from '../speak.ts';
 
@@ -39,7 +41,9 @@ export class SayCommand extends Command {
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
-		if (!interaction.inCachedGuild()) return;
+		if (!interaction.inCachedGuild()) {
+			throw new AppError('forbidden', `${emoji('error')} 서버 안에서만 사용할 수 있어요.`, { ephemeral: true });
+		}
 		await speak(interaction, {
 			text: interaction.options.getString('text', true),
 			voiceId: interaction.options.getString('voice') ?? undefined

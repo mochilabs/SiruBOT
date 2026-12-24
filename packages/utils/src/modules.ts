@@ -58,6 +58,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 			'giveaway-setup',
 			'giveaway-manage',
 			'announce-list',
+			'announce-draft',
 			'profile'
 		],
 		messageFeatures: [

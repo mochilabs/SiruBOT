@@ -2,11 +2,18 @@ import { randomUUID } from 'node:crypto';
 import { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { parseKstDateTime, SCHEDULED_MESSAGE_REPEATS, type ScheduledMessageRepeat } from '@sirubot/utils/scheduledMessage';
-import type { InteractionEditReplyOptions, Message, MessageComponentInteraction, ModalSubmitInteraction } from 'discord.js';
+import {
+	MessageFlags,
+	type InteractionEditReplyOptions,
+	type Message,
+	type MessageComponentInteraction,
+	type ModalSubmitInteraction
+} from 'discord.js';
 import { AppError } from '../../../lib/appError.ts';
 import { createComponentSession } from '../../../lib/componentSession.ts';
 import { confirmInFollowUp } from '../../../lib/confirmation.ts';
 import { expiredScreen } from '../../../lib/expiredScreen.ts';
+import { canManageGuild, missingPermissionMessage } from '../../../lib/manageGuild.ts';
 import { notice } from '../../../lib/notice.ts';
 import type { ScheduledMessageEntry } from '../application/scheduledMessageService.ts';
 import { announceDraftId } from './customIds.ts';
@@ -69,6 +76,13 @@ export async function createAnnouncement(from: MessageComponentInteraction<'cach
 		.awaitModalSubmit({ time: FORM_MS, filter: (s) => s.user.id === from.user.id && s.customId === formId })
 		.catch(() => null);
 	if (!submitted) return;
+	if (!canManageGuild(submitted)) {
+		await submitted.reply({
+			components: [notice(missingPermissionMessage())],
+			flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+		});
+		return;
+	}
 	await submitted.deferUpdate();
 	await schedule(submitted, readDraft(submitted));
 }
@@ -107,7 +121,16 @@ async function showProblem(submitted: ModalSubmitInteraction<'cached'>, draft: A
 		time: DRAFT_MS,
 		logger: container.logger,
 		// 입력창을 닫았다가 다시 누를 수 있어서 세션을 끝내지 않아요.
-		onCollect: (component) => createAnnouncement(component, draft),
+		onCollect: async (component) => {
+			if (!canManageGuild(component)) {
+				await component.reply({
+					components: [notice(missingPermissionMessage())],
+					flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+				});
+				return;
+			}
+			await createAnnouncement(component, draft);
+		},
 		onTimeout: async () => {
 			// 그사이 예약을 마쳤거나 목록으로 갔으면 그 화면을 그대로 둬요.
 			const shown = await submitted.fetchReply().catch(() => null);

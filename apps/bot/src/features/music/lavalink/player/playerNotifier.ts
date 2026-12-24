@@ -54,7 +54,6 @@ interface RenderedView {
 	pinned: boolean;
 	cue: number | null;
 	state: DrawnState | null;
-	showMore: boolean;
 }
 
 /** 플레이어 메시지에 마지막으로 그린 것과 그 시각이에요. */

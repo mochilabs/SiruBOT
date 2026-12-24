@@ -3,7 +3,7 @@ import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { ApplicationIntegrationType, type ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { assertCanManageGuild } from '../../../../lib/manageGuild.ts';
-import { showGiveawayList } from '../subcommands/manage.ts';
+import { showGiveawayList } from '../giveawayPanel.ts';
 
 @ApplyOptions<Command.Options>({
 	enabled: true,

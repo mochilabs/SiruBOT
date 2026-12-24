@@ -13,9 +13,10 @@ describe('commandChannelScope', () => {
 		expect(commandChannelScope('custom-unknown')).toBe('commands');
 	});
 
-	it('관리 명령어와 도움말은 어디서나 써요', () => {
+	it('관리 명령어, 개발 명령어, 도움말은 어디서나 써요', () => {
 		expect(commandChannelScope('settings')).toBeNull();
 		expect(commandChannelScope('purge')).toBeNull();
+		expect(commandChannelScope('dev')).toBeNull();
 		expect(commandChannelScope('help')).toBeNull();
 	});
 });

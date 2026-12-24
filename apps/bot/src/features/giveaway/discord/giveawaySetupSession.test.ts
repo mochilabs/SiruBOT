@@ -15,6 +15,8 @@ function form(values: Record<string, string>) {
 	return {
 		guildId: 'guild',
 		user: { id: 'user' },
+		memberPermissions: { has: () => true },
+		reply: vi.fn(),
 		deferUpdate: vi.fn(),
 		editReply: vi.fn(async (_payload: { components: unknown[] }) => ({ id: 'message' })),
 		fields: { getTextInputValue: (id: string) => values[id] ?? '', getStringSelectValues: () => [] }
@@ -33,6 +35,8 @@ async function openAndPress(action: 'edit' | 'days', submitted: Form) {
 	const component = {
 		customId: giveawaySetupId.encode(action),
 		user: { id: 'user' },
+		memberPermissions: { has: () => true },
+		reply: vi.fn(),
 		showModal: vi.fn(),
 		awaitModalSubmit: () => new Promise((resolve) => (submit = () => resolve(submitted)))
 	};

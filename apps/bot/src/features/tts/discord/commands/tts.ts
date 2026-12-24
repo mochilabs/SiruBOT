@@ -1,6 +1,8 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { emoji } from '@sirubot/utils';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
+import { AppError } from '../../../../lib/appError.ts';
 import { openTtsPanel } from '../ttsPanel.ts';
 
 @ApplyOptions<Command.Options>({ name: 'tts', description: 'Pick the voice that reads your messages.', fullCategory: ['일반'] })
@@ -17,7 +19,9 @@ export class TtsCommand extends Command {
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
-		if (!interaction.inCachedGuild()) return;
+		if (!interaction.inCachedGuild()) {
+			throw new AppError('forbidden', `${emoji('error')} 서버 안에서만 사용할 수 있어요.`, { ephemeral: true });
+		}
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 		await openTtsPanel(interaction);
 	}

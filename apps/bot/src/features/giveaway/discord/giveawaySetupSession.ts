@@ -13,6 +13,8 @@ import {
 import { AppError } from '../../../lib/appError.ts';
 import { createComponentSession, type ComponentSession } from '../../../lib/componentSession.ts';
 import { expiredScreen } from '../../../lib/expiredScreen.ts';
+import { canManageGuild, missingPermissionMessage } from '../../../lib/manageGuild.ts';
+import { notice } from '../../../lib/notice.ts';
 import {
 	missingSetupFields,
 	parseSetupDays,
@@ -120,6 +122,13 @@ export async function openGiveawayDraft(surface: ModalSubmitInteraction<'cached'
 		view: typeof giveawayDraftView | typeof giveawayConditionsView
 	) => {
 		if (!answer) return;
+		if (!canManageGuild(answer.submitted)) {
+			await answer.submitted.reply({
+				components: [notice(missingPermissionMessage())],
+				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+			});
+			return;
+		}
 		await answer.submitted.deferUpdate();
 		// 입력창을 쓰는 사이 화면이 닫혔으면 쓴 내용을 살려 새 세션으로 열어요.
 		if (expired) return openGiveawayDraft(answer.submitted, state, answer.problem);
@@ -131,6 +140,13 @@ export async function openGiveawayDraft(surface: ModalSubmitInteraction<'cached'
 		time: SESSION_MS,
 		logger: container.logger,
 		onCollect: async (component, session) => {
+			if (!canManageGuild(component)) {
+				await component.reply({
+					components: [notice(missingPermissionMessage())],
+					flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+				});
+				return;
+			}
 			switch (giveawaySetupId.decode(component.customId)?.action) {
 				case 'channel':
 					state.channelId = (component as unknown as ChannelSelectMenuInteraction<'cached'>).values[0] ?? state.channelId;

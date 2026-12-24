@@ -31,7 +31,14 @@ const running = {
 };
 
 function setup({ manager = true, count = '2' } = {}) {
-	const submitted = { guildId: 'guild', deferUpdate: vi.fn(), editReply: vi.fn(), fields: { getTextInputValue: () => count } };
+	const submitted = {
+		guildId: 'guild',
+		memberPermissions: { has: () => manager },
+		reply: vi.fn(),
+		deferUpdate: vi.fn(),
+		editReply: vi.fn(),
+		fields: { getTextInputValue: () => count }
+	};
 	const interaction = {
 		guildId: 'guild',
 		channelId: '111111111111111111',

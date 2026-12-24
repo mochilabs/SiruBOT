@@ -62,19 +62,28 @@ export class HelpScreensHandler extends InteractionHandler {
 
 	private async showInfo(interaction: HelpInteraction, open: () => Promise<void>): Promise<void> {
 		await assertCommandUsable(interaction, 'ping');
+		if (isPublicMessage(interaction)) {
+			await open();
+			return;
+		}
 		await this.container.screenTurns.run(interaction, open);
 	}
 
 	private redraw(interaction: HelpInteraction, draw: () => Promise<void>): Promise<void> {
-		return this.container.screenTurns.run(interaction, async () => {
-			if (interaction.message.flags && !interaction.message.flags.has(MessageFlags.Ephemeral)) {
+		if (isPublicMessage(interaction)) {
+			return (async () => {
 				await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-			} else {
-				await interaction.deferUpdate();
-			}
+				await draw();
+			})();
+		}
+		return this.container.screenTurns.run(interaction, async () => {
+			await interaction.deferUpdate();
 			await draw();
 		});
 	}
 }
 
 const currentPage = ({ component }: StringSelectMenuInteraction) => component.options.find((option) => option.default)?.value;
+
+const isPublicMessage = (interaction: HelpInteraction): boolean =>
+	Boolean(interaction.message.flags && !interaction.message.flags.has(MessageFlags.Ephemeral));

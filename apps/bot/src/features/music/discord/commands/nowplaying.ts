@@ -1,6 +1,8 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { emoji } from '@sirubot/utils';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
+import { AppError } from '../../../../lib/appError.ts';
 import { openPlayer } from '../musicScreens.ts';
 
 @ApplyOptions<Command.Options>({
@@ -23,7 +25,9 @@ export class NowPlayingCommand extends Command {
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
-		if (!interaction.inCachedGuild()) return;
+		if (!interaction.inCachedGuild()) {
+			throw new AppError('forbidden', `${emoji('error')} 서버 안에서만 사용할 수 있어요.`, { ephemeral: true });
+		}
 		await openPlayer(interaction);
 	}
 }

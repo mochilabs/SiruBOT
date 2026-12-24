@@ -30,6 +30,8 @@ function form(over: { when?: string; content?: string } = {}) {
 	const submitted = {
 		guildId: 'guild',
 		user: { id: 'user' },
+		memberPermissions: { has: () => true },
+		reply: vi.fn(),
 		deferUpdate: vi.fn(),
 		editReply: vi.fn(async (_payload: { components: unknown[] }) => ({})),
 		fetchReply: vi.fn(async () => ({ components: [] as unknown[] })),
@@ -39,7 +41,13 @@ function form(over: { when?: string; content?: string } = {}) {
 			getSelectedChannels: () => ({ first: () => ({ id: CHANNEL }) })
 		}
 	};
-	const from = { user: { id: 'user' }, showModal: vi.fn(), awaitModalSubmit: vi.fn(async () => submitted) };
+	const from = {
+		user: { id: 'user' },
+		memberPermissions: { has: () => true },
+		reply: vi.fn(),
+		showModal: vi.fn(),
+		awaitModalSubmit: vi.fn(async () => submitted)
+	};
 	return { submitted, from };
 }
 const shown = (surface: { editReply: ReturnType<typeof vi.fn> }) => JSON.stringify(surface.editReply.mock.lastCall![0].components[0].toJSON());
