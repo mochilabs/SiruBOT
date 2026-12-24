@@ -1,10 +1,11 @@
 import { notice } from '../../lib/notice.ts';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
-import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { findMessagesToPurge, MAX_AGE_MS, type PurgeFilter } from '../utils/purgeMessages.ts';
-import { confirmAction } from '../../lib/confirmation.ts';
+import { confirm } from '../../lib/confirmation.ts';
+import { thrownCode } from '../../lib/thrownError.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -133,52 +134,55 @@ export class PurgeCommand extends Command {
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 
 		try {
-			let deleted = 0;
 			const result = await findMessagesToPurge(
 				async (limit, before) => [...(await channel.messages.fetch({ limit, before })).values()],
 				amount,
 				filter
 			);
-			if (result.messages.length === 0) {
-				await interaction.editReply({
-					flags: [MessageFlags.IsComponentsV2],
-					components: [
-						notice(
-							`${emoji('trash')} 삭제할 메시지가 없어요.${conditions ? ' 조건에 맞는 메시지가 없거나,' : ''} 14일이 지난 메시지는 삭제할 수 없어요.`
-						)
-					]
-				});
+			const found = result.messages.length;
+			if (found === 0) {
+				await this.show(
+					interaction,
+					`${emoji('trash')} 삭제할 메시지가 없어요. 조건에 맞는 메시지가 없거나, 14일이 지난 메시지는 삭제할 수 없어요.`
+				);
 				return;
 			}
-
-			if (
-				!(await confirmAction(
-					interaction,
-					'메시지를 삭제할까요?',
-					`${conditions ? `조건(${conditions})에 맞는 ` : '이 채널의 '}메시지 **${result.messages.length}개**를 삭제해요. 되돌릴 수 없어요.\n최근 ${result.scanned}개를 확인했어요. 14일이 지난 메시지는 제외해요.${result.limitReached ? '\n한 번에 최근 1,000개까지만 검색해요.' : ''}`
-				))
-			)
-				return;
-			deleted = (
+			const answer = await confirm(interaction, {
+				title: `메시지 ${found}개를 지울까요?`,
+				body: [
+					`조건: ${conditions || '이 채널의 최근 메시지'}`,
+					`최근 ${result.scanned}개를 확인했어요. 14일이 지난 메시지는 빼요.${result.limitReached ? ' 한 번에 최근 1,000개까지만 찾아요.' : ''} 되돌릴 수 없어요.`
+				].join('\n'),
+				confirmLabel: `${found}개 지우기`
+			});
+			if (!answer.confirmed) return;
+			const deleted = (
 				await channel.bulkDelete(
 					result.messages.filter((message) => Date.now() - message.createdTimestamp < MAX_AGE_MS),
 					true
 				)
 			).size;
-			const note =
-				deleted < amount ? `\n-# 요청 ${amount}개 중 ${deleted}개 삭제. 검색 범위 안의 대상 메시지와 14일 제한을 적용한 결과예요.` : '';
-			await interaction.editReply({
-				flags: [MessageFlags.IsComponentsV2],
-				components: [notice(`${emoji('trash')} 메시지 **${deleted}개**를 삭제했어요.${note}`)]
-			});
-		} catch {
-			await interaction
-				.editReply({
-					flags: [MessageFlags.IsComponentsV2],
-					components: [notice(`${emoji('error')} 메시지를 삭제하지 못했어요. 봇의 메시지 관리 권한과 채널 상태를 확인해 주세요.`)]
-				})
-				.catch(() => undefined);
+			await this.show(
+				interaction,
+				deleted < found
+					? `${emoji('trash')} ${found}개 중 ${deleted}개를 지웠어요. ${found - deleted}개는 지우지 못했어요.`
+					: `${emoji('trash')} 메시지 ${deleted}개를 지웠어요.`
+			);
+		} catch (error) {
+			const code = thrownCode(error);
+			const forbidden = code === RESTJSONErrorCodes.MissingPermissions || code === RESTJSONErrorCodes.MissingAccess;
+			if (!forbidden) this.container.logger.error(`[purge] failed (guild ${interaction.guildId}): ${error}`);
+			await this.show(
+				interaction,
+				forbidden
+					? `${emoji('error')} 시루에게 이 채널에서 메시지를 지울 권한이 없어요. 메시지 관리와 메시지 기록 보기 권한을 확인해 주세요.`
+					: `${emoji('error')} 메시지를 지우지 못했어요. 잠시 후 다시 시도해 주세요.`
+			).catch(() => undefined);
 		}
+	}
+
+	private async show(interaction: ChatInputCommandInteraction, text: string): Promise<void> {
+		await interaction.editReply({ flags: [MessageFlags.IsComponentsV2], components: [notice(text)] });
 	}
 }
 

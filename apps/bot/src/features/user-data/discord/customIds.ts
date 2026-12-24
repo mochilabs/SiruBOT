@@ -6,6 +6,8 @@ export const aiMemoryId = defineCustomId({
 	actions: { open: {}, toggle: {}, clear: {}, forget: {} }
 });
 
+export const privacyId = defineCustomId({ namespace: 'privacy', version: 1, actions: { settings: {}, account: {} } });
+
 export const profilePanelId = defineCustomId({
 	namespace: 'profile',
 	version: 1,
