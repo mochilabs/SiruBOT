@@ -84,11 +84,13 @@ export class PanelLyrics implements Stoppable {
 		return lyricFrame(entry.cues, entry.shown, entry.translation);
 	}
 
-	/** 다음 묶음으로 넘길 때까지 남은 시간. 가사가 없거나 멈췄거나 쉬는 중이면 null. */
-	public nextCueInMs(player: CustomPlayer): number | null {
+	/** 다음 묶음으로 넘길 때까지 남은 시간. 지금 묶음이 아직 화면에 없으면 0, 가사가 없거나 멈췄거나 쉬는 중이면 null. */
+	public nextCueInMs(player: CustomPlayer, drawnCue: number | null): number | null {
 		const entry = this.active(player);
 		if (!entry || player.paused || (this.restUntil.get(player.guildId) ?? 0) > Date.now()) return null;
-		const next = entry.cues[this.cueNow(entry, player) + 1];
+		const current = this.cueNow(entry, player);
+		if (current !== drawnCue) return 0;
+		const next = entry.cues[current + 1];
 		return next ? Math.max(0, next.startMs - LIVE_LEAD_MS - player.position) : null;
 	}
 

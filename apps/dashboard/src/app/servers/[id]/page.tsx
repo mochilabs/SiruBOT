@@ -5,6 +5,7 @@ import { GuildUnavailablePanel } from "@/components/servers/guild-unavailable-pa
 import { ServerDashboard } from "@/components/servers/server-dashboard";
 import { ServerSwitcher } from "@/components/servers/server-switcher";
 import { auth } from "@/lib/auth";
+import { isPanelLyricsEnabled } from "@/lib/env";
 import {
   resolveCanManage,
   resolveGuildMembership,
@@ -68,6 +69,7 @@ export default async function ServerDashboardPage({
         guildId={id}
         manageable={manageableResolved}
         guildName={guildMeta?.name ?? null}
+        panelLyricsEnabled={isPanelLyricsEnabled()}
       />
     </Container>
   );

@@ -4,6 +4,7 @@ import { makeTestConfig } from '../../../../lib/config.testing.ts';
 import type { ChatInputCommandInteraction, Message } from 'discord.js';
 import type { CustomPlayer } from './customPlayer.ts';
 import { DEFAULT_LAVALINK_CONFIG } from '../deps.ts';
+import { TTS_CLIP_REQUESTER_ID } from '../requester.ts';
 import type { PanelLyricFrame } from './lyricCues.ts';
 import { PlayerNotifier } from './playerNotifier.ts';
 vi.mock('../../../../services/guildSettings/channels.ts', async (orig) => ({
@@ -220,6 +221,20 @@ describe('non-blocking player notifications', () => {
 		await notifier.onPlayerDestroy(current);
 		await notifier.stop();
 		expect(panel.edit).not.toHaveBeenCalled();
+	});
+
+	it('새 플레이어가 낭독만 하고 있으면 패널을 그릴 사람이 없어서 쉬는 화면으로 바꿔요', async () => {
+		mocks.pinned.mockResolvedValue('channel');
+		const current = player();
+		let live = current;
+		const notifier = new PlayerNotifier({ ...(deps as object), audio: { getPlayer: () => live } } as never);
+		await notifier.sendController(current);
+		const panel = current.controller as unknown as TestMessage;
+		live = player();
+		Object.assign(live.queue.current!, { requester: { id: TTS_CLIP_REQUESTER_ID } });
+		await notifier.onPlayerDestroy(current);
+		await notifier.stop();
+		expect(JSON.stringify(panel.edit.mock.calls.at(-1)![0].components[0].toJSON())).toContain('재생 중인 곡이 없어요');
 	});
 
 	it('고정 패널은 지우지 않고, 하던 수정이 끝난 뒤 쉬는 화면으로 바꿔요', async () => {
@@ -570,6 +585,36 @@ describe('고정 패널 실시간 가사', () => {
 	});
 
 	it.each([
+		['줄이 바뀐 직후 타이머보다 먼저 온', 10_005, 0],
+		['위치를 조금 앞으로 고쳐서 줄을 넘긴', 9_980, 60],
+		['위치를 1.5초 앞으로 고친', 9_000, 1_500]
+	])('%s 5초 갱신에도 그 줄을 빼먹지 않아요', async (_name, at, correction) => {
+		search.mockResolvedValue(answer(lrc([1_000, 6_800, 10_300, 13_800])));
+		const notifier = setup();
+		const { current, seek } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(at);
+		seek(at + correction);
+		notifier.onPlayerUpdate(current);
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(shown().at(-1)?.lyric).toBe('줄 2');
+		await vi.advanceTimersByTimeAsync(4_000);
+		expect(shown().map((view) => view.lyric)).toEqual(['줄 0', '줄 1', '줄 2', '줄 3']);
+	});
+
+	it('패널을 새로 보내는 동안 시작한 줄은 보낸 뒤 바로 보여줘요', async () => {
+		const notifier = setup();
+		const { current } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(9_000);
+		mocks.edits.mockClear();
+		mocks.send.mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve(message('resent')), 1_500)));
+		void notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(1_700);
+		expect(shown().map((view) => view.lyric)).toEqual(['줄 1']);
+	});
+
+	it.each([
 		['느린 노래', 6_500, 48],
 		['보통 노래', 4_000, 55],
 		['빠른 랩', 1_500, 65]
@@ -651,8 +696,11 @@ describe('고정 패널 실시간 가사', () => {
 		await notifier.sendController(second);
 		await vi.advanceTimersByTimeAsync(3_000);
 		mocks.edits.mockClear();
+		mocks.guild.mockClear();
 		await vi.advanceTimersByTimeAsync(3_000);
 		expect(shown().map((view) => view.lyric)).toEqual(['줄 0']);
+		// 플레이어마다 한 번만 그려요. 한 번 그릴 때 설정을 두 번 읽어요.
+		expect(mocks.guild).toHaveBeenCalledTimes(4);
 	});
 
 	it('일반 채널과 가사를 끈 서버와 환경 변수를 끈 봇에서는 가사를 찾지 않아요', async () => {

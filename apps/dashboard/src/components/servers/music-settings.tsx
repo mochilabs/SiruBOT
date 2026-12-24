@@ -144,11 +144,17 @@ function useMusicToggle(
   });
 }
 
-function MusicSettingsPanel({ guildId }: { guildId: string }) {
+interface MusicSettingsProps {
+  guildId: string;
+  /** False while the bot does not show pinned panel lyrics on any server. */
+  panelLyricsEnabled: boolean;
+}
+
+function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps) {
   const panel = useSettingsPanel(guildId, toMusicForm, "음악 재생 설정을 저장했어요.");
   const { patch, saving, form: draft } = panel;
   const { save, settings } = useGuildSettings(guildId);
-  const hasPanel = Boolean(settings?.panelChannelId);
+  const showPanelLyrics = panelLyricsEnabled && Boolean(settings?.panelChannelId);
 
   const controller = useMusicToggle("enableController", "재생 컨트롤러 메시지", "를", draft, panel, save);
   const panelLyrics = useMusicToggle("panelLyrics", "고정 패널 실시간 가사", "를", draft, panel, save);
@@ -180,7 +186,7 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                 description="재생 중에 컨트롤러 메시지를 띄워요."
                 control={<InstantSwitch binding={controller} aria-label="재생 컨트롤러 메시지" />}
               />
-              {hasPanel && (
+              {showPanelLyrics && (
                 <SettingsToggleRow
                   title="고정 패널 실시간 가사"
                   description="고정 패널에 지금 부르는 가사를 보여줘요. 시간이 맞는 가사가 있는 곡에서만 나와요."
@@ -313,6 +319,6 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
   );
 }
 
-export function MusicSettings({ guildId }: { guildId: string }) {
-  return <MusicSettingsPanel guildId={guildId} />;
+export function MusicSettings(props: MusicSettingsProps) {
+  return <MusicSettingsPanel {...props} />;
 }

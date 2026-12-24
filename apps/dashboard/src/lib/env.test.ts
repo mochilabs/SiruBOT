@@ -10,6 +10,7 @@ import {
   getShardManagerEnv,
   getStorageEnv,
   getVoiceServerStatsUrl,
+  isPanelLyricsEnabled,
 } from "./env";
 
 
@@ -33,6 +34,7 @@ type EnvKey =
   | "SHARD_MANAGER_AUTH_KEY"
   | "LAVALINK_STATS_URL"
   | "DASHBOARD_ADMIN_IDS"
+  | "NOTIFIER_PANEL_LYRICS"
   | "REDIS_URL"
   | "DATABASE_URL"
   | "AUTH_SECRET"
@@ -128,6 +130,13 @@ describe("기타 accessor 기본값·폴백", () => {
 
     setEnv("DASHBOARD_ADMIN_IDS", undefined);
     expect(getDashboardAdminIdsRaw()).toBe("");
+  });
+
+  it("NOTIFIER_PANEL_LYRICS는 봇처럼 true일 때만 켜요", () => {
+    for (const [raw, enabled] of [[undefined, false], ["", false], ["1", false], ["false", false], [" TRUE ", true]] as const) {
+      setEnv("NOTIFIER_PANEL_LYRICS", raw);
+      expect(isPanelLyricsEnabled()).toBe(enabled);
+    }
   });
 
   it("AUTH_SECRET 우선, 없으면 NEXTAUTH_SECRET 폴백 (?? — 빈 문자열은 폴백 안 함)", () => {

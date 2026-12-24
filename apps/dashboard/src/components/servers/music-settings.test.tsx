@@ -34,13 +34,13 @@ import { MusicSettings } from "./music-settings";
 
 afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); mocks.panelChannelId = null; });
 
-async function mount() {
+async function mount(panelLyricsEnabled = true) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  await act(async () => { root.render(<MusicSettings guildId="fixture" />); });
+  await act(async () => { root.render(<MusicSettings guildId="fixture" panelLyricsEnabled={panelLyricsEnabled} />); });
   return { host, cleanup: async () => { await act(async () => { root.unmount(); }); host.remove(); } };
 }
 
@@ -68,13 +68,17 @@ describe("음악 설정 화면", () => {
     } finally { await cleanup(); }
   });
 
-  it("고정 패널 가사는 고정 패널이 있을 때만 보이고 바로 저장해요", async () => {
+  it("고정 패널 가사는 봇에서 켰고 고정 패널이 있을 때만 보이고 바로 저장해요", async () => {
     const find = (host: HTMLElement) => host.querySelector<HTMLElement>('[role="switch"][aria-label="고정 패널 실시간 가사"]');
     const without = await mount();
     expect(find(without.host)).toBeNull();
     await without.cleanup();
 
     mocks.panelChannelId = "123456789012345678";
+    const off = await mount(false);
+    expect(find(off.host)).toBeNull();
+    await off.cleanup();
+
     mocks.save.mockResolvedValue({});
     const { host, cleanup } = await mount();
     try {

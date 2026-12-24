@@ -16,6 +16,7 @@ import { AutoEditBudget, planEdit, processEditRate, type EditReason } from './pa
 import { PanelLyrics } from './panelLyrics.ts';
 import { buildIdlePanelView, fetchPinnedPanelMessage, isPinnedPanelChannel, syncPinnedPanel } from './pinnedPanelSync.ts';
 import { lavalinkConfig, type LavalinkDeps } from '../deps.ts';
+import { isTtsClip } from '../requester.ts';
 import { normalizeTrackEncoded } from '../trackEncoded.ts';
 import { thrownCode, thrownMessage, thrownStatus } from '../../../../lib/thrownError.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
@@ -59,6 +60,7 @@ interface ScreenRecord {
 	renderedAt: number;
 	editedAt: number;
 	buttonAt: number;
+	/** 마지막으로 그린 가사 묶음. 몫이 없어 건너뛴 묶음도 여기에 적어요. */
 	cue: number | null;
 	state: DrawnState | null;
 }
@@ -338,7 +340,7 @@ export class PlayerNotifier implements Stoppable {
 	/** 다음 가사까지 한 번짜리 타이머를 걸어요. 5초 갱신마다 다시 맞춰서 시계가 어긋나도 바로잡혀요. */
 	private armLyrics(player: CustomPlayer): void {
 		if (!this.panelLyrics || this.stopped || this.isOrphanPlayer(player)) return;
-		const wait = this.panelLyrics.nextCueInMs(player);
+		const wait = this.panelLyrics.nextCueInMs(player, this.screenOf(player).cue);
 		if (wait === null) this.lyricTimers.clear(player.guildId);
 		else this.lyricTimers.set(player.guildId, () => this.onCue(player), wait + CUE_TIMER_GUARD_MS);
 	}
@@ -388,7 +390,7 @@ export class PlayerNotifier implements Stoppable {
 			// 새로 보낸 메시지도 시간은 최신이지만, 수정 제한과는 따로 세요.
 			lastEditAt: reason === 'progress' ? screen.renderedAt : screen.editedAt,
 			lastButtonAt: screen.buttonAt,
-			nextCueInMs: this.panelLyrics?.nextCueInMs(player) ?? null,
+			nextCueInMs: this.panelLyrics?.nextCueInMs(player, screen.cue) ?? null,
 			debounceMs: this.DEBOUNCE_MS
 		});
 		if (at === null) return;
@@ -492,6 +494,8 @@ export class PlayerNotifier implements Stoppable {
 			}
 			if (message.editable) {
 				if (edit.automatic && view.pinned && !this.mayEditAutomatically(player)) {
+					// 몫이 없어 건너뛴 묶음을 바로 다시 부탁하면 끝없이 돌아요.
+					if (hasListeners(this.deps.client, player)) this.screenOf(player).cue = view.cue;
 					this.armLyrics(player);
 					return;
 				}
@@ -579,8 +583,9 @@ export class PlayerNotifier implements Stoppable {
 		// 이미 나가고 있는 수정이 쉬는 화면을 덮지 않게 같은 줄에 세워요.
 		void this.sendQueue
 			.enqueue(player.guildId, 'idle panel', async () => {
-				// 그 사이 새 플레이어가 곡을 틀었으면 패널은 이미 그 플레이어의 것이에요.
-				if (this.isOrphanPlayer(player) && this.deps.audio.getPlayer(player.guildId)?.queue.current) return;
+				// 그 사이 새 플레이어가 곡을 틀었으면 패널은 이미 그 플레이어의 것이에요. 낭독은 패널을 그리지 않아요.
+				const next = this.isOrphanPlayer(player) ? this.deps.audio.getPlayer(player.guildId)?.queue.current : null;
+				if (next && !isTtsClip(next)) return;
 				const idleView = await buildIdlePanelView(this.deps, this.logger, player.guildId);
 				await panel.edit({ components: [idleView], attachments: [], files: [], flags: [MessageFlags.IsComponentsV2] });
 			})

@@ -85,12 +85,14 @@ export function ServerDashboard({
   guildId,
   manageable,
   guildName,
+  panelLyricsEnabled = false,
   switcher,
   sidebarSwitcher,
 }: {
   guildId: string;
   manageable: boolean;
   guildName: string | null;
+  panelLyricsEnabled?: boolean;
   /** Shown in the navbar on phones. */
   switcher?: React.ReactNode;
   /** Shown atop the feature sidebar on wide screens and atop the feature menu in between. */
@@ -223,7 +225,7 @@ export function ServerDashboard({
       case "assets":
         return <AssetsSettings guildId={guildId} />;
       case "music":
-        return <MusicSettings guildId={guildId} />;
+        return <MusicSettings guildId={guildId} panelLyricsEnabled={panelLyricsEnabled} />;
       case "stats":
         return <ServerStatsTab guildId={guildId} />;
       case "welcome":

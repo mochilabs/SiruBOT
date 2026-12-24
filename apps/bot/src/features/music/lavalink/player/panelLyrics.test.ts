@@ -63,7 +63,7 @@ describe('PanelLyrics', () => {
 		search.mockResolvedValue([lyrics(over)]);
 		const current = await ready();
 		expect(panel.frame(current)).toBeNull();
-		expect(panel.nextCueInMs(current)).toBeNull();
+		expect(panel.nextCueInMs(current, null)).toBeNull();
 		expect(onReady).not.toHaveBeenCalled();
 	});
 
@@ -133,12 +133,13 @@ describe('PanelLyrics', () => {
 
 	it('줄이 시작하기 0.3초 전에 넘기고, 멈추면 기다리지 않아요', async () => {
 		const current = Object.assign(await ready(), { position: 4_000 });
-		expect(panel.nextCueInMs(current)).toBe(5_700);
+		expect(panel.nextCueInMs(current, -1)).toBe(5_700);
 		current.position = 9_700;
+		expect(panel.nextCueInMs(current, -1)).toBe(0);
 		expect(panel.frame(current)?.current).toBe('one');
-		expect(panel.nextCueInMs(current)).toBe(10_000);
+		expect(panel.nextCueInMs(current, 0)).toBe(10_000);
 		current.paused = true;
-		expect(panel.nextCueInMs(current)).toBeNull();
+		expect(panel.nextCueInMs(current, -1)).toBeNull();
 		expect(panel.frame(current)?.current).toBe('one');
 	});
 
@@ -154,10 +155,10 @@ describe('PanelLyrics', () => {
 	it('수정이 3초 넘게 걸리면 30초 쉬고, 그동안 화면에는 남아 있어요', async () => {
 		const current = await ready();
 		panel.onEdited(current, 3_500);
-		expect(panel.nextCueInMs(current)).toBeNull();
+		expect(panel.nextCueInMs(current, null)).toBeNull();
 		expect(panel.frame(current)).not.toBeNull();
 		await vi.advanceTimersByTimeAsync(30_000);
-		expect(panel.nextCueInMs(current)).not.toBeNull();
+		expect(panel.nextCueInMs(current, null)).not.toBeNull();
 	});
 
 	it('권한이 없으면 바로, 다른 실패는 연달아 3번이면 그 곡의 가사를 꺼요', async () => {
