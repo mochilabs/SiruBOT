@@ -212,6 +212,23 @@ describe('parseBoothOg', () => {
 		expect(meta?.url).toBe('https://booth.pm/ko/items/8711621');
 	});
 
+	it.each([
+		[{ priceCurrency: 'JPY', lowPrice: '3300', highPrice: '3300' }, '¥ 3,300'],
+		[{ priceCurrency: 'JPY', lowPrice: '800', highPrice: '1200' }, '¥ 800~1,200'],
+		[{ priceCurrency: 'JPY', price: 0 }, '¥ 0'],
+		[{ priceCurrency: 'USD', price: 5 }, undefined]
+	])('상품 정보의 가격 %j는 %s로 읽어요', (offers, price) => {
+		const product = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Product', offers })}</script>`;
+		expect(parseBoothOg(html + product, 'https://booth.pm/ko/items/8711621')?.price).toBe(price);
+	});
+
+	it('가격 정보가 깨졌으면 빼고, 제목 끝의 사이트 이름은 지워요', () => {
+		const page = html.replace('특별 상품&quot;', '특별 상품 - 가게 - BOOTH') + '<script type="application/ld+json">{oops</script>';
+		const meta = parseBoothOg(page, 'https://booth.pm/ko/items/8711621');
+		expect(meta?.title).toBe('&특별 상품 - 가게');
+		expect(meta).not.toHaveProperty('price');
+	});
+
 	it('title이나 image가 없으면 null이에요', () => {
 		expect(parseBoothOg('<html><meta property="og:title" content="제목만"></html>', 'https://booth.pm/ko/items/1')).toBeNull();
 		expect(parseBoothOg('no meta at all', 'https://booth.pm/ko/items/1')).toBeNull();

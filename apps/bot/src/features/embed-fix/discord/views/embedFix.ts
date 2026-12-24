@@ -1,5 +1,6 @@
 import { createContainer, createThumbnail, emoji, type EmbedFixResult, type EmbedFixSite } from '@sirubot/utils';
 import {
+	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
 	type ContainerBuilder,
@@ -12,15 +13,14 @@ import {
 const CARD_TEXT_MAX = 1_000;
 const CARD_IMAGE_MAX = 10;
 
-const OG_CARD_SITE_HEADERS = {
-	instagram: { label: 'Instagram 게시물', emoji: 'frame' },
-	tiktok: { label: 'TikTok 영상', emoji: 'link' },
-	reddit: { label: 'Reddit 게시물', emoji: 'link' },
-	pixiv: { label: 'Pixiv 작품', emoji: 'frame' },
-	threads: { label: 'Threads 게시물', emoji: 'link' }
+const OG_CARD_SITES = {
+	instagram: { fallbackTitle: 'Instagram 게시물', icon: 'frame' },
+	tiktok: { fallbackTitle: 'TikTok 영상', icon: 'film' },
+	reddit: { fallbackTitle: 'Reddit 게시물', icon: 'speech' },
+	pixiv: { fallbackTitle: 'Pixiv 작품', icon: 'palette' },
+	threads: { fallbackTitle: 'Threads 게시물', icon: 'speech' }
 } as const;
-type OgCardSiteKey = keyof typeof OG_CARD_SITE_HEADERS;
-type OgCardSiteHeader = (typeof OG_CARD_SITE_HEADERS)[OgCardSiteKey];
+type OgCardSiteKey = keyof typeof OG_CARD_SITES;
 
 const SITE_ACCENT_COLORS: Record<EmbedFixSite, string> = {
 	x: '#1DA1F2',
@@ -35,32 +35,19 @@ const SITE_ACCENT_COLORS: Record<EmbedFixSite, string> = {
 export function embedFixCard(result: EmbedFixResult): ContainerBuilder | null {
 	if (result.site === 'x') return buildXCard(result);
 	if (result.site === 'booth') return boothCard(result);
-	const header = OG_CARD_SITE_HEADERS[result.site as OgCardSiteKey];
-	return header ? buildOgCard(result, header) : null;
+	return result.site in OG_CARD_SITES ? buildOgCard(result, result.site) : null;
 }
 
-function buildOgCard(result: EmbedFixResult, header: OgCardSiteHeader): ContainerBuilder | null {
+function buildOgCard(result: EmbedFixResult, site: OgCardSiteKey): ContainerBuilder | null {
 	if (!result.sourceUrl) return null;
-	const container = createContainer(SITE_ACCENT_COLORS[result.site]);
-
-	if (result.title) {
-		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${result.title}`));
-	}
+	const { fallbackTitle, icon } = OG_CARD_SITES[site];
+	const container = createContainer(SITE_ACCENT_COLORS[site]).addTextDisplayComponents(
+		new TextDisplayBuilder().setContent(`### ${emoji(icon)} ${result.title || fallbackTitle}`)
+	);
 	addDescriptionBlock(container, result.description);
 	addTranslationBlock(container, result.translatedTitle, result.translatedDescription);
-	const mediaUrls = [...(result.videoUrl ? [result.videoUrl] : []), ...(result.images ?? [])].slice(0, CARD_IMAGE_MAX);
-	if (mediaUrls.length > 0) {
-		const gallery = new MediaGalleryBuilder();
-		for (const url of mediaUrls) gallery.addItems(new MediaGalleryItemBuilder().setURL(url));
-		container.addMediaGalleryComponents(gallery);
-	}
-
-	container.addSectionComponents(
-		new SectionBuilder()
-			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${emoji(header.emoji)} ${header.label}`))
-			.setButtonAccessory(buildSourceButton(result.sourceUrl))
-	);
-	return container;
+	addImageGallery(container, [...(result.videoUrl ? [result.videoUrl] : []), ...(result.images ?? [])]);
+	return container.addActionRowComponents(sourceRow('원문', result.sourceUrl));
 }
 
 function buildXCard(result: EmbedFixResult): ContainerBuilder | null {
@@ -94,30 +81,28 @@ function buildXCard(result: EmbedFixResult): ContainerBuilder | null {
 	return container;
 }
 
+/** 번역한 제목과 가격을 먼저 보여주고, 원래 제목은 작게 남겨요. */
 export function boothCard(result: EmbedFixResult): ContainerBuilder | null {
 	if (!result.sourceUrl || !result.title) return null;
 	const image = result.images?.[0];
 	const container = createContainer(SITE_ACCENT_COLORS[result.site]);
 
-	const titleComponents = [new TextDisplayBuilder().setContent(`## ${result.title}`)];
+	const heading = new TextDisplayBuilder().setContent(
+		[
+			`### ${emoji('bag')} ${result.translatedTitle || result.title}`,
+			...(result.price ? [`**${result.price}**`] : []),
+			...(result.translatedTitle ? [`-# ${result.title}`] : [])
+		].join('\n')
+	);
 	if (image) {
-		container.addSectionComponents(
-			new SectionBuilder().addTextDisplayComponents(...titleComponents).setThumbnailAccessory(createThumbnail(image))
-		);
+		container.addSectionComponents(new SectionBuilder().addTextDisplayComponents(heading).setThumbnailAccessory(createThumbnail(image)));
 	} else {
-		container.addTextDisplayComponents(...titleComponents);
+		container.addTextDisplayComponents(heading);
 	}
 
-	addDescriptionBlock(container, result.description);
-	addTranslationBlock(container, result.translatedTitle, result.translatedDescription);
-	addImageGallery(container, image ? result.images?.slice(1) : result.images);
-
-	container.addSectionComponents(
-		new SectionBuilder()
-			.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${emoji('link')} BOOTH 상품`))
-			.setButtonAccessory(buildSourceButton(result.sourceUrl))
-	);
-	return container;
+	addDescriptionBlock(container, result.translatedDescription || result.description);
+	addImageGallery(container, result.images?.slice(1));
+	return container.addActionRowComponents(sourceRow('BOOTH에서 보기', result.sourceUrl));
 }
 
 function addDescriptionBlock(container: ContainerBuilder, description: string | undefined): void {
@@ -138,8 +123,15 @@ function addTranslationBlock(container: ContainerBuilder, translatedTitle: strin
 	if (lines.length === 0) return;
 	container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${emoji('globe')} 번역\n${lines.join('\n')}`));
 }
+
 function buildSourceButton(url: string): ButtonBuilder {
 	return new ButtonBuilder().setLabel('원문 보기').setStyle(ButtonStyle.Link).setURL(url);
+}
+
+function sourceRow(label: string, url: string): ActionRowBuilder<ButtonBuilder> {
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(
+		new ButtonBuilder().setLabel(label).setEmoji(emoji('link')).setStyle(ButtonStyle.Link).setURL(url)
+	);
 }
 
 function addImageGallery(container: ContainerBuilder, images: string[] | undefined): void {

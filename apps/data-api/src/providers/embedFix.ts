@@ -270,7 +270,15 @@ export function instagramEmbedFixResult(link: EmbedFixMetadataRequestLink, meta:
 
 export function boothEmbedFixResult(_link: EmbedFixMetadataRequestLink, meta: BoothOgMeta | null): EmbedFixResult {
 	if (!meta) return { site: 'booth', mode: 'skip' };
-	return { site: 'booth', mode: 'card', title: meta.title, description: meta.description, images: [meta.image], sourceUrl: meta.url };
+	return {
+		site: 'booth',
+		mode: 'card',
+		title: meta.title,
+		description: meta.description,
+		...(meta.price ? { price: meta.price } : {}),
+		images: [meta.image],
+		sourceUrl: meta.url
+	};
 }
 
 export function ogEmbedFixResult(link: EmbedFixMetadataRequestLink, meta: OgMeta | null, swappedUrl: string | null): EmbedFixResult {

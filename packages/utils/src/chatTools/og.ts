@@ -1,6 +1,7 @@
 export interface BoothOgMeta {
 	title: string;
 	description: string;
+	price?: string;
 	image: string;
 	url: string;
 }
@@ -68,7 +69,32 @@ export function parseOgMeta(html: string, pageUrl: string): OgMeta | null {
 export function parseBoothOg(html: string, pageUrl: string): BoothOgMeta | null {
 	const meta = parseOgMeta(html, pageUrl);
 	if (!meta || !meta.image) return null;
-	return { title: meta.title, description: meta.description, image: enlargeBoothImage(meta.image), url: meta.url };
+	const price = parseBoothPrice(html);
+	return {
+		title: meta.title.replace(/ - BOOTH$/u, ''),
+		description: meta.description,
+		...(price ? { price } : {}),
+		image: enlargeBoothImage(meta.image),
+		url: meta.url
+	};
+}
+
+/** 값은 상품 페이지의 schema.org 정보에만 있어요. 종류마다 값이 다르면 가장 싼 값과 비싼 값을 함께 보여줘요. */
+function parseBoothPrice(html: string): string | null {
+	const json = html.match(/<script\s+type="application\/ld\+json">([\s\S]*?)<\/script>/iu)?.[1];
+	if (!json) return null;
+	try {
+		const { offers } = JSON.parse(json) as { offers?: { priceCurrency?: unknown; price?: unknown; lowPrice?: unknown; highPrice?: unknown } };
+		if (offers?.priceCurrency !== 'JPY') return null;
+		const yen = (value: unknown) => (/^\d+(?:\.0+)?$/u.test(String(value)) ? Number(value) : null);
+		const low = yen(offers.lowPrice ?? offers.price);
+		if (low === null) return null;
+		const high = yen(offers.highPrice) ?? low;
+		const format = (value: number) => value.toLocaleString('en-US');
+		return low === high ? `¥ ${format(low)}` : `¥ ${format(low)}~${format(high)}`;
+	} catch {
+		return null;
+	}
 }
 
 export interface FxTwitterStatus {
