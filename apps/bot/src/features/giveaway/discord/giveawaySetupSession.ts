@@ -1,21 +1,18 @@
 import { randomUUID } from 'node:crypto';
+import { container } from '@sapphire/framework';
+import { emoji } from '@sirubot/utils';
 import {
-	ActionRowBuilder,
 	MessageFlags,
-	ModalBuilder,
-	TextInputBuilder,
-	TextInputStyle,
 	type ChannelSelectMenuInteraction,
 	type ChatInputCommandInteraction,
 	type MessageComponentInteraction,
+	type ModalBuilder,
 	type ModalSubmitInteraction,
-	type RoleSelectMenuInteraction,
-	type StringSelectMenuInteraction
+	type RoleSelectMenuInteraction
 } from 'discord.js';
-import { emoji } from '@sirubot/utils';
 import { AppError } from '../../../lib/appError.ts';
-import { createComponentSession } from '../../../lib/componentSession.ts';
-import type { GiveawayService } from '../application/giveawayService.ts';
+import { createComponentSession, type ComponentSession } from '../../../lib/componentSession.ts';
+import { expiredScreen } from '../../../lib/expiredScreen.ts';
 import {
 	missingSetupFields,
 	parseSetupDays,
@@ -25,217 +22,147 @@ import {
 	quickDuration,
 	resolveSetupEnd,
 	setupConditions,
+	type GiveawaySetupEnd,
 	type GiveawaySetupState,
 	type SetupParse
 } from '../application/giveawaySetup.ts';
 import { giveawaySetupId } from './customIds.ts';
-import { giveawaySetupView } from './views/giveawaySetupView.ts';
+import { showGiveawayList } from './giveawayPanel.ts';
+import { SETUP_FIELDS, giveawayConditionsView, giveawayDaysModal, giveawayDraftModal, giveawayDraftView } from './views/giveawaySetupView.ts';
 import { giveawayNoticeView } from './views/giveawayViews.ts';
 
 const SESSION_MS = 10 * 60_000;
-const SESSION_IDLE_MS = 5 * 60_000;
-const FORM_MS = 3 * 60_000;
+const FORM_MS = 10 * 60_000;
 
-type PanelInput = StringSelectMenuInteraction | ChannelSelectMenuInteraction | RoleSelectMenuInteraction | MessageComponentInteraction;
+type DraftComponent = MessageComponentInteraction<'cached'>;
 
-interface FormField {
-	id: Parameters<typeof giveawaySetupId.encode>[0] & ('prizeInput' | 'winnersInput' | 'endInput' | 'joinDaysInput' | 'accountDaysInput');
-	label: string;
-	value?: string;
-	placeholder?: string;
-	required: boolean;
-	maxLength: number;
+async function askModal(
+	from: ChatInputCommandInteraction<'cached'> | DraftComponent,
+	build: (formId: string) => ModalBuilder
+): Promise<ModalSubmitInteraction<'cached'> | null> {
+	const formId = giveawaySetupId.encode('form', { formId: randomUUID() });
+	await from.showModal(build(formId));
+	return from.awaitModalSubmit({ time: FORM_MS, filter: (s) => s.user.id === from.user.id && s.customId === formId }).catch(() => null);
 }
 
-export interface GiveawaySetupDeps {
-	giveaways: Pick<GiveawayService, 'start'>;
+function parseEnd(submitted: ModalSubmitInteraction): SetupParse<GiveawaySetupEnd> {
+	const written = submitted.fields.getTextInputValue(SETUP_FIELDS.end);
+	if (written.trim()) return parseSetupEnd(written);
+	const quick = quickDuration(submitted.fields.getStringSelectValues(SETUP_FIELDS.quickEnd)[0] ?? '');
+	return quick ? { ok: true, value: { kind: 'relative', ms: quick.ms } } : { ok: false, message: '마감을 고르거나 적어 주세요.' };
 }
 
-export async function runGiveawaySetupSession(
-	interaction: ChatInputCommandInteraction<'cached'>,
-	state: GiveawaySetupState,
-	deps: GiveawaySetupDeps
-): Promise<void> {
-	const response = await interaction.editReply(giveawaySetupView(state));
-	const guildId = interaction.guildId;
+/** 새 나눔 입력창. 맞게 쓴 칸은 `state`에 남기고, 틀린 칸이 있으면 첫 이유를 함께 돌려줘요. */
+export async function askGiveawayDraft(
+	from: ChatInputCommandInteraction<'cached'> | DraftComponent,
+	state: GiveawaySetupState
+): Promise<{ submitted: ModalSubmitInteraction<'cached'>; problem?: string } | null> {
+	const submitted = await askModal(from, (formId) => giveawayDraftModal(formId, state));
+	if (!submitted) return null;
+	const prize = parseSetupPrize(submitted.fields.getTextInputValue(SETUP_FIELDS.prize));
+	const winners = parseSetupWinners(submitted.fields.getTextInputValue(SETUP_FIELDS.winners));
+	const end = parseEnd(submitted);
+	if (prize.ok) state.prize = prize.value;
+	if (winners.ok) state.winnerCount = winners.value;
+	if (end.ok) state.end = end.value;
+	const failed = [prize, winners, end].find((result) => !result.ok);
+	return { submitted, ...(failed && !failed.ok ? { problem: failed.message } : {}) };
+}
 
-	const notify = (target: PanelInput | ModalSubmitInteraction, message: string) =>
-		target.reply({ ...giveawayNoticeView(message), flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] });
+async function askDays(component: DraftComponent, state: GiveawaySetupState): Promise<void> {
+	const submitted = await askModal(component, (formId) => giveawayDaysModal(formId, state));
+	if (!submitted) return;
+	const join = parseSetupDays(submitted.fields.getTextInputValue(SETUP_FIELDS.joinDays), '가입 일수');
+	const account = parseSetupDays(submitted.fields.getTextInputValue(SETUP_FIELDS.accountDays), '계정 일수');
+	if (join.ok) state.minJoinDays = join.value;
+	if (account.ok) state.minAccountDays = account.value;
+	const failed = [join, account].find((result) => !result.ok);
+	await submitted.deferUpdate();
+	await submitted.editReply(giveawayConditionsView(state, failed && !failed.ok ? failed.message : undefined));
+}
 
-	async function askForm(from: PanelInput, title: string, fields: FormField[]): Promise<ModalSubmitInteraction | null> {
-		const formId = giveawaySetupId.encode('form', { formId: randomUUID() });
-		await from.showModal(
-			new ModalBuilder()
-				.setCustomId(formId)
-				.setTitle(title)
-				.addComponents(
-					fields.map((f) => {
-						const input = new TextInputBuilder()
-							.setCustomId(giveawaySetupId.encode(f.id))
-							.setLabel(f.label)
-							.setStyle(TextInputStyle.Short)
-							.setRequired(f.required)
-							.setMaxLength(f.maxLength);
-						if (f.value) input.setValue(f.value.slice(0, f.maxLength));
-						if (f.placeholder) input.setPlaceholder(f.placeholder);
-						return new ActionRowBuilder<TextInputBuilder>().addComponents(input);
-					})
-				)
-		);
-		return from.awaitModalSubmit({ time: FORM_MS, filter: (s) => s.user.id === interaction.user.id && s.customId === formId }).catch(() => null);
+async function start(component: DraftComponent, state: GiveawaySetupState, session: ComponentSession): Promise<void> {
+	const endsAt = resolveSetupEnd(state.end, new Date());
+	if (missingSetupFields(state).length > 0 || !endsAt || !state.prize) return;
+	await component.deferUpdate();
+	try {
+		await container.giveaways.start({
+			guildId: component.guildId,
+			channelId: state.channelId,
+			userId: component.user.id,
+			prize: state.prize,
+			winnerCount: state.winnerCount,
+			endsAt,
+			conditions: setupConditions(state)
+		});
+	} catch (error) {
+		if (!(error instanceof AppError)) throw error;
+		await component.editReply(giveawayDraftView(state, error.userMessage));
+		return;
 	}
+	session.settle('started');
+	await component.editReply(giveawayNoticeView(`${emoji('success')} 나눔을 열었어요. <#${state.channelId}>에서 확인하세요.`));
+}
 
-	async function applyForm(submitted: ModalSubmitInteraction, apply: () => SetupParse<unknown>[]): Promise<void> {
-		const failed = apply().find((result) => !result.ok);
-		if (failed && !failed.ok) {
-			await notify(submitted, `${emoji('error')} ${failed.message}`);
-			return;
-		}
-		if (submitted.isFromMessage()) await submitted.update(giveawaySetupView(state));
-		else await submitted.deferUpdate();
-	}
+/** defer를 마친 상호작용의 답장에 확인 화면을 띄우고, 시작하거나 취소할 때까지 버튼을 받아요. */
+export async function openGiveawayDraft(surface: ModalSubmitInteraction<'cached'>, state: GiveawaySetupState, problem?: string): Promise<void> {
+	const message = await surface.editReply(giveawayDraftView(state, problem));
+	// @everyone은 모두에게 있는 역할이라 조건으로 두면 의미가 없거나(필요) 전원이 막혀요(제외).
+	const pickedRoles = (component: DraftComponent) =>
+		(component as unknown as RoleSelectMenuInteraction<'cached'>).values.filter((id) => id !== surface.guildId);
 
-	const input = (submitted: ModalSubmitInteraction, id: FormField['id']) => submitted.fields.getTextInputValue(giveawaySetupId.encode(id));
-
-	async function start(button: MessageComponentInteraction, session: { settle(reason?: string): boolean }): Promise<void> {
-		if (missingSetupFields(state).length > 0) return;
-		const endsAt = resolveSetupEnd(state.end, new Date());
-		if (!endsAt || !state.prize) return;
-		await button.deferUpdate();
-		try {
-			await deps.giveaways.start({
-				guildId,
-				channelId: state.channelId,
-				userId: interaction.user.id,
-				prize: state.prize,
-				winnerCount: state.winnerCount,
-				endsAt,
-				conditions: setupConditions(state)
-			});
-		} catch (error) {
-			if (error instanceof AppError) {
-				await button.followUp({ ...giveawayNoticeView(error.userMessage), flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] });
-				return;
-			}
-			throw error;
-		}
-		session.settle('started');
-		await button.editReply(giveawayNoticeView(`${emoji('success')} 나눔을 열었어요. <#${state.channelId}>에서 확인하세요.`));
-	}
-
-	createComponentSession<PanelInput>(response, {
-		owner: { userId: interaction.user.id },
+	createComponentSession<DraftComponent>(message, {
+		owner: { userId: surface.user.id, accept: (component) => giveawaySetupId.decode(component.customId) !== null },
 		time: SESSION_MS,
-		idle: SESSION_IDLE_MS,
+		logger: container.logger,
 		onCollect: async (component, session) => {
-			const decoded = giveawaySetupId.decode(component.customId);
-			if (!decoded) return;
-			const redraw = () => (component as MessageComponentInteraction).update(giveawaySetupView(state));
-			// @everyone은 모두에게 있는 역할이라 조건으로 두면 의미가 없거나(필요) 전원이 막혀요(제외).
-			const roles = (values: readonly string[]) => values.filter((id) => id !== guildId);
-
-			switch (decoded.action) {
-				case 'quick': {
-					const picked = quickDuration((component as StringSelectMenuInteraction).values[0] ?? '');
-					if (picked) state.end = { kind: 'relative', ms: picked.ms };
-					await redraw();
+			switch (giveawaySetupId.decode(component.customId)?.action) {
+				case 'channel':
+					state.channelId = (component as unknown as ChannelSelectMenuInteraction<'cached'>).values[0] ?? state.channelId;
+					await component.update(giveawayDraftView(state));
+					return;
+				case 'edit': {
+					const answer = await askGiveawayDraft(component, state);
+					if (!answer) return;
+					await answer.submitted.deferUpdate();
+					await answer.submitted.editReply(giveawayDraftView(state, answer.problem));
 					return;
 				}
-				case 'channel':
-					state.channelId = (component as ChannelSelectMenuInteraction).values[0] ?? state.channelId;
-					await redraw();
+				case 'conditions':
+					await component.update(giveawayConditionsView(state));
+					return;
+				case 'back':
+					await component.update(giveawayDraftView(state));
 					return;
 				case 'required':
-					state.requiredRoleIds = roles((component as RoleSelectMenuInteraction).values);
-					await redraw();
+					state.requiredRoleIds = pickedRoles(component);
+					await component.update(giveawayConditionsView(state));
 					return;
 				case 'blocked':
-					state.blockedRoleIds = roles((component as RoleSelectMenuInteraction).values);
-					await redraw();
+					state.blockedRoleIds = pickedRoles(component);
+					await component.update(giveawayConditionsView(state));
 					return;
 				case 'match':
 					state.requiredMatch = state.requiredMatch === 'all' ? 'any' : 'all';
-					await redraw();
+					await component.update(giveawayConditionsView(state));
+					return;
+				case 'days':
+					await askDays(component, state);
 					return;
 				case 'cancel':
 					session.settle('cancelled');
-					await (component as MessageComponentInteraction).update(giveawayNoticeView(`${emoji('info')} 나눔 만들기를 취소했어요.`));
+					await component.deferUpdate();
+					await showGiveawayList(component);
 					return;
 				case 'start':
-					await start(component, session);
+					await start(component, state, session);
 					return;
-				case 'prize': {
-					const submitted = await askForm(component, '상품과 당첨자 수', [
-						{ id: 'prizeInput', label: '상품', value: state.prize ?? undefined, required: true, maxLength: 200 },
-						{ id: 'winnersInput', label: '당첨자 수', value: String(state.winnerCount), required: true, maxLength: 2 }
-					]);
-					if (!submitted) return;
-					await applyForm(submitted, () => {
-						const prize = parseSetupPrize(input(submitted, 'prizeInput'));
-						const winners = parseSetupWinners(input(submitted, 'winnersInput'));
-						if (prize.ok && winners.ok) {
-							state.prize = prize.value;
-							state.winnerCount = winners.value;
-						}
-						return [prize, winners];
-					});
-					return;
-				}
-				case 'end': {
-					const submitted = await askForm(component, '마감 직접 입력', [
-						{
-							id: 'endInput',
-							label: '기간 또는 한국 시간 마감시각',
-							placeholder: '30분, 2h, 1d12h 또는 2026-12-25 21:00',
-							required: true,
-							maxLength: 16
-						}
-					]);
-					if (!submitted) return;
-					await applyForm(submitted, () => {
-						const end = parseSetupEnd(input(submitted, 'endInput'));
-						if (end.ok) state.end = end.value;
-						return [end];
-					});
-					return;
-				}
-				case 'days': {
-					const submitted = await askForm(component, '가입·계정 일수 조건', [
-						{
-							id: 'joinDaysInput',
-							label: '서버에 들어온 지 N일 이상 (비우면 조건 없음)',
-							value: state.minJoinDays ? String(state.minJoinDays) : undefined,
-							required: false,
-							maxLength: 4
-						},
-						{
-							id: 'accountDaysInput',
-							label: '계정을 만든 지 N일 이상 (비우면 조건 없음)',
-							value: state.minAccountDays ? String(state.minAccountDays) : undefined,
-							required: false,
-							maxLength: 4
-						}
-					]);
-					if (!submitted) return;
-					await applyForm(submitted, () => {
-						const join = parseSetupDays(input(submitted, 'joinDaysInput'), '가입 일수');
-						const account = parseSetupDays(input(submitted, 'accountDaysInput'), '계정 일수');
-						if (join.ok && account.ok) {
-							state.minJoinDays = join.value;
-							state.minAccountDays = account.value;
-						}
-						return [join, account];
-					});
-					return;
-				}
 				default:
 					return;
 			}
 		},
 		onTimeout: async () => {
-			await interaction
-				.editReply(giveawayNoticeView(`${emoji('info')} 시간이 지나서 나눔 만들기를 닫았어요. 다시 \`/나눔 시작\`을 써 주세요.`))
-				.catch(() => undefined);
+			await surface.editReply({ flags: MessageFlags.IsComponentsV2, components: [expiredScreen('giveaway')] }).catch(() => undefined);
 		}
 	});
 }

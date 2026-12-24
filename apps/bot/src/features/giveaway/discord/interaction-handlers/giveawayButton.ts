@@ -39,7 +39,7 @@ export default class GiveawayButtonHandler extends InteractionHandler {
 
 		switch (result.kind) {
 			case 'entered':
-				await interaction.editReply(giveawayNoticeView(`${emoji('party')} 참여했어요! 결과는 마감 후 발표돼요.`));
+				await interaction.editReply(this.withLeave(decoded.id, `${emoji('party')} 참여했어요! 결과는 마감 뒤에 발표돼요.`));
 				return;
 			case 'closed':
 				await interaction.editReply(giveawayNoticeView(`${emoji('info')} 이미 끝났거나 취소된 나눔이에요.`));
@@ -50,20 +50,16 @@ export default class GiveawayButtonHandler extends InteractionHandler {
 				);
 				return;
 			case 'already':
-				await interaction.editReply({
-					flags: MessageFlags.IsComponentsV2,
-					components: [
-						notice(`${emoji('info')} 이미 참여했어요. 참여를 취소할까요?`).addActionRowComponents(
-							new ActionRowBuilder<ButtonBuilder>().addComponents(
-								new ButtonBuilder()
-									.setCustomId(giveawayId.encode('leave', { id: decoded.id }))
-									.setLabel('참여 취소')
-									.setStyle(ButtonStyle.Danger)
-							)
-						)
-					]
-				});
+				await interaction.editReply(this.withLeave(decoded.id, `${emoji('info')} 이미 참여했어요. 참여를 취소할까요?`));
 				return;
 		}
+	}
+
+	private withLeave(id: string, message: string) {
+		const leave = new ButtonBuilder().setCustomId(giveawayId.encode('leave', { id })).setLabel('참여 취소').setStyle(ButtonStyle.Secondary);
+		return {
+			flags: MessageFlags.IsComponentsV2 as const,
+			components: [notice(message).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(leave))]
+		};
 	}
 }

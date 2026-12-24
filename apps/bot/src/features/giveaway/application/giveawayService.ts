@@ -80,6 +80,11 @@ export interface GiveawaySummary {
 	endsAt: Date;
 }
 
+export interface GiveawayDetail extends GiveawayCardData {
+	channelId: string;
+	endedAt: Date | null;
+}
+
 const ENTRY_CHUNK = 1000;
 
 const toCard = (
@@ -452,6 +457,14 @@ export class GiveawayService implements Stoppable {
 		if (row.messageId) await this.deps.discord.updateCard(row.channelId, row.messageId, card).catch(() => undefined);
 		await this.deps.discord.announce(row.channelId, row.messageId, card, 'reroll', drawn);
 		return { winnerIds: drawn };
+	}
+
+	public async find(guildId: string, giveawayId: string): Promise<GiveawayDetail | null> {
+		const row = await this.deps.db.giveaway.findUnique({ where: { id: giveawayId } });
+		if (!row || row.guildId !== guildId) return null;
+		const conditions = parseGiveawayRequirements(row.requirements)?.conditions ?? [];
+		const entryCount = row.entryCount ?? (await this.deps.db.giveawayEntry.count({ where: { giveawayId } }));
+		return { ...toCard(row, conditions, entryCount), channelId: row.channelId, endedAt: row.endedAt };
 	}
 
 	/** 자동완성용 — 최근 순으로 상태에 맞는 나눔 */

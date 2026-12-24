@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { deliveryId, weatherId } from '../discord/customIds.ts';
 import { gameId } from '../features/games/discord/customIds.ts';
-import { giveawayManageId } from '../features/giveaway/discord/customIds.ts';
+import { giveawayManageId, giveawaySetupId } from '../features/giveaway/discord/customIds.ts';
 import { rolePanelManageId } from '../features/role-panels/discord/customIds.ts';
 import { announceListId } from '../features/scheduled-messages/discord/customIds.ts';
 import { ticketFormId } from '../features/tickets/discord/customIds.ts';
@@ -28,9 +28,10 @@ describe('panel custom id round trips', () => {
 			[weatherId, ['refresh']],
 			[deliveryId, ['refresh']],
 			[gameId, ['ohaasaZodiac']],
-			[giveawayManageId, ['select', 'end', 'cancel']],
+			[giveawayManageId, ['list', 'select', 'create']],
+			[giveawaySetupId, ['channel', 'start', 'edit', 'conditions', 'cancel', 'required', 'blocked', 'match', 'days', 'back']],
 			[rolePanelManageId, ['select', 'list']],
-			[announceListId, ['select', 'delete']],
+			[announceListId, ['list', 'select', 'create']],
 			[ttsDictionaryId, ['remove', 'add', 'prev', 'next', 'home']],
 			[ttsVoiceId, ['select', 'create', 'edit', 'visibility', 'delete', 'list', 'home']],
 			[aiMemoryId, ['open', 'toggle', 'clear', 'forget']],
