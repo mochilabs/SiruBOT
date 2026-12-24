@@ -1,4 +1,4 @@
-import { ApplicationCommandOptionType, type ApplicationCommand } from 'discord.js';
+import { ApplicationCommandOptionType, ApplicationCommandType, type ApplicationCommand } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 import { createBotHelpTool } from './botHelp.ts';
 import type { AiToolCommandInfo, AiToolDeps } from './deps.ts';
@@ -21,12 +21,12 @@ function info(name: string): AiToolCommandInfo {
 	return { name, description: `${name} 설명`, fullCategory: ['일반'], options: {} };
 }
 
-async function run(index: Map<string, ApplicationCommand>) {
+async function run(index: Map<string, ApplicationCommand>, args: Record<string, unknown> = {}) {
 	const deps: Pick<AiToolDeps, 'getCommands' | 'fetchCommandIndex'> = {
 		getCommands: () => [...index.keys()].map((name) => [name, info(name)] as [string, AiToolCommandInfo]),
 		fetchCommandIndex: async () => index
 	};
-	const result = JSON.parse(await createBotHelpTool(deps).execute({}, ctx)) as {
+	const result = JSON.parse(await createBotHelpTool(deps).execute(args, ctx)) as {
 		commands: { name: string; mention: string; subcommands?: { name: string; mention: string }[] }[];
 	};
 	return new Map(result.commands.map((entry) => [entry.name, entry]));
@@ -52,5 +52,24 @@ describe('bot_help mentions', () => {
 		const entry = (await run(new Map([['날씨', weather]]))).get('날씨');
 		expect(entry?.subcommands?.map((sub) => sub.mention)).toEqual(['</날씨 오늘:2>', '</날씨 알림 켜기:2>']);
 		expect(entry?.mention).toBe('</날씨 오늘:2>');
+	});
+});
+
+describe('bot_help 한국어 이름', () => {
+	const index = new Map([
+		['purge', command('purge', '1')],
+		['weather', command('weather', '2')],
+		['Play This', { ...command('Play This', '3'), type: ApplicationCommandType.Message } as ApplicationCommand],
+		['View Profile', { ...command('View Profile', '4'), type: ApplicationCommandType.User } as ApplicationCommand]
+	]);
+
+	it('한국어 명령 이름으로 찾아요', async () => {
+		expect([...(await run(index, { query: '청소' })).keys()]).toEqual(['purge']);
+	});
+
+	it('오른쪽 클릭 메뉴는 누를 수 없는 멘션 대신 한국어 메뉴 이름으로 알려요', async () => {
+		const entries = await run(index);
+		expect(entries.get('Play This')?.mention).toBe('메시지 메뉴 "이 노래 재생"');
+		expect(entries.get('View Profile')?.mention).toBe('멤버 메뉴 "프로필 보기"');
 	});
 });

@@ -15,12 +15,12 @@ export async function fetchCommandIndex(guildId?: string | null): Promise<Map<st
 		if (!application) return cached?.commands ?? new Map();
 
 		const map = new Map<string, ApplicationCommand>();
-		const globalCommands = await application.commands.fetch();
+		const globalCommands = await application.commands.fetch({ withLocalizations: true });
 		globalCommands.forEach((command) => map.set(command.name, command));
 
 		if (guildId) {
 			const guild = await container.client.guilds.fetch(guildId).catch(() => null);
-			const guildCommands = await guild?.commands.fetch().catch(() => null);
+			const guildCommands = await guild?.commands.fetch({ withLocalizations: true }).catch(() => null);
 			guildCommands?.forEach((command) => map.set(command.name, command));
 		}
 

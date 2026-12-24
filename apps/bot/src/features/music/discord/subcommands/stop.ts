@@ -9,8 +9,8 @@ import { actorFromMember } from '../../application/actor.ts';
 
 export const name = 'stop';
 export const ko = COMMAND_NAMES.stop;
-export const description = '대기열을 정리하고 노래를 멈춰요.';
-export const descriptionEn = 'Clear the queue and stop playing.';
+export const description = '재생을 멈추고 음성 채널에서 나가요.';
+export const descriptionEn = 'Stop playing and leave the voice channel.';
 export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
 
 export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {

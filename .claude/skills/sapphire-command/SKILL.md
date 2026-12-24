@@ -50,8 +50,13 @@ export class CommandNameCommand extends Command {
 - Autocomplete: `autocompleteRun(interaction)` → `interaction.respond([{ name, value }])`, max 25 choices, names ≤100 chars.
 - Components V2: `MessageFlags.IsComponentsV2`, `ContainerBuilder`/`TextDisplayBuilder`, `DEFAULT_COLOR` from `@sirubot/utils` (see component-view skill).
 
-### Subcommand pattern (main pattern)
-Subcommand logic lives in `apps/bot/src/features/music/discord/subcommands/*.ts` (or `apps/bot/src/discord/subcommands/*.ts`), exporting `name` / `ko` / `description` / `preconditions` / `build(sub)` / `run(interaction)`. Command keeps a `SUBCOMMANDS` array, registers each entry in `registerApplicationCommands`, and routes + runs each subcommand's preconditions via `runSubcommandPreconditions` (`lib/subcommandDispatcher.ts`, wraps `PreconditionContainerArray`) in `chatInputRun` — see `features/music/discord/commands/music.ts` and `discord/commands/info.ts`. Add new subcommands as a `subcommands/` module + one array entry; don't create a separate top-level command unless it stands alone.
+### Commands open screens (main pattern)
+No subcommands and no True/False options: a command does one thing or opens a screen, and the rest are buttons, menus and modals there. `lib/commandRegistrationCollector.test.ts` pins every registered command, its options, Korean names and default permissions. The command file only registers and calls the feature's `open*` function (`features/games/discord/commands/game.ts` calls `openGamePicker`), so help buttons can open the same screen. A button that stands in for a command calls `assertCommandUsable(interaction, '<command>')` (`lib/commandChannelAccess.ts`) for the module switch and the command channel limit.
+
+`/재생`, `/건너뛰기` and `/정지` keep their logic in `features/music/discord/subcommands/*.ts` and run its `preconditions` with `runSubcommandPreconditions` (`lib/subcommandDispatcher.ts`). The other `subcommands/` files are unused leftovers of the old commands; don't add new ones.
+
+### Context menus
+`registry.registerContextMenuCommand` with an English piece name and the Korean name from `CONTEXT_MENU_NAMES`; implement `contextMenuRun` (`features/music/discord/commands/playThis.ts`). List the piece name in `BOT_MODULES` like any command: gates, usage counts and help use it.
 
 ### Container services
 `audioService` (playback), `guildService` (settings, 60s TTL cache), `trackService`, `playlistService`, `mixerService` (Lavalink filters/gapless preload), `tempVoiceService` (create/delete/ownership/marker, `features/temp-voice/application/`), `aiMemoryService` (Prisma only, `features/ai-chat/application/`), `aiChat` (AI chat entry points, `features/ai-chat/application/`), `ttsService`/`chatTtsService`/`ttsUserSettings`/`ttsPronunciation` (`features/tts/application/`), `dataApi` (data-api image rendering and uploads), `webhookRelay`, `music` (playback control use cases, `features/music/application/`), `ticketService`/`rolePanelService`/`gameRecords`/`customCommandStore`/`customSlashRegistry`/`memberGreetingService` (feature application services built with deps in `setupServices`), `redisStore` (queue/player/session stores, pendingWrites journal), `playerNotifier` (controller embed), `lavalinkHandler` (node/track handler registry, `cleanup()` at shutdown), `appEmojiManager`, the shared Redis subscription (`container.redisSubscribers`; responders and listeners under `features/*/inbound/`), `audio` (LavalinkManager).
@@ -82,6 +87,6 @@ General: `OwnerOnly` (OWNERS env), `ManageGuild`.
 ### Attaching — order is a fragile contract, run in array order
 Common audio chain, in order:
 `NodeAvailable, VoiceConnected, SameVoiceChannel, MemberListenable`
-- Subcommand-level `export const preconditions` (main path; `music.ts` `chatInputRun` runs each via `runSubcommandPreconditions`, e.g. `subcommands/play.ts`).
-- Command-level `preconditions` in `@ApplyOptions` — few commands: `nowplaying.ts` (`NodeAvailable, SongPlaying`).
+- `export const preconditions` next to the logic, run with `runSubcommandPreconditions` (`subcommands/skip.ts`, `subcommands/stop.ts`).
+- Command-level `preconditions` in `@ApplyOptions`: `music.ts` (`NodeAvailable`), `settings.ts` (`ManageGuild`), `development/dev.ts` (`OwnerOnly`).
 If any fails, the command is blocked.

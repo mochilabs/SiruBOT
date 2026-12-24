@@ -3,6 +3,7 @@ import { COMMAND_NAMES, CONTEXT_MENU_NAMES } from '@sirubot/utils/commandNames';
 import {
 	ApplicationCommandOptionType,
 	ApplicationCommandType,
+	PermissionFlagsBits,
 	type RESTPostAPIChatInputApplicationCommandsJSONBody,
 	type RESTPostAPIContextMenuApplicationCommandsJSONBody
 } from 'discord.js';
@@ -162,6 +163,26 @@ describe('등록 명령 목록 고정 (23 전역 슬래시 + 3 오른쪽 클릭 
 			Object.fromEntries(entries.filter((entry) => entry.kind === kind).map((entry) => [entry.name, entry.raw.name_localizations?.ko]));
 		expect(registered('chatInput')).toEqual(COMMAND_NAMES);
 		expect(registered('contextMenu')).toEqual(CONTEXT_MENU_NAMES);
+	});
+
+	it('관리 명령 네 개만 기본 권한으로 숨겨요', () => {
+		const hidden = entries.flatMap(({ name, raw }) => (raw.default_member_permissions ? [[name, raw.default_member_permissions]] : []));
+		expect(Object.fromEntries(hidden)).toEqual({
+			announce: String(PermissionFlagsBits.ManageGuild),
+			giveaway: String(PermissionFlagsBits.ManageGuild),
+			settings: String(PermissionFlagsBits.ManageGuild),
+			purge: String(PermissionFlagsBits.ManageMessages)
+		});
+	});
+
+	it('/청소 종류는 세 가지 중 하나만 골라요', () => {
+		const purge = entries.find(({ name }) => name === 'purge')!.raw as RESTPostAPIChatInputApplicationCommandsJSONBody;
+		const kind = purge.options!.find(({ name }) => name === 'kind') as { choices: { name_localizations: { ko: string }; value: string }[] };
+		expect(kind.choices.map(({ name_localizations: { ko }, value }) => [ko, value])).toEqual([
+			['시루가 보낸 메시지', 'bot'],
+			['첨부파일 있는 메시지', 'attachment'],
+			['링크 있는 메시지', 'link']
+		]);
 	});
 
 	it('하위 명령과 불리언 옵션이 없고, 설명 길이가 디스코드 제한(100자) 안이에요', () => {

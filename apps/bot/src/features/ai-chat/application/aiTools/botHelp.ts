@@ -1,3 +1,4 @@
+import { COMMAND_NAMES, CONTEXT_MENU_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationCommandOptionType, ApplicationCommandType, type ApplicationCommand } from 'discord.js';
 import { commandMention, subcommandMention } from '../../../../lib/commandMention.ts';
 import type { AiToolDeps } from './deps.ts';
@@ -12,6 +13,8 @@ interface CommandEntry {
 	subcommands?: { name: string; mention: string; description: string }[];
 	permissions?: string[];
 }
+
+const KOREAN_NAMES: Readonly<Record<string, string>> = { ...COMMAND_NAMES, ...CONTEXT_MENU_NAMES };
 
 function describeOptions(command: ApplicationCommand): string[] {
 	const lines: string[] = [];
@@ -76,13 +79,13 @@ export function createBotHelpTool(deps: Pick<AiToolDeps, 'getCommands' | 'fetchC
 				if (Array.isArray(preconditions) && preconditions.includes('OwnerOnly')) continue;
 
 				const category = cmd.fullCategory.join(' / ');
-				const description = cmd.description;
-				if (query && !`${cmd.name} ${description} ${category}`.toLowerCase().includes(query)) continue;
-
 				const registered = index.get(cmd.name);
+				const koName = KOREAN_NAMES[cmd.name] ?? cmd.name;
+				const description = registered?.descriptionLocalizations?.ko ?? cmd.description;
+				if (query && !`${cmd.name} ${koName} ${description} ${category}`.toLowerCase().includes(query)) continue;
+
 				const isContextMenu =
 					registered?.type === ApplicationCommandType.Message || registered?.type === ApplicationCommandType.User || cmd.name.includes(' ');
-				const koName = registered?.nameLocalizations?.ko ?? cmd.name;
 				const mention = isContextMenu
 					? `${registered?.type === ApplicationCommandType.User ? '멤버' : '메시지'} 메뉴 "${koName}"`
 					: commandMention(cmd.name, index);
