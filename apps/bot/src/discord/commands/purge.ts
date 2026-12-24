@@ -1,6 +1,7 @@
 import { notice } from '../../lib/notice.ts';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { findMessagesToPurge, MAX_AGE_MS, type PurgeFilter } from '../utils/purgeMessages.ts';
@@ -23,7 +24,7 @@ export class PurgeCommand extends Command {
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '청소' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.purge })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '최근 14일 이내의 메시지를 확인한 뒤 삭제해요.' })
 				.addIntegerOption((option) =>

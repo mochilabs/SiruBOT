@@ -2,6 +2,7 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { normalizeTrackingNumber } from '@sirubot/utils/delivery';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { searchDeliveryCarriers } from '../../services/dataApiClient.ts';
 import { showDelivery } from '../deliveryCard.ts';
@@ -21,7 +22,7 @@ export class DeliveryCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '택배' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.delivery })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '택배 배송 상태를 조회해요.' })
 				.addStringOption((option) =>

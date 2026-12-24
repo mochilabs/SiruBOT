@@ -1,5 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { openBotInfo } from '../help/botInfoScreen.ts';
 
@@ -16,7 +17,7 @@ export class PingCommand extends Command {
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
 				.setDescription(this.description)
-				.setNameLocalizations({ ko: '핑' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.ping })
 				.setDescriptionLocalizations({ ko: '봇과 각 구간의 연결 상태를 보여줘요.' });
 		});
 	}

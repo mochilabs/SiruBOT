@@ -17,7 +17,7 @@ export interface MemoryChange {
 
 function memoryFooter({ memoryUpdated, memoryForgotten, memoryNotice }: MemoryChange): string | null {
 	if (memoryNotice) {
-		return `-# ${emoji('robot')} 이 대화에서 새로 기억한 게 있어요. ${commandCode('privacyView')}에서 보고, 지우거나 끌 수 있어요.`;
+		return `-# ${emoji('robot')} 이 대화에서 새로 기억한 게 있어요. ${commandCode('privacy')}에서 보고, 지우거나 끌 수 있어요.`;
 	}
 	if (memoryForgotten) return `-# ${emoji('trash')} 기억을 지웠어요.`;
 	return memoryUpdated ? `-# ${emoji('robot')} 새로 기억했어요.` : null;

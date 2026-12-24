@@ -88,7 +88,7 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 		const startViewSession = (): void => {
 			createComponentSession(message, {
 				time: 10 * 60 * 1000,
-				owner: { userId: interaction.user.id, command: commandLabel('musicLyrics') },
+				owner: { userId: interaction.user.id, command: commandLabel('music') },
 				logger: container.logger,
 				onCollect: async (button, session) => {
 					if (button.customId === LYRICS_BUTTON_IDS.live && liveLines) {

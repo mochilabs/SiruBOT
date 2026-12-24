@@ -1,4 +1,4 @@
-type JosaPair = '을/를' | '이/가' | '과/와' | '은/는' | '으로/로';
+export type JosaPair = '을/를' | '이/가' | '과/와' | '은/는' | '으로/로';
 
 const DIGITS_WITH_FINAL = new Set(['0', '1', '3', '6', '7', '8']);
 const DIGITS_WITH_RIEUL = new Set(['1', '7', '8']);

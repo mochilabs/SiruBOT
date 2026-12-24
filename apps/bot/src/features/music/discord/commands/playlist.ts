@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { openPlaylists } from '../musicScreens.ts';
@@ -12,7 +13,7 @@ export class PlaylistCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '플레이리스트' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.playlist })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '내 플레이리스트와 즐겨찾기를 열어요.' })
 		);

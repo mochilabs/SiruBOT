@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
+import { CONTEXT_MENU_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationCommandType, ApplicationIntegrationType, type MessageContextMenuCommandInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { preprocessTtsMessage, TTS_CLIP_MAX_CHARS } from '../../application/chatTts.ts';
@@ -18,7 +19,7 @@ export class ReadAloudCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName('Read Aloud')
-				.setNameLocalizations({ ko: '소리 내어 읽기' })
+				.setNameLocalizations({ ko: CONTEXT_MENU_NAMES['Read Aloud'] })
 				.setType(ApplicationCommandType.Message)
 		);
 	}

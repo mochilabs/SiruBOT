@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction } from 'discord.js';
 import { clipChoiceName } from '../../lib/autocomplete.ts';
 import { showWeather } from '../weatherCard.ts';
@@ -35,7 +36,7 @@ export class WeatherCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '날씨' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.weather })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '지금 날씨와 오늘, 내일, 이번 주 예보를 보여줘요.' })
 				.addStringOption((option) =>

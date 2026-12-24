@@ -178,7 +178,7 @@ export async function runEmojiMakerSession(
 				picker.guild,
 				image,
 				name,
-				`${interaction.user.username} 님이 ${commandLabel('emojimaker')}로 등록`
+				`${interaction.user.username} 님이 ${commandLabel('emojimaker', '으로/로')} 등록`
 			);
 			if (images[index] === image) state.registered.set(index, markup);
 			await submitted.editReply({
@@ -199,7 +199,7 @@ export async function runEmojiMakerSession(
 		if (rerolls >= REROLL_LIMIT)
 			return replyNotice(
 				component,
-				`${emoji('error')} 다시 그리기는 한 번에 ${REROLL_LIMIT}번까지예요. 마음에 드는 후보가 없으면 ${commandCode('emojimaker')}로 새로 시작해 주세요.`
+				`${emoji('error')} 다시 그리기는 한 번에 ${REROLL_LIMIT}번까지예요. 마음에 드는 후보가 없으면 ${commandCode('emojimaker', '으로/로')} 새로 시작해 주세요.`
 			);
 		// 응답을 기다리는 사이 한 번 더 눌러도 다시 그리기가 겹치지 않게 먼저 잠가요.
 		drawing = true;

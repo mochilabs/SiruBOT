@@ -1,5 +1,7 @@
 import { createContainer, emoji } from '@sirubot/utils';
+import { CONTEXT_MENU_NAMES } from '@sirubot/utils/commandNames';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type ContainerBuilder } from 'discord.js';
+import { commandCode, commandLabel } from '../../lib/commandMention.ts';
 import { helpId } from '../customIds.ts';
 
 /** 명령어 교체 뒤 4주 동안만 두는 안내 화면이에요. 4주 뒤 이 파일과 호출 두 곳만 지우면 돼요. */
@@ -12,16 +14,16 @@ const CHANGED_LINES = [
 	`### ${emoji('clipboard')} 바뀐 명령 보기`,
 	'하위 명령을 없애고, 자주 쓰는 명령과 화면 버튼으로 정리했어요.',
 	'',
-	'- `/음악 필터, 가사, 시간이동, 추천, 재생기록` → `/음악` 또는 `/현재곡`의 **더 보기**',
-	'- `/즐겨찾기 *` → `/플레이리스트` 또는 플레이어의 ❤️',
-	'- `/tts 켜기, 끄기, 발음*, 음성*` → `/tts` 화면 안의 버튼',
-	'- `/tts 말하기` → `/말하기` 또는 메시지 오른쪽 클릭 **소리 내어 읽기**',
-	'- `/오하아사` → `/운세`',
-	'- `/주사위, /가위바위보, /숫자맞히기` → `/게임`',
-	'- `/아바타` → `/프로필` → **아바타 크게 보기**',
-	'- `/정보, /초대` → `/도움말` 메뉴의 **봇 정보와 초대** (`/핑`은 그대로 공개)',
-	'- `/역할패널 *, /티켓 패널` → `/설정` 안의 메뉴',
-	'- `/날씨 오늘, 내일, 이번주` → `/날씨 위치` 화면의 날짜 버튼'
+	`- \`/음악 필터, 가사, 시간이동, 추천, 재생기록\` → ${commandCode('music')} 또는 ${commandCode('nowplaying')}의 **더 보기**`,
+	`- \`/즐겨찾기 *\` → ${commandCode('playlist')} 또는 플레이어의 ❤️`,
+	`- \`/tts 켜기, 끄기, 발음*, 음성*\` → ${commandCode('tts')} 화면 안의 버튼`,
+	`- \`/tts 말하기\` → ${commandCode('say')} 또는 메시지 오른쪽 클릭 **${CONTEXT_MENU_NAMES['Read Aloud']}**`,
+	`- \`/오하아사\` → ${commandCode('horoscope')}`,
+	`- \`/주사위, /가위바위보, /숫자맞히기\` → ${commandCode('game')}`,
+	`- \`/아바타\` → ${commandCode('profile')} → **아바타 크게 보기**`,
+	`- \`/정보, /초대\` → ${commandCode('help')} 메뉴의 **봇 정보와 초대** (${commandCode('ping', '은/는')} 그대로 공개)`,
+	`- \`/역할패널 *, /티켓 패널\` → ${commandCode('settings')} 안의 메뉴`,
+	`- \`/날씨 오늘, 내일, 이번주\` → \`${commandLabel('weather')} 위치\` 화면의 날짜 버튼`
 ];
 
 export function changedCommandsView(): ContainerBuilder {

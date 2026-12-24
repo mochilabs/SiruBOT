@@ -36,7 +36,7 @@ function statusLines(state: EmojiMakerViewState): string[] {
 	if (state.registered.size > 0) lines.push(`${emoji('success')} 등록한 이모지: ${[...state.registered.values()].join(' ')}`);
 	if (state.feedback) lines.push(state.feedback);
 	if (state.expired) {
-		lines.push(`-# 시간이 지나 버튼을 닫았어요. 새로 만들려면 ${commandCode('emojimaker')}를 다시 써 주세요`);
+		lines.push(`-# 시간이 지나 버튼을 닫았어요. 새로 만들려면 ${commandCode('emojimaker', '을/를')} 다시 써 주세요`);
 	} else {
 		if (state.registered.size < state.candidateCount) lines.push('마음에 드는 번호를 누르면 서버 이모지로 등록해요.');
 		lines.push('-# 등록하려면 서버 이모지 관리 권한이 필요해요, 5분 동안 쓸 수 있어요');

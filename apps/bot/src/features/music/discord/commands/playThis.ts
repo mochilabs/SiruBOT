@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
+import { CONTEXT_MENU_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationCommandType, ApplicationIntegrationType, type MessageContextMenuCommandInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { extractPlayableQuery, requestPlay } from '../utils/playRequest.ts';
@@ -17,7 +18,7 @@ export class PlayThisCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName('Play This')
-				.setNameLocalizations({ ko: '이 노래 재생' })
+				.setNameLocalizations({ ko: CONTEXT_MENU_NAMES['Play This'] })
 				.setType(ApplicationCommandType.Message)
 		);
 	}

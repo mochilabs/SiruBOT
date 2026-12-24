@@ -264,7 +264,7 @@ export class ScheduledMessageService {
 			`- 예정 시각: ${formatKstDateTime(job.runAt)} (${describeRecurrence(payload.recurrence)})`,
 			`- 이유: ${reason}`,
 			`- 내용: ${snippet}`,
-			`채널 권한을 고친 뒤 ${commandLabel('announceCreate')}로 다시 예약해 주세요.` +
+			`채널 권한을 고친 뒤 ${commandLabel('announce', '으로/로')} 다시 예약해 주세요.` +
 				(payload.recurrence ? ' 반복 예약은 다음 회차에 다시 시도해요.' : '')
 		].join('\n');
 		const delivered = await this.deps.discord.notifyCreator(job.createdBy, job.guildId, text).catch(() => false);

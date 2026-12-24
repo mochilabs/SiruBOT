@@ -1,47 +1,16 @@
+import { COMMAND_NAMES, type CommandName } from '@sirubot/utils/commandNames';
 import type { ApplicationCommand } from 'discord.js';
+import { josa, type JosaPair } from './josa.ts';
 
-/** 사용자에게 보이는 슬래시 명령어 표시 이름표 — 이름이 바뀔 때 여기 한 곳만 고쳐요. */
-export const COMMAND_NAMES = {
-	play: '재생',
-	music: '음악',
-	nowplaying: '현재곡',
-	skip: '건너뛰기',
-	stop: '정지',
-	queue: '대기열',
-	playlist: '플레이리스트',
-	musicResume: '음악',
-	musicSearch: '재생',
-	musicLyrics: '음악',
-	say: '말하기',
-	tts: 'tts',
-	profile: '프로필',
-	checkin: '출석',
-	horoscope: '운세',
-	game: '게임',
-	weather: '날씨',
-	delivery: '택배',
-	emojimaker: '이모지만들기',
-	help: '도움말',
-	ping: '핑',
-	privacy: '개인정보',
-	privacyView: '개인정보',
-	settings: '설정',
-	giveaway: '나눔',
-	announce: '공지',
-	announceCreate: '공지',
-	purge: '청소',
-	ticketPanel: '설정',
-	dev: '개발'
-} as const;
-
-export type CommandNameKey = keyof typeof COMMAND_NAMES;
-
-export function commandLabel(key: CommandNameKey): string {
-	return `/${COMMAND_NAMES[key]}`;
+/** 누를 수 있는 멘션을 넣을 수 없는 문구에 써요. 조사를 함께 넘기면 이름이 바뀌어도 맞는 조사가 붙어요. */
+export function commandLabel(name: CommandName, particle?: JosaPair): string {
+	const label = `/${COMMAND_NAMES[name]}`;
+	return particle ? `${label}${josa(label, particle)}` : label;
 }
 
-export function commandCode(key: CommandNameKey): string {
-	return `\`/${COMMAND_NAMES[key]}\``;
+export function commandCode(name: CommandName, particle?: JosaPair): string {
+	const label = commandLabel(name);
+	return `\`${label}\`${particle ? josa(label, particle) : ''}`;
 }
 
 export function commandMention(name: string, index: ReadonlyMap<string, ApplicationCommand>): string {

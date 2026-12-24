@@ -135,7 +135,7 @@ export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<
 			await access.authorize(actor);
 			const player = getPlayer(actor.guildId);
 			if (!player || (!player.queue.current && player.queue.tracks.length === 0)) {
-				throw new AppError('not_found', `${emoji('error')} 이어 재생할 곡이 없어요. ${commandLabel('play')}으로 곡을 추가해 주세요.`, {
+				throw new AppError('not_found', `${emoji('error')} 이어 재생할 곡이 없어요. ${commandLabel('play', '으로/로')} 곡을 추가해 주세요.`, {
 					ephemeral: true
 				});
 			}

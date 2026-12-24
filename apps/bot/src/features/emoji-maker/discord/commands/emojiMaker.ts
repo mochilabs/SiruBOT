@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { openEmojiMaker } from '../emojiMakerForm.ts';
 
@@ -15,7 +16,7 @@ export class EmojiMakerCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '이모지만들기' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.emojimaker })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '설명이나 그림을 넣는 입력창을 열어 서버 이모지를 만들어요.' })
 		);

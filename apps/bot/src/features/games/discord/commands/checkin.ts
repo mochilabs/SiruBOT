@@ -1,5 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { openCheckin } from '../checkinCard.ts';
 
@@ -15,7 +16,7 @@ export class CheckinCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '출석' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.checkin })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '매일 출석 체크를 해요. 연속 출석하면 스트릭이 쌓여요.' });
 		});

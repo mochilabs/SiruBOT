@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { openPlayer } from '../musicScreens.ts';
@@ -18,7 +19,7 @@ export class NowPlayingCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '현재곡' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.nowplaying })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '현재 재생 중인 곡의 정보를 보여줘요.' });
 		});

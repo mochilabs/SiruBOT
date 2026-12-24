@@ -1,5 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { runSubcommandPreconditions } from '../../../../lib/subcommandDispatcher.ts';
 import * as stop from '../subcommands/stop.ts';
@@ -17,7 +18,7 @@ export class StopCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: stop.ko })
+				.setNameLocalizations({ ko: COMMAND_NAMES.stop })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: stop.description });
 		});

@@ -1,4 +1,5 @@
 import { container } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ChatInputCommandInteraction, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import * as view from '../views/stop.ts';
 import { deletePanelNoticeLater } from '../../lavalink/panelNotice.ts';
@@ -7,7 +8,7 @@ import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { actorFromMember } from '../../application/actor.ts';
 
 export const name = 'stop';
-export const ko = '정지';
+export const ko = COMMAND_NAMES.stop;
 export const description = '대기열을 정리하고 노래를 멈춰요.';
 export const descriptionEn = 'Clear the queue and stop playing.';
 export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];

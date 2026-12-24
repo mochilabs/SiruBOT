@@ -26,7 +26,7 @@ export class CommandNameCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName('commandname')
-				.setNameLocalizations({ ko: '...' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.commandname }) // '@sirubot/utils/commandNames'
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ 'en-US': '...', ko: '...' })
 				.addStringOption((o) => o.setName('query').setRequired(true))

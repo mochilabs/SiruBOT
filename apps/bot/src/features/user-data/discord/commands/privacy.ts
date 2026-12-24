@@ -1,5 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, type ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { showPrivacyPanel } from '../privacyPanel.ts';
 
@@ -15,7 +16,7 @@ export class PrivacyCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '개인정보' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.privacy })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '저장된 내 정보를 보고 지워요.' })
 		);

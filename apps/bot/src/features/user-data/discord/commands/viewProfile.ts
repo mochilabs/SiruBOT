@@ -1,5 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { CONTEXT_MENU_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationCommandType, ApplicationIntegrationType, MessageFlags, type UserContextMenuCommandInteraction } from 'discord.js';
 import { showProfileCard } from '../profilePanel.ts';
 
@@ -15,7 +16,7 @@ export class ViewProfileCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName('View Profile')
-				.setNameLocalizations({ ko: '프로필 보기' })
+				.setNameLocalizations({ ko: CONTEXT_MENU_NAMES['View Profile'] })
 				.setType(ApplicationCommandType.User)
 		);
 	}

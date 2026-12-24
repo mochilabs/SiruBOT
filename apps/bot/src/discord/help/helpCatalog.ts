@@ -1,11 +1,16 @@
 import type { AppEmojiFallbackKey } from '@sirubot/utils';
+import { CONTEXT_MENU_NAMES } from '@sirubot/utils/commandNames';
 import type { ApplicationCommand } from 'discord.js';
 import { commandMention, subcommandMention } from '../../lib/commandMention.ts';
+import { josa } from '../../lib/josa.ts';
 import type { HelpTarget } from '../customIds.ts';
 
 export const HELP_SECTION_IDS = ['music', 'voice', 'profile', 'daily', 'admin'] as const;
 export type HelpSectionId = (typeof HELP_SECTION_IDS)[number];
 export type HelpPage = 'home' | HelpSectionId;
+
+const playThis = CONTEXT_MENU_NAMES['Play This'];
+const readAloud = CONTEXT_MENU_NAMES['Read Aloud'];
 
 export interface HelpContext {
 	index: ReadonlyMap<string, ApplicationCommand>;
@@ -68,7 +73,7 @@ export const HELP_SECTIONS: Record<HelpSectionId, HelpSection> = {
 		],
 		note: (ctx) =>
 			ctx.available.has('Play This') || ctx.available.has('play this')
-				? '메시지를 오른쪽 클릭(길게 누르기) → 앱 → **이 노래 재생**으로도 바로 틀어요.'
+				? `메시지를 오른쪽 클릭(길게 누르기) → 앱 → **${playThis}**${josa(playThis, '으로/로')}도 바로 틀어요.`
 				: '',
 		buttons: ['song-search', 'player', 'playlists']
 	},
@@ -82,7 +87,7 @@ export const HELP_SECTIONS: Record<HelpSectionId, HelpSection> = {
 		note: (ctx) =>
 			[
 				ctx.available.has('Read Aloud') || ctx.available.has('read aloud')
-					? '메시지를 오른쪽 클릭 → 앱 → **소리 내어 읽기**로도 읽어요.'
+					? `메시지를 오른쪽 클릭 → 앱 → **${readAloud}**${josa(readAloud, '으로/로')}도 읽어요.`
 					: null,
 				`채널에 쓴 글을 모두 읽게 하려면 서버 관리자가 ${mention('tts', ctx)} → 서버 낭독 설정에서 켜야 해요.`
 			]

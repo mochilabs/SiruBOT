@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { openPlayer } from '../musicScreens.ts';
@@ -18,7 +19,7 @@ export class MusicCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '음악' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.music })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '플레이어를 열어요. 필터, 가사, 시간 이동, 추천도 여기 있어요.' })
 		);

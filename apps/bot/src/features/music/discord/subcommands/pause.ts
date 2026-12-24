@@ -6,7 +6,7 @@ import { actorFromMember } from '../../application/actor.ts';
 
 export const name = 'pause';
 export const ko = '일시정지';
-export const description = `현재 곡을 일시정지해요. 다시 들으려면 ${commandLabel('musicResume')}를 사용해 주세요.`;
+export const description = `현재 곡을 일시정지해요. 다시 들으려면 ${commandLabel('music', '을/를')} 사용해 주세요.`;
 export const descriptionEn = 'Pause the current track.';
 export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
 

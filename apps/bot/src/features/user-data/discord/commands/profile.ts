@@ -1,5 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { showProfileCard } from '../profilePanel.ts';
 
@@ -15,7 +16,7 @@ export class ProfileCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '프로필' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.profile })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '내 카드나 다른 멤버의 카드를 열어요. 생일, 소개, 아바타도 여기서 봐요.' })
 				.addUserOption((option) =>

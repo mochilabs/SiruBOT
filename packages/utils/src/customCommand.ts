@@ -15,7 +15,7 @@ export const CUSTOM_COMMAND_NAME_MAX_LENGTH = 20;
 export const CUSTOM_COMMAND_NAME_PATTERN = /^\S+$/u;
 export const CUSTOM_COMMAND_SLASH_NAME_PATTERN = /^[-_\p{L}\p{N}]{1,32}$/u;
 
-// Keep in sync with top-level global slash commands (ko + en) so custom commands don't shadow them.
+// Superset of COMMAND_NAMES (commandNames.test.ts) plus retired names, so custom commands don't shadow them.
 export const CUSTOM_COMMAND_RESERVED_NAMES = [
 	'도움말',
 	'음악',

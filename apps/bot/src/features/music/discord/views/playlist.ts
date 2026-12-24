@@ -89,7 +89,9 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 	}
 
 	if (!detail)
-		return view.addTextDisplayComponents((text) => text.setContent(`목록을 찾을 수 없어요. ${commandCode('playlist')}로 다시 열어 주세요.`));
+		return view.addTextDisplayComponents((text) =>
+			text.setContent(`목록을 찾을 수 없어요. ${commandCode('playlist', '으로/로')} 다시 열어 주세요.`)
+		);
 	const { playlist, tracks } = detail;
 	if (state.kind === 'delete' || state.kind === 'remove') {
 		const selected = state.kind === 'remove' ? tracks.find((entry) => entry.id === state.entryId) : null;

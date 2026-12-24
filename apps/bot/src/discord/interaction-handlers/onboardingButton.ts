@@ -61,7 +61,7 @@ export class OnboardingButtonHandler extends InteractionHandler {
 
 		if (!interaction.inCachedGuild()) {
 			await interaction.reply({
-				components: [notice(`${emoji('warning')} 서버 채널에서 ${commandCode('settings')}을 입력해 주세요.`)],
+				components: [notice(`${emoji('warning')} 서버 채널에서 ${commandCode('settings', '을/를')} 입력해 주세요.`)],
 				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
 			});
 			return;

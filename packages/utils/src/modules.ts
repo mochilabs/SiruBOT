@@ -1,3 +1,5 @@
+import { COMMAND_NAMES } from './commandNames.js';
+
 export type BotModuleId = 'music' | 'community' | 'ai' | 'fun' | 'utility' | 'admin';
 
 export interface MessageFeature {
@@ -168,7 +170,7 @@ export function messageFeatureModule(featureId: string): BotModuleId | null {
 }
 
 export function moduleDisabledMessage(moduleId: BotModuleId): string {
-	return `이 서버에서는 ${getBotModule(moduleId).label} 기능이 꺼져 있어요. 관리자는 /설정에서 켤 수 있어요.`;
+	return `이 서버에서는 ${getBotModule(moduleId).label} 기능이 꺼져 있어요. 관리자는 /${COMMAND_NAMES.settings}에서 켤 수 있어요.`;
 }
 
 export const USAGE_FEATURE_PREFIXES = ['cmd', 'ns', 'msg', 'playback', 'onboarding'] as const;

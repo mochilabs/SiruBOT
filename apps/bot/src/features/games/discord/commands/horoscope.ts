@@ -1,5 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { openFortune } from '../fortunePanel.ts';
 
@@ -15,7 +16,7 @@ export class HoroscopeCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '운세' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.horoscope })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '등록한 생일로 오늘의 별자리 운세를 보여줘요.' })
 		);

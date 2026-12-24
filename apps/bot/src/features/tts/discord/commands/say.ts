@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { TTS_CLIP_MAX_CHARS } from '../../application/chatTts.ts';
@@ -13,7 +14,7 @@ export class SayCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '말하기' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.say })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '쓴 글을 음성 채널에서 읽어요. 음악이 나오는 중이면 곡 위에 겹쳐요.' })
 				.addStringOption((option) =>

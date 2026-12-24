@@ -1,5 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { openHelp } from '../help/helpScreen.ts';
 
@@ -15,7 +16,7 @@ export class HelpCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '도움말' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.help })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '사용 가능한 명령어 목록을 보여줘요.' });
 		});

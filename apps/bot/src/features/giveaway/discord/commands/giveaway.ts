@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, type ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { assertCanManageGuild } from '../../../../lib/manageGuild.ts';
 import { showGiveawayList } from '../giveawayPanel.ts';
@@ -18,7 +19,7 @@ export class GiveawayCommand extends Command {
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '나눔' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.giveaway })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '나눔 목록을 열어요. 새로 열기, 마감, 다시 뽑기도 여기서 해요.' })
 		);

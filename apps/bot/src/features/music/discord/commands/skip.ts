@@ -1,5 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { runSubcommandPreconditions } from '../../../../lib/subcommandDispatcher.ts';
 import * as skip from '../subcommands/skip.ts';
@@ -17,7 +18,7 @@ export class SkipCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: skip.ko })
+				.setNameLocalizations({ ko: COMMAND_NAMES.skip })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: skip.description });
 		});

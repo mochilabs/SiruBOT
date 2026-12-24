@@ -44,7 +44,7 @@ export function createServerInfoTool(deps: Pick<AiToolDeps, 'db' | 'getClient'>)
 				createdAt: guild.createdAt.toISOString().slice(0, 10),
 				ticketSystem: {
 					enabled: ticketConfig?.enabled ?? false,
-					panelCommand: commandLabel('ticketPanel')
+					panelCommand: commandLabel('settings')
 				}
 			});
 		}

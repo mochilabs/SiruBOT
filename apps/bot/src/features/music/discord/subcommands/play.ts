@@ -1,10 +1,11 @@
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { AutocompleteInteraction, ChatInputCommandInteraction, type SlashCommandOptionsOnlyBuilder, SlashCommandSubcommandBuilder } from 'discord.js';
 import { respondPlayQuery } from '../utils/autocomplete.ts';
 import { requestPlay } from '../utils/playRequest.ts';
 import { isPlaySearchPlatform } from '../views/play.ts';
 
 export const name = 'play';
-export const ko = '재생';
+export const ko = COMMAND_NAMES.play;
 export const description = '음성 채널에서 노래를 재생해요.';
 export const descriptionEn = 'Play a track in your voice channel.';
 /** 막힌 이유와 다시 시도 버튼을 함께 보여주려고 `requestPlay`가 직접 확인해요. */
