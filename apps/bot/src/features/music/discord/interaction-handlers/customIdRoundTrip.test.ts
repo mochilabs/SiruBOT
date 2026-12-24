@@ -193,15 +193,15 @@ describe('audio custom id round trips', () => {
 		expect(claims(button as never, 'filter:reset')).toBe(false);
 	});
 
-	it('renders personal presets in a menu bound to their owner', () => {
+	it('puts personal presets after the built-in ones in one menu bound to their owner', () => {
 		const presets = [{ id: 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e', name: '내 베이스', bands: new Array(10).fill(1) }];
-		const rendered = ids(
-			filterView({
-				state: { toggles: [], eq: new Array(10).fill(0), eqPreset: null },
-				presetOwner: { userId: '123456789012345678', presets }
-			}).toJSON()
-		);
-		expect(rendered.map((id) => filterId.decode(id))).toContainEqual({ action: 'userEq', owner: '123456789012345678' });
+		const view = filterView({
+			state: { toggles: [], eq: new Array(10).fill(0), eqPreset: { kind: 'user', id: presets[0]!.id, name: '내 베이스', modified: false } },
+			presetOwner: { userId: '123456789012345678', presets }
+		}).toJSON();
+		expect(ids(view).map((id) => filterId.decode(id))).toEqual([{ action: 'select' }, { action: 'userEq', owner: '123456789012345678' }]);
+		const values = [...JSON.stringify(view).matchAll(/"value":"([^"]+)"/g)].map((match) => match[1]);
+		expect(values.slice(-2)).toEqual(['live', presets[0]!.id]);
 		const select = new FilterSelectMenuHandler(ctx, ctx);
 		expect(claims(select as never, filterId.encode('userEq', { owner: '123456789012345678' }))).toBe(true);
 	});

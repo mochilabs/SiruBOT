@@ -218,7 +218,7 @@ export class RolePanelService {
 			return { ok: false, reason: `@everyone 역할은 부여할 수 없어요.` };
 		}
 		if (role.managed) {
-			return { ok: false, reason: `봇·통합이 관리하는 역할(${role.name})은 부여할 수 없어요.` };
+			return { ok: false, reason: `봇이나 통합이 관리하는 역할(${role.name})은 부여할 수 없어요.` };
 		}
 
 		const dangerous = dangerousRolePermission(role.permissions.bitfield);

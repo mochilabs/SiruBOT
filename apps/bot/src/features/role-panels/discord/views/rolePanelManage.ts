@@ -28,7 +28,7 @@ export function rolePanelListView(guildId: string, panels: ManagedPanel[], feedb
 		lines(
 			feedback,
 			`### ${emoji('mask')} 역할 패널 (${panels.length})`,
-			...panels.map((panel) => `- **${panel.name}** · 역할 ${panel.buttons.length}개 · ${location(panel)}`),
+			...panels.map((panel) => `- **${panel.name}**, 역할 ${panel.buttons.length}개, ${location(panel)}`),
 			panels.length === 0 ? '아직 역할 패널이 없어요. 대시보드에서 만들어 주세요.' : null
 		)
 	);
@@ -41,7 +41,7 @@ export function rolePanelListView(guildId: string, panels: ManagedPanel[], feedb
 					.addOptions(
 						panels.slice(0, SELECT_MAX).map((panel) => ({
 							label: truncateText(panel.name, 100),
-							description: `역할 ${panel.buttons.length}개 · ${panel.channelId ? '올림' : '아직 안 올림'}`,
+							description: `역할 ${panel.buttons.length}개, ${panel.channelId ? '올림' : '아직 안 올림'}`,
 							value: panel.id
 						}))
 					)
@@ -56,23 +56,28 @@ export function rolePanelListView(guildId: string, panels: ManagedPanel[], feedb
 	);
 }
 
-export function rolePanelDetailView(panel: ManagedPanel, targetChannelId: string, feedback?: string): ContainerBuilder {
+export interface RolePanelDetailProps {
+	panel: ManagedPanel;
+	/** [올리기]를 눌렀을 때 올릴 채널이에요. */
+	targetChannelId: string;
+	currentChannelId: string;
+	feedback?: string;
+}
+
+export function rolePanelDetailView({ panel, targetChannelId, currentChannelId, feedback }: RolePanelDetailProps): ContainerBuilder {
+	const channelSelect = new ChannelSelectMenuBuilder()
+		.setCustomId(rolePanelManageId.encode('channel', { panelId: panel.id }))
+		.setPlaceholder('올릴 채널을 골라요')
+		.setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement);
+	if (targetChannelId !== currentChannelId) channelSelect.setDefaultChannels(targetChannelId);
 	return notice(
 		lines(
 			feedback,
 			`### ${emoji('mask')} ${panel.name}`,
-			`역할 ${panel.buttons.length}개 · ${location(panel)} · 지금까지 ${panel.clickCount}번 눌림`,
-			`올릴 채널: <#${targetChannelId}>`
+			`역할 ${panel.buttons.length}개, ${location(panel)}, 지금까지 ${panel.clickCount}번 눌림`
 		)
 	)
-		.addActionRowComponents(
-			new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
-				new ChannelSelectMenuBuilder()
-					.setCustomId(rolePanelManageId.encode('channel', { panelId: panel.id }))
-					.setPlaceholder('올릴 채널을 골라요')
-					.setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-			)
-		)
+		.addActionRowComponents(new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(channelSelect))
 		.addActionRowComponents(
 			buttons(
 				new ButtonBuilder()
