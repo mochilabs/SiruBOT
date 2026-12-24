@@ -1,83 +1,97 @@
-import { ButtonInteraction, ChatInputCommandInteraction, ComponentType, MessageFlags } from 'discord.js';
+import { ButtonInteraction, ChatInputCommandInteraction, ComponentType, MessageFlags, type GuildMember, type Message } from 'discord.js';
 import { Track } from 'lavalink-client';
 import { container } from '@sapphire/framework';
 import * as view from '../views/skip.ts';
 import { voteSkipId } from '../customIds.ts';
+import { actorFromMember } from '../../application/actor.ts';
+import { AppError } from '../../../../lib/appError.ts';
 import { notice } from '../../../../lib/notice.ts';
-import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
+import { createComponentSession } from '../../../../lib/componentSession.ts';
 
 const VOTE_TIME_MS = 30_000;
 
 export interface ShowVoteSkipOptions {
-	interaction: ChatInputCommandInteraction<'cached'>;
+	/** deferReply를 마친 명령어, 또는 deferUpdate를 마친 버튼이에요. 버튼이면 투표를 새 메시지로 올려요. */
+	interaction: ChatInputCommandInteraction<'cached'> | ButtonInteraction<'cached'>;
 	voteId: string;
 	votes: number;
 	requiredVotes: number;
+	djCanForce: boolean;
 	currentTrack: Track;
 	nextTrack?: Track;
 }
 
+export function listenerIdsOf(member: GuildMember): Set<string> {
+	const members = member.voice.channel?.members.filter(
+		(listener) => !listener.user.bot && listener.voice.selfDeaf === false && listener.voice.serverDeaf === false
+	);
+	return new Set(members?.keys());
+}
+
 export async function showVoteSkip(options: ShowVoteSkipOptions): Promise<void> {
-	const { interaction, voteId, currentTrack, nextTrack } = options;
+	const { interaction, voteId, currentTrack, nextTrack, djCanForce } = options;
 	const customId = voteSkipId.encode('vote', { interactionId: voteId });
+	const forceCustomId = djCanForce ? voteSkipId.encode('force', { interactionId: voteId }) : undefined;
 
-	const render = (votes: number, requiredVotes: number) => view.voteSkip({ requiredVotes, votes, trackToSkip: currentTrack, nextTrack, customId });
+	const render = (votes: number, requiredVotes: number) =>
+		view.voteSkip({ requiredVotes, votes, trackToSkip: currentTrack, nextTrack, customId, forceCustomId });
 
+	let message: Message;
 	try {
-		const payload = {
-			components: [render(options.votes, options.requiredVotes)],
-			flags: [MessageFlags.IsComponentsV2] as const
-		};
-		if (interaction.deferred || interaction.replied) await interaction.editReply(payload);
-		else await interaction.reply(payload);
+		const payload = { components: [render(options.votes, options.requiredVotes)], flags: [MessageFlags.IsComponentsV2] as const };
+		message = interaction.isButton() ? await interaction.followUp(payload) : await interaction.editReply(payload);
 	} catch (error) {
 		container.voteSkip.closeVote(voteId);
 		throw error;
 	}
 
-	const channel = interaction.channel;
-	if (!channel) {
-		container.voteSkip.closeVote(voteId);
-		return;
-	}
-
-	createComponentSession<ButtonInteraction>(channel, {
-		filter: (i) => i.customId === customId,
+	createComponentSession<ButtonInteraction>(message, {
+		filter: (i) => i.customId === customId || i.customId === forceCustomId,
 		componentType: ComponentType.Button,
 		time: VOTE_TIME_MS,
-		onCollect: async (buttonInteraction, session) => {
-			const outcome = await container.voteSkip.castVote(voteId, buttonInteraction.user.id);
+		logger: container.logger,
+		onCollect: async (button, session) => {
+			if (!button.inCachedGuild()) return;
+			const forced = button.customId === forceCustomId;
+			const outcome = await (
+				forced ? container.voteSkip.forceVote(voteId, actorFromMember(button.member)) : container.voteSkip.castVote(voteId, button.user.id)
+			).catch((error: unknown) => {
+				if (error instanceof AppError) return { kind: 'rejected' as const, message: error.message };
+				throw error;
+			});
 			switch (outcome.kind) {
 				case 'closed':
 					// 클릭한 인터랙션을 직접 갱신해야 "상호작용 실패"가 뜨지 않아요.
-					await buttonInteraction.update({ components: [view.alreadySkipped()], flags: [MessageFlags.IsComponentsV2] });
+					await button.update({ components: [view.alreadySkipped()], flags: [MessageFlags.IsComponentsV2] });
 					session.settle();
 					return;
 				case 'rejected':
-					await buttonInteraction.reply({
+					await button.reply({
 						components: [notice(outcome.message)],
 						flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
 					});
 					return;
 				case 'counted':
-					await buttonInteraction.update({
-						components: [render(outcome.votes, outcome.requiredVotes)],
-						flags: [MessageFlags.IsComponentsV2]
-					});
+					await button.update({ components: [render(outcome.votes, outcome.requiredVotes)], flags: [MessageFlags.IsComponentsV2] });
 					return;
 				case 'passed':
-					await buttonInteraction.update({
-						components: [view.trackSkippedByVote({ track: currentTrack, votes: outcome.votes })],
+					await button.update({
+						components: [
+							forced
+								? view.trackSkippedByDj({ track: currentTrack })
+								: view.trackSkippedByVote({ track: currentTrack, votes: outcome.votes })
+						],
 						flags: [MessageFlags.IsComponentsV2]
 					});
 					session.settle();
 					return;
 			}
 		},
-		onTimeout: async (_session: ComponentSession) => {
+		onTimeout: async () => {
 			const summary = container.voteSkip.closeVote(voteId);
 			if (!summary) return;
 			await interaction.editReply({
+				message: message.id,
 				components: [view.voteSkipTimeout({ requiredVotes: summary.requiredVotes, votes: summary.votes })],
 				flags: [MessageFlags.IsComponentsV2]
 			});

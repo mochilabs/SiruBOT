@@ -25,14 +25,12 @@ describe('emojiMakerView', () => {
 		registered: new Map<number, string>()
 	};
 
-	it('renders a gallery, a candidate select and a reroll button the session can decode', () => {
+	it('renders two images per gallery so nothing is cropped, a candidate select and a reroll button the session can decode', () => {
 		const json = emojiMakerView({ ...base, phase: 'active' }).toJSON();
-		const gallery = json.components.find((c) => c.type === 12) as { items: Array<{ media: { url: string } }> };
-		expect(gallery.items.map((i) => i.media.url)).toEqual([
-			'attachment://moji-1.png',
-			'attachment://moji-2.png',
-			'attachment://moji-3.png',
-			'attachment://moji-4.png'
+		const galleries = json.components.filter((c) => c.type === 12) as Array<{ items: Array<{ media: { url: string } }> }>;
+		expect(galleries.map((gallery) => gallery.items.map((i) => i.media.url))).toEqual([
+			['attachment://moji-1.png', 'attachment://moji-2.png'],
+			['attachment://moji-3.png', 'attachment://moji-4.png']
 		]);
 		const select = selectOf(json);
 		expect(mojiId.decode(select.custom_id)).toEqual({ action: 'pick' });

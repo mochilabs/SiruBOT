@@ -109,13 +109,13 @@ export function formatTrack(track: Track, options?: FormatTrackOptions): string 
 	if (showLength) {
 		if (duration) {
 			if (isStream) {
-				lengthStr = ` [${streamString}]`;
+				lengthStr = ` (${streamString})`;
 			} else {
 				const formattedTime = timeType === 'seconds' ? formatTime(duration / 1000) : formatTimeToKorean(duration / 1000);
-				lengthStr = ` [${formattedTime}]`;
+				lengthStr = ` (${formattedTime})`;
 			}
 		} else {
-			lengthStr = ' [N/A]';
+			lengthStr = ' (N/A)';
 		}
 	}
 

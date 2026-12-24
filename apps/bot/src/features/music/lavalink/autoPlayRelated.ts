@@ -155,12 +155,7 @@ export function pickBySimilarity(deps: LavalinkDeps, candidates: Track[], refere
 	return pick.track;
 }
 
-export async function fetchRelatedCandidate(
-	deps: LavalinkDeps,
-	player: CustomPlayer,
-	lastPlayedTrack: Track,
-	extraExcludes: string[] = []
-): Promise<Track | null> {
+async function searchRelatedPool(deps: LavalinkDeps, player: CustomPlayer, lastPlayedTrack: Track): Promise<Track[]> {
 	const RD_PLAYLIST_ID = 'RD' + lastPlayedTrack.info.identifier;
 	const history = player.relatedTrackHistory;
 	history.remember(lastPlayedTrack);
@@ -175,33 +170,63 @@ export async function fetchRelatedCandidate(
 
 		if (searchResult.loadType === 'error' || searchResult.loadType === 'empty') {
 			deps.logger.debug(`Related search failed (${searchResult.loadType}): ${lastPlayedTrack.info.identifier}`);
-			return null;
+			return [];
 		}
-
-		const excludedIdentifiers = new Set<string>(extraExcludes);
-		const queued = new RelatedTrackHistory();
-		if (player.queue.current) queued.remember(player.queue.current);
-		// Only the head of the queue can plausibly play next; scanning a 10k queue here is pure waste.
-		for (const track of player.queue.tracks.slice(0, QUEUE_EXCLUDE_SCAN)) queued.remember(track);
-
-		const availableTracks = searchResult.tracks.filter(
-			(track) => !excludedIdentifiers.has(track.info.identifier) && !history.has(track) && !queued.has(track)
-		);
-
-		if (availableTracks.length > 0) {
-			const selectedTrack = pickBySimilarity(deps, availableTracks, lastPlayedTrack);
-			if (selectedTrack) {
-				player.relatedPicks?.remember(selectedTrack);
-				return selectedTrack;
-			}
-		}
-
-		deps.logger.debug(`No eligible related tracks found for: ${lastPlayedTrack.info.identifier} (candidates: ${searchResult.tracks.length})`);
-		return null;
+		return searchResult.tracks as Track[];
 	} catch (error) {
 		deps.logger.error(`Error fetching related tracks: ${error}`);
-		return null;
+		return [];
 	}
+}
+
+function pickFromPool(
+	deps: LavalinkDeps,
+	player: CustomPlayer,
+	pool: Track[],
+	lastPlayedTrack: Track,
+	excluded: ReadonlySet<string> = new Set()
+): Track | null {
+	const queued = new RelatedTrackHistory();
+	if (player.queue.current) queued.remember(player.queue.current);
+	// Only the head of the queue can plausibly play next; scanning a 10k queue here is pure waste.
+	for (const track of player.queue.tracks.slice(0, QUEUE_EXCLUDE_SCAN)) queued.remember(track);
+
+	const available = pool.filter((track) => !excluded.has(track.info.identifier) && !player.relatedTrackHistory.has(track) && !queued.has(track));
+	const selected = available.length > 0 ? pickBySimilarity(deps, available, lastPlayedTrack) : null;
+	if (selected) player.relatedPicks?.remember(selected);
+	else deps.logger.debug(`No eligible related tracks found for: ${lastPlayedTrack.info.identifier} (candidates: ${pool.length})`);
+	return selected;
+}
+
+export async function fetchRelatedCandidate(deps: LavalinkDeps, player: CustomPlayer, lastPlayedTrack: Track): Promise<Track | null> {
+	return pickFromPool(deps, player, await searchRelatedPool(deps, player, lastPlayedTrack), lastPlayedTrack);
+}
+
+export interface RecommendationQuery {
+	count: number;
+	requester: { id: string; username: string };
+	exclude?: Iterable<string>;
+}
+
+/** Finds tracks without queueing them. Someone asked for these, so they carry that person as requester. */
+export async function findRecommendations(
+	deps: LavalinkDeps,
+	player: CustomPlayer,
+	reference: Track,
+	{ count, requester, exclude = [] }: RecommendationQuery
+): Promise<Track[]> {
+	if (!reference.info.identifier || !isYouTubeSource(reference.info.sourceName)) return [];
+	const pool = await searchRelatedPool(deps, player, reference);
+	const excluded = new Set(exclude);
+	const picked: Track[] = [];
+	while (picked.length < count) {
+		const selected = pickFromPool(deps, player, pool, reference, excluded);
+		if (!selected) break;
+		selected.requester = requester;
+		excluded.add(selected.info.identifier);
+		picked.push(selected);
+	}
+	return picked;
 }
 
 export const queueRelatedUpfront = async (deps: LavalinkDeps, player: CustomPlayer, currentTrack: Track): Promise<Track | null> => {
@@ -247,7 +272,6 @@ export interface ManualRecommendationOptions {
 	enqueue(tracks: Track[]): Promise<unknown>;
 }
 
-/** Someone asked for these tracks, so they carry that person as requester; only automatic picks are hidden and removable. */
 export const addManualRecommendation = async (
 	deps: LavalinkDeps,
 	player: CustomPlayer,
@@ -260,20 +284,7 @@ export const addManualRecommendation = async (
 
 	const referenceEncoded = (reference as { encoded?: unknown }).encoded;
 	const operation = async (): Promise<Track[]> => {
-		if (!reference.info.identifier || !isYouTubeSource(reference.info.sourceName)) return [];
-
-		const picked: Track[] = [];
-		for (let i = 0; i < count; i++) {
-			const selected = await fetchRelatedCandidate(
-				deps,
-				player,
-				reference,
-				picked.map((track) => track.info.identifier)
-			);
-			if (!selected) break;
-			selected.requester = requester;
-			picked.push(selected);
-		}
+		const picked = await findRecommendations(deps, player, reference, { count, requester });
 
 		const activeEncoded = (player.queue.current as { encoded?: unknown } | null)?.encoded;
 		const movedOn = player.queue.current !== null && !isSameEncodedTrack(activeEncoded, referenceEncoded);

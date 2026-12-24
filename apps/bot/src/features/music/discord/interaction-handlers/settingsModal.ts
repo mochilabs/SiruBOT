@@ -1,15 +1,13 @@
 import { ApplyOptions } from '@sapphire/decorators';
-import { emoji, WARN_COLOR } from '@sirubot/utils';
+import { emoji } from '@sirubot/utils';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { MessageFlags, ModalSubmitInteraction } from 'discord.js';
 import { settingsId } from '../customIds.ts';
-import { settingsView, type SettingsMode } from '../views/settings.ts';
+import { renderSettings } from '../settings/render.ts';
 import { applyMixerToPlayer } from '../settings/mixerApply.ts';
-import type { SettingsApplyResult } from '../settings/types.ts';
+import type { SettingsApplyResult, SettingsScreen } from '../settings/types.ts';
 import { checkManageGuild } from '../utils/permissionCheck.ts';
-import { getConfig } from '../../../../lib/config.ts';
 import { errorView } from '../../../../lib/errorView.ts';
-import { notice } from '../../../../lib/notice.ts';
 import * as guildJtc from '../../../../services/guildSettings/jtc.ts';
 import * as guildMixer from '../../../../services/guildSettings/mixer.ts';
 
@@ -41,7 +39,7 @@ export class SettingsModalHandler extends InteractionHandler {
 
 		await interaction.deferUpdate();
 
-		let screen: SettingsMode;
+		let screen: SettingsScreen;
 		let result: SettingsApplyResult = undefined;
 		if (action === 'jtcTemplateModal') {
 			const template = interaction.fields.getTextInputValue(settingsId.encode('jtcTemplateInput')).trim();
@@ -63,25 +61,7 @@ export class SettingsModalHandler extends InteractionHandler {
 			screen = 'audio';
 		}
 
-		const guild = await this.container.guildService.getGuild(interaction.guildId);
-		await interaction.editReply({
-			components: [
-				settingsView(guild, screen, {
-					channelId: interaction.channelId ?? undefined,
-					emptyGraceMs: getConfig().tempVoice.emptyGraceMs
-				})
-			],
-			flags: [MessageFlags.IsComponentsV2],
-			allowedMentions: { roles: [], users: [] }
-		});
-
-		if (result) {
-			await interaction.followUp({
-				flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-				components: [notice(result.notice, result.warn ? WARN_COLOR : undefined)],
-				allowedMentions: { parse: [] }
-			});
-		}
+		await renderSettings(interaction, screen, result ?? undefined);
 	}
 
 	private async replyError(interaction: ModalSubmitInteraction, message: string): Promise<void> {

@@ -14,12 +14,22 @@ export const controllerId = defineCustomId({
 		// 이전/다음 챕터 버튼. 지금은 chapterPick 셀렉트를 그리고, 배포 전에 떠 있던 컨트롤러 버튼을 위해 디코드만 남겨요.
 		chapter: { direction: field.oneOf(['prev', 'next'] as const) },
 		chapterPick: {},
+		chapterMenu: {},
 		volume: { direction: field.oneOf(['up', 'down'] as const) },
 		shuffle: {},
 		undoShuffle: {},
 		autoplay: {},
 		favorite: {},
-		queueView: {}
+		queueView: {},
+		more: {},
+		seekForm: {},
+		seekTime: {},
+		volumeForm: {},
+		volumeMusic: {},
+		volumeTts: {},
+		volumeDuck: {},
+		lyricsForm: {},
+		lyricsQuery: {}
 	}
 });
 
@@ -28,9 +38,20 @@ export const panelId = defineCustomId({
 	version: 1,
 	actions: {
 		recent: {},
-		playlist: {},
-		playlistPick: {}
+		playlist: {}
 	}
+});
+
+export const recommendId = defineCustomId({
+	namespace: 'recommend',
+	version: 1,
+	actions: { pick: {}, all: {}, more: {} }
+});
+
+export const trackSaveId = defineCustomId({
+	namespace: 'track-save',
+	version: 1,
+	actions: { pick: {}, create: {} }
 });
 
 export const filterId = defineCustomId({
@@ -51,7 +72,6 @@ export const settingsId = defineCustomId({
 		toggleRepeat: {},
 		toggleJtc: {},
 		selectSponsorblock: {},
-		resetSponsorblock: {},
 		selectDj: {},
 		removeDj: {},
 		selectText: {},
@@ -70,17 +90,12 @@ export const settingsId = defineCustomId({
 		selectAnnounceMode: {},
 		selectAiMode: {},
 		resetAiHistory: {},
-		toggleEmojiEnlarge: {},
-		toggleQuote: {},
-		toggleEmbedFix: {},
-		toggleFlight: {},
+		selectChatTools: {},
+		openEmbedFix: {},
+		backToChatTools: {},
 		selectCountingChannel: {},
 		disableCounting: {},
 		resetCounting: {},
-		toggleTtsChannel: {},
-		toggleTtsJoin: {},
-		toggleTtsLeave: {},
-		toggleTtsAutoJoin: {},
 		selectEmbedFixSites: {},
 		toggleEmbedFixSuppress: {},
 		selectEmbedFixTranslate: {},
@@ -94,7 +109,7 @@ export const settingsId = defineCustomId({
 export const searchId = defineCustomId({
 	namespace: 'search',
 	version: 1,
-	actions: { select: {}, cancel: {} }
+	actions: { select: {}, cancel: {}, open: {}, form: {}, query: {} }
 });
 
 export const libraryId = defineCustomId({
@@ -113,7 +128,8 @@ export const libraryId = defineCustomId({
 		confirm: { sessionId: field.token({ maxLength: 36 }) },
 		play: { sessionId: field.token({ maxLength: 36 }) },
 		form: { formId: field.token({ maxLength: 36 }) },
-		formValue: {}
+		formValue: {},
+		formDescription: {}
 	}
 });
 
@@ -123,8 +139,14 @@ export const playlistAddId = defineCustomId({
 	actions: { addRemaining: {}, skipRemaining: {} }
 });
 
+export const addedTrackId = defineCustomId({
+	namespace: 'added-track',
+	version: 1,
+	actions: { change: {}, favorite: {}, cancel: {}, pick: {}, platform: {} }
+});
+
 export const voteSkipId = defineCustomId({
 	namespace: 'skip-vote',
 	version: 1,
-	actions: { vote: { interactionId: field.snowflake() } }
+	actions: { vote: { interactionId: field.snowflake() }, force: { interactionId: field.snowflake() } }
 });

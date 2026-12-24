@@ -11,12 +11,11 @@ import * as guildGreeting from '../../services/guildSettings/greeting.ts';
 import { onboardingId } from '../customIds.ts';
 import {
 	botCanPostIn,
-	buildGuide,
 	buildSetupCard,
 	canManageOnboarding,
-	guideEdit,
 	recordOnboardingUsage,
 	replyRefusal,
+	startWithIntents,
 	V2_EPHEMERAL_FLAGS
 } from '../onboarding/onboardingFlow.ts';
 
@@ -47,11 +46,7 @@ export class OnboardingSelectHandler extends InteractionHandler {
 		}
 		const intents = sanitizeIntents(interaction.values);
 		if (intents.length === 0) return;
-		await interaction.deferUpdate();
-		await this.container.guildLifecycle.setIntents(guildId, intents);
-		for (const id of intents) recordOnboardingUsage(guildId, `intent.${id}`);
-		await interaction.editReply(guideEdit(await buildGuide(guildId, intents, true)));
-		await interaction.followUp({ components: [await buildSetupCard(guildId, interaction.inGuild())], flags: V2_EPHEMERAL_FLAGS });
+		await startWithIntents(interaction, guildId, intents);
 	}
 
 	private async applyChannel(interaction: ChannelSelectMenuInteraction, isMusicPanel: boolean) {

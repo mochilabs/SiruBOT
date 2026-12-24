@@ -5,7 +5,7 @@ import { errorView } from '../../../../lib/errorView.ts';
 import { controllerId } from '../customIds.ts';
 import { chapterStartFromPick } from '../../lavalink/player/chapters.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
-import { updateControllerOrFail } from '../utils/controllerRefresh.ts';
+import { closeEphemeralMenu, updateControllerOrFail } from '../utils/controllerRefresh.ts';
 import { GUARD_MESSAGES, guardPlayerAccess } from '../utils/interactionGuards.ts';
 import { actorFromMember } from '../../application/actor.ts';
 
@@ -44,6 +44,7 @@ export default class ChapterSelectMenuHandler extends InteractionHandler {
 
 		await interaction.deferUpdate();
 		await this.container.music.seek(actorFromMember(interaction.member), target);
+		await closeEphemeralMenu(interaction);
 		await updateControllerOrFail(interaction, player);
 	}
 }

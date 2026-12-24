@@ -13,6 +13,7 @@ import { addSeparator, createContainer, emoji } from '@sirubot/utils';
 import { describeGiveawayCondition, GIVEAWAY_ROLES_PER_CONDITION_MAX } from '@sirubot/utils/giveaway';
 import { GIVEAWAY_QUICK_DURATIONS, missingSetupFields, setupConditions, type GiveawaySetupState } from '../../application/giveawaySetup.ts';
 import { giveawaySetupId } from '../customIds.ts';
+import { josa } from '../../../../lib/josa.ts';
 
 const ACCENT = '#FF8FB1';
 const unix = (date: Date) => Math.floor(date.getTime() / 1000);
@@ -106,7 +107,7 @@ export function giveawaySetupView(state: GiveawaySetupState) {
 			new ActionRowBuilder<ButtonBuilder>().addComponents(
 				new ButtonBuilder()
 					.setCustomId(giveawaySetupId.encode('start'))
-					.setLabel(missing.length > 0 ? `${missing.join('·')}을(를) 정해 주세요` : '나눔 시작')
+					.setLabel(missing.length > 0 ? `${missing.join('·')}${josa(missing.at(-1)!, '을/를')} 정해 주세요` : '나눔 시작')
 					.setStyle(ButtonStyle.Success)
 					.setDisabled(missing.length > 0),
 				new ButtonBuilder().setCustomId(giveawaySetupId.encode('cancel')).setLabel('취소').setStyle(ButtonStyle.Secondary)

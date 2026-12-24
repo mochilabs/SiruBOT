@@ -27,16 +27,14 @@ const REPEAT_MODE_NAMES: Record<RepeatMode, string> = {
 	queue: '전체 곡'
 } as const;
 
-const UPDATED_REPEAT_MODE_NAMES: Record<RepeatMode, string> = {
-	off: '껐어요.',
-	track: '**한 곡** 반복으로 설정했어요',
-	queue: '**전체 곡** 반복으로 설정했어요'
+const REPEAT_UPDATED_TEXTS: Record<RepeatMode, string> = {
+	off: '반복을 껐어요.',
+	track: '한 곡 반복을 켰어요.',
+	queue: '전체 곡 반복을 켰어요.'
 } as const;
 
 export function repeatUpdated({ mode }: RepeatUpdatedProps) {
-	return createContainer().addTextDisplayComponents((textDisplay) =>
-		textDisplay.setContent(`${repeatEmoji(mode)} 반복 모드를 ${UPDATED_REPEAT_MODE_NAMES[mode]}`)
-	);
+	return createContainer().addTextDisplayComponents((textDisplay) => textDisplay.setContent(`${repeatEmoji(mode)} ${REPEAT_UPDATED_TEXTS[mode]}`));
 }
 
 export function repeatCurrent({ mode }: RepeatUpdatedProps) {

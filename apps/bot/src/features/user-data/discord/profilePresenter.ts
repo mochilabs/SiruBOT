@@ -7,6 +7,12 @@ import type { CustomPlayer } from '../../music/index.ts';
 import { formatGameStatsLines, type ProfileCardData, type UserProfileService } from '../index.ts';
 import { profileCardView, profileTextView } from './views/profile.ts';
 
+/** 카드 칸이 좁아서 가장 큰 단위 하나만 보여요. */
+function cardListenText(listenMs: number): string {
+	const minutes = Math.floor(listenMs / 60_000);
+	return minutes >= 60 ? `${Math.floor(minutes / 60).toLocaleString('ko-KR')}시간` : `${minutes}분`;
+}
+
 export type ProfileCardPreset = Parameters<DataApiClient['renderProfileCard']>[0]['preset'];
 
 export function zodiacLabel(code: string): string {
@@ -169,7 +175,7 @@ export async function presentProfileView(
 			birthDay: showPrivate ? data.birthDay : null,
 			playlistCount: data.playlistCount,
 			requestedCount: data.requestedCount,
-			listenText: formatTimeToKorean(Math.floor(data.listenMs / 1000)),
+			listenText: cardListenText(data.listenMs),
 			accountCreated: new Date(target.createdTimestamp).toISOString(),
 			guildJoinedAt,
 			topTracks: data.topTracks.slice(0, 3).map((t) => ({

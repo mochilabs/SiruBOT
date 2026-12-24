@@ -70,6 +70,8 @@ export const CUSTOM_COMMAND_RESERVED_NAMES = [
 	'delivery',
 	'ticket',
 	'rolepanel',
+	'say',
+	'말하기',
 	'announce',
 	'giveaway',
 	'emojimaker',

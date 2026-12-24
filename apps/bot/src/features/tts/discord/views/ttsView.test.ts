@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ButtonStyle } from 'discord.js';
-import { TTS_VOICE_DEFAULT_VALUE, buildVoiceOptions, ttsPanelView, normalizePanelLang, type TtsPanelProps } from './ttsView.ts';
+import { TTS_VOICE_DEFAULT_VALUE, buildVoiceOptions, ttsPanelView, ttsServerView, normalizePanelLang, type TtsPanelProps } from './ttsView.ts';
 import { ttsId } from '../customIds.ts';
 import type { TtsUserPreset } from '../../application/ttsUserSettings.ts';
 import type { TtsVoice } from '../../application/ttsService.ts';
@@ -35,8 +35,10 @@ interface PlainComponent {
 	components?: PlainComponent[];
 }
 
-function panelJson(props: TtsPanelProps): PlainComponent {
-	return ttsPanelView(props).toJSON() as unknown as PlainComponent;
+type PanelInput = Omit<TtsPanelProps, 'channelActive' | 'canManageServer'> & Partial<TtsPanelProps>;
+
+function panelJson(props: PanelInput): PlainComponent {
+	return ttsPanelView({ channelActive: true, canManageServer: false, ...props }).toJSON() as unknown as PlainComponent;
 }
 
 function textsOf(json: PlainComponent): string[] {
@@ -48,33 +50,36 @@ function rowsOf(json: PlainComponent): PlainComponent[][] {
 }
 
 describe('ttsPanelView', () => {
-	it('꺼짐 상태에서는 켜기 버튼을 Success로 보이고, 기본 프리셋이면 복구 버튼을 비활성화한다', () => {
+	it('꺼져 있으면 켜기가 파란 버튼이고, 바꾼 값이 없으면 되돌리기를 숨겨요', () => {
 		const json = panelJson({ preset: DEFAULT_PRESET, voices: [], serviceReady: true, lang: 'ko' });
-		const [langRow, selectRow, channelRow, actionRow, resetRow] = rowsOf(json);
+		const [langRow, selectRow, channelRow, actionRow, ...rest] = rowsOf(json);
 
 		expect(langRow[0].custom_id).toBe(ttsId.encode('lang', { lang: 'ko' }));
 		expect(langRow[0].options?.find((option) => option.default)?.value).toBe('ko');
 		expect(selectRow[0].custom_id).toBe(ttsId.encode('voice', { lang: 'ko' }));
 		expect(channelRow[0].custom_id).toBe(ttsId.encode('channel', { lang: 'ko' }));
-		expect(actionRow[0].custom_id).toBe(ttsId.encode('toggle', { lang: 'ko' }));
-		expect(actionRow[0].label).toBe('낭독 켜기');
-		expect(actionRow[0].style).toBe(ButtonStyle.Success);
-		expect(resetRow[0].custom_id).toBe(ttsId.encode('reset', { lang: 'ko' }));
-		expect(resetRow[0].disabled).toBe(true);
+		expect(rest).toEqual([]);
+		expect(actionRow[0]).toMatchObject({ custom_id: ttsId.encode('toggle', { lang: 'ko' }), label: '낭독 켜기', style: ButtonStyle.Primary });
+		expect(actionRow.slice(1).map((item) => item.label)).toEqual(['내 복제 음성', '발음 사전']);
 	});
 
-	it('켜짐 상태와 커스텀 프리셋이면 끄기 버튼(Danger)과 활성화된 복구 버튼을 보인다', () => {
-		const json = panelJson({
-			preset: { enabled: true, voice: 'edge:ko-1', channel: 'left' },
-			voices: [],
-			serviceReady: true,
-			lang: 'ko'
-		});
-		const [, , , actionRow, resetRow] = rowsOf(json);
+	it('켜져 있고 값을 바꿨으면 끄기와 되돌리기를 보여줘요', () => {
+		const json = panelJson({ preset: { enabled: true, voice: 'edge:ko-1', channel: 'left' }, voices: [], serviceReady: true, lang: 'ko' });
+		const actionRow = rowsOf(json)[3]!;
+		expect(actionRow.slice(0, 2).map((item) => [item.label, item.style])).toEqual([
+			['낭독 끄기', ButtonStyle.Secondary],
+			['기본값으로 되돌리기', ButtonStyle.Secondary]
+		]);
+	});
 
-		expect(actionRow[0].label).toBe('낭독 끄기');
-		expect(actionRow[0].style).toBe(ButtonStyle.Danger);
-		expect(resetRow[0].disabled).toBe(false);
+	it('서버 낭독 설정은 관리자에게만 보이고, 채널이 꺼져 있으면 누가 켤 수 있는지 알려줘요', () => {
+		const props = { preset: DEFAULT_PRESET, voices: [], serviceReady: true, lang: 'ko', channelActive: false };
+		const member = panelJson(props);
+		expect(rowsOf(member)[3]!.map((item) => item.label)).not.toContain('서버 낭독 설정');
+		expect(textsOf(member).join()).toContain('서버 관리자가 켤 수 있어요');
+		const manager = panelJson({ ...props, canManageServer: true });
+		expect(rowsOf(manager)[3]!.map((item) => item.label)).toContain('서버 낭독 설정');
+		expect(textsOf(manager).join()).toContain('서버 낭독 설정에서 켤 수 있어요');
 	});
 
 	it('상태 본문에 음성·위치 값을 보여 준다', () => {
@@ -104,7 +109,7 @@ describe('ttsPanelView', () => {
 				lang: 'ja'
 			})
 		).join('\n');
-		expect(text).toContain('ずんだもん (voicevox)\n-# VOICEVOX:ずんだもん');
+		expect(text).toContain('ずんだもん (voicevox) / **위치** · 가운데\n-# VOICEVOX:ずんだもん');
 		expect(text).not.toContain('감정');
 	});
 
@@ -179,9 +184,11 @@ describe('customId 계약', () => {
 			.flat()
 			.map((component) => component.custom_id ?? '');
 
-		expect(customIds.map((customId) => ttsId.decode(customId))).toEqual(
-			['lang', 'voice', 'channel', 'toggle', 'reset'].map((action) => ({ action, lang: 'ja' }))
-		);
+		expect(customIds.map((customId) => ttsId.decode(customId))).toEqual([
+			...['lang', 'voice', 'channel', 'toggle'].map((action) => ({ action, lang: 'ja' })),
+			{ action: 'voices' },
+			{ action: 'dictionary' }
+		]);
 	});
 });
 
@@ -193,5 +200,31 @@ describe('패널 언어 customId', () => {
 	it('알 수 없는 언어는 기본 언어로 되돌린다', () => {
 		expect(normalizePanelLang('xx')).toBe('ko');
 		expect(normalizePanelLang(undefined)).toBe('ko');
+	});
+});
+
+describe('ttsServerView', () => {
+	const alerts = { join: true, leave: false, autoJoin: false };
+	const view = (props: Partial<Parameters<typeof ttsServerView>[0]> = {}) =>
+		ttsServerView({
+			channelId: 'c1',
+			channelActive: false,
+			alerts,
+			from: 'voice',
+			backId: ttsId.encode('home'),
+			...props
+		}).toJSON() as unknown as PlainComponent;
+
+	it('켜 둔 알림이 선택돼 있고, 채널이 꺼져 있으면 켜기가 파란 버튼이에요', () => {
+		const [select, buttons] = rowsOf(view());
+		expect(select![0]!.options!.filter((option) => option.default).map((option) => option.value)).toEqual(['join']);
+		expect(buttons!.map((item) => item.label)).toEqual(['이 채널 낭독 켜기', '내 목소리로']);
+		expect(buttons![0]!.style).toBe(ButtonStyle.Primary);
+	});
+
+	it('설정에서 열었으면 설정으로 돌아가요', () => {
+		const [, buttons] = rowsOf(view({ from: 'settings', backId: 'settings:v1:back', channelActive: true }));
+		expect(buttons!.map((item) => item.label)).toEqual(['이 채널 낭독 끄기', '설정으로']);
+		expect(ttsId.decode(buttons![0]!.custom_id!)).toEqual({ action: 'serverChannel', from: 'settings' });
 	});
 });

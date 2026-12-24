@@ -27,8 +27,10 @@ describe('play feedback views', () => {
 		expect(text(trackAdded({ track, queued: false }))).not.toContain('대시보드');
 	});
 
-	it('shows the requester with the user emoji', () => {
-		expect(text(trackAdded({ track, queued: false }))).toContain(`가수 · ${emoji('user')} <@123>`);
+	it('shows the requester only for dashboard requests, where nobody ran a command', () => {
+		const requester = `가수 · ${emoji('user')} <@123>`;
+		expect(text(trackAdded({ track, queued: false, fromDashboard: dashboard }))).toContain(requester);
+		expect(text(trackAdded({ track, queued: false }))).not.toContain(requester);
 	});
 
 	it('puts the queue position and wait on their own footer line', () => {

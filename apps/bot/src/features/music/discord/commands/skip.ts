@@ -1,6 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction } from 'discord.js';
+import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { runSubcommandPreconditions } from '../../../../lib/subcommandDispatcher.ts';
 import * as skip from '../subcommands/skip.ts';
 import { musicMemberPreconditionError } from '../utils/preconditions.ts';
@@ -20,12 +20,7 @@ export class SkipCommand extends Command {
 				.setNameLocalizations({ ko: skip.ko })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: skip.description });
-			skip.withOptions(builder);
 		});
-	}
-
-	public override async autocompleteRun(interaction: AutocompleteInteraction) {
-		await skip.autocomplete(interaction);
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {

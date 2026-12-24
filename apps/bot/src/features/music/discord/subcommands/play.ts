@@ -1,18 +1,14 @@
-import { container } from '@sapphire/framework';
 import { AutocompleteInteraction, ChatInputCommandInteraction, type SlashCommandOptionsOnlyBuilder, SlashCommandSubcommandBuilder } from 'discord.js';
-import { SearchPlatform } from 'lavalink-client';
-import { actorFromMember } from '../../application/actor.ts';
-import { assertSafeMusicQuery } from '../../application/queryGuard.ts';
 import { respondPlayQuery } from '../utils/autocomplete.ts';
-import { editTrackPlayReply, replyPlaylistPlay } from '../utils/playFeedback.ts';
+import { requestPlay } from '../utils/playRequest.ts';
+import { isPlaySearchPlatform } from '../views/play.ts';
 
 export const name = 'play';
 export const ko = '재생';
 export const description = '음성 채널에서 노래를 재생해요.';
 export const descriptionEn = 'Play a track in your voice channel.';
-export const preconditions = ['NodeAvailable', 'MemberListenable'];
-
-const VALID_PLATFORMS = ['ytsearch', 'scsearch', 'spsearch'] as const;
+/** 막힌 이유와 다시 시도 버튼을 함께 보여주려고 `requestPlay`가 직접 확인해요. */
+export const preconditions: string[] = [];
 
 export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {
 	const named = sub.setName(name).setNameLocalizations({ ko }).setDescription(descriptionEn).setDescriptionLocalizations({ ko: description });
@@ -51,27 +47,9 @@ export async function autocomplete(interaction: AutocompleteInteraction): Promis
 }
 
 export async function run(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
-	await interaction.deferReply();
-
-	const query = interaction.options.getString('query', true);
-	assertSafeMusicQuery(query);
-	const platformInput = interaction.options.getString('platform') || 'ytsearch';
-	const platform: SearchPlatform = (VALID_PLATFORMS as readonly string[]).includes(platformInput) ? (platformInput as SearchPlatform) : 'ytsearch';
-
-	const result = await container.musicPlay.play(
-		actorFromMember(interaction.member),
-		{
-			query,
-			platform,
-			requester: { id: interaction.user.id, username: interaction.user.username },
-			textChannelId: interaction.channelId
-		},
-		{ kind: 'selected' }
-	);
-
-	if (result.playlist) {
-		await replyPlaylistPlay(interaction, result);
-		return;
-	}
-	await editTrackPlayReply(interaction, result.player, result.queued[0]!, result.wasIdle);
+	const platform = interaction.options.getString('platform');
+	await requestPlay(interaction, {
+		query: interaction.options.getString('query', true),
+		platform: isPlaySearchPlatform(platform) ? platform : undefined
+	});
 }

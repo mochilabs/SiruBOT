@@ -6,7 +6,7 @@ import { AppError } from '../../../lib/appError.ts';
 import { isrcFields } from './recordingLink.ts';
 import { extractTrackData } from './trackData.ts';
 
-const FAVORITES_PLAYLIST_NAME = '즐겨찾기';
+export const FAVORITES_PLAYLIST_NAME = '즐겨찾기';
 
 export interface PlaylistServiceDeps {
 	db: PrismaClient;

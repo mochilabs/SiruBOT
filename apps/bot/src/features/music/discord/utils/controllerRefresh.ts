@@ -3,31 +3,41 @@ import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import { errorView } from '../../../../lib/errorView.ts';
 import { thrownCode } from '../../../../lib/thrownError.ts';
-import { buildControllerCardPayload } from '../../lavalink/player/controllerPayload.ts';
+import { buildControllerView } from '../../lavalink/player/controllerPayload.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 
-type ControllerInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
+export type ControllerInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
 
-/** 컨트롤러 메시지를 지금 상태로 다시 그려요. 메시지나 인터랙션이 만료됐으면 false. */
+/** 일반 패널의 버튼으로 연 나만 보이는 메뉴를 고른 뒤에 지워요. */
+export async function closeEphemeralMenu(interaction: ControllerInteraction): Promise<void> {
+	if (!interaction.message.flags.has(MessageFlags.Ephemeral)) return;
+	await interaction.webhook.deleteMessage(interaction.message.id).catch(() => null);
+}
+
+/** 플레이어 메시지를 지금 상태로 다시 그려요. 인터랙션에는 응답하지 않아요. */
+export async function redrawController(interaction: ControllerInteraction, player: CustomPlayer): Promise<void> {
+	// 나만 보이는 메뉴나 알림에서 눌렀으면 그 메시지는 플레이어가 아니에요.
+	if (interaction.message.flags.has(MessageFlags.Ephemeral)) {
+		container.playerNotifier.updateController(player);
+		return;
+	}
+	const components = await buildControllerView(container.lavalink, player, player.volume, interaction.message.channelId);
+	const updated = await interaction.message.edit({
+		components: [components],
+		attachments: [],
+		flags: [MessageFlags.IsComponentsV2],
+		allowedMentions: { roles: [], users: [] }
+	});
+	if (player.messageId === interaction.message.id) player.controller = updated;
+	else container.playerNotifier.updateController(player);
+}
+
+/** 메시지나 인터랙션이 만료됐으면 false. */
 async function refreshController(interaction: ControllerInteraction, player: CustomPlayer): Promise<boolean> {
 	try {
 		// 채널 설정 조회가 끝나기 전에 interaction을 ACK해 Discord의 3초 제한을 피한다.
 		if (!interaction.deferred) await interaction.deferUpdate();
-		const { components, attachments, files } = await buildControllerCardPayload(container.lavalink, player, {
-			volume: player.volume,
-			textChannelId: interaction.message.channelId,
-			message: interaction.message
-		});
-		const updated = await interaction.message.edit({
-			components: [components],
-			attachments,
-			files,
-			flags: [MessageFlags.IsComponentsV2],
-			allowedMentions: { roles: [], users: [] }
-		});
-		if (player.messageId === interaction.message.id) {
-			player.controller = updated;
-		}
+		await redrawController(interaction, player);
 		return true;
 	} catch (error) {
 		const code = thrownCode(error);

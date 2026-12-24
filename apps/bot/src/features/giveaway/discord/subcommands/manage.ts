@@ -57,7 +57,7 @@ function panelView(rows: Row[], selected: string | null, banner?: string) {
 		view.addActionRowComponents(
 			new ActionRowBuilder<ButtonBuilder>().addComponents(
 				new ButtonBuilder().setCustomId(END_ID).setLabel('지금 마감').setStyle(ButtonStyle.Primary).setDisabled(!selected),
-				new ButtonBuilder().setCustomId(CANCEL_ID).setLabel('취소').setStyle(ButtonStyle.Danger).setDisabled(!selected)
+				new ButtonBuilder().setCustomId(CANCEL_ID).setLabel('나눔 취소').setStyle(ButtonStyle.Danger).setDisabled(!selected)
 			)
 		);
 	}

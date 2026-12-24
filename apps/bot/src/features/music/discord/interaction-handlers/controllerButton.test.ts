@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AttachmentBuilder, Collection, MessagePayload, type ButtonInteraction, type InteractionUpdateOptions, type Message } from 'discord.js';
+import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 const queued = vi.hoisted(() => ({ override: null as unknown[] | null, confirm: vi.fn() }));
 vi.mock('../../lavalink/autoPlayRelated.ts', async (orig) => {
@@ -13,20 +13,24 @@ vi.mock('../../../../services/guildSettings/channels.ts', async (orig) => ({
 	...(await orig<Record<string, unknown>>()),
 	...{ getPanelChannel: mocks.pinned }
 }));
+vi.mock('../managers/voteSkip.ts', () => ({ showVoteSkip: mocks.showVote, listenerIdsOf: () => new Set(['user']) }));
 vi.mock('../../application/actor.ts', () => ({ actorFromMember: () => actor }));
 
 const mocks = vi.hoisted(() => ({
 	getPlayer: vi.fn(),
 	allowed: vi.fn(),
-	cached: vi.fn(),
-	render: vi.fn(),
+	getGuild: vi.fn(),
+	updateController: vi.fn(),
 	pinned: vi.fn(),
 	setVolume: vi.fn(),
 	pause: vi.fn(),
 	resume: vi.fn(),
 	setRepeat: vi.fn(),
+	setAutoplay: vi.fn(),
 	stop: vi.fn(),
 	skipNow: vi.fn(),
+	requestSkip: vi.fn(),
+	showVote: vi.fn(),
 	previous: vi.fn(),
 	seek: vi.fn()
 }));
@@ -37,21 +41,28 @@ vi.mock('@sapphire/framework', () => ({
 		none = () => ({ isSome: () => false });
 		container = {
 			audio: { getPlayer: mocks.getPlayer },
+			voteSkip: { request: mocks.requestSkip },
 			music: {
 				setVolume: mocks.setVolume,
 				pause: mocks.pause,
 				resume: mocks.resume,
 				setRepeat: mocks.setRepeat,
+				setAutoplay: mocks.setAutoplay,
 				stop: mocks.stop,
 				skipNow: mocks.skipNow,
 				previous: mocks.previous,
 				seek: mocks.seek
 			},
-			guildService: {}
+			guildService: { getGuild: mocks.getGuild }
 		};
 	},
 	InteractionHandlerTypes: { Button: 'button' },
-	container: { guildService: {}, lavalink: { guildService: {} } }
+	container: {
+		guildService: {},
+		lavalink: { guildService: { getGuild: mocks.getGuild } },
+		music: { setAutoplay: mocks.setAutoplay },
+		playerNotifier: { updateController: mocks.updateController }
+	}
 }));
 vi.mock('../utils/permissionCheck.ts', () => ({
 	checkDJOrAlone: mocks.allowed,
@@ -61,15 +72,10 @@ vi.mock('../utils/permissionCheck.ts', () => ({
 		botVoiceChannelId: string | null
 	) => member.permissions.has() || (member.voice.channelId !== null && (botVoiceChannelId === null || member.voice.channelId === botVoiceChannelId))
 }));
-vi.mock('../../lavalink/player/nowPlayingCard.ts', () => ({
-	getCachedNowPlayingCard: mocks.cached,
-	getDisplayNowPlayingCard: mocks.cached,
-	resolveNowPlayingCard: mocks.render
-}));
-vi.mock('../views/controller.ts', () => ({ controllerView: () => ({}) }));
+vi.mock('../views/controller.ts', () => ({ controllerView: () => ({}), chapterSelectRow: () => null }));
 
 function context() {
-	const original = { id: 'controller', channelId: 'controller-channel', attachments: new Collection<string, { id: string; name: string }>() };
+	const original = { id: 'controller', channelId: 'controller-channel' };
 	const updated = { ...original };
 	const edit = vi.fn().mockResolvedValue(updated);
 	const interaction = {
@@ -84,10 +90,14 @@ function context() {
 			voice: { channel: { id: 'voice' }, channelId: 'voice' }
 		},
 		deferred: false,
-		message: { ...original, edit },
+		message: { ...original, edit, flags: { has: vi.fn(() => false) } },
 		deferUpdate: vi.fn(async () => {
 			interaction.deferred = true;
 		}),
+		deferReply: vi.fn(async () => {
+			interaction.deferred = true;
+		}),
+		editReply: vi.fn().mockResolvedValue(undefined),
 		reply: vi.fn().mockResolvedValue(undefined),
 		followUp: vi.fn().mockResolvedValue(undefined)
 	};
@@ -108,34 +118,59 @@ function context() {
 	return { original, updated, edit, interaction, player, handler };
 }
 
-function attachmentIds(payload: InteractionUpdateOptions) {
-	const target = { client: { options: { jsonTransformer: (value: unknown) => value } } } as unknown as Message;
-	const body = new MessagePayload(target, payload).resolveBody().body;
-	return body && 'attachments' in body ? body.attachments?.map((file: any) => file.id) : [];
-}
-
-describe('controller button cached rendering', () => {
+describe('controller button', () => {
 	beforeEach(() => {
 		vi.resetAllMocks();
 		queued.override = null;
 		mocks.allowed.mockResolvedValue(true);
-		mocks.cached.mockReturnValue(null);
 		mocks.pinned.mockResolvedValue(null);
-		mocks.render.mockImplementation(() => {
-			throw new Error('button must not request an image');
-		});
+		mocks.getGuild.mockResolvedValue({ related: false, themePreset: null });
+		mocks.setRepeat.mockImplementation(async (_actor: unknown, mode: string) => ({ mode }));
+		mocks.setAutoplay.mockResolvedValue({ enabled: true });
 		mocks.setVolume.mockImplementation(async (_actor: unknown, volume: number) => ({ volume, playing: true }));
 	});
 
-	it('updates a pause button without starting or waiting for image rendering', async () => {
+	it.each([
+		[{ action: 'pause' }, '일시정지'],
+		[{ action: 'resume' }, '재생'],
+		[{ action: 'repeat', mode: 'queue' }, '전체 곡 반복을 켰어요.'],
+		[{ action: 'repeat', mode: 'off' }, '반복을 껐어요.'],
+		[{ action: 'autoplay' }, '자동재생을 켰어요.']
+	] as const)('%o 버튼은 누른 사람에게만 결과를 알리고 플레이어를 다시 그려요', async (pressed, message) => {
+		const { edit, interaction, handler } = context();
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, pressed);
+		expect(interaction.deferReply).toHaveBeenCalledExactlyOnceWith({ flags: [MessageFlags.Ephemeral] });
+		expect(JSON.stringify(interaction.editReply.mock.calls[0]![0].components[0].toJSON())).toContain(message);
+		expect(edit).toHaveBeenCalledTimes(1);
+	});
+
+	it('더 보기는 음성 채널 밖에서도 나만 보이는 메뉴를 열어요', async () => {
+		const { edit, interaction, handler } = context();
+		interaction.member.voice.channelId = null as never;
+		queued.override = [{}, {}];
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'more' });
+		const [reply] = interaction.reply.mock.calls[0]!;
+		expect(reply.flags).toContain(MessageFlags.Ephemeral);
+		expect(JSON.stringify(reply.components[0].toJSON())).toContain('대기열 섞기');
+		expect(edit).not.toHaveBeenCalled();
+	});
+
+	it('나만 보이는 메시지에서 누르면 그 메시지가 아니라 플레이어를 다시 그려요', async () => {
+		const { edit, interaction, player, handler } = context();
+		interaction.message.flags.has.mockReturnValue(true);
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'autoplay' });
+		expect(edit).not.toHaveBeenCalled();
+		expect(mocks.updateController).toHaveBeenCalledExactlyOnceWith(player);
+		expect(interaction.followUp).not.toHaveBeenCalled();
+	});
+
+	it('updates the controller after a pause press', async () => {
 		const { edit, updated, interaction, player, handler } = context();
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'pause' });
 		expect(mocks.pause).toHaveBeenCalledExactlyOnceWith(actor);
 		expect(player.pause).not.toHaveBeenCalled();
 		expect(edit).toHaveBeenCalledTimes(1);
-		expect(edit.mock.calls[0]![0].files).toEqual([]);
 		expect(player.controller).toBe(updated);
-		expect(mocks.render).not.toHaveBeenCalled();
 	});
 
 	it('lets the use case refusal of a pause press reach the central error listener without touching the controller', async () => {
@@ -144,7 +179,6 @@ describe('controller button cached rendering', () => {
 		const { edit, interaction, handler } = context();
 		await expect(handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'pause' })).rejects.toBe(refusal);
 		expect(edit).not.toHaveBeenCalled();
-		expect(mocks.cached).not.toHaveBeenCalled();
 	});
 
 	it('does not check DJ permission itself for pause and resume, the use case owns authorization', async () => {
@@ -154,34 +188,12 @@ describe('controller button cached rendering', () => {
 		expect(mocks.allowed).not.toHaveBeenCalled();
 	});
 
-	it('keeps an existing cached image without uploading it again', async () => {
-		mocks.cached.mockReturnValue({ url: 'attachment://card.png', filename: 'card.png', file: new AttachmentBuilder(Buffer.from('card')) });
-		mocks.pinned.mockResolvedValue('controller-channel');
-		const { edit, interaction, handler } = context();
-		const original = (interaction as unknown as { message: { attachments: Collection<string, { id: string; name: string }> } }).message;
-		original.attachments.set('attachment', { id: 'attachment', name: 'card.png' });
+	it('refreshes the player message too when the pressed message is only a snapshot', async () => {
+		const { edit, interaction, player, handler } = context();
+		player.messageId = 'panel';
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'pause' });
-		expect(edit.mock.calls[0]![0].files).toEqual([]);
-		expect(attachmentIds(edit.mock.calls[0]![0])).toEqual(['attachment']);
-		expect(mocks.render).not.toHaveBeenCalled();
-	});
-
-	it('uploads a prepared image when this message does not have it yet', async () => {
-		mocks.cached.mockReturnValue({ url: 'attachment://card.png', filename: 'card.png', file: new AttachmentBuilder(Buffer.from('card')) });
-		mocks.pinned.mockResolvedValue('controller-channel');
-		const { edit, interaction, handler } = context();
-		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'pause' });
-		expect(edit.mock.calls[0]![0].files).toHaveLength(1);
-	});
-
-	it('drops a previous track attachment when uploading the prepared current card', async () => {
-		mocks.cached.mockReturnValue({ url: 'attachment://card.png', filename: 'card.png', file: new AttachmentBuilder(Buffer.from('card')) });
-		mocks.pinned.mockResolvedValue('controller-channel');
-		const { edit, interaction, handler } = context();
-		const original = (interaction as unknown as { message: { attachments: Collection<string, { id: string; name: string }> } }).message;
-		original.attachments.set('old', { id: 'old', name: 'old.png' });
-		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'pause' });
-		expect(attachmentIds(edit.mock.calls[0]![0])).toEqual(['0']);
+		expect(edit).toHaveBeenCalledTimes(1);
+		expect(mocks.updateController).toHaveBeenCalledExactlyOnceWith(player);
 	});
 
 	it('handles resume button correctly', async () => {
@@ -216,13 +228,35 @@ describe('controller button cached rendering', () => {
 		await expect(handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'prev' })).rejects.toBe(refusal);
 	});
 
-	it('next button delegates skipping to the use case without checking DJ permission itself', async () => {
+	it('next button skips right away for a DJ', async () => {
 		const { edit, interaction, handler } = context();
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'next' });
 		expect(mocks.skipNow).toHaveBeenCalledExactlyOnceWith(actor);
-		expect(mocks.allowed).not.toHaveBeenCalled();
+		expect(mocks.requestSkip).not.toHaveBeenCalled();
 		expect(interaction.deferUpdate).toHaveBeenCalledOnce();
 		expect(edit).not.toHaveBeenCalled();
+	});
+
+	it('next button opens a vote for a listener without the DJ role', async () => {
+		mocks.allowed.mockResolvedValue(false);
+		mocks.requestSkip.mockResolvedValue({ kind: 'vote-started', voteId: '100000000000000001', votes: 1, requiredVotes: 2, djCanForce: true });
+		const { interaction, player, handler } = context();
+		const current = { info: { title: '곡' } };
+		Object.assign(player, { queue: { current, tracks: [], previous: [] } });
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'next' });
+		expect(mocks.skipNow).not.toHaveBeenCalled();
+		expect(mocks.showVote).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ currentTrack: current, requiredVotes: 2, djCanForce: true })
+		);
+	});
+
+	it('next button from another voice channel neither skips nor votes', async () => {
+		mocks.allowed.mockResolvedValue(false);
+		const { interaction, handler } = context();
+		interaction.member.voice.channelId = 'other';
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'next' });
+		expect(interaction.followUp).toHaveBeenCalledOnce();
+		expect(mocks.requestSkip).not.toHaveBeenCalled();
 	});
 
 	it('lets the use case refusal of a next press reach the central error listener', async () => {

@@ -1,54 +1,21 @@
-import type { AttachmentBuilder, ContainerBuilder, Message } from 'discord.js';
-import { getDisplayNowPlayingCard, type NowPlayingCardAttachment } from './nowPlayingCard.ts';
+import type { ContainerBuilder } from 'discord.js';
 import { controllerView } from '../../discord/views/controller.ts';
 import type { CustomPlayer } from './customPlayer.ts';
 import type { LavalinkDeps } from '../deps.ts';
 import { withGuildTheme } from '../../../../lib/guildTheme.ts';
-import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 
-export interface ControllerCardPayloadOptions {
-	volume: number;
-	textChannelId: string | null | undefined;
-	message?: Message | null;
-	previousTrackKey?: string;
-}
-
-export interface ControllerCardPayload {
-	pinned: boolean;
-	card: NowPlayingCardAttachment | null;
-	components: ContainerBuilder;
-	attachments: { id: string }[];
-	files: AttachmentBuilder[];
-}
-
-export async function buildControllerCardPayload(
+/** channelId는 이 화면을 올릴 채널이에요. 음악 고정 채널이면 고정 패널 모양으로 그려요. */
+export async function buildControllerView(
 	deps: LavalinkDeps,
 	player: CustomPlayer,
-	options: ControllerCardPayloadOptions
-): Promise<ControllerCardPayload> {
-	const panelChannelId = await guildChannels.getPanelChannel(deps.guildService, player.guildId).catch(() => null);
-	const pinned = Boolean(options.textChannelId) && options.textChannelId === panelChannelId;
-	const card = pinned ? getDisplayNowPlayingCard(deps, player) : null;
-
-	const components = await withGuildTheme(
+	volume: number,
+	channelId: string | null
+): Promise<ContainerBuilder> {
+	const guild = await deps.guildService.getGuild(player.guildId);
+	return withGuildTheme(
 		player.guildId,
-		async (guildId) => (await deps.guildService.getGuild(guildId)).themePreset,
-		() =>
-			controllerView({
-				player,
-				volume: options.volume,
-				nowPlayingCardUrl: card?.url,
-				panel: pinned
-			}),
+		async () => guild.themePreset,
+		() => controllerView({ player, volume, autoplay: guild.related, pinned: channelId !== null && channelId === guild.panelChannelId }),
 		{ fresh: true }
 	);
-
-	const cardNeedsUpload = card !== null && options.previousTrackKey !== undefined && options.previousTrackKey !== card.trackKey;
-	const attachments =
-		card && !cardNeedsUpload && options.message
-			? options.message.attachments.filter((file) => file.name === card.filename).map((file) => ({ id: file.id }))
-			: [];
-	const files = card && (cardNeedsUpload || !options.message?.attachments.some((file) => file.name === card.filename)) ? [card.file] : [];
-
-	return { pinned, card, components, attachments, files };
 }

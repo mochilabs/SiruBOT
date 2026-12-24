@@ -1,6 +1,7 @@
 import { emoji, BOT_NAME, createContainer, versionInfo } from '@sirubot/utils';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, SeparatorSpacingSize } from 'discord.js';
 import { supportButton } from '../../lib/errorView.ts';
+import { josa } from '../../lib/josa.ts';
 
 export type BotInfoStats = {
 	guilds: number;
@@ -53,7 +54,7 @@ export function botInfoView(stats: BotInfoStats, links: BotInfoLinks = { dashboa
 			)
 		)
 		.addSeparatorComponents((s) => s.setSpacing(SeparatorSpacingSize.Small))
-		.addTextDisplayComponents((t) => t.setContent(`-# ${emoji('heart')} ${BOT_NAME}와 함께해 주셔서 감사해요!`));
+		.addTextDisplayComponents((t) => t.setContent(`-# ${emoji('heart')} ${BOT_NAME}${josa(BOT_NAME, '과/와')} 함께해 주셔서 감사해요!`));
 	const row = linkRow(links);
 	if (row) view.addActionRowComponents(row);
 	return view;

@@ -1,216 +1,117 @@
-import { InteractionHandler, InteractionHandlerTypes, UserError } from '@sapphire/framework';
-import { type ButtonInteraction, MessageFlags } from 'discord.js';
-import { emoji } from '@sirubot/utils';
-import { AppError } from '../../../../lib/appError.ts';
+import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
+import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
-import { errorView } from '../../../../lib/errorView.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
-import { queueList, queueEmpty, QUEUE_PAGE_SIZE } from '../views/queue.ts';
-import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
-import { GUARD_MESSAGES, guardPlayerAccess } from '../utils/interactionGuards.ts';
+import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
+import { openRecommendations } from '../managers/recommendSession.ts';
+import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
+import { redrawQueue, replyNotQueueOwner } from '../utils/queueActions.ts';
+import { queueScreen } from '../utils/queueScreen.ts';
 import { resolveQueueSelection } from '../utils/queueSelection.ts';
-import { clampQueuePage, decodeQueueButtonId, QUEUE_VIEW_MESSAGES, type QueueButtonView } from '../utils/queueViewId.ts';
-
-type ParsedQueueButton = { view: QueueButtonView };
+import { decodeQueueButtonId, queueViewId, type QueueButtonView } from '../utils/queueViewId.ts';
+import { queueClearedText, queueRemovedText, queueShuffledText } from '../views/queue.ts';
+import { songSearchModal } from '../views/search.ts';
 
 export default class QueueViewButtonHandler extends InteractionHandler {
 	private readonly mutating = new Set<string>();
 
 	public constructor(ctx: InteractionHandler.LoaderContext, options: InteractionHandler.Options) {
-		super(ctx, {
-			...options,
-			interactionHandlerType: InteractionHandlerTypes.Button
-		});
+		super(ctx, { ...options, interactionHandlerType: InteractionHandlerTypes.Button });
 	}
 
 	public override parse(interaction: ButtonInteraction) {
 		if (!interaction.inCachedGuild()) return this.none();
 		const view = decodeQueueButtonId(interaction.customId);
-		if (!view) return this.none();
-		return this.some<ParsedQueueButton>({ view });
+		return view ? this.some(view) : this.none();
 	}
 
-	private async replyEphemeral(interaction: ButtonInteraction<'cached'>, message: string) {
-		await interaction.reply({
-			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-			components: [errorView(message)]
-		});
-	}
-
-	public async run(interaction: ButtonInteraction<'cached'>, { view }: ParsedQueueButton) {
-		if (view.ownerId !== interaction.user.id) {
-			await this.replyEphemeral(interaction, QUEUE_VIEW_MESSAGES.notOwner);
-			return;
-		}
-
-		if (view.action === 'page') {
-			await this.handlePage(interaction, view);
-			return;
-		}
-
-		const player = await guardPlayerAccess(
-			interaction,
-			this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined,
-			GUARD_MESSAGES.djOnlyControl
-		);
-		if (!player) return;
-
-		if (view.action === 'shuffle') {
-			await this.handleShuffle(interaction, player, view);
-			return;
-		}
-		if (view.action === 'clear') {
-			await this.handleClear(interaction, player);
-			return;
-		}
-
-		if (view.token === null) {
-			await this.replyEphemeral(interaction, QUEUE_VIEW_MESSAGES.noSelection);
-			return;
-		}
-		let trackIndex: number;
-		try {
-			trackIndex = resolveQueueSelection(player, view.token);
-		} catch (error) {
-			if (!(error instanceof UserError)) throw error;
-			await this.replyEphemeral(interaction, error.message);
-			return;
-		}
-
-		if (view.action === 'rm') await this.handleRemove(interaction, player, view);
-		else await this.handleJumpTo(interaction, player, trackIndex);
-	}
-
-	private async handlePage(interaction: ButtonInteraction<'cached'>, view: QueueButtonView) {
+	public async run(interaction: ButtonInteraction<'cached'>, view: QueueButtonView) {
+		if (view.ownerId !== interaction.user.id) return replyNotQueueOwner(interaction);
 		const player = this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined;
-		const tracks = player ? getUserQueuedTracks(player) : [];
-		if (!player || tracks.length === 0) {
-			await interaction.update({
-				components: [queueEmpty()],
-				flags: [MessageFlags.IsComponentsV2]
-			});
-			return;
+		switch (view.action) {
+			case 'page':
+				await interaction.update({
+					components: [queueScreen(player, { ownerId: view.ownerId, page: view.page })],
+					flags: [MessageFlags.IsComponentsV2]
+				});
+				return;
+			case 'add':
+				await interaction.showModal(songSearchModal(queueViewId.encode('addForm', { ownerId: view.ownerId, page: view.page })));
+				return;
+			case 'recommend':
+				if (player?.queue.current) await openRecommendations(interaction, player, player.queue.current);
+				else await replyGuardError(interaction, GUARD_MESSAGES.noPlayer);
+				return;
+			default:
+				await this.change(interaction, view, player);
 		}
-
-		const totalPages = Math.ceil(tracks.length / QUEUE_PAGE_SIZE);
-		const page = clampQueuePage(view.page, totalPages);
-		await interaction.update({
-			components: [queueList({ player, page, totalPages, authorId: view.ownerId })],
-			flags: [MessageFlags.IsComponentsV2]
-		});
 	}
 
-	private async handleRemove(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, view: Extract<QueueButtonView, { action: 'rm' }>) {
-		// A fast double click would otherwise splice the same index twice.
-		const key = interaction.message?.id ?? `${interaction.channelId}:${interaction.user.id}`;
-		if (this.mutating.has(key)) {
-			await interaction.deferUpdate().catch(() => null);
-			return;
-		}
+	private async change(
+		interaction: ButtonInteraction<'cached'>,
+		view: Extract<QueueButtonView, { action: 'shuffle' | 'clear' | 'jump' | 'rm' }>,
+		current: CustomPlayer | undefined
+	) {
+		const player = await guardPlayerAccess(interaction, current, GUARD_MESSAGES.djOnlyControl);
+		if (!player) return;
+		await interaction.deferUpdate();
+
+		// A fast double click would otherwise change the queue twice.
+		const key = interaction.message.id;
+		if (this.mutating.has(key)) return;
 		this.mutating.add(key);
 		try {
-			await interaction.deferUpdate();
-			if (view.token === null) return;
-			let currentIndex: number;
-			try {
-				currentIndex = resolveQueueSelection(player, view.token);
-			} catch (error) {
-				if (!(error instanceof UserError)) throw error;
-				await interaction.editReply({ components: [errorView(error.message)], flags: [MessageFlags.IsComponentsV2] }).catch(() => null);
-				return;
-			}
-			try {
-				await this.container.queueControl.remove(actorFromMember(interaction.member), currentIndex);
-			} catch (error) {
-				if (!(error instanceof AppError)) throw error;
-				await interaction.editReply({ components: [errorView(error.message)], flags: [MessageFlags.IsComponentsV2] }).catch(() => null);
-				return;
-			}
-
-			const remaining = getUserQueuedTracks(player);
-			const totalPages = Math.max(1, Math.ceil(remaining.length / QUEUE_PAGE_SIZE));
-			const page = clampQueuePage(view.page, totalPages);
-
-			await interaction
-				.editReply({
-					components: [remaining.length === 0 ? queueEmpty() : queueList({ player, page, totalPages, authorId: view.ownerId })],
-					flags: [MessageFlags.IsComponentsV2],
-					allowedMentions: { roles: [], users: [] }
-				})
-				.catch(() => null);
+			await this.applyChange(interaction, view, player);
 		} finally {
 			this.mutating.delete(key);
 		}
 	}
 
-	private async handleJumpTo(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, trackIndex: number) {
-		// trackStart가 새 컨트롤러를 보내므로 대기열 목록만 새로고침한다.
-		await interaction.deferUpdate();
-		await this.container.music.skipNow(actorFromMember(interaction.member), { to: trackIndex + 1 });
-
-		const remaining = getUserQueuedTracks(player);
-		const totalPages = Math.max(1, Math.ceil(remaining.length / QUEUE_PAGE_SIZE));
-		await interaction
-			.editReply({
-				components: [remaining.length === 0 ? queueEmpty() : queueList({ player, page: 1, totalPages, authorId: interaction.user.id })],
-				flags: [MessageFlags.IsComponentsV2],
-				allowedMentions: { roles: [], users: [] }
-			})
-			.catch(() => null);
-	}
-
-	private async handleShuffle(
+	private async applyChange(
 		interaction: ButtonInteraction<'cached'>,
-		player: CustomPlayer,
-		view: Extract<QueueButtonView, { action: 'shuffle' }>
+		view: Extract<QueueButtonView, { action: 'shuffle' | 'clear' | 'jump' | 'rm' }>,
+		player: CustomPlayer
 	) {
-		await interaction.deferUpdate();
-		try {
-			await this.container.queueControl.shuffle(actorFromMember(interaction.member), { source: 'queue-view' });
-		} catch (error) {
-			if (!(error instanceof AppError)) throw error;
-			await interaction.followUp({
-				flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-				components: [errorView(error.message)]
-			});
-			return;
+		const actor = actorFromMember(interaction.member);
+		switch (view.action) {
+			case 'shuffle': {
+				const { count } = await this.container.queueControl.shuffle(actor, { source: 'queue-view' });
+				await redrawQueue(interaction, player, { feedback: queueShuffledText(count) });
+				return;
+			}
+			case 'rm': {
+				const { track } = await this.container.queueControl.remove(actor, resolveQueueSelection(player, view.token), {
+					source: 'queue-view'
+				});
+				await redrawQueue(interaction, player, { page: view.page, feedback: queueRemovedText(track) });
+				return;
+			}
+			case 'jump':
+				await this.container.music.skipNow(actor, { to: resolveQueueSelection(player, view.token) + 1 });
+				await redrawQueue(interaction, player);
+				return;
+			case 'clear':
+				await this.clear(interaction, player);
 		}
-		const remaining = getUserQueuedTracks(player);
-		const totalPages = Math.max(1, Math.ceil(remaining.length / QUEUE_PAGE_SIZE));
-		const page = clampQueuePage(view.page, totalPages);
-		await interaction
-			.editReply({
-				components: [remaining.length === 0 ? queueEmpty() : queueList({ player, page, totalPages, authorId: view.ownerId })],
-				flags: [MessageFlags.IsComponentsV2],
-				allowedMentions: { roles: [], users: [] }
-			})
-			.catch(() => null);
 	}
 
-	private async handleClear(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
-		await interaction.deferUpdate();
+	private async clear(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
 		const count = getUserQueuedTracks(player).length;
 		if (count === 0) {
-			await interaction.editReply({ components: [queueEmpty()], flags: [MessageFlags.IsComponentsV2] }).catch(() => null);
+			await redrawQueue(interaction, player);
 			return;
 		}
 		const result = await confirmInFollowUp(interaction, {
 			title: '대기열을 비울까요?',
-			body: `대기열에 있는 ${count}곡이 모두 사라지고 되돌릴 수 없어요.`,
+			body: `담긴 곡 ${count}곡이 모두 사라져요. 지금 곡은 계속 나와요.`,
 			confirmLabel: '비우기',
 			confirmStyle: 'danger'
 		});
 		if (!result.confirmed) return;
-		try {
-			await this.container.queueControl.clear(actorFromMember(interaction.member), { source: 'queue-view' });
-		} catch (error) {
-			if (!(error instanceof AppError)) throw error;
-			await result.finish(errorView(error.message));
-			return;
-		}
-		await result.finish(notice(`${emoji('trash')} 대기열의 **${count}곡**을 모두 비웠어요.`));
-		await interaction.editReply({ components: [queueEmpty()], flags: [MessageFlags.IsComponentsV2] }).catch(() => null);
+		const cleared = await this.container.queueControl.clear(actorFromMember(interaction.member), { source: 'queue-view' });
+		await result.finish(notice(queueClearedText(cleared.count)));
+		await redrawQueue(interaction, player);
 	}
 }

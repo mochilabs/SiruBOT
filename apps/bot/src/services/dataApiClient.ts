@@ -4,7 +4,6 @@ import type {
 	DailyHoroscope,
 	LyricsResult,
 	MemberCardRenderContext,
-	NowPlayingCardRequest,
 	OhaasaCardRequest,
 	OhaasaTopCardRequest,
 	PlaybackEvent,
@@ -26,7 +25,6 @@ export type RecentPlaybackError = Pick<PlaybackEvent, 'guildId' | 'nodeId' | 'co
 export type {
 	LyricsResult,
 	MemberCardRenderContext,
-	NowPlayingCardRequest,
 	OhaasaCardRequest,
 	OhaasaTopCardRequest,
 	ProfileCardRequest,
@@ -284,7 +282,6 @@ export function createDataApiClient(deps: DataApiClientDeps) {
 		trackDelivery: (carrierHint: string, trackingNumber: string) => trackDelivery(carrierHint, trackingNumber, cfg()),
 		searchDeliveryCarriers: (query: string) => searchDeliveryCarriers(query, cfg()),
 		fetchWeather: (location: string, scope?: WeatherScope) => fetchWeather(location, scope, cfg()),
-		renderNowPlayingCard: (data: NowPlayingCardRequest) => renderImage(logger, '/v1/image/nowplaying', data, cfg()),
 		renderOhaasaCard: (data: OhaasaCardRequest) => renderImage(logger, '/v1/image/ohaasa', data, cfg()),
 		renderOhaasaTopCard: (data: OhaasaTopCardRequest) => renderImage(logger, '/v1/image/ohaasa/top', data, cfg()),
 		renderWeatherCard: (data: WeatherCardRequest) => renderImage(logger, '/v1/image/weather', data, cfg()),

@@ -1,14 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ButtonInteraction, StringSelectMenuInteraction } from 'discord.js';
 import QueueViewButtonHandler from './queueViewButton.ts';
-import ControllerSelectMenuHandler from './controllerSelectMenu.ts';
+import QueueViewSelectHandler from './queueViewSelect.ts';
 import { createQueueControl } from '../../application/queueControlService.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
-import { queueList } from '../views/queue.ts';
+import { queueList, queueTrackView } from '../views/queue.ts';
 import { queueSelectionValue } from '../utils/queueSelection.ts';
 import { queueViewId } from '../utils/queueViewId.ts';
 
-const mocks = vi.hoisted(() => ({ getPlayer: vi.fn(), allowed: vi.fn(), skip: vi.fn(), preload: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	getPlayer: vi.fn(),
+	allowed: vi.fn(),
+	skip: vi.fn(),
+	preload: vi.fn(),
+	move: vi.fn(),
+	recommend: vi.fn(),
+	confirm: vi.fn()
+}));
 
 vi.mock('@sapphire/framework', () => ({
 	InteractionHandler: class {
@@ -29,8 +37,11 @@ vi.mock('@sapphire/framework', () => ({
 		};
 	},
 	InteractionHandlerTypes: { Button: 'button', SelectMenu: 'select-menu' },
-	UserError: class UserError extends Error {}
+	UserError: class UserError extends Error {},
+	container: { queueControl: { move: mocks.move } }
 }));
+vi.mock('../managers/recommendSession.ts', () => ({ openRecommendations: mocks.recommend }));
+vi.mock('../../../../lib/confirmation.ts', () => ({ confirmInFollowUp: mocks.confirm }));
 vi.mock('../utils/permissionCheck.ts', () => ({
 	checkDJOrAlone: mocks.allowed,
 	checkInBotVoice: async (
@@ -46,7 +57,7 @@ const USER_B = '222222222222222222';
 type FakeTrack = { info: { identifier: string; uri: string; title: string; author: string; duration: number }; requester: { id: string } };
 type FakePlayer = {
 	voiceChannelId: string;
-	queue: { tracks: FakeTrack[]; current: null; previous: never[]; splice: (index: number, count: number) => Promise<FakeTrack[]> };
+	queue: { tracks: FakeTrack[]; current: FakeTrack | null; previous: never[]; splice: (index: number, count: number) => Promise<FakeTrack[]> };
 };
 
 function makePlayer(count: number): FakePlayer {
@@ -67,9 +78,12 @@ function makePlayer(count: number): FakePlayer {
 	};
 }
 
-function render(player: FakePlayer, ownerId: string, page: number, selectedIndex: number | null = null) {
-	const totalPages = Math.max(1, Math.ceil(player.queue.tracks.length / 10));
-	return queueList({ player: player as never, page, totalPages, authorId: ownerId, selectedIndex }).toJSON();
+function render(player: FakePlayer, ownerId: string, page: number) {
+	return queueList({ player: player as never, page, ownerId }).toJSON();
+}
+
+function renderTrack(player: FakePlayer, ownerId: string, index: number) {
+	return queueTrackView({ player: player as never, index, ownerId }).toJSON();
 }
 
 function customIds(rendered: unknown): string[] {
@@ -77,7 +91,7 @@ function customIds(rendered: unknown): string[] {
 }
 
 function pageOf(rendered: unknown): number {
-	return Number(/페이지 (\d+)\//.exec(JSON.stringify(rendered))![1]);
+	return Number(/(\d+)\/\d+쪽/.exec(JSON.stringify(rendered))![1]);
 }
 
 function idFor(rendered: unknown, action: string): string {
@@ -88,6 +102,8 @@ function baseInteraction(userId: string, customId: string) {
 	return {
 		customId,
 		guildId: 'guild',
+		message: { id: 'message' },
+		showModal: vi.fn().mockResolvedValue(undefined),
 		user: { id: userId },
 		inCachedGuild: () => true,
 		guild: { members: { me: { voice: { channelId: 'voice' } } } },
@@ -106,7 +122,7 @@ function baseInteraction(userId: string, customId: string) {
 }
 
 const buttons = new QueueViewButtonHandler({} as never, {} as never);
-const selects = new ControllerSelectMenuHandler({} as never, {} as never);
+const selects = new QueueViewSelectHandler({} as never, {} as never);
 
 async function click(userId: string, customId: string) {
 	const interaction = baseInteraction(userId, customId);
@@ -159,51 +175,87 @@ describe('queue view state is per view, not per player', () => {
 		expect(pageOf(bNext.update.mock.calls[0]![0].components[0].toJSON())).toBe(2);
 	});
 
-	it('select, remove and jump use the selection carried by the clicked view', async () => {
-		const pageA = render(player, USER_A, 3);
-		const pageB = render(player, USER_B, 1);
-		const tokenA = queueSelectionValue(player as never, 25);
-		const tokenB = queueSelectionValue(player as never, 2);
+	it('picking a track opens its own screen, and remove uses the selection carried by that view', async () => {
+		const token = queueSelectionValue(player as never, 25);
+		const picked = await select(USER_A, idFor(render(player, USER_A, 3), 'sel'), token);
+		const screen = picked.update.mock.calls[0]![0].components[0].toJSON();
+		expect(JSON.stringify(screen)).toContain('대기열 26번째');
 
-		const selA = await select(USER_A, idFor(pageA, 'sel'), tokenA);
-		const renderedA = selA.update.mock.calls[0]![0].components[0].toJSON();
-		expect(pageOf(renderedA)).toBe(3);
-		const selB = await select(USER_B, idFor(pageB, 'sel'), tokenB);
-		const renderedB = selB.update.mock.calls[0]![0].components[0].toJSON();
-		expect(pageOf(renderedB)).toBe(1);
+		const removed = await click(USER_A, idFor(screen, 'rm'));
+		expect(player.queue.tracks.map((track) => track.info.identifier)).not.toContain('id-25');
+		const redrawn = removed.editReply.mock.calls[0]![0].components[0].toJSON();
+		expect(pageOf(redrawn)).toBe(3);
+		expect(JSON.stringify(redrawn)).toContain('대기열에서 뺐어요');
+	});
 
-		const removed = await click(USER_B, idFor(renderedB, 'rm'));
-		expect(player.queue.tracks.map((track) => track.info.identifier)).not.toContain('id-2');
-		expect(player.queue.tracks).toHaveLength(34);
-		expect(pageOf(removed.editReply.mock.calls[0]![0].components[0].toJSON())).toBe(1);
-
-		const staleJump = await click(USER_A, idFor(renderedA, 'jump'));
+	it('refuses a selection made before the queue changed', async () => {
+		const stale = renderTrack(player, USER_A, 25);
+		await click(USER_B, idFor(renderTrack(player, USER_B, 2), 'rm'));
+		await expect(click(USER_A, idFor(stale, 'jump'))).rejects.toThrow();
 		expect(mocks.skip).not.toHaveBeenCalled();
-		expect(staleJump.reply).toHaveBeenCalledTimes(1);
 		expect(player.queue.tracks).toHaveLength(34);
-
-		const reselected = await select(USER_A, idFor(render(player, USER_A, 3), 'sel'), queueSelectionValue(player as never, 25));
-		const removedA = await click(USER_A, idFor(reselected.update.mock.calls[0]![0].components[0].toJSON(), 'rm'));
-		expect(player.queue.tracks.map((track) => track.info.identifier)).not.toContain('id-26');
-		expect(pageOf(removedA.editReply.mock.calls[0]![0].components[0].toJSON())).toBe(3);
 	});
 
 	it('jump skips to the track chosen in the clicked view', async () => {
-		const selected = render(player, USER_A, 2, 14);
-		const jump = await click(USER_A, idFor(selected, 'jump'));
+		const jump = await click(USER_A, idFor(renderTrack(player, USER_A, 14), 'jump'));
 		expect(mocks.skip).toHaveBeenCalledWith(player, 15);
 		expect(pageOf(jump.editReply.mock.calls[0]![0].components[0].toJSON())).toBe(1);
 	});
 
+	it('moves to the first, last or a chosen place', async () => {
+		const token = queueSelectionValue(player as never, 14);
+		mocks.move.mockImplementation(async (_actor, from: number, to: number) => ({ track: player.queue.tracks[from], from: from + 1, to: to + 1 }));
+		const moveId = idFor(renderTrack(player, USER_A, 14), 'mv');
+		for (const [value, to] of [
+			['first', 0],
+			['last', 34],
+			['4', 3]
+		] as const) {
+			await select(USER_A, moveId, value);
+			expect(mocks.move).toHaveBeenLastCalledWith(expect.anything(), 14, to, { source: 'queue-view' });
+		}
+		expect(moveId).toContain(token);
+
+		const custom = await select(USER_A, moveId, 'custom');
+		expect(custom.showModal).toHaveBeenCalledOnce();
+		expect(mocks.move).toHaveBeenCalledTimes(3);
+	});
+
+	it('opens the add form and the recommendations without the DJ check', async () => {
+		mocks.allowed.mockResolvedValue(false);
+		const add = await click(USER_A, idFor(render(player, USER_A, 1), 'add'));
+		expect(add.showModal).toHaveBeenCalledOnce();
+		player.queue.current = player.queue.tracks[0]!;
+		await click(USER_A, queueViewId.encode('recommend', { ownerId: USER_A, page: 1 }));
+		expect(mocks.recommend).toHaveBeenCalledOnce();
+	});
+
+	it('clears the queue only after the confirmation', async () => {
+		const clearId = idFor(render(player, USER_A, 1), 'clear');
+		mocks.confirm.mockResolvedValueOnce({ confirmed: false, reason: 'cancelled' });
+		await click(USER_A, clearId);
+		expect(player.queue.tracks).toHaveLength(35);
+
+		const finish = vi.fn();
+		mocks.confirm.mockResolvedValueOnce({ confirmed: true, finish });
+		const cleared = await click(USER_A, clearId);
+		expect(player.queue.tracks).toHaveLength(0);
+		expect(finish).toHaveBeenCalledOnce();
+		expect(JSON.stringify(cleared.editReply.mock.calls[0]![0])).toContain('대기열이 비어 있어요');
+	});
+
 	it('refuses controls that belong to another user', async () => {
-		const viewA = render(player, USER_A, 1, 0);
-		for (const action of ['page', 'rm', 'jump']) {
-			const interaction = await click(USER_B, idFor(viewA, action));
+		const list = render(player, USER_A, 1);
+		const track = renderTrack(player, USER_A, 0);
+		for (const id of [idFor(list, 'page'), idFor(list, 'shuffle'), idFor(list, 'clear'), idFor(track, 'rm'), idFor(track, 'jump')]) {
+			const interaction = await click(USER_B, id);
 			expect(interaction.reply).toHaveBeenCalledTimes(1);
 			expect(interaction.update).not.toHaveBeenCalled();
 		}
-		const interaction = await select(USER_B, idFor(viewA, 'sel'), queueSelectionValue(player as never, 0));
-		expect(interaction.reply).toHaveBeenCalledTimes(1);
+		for (const id of [idFor(list, 'sel'), idFor(track, 'mv')]) {
+			const interaction = await select(USER_B, id, queueSelectionValue(player as never, 0));
+			expect(interaction.reply).toHaveBeenCalledTimes(1);
+		}
 		expect(player.queue.tracks).toHaveLength(35);
 		expect(mocks.skip).not.toHaveBeenCalled();
 	});
@@ -220,24 +272,6 @@ describe('queue view state is per view, not per player', () => {
 		expect(interaction.update).toHaveBeenCalledTimes(1);
 	});
 
-	it('asks for a selection when remove or jump is pressed without one', async () => {
-		for (const action of ['rm', 'jump'] as const) {
-			const interaction = await click(USER_A, queueViewId.encode(action, { ownerId: USER_A, page: 1, token: null }));
-			expect(interaction.reply).toHaveBeenCalledTimes(1);
-			expect(JSON.stringify(interaction.reply.mock.calls[0]![0])).toContain('먼저 목록에서 곡을 선택');
-		}
-		expect(player.queue.tracks).toHaveLength(35);
-		expect(mocks.skip).not.toHaveBeenCalled();
-	});
-
-	it('rejects a selection whose track no longer exists', async () => {
-		const token = queueSelectionValue(player as never, 34);
-		player.queue.tracks.length = 20;
-		const interaction = await click(USER_A, queueViewId.encode('rm', { ownerId: USER_A, page: 4, token }));
-		expect(interaction.reply).toHaveBeenCalledTimes(1);
-		expect(player.queue.tracks).toHaveLength(20);
-	});
-
 	it.each(['queue:page:111111111111111111:2', 'queue:v1:garbage', 'queue:v1:page:abc:2', 'queue:v2:page:111111111111111111:2'])(
 		'does not claim legacy or malformed id %s',
 		(customId) => {
@@ -245,16 +279,10 @@ describe('queue view state is per view, not per player', () => {
 		}
 	);
 
-	it('claims every button id the view renders and no select id', () => {
-		const rendered = render(player, USER_A, 2, 14);
-		for (const id of customIds(rendered)) {
+	it('claims every button id the views render and no select id', () => {
+		for (const id of [...customIds(render(player, USER_A, 2)), ...customIds(renderTrack(player, USER_A, 14))]) {
 			const claimed = buttons.parse(baseInteraction(USER_A, id) as unknown as ButtonInteraction).isSome();
-			expect(claimed).toBe(!id.startsWith('queue:v1:sel:') && id !== 'queue:v1:ind');
+			expect(claimed, id).toBe(!/^queue:v1:(sel|mv):/.test(id));
 		}
-	});
-
-	it('ignores the disabled page indicator', () => {
-		const interaction = baseInteraction(USER_A, 'queue:v1:ind');
-		expect(buttons.parse(interaction as unknown as ButtonInteraction).isSome()).toBe(false);
 	});
 });

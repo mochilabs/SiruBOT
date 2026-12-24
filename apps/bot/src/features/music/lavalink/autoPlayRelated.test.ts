@@ -8,6 +8,7 @@ import {
 	pickBySimilarity,
 	weightedPick,
 	fetchRelatedCandidate,
+	findRecommendations,
 	addManualRecommendation,
 	autoPlayRelated,
 	getUserQueuedTracks,
@@ -213,16 +214,20 @@ describe('fetchRelatedCandidate hard exclusions', () => {
 		expect(selected).toBe(midCandidate);
 	});
 
-	it('applies extraExcludes for consecutive picks in the same request', async () => {
+	it('finds several distinct recommendations with one search and leaves out the excluded ones', async () => {
 		const reference = track('abcd', 'ref', 100_000);
-		const secondCandidate = track('abce', 'second', 200_000);
 		const player = makePlayer({
 			loadType: 'search',
-			tracks: [track('abce', 'first', 200_000), secondCandidate]
+			tracks: [track('abce', 'first', 200_000), track('abcf', 'second', 200_000), track('abcg', 'third', 200_000)]
 		});
+		const requester = { id: 'user-1', username: 'user' };
 
-		const selected = await fetchRelatedCandidate(container as never, player, reference, ['first']);
-		expect(selected).toBe(secondCandidate);
+		const found = await findRecommendations(container as never, player, reference, { count: 5, requester, exclude: ['first'] });
+
+		expect(found.map((entry) => entry.info.identifier).sort()).toEqual(['second', 'third']);
+		expect(found.every((entry) => entry.requester === requester)).toBe(true);
+		expect(player.node.search).toHaveBeenCalledOnce();
+		expect(player.queue.tracks).not.toContain(found[0]);
 	});
 
 	it('returns null when every candidate is hard-excluded', async () => {

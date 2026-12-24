@@ -29,10 +29,10 @@ describe('panel custom id round trips', () => {
 			[deliveryId, ['refresh']],
 			[gameId, ['ohaasaZodiac']],
 			[giveawayManageId, ['select', 'end', 'cancel']],
-			[rolePanelManageId, ['select', 'post', 'delete']],
+			[rolePanelManageId, ['select', 'list']],
 			[announceListId, ['select', 'delete']],
-			[ttsDictionaryId, ['remove', 'add']],
-			[ttsVoiceId, ['select', 'edit', 'visibility', 'delete']],
+			[ttsDictionaryId, ['remove', 'add', 'prev', 'next', 'home']],
+			[ttsVoiceId, ['select', 'create', 'edit', 'visibility', 'delete', 'list', 'home']],
 			[aiMemoryId, ['open', 'toggle', 'clear', 'forget']],
 			[profilePanelId, ['birthdaySet', 'birthdayClear', 'introSet', 'introClear', 'announce']]
 		] as const;

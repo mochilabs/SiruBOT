@@ -15,7 +15,7 @@ import { createComponentSession, type ComponentSession } from '../../../../lib/c
 import { errorView } from '../../../../lib/errorView.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { respondPlayQuery } from '../utils/autocomplete.ts';
-import { editTrackPlayReply } from '../utils/playFeedback.ts';
+import { showAddedTrack } from '../managers/addedTrackSession.ts';
 import { RESULT_LIMIT, SELECT_TIMEOUT_MS } from '../utils/searchSelect.ts';
 
 export const name = 'search';
@@ -103,8 +103,8 @@ async function runSelection(
 
 		try {
 			// 선택한 1곡을 대기열에 넣고 재생을 보장한 뒤 같은 피드백을 보낸다.
-			const { wasIdle } = await container.musicPlay.enqueue(player, selected);
-			await editTrackPlayReply(interaction, player, selected, wasIdle);
+			await container.musicPlay.enqueue(player, selected);
+			await showAddedTrack(interaction, { player, track: selected, search: null });
 			await container.musicPlay.startPlayback(player);
 		} catch (error) {
 			container.logger.error(`[search] failed to play selected track (guild ${interaction.guildId}): ${error}`);

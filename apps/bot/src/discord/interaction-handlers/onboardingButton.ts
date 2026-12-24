@@ -4,20 +4,29 @@ import { emoji } from '@sirubot/utils';
 import { MessageFlags, PermissionFlagsBits, type ButtonInteraction } from 'discord.js';
 import { openSettingsPanel } from '../../features/music/index.ts';
 import { AI_ENABLE_CONFIRM } from '../../lib/aiEnableConfirm.ts';
+import { getConfig } from '../../lib/config.ts';
 import { confirmInFollowUp } from '../../lib/confirmation.ts';
 import { notice } from '../../lib/notice.ts';
 import * as guildChatPolicy from '../../services/guildSettings/chatPolicy.ts';
 import * as guildGreeting from '../../services/guildSettings/greeting.ts';
 import { onboardingId } from '../customIds.ts';
 import { runHelpSession } from '../help/helpSession.ts';
-import { buildSetupCard, canManageOnboarding, recordOnboardingUsage, replyRefusal, V2_EPHEMERAL_FLAGS } from '../onboarding/onboardingFlow.ts';
+import {
+	buildSetupCard,
+	canManageOnboarding,
+	recordOnboardingUsage,
+	replyRefusal,
+	startWithIntents,
+	V2_EPHEMERAL_FLAGS
+} from '../onboarding/onboardingFlow.ts';
+import { pickedIntents, welcomeView } from '../views/welcome.ts';
 
 type OnboardingButton = Extract<
 	NonNullable<ReturnType<typeof onboardingId.decode>>,
-	{ action: 'settings' | 'tour' | 'setup' | 'ai-toggle' | 'welcome-disable' }
+	{ action: 'intent-toggle' | 'intent-start' | 'settings' | 'tour' | 'setup' | 'ai-toggle' | 'welcome-disable' }
 >;
 
-const BUTTON_ACTIONS = new Set<string>(['settings', 'tour', 'setup', 'ai-toggle', 'welcome-disable']);
+const BUTTON_ACTIONS = new Set<string>(['intent-toggle', 'intent-start', 'settings', 'tour', 'setup', 'ai-toggle', 'welcome-disable']);
 
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.Button })
 export class OnboardingButtonHandler extends InteractionHandler {
@@ -29,6 +38,10 @@ export class OnboardingButtonHandler extends InteractionHandler {
 	public override async run(interaction: ButtonInteraction, decoded: OnboardingButton) {
 		if (decoded.action === 'tour') {
 			await runHelpSession(interaction);
+			return;
+		}
+		if (decoded.action === 'intent-toggle' || decoded.action === 'intent-start') {
+			await this.pickIntents(interaction, decoded);
 			return;
 		}
 		if (decoded.action === 'setup') {
@@ -58,7 +71,23 @@ export class OnboardingButtonHandler extends InteractionHandler {
 			});
 			return;
 		}
-		await openSettingsPanel(interaction, { ephemeral: true });
+		await openSettingsPanel(interaction);
+	}
+
+	private async pickIntents(
+		interaction: ButtonInteraction,
+		{ action, guildId, picked }: Extract<OnboardingButton, { action: 'intent-toggle' | 'intent-start' }>
+	) {
+		if (!(await canManageOnboarding(interaction, guildId))) {
+			await replyRefusal(interaction, guildId);
+			return;
+		}
+		if (action === 'intent-start') {
+			await startWithIntents(interaction, guildId, pickedIntents(picked));
+			return;
+		}
+		const { dashboardUrl, supportServerUrl } = getConfig().links;
+		await interaction.update({ components: [welcomeView({ kind: 'first', guildId, dashboardUrl, supportServerUrl, picked })] });
 	}
 
 	private async openSetup(interaction: ButtonInteraction, guildId: string) {

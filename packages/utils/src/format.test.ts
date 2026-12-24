@@ -62,16 +62,16 @@ describe('volumeToEmoji', () => {
 });
 
 describe('formatTrack', () => {
-	it('기본은 제목+[mm:ss] 형식이에요', () => {
-		expect(formatTrack(track({}))).toBe('제목 [01:05]');
+	it('기본은 제목+(mm:ss) 형식이에요', () => {
+		expect(formatTrack(track({}))).toBe('제목 (01:05)');
 	});
 
-	it('라이브 곡은 [LIVE]를 써요', () => {
-		expect(formatTrack(track({ isStream: true }))).toBe('제목 [LIVE]');
+	it('라이브 곡은 (LIVE)를 써요', () => {
+		expect(formatTrack(track({ isStream: true }))).toBe('제목 (LIVE)');
 	});
 
-	it('길이가 없으면 [N/A]예요', () => {
-		expect(formatTrack(track({ duration: 0 }))).toBe('제목 [N/A]');
+	it('길이가 없으면 (N/A)예요', () => {
+		expect(formatTrack(track({ duration: 0 }))).toBe('제목 (N/A)');
 	});
 
 	it('showLength를 끄면 길이를 붙이지 않아요', () => {
@@ -79,23 +79,23 @@ describe('formatTrack', () => {
 	});
 
 	it('timeType=korean은 한국어 길이를 써요', () => {
-		expect(formatTrack(track({}), { timeType: 'korean' })).toBe('제목 [1분 5초]');
+		expect(formatTrack(track({}), { timeType: 'korean' })).toBe('제목 (1분 5초)');
 	});
 
 	it('withMarkdownURL은 짧은 URL만 링크로 감싸요', () => {
-		expect(formatTrack(track({}), { withMarkdownURL: true })).toBe('[제목 [01:05]](https://example.com/t)');
+		expect(formatTrack(track({}), { withMarkdownURL: true })).toBe('[제목 (01:05)](https://example.com/t)');
 		expect(formatTrack(track({ title: '연금술사🐱🧪 (주제곡)' }), { withMarkdownURL: true })).toBe(
-			'[연금술사 (주제곡) [01:05]](https://example.com/t)'
+			'[연금술사 (주제곡) (01:05)](https://example.com/t)'
 		);
 		const longUri = `https://example.com/${'a'.repeat(80)}`;
-		expect(formatTrack(track({ uri: longUri }), { withMarkdownURL: true })).toBe('제목 [01:05]');
+		expect(formatTrack(track({ uri: longUri }), { withMarkdownURL: true })).toBe('제목 (01:05)');
 	});
 
 	it('cleanTitle는 이모지를 제거해요', () => {
-		expect(formatTrack(track({ title: '제목🎉' }), { cleanTitle: true })).toBe('제목 [01:05]');
+		expect(formatTrack(track({ title: '제목🎉' }), { cleanTitle: true })).toBe('제목 (01:05)');
 	});
 
 	it('titleLength로 길이 자르기+마스크를 적용해요', () => {
-		expect(formatTrack(track({ title: '아주아주긴제목입니다' }), { titleLength: { maxLength: 6 } })).toBe('아주아... [01:05]');
+		expect(formatTrack(track({ title: '아주아주긴제목입니다' }), { titleLength: { maxLength: 6 } })).toBe('아주아... (01:05)');
 	});
 });

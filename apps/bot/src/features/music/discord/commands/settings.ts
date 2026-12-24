@@ -19,7 +19,7 @@ export class SettingsCommand extends Command {
 				.setName(this.name)
 				.setNameLocalizations({ ko: '설정' })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '음악, 믹서, 채널, AI 채팅 등 봇의 서버 설정을 관리해요.' })
+				.setDescriptionLocalizations({ ko: '음악, 채널, AI 채팅, 낭독, 역할 패널, 티켓을 이 서버에 맞게 바꿔요.' })
 				.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);
 		});
 	}
@@ -33,6 +33,6 @@ export class SettingsCommand extends Command {
 			});
 		}
 
-		await openSettingsPanel(interaction, { ephemeral: false });
+		await openSettingsPanel(interaction);
 	}
 }

@@ -43,6 +43,9 @@ function resolveIndex(tracks: QueueTrack[], index: number, uid: string | undefin
 	return found;
 }
 
+/** `playing`은 그사이 재생이 시작된 곡, `gone`은 이미 지나갔거나 빠진 곡이에요. */
+export type OwnTrackOutcome = 'changed' | 'playing' | 'gone';
+
 export interface QueueControlService {
 	shuffle(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
 	undoShuffle(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
@@ -50,6 +53,10 @@ export interface QueueControlService {
 	clear(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
 	remove(actor: Actor, index: number, options?: QueueTrackOptions): Promise<{ track: QueueTrack; position: number }>;
 	move(actor: Actor, from: number, to: number, options?: QueueMoveOptions): Promise<{ track: QueueTrack; from: number; to: number }>;
+	/** 자기가 넣은 곡은 DJ가 아니어도 빼거나 바꿀 수 있어요. */
+	withdrawOwn(actor: Actor, uid: string): Promise<OwnTrackOutcome>;
+	/** 이미 재생 중이면 바로 다음 자리에 넣고 `playing`을 돌려줘요. */
+	replaceOwn(actor: Actor, uid: string, replacement: QueueTrack): Promise<OwnTrackOutcome>;
 }
 
 export function createQueueControl(deps: QueueControlDeps): QueueControlService {
@@ -67,7 +74,34 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 		if (source) deps.publishState(player, source);
 	}
 
+	function editOwnTrack(actor: Actor, uid: string, edit: (player: CustomPlayer, rawIndex: number | 'playing') => Promise<void>) {
+		return enqueueOperation(guildChains, actor.guildId, async (): Promise<OwnTrackOutcome> => {
+			await deps.access.authorize(actor, { dj: false });
+			const player = deps.getPlayer(actor.guildId);
+			if (!player) return 'gone';
+			const isOwn = (track: QueueTrack | null) =>
+				track !== null && getTrackUid(track) === uid && (track.requester as { id?: unknown } | undefined)?.id === actor.userId;
+			const rawIndex = player.queue.tracks.findIndex(isOwn);
+			const playing = rawIndex < 0 && isOwn(player.queue.current);
+			if (rawIndex < 0 && !playing) return 'gone';
+			await edit(player, playing ? 'playing' : rawIndex);
+			finishMutation(player, 'added-track');
+			return playing ? 'playing' : 'changed';
+		});
+	}
+
 	return {
+		withdrawOwn: (actor, uid) =>
+			editOwnTrack(actor, uid, async (player, rawIndex) => {
+				if (rawIndex !== 'playing') await player.queue.splice(rawIndex, 1);
+			}),
+
+		replaceOwn: (actor, uid, replacement) =>
+			editOwnTrack(actor, uid, async (player, rawIndex) => {
+				if (rawIndex === 'playing') await player.queue.splice(0, 0, replacement);
+				else await player.queue.splice(rawIndex, 1, replacement);
+			}),
+
 		async shuffle(actor, options) {
 			await deps.access.authorize(actor);
 			return enqueueOperation(guildChains, actor.guildId, async () => {

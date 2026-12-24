@@ -14,6 +14,7 @@ Repo-wide rules live in the root `AGENTS.md`. Paths are relative to `apps/bot/sr
 
 ## Rules for new code
 
+- Read `apps/bot/RULES.md` (Discord app UI/UX guidelines) before adding or changing a screen, command or user-facing message.
 - Entry points (slash, buttons, listeners, responders, AI tools) are thin adapters over `application/` use cases.
 - `application/` never imports Sapphire, views, pieces, `src/discord/` or config.
 - Services (`services/`, feature `application/`, music `application/`) take a `deps` object (db, `AppLogger`, other services, config values, lazy getters for things created later in boot) and **never import `container` or call `getConfig()`**. Only `BotApplication.setupServices` and Sapphire pieces read `container`; services are reached as `container.<name>`. Feature factories (`createTicketService(deps)` etc.) are the pattern; music controls (`container.music`) are the reference.

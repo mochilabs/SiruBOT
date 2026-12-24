@@ -7,7 +7,6 @@ export const VOTE_SKIP_MESSAGES = {
 	noPlayer: () => `${emoji('error')} 재생 중인 곡이 없어요.`,
 	noPermission: () => `${emoji('error')} 곡을 강제로 건너뛰려면 DJ 역할이나 관리자 권한이 필요해요.`,
 	noMoreTracks: () => `${emoji('info')} 건너뛸 노래가 없어요.`,
-	invalidIndex: () => `${emoji('info')} 건너뛸 곡이 대기열에 존재하지 않아요.`,
 	mixerFailed: () => `${emoji('warning')} 예열된 곡을 정리하지 못해 스킵하지 못했어요. 잠시 후 다시 시도해 주세요.`,
 	alreadyVoted: () => `${emoji('error')} 이미 투표에 참여했어요.`,
 	notInVoice: () => `${emoji('error')} 음성 채널에 접속하면 투표에 참여할 수 있어요.`
@@ -36,14 +35,11 @@ export interface VoteSkipRequest {
 	requestId: string;
 	actor: Actor;
 	listenerIds: ReadonlySet<string>;
-	force: boolean;
-	to: number | null;
 }
 
 export type VoteSkipOutcome =
-	| { kind: 'skipped'; by: 'requester' | 'alone' | 'forced' | 'related' }
-	| { kind: 'skipped-to'; to: number }
-	| { kind: 'vote-started'; voteId: string; votes: number; requiredVotes: number };
+	| { kind: 'skipped'; by: 'requester' | 'alone' | 'dj' | 'related' }
+	| { kind: 'vote-started'; voteId: string; votes: number; requiredVotes: number; djCanForce: boolean };
 
 export type VoteCastOutcome =
 	| { kind: 'closed' }
@@ -59,6 +55,7 @@ export interface VoteSummary {
 export interface VoteSkipService {
 	request(request: VoteSkipRequest): Promise<VoteSkipOutcome>;
 	castVote(voteId: string, userId: string): Promise<VoteCastOutcome>;
+	forceVote(voteId: string, actor: Actor): Promise<VoteCastOutcome>;
 	closeVote(voteId: string): VoteSummary | null;
 }
 
@@ -81,9 +78,9 @@ export function createVoteSkip(deps: VoteSkipDeps): VoteSkipService {
 		return { snapshot, current };
 	}
 
-	async function skipImmediately(guildId: string, to?: number): Promise<void> {
+	async function skipImmediately(guildId: string): Promise<void> {
 		try {
-			await deps.music.skipApproved(guildId, to === undefined ? undefined : { to });
+			await deps.music.skipApproved(guildId);
 		} catch (error) {
 			if (error instanceof AppError) throw error;
 			throw new AppError('unavailable', VOTE_SKIP_MESSAGES.mixerFailed(), { ephemeral: true, cause: error });
@@ -102,6 +99,30 @@ export function createVoteSkip(deps: VoteSkipDeps): VoteSkipService {
 		return requesterId !== null && (requesterId === botUserId || requesterId === deps.relatedRequesterId);
 	}
 
+	function findOpenVote(voteId: string): ActiveVote | null {
+		const vote = activeVotes.get(voteId);
+		// 과반 처리 중인 투표에는 표를 더 받지 않아요 (건너뛰기는 한 번만).
+		if (!vote || vote.passing) return null;
+		const snapshot = deps.playback(vote.guildId);
+		if (!snapshot?.connected || snapshot.current?.identifier !== vote.trackIdentifier) {
+			activeVotes.delete(voteId);
+			return null;
+		}
+		return vote;
+	}
+
+	async function passVote(voteId: string, vote: ActiveVote): Promise<VoteCastOutcome> {
+		vote.passing = true;
+		try {
+			await deps.music.skipApproved(vote.guildId);
+		} catch (error) {
+			vote.passing = false;
+			throw error;
+		}
+		activeVotes.delete(voteId);
+		return { kind: 'passed', votes: vote.voterIds.size, requiredVotes: vote.requiredVotes };
+	}
+
 	async function skipEmptyQueue(guildId: string, requesterId: string | null, botUserId: string | undefined): Promise<VoteSkipOutcome> {
 		if (!isRequestedByBot(requesterId, botUserId)) {
 			throw new AppError('not_found', VOTE_SKIP_MESSAGES.noMoreTracks(), { ephemeral: true });
@@ -112,24 +133,10 @@ export function createVoteSkip(deps: VoteSkipDeps): VoteSkipService {
 
 	return {
 		async request(request) {
-			const { actor, listenerIds, force, to, requestId } = request;
+			const { actor, listenerIds, requestId } = request;
 			const { snapshot, current } = requireCurrent(actor.guildId);
 			const botUserId = deps.getBotUserId();
 			const requesterId = current.requesterId;
-
-			if (force || to) {
-				const djRoleId = await deps.getDjRoleId(actor.guildId);
-				if (!canForce(actor, djRoleId)) throw new AppError('forbidden', VOTE_SKIP_MESSAGES.noPermission(), { ephemeral: true });
-
-				if (to) {
-					if (to > snapshot.userQueuedCount) throw new AppError('not_found', VOTE_SKIP_MESSAGES.invalidIndex(), { ephemeral: true });
-					await skipImmediately(actor.guildId, to);
-					return { kind: 'skipped-to', to };
-				}
-				if (snapshot.queueLength === 0) return skipEmptyQueue(actor.guildId, requesterId, botUserId);
-				await skipImmediately(actor.guildId);
-				return { kind: 'skipped', by: 'forced' };
-			}
 
 			if (snapshot.queueLength === 0) return skipEmptyQueue(actor.guildId, requesterId, botUserId);
 			if (isRequestedBy(requesterId, actor.userId)) {
@@ -146,6 +153,12 @@ export function createVoteSkip(deps: VoteSkipDeps): VoteSkipService {
 				return { kind: 'skipped', by: 'alone' };
 			}
 
+			const djRoleId = await deps.getDjRoleId(actor.guildId);
+			if (djRoleId !== null && canForce(actor, djRoleId)) {
+				await skipImmediately(actor.guildId);
+				return { kind: 'skipped', by: 'dj' };
+			}
+
 			activeVotes.set(requestId, {
 				guildId: actor.guildId,
 				trackIdentifier: current.identifier,
@@ -154,20 +167,12 @@ export function createVoteSkip(deps: VoteSkipDeps): VoteSkipService {
 				requiredVotes,
 				passing: false
 			});
-			return { kind: 'vote-started', voteId: requestId, votes: 1, requiredVotes };
+			return { kind: 'vote-started', voteId: requestId, votes: 1, requiredVotes, djCanForce: djRoleId !== null };
 		},
 
 		async castVote(voteId, userId) {
-			const vote = activeVotes.get(voteId);
+			const vote = findOpenVote(voteId);
 			if (!vote) return { kind: 'closed' };
-			// 과반 처리 중인 투표에는 표를 더 받지 않아요 (건너뛰기는 한 번만).
-			if (vote.passing) return { kind: 'closed' };
-
-			const snapshot = deps.playback(vote.guildId);
-			if (!snapshot?.connected || snapshot.current?.identifier !== vote.trackIdentifier) {
-				activeVotes.delete(voteId);
-				return { kind: 'closed' };
-			}
 			if (vote.voterIds.has(userId)) return { kind: 'rejected', message: VOTE_SKIP_MESSAGES.alreadyVoted() };
 			if (!vote.listenerIds.has(userId)) return { kind: 'rejected', message: VOTE_SKIP_MESSAGES.notInVoice() };
 
@@ -175,17 +180,21 @@ export function createVoteSkip(deps: VoteSkipDeps): VoteSkipService {
 			const votes = vote.voterIds.size;
 			if (votes < vote.requiredVotes) return { kind: 'counted', votes, requiredVotes: vote.requiredVotes };
 
-			vote.passing = true;
 			try {
-				await deps.music.skipApproved(vote.guildId);
+				return await passVote(voteId, vote);
 			} catch (error) {
-				// 실패하면 투표를 다시 열고 이 표도 빼요. 그래야 방금 누른 사람이 다시 눌러 재시도할 수 있어요.
-				vote.passing = false;
+				// 이 표를 빼야 방금 누른 사람이 다시 눌러 재시도할 수 있어요.
 				vote.voterIds.delete(userId);
 				throw error;
 			}
-			activeVotes.delete(voteId);
-			return { kind: 'passed', votes, requiredVotes: vote.requiredVotes };
+		},
+
+		async forceVote(voteId, actor) {
+			if (!findOpenVote(voteId)) return { kind: 'closed' };
+			const djRoleId = await deps.getDjRoleId(actor.guildId);
+			if (!canForce(actor, djRoleId)) return { kind: 'rejected', message: VOTE_SKIP_MESSAGES.noPermission() };
+			const vote = findOpenVote(voteId);
+			return vote ? passVote(voteId, vote) : { kind: 'closed' };
 		},
 
 		closeVote(voteId) {

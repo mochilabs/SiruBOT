@@ -1,7 +1,7 @@
 import { emoji, GUILD_SETTINGS_INVALIDATE_CHANNEL } from '@sirubot/utils';
 import { wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 import { BOT_MODULES, isModuleDisabled } from '@sirubot/utils/modules';
-import { transitionMode, TRANSITION_LABELS } from '@sirubot/utils/mixerTransition';
+import { transitionMode, TRANSITION_STATUS_LABELS } from '@sirubot/utils/mixerTransition';
 import { getConfig } from '../../../../lib/config.ts';
 import {
 	ButtonBuilder,
@@ -27,13 +27,11 @@ import { jtcTemplateModal } from './modals.ts';
 import { SETTINGS_PAGES, type MusicSubpage, type SettingsEntry, type SettingsScreen } from './types.ts';
 import type { Guild } from '@sirubot/prisma';
 
-const backButton = () => new ButtonBuilder().setStyle(ButtonStyle.Primary);
-
 export function musicNavDescription(
 	guild: Pick<Guild, 'sponsorBlockSegments' | 'djRoleId' | 'silenceSkip'> & Parameters<typeof transitionMode>[0]
 ): string {
 	const sponsorBlock = guild.sponsorBlockSegments.length > 0 ? `스폰서블록 ${guild.sponsorBlockSegments.length}개 구간` : '스폰서블록 꺼짐';
-	return `곡 전환 ${TRANSITION_LABELS[transitionMode(guild)]} · 무음 스킵 ${guild.silenceSkip ? '켜짐' : '꺼짐'} · DJ ${guild.djRoleId ? '설정됨' : '미설정'} · ${sponsorBlock}`;
+	return `곡 전환 ${TRANSITION_STATUS_LABELS[transitionMode(guild)]} · 무음 스킵 ${guild.silenceSkip ? '켜짐' : '꺼짐'} · DJ ${guild.djRoleId ? '설정됨' : '미설정'} · ${sponsorBlock}`;
 }
 
 const MUSIC_SUBPAGE_OPTIONS: Array<{ value: MusicSubpage; emoji: string; label: string; description: string }> = [
@@ -45,7 +43,7 @@ const MUSIC_SUBPAGE_OPTIONS: Array<{ value: MusicSubpage; emoji: string; label: 
 
 export function buildMusicSubNav(current: MusicSubpage): StringSelectMenuBuilder {
 	return new StringSelectMenuBuilder()
-		.setPlaceholder('음악 설정 페이지 이동')
+		.setPlaceholder('다른 음악 설정을 골라요')
 		.setMinValues(1)
 		.setMaxValues(1)
 		.addOptions(MUSIC_SUBPAGE_OPTIONS.map((option) => ({ ...option, default: option.value === current })));
@@ -71,7 +69,7 @@ export const coreActions = {
 						: '채널 미설정';
 				const aiSummary = channelToggleSummary(readChannelToggle(guild, 'ai'));
 				return new StringSelectMenuBuilder()
-					.setPlaceholder('설정할 기능을 선택하세요')
+					.setPlaceholder('바꿀 설정을 골라요')
 					.setMinValues(1)
 					.setMaxValues(1)
 					.addOptions([
@@ -84,7 +82,10 @@ export const coreActions = {
 							emoji: emoji('sparkle'),
 							label: '채팅 유틸·카운팅',
 							description: '이모지 확대, 인용, 임베드 복구, 카운팅'
-						}
+						},
+						{ value: 'tts', emoji: emoji('speech'), label: 'TTS 낭독', description: '채널 낭독, 입장·퇴장 알림, 자동 입장' },
+						{ value: 'rolePanels', emoji: emoji('mask'), label: '역할 패널', description: '버튼으로 역할을 받는 패널 올리기' },
+						{ value: 'ticket', emoji: emoji('inbox_tray'), label: '티켓', description: '문의용 패널 올리기' }
 					]);
 			}
 		}
@@ -109,7 +110,7 @@ export const coreActions = {
 			build: (guild) => {
 				const toggleable = BOT_MODULES.filter((m) => m.toggleable);
 				return new StringSelectMenuBuilder()
-					.setPlaceholder('이 서버에서 쓸 기능을 고르세요')
+					.setPlaceholder('이 서버에서 쓸 기능을 골라요')
 					.setMinValues(0)
 					.setMaxValues(toggleable.length)
 					.addOptions(
@@ -161,8 +162,8 @@ export const coreActions = {
 			row: 'toggles',
 			build: (guild) =>
 				new ButtonBuilder()
-					.setEmoji(emoji('sparkle'))
-					.setLabel(guild.related ? '추천 곡 끄기' : '추천 곡 켜기')
+					.setEmoji(emoji('autoplay'))
+					.setLabel(guild.related ? '자동재생 끄기' : '자동재생 켜기')
 					.setStyle(ButtonStyle.Secondary)
 		}
 	},
@@ -200,11 +201,11 @@ export const coreActions = {
 		},
 		control: {
 			screen: 'jtc',
-			row: 'toggle',
+			row: 'actions',
 			build: (guild) =>
 				new ButtonBuilder()
-					.setLabel(guild.jtcEnabled ? '설정 끄기' : '설정 켜기')
-					.setStyle(guild.jtcEnabled ? ButtonStyle.Danger : ButtonStyle.Success)
+					.setLabel(guild.jtcEnabled ? '임시 음성 끄기' : '임시 음성 켜기')
+					.setStyle(guild.jtcEnabled ? ButtonStyle.Secondary : ButtonStyle.Primary)
 					.setDisabled(!guild.jtcMarkerChannelId && !guild.jtcEnabled)
 		}
 	},
@@ -221,7 +222,7 @@ export const coreActions = {
 			row: 'segments',
 			build: (guild) =>
 				new StringSelectMenuBuilder()
-					.setPlaceholder('건너뛸 구간 유형을 선택하세요')
+					.setPlaceholder('건너뛸 구간 유형을 골라요')
 					.setMinValues(0)
 					.setMaxValues(SPONSORBLOCK_SEGMENTS.length)
 					.addOptions(
@@ -235,24 +236,6 @@ export const coreActions = {
 					)
 		}
 	},
-	resetSponsorblock: {
-		mode: 'sponsorblock',
-		apply: async ({ guildId, services }) => {
-			await guildPlayback.setSponsorBlockSegments(services.guildService, guildId, []);
-			const player = services.audio.players.get(guildId);
-			if (player) services.sponsorBlockService.refreshSettings(player);
-		},
-		control: {
-			screen: 'sponsorblock',
-			row: 'actions',
-			build: (guild) =>
-				new ButtonBuilder()
-					.setEmoji(emoji('repeat'))
-					.setLabel('전체 해제')
-					.setStyle(ButtonStyle.Danger)
-					.setDisabled(guild.sponsorBlockSegments.length === 0)
-		}
-	},
 	selectDj: {
 		mode: 'dj',
 		apply: async ({ interaction, guildId, services }) => {
@@ -262,7 +245,7 @@ export const coreActions = {
 		control: {
 			screen: 'dj',
 			row: 'pick',
-			build: () => new RoleSelectMenuBuilder().setPlaceholder('DJ 역할을 선택하세요')
+			build: () => new RoleSelectMenuBuilder().setPlaceholder('DJ 역할을 골라요')
 		}
 	},
 	removeDj: {
@@ -273,8 +256,8 @@ export const coreActions = {
 		control: {
 			screen: 'dj',
 			row: 'actions',
-			build: (guild) =>
-				new ButtonBuilder().setEmoji(emoji('trash')).setLabel('DJ 역할 제거').setStyle(ButtonStyle.Danger).setDisabled(!guild.djRoleId)
+			when: (guild) => Boolean(guild.djRoleId),
+			build: () => new ButtonBuilder().setLabel('DJ 역할 해제').setStyle(ButtonStyle.Secondary)
 		}
 	},
 	selectText: {
@@ -288,7 +271,7 @@ export const coreActions = {
 		control: {
 			screen: 'channel',
 			row: 'text',
-			build: () => new ChannelSelectMenuBuilder().setPlaceholder('고정 패널 채널을 선택하세요').setChannelTypes(ChannelType.GuildText)
+			build: () => new ChannelSelectMenuBuilder().setPlaceholder('고정 패널 채널을 골라요').setChannelTypes(ChannelType.GuildText)
 		}
 	},
 	selectVoice: {
@@ -302,7 +285,7 @@ export const coreActions = {
 			row: 'voice',
 			build: () =>
 				new ChannelSelectMenuBuilder()
-					.setPlaceholder('기본 음성 채널을 선택하세요')
+					.setPlaceholder('기본 음성 채널을 골라요')
 					.setChannelTypes(ChannelType.GuildVoice, ChannelType.GuildStageVoice)
 		}
 	},
@@ -317,7 +300,7 @@ export const coreActions = {
 			row: 'inputMode',
 			build: (guild) =>
 				new StringSelectMenuBuilder()
-					.setPlaceholder('입력 동작 선택')
+					.setPlaceholder('글을 썼을 때 할 일을 골라요')
 					.setMinValues(1)
 					.setMaxValues(1)
 					.addOptions([
@@ -346,12 +329,8 @@ export const coreActions = {
 		control: {
 			screen: 'channel',
 			row: 'actions',
-			build: (guild) =>
-				new ButtonBuilder()
-					.setEmoji(emoji('trash'))
-					.setLabel('패널 채널 제거')
-					.setStyle(ButtonStyle.Danger)
-					.setDisabled(!guild.panelChannelId)
+			when: (guild) => Boolean(guild.panelChannelId),
+			build: () => new ButtonBuilder().setLabel('고정 패널 해제').setStyle(ButtonStyle.Secondary)
 		}
 	},
 	removeVoice: {
@@ -362,12 +341,8 @@ export const coreActions = {
 		control: {
 			screen: 'channel',
 			row: 'actions',
-			build: (guild) =>
-				new ButtonBuilder()
-					.setEmoji(emoji('trash'))
-					.setLabel('음성 채널 제거')
-					.setStyle(ButtonStyle.Danger)
-					.setDisabled(!guild.voiceChannelId)
+			when: (guild) => Boolean(guild.voiceChannelId),
+			build: () => new ButtonBuilder().setLabel('음성 채널 해제').setStyle(ButtonStyle.Secondary)
 		}
 	},
 	selectJtcCategory: {
@@ -379,21 +354,22 @@ export const coreActions = {
 			// 생성 채널을 손으로 지웠으면 설정에는 남아 있어도 다시 만들어야 해요.
 			const hasMarker = Boolean(settings.markerChannelId && interaction.guild?.channels.cache.has(settings.markerChannelId));
 			if (hasMarker && settings.categoryId === categoryId) {
-				return { notice: '이미 이 채널이 임시 음성 채널 만들기 채널이에요.' };
+				return { notice: `${emoji('info')} 이미 이 카테고리에서 방을 만들고 있어요.` };
 			}
 			let confirmation: ConfirmResult | null = null;
 			if (hasMarker) {
 				confirmation = await confirmInFollowUp(interaction, {
-					title: '임시 음성 채널 생성 채널을 바꿀까요?',
+					title: '방을 만들 카테고리를 바꿀까요?',
 					body: `기존 <#${settings.markerChannelId}> 채널은 더 이상 방을 만들지 않고, 선택한 카테고리 <#${categoryId}>에 새 생성 채널을 만들어요. 이미 만들어진 임시 방은 비워질 때까지 그대로 유지돼요.`,
-					confirmLabel: '바꾸기'
+					confirmLabel: '바꾸기',
+					confirmStyle: 'primary'
 				});
 				if (!confirmation.confirmed) return;
 			}
 			try {
 				const newMarkerId = await services.tempVoiceService.setupMarkerChannel(guildId, categoryId);
 				if (confirmation?.confirmed) {
-					await confirmation.finish(notice(`${emoji('volume_up')} 임시 음성 채널 생성 채널을 <#${newMarkerId}>(으)로 바꿨어요.`));
+					await confirmation.finish(notice(`${emoji('volume_up')} 이제 <#${newMarkerId}>에 들어가면 방을 만들어요.`));
 				}
 			} catch (error) {
 				services.logger.error(`[tempVoice] marker setup failed (guild ${guildId}): ${error}`);
@@ -407,7 +383,7 @@ export const coreActions = {
 		control: {
 			screen: 'jtc',
 			row: 'category',
-			build: () => new ChannelSelectMenuBuilder().setChannelTypes(ChannelType.GuildCategory).setPlaceholder('방을 만들 카테고리를 선택하세요')
+			build: () => new ChannelSelectMenuBuilder().setChannelTypes(ChannelType.GuildCategory).setPlaceholder('방을 만들 카테고리를 골라요')
 		}
 	},
 	selectJtcLimit: {
@@ -419,9 +395,10 @@ export const coreActions = {
 		control: {
 			screen: 'jtc',
 			row: 'limit',
+			when: (guild) => guild.jtcEnabled,
 			build: (guild) =>
 				new StringSelectMenuBuilder()
-					.setPlaceholder('입장 인원 제한')
+					.setPlaceholder('입장 인원을 골라요')
 					.setMinValues(1)
 					.setMaxValues(1)
 					.addOptions(
@@ -440,12 +417,13 @@ export const coreActions = {
 		},
 		control: {
 			screen: 'jtc',
-			row: 'template',
-			build: () => new ButtonBuilder().setEmoji(emoji('bell')).setLabel('방 이름 수정').setStyle(ButtonStyle.Secondary)
+			row: 'actions',
+			when: (guild) => guild.jtcEnabled,
+			build: () => new ButtonBuilder().setLabel('방 이름 수정').setStyle(ButtonStyle.Secondary)
 		}
 	}
 } satisfies Record<string, SettingsEntry>;
 
 export function buildBackButton(): ButtonBuilder {
-	return backButton().setEmoji(emoji('arrow_back')).setLabel('뒤로가기');
+	return new ButtonBuilder().setLabel('설정으로').setStyle(ButtonStyle.Secondary);
 }

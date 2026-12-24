@@ -76,7 +76,7 @@ describe("server-tabs", () => {
 			welcome: messageFeatureModule("greeting"),
 			goodbye: messageFeatureModule("greeting"),
 			"role-panels": gatedModuleForNamespace("role-panel"),
-			ticket: commandModule("ticket"),
+			ticket: gatedModuleForNamespace("ticket"),
 			starboard: messageFeatureModule("starboard"),
 			jtc: messageFeatureModule("temp-voice"),
 			birthday: messageFeatureModule("birthday"),

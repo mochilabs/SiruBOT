@@ -1,5 +1,5 @@
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
-import { emoji, WARN_COLOR } from '@sirubot/utils';
+import { emoji } from '@sirubot/utils';
 import {
 	MessageFlags,
 	type ButtonInteraction,
@@ -8,13 +8,12 @@ import {
 	type ChannelSelectMenuInteraction
 } from 'discord.js';
 import { settingsId } from '../customIds.ts';
-import { settingsView } from '../views/settings.ts';
+import { settingsPageOf } from '../settings/links.ts';
+import { renderSettings } from '../settings/render.ts';
 import { SETTINGS_ACTIONS, isSettingsModalAction } from '../settings/index.ts';
 import type { SettingsComponentAction, SettingsContext, SettingsEntry, SettingsInteraction } from '../settings/types.ts';
 import { checkManageGuild } from '../utils/permissionCheck.ts';
-import { getConfig } from '../../../../lib/config.ts';
 import { errorView } from '../../../../lib/errorView.ts';
-import { notice } from '../../../../lib/notice.ts';
 
 export { SETTINGS_ACTIONS };
 
@@ -30,6 +29,7 @@ export default class SettingsInteractionHandler extends InteractionHandler {
 		if (!interaction.inCachedGuild()) return this.none();
 		const decoded = settingsId.decode(interaction.customId);
 		if (!decoded || isSettingsModalAction(decoded.action)) return this.none();
+		if (interaction.isStringSelectMenu() && settingsPageOf(interaction.customId, interaction.values)) return this.none();
 		return this.some({ action: decoded.action });
 	}
 
@@ -56,20 +56,6 @@ export default class SettingsInteractionHandler extends InteractionHandler {
 		const mode = typeof entry.mode === 'function' ? entry.mode(ctx) : entry.mode;
 		const result = await entry.apply?.(ctx);
 
-		const guild = await this.container.guildService.getGuild(interaction.guildId);
-
-		await interaction.editReply({
-			components: [settingsView(guild, mode, { channelId: interaction.channelId, emptyGraceMs: getConfig().tempVoice.emptyGraceMs })],
-			flags: [MessageFlags.IsComponentsV2],
-			allowedMentions: { roles: [], users: [] }
-		});
-
-		if (result) {
-			await interaction.followUp({
-				flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-				components: [notice(result.notice, result.warn ? WARN_COLOR : undefined)],
-				allowedMentions: { parse: [] }
-			});
-		}
+		await renderSettings(interaction, mode, result ?? undefined);
 	}
 }

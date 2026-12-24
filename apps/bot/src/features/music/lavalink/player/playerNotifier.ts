@@ -7,8 +7,7 @@ import { Guild } from '@sirubot/prisma';
 
 import { CustomPlayer } from './customPlayer.ts';
 import { nowPlayingTrack } from './nowPlaying.ts';
-import { buildControllerCardPayload } from './controllerPayload.ts';
-import { clearNowPlayingCard, getCachedNowPlayingCard, getNowPlayingCardKey, resolveNowPlayingCard } from './nowPlayingCard.ts';
+import { buildControllerView } from './controllerPayload.ts';
 import { ControllerSendQueue } from './controllerSendQueue.ts';
 import { buildIdlePanelView, fetchPinnedPanelMessage, isPinnedPanelChannel, syncPinnedPanel } from './pinnedPanelSync.ts';
 import { lavalinkConfig, type LavalinkDeps } from '../deps.ts';
@@ -27,9 +26,7 @@ export class PlayerNotifier implements Stoppable {
 	private readonly pendingUpdates = new Map<string, CustomPlayer>();
 	private readonly updateDrainQueued = new Set<string>();
 	private readonly updateRevisions = new Map<string, number>();
-	private readonly cardRefreshes = new Map<string, { messageId: string; trackKey: string }>();
 	private readonly renderedSignatures = new WeakMap<Message, string>();
-	private readonly cardTrackKeys = new WeakMap<Message, string>();
 	private readonly filterIndicatorTimers = new Map<string, NodeJS.Timeout>();
 	private readonly progressTicks = new Map<string, NodeJS.Timeout>();
 	private readonly controllerVersions = new WeakMap<CustomPlayer, number>();
@@ -100,6 +97,11 @@ export class PlayerNotifier implements Stoppable {
 				return;
 			}
 
+			if (interaction && (await this.panelIsElsewhere(player.guildId, interaction.channelId))) {
+				await this.replySnapshot(player, interaction, options.volume);
+				return;
+			}
+
 			const pinnedPanel = interaction ? null : await fetchPinnedPanelMessage(this.deps, player);
 			if (pinnedPanel) {
 				if (player.controller && player.controller.id !== pinnedPanel.id) await this.removeController(player);
@@ -109,22 +111,17 @@ export class PlayerNotifier implements Stoppable {
 			}
 			if (!this.canSend(player, version, interaction)) return;
 
-			const textChannelId = interaction?.channelId ?? player.textChannelId;
-			const {
-				pinned: pinnedChannel,
-				card,
-				components,
-				files
-			} = await buildControllerCardPayload(this.deps, player, {
-				volume: player.volume ?? options.volume,
-				textChannelId
-			});
+			const components = await buildControllerView(
+				this.deps,
+				player,
+				player.volume ?? options.volume,
+				interaction?.channelId ?? player.textChannelId
+			);
 
 			let message;
 			if (interaction) {
 				const payload = {
 					components: [components],
-					files,
 					flags: [MessageFlags.IsComponentsV2],
 					allowedMentions: { roles: [], users: [] }
 				} as const;
@@ -147,18 +144,17 @@ export class PlayerNotifier implements Stoppable {
 					message = await pinnedPanel.edit({
 						components: [components],
 						attachments: [],
-						files,
 						flags: [MessageFlags.IsComponentsV2],
 						allowedMentions: { roles: [], users: [] }
 					});
 				} else {
 					message = await textChannel.send({
 						components: [components],
-						files,
 						flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications],
 						allowedMentions: { roles: [], users: [] }
 					});
-					if (pinnedChannel) await guildChannels.setPanelMessage(this.deps.guildService, player.guildId, message.id).catch(() => null);
+					if (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId))
+						await guildChannels.setPanelMessage(this.deps.guildService, player.guildId, message.id).catch(() => null);
 				}
 			}
 
@@ -174,8 +170,6 @@ export class PlayerNotifier implements Stoppable {
 			player.messageId = message.id;
 			player.controller = message;
 			this.renderedSignatures.set(message, this.renderSignature(player, components));
-			this.cardTrackKeys.set(message, card ? card.trackKey : '');
-			if (pinnedChannel && !getCachedNowPlayingCard(this.deps, player)) this.startCardRefresh(player, message.id, Boolean(interaction));
 			this.ensureProgressTick(player);
 			this.logger.debug(`Created new controller message for guild: ${player.guildId}`);
 		} catch (error) {
@@ -185,6 +179,19 @@ export class PlayerNotifier implements Stoppable {
 				throw error;
 			}
 		}
+	}
+
+	private async panelIsElsewhere(guildId: string, channelId: string): Promise<boolean> {
+		const panelChannelId = await guildChannels.getPanelChannel(this.deps.guildService, guildId).catch(() => null);
+		return Boolean(panelChannelId) && panelChannelId !== channelId;
+	}
+
+	/** 고정 패널이 다른 채널에 있으면 패널은 그대로 두고, 명령어를 쓴 채널에는 지금 상태만 보여줘요. */
+	private async replySnapshot(player: CustomPlayer, interaction: ChatInputCommandInteraction, volume: number): Promise<void> {
+		const components = await buildControllerView(this.deps, player, player.volume ?? volume, interaction.channelId);
+		const payload = { components: [components], allowedMentions: { roles: [], users: [] } };
+		if (interaction.deferred || interaction.replied) await interaction.editReply({ ...payload, flags: [MessageFlags.IsComponentsV2] });
+		else await interaction.reply({ ...payload, flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications] });
 	}
 
 	public async stop(): Promise<void> {
@@ -202,6 +209,11 @@ export class PlayerNotifier implements Stoppable {
 	private isOrphanPlayer(player: CustomPlayer): boolean {
 		const live = this.deps.audio?.getPlayer?.(player.guildId);
 		return Boolean(live) && live !== player;
+	}
+
+	/** 고정 패널이 아닌 곳에서 여는, 재생 중인 곡이 없을 때의 화면이에요. */
+	public idleView(guildId: string) {
+		return buildIdlePanelView(this.deps, this.logger, guildId, { pinned: false });
 	}
 
 	public updateController(player: CustomPlayer): void {
@@ -249,7 +261,7 @@ export class PlayerNotifier implements Stoppable {
 				this.pendingUpdates.delete(guildId);
 				// A queued send renders the newest state anyway.
 				if (this.sendQueue.hasQueuedSend(guildId)) return;
-				await this.updateControllerNow(player, false, this.updateRevisions.get(guildId) ?? 0);
+				await this.updateControllerNow(player, this.updateRevisions.get(guildId) ?? 0);
 			})
 			.catch((error) => this.logger.error(`Failed to update controller for guild ${guildId}:`, error))
 			.finally(() => {
@@ -257,13 +269,12 @@ export class PlayerNotifier implements Stoppable {
 			});
 	}
 
-	/** Include track identity because card mode puts track info only in the attachment. */
 	private renderSignature(player: CustomPlayer, components: { toJSON(): unknown }): string {
 		const encoded = nowPlayingTrack(player)?.encoded;
 		return `${typeof encoded === 'string' ? normalizeTrackEncoded(encoded) : ''}::${JSON.stringify(components.toJSON())}`;
 	}
 
-	private async updateControllerNow(player: CustomPlayer, allowDisabled = false, revision?: number): Promise<void> {
+	private async updateControllerNow(player: CustomPlayer, revision?: number): Promise<void> {
 		const message = player.controller;
 		const version = this.controllerVersions.get(player) ?? 0;
 		if (!message || player.messageId !== message.id || !this.canSend(player, version)) return;
@@ -272,46 +283,28 @@ export class PlayerNotifier implements Stoppable {
 			if (!options) return;
 			if (
 				!options.enableController &&
-				!allowDisabled &&
 				!(player.textChannelId && (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId)))
 			) {
 				return;
 			}
 			if (!this.canSend(player, version) || player.messageId !== message.id || player.controller?.id !== message.id) return;
-			const textChannelId = player.textChannelId;
-			const {
-				pinned: pinnedChannel,
-				card,
-				components,
-				attachments,
-				files
-			} = await buildControllerCardPayload(this.deps, player, {
-				volume: player.volume ?? options.volume,
-				textChannelId,
-				message,
-				previousTrackKey: this.cardTrackKeys.get(message) ?? ''
-			});
+			const components = await buildControllerView(this.deps, player, player.volume ?? options.volume, player.textChannelId);
 			if (revision !== undefined && this.updateRevisions.get(player.guildId) !== revision) return;
-			const missingCurrent = pinnedChannel && getCachedNowPlayingCard(this.deps, player) === null;
 			const signature = this.renderSignature(player, components);
-			if (files.length === 0 && this.renderedSignatures.get(message) === signature) {
-				if (missingCurrent) this.startCardRefresh(player, message.id, allowDisabled);
+			if (this.renderedSignatures.get(message) === signature) {
 				this.ensureProgressTick(player);
 				return;
 			}
 			if (message.editable) {
 				const edited = await message.edit({
 					components: [components],
-					attachments,
-					files,
+					attachments: [],
 					flags: [MessageFlags.IsComponentsV2],
 					allowedMentions: { roles: [], users: [] }
 				});
 				if (!this.canSend(player, version) || player.messageId !== message.id) return;
 				player.controller = edited;
 				this.renderedSignatures.set(edited, signature);
-				this.cardTrackKeys.set(edited, card ? card.trackKey : '');
-				if (missingCurrent) this.startCardRefresh(player, message.id, allowDisabled);
 				this.ensureProgressTick(player);
 				this.logger.trace(`Updated controller message for guild: ${player.guildId}`);
 			}
@@ -331,29 +324,6 @@ export class PlayerNotifier implements Stoppable {
 				await this.sendControllerNow(player, undefined, version);
 			}
 		}
-	}
-
-	private startCardRefresh(player: CustomPlayer, messageId: string, allowDisabled: boolean): void {
-		const stepMs = lavalinkConfig(this.deps).notifier.cardProgressStepMs;
-		const trackKey = getNowPlayingCardKey(player, stepMs);
-		if (!trackKey) return;
-		const previous = this.cardRefreshes.get(player.guildId);
-		if (previous?.messageId === messageId && previous.trackKey === trackKey) return;
-		const request = { messageId, trackKey };
-		this.cardRefreshes.set(player.guildId, request);
-		void resolveNowPlayingCard(this.deps, player)
-			.then((card) => {
-				if (!card) return;
-				return this.sendQueue.enqueue(player.guildId, 'card refresh', async () => {
-					if (this.cardRefreshes.get(player.guildId) !== request || player.messageId !== messageId) return;
-					if (getNowPlayingCardKey(player, stepMs) !== trackKey) return;
-					await this.updateControllerNow(player, allowDisabled);
-				});
-			})
-			.catch((error) => this.logger.warn(`Failed to attach controller card for guild ${player.guildId}:`, error))
-			.finally(() => {
-				if (this.cardRefreshes.get(player.guildId) === request) this.cardRefreshes.delete(player.guildId);
-			});
 	}
 
 	private clearDebounceTimer(guildId: string): void {
@@ -395,7 +365,6 @@ export class PlayerNotifier implements Stoppable {
 		this.clearDebounceTimer(player.guildId);
 		this.pendingUpdates.delete(player.guildId);
 		this.updateRevisions.set(player.guildId, (this.updateRevisions.get(player.guildId) ?? 0) + 1);
-		this.cardRefreshes.delete(player.guildId);
 		this.stopProgressTick(player.guildId);
 
 		const controllerMessage = (player.controller as Message | null) ?? null;
@@ -473,7 +442,6 @@ export class PlayerNotifier implements Stoppable {
 	public async onPlayerDestroy(player: CustomPlayer): Promise<void> {
 		this.logger.debug(`Player destroyed in guild: ${player.guildId}`);
 		this.destroyedPlayers.add(player);
-		clearNowPlayingCard(this.deps, player.guildId);
 		const panel = player.controller as Message | null;
 		if (panel && player.textChannelId && panel.editable && (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId))) {
 			this.controllerVersions.set(player, (this.controllerVersions.get(player) ?? 0) + 1);

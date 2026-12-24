@@ -32,7 +32,7 @@ function categorySelect(page: HelpPage, ctx: HelpContext): ActionRowBuilder<Stri
 
 function homeText(ctx: HelpContext): string {
 	return [
-		`### 안녕하세요, 시루예요! ${emoji('music_note')}`,
+		`### ${emoji('music_note')} 안녕하세요, 시루예요!`,
 		BOT_TAGLINE,
 		'',
 		'**처음이라면**',

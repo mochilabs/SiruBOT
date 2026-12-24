@@ -90,7 +90,7 @@ describe('TicketService 참여자 제외 가드', () => {
 	it('봇은 제외할 수 없어요', async () => {
 		const { service, guild, operator, permissionOverwrites } = setup();
 		const result = await service.modifyMemberAccess(guild as never, 'c1', 'bot-1', 'remove', operator as never);
-		expect(result).toEqual({ ok: false, reason: '시루는 티켓에서 제외할 수 없어요.' });
+		expect(result).toEqual({ ok: false, reason: '시루는 티켓에서 뺄 수 없어요.' });
 		expect(permissionOverwrites.delete).not.toHaveBeenCalled();
 	});
 

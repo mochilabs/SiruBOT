@@ -6,7 +6,14 @@ import { ExternalLink } from "lucide-react";
 
 import { motionFast } from "@/components/motion/durations";
 
-import { EASE_OUT, GREETING_MEMBER, SERVER_NAME, type ShowcasePlayerSync, type SlideConfig, useAnimationTracks } from "./data";
+import {
+  EASE_OUT,
+  GREETING_MEMBER,
+  SERVER_NAME,
+  type ShowcasePlayerSync,
+  type SlideConfig,
+  useAnimationTracks,
+} from "./data";
 import {
   ButtonRow,
   Container,
@@ -44,7 +51,9 @@ const PLAYING_ELAPSED = 43;
 function PlayResult() {
   const { featured, playing, queued } = useAnimationTracks();
   const position = queued.length + 1;
-  const waitSeconds = Math.max(0, playing.duration - PLAYING_ELAPSED) + queued.reduce((sum, track) => sum + track.duration, 0);
+  const waitSeconds =
+    Math.max(0, playing.duration - PLAYING_ELAPSED) +
+    queued.reduce((sum, track) => sum + track.duration, 0);
   return (
     <Container>
       <Section thumbnail={featured.thumbnail}>
@@ -57,10 +66,12 @@ function PlayResult() {
           </MdLink>
         </H3>
         <Subtext>
-          <Emoji name="artist" /> {featured.artist} · <Emoji name="user" /> <UserMention>{REQUESTER}</UserMention>
+          <Emoji name="artist" /> {featured.artist} · <Emoji name="user" />{" "}
+          <UserMention>{REQUESTER}</UserMention>
         </Subtext>
         <Subtext>
-          <Emoji name="hourglass" /> 대기열 {position}번째 · 약 {formatKoreanDuration(waitSeconds)} 뒤 재생
+          <Emoji name="hourglass" /> 대기열 {position}번째 · 약{" "}
+          {formatKoreanDuration(waitSeconds)} 뒤 재생
         </Subtext>
       </Section>
     </Container>
@@ -68,9 +79,21 @@ function PlayResult() {
 }
 
 type RepeatMode = "off" | "queue" | "track";
-const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = { off: "queue", queue: "track", track: "off" };
-const REPEAT_EMOJI = { off: "repeat_off", queue: "repeat", track: "repeat_one" } as const;
-const REPEAT_LABEL: Record<RepeatMode, string> = { off: "반복 꺼짐", queue: "전체 반복", track: "한 곡 반복" };
+const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = {
+  off: "queue",
+  queue: "track",
+  track: "off",
+};
+const REPEAT_EMOJI = {
+  off: "repeat_off",
+  queue: "repeat",
+  track: "repeat_one",
+} as const;
+const REPEAT_LABEL: Record<RepeatMode, string> = {
+  off: "반복 꺼짐",
+  queue: "전체 반복",
+  track: "한 곡 반복",
+};
 
 /** `controllerView` in features/music/discord/views/controller.ts (text controller, outside the pinned panel) */
 function NowPlayingResult({
@@ -103,23 +126,40 @@ function NowPlayingResult({
   }, [clicked, playerSync, startIndex, nowPlaying.length]);
 
   const count = nowPlaying.length;
-  const trackIdx = playerSync ? Math.min(Math.max(playerSync.trackIdx, 0), count - 1) : localTrackIdx;
+  const trackIdx = playerSync
+    ? Math.min(Math.max(playerSync.trackIdx, 0), count - 1)
+    : localTrackIdx;
   const userPlaying = playerSync ? playerSync.isPlaying : localPlaying;
   const isPlaying = playing && userPlaying;
 
   useEffect(() => {
     if (playerSync || !isPlaying || shouldReduce) return undefined;
-    const timer = setInterval(() => setLocalElapsed((prev) => (prev + 1) % 30), 1000);
+    const timer = setInterval(
+      () => setLocalElapsed((prev) => (prev + 1) % 30),
+      1000,
+    );
     return () => clearInterval(timer);
   }, [playerSync, isPlaying, shouldReduce]);
 
   const track = nowPlaying[trackIdx];
   const position = playerSync
-    ? Math.round((Math.min(100, Math.max(0, playerSync.progressPct)) / 100) * track.duration)
-    : Math.min(track.duration, (trackIdx === 0 ? PLAYING_ELAPSED : 4) + localElapsed);
+    ? Math.round(
+        (Math.min(100, Math.max(0, playerSync.progressPct)) / 100) *
+          track.duration,
+      )
+    : Math.min(
+        track.duration,
+        (trackIdx === 0 ? PLAYING_ELAPSED : 4) + localElapsed,
+      );
   // The demo queue loops so the controller always has a next track to skip to.
-  const upcoming = Array.from({ length: count - 1 }, (_, offset) => nowPlaying[(trackIdx + offset + 1) % count]!);
-  const queueLeft = track.duration - position + upcoming.reduce((sum, next) => sum + next.duration, 0);
+  const upcoming = Array.from(
+    { length: count - 1 },
+    (_, offset) => nowPlaying[(trackIdx + offset + 1) % count]!,
+  );
+  const queueLeft =
+    track.duration -
+    position +
+    upcoming.reduce((sum, next) => sum + next.duration, 0);
 
   const selectTrack = (index: number) => {
     if (playerSync) playerSync.onSelectTrack(index);
@@ -142,13 +182,14 @@ function NowPlayingResult({
           className="space-y-0.5"
         >
           <Subtext>
-            <VoiceMention>음악-라운지</VoiceMention> 에서 {userPlaying ? "재생 중" : "일시정지됨"}
+            <VoiceMention>음악-라운지</VoiceMention> 에서{" "}
+            {userPlaying ? "재생 중" : "일시정지됨"}
           </Subtext>
           <H3>
             <MdLink>{track.title}</MdLink>
           </H3>
           <Subtext>
-            <Emoji name="artist_l" /> {track.artist}
+            <Emoji name="artist" /> {track.artist}
           </Subtext>
           <Subtext>
             <EmojiProgressBar ratio={position / track.duration} />{" "}
@@ -159,7 +200,10 @@ function NowPlayingResult({
         </m.div>
       </Section>
       <ButtonRow>
-        <DiscordButton label="Discord 이전 곡" onClick={() => selectTrack((trackIdx + count - 1) % count)}>
+        <DiscordButton
+          label="Discord 이전 곡"
+          onClick={() => selectTrack((trackIdx + count - 1) % count)}
+        >
           <Emoji name="arrow_back" />
         </DiscordButton>
         <DiscordButton
@@ -206,7 +250,8 @@ function NowPlayingResult({
       {upcoming.length > 0 ? (
         <>
           <Subtext>
-            <Emoji name="scroll" /> 대기열 {upcoming.length}곡 ({formatKoreanDuration(queueLeft)} 남음)
+            <Emoji name="scroll" /> 대기열 {upcoming.length}곡 (
+            {formatKoreanDuration(queueLeft)} 남음)
           </Subtext>
           <Spacer />
           <div>
@@ -220,7 +265,8 @@ function NowPlayingResult({
         </>
       ) : null}
       <Subtext>
-        <Emoji name="radio_wave" /> {NODE_ID} <Emoji name="volume_up" /> {VOLUME}%
+        <Emoji name="radio_wave" /> {NODE_ID} <Emoji name="volume_up" />{" "}
+        {VOLUME}%
         {panel && repeat !== "off" ? (
           <>
             {" "}
@@ -247,7 +293,8 @@ function RecommendResult() {
     <Container>
       <div>
         <Line>
-          <Emoji name="sparkle" /> 추천 곡 <strong>{picks.length}곡</strong>을 대기열에 추가했어요.
+          <Emoji name="sparkle" /> 추천 곡 <strong>{picks.length}곡</strong>을
+          대기열에 추가했어요.
         </Line>
         <ol className="list-decimal pl-5 text-sm leading-snug text-discord-text marker:text-discord-text-muted">
           {picks.map((track) => (
@@ -273,7 +320,13 @@ function PlaylistResult() {
 }
 
 /** `queueList` in features/music/discord/views/queue.ts */
-function QueueResult({ clicked, onInteract }: { clicked: boolean; onInteract?: () => void }) {
+function QueueResult({
+  clicked,
+  onInteract,
+}: {
+  clicked: boolean;
+  onInteract?: () => void;
+}) {
   const { featured, queued } = useAnimationTracks();
   const tracks = [...queued, featured];
   const total = tracks.reduce((sum, track) => sum + track.duration, 0);
@@ -309,17 +362,30 @@ function QueueResult({ clicked, onInteract }: { clicked: boolean; onInteract?: (
         target
         pressed={clicked}
         onClick={() => {
-          setSelected((current) => (current === null ? 0 : (current + 1) % tracks.length));
+          setSelected((current) =>
+            current === null ? 0 : (current + 1) % tracks.length,
+          );
           onInteract?.();
         }}
       >
         {picked ? `#${(selected ?? 0) + 1} ${picked.title}` : undefined}
       </SelectMenu>
       <ButtonRow>
-        <DiscordButton label="선택한 곡부터 재생" disabled={!picked} onClick={onInteract} className="px-3">
+        <DiscordButton
+          label="선택한 곡부터 재생"
+          disabled={!picked}
+          onClick={onInteract}
+          className="px-3"
+        >
           <Emoji name="arrow_forward" /> 선택한 곡부터 재생
         </DiscordButton>
-        <DiscordButton label="선택한 곡 제거" tone="danger" disabled={!picked} onClick={onInteract} className="px-3">
+        <DiscordButton
+          label="선택한 곡 제거"
+          tone="danger"
+          disabled={!picked}
+          onClick={onInteract}
+          className="px-3"
+        >
           <Emoji name="trash" /> 선택한 곡 제거
         </DiscordButton>
       </ButtonRow>
@@ -332,7 +398,8 @@ function ChatResult() {
   const { featured } = useAnimationTracks();
   return (
     <Line>
-      비 오는 날 듣기 좋은 <strong>{featured.title}</strong>({featured.artist})를 대기열에 추가했어요. 잔잔한 곡이라 빗소리와 잘 어울려요.
+      비 오는 날 듣기 좋은 <strong>{featured.title}</strong>({featured.artist}
+      )를 대기열에 추가했어요. 잔잔한 곡이라 빗소리와 잘 어울려요.
     </Line>
   );
 }
@@ -341,7 +408,12 @@ function ChatResult() {
 function WeatherResult() {
   return (
     <Container>
-      <Gallery src="/images/demo-weather.png" alt="서울 현재 날씨 18도, 맑음, 체감 17도, 습도 45%" width={960} height={320} />
+      <Gallery
+        src="/images/demo-weather.png"
+        alt="서울 현재 날씨 18도, 맑음, 체감 17도, 습도 45%"
+        width={960}
+        height={320}
+      />
     </Container>
   );
 }
@@ -356,7 +428,8 @@ function DiceResult() {
           <Emoji name="dice" /> 주사위 굴림
         </H3>
         <Line>
-          <strong>2d6</strong> → <InlineCode>{rolls.join(" + ")}</InlineCode> = <strong>{rolls[0]! + rolls[1]!}</strong>
+          <strong>2d6</strong> → <InlineCode>{rolls.join(" + ")}</InlineCode> ={" "}
+          <strong>{rolls[0]! + rolls[1]!}</strong>
         </Line>
         <Subtext>{REQUESTER} 님이 굴렸어요.</Subtext>
       </div>
@@ -388,7 +461,8 @@ function CheckinResult() {
         </H3>
         <Line />
         <Line>
-          <strong>{REQUESTER}</strong> 님, <Emoji name="fire" /> <strong>12일 연속</strong> 출석 중이에요!
+          <strong>{REQUESTER}</strong> 님, <Emoji name="fire" />{" "}
+          <strong>12일 연속</strong> 출석 중이에요!
         </Line>
       </div>
     </Container>
@@ -410,8 +484,16 @@ function GreetingResult({ kind }: { kind: "welcome" | "goodbye" }) {
         <Line>{GREETING_MEMBER}님이 서버를 떠났어요.</Line>
       )}
       <Gallery
-        src={kind === "welcome" ? "/images/demo-welcome.webp" : "/images/demo-goodbye.png"}
-        alt={kind === "welcome" ? `🎉 ${GREETING_MEMBER} 님 환영해요! ${SERVER_NAME} · 128번째 멤버` : `잘 가요, ${GREETING_MEMBER}. 다음에 또 만나요`}
+        src={
+          kind === "welcome"
+            ? "/images/demo-welcome.webp"
+            : "/images/demo-goodbye.png"
+        }
+        alt={
+          kind === "welcome"
+            ? `🎉 ${GREETING_MEMBER} 님 환영해요! ${SERVER_NAME} · 128번째 멤버`
+            : `잘 가요, ${GREETING_MEMBER}. 다음에 또 만나요`
+        }
         width={800}
         height={450}
       />
@@ -421,7 +503,12 @@ function GreetingResult({ kind }: { kind: "welcome" | "goodbye" }) {
 
 const PANEL_TITLE = "관심사 역할을 골라요";
 const PANEL_ACCENT = "#5fb3a1";
-const PANEL_ROLES: ReadonlyArray<{ label: string; emoji: string; tone: DiscordButtonTone; color: string }> = [
+const PANEL_ROLES: ReadonlyArray<{
+  label: string;
+  emoji: string;
+  tone: DiscordButtonTone;
+  color: string;
+}> = [
   { label: "게이머", emoji: "🎮", tone: "primary", color: "#5fb3a1" },
   { label: "음악 감상", emoji: "🎧", tone: "success", color: "#f0b232" },
   { label: "스터디", emoji: "📚", tone: "secondary", color: "#8a7bff" },
@@ -433,9 +520,18 @@ const PANEL_TARGET = PANEL_ROLES[0]!.label;
  * `rolePanelView` in features/role-panels/discord/views/rolePanel.ts (button mode, no image), and the
  * ephemeral reply from features/role-panels/discord/interaction-handlers/rolePanelButton.ts.
  */
-function RolePanelResult({ clicked, onInteract }: { clicked: boolean; onInteract?: () => void }) {
+function RolePanelResult({
+  clicked,
+  onInteract,
+}: {
+  clicked: boolean;
+  onInteract?: () => void;
+}) {
   const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
-  const [reply, setReply] = useState<{ label: string; granted: boolean } | null>(null);
+  const [reply, setReply] = useState<{
+    label: string;
+    granted: boolean;
+  } | null>(null);
 
   useEffect(() => {
     setHeld(new Set(clicked ? [PANEL_TARGET] : []));
@@ -452,7 +548,9 @@ function RolePanelResult({ clicked, onInteract }: { clicked: boolean; onInteract
     onInteract?.();
   };
 
-  const replyRole = reply ? PANEL_ROLES.find((role) => role.label === reply.label) : undefined;
+  const replyRole = reply
+    ? PANEL_ROLES.find((role) => role.label === reply.label)
+    : undefined;
 
   return (
     <div className="space-y-2">
@@ -489,8 +587,9 @@ function RolePanelResult({ clicked, onInteract }: { clicked: boolean; onInteract
           <ReplyBar author="시루">{PANEL_TITLE}</ReplyBar>
           <Container>
             <Line>
-              <Emoji name="success" /> <RoleMention color={replyRole.color}>{reply.label}</RoleMention> 역할을{" "}
-              {reply.granted ? "받았어요." : "해제했어요."}
+              <Emoji name="success" />{" "}
+              <RoleMention color={replyRole.color}>{reply.label}</RoleMention>{" "}
+              역할을 {reply.granted ? "받았어요." : "해제했어요."}
             </Line>
           </Container>
           <EphemeralNote />
@@ -514,9 +613,13 @@ function MusicPanelIdle() {
           이 채널에 <strong>곡 제목이나 링크</strong>를 입력하면 바로 재생해요.
         </Line>
         <Subtext>
-          <Emoji name="cd" /> DJ 역할: <RoleMention color="#6ea8ff">DJ</RoleMention> · <Emoji name="inbox_tray" /> 입력: 즉시 재생
+          <Emoji name="cd" /> DJ 역할:{" "}
+          <RoleMention color="#6ea8ff">DJ</RoleMention> ·{" "}
+          <Emoji name="inbox_tray" /> 입력: 즉시 재생
         </Subtext>
-        <Subtext>재생이 시작되면 이 메시지가 지금 재생 중인 곡으로 바뀌어요.</Subtext>
+        <Subtext>
+          재생이 시작되면 이 메시지가 지금 재생 중인 곡으로 바뀌어요.
+        </Subtext>
       </div>
       <Spacer />
       <div>
@@ -538,7 +641,11 @@ function MusicPanelIdle() {
         </DiscordButton>
         <DiscordButton label="대시보드 열기" className="px-3">
           <Emoji name="globe" /> 대시보드 열기
-          <ExternalLink size={12} className="text-discord-text-muted" aria-hidden />
+          <ExternalLink
+            size={12}
+            className="text-discord-text-muted"
+            aria-hidden
+          />
         </DiscordButton>
       </ButtonRow>
     </Container>
@@ -549,14 +656,33 @@ function MusicPanelIdle() {
  * The pinned panel in the music channel: idle until someone types a title, then the same message
  * turns into the controller. This is the text controller the bot shows until the now-playing card is ready.
  */
-export function MusicPanelMessage({ state, playing, onInteract }: { state: "idle" | "playing"; playing: boolean; onInteract?: () => void }) {
+export function MusicPanelMessage({
+  state,
+  playing,
+  onInteract,
+}: {
+  state: "idle" | "playing";
+  playing: boolean;
+  onInteract?: () => void;
+}) {
   const { nowPlaying, featured } = useAnimationTracks();
   return (
-    <m.div key={state} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: motionFast, ease: EASE_OUT }}>
+    <m.div
+      key={state}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: motionFast, ease: EASE_OUT }}
+    >
       {state === "idle" ? (
         <MusicPanelIdle />
       ) : (
-        <NowPlayingResult clicked={false} playing={playing} panel startIndex={Math.max(0, nowPlaying.indexOf(featured))} onInteract={onInteract} />
+        <NowPlayingResult
+          clicked={false}
+          playing={playing}
+          panel
+          startIndex={Math.max(0, nowPlaying.indexOf(featured))}
+          onInteract={onInteract}
+        />
       )}
     </m.div>
   );
@@ -571,7 +697,14 @@ export function commandResult(
 ): ReactNode {
   switch (slide.id) {
     case "nowplaying":
-      return <NowPlayingResult clicked={clicked} playing={playing} playerSync={playerSync} onInteract={onInteract} />;
+      return (
+        <NowPlayingResult
+          clicked={clicked}
+          playing={playing}
+          playerSync={playerSync}
+          onInteract={onInteract}
+        />
+      );
     case "play":
       return <PlayResult />;
     case "recommend":
@@ -597,6 +730,12 @@ export function commandResult(
     case "rolePanel":
       return <RolePanelResult clicked={clicked} onInteract={onInteract} />;
     case "musicPanel":
-      return <MusicPanelMessage state="playing" playing={playing} onInteract={onInteract} />;
+      return (
+        <MusicPanelMessage
+          state="playing"
+          playing={playing}
+          onInteract={onInteract}
+        />
+      );
   }
 }

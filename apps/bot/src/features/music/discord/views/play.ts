@@ -1,9 +1,19 @@
 import { addSeparator, emoji, createContainer, createThumbnail, formatTimeToKorean, formatTrack } from '@sirubot/utils';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, SectionBuilder, TextDisplayBuilder } from 'discord.js';
-import { Player, PlaylistInfo, Track } from 'lavalink-client';
+import {
+	ActionRowBuilder,
+	ButtonBuilder,
+	ButtonStyle,
+	ContainerBuilder,
+	SectionBuilder,
+	StringSelectMenuBuilder,
+	TextDisplayBuilder,
+	escapeMarkdown
+} from 'discord.js';
+import { Player, PlaylistInfo, Track, UnresolvedTrack } from 'lavalink-client';
+import { truncateText } from '../../../../lib/text.ts';
+import { trackListText, trackOptions } from './search.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
-import { playlistAddId } from '../customIds.ts';
-import { RELATED_TRACK_REQUESTER_ID, TTS_CLIP_REQUESTER_ID } from '../../lavalink/requester.ts';
+import { addedTrackId, playlistAddId } from '../customIds.ts';
 
 type playViewProps = {
 	track: Track;
@@ -32,6 +42,11 @@ export function addTextWithThumbnail(container: ContainerBuilder, textContent: s
 	}
 }
 
+function requesterLabel(track: Track): string {
+	const id = (track.requester as { id?: unknown } | null | undefined)?.id;
+	return typeof id === 'string' && id ? ` · ${emoji('user')} <@${id}>` : '';
+}
+
 export function trackAdded({ track, queued, position, waitMs, fromDashboard }: playViewProps) {
 	const container = createContainer();
 
@@ -41,16 +56,7 @@ export function trackAdded({ track, queued, position, waitMs, fromDashboard }: p
 		showLength: true,
 		withMarkdownURL: true
 	});
-	const requesterId = track.requester && typeof track.requester === 'object' ? (track.requester as Record<string, unknown>).id : undefined;
-	const requesterLabel =
-		requesterId === RELATED_TRACK_REQUESTER_ID
-			? `${emoji('sparkle')} 추천 곡`
-			: requesterId === TTS_CLIP_REQUESTER_ID
-				? '채팅 TTS'
-				: typeof requesterId === 'string' && requesterId
-					? `${emoji('user')} <@${requesterId}>`
-					: null;
-	const footer = [`-# ${emoji('artist')} ${track.info.author}${requesterLabel ? ` · ${requesterLabel}` : ''}`];
+	const footer = [`-# ${emoji('artist')} ${track.info.author}${fromDashboard ? requesterLabel(track) : ''}`];
 	if (queued) {
 		const wait = typeof waitMs === 'number' ? ` · 약 ${formatTimeToKorean(waitMs / 1000)} 뒤 재생` : '';
 		footer.push(`-# ${emoji('hourglass')} 대기열 ${position}번째${wait}`);
@@ -153,27 +159,69 @@ type askPlaylistAddViewProps = {
 export function askPlaylistAdd({ playlist, selectedTrack, remainTracks, player }: askPlaylistAddViewProps) {
 	const container = trackAdded(trackAddedProps(player, selectedTrack));
 
-	const askText = `### ${emoji('scroll')} 플레이리스트의 나머지 곡들도 추가할까요?
-**${playlist.name || '플레이리스트'}**에 ${remainTracks.length}곡이 더 있어요.`;
+	container.addTextDisplayComponents((text) => text.setContent(`**${playlist.name || '플레이리스트'}**에 ${remainTracks.length}곡이 더 있어요.`));
+	return container.addActionRowComponents(
+		new ActionRowBuilder<ButtonBuilder>().addComponents(
+			new ButtonBuilder()
+				.setLabel(`나머지 ${remainTracks.length}곡 추가`)
+				.setStyle(ButtonStyle.Primary)
+				.setCustomId(playlistAddId.encode('addRemaining')),
+			new ButtonBuilder().setLabel('현재 곡만 재생').setStyle(ButtonStyle.Secondary).setCustomId(playlistAddId.encode('skipRemaining'))
+		)
+	);
+}
 
-	addSeparator(container);
-	container.addTextDisplayComponents(new TextDisplayBuilder().setContent(askText));
+export interface AddedTrackActions {
+	canChange: boolean;
+	canCancel: boolean;
+}
 
+export function addedTrackCard(props: playViewProps, { canChange, canCancel }: AddedTrackActions) {
+	const button = (action: 'change' | 'favorite' | 'cancel') =>
+		new ButtonBuilder().setCustomId(addedTrackId.encode(action)).setStyle(ButtonStyle.Secondary);
 	const buttons = [
-		new ButtonBuilder()
-			.setLabel(`나머지 ${remainTracks.length}곡 추가`)
-			.setStyle(ButtonStyle.Success)
-			.setCustomId(playlistAddId.encode('addRemaining'))
-			.setEmoji(emoji('plus')),
-		new ButtonBuilder()
-			.setLabel('현재 곡만 재생')
-			.setStyle(ButtonStyle.Secondary)
-			.setCustomId(playlistAddId.encode('skipRemaining'))
-			.setEmoji(emoji('arrow_forward'))
-	];
+		canChange ? button('change').setLabel('다른 곡 고르기') : null,
+		canCancel ? button('cancel').setLabel('추가 취소') : null,
+		button('favorite').setEmoji(emoji('heart'))
+	].filter((item) => item !== null);
+	return trackAdded(props).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
+}
 
-	const actionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(...buttons);
-	container.addActionRowComponents(actionRow);
+export const SEARCH_PLATFORMS = [
+	{ value: 'ytsearch', label: '유튜브' },
+	{ value: 'scsearch', label: '사운드클라우드' },
+	{ value: 'spsearch', label: '스포티파이' }
+] as const;
 
-	return container;
+export type PlaySearchPlatform = (typeof SEARCH_PLATFORMS)[number]['value'];
+
+export const isPlaySearchPlatform = (value: string | null | undefined): value is PlaySearchPlatform =>
+	SEARCH_PLATFORMS.some((platform) => platform.value === value);
+
+export function trackChoicesView(options: { query: string; tracks: readonly (Track | UnresolvedTrack)[]; platform: PlaySearchPlatform }) {
+	const { query, tracks, platform } = options;
+	const title = `${emoji('mag')} **${escapeMarkdown(truncateText(query, 100))}** 검색 결과`;
+	const container = createContainer().addTextDisplayComponents((text) =>
+		text.setContent(
+			tracks.length > 0 ? `${title}예요. 고르면 방금 넣은 곡과 바꿔요.\n${trackListText(tracks)}` : `${title}가 없어요. 다른 곳에서 찾아보세요.`
+		)
+	);
+	if (tracks.length > 0) {
+		container.addActionRowComponents(
+			new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+				new StringSelectMenuBuilder()
+					.setCustomId(addedTrackId.encode('pick'))
+					.setPlaceholder('바꿀 곡을 골라요')
+					.addOptions(trackOptions(tracks))
+			)
+		);
+	}
+	return container.addActionRowComponents(
+		new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+			new StringSelectMenuBuilder()
+				.setCustomId(addedTrackId.encode('platform'))
+				.setPlaceholder('찾는 곳을 골라요')
+				.addOptions(SEARCH_PLATFORMS.map(({ value, label }) => ({ value, label, default: value === platform })))
+		)
+	);
 }
