@@ -15,7 +15,7 @@ export function FaqSection() {
 	const [openIndex, setOpenIndex] = useState<number | null>(null);
 
 	return (
-		<section className="border-t border-border-subtle py-20 sm:py-28">
+		<section className="home-band-alt border-t border-border-subtle py-20 sm:py-28">
 			<div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-10 px-(--page-margin) lg:grid-cols-12 lg:gap-12">
 				<div className="lg:col-span-4">
 					<h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl lg:text-[3.5rem]">자주 묻는 질문</h2>

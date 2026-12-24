@@ -47,8 +47,8 @@ const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
 // 뒤 카드는 오른쪽 위로 비켜 서고, 앞 카드는 그 위를 덮어요. 두 카드의 크기는 항상 같아요.
 const FRONT = { x: 0, y: 0, scale: 1 };
-const BACK_WIDE = { x: 28, y: -28, scale: 0.985 };
-const BACK_NARROW = { x: 14, y: -14, scale: 0.99 };
+const BACK_WIDE = { x: 20, y: -20, scale: 0.985 };
+const BACK_NARROW = { x: 12, y: -12, scale: 0.99 };
 
 export function HeroCompositeStage() {
 	const [panel, setPanel] = useState<HeroPanel>("discord");
@@ -146,49 +146,52 @@ export function HeroCompositeStage() {
 				if (event.key !== "Tab") updatePauseReason("manual", true);
 			}}
 		>
-			<div
-				ref={tabRowRef}
-				role="tablist"
-				aria-label="시루 기능 미리보기"
-				onKeyDown={onTabKeyDown}
-				className="relative z-20 mx-auto mb-5 flex w-fit max-w-full gap-1 overflow-x-auto scrollbar-none max-md:pr-6 max-md:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] lg:mb-6"
-			>
-				{FEATURES.map((feature) => {
-					const selected = feature.id === activeFeature.id;
-					return (
-						<button
-							key={feature.id}
-							ref={(node) => {
-								if (node) tabRefs.current.set(feature.id, node);
-								else tabRefs.current.delete(feature.id);
-							}}
-							type="button"
-							role="tab"
-							id={`hero-tab-${feature.id}`}
-							data-active={selected || undefined}
-							aria-selected={selected}
-							aria-controls={`hero-panel-${panelOf(feature)}`}
-							tabIndex={selected ? 0 : -1}
-							onClick={() => selectFeature(feature)}
-							className={cn(
-								"relative inline-flex shrink-0 cursor-pointer items-center gap-2 overflow-hidden whitespace-nowrap rounded-control px-3.5 py-2.5 text-sm font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
-								selected ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
-							)}
-						>
-							<feature.icon size={16} aria-hidden />
-							{feature.label}
-							{selected && (
-								<span
-									aria-hidden
-									className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-primary-control"
-									style={rotationEnabled && inView ? { animation: `toast-progress ${ROTATE_MS}ms linear reverse forwards` } : undefined}
-								/>
-							)}
-						</button>
-					);
-				})}
+			<div className="home-stage-tabs relative z-20 mx-auto mb-3.5 w-fit max-w-full rounded-control p-1 lg:mb-4">
+				<div
+					ref={tabRowRef}
+					role="tablist"
+					aria-label="시루 기능 미리보기"
+					onKeyDown={onTabKeyDown}
+					className="flex gap-1 overflow-x-auto scrollbar-none max-md:pr-6 max-md:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]"
+				>
+					{FEATURES.map((feature) => {
+						const selected = feature.id === activeFeature.id;
+						return (
+							<button
+								key={feature.id}
+								ref={(node) => {
+									if (node) tabRefs.current.set(feature.id, node);
+									else tabRefs.current.delete(feature.id);
+								}}
+								type="button"
+								role="tab"
+								id={`hero-tab-${feature.id}`}
+								data-active={selected || undefined}
+								aria-selected={selected}
+								aria-controls={`hero-panel-${panelOf(feature)}`}
+								tabIndex={selected ? 0 : -1}
+								onClick={() => selectFeature(feature)}
+								className={cn(
+									"relative inline-flex shrink-0 cursor-pointer items-center gap-2 overflow-hidden whitespace-nowrap rounded-control-inner px-3.5 py-2.5 text-sm font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+									selected ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
+								)}
+							>
+								<feature.icon size={16} aria-hidden />
+								{feature.label}
+								{selected && (
+									<span
+										aria-hidden
+										className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-primary-control"
+										style={rotationEnabled && inView ? { animation: `toast-progress ${ROTATE_MS}ms linear reverse forwards` } : undefined}
+									/>
+								)}
+							</button>
+						);
+					})}
+				</div>
 			</div>
 			<div className="relative h-[30rem] sm:h-[32rem]">
+				<div aria-hidden className="home-stage-ambient pointer-events-none absolute -inset-x-12 -inset-y-8 -z-10" />
 				{PANELS.map((item) => {
 					const isFront = item === panel;
 					return (
@@ -207,8 +210,9 @@ export function HeroCompositeStage() {
 							}}
 							style={{ zIndex: isFront ? 2 : 1 }}
 							className={cn(
-								"absolute bottom-0 left-0 right-3.5 top-3.5 origin-top-right overflow-hidden rounded-card shadow-xl transition-colors duration-slow sm:right-7 sm:top-7",
+								"absolute bottom-0 left-0 right-3 top-3 origin-top-right overflow-hidden rounded-card transition-colors duration-slow sm:right-5 sm:top-5",
 								"bg-surface-1",
+								isFront ? "home-stage-panel" : "home-stage-panel-back",
 							)}
 						>
 							<div className={cn("absolute inset-0 transition-opacity duration-slow", !isFront && "opacity-55")}>

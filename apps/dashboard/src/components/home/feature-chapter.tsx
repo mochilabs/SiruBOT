@@ -19,12 +19,21 @@ export interface ChapterFeature {
 	preview: ReactNode | ((step?: number) => ReactNode);
 }
 
+type ChapterSurface = "base" | "alt" | "ambient";
+
 interface ChapterProps {
 	name: string;
 	title: string;
 	features: readonly ChapterFeature[];
 	reverse?: boolean;
+	surface?: ChapterSurface;
 }
+
+const SURFACE_CLASS: Record<ChapterSurface, string> = {
+	base: "",
+	alt: "home-band-alt",
+	ambient: "home-chapter-ambient",
+};
 
 const render = (feature: ChapterFeature, step?: number) => (typeof feature.preview === "function" ? feature.preview(step) : feature.preview);
 
@@ -35,7 +44,7 @@ function ChapterHeading({ title }: { title: string }) {
 	return <h2 className="font-title break-keep text-3xl font-bold leading-[1.15] tracking-[-0.02em] text-foreground sm:text-5xl lg:text-[3.5rem]">{title}</h2>;
 }
 
-function PinnedChapter({ name, title, features, reverse }: ChapterProps) {
+function PinnedChapter({ name, title, features, reverse, surface = "base" }: ChapterProps) {
 	const targetRef = useRef<HTMLElement>(null);
 	const reducedMotion = useReducedMotion();
 	const starts = features.map((_, index) => features.slice(0, index).reduce((sum, feature) => sum + (feature.steps ?? 1), 0));
@@ -52,7 +61,7 @@ function PinnedChapter({ name, title, features, reverse }: ChapterProps) {
 	};
 
 	return (
-		<section ref={targetRef} className="relative border-t border-border-subtle" style={{ height: `calc(${totalSlots * STEP_SVH}svh + 100svh)` }}>
+		<section ref={targetRef} className={cn("relative border-t border-border-subtle", SURFACE_CLASS[surface])} style={{ height: `calc(${totalSlots * STEP_SVH}svh + 100svh)` }}>
 			<div className="sticky top-0 flex h-svh items-center">
 				<div className="mx-auto grid w-full max-w-7xl grid-cols-12 items-center gap-8 px-(--page-margin) lg:gap-16">
 					<div className={cn("col-span-5", reverse && "order-2")}>
@@ -115,9 +124,9 @@ function PinnedChapter({ name, title, features, reverse }: ChapterProps) {
 	);
 }
 
-function FlowChapter({ name, title, features }: Omit<ChapterProps, "reverse">) {
+function FlowChapter({ name, title, features, surface = "base" }: Omit<ChapterProps, "reverse">) {
 	return (
-		<section aria-label={name} className="border-t border-border-subtle py-20 sm:py-28">
+		<section aria-label={name} className={cn("border-t border-border-subtle py-20 sm:py-28", SURFACE_CLASS[surface])}>
 			<div className="mx-auto w-full max-w-7xl px-(--page-margin)">
 				<ChapterHeading title={title} />
 				<ol className="mt-10 space-y-16">
@@ -135,11 +144,11 @@ function FlowChapter({ name, title, features }: Omit<ChapterProps, "reverse">) {
 }
 
 // 넓은 화면에서는 화면을 고정한 채 스크롤로 기능을 넘기고, 좁은 화면에서는 기능을 차례로 쌓아요.
-export function FeatureChapter({ name, title, features, reverse }: ChapterProps) {
+export function FeatureChapter({ name, title, features, reverse, surface }: ChapterProps) {
 	const pinned = useMediaQuery(`${minWidth("md")} and (min-height: 640px)`);
 	return pinned ? (
-		<PinnedChapter name={name} title={title} features={features} reverse={reverse} />
+		<PinnedChapter name={name} title={title} features={features} reverse={reverse} surface={surface} />
 	) : (
-		<FlowChapter name={name} title={title} features={features} />
+		<FlowChapter name={name} title={title} features={features} surface={surface} />
 	);
 }
