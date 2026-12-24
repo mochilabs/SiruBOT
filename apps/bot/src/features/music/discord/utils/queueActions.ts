@@ -1,5 +1,6 @@
 import { container } from '@sapphire/framework';
 import { MessageFlags, type ButtonInteraction, type ModalSubmitInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import { commandLabel } from '../../../../lib/commandMention.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { openerOnlyMessage } from '../../../../lib/ownerOnlyFilter.ts';
 import { actorFromMember } from '../../application/actor.ts';
@@ -13,7 +14,7 @@ export type QueueInteraction = ButtonInteraction<'cached'> | StringSelectMenuInt
 export async function replyNotQueueOwner(interaction: QueueInteraction): Promise<void> {
 	await interaction.reply({
 		flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-		components: [errorView(openerOnlyMessage('/대기열'))]
+		components: [errorView(openerOnlyMessage(commandLabel('queue')))]
 	});
 }
 

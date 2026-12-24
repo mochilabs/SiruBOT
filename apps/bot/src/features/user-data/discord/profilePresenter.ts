@@ -2,6 +2,7 @@ import { currentThemePreset, emoji, formatTimeToKorean } from '@sirubot/utils';
 import { AttachmentBuilder, type ContainerBuilder, type GuildMember, type RepliableInteraction, type User } from 'discord.js';
 import type { LavalinkManager } from 'lavalink-client';
 import type { ProfileStyle } from '../../../lib/screenIds.ts';
+import { commandCode } from '../../../lib/commandMention.ts';
 import type { DataApiClient } from '../../../services/dataApiClient.ts';
 import { getZodiacFromDate, streakBadge, ZODIAC_MAP } from '../../games/index.ts';
 import type { CustomPlayer } from '../../music/index.ts';
@@ -114,7 +115,7 @@ function buildFallbackLines(
 	const gameLines = formatGameStatsLines(data.gameStats);
 	if (gameLines) lines.push('', ...gameLines);
 
-	if (data.requestedCount === 0) lines.push('-# `/재생`으로 첫 곡을 틀어보세요.');
+	if (data.requestedCount === 0) lines.push(`-# ${commandCode('play')}으로 첫 곡을 틀어보세요.`);
 	else if (data.inGuild) lines.push('-# 음악 기록은 이 서버 기준 집계예요.');
 	else lines.push('-# 음악 기록은 전체 서버 기준 집계예요.');
 

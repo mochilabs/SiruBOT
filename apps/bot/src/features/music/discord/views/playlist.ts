@@ -12,6 +12,7 @@ import {
 import { createContainer, emoji } from '@sirubot/utils';
 import { libraryId } from '../customIds.ts';
 import { FAVORITES_PLAYLIST_NAME, type PlaylistService } from '../../application/playlistService.ts';
+import { commandCode } from '../../../../lib/commandMention.ts';
 import { truncateText } from '../../../../lib/text.ts';
 
 type Playlist = Awaited<ReturnType<PlaylistService['getUserPlaylists']>>[number];
@@ -87,7 +88,8 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 		return view;
 	}
 
-	if (!detail) return view.addTextDisplayComponents((text) => text.setContent('목록을 찾을 수 없어요. `/플레이리스트`로 다시 열어 주세요.'));
+	if (!detail)
+		return view.addTextDisplayComponents((text) => text.setContent(`목록을 찾을 수 없어요. ${commandCode('playlist')}로 다시 열어 주세요.`));
 	const { playlist, tracks } = detail;
 	if (state.kind === 'delete' || state.kind === 'remove') {
 		const selected = state.kind === 'remove' ? tracks.find((entry) => entry.id === state.entryId) : null;

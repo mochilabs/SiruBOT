@@ -1,3 +1,4 @@
+import { commandLabel } from '../../../../lib/commandMention.ts';
 import type { AiToolDeps } from './deps.ts';
 import type { AiTool } from './types.ts';
 
@@ -43,7 +44,7 @@ export function createServerInfoTool(deps: Pick<AiToolDeps, 'db' | 'getClient'>)
 				createdAt: guild.createdAt.toISOString().slice(0, 10),
 				ticketSystem: {
 					enabled: ticketConfig?.enabled ?? false,
-					panelCommand: '/티켓 패널'
+					panelCommand: commandLabel('ticketPanel')
 				}
 			});
 		}

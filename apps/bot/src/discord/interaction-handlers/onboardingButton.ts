@@ -4,6 +4,7 @@ import { emoji } from '@sirubot/utils';
 import { MessageFlags, PermissionFlagsBits, type ButtonInteraction } from 'discord.js';
 import { openSettingsPanel } from '../../features/music/index.ts';
 import { AI_ENABLE_CONFIRM } from '../../lib/aiEnableConfirm.ts';
+import { commandCode } from '../../lib/commandMention.ts';
 import { getConfig } from '../../lib/config.ts';
 import { confirmInFollowUp } from '../../lib/confirmation.ts';
 import { missingPermissionMessage } from '../../lib/manageGuild.ts';
@@ -60,7 +61,7 @@ export class OnboardingButtonHandler extends InteractionHandler {
 
 		if (!interaction.inCachedGuild()) {
 			await interaction.reply({
-				components: [notice(`${emoji('warning')} 서버 채널에서 \`/설정\`을 입력해 주세요.`)],
+				components: [notice(`${emoji('warning')} 서버 채널에서 ${commandCode('settings')}을 입력해 주세요.`)],
 				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
 			});
 			return;

@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { MessageFlags, type ButtonInteraction } from 'discord.js';
+import { commandLabel } from '../../lib/commandMention.ts';
 import { errorView } from '../../lib/errorView.ts';
 import { openerOnlyMessage } from '../../lib/ownerOnlyFilter.ts';
 import { weatherId } from '../customIds.ts';
@@ -19,7 +20,7 @@ export class WeatherButtonHandler extends InteractionHandler {
 	public override async run(interaction: ButtonInteraction, id: ParsedId) {
 		if (interaction.user.id !== id.userId) {
 			await interaction.reply({
-				components: [errorView(openerOnlyMessage('/날씨'))],
+				components: [errorView(openerOnlyMessage(commandLabel('weather')))],
 				flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
 			});
 			return;

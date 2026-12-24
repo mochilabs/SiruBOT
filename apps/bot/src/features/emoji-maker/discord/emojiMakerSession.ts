@@ -12,6 +12,7 @@ import {
 	type ModalSubmitInteraction
 } from 'discord.js';
 import { AppError } from '../../../lib/appError.ts';
+import { commandCode, commandLabel } from '../../../lib/commandMention.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import { createComponentSession } from '../../../lib/componentSession.ts';
 import { notice } from '../../../lib/notice.ts';
@@ -173,7 +174,12 @@ export async function runEmojiMakerSession(
 			return;
 		}
 		try {
-			const markup = await createGuildEmoji(picker.guild, image, name, `${interaction.user.username} 님이 /이모지만들기로 등록`);
+			const markup = await createGuildEmoji(
+				picker.guild,
+				image,
+				name,
+				`${interaction.user.username} 님이 ${commandLabel('emojimaker')}로 등록`
+			);
 			if (images[index] === image) state.registered.set(index, markup);
 			await submitted.editReply({
 				components: [notice(`${emoji('success')} ${markup} \`:${name}:\` 이모지를 등록했어요.`)],
@@ -193,7 +199,7 @@ export async function runEmojiMakerSession(
 		if (rerolls >= REROLL_LIMIT)
 			return replyNotice(
 				component,
-				`${emoji('error')} 다시 그리기는 한 번에 ${REROLL_LIMIT}번까지예요. 마음에 드는 후보가 없으면 \`/이모지만들기\`로 새로 시작해 주세요.`
+				`${emoji('error')} 다시 그리기는 한 번에 ${REROLL_LIMIT}번까지예요. 마음에 드는 후보가 없으면 ${commandCode('emojimaker')}로 새로 시작해 주세요.`
 			);
 		// 응답을 기다리는 사이 한 번 더 눌러도 다시 그리기가 겹치지 않게 먼저 잠가요.
 		drawing = true;
@@ -228,7 +234,11 @@ export async function runEmojiMakerSession(
 
 	const session = createComponentSession(message, {
 		time: SESSION_MS,
-		owner: { userId: interaction.user.id, command: '/이모지만들기', accept: (component) => mojiId.decode(component.customId) !== null },
+		owner: {
+			userId: interaction.user.id,
+			command: commandLabel('emojimaker'),
+			accept: (component) => mojiId.decode(component.customId) !== null
+		},
 		logger,
 		onCollect: async (component) => {
 			const decoded = mojiId.decode(component.customId);

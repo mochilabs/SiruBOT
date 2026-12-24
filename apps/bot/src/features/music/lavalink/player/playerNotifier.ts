@@ -1,5 +1,6 @@
 import { ILogObj, Logger } from 'tslog';
 import { AppError } from '../../../../lib/appError.ts';
+import { commandCode } from '../../../../lib/commandMention.ts';
 import type { Stoppable } from '../../../../lib/lifecycle.ts';
 import { MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction, type Message } from 'discord.js';
 import { emoji } from '@sirubot/utils';
@@ -126,7 +127,9 @@ export class PlayerNotifier implements Stoppable {
 	private canSend(player: CustomPlayer, version: number, interaction?: PlayerScreenInteraction): boolean {
 		if (!this.stopped && !this.destroyedPlayers.has(player) && (this.controllerVersions.get(player) ?? 0) === version) return true;
 		if (interaction) {
-			throw new AppError('conflict', `${emoji('info')} 재생 상태가 바뀌었어요. \`/현재곡\`으로 다시 확인해 주세요.`, { ephemeral: true });
+			throw new AppError('conflict', `${emoji('info')} 재생 상태가 바뀌었어요. ${commandCode('nowplaying')}으로 다시 확인해 주세요.`, {
+				ephemeral: true
+			});
 		}
 		return false;
 	}

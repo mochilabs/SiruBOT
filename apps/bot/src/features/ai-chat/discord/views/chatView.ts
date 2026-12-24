@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { emoji } from '@sirubot/utils';
+import { commandCode } from '../../../../lib/commandMention.ts';
 import { chatCancelId } from '../customIds.ts';
 
 const DISCORD_V2_TEXT_LIMIT = 4_000;
@@ -16,7 +17,7 @@ export interface MemoryChange {
 
 function memoryFooter({ memoryUpdated, memoryForgotten, memoryNotice }: MemoryChange): string | null {
 	if (memoryNotice) {
-		return `-# ${emoji('robot')} 이 대화에서 새로 기억한 게 있어요. \`/개인정보 보기\`에서 보고, 지우거나 끌 수 있어요.`;
+		return `-# ${emoji('robot')} 이 대화에서 새로 기억한 게 있어요. ${commandCode('privacyView')}에서 보고, 지우거나 끌 수 있어요.`;
 	}
 	if (memoryForgotten) return `-# ${emoji('trash')} 기억을 지웠어요.`;
 	return memoryUpdated ? `-# ${emoji('robot')} 새로 기억했어요.` : null;

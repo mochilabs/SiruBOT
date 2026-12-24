@@ -1,6 +1,7 @@
 import { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import { commandCode } from '../../../../lib/commandMention.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { thrownCode } from '../../../../lib/thrownError.ts';
 import { buildControllerView } from '../../lavalink/player/controllerPayload.ts';
@@ -55,7 +56,7 @@ export async function updateControllerOrFail(interaction: ControllerInteraction,
 		await interaction
 			.followUp({
 				flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-				components: [errorView(`${emoji('clock')} 오래된 플레이어라 바꿀 수 없어요. \`/현재곡\`으로 새로 불러와 주세요.`)]
+				components: [errorView(`${emoji('clock')} 오래된 플레이어라 바꿀 수 없어요. ${commandCode('nowplaying')}으로 새로 불러와 주세요.`)]
 			})
 			.catch(() => null);
 	}

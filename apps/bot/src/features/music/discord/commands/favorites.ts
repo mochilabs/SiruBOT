@@ -3,6 +3,7 @@ import { emoji } from '@sirubot/utils';
 import { Command, UserError } from '@sapphire/framework';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { openPlaylistPanel } from '../managers/playlistSession.ts';
+import { commandLabel } from '../../../../lib/commandMention.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { josa } from '../../../../lib/josa.ts';
 
@@ -66,7 +67,7 @@ export class FavoritesCommand extends Command {
 			if (!current || !('encoded' in current))
 				throw new UserError({
 					identifier: 'favorites_no_track',
-					message: `${emoji('error')} 현재 곡이 없어요. /즐겨찾기 목록의 곡 추가 버튼으로 제목이나 주소를 입력해 주세요.`,
+					message: `${emoji('error')} 현재 곡이 없어요. ${commandLabel('favoritesList')}의 곡 추가 버튼으로 제목이나 주소를 입력해 주세요.`,
 					context: { ephemeral: true }
 				});
 			await this.container.playlistService.addTrack(interaction.user.id, '즐겨찾기', current);

@@ -12,6 +12,7 @@ import { LYRICS_BUTTON_IDS, liveLyricsView, lyricsView } from '../views/lyrics.t
 import { lyricsSearchModal } from '../views/playerMenu.ts';
 import { buildLiveLyricsText, parseLiveLines, startLiveLoop } from '../utils/liveLyrics.ts';
 import { buildLyricsText, hasTranslation, type LyricsViewMode } from '../utils/lyricsText.ts';
+import { commandLabel } from '../../../../lib/commandMention.ts';
 import { type ComponentSession, createComponentSession } from '../../../../lib/componentSession.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { inFreshGuildTheme } from '../../../../lib/guildThemeScope.ts';
@@ -87,7 +88,7 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 		const startViewSession = (): void => {
 			createComponentSession(message, {
 				time: 10 * 60 * 1000,
-				owner: { userId: interaction.user.id, command: '/음악 가사' },
+				owner: { userId: interaction.user.id, command: commandLabel('musicLyrics') },
 				logger: container.logger,
 				onCollect: async (button, session) => {
 					if (button.customId === LYRICS_BUTTON_IDS.live && liveLines) {

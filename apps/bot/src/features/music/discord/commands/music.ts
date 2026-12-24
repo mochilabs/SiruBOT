@@ -2,6 +2,7 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction } from 'discord.js';
+import { commandLabel } from '../../../../lib/commandMention.ts';
 import { runSubcommandPreconditions, type SubcommandModule } from '../../../../lib/subcommandDispatcher.ts';
 import * as autoplay from '../subcommands/autoplay.ts';
 import * as filter from '../subcommands/filter.ts';
@@ -40,7 +41,7 @@ const SUBCOMMANDS: SubcommandModule[] = [
 @ApplyOptions<Command.Options>({
 	enabled: true,
 	name: 'music',
-	description: 'Control playback. Play and skip are also available as /play and /skip.',
+	description: 'Control playback.',
 	fullCategory: ['음악']
 })
 export class MusicCommand extends Command {
@@ -51,7 +52,9 @@ export class MusicCommand extends Command {
 				.setName('music')
 				.setNameLocalizations({ ko: '음악' })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: `음악을 제어해요. 재생과 건너뛰기는 /재생, /건너뛰기로 바로 쓸 수 있어요.` });
+				.setDescriptionLocalizations({
+					ko: `음악을 제어해요. 재생과 건너뛰기는 ${commandLabel('play')}, ${commandLabel('skip')}로 바로 쓸 수 있어요.`
+				});
 
 			for (const subcommand of SUBCOMMANDS) {
 				builder.addSubcommand((sub) => subcommand.build(sub));

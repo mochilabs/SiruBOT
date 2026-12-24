@@ -1,6 +1,7 @@
 import { emoji } from '@sirubot/utils';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import type { ConfirmOptions } from '../../../../lib/confirmation.ts';
+import { commandCode } from '../../../../lib/commandMention.ts';
 import { notice } from '../../../../lib/notice.ts';
 import type { UserDataSummary } from '../../application/userDataService.ts';
 import { aiMemoryId, privacyId } from '../customIds.ts';
@@ -67,7 +68,7 @@ export function erasedView(scope: EraseScope, voicesLeft: boolean) {
 	return notice(
 		[
 			`${emoji('trash')} ${scope === 'account' ? '저장된 내 데이터를 모두 지웠어요.' : '개인 설정과 AI 기억, 게임 전적을 지웠어요.'}`,
-			...(voicesLeft ? ['복제 음성은 지우지 못했어요. `/tts`의 내 목소리에서 지워 주세요.'] : []),
+			...(voicesLeft ? [`복제 음성은 지우지 못했어요. ${commandCode('tts')}의 내 목소리에서 지워 주세요.`] : []),
 			...(scope === 'account' ? ['-# 대시보드는 다시 로그인하면 새로 가입돼요.'] : [])
 		].join('\n')
 	);

@@ -1,5 +1,6 @@
 import { emoji } from '@sirubot/utils';
 import { AppError } from '../../../lib/appError.ts';
+import { commandCode, commandLabel } from '../../../lib/commandMention.ts';
 import type { Actor } from './actor.ts';
 
 export const MUSIC_ACCESS_MESSAGES = {
@@ -10,9 +11,11 @@ export const MUSIC_ACCESS_MESSAGES = {
 	djOnly: (djRoleId: string | null, options: { skipping?: boolean } = {}) =>
 		[
 			`${emoji('headphone')} ${djRoleId ? `<@&${djRoleId}>` : 'DJ'} 역할이 있거나 음성 채널에 혼자 있을 때만 할 수 있어요.`,
-			...(options.skipping ? [`-# 곡을 넘기고 싶다면 플레이어의 ${emoji('arrow_forward')}나 \`/건너뛰기\`로 투표를 열 수 있어요.`] : [])
+			...(options.skipping
+				? [`-# 곡을 넘기고 싶다면 플레이어의 ${emoji('arrow_forward')}나 ${commandCode('skip')}로 투표를 열 수 있어요.`]
+				: [])
 		].join('\n'),
-	noSong: () => `${emoji('music_note')} 현재 곡이 없어요. 먼저 /재생으로 곡을 추가해 주세요.`
+	noSong: () => `${emoji('music_note')} 현재 곡이 없어요. 먼저 ${commandLabel('play')}으로 곡을 추가해 주세요.`
 } as const;
 
 export interface MusicAccessDeps {
