@@ -161,7 +161,8 @@ export async function searchLyricsForTrack(
 		sourceName?: string | null;
 		videoId?: string | null;
 	},
-	config?: DataApiConfig
+	config?: DataApiConfig,
+	{ refresh = false }: { refresh?: boolean } = {}
 ): Promise<LyricsResult[]> {
 	const title = track.title.trim().slice(0, 200);
 	if (!title) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
@@ -172,6 +173,7 @@ export async function searchLyricsForTrack(
 	});
 	if (track.sourceName) params.set('source', track.sourceName.slice(0, 40));
 	if (track.videoId && /^[\w-]{11}$/.test(track.videoId)) params.set('videoId', track.videoId);
+	if (refresh) params.set('refresh', '1');
 	const data = await gatewayGet<LyricsResult>(`/v1/lyrics?${params}`, GATEWAY_TIMEOUT_MS, config);
 	if (!data?.trackName) throw new GatewayDomainError('lyrics_not_found', '가사를 찾지 못했어요.');
 	return [data];
