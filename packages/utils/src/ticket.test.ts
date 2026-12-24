@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { formatTicketChannelName, ticketConfigPatchSchema, ticketConfigSchema } from './ticket.ts';
+import { formatTicketChannelName, TICKET_CONFIG_DEFAULTS, ticketConfigPatchSchema, ticketConfigSchema } from './ticket.ts';
 
 describe('ticketConfigSchema', () => {
 	it('기본값으로 올바르게 파싱된다', () => {
@@ -9,8 +10,16 @@ describe('ticketConfigSchema', () => {
 		expect(parsed.supportRoleIds).toEqual([]);
 		expect(parsed.logChannelId).toBeNull();
 		expect(parsed.maxOpenPerUser).toBe(1);
-		expect(parsed.panelTitle).toBe('고객지원 티켓');
-		expect(parsed.panelDescription).toBe('아래 버튼을 누르면 담당자와 1:1로 대화할 수 있는 비공개 채널이 열려요.');
+		expect(parsed.panelTitle).toBe('문의하기');
+		expect(parsed.panelDescription).toBe('버튼을 누르면 스태프와 나만 보는 채널이 열려요.');
+	});
+
+	it('패널 기본 문구가 schema.prisma의 기본값과 같아요', () => {
+		const schema = readFileSync(new URL('../../prisma/src/schema.prisma', import.meta.url), 'utf8');
+		const model = /model TicketConfig \{[^}]+\}/.exec(schema)?.[0] ?? '';
+		const defaultOf = (column: string) => new RegExp(`${column}\\s+String\\s+@default\\("([^"]+)"\\)`).exec(model)?.[1];
+		expect(defaultOf('panelTitle')).toBe(TICKET_CONFIG_DEFAULTS.panelTitle);
+		expect(defaultOf('panelDescription')).toBe(TICKET_CONFIG_DEFAULTS.panelDescription);
 	});
 
 	it('유효한 Snowflake ID와 역할 목록을 수용한다', () => {

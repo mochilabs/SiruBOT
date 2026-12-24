@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 import Image from "next/image";
+import { TICKET_CONFIG_DEFAULTS } from "@sirubot/utils/ticket";
 
 import { type AccentOption, MessageBuilder, type MessageStyle } from "@/components/discord/message-builder";
 import { Field } from "@/components/primitives/field";
@@ -171,8 +172,8 @@ function CustomCommandDemo() {
 
 function TicketPanelDemo() {
   const [style, setStyle] = useState<MessageStyle>({ layout: "container", accentColor: null });
-  const [title, setTitle] = useState("고객지원 티켓");
-  const [body, setBody] = useState("아래 버튼을 눌러 담당자와 1:1 비공개 상담 채널을 열어요.");
+  const [title, setTitle] = useState(TICKET_CONFIG_DEFAULTS.panelTitle);
+  const [body, setBody] = useState(TICKET_CONFIG_DEFAULTS.panelDescription);
   return (
     <MessageBuilder
       style={style}

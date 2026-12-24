@@ -35,8 +35,8 @@ export class TicketSettingsHandler extends InteractionHandler {
 		const view = ticketSettingsView({
 			guildId,
 			enabled: config?.enabled ?? false,
-			postedChannelId: config?.panelMessageId ? config.panelChannelId : null,
 			targetChannelId: 'channelId' in step ? step.channelId : channelId,
+			currentChannelId: channelId,
 			isTicketChannel: openTicket !== null,
 			feedback
 		});
