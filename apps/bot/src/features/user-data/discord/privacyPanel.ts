@@ -30,14 +30,10 @@ export async function eraseUserData(scope: EraseScope, userId: string): Promise<
 	return erasedView(scope, await cloneVoicesLeft(userId));
 }
 
-type PrivacyPayload = Awaited<ReturnType<typeof privacyPayload>>;
+type PrivacyPayload = ReturnType<typeof privacyMessage>;
 
-async function privacyPayload(userId: string) {
-	return {
-		flags: MessageFlags.IsComponentsV2 as const,
-		allowedMentions: { parse: [] as never[] },
-		components: [privacyView(await summarizeUserData(container.db, userId))]
-	};
+function privacyMessage(view: ContainerBuilder) {
+	return { flags: MessageFlags.IsComponentsV2 as const, allowedMentions: { parse: [] as never[] }, components: [view] };
 }
 
 /** deferReply나 deferUpdate를 마친 상호작용의 답장에 내 정보 화면을 띄워요. */
@@ -57,7 +53,7 @@ export function openPrivacyPanel(interaction: RepliableInteraction): Promise<voi
 }
 
 async function runPrivacyPanel(userId: string, render: (payload: PrivacyPayload) => Promise<Message>): Promise<void> {
-	const show = async () => render(await privacyPayload(userId));
+	const show = async () => render(privacyMessage(privacyView(await summarizeUserData(container.db, userId))));
 
 	createComponentSession<ButtonInteraction<'cached'>>(await show(), {
 		owner: {
@@ -84,7 +80,7 @@ async function runPrivacyPanel(userId: string, render: (payload: PrivacyPayload)
 			if (!session.settled) await show();
 		},
 		onTimeout: async () => {
-			await interaction.editReply({ components: [expiredScreen('privacy')], flags: [MessageFlags.IsComponentsV2] }).catch(() => undefined);
+			await render(privacyMessage(expiredScreen('privacy'))).catch(() => undefined);
 		}
 	});
 }

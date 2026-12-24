@@ -10,10 +10,7 @@ const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const ROOTS = ['apps/bot/src', 'apps/data-api/src/renderers', 'packages/cards/src', 'packages/utils/src'];
 
 const ALLOWED: Record<string, string> = {
-	'apps/bot/src/features/games/application/ohaasaCardPayload.ts': '운세 원문을 나누는 정규식이에요',
-	'apps/bot/src/discord/help/helpCatalog.ts': '새 도움말 화면으로 바뀌면 지워요',
-	'apps/bot/src/discord/views/botInfo.ts': '새 도움말 화면으로 바뀌면 지워요',
-	'apps/bot/src/discord/views/onboardingSetup.ts': '새 첫 안내 화면으로 바뀌면 지워요'
+	'apps/bot/src/features/games/application/ohaasaCardPayload.ts': '운세 원문을 나누는 정규식이에요'
 };
 
 const MIDDLE_DOT = /[\u00b7\u2022\u2027\u2219\u30fb\u318d\uff65]|\\u(?:00b7|2022|2027|2219|30fb|318d|ff65)/i;

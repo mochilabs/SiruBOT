@@ -21,7 +21,7 @@ const interactionWith = () => ({ user: { id: '1' }, followUp: vi.fn(async () => 
 async function erase() {
 	mocks.confirm.mockResolvedValue({ confirmed: true, finish: vi.fn() });
 	const { onCollect } = mocks.session.mock.lastCall![1];
-	await onCollect({ customId: privacyId.encode('settings'), deferUpdate: vi.fn() });
+	await onCollect({ customId: privacyId.encode('settings'), deferUpdate: vi.fn() }, { settled: false });
 }
 
 describe('내 정보 화면', () => {
@@ -35,6 +35,13 @@ describe('내 정보 화면', () => {
 		);
 		expect(interaction.editReply).not.toHaveBeenCalled();
 		await erase();
+		expect(interaction.editReply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: OPENED.id }));
+	});
+
+	it('새 메시지로 연 화면이 만료되면 도움말이 아니라 그 메시지를 닫아요', async () => {
+		const interaction = interactionWith();
+		await openPrivacyPanel(interaction as never);
+		await mocks.session.mock.lastCall![1].onTimeout();
 		expect(interaction.editReply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: OPENED.id }));
 	});
 
