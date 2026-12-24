@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { emoji } from '@sirubot/utils';
 import {
-	ActionRowBuilder,
 	AttachmentBuilder,
+	LabelBuilder,
 	MessageFlags,
 	ModalBuilder,
 	TextInputBuilder,
 	TextInputStyle,
-	type StringSelectMenuInteraction,
 	type ChatInputCommandInteraction,
-	type MessageComponentInteraction
+	type MessageComponentInteraction,
+	type ModalSubmitInteraction
 } from 'discord.js';
 import { AppError } from '../../../lib/appError.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
@@ -31,7 +31,7 @@ const PROGRESS_EDIT_MS = 800;
 const toFiles = (images: Buffer[]) => images.map((image, i) => new AttachmentBuilder(image, { name: candidateFileName(i) }));
 
 export async function runEmojiMakerSession(
-	interaction: ChatInputCommandInteraction<'cached'>,
+	interaction: ChatInputCommandInteraction<'cached'> | ModalSubmitInteraction<'cached'>,
 	maker: EmojiMaker,
 	logger: AppLogger,
 	input: PrepareInput
@@ -44,7 +44,6 @@ export async function runEmojiMakerSession(
 		description: (input.description ?? '').trim(),
 		fromImage: Boolean(input.imageUrl),
 		readDone: false,
-		readPrompt: null,
 		queueAhead: null,
 		drawing: null,
 		hasPreview: false
@@ -91,7 +90,6 @@ export async function runEmojiMakerSession(
 		prepared = await maker.prepare(input);
 		progress.description = prepared.description;
 		progress.readDone = true;
-		progress.readPrompt = prepared.translated ? prepared.prompt : null;
 		paintProgress(true);
 		images = (await maker.draw(interaction.user.id, prepared.prompt, onProgress, interaction.guildId)).images;
 	} finally {
@@ -101,12 +99,12 @@ export async function runEmojiMakerSession(
 
 	const state: EmojiMakerViewState & { registered: Map<number, string> } = {
 		description: prepared.description,
-		translatedPrompt: prepared.translated ? prepared.prompt : null,
 		fromImage: prepared.source === 'image',
 		candidateCount: images.length,
 		registered: new Map(),
-		phase: 'active'
+		expired: false
 	};
+	let drawing = false;
 	let rerolls = 0;
 	const render = () => [emojiMakerView(state)];
 
@@ -119,7 +117,7 @@ export async function runEmojiMakerSession(
 	});
 	/** 결과 화면을 다시 그려요. 다시 그리는 중에는 진행 화면이 떠 있으니 건드리지 않아요. */
 	const refresh = async () => {
-		if (state.phase === 'busy') return;
+		if (drawing) return;
 		await interaction.editReply({ components: render() }).catch((error) => logger.warn(`[emoji-maker] 결과 메시지 갱신 실패: ${error}`));
 	};
 
@@ -127,9 +125,10 @@ export async function runEmojiMakerSession(
 		await component.reply({ components: [notice(text)], flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] });
 	};
 
-	async function register(picker: StringSelectMenuInteraction<'cached'>, index: number): Promise<void> {
+	async function register(picker: MessageComponentInteraction<'cached'>, index: number): Promise<void> {
 		const problem = emojiPermissionProblem(picker.member, picker.guild.members.me);
 		if (problem) return replyNotice(picker, problem);
+		if (state.registered.has(index)) return replyNotice(picker, `${emoji('info')} 이미 등록한 후보예요.`);
 		// 모달이 열려 있는 동안 다시 그리기를 눌러도 처음 고른 그림이 등록되게 지금 붙잡아 둬요.
 		const image = images[index];
 		if (!image) return replyNotice(picker, `${emoji('error')} 후보를 찾을 수 없어요.`);
@@ -139,26 +138,31 @@ export async function runEmojiMakerSession(
 			new ModalBuilder()
 				.setCustomId(formId)
 				.setTitle(`${index + 1}번 후보 등록`)
-				.addComponents(
-					new ActionRowBuilder<TextInputBuilder>().addComponents(
-						new TextInputBuilder()
-							.setCustomId(mojiId.encode('nameValue'))
-							.setLabel('이모지 이름 (영문, 숫자, 밑줄 2~32자)')
-							.setStyle(TextInputStyle.Short)
-							.setRequired(true)
-							.setMinLength(2)
-							.setMaxLength(32)
-							.setValue(prepared.suggestedName)
-					)
+				.addLabelComponents(
+					new LabelBuilder()
+						.setLabel('이모지 이름 (영문, 숫자, 밑줄 2~32자)')
+						.setTextInputComponent(
+							new TextInputBuilder()
+								.setCustomId(mojiId.encode('nameValue'))
+								.setStyle(TextInputStyle.Short)
+								.setRequired(true)
+								.setMinLength(2)
+								.setMaxLength(32)
+								.setValue(prepared.suggestedName)
+						)
 				)
 		);
-		// 셀렉트 메뉴는 이미 선택된 값을 다시 고르면 이벤트가 오지 않아요. 모달을 닫고 같은 후보를 다시 고를 수 있게 선택을 바로 비워요.
-		void refresh();
 		const submitted = await picker
 			.awaitModalSubmit({ time: NAME_FORM_MS, filter: (s) => s.user.id === interaction.user.id && s.customId === formId })
 			.catch(() => null);
 		if (!submitted) return;
 		await submitted.deferReply({ flags: [MessageFlags.Ephemeral] });
+
+		const lateProblem = emojiPermissionProblem(submitted.member, submitted.guild.members.me);
+		if (lateProblem) {
+			await submitted.editReply({ components: [notice(lateProblem)], flags: [MessageFlags.IsComponentsV2] });
+			return;
+		}
 
 		const name = normalizeEmojiName(submitted.fields.getTextInputValue(mojiId.encode('nameValue')));
 		if (!name) {
@@ -172,7 +176,7 @@ export async function runEmojiMakerSession(
 			const markup = await createGuildEmoji(picker.guild, image, name, `${interaction.user.username} 님이 /이모지만들기로 등록`);
 			if (images[index] === image) state.registered.set(index, markup);
 			await submitted.editReply({
-				components: [notice(`${emoji('success')} ${markup} \`:${name}:\` 이모지를 등록했어요!`)],
+				components: [notice(`${emoji('success')} ${markup} \`:${name}:\` 이모지를 등록했어요.`)],
 				flags: [MessageFlags.IsComponentsV2]
 			});
 			await refresh();
@@ -193,10 +197,9 @@ export async function runEmojiMakerSession(
 			);
 		await component.deferUpdate();
 		rerolls += 1;
-		state.phase = 'busy';
+		drawing = true;
 		state.feedback = undefined;
 		resetDrawing();
-		progress.reroll = true;
 		paintProgress(true);
 		try {
 			images = (await maker.draw(interaction.user.id, prepared.prompt, onProgress, interaction.guildId)).images;
@@ -207,7 +210,8 @@ export async function runEmojiMakerSession(
 			if (!(error instanceof AppError)) logger.error('[emoji-maker] 다시 그리기 실패', error);
 		}
 		await painter.settle();
-		state.phase = session.settled ? 'expired' : 'active';
+		drawing = false;
+		state.expired = session.settled;
 		// 실패해도 진행 화면을 걷어내고 마지막 후보들을 다시 보여줘요.
 		await interaction
 			.editReply({ components: render(), files: toFiles(images), attachments: [] })
@@ -221,19 +225,14 @@ export async function runEmojiMakerSession(
 		onCollect: async (component) => {
 			const decoded = mojiId.decode(component.customId);
 			if (!decoded || !component.inCachedGuild()) return;
-			if (state.phase === 'busy') return replyNotice(component, `${emoji('error')} 지금 그리는 중이에요. 잠시만 기다려 주세요.`);
-			if (decoded.action === 'pick' && component.isStringSelectMenu()) {
-				const index = Number(component.values[0]);
-				if (!Number.isInteger(index) || index < 0 || index >= state.candidateCount)
-					return replyNotice(component, `${emoji('error')} 후보를 찾을 수 없어요.`);
-				return register(component, index);
-			}
+			if (drawing) return replyNotice(component, `${emoji('error')} 지금 그리는 중이에요. 잠시만 기다려 주세요.`);
+			if (decoded.action === 'pick') return register(component, decoded.index);
 			if (decoded.action === 'reroll') return reroll(component);
 		},
 		onTimeout: async () => {
 			// 다시 그리는 중이면 그 흐름이 끝나면서 만료 화면을 그려요.
-			if (state.phase === 'busy') return;
-			state.phase = 'expired';
+			state.expired = true;
+			if (drawing) return;
 			await refresh();
 		}
 	});

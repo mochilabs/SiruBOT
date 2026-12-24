@@ -1,21 +1,13 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { DeliveryError, normalizeTrackingNumber } from '@sirubot/utils/delivery';
-import {
-	ActionRowBuilder,
-	ApplicationIntegrationType,
-	AutocompleteInteraction,
-	ButtonBuilder,
-	ButtonStyle,
-	ChatInputCommandInteraction,
-	MessageFlags,
-	type ButtonInteraction
-} from 'discord.js';
-import { createComponentSession } from '../../lib/componentSession.ts';
-import { deliveryId } from '../customIds.ts';
-import { deliveryResultView } from '../views/delivery.ts';
-import { GatewayDomainError, searchDeliveryCarriers, trackDelivery } from '../../services/dataApiClient.ts';
+import { normalizeTrackingNumber } from '@sirubot/utils/delivery';
+import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
+import { searchDeliveryCarriers } from '../../services/dataApiClient.ts';
+import { showDelivery } from '../deliveryCard.ts';
+
+const MIN_TRACKING_LENGTH = 4;
+const MAX_TRACKING_LENGTH = 50;
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
@@ -67,64 +59,15 @@ export class DeliveryCommand extends Command {
 		const carrierHint = interaction.options.getString('carrier', true);
 		const trackingNumber = normalizeTrackingNumber(interaction.options.getString('tracking_number', true));
 
-		if (!trackingNumber) {
+		if (trackingNumber.length < MIN_TRACKING_LENGTH || trackingNumber.length > MAX_TRACKING_LENGTH) {
 			throw new UserError({
 				identifier: 'delivery_tracking_required',
-				message: `${emoji('error')} 운송장번호를 입력해 주세요.`,
+				message: `${emoji('error')} 운송장번호를 다시 확인해 주세요. 예: 1234-5678-9012`,
 				context: { ephemeral: true }
 			});
 		}
 
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-
-		try {
-			let result = await trackDelivery(carrierHint, trackingNumber);
-			const render = (withRefresh: boolean) => {
-				const view = deliveryResultView(result, trackingNumber);
-				if (withRefresh) {
-					view.addActionRowComponents(
-						new ActionRowBuilder<ButtonBuilder>().addComponents(
-							new ButtonBuilder()
-								.setCustomId(deliveryId.encode('refresh'))
-								.setLabel('새로고침')
-								.setEmoji('🔄')
-								.setStyle(ButtonStyle.Secondary)
-						)
-					);
-				}
-				return view;
-			};
-			const message = await interaction.editReply({
-				components: [render(true)],
-				flags: [MessageFlags.IsComponentsV2]
-			});
-			createComponentSession<ButtonInteraction>(message, {
-				owner: { userId: interaction.user.id },
-				time: 5 * 60_000,
-				idle: 2 * 60_000,
-				onCollect: async (component) => {
-					await component.deferUpdate();
-					try {
-						result = await trackDelivery(carrierHint, trackingNumber);
-						await interaction.editReply({ components: [render(true)], flags: [MessageFlags.IsComponentsV2] });
-					} catch {
-						// Keep the previous result if refresh fails.
-					}
-				},
-				onTimeout: async () => {
-					await interaction.editReply({ components: [render(false)], flags: [MessageFlags.IsComponentsV2] }).catch(() => undefined);
-				},
-				logger: this.container.logger
-			});
-		} catch (error) {
-			if (error instanceof DeliveryError || error instanceof GatewayDomainError) {
-				throw new UserError({
-					identifier: error.identifier,
-					message: `${emoji('error')} ${error.message}`,
-					context: { ephemeral: true }
-				});
-			}
-			throw error;
-		}
+		await showDelivery(interaction, carrierHint, trackingNumber);
 	}
 }

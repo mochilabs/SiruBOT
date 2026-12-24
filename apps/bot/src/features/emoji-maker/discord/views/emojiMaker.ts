@@ -1,39 +1,52 @@
-import { addSeparator, createContainer, emoji } from '@sirubot/utils';
-import {
-	ButtonBuilder,
-	ButtonStyle,
-	MediaGalleryBuilder,
-	MediaGalleryItemBuilder,
-	StringSelectMenuBuilder,
-	StringSelectMenuOptionBuilder
-} from 'discord.js';
+import { createContainer, emoji } from '@sirubot/utils';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, MediaGalleryBuilder, MediaGalleryItemBuilder } from 'discord.js';
 import { mojiId } from '../customIds.ts';
 
 export interface EmojiMakerViewState {
 	description: string;
-	translatedPrompt: string | null;
 	fromImage: boolean;
 	candidateCount: number;
 	registered: ReadonlyMap<number, string>;
-	phase: 'active' | 'busy' | 'expired';
+	expired: boolean;
 	feedback?: string;
 }
 
 const GALLERY_COLUMNS = 2;
+const MODEL_CREDIT = 'Tessera-small (CC BY-NC 4.0)';
 
 export const candidateFileName = (index: number) => `moji-${index + 1}.png`;
 
-export function emojiMakerHeader(description: string, fromImage: boolean): string[] {
-	const text = description.replace(/\n/g, ' ');
-	return [`### ${emoji('sparkle')} 이모지 만들기`, fromImage ? `> 📎 첨부한 이미지${text ? ` · ${text}` : ''}` : `> ${text}`];
+/** 후보는 4장이라 다시 그리기까지 버튼 5개가 한 줄에 들어가요. */
+function candidateRow(state: EmojiMakerViewState) {
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(
+		...Array.from({ length: state.candidateCount }, (_, index) =>
+			new ButtonBuilder()
+				.setCustomId(mojiId.encode('pick', { index }))
+				.setLabel(`${index + 1}번`)
+				.setStyle(ButtonStyle.Secondary)
+				.setDisabled(state.registered.has(index))
+		),
+		new ButtonBuilder().setCustomId(mojiId.encode('reroll')).setLabel('다시 그리기').setEmoji(emoji('repeat')).setStyle(ButtonStyle.Secondary)
+	);
+}
+
+function statusLines(state: EmojiMakerViewState): string[] {
+	const lines: string[] = [];
+	if (state.registered.size > 0) lines.push(`${emoji('success')} 등록한 이모지: ${[...state.registered.values()].join(' ')}`);
+	if (state.feedback) lines.push(state.feedback);
+	if (state.expired) {
+		lines.push('-# 시간이 지나 버튼을 닫았어요. 새로 만들려면 `/이모지만들기`를 다시 써 주세요');
+	} else {
+		if (state.registered.size < state.candidateCount) lines.push('마음에 드는 번호를 누르면 서버 이모지로 등록해요.');
+		lines.push('-# 등록하려면 서버 이모지 관리 권한이 필요해요, 5분 동안 쓸 수 있어요');
+	}
+	if (state.fromImage) lines.push('-# 첨부한 이미지는 외부 AI로 분석해 그렸어요');
+	return [...lines, `-# ${MODEL_CREDIT}`];
 }
 
 export function emojiMakerView(state: EmojiMakerViewState) {
-	const lines = emojiMakerHeader(state.description, state.fromImage);
-	if (state.translatedPrompt) {
-		lines.push(`-# ${state.fromImage ? '이미지를 보고 이렇게 그렸어요' : '영어로 옮겨서 그렸어요'}: ${state.translatedPrompt}`);
-	}
-	const container = createContainer().addTextDisplayComponents((text) => text.setContent(lines.join('\n')));
+	const title = escapeMarkdown(state.description.replace(/\s+/g, ' ')) || '첨부한 그림으로 만든 이모지';
+	const container = createContainer().addTextDisplayComponents((text) => text.setContent(`### ${emoji('smile')} ${title}`));
 
 	// 한 묶음에 3장 이상 넣으면 디스코드가 그림의 위아래를 잘라요.
 	for (let start = 0; start < state.candidateCount; start += GALLERY_COLUMNS) {
@@ -44,41 +57,6 @@ export function emojiMakerView(state: EmojiMakerViewState) {
 		container.addMediaGalleryComponents(gallery);
 	}
 
-	const locked = state.phase !== 'active';
-	// Discord 셀렉트 메뉴는 비활성화 상태여도 옵션이 최소 1개 필요해요.
-	const remaining = Array.from({ length: state.candidateCount }, (_, i) => i).filter((i) => !state.registered.has(i));
-	const select = new StringSelectMenuBuilder()
-		.setCustomId(mojiId.encode('pick'))
-		.setPlaceholder(remaining.length > 0 ? '서버 이모지로 등록할 후보를 골라요' : '모든 후보를 등록했어요')
-		.setDisabled(locked || remaining.length === 0);
-	if (remaining.length > 0) {
-		select.addOptions(remaining.map((i) => new StringSelectMenuOptionBuilder().setLabel(`${i + 1}번 후보`).setValue(String(i))));
-	} else {
-		select.addOptions(new StringSelectMenuOptionBuilder().setLabel('모두 등록했어요').setValue('none'));
-	}
-	container.addActionRowComponents((row) => row.addComponents(select));
-	container.addActionRowComponents((row) =>
-		row.addComponents(
-			new ButtonBuilder()
-				.setCustomId(mojiId.encode('reroll'))
-				.setLabel(state.phase === 'busy' ? '그리는 중...' : '다시 그리기')
-				.setEmoji('🔄')
-				.setStyle(ButtonStyle.Secondary)
-				.setDisabled(locked)
-		)
-	);
-
-	const footer: string[] = [];
-	if (state.registered.size > 0) footer.push(`${emoji('success')} 등록한 이모지: ${[...state.registered.values()].join(' ')}`);
-	if (state.feedback) footer.push(state.feedback);
-	footer.push(
-		state.phase === 'expired'
-			? '-# 사용 시간이 지났어요. 새로 만들려면 명령어를 다시 써 주세요.'
-			: '-# 등록하려면 서버 이모지 관리 권한이 필요해요 · 5분 동안 쓸 수 있어요'
-	);
-	if (state.fromImage) footer.push('-# 첨부한 이미지는 외부 AI로 분석해 그렸어요 · 이 화면은 본인에게만 보여요');
-	footer.push('-# Tessera-small (CC BY-NC 4.0)');
-	addSeparator(container);
-	container.addTextDisplayComponents((text) => text.setContent(footer.join('\n')));
-	return container;
+	container.addTextDisplayComponents((text) => text.setContent(statusLines(state).join('\n')));
+	return state.expired ? container : container.addActionRowComponents(candidateRow(state));
 }

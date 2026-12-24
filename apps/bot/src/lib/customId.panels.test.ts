@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { deliveryId, weatherId } from '../discord/customIds.ts';
+import { mojiId } from '../features/emoji-maker/discord/customIds.ts';
 import { fortuneId, gameId } from '../features/games/discord/customIds.ts';
 import { giveawayManageId, giveawaySetupId } from '../features/giveaway/discord/customIds.ts';
 import { rolePanelManageId } from '../features/role-panels/discord/customIds.ts';
@@ -12,7 +13,14 @@ import { profileId } from './screenIds.ts';
 
 describe('panel custom id round trips', () => {
 	it.each(['now', 'today', 'tomorrow', 'week'] as const)('weather keeps the %s scope', (scope) => {
-		expect(weatherId.decode(weatherId.encode('scope', { scope }))).toEqual({ action: 'scope', scope });
+		const fields = { scope, userId: '123456789012345678', place: '7ISc7Jq4' };
+		expect(weatherId.decode(weatherId.encode('day', fields))).toEqual({ action: 'day', ...fields });
+	});
+
+	it('delivery refresh and emoji candidates keep what they point at', () => {
+		const parcel = { carrier: 'kr.epost.ems', number: '641200008820' };
+		expect(deliveryId.decode(deliveryId.encode('refresh', parcel))).toEqual({ action: 'refresh', ...parcel });
+		expect(mojiId.decode(mojiId.encode('pick', { index: 3 }))).toEqual({ action: 'pick', index: 3 });
 	});
 
 	it('modal forms carry a full UUID', () => {
@@ -25,8 +33,7 @@ describe('panel custom id round trips', () => {
 
 	it('every panel action decodes back to itself', () => {
 		const ids = [
-			[weatherId, ['refresh']],
-			[deliveryId, ['refresh']],
+			[mojiId, ['form', 'reroll']],
 			[fortuneId, ['open', 'pick']],
 			[gameId, ['diceOpen', 'rpsAgain', 'guessOpen', 'guessStart']],
 			[giveawayManageId, ['list', 'select', 'create']],

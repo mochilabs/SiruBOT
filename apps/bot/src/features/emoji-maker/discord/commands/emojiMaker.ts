@@ -1,10 +1,9 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags, type Attachment } from 'discord.js';
+import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
 import { MAX_DESCRIPTION_LENGTH } from '../../application/emojiMaker.ts';
-import { MAX_IMAGE_BYTES, normalizeImageType } from '../../../../lib/imageDataUrl.ts';
-import { runEmojiMakerSession } from '../emojiMakerSession.ts';
+import { openEmojiMaker, startEmojiMaker } from '../emojiMakerForm.ts';
 
 @ApplyOptions<Command.Options>({
 	name: 'emojimaker',
@@ -50,46 +49,9 @@ export class EmojiMakerCommand extends Command {
 				context: { ephemeral: true }
 			});
 		}
-		if (!this.container.emojiMaker.isEnabled()) {
-			throw new UserError({
-				identifier: 'emojimaker_disabled',
-				message: `${emoji('error')} 이 봇에서는 이모지 생성이 꺼져 있어요.`,
-				context: { ephemeral: true }
-			});
-		}
 		const description = interaction.options.getString('description');
 		const image = interaction.options.getAttachment('image');
-		if (!description?.trim() && !image) {
-			throw new UserError({
-				identifier: 'emojimaker_empty',
-				message: `${emoji('error')} 그릴 내용을 설명하거나 이미지를 첨부해 주세요.`,
-				context: { ephemeral: true }
-			});
-		}
-		if (image) this.assertImage(image);
-		await interaction.deferReply(image ? { flags: [MessageFlags.Ephemeral] } : undefined);
-		await runEmojiMakerSession(interaction, this.container.emojiMaker, this.container.logger, {
-			description,
-			imageUrl: image?.url ?? null,
-			imageType: image?.contentType ?? null
-		});
-	}
-
-	/** 비전 모델에 보낼 수 있는 이미지인지 — PNG·JPG·WEBP, 10MB 이하, 이미지 판독이 켜져 있어야 해요. */
-	private assertImage(image: Attachment) {
-		if (!this.container.emojiMaker.canReadImages()) {
-			throw new UserError({
-				identifier: 'emojimaker_image_disabled',
-				message: `${emoji('error')} 이 봇에서는 이미지로 이모지 만들기가 꺼져 있어요. 설명으로 만들어 주세요.`,
-				context: { ephemeral: true }
-			});
-		}
-		if (!normalizeImageType(image.contentType) || image.size > MAX_IMAGE_BYTES) {
-			throw new UserError({
-				identifier: 'emojimaker_bad_image',
-				message: `${emoji('error')} 10MB 이하의 PNG, JPG, WEBP 이미지만 쓸 수 있어요.`,
-				context: { ephemeral: true }
-			});
-		}
+		if (!description?.trim() && !image) return openEmojiMaker(interaction);
+		return startEmojiMaker(interaction, description, image);
 	}
 }

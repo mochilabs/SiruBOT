@@ -131,7 +131,7 @@ export function createEmojiMaker(deps: EmojiMakerDeps): EmojiMaker {
 			drawing.add(userId);
 			try {
 				const result = await deps.client.generate(prompt, { n: CANDIDATE_COUNT, onProgress });
-				return { images: result.images, seed: result.seed };
+				return { images: result.images.slice(0, CANDIDATE_COUNT), seed: result.seed };
 			} catch (error) {
 				refund();
 				if (error instanceof MojiError) {

@@ -5,8 +5,7 @@ import { findFlightMentions } from '@sirubot/utils';
 import { getChatToolSettings } from '../../../../services/guildSettings/chatPolicy.ts';
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
 import { resolveChannelToggle } from '../../../../services/guildSettings/types.ts';
-
-export const FLIGHT_EMOJI = '✈️';
+import { FLIGHT_EMOJI } from '../views/flightReply.ts';
 
 @ApplyOptions<Listener.Options>({ event: Events.MessageCreate })
 export class FlightReactListener extends Listener {

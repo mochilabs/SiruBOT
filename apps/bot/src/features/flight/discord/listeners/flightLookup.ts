@@ -9,9 +9,8 @@ import { getChatToolSettings } from '../../../../services/guildSettings/chatPoli
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
 import { resolveChannelToggle } from '../../../../services/guildSettings/types.ts';
 import { lookupFlight } from '../../application/flightGateway.ts';
-import { flightReplyPayload, type FlightReplyPayload } from '../views/flightReply.ts';
+import { FLIGHT_EMOJI, flightReplyPayload, type FlightReplyPayload } from '../views/flightReply.ts';
 import { createFlightQuota, type FlightQuota } from '../../application/flightQuota.ts';
-import { FLIGHT_EMOJI } from './flightReact.ts';
 
 const REPLY_SEARCH_LIMIT = 50;
 

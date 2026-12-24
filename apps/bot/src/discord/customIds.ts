@@ -30,14 +30,20 @@ export const onboardingId = defineCustomId({
 	}
 });
 
+// 버튼만으로 다시 조회할 수 있게 연 사람과 위치를 담아요. 위치는 utf-8을 base64url로 바꾼 값이에요.
+export const weatherPlaceField = field.token({ maxLength: 55 });
 export const weatherId = defineCustomId({
 	namespace: 'weather',
-	version: 1,
-	actions: { scope: { scope: field.oneOf(['now', 'today', 'tomorrow', 'week']) }, refresh: {} }
+	version: 2,
+	actions: {
+		day: { scope: field.oneOf(['now', 'today', 'tomorrow', 'week']), userId: field.snowflake(), place: weatherPlaceField }
+	}
 });
 
+export const deliveryCarrierField = field.token({ maxLength: 40 });
+export const deliveryNumberField = field.token({ maxLength: 39 });
 export const deliveryId = defineCustomId({
 	namespace: 'delivery',
-	version: 1,
-	actions: { refresh: {} }
+	version: 2,
+	actions: { refresh: { carrier: deliveryCarrierField, number: deliveryNumberField } }
 });
