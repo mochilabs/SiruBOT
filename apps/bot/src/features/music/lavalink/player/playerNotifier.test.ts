@@ -153,6 +153,52 @@ describe('non-blocking player notifications', () => {
 		expect(mocks.edits).toHaveBeenCalledTimes(1);
 	});
 
+	it('방금 고친 화면은 진행 시간만 바꾸려고 또 고치지 않아요', async () => {
+		vi.useFakeTimers();
+		const notifier = new PlayerNotifier(deps);
+		const current = player();
+		await notifier.sendController(current);
+		Object.defineProperty(current, 'position', { get: () => Date.now() });
+		await vi.advanceTimersByTimeAsync(1_000);
+		notifier.onPlayerUpdate(current);
+		await vi.advanceTimersByTimeAsync(300);
+		expect(mocks.edits).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(3_700);
+		notifier.onPlayerUpdate(current);
+		await vi.advanceTimersByTimeAsync(300);
+		expect(mocks.edits).toHaveBeenCalledTimes(1);
+	});
+
+	it('버튼으로 다시 그릴 때는 화면이 같거나 자동 패널이 꺼져 있어도 고쳐요', async () => {
+		const notifier = new PlayerNotifier(deps);
+		const current = player();
+		await notifier.sendController(current);
+		mocks.guild.mockResolvedValue({ enableController: false, volume: 10 });
+		await notifier.redraw(current, current.controller!);
+		expect(mocks.edits).toHaveBeenCalledTimes(1);
+	});
+
+	it('고정 패널은 지우지 않고, 하던 수정이 끝난 뒤 쉬는 화면으로 바꿔요', async () => {
+		mocks.pinned.mockResolvedValue('channel');
+		const notifier = new PlayerNotifier(deps);
+		const current = player();
+		await notifier.sendController(current);
+		const panel = current.controller as unknown as TestMessage;
+		const slow = pending<unknown>();
+		panel.edit.mockReturnValueOnce(slow.promise);
+		const redraw = notifier.redraw(current, current.controller!);
+		await vi.waitFor(() => expect(panel.edit).toHaveBeenCalledTimes(1));
+
+		await notifier.deleteController(current);
+		expect(panel.edit).toHaveBeenCalledTimes(1);
+		slow.resolve(message('late'));
+		await redraw;
+		await vi.waitFor(() => expect(panel.edit).toHaveBeenCalledTimes(2));
+		expect(JSON.stringify(panel.edit.mock.calls[1]![0].components[0].toJSON())).toContain('재생 중인 곡이 없어요');
+		expect(panel.delete).not.toHaveBeenCalled();
+		expect(current.messageId).toBeNull();
+	});
+
 	it('stop() clears debounce timers and the progress tick, and later updates create no timers', async () => {
 		vi.useFakeTimers();
 		const notifier = new PlayerNotifier(deps);

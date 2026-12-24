@@ -11,6 +11,7 @@ import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { updateControllerOrFail } from '../utils/controllerRefresh.ts';
 import { repeatUpdated } from '../views/repeat.ts';
+import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 import { chapterSelectRow } from '../views/controller.ts';
 import { playerMenuRow } from '../views/playerMenu.ts';
 import { paused, resumed } from '../views/pause.ts';
@@ -222,12 +223,19 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	private async handleStop(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
 		await interaction.deferUpdate();
 		const queued = getUserQueuedTracks(player).length;
-		if (queued >= STOP_CONFIRM_MIN_QUEUED) {
+		const asked = queued >= STOP_CONFIRM_MIN_QUEUED;
+		if (asked) {
 			const result = await confirmInFollowUp(interaction, stopConfirmation(queued));
 			if (!result.confirmed) return;
 			await result.finish(stop());
 		}
+		const panelChannelId = await guildChannels.getPanelChannel(this.container.guildService, interaction.guildId).catch(() => null);
 		await this.container.music.stop(actorFromMember(interaction.member));
+		// 고정 패널은 playerNotifier가 쉬는 화면으로 바꿔요.
+		if (panelChannelId === interaction.message.channelId) {
+			if (!asked) await interaction.followUp({ components: [stop()], flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral] });
+			return;
+		}
 		try {
 			await interaction.message.edit({
 				components: [stop()],
