@@ -132,8 +132,8 @@ describe("기타 accessor 기본값·폴백", () => {
     expect(getDashboardAdminIdsRaw()).toBe("");
   });
 
-  it("NOTIFIER_PANEL_LYRICS는 봇처럼 true일 때만 켜요", () => {
-    for (const [raw, enabled] of [[undefined, false], ["", false], ["1", false], ["false", false], [" TRUE ", true]] as const) {
+  it("NOTIFIER_PANEL_LYRICS는 기본 켜짐이고 false일 때만 꺼요", () => {
+    for (const [raw, enabled] of [[undefined, true], ["", true], ["1", true], [" TRUE ", true], ["false", false], [" FALSE ", false]] as const) {
       setEnv("NOTIFIER_PANEL_LYRICS", raw);
       expect(isPanelLyricsEnabled()).toBe(enabled);
     }

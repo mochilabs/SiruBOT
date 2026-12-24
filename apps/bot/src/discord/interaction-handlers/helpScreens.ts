@@ -1,7 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import type { ButtonInteraction, StringSelectMenuInteraction } from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import { openPrivacyPanel } from '../../features/user-data/index.ts';
 import { AppError } from '../../lib/appError.ts';
 import { assertCommandUsable } from '../../lib/commandChannelAccess.ts';
@@ -58,7 +58,11 @@ export class HelpScreensHandler extends InteractionHandler {
 
 	private redraw(interaction: HelpInteraction, draw: () => Promise<void>): Promise<void> {
 		return this.container.screenTurns.run(interaction, async () => {
-			await interaction.deferUpdate();
+			if (interaction.message.flags && !interaction.message.flags.has(MessageFlags.Ephemeral)) {
+				await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+			} else {
+				await interaction.deferUpdate();
+			}
 			await draw();
 		});
 	}

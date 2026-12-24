@@ -316,7 +316,7 @@ export function loadConfig(env: RawEnv): Config {
 			debounceMs: numberOr(env.NOTIFIER_DEBOUNCE_MS, 300),
 			progressTickMs: numberOr(env.NOTIFIER_PROGRESS_TICK_MS, 15_000),
 			operationTimeoutMs: numberOr(env.NOTIFIER_OPERATION_TIMEOUT_MS, 20_000),
-			panelLyrics: (env.NOTIFIER_PANEL_LYRICS ?? '').trim().toLowerCase() === 'true'
+			panelLyrics: (env.NOTIFIER_PANEL_LYRICS ?? 'true').trim().toLowerCase() !== 'false'
 		}),
 		playback: Object.freeze({
 			maxConsecutiveErrors: numberOr(env.MAX_CONSECUTIVE_ERRORS, 3),

@@ -89,9 +89,9 @@ export function getDashboardAdminIdsRaw(): string {
   return (adminIdsEnvSchema.parse(process.env).DASHBOARD_ADMIN_IDS ?? "").trim();
 }
 
-/** Same rule as the bot: only "true" turns the feature on. */
+/** Same rule as the bot: enabled by default, only "false" turns the feature off. */
 export function isPanelLyricsEnabled(): boolean {
-  return (panelLyricsEnvSchema.parse(process.env).NOTIFIER_PANEL_LYRICS ?? "").trim().toLowerCase() === "true";
+  return (panelLyricsEnvSchema.parse(process.env).NOTIFIER_PANEL_LYRICS ?? "true").trim().toLowerCase() !== "false";
 }
 
 export function getRedisUrl(): string | undefined {

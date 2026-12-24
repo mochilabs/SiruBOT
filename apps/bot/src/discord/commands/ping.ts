@@ -22,6 +22,6 @@ export class PingCommand extends Command {
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
-		await openBotInfo(interaction);
+		await openBotInfo(interaction, { ephemeral: false });
 	}
 }

@@ -85,7 +85,7 @@ export function ServerDashboard({
   guildId,
   manageable,
   guildName,
-  panelLyricsEnabled = false,
+  panelLyricsEnabled = true,
   switcher,
   sidebarSwitcher,
 }: {
