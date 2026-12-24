@@ -109,7 +109,7 @@ describe('ttsPanelView', () => {
 				lang: 'ja'
 			})
 		).join('\n');
-		expect(text).toContain('ずんだもん (voicevox) / **위치** · 가운데\n-# VOICEVOX:ずんだもん');
+		expect(text).toContain('ずんだもん (voicevox) / **위치**, 가운데\n-# VOICEVOX:ずんだもん');
 		expect(text).not.toContain('감정');
 	});
 
@@ -165,8 +165,8 @@ describe('buildVoiceOptions', () => {
 			voice('vv:1', 'Z', 'voicevox', { credit: 'VOICEVOX:Z' }),
 			voice('c:1', 'Mine', 'qwen', { kind: 'clone' })
 		]).map((option) => option.toJSON());
-		expect(options[1].description).toBe('voicevox · ko-KR · VOICEVOX:Z');
-		expect(options[2].description).toBe('복제 음성 · qwen · ko-KR');
+		expect(options[1].description).toBe('voicevox, ko-KR, VOICEVOX:Z');
+		expect(options[2].description).toBe('복제 음성, qwen, ko-KR');
 	});
 
 	it('옵션 개수는 Discord 한도 25개를 넘지 않는다', () => {

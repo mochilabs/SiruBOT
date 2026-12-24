@@ -10,7 +10,7 @@ export const deliveryTool: AiTool = {
 	properties: {
 		tracking_number: {
 			type: 'string',
-			description: '운송장 번호 (공백·하이픈은 자동 제거돼요)'
+			description: '운송장 번호 (공백과 하이픈은 자동 제거돼요)'
 		},
 		carrier: {
 			type: 'string',

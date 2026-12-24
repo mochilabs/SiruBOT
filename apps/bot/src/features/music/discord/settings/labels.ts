@@ -3,12 +3,6 @@ import { SPONSORBLOCK_SEGMENTS as SPONSORBLOCK_SEGMENT_NAMES, type SponsorBlockS
 import type { TtsAnnounceMode } from '../../../../services/guildSettings/playback.ts';
 import type { ChannelToggle } from '../../../../services/guildSettings/types.ts';
 
-export const repeatLabels: Record<string, string> = {
-	off: '반복 없음',
-	track: '한 곡 반복',
-	queue: '전체 반복'
-};
-
 type SegmentMeta = {
 	label: string;
 	appEmojiName: AppEmojiFallbackKey;
@@ -48,8 +42,8 @@ export const ANNOUNCE_MODE_DESCRIPTIONS: Record<TtsAnnounceMode, string> = {
 export function channelToggleSummary(toggle: ChannelToggle): string {
 	if (toggle.enabled) {
 		const off = toggle.disabledChannelIds.length;
-		return off > 0 ? `기본 켜짐 · ${off}개 채널 꺼짐` : '모든 채널';
+		return off > 0 ? `기본 켜짐, ${off}개 채널 꺼짐` : '기본 켜짐';
 	}
 	const on = toggle.enabledChannelIds.length;
-	return on > 0 ? `기본 꺼짐 · ${on}개 채널 켜짐` : '꺼짐';
+	return on > 0 ? `기본 꺼짐, ${on}개 채널 켜짐` : '기본 꺼짐';
 }

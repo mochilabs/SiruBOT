@@ -45,7 +45,7 @@ function historyChoice(track: TrackSuggestion, mode: PlayQueryMode): Choice {
 	const hasArtist = track.artist.length > 0 && track.artist !== UNKNOWN_ARTIST;
 	const useUrl = mode === 'play' && /^https?:\/\//.test(track.url) && track.url.length <= CHOICE_VALUE_MAX;
 	return {
-		name: labelled('🕘', hasArtist ? `${track.title} - ${track.artist}` : track.title, ' · 최근 들은 곡'),
+		name: labelled('🕘', hasArtist ? `${track.title} - ${track.artist}` : track.title, ', 최근 들은 곡'),
 		value: useUrl ? track.url : clipValue(hasArtist ? `${track.title} ${track.artist}` : track.title)
 	};
 }

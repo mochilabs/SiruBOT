@@ -83,8 +83,8 @@ function buildXCard(result: EmbedFixResult): ContainerBuilder | null {
 	addTranslationBlock(container, result.translatedTitle, result.translatedDescription);
 	addImageGallery(container, result.images);
 
-	const stats = `-# ${emoji('speech')} ${result.replyCount ?? 0} · ${emoji('repeat')} ${result.retweetCount ?? 0} · ${emoji('heart')} ${result.likeCount ?? 0}${
-		result.createdAt ? ` · <t:${result.createdAt}:R>` : ''
+	const stats = `-# ${emoji('speech')} ${result.replyCount ?? 0}  ${emoji('repeat')} ${result.retweetCount ?? 0}  ${emoji('heart')} ${result.likeCount ?? 0}${
+		result.createdAt ? `  <t:${result.createdAt}:R>` : ''
 	}`;
 	container.addSectionComponents(
 		new SectionBuilder()

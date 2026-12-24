@@ -59,7 +59,7 @@ describe('flightStats', () => {
 			ident: 'OZ703',
 			airline: 'Asiana Airlines',
 			phase: 'departed',
-			statusText: 'Departed · Delayed by 23m',
+			statusText: 'Departed, Delayed by 23m',
 			delayMinutes: 23,
 			progressPercent: 50,
 			aircraftType: 'Airbus A330-300'

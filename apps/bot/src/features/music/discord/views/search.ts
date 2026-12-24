@@ -45,7 +45,7 @@ export function trackListText(tracks: readonly (Track | UnresolvedTrack)[]): str
 	return tracks
 		.map(
 			(track, index) =>
-				`${index + 1}. **${truncateText(track.info.title ?? '(제목 없음)', 60)}** · ${truncateText(track.info.author ?? '알 수 없음', 40)} · ${trackDurationText(track)}`
+				`${index + 1}. **${truncateText(track.info.title ?? '(제목 없음)', 60)}**, ${truncateText(track.info.author ?? '알 수 없음', 40)} (${trackDurationText(track)})`
 		)
 		.join('\n');
 }
@@ -54,7 +54,7 @@ export function trackOptions(tracks: readonly (Track | UnresolvedTrack)[]) {
 	return tracks.map((track, index) => ({
 		label: truncateText(`${index + 1}. ${track.info.title ?? '(제목 없음)'}`, 100),
 		value: String(index),
-		description: truncateText(`${track.info.author ?? '알 수 없음'} · ${trackDurationText(track)}`, 100)
+		description: truncateText(`${track.info.author ?? '알 수 없음'} (${trackDurationText(track)})`, 100)
 	}));
 }
 

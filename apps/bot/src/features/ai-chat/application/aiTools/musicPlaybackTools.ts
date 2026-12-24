@@ -15,7 +15,7 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 		effect: 'music',
 		summarize: (args) => `곡 재생: ${inlineValue(args.query)}`,
 		description:
-			'음성 채널에서 음악을 재생해요. 봇이 있는 음성 채널에 곡을 넣고, 사용자는 그 채널에 있어야 해요 (관리자·서버 관리·DJ 역할은 밖에서도 가능). 제목·아티스트·URL을 검색어로 넘기세요. 플레이리스트 결과는 앞 100곡까지 대기열에 넣어요. source: youtube(기본)|spotify|soundcloud.',
+			'음성 채널에서 음악을 재생해요. 봇이 있는 음성 채널에 곡을 넣고, 사용자는 그 채널에 있어야 해요 (관리자, 서버 관리, DJ 역할은 밖에서도 가능). 제목, 아티스트, URL을 검색어로 넘기세요. 플레이리스트 결과는 앞 100곡까지 대기열에 넣어요. source: youtube(기본)|spotify|soundcloud.',
 		properties: {
 			query: {
 				type: 'string',

@@ -35,7 +35,7 @@ export function cloneConsentOptions(input: CloneConsentInput): ConfirmOptions {
 				]
 			}
 		],
-		summary: `이름 **${input.name}** · 파일 ${input.filename} (${formatMegabytes(input.sizeBytes)}) · ${TTS_VOICE_VISIBILITY_LABELS[input.visibility ?? 'private']} · 언어 ${voiceLanguagesText(input.languages)}`,
+		summary: `이름 **${input.name}**, 파일 ${input.filename} (${formatMegabytes(input.sizeBytes)}), ${TTS_VOICE_VISIBILITY_LABELS[input.visibility ?? 'private']}, 언어 ${voiceLanguagesText(input.languages)}`,
 		acknowledgement: '버튼을 누르면 위 내용을 확인하고 동의한 것으로 봐요.',
 		confirmLabel: '동의하고 복제하기',
 		confirmStyle: 'primary'
@@ -83,5 +83,5 @@ export function voiceLanguagesText(codes: readonly string[]): string {
 export function voiceSummary(voice: TtsVoice): string {
 	return [voice.visibility ? TTS_VOICE_VISIBILITY_LABELS[voice.visibility] : null, voiceLanguagesText(voice.languages) || null]
 		.filter((part) => part !== null)
-		.join(' · ');
+		.join(', ');
 }

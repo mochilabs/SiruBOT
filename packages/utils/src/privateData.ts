@@ -25,7 +25,7 @@ export function assertPrivateDataKey(env: EnvLike = process.env): void {
 	if (env.NODE_ENV !== 'production') return;
 	const key = env.DATA_ENCRYPTION_KEY?.trim() ?? '';
 	if (!key) {
-		throw new Error('프로덕션에서는 DATA_ENCRYPTION_KEY가 필요해요 (AI 기억·대화 기록 암호화). AUTH_KEY와 다른 무작위 값을 설정해 주세요.');
+		throw new Error('프로덕션에서는 DATA_ENCRYPTION_KEY가 필요해요 (AI 기억과 대화 기록 암호화). AUTH_KEY와 다른 무작위 값을 설정해 주세요.');
 	}
 	if (PLACEHOLDER_KEYS.has(key.toLowerCase()) || key.length < MIN_PRODUCTION_KEY_LENGTH) {
 		throw new Error(`프로덕션에서 DATA_ENCRYPTION_KEY가 너무 약해요 (${MIN_PRODUCTION_KEY_LENGTH}자 이상의 무작위 키가 필요해요).`);

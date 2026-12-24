@@ -17,7 +17,7 @@ export function trackSaveView(track: Track, targets: readonly SaveTarget[], feed
 		.addOptions(targets.map(({ id, name, trackCount }) => ({ label: truncateText(`${name} (${trackCount}곡)`, 100), value: id })));
 	const lines = [
 		`### ${emoji('inbox_tray')} 어디에 담을까요?`,
-		`**${truncateText(track.info.title, 100)}** · ${truncateText(track.info.author, 60)}`,
+		`**${truncateText(track.info.title, 100)}**, ${truncateText(track.info.author, 60)}`,
 		'-# 즐겨찾기도 플레이리스트예요.',
 		feedback
 	];

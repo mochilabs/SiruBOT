@@ -95,7 +95,7 @@ function Header({ input }: { input: WeatherCardInput }): ReactNode {
 		<Box style={{ alignItems: 'center', justifyContent: 'space-between', height: 56 }}>
 			<Box
 				style={{ fontSize: 28, fontWeight: 700, color: MUTED, maxWidth: 600, ...ellipsis }}
-			>{`${input.locationLabel} · ${SCOPE_LABELS[input.scope]}`}</Box>
+			>{`${input.locationLabel}, ${SCOPE_LABELS[input.scope]}`}</Box>
 			{input.observedAt ? <Box style={{ fontSize: 24, fontWeight: 500, color: MUTED }}>{input.observedAt}</Box> : null}
 		</Box>
 	);

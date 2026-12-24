@@ -211,7 +211,7 @@ export function toFlightStatus(flight: FlightStatsFlight, ident: string, now = D
 		flight.schedule?.estimatedActualArrivalTitle
 	);
 	const carrier = flight.resultHeader?.carrier ?? flight.ticketHeader?.carrier;
-	const statusText = [flight.status?.status, flight.status?.statusDescription].filter(Boolean).join(' · ');
+	const statusText = [flight.status?.status, flight.status?.statusDescription].filter(Boolean).join(', ');
 
 	return {
 		ident: ident,

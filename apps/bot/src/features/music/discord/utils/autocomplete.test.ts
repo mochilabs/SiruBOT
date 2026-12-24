@@ -20,9 +20,9 @@ describe('buildPlayQueryChoices', () => {
 			fetchSuggestions: noSuggestions
 		});
 		expect(choices).toEqual([
-			{ name: '🕘 좋은 날 - IU · 최근 들은 곡', value: history[0]!.url },
-			{ name: '🕘 Hype Boy - NewJeans · 최근 들은 곡', value: history[1]!.url },
-			{ name: '🕘 untitled · 최근 들은 곡', value: 'untitled' }
+			{ name: '🕘 좋은 날 - IU, 최근 들은 곡', value: history[0]!.url },
+			{ name: '🕘 Hype Boy - NewJeans, 최근 들은 곡', value: history[1]!.url },
+			{ name: '🕘 untitled, 최근 들은 곡', value: 'untitled' }
 		]);
 		expect(noSuggestions).not.toHaveBeenCalled();
 	});
@@ -35,7 +35,7 @@ describe('buildPlayQueryChoices', () => {
 			loadPlaylists: noPlaylists,
 			fetchSuggestions: noSuggestions
 		});
-		expect(choices[0]).toEqual({ name: '🕘 좋은 날 - IU · 최근 들은 곡', value: '좋은 날 IU' });
+		expect(choices[0]).toEqual({ name: '🕘 좋은 날 - IU, 최근 들은 곡', value: '좋은 날 IU' });
 	});
 
 	it('falls back to the default queries when the user has no history', async () => {
@@ -57,7 +57,7 @@ describe('buildPlayQueryChoices', () => {
 			loadPlaylists: noPlaylists,
 			fetchSuggestions: noSuggestions
 		});
-		expect(choices.map((choice) => choice.name)).toEqual(['🕘 Hype Boy - NewJeans · 최근 들은 곡', '🕘 untitled · 최근 들은 곡']);
+		expect(choices.map((choice) => choice.name)).toEqual(['🕘 Hype Boy - NewJeans, 최근 들은 곡', '🕘 untitled, 최근 들은 곡']);
 	});
 
 	it('puts matching history above YouTube suggestions and drops duplicates', async () => {
@@ -70,7 +70,7 @@ describe('buildPlayQueryChoices', () => {
 			fetchSuggestions
 		});
 		expect(choices).toEqual([
-			{ name: '🕘 Hype Boy - NewJeans · 최근 들은 곡', value: 'Hype Boy NewJeans' },
+			{ name: '🕘 Hype Boy - NewJeans, 최근 들은 곡', value: 'Hype Boy NewJeans' },
 			{ name: '🔎 hype boy', value: 'hype boy' }
 		]);
 	});
@@ -130,7 +130,7 @@ describe('buildPlayQueryChoices', () => {
 			],
 			fetchSuggestions: async () => ['드라이브 팝송']
 		});
-		expect(choices.map((choice) => choice.name)).toEqual(['📁 드라이브 (23곡)', '🕘 드라이브 · 최근 들은 곡', '🔎 드라이브 팝송']);
+		expect(choices.map((choice) => choice.name)).toEqual(['📁 드라이브 (23곡)', '🕘 드라이브, 최근 들은 곡', '🔎 드라이브 팝송']);
 		expect(savedPlaylistIdOf(choices[0]!.value)).toBe('p1');
 		expect(savedPlaylistIdOf('드라이브')).toBeNull();
 	});

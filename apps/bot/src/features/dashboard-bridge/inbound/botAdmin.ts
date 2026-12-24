@@ -101,7 +101,7 @@ async function executeRequest(req: BotAdminRequest, logger: RedisLogger): Promis
 				succeeded: total - failed.length,
 				failed: failed.length
 			}));
-			return reply({ stores: storesResult, message: '명령어·리스너 스토어 리로드를 완료했어요.' });
+			return reply({ stores: storesResult, message: '명령어와 리스너 스토어 리로드를 완료했어요.' });
 		}
 	}
 }

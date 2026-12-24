@@ -12,7 +12,7 @@ export interface RecentTrack {
 
 export function recentTracksView(tracks: readonly RecentTrack[]) {
 	const lines = tracks.map(
-		(track, index) => `${index + 1}. ${truncateText(track.title, 60)} · <t:${Math.floor(track.playedAt.getTime() / 1000)}:R>`
+		(track, index) => `${index + 1}. ${truncateText(track.title, 60)}, <t:${Math.floor(track.playedAt.getTime() / 1000)}:R>`
 	);
 	const select = new StringSelectMenuBuilder()
 		.setCustomId(panelId.encode('recent'))

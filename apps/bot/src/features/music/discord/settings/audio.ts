@@ -1,3 +1,4 @@
+import { emoji } from '@sirubot/utils';
 import { isTransitionMode, transitionMode, TRANSITION_LABELS, TRANSITION_MODES } from '@sirubot/utils/mixerTransition';
 import { ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
 import * as guildMixer from '../../../../services/guildSettings/mixer.ts';
@@ -82,7 +83,7 @@ export const audioActions = {
 			screen: 'audio',
 			row: 'toggles',
 			when: (guild) => transitionMode(guild) === 'crossfade',
-			build: () => new ButtonBuilder().setLabel('겹침 시간 수정').setStyle(ButtonStyle.Secondary)
+			build: () => new ButtonBuilder().setLabel('겹침 시간 수정').setEmoji(emoji('speech')).setStyle(ButtonStyle.Secondary)
 		}
 	},
 	selectAnnounceMode: {

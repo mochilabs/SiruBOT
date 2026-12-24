@@ -44,7 +44,7 @@ export function addTextWithThumbnail(container: ContainerBuilder, textContent: s
 
 function requesterLabel(track: Track): string {
 	const id = (track.requester as { id?: unknown } | null | undefined)?.id;
-	return typeof id === 'string' && id ? ` · ${emoji('user')} <@${id}>` : '';
+	return typeof id === 'string' && id ? `  ${emoji('user')} <@${id}>` : '';
 }
 
 export function trackAdded({ track, queued, position, waitMs, fromDashboard }: playViewProps) {
@@ -58,7 +58,7 @@ export function trackAdded({ track, queued, position, waitMs, fromDashboard }: p
 	});
 	const footer = [`-# ${emoji('artist')} ${track.info.author}${fromDashboard ? requesterLabel(track) : ''}`];
 	if (queued) {
-		const wait = typeof waitMs === 'number' ? ` · 약 ${formatTimeToKorean(waitMs / 1000)} 뒤 재생` : '';
+		const wait = typeof waitMs === 'number' ? `, 약 ${formatTimeToKorean(waitMs / 1000)} 뒤 재생` : '';
 		footer.push(`-# ${emoji('hourglass')} 대기열 ${position}번째${wait}`);
 	}
 	if (fromDashboard) footer.push(dashboardFooter(fromDashboard));

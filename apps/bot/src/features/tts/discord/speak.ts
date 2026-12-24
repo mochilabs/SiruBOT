@@ -80,6 +80,6 @@ export async function respondSpeakVoices(interaction: AutocompleteInteraction): 
 			.filter((voice) => voice.available && voice.id.length <= 100)
 			.filter((voice) => !query || voice.name.toLowerCase().includes(query) || voice.id.toLowerCase().includes(query))
 			.slice(0, AUTOCOMPLETE_LIMIT)
-			.map((voice) => ({ name: truncateText([voice.name, voice.backend, voice.credit].filter(Boolean).join(' · '), 100), value: voice.id }))
+			.map((voice) => ({ name: truncateText([voice.name, voice.backend, voice.credit].filter(Boolean).join(', '), 100), value: voice.id }))
 	);
 }

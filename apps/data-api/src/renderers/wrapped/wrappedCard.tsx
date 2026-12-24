@@ -115,9 +115,7 @@ export async function renderWrappedCard(input: WrappedCardInput): Promise<Buffer
 				<Box style={{ fontSize: 48, fontWeight: W.bold, letterSpacing: '-0.02em', color: T.foreground, ...ellipsis }}>
 					{stripEmoji(input.displayName) || '이름 없음'}
 				</Box>
-				<Box
-					style={{ fontSize: 24, color: T.mutedForeground, marginTop: 4 }}
-				>{`시루봇 결산 · ${input.periodLabel} · ${input.scopeLabel}`}</Box>
+				<Box style={{ fontSize: 24, color: T.mutedForeground, marginTop: 4 }}>{`시루봇 결산, ${input.periodLabel}, ${input.scopeLabel}`}</Box>
 			</Box>
 		</Box>
 	);
@@ -148,7 +146,7 @@ export async function renderWrappedCard(input: WrappedCardInput): Promise<Buffer
 						{stats.ranking ? <RankBadge ranking={stats.ranking} scopeLabel={input.scopeLabel} /> : null}
 					</Box>
 					<Box style={{ fontSize: 24, color: T.mutedForeground, marginTop: 6 }}>
-						{`약 ${formatMinutes(stats.totalMinutes)} 분량 · 서로 다른 곡 ${number(stats.uniqueTracks)}개`}
+						{`약 ${formatMinutes(stats.totalMinutes)} 분량, 서로 다른 곡 ${number(stats.uniqueTracks)}개`}
 					</Box>
 				</Card>
 				<Card style={{ marginTop: 16 }}>

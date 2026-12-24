@@ -158,10 +158,7 @@ describe('settings 액션 표', () => {
 			flags: [expect.anything()],
 			allowedMentions: { parse: [] }
 		});
-		expect(settingsView).toHaveBeenCalledWith(GUILD, 'music', {
-			channelId: undefined,
-			emptyGraceMs: makeTestConfig().tempVoice.emptyGraceMs
-		});
+		expect(settingsView).toHaveBeenCalledWith(GUILD, 'music', { channelId: undefined });
 	});
 
 	it('selectModules는 선택하지 않은 끌 수 있는 모듈을 꺼짐으로 저장하고 무효화를 알려요 (관리 모듈은 보내지 않아요)', async () => {

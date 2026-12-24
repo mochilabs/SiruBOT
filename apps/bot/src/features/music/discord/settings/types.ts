@@ -52,7 +52,6 @@ export interface SettingsContext {
 
 export interface SettingsViewContext {
 	channelId?: string;
-	emptyGraceMs?: number;
 	countingCurrent?: number | null;
 	rolePanelCount?: number;
 	ticketPanelChannelId?: string | null;

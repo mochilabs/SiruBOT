@@ -6,12 +6,11 @@ import { TRANSITION_STATUS_LABELS, transitionMode } from '@sirubot/utils/mixerTr
 import { dashboardButton } from '../../../../lib/dashboardLink.ts';
 import { normalizeAnnounceMode } from '../../../../services/guildSettings/playback.ts';
 import { isChannelToggleActiveAnywhere, readChannelToggle, resolveChannelToggle } from '../../../../services/guildSettings/types.ts';
-import { jtcEmptyGraceText } from '../../../temp-voice/index.ts';
 import { settingsId } from '../customIds.ts';
 import { CHAT_TOOL_LABELS, CHAT_TOOLS, chatToolEnabledIn, EMBED_FIX_SITE_LABELS, EMBED_FIX_TRANSLATE_LABELS } from '../settings/chatTools.ts';
 import { buildBackButton, buildMusicSubNav } from '../settings/core.ts';
 import { SETTINGS_ACTIONS } from '../settings/index.ts';
-import { ANNOUNCE_MODE_LABELS, channelToggleSummary, repeatLabels, SPONSORBLOCK_SEGMENTS } from '../settings/labels.ts';
+import { ANNOUNCE_MODE_LABELS, channelToggleSummary, SPONSORBLOCK_SEGMENTS } from '../settings/labels.ts';
 import {
 	isMusicSubpage,
 	type SettingsComponentAction,
@@ -33,9 +32,8 @@ interface ScreenLayout {
 	back: boolean;
 }
 
-const DEFAULT_JTC_EMPTY_GRACE_MS = 300_000;
-
 const onOff = (value: boolean) => (value ? '켜짐' : '꺼짐');
+const repeatStatus = (repeat: string) => (repeat === 'queue' ? '전체 반복: 켜짐' : `한 곡 반복: ${onOff(repeat === 'track')}`);
 const channelOr = (channelId: string | null | undefined, fallback = '정하지 않음') => (channelId ? `<#${channelId}>` : fallback);
 
 const mainText: ScreenText = (guild, ctx) => {
@@ -55,9 +53,9 @@ const mainText: ScreenText = (guild, ctx) => {
 	const disabled = BOT_MODULES.filter((m) => isModuleDisabled(guild.disabledModules, m.id)).map((m) => m.label);
 	return [
 		`### ${emoji('tools')} 서버 설정`,
-		`🟢 **켜짐** · ${list(true)}`,
-		`🔴 **꺼짐** · ${list(false)}`,
-		`${emoji('inbox_tray')} 티켓 패널 ${channelOr(ctx.ticketPanelChannelId, '없음')} · ${emoji('mask')} 역할 패널 ${ctx.rolePanelCount ?? 0}개`,
+		`🟢 **켜짐**, ${list(true)}`,
+		`🔴 **꺼짐**, ${list(false)}`,
+		`${emoji('ticket')} 티켓 패널 ${channelOr(ctx.ticketPanelChannelId, '없음')}, ${emoji('mask')} 역할 패널 ${ctx.rolePanelCount ?? 0}개`,
 		`${emoji('dashboard')} 이 서버에서 쓰는 기능: ${disabled.length > 0 ? `${disabled.join(', ')} 빼고 모두` : '모두'}`
 	];
 };
@@ -68,8 +66,8 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 		rows: ['toggles'],
 		back: true,
 		text: (guild) => [
-			`### ${emoji('music_note')} 음악 · 재생`,
-			`컨트롤러: ${onOff(guild.enableController)} · 자동재생: ${onOff(guild.related)} · 반복: ${repeatLabels[guild.repeat] ?? '반복 없음'}`
+			`### ${emoji('music_note')} 음악, 재생`,
+			`컨트롤러: ${onOff(guild.enableController)}, 자동재생: ${onOff(guild.related)}, ${repeatStatus(guild.repeat)}`
 		]
 	},
 	audio: {
@@ -77,12 +75,11 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 		back: true,
 		text: (guild) => {
 			const mode = transitionMode(guild);
-			const overlap = mode === 'crossfade' ? ` (${(guild.crossfadeMs / 1000).toFixed(1)}초)` : '';
+			const overlap = mode === 'crossfade' ? ` (${Number((guild.crossfadeMs / 1000).toFixed(1))}초)` : '';
 			return [
-				`### ${emoji('spectrum')} 음악 · 곡 전환·오디오`,
-				`곡 전환: ${TRANSITION_STATUS_LABELS[mode]}${overlap} · 음성 안내: ${ANNOUNCE_MODE_LABELS[normalizeAnnounceMode(guild.ttsAnnounceMode)]}`,
-				`무음 스킵: ${onOff(guild.silenceSkip)} · 볼륨 정규화: ${onOff(guild.normalizationEnabled)}`,
-				'-# 바꾸면 재생 중인 곡에도 바로 적용돼요.'
+				`### ${emoji('spectrum')} 음악, 곡 전환과 오디오`,
+				`곡 전환: ${TRANSITION_STATUS_LABELS[mode]}${overlap}, 음성 안내: ${ANNOUNCE_MODE_LABELS[normalizeAnnounceMode(guild.ttsAnnounceMode)]}`,
+				`무음 스킵: ${onOff(guild.silenceSkip)}, 볼륨 정규화: ${onOff(guild.normalizationEnabled)}`
 			];
 		}
 	},
@@ -91,14 +88,14 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 		back: true,
 		text: (guild) => {
 			const labels = SPONSORBLOCK_SEGMENTS.filter((segment) => guild.sponsorBlockSegments.includes(segment.name)).map(({ label }) => label);
-			return [`### ${emoji('arrow_forward')} 음악 · 스폰서블록`, `건너뛰는 구간: ${labels.join(', ') || '없음'}`];
+			return [`### ${emoji('arrow_forward')} 음악, 스폰서블록`, `건너뛰는 구간: ${labels.join(', ') || '없음'}`];
 		}
 	},
 	dj: {
 		rows: ['pick', 'actions'],
 		back: true,
 		text: (guild) => [
-			`### ${emoji('cd')} 음악 · DJ 역할`,
+			`### ${emoji('cd')} 음악, DJ 역할`,
 			`DJ 역할: ${guild.djRoleId ? `<@&${guild.djRoleId}>` : '없음'}`,
 			guild.djRoleId
 				? '-# 해제하면 누구나 플레이어를 쓸 수 있어요.'
@@ -110,36 +107,30 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 		back: true,
 		text: (guild) => [
 			`### ${emoji('scroll')} 채널 설정`,
-			`고정 패널 채널: ${channelOr(guild.panelChannelId)} · 기본 음성 채널: ${channelOr(guild.voiceChannelId)}`,
-			`고정 패널에 글을 쓰면: ${guild.panelInputMode === 'select' ? '검색 결과 5개 중에서 고르기' : '첫 결과를 바로 재생'}`,
-			'-# 명령어를 쓸 채널은 대시보드에서 정해요.'
+			`고정 패널 채널: ${channelOr(guild.panelChannelId)}, 기본 음성 채널: ${channelOr(guild.voiceChannelId)}`,
+			`고정 패널에 글을 쓰면: ${guild.panelInputMode === 'select' ? '검색 결과 5개 중에서 고르기' : '첫 결과를 바로 재생'}`
 		]
 	},
 	jtc: {
 		rows: ['category', 'limit', 'actions'],
 		back: true,
-		text: (guild, ctx) => [
+		text: (guild) => [
 			`### ${emoji('volume_up')} 임시 음성 채널`,
-			`입장용 채널에 들어가면 내 방을 만들어 줘요. ${jtcEmptyGraceText(ctx.emptyGraceMs ?? DEFAULT_JTC_EMPTY_GRACE_MS)} 동안 아무도 없으면 사라져요.`,
+			`${channelOr(guild.jtcEnabled ? guild.jtcMarkerChannelId : null, '입장용 채널')}에 들어가면 내 방을 만들어 줘요.`,
 			guild.jtcEnabled
-				? `임시 음성: 켜짐 · 인원: ${guild.jtcUserLimit === 0 ? '무제한' : `${guild.jtcUserLimit}명`} · 방 이름: \`${guild.jtcTemplate}\``
+				? `임시 음성: 켜짐, 인원: ${guild.jtcUserLimit === 0 ? '무제한' : `${guild.jtcUserLimit}명`}, 방 이름: \`${guild.jtcTemplate}\``
 				: '임시 음성: 꺼짐',
-			`방을 만들 카테고리: ${channelOr(guild.jtcCategoryId)}`,
 			guild.jtcMarkerChannelId || guild.jtcEnabled ? null : '-# 카테고리를 먼저 골라 주세요. 입장용 채널을 만들어 드려요.'
 		]
 	},
 	ai: {
 		rows: ['mode', 'actions'],
 		back: true,
-		text: (guild, ctx) => {
-			const toggle = readChannelToggle(guild, 'ai');
-			return [
-				`### ${emoji('robot')} AI 채팅`,
-				`이 서버의 AI 채팅: ${channelToggleSummary(toggle)}`,
-				ctx.channelId ? `이 채널(<#${ctx.channelId}>): ${onOff(resolveChannelToggle(toggle, ctx.channelId))}` : null,
-				'-# 채널마다 다르게 하려면 대시보드에서 바꿔요.'
-			];
-		}
+		text: (guild) => [
+			`### ${emoji('robot')} AI 채팅`,
+			`이 서버의 AI 채팅: ${channelToggleSummary(readChannelToggle(guild, 'ai'))}`,
+			'-# 채널마다 다르게 하려면 대시보드에서 바꿔요.'
+		]
 	},
 	chatTools: {
 		rows: ['tools', 'counting', 'actions'],
@@ -147,12 +138,12 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 		text: (guild, ctx) => {
 			const counting =
 				guild.countingEnabled && guild.countingChannelId
-					? `<#${guild.countingChannelId}>${ctx.countingCurrent ? ` · 지금 ${ctx.countingCurrent}까지` : ''}`
+					? `<#${guild.countingChannelId}>${ctx.countingCurrent ? `, 지금 ${ctx.countingCurrent}까지` : ''}`
 					: '꺼짐';
 			return [
-				`### ${emoji('sparkle')} 채팅 유틸·카운팅`,
+				`### ${emoji('sparkle')} 채팅 유틸과 카운팅`,
 				ctx.channelId ? `이 채널(<#${ctx.channelId}>)에서 쓰는 도구예요.` : null,
-				CHAT_TOOLS.map((tool) => `${CHAT_TOOL_LABELS[tool]}: ${onOff(chatToolEnabledIn(guild, tool, ctx.channelId))}`).join(' · '),
+				CHAT_TOOLS.map((tool) => `${CHAT_TOOL_LABELS[tool]}: ${onOff(chatToolEnabledIn(guild, tool, ctx.channelId))}`).join(', '),
 				`${emoji('dice')} 카운팅: ${counting}`
 			];
 		}
@@ -162,11 +153,13 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 		back: false,
 		text: (guild) => {
 			const sites = normalizeEmbedFixSites(guild.embedFixSites).map((site) => EMBED_FIX_SITE_LABELS[site]);
-			const translate = EMBED_FIX_TRANSLATE_LABELS[normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang)];
+			const lang = normalizeEmbedFixTranslateLang(guild.embedFixTranslateLang);
+			const translate = lang === 'off' ? '안 함' : EMBED_FIX_TRANSLATE_LABELS[lang];
 			return [
 				`### ${emoji('link')} 임베드 복구`,
 				'링크 미리보기가 안 나오는 사이트를 대신 보여줘요.',
-				`복구하는 사이트: ${sites.join(', ') || '없음'} · 번역: ${translate} · 원본 임베드 숨김: ${onOff(guild.embedFixSuppressOriginal)}`
+				`복구하는 사이트: ${sites.join(', ') || '없음'}`,
+				`번역: ${translate}, 원본 임베드 숨김: ${onOff(guild.embedFixSuppressOriginal)}`
 			];
 		}
 	}

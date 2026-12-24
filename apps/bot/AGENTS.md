@@ -25,7 +25,7 @@ Repo-wide rules live in the root `AGENTS.md`. Paths are relative to `apps/bot/sr
 - No mutable state (maps, sets, timers, in-flight registries) in module scope: put it in an instance built in `setupServices`. An owner of timers or pending writes implements `Stoppable` (`lib/lifecycle.ts`) and is pushed to `container.stoppables` when created; `stop()` flushes now, clears timers, awaits in-flight writes and refuses new work (per-key timers: `KeyedTimers`, `lib/keyedTimers.ts`). Pure caches and rate-limit maps may stay.
 - Config comes from `getConfig()` (`lib/config.ts`), never `process.env`. Tests use `makeTestConfig` / `setConfigForTesting`.
 - User-facing failures in use cases throw `AppError` (`lib/appError.ts`); `UserError` stays for preconditions.
-- Guards: `architecture.test.ts` (import-rule ratchet) and `core/pieceInventory.test.ts` (piece snapshot). Allowlists may only shrink: fix the violation instead of growing a list. An intended piece change updates the snapshot in the same commit.
+- Guards: `architecture.test.ts` (import-rule ratchet), `core/pieceInventory.test.ts` (piece snapshot) and `middleDot.guard.test.ts` (no middle dots in text the bot sends; use a comma or a new line). Allowlists may only shrink: fix the violation instead of growing a list. An intended piece change updates the snapshot in the same commit.
 
 ## Run and test
 

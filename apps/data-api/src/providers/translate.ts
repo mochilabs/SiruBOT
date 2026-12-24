@@ -29,7 +29,7 @@ const TRANSLATE_SYSTEM_PROMPT = [
 	'- lucky 원문에서 정보를 나눠 luckyColor(럭키 컬러: ラッキーカラー), luckyKey(행운의 열쇠: 幸運のカギ), luckyItem(럭키 아이템: ラッキーアイテム 또는 라벨 없는 단일 항목)에 각각 한국어 값만 담아요. 라벨 글자는 넣지 않아요.',
 	'- 원문에 없는 항목은 빈 문자열로 둬요. 원문에 없는 내용을 만들거나 추가하지 않아요.',
 	'- zodiacCode는 입력 그대로 되돌려요 (예: "01"). 입력의 모든 항목을 빠짐없이 돌려줘요.',
-	'- 출력은 {"items":[{"zodiacCode":"01","content":"...","luckyColor":"...","luckyKey":"...","luckyItem":"..."}, ...]} 형태의 JSON 객체 하나만, 설명·마크다운 펜스 없이요.'
+	'- 출력은 {"items":[{"zodiacCode":"01","content":"...","luckyColor":"...","luckyKey":"...","luckyItem":"..."}, ...]} 형태의 JSON 객체 하나만, 설명이나 마크다운 펜스 없이요.'
 ].join('\n');
 
 const translationItemSchema = z.object({
@@ -79,7 +79,7 @@ export function composeLucky(f: { luckyColor: string; luckyKey: string; luckyIte
 	if (color) parts.push(`럭키 컬러: ${color}`);
 	if (key) parts.push(`행운의 열쇠: ${key}`);
 	if (item) parts.push(`럭키 아이템: ${item}`);
-	return parts.join(' · ');
+	return parts.join(' / ');
 }
 
 export function parseTranslation(text: string): Map<string, TranslationItem> | null {

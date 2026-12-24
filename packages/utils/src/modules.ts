@@ -72,7 +72,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 	},
 	{
 		id: 'ai',
-		label: 'AI·TTS',
+		label: 'AI와 TTS',
 		emoji: '🤖',
 		appEmoji: 'robot',
 		description: 'AI 대화, 채팅 읽어주기, 이모지 만들기',
@@ -100,13 +100,13 @@ export const BOT_MODULES: readonly BotModule[] = [
 		label: '유틸',
 		emoji: '🧰',
 		appEmoji: 'tools',
-		description: '날씨, 택배 조회, 아바타, 봇·서버 정보',
+		description: '날씨, 택배 조회, 아바타, 봇과 서버 정보',
 		commands: ['avatar', 'delivery', 'info', 'invite', 'ping', 'weather', 'privacy', 'help'],
 		componentNamespaces: ['help', 'onboarding', 'weather', 'delivery', 'avatar', 'ai-memory'],
 		messageFeatures: [
 			{ id: 'emoji-enlarge', summary: '이모지 하나만 보내면 크게 보여줘요' },
 			{ id: 'message-quote', summary: '메시지 링크를 붙이면 내용을 인용해 보여줘요' },
-			{ id: 'embed-fix', summary: 'X·인스타 같은 링크의 미리보기를 고쳐줘요' },
+			{ id: 'embed-fix', summary: 'X나 인스타 같은 링크의 미리보기를 고쳐줘요' },
 			{ id: 'flight', summary: '항공편 코드(KE123 등)에 ✈️를 달고, 누르면 운항 상태를 알려줘요' }
 		],
 		toggleable: true

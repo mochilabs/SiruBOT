@@ -33,7 +33,7 @@ export async function openTrackSave(interaction: StringSelectMenuInteraction<'ca
 		await container.playlistService.addTrack(userId, name, track);
 		session.settle();
 		const title = truncateText(track.info.title, 100);
-		await show([notice(`${emoji('inbox_tray')} **${name}**에 담았어요 · ${title}`)]);
+		await show([notice(`${emoji('inbox_tray')} **${name}**에 담았어요, ${title}`)]);
 	};
 	const showError = (error: unknown) => show([trackSaveView(track, targets, `${emoji('error')} ${playlistErrorMessage(error, SAVE_FAILED)}`)]);
 

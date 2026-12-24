@@ -112,7 +112,7 @@ export class CustomCommandPrefixListener extends Listener {
 		const commands = await this.container.customCommandStore.getGuildCustomCommands(guildId);
 		const lines = commands.ordered
 			.filter((command) => command.method === 'prefix')
-			.map((command) => `\`${prefix}${command.name}\` · ${command.description || '설명 없음'}`);
+			.map((command) => `\`${prefix}${command.name}\` ${command.description || '설명 없음'}`);
 
 		await message
 			.reply({

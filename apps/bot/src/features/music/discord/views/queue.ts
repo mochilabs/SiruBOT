@@ -53,9 +53,9 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 
 	const lines = pageTracks.map(
 		(track, index) =>
-			`${start + index + 1}. ${formatTrack(track as Track, { showLength: false, withMarkdownURL: true, cleanTitle: true })} · ${lengthText(track)}`
+			`${start + index + 1}. ${formatTrack(track as Track, { showLength: false, withMarkdownURL: true, cleanTitle: true })} (${lengthText(track)})`
 	);
-	const footer = [totalPages > 1 ? `${page}/${totalPages}쪽` : null, `총 ${tracks.length}곡`, `${remaining} 남음`].filter(Boolean).join(' · ');
+	const footer = [totalPages > 1 ? `${page}/${totalPages}쪽` : null, `총 ${tracks.length}곡`, `${remaining} 남음`].filter(Boolean).join(', ');
 
 	const container = createContainer();
 	if (feedback) container.addTextDisplayComponents((text) => text.setContent(feedback));
@@ -71,7 +71,7 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 					pageTracks.map((track, index) => ({
 						label: truncateText(`#${start + index + 1} ${titleText(track)}`, 100),
 						value: queueSelectionValue(player, start + index, version),
-						description: truncateText(`${track.info.author ?? '알 수 없음'} · ${lengthText(track)}`, 100)
+						description: truncateText(`${track.info.author ?? '알 수 없음'} (${lengthText(track)})`, 100)
 					}))
 				)
 		)
@@ -116,7 +116,7 @@ export function queueTrackView({ player, index, ownerId }: { player: Player; ind
 		text.setContent(
 			[
 				`### ${emoji('music_note')} ${formatTrack(track as Track, { showLength: false, withMarkdownURL: true, cleanTitle: true })}`,
-				`대기열 ${index + 1}번째 · ${lengthText(track)}`
+				`대기열 ${index + 1}번째 (${lengthText(track)})`
 			].join('\n')
 		)
 	);

@@ -2,6 +2,7 @@ import { createContainer, emoji } from '@sirubot/utils';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type ContainerBuilder } from 'discord.js';
 import { profileId } from '../../../../lib/screenIds.ts';
 import type { DailyHoroscope, HoroscopeData } from '../../../../services/types.ts';
+import { ohaasaLuckyText } from '../../application/ohaasaCardPayload.ts';
 import { ZODIAC_CHOICES } from '../../application/ohaasaService.ts';
 import { fortuneId } from '../customIds.ts';
 
@@ -27,7 +28,7 @@ export function ohaasaSingleLines(daily: DailyHoroscope, target: HoroscopeData, 
 	return [
 		...(hasCard ? [] : heading),
 		target.content || '오늘의 운세 정보가 없어요.',
-		`${emoji('clover')} ${target.lucky || '럭키 정보 없음'}`,
+		`${emoji('clover')} ${ohaasaLuckyText(target.lucky) || '럭키 정보 없음'}`,
 		sourceLine(daily)
 	];
 }

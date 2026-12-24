@@ -205,7 +205,7 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 		execute: async (args, ctx) => {
 			const { guildId, voiceChannelId } = requireVoice(ctx);
 			if (!ctx.member || !(await port.checkCanAddTracks(guildId, ctx.member))) {
-				throw new Error('봇과 같은 음성 채널에 있거나 DJ·관리자 권한이 있어야 곡을 추가할 수 있어요.');
+				throw new Error('봇과 같은 음성 채널에 있거나 DJ나 관리자 권한이 있어야 곡을 추가할 수 있어요.');
 			}
 			const name = String(args.name ?? '').trim();
 			if (!name) throw new Error('플레이리스트 이름이 필요해요.');

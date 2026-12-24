@@ -18,7 +18,7 @@ export interface GiveawayDiscordDeps {
 const CHANNEL_PROBLEM_MESSAGES: Record<GuildChannelProblem, string> = {
 	missing: '채널을 찾을 수 없어요. 지워졌거나 봇이 볼 수 없는 채널이에요.',
 	'wrong-guild': '이 서버의 채널이 아니에요.',
-	'not-text': '메시지를 보낼 수 있는 텍스트·공지 채널이 아니에요.',
+	'not-text': '메시지를 보낼 수 있는 텍스트 채널이나 공지 채널이 아니에요.',
 	'no-view': '봇이 이 채널을 볼 수 없어요. 채널 보기 권한이 필요해요.',
 	'no-send': '봇이 이 채널에 메시지를 보낼 수 없어요. 메시지 보내기 권한이 필요해요.'
 };

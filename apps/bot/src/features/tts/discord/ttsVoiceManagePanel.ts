@@ -44,7 +44,7 @@ export function voiceListView(voices: TtsVoice[], feedback?: string) {
 		feedback,
 		`### ${emoji('speech')} 내 복제 음성 (${voices.length})`,
 		...(voices.length > 0
-			? voices.map((voice) => `**${voice.name}** · ${voiceSummary(voice)}`)
+			? voices.map((voice) => `**${voice.name}**, ${voiceSummary(voice)}`)
 			: ['아직 만든 복제 음성이 없어요. 새 음성 만들기로 만들 수 있어요.'])
 	];
 	const view = notice(lines.filter(Boolean).join('\n'));
@@ -72,10 +72,10 @@ export function voiceListView(voices: TtsVoice[], feedback?: string) {
 export function voiceDetailView(voice: TtsVoice, feedback?: string) {
 	const isPublic = voice.visibility === 'public';
 	const visibility = isPublic ? `${emoji('globe')} 모두에게 공개` : `${emoji('lock')} 나만 쓰기`;
-	const lines = [feedback, `### ${emoji('mic')} ${voice.name}`, [visibility, voiceLanguagesText(voice.languages)].filter(Boolean).join(' · ')];
+	const lines = [feedback, `### ${emoji('mic')} ${voice.name}`, [visibility, voiceLanguagesText(voice.languages)].filter(Boolean).join(', ')];
 	return notice(lines.filter(Boolean).join('\n')).addActionRowComponents(
 		buttonRow(
-			button('edit', '이름·대본 수정'),
+			button('edit', '이름과 대본 수정').setEmoji(emoji('speech')),
 			button('visibility', isPublic ? '나만 쓰기로 바꾸기' : '모두에게 공개').setEmoji(emoji(isPublic ? 'lock' : 'globe')),
 			button('delete', '지우기', ButtonStyle.Danger),
 			button('list', '목록으로')

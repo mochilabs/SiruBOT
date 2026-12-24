@@ -51,7 +51,7 @@ export class MusicCommand extends Command {
 				.setName('music')
 				.setNameLocalizations({ ko: '음악' })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: `음악을 제어해요. 재생·건너뛰기는 /재생, /건너뛰기로 바로 쓸 수 있어요.` });
+				.setDescriptionLocalizations({ ko: `음악을 제어해요. 재생과 건너뛰기는 /재생, /건너뛰기로 바로 쓸 수 있어요.` });
 
 			for (const subcommand of SUBCOMMANDS) {
 				builder.addSubcommand((sub) => subcommand.build(sub));

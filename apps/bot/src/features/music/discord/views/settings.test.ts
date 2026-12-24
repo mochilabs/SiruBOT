@@ -121,9 +121,33 @@ describe('settings 뷰: 음악 하위 이동', () => {
 
 	it('첫 화면은 켠 것과 끈 것을 나눠 보여줘요', () => {
 		const text = JSON.stringify(settingsView(GUILD, 'main', { rolePanelCount: 2, ticketPanelChannelId: '9' }));
-		expect(text).toContain('🟢 **켜짐** · DJ 역할 <@&123>');
-		expect(text).toContain('🔴 **꺼짐** · AI 채팅, 고정 패널, 카운팅, 임시 음성');
+		expect(text).toContain('🟢 **켜짐**, DJ 역할 <@&123>');
+		expect(text).toContain('🔴 **꺼짐**, AI 채팅, 고정 패널, 카운팅, 임시 음성');
 		expect(text).toContain('역할 패널 2개');
+	});
+
+	const textOf = (screen: SettingsScreen, guild: Partial<Guild> = {}) =>
+		(settingsView({ ...GUILD, ...guild } as Guild, screen).toJSON().components[0] as { content: string }).content;
+
+	it('반복은 켜고 끄는 말로 보여줘요', () => {
+		expect(textOf('music')).toContain('컨트롤러: 켜짐, 자동재생: 꺼짐, 한 곡 반복: 꺼짐');
+		expect(textOf('music', { repeat: 'track' })).toContain('한 곡 반복: 켜짐');
+		expect(textOf('music', { repeat: 'queue' })).toContain('전체 반복: 켜짐');
+	});
+
+	it('겹침 시간은 소수점이 필요할 때만 써요', () => {
+		const crossfade = { automixEnabled: false, crossfadeEnabled: true };
+		expect(textOf('audio', { ...crossfade, crossfadeMs: 3000 })).toContain('(3초)');
+		expect(textOf('audio', { ...crossfade, crossfadeMs: 2500 })).toContain('(2.5초)');
+	});
+
+	it('임시 음성은 켰을 때만 입장용 채널과 방 설정을 보여줘요', () => {
+		const off = textOf('jtc', { jtcEnabled: false, jtcMarkerChannelId: null });
+		expect(off).toContain('임시 음성: 꺼짐');
+		expect(off).toContain('카테고리를 먼저 골라 주세요');
+		const on = textOf('jtc', { jtcEnabled: true, jtcMarkerChannelId: '77' });
+		expect(on).toContain('<#77>에 들어가면 내 방을 만들어 줘요.');
+		expect(on).toContain('임시 음성: 켜짐, 인원: 무제한, 방 이름: `{user}`');
 	});
 });
 
