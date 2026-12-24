@@ -47,6 +47,7 @@ const EXPECTED_PIECES: string[] = [
 	'interaction-handlers:controllerButton',
 	'interaction-handlers:deliveryButton',
 	'interaction-handlers:emojiMakerForm',
+	'interaction-handlers:developerMenu',
 	'interaction-handlers:evalModal',
 	'interaction-handlers:filterButton',
 	'interaction-handlers:filterSelectMenu',

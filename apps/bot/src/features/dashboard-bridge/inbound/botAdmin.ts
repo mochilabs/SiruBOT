@@ -1,6 +1,7 @@
 import { container } from '@sapphire/framework';
 import { botAdminRpc, type BotAdminNodeItem, type BotAdminReloadStore, type BotAdminRequest } from '@sirubot/utils';
 import { createGlobalRedisResponder, type RedisBinding, type RedisRpcPayload } from '../../../lib/redisResponder.ts';
+import { reloadStores } from '../../../lib/reloadStores.ts';
 import type { RedisLogger } from '../../../lib/redisPublisher.ts';
 import { NodeSessionStore } from '../../music/index.ts';
 
@@ -91,24 +92,15 @@ async function executeRequest(req: BotAdminRequest, logger: RedisLogger): Promis
 			return { emojis, message: `앱 이모지 동기화를 완료했어요 (총 ${emojis.length}개).` };
 		}
 		case 'reload-stores': {
-			const storesResult: BotAdminReloadStore[] = [];
-			for (const store of container.stores.values()) {
-				let total = 0;
-				let succeeded = 0;
-				let failed = 0;
-				for (const piece of store.values()) {
-					if (piece.location.virtual) continue;
-					total++;
-					try {
-						await piece.reload();
-						succeeded++;
-					} catch (error) {
-						logger.error(`피스 리로드 실패 (${store.name}/${piece.location.name}): ${error}`);
-						failed++;
-					}
-				}
-				storesResult.push({ storeName: store.name, total, succeeded, failed });
-			}
+			const results = await reloadStores(container.stores.values(), (storeName, pieceName, error) =>
+				logger.error(`피스 리로드 실패 (${storeName}/${pieceName}): ${error}`)
+			);
+			const storesResult: BotAdminReloadStore[] = results.map(({ storeName, total, failed }) => ({
+				storeName,
+				total,
+				succeeded: total - failed.length,
+				failed: failed.length
+			}));
 			return reply({ stores: storesResult, message: '명령어·리스너 스토어 리로드를 완료했어요.' });
 		}
 	}

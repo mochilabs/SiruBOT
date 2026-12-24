@@ -6,6 +6,36 @@ export const evalId = defineCustomId({
 	actions: { modal: {}, code: {} }
 });
 
+export const WRAPPED_PERIODS = ['month', 'year', 'all'] as const;
+export type WrappedPeriod = (typeof WRAPPED_PERIODS)[number];
+export const WRAPPED_SCOPES = ['all', 'guild'] as const;
+export type WrappedScope = (typeof WRAPPED_SCOPES)[number];
+
+const wrappedPeriod = field.oneOf(WRAPPED_PERIODS);
+const wrappedScope = field.oneOf(WRAPPED_SCOPES);
+const page = field.uint({ maxDigits: 4 });
+
+export const developerId = defineCustomId({
+	namespace: 'developer',
+	version: 1,
+	actions: {
+		menu: {},
+		reload: {},
+		eval: {},
+		emojis: {},
+		emojiList: { page },
+		emojiSync: {},
+		emojiReupload: {},
+		emojiReuploadConfirm: {},
+		wrapped: { period: wrappedPeriod, scope: wrappedScope },
+		wrappedPeriod: { scope: wrappedScope },
+		wrappedScope: { period: wrappedPeriod },
+		wrappedCreate: { period: wrappedPeriod, scope: wrappedScope },
+		voices: { page },
+		voiceDelete: { page }
+	}
+});
+
 export const helpId = defineCustomId({
 	namespace: 'help',
 	version: 1,

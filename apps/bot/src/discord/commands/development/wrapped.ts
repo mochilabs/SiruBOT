@@ -1,10 +1,9 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, RegisterBehavior } from '@sapphire/framework';
-import { ApplicationIntegrationType, AttachmentBuilder, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
-import { emoji } from '@sirubot/utils';
+import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
+import type { WrappedPeriod, WrappedScope } from '../../customIds.ts';
+import { openWrappedPicker } from '../../developer/developerMenu.ts';
 import { getConfig } from '../../../lib/config.ts';
-import { notice } from '../../../lib/notice.ts';
-import type { WrappedCardRequest } from '../../../services/dataApiClient.ts';
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
@@ -51,25 +50,9 @@ export class WrappedCommand extends Command {
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
-		await interaction.deferReply();
-
-		const period = (interaction.options.getString('period') ?? 'month') as WrappedCardRequest['period'];
-		const scope = interaction.options.getString('scope') ?? 'all';
-		const png = await this.container.dataApi.renderWrappedCard({
-			userId: interaction.user.id,
-			guildId: scope === 'guild' ? interaction.guildId : null,
-			displayName: interaction.user.displayName,
-			avatarUrl: interaction.user.displayAvatarURL({ size: 128, extension: 'png' }),
-			period
-		});
-
-		if (!png) {
-			await interaction.editReply({
-				flags: [MessageFlags.IsComponentsV2],
-				components: [notice(`${emoji('error')} 결산 카드를 만들지 못했어요. data-api 연결과 DB 설정을 확인해 주세요.`)]
-			});
-			return;
-		}
-		await interaction.editReply({ files: [new AttachmentBuilder(png, { name: 'wrapped.png' })] });
+		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		const period = (interaction.options.getString('period') ?? 'month') as WrappedPeriod;
+		const scope = (interaction.options.getString('scope') ?? 'all') as WrappedScope;
+		await openWrappedPicker(interaction, period, scope);
 	}
 }

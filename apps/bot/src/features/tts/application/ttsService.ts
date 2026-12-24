@@ -212,19 +212,17 @@ export class TtsService {
 	}
 
 	/** 캐시를 거치지 않고 실패를 그대로 던지는 목록 조회예요. 삭제 대상을 찾을 때는 "0개"와 "서버 장애"를 구분해야 해서 `listVoices`를 쓰지 않아요. */
-	public async listOwnedClones(ownerUserId: string): Promise<TtsVoice[]> {
+	public async listClones(): Promise<TtsVoice[]> {
 		const config = this.requireConfig();
 		const res = await this.send(`${config.url}/v1/voices`, { method: 'GET' }, 'list');
 		const body = (await res.json().catch(() => null)) as { voices?: unknown } | null;
 		if (!body || !Array.isArray(body.voices)) throw new TtsError('bad_response', 'siru_tts voices response is not a list');
-		return body.voices
-			.map(parseVoice)
-			.filter((voice): voice is TtsVoice => voice !== null && voice.kind === 'clone' && voice.ownerUserId === ownerUserId);
+		return body.voices.map(parseVoice).filter((voice): voice is TtsVoice => voice !== null && voice.kind === 'clone');
 	}
 
 	/** 사용자의 복제 음성을 모두 지워요. 이미 없는 음성(404)은 지운 것으로 세고, 하나가 실패해도 나머지는 계속해요. */
 	public async deleteOwnedClones(ownerUserId: string): Promise<{ deleted: number; failed: number }> {
-		const voices = await this.listOwnedClones(ownerUserId);
+		const voices = (await this.listClones()).filter((voice) => voice.ownerUserId === ownerUserId);
 		let deleted = 0;
 		let failed = 0;
 		for (const voice of voices) {

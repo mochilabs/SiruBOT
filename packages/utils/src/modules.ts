@@ -118,7 +118,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'shield',
 		description: '서버 설정(믹서, AI 채팅, 채팅 유틸 포함), 메시지 청소',
 		commands: ['settings', 'purge'],
-		componentNamespaces: ['settings', 'confirm', 'retry', 'reopen'],
+		componentNamespaces: ['settings', 'confirm', 'retry', 'reopen', 'developer'],
 		messageFeatures: [],
 		toggleable: false
 	}

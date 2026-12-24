@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { deliveryId, weatherId } from '../discord/customIds.ts';
+import { deliveryId, developerId, weatherId, WRAPPED_PERIODS, WRAPPED_SCOPES } from '../discord/customIds.ts';
 import { mojiId } from '../features/emoji-maker/discord/customIds.ts';
 import { fortuneId, gameId } from '../features/games/discord/customIds.ts';
 import { giveawayManageId, giveawaySetupId } from '../features/giveaway/discord/customIds.ts';
@@ -23,6 +23,24 @@ describe('panel custom id round trips', () => {
 		expect(mojiId.decode(mojiId.encode('pick', { index: 3 }))).toEqual({ action: 'pick', index: 3 });
 	});
 
+	it('developer screens keep the picked page, period and scope', () => {
+		for (const action of ['emojiList', 'voices', 'voiceDelete'] as const) {
+			expect(developerId.decode(developerId.encode(action, { page: 12 }))).toEqual({ action, page: 12 });
+		}
+		for (const period of WRAPPED_PERIODS) {
+			for (const scope of WRAPPED_SCOPES) {
+				expect(developerId.decode(developerId.encode('wrapped', { period, scope }))).toEqual({ action: 'wrapped', period, scope });
+				expect(developerId.decode(developerId.encode('wrappedCreate', { period, scope }))).toEqual({
+					action: 'wrappedCreate',
+					period,
+					scope
+				});
+				expect(developerId.decode(developerId.encode('wrappedPeriod', { scope }))).toEqual({ action: 'wrappedPeriod', scope });
+				expect(developerId.decode(developerId.encode('wrappedScope', { period }))).toEqual({ action: 'wrappedScope', period });
+			}
+		}
+	});
+
 	it('modal forms carry a full UUID', () => {
 		const formId = randomUUID();
 		expect(ticketFormId.decode(ticketFormId.encode('text', { formId }))).toEqual({ action: 'text', formId });
@@ -36,6 +54,7 @@ describe('panel custom id round trips', () => {
 			[mojiId, ['form', 'reroll']],
 			[fortuneId, ['open', 'pick']],
 			[gameId, ['diceOpen', 'rpsAgain', 'guessOpen', 'guessStart']],
+			[developerId, ['menu', 'reload', 'eval', 'emojis', 'emojiSync', 'emojiReupload', 'emojiReuploadConfirm']],
 			[giveawayManageId, ['list', 'select', 'create']],
 			[giveawaySetupId, ['channel', 'start', 'edit', 'conditions', 'cancel', 'required', 'blocked', 'match', 'days', 'back']],
 			[rolePanelManageId, ['select', 'list']],
