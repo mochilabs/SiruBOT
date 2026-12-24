@@ -1,5 +1,6 @@
-import { addSeparator, CUSTOM_COMMAND_ACCENT_COLOR_VALUES, createContainer, createThumbnail, type CustomCommandDesign } from '@sirubot/utils';
+import { addSeparator, CUSTOM_COMMAND_ACCENT_COLOR_VALUES, createContainer, createThumbnail, emoji, type CustomCommandDesign } from '@sirubot/utils';
 import { MediaGalleryBuilder, MediaGalleryItemBuilder, SectionBuilder, TextDisplayBuilder, type ContainerBuilder } from 'discord.js';
+import { notice } from '../../../../lib/notice.ts';
 
 export function customCommandDesignView(design: CustomCommandDesign, substitute: (text: string) => string): ContainerBuilder {
 	const container = createContainer();
@@ -29,23 +30,18 @@ export function customCommandDesignView(design: CustomCommandDesign, substitute:
 	return container;
 }
 
-export function customCommandListView(state: { hasCommands: boolean }, lines: string[]): ContainerBuilder {
-	const container = createContainer();
-	container.addTextDisplayComponents(new TextDisplayBuilder().setContent('## 커스텀 명령어'));
+export interface CustomCommandListItem {
+	/** 채팅이나 명령어 입력창에 그대로 쓰는 모양이에요. */
+	usage: string;
+	description: string;
+}
 
-	if (!state.hasCommands) {
-		container.addTextDisplayComponents(
-			new TextDisplayBuilder().setContent('아직 등록된 커스텀 명령어가 없어요.\n-# 서버 관리자가 대시보드에서 만들 수 있어요.')
-		);
-		return container;
+export function customCommandListView(commands: readonly CustomCommandListItem[]): ContainerBuilder {
+	if (commands.length === 0) {
+		return notice(`${emoji('info')} 아직 서버 명령어가 없어요. 서버 관리자가 대시보드에서 만들 수 있어요.`);
 	}
-	if (lines.length === 0) {
-		container.addTextDisplayComponents(
-			new TextDisplayBuilder().setContent('이 서버의 커스텀 명령어는 슬래시로 등록돼 있어요.\n-# 슬래시 명령어 목록에서 확인해 주세요.')
-		);
-	} else {
-		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')));
-	}
-	container.addTextDisplayComponents(new TextDisplayBuilder().setContent('-# 생성, 수정, 삭제는 대시보드에서 관리해요.'));
-	return container;
+	const lines = commands.map(({ usage, description }) => `\`${usage}\` ${description || '설명 없음'}`);
+	return notice([`### ${emoji('dashboard')} 서버 명령어 ${commands.length}개`, ...lines].join('\n')).addTextDisplayComponents((text) =>
+		text.setContent('-# 대시보드에서 만들고 바꿀 수 있어요.')
+	);
 }

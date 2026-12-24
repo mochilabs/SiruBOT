@@ -32,6 +32,12 @@ describe('greetingMessages — 메시지 레이아웃', () => {
 		expect(components[0]!.type).toBe(ComponentType.TextDisplay);
 	});
 
+	it('확인용은 구분선 없이 관리자 안내 한 줄만 앞에 붙여요', () => {
+		const [first, ...rest] = render({ layout: 'components' }, true);
+		expect(first!.content).toContain('관리자 확인용이에요. 실제 환영 메시지에는 이 줄이 없어요.');
+		expect(rest.map((component) => component.type)).toEqual([ComponentType.TextDisplay]);
+	});
+
 	it('container 레이아웃의 기본 강조색은 봇 기본색이다', () => {
 		const components = render({ layout: 'container', accentColor: null });
 		expect(components[0]!.accent_color).toBe(DEFAULT_COLOR);
