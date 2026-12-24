@@ -243,6 +243,7 @@ describe('도움말 메뉴', () => {
 		const interaction = interactionWith();
 		await press(interaction, helpId.encode('changed'));
 		expect(shown(interaction)).toContain('바뀐 명령 보기');
+		expect(shown(interaction)).toContain('`/티켓 닫기, 초대, 제외` → 티켓 채널 첫 메시지');
 		await press(interaction, helpId.encode('home'));
 		expect(shown(interaction)).toContain('안녕하세요');
 	});

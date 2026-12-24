@@ -247,6 +247,24 @@ function NowPlayingResult({
           <Emoji name={REPEAT_EMOJI[repeat]} />
         </DiscordButton>
       </ButtonRow>
+      {panel ? null : (
+        <ButtonRow>
+          <DiscordButton
+            label={`대기열 ${upcoming.length}곡`}
+            onClick={onInteract}
+            className="px-3"
+          >
+            <Emoji name="queue" /> 대기열 {upcoming.length}곡
+          </DiscordButton>
+          <DiscordButton
+            label="더 보기"
+            onClick={onInteract}
+            className="px-3"
+          >
+            <Emoji name="tools" /> 더 보기
+          </DiscordButton>
+        </ButtonRow>
+      )}
       {upcoming.length > 0 ? (
         <>
           <Subtext>
@@ -308,7 +326,7 @@ function RecommendResult() {
   );
 }
 
-/** The notice `/플레이리스트 재생` edits in (features/music/application/playlistPlayback.ts) */
+/** The notice shown once a playlist is queued (features/music/application/playlistPlayback.ts) */
 function PlaylistResult() {
   return (
     <Container>

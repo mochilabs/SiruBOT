@@ -115,9 +115,10 @@ export function createSlashRegistry({ db, getGuild, getCoreCommandNames }: Slash
 		}
 
 		// 잔여 정리 — 우리 행에도 없고 봇 본 커맨드도 아닌 길드 커맨드만 삭제해요
-		const coreNames = new Set(getCoreCommandNames());
+		// Sapphire는 이름을 소문자로 저장하지만, 오른쪽 클릭 메뉴는 디스코드에 대문자가 섞인 이름으로 등록돼요.
+		const coreNames = new Set(Array.from(getCoreCommandNames(), (name) => name.toLowerCase()));
 		for (const command of fetched) {
-			if (keptIds.has(command.id) || coreNames.has(command.name)) continue;
+			if (keptIds.has(command.id) || coreNames.has(command.name.toLowerCase())) continue;
 			try {
 				await guild.commands.delete(command.id);
 				logger.debug(`커스텀 슬래시 잔여 삭제: ${guildId}/${command.name} → ${command.id}`);

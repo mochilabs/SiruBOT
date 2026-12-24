@@ -30,7 +30,7 @@ function fakeGuild() {
 const registry = createSlashRegistry({
 	db: { customCommand: { findMany, update: dbUpdate } } as never,
 	getGuild: () => fakeGuild() as never,
-	getCoreCommandNames: () => ['ping', 'play']
+	getCoreCommandNames: () => ['ping', 'play', 'play this']
 });
 const { syncGuildSlashCommands } = registry;
 
@@ -99,6 +99,14 @@ describe('syncGuildSlashCommands', () => {
 		await syncGuildSlashCommands('guild-1', logger);
 		expect(commandDelete).toHaveBeenCalledWith('cmd-stale');
 		expect(commandDelete).toHaveBeenCalledTimes(1);
+	});
+
+	it('keeps context menus, whose Discord names are not lowercase like the core command names', async () => {
+		commandFetch.mockResolvedValue(new Map([['cmd-menu', { id: 'cmd-menu', name: 'Play This', description: '', options: [] }]]));
+		await withRows();
+		await syncGuildSlashCommands('guild-1', logger);
+		expect(commandFetch).toHaveBeenCalledOnce();
+		expect(commandDelete).not.toHaveBeenCalled();
 	});
 
 	it('warns when the guild exceeds the slash slot cap', async () => {

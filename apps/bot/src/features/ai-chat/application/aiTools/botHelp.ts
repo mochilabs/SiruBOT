@@ -1,5 +1,5 @@
 import { COMMAND_NAMES, CONTEXT_MENU_NAMES } from '@sirubot/utils/commandNames';
-import { ApplicationCommandOptionType, ApplicationCommandType, type ApplicationCommand } from 'discord.js';
+import { ApplicationCommandOptionType, type ApplicationCommand } from 'discord.js';
 import { commandMention, subcommandMention } from '../../../../lib/commandMention.ts';
 import type { AiToolDeps } from './deps.ts';
 import type { AiTool } from './types.ts';
@@ -14,7 +14,22 @@ interface CommandEntry {
 	permissions?: string[];
 }
 
-const KOREAN_NAMES: Readonly<Record<string, string>> = { ...COMMAND_NAMES, ...CONTEXT_MENU_NAMES };
+const KOREAN_NAMES: Readonly<Record<string, string>> = COMMAND_NAMES;
+
+/** 디스코드는 오른쪽 클릭 메뉴의 설명을 주지 않아서 여기에 적어요. */
+const CONTEXT_MENUS: Record<keyof typeof CONTEXT_MENU_NAMES, { target: string; description: string }> = {
+	'Play This': { target: '메시지', description: '메시지에 있는 링크나 곡 제목을 재생해요.' },
+	'Read Aloud': { target: '메시지', description: '메시지를 음성 채널에서 읽어줘요.' },
+	'View Profile': { target: '멤버', description: '그 멤버의 프로필 카드를 보여줘요.' }
+};
+
+/** Sapphire의 명령 저장소는 이름을 소문자로 바꿔 둬요. */
+const CONTEXT_MENU_BY_PIECE_NAME = new Map(
+	(Object.keys(CONTEXT_MENUS) as (keyof typeof CONTEXT_MENUS)[]).map((name) => [
+		name.toLowerCase(),
+		{ koName: CONTEXT_MENU_NAMES[name], ...CONTEXT_MENUS[name] }
+	])
+);
 
 function describeOptions(command: ApplicationCommand): string[] {
 	const lines: string[] = [];
@@ -80,15 +95,12 @@ export function createBotHelpTool(deps: Pick<AiToolDeps, 'getCommands' | 'fetchC
 
 				const category = cmd.fullCategory.join(' / ');
 				const registered = index.get(cmd.name);
-				const koName = KOREAN_NAMES[cmd.name] ?? cmd.name;
-				const description = registered?.descriptionLocalizations?.ko ?? cmd.description;
+				const menu = CONTEXT_MENU_BY_PIECE_NAME.get(cmd.name.toLowerCase());
+				const koName = menu?.koName ?? KOREAN_NAMES[cmd.name] ?? cmd.name;
+				const description = menu?.description ?? registered?.descriptionLocalizations?.ko ?? cmd.description;
 				if (query && !`${cmd.name} ${koName} ${description} ${category}`.toLowerCase().includes(query)) continue;
 
-				const isContextMenu =
-					registered?.type === ApplicationCommandType.Message || registered?.type === ApplicationCommandType.User || cmd.name.includes(' ');
-				const mention = isContextMenu
-					? `${registered?.type === ApplicationCommandType.User ? '멤버' : '메시지'} 메뉴 "${koName}"`
-					: commandMention(cmd.name, index);
+				const mention = menu ? `${menu.target} 메뉴 "${koName}"` : commandMention(cmd.name, index);
 				const entry: CommandEntry = {
 					name: cmd.name,
 					mention,

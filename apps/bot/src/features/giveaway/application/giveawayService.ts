@@ -292,7 +292,6 @@ export class GiveawayService implements Stoppable {
 		await this.finalize(payload.giveawayId, true);
 	}
 
-	/** 지금 마감 (/나눔 종료) */
 	public async endNow(guildId: string, giveawayId: string): Promise<'ended' | 'not-found' | 'not-running'> {
 		const row = await this.deps.db.giveaway.findUnique({ where: { id: giveawayId } });
 		if (!row || row.guildId !== guildId) return 'not-found';
