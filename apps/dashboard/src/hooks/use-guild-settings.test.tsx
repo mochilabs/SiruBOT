@@ -14,7 +14,7 @@ vi.mock("@/hooks/use-session-redirect", () => ({ useSessionExpiredRedirect: () =
 const saved: GuildSettings = {
   volume: 100, ttsVolume: 100, ttsDuckLevel: 0.2, repeat: "off", related: false, enableController: true,
   sponsorBlockSegments: ["sponsor", "intro"], djRoleId: null, panelChannelId: null,
-  voiceChannelId: null, panelInputMode: "play",
+  voiceChannelId: null, panelInputMode: "play", panelLyrics: true,
   jtcEnabled: false, jtcCategoryId: null,
   jtcMarkerChannelId: null, jtcTemplate: "{user}의 방", jtcUserLimit: 0,
   silenceSkip: false, crossfadeEnabled: false, automixEnabled: false, crossfadeMs: 500,

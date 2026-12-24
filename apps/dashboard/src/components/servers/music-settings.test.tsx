@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GUILD_SETTINGS_DEFAULTS, type GuildSettings } from "@/lib/schemas";
 
-const mocks = vi.hoisted(() => ({ patch: vi.fn(), commitExternal: vi.fn(), restoreExternal: vi.fn(), save: vi.fn() }));
+const mocks = vi.hoisted(() => ({ patch: vi.fn(), commitExternal: vi.fn(), restoreExternal: vi.fn(), save: vi.fn(), panelChannelId: null as string | null }));
 vi.mock("@/hooks/use-guild-settings", () => ({
   useSettingsForm: (_guildId: string, map: (settings: GuildSettings) => unknown) => {
     const mapped = map({ ...GUILD_SETTINGS_DEFAULTS, crossfadeEnabled: false, related: false });
@@ -15,7 +15,7 @@ vi.mock("@/hooks/use-guild-settings", () => ({
       patch: mocks.patch, commitExternal: mocks.commitExternal, restoreExternal: mocks.restoreExternal, submit: vi.fn(), reload: vi.fn(),
     };
   },
-  useGuildSettings: () => ({ save: mocks.save }),
+  useGuildSettings: () => ({ save: mocks.save, settings: { panelChannelId: mocks.panelChannelId } }),
 }));
 vi.mock("@/lib/notify", () => ({ notifyUndoable: vi.fn(), notifySaved: vi.fn(), notifyApiError: vi.fn() }));
 vi.mock("./mixer-info", () => ({ MixerInfoTip: () => null }));
@@ -32,7 +32,7 @@ vi.mock("./settings-shared", async () => ({
 
 import { MusicSettings } from "./music-settings";
 
-afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); mocks.panelChannelId = null; });
 
 async function mount() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -65,6 +65,21 @@ describe("음악 설정 화면", () => {
       expect(mocks.commitExternal).toHaveBeenCalledWith({ related: true });
       expect(mocks.save).toHaveBeenCalledWith({ related: true });
       expect(mocks.patch).not.toHaveBeenCalled();
+    } finally { await cleanup(); }
+  });
+
+  it("고정 패널 가사는 고정 패널이 있을 때만 보이고 바로 저장해요", async () => {
+    const find = (host: HTMLElement) => host.querySelector<HTMLElement>('[role="switch"][aria-label="고정 패널 실시간 가사"]');
+    const without = await mount();
+    expect(find(without.host)).toBeNull();
+    await without.cleanup();
+
+    mocks.panelChannelId = "123456789012345678";
+    mocks.save.mockResolvedValue({});
+    const { host, cleanup } = await mount();
+    try {
+      await act(async () => { find(host)?.click(); });
+      expect(mocks.save).toHaveBeenCalledWith({ panelLyrics: false });
     } finally { await cleanup(); }
   });
 });

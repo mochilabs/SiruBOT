@@ -24,6 +24,8 @@ model Guild {
   panelMessageId   String?
   // "play" | "select"
   panelInputMode String  @default("play")
+  // Synced lyrics on the pinned panel. Also needs NOTIFIER_PANEL_LYRICS=true on the bot.
+  panelLyrics   Boolean  @default(true)
   jtcEnabled         Boolean @default(false)
   jtcCategoryId      String?
   jtcMarkerChannelId String?

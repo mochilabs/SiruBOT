@@ -78,6 +78,7 @@ export const guildSettingsFieldsSchema = z.object({
 	panelChannelId: nullableSnowflake.optional(),
 	voiceChannelId: nullableSnowflake.optional(),
 	panelInputMode: z.enum(PANEL_INPUT_MODES, "패널 입력 동작이 올바르지 않아요.").optional(),
+	panelLyrics: z.boolean().optional(),
 	jtcEnabled: z.boolean().optional(),
 	jtcCategoryId: nullableSnowflake.optional(),
 	jtcMarkerChannelId: nullableSnowflake.optional(),
