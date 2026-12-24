@@ -130,7 +130,7 @@ export function GamesLifePreview() {
 					</div>
 				</Tile>
 
-				<Tile command="/주사위 개수:2" icon="dice">
+				<Tile command="/게임 (주사위)" icon="dice">
 					<div className="flex items-center justify-between gap-2">
 						<div>
 							<span key={rollCount} className="text-base font-bold tabular-nums">
@@ -149,7 +149,7 @@ export function GamesLifePreview() {
 					</div>
 				</Tile>
 
-				<Tile command="/가위바위보" icon="party">
+				<Tile command="/게임 (가위바위보)" icon="party">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div>
 							<span className="block text-xs">

@@ -122,7 +122,7 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
       <CollectionSection
         title="패널 목록"
         count={`${panels.length}개`}
-        footer="패널을 열어 역할 버튼을 추가하고 저장한 뒤 게시하세요. Discord /역할패널 게시 명령어로도 게시할 수 있고, 이미 게시된 패널은 저장하면 메시지에 바로 반영돼요."
+        footer="패널을 열어 역할 버튼을 추가하고 저장한 뒤 게시하세요. Discord /설정 명령어의 역할 패널 메뉴에서도 게시할 수 있고, 이미 게시된 패널은 저장하면 메시지에 바로 반영돼요."
       >
         {panels.length === 0 ? (
           <CollectionEmpty

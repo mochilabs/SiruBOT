@@ -198,7 +198,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 
 					<FeatureSection title="패널">
 						<p className="text-xs text-muted-foreground sm:text-sm">
-							Discord에서 <code>/티켓 패널</code> 명령어로도 게시할 수 있어요. 이미 게시된 패널이 있으면 이전 메시지는 지워져요.
+							Discord에서 <code>/설정</code>의 티켓 메뉴에서도 게시할 수 있어요. 이미 게시된 패널이 있으면 이전 메시지는 지워져요.
 						</p>
 
 						<Field label="패널 제목" description="Discord 채널에 게시될 티켓 오픈 패널의 제목이에요.">

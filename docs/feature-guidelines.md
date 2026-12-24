@@ -27,24 +27,24 @@ Not verified here: the current 8000-character size of each existing command (nob
 ### 1.2 How this repo registers commands
 
 - Every command is a Sapphire command piece that calls `registerApplicationCommands`. Commands under `apps/bot/src/discord/commands/development/` pass `guildIds: devGuildIds` and are registered only in the dev guilds, so they do not count against the global 100.
-- The bot registers no user or message context-menu commands (no `registerContextMenuCommand` call exists in `apps/bot/src` except the script's no-op mock in `scripts/register-commands.ts`).
-- The authoritative list of command pieces is the snapshot `EXPECTED_COMMAND_CATEGORIES` in `apps/bot/src/core/pieceInventory.test.ts`. A new command fails that test until the snapshot is updated, so the count cannot drift silently.
-- `packages/utils/src/modules.ts` (`BOT_MODULES`) lists the public commands by module. `apps/bot/src/discord/help/helpCatalog.test.ts` requires every public command piece to be in a module, and every listed command to be a real piece. `packages/utils/src/modules.test.ts` requires each command to belong to only one module.
+- Context-menu commands call `registerContextMenuCommand` and are collected alongside chat-input commands by `CommandRegistrationCollector` (`apps/bot/src/lib/commandRegistrationCollector.ts`, used by `scripts/register-commands.ts`).
+- The authoritative list of command pieces is the snapshot `EXPECTED_COMMAND_CATEGORIES` in `apps/bot/src/core/pieceInventory.test.ts`, and `apps/bot/src/lib/commandRegistrationCollector.test.ts` pins the exact registered payloads. A new command fails those tests until the snapshots are updated, so the count cannot drift silently.
+- `packages/utils/src/modules.ts` (`BOT_MODULES`) lists the public commands (slash + context menus) by module. `apps/bot/src/discord/help/helpCatalog.test.ts` requires every public command piece to be in a module, and every listed command to be a real piece. `packages/utils/src/modules.test.ts` requires each command to belong to only one module.
 
 ### 1.3 Current count
 
-Counted from the command pieces and `BOT_MODULES` on current `origin/beta`: **36 command pieces, 6 of them dev-only, so 30 global slash commands**. That is 30% of the 100 limit, with 70 slots free. (After the `/설정` consolidation removed `mixer`, `chat-settings` and `chattools`, and `announce` and `giveaway` were added; birthday celebration added the `/프로필 생일축하` subcommand to `profile`.) Re-count before relying on these numbers.
+Counted from the command pieces and `BOT_MODULES`: **27 command pieces — 23 global slash commands (0 subcommands), 3 global context-menu commands (2 message, 1 user), and 1 dev-only guild command (`/개발`)**. That is 23% of the 100 global slash limit, with 77 slots free.
 
 | Module (`BOT_MODULES`) | Commands now | Count | Subcommands (sum) |
 |---|---|---|---|
-| `music` | `music`, `play`, `skip`, `stop`, `nowplaying`, `queue`, `playlist`, `favorites` | 8 | 32 (music 15, playlist 8, queue 5, favorites 4) |
-| `community` | `rolepanel`, `ticket`, `profile`, `checkin`, `announce`, `giveaway` | 6 | 22 (ticket 4, profile 7, rolepanel 3, giveaway 5, announce 3) |
-| `ai` | `tts`, `emojimaker` | 2 | 14 (tts 14) |
-| `fun` | `dice`, `guess`, `rps`, `ohaasa` | 4 | 0 |
-| `utility` | `avatar`, `delivery`, `info`, `invite`, `ping`, `weather`, `privacy`, `help` | 8 | 9 (weather 4, info 2, privacy 3) |
+| `music` | `music`, `play`, `skip`, `stop`, `nowplaying`, `queue`, `playlist`, `Play This` (message menu) | 8 | 0 |
+| `community` | `profile`, `checkin`, `announce`, `giveaway`, `View Profile` (user menu) | 5 | 0 |
+| `ai` | `tts`, `say`, `emojimaker`, `Read Aloud` (message menu) | 4 | 0 |
+| `fun` | `game`, `horoscope` | 2 | 0 |
+| `utility` | `delivery`, `ping`, `weather`, `privacy`, `help` | 5 | 0 |
 | `admin` | `settings`, `purge` | 2 | 0 |
-| Total global | | 30 | 77 |
-| Dev-only (not global) | `emojis`, `eval`, `nodes`, `reload`, `shards`, `wrapped` | 6 | |
+| Total global | 23 slash + 3 context menus | 26 | 0 |
+| Dev-only (not global) | `dev` | 1 | 0 |
 
 How to recount:
 
@@ -94,7 +94,7 @@ Only what the code or Discord enforces is listed. Put the answers in the PR body
    - Keys are cut at 64 characters. A key that `featureModule` cannot resolve is not attributed to any module, so register it in `BOT_MODULES` first.
 4. **Module and toggle.** Every feature belongs to one module in `BOT_MODULES` (`packages/utils/src/modules.ts`); `packages/utils/src/modules.test.ts` fails if a command, namespace or message feature belongs to two. Modules with `toggleable: true` can be turned off per server; only `admin` cannot. `apps/bot/src/lib/moduleGate.ts` gates slash commands (by top-level name) and component namespaces. A message-feature listener must check the toggle itself with `isMessageFeatureEnabled` from `apps/bot/src/services/guildSettings/modules.ts`, as `emojiEnlarge.ts` does. A new module also needs a label, emoji and description in the same table, and shows up in help and in the dashboard (`apps/dashboard/src/components/servers/modules-settings.tsx`). The `help` and `privacy` commands and the `help` and `onboarding` namespaces are never gated (`ALWAYS_ALLOWED_COMMANDS`, `ALWAYS_ALLOWED_NAMESPACES`).
 5. **Personal data impact.** If the feature stores a user ID, user-written text, a birthday or any other personal data:
-   - Compare it with the privacy policy page, `apps/dashboard/src/app/privacy/page.tsx`. The page covers AI memory (long term, short term, summary), birthday and intro, TTS settings, game records, giveaway entries, per-guild birthday opt-ins, server settings, tickets, channel AI history, encrypted dashboard login tokens, and anonymous usage counts, and publishes concrete retention rules: 30 days after the bot leaves a server (`dataRetention`) for guild settings/assets/tickets/channel history, 90 days idle for channel AI chat history, and immediate deletion on logout (`UserToken`) or `/개인정보 탈퇴`.
+   - Compare it with the privacy policy page, `apps/dashboard/src/app/privacy/page.tsx`. The page covers AI memory (long term, short term, summary), birthday and intro, TTS settings, game records, giveaway entries, per-guild birthday opt-ins, server settings, tickets, channel AI history, encrypted dashboard login tokens, and anonymous usage counts, and publishes concrete retention rules: 30 days after the bot leaves a server (`dataRetention`) for guild settings/assets/tickets/channel history, 90 days idle for channel AI chat history, and immediate deletion on logout (`UserToken`) or `/개인정보` (모두 지우고 탈퇴).
    - Decide the `/privacy forget` and `/privacy delete-account` behavior. `purgeUserData` in `apps/bot/src/features/user-data/application/userDataService.ts` clears AI memory (long term, short term, summary), birthday and intro, TTS settings, game records, per-guild birthday opt-ins, and giveaway entries; `deleteAccountData` additionally deletes playlists, EQ presets, and dashboard tokens, and detaches user IDs from listening history. `/privacy view` (`summarizeUserData`) exposes those counts too.
    - Name the storage (table or Redis key) and who can delete it in the PR.
    - Update the privacy policy text in the same PR if it does not already cover the data.
