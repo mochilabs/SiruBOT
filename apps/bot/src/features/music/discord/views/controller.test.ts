@@ -224,7 +224,9 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts(false).slice(0, -1).join('\n')).not.toContain('노래1');
 	});
 
-	it('지금 곡, 가사, 다음 곡, 버튼 사이에 구분선을 둬요', () => {
+	it('지금 곡, 가사, 다음 곡, 버튼 사이를 선 없이 띄워요', () => {
+		const gaps = controllerJson({ pinned: false }).components!.filter((component) => component.type === 14);
+		expect(gaps).toEqual([expect.objectContaining({ divider: false })]);
 		const types = (options: Parameters<typeof controllerJson>[0]) => controllerJson(options).components!.map((component) => component.type);
 		const lyric: PanelLyricFrame = { cue: 1, previous: '', current: '줄', translation: null, next: '' };
 		expect(types({ pinned: false })).toEqual([9, 10, 14, 1]);

@@ -1,4 +1,4 @@
-import { addSeparator, createContainer, createThumbnail, emoji, emojiProgressBar, formatTime, removeEmojis, volumeToEmoji } from '@sirubot/utils';
+import { createContainer, createSeparator, createThumbnail, emoji, emojiProgressBar, formatTime, removeEmojis, volumeToEmoji } from '@sirubot/utils';
 import {
 	ActionRowBuilder,
 	ButtonBuilder,
@@ -7,7 +7,8 @@ import {
 	SectionBuilder,
 	StringSelectMenuBuilder,
 	StringSelectMenuOptionBuilder,
-	TextDisplayBuilder
+	TextDisplayBuilder,
+	type ContainerBuilder
 } from 'discord.js';
 import { Track } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
@@ -118,12 +119,12 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 	if (progress.length > 0) container.addTextDisplayComponents(textDisplay(progress.join('\n')));
 
 	if (lyric) {
-		addSeparator(container);
+		addGap(container);
 		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(lyricText(lyric)));
 	}
 
 	if (upNext.length > 0) {
-		addSeparator(container);
+		addGap(container);
 		if (pinned) {
 			container.addTextDisplayComponents(
 				new TextDisplayBuilder().setContent(upNextText(upNext.slice(0, UP_NEXT_LIMIT.pinned).map(nextTrackWithLength)))
@@ -140,11 +141,11 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 	}
 	const nextRecommended = upNext.length === 0 ? nextRecommendedText(player) : null;
 	if (nextRecommended) {
-		addSeparator(container);
+		addGap(container);
 		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(nextRecommended));
 	}
 
-	addSeparator(container);
+	addGap(container);
 	if (pinned) {
 		const chapterRow = chapterSelectRow(player);
 		container.addActionRowComponents(
@@ -164,6 +165,9 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 
 	return container;
 }
+
+/** 칸 사이를 선 없이 띄워요. 선이 여러 개면 카드가 잘게 나뉘어 보여요. */
+const addGap = (container: ContainerBuilder) => container.addSeparatorComponents(createSeparator().setDivider(false));
 
 const textDisplay = (content: string) => new TextDisplayBuilder().setContent(content);
 
