@@ -20,7 +20,7 @@ import { queueEmpty, queueMoveModal } from '../views/queue.ts';
 import { voteSkip } from '../views/skip.ts';
 import PlayerMenuHandler from './playerMenu.ts';
 import PlayerFormsHandler from './playerForms.ts';
-import { lyricsSearchModal, playerMenuRow, seekModal, volumeModal } from '../views/playerMenu.ts';
+import { lyricsSearchModal, morePanel, playerMenuRow, seekModal, volumeModal } from '../views/playerMenu.ts';
 import { recommendView } from '../views/recommend.ts';
 import { recentTracksView } from '../views/recentTracks.ts';
 import { trackSaveView } from '../views/trackSave.ts';
@@ -118,10 +118,14 @@ describe('player menu custom ids', () => {
 	it('the menu and its forms are claimed by their own handlers only', () => {
 		const menu = new PlayerMenuHandler(ctx, ctx);
 		const forms = new PlayerFormsHandler(ctx, ctx);
-		const [menuId] = ids(playerMenuRow({ pinned: false, canShuffle: true, autoplay: false, repeatMode: 'off' }).toJSON());
+		const [menuId] = ids(playerMenuRow().toJSON());
 		const choose = (value: string) => menu.parse({ customId: menuId, values: [value], inCachedGuild: () => true } as never);
 		expect(choose('lyrics').isSome()).toBe(true);
 		expect(choose('unknown').isSome()).toBe(false);
+
+		const panelIds = ids(morePanel({ canShuffle: true, autoplay: false, repeatMode: 'off' }).toJSON());
+		expect(panelIds).toHaveLength(10);
+		for (const id of panelIds) expect(controllerId.decode(id)?.action, id).toBe('morePick');
 
 		for (const modal of [seekModal(), volumeModal({ music: 80, tts: 100, duck: 30 }), lyricsSearchModal()]) {
 			const [formId, ...inputs] = ids(modal.toJSON());

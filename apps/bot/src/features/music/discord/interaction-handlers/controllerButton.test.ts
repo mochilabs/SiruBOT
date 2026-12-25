@@ -33,7 +33,8 @@ const mocks = vi.hoisted(() => ({
 	requestSkip: vi.fn(),
 	showVote: vi.fn(),
 	previous: vi.fn(),
-	seek: vi.fn()
+	seek: vi.fn(),
+	openScreen: vi.fn()
 }));
 const actor = vi.hoisted(() => ({ guildId: 'guild', userId: 'user' }));
 vi.mock('@sapphire/framework', () => ({
@@ -74,6 +75,7 @@ vi.mock('../utils/permissionCheck.ts', () => ({
 		botVoiceChannelId: string | null
 	) => member.permissions.has() || (member.voice.channelId !== null && (botVoiceChannelId === null || member.voice.channelId === botVoiceChannelId))
 }));
+vi.mock('../utils/playerScreens.ts', () => ({ openPlayerScreen: mocks.openScreen }));
 vi.mock('../views/controller.ts', () => ({ controllerView: () => ({}), chapterSelectRow: () => null }));
 
 function context() {
@@ -108,6 +110,7 @@ function context() {
 		messageId: original.id,
 		controller: original,
 		volume: 40,
+		repeatMode: 'off',
 		pause: vi.fn().mockResolvedValue(undefined),
 		resume: vi.fn().mockResolvedValue(undefined),
 		setVolume: vi.fn()
@@ -147,15 +150,47 @@ describe('controller button', () => {
 		expect(mocks.redraw).toHaveBeenCalledTimes(1);
 	});
 
-	it('더 보기는 음성 채널 밖에서도 나만 보이는 메뉴를 열어요', async () => {
+	it('더 보기는 음성 채널 밖에서도 나만 보이는 화면을 열어요', async () => {
 		const { edit, interaction, handler } = context();
 		interaction.member.voice.channelId = null as never;
 		queued.override = [{}, {}];
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'more' });
 		const [reply] = interaction.reply.mock.calls[0]!;
 		expect(reply.flags).toContain(MessageFlags.Ephemeral);
-		expect(JSON.stringify(reply.components[0].toJSON())).toContain('대기열 섞기');
+		expect(JSON.stringify(reply.components[0].toJSON())).toContain('섞기');
 		expect(edit).not.toHaveBeenCalled();
+	});
+
+	it('더 보기에서 반복과 자동재생은 그 화면에서 바로 바뀌고 화면을 닫지 않아요', async () => {
+		const { interaction, player, handler } = context();
+		const deleteMessage = vi.fn(async () => undefined);
+		Object.assign(interaction, { webhook: { deleteMessage } });
+		interaction.message.flags.has.mockReturnValue(true);
+		queued.override = [];
+		mocks.setRepeat.mockImplementation(async (_actor: unknown, mode: string) => {
+			Object.assign(player, { repeatMode: mode });
+			return { mode };
+		});
+		const shown = () => JSON.stringify(interaction.editReply.mock.lastCall![0].components[0].toJSON());
+
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'morePick', choice: 'repeat' });
+		expect(mocks.setRepeat).toHaveBeenCalledExactlyOnceWith(actor, 'queue');
+		expect(shown()).toContain('전체 곡 반복');
+
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'morePick', choice: 'autoplay' });
+		expect(shown()).toContain('자동재생 켜짐');
+		expect(mocks.updateController).toHaveBeenCalledTimes(2);
+		expect(deleteMessage).not.toHaveBeenCalled();
+	});
+
+	it('더 보기에서 다른 화면을 열면 더 보기는 닫아요', async () => {
+		const { interaction, player, handler } = context();
+		const deleteMessage = vi.fn(async () => undefined);
+		Object.assign(interaction, { webhook: { deleteMessage } });
+		interaction.message.flags.has.mockReturnValue(true);
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'morePick', choice: 'filter' });
+		expect(mocks.openScreen).toHaveBeenCalledExactlyOnceWith(interaction, 'filter', player);
+		expect(deleteMessage).toHaveBeenCalledExactlyOnceWith('controller');
 	});
 
 	it('나만 보이는 메시지에서 누르면 그 메시지가 아니라 플레이어를 다시 그려요', async () => {

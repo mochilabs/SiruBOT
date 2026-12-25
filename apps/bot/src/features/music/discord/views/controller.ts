@@ -145,9 +145,7 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 			withFixedIds(soundRow(player, current, autoplay), PINNED_ROW_IDS.sound)
 		);
 		if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, PINNED_ROW_IDS.chapter));
-		container.addActionRowComponents(
-			withFixedIds(playerMenuRow({ pinned, canShuffle: queued.length >= 2, autoplay, repeatMode: player.repeatMode }), PINNED_ROW_IDS.menu)
-		);
+		container.addActionRowComponents(withFixedIds(playerMenuRow(), PINNED_ROW_IDS.menu));
 		container.addActionRowComponents(withFixedIds(pinnedQueueRow(player, queued.length), PINNED_ROW_IDS.queue));
 	} else {
 		container.addActionRowComponents(playbackRow(player, iconButton(controllerId.encode('more'), emoji('tools'))));

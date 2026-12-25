@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import type { PanelLyricFrame } from '../../lavalink/player/lyricCues.ts';
 import { chapterWindow, controllerView } from './controller.ts';
-import { playerMenuRow, type PlayerMenuState } from './playerMenu.ts';
+import { morePanel, type MorePanelState } from './playerMenu.ts';
 import { autoplayEmoji } from './related.ts';
 import { repeatEmoji } from './repeat.ts';
 import { controllerId } from '../customIds.ts';
@@ -142,17 +142,15 @@ describe('controllerView action rows', () => {
 		mocks.dashboardUrl = null;
 	});
 
-	it('버튼에서 빠진 일은 일반 패널에서 여는 더 보기 메뉴에만 넣어요', () => {
-		const choices = (state: Partial<PlayerMenuState>) =>
-			playerMenuRow({ pinned: false, canShuffle: true, autoplay: false, repeatMode: 'off', ...state }).toJSON().components[0]!.options;
-		const values = (state: Partial<PlayerMenuState>) => choices(state).map((option) => option.value);
-		for (const inline of ['favorite', 'shuffle', 'autoplay', 'repeat:queue']) expect(values({ pinned: true })).not.toContain(inline);
-		expect(values({})).toEqual(expect.arrayContaining(['favorite', 'shuffle', 'autoplay', 'volume']));
-		expect(choices({ autoplay: true }).find((option) => option.value === 'autoplay')?.label).toBe('추천 곡 자동재생 끄기');
-		expect(values({ canShuffle: false })).not.toContain('shuffle');
-		const repeats = (repeatMode: PlayerMenuState['repeatMode']) => values({ repeatMode }).filter((value) => value.startsWith('repeat:'));
-		expect(repeats('off')).toEqual(['repeat:queue', 'repeat:track']);
-		expect(repeats('track')).toEqual(['repeat:queue', 'repeat:off']);
+	it('더 보기 화면은 한 번만 누르면 되는 버튼이고, 켜고 끄는 버튼은 지금 상태를 보여줘요', () => {
+		const buttons = (state: Partial<MorePanelState>) =>
+			actionRows(
+				morePanel({ canShuffle: true, autoplay: false, repeatMode: 'off', ...state }).toJSON() as unknown as PlainComponent
+			).flat() as Array<PlainComponent & { label: string; disabled?: boolean }>;
+		const labels = (state: Partial<MorePanelState>) => buttons(state).map((button) => button.label);
+		expect(labels({})).toEqual(['가사', '담기', '추천 곡', '볼륨', '필터', '최근 곡', '시간 이동', '섞기', '반복 꺼짐', '자동재생 꺼짐']);
+		expect(labels({ repeatMode: 'track', autoplay: true }).slice(-2)).toEqual(['한 곡 반복', '자동재생 켜짐']);
+		expect(buttons({ canShuffle: false }).find((button) => button.label === '섞기')?.disabled).toBe(true);
 	});
 
 	it('챕터가 있으면 챕터 행을 추가한다', () => {

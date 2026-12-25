@@ -9,10 +9,12 @@ import type { RepeatMode, Track } from 'lavalink-client';
 import { stop, stopConfirmation, STOP_CONFIRM_MIN_QUEUED } from '../views/stop.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
-import { updateControllerOrFail } from '../utils/controllerRefresh.ts';
+import { closeEphemeralMenu, updateControllerOrFail } from '../utils/controllerRefresh.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 import { chapterSelectRow } from '../views/controller.ts';
-import { playerMenuRow } from '../views/playerMenu.ts';
+import { morePanel } from '../views/playerMenu.ts';
+import { nextRepeatMode } from '../views/repeat.ts';
+import { openPlayerScreen } from '../utils/playerScreens.ts';
 import { paused, resumed } from '../views/pause.ts';
 import { currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
@@ -25,6 +27,7 @@ import { actorFromMember } from '../../application/actor.ts';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from '@sirubot/utils/playerLimits';
 
 type ControllerButtonId = NonNullable<ReturnType<typeof controllerId.decode>>;
+type MoreChoice = Extract<ControllerButtonId, { action: 'morePick' }>['choice'];
 
 export default class ControllerButtonHandler extends InteractionHandler {
 	public constructor(ctx: InteractionHandler.LoaderContext, options: InteractionHandler.Options) {
@@ -64,8 +67,9 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		'shuffle',
 		'undoShuffle',
 		'autoplay',
-		// 권한은 메뉴에서 고를 때 메뉴 핸들러가 확인해요.
+		// 권한은 더 보기에서 고른 화면을 열 때 확인해요.
 		'more',
+		'morePick',
 		'chapterMenu'
 	]);
 
@@ -110,6 +114,9 @@ export default class ControllerButtonHandler extends InteractionHandler {
 				break;
 			case 'more':
 				await this.handleMore(interaction, player);
+				break;
+			case 'morePick':
+				await this.handleMorePick(interaction, player, decoded.choice);
 				break;
 			case 'chapterMenu':
 				await this.handleChapterMenu(interaction, player);
@@ -289,16 +296,41 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	private async handleMore(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
 		const { related } = await this.container.guildService.getGuild(interaction.guildId);
 		await interaction.reply({
-			components: [
-				playerMenuRow({
-					pinned: false,
-					canShuffle: getUserQueuedTracks(player).length >= 2,
-					autoplay: related,
-					repeatMode: player.repeatMode
-				})
-			],
+			components: [this.morePanel(player, related)],
 			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
 		});
+	}
+
+	private morePanel(player: CustomPlayer, autoplay: boolean): ContainerBuilder {
+		return morePanel({ canShuffle: getUserQueuedTracks(player).length >= 2, autoplay, repeatMode: player.repeatMode });
+	}
+
+	/** 켜고 끄는 버튼은 화면에 상태가 보여서 그 자리에서 바꾸고, 나머지는 새 화면을 연 뒤 이 화면을 닫아요. */
+	private async handleMorePick(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, choice: MoreChoice) {
+		if (choice === 'repeat' || choice === 'autoplay') {
+			await interaction.deferUpdate();
+			await this.toggleInMorePanel(interaction, player, choice);
+			return;
+		}
+		try {
+			if (choice === 'shuffle') await this.handleShuffle(interaction, player);
+			else await openPlayerScreen(interaction, choice, player);
+		} finally {
+			await closeEphemeralMenu(interaction);
+		}
+	}
+
+	private async toggleInMorePanel(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, choice: 'repeat' | 'autoplay') {
+		const actor = actorFromMember(interaction.member);
+		let autoplay: boolean;
+		if (choice === 'autoplay') {
+			autoplay = (await this.container.music.setAutoplay(actor)).enabled;
+		} else {
+			await this.container.music.setRepeat(actor, nextRepeatMode(player.repeatMode));
+			autoplay = (await this.container.guildService.getGuild(interaction.guildId)).related;
+		}
+		await interaction.editReply({ components: [this.morePanel(player, autoplay)], flags: [MessageFlags.IsComponentsV2] });
+		await updateControllerOrFail(interaction, player);
 	}
 
 	private async handleChapterMenu(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {

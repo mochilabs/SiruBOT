@@ -1,6 +1,6 @@
 import { UserError, container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { MessageFlags, type RepliableInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type RepliableInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import { josa } from '../../../../lib/josa.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { actorFromMember } from '../../application/actor.ts';
@@ -9,7 +9,7 @@ import { assertMusicChannel, ensurePlayable } from './playGate.ts';
 
 const RECENT_TRACK_LIMIT = 15;
 
-export async function openRecentTracks(interaction: StringSelectMenuInteraction<'cached'>) {
+export async function openRecentTracks(interaction: ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>) {
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 	const recent = await container.trackService.getRecentGuildTracks(interaction.guildId, RECENT_TRACK_LIMIT);
 	await interaction.editReply({

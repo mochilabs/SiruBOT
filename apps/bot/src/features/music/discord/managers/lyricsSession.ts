@@ -2,6 +2,7 @@ import { container, UserError } from '@sapphire/framework';
 import { emoji, resolveYouTubeVideoId } from '@sirubot/utils';
 import {
 	MessageFlags,
+	type ButtonInteraction,
 	type ChatInputCommandInteraction,
 	type MessageComponentInteraction,
 	type ModalSubmitInteraction,
@@ -17,7 +18,8 @@ import { type ComponentSession, createComponentSession } from '../../../../lib/c
 import { errorView } from '../../../../lib/errorView.ts';
 import { inFreshGuildTheme } from '../../../../lib/guildThemeScope.ts';
 
-export type LyricsInteraction = ChatInputCommandInteraction<'cached'> | StringSelectMenuInteraction<'cached'> | ModalSubmitInteraction<'cached'>;
+export type LyricsInteraction =
+	ChatInputCommandInteraction<'cached'> | ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'> | ModalSubmitInteraction<'cached'>;
 
 /** deferReply를 마친 상호작용의 답장에 가사를 보여줘요. 검색어가 없으면 지금 곡을 찾아요. */
 export async function openLyrics(interaction: LyricsInteraction, searchQuery: string | null = null): Promise<void> {
