@@ -26,7 +26,7 @@ import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import type { LyricSlot } from '../../lavalink/player/lyricCues.ts';
 import { nowPlayingTrack } from '../../lavalink/player/nowPlaying.ts';
 import { chapterPickValue, currentChapterIndex } from '../../lavalink/player/chapters.ts';
-import { webPlayerButton } from '../../../../lib/dashboardLink.ts';
+import { webPlayerUrl } from '../../../../lib/dashboardLink.ts';
 import { fitName, fitWidth, lineNumber, textWidth, truncateText } from '../../../../lib/text.ts';
 
 const MAX_TRACK_URL_LENGTH = 70;
@@ -43,7 +43,7 @@ const CARD_UP_NEXT_LIMIT = 3;
  * 버튼과 메뉴 줄마다 정해 둔 컴포넌트 ID예요. 비워 두면 디스코드가 앞에서부터 번호를 매겨서,
  * 가사 칸이 생길 때 아래 버튼과 메뉴의 번호가 모두 밀려요.
  */
-const ROW_IDS = { playback: 100, sound: 110, chapter: 120, menu: 130, queue: 140, queuePick: 150, bottom: 160 };
+const ROW_IDS = { playback: 100, sound: 110, chapter: 120, menu: 130, queue: 140, queuePick: 150, pager: 160 };
 
 /** 디스코드 셀렉트 메뉴 옵션 상한 */
 const CHAPTER_OPTION_LIMIT = 25;
@@ -173,8 +173,10 @@ function addPinnedRows(container: ContainerBuilder, player: CustomPlayer, curren
 		withFixedIds(playerMenuRow(), ROW_IDS.menu),
 		withFixedIds(queuePickRow(player, shown, start), ROW_IDS.queuePick)
 	);
-	const bottomRow = pinnedBottomRow(player, page, pages);
-	if (bottomRow) container.addActionRowComponents(withFixedIds(bottomRow, ROW_IDS.bottom));
+	if (pages > 1) container.addActionRowComponents(withFixedIds(queuePagerRow(page, pages), ROW_IDS.pager));
+	// 버튼으로 두면 조작 버튼보다 눈에 띄어서, 맨 아래에 작은 글자 링크로 둬요.
+	const webPlayer = webPlayerUrl(player.guildId);
+	if (webPlayer) container.addTextDisplayComponents(textDisplay(`-# ${emoji('globe')} [대시보드에서 보기](${webPlayer})`));
 }
 
 const upNextSection = (text: string, count: number) =>
@@ -259,15 +261,14 @@ function soundRow(player: CustomPlayer, current: Track | null, autoplay: boolean
 	);
 }
 
-/** 대시보드 버튼은 늘 떠 있는 고정 패널에만 하나 둬요. 좁은 휴대폰에서 줄이 넘쳐도 쪽 버튼 셋이 붙어 있게 맨 뒤에 놓아요. */
-function pinnedBottomRow(player: CustomPlayer, page: number, pages: number): ActionRowBuilder<ButtonBuilder> | null {
-	const webPlayer = webPlayerButton(player.guildId, '대시보드')?.setEmoji(emoji('globe'));
-	const button = (customId: string, label: string) => new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(ButtonStyle.Secondary);
-	const turn = (target: number, label: string) =>
-		button(controllerId.encode('queuePage', { page: target }), label).setDisabled(target < 1 || target > pages);
-	const turns = [turn(page - 1, '<'), button(controllerId.encode('queuePageOpen'), `${page}/${pages}`), turn(page + 1, '>')];
-	const buttons = [...(pages > 1 ? turns : []), ...(webPlayer ? [webPlayer] : [])];
-	return buttons.length > 0 ? new ActionRowBuilder<ButtonBuilder>().addComponents(buttons) : null;
+function queuePagerRow(page: number, pages: number): ActionRowBuilder<ButtonBuilder> {
+	const turn = (target: number, icon: string) =>
+		iconButton(controllerId.encode('queuePage', { page: target }), icon).setDisabled(target < 1 || target > pages);
+	const position = new ButtonBuilder()
+		.setCustomId(controllerId.encode('queuePageOpen'))
+		.setLabel(`${page}/${pages}`)
+		.setStyle(ButtonStyle.Secondary);
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(turn(page - 1, emoji('page_prev')), position, turn(page + 1, emoji('page_next')));
 }
 
 /** 누가 신청했거나 왜 나오는 곡인지, 어느 채널에서 나오는지예요. */

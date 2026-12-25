@@ -70,6 +70,8 @@ const APP_EMOJI_FALLBACKS = {
 	music_note: '🎵',
 	music_notes: '🎶',
 	music_off: '🚫',
+	page_next: '➡️',
+	page_prev: '⬅️',
 	palette: '🎨',
 	party: '🎉',
 	people: '👥',

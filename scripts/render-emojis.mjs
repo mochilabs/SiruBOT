@@ -152,6 +152,9 @@ const DRAWN_ICONS = {
     '<circle cx="6.5" cy="17.5" r="4"/>',
     path("M16.8 14.6l5 5M21.8 14.6l-5 5"),
   ],
+  // 곡을 넘기는 arrow_back, arrow_forward와 헷갈리지 않게 세로줄도 삼각형도 없이 꺾인 선만 굵게 그려요.
+  page_prev: () => [path("M15.6 4.2L7.8 12l7.8 7.8", 'stroke-width="3.4"')],
+  page_next: () => [path("M8.4 4.2L16.2 12l-7.8 7.8", 'stroke-width="3.4"')],
   status_on: (accent) => [dot(accent)],
   status_wait: (accent) => [dot(accent), path("M8 12h.01M12 12h.01M16 12h.01", 'stroke="#3b2800" stroke-width="2.7"')],
   status_error: (accent) => [dot(accent), path("M9.3 9.3l5.4 5.4M14.7 9.3l-5.4 5.4", 'stroke="#fff"')],

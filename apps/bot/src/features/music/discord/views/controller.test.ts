@@ -162,9 +162,9 @@ describe('controllerView action rows', () => {
 		expect(first.text[0]).toBe('-# arrow_forward **다음 곡**');
 		expect(first.text.slice(1)).toEqual([1, 2, 3, 4, 5].map((number) => `-# ${number}\\. 노래${number}`));
 		expect(first.pages).toMatchObject([
-			{ custom_id: 'controller:v1:queuePage:0', label: '<', disabled: true },
+			{ custom_id: 'controller:v1:queuePage:0', emoji: { name: 'page_prev' }, disabled: true },
 			{ custom_id: 'controller:v1:queuePageOpen', label: '1/2' },
-			{ custom_id: 'controller:v1:queuePage:2', label: '>', disabled: false }
+			{ custom_id: 'controller:v1:queuePage:2', emoji: { name: 'page_next' }, disabled: false }
 		]);
 
 		const second = view({ page: 2, trackIdentifier: 'track-a' });
@@ -299,13 +299,11 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(collectTexts(card([TRACK, recommended('추천1')])).join('\n')).not.toContain('추천');
 	});
 
-	it('대시보드 버튼은 주소가 있을 때만, 쪽 버튼 뒤에 나와요', () => {
-		const labels = () => actionRows(controllerJson()).slice(4).flat() as Array<PlainComponent & { url?: string; label?: string }>;
-		expect(labels()).toEqual([]);
+	it('대시보드는 주소가 있을 때만 고정 패널 맨 아래에 작은 글자 링크로 나와요', () => {
+		expect(collectTexts(controllerJson()).join('\n')).not.toContain('대시보드');
 		mocks.dashboardUrl = DASHBOARD;
-		expect(labels()).toMatchObject([{ url: `${DASHBOARD}/player/guild-1` }]);
-		mocks.queued.mockReturnValue(Array.from({ length: 6 }, () => TRACK));
-		expect(labels().map((button) => button.label)).toEqual(['<', '1/2', '>', '대시보드']);
+		expect(controllerJson().components!.at(-1)).toMatchObject({ content: `-# globe [대시보드에서 보기](${DASHBOARD}/player/guild-1)` });
+		expect(collectTexts(controllerJson({ pinned: false })).join('\n')).not.toContain('대시보드');
 		mocks.dashboardUrl = null;
 	});
 
