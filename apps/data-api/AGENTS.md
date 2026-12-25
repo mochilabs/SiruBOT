@@ -26,7 +26,7 @@ Repo-wide rules live in the root `AGENTS.md`. Paths are relative to `apps/data-a
 ## Run and test
 
 - Start: `yarn workspace @sirubot/data-api build && yarn workspace @sirubot/data-api start`. Port 3002. Only `DATA_API_AUTH_KEY` (or `AUTH_KEY`) is required; without Redis the cache falls back to process memory and the hubs cannot reach a bot.
-- Health: `GET /api/health`, the only unauthenticated path. `GET /dashboard` is a built-in status page and needs the key.
+- Health: `GET /api/health`. It and the `GET /dashboard` HTML shell are the only unauthenticated paths; the status page asks for the key to read `/v1/status`.
 - Calls need `Authorization: <raw key>`.
 - Single test: `yarn workspace @sirubot/data-api test src/routes/common.test.ts`.
 - Lyrics coverage: `yarn workspace @sirubot/data-api measure:lyrics` (100 most played tracks from `DATABASE_URL`, or `--file=tracks.json`). It calls the real providers and never touches the cache. Changing `lyricsMatch.ts` or `artistAliases.ts` needs a new `MATCH_RULES_VERSION` in `providers/lyrics.ts`.

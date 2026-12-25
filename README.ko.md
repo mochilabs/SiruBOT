@@ -95,7 +95,7 @@ graph LR
 
 ### 준비물
 
-- Node.js 22 이상, 그리고 Yarn 4.12를 위한 Corepack 활성화 (`corepack enable`)
+- Node.js 22 이상, 그리고 Yarn 4.19를 위한 Corepack 활성화 (`corepack enable`)
 - PostgreSQL과 Redis
 - [Lavalink](https://lavalink.dev) v4 노드
 - 봇 토큰이 있는 디스코드 애플리케이션
