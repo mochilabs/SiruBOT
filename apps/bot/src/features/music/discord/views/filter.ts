@@ -100,9 +100,3 @@ export function filterView({ state, presetOwner }: { state: PlayerFilterState; p
 
 	return containerComponent;
 }
-
-export function filterApplied({ state }: { state: PlayerFilterState }) {
-	const active = describeFilterState(state);
-	const content = active ? `${emoji('spectrum')} 필터 적용: **${active}**` : `${emoji('repeat')} 모든 필터를 해제했어요.`;
-	return createContainer().addTextDisplayComponents(new TextDisplayBuilder().setContent(content));
-}

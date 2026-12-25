@@ -6,7 +6,15 @@ import { PIECE_ROOTS } from './pieceRoots.ts';
 
 export const SRC_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STORES = ['commands', 'listeners', 'interaction-handlers', 'preconditions'] as const;
-const PIECE_BASES = new Set(['Command', 'Subcommand', 'Listener', 'InteractionHandler', 'Precondition', 'AllFlowsPrecondition']);
+const PIECE_BASES = new Set([
+	'Command',
+	'MusicActionCommand',
+	'Subcommand',
+	'Listener',
+	'InteractionHandler',
+	'Precondition',
+	'AllFlowsPrecondition'
+]);
 
 export interface Piece {
 	key: string;
