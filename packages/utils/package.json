@@ -152,6 +152,11 @@
             "import": "./dist/advisoryLock.js",
             "require": "./dist/advisoryLock.cjs"
         },
+        "./playlistImport": {
+            "types": "./dist/playlistImport.d.ts",
+            "import": "./dist/playlistImport.js",
+            "require": "./dist/playlistImport.cjs"
+        },
         "./playlistPositions": {
             "types": "./dist/playlistPositions.d.ts",
             "import": "./dist/playlistPositions.js",

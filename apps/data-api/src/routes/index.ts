@@ -23,6 +23,7 @@ import { registerCacheProviderRoutes } from './cache-providers.ts';
 import { registerRenderRoutes } from './render.ts';
 import { registerAiRoutes } from './ai.ts';
 import { registerPlayerRoutes } from './player.ts';
+import { registerPlaylistImportRoutes } from './playlist-import.ts';
 import { registerGuildDataRoutes } from './guild-data.ts';
 import { registerStorageProxyRoutes } from './storage.ts';
 import { registerTtsRoutes } from './tts.ts';
@@ -87,6 +88,7 @@ export async function registerRoutes(fastify: FastifyInstance, deps: RouteDeps):
 	registerRenderRoutes(fastify, { nowPlayingProgressStepMs: deps.nowPlayingProgressStepMs });
 	registerAiRoutes(fastify, deps);
 	registerPlayerRoutes(fastify, deps);
+	registerPlaylistImportRoutes(fastify);
 	registerGuildDataRoutes(fastify);
 	registerStorageProxyRoutes(fastify, { storageUrl: deps.storageUrl, storageAuthKey: deps.storageAuthKey, keys: deps.transcriptKeys });
 	registerDataRetentionRoutes(fastify, deps.guildPurge);

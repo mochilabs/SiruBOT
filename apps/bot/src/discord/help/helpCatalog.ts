@@ -72,7 +72,7 @@ export const HELP_SECTIONS: Record<HelpSectionId, HelpSection> = {
 			{ commands: ['volume', 'repeat'], text: '소리 크기와 반복을 바꿔요.' },
 			{ commands: ['lyrics', 'filter', 'seek'], text: '가사를 보고, 효과를 고르고, 원하는 시간으로 가요.' },
 			{ commands: ['queue'], text: '다음에 나올 곡을 보고 바꿔요.' },
-			{ commands: ['playlist'], text: '모아 둔 곡과 즐겨찾기를 열어요.' }
+			{ commands: ['playlist'], text: '모아 둔 곡과 즐겨찾기를 열어요. YouTube나 Spotify 목록도 가져와요.' }
 		],
 		note: (ctx) =>
 			ctx.available.has('Play This') || ctx.available.has('play this')

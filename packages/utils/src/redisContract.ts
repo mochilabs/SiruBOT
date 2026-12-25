@@ -7,6 +7,7 @@ import { jtcSetupRequestSchema, jtcSetupResponseSchema } from './jtcSetup.js';
 import { giveawayManageRequestSchema, giveawayManageResponseSchema } from './giveawayManage.js';
 import { panelPostRequestSchema, panelPostResponseSchema } from './panelPost.js';
 import { playerStateSchema } from './playerState.js';
+import { playlistImportRequestSchema, playlistImportResponseSchema } from './playlistImportContract.js';
 import { playerWebRequestBaseSchema, playerWebResponseSchema } from './playerWeb.js';
 import {
 	BOT_ADMIN_REQUEST_CHANNEL,
@@ -29,6 +30,8 @@ import {
 	PLAYER_STATE_CHANNEL_PREFIX,
 	PLAYER_WEB_REQUEST_CHANNEL,
 	PLAYER_WEB_RESPONSE_CHANNEL,
+	PLAYLIST_IMPORT_REQUEST_CHANNEL,
+	PLAYLIST_IMPORT_RESPONSE_CHANNEL,
 	ROLE_VALIDATION_REQUEST_CHANNEL,
 	ROLE_VALIDATION_RESPONSE_CHANNEL,
 	SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL,
@@ -170,6 +173,14 @@ export const playerWebRpc = defineRedisRpc({
 	responseChannel: PLAYER_WEB_RESPONSE_CHANNEL,
 	requestSchema: playerWebRequestBaseSchema.loose(),
 	responseSchema: playerWebResponseSchema
+});
+
+export const playlistImportRpc = defineRedisRpc({
+	name: '플레이리스트 가져오기',
+	requestChannel: PLAYLIST_IMPORT_REQUEST_CHANNEL,
+	responseChannel: PLAYLIST_IMPORT_RESPONSE_CHANNEL,
+	requestSchema: playlistImportRequestSchema,
+	responseSchema: playlistImportResponseSchema
 });
 
 export const jtcSetupRpc = defineRedisRpc({

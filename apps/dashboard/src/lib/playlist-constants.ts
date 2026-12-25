@@ -1,6 +1,4 @@
-export const MAX_PLAYLISTS_PER_USER = 100;
-
-export const MAX_TRACKS_PER_PLAYLIST = 10_000;
+export { MAX_PLAYLISTS_PER_USER, MAX_TRACKS_PER_PLAYLIST } from "@sirubot/utils/playlistImport";
 
 export const MAX_PLAYLIST_DESCRIPTION_LENGTH = 500;
 

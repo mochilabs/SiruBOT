@@ -6,6 +6,8 @@ import { AppError } from '../../../lib/appError.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import type { GuildService } from '../../../services/guildService.ts';
 import { MUSIC_SEARCH_MESSAGES, type PlaySearchOutcome } from './play.ts';
+import type { PlaylistLink } from '@sirubot/utils/playlistImport';
+import { PLAYLIST_IMPORT_MESSAGES, type LoadedPlaylist } from './playlistImport.ts';
 import { assertSafeMusicQuery } from './queryGuard.ts';
 import { isRelatedTrack, removeStaleRelatedTracks } from '../lavalink/autoPlayRelated.ts';
 import { cancelPendingInvalidate, notifyQueueMutated } from '../lavalink/queue/queueWrapper.ts';
@@ -24,6 +26,31 @@ export interface AudioServiceDeps {
 	getMixerService: () => MixerService;
 	getPanelChannel?: (guildId: string) => Promise<string | null>;
 	lavalink: LavalinkDeps;
+}
+
+/** A long list is fetched page by page, so it gets more time than a search. */
+const PLAYLIST_LOAD_TIMEOUT_MS = 25_000;
+
+/** Track and playlist fields this file reads from Lavalink's `GET /v4/loadtracks` answer. */
+interface RawPlaylistLoad {
+	loadType?: string;
+	data?: {
+		info?: { name?: string | null };
+		pluginInfo?: { totalTracks?: unknown };
+		tracks?: {
+			info?: {
+				identifier?: string;
+				title?: string;
+				author?: string;
+				length?: number;
+				isStream?: boolean;
+				uri?: string | null;
+				artworkUrl?: string | null;
+				isrc?: string | null;
+				sourceName?: string;
+			};
+		}[];
+	};
 }
 
 type SearchedTrack = Track | UnresolvedTrack;
@@ -149,6 +176,51 @@ export class AudioService {
 		if (!node) throw new AppError('unavailable', MUSIC_SEARCH_MESSAGES.noNode(), { ephemeral: true });
 		const searchRes = await node.search({ query, source: platform }, requester);
 		return toSearchOutcome(searchRes, { query, platform });
+	}
+
+	/**
+	 * Reads the raw answer instead of `node.search`: that drops `totalTracks` and rejects tracks without an encoded string.
+	 * Returns null when the node found no such playlist.
+	 */
+	public async loadPlaylist(link: PlaylistLink): Promise<LoadedPlaylist | null> {
+		const connected = [...this.deps.getAudio().nodeManager.nodes.values()].filter((node) => node.connected);
+		if (!connected.length) throw new AppError('unavailable', MUSIC_SEARCH_MESSAGES.noNode());
+		const node = connected.find((candidate) => candidate.info?.sourceManagers?.includes(link.source));
+		if (!node) throw new AppError('not_found', PLAYLIST_IMPORT_MESSAGES.unsupported(link.source), { code: 'source_unsupported' });
+
+		const raw = (await node
+			.request(`/loadtracks?identifier=${encodeURIComponent(link.url)}`, (options) => {
+				options.signal = AbortSignal.timeout(PLAYLIST_LOAD_TIMEOUT_MS);
+			})
+			.catch((error: unknown) => {
+				this.deps.logger.warn(
+					`[audio] 플레이리스트 불러오기 실패 (${link.source}): ${error instanceof Error ? error.message : String(error)}`
+				);
+				throw new AppError('unavailable', PLAYLIST_IMPORT_MESSAGES.loadFailed(), { cause: error });
+			})) as RawPlaylistLoad | undefined;
+
+		if (raw?.loadType !== 'playlist') {
+			if (raw?.loadType === 'error') this.deps.logger.warn(`[audio] 플레이리스트를 읽지 못했어요 (${link.source} ${link.kind})`);
+			return null;
+		}
+		const tracks = raw.data?.tracks ?? [];
+		const total = raw.data?.pluginInfo?.totalTracks;
+		return {
+			name: raw.data?.info?.name ?? '',
+			tracks: tracks.map(({ info = {} }) => ({
+				info: {
+					identifier: info.identifier,
+					title: info.title,
+					author: info.author,
+					duration: info.isStream ? 0 : info.length,
+					uri: info.uri ?? undefined,
+					artworkUrl: info.artworkUrl ?? null,
+					isrc: info.isrc ?? null,
+					sourceName: info.sourceName
+				}
+			})) as LoadedPlaylist['tracks'],
+			total: typeof total === 'number' && total > tracks.length ? total : tracks.length
+		};
 	}
 
 	private findConnectedNode() {

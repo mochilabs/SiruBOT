@@ -10,6 +10,7 @@ import {
 	type ModalSubmitInteraction
 } from 'discord.js';
 import { createContainer, emoji } from '@sirubot/utils';
+import { PLAYLIST_IMPORT_LINK_MAX_LENGTH, playlistImportNotes, type PlaylistImportResult } from '@sirubot/utils/playlistImport';
 import { libraryId } from '../customIds.ts';
 import { FAVORITES_PLAYLIST_NAME, type PlaylistService } from '../../application/playlistService.ts';
 import { commandCode } from '../../../../lib/commandMention.ts';
@@ -32,7 +33,7 @@ export const libraryPageCount = (state: LibraryState, itemCount: number): number
 	Math.max(1, Math.ceil(itemCount / (state.kind === 'list' ? LIST_PAGE_SIZE : TRACK_PAGE_SIZE)));
 
 const label = (text: string, limit = 80) => escapeMarkdown(truncateText(text, limit));
-type ButtonAction = 'prev' | 'next' | 'create' | 'add' | 'home' | 'delete' | 'cancel' | 'confirm' | 'play';
+type ButtonAction = 'prev' | 'next' | 'create' | 'add' | 'import' | 'home' | 'delete' | 'cancel' | 'confirm' | 'play';
 
 export function playlistLibraryView(id: string, state: LibraryState, playlists: Playlist[], detail: Detail | null, feedback = '') {
 	const view = createContainer();
@@ -83,7 +84,9 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 				)
 			);
 		}
-		view.addActionRowComponents(buttons(button('create', '새 플레이리스트').setEmoji(emoji('folder'))));
+		view.addActionRowComponents(
+			buttons(button('create', '새 플레이리스트').setEmoji(emoji('folder')), button('import', '링크로 가져오기').setEmoji(emoji('link')))
+		);
 		addPager(page, pages);
 		return view;
 	}
@@ -137,7 +140,8 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 	}
 	const actions = [
 		button('play', '대기열에 추가', ButtonStyle.Primary).setEmoji(emoji('play')).setDisabled(!tracks.length),
-		button('add', '곡 추가').setEmoji(emoji('inbox_tray'))
+		button('add', '곡 추가').setEmoji(emoji('inbox_tray')),
+		button('import', '링크로 가져오기').setEmoji(emoji('link'))
 	];
 	if (playlist.name !== FAVORITES_PLAYLIST_NAME) actions.push(button('delete', '목록 지우기', ButtonStyle.Danger));
 	view.addActionRowComponents(buttons(...actions, button('home', '보관함으로')));
@@ -190,4 +194,31 @@ export function playlistAddModal(formId: string): ModalBuilder {
 					.setMaxLength(500)
 			)
 		);
+}
+
+export function playlistImportModal(formId: string, toExisting: boolean): ModalBuilder {
+	return new ModalBuilder()
+		.setCustomId(formId)
+		.setTitle(toExisting ? '이 플레이리스트로 가져오기' : '새 플레이리스트로 가져오기')
+		.addComponents(
+			inputRow(
+				new TextInputBuilder()
+					.setCustomId(libraryId.encode('formValue'))
+					.setLabel('YouTube나 Spotify 플레이리스트 주소')
+					.setPlaceholder('공개된 목록의 공유 링크를 붙여 넣어 주세요')
+					.setStyle(TextInputStyle.Short)
+					.setMaxLength(PLAYLIST_IMPORT_LINK_MAX_LENGTH)
+			)
+		);
+}
+
+export function playlistImportFeedback(result: PlaylistImportResult): string {
+	const name = `**${label(result.playlistName)}**`;
+	const count = `${result.added.toLocaleString('ko-KR')}곡`;
+	const headline = result.created
+		? `${name} 플레이리스트를 만들고 ${count}을 담았어요.`
+		: result.added
+			? `${count}을 담았어요.`
+			: '새로 담은 곡이 없어요.';
+	return [`${emoji(result.added ? 'success' : 'info')} ${headline}`, ...playlistImportNotes(result)].join('\n');
 }
