@@ -138,7 +138,7 @@ describe('settings 뷰: 음악 하위 이동', () => {
 	it('첫 화면은 켠 것과 끈 것을 나눠 보여줘요', () => {
 		const text = JSON.stringify(settingsView(GUILD, 'main', { rolePanelCount: 2, ticketPanelChannelId: '9' }));
 		expect(text).toContain('🟢 **켜짐**, DJ 역할 <@&123>');
-		expect(text).toContain('🔴 **꺼짐**, AI 채팅, 고정 패널, 카운팅, 임시 음성');
+		expect(text).toContain('⚪ **꺼짐**, AI 채팅, 고정 패널, 카운팅, 임시 음성');
 		expect(text).toContain('역할 패널 2개');
 	});
 

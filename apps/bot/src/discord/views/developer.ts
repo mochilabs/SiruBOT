@@ -71,7 +71,7 @@ function pageButtons(action: 'emojiList' | 'voices', current: number, last: numb
 }
 
 function nodeLines({ id, address, connected, stats }: DeveloperNode): string[] {
-	const name = `${connected ? '🟢' : '🔴'} **노드 ${id}**`;
+	const name = `${emoji(connected ? 'status_on' : 'status_error')} **노드 ${id}**`;
 	if (!stats) return [name, `-# ${address}`];
 	return [
 		`${name}, 플레이어 ${stats.playing}/${stats.players}, CPU ${(stats.cpu * 100).toFixed(1)}%`,
@@ -79,12 +79,16 @@ function nodeLines({ id, address, connected, stats }: DeveloperNode): string[] {
 	];
 }
 
-const SHARD_MARKS: Record<DeveloperShard['state'], string> = { ready: '🟢', connecting: '🟡', disconnected: '🔴' };
+const SHARD_ICONS: Record<DeveloperShard['state'], AppEmojiFallbackKey> = {
+	ready: 'status_on',
+	connecting: 'status_wait',
+	disconnected: 'status_error'
+};
 const SHARD_NOTES: Record<DeveloperShard['state'], string> = { ready: '', connecting: ', 연결하는 중', disconnected: ', 연결 끊김' };
 
 function shardLine({ id, state, guilds, ping }: DeveloperShard): string {
 	const latency = ping >= 0 ? `${ping}ms` : '지연 시간 재는 중';
-	return `${SHARD_MARKS[state]} **샤드 ${id}**, 서버 ${guilds.toLocaleString()}개, ${latency}${SHARD_NOTES[state]}`;
+	return `${emoji(SHARD_ICONS[state])} **샤드 ${id}**, 서버 ${guilds.toLocaleString()}개, ${latency}${SHARD_NOTES[state]}`;
 }
 
 export function developerMenuView(status: DeveloperStatus): ContainerBuilder {
@@ -92,7 +96,7 @@ export function developerMenuView(status: DeveloperStatus): ContainerBuilder {
 	const lines = [
 		`### ${emoji('tools')} 개발자 메뉴`,
 		[`버전 ${status.version}`, `명령어 ${status.commands}개`, ...emojis].join(', '),
-		...(status.nodes.length > 0 ? status.nodes.flatMap(nodeLines) : ['🔴 연결된 노드가 없어요.']),
+		...(status.nodes.length > 0 ? status.nodes.flatMap(nodeLines) : [`${emoji('status_error')} 연결된 노드가 없어요.`]),
 		...status.shards.map(shardLine),
 		`-# 샤드 매니저 ${status.managed ? '연결됨' : '없음'}, 전체 샤드 ${status.shardCount}개, 플레이어 ${status.players}개, 봇 메모리 ${megabytes(status.heapUsed)}`
 	];

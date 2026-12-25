@@ -20,7 +20,7 @@
  *
  * 파라미터 (모두 CLI로 재정의 가능): PARAMS 정의 참조 — ink/accent/stroke/pbHeight/pbWidth/pbCapRadius/pbEmptyColor.
  * 의존성: @takumi-rs/core, @takumi-rs/helpers, lucide-react (repo node_modules에서 탐색).
- * 새 이모지 추가 시: EMOJI_LUCIDE_MAP에 `이름: 'lucide-아이콘'` 한 줄. pb 셀은 kind/state 조합으로 자동 생성.
+ * 새 이모지 추가 시: EMOJI_LUCIDE_MAP에 `이름: 'lucide-아이콘'` 한 줄, 맞는 아이콘이 없으면 DRAWN_ICONS에 직접 그려요. pb 셀은 kind/state 조합으로 자동 생성.
  */
 import { Renderer } from "@takumi-rs/core";
 import { container, image } from "@takumi-rs/helpers";
@@ -107,7 +107,56 @@ const STAR = "M5.5 .5Q6.7 4.3 10.5 5.5Q6.7 6.7 5.5 10.5Q4.3 6.7 .5 5.5Q4.3 4.3 5
 
 // 꺼짐을 색으로 알리는 이모지예요. 어두운 테마와 밝은 테마에서 모두 보이는 회색이고, 서버 테마 색을 따르지 않아요.
 const OFF_GRAY = "#8e9099";
-const FIXED_ACCENT = { autoplay_off: OFF_GRAY, repeat_off: OFF_GRAY };
+const FIXED_ACCENT = {
+  autoplay_off: OFF_GRAY,
+  repeat_off: OFF_GRAY,
+  status_on: "#23a55a",
+  status_wait: "#e8a317",
+  status_error: "#f23f43",
+  status_off: OFF_GRAY,
+};
+
+const path = (d, attrs = "") => `<path d="${d}" ${attrs}/>`;
+const dot = (accent) => `<circle cx="12" cy="12" r="8" fill="${accent}" stroke="none"/>`;
+
+// lucide에 맞는 아이콘이 없어서 직접 그린 이모지예요. 같은 24칸 격자와 선 굵기를 써요.
+// 상태 표시는 색을 구분하기 어려워도 알 수 있게 모양도 서로 달라요.
+const DRAWN_ICONS = {
+  ticket: () => [
+    path("M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"),
+    path("M14.2 8.9v1M14.2 14.1v1"),
+  ],
+  melt: () => [
+    path("M6 16.9A8.7 8.7 0 1 1 21 11.5V18.6a1.9 1.9 0 0 1-3.8 0c0-1.6-1-2.3-2.3-2.3s-2.3.7-2.3 2.3v1.9a1.9 1.9 0 0 1-3.8 0c0-2-1-2.9-2.8-3.6z"),
+    path("M9 8v.7M15.3 9.1v.7"),
+    path("M8.4 12.1q3 2.6 6.7 1"),
+  ],
+  sad: (accent) => [
+    path("M15.75 21.27A10 10 0 1 1 21.85 13.74"),
+    path("M8.5 9v.7M15 9v.7"),
+    path("M8 16.3q2.5-2.4 5 0"),
+    path("M18.3 13c1.5 1.9 2.1 3 2.1 4.1a2.1 2.1 0 0 1-4.2 0c0-1.1.6-2.2 2.1-4.1z", `fill="${accent}" stroke-width=".6"`),
+  ],
+  target: () => [
+    path("M18.49 10.53A8.4 8.4 0 1 1 13.47 5.51"),
+    path("M13.89 15.3A3.8 3.8 0 1 1 8.7 10.11"),
+    path("M10.6 13.4L21.2 2.8M17.7 6.3V3M17.7 6.3H21"),
+  ],
+  dice_edit: (accent) => [
+    path("M11.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6.5"),
+    path("M19.5 2.3L21.7 4.5L14.2 12L10.4 13.6L12 9.8z", `fill="${accent}" stroke-width="1.8"`),
+    path("M7.6 7.6h.01M7.6 16.4h.01M16.4 16.4h.01", 'stroke-width="2.8"'),
+  ],
+  music_off: () => [
+    path("M10.5 17.5V2.5l6 3.3"),
+    '<circle cx="6.5" cy="17.5" r="4"/>',
+    path("M16.8 14.6l5 5M21.8 14.6l-5 5"),
+  ],
+  status_on: (accent) => [dot(accent)],
+  status_wait: (accent) => [dot(accent), path("M8 12h.01M12 12h.01M16 12h.01", 'stroke="#3b2800" stroke-width="2.7"')],
+  status_error: (accent) => [dot(accent), path("M9.3 9.3l5.4 5.4M14.7 9.3l-5.4 5.4", 'stroke="#fff"')],
+  status_off: () => ['<circle cx="12" cy="12" r="6.4" stroke-width="3.2"/>'],
+};
 
 // 이모지 이름 → lucide 아이콘(kebab-case). 새 이모지 추가 시 여기 한 줄만.
 const EMOJI_LUCIDE_MAP = {
@@ -215,6 +264,9 @@ const EMOJI_LUCIDE_MAP = {
   house: "house",
   disk: "hard-drive",
   bag: "shopping-bag",
+  help: "circle-question-mark",
+  plane: "plane",
+  source: "book-open",
 };
 
 // lucide 아이콘 파일에서 SVG 노드 데이터를 읽어와요. 별칭(다른 파일 re-export)이면 재귀 해석.
@@ -241,7 +293,12 @@ function nodeToSvg(tag, attrs) {
   return { svg: `<${tag} ${attrText}/>` };
 }
 
-const resolveLucideIcon = (name) => EMOJI_LUCIDE_MAP[name];
+const isKnownIcon = (name) => Boolean(EMOJI_LUCIDE_MAP[name] || DRAWN_ICONS[name]);
+
+async function loadShapes(name, accent) {
+  if (DRAWN_ICONS[name]) return { shapes: DRAWN_ICONS[name](accent), skipped: [] };
+  return iconShapes(await loadIconNodes(EMOJI_LUCIDE_MAP[name]));
+}
 
 // Takumi 렌더러 하나를 재사용해요 (폰트가 필요 없는 도형·SVG만 그려요).
 const renderer = new Renderer();
@@ -298,13 +355,12 @@ async function measureInk(shapes, filled, params) {
   return { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
 }
 
-// 아이콘을 모두 같은 배율로 SIZE 캔버스에 그려요. ink를 가운데에 놓고, alignNodes가 있으면 그 아이콘의 자리에 맞춰요.
-async function renderIconPng(nodes, filled, params, { alignNodes, starred } = {}) {
-  const { shapes: drawn, skipped } = iconShapes(nodes);
+// 아이콘을 모두 같은 배율로 SIZE 캔버스에 그려요. ink를 가운데에 놓고, alignShapes가 있으면 그 아이콘의 자리에 맞춰요.
+async function renderIconPng(drawn, filled, params, { alignShapes, starred } = {}) {
   const shapes = starred ? starShapes(drawn, params) : drawn;
   const ink = await measureInk(shapes, filled, params);
-  if (!ink) return { png: null, skipped, empty: true };
-  const place = alignNodes ? await measureInk(iconShapes(alignNodes).shapes, filled, params) : ink;
+  if (!ink) return null;
+  const place = alignShapes ? await measureInk(alignShapes, filled, params) : ink;
   const full = Math.round((params.ink * 24) / (20 + params.stroke)); // viewBox 24칸 전체의 px
   const s = full / PROBE;
   const destX = (SIZE - place.width * s) / 2;
@@ -318,8 +374,7 @@ async function renderIconPng(nodes, filled, params, { alignNodes, starred } = {}
       }),
     ],
   });
-  const png = Buffer.from(await renderer.render(node, { width: SIZE, height: SIZE, format: "png" }));
-  return { png, skipped, empty: false };
+  return Buffer.from(await renderer.render(node, { width: SIZE, height: SIZE, format: "png" }));
 }
 
 /*
@@ -449,8 +504,8 @@ async function main() {
   const candidateNames = only
     ? Array.from(new Set([...pngNames, ...only]))
     : pngNames;
-  let names = candidateNames.filter((n) => resolveLucideIcon(n));
-  const unmapped = pngNames.filter((n) => !resolveLucideIcon(n));
+  let names = candidateNames.filter(isKnownIcon);
+  const unmapped = pngNames.filter((n) => !isKnownIcon(n));
   if (unmapped.length)
     console.warn(
       `경고: 매핑 없는 이름 ${unmapped.length}개 건너뜀 — ${unmapped.join(", ")}`,
@@ -475,28 +530,28 @@ async function main() {
     filled = 0,
     fail = 0;
   for (const name of names) {
-    const iconName = resolveLucideIcon(name);
     try {
       const isFilled = FILLED.has(name);
       if (isFilled) filled++;
-      const nodes = await loadIconNodes(iconName);
-      const { png, skipped, empty } = await renderIconPng(
-        nodes,
+      const accent = FIXED_ACCENT[name] ?? params.accent;
+      const { shapes, skipped } = await loadShapes(name, accent);
+      const png = await renderIconPng(
+        shapes,
         isFilled,
-        { ...params, accent: FIXED_ACCENT[name] ?? params.accent },
+        { ...params, accent },
         {
-          alignNodes: ALIGN_WITH[name] && (await loadIconNodes(EMOJI_LUCIDE_MAP[ALIGN_WITH[name]])),
+          alignShapes: ALIGN_WITH[name] && (await loadShapes(ALIGN_WITH[name], accent)).shapes,
           starred: STARRED.has(name),
         },
       );
-      if (empty)
+      if (!png)
         throw new Error(`빈 아이콘(ink 없음) — 미지원 태그만 있거나 노드 없음`);
       await writeFile(join(outDir, name + suffix + ".png"), png);
       if (skipped.length)
         console.warn(`경고 ${name}: 미지원 태그 ${skipped.join(",")} 건너뜀`);
       ok++;
     } catch (e) {
-      console.error(`FAIL ${name}(${iconName}): ${e.message}`);
+      console.error(`FAIL ${name}(${EMOJI_LUCIDE_MAP[name] ?? "직접 그림"}): ${e.message}`);
       fail++;
     }
   }

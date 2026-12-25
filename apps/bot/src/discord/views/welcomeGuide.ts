@@ -26,7 +26,7 @@ function guideLines({ intents, index, backends }: WelcomeGuideOptions): string[]
 		alerts: []
 	};
 	const order = ['music', 'ai', 'community'] as const;
-	return [...order.filter((id) => intents.includes(id)).flatMap((id) => lines[id]), `❓ ${mention('help')}, 전체 기능 보기`];
+	return [...order.filter((id) => intents.includes(id)).flatMap((id) => lines[id]), `${emoji('help')} ${mention('help')}, 전체 기능 보기`];
 }
 
 export function welcomeGuideView(options: WelcomeGuideOptions): ContainerBuilder {

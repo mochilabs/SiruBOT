@@ -51,7 +51,11 @@ export function diceCard({ roll, lines }: DiceTable) {
 				.setLabel('굴리기')
 				.setEmoji(emoji('dice'))
 				.setStyle(ButtonStyle.Primary),
-			new ButtonBuilder().setCustomId(gameId.encode('diceEdit', fields)).setLabel('눈 바꾸기').setEmoji('✏️').setStyle(ButtonStyle.Secondary)
+			new ButtonBuilder()
+				.setCustomId(gameId.encode('diceEdit', fields))
+				.setLabel('눈 바꾸기')
+				.setEmoji(emoji('dice_edit'))
+				.setStyle(ButtonStyle.Secondary)
 		)
 	);
 	return { components: [card], flags: MessageFlags.IsComponentsV2 as const, allowedMentions: { parse: [] as never[] } };

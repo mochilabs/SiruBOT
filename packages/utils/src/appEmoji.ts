@@ -35,6 +35,7 @@ const APP_EMOJI_FALLBACKS = {
 	crown: '👑',
 	crystal_ball: '🔮',
 	dice: '🎲',
+	dice_edit: '✏️',
 	disk: '💾',
 	drop: '💧',
 	end_flag: '🔚',
@@ -52,6 +53,7 @@ const APP_EMOJI_FALLBACKS = {
 	globe: '🌐',
 	headphone: '🎧',
 	heart: '❤️',
+	help: '❓',
 	hourglass: '⏳',
 	house: '🏠',
 	id: '🆔',
@@ -67,10 +69,12 @@ const APP_EMOJI_FALLBACKS = {
 	mask: '🎭',
 	music_note: '🎵',
 	music_notes: '🎶',
+	music_off: '🚫',
 	palette: '🎨',
 	party: '🎉',
 	people: '👥',
 	pin: '📌',
+	plane: '✈️',
 	play: '▶️',
 	plus: '➕',
 	radio_wave: '📡',
@@ -89,13 +93,19 @@ const APP_EMOJI_FALLBACKS = {
 	melt: '🫠',
 	sad: '😭',
 	smile: '😀',
+	source: '📚',
 	sparkle: '✨',
 	spectrum: '📊',
 	speech: '💬',
 	sprout: '🌱',
 	star: '⭐',
+	status_error: '🔴',
+	status_off: '⚪',
+	status_on: '🟢',
+	status_wait: '🟡',
 	success: '✅',
 	sun_cloud: '⛅',
+	target: '🎯',
 	thermo: '🌡️',
 	ticket: '🎫',
 	tools: '🛠️',
@@ -111,6 +121,7 @@ const APP_EMOJI_FALLBACKS = {
 } as const;
 
 export type AppEmojiFallbackKey = keyof typeof APP_EMOJI_FALLBACKS;
+export const APP_EMOJI_NAMES = Object.keys(APP_EMOJI_FALLBACKS) as AppEmojiFallbackKey[];
 
 export function emoji(name: AppEmojiFallbackKey): string;
 export function emoji(name: string, fallback: string): string;

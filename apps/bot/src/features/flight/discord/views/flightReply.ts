@@ -2,6 +2,7 @@ import { createContainer, emoji, type FlightEndpoint, type FlightPhase, type Fli
 import { MediaGalleryBuilder, MediaGalleryItemBuilder, MessageFlags, TextDisplayBuilder, type ContainerBuilder } from 'discord.js';
 import type { FlightLookup } from '../../application/flightGateway.ts';
 
+/** 메시지에 다는 반응이에요. 눌렀을 때 이 이름으로 알아보니 앱 이모지로 바꾸지 않아요. */
 export const FLIGHT_EMOJI = '✈️';
 
 export type FlightReplyPayload = {
@@ -32,7 +33,9 @@ const updatedLine = (updatedAt: Date) => `-# ${emoji('clock')} <t:${Math.floor(u
 function flightText(flight: FlightStatus, updatedAt: Date): string {
 	const route = [place(flight.origin), place(flight.destination)].filter(Boolean).join(' → ');
 	const delay = flight.delayMinutes !== null && flight.delayMinutes >= 5 ? `, ${flight.delayMinutes}분 지연` : '';
-	return [`### ${FLIGHT_EMOJI} ${flight.ident}`, `${PHASE_LABELS[flight.phase]}${delay}`, route, updatedLine(updatedAt)].filter(Boolean).join('\n');
+	return [`### ${emoji('plane')} ${flight.ident}`, `${PHASE_LABELS[flight.phase]}${delay}`, route, updatedLine(updatedAt)]
+		.filter(Boolean)
+		.join('\n');
 }
 
 export function flightReplyPayload(result: FlightLookup, label: string): FlightReplyPayload {

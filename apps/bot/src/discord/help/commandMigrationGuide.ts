@@ -10,12 +10,12 @@ export const HELP_CHANGED_NOTICE = '-# 명령어가 깔끔하게 정리됐어요
 export const changedCommandsButton = () =>
 	new ButtonBuilder().setCustomId(helpId.encode('changed')).setLabel('바뀐 명령 보기').setEmoji(emoji('clipboard')).setStyle(ButtonStyle.Secondary);
 
-const CHANGED_LINES = [
+const changedLines = () => [
 	`### ${emoji('clipboard')} 바뀐 명령 보기`,
 	'하위 명령을 없애고, 자주 쓰는 명령과 화면 버튼으로 정리했어요.',
 	'',
 	`- \`/음악 필터, 가사, 시간이동, 추천, 재생기록\` → ${commandCode('music')} 또는 ${commandCode('nowplaying')}의 **더 보기**`,
-	`- \`/즐겨찾기 *\` → ${commandCode('playlist')} 또는 플레이어의 ❤️`,
+	`- \`/즐겨찾기 *\` → ${commandCode('playlist')} 또는 플레이어의 ${emoji('heart')}`,
 	`- \`/tts 켜기, 끄기, 발음*, 음성*\` → ${commandCode('tts')} 화면 안의 버튼`,
 	`- \`/tts 말하기\` → ${commandCode('say')} 또는 메시지 오른쪽 클릭 **${CONTEXT_MENU_NAMES['Read Aloud']}**`,
 	`- \`/오하아사\` → ${commandCode('horoscope')}`,
@@ -29,7 +29,7 @@ const CHANGED_LINES = [
 
 export function changedCommandsView(): ContainerBuilder {
 	return createContainer()
-		.addTextDisplayComponents((text) => text.setContent(CHANGED_LINES.join('\n')))
+		.addTextDisplayComponents((text) => text.setContent(changedLines().join('\n')))
 		.addActionRowComponents(
 			new ActionRowBuilder<ButtonBuilder>().addComponents(
 				new ButtonBuilder().setCustomId(helpId.encode('home')).setLabel('도움말로').setStyle(ButtonStyle.Secondary)

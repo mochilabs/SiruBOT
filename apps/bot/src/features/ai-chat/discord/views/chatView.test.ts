@@ -1,6 +1,8 @@
 import { TextDisplayBuilder } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
+import { setAppEmojiIdMap } from '@sirubot/utils';
+import { CITED_SOURCES_HEADING } from '../../application/aiChat/traceCitation.ts';
 import { finalPayloads, livePayload, stoppedPayload, type ChatPayload } from './chatView.ts';
 
 function totalTextChars(payload: ChatPayload): number {
@@ -34,6 +36,12 @@ describe('finalPayloads V2 메시지 분할 및 4000자 상한', () => {
 		expect(messageTexts(payloads)[0]).toBe('x'.repeat(3_900));
 		expect(messageTexts(payloads)[1]).toContain('x');
 		expect(messageTexts(payloads)[1]).toContain('새로 기억했어요.');
+	});
+
+	it('출처 제목은 화면에 그릴 때만 앱 이모지로 바꿔요', () => {
+		setAppEmojiIdMap({ source: '1' });
+		const text = messageTexts(finalPayloads(`답장\n\n${CITED_SOURCES_HEADING}\n> -# [1] [제목](https://a.example)`))[0];
+		expect(text).toContain('> -# <:source:1> **사용한 출처**\n> -# [1]');
 	});
 
 	it('대화만 저장된 첫 답장에도 기억 안내를 붙여요', () => {

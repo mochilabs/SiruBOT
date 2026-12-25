@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { commandCode } from '../../../../lib/commandMention.ts';
+import { CITED_SOURCES_HEADING } from '../../application/aiChat/traceCitation.ts';
 import { chatCancelId } from '../customIds.ts';
 
 const DISCORD_V2_TEXT_LIMIT = 4_000;
@@ -111,7 +112,8 @@ export function stoppedPayload(): ChatPayload {
 
 /** 최종 답변 — Discord V2 메시지당 TextDisplay 4,000자 제한을 지키도록 메시지 단위로 분할해요 */
 export function finalPayloads(text: string, memory: MemoryChange = {}): ChatPayload[] {
-	const chunks = splitTextForDisplay(text.trim() || '…');
+	const body = text.trim().replace(CITED_SOURCES_HEADING, `> -# ${emoji('source')} **사용한 출처**`);
+	const chunks = splitTextForDisplay(body || '…');
 	const footer = memoryFooter(memory);
 	return chunks.map((chunk, index) => {
 		const lastFooter = index === chunks.length - 1 ? footer : null;

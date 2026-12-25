@@ -1,3 +1,6 @@
+/** 대화 기록에도 남는 글이라 앱 이모지 태그를 넣지 않고, 화면에 그릴 때 바꿔요. */
+export const CITED_SOURCES_HEADING = '> -# **📚 사용한 출처**';
+
 interface SourceItem {
 	id: string;
 	title: string;
@@ -129,7 +132,7 @@ export function appendCitedSources(
 				return `> -# [${num}] [${title}](${s.url})`;
 			});
 
-		renderedText += '\n\n> -# **📚 사용한 출처**\n' + sourceLines.join('\n');
+		renderedText += `\n\n${CITED_SOURCES_HEADING}\n${sourceLines.join('\n')}`;
 	}
 
 	return renderedText;

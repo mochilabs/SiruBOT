@@ -55,7 +55,7 @@ export async function playGuess(records: GameRecords, guildId: string, user: Gue
 			view: withButton(
 				textContainer([
 					`### ${emoji('party')} 정답!`,
-					`정답은 **${guess}**, **${used}번** 만에 맞혔어요${used === 1 ? ', 한 번에?! 🤯' : '!'}`,
+					`정답은 **${guess}**, **${used}번** 만에 맞혔어요${used === 1 ? `, 한 번에?! ${emoji('target')}` : '!'}`,
 					recordLine
 				]),
 				'guessStart',

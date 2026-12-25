@@ -53,8 +53,8 @@ const mainText: ScreenText = (guild, ctx) => {
 	const disabled = BOT_MODULES.filter((m) => isModuleDisabled(guild.disabledModules, m.id)).map((m) => m.label);
 	return [
 		`### ${emoji('tools')} 서버 설정`,
-		`🟢 **켜짐**, ${list(true)}`,
-		`🔴 **꺼짐**, ${list(false)}`,
+		`${emoji('status_on')} **켜짐**, ${list(true)}`,
+		`${emoji('status_off')} **꺼짐**, ${list(false)}`,
 		`${emoji('ticket')} 티켓 패널 ${channelOr(ctx.ticketPanelChannelId, '없음')}, ${emoji('mask')} 역할 패널 ${ctx.rolePanelCount ?? 0}개`,
 		`${emoji('dashboard')} 이 서버에서 쓰는 기능: ${disabled.length > 0 ? `${disabled.join(', ')} 빼고 모두` : '모두'}`
 	];
