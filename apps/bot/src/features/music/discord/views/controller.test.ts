@@ -159,25 +159,26 @@ describe('controllerView action rows', () => {
 			return { text: collectTexts(json).at(-1)!.split('\n'), menu, pages: rows.at(-1)! };
 		};
 		const first = view(null);
-		expect(first.text[0]).toBe('-# arrow_forward **다음 곡** 1/2쪽');
+		expect(first.text[0]).toBe('-# arrow_forward **다음 곡**');
 		expect(first.text.slice(1)).toEqual([1, 2, 3, 4, 5].map((number) => `-# ${number}\\. 노래${number}`));
 		expect(first.pages).toMatchObject([
-			{ custom_id: 'controller:v1:queuePage:0', disabled: true },
-			{ custom_id: 'controller:v1:queuePage:2', disabled: false }
+			{ custom_id: 'controller:v1:queuePage:0', label: '<', disabled: true },
+			{ custom_id: 'controller:v1:queuePageOpen', label: '1/2' },
+			{ custom_id: 'controller:v1:queuePage:2', label: '>', disabled: false }
 		]);
 
 		const second = view({ page: 2, trackIdentifier: 'track-a' });
-		expect(second.text).toEqual(['-# arrow_forward **다음 곡** 2/2쪽', '-# 6\\. 노래6', '-# 7\\. 노래7']);
+		expect(second.text).toEqual(['-# arrow_forward **다음 곡**', '-# 6\\. 노래6', '-# 7\\. 노래7']);
 		expect(second.menu.options.map(({ label, description }) => `${label} (${description})`)).toEqual([
 			'6. 노래6 (가수, 03:00)',
 			'7. 노래7 (가수, 03:00)'
 		]);
 		// 낭독까지 센 자리라 여섯 번째 노래는 일곱 번째예요.
 		expect(second.menu.options[0]!.value).toMatch(/^7\.[a-f0-9]{16}$/);
-		expect(second.pages.map((button) => (button as { disabled?: boolean }).disabled)).toEqual([false, true]);
+		expect(second.pages).toMatchObject([{ disabled: false }, { label: '2/2' }, { disabled: true }]);
 
-		expect(view({ page: 2, trackIdentifier: 'track-b' }).text[0]).toContain('1/2쪽');
-		expect(view({ page: 9, trackIdentifier: 'track-a' }).text[0]).toContain('2/2쪽');
+		expect(view({ page: 2, trackIdentifier: 'track-b' }).pages[1]).toMatchObject({ label: '1/2' });
+		expect(view({ page: 9, trackIdentifier: 'track-a' }).pages[1]).toMatchObject({ label: '2/2' });
 	});
 
 	it('일반 패널은 늘 버튼 한 줄이고, 대기열 버튼은 다음 곡 옆에 붙어요', () => {
@@ -298,13 +299,13 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(collectTexts(card([TRACK, recommended('추천1')])).join('\n')).not.toContain('추천');
 	});
 
-	it('대시보드 버튼은 주소가 있을 때만, 쪽 버튼 앞에 나와요', () => {
+	it('대시보드 버튼은 주소가 있을 때만, 쪽 버튼 뒤에 나와요', () => {
 		const labels = () => actionRows(controllerJson()).slice(4).flat() as Array<PlainComponent & { url?: string; label?: string }>;
 		expect(labels()).toEqual([]);
 		mocks.dashboardUrl = DASHBOARD;
 		expect(labels()).toMatchObject([{ url: `${DASHBOARD}/player/guild-1` }]);
 		mocks.queued.mockReturnValue(Array.from({ length: 6 }, () => TRACK));
-		expect(labels().map((button) => button.label)).toEqual(['대시보드', '앞쪽', '뒤쪽']);
+		expect(labels().map((button) => button.label)).toEqual(['<', '1/2', '>', '대시보드']);
 		mocks.dashboardUrl = null;
 	});
 
@@ -521,6 +522,7 @@ describe('controllerView customId round trip', () => {
 			{ action: 'more' },
 			{ action: 'queuePick' },
 			{ action: 'queuePage', page: 0 },
+			{ action: 'queuePageOpen' },
 			{ action: 'queuePage', page: 2 }
 		]);
 	});

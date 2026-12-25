@@ -20,7 +20,7 @@ import { queueEmpty, queueMoveModal } from '../views/queue.ts';
 import { voteSkip } from '../views/skip.ts';
 import PlayerMenuHandler from './playerMenu.ts';
 import PlayerFormsHandler from './playerForms.ts';
-import { lyricsSearchModal, morePanel, playerMenuRow, seekModal, volumeModal } from '../views/playerMenu.ts';
+import { lyricsSearchModal, morePanel, playerMenuRow, queuePageModal, seekModal, volumeModal } from '../views/playerMenu.ts';
 import { recommendView } from '../views/recommend.ts';
 import { recentTracksView } from '../views/recentTracks.ts';
 import { trackSaveView } from '../views/trackSave.ts';
@@ -127,7 +127,12 @@ describe('player menu custom ids', () => {
 		expect(panelIds).toHaveLength(11);
 		for (const id of panelIds) expect(controllerId.decode(id)?.action, id).toBe('morePick');
 
-		for (const modal of [seekModal(), volumeModal({ music: 80, tts: 100, duck: 30 }), lyricsSearchModal()]) {
+		for (const modal of [
+			seekModal(),
+			volumeModal({ music: 80, tts: 100, duck: 30 }),
+			lyricsSearchModal(),
+			queuePageModal({ page: 1, pages: 3 })
+		]) {
 			const [formId, ...inputs] = ids(modal.toJSON());
 			expect(claims(forms as never, formId!), formId).toBe(true);
 			for (const id of inputs) expect(controllerId.decode(id), id).not.toBeNull();

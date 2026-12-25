@@ -20,7 +20,7 @@ import { autoplayEmoji } from './related.ts';
 import { playerMenuRow } from './playerMenu.ts';
 import { controllerId } from '../customIds.ts';
 import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
-import { clampQueuePage } from '../utils/queueViewId.ts';
+import { PANEL_QUEUE_PAGE_SIZE, panelQueuePages, upNextEntries, type QueuedEntry } from '../utils/panelQueue.ts';
 import { RELATED_TRACK_REQUESTER_ID, TTS_CLIP_REQUESTER_ID } from '../../lavalink/requester.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import type { LyricSlot } from '../../lavalink/player/lyricCues.ts';
@@ -37,7 +37,7 @@ const GAP = '  ';
 /** 휴대폰에서 제목은 두 줄, 나머지는 한 줄에 들어가는 폭이에요. nextToButton은 오른쪽에 대기열 버튼이 있을 때예요. */
 const TEXT_WIDTH = { title: 46, artist: 24, source: 20, requester: 14, next: 30, nextToButton: 24 };
 
-const UP_NEXT_LIMIT = { pinned: 5, normal: 3 };
+const CARD_UP_NEXT_LIMIT = 3;
 
 /**
  * 버튼과 메뉴 줄마다 정해 둔 컴포넌트 ID예요. 비워 두면 디스코드가 앞에서부터 번호를 매겨서,
@@ -126,23 +126,12 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 	return container;
 }
 
-interface QueuedEntry {
-	track: Track;
-	/** 낭독까지 센 대기열 자리예요. 고른 곡을 찾을 때 써요. */
-	index: number;
-}
-
-const upNextEntries = (player: CustomPlayer): QueuedEntry[] =>
-	getUserQueuedTracks(player)
-		.map((track, index) => ({ track, index }))
-		.filter(({ track }) => requesterId(track) !== TTS_CLIP_REQUESTER_ID);
-
 /** 채팅 사이에 놓이는 카드라 다음 곡 몇 개와 버튼 한 줄만 보여줘요. */
 function addCardRows(container: ContainerBuilder, player: CustomPlayer): void {
 	const upNext = upNextEntries(player);
 	if (upNext.length > 0) {
 		addGap(container);
-		const titles = upNext.slice(0, UP_NEXT_LIMIT.normal).map(({ track }) => track);
+		const titles = upNext.slice(0, CARD_UP_NEXT_LIMIT).map(({ track }) => track);
 		container.addSectionComponents(upNextSection(upNextText(titles), upNext.length));
 	} else {
 		const recommended = nextRecommendedText(player);
@@ -168,15 +157,14 @@ function addPinnedRows(container: ContainerBuilder, player: CustomPlayer, curren
 	if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, ROW_IDS.chapter));
 
 	const upNext = upNextEntries(player);
-	const pages = Math.max(1, Math.ceil(upNext.length / UP_NEXT_LIMIT.pinned));
-	const page = clampQueuePage(panelQueuePage(player, current), pages);
-	const start = (page - 1) * UP_NEXT_LIMIT.pinned;
-	const shown = upNext.slice(start, start + UP_NEXT_LIMIT.pinned);
+	const { page, pages } = panelQueuePages(player, upNext.length);
+	const start = (page - 1) * PANEL_QUEUE_PAGE_SIZE;
+	const shown = upNext.slice(start, start + PANEL_QUEUE_PAGE_SIZE);
 	const list =
 		shown.length > 0
 			? upNextText(
 					shown.map(({ track }) => track),
-					{ start, pages: pages > 1 ? `${page}/${pages}쪽` : null }
+					start
 				)
 			: (nextRecommendedText(player, { nextToButton: true }) ?? `${upNextHeading()}\n-# 대기 중인 곡이 없어요`);
 	addGap(container);
@@ -187,11 +175,6 @@ function addPinnedRows(container: ContainerBuilder, player: CustomPlayer, curren
 	);
 	const bottomRow = pinnedBottomRow(player, page, pages);
 	if (bottomRow) container.addActionRowComponents(withFixedIds(bottomRow, ROW_IDS.bottom));
-}
-
-function panelQueuePage(player: CustomPlayer, current: Track | null): number {
-	const held = player.panelQueuePage;
-	return held && held.trackIdentifier === current?.info.identifier ? held.page : 1;
 }
 
 const upNextSection = (text: string, count: number) =>
@@ -276,16 +259,14 @@ function soundRow(player: CustomPlayer, current: Track | null, autoplay: boolean
 	);
 }
 
-/** 대시보드 버튼은 늘 떠 있는 고정 패널에만 하나 둬요. 쪽 버튼은 뒤에 붙어서, 생기거나 사라져도 대시보드 버튼은 그대로예요. */
+/** 대시보드 버튼은 늘 떠 있는 고정 패널에만 하나 둬요. 좁은 휴대폰에서 줄이 넘쳐도 쪽 버튼 셋이 붙어 있게 맨 뒤에 놓아요. */
 function pinnedBottomRow(player: CustomPlayer, page: number, pages: number): ActionRowBuilder<ButtonBuilder> | null {
 	const webPlayer = webPlayerButton(player.guildId, '대시보드')?.setEmoji(emoji('globe'));
-	const pageButton = (target: number, label: string) =>
-		new ButtonBuilder()
-			.setCustomId(controllerId.encode('queuePage', { page: target }))
-			.setLabel(label)
-			.setStyle(ButtonStyle.Secondary)
-			.setDisabled(target < 1 || target > pages);
-	const buttons = [...(webPlayer ? [webPlayer] : []), ...(pages > 1 ? [pageButton(page - 1, '앞쪽'), pageButton(page + 1, '뒤쪽')] : [])];
+	const button = (customId: string, label: string) => new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(ButtonStyle.Secondary);
+	const turn = (target: number, label: string) =>
+		button(controllerId.encode('queuePage', { page: target }), label).setDisabled(target < 1 || target > pages);
+	const turns = [turn(page - 1, '<'), button(controllerId.encode('queuePageOpen'), `${page}/${pages}`), turn(page + 1, '>')];
+	const buttons = [...(pages > 1 ? turns : []), ...(webPlayer ? [webPlayer] : [])];
 	return buttons.length > 0 ? new ActionRowBuilder<ButtonBuilder>().addComponents(buttons) : null;
 }
 
@@ -304,12 +285,9 @@ function sourceLine(current: Track | null, guildId: string, source: PlaybackSour
 
 const upNextHeading = () => `-# ${emoji('arrow_forward')} **다음 곡**`;
 
-function upNextText(tracks: readonly Track[], { start = 0, pages = null }: { start?: number; pages?: string | null } = {}): string {
-	const heading = pages ? `${upNextHeading()} ${pages}` : upNextHeading();
-	return [
-		heading,
-		...tracks.map((track, index) => `-# ${lineNumber(start + index + 1)} ${fitWidth(shownTitle(track), TEXT_WIDTH.nextToButton)}`)
-	].join('\n');
+function upNextText(tracks: readonly Track[], start = 0): string {
+	const lines = tracks.map((track, index) => `-# ${lineNumber(start + index + 1)} ${fitWidth(shownTitle(track), TEXT_WIDTH.nextToButton)}`);
+	return [upNextHeading(), ...lines].join('\n');
 }
 
 const trackLength = (track: Track) => (track.info.isStream ? '라이브' : formatTime((track.info.duration ?? 0) / 1000));
