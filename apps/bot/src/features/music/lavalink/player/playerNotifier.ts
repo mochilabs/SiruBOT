@@ -14,7 +14,7 @@ import { nowPlayingTrack } from './nowPlaying.ts';
 import { buildControllerView } from './controllerPayload.ts';
 import { ControllerSendQueue } from './controllerSendQueue.ts';
 import { hasListeners } from './listeners.ts';
-import { AutoEditBudget, planEdit, processEditRate, type EditReason } from './panelEditPlan.ts';
+import { AutoEditBudget, planEdit, PROGRESS_STALE_MS, processEditRate, ScreenEditAllowance, withoutClock, type EditReason } from './panelEditPlan.ts';
 import { PanelLyrics } from './panelLyrics.ts';
 import { buildIdlePanelView, fetchPinnedPanelMessage, isPinnedPanelChannel, syncPinnedPanel } from './pinnedPanelSync.ts';
 import { lavalinkConfig, type LavalinkDeps } from '../deps.ts';
@@ -62,6 +62,7 @@ interface ScreenRecord {
 	renderedAt: number;
 	editedAt: number;
 	buttonAt: number;
+	allowance: ScreenEditAllowance;
 	/** 마지막으로 그린 가사 묶음. 몫이 없어 건너뛴 묶음도 여기에 적어요. */
 	cue: number | null;
 	state: DrawnState | null;
@@ -114,9 +115,9 @@ export class PlayerNotifier implements Stoppable {
 			? new PanelLyrics({
 					logger: this.logger,
 					search: (track, options) => this.deps.dataApi.searchLyricsForTrack(track, options),
-					onReady: (player) => this.updateController(player),
+					onReady: (player) => this.updateSoon(player),
 					onMissing: (player) => {
-						if (player.cardLyrics) this.updateController(player);
+						if (player.cardLyrics) this.updateSoon(player);
 					}
 				})
 			: null;
@@ -236,6 +237,7 @@ export class PlayerNotifier implements Stoppable {
 					// 아래에서 낡은 화면인지 확인한 뒤에 옛 패널과 바꿔요.
 				} else if (pinnedPanel) {
 					this.screenOf(player).editedAt = Date.now();
+					this.screenOf(player).allowance.take(Date.now());
 					message = await pinnedPanel.edit({
 						components: [components],
 						attachments: [],
@@ -324,7 +326,7 @@ export class PlayerNotifier implements Stoppable {
 	private screenOf(player: CustomPlayer): ScreenRecord {
 		let screen = this.screens.get(player);
 		if (!screen) {
-			screen = { renderedAt: 0, editedAt: 0, buttonAt: 0, cue: null, state: null };
+			screen = { renderedAt: 0, editedAt: 0, buttonAt: 0, allowance: new ScreenEditAllowance(), cue: null, state: null };
 			this.screens.set(player, screen);
 		}
 		return screen;
@@ -415,6 +417,11 @@ export class PlayerNotifier implements Stoppable {
 		this.requestEdit(player, 'state');
 	}
 
+	/** 급하지 않은 변화를 쌓아 두었다가 다음 수정에 함께 실어요. */
+	public updateSoon(player: CustomPlayer): void {
+		this.requestEdit(player, 'background');
+	}
+
 	private requestEdit(player: CustomPlayer, reason: EditReason): void {
 		if (this.stopped) return;
 		const { guildId } = player;
@@ -430,6 +437,7 @@ export class PlayerNotifier implements Stoppable {
 			// 새로 보낸 메시지도 시간은 최신이지만, 수정 제한과는 따로 세요.
 			lastEditAt: reason === 'progress' ? screen.renderedAt : screen.editedAt,
 			lastButtonAt: screen.buttonAt,
+			allowedAt: screen.allowance.nextAt(now, reason === 'lyric' || reason === 'progress'),
 			nextCueInMs: this.panelLyrics?.nextCueInMs(player, screen.cue) ?? null,
 			debounceMs: this.DEBOUNCE_MS
 		});
@@ -462,7 +470,8 @@ export class PlayerNotifier implements Stoppable {
 		player.controller ??= message;
 		const screen = this.screenOf(player);
 		const now = Date.now();
-		if (planEdit({ reason: 'button', now, lastEditAt: screen.editedAt, lastButtonAt: screen.buttonAt, nextCueInMs: null })! > now) {
+		const allowedAt = screen.allowance.nextAt(now, false);
+		if (planEdit({ reason: 'button', now, lastEditAt: screen.editedAt, lastButtonAt: screen.buttonAt, allowedAt, nextCueInMs: null })! > now) {
 			this.requestEdit(player, 'button');
 			return Promise.resolve();
 		}
@@ -508,6 +517,14 @@ export class PlayerNotifier implements Stoppable {
 		return `${typeof encoded === 'string' ? normalizeTrackEncoded(encoded) : ''}::${JSON.stringify(components.toJSON())}`;
 	}
 
+	/** 진행 시간 말고는 달라진 게 없고 방금 고친 화면이에요. 시간을 옮겼으면 false예요. */
+	private onlyClockMoved(player: CustomPlayer, message: Message, signature: string): boolean {
+		const { state, renderedAt } = this.screenOf(player);
+		const drawn = this.renderedSignatures.get(message);
+		if (!state || !drawn || Date.now() - renderedAt >= PROGRESS_STALE_MS || this.stateChanged(player)) return false;
+		return withoutClock(drawn) === withoutClock(signature);
+	}
+
 	private async updateControllerNow(player: CustomPlayer, edit: EditIntent): Promise<void> {
 		const message = player.controller;
 		const version = this.controllerVersions.get(player) ?? 0;
@@ -529,7 +546,7 @@ export class PlayerNotifier implements Stoppable {
 			const { components } = view;
 			if (!this.canSend(player, version) || player.messageId !== message.id) return;
 			const signature = this.renderSignature(player, components);
-			if (!edit.force && this.renderedSignatures.get(message) === signature) {
+			if (!edit.force && (this.renderedSignatures.get(message) === signature || this.onlyClockMoved(player, message, signature))) {
 				this.recordDrawn(player, view);
 				this.ensureProgressTick(player);
 				return;
@@ -545,6 +562,7 @@ export class PlayerNotifier implements Stoppable {
 				const startedAt = Date.now();
 				const screen = this.screenOf(player);
 				screen.editedAt = startedAt;
+				screen.allowance.take(startedAt);
 				if (edit.force) screen.buttonAt = startedAt;
 				// 보내는 동안 온 5초 갱신이 같은 화면을 또 고치지 않게 먼저 적어요.
 				this.recordDrawn(player, view, startedAt);

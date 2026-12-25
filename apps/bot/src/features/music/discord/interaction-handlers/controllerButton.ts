@@ -151,8 +151,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 
 	/** 껐다 켜는 버튼은 결과를 누른 사람에게만 알리고, 플레이어를 새 상태로 다시 그려요. */
 	private async replyToggle(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, toggle: () => Promise<ContainerBuilder>) {
-		await replyResult(interaction, toggle);
-		await updateControllerOrFail(interaction, player);
+		await replyResult(interaction, toggle, () => updateControllerOrFail(interaction, player));
 	}
 
 	private async handlePause(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
@@ -170,8 +169,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	}
 
 	private async handleRepeat(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, mode: RepeatMode) {
-		await setRepeat(interaction, mode);
-		await updateControllerOrFail(interaction, player);
+		await setRepeat(interaction, mode, () => updateControllerOrFail(interaction, player));
 	}
 
 	private async handleChapter(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, direction: 'prev' | 'next') {
@@ -361,8 +359,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	}
 
 	private async handleShuffle(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
-		await shuffleQueue(interaction);
-		await updateControllerOrFail(interaction, player);
+		await shuffleQueue(interaction, () => updateControllerOrFail(interaction, player));
 	}
 
 	private async handleUndoShuffle(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
@@ -377,8 +374,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	}
 
 	private async handleAutoplay(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
-		await toggleAutoplay(interaction);
-		await updateControllerOrFail(interaction, player);
+		await toggleAutoplay(interaction, () => updateControllerOrFail(interaction, player));
 	}
 
 	private async handleFavorite(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {

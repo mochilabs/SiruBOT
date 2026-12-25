@@ -253,6 +253,16 @@ describe('controller button', () => {
 		expect(mocks.updateController).toHaveBeenCalledExactlyOnceWith(player);
 	});
 
+	it('나만 보이는 답장이 늦어도 플레이어는 기다리지 않고 다시 그려요', async () => {
+		const { interaction, handler } = context();
+		let finishReply!: () => void;
+		interaction.editReply.mockReturnValue(new Promise<void>((resolve) => (finishReply = resolve)));
+		const running = handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'pause' });
+		await vi.waitFor(() => expect(mocks.redraw).toHaveBeenCalledOnce());
+		finishReply();
+		await running;
+	});
+
 	it('handles resume button correctly', async () => {
 		const { edit, interaction, player, handler } = context();
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'resume' });

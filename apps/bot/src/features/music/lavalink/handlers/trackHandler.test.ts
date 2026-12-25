@@ -48,7 +48,7 @@ vi.mock('@sentry/node', () => ({
 
 const container: Record<string, any> = {
 	logger: { getSubLogger },
-	playerNotifier: { updateController: playerNotifierUpdate },
+	playerNotifier: { updateController: playerNotifierUpdate, updateSoon: playerNotifierUpdate },
 	mixerService,
 	playbackReporter: { reportPlaybackEvent },
 	voiceStatus: { showTrack: vi.fn(), clear: vi.fn(), moveTo: vi.fn() },
@@ -578,6 +578,7 @@ function stubPlaybackContainer(mixerOverrides: Record<string, unknown> = {}) {
 		trackService: { recordPlay: vi.fn(async () => undefined) },
 		playerNotifier: {
 			updateController: playerNotifierUpdate,
+			updateSoon: vi.fn(),
 			onTrackStart: vi.fn(async () => undefined),
 			deleteController: vi.fn(async () => undefined)
 		},
@@ -654,7 +655,7 @@ describe('handleTrackStart (시작 확정과 mixer wiring)', () => {
 		tracks.recordPlay.mockResolvedValue({ title: 'Lemon', artist: '米津玄師' } as never);
 
 		await handler.handleTrackStart(player, track('a-enc', 'id-a'), startEvent('a-enc', 'id-a'));
-		await vi.waitFor(() => expect(notifier.updateController).toHaveBeenCalledWith(player));
+		await vi.waitFor(() => expect(notifier.updateSoon).toHaveBeenCalledWith(player));
 
 		expect(player.verifiedNames).toEqual({ identifier: 'id-a', title: 'Lemon', artist: '米津玄師' });
 	});

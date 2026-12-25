@@ -24,7 +24,7 @@ const { container } = vi.hoisted(() => ({
 	container: {
 		logger: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 		relatedFetchInFlight: new Map(),
-		playerNotifier: { updateController: vi.fn() },
+		playerNotifier: { updateController: vi.fn(), updateSoon: vi.fn() },
 		mixerService: {
 			isPreloaded: vi.fn(() => false),
 			preloadUpcoming: vi.fn(async () => undefined),
@@ -455,7 +455,7 @@ describe('queueRelatedUpfront with 자동 믹스 (gapless=false)', () => {
 		expect(added).toBe(recommended);
 		expect(player.queue.tracks).toHaveLength(1);
 		expect(player.queue.tracks[0]).toBe(recommended);
-		expect(container.playerNotifier.updateController).toHaveBeenCalledExactlyOnceWith(player);
+		expect(container.playerNotifier.updateSoon).toHaveBeenCalledExactlyOnceWith(player);
 		expect(container.mixerService.preloadUpcoming).toHaveBeenCalledWith(player);
 	});
 

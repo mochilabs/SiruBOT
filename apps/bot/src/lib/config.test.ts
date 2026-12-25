@@ -104,7 +104,7 @@ describe('loadConfig — 기본값 (선택 키가 전부 없을 때)', () => {
 		expect(config.search).toEqual({ searxngEnabled: true, searxngBaseUrl: undefined });
 		expect(config.mixer).toEqual({ callTimeoutMs: 5000, confirmTimeoutMs: 5000 });
 		expect(config.autoplay).toEqual({ highSimilarity: 0.75, lowSimilarity: 0.2 });
-		expect(config.notifier).toEqual({ debounceMs: 300, progressTickMs: 15_000, operationTimeoutMs: 20_000, panelLyrics: true });
+		expect(config.notifier).toEqual({ debounceMs: 150, progressTickMs: 15_000, operationTimeoutMs: 20_000, panelLyrics: true });
 		expect(config.playback).toEqual({ maxConsecutiveErrors: 3, leaveTimeoutMs: 300000 });
 		expect(config.tempVoice.emptyGraceMs).toBe(30000);
 	});
@@ -155,7 +155,7 @@ describe('loadConfig — `Number(x) || 기본값` 계열 (0·빈 값·공백은 
 		['MIXER_CONFIRM_TIMEOUT_MS', (c) => c.mixer.confirmTimeoutMs, 5000],
 		['AUTOPLAY_HIGH_SIM', (c) => c.autoplay.highSimilarity, 0.75],
 		['AUTOPLAY_LOW_SIM', (c) => c.autoplay.lowSimilarity, 0.2],
-		['NOTIFIER_DEBOUNCE_MS', (c) => c.notifier.debounceMs, 300],
+		['NOTIFIER_DEBOUNCE_MS', (c) => c.notifier.debounceMs, 150],
 		['NOTIFIER_PROGRESS_TICK_MS', (c) => c.notifier.progressTickMs, 15_000],
 		['MAX_CONSECUTIVE_ERRORS', (c) => c.playback.maxConsecutiveErrors, 3],
 		['LEAVE_TIMEOUT_MS', (c) => c.playback.leaveTimeoutMs, 300000],

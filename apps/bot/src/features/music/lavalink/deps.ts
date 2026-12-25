@@ -62,7 +62,7 @@ export const DEFAULT_LAVALINK_CONFIG: LavalinkConfigSlice = {
 	redisSigning: createRedisSigning(''),
 	dashboardUrl: null,
 	notifier: {
-		debounceMs: 300,
+		debounceMs: 150,
 		progressTickMs: 15_000,
 		operationTimeoutMs: 20_000,
 		panelLyrics: false

@@ -43,7 +43,7 @@ export function recordPlay(deps: LavalinkDeps, player: CustomPlayer, track: Trac
 		.then((names) => {
 			if (!names) return;
 			player.verifiedNames = { ...names, identifier: track.info.identifier };
-			deps.playerNotifier.updateController(player);
+			deps.playerNotifier.updateSoon(player);
 		})
 		.catch((error) => deps.logger?.error?.(`Failed to record track history: ${formatRecordError(error)}`));
 }
