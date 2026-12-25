@@ -1,23 +1,22 @@
-import { TextDisplayBuilder } from 'discord.js';
+import { ComponentType, type APITextDisplayComponent } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
 import { setAppEmojiIdMap } from '@sirubot/utils';
 import { CITED_SOURCES_HEADING } from '../../application/aiChat/traceCitation.ts';
-import { finalPayloads, livePayload, stoppedPayload, type ChatPayload } from './chatView.ts';
+import { finalPayloads, livePayload, statusPayload, stoppedPayload, type ChatPayload } from './chatView.ts';
 
-function totalTextChars(payload: ChatPayload): number {
-	return payload.components
-		.filter((component): component is TextDisplayBuilder => component instanceof TextDisplayBuilder)
-		.reduce((sum, component) => sum + (component.toJSON().content ?? '').length, 0);
+function textsIn(payload: ChatPayload): string[] {
+	return payload.components.flatMap((component): string[] => {
+		const json = component.toJSON();
+		const texts: APITextDisplayComponent[] = json.type === ComponentType.Section ? json.components : [json];
+		return texts.map((text) => text.content);
+	});
 }
 
+const totalTextChars = (payload: ChatPayload) => textsIn(payload).reduce((sum, text) => sum + text.length, 0);
+
 function messageTexts(payloads: ChatPayload[]): string[] {
-	return payloads.map((p) =>
-		p.components
-			.filter((component): component is TextDisplayBuilder => component instanceof TextDisplayBuilder)
-			.map((component) => component.toJSON().content ?? '')
-			.join('\n')
-	);
+	return payloads.map((p) => textsIn(p).join('\n'));
 }
 
 describe('finalPayloads V2 메시지 분할 및 4000자 상한', () => {
@@ -63,6 +62,15 @@ describe('finalPayloads V2 메시지 분할 및 4000자 상한', () => {
 		expect(thinking).toContain('"label":"중지"');
 		expect(messageTexts([livePayload('내일은 맑아요', 'k1')])).toEqual(['내일은 맑아요▍']);
 		expect(messageTexts([stoppedPayload()])).toEqual(['⏹️ 답변을 멈췄어요.']);
+	});
+
+	it('답하는 동안 중지 버튼은 글 오른쪽에 붙고, 다 답하면 사라져요', () => {
+		for (const running of [livePayload('', 'k1'), livePayload('내일은 맑아요', 'k1'), statusPayload('검색하고 있어요', 'k1')]) {
+			expect(running.components.map((component) => component.toJSON())).toEqual([
+				expect.objectContaining({ type: ComponentType.Section, accessory: expect.objectContaining({ label: '중지' }) })
+			]);
+		}
+		expect(JSON.stringify(finalPayloads('내일은 맑아요'))).not.toContain('중지');
 	});
 
 	it('코드펜스 중간에서 자르지 않고 펜스 앞에서 끊어요', () => {

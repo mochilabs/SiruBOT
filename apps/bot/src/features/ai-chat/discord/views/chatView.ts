@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, TextDisplayBuilder } from 'discord.js';
+import { ButtonBuilder, ButtonStyle, MessageFlags, SectionBuilder, TextDisplayBuilder } from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { commandCode } from '../../../../lib/commandMention.ts';
 import { CITED_SOURCES_HEADING } from '../../application/aiChat/traceCitation.ts';
@@ -25,7 +25,7 @@ function memoryFooter({ memoryUpdated, memoryForgotten, memoryNotice }: MemoryCh
 }
 
 export interface ChatPayload {
-	components: (TextDisplayBuilder | ActionRowBuilder<ButtonBuilder>)[];
+	components: (TextDisplayBuilder | SectionBuilder)[];
 	flags: MessageFlags.IsComponentsV2;
 	allowedMentions: { parse: [] };
 }
@@ -70,39 +70,34 @@ function splitTextForDisplay(text: string): string[] {
 	return chunks.length > 0 ? chunks : ['…'];
 }
 
-function payload(components: (TextDisplayBuilder | ActionRowBuilder<ButtonBuilder>)[]): ChatPayload {
+function payload(components: ChatPayload['components']): ChatPayload {
 	const flags = (MessageFlags.IsComponentsV2 | MessageFlags.SuppressNotifications) as MessageFlags.IsComponentsV2;
 	return { components, flags, allowedMentions: { parse: [] } };
 }
 
-/** 중지 버튼 행 — 컨테이너 없이 TextDisplay 바로 아래 최상단 ActionRow로 붙여요 */
-function runningStopRow(cancelKey: string): ActionRowBuilder<ButtonBuilder> {
+/** 답하는 동안의 글이에요. cancelKey를 주면 오른쪽에 중지 버튼을 붙여서, 글이 길어져도 버튼이 아래로 밀리지 않아요. */
+function runningPayload(text: string, cancelKey: string | undefined): ChatPayload {
+	const content = new TextDisplayBuilder().setContent(clampSingleText(text, DISCORD_V2_TEXT_LIMIT));
+	if (!cancelKey) return payload([content]);
 	const stopButton = new ButtonBuilder()
 		.setCustomId(chatCancelId.encode('stop', { cancelKey }))
 		.setLabel('중지')
 		.setEmoji(emoji('stop'))
 		.setStyle(ButtonStyle.Secondary);
-	return new ActionRowBuilder<ButtonBuilder>().addComponents(stopButton);
+	return payload([new SectionBuilder().addTextDisplayComponents(content).setButtonAccessory(stopButton)]);
 }
 
-/** 스트리밍 중 본문 — 아직 답이 없으면 생각 중 표시. 커서로 타이핑 감각을 내고 cancelKey를 주면 중지 버튼을 붙여요 */
+/** 스트리밍 중 본문이에요. 아직 답이 없으면 생각 중이라고 보여줘요. */
 export function livePayload(text: string, cancelKey?: string): ChatPayload {
 	let body = text.trim();
 	if (!body) return statusPayload(`${emoji('speech')} 생각하고 있어요…`, cancelKey);
 	if (body.length > FINAL_SEGMENT_LIMIT) body = splitTextForDisplay(body)[0] ?? body.slice(0, FINAL_SEGMENT_LIMIT);
-	body = clampSingleText(body, DISCORD_V2_TEXT_LIMIT - TYPING_CURSOR.length);
-	const components: (TextDisplayBuilder | ActionRowBuilder<ButtonBuilder>)[] = [new TextDisplayBuilder().setContent(`${body}${TYPING_CURSOR}`)];
-	if (cancelKey) components.push(runningStopRow(cancelKey));
-	return payload(components);
+	return runningPayload(`${clampSingleText(body, DISCORD_V2_TEXT_LIMIT - TYPING_CURSOR.length)}${TYPING_CURSOR}`, cancelKey);
 }
 
-/** 도구/작업 진행 상태 한 줄 — cancelKey를 주면 중지 버튼을 붙여요 */
+/** 도구나 작업의 진행 상태 한 줄이에요. */
 export function statusPayload(status: string, cancelKey?: string): ChatPayload {
-	const components: (TextDisplayBuilder | ActionRowBuilder<ButtonBuilder>)[] = [
-		new TextDisplayBuilder().setContent(clampSingleText(status, DISCORD_V2_TEXT_LIMIT))
-	];
-	if (cancelKey) components.push(runningStopRow(cancelKey));
-	return payload(components);
+	return runningPayload(status, cancelKey);
 }
 
 /** 사용자가 중지 버튼을 눌렀을 때 */
