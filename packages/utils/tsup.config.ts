@@ -39,6 +39,7 @@ export default createConfig({
 		'src/audioFilters.ts',
 		'src/playerLimits.ts',
 		'src/playlistPositions.ts',
+		'src/playlistImport.ts',
 		'src/guildSettingsContract.ts',
 		'src/trackIdentity.ts',
 		'src/commandNames.ts',

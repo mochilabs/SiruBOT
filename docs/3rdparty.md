@@ -98,6 +98,12 @@ All callers live in `mixerService.ts`. The plugin's `api/openapi.yaml` is the fu
 - **Purpose:** The de facto standard implementation for loading YouTube tracks, resolving formats, and streaming. 3RD-01's auxiliary player also decodes tracks through this source.
 - **SiruBOT integration:** Indirect. `apps/data-api/src/providers/lavalinkSearch.ts` delegates search to Lavalink REST `GET /v4/loadtracks?identifier=ytsearch:...`; this plugin provides the underlying source implementation.
 
+### LavaSrc (optional, Spotify)
+
+- **Purpose:** Lets the node load Spotify links. Without it, `spotify` is missing from the node's `sourceManagers` and playlist import answers `source_unsupported`.
+- **SiruBOT integration:** `loadPlaylist` in `apps/bot/src/features/music/application/audioService.ts` reads `data.info.name`, `data.tracks[].info` and `data.pluginInfo.totalTracks` from `GET /v4/loadtracks`. `apps/bot/src/features/music/application/playlistPlayback.ts` loads each saved song again by its `open.spotify.com/track/...` URL.
+- **Fragile rules:** `playlistLoadLimit` (100 songs per page) and `albumLoadLimit` (50 per page) in the node config cap how much of a long list is imported. Local files in a Spotify playlist have no URL and are skipped.
+
 ### 3RD-04. SponsorBlock API
 
 - `apps/data-api/src/providers/sponsorblock.ts` requests only `actionType=skip`, validates the response, and converts seconds to integer milliseconds. `routes/cache-providers.ts` caches positive results for 24 hours, empty results for one hour, and serves a positive seven-day stale copy during upstream failure.

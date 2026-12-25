@@ -127,6 +127,7 @@ export const libraryId = defineCustomId({
 		next: { sessionId: field.token({ maxLength: 36 }) },
 		create: { sessionId: field.token({ maxLength: 36 }) },
 		add: { sessionId: field.token({ maxLength: 36 }) },
+		import: { sessionId: field.token({ maxLength: 36 }) },
 		home: { sessionId: field.token({ maxLength: 36 }) },
 		open: { sessionId: field.token({ maxLength: 36 }) },
 		remove: { sessionId: field.token({ maxLength: 36 }) },

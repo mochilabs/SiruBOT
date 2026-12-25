@@ -190,7 +190,8 @@ Discord objects in services and application code are passed as narrow port types
 | Voice | `features/tts/application/` (`ttsService` `ttsUserSettings` `ttsPronunciation` `chatTts`) | siru-tts synthesis, per-user voice settings, per-guild pronunciation dictionary, read-aloud of chat |
 | Emoji maker (`container.emojiMaker`) | `features/emoji-maker/application/` (`emojiMaker` + `mojiClient` `promptTranslator` `imageReader` `emojiName`) | `/이모지만들기`: translate the description (or read an attached image with the vision model, refusing NSFW), draw pixel art on siru_moji with progress updates, then register it as a guild emoji (`features/emoji-maker/discord/emojiRegistration.ts`) |
 | Playback helpers | `sponsorBlockService` `playlistPlayback` `trackData` | SponsorBlock segment skipping (via data-api), playlist playback |
-| Redis responders and listeners (one shared subscription in `container.redisSubscribers`) | Built with `createRedisResponder` / `createGlobalRedisResponder` / `createRedisEventListener` (`lib/redisResponder.ts`) and published through `RedisPublisher` (`lib/redisPublisher.ts`). Handlers: `features/dashboard-bridge/inbound/{guildData,botAdmin,socialWebhook,panelPost,guildSettingsInvalidation}.ts`, `features/bot-profile/inbound/botProfile.ts`, `features/music/inbound/playerWeb.ts`, `features/temp-voice/inbound/jtcSetup.ts`, `features/role-panels/inbound/{roleValidation,rolePanelPost}.ts`, `features/tickets/inbound/ticketPanelPost.ts`, `features/greeting/inbound/memberGreetingSend.ts`. State owners stay in `features/bot-profile/application/botProfileService.ts` and `features/greeting/application/memberGreetingService.ts` (built with deps in `setupServices`) | Answer hub requests or consume broadcasts (§5.2) |
+| Playlist import | `playlistImport` (`features/music/application/playlistImport.ts`) | Copies a public YouTube playlist or Spotify playlist/album into a user's playlist. `/플레이리스트` and the dashboard both use it (§6.2) |
+| Redis responders and listeners (one shared subscription in `container.redisSubscribers`) | Built with `createRedisResponder` / `createGlobalRedisResponder` / `createRedisEventListener` (`lib/redisResponder.ts`) and published through `RedisPublisher` (`lib/redisPublisher.ts`). Handlers: `features/dashboard-bridge/inbound/{guildData,botAdmin,socialWebhook,panelPost,guildSettingsInvalidation}.ts`, `features/bot-profile/inbound/botProfile.ts`, `features/music/inbound/{playerWeb,playlistImport}.ts`, `features/temp-voice/inbound/jtcSetup.ts`, `features/role-panels/inbound/{roleValidation,rolePanelPost}.ts`, `features/tickets/inbound/ticketPanelPost.ts`, `features/greeting/inbound/memberGreetingSend.ts`. State owners stay in `features/bot-profile/application/botProfileService.ts` and `features/greeting/application/memberGreetingService.ts` (built with deps in `setupServices`) | Answer hub requests or consume broadcasts (§5.2) |
 
 Services are built by `BotApplication.setupServices` with explicit `deps` (db, `AppLogger`, narrow service types, config values, lazy getters for `redisStore`, `client`, `audio`, `playerNotifier` and for services that reference each other such as `mixerService`) and stay reachable as `container.<name>`. They never import `container` (guarded by `SERVICES_CONTAINER_ALLOWED` in `architecture.test.ts`, which is empty). The audio playback services (`features/music/application/{audioService,mixerService,sponsorBlockService,playlistPlayback}.ts` and `features/music/application/playbackReporter.ts`) are wired the same way and exposed as `container.audioService`, `container.mixerService`, `container.sponsorBlockService`, `container.playbackReporter` and `container.playlistPlayback`. They take config values as plain deps (`mixerService` gets `callTimeoutMs`), and `sponsorBlockService` takes a `messages` render port implemented in `features/music/discord/playbackMessages.ts`. The Lavalink layer (`features/music/lavalink/`) does not read `container` either: its handlers, `PlayerNotifier`, the Redis stores, the now-playing card and the player-state publisher take a `LavalinkDeps` object (`features/music/lavalink/deps.ts`) that `setupServices` builds once as `container.lavalink`. Values created later in boot (`audio`, `client`, `redisStore`, `playerNotifier`, `shardInfo`) are getters; the card cache (`nowPlayingCards`), the publish tracker (`playerStatePublishTracker`), and the in-flight related-track guard (`relatedFetchInFlight`) are instances owned by that deps object, not module-scope state. Helpers that touch services take `deps` as their first argument. The application services that call those helpers (`mixerService`, `audioService`, `sponsorBlockService`) receive the same object as `lavalink`, and the SponsorBlock outro arm gets `handleMixerNeedNext` injected instead of a dynamic `import()`. `LAVALINK_CONTAINER_ALLOWED` in `architecture.test.ts` is empty. The mixer REST types and `MixerRequestError` live in `features/music/lavalink/mixerProtocol.ts`, so `mixerService` and the mixer handlers do not import each other; the vote-skip use case (`features/music/application/voteSkip.ts`) is wired in `BotApplication.setupVoteSkip` and exposed as `container.voteSkip`; the music Sapphire pieces and Lavalink handlers call them through `container`. Logger-dependent data-api calls live in `container.dataApi` (`createDataApiClient`), the channel webhook cache in `container.webhookRelay`, the AI chat entry points in `container.aiChat` (`createAiChat`) and the AI tool registry comes from `createAiTools(deps)` (`features/ai-chat/application/aiTools/index.ts`). The AI music tools reach the music feature only through the `MusicToolPort` type (`features/music/application/musicToolPort.ts`), which `createMusicToolPort` (`features/music/discord/musicToolPort.ts`) implements and `setupServices` passes in as `musicPort`.
 | Integrations | `dataApiClient` `playbackReporter` `webhookRelay` `appEmojiManager` | data-api HTTP client (horoscope, storage upload), playback event reports, webhook relay, app emojis |
@@ -205,7 +206,7 @@ Services are built by `BotApplication.setupServices` with explicit `deps` (db, `
 
 **Assembly order** (`src/server.ts`):
 
-1. Connect the shared-cache Redis + **start 10 hubs** from one array in `server.ts`: `playerHub`, `botProfileHub`, `memberGreetingHub`, `guildDataHub`, `playerWebHub`, `jtcSetupHub`, `botAdminHub`, `panelHub`, `giveawayHub`, `ticketHub`
+1. Connect the shared-cache Redis + **start 11 hubs** from one array in `server.ts`: `playerHub`, `botProfileHub`, `memberGreetingHub`, `guildDataHub`, `playerWebHub`, `playlistImportHub`, `jtcSetupHub`, `botAdminHub`, `panelHub`, `giveawayHub`, `ticketHub`
 2. Preload the Takumi card renderer and fonts (`getCardRenderer()` in `renderers/shared/takumiKit.tsx`)
 3. Two OpenAI-compatible providers — translation (`TRANSLATION_MODEL`; without it, raw horoscopes are served) and custom-command drafts (`CUSTOM_COMMAND_DRAFT_MODEL ?? TRANSLATION_MODEL`)
 4. Shared error handler (`app-kit`) → auth hook → route registration (Lavalink REST, notifier, and storage addresses/keys injected)
@@ -214,20 +215,20 @@ Services are built by `BotApplication.setupServices` with explicit `deps` (db, `
 7. ISRC enrichment scheduler (`services/isrcEnricher.ts`, every 10 minutes; only with DB and `ISRC_ENRICH_ENABLED` not `false`). It looks up tracks without an ISRC through `@sirubot/isrc` and merges chart recordings that share one (`services/recordingMerge.ts`)
 8. Data retention scheduler (`services/dataRetention.ts`, daily at `DATA_RETENTION_AT`; purges left guilds after 30 days and idle channel chat histories after 90 days when DB is available)
 
-Shutdown: stop the four schedulers → stop the 10 hubs → cache Redis → DB → Fastify.
+Shutdown: stop the four schedulers → stop the 11 hubs → cache Redis → DB → Fastify.
 
 **Layers**:
 
 ```mermaid
 graph TB
     R1["routes/<br/>index · cache-providers · ohaasa · embed-fix · flight · render · ai · tts<br/>player · guild-data · panel · giveaway · ticket · social · storage · data-retention · bot-admin · incident-notice · dashboard"] --> P["providers/<br/>weather · lyrics · neteaseLyrics · lrcmuxLyrics · youtubeCaptions · ohaasa · chapters<br/>delivery · sponsorblock · youtubeSuggestions · lavalinkSearch · embedFix · flightStats · translate"]
-    R1 --> S["services/<br/>10 hubs · ohaasaScheduler · memoryTidy · isrcEnricher · dataRetention<br/>recordingMerge · playbackStore · wrapped · db"]
+    R1 --> S["services/<br/>11 hubs · ohaasaScheduler · memoryTidy · isrcEnricher · dataRetention<br/>recordingMerge · playbackStore · wrapped · db"]
     R1 --> RD["renderers/ (TSX, one folder per card)<br/>profile · now-playing · wrapped · ohaasa · weather · greeting · flight"]
     P --> U["utils/<br/>cache · dedup · breaker · metrics · semaphore · proxyPool · hubCorrelate · requestReplyHub"]
     S --> U
 ```
 
-**Bot relay failure mapping** (`routes/common.ts` `replyBotRelayFailure`; shared by guild-data, player-web, jtc-setup, bot-admin, panel):
+**Bot relay failure mapping** (`routes/common.ts` `replyBotRelayFailure`; shared by guild-data, player-web, playlist-import, jtc-setup, bot-admin, panel):
 
 | Reason | HTTP | Meaning |
 |---|---|---|
@@ -360,6 +361,7 @@ Constants live in one place: `packages/utils/src/redisChannels.ts`; `packages/ut
 | `sirubot:player:{guildId}` | bot | data-api **playerHub only** | Live player snapshot (schema `packages/utils/src/playerState.ts`), relayed via SSE |
 | `sirubot:guild-data:request` / `:response` | data-api / owning bot | every bot / guildDataHub | Channel, role, member lists |
 | `sirubot:player-web:request` / `:response` | data-api / bot | owning bot / playerWebHub | Web player `search`, `play`, `control`, `voice-context` (voice channel and DJ checks need the bot's cache) |
+| `sirubot:playlist-import:request` / `:response` | data-api / bot | the bot process that owns shard 0 / playlistImportHub | Import a YouTube or Spotify playlist into a user's playlist. Playlists belong to a user, not a guild, so the request carries no `guildId` |
 | `sirubot:jtc-setup:request` / `:response` | data-api / bot | owning bot / jtcSetupHub | Create/move the JTC marker channel (bot-token work) |
 | `sirubot:bot-admin:request` / `:response` | data-api / bot | bot / botAdminHub | Operator panel actions such as node reconnect and player control |
 | `sirubot:giveaway-manage:request` / `:response` | data-api / bot | owning bot / giveawayHub | Start, end, cancel or reroll a giveaway from the dashboard (needs the bot token) |
@@ -413,7 +415,7 @@ Source: `redisChannels.ts`, `apps/dashboard/src/app/api/servers/[id]/live/stream
 
 ### 6.2 Redis request/reply: the standard "ask the bot" pattern
 
-guild-data, player-web, jtc-setup, bot-admin, panel-post, giveaway-manage, role-validation and ticket-close (published by data-api) and social webhook-create (published by notifier) all use this pattern. In data-api, `utils/requestReplyHub.ts` (`createRequestReplyHub`, which takes the same RPC contract object the bot responder uses from `packages/utils/src/redisContract.ts`) backs `guildDataHub`, `playerWebHub`, `jtcSetupHub`, `botAdminHub`, `panelHub`, `giveawayHub` and `ticketHub` on top of `utils/hubCorrelate.ts` and `ManagedRedisSubscriber` (`packages/utils/src/redisSubscriber.ts`).
+guild-data, player-web, playlist-import, jtc-setup, bot-admin, panel-post, giveaway-manage, role-validation and ticket-close (published by data-api) and social webhook-create (published by notifier) all use this pattern. In data-api, `utils/requestReplyHub.ts` (`createRequestReplyHub`, which takes the same RPC contract object the bot responder uses from `packages/utils/src/redisContract.ts`) backs `guildDataHub`, `playerWebHub`, `playlistImportHub`, `jtcSetupHub`, `botAdminHub`, `panelHub`, `giveawayHub` and `ticketHub` on top of `utils/hubCorrelate.ts` and `ManagedRedisSubscriber` (`packages/utils/src/redisSubscriber.ts`).
 
 ```mermaid
 sequenceDiagram
@@ -433,6 +435,8 @@ sequenceDiagram
 ```
 
 Why it exists: a user OAuth token can't read guild channel/role lists or voice state, and can't do bot-token work, so "the bot that owns the guild answers instead".
+
+**Playlist import** follows the same path without a guild. `parsePlaylistLink` (`packages/utils/src/playlistImport.ts`) accepts only `https` links on the YouTube and Spotify hosts (or a `spotify:` URI) and rebuilds a clean URL from the parsed id; mixes (`list=RD...`) and private lists (`WL`, `LL`, `LM`) get their own message. The bot loads that URL through a connected Lavalink node whose `sourceManagers` include the source (`AudioService.loadPlaylist`, 25 s), so Spotify needs the LavaSrc plugin (`docs/3rdparty.md`). It then writes in one transaction under the same `playlist:<id>` advisory lock as every other playlist write: songs already in the target are skipped, order is kept, and at most 10,000 songs fit. Only one import per user runs at a time in a process. How much of a long list arrives is set by the node's page limits (`playlistLoadLimit`, 600 songs in the LavaSrc example config). The rest is counted as not loaded for Spotify, where LavaSrc reports the total; YouTube gives no total, so a cut there is not visible.
 
 ### 6.3 External provider caching (serveCached + dedup + breaker)
 

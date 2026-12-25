@@ -39,19 +39,19 @@ export function PlaylistDetailHeader({
 }: PlaylistDetailHeaderProps) {
   return (
     <Card padding="md">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:flex md:flex-row md:justify-between md:gap-3">
-        <div className="min-w-0 flex-1 max-md:contents">
-          <div className="flex items-center gap-3 max-md:col-start-1 max-md:row-start-1">
-            <h2 className="flex min-w-0 items-center gap-2 break-words text-xl font-bold tracking-tight text-foreground lg:text-2xl">
+      <div className="flex flex-wrap items-center justify-between gap-3 md:flex-nowrap">
+        <div className="min-w-48 flex-1">
+          <div className="flex items-center gap-3">
+            <h2 className="flex min-w-0 items-center gap-2 text-xl font-bold tracking-tight text-foreground lg:text-2xl">
               {playlist.name === FAVORITES_PLAYLIST_NAME ? (
                 <Heart size={24} className="shrink-0 text-primary-text" />
               ) : (
                 <Music size={24} className="shrink-0 text-primary-text" />
               )}
-              {playlist.name}
+              <span className="min-w-0 break-words">{playlist.name}</span>
             </h2>
           </div>
-          <div className="mt-1.5 space-y-1 max-md:col-span-2 max-md:mt-0">
+          <div className="mt-1.5 space-y-1">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-muted-foreground">
               <div className="flex items-center gap-1.5 font-bold">
                 <Music size={14} className="text-primary-text" />
@@ -68,7 +68,7 @@ export function PlaylistDetailHeader({
             )}
           </div>
         </div>
-        <div className="flex shrink-0 items-center justify-end gap-2 max-md:col-start-2 max-md:row-start-1">
+        <div className="flex shrink-0 items-center justify-end gap-2">
           {playlist.name !== FAVORITES_PLAYLIST_NAME && (
             <DropdownMenu>
               <DropdownMenuTrigger

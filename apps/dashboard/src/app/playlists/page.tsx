@@ -9,6 +9,7 @@ import { ListDetailLayout } from "@/components/layout/list-detail-layout";
 import { PageHeader } from "@/components/layout/page-header";
 import { AddTrackModal } from "@/components/playlists/add-track-modal";
 import { ConfirmDeleteModal } from "@/components/playlists/confirm-delete-modal";
+import { ImportPlaylistModal } from "@/components/playlists/import-playlist-modal";
 import { PlaylistDetail } from "@/components/playlists/playlist-detail";
 import { PlaylistFormModal } from "@/components/playlists/playlist-form-modal";
 import { PlaylistSidebar } from "@/components/playlists/playlist-sidebar";
@@ -37,11 +38,14 @@ function PlaylistsContent() {
 		createModalOpen,
 		editModalOpen,
 		addTrackModalOpen,
+		importModalOpen,
 		deleteModalOpen,
 		openCreateModal,
 		openEditModal,
 		openAddTrackModal,
 		openDeleteModal,
+		openImportModal,
+		handleImportSettled,
 		closeModals,
 		nameInput,
 		descInput,
@@ -110,6 +114,7 @@ function PlaylistsContent() {
 						activePlaylistId={activePlaylistId}
 						onSelect={setActivePlaylistId}
 						onCreateNew={openCreateModal}
+						onImport={openImportModal}
 					/>
 				}
 				detail={
@@ -180,6 +185,13 @@ function PlaylistsContent() {
 				onDescChange={setDescInput}
 				onSubmit={handleEditPlaylist}
 				loading={loadingSubmit}
+			/>
+
+			<ImportPlaylistModal
+				open={importModalOpen}
+				playlists={playlists}
+				onClose={closeModals}
+				onSettled={handleImportSettled}
 			/>
 
 			<AddTrackModal

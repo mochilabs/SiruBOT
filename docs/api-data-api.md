@@ -53,6 +53,7 @@ Routes are registered from `routes/index.ts`, one file per domain.
 | POST `/v1/internal/player/search` | Web player search | Request/reply | `routes/player.ts` |
 | POST `/v1/internal/player/play` | Web player play | Request/reply | `routes/player.ts` |
 | POST `/v1/internal/player/play-playlist` | Queue a saved playlist or a picked subset (max 500 tracks, first batch awaited and the rest queued in the background) | Request/reply | `routes/player.ts` |
+| POST `/v1/internal/playlists/import` | Import a YouTube playlist or a Spotify playlist/album into a user's playlist. Body: `userId`, `link`, optional `playlistId` (absent: a new playlist named after the source). Returns `result` with `playlistId`, `playlistName`, `created` and the counts `added`, `duplicates`, `missing`, `overLimit` | Request/reply, 45 s. Rejection codes include `link_mix`, `link_private`, `source_unsupported`, `playlist_empty` and `import_busy`. After a timeout the bot may still finish | `routes/playlist-import.ts` |
 | POST `/v1/internal/player/control` | Web player control | Request/reply | `routes/player.ts` |
 | GET `/v1/internal/player/:guildId/filter-presets`, POST/DELETE `/v1/internal/player/filter-presets` | List, save and delete custom EQ filter presets | Request/reply | `routes/player.ts` |
 
