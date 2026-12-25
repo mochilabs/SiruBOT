@@ -180,6 +180,7 @@ const EMOJI_LUCIDE_MAP = {
   repeat_off: "repeat",
   shuffle: "shuffle",
   queue: "list-music",
+  up_next: "list-video",
   autoplay: "list-music",
   autoplay_off: "list-music",
   volume_up: "volume-2",

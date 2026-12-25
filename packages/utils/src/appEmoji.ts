@@ -113,6 +113,7 @@ const APP_EMOJI_FALLBACKS = {
 	tools: '🛠️',
 	trash: '🗑️',
 	trophy: '🏆',
+	up_next: '⏭️',
 	user: '👤',
 	volume_muted: '🔇',
 	volume_down: '🔉',

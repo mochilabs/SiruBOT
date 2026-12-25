@@ -35,7 +35,7 @@ const MAX_TRACK_URL_LENGTH = 70;
 const GAP = '  ';
 
 /** 휴대폰에서 제목은 두 줄, 나머지는 한 줄에 들어가는 폭이에요. nextToButton은 오른쪽에 대기열 버튼이 있을 때예요. */
-const TEXT_WIDTH = { title: 46, artist: 24, source: 20, requester: 14, next: 30, nextToButton: 24 };
+const TEXT_WIDTH = { title: 46, artist: 24, source: 20, requester: 14, next: 30, nextToButton: 24, node: 14 };
 
 const CARD_UP_NEXT_LIMIT = 3;
 
@@ -174,9 +174,8 @@ function addPinnedRows(container: ContainerBuilder, player: CustomPlayer, curren
 		withFixedIds(queuePickRow(player, shown, start), ROW_IDS.queuePick)
 	);
 	if (pages > 1) container.addActionRowComponents(withFixedIds(queuePagerRow(page, pages), ROW_IDS.pager));
-	// 버튼으로 두면 조작 버튼보다 눈에 띄어서, 맨 아래에 작은 글자 링크로 둬요.
-	const webPlayer = webPlayerUrl(player.guildId);
-	if (webPlayer) container.addTextDisplayComponents(textDisplay(`-# ${emoji('globe')} [대시보드에서 보기](${webPlayer})`));
+	const footer = footerLine(player);
+	if (footer) container.addTextDisplayComponents(textDisplay(footer));
 }
 
 const upNextSection = (text: string, count: number) =>
@@ -261,6 +260,17 @@ function soundRow(player: CustomPlayer, current: Track | null, autoplay: boolean
 	);
 }
 
+/** 대시보드는 버튼으로 두면 조작 버튼보다 눈에 띄어서 작은 글자 링크로 둬요. */
+function footerLine(player: CustomPlayer): string | null {
+	const webPlayer = webPlayerUrl(player.guildId);
+	const nodeId = player.node?.id;
+	const parts = [
+		webPlayer && `${emoji('globe')} [대시보드](${webPlayer})`,
+		nodeId && `${emoji('radio_wave')} 음성 서버 ${plain(fitWidth(nodeId, TEXT_WIDTH.node))}`
+	].filter(Boolean);
+	return parts.length > 0 ? `-# ${parts.join(GAP)}` : null;
+}
+
 function queuePagerRow(page: number, pages: number): ActionRowBuilder<ButtonBuilder> {
 	const turn = (target: number, icon: string) =>
 		iconButton(controllerId.encode('queuePage', { page: target }), icon).setDisabled(target < 1 || target > pages);
@@ -284,7 +294,7 @@ function sourceLine(current: Track | null, guildId: string, source: PlaybackSour
 	return parts.length > 0 ? `-# ${parts.join(GAP)}` : null;
 }
 
-const upNextHeading = () => `-# ${emoji('arrow_forward')} **다음 곡**`;
+const upNextHeading = () => `-# ${emoji('up_next')} **다음 곡**`;
 
 function upNextText(tracks: readonly Track[], start = 0): string {
 	const lines = tracks.map((track, index) => `-# ${lineNumber(start + index + 1)} ${fitWidth(shownTitle(track), TEXT_WIDTH.nextToButton)}`);
