@@ -155,6 +155,8 @@ export const COVER = /(?<![\p{Script=Latin}])cover(?:ed)?(?![\p{Script=Latin}])|
 export const COVER_BY = /(?<![\p{Script=Latin}])(?:covered|coverd|cover)\s*(?:by|\.)\s*[:：]?\s*(.+)$/iu;
 export const VERSION =
 	/(?<![\p{L}\p{N}])(?:ver\.?|version|remix|mix|acoustic|inst(?:rumental|\.)?|live|remaster(?:ed)?|edit|demo|reprise|sped\s*up|speed(?:\s*|-)up|slowed)(?![\p{L}])|リミックス|버전/iu;
+/** "(음율 Ver.)"처럼 누가 부른 버전인지 적은 괄호예요. */
+export const VERSION_BY = /^(.+?)\s*(?:ver\.?|version|버전)$/iu;
 /** 노래 뒤에 붙는 라이브 방송 이름이라 가수가 아니에요. */
 export const SHOW =
 	/^(?:from\s+)?(?:the\s+)?first\s*take$|^(?:it['’]?s\s*live|dingo\s*music|딩고\s*뮤직|세로\s*라이브|sero\s*live|kexp|colors(?:\s*show)?|live|stone\s*music.*|1thek.*)$/iu;

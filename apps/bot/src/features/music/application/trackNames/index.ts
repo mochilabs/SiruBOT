@@ -21,6 +21,7 @@ import {
 	TIE_TAIL,
 	TIE_TEXT,
 	VERSION,
+	VERSION_BY,
 	VOICE_SYNTH
 } from './lexicon.ts';
 
@@ -57,7 +58,7 @@ const HAS_MARK = /[\uE000-\uE0FF]/u;
 const BRACKETS: Record<string, string> = { '(': ')', '（': '）', '[': ']', '［': '］', '【': '】', '〔': '〕', '<': '>' };
 const QUOTES: Record<string, string> = { '「': '」', '『': '』', '｢': '｣', '《': '》', '〈': '〉', '“': '”', '"': '"', '‘': "’‘'", "'": "'’" };
 
-const PIPE = /\s*(?:[|｜│┃]+|(?<![\p{Script=Hangul}])ㅣ|ㅣ(?![\p{Script=Hangul}])|ㅣ|\s\/{2,}\s|\s[⊹✧✦]\s)\s*/u;
+const PIPE = /\s*(?:[|｜│┃]+|(?<![\p{Script=Hangul}])ㅣ|ㅣ(?![\p{Script=Hangul}])|ㅣ|\s\/{2,}\s|\s[⊹✧✦]\s|\s(?:[·⋯…]+|\.{3,})\s)\s*/u;
 const DASH = /\s+[-–—―－]+\s+|\s+_\s+/u;
 const LOOSE_DASH = /\s+[-–—―－]\s*|\s*[-–—―－]\s+/u;
 const TIGHT_DASH = /(?<=[^\s\p{Script=Latin}\p{N}])[-–](?=\S)|(?<=\S)[-–](?=[^\s\p{Script=Latin}\p{N}])/u;
@@ -256,6 +257,14 @@ class Splitter {
 
 	public wholeTitle(): string {
 		return this.cleanTitle(trimNoise(this.parsed.text.split(PIPE).find((piece) => hasLetters(piece)) ?? ''));
+	}
+
+	/** "곡명 (채널 이름 Ver.)"이면 그 버전을 부른 사람은 올린 채널이에요. */
+	public get ownVersion(): boolean {
+		return this.parsed.parts.some(({ inner, quote }) => {
+			const by = quote ? undefined : VERSION_BY.exec(inner)?.[1];
+			return by !== undefined && similarity(by, this.channel) > 0.6;
+		});
 	}
 
 	/** 커버라고만 적고 부른 사람은 적지 않은 제목("원곡 가수 - 곡명 / cover")이에요. */
@@ -515,7 +524,8 @@ export function splitNames({ title, author, sourceName }: VideoTrack): SplitName
 	const fallback = uploader && !splitter.aggregator ? uploader : null;
 	const name = best?.title || splitter.wholeTitle() || title;
 	const artist = splitter.performer ?? best?.artist ?? null;
-	// 부른 사람을 적지 않은 커버와 음성 합성 노래는 올린 사람의 곡이에요.
-	const uploadersOwn = fallback !== null && (splitter.isUnnamedCover(artist) || (artist !== null && VOICE_SYNTH.test(artist)));
+	// 채널 이름을 적은 버전, 부른 사람을 적지 않은 커버, 음성 합성 노래는 올린 사람의 곡이에요.
+	const uploadersOwn =
+		fallback !== null && (splitter.ownVersion || splitter.isUnnamedCover(artist) || (artist !== null && VOICE_SYNTH.test(artist)));
 	return { title: name, artist: uploadersOwn ? fallback : (artist ?? fallback) };
 }

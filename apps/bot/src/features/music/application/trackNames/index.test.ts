@@ -81,6 +81,12 @@ describe('splitNames', () => {
 		]);
 	});
 
+	it('점 세 개 뒤의 설명은 빼요', () => {
+		expectAll([
+			['Warak - 끝까지 걸어가고 싶어 (Feat. 앤씨아) ··· 트릭컬 오프닝 Full Ver.', 'Warak', '끝까지 걸어가고 싶어 (Feat. 앤씨아)', 'Warak']
+		]);
+	});
+
 	it('라이브 방송과 레이블 채널 이름은 가수가 아니에요', () => {
 		expectAll([
 			['ずっと真夜中でいいのに。 - 秒針を噛む  / THE FIRST TAKE', 'THE FIRST TAKE', '秒針を噛む', 'ずっと真夜中でいいのに。'],
@@ -91,7 +97,7 @@ describe('splitNames', () => {
 	it('곡명의 일부인 기호와 버전 정보는 남겨요', () => {
 		expectAll([
 			['Sugar&Co. - tape\u200b/\u200bstop\u200b/\u200bnight', 'Sugar&Co. Official', 'tape/stop/night', 'Sugar&Co.'],
-			["Hebi - '하강기류' Demo (UmYull Ver.)", '음율 UmYull', '하강기류 (UmYull Ver.)', 'Hebi'],
+			["Hebi - '하강기류' Demo (UmYull Ver.)", '음율 UmYull', '하강기류 (UmYull Ver.)', '음율 UmYull'],
 			['Artist - Song (Live) (Official Video)', 'Artist', 'Song (Live)', 'Artist'],
 			['The Chainsmokers - #SELFIE (Official Music Video)', 'DimMakRecords', '#SELFIE', 'The Chainsmokers']
 		]);
