@@ -18,6 +18,7 @@ import { describeFilterState } from './filter.ts';
 import { nextRepeatMode, repeatEmoji } from './repeat.ts';
 import { autoplayEmoji } from './related.ts';
 import { playerMenuRow } from './playerMenu.ts';
+import { helpId } from '../../../../lib/helpId.ts';
 import { controllerId } from '../customIds.ts';
 import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
 import { PANEL_QUEUE_PAGE_SIZE, panelQueuePages, upNextEntries, type QueuedEntry } from '../utils/panelQueue.ts';
@@ -35,7 +36,7 @@ const MAX_TRACK_URL_LENGTH = 70;
 const GAP = '  ';
 
 /** 휴대폰에서 제목은 두 줄, 나머지는 한 줄에 들어가는 폭이에요. nextToButton은 오른쪽에 대기열 버튼이 있을 때예요. */
-const TEXT_WIDTH = { title: 46, artist: 24, source: 20, requester: 14, next: 30, nextToButton: 24, node: 14 };
+const TEXT_WIDTH = { title: 46, artist: 24, source: 20, requester: 14, next: 30, nextToButton: 24, node: 10 };
 
 const CARD_UP_NEXT_LIMIT = 3;
 
@@ -43,7 +44,7 @@ const CARD_UP_NEXT_LIMIT = 3;
  * 버튼과 메뉴 줄마다 정해 둔 컴포넌트 ID예요. 비워 두면 디스코드가 앞에서부터 번호를 매겨서,
  * 가사 칸이 생길 때 아래 버튼과 메뉴의 번호가 모두 밀려요.
  */
-const ROW_IDS = { playback: 100, sound: 110, chapter: 120, menu: 130, queue: 140, queuePick: 150, pager: 160 };
+const ROW_IDS = { playback: 100, sound: 110, chapter: 120, menu: 130, queue: 140, queuePick: 150, bottom: 160 };
 
 /** 디스코드 셀렉트 메뉴 옵션 상한 */
 const CHAPTER_OPTION_LIMIT = 25;
@@ -173,9 +174,10 @@ function addPinnedRows(container: ContainerBuilder, player: CustomPlayer, curren
 		withFixedIds(playerMenuRow(), ROW_IDS.menu),
 		withFixedIds(queuePickRow(player, shown, start), ROW_IDS.queuePick)
 	);
-	if (pages > 1) container.addActionRowComponents(withFixedIds(queuePagerRow(page, pages), ROW_IDS.pager));
-	const footer = footerLine(player);
-	if (footer) container.addTextDisplayComponents(textDisplay(footer));
+	const bottom = [...(pages > 1 ? pagerButtons(page, pages) : []), ...serverButtons(player, pages > 1)];
+	if (bottom.length > 0) {
+		container.addActionRowComponents(withFixedIds(new ActionRowBuilder<ButtonBuilder>().addComponents(bottom), ROW_IDS.bottom));
+	}
 }
 
 const upNextSection = (text: string, count: number) =>
@@ -257,25 +259,27 @@ function soundRow(player: CustomPlayer, current: Track | null, autoplay: boolean
 	);
 }
 
-/** 대시보드는 버튼으로 두면 조작 버튼보다 눈에 띄어서 작은 글자 링크로 둬요. */
-function footerLine(player: CustomPlayer): string | null {
-	const webPlayer = webPlayerUrl(player.guildId);
-	const nodeId = player.node?.id;
-	const parts = [
-		webPlayer && `${emoji('globe')} [대시보드](${webPlayer})`,
-		nodeId && `${emoji('radio_wave')} 음성 서버 ${plain(fitWidth(nodeId, TEXT_WIDTH.node))}`
-	].filter(Boolean);
-	return parts.length > 0 ? `-# ${parts.join(GAP)}` : null;
-}
-
-function queuePagerRow(page: number, pages: number): ActionRowBuilder<ButtonBuilder> {
+function pagerButtons(page: number, pages: number): ButtonBuilder[] {
 	const turn = (target: number, icon: string) =>
 		iconButton(controllerId.encode('queuePage', { page: target }), icon).setDisabled(target < 1 || target > pages);
 	const position = new ButtonBuilder()
 		.setCustomId(controllerId.encode('queuePageOpen'))
 		.setLabel(`${page}/${pages}`)
 		.setStyle(ButtonStyle.Secondary);
-	return new ActionRowBuilder<ButtonBuilder>().addComponents(turn(page - 1, emoji('page_prev')), position, turn(page + 1, emoji('page_next')));
+	return [turn(page - 1, emoji('page_prev')), position, turn(page + 1, emoji('page_next'))];
+}
+
+/** 누르면 연결 상태를 보여주는 음성 서버 버튼과 대시보드 링크예요. 쪽 버튼과 한 줄에 들어가야 할 때는 대시보드 글자를 빼요. */
+function serverButtons(player: CustomPlayer, narrow: boolean): ButtonBuilder[] {
+	const webPlayer = webPlayerUrl(player.guildId);
+	const nodeId = player.node?.id;
+	const buttons: ButtonBuilder[] = [];
+	if (nodeId) buttons.push(iconButton(helpId.encode('info'), emoji('radio_wave')).setLabel(fitWidth(nodeId, TEXT_WIDTH.node)));
+	if (webPlayer) {
+		const dashboard = new ButtonBuilder().setURL(webPlayer).setEmoji(emoji('globe')).setStyle(ButtonStyle.Link);
+		buttons.push(narrow ? dashboard : dashboard.setLabel('대시보드'));
+	}
+	return buttons;
 }
 
 /** 누가 신청했거나 왜 나오는 곡인지, 어느 채널에서 나오는지예요. */

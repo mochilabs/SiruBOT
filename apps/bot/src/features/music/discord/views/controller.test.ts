@@ -7,6 +7,7 @@ import { chapterWindow, controllerView, type PlaybackSource } from './controller
 import { morePanel, type MorePanelState } from './playerMenu.ts';
 import { autoplayEmoji } from './related.ts';
 import { repeatEmoji } from './repeat.ts';
+import { helpId } from '../../../../lib/helpId.ts';
 import { controllerId } from '../customIds.ts';
 
 const mocks = vi.hoisted(() => ({
@@ -308,12 +309,17 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(collectTexts(card([TRACK, recommended('추천1')])).join('\n')).not.toContain('추천');
 	});
 
-	it('고정 패널 맨 아래에 대시보드 링크와 음성 서버 이름을 보여요', () => {
-		const footer = (pinned = true) => collectTexts(controllerJson({ pinned, player: player({ node: { id: 'NODE-1' } }) })).at(-1);
-		expect(footer()).toBe('-# radio_wave 음성 서버 NODE-1');
+	it('고정 패널 맨 아래에 음성 서버와 대시보드 버튼을 쪽 버튼과 한 줄로 보여요', () => {
+		const bottom = (pinned = true) => actionRows(controllerJson({ pinned, player: player({ node: { id: 'NODE-1' } }) })).at(-1)!;
+		const node = { label: 'NODE-1', custom_id: helpId.encode('info') };
+		const link = { url: `${DASHBOARD}/player/guild-1` };
+		expect(bottom()).toMatchObject([node]);
 		mocks.dashboardUrl = DASHBOARD;
-		expect(footer()).toBe(`-# globe [대시보드](${DASHBOARD}/player/guild-1)  radio_wave 음성 서버 NODE-1`);
-		expect(footer(false)).not.toMatch(/대시보드|음성 서버/);
+		expect(bottom()).toMatchObject([node, { ...link, label: '대시보드' }]);
+		mocks.queued.mockReturnValue(Array.from({ length: 6 }, () => TRACK));
+		expect(bottom()).toMatchObject([{}, { label: '1/2' }, {}, node, link]);
+		expect(bottom()[4]).not.toHaveProperty('label');
+		expect(bottom(false).map((button) => button.custom_id)).not.toContain(node.custom_id);
 		mocks.dashboardUrl = null;
 	});
 

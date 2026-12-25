@@ -36,27 +36,7 @@ export const developerId = defineCustomId({
 	}
 });
 
-export const HELP_TARGETS = [
-	'song-search',
-	'player',
-	'playlists',
-	'voice',
-	'checkin',
-	'profile',
-	'fortune',
-	'games',
-	'emoji',
-	'settings',
-	'giveaway',
-	'announce'
-] as const;
-export type HelpTarget = (typeof HELP_TARGETS)[number];
-
-export const helpId = defineCustomId({
-	namespace: 'help',
-	version: 1,
-	actions: { category: {}, home: {}, changed: {}, info: {}, server: {}, open: { target: field.oneOf(HELP_TARGETS) } }
-});
+export { HELP_TARGETS, helpId, type HelpTarget } from '../lib/helpId.ts';
 
 export const onboardingId = defineCustomId({
 	namespace: 'onboarding',
