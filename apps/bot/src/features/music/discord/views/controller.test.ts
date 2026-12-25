@@ -282,11 +282,11 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts.slice(0, -1).join('\n')).not.toContain('노래1');
 	});
 
-	it('지금 곡, 가사, 다음 곡, 버튼 사이를 선 없이 띄워요', () => {
+	it('지금 곡, 가사, 다음 곡, 버튼 사이를 선으로 나눠요', () => {
 		const gaps = controllerJson({ pinned: false }).components!.filter((component) => component.type === 14);
-		expect(gaps).toEqual([expect.objectContaining({ divider: false })]);
+		expect(gaps).toEqual([expect.objectContaining({ divider: true })]);
 		const types = (options: Parameters<typeof controllerJson>[0]) => controllerJson(options).components!.map((component) => component.type);
-		const lyric: PanelLyricFrame = { cue: 1, previous: ['앞'], current: ['줄'], translation: null, next: ['뒤'], blank: 0 };
+		const lyric: PanelLyricFrame = { cue: 1, previous: ['앞'], current: ['줄'], translation: null, next: ['뒤'] };
 		expect(types({ pinned: false })).toEqual([9, 14, 1]);
 		mocks.queued.mockReturnValue([TRACK]);
 		expect(types({ pinned: false })).toEqual([9, 14, 9, 14, 1]);
@@ -426,7 +426,7 @@ describe('controllerView 라벨·타이틀', () => {
 });
 
 describe('controllerView 실시간 가사 칸', () => {
-	const FRAME: PanelLyricFrame = { cue: 1, previous: ['앞 줄'], current: ['지금 줄'], translation: null, next: ['다음 줄'], blank: 0 };
+	const FRAME: PanelLyricFrame = { cue: 1, previous: ['앞 줄'], current: ['지금 줄'], translation: null, next: ['다음 줄'] };
 
 	beforeEach(() => {
 		vi.resetAllMocks();
@@ -471,11 +471,6 @@ describe('controllerView 실시간 가사 칸', () => {
 			expect.stringMatching(/^\*\*pad \\\[글\].*\*\*$/),
 			'-# \\_밑줄\\_'
 		]);
-	});
-
-	it('곡에서 가장 긴 가사와 줄 수를 맞추려고 빈 줄을 넣어요', () => {
-		const text = collectTexts(controllerJson({ lyric: { ...FRAME, blank: 2 } })).at(-2)!;
-		expect(text.split('\n').slice(3)).toEqual(['-# \u200b', '-# \u200b']);
 	});
 
 	it('가사 칸이 생기거나 바뀌어도 버튼과 메뉴는 ID까지 그대로예요', () => {

@@ -38,8 +38,6 @@ export function cueIndexAt(cues: readonly LyricCue[], positionMs: number): numbe
 }
 
 const MAX_WRAPPED = { current: 6, context: 2 };
-/** 줄 수를 늘 똑같이 맞추면 짧은 가사에서 빈칸이 너무 커져요. */
-const MAX_BLANK = 2;
 
 const wrapLyrics = (lines: readonly string[], width: number) => wrapWords(lines.join('\n') || REST, width, MAX_WRAPPED.current);
 const wrapContext = (line: string | undefined) => wrapWords(line ?? REST, LYRIC_WIDTH.small, MAX_WRAPPED.context);
@@ -56,33 +54,21 @@ export interface PanelLyricFrame {
 	/** 번역이 없는 곡과 간주에서는 null이고, 줄을 만들지 않아요. */
 	translation: string[] | null;
 	next: string[];
-	/** 이 곡의 긴 가사와 높이를 맞추려고 아래에 비워 둘 줄이에요. 높이가 바뀌면 아래 버튼이 움직여 잘못 눌러요. */
-	blank: number;
 }
 
-const rowsOf = ({ previous, current, translation, next }: PanelLyricFrame) =>
-	previous.length + Math.max(1, current.length) + (translation?.length ?? 0) + next.length;
-
-export function lyricFrame(cues: readonly LyricCue[], cue: number, translation: Record<string, string> | null, rows = 0): PanelLyricFrame {
+export function lyricFrame(cues: readonly LyricCue[], cue: number, translation: Record<string, string> | null): PanelLyricFrame {
 	const current = cues[cue]?.lines ?? [];
 	const before = cues[cue - 1]?.lines.at(-1);
 	const after = cues[cue + 1]?.lines[0];
 	const translated = translation && current.map((line) => translation[line]).filter((line) => line !== undefined && line !== '');
-	const frame: PanelLyricFrame =
-		current.length > 0
-			? {
-					cue,
-					previous: wrapContext(before),
-					current: wrapLyrics(current, LYRIC_WIDTH.large),
-					translation: translated && wrapLyrics(translated, LYRIC_WIDTH.small),
-					next: translated?.length === 0 && after === undefined ? [] : wrapContext(after),
-					blank: 0
-				}
-			: { cue, previous: before ? wrapContext(before) : [], current: [], translation: null, next: after ? wrapContext(after) : [], blank: 0 };
-	return { ...frame, blank: Math.min(MAX_BLANK, Math.max(0, rows - rowsOf(frame))) };
-}
-
-/** 이 곡의 가사가 가장 길 때의 줄 수예요. */
-export function maxLyricRows(cues: readonly LyricCue[], translation: Record<string, string> | null): number {
-	return Math.max(...[-1, ...cues.keys()].map((cue) => rowsOf(lyricFrame(cues, cue, translation))));
+	if (current.length === 0) {
+		return { cue, previous: before ? wrapContext(before) : [], current: [], translation: null, next: after ? wrapContext(after) : [] };
+	}
+	return {
+		cue,
+		previous: wrapContext(before),
+		current: wrapLyrics(current, LYRIC_WIDTH.large),
+		translation: translated && wrapLyrics(translated, LYRIC_WIDTH.small),
+		next: translated?.length === 0 && after === undefined ? [] : wrapContext(after)
+	};
 }

@@ -1,4 +1,4 @@
-import { createContainer, createSeparator, createThumbnail, emoji, emojiProgressBar, formatTime, removeEmojis, volumeToEmoji } from '@sirubot/utils';
+import { addSeparator, createContainer, createThumbnail, emoji, emojiProgressBar, formatTime, removeEmojis, volumeToEmoji } from '@sirubot/utils';
 import { splitNames } from '@sirubot/utils/trackNames';
 import {
 	ActionRowBuilder,
@@ -117,7 +117,7 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 	}
 
 	if (lyric) {
-		addGap(container);
+		addSeparator(container);
 		container.addTextDisplayComponents(textDisplay(lyricText(lyric)));
 	}
 
@@ -130,17 +130,17 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 function addCardRows(container: ContainerBuilder, player: CustomPlayer): void {
 	const upNext = upNextEntries(player);
 	if (upNext.length > 0) {
-		addGap(container);
+		addSeparator(container);
 		const titles = upNext.slice(0, CARD_UP_NEXT_LIMIT).map(({ track }) => track);
 		container.addSectionComponents(upNextSection(upNextText(titles), upNext.length));
 	} else {
 		const recommended = nextRecommendedText(player);
 		if (recommended) {
-			addGap(container);
+			addSeparator(container);
 			container.addTextDisplayComponents(textDisplay(recommended));
 		}
 	}
-	addGap(container);
+	addSeparator(container);
 	container.addActionRowComponents(withFixedIds(playbackRow(player, iconButton(controllerId.encode('more'), emoji('tools'))), ROW_IDS.playback));
 	const chapterRow = chapterSelectRow(player);
 	if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, ROW_IDS.chapter));
@@ -148,7 +148,7 @@ function addCardRows(container: ContainerBuilder, player: CustomPlayer): void {
 
 /** 늘 떠 있는 패널이에요. 조작 버튼을 위에 두고, 아래에서 대기열을 쪽마다 넘기며 곡을 골라요. */
 function addPinnedRows(container: ContainerBuilder, player: CustomPlayer, current: Track | null, autoplay: boolean): void {
-	addGap(container);
+	addSeparator(container);
 	container.addActionRowComponents(
 		withFixedIds(playbackRow(player, repeatButton(player)), ROW_IDS.playback),
 		withFixedIds(soundRow(player, current, autoplay), ROW_IDS.sound)
@@ -167,7 +167,7 @@ function addPinnedRows(container: ContainerBuilder, player: CustomPlayer, curren
 					start
 				)
 			: (nextRecommendedText(player, { nextToButton: true }) ?? `${upNextHeading()}\n-# 대기 중인 곡이 없어요`);
-	addGap(container);
+	addSeparator(container);
 	container.addSectionComponents(upNextSection(list, upNext.length));
 	container.addActionRowComponents(
 		withFixedIds(playerMenuRow(), ROW_IDS.menu),
@@ -203,9 +203,6 @@ function queuePickRow(player: CustomPlayer, shown: readonly QueuedEntry[], start
 	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
 }
 
-/** 칸 사이를 선 없이 띄워요. 선이 여러 개면 카드가 잘게 나뉘어 보여요. */
-const addGap = (container: ContainerBuilder) => container.addSeparatorComponents(createSeparator().setDivider(false));
-
 const textDisplay = (content: string) => new TextDisplayBuilder().setContent(content);
 
 function withFixedIds<T extends ButtonBuilder | StringSelectMenuBuilder>(row: ActionRowBuilder<T>, base: number): ActionRowBuilder<T> {
@@ -217,9 +214,6 @@ function withFixedIds<T extends ButtonBuilder | StringSelectMenuBuilder>(row: Ac
 const plain = (text: string) => escapeMarkdown(text, { maskedLink: true }).replaceAll('<', '\\<');
 /** 링크로 걸 이름이라, 링크를 끊는 대괄호도 글자로 둬요. */
 const linkText = (text: string) => escapeMarkdown(text).replace(/[<[\]]/g, '\\$&');
-/** 글자가 없는 줄은 디스코드가 지워서, 보이지 않는 글자를 넣어요. */
-const BLANK_LINE = '-# \u200b';
-
 const LYRIC_NOTICES = {
 	searching: { icon: 'loading', text: '실시간 가사를 찾고 있어요' },
 	missing: { icon: 'music_notes', text: '이 곡은 보여줄 실시간 가사가 없어요' }
@@ -227,15 +221,14 @@ const LYRIC_NOTICES = {
 
 function lyricText(slot: LyricSlot): string {
 	if (typeof slot === 'string') return `-# ${emoji(LYRIC_NOTICES[slot].icon)} ${LYRIC_NOTICES[slot].text}`;
-	const { previous, current, translation, next, blank } = slot;
+	const { previous, current, translation, next } = slot;
 	const small = (lines: readonly string[]) => lines.map((line) => `-# ${plain(line)}`);
 	return [
 		...small(previous),
 		...(current.length === 0 ? [`${emoji('music_notes')} ${emoji('loading')}`] : []),
 		...current.map((line, index) => `**${emoji(index === 0 ? 'music_notes' : 'pad')} ${plain(line)}**`),
 		...small(translation ?? []),
-		...small(next),
-		...Array.from({ length: blank }, () => BLANK_LINE)
+		...small(next)
 	].join('\n');
 }
 

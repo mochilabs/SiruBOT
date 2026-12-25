@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLyricCues, cueIndexAt, lyricFrame, maxLyricRows, MIN_CUE_MS } from './lyricCues.ts';
+import { buildLyricCues, cueIndexAt, lyricFrame, MIN_CUE_MS } from './lyricCues.ts';
 
 const line = (startMs: number, text: string) => ({ startMs, text });
 
@@ -46,8 +46,7 @@ describe('lyricFrame', () => {
 			previous: [],
 			current: [],
 			translation: null,
-			next: ['one'],
-			blank: 0
+			next: ['one']
 		});
 		expect(lyricFrame(cues, 0, null)).toMatchObject({ previous: ['♪'], current: ['one', 'two'], next: ['three'] });
 		expect(lyricFrame(cues, 1, null)).toMatchObject({ previous: ['two'], next: ['♪'] });
@@ -59,19 +58,9 @@ describe('lyricFrame', () => {
 		expect(lyricFrame(cues, 1, translation).translation).toEqual(['♪']);
 	});
 
-	it('긴 가사는 낱말 단위로 줄을 바꾸고, 어느 묶음이든 줄 수가 같아요', () => {
-		const long = buildLyricCues([
-			line(1_000, 'short'),
-			line(5_000, 'Drink the irresponsibility you mortals love, nothing personal'),
-			line(9_000, 'end')
-		]);
-		expect(lyricFrame(long, 1, null).current).toEqual(['Drink the irresponsibility you', 'mortals love, nothing personal']);
-		const rows = maxLyricRows(long, null);
-		const heights = [-1, 0, 1, 2].map((cue) => {
-			const frame = lyricFrame(long, cue, null, rows);
-			return frame.previous.length + Math.max(1, frame.current.length) + frame.next.length + frame.blank;
-		});
-		expect(new Set(heights)).toEqual(new Set([4]));
+	it('긴 가사는 낱말 단위로 줄을 바꿔요', () => {
+		const long = buildLyricCues([line(1_000, 'Drink the irresponsibility you mortals love, nothing personal')]);
+		expect(lyricFrame(long, 0, null).current).toEqual(['Drink the irresponsibility you', 'mortals love, nothing personal']);
 	});
 
 	it('이어지는 빈 자리는 한 줄로 합쳐요', () => {
@@ -96,9 +85,5 @@ describe('lyricFrame', () => {
 			"It's nothing personal, just",
 			'business'
 		]);
-	});
-
-	it('아주 긴 줄이 한 번 있어도 짧은 가사 아래를 두 줄까지만 비워요', () => {
-		expect(lyricFrame(cues, 0, null, 9).blank).toBe(2);
 	});
 });

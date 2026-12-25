@@ -7,7 +7,7 @@ import { isLyricsNotFound, type DataApiClient, type LyricsResult } from '../../.
 import { LIVE_LEAD_MS, parseLiveLines } from '../../discord/utils/liveLyrics.ts';
 import { isTtsClip } from '../requester.ts';
 import type { CustomPlayer } from './customPlayer.ts';
-import { buildLyricCues, cueIndexAt, lyricFrame, maxLyricRows, type LyricCue, type LyricSlot, type PanelLyricFrame } from './lyricCues.ts';
+import { buildLyricCues, cueIndexAt, lyricFrame, type LyricCue, type LyricSlot, type PanelLyricFrame } from './lyricCues.ts';
 import { nowPlayingTrack } from './nowPlaying.ts';
 
 const MAX_CONCURRENT_FETCHES = 4;
@@ -26,7 +26,6 @@ interface TrackLyrics {
 	attempts: number;
 	cues: LyricCue[];
 	translation: Record<string, string> | null;
-	rows: number;
 	shown: number;
 	/** 찾기가 끝났어요. 가사가 없어도 true예요. */
 	settled: boolean;
@@ -77,7 +76,7 @@ export class PanelLyrics implements Stoppable {
 			return;
 		}
 		this.retries.clear(player.guildId);
-		const entry: TrackLyrics = { key, player, attempts: 0, cues: [], translation: null, rows: 0, shown: -1, settled: false, failedEdits: 0 };
+		const entry: TrackLyrics = { key, player, attempts: 0, cues: [], translation: null, shown: -1, settled: false, failedEdits: 0 };
 		this.tracks.set(player.guildId, entry);
 		this.enqueue(entry);
 	}
@@ -86,7 +85,7 @@ export class PanelLyrics implements Stoppable {
 		const entry = this.active(player);
 		if (!entry) return null;
 		entry.shown = this.cueNow(entry, player);
-		return lyricFrame(entry.cues, entry.shown, entry.translation, entry.rows);
+		return lyricFrame(entry.cues, entry.shown, entry.translation);
 	}
 
 	/** 가사가 없을 때 찾는 중인지 없는 것인지 알려줘요. */
@@ -223,7 +222,6 @@ export class PanelLyrics implements Stoppable {
 		entry.cues = buildLyricCues(lines);
 		const translated = result?.translation?.status === 'ready' ? result.translation.lines : null;
 		entry.translation = translated && Object.keys(translated).length > 0 ? translated : null;
-		entry.rows = maxLyricRows(entry.cues, entry.translation);
 		this.deps.onReady(entry.player);
 	}
 
