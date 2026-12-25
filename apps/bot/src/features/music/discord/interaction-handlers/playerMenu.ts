@@ -11,9 +11,11 @@ import { closeEphemeralMenu, redrawController } from '../utils/controllerRefresh
 import { saveToFavorites } from '../utils/favorites.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
 import { openRecentTracks } from '../utils/panelIdleActions.ts';
-import { shuffleQueue, toggleAutoplay } from '../utils/playerActions.ts';
+import { setRepeat, shuffleQueue, toggleAutoplay } from '../utils/playerActions.ts';
 import { filterView } from '../views/filter.ts';
 import { isPlayerMenuChoice, seekModal, volumeModal, type PlayerMenuChoice } from '../views/playerMenu.ts';
+
+const REPEAT_CHOICES = { 'repeat:queue': 'queue', 'repeat:track': 'track', 'repeat:off': 'off' } as const;
 
 export default class PlayerMenuHandler extends InteractionHandler {
 	public constructor(ctx: InteractionHandler.LoaderContext, options: InteractionHandler.Options) {
@@ -59,13 +61,18 @@ export default class PlayerMenuHandler extends InteractionHandler {
 				await this.openFilter(interaction);
 				return;
 			}
+			case 'repeat:queue':
+			case 'repeat:track':
+			case 'repeat:off':
 			case 'shuffle':
 			case 'autoplay': {
 				if (!player) {
 					await replyGuardError(interaction, GUARD_MESSAGES.noPlayer());
 					return;
 				}
-				await (choice === 'shuffle' ? shuffleQueue : toggleAutoplay)(interaction);
+				if (choice === 'shuffle') await shuffleQueue(interaction);
+				else if (choice === 'autoplay') await toggleAutoplay(interaction);
+				else await setRepeat(interaction, REPEAT_CHOICES[choice]);
 				return;
 			}
 			case 'seek':

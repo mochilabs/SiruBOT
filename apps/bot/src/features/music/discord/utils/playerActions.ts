@@ -1,10 +1,12 @@
 import { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
+import type { RepeatMode } from 'lavalink-client';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ContainerBuilder } from 'discord.js';
 import { notice } from '../../../../lib/notice.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { controllerId } from '../customIds.ts';
 import { relatedUpdated } from '../views/related.ts';
+import { repeatUpdated } from '../views/repeat.ts';
 import type { ControllerInteraction } from './controllerRefresh.ts';
 
 /** 결과를 누른 사람에게만 알려요. 플레이어를 다시 그리는 일은 부른 쪽이 해요. */
@@ -21,6 +23,13 @@ export async function shuffleQueue(interaction: ControllerInteraction): Promise<
 		return notice(`${emoji('shuffle')} 대기열의 **${count}곡**을 셔플했어요.`).addActionRowComponents(
 			new ActionRowBuilder<ButtonBuilder>().addComponents(undo)
 		);
+	});
+}
+
+export async function setRepeat(interaction: ControllerInteraction, mode: RepeatMode): Promise<void> {
+	await replyResult(interaction, async () => {
+		const result = await container.music.setRepeat(actorFromMember(interaction.member), mode);
+		return repeatUpdated({ mode: result.mode });
 	});
 }
 

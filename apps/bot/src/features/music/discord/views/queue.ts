@@ -12,7 +12,7 @@ import {
 import type { Player, Track, UnresolvedTrack } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { josa } from '../../../../lib/josa.ts';
-import { truncateText } from '../../../../lib/text.ts';
+import { lineNumber, truncateText } from '../../../../lib/text.ts';
 import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
 import { clampQueuePage, queueViewId } from '../utils/queueViewId.ts';
 
@@ -53,7 +53,7 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 
 	const lines = pageTracks.map(
 		(track, index) =>
-			`${start + index + 1}. ${formatTrack(track as Track, { showLength: false, withMarkdownURL: true, cleanTitle: true })} (${lengthText(track)})`
+			`${lineNumber(start + index + 1)} ${formatTrack(track as Track, { showLength: false, withMarkdownURL: true, cleanTitle: true })} (${lengthText(track)})`
 	);
 	const footer = [totalPages > 1 ? `${page}/${totalPages}쪽` : null, `총 ${tracks.length}곡`, `${remaining} 남음`].filter(Boolean).join(', ');
 

@@ -61,7 +61,7 @@ vi.mock('@sapphire/framework', () => ({
 	container: {
 		guildService: {},
 		lavalink: { guildService: { getGuild: mocks.getGuild } },
-		music: { setAutoplay: mocks.setAutoplay },
+		music: { setAutoplay: mocks.setAutoplay, setRepeat: mocks.setRepeat },
 		playerNotifier: { updateController: mocks.updateController, redraw: mocks.redraw }
 	}
 }));

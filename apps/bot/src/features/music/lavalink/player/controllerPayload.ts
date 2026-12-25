@@ -11,8 +11,7 @@ export async function buildControllerView(
 	player: CustomPlayer,
 	volume: number,
 	channelId: string | null,
-	onRender?: () => PanelLyricFrame | null,
-	showMore = false
+	onRender?: () => PanelLyricFrame | null
 ): Promise<ContainerBuilder> {
 	const guild = await deps.guildService.getGuild(player.guildId);
 	return withGuildTheme(
@@ -24,8 +23,7 @@ export async function buildControllerView(
 				volume,
 				autoplay: guild.related,
 				pinned: channelId !== null && channelId === guild.panelChannelId,
-				lyric: onRender?.(),
-				showMore
+				lyric: onRender?.()
 			}),
 		{ fresh: true }
 	);

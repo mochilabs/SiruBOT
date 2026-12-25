@@ -4,13 +4,12 @@ import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction, type ContainerBuilder } from 'discord.js';
 import { queueScreen } from '../utils/queueScreen.ts';
 import { saveToFavorites } from '../utils/favorites.ts';
-import { replyResult, shuffleQueue, toggleAutoplay } from '../utils/playerActions.ts';
+import { replyResult, setRepeat, shuffleQueue, toggleAutoplay } from '../utils/playerActions.ts';
 import type { RepeatMode, Track } from 'lavalink-client';
 import { stop, stopConfirmation, STOP_CONFIRM_MIN_QUEUED } from '../views/stop.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { updateControllerOrFail } from '../utils/controllerRefresh.ts';
-import { repeatUpdated } from '../views/repeat.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 import { chapterSelectRow } from '../views/controller.ts';
 import { playerMenuRow } from '../views/playerMenu.ts';
@@ -157,10 +156,8 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	}
 
 	private async handleRepeat(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, mode: RepeatMode) {
-		await this.replyToggle(interaction, player, async () => {
-			const result = await this.container.music.setRepeat(actorFromMember(interaction.member), mode);
-			return repeatUpdated({ mode: result.mode });
-		});
+		await setRepeat(interaction, mode);
+		await updateControllerOrFail(interaction, player);
 	}
 
 	private async handleChapter(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, direction: 'prev' | 'next') {
@@ -292,7 +289,14 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	private async handleMore(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
 		const { related } = await this.container.guildService.getGuild(interaction.guildId);
 		await interaction.reply({
-			components: [playerMenuRow({ pinned: false, canShuffle: getUserQueuedTracks(player).length >= 2, autoplay: related })],
+			components: [
+				playerMenuRow({
+					pinned: false,
+					canShuffle: getUserQueuedTracks(player).length >= 2,
+					autoplay: related,
+					repeatMode: player.repeatMode
+				})
+			],
 			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
 		});
 	}

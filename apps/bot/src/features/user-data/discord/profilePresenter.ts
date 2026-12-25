@@ -3,6 +3,7 @@ import { AttachmentBuilder, type ContainerBuilder, type GuildMember, type Replia
 import type { LavalinkManager } from 'lavalink-client';
 import type { ProfileStyle } from '../../../lib/screenIds.ts';
 import { commandCode } from '../../../lib/commandMention.ts';
+import { lineNumber } from '../../../lib/text.ts';
 import type { DataApiClient } from '../../../services/dataApiClient.ts';
 import { getZodiacFromDate, streakBadge, ZODIAC_MAP } from '../../games/index.ts';
 import type { CustomPlayer } from '../../music/index.ts';
@@ -103,7 +104,7 @@ function buildFallbackLines(
 	}
 	if (data.topTracks.length > 0) {
 		lines.push('', `${emoji('trophy')} **자주 신청한 곡**`);
-		data.topTracks.forEach((t, i) => lines.push(`${i + 1}. ${trackText(t)} (${t.count}회)`));
+		data.topTracks.forEach((t, i) => lines.push(`${lineNumber(i + 1)} ${trackText(t)} (${t.count}회)`));
 	}
 	if (data.recentTracks.length > 0) {
 		lines.push('', `${emoji('clock')} **최근 신청한 곡**`);
