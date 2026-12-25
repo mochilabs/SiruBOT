@@ -439,6 +439,11 @@ describe('controllerView 실시간 가사 칸', () => {
 		expect(notice('missing')).toContain('실시간 가사가 없어요');
 	});
 
+	it('간주는 음표를 늘어놓지 않고 움직이는 그림 한 줄로 보여요', () => {
+		const lyric = { ...FRAME, previous: [], current: [] };
+		expect(collectTexts(controllerJson({ lyric })).at(-2)).toBe('music_notes loading\n-# 다음 줄');
+	});
+
 	it('번역이 있는 곡은 지금 줄 아래에 한 줄을 더해요', () => {
 		const lines = collectTexts(controllerJson({ lyric: { ...FRAME, translation: ['번역'] } }))
 			.at(-2)!
@@ -453,7 +458,7 @@ describe('controllerView 실시간 가사 칸', () => {
 			'-# 긴 가사의',
 			'-# 두 번째 줄',
 			'**music_notes \\*별\\* \\<@1>**',
-			expect.stringMatching(/^\*\*\\\[글\].*\*\*$/),
+			expect.stringMatching(/^\*\*pad \\\[글\].*\*\*$/),
 			'-# \\_밑줄\\_'
 		]);
 	});

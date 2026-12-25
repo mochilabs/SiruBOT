@@ -41,18 +41,19 @@ const MAX_WRAPPED = { current: 6, context: 2 };
 /** 줄 수를 늘 똑같이 맞추면 짧은 가사에서 빈칸이 너무 커져요. */
 const MAX_BLANK = 2;
 
-const wrapLyrics = (lines: readonly string[], width: number, maxLines: number) => wrapWords(lines.join('\n') || REST, width, maxLines);
+const wrapLyrics = (lines: readonly string[], width: number) => wrapWords(lines.join('\n') || REST, width, MAX_WRAPPED.current);
 const wrapContext = (line: string | undefined) => wrapWords(line ?? REST, LYRIC_WIDTH.small, MAX_WRAPPED.context);
 
 /** 가사 칸에 넣을 것이에요. 아직 찾는 중이거나 보여줄 가사가 없으면 그 상태예요. */
 export type LyricSlot = PanelLyricFrame | 'searching' | 'missing';
 
-/** 화면 폭에 맞춰 줄을 나눠 둔 가사예요. 보여줄 것이 없는 자리는 음표로 채워요. */
+/** 화면 폭에 맞춰 줄을 나눠 둔 가사예요. 가사가 없는 자리는 음표로 채워요. */
 export interface PanelLyricFrame {
 	cue: number;
 	previous: string[];
+	/** 비어 있으면 간주예요. 음표를 여러 줄 늘어놓지 않게 이웃한 빈 자리까지 한 줄로 합쳐서 움직이는 그림으로 보여줘요. */
 	current: string[];
-	/** 번역이 없는 곡은 null이고, 그 곡에서는 줄을 만들지 않아요. */
+	/** 번역이 없는 곡과 간주에서는 null이고, 줄을 만들지 않아요. */
 	translation: string[] | null;
 	next: string[];
 	/** 이 곡의 긴 가사와 높이를 맞추려고 아래에 비워 둘 줄이에요. 높이가 바뀌면 아래 버튼이 움직여 잘못 눌러요. */
@@ -60,19 +61,24 @@ export interface PanelLyricFrame {
 }
 
 const rowsOf = ({ previous, current, translation, next }: PanelLyricFrame) =>
-	previous.length + current.length + (translation?.length ?? 0) + next.length;
+	previous.length + Math.max(1, current.length) + (translation?.length ?? 0) + next.length;
 
 export function lyricFrame(cues: readonly LyricCue[], cue: number, translation: Record<string, string> | null, rows = 0): PanelLyricFrame {
 	const current = cues[cue]?.lines ?? [];
+	const before = cues[cue - 1]?.lines.at(-1);
+	const after = cues[cue + 1]?.lines[0];
 	const translated = translation && current.map((line) => translation[line]).filter((line) => line !== undefined && line !== '');
-	const frame: PanelLyricFrame = {
-		cue,
-		previous: wrapContext(cues[cue - 1]?.lines.at(-1)),
-		current: wrapLyrics(current, LYRIC_WIDTH.large, MAX_WRAPPED.current),
-		translation: translated && wrapLyrics(translated, LYRIC_WIDTH.small, MAX_WRAPPED.current),
-		next: wrapContext(cues[cue + 1]?.lines[0]),
-		blank: 0
-	};
+	const frame: PanelLyricFrame =
+		current.length > 0
+			? {
+					cue,
+					previous: wrapContext(before),
+					current: wrapLyrics(current, LYRIC_WIDTH.large),
+					translation: translated && wrapLyrics(translated, LYRIC_WIDTH.small),
+					next: translated?.length === 0 && after === undefined ? [] : wrapContext(after),
+					blank: 0
+				}
+			: { cue, previous: before ? wrapContext(before) : [], current: [], translation: null, next: after ? wrapContext(after) : [], blank: 0 };
 	return { ...frame, blank: Math.min(MAX_BLANK, Math.max(0, rows - rowsOf(frame))) };
 }
 

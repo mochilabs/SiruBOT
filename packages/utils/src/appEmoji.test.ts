@@ -26,6 +26,20 @@ describe('app emoji id map', () => {
 		expect(emoji('play')).toBe('<:play:cached-play>');
 	});
 
+	it('움직이는 이모지는 테마가 바뀌어도 움직이는 문법으로 적어요', async () => {
+		vi.resetModules();
+		const { emoji, setAppEmojiIdMap } = await import('./appEmoji.ts');
+		const { setContextThemeResolver } = await import('./themeContext.ts');
+		setAppEmojiIdMap({ loading: '1', loading_blue: '2' });
+		expect(emoji('loading')).toBe('<a:loading:1>');
+		try {
+			setContextThemeResolver(() => 'blue');
+			expect(emoji('loading')).toBe('<a:loading_blue:2>');
+		} finally {
+			setContextThemeResolver(null);
+		}
+	});
+
 	it('이모지 이름 규칙에 안 맞는 매핑은 폴백으로 방어해요', async () => {
 		vi.resetModules();
 		const { emoji, setAppEmojiIdMap } = await import('./appEmoji.ts');
@@ -102,6 +116,6 @@ describe('앱 이모지 그림', () => {
 	it('이름마다 그림이 있어서 기본 이모지로 나오지 않아요', async () => {
 		const { APP_EMOJI_NAMES } = await import('./appEmoji.ts');
 		const files = new Set(readdirSync(new URL('../../../resources/emoji_replacement/', import.meta.url)));
-		expect(APP_EMOJI_NAMES.filter((name) => !files.has(`${name}.png`))).toEqual([]);
+		expect(APP_EMOJI_NAMES.filter((name) => !files.has(`${name}.png`) && !files.has(`${name}.gif`))).toEqual([]);
 	});
 });

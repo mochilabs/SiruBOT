@@ -61,6 +61,7 @@ const APP_EMOJI_FALLBACKS = {
 	info: 'ℹ️',
 	key: '🔑',
 	link: '🔗',
+	loading: '⏳',
 	lock: '🔒',
 	mag: '🔍',
 	megaphone: '📢',
@@ -70,6 +71,8 @@ const APP_EMOJI_FALLBACKS = {
 	music_note: '🎵',
 	music_notes: '🎶',
 	music_off: '🚫',
+	/** 투명해서 자리만 차지해요. 아이콘이 없는 줄을 아이콘이 있는 줄과 맞출 때 써요. */
+	pad: '\u3000',
 	page_next: '➡️',
 	page_prev: '⬅️',
 	palette: '🎨',
@@ -123,6 +126,9 @@ const APP_EMOJI_FALLBACKS = {
 	windy: '🌬️'
 } as const;
 
+/** 그림 파일이 GIF인 이모지예요. 디스코드는 움직이는 이모지를 다른 문법으로 적어요. */
+const ANIMATED_EMOJIS: ReadonlySet<string> = new Set<keyof typeof APP_EMOJI_FALLBACKS>(['loading']);
+
 export type AppEmojiFallbackKey = keyof typeof APP_EMOJI_FALLBACKS;
 export const APP_EMOJI_NAMES = Object.keys(APP_EMOJI_FALLBACKS) as AppEmojiFallbackKey[];
 
@@ -135,7 +141,7 @@ export function emoji(name: string, fallback?: string): string {
 	const id = cachedMap?.[resolvedName];
 	if (!id) return fallbackText;
 	if (!/^[a-z0-9_]{2,32}$/.test(resolvedName)) return fallbackText;
-	return `<:${resolvedName}:${id}>`;
+	return `<${ANIMATED_EMOJIS.has(name) ? 'a' : ''}:${resolvedName}:${id}>`;
 }
 
 let cachedMap: EmojiIdMap | null = null;

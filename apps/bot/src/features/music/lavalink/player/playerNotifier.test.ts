@@ -564,11 +564,11 @@ describe('고정 패널 실시간 가사', () => {
 		const { current } = playing();
 		await notifier.sendController(current);
 		await vi.advanceTimersByTimeAsync(3_600);
-		expect(shown().at(-1)?.lyric).toBe('♪');
+		expect(shown().at(-1)?.lyric).toBe('');
 		await vi.advanceTimersByTimeAsync(200);
 		expect(shown().at(-1)).toMatchObject({ lyric: '줄 0', second: 3 });
 		await run(notifier, current, 20_000);
-		expect(shown().map((view) => view.lyric)).toEqual(['♪', '줄 0', '줄 1', '줄 2', '줄 3']);
+		expect(shown().map((view) => view.lyric)).toEqual(['', '줄 0', '줄 1', '줄 2', '줄 3']);
 	});
 
 	it('가사와 5초 갱신이 같은 순간에 와도 한 번만 고쳐요', async () => {

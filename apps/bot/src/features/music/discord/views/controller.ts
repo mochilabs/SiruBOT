@@ -220,15 +220,19 @@ const linkText = (text: string) => escapeMarkdown(text).replace(/[<[\]]/g, '\\$&
 /** 글자가 없는 줄은 디스코드가 지워서, 보이지 않는 글자를 넣어요. */
 const BLANK_LINE = '-# \u200b';
 
-const LYRIC_NOTICES = { searching: '실시간 가사를 찾고 있어요…', missing: '이 곡은 보여줄 실시간 가사가 없어요.' };
+const LYRIC_NOTICES = {
+	searching: { icon: 'loading', text: '실시간 가사를 찾고 있어요' },
+	missing: { icon: 'music_notes', text: '이 곡은 보여줄 실시간 가사가 없어요' }
+} as const;
 
 function lyricText(slot: LyricSlot): string {
-	if (typeof slot === 'string') return `-# ${emoji('music_notes')} ${LYRIC_NOTICES[slot]}`;
+	if (typeof slot === 'string') return `-# ${emoji(LYRIC_NOTICES[slot].icon)} ${LYRIC_NOTICES[slot].text}`;
 	const { previous, current, translation, next, blank } = slot;
 	const small = (lines: readonly string[]) => lines.map((line) => `-# ${plain(line)}`);
 	return [
 		...small(previous),
-		...current.map((line, index) => `**${index === 0 ? `${emoji('music_notes')} ` : ''}${plain(line)}**`),
+		...(current.length === 0 ? [`${emoji('music_notes')} ${emoji('loading')}`] : []),
+		...current.map((line, index) => `**${emoji(index === 0 ? 'music_notes' : 'pad')} ${plain(line)}**`),
 		...small(translation ?? []),
 		...small(next),
 		...Array.from({ length: blank }, () => BLANK_LINE)

@@ -1,4 +1,5 @@
 import { wrapWords } from '../../../../lib/text.ts';
+import { emoji } from '@sirubot/utils';
 import { findActiveLineIndex, parseLrc, type LyricLine } from '@sirubot/utils/lrc';
 
 // 메시지 수정이 Discord에 닿기까지 걸리는 시간만큼 앞서 줄을 넘겨요.
@@ -30,6 +31,7 @@ export function buildLiveLyricsText(lines: ReadonlyArray<LyricLine>, index: numb
 		addTranslation(prev);
 	}
 	if (index < 0) parts.push('-# 곧 시작해요');
+	else if (!lines[index]!.text) parts.push(emoji('loading'));
 	else {
 		parts.push(`**▶ ${wrapWords(textOf(lines[index]!), LYRIC_WIDTH.large).join('\n')}**`);
 		addTranslation(lines[index]);

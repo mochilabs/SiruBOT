@@ -39,12 +39,12 @@ describe('buildLyricCues', () => {
 describe('lyricFrame', () => {
 	const cues = buildLyricCues([line(1_000, 'one'), line(2_000, 'two'), line(8_000, 'three')]);
 
-	it('첫 줄 전에는 -1이고, 없는 앞뒤 줄은 음표로 채워요', () => {
+	it('첫 줄 전에는 -1이고, 가사 옆의 빈 앞뒤 줄은 음표로 채워요', () => {
 		expect(cueIndexAt(cues, 500)).toBe(-1);
 		expect(lyricFrame(cues, -1, null)).toEqual({
 			cue: -1,
-			previous: ['♪'],
-			current: ['♪'],
+			previous: [],
+			current: [],
 			translation: null,
 			next: ['one'],
 			blank: 0
@@ -57,7 +57,6 @@ describe('lyricFrame', () => {
 		const translation = { one: '하나', two: '둘' };
 		expect(lyricFrame(cues, 0, translation).translation).toEqual(['하나', '둘']);
 		expect(lyricFrame(cues, 1, translation).translation).toEqual(['♪']);
-		expect(lyricFrame(cues, -1, translation).translation).toEqual(['♪']);
 	});
 
 	it('긴 가사는 낱말 단위로 줄을 바꾸고, 어느 묶음이든 줄 수가 같아요', () => {
@@ -70,9 +69,22 @@ describe('lyricFrame', () => {
 		const rows = maxLyricRows(long, null);
 		const heights = [-1, 0, 1, 2].map((cue) => {
 			const frame = lyricFrame(long, cue, null, rows);
-			return frame.previous.length + frame.current.length + frame.next.length + frame.blank;
+			return frame.previous.length + Math.max(1, frame.current.length) + frame.next.length + frame.blank;
 		});
 		expect(new Set(heights)).toEqual(new Set([4]));
+	});
+
+	it('이어지는 빈 자리는 한 줄로 합쳐요', () => {
+		const gap = buildLyricCues([line(5_000, 'one'), line(9_000, ''), line(30_000, 'two'), line(40_000, '')]);
+		const translation = { one: '하나' };
+		const at = (cue: number) => {
+			const { previous, current, translation: translated, next } = lyricFrame(gap, cue, translation);
+			return [previous, current, translated, next];
+		};
+		expect(at(-1)).toEqual([[], [], null, ['one']]);
+		expect(at(1)).toEqual([['one'], [], null, ['two']]);
+		expect(at(3)).toEqual([['two'], [], null, []]);
+		expect(lyricFrame(buildLyricCues([line(0, 'end')]), 0, translation)).toMatchObject({ translation: ['♪'], next: [] });
 	});
 
 	it('함께 나오는 가사는 이어 붙이지 않고 원래 줄대로 나눠요', () => {
