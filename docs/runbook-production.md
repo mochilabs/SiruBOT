@@ -1,6 +1,6 @@
 # Production runbook
 
-> **As of**: 2026-12-18
+> **As of**: 2026-12-25
 
 Architecture and contracts are in `./architecture.md`; the cross-app environment table is `./architecture.md#10-environment-variables`. This page covers operational behavior only.
 
@@ -15,6 +15,8 @@ Architecture and contracts are in `./architecture.md`; the cross-app environment
 - Dashboard startup memory: `apps/dashboard/next.config.ts` sets `experimental.preloadEntriesOnStart: false` so Next.js loads route bundles on demand instead of preloading all entries at boot (prevents OOM crashes under 256 MB heap limits).
 - The bot image runs `prisma migrate deploy` on startup. When `GIT_BRANCH=beta` it also runs `prisma db push --accept-data-loss`, which syncs schema changes that have no migration file (`Dockerfile`). Release and branch images never run `db push`.
 - Slash commands are overwritten on startup only when `REGISTER_COMMANDS=true`; otherwise the bot only logs differences. On boot, the shard-0 process compares global command names with the source and sends one Sentry warning when they differ (`apps/bot/src/discord/listeners/commandRegistrationAudit.ts`). For a release that adds, renames or removes a command, run `yarn dlx tsx scripts/register-commands.ts --dry-run --global` to see the name differences (read-only), then run it without `--dry-run` to sync.
+- App emojis: on startup the shard 0 process uploads only the names that are missing (`apps/bot/src/services/appEmojiManager.ts`). A release that changes the picture of an existing emoji needs `/개발` → 앱 이모지 → 전부 다시 올리기 in a dev guild. That deletes every app emoji and uploads the set again under new ids. Only the process that ran it learns the new ids, so restart the bot afterwards; messages already posted keep the old ids.
+- Live lyrics on the player card can be switched off for every server with `NOTIFIER_PANEL_LYRICS=false` on the bot and the dashboard. One lyrics provider is switched off with `LYRICS_{LRCLIB,CAPTIONS,NETEASE,LRCMUX}_ENABLED=false` on data-api.
 
 ## Required environment (production)
 

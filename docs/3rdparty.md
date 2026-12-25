@@ -1,6 +1,6 @@
 # SiruBOT Third-Party Component Contracts (3rdparty)
 
-> **As of:** 2026-11-22 · **Verification method:** Every file reference was checked against the source. References are file paths only, never line numbers. Code takes precedence over documentation.
+> **As of:** 2026-12-25 · **Verification method:** Every file reference was checked against the source. References are file paths only, never line numbers. Code takes precedence over documentation.
 >
 > **Scope:** This document covers only the contract surfaces of external software and services that SiruBOT depends on through code, configuration, or deployment.
 >
@@ -132,7 +132,7 @@ All callers live in `mixerService.ts`. The plugin's `api/openapi.yaml` is the fu
 
 - **Versions:** `discord.js ^14.27.0` (`apps/bot`, `packages/utils`), `@sapphire/framework ^5.5.1` plus `@sapphire/plugin-subcommands ^7.0.1`.
 - **Contract surface:** Registration conventions for slash commands, preconditions, and interaction handlers (Sapphire stores). Follow `apps/bot/AGENTS.md` and the `sapphire-command` skill (`.claude/skills/sapphire-command/SKILL.md`). Avoid duplicating those conventions here.
-- **Fragile Rule:** Each music subcommand exports its precondition list (`preconditions` in `apps/bot/src/features/music/discord/subcommands/*.ts`), and the order is part of the permission and voice-state contract. Control commands run `NodeAvailable`, `VoiceConnected`, `SameVoiceChannel`, `SongPlaying`, `DJOrAlone`; play and search run only `NodeAvailable`, `MemberListenable` and leave the voice-channel decision to the use case (`features/music/application/play.ts`). Changing the order changes which error a user sees first. Where a command may be used is checked once for every command by the global `CommandChannelAllowed` precondition (`apps/bot/src/discord/preconditions/`), not in these lists.
+- **Fragile Rule:** Each playback command exports its precondition list (`preconditions` in `apps/bot/src/features/music/discord/subcommands/*.ts`; the folder name is historical, no command registers subcommands), and the order is part of the permission and voice-state contract. Control commands run `NodeAvailable`, `VoiceConnected`, `SameVoiceChannel`, `SongPlaying`, `DJOrAlone` (`/이전곡` skips `SongPlaying`, `/건너뛰기` has `MemberListenable` instead of `DJOrAlone` because it can open a vote); `/재생` has an empty list and leaves node, voice-channel and permission checks to its own flow (`features/music/discord/utils/playGate.ts`, `features/music/application/play.ts`). Changing the order changes which error a user sees first. Where a command may be used is checked once for every command by the global `CommandChannelAllowed` precondition (`apps/bot/src/discord/preconditions/`), not in these lists.
 
 ### 3RD-07. Runtime Dependencies (Version Pins)
 
@@ -142,7 +142,7 @@ All callers live in `mixerService.ts`. The plugin's `api/openapi.yaml` is the fu
 | `@prisma/adapter-pg` | `^7.10.1` | bot/dashboard/data-api | PrismaPg adapter |
 | `@redis/client` | `^5.12.1` (bot/data-api/utils), `^6.3.0` (dashboard only) | All apps | **Version mismatch:** dashboard may use a different Redis client API. Take care when porting shared code to dashboard. |
 | `fastify` | `^5.12.7` | data-api/shardmanager | `@fastify/websocket ^11.3.4`, `@fastify/autoload ^6.5.1` |
-| `next` / `react` | `16.4.3` / `19.3.1` | dashboard | Dev uses `--webpack`; build uses `--turbopack` (`AGENTS.md`). |
+| `next` / `react` | `16.4.3` / `19.3.1` | dashboard | Dev and build both use Turbopack (`AGENTS.md`). |
 | `@takumi-rs/core` / `@takumi-rs/wasm` / `@takumi-rs/helpers` / `react` | `^2.22.1` / `^2.22.1` / `^2.22.1` / `19.3.1` | data-api (`core`), dashboard (`wasm`) | Every card renderer (`apps/data-api/src/renderers/`, written as TSX) and browser greeting preview (`@takumi-rs/wasm`). `react` on data-api is only the JSX runtime and types; `fromJsx` runs without react-dom |
 | `youtubei.js` | `18.3.0` (exact pin) | data-api | See 3RD-08e |
 | `zod` | `^4.6.7` | All apps | Contract schema language |
@@ -158,7 +158,7 @@ Most providers are called from `apps/data-api/src/providers/*`; the ISRC lookups
 
 | ID | Target | Endpoint / Source | Caller | Contract Risk |
 |---|---|---|---|---|
-| 3RD-08a | lrclib (lyrics) | `https://lrclib.net/api/search` | `providers/lyrics.ts` | Unofficial public API; rate-limit policy may change. |
+| 3RD-08a | lrclib (lyrics) | `https://lrclib.net/api` (`/get`, `/search`) | `providers/lyrics.ts` | Unofficial public API; rate-limit policy may change. |
 | 3RD-08b | Open-Meteo (weather, air quality, geocoding) | `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.com` | `providers/weather.ts` | Public API; free-tier policies may change. |
 | 3RD-08c | tracker.delivery (parcel tracking) | `https://apis.tracker.delivery` | `providers/delivery.ts` | API-key and pricing-plan contract. |
 | 3RD-08d | TV Asahi / Asahi horoscope | `tv-asahi.co.jp/goodmorning/uranai/`, `asahi.co.jp/data/ohaasa2020/horoscope.json` | `providers/ohaasa.ts` | **Scraping / unofficial JSON.** Breaks if page structure changes; keep the parser isolated. |

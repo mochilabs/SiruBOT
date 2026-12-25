@@ -95,7 +95,7 @@ The dashboard never talks to the bot directly: requests go dashboard → data-ap
 
 ### Prerequisites
 
-- Node.js 22 or newer, with Corepack enabled (`corepack enable`) for Yarn 4.12
+- Node.js 22 or newer, with Corepack enabled (`corepack enable`) for Yarn 4.19
 - PostgreSQL and Redis
 - A [Lavalink](https://lavalink.dev) v4 node
 - A Discord application with a bot token
