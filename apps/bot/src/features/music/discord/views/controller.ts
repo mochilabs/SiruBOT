@@ -15,8 +15,8 @@ import { describeFilterState } from './filter.ts';
 import { nextRepeatMode, repeatEmoji } from './repeat.ts';
 import { autoplayEmoji } from './related.ts';
 import { playerMenuRow } from './playerMenu.ts';
+import { splitNames } from '../../application/trackNames/index.ts';
 import { controllerId } from '../customIds.ts';
-import { songTitle } from '../utils/songTitle.ts';
 import { RELATED_TRACK_REQUESTER_ID, TTS_CLIP_REQUESTER_ID } from '../../lavalink/requester.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import type { PanelLyricFrame } from '../../lavalink/player/lyricCues.ts';
@@ -252,15 +252,15 @@ function nextRecommendedText(player: CustomPlayer): string | null {
 
 function trackLines(player: CustomPlayer, track: Track | null): string[] {
 	if (!track) return ['### 재생 중인 곡이 없어요'];
-	const verified = player.verifiedNames?.identifier === track.info.identifier ? player.verifiedNames : null;
-	const title = truncateWidth(verified ? removeEmojis(verified.title) : shownTitle(track), TEXT_WIDTH.title);
-	const artistName = verified?.artist ?? track.info.author;
-	const artist = artistName ? `-# ${emoji('artist')} ${truncateWidth(artistName, TEXT_WIDTH.artist)}` : null;
+	// 음반 정보로 확인된 이름, 영상 제목에서 꺼낸 이름, 채널 이름 순서로 믿어요.
+	const names = player.verifiedNames?.identifier === track.info.identifier ? player.verifiedNames : splitNames(track.info);
+	const title = truncateWidth(removeEmojis(names.title), TEXT_WIDTH.title);
+	const artist = names.artist ? `-# ${emoji('artist')} ${truncateWidth(names.artist, TEXT_WIDTH.artist)}` : null;
 	const linkable = track.info.uri && track.info.uri.length <= MAX_TRACK_URL_LENGTH;
 	return [`### ${linkable ? `[${title}](${track.info.uri})` : title}`, artist].filter((line) => line !== null);
 }
 
-const shownTitle = (track: Track) => removeEmojis(songTitle(track.info));
+const shownTitle = (track: Track) => removeEmojis(splitNames(track.info).title);
 
 const requesterId = (track: { requester?: unknown }) => (track.requester as { id?: string } | undefined)?.id;
 

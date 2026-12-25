@@ -287,8 +287,16 @@ describe('controllerView 라벨·타이틀', () => {
 		mocks.nowPlaying.mockReturnValue(video);
 		mocks.queued.mockReturnValue([video]);
 		const texts = collectTexts(controllerJson({ pinned: false }));
-		expect(texts[0]).toBe('### [밤 산책](https://example.com/track)');
+		expect(texts.slice(0, 2)).toEqual(['### [밤 산책](https://example.com/track)', '-# artist 아티스트']);
 		expect(texts.at(-1)).toContain('1\\. 밤 산책');
+	});
+
+	it('가수를 알 수 없는 자막 영상이면 올린 채널을 가수로 보여주지 않아요', () => {
+		const video = { ...TRACK, info: { ...TRACK.info, sourceName: 'youtube', title: '밤 산책 [가사/해석]', author: '노래 번역하는 고양이' } };
+		mocks.nowPlaying.mockReturnValue(video);
+		const texts = collectTexts(controllerJson({ pinned: false }));
+		expect(texts[0]).toContain('밤 산책');
+		expect(texts.join('\n')).not.toContain('고양이');
 	});
 
 	it('ISRC로 확인된 곡명과 가수가 있으면 먼저 쓰고, 다른 곡의 것은 쓰지 않아요', () => {
