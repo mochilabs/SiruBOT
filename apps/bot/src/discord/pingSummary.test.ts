@@ -21,6 +21,11 @@ describe('buildPingLines', () => {
 		expect(lines[0]).toContain('모든 연결이 정상이에요. 명령어 100ms, 게이트웨이 50ms예요.');
 	});
 
+	it('treats Discord latency under 200ms as normal', () => {
+		expect(buildPingLines({ ...base, commandMs: 199, gatewayMs: 199 })[0]).toContain('모든 연결이 정상이에요');
+		expect(buildPingLines({ ...base, gatewayMs: 200 })[0]).toContain('조금 느려요');
+	});
+
 	it('names a node only when it is the slow one', () => {
 		const lines = buildPingLines({ ...base, nodes: [...base.nodes, { id: 'B', connected: true, ping: 200 }] });
 		expect(lines[0]).toContain('조금 느려요');
