@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import { Track } from 'lavalink-client';
-import { countRecordingPlay, isrcFields, linkRecording } from './recordingLink.ts';
+import { countRecordingPlay, isrcFields, linkRecording, type TrackNames } from './recordingLink.ts';
 import { extractTrackData } from './trackData.ts';
 import { isTtsClip, RELATED_TRACK_REQUESTER_ID } from '../lavalink/requester.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
@@ -96,11 +96,11 @@ export class TrackService {
 		});
 	}
 
-	/** 곡 upsert와 히스토리 기록을 한 트랜잭션으로 묶어 abort 시 FK 위반(P2003)을 막는다. */
-	public async recordPlay(guildId: string, track: Track): Promise<void> {
-		if (isTtsClip(track)) return;
+	/** 곡 upsert와 히스토리 기록을 한 트랜잭션으로 묶어 abort 시 FK 위반(P2003)을 막는다. ISRC가 있는 곡이면 확인된 곡명과 가수를 돌려준다. */
+	public async recordPlay(guildId: string, track: Track): Promise<TrackNames | null> {
+		if (isTtsClip(track)) return null;
 		const data = extractTrackData(track);
-		if (!data.id) return;
+		if (!data.id) return null;
 		const userId = resolveRequesterId(track);
 
 		const now = new Date();
@@ -126,7 +126,7 @@ export class TrackService {
 					select: { recordingId: true }
 				});
 				const recordingId = row.recordingId ?? (await linkRecording(tx, data, now));
-				if (recordingId) await countRecordingPlay(tx, recordingId, data, { guildId, now, countInChart });
+				const names = recordingId ? await countRecordingPlay(tx, recordingId, data, { guildId, now, countInChart }) : null;
 				await tx.guild.upsert({
 					where: { id: guildId },
 					create: { id: guildId },
@@ -146,15 +146,16 @@ export class TrackService {
 						userId
 					}
 				});
+				return names;
 			});
 
 		try {
-			await write();
+			return await write();
 		} catch (error) {
 			if (!isRetryableRecordError(error)) throw error;
 			// Seen once in production: the link update missed the row this transaction had just upserted. A fresh transaction succeeds.
 			this.deps.logger?.warn(`[recordPlay] retrying once (guild ${guildId}, track ${data.id}): ${formatRecordError(error)}`);
-			await write();
+			return await write();
 		}
 	}
 }

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
 	close: vi.fn(),
 	shuffle: vi.fn(),
 	setAutoplay: vi.fn(),
+	setRepeat: vi.fn(),
 	favorite: vi.fn()
 }));
 
@@ -13,7 +14,7 @@ vi.mock('@sapphire/framework', () => {
 	const container = {
 		audio: { getPlayer: mocks.getPlayer },
 		queueControl: { shuffle: mocks.shuffle },
-		music: { setAutoplay: mocks.setAutoplay }
+		music: { setAutoplay: mocks.setAutoplay, setRepeat: mocks.setRepeat }
 	};
 	return {
 		InteractionHandler: class {
@@ -67,6 +68,13 @@ describe('더 보기 메뉴로 옮긴 버튼', () => {
 		expect(mocks.setAutoplay).toHaveBeenCalledExactlyOnceWith('actor');
 		await handler.run(pick(), 'favorite');
 		expect(mocks.favorite).toHaveBeenCalledExactlyOnceWith(expect.anything(), current);
+	});
+
+	it('고른 반복 방식으로 바로 바꿔요', async () => {
+		mocks.setRepeat.mockResolvedValue({ mode: 'track' });
+		await handler.run(pick(), 'repeat:track');
+		expect(mocks.setRepeat).toHaveBeenCalledExactlyOnceWith('actor', 'track');
+		expect(mocks.redraw).toHaveBeenCalledOnce();
 	});
 
 	it('버튼으로 연 메뉴는 고르면 닫아요', async () => {

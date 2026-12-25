@@ -8,6 +8,7 @@ import {
 	TextInputStyle,
 	type ModalActionRowComponentBuilder
 } from 'discord.js';
+import type { RepeatMode } from 'lavalink-client';
 import { controllerId } from '../customIds.ts';
 
 /** inline은 고정 패널에서 버튼으로 나와 있는 일이에요. 버튼이 한 줄뿐인 일반 패널에서만 메뉴에 넣어요. */
@@ -17,6 +18,9 @@ const PLAYER_MENU = [
 	{ value: 'save', label: '플레이리스트에 담기', icon: 'inbox_tray' },
 	{ value: 'shuffle', label: '대기열 섞기', icon: 'shuffle', inline: true },
 	{ value: 'autoplay', label: '추천 곡 자동재생 켜기', icon: 'autoplay', inline: true },
+	{ value: 'repeat:queue', label: '전체 곡 반복', icon: 'repeat', inline: true },
+	{ value: 'repeat:track', label: '한 곡 반복', icon: 'repeat_one', inline: true },
+	{ value: 'repeat:off', label: '반복 끄기', icon: 'repeat_off', inline: true },
 	{ value: 'recommend', label: '추천 곡', icon: 'sparkle' },
 	{ value: 'recent', label: '최근 들은 곡', icon: 'clock' },
 	{ value: 'filter', label: '음색과 필터', icon: 'spectrum' },
@@ -32,10 +36,12 @@ export interface PlayerMenuState {
 	pinned: boolean;
 	canShuffle: boolean;
 	autoplay: boolean;
+	repeatMode: RepeatMode;
 }
 
-export function playerMenuRow({ pinned, canShuffle, autoplay }: PlayerMenuState): ActionRowBuilder<StringSelectMenuBuilder> {
-	const items = PLAYER_MENU.filter((item) => !('inline' in item) || (!pinned && (item.value !== 'shuffle' || canShuffle)));
+export function playerMenuRow({ pinned, canShuffle, autoplay, repeatMode }: PlayerMenuState): ActionRowBuilder<StringSelectMenuBuilder> {
+	const useless = new Set<PlayerMenuChoice>([`repeat:${repeatMode}`, ...(canShuffle ? [] : ['shuffle' as const])]);
+	const items = PLAYER_MENU.filter((item) => !('inline' in item) || (!pinned && !useless.has(item.value)));
 	const labelOf = (item: (typeof PLAYER_MENU)[number]) => (item.value === 'autoplay' && autoplay ? '추천 곡 자동재생 끄기' : item.label);
 	const menu = new StringSelectMenuBuilder()
 		.setCustomId(controllerId.encode('more'))

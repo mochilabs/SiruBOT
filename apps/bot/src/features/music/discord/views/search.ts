@@ -13,7 +13,7 @@ import {
 } from 'discord.js';
 import { Track, UnresolvedTrack } from 'lavalink-client';
 import { expiredScreen } from '../../../../lib/expiredScreen.ts';
-import { truncateText } from '../../../../lib/text.ts';
+import { lineNumber, truncateText } from '../../../../lib/text.ts';
 import { searchId } from '../customIds.ts';
 
 export const searchSelectCustomId = searchId.encode('select');
@@ -46,7 +46,7 @@ export function trackListText(tracks: readonly (Track | UnresolvedTrack)[]): str
 	return tracks
 		.map(
 			(track, index) =>
-				`${index + 1}. **${truncateText(track.info.title ?? '(제목 없음)', 60)}**, ${truncateText(track.info.author ?? '알 수 없음', 40)} (${trackDurationText(track)})`
+				`${lineNumber(index + 1)} **${truncateText(track.info.title ?? '(제목 없음)', 60)}**, ${truncateText(track.info.author ?? '알 수 없음', 40)} (${trackDurationText(track)})`
 		)
 		.join('\n');
 }

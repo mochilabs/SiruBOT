@@ -26,7 +26,7 @@ export async function redrawController(interaction: ControllerInteraction, playe
 		await container.playerNotifier.redraw(player, interaction.message);
 		return;
 	}
-	const components = await buildControllerView(container.lavalink, player, player.volume, interaction.message.channelId, undefined, true);
+	const components = await buildControllerView(container.lavalink, player, player.volume, interaction.message.channelId);
 	await interaction.message.edit({
 		components: [components],
 		attachments: [],

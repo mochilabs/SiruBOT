@@ -1,11 +1,13 @@
 import { createContainer, emoji } from '@sirubot/utils';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
 import type { Track } from 'lavalink-client';
-import { truncateText } from '../../../../lib/text.ts';
+import { lineNumber, truncateText } from '../../../../lib/text.ts';
 import { recommendId } from '../customIds.ts';
 
 export function recommendView(reference: Track, tracks: readonly Track[]) {
-	const lines = tracks.map((track, index) => `${index + 1}. ${truncateText(track.info.title, 60)}, ${truncateText(track.info.author, 30)}`);
+	const lines = tracks.map(
+		(track, index) => `${lineNumber(index + 1)} ${truncateText(track.info.title, 60)}, ${truncateText(track.info.author, 30)}`
+	);
 	const select = new StringSelectMenuBuilder()
 		.setCustomId(recommendId.encode('pick'))
 		.setPlaceholder('대기열에 넣을 곡을 골라요')

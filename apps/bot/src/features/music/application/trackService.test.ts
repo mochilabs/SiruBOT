@@ -200,6 +200,17 @@ describe('TrackService.recordPlay — 곡 묶음과 차트 롤업', () => {
 		});
 	});
 
+	it('ISRC가 있는 묶음이면 확인된 곡명과 가수를 돌려주고, 없으면 null이에요', async () => {
+		mocks.trackUpsert.mockResolvedValue({ recordingId: 'rec-1' });
+		const recording = { source: 'youtube', title: 'Lemon', artist: '米津玄師' };
+
+		mocks.recordingUpdate.mockResolvedValue({ ...recording, isrc: 'JPU901800227' });
+		expect(await svc.recordPlay('g-1', makeTrack())).toEqual({ title: 'Lemon', artist: '米津玄師' });
+
+		mocks.recordingUpdate.mockResolvedValue({ ...recording, isrc: null });
+		expect(await svc.recordPlay('g-1', makeTrack())).toBeNull();
+	});
+
 	it('자동재생 추천곡은 누적에는 넣고 일별 롤업에는 넣지 않는다', async () => {
 		mocks.trackUpsert.mockResolvedValue({ recordingId: 'rec-1' });
 

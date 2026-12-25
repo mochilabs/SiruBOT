@@ -254,6 +254,7 @@ export const queueRelatedUpfront = async (deps: LavalinkDeps, player: CustomPlay
 
 		await player.queue.add(selectedTrack);
 		if ((player as CustomPlayer).mixerRuntime) notifyQueueMutated(deps, player as CustomPlayer);
+		deps.playerNotifier.updateController(player);
 		if (player.playing) {
 			await deps.mixerService.preloadUpcoming(player).catch(() => null);
 		}

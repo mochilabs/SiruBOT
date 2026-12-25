@@ -5,6 +5,11 @@ import type { extractTrackData } from './trackData.ts';
 type Tx = Prisma.TransactionClient;
 type TrackData = ReturnType<typeof extractTrackData>;
 
+export interface TrackNames {
+	title: string;
+	artist: string;
+}
+
 export function isrcFields(isrc: string | null, source: 'lavalink' | 'recording', at: Date) {
 	return isrc ? { isrc, isrcSource: source, isrcCheckedAt: at } : {};
 }
@@ -63,29 +68,33 @@ export async function linkRecording(tx: Tx, data: TrackData, now: Date): Promise
 	return recording.id;
 }
 
+/** ISRC가 있는 곡이면 곡명과 가수를 돌려줘요. ISRC는 음반 목록과 곡명, 가수, 길이가 맞을 때만 붙어서 영상 제목보다 믿을 수 있어요. */
 export async function countRecordingPlay(
 	tx: Tx,
 	recordingId: string,
 	data: TrackData,
 	opts: { guildId: string; now: Date; countInChart: boolean }
-): Promise<void> {
+): Promise<TrackNames | null> {
 	const current = await tx.recording.update({
 		where: { id: recordingId },
 		data: { totalPlays: { increment: 1 } },
-		select: { source: true }
+		select: { source: true, isrc: true, title: true, artist: true }
 	});
+	let names: TrackNames = { title: current.title, artist: current.artist };
 	if (sourcePriority(data.source) > sourcePriority(current.source)) {
-		const display = displayMetadata({ title: data.title, author: data.artist, sourceName: data.source });
+		names = displayMetadata({ title: data.title, author: data.artist, sourceName: data.source });
 		await tx.recording.update({
 			where: { id: recordingId },
-			data: { title: display.title, artist: display.artist, source: data.source, ...(data.thumbnail ? { thumbnail: data.thumbnail } : {}) }
+			data: { title: names.title, artist: names.artist, source: data.source, ...(data.thumbnail ? { thumbnail: data.thumbnail } : {}) }
 		});
 	}
-	if (!opts.countInChart) return;
+	const verified = current.isrc ? names : null;
+	if (!opts.countInChart) return verified;
 	const day = kstDay(opts.now);
 	await tx.recordingDailyPlay.upsert({
 		where: { recordingId_day_guildId: { recordingId, day, guildId: opts.guildId } },
 		create: { recordingId, day, guildId: opts.guildId, plays: 1 },
 		update: { plays: { increment: 1 } }
 	});
+	return verified;
 }

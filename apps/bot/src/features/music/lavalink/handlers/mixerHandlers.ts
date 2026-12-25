@@ -36,6 +36,18 @@ export interface MixerAdvancedEventPayload {
 	handoffId?: string;
 }
 
+/** 재생을 기록하고, ISRC로 확인된 곡이면 그 곡명과 가수로 플레이어를 다시 그려요. */
+export function recordPlay(deps: LavalinkDeps, player: CustomPlayer, track: Track): void {
+	void deps.trackService
+		?.recordPlay(player.guildId, track)
+		.then((names) => {
+			if (!names) return;
+			player.verifiedNames = { ...names, identifier: track.info.identifier };
+			deps.playerNotifier.updateController(player);
+		})
+		.catch((error) => deps.logger?.error?.(`Failed to record track history: ${formatRecordError(error)}`));
+}
+
 function recordTrackPlayIfNeeded(deps: LavalinkDeps, player: CustomPlayer, track: Track | null): void {
 	if (!track || track.info?.isStream || isTtsClip(track)) return;
 	player.relatedTrackHistory.remember(track);
@@ -47,11 +59,7 @@ function recordTrackPlayIfNeeded(deps: LavalinkDeps, player: CustomPlayer, track
 	if (player.transitionState) {
 		player.transitionState.lastRecordedKey = key;
 	}
-	const trackSvc = deps.trackService;
-	if (!trackSvc?.recordPlay) return;
-	void trackSvc.recordPlay(player.guildId, track).catch((error) => {
-		deps.logger?.error?.(`Failed to record track history: ${formatRecordError(error)}`);
-	});
+	recordPlay(deps, player, track);
 }
 
 export function commitLocal(deps: LavalinkDeps, player: CustomPlayer, track: Track, opts: QueueMutationOptions = {}): void {

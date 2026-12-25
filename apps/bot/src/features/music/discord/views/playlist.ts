@@ -13,7 +13,7 @@ import { createContainer, emoji } from '@sirubot/utils';
 import { libraryId } from '../customIds.ts';
 import { FAVORITES_PLAYLIST_NAME, type PlaylistService } from '../../application/playlistService.ts';
 import { commandCode } from '../../../../lib/commandMention.ts';
-import { truncateText } from '../../../../lib/text.ts';
+import { lineNumber, truncateText } from '../../../../lib/text.ts';
 
 type Playlist = Awaited<ReturnType<PlaylistService['getUserPlaylists']>>[number];
 type Detail = Awaited<ReturnType<PlaylistService['getPlaylistTracks']>>;
@@ -118,7 +118,7 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 		`### ${emoji('music_note')} ${label(playlist.name)}`,
 		playlist.description ? label(playlist.description, 160) : null,
 		`${tracks.length}곡${pages > 1 ? `, ${page + 1}/${pages}쪽` : ''}`,
-		...shown.map((entry, index) => `${start + index + 1}. ${label(entry.track.title)}, ${label(entry.track.artist, 60)}`),
+		...shown.map((entry, index) => `${lineNumber(start + index + 1)} ${label(entry.track.title)}, ${label(entry.track.artist, 60)}`),
 		shown.length ? null : '아직 곡이 없어요. 아래 곡 추가 버튼으로 채워 보세요.'
 	];
 	view.addTextDisplayComponents((text) => text.setContent(lines.filter(Boolean).join('\n')));

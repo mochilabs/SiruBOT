@@ -1,6 +1,6 @@
 import { createContainer, emoji } from '@sirubot/utils';
 import { ActionRowBuilder, StringSelectMenuBuilder } from 'discord.js';
-import { truncateText } from '../../../../lib/text.ts';
+import { lineNumber, truncateText } from '../../../../lib/text.ts';
 import { panelId } from '../customIds.ts';
 
 export interface RecentTrack {
@@ -12,7 +12,7 @@ export interface RecentTrack {
 
 export function recentTracksView(tracks: readonly RecentTrack[]) {
 	const lines = tracks.map(
-		(track, index) => `${index + 1}. ${truncateText(track.title, 60)}, <t:${Math.floor(track.playedAt.getTime() / 1000)}:R>`
+		(track, index) => `${lineNumber(index + 1)} ${truncateText(track.title, 60)}, <t:${Math.floor(track.playedAt.getTime() / 1000)}:R>`
 	);
 	const select = new StringSelectMenuBuilder()
 		.setCustomId(panelId.encode('recent'))
