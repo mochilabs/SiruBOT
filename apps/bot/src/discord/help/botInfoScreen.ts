@@ -9,7 +9,7 @@ import {
 	type StringSelectMenuInteraction
 } from 'discord.js';
 import { getConfig } from '../../lib/config.ts';
-import { buildPingLines } from '../pingSummary.ts';
+import { averageGatewayPing, buildPingLines } from '../pingSummary.ts';
 import { formatDayHourMinute } from '../utils/uptime.ts';
 import { botInfoView, countChannels } from '../views/botInfo.ts';
 import { serverInfoView } from '../views/server.ts';
@@ -32,20 +32,12 @@ const INVITE_PERMISSIONS = new PermissionsBitField([
 const inviteUrl = (clientId: string) =>
 	`https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=${INVITE_PERMISSIONS.bitfield}&scope=bot%20applications.commands`;
 
-export interface OpenBotInfoOptions {
-	ephemeral?: boolean;
-}
-
 const isPublicComponentMessage = (interaction: ButtonInteraction | StringSelectMenuInteraction): boolean =>
 	Boolean(interaction.message.flags && !interaction.message.flags.has(MessageFlags.Ephemeral));
 
-/** 명령이면 옵션대로 새 답장(기본 비공개), 공개 메시지의 버튼이면 새 비공개 답장, 비공개 화면의 버튼·메뉴면 보던 메시지에 띄워요. */
-async function acknowledge(interaction: InfoInteraction, ephemeral: boolean): Promise<void> {
-	if (interaction.isChatInputCommand()) {
-		await interaction.deferReply(ephemeral ? { flags: [MessageFlags.Ephemeral] } : undefined);
-		return;
-	}
-	if (isPublicComponentMessage(interaction)) {
+/** 명령이나 공개 메시지의 버튼이면 새 비공개 답장, 비공개 화면의 버튼·메뉴면 보던 메시지에 띄워요. */
+async function acknowledge(interaction: InfoInteraction): Promise<void> {
+	if (interaction.isChatInputCommand() || isPublicComponentMessage(interaction)) {
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 		return;
 	}
@@ -57,13 +49,12 @@ const show = (interaction: InfoInteraction, view: ContainerBuilder) =>
 
 async function measureConnections(guildId: string | null, commandMs: number): Promise<string[]> {
 	const { client, audio, redisStore, incidentNotice, dataApi } = container;
-	const pings = client.ws.shards.map((shard) => shard.ping).filter((ping) => ping >= 0);
 	const [notice, errors] = await Promise.all([incidentNotice.current().catch(() => null), dataApi.fetchRecentPlaybackErrors().catch(() => [])]);
 	return buildPingLines({
 		now: Date.now(),
 		guildId,
 		commandMs,
-		gatewayMs: pings.length > 0 ? pings.reduce((sum, ping) => sum + ping, 0) / pings.length : -1,
+		gatewayMs: averageGatewayPing(client.ws.shards.values()),
 		redisReady: redisStore.ready,
 		nodes: [...(audio?.nodeManager.nodes.values() ?? [])].map((node) => ({ id: node.id, connected: node.connected, ping: node.heartBeatPing })),
 		guildNodeId: guildId ? (audio?.getPlayer(guildId)?.node.id ?? null) : null,
@@ -73,8 +64,8 @@ async function measureConnections(guildId: string | null, commandMs: number): Pr
 }
 
 /** 봇 정보, 응답 속도, 초대, 이 서버를 한 화면에 보여줘요. 응답 속도는 열 때마다 새로 재요. */
-export async function openBotInfo(interaction: InfoInteraction, options: OpenBotInfoOptions = {}): Promise<void> {
-	await acknowledge(interaction, options.ephemeral ?? true);
+export async function openBotInfo(interaction: InfoInteraction): Promise<void> {
+	await acknowledge(interaction);
 	const commandMs = Math.max(0, Date.now() - interaction.createdTimestamp);
 	const { client } = container;
 	const { guild } = interaction;
@@ -95,6 +86,6 @@ export async function openBotInfo(interaction: InfoInteraction, options: OpenBot
 }
 
 export async function openServerInfo(interaction: ButtonInteraction | StringSelectMenuInteraction): Promise<void> {
-	await acknowledge(interaction, true);
+	await acknowledge(interaction);
 	if (interaction.inCachedGuild()) await show(interaction, serverInfoView(interaction.guild));
 }

@@ -35,9 +35,31 @@ function ms(value: number): string {
 	return `${Math.round(value)}ms`;
 }
 
-function latencyStatus(value: number): Status {
+export function averageGatewayPing(shards: Iterable<{ ping: number }>): number {
+	let sum = 0;
+	let count = 0;
+	for (const shard of shards) {
+		if (shard.ping >= 0) {
+			sum += shard.ping;
+			count += 1;
+		}
+	}
+	return count > 0 ? sum / count : -1;
+}
+
+// 한국에서 디스코드 서버까지는 멀어서 200ms 가까이 나와도 정상이에요.
+const DISCORD_NORMAL_MS = 200;
+const NODE_NORMAL_MS = 150;
+const SLOW_MS = 300;
+
+function latencyStatus(value: number, normalMs: number): Status {
 	if (value < 0) return 'warning';
-	return value < 150 ? 'success' : value < 300 ? 'warning' : 'error';
+	const rounded = Math.round(value);
+	return rounded < normalMs ? 'success' : rounded < SLOW_MS ? 'warning' : 'error';
+}
+
+function worstStatus(statuses: Status[]): Status {
+	return statuses.includes('error') ? 'error' : statuses.includes('warning') ? 'warning' : 'success';
 }
 
 function ago(diffMs: number): string {
@@ -68,9 +90,16 @@ function mainSentence(facts: PingFacts): string {
 	const timings = [
 		`명령어 ${ms(commandMs)}`,
 		...(gatewayMs >= 0 ? [`게이트웨이 ${ms(gatewayMs)}`] : []),
-		...connected.filter((node) => latencyStatus(node.ping) !== 'success').map((node) => `음악 노드 ${node.id} ${ms(node.ping)}`)
+		...connected.filter((node) => latencyStatus(node.ping, NODE_NORMAL_MS) !== 'success').map((node) => `음악 노드 ${node.id} ${ms(node.ping)}`)
 	];
-	const status: Status = problems.length > 0 ? 'error' : latencyStatus(Math.max(commandMs, gatewayMs, ...connected.map((node) => node.ping)));
+	const status: Status =
+		problems.length > 0
+			? 'error'
+			: worstStatus([
+					latencyStatus(commandMs, DISCORD_NORMAL_MS),
+					latencyStatus(gatewayMs, DISCORD_NORMAL_MS),
+					...connected.map((node) => latencyStatus(node.ping, NODE_NORMAL_MS))
+				]);
 	const headline =
 		problems.length > 0 ? `${problems.join(', ')}.` : status === 'success' ? '모든 연결이 정상이에요.' : '연결은 돼 있지만 조금 느려요.';
 	return `${emoji(status)} ${headline} ${timings.join(', ')}예요.`;

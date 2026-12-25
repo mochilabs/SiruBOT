@@ -44,13 +44,18 @@ export function OnboardingChecklist({ guildId, summary, onSelect }: OnboardingCh
 
 	if (data.intents.length === 0) {
 		return (
-			<section className="flex flex-wrap items-center gap-3 border-b border-border-subtle pb-5">
-				<p className="min-w-0 flex-1 text-sm text-foreground">시루를 어떻게 쓰실지 고르면 맞는 설정부터 안내해 드려요.</p>
-				<Link href={`/servers/${guildId}/onboarding`} className={buttonVariants({ variant: "secondary", size: "sm", className: "pointer-coarse:min-h-11" })}>
-					목적 고르고 시작하기
-					<ArrowRight size={14} aria-hidden />
-				</Link>
-				{closeButton}
+			<section className="flex flex-col gap-3 border-b border-border-subtle pb-5 sm:flex-row sm:items-center">
+				<p className="text-sm text-balance break-keep text-foreground sm:min-w-0 sm:flex-1">시루를 어떻게 쓰실지 고르면 맞는 설정부터 안내해 드려요.</p>
+				<div className="flex items-center gap-3">
+					<Link
+						href={`/servers/${guildId}/onboarding`}
+						className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "min-w-0 flex-1 shrink pointer-coarse:min-h-11 sm:flex-none sm:shrink-0")}
+					>
+						목적 고르고 시작하기
+						<ArrowRight size={14} aria-hidden />
+					</Link>
+					{closeButton}
+				</div>
 			</section>
 		);
 	}

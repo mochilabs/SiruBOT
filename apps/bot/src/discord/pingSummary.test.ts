@@ -1,5 +1,6 @@
+import { emoji } from '@sirubot/utils';
 import { describe, expect, it } from 'vitest';
-import { buildPingLines, formatRemaining, type PingFacts } from './pingSummary.ts';
+import { averageGatewayPing, buildPingLines, formatRemaining, type PingFacts } from './pingSummary.ts';
 
 const NOW = 1_000_000_000;
 const base: PingFacts = {
@@ -19,6 +20,21 @@ describe('buildPingLines', () => {
 		const lines = buildPingLines(base);
 		expect(lines).toHaveLength(1);
 		expect(lines[0]).toContain('모든 연결이 정상이에요. 명령어 100ms, 게이트웨이 50ms예요.');
+	});
+
+	it('treats Discord latency under 200ms as normal and 300ms+ as error', () => {
+		expect(buildPingLines({ ...base, commandMs: 199, gatewayMs: 199 })[0]).toContain('모든 연결이 정상이에요');
+		expect(buildPingLines({ ...base, commandMs: 200 })[0]).toContain('조금 느려요');
+		expect(buildPingLines({ ...base, gatewayMs: 200 })[0]).toContain('조금 느려요');
+		expect(buildPingLines({ ...base, gatewayMs: 199.6 })[0]).toContain('조금 느려요');
+		expect(buildPingLines({ ...base, gatewayMs: -1 })[0]).toContain('조금 느려요');
+		expect(buildPingLines({ ...base, gatewayMs: 300 })[0]).toContain(emoji('error'));
+	});
+
+	it('keeps music node threshold at 150ms and error at 300ms', () => {
+		expect(buildPingLines({ ...base, nodes: [{ id: 'A', connected: true, ping: 149 }] })[0]).toContain('모든 연결이 정상이에요');
+		expect(buildPingLines({ ...base, nodes: [{ id: 'A', connected: true, ping: 150 }] })[0]).toContain('조금 느려요');
+		expect(buildPingLines({ ...base, nodes: [{ id: 'A', connected: true, ping: 300 }] })[0]).toContain(emoji('error'));
 	});
 
 	it('names a node only when it is the slow one', () => {
@@ -66,6 +82,13 @@ describe('buildPingLines', () => {
 		expect(buildPingLines({ ...base, errors: [error] }).at(-1)).toContain('영향이 없어요');
 		expect(buildPingLines({ ...base, guildNodeId: 'A', errors: [error] }).at(-1)).toContain('영향이 없어요');
 		expect(buildPingLines({ ...base, guildNodeId: 'A' })).toHaveLength(1);
+	});
+});
+
+describe('averageGatewayPing', () => {
+	it('ignores uninitialized shards and returns -1 when none are ready', () => {
+		expect(averageGatewayPing([{ ping: -1 }, { ping: 60 }, { ping: 80 }])).toBe(70);
+		expect(averageGatewayPing([{ ping: -1 }])).toBe(-1);
 	});
 });
 

@@ -21,7 +21,7 @@ const changedLines = () => [
 	`- \`/오하아사\` → ${commandCode('horoscope')}`,
 	`- \`/주사위, /가위바위보, /숫자맞히기\` → ${commandCode('game')}`,
 	`- \`/아바타\` → ${commandCode('profile')} → **아바타 크게 보기**`,
-	`- \`/정보, /초대\` → ${commandCode('help')} 메뉴의 **봇 정보와 초대** (${commandCode('ping', '은/는')} 그대로 공개)`,
+	`- \`/정보, /초대\` → ${commandCode('help')} 메뉴의 **봇 정보와 초대** (${commandCode('ping', '은/는')} 핑만)`,
 	`- \`/역할패널 *, /티켓 패널\` → ${commandCode('settings')} 안의 메뉴`,
 	'- `/티켓 닫기, 초대, 제외` → 티켓 채널 첫 메시지의 **티켓 닫기**, **사람 추가와 제외**',
 	`- \`/날씨 오늘, 내일, 이번주\` → \`${commandLabel('weather')} 위치\` 화면의 날짜 버튼`
