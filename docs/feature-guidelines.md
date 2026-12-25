@@ -33,17 +33,17 @@ Not verified here: the current 8000-character size of each existing command (nob
 
 ### 1.3 Current count
 
-Counted from the command pieces and `BOT_MODULES`: **27 command pieces — 23 global slash commands (0 subcommands), 3 global context-menu commands (2 message, 1 user), and 1 dev-only guild command (`/개발`)**. That is 23% of the 100 global slash limit, with 77 slots free.
+Counted from the command pieces and `BOT_MODULES`: **34 command pieces — 30 global slash commands (0 subcommands), 3 global context-menu commands (2 message, 1 user), and 1 dev-only guild command (`/개발`)**. That is 30% of the 100 global slash limit, with 70 slots free.
 
 | Module (`BOT_MODULES`) | Commands now | Count | Subcommands (sum) |
 |---|---|---|---|
-| `music` | `music`, `play`, `skip`, `stop`, `nowplaying`, `queue`, `playlist`, `Play This` (message menu) | 8 | 0 |
+| `music` | `music`, `play`, `skip`, `stop`, `pause`, `previous`, `seek`, `volume`, `repeat`, `filter`, `lyrics`, `nowplaying`, `queue`, `playlist`, `Play This` (message menu) | 15 | 0 |
 | `community` | `profile`, `checkin`, `announce`, `giveaway`, `View Profile` (user menu) | 5 | 0 |
 | `ai` | `tts`, `say`, `emojimaker`, `Read Aloud` (message menu) | 4 | 0 |
 | `fun` | `game`, `horoscope` | 2 | 0 |
 | `utility` | `delivery`, `ping`, `weather`, `privacy`, `help` | 5 | 0 |
 | `admin` | `settings`, `purge` | 2 | 0 |
-| Total global | 23 slash + 3 context menus | 26 | 0 |
+| Total global | 30 slash + 3 context menus | 33 | 0 |
 | Dev-only (not global) | `dev` | 1 | 0 |
 
 How to recount:
@@ -58,6 +58,8 @@ Commands have no subcommands. Put the feature in the screen an existing command 
 - It acts on the same noun as an existing command (`queue`, `playlist`, `settings`), so the existing command's name already describes it.
 - The screen has room: at most 5 buttons per row and 25 options per menu (Discord limits).
 - It belongs to the same module as the parent. Module gating (`gatedModuleForCommand` in `packages/utils/src/modules.ts`) looks at the command name and the component namespace, so give the buttons a namespace of the same module. A feature that must be toggled separately needs its own top-level command, or its own module.
+
+Exception: playback controls people type while listening (`volume`, `pause`, `previous`, `seek`, `repeat`, `filter`, `lyrics`) stay as their own commands next to the player buttons. Finding a button on the player card was slower than typing the command.
 
 Make it a new top-level command when the feature has its own noun and its own weekly use (rule 1 in section 2), needs its own module, or must be hidden from ordinary members with default permissions (Discord sets those per command).
 
@@ -75,7 +77,7 @@ Nothing in the code caps commands per module. Proposal, to keep half of Discord'
 | Rule | Proposed value |
 |---|---|
 | Total global slash commands (soft cap) | 50, half of Discord's 100 |
-| Per module (top-level commands) | `music` 10, `community` 8, `ai` 4, `fun` 6, `utility` 10, `admin` 4 (sum 42, 8 spare) |
+| Per module (top-level commands) | `music` 16 (playback controls are typed while listening, section 1.4), `community` 8, `ai` 4, `fun` 6, `utility` 10, `admin` 4 (sum 48, 2 spare) |
 | Subcommands per command | 0 (enforced by `commandRegistrationCollector.test.ts`) |
 | Review trigger | A PR that takes the global count above 40 states the new total and justifies it |
 

@@ -1,21 +1,18 @@
 import { container } from '@sapphire/framework';
-import { ChatInputCommandInteraction, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
-import { commandLabel } from '../../../../lib/commandMention.ts';
+import { ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import * as view from '../views/pause.ts';
 import { actorFromMember } from '../../application/actor.ts';
 
-export const name = 'pause';
-export const ko = '일시정지';
-export const description = `현재 곡을 일시정지해요. 다시 들으려면 ${commandLabel('music', '을/를')} 사용해 주세요.`;
-export const descriptionEn = 'Pause the current track.';
+export const name = 'pause' as const;
+export const description = '곡을 잠깐 멈춰요. 한 번 더 쓰면 이어서 틀어요.';
+export const descriptionEn = 'Pause the current track, or resume it if it is paused.';
 export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
-
-export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {
-	return sub.setName(name).setNameLocalizations({ ko }).setDescription(descriptionEn).setDescriptionLocalizations({ ko: description });
-}
 
 export async function run(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
 	await interaction.deferReply();
-	await container.music.pause(actorFromMember(interaction.member));
-	await interaction.editReply({ components: [view.paused()], flags: [MessageFlags.IsComponentsV2] });
+	const actor = actorFromMember(interaction.member);
+	const resuming = container.audio.getPlayer(interaction.guildId)?.paused ?? false;
+	if (resuming) await container.music.resume(actor);
+	else await container.music.pause(actor);
+	await interaction.editReply({ components: [resuming ? view.resumed() : view.paused()], flags: [MessageFlags.IsComponentsV2] });
 }

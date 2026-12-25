@@ -39,7 +39,7 @@ async function collectAllRealCommands(): Promise<CollectedCommand[]> {
 	return collector.entries;
 }
 
-describe('등록 명령 목록 고정 (23 전역 슬래시 + 3 오른쪽 클릭 메뉴 + 1 개발 명령)', () => {
+describe('등록 명령 목록 고정 (30 전역 슬래시 + 3 오른쪽 클릭 메뉴 + 1 개발 명령)', () => {
 	const prevClient = container.client;
 	let entries: CollectedCommand[] = [];
 
@@ -54,7 +54,7 @@ describe('등록 명령 목록 고정 (23 전역 슬래시 + 3 오른쪽 클릭 
 		setConfigForTesting(null);
 	});
 
-	it('전역 슬래시 23개, 컨텍스트 메뉴 3개, 개발 전용 1개가 정확히 수집돼요', () => {
+	it('전역 슬래시 30개, 컨텍스트 메뉴 3개, 개발 전용 1개가 정확히 수집돼요', () => {
 		const globalSlash = entries
 			.filter((entry) => !entry.isGuildScoped && entry.kind === 'chatInput')
 			.map((entry) => {
@@ -84,12 +84,19 @@ describe('등록 명령 목록 고정 (23 전역 슬래시 + 3 오른쪽 클릭 
 				]
 			},
 			{ name: 'emojimaker', ko: '이모지만들기', options: [] },
+			{ name: 'filter', ko: '필터', options: [] },
 			{ name: 'game', ko: '게임', options: [] },
 			{ name: 'giveaway', ko: '나눔', options: [] },
 			{ name: 'help', ko: '도움말', options: [] },
 			{ name: 'horoscope', ko: '운세', options: [] },
+			{
+				name: 'lyrics',
+				ko: '가사',
+				options: [{ name: 'query', ko: '검색어', type: ApplicationCommandOptionType.String, required: false }]
+			},
 			{ name: 'music', ko: '음악', options: [] },
 			{ name: 'nowplaying', ko: '현재곡', options: [] },
+			{ name: 'pause', ko: '일시정지', options: [] },
 			{ name: 'ping', ko: '핑', options: [] },
 			{
 				name: 'play',
@@ -97,6 +104,7 @@ describe('등록 명령 목록 고정 (23 전역 슬래시 + 3 오른쪽 클릭 
 				options: [{ name: 'query', ko: '검색어', type: ApplicationCommandOptionType.String, required: true }]
 			},
 			{ name: 'playlist', ko: '플레이리스트', options: [] },
+			{ name: 'previous', ko: '이전곡', options: [] },
 			{ name: 'privacy', ko: '개인정보', options: [] },
 			{
 				name: 'profile',
@@ -116,6 +124,11 @@ describe('등록 명령 목록 고정 (23 전역 슬래시 + 3 오른쪽 클릭 
 			},
 			{ name: 'queue', ko: '대기열', options: [] },
 			{
+				name: 'repeat',
+				ko: '반복',
+				options: [{ name: 'mode', ko: '모드', type: ApplicationCommandOptionType.String, required: false }]
+			},
+			{
 				name: 'say',
 				ko: '말하기',
 				options: [
@@ -123,10 +136,20 @@ describe('등록 명령 목록 고정 (23 전역 슬래시 + 3 오른쪽 클릭 
 					{ name: 'voice', ko: '음성', type: ApplicationCommandOptionType.String, required: false }
 				]
 			},
+			{
+				name: 'seek',
+				ko: '시간이동',
+				options: [{ name: 'time', ko: '시간', type: ApplicationCommandOptionType.String, required: true }]
+			},
 			{ name: 'settings', ko: '설정', options: [] },
 			{ name: 'skip', ko: '건너뛰기', options: [] },
 			{ name: 'stop', ko: '정지', options: [] },
 			{ name: 'tts', ko: 'tts', options: [] },
+			{
+				name: 'volume',
+				ko: '볼륨',
+				options: [{ name: 'level', ko: '크기', type: ApplicationCommandOptionType.Integer, required: false }]
+			},
 			{
 				name: 'weather',
 				ko: '날씨',

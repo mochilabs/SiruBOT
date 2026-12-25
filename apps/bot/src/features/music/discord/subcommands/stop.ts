@@ -1,21 +1,15 @@
 import { container } from '@sapphire/framework';
-import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
-import { ChatInputCommandInteraction, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
+import { ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import * as view from '../views/stop.ts';
 import { deletePanelNoticeLater } from '../../lavalink/panelNotice.ts';
 import { confirm } from '../../../../lib/confirmation.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { actorFromMember } from '../../application/actor.ts';
 
-export const name = 'stop';
-export const ko = COMMAND_NAMES.stop;
+export const name = 'stop' as const;
 export const description = '재생을 멈추고 음성 채널에서 나가요.';
 export const descriptionEn = 'Stop playing and leave the voice channel.';
 export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
-
-export function build(sub: SlashCommandSubcommandBuilder): SlashCommandSubcommandBuilder {
-	return sub.setName(name).setNameLocalizations({ ko }).setDescription(descriptionEn).setDescriptionLocalizations({ ko: description });
-}
 
 export async function run(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
 	const player = container.audio.getPlayer(interaction.guildId);
