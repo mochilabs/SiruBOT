@@ -183,6 +183,7 @@ describe('controllerView 라벨·타이틀', () => {
 			collectTexts(controllerJson({ source })).find((text) => text.includes('user') || text.includes('headphone'));
 		expect(line({ requester: '신청자', channel: '노래방' })).toBe('-# user 신청자  headphone 노래방');
 		expect(line({ requester: null, channel: '3sadan18yeondae2daedaehq' })).toBe('-# headphone 3sadan18yeondae2daed');
+		expect(line({ requester: '당면', channel: '3sadan18yeondae2daedaehq' })).toBe('-# user 당면  headphone 3sadan18yeondae2');
 		expect(line({ requester: '*별* <@1>', channel: null })).toBe('-# user \\*별\\* \\<@1>');
 		expect(line({ requester: null, channel: null })).toBeUndefined();
 	});

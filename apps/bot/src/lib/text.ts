@@ -8,7 +8,7 @@ const WIDE_CHARACTER = /[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Sc
 const UNCLOSED_BRACKET = /(?<=\S)\s*[[(（【「『][^\])）】」』]*$/;
 
 /** 한글, 한자, 가나는 영문 두 글자 폭으로 세요. */
-const textWidth = (text: string) => [...text].reduce((sum, character) => sum + (WIDE_CHARACTER.test(character) ? 2 : 1), 0);
+export const textWidth = (text: string) => [...text].reduce((sum, character) => sum + (WIDE_CHARACTER.test(character) ? 2 : 1), 0);
 
 /** 화면 폭에 맞게 줄여요. 점 세 개를 붙이지 않고 낱말이 끝나는 곳에서 끊고, 잘려서 안 닫힌 괄호는 떼어요(링크 글이 깨져요). */
 export function fitWidth(text: string, maxWidth: number): string {

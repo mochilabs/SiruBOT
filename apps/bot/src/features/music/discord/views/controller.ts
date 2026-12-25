@@ -24,7 +24,7 @@ import type { LyricSlot } from '../../lavalink/player/lyricCues.ts';
 import { nowPlayingTrack } from '../../lavalink/player/nowPlaying.ts';
 import { chapterPickValue, currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { webPlayerButton } from '../../../../lib/dashboardLink.ts';
-import { fitName, fitWidth, lineNumber, truncateText } from '../../../../lib/text.ts';
+import { fitName, fitWidth, lineNumber, textWidth, truncateText } from '../../../../lib/text.ts';
 
 const MAX_TRACK_URL_LENGTH = 70;
 
@@ -32,7 +32,7 @@ const MAX_TRACK_URL_LENGTH = 70;
 const GAP = '  ';
 
 /** 휴대폰에서 제목은 두 줄, 나머지는 한 줄에 들어가는 폭이에요. nextToButton은 오른쪽에 대기열 버튼이 있을 때예요. */
-const TEXT_WIDTH = { title: 46, artist: 24, requester: 16, channel: 20, next: 30, nextToButton: 24 };
+const TEXT_WIDTH = { title: 46, artist: 24, source: 20, requester: 14, next: 30, nextToButton: 24 };
 
 const UP_NEXT_LIMIT = { pinned: 5, normal: 3 };
 
@@ -242,8 +242,11 @@ function chapterButton(player: CustomPlayer): ButtonBuilder | null {
 /** 누가 신청했거나 왜 나오는 곡인지, 어느 채널에서 나오는지예요. */
 function sourceLine(current: Track | null, source: PlaybackSource | undefined): string | null {
 	if (!current) return null;
-	const channel = source?.channel && `${emoji('headphone')} ${plain(fitWidth(source.channel, TEXT_WIDTH.channel))}`;
-	const parts = [requesterLabel(current, source?.requester), channel].filter(Boolean);
+	const requester = requesterLabel(current, source?.requester);
+	// 앨범 그림 옆이라 좁아서, 신청한 사람을 쓰고 남은 폭만큼만 채널 이름을 써요.
+	const channelWidth = TEXT_WIDTH.source - textWidth(requester?.name ?? '');
+	const channel = source?.channel && `${emoji('headphone')} ${plain(fitWidth(source.channel, channelWidth))}`;
+	const parts = [requester && [requester.icon, plain(requester.name)].filter(Boolean).join(' '), channel].filter(Boolean);
 	return parts.length > 0 ? `-# ${parts.join(GAP)}` : null;
 }
 
@@ -278,11 +281,11 @@ const shownTitle = (track: Track) => removeEmojis(splitNames(track.info).title);
 
 const requesterId = (track: { requester?: unknown }) => (track.requester as { id?: string } | undefined)?.id;
 
-function requesterLabel(track: Track, name: string | null | undefined): string | null {
+function requesterLabel(track: Track, name: string | null | undefined): { icon: string | null; name: string } | null {
 	const id = requesterId(track);
-	if (id === RELATED_TRACK_REQUESTER_ID) return `${emoji('sparkle')} 추천 곡`;
-	if (id === TTS_CLIP_REQUESTER_ID) return '채팅 TTS';
-	return name ? `${emoji('user')} ${plain(fitName(name, TEXT_WIDTH.requester))}` : null;
+	if (id === RELATED_TRACK_REQUESTER_ID) return { icon: emoji('sparkle'), name: '추천 곡' };
+	if (id === TTS_CLIP_REQUESTER_ID) return { icon: null, name: '채팅 TTS' };
+	return name ? { icon: emoji('user'), name: fitName(name, TEXT_WIDTH.requester) } : null;
 }
 
 function progressLine(player: CustomPlayer, track: Track | null, volume: number | undefined, pinned: boolean): string | null {
