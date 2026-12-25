@@ -9,6 +9,7 @@ import { Guild } from '@sirubot/prisma';
 import { KeyedTimers } from '../../../../lib/keyedTimers.ts';
 import { currentChapterIndex } from './chapters.ts';
 import { CustomPlayer } from './customPlayer.ts';
+import { isTooOldToEdit, isWorthReplacing, OLD_MESSAGE_AUTO_EDIT_GAP_MS } from './messageAge.ts';
 import { nowPlayingTrack } from './nowPlaying.ts';
 import { buildControllerView } from './controllerPayload.ts';
 import { ControllerSendQueue } from './controllerSendQueue.ts';
@@ -92,6 +93,8 @@ export class PlayerNotifier implements Stoppable {
 	private readonly controllerVersions = new WeakMap<CustomPlayer, number>();
 	private readonly screens = new WeakMap<CustomPlayer, ScreenRecord>();
 	private readonly destroyedPlayers = new WeakSet<CustomPlayer>();
+	/** 새 메시지를 보낼 수 없어 계속 고쳐 써야 하는 옛 패널의 ID예요. 고칠 때마다 또 보내 보지 않아요. */
+	private readonly unreplaceable = new Map<string, string>();
 	private readonly lyricTimers = new KeyedTimers('고정 패널 가사 넘기기');
 	/** 환경 변수로 꺼 두면 null이고, 가사와 관련된 일은 아무것도 하지 않아요. */
 	private readonly panelLyrics: PanelLyrics | null;
@@ -192,6 +195,8 @@ export class PlayerNotifier implements Stoppable {
 			const { components } = view;
 
 			let message;
+			/** 새 메시지로 바꾼 뒤 지울 옛 패널이에요. */
+			let replaced: Message | null = null;
 			if (interaction) {
 				const payload = {
 					components: [components],
@@ -213,7 +218,23 @@ export class PlayerNotifier implements Stoppable {
 				if (!player.textChannelId) return;
 				const textChannel = this.deps.client.channels.cache.get(player.textChannelId);
 				if (!textChannel?.isSendable()) return;
-				if (pinnedPanel) {
+				const sendNew = () =>
+					textChannel.send({
+						components: [components],
+						flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications],
+						allowedMentions: { roles: [], users: [] }
+					});
+				if (pinnedPanel && isWorthReplacing(pinnedPanel) && this.unreplaceable.get(player.guildId) !== pinnedPanel.id) {
+					message = await sendNew().catch((error: unknown) => {
+						this.logger.warn(`Failed to replace the old panel in guild ${player.guildId}, editing it instead: ${thrownMessage(error)}`);
+						this.unreplaceable.set(player.guildId, pinnedPanel.id);
+						return null;
+					});
+					if (message) replaced = pinnedPanel;
+				}
+				if (message) {
+					// 아래에서 낡은 화면인지 확인한 뒤에 옛 패널과 바꿔요.
+				} else if (pinnedPanel) {
 					this.screenOf(player).editedAt = Date.now();
 					message = await pinnedPanel.edit({
 						components: [components],
@@ -222,11 +243,7 @@ export class PlayerNotifier implements Stoppable {
 						allowedMentions: { roles: [], users: [] }
 					});
 				} else {
-					message = await textChannel.send({
-						components: [components],
-						flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications],
-						allowedMentions: { roles: [], users: [] }
-					});
+					message = await sendNew();
 					if (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId))
 						await guildChannels.setPanelMessage(this.deps.guildService, player.guildId, message.id).catch(() => null);
 				}
@@ -238,6 +255,8 @@ export class PlayerNotifier implements Stoppable {
 				// The newer send edits the same panel message again, so keep it.
 				const keepPanel = !stale && message.id === pinnedPanel?.id;
 				if (!keepPanel) await (interaction ? interaction.deleteReply() : message.delete()).catch(() => null);
+				// 그사이 재생이 끝났으면 옛 패널에 지난 곡이 남아 있어요. 지우면 쉬는 화면이 새로 올라와요.
+				if (stale && replaced) await replaced.delete().catch(() => null);
 				if (stale) this.canSend(player, version, interaction);
 				return;
 			}
@@ -246,6 +265,12 @@ export class PlayerNotifier implements Stoppable {
 			this.renderedSignatures.set(message, this.renderSignature(player, components));
 			this.recordDrawn(player, view, Date.now());
 			this.ensureProgressTick(player);
+			if (replaced) {
+				// 옛 패널을 먼저 지우면, 지워진 패널을 되살리는 리스너가 하나를 더 올려요.
+				await guildChannels.setPanelMessage(this.deps.guildService, player.guildId, message.id).catch(() => null);
+				this.unreplaceable.delete(player.guildId);
+				await replaced.delete().catch((error: unknown) => this.warnUnlessUnknownMessage(player, error));
+			}
 			this.logger.debug(`Created new controller message for guild: ${player.guildId}`);
 		} catch (error) {
 			this.logger.error(`Failed to send new controller for guild ${player.guildId}:`, error);
@@ -490,15 +515,16 @@ export class PlayerNotifier implements Stoppable {
 		try {
 			const options = await this.getControllerOptions(player.guildId);
 			if (!options) return;
-			if (
-				!edit.force &&
-				!options.enableController &&
-				!player.cardLyrics &&
-				!(player.textChannelId && (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId)))
-			) {
+			const pinned = player.textChannelId !== null && (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId));
+			if (!edit.force && !options.enableController && !player.cardLyrics && !pinned) return;
+			if (!this.canSend(player, version) || player.messageId !== message.id || player.controller?.id !== message.id) return;
+			const old = isTooOldToEdit(message);
+			const replaceable = this.unreplaceable.get(player.guildId) !== message.id;
+			if (old && replaceable && (pinned || (options.enableController && this.isLastMessage(player)))) {
+				// 이미 이 서버의 줄 안이라 sendController를 부르면 서로 기다려요.
+				await this.sendControllerNow(player, undefined, version);
 				return;
 			}
-			if (!this.canSend(player, version) || player.messageId !== message.id || player.controller?.id !== message.id) return;
 			const view = await this.render(player, options, player.textChannelId, edit);
 			const { components } = view;
 			if (!this.canSend(player, version) || player.messageId !== message.id) return;
@@ -509,7 +535,8 @@ export class PlayerNotifier implements Stoppable {
 				return;
 			}
 			if (message.editable) {
-				if (edit.automatic && (view.pinned || player.cardLyrics) && !this.mayEditAutomatically(player)) {
+				const tooSoon = old && Date.now() - this.screenOf(player).editedAt < OLD_MESSAGE_AUTO_EDIT_GAP_MS;
+				if (edit.automatic && (tooSoon || ((view.pinned || player.cardLyrics) && !this.mayEditAutomatically(player)))) {
 					// 몫이 없어 건너뛴 묶음을 바로 다시 부탁하면 끝없이 돌아요.
 					if (hasListeners(this.deps.client, player)) this.screenOf(player).cue = view.cue;
 					this.armLyrics(player);
@@ -553,6 +580,12 @@ export class PlayerNotifier implements Stoppable {
 				await this.sendControllerNow(player, undefined, version);
 			}
 		}
+	}
+
+	/** 대화 사이에 낀 카드는 새로 보내면 자리가 아래로 튀어서 그대로 둬요. */
+	private isLastMessage(player: CustomPlayer): boolean {
+		const channel = player.textChannelId ? this.deps.client.channels.cache.get(player.textChannelId) : undefined;
+		return channel?.isSendable() === true && channel.lastMessageId === player.messageId;
 	}
 
 	private clearScheduledEdit(guildId: string): void {
@@ -660,13 +693,8 @@ export class PlayerNotifier implements Stoppable {
 	public async onTrackStart(player: CustomPlayer): Promise<void> {
 		this.logger.debug(`Track started in guild: ${player.guildId}`);
 
-		if (player.textChannelId && player.messageId) {
-			if (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId)) {
-				this.updateController(player);
-				return;
-			}
-			const channel = this.deps.client.channels.cache.get(player.textChannelId);
-			if (channel?.isSendable() && channel.lastMessageId === player.messageId) {
+		if (player.textChannelId && player.messageId && !(player.controller && isWorthReplacing(player.controller))) {
+			if (this.isLastMessage(player) || (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId))) {
 				this.updateController(player);
 				return;
 			}
