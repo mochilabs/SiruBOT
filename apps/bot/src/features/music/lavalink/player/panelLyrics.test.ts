@@ -51,7 +51,7 @@ describe('PanelLyrics', () => {
 		await flush();
 		expect(search).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'a', durationMs: 60_000 }), { cachedTranslation: true });
 		expect(onReady).toHaveBeenCalledExactlyOnceWith(current);
-		expect(panel.frame(current)).toMatchObject({ cue: -1, next: 'one' });
+		expect(panel.frame(current)).toMatchObject({ cue: -1, next: ['one'] });
 	});
 
 	it.each([
@@ -80,7 +80,7 @@ describe('PanelLyrics', () => {
 
 		play(current, track('b'));
 		await ready(current);
-		expect(panel.slot(current)).toMatchObject({ next: 'one' });
+		expect(panel.slot(current)).toMatchObject({ next: ['one'] });
 		(current.filterState.toggles as string[]).push('nightcore');
 		expect(panel.slot(current)).toBe('missing');
 	});
@@ -95,7 +95,7 @@ describe('PanelLyrics', () => {
 		answer([lyrics()]);
 		await flush();
 		expect(onReady).toHaveBeenCalledTimes(1);
-		expect(panel.frame(current)?.next).toBe('새 곡');
+		expect(panel.frame(current)?.next).toEqual(['새 곡']);
 	});
 
 	it('곡이 바뀌면 새 가사가 오기 전에도 옛 가사를 보여주지 않아요', async () => {
@@ -154,20 +154,20 @@ describe('PanelLyrics', () => {
 		expect(panel.nextCueInMs(current, -1)).toBe(5_700);
 		current.position = 9_700;
 		expect(panel.nextCueInMs(current, -1)).toBe(0);
-		expect(panel.frame(current)?.current).toBe('one');
+		expect(panel.frame(current)?.current).toEqual(['one']);
 		expect(panel.nextCueInMs(current, 0)).toBe(10_000);
 		current.paused = true;
 		expect(panel.nextCueInMs(current, -1)).toBeNull();
-		expect(panel.frame(current)?.current).toBe('one');
+		expect(panel.frame(current)?.current).toEqual(['one']);
 	});
 
 	it('위치가 조금 뒤로 가도 줄을 되돌리지 않고, 시간 이동이면 되돌려요', async () => {
 		const current = Object.assign(await ready(), { position: 20_000 });
-		expect(panel.frame(current)?.current).toBe('two');
+		expect(panel.frame(current)?.current).toEqual(['two']);
 		current.position = 19_200;
-		expect(panel.frame(current)?.current).toBe('two');
+		expect(panel.frame(current)?.current).toEqual(['two']);
 		current.position = 12_000;
-		expect(panel.frame(current)?.current).toBe('one');
+		expect(panel.frame(current)?.current).toEqual(['one']);
 	});
 
 	it('수정이 3초 넘게 걸리면 30초 쉬고, 그동안 화면에는 남아 있어요', async () => {

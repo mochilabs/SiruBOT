@@ -43,6 +43,7 @@ function submit(values: Record<string, string>) {
 		fields: { getTextInputValue: (id: string) => values[controllerId.decode(id)!.action]! },
 		deferReply: vi.fn(),
 		editReply: vi.fn(),
+		deferUpdate: vi.fn(),
 		reply: vi.fn()
 	};
 	return interaction as never as typeof interaction & Parameters<InstanceType<typeof PlayerFormsHandler>['run']>[0];
@@ -91,6 +92,29 @@ describe('플레이어 입력창', () => {
 		await handler.run(submit({ seekTime: '1:30' }), 'seekForm');
 		expect(mocks.seek).toHaveBeenCalledExactlyOnceWith('actor', 90_000);
 		expect(mocks.updateController).toHaveBeenCalledOnce();
+	});
+
+	describe('대기열 쪽 이동', () => {
+		const song = { info: { identifier: 'a' }, requester: { id: 'user' } };
+		const player = (count: number) => ({
+			queue: { current: { info: { identifier: 'now' } }, tracks: Array.from({ length: count }, () => song) }
+		});
+
+		it('DJ가 아니어도 쓴 쪽으로 넘겨요', async () => {
+			const target = player(12);
+			mocks.getPlayer.mockReturnValue(target);
+			mocks.allowed.mockResolvedValue(false);
+			await handler.run(submit({ queuePageNumber: '3' }), 'queuePageForm');
+			expect(target).toMatchObject({ panelQueuePage: { page: 3, trackIdentifier: 'now' } });
+			expect(mocks.updateController).toHaveBeenCalledOnce();
+		});
+
+		it.each(['0', '4', '둘', ''])('없는 쪽(%j)이면 쓸 수 있는 번호를 알려요', async (queuePageNumber) => {
+			const target = player(12);
+			mocks.getPlayer.mockReturnValue(target);
+			await expect(handler.run(submit({ queuePageNumber }), 'queuePageForm')).rejects.toThrow('**1**부터 **3**까지');
+			expect(target).not.toHaveProperty('panelQueuePage');
+		});
 	});
 
 	it('가사 찾기는 재생 중이 아니어도 누구나 쓸 수 있어요', async () => {

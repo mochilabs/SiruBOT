@@ -40,7 +40,7 @@ vi.mock('../../discord/views/controller.ts', () => ({
 			paused: player.paused,
 			second: Math.floor(player.position / 1000),
 			volume,
-			lyric: lyric?.current
+			lyric: lyric?.current.join('\n')
 		};
 		return { toJSON: () => snapshot };
 	}
@@ -564,11 +564,11 @@ describe('고정 패널 실시간 가사', () => {
 		const { current } = playing();
 		await notifier.sendController(current);
 		await vi.advanceTimersByTimeAsync(3_600);
-		expect(shown().at(-1)?.lyric).toBe('♪');
+		expect(shown().at(-1)?.lyric).toBe('');
 		await vi.advanceTimersByTimeAsync(200);
 		expect(shown().at(-1)).toMatchObject({ lyric: '줄 0', second: 3 });
 		await run(notifier, current, 20_000);
-		expect(shown().map((view) => view.lyric)).toEqual(['♪', '줄 0', '줄 1', '줄 2', '줄 3']);
+		expect(shown().map((view) => view.lyric)).toEqual(['', '줄 0', '줄 1', '줄 2', '줄 3']);
 	});
 
 	it('가사와 5초 갱신이 같은 순간에 와도 한 번만 고쳐요', async () => {
@@ -793,5 +793,151 @@ describe('고정 패널 실시간 가사', () => {
 		await run(notifier, current, 20_000);
 		expect(mocks.edits.mock.calls.length).toBeLessThanOrEqual(4);
 		expect(shown().at(-1)?.lyric).toMatch(/^줄 /);
+	});
+});
+
+describe('1시간이 지난 메시지', () => {
+	const MINUTE = 60_000;
+	const NOW = new Date('2026-01-01T12:00:00Z').getTime();
+	const order: string[] = [];
+	const row: Record<string, unknown> = {};
+	let channel: { lastMessageId: string | null; [key: string]: unknown };
+
+	const aged = (id: string, minutes: number) => {
+		const made = message(id);
+		Object.assign(made, { createdTimestamp: Date.now() - minutes * MINUTE });
+		made.edit.mockImplementation(async () => (order.push(`edit ${id}`), made));
+		made.delete.mockImplementation(async () => void order.push(`delete ${id}`));
+		return made;
+	};
+
+	function setup(panel: TestMessage | null) {
+		Object.assign(row, { enableController: true, volume: 10, panelChannelId: panel && 'channel', panelMessageId: panel?.id ?? null });
+		mocks.pinned.mockResolvedValue(panel && 'channel');
+		channel = {
+			guildId: 'guild',
+			lastMessageId: null,
+			isSendable: () => true,
+			isTextBased: () => true,
+			isDMBased: () => false,
+			messages: { fetch: async () => panel },
+			send: mocks.send
+		};
+		return new PlayerNotifier({
+			...(deps as object),
+			guildService: {
+				getGuild: async () => row,
+				upsertField: async (_guild: string, key: string, value: unknown) => {
+					order.push(`store ${String(value)}`);
+					row[key] = value;
+					return row;
+				}
+			},
+			trackService: { getRecentGuildTracks: async () => [] },
+			client: { channels: { cache: new Map([['channel', channel]]) } }
+		} as never);
+	}
+
+	/** 볼륨을 바꿔 가며 화면을 여러 번 고쳐요. */
+	async function editFor(notifier: PlayerNotifier, target: CustomPlayer, seconds: number) {
+		for (let at = 0; at < seconds; at += 5) {
+			Object.assign(target, { position: target.position + 5_000 });
+			notifier.onPlayerUpdate(target);
+			await vi.advanceTimersByTimeAsync(5_000);
+		}
+	}
+
+	beforeEach(() => {
+		vi.resetAllMocks();
+		vi.useFakeTimers({ now: NOW });
+		order.length = 0;
+		mocks.send.mockImplementation(async () => (order.push('send new'), aged('new', 0)));
+	});
+	afterEach(() => vi.useRealTimers());
+
+	it('오래된 고정 패널에서 틀기 시작하면 새로 보내 저장한 뒤 옛것을 지워요', async () => {
+		const target = player();
+		await setup(aged('old', 90)).sendController(target);
+		expect(order).toEqual(['send new', 'store new', 'delete old']);
+		expect(target.messageId).toBe('new');
+	});
+
+	it('얼마 안 된 고정 패널은 그대로 고쳐 써요', async () => {
+		await setup(aged('old', 10)).sendController(player());
+		expect(order).toEqual(['edit old']);
+	});
+
+	it('트는 동안 1시간에 가까워지면 한 번만 갈아 끼워요', async () => {
+		const target = player();
+		const notifier = setup(aged('old', 29));
+		await notifier.sendController(target);
+		for (let minute = 0; minute < 40; minute++) await editFor(notifier, target, 60);
+		const swap = order.indexOf('send new');
+		expect(swap).toBeGreaterThan(0);
+		expect(order.slice(0, swap).every((step) => step === 'edit old')).toBe(true);
+		expect(order.slice(swap, swap + 3)).toEqual(['send new', 'store new', 'delete old']);
+		expect(order.slice(swap + 3).every((step) => step === 'edit new')).toBe(true);
+		await notifier.stop();
+	});
+
+	it('새로 보낼 수 없으면 옛 패널을 고쳐 쓰고, 고칠 때마다 다시 보내 보지 않아요', async () => {
+		const target = player();
+		const notifier = setup(aged('old', 90));
+		mocks.send.mockRejectedValue(new Error('Missing Permissions'));
+		await notifier.sendController(target);
+		await editFor(notifier, target, 60);
+		expect(mocks.send).toHaveBeenCalledOnce();
+		expect(row.panelMessageId).toBe('old');
+		// 저절로 고치는 것은 10초에 한 번까지예요.
+		expect(order.filter((step) => step === 'edit old').length).toBeLessThanOrEqual(7);
+		expect(order).not.toContain('delete old');
+		await notifier.stop();
+	});
+
+	it('갈아 끼우는 사이 재생이 끝나면 지난 곡이 남은 메시지를 모두 지워요', async () => {
+		const target = player();
+		const notifier = setup(aged('old', 90));
+		const sent = pending<TestMessage>();
+		mocks.send.mockReturnValue(sent.promise);
+		const sending = notifier.sendController(target);
+		await vi.advanceTimersByTimeAsync(0);
+		await notifier.onPlayerDestroy(target);
+		sent.resolve(aged('new', 0));
+		await sending;
+		expect(order).toEqual(['delete new', 'delete old']);
+	});
+
+	it('대화 사이에 낀 일반 카드는 자리를 지키고 천천히 고쳐요', async () => {
+		const target = player();
+		const notifier = setup(null);
+		mocks.send.mockImplementation(async () => aged('card', 0));
+		await notifier.sendController(target);
+		channel.lastMessageId = 'chat';
+		await vi.advanceTimersByTimeAsync(60 * MINUTE);
+		order.length = 0;
+		await editFor(notifier, target, 60);
+		expect(mocks.send).toHaveBeenCalledOnce();
+		expect(order.length).toBeGreaterThan(0);
+		expect(order.length).toBeLessThanOrEqual(6);
+		await notifier.stop();
+	});
+
+	it.each([
+		['카드가 맨 아래면 그 자리에서 고쳐요', 5, 'card', ['edit card']],
+		['아래에 대화가 있으면 새로 보내고 옛것을 지워요', 5, 'chat', ['delete card', 'send new']],
+		['맨 아래여도 30분이 지났으면 새로 보내요', 40, 'card', ['delete card', 'send new']]
+	])('일반 카드는 곡이 넘어가면 바로 바뀌어요: %s', async (_name, minutes, lastMessageId, steps) => {
+		const target = player();
+		const notifier = setup(null);
+		mocks.send.mockImplementationOnce(async () => aged('card', 0));
+		await notifier.sendController(target);
+		await vi.advanceTimersByTimeAsync(minutes * MINUTE);
+		channel.lastMessageId = lastMessageId;
+		order.length = 0;
+		Object.assign(target.queue, { current: { info: { identifier: 'b' } } });
+		await notifier.onTrackStart(target);
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(order).toEqual(steps);
+		await notifier.stop();
 	});
 });

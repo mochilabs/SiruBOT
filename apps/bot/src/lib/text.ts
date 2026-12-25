@@ -23,6 +23,36 @@ export function fitWidth(text: string, maxWidth: number): string {
 	return (midWord ? cut.slice(0, wordEnd) : cut).replace(UNCLOSED_BRACKET, '').trimEnd();
 }
 
+const WORDS = new Intl.Segmenter('ja', { granularity: 'word' });
+
+/** 띄어쓰기로 나누고, 한 줄보다 긴 덩어리는 사전으로 나눠요. 일본어처럼 띄어 쓰지 않는 글도 낱말 가운데서 끊기지 않아요. */
+function wordsToWrap(text: string, maxWidth: number): string[] {
+	return text
+		.split(/(?<=\s)/u)
+		.flatMap((word) => (textWidth(word.trimEnd()) <= maxWidth ? [word] : [...WORDS.segment(word)].map(({ segment }) => segment)))
+		.flatMap((word) => (textWidth(word.trimEnd()) <= maxWidth ? [word] : [...word]));
+}
+
+function wrapLine(text: string, maxWidth: number): string[] {
+	const lines: string[] = [];
+	let line = '';
+	for (const word of wordsToWrap(text.trim(), maxWidth)) {
+		if (line && textWidth((line + word).trimEnd()) > maxWidth) {
+			lines.push(line.trimEnd());
+			line = '';
+		}
+		line += line ? word : word.trimStart();
+	}
+	return [...lines, line.trimEnd()];
+}
+
+/** 낱말이 끝나는 곳에서 줄을 바꿔요. 디스코드에 맡기면 한글이 낱말 가운데서 끊겨요. maxLines를 넘는 글은 마지막 줄 끝에 …를 붙여요. */
+export function wrapWords(text: string, maxWidth: number, maxLines = Infinity): string[] {
+	const lines = text.split('\n').flatMap((line) => wrapLine(line, maxWidth));
+	if (lines.length <= maxLines) return lines;
+	return [...lines.slice(0, maxLines - 1), `${fitWidth(lines[maxLines - 1]!, maxWidth - 1)}…`];
+}
+
 /** 이름이 길면 "네네코 마시로 NENEKO MASHIRO", "윤하(YOUNHA)"처럼 두 번 적은 표기 중 앞의 것만 온전히 보여줘요. */
 export function fitName(name: string, maxWidth: number): string {
 	if (textWidth(name) <= maxWidth) return name;

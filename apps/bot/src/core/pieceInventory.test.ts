@@ -66,6 +66,7 @@ const EXPECTED_PIECES: string[] = [
 	'interaction-handlers:profileForms',
 	'interaction-handlers:profileScreens',
 	'interaction-handlers:queueForms',
+	'interaction-handlers:queuePickMenu',
 	'interaction-handlers:queueViewButton',
 	'interaction-handlers:queueViewSelect',
 	'interaction-handlers:reopenScreen',

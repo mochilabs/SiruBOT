@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitNames } from './index.ts';
+import { splitNames } from './trackNames.ts';
 
 const youtube = (title: string, author = '채널') => splitNames({ title, author, sourceName: 'youtube' });
 type Case = [title: string, author: string, song: string, artist: string | null];

@@ -1,4 +1,5 @@
-import { createContainer, createSeparator, createThumbnail, emoji, emojiProgressBar, formatTime, removeEmojis, volumeToEmoji } from '@sirubot/utils';
+import { addSeparator, createContainer, createThumbnail, emoji, emojiProgressBar, formatTime, removeEmojis, volumeToEmoji } from '@sirubot/utils';
+import { splitNames } from '@sirubot/utils/trackNames';
 import {
 	ActionRowBuilder,
 	ButtonBuilder,
@@ -17,14 +18,16 @@ import { describeFilterState } from './filter.ts';
 import { nextRepeatMode, repeatEmoji } from './repeat.ts';
 import { autoplayEmoji } from './related.ts';
 import { playerMenuRow } from './playerMenu.ts';
-import { splitNames } from '../../application/trackNames/index.ts';
+import { helpId } from '../../../../lib/helpId.ts';
 import { controllerId } from '../customIds.ts';
+import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
+import { PANEL_QUEUE_PAGE_SIZE, panelQueuePages, upNextEntries, type QueuedEntry } from '../utils/panelQueue.ts';
 import { RELATED_TRACK_REQUESTER_ID, TTS_CLIP_REQUESTER_ID } from '../../lavalink/requester.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import type { LyricSlot } from '../../lavalink/player/lyricCues.ts';
 import { nowPlayingTrack } from '../../lavalink/player/nowPlaying.ts';
 import { chapterPickValue, currentChapterIndex } from '../../lavalink/player/chapters.ts';
-import { webPlayerButton } from '../../../../lib/dashboardLink.ts';
+import { webPlayerUrl } from '../../../../lib/dashboardLink.ts';
 import { fitName, fitWidth, lineNumber, textWidth, truncateText } from '../../../../lib/text.ts';
 
 const MAX_TRACK_URL_LENGTH = 70;
@@ -33,17 +36,15 @@ const MAX_TRACK_URL_LENGTH = 70;
 const GAP = '  ';
 
 /** 휴대폰에서 제목은 두 줄, 나머지는 한 줄에 들어가는 폭이에요. nextToButton은 오른쪽에 대기열 버튼이 있을 때예요. */
-const TEXT_WIDTH = { title: 46, artist: 24, source: 20, requester: 14, next: 30, nextToButton: 24 };
+const TEXT_WIDTH = { title: 46, artist: 24, source: 20, requester: 14, next: 30, nextToButton: 24, node: 10 };
 
-const UP_NEXT_LIMIT = { pinned: 5, normal: 3 };
-
-const LYRIC_MAX = { current: 60, other: 40 };
+const CARD_UP_NEXT_LIMIT = 3;
 
 /**
  * 버튼과 메뉴 줄마다 정해 둔 컴포넌트 ID예요. 비워 두면 디스코드가 앞에서부터 번호를 매겨서,
  * 가사 칸이 생길 때 아래 버튼과 메뉴의 번호가 모두 밀려요.
  */
-const ROW_IDS = { playback: 100, sound: 110, chapter: 120, menu: 130, queue: 140 };
+const ROW_IDS = { playback: 100, sound: 110, chapter: 120, menu: 130, queue: 140, queuePick: 150, bottom: 160 };
 
 /** 디스코드 셀렉트 메뉴 옵션 상한 */
 const CHAPTER_OPTION_LIMIT = 25;
@@ -104,10 +105,10 @@ interface ControllerViewProps {
 export function controllerView({ player, volume, autoplay = false, pinned = false, source, lyric = null }: ControllerViewProps) {
 	const container = createContainer();
 	const current = nowPlayingTrack(player);
-	const queued = getUserQueuedTracks(player);
-	const upNext = queued.filter((track) => requesterId(track) !== TTS_CLIP_REQUESTER_ID);
-	// 섹션에는 글 칸을 세 개까지만 넣을 수 있어요.
-	const heading = [...trackLines(player, current), sourceLine(current, player.guildId, source)].filter((line) => line !== null).map(textDisplay);
+	// 섹션에는 글 칸을 세 개까지만 넣을 수 있어요. 진행 시간까지 앨범 그림 옆에 둬야 그 사이가 벌어지지 않아요.
+	const [title, ...credits] = [...trackLines(player, current), sourceLine(current, player.guildId, source)].filter((line) => line !== null);
+	const progress = [progressLine(player, current, volume, pinned), filterLine(player)].filter((line) => line !== null);
+	const heading = [title!, credits.join('\n'), progress.join('\n')].filter(Boolean).map(textDisplay);
 	if (current?.info.artworkUrl) {
 		container.addSectionComponents(
 			new SectionBuilder().addTextDisplayComponents(...heading).setThumbnailAccessory(createThumbnail(current.info.artworkUrl))
@@ -116,58 +117,93 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 		container.addTextDisplayComponents(...heading);
 	}
 
-	const progress = [progressLine(player, current, volume, pinned), filterLine(player)].filter(Boolean);
-	if (progress.length > 0) container.addTextDisplayComponents(textDisplay(progress.join('\n')));
-
 	if (lyric) {
-		addGap(container);
-		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(lyricText(lyric)));
+		addSeparator(container);
+		container.addTextDisplayComponents(textDisplay(lyricText(lyric)));
 	}
 
-	if (upNext.length > 0) {
-		addGap(container);
-		if (pinned) {
-			container.addTextDisplayComponents(
-				new TextDisplayBuilder().setContent(upNextText(upNext.slice(0, UP_NEXT_LIMIT.pinned).map(nextTrackWithLength)))
-			);
-		} else {
-			container.addSectionComponents(
-				new SectionBuilder()
-					.addTextDisplayComponents(
-						new TextDisplayBuilder().setContent(upNextText(upNext.slice(0, UP_NEXT_LIMIT.normal).map(nextTrackTitle)))
-					)
-					.setButtonAccessory(queueButton(`${queued.length}곡`).setId(ROW_IDS.queue + 1))
-			);
-		}
-	}
-	const nextRecommended = upNext.length === 0 ? nextRecommendedText(player) : null;
-	if (nextRecommended) {
-		addGap(container);
-		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(nextRecommended));
-	}
-
-	addGap(container);
-	const chapterRow = chapterSelectRow(player);
-	if (pinned) {
-		container.addActionRowComponents(
-			withFixedIds(playbackRow(player, repeatButton(player)), ROW_IDS.playback),
-			withFixedIds(soundRow(player, current, autoplay), ROW_IDS.sound)
-		);
-		if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, ROW_IDS.chapter));
-		container.addActionRowComponents(withFixedIds(playerMenuRow(), ROW_IDS.menu));
-		container.addActionRowComponents(withFixedIds(pinnedQueueRow(player, queued.length), ROW_IDS.queue));
-	} else {
-		container.addActionRowComponents(
-			withFixedIds(playbackRow(player, iconButton(controllerId.encode('more'), emoji('tools'))), ROW_IDS.playback)
-		);
-		if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, ROW_IDS.chapter));
-	}
-
+	if (pinned) addPinnedRows(container, player, current, autoplay);
+	else addCardRows(container, player);
 	return container;
 }
 
-/** 칸 사이를 선 없이 띄워요. 선이 여러 개면 카드가 잘게 나뉘어 보여요. */
-const addGap = (container: ContainerBuilder) => container.addSeparatorComponents(createSeparator().setDivider(false));
+/** 채팅 사이에 놓이는 카드라 다음 곡 몇 개와 버튼 한 줄만 보여줘요. */
+function addCardRows(container: ContainerBuilder, player: CustomPlayer): void {
+	const upNext = upNextEntries(player);
+	if (upNext.length > 0) {
+		addSeparator(container);
+		const titles = upNext.slice(0, CARD_UP_NEXT_LIMIT).map(({ track }) => track);
+		container.addSectionComponents(upNextSection(upNextText(titles), upNext.length));
+	} else {
+		const recommended = nextRecommendedText(player);
+		if (recommended) {
+			addSeparator(container);
+			container.addTextDisplayComponents(textDisplay(recommended));
+		}
+	}
+	addSeparator(container);
+	container.addActionRowComponents(withFixedIds(playbackRow(player, iconButton(controllerId.encode('more'), emoji('tools'))), ROW_IDS.playback));
+	const chapterRow = chapterSelectRow(player);
+	if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, ROW_IDS.chapter));
+}
+
+/** 늘 떠 있는 패널이에요. 조작 버튼을 위에 두고, 아래에서 대기열을 쪽마다 넘기며 곡을 골라요. */
+function addPinnedRows(container: ContainerBuilder, player: CustomPlayer, current: Track | null, autoplay: boolean): void {
+	addSeparator(container);
+	container.addActionRowComponents(
+		withFixedIds(playbackRow(player, repeatButton(player)), ROW_IDS.playback),
+		withFixedIds(soundRow(player, current, autoplay), ROW_IDS.sound)
+	);
+	const chapterRow = chapterSelectRow(player);
+	if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, ROW_IDS.chapter));
+
+	const upNext = upNextEntries(player);
+	const { page, pages } = panelQueuePages(player, upNext.length);
+	const start = (page - 1) * PANEL_QUEUE_PAGE_SIZE;
+	const shown = upNext.slice(start, start + PANEL_QUEUE_PAGE_SIZE);
+	const list =
+		shown.length > 0
+			? upNextText(
+					shown.map(({ track }) => track),
+					start
+				)
+			: (nextRecommendedText(player, { nextToButton: true }) ?? `${upNextHeading()}\n-# 대기 중인 곡이 없어요`);
+	addSeparator(container);
+	container.addSectionComponents(upNextSection(list, upNext.length));
+	container.addActionRowComponents(
+		withFixedIds(playerMenuRow(), ROW_IDS.menu),
+		withFixedIds(queuePickRow(player, shown, start), ROW_IDS.queuePick)
+	);
+	const bottom = [...(pages > 1 ? pagerButtons(page, pages) : []), ...serverButtons(player, pages > 1)];
+	if (bottom.length > 0) {
+		container.addActionRowComponents(withFixedIds(new ActionRowBuilder<ButtonBuilder>().addComponents(bottom), ROW_IDS.bottom));
+	}
+}
+
+const upNextSection = (text: string, count: number) =>
+	new SectionBuilder().addTextDisplayComponents(textDisplay(text)).setButtonAccessory(
+		iconButton(controllerId.encode('queueView'), emoji('queue'))
+			.setLabel(count > 0 ? `${count}곡` : '대기열')
+			.setId(ROW_IDS.queue)
+	);
+
+/** 고른 곡을 재생하거나 옮기거나 빼는, 나만 보이는 화면을 열어요. 비어 있어도 자리를 지켜서 아래 버튼이 움직이지 않아요. */
+function queuePickRow(player: CustomPlayer, shown: readonly QueuedEntry[], start: number): ActionRowBuilder<StringSelectMenuBuilder> {
+	const menu = new StringSelectMenuBuilder().setCustomId(controllerId.encode('queuePick'));
+	if (shown.length === 0) {
+		menu.setPlaceholder('대기열이 비어 있어요').setDisabled(true).addOptions({ label: '대기열이 비어 있어요', value: 'empty' });
+	} else {
+		const version = queueVersion(player);
+		menu.setPlaceholder('대기열에서 곡 고르기').addOptions(
+			shown.map(({ track, index }, offset) => ({
+				label: truncateText(`${start + offset + 1}. ${shownTitle(track) || '제목 없음'}`, 100),
+				description: truncateText([splitNames(track.info).artist, trackLength(track)].filter(Boolean).join(', '), 100),
+				value: queueSelectionValue(player, index, version)
+			}))
+		);
+	}
+	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
+}
 
 const textDisplay = (content: string) => new TextDisplayBuilder().setContent(content);
 
@@ -180,21 +216,22 @@ function withFixedIds<T extends ButtonBuilder | StringSelectMenuBuilder>(row: Ac
 const plain = (text: string) => escapeMarkdown(text, { maskedLink: true }).replaceAll('<', '\\<');
 /** 링크로 걸 이름이라, 링크를 끊는 대괄호도 글자로 둬요. */
 const linkText = (text: string) => escapeMarkdown(text).replace(/[<[\]]/g, '\\$&');
-const lyricLine = (text: string, max: number) => plain(truncateText(text, max));
-
-const LYRIC_NOTICES = { searching: '실시간 가사를 찾고 있어요…', missing: '이 곡은 보여줄 실시간 가사가 없어요.' };
+const LYRIC_NOTICES = {
+	searching: { icon: 'loading', text: '실시간 가사를 찾고 있어요' },
+	missing: { icon: 'music_notes', text: '이 곡은 보여줄 실시간 가사가 없어요' }
+} as const;
 
 function lyricText(slot: LyricSlot): string {
-	if (typeof slot === 'string') return `-# ${emoji('music_notes')} ${LYRIC_NOTICES[slot]}`;
+	if (typeof slot === 'string') return `-# ${emoji(LYRIC_NOTICES[slot].icon)} ${LYRIC_NOTICES[slot].text}`;
 	const { previous, current, translation, next } = slot;
+	const small = (lines: readonly string[]) => lines.map((line) => `-# ${plain(line)}`);
 	return [
-		`-# ${lyricLine(previous, LYRIC_MAX.other)}`,
-		`**${emoji('music_notes')} ${lyricLine(current, LYRIC_MAX.current)}**`,
-		translation === null ? null : `-# ${lyricLine(translation, LYRIC_MAX.other)}`,
-		`-# ${lyricLine(next, LYRIC_MAX.other)}`
-	]
-		.filter((line) => line !== null)
-		.join('\n');
+		...small(previous),
+		...(current.length === 0 ? [`${emoji('music_notes')} ${emoji('loading')}`] : []),
+		...current.map((line, index) => `**${emoji(index === 0 ? 'music_notes' : 'pad')} ${plain(line)}**`),
+		...small(translation ?? []),
+		...small(next)
+	].join('\n');
 }
 
 const iconButton = (customId: string, icon: string) => new ButtonBuilder().setCustomId(customId).setEmoji(icon).setStyle(ButtonStyle.Secondary);
@@ -222,13 +259,27 @@ function soundRow(player: CustomPlayer, current: Track | null, autoplay: boolean
 	);
 }
 
-const queueButton = (label: string) => iconButton(controllerId.encode('queueView'), emoji('queue')).setLabel(label);
+function pagerButtons(page: number, pages: number): ButtonBuilder[] {
+	const turn = (target: number, icon: string) =>
+		iconButton(controllerId.encode('queuePage', { page: target }), icon).setDisabled(target < 1 || target > pages);
+	const position = new ButtonBuilder()
+		.setCustomId(controllerId.encode('queuePageOpen'))
+		.setLabel(`${page}/${pages}`)
+		.setStyle(ButtonStyle.Secondary);
+	return [turn(page - 1, emoji('page_prev')), position, turn(page + 1, emoji('page_next'))];
+}
 
-/** 대시보드 버튼은 늘 떠 있는 고정 패널에만 하나 둬요. */
-function pinnedQueueRow(player: CustomPlayer, count: number): ActionRowBuilder<ButtonBuilder> {
-	const webPlayer = webPlayerButton(player.guildId, '대시보드')?.setEmoji(emoji('globe'));
-	const queue = queueButton(count > 0 ? `대기열 ${count}곡` : '대기열');
-	return new ActionRowBuilder<ButtonBuilder>().addComponents(webPlayer ? [queue, webPlayer] : [queue]);
+/** 누르면 연결 상태를 보여주는 음성 서버 버튼과 대시보드 링크예요. 쪽 버튼과 한 줄에 들어가야 할 때는 대시보드 글자를 빼요. */
+function serverButtons(player: CustomPlayer, narrow: boolean): ButtonBuilder[] {
+	const webPlayer = webPlayerUrl(player.guildId);
+	const nodeId = player.node?.id;
+	const buttons: ButtonBuilder[] = [];
+	if (nodeId) buttons.push(iconButton(helpId.encode('info'), emoji('radio_wave')).setLabel(fitWidth(nodeId, TEXT_WIDTH.node)));
+	if (webPlayer) {
+		const dashboard = new ButtonBuilder().setURL(webPlayer).setEmoji(emoji('globe')).setStyle(ButtonStyle.Link);
+		buttons.push(narrow ? dashboard : dashboard.setLabel('대시보드'));
+	}
+	return buttons;
 }
 
 /** 누가 신청했거나 왜 나오는 곡인지, 어느 채널에서 나오는지예요. */
@@ -244,21 +295,23 @@ function sourceLine(current: Track | null, guildId: string, source: PlaybackSour
 	return parts.length > 0 ? `-# ${parts.join(GAP)}` : null;
 }
 
-function upNextText(tracks: string[]): string {
-	return [`-# ${emoji('arrow_forward')} **다음 곡**`, ...tracks.map((track, index) => `-# ${lineNumber(index + 1)} ${track}`)].join('\n');
+const upNextHeading = () => `-# ${emoji('up_next')} **다음 곡**`;
+
+function upNextText(tracks: readonly Track[], start = 0): string {
+	const lines = tracks.map((track, index) => `-# ${lineNumber(start + index + 1)} ${fitWidth(shownTitle(track), TEXT_WIDTH.nextToButton)}`);
+	return [upNextHeading(), ...lines].join('\n');
 }
 
-const nextTrackTitle = (track: Track) => fitWidth(shownTitle(track), TEXT_WIDTH.nextToButton);
-
-function nextTrackWithLength(track: Track): string {
-	const length = track.info.isStream ? '라이브' : formatTime((track.info.duration ?? 0) / 1000);
-	return `${fitWidth(shownTitle(track), TEXT_WIDTH.next)} (${length})`;
-}
+const trackLength = (track: Track) => (track.info.isStream ? '라이브' : formatTime((track.info.duration ?? 0) / 1000));
 
 /** 자동재생이 미리 골라 둔 곡이에요. 신청한 곡이 남아 있으면 그 곡들이 먼저라 보여주지 않아요. */
-function nextRecommendedText(player: CustomPlayer): string | null {
-	const next = player.queue.tracks.find((track) => requesterId(track) === RELATED_TRACK_REQUESTER_ID);
-	return next ? `-# ${emoji('sparkle')} **다음 추천 곡**\n-# ${nextTrackWithLength(next as Track)}` : null;
+function nextRecommendedText(player: CustomPlayer, { nextToButton = false } = {}): string | null {
+	const next = player.queue.tracks.find((track) => requesterId(track) === RELATED_TRACK_REQUESTER_ID) as Track | undefined;
+	if (!next) return null;
+	const name = nextToButton
+		? fitWidth(shownTitle(next), TEXT_WIDTH.nextToButton)
+		: `${fitWidth(shownTitle(next), TEXT_WIDTH.next)} (${trackLength(next)})`;
+	return `-# ${emoji('sparkle')} **다음 추천 곡**\n-# ${name}`;
 }
 
 function trackLines(player: CustomPlayer, track: Track | null): string[] {

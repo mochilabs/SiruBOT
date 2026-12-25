@@ -60,7 +60,7 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 				.setEmoji(icon)
 				.setStyle(ButtonStyle.Secondary);
 		view.addActionRowComponents(
-			buttons(arrow('prev', emoji('arrow_back')).setDisabled(page === 0), arrow('next', emoji('arrow_forward')).setDisabled(page + 1 >= pages))
+			buttons(arrow('prev', emoji('page_prev')).setDisabled(page === 0), arrow('next', emoji('page_next')).setDisabled(page + 1 >= pages))
 		);
 	};
 

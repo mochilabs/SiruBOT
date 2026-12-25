@@ -1,6 +1,7 @@
 import { load as loadYaml } from 'js-yaml';
 import type { LyricLine, LyricWord } from '@sirubot/utils/lrc';
 import { displayMetadata, normalizeArtist, normalizeMetadata } from '@sirubot/utils/trackIdentity';
+import { splitNames } from '@sirubot/utils/trackNames';
 import type { LyricsResult } from './types.ts';
 import { fetchNeteaseLyrics } from './neteaseLyrics.ts';
 import { matchTrack, versionTags, type LyricsTiming, type WantedTrack } from './lyricsMatch.ts';
@@ -78,9 +79,16 @@ export function cleanLyricsTerms(input: { title: string; artist: string; sourceN
 
 const lrclibJson = <T>(path: string, signal?: AbortSignal) => fetchLyricsJson<T>(`${LRCLIB_API}${path}`, HEADERS, signal);
 
-export function wantedTrack(query: LyricsTrackQuery): WantedTrack {
+const nameKey = ({ track, artist }: { track: string; artist: string }) => `${normalizeMetadata(artist)}|${normalizeMetadata(track)}`;
+
+/** 찾아볼 이름이에요. 유튜브 곡은 영상 제목에서 나눈 이름을 먼저, 제목과 채널을 다듬은 이름을 다음에 써요. */
+export function wantedTracks(query: LyricsTrackQuery): [WantedTrack, ...WantedTrack[]] {
+	const wanted = (names: { track: string; artist: string }): WantedTrack => ({ ...names, rawTitle: query.title, durationMs: query.durationMs });
 	const cleaned = cleanLyricsTerms(query);
-	return { rawTitle: query.title, track: cleaned.track, artist: cleaned.artist, durationMs: query.durationMs };
+	if (!query.sourceName?.startsWith('youtube')) return [wanted(cleaned)];
+	const { title, artist } = splitNames({ title: query.title, author: query.artist, sourceName: query.sourceName });
+	const split = { track: title, artist: artist ?? '' };
+	return nameKey(split) === nameKey(cleaned) ? [wanted(cleaned)] : [wanted(split), wanted(cleaned)];
 }
 
 export function parseLyricsfileWords(yaml: string | null | undefined): LyricLine[] | null {
@@ -209,18 +217,18 @@ export async function fetchLyrics(query: string): Promise<LyricsResult> {
 /** 2: 번역 자막을 원문으로 쓰던 결과와 같은 줄을 다 합치던 결과를 버려요 */
 const CAPTION_RULES_VERSION = 2;
 
-/** 곡 맞추기 규칙이나 가수 별칭을 바꾸면 올려요. */
-const MATCH_RULES_VERSION = 3;
+/** 곡 맞추기 규칙, 제목 나누기, 가수 별칭을 바꾸면 올려요. */
+const MATCH_RULES_VERSION = 4;
 
 export function lyricsCacheKey(query: string): string {
 	return `dataapi:v2:lyrics:${normalizeQuery(query)}`;
 }
 
 export function lyricsTrackCacheKey(query: LyricsTrackQuery): string {
-	const wanted = wantedTrack(query);
+	const names = wantedTracks(query).map(nameKey).join('|');
 	const bucket = Math.round(query.durationMs / 5000);
 	// 원곡과 라이브, 리믹스가 같은 칸을 쓰지 않게 괄호 안 글자와 버전 표시를 남겨요.
 	const versions = [...versionTags(query.title)].sort().join(',');
-	const base = `dataapi:v${MATCH_RULES_VERSION}:lyrics-track:${normalizeMetadata(wanted.artist)}|${normalizeMetadata(wanted.track)}|${versions}|${bucket}`;
+	const base = `dataapi:v${MATCH_RULES_VERSION}:lyrics-track:${names}|${versions}|${bucket}`;
 	return query.videoId ? `${base}|${query.videoId}|c${CAPTION_RULES_VERSION}` : base;
 }

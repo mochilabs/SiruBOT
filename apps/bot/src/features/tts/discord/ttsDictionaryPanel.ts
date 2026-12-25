@@ -67,10 +67,10 @@ export function dictionaryView({ entries, page, canManage, feedback }: Dictionar
 	if (entries.length > PAGE_SIZE) {
 		actions.unshift(
 			button('prev')
-				.setEmoji(emoji('arrow_back'))
+				.setEmoji(emoji('page_prev'))
 				.setDisabled(page === 0),
 			button('next')
-				.setEmoji(emoji('arrow_forward'))
+				.setEmoji(emoji('page_next'))
 				.setDisabled(page >= lastPageOf(entries.length))
 		);
 	}

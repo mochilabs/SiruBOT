@@ -2,6 +2,7 @@ import { controllerId } from '../customIds.ts';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction, type ContainerBuilder } from 'discord.js';
+import { panelQueuePages, turnPanelQueue } from '../utils/panelQueue.ts';
 import { queueScreen } from '../utils/queueScreen.ts';
 import { saveToFavorites } from '../utils/favorites.ts';
 import { replyResult, setRepeat, shuffleQueue, toggleAutoplay } from '../utils/playerActions.ts';
@@ -12,7 +13,7 @@ import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { closeEphemeralMenu, updateControllerOrFail } from '../utils/controllerRefresh.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 import { chapterSelectRow } from '../views/controller.ts';
-import { morePanel } from '../views/playerMenu.ts';
+import { morePanel, queuePageModal } from '../views/playerMenu.ts';
 import { nextRepeatMode } from '../views/repeat.ts';
 import { openPlayerScreen } from '../utils/playerScreens.ts';
 import { paused, resumed } from '../views/pause.ts';
@@ -111,6 +112,12 @@ export default class ControllerButtonHandler extends InteractionHandler {
 				break;
 			case 'queueView':
 				await this.handleQueueView(interaction, player);
+				break;
+			case 'queuePage':
+				await this.handleQueuePage(interaction, player, decoded.page);
+				break;
+			case 'queuePageOpen':
+				await interaction.showModal(queuePageModal(panelQueuePages(player)));
 				break;
 			case 'more':
 				await this.handleMore(interaction, player);
@@ -291,6 +298,11 @@ export default class ControllerButtonHandler extends InteractionHandler {
 			components: [queueScreen(player, { ownerId: interaction.user.id })],
 			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
 		});
+	}
+
+	private async handleQueuePage(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, page: number) {
+		turnPanelQueue(player, page);
+		await updateControllerOrFail(interaction, player);
 	}
 
 	private async handleMore(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {

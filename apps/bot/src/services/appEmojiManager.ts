@@ -1,13 +1,19 @@
 import { ensureAppEmojisLoaded, setAppEmojiIdMap } from '@sirubot/utils';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { extname, join, parse } from 'node:path';
 import type { ClientApplication } from 'discord.js';
 import { AppError } from '../lib/appError.ts';
 import type { AppLogger } from '../lib/appLogger.ts';
 import type { Stoppable } from '../lib/lifecycle.ts';
 
 const NAME_REGEX = /^[a-z0-9_]{2,32}$/;
-const MAX_PNG_BYTES = 256 * 1024;
+const MAX_IMAGE_BYTES = 256 * 1024;
+const IMAGE_EXTENSIONS = new Set(['.png', '.gif']);
+
+interface EmojiSource {
+	name: string;
+	path: string;
+}
 
 export interface AppEmojiManagerDeps {
 	logger: AppLogger;
@@ -89,12 +95,12 @@ export class AppEmojiManager implements Stoppable {
 
 		let created = 0;
 		let failed = 0;
-		for (const name of await this.sourceNames(dir)) {
+		for (const { name, path } of await this.sources(dir)) {
 			if (map[name]) continue;
 
 			try {
-				const buffer = await readFile(join(dir, `${name}.png`));
-				if (buffer.byteLength > MAX_PNG_BYTES) {
+				const buffer = await readFile(path);
+				if (buffer.byteLength > MAX_IMAGE_BYTES) {
 					failed++;
 					continue;
 				}
@@ -111,12 +117,12 @@ export class AppEmojiManager implements Stoppable {
 		return { created, failed };
 	}
 
-	private async sourceNames(dir: string): Promise<string[]> {
+	private async sources(dir: string): Promise<EmojiSource[]> {
 		return (await readdir(dir))
-			.filter((file) => file.endsWith('.png'))
-			.map((file) => basename(file, '.png'))
-			.filter((name) => NAME_REGEX.test(name))
-			.sort();
+			.filter((file) => IMAGE_EXTENSIONS.has(extname(file)))
+			.map((file) => ({ name: parse(file).name, path: join(dir, file) }))
+			.filter(({ name }) => NAME_REGEX.test(name))
+			.sort((a, b) => a.name.localeCompare(b.name));
 	}
 
 	private async sourceDir(): Promise<string | null> {
@@ -151,7 +157,7 @@ export class AppEmojiManager implements Stoppable {
 		const dir = await this.sourceDir();
 		if (!dir) return null;
 		const known = new Set(registered);
-		return (await this.sourceNames(dir)).filter((name) => !known.has(name)).length;
+		return (await this.sources(dir)).filter(({ name }) => !known.has(name)).length;
 	}
 
 	public async forceReupload(): Promise<EmojiUploadResult> {
@@ -178,10 +184,10 @@ export class AppEmojiManager implements Stoppable {
 		const map: Record<string, string> = {};
 		let created = 0;
 		let failed = 0;
-		for (const name of await this.sourceNames(dir)) {
+		for (const { name, path } of await this.sources(dir)) {
 			try {
-				const buffer = await readFile(join(dir, `${name}.png`));
-				if (buffer.byteLength > MAX_PNG_BYTES) {
+				const buffer = await readFile(path);
+				if (buffer.byteLength > MAX_IMAGE_BYTES) {
 					failed++;
 					continue;
 				}

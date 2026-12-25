@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import { parse } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -60,6 +62,19 @@ describe('AppEmojiManager 업로드', () => {
 		expect(await first).toBeNull();
 		expect(await manager.sync(true)).toBeNull();
 		expect(mocks.fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it('움직이는 GIF도 함께 올려요', async () => {
+		const missing = ['loading', 'loading_blue'];
+		const all = readdirSync(new URL('../../../../resources/emoji_replacement/', import.meta.url)).map((file) => parse(file).name);
+		mocks.fetch.mockResolvedValue(new Map(all.filter((name) => !missing.includes(name)).map((name) => [name, { name, id: '1' }])));
+		const create = vi.fn(async ({ name }: { name: string; attachment: Buffer }) => ({ name, id: '2' }));
+		const application = { emojis: { fetch: mocks.fetch, create } } as never;
+		const manager = new AppEmojiManager({ logger, getApplication: () => application } as never);
+		expect(await manager.sync(true)).toEqual({ created: 2, failed: 0 });
+		expect(create.mock.calls.map(([{ name, attachment }]) => [name, attachment.subarray(0, 3).toString()])).toEqual(
+			missing.map((name) => [name, 'GIF'])
+		);
 	});
 
 	it('이미 올린 이름을 빼고 남은 그림 수를 세요', async () => {

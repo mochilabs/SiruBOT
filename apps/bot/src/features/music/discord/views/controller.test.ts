@@ -7,6 +7,7 @@ import { chapterWindow, controllerView, type PlaybackSource } from './controller
 import { morePanel, type MorePanelState } from './playerMenu.ts';
 import { autoplayEmoji } from './related.ts';
 import { repeatEmoji } from './repeat.ts';
+import { helpId } from '../../../../lib/helpId.ts';
 import { controllerId } from '../customIds.ts';
 
 const mocks = vi.hoisted(() => ({
@@ -72,7 +73,6 @@ function player(overrides: Record<string, unknown> = {}): CustomPlayer {
 		volume: 50,
 		repeatMode: 'off',
 		chapters: [],
-		node: { id: 'node-1' },
 		voiceChannelId: 'voice-channel',
 		queue: { current: TRACK, previous: [], tracks: [] },
 		filterState: emptyFilterState(),
@@ -83,6 +83,13 @@ function player(overrides: Record<string, unknown> = {}): CustomPlayer {
 function actionRows(json: PlainComponent): PlainComponent[][] {
 	return (json.components ?? []).filter((component) => component.type === 1).map((row) => row.components ?? []);
 }
+
+const song = (title: string, requester = 'user-2') => ({
+	info: { identifier: title, title, author: '가수', duration: 180_000 },
+	requester: { id: requester }
+});
+
+const queueSection = (json: PlainComponent) => json.components!.filter((component) => component.type === 9).at(-1);
 
 function controllerJson(
 	options: { player?: CustomPlayer; autoplay?: boolean; pinned?: boolean; lyric?: LyricSlot | null; source?: PlaybackSource } = {}
@@ -106,6 +113,8 @@ function collectTexts(component: unknown): string[] {
 	return texts;
 }
 
+const lines = (json: PlainComponent) => collectTexts(json).flatMap((text) => text.split('\n'));
+
 function expectValidActionRows(rows: PlainComponent[][]): void {
 	for (const row of rows) {
 		expect(row.length).toBeGreaterThanOrEqual(1);
@@ -122,12 +131,54 @@ describe('controllerView action rows', () => {
 		mocks.chapterIndex.mockReturnValue(null);
 	});
 
-	it('아이콘 버튼 두 줄, 더 보기 메뉴, 대기열 버튼을 늘 보여요', () => {
-		const rows = actionRows(controllerJson());
+	it('고정 패널은 조작 버튼, 다음 곡, 더 보기 메뉴, 대기열 메뉴 순서예요', () => {
+		const json = controllerJson();
+		const rows = actionRows(json);
 
 		expectValidActionRows(rows);
 		expect(rows.map((row) => row.length)).toEqual([5, 5, 1, 1]);
-		expect(rows.at(-1)!.map((button) => button.custom_id)).toEqual(['controller:v1:queueView']);
+		expect(json.components!.map((component) => component.type)).toEqual([9, 14, 1, 1, 14, 9, 1, 1]);
+		expect(rows.slice(2).map(([menu]) => menu!.custom_id)).toEqual(['controller:v1:more', 'controller:v1:queuePick']);
+	});
+
+	it('대기열이 비어도 대기열 버튼과 메뉴의 자리를 지켜요', () => {
+		const json = controllerJson();
+		expect(queueSection(json)).toMatchObject({ accessory: { custom_id: 'controller:v1:queueView', label: '대기열' } });
+		expect(collectTexts(json).at(-1)).toContain('대기 중인 곡이 없어요');
+		expect(actionRows(json).at(-1)![0]).toMatchObject({ disabled: true, placeholder: '대기열이 비어 있어요' });
+	});
+
+	it('고정 패널은 대기열을 다섯 곡씩 넘겨 보고, 메뉴에는 보이는 곡만 나와요', () => {
+		const clip = song('낭독', 'chat_tts_clip');
+		const songs = Array.from({ length: 7 }, (_, index) => song(`노래${index + 1}`));
+		mocks.queued.mockReturnValue([clip, ...songs]);
+		const view = (panelQueuePage: CustomPlayer['panelQueuePage']) => {
+			const json = controllerJson({ player: player({ panelQueuePage }) });
+			const rows = actionRows(json);
+			const menu = rows.at(-2)![0] as PlainComponent & { options: { label: string; description: string; value: string }[] };
+			return { text: collectTexts(json).at(-1)!.split('\n'), menu, pages: rows.at(-1)! };
+		};
+		const first = view(null);
+		expect(first.text[0]).toBe('-# up_next **다음 곡**');
+		expect(first.text.slice(1)).toEqual([1, 2, 3, 4, 5].map((number) => `-# ${number}\\. 노래${number}`));
+		expect(first.pages).toMatchObject([
+			{ custom_id: 'controller:v1:queuePage:0', emoji: { name: 'page_prev' }, disabled: true },
+			{ custom_id: 'controller:v1:queuePageOpen', label: '1/2' },
+			{ custom_id: 'controller:v1:queuePage:2', emoji: { name: 'page_next' }, disabled: false }
+		]);
+
+		const second = view({ page: 2, trackIdentifier: 'track-a' });
+		expect(second.text).toEqual(['-# up_next **다음 곡**', '-# 6\\. 노래6', '-# 7\\. 노래7']);
+		expect(second.menu.options.map(({ label, description }) => `${label} (${description})`)).toEqual([
+			'6. 노래6 (가수, 03:00)',
+			'7. 노래7 (가수, 03:00)'
+		]);
+		// 낭독까지 센 자리라 여섯 번째 노래는 일곱 번째예요.
+		expect(second.menu.options[0]!.value).toMatch(/^7\.[a-f0-9]{16}$/);
+		expect(second.pages).toMatchObject([{ disabled: false }, { label: '2/2' }, { disabled: true }]);
+
+		expect(view({ page: 2, trackIdentifier: 'track-b' }).pages[1]).toMatchObject({ label: '1/2' });
+		expect(view({ page: 9, trackIdentifier: 'track-a' }).pages[1]).toMatchObject({ label: '2/2' });
 	});
 
 	it('일반 패널은 늘 버튼 한 줄이고, 대기열 버튼은 다음 곡 옆에 붙어요', () => {
@@ -180,7 +231,7 @@ describe('controllerView 라벨·타이틀', () => {
 
 	it('신청한 사람은 이름만, 음성 채널은 그 채널로 가는 링크로 보여요', () => {
 		const line = (requester: string | null, channelName: string | null) =>
-			collectTexts(controllerJson({ source: { requester, channel: channelName === null ? null : { id: 'voice-1', name: channelName } } })).find(
+			lines(controllerJson({ source: { requester, channel: channelName === null ? null : { id: 'voice-1', name: channelName } } })).find(
 				(text) => text.includes('user') || text.includes('headphone')
 			);
 		const link = '(https://discord.com/channels/guild-1/voice-1)';
@@ -218,36 +269,29 @@ describe('controllerView 라벨·타이틀', () => {
 		const texts = collectTexts(controllerJson());
 		expect(texts).toEqual([
 			'### [테스트 곡](https://example.com/track)',
-			'-# artist 아티스트',
-			'-# user 신청자  headphone [노래방](https://discord.com/channels/guild-1/voice-1)',
-			expect.stringContaining('00:30')
+			'-# artist 아티스트\n-# user 신청자  headphone [노래방](https://discord.com/channels/guild-1/voice-1)',
+			expect.stringContaining('00:30'),
+			'-# up_next **다음 곡**\n-# 대기 중인 곡이 없어요'
 		]);
 	});
 
-	it('대기열 앞쪽을 고정 패널은 5곡, 일반 패널은 3곡까지 보여요', () => {
-		const queued = Array.from({ length: 7 }, (_, index) => ({
-			info: { title: `노래${index + 1}`, duration: 180_000 },
-			requester: { id: 'user-2' }
-		}));
-		const clip = { info: { title: '낭독' }, requester: { id: 'chat_tts_clip' } };
-		mocks.queued.mockReturnValue([clip, ...queued]);
-		const texts = (pinned: boolean) =>
-			collectTexts(controllerJson({ pinned, player: player({ queue: { current: TRACK, previous: [], tracks: [clip, ...queued] } }) }));
-		expect(texts(true).at(-1)!.split('\n')).toHaveLength(6);
-		expect(texts(true).at(-1)).toContain('노래5 (03:00)');
-		expect(texts(false).at(-1)!.split('\n')).toEqual(['-# arrow_forward **다음 곡**', '-# 1\\. 노래1', '-# 2\\. 노래2', '-# 3\\. 노래3']);
-		expect(texts(false).slice(0, -1).join('\n')).not.toContain('노래1');
+	it('일반 패널은 낭독을 빼고 다음 세 곡까지 보여요', () => {
+		const songs = Array.from({ length: 7 }, (_, index) => song(`노래${index + 1}`));
+		mocks.queued.mockReturnValue([song('낭독', 'chat_tts_clip'), ...songs]);
+		const texts = collectTexts(controllerJson({ pinned: false }));
+		expect(texts.at(-1)!.split('\n')).toEqual(['-# up_next **다음 곡**', '-# 1\\. 노래1', '-# 2\\. 노래2', '-# 3\\. 노래3']);
+		expect(texts.slice(0, -1).join('\n')).not.toContain('노래1');
 	});
 
-	it('지금 곡, 가사, 다음 곡, 버튼 사이를 선 없이 띄워요', () => {
+	it('지금 곡, 가사, 다음 곡, 버튼 사이를 선으로 나눠요', () => {
 		const gaps = controllerJson({ pinned: false }).components!.filter((component) => component.type === 14);
-		expect(gaps).toEqual([expect.objectContaining({ divider: false })]);
+		expect(gaps).toEqual([expect.objectContaining({ divider: true })]);
 		const types = (options: Parameters<typeof controllerJson>[0]) => controllerJson(options).components!.map((component) => component.type);
-		const lyric: PanelLyricFrame = { cue: 1, previous: '', current: '줄', translation: null, next: '' };
-		expect(types({ pinned: false })).toEqual([9, 10, 14, 1]);
+		const lyric: PanelLyricFrame = { cue: 1, previous: ['앞'], current: ['줄'], translation: null, next: ['뒤'] };
+		expect(types({ pinned: false })).toEqual([9, 14, 1]);
 		mocks.queued.mockReturnValue([TRACK]);
-		expect(types({ pinned: false })).toEqual([9, 10, 14, 9, 14, 1]);
-		expect(types({ lyric }).slice(0, 8)).toEqual([9, 10, 14, 10, 14, 10, 14, 1]);
+		expect(types({ pinned: false })).toEqual([9, 14, 9, 14, 1]);
+		expect(types({ lyric })).toEqual([9, 14, 10, 14, 1, 1, 14, 9, 1, 1]);
 	});
 
 	it('신청한 곡이 없으면 자동재생이 골라 둔 다음 추천 곡 하나를 따로 보여요', () => {
@@ -256,18 +300,27 @@ describe('controllerView 라벨·타이틀', () => {
 		const card = (tracks: unknown[]) => controllerJson({ pinned: false, player: player({ queue: { current: TRACK, previous: [], tracks } }) });
 		const ready = card([clip, recommended('추천1'), recommended('추천2')]);
 		expect(collectTexts(ready).at(-1)).toBe('-# sparkle **다음 추천 곡**\n-# 추천1 (03:00)');
-		expect(ready.components!.map((component) => component.type)).toEqual([9, 10, 14, 10, 14, 1]);
+		expect(ready.components!.map((component) => component.type)).toEqual([9, 14, 10, 14, 1]);
 		expect(collectTexts(card([])).join('\n')).not.toContain('추천');
+		const pinned = controllerJson({ player: player({ queue: { current: TRACK, previous: [], tracks: [recommended('추천1')] } }) });
+		expect(collectTexts(pinned).at(-1)).toBe('-# sparkle **다음 추천 곡**\n-# 추천1');
+		expect(queueSection(pinned)).toMatchObject({ accessory: { label: '대기열' } });
 		mocks.queued.mockReturnValue([TRACK]);
 		expect(collectTexts(card([TRACK, recommended('추천1')])).join('\n')).not.toContain('추천');
 	});
 
-	it('대시보드 주소가 있을 때만 웹 플레이어 버튼을 보여요', () => {
+	it('고정 패널 맨 아래에 음성 서버와 대시보드 버튼을 쪽 버튼과 한 줄로 보여요', () => {
+		const bottom = (pinned = true) => actionRows(controllerJson({ pinned, player: player({ node: { id: 'NODE-1' } }) })).at(-1)!;
+		const node = { label: 'NODE-1', custom_id: helpId.encode('info') };
+		const link = { url: `${DASHBOARD}/player/guild-1` };
+		expect(bottom()).toMatchObject([node]);
 		mocks.dashboardUrl = DASHBOARD;
-		const withLink = actionRows(controllerJson()).at(-1)! as Array<PlainComponent & { url?: string }>;
+		expect(bottom()).toMatchObject([node, { ...link, label: '대시보드' }]);
+		mocks.queued.mockReturnValue(Array.from({ length: 6 }, () => TRACK));
+		expect(bottom()).toMatchObject([{}, { label: '1/2' }, {}, node, link]);
+		expect(bottom()[4]).not.toHaveProperty('label');
+		expect(bottom(false).map((button) => button.custom_id)).not.toContain(node.custom_id);
 		mocks.dashboardUrl = null;
-		expect(withLink.map((button) => button.url)).toEqual([undefined, `${DASHBOARD}/player/guild-1`]);
-		expect(actionRows(controllerJson()).at(-1)).toHaveLength(1);
 	});
 
 	it.each([
@@ -292,7 +345,8 @@ describe('controllerView 라벨·타이틀', () => {
 		mocks.nowPlaying.mockReturnValue(video);
 		mocks.queued.mockReturnValue([video]);
 		const texts = collectTexts(controllerJson({ pinned: false }));
-		expect(texts.slice(0, 2)).toEqual(['### [밤 산책](https://example.com/track)', '-# artist 아티스트']);
+		expect(texts[0]).toBe('### [밤 산책](https://example.com/track)');
+		expect(texts[1]!.split('\n')[0]).toBe('-# artist 아티스트');
 		expect(texts.at(-1)).toContain('1\\. 밤 산책');
 	});
 
@@ -306,8 +360,7 @@ describe('controllerView 라벨·타이틀', () => {
 
 	it('ISRC로 확인된 곡명과 가수가 있으면 먼저 쓰고, 다른 곡의 것은 쓰지 않아요', () => {
 		const names = { title: 'Lemon', artist: '米津玄師' };
-		const heading = (identifier: string) =>
-			collectTexts(controllerJson({ player: player({ verifiedNames: { ...names, identifier } }) })).slice(0, 2);
+		const heading = (identifier: string) => lines(controllerJson({ player: player({ verifiedNames: { ...names, identifier } }) })).slice(0, 2);
 		expect(heading('track-a')).toEqual(['### [Lemon](https://example.com/track)', '-# artist 米津玄師']);
 		expect(heading('track-b')).toEqual(['### [테스트 곡](https://example.com/track)', '-# artist 아티스트']);
 	});
@@ -331,9 +384,7 @@ describe('controllerView 라벨·타이틀', () => {
 		mocks.queued.mockReturnValue([TRACK, TRACK, TRACK]);
 		const json = controllerJson();
 		expect(collectTexts(json).join('\n')).toMatch(/03:00 {2}\S+\u00a050%/);
-		expect(actionRows(json).at(-1)![0]).toMatchObject({ label: '대기열 3곡' });
-		mocks.queued.mockReturnValue([]);
-		expect(actionRows(controllerJson()).at(-1)![0]).toMatchObject({ label: '대기열' });
+		expect(queueSection(json)).toMatchObject({ accessory: { label: '3곡' } });
 	});
 
 	it('반복 버튼이 없는 일반 패널은 반복이 켜졌을 때만 볼륨 옆에 그림을 보여요', () => {
@@ -368,7 +419,7 @@ describe('controllerView 라벨·타이틀', () => {
 	});
 
 	it('필터를 안 켰으면 글은 네 줄이고, 가운뎃점을 쓰지 않아요', () => {
-		const text = collectTexts(controllerJson()).join('\n');
+		const text = collectTexts(controllerJson({ pinned: false })).join('\n');
 		expect(text.split('\n')).toHaveLength(4);
 		expect(text).not.toContain('·');
 	});
@@ -381,7 +432,7 @@ describe('controllerView 라벨·타이틀', () => {
 });
 
 describe('controllerView 실시간 가사 칸', () => {
-	const FRAME: PanelLyricFrame = { cue: 1, previous: '앞 줄', current: '지금 줄', translation: null, next: '다음 줄' };
+	const FRAME: PanelLyricFrame = { cue: 1, previous: ['앞 줄'], current: ['지금 줄'], translation: null, next: ['다음 줄'] };
 
 	beforeEach(() => {
 		vi.resetAllMocks();
@@ -404,20 +455,28 @@ describe('controllerView 실시간 가사 칸', () => {
 		expect(notice('missing')).toContain('실시간 가사가 없어요');
 	});
 
+	it('간주는 음표를 늘어놓지 않고 움직이는 그림 한 줄로 보여요', () => {
+		const lyric = { ...FRAME, previous: [], current: [] };
+		expect(collectTexts(controllerJson({ lyric })).at(-2)).toBe('music_notes loading\n-# 다음 줄');
+	});
+
 	it('번역이 있는 곡은 지금 줄 아래에 한 줄을 더해요', () => {
-		const lines = collectTexts(controllerJson({ lyric: { ...FRAME, translation: '번역' } }))
+		const lines = collectTexts(controllerJson({ lyric: { ...FRAME, translation: ['번역'] } }))
 			.at(-2)!
 			.split('\n');
 		expect(lines).toHaveLength(4);
 		expect(lines[2]).toBe('-# 번역');
 	});
 
-	it('긴 줄은 자르고, 꾸밈 기호와 링크와 멘션은 글자 그대로 보여줘요', () => {
-		const lyric = { ...FRAME, previous: '가'.repeat(80), current: '*별* <@1> [글](https://a.b)', next: '_밑줄_' };
-		const [previous, current, next] = collectTexts(controllerJson({ lyric })).at(-2)!.split('\n');
-		expect(previous).toBe(`-# ${'가'.repeat(39)}…`);
-		expect(current).toContain('\\*별\\* \\<@1> \\[글]');
-		expect(next).toBe('-# \\_밑줄\\_');
+	it('나눠 둔 줄을 그대로 쓰고, 꾸밈 기호와 링크와 멘션은 글자 그대로 보여줘요', () => {
+		const lyric = { ...FRAME, previous: ['긴 가사의', '두 번째 줄'], current: ['*별* <@1>', '[글](https://a.b)'], next: ['_밑줄_'] };
+		expect(collectTexts(controllerJson({ lyric })).at(-2)!.split('\n')).toEqual([
+			'-# 긴 가사의',
+			'-# 두 번째 줄',
+			'**music_notes \\*별\\* \\<@1>**',
+			expect.stringMatching(/^\*\*pad \\\[글\].*\*\*$/),
+			'-# \\_밑줄\\_'
+		]);
 	});
 
 	it('가사 칸이 생기거나 바뀌어도 버튼과 메뉴는 ID까지 그대로예요', () => {
@@ -475,7 +534,10 @@ describe('controllerView customId round trip', () => {
 			{ action: 'favorite' },
 			{ action: 'chapterPick' },
 			{ action: 'more' },
-			{ action: 'queueView' }
+			{ action: 'queuePick' },
+			{ action: 'queuePage', page: 0 },
+			{ action: 'queuePageOpen' },
+			{ action: 'queuePage', page: 2 }
 		]);
 	});
 });

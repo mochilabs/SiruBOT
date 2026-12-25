@@ -67,7 +67,7 @@ function pageButtons(action: 'emojiList' | 'voices', current: number, last: numb
 			.setEmoji(emoji(icon))
 			.setStyle(ButtonStyle.Secondary)
 			.setDisabled(disabled);
-	return [turn(Math.max(0, current - 1), 'arrow_back', current === 0), turn(Math.min(last, current + 1), 'arrow_forward', current === last)];
+	return [turn(Math.max(0, current - 1), 'page_prev', current === 0), turn(Math.min(last, current + 1), 'page_next', current === last)];
 }
 
 function nodeLines({ id, address, connected, stats }: DeveloperNode): string[] {

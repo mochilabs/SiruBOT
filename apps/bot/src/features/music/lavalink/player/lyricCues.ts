@@ -1,4 +1,6 @@
 import type { LyricLine } from '@sirubot/utils/lrc';
+import { wrapWords } from '../../../../lib/text.ts';
+import { LYRIC_WIDTH } from '../../discord/utils/liveLyrics.ts';
 
 export const MIN_CUE_MS = 3_000;
 /** 이보다 짧은 빈 줄은 앞 가사를 그대로 둬요. */
@@ -35,27 +37,38 @@ export function cueIndexAt(cues: readonly LyricCue[], positionMs: number): numbe
 	return cues.findLastIndex((cue) => cue.startMs <= positionMs);
 }
 
-/** 줄 수가 바뀌면 아래 버튼이 움직여서, 빈 자리도 늘 글자로 채워요. */
+const MAX_WRAPPED = { current: 6, context: 2 };
+
+const wrapLyrics = (lines: readonly string[], width: number) => wrapWords(lines.join('\n') || REST, width, MAX_WRAPPED.current);
+const wrapContext = (line: string | undefined) => wrapWords(line ?? REST, LYRIC_WIDTH.small, MAX_WRAPPED.context);
+
 /** 가사 칸에 넣을 것이에요. 아직 찾는 중이거나 보여줄 가사가 없으면 그 상태예요. */
 export type LyricSlot = PanelLyricFrame | 'searching' | 'missing';
 
+/** 화면 폭에 맞춰 줄을 나눠 둔 가사예요. 가사가 없는 자리는 음표로 채워요. */
 export interface PanelLyricFrame {
 	cue: number;
-	previous: string;
-	current: string;
-	/** 번역이 없는 곡은 null이고, 그 곡에서는 줄을 만들지 않아요. */
-	translation: string | null;
-	next: string;
+	previous: string[];
+	/** 비어 있으면 간주예요. 음표를 여러 줄 늘어놓지 않게 이웃한 빈 자리까지 한 줄로 합쳐서 움직이는 그림으로 보여줘요. */
+	current: string[];
+	/** 번역이 없는 곡과 간주에서는 null이고, 줄을 만들지 않아요. */
+	translation: string[] | null;
+	next: string[];
 }
 
 export function lyricFrame(cues: readonly LyricCue[], cue: number, translation: Record<string, string> | null): PanelLyricFrame {
 	const current = cues[cue]?.lines ?? [];
-	const translated = translation && current.map((line) => translation[line]).filter(Boolean);
+	const before = cues[cue - 1]?.lines.at(-1);
+	const after = cues[cue + 1]?.lines[0];
+	const translated = translation && current.map((line) => translation[line]).filter((line) => line !== undefined && line !== '');
+	if (current.length === 0) {
+		return { cue, previous: before ? wrapContext(before) : [], current: [], translation: null, next: after ? wrapContext(after) : [] };
+	}
 	return {
 		cue,
-		previous: cues[cue - 1]?.lines.at(-1) ?? REST,
-		current: current.join(' / ') || REST,
-		translation: translated ? translated.join(' / ') || REST : null,
-		next: cues[cue + 1]?.lines[0] ?? REST
+		previous: wrapContext(before),
+		current: wrapLyrics(current, LYRIC_WIDTH.large),
+		translation: translated && wrapLyrics(translated, LYRIC_WIDTH.small),
+		next: translated?.length === 0 && after === undefined ? [] : wrapContext(after)
 	};
 }

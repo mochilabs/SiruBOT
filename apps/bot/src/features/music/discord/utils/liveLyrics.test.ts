@@ -20,7 +20,7 @@ describe('buildLiveLyricsText', () => {
 
 	it('adds a translation under each line that has one', () => {
 		expect(buildLiveLyricsText(lines, 1, { one: '하나', two: '둘', three: '셋' })).toBe('-# one\n-# 하나\n**▶ two**\n-# 둘\n♪');
-		expect(buildLiveLyricsText(lines, 2, { two: '둘', three: '셋' })).toBe('-# two\n-# 둘\n**▶ ♪**\nthree\n-# 셋');
+		expect(buildLiveLyricsText(lines, 2, { two: '둘', three: '셋' })).toBe('-# two\n-# 둘\n⏳\nthree\n-# 셋');
 	});
 
 	it('previews only the first line before the song reaches it', () => {

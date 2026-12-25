@@ -19,6 +19,8 @@
  *       # 프리셋 색·이름의 단일 소스는 packages/utils guildSettingsContract (빌드된 dist를 읽어요).
  *
  * 파라미터 (모두 CLI로 재정의 가능): PARAMS 정의 참조 — ink/accent/stroke/pbHeight/pbWidth/pbCapRadius/pbEmptyColor.
+ *   node scripts/render-emojis.mjs --mode=gif --preset=blue --out resources/emoji_replacement   # 움직이는 이모지(ANIMATED_ICONS)
+ *
  * 의존성: @takumi-rs/core, @takumi-rs/helpers, lucide-react (repo node_modules에서 탐색).
  * 새 이모지 추가 시: EMOJI_LUCIDE_MAP에 `이름: 'lucide-아이콘'` 한 줄, 맞는 아이콘이 없으면 DRAWN_ICONS에 직접 그려요. pb 셀은 kind/state 조합으로 자동 생성.
  */
@@ -51,11 +53,12 @@ const SIZE = 512; // PNG 캔버스
 // CLI 지원 파라미터: { key: { def, desc } } — --<key>=<값> 으로 재정의해요.
 const PARAMS = {
   ink: {
-    def: 390,
+    def: 450,
     desc: "24칸 중 20칸을 채우는 아이콘(circle-check 등)의 크기 px. 더 작은 아이콘은 같은 배율로 작게 나와요",
   },
   accent: { def: "#ff85c0", desc: "accent 색상(#rrggbb)" },
-  stroke: { def: 2.4, desc: "lucide 24-viewbox 기준 스트로크 두께" },
+  // 디스코드는 버튼에서 20px, 작은 글자 옆에서 18px쯤으로 줄여 보여줘요. 이보다 얇으면 선이 2픽셀이 안 돼 번져 보여요.
+  stroke: { def: 2.8, desc: "lucide 24-viewbox 기준 스트로크 두께" },
   pbHeight: { def: 143, desc: "프로그레스바 세로 두께 px" },
   pbWidth: { def: 512, desc: "프로그레스바 셀 가로 px" },
   pbCapRadius: {
@@ -84,8 +87,8 @@ function parseParams(args) {
       continue;
     }
     if (typeof def === "number") {
-      if (!/^\d+$/.test(v))
-        throw new Error(`--${k} 은 양의 정수(px)여야 해요: "${v}"`);
+      if (!/^\d+(?:\.\d+)?$/.test(v))
+        throw new Error(`--${k} 은 양수여야 해요: "${v}"`);
       out[k] = +v;
     } else if (String(def).startsWith("#")) {
       if (!/^#[0-9a-fA-F]{6}$/.test(v))
@@ -152,11 +155,54 @@ const DRAWN_ICONS = {
     '<circle cx="6.5" cy="17.5" r="4"/>',
     path("M16.8 14.6l5 5M21.8 14.6l-5 5"),
   ],
+  // 곡을 넘기는 arrow_back, arrow_forward와 헷갈리지 않게 세로줄도 삼각형도 없이 꺾인 선만 굵게 그려요.
+  page_prev: () => [path("M15.6 4.2L7.8 12l7.8 7.8", 'stroke-width="3.6"')],
+  page_next: () => [path("M8.4 4.2L16.2 12l-7.8 7.8", 'stroke-width="3.6"')],
   status_on: (accent) => [dot(accent)],
   status_wait: (accent) => [dot(accent), path("M8 12h.01M12 12h.01M16 12h.01", 'stroke="#3b2800" stroke-width="2.7"')],
   status_error: (accent) => [dot(accent), path("M9.3 9.3l5.4 5.4M14.7 9.3l-5.4 5.4", 'stroke="#fff"')],
   status_off: () => ['<circle cx="12" cy="12" r="6.4" stroke-width="3.2"/>'],
 };
+
+// 움직이는 이모지예요. t는 한 바퀴 안의 자리(0~1)이고, 24칸 격자에 그 순간의 그림을 그려요.
+// GIF는 반투명을 못 담아서 흐려지는 대신 위치와 크기로만 움직여요.
+const ANIMATED_ICONS = {
+  // 점 세 개가 왼쪽부터 차례로 튀어 올라요.
+  loading: (accent, t) =>
+    [4, 12, 20].map((x, index) => {
+      const phase = (((t - index * 0.14) % 1) + 1) % 1;
+      const lift = phase < 0.5 ? Math.sin((phase / 0.5) * Math.PI) : 0;
+      return `<circle cx="${x}" cy="${(15.5 - lift * 7).toFixed(3)}" r="${(3 + lift * 0.4).toFixed(3)}" fill="${accent}" stroke="none"/>`;
+    }),
+};
+const GIF = { size: 256, frames: 24, fps: 20 };
+
+// Takumi는 투명한 GIF에서도 앞 장면을 지우지 않아 그림이 겹쳐요. 장면마다 지우라는 표시(disposal 2)로 바꿔요.
+function clearBetweenFrames(gif) {
+  const colorTable = (packed) => (packed & 0x80 ? 3 * 2 ** ((packed & 7) + 1) : 0);
+  const skipBlocks = (at) => {
+    while (gif[at] !== 0) at += gif[at] + 1;
+    return at + 1;
+  };
+  let at = 13 + colorTable(gif[10]);
+  while (gif[at] !== 0x3b) {
+    if (gif[at] === 0x21) {
+      if (gif[at + 1] === 0xf9) gif[at + 3] = (gif[at + 3] & ~0x1c) | (2 << 2);
+      at = skipBlocks(at + 2);
+    } else if (gif[at] === 0x2c) at = skipBlocks(at + 11 + colorTable(gif[at + 9]));
+    else throw new Error(`읽을 수 없는 GIF 블록: ${gif[at]}`);
+  }
+  return gif;
+}
+
+async function renderGif(draw, params) {
+  const { size, frames, fps } = GIF;
+  const scenes = Array.from({ length: frames }, (_, frame) => ({
+    node: image({ src: svgDataUri(iconSvg(draw(params.accent, frame / frames), false, params, size)), style: { width: size, height: size } }),
+    durationMs: 1000 / fps,
+  }));
+  return clearBetweenFrames(Buffer.from(await renderer.renderAnimation({ scenes, width: size, height: size, fps, format: "gif" })));
+}
 
 // 이모지 이름 → lucide 아이콘(kebab-case). 새 이모지 추가 시 여기 한 줄만.
 const EMOJI_LUCIDE_MAP = {
@@ -177,6 +223,7 @@ const EMOJI_LUCIDE_MAP = {
   repeat_off: "repeat",
   shuffle: "shuffle",
   queue: "list-music",
+  up_next: "list-video",
   autoplay: "list-music",
   autoplay_off: "list-music",
   volume_up: "volume-2",
@@ -293,7 +340,10 @@ function nodeToSvg(tag, attrs) {
   return { svg: `<${tag} ${attrText}/>` };
 }
 
-const isKnownIcon = (name) => Boolean(EMOJI_LUCIDE_MAP[name] || DRAWN_ICONS[name]);
+// 아이콘이 없는 줄을 다른 줄과 맞출 때 자리만 차지하는 투명한 이모지예요.
+const TRANSPARENT = new Set(["pad"]);
+
+const isKnownIcon = (name) => Boolean(EMOJI_LUCIDE_MAP[name] || DRAWN_ICONS[name] || TRANSPARENT.has(name));
 
 async function loadShapes(name, accent) {
   if (DRAWN_ICONS[name]) return { shapes: DRAWN_ICONS[name](accent), skipped: [] };
@@ -460,7 +510,7 @@ async function main() {
     REPO_ROOT,
     getArg("--out") || join("/tmp", "emoji_regen"),
   );
-  const mode = getArg("--mode") || "icons"; // icons | pb | all
+  const mode = getArg("--mode") || "icons"; // icons | pb | gif | all
   const only = getArg("--only")
     ?.split(",")
     .map((s) => s.trim());
@@ -494,6 +544,16 @@ async function main() {
     if (mode === "pb") return;
   }
 
+  if (mode === "gif" || mode === "all") {
+    const targets = Object.entries(ANIMATED_ICONS).filter(([name]) => !only || only.includes(name));
+    if (!dryRun) {
+      await mkdir(outDir, { recursive: true });
+      for (const [name, draw] of targets) await writeFile(join(outDir, `${name}${suffix}.gif`), await renderGif(draw, params));
+    }
+    console.log(`[gif] ${dryRun ? "대상" : "완료"}: ${targets.length}종 → ${outDir}`);
+    if (mode === "gif") return;
+  }
+
   // ── 정사각 이모지(lucide) 모드 ──────────────────────────────────────────────
   // 정사각 이름 = 리소스 폴더의 pb_ 아닌 png 파일명 ∩ 매핑 테이블 키 (+ --only로 지정한 유효 이름)
   const pngNames = (await readdir(srcDir))
@@ -511,7 +571,7 @@ async function main() {
       `경고: 매핑 없는 이름 ${unmapped.length}개 건너뜀 — ${unmapped.join(", ")}`,
     );
   if (only) names = names.filter((n) => only.includes(n));
-  if (suffix) names = names.filter((n) => !FIXED_ACCENT[n]);
+  if (suffix) names = names.filter((n) => !FIXED_ACCENT[n] && !TRANSPARENT.has(n));
 
   if (args.includes("--list")) {
     console.log(names.sort().join("\n"));
@@ -531,6 +591,12 @@ async function main() {
     fail = 0;
   for (const name of names) {
     try {
+      if (TRANSPARENT.has(name)) {
+        const empty = container({ style: { width: SIZE, height: SIZE } });
+        await writeFile(join(outDir, `${name}.png`), await renderer.render(empty, { width: SIZE, height: SIZE, format: "png" }));
+        ok++;
+        continue;
+      }
       const isFilled = FILLED.has(name);
       if (isFilled) filled++;
       const accent = FIXED_ACCENT[name] ?? params.accent;

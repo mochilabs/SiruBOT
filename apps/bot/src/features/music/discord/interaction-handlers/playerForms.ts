@@ -9,6 +9,7 @@ import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { controllerId } from '../customIds.ts';
 import { openLyrics } from '../managers/lyricsSession.ts';
 import { guardPlayerAccess } from '../utils/interactionGuards.ts';
+import { panelQueuePages, turnPanelQueue } from '../utils/panelQueue.ts';
 import { parseTimeToMs } from '../utils/timeParse.ts';
 import { seekSuccess } from '../views/seek.ts';
 import { volumeOverview } from '../views/volume.ts';
@@ -16,7 +17,7 @@ import { volumeOverview } from '../views/volume.ts';
 const TTS_VOLUME_MAX = 150;
 const TTS_DUCK_MAX = 100;
 
-const FORMS = ['seekForm', 'volumeForm', 'lyricsForm'] as const;
+const FORMS = ['seekForm', 'volumeForm', 'lyricsForm', 'queuePageForm'] as const;
 type PlayerForm = (typeof FORMS)[number];
 
 const isPlayerForm = (action: string | undefined): action is PlayerForm => (FORMS as readonly (string | undefined)[]).includes(action);
@@ -48,12 +49,26 @@ export default class PlayerFormsHandler extends InteractionHandler {
 			return;
 		}
 		const player = await guardPlayerAccess(interaction, this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined, {
-			dj: true
+			dj: form !== 'queuePageForm'
 		});
 		if (!player) return;
+		if (form === 'queuePageForm') {
+			await this.turnQueuePage(interaction, player);
+			return;
+		}
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 		const view = form === 'seekForm' ? await this.seek(interaction) : await this.changeVolume(interaction);
 		await interaction.editReply({ components: [view], flags: [MessageFlags.IsComponentsV2] });
+		this.container.playerNotifier.updateController(player);
+	}
+
+	private async turnQueuePage(interaction: ModalSubmitInteraction<'cached'>, player: CustomPlayer) {
+		const { pages } = panelQueuePages(player);
+		// 입력창을 여는 사이 한 쪽으로 줄었으면 고를 것이 없어서 화면만 새로 그려요.
+		if (pages > 1) {
+			turnPanelQueue(player, parseLevel(interaction.fields.getTextInputValue(controllerId.encode('queuePageNumber')), '쪽 번호', 1, pages));
+		}
+		await interaction.deferUpdate();
 		this.container.playerNotifier.updateController(player);
 	}
 

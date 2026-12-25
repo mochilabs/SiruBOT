@@ -90,8 +90,8 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 				.setEmoji(icon)
 				.setStyle(ButtonStyle.Secondary);
 		buttons.unshift(
-			pageButton(page - 1, emoji('arrow_back')).setDisabled(page <= 1),
-			pageButton(page + 1, emoji('arrow_forward')).setDisabled(page >= totalPages)
+			pageButton(page - 1, emoji('page_prev')).setDisabled(page <= 1),
+			pageButton(page + 1, emoji('page_next')).setDisabled(page >= totalPages)
 		);
 	}
 	return container.addActionRowComponents(row(...buttons));
