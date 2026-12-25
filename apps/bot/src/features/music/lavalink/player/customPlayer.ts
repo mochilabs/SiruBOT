@@ -3,6 +3,7 @@ import { Message } from 'discord.js';
 import { LavalinkManager, Player, PlayerJson, PlayerOptions, Track } from 'lavalink-client';
 import type { TrackNames } from '../../application/recordingLink.ts';
 import { RelatedTrackHistory } from './relatedTrackHistory.ts';
+import { RequesterMemory } from './requesterMemory.ts';
 
 type Chapter = {
 	name: string;
@@ -50,6 +51,7 @@ export class CustomPlayer extends Player {
 	public readonly relatedTrackHistory = new RelatedTrackHistory();
 	/** Recommendations this player picked, to re-tag them when the server starts one the local queue no longer holds. */
 	public readonly relatedPicks = new RelatedTrackHistory();
+	public readonly requesters = new RequesterMemory();
 	public resettingVoice = false;
 	public messageId: string | null = null;
 	public controller: Message | null = null;

@@ -3,7 +3,7 @@ import { LavalinkManager, Track, TrackStartEvent } from 'lavalink-client';
 import { ILogObj, Logger } from 'tslog';
 import { resolveYouTubeVideoId } from '@sirubot/utils';
 import { queueRelatedUpfront } from '../autoPlayRelated.ts';
-import { isTtsClip, RELATED_TRACK_REQUESTER_ID } from '../requester.ts';
+import { buildServerTrack, isTtsClip, RELATED_TRACK_REQUESTER_ID } from '../requester.ts';
 import { fetchYouTubeChapters } from '../../../../services/dataApiClient.ts';
 import { recordPlay } from './mixerHandlers.ts';
 import { publishPlayerState } from '../playerStatePublisher.ts';
@@ -173,7 +173,7 @@ export class TrackStartOrchestrator {
 			this.logger.debug(`[transition] trackStart resolved from the server-consumed preheat (guild ${player.guildId})`);
 			return consumed;
 		}
-		return this.lavalinkManager.utils.buildTrack(payload.track, undefined);
+		return buildServerTrack(this.lavalinkManager, player, payload.track);
 	}
 
 	/** lavalink-client names the bot as requester when it builds a track from the server payload. */

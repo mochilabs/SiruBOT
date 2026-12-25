@@ -14,10 +14,12 @@ describe('AudioService.enqueueTrack — armed related track eviction', () => {
 		const preloadUpcoming = vi.fn(async () => undefined);
 		const sendOverride = vi.fn(async () => undefined);
 		const tracks: unknown[] = [track('rec-1', RELATED_TRACK_REQUESTER_ID)];
+		const requesters = { remember: vi.fn() };
 		const player = {
 			guildId: 'g-1',
 			playing: true,
 			paused: false,
+			requesters,
 			transitionState: {},
 			queue: {
 				current: track('current'),
@@ -51,6 +53,7 @@ describe('AudioService.enqueueTrack — armed related track eviction', () => {
 		await service.enqueueTrack(player, userTrack);
 
 		expect(tracks).toEqual([userTrack]);
+		expect(requesters.remember).toHaveBeenCalledExactlyOnceWith(userTrack);
 		expect(preloadUpcoming).toHaveBeenCalledWith(player, { force: true });
 	});
 

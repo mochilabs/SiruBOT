@@ -6,6 +6,7 @@ import { CustomPlayer } from '../player/customPlayer.ts';
 import type { TrackTransitionHost } from './trackHandler.ts';
 import { isSameEncodedTrack, normalizeTrackEncoded } from '../trackEncoded.ts';
 import { getTargetNextTrack, getTrackUid, notifyQueueMutated } from '../queue/queueWrapper.ts';
+import { buildServerTrack } from '../requester.ts';
 
 const TRANSITION_RECONCILE_MS = 800;
 
@@ -157,7 +158,7 @@ export class PlaybackWatchdog {
 			if (!serverPlayer || 'status' in serverPlayer || !serverPlayer.track) return { known: true, track: null, paused: false };
 			return {
 				known: true,
-				track: this.lavalinkManager.utils.buildTrack(serverPlayer.track, undefined),
+				track: buildServerTrack(this.lavalinkManager, player, serverPlayer.track),
 				paused: Boolean(serverPlayer.paused)
 			};
 		} catch (error) {
