@@ -62,7 +62,7 @@ vi.mock('@sapphire/framework', () => ({
 	InteractionHandlerTypes: { Button: 'button' },
 	container: {
 		guildService: {},
-		lavalink: { guildService: { getGuild: mocks.getGuild } },
+		lavalink: { guildService: { getGuild: mocks.getGuild }, client: { channels: { cache: new Map() }, guilds: { cache: new Map() } } },
 		music: { setAutoplay: mocks.setAutoplay, setRepeat: mocks.setRepeat },
 		playerNotifier: { updateController: mocks.updateController, redraw: mocks.redraw }
 	}

@@ -3,7 +3,7 @@ import { emptyFilterState } from '@sirubot/utils/audioFilters';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import type { LyricSlot, PanelLyricFrame } from '../../lavalink/player/lyricCues.ts';
-import { chapterWindow, controllerView } from './controller.ts';
+import { chapterWindow, controllerView, type PlaybackSource } from './controller.ts';
 import { morePanel, type MorePanelState } from './playerMenu.ts';
 import { autoplayEmoji } from './related.ts';
 import { repeatEmoji } from './repeat.ts';
@@ -84,12 +84,15 @@ function actionRows(json: PlainComponent): PlainComponent[][] {
 	return (json.components ?? []).filter((component) => component.type === 1).map((row) => row.components ?? []);
 }
 
-function controllerJson(options: { player?: CustomPlayer; autoplay?: boolean; pinned?: boolean; lyric?: LyricSlot | null } = {}): PlainComponent {
+function controllerJson(
+	options: { player?: CustomPlayer; autoplay?: boolean; pinned?: boolean; lyric?: LyricSlot | null; source?: PlaybackSource } = {}
+): PlainComponent {
 	return controllerView({
 		player: options.player ?? player(),
 		volume: 50,
 		autoplay: options.autoplay,
 		pinned: options.pinned ?? true,
+		source: options.source ?? { requester: '신청자', channel: '노래방' },
 		lyric: options.lyric
 	}).toJSON() as unknown as PlainComponent;
 }
@@ -175,11 +178,13 @@ describe('controllerView 라벨·타이틀', () => {
 		mocks.chapterIndex.mockReturnValue(null);
 	});
 
-	it('재생 라벨은 음성 채널 멘션 뒤에 상태를 표시한다', () => {
-		const texts = collectTexts(controllerJson());
-		expect(texts.some((text) => text.includes('<#voice-channel>에서 재생 중'))).toBe(true);
-		expect(texts.some((text) => text.includes('🔊 <#'))).toBe(false);
-		expect(texts.some((text) => text.includes('<#text-channel>'))).toBe(false);
+	it('신청한 사람과 음성 채널은 멘션 없이 이름만 보여요', () => {
+		const line = (source: PlaybackSource) =>
+			collectTexts(controllerJson({ source })).find((text) => text.includes('user') || text.includes('headphone'));
+		expect(line({ requester: '신청자', channel: '노래방' })).toBe('-# user 신청자  headphone 노래방');
+		expect(line({ requester: null, channel: '3sadan18yeondae2daedaehq' })).toBe('-# headphone 3sadan18yeondae2daed');
+		expect(line({ requester: '*별* <@1>', channel: null })).toBe('-# user \\*별\\* \\<@1>');
+		expect(line({ requester: null, channel: null })).toBeUndefined();
 	});
 
 	it('켜 둔 필터를 이름으로 보여요', () => {
@@ -188,25 +193,10 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts).not.toMatch(/\bnightcore\b/);
 	});
 
-	it('일시정지하면 라벨 상태가 일시정지로 바뀐다', () => {
-		const texts = collectTexts(controllerJson({ player: player({ paused: true }) }));
-		expect(texts.some((text) => text.includes('<#voice-channel>에서 일시정지됨'))).toBe(true);
-		expect(texts.some((text) => text.includes('<#voice-channel>에서 재생 중'))).toBe(false);
-		expect(texts.some((text) => /00:30 \S+ 03:00/.test(text))).toBe(true);
-	});
-
-	it('스트리밍이면 라벨 상태가 실시간이 된다', () => {
+	it('실시간 방송이면 진행 바 대신 라이브라고 보여요', () => {
 		const streamTrack = { ...TRACK, info: { ...TRACK.info, isStream: true, duration: 0 } };
 		mocks.nowPlaying.mockReturnValue(streamTrack);
-		const texts = collectTexts(controllerJson({ player: player({ queue: { current: streamTrack, previous: [], tracks: [] } }) }));
-		expect(texts.some((text) => text.includes('<#voice-channel>에서 실시간으로 재생 중'))).toBe(true);
-		expect(texts.some((text) => text.includes('라이브'))).toBe(true);
-	});
-
-	it('보이스 채널을 알 수 없으면 재생 라벨을 붙이지 않는다', () => {
-		const texts = collectTexts(controllerJson({ player: player({ voiceChannelId: undefined }) }));
-		expect(texts.some((text) => text.includes('<#') && text.includes('재생 중'))).toBe(false);
-		expect(texts.some((text) => /00:30 \S+ 03:00/.test(text))).toBe(true);
+		expect(collectTexts(controllerJson()).join('\n')).toContain('라이브');
 	});
 
 	it('제목, 아티스트, 신청한 사람과 채널, 진행 시간 순서로 나와요', () => {
@@ -214,7 +204,7 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts).toEqual([
 			'### [테스트 곡](https://example.com/track)',
 			'-# artist 아티스트',
-			'-# user <@user-1>  <#voice-channel>에서 재생 중',
+			'-# user 신청자  headphone 노래방',
 			expect.stringContaining('00:30')
 		]);
 	});
@@ -264,9 +254,9 @@ describe('controllerView 라벨·타이틀', () => {
 	});
 
 	it.each([
-		['related_track', '-# sparkle 추천 곡  <#voice-channel>'],
-		['chat_tts_clip', '-# 채팅 TTS  <#voice-channel>']
-	])('봇이 넣은 곡(%s)은 멘션 대신 종류를 보여요', (id, line) => {
+		['related_track', '-# sparkle 추천 곡  headphone 노래방'],
+		['chat_tts_clip', '-# 채팅 TTS  headphone 노래방']
+	])('봇이 넣은 곡(%s)은 신청한 사람 대신 종류를 보여요', (id, line) => {
 		const track = { ...TRACK, requester: { id } };
 		mocks.nowPlaying.mockReturnValue(track);
 		const texts = collectTexts(controllerJson()).join('\n');
@@ -285,8 +275,16 @@ describe('controllerView 라벨·타이틀', () => {
 		mocks.nowPlaying.mockReturnValue(video);
 		mocks.queued.mockReturnValue([video]);
 		const texts = collectTexts(controllerJson({ pinned: false }));
-		expect(texts[0]).toBe('### [밤 산책](https://example.com/track)');
+		expect(texts.slice(0, 2)).toEqual(['### [밤 산책](https://example.com/track)', '-# artist 아티스트']);
 		expect(texts.at(-1)).toContain('1\\. 밤 산책');
+	});
+
+	it('가수를 알 수 없는 자막 영상이면 올린 채널을 가수로 보여주지 않아요', () => {
+		const video = { ...TRACK, info: { ...TRACK.info, sourceName: 'youtube', title: '밤 산책 [가사/해석]', author: '노래 번역하는 고양이' } };
+		mocks.nowPlaying.mockReturnValue(video);
+		const texts = collectTexts(controllerJson({ pinned: false }));
+		expect(texts[0]).toContain('밤 산책');
+		expect(texts.join('\n')).not.toContain('고양이');
 	});
 
 	it('ISRC로 확인된 곡명과 가수가 있으면 먼저 쓰고, 다른 곡의 것은 쓰지 않아요', () => {

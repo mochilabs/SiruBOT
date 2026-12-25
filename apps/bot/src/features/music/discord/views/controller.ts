@@ -15,15 +15,15 @@ import { describeFilterState } from './filter.ts';
 import { nextRepeatMode, repeatEmoji } from './repeat.ts';
 import { autoplayEmoji } from './related.ts';
 import { playerMenuRow } from './playerMenu.ts';
+import { splitNames } from '../../application/trackNames/index.ts';
 import { controllerId } from '../customIds.ts';
-import { songTitle } from '../utils/songTitle.ts';
 import { RELATED_TRACK_REQUESTER_ID, TTS_CLIP_REQUESTER_ID } from '../../lavalink/requester.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import type { LyricSlot } from '../../lavalink/player/lyricCues.ts';
 import { nowPlayingTrack } from '../../lavalink/player/nowPlaying.ts';
 import { chapterPickValue, currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { webPlayerButton } from '../../../../lib/dashboardLink.ts';
-import { lineNumber, truncateText, truncateWidth } from '../../../../lib/text.ts';
+import { fitName, fitWidth, lineNumber, truncateText } from '../../../../lib/text.ts';
 
 const MAX_TRACK_URL_LENGTH = 70;
 
@@ -31,7 +31,7 @@ const MAX_TRACK_URL_LENGTH = 70;
 const GAP = '  ';
 
 /** 휴대폰에서 제목은 두 줄, 나머지는 한 줄에 들어가는 폭이에요. nextToButton은 오른쪽에 대기열 버튼이 있을 때예요. */
-const TEXT_WIDTH = { title: 46, artist: 26, next: 30, nextToButton: 24 };
+const TEXT_WIDTH = { title: 46, artist: 24, requester: 16, channel: 20, next: 30, nextToButton: 24 };
 
 const UP_NEXT_LIMIT = { pinned: 5, normal: 3 };
 
@@ -82,23 +82,30 @@ export function chapterSelectRow(player: CustomPlayer): ActionRowBuilder<StringS
 	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
 }
 
+export interface PlaybackSource {
+	requester: string | null;
+	channel: string | null;
+}
+
 interface ControllerViewProps {
 	player: CustomPlayer;
 	volume?: number;
 	autoplay?: boolean;
 	/** 음악 고정 채널의 패널이에요. 아니면 채팅 사이에 놓이니 작게 그려요. */
 	pinned?: boolean;
+	/** 신청한 사람과 음성 채널의 이름이에요. 멘션은 색 상자가 제목보다 눈에 띄어서 글자로만 써요. */
+	source?: PlaybackSource;
 	/** 고정 패널과, 실시간 가사를 켠 일반 패널에서 보여요. */
 	lyric?: LyricSlot | null;
 }
 
-export function controllerView({ player, volume, autoplay = false, pinned = false, lyric = null }: ControllerViewProps) {
+export function controllerView({ player, volume, autoplay = false, pinned = false, source, lyric = null }: ControllerViewProps) {
 	const container = createContainer();
 	const current = nowPlayingTrack(player);
 	const queued = getUserQueuedTracks(player);
 	const upNext = queued.filter((track) => requesterId(track) !== TTS_CLIP_REQUESTER_ID);
 	// 섹션에는 글 칸을 세 개까지만 넣을 수 있어요.
-	const heading = [...trackLines(player, current), sourceLine(player, current)].filter((line) => line !== null).map(textDisplay);
+	const heading = [...trackLines(player, current), sourceLine(current, source)].filter((line) => line !== null).map(textDisplay);
 	if (current?.info.artworkUrl) {
 		container.addSectionComponents(
 			new SectionBuilder().addTextDisplayComponents(...heading).setThumbnailAccessory(createThumbnail(current.info.artworkUrl))
@@ -166,7 +173,8 @@ function withFixedIds<T extends ButtonBuilder | StringSelectMenuBuilder>(row: Ac
 }
 
 /** 남이 쓴 글이라 꾸밈 기호, 링크, 멘션을 글자 그대로 보여줘요. */
-const lyricLine = (text: string, max: number) => escapeMarkdown(truncateText(text, max), { maskedLink: true }).replaceAll('<', '\\<');
+const plain = (text: string) => escapeMarkdown(text, { maskedLink: true }).replaceAll('<', '\\<');
+const lyricLine = (text: string, max: number) => plain(truncateText(text, max));
 
 const LYRIC_NOTICES = { searching: '실시간 가사를 찾고 있어요…', missing: '이 곡은 보여줄 실시간 가사가 없어요.' };
 
@@ -227,13 +235,11 @@ function chapterButton(player: CustomPlayer): ButtonBuilder | null {
 	);
 }
 
-/** 누가 신청했거나 왜 나오는 곡인지, 어느 채널에서 나오는지예요. 멘션은 색이 눈에 띄어서 제목보다 앞에 두지 않아요. */
-function sourceLine(player: CustomPlayer, current: Track | null): string | null {
+/** 누가 신청했거나 왜 나오는 곡인지, 어느 채널에서 나오는지예요. */
+function sourceLine(current: Track | null, source: PlaybackSource | undefined): string | null {
 	if (!current) return null;
-	// lavalink-client가 voiceChannelId를 비우는 순간에도 줄이 유지되도록 options.voiceChannelId를 대신 써요.
-	const voiceChannelId = player.voiceChannelId ?? player.options?.voiceChannelId;
-	const status = current.info.isStream ? '실시간으로 재생 중' : player.paused ? '일시정지됨' : '재생 중';
-	const parts = [requesterLabel(current), voiceChannelId && `<#${voiceChannelId}>에서 ${status}`].filter(Boolean);
+	const channel = source?.channel && `${emoji('headphone')} ${plain(fitWidth(source.channel, TEXT_WIDTH.channel))}`;
+	const parts = [requesterLabel(current, source?.requester), channel].filter(Boolean);
 	return parts.length > 0 ? `-# ${parts.join(GAP)}` : null;
 }
 
@@ -241,11 +247,11 @@ function upNextText(tracks: string[]): string {
 	return [`-# ${emoji('arrow_forward')} **다음 곡**`, ...tracks.map((track, index) => `-# ${lineNumber(index + 1)} ${track}`)].join('\n');
 }
 
-const nextTrackTitle = (track: Track) => truncateWidth(shownTitle(track), TEXT_WIDTH.nextToButton);
+const nextTrackTitle = (track: Track) => fitWidth(shownTitle(track), TEXT_WIDTH.nextToButton);
 
 function nextTrackWithLength(track: Track): string {
 	const length = track.info.isStream ? '라이브' : formatTime((track.info.duration ?? 0) / 1000);
-	return `${truncateWidth(shownTitle(track), TEXT_WIDTH.next)} (${length})`;
+	return `${fitWidth(shownTitle(track), TEXT_WIDTH.next)} (${length})`;
 }
 
 /** 자동재생이 미리 골라 둔 곡이에요. 신청한 곡이 남아 있으면 그 곡들이 먼저라 보여주지 않아요. */
@@ -256,23 +262,23 @@ function nextRecommendedText(player: CustomPlayer): string | null {
 
 function trackLines(player: CustomPlayer, track: Track | null): string[] {
 	if (!track) return ['### 재생 중인 곡이 없어요'];
-	const verified = player.verifiedNames?.identifier === track.info.identifier ? player.verifiedNames : null;
-	const title = truncateWidth(verified ? removeEmojis(verified.title) : shownTitle(track), TEXT_WIDTH.title);
-	const artistName = verified?.artist ?? track.info.author;
-	const artist = artistName ? `-# ${emoji('artist')} ${truncateWidth(artistName, TEXT_WIDTH.artist)}` : null;
+	// 음반 정보로 확인된 이름, 영상 제목에서 꺼낸 이름, 채널 이름 순서로 믿어요.
+	const names = player.verifiedNames?.identifier === track.info.identifier ? player.verifiedNames : splitNames(track.info);
+	const title = fitWidth(removeEmojis(names.title), TEXT_WIDTH.title);
+	const artist = names.artist ? `-# ${emoji('artist')} ${plain(fitName(names.artist, TEXT_WIDTH.artist))}` : null;
 	const linkable = track.info.uri && track.info.uri.length <= MAX_TRACK_URL_LENGTH;
 	return [`### ${linkable ? `[${title}](${track.info.uri})` : title}`, artist].filter((line) => line !== null);
 }
 
-const shownTitle = (track: Track) => removeEmojis(songTitle(track.info));
+const shownTitle = (track: Track) => removeEmojis(splitNames(track.info).title);
 
 const requesterId = (track: { requester?: unknown }) => (track.requester as { id?: string } | undefined)?.id;
 
-function requesterLabel(track: Track): string | null {
+function requesterLabel(track: Track, name: string | null | undefined): string | null {
 	const id = requesterId(track);
 	if (id === RELATED_TRACK_REQUESTER_ID) return `${emoji('sparkle')} 추천 곡`;
 	if (id === TTS_CLIP_REQUESTER_ID) return '채팅 TTS';
-	return id ? `${emoji('user')} <@${id}>` : null;
+	return name ? `${emoji('user')} ${plain(fitName(name, TEXT_WIDTH.requester))}` : null;
 }
 
 function progressLine(player: CustomPlayer, track: Track | null, volume: number | undefined, pinned: boolean): string | null {
