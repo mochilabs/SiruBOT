@@ -36,6 +36,9 @@ export function cueIndexAt(cues: readonly LyricCue[], positionMs: number): numbe
 }
 
 /** 줄 수가 바뀌면 아래 버튼이 움직여서, 빈 자리도 늘 글자로 채워요. */
+/** 가사 칸에 넣을 것이에요. 아직 찾는 중이거나 보여줄 가사가 없으면 그 상태예요. */
+export type LyricSlot = PanelLyricFrame | 'searching' | 'missing';
+
 export interface PanelLyricFrame {
 	cue: number;
 	previous: string;

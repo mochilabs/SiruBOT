@@ -26,7 +26,7 @@ export const controllerId = defineCustomId({
 		favorite: {},
 		queueView: {},
 		more: {},
-		morePick: { choice: field.oneOf([...PLAYER_SCREENS, 'shuffle', 'repeat', 'autoplay'] as const) },
+		morePick: { choice: field.oneOf([...PLAYER_SCREENS, 'shuffle', 'repeat', 'autoplay', 'liveLyrics'] as const) },
 		seekForm: {},
 		seekTime: {},
 		volumeForm: {},

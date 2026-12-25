@@ -302,12 +302,19 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	}
 
 	private morePanel(player: CustomPlayer, autoplay: boolean): ContainerBuilder {
-		return morePanel({ canShuffle: getUserQueuedTracks(player).length >= 2, autoplay, repeatMode: player.repeatMode });
+		return morePanel({
+			canShuffle: getUserQueuedTracks(player).length >= 2,
+			autoplay,
+			repeatMode: player.repeatMode,
+			liveLyrics: this.container.playerNotifier.canShowLyrics ? player.cardLyrics : null
+		});
 	}
 
 	/** 켜고 끄는 버튼은 화면에 상태가 보여서 그 자리에서 바꾸고, 나머지는 새 화면을 연 뒤 이 화면을 닫아요. */
 	private async handleMorePick(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, choice: MoreChoice) {
-		if (choice === 'repeat' || choice === 'autoplay') {
+		if (choice === 'repeat' || choice === 'autoplay' || choice === 'liveLyrics') {
+			// 가사는 모두가 보는 카드에 나와서, 같은 음성 채널에 있어야 바꿀 수 있어요.
+			if (choice === 'liveLyrics' && !(await guardPlayerAccess(interaction, player))) return;
 			await interaction.deferUpdate();
 			await this.toggleInMorePanel(interaction, player, choice);
 			return;
@@ -320,13 +327,14 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		}
 	}
 
-	private async toggleInMorePanel(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, choice: 'repeat' | 'autoplay') {
+	private async toggleInMorePanel(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, choice: 'repeat' | 'autoplay' | 'liveLyrics') {
 		const actor = actorFromMember(interaction.member);
 		let autoplay: boolean;
 		if (choice === 'autoplay') {
 			autoplay = (await this.container.music.setAutoplay(actor)).enabled;
 		} else {
-			await this.container.music.setRepeat(actor, nextRepeatMode(player.repeatMode));
+			if (choice === 'liveLyrics') player.cardLyrics = !player.cardLyrics;
+			else await this.container.music.setRepeat(actor, nextRepeatMode(player.repeatMode));
 			autoplay = (await this.container.guildService.getGuild(interaction.guildId)).related;
 		}
 		await interaction.editReply({ components: [this.morePanel(player, autoplay)], flags: [MessageFlags.IsComponentsV2] });

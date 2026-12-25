@@ -55,7 +55,8 @@ vi.mock('@sapphire/framework', () => ({
 				previous: mocks.previous,
 				seek: mocks.seek
 			},
-			guildService: { getGuild: mocks.getGuild }
+			guildService: { getGuild: mocks.getGuild },
+			playerNotifier: { canShowLyrics: true }
 		};
 	},
 	InteractionHandlerTypes: { Button: 'button' },
@@ -181,6 +182,24 @@ describe('controller button', () => {
 		expect(shown()).toContain('자동재생 켜짐');
 		expect(mocks.updateController).toHaveBeenCalledTimes(2);
 		expect(deleteMessage).not.toHaveBeenCalled();
+	});
+
+	it('실시간 가사는 같은 음성 채널에 있을 때만 켜지고, 상태가 바로 보여요', async () => {
+		const { interaction, player, handler } = context();
+		queued.override = [];
+		Object.assign(player, { cardLyrics: false });
+		interaction.message.flags.has.mockReturnValue(true);
+		const press = () => handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'morePick', choice: 'liveLyrics' });
+
+		await press();
+		expect(player).toMatchObject({ cardLyrics: true });
+		expect(JSON.stringify(interaction.editReply.mock.lastCall![0].components[0].toJSON())).toContain('실시간 가사 켜짐');
+		expect(mocks.updateController).toHaveBeenCalledOnce();
+
+		interaction.deferred = false;
+		interaction.member.voice.channelId = 'elsewhere';
+		await press();
+		expect(player).toMatchObject({ cardLyrics: true });
 	});
 
 	it('더 보기에서 다른 화면을 열면 더 보기는 닫아요', async () => {

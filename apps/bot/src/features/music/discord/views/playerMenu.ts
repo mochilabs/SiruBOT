@@ -45,13 +45,15 @@ export interface MorePanelState {
 	canShuffle: boolean;
 	autoplay: boolean;
 	repeatMode: RepeatMode;
+	/** 실시간 가사를 쓸 수 없는 봇이면 null이고, 버튼을 넣지 않아요. */
+	liveLyrics: boolean | null;
 }
 
 const REPEAT_LABELS: Record<RepeatMode, string> = { off: '반복 꺼짐', queue: '전체 곡 반복', track: '한 곡 반복' };
 
 /** 일반 패널의 더 보기 버튼이 여는, 나만 보이는 화면이에요. 한 줄은 휴대폰에서 넘치지 않는 만큼만 넣어요. */
-export function morePanel({ canShuffle, autoplay, repeatMode }: MorePanelState): ContainerBuilder {
-	const button = (choice: PlayerScreen | 'shuffle' | 'repeat' | 'autoplay', label: string, icon: string) =>
+export function morePanel({ canShuffle, autoplay, repeatMode, liveLyrics }: MorePanelState): ContainerBuilder {
+	const button = (choice: PlayerScreen | 'shuffle' | 'repeat' | 'autoplay' | 'liveLyrics', label: string, icon: string) =>
 		new ButtonBuilder().setCustomId(controllerId.encode('morePick', { choice })).setLabel(label).setEmoji(icon).setStyle(ButtonStyle.Secondary);
 	const open = (screen: PlayerScreen) => button(screen, SCREENS[screen].label, emoji(SCREENS[screen].icon));
 	const row = (...buttons: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
@@ -64,12 +66,16 @@ export function morePanel({ canShuffle, autoplay, repeatMode }: MorePanelState):
 			row(open('seek'), button('shuffle', '섞기', emoji('shuffle')).setDisabled(!canShuffle))
 		);
 	addSeparator(container);
-	return container.addActionRowComponents(
+	container.addActionRowComponents(
 		row(
 			button('repeat', REPEAT_LABELS[repeatMode], repeatEmoji(repeatMode)),
 			button('autoplay', autoplay ? '자동재생 켜짐' : '자동재생 꺼짐', autoplayEmoji(autoplay))
 		)
 	);
+	if (liveLyrics !== null) {
+		container.addActionRowComponents(row(button('liveLyrics', liveLyrics ? '실시간 가사 켜짐' : '실시간 가사 꺼짐', emoji('music_notes'))));
+	}
+	return container;
 }
 
 const inputRow = (input: TextInputBuilder) => new ActionRowBuilder<ModalActionRowComponentBuilder>().addComponents(input);

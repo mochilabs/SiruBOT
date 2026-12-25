@@ -67,6 +67,24 @@ describe('PanelLyrics', () => {
 		expect(onReady).not.toHaveBeenCalled();
 	});
 
+	it('찾는 중인지, 찾아도 없는지 알려줘요', async () => {
+		const onMissing = vi.fn();
+		panel = new PanelLyrics({ logger: { debug: vi.fn(), warn: vi.fn() }, search, onReady, onMissing });
+		const current = player();
+		search.mockRejectedValueOnce(new GatewayDomainError('lyrics_not_found', '없어요'));
+		panel.sync(current);
+		expect(panel.slot(current)).toBe('searching');
+		await flush();
+		expect(panel.slot(current)).toBe('missing');
+		expect(onMissing).toHaveBeenCalledExactlyOnceWith(current);
+
+		play(current, track('b'));
+		await ready(current);
+		expect(panel.slot(current)).toMatchObject({ next: 'one' });
+		(current.filterState.toggles as string[]).push('nightcore');
+		expect(panel.slot(current)).toBe('missing');
+	});
+
 	it('늦게 온 옛 곡 가사는 버려요', async () => {
 		let answer!: (value: LyricsResult[]) => void;
 		search.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));

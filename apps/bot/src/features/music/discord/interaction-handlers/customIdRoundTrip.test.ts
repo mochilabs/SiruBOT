@@ -123,8 +123,8 @@ describe('player menu custom ids', () => {
 		expect(choose('lyrics').isSome()).toBe(true);
 		expect(choose('unknown').isSome()).toBe(false);
 
-		const panelIds = ids(morePanel({ canShuffle: true, autoplay: false, repeatMode: 'off' }).toJSON());
-		expect(panelIds).toHaveLength(10);
+		const panelIds = ids(morePanel({ canShuffle: true, autoplay: false, repeatMode: 'off', liveLyrics: false }).toJSON());
+		expect(panelIds).toHaveLength(11);
 		for (const id of panelIds) expect(controllerId.decode(id)?.action, id).toBe('morePick');
 
 		for (const modal of [seekModal(), volumeModal({ music: 80, tts: 100, duck: 30 }), lyricsSearchModal()]) {

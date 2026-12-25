@@ -2,7 +2,7 @@ import { ButtonStyle } from 'discord.js';
 import { emptyFilterState } from '@sirubot/utils/audioFilters';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
-import type { PanelLyricFrame } from '../../lavalink/player/lyricCues.ts';
+import type { LyricSlot, PanelLyricFrame } from '../../lavalink/player/lyricCues.ts';
 import { chapterWindow, controllerView } from './controller.ts';
 import { morePanel, type MorePanelState } from './playerMenu.ts';
 import { autoplayEmoji } from './related.ts';
@@ -84,9 +84,7 @@ function actionRows(json: PlainComponent): PlainComponent[][] {
 	return (json.components ?? []).filter((component) => component.type === 1).map((row) => row.components ?? []);
 }
 
-function controllerJson(
-	options: { player?: CustomPlayer; autoplay?: boolean; pinned?: boolean; lyric?: PanelLyricFrame | null } = {}
-): PlainComponent {
+function controllerJson(options: { player?: CustomPlayer; autoplay?: boolean; pinned?: boolean; lyric?: LyricSlot | null } = {}): PlainComponent {
 	return controllerView({
 		player: options.player ?? player(),
 		volume: 50,
@@ -145,11 +143,13 @@ describe('controllerView action rows', () => {
 	it('더 보기 화면은 한 번만 누르면 되는 버튼이고, 켜고 끄는 버튼은 지금 상태를 보여줘요', () => {
 		const buttons = (state: Partial<MorePanelState>) =>
 			actionRows(
-				morePanel({ canShuffle: true, autoplay: false, repeatMode: 'off', ...state }).toJSON() as unknown as PlainComponent
+				morePanel({ canShuffle: true, autoplay: false, repeatMode: 'off', liveLyrics: null, ...state }).toJSON() as unknown as PlainComponent
 			).flat() as Array<PlainComponent & { label: string; disabled?: boolean }>;
 		const labels = (state: Partial<MorePanelState>) => buttons(state).map((button) => button.label);
 		expect(labels({})).toEqual(['가사', '담기', '추천 곡', '볼륨', '필터', '최근 곡', '시간 이동', '섞기', '반복 꺼짐', '자동재생 꺼짐']);
 		expect(labels({ repeatMode: 'track', autoplay: true }).slice(-2)).toEqual(['한 곡 반복', '자동재생 켜짐']);
+		expect(labels({ liveLyrics: false }).at(-1)).toBe('실시간 가사 꺼짐');
+		expect(labels({ liveLyrics: true }).at(-1)).toBe('실시간 가사 켜짐');
 		expect(buttons({ canShuffle: false }).find((button) => button.label === '섞기')?.disabled).toBe(true);
 	});
 
@@ -374,12 +374,18 @@ describe('controllerView 실시간 가사 칸', () => {
 		mocks.chapterIndex.mockReturnValue(0);
 	});
 
-	it('고정 패널에서만 곡 정보와 다음 곡 사이에 나와요', () => {
+	it('곡 정보와 다음 곡 사이에 나와요', () => {
 		const [lyrics, upNext] = collectTexts(controllerJson({ lyric: FRAME })).slice(-2);
 		expect(lyrics!.split('\n')).toEqual(['-# 앞 줄', expect.stringMatching(/^\*\*.+ 지금 줄\*\*$/), '-# 다음 줄']);
 		expect(upNext).toContain('다음 곡');
-		expect(controllerJson({ pinned: false, lyric: FRAME })).toEqual(controllerJson({ pinned: false }));
+		expect(collectTexts(controllerJson({ pinned: false, lyric: FRAME })).at(-2)).toBe(lyrics);
 		expect(controllerJson({ lyric: null })).toEqual(controllerJson());
+	});
+
+	it('찾는 중이거나 가사가 없으면 한 줄로 알려요', () => {
+		const notice = (lyric: LyricSlot) => collectTexts(controllerJson({ pinned: false, lyric })).at(-2);
+		expect(notice('searching')).toContain('찾고 있어요');
+		expect(notice('missing')).toContain('실시간 가사가 없어요');
 	});
 
 	it('번역이 있는 곡은 지금 줄 아래에 한 줄을 더해요', () => {
@@ -400,12 +406,14 @@ describe('controllerView 실시간 가사 칸', () => {
 
 	it('가사 칸이 생기거나 바뀌어도 버튼과 메뉴는 ID까지 그대로예요', () => {
 		const withChapters = player({ chapters: CHAPTERS, chaptersTrackIdentifier: 'vid' });
-		const rows = (lyric: PanelLyricFrame | null) =>
-			controllerJson({ player: withChapters, lyric }).components!.filter((component) => component.type === 1) as Array<{
+		const rows = (lyric: PanelLyricFrame | null, pinned = true) =>
+			controllerJson({ player: withChapters, lyric, pinned }).components!.filter((component) => component.type === 1) as Array<{
 				id?: number;
 				components: Array<{ id?: number }>;
 			}>;
 		expect(rows(FRAME)).toEqual(rows(null));
+		expect(rows(FRAME, false)).toEqual(rows(null, false));
+		expect(rows(FRAME, false).every((row) => Number.isInteger(row.id))).toBe(true);
 		const ids = rows(FRAME).flatMap((row) => [row.id, ...row.components.map((component) => component.id)]);
 		expect(ids.every(Number.isInteger)).toBe(true);
 		expect(new Set(ids).size).toBe(ids.length);
