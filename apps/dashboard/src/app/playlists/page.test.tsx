@@ -24,6 +24,7 @@ vi.mock("./loading", () => ({ default: () => <p>로딩</p> }));
 vi.mock("@/components/playlists/playlist-sidebar", () => ({ PlaylistSidebar: () => <p>사이드바</p> }));
 vi.mock("@/components/playlists/playlist-detail", () => ({ PlaylistDetail: () => <p>상세</p> }));
 vi.mock("@/components/playlists/playlist-form-modal", () => ({ PlaylistFormModal: () => null }));
+vi.mock("@/components/playlists/import-playlist-modal", () => ({ ImportPlaylistModal: () => null }));
 vi.mock("@/components/playlists/add-track-modal", () => ({ AddTrackModal: () => null }));
 vi.mock("@/components/playlists/confirm-delete-modal", () => ({ ConfirmDeleteModal: () => null }));
 

@@ -93,6 +93,7 @@ export {
 	pickRpcCorrelation,
 	playerStateEvent,
 	playerWebRpc,
+	playlistImportRpc,
 	type RedisEventContract,
 	type RedisGuildEventContract,
 	type RedisRpcContract,
@@ -105,6 +106,12 @@ export {
 } from './redisContract.js';
 export { type GifTiming, parseGifDataUriTiming, parseGifTiming } from './gifTiming.js';
 export { getLoggerSettings } from './logger.js';
+export {
+	playlistImportBodySchema,
+	type PlaylistImportRequest,
+	playlistImportRequestSchema,
+	playlistImportResponseSchema
+} from './playlistImportContract.js';
 export { stripCodeFences } from './llmText.js';
 export { type AppEmojiFallbackKey, emoji, ensureAppEmojisLoaded, setAppEmojiIdMap } from './appEmoji.js';
 export {

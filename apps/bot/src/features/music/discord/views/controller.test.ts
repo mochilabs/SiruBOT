@@ -248,6 +248,16 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts).not.toMatch(/\bnightcore\b/);
 	});
 
+	it('필터 줄에는 이름마다 그림이 한 번만 나와요', () => {
+		const eqPreset = { kind: 'builtin', id: 'bass', name: '베이스', modified: false } as const;
+		const lineOf = (toggles: 'nightcore'[]) =>
+			collectTexts(controllerJson({ player: player({ filterState: { ...emptyFilterState(), toggles, eqPreset } }) }))
+				.flatMap((text) => text.split('\n'))
+				.find((text) => text.includes('EQ'));
+		expect(lineOf([])).toBe('-# spectrum EQ 베이스');
+		expect(lineOf(['nightcore'])).toBe('-# flash 나이트코어, spectrum EQ 베이스');
+	});
+
 	it('실시간 방송이면 진행 바 대신 라이브라고 보여요', () => {
 		const streamTrack = { ...TRACK, info: { ...TRACK.info, isStream: true, duration: 0 } };
 		mocks.nowPlaying.mockReturnValue(streamTrack);

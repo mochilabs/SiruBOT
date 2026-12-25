@@ -19,6 +19,8 @@ import {
 	playerStateChannel,
 	PLAYER_WEB_REQUEST_CHANNEL,
 	PLAYER_WEB_RESPONSE_CHANNEL,
+	PLAYLIST_IMPORT_REQUEST_CHANNEL,
+	PLAYLIST_IMPORT_RESPONSE_CHANNEL,
 	ROLE_VALIDATION_REQUEST_CHANNEL,
 	ROLE_VALIDATION_RESPONSE_CHANNEL,
 	SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL,
@@ -45,6 +47,7 @@ import {
 	pickRpcCorrelation,
 	playerStateEvent,
 	playerWebRpc,
+	playlistImportRpc,
 	roleValidationRpc,
 	socialWebhookCreateRpc,
 	ticketCloseRpc
@@ -55,6 +58,10 @@ describe('Redis 계약의 채널 문자열', () => {
 	it('RPC 채널이 배포된 값과 바이트 단위로 같아요', () => {
 		expect([guildDataRpc.requestChannel, guildDataRpc.responseChannel]).toEqual(['sirubot:guild-data:request', 'sirubot:guild-data:response']);
 		expect([playerWebRpc.requestChannel, playerWebRpc.responseChannel]).toEqual(['sirubot:player-web:request', 'sirubot:player-web:response']);
+		expect([playlistImportRpc.requestChannel, playlistImportRpc.responseChannel]).toEqual([
+			'sirubot:playlist-import:request',
+			'sirubot:playlist-import:response'
+		]);
 		expect([jtcSetupRpc.requestChannel, jtcSetupRpc.responseChannel]).toEqual(['sirubot:jtc-setup:request', 'sirubot:jtc-setup:response']);
 		expect([socialWebhookCreateRpc.requestChannel, socialWebhookCreateRpc.responseChannel]).toEqual([
 			'sirubot:social:webhook-create:request',
@@ -81,6 +88,8 @@ describe('Redis 계약의 채널 문자열', () => {
 		expect(guildDataRpc.responseChannel).toBe(GUILD_DATA_RESPONSE_CHANNEL);
 		expect(playerWebRpc.requestChannel).toBe(PLAYER_WEB_REQUEST_CHANNEL);
 		expect(playerWebRpc.responseChannel).toBe(PLAYER_WEB_RESPONSE_CHANNEL);
+		expect(playlistImportRpc.requestChannel).toBe(PLAYLIST_IMPORT_REQUEST_CHANNEL);
+		expect(playlistImportRpc.responseChannel).toBe(PLAYLIST_IMPORT_RESPONSE_CHANNEL);
 		expect(jtcSetupRpc.requestChannel).toBe(JTC_SETUP_REQUEST_CHANNEL);
 		expect(jtcSetupRpc.responseChannel).toBe(JTC_SETUP_RESPONSE_CHANNEL);
 		expect(socialWebhookCreateRpc.requestChannel).toBe(SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL);

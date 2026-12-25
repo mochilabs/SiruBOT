@@ -1,17 +1,12 @@
 import { container } from '@sapphire/framework';
 import { botAdminRpc, type BotAdminNodeItem, type BotAdminReloadStore, type BotAdminRequest } from '@sirubot/utils';
+import { isPrimaryProcess } from '../../../lib/primaryProcess.ts';
 import { createGlobalRedisResponder, type RedisBinding, type RedisRpcPayload } from '../../../lib/redisResponder.ts';
 import { reloadStores } from '../../../lib/reloadStores.ts';
 import type { RedisLogger } from '../../../lib/redisPublisher.ts';
 import { NodeSessionStore } from '../../music/index.ts';
 
 type Payload = RedisRpcPayload<typeof botAdminRpc>;
-
-function isPrimaryProcess(): boolean {
-	const shardIds = container.shardInfo?.shardIds;
-	if (!shardIds || shardIds.length === 0) return true;
-	return shardIds.includes(0);
-}
 
 function collectNodeItems(): BotAdminNodeItem[] {
 	const audio = container.audio;

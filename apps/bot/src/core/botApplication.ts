@@ -67,6 +67,8 @@ import {
 	applyFilterState,
 	createMusicPlay,
 	createPlayerWebResponder,
+	createPlaylistImport,
+	createPlaylistImportResponder,
 	isPinnedPanelChannel,
 	queueRelatedUpfront,
 	createVoteSkip,
@@ -271,6 +273,10 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			getClient: () => container.client,
 			getMixerService: () => container.mixerService,
 			getPanelChannel: getOwnedPanelChannel
+		});
+		container.playlistImport = createPlaylistImport({
+			db: container.db,
+			loadPlaylist: (link) => container.audioService.loadPlaylist(link)
 		});
 		container.mixerService = new MixerService({
 			logger: appLogger,
@@ -563,6 +569,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			createMemberGreetingSendListener(),
 			createOnboardingIntentsSetListener(),
 			createPlayerWebResponder(),
+			createPlaylistImportResponder(),
 			createJtcSetupResponder(),
 			createGuildDataResponder(),
 			createSocialWebhookResponder(),

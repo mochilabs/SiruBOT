@@ -58,6 +58,9 @@ export const GUILD_DATA_RESPONSE_CHANNEL = 'sirubot:guild-data:response';
 export const PLAYER_WEB_REQUEST_CHANNEL = 'sirubot:player-web:request';
 export const PLAYER_WEB_RESPONSE_CHANNEL = 'sirubot:player-web:response';
 
+export const PLAYLIST_IMPORT_REQUEST_CHANNEL = 'sirubot:playlist-import:request';
+export const PLAYLIST_IMPORT_RESPONSE_CHANNEL = 'sirubot:playlist-import:response';
+
 export const JTC_SETUP_REQUEST_CHANNEL = 'sirubot:jtc-setup:request';
 export const JTC_SETUP_RESPONSE_CHANNEL = 'sirubot:jtc-setup:response';
 

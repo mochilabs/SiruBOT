@@ -2,6 +2,7 @@ import { GatewayIntentBits, Partials } from 'discord.js';
 import { BotApplication } from './botApplication.ts';
 import { getConfig } from '../lib/config.ts';
 import { SapphireInterfaceLogger } from './logger.ts';
+import { VoiceKeepingShardingStrategy } from './voiceKeepingStrategy.ts';
 
 const ARCHIVED_THREAD_SWEEP_SECONDS = 60 * 60;
 
@@ -18,6 +19,7 @@ export const createBotClient = (shardIds: number[] | 'auto', shardCount: number)
 		},
 		shards: shardIds,
 		shardCount,
+		ws: { buildStrategy: (manager) => new VoiceKeepingShardingStrategy(manager) },
 		intents: [
 			GatewayIntentBits.GuildModeration,
 			GatewayIntentBits.GuildMembers,

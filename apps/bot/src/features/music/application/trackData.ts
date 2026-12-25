@@ -1,8 +1,12 @@
-import { Track } from 'lavalink-client';
+import type { Track } from 'lavalink-client';
 import { isYouTubeSource } from '@sirubot/utils';
 import { normalizeIsrc } from '@sirubot/utils/trackIdentity';
 
-export function extractTrackData(track: Track) {
+export interface TrackInfoSource {
+	info: Partial<Pick<Track['info'], 'identifier' | 'uri' | 'title' | 'author' | 'duration' | 'sourceName' | 'artworkUrl' | 'isrc'>>;
+}
+
+export function extractTrackData(track: TrackInfoSource) {
 	const info = track.info;
 	// identifier가 비어 있으면 uri로 폴백해 Track.id가 빈 값이 되지 않게 한다.
 	const id: string = info.identifier && info.identifier.length > 0 ? info.identifier : (info.uri ?? '');

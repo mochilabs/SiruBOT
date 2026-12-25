@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
+import type { PlaylistImportResult } from "@sirubot/utils/playlistImport";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { useToast } from "@/components/ui/toast";
@@ -58,6 +59,7 @@ export function usePlaylists() {
 	const [createModalOpen, setCreateModalOpen] = useState(false);
 	const [editModalOpen, setEditModalOpen] = useState(false);
 	const [addTrackModalOpen, setAddTrackModalOpen] = useState(false);
+	const [importModalOpen, setImportModalOpen] = useState(false);
 	const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 	const [removeTrackTarget, setRemoveTrackTarget] = useState<{ position: number; title: string } | null>(null);
 
@@ -114,6 +116,8 @@ export function usePlaylists() {
 
 	const openAddTrackModal = () => setAddTrackModalOpen(true);
 
+	const openImportModal = () => setImportModalOpen(true);
+
 	const openDeleteModal = (id: string, name: string) => {
 		setDeletePlaylistTarget({ id, name });
 		setDeleteModalOpen(true);
@@ -123,6 +127,7 @@ export function usePlaylists() {
 		setCreateModalOpen(false);
 		setEditModalOpen(false);
 		setAddTrackModalOpen(false);
+		setImportModalOpen(false);
 		setDeleteModalOpen(false);
 		setRemoveTrackTarget(null);
 		setRemoveTrackIds(null);
@@ -208,6 +213,12 @@ export function usePlaylists() {
 			await mutateList();
 		}
 		setLoadingSubmit(false);
+	};
+
+	const handleImportSettled = async (result: PlaylistImportResult | null) => {
+		await mutateList();
+		if (result && result.playlistId !== activePlaylistId) setActivePlaylistId(result.playlistId);
+		else void mutateDetail();
 	};
 
 	const handleAddTrack = async (targetTrackId?: string, targetYoutubeUrl?: string) => {
@@ -330,11 +341,14 @@ export function usePlaylists() {
 		createModalOpen,
 		editModalOpen,
 		addTrackModalOpen,
+		importModalOpen,
 		deleteModalOpen,
 		openCreateModal,
 		openEditModal,
 		openAddTrackModal,
 		openDeleteModal,
+		openImportModal,
+		handleImportSettled,
 		closeModals,
 		nameInput,
 		descInput,

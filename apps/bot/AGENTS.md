@@ -26,7 +26,7 @@ Repo-wide rules live in the root `AGENTS.md`. Paths are relative to `apps/bot/sr
 - Config comes from `getConfig()` (`lib/config.ts`), never `process.env`. Tests use `makeTestConfig` / `setConfigForTesting`.
 - Command names live only in `packages/utils/src/commandNames.ts`; builders and text read it. In text use `commandMention` when the command index is at hand, otherwise `commandLabel`/`commandCode` (`lib/commandMention.ts`), passing the particle (`commandCode('play', '으로/로')`) so it still fits after a rename.
 - User-facing failures in use cases throw `AppError` (`lib/appError.ts`); `UserError` stays for preconditions.
-- Guards: `architecture.test.ts` (import-rule ratchet), `core/pieceInventory.test.ts` (piece snapshot) `middleDot.guard.test.ts` (no middle dots in text the bot sends; use a comma or a new line) and `commandName.guard.test.ts` (no typed command names such as `/설정` in text; see below). Allowlists may only shrink: fix the violation instead of growing a list. An intended piece change updates the snapshot in the same commit.
+- Guards: `architecture.test.ts` (import-rule ratchet), `core/pieceInventory.test.ts` (piece snapshot), `middleDot.guard.test.ts` (no middle dots in text the bot sends; use a comma or a new line) and `commandName.guard.test.ts` (no typed command names such as `/설정` in text; use the helpers above). Allowlists may only shrink: fix the violation instead of growing a list. An intended piece change updates the snapshot in the same commit.
 
 ## Run and test
 

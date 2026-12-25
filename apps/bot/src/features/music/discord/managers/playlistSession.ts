@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { emoji } from '@sirubot/utils';
 import { container, UserError } from '@sapphire/framework';
-import { MessageFlags, type ButtonInteraction, type MessageComponentInteraction, type RepliableInteraction } from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type MessageComponentInteraction, type ModalBuilder, type RepliableInteraction } from 'discord.js';
 import { AppError, stripCustomEmoji } from '../../../../lib/appError.ts';
 import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
 import { presentError } from '../../../../lib/errorPresenter.ts';
@@ -15,6 +15,8 @@ import {
 	playlistAddModal,
 	playlistCreateInput,
 	playlistCreateModal,
+	playlistImportFeedback,
+	playlistImportModal,
 	playlistLibraryView,
 	type LibraryState
 } from '../views/playlist.ts';
@@ -107,14 +109,38 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 		interaction.editReply({ components: [await render(feedback)], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
 	const message = await show();
 
-	async function handleModal(button: ButtonInteraction<'cached'>, session: ComponentSession, create: boolean, playlistId?: string) {
+	async function askForm(button: ButtonInteraction<'cached'>, buildModal: (formId: string) => ModalBuilder) {
 		const formId = libraryId.encode('form', { formId: randomUUID() });
-		await button.showModal(create ? playlistCreateModal(formId) : playlistAddModal(formId));
+		await button.showModal(buildModal(formId));
 		const submitted = await button
 			.awaitModalSubmit({ time: 120_000, filter: (submission) => submission.user.id === interaction.user.id && submission.customId === formId })
 			.catch(() => null);
+		await submitted?.deferUpdate();
+		return submitted;
+	}
+
+	async function handleImport(button: ButtonInteraction<'cached'>, session: ComponentSession, playlistId?: string) {
+		const submitted = await askForm(button, (formId) => playlistImportModal(formId, playlistId !== undefined));
 		if (!submitted) return;
-		await submitted.deferUpdate();
+		let outcome: string;
+		try {
+			if (!session.settled) await show(`${emoji('hourglass')} 플레이리스트를 가져오고 있어요. 곡이 많으면 조금 걸려요.`).catch(() => null);
+			const link = submitted.fields.getTextInputValue(libraryId.encode('formValue'));
+			const result = await container.playlistImport.importLink({ userId: interaction.user.id, link, ...(playlistId ? { playlistId } : {}) });
+			state = { kind: 'tracks', playlistId: result.playlistId, page: 0 };
+			outcome = playlistImportFeedback(result);
+		} catch (error) {
+			const message = playlistErrorMessage(error, '플레이리스트를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.');
+			outcome = `${emoji('error')} ${stripCustomEmoji(message)}`;
+		}
+		// The panel can close or disappear while a long import runs, so the outcome then goes out as its own message.
+		const shown = !session.settled && (await show(outcome).catch(() => null));
+		if (!shown) await submitted.followUp({ components: [notice(outcome)], flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] });
+	}
+
+	async function handleModal(button: ButtonInteraction<'cached'>, session: ComponentSession, create: boolean, playlistId?: string) {
+		const submitted = await askForm(button, create ? playlistCreateModal : playlistAddModal);
+		if (!submitted) return;
 		try {
 			if (session.settled) throw new AppError('conflict', '시간이 지나 보관함을 닫았어요. 다시 열고 저장해 주세요.');
 			let feedback: string;
@@ -154,6 +180,10 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 			const action = decodeOwn(component.customId)?.action;
 			if ((action === 'create' || action === 'add') && component.isButton()) {
 				await handleModal(component, session, action === 'create', state.kind === 'list' ? undefined : state.playlistId);
+				return;
+			}
+			if (action === 'import' && component.isButton()) {
+				await handleImport(component, session, state.kind === 'list' ? undefined : state.playlistId);
 				return;
 			}
 			if (action === 'play' && state.kind !== 'list') {

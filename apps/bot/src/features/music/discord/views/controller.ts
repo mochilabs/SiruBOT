@@ -351,5 +351,5 @@ function progressLine(player: CustomPlayer, track: Track | null, volume: number 
 
 function filterLine(player: CustomPlayer): string | null {
 	const filters = describeFilterState(player.filterState);
-	return filters ? `-# ${emoji('spectrum')} ${filters}` : null;
+	return filters && `-# ${filters}`;
 }

@@ -40,6 +40,7 @@ declare module '@sapphire/pieces' {
 		trackService: TrackService;
 		trackSuggestions: TrackSuggestionService;
 		playlistService: PlaylistService;
+		playlistImport: import('../features/music/index.ts').PlaylistImportService;
 		audioService: AudioService;
 		mixerService: MixerService;
 		sponsorBlockService: SponsorBlockService;

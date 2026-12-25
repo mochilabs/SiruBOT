@@ -18,6 +18,7 @@ import { startBotProfileHub, stopBotProfileHub } from './services/botProfileHub.
 import { startMemberGreetingHub, stopMemberGreetingHub } from './services/memberGreetingHub.ts';
 import { startGuildDataHub, stopGuildDataHub } from './services/guildDataHub.ts';
 import { startPlayerWebHub, stopPlayerWebHub } from './services/playerWebHub.ts';
+import { startPlaylistImportHub, stopPlaylistImportHub } from './services/playlistImportHub.ts';
 import { startJtcSetupHub, stopJtcSetupHub } from './services/jtcSetupHub.ts';
 import { startBotAdminHub, stopBotAdminHub } from './services/botAdminHub.ts';
 import { startGiveawayHub, stopGiveawayHub } from './services/giveawayHub.ts';
@@ -37,6 +38,7 @@ const HUBS: { start: (redisUrl: string | undefined) => Promise<void>; stop: () =
 	{ start: startMemberGreetingHub, stop: stopMemberGreetingHub },
 	{ start: startGuildDataHub, stop: stopGuildDataHub },
 	{ start: startPlayerWebHub, stop: stopPlayerWebHub },
+	{ start: startPlaylistImportHub, stop: stopPlaylistImportHub },
 	{ start: startJtcSetupHub, stop: stopJtcSetupHub },
 	{ start: startBotAdminHub, stop: stopBotAdminHub },
 	{ start: startPanelHub, stop: stopPanelHub },

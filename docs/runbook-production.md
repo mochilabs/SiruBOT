@@ -1,6 +1,6 @@
 # Production runbook
 
-> **As of**: 2026-12-18
+> **As of**: 2026-12-25
 
 Architecture and contracts are in `./architecture.md`; the cross-app environment table is `./architecture.md#10-environment-variables`. This page covers operational behavior only.
 
@@ -15,6 +15,8 @@ Architecture and contracts are in `./architecture.md`; the cross-app environment
 - Dashboard startup memory: `apps/dashboard/next.config.ts` sets `experimental.preloadEntriesOnStart: false` so Next.js loads route bundles on demand instead of preloading all entries at boot (prevents OOM crashes under 256 MB heap limits).
 - The bot image runs `prisma migrate deploy` on startup. When `GIT_BRANCH=beta` it also runs `prisma db push --accept-data-loss`, which syncs schema changes that have no migration file (`Dockerfile`). Release and branch images never run `db push`.
 - Slash commands are overwritten on startup only when `REGISTER_COMMANDS=true`; otherwise the bot only logs differences. On boot, the shard-0 process compares global command names with the source and sends one Sentry warning when they differ (`apps/bot/src/discord/listeners/commandRegistrationAudit.ts`). For a release that adds, renames or removes a command, run `yarn dlx tsx scripts/register-commands.ts --dry-run --global` to see the name differences (read-only), then run it without `--dry-run` to sync.
+- App emojis: on startup the shard 0 process uploads only the names that are missing (`apps/bot/src/services/appEmojiManager.ts`). A release that changes the picture of an existing emoji needs `/개발` → 앱 이모지 → 전부 다시 올리기 in a dev guild. That deletes every app emoji and uploads the set again under new ids. Only the process that ran it learns the new ids, so restart the bot afterwards; messages already posted keep the old ids.
+- Live lyrics on the player card can be switched off for every server with `NOTIFIER_PANEL_LYRICS=false` on the bot and the dashboard. One lyrics provider is switched off with `LYRICS_{LRCLIB,CAPTIONS,NETEASE,LRCMUX}_ENABLED=false` on data-api.
 
 ## Required environment (production)
 
@@ -93,6 +95,8 @@ To rotate the signing key without dropping messages, change all three apps at ea
 - **notifier** (`apps/notifier/src/shutdown.ts`): stop the pollers and close Fastify → wait for running requests and polls, then for alerts being sent → stop the hub → disconnect Redis → disconnect the database. The last 3 s of the total are kept for closing connections, and alerts still being sent at that point are lost.
 
 Session save happens before Redis disconnects on purpose: changing the bot's order loses player sessions across a restart.
+
+Music keeps playing while the bot restarts. The bot leaves its Lavalink players alone and closes the gateway with a resumable code, so it stays in its voice channels. The next process has 90 s to take the players over (`RESUME_TIMEOUT_SECONDS`); Discord drops the voice state after about 90 to 120 s. After that, songs are restored from Redis at the estimated position if someone is still in the channel. A bot that is stopped for good therefore stays in the voice channel for up to about two minutes.
 
 bot, data-api and notifier limit each step and stop after `SHUTDOWN_TIMEOUT_MS` in total (default 9 s, just under Docker's default `stop_grace_period` of 10 s). Keep it below the service's `stop_grace_period`: raise both together to give work in progress more time.
 

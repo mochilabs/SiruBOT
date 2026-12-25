@@ -50,6 +50,7 @@ const releaseShards = ({ logger, container }: ShutdownDeps): void => {
 };
 
 // 종료 순서가 Lavalink 세션 보존 계약이에요 (세션 저장 → 타이머/구독 정리 → stoppables → 저널 flush → Redis/DB/클라이언트 종료).
+// Lavalink 플레이어와 음성 연결은 그대로 둬요. 다시 켜진 봇이 이어받아요 (voiceKeepingStrategy.ts).
 const stopServices = async (deps: ShutdownDeps): Promise<void> => {
 	const { logger, container, client } = deps;
 	try {

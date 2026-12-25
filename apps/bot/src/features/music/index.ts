@@ -1,4 +1,5 @@
 export { createPlayerWebResponder } from './inbound/playerWeb.ts';
+export { createPlaylistImportResponder } from './inbound/playlistImport.ts';
 export type { Actor } from './application/actor.ts';
 export { createMusicAccess } from './application/access.ts';
 export { createMusicControl, type MusicControl } from './application/control.ts';
@@ -13,6 +14,7 @@ export { createMusicSettingsSync, type MusicSettingsSyncService } from './applic
 export { PlaybackReporter } from './application/playbackReporter.ts';
 export { VoiceStatusService } from './application/voiceStatus.ts';
 export { PlaylistService } from './application/playlistService.ts';
+export { createPlaylistImport, type PlaylistImportService } from './application/playlistImport.ts';
 export { TrackService } from './application/trackService.ts';
 export { TrackSuggestionService } from './application/trackSuggestions.ts';
 export { AudioService } from './application/audioService.ts';

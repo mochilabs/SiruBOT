@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Heart, Music, Plus, Search } from "lucide-react";
+import { Heart, Link, Music, Plus, Search } from "lucide-react";
 
 import { EmptyState } from "@/components/primitives/empty-state";
 import { SidebarIndicatorOverlay, useSidebarIndicator } from "@/components/primitives/sidebar-indicator";
@@ -16,6 +16,7 @@ interface PlaylistSidebarProps {
 	activePlaylistId: string | null;
 	onSelect: (id: string) => void;
 	onCreateNew: () => void;
+	onImport: () => void;
 }
 
 export function PlaylistSidebar({
@@ -23,6 +24,7 @@ export function PlaylistSidebar({
 	activePlaylistId,
 	onSelect,
 	onCreateNew,
+	onImport,
 }: PlaylistSidebarProps) {
 	const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
 	const [searchQuery, setSearchQuery] = useState("");
@@ -121,6 +123,15 @@ export function PlaylistSidebar({
 						>
 							<Plus size={14} />
 							새 플레이리스트
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							onClick={onImport}
+							className="w-full gap-1.5 text-xs font-medium text-muted-foreground"
+						>
+							<Link size={14} aria-hidden />
+							링크로 가져오기
 						</Button>
 					</div>
 				</div>
