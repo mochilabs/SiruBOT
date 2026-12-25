@@ -921,4 +921,23 @@ describe('1시간이 지난 메시지', () => {
 		expect(order.length).toBeLessThanOrEqual(6);
 		await notifier.stop();
 	});
+
+	it.each([
+		['카드가 맨 아래면 그 자리에서 고쳐요', 5, 'card', ['edit card']],
+		['아래에 대화가 있으면 새로 보내고 옛것을 지워요', 5, 'chat', ['delete card', 'send new']],
+		['맨 아래여도 30분이 지났으면 새로 보내요', 40, 'card', ['delete card', 'send new']]
+	])('일반 카드는 곡이 넘어가면 바로 바뀌어요: %s', async (_name, minutes, lastMessageId, steps) => {
+		const target = player();
+		const notifier = setup(null);
+		mocks.send.mockImplementationOnce(async () => aged('card', 0));
+		await notifier.sendController(target);
+		await vi.advanceTimersByTimeAsync(minutes * MINUTE);
+		channel.lastMessageId = lastMessageId;
+		order.length = 0;
+		Object.assign(target.queue, { current: { info: { identifier: 'b' } } });
+		await notifier.onTrackStart(target);
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(order).toEqual(steps);
+		await notifier.stop();
+	});
 });
