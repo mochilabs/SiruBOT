@@ -2,9 +2,9 @@ import { ButtonStyle } from 'discord.js';
 import { emptyFilterState } from '@sirubot/utils/audioFilters';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
-import type { PanelLyricFrame } from '../../lavalink/player/lyricCues.ts';
-import { chapterWindow, controllerView } from './controller.ts';
-import { playerMenuRow, type PlayerMenuState } from './playerMenu.ts';
+import type { LyricSlot, PanelLyricFrame } from '../../lavalink/player/lyricCues.ts';
+import { chapterWindow, controllerView, type PlaybackSource } from './controller.ts';
+import { morePanel, type MorePanelState } from './playerMenu.ts';
 import { autoplayEmoji } from './related.ts';
 import { repeatEmoji } from './repeat.ts';
 import { controllerId } from '../customIds.ts';
@@ -85,13 +85,14 @@ function actionRows(json: PlainComponent): PlainComponent[][] {
 }
 
 function controllerJson(
-	options: { player?: CustomPlayer; autoplay?: boolean; pinned?: boolean; lyric?: PanelLyricFrame | null } = {}
+	options: { player?: CustomPlayer; autoplay?: boolean; pinned?: boolean; lyric?: LyricSlot | null; source?: PlaybackSource } = {}
 ): PlainComponent {
 	return controllerView({
 		player: options.player ?? player(),
 		volume: 50,
 		autoplay: options.autoplay,
 		pinned: options.pinned ?? true,
+		source: options.source ?? { requester: '신청자', channel: '노래방' },
 		lyric: options.lyric
 	}).toJSON() as unknown as PlainComponent;
 }
@@ -142,17 +143,17 @@ describe('controllerView action rows', () => {
 		mocks.dashboardUrl = null;
 	});
 
-	it('버튼에서 빠진 일은 일반 패널에서 여는 더 보기 메뉴에만 넣어요', () => {
-		const choices = (state: Partial<PlayerMenuState>) =>
-			playerMenuRow({ pinned: false, canShuffle: true, autoplay: false, repeatMode: 'off', ...state }).toJSON().components[0]!.options;
-		const values = (state: Partial<PlayerMenuState>) => choices(state).map((option) => option.value);
-		for (const inline of ['favorite', 'shuffle', 'autoplay', 'repeat:queue']) expect(values({ pinned: true })).not.toContain(inline);
-		expect(values({})).toEqual(expect.arrayContaining(['favorite', 'shuffle', 'autoplay', 'volume']));
-		expect(choices({ autoplay: true }).find((option) => option.value === 'autoplay')?.label).toBe('추천 곡 자동재생 끄기');
-		expect(values({ canShuffle: false })).not.toContain('shuffle');
-		const repeats = (repeatMode: PlayerMenuState['repeatMode']) => values({ repeatMode }).filter((value) => value.startsWith('repeat:'));
-		expect(repeats('off')).toEqual(['repeat:queue', 'repeat:track']);
-		expect(repeats('track')).toEqual(['repeat:queue', 'repeat:off']);
+	it('더 보기 화면은 한 번만 누르면 되는 버튼이고, 켜고 끄는 버튼은 지금 상태를 보여줘요', () => {
+		const buttons = (state: Partial<MorePanelState>) =>
+			actionRows(
+				morePanel({ canShuffle: true, autoplay: false, repeatMode: 'off', liveLyrics: null, ...state }).toJSON() as unknown as PlainComponent
+			).flat() as Array<PlainComponent & { label: string; disabled?: boolean }>;
+		const labels = (state: Partial<MorePanelState>) => buttons(state).map((button) => button.label);
+		expect(labels({})).toEqual(['가사', '담기', '추천 곡', '볼륨', '필터', '최근 곡', '시간 이동', '섞기', '반복 꺼짐', '자동재생 꺼짐']);
+		expect(labels({ repeatMode: 'track', autoplay: true }).slice(-2)).toEqual(['한 곡 반복', '자동재생 켜짐']);
+		expect(labels({ liveLyrics: false }).at(-1)).toBe('실시간 가사 꺼짐');
+		expect(labels({ liveLyrics: true }).at(-1)).toBe('실시간 가사 켜짐');
+		expect(buttons({ canShuffle: false }).find((button) => button.label === '섞기')?.disabled).toBe(true);
 	});
 
 	it('챕터가 있으면 챕터 행을 추가한다', () => {
@@ -177,11 +178,14 @@ describe('controllerView 라벨·타이틀', () => {
 		mocks.chapterIndex.mockReturnValue(null);
 	});
 
-	it('재생 라벨은 음성 채널 멘션 뒤에 상태를 표시한다', () => {
-		const texts = collectTexts(controllerJson());
-		expect(texts.some((text) => text.includes('<#voice-channel>에서 재생 중'))).toBe(true);
-		expect(texts.some((text) => text.includes('🔊 <#'))).toBe(false);
-		expect(texts.some((text) => text.includes('<#text-channel>'))).toBe(false);
+	it('신청한 사람과 음성 채널은 멘션 없이 이름만 보여요', () => {
+		const line = (source: PlaybackSource) =>
+			collectTexts(controllerJson({ source })).find((text) => text.includes('user') || text.includes('headphone'));
+		expect(line({ requester: '신청자', channel: '노래방' })).toBe('-# user 신청자  headphone 노래방');
+		expect(line({ requester: null, channel: '3sadan18yeondae2daedaehq' })).toBe('-# headphone 3sadan18yeondae2daed');
+		expect(line({ requester: '당면', channel: '3sadan18yeondae2daedaehq' })).toBe('-# user 당면  headphone 3sadan18yeondae2');
+		expect(line({ requester: '*별* <@1>', channel: null })).toBe('-# user \\*별\\* \\<@1>');
+		expect(line({ requester: null, channel: null })).toBeUndefined();
 	});
 
 	it('켜 둔 필터를 이름으로 보여요', () => {
@@ -190,25 +194,10 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts).not.toMatch(/\bnightcore\b/);
 	});
 
-	it('일시정지하면 라벨 상태가 일시정지로 바뀐다', () => {
-		const texts = collectTexts(controllerJson({ player: player({ paused: true }) }));
-		expect(texts.some((text) => text.includes('<#voice-channel>에서 일시정지됨'))).toBe(true);
-		expect(texts.some((text) => text.includes('<#voice-channel>에서 재생 중'))).toBe(false);
-		expect(texts.some((text) => /00:30 \S+ 03:00/.test(text))).toBe(true);
-	});
-
-	it('스트리밍이면 라벨 상태가 실시간이 된다', () => {
+	it('실시간 방송이면 진행 바 대신 라이브라고 보여요', () => {
 		const streamTrack = { ...TRACK, info: { ...TRACK.info, isStream: true, duration: 0 } };
 		mocks.nowPlaying.mockReturnValue(streamTrack);
-		const texts = collectTexts(controllerJson({ player: player({ queue: { current: streamTrack, previous: [], tracks: [] } }) }));
-		expect(texts.some((text) => text.includes('<#voice-channel>에서 실시간으로 재생 중'))).toBe(true);
-		expect(texts.some((text) => text.includes('라이브'))).toBe(true);
-	});
-
-	it('보이스 채널을 알 수 없으면 재생 라벨을 붙이지 않는다', () => {
-		const texts = collectTexts(controllerJson({ player: player({ voiceChannelId: undefined }) }));
-		expect(texts.some((text) => text.includes('<#') && text.includes('재생 중'))).toBe(false);
-		expect(texts.some((text) => /00:30 \S+ 03:00/.test(text))).toBe(true);
+		expect(collectTexts(controllerJson()).join('\n')).toContain('라이브');
 	});
 
 	it('제목, 아티스트, 신청한 사람과 채널, 진행 시간 순서로 나와요', () => {
@@ -216,7 +205,7 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts).toEqual([
 			'### [테스트 곡](https://example.com/track)',
 			'-# artist 아티스트',
-			'-# user <@user-1>  <#voice-channel>에서 재생 중',
+			'-# user 신청자  headphone 노래방',
 			expect.stringContaining('00:30')
 		]);
 	});
@@ -236,7 +225,9 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts(false).slice(0, -1).join('\n')).not.toContain('노래1');
 	});
 
-	it('지금 곡, 가사, 다음 곡, 버튼 사이에 구분선을 둬요', () => {
+	it('지금 곡, 가사, 다음 곡, 버튼 사이를 선 없이 띄워요', () => {
+		const gaps = controllerJson({ pinned: false }).components!.filter((component) => component.type === 14);
+		expect(gaps).toEqual([expect.objectContaining({ divider: false })]);
 		const types = (options: Parameters<typeof controllerJson>[0]) => controllerJson(options).components!.map((component) => component.type);
 		const lyric: PanelLyricFrame = { cue: 1, previous: '', current: '줄', translation: null, next: '' };
 		expect(types({ pinned: false })).toEqual([9, 10, 14, 1]);
@@ -266,9 +257,9 @@ describe('controllerView 라벨·타이틀', () => {
 	});
 
 	it.each([
-		['related_track', '-# sparkle 추천 곡  <#voice-channel>'],
-		['chat_tts_clip', '-# 채팅 TTS  <#voice-channel>']
-	])('봇이 넣은 곡(%s)은 멘션 대신 종류를 보여요', (id, line) => {
+		['related_track', '-# sparkle 추천 곡  headphone 노래방'],
+		['chat_tts_clip', '-# 채팅 TTS  headphone 노래방']
+	])('봇이 넣은 곡(%s)은 신청한 사람 대신 종류를 보여요', (id, line) => {
 		const track = { ...TRACK, requester: { id } };
 		mocks.nowPlaying.mockReturnValue(track);
 		const texts = collectTexts(controllerJson()).join('\n');
@@ -287,8 +278,16 @@ describe('controllerView 라벨·타이틀', () => {
 		mocks.nowPlaying.mockReturnValue(video);
 		mocks.queued.mockReturnValue([video]);
 		const texts = collectTexts(controllerJson({ pinned: false }));
-		expect(texts[0]).toBe('### [밤 산책](https://example.com/track)');
+		expect(texts.slice(0, 2)).toEqual(['### [밤 산책](https://example.com/track)', '-# artist 아티스트']);
 		expect(texts.at(-1)).toContain('1\\. 밤 산책');
+	});
+
+	it('가수를 알 수 없는 자막 영상이면 올린 채널을 가수로 보여주지 않아요', () => {
+		const video = { ...TRACK, info: { ...TRACK.info, sourceName: 'youtube', title: '밤 산책 [가사/해석]', author: '노래 번역하는 고양이' } };
+		mocks.nowPlaying.mockReturnValue(video);
+		const texts = collectTexts(controllerJson({ pinned: false }));
+		expect(texts[0]).toContain('밤 산책');
+		expect(texts.join('\n')).not.toContain('고양이');
 	});
 
 	it('ISRC로 확인된 곡명과 가수가 있으면 먼저 쓰고, 다른 곡의 것은 쓰지 않아요', () => {
@@ -376,12 +375,18 @@ describe('controllerView 실시간 가사 칸', () => {
 		mocks.chapterIndex.mockReturnValue(0);
 	});
 
-	it('고정 패널에서만 곡 정보와 다음 곡 사이에 나와요', () => {
+	it('곡 정보와 다음 곡 사이에 나와요', () => {
 		const [lyrics, upNext] = collectTexts(controllerJson({ lyric: FRAME })).slice(-2);
 		expect(lyrics!.split('\n')).toEqual(['-# 앞 줄', expect.stringMatching(/^\*\*.+ 지금 줄\*\*$/), '-# 다음 줄']);
 		expect(upNext).toContain('다음 곡');
-		expect(controllerJson({ pinned: false, lyric: FRAME })).toEqual(controllerJson({ pinned: false }));
+		expect(collectTexts(controllerJson({ pinned: false, lyric: FRAME })).at(-2)).toBe(lyrics);
 		expect(controllerJson({ lyric: null })).toEqual(controllerJson());
+	});
+
+	it('찾는 중이거나 가사가 없으면 한 줄로 알려요', () => {
+		const notice = (lyric: LyricSlot) => collectTexts(controllerJson({ pinned: false, lyric })).at(-2);
+		expect(notice('searching')).toContain('찾고 있어요');
+		expect(notice('missing')).toContain('실시간 가사가 없어요');
 	});
 
 	it('번역이 있는 곡은 지금 줄 아래에 한 줄을 더해요', () => {
@@ -402,12 +407,14 @@ describe('controllerView 실시간 가사 칸', () => {
 
 	it('가사 칸이 생기거나 바뀌어도 버튼과 메뉴는 ID까지 그대로예요', () => {
 		const withChapters = player({ chapters: CHAPTERS, chaptersTrackIdentifier: 'vid' });
-		const rows = (lyric: PanelLyricFrame | null) =>
-			controllerJson({ player: withChapters, lyric }).components!.filter((component) => component.type === 1) as Array<{
+		const rows = (lyric: PanelLyricFrame | null, pinned = true) =>
+			controllerJson({ player: withChapters, lyric, pinned }).components!.filter((component) => component.type === 1) as Array<{
 				id?: number;
 				components: Array<{ id?: number }>;
 			}>;
 		expect(rows(FRAME)).toEqual(rows(null));
+		expect(rows(FRAME, false)).toEqual(rows(null, false));
+		expect(rows(FRAME, false).every((row) => Number.isInteger(row.id))).toBe(true);
 		const ids = rows(FRAME).flatMap((row) => [row.id, ...row.components.map((component) => component.id)]);
 		expect(ids.every(Number.isInteger)).toBe(true);
 		expect(new Set(ids).size).toBe(ids.length);

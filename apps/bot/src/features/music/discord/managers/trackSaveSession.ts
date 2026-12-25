@@ -16,7 +16,7 @@ const MAX_TARGETS = 25;
 const SAVE_FAILED = '담지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 /** 고르는 사이 곡이 넘어가도 창을 연 순간의 곡을 담아요. */
-export async function openTrackSave(interaction: StringSelectMenuInteraction<'cached'>, track: Track): Promise<void> {
+export async function openTrackSave(interaction: ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>, track: Track): Promise<void> {
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 	const userId = interaction.user.id;
 	const favorites = await container.playlistService.getOrCreateFavoritesPlaylist(userId);

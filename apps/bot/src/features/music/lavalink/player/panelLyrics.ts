@@ -7,7 +7,7 @@ import { isLyricsNotFound, type DataApiClient, type LyricsResult } from '../../.
 import { LIVE_LEAD_MS, parseLiveLines } from '../../discord/utils/liveLyrics.ts';
 import { isTtsClip } from '../requester.ts';
 import type { CustomPlayer } from './customPlayer.ts';
-import { buildLyricCues, cueIndexAt, lyricFrame, type LyricCue, type PanelLyricFrame } from './lyricCues.ts';
+import { buildLyricCues, cueIndexAt, lyricFrame, type LyricCue, type LyricSlot, type PanelLyricFrame } from './lyricCues.ts';
 import { nowPlayingTrack } from './nowPlaying.ts';
 
 const MAX_CONCURRENT_FETCHES = 4;
@@ -27,6 +27,8 @@ interface TrackLyrics {
 	cues: LyricCue[];
 	translation: Record<string, string> | null;
 	shown: number;
+	/** 찾기가 끝났어요. 가사가 없어도 true예요. */
+	settled: boolean;
 	failedEdits: number;
 }
 
@@ -35,6 +37,8 @@ export interface PanelLyricsDeps {
 	search: DataApiClient['searchLyricsForTrack'];
 	/** 가사가 도착했어요. 화면을 다시 그릴 때예요. */
 	onReady(player: CustomPlayer): void;
+	/** 보여줄 가사가 없는 것으로 끝났어요. */
+	onMissing?(player: CustomPlayer): void;
 }
 
 function lyricTrackOf(player: CustomPlayer): Track | null {
@@ -72,7 +76,7 @@ export class PanelLyrics implements Stoppable {
 			return;
 		}
 		this.retries.clear(player.guildId);
-		const entry: TrackLyrics = { key, player, attempts: 0, cues: [], translation: null, shown: -1, failedEdits: 0 };
+		const entry: TrackLyrics = { key, player, attempts: 0, cues: [], translation: null, shown: -1, settled: false, failedEdits: 0 };
 		this.tracks.set(player.guildId, entry);
 		this.enqueue(entry);
 	}
@@ -82,6 +86,15 @@ export class PanelLyrics implements Stoppable {
 		if (!entry) return null;
 		entry.shown = this.cueNow(entry, player);
 		return lyricFrame(entry.cues, entry.shown, entry.translation);
+	}
+
+	/** 가사가 없을 때 찾는 중인지 없는 것인지 알려줘요. */
+	public slot(player: CustomPlayer): LyricSlot {
+		const frame = this.frame(player);
+		if (frame) return frame;
+		const track = lyricTrackOf(player);
+		const entry = this.tracks.get(player.guildId);
+		return track && entry?.key === trackKey(track) && !entry.settled && !changesSpeed(player) ? 'searching' : 'missing';
 	}
 
 	/** 다음 묶음으로 넘길 때까지 남은 시간. 지금 묶음이 아직 화면에 없으면 0, 가사가 없거나 멈췄거나 쉬는 중이면 null. */
@@ -182,16 +195,30 @@ export class PanelLyrics implements Stoppable {
 			);
 			if (this.isCurrent(entry)) this.accept(entry, result);
 		} catch (error) {
-			if (!this.isCurrent(entry) || isLyricsNotFound(error)) return;
+			if (!this.isCurrent(entry)) return;
+			if (isLyricsNotFound(error)) {
+				this.settleMissing(entry);
+				return;
+			}
 			this.deps.logger.debug(`Panel lyrics lookup failed (guild ${guildId}, attempt ${entry.attempts}):`, error);
 			if (entry.attempts < MAX_FETCH_ATTEMPTS) this.retries.set(guildId, () => this.enqueue(entry), RETRY_AFTER_MS);
+			else this.settleMissing(entry);
 		}
+	}
+
+	private settleMissing(entry: TrackLyrics): void {
+		entry.settled = true;
+		this.deps.onMissing?.(entry.player);
 	}
 
 	private accept(entry: TrackLyrics, result: LyricsResult | undefined): void {
 		// 길이가 어긋난 가사는 줄이 밀려서 보여주지 않아요.
 		const lines = result?.timing === 'exact' ? parseLiveLines(result.syncedLyrics) : null;
-		if (!lines) return;
+		if (!lines) {
+			this.settleMissing(entry);
+			return;
+		}
+		entry.settled = true;
 		entry.cues = buildLyricCues(lines);
 		const translated = result?.translation?.status === 'ready' ? result.translation.lines : null;
 		entry.translation = translated && Object.keys(translated).length > 0 ? translated : null;

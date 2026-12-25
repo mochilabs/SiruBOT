@@ -58,6 +58,8 @@ export class CustomPlayer extends Player {
 	/** ISRC로 확인된 곡명과 가수예요. 다른 곡으로 넘어가면 identifier가 달라서 쓰지 않아요. */
 	public verifiedNames: (TrackNames & { identifier: string }) | null = null;
 	public filterState: PlayerFilterState = emptyFilterState();
+	/** 일반 패널에도 실시간 가사를 보여줘요. 재생이 끝나면 다시 꺼져요. */
+	public cardLyrics = false;
 	public consecutiveErrors: number = 0;
 	public transitionState: TransitionState = {
 		stopByCommand: false,

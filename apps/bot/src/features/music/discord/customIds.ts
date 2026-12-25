@@ -1,6 +1,10 @@
 import { REPEAT_MODES } from '@sirubot/utils/guildSettingsContract';
 import { defineCustomId, field } from '../../../lib/customId.ts';
 
+/** 플레이어의 더 보기에서 여는 화면이에요. */
+export const PLAYER_SCREENS = ['lyrics', 'save', 'recommend', 'recent', 'filter', 'volume', 'seek'] as const;
+export type PlayerScreen = (typeof PLAYER_SCREENS)[number];
+
 export const controllerId = defineCustomId({
 	namespace: 'controller',
 	version: 1,
@@ -22,6 +26,7 @@ export const controllerId = defineCustomId({
 		favorite: {},
 		queueView: {},
 		more: {},
+		morePick: { choice: field.oneOf([...PLAYER_SCREENS, 'shuffle', 'repeat', 'autoplay', 'liveLyrics'] as const) },
 		seekForm: {},
 		seekTime: {},
 		volumeForm: {},

@@ -111,7 +111,10 @@ export class PlayerNotifier implements Stoppable {
 			? new PanelLyrics({
 					logger: this.logger,
 					search: (track, options) => this.deps.dataApi.searchLyricsForTrack(track, options),
-					onReady: (player) => this.updateController(player)
+					onReady: (player) => this.updateController(player),
+					onMissing: (player) => {
+						if (player.cardLyrics) this.updateController(player);
+					}
 				})
 			: null;
 	}
@@ -280,8 +283,15 @@ export class PlayerNotifier implements Stoppable {
 	}
 
 	/** 이 채널의 고정 패널이 실시간 가사를 보여주는지. 같은 채널에서 가사를 또 흘려보내면 수정 제한을 나눠 써요. */
+	/** 환경 변수로 실시간 가사를 꺼 두면 false예요. */
+	public get canShowLyrics(): boolean {
+		return this.panelLyrics !== null;
+	}
+
 	public async showsLyricsIn(guildId: string, channelId: string): Promise<boolean> {
 		if (!this.panelLyrics) return false;
+		const player = this.deps.audio?.getPlayer?.(guildId) as CustomPlayer | undefined;
+		if (player?.cardLyrics && player.textChannelId === channelId) return true;
 		const guild = await this.getControllerOptions(guildId);
 		return Boolean(guild?.panelLyrics) && guild?.panelChannelId === channelId;
 	}
@@ -305,7 +315,7 @@ export class PlayerNotifier implements Stoppable {
 
 	private async render(player: CustomPlayer, options: ControllerOptions, channelId: string | null, edit?: EditIntent): Promise<RenderedView> {
 		const pinned = channelId !== null && channelId === options.panelChannelId;
-		const lyrics = pinned && options.panelLyrics ? this.panelLyrics : null;
+		const lyrics = (pinned ? options.panelLyrics : player.cardLyrics) ? this.panelLyrics : null;
 		if (lyrics) lyrics.sync(player);
 		else this.panelLyrics?.drop(player.guildId);
 
@@ -315,9 +325,11 @@ export class PlayerNotifier implements Stoppable {
 			// 지금 그리는 화면에 기다리던 부탁이 모두 담겨요.
 			if (edit) this.absorbPending(player, edit);
 			if (this.panelLyrics) state = { key: stateKey(player), positionMs: player.position, at: Date.now() };
-			const frame = lyrics?.frame(player) ?? null;
+			if (!lyrics) return null;
+			const slot = lyrics.slot(player);
+			const frame = typeof slot === 'string' ? null : slot;
 			cue = frame?.cue ?? null;
-			return frame;
+			return pinned ? frame : slot;
 		});
 		return { components, pinned, cue, state };
 	}
@@ -481,6 +493,7 @@ export class PlayerNotifier implements Stoppable {
 			if (
 				!edit.force &&
 				!options.enableController &&
+				!player.cardLyrics &&
 				!(player.textChannelId && (await isPinnedPanelChannel(this.deps, player.guildId, player.textChannelId)))
 			) {
 				return;
@@ -496,7 +509,7 @@ export class PlayerNotifier implements Stoppable {
 				return;
 			}
 			if (message.editable) {
-				if (edit.automatic && view.pinned && !this.mayEditAutomatically(player)) {
+				if (edit.automatic && (view.pinned || player.cardLyrics) && !this.mayEditAutomatically(player)) {
 					// 몫이 없어 건너뛴 묶음을 바로 다시 부탁하면 끝없이 돌아요.
 					if (hasListeners(this.deps.client, player)) this.screenOf(player).cue = view.cue;
 					this.armLyrics(player);

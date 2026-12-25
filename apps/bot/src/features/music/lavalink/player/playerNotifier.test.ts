@@ -718,6 +718,28 @@ describe('고정 패널 실시간 가사', () => {
 		expect(await setup().showsLyricsIn('guild', 'elsewhere')).toBe(false);
 	});
 
+	it('일반 채널에서도 실시간 가사를 켜면 카드 안에서 흐르고, 끄면 멈춰요', async () => {
+		mocks.guild.mockResolvedValue({ enableController: true, volume: 10, panelChannelId: 'elsewhere', panelLyrics: false });
+		const { current } = playing();
+		const notifier = setup({ over: { audio: { getPlayer: () => current } } });
+		await notifier.sendController(current);
+		expect(search).not.toHaveBeenCalled();
+
+		current.cardLyrics = true;
+		notifier.updateController(current);
+		await run(notifier, current, 20_000);
+		expect(shown().map((view) => view.lyric)).toEqual(expect.arrayContaining(['줄 0', '줄 1', '줄 2']));
+		expect(await notifier.showsLyricsIn('guild', 'channel')).toBe(true);
+
+		current.cardLyrics = false;
+		notifier.updateController(current);
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(shown().at(-1)?.lyric).toBeUndefined();
+		mocks.edits.mockClear();
+		await vi.advanceTimersByTimeAsync(8_000);
+		expect(mocks.edits).not.toHaveBeenCalled();
+	});
+
 	it('길이가 어긋난 가사는 패널에 나오지 않아요', async () => {
 		search.mockResolvedValue(answer(lrc([4_000, 10_000]), { timing: 'near' }));
 		const notifier = setup();

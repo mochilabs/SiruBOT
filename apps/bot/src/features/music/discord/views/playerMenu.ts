@@ -1,53 +1,81 @@
-import { emoji, type AppEmojiFallbackKey } from '@sirubot/utils';
+import { addSeparator, createContainer, emoji, type AppEmojiFallbackKey } from '@sirubot/utils';
 import {
 	ActionRowBuilder,
+	ButtonBuilder,
+	ButtonStyle,
 	ModalBuilder,
 	StringSelectMenuBuilder,
 	StringSelectMenuOptionBuilder,
 	TextInputBuilder,
 	TextInputStyle,
+	type ContainerBuilder,
 	type ModalActionRowComponentBuilder
 } from 'discord.js';
 import type { RepeatMode } from 'lavalink-client';
-import { controllerId } from '../customIds.ts';
+import { controllerId, PLAYER_SCREENS, type PlayerScreen } from '../customIds.ts';
+import { autoplayEmoji } from './related.ts';
+import { repeatEmoji } from './repeat.ts';
 
-/** inline은 고정 패널에서 버튼으로 나와 있는 일이에요. 버튼이 한 줄뿐인 일반 패널에서만 메뉴에 넣어요. */
-const PLAYER_MENU = [
-	{ value: 'lyrics', label: '가사', icon: 'mic' },
-	{ value: 'favorite', label: '즐겨찾기에 담기', icon: 'heart', inline: true },
-	{ value: 'save', label: '플레이리스트에 담기', icon: 'inbox_tray' },
-	{ value: 'shuffle', label: '대기열 섞기', icon: 'shuffle', inline: true },
-	{ value: 'autoplay', label: '추천 곡 자동재생 켜기', icon: 'autoplay', inline: true },
-	{ value: 'repeat:queue', label: '전체 곡 반복', icon: 'repeat', inline: true },
-	{ value: 'repeat:track', label: '한 곡 반복', icon: 'repeat_one', inline: true },
-	{ value: 'repeat:off', label: '반복 끄기', icon: 'repeat_off', inline: true },
-	{ value: 'recommend', label: '추천 곡', icon: 'sparkle' },
-	{ value: 'recent', label: '최근 들은 곡', icon: 'clock' },
-	{ value: 'filter', label: '음색과 필터', icon: 'spectrum' },
-	{ value: 'volume', label: '볼륨 직접 쓰기', icon: 'volume_up' },
-	{ value: 'seek', label: '시간 이동', icon: 'arrow_forward' }
-] as const satisfies readonly { value: string; label: string; icon: AppEmojiFallbackKey; inline?: boolean }[];
+const SCREENS = {
+	lyrics: { label: '가사', icon: 'mic' },
+	save: { label: '담기', icon: 'inbox_tray' },
+	recommend: { label: '추천 곡', icon: 'sparkle' },
+	recent: { label: '최근 곡', icon: 'clock' },
+	filter: { label: '필터', icon: 'spectrum' },
+	volume: { label: '볼륨', icon: 'volume_up' },
+	seek: { label: '시간 이동', icon: 'arrow_forward' }
+} as const satisfies Record<PlayerScreen, { label: string; icon: AppEmojiFallbackKey }>;
 
-export type PlayerMenuChoice = (typeof PLAYER_MENU)[number]['value'];
+export const isPlayerScreen = (value: string | undefined): value is PlayerScreen => PLAYER_SCREENS.some((screen) => screen === value);
 
-export const isPlayerMenuChoice = (value: string | undefined): value is PlayerMenuChoice => PLAYER_MENU.some((item) => item.value === value);
-
-export interface PlayerMenuState {
-	pinned: boolean;
-	canShuffle: boolean;
-	autoplay: boolean;
-	repeatMode: RepeatMode;
-}
-
-export function playerMenuRow({ pinned, canShuffle, autoplay, repeatMode }: PlayerMenuState): ActionRowBuilder<StringSelectMenuBuilder> {
-	const useless = new Set<PlayerMenuChoice>([`repeat:${repeatMode}`, ...(canShuffle ? [] : ['shuffle' as const])]);
-	const items = PLAYER_MENU.filter((item) => !('inline' in item) || (!pinned && !useless.has(item.value)));
-	const labelOf = (item: (typeof PLAYER_MENU)[number]) => (item.value === 'autoplay' && autoplay ? '추천 곡 자동재생 끄기' : item.label);
+/** 고정 패널에 늘 떠 있는 메뉴예요. */
+export function playerMenuRow(): ActionRowBuilder<StringSelectMenuBuilder> {
 	const menu = new StringSelectMenuBuilder()
 		.setCustomId(controllerId.encode('more'))
 		.setPlaceholder('더 보기')
-		.addOptions(items.map((item) => new StringSelectMenuOptionBuilder().setValue(item.value).setLabel(labelOf(item)).setEmoji(emoji(item.icon))));
+		.addOptions(
+			PLAYER_SCREENS.map((screen) =>
+				new StringSelectMenuOptionBuilder().setValue(screen).setLabel(SCREENS[screen].label).setEmoji(emoji(SCREENS[screen].icon))
+			)
+		);
 	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
+}
+
+export interface MorePanelState {
+	canShuffle: boolean;
+	autoplay: boolean;
+	repeatMode: RepeatMode;
+	/** 실시간 가사를 쓸 수 없는 봇이면 null이고, 버튼을 넣지 않아요. */
+	liveLyrics: boolean | null;
+}
+
+const REPEAT_LABELS: Record<RepeatMode, string> = { off: '반복 꺼짐', queue: '전체 곡 반복', track: '한 곡 반복' };
+
+/** 일반 패널의 더 보기 버튼이 여는, 나만 보이는 화면이에요. 한 줄은 휴대폰에서 넘치지 않는 만큼만 넣어요. */
+export function morePanel({ canShuffle, autoplay, repeatMode, liveLyrics }: MorePanelState): ContainerBuilder {
+	const button = (choice: PlayerScreen | 'shuffle' | 'repeat' | 'autoplay' | 'liveLyrics', label: string, icon: string) =>
+		new ButtonBuilder().setCustomId(controllerId.encode('morePick', { choice })).setLabel(label).setEmoji(icon).setStyle(ButtonStyle.Secondary);
+	const open = (screen: PlayerScreen) => button(screen, SCREENS[screen].label, emoji(SCREENS[screen].icon));
+	const row = (...buttons: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
+
+	const container = createContainer()
+		.addTextDisplayComponents((text) => text.setContent(`### ${emoji('tools')} 더 보기`))
+		.addActionRowComponents(
+			row(open('lyrics'), open('save'), open('recommend')),
+			row(open('volume'), open('filter'), open('recent')),
+			row(open('seek'), button('shuffle', '섞기', emoji('shuffle')).setDisabled(!canShuffle))
+		);
+	addSeparator(container);
+	container.addActionRowComponents(
+		row(
+			button('repeat', REPEAT_LABELS[repeatMode], repeatEmoji(repeatMode)),
+			button('autoplay', autoplay ? '자동재생 켜짐' : '자동재생 꺼짐', autoplayEmoji(autoplay))
+		)
+	);
+	if (liveLyrics !== null) {
+		container.addActionRowComponents(row(button('liveLyrics', liveLyrics ? '실시간 가사 켜짐' : '실시간 가사 꺼짐', emoji('music_notes'))));
+	}
+	return container;
 }
 
 const inputRow = (input: TextInputBuilder) => new ActionRowBuilder<ModalActionRowComponentBuilder>().addComponents(input);
