@@ -481,11 +481,13 @@ describe('resume whose player list could not be fetched', () => {
 describe('resume of a saved player after a bot restart', () => {
 	afterEach(() => vi.restoreAllMocks());
 
-	async function resumeWith(serverTrack: Track, queue: { current: Track; tracks: Track[] }) {
-		const { manager, node, engine, queueStore, saved } = setup();
+	async function resumeWith(serverTrack: Track, queue: { current: Track; tracks: Track[] }, voiceLost?: { occupied: boolean }) {
+		const { manager, node, engine, queueStore, saved, sends } = setup();
+		const destroyPlayer = vi.spyOn(node, 'destroyPlayer').mockResolvedValue(undefined as never);
+		const discard = vi.spyOn(engine, 'discardSavedPlayer').mockResolvedValue();
+		vi.spyOn(engine, 'isVoiceChannelOccupied').mockResolvedValue(voiceLost?.occupied ?? false);
 		await queueStore.set(GUILD_ID, { ...queue, previous: [] });
 		Object.assign(container.mixerService, { ensureMixerFilter: vi.fn(async () => undefined), getState: vi.fn(async () => null) });
-		Object.assign(container, { redisStore: { getQueueStore: () => ({ get: async () => queueStore.get(GUILD_ID) }) } });
 		const lavalinkPlayer = {
 			guildId: GUILD_ID,
 			track: serverTrack,
@@ -493,10 +495,19 @@ describe('resume of a saved player after a bot restart', () => {
 			paused: false,
 			voice: { token: 'test', endpoint: 'localhost', sessionId: 'discord-session' },
 			filters: {},
-			state: { time: Date.now(), position: 30_000, connected: true, ping: 1 }
+			state: { time: Date.now(), position: 30_000, connected: !voiceLost, ping: 1 }
 		};
-		await engine.resumeSinglePlayer(node, lavalinkPlayer as never, { get: vi.fn(async () => saved) } as never, Date.now());
-		const restored = manager.getPlayer(GUILD_ID)!.queue;
+		const playerSaver = { get: vi.fn(async () => saved), delete: vi.fn() };
+		Object.assign(container, {
+			redisStore: { getQueueStore: () => ({ get: async () => queueStore.get(GUILD_ID) }), getPlayerSaver: () => playerSaver }
+		});
+		const resumed = { resumed: true, sessionId: 'fresh-session', op: 'ready' } as const;
+		await engine.handleResumedPlayers(node, resumed, [lavalinkPlayer as never]);
+		const player = manager.getPlayer(GUILD_ID);
+		if (!player) return { gone: true, destroyed: destroyPlayer.mock.calls.length, discarded: discard.mock.calls.length };
+		expect(player.position).toBeGreaterThanOrEqual(30_000);
+		expect(sends.map((send) => send.channelId)).toEqual([VOICE_ID]);
+		const restored = player.queue;
 		return {
 			current: restored.current?.info.identifier,
 			tracks: restored.tracks.map((entry) => entry.info?.identifier),
@@ -525,6 +536,22 @@ describe('resume of a saved player after a bot restart', () => {
 			current: 'c',
 			tracks: ['b', 'd'],
 			previous: ['a']
+		});
+	});
+
+	it('rejoins and keeps the position when voice dropped while the bot was away', async () => {
+		await expect(resumeWith(track('a'), { current: track('a'), tracks: [track('b')] }, { occupied: true })).resolves.toEqual({
+			current: 'a',
+			tracks: ['b'],
+			previous: []
+		});
+	});
+
+	it('removes the player when voice dropped and nobody is in the channel', async () => {
+		await expect(resumeWith(track('a'), { current: track('a'), tracks: [] }, { occupied: false })).resolves.toEqual({
+			gone: true,
+			destroyed: 1,
+			discarded: 1
 		});
 	});
 });

@@ -94,6 +94,8 @@ To rotate the signing key without dropping messages, change all three apps at ea
 
 Session save happens before Redis disconnects on purpose: changing the bot's order loses player sessions across a restart.
 
+Music keeps playing while the bot restarts. The bot leaves its Lavalink players alone and closes the gateway with a resumable code, so it stays in its voice channels. The next process has 90 s to take the players over (`RESUME_TIMEOUT_SECONDS`); Discord drops the voice state after about 90 to 120 s. After that, songs are restored from Redis at the estimated position if someone is still in the channel. A bot that is stopped for good therefore stays in the voice channel for up to about two minutes.
+
 bot, data-api and notifier limit each step and stop after `SHUTDOWN_TIMEOUT_MS` in total (default 9 s, just under Docker's default `stop_grace_period` of 10 s). Keep it below the service's `stop_grace_period`: raise both together to give work in progress more time.
 
 ## What the in-memory fallback means
