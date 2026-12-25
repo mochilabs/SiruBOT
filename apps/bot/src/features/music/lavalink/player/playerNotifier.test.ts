@@ -38,10 +38,12 @@ vi.mock('../../discord/views/controller.ts', () => ({
 		const snapshot = {
 			track: player.queue.current?.info.identifier,
 			paused: player.paused,
-			second: Math.floor(player.position / 1000),
+			clock: `-# ${Math.floor(player.position / 1000)} ■□`,
 			volume,
 			lyric: lyric?.current.join('\n')
 		};
+		// 초는 진행 줄에만 적혀서, 따로 꺼내 보는 값은 화면 비교에 들어가지 않게 숨겨요.
+		Object.defineProperty(snapshot, 'second', { value: Math.floor(player.position / 1000) });
 		return { toJSON: () => snapshot };
 	}
 }));
@@ -166,10 +168,37 @@ describe('non-blocking player notifications', () => {
 		notifier.onPlayerUpdate(current);
 		await vi.advanceTimersByTimeAsync(300);
 		expect(mocks.edits).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(4_700);
+		notifier.onPlayerUpdate(current);
+		await vi.advanceTimersByTimeAsync(300);
+		expect(mocks.edits).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(3_700);
 		notifier.onPlayerUpdate(current);
 		await vi.advanceTimersByTimeAsync(300);
 		expect(mocks.edits).toHaveBeenCalledTimes(1);
+	});
+
+	it('따로 도착한 급하지 않은 변화는 쌓아서 한 번에, 급한 변화가 있으면 거기에 실어요', async () => {
+		vi.useFakeTimers();
+		const notifier = new PlayerNotifier(deps);
+		const current = player();
+		await notifier.sendController(current);
+		for (const identifier of ['b', 'c', 'd']) {
+			Object.assign(current.queue, { current: { info: { identifier } } });
+			notifier.updateSoon(current);
+			await vi.advanceTimersByTimeAsync(500);
+		}
+		expect(mocks.edits).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(3_000);
+		expect(mocks.edits).toHaveBeenCalledTimes(1);
+
+		Object.assign(current.queue, { current: { info: { identifier: 'e' } } });
+		notifier.updateSoon(current);
+		notifier.updateController(current);
+		await vi.advanceTimersByTimeAsync(200);
+		expect(mocks.edits).toHaveBeenCalledTimes(2);
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(mocks.edits).toHaveBeenCalledTimes(2);
 	});
 
 	it('버튼으로 다시 그릴 때는 화면이 같거나 자동 패널이 꺼져 있어도 고쳐요', async () => {
@@ -189,12 +218,26 @@ describe('non-blocking player notifications', () => {
 		await notifier.redraw(current, current.controller!);
 		expect(mocks.edits).toHaveBeenCalledTimes(1);
 		for (let i = 0; i < 4; i++) {
-			await vi.advanceTimersByTimeAsync(200);
+			await vi.advanceTimersByTimeAsync(100);
 			await notifier.redraw(current, current.controller!);
 		}
 		expect(mocks.edits).toHaveBeenCalledTimes(1);
 		await vi.advanceTimersByTimeAsync(5_000);
 		expect(mocks.edits).toHaveBeenCalledTimes(2);
+	});
+
+	it('버튼을 오래 연타해도 디스코드가 받는 만큼만 고쳐요', async () => {
+		vi.useFakeTimers();
+		const notifier = new PlayerNotifier(deps);
+		const current = player();
+		await notifier.sendController(current);
+		for (let i = 0; i < 50; i++) {
+			await notifier.redraw(current, current.controller!);
+			await vi.advanceTimersByTimeAsync(200);
+		}
+		// 처음 네 번과, 10초 동안 1.1초에 한 번씩이에요.
+		expect(mocks.edits.mock.calls.length).toBeLessThanOrEqual(14);
+		expect(mocks.edits.mock.calls.length).toBeGreaterThan(9);
 	});
 
 	it('버튼이 다시 그리면 기다리던 수정은 따로 보내지 않아요', async () => {
@@ -615,7 +658,7 @@ describe('고정 패널 실시간 가사', () => {
 	});
 
 	it.each([
-		['느린 노래', 6_500, 48],
+		['느린 노래', 6_500, 32],
 		['보통 노래', 4_000, 55],
 		['빠른 랩', 1_500, 65]
 	])('%s에서도 자동 수정은 어떤 5초에도 2번 이하예요', async (_name, gap, limit) => {
@@ -634,7 +677,23 @@ describe('고정 패널 실시간 가사', () => {
 		await run(notifier, current, SONG_MS - 10_000);
 		for (let i = 2; i < times.length; i++) expect(times[i]! - times[i - 2]!).toBeGreaterThanOrEqual(5_000);
 		expect(times.length).toBeLessThanOrEqual(limit);
-		expect(times.length).toBeGreaterThan(30);
+		expect(times.length).toBeGreaterThan(24);
+	});
+
+	it('갱신을 부탁받아도 달라진 게 시간뿐이면 고치지 않고, 시간을 옮겼으면 고쳐요', async () => {
+		search.mockResolvedValue(answer(lrc([100_000])));
+		const notifier = setup();
+		const { current, seek } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(3_000);
+		mocks.edits.mockClear();
+		notifier.updateController(current);
+		await vi.advanceTimersByTimeAsync(500);
+		expect(mocks.edits).not.toHaveBeenCalled();
+		seek(60_000);
+		notifier.updateController(current);
+		await vi.advanceTimersByTimeAsync(500);
+		expect(shown().map((view) => view.second)).toEqual([60]);
 	});
 
 	it('웹이나 명령어로 시간을 옮기거나 볼륨을 바꾸면 방금 고쳤어도 다음 5초 갱신에 맞춰요', async () => {

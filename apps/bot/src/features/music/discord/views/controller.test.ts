@@ -9,6 +9,7 @@ import { autoplayEmoji } from './related.ts';
 import { repeatEmoji } from './repeat.ts';
 import { helpId } from '../../../../lib/helpId.ts';
 import { controllerId } from '../customIds.ts';
+import { withoutClock } from '../../lavalink/player/panelEditPlan.ts';
 
 const mocks = vi.hoisted(() => ({
 	queued: vi.fn(),
@@ -378,6 +379,12 @@ describe('controllerView 라벨·타이틀', () => {
 	it('진행 바 왼쪽에 지금 시간, 오른쪽에 곡 시간을 둔다', () => {
 		const texts = collectTexts(controllerJson());
 		expect(texts.some((text) => text.includes('00:30 ■□□□□ 03:00'))).toBe(true);
+	});
+
+	it('시간만 흐른 화면은 시간을 빼면 같고, 볼륨이 바뀌면 달라요', () => {
+		const screen = (over: Record<string, unknown>) => withoutClock(JSON.stringify(controllerJson({ player: player(over) })));
+		expect(screen({ position: 90_000 })).toBe(screen({ position: 30_000 }));
+		expect(screen({ paused: true })).not.toBe(screen({}));
 	});
 
 	it('볼륨은 진행 시간 옆에, 대기열 곡 수는 버튼에 보여요', () => {

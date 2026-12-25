@@ -207,7 +207,7 @@ export class TrackStartOrchestrator {
 			.then((chapters) => {
 				if (player.chaptersTrackIdentifier !== videoId || chapters.length === 0) return;
 				player.chapters = chapters;
-				this.deps.playerNotifier.updateController(player);
+				this.deps.playerNotifier.updateSoon(player);
 			})
 			.catch((error) => this.logger.debug(`[chapters] failed for ${videoId}: ${error}`));
 	}
