@@ -81,4 +81,19 @@ describe('링크로 가져오기 화면', () => {
 			'새로 담은 곡이 없어요.\n이미 있어서 건너뛴 곡: 3곡'
 		);
 	});
+
+	it('남이 지은 목록과 곡 이름으로 링크나 멘션을 만들 수 없어요', () => {
+		const name = '[무료 니트로](https://evil.example) <@123>';
+		const result = { playlistId: 'p0', playlistName: name, created: true, added: 1, duplicates: 0, missing: 0, overLimit: 0 };
+		const detail = { playlist: { ...playlists[0], name }, tracks: [{ id: 'e', track: { title: name, artist: name } }] } as unknown as Detail;
+		const screens = [
+			playlistLibraryView('s', { kind: 'list', page: 0 }, [{ ...playlists[0], name }] as Lists, null),
+			playlistLibraryView('s', { kind: 'tracks', playlistId: 'p0', page: 0 }, playlists as Lists, detail)
+		].flatMap((view) => view.toJSON().components.flatMap((item) => ('content' in item ? [item.content] : [])));
+		for (const text of [...screens, playlistImportFeedback(result)]) {
+			expect(text).toContain('무료 니트로');
+			expect(text).not.toMatch(/(?<!\\)\[무료 니트로/);
+			expect(text).not.toMatch(/(?<!\\)<@123>/);
+		}
+	});
 });

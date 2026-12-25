@@ -122,21 +122,20 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 	async function handleImport(button: ButtonInteraction<'cached'>, session: ComponentSession, playlistId?: string) {
 		const submitted = await askForm(button, (formId) => playlistImportModal(formId, playlistId !== undefined));
 		if (!submitted) return;
-		// The list can close while a long import runs, so the outcome then goes out as its own message.
-		const report = (text: string) =>
-			session.settled
-				? submitted.followUp({ components: [notice(text)], flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] })
-				: show(text);
+		let outcome: string;
 		try {
-			if (!session.settled) await show(`${emoji('hourglass')} 플레이리스트를 가져오고 있어요. 곡이 많으면 조금 걸려요.`);
+			if (!session.settled) await show(`${emoji('hourglass')} 플레이리스트를 가져오고 있어요. 곡이 많으면 조금 걸려요.`).catch(() => null);
 			const link = submitted.fields.getTextInputValue(libraryId.encode('formValue'));
 			const result = await container.playlistImport.importLink({ userId: interaction.user.id, link, ...(playlistId ? { playlistId } : {}) });
 			state = { kind: 'tracks', playlistId: result.playlistId, page: 0 };
-			await report(playlistImportFeedback(result));
+			outcome = playlistImportFeedback(result);
 		} catch (error) {
 			const message = playlistErrorMessage(error, '플레이리스트를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.');
-			await report(`${emoji('error')} ${stripCustomEmoji(message)}`);
+			outcome = `${emoji('error')} ${stripCustomEmoji(message)}`;
 		}
+		// The panel can close or disappear while a long import runs, so the outcome then goes out as its own message.
+		const shown = !session.settled && (await show(outcome).catch(() => null));
+		if (!shown) await submitted.followUp({ components: [notice(outcome)], flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] });
 	}
 
 	async function handleModal(button: ButtonInteraction<'cached'>, session: ComponentSession, create: boolean, playlistId?: string) {

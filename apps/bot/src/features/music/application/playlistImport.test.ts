@@ -242,6 +242,16 @@ describe('uniquePlaylistName', () => {
 		expect(first).toBe('가'.repeat(50));
 		expect(uniquePlaylistName(long, new Set([first]))).toBe(`${'가'.repeat(48)} 2`);
 	});
+
+	it('대시보드 입력 칸처럼 UTF-16 길이로 50자를 세고 이모지를 반으로 자르지 않아요', () => {
+		const name = uniquePlaylistName(`a${'🎵'.repeat(40)}`, new Set());
+		expect(name).toBe(`a${'🎵'.repeat(24)}`);
+		expect(uniquePlaylistName('🎵'.repeat(40), new Set(['🎵'.repeat(25)]))).toBe(`${'🎵'.repeat(24)} 2`);
+	});
+
+	it.each(['\u3164', '\u200b\u200b', '\u2800 \u2800'])('눈에 보이는 글자가 없는 이름은 기본 이름으로 바꿔요', (name) => {
+		expect(uniquePlaylistName(name, new Set())).toBe('가져온 플레이리스트');
+	});
 });
 
 describe('음악 서버에서 불러오기', () => {
@@ -287,6 +297,13 @@ describe('음악 서버에서 불러오기', () => {
 		await expect(imports(audioService(node(['youtube']))).importLink({ userId: '1', link: YOUTUBE })).rejects.toMatchObject({
 			kind: 'unavailable',
 			userMessage: expect.stringContaining('제때 불러오지 못했어요')
+		});
+	});
+
+	it('서버가 오류 응답을 주면 빈 목록이 아니라 불러오기 실패로 안내해요', async () => {
+		request.mockResolvedValue({ status: 500, error: 'Internal Server Error', path: '/v4/loadtracks' });
+		await expect(imports(audioService(node(['youtube']))).importLink({ userId: '1', link: YOUTUBE })).rejects.toMatchObject({
+			kind: 'unavailable'
 		});
 	});
 

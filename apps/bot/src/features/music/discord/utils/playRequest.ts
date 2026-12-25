@@ -1,7 +1,8 @@
 import { container } from '@sapphire/framework';
 import { emoji, PLAYER_WEB_CODE_SEARCH_EMPTY } from '@sirubot/utils';
-import { MessageFlags, escapeMarkdown, type Message, type RepliableInteraction } from 'discord.js';
+import { MessageFlags, type Message, type RepliableInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
+import { escapeText } from '../../../../lib/escapeText.ts';
 import { notice } from '../../../../lib/notice.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 import { actorFromMember } from '../../application/actor.ts';
@@ -17,6 +18,9 @@ export interface PlayRequest {
 	query: string;
 	platform?: PlaySearchPlatform;
 }
+
+/** Songs load five at a time, so an imported list of hundreds would stay silent for minutes. */
+const MAX_TRACKS_LOADED_BEFORE_REPLY = 100;
 
 const V2 = { flags: [MessageFlags.IsComponentsV2] as const, allowedMentions: { parse: [] } };
 
@@ -82,8 +86,11 @@ async function playSavedPlaylist(interaction: RepliableInteraction<'cached'>, qu
 	const playlist = playlistId ? await container.playlistService.getPlaylistById(interaction.user.id, playlistId) : null;
 	if (!playlist) return false;
 	const { tracks } = await container.playlistService.getPlaylistTracks(interaction.user.id, playlist.name);
-	const feedback = await container.playlistPlayback.playSavedTracks(interaction, tracks);
-	await interaction.editReply({ components: [notice(`### ${emoji('folder')} ${escapeMarkdown(playlist.name)}\n${feedback}`)], ...V2 });
+	const feedback =
+		tracks.length > MAX_TRACKS_LOADED_BEFORE_REPLY
+			? (await container.playlistPlayback.playSavedTracksProgressive(interaction, tracks)).message
+			: await container.playlistPlayback.playSavedTracks(interaction, tracks);
+	await interaction.editReply({ components: [notice(`### ${emoji('folder')} ${escapeText(playlist.name)}\n${feedback}`)], ...V2 });
 	return true;
 }
 

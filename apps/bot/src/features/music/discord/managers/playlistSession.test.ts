@@ -117,4 +117,16 @@ describe('링크로 가져오기', () => {
 		expect(shown(followUp)).toContain('3곡을 담았어요');
 		expect(shown(editReply)).toContain('가져오고 있어요');
 	});
+
+	it('가져온 뒤 화면을 못 고치면 실패라고 하지 않고 결과를 따로 보내요', async () => {
+		followUp.mockClear();
+		importLink.mockImplementation(async () => {
+			editReply.mockRejectedValueOnce(new Error('Unknown Message'));
+			return RESULT;
+		});
+		await collect(press(await open()));
+		expect(followUp).toHaveBeenCalledOnce();
+		expect(shown(followUp)).toContain('3곡을 담았어요');
+		expect(shown(editReply)).not.toContain('가져오지 못했어요');
+	});
 });

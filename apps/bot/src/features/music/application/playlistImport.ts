@@ -74,10 +74,18 @@ function toTrackRow(track: TrackInfoSource): TrackRow | null {
 	return { ...data, duration: data.duration > 0 && data.duration <= INT4_MAX ? Math.round(data.duration) : 0 };
 }
 
-const cut = (text: string, length: number) => [...text].slice(0, length).join('').trim();
+const VISIBLE_CHARACTER = /[^\s\p{Cc}\p{Cf}\u115F\u1160\u2800\u3164\uFFA0]/u;
+
+/** Counts UTF-16 units like the dashboard's input, and never leaves half an emoji. */
+const cut = (text: string, length: number) =>
+	text
+		.slice(0, length)
+		.replace(/[\uD800-\uDBFF]$/, '')
+		.trim();
 
 export function uniquePlaylistName(sourceName: string, taken: ReadonlySet<string>): string {
-	const base = cut(sourceName.replace(/\s+/g, ' ').trim(), NAME_MAX_LENGTH) || DEFAULT_NAME;
+	const shortened = cut(sourceName.replace(/\s+/g, ' ').trim(), NAME_MAX_LENGTH);
+	const base = VISIBLE_CHARACTER.test(shortened) ? shortened : DEFAULT_NAME;
 	const free = (name: string) => name !== FAVORITES_PLAYLIST_NAME && !taken.has(name);
 	if (free(base)) return base;
 	for (let number = 2; ; number++) {

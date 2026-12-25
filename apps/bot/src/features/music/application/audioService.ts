@@ -199,8 +199,13 @@ export class AudioService {
 				throw new AppError('unavailable', PLAYLIST_IMPORT_MESSAGES.loadFailed(), { cause: error });
 			})) as RawPlaylistLoad | undefined;
 
-		if (raw?.loadType !== 'playlist') {
-			if (raw?.loadType === 'error') this.deps.logger.warn(`[audio] 플레이리스트를 읽지 못했어요 (${link.source} ${link.kind})`);
+		// `node.request` does not reject on a 4xx or 5xx answer; its body just has no loadType.
+		if (!raw?.loadType) {
+			this.deps.logger.warn(`[audio] 플레이리스트 불러오기 실패 (${link.source}): 음악 서버의 오류 응답`);
+			throw new AppError('unavailable', PLAYLIST_IMPORT_MESSAGES.loadFailed());
+		}
+		if (raw.loadType !== 'playlist') {
+			if (raw.loadType === 'error') this.deps.logger.warn(`[audio] 플레이리스트를 읽지 못했어요 (${link.source} ${link.kind})`);
 			return null;
 		}
 		const tracks = raw.data?.tracks ?? [];

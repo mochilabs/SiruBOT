@@ -6,7 +6,6 @@ import {
 	StringSelectMenuBuilder,
 	TextInputBuilder,
 	TextInputStyle,
-	escapeMarkdown,
 	type ModalSubmitInteraction
 } from 'discord.js';
 import { createContainer, emoji } from '@sirubot/utils';
@@ -14,6 +13,7 @@ import { PLAYLIST_IMPORT_LINK_MAX_LENGTH, playlistImportNotes, type PlaylistImpo
 import { libraryId } from '../customIds.ts';
 import { FAVORITES_PLAYLIST_NAME, type PlaylistService } from '../../application/playlistService.ts';
 import { commandCode } from '../../../../lib/commandMention.ts';
+import { escapeText } from '../../../../lib/escapeText.ts';
 import { lineNumber, truncateText } from '../../../../lib/text.ts';
 
 type Playlist = Awaited<ReturnType<PlaylistService['getUserPlaylists']>>[number];
@@ -32,7 +32,7 @@ export type LibraryState =
 export const libraryPageCount = (state: LibraryState, itemCount: number): number =>
 	Math.max(1, Math.ceil(itemCount / (state.kind === 'list' ? LIST_PAGE_SIZE : TRACK_PAGE_SIZE)));
 
-const label = (text: string, limit = 80) => escapeMarkdown(truncateText(text, limit));
+const label = (text: string, limit = 80) => escapeText(truncateText(text, limit));
 type ButtonAction = 'prev' | 'next' | 'create' | 'add' | 'import' | 'home' | 'delete' | 'cancel' | 'confirm' | 'play';
 
 export function playlistLibraryView(id: string, state: LibraryState, playlists: Playlist[], detail: Detail | null, feedback = '') {
