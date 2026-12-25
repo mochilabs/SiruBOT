@@ -239,6 +239,7 @@ export class AudioService {
 			this.deps.getMixerService().isOverlapActive(String(player.guildId)) || customPlayer.transitionState?.preloadConsumedAt != null;
 		const shouldInterruptRelatedCrossfade = !wasIdle && firstIsRelated && inCrossfadeTransition;
 
+		for (const added of [track].flat()) customPlayer.requesters?.remember(added);
 		await player.queue.add(track);
 		const removedRelated = await removeStaleRelatedTracks(this.deps.lavalink, player);
 

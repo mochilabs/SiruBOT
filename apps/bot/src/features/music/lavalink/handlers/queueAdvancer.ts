@@ -5,7 +5,7 @@ import { LavalinkManager, Track, TrackEndEvent, TrackExceptionEvent, TrackStuckE
 import { ILogObj, Logger } from 'tslog';
 import { emoji } from '@sirubot/utils';
 import { getInFlightRelatedFetch } from '../autoPlayRelated.ts';
-import { isTtsClip } from '../requester.ts';
+import { buildServerTrack, isTtsClip } from '../requester.ts';
 import { redactTtsStreamUrls } from '../../../../lib/ttsStreamUrl.ts';
 import { clearPlayerStateTracker, publishPlayerEnded, publishPlayerState } from '../playerStatePublisher.ts';
 import { CustomPlayer, destroyStoppedPlayer } from '../player/customPlayer.ts';
@@ -241,7 +241,7 @@ export class QueueAdvancer {
 		const serverPlayer = player.transitionState.stopByCommand ? null : await player.node.fetchPlayer(String(player.guildId)).catch(() => null);
 		if (serverPlayer && !('status' in serverPlayer) && serverPlayer.track) {
 			this.logger.warn(`[mixer] queueEnd deferred: server still has an active track (guild ${player.guildId}), restoring client state`);
-			const serverTrack = this.lavalinkManager.utils.buildTrack(serverPlayer.track, undefined);
+			const serverTrack = buildServerTrack(this.lavalinkManager, player, serverPlayer.track);
 			player.queue.current = serverTrack as (typeof player.queue)['current'];
 			player.transitionState.lastStartedEncoded = typeof serverTrack.encoded === 'string' ? normalizeTrackEncoded(serverTrack.encoded) : null;
 			if (!serverPlayer.paused) player.playing = true;

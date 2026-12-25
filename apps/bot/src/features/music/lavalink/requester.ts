@@ -1,6 +1,6 @@
 import type { CustomPlayer } from './player/customPlayer.ts';
 import type { LavalinkDeps } from './deps.ts';
-import type { Track } from 'lavalink-client';
+import type { LavalinkManager, LavalinkTrack, Track } from 'lavalink-client';
 
 export const RELATED_TRACK_REQUESTER_ID = 'related_track';
 
@@ -39,4 +39,12 @@ export function resolveRequesterAvatarUrl(deps: LavalinkDeps, player: CustomPlay
 	if (!requesterId) return null;
 	const member = deps.client.guilds.cache.get(player.guildId)?.members.cache.get(requesterId);
 	return member?.displayAvatarURL({ size: 64, extension: 'png' }) ?? null;
+}
+
+/** 재생 서버가 준 정보로 곡을 만들어요. 라이브러리는 신청자를 모르면 봇을 넣어서, 기억해 둔 신청자로 바꾸고 없으면 비워요. */
+export function buildServerTrack(manager: LavalinkManager<CustomPlayer>, player: CustomPlayer, payload: LavalinkTrack): Track {
+	const track = manager.utils.buildTrack(payload, undefined);
+	const requesterId = (track.requester as { id?: unknown } | undefined)?.id;
+	if (requesterId === undefined || requesterId === manager.options?.client?.id) track.requester = player.requesters?.find(track);
+	return track;
 }

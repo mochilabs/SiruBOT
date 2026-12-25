@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 const savedHistorySchema = z.array(z.string());
 
-function trackKeys(track: Track | UnresolvedTrack): string[] {
+export function trackKeys(track: Track | UnresolvedTrack): string[] {
 	const info = track.info;
 	const keys: string[] = [];
 	if (info.identifier) {

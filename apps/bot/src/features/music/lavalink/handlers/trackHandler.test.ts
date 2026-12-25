@@ -4,6 +4,7 @@ import { makeTestConfig } from '../../../../lib/config.testing.ts';
 import type { Track, TrackEndEvent, TrackStartEvent } from 'lavalink-client';
 import { TrackHandler } from './trackHandler.ts';
 import { RelatedTrackHistory } from '../player/relatedTrackHistory.ts';
+import { RequesterMemory } from '../player/requesterMemory.ts';
 
 const {
 	getSubLogger,
@@ -744,6 +745,23 @@ describe('handleTrackStart (시작 확정과 mixer wiring)', () => {
 		await handler.handleTrackStart(player, player.queue.current, startEvent('r-enc', 'id-r'));
 
 		expect(player.queue.current.requester).toEqual({ id: 'related_track', username: null });
+	});
+
+	it('사용자가 신청한 곡을 서버 정보로 다시 만들어도 봇이 아니라 그 사용자가 신청자다', async () => {
+		const { handler, buildTrack, manager } = makeTrackedHandler();
+		const { tracks } = stubPlaybackContainer();
+		Object.assign(manager, { options: { client: { id: 'bot' } } });
+		buildTrack.mockImplementation((payload) => ({ ...payload, requester: { id: 'bot' } }) as never);
+		const requesters = new RequesterMemory();
+		requesters.remember({ ...track('client-enc', 'id-u'), requester: { id: 'user', username: '당면' } } as unknown as Track);
+		const start = (identifier: string) => {
+			const player = fullPlayer({ requesters, queue: { current: track('x-enc', 'id-x'), tracks: [], previous: [] } });
+			return handler.handleTrackStart(player, player.queue.current, startEvent('server-enc', identifier)).then(() => player.queue.current);
+		};
+
+		expect((await start('id-u')).requester).toEqual({ id: 'user', username: '당면' });
+		expect(tracks.recordPlay).toHaveBeenLastCalledWith('g-1', expect.objectContaining({ requester: { id: 'user', username: '당면' } }));
+		expect((await start('id-unknown')).requester).toBeUndefined();
 	});
 
 	it('추천한 적 없는 곡의 신청자는 건드리지 않는다', async () => {
