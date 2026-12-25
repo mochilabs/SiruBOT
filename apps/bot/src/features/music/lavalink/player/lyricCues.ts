@@ -37,12 +37,12 @@ export function cueIndexAt(cues: readonly LyricCue[], positionMs: number): numbe
 	return cues.findLastIndex((cue) => cue.startMs <= positionMs);
 }
 
-const MAX_WRAPPED = { current: 3, other: 2 };
+const MAX_WRAPPED = { current: 6, context: 2 };
 /** 줄 수를 늘 똑같이 맞추면 짧은 가사에서 빈칸이 너무 커져요. */
 const MAX_BLANK = 2;
 
-const wrapCurrent = (text: string) => wrapWords(text, LYRIC_WIDTH.large, MAX_WRAPPED.current);
-const wrapOther = (text: string) => wrapWords(text, LYRIC_WIDTH.small, MAX_WRAPPED.other);
+const wrapLyrics = (lines: readonly string[], width: number, maxLines: number) => wrapWords(lines.join('\n') || REST, width, maxLines);
+const wrapContext = (line: string | undefined) => wrapWords(line ?? REST, LYRIC_WIDTH.small, MAX_WRAPPED.context);
 
 /** 가사 칸에 넣을 것이에요. 아직 찾는 중이거나 보여줄 가사가 없으면 그 상태예요. */
 export type LyricSlot = PanelLyricFrame | 'searching' | 'missing';
@@ -64,13 +64,13 @@ const rowsOf = ({ previous, current, translation, next }: PanelLyricFrame) =>
 
 export function lyricFrame(cues: readonly LyricCue[], cue: number, translation: Record<string, string> | null, rows = 0): PanelLyricFrame {
 	const current = cues[cue]?.lines ?? [];
-	const translated = translation && current.map((line) => translation[line]).filter(Boolean);
+	const translated = translation && current.map((line) => translation[line]).filter((line) => line !== undefined && line !== '');
 	const frame: PanelLyricFrame = {
 		cue,
-		previous: wrapOther(cues[cue - 1]?.lines.at(-1) ?? REST),
-		current: wrapCurrent(current.join(' / ') || REST),
-		translation: translated ? wrapOther(translated.join(' / ') || REST) : null,
-		next: wrapOther(cues[cue + 1]?.lines[0] ?? REST),
+		previous: wrapContext(cues[cue - 1]?.lines.at(-1)),
+		current: wrapLyrics(current, LYRIC_WIDTH.large, MAX_WRAPPED.current),
+		translation: translated && wrapLyrics(translated, LYRIC_WIDTH.small, MAX_WRAPPED.current),
+		next: wrapContext(cues[cue + 1]?.lines[0]),
 		blank: 0
 	};
 	return { ...frame, blank: Math.min(MAX_BLANK, Math.max(0, rows - rowsOf(frame))) };

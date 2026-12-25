@@ -49,13 +49,13 @@ describe('lyricFrame', () => {
 			next: ['one'],
 			blank: 0
 		});
-		expect(lyricFrame(cues, 0, null)).toMatchObject({ previous: ['♪'], current: ['one / two'], next: ['three'] });
+		expect(lyricFrame(cues, 0, null)).toMatchObject({ previous: ['♪'], current: ['one', 'two'], next: ['three'] });
 		expect(lyricFrame(cues, 1, null)).toMatchObject({ previous: ['two'], next: ['♪'] });
 	});
 
 	it('번역이 있는 곡은 번역 없는 줄에서도 자리를 지켜요', () => {
 		const translation = { one: '하나', two: '둘' };
-		expect(lyricFrame(cues, 0, translation).translation).toEqual(['하나 / 둘']);
+		expect(lyricFrame(cues, 0, translation).translation).toEqual(['하나', '둘']);
 		expect(lyricFrame(cues, 1, translation).translation).toEqual(['♪']);
 		expect(lyricFrame(cues, -1, translation).translation).toEqual(['♪']);
 	});
@@ -73,6 +73,17 @@ describe('lyricFrame', () => {
 			return frame.previous.length + frame.current.length + frame.next.length + frame.blank;
 		});
 		expect(new Set(heights)).toEqual(new Set([4]));
+	});
+
+	it('함께 나오는 가사는 이어 붙이지 않고 원래 줄대로 나눠요', () => {
+		const at = (...texts: string[]) => lyricFrame(buildLyricCues(texts.map((text, index) => line(index * 500, text))), 0, null).current;
+		expect(at('첫 줄', '둘째 줄', '셋째 줄')).toEqual(['첫 줄', '둘째 줄', '셋째 줄']);
+		expect(at('Drink the irresponsibility you mortals love', "It's nothing personal, just business")).toEqual([
+			'Drink the irresponsibility you',
+			'mortals love',
+			"It's nothing personal, just",
+			'business'
+		]);
 	});
 
 	it('아주 긴 줄이 한 번 있어도 짧은 가사 아래를 두 줄까지만 비워요', () => {

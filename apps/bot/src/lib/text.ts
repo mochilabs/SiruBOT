@@ -33,8 +33,7 @@ function wordsToWrap(text: string, maxWidth: number): string[] {
 		.flatMap((word) => (textWidth(word.trimEnd()) <= maxWidth ? [word] : [...word]));
 }
 
-/** 낱말이 끝나는 곳에서 줄을 바꿔요. 디스코드에 맡기면 한글이 낱말 가운데서 끊겨요. maxLines를 넘는 글은 마지막 줄 끝에 …를 붙여요. */
-export function wrapWords(text: string, maxWidth: number, maxLines = Infinity): string[] {
+function wrapLine(text: string, maxWidth: number): string[] {
 	const lines: string[] = [];
 	let line = '';
 	for (const word of wordsToWrap(text.trim(), maxWidth)) {
@@ -44,7 +43,12 @@ export function wrapWords(text: string, maxWidth: number, maxLines = Infinity): 
 		}
 		line += line ? word : word.trimStart();
 	}
-	lines.push(line.trimEnd());
+	return [...lines, line.trimEnd()];
+}
+
+/** 낱말이 끝나는 곳에서 줄을 바꿔요. 디스코드에 맡기면 한글이 낱말 가운데서 끊겨요. maxLines를 넘는 글은 마지막 줄 끝에 …를 붙여요. */
+export function wrapWords(text: string, maxWidth: number, maxLines = Infinity): string[] {
+	const lines = text.split('\n').flatMap((line) => wrapLine(line, maxWidth));
 	if (lines.length <= maxLines) return lines;
 	return [...lines.slice(0, maxLines - 1), `${fitWidth(lines[maxLines - 1]!, maxWidth - 1)}…`];
 }
