@@ -58,7 +58,6 @@ vi.mock('../../features/scheduled-messages/index.ts', () => ({ showAnnounceList:
 
 import { AppError } from '../../lib/appError.ts';
 import { HELP_TARGETS, helpId, type HelpTarget } from '../customIds.ts';
-import { openBotInfo } from '../help/botInfoScreen.ts';
 import { openHelp } from '../help/helpScreen.ts';
 import { HelpScreensHandler } from './helpScreens.ts';
 
@@ -271,12 +270,7 @@ describe('openHelp', () => {
 		expect(shown(interaction)).not.toContain('채팅 읽어주기');
 	});
 
-	it('공개 봇 정보(/핑)는 공개로 답장하고, 그 안의 버튼은 나만 보는 새 답장으로 열어요', async () => {
-		const cmd = interactionWith({ command: true });
-		await openBotInfo(cmd as never, { ephemeral: false });
-		expect(cmd.deferReply).toHaveBeenCalledWith(undefined);
-		expect(shown(cmd)).toContain('게이트웨이 40ms');
-
+	it('공개 메시지의 버튼은 나만 보는 새 답장으로 열어요', async () => {
 		const homeBtn = interactionWith({ publicMessage: true });
 		await press(homeBtn, helpId.encode('home'));
 		expect(homeBtn.deferReply).toHaveBeenCalledWith({ flags: [MessageFlags.Ephemeral] });

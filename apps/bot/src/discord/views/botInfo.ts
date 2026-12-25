@@ -1,5 +1,15 @@
 import { BOT_NAME, createContainer, emoji } from '@sirubot/utils';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, time, TimestampStyles, type ContainerBuilder } from 'discord.js';
+import {
+	ActionRowBuilder,
+	ButtonBuilder,
+	ButtonStyle,
+	ChannelType,
+	SectionBuilder,
+	TextDisplayBuilder,
+	time,
+	TimestampStyles,
+	type ContainerBuilder
+} from 'discord.js';
 import { supportButton } from '../../lib/errorView.ts';
 import { helpId } from '../customIds.ts';
 import { helpHomeButton } from './help.ts';
@@ -29,6 +39,16 @@ export function countChannels(channels: Iterable<{ type: ChannelType }>) {
 const linkButton = (url: string, label: string, icon: 'link' | 'chart') =>
 	new ButtonBuilder().setURL(url).setLabel(label).setEmoji(emoji(icon)).setStyle(ButtonStyle.Link);
 
+const statusPageButton = (dashboardUrl: string) => linkButton(`${dashboardUrl}/shards`, '상태 페이지', 'chart');
+
+export function pingView(ping: number, dashboardUrl: string | null): ContainerBuilder {
+	const text = new TextDisplayBuilder().setContent(ping >= 0 ? `핑 ${Math.round(ping)}ms` : '아직 핑을 재고 있어요. 잠시 뒤에 다시 써 주세요.');
+	const view = createContainer();
+	return dashboardUrl
+		? view.addSectionComponents(new SectionBuilder().addTextDisplayComponents(text).setButtonAccessory(statusPageButton(dashboardUrl)))
+		: view.addTextDisplayComponents(text);
+}
+
 export function botInfoView(info: BotInfo): ContainerBuilder {
 	const lines = [
 		`### ${emoji('robot')} ${BOT_NAME}`,
@@ -48,7 +68,7 @@ export function botInfoView(info: BotInfo): ContainerBuilder {
 	const buttons: ButtonBuilder[] = [];
 	if (info.inviteUrl) buttons.push(linkButton(info.inviteUrl, '초대하기', 'link'));
 	if (info.supportServerUrl) buttons.push(supportButton(info.supportServerUrl));
-	if (info.dashboardUrl) buttons.push(linkButton(`${info.dashboardUrl}/shards`, '상태 페이지', 'chart'));
+	if (info.dashboardUrl) buttons.push(statusPageButton(info.dashboardUrl));
 	if (info.server) {
 		buttons.push(new ButtonBuilder().setCustomId(helpId.encode('server')).setLabel('서버 자세히').setStyle(ButtonStyle.Secondary));
 	}
