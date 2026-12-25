@@ -1,61 +1,59 @@
-import { emoji, BOT_NAME, createContainer, versionInfo } from '@sirubot/utils';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, SeparatorSpacingSize } from 'discord.js';
+import { BOT_NAME, createContainer, emoji } from '@sirubot/utils';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, time, TimestampStyles, type ContainerBuilder } from 'discord.js';
 import { supportButton } from '../../lib/errorView.ts';
-import { josa } from '../../lib/josa.ts';
+import { helpId } from '../customIds.ts';
+import { helpHomeButton } from './help.ts';
 
-export type BotInfoStats = {
+export interface BotInfo {
 	guilds: number;
-	users: number;
-	players: number;
-	channels: number;
-	heapUsedMB: string;
-	heapTotalMB: string;
-	uptimeStr: string;
-	shardInfo: string;
-	latency: number;
-};
-
-export interface BotInfoLinks {
+	uptime: string;
+	version: string;
+	connection: readonly string[];
+	server: { members: number; channels: number; createdAt: number } | null;
+	inviteUrl: string | null;
 	dashboardUrl: string | null;
 	supportServerUrl: string | null;
 }
 
-function linkRow(links: BotInfoLinks): ActionRowBuilder<ButtonBuilder> | null {
-	const row = new ActionRowBuilder<ButtonBuilder>();
-	if (links.dashboardUrl) {
-		row.addComponents(
-			new ButtonBuilder().setURL(`${links.dashboardUrl}/shards`).setLabel('상태 페이지').setEmoji(emoji('chart')).setStyle(ButtonStyle.Link)
-		);
-	}
-	if (links.supportServerUrl) row.addComponents(supportButton(links.supportServerUrl));
-	return row.components.length > 0 ? row : null;
+const TEXT_TYPES = new Set([ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum, ChannelType.GuildMedia]);
+const VOICE_TYPES = new Set([ChannelType.GuildVoice, ChannelType.GuildStageVoice]);
+
+/** 스레드와 카테고리는 채널 수에 넣지 않아요. */
+export function countChannels(channels: Iterable<{ type: ChannelType }>) {
+	const types = [...channels].map(({ type }) => type);
+	const text = types.filter((type) => TEXT_TYPES.has(type)).length;
+	const voice = types.filter((type) => VOICE_TYPES.has(type)).length;
+	return { text, voice, total: text + voice };
 }
 
-export function botInfoView(stats: BotInfoStats, links: BotInfoLinks = { dashboardUrl: null, supportServerUrl: null }) {
-	const { guilds, users, players, channels, heapUsedMB, heapTotalMB, uptimeStr, shardInfo, latency } = stats;
-	const view = createContainer()
-		.addTextDisplayComponents((t) =>
-			t.setContent(
-				`### ${emoji('robot')} ${BOT_NAME}\n` +
-					`${emoji('sparkle')} 재생, 자동 추천, 믹서, 가사를 지원하는 Discord 음악 봇이에요.
-` +
-					`-# ${emoji('box')} 버전 ${versionInfo.getVersion()} (\`${versionInfo.getGitHash()}\`)`
-			)
-		)
-		.addSeparatorComponents((s) => s.setSpacing(SeparatorSpacingSize.Small))
-		.addTextDisplayComponents((t) =>
-			t.setContent(
-				[
-					`${emoji('chart')} **서버** ${guilds.toLocaleString()}개  •  **사용자** ${users.toLocaleString()}명`,
-					`${emoji('music_note')} **활성 플레이어** ${players}개  •  **채널** ${channels.toLocaleString()}개`,
-					`${emoji('disk')} **메모리** ${heapUsedMB}MB / ${heapTotalMB}MB  •  ${emoji('clock')} **업타임** ${uptimeStr}`,
-					`${emoji('link')} **${shardInfo}**  •  ${emoji('radio_wave')} **지연** ${latency}ms`
-				].join('\n')
-			)
-		)
-		.addSeparatorComponents((s) => s.setSpacing(SeparatorSpacingSize.Small))
-		.addTextDisplayComponents((t) => t.setContent(`-# ${emoji('heart')} ${BOT_NAME}${josa(BOT_NAME, '과/와')} 함께해 주셔서 감사해요!`));
-	const row = linkRow(links);
-	if (row) view.addActionRowComponents(row);
-	return view;
+const linkButton = (url: string, label: string, icon: 'link' | 'chart') =>
+	new ButtonBuilder().setURL(url).setLabel(label).setEmoji(emoji(icon)).setStyle(ButtonStyle.Link);
+
+export function botInfoView(info: BotInfo): ContainerBuilder {
+	const lines = [
+		`### ${emoji('robot')} ${BOT_NAME}`,
+		'재생, 자동 추천, 믹서, 가사를 지원하는 Discord 음악 봇이에요.',
+		`서버 ${info.guilds.toLocaleString()}개, 업타임 ${info.uptime}, 버전 ${info.version}`,
+		...info.connection
+	];
+	if (info.server) {
+		const { members, channels, createdAt } = info.server;
+		lines.push(
+			'',
+			`**${emoji('house')} 이 서버**`,
+			`멤버 ${members.toLocaleString()}명, 채널 ${channels.toLocaleString()}개, 만든 날 ${time(new Date(createdAt), TimestampStyles.LongDate)}`
+		);
+	}
+
+	const buttons: ButtonBuilder[] = [];
+	if (info.inviteUrl) buttons.push(linkButton(info.inviteUrl, '초대하기', 'link'));
+	if (info.supportServerUrl) buttons.push(supportButton(info.supportServerUrl));
+	if (info.dashboardUrl) buttons.push(linkButton(`${info.dashboardUrl}/shards`, '상태 페이지', 'chart'));
+	if (info.server) {
+		buttons.push(new ButtonBuilder().setCustomId(helpId.encode('server')).setLabel('서버 자세히').setStyle(ButtonStyle.Secondary));
+	}
+	buttons.push(helpHomeButton());
+	return createContainer()
+		.addTextDisplayComponents((text) => text.setContent(lines.join('\n')))
+		.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
 }

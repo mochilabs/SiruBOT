@@ -1,5 +1,5 @@
-import { addSeparator, createContainer, emoji, type AppEmojiFallbackKey } from '@sirubot/utils';
-import { getOnboardingIntent, type OnboardingIntent, type OnboardingIntentId } from '@sirubot/utils/onboarding';
+import { createContainer, emoji } from '@sirubot/utils';
+import { getOnboardingIntent, type OnboardingIntentId } from '@sirubot/utils/onboarding';
 import {
 	ActionRowBuilder,
 	ButtonBuilder,
@@ -15,7 +15,8 @@ import { onboardingId } from '../customIds.ts';
 export interface OnboardingSetupState {
 	panelChannelId: string | null;
 	welcomeChannelId: string | null;
-	aiEnabled: boolean;
+	/** 이 봇에 AI가 없으면 null이에요. */
+	aiEnabled: boolean | null;
 }
 
 export interface OnboardingSetupOptions {
@@ -30,12 +31,17 @@ export interface OnboardingSetupOptions {
 
 const channelLabel = (id: string | null) => (id ? `<#${id}>` : '아직 정하지 않았어요');
 
-function dashboardLink(options: OnboardingSetupOptions, intent: OnboardingIntent): ButtonBuilder | null {
-	if (!options.dashboardUrl) return null;
-	return new ButtonBuilder()
-		.setURL(`${options.dashboardUrl}/servers/${options.guildId}?tab=${intent.dashboardTab}&from=onboarding`)
-		.setLabel('대시보드에서 마저 하기')
-		.setStyle(ButtonStyle.Link);
+function stateLine(intent: OnboardingIntentId, { state, dashboardUrl }: OnboardingSetupOptions): string | null {
+	switch (intent) {
+		case 'music':
+			return `음악 고정 패널 채널: ${channelLabel(state.panelChannelId)}`;
+		case 'community':
+			return `환영 메시지 채널: ${channelLabel(state.welcomeChannelId)}`;
+		case 'ai':
+			return state.aiEnabled === null ? null : `서버 전체 AI 대화: ${state.aiEnabled ? '켜짐' : '꺼짐'}`;
+		case 'alerts':
+			return dashboardUrl ? '방송과 영상 알림: 대시보드에서 채널을 연결해요' : null;
+	}
 }
 
 function channelSelect(customId: string, placeholder: string, current: string | null): ActionRowBuilder<ChannelSelectMenuBuilder> {
@@ -44,65 +50,46 @@ function channelSelect(customId: string, placeholder: string, current: string | 
 	return new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(select);
 }
 
-function sectionText(intent: OnboardingIntent, options: OnboardingSetupOptions): string {
-	const heading = `### ${emoji(intent.appEmoji as AppEmojiFallbackKey)} ${intent.label}`;
-	const { state } = options;
-	switch (intent.id) {
-		case 'music':
-			return [heading, `음악 고정 패널 채널: ${channelLabel(state.panelChannelId)}`, '-# 이 채널에 곡 이름만 써도 바로 재생돼요.'].join('\n');
-		case 'community':
-			return [heading, `환영 메시지 채널: ${channelLabel(state.welcomeChannelId)}`, '-# 고르면 기본 환영 카드가 바로 켜져요.'].join('\n');
-		case 'ai':
-			return [heading, `서버 전체 AI 대화: ${state.aiEnabled ? '켜짐' : '꺼짐'}`, '-# 채널별로 켜고 끄는 건 대시보드에서 해요.'].join('\n');
-		case 'alerts':
-			return [heading, '방송·영상 알림은 연결할 채널과 소스를 골라야 해서 대시보드에서 설정해요.'].join('\n');
-	}
+const toggle = (customId: string, label: string) => new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(ButtonStyle.Secondary);
+
+/** 알림은 대시보드에서만 할 수 있어서, 골랐으면 그 탭을 먼저 열어요. */
+function dashboardLink({ dashboardUrl, guildId, intents }: OnboardingSetupOptions): ButtonBuilder | null {
+	const target = intents.includes('alerts') ? 'alerts' : intents[0];
+	if (!dashboardUrl || !target) return null;
+	return new ButtonBuilder()
+		.setURL(`${dashboardUrl}/servers/${guildId}?tab=${getOnboardingIntent(target).dashboardTab}&from=onboarding`)
+		.setLabel('대시보드에서 마저 하기')
+		.setStyle(ButtonStyle.Link);
 }
 
-function addSection(container: ContainerBuilder, intent: OnboardingIntent, options: OnboardingSetupOptions): void {
-	container.addTextDisplayComponents((t) => t.setContent(sectionText(intent, options)));
-	const row = new ActionRowBuilder<ButtonBuilder>();
-
-	if (options.interactive) {
-		if (intent.id === 'music') {
-			container.addActionRowComponents(channelSelect(onboardingId.encode('music-panel'), '음악 패널 채널 선택', options.state.panelChannelId));
-		} else if (intent.id === 'community') {
-			container.addActionRowComponents(
-				channelSelect(onboardingId.encode('welcome-channel'), '환영 메시지 채널 선택', options.state.welcomeChannelId)
-			);
-			if (options.state.welcomeChannelId) {
-				row.addComponents(
-					new ButtonBuilder()
-						.setCustomId(onboardingId.encode('welcome-disable'))
-						.setLabel('환영 메시지 끄기')
-						.setStyle(ButtonStyle.Secondary)
-				);
-			}
-		} else if (intent.id === 'ai') {
-			const turnOn = !options.state.aiEnabled;
-			row.addComponents(
-				new ButtonBuilder()
-					.setCustomId(onboardingId.encode('ai-toggle', { enabled: turnOn ? 'on' : 'off' }))
-					.setLabel(turnOn ? 'AI 대화 켜기' : 'AI 대화 끄기')
-					.setStyle(turnOn ? ButtonStyle.Success : ButtonStyle.Secondary)
-			);
-		}
+function setupButtons(options: OnboardingSetupOptions): ButtonBuilder[] {
+	const { interactive, intents, state } = options;
+	const buttons: ButtonBuilder[] = [];
+	if (interactive && intents.includes('ai') && state.aiEnabled !== null) {
+		const next = state.aiEnabled ? 'off' : 'on';
+		buttons.push(toggle(onboardingId.encode('ai-toggle', { enabled: next }), next === 'on' ? 'AI 대화 켜기' : 'AI 대화 끄기'));
 	}
-	const link = dashboardLink(options, intent);
-	if (link) row.addComponents(link);
-	if (row.components.length > 0) container.addActionRowComponents(row);
+	if (interactive && intents.includes('community') && state.welcomeChannelId) {
+		buttons.push(toggle(onboardingId.encode('welcome-disable'), '환영 메시지 끄기'));
+	}
+	const link = dashboardLink(options);
+	return link ? [...buttons, link] : buttons;
 }
 
 export function onboardingSetupView(options: OnboardingSetupOptions): ContainerBuilder {
-	const container = createContainer();
-	container.addTextDisplayComponents((t) =>
-		t.setContent(`## ${emoji('tools')} 빠른 설정\n고른 목적에 맞춰 첫 설정만 모았어요. 나머지는 나중에 해도 괜찮아요.`)
-	);
-	for (const id of options.intents) {
-		addSeparator(container);
-		addSection(container, getOnboardingIntent(id), options);
+	const { intents, interactive, state } = options;
+	const states = intents.map((intent) => stateLine(intent, options)).filter((line) => line !== null);
+	const lines = [`### ${emoji('tools')} 빠른 설정`, '고른 목적에 맞춰 첫 설정만 모았어요. 나머지는 나중에 해도 괜찮아요.', ...states];
+	if (!interactive || states.length === 0)
+		lines.push(`서버 채널에서 ${commandMention('settings', options.index)}을 쓰면 모든 설정을 바꿀 수 있어요.`);
+
+	const view = createContainer().addTextDisplayComponents((text) => text.setContent(lines.join('\n')));
+	if (interactive && intents.includes('music')) {
+		view.addActionRowComponents(channelSelect(onboardingId.encode('music-panel'), '음악 패널 채널을 골라요', state.panelChannelId));
 	}
-	addSeparator(container);
-	container.addTextDisplayComponents((t) => t.setContent(`-# 다른 설정은 ${commandMention('settings', options.index)}에서 언제든 바꿀 수 있어요.`));
-	return container;
+	if (interactive && intents.includes('community')) {
+		view.addActionRowComponents(channelSelect(onboardingId.encode('welcome-channel'), '환영 메시지 채널을 골라요', state.welcomeChannelId));
+	}
+	const buttons = setupButtons(options);
+	return buttons.length > 0 ? view.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)) : view;
 }

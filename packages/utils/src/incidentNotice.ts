@@ -41,8 +41,8 @@ export function incidentNoticeTtlSeconds(notice: IncidentNotice, now: number): n
 }
 
 // Neutralize @ mentions with a zero-width space.
-export function appendIncidentNotice(message: string, notice: IncidentNotice | null, now: number): string {
+export function appendIncidentNotice(message: string, notice: IncidentNotice | null, now: number, icon = '📢'): string {
 	if (!notice || !isIncidentNoticeActive(notice, now)) return message;
 	const line = notice.message.replace(/\s+/g, ' ').trim().replaceAll('@', '@​');
-	return `${message}\n-# 📢 공지: ${line}`;
+	return `${message}\n-# ${icon} 공지: ${line}`;
 }

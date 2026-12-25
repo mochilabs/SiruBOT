@@ -47,7 +47,7 @@ describe('flight card helpers', () => {
 		const base = { scheduled: '2026-12-11T06:45:00Z', timezone: 'Asia/Seoul', isActual: false };
 		expect(timeCaption({ ...base, actualOrEstimated: '2026-12-11T06:45:00Z' })).toBe('예정');
 		expect(timeCaption({ ...base, actualOrEstimated: null })).toBe('예정');
-		expect(timeCaption({ ...base, actualOrEstimated: '2026-12-11T07:10:00Z', isActual: true })).toBe('실제 · 계획 15:45');
+		expect(timeCaption({ ...base, actualOrEstimated: '2026-12-11T07:10:00Z', isActual: true })).toBe('실제, 계획 15:45');
 	});
 
 	it('keeps T only on numbered terminals', () => {

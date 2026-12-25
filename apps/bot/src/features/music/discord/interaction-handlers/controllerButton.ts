@@ -76,13 +76,13 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		let player: CustomPlayer;
 		if (ControllerButtonHandler.MUSIC_USE_CASE_COMMANDS.has(command)) {
 			if (!existing) {
-				await replyGuardError(interaction, GUARD_MESSAGES.noPlayer);
+				await replyGuardError(interaction, GUARD_MESSAGES.noPlayer());
 				return;
 			}
 			player = existing;
 		} else {
 			const needsDJ = ControllerButtonHandler.DJ_COMMANDS.has(command);
-			const guarded = await guardPlayerAccess(interaction, existing, needsDJ ? GUARD_MESSAGES.djOnlyControl : undefined);
+			const guarded = await guardPlayerAccess(interaction, existing, { dj: needsDJ });
 			if (!guarded) return;
 			player = guarded;
 		}

@@ -1,4 +1,4 @@
-import { avatarView } from '../views/avatar.ts';
+import { showAvatar } from '../../features/user-data/index.ts';
 import { ChatInputCommandInteraction, MessageFlags, SlashCommandOptionsOnlyBuilder, SlashCommandSubcommandBuilder } from 'discord.js';
 
 export const name = 'avatar';
@@ -33,26 +33,7 @@ export function withOptions<T extends SlashCommandSubcommandBuilder | SlashComma
 
 export async function run(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
 	const user = interaction.options.getUser('user') ?? interaction.user;
-	const showServerAvatar = interaction.options.getBoolean('server') ?? false;
-	const member = showServerAvatar
-		? (interaction.guild.members.cache.get(user.id) ?? (await interaction.guild.members.fetch(user.id).catch(() => null)))
-		: null;
-
-	let avatarUrl: string;
-	let label: string;
-	let note: string | undefined;
-
-	if (showServerAvatar && member?.avatar) {
-		avatarUrl = member.displayAvatarURL({ size: 4096 });
-		label = `${user.tag}의 서버 아바타`;
-	} else {
-		avatarUrl = user.displayAvatarURL({ size: 4096 });
-		label = `${user.tag}의 아바타`;
-		if (showServerAvatar) note = '서버 아바타가 없어서 기본 아바타를 보여줘요.';
-	}
-
-	await interaction.reply({
-		components: [avatarView(label, avatarUrl, note)],
-		flags: [MessageFlags.IsComponentsV2]
-	});
+	const kind = interaction.options.getBoolean('server') ? 'server' : 'user';
+	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+	await showAvatar(interaction, user, { kind });
 }

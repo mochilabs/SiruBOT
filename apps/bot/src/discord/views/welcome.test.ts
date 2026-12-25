@@ -38,7 +38,7 @@ describe('welcomeView', () => {
 
 	it('다시 들어오면 짧은 안내와 설정 버튼만 보내요', () => {
 		const json = welcomeView({ ...base, kind: 'rejoin' }).toJSON();
-		expect(buttonsOf(json).map(labelOf)).toEqual(['서버 설정 시작']);
+		expect(buttonsOf(json).map(labelOf)).toEqual(['설정 열기']);
 		expect(JSON.stringify(json)).toContain('다시 와 주셔서 고마워요');
 	});
 

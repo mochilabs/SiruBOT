@@ -77,6 +77,7 @@ interface MusicForm {
   repeat: GuildSettings["repeat"];
   related: boolean;
   enableController: boolean;
+  panelLyrics: boolean;
   sponsorBlockSegments: GuildSettings["sponsorBlockSegments"];
   volume: number;
   ttsVolume: number;
@@ -98,6 +99,7 @@ const toMusicForm = (settings: GuildSettings): MusicForm => ({
   repeat: settings.repeat,
   related: settings.related,
   enableController: settings.enableController,
+  panelLyrics: settings.panelLyrics,
   sponsorBlockSegments: settings.sponsorBlockSegments,
   volume: settings.volume,
   ttsVolume: settings.ttsVolume,
@@ -110,7 +112,7 @@ const toMusicForm = (settings: GuildSettings): MusicForm => ({
   ttsAnnounceMode: settings.ttsAnnounceMode,
 });
 
-type ToggleField = "enableController" | "related" | "silenceSkip" | "normalizationEnabled";
+type ToggleField = "enableController" | "panelLyrics" | "related" | "silenceSkip" | "normalizationEnabled";
 
 function useMusicToggle(
   field: ToggleField,
@@ -142,12 +144,20 @@ function useMusicToggle(
   });
 }
 
-function MusicSettingsPanel({ guildId }: { guildId: string }) {
+interface MusicSettingsProps {
+  guildId: string;
+  /** False while the bot does not show pinned panel lyrics on any server. */
+  panelLyricsEnabled: boolean;
+}
+
+function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps) {
   const panel = useSettingsPanel(guildId, toMusicForm, "음악 재생 설정을 저장했어요.");
   const { patch, saving, form: draft } = panel;
-  const { save } = useGuildSettings(guildId);
+  const { save, settings } = useGuildSettings(guildId);
+  const showPanelLyrics = panelLyricsEnabled && Boolean(settings?.panelChannelId);
 
   const controller = useMusicToggle("enableController", "재생 컨트롤러 메시지", "를", draft, panel, save);
+  const panelLyrics = useMusicToggle("panelLyrics", "고정 패널 실시간 가사", "를", draft, panel, save);
   const related = useMusicToggle("related", "추천곡 자동 재생", "을", draft, panel, save);
   const silenceSkip = useMusicToggle("silenceSkip", "무음 스킵", "을", draft, panel, save);
   const normalization = useMusicToggle("normalizationEnabled", "볼륨 정규화", "를", draft, panel, save);
@@ -176,6 +186,13 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
                 description="재생 중에 컨트롤러 메시지를 띄워요."
                 control={<InstantSwitch binding={controller} aria-label="재생 컨트롤러 메시지" />}
               />
+              {showPanelLyrics && (
+                <SettingsToggleRow
+                  title="고정 패널 실시간 가사"
+                  description="고정 패널에 지금 부르는 가사를 보여줘요. 시간이 맞는 가사가 있는 곡에서만 나와요."
+                  control={<InstantSwitch binding={panelLyrics} aria-label="고정 패널 실시간 가사" />}
+                />
+              )}
               <SettingsToggleRow
                 title="추천곡 자동 재생"
                 description="대기열이 끝나면 비슷한 곡을 이어서 재생해요."
@@ -302,6 +319,6 @@ function MusicSettingsPanel({ guildId }: { guildId: string }) {
   );
 }
 
-export function MusicSettings({ guildId }: { guildId: string }) {
-  return <MusicSettingsPanel guildId={guildId} />;
+export function MusicSettings(props: MusicSettingsProps) {
+  return <MusicSettingsPanel {...props} />;
 }

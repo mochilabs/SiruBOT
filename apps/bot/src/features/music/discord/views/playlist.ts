@@ -12,6 +12,7 @@ import {
 import { createContainer, emoji } from '@sirubot/utils';
 import { libraryId } from '../customIds.ts';
 import { FAVORITES_PLAYLIST_NAME, type PlaylistService } from '../../application/playlistService.ts';
+import { commandCode } from '../../../../lib/commandMention.ts';
 import { truncateText } from '../../../../lib/text.ts';
 
 type Playlist = Awaited<ReturnType<PlaylistService['getUserPlaylists']>>[number];
@@ -68,8 +69,8 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 		const shown = playlists.slice(page * LIST_PAGE_SIZE, (page + 1) * LIST_PAGE_SIZE);
 		const lines = shown.length
 			? [
-					`플레이리스트 ${playlists.length}개${pages > 1 ? ` · ${page + 1}/${pages}쪽` : ''}`,
-					...shown.map((item) => `**${label(item.name)}** · ${item._count.tracks}곡`)
+					`플레이리스트 ${playlists.length}개${pages > 1 ? `, ${page + 1}/${pages}쪽` : ''}`,
+					...shown.map((item) => `**${label(item.name)}**, ${item._count.tracks}곡`)
 				]
 			: ['아직 플레이리스트가 없어요. 새로 만들어 보세요.'];
 		view.addTextDisplayComponents((text) => text.setContent([`### ${emoji('folder')} 내 음악 보관함`, ...lines].join('\n')));
@@ -87,7 +88,10 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 		return view;
 	}
 
-	if (!detail) return view.addTextDisplayComponents((text) => text.setContent('목록을 찾을 수 없어요. `/플레이리스트`로 다시 열어 주세요.'));
+	if (!detail)
+		return view.addTextDisplayComponents((text) =>
+			text.setContent(`목록을 찾을 수 없어요. ${commandCode('playlist', '으로/로')} 다시 열어 주세요.`)
+		);
 	const { playlist, tracks } = detail;
 	if (state.kind === 'delete' || state.kind === 'remove') {
 		const selected = state.kind === 'remove' ? tracks.find((entry) => entry.id === state.entryId) : null;
@@ -113,8 +117,8 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 	const lines = [
 		`### ${emoji('music_note')} ${label(playlist.name)}`,
 		playlist.description ? label(playlist.description, 160) : null,
-		`${tracks.length}곡${pages > 1 ? ` · ${page + 1}/${pages}쪽` : ''}`,
-		...shown.map((entry, index) => `${start + index + 1}. ${label(entry.track.title)} · ${label(entry.track.artist, 60)}`),
+		`${tracks.length}곡${pages > 1 ? `, ${page + 1}/${pages}쪽` : ''}`,
+		...shown.map((entry, index) => `${start + index + 1}. ${label(entry.track.title)}, ${label(entry.track.artist, 60)}`),
 		shown.length ? null : '아직 곡이 없어요. 아래 곡 추가 버튼으로 채워 보세요.'
 	];
 	view.addTextDisplayComponents((text) => text.setContent(lines.filter(Boolean).join('\n')));

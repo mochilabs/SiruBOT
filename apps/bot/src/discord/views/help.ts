@@ -1,64 +1,74 @@
-import { addSeparator, createContainer, emoji } from '@sirubot/utils';
-import { BOT_TAGLINE } from '@sirubot/utils/brand';
-import { getBotModule, type BotModuleId } from '@sirubot/utils/modules';
-import { ActionRowBuilder, ContainerBuilder, StringSelectMenuBuilder } from 'discord.js';
-import { commandMention } from '../../lib/commandMention.ts';
-import { helpId } from '../customIds.ts';
-import { helpCategoryLines, visibleHelpModules, type HelpContext } from '../help/helpCatalog.ts';
+import { createContainer, emoji } from '@sirubot/utils';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type ContainerBuilder } from 'discord.js';
+import { dashboardButton } from '../../lib/dashboardLink.ts';
+import { helpId, type HelpTarget } from '../customIds.ts';
+import { changedCommandsButton, HELP_CHANGED_NOTICE } from '../help/commandMigrationGuide.ts';
+import {
+	HELP_BUTTONS,
+	HELP_SECTIONS,
+	helpSectionLines,
+	helpSectionTitle,
+	mention,
+	visibleHelpButtons,
+	visibleHelpSections,
+	type HelpContext,
+	type HelpPage
+} from '../help/helpCatalog.ts';
 
-export const helpCategoryCustomId = helpId.encode('category');
+export const HELP_MENU_PRIVACY = 'privacy';
+export const HELP_MENU_INFO = 'info';
 
-export type HelpPage = BotModuleId | 'home';
-export const HELP_HOME = 'home' as const;
+const HOME_BUTTONS = ['song-search', 'player'] as const satisfies readonly HelpTarget[];
 
-function categorySelect(page: HelpPage, ctx: HelpContext): ActionRowBuilder<StringSelectMenuBuilder> {
-	const select = new StringSelectMenuBuilder()
-		.setCustomId(helpCategoryCustomId)
-		.setPlaceholder('카테고리를 골라 주세요')
-		.setMinValues(1)
-		.setMaxValues(1)
-		.addOptions(
-			{ label: '처음 화면', value: HELP_HOME, emoji: emoji('house'), default: page === HELP_HOME },
-			...visibleHelpModules(ctx).map((m) => ({
-				label: m.label,
-				value: m.id,
-				emoji: emoji(m.appEmoji, m.emoji),
-				description: m.description,
-				default: page === m.id
-			}))
-		);
+export const helpHomeButton = () => new ButtonBuilder().setCustomId(helpId.encode('home')).setLabel('도움말로').setStyle(ButtonStyle.Secondary);
+
+function helpMenu(page: HelpPage, ctx: HelpContext): ActionRowBuilder<StringSelectMenuBuilder> {
+	const select = new StringSelectMenuBuilder().setCustomId(helpId.encode('category')).setPlaceholder('하고 싶은 일을 골라요');
+	if (page !== 'home') select.addOptions({ label: '처음 화면', value: 'home', emoji: emoji('house') });
+	select.addOptions(
+		visibleHelpSections(ctx).map((id) => ({
+			label: helpSectionTitle(id, ctx),
+			value: id,
+			emoji: emoji(HELP_SECTIONS[id].icon),
+			default: id === page
+		}))
+	);
+	if (ctx.available.has('privacy')) select.addOptions({ label: '내 정보 보기와 지우기', value: HELP_MENU_PRIVACY, emoji: emoji('lock') });
+	if (ctx.available.has('ping')) select.addOptions({ label: '봇 정보와 초대', value: HELP_MENU_INFO, emoji: emoji('robot') });
 	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select);
 }
 
-function homeText(ctx: HelpContext): string {
-	return [
-		`### ${emoji('music_note')} 안녕하세요, 시루예요!`,
-		BOT_TAGLINE,
-		'',
-		'**처음이라면**',
-		`1. 음성 채널에 들어가서 ${commandMention('play', ctx.index)}로 노래를 틀어 보세요.`,
-		'2. 채팅에서 저를 멘션해서 질문하거나 명령할 수 있어요.',
-		`3. 관리자라면 ${commandMention('settings', ctx.index)}이나 웹 대시보드에서 서버에 맞게 설정해요.`
-	].join('\n');
+function homeLines(ctx: HelpContext): string[] {
+	const lines: string[] = [HELP_CHANGED_NOTICE];
+	if (visibleHelpButtons(['song-search'], ctx).length > 0) lines.push('음성 채널에 들어간 뒤 **노래 찾기**를 눌러 보세요.');
+	else if (ctx.available.has('play')) lines.push(`서버의 음성 채널에 들어간 뒤 ${mention('play', ctx)}으로 노래를 틀어 보세요.`);
+	else lines.push('아래에서 하고 싶은 일을 골라 보세요.');
+	if (ctx.answersMentions) lines.push('저를 멘션해서 말로 시켜도 돼요.');
+	return lines;
 }
 
-export function helpView(page: HelpPage, ctx: HelpContext, selectable = true): ContainerBuilder {
-	const container = createContainer();
-	if (page === HELP_HOME) {
-		container.addTextDisplayComponents((t) => t.setContent(homeText(ctx)));
-	} else {
-		const module = getBotModule(page);
-		const body = helpCategoryLines(page, ctx);
-		container.addTextDisplayComponents((t) => t.setContent([`### ${emoji(module.appEmoji, module.emoji)} ${module.label}`, ...body].join('\n')));
-	}
-	if (selectable) {
-		addSeparator(container);
-		container.addActionRowComponents(categorySelect(page, ctx));
-	}
-	return container;
+function helpButtons(page: HelpPage, ctx: HelpContext): ButtonBuilder[] {
+	const targets = visibleHelpButtons(page === 'home' ? HOME_BUTTONS : HELP_SECTIONS[page].buttons, ctx);
+	const buttons = targets.map((target, index) =>
+		new ButtonBuilder()
+			.setCustomId(helpId.encode('open', { target }))
+			.setLabel(HELP_BUTTONS[target].label)
+			.setEmoji(emoji(HELP_BUTTONS[target].icon))
+			.setStyle(index === 0 ? ButtonStyle.Primary : ButtonStyle.Secondary)
+	);
+	if (page === 'home') return [...buttons, changedCommandsButton()];
+	const dashboard = page === 'admin' && ctx.guildId ? dashboardButton(ctx.guildId, 'home', '대시보드 열기') : null;
+	return dashboard ? [...buttons, dashboard.setEmoji(emoji('globe'))] : buttons;
 }
 
-export function parseHelpPage(value: string | undefined, ctx: HelpContext): HelpPage | null {
-	if (value === HELP_HOME) return HELP_HOME;
-	return visibleHelpModules(ctx).find((m) => m.id === value)?.id ?? null;
+export function helpView(page: HelpPage, ctx: HelpContext): ContainerBuilder {
+	const lines =
+		page === 'home'
+			? [`### ${emoji('music_note')} 안녕하세요, 시루예요!`, ...homeLines(ctx)]
+			: [`### ${emoji(HELP_SECTIONS[page].icon)} ${helpSectionTitle(page, ctx)}`, ...helpSectionLines(page, ctx)];
+	const view = createContainer()
+		.addTextDisplayComponents((text) => text.setContent(lines.join('\n')))
+		.addActionRowComponents(helpMenu(page, ctx));
+	const buttons = helpButtons(page, ctx);
+	return buttons.length > 0 ? view.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)) : view;
 }

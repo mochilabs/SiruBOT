@@ -1,12 +1,10 @@
-import { emoji } from '@sirubot/utils';
-import { notice } from '../../lib/notice.ts';
-import { evalResultView } from '../views/eval.ts';
+import { evalResultView } from '../views/developer.ts';
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { MessageFlags, ModalSubmitInteraction } from 'discord.js';
 import { inspect } from 'node:util';
 import { evalId } from '../customIds.ts';
-import { isOwner } from '../../lib/owners.ts';
+import { assertBotOwner } from '../../lib/owners.ts';
 
 @ApplyOptions<InteractionHandler.Options>({
 	interactionHandlerType: InteractionHandlerTypes.ModalSubmit
@@ -18,16 +16,12 @@ export class EvalModalHandler extends InteractionHandler {
 	}
 
 	public override async run(interaction: ModalSubmitInteraction) {
-		if (!isOwner(interaction.user.id)) {
-			await interaction.reply({
-				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral],
-				components: [notice(`${emoji('error')} 봇 소유자만 사용할 수 있어요.`)]
-			});
-			return;
-		}
+		assertBotOwner(interaction);
 
 		const code = interaction.fields.getTextInputValue(evalId.encode('code'));
-		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		// 개발자 메뉴에서 열었으면 그 화면을 결과로 바꾸고, /실행으로 열었으면 새로 답해요.
+		if (interaction.isFromMessage()) await interaction.deferUpdate();
+		else await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 
 		let result: string;
 		let success = true;
@@ -44,13 +38,10 @@ export class EvalModalHandler extends InteractionHandler {
 			result = error instanceof Error ? (error.stack ?? error.message) : String(error);
 		}
 
-		if (result.length > 3800) {
-			result = result.substring(0, 3800) + '\n... (truncated)';
-		}
-
 		await interaction.editReply({
 			components: [evalResultView(code, result, success)],
-			flags: [MessageFlags.IsComponentsV2]
+			flags: [MessageFlags.IsComponentsV2],
+			allowedMentions: { parse: [] }
 		});
 	}
 }

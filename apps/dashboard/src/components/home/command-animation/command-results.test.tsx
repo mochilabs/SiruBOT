@@ -43,10 +43,10 @@ describe("홈 Discord 데모 응답", () => {
 		expect(container.querySelector("button")).toBeNull();
 	});
 
-	it("현재곡 컨트롤러에는 봇과 같은 버튼 5개만 있어요", () => {
+	it("/음악 플레이어에는 봇과 같은 조작 버튼 5개와 대기열, 더 보기가 있어요", () => {
 		renderSlide("nowplaying");
 		const labels = [...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
-		expect(labels).toEqual(["Discord 이전 곡", "Discord 일시정지", "Discord 다음 곡", "Discord 정지", "Discord 반복 꺼짐"]);
+		expect(labels).toEqual(["Discord 이전 곡", "Discord 일시정지", "Discord 다음 곡", "Discord 정지", "Discord 반복 꺼짐", "대기열 2곡", "더 보기"]);
 	});
 
 	it("입장·퇴장 인사는 기본 문구와 카드를 보내요", () => {

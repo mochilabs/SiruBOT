@@ -11,6 +11,7 @@ import {
 } from 'discord.js';
 import { Player, SearchPlatform, Track, UnresolvedTrack } from 'lavalink-client';
 import * as view from '../views/search.ts';
+import { commandCode, commandLabel } from '../../../../lib/commandMention.ts';
 import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { actorFromMember } from '../../application/actor.ts';
@@ -110,7 +111,7 @@ async function runSelection(
 			container.logger.error(`[search] failed to play selected track (guild ${interaction.guildId}): ${error}`);
 			await interaction
 				.editReply({
-					components: [errorView(`${emoji('error')} 선택한 곡을 재생하지 못했어요. 다시 /음악 검색을 시도해 주세요.`)],
+					components: [errorView(`${emoji('error')} 선택한 곡을 재생하지 못했어요. ${commandCode('play', '으로/로')} 다시 찾아 주세요.`)],
 					flags: [MessageFlags.IsComponentsV2],
 					allowedMentions: { users: [], roles: [] }
 				})
@@ -121,6 +122,7 @@ async function runSelection(
 	createComponentSession(selectMessage, {
 		owner: {
 			userId: interaction.user.id,
+			command: commandLabel('play'),
 			accept: (i) => i.customId === view.searchSelectCustomId || i.customId === view.searchCancelCustomId
 		},
 		time: SELECT_TIMEOUT_MS,

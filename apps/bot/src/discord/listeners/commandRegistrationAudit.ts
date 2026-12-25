@@ -16,10 +16,10 @@ export class CommandRegistrationAudit extends Listener {
 			const remote = await client.application.commands.fetch();
 			const local = [...this.container.stores.get('commands').values()]
 				.filter((command) => !command.fullCategory.includes('개발'))
-				.map((command) => command.name);
+				.map((command) => command.name.toLowerCase());
 			const diff = diffCommandNames(
 				local,
-				[...remote.values()].map((command) => command.name)
+				[...remote.values()].map((command) => command.name.toLowerCase())
 			);
 			if (!hasCommandDiff(diff)) {
 				logger.debug(`[commands] 전역 명령 ${remote.size}개가 소스와 같아요`);

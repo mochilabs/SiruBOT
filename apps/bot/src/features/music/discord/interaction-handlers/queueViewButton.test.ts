@@ -44,6 +44,7 @@ vi.mock('../managers/recommendSession.ts', () => ({ openRecommendations: mocks.r
 vi.mock('../../../../lib/confirmation.ts', () => ({ confirmInFollowUp: mocks.confirm }));
 vi.mock('../utils/permissionCheck.ts', () => ({
 	checkDJOrAlone: mocks.allowed,
+	djOnlyProblem: async () => ((await mocks.allowed()) ? null : 'DJ만'),
 	checkInBotVoice: async (
 		_guildId: string,
 		member: { permissions: { has(): boolean }; voice: { channelId: string | null } },

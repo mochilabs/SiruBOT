@@ -1,4 +1,4 @@
-import { INCIDENT_NOTICE_KEY } from '@sirubot/utils';
+import { emoji, INCIDENT_NOTICE_KEY } from '@sirubot/utils';
 import {
 	appendIncidentNotice,
 	INCIDENT_NOTICE_MAX_AGE_MS,
@@ -73,7 +73,7 @@ export function createIncidentNoticeService(deps: IncidentNoticeDeps): IncidentN
 	return {
 		current,
 		async appendTo(message) {
-			return appendIncidentNotice(message, await current(), now());
+			return appendIncidentNotice(message, await current(), now(), emoji('megaphone'));
 		}
 	};
 }

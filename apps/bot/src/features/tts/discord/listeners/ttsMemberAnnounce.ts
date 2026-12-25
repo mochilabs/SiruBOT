@@ -21,7 +21,7 @@ export class TtsMemberAnnounceListener extends Listener {
 		try {
 			await this.handle(oldState, newState);
 		} catch (error) {
-			this.container.logger.warn(`[ttsAnnounce] 입·퇴장 알림 실패 (guild ${newState.guild.id}): ${error}`);
+			this.container.logger.warn(`[ttsAnnounce] 입장과 퇴장 알림 실패 (guild ${newState.guild.id}): ${error}`);
 		}
 	}
 

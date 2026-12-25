@@ -30,6 +30,7 @@ export function normalizeGuildSettings(guild: PrismaGuild | null): GuildSettings
 		panelChannelId: guild.panelChannelId,
 		voiceChannelId: guild.voiceChannelId,
 		panelInputMode: normalizePanelInputMode(guild.panelInputMode),
+		panelLyrics: guild.panelLyrics,
 		jtcEnabled: guild.jtcEnabled,
 		jtcCategoryId: guild.jtcCategoryId,
 		jtcMarkerChannelId: guild.jtcMarkerChannelId,

@@ -5,43 +5,31 @@ const base: EmojiProgressViewState = {
 	description: '선글라스 낀 고양이',
 	fromImage: false,
 	readDone: false,
-	readPrompt: null,
 	queueAhead: null,
 	drawing: null,
 	hasPreview: false
 };
-const text = (state: EmojiProgressViewState) => JSON.stringify(emojiProgressView(state).toJSON());
+const text = (state: Partial<EmojiProgressViewState>) => JSON.stringify(emojiProgressView({ ...base, ...state }).toJSON());
 
 describe('emojiProgressView', () => {
-	it('walks through reading, queueing and drawing', () => {
-		expect(text(base)).toContain('설명을 읽는 중');
-		expect(text({ ...base, fromImage: true })).toContain('이미지를 살펴보는 중');
+	it('shows only the current stage', () => {
+		expect(text({})).toContain('설명을 읽고 있어요');
+		expect(text({ fromImage: true })).toContain('그림을 살펴보고 있어요');
+		expect(text({ readDone: true })).toContain('그릴 준비를 하고 있어요');
 
-		const read = text({ ...base, readDone: true, readPrompt: 'cat wearing sunglasses' });
-		expect(read).toContain('설명을 읽었어요 · `cat wearing sunglasses`');
-		expect(read).toContain('붓을 준비하는 중');
+		const queued = text({ readDone: true, queueAhead: 2 });
+		expect(queued).toContain('앞에 **2명**');
+		expect(queued).not.toContain('준비');
+		expect(text({ readDone: true, queueAhead: 0 })).toContain('그릴 준비를 하고 있어요');
 
-		expect(text({ ...base, readDone: true, queueAhead: 2 })).toContain('차례를 기다리는 중...** 앞에 2개');
-
-		const drawing = text({ ...base, readDone: true, drawing: { step: 8, total: 16 }, hasPreview: true });
-		expect(drawing).toContain('픽셀을 찍는 중...**');
-		expect(drawing).not.toContain('%');
-		expect(drawing).not.toContain('차례를 기다리는');
+		const drawing = text({ readDone: true, queueAhead: 2, drawing: { step: 8, total: 16 }, hasPreview: true });
+		expect(drawing).toContain('50%');
+		expect(drawing).not.toContain('차례를');
 		expect(drawing).toContain('attachment://moji-preview.png');
 	});
 
-	it('leaves out the reading step on reroll and the gallery without a preview', () => {
-		const reroll = text({ ...base, readDone: true, reroll: true });
-		expect(reroll).not.toContain('읽었어요');
-		expect(reroll).toContain('붓을 준비하는 중');
-		expect(reroll).not.toContain('attachment://');
-		expect(reroll).not.toContain('외부 AI');
-	});
-
-	it('shows an external AI and ephemeral notice only when an image is attached', () => {
-		expect(text(base)).not.toContain('외부 AI');
-		const withImage = text({ ...base, fromImage: true });
-		expect(withImage).toContain('외부 AI');
-		expect(withImage).toContain('본인에게만');
+	it('says the picture goes to an external AI only when there is one', () => {
+		expect(text({})).not.toContain('외부 AI');
+		expect(text({ fromImage: true })).toContain('외부 AI');
 	});
 });

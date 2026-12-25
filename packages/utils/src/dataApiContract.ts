@@ -251,7 +251,9 @@ export const lyricsQuerySchema = z
 			.regex(/^[\w-]{11}$/)
 			.optional(),
 		/** Skips the stored result, at most once per 10 minutes for a track. */
-		refresh: z.literal('1').optional()
+		refresh: z.literal('1').optional(),
+		/** `cached` returns only a stored translation and never starts a new one. */
+		translation: z.literal('cached').optional()
 	})
 	.refine((v) => v.q || v.title, { message: '검색어 또는 곡 제목이 필요해요.' });
 export type LyricsQuery = z.input<typeof lyricsQuerySchema>;

@@ -2,7 +2,7 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { ChatInputCommandDeniedPayload, Events } from '@sapphire/framework';
 import { Listener, UserError, container } from '@sapphire/framework';
 import { notice } from '../../../../lib/notice.ts';
-import { ChatInputCommandInteraction, ContainerBuilder, MessageFlags, RESTJSONErrorCodes } from 'discord.js';
+import { ChatInputCommandInteraction, ContainerBuilder, ContextMenuCommandInteraction, MessageFlags, RESTJSONErrorCodes } from 'discord.js';
 import { ignoreDiscord } from '../../../../lib/ignoreDiscord.ts';
 
 @ApplyOptions<Listener.Options>({ event: Events.ChatInputCommandDenied })
@@ -13,7 +13,7 @@ export class ChatInputCommandDenied extends Listener {
 }
 
 export async function sendComponent(
-	interaction: ChatInputCommandInteraction,
+	interaction: ChatInputCommandInteraction | ContextMenuCommandInteraction,
 	component: ContainerBuilder,
 	options: { ephemeral: boolean } = { ephemeral: false }
 ) {

@@ -31,12 +31,12 @@ export function musicNavDescription(
 	guild: Pick<Guild, 'sponsorBlockSegments' | 'djRoleId' | 'silenceSkip'> & Parameters<typeof transitionMode>[0]
 ): string {
 	const sponsorBlock = guild.sponsorBlockSegments.length > 0 ? `스폰서블록 ${guild.sponsorBlockSegments.length}개 구간` : '스폰서블록 꺼짐';
-	return `곡 전환 ${TRANSITION_STATUS_LABELS[transitionMode(guild)]} · 무음 스킵 ${guild.silenceSkip ? '켜짐' : '꺼짐'} · DJ ${guild.djRoleId ? '설정됨' : '미설정'} · ${sponsorBlock}`;
+	return `곡 전환 ${TRANSITION_STATUS_LABELS[transitionMode(guild)]}, 무음 스킵 ${guild.silenceSkip ? '켜짐' : '꺼짐'}, DJ ${guild.djRoleId ? '설정됨' : '미설정'}, ${sponsorBlock}`;
 }
 
 const MUSIC_SUBPAGE_OPTIONS: Array<{ value: MusicSubpage; emoji: string; label: string; description: string }> = [
 	{ value: 'music', emoji: emoji('music_note'), label: '재생', description: '컨트롤러, 추천 곡, 반복 모드' },
-	{ value: 'audio', emoji: emoji('spectrum'), label: '곡 전환·오디오', description: '전환, 무음 스킵, 크로스페이드, 정규화, 안내' },
+	{ value: 'audio', emoji: emoji('spectrum'), label: '곡 전환과 오디오', description: '전환, 무음 스킵, 크로스페이드, 정규화, 안내' },
 	{ value: 'sponsorblock', emoji: emoji('arrow_forward'), label: '스폰서블록', description: '건너뛸 구간 유형' },
 	{ value: 'dj', emoji: emoji('cd'), label: 'DJ 역할', description: '제어 권한을 가진 역할' }
 ];
@@ -48,6 +48,9 @@ export function buildMusicSubNav(current: MusicSubpage): StringSelectMenuBuilder
 		.setMaxValues(1)
 		.addOptions(MUSIC_SUBPAGE_OPTIONS.map((option) => ({ ...option, default: option.value === current })));
 }
+
+/** 고정 패널이 없거나 봇에서 기능을 꺼 두면 눌러도 바뀌는 게 없어서 보여주지 않아요. */
+export const canUsePanelLyrics = (guild: Pick<Guild, 'panelChannelId'>): boolean => Boolean(guild.panelChannelId) && getConfig().notifier.panelLyrics;
 
 export const coreActions = {
 	navigate: {
@@ -62,7 +65,7 @@ export const coreActions = {
 			build: (guild) => {
 				const channelDescription = guild.panelChannelId
 					? guild.voiceChannelId
-						? '패널·음성 채널 설정됨'
+						? '패널과 음성 채널 설정됨'
 						: '패널 채널 설정됨'
 					: guild.voiceChannelId
 						? '음성 채널 설정됨'
@@ -80,12 +83,12 @@ export const coreActions = {
 						{
 							value: 'chatTools',
 							emoji: emoji('sparkle'),
-							label: '채팅 유틸·카운팅',
+							label: '채팅 유틸과 카운팅',
 							description: '이모지 확대, 인용, 임베드 복구, 카운팅'
 						},
-						{ value: 'tts', emoji: emoji('speech'), label: 'TTS 낭독', description: '채널 낭독, 입장·퇴장 알림, 자동 입장' },
+						{ value: 'tts', emoji: emoji('speech'), label: 'TTS 낭독', description: '채널 낭독, 입장과 퇴장 알림, 자동 입장' },
 						{ value: 'rolePanels', emoji: emoji('mask'), label: '역할 패널', description: '버튼으로 역할을 받는 패널 올리기' },
-						{ value: 'ticket', emoji: emoji('inbox_tray'), label: '티켓', description: '문의용 패널 올리기' }
+						{ value: 'ticket', emoji: emoji('ticket'), label: '티켓', description: '문의용 패널 올리기' }
 					]);
 			}
 		}
@@ -188,6 +191,30 @@ export const coreActions = {
 				new ButtonBuilder()
 					.setEmoji(emoji('repeat'))
 					.setLabel(guild.repeat === 'off' ? '한 곡 반복 켜기' : guild.repeat === 'track' ? '전체 반복 켜기' : '반복 끄기')
+					.setStyle(ButtonStyle.Secondary)
+		}
+	},
+	togglePanelLyrics: {
+		mode: 'music',
+		apply: async ({ guildId, services }) => {
+			const guild = await services.guildService.getGuild(guildId);
+			const enabled = await guildPlayback.setPanelLyrics(services.guildService, guildId, !guild.panelLyrics);
+			const player = services.audio.getPlayer(guildId);
+			if (player) services.lavalink.playerNotifier.updateController(player);
+			return {
+				notice: enabled
+					? `${emoji('success')} 고정 패널에 지금 부르는 가사를 보여드려요. 시간이 맞는 가사가 있는 곡에서만 나와요.`
+					: `${emoji('success')} 고정 패널에서 가사를 숨겼어요.`
+			};
+		},
+		control: {
+			screen: 'music',
+			row: 'toggles',
+			when: canUsePanelLyrics,
+			build: (guild) =>
+				new ButtonBuilder()
+					.setEmoji(emoji('mic'))
+					.setLabel(guild.panelLyrics ? '패널 가사 끄기' : '패널 가사 켜기')
 					.setStyle(ButtonStyle.Secondary)
 		}
 	},
@@ -419,7 +446,7 @@ export const coreActions = {
 			screen: 'jtc',
 			row: 'actions',
 			when: (guild) => guild.jtcEnabled,
-			build: () => new ButtonBuilder().setLabel('방 이름 수정').setStyle(ButtonStyle.Secondary)
+			build: () => new ButtonBuilder().setLabel('방 이름 수정').setEmoji(emoji('speech')).setStyle(ButtonStyle.Secondary)
 		}
 	}
 } satisfies Record<string, SettingsEntry>;

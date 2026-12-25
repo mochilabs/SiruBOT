@@ -152,7 +152,7 @@ describe("FeatureList", () => {
 			"기본",
 			"음악",
 			"커뮤니티",
-			"AI·TTS",
+			"AI와 TTS",
 			"유틸",
 			"놀이",
 		]);
@@ -176,7 +176,7 @@ describe("FeatureList", () => {
 		expect(Array.from(host.querySelectorAll('[role="switch"]')).map((el) => el.getAttribute("aria-label"))).toEqual([
 			"음악 모듈",
 			"커뮤니티 모듈",
-			"AI·TTS 모듈",
+			"AI와 TTS 모듈",
 			"유틸 모듈",
 			"놀이 모듈",
 		]);

@@ -1,3 +1,5 @@
+import { COMMAND_NAMES } from './commandNames.js';
+
 export type BotModuleId = 'music' | 'community' | 'ai' | 'fun' | 'utility' | 'admin';
 
 export interface MessageFeature {
@@ -24,7 +26,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🎵',
 		appEmoji: 'music_note',
 		description: '음성 채널에서 노래 재생, 대기열, 플레이리스트',
-		commands: ['music', 'play', 'skip', 'stop', 'nowplaying', 'queue', 'playlist', 'favorites'],
+		commands: ['music', 'play', 'skip', 'stop', 'nowplaying', 'queue', 'playlist', 'Play This'],
 		componentNamespaces: [
 			'controller',
 			'filter',
@@ -47,7 +49,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🏡',
 		appEmoji: 'people',
 		description: '역할 패널, 티켓, 프로필, 출석, 나눔, 인사 메시지',
-		commands: ['profile', 'checkin', 'announce', 'giveaway'],
+		commands: ['profile', 'checkin', 'announce', 'giveaway', 'View Profile'],
 		componentNamespaces: [
 			'role-panel',
 			'role-panel-manage',
@@ -58,6 +60,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 			'giveaway-setup',
 			'giveaway-manage',
 			'announce-list',
+			'announce-draft',
 			'profile'
 		],
 		messageFeatures: [
@@ -72,11 +75,11 @@ export const BOT_MODULES: readonly BotModule[] = [
 	},
 	{
 		id: 'ai',
-		label: 'AI·TTS',
+		label: 'AI와 TTS',
 		emoji: '🤖',
 		appEmoji: 'robot',
 		description: 'AI 대화, 채팅 읽어주기, 이모지 만들기',
-		commands: ['tts', 'say', 'emojimaker'],
+		commands: ['tts', 'say', 'emojimaker', 'Read Aloud'],
 		componentNamespaces: ['chat-cancel', 'tts', 'tts-dictionary', 'tts-voice', 'moji'],
 		messageFeatures: [
 			{ id: 'ai-mention', summary: '채팅에서 저를 멘션하면 AI가 대답해요' },
@@ -90,8 +93,8 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🎲',
 		appEmoji: 'gamepad',
 		description: '주사위, 가위바위보, 숫자 맞히기, 오늘의 운세',
-		commands: ['dice', 'guess', 'rps', 'ohaasa'],
-		componentNamespaces: ['game'],
+		commands: ['game', 'horoscope'],
+		componentNamespaces: ['game', 'fortune'],
 		messageFeatures: [],
 		toggleable: true
 	},
@@ -100,13 +103,13 @@ export const BOT_MODULES: readonly BotModule[] = [
 		label: '유틸',
 		emoji: '🧰',
 		appEmoji: 'tools',
-		description: '날씨, 택배 조회, 아바타, 봇·서버 정보',
-		commands: ['avatar', 'delivery', 'info', 'invite', 'ping', 'weather', 'privacy', 'help'],
-		componentNamespaces: ['help', 'onboarding', 'weather', 'delivery', 'ai-memory'],
+		description: '날씨, 택배 조회, 아바타, 봇과 서버 정보',
+		commands: ['delivery', 'ping', 'weather', 'privacy', 'help'],
+		componentNamespaces: ['help', 'onboarding', 'weather', 'delivery', 'avatar', 'ai-memory'],
 		messageFeatures: [
 			{ id: 'emoji-enlarge', summary: '이모지 하나만 보내면 크게 보여줘요' },
 			{ id: 'message-quote', summary: '메시지 링크를 붙이면 내용을 인용해 보여줘요' },
-			{ id: 'embed-fix', summary: 'X·인스타 같은 링크의 미리보기를 고쳐줘요' },
+			{ id: 'embed-fix', summary: 'X나 인스타 같은 링크의 미리보기를 고쳐줘요' },
 			{ id: 'flight', summary: '항공편 코드(KE123 등)에 ✈️를 달고, 누르면 운항 상태를 알려줘요' }
 		],
 		toggleable: true
@@ -118,14 +121,14 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'shield',
 		description: '서버 설정(믹서, AI 채팅, 채팅 유틸 포함), 메시지 청소',
 		commands: ['settings', 'purge'],
-		componentNamespaces: ['settings', 'confirm', 'retry', 'reopen'],
+		componentNamespaces: ['settings', 'confirm', 'retry', 'reopen', 'developer'],
 		messageFeatures: [],
 		toggleable: false
 	}
 ];
 
 const MODULE_BY_ID = new Map(BOT_MODULES.map((m) => [m.id, m]));
-const MODULE_BY_COMMAND = new Map(BOT_MODULES.flatMap((m) => m.commands.map((c) => [c, m.id] as const)));
+const MODULE_BY_COMMAND = new Map(BOT_MODULES.flatMap((m) => m.commands.map((c) => [c.toLowerCase(), m.id] as const)));
 const MODULE_BY_NAMESPACE = new Map(BOT_MODULES.flatMap((m) => m.componentNamespaces.map((n) => [n, m.id] as const)));
 const MODULE_BY_MESSAGE_FEATURE = new Map(BOT_MODULES.flatMap((m) => m.messageFeatures.map((f) => [f.id, m.id] as const)));
 
@@ -136,7 +139,7 @@ export function getBotModule(id: BotModuleId): BotModule {
 }
 
 export function commandModule(commandName: string): BotModuleId | null {
-	return MODULE_BY_COMMAND.get(commandName) ?? null;
+	return MODULE_BY_COMMAND.get(commandName.toLowerCase()) ?? null;
 }
 
 export const ALWAYS_ALLOWED_COMMANDS: readonly string[] = ['help', 'privacy'];
@@ -152,8 +155,9 @@ export function isModuleDisabled(disabledModules: readonly string[] | null | und
 }
 
 export function gatedModuleForCommand(commandName: string): BotModuleId | null {
-	if (ALWAYS_ALLOWED_COMMANDS.includes(commandName)) return null;
-	return MODULE_BY_COMMAND.get(commandName) ?? null;
+	const key = commandName.toLowerCase();
+	if (ALWAYS_ALLOWED_COMMANDS.includes(key)) return null;
+	return MODULE_BY_COMMAND.get(key) ?? null;
 }
 
 export function gatedModuleForNamespace(namespace: string): BotModuleId | null {
@@ -166,7 +170,7 @@ export function messageFeatureModule(featureId: string): BotModuleId | null {
 }
 
 export function moduleDisabledMessage(moduleId: BotModuleId): string {
-	return `이 서버에서는 ${getBotModule(moduleId).label} 기능이 꺼져 있어요. 관리자는 /설정에서 켤 수 있어요.`;
+	return `이 서버에서는 ${getBotModule(moduleId).label} 기능이 꺼져 있어요. 관리자는 /${COMMAND_NAMES.settings}에서 켤 수 있어요.`;
 }
 
 export const USAGE_FEATURE_PREFIXES = ['cmd', 'ns', 'msg', 'playback', 'onboarding'] as const;

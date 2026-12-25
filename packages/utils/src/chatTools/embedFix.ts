@@ -221,6 +221,7 @@ export const embedFixResultSchema = z.object({
 	mode: z.enum(['card', 'link', 'skip']),
 	title: z.string().optional(),
 	description: z.string().optional(),
+	price: z.string().optional(),
 	authorName: z.string().optional(),
 	authorHandle: z.string().optional(),
 	authorAvatar: z.string().optional(),

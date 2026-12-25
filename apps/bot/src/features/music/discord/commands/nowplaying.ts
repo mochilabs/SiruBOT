@@ -1,6 +1,10 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
+import { emoji } from '@sirubot/utils';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
+import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
+import { AppError } from '../../../../lib/appError.ts';
+import { openPlayer } from '../musicScreens.ts';
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
@@ -15,28 +19,16 @@ export class NowPlayingCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '현재곡' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.nowplaying })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '현재 재생 중인 곡의 정보를 보여줘요.' });
 		});
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
-		if (!interaction.inCachedGuild()) return;
-
-		const player = this.container.audio.getPlayer(interaction.guildId);
-		const current = player?.queue.current;
-
-		if (!player || !current) {
-			await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-			await interaction.editReply({
-				components: [await this.container.playerNotifier.idleView(interaction.guildId)],
-				flags: [MessageFlags.IsComponentsV2]
-			});
-			return;
+		if (!interaction.inCachedGuild()) {
+			throw new AppError('forbidden', `${emoji('error')} 서버 안에서만 사용할 수 있어요.`, { ephemeral: true });
 		}
-
-		await interaction.deferReply();
-		await this.container.playerNotifier.sendController(player, interaction);
+		await openPlayer(interaction);
 	}
 }

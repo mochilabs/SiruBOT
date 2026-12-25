@@ -50,7 +50,7 @@ function rowsOf(json: PlainComponent): PlainComponent[][] {
 }
 
 describe('ttsPanelView', () => {
-	it('꺼져 있으면 켜기가 파란 버튼이고, 바꾼 값이 없으면 되돌리기를 숨겨요', () => {
+	it('꺼져 있으면 켜기 버튼이 나오고, 바꾼 값이 없으면 되돌리기를 숨겨요', () => {
 		const json = panelJson({ preset: DEFAULT_PRESET, voices: [], serviceReady: true, lang: 'ko' });
 		const [langRow, selectRow, channelRow, actionRow, ...rest] = rowsOf(json);
 
@@ -59,7 +59,7 @@ describe('ttsPanelView', () => {
 		expect(selectRow[0].custom_id).toBe(ttsId.encode('voice', { lang: 'ko' }));
 		expect(channelRow[0].custom_id).toBe(ttsId.encode('channel', { lang: 'ko' }));
 		expect(rest).toEqual([]);
-		expect(actionRow[0]).toMatchObject({ custom_id: ttsId.encode('toggle', { lang: 'ko' }), label: '낭독 켜기', style: ButtonStyle.Primary });
+		expect(actionRow[0]).toMatchObject({ custom_id: ttsId.encode('toggle', { lang: 'ko' }), label: '낭독 켜기', style: ButtonStyle.Secondary });
 		expect(actionRow.slice(1).map((item) => item.label)).toEqual(['내 복제 음성', '발음 사전']);
 	});
 
@@ -109,7 +109,7 @@ describe('ttsPanelView', () => {
 				lang: 'ja'
 			})
 		).join('\n');
-		expect(text).toContain('ずんだもん (voicevox) / **위치** · 가운데\n-# VOICEVOX:ずんだもん');
+		expect(text).toContain('ずんだもん (voicevox) / **위치**, 가운데\n-# VOICEVOX:ずんだもん');
 		expect(text).not.toContain('감정');
 	});
 
@@ -165,8 +165,8 @@ describe('buildVoiceOptions', () => {
 			voice('vv:1', 'Z', 'voicevox', { credit: 'VOICEVOX:Z' }),
 			voice('c:1', 'Mine', 'qwen', { kind: 'clone' })
 		]).map((option) => option.toJSON());
-		expect(options[1].description).toBe('voicevox · ko-KR · VOICEVOX:Z');
-		expect(options[2].description).toBe('복제 음성 · qwen · ko-KR');
+		expect(options[1].description).toBe('voicevox, ko-KR, VOICEVOX:Z');
+		expect(options[2].description).toBe('복제 음성, qwen, ko-KR');
 	});
 
 	it('옵션 개수는 Discord 한도 25개를 넘지 않는다', () => {
@@ -215,11 +215,11 @@ describe('ttsServerView', () => {
 			...props
 		}).toJSON() as unknown as PlainComponent;
 
-	it('켜 둔 알림이 선택돼 있고, 채널이 꺼져 있으면 켜기가 파란 버튼이에요', () => {
+	it('켜 둔 알림이 선택돼 있고, 채널이 꺼져 있으면 켜기 버튼이 나와요', () => {
 		const [select, buttons] = rowsOf(view());
 		expect(select![0]!.options!.filter((option) => option.default).map((option) => option.value)).toEqual(['join']);
 		expect(buttons!.map((item) => item.label)).toEqual(['이 채널 낭독 켜기', '내 목소리로']);
-		expect(buttons![0]!.style).toBe(ButtonStyle.Primary);
+		expect(buttons![0]!.style).toBe(ButtonStyle.Secondary);
 	});
 
 	it('설정에서 열었으면 설정으로 돌아가요', () => {

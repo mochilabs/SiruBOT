@@ -6,6 +6,7 @@ import { AppError, stripCustomEmoji } from '../../../../lib/appError.ts';
 import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
 import { presentError } from '../../../../lib/errorPresenter.ts';
 import { reportError } from '../../../../lib/errorReport.ts';
+import { expiredScreen } from '../../../../lib/expiredScreen.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { assertSafeMusicQuery } from '../../application/queryGuard.ts';
 import { libraryId } from '../customIds.ts';
@@ -64,7 +65,7 @@ async function addCurrentTrack(guildId: string, userId: string, name: string): P
 	return `**${title}**${josa(title, '을/를')} 추가했어요.`;
 }
 
-/** `deferReply`를 마친 상호작용의 답장에 내 보관함을 열어요. */
+/** `deferReply`나 `deferUpdate`를 마친 상호작용의 답장에 내 보관함을 열어요. */
 export async function openPlaylistPanel(interaction: RepliableInteraction<'cached'>) {
 	await container.playlistService.getOrCreateFavoritesPlaylist(interaction.user.id);
 	let playlists: Awaited<ReturnType<typeof container.playlistService.getUserPlaylists>> = [];
@@ -115,7 +116,7 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 		if (!submitted) return;
 		await submitted.deferUpdate();
 		try {
-			if (session.settled) throw new AppError('conflict', '보관함을 연 지 오래됐어요. `/플레이리스트`로 다시 열어 주세요.');
+			if (session.settled) throw new AppError('conflict', '시간이 지나 보관함을 닫았어요. 다시 열고 저장해 주세요.');
 			let feedback: string;
 			if (create) {
 				const { name, description } = playlistCreateInput(submitted);
@@ -203,13 +204,9 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 		time: 10 * 60_000,
 		idle: 3 * 60_000,
 		onCollect,
-		onTimeout: () => {
-			void interaction
-				.editReply({
-					components: [notice(`${emoji('clock')} 시간이 지나 이 화면을 닫았어요. \`/플레이리스트\`로 다시 열어 주세요.`)],
-					flags: [MessageFlags.IsComponentsV2]
-				})
-				.catch(() => undefined);
+		logger: container.logger,
+		onTimeout: async () => {
+			await interaction.editReply({ components: [expiredScreen('library')], flags: [MessageFlags.IsComponentsV2] }).catch(() => undefined);
 		}
 	});
 }

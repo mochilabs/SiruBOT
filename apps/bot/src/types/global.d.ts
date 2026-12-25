@@ -64,12 +64,15 @@ declare module '@sapphire/pieces' {
 		guildJobScheduler: import('../services/guildJobScheduler.ts').GuildJobScheduler;
 		voiceLeaveTimers: import('../lib/keyedTimers.ts').KeyedTimers;
 		customCommandTimers: import('../lib/keyedTimers.ts').KeyedTimers;
+		screenTurns: import('../lib/screenTurns.ts').ScreenTurns;
+		sessionMessages: import('../lib/sessionMessages.ts').SessionMessages;
 		botActivity: import('../services/botActivity.ts').BotActivityService;
 		aiChat: import('../features/ai-chat/index.ts').AiChat;
 		aiMemoryService: import('../features/ai-chat/index.ts').AiMemoryService;
 		customCommandStore: import('../features/custom-commands/index.ts').CustomCommandStore;
 		customSlashRegistry: import('../features/custom-commands/index.ts').SlashRegistry;
 		gameRecords: import('../features/games/index.ts').GameRecords;
+		diceTables: import('../features/games/index.ts').DiceTables;
 		userProfile: import('../features/user-data/index.ts').UserProfileService;
 		embedFixService: import('../features/embed-fix/index.ts').EmbedFixService;
 		emojiMaker: import('../features/emoji-maker/index.ts').EmojiMaker;

@@ -1,11 +1,11 @@
 import { emoji } from '@sirubot/utils';
 import { AppError } from '../../../lib/appError.ts';
+import { MUSIC_ACCESS_MESSAGES } from './access.ts';
 import type { Actor } from './actor.ts';
 import type { MusicControl } from './control.ts';
 
 export const VOTE_SKIP_MESSAGES = {
 	noPlayer: () => `${emoji('error')} 재생 중인 곡이 없어요.`,
-	noPermission: () => `${emoji('error')} 곡을 강제로 건너뛰려면 DJ 역할이나 관리자 권한이 필요해요.`,
 	noMoreTracks: () => `${emoji('info')} 건너뛸 노래가 없어요.`,
 	mixerFailed: () => `${emoji('warning')} 예열된 곡을 정리하지 못해 스킵하지 못했어요. 잠시 후 다시 시도해 주세요.`,
 	alreadyVoted: () => `${emoji('error')} 이미 투표에 참여했어요.`,
@@ -192,7 +192,7 @@ export function createVoteSkip(deps: VoteSkipDeps): VoteSkipService {
 		async forceVote(voteId, actor) {
 			if (!findOpenVote(voteId)) return { kind: 'closed' };
 			const djRoleId = await deps.getDjRoleId(actor.guildId);
-			if (!canForce(actor, djRoleId)) return { kind: 'rejected', message: VOTE_SKIP_MESSAGES.noPermission() };
+			if (!canForce(actor, djRoleId)) return { kind: 'rejected', message: MUSIC_ACCESS_MESSAGES.djOnly(djRoleId) };
 			const vote = findOpenVote(voteId);
 			return vote ? passVote(voteId, vote) : { kind: 'closed' };
 		},

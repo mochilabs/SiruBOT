@@ -59,7 +59,7 @@ export async function promptRemainingPlaylist(
 	};
 
 	createComponentSession<ButtonInteraction<'cached'>>(askReply, {
-		filter: (i) => i.user.id === interaction.user.id && playlistAddId.decode(i.customId) !== null,
+		owner: { userId: interaction.user.id, accept: (component) => playlistAddId.decode(component.customId) !== null },
 		time: 30_000,
 		componentType: ComponentType.Button,
 		logger: container.logger,

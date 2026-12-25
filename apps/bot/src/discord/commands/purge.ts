@@ -1,10 +1,12 @@
 import { notice } from '../../lib/notice.ts';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { findMessagesToPurge, MAX_AGE_MS, type PurgeFilter } from '../utils/purgeMessages.ts';
 import { confirm } from '../../lib/confirmation.ts';
+import { missingPermissionMessage } from '../../lib/manageGuild.ts';
 import { thrownCode } from '../../lib/thrownError.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,7 +24,7 @@ export class PurgeCommand extends Command {
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '청소' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.purge })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '최근 14일 이내의 메시지를 확인한 뒤 삭제해요.' })
 				.addIntegerOption((option) =>
@@ -50,26 +52,17 @@ export class PurgeCommand extends Command {
 						.setDescriptionLocalizations({ ko: '이 단어가 들어간 메시지만 삭제해요. 대소문자는 구분하지 않아요. (선택)' })
 						.setMaxLength(100)
 				)
-				.addBooleanOption((option) =>
+				.addStringOption((option) =>
 					option
-						.setName('bot')
-						.setNameLocalizations({ ko: '봇' })
-						.setDescription('Delete only messages sent by SiruBOT (optional).')
-						.setDescriptionLocalizations({ ko: '시루봇이 보낸 메시지만 삭제해요. 다른 봇의 메시지는 남겨요. (선택)' })
-				)
-				.addBooleanOption((option) =>
-					option
-						.setName('attachment')
-						.setNameLocalizations({ ko: '첨부' })
-						.setDescription('Delete only messages with attachments (optional).')
-						.setDescriptionLocalizations({ ko: '첨부파일이 있는 메시지만 삭제해요. (선택)' })
-				)
-				.addBooleanOption((option) =>
-					option
-						.setName('link')
-						.setNameLocalizations({ ko: '링크' })
-						.setDescription('Delete only messages containing links (optional).')
-						.setDescriptionLocalizations({ ko: '링크가 있는 메시지만 삭제해요. (선택)' })
+						.setName('kind')
+						.setNameLocalizations({ ko: '종류' })
+						.setDescription('Filter by message type (optional).')
+						.setDescriptionLocalizations({ ko: '특정 종류의 메시지만 삭제해요. (선택)' })
+						.addChoices(
+							{ name: 'Messages by Siru', name_localizations: { ko: '시루가 보낸 메시지' }, value: 'bot' },
+							{ name: 'Messages with attachments', name_localizations: { ko: '첨부파일 있는 메시지' }, value: 'attachment' },
+							{ name: 'Messages with links', name_localizations: { ko: '링크 있는 메시지' }, value: 'link' }
+						)
 				)
 				.addIntegerOption((option) =>
 					option
@@ -95,7 +88,7 @@ export class PurgeCommand extends Command {
 		if (!(interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages) ?? false)) {
 			throw new UserError({
 				identifier: 'purge_no_permission',
-				message: `${emoji('error')} 메시지 관리(Manage Messages) 권한이 필요해요.`,
+				message: missingPermissionMessage('메시지 관리'),
 				context: { ephemeral: true }
 			});
 		}
@@ -113,11 +106,12 @@ export class PurgeCommand extends Command {
 		const target = interaction.options.getUser('user');
 		const keyword = interaction.options.getString('keyword')?.trim() || undefined;
 		const days = interaction.options.getInteger('days');
-		const botOnly = interaction.options.getBoolean('bot') ?? false;
+		const kind = interaction.options.getString('kind');
+		const botOnly = kind === 'bot';
 		if (botOnly && target) {
 			throw new UserError({
 				identifier: 'purge_bot_and_user',
-				message: `${emoji('error')} 대상 사용자와 시루봇 옵션은 함께 쓸 수 없어요.`,
+				message: `${emoji('error')} 대상 사용자와 시루가 보낸 메시지 조건은 함께 쓸 수 없어요.`,
 				context: { ephemeral: true }
 			});
 		}
@@ -125,8 +119,8 @@ export class PurgeCommand extends Command {
 			userId: target?.id,
 			keyword,
 			botId: botOnly ? interaction.client.user.id : undefined,
-			hasAttachment: interaction.options.getBoolean('attachment') ?? undefined,
-			hasLink: interaction.options.getBoolean('link') ?? undefined,
+			hasAttachment: kind === 'attachment' ? true : undefined,
+			hasLink: kind === 'link' ? true : undefined,
 			sinceMs: days ? days * DAY_MS : undefined
 		};
 		const conditions = describeFilter(filter, target?.username);

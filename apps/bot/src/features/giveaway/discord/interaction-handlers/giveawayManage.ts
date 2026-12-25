@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import type { ButtonInteraction, StringSelectMenuInteraction } from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
-import { assertCanManageGuild } from '../../../../lib/manageGuild.ts';
+import { assertCanManageGuild, canManageGuild, missingPermissionMessage } from '../../../../lib/manageGuild.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { emptyGiveawaySetup, parseSetupWinners } from '../../application/giveawaySetup.ts';
 import { giveawayManageId } from '../customIds.ts';
@@ -52,6 +52,13 @@ export class GiveawayManageHandler extends InteractionHandler {
 		const state = emptyGiveawaySetup(interaction.channelId);
 		const answer = await askGiveawayDraft(interaction, state);
 		if (!answer) return;
+		if (!canManageGuild(answer.submitted)) {
+			await answer.submitted.reply({
+				components: [notice(missingPermissionMessage())],
+				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+			});
+			return;
+		}
 		await answer.submitted.deferUpdate();
 		await openGiveawayDraft(answer.submitted, state, answer.problem);
 	}
@@ -91,6 +98,13 @@ export class GiveawayManageHandler extends InteractionHandler {
 			.awaitModalSubmit({ time: FORM_MS, filter: (s) => s.user.id === interaction.user.id && s.customId === formId })
 			.catch(() => null);
 		if (!submitted) return;
+		if (!canManageGuild(submitted)) {
+			await submitted.reply({
+				components: [notice(missingPermissionMessage())],
+				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+			});
+			return;
+		}
 		await submitted.deferUpdate();
 		await showGiveawayDetail(
 			submitted,

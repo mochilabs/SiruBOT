@@ -20,16 +20,14 @@ import { ticketId, ticketSettingsId } from '../customIds.ts';
 import type { Ticket } from '@sirubot/prisma';
 
 export function ticketPanelView(config: TicketConfig): { flags: number; components: [ContainerBuilder] } {
-	const container = createContainer().addTextDisplayComponents(
-		new TextDisplayBuilder().setContent(`### ${emoji('inbox_tray')} ${config.panelTitle}`)
-	);
+	const container = createContainer().addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ${emoji('ticket')} ${config.panelTitle}`));
 	addSeparator(container);
 	container.addTextDisplayComponents(new TextDisplayBuilder().setContent(config.panelDescription));
 
 	const openButton = new ButtonBuilder()
 		.setCustomId(ticketId.encode('open'))
 		.setLabel('티켓 열기')
-		.setEmoji(emoji('inbox_tray'))
+		.setEmoji(emoji('ticket'))
 		.setStyle(ButtonStyle.Primary);
 
 	container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(openButton));
@@ -45,7 +43,7 @@ export function ticketWelcomeView(ticket: Ticket, options: { archives: boolean }
 		? '티켓을 닫으면 대화를 저장하고 이 채널을 지워요. 저장한 대화는 서버 관리자가 볼 수 있어요.'
 		: '티켓을 닫으면 이 채널과 대화를 지워요.';
 	const lines = [
-		`### ${emoji('inbox_tray')} 티켓 #${String(ticket.ticketNumber).padStart(4, '0')}`,
+		`### ${emoji('ticket')} 티켓 #${String(ticket.ticketNumber).padStart(4, '0')}`,
 		`- **신청자**: <@${ticket.ownerId}>`,
 		`- **담당자**: ${ticket.claimedById ? `<@${ticket.claimedById}>` : '아직 없음'}`,
 		'문의 내용을 남기면 스태프가 확인하고 답변해요.',
@@ -59,7 +57,7 @@ export function ticketWelcomeView(ticket: Ticket, options: { archives: boolean }
 			.setStyle(ticket.claimedById ? ButtonStyle.Secondary : ButtonStyle.Primary),
 		new ButtonBuilder()
 			.setCustomId(ticketId.encode('members'))
-			.setLabel('사람 추가·제외')
+			.setLabel('사람 추가와 제외')
 			.setEmoji(emoji('people'))
 			.setStyle(ButtonStyle.Secondary),
 		new ButtonBuilder().setCustomId(ticketId.encode('close')).setLabel('티켓 닫기').setStyle(ButtonStyle.Danger)
@@ -105,33 +103,30 @@ export function ticketMembersView({ ownerId, claimedById, invited, feedback }: T
 export interface TicketSettingsProps {
 	guildId: string;
 	enabled: boolean;
-	postedChannelId: string | null;
 	targetChannelId: string;
+	currentChannelId: string;
 	isTicketChannel: boolean;
 	feedback?: string;
 }
 
 export function ticketSettingsView(props: TicketSettingsProps): ContainerBuilder {
-	const { guildId, enabled, postedChannelId, targetChannelId, isTicketChannel, feedback } = props;
+	const { guildId, enabled, targetChannelId, currentChannelId, isTicketChannel, feedback } = props;
 	const lines = [
 		feedback,
-		`### ${emoji('inbox_tray')} 티켓`,
+		`### ${emoji('ticket')} 티켓`,
 		enabled
 			? '문의용 패널을 채널에 올려요. 담당 역할과 분류는 대시보드에서 정해요.'
-			: '지금은 티켓 기능이 꺼져 있어요. 대시보드에서 먼저 켜 주세요.',
-		enabled ? `지금 패널: ${postedChannelId ? `<#${postedChannelId}>` : '아직 안 올림'} · 올릴 채널: <#${targetChannelId}>` : null
+			: '지금은 티켓 기능이 꺼져 있어요. 대시보드에서 먼저 켜 주세요.'
 	];
 	const view = notice(lines.filter(Boolean).join('\n'));
 	const buttons: Array<ButtonBuilder | null> = [];
 	if (enabled) {
-		view.addActionRowComponents(
-			new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
-				new ChannelSelectMenuBuilder()
-					.setCustomId(ticketSettingsId.encode('channel'))
-					.setPlaceholder('패널을 올릴 채널을 골라요')
-					.setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-			)
-		);
+		const channelSelect = new ChannelSelectMenuBuilder()
+			.setCustomId(ticketSettingsId.encode('channel'))
+			.setPlaceholder('패널을 올릴 채널을 골라요')
+			.setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement);
+		if (targetChannelId !== currentChannelId) channelSelect.setDefaultChannels(targetChannelId);
+		view.addActionRowComponents(new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(channelSelect));
 		buttons.push(
 			new ButtonBuilder()
 				.setCustomId(ticketSettingsId.encode('post', { channelId: targetChannelId }))

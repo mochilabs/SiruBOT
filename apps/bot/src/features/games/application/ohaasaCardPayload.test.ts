@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildOhaasaCardRequest, buildOhaasaTopCardRequest, splitOhaasaLucky } from './ohaasaCardPayload.ts';
+import { buildOhaasaCardRequest, buildOhaasaTopCardRequest, ohaasaLuckyText, splitOhaasaLucky } from './ohaasaCardPayload.ts';
 import type { HoroscopeData } from '../../../services/types.ts';
 
 function target(overrides: Partial<HoroscopeData> = {}): HoroscopeData {
@@ -12,6 +12,12 @@ function target(overrides: Partial<HoroscopeData> = {}): HoroscopeData {
 		...overrides
 	};
 }
+
+describe('ohaasaLuckyText', () => {
+	it.each(['럭키 컬러: 빨강 · 행운의 열쇠: 친구', '럭키 컬러: 빨강 / 행운의 열쇠: 친구'])('%s 를 쉼표로 이어요', (lucky) => {
+		expect(ohaasaLuckyText(lucky)).toBe('럭키 컬러: 빨강, 행운의 열쇠: 친구');
+	});
+});
 
 describe('splitOhaasaLucky', () => {
 	it('주중 오하아사 단일 아이템은 아이템으로 분류해요', () => {

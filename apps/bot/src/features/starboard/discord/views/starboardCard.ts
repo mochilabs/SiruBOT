@@ -19,7 +19,7 @@ export function starboardCard(source: StarboardSource, count: number, emojiMarku
 
 	const header = [
 		new TextDisplayBuilder().setContent(`**${source.authorName}**`),
-		new TextDisplayBuilder().setContent(`-# ${emojiMarkup} **${count}** · <#${source.channelId}>`)
+		new TextDisplayBuilder().setContent(`-# ${emojiMarkup} **${count}**  <#${source.channelId}>`)
 	];
 	if (source.authorAvatarUrl) {
 		container.addSectionComponents(

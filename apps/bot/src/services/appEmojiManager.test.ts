@@ -42,3 +42,30 @@ describe('AppEmojiManager 재동기화 타이머', () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 });
+
+describe('AppEmojiManager 업로드', () => {
+	beforeEach(() => {
+		mocks.fetch.mockReset();
+	});
+
+	it('올리는 중에는 다른 업로드를 거절하고, 끝나면 다시 받아요', async () => {
+		let fail = (_error: Error) => {};
+		mocks.fetch.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject)));
+		mocks.fetch.mockRejectedValue(new Error('api down'));
+		const manager = new AppEmojiManager(deps);
+		const first = manager.sync(true);
+		await expect(manager.forceReupload()).rejects.toMatchObject({ kind: 'conflict' });
+		await vi.waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(1));
+		fail(new Error('api down'));
+		expect(await first).toBeNull();
+		expect(await manager.sync(true)).toBeNull();
+		expect(mocks.fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it('이미 올린 이름을 빼고 남은 그림 수를 세요', async () => {
+		const manager = new AppEmojiManager(deps);
+		const all = (await manager.countMissing([]))!;
+		expect(all).toBeGreaterThan(1);
+		expect(await manager.countMissing(['tools', 'error', 'not_a_file'])).toBe(all - 2);
+	});
+});

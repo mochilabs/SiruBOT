@@ -69,6 +69,7 @@ export const settingsId = defineCustomId({
 		back: {},
 		toggleController: {},
 		toggleRelated: {},
+		togglePanelLyrics: {},
 		toggleRepeat: {},
 		toggleJtc: {},
 		selectSponsorblock: {},

@@ -4,6 +4,8 @@ import { makeTestConfig } from '../../../../lib/config.testing.ts';
 import type { ChatInputCommandInteraction, Message } from 'discord.js';
 import type { CustomPlayer } from './customPlayer.ts';
 import { DEFAULT_LAVALINK_CONFIG } from '../deps.ts';
+import { TTS_CLIP_REQUESTER_ID } from '../requester.ts';
+import type { PanelLyricFrame } from './lyricCues.ts';
 import { PlayerNotifier } from './playerNotifier.ts';
 vi.mock('../../../../services/guildSettings/channels.ts', async (orig) => ({
 	...(await orig<Record<string, unknown>>()),
@@ -32,12 +34,13 @@ const deps = {
 	client: { channels: { cache: new Map([['channel', { isSendable: () => true, send: mocks.send }]]) } }
 } as never;
 vi.mock('../../discord/views/controller.ts', () => ({
-	controllerView: ({ player, volume }: { player: CustomPlayer; volume: number }) => {
+	controllerView: ({ player, volume, lyric }: { player: CustomPlayer; volume: number; lyric?: PanelLyricFrame | null }) => {
 		const snapshot = {
 			track: player.queue.current?.info.identifier,
 			paused: player.paused,
 			second: Math.floor(player.position / 1000),
-			volume
+			volume,
+			lyric: lyric?.current
 		};
 		return { toJSON: () => snapshot };
 	}
@@ -178,6 +181,62 @@ describe('non-blocking player notifications', () => {
 		expect(mocks.edits).toHaveBeenCalledTimes(1);
 	});
 
+	it('버튼을 연달아 누르면 첫 번째만 바로 고치고 나머지는 모아서 한 번 고쳐요', async () => {
+		vi.useFakeTimers();
+		const notifier = new PlayerNotifier(deps);
+		const current = player();
+		await notifier.sendController(current);
+		await notifier.redraw(current, current.controller!);
+		expect(mocks.edits).toHaveBeenCalledTimes(1);
+		for (let i = 0; i < 4; i++) {
+			await vi.advanceTimersByTimeAsync(200);
+			await notifier.redraw(current, current.controller!);
+		}
+		expect(mocks.edits).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(mocks.edits).toHaveBeenCalledTimes(2);
+	});
+
+	it('버튼이 다시 그리면 기다리던 수정은 따로 보내지 않아요', async () => {
+		vi.useFakeTimers();
+		const notifier = new PlayerNotifier(deps);
+		const current = player();
+		await notifier.sendController(current);
+		Object.defineProperty(current, 'position', { get: () => Date.now() });
+		notifier.updateController(current);
+		await vi.advanceTimersByTimeAsync(100);
+		await notifier.redraw(current, current.controller!);
+		await vi.advanceTimersByTimeAsync(2_000);
+		expect(mocks.edits).toHaveBeenCalledTimes(1);
+	});
+
+	it('그 사이 새 플레이어가 곡을 틀었으면 쉬는 화면으로 덮지 않아요', async () => {
+		mocks.pinned.mockResolvedValue('channel');
+		const current = player();
+		let live = current;
+		const notifier = new PlayerNotifier({ ...(deps as object), audio: { getPlayer: () => live } } as never);
+		await notifier.sendController(current);
+		const panel = current.controller as unknown as TestMessage;
+		live = player();
+		await notifier.onPlayerDestroy(current);
+		await notifier.stop();
+		expect(panel.edit).not.toHaveBeenCalled();
+	});
+
+	it('새 플레이어가 낭독만 하고 있으면 패널을 그릴 사람이 없어서 쉬는 화면으로 바꿔요', async () => {
+		mocks.pinned.mockResolvedValue('channel');
+		const current = player();
+		let live = current;
+		const notifier = new PlayerNotifier({ ...(deps as object), audio: { getPlayer: () => live } } as never);
+		await notifier.sendController(current);
+		const panel = current.controller as unknown as TestMessage;
+		live = player();
+		Object.assign(live.queue.current!, { requester: { id: TTS_CLIP_REQUESTER_ID } });
+		await notifier.onPlayerDestroy(current);
+		await notifier.stop();
+		expect(JSON.stringify(panel.edit.mock.calls.at(-1)![0].components[0].toJSON())).toContain('재생 중인 곡이 없어요');
+	});
+
 	it('고정 패널은 지우지 않고, 하던 수정이 끝난 뒤 쉬는 화면으로 바꿔요', async () => {
 		mocks.pinned.mockResolvedValue('channel');
 		const notifier = new PlayerNotifier(deps);
@@ -277,7 +336,7 @@ describe('non-blocking player notifications', () => {
 		expect(current.messageId).toBe('message-2');
 		Object.defineProperty(current, 'position', { value: 2000 });
 		notifier.updateController(current);
-		await vi.advanceTimersByTimeAsync(300);
+		await vi.advanceTimersByTimeAsync(1_250);
 		expect(mocks.edits).toHaveBeenCalledTimes(1);
 		expect(mocks.edits.mock.calls[0]![0]).toBe('message-2');
 	});
@@ -421,5 +480,296 @@ describe('non-blocking player notifications', () => {
 		const current = Object.assign(player(), { volume: 42 }) as unknown as CustomPlayer;
 		await notifier.sendController(current);
 		expect(mocks.send.mock.calls[0]![0].components[0].toJSON().volume).toBe(42);
+	});
+});
+
+describe('고정 패널 실시간 가사', () => {
+	const SONG_MS = 240_000;
+	const search = vi.fn();
+	let listeners: Array<{ user: { bot: boolean }; voice: { deaf: boolean } }>;
+
+	const lrc = (startsMs: number[]) =>
+		startsMs
+			.map(
+				(ms, index) =>
+					`[${String(Math.floor(ms / 60_000)).padStart(2, '0')}:${((ms % 60_000) / 1000).toFixed(3).padStart(6, '0')}]줄 ${index}`
+			)
+			.join('\n');
+	const answer = (syncedLyrics: string, over: object = {}) => [
+		{ trackName: 'a', artistName: 'b', plainLyrics: null, syncedLyrics, timing: 'exact', ...over }
+	];
+	const shown = () =>
+		mocks.edits.mock.calls.map(([, payload]) => payload.components[0].toJSON() as { lyric?: string; second: number; volume: number });
+
+	function setup({ panelLyrics = true, over = {} as object } = {}) {
+		const voice = { isVoiceBased: () => true, members: { filter: (test: (m: unknown) => boolean) => ({ size: listeners.filter(test).length }) } };
+		const channels = new Map<string, unknown>([
+			['channel', { isSendable: () => true, send: mocks.send }],
+			['voice', voice]
+		]);
+		return new PlayerNotifier({
+			...(deps as object),
+			dataApi: { searchLyricsForTrack: search },
+			client: { channels: { cache: channels } },
+			config: { ...DEFAULT_LAVALINK_CONFIG, notifier: { ...DEFAULT_LAVALINK_CONFIG.notifier, panelLyrics } },
+			...over
+		} as never);
+	}
+
+	/** 실제처럼 시간이 흐르는 플레이어예요. seek로 위치를 옮겨요. */
+	function playing() {
+		let base = Date.now();
+		let frozen: number | null = null;
+		const current = player();
+		Object.assign(current, { voiceChannelId: 'voice', volume: 50, repeatMode: 'off', chapters: [] });
+		current.queue.current!.info.duration = SONG_MS;
+		Object.defineProperties(current, {
+			position: { get: () => frozen ?? Date.now() - base },
+			paused: { get: () => frozen !== null }
+		});
+		return {
+			current,
+			seek: (ms: number) => void (base = Date.now() - ms),
+			pause: () => void (frozen = Date.now() - base),
+			resume: () => {
+				base = Date.now() - frozen!;
+				frozen = null;
+			}
+		};
+	}
+
+	async function run(notifier: PlayerNotifier, current: CustomPlayer, ms: number) {
+		for (let at = 0; at < ms; at += 5_000) {
+			await vi.advanceTimersByTimeAsync(Math.min(5_000, ms - at));
+			notifier.onPlayerUpdate(current);
+		}
+	}
+
+	beforeEach(() => {
+		vi.resetAllMocks();
+		vi.useFakeTimers();
+		listeners = [{ user: { bot: false }, voice: { deaf: false } }];
+		mocks.guild.mockResolvedValue({ enableController: true, volume: 10, panelChannelId: 'channel', panelLyrics: true });
+		mocks.pinned.mockResolvedValue('channel');
+		let sequence = 0;
+		mocks.send.mockImplementation(async () => message(`message-${++sequence}`));
+		search.mockResolvedValue(answer(lrc([4_000, 10_000, 16_000, 22_000])));
+	});
+	afterEach(() => vi.useRealTimers());
+
+	it('가사를 줄이 시작하기 직전에 진행 시간과 함께 한 번에 고쳐요', async () => {
+		const found = answer(lrc([4_000, 10_000, 16_000, 22_000]));
+		search.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(found), 1_000)));
+		const notifier = setup();
+		const { current } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(3_600);
+		expect(shown().at(-1)?.lyric).toBe('♪');
+		await vi.advanceTimersByTimeAsync(200);
+		expect(shown().at(-1)).toMatchObject({ lyric: '줄 0', second: 3 });
+		await run(notifier, current, 20_000);
+		expect(shown().map((view) => view.lyric)).toEqual(['♪', '줄 0', '줄 1', '줄 2', '줄 3']);
+	});
+
+	it('가사와 5초 갱신이 같은 순간에 와도 한 번만 고쳐요', async () => {
+		const notifier = setup();
+		const { current } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(9_600);
+		mocks.edits.mockClear();
+		notifier.onPlayerUpdate(current);
+		await vi.advanceTimersByTimeAsync(120);
+		notifier.onPlayerUpdate(current);
+		await vi.advanceTimersByTimeAsync(1_500);
+		expect(shown().map((view) => view.lyric)).toEqual(['줄 1']);
+	});
+
+	it.each([
+		['줄이 바뀐 직후 타이머보다 먼저 온', 10_005, 0],
+		['위치를 조금 앞으로 고쳐서 줄을 넘긴', 9_980, 60],
+		['위치를 1.5초 앞으로 고친', 9_000, 1_500]
+	])('%s 5초 갱신에도 그 줄을 빼먹지 않아요', async (_name, at, correction) => {
+		search.mockResolvedValue(answer(lrc([1_000, 6_800, 10_300, 13_800])));
+		const notifier = setup();
+		const { current, seek } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(at);
+		seek(at + correction);
+		notifier.onPlayerUpdate(current);
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(shown().at(-1)?.lyric).toBe('줄 2');
+		await vi.advanceTimersByTimeAsync(4_000);
+		expect(shown().map((view) => view.lyric)).toEqual(['줄 0', '줄 1', '줄 2', '줄 3']);
+	});
+
+	it('패널을 새로 보내는 동안 시작한 줄은 보낸 뒤 바로 보여줘요', async () => {
+		const notifier = setup();
+		const { current } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(9_000);
+		mocks.edits.mockClear();
+		mocks.send.mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve(message('resent')), 1_500)));
+		void notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(1_700);
+		expect(shown().map((view) => view.lyric)).toEqual(['줄 1']);
+	});
+
+	it.each([
+		['느린 노래', 6_500, 48],
+		['보통 노래', 4_000, 55],
+		['빠른 랩', 1_500, 65]
+	])('%s에서도 자동 수정은 어떤 5초에도 2번 이하예요', async (_name, gap, limit) => {
+		let seed = 11;
+		const random = () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647;
+		const starts: number[] = [];
+		for (let at = 15_000; at < SONG_MS - 15_000; at += 300 + random() * gap * 2) starts.push(Math.round(at));
+		search.mockResolvedValue(answer(lrc(starts)));
+		const notifier = setup();
+		const { current } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(5_000);
+		mocks.edits.mockReset();
+		const times: number[] = [];
+		mocks.edits.mockImplementation(() => void times.push(Date.now()));
+		await run(notifier, current, SONG_MS - 10_000);
+		for (let i = 2; i < times.length; i++) expect(times[i]! - times[i - 2]!).toBeGreaterThanOrEqual(5_000);
+		expect(times.length).toBeLessThanOrEqual(limit);
+		expect(times.length).toBeGreaterThan(30);
+	});
+
+	it('웹이나 명령어로 시간을 옮기거나 볼륨을 바꾸면 방금 고쳤어도 다음 5초 갱신에 맞춰요', async () => {
+		const notifier = setup();
+		const { current, seek } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(9_900);
+		mocks.edits.mockClear();
+		seek(17_000);
+		notifier.onPlayerUpdate(current);
+		await vi.advanceTimersByTimeAsync(1_300);
+		expect(shown().map((view) => view.lyric)).toEqual(['줄 2']);
+		current.volume = 80;
+		notifier.onPlayerUpdate(current);
+		await vi.advanceTimersByTimeAsync(1_300);
+		expect(shown().at(-1)?.volume).toBe(80);
+	});
+
+	it('일시정지하면 마지막 줄에 멈추고, 다시 재생하면 이어져요', async () => {
+		const notifier = setup();
+		const { current, pause, resume } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(5_000);
+		pause();
+		await notifier.redraw(current, current.controller!);
+		mocks.edits.mockClear();
+		await run(notifier, current, 30_000);
+		expect(mocks.edits).not.toHaveBeenCalled();
+		resume();
+		await notifier.redraw(current, current.controller!);
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(shown().map((view) => view.lyric)).toEqual(['줄 0', '줄 1']);
+	});
+
+	it('듣는 사람이 없으면 가사와 시간을 고치지 않고, 돌아오면 5초 안에 이어져요', async () => {
+		const notifier = setup();
+		const { current } = playing();
+		await notifier.sendController(current);
+		await run(notifier, current, 5_000);
+		listeners = [
+			{ user: { bot: true }, voice: { deaf: false } },
+			{ user: { bot: false }, voice: { deaf: true } }
+		];
+		await vi.advanceTimersByTimeAsync(400);
+		mocks.edits.mockClear();
+		await run(notifier, current, 10_000);
+		expect(mocks.edits).not.toHaveBeenCalled();
+		listeners = [{ user: { bot: false }, voice: { deaf: false } }];
+		await run(notifier, current, 5_000);
+		await vi.advanceTimersByTimeAsync(400);
+		expect(shown().at(-1)?.lyric).toBe('줄 2');
+	});
+
+	it('봇 전체 몫을 다 쓰면 쌓지 않고 그 묶음만 건너뛰어요', async () => {
+		const notifier = setup({ over: { shardInfo: { shardIds: [0], shardCount: 100 } } });
+		const first = playing().current;
+		const second = Object.assign(playing().current, { guildId: 'other' });
+		await notifier.sendController(first);
+		await notifier.sendController(second);
+		await vi.advanceTimersByTimeAsync(3_000);
+		mocks.edits.mockClear();
+		mocks.guild.mockClear();
+		await vi.advanceTimersByTimeAsync(3_000);
+		expect(shown().map((view) => view.lyric)).toEqual(['줄 0']);
+		// 플레이어마다 한 번만 그려요. 한 번 그릴 때 설정을 두 번 읽어요.
+		expect(mocks.guild).toHaveBeenCalledTimes(4);
+	});
+
+	it('일반 채널과 가사를 끈 서버와 환경 변수를 끈 봇에서는 가사를 찾지 않아요', async () => {
+		const guild = { enableController: true, volume: 10, panelChannelId: 'channel', panelLyrics: true };
+		mocks.guild.mockResolvedValue({ ...guild, panelChannelId: 'elsewhere' });
+		await setup().sendController(playing().current);
+		mocks.guild.mockResolvedValue({ ...guild, panelLyrics: false });
+		await setup().sendController(playing().current);
+		mocks.guild.mockResolvedValue(guild);
+		const off = setup({ panelLyrics: false });
+		await off.sendController(playing().current);
+		expect(search).not.toHaveBeenCalled();
+		expect(await off.showsLyricsIn('guild', 'channel')).toBe(false);
+		expect(await setup().showsLyricsIn('guild', 'channel')).toBe(true);
+		expect(await setup().showsLyricsIn('guild', 'elsewhere')).toBe(false);
+	});
+
+	it('길이가 어긋난 가사는 패널에 나오지 않아요', async () => {
+		search.mockResolvedValue(answer(lrc([4_000, 10_000]), { timing: 'near' }));
+		const notifier = setup();
+		const { current } = playing();
+		await notifier.sendController(current);
+		await run(notifier, current, 15_000);
+		expect(shown().every((view) => view.lyric === undefined)).toBe(true);
+	});
+
+	it('서버에서 가사를 끄면 칸이 사라지고 타이머도 멈춰요', async () => {
+		const notifier = setup();
+		const { current } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(5_000);
+		mocks.guild.mockResolvedValue({ enableController: true, volume: 10, panelChannelId: 'channel', panelLyrics: false });
+		notifier.updateController(current);
+		await vi.advanceTimersByTimeAsync(400);
+		expect(shown().at(-1)?.lyric).toBeUndefined();
+		mocks.edits.mockClear();
+		await vi.advanceTimersByTimeAsync(8_000);
+		expect(mocks.edits).not.toHaveBeenCalled();
+	});
+
+	it('재생이 끝나면 늦은 가사 수정이 쉬는 화면을 덮지 않고, stop() 뒤에는 타이머가 없어요', async () => {
+		const notifier = setup();
+		const { current } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(3_000);
+		await notifier.onPlayerDestroy(current);
+		await vi.advanceTimersByTimeAsync(20_000);
+		expect(JSON.stringify(mocks.edits.mock.calls.at(-1)![1].components[0].toJSON())).toContain('재생 중인 곡이 없어요');
+
+		const next = playing().current;
+		await notifier.sendController(next);
+		await vi.advanceTimersByTimeAsync(1_000);
+		await notifier.stop();
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it('느린 수정 뒤에는 30초 동안 5초 갱신으로만 고쳐요', async () => {
+		const notifier = setup();
+		search.mockResolvedValue(answer(lrc(Array.from({ length: 30 }, (_, index) => 4_000 + index * 3_100))));
+		const { current } = playing();
+		await notifier.sendController(current);
+		await vi.advanceTimersByTimeAsync(1_000);
+		(current.controller!.edit as Mock).mockImplementationOnce(
+			() => new Promise((resolve) => setTimeout(() => resolve(message('message-1')), 3_500))
+		);
+		await vi.advanceTimersByTimeAsync(7_000);
+		mocks.edits.mockClear();
+		await run(notifier, current, 20_000);
+		expect(mocks.edits.mock.calls.length).toBeLessThanOrEqual(4);
+		expect(shown().at(-1)?.lyric).toMatch(/^줄 /);
 	});
 });

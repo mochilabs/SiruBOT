@@ -72,31 +72,22 @@ export function filterView({ state, presetOwner }: { state: PlayerFilterState; p
 		);
 	containerComponent.addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(toggleMenu));
 
+	const userPresets = presetOwner?.presets ?? [];
+	const isSelected = (kind: 'builtin' | 'user', id: string) =>
+		state.eqPreset?.kind === kind && !state.eqPreset.modified && state.eqPreset.id === id;
 	const eqMenu = new StringSelectMenuBuilder()
-		.setCustomId(filterId.encode('eq'))
+		.setCustomId(presetOwner && userPresets.length > 0 ? filterId.encode('userEq', { owner: presetOwner.userId }) : filterId.encode('eq'))
 		.setPlaceholder('이퀄라이저를 골라요')
-		.addOptions(
-			BUILTIN_EQ_PRESETS.map((preset) => ({
-				label: preset.label,
+		.addOptions([
+			...BUILTIN_EQ_PRESETS.map((preset) => ({ label: preset.label, value: preset.id, default: isSelected('builtin', preset.id) })),
+			...userPresets.map((preset) => ({
+				label: preset.name.slice(0, 100),
 				value: preset.id,
-				default: state.eqPreset?.kind === 'builtin' && !state.eqPreset.modified && state.eqPreset.id === preset.id
+				emoji: emoji('headphone'),
+				default: isSelected('user', preset.id)
 			}))
-		);
+		]);
 	containerComponent.addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(eqMenu));
-
-	if (presetOwner && presetOwner.presets.length > 0) {
-		const userEqMenu = new StringSelectMenuBuilder()
-			.setCustomId(filterId.encode('userEq', { owner: presetOwner.userId }))
-			.setPlaceholder('내 이퀄라이저를 골라요')
-			.addOptions(
-				presetOwner.presets.map((preset) => ({
-					label: preset.name.slice(0, 100),
-					value: preset.id,
-					default: state.eqPreset?.kind === 'user' && !state.eqPreset.modified && state.eqPreset.id === preset.id
-				}))
-			);
-		containerComponent.addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(userEqMenu));
-	}
 
 	if (isFilterStateEmpty(state)) return containerComponent;
 

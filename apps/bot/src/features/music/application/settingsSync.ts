@@ -124,6 +124,8 @@ export function createMusicSettingsSync(deps: MusicSettingsSyncDeps): MusicSetti
 			}
 		}
 
+		if (keys.has('panelLyrics')) needsControllerUpdate = true;
+
 		if (keys.has('sponsorBlockSegments')) {
 			needsSponsorBlockRefresh = true;
 		}

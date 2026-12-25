@@ -198,11 +198,11 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 
 					<FeatureSection title="패널">
 						<p className="text-xs text-muted-foreground sm:text-sm">
-							Discord에서 <code>/티켓 패널</code> 명령어로도 게시할 수 있어요. 이미 게시된 패널이 있으면 이전 메시지는 지워져요.
+							Discord에서 <code>/설정</code>의 티켓 메뉴에서도 게시할 수 있어요. 이미 게시된 패널이 있으면 이전 메시지는 지워져요.
 						</p>
 
 						<Field label="패널 제목" description="Discord 채널에 게시될 티켓 오픈 패널의 제목이에요.">
-							<Input value={current.panelTitle} onChange={(e) => patch({ panelTitle: e.target.value })} maxLength={100} disabled={saving} placeholder="고객지원 티켓" />
+							<Input value={current.panelTitle} onChange={(e) => patch({ panelTitle: e.target.value })} maxLength={100} disabled={saving} placeholder={TICKET_CONFIG_DEFAULTS.panelTitle} />
 						</Field>
 
 						<Field label="패널 안내 문구" description="패널 임베드에 들어갈 상세 안내 메시지예요.">
@@ -212,7 +212,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 								maxLength={1000}
 								rows={3}
 								disabled={saving}
-								placeholder="아래 버튼을 눌러 담당자와 1:1 비공개 상담 채널을 개설해요."
+								placeholder={TICKET_CONFIG_DEFAULTS.panelDescription}
 							/>
 						</Field>
 

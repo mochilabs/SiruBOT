@@ -61,6 +61,7 @@ async function buildLegacyItems(links: EmbedFixLink[]): Promise<EmbedFixResolved
 					mode: 'card',
 					title: meta.title,
 					description: meta.description,
+					...(meta.price ? { price: meta.price } : {}),
 					images: [meta.image],
 					sourceUrl: meta.url
 				}

@@ -135,7 +135,7 @@ async function runSteps(steps: readonly CustomCommandStep[], ctx: CustomCommandC
 					}
 					state.sent++;
 				} catch {
-					state.failed = { stepIndex, reason: '메시지를 보내지 못했어요 (채널 삭제·권한 상실 등)' };
+					state.failed = { stepIndex, reason: '메시지를 보내지 못했어요 (채널 삭제나 권한 상실 등)' };
 				}
 				break;
 			}

@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 const { readFileMock } = vi.hoisted(() => ({ readFileMock: vi.fn() }));
@@ -94,5 +95,13 @@ describe('app emoji load contract', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe('앱 이모지 그림', () => {
+	it('이름마다 그림이 있어서 기본 이모지로 나오지 않아요', async () => {
+		const { APP_EMOJI_NAMES } = await import('./appEmoji.ts');
+		const files = new Set(readdirSync(new URL('../../../resources/emoji_replacement/', import.meta.url)));
+		expect(APP_EMOJI_NAMES.filter((name) => !files.has(`${name}.png`))).toEqual([]);
 	});
 });

@@ -1,5 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, AutocompleteInteraction, ChatInputCommandInteraction } from 'discord.js';
 import { runSubcommandPreconditions } from '../../../../lib/subcommandDispatcher.ts';
 import * as play from '../subcommands/play.ts';
@@ -17,7 +18,7 @@ export class PlayCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: play.ko })
+				.setNameLocalizations({ ko: COMMAND_NAMES.play })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: play.description });
 			play.withOptions(builder);

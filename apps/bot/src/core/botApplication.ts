@@ -24,6 +24,8 @@ import { createIncidentNoticeService } from '../services/incidentNotice.ts';
 import { BotActivityService } from '../services/botActivity.ts';
 import { ownedChannelId } from '../lib/guildChannelChecks.ts';
 import { KeyedTimers } from '../lib/keyedTimers.ts';
+import { ScreenTurns } from '../lib/screenTurns.ts';
+import { SessionMessages } from '../lib/sessionMessages.ts';
 import { fetchCommandIndex } from '../discord/utils/commandMentions.ts';
 import { AiMemoryService, ChannelHistoryStore, MemoryPromotionJobs, createAiChat, createAiTools } from '../features/ai-chat/index.ts';
 import { createTicketCloseResponder, createTicketService, ticketMessages } from '../features/tickets/index.ts';
@@ -32,7 +34,7 @@ import { WebhookRelay } from '../services/webhookRelay.ts';
 import { createCustomCommandStore, createSlashRegistry } from '../features/custom-commands/index.ts';
 import { dataApiAuthHeaders, gatewayBaseUrl } from '../lib/dataApi.ts';
 import { EmbedFixService } from '../features/embed-fix/index.ts';
-import { createGameRecords } from '../features/games/index.ts';
+import { createDiceTables, createGameRecords } from '../features/games/index.ts';
 import { UserProfileService } from '../features/user-data/index.ts';
 import {
 	createEmojiMaker,
@@ -335,6 +337,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.stoppables.push(container.chatTtsService, container.tempVoiceService);
 		container.voiceLeaveTimers = new KeyedTimers('빈 음성 채널 퇴장 타이머');
 		container.customCommandTimers = new KeyedTimers('커스텀 명령어 지연 삭제');
+		container.screenTurns = new ScreenTurns();
+		container.sessionMessages = new SessionMessages();
 		container.botActivity = new BotActivityService({
 			activity: getConfig().discord.botActivity,
 			getClient: () => container.client,
@@ -497,6 +501,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			imageReader: createImageReader({ logger: appLogger, getLlmConfig: getTranslatorLlmConfig })
 		});
 		container.gameRecords = createGameRecords({ db: container.db, getLockStore: () => container.redisStore });
+		container.diceTables = createDiceTables();
 		container.ticketService = createTicketService({
 			db: container.db,
 			logger: appLogger,

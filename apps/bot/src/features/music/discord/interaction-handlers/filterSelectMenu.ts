@@ -1,4 +1,5 @@
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
+import { findBuiltinEqPreset } from '@sirubot/utils/audioFilters';
 import { MessageFlags, type StringSelectMenuInteraction } from 'discord.js';
 import { filterPresetOwnerId, filterView } from '../views/filter.ts';
 import { filterId } from '../customIds.ts';
@@ -26,27 +27,27 @@ export default class FilterInteractionHandler extends InteractionHandler {
 		interaction: StringSelectMenuInteraction<'cached'>,
 		{ action, owner }: { action: 'select' | 'eq' | 'userEq'; owner: string | null }
 	) {
-		if (action === 'userEq' && owner !== interaction.user.id) {
-			await replyGuardError(interaction, GUARD_MESSAGES.presetOwnerOnly);
+		const value = interaction.values[0] ?? '';
+		// 내 프리셋이 든 메뉴에도 기본 프리셋이 함께 있어서, 고른 값으로 구분해요.
+		const isUserPreset = action === 'userEq' && !findBuiltinEqPreset(value);
+		if (isUserPreset && owner !== interaction.user.id) {
+			await replyGuardError(interaction, GUARD_MESSAGES.presetOwnerOnly());
 			return;
 		}
 		await interaction.deferUpdate();
-		const player = await guardPlayerAccess(
-			interaction,
-			this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined,
-			GUARD_MESSAGES.djOnlyFilter
-		);
+		const player = await guardPlayerAccess(interaction, this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined, {
+			dj: true
+		});
 		if (!player) return;
 
 		const actor = actorFromMember(interaction.member);
 		const { filters } = this.container;
-		const value = interaction.values[0] ?? '';
 		const state =
-			action === 'eq'
-				? await filters.applyBuiltinEqPreset(actor, value)
-				: action === 'userEq'
+			action === 'select'
+				? await filters.setToggles(actor, interaction.values)
+				: isUserPreset
 					? await filters.applyUserEqPreset(actor, value)
-					: await filters.setToggles(actor, interaction.values);
+					: await filters.applyBuiltinEqPreset(actor, value);
 
 		const ownerId = filterPresetOwnerId(interaction.message);
 		await interaction.editReply({

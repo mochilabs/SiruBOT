@@ -11,8 +11,6 @@ export interface OnboardingIntent {
 	readonly modules: readonly BotModuleId[];
 	/** Dashboard server tab the "set up the rest" link opens. */
 	readonly dashboardTab: string;
-	/** What members of the server can try, shown once an admin picked this intent. */
-	readonly memberHints: readonly string[];
 }
 
 export const ONBOARDING_INTENTS: readonly OnboardingIntent[] = [
@@ -23,8 +21,7 @@ export const ONBOARDING_INTENTS: readonly OnboardingIntent[] = [
 		emoji: '🎵',
 		appEmoji: 'music_note',
 		modules: ['music'],
-		dashboardTab: 'channels',
-		memberHints: ['음성 채널에 들어가서 `/재생`에 곡 이름을 넣어 보세요.', '음악 채널이 있으면 곡 이름이나 링크만 써도 틀어요.']
+		dashboardTab: 'channels'
 	},
 	{
 		id: 'community',
@@ -33,28 +30,25 @@ export const ONBOARDING_INTENTS: readonly OnboardingIntent[] = [
 		emoji: '🏡',
 		appEmoji: 'people',
 		modules: ['community'],
-		dashboardTab: 'welcome',
-		memberHints: ['`/프로필`로 내 프로필 카드를 볼 수 있어요.', '`/출석`으로 매일 출석 체크를 해요.']
+		dashboardTab: 'welcome'
 	},
 	{
 		id: 'ai',
-		label: 'AI 채팅·TTS',
+		label: 'AI 채팅과 TTS',
 		description: '멘션으로 AI와 대화하고, 채팅을 음성으로 읽어줘요',
 		emoji: '🤖',
 		appEmoji: 'robot',
 		modules: ['ai'],
-		dashboardTab: 'ai',
-		memberHints: ['채팅에서 저를 멘션해서 말을 걸어 보세요.', '`/tts`로 채팅을 음성 채널에서 읽어줘요.']
+		dashboardTab: 'ai'
 	},
 	{
 		id: 'alerts',
-		label: '방송·영상 알림',
+		label: '방송과 영상 알림',
 		description: 'YouTube, Twitch, 치지직 새 영상과 방송 시작을 알려요',
 		emoji: '📣',
 		appEmoji: 'bell',
 		modules: [],
-		dashboardTab: 'social',
-		memberHints: []
+		dashboardTab: 'social'
 	}
 ];
 

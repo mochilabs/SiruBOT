@@ -86,7 +86,15 @@ export type MixerSettingKey = (typeof MIXER_SETTING_KEYS)[number];
 export const PANEL_SETTING_KEYS = ['panelChannelId', 'panelInputMode', 'djRoleId'] as const;
 export type PanelSettingKey = (typeof PANEL_SETTING_KEYS)[number];
 
-export const MUSIC_LIVE_SETTING_KEYS = ['repeat', 'related', 'volume', 'enableController', 'sponsorBlockSegments', ...MIXER_SETTING_KEYS] as const;
+export const MUSIC_LIVE_SETTING_KEYS = [
+	'repeat',
+	'related',
+	'volume',
+	'enableController',
+	'panelLyrics',
+	'sponsorBlockSegments',
+	...MIXER_SETTING_KEYS
+] as const;
 export type MusicLiveSettingKey = (typeof MUSIC_LIVE_SETTING_KEYS)[number];
 
 export const GUILD_SETTINGS_INVALIDATE_REASONS = ['mixer', 'panel', 'music'] as const;

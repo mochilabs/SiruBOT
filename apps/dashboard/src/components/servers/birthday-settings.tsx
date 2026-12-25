@@ -202,7 +202,7 @@ export function BirthdaySettings({ guildId, visible, guildName }: { guildId: str
 
       <InfoBox>
         <p>
-          멤버가 <strong>/프로필 생일축하</strong> 또는 내 프로필 페이지에서 이 서버의 축하를 켠 경우에만 축하해요. 새로 켠 서버는 다음 날부터 시작하고, 2월 29일생은 평년에 2월 28일에 축하해요.
+          멤버가 <strong>/프로필</strong>의 내 프로필 꾸미기 또는 내 프로필 페이지에서 이 서버의 축하를 켠 경우에만 축하해요. 새로 켠 서버는 다음 날부터 시작하고, 2월 29일생은 평년에 2월 28일에 축하해요.
           서버를 나간 멤버는 건너뛰어요.
         </p>
       </InfoBox>

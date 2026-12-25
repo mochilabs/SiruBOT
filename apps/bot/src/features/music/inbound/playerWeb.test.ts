@@ -3,8 +3,10 @@ import { PermissionsBitField } from 'discord.js';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { AppError } from '../../../lib/appError.ts';
+import { commandLabel } from '../../../lib/commandMention.ts';
 import type { RedisRuntime } from '../../../lib/redisResponder.ts';
-import { createPlayerWebResponder } from './playerWeb.ts';
+import { createPlayerWebResponder, toWebPlayerError } from './playerWeb.ts';
+import { MUSIC_ACCESS_MESSAGES } from '../application/access.ts';
 import { createMusicPlay } from '../application/play.ts';
 import { PLAYER_WEB_REQUEST_CHANNEL } from '@sirubot/utils';
 import { createRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
@@ -33,6 +35,20 @@ vi.mock('../../../services/guildSettings/channels.ts', async (orig) => ({
 }));
 
 const memberBase = { id: 'user', guild: { id: 'guild' }, roles: { cache: new Map() }, voice: { channelId: null, channel: null } };
+
+describe('toWebPlayerError', () => {
+	it.each([null, '123456789012345678'])('DJ 안내에서 디스코드 멘션, 이모지, 투표 안내를 빼요 (역할 %s)', (djRoleId) => {
+		const error = new AppError('forbidden', MUSIC_ACCESS_MESSAGES.djOnly(djRoleId, { skipping: true }));
+		expect(toWebPlayerError(error)).toBe('DJ 역할이 있거나 음성 채널에 혼자 있을 때만 할 수 있어요.');
+	});
+
+	it('곡이 없다는 안내에서 디스코드 명령을 빼요', () => {
+		expect(toWebPlayerError(new AppError('not_found', MUSIC_ACCESS_MESSAGES.noSong()))).toBe('현재 곡이 없어요. 먼저 곡을 추가해 주세요.');
+		expect(toWebPlayerError(new AppError('not_found', `이어 재생할 곡이 없어요. ${commandLabel('play', '으로/로')} 곡을 추가해 주세요.`))).toBe(
+			'이어 재생할 곡이 없어요. 먼저 곡을 추가해 주세요.'
+		);
+	});
+});
 
 describe('web player permissions', () => {
 	beforeEach(() => {

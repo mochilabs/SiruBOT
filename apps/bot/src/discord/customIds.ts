@@ -6,10 +6,56 @@ export const evalId = defineCustomId({
 	actions: { modal: {}, code: {} }
 });
 
+export const WRAPPED_PERIODS = ['month', 'year', 'all'] as const;
+export type WrappedPeriod = (typeof WRAPPED_PERIODS)[number];
+export const WRAPPED_SCOPES = ['all', 'guild'] as const;
+export type WrappedScope = (typeof WRAPPED_SCOPES)[number];
+
+const wrappedPeriod = field.oneOf(WRAPPED_PERIODS);
+const wrappedScope = field.oneOf(WRAPPED_SCOPES);
+const page = field.uint({ maxDigits: 4 });
+
+export const developerId = defineCustomId({
+	namespace: 'developer',
+	version: 1,
+	actions: {
+		menu: {},
+		reload: {},
+		eval: {},
+		emojis: {},
+		emojiList: { page },
+		emojiSync: {},
+		emojiReupload: {},
+		emojiReuploadConfirm: {},
+		wrapped: { period: wrappedPeriod, scope: wrappedScope },
+		wrappedPeriod: { scope: wrappedScope },
+		wrappedScope: { period: wrappedPeriod },
+		wrappedCreate: { period: wrappedPeriod, scope: wrappedScope },
+		voices: { page },
+		voiceDelete: { page }
+	}
+});
+
+export const HELP_TARGETS = [
+	'song-search',
+	'player',
+	'playlists',
+	'voice',
+	'checkin',
+	'profile',
+	'fortune',
+	'games',
+	'emoji',
+	'settings',
+	'giveaway',
+	'announce'
+] as const;
+export type HelpTarget = (typeof HELP_TARGETS)[number];
+
 export const helpId = defineCustomId({
 	namespace: 'help',
 	version: 1,
-	actions: { category: {} }
+	actions: { category: {}, home: {}, changed: {}, info: {}, server: {}, open: { target: field.oneOf(HELP_TARGETS) } }
 });
 
 export const onboardingId = defineCustomId({
@@ -30,14 +76,20 @@ export const onboardingId = defineCustomId({
 	}
 });
 
+// 버튼만으로 다시 조회할 수 있게 연 사람과 위치를 담아요. 위치는 utf-8을 base64url로 바꾼 값이에요.
+export const weatherPlaceField = field.token({ maxLength: 55 });
 export const weatherId = defineCustomId({
 	namespace: 'weather',
-	version: 1,
-	actions: { scope: { scope: field.oneOf(['now', 'today', 'tomorrow', 'week']) }, refresh: {} }
+	version: 2,
+	actions: {
+		day: { scope: field.oneOf(['now', 'today', 'tomorrow', 'week']), userId: field.snowflake(), place: weatherPlaceField }
+	}
 });
 
+export const deliveryCarrierField = field.token({ maxLength: 40 });
+export const deliveryNumberField = field.token({ maxLength: 39 });
 export const deliveryId = defineCustomId({
 	namespace: 'delivery',
-	version: 1,
-	actions: { refresh: {} }
+	version: 2,
+	actions: { refresh: { carrier: deliveryCarrierField, number: deliveryNumberField } }
 });

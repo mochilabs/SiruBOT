@@ -18,5 +18,5 @@ export function reportError(error: unknown, configure?: (scope: Sentry.Scope) =>
 }
 
 export function errorStampLine(stamp: ErrorStamp): string {
-	return `-# 오류 코드 \`${stamp.code}\` · ${stamp.time}`;
+	return `-# 오류 코드 \`${stamp.code}\`, ${stamp.time}`;
 }

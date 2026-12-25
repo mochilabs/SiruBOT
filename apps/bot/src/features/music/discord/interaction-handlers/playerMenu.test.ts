@@ -29,7 +29,11 @@ vi.mock('../managers/trackSaveSession.ts', () => ({ openTrackSave: vi.fn() }));
 vi.mock('../utils/panelIdleActions.ts', () => ({ openRecentTracks: vi.fn() }));
 vi.mock('../utils/controllerRefresh.ts', () => ({ redrawController: mocks.redraw, closeEphemeralMenu: mocks.close }));
 vi.mock('../utils/favorites.ts', () => ({ saveToFavorites: mocks.favorite }));
-vi.mock('../utils/interactionGuards.ts', () => ({ GUARD_MESSAGES: { noPlayer: 'none' }, guardPlayerAccess: vi.fn(), replyGuardError: vi.fn() }));
+vi.mock('../utils/interactionGuards.ts', () => ({
+	GUARD_MESSAGES: { noPlayer: () => 'none' },
+	guardPlayerAccess: vi.fn(),
+	replyGuardError: vi.fn()
+}));
 vi.mock('../../application/actor.ts', () => ({ actorFromMember: () => 'actor' }));
 
 const { default: PlayerMenuHandler } = await import('./playerMenu.ts');

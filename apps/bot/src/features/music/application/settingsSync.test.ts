@@ -110,6 +110,14 @@ describe('music settings live sync', () => {
 		expect(deps.notifier.updateController).not.toHaveBeenCalled();
 	});
 
+	it('고정 패널 가사를 켜고 끄면 패널만 다시 그려요', async () => {
+		const sync = createMusicSettingsSync(deps);
+		await sync.syncFromInvalidation('guild-1', ['panelLyrics'], 'music');
+		expect(deps.notifier.updateController).toHaveBeenCalledWith(currentPlayer);
+		expect(deps.mixer.preloadUpcoming).not.toHaveBeenCalled();
+		expect(deps.savePlayer).not.toHaveBeenCalled();
+	});
+
 	it('반복 모드를 off→track으로 바꾸면 추천곡을 비우고 믹서 예열과 상태를 갱신해요', async () => {
 		guildSettings.repeat = 'track';
 		vi.mocked(deps.related.removeStale).mockResolvedValueOnce(1);

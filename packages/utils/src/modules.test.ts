@@ -69,8 +69,12 @@ describe('모듈 켜기/끄기 판정', () => {
 	});
 
 	it('명령 이름으로 검사 대상 모듈을 찾고, 도움말·개인정보·모르는 명령은 제외해요', () => {
-		expect(gatedModuleForCommand('rps')).toBe('fun');
+		expect(gatedModuleForCommand('game')).toBe('fun');
+		expect(gatedModuleForCommand('horoscope')).toBe('fun');
 		expect(gatedModuleForCommand('play')).toBe('music');
+		expect(gatedModuleForCommand('Play This')).toBe('music');
+		expect(gatedModuleForCommand('Read Aloud')).toBe('ai');
+		expect(gatedModuleForCommand('View Profile')).toBe('community');
 		expect(gatedModuleForCommand('help')).toBeNull();
 		expect(gatedModuleForCommand('privacy')).toBeNull();
 		expect(gatedModuleForCommand('some-custom-command')).toBeNull();

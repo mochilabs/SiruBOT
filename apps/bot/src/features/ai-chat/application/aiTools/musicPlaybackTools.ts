@@ -15,7 +15,7 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 		effect: 'music',
 		summarize: (args) => `곡 재생: ${inlineValue(args.query)}`,
 		description:
-			'음성 채널에서 음악을 재생해요. 봇이 있는 음성 채널에 곡을 넣고, 사용자는 그 채널에 있어야 해요 (관리자·서버 관리·DJ 역할은 밖에서도 가능). 제목·아티스트·URL을 검색어로 넘기세요. 플레이리스트 결과는 앞 100곡까지 대기열에 넣어요. source: youtube(기본)|spotify|soundcloud.',
+			'음성 채널에서 음악을 재생해요. 봇이 있는 음성 채널에 곡을 넣고, 사용자는 그 채널에 있어야 해요 (관리자, 서버 관리, DJ 역할은 밖에서도 가능). 제목, 아티스트, URL을 검색어로 넘기세요. 플레이리스트 결과는 앞 100곡까지 대기열에 넣어요. source: youtube(기본)|spotify|soundcloud.',
 		properties: {
 			query: {
 				type: 'string',
@@ -28,7 +28,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 			}
 		},
 		required: ['query'],
-		status: '시루가 음악을 찾는 중..',
+		statusIcon: 'music_note',
+		status: '음악을 찾고 있어요…',
 		execute: async (args, ctx) => {
 			const actor = musicActor(ctx, port);
 			const query = String(args.query ?? '').trim();
@@ -71,7 +72,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 		description: '현재 재생을 일시정지해요. 이미 일시정지 상태라면 재생을 이어 해요 (토글).',
 		properties: {},
 		required: [],
-		status: '시루가 재생 상태를 바꾸는 중..',
+		statusIcon: 'play',
+		status: '재생을 바꾸고 있어요…',
 		execute: async (_args, ctx) => {
 			const actor = musicActor(ctx, port);
 			if (deps.getAudio()!.getPlayer(actor.guildId)?.paused) {
@@ -90,7 +92,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 		description: '현재 재생 중인 곡을 건너뛰고 다음 곡을 재생해요. 대기열이 비어 있으면 현재 곡을 끝내요.',
 		properties: {},
 		required: [],
-		status: '시루가 다음 곡으로 넘기는 중..',
+		statusIcon: 'arrow_forward',
+		status: '다음 곡으로 넘기고 있어요…',
 		execute: async (_args, ctx) => {
 			const actor = musicActor(ctx, port);
 			await withAppError(() => deps.getMusic().skipNow(actor));
@@ -108,7 +111,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 		description: '대기열을 비우고 재생을 중지한 뒤 음성 채널에서 봇이 나가요. 완전히 끄고 싶을 때만 쓰세요.',
 		properties: {},
 		required: [],
-		status: '시루가 재생을 멈추고 퇴장하는 중..',
+		statusIcon: 'stop',
+		status: '멈추고 나가고 있어요…',
 		execute: async (_args, ctx) => {
 			await withAppError(() => deps.getMusic().stop(musicActor(ctx, port)));
 			return JSON.stringify({ status: 'stopped' });
@@ -121,7 +125,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 		description: '현재 재생 중인 곡과 대기열(최대 15곡)을 확인해요. 사용자가 "무슨 노래 틀어줘 / 다음에 뭐야"라고 물으면 쓰세요.',
 		properties: {},
 		required: [],
-		status: '시루가 대기열을 확인하는 중..',
+		statusIcon: 'queue',
+		status: '대기열을 보고 있어요…',
 		execute: async (_args, ctx) => {
 			const guildId = requireGuild(ctx);
 			const player = deps.getAudio()!.getPlayer(guildId);
@@ -149,7 +154,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 			}
 		},
 		required: [],
-		status: (args) => (args.volume === undefined || args.volume === null ? '시루가 볼륨을 확인하는 중..' : '시루가 볼륨을 조절하는 중..'),
+		statusIcon: 'volume_up',
+		status: (args) => (args.volume === undefined || args.volume === null ? '볼륨을 보고 있어요…' : '볼륨을 바꾸고 있어요…'),
 		execute: async (args, ctx) => {
 			const guildId = requireGuild(ctx);
 			if (args.volume === undefined || args.volume === null) {
@@ -172,7 +178,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 			time: { type: 'string', description: '이동할 시간 (예: 90, 1:30)' }
 		},
 		required: ['time'],
-		status: '시루가 곡을 이동하는 중..',
+		statusIcon: 'clock',
+		status: '시간을 옮기고 있어요…',
 		execute: async (args, ctx) => {
 			// 파싱 실패는 NaN으로 넘겨요 — 인가·스트림·형식·범위 검증은 공용 유스케이스가 맡아요.
 			const ms = port.parseTimeToMs(String(args.time ?? '')) ?? Number.NaN;
@@ -188,7 +195,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 		description: '대기열의 곡 순서를 랜덤으로 섞어요.',
 		properties: {},
 		required: [],
-		status: '시루가 대기열을 섞는 중..',
+		statusIcon: 'shuffle',
+		status: '대기열을 섞고 있어요…',
 		execute: async (_args, ctx) => {
 			const { count } = await withAppError(() => deps.getQueueControl().shuffle(musicActor(ctx, port), { source: 'ai-shuffle' }));
 			return JSON.stringify({ status: 'ok', queue_size: count });
@@ -204,7 +212,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 			mode: { type: 'string', description: '반복 모드', enum: [...REPEAT_MODES] }
 		},
 		required: [],
-		status: (args) => (args.mode === undefined || args.mode === null ? '시루가 반복 모드를 확인하는 중..' : '시루가 반복 모드를 바꾸는 중..'),
+		statusIcon: 'repeat',
+		status: (args) => (args.mode === undefined || args.mode === null ? '반복 설정을 보고 있어요…' : '반복을 바꾸고 있어요…'),
 		execute: async (args, ctx) => {
 			const guildId = requireGuild(ctx);
 			const mode = args.mode === undefined || args.mode === null ? null : String(args.mode);
@@ -224,7 +233,8 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 		description: '이전에 재생한 곡을 다시 재생해요.',
 		properties: {},
 		required: [],
-		status: '시루가 이전 곡으로 돌아가는 중..',
+		statusIcon: 'arrow_back',
+		status: '이전 곡으로 돌아가고 있어요…',
 		execute: async (_args, ctx) => {
 			const { track } = await withAppError(() => deps.getMusic().previous(musicActor(ctx, port)));
 			return JSON.stringify({ status: 'ok', playing: trackInfo(track) });

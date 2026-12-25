@@ -1,6 +1,7 @@
 import { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import { commandCode } from '../../../../lib/commandMention.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { thrownCode } from '../../../../lib/thrownError.ts';
 import { buildControllerView } from '../../lavalink/player/controllerPayload.ts';
@@ -25,7 +26,7 @@ export async function redrawController(interaction: ControllerInteraction, playe
 		await container.playerNotifier.redraw(player, interaction.message);
 		return;
 	}
-	const components = await buildControllerView(container.lavalink, player, player.volume, interaction.message.channelId);
+	const components = await buildControllerView(container.lavalink, player, player.volume, interaction.message.channelId, undefined, true);
 	await interaction.message.edit({
 		components: [components],
 		attachments: [],
@@ -49,13 +50,15 @@ async function refreshController(interaction: ControllerInteraction, player: Cus
 	}
 }
 
-/** 컨트롤러를 다시 그리고, 만료됐으면 `/현재곡`으로 새로 불러오라고 알려요. */
+/** 컨트롤러를 다시 그리고, 고칠 수 없으면 `/현재곡`으로 새로 불러오라고 알려요. */
 export async function updateControllerOrFail(interaction: ControllerInteraction, player: CustomPlayer): Promise<void> {
 	if (!(await refreshController(interaction, player))) {
 		await interaction
 			.followUp({
 				flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-				components: [errorView(`${emoji('error')} 컨트롤러가 만료됐어요. \`/현재곡\`으로 새로 불러와 주세요.`)]
+				components: [
+					errorView(`${emoji('clock')} 오래된 플레이어라 바꿀 수 없어요. ${commandCode('nowplaying', '으로/로')} 새로 불러와 주세요.`)
+				]
 			})
 			.catch(() => null);
 	}

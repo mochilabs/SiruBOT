@@ -1,5 +1,6 @@
 import { container, UserError } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ChatInputCommandInteraction, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import type { Track } from 'lavalink-client';
 import { actorFromMember } from '../../application/actor.ts';
@@ -7,7 +8,7 @@ import * as skipView from '../views/skip.ts';
 import { listenerIdsOf, showVoteSkip } from '../managers/voteSkip.ts';
 
 export const name = 'skip';
-export const ko = '건너뛰기';
+export const ko = COMMAND_NAMES.skip;
 export const description = '현재 재생 중인 곡을 건너뛰어요.';
 export const descriptionEn = 'Skip the current track.';
 export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'MemberListenable', 'SongPlaying'];

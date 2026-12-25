@@ -34,6 +34,6 @@ describe('reportError', () => {
 
 describe('errorStampLine', () => {
 	it('prints the code and time as a small Discord line', () => {
-		expect(errorStampLine({ code: 'K7M2QX9A', time: '2026-12-20 14:04:03 KST' })).toBe('-# 오류 코드 `K7M2QX9A` · 2026-12-20 14:04:03 KST');
+		expect(errorStampLine({ code: 'K7M2QX9A', time: '2026-12-20 14:04:03 KST' })).toBe('-# 오류 코드 `K7M2QX9A`, 2026-12-20 14:04:03 KST');
 	});
 });

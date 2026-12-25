@@ -17,7 +17,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { createComponentSession } from '../../../lib/componentSession.ts';
 import { expiredScreen } from '../../../lib/expiredScreen.ts';
-import { canManageGuild } from '../../../lib/manageGuild.ts';
+import { canManageGuild, missingPermissionMessage } from '../../../lib/manageGuild.ts';
 import { notice } from '../../../lib/notice.ts';
 import { truncateText } from '../../../lib/text.ts';
 import {
@@ -98,6 +98,13 @@ async function askNewEntry(component: ButtonInteraction<'cached'>) {
 		.awaitModalSubmit({ time: 5 * 60_000, filter: (form) => form.customId === formId && form.user.id === component.user.id })
 		.catch(() => null);
 	if (!submitted) return null;
+	if (!canManageGuild(submitted)) {
+		await submitted.reply({
+			components: [notice(missingPermissionMessage())],
+			flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+		});
+		return null;
+	}
 	await submitted.deferUpdate();
 	return { term: submitted.fields.getTextInputValue('term').trim(), reading: submitted.fields.getTextInputValue('reading').trim() };
 }

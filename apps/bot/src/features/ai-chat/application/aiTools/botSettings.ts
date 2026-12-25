@@ -49,7 +49,8 @@ export function createBotSettingsTools(
 			'현재 서버의 봇 설정(고정 패널 채널, 기본 음성 채널, 패널 입력 모드, 명령어 채널, DJ 역할, 임시 음성방(JTC), AI 채팅 기본값, 채팅 TTS, 숫자 세기 채널 등)을 조회해요. 모든 사용자가 조회할 수 있어요.',
 		properties: {},
 		required: [],
-		status: '시루가 봇 설정을 확인하는 중..',
+		statusIcon: 'tools',
+		status: '설정을 보고 있어요…',
 		execute: async (_args, ctx) => {
 			const guildId = requireGuild(ctx);
 			const guild = deps.getClient()?.guilds?.cache?.get(guildId);
@@ -339,7 +340,8 @@ export function createBotSettingsTools(
 		properties: Object.fromEntries(settings.map((setting) => [setting.key, setting.property])),
 		required: [],
 		summarize: (args) => `서버 봇 설정 변경\n${describeSettingLines(args, settingLabels)}`,
-		status: '시루가 봇 설정을 변경하는 중..',
+		statusIcon: 'tools',
+		status: '설정을 바꾸고 있어요…',
 		execute: async (args, ctx) => {
 			const guildId = requireGuild(ctx);
 			requireManageGuildPermission(ctx, deps.musicPort);

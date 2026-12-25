@@ -8,6 +8,7 @@ import { applyMixerToPlayer } from '../settings/mixerApply.ts';
 import type { SettingsApplyResult, SettingsScreen } from '../settings/types.ts';
 import { checkManageGuild } from '../utils/permissionCheck.ts';
 import { errorView } from '../../../../lib/errorView.ts';
+import { missingPermissionMessage } from '../../../../lib/manageGuild.ts';
 import * as guildJtc from '../../../../services/guildSettings/jtc.ts';
 import * as guildMixer from '../../../../services/guildSettings/mixer.ts';
 
@@ -33,7 +34,7 @@ export class SettingsModalHandler extends InteractionHandler {
 		if (!interaction.inCachedGuild()) return;
 
 		if (!checkManageGuild(interaction.member)) {
-			await this.replyError(interaction, '서버 설정은 서버 관리 권한이 있는 멤버만 변경할 수 있어요.');
+			await this.replyNotice(interaction, missingPermissionMessage());
 			return;
 		}
 
@@ -64,10 +65,14 @@ export class SettingsModalHandler extends InteractionHandler {
 		await renderSettings(interaction, screen, result ?? undefined);
 	}
 
-	private async replyError(interaction: ModalSubmitInteraction, message: string): Promise<void> {
+	private replyError(interaction: ModalSubmitInteraction, message: string): Promise<void> {
+		return this.replyNotice(interaction, `${emoji('error')} ${message}`);
+	}
+
+	private async replyNotice(interaction: ModalSubmitInteraction, message: string): Promise<void> {
 		const payload = {
 			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] as const,
-			components: [errorView(`${emoji('error')} ${message}`)]
+			components: [errorView(message)]
 		};
 		if (interaction.deferred || interaction.replied) await interaction.followUp(payload);
 		else await interaction.reply(payload);

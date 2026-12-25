@@ -12,6 +12,7 @@ import { LYRICS_BUTTON_IDS, liveLyricsView, lyricsView } from '../views/lyrics.t
 import { lyricsSearchModal } from '../views/playerMenu.ts';
 import { buildLiveLyricsText, parseLiveLines, startLiveLoop } from '../utils/liveLyrics.ts';
 import { buildLyricsText, hasTranslation, type LyricsViewMode } from '../utils/lyricsText.ts';
+import { commandLabel } from '../../../../lib/commandMention.ts';
 import { type ComponentSession, createComponentSession } from '../../../../lib/componentSession.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { inFreshGuildTheme } from '../../../../lib/guildThemeScope.ts';
@@ -61,7 +62,9 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 
 		let result = results[0];
 		let mode: LyricsViewMode = hasTranslation(result) ? 'both' : 'original';
-		const liveLines = current ? parseLiveLines(result.syncedLyrics) : null;
+		// 고정 패널이 이미 가사를 보여주는 채널에서는 같은 수정 제한을 나눠 써서 둘 다 느려져요.
+		const panelShowsLyrics = current !== null && (await container.playerNotifier.showsLyricsIn(interaction.guildId, interaction.channelId ?? ''));
+		const liveLines = current && !panelShowsLyrics ? parseLiveLines(result.syncedLyrics) : null;
 		const trackKey = (t: { info: { identifier: string; uri?: string | null } } | null | undefined) =>
 			t ? `${t.info.identifier}|${t.info.uri ?? ''}` : null;
 		const startKey = trackKey(container.audio.getPlayer(interaction.guildId)?.queue.current);
@@ -85,7 +88,7 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 		const startViewSession = (): void => {
 			createComponentSession(message, {
 				time: 10 * 60 * 1000,
-				owner: { userId: interaction.user.id },
+				owner: { userId: interaction.user.id, command: commandLabel('music') },
 				logger: container.logger,
 				onCollect: async (button, session) => {
 					if (button.customId === LYRICS_BUTTON_IDS.live && liveLines) {

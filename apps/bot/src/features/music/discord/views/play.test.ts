@@ -28,7 +28,7 @@ describe('play feedback views', () => {
 	});
 
 	it('shows the requester only for dashboard requests, where nobody ran a command', () => {
-		const requester = `가수 · ${emoji('user')} <@123>`;
+		const requester = `가수  ${emoji('user')} <@123>`;
 		expect(text(trackAdded({ track, queued: false, fromDashboard: dashboard }))).toContain(requester);
 		expect(text(trackAdded({ track, queued: false }))).not.toContain(requester);
 	});
@@ -36,7 +36,7 @@ describe('play feedback views', () => {
 	it('puts the queue position and wait on their own footer line', () => {
 		const out = text(trackAdded({ track, queued: true, position: 2, waitMs: 130_000 }));
 		expect(out).toContain('노래를 대기열에 추가했어요.');
-		expect(out).toContain(`-# ${emoji('hourglass')} 대기열 2번째 · 약 2분 10초 뒤 재생`);
+		expect(out).toContain(`-# ${emoji('hourglass')} 대기열 2번째, 약 2분 10초 뒤 재생`);
 		expect(out).not.toContain('남음');
 	});
 

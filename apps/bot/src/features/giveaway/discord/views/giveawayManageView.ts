@@ -72,7 +72,9 @@ export function giveawayDetailView(giveaway: GiveawayDetail, feedback?: string) 
 		lines(
 			feedback,
 			`### ${emoji('party')} ${giveaway.prize}`,
-			running ? `🟢 진행 중, <#${giveaway.channelId}>` : `⚪ <t:${time}:R> 끝남, <#${giveaway.channelId}>`,
+			running
+				? `${emoji('status_on')} 진행 중, <#${giveaway.channelId}>`
+				: `${emoji('status_off')} <t:${time}:R> 끝남, <#${giveaway.channelId}>`,
 			`${emoji('trophy')} ${running ? `당첨자 ${giveaway.winnerCount}명` : winners ? `당첨자 ${winners}` : '당첨자가 없어요'}`,
 			`${emoji('people')} 참여자 ${giveaway.entryCount}명`,
 			running ? `${emoji('hourglass')} <t:${time}:f> 마감` : null,

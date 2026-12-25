@@ -1,9 +1,8 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { ChatInputCommandErrorPayload, Events, UserError } from '@sapphire/framework';
 import { Listener } from '@sapphire/framework';
-import { emoji, WARN_COLOR } from '@sirubot/utils';
 import { notice } from '../../../../lib/notice.ts';
-import { unexpectedErrorView } from '../../../../lib/unexpectedErrorView.ts';
+import { UNEXPECTED_ERROR_DETAIL, unexpectedErrorView } from '../../../../lib/unexpectedErrorView.ts';
 import { sendComponent } from './chatInputCommandDenied.ts';
 import { presentError } from '../../../../lib/errorPresenter.ts';
 import { reportError, type ErrorStamp } from '../../../../lib/errorReport.ts';
@@ -13,7 +12,7 @@ import { reportError, type ErrorStamp } from '../../../../lib/errorReport.ts';
 @ApplyOptions<Listener.Options>({ name: 'CoreChatInputCommandError', event: Events.ChatInputCommandError })
 export class ChatInputCommandError extends Listener {
 	public override async run(error: Error, { interaction, command }: ChatInputCommandErrorPayload) {
-		const presentation = presentError(error, `${emoji('tools')} 명령어를 실행하지 못했어요. 잠시 후 다시 시도해 주세요.`);
+		const presentation = presentError(error, UNEXPECTED_ERROR_DETAIL);
 
 		let stamp: ErrorStamp | undefined;
 		if (presentation.report) {
@@ -39,9 +38,7 @@ export class ChatInputCommandError extends Listener {
 			this.container.logger.warn(`ChatInputCommandError (${label}) in ${command.name}`);
 		}
 
-		const view = presentation.showSupport
-			? await unexpectedErrorView(presentation.message, { accentColor: WARN_COLOR, stamp })
-			: notice(presentation.message, presentation.report ? WARN_COLOR : undefined);
+		const view = presentation.showSupport ? await unexpectedErrorView(presentation.message, stamp) : notice(presentation.message);
 		await sendComponent(interaction, view, {
 			ephemeral: presentation.ephemeral
 		});

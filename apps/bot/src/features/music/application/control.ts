@@ -2,6 +2,7 @@ import { emoji, enqueueOperation } from '@sirubot/utils';
 import { isRepeatMode, type RepeatModeSetting } from '@sirubot/utils/guildSettingsContract';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from '@sirubot/utils/playerLimits';
 import { AppError } from '../../../lib/appError.ts';
+import { commandLabel } from '../../../lib/commandMention.ts';
 import type { Actor } from './actor.ts';
 import { MUSIC_ACCESS_MESSAGES, type MusicAccess } from './access.ts';
 
@@ -134,7 +135,9 @@ export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<
 			await access.authorize(actor);
 			const player = getPlayer(actor.guildId);
 			if (!player || (!player.queue.current && player.queue.tracks.length === 0)) {
-				throw new AppError('not_found', `${emoji('error')} 이어 재생할 곡이 없어요. /재생으로 곡을 추가해 주세요.`, { ephemeral: true });
+				throw new AppError('not_found', `${emoji('error')} 이어 재생할 곡이 없어요. ${commandLabel('play', '으로/로')} 곡을 추가해 주세요.`, {
+					ephemeral: true
+				});
 			}
 			if (player.paused) await player.resume();
 			else if (!player.playing) await playback.ensurePlayback(player);
@@ -198,7 +201,7 @@ export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<
 		},
 
 		async skipNow(actor, options = {}) {
-			await access.authorize(actor);
+			await access.authorize(actor, { skipping: true });
 			return skipCurrent(actor.guildId, options);
 		},
 

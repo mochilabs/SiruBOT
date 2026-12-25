@@ -6,6 +6,13 @@ const KEY_LABEL = /^(?:행운의\s*열쇠|행운의\s*키|幸運の(?:カギ|鍵
 const ITEM_LABEL = /^(?:럭키\s*아이템|행운의\s*아이템|ラッキーアイテム|lucky\s*item)\s*[:：]\s*/i;
 const LUCKY_SEP = /\s*[/·・]\s*/;
 
+export function ohaasaLuckyText(lucky: string): string {
+	return lucky
+		.split(LUCKY_SEP)
+		.filter((segment) => segment.trim())
+		.join(', ');
+}
+
 export function splitOhaasaLucky(lucky: string): { item: string; key: string } {
 	const raw = (lucky ?? '').trim();
 	if (!raw) return { item: '', key: '' };

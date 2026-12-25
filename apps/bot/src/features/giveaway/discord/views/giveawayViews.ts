@@ -45,7 +45,7 @@ export function giveawayCard(card: GiveawayCardData): ContainerBuilder {
 			new ButtonBuilder()
 				.setCustomId(giveawayId.encode('enter', { id: card.id }))
 				.setLabel(running ? '참여' : card.status === 'cancelled' ? '취소됨' : '종료됨')
-				.setEmoji('🎉')
+				.setEmoji(emoji('party'))
 				.setStyle(running ? ButtonStyle.Primary : ButtonStyle.Secondary)
 				.setDisabled(!running)
 		)

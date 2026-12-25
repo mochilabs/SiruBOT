@@ -7,13 +7,14 @@ import {
 	MessageFlags,
 	StringSelectMenuBuilder,
 	type ButtonInteraction,
-	type ChatInputCommandInteraction,
+	type RepliableInteraction,
 	type StringSelectMenuInteraction
 } from 'discord.js';
 import { confirmInFollowUp } from '../../../lib/confirmation.ts';
-import { createComponentSession } from '../../../lib/componentSession.ts';
+import { createComponentSession, type ComponentSession } from '../../../lib/componentSession.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import { presentError } from '../../../lib/errorPresenter.ts';
+import { expiredScreen } from '../../../lib/expiredScreen.ts';
 import { notice } from '../../../lib/notice.ts';
 import { aiMemoryId } from './customIds.ts';
 
@@ -38,8 +39,6 @@ export interface AiMemoryPanelDeps {
 	};
 	logger: AppLogger;
 }
-
-type PanelInteraction = ChatInputCommandInteraction | ButtonInteraction;
 
 interface PanelState {
 	optedOut: boolean;
@@ -88,7 +87,7 @@ function panelView(state: PanelState, banner?: string) {
 			new ButtonBuilder()
 				.setCustomId(TOGGLE_ID)
 				.setLabel(optedOut ? 'AI 기억 켜기' : 'AI 기억 끄기')
-				.setStyle(optedOut ? ButtonStyle.Success : ButtonStyle.Secondary),
+				.setStyle(ButtonStyle.Secondary),
 			new ButtonBuilder().setCustomId(CLEAR_ID).setLabel('모두 지우기').setStyle(ButtonStyle.Danger)
 		)
 	);
@@ -100,14 +99,20 @@ async function loadState(deps: AiMemoryPanelDeps, userId: string): Promise<Panel
 	return { optedOut, entries };
 }
 
-export async function openAiMemoryPanel(interaction: PanelInteraction, deps: AiMemoryPanelDeps): Promise<void> {
-	const userId = interaction.user.id;
+export async function openAiMemoryPanel(interaction: ButtonInteraction, deps: AiMemoryPanelDeps): Promise<void> {
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+	await showAiMemoryPanel(interaction, deps);
+}
+
+/** `deferReply`나 `deferUpdate`를 마친 상호작용의 답장에 내 AI 기억을 열어요. */
+export async function showAiMemoryPanel(interaction: RepliableInteraction, deps: AiMemoryPanelDeps): Promise<void> {
+	const userId = interaction.user.id;
 	let state = await loadState(deps, userId);
 	const flags = [MessageFlags.IsComponentsV2] as MessageFlags.IsComponentsV2[];
 	const message = await interaction.editReply({ components: [panelView(state)], flags, allowedMentions: { parse: [] } });
 
-	const refresh = async (banner?: string) => {
+	const refresh = async (session: ComponentSession, banner?: string) => {
+		if (session.settled) return;
 		state = await loadState(deps, userId);
 		await interaction.editReply({ components: [panelView(state, banner)], flags, allowedMentions: { parse: [] } });
 	};
@@ -116,7 +121,7 @@ export async function openAiMemoryPanel(interaction: PanelInteraction, deps: AiM
 		owner: { userId },
 		time: SESSION_TIME_MS,
 		idle: SESSION_IDLE_MS,
-		onCollect: async (component) => {
+		onCollect: async (component, session) => {
 			if (component.componentType === ComponentType.StringSelect) {
 				const picked = state.entries[Number(component.values[0])];
 				await component.deferUpdate();
@@ -128,13 +133,18 @@ export async function openAiMemoryPanel(interaction: PanelInteraction, deps: AiM
 					deps.logger.error(`[aiMemory] 기억 삭제 실패 (user ${userId}): ${error}`);
 					banner = `${emoji('error')} ${presentError(error, '기억을 지우지 못했어요. 잠시 후 다시 시도해 주세요.').message}`;
 				}
-				await refresh(banner);
+				await refresh(session, banner);
 				return;
 			}
 			if (component.customId === TOGGLE_ID) {
 				await component.deferUpdate();
-				await deps.memory.setOptOut(userId, !state.optedOut);
-				await refresh();
+				const optedOut = !state.optedOut;
+				await deps.memory.setOptOut(userId, optedOut);
+				await refresh(session);
+				await component.followUp({
+					components: [notice(`${emoji('success')} AI 기억을 ${optedOut ? '껐어요' : '켰어요'}.`)],
+					flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+				});
 				return;
 			}
 			if (component.customId === CLEAR_ID) {
@@ -148,13 +158,11 @@ export async function openAiMemoryPanel(interaction: PanelInteraction, deps: AiM
 				if (!result.confirmed) return;
 				await deps.memory.forgetAll(userId);
 				await result.finish(notice(`${emoji('trash')} AI 기억을 모두 지웠어요.`));
-				await refresh();
+				await refresh(session);
 			}
 		},
 		onTimeout: async () => {
-			await interaction
-				.editReply({ components: [notice('이 화면은 시간이 지나 닫았어요. 다시 보려면 `/개인정보 보기`를 써 주세요.')], flags })
-				.catch(() => undefined);
+			await interaction.editReply({ components: [expiredScreen('ai-memory')], flags }).catch(() => undefined);
 		},
 		logger: deps.logger
 	});

@@ -67,6 +67,7 @@ vi.mock('@sapphire/framework', () => ({
 }));
 vi.mock('../utils/permissionCheck.ts', () => ({
 	checkDJOrAlone: mocks.allowed,
+	djOnlyProblem: async () => ((await mocks.allowed()) ? null : 'DJ만'),
 	checkInBotVoice: async (
 		_guildId: string,
 		member: { permissions: { has(): boolean }; voice: { channelId: string | null } },

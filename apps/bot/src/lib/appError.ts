@@ -28,6 +28,12 @@ export function stripCustomEmoji(text: string): string {
 	return text.replace(CUSTOM_EMOJI_MARKUP, '').trim();
 }
 
+const LEADING_EMOJI = /^(?:<a?:\w+:\d+>|\p{Extended_Pictographic}\uFE0F?)\s*/u;
+
+export function stripLeadingEmoji(text: string): string {
+	return text.replace(LEADING_EMOJI, '');
+}
+
 export function plainUserMessage(error: AppError): string {
 	return stripCustomEmoji(error.userMessage);
 }

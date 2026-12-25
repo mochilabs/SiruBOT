@@ -15,7 +15,8 @@ export function createOhaasaTool(deps: Pick<AiToolDeps, 'dataApi' | 'getUserProf
 			}
 		},
 		required: [],
-		status: '시루가 오늘의 운세를 확인하는 중..',
+		statusIcon: 'crystal_ball',
+		status: '오늘의 운세를 보고 있어요…',
 		execute: async (args, ctx) => {
 			const daily = await deps.dataApi.fetchOhaasaKo();
 			let zodiacArg = String(args.zodiac ?? '').trim();

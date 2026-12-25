@@ -43,6 +43,8 @@ export interface LavalinkConfigSlice {
 		readonly debounceMs: number;
 		readonly progressTickMs: number;
 		readonly operationTimeoutMs: number;
+		/** 켜야만 고정 패널에 실시간 가사가 나와요. 서버별 설정보다 먼저 봐요. */
+		readonly panelLyrics: boolean;
 	};
 	readonly playback: {
 		readonly maxConsecutiveErrors: number;
@@ -62,7 +64,8 @@ export const DEFAULT_LAVALINK_CONFIG: LavalinkConfigSlice = {
 	notifier: {
 		debounceMs: 300,
 		progressTickMs: 15_000,
-		operationTimeoutMs: 20_000
+		operationTimeoutMs: 20_000,
+		panelLyrics: false
 	},
 	playback: {
 		maxConsecutiveErrors: 3

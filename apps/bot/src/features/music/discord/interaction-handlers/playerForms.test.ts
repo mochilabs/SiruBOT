@@ -26,7 +26,10 @@ vi.mock('@sapphire/framework', () => ({
 }));
 vi.mock('../managers/lyricsSession.ts', () => ({ openLyrics: mocks.openLyrics }));
 vi.mock('../../application/actor.ts', () => ({ actorFromMember: () => 'actor' }));
-vi.mock('../utils/permissionCheck.ts', () => ({ checkDJOrAlone: mocks.allowed, checkInBotVoice: async () => true }));
+vi.mock('../utils/permissionCheck.ts', () => ({
+	djOnlyProblem: async () => ((await mocks.allowed()) ? null : 'DJ만'),
+	checkInBotVoice: async () => true
+}));
 
 const { default: PlayerFormsHandler } = await import('./playerForms.ts');
 

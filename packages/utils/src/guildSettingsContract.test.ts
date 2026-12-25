@@ -74,6 +74,7 @@ describe('guildSettingsContract 수치 범위', () => {
 			'related',
 			'volume',
 			'enableController',
+			'panelLyrics',
 			'sponsorBlockSegments',
 			'silenceSkip',
 			'crossfadeEnabled',

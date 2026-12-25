@@ -4,6 +4,7 @@ import { fetchLyricsForTrack, isLyricsProviderEnabled } from '../providers/lyric
 import { LyricsNotFoundError } from '../providers/lyricsShared.ts';
 import type { LyricsResult } from '../providers/types.ts';
 import { sharedCache } from '../utils/cache.ts';
+import { LyricsTranslator } from '../services/lyricsTranslation.ts';
 import { registerCacheProviderRoutes } from './cache-providers.ts';
 
 vi.mock('../providers/lyricsSearch.ts', () => ({ fetchLyricsForTrack: vi.fn(), isLyricsProviderEnabled: vi.fn() }));
@@ -79,6 +80,14 @@ describe('GET /v1/lyrics', () => {
 		await app.inject(`${URL_BASE}&refresh=1`);
 		await app.inject(`${URL_BASE}&refresh=1`);
 		expect(lookup).toHaveBeenCalledTimes(2);
+	});
+
+	it('starts a translation unless the caller only wants stored ones', async () => {
+		const translate = vi.spyOn(LyricsTranslator.prototype, 'lookup');
+		await app.inject(URL_BASE);
+		await app.inject(`${URL_BASE}&translation=cached`);
+		expect(translate.mock.calls.map(([, options]) => options)).toEqual([{ start: true }, { start: false }]);
+		expect((await app.inject(`${URL_BASE}&translation=other`)).statusCode).toBe(400);
 	});
 
 	it('keeps answering other tracks after repeated failures', async () => {

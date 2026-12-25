@@ -3,9 +3,8 @@ import { usageFeatureKey } from '@sirubot/utils/modules';
 import { ChannelType, MessageFlags, PermissionFlagsBits, type Guild, type GuildBasedChannel, type GuildMember, type TextChannel } from 'discord.js';
 import { getConfig } from '../../lib/config.ts';
 import type { JoinKind } from '../../services/guildLifecycle.ts';
-import { fetchCommandIndex } from '../utils/commandMentions.ts';
 import { welcomeView } from '../views/welcome.ts';
-import { welcomeGuideView } from '../views/welcomeGuide.ts';
+import { buildGuide } from './onboardingFlow.ts';
 import { pickWelcomeTarget, type WelcomeChannelCandidate } from './welcomeTarget.ts';
 
 function canSend(channel: GuildBasedChannel | null | undefined, me: GuildMember): boolean {
@@ -36,7 +35,7 @@ export async function sendWelcome(guild: Guild, kind: Exclude<JoinKind, 'skip'>)
 	const saved = kind === 'first' ? await container.guildLifecycle.getOnboarding(guild.id) : null;
 	const view =
 		saved && saved.intents.length > 0
-			? welcomeGuideView({ guildId: guild.id, intents: saved.intents, index: await fetchCommandIndex(guild.id), showSetupButton: true })
+			? await buildGuide(guild.id, saved.intents, true)
 			: welcomeView({ kind, guildId: guild.id, dashboardUrl: links.dashboardUrl, supportServerUrl: links.supportServerUrl });
 	const payload = { components: [view], flags: MessageFlags.IsComponentsV2 as const, allowedMentions: { parse: [] } };
 

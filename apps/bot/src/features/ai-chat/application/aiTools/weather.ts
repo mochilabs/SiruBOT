@@ -9,7 +9,7 @@ export const weatherTool: AiTool = {
 	name: 'weather_get',
 	effect: 'read',
 	description:
-		'특정 지역의 현재 날씨·예보·미세먼지를 조회해요. location은 한국어 지명(서울, 부산 등) 또는 주소를 쓰세요. when으로 기간을 고르고, 결과의 weatherTextKo와 airQuality를 사용자에게 한국어로 요약하세요.',
+		'특정 지역의 현재 날씨, 예보, 미세먼지를 조회해요. location은 한국어 지명(서울, 부산 등) 또는 주소를 쓰세요. when으로 기간을 고르고, 결과의 weatherTextKo와 airQuality를 사용자에게 한국어로 요약하세요.',
 	properties: {
 		location: {
 			type: 'string',
@@ -22,7 +22,8 @@ export const weatherTool: AiTool = {
 		}
 	},
 	required: ['location'],
-	status: '시루가 날씨를 확인하는 중..',
+	statusIcon: 'sun_cloud',
+	status: '날씨를 보고 있어요…',
 	execute: async (args) => {
 		const location = String(args.location ?? '').trim();
 		if (!location) throw new Error('지역명이 필요해요.');

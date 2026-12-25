@@ -1,6 +1,8 @@
 import { type ChannelToggle, resolveChannelToggle } from '@sirubot/utils/guildSettingsContract';
 import { ALWAYS_ALLOWED_COMMANDS, commandModule } from '@sirubot/utils/modules';
 
+const DEV_ONLY_COMMANDS: readonly string[] = ['dev'];
+
 /** Which channel toggle limits a command, or null when it may run anywhere. */
 export type CommandChannelScope = 'musicCommands' | 'commands';
 
@@ -14,7 +16,7 @@ const SCOPE_LABEL: Record<CommandChannelScope, string> = {
  * (settings, purge) and help stay usable everywhere so a wrong setting never locks admins out.
  */
 export function commandChannelScope(commandName: string): CommandChannelScope | null {
-	if (ALWAYS_ALLOWED_COMMANDS.includes(commandName)) return null;
+	if (ALWAYS_ALLOWED_COMMANDS.includes(commandName) || DEV_ONLY_COMMANDS.includes(commandName)) return null;
 	const moduleId = commandModule(commandName);
 	if (moduleId === 'admin') return null;
 	return moduleId === 'music' ? 'musicCommands' : 'commands';

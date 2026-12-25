@@ -6,7 +6,7 @@ describe('diffCommandNames', () => {
 		const diff = diffCommandNames(['play', 'help', 'settings'], ['help', 'config', 'play']);
 		expect(diff).toEqual({ missing: ['settings'], extra: ['config'] });
 		expect(hasCommandDiff(diff)).toBe(true);
-		expect(formatCommandDiff(diff)).toBe('등록 안 됨: /settings · 소스에 없음: /config');
+		expect(formatCommandDiff(diff)).toBe('등록 안 됨: /settings, 소스에 없음: /config');
 	});
 
 	it('같으면 차이가 없어요', () => {

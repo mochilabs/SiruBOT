@@ -20,5 +20,5 @@ export function formatCommandDiff(diff: CommandNameDiff): string {
 	const parts: string[] = [];
 	if (diff.missing.length > 0) parts.push(`등록 안 됨: ${diff.missing.map((n) => `/${n}`).join(', ')}`);
 	if (diff.extra.length > 0) parts.push(`소스에 없음: ${diff.extra.map((n) => `/${n}`).join(', ')}`);
-	return parts.join(' · ');
+	return parts.join(', ');
 }

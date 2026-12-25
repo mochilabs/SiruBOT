@@ -42,9 +42,9 @@ export class RolePanelManageHandler extends InteractionHandler {
 
 		switch (id.action) {
 			case 'select':
-				return this.show(interaction, rolePanelDetailView(panel, interaction.channelId));
+				return this.showDetail(interaction, panel, interaction.channelId);
 			case 'channel':
-				return this.show(interaction, rolePanelDetailView(panel, (interaction as ChannelSelectMenuInteraction<'cached'>).values[0]!));
+				return this.showDetail(interaction, panel, (interaction as ChannelSelectMenuInteraction<'cached'>).values[0]!);
 			case 'post':
 				return this.post(interaction, panel, id.channelId);
 			case 'delete':
@@ -54,6 +54,10 @@ export class RolePanelManageHandler extends InteractionHandler {
 
 	private async show(interaction: ManageInteraction, view: ContainerBuilder): Promise<void> {
 		await interaction.editReply({ components: [view], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
+	}
+
+	private async showDetail(interaction: ManageInteraction, panel: ManagedPanel, targetChannelId: string, feedback?: string): Promise<void> {
+		await this.show(interaction, rolePanelDetailView({ panel, targetChannelId, currentChannelId: interaction.channelId, feedback }));
 	}
 
 	private async showList(interaction: ManageInteraction, feedback?: string): Promise<void> {
@@ -88,7 +92,7 @@ export class RolePanelManageHandler extends InteractionHandler {
 			feedback = await this.publish(interaction, panel, channelId);
 		}
 		const updated = await this.container.rolePanelService.getPanel(panel.id, interaction.guildId);
-		await this.show(interaction, rolePanelDetailView(updated ?? panel, channelId, feedback));
+		await this.showDetail(interaction, updated ?? panel, channelId, feedback);
 	}
 
 	private async remove(interaction: ManageInteraction, panel: ManagedPanel): Promise<void> {

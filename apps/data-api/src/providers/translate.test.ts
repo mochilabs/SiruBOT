@@ -67,7 +67,7 @@ describe('translateHoroscope — Structured Outputs', () => {
 		const sent = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, { body: string }])[1].body);
 		expect(sent.response_format.json_schema.strict).toBe(true);
 		expect(sent.response_format.json_schema.schema.properties.items.items.required).toEqual(expect.arrayContaining(['luckyColor', 'luckyKey']));
-		expect(map.get('01')).toEqual({ zodiacCode: '01', content: '번역', lucky: '럭키 컬러: 빨강 · 행운의 열쇠: 편지' });
+		expect(map.get('01')).toEqual({ zodiacCode: '01', content: '번역', lucky: '럭키 컬러: 빨강 / 행운의 열쇠: 편지' });
 	});
 
 	it('필수 필드가 빠진 출력은 거부해요', async () => {

@@ -142,7 +142,7 @@ const STATIC_TEMPLATES: readonly GreetingTemplate[] = [
 					color: '#f0e2cf',
 					bold: false,
 					align: 'center',
-					text: '{서버} · {멤버수}번째 멤버'
+					text: '{서버}, {멤버수}번째 멤버'
 				}
 			]
 		}
@@ -189,7 +189,7 @@ const STATIC_TEMPLATES: readonly GreetingTemplate[] = [
 					color: '#fff0d6',
 					bold: false,
 					align: 'center',
-					text: '{서버} · {멤버수}번째 멤버'
+					text: '{서버}, {멤버수}번째 멤버'
 				}
 			]
 		}
@@ -234,7 +234,7 @@ const STATIC_TEMPLATES: readonly GreetingTemplate[] = [
 					color: '#efe8ff',
 					bold: false,
 					align: 'left',
-					text: '{서버} · {멤버수}번째 멤버'
+					text: '{서버}, {멤버수}번째 멤버'
 				},
 				{ id: 'avatar', type: 'avatar', x: 78, y: 50, size: 260, ringColor: '#efe8ff' }
 			]
@@ -326,7 +326,7 @@ const STATIC_TEMPLATES: readonly GreetingTemplate[] = [
 				{ id: 'avatar', type: 'avatar', x: 50, y: 36, size: 250, ringColor: '#fff0d6' },
 				shapeLayer('banner', 'rect', 50, 74, [820, 96], '#2a1410', 0.5, { radius: 48 }),
 				textLayer('title', 50, 74, 48, '#ffffff', '🎉 {유저이름} 님 환영해요!', { bold: true }),
-				textLayer('subtitle', 50, 90, 24, '#fff0d6', '{서버} · {멤버수}번째 멤버')
+				textLayer('subtitle', 50, 90, 24, '#fff0d6', '{서버}, {멤버수}번째 멤버')
 			]
 		}
 	},
@@ -394,7 +394,7 @@ const STATIC_TEMPLATES: readonly GreetingTemplate[] = [
 				{ id: 'avatar', type: 'avatar', x: 20, y: 50, size: 250, ringColor: '#efe8ff' },
 				textLayer('title', 66, 40, 56, '#ffffff', '환영해요,', { bold: true, align: 'left' }),
 				textLayer('name', 66, 56, 52, '#2a1f5c', '{유저이름} 님', { bold: true, align: 'left' }),
-				textLayer('subtitle', 66, 72, 26, '#efe8ff', '{서버} · {멤버수}번째 멤버', { align: 'left' })
+				textLayer('subtitle', 66, 72, 26, '#efe8ff', '{서버}, {멤버수}번째 멤버', { align: 'left' })
 			]
 		}
 	},

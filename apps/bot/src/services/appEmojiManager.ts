@@ -2,6 +2,7 @@ import { ensureAppEmojisLoaded, setAppEmojiIdMap } from '@sirubot/utils';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { ClientApplication } from 'discord.js';
+import { AppError } from '../lib/appError.ts';
 import type { AppLogger } from '../lib/appLogger.ts';
 import type { Stoppable } from '../lib/lifecycle.ts';
 
@@ -13,19 +14,41 @@ export interface AppEmojiManagerDeps {
 	getApplication: () => ClientApplication | null | undefined;
 }
 
+export interface EmojiUploadResult {
+	created: number;
+	failed: number;
+}
+
 export class AppEmojiManager implements Stoppable {
 	public readonly name = '앱 이모지 재동기화';
 	private refreshScheduled = false;
 	private refreshTimer: ReturnType<typeof setTimeout> | null = null;
 	private stopped = false;
+	private uploading = false;
 
 	public constructor(private readonly deps: AppEmojiManagerDeps) {}
 
-	public async sync(upload: boolean): Promise<void> {
+	/** 앱 이모지를 조회하지 못했으면 null이에요. */
+	public async sync(upload: boolean): Promise<EmojiUploadResult | null> {
+		return upload ? this.exclusively(() => this.refresh(true)) : this.refresh(false);
+	}
+
+	/** 두 업로드가 겹치면 같은 이모지를 서로 지우거나 두 번 올려요. */
+	private async exclusively<T>(upload: () => Promise<T>): Promise<T> {
+		if (this.uploading) throw new AppError('conflict', '이미 이모지를 올리고 있어요. 끝난 뒤에 다시 눌러 주세요.', { ephemeral: true });
+		this.uploading = true;
+		try {
+			return await upload();
+		} finally {
+			this.uploading = false;
+		}
+	}
+
+	private async refresh(upload: boolean): Promise<EmojiUploadResult | null> {
 		await ensureAppEmojisLoaded();
 
 		const application = this.deps.getApplication();
-		if (!application) return;
+		if (!application) return null;
 
 		let map: Record<string, string> = {};
 		try {
@@ -34,18 +57,17 @@ export class AppEmojiManager implements Stoppable {
 		} catch (error) {
 			this.deps.logger.warn(`[appEmoji] 앱 이모지 조회 실패 (${this.describe(error)}) — 커밋 매핑으로 진행`);
 			if (!upload) this.scheduleRefresh();
-			return;
+			return null;
 		}
 
-		if (upload) {
-			await this.uploadMissing(application, map);
-		}
+		const result = upload ? await this.uploadMissing(application, map) : { created: 0, failed: 0 };
 
 		if (Object.keys(map).length) {
 			setAppEmojiIdMap(map);
 		}
 		// 다른 샤드는 shard 0의 신규 이모지 업로드보다 먼저 조회할 수 있어 한 번 더 동기화한다.
 		if (!upload) this.scheduleRefresh();
+		return result;
 	}
 
 	private scheduleRefresh(): void {
@@ -61,35 +83,40 @@ export class AppEmojiManager implements Stoppable {
 		this.refreshTimer = null;
 	}
 
-	private async uploadMissing(application: ClientApplication, map: Record<string, string>): Promise<void> {
+	private async uploadMissing(application: ClientApplication, map: Record<string, string>): Promise<EmojiUploadResult> {
 		const dir = await this.sourceDir();
-		if (!dir) return;
-
-		let files: string[] = [];
-		try {
-			files = (await readdir(dir)).filter((f) => f.toLowerCase().endsWith('.png')).sort();
-		} catch {
-			return;
-		}
+		if (!dir) return { created: 0, failed: 0 };
 
 		let created = 0;
-		for (const file of files) {
-			const name = basename(file, '.png');
-			if (!NAME_REGEX.test(name)) continue;
+		let failed = 0;
+		for (const name of await this.sourceNames(dir)) {
 			if (map[name]) continue;
 
 			try {
-				const buffer = await readFile(join(dir, file));
-				if (buffer.byteLength > MAX_PNG_BYTES) continue;
+				const buffer = await readFile(join(dir, `${name}.png`));
+				if (buffer.byteLength > MAX_PNG_BYTES) {
+					failed++;
+					continue;
+				}
 				const createdEmoji = await application.emojis.create({ name, attachment: buffer });
 				map[createdEmoji.name] = createdEmoji.id;
 				created++;
 				this.deps.logger.info(`[appEmoji] :${name}: 등록 (id ${createdEmoji.id})`);
 			} catch (error) {
+				failed++;
 				this.deps.logger.warn(`[appEmoji] :${name}: 업로드 실패 (${this.describe(error)})`);
 			}
 		}
 		if (created > 0) this.deps.logger.info(`[appEmoji] 미등록 이모지 ${created}개 자동 등록 완료`);
+		return { created, failed };
+	}
+
+	private async sourceNames(dir: string): Promise<string[]> {
+		return (await readdir(dir))
+			.filter((file) => file.endsWith('.png'))
+			.map((file) => basename(file, '.png'))
+			.filter((name) => NAME_REGEX.test(name))
+			.sort();
 	}
 
 	private async sourceDir(): Promise<string | null> {
@@ -119,7 +146,19 @@ export class AppEmojiManager implements Stoppable {
 		return [...emojis.values()].map((emoji) => ({ id: emoji.id, name: emoji.name })).sort((a, b) => a.name.localeCompare(b.name));
 	}
 
-	public async forceReupload(): Promise<{ created: number; failed: number; map: Record<string, string> }> {
+	/** 아직 안 올린 이모지 수예요. 이모지 그림 폴더가 없으면 null이에요. */
+	public async countMissing(registered: Iterable<string>): Promise<number | null> {
+		const dir = await this.sourceDir();
+		if (!dir) return null;
+		const known = new Set(registered);
+		return (await this.sourceNames(dir)).filter((name) => !known.has(name)).length;
+	}
+
+	public async forceReupload(): Promise<EmojiUploadResult> {
+		return this.exclusively(() => this.replaceAll());
+	}
+
+	private async replaceAll(): Promise<EmojiUploadResult> {
 		const application = this.deps.getApplication();
 		if (!application) throw new Error('application unavailable');
 		const dir = await this.sourceDir();
@@ -136,14 +175,12 @@ export class AppEmojiManager implements Stoppable {
 			}
 		}
 
-		const files = (await readdir(dir)).filter((f) => f.toLowerCase().endsWith('.png') && NAME_REGEX.test(basename(f, '.png'))).sort();
 		const map: Record<string, string> = {};
 		let created = 0;
 		let failed = 0;
-		for (const file of files) {
-			const name = basename(file, '.png');
+		for (const name of await this.sourceNames(dir)) {
 			try {
-				const buffer = await readFile(join(dir, file));
+				const buffer = await readFile(join(dir, `${name}.png`));
 				if (buffer.byteLength > MAX_PNG_BYTES) {
 					failed++;
 					continue;
@@ -161,7 +198,7 @@ export class AppEmojiManager implements Stoppable {
 		await this.saveIdMap(map);
 
 		this.deps.logger.info(`[appEmoji] 강제 재업로드 완료: 삭제 ${deleted} / 생성 ${created} / 실패 ${failed}`);
-		return { created, failed, map };
+		return { created, failed };
 	}
 
 	private async saveIdMap(map: Record<string, string>): Promise<void> {

@@ -1,13 +1,21 @@
 import { emoji } from '@sirubot/utils';
 import { AppError } from '../../../lib/appError.ts';
+import { commandCode, commandLabel } from '../../../lib/commandMention.ts';
 import type { Actor } from './actor.ts';
 
 export const MUSIC_ACCESS_MESSAGES = {
 	voiceRequired: () => `${emoji('volume_up')} 음성 채널에 먼저 들어가 주세요.`,
 	sameVoiceRequired: (botVoiceChannelId?: string | null) =>
 		`${emoji('volume_up')} 시루와 같은 음성 채널에 들어와 주세요.${botVoiceChannelId ? ` 지금은 <#${botVoiceChannelId}>에 있어요.` : ''}`,
-	djOnly: () => `${emoji('volume_muted')} 이 명령어는 DJ 역할이 있거나 채널에 혼자 있을 때만 사용할 수 있어요.`,
-	noSong: () => `${emoji('music_note')} 현재 곡이 없어요. 먼저 /재생으로 곡을 추가해 주세요.`
+	/** `skipping`이면 DJ가 아니어도 투표로 넘길 수 있다고 알려요. */
+	djOnly: (djRoleId: string | null, options: { skipping?: boolean } = {}) =>
+		[
+			`${emoji('headphone')} ${djRoleId ? `<@&${djRoleId}>` : 'DJ'} 역할이 있거나 음성 채널에 혼자 있을 때만 할 수 있어요.`,
+			...(options.skipping
+				? [`-# 곡을 넘기고 싶다면 플레이어의 ${emoji('arrow_forward')}나 ${commandCode('skip', '으로/로')} 투표를 열 수 있어요.`]
+				: [])
+		].join('\n'),
+	noSong: () => `${emoji('music_note')} 현재 곡이 없어요. 먼저 ${commandLabel('play', '으로/로')} 곡을 추가해 주세요.`
 } as const;
 
 export interface MusicAccessDeps {
@@ -15,8 +23,13 @@ export interface MusicAccessDeps {
 	getDjRoleId(guildId: string): Promise<string | null>;
 }
 
+export interface AuthorizeOptions {
+	dj?: boolean;
+	skipping?: boolean;
+}
+
 export interface MusicAccess {
-	authorize(actor: Actor, options?: { dj?: boolean }): Promise<void>;
+	authorize(actor: Actor, options?: AuthorizeOptions): Promise<void>;
 }
 
 export function hasRemoteControl(actor: Pick<Actor, 'isAdministrator' | 'canManageGuild' | 'roleIds'>, djRoleId: string | null): boolean {
@@ -62,7 +75,7 @@ export function createMusicAccess(deps: MusicAccessDeps): MusicAccess {
 			}
 			if (options.dj === false) return;
 			if (!isDjOrAlone(actor, djRoleId)) {
-				throw new AppError('forbidden', MUSIC_ACCESS_MESSAGES.djOnly(), { ephemeral: true });
+				throw new AppError('forbidden', MUSIC_ACCESS_MESSAGES.djOnly(djRoleId, { skipping: options.skipping }), { ephemeral: true });
 			}
 		}
 	};

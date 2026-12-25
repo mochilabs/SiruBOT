@@ -72,8 +72,8 @@ describe("summarizeIntentDistribution", () => {
 		expect(distribution).toEqual([
 			{ id: "music", label: "음악 듣기", count: 2 },
 			{ id: "community", label: "커뮤니티 운영", count: 0 },
-			{ id: "ai", label: "AI 채팅·TTS", count: 1 },
-			{ id: "alerts", label: "방송·영상 알림", count: 0 },
+			{ id: "ai", label: "AI 채팅과 TTS", count: 1 },
+			{ id: "alerts", label: "방송과 영상 알림", count: 0 },
 			{ id: "none", label: "고르지 않음", count: 2 },
 		]);
 	});
@@ -90,8 +90,8 @@ describe("summarizeIntentActivation", () => {
 		expect(activation).toEqual([
 			{ id: "music", label: "음악 듣기", guilds: 2, firstUsed: 1, rate: 0.5 },
 			{ id: "community", label: "커뮤니티 운영", guilds: 2, firstUsed: 1, rate: 0.5 },
-			{ id: "ai", label: "AI 채팅·TTS", guilds: 0, firstUsed: 0, rate: null },
-			{ id: "alerts", label: "방송·영상 알림", guilds: 0, firstUsed: 0, rate: null },
+			{ id: "ai", label: "AI 채팅과 TTS", guilds: 0, firstUsed: 0, rate: null },
+			{ id: "alerts", label: "방송과 영상 알림", guilds: 0, firstUsed: 0, rate: null },
 		]);
 	});
 });

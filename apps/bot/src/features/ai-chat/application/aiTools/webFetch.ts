@@ -39,7 +39,7 @@ export const webFetchTool: AiTool = {
 		return `웹 페이지 열기\n\`${url.replaceAll('`', '%60').replace(/\s+/g, ' ')}\``;
 	},
 	description:
-		'웹 페이지의 본문 텍스트를 가져와요. web_search 결과 URL의 원문이 필요하거나 사용자가 준 주소를 요약할 때 써요. http/https만 가능하고 텍스트(HTML·plain)만 읽어요. 결과의 text를 바탕으로 한국어로 요약하세요.',
+		'웹 페이지의 본문 텍스트를 가져와요. web_search 결과 URL의 원문이 필요하거나 사용자가 준 주소를 요약할 때 써요. http/https만 가능하고 텍스트(HTML, plain)만 읽어요. 결과의 text를 바탕으로 한국어로 요약하세요.',
 	properties: {
 		url: {
 			type: 'string',
@@ -47,7 +47,8 @@ export const webFetchTool: AiTool = {
 		}
 	},
 	required: ['url'],
-	status: '시루가 웹 페이지를 가져오는 중..',
+	statusIcon: 'globe',
+	status: '웹 페이지를 읽고 있어요…',
 	execute: async (args) => {
 		const url = parseHttpUrl(String(args.url ?? ''));
 		if (url.href.length > MAX_URL_CHARS) throw new Error('주소가 너무 길어서 열 수 없어요.');

@@ -1,3 +1,4 @@
+import { emoji } from '@sirubot/utils';
 import { createBotHelpTool } from './botHelp.ts';
 import { deliveryTool } from './delivery.ts';
 import { createMemoryTools } from './memory.ts';
@@ -42,9 +43,9 @@ function parseArguments(rawArguments: string): Record<string, unknown> | null {
 
 function toolStatus(toolMap: Map<string, AiTool>, name: string, rawArguments = ''): string {
 	const tool = toolMap.get(name);
-	if (!tool?.status) return `${name} 사용 중..`;
-	if (typeof tool.status === 'string') return tool.status;
-	return tool.status(parseArguments(rawArguments) ?? {});
+	if (!tool) return `${emoji('tools')} 확인하고 있어요…`;
+	const text = typeof tool.status === 'string' ? tool.status : tool.status(parseArguments(rawArguments) ?? {});
+	return `${emoji(tool.statusIcon)} ${text}`;
 }
 
 function needsConfirm(toolMap: Map<string, AiTool>, name: string, rawArguments: string, turn: ToolTurnState): boolean {

@@ -88,6 +88,11 @@ export async function setEnableController(store: GuildSettingsStore, guildId: st
 	return guild.enableController;
 }
 
+export async function setPanelLyrics(store: GuildSettingsStore, guildId: string, panelLyrics: boolean): Promise<boolean> {
+	const guild = await store.upsertField(guildId, 'panelLyrics', panelLyrics);
+	return guild.panelLyrics;
+}
+
 export async function setSponsorBlockSegments(store: GuildSettingsStore, guildId: string, segments: string[]): Promise<string[]> {
 	const guild = await store.upsertField(guildId, 'sponsorBlockSegments', segments);
 	return guild.sponsorBlockSegments;

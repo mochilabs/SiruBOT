@@ -2,7 +2,7 @@ import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework
 import { MessageFlags, type StringSelectMenuInteraction } from 'discord.js';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
-import { GUARD_MESSAGES, guardPlayerAccess } from '../utils/interactionGuards.ts';
+import { guardPlayerAccess } from '../utils/interactionGuards.ts';
 import { moveQueuedTrack, replyNotQueueOwner } from '../utils/queueActions.ts';
 import { queueScreen } from '../utils/queueScreen.ts';
 import { resolveQueueSelection } from '../utils/queueSelection.ts';
@@ -40,7 +40,7 @@ export default class QueueViewSelectHandler extends InteractionHandler {
 		view: Extract<QueueSelectView, { action: 'mv' }>,
 		value: string
 	) {
-		const guarded = await guardPlayerAccess(interaction, player, GUARD_MESSAGES.djOnlyControl);
+		const guarded = await guardPlayerAccess(interaction, player, { dj: true });
 		if (!guarded) return;
 		const total = getUserQueuedTracks(guarded).length;
 		if (value === MOVE_TO.custom) {

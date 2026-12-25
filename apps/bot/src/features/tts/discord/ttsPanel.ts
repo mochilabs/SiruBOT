@@ -2,6 +2,7 @@ import { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ContainerBuilder, type ButtonInteraction, type RepliableInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import { AppError } from '../../../lib/appError.ts';
+import { commandCode } from '../../../lib/commandMention.ts';
 import { assertCanManageGuild, canManageGuild } from '../../../lib/manageGuild.ts';
 import * as guildChatPolicy from '../../../services/guildSettings/chatPolicy.ts';
 import { resolveChannelToggle } from '../../../services/guildSettings/types.ts';
@@ -97,7 +98,7 @@ export async function toggleTtsChannel(interaction: PanelComponent, from: TtsSer
 	const feedback = !enabled
 		? undefined
 		: saved
-			? `${emoji('success')} 내 낭독도 함께 켰어요. 다른 사람은 각자 \`/tts\`에서 켜야 읽어요.`
-			: `${emoji('warning')} 내 낭독은 켜지 못했어요. \`/tts\`에서 직접 켜 주세요.`;
+			? `${emoji('success')} 내 낭독도 함께 켰어요. 다른 사람은 각자 ${commandCode('tts')}에서 켜야 읽어요.`
+			: `${emoji('warning')} 내 낭독은 켜지 못했어요. ${commandCode('tts')}에서 직접 켜 주세요.`;
 	await openTtsServerPanel(interaction, from, feedback);
 }

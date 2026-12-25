@@ -21,6 +21,7 @@ export const GUILD_SETTINGS_DEFAULTS = {
 	panelChannelId: null,
 	voiceChannelId: null,
 	panelInputMode: PANEL_INPUT_MODE_DEFAULT,
+	panelLyrics: true,
 	jtcEnabled: false,
 	jtcCategoryId: null,
 	jtcMarkerChannelId: null,

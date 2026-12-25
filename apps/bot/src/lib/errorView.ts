@@ -1,27 +1,12 @@
 import { UserError } from '@sapphire/framework';
-import { createContainer, emoji } from '@sirubot/utils';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, TextDisplayBuilder } from 'discord.js';
+import { emoji } from '@sirubot/utils';
+import { ButtonBuilder, ButtonStyle } from 'discord.js';
+import { notice } from './notice.ts';
 
-export interface ErrorViewOptions {
-	supportUrl?: string | null;
-	accentColor?: number;
-}
+export const errorView = (message: string) => notice(message);
 
-export function errorView(message: string, options: ErrorViewOptions = {}) {
-	const containerComponent = createContainer();
-	const textDisplay = new TextDisplayBuilder().setContent(message);
-
-	containerComponent.addTextDisplayComponents(textDisplay);
-	if (options.accentColor !== undefined) containerComponent.setAccentColor(options.accentColor);
-	if (options.supportUrl) {
-		containerComponent.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(supportButton(options.supportUrl)));
-	}
-
-	return containerComponent;
-}
-
-export function supportButton(url: string): ButtonBuilder {
-	return new ButtonBuilder().setURL(url).setLabel('지원 서버').setEmoji(emoji('speech')).setStyle(ButtonStyle.Link);
+export function supportButton(url: string, label = '지원 서버'): ButtonBuilder {
+	return new ButtonBuilder().setURL(url).setLabel(label).setEmoji(emoji('speech')).setStyle(ButtonStyle.Link);
 }
 
 export function resolveErrorEphemeral(error: Error): boolean {

@@ -13,6 +13,8 @@ import {
 import { AppError } from '../../../lib/appError.ts';
 import { createComponentSession, type ComponentSession } from '../../../lib/componentSession.ts';
 import { expiredScreen } from '../../../lib/expiredScreen.ts';
+import { canManageGuild, missingPermissionMessage } from '../../../lib/manageGuild.ts';
+import { notice } from '../../../lib/notice.ts';
 import {
 	missingSetupFields,
 	parseSetupDays,
@@ -69,16 +71,18 @@ export async function askGiveawayDraft(
 	return { submitted, ...(failed && !failed.ok ? { problem: failed.message } : {}) };
 }
 
-async function askDays(component: DraftComponent, state: GiveawaySetupState): Promise<void> {
+async function askDays(
+	component: DraftComponent,
+	state: GiveawaySetupState
+): Promise<{ submitted: ModalSubmitInteraction<'cached'>; problem?: string } | null> {
 	const submitted = await askModal(component, (formId) => giveawayDaysModal(formId, state));
-	if (!submitted) return;
+	if (!submitted) return null;
 	const join = parseSetupDays(submitted.fields.getTextInputValue(SETUP_FIELDS.joinDays), '가입 일수');
 	const account = parseSetupDays(submitted.fields.getTextInputValue(SETUP_FIELDS.accountDays), '계정 일수');
 	if (join.ok) state.minJoinDays = join.value;
 	if (account.ok) state.minAccountDays = account.value;
 	const failed = [join, account].find((result) => !result.ok);
-	await submitted.deferUpdate();
-	await submitted.editReply(giveawayConditionsView(state, failed && !failed.ok ? failed.message : undefined));
+	return { submitted, ...(failed && !failed.ok ? { problem: failed.message } : {}) };
 }
 
 async function start(component: DraftComponent, state: GiveawaySetupState, session: ComponentSession): Promise<void> {
@@ -111,23 +115,47 @@ export async function openGiveawayDraft(surface: ModalSubmitInteraction<'cached'
 	const pickedRoles = (component: DraftComponent) =>
 		(component as unknown as RoleSelectMenuInteraction<'cached'>).values.filter((id) => id !== surface.guildId);
 
+	let expired = false;
+	let starting = false;
+	const redraw = async (
+		answer: { submitted: ModalSubmitInteraction<'cached'>; problem?: string } | null,
+		session: ComponentSession,
+		view: typeof giveawayDraftView | typeof giveawayConditionsView
+	) => {
+		if (!answer) return;
+		if (!canManageGuild(answer.submitted)) {
+			await answer.submitted.reply({
+				components: [notice(missingPermissionMessage())],
+				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+			});
+			return;
+		}
+		await answer.submitted.deferUpdate();
+		// 입력창을 쓰는 사이 화면이 닫혔으면 쓴 내용을 살려 새 세션으로 열어요.
+		if (expired) return openGiveawayDraft(answer.submitted, state, answer.problem);
+		if (!session.settled) await answer.submitted.editReply(view(state, answer.problem));
+	};
+
 	createComponentSession<DraftComponent>(message, {
 		owner: { userId: surface.user.id, accept: (component) => giveawaySetupId.decode(component.customId) !== null },
 		time: SESSION_MS,
 		logger: container.logger,
 		onCollect: async (component, session) => {
+			if (!canManageGuild(component)) {
+				await component.reply({
+					components: [notice(missingPermissionMessage())],
+					flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+				});
+				return;
+			}
 			switch (giveawaySetupId.decode(component.customId)?.action) {
 				case 'channel':
 					state.channelId = (component as unknown as ChannelSelectMenuInteraction<'cached'>).values[0] ?? state.channelId;
 					await component.update(giveawayDraftView(state));
 					return;
-				case 'edit': {
-					const answer = await askGiveawayDraft(component, state);
-					if (!answer) return;
-					await answer.submitted.deferUpdate();
-					await answer.submitted.editReply(giveawayDraftView(state, answer.problem));
+				case 'edit':
+					await redraw(await askGiveawayDraft(component, state), session, giveawayDraftView);
 					return;
-				}
 				case 'conditions':
 					await component.update(giveawayConditionsView(state));
 					return;
@@ -147,7 +175,7 @@ export async function openGiveawayDraft(surface: ModalSubmitInteraction<'cached'
 					await component.update(giveawayConditionsView(state));
 					return;
 				case 'days':
-					await askDays(component, state);
+					await redraw(await askDays(component, state), session, giveawayConditionsView);
 					return;
 				case 'cancel':
 					session.settle('cancelled');
@@ -155,13 +183,23 @@ export async function openGiveawayDraft(surface: ModalSubmitInteraction<'cached'
 					await showGiveawayList(component);
 					return;
 				case 'start':
-					await start(component, state, session);
+					if (starting) {
+						await component.deferUpdate();
+						return;
+					}
+					starting = true;
+					try {
+						await start(component, state, session);
+					} finally {
+						starting = false;
+					}
 					return;
 				default:
 					return;
 			}
 		},
 		onTimeout: async () => {
+			expired = true;
 			await surface.editReply({ flags: MessageFlags.IsComponentsV2, components: [expiredScreen('giveaway')] }).catch(() => undefined);
 		}
 	});

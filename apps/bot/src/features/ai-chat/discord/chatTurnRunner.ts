@@ -1,6 +1,7 @@
-import { ChatServiceError, type AiChat, type ChatConfig, type ChatImage } from '../application/aiChatService.ts';
+import type { ConfirmOptions } from '../../../lib/confirmationView.ts';
+import { ChatServiceError, type AiChat, type ChatConfig, type ChatImage, type ChatTurnResult } from '../application/aiChatService.ts';
 import type { AiToolContext } from '../application/aiTools/index.ts';
-import { toolConfirmText } from './views/toolConfirm.ts';
+import { toolConfirmOptions } from './views/toolConfirm.ts';
 import { errorPayload, finalPayloads, livePayload, statusPayload, stoppedPayload, type ChatPayload } from './views/chatView.ts';
 
 const GENERIC_ERROR_TEXT = '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
@@ -9,7 +10,7 @@ export interface ChatTurnScreen {
 	create(cancelKey: string): Promise<{ id: string }>;
 	edit(payload: ChatPayload): Promise<unknown>;
 	sendFollowUp?(payload: ChatPayload): Promise<unknown>;
-	confirm(title: string, description: string): Promise<boolean>;
+	confirm(options: ConfirmOptions): Promise<boolean>;
 }
 
 export interface ChatTurnInvocation {
@@ -49,11 +50,9 @@ export async function runChatTurnToScreen(invocation: ChatTurnInvocation): Promi
 			await edit(statusPayload(status, cancelKey));
 		};
 
-		let answer: string;
-		let memoryUpdated = false;
-		let memoryNotice = false;
+		let turn: ChatTurnResult;
 		try {
-			const turn = await invocation.runChatTurn({
+			turn = await invocation.runChatTurn({
 				channelId: invocation.channelId,
 				prompt: invocation.prompt,
 				config: invocation.config,
@@ -64,16 +63,10 @@ export async function runChatTurnToScreen(invocation: ChatTurnInvocation): Promi
 				assistantMessageId: live.id,
 				...(invocation.userMessageId ? { userMessageId: invocation.userMessageId } : {}),
 				...(invocation.excludeMessageId ? { excludeMessageId: invocation.excludeMessageId } : {}),
-				confirmToolCall: (request) => {
-					const { title, description } = toolConfirmText(request);
-					return invocation.screen.confirm(title, description);
-				},
+				confirmToolCall: (request) => invocation.screen.confirm(toolConfirmOptions(request)),
 				onDelta,
 				onStatus
 			});
-			answer = turn.answer;
-			memoryUpdated = turn.memoryUpdated;
-			memoryNotice = turn.memoryNotice === true;
 		} catch (error) {
 			if (error instanceof ChatServiceError) {
 				await edit(error.identifier === 'chat_cancelled' ? stoppedPayload() : errorPayload(error.message));
@@ -88,7 +81,7 @@ export async function runChatTurnToScreen(invocation: ChatTurnInvocation): Promi
 			return;
 		}
 
-		const [firstPayload, ...followUps] = finalPayloads(answer, { memoryUpdated, memoryNotice });
+		const [firstPayload, ...followUps] = finalPayloads(turn.answer, turn);
 		if (firstPayload) await edit(firstPayload);
 		for (const followUp of followUps) {
 			await invocation.screen.sendFollowUp?.(followUp).catch(() => undefined);

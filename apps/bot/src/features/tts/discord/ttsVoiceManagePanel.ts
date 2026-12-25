@@ -44,7 +44,7 @@ export function voiceListView(voices: TtsVoice[], feedback?: string) {
 		feedback,
 		`### ${emoji('speech')} 내 복제 음성 (${voices.length})`,
 		...(voices.length > 0
-			? voices.map((voice) => `**${voice.name}** · ${voiceSummary(voice)}`)
+			? voices.map((voice) => `**${voice.name}**, ${voiceSummary(voice)}`)
 			: ['아직 만든 복제 음성이 없어요. 새 음성 만들기로 만들 수 있어요.'])
 	];
 	const view = notice(lines.filter(Boolean).join('\n'));
@@ -72,10 +72,10 @@ export function voiceListView(voices: TtsVoice[], feedback?: string) {
 export function voiceDetailView(voice: TtsVoice, feedback?: string) {
 	const isPublic = voice.visibility === 'public';
 	const visibility = isPublic ? `${emoji('globe')} 모두에게 공개` : `${emoji('lock')} 나만 쓰기`;
-	const lines = [feedback, `### ${emoji('mic')} ${voice.name}`, [visibility, voiceLanguagesText(voice.languages)].filter(Boolean).join(' · ')];
+	const lines = [feedback, `### ${emoji('mic')} ${voice.name}`, [visibility, voiceLanguagesText(voice.languages)].filter(Boolean).join(', ')];
 	return notice(lines.filter(Boolean).join('\n')).addActionRowComponents(
 		buttonRow(
-			button('edit', '이름·대본 수정'),
+			button('edit', '이름과 대본 수정').setEmoji(emoji('speech')),
 			button('visibility', isPublic ? '나만 쓰기로 바꾸기' : '모두에게 공개').setEmoji(emoji(isPublic ? 'lock' : 'globe')),
 			button('delete', '지우기', ButtonStyle.Danger),
 			button('list', '목록으로')
@@ -132,11 +132,15 @@ export async function openTtsVoiceManagePanel(interaction: RepliableInteraction<
 	let selectedId: string | null = null;
 
 	const load = async () => (await tts.listVoices({ userId })).filter((voice) => voice.kind === 'clone' && voice.ownerUserId === userId);
-	const show = async (feedback?: string) => {
+	const draw = async (feedback?: string) => {
 		const voices = await load();
 		const selected = voices.find((voice) => voice.id === selectedId);
 		if (!selected) selectedId = null;
 		return interaction.editReply({ components: [selected ? voiceDetailView(selected, feedback) : voiceListView(voices, feedback)], ...V2 });
+	};
+	let expired = false;
+	const show = async (feedback?: string) => {
+		if (!expired) await draw(feedback);
 	};
 
 	const setVisibility = async (component: ButtonInteraction<'cached'>, voice: TtsVoice) => {
@@ -177,7 +181,7 @@ export async function openTtsVoiceManagePanel(interaction: RepliableInteraction<
 		await show(`${emoji('success')} 복제 음성을 수정했어요.`);
 	};
 
-	createComponentSession<ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>>(await show(), {
+	createComponentSession<ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>>(await draw(), {
 		owner: { userId, accept: (component) => ttsVoiceId.decode(component.customId) !== null },
 		time: 10 * 60_000,
 		idle: 5 * 60_000,
@@ -218,6 +222,7 @@ export async function openTtsVoiceManagePanel(interaction: RepliableInteraction<
 			}
 		},
 		onTimeout: async () => {
+			expired = true;
 			await interaction.editReply({ components: [expiredScreen('tts-voices')], ...V2 }).catch(() => undefined);
 		}
 	});

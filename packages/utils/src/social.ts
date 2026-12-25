@@ -41,7 +41,7 @@ export function socialTemplateIssue(template: string): string | null {
 			return `알 수 없는 변수 {${match[1]}}이에요. 사용 가능한 변수: ${variables}`;
 		}
 	}
-	if (/@(everyone|here)\b/i.test(template)) return '@everyone·@here는 템플릿에 사용할 수 없어요. 역할 알림은 <@&역할ID>로 입력해 주세요.';
+	if (/@(everyone|here)\b/i.test(template)) return '@everyone과 @here는 템플릿에 사용할 수 없어요. 역할 알림은 <@&역할ID>로 입력해 주세요.';
 	if (/<@\d{17,20}>/.test(template)) return '사용자 멘션은 지원하지 않아요. 채널 <#채널ID> 또는 역할 <@&역할ID>만 사용해 주세요.';
 	for (const match of template.matchAll(MENTION_LIKE_PATTERN)) {
 		const token = match[0];
@@ -85,7 +85,7 @@ export const socialWebhookNameSchema = z
 	.trim()
 	.min(1, '웹훅 표시명은 1자 이상이어야 해요. 기본 이름을 쓰려면 비워 주세요.')
 	.max(80, '웹훅 표시명은 80자 이하여야 해요.')
-	.refine((name) => !/discord|clyde/i.test(name), { message: '웹훅 표시명에는 discord·clyde를 사용할 수 없어요 (Discord 규칙).' });
+	.refine((name) => !/discord|clyde/i.test(name), { message: '웹훅 표시명에는 discord와 clyde를 사용할 수 없어요 (Discord 규칙).' });
 
 export const socialWebhookAvatarUrlSchema = z
 	.string()

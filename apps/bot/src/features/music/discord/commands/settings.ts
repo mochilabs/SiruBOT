@@ -1,5 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command, UserError } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, PermissionFlagsBits } from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { openSettingsPanel } from '../openSettingsPanel.ts';
@@ -17,7 +18,7 @@ export class SettingsCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '설정' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.settings })
 				.setDescription(this.description)
 				.setDescriptionLocalizations({ ko: '음악, 채널, AI 채팅, 낭독, 역할 패널, 티켓을 이 서버에 맞게 바꿔요.' })
 				.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);

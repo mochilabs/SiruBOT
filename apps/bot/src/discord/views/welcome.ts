@@ -36,11 +36,7 @@ function buttons(options: WelcomeViewOptions): ActionRowBuilder<ButtonBuilder> {
 	const row = new ActionRowBuilder<ButtonBuilder>();
 	if (options.kind === 'rejoin') {
 		return row.addComponents(
-			new ButtonBuilder()
-				.setCustomId(onboardingSettingsCustomId)
-				.setLabel('서버 설정 시작')
-				.setEmoji(emoji('tools'))
-				.setStyle(ButtonStyle.Primary)
+			new ButtonBuilder().setCustomId(onboardingSettingsCustomId).setLabel('설정 열기').setEmoji(emoji('tools')).setStyle(ButtonStyle.Primary)
 		);
 	}
 	const picked = options.picked ?? 0;
@@ -67,7 +63,7 @@ function buttons(options: WelcomeViewOptions): ActionRowBuilder<ButtonBuilder> {
 
 function bodyText(options: WelcomeViewOptions): string {
 	if (options.kind === 'rejoin') {
-		return [`### ${emoji('music_note')} 다시 와 주셔서 고마워요!`, '기존 설정은 그대로 남아 있어요.'].join('\n');
+		return [`### ${emoji('wave')} 다시 와 주셔서 고마워요!`, '예전 설정이 그대로 남아 있어요.'].join('\n');
 	}
 	const lines = [
 		`### ${emoji('music_note')} 시루를 초대해 주셔서 고마워요!`,

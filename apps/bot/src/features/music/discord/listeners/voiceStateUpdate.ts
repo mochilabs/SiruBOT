@@ -5,6 +5,7 @@ import { notice } from '../../../../lib/notice.ts';
 import { emoji } from '@sirubot/utils';
 import { getConfig } from '../../../../lib/config.ts';
 import { inGuildTheme } from '../../../../lib/guildThemeScope.ts';
+import { listeningMembers } from '../../lavalink/player/listeners.ts';
 
 @ApplyOptions<Listener.Options>({
 	event: Events.VoiceStateUpdate
@@ -42,9 +43,7 @@ export class VoiceStateUpdateListener extends Listener {
 	private checkEmptyChannel(channel: VoiceState['channel'], guildId: string) {
 		if (!channel) return;
 
-		const listeningMembers = channel.members.filter((m) => !m.user.bot && !m.voice.deaf);
-
-		if (listeningMembers.size === 0) {
+		if (listeningMembers(channel).size === 0) {
 			this.container.logger.debug(
 				`[VoiceStateUpdate] Channel ${channel.id} is empty (or everyone deafened). Starting 5 minute leave timer for guild ${guildId}.`
 			);

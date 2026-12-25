@@ -10,7 +10,7 @@ export const deliveryTool: AiTool = {
 	properties: {
 		tracking_number: {
 			type: 'string',
-			description: '운송장 번호 (공백·하이픈은 자동 제거돼요)'
+			description: '운송장 번호 (공백과 하이픈은 자동 제거돼요)'
 		},
 		carrier: {
 			type: 'string',
@@ -18,7 +18,8 @@ export const deliveryTool: AiTool = {
 		}
 	},
 	required: ['tracking_number', 'carrier'],
-	status: '시루가 배송 상태를 확인하는 중..',
+	statusIcon: 'box',
+	status: '배송을 확인하고 있어요…',
 	execute: async (args) => {
 		const trackingNumber = normalizeTrackingNumber(String(args.tracking_number ?? ''));
 		if (!trackingNumber) throw new Error('운송장 번호가 필요해요.');

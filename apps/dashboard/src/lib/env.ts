@@ -65,6 +65,10 @@ const discordOAuthEnvSchema = z.object({
   DISCORD_CLIENT_SECRET: z.string().optional(),
 });
 
+const panelLyricsEnvSchema = z.object({
+  NOTIFIER_PANEL_LYRICS: z.string().optional(),
+});
+
 export function getDataApiEnv(): { url: string; authKey: string } {
   return dataApiEnvSchema.parse(process.env);
 }
@@ -83,6 +87,11 @@ export function getVoiceServerStatsUrl(): string {
 
 export function getDashboardAdminIdsRaw(): string {
   return (adminIdsEnvSchema.parse(process.env).DASHBOARD_ADMIN_IDS ?? "").trim();
+}
+
+/** Same rule as the bot: enabled by default, only "false" turns the feature off. */
+export function isPanelLyricsEnabled(): boolean {
+  return (panelLyricsEnvSchema.parse(process.env).NOTIFIER_PANEL_LYRICS ?? "true").trim().toLowerCase() !== "false";
 }
 
 export function getRedisUrl(): string | undefined {

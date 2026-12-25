@@ -56,7 +56,7 @@ export function timeCaption(end: Pick<FlightEndpoint, 'scheduled' | 'actualOrEst
 	const status = end.isActual ? '실제' : '예정';
 	const scheduled = formatLocalTime(end.scheduled, end.timezone);
 	const shown = formatLocalTime(end.actualOrEstimated ?? end.scheduled, end.timezone);
-	return shown === scheduled ? status : `${status} · 계획 ${scheduled}`;
+	return shown === scheduled ? status : `${status}, 계획 ${scheduled}`;
 }
 
 // Numbered terminals read well as "T2"; letters ("D" at Gimpo, "B" at LaGuardia) would turn into "TD", so spell them out.
@@ -65,7 +65,7 @@ export function terminalLabel(terminal: string): string {
 }
 
 function Place({ end, align }: { end: FlightEndpoint; align: 'flex-start' | 'flex-end' }) {
-	const gateLine = [end.terminal ? terminalLabel(end.terminal) : null, end.gate ? `게이트 ${end.gate}` : null].filter(Boolean).join(' · ');
+	const gateLine = [end.terminal ? terminalLabel(end.terminal) : null, end.gate ? `게이트 ${end.gate}` : null].filter(Boolean).join(', ');
 	return (
 		<Box style={{ flexDirection: 'column', alignItems: align, width: 220 }}>
 			<Box style={{ fontSize: 44, fontWeight: 700 }}>{end.iata ?? '---'}</Box>
@@ -99,7 +99,7 @@ export async function renderFlightCard(flight: FlightStatus, now = Date.now()): 
 			}}
 		>
 			<Box style={{ alignItems: 'center', justifyContent: 'space-between' }}>
-				<Box style={{ fontSize: 22, fontWeight: 700 }}>{`${flight.ident}${flight.aircraftType ? ` · ${flight.aircraftType}` : ''}`}</Box>
+				<Box style={{ fontSize: 22, fontWeight: 700 }}>{`${flight.ident}${flight.aircraftType ? `, ${flight.aircraftType}` : ''}`}</Box>
 				<Box style={{ alignItems: 'center', gap: 10 }}>
 					{delay ? <Box style={{ fontSize: 16, fontWeight: 600, color: delay.color }}>{delay.text}</Box> : null}
 					<Box style={{ fontSize: 16, fontWeight: 700, color: '#1e1f22', backgroundColor: accent, borderRadius: 999, padding: '4px 14px' }}>

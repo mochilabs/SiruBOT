@@ -1,3 +1,4 @@
+import { COMMAND_NAMES, CONTEXT_MENU_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationCommandOptionType, type ApplicationCommand } from 'discord.js';
 import { commandMention, subcommandMention } from '../../../../lib/commandMention.ts';
 import type { AiToolDeps } from './deps.ts';
@@ -12,6 +13,23 @@ interface CommandEntry {
 	subcommands?: { name: string; mention: string; description: string }[];
 	permissions?: string[];
 }
+
+const KOREAN_NAMES: Readonly<Record<string, string>> = COMMAND_NAMES;
+
+/** 디스코드는 오른쪽 클릭 메뉴의 설명을 주지 않아서 여기에 적어요. */
+const CONTEXT_MENUS: Record<keyof typeof CONTEXT_MENU_NAMES, { target: string; description: string }> = {
+	'Play This': { target: '메시지', description: '메시지에 있는 링크나 곡 제목을 재생해요.' },
+	'Read Aloud': { target: '메시지', description: '메시지를 음성 채널에서 읽어줘요.' },
+	'View Profile': { target: '멤버', description: '그 멤버의 프로필 카드를 보여줘요.' }
+};
+
+/** Sapphire의 명령 저장소는 이름을 소문자로 바꿔 둬요. */
+const CONTEXT_MENU_BY_PIECE_NAME = new Map(
+	(Object.keys(CONTEXT_MENUS) as (keyof typeof CONTEXT_MENUS)[]).map((name) => [
+		name.toLowerCase(),
+		{ koName: CONTEXT_MENU_NAMES[name], ...CONTEXT_MENUS[name] }
+	])
+);
 
 function describeOptions(command: ApplicationCommand): string[] {
 	const lines: string[] = [];
@@ -57,11 +75,12 @@ export function createBotHelpTool(deps: Pick<AiToolDeps, 'getCommands' | 'fetchC
 		properties: {
 			query: {
 				type: 'string',
-				description: '결과를 필터할 키워드: 명령어 이름·설명·카테고리 일부 (예: "음악", "청소"). 생략하면 전체 목록이에요.'
+				description: '결과를 필터할 키워드: 명령어 이름, 설명, 카테고리 일부 (예: "음악", "청소"). 생략하면 전체 목록이에요.'
 			}
 		},
 		required: [],
-		status: '시루가 명령어 목록을 확인하는 중..',
+		statusIcon: 'clipboard',
+		status: '명령어를 찾고 있어요…',
 		execute: async (args, ctx) => {
 			const query = String(args.query ?? '')
 				.trim()
@@ -75,13 +94,16 @@ export function createBotHelpTool(deps: Pick<AiToolDeps, 'getCommands' | 'fetchC
 				if (Array.isArray(preconditions) && preconditions.includes('OwnerOnly')) continue;
 
 				const category = cmd.fullCategory.join(' / ');
-				const description = cmd.description;
-				if (query && !`${cmd.name} ${description} ${category}`.toLowerCase().includes(query)) continue;
-
 				const registered = index.get(cmd.name);
+				const menu = CONTEXT_MENU_BY_PIECE_NAME.get(cmd.name.toLowerCase());
+				const koName = menu?.koName ?? KOREAN_NAMES[cmd.name] ?? cmd.name;
+				const description = menu?.description ?? registered?.descriptionLocalizations?.ko ?? cmd.description;
+				if (query && !`${cmd.name} ${koName} ${description} ${category}`.toLowerCase().includes(query)) continue;
+
+				const mention = menu ? `${menu.target} 메뉴 "${koName}"` : commandMention(cmd.name, index);
 				const entry: CommandEntry = {
 					name: cmd.name,
-					mention: commandMention(cmd.name, index),
+					mention,
 					category,
 					description,
 					options: []

@@ -110,13 +110,14 @@ export class CustomCommandPrefixListener extends Listener {
 
 	private async sendList(message: Message, prefix: string, guildId: string) {
 		const commands = await this.container.customCommandStore.getGuildCustomCommands(guildId);
-		const lines = commands.ordered
-			.filter((command) => command.method === 'prefix')
-			.map((command) => `\`${prefix}${command.name}\` · ${command.description || '설명 없음'}`);
+		const items = commands.ordered.map(({ name, method, description }) => ({
+			usage: `${method === 'slash' ? '/' : prefix}${name}`,
+			description
+		}));
 
 		await message
 			.reply({
-				components: [customCommandListView({ hasCommands: commands.ordered.length > 0 }, lines)],
+				components: [customCommandListView(items)],
 				flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications],
 				allowedMentions: { parse: [] }
 			})

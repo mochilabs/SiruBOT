@@ -25,20 +25,20 @@ export const CHAT_TOOL_LABELS: Record<ChatToolName, string> = {
 };
 
 export const EMBED_FIX_SITE_LABELS: Record<EmbedFixSite, string> = {
-	x: 'X (Twitter)',
-	instagram: 'Instagram',
+	x: 'X',
+	instagram: '인스타그램',
 	booth: 'BOOTH',
-	tiktok: 'TikTok',
-	reddit: 'Reddit',
-	pixiv: 'Pixiv',
-	threads: 'Threads'
+	tiktok: '틱톡',
+	reddit: '레딧',
+	pixiv: '픽시브',
+	threads: '스레드'
 };
 
 export const EMBED_FIX_TRANSLATE_LABELS: Record<EmbedFixTranslateLang, string> = {
 	off: '번역 안 함',
-	ko: '한국어로 번역',
-	en: '영어로 번역',
-	ja: '일본어로 번역'
+	ko: '한국어',
+	en: '영어',
+	ja: '일본어'
 };
 
 export function chatToolEnabledIn(guild: Guild, tool: ChatToolName, channelId: string | undefined): boolean {

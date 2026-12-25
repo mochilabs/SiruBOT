@@ -21,6 +21,7 @@ import {
 	type ScheduledMessageSettings
 } from '@sirubot/utils/scheduledMessage';
 import { AppError } from '../../../lib/appError.ts';
+import { commandLabel } from '../../../lib/commandMention.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import type { GuildJobScheduler } from '../../../services/guildJobScheduler.ts';
 import { JOB_MAX_ATTEMPTS } from '../../../services/guildJobScheduler.ts';
@@ -32,7 +33,7 @@ export type ChannelProblem = 'missing' | 'wrong-guild' | 'not-text' | 'no-view' 
 export const CHANNEL_PROBLEM_MESSAGES: Record<ChannelProblem, string> = {
 	missing: '채널을 찾을 수 없어요. 지워졌거나 봇이 볼 수 없는 채널이에요.',
 	'wrong-guild': '이 서버의 채널이 아니에요.',
-	'not-text': '메시지를 보낼 수 있는 텍스트·공지 채널이 아니에요.',
+	'not-text': '메시지를 보낼 수 있는 텍스트 채널이나 공지 채널이 아니에요.',
 	'no-view': '봇이 이 채널을 볼 수 없어요. 채널 보기(View Channel) 권한이 필요해요.',
 	'no-send': '봇이 이 채널에 메시지를 보낼 수 없어요. 메시지 보내기(Send Messages) 권한이 필요해요.'
 };
@@ -263,7 +264,8 @@ export class ScheduledMessageService {
 			`- 예정 시각: ${formatKstDateTime(job.runAt)} (${describeRecurrence(payload.recurrence)})`,
 			`- 이유: ${reason}`,
 			`- 내용: ${snippet}`,
-			'채널 권한을 고친 뒤 /공지 만들기로 다시 예약해 주세요.' + (payload.recurrence ? ' 반복 예약은 다음 회차에 다시 시도해요.' : '')
+			`채널 권한을 고친 뒤 ${commandLabel('announce', '으로/로')} 다시 예약해 주세요.` +
+				(payload.recurrence ? ' 반복 예약은 다음 회차에 다시 시도해요.' : '')
 		].join('\n');
 		const delivered = await this.deps.discord.notifyCreator(job.createdBy, job.guildId, text).catch(() => false);
 		if (!delivered) this.deps.logger.warn(`[scheduled-message] 만든 사람에게 실패를 알리지 못했어요 (job ${job.id}, user ${job.createdBy})`);

@@ -1,12 +1,13 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
+import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
-import { runHelpSession } from '../help/helpSession.ts';
+import { openHelp } from '../help/helpScreen.ts';
 
 @ApplyOptions<Command.Options>({
 	enabled: true,
 	name: 'help',
-	description: 'Show the list of available commands.',
+	description: 'Pick what you want to do and start right away.',
 	fullCategory: ['일반']
 })
 export class HelpCommand extends Command {
@@ -15,13 +16,13 @@ export class HelpCommand extends Command {
 			builder
 				.setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
 				.setName(this.name)
-				.setNameLocalizations({ ko: '도움말' })
+				.setNameLocalizations({ ko: COMMAND_NAMES.help })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '사용 가능한 명령어 목록을 보여줘요.' });
+				.setDescriptionLocalizations({ ko: '하고 싶은 일을 골라 바로 시작해요.' });
 		});
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
-		await runHelpSession(interaction);
+		await openHelp(interaction);
 	}
 }

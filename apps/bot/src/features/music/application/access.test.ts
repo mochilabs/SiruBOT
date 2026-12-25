@@ -92,7 +92,14 @@ describe('DJ 조건', () => {
 		const error = await rejection(access({ djRole: 'dj' }).authorize(actor()));
 		expect(error.kind).toBe('forbidden');
 		expect(error.ephemeral).toBe(true);
-		expect(error.userMessage).toBe(MUSIC_ACCESS_MESSAGES.djOnly());
+		expect(error.userMessage).toBe(MUSIC_ACCESS_MESSAGES.djOnly('dj'));
+		expect(error.userMessage).toContain('<@&dj> 역할이 있거나');
+		expect(error.userMessage).not.toContain('투표');
+	});
+
+	it('곡을 넘기려다 막히면 투표로 넘길 수 있다고 함께 알려요', async () => {
+		const error = await rejection(access({ djRole: 'dj' }).authorize(actor(), { skipping: true }));
+		expect(error.userMessage).toContain('`/건너뛰기`로 투표를 열 수 있어요.');
 	});
 
 	it('Administrator는 DJ 역할 없이도 통과해요', async () => {

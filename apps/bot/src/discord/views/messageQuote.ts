@@ -9,7 +9,7 @@ function quoteSection(source: Message): SectionBuilder {
 	const postedAt = Math.floor(source.createdTimestamp / 1_000);
 	return new SectionBuilder()
 		.addTextDisplayComponents(
-			new TextDisplayBuilder().setContent(`**${source.author.username}** · <t:${postedAt}:R>`),
+			new TextDisplayBuilder().setContent(`**${source.author.username}** <t:${postedAt}:R>`),
 			new TextDisplayBuilder().setContent(content.length > 0 ? snippet : '*(미디어만 있는 메시지)*'),
 			new TextDisplayBuilder().setContent(`-# ${source.channel}`)
 		)

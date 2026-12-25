@@ -1,4 +1,5 @@
 import { container } from '@sapphire/framework';
+import { commandLabel } from '../../../lib/commandMention.ts';
 import { singleFlightPerGuild } from '../../../lib/singleFlight.ts';
 import {
 	playerWebControlRequestSchema,
@@ -61,16 +62,19 @@ const PLAY_TOO_FAST_MESSAGE = '요청이 너무 빨라요. 잠시 후 다시 시
 const INVALID_PAYLOAD_MESSAGE = '올바르지 않은 요청 형식이에요.';
 const MEMBER_NOT_FOUND_MESSAGE = '서버에서 멤버를 찾을 수 없어요.';
 
-const UNICODE_MUSIC_EMOJI = /[🎵🔗🔇🔍❌ℹ️⚠️]\uFE0F?\s*/g;
+const UNICODE_MUSIC_EMOJI = /[🎵🎧🔗🔇🔊🔍❌ℹ⚠]\uFE0F?\s*/gu;
 const DISCORD_BOLD_MARKDOWN = /\*\*([^*]+)\*\*/g;
 const DISCORD_INLINE_CODE = /`([^`]+)`/g;
 const DISCORD_CHANNEL_MENTION = /<#\d+>/g;
 
 const WEB_PLAYER_TEXT_OVERRIDES: readonly [RegExp, string][] = [
 	[/^이 명령어를 사용하려면 봇과 같은 음성 채널에 연결해야 해요\.$/, '봇과 같은 음성 채널에 접속해야 해요.'],
-	[/^이 명령어는 DJ 역할이 있거나 채널에 혼자 있을 때만 사용할 수 있어요\.$/, 'DJ 역할이 있거나 음성 채널에 혼자 있을 때만 사용할 수 있어요.'],
-	[/^현재 곡이 없어요\. 먼저 \/재생으로 곡을 추가해 주세요\.$/, '현재 곡이 없어요. 먼저 곡을 추가해 주세요.'],
-	[/^이어 재생할 곡이 없어요\. \/재생으로 곡을 추가해 주세요\.$/, '이어 재생할 곡이 없어요. 먼저 곡을 추가해 주세요.'],
+	[/^(?:<@&\d+>|DJ) 역할이 있거나 음성 채널에 혼자 있을 때만 할 수 있어요\.[\s\S]*$/, 'DJ 역할이 있거나 음성 채널에 혼자 있을 때만 할 수 있어요.'],
+	[new RegExp(`^현재 곡이 없어요\\. 먼저 ${commandLabel('play', '으로/로')} 곡을 추가해 주세요\\.$`), '현재 곡이 없어요. 먼저 곡을 추가해 주세요.'],
+	[
+		new RegExp(`^이어 재생할 곡이 없어요\\. ${commandLabel('play', '으로/로')} 곡을 추가해 주세요\\.$`),
+		'이어 재생할 곡이 없어요. 먼저 곡을 추가해 주세요.'
+	],
 	[/^올바른 시간 형식이 아니에요\.\s*\(예:[^)]+\)$/, '올바른 시간 형식이 아니에요.'],
 	[/^재생은 <#\d+>에서 실행해 주세요\.$/, '지정된 음악 채널에서만 재생할 수 있어요.'],
 	[

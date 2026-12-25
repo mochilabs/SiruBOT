@@ -1,4 +1,3 @@
-import { emoji } from '@sirubot/utils';
 import { defineCustomId, field } from '../../../../lib/customId.ts';
 
 const owned = () => ({ ownerId: field.snowflake(), page: field.uint({ maxDigits: 7 }) });
@@ -33,8 +32,6 @@ const FORM_ACTIONS = ['addForm', 'moveForm'] as const;
 export type QueueButtonView = QueueViewOf<(typeof BUTTON_ACTIONS)[number]>;
 export type QueueSelectView = QueueViewOf<(typeof SELECT_ACTIONS)[number]>;
 export type QueueFormView = QueueViewOf<(typeof FORM_ACTIONS)[number]>;
-
-export const QUEUE_NOT_OWNER_MESSAGE = `${emoji('error')} 이 화면은 연 사람만 누를 수 있어요. \`/대기열\`로 직접 열어 주세요.`;
 
 function decodeAmong<A extends QueueViewDecoded['action']>(customId: string, actions: readonly A[]): QueueViewOf<A> | null {
 	const decoded = queueViewId.decode(customId);
