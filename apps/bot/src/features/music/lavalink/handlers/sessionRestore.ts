@@ -13,7 +13,8 @@ import { withoutIdleCarrier } from './idleCarrier.ts';
 type SavedPlayer = NonNullable<Awaited<ReturnType<CachedPlayerSaver['get']>>>;
 
 const FRESH_RESTORE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
-export const RESUME_TIMEOUT_SECONDS = 60;
+// Discord keeps the voice state of a bot that went away for a little longer than this, so the song plays on until then.
+export const RESUME_TIMEOUT_SECONDS = 90;
 const GUILD_WAIT_TIMEOUT_MS = 90_000;
 const GUILD_WAIT_POLL_MS = 3_000;
 const RESUME_STALE_THRESHOLD_MS = 5 * 60 * 1000;
@@ -107,12 +108,6 @@ export class SessionRestoreEngine {
 					.catch((error) => this.logger.warn(`Failed to destroy the player left at ${lavalinkPlayer.guildId}: ${error}`));
 				return;
 			}
-			if (!lavalinkPlayer.state.connected) {
-				this.logger.debug(`Player at ${lavalinkPlayer.guildId} is already disconnected`);
-				playerSaver.delete(lavalinkPlayer.guildId);
-				return;
-			}
-
 			if (!this.deps.client.guilds.cache.has(lavalinkPlayer.guildId)) {
 				pendingGuildPlayers.push(lavalinkPlayer);
 				return;
@@ -247,6 +242,13 @@ export class SessionRestoreEngine {
 			await node.destroyPlayer(lavalinkPlayer.guildId).catch((error) => {
 				this.logger.debug(`Failed to destroy orphan player at ${lavalinkPlayer.guildId}: ${error}`);
 			});
+			return;
+		}
+		// Voice can drop while the bot is away, but the server still holds the song and its position: rejoin if someone is there.
+		if (!lavalinkPlayer.state.connected && !(await this.isVoiceChannelOccupied(savedPlayer.voiceChannelId))) {
+			this.logger.info(`Player at ${lavalinkPlayer.guildId} lost its voice connection and the channel is empty, discarding it`);
+			await node.destroyPlayer(lavalinkPlayer.guildId).catch(() => null);
+			await this.discardSavedPlayer(lavalinkPlayer.guildId, savedPlayer, playerSaver);
 			return;
 		}
 

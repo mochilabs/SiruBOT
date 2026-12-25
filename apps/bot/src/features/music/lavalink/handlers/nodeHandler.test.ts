@@ -213,7 +213,7 @@ describe('handleReadyOp (ready op → 엔진 위임)', () => {
 		await vi.advanceTimersByTimeAsync(0);
 
 		expect(saveNodeSession).toHaveBeenCalledWith(node);
-		expect(updateSession).toHaveBeenCalledWith(true, 60);
+		expect(updateSession).toHaveBeenCalledWith(true, 90);
 		expect(restoreFreshSession).toHaveBeenCalledWith(node);
 		expect(engine.restoreTimers.size).toBe(0);
 	});
@@ -311,7 +311,7 @@ describe('mixer reconcile after restore (재시작 뒤 예열 슬롯 복구)', (
 		const node = { options: { id: 'main' } };
 		const lavalinkPlayer = {
 			guildId: 'g1',
-			state: { time: NOW, position: 10_000, ping: 1 },
+			state: { time: NOW, position: 10_000, connected: true, ping: 1 },
 			volume: 100,
 			paused: false,
 			track: { encoded: 'x' }
@@ -348,7 +348,13 @@ describe('mixer reconcile after restore (재시작 뒤 예열 슬롯 복구)', (
 		});
 
 		const node = { options: { id: 'main' } };
-		const lavalinkPlayer = { guildId: 'g1', state: { time: NOW, position: 10_000, ping: 1 }, volume: 100, paused: false, track: null };
+		const lavalinkPlayer = {
+			guildId: 'g1',
+			state: { time: NOW, position: 10_000, connected: true, ping: 1 },
+			volume: 100,
+			paused: false,
+			track: null
+		};
 		const playerSaver = { get: vi.fn().mockResolvedValue({ options: {} }), delete: vi.fn() };
 
 		await expect(handler.sessionRestore.resumeSinglePlayer(node, lavalinkPlayer, playerSaver, NOW)).resolves.toBeUndefined();
