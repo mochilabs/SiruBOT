@@ -53,11 +53,12 @@ const SIZE = 512; // PNG 캔버스
 // CLI 지원 파라미터: { key: { def, desc } } — --<key>=<값> 으로 재정의해요.
 const PARAMS = {
   ink: {
-    def: 390,
+    def: 450,
     desc: "24칸 중 20칸을 채우는 아이콘(circle-check 등)의 크기 px. 더 작은 아이콘은 같은 배율로 작게 나와요",
   },
   accent: { def: "#ff85c0", desc: "accent 색상(#rrggbb)" },
-  stroke: { def: 2.4, desc: "lucide 24-viewbox 기준 스트로크 두께" },
+  // 디스코드는 버튼에서 20px, 작은 글자 옆에서 18px쯤으로 줄여 보여줘요. 이보다 얇으면 선이 2픽셀이 안 돼 번져 보여요.
+  stroke: { def: 2.8, desc: "lucide 24-viewbox 기준 스트로크 두께" },
   pbHeight: { def: 143, desc: "프로그레스바 세로 두께 px" },
   pbWidth: { def: 512, desc: "프로그레스바 셀 가로 px" },
   pbCapRadius: {
@@ -86,8 +87,8 @@ function parseParams(args) {
       continue;
     }
     if (typeof def === "number") {
-      if (!/^\d+$/.test(v))
-        throw new Error(`--${k} 은 양의 정수(px)여야 해요: "${v}"`);
+      if (!/^\d+(?:\.\d+)?$/.test(v))
+        throw new Error(`--${k} 은 양수여야 해요: "${v}"`);
       out[k] = +v;
     } else if (String(def).startsWith("#")) {
       if (!/^#[0-9a-fA-F]{6}$/.test(v))
@@ -155,8 +156,8 @@ const DRAWN_ICONS = {
     path("M16.8 14.6l5 5M21.8 14.6l-5 5"),
   ],
   // 곡을 넘기는 arrow_back, arrow_forward와 헷갈리지 않게 세로줄도 삼각형도 없이 꺾인 선만 굵게 그려요.
-  page_prev: () => [path("M15.6 4.2L7.8 12l7.8 7.8", 'stroke-width="3.4"')],
-  page_next: () => [path("M8.4 4.2L16.2 12l-7.8 7.8", 'stroke-width="3.4"')],
+  page_prev: () => [path("M15.6 4.2L7.8 12l7.8 7.8", 'stroke-width="3.6"')],
+  page_next: () => [path("M8.4 4.2L16.2 12l-7.8 7.8", 'stroke-width="3.6"')],
   status_on: (accent) => [dot(accent)],
   status_wait: (accent) => [dot(accent), path("M8 12h.01M12 12h.01M16 12h.01", 'stroke="#3b2800" stroke-width="2.7"')],
   status_error: (accent) => [dot(accent), path("M9.3 9.3l5.4 5.4M14.7 9.3l-5.4 5.4", 'stroke="#fff"')],
@@ -168,10 +169,10 @@ const DRAWN_ICONS = {
 const ANIMATED_ICONS = {
   // 점 세 개가 왼쪽부터 차례로 튀어 올라요.
   loading: (accent, t) =>
-    [5, 12, 19].map((x, index) => {
+    [4, 12, 20].map((x, index) => {
       const phase = (((t - index * 0.14) % 1) + 1) % 1;
       const lift = phase < 0.5 ? Math.sin((phase / 0.5) * Math.PI) : 0;
-      return `<circle cx="${x}" cy="${(15 - lift * 6).toFixed(3)}" r="${(2.5 + lift * 0.35).toFixed(3)}" fill="${accent}" stroke="none"/>`;
+      return `<circle cx="${x}" cy="${(15.5 - lift * 7).toFixed(3)}" r="${(3 + lift * 0.4).toFixed(3)}" fill="${accent}" stroke="none"/>`;
     }),
 };
 const GIF = { size: 256, frames: 24, fps: 20 };
