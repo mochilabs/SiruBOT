@@ -147,8 +147,8 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 	}
 
 	addGap(container);
+	const chapterRow = chapterSelectRow(player);
 	if (pinned) {
-		const chapterRow = chapterSelectRow(player);
 		container.addActionRowComponents(
 			withFixedIds(playbackRow(player, repeatButton(player)), ROW_IDS.playback),
 			withFixedIds(soundRow(player, current, autoplay), ROW_IDS.sound)
@@ -160,8 +160,7 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 		container.addActionRowComponents(
 			withFixedIds(playbackRow(player, iconButton(controllerId.encode('more'), emoji('tools'))), ROW_IDS.playback)
 		);
-		const chapters = chapterButton(player);
-		if (chapters) container.addActionRowComponents(withFixedIds(new ActionRowBuilder<ButtonBuilder>().addComponents(chapters), ROW_IDS.chapter));
+		if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, ROW_IDS.chapter));
 	}
 
 	return container;
@@ -230,16 +229,6 @@ function pinnedQueueRow(player: CustomPlayer, count: number): ActionRowBuilder<B
 	const webPlayer = webPlayerButton(player.guildId, '대시보드')?.setEmoji(emoji('globe'));
 	const queue = queueButton(count > 0 ? `대기열 ${count}곡` : '대기열');
 	return new ActionRowBuilder<ButtonBuilder>().addComponents(webPlayer ? [queue, webPlayer] : [queue]);
-}
-
-/** 셀렉트 메뉴는 자리를 많이 차지해서, 일반 패널의 챕터는 누르면 메뉴를 따로 여는 버튼이에요. */
-function chapterButton(player: CustomPlayer): ButtonBuilder | null {
-	const chapters = player.chapters?.length ?? 0;
-	if (chapters === 0) return null;
-	const index = currentChapterIndex(player);
-	return iconButton(controllerId.encode('chapterMenu'), emoji('chapter')).setLabel(
-		index === null ? `챕터 ${chapters}개` : `챕터 ${index + 1}/${chapters}`
-	);
 }
 
 /** 누가 신청했거나 왜 나오는 곡인지, 어느 채널에서 나오는지예요. */
