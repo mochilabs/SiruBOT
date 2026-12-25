@@ -340,12 +340,13 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(collectTexts(json).join('\n')).not.toContain('1장');
 	});
 
-	it('일반 패널은 챕터를 메뉴 대신 버튼으로 보여요', () => {
+	it('일반 패널도 챕터 메뉴를 버튼 줄 아래에 바로 보여요', () => {
 		mocks.chapterIndex.mockReturnValue(0);
-		const lastRow = () => actionRows(controllerJson({ pinned: false, player: player({ chapters: CHAPTERS }) })).at(-1)!;
-		expect(lastRow()).toEqual([expect.objectContaining({ custom_id: 'controller:v1:chapterMenu', label: '챕터 1/1' })]);
-		mocks.queued.mockReturnValue([TRACK]);
-		expect(lastRow().map((button) => button.custom_id?.split(':')[2])).toEqual(['chapterMenu']);
+		const rows = (chapters: unknown[]) =>
+			actionRows(controllerJson({ pinned: false, player: player({ chapters, chaptersTrackIdentifier: 'vid' }) }));
+		expect(rows(CHAPTERS)).toHaveLength(2);
+		expect(rows(CHAPTERS)[1]).toEqual([expect.objectContaining({ custom_id: 'controller:v1:chapterPick', placeholder: '현재 1/1: 1장' })]);
+		expect(rows([])).toHaveLength(1);
 	});
 
 	it('자동재생은 버튼 색이 아니라 이모지로 켜짐과 꺼짐을 보여요', () => {
