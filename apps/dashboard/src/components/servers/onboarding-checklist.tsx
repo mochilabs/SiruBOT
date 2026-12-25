@@ -49,7 +49,7 @@ export function OnboardingChecklist({ guildId, summary, onSelect }: OnboardingCh
 				<div className="flex items-center gap-3">
 					<Link
 						href={`/servers/${guildId}/onboarding`}
-						className={buttonVariants({ variant: "secondary", size: "sm", className: "flex-1 pointer-coarse:min-h-11 sm:flex-none" })}
+						className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "min-w-0 flex-1 shrink pointer-coarse:min-h-11 sm:flex-none sm:shrink-0")}
 					>
 						목적 고르고 시작하기
 						<ArrowRight size={14} aria-hidden />

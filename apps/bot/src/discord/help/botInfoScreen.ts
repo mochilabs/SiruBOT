@@ -9,7 +9,7 @@ import {
 	type StringSelectMenuInteraction
 } from 'discord.js';
 import { getConfig } from '../../lib/config.ts';
-import { buildPingLines } from '../pingSummary.ts';
+import { averageGatewayPing, buildPingLines } from '../pingSummary.ts';
 import { formatDayHourMinute } from '../utils/uptime.ts';
 import { botInfoView, countChannels } from '../views/botInfo.ts';
 import { serverInfoView } from '../views/server.ts';
@@ -49,13 +49,12 @@ const show = (interaction: InfoInteraction, view: ContainerBuilder) =>
 
 async function measureConnections(guildId: string | null, commandMs: number): Promise<string[]> {
 	const { client, audio, redisStore, incidentNotice, dataApi } = container;
-	const pings = client.ws.shards.map((shard) => shard.ping).filter((ping) => ping >= 0);
 	const [notice, errors] = await Promise.all([incidentNotice.current().catch(() => null), dataApi.fetchRecentPlaybackErrors().catch(() => [])]);
 	return buildPingLines({
 		now: Date.now(),
 		guildId,
 		commandMs,
-		gatewayMs: pings.length > 0 ? pings.reduce((sum, ping) => sum + ping, 0) / pings.length : -1,
+		gatewayMs: averageGatewayPing(client.ws.shards.values()),
 		redisReady: redisStore.ready,
 		nodes: [...(audio?.nodeManager.nodes.values() ?? [])].map((node) => ({ id: node.id, connected: node.connected, ping: node.heartBeatPing })),
 		guildNodeId: guildId ? (audio?.getPlayer(guildId)?.node.id ?? null) : null,

@@ -3,6 +3,7 @@ import { Command } from '@sapphire/framework';
 import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { getConfig } from '../../lib/config.ts';
+import { averageGatewayPing } from '../pingSummary.ts';
 import { pingView } from '../views/botInfo.ts';
 
 @ApplyOptions<Command.Options>({
@@ -24,7 +25,7 @@ export class PingCommand extends Command {
 	}
 
 	public override async chatInputRun(interaction: ChatInputCommandInteraction) {
-		const ping = interaction.guild?.shard.ping ?? interaction.client.ws.ping;
+		const ping = interaction.guild?.shard?.ping ?? averageGatewayPing(interaction.client.ws.shards.values());
 		await interaction.reply({ components: [pingView(ping, getConfig().links.dashboardUrl)], flags: [MessageFlags.IsComponentsV2] });
 	}
 }

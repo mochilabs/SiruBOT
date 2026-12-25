@@ -35,6 +35,18 @@ function ms(value: number): string {
 	return `${Math.round(value)}ms`;
 }
 
+export function averageGatewayPing(shards: Iterable<{ ping: number }>): number {
+	let sum = 0;
+	let count = 0;
+	for (const shard of shards) {
+		if (shard.ping >= 0) {
+			sum += shard.ping;
+			count += 1;
+		}
+	}
+	return count > 0 ? sum / count : -1;
+}
+
 // 한국에서 디스코드 서버까지는 멀어서 200ms 가까이 나와도 정상이에요.
 const DISCORD_NORMAL_MS = 200;
 const NODE_NORMAL_MS = 150;
@@ -42,7 +54,8 @@ const SLOW_MS = 300;
 
 function latencyStatus(value: number, normalMs: number): Status {
 	if (value < 0) return 'warning';
-	return value < normalMs ? 'success' : value < SLOW_MS ? 'warning' : 'error';
+	const rounded = Math.round(value);
+	return rounded < normalMs ? 'success' : rounded < SLOW_MS ? 'warning' : 'error';
 }
 
 function worstStatus(statuses: Status[]): Status {
@@ -83,7 +96,8 @@ function mainSentence(facts: PingFacts): string {
 		problems.length > 0
 			? 'error'
 			: worstStatus([
-					latencyStatus(Math.max(commandMs, gatewayMs), DISCORD_NORMAL_MS),
+					latencyStatus(commandMs, DISCORD_NORMAL_MS),
+					latencyStatus(gatewayMs, DISCORD_NORMAL_MS),
 					...connected.map((node) => latencyStatus(node.ping, NODE_NORMAL_MS))
 				]);
 	const headline =
