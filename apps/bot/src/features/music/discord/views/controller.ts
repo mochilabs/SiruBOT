@@ -1,4 +1,5 @@
 import { createContainer, createSeparator, createThumbnail, emoji, emojiProgressBar, formatTime, removeEmojis, volumeToEmoji } from '@sirubot/utils';
+import { splitNames } from '@sirubot/utils/trackNames';
 import {
 	ActionRowBuilder,
 	ButtonBuilder,
@@ -17,8 +18,9 @@ import { describeFilterState } from './filter.ts';
 import { nextRepeatMode, repeatEmoji } from './repeat.ts';
 import { autoplayEmoji } from './related.ts';
 import { playerMenuRow } from './playerMenu.ts';
-import { splitNames } from '../../application/trackNames/index.ts';
 import { controllerId } from '../customIds.ts';
+import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
+import { clampQueuePage } from '../utils/queueViewId.ts';
 import { RELATED_TRACK_REQUESTER_ID, TTS_CLIP_REQUESTER_ID } from '../../lavalink/requester.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import type { LyricSlot } from '../../lavalink/player/lyricCues.ts';
@@ -37,13 +39,11 @@ const TEXT_WIDTH = { title: 46, artist: 24, source: 20, requester: 14, next: 30,
 
 const UP_NEXT_LIMIT = { pinned: 5, normal: 3 };
 
-const LYRIC_MAX = { current: 60, other: 40 };
-
 /**
  * 버튼과 메뉴 줄마다 정해 둔 컴포넌트 ID예요. 비워 두면 디스코드가 앞에서부터 번호를 매겨서,
  * 가사 칸이 생길 때 아래 버튼과 메뉴의 번호가 모두 밀려요.
  */
-const ROW_IDS = { playback: 100, sound: 110, chapter: 120, menu: 130, queue: 140 };
+const ROW_IDS = { playback: 100, sound: 110, chapter: 120, menu: 130, queue: 140, queuePick: 150, bottom: 160 };
 
 /** 디스코드 셀렉트 메뉴 옵션 상한 */
 const CHAPTER_OPTION_LIMIT = 25;
@@ -104,10 +104,10 @@ interface ControllerViewProps {
 export function controllerView({ player, volume, autoplay = false, pinned = false, source, lyric = null }: ControllerViewProps) {
 	const container = createContainer();
 	const current = nowPlayingTrack(player);
-	const queued = getUserQueuedTracks(player);
-	const upNext = queued.filter((track) => requesterId(track) !== TTS_CLIP_REQUESTER_ID);
-	// 섹션에는 글 칸을 세 개까지만 넣을 수 있어요.
-	const heading = [...trackLines(player, current), sourceLine(current, player.guildId, source)].filter((line) => line !== null).map(textDisplay);
+	// 섹션에는 글 칸을 세 개까지만 넣을 수 있어요. 진행 시간까지 앨범 그림 옆에 둬야 그 사이가 벌어지지 않아요.
+	const [title, ...credits] = [...trackLines(player, current), sourceLine(current, player.guildId, source)].filter((line) => line !== null);
+	const progress = [progressLine(player, current, volume, pinned), filterLine(player)].filter((line) => line !== null);
+	const heading = [title!, credits.join('\n'), progress.join('\n')].filter(Boolean).map(textDisplay);
 	if (current?.info.artworkUrl) {
 		container.addSectionComponents(
 			new SectionBuilder().addTextDisplayComponents(...heading).setThumbnailAccessory(createThumbnail(current.info.artworkUrl))
@@ -116,54 +116,107 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 		container.addTextDisplayComponents(...heading);
 	}
 
-	const progress = [progressLine(player, current, volume, pinned), filterLine(player)].filter(Boolean);
-	if (progress.length > 0) container.addTextDisplayComponents(textDisplay(progress.join('\n')));
-
 	if (lyric) {
 		addGap(container);
-		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(lyricText(lyric)));
+		container.addTextDisplayComponents(textDisplay(lyricText(lyric)));
 	}
 
+	if (pinned) addPinnedRows(container, player, current, autoplay);
+	else addCardRows(container, player);
+	return container;
+}
+
+interface QueuedEntry {
+	track: Track;
+	/** 낭독까지 센 대기열 자리예요. 고른 곡을 찾을 때 써요. */
+	index: number;
+}
+
+const upNextEntries = (player: CustomPlayer): QueuedEntry[] =>
+	getUserQueuedTracks(player)
+		.map((track, index) => ({ track, index }))
+		.filter(({ track }) => requesterId(track) !== TTS_CLIP_REQUESTER_ID);
+
+/** 채팅 사이에 놓이는 카드라 다음 곡 몇 개와 버튼 한 줄만 보여줘요. */
+function addCardRows(container: ContainerBuilder, player: CustomPlayer): void {
+	const upNext = upNextEntries(player);
 	if (upNext.length > 0) {
 		addGap(container);
-		if (pinned) {
-			container.addTextDisplayComponents(
-				new TextDisplayBuilder().setContent(upNextText(upNext.slice(0, UP_NEXT_LIMIT.pinned).map(nextTrackWithLength)))
-			);
-		} else {
-			container.addSectionComponents(
-				new SectionBuilder()
-					.addTextDisplayComponents(
-						new TextDisplayBuilder().setContent(upNextText(upNext.slice(0, UP_NEXT_LIMIT.normal).map(nextTrackTitle)))
-					)
-					.setButtonAccessory(queueButton(`${queued.length}곡`).setId(ROW_IDS.queue + 1))
-			);
+		const titles = upNext.slice(0, UP_NEXT_LIMIT.normal).map(({ track }) => track);
+		container.addSectionComponents(upNextSection(upNextText(titles), upNext.length));
+	} else {
+		const recommended = nextRecommendedText(player);
+		if (recommended) {
+			addGap(container);
+			container.addTextDisplayComponents(textDisplay(recommended));
 		}
 	}
-	const nextRecommended = upNext.length === 0 ? nextRecommendedText(player) : null;
-	if (nextRecommended) {
-		addGap(container);
-		container.addTextDisplayComponents(new TextDisplayBuilder().setContent(nextRecommended));
-	}
-
 	addGap(container);
+	container.addActionRowComponents(withFixedIds(playbackRow(player, iconButton(controllerId.encode('more'), emoji('tools'))), ROW_IDS.playback));
 	const chapterRow = chapterSelectRow(player);
-	if (pinned) {
-		container.addActionRowComponents(
-			withFixedIds(playbackRow(player, repeatButton(player)), ROW_IDS.playback),
-			withFixedIds(soundRow(player, current, autoplay), ROW_IDS.sound)
-		);
-		if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, ROW_IDS.chapter));
-		container.addActionRowComponents(withFixedIds(playerMenuRow(), ROW_IDS.menu));
-		container.addActionRowComponents(withFixedIds(pinnedQueueRow(player, queued.length), ROW_IDS.queue));
-	} else {
-		container.addActionRowComponents(
-			withFixedIds(playbackRow(player, iconButton(controllerId.encode('more'), emoji('tools'))), ROW_IDS.playback)
-		);
-		if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, ROW_IDS.chapter));
-	}
+	if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, ROW_IDS.chapter));
+}
 
-	return container;
+/** 늘 떠 있는 패널이에요. 조작 버튼을 위에 두고, 아래에서 대기열을 쪽마다 넘기며 곡을 골라요. */
+function addPinnedRows(container: ContainerBuilder, player: CustomPlayer, current: Track | null, autoplay: boolean): void {
+	addGap(container);
+	container.addActionRowComponents(
+		withFixedIds(playbackRow(player, repeatButton(player)), ROW_IDS.playback),
+		withFixedIds(soundRow(player, current, autoplay), ROW_IDS.sound)
+	);
+	const chapterRow = chapterSelectRow(player);
+	if (chapterRow) container.addActionRowComponents(withFixedIds(chapterRow, ROW_IDS.chapter));
+
+	const upNext = upNextEntries(player);
+	const pages = Math.max(1, Math.ceil(upNext.length / UP_NEXT_LIMIT.pinned));
+	const page = clampQueuePage(panelQueuePage(player, current), pages);
+	const start = (page - 1) * UP_NEXT_LIMIT.pinned;
+	const shown = upNext.slice(start, start + UP_NEXT_LIMIT.pinned);
+	const list =
+		shown.length > 0
+			? upNextText(
+					shown.map(({ track }) => track),
+					{ start, pages: pages > 1 ? `${page}/${pages}쪽` : null }
+				)
+			: (nextRecommendedText(player, { nextToButton: true }) ?? `${upNextHeading()}\n-# 대기 중인 곡이 없어요`);
+	addGap(container);
+	container.addSectionComponents(upNextSection(list, upNext.length));
+	container.addActionRowComponents(
+		withFixedIds(playerMenuRow(), ROW_IDS.menu),
+		withFixedIds(queuePickRow(player, shown, start), ROW_IDS.queuePick)
+	);
+	const bottomRow = pinnedBottomRow(player, page, pages);
+	if (bottomRow) container.addActionRowComponents(withFixedIds(bottomRow, ROW_IDS.bottom));
+}
+
+function panelQueuePage(player: CustomPlayer, current: Track | null): number {
+	const held = player.panelQueuePage;
+	return held && held.trackIdentifier === current?.info.identifier ? held.page : 1;
+}
+
+const upNextSection = (text: string, count: number) =>
+	new SectionBuilder().addTextDisplayComponents(textDisplay(text)).setButtonAccessory(
+		iconButton(controllerId.encode('queueView'), emoji('queue'))
+			.setLabel(count > 0 ? `${count}곡` : '대기열')
+			.setId(ROW_IDS.queue)
+	);
+
+/** 고른 곡을 재생하거나 옮기거나 빼는, 나만 보이는 화면을 열어요. 비어 있어도 자리를 지켜서 아래 버튼이 움직이지 않아요. */
+function queuePickRow(player: CustomPlayer, shown: readonly QueuedEntry[], start: number): ActionRowBuilder<StringSelectMenuBuilder> {
+	const menu = new StringSelectMenuBuilder().setCustomId(controllerId.encode('queuePick'));
+	if (shown.length === 0) {
+		menu.setPlaceholder('대기열이 비어 있어요').setDisabled(true).addOptions({ label: '대기열이 비어 있어요', value: 'empty' });
+	} else {
+		const version = queueVersion(player);
+		menu.setPlaceholder('대기열에서 곡 고르기').addOptions(
+			shown.map(({ track, index }, offset) => ({
+				label: truncateText(`${start + offset + 1}. ${shownTitle(track) || '제목 없음'}`, 100),
+				description: truncateText([splitNames(track.info).artist, trackLength(track)].filter(Boolean).join(', '), 100),
+				value: queueSelectionValue(player, index, version)
+			}))
+		);
+	}
+	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
 }
 
 /** 칸 사이를 선 없이 띄워요. 선이 여러 개면 카드가 잘게 나뉘어 보여요. */
@@ -180,21 +233,22 @@ function withFixedIds<T extends ButtonBuilder | StringSelectMenuBuilder>(row: Ac
 const plain = (text: string) => escapeMarkdown(text, { maskedLink: true }).replaceAll('<', '\\<');
 /** 링크로 걸 이름이라, 링크를 끊는 대괄호도 글자로 둬요. */
 const linkText = (text: string) => escapeMarkdown(text).replace(/[<[\]]/g, '\\$&');
-const lyricLine = (text: string, max: number) => plain(truncateText(text, max));
+/** 글자가 없는 줄은 디스코드가 지워서, 보이지 않는 글자를 넣어요. */
+const BLANK_LINE = '-# \u200b';
 
 const LYRIC_NOTICES = { searching: '실시간 가사를 찾고 있어요…', missing: '이 곡은 보여줄 실시간 가사가 없어요.' };
 
 function lyricText(slot: LyricSlot): string {
 	if (typeof slot === 'string') return `-# ${emoji('music_notes')} ${LYRIC_NOTICES[slot]}`;
-	const { previous, current, translation, next } = slot;
+	const { previous, current, translation, next, blank } = slot;
+	const small = (lines: readonly string[]) => lines.map((line) => `-# ${plain(line)}`);
 	return [
-		`-# ${lyricLine(previous, LYRIC_MAX.other)}`,
-		`**${emoji('music_notes')} ${lyricLine(current, LYRIC_MAX.current)}**`,
-		translation === null ? null : `-# ${lyricLine(translation, LYRIC_MAX.other)}`,
-		`-# ${lyricLine(next, LYRIC_MAX.other)}`
-	]
-		.filter((line) => line !== null)
-		.join('\n');
+		...small(previous),
+		...current.map((line, index) => `**${index === 0 ? `${emoji('music_notes')} ` : ''}${plain(line)}**`),
+		...small(translation ?? []),
+		...small(next),
+		...Array.from({ length: blank }, () => BLANK_LINE)
+	].join('\n');
 }
 
 const iconButton = (customId: string, icon: string) => new ButtonBuilder().setCustomId(customId).setEmoji(icon).setStyle(ButtonStyle.Secondary);
@@ -222,13 +276,17 @@ function soundRow(player: CustomPlayer, current: Track | null, autoplay: boolean
 	);
 }
 
-const queueButton = (label: string) => iconButton(controllerId.encode('queueView'), emoji('queue')).setLabel(label);
-
-/** 대시보드 버튼은 늘 떠 있는 고정 패널에만 하나 둬요. */
-function pinnedQueueRow(player: CustomPlayer, count: number): ActionRowBuilder<ButtonBuilder> {
+/** 대시보드 버튼은 늘 떠 있는 고정 패널에만 하나 둬요. 쪽 버튼은 뒤에 붙어서, 생기거나 사라져도 대시보드 버튼은 그대로예요. */
+function pinnedBottomRow(player: CustomPlayer, page: number, pages: number): ActionRowBuilder<ButtonBuilder> | null {
 	const webPlayer = webPlayerButton(player.guildId, '대시보드')?.setEmoji(emoji('globe'));
-	const queue = queueButton(count > 0 ? `대기열 ${count}곡` : '대기열');
-	return new ActionRowBuilder<ButtonBuilder>().addComponents(webPlayer ? [queue, webPlayer] : [queue]);
+	const pageButton = (target: number, label: string) =>
+		new ButtonBuilder()
+			.setCustomId(controllerId.encode('queuePage', { page: target }))
+			.setLabel(label)
+			.setStyle(ButtonStyle.Secondary)
+			.setDisabled(target < 1 || target > pages);
+	const buttons = [...(webPlayer ? [webPlayer] : []), ...(pages > 1 ? [pageButton(page - 1, '앞쪽'), pageButton(page + 1, '뒤쪽')] : [])];
+	return buttons.length > 0 ? new ActionRowBuilder<ButtonBuilder>().addComponents(buttons) : null;
 }
 
 /** 누가 신청했거나 왜 나오는 곡인지, 어느 채널에서 나오는지예요. */
@@ -244,21 +302,26 @@ function sourceLine(current: Track | null, guildId: string, source: PlaybackSour
 	return parts.length > 0 ? `-# ${parts.join(GAP)}` : null;
 }
 
-function upNextText(tracks: string[]): string {
-	return [`-# ${emoji('arrow_forward')} **다음 곡**`, ...tracks.map((track, index) => `-# ${lineNumber(index + 1)} ${track}`)].join('\n');
+const upNextHeading = () => `-# ${emoji('arrow_forward')} **다음 곡**`;
+
+function upNextText(tracks: readonly Track[], { start = 0, pages = null }: { start?: number; pages?: string | null } = {}): string {
+	const heading = pages ? `${upNextHeading()} ${pages}` : upNextHeading();
+	return [
+		heading,
+		...tracks.map((track, index) => `-# ${lineNumber(start + index + 1)} ${fitWidth(shownTitle(track), TEXT_WIDTH.nextToButton)}`)
+	].join('\n');
 }
 
-const nextTrackTitle = (track: Track) => fitWidth(shownTitle(track), TEXT_WIDTH.nextToButton);
-
-function nextTrackWithLength(track: Track): string {
-	const length = track.info.isStream ? '라이브' : formatTime((track.info.duration ?? 0) / 1000);
-	return `${fitWidth(shownTitle(track), TEXT_WIDTH.next)} (${length})`;
-}
+const trackLength = (track: Track) => (track.info.isStream ? '라이브' : formatTime((track.info.duration ?? 0) / 1000));
 
 /** 자동재생이 미리 골라 둔 곡이에요. 신청한 곡이 남아 있으면 그 곡들이 먼저라 보여주지 않아요. */
-function nextRecommendedText(player: CustomPlayer): string | null {
-	const next = player.queue.tracks.find((track) => requesterId(track) === RELATED_TRACK_REQUESTER_ID);
-	return next ? `-# ${emoji('sparkle')} **다음 추천 곡**\n-# ${nextTrackWithLength(next as Track)}` : null;
+function nextRecommendedText(player: CustomPlayer, { nextToButton = false } = {}): string | null {
+	const next = player.queue.tracks.find((track) => requesterId(track) === RELATED_TRACK_REQUESTER_ID) as Track | undefined;
+	if (!next) return null;
+	const name = nextToButton
+		? fitWidth(shownTitle(next), TEXT_WIDTH.nextToButton)
+		: `${fitWidth(shownTitle(next), TEXT_WIDTH.next)} (${trackLength(next)})`;
+	return `-# ${emoji('sparkle')} **다음 추천 곡**\n-# ${name}`;
 }
 
 function trackLines(player: CustomPlayer, track: Track | null): string[] {

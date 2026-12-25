@@ -197,6 +197,11 @@
             "import": "./dist/trackIdentity.js",
             "require": "./dist/trackIdentity.cjs"
         },
+        "./trackNames": {
+            "types": "./dist/trackNames.d.ts",
+            "import": "./dist/trackNames.js",
+            "require": "./dist/trackNames.cjs"
+        },
         "./commandNames": {
             "types": "./dist/commandNames.d.ts",
             "import": "./dist/commandNames.js",

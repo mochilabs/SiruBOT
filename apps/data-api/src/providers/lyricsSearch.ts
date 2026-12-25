@@ -1,8 +1,8 @@
 import { CircuitBreaker } from '../utils/breaker.ts';
 import { getLogger } from '../utils/logger.ts';
 import { fetchLrcmuxLyricsForTrack } from './lrcmuxLyrics.ts';
-import { fetchLrclibLyrics, wantedTrack, type LyricsTrackQuery } from './lyrics.ts';
-import type { WantedTrack } from './lyricsMatch.ts';
+import { fetchLrclibLyrics, wantedTracks, type LyricsTrackQuery } from './lyrics.ts';
+import { artistMatches, type WantedTrack } from './lyricsMatch.ts';
 import { LyricsHttpError, LyricsNotFoundError, toLrcTimestamp } from './lyricsShared.ts';
 import { fetchNeteaseLyricsForTrack } from './neteaseLyrics.ts';
 import type { LyricsProvider, LyricsResult } from './types.ts';
@@ -13,6 +13,8 @@ const logger = getLogger('lyrics-search');
 const HEAD_START_MS = 800;
 const LATE_ANSWER_MS = 500;
 const PROVIDER_TIMEOUT_MS = 5_000;
+/** 두 번째 이름까지 찾느라 제공처 제한을 넘겨, 이미 찾은 가사를 버리지 않게 해요. */
+const ALL_NAMES_TIMEOUT_MS = 4_500;
 /** 대시보드는 10초, 봇은 15초면 포기해요. */
 const TOTAL_TIMEOUT_MS = 7_000;
 const FAILURES_BEFORE_REST = 3;
@@ -35,6 +37,37 @@ export function isLyricsProviderEnabled(provider: LyricsProvider): boolean {
 }
 
 type Lookup = (signal: AbortSignal) => Promise<LyricsResult | null>;
+type NameLookup = (wanted: WantedTrack, signal: AbortSignal) => Promise<LyricsResult | null>;
+
+const artistVerified = (result: LyricsResult, names: readonly WantedTrack[]) => names.some(({ artist }) => artistMatches(artist, result.artistName));
+
+/** 앞에 올수록 이 곡의 가사가 맞을 가능성이 높고 쓸모 있어요. */
+function byRelevance(names: readonly WantedTrack[]) {
+	const score = (result: LyricsResult) =>
+		(result.syncedLyrics ? 4 : 0) + (result.timing === 'exact' ? 2 : 0) + (artistVerified(result, names) ? 1 : 0);
+	const delta = (result: LyricsResult) => (result.durationSec ? Math.abs(result.durationSec * 1000 - names[0]!.durationMs) : Infinity);
+	return (a: LyricsResult, b: LyricsResult): number =>
+		score(b) - score(a) ||
+		PROVIDER_ORDER.indexOf(a.provider!) - PROVIDER_ORDER.indexOf(b.provider!) ||
+		(delta(a) === delta(b) ? 0 : delta(a) - delta(b));
+}
+
+/** 이름마다 찾아서 더 맞는 쪽을 골라요. 더 나아질 수 없는 결과가 나오면 나머지 이름은 묻지 않아요. */
+async function searchByNames(names: readonly WantedTrack[], lookup: NameLookup, signal: AbortSignal): Promise<LyricsResult | null> {
+	const limited = AbortSignal.any([signal, AbortSignal.timeout(ALL_NAMES_TIMEOUT_MS)]);
+	const found: LyricsResult[] = [];
+	for (const wanted of names) {
+		try {
+			const result = await lookup(wanted, limited);
+			if (result) found.push(result);
+		} catch (error) {
+			if (found.length === 0) throw error;
+			break;
+		}
+		if (found.some((result) => result.syncedLyrics && result.timing === 'exact' && artistVerified(result, names))) break;
+	}
+	return found.sort(byRelevance(names))[0] ?? null;
+}
 
 function rejectAfter(ms: number): { promise: Promise<never>; cancel: () => void } {
 	let timer: NodeJS.Timeout;
@@ -52,6 +85,8 @@ class LyricsRace {
 	private readonly abort = new AbortController();
 	private readonly deadline = Date.now() + TOTAL_TIMEOUT_MS;
 	private wake: () => void = () => undefined;
+
+	public constructor(private readonly names: readonly WantedTrack[]) {}
 
 	public start(provider: LyricsProvider, lookup: Lookup): void {
 		if (!isLyricsProviderEnabled(provider)) return;
@@ -109,27 +144,22 @@ class LyricsRace {
 	public finish(): LyricsResult {
 		const complete = this.failed === 0 && this.pending === 0;
 		this.abort.abort();
-		const best = this.found.sort(compareResults)[0];
+		const best = this.found.sort(byRelevance(this.names))[0];
 		if (best) return { ...best, complete };
 		if (this.answered === 0) throw new Error('every lyrics provider failed');
 		throw new LyricsNotFoundError(complete);
 	}
 }
 
-function compareResults(a: LyricsResult, b: LyricsResult): number {
-	const score = (result: LyricsResult) => (result.syncedLyrics ? 2 : 0) + (result.timing === 'exact' ? 1 : 0);
-	return score(b) - score(a) || PROVIDER_ORDER.indexOf(a.provider!) - PROVIDER_ORDER.indexOf(b.provider!);
-}
-
 // 자막은 프록시를 거쳐서, 끊으면 그 길이 고장 난 것으로 세어져요. 끊지 않고 늦은 결과만 버려요.
-async function fetchCaptions(videoId: string, wanted: WantedTrack): Promise<LyricsResult | null> {
+async function fetchCaptions(videoId: string, wanted: WantedTrack, uploader: string): Promise<LyricsResult | null> {
 	const outcome = await fetchCaptionLyrics(videoId);
 	if (outcome.status === 'error') throw new Error('caption lookup failed');
 	if (outcome.status === 'none') return null;
 	const { lines, koreanByLine } = outcome.captions;
 	return {
 		trackName: wanted.track,
-		artistName: wanted.artist,
+		artistName: wanted.artist || uploader,
 		plainLyrics: lines.map((line) => line.text).join('\n'),
 		syncedLyrics: lines.map((line) => `${toLrcTimestamp(line.startMs)}${line.text}`).join('\n'),
 		durationSec: wanted.durationMs > 0 ? Math.round(wanted.durationMs / 1000) : null,
@@ -145,32 +175,32 @@ async function fetchCaptions(videoId: string, wanted: WantedTrack): Promise<Lyri
 
 /** 제공처 한 곳에만 물어요. 측정 스크립트에서 써요. */
 export async function fetchLyricsFrom(provider: LyricsProvider, query: LyricsTrackQuery, signal: AbortSignal): Promise<LyricsResult | null> {
-	const wanted = wantedTrack(query);
+	const names = wantedTracks(query);
 	switch (provider) {
 		case 'lrclib':
-			return fetchLrclibLyrics(wanted, signal);
+			return searchByNames(names, fetchLrclibLyrics, signal);
 		case 'captions':
-			return query.videoId ? fetchCaptions(query.videoId, wanted) : null;
+			return query.videoId ? fetchCaptions(query.videoId, names[0], query.artist) : null;
 		case 'netease':
-			return fetchNeteaseLyricsForTrack(wanted, signal);
+			return searchByNames(names, fetchNeteaseLyricsForTrack, signal);
 		case 'lrcmux':
-			return fetchLrcmuxLyricsForTrack(wanted, signal);
+			return searchByNames(names, fetchLrcmuxLyricsForTrack, signal);
 	}
 }
 
 /** LRCLIB에 먼저 묻고, 늦거나 없으면 나머지에 한꺼번에 물어요. */
 export async function fetchLyricsForTrack(query: LyricsTrackQuery): Promise<LyricsResult> {
-	const wanted = wantedTrack(query);
-	const race = new LyricsRace();
+	const names = wantedTracks(query);
+	const race = new LyricsRace(names);
 
-	race.start('lrclib', (signal) => fetchLrclibLyrics(wanted, signal));
+	race.start('lrclib', (signal) => searchByNames(names, fetchLrclibLyrics, signal));
 	await race.until(() => race.hasExactSync || race.pending === 0, HEAD_START_MS);
 	if (race.hasExactSync) return race.finish();
 
 	const { videoId } = query;
-	if (videoId) race.start('captions', () => fetchCaptions(videoId, wanted));
-	race.start('netease', (signal) => fetchNeteaseLyricsForTrack(wanted, signal));
-	race.start('lrcmux', (signal) => fetchLrcmuxLyricsForTrack(wanted, signal));
+	if (videoId) race.start('captions', () => fetchCaptions(videoId, names[0], query.artist));
+	race.start('netease', (signal) => searchByNames(names, fetchNeteaseLyricsForTrack, signal));
+	race.start('lrcmux', (signal) => searchByNames(names, fetchLrcmuxLyricsForTrack, signal));
 	await race.until(() => race.hasExactSync || race.pending === 0, TOTAL_TIMEOUT_MS);
 	await race.until(() => race.pending === 0, LATE_ANSWER_MS);
 	return race.finish();

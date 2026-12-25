@@ -23,7 +23,7 @@ import {
 	VERSION,
 	VERSION_BY,
 	VOICE_SYNTH
-} from './lexicon.ts';
+} from './trackNamesLexicon.ts';
 
 export interface VideoTrack {
 	title: string;

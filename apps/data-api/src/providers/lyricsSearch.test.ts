@@ -180,4 +180,39 @@ describe('fetchLyricsForTrack', () => {
 		});
 		await expect(settle(fetchLyricsForTrack(query), 0)).resolves.toMatchObject({ syncedLyrics: '[00:01.00] mine' });
 	});
+
+	describe('유튜브 제목에서 나눈 이름과 다듬은 이름', () => {
+		const video = { title: "NewJeans 'Ditto' Official MV", artist: 'HYBE LABELS', durationMs: 186_000, sourceName: 'youtube' };
+		const askedTitles = () => netease.mock.calls.map(([wanted]) => `${wanted.artist} - ${wanted.track}`);
+
+		it('한쪽에서 확실한 가사를 찾으면 다른 이름으로는 묻지 않아요', async () => {
+			stubLrclib({});
+			netease.mockResolvedValue(result('netease'));
+			await settle(fetchLyricsForTrack(video), 0);
+			expect(askedTitles()).toEqual(['NewJeans - Ditto']);
+		});
+
+		it('첫 이름으로 없으면 다른 이름으로도 찾아요', async () => {
+			stubLrclib({});
+			netease.mockResolvedValueOnce(null).mockResolvedValueOnce(result('netease'));
+			await expect(settle(fetchLyricsForTrack(video), 0)).resolves.toMatchObject({ provider: 'netease' });
+			expect(askedTitles()).toEqual(['NewJeans - Ditto', "HYBE LABELS - NewJeans 'Ditto'"]);
+		});
+
+		it('둘 다 찾으면 길이와 가수가 더 맞는 쪽을 골라요', async () => {
+			stubLrclib({});
+			netease
+				.mockResolvedValueOnce(result('netease', { artistName: '다른 가수', syncedLyrics: '[00:01.00]other' }))
+				.mockResolvedValueOnce(result('netease', { syncedLyrics: '[00:01.00]mine' }));
+			await expect(settle(fetchLyricsForTrack(video), 0)).resolves.toMatchObject({
+				syncedLyrics: '[00:01.00]mine'
+			});
+		});
+
+		it('두 번째 이름을 찾다가 실패해도 첫 이름으로 찾은 가사를 써요', async () => {
+			stubLrclib({});
+			netease.mockResolvedValueOnce(result('netease', { timing: 'near' })).mockRejectedValueOnce(new Error('down'));
+			await expect(settle(fetchLyricsForTrack(video), 0)).resolves.toMatchObject({ timing: 'near' });
+		});
+	});
 });

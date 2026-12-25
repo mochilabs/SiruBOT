@@ -1,3 +1,4 @@
+import { wrapWords } from '../../../../lib/text.ts';
 import { findActiveLineIndex, parseLrc, type LyricLine } from '@sirubot/utils/lrc';
 
 // 메시지 수정이 Discord에 닿기까지 걸리는 시간만큼 앞서 줄을 넘겨요.
@@ -12,27 +13,30 @@ export function parseLiveLines(syncedLyrics: string | null | undefined): LyricLi
 	return lines.filter((line) => line.text).length >= 2 ? lines : null;
 }
 
-const textOf = (line: LyricLine | undefined) => (line ? line.text || '♪' : null);
+/** 휴대폰에서도 한 줄에 들어가는 폭이에요. 디스코드에 맡기면 한글이 낱말 가운데서 끊겨서 직접 줄을 바꿔요. */
+export const LYRIC_WIDTH = { large: 34, small: 44 };
+const textOf = (line: LyricLine) => line.text || '♪';
+const small = (text: string) => wrapWords(text, LYRIC_WIDTH.small).map((line) => `-# ${line}`);
 
 export function buildLiveLyricsText(lines: ReadonlyArray<LyricLine>, index: number, translation: Record<string, string> | null): string {
 	const parts: string[] = [];
 	const addTranslation = (line: LyricLine | undefined) => {
 		const translated = line?.text ? translation?.[line.text] : null;
-		if (translated && translated !== line?.text) parts.push(`-# ${translated}`);
+		if (translated && translated !== line?.text) parts.push(...small(translated));
 	};
 	const prev = index > 0 ? lines[index - 1] : undefined;
 	if (prev) {
-		parts.push(`-# ${textOf(prev)}`);
+		parts.push(...small(textOf(prev)));
 		addTranslation(prev);
 	}
 	if (index < 0) parts.push('-# 곧 시작해요');
 	else {
-		parts.push(`**▶ ${textOf(lines[index])}**`);
+		parts.push(`**▶ ${wrapWords(textOf(lines[index]!), LYRIC_WIDTH.large).join('\n')}**`);
 		addTranslation(lines[index]);
 	}
 	const next = lines[index + 1];
 	if (next) {
-		parts.push(textOf(next)!);
+		parts.push(...wrapWords(textOf(next), LYRIC_WIDTH.large));
 		addTranslation(next);
 	}
 	return parts.join('\n');

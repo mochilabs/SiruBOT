@@ -16,6 +16,7 @@ import { morePanel } from '../views/playerMenu.ts';
 import { nextRepeatMode } from '../views/repeat.ts';
 import { openPlayerScreen } from '../utils/playerScreens.ts';
 import { paused, resumed } from '../views/pause.ts';
+import { nowPlayingTrack } from '../../lavalink/player/nowPlaying.ts';
 import { currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { errorView } from '../../../../lib/errorView.ts';
@@ -111,6 +112,9 @@ export default class ControllerButtonHandler extends InteractionHandler {
 				break;
 			case 'queueView':
 				await this.handleQueueView(interaction, player);
+				break;
+			case 'queuePage':
+				await this.handleQueuePage(interaction, player, decoded.page);
 				break;
 			case 'more':
 				await this.handleMore(interaction, player);
@@ -291,6 +295,11 @@ export default class ControllerButtonHandler extends InteractionHandler {
 			components: [queueScreen(player, { ownerId: interaction.user.id })],
 			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
 		});
+	}
+
+	private async handleQueuePage(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, page: number) {
+		player.panelQueuePage = { page, trackIdentifier: nowPlayingTrack(player)?.info.identifier };
+		await updateControllerOrFail(interaction, player);
 	}
 
 	private async handleMore(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {

@@ -448,6 +448,13 @@ describe('controller button', () => {
 		expect(ids).toContain('queue:v1:page:123456789012345678:2');
 		expect(ids.filter((id) => id.startsWith('queue:v1:') && id !== 'queue:v1:ind').every((id) => id.includes('123456789012345678'))).toBe(true);
 	});
+
+	it('쪽 버튼은 지금 곡의 쪽을 기억하고 패널을 다시 그려요', async () => {
+		const { interaction, player, handler } = context();
+		Object.assign(player, { queue: { tracks: [], current: { info: { identifier: 'now' } }, previous: [] } });
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'queuePage', page: 2 });
+		expect(player).toMatchObject({ panelQueuePage: { page: 2, trackIdentifier: 'now' } });
+	});
 });
 
 describe('controller button custom id parsing', () => {

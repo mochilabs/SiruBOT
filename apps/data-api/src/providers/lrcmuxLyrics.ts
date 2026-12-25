@@ -32,7 +32,7 @@ function stripLeadingCredits(lines: LrcmuxLine[]): LrcmuxLine[] {
 
 /** Lrcmux가 Musixmatch/KuGou/Deezer에서 집계한 라인 싱크(LRC)를 가져와요. 무료·인증 불필요. */
 export async function fetchLrcmuxLyricsForTrack(wanted: WantedTrack, signal?: AbortSignal): Promise<LyricsResult | null> {
-	if (!wanted.track) return null;
+	if (!wanted.track || !wanted.artist) return null;
 	const url = `${LRCMUX_API}?artist=${encodeURIComponent(wanted.artist)}&title=${encodeURIComponent(wanted.track)}&format=json&level=line`;
 	const data = await fetchLyricsJson<LrcmuxResponse>(url, HEADERS, signal);
 	const lines = data?.lines ?? [];

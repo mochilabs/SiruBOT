@@ -40,7 +40,7 @@ vi.mock('../../discord/views/controller.ts', () => ({
 			paused: player.paused,
 			second: Math.floor(player.position / 1000),
 			volume,
-			lyric: lyric?.current
+			lyric: lyric?.current.join('\n')
 		};
 		return { toJSON: () => snapshot };
 	}

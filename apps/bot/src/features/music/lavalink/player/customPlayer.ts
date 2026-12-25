@@ -62,6 +62,8 @@ export class CustomPlayer extends Player {
 	public filterState: PlayerFilterState = emptyFilterState();
 	/** 일반 패널에도 실시간 가사를 보여줘요. 재생이 끝나면 다시 꺼져요. */
 	public cardLyrics = false;
+	/** 고정 패널에서 보고 있는 대기열 쪽이에요. 곡이 바뀌면 첫 쪽으로 돌아가요. */
+	public panelQueuePage: { page: number; trackIdentifier: string | undefined } | null = null;
 	public consecutiveErrors: number = 0;
 	public transitionState: TransitionState = {
 		stopByCommand: false,

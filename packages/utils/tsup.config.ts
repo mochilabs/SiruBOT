@@ -41,6 +41,7 @@ export default createConfig({
 		'src/playlistPositions.ts',
 		'src/guildSettingsContract.ts',
 		'src/trackIdentity.ts',
+		'src/trackNames.ts',
 		'src/commandNames.ts',
 		'src/modules.ts',
 		'src/onboarding.ts',

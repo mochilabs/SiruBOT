@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLyricCues, cueIndexAt, lyricFrame, MIN_CUE_MS } from './lyricCues.ts';
+import { buildLyricCues, cueIndexAt, lyricFrame, maxLyricRows, MIN_CUE_MS } from './lyricCues.ts';
 
 const line = (startMs: number, text: string) => ({ startMs, text });
 
@@ -41,15 +41,41 @@ describe('lyricFrame', () => {
 
 	it('첫 줄 전에는 -1이고, 없는 앞뒤 줄은 음표로 채워요', () => {
 		expect(cueIndexAt(cues, 500)).toBe(-1);
-		expect(lyricFrame(cues, -1, null)).toEqual({ cue: -1, previous: '♪', current: '♪', translation: null, next: 'one' });
-		expect(lyricFrame(cues, 0, null)).toMatchObject({ previous: '♪', current: 'one / two', next: 'three' });
-		expect(lyricFrame(cues, 1, null)).toMatchObject({ previous: 'two', next: '♪' });
+		expect(lyricFrame(cues, -1, null)).toEqual({
+			cue: -1,
+			previous: ['♪'],
+			current: ['♪'],
+			translation: null,
+			next: ['one'],
+			blank: 0
+		});
+		expect(lyricFrame(cues, 0, null)).toMatchObject({ previous: ['♪'], current: ['one / two'], next: ['three'] });
+		expect(lyricFrame(cues, 1, null)).toMatchObject({ previous: ['two'], next: ['♪'] });
 	});
 
 	it('번역이 있는 곡은 번역 없는 줄에서도 자리를 지켜요', () => {
 		const translation = { one: '하나', two: '둘' };
-		expect(lyricFrame(cues, 0, translation).translation).toBe('하나 / 둘');
-		expect(lyricFrame(cues, 1, translation).translation).toBe('♪');
-		expect(lyricFrame(cues, -1, translation).translation).toBe('♪');
+		expect(lyricFrame(cues, 0, translation).translation).toEqual(['하나 / 둘']);
+		expect(lyricFrame(cues, 1, translation).translation).toEqual(['♪']);
+		expect(lyricFrame(cues, -1, translation).translation).toEqual(['♪']);
+	});
+
+	it('긴 가사는 낱말 단위로 줄을 바꾸고, 어느 묶음이든 줄 수가 같아요', () => {
+		const long = buildLyricCues([
+			line(1_000, 'short'),
+			line(5_000, 'Drink the irresponsibility you mortals love, nothing personal'),
+			line(9_000, 'end')
+		]);
+		expect(lyricFrame(long, 1, null).current).toEqual(['Drink the irresponsibility you', 'mortals love, nothing personal']);
+		const rows = maxLyricRows(long, null);
+		const heights = [-1, 0, 1, 2].map((cue) => {
+			const frame = lyricFrame(long, cue, null, rows);
+			return frame.previous.length + frame.current.length + frame.next.length + frame.blank;
+		});
+		expect(new Set(heights)).toEqual(new Set([4]));
+	});
+
+	it('아주 긴 줄이 한 번 있어도 짧은 가사 아래를 두 줄까지만 비워요', () => {
+		expect(lyricFrame(cues, 0, null, 9).blank).toBe(2);
 	});
 });

@@ -1,4 +1,6 @@
 import type { LyricLine } from '@sirubot/utils/lrc';
+import { wrapWords } from '../../../../lib/text.ts';
+import { LYRIC_WIDTH } from '../../discord/utils/liveLyrics.ts';
 
 export const MIN_CUE_MS = 3_000;
 /** 이보다 짧은 빈 줄은 앞 가사를 그대로 둬요. */
@@ -35,27 +37,46 @@ export function cueIndexAt(cues: readonly LyricCue[], positionMs: number): numbe
 	return cues.findLastIndex((cue) => cue.startMs <= positionMs);
 }
 
-/** 줄 수가 바뀌면 아래 버튼이 움직여서, 빈 자리도 늘 글자로 채워요. */
+const MAX_WRAPPED = { current: 3, other: 2 };
+/** 줄 수를 늘 똑같이 맞추면 짧은 가사에서 빈칸이 너무 커져요. */
+const MAX_BLANK = 2;
+
+const wrapCurrent = (text: string) => wrapWords(text, LYRIC_WIDTH.large, MAX_WRAPPED.current);
+const wrapOther = (text: string) => wrapWords(text, LYRIC_WIDTH.small, MAX_WRAPPED.other);
+
 /** 가사 칸에 넣을 것이에요. 아직 찾는 중이거나 보여줄 가사가 없으면 그 상태예요. */
 export type LyricSlot = PanelLyricFrame | 'searching' | 'missing';
 
+/** 화면 폭에 맞춰 줄을 나눠 둔 가사예요. 보여줄 것이 없는 자리는 음표로 채워요. */
 export interface PanelLyricFrame {
 	cue: number;
-	previous: string;
-	current: string;
+	previous: string[];
+	current: string[];
 	/** 번역이 없는 곡은 null이고, 그 곡에서는 줄을 만들지 않아요. */
-	translation: string | null;
-	next: string;
+	translation: string[] | null;
+	next: string[];
+	/** 이 곡의 긴 가사와 높이를 맞추려고 아래에 비워 둘 줄이에요. 높이가 바뀌면 아래 버튼이 움직여 잘못 눌러요. */
+	blank: number;
 }
 
-export function lyricFrame(cues: readonly LyricCue[], cue: number, translation: Record<string, string> | null): PanelLyricFrame {
+const rowsOf = ({ previous, current, translation, next }: PanelLyricFrame) =>
+	previous.length + current.length + (translation?.length ?? 0) + next.length;
+
+export function lyricFrame(cues: readonly LyricCue[], cue: number, translation: Record<string, string> | null, rows = 0): PanelLyricFrame {
 	const current = cues[cue]?.lines ?? [];
 	const translated = translation && current.map((line) => translation[line]).filter(Boolean);
-	return {
+	const frame: PanelLyricFrame = {
 		cue,
-		previous: cues[cue - 1]?.lines.at(-1) ?? REST,
-		current: current.join(' / ') || REST,
-		translation: translated ? translated.join(' / ') || REST : null,
-		next: cues[cue + 1]?.lines[0] ?? REST
+		previous: wrapOther(cues[cue - 1]?.lines.at(-1) ?? REST),
+		current: wrapCurrent(current.join(' / ') || REST),
+		translation: translated ? wrapOther(translated.join(' / ') || REST) : null,
+		next: wrapOther(cues[cue + 1]?.lines[0] ?? REST),
+		blank: 0
 	};
+	return { ...frame, blank: Math.min(MAX_BLANK, Math.max(0, rows - rowsOf(frame))) };
+}
+
+/** 이 곡의 가사가 가장 길 때의 줄 수예요. */
+export function maxLyricRows(cues: readonly LyricCue[], translation: Record<string, string> | null): number {
+	return Math.max(...[-1, ...cues.keys()].map((cue) => rowsOf(lyricFrame(cues, cue, translation))));
 }
