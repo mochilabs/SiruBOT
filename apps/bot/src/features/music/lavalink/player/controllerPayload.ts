@@ -14,7 +14,7 @@ function playbackSource(deps: LavalinkDeps, player: CustomPlayer): PlaybackSourc
 	const channel = voiceChannelId ? deps.client.channels.cache.get(voiceChannelId) : undefined;
 	return {
 		requester: resolveRequesterName(deps, player, requesterIdOf(track), requesterUsernameOf(track)),
-		channel: channel && 'name' in channel ? channel.name : null
+		channel: channel && 'name' in channel && channel.name ? { id: channel.id, name: channel.name } : null
 	};
 }
 

@@ -92,7 +92,7 @@ function controllerJson(
 		volume: 50,
 		autoplay: options.autoplay,
 		pinned: options.pinned ?? true,
-		source: options.source ?? { requester: '신청자', channel: '노래방' },
+		source: options.source ?? { requester: '신청자', channel: { id: 'voice-1', name: '노래방' } },
 		lyric: options.lyric
 	}).toJSON() as unknown as PlainComponent;
 }
@@ -178,14 +178,18 @@ describe('controllerView 라벨·타이틀', () => {
 		mocks.chapterIndex.mockReturnValue(null);
 	});
 
-	it('신청한 사람과 음성 채널은 멘션 없이 이름만 보여요', () => {
-		const line = (source: PlaybackSource) =>
-			collectTexts(controllerJson({ source })).find((text) => text.includes('user') || text.includes('headphone'));
-		expect(line({ requester: '신청자', channel: '노래방' })).toBe('-# user 신청자  headphone 노래방');
-		expect(line({ requester: null, channel: '3sadan18yeondae2daedaehq' })).toBe('-# headphone 3sadan18yeondae2daed');
-		expect(line({ requester: '당면', channel: '3sadan18yeondae2daedaehq' })).toBe('-# user 당면  headphone 3sadan18yeondae2');
-		expect(line({ requester: '*별* <@1>', channel: null })).toBe('-# user \\*별\\* \\<@1>');
-		expect(line({ requester: null, channel: null })).toBeUndefined();
+	it('신청한 사람은 이름만, 음성 채널은 그 채널로 가는 링크로 보여요', () => {
+		const line = (requester: string | null, channelName: string | null) =>
+			collectTexts(controllerJson({ source: { requester, channel: channelName === null ? null : { id: 'voice-1', name: channelName } } })).find(
+				(text) => text.includes('user') || text.includes('headphone')
+			);
+		const link = '(https://discord.com/channels/guild-1/voice-1)';
+		expect(line('신청자', '노래방')).toBe(`-# user 신청자  headphone [노래방]${link}`);
+		expect(line(null, '3sadan18yeondae2daedaehq')).toBe(`-# headphone [3sadan18yeondae2daed]${link}`);
+		expect(line('당면', '3sadan18yeondae2daedaehq')).toBe(`-# user 당면  headphone [3sadan18yeondae2]${link}`);
+		expect(line('당면', '[밤] *방*\\')).toBe(`-# user 당면  headphone [\\[밤\\] \\*방\\*\\\\]${link}`);
+		expect(line('*별* <@1>', null)).toBe('-# user \\*별\\* \\<@1>');
+		expect(line(null, null)).toBeUndefined();
 	});
 
 	it('켜 둔 필터를 이름으로 보여요', () => {
@@ -205,7 +209,7 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(texts).toEqual([
 			'### [테스트 곡](https://example.com/track)',
 			'-# artist 아티스트',
-			'-# user 신청자  headphone 노래방',
+			'-# user 신청자  headphone [노래방](https://discord.com/channels/guild-1/voice-1)',
 			expect.stringContaining('00:30')
 		]);
 	});
@@ -257,8 +261,8 @@ describe('controllerView 라벨·타이틀', () => {
 	});
 
 	it.each([
-		['related_track', '-# sparkle 추천 곡  headphone 노래방'],
-		['chat_tts_clip', '-# 채팅 TTS  headphone 노래방']
+		['related_track', '-# sparkle 추천 곡  headphone [노래방](https://discord.com/channels/guild-1/voice-1)'],
+		['chat_tts_clip', '-# 채팅 TTS  headphone [노래방](https://discord.com/channels/guild-1/voice-1)']
 	])('봇이 넣은 곡(%s)은 신청한 사람 대신 종류를 보여요', (id, line) => {
 		const track = { ...TRACK, requester: { id } };
 		mocks.nowPlaying.mockReturnValue(track);

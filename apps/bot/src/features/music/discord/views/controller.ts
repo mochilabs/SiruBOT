@@ -3,6 +3,7 @@ import {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
+	channelLink,
 	escapeMarkdown,
 	SectionBuilder,
 	StringSelectMenuBuilder,
@@ -85,7 +86,7 @@ export function chapterSelectRow(player: CustomPlayer): ActionRowBuilder<StringS
 
 export interface PlaybackSource {
 	requester: string | null;
-	channel: string | null;
+	channel: { id: string; name: string } | null;
 }
 
 interface ControllerViewProps {
@@ -94,7 +95,7 @@ interface ControllerViewProps {
 	autoplay?: boolean;
 	/** 음악 고정 채널의 패널이에요. 아니면 채팅 사이에 놓이니 작게 그려요. */
 	pinned?: boolean;
-	/** 신청한 사람과 음성 채널의 이름이에요. 멘션은 색 상자가 제목보다 눈에 띄어서 글자로만 써요. */
+	/** 신청한 사람과 음성 채널의 이름이에요. 멘션은 색 상자가 제목보다 눈에 띄어서 쓰지 않고, 채널은 링크로 걸어요. */
 	source?: PlaybackSource;
 	/** 고정 패널과, 실시간 가사를 켠 일반 패널에서 보여요. */
 	lyric?: LyricSlot | null;
@@ -106,7 +107,7 @@ export function controllerView({ player, volume, autoplay = false, pinned = fals
 	const queued = getUserQueuedTracks(player);
 	const upNext = queued.filter((track) => requesterId(track) !== TTS_CLIP_REQUESTER_ID);
 	// 섹션에는 글 칸을 세 개까지만 넣을 수 있어요.
-	const heading = [...trackLines(player, current), sourceLine(current, source)].filter((line) => line !== null).map(textDisplay);
+	const heading = [...trackLines(player, current), sourceLine(current, player.guildId, source)].filter((line) => line !== null).map(textDisplay);
 	if (current?.info.artworkUrl) {
 		container.addSectionComponents(
 			new SectionBuilder().addTextDisplayComponents(...heading).setThumbnailAccessory(createThumbnail(current.info.artworkUrl))
@@ -178,6 +179,8 @@ function withFixedIds<T extends ButtonBuilder | StringSelectMenuBuilder>(row: Ac
 
 /** 남이 쓴 글이라 꾸밈 기호, 링크, 멘션을 글자 그대로 보여줘요. */
 const plain = (text: string) => escapeMarkdown(text, { maskedLink: true }).replaceAll('<', '\\<');
+/** 링크로 걸 이름이라, 링크를 끊는 대괄호도 글자로 둬요. */
+const linkText = (text: string) => escapeMarkdown(text).replace(/[<[\]]/g, '\\$&');
 const lyricLine = (text: string, max: number) => plain(truncateText(text, max));
 
 const LYRIC_NOTICES = { searching: '실시간 가사를 찾고 있어요…', missing: '이 곡은 보여줄 실시간 가사가 없어요.' };
@@ -240,12 +243,14 @@ function chapterButton(player: CustomPlayer): ButtonBuilder | null {
 }
 
 /** 누가 신청했거나 왜 나오는 곡인지, 어느 채널에서 나오는지예요. */
-function sourceLine(current: Track | null, source: PlaybackSource | undefined): string | null {
+function sourceLine(current: Track | null, guildId: string, source: PlaybackSource | undefined): string | null {
 	if (!current) return null;
 	const requester = requesterLabel(current, source?.requester);
 	// 앨범 그림 옆이라 좁아서, 신청한 사람을 쓰고 남은 폭만큼만 채널 이름을 써요.
 	const channelWidth = TEXT_WIDTH.source - textWidth(requester?.name ?? '');
-	const channel = source?.channel && `${emoji('headphone')} ${plain(fitWidth(source.channel, channelWidth))}`;
+	const channel =
+		source?.channel &&
+		`${emoji('headphone')} [${linkText(fitWidth(source.channel.name, channelWidth))}](${channelLink(source.channel.id, guildId)})`;
 	const parts = [requester && [requester.icon, plain(requester.name)].filter(Boolean).join(' '), channel].filter(Boolean);
 	return parts.length > 0 ? `-# ${parts.join(GAP)}` : null;
 }
