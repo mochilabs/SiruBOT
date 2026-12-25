@@ -646,6 +646,18 @@ describe('handleTrackStart (시작 확정과 mixer wiring)', () => {
 		expect(tracks.recordPlay).toHaveBeenCalledWith('g-1', started);
 	});
 
+	it('ISRC로 확인된 곡명과 가수를 받으면 플레이어를 다시 그린다', async () => {
+		const { handler } = makeTrackedHandler();
+		const { tracks, notifier } = stubPlaybackContainer();
+		const player = fullPlayer();
+		tracks.recordPlay.mockResolvedValue({ title: 'Lemon', artist: '米津玄師' } as never);
+
+		await handler.handleTrackStart(player, track('a-enc', 'id-a'), startEvent('a-enc', 'id-a'));
+		await vi.waitFor(() => expect(notifier.updateController).toHaveBeenCalledWith(player));
+
+		expect(player.verifiedNames).toEqual({ identifier: 'id-a', title: 'Lemon', artist: '米津玄師' });
+	});
+
 	it('정지 이후 늦게 도착한 trackStart는 stopByCommand를 해제하지 않는다', async () => {
 		const { handler } = makeTrackedHandler();
 		stubPlaybackContainer();

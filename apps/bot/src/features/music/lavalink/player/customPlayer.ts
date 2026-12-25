@@ -1,6 +1,7 @@
 import { emptyFilterState, type PlayerFilterState } from '@sirubot/utils/audioFilters';
 import { Message } from 'discord.js';
 import { LavalinkManager, Player, PlayerJson, PlayerOptions, Track } from 'lavalink-client';
+import type { TrackNames } from '../../application/recordingLink.ts';
 import { RelatedTrackHistory } from './relatedTrackHistory.ts';
 
 type Chapter = {
@@ -54,6 +55,8 @@ export class CustomPlayer extends Player {
 	public controller: Message | null = null;
 	public chapters: Chapter[] = [];
 	public chaptersTrackIdentifier: string | null = null;
+	/** ISRC로 확인된 곡명과 가수예요. 다른 곡으로 넘어가면 identifier가 달라서 쓰지 않아요. */
+	public verifiedNames: (TrackNames & { identifier: string }) | null = null;
 	public filterState: PlayerFilterState = emptyFilterState();
 	public consecutiveErrors: number = 0;
 	public transitionState: TransitionState = {

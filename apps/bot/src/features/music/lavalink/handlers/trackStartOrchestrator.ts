@@ -5,7 +5,7 @@ import { resolveYouTubeVideoId } from '@sirubot/utils';
 import { queueRelatedUpfront } from '../autoPlayRelated.ts';
 import { isTtsClip, RELATED_TRACK_REQUESTER_ID } from '../requester.ts';
 import { fetchYouTubeChapters } from '../../../../services/dataApiClient.ts';
-import { formatRecordError } from '../../application/trackService.ts';
+import { recordPlay } from './mixerHandlers.ts';
 import { publishPlayerState } from '../playerStatePublisher.ts';
 import { CustomPlayer } from '../player/customPlayer.ts';
 import { isSameEncodedTrack, normalizeTrackEncoded, syncQueueToNowPlaying } from './playbackWatchdog.ts';
@@ -64,9 +64,7 @@ export class TrackStartOrchestrator {
 		if (startedTrack && !startedTrack.info.isStream && !isTtsClip(startedTrack) && startedKey !== player.transitionState.lastRecordedKey) {
 			player.transitionState.lastRecordedKey = startedKey;
 			this.logger.trace(`Ensuring track and increasing plays: ${startedTrack.info.title} by ${startedTrack.info.author}`);
-			void this.deps.trackService.recordPlay(player.guildId, startedTrack).catch((error) => {
-				this.logger.error(`Failed to record track history: ${formatRecordError(error)}`);
-			});
+			recordPlay(this.deps, player, startedTrack);
 		}
 
 		const mixerWiring = this.runMixerWiring(player, startedTrack);
