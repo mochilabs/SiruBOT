@@ -106,7 +106,7 @@ function SearchResultRow({
 						href={track.uri}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="line-clamp-1 text-sm font-semibold text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
+						className="line-clamp-1 py-0.5 text-sm font-semibold text-foreground hover:text-primary-text hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-colors duration-fast"
 					>
 						{track.title}
 					</a>

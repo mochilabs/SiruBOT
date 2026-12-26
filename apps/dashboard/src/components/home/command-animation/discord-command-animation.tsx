@@ -249,7 +249,7 @@ export function DiscordCommandAnimation({
         >
           <div>
             <div className="flex h-11 shrink-0 items-center gap-2 border-b border-discord-btn-active px-3.5">
-              <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-control text-3xs font-bold text-primary-control-text">
+              <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-control text-2xs font-bold text-primary-control-text">
                 {SERVER_NAME.slice(0, 1)}
               </span>
               <span className="truncate text-xs font-bold text-discord-text">{SERVER_NAME}</span>
@@ -303,7 +303,7 @@ export function DiscordCommandAnimation({
                           <Image src={BOT_AVATAR} alt="" fill loading="eager" className="object-cover" sizes="16px" />
                         </span>
                         <span className="truncate font-medium text-discord-text">시루</span>
-                        <span className="ml-auto rounded-sm bg-discord-primary px-1 py-px text-3xs font-bold text-white">
+                        <span className="ml-auto rounded-sm bg-discord-primary px-1 py-px text-2xs font-bold text-white">
                           앱
                         </span>
                       </div>

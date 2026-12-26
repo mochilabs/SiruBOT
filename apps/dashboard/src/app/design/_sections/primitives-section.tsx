@@ -137,7 +137,7 @@ export function PrimitivesSection() {
 					<Input placeholder="텍스트 입력" className="max-w-xs" />
 					<Input placeholder="비활성화" disabled className="max-w-xs" />
 					<Input defaultValue="잘못된 값" aria-invalid className="max-w-xs" />
-					<Textarea placeholder="여러 줄 입력" className="max-w-md" />
+					<Textarea aria-label="여러 줄 입력 예시" placeholder="여러 줄 입력" className="max-w-md" />
 				</ShowcaseRow>
 
 				<ShowcaseRow label="ColorPicker" block>
