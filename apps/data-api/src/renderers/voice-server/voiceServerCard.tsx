@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react';
-import { CARD_FONT, RADIUS, themedTokens, W, type CardTokens } from '@sirubot/cards';
+import { CARD_FONT, W } from '@sirubot/cards';
 import type { VoiceServerCardInput } from '@sirubot/utils/dataApiContract';
-import { THEME_PRESET_DEFAULT, THEME_PRESET_HEX, normalizeThemePreset } from '@sirubot/utils/guildSettingsContract';
+import { THEME_PRESET_HEX, normalizeThemePreset } from '@sirubot/utils/guildSettingsContract';
 import { Box, renderCardPng } from '../shared/takumiKit.tsx';
 
 /** 휴대폰에서는 절반도 안 되는 폭으로 줄어서, 글자를 크게 잡아요. */
 export const VOICE_SERVER_CARD_WIDTH = 760;
-const PAD = 12;
 const AXIS_WIDTH = 80;
-const PANEL_PAD = 22;
-const PLOT = { width: VOICE_SERVER_CARD_WIDTH - (PAD + PANEL_PAD) * 2 - AXIS_WIDTH, height: 120 };
+const PLOT = { width: VOICE_SERVER_CARD_WIDTH - AXIS_WIDTH, height: 130 };
+// 배경이 투명해서, 밝은 테마의 메시지 위에서도 보이는 색과 그림자를 써요.
+const TEXT = '#f2f3f5';
+const MUTED = '#949ba4';
+const GRID = 'rgba(148, 155, 164, 0.35)';
+const SHADOW = Array.from({ length: 3 }, () => '0 0 4px rgba(0, 0, 0, 0.9)').join(', ');
 /** 끝점과 선이 위아래에서 잘리지 않게 두는 여유예요. */
 const INSET = 10;
 
@@ -49,10 +52,10 @@ interface ChartProps {
 	points: ChartPoint[];
 	/** 값이 아주 작을 때도 이만큼은 축에 담아서, 작은 흔들림이 크게 보이지 않게 해요. */
 	floor: number;
-	tokens: CardTokens;
+	accent: string;
 }
 
-function Chart({ title, unit, points, floor, tokens: t }: ChartProps): ReactNode {
+function Chart({ title, unit, points, floor, accent }: ChartProps): ReactNode {
 	const runs = segments(points);
 	const values = runs.flat().map(({ value }) => value);
 	const top = niceMax(Math.max(0, ...values), floor);
@@ -61,39 +64,39 @@ function Chart({ title, unit, points, floor, tokens: t }: ChartProps): ReactNode
 	const x = (at: number) => INSET + ((at - from) / (to - from)) * (PLOT.width - INSET * 2);
 	const y = (value: number) => PLOT.height - INSET - (value / top) * (PLOT.height - INSET * 2);
 	const now = points.at(-1)!.value;
-	const axisText = { fontSize: 24, color: t.mutedForeground } as const;
+	const axisText = { fontSize: 24, color: MUTED } as const;
 
 	return (
-		<Box style={{ flexDirection: 'column', background: t.surface1, borderRadius: RADIUS.control, padding: `20px ${PANEL_PAD}px 14px` }}>
+		<Box style={{ flexDirection: 'column' }}>
 			<Box style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-				<Box style={{ fontSize: 26, fontWeight: W.semibold, color: t.mutedForeground }}>{title}</Box>
-				<Box style={{ fontSize: 34, fontWeight: W.bold, color: t.foreground }}>
+				<Box style={{ fontSize: 26, fontWeight: W.semibold, color: MUTED }}>{title}</Box>
+				<Box style={{ fontSize: 36, fontWeight: W.bold, color: TEXT, textShadow: SHADOW }}>
 					{now === null ? '연결 끊김' : `${now.toLocaleString('ko-KR')}${unit}`}
 				</Box>
 			</Box>
 			<Box style={{ alignItems: 'stretch' }}>
 				<svg width={PLOT.width} height={PLOT.height} viewBox={`0 0 ${PLOT.width} ${PLOT.height}`} fill="none">
 					{[0, top].map((value) => (
-						<path key={value} d={`M0 ${y(value)}H${PLOT.width}`} stroke={t.border} strokeWidth={2} />
+						<path key={value} d={`M0 ${y(value)}H${PLOT.width}`} stroke={GRID} strokeWidth={2} />
 					))}
 					{runs.map((run) => {
 						const line = run
 							.map(({ at, value }, index) => `${index === 0 ? 'M' : 'L'}${x(at).toFixed(1)} ${y(value).toFixed(1)}`)
 							.join('');
 						return run.length === 1 ? (
-							<circle key={run[0]!.at} cx={x(run[0]!.at)} cy={y(run[0]!.value)} r={4} fill={t.brand} />
+							<circle key={run[0]!.at} cx={x(run[0]!.at)} cy={y(run[0]!.value)} r={4} fill={accent} />
 						) : (
 							<g key={run[0]!.at}>
 								<path
 									d={`${line}L${x(run.at(-1)!.at).toFixed(1)} ${y(0)}L${x(run[0]!.at).toFixed(1)} ${y(0)}Z`}
-									fill={t.brand}
-									fillOpacity={0.12}
+									fill={accent}
+									fillOpacity={0.16}
 								/>
-								<path d={line} stroke={t.brand} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
+								<path d={line} stroke={accent} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
 							</g>
 						);
 					})}
-					{now !== null && <circle cx={x(to)} cy={y(now)} r={8} fill={t.brand} stroke={t.surface1} strokeWidth={4} />}
+					{now !== null && <circle cx={x(to)} cy={y(now)} r={8} fill={accent} />}
 				</svg>
 				<Box style={{ flexDirection: 'column', justifyContent: 'space-between', width: AXIS_WIDTH, paddingLeft: 10, ...axisText }}>
 					<Box>{top.toLocaleString('ko-KR')}</Box>
@@ -109,21 +112,20 @@ function Chart({ title, unit, points, floor, tokens: t }: ChartProps): ReactNode
 }
 
 export function renderVoiceServerCard({ themePreset, samples }: VoiceServerCardInput): Promise<Buffer> {
-	const tokens = themedTokens(THEME_PRESET_HEX[normalizeThemePreset(themePreset)], THEME_PRESET_HEX[THEME_PRESET_DEFAULT]);
+	const accent = THEME_PRESET_HEX[normalizeThemePreset(themePreset)];
 	const pick = (key: 'pingMs' | 'playing') => samples.map((sample) => ({ at: sample.at, value: sample[key] }));
 	return renderCardPng(
 		<Box
 			style={{
 				width: VOICE_SERVER_CARD_WIDTH,
 				flexDirection: 'column',
-				gap: 12,
-				padding: PAD,
-				background: tokens.background,
+				gap: 26,
+				padding: '4px 0',
 				fontFamily: CARD_FONT
 			}}
 		>
-			<Chart title="응답 속도" unit="ms" points={pick('pingMs')} floor={50} tokens={tokens} />
-			<Chart title="재생 중인 서버" unit="곳" points={pick('playing')} floor={5} tokens={tokens} />
+			<Chart title="응답 속도" unit="ms" points={pick('pingMs')} floor={50} accent={accent} />
+			<Chart title="재생 중인 서버" unit="곳" points={pick('playing')} floor={5} accent={accent} />
 		</Box>,
 		{ width: VOICE_SERVER_CARD_WIDTH }
 	);
