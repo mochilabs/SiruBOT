@@ -1,0 +1,231 @@
+import { randomUUID } from 'node:crypto';
+import { emoji } from '@sirubot/utils';
+import { container, UserError } from '@sapphire/framework';
+import { MessageFlags, type ButtonInteraction, type MessageComponentInteraction, type ModalBuilder, type RepliableInteraction } from 'discord.js';
+import { AppError, stripCustomEmoji } from '../../../../lib/appError.ts';
+import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
+import { expiredScreen } from '../../../../lib/expiredScreen.ts';
+import { notice } from '../../../../lib/notice.ts';
+import { assertSafeMusicQuery } from '../../application/queryGuard.ts';
+import { libraryId } from '../customIds.ts';
+import {
+	libraryPageCount,
+	playlistAddModal,
+	playlistCreateInput,
+	playlistCreateModal,
+	playlistImportFeedback,
+	playlistImportModal,
+	playlistLibraryView,
+	type LibraryState
+} from '../views/playlist.ts';
+import { FAVORITES_PLAYLIST_NAME } from '../../application/playlistService.ts';
+import { savedPlaylistQuery } from '../utils/autocomplete.ts';
+import { playlistErrorMessage } from '../utils/playlistError.ts';
+import { requestPlay } from '../utils/playRequest.ts';
+import { truncateText } from '../../../../lib/text.ts';
+import { josa } from '../../../../lib/josa.ts';
+
+async function addPlaylistQuery(userId: string, name: string, query: string): Promise<string> {
+	assertSafeMusicQuery(query);
+	const node = container.audio.nodeManager.leastUsedNodes('players')[0];
+	if (!node) {
+		throw new UserError({
+			identifier: 'playlist_search_unavailable',
+			message: `${emoji('error')} 지금 음악을 검색할 수 없어요. 잠시 후 다시 추가해 주세요.`,
+			context: { ephemeral: true }
+		});
+	}
+	const result = await node.search({ query, source: 'ytsearch' }, { id: userId });
+	const track = result.tracks[0];
+	if (!track) {
+		throw new UserError({
+			identifier: 'playlist_search_empty',
+			message: `${emoji('error')} 곡을 찾지 못했어요. 제목이나 주소를 확인해 주세요.`,
+			context: { ephemeral: true }
+		});
+	}
+	await container.playlistService.addTrack(userId, name, track);
+	return `**${track.info.title.slice(0, 100)}**${josa(track.info.title.slice(0, 100), '을/를')} 추가했어요.`;
+}
+
+async function addCurrentTrack(guildId: string, userId: string, name: string): Promise<string> {
+	const current = container.audio.getPlayer(guildId)?.queue.current;
+	if (!current) throw new AppError('not_found', '지금 나오는 곡이 없어요. 곡 제목이나 주소를 써 주세요.');
+	await container.playlistService.addTrack(userId, name, current);
+	const title = truncateText(current.info.title, 100);
+	return `**${title}**${josa(title, '을/를')} 추가했어요.`;
+}
+
+/** `deferReply`나 `deferUpdate`를 마친 상호작용의 답장에 내 보관함을 열어요. */
+export async function openPlaylistPanel(interaction: RepliableInteraction<'cached'>) {
+	await container.playlistService.getOrCreateFavoritesPlaylist(interaction.user.id);
+	let playlists: Awaited<ReturnType<typeof container.playlistService.getUserPlaylists>> = [];
+	let state: LibraryState = { kind: 'list', page: 0 };
+
+	const id = randomUUID();
+	const decodeOwn = (customId: string) => {
+		const decoded = libraryId.decode(customId);
+		return decoded &&
+			decoded.action !== 'form' &&
+			decoded.action !== 'formValue' &&
+			decoded.action !== 'formDescription' &&
+			decoded.sessionId === id
+			? decoded
+			: null;
+	};
+
+	let busy = false;
+
+	async function render(feedback = '') {
+		playlists = await container.playlistService.getUserPlaylists(interaction.user.id);
+		let detail = null;
+		if (state.kind !== 'list') {
+			const selectedId = state.playlistId;
+			const selected = playlists.find((playlist) => playlist.id === selectedId);
+			if (selected) {
+				detail = await container.playlistService.getPlaylistTracks(interaction.user.id, selected.name);
+				if (detail.playlist.id !== selectedId) throw new AppError('conflict', '목록이 바뀌었어요. 다시 열어 주세요.');
+			} else {
+				state = { kind: 'list', page: 0 };
+			}
+		}
+		const count = state.kind === 'list' ? playlists.length : (detail?.tracks.length ?? 0);
+		state.page = Math.min(state.page, libraryPageCount(state, count) - 1);
+		return playlistLibraryView(id, state, playlists, detail, feedback);
+	}
+
+	const show = async (feedback = '') =>
+		interaction.editReply({ components: [await render(feedback)], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
+	const message = await show();
+
+	async function askForm(button: ButtonInteraction<'cached'>, buildModal: (formId: string) => ModalBuilder) {
+		const formId = libraryId.encode('form', { formId: randomUUID() });
+		await button.showModal(buildModal(formId));
+		const submitted = await button
+			.awaitModalSubmit({ time: 120_000, filter: (submission) => submission.user.id === interaction.user.id && submission.customId === formId })
+			.catch(() => null);
+		await submitted?.deferUpdate();
+		return submitted;
+	}
+
+	async function handleImport(button: ButtonInteraction<'cached'>, session: ComponentSession, playlistId?: string) {
+		const submitted = await askForm(button, (formId) => playlistImportModal(formId, playlistId !== undefined));
+		if (!submitted) return;
+		let outcome: string;
+		try {
+			if (!session.settled) await show(`${emoji('hourglass')} 플레이리스트를 가져오고 있어요. 곡이 많으면 조금 걸려요.`).catch(() => null);
+			const link = submitted.fields.getTextInputValue(libraryId.encode('formValue'));
+			const result = await container.playlistImport.importLink({ userId: interaction.user.id, link, ...(playlistId ? { playlistId } : {}) });
+			state = { kind: 'tracks', playlistId: result.playlistId, page: 0 };
+			outcome = playlistImportFeedback(result);
+		} catch (error) {
+			const message = playlistErrorMessage(error, '플레이리스트를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.');
+			outcome = `${emoji('error')} ${stripCustomEmoji(message)}`;
+		}
+		// The panel can close or disappear while a long import runs, so the outcome then goes out as its own message.
+		const shown = !session.settled && (await show(outcome).catch(() => null));
+		if (!shown) await submitted.followUp({ components: [notice(outcome)], flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] });
+	}
+
+	async function handleModal(button: ButtonInteraction<'cached'>, session: ComponentSession, create: boolean, playlistId?: string) {
+		const submitted = await askForm(button, create ? playlistCreateModal : playlistAddModal);
+		if (!submitted) return;
+		try {
+			if (session.settled) throw new AppError('conflict', '시간이 지나 보관함을 닫았어요. 다시 열고 저장해 주세요.');
+			let feedback: string;
+			if (create) {
+				const { name, description } = playlistCreateInput(submitted);
+				const playlist = await container.playlistService.createPlaylist(interaction.user.id, name, description);
+				state = { kind: 'tracks', playlistId: playlist.id, page: 0 };
+				feedback = '플레이리스트를 만들었어요. 곡 추가 버튼으로 첫 곡을 담아 보세요.';
+			} else {
+				const playlist = playlistId ? await container.playlistService.getPlaylistById(interaction.user.id, playlistId) : null;
+				if (!playlist) throw new AppError('not_found', '플레이리스트가 삭제됐어요. 목록을 다시 열어 주세요.');
+				const query = submitted.fields.getTextInputValue(libraryId.encode('formValue')).trim();
+				feedback = query
+					? await addPlaylistQuery(interaction.user.id, playlist.name, query)
+					: await addCurrentTrack(interaction.guildId, interaction.user.id, playlist.name);
+			}
+			await show(`${emoji('success')} ${feedback}`);
+		} catch (error) {
+			const message = playlistErrorMessage(error, '저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+			if (session.settled) {
+				await submitted.followUp({ components: [notice(message)], flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] });
+			} else await show(`${emoji('error')} ${stripCustomEmoji(message)}`);
+		}
+	}
+
+	const onCollect = async (component: MessageComponentInteraction, session: ComponentSession) => {
+		if (!component.inCachedGuild()) return;
+		if (busy || session.settled) {
+			await component.reply({
+				components: [notice(`${emoji('error')} 이전 요청을 처리 중이에요. 잠시 후 다시 선택해 주세요.`)],
+				flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+			});
+			return;
+		}
+		busy = true;
+		try {
+			const action = decodeOwn(component.customId)?.action;
+			if ((action === 'create' || action === 'add') && component.isButton()) {
+				await handleModal(component, session, action === 'create', state.kind === 'list' ? undefined : state.playlistId);
+				return;
+			}
+			if (action === 'import' && component.isButton()) {
+				await handleImport(component, session, state.kind === 'list' ? undefined : state.playlistId);
+				return;
+			}
+			if (action === 'play' && state.kind !== 'list') {
+				await requestPlay(component as ButtonInteraction<'cached'>, { query: savedPlaylistQuery(state.playlistId) });
+				return;
+			}
+			await component.deferUpdate();
+			let feedback = '';
+			if (action === 'home') state = { kind: 'list', page: 0 };
+			else if (action === 'prev') state.page = Math.max(0, state.page - 1);
+			else if (action === 'next') state.page++;
+			else if (action === 'open' && component.isStringSelectMenu()) state = { kind: 'tracks', playlistId: component.values[0]!, page: 0 };
+			else if (state.kind !== 'list') {
+				const playlist = await container.playlistService.getPlaylistById(interaction.user.id, state.playlistId);
+				if (!playlist) {
+					state = { kind: 'list', page: 0 };
+					feedback = `${emoji('info')} 이미 지운 목록이에요.`;
+				} else if (action === 'remove' && component.isStringSelectMenu()) {
+					state = { kind: 'remove', playlistId: playlist.id, page: state.page, entryId: component.values[0]! };
+				} else if (action === 'delete' && playlist.name !== FAVORITES_PLAYLIST_NAME) {
+					state = { kind: 'delete', playlistId: playlist.id, page: state.page };
+				} else if (action === 'cancel') {
+					state = { kind: 'tracks', playlistId: playlist.id, page: state.page };
+				} else if (action === 'confirm' && state.kind === 'delete' && playlist.name !== FAVORITES_PLAYLIST_NAME) {
+					const deleted = await container.playlistService.deleteById(interaction.user.id, playlist.id);
+					state = { kind: 'list', page: 0 };
+					feedback = deleted ? `${emoji('trash')} 플레이리스트를 지웠어요.` : `${emoji('info')} 이미 지운 목록이에요.`;
+				} else if (action === 'confirm' && state.kind === 'remove') {
+					const removed = await container.playlistService.removeEntryById(interaction.user.id, playlist.id, state.entryId);
+					state = { kind: 'tracks', playlistId: playlist.id, page: state.page };
+					feedback = removed ? `${emoji('trash')} 고른 곡을 목록에서 뺐어요.` : `${emoji('info')} 이미 빠진 곡이에요.`;
+				}
+			}
+			if (!session.settled) await show(feedback);
+		} catch (error) {
+			const feedback = stripCustomEmoji(playlistErrorMessage(error, '처리하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+			if (!session.settled) await show(`${emoji('error')} ${feedback}`).catch(() => undefined);
+		} finally {
+			busy = false;
+		}
+	};
+
+	createComponentSession(message, {
+		owner: {
+			userId: interaction.user.id,
+			accept: (component) => decodeOwn(component.customId) !== null
+		},
+		time: 10 * 60_000,
+		idle: 3 * 60_000,
+		onCollect,
+		logger: container.logger,
+		onTimeout: async () => {
+			await interaction.editReply({ components: [expiredScreen('library')], flags: [MessageFlags.IsComponentsV2] }).catch(() => undefined);
+		}
+	});
+}

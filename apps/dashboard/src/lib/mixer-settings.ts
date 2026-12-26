@@ -1,0 +1,11 @@
+import { MIXER_SETTING_KEYS } from "@sirubot/utils/guildSettingsContract";
+
+type MixerTogglePatch = { crossfadeEnabled?: boolean; automixEnabled?: boolean };
+
+export function normalizeMixerToggles<T extends MixerTogglePatch>(patch: T): T & MixerTogglePatch {
+  if (patch.crossfadeEnabled === false) return { ...patch, automixEnabled: false };
+  if (patch.automixEnabled === true) return { ...patch, crossfadeEnabled: true };
+  return patch;
+}
+
+export { MIXER_SETTING_KEYS };

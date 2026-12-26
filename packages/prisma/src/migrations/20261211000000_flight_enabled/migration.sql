@@ -1,0 +1,1 @@
+ALTER TABLE "Guild" ADD COLUMN "flightEnabled" BOOLEAN NOT NULL DEFAULT false;

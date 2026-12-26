@@ -1,6 +1,9 @@
-export default function Container({ children }: { children: React.ReactNode }) {
+import { cn } from "@/lib/utils";
+
+// appShell: from expanded up the page fills the window edge to edge (its own sidebar holds the site chrome).
+export default function Container({ children, className, wide, appShell }: { children: React.ReactNode; className?: string; wide?: boolean; appShell?: boolean }) {
     return (
-        <main className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-16 lg:pt-24 pb-16 min-h-[100vh]">
+        <main className={cn("mx-auto w-full max-w-7xl px-(--page-margin) pt-0 pb-16 sm:pt-8 min-h-[calc(100svh-var(--navbar-h))]", wide && !appShell && "xlarge:max-w-(--page-max-xl)", appShell && "expanded:max-w-none expanded:px-0 expanded:pt-0 expanded:pb-0 expanded:min-h-svh", className)}>
             {children}
         </main>
     )

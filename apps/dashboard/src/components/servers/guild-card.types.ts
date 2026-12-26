@@ -7,5 +7,8 @@ export interface EnrichedGuild extends DiscordGuild {
 
 export interface GuildCardProps {
 	guild: EnrichedGuild;
-	inviteUrl: string | null;
+}
+
+export interface InviteRowProps {
+	guild: EnrichedGuild;
 }
