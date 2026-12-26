@@ -1,5 +1,5 @@
 import { addSeparator, createContainer, createThumbnail, emoji, emojiProgressBar, formatTime, removeEmojis, volumeToEmoji } from '@sirubot/utils';
-import { splitNames } from '@sirubot/utils/trackNames';
+import { isLongVideo, splitNames } from '@sirubot/utils/trackNames';
 import {
 	ActionRowBuilder,
 	ButtonBuilder,
@@ -27,7 +27,7 @@ import type { LyricSlot } from '../../lavalink/player/lyricCues.ts';
 import { nowPlayingTrack } from '../../lavalink/player/nowPlaying.ts';
 import { chapterPickValue, currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { webPlayerUrl } from '../../../../lib/dashboardLink.ts';
-import { fitName, fitWidth, lineNumber, textWidth, truncateText } from '../../../../lib/text.ts';
+import { fitName, fitWidth, fitWithDots, lineNumber, textWidth, truncateText } from '../../../../lib/text.ts';
 
 const MAX_TRACK_URL_LENGTH = 70;
 
@@ -35,7 +35,10 @@ const MAX_TRACK_URL_LENGTH = 70;
 const GAP = '  ';
 
 /** 휴대폰에서 제목은 두 줄, 나머지는 한 줄에 들어가는 폭이에요. nextToButton은 오른쪽에 대기열 버튼이 있을 때예요. */
-const TEXT_WIDTH = { title: 46, artist: 24, source: 20, requester: 14, next: 30, nextToButton: 24, node: 10 };
+const TEXT_WIDTH = { title: 46, artist: 24, source: 20, requester: 14, next: 30, nextToButton: 24, chapter: 26, node: 10 };
+
+/** 긴 영상은 나누지 않은 원래 제목이라, 무슨 영상인지 알아볼 만큼 넉넉히 보여줘요. */
+const LONG_VIDEO_TITLE_WIDTH = 50;
 
 const CARD_UP_NEXT_LIMIT = 3;
 
@@ -56,6 +59,12 @@ export function chapterWindow(total: number, currentIndex: number | null): { sta
 	return { start, end: start + CHAPTER_OPTION_LIMIT };
 }
 
+const chapterSpan = ({ start, end }: CustomPlayer['chapters'][number]) => `${formatTime(start / 1000)} ~ ${formatTime(end / 1000)}`;
+
+/** 메뉴의 안내 글은 넘치면 뒤가 잘려서, 이름을 줄여 시간이 보이게 해요. */
+const currentChapterLabel = (chapter: CustomPlayer['chapters'][number]) =>
+	`${fitWithDots(chapter.name || '이름 없는 챕터', TEXT_WIDTH.chapter)} (${chapterSpan(chapter)})`;
+
 /**
  * 챕터 셀렉트 메뉴. 현재 챕터는 기본 선택값이 아니라 placeholder로 보여줘요 —
  * 기본 선택된 옵션은 다시 고를 수 없어서, 그러면 지금 챕터를 처음부터 다시 듣기가 막혀요.
@@ -69,14 +78,14 @@ export function chapterSelectRow(player: CustomPlayer): ActionRowBuilder<StringS
 		const index = start + offset;
 		return new StringSelectMenuOptionBuilder()
 			.setLabel(truncateText(`${index + 1}. ${chapter.name || '이름 없는 챕터'}`, 100))
-			.setDescription(`${formatTime(chapter.start / 1000)} ~ ${formatTime(chapter.end / 1000)}`)
+			.setDescription(chapterSpan(chapter))
 			.setValue(chapterPickValue(index, chapter.start, player.chaptersTrackIdentifier));
 	});
 	const hidden = chapters.length - (end - start);
 	const placeholder =
 		currentIndex === null
 			? `챕터로 이동 (${chapters.length}개)`
-			: `현재 ${currentIndex + 1}/${chapters.length}: ${chapters[currentIndex]!.name}${hidden > 0 ? ` (근처 ${end - start}개만 보여요)` : ''}`;
+			: `▸ ${currentIndex + 1}/${chapters.length}: ${currentChapterLabel(chapters[currentIndex]!)}${hidden > 0 ? ` (근처 ${end - start}개만 보여요)` : ''}`;
 	const menu = new StringSelectMenuBuilder()
 		.setCustomId(controllerId.encode('chapterPick'))
 		.setPlaceholder(truncateText(placeholder, 150))
@@ -297,7 +306,7 @@ function sourceLine(current: Track | null, guildId: string, source: PlaybackSour
 const upNextHeading = () => `-# ${emoji('up_next')} **다음 곡**`;
 
 function upNextText(tracks: readonly Track[], start = 0): string {
-	const lines = tracks.map((track, index) => `-# ${lineNumber(start + index + 1)} ${fitWidth(shownTitle(track), TEXT_WIDTH.nextToButton)}`);
+	const lines = tracks.map((track, index) => `-# ${lineNumber(start + index + 1)} ${fittedTitle(track, TEXT_WIDTH.nextToButton)}`);
 	return [upNextHeading(), ...lines].join('\n');
 }
 
@@ -307,23 +316,23 @@ const trackLength = (track: Track) => (track.info.isStream ? '라이브' : forma
 function nextRecommendedText(player: CustomPlayer, { nextToButton = false } = {}): string | null {
 	const next = player.queue.tracks.find((track) => requesterId(track) === RELATED_TRACK_REQUESTER_ID) as Track | undefined;
 	if (!next) return null;
-	const name = nextToButton
-		? fitWidth(shownTitle(next), TEXT_WIDTH.nextToButton)
-		: `${fitWidth(shownTitle(next), TEXT_WIDTH.next)} (${trackLength(next)})`;
-	return `-# ${emoji('sparkle')} **다음 추천 곡**\n-# ${name}`;
+	const name = nextToButton ? fittedTitle(next, TEXT_WIDTH.nextToButton) : `${fittedTitle(next, TEXT_WIDTH.next)} (${trackLength(next)})`;
+	return `-# ${emoji('sparkle')} **다음 추천 곡**${GAP}${name}`;
 }
 
 function trackLines(player: CustomPlayer, track: Track | null): string[] {
 	if (!track) return ['### 재생 중인 곡이 없어요'];
 	// 음반 정보로 확인된 이름, 영상 제목에서 꺼낸 이름, 채널 이름 순서로 믿어요.
 	const names = player.verifiedNames?.identifier === track.info.identifier ? player.verifiedNames : splitNames(track.info);
-	const title = fitWidth(removeEmojis(names.title), TEXT_WIDTH.title);
+	const title = fittedTitle(track, TEXT_WIDTH.title, names.title);
 	const artist = names.artist ? `-# ${emoji('artist')} ${plain(fitName(names.artist, TEXT_WIDTH.artist))}` : null;
 	const linkable = track.info.uri && track.info.uri.length <= MAX_TRACK_URL_LENGTH;
 	return [`### ${linkable ? `[${title}](${track.info.uri})` : title}`, artist].filter((line) => line !== null);
 }
 
 const shownTitle = (track: Track) => removeEmojis(splitNames(track.info).title);
+const fittedTitle = (track: Track, maxWidth: number, title = splitNames(track.info).title) =>
+	isLongVideo(track.info) ? fitWithDots(removeEmojis(title), LONG_VIDEO_TITLE_WIDTH) : fitWidth(removeEmojis(title), maxWidth);
 
 const requesterId = (track: { requester?: unknown }) => (track.requester as { id?: string } | undefined)?.id;
 

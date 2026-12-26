@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitNames } from './trackNames.ts';
+import { isLongVideo, splitNames } from './trackNames.ts';
 
 const youtube = (title: string, author = '채널') => splitNames({ title, author, sourceName: 'youtube' });
 type Case = [title: string, author: string, song: string, artist: string | null];
@@ -110,6 +110,24 @@ describe('splitNames', () => {
 			['★★★ --- !!!', '밴드', '★★★ --- !!!', '밴드'],
 			['[PLAYLIST] 노동요 모음 | 1시간', '플리', '[PLAYLIST] 노동요 모음 | 1시간', '플리']
 		]);
+	});
+
+	it('20분이 넘는 영상과 라이브는 나누지 않고 원래 제목을 써요', () => {
+		const title = 'Lofi Hip Hop Mix - Beats to Relax/Study to [24/7]';
+		const video = { title, author: 'Lofi Girl', sourceName: 'youtube' };
+		const whole = { title, artist: 'Lofi Girl' };
+		expect(splitNames({ ...video, duration: 3 * 60 * 60_000 })).toEqual(whole);
+		expect(splitNames({ ...video, duration: 0, isStream: true })).toEqual(whole);
+		expect(isLongVideo({ duration: 20 * 60_000 })).toBe(false);
+		expect(isLongVideo({ duration: 20 * 60_000 + 1 })).toBe(true);
+	});
+
+	it('제목이 길어도 영상이 짧으면 가수를 나눠요', () => {
+		const title = 'YAO - ありふれた世界の果てに (feat. Awich, CHICO CARLITO, ONE OK ROCK & Paledusk) [Official Music Video]';
+		expect(splitNames({ title, author: 'YAO', sourceName: 'youtube', duration: 11 * 60_000 })).toEqual({
+			title: 'ありふれた世界の果てに (feat. Awich, CHICO CARLITO, ONE OK ROCK & Paledusk)',
+			artist: 'YAO'
+		});
 	});
 
 	it('다른 서비스와 유튜브 Topic 채널은 이미 나뉘어 있어서 건드리지 않아요', () => {
