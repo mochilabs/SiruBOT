@@ -22,6 +22,7 @@ export class CachedPlayerSaver extends PendingWriteStore {
 	}
 
 	public async set(player: CustomPlayer): Promise<void> {
+		if (player.restoring) return;
 		this.logger.trace(`Setting player for guild ${player.guildId}`);
 		await this.writeRaw(player.guildId, this.stringify(player));
 	}

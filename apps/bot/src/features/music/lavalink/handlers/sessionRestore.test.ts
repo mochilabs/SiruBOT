@@ -9,6 +9,7 @@ import { CustomPlayer } from '../player/customPlayer.ts';
 import { RawEvent } from '../../discord/listeners/raw.ts';
 import { SessionRestoreEngine } from './sessionRestore.ts';
 import { NodeHandler } from './nodeHandler.ts';
+import { PlayerHandler } from './playerHandler.ts';
 
 const BOT_ID = '123456789012345678';
 const GUILD_ID = '123456789012345679';
@@ -73,6 +74,7 @@ function setup(destroyPlayer = true) {
 	const node = manager.nodeManager.nodes.get('main');
 	if (!node) throw new Error('Missing test node');
 	node.sessionId = 'fresh-session';
+	vi.spyOn(node, 'fetchStats').mockResolvedValue({ uptime: 0 } as never);
 	const updatePlayer = vi.spyOn(node, 'updatePlayer').mockResolvedValue({
 		guildId: GUILD_ID,
 		volume: 100,
@@ -553,5 +555,89 @@ describe('resume of a saved player after a bot restart', () => {
 			destroyed: 1,
 			discarded: 1
 		});
+	});
+});
+
+describe('position of a fresh restore', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.useRealTimers();
+	});
+
+	function arrange() {
+		const env = setup();
+		env.queueStore.set(GUILD_ID, { current: track('current'), tracks: [], previous: [] });
+		let record: any = { ...env.saved, lastPosition: 25_000, lastPositionChange: Date.now(), savedAt: Date.now() };
+		Object.assign(container, {
+			redisStore: {
+				getPlayerSaver: () => ({
+					set: async (player: CustomPlayer) => {
+						if (!player.restoring) record = { ...player.toJSON(), savedAt: Date.now() };
+					},
+					get: async () => record,
+					delete: async () => void (record = null)
+				})
+			},
+			guildService: { getGuild: async () => ({ volume: 100, repeat: 'off' }) }
+		});
+		vi.spyOn(env.node, 'request').mockResolvedValue({} as never);
+		new PlayerHandler(container as never, env.manager);
+		return { ...env, restoreIt: () => env.engine.restoreFreshPlayer(env.node, GUILD_ID, record), record: () => record };
+	}
+
+	it('keeps the saved record when play() fails', async () => {
+		const { restoreIt, record, updatePlayer } = arrange();
+		updatePlayer.mockImplementation(async (data: any) => {
+			if (data.playerOptions?.track) throw new Error('node died');
+			return {} as never;
+		});
+
+		await expect(restoreIt()).rejects.toThrow('node died');
+		await new Promise((resolve) => setImmediate(resolve));
+
+		expect(record().lastPosition).toBe(25_000);
+	});
+
+	it('arms the restored position for trackStart and saves again', async () => {
+		const { restoreIt, manager } = arrange();
+
+		await restoreIt();
+
+		const player = manager.getPlayer(GUILD_ID)!;
+		expect(player.restoring).toBe(false);
+		expect(player.mixerRuntime.armedStart).toEqual({ encoded: 'encoded-current', startMs: 25_000 });
+	});
+
+	it.each([
+		['the server played on', -600_000, false, 30_000],
+		['the server restarted since the save', -1_000, false, 10_000],
+		['the server uptime is unknown', undefined, false, 10_000],
+		['the player was paused', -600_000, true, 10_000]
+	])('estimates when %s', (_name, startedOffset, paused, expected) => {
+		vi.useFakeTimers({ now: 1_000_000 });
+		const { engine } = setup();
+
+		const position = engine.estimatePosition(
+			{ lastPosition: 10_000, lastPositionChange: Date.now() - 20_000, paused },
+			startedOffset === undefined ? undefined : Date.now() + startedOffset
+		);
+
+		expect(position).toBe(expected);
+	});
+
+	it('stops counting at the resume timeout', () => {
+		vi.useFakeTimers({ now: 1_000_000 });
+		const { engine } = setup();
+
+		expect(engine.estimatePosition({ lastPosition: 0, savedAt: Date.now() - 600_000 }, 0)).toBe(90_000);
+	});
+
+	it('reconnects with the session id the node has now', async () => {
+		const { engine, node } = setup();
+		node.options.sessionId = 'from-boot';
+
+		await engine.saveNodeSession(node);
+
+		expect(node.options.sessionId).toBe('fresh-session');
 	});
 });

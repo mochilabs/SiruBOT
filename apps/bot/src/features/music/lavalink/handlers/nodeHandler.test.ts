@@ -39,26 +39,26 @@ describe('estimatePosition (crash-restore freshness)', () => {
 	it('extrapolates the position by the elapsed time since the last known state', () => {
 		const handler = makeHandler();
 		const saved = { position: 60_000, lastPosition: 60_000, lastPositionChange: NOW - 10_000, savedAt: NOW - 10_000 };
-		expect(handler.sessionRestore.estimatePosition(saved)).toBe(70_000);
+		expect(handler.sessionRestore.estimatePosition(saved, 0)).toBe(70_000);
 	});
 
 	it('prefers lastPosition and lastPositionChange over position/savedAt', () => {
 		const handler = makeHandler();
 		const saved = { position: 1_000, lastPosition: 60_000, lastPositionChange: NOW - 30_000, savedAt: NOW - 600_000 };
-		expect(handler.sessionRestore.estimatePosition(saved)).toBe(90_000);
+		expect(handler.sessionRestore.estimatePosition(saved, 0)).toBe(90_000);
 	});
 
 	it('clamps a saved timestamp in the future back to the base position', () => {
 		const handler = makeHandler();
 		const saved = { position: 60_000, lastPosition: 60_000, lastPositionChange: NOW + 5_000, savedAt: NOW + 5_000 };
-		expect(handler.sessionRestore.estimatePosition(saved)).toBe(60_000);
+		expect(handler.sessionRestore.estimatePosition(saved, 0)).toBe(60_000);
 	});
 
-	it('stops extrapolating beyond the fresh-restore window (6h) and keeps the base position', () => {
+	it('stops counting at the resume timeout however long the bot was away', () => {
 		const handler = makeHandler();
 		const sevenHoursAgo = NOW - 7 * 60 * 60 * 1000;
 		const saved = { position: 60_000, lastPosition: 60_000, lastPositionChange: sevenHoursAgo, savedAt: sevenHoursAgo };
-		expect(handler.sessionRestore.estimatePosition(saved)).toBe(60_000);
+		expect(handler.sessionRestore.estimatePosition(saved, 0)).toBe(150_000);
 	});
 });
 
