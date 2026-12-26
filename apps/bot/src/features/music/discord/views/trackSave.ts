@@ -1,7 +1,6 @@
 import { createContainer, emoji, type AppEmojiFallbackKey } from '@sirubot/utils';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
 import type { Track } from 'lavalink-client';
-import { notice } from '../../../../lib/notice.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { trackSaveId } from '../customIds.ts';
 
@@ -31,13 +30,15 @@ export function trackSaveView(track: Track, targets: readonly SaveTarget[], { in
 	];
 	const view = createContainer().addTextDisplayComponents((text) => text.setContent(lines.filter(Boolean).join('\n')));
 	if (targets.length > 0) view.addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select));
-	return view.addActionRowComponents(buttonRow('create', '새 플레이리스트', 'folder'));
+	const create = saveButton('create', '새 플레이리스트', 'folder');
+	return view.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(create));
 }
 
 /** 하트로 담은 결과예요. 여기서 다른 목록에도 담을 수 있어요. */
-export const favoriteSavedView = (message: string) => notice(message).addActionRowComponents(buttonRow('other', '다른 목록에 담기', 'inbox_tray'));
-
-const buttonRow = (action: 'create' | 'other', label: string, icon: AppEmojiFallbackKey) =>
-	new ActionRowBuilder<ButtonBuilder>().addComponents(
-		new ButtonBuilder().setCustomId(trackSaveId.encode(action)).setLabel(label).setEmoji(emoji(icon)).setStyle(ButtonStyle.Secondary)
+export const favoriteSavedView = (message: string) =>
+	createContainer().addSectionComponents((section) =>
+		section.addTextDisplayComponents((text) => text.setContent(message)).setButtonAccessory(saveButton('other', '다른 목록', 'inbox_tray'))
 	);
+
+const saveButton = (action: 'create' | 'other', label: string, icon: AppEmojiFallbackKey) =>
+	new ButtonBuilder().setCustomId(trackSaveId.encode(action)).setLabel(label).setEmoji(emoji(icon)).setStyle(ButtonStyle.Secondary);
