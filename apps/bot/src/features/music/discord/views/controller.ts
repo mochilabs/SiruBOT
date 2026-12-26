@@ -27,6 +27,7 @@ import type { LyricSlot } from '../../lavalink/player/lyricCues.ts';
 import { nowPlayingTrack } from '../../lavalink/player/nowPlaying.ts';
 import { chapterPickValue, currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { webPlayerUrl } from '../../../../lib/dashboardLink.ts';
+import { formatDayHourMinute } from '../../../../lib/uptime.ts';
 import { fitName, fitWidth, fitWithDots, lineNumber, textWidth, truncateText } from '../../../../lib/text.ts';
 
 const MAX_TRACK_URL_LENGTH = 70;
@@ -140,8 +141,7 @@ function addCardRows(container: ContainerBuilder, player: CustomPlayer): void {
 	const upNext = upNextEntries(player);
 	if (upNext.length > 0) {
 		addSeparator(container);
-		const titles = upNext.slice(0, CARD_UP_NEXT_LIMIT).map(({ track }) => track);
-		container.addSectionComponents(upNextSection(upNextText(titles), upNext.length));
+		container.addSectionComponents(upNextSection(upNextText(upNext, 0, CARD_UP_NEXT_LIMIT), upNext.length));
 	} else {
 		const recommended = nextRecommendedText(player);
 		if (recommended) {
@@ -171,10 +171,7 @@ function addPinnedRows(container: ContainerBuilder, player: CustomPlayer, curren
 	const shown = upNext.slice(start, start + PANEL_QUEUE_PAGE_SIZE);
 	const list =
 		shown.length > 0
-			? upNextText(
-					shown.map(({ track }) => track),
-					start
-				)
+			? upNextText(upNext, start, PANEL_QUEUE_PAGE_SIZE)
 			: (nextRecommendedText(player, { nextToButton: true }) ?? `${upNextHeading()}\n-# 대기 중인 곡이 없어요`);
 	addSeparator(container);
 	container.addSectionComponents(upNextSection(list, upNext.length));
@@ -305,9 +302,17 @@ function sourceLine(current: Track | null, guildId: string, source: PlaybackSour
 
 const upNextHeading = () => `-# ${emoji('up_next')} **다음 곡**`;
 
-function upNextText(tracks: readonly Track[], start = 0): string {
-	const lines = tracks.map((track, index) => `-# ${lineNumber(start + index + 1)} ${fittedTitle(track, TEXT_WIDTH.nextToButton)}`);
-	return [upNextHeading(), ...lines].join('\n');
+/** 대기열에 남은 곡을 모두 더한 시간이에요. 끝이 없는 라이브는 세지 않아요. */
+function queuedTime(upNext: readonly QueuedEntry[]): string {
+	const total = upNext.reduce((sum, { track }) => sum + (track.info.isStream ? 0 : (track.info.duration ?? 0)), 0);
+	return total > 0 ? `${GAP}${formatDayHourMinute(total / 1000)} 남음` : '';
+}
+
+function upNextText(upNext: readonly QueuedEntry[], start: number, limit: number): string {
+	const lines = upNext
+		.slice(start, start + limit)
+		.map(({ track }, index) => `-# ${lineNumber(start + index + 1)} ${fittedTitle(track, TEXT_WIDTH.nextToButton)}`);
+	return [`${upNextHeading()}${queuedTime(upNext)}`, ...lines].join('\n');
 }
 
 const trackLength = (track: Track) => (track.info.isStream ? '라이브' : formatTime((track.info.duration ?? 0) / 1000));
