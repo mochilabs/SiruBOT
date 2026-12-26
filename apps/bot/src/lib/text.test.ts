@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitName, fitWidth, lineNumber, textWidth, wrapWords } from './text.ts';
+import { fitName, fitWidth, fitWithDots, lineNumber, textWidth, wrapWords } from './text.ts';
 
 describe('fitWidth', () => {
 	it('폭에 맞으면 그대로 둬요', () => {
@@ -19,6 +19,19 @@ describe('fitWidth', () => {
 		);
 		expect(fitWidth('노래 (Feat. A) [Official Music Video]', 24)).toBe('노래 (Feat. A)');
 	});
+
+	it('맨 앞 괄호 안에서 잘리면 괄호만 벗겨요', () => {
+		const title = '[최신가요 실시간 인기차트] 2026년 12월 22일 4주차';
+		expect(fitWidth(title, 24)).toBe('최신가요 실시간');
+		expect(fitWidth(title, 30)).toBe('[최신가요 실시간 인기차트]');
+	});
+});
+
+it('fitWithDots는 줄였을 때만 끝의 기호를 떼고 점 세 개를 붙여요', () => {
+	const title = '[최신가요 실시간 인기차트] 2026년 12월 22일 4주차, 멜론차트 X, 노래모음';
+	expect(fitWithDots(title, 50)).toBe('[최신가요 실시간 인기차트] 2026년 12월 22일 4주차...');
+	expect(fitWithDots('크리스마스 캐럴 모음 | 매장음악', 24)).toBe('크리스마스 캐럴 모음...');
+	expect(fitWithDots('밤편지', 50)).toBe('밤편지');
 });
 
 it('fitName은 긴 이름을 자르지 않고 앞의 표기만 보여줘요', () => {

@@ -6,6 +6,7 @@ export function truncateText(text: string | null | undefined, maxLength: number)
 const WIDE_CHARACTER = /[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uff60]/u;
 
 const UNCLOSED_BRACKET = /(?<=\S)\s*[[(（【「『][^\])）】」』]*$/;
+const UNCLOSED_LEADING_BRACKET = /^\s*[[(（【「『](?=[^\])）】」』]*$)/;
 
 /** 한글, 한자, 가나는 영문 두 글자 폭으로 세요. */
 export const textWidth = (text: string) => [...text].reduce((sum, character) => sum + (WIDE_CHARACTER.test(character) ? 2 : 1), 0);
@@ -20,7 +21,15 @@ export function fitWidth(text: string, maxWidth: number): string {
 	}
 	const wordEnd = cut.lastIndexOf(' ');
 	const midWord = wordEnd > 0 && !/^\s/u.test(text.slice(cut.length)) && textWidth(cut.slice(0, wordEnd)) >= maxWidth / 2;
-	return (midWord ? cut.slice(0, wordEnd) : cut).replace(UNCLOSED_BRACKET, '').trimEnd();
+	return (midWord ? cut.slice(0, wordEnd) : cut).replace(UNCLOSED_BRACKET, '').replace(UNCLOSED_LEADING_BRACKET, '').trimEnd();
+}
+
+const TRAILING_SEPARATOR = /[\s|/,:~_–—-]+$/;
+
+/** fitWidth처럼 줄이고, 줄였으면 끝에 점 세 개를 붙여요. 점의 폭은 maxWidth에 넣지 않아요. */
+export function fitWithDots(text: string, maxWidth: number): string {
+	const cut = fitWidth(text, maxWidth);
+	return cut === text ? text : `${cut.replace(TRAILING_SEPARATOR, '')}...`;
 }
 
 const WORDS = new Intl.Segmenter('ja', { granularity: 'word' });

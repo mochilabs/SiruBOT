@@ -29,6 +29,9 @@ export interface VideoTrack {
 	title: string;
 	author?: string | null;
 	sourceName?: string | null;
+	/** 밀리초예요. */
+	duration?: number | null;
+	isStream?: boolean;
 }
 
 export interface SplitNames {
@@ -479,6 +482,13 @@ class Splitter {
 	}
 }
 
+/** 실제 노래 제목을 모아 봤을 때 가장 긴 노래가 11분이었어요. */
+const LONG_VIDEO_MS = 20 * 60 * 1000;
+
+/** 노래 한 곡이 아니라 모음이나 방송으로 볼 만큼 긴 영상이에요. 제목 길이로는 피처링이 긴 보통 노래와 갈리지 않아요. */
+export const isLongVideo = ({ duration, isStream }: Pick<VideoTrack, 'duration' | 'isStream'>): boolean =>
+	isStream === true || (duration ?? 0) > LONG_VIDEO_MS;
+
 const EMOJI = /\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F/gu;
 const HASHTAG = /#[^\s#]+/gu;
 /** 자리표로 쓰는 글자라 제목에 원래 있으면 지워요. */
@@ -509,10 +519,11 @@ function cleanText(title: string): string {
 }
 
 /** 유튜브 영상 제목과 채널 이름에서 곡명과 가수를 나눠요. 가능한 나누기에 점수를 매겨 가장 높은 것을 골라요. */
-export function splitNames({ title, author, sourceName }: VideoTrack): SplitNames {
+export function splitNames({ title, author, sourceName, duration, isStream }: VideoTrack): SplitNames {
 	const channel = author?.trim() ?? '';
 	if (!sourceName?.startsWith('youtube')) return { title, artist: channel || null };
 	if (/\s[-–]\sTopic$/u.test(channel)) return { title: title.replace(FIRST_TAKE_TAIL, ''), artist: channel.replace(/\s[-–]\sTopic$/u, '') };
+	if (isLongVideo({ duration, isStream })) return { title, artist: channel || null };
 
 	const text = cleanText(title);
 	if (NOISE_ONLY.test(text)) return { title, artist: channel || null };

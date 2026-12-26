@@ -28,13 +28,16 @@ const SCREENS = {
 
 export const isPlayerScreen = (value: string | undefined): value is PlayerScreen => PLAYER_SCREENS.some((screen) => screen === value);
 
+/** 고정 패널에서는 하트를 누른 뒤에 다른 목록을 골라서, 담기를 따로 두지 않아요. */
+const PINNED_SCREENS = PLAYER_SCREENS.filter((screen) => screen !== 'save');
+
 /** 고정 패널에 늘 떠 있는 메뉴예요. */
 export function playerMenuRow(): ActionRowBuilder<StringSelectMenuBuilder> {
 	const menu = new StringSelectMenuBuilder()
 		.setCustomId(controllerId.encode('more'))
 		.setPlaceholder('더 보기')
 		.addOptions(
-			PLAYER_SCREENS.map((screen) =>
+			PINNED_SCREENS.map((screen) =>
 				new StringSelectMenuOptionBuilder().setValue(screen).setLabel(SCREENS[screen].label).setEmoji(emoji(SCREENS[screen].icon))
 			)
 		);
