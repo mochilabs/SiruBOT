@@ -159,7 +159,7 @@ describe('controllerView action rows', () => {
 			return { text: collectTexts(json).at(-1)!.split('\n'), menu, pages: rows.at(-1)! };
 		};
 		const first = view(null);
-		expect(first.text[0]).toBe('-# up_next **다음 곡**  21분 남음');
+		expect(first.text[0]).toBe('-# up_next **다음 곡** (21분 남음)');
 		expect(first.text.slice(1)).toEqual([1, 2, 3, 4, 5].map((number) => `-# ${number}\\. 노래${number}`));
 		expect(first.pages).toMatchObject([
 			{ custom_id: 'controller:v1:queuePage:0', emoji: { name: 'page_prev' }, disabled: true },
@@ -168,7 +168,7 @@ describe('controllerView action rows', () => {
 		]);
 
 		const second = view({ page: 2, trackIdentifier: 'track-a' });
-		expect(second.text).toEqual(['-# up_next **다음 곡**  21분 남음', '-# 6\\. 노래6', '-# 7\\. 노래7']);
+		expect(second.text).toEqual(['-# up_next **다음 곡** (21분 남음)', '-# 6\\. 노래6', '-# 7\\. 노래7']);
 		expect(second.menu.options.map(({ label, description }) => `${label} (${description})`)).toEqual([
 			'6. 노래6 (가수, 03:00)',
 			'7. 노래7 (가수, 03:00)'
@@ -279,7 +279,7 @@ describe('controllerView 라벨·타이틀', () => {
 		const songs = Array.from({ length: 7 }, (_, index) => song(`노래${index + 1}`));
 		mocks.queued.mockReturnValue([song('낭독', 'chat_tts_clip'), ...songs]);
 		const texts = collectTexts(controllerJson({ pinned: false }));
-		expect(texts.at(-1)!.split('\n')).toEqual(['-# up_next **다음 곡**  21분 남음', '-# 1\\. 노래1', '-# 2\\. 노래2', '-# 3\\. 노래3']);
+		expect(texts.at(-1)!.split('\n')).toEqual(['-# up_next **다음 곡** (21분 남음)', '-# 1\\. 노래1', '-# 2\\. 노래2', '-# 3\\. 노래3']);
 		expect(texts.slice(0, -1).join('\n')).not.toContain('노래1');
 	});
 
@@ -303,7 +303,7 @@ describe('controllerView 라벨·타이틀', () => {
 				.at(-1)!
 				.split('\n')[0];
 		};
-		expect(heading([live, song('노래')])).toBe('-# up_next **다음 곡**  3분 남음');
+		expect(heading([live, song('노래')])).toBe('-# up_next **다음 곡** (3분 남음)');
 		expect(heading([live])).toBe('-# up_next **다음 곡**');
 	});
 

@@ -305,7 +305,7 @@ const upNextHeading = () => `-# ${emoji('up_next')} **다음 곡**`;
 /** 대기열에 남은 곡을 모두 더한 시간이에요. 끝이 없는 라이브는 세지 않아요. */
 function queuedTime(upNext: readonly QueuedEntry[]): string {
 	const total = upNext.reduce((sum, { track }) => sum + (track.info.isStream ? 0 : (track.info.duration ?? 0)), 0);
-	return total > 0 ? `${GAP}${formatDayHourMinute(total / 1000)} 남음` : '';
+	return total > 0 ? ` (${formatDayHourMinute(total / 1000)} 남음)` : '';
 }
 
 function upNextText(upNext: readonly QueuedEntry[], start: number, limit: number): string {
