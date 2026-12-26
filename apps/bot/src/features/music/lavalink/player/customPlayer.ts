@@ -53,6 +53,8 @@ export class CustomPlayer extends Player {
 	public readonly relatedPicks = new RelatedTrackHistory();
 	public readonly requesters = new RequesterMemory();
 	public resettingVoice = false;
+	/** Set while a saved player is being rebuilt, so its empty state never overwrites the saved one. */
+	public restoring = false;
 	public messageId: string | null = null;
 	public controller: Message | null = null;
 	public chapters: Chapter[] = [];

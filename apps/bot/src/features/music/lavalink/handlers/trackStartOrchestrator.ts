@@ -35,6 +35,12 @@ export class TrackStartOrchestrator {
 			player.lastPositionChange = Date.now();
 		}
 		player.transitionState.confirmedNowPlaying = startedTrack;
+		// Saved at once: until the next playerUpdate the stored position still belongs to the previous song.
+		player.restoring = false;
+		void this.deps.redisStore
+			.getPlayerSaver()
+			.set(player)
+			.catch((error) => this.logger.warn(`Failed to save player (guild ${player.guildId}): ${error}`));
 		player.transitionState.serverConsumedTrack = null;
 		if (player.mixerRuntime) {
 			player.mixerRuntime.transitionSeq++;

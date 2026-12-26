@@ -51,6 +51,7 @@ const container: Record<string, any> = {
 	playerNotifier: { updateController: playerNotifierUpdate, updateSoon: playerNotifierUpdate },
 	mixerService,
 	playbackReporter: { reportPlaybackEvent },
+	redisStore: { getPlayerSaver: () => ({ set: vi.fn(async () => undefined) }) },
 	voiceStatus: { showTrack: vi.fn(), clear: vi.fn(), moveTo: vi.fn() },
 	incidentNotice: { appendTo: async (message: string) => message },
 	sponsorBlockService: { startTrack: vi.fn(), stop: vi.fn(), tick: vi.fn(), prefetch: vi.fn(), queueChanged: vi.fn() }

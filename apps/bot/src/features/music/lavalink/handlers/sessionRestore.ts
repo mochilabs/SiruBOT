@@ -46,7 +46,10 @@ export class SessionRestoreEngine {
 	}
 
 	public async saveNodeSession(node: LavalinkNode): Promise<void> {
-		if (!node.sessionId || !this.deps.shardInfo) return;
+		if (!node.sessionId) return;
+		// lavalink-client reconnects with options.sessionId, which otherwise stays at the one read on boot.
+		node.options.sessionId = node.sessionId;
+		if (!this.deps.shardInfo) return;
 		try {
 			const shardKey = NodeSessionStore.makeShardKey(this.deps.shardInfo.shardIds);
 			await this.deps.redisStore.getNodeSessionStore().save(node.id, node.sessionId, shardKey);
@@ -278,6 +281,7 @@ export class SessionRestoreEngine {
 		createdPlayer.lastPosition = lavalinkPlayer.state.position + (lavalinkPlayer.paused ? 0 : now - sampledAt);
 		createdPlayer.lastPositionChange = now;
 		createdPlayer.ping.lavalink = lavalinkPlayer.state.ping;
+		createdPlayer.restoring = false;
 
 		createdPlayer.paused = lavalinkPlayer.paused;
 		createdPlayer.playing = !lavalinkPlayer.paused && !!lavalinkPlayer.track;
@@ -337,7 +341,8 @@ export class SessionRestoreEngine {
 		saved: SavedPlayer,
 		options: { volume?: number; restoreFilters?: boolean; silentSync?: boolean; resetVoiceState?: boolean } = {}
 	): Promise<CustomPlayer> {
-		const createdPlayer = await this.deps.audio.createPlayer({
+		// No await: restoring must be set before the playerCreate handler gets to save.
+		const createdPlayer = this.deps.audio.createPlayer({
 			guildId,
 			voiceChannelId: saved.voiceChannelId,
 			textChannelId: saved.textChannelId,
@@ -351,7 +356,8 @@ export class SessionRestoreEngine {
 			applyVolumeAsFilter: false,
 			instaUpdateFiltersFix: saved.options.instaUpdateFiltersFix,
 			vcRegion: saved.options.vcRegion
-		});
+		}) as CustomPlayer;
+		createdPlayer.restoring = true;
 
 		if (options.resetVoiceState) {
 			try {
@@ -408,6 +414,7 @@ export class SessionRestoreEngine {
 	private async restoreSavedGuilds(node: LavalinkNode, guildIds: string[]): Promise<void> {
 		const playerSaver = this.deps.redisStore.getPlayerSaver();
 		const sessionStartedAt = Date.now();
+		const serverStartedAt = await this.getServerStartedAt(node);
 		type RestoreTask = { guildId: string; arrived: Promise<boolean> };
 		const ready: RestoreTask[] = [];
 		const pending: RestoreTask[] = [];
@@ -421,7 +428,7 @@ export class SessionRestoreEngine {
 		const workers = Array.from({ length: Math.min(RESTORE_BATCH_SIZE, workQueue.length) }, async () => {
 			for (let task = workQueue.shift(); task !== undefined; task = workQueue.shift()) {
 				try {
-					await this.restoreFreshGuild(node, task.guildId, playerSaver, sessionStartedAt, task.arrived);
+					await this.restoreFreshGuild(node, task.guildId, playerSaver, sessionStartedAt, task.arrived, serverStartedAt);
 				} catch (error) {
 					this.logger.error(`Fresh restore failed for guild ${task.guildId}: ${error}`);
 				}
@@ -446,7 +453,8 @@ export class SessionRestoreEngine {
 		guildId: string,
 		playerSaver: ReturnType<typeof this.deps.redisStore.getPlayerSaver>,
 		sessionStartedAt: number,
-		arrived: Promise<boolean>
+		arrived: Promise<boolean>,
+		serverStartedAt?: number
 	): Promise<void> {
 		const saved = await playerSaver.get(guildId);
 		if (!saved) return;
@@ -487,7 +495,7 @@ export class SessionRestoreEngine {
 			await this.discardSavedPlayer(guildId, saved, playerSaver);
 			return;
 		}
-		await this.restoreFreshPlayer(node, guildId, saved, { resetVoiceState: isOrphan });
+		await this.restoreFreshPlayer(node, guildId, saved, { resetVoiceState: isOrphan, serverStartedAt });
 	}
 
 	private async waitForGuild(guildId: string): Promise<boolean> {
@@ -550,28 +558,41 @@ export class SessionRestoreEngine {
 			.catch(() => null);
 	}
 
-	public estimatePosition(saved: {
-		position?: number;
-		lastPosition?: number;
-		lastPositionChange?: number | null;
-		savedAt?: number;
-		paused?: boolean;
-	}): number {
-		const base = saved.lastPosition ?? saved.position ?? 0;
+	public estimatePosition(
+		saved: {
+			position?: number;
+			lastPosition?: number;
+			lastPositionChange?: number | null;
+			savedAt?: number;
+			paused?: boolean;
+		},
+		serverStartedAt?: number
+	): number {
+		const base = Math.max(0, saved.lastPosition ?? saved.position ?? 0);
 		const at = saved.lastPositionChange ?? saved.savedAt ?? 0;
-		if (base <= 0 || at <= 0) return 0;
-		// A paused player's position does not advance with wall-clock time.
-		if (saved.paused) return Math.max(0, base);
-		const elapsed = Date.now() - at;
-		if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > FRESH_RESTORE_MAX_AGE_MS) return Math.max(0, base);
-		return Math.max(0, base + elapsed);
+		if (at <= 0) return 0;
+		// A paused player's position does not advance, and a server that restarted since then played nothing.
+		if (saved.paused || serverStartedAt === undefined || serverStartedAt > at) return base;
+		// An unresumed session stops playing once its resume timeout passes.
+		const elapsed = Math.min(Date.now() - at, RESUME_TIMEOUT_SECONDS * 1000);
+		return base + Math.max(0, elapsed);
+	}
+
+	private async getServerStartedAt(node: LavalinkNode): Promise<number | undefined> {
+		try {
+			const { uptime } = (await node.fetchStats()) as { uptime: number };
+			return Number.isFinite(uptime) ? Date.now() - uptime : undefined;
+		} catch (error) {
+			this.logger.warn(`Uptime of node ${node.options.id} unavailable, restoring from the saved positions: ${error}`);
+			return undefined;
+		}
 	}
 
 	public async restoreFreshPlayer(
 		node: LavalinkNode,
 		guildId: string,
 		saved: SavedPlayer,
-		options: { resetVoiceState?: boolean } = {}
+		options: { resetVoiceState?: boolean; serverStartedAt?: number } = {}
 	): Promise<void> {
 		const createdPlayer = await this.recreateSavedPlayer(node, guildId, saved, { resetVoiceState: options.resetVoiceState ?? false });
 		this.deps.mixerService.markFiltersStale(guildId);
@@ -603,14 +624,25 @@ export class SessionRestoreEngine {
 		await this.deps.mixerService?.reset?.(createdPlayer, createdPlayer.currentEpoch)?.catch(() => null);
 
 		const duration = createdPlayer.queue.current.info.duration ?? 0;
-		let position = this.estimatePosition(saved);
+		let position = this.estimatePosition(saved, options.serverStartedAt);
 		if (duration > 0) position = Math.min(position, Math.max(0, duration - 1500));
 
-		await createdPlayer.play({
-			noReplace: false,
-			position: position > 0 ? position : undefined,
-			paused: saved.paused
-		});
+		const encoded = createdPlayer.queue.current.encoded;
+		// trackStart would otherwise take the restored song for a new one and reset it to 0.
+		if (encoded && createdPlayer.mixerRuntime) createdPlayer.mixerRuntime.armedStart = { encoded, startMs: position };
+
+		try {
+			await createdPlayer.play({
+				noReplace: false,
+				position: position > 0 ? position : undefined,
+				paused: saved.paused
+			});
+		} catch (error) {
+			// The saved copy is still intact; marking the player lets the next ready drop it and restore again.
+			this.orphanPlayers.add(createdPlayer);
+			throw error;
+		}
+		createdPlayer.restoring = false;
 
 		this.logger.info(`Fresh restore finished at ${guildId} (position ${Math.round(position / 1000)}s${saved.paused ? ', paused' : ''})`);
 	}
