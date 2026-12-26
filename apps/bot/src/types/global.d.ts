@@ -17,6 +17,7 @@ import type {
 	SponsorBlockService,
 	TrackService,
 	TrackSuggestionService,
+	VoiceServerHistory,
 	VoteSkipService
 } from '../features/music/index.ts';
 
@@ -44,6 +45,7 @@ declare module '@sapphire/pieces' {
 		audioService: AudioService;
 		mixerService: MixerService;
 		sponsorBlockService: SponsorBlockService;
+		voiceServerHistory: VoiceServerHistory;
 		playlistPlayback: PlaylistPlayback;
 		voteSkip: VoteSkipService;
 		ttsService: import('../features/tts/index.ts').TtsService;

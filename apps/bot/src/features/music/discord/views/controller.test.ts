@@ -7,7 +7,6 @@ import { chapterWindow, controllerView, type PlaybackSource } from './controller
 import { morePanel, type MorePanelState } from './playerMenu.ts';
 import { autoplayEmoji } from './related.ts';
 import { repeatEmoji } from './repeat.ts';
-import { helpId } from '../../../../lib/helpId.ts';
 import { controllerId } from '../customIds.ts';
 import { withoutClock } from '../../lavalink/player/panelEditPlan.ts';
 
@@ -312,7 +311,7 @@ describe('controllerView 라벨·타이틀', () => {
 
 	it('고정 패널 맨 아래에 음성 서버와 대시보드 버튼을 쪽 버튼과 한 줄로 보여요', () => {
 		const bottom = (pinned = true) => actionRows(controllerJson({ pinned, player: player({ node: { id: 'NODE-1' } }) })).at(-1)!;
-		const node = { label: 'NODE-1', custom_id: helpId.encode('info') };
+		const node = { label: 'NODE-1', custom_id: controllerId.encode('voiceServer') };
 		const link = { url: `${DASHBOARD}/player/guild-1` };
 		expect(bottom()).toMatchObject([node]);
 		mocks.dashboardUrl = DASHBOARD;

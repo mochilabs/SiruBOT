@@ -9,6 +9,7 @@ import {
 	ohaasaCardSchema,
 	ohaasaTopCardSchema,
 	profileCardSchema,
+	voiceServerCardSchema,
 	weatherCardSchema,
 	wrappedCardSchema
 } from '@sirubot/utils/dataApiContract';
@@ -23,6 +24,7 @@ import { renderGreetingCard } from '../renderers/greeting/greetingCard.ts';
 import { renderNowPlayingCard } from '../renderers/now-playing/nowPlayingCard.tsx';
 import { renderOhaasaCard, renderOhaasaTopCard } from '../renderers/ohaasa/ohaasaCard.tsx';
 import { renderFlightCard } from '../renderers/flight/flightCard.tsx';
+import { renderVoiceServerCard } from '../renderers/voice-server/voiceServerCard.tsx';
 import { renderWeatherCard } from '../renderers/weather/weatherCard.tsx';
 import { renderWrappedCard } from '../renderers/wrapped/wrappedCard.tsx';
 import { getDb } from '../services/db.ts';
@@ -179,6 +181,17 @@ export function registerRenderRoutes(fastify: FastifyInstance, deps: RenderRoute
 			const body = weatherCardSchema.parse(request.body);
 			const buffer = await deduped(`img:weather:${body.scope}:${payloadHash(body)}`, () => renderWeatherCard(body));
 			metrics.request('image-weather');
+			return reply.type('image/png').send(buffer);
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	fastify.post('/v1/image/voice-server', async (request, reply) => {
+		try {
+			const body = voiceServerCardSchema.parse(request.body);
+			const buffer = await deduped(`img:voice-server:${payloadHash(body)}`, () => renderVoiceServerCard(body));
+			metrics.request('image-voice-server');
 			return reply.type('image/png').send(buffer);
 		} catch (error) {
 			return sendError(reply, error);

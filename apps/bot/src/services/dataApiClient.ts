@@ -9,6 +9,7 @@ import type {
 	PlaybackEvent,
 	ProfileCardRequest,
 	StorageUploadResponse,
+	VoiceServerCardRequest,
 	WeatherCardRequest,
 	WrappedCardRequest,
 	YouTubeChapter
@@ -28,6 +29,7 @@ export type {
 	OhaasaCardRequest,
 	OhaasaTopCardRequest,
 	ProfileCardRequest,
+	VoiceServerCardRequest,
 	WeatherCardRequest,
 	WrappedCardRequest,
 	YouTubeChapter
@@ -289,6 +291,7 @@ export function createDataApiClient(deps: DataApiClientDeps) {
 		renderOhaasaCard: (data: OhaasaCardRequest) => renderImage(logger, '/v1/image/ohaasa', data, cfg()),
 		renderOhaasaTopCard: (data: OhaasaTopCardRequest) => renderImage(logger, '/v1/image/ohaasa/top', data, cfg()),
 		renderWeatherCard: (data: WeatherCardRequest) => renderImage(logger, '/v1/image/weather', data, cfg()),
+		renderVoiceServerCard: (data: VoiceServerCardRequest) => renderImage(logger, '/v1/image/voice-server', data, cfg()),
 		renderProfileCard: (data: ProfileCardRequest) => renderImage(logger, '/v1/image/profile', data, cfg()),
 		renderWrappedCard: (data: WrappedCardRequest) => renderImage(logger, '/v1/image/wrapped', data, cfg()),
 		renderMemberCard: (guildId: string, kind: GreetingCardKind, config: GreetingConfig, context: MemberCardRenderContext) =>

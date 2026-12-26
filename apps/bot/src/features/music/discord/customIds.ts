@@ -31,6 +31,7 @@ export const controllerId = defineCustomId({
 		queuePageForm: {},
 		queuePageNumber: {},
 		queuePick: {},
+		voiceServer: {},
 		more: {},
 		morePick: { choice: field.oneOf([...PLAYER_SCREENS, 'shuffle', 'repeat', 'autoplay', 'liveLyrics'] as const) },
 		seekForm: {},

@@ -2,7 +2,10 @@ import type { LyricLine } from '@sirubot/utils/lrc';
 import { wrapWords } from '../../../../lib/text.ts';
 import { LYRIC_WIDTH } from '../../discord/utils/liveLyrics.ts';
 
-export const MIN_CUE_MS = 3_000;
+/** 다음 줄이 이만큼 뒤에 오면 한 줄씩 보여줘요. 디스코드가 이어서 받는 1초 한 번보다 느려서 버튼을 누를 몫이 남아요. */
+export const MIN_CUE_MS = 1_600;
+/** 랩처럼 줄이 더 촘촘한 곳은 읽기 전에 넘어가서, 이 동안의 줄을 함께 보여줘요. */
+export const DENSE_CUE_MS = 3_000;
 /** 이보다 짧은 빈 줄은 앞 가사를 그대로 둬요. */
 const MIN_INTERLUDE_MS = 5_000;
 const REST = '♪';
@@ -13,23 +16,34 @@ export interface LyricCue {
 	lines: string[];
 }
 
-/** 이웃한 묶음의 시작이 늘 minCueMs 이상 떨어져서, 곡마다 가사 수정 횟수의 위쪽 끝이 정해져요. */
-export function buildLyricCues(lines: readonly LyricLine[], minCueMs = MIN_CUE_MS): LyricCue[] {
+const isDense = (line: LyricLine, next: LyricLine) => next.startMs - line.startMs < MIN_CUE_MS;
+
+/** 이웃한 묶음의 시작이 늘 MIN_CUE_MS 이상 떨어져서, 곡마다 가사 수정 횟수의 위쪽 끝이 정해져요. */
+export function buildLyricCues(lines: readonly LyricLine[]): LyricCue[] {
+	const sung = lines.filter((line) => line.text);
 	const cues: LyricCue[] = [];
-	lines.forEach((line, index) => {
-		const last = cues.at(-1);
-		const earliest = last ? last.startMs + minCueMs : -Infinity;
-		if (line.text) {
-			if (last && line.startMs < earliest) last.lines.push(line.text);
-			else cues.push({ startMs: line.startMs, lines: [line.text] });
-			return;
+	let index = 0;
+	while (index < sung.length) {
+		const cue: LyricCue = { startMs: sung[index]!.startMs, lines: [sung[index]!.text] };
+		index++;
+		while (index < sung.length && isDense(sung[index - 1]!, sung[index]!) && sung[index]!.startMs < cue.startMs + DENSE_CUE_MS) {
+			cue.lines.push(sung[index++]!.text);
 		}
-		if (!last || last.lines.length === 0) return;
-		const next = lines.slice(index + 1).find((later) => later.text);
-		const startMs = Math.max(line.startMs, earliest);
-		if (!next || next.startMs - startMs >= Math.max(minCueMs, MIN_INTERLUDE_MS)) cues.push({ startMs, lines: [] });
+		cues.push(cue);
+	}
+	return withInterludes(cues, lines);
+}
+
+/** 가사가 끝났다고 적힌 빈 줄 뒤로 오래 비면 간주를 끼워요. */
+function withInterludes(cues: readonly LyricCue[], lines: readonly LyricLine[]): LyricCue[] {
+	return cues.flatMap((cue, index) => {
+		const next = cues[index + 1];
+		const lastSungMs = lines.findLast((line) => line.text && line.startMs < (next?.startMs ?? Infinity))?.startMs ?? cue.startMs;
+		const rest = lines.find((line) => !line.text && line.startMs >= lastSungMs && line.startMs < (next?.startMs ?? Infinity));
+		if (!rest) return [cue];
+		const startMs = Math.max(rest.startMs, cue.startMs + MIN_CUE_MS);
+		return !next || next.startMs - startMs >= MIN_INTERLUDE_MS ? [cue, { startMs, lines: [] }] : [cue];
 	});
-	return cues;
 }
 
 /** 첫 묶음 전이면 -1. */

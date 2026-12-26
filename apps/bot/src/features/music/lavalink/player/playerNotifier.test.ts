@@ -660,8 +660,8 @@ describe('고정 패널 실시간 가사', () => {
 	it.each([
 		['느린 노래', 6_500, 32],
 		['보통 노래', 4_000, 55],
-		['빠른 랩', 1_500, 65]
-	])('%s에서도 자동 수정은 어떤 5초에도 2번 이하예요', async (_name, gap, limit) => {
+		['빠른 랩', 1_500, 75]
+	])('%s에서도 자동 수정은 어떤 5초에도 4번 이하예요', async (_name, gap, limit) => {
 		let seed = 11;
 		const random = () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647;
 		const starts: number[] = [];
@@ -675,7 +675,7 @@ describe('고정 패널 실시간 가사', () => {
 		const times: number[] = [];
 		mocks.edits.mockImplementation(() => void times.push(Date.now()));
 		await run(notifier, current, SONG_MS - 10_000);
-		for (let i = 2; i < times.length; i++) expect(times[i]! - times[i - 2]!).toBeGreaterThanOrEqual(5_000);
+		for (let i = 4; i < times.length; i++) expect(times[i]! - times[i - 4]!).toBeGreaterThanOrEqual(5_000);
 		expect(times.length).toBeLessThanOrEqual(limit);
 		expect(times.length).toBeGreaterThan(24);
 	});

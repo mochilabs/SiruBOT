@@ -6,7 +6,7 @@ import type { StoreReloadResult } from '../../lib/reloadStores.ts';
 import { truncateText } from '../../lib/text.ts';
 import type { EmojiUploadResult } from '../../services/appEmojiManager.ts';
 import { developerId, WRAPPED_PERIODS, WRAPPED_SCOPES, type WrappedPeriod, type WrappedScope } from '../customIds.ts';
-import { formatDayHourMinute } from '../utils/uptime.ts';
+import { formatDayHourMinute } from '../../lib/uptime.ts';
 
 export const EMOJI_PAGE_SIZE = 30;
 export const VOICE_PAGE_SIZE = 10;

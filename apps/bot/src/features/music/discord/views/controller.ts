@@ -18,7 +18,6 @@ import { describeFilterState } from './filter.ts';
 import { nextRepeatMode, repeatEmoji } from './repeat.ts';
 import { autoplayEmoji } from './related.ts';
 import { playerMenuRow } from './playerMenu.ts';
-import { helpId } from '../../../../lib/helpId.ts';
 import { controllerId } from '../customIds.ts';
 import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
 import { PANEL_QUEUE_PAGE_SIZE, panelQueuePages, upNextEntries, type QueuedEntry } from '../utils/panelQueue.ts';
@@ -269,12 +268,12 @@ function pagerButtons(page: number, pages: number): ButtonBuilder[] {
 	return [turn(page - 1, emoji('page_prev')), position, turn(page + 1, emoji('page_next'))];
 }
 
-/** 누르면 연결 상태를 보여주는 음성 서버 버튼과 대시보드 링크예요. 쪽 버튼과 한 줄에 들어가야 할 때는 대시보드 글자를 빼요. */
+/** 누르면 상태와 그래프를 보여주는 음성 서버 버튼과 대시보드 링크예요. 쪽 버튼과 한 줄에 들어가야 할 때는 대시보드 글자를 빼요. */
 function serverButtons(player: CustomPlayer, narrow: boolean): ButtonBuilder[] {
 	const webPlayer = webPlayerUrl(player.guildId);
 	const nodeId = player.node?.id;
 	const buttons: ButtonBuilder[] = [];
-	if (nodeId) buttons.push(iconButton(helpId.encode('info'), emoji('radio_wave')).setLabel(fitWidth(nodeId, TEXT_WIDTH.node)));
+	if (nodeId) buttons.push(iconButton(controllerId.encode('voiceServer'), emoji('radio_wave')).setLabel(fitWidth(nodeId, TEXT_WIDTH.node)));
 	if (webPlayer) {
 		const dashboard = new ButtonBuilder().setURL(webPlayer).setEmoji(emoji('globe')).setStyle(ButtonStyle.Link);
 		buttons.push(narrow ? dashboard : dashboard.setLabel('대시보드'));

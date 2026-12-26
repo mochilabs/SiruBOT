@@ -4,7 +4,7 @@ import { buildLyricCues, cueIndexAt, lyricFrame, MIN_CUE_MS } from './lyricCues.
 const line = (startMs: number, text: string) => ({ startMs, text });
 
 describe('buildLyricCues', () => {
-	it('줄이 아무리 촘촘해도 묶음은 3초 이상 떨어지고 빠지는 줄이 없어요', () => {
+	it('줄이 아무리 촘촘해도 묶음은 1.6초 이상 떨어지고 빠지는 줄이 없어요', () => {
 		let seed = 7;
 		const random = () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647;
 		for (const gap of [0, 400, 1_500, 4_000, 12_000]) {
@@ -18,6 +18,21 @@ describe('buildLyricCues', () => {
 		}
 	});
 
+	it('노래처럼 천천히 나오면 한 줄씩, 랩처럼 촘촘한 곳만 3초어치씩 묶어요', () => {
+		const sung = [0, 1_800, 4_000].map((at) => line(at, `노래${at}`));
+		const rap = [6_500, 7_300, 8_100, 8_900, 9_700, 10_500].map((at) => line(at, `랩${at}`));
+		const after = [line(12_600, '다시 노래'), line(15_000, '끝')];
+		expect(buildLyricCues([...sung, ...rap, ...after]).map((cue) => [cue.startMs, cue.lines.length])).toEqual([
+			[0, 1],
+			[1_800, 1],
+			[4_000, 1],
+			[6_500, 4],
+			[9_700, 2],
+			[12_600, 1],
+			[15_000, 1]
+		]);
+	});
+
 	it('같은 시각의 두 줄은 한 묶음이에요', () => {
 		expect(buildLyricCues([line(1_000, 'Hello'), line(1_000, '안녕'), line(5_000, 'Bye')])).toEqual([
 			{ startMs: 1_000, lines: ['Hello', '안녕'] },
@@ -29,7 +44,7 @@ describe('buildLyricCues', () => {
 		expect(buildLyricCues([line(0, 'a'), line(3_000, ''), line(6_000, 'b')]).map((cue) => cue.lines)).toEqual([['a'], ['b']]);
 		expect(buildLyricCues([line(0, 'a'), line(1_000, ''), line(30_000, 'b'), line(35_000, '')])).toEqual([
 			{ startMs: 0, lines: ['a'] },
-			{ startMs: 3_000, lines: [] },
+			{ startMs: 1_600, lines: [] },
 			{ startMs: 30_000, lines: ['b'] },
 			{ startMs: 35_000, lines: [] }
 		]);
