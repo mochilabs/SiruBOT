@@ -10,7 +10,7 @@ import {
 } from 'discord.js';
 import { getConfig } from '../../lib/config.ts';
 import { averageGatewayPing, buildPingLines } from '../pingSummary.ts';
-import { formatDayHourMinute } from '../utils/uptime.ts';
+import { formatDayHourMinute } from '../../lib/uptime.ts';
 import { botInfoView, countChannels } from '../views/botInfo.ts';
 import { serverInfoView } from '../views/server.ts';
 

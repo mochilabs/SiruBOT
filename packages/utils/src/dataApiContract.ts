@@ -232,6 +232,25 @@ export const wrappedCardSchema = z.object({
 });
 export type WrappedCardRequest = z.input<typeof wrappedCardSchema>;
 
+export const VOICE_SERVER_CARD_MAX_SAMPLES = 180;
+
+/** 음성 서버(Lavalink 노드) 하나의 최근 기록이에요. 연결이 끊겼던 때는 값이 null이고, 그래프에서 끊어서 그려요. */
+export const voiceServerCardSchema = z.object({
+	themePreset: z.string().max(20).default(''),
+	samples: z
+		.array(
+			z.object({
+				at: z.number().int().nonnegative(),
+				pingMs: z.number().int().nonnegative().nullable(),
+				playing: z.number().int().nonnegative().nullable()
+			})
+		)
+		.min(2)
+		.max(VOICE_SERVER_CARD_MAX_SAMPLES)
+});
+export type VoiceServerCardRequest = z.input<typeof voiceServerCardSchema>;
+export type VoiceServerCardInput = z.infer<typeof voiceServerCardSchema>;
+
 // --- Query schemas & shared HTTP response contracts ---
 
 export const lyricsQuerySchema = z

@@ -1,7 +1,7 @@
 import { controllerId } from '../customIds.ts';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
-import { emoji } from '@sirubot/utils';
-import { MessageFlags, type ButtonInteraction, type ContainerBuilder } from 'discord.js';
+import { currentThemePreset, emoji } from '@sirubot/utils';
+import { AttachmentBuilder, MessageFlags, type ButtonInteraction, type ContainerBuilder } from 'discord.js';
 import { panelQueuePages, turnPanelQueue } from '../utils/panelQueue.ts';
 import { queueScreen } from '../utils/queueScreen.ts';
 import { saveToFavorites } from '../utils/favorites.ts';
@@ -16,16 +16,20 @@ import { chapterSelectRow } from '../views/controller.ts';
 import { morePanel, queuePageModal } from '../views/playerMenu.ts';
 import { nextRepeatMode } from '../views/repeat.ts';
 import { openPlayerScreen } from '../utils/playerScreens.ts';
+import { voiceServerView } from '../views/voiceServer.ts';
 import { paused, resumed } from '../views/pause.ts';
 import { currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { notice } from '../../../../lib/notice.ts';
+import { formatDayHourMinute } from '../../../../lib/uptime.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
 import { checkDJOrAlone } from '../utils/permissionCheck.ts';
 import { listenerIdsOf, showVoteSkip } from '../managers/voteSkip.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from '@sirubot/utils/playerLimits';
+
+const VOICE_SERVER_IMAGE = 'voice-server.png';
 
 type ControllerButtonId = NonNullable<ReturnType<typeof controllerId.decode>>;
 type MoreChoice = Extract<ControllerButtonId, { action: 'morePick' }>['choice'];
@@ -71,7 +75,9 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		// 권한은 더 보기에서 고른 화면을 열 때 확인해요.
 		'more',
 		'morePick',
-		'chapterMenu'
+		'chapterMenu',
+		// 상태만 보여줘서 다른 채널에 있어도 볼 수 있어요.
+		'voiceServer'
 	]);
 
 	public async run(interaction: ButtonInteraction<'cached'>, decoded: ControllerButtonId) {
@@ -115,6 +121,9 @@ export default class ControllerButtonHandler extends InteractionHandler {
 				break;
 			case 'queuePage':
 				await this.handleQueuePage(interaction, player, decoded.page);
+				break;
+			case 'voiceServer':
+				await this.handleVoiceServer(interaction, player);
 				break;
 			case 'queuePageOpen':
 				await interaction.showModal(queuePageModal(panelQueuePages(player)));
@@ -295,6 +304,31 @@ export default class ControllerButtonHandler extends InteractionHandler {
 		await interaction.reply({
 			components: [queueScreen(player, { ownerId: interaction.user.id })],
 			flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2]
+		});
+	}
+
+	private async handleVoiceServer(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
+		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		const { node } = player;
+		const samples = this.container.voiceServerHistory.recent(node);
+		// 방금 켜져서 점이 하나뿐이면 그릴 선이 없어요.
+		const image =
+			samples.length > 1
+				? await this.container.dataApi.renderVoiceServerCard({ themePreset: currentThemePreset(), samples }).catch(() => null)
+				: null;
+		await interaction.editReply({
+			components: [
+				voiceServerView({
+					nodeId: node.id,
+					connected: node.connected,
+					now: samples.at(-1)!,
+					uptime: node.connected && node.stats?.uptime ? formatDayHourMinute(node.stats.uptime / 1000) : null,
+					imageName: image && VOICE_SERVER_IMAGE
+				})
+			],
+			files: image ? [new AttachmentBuilder(image, { name: VOICE_SERVER_IMAGE })] : [],
+			flags: [MessageFlags.IsComponentsV2],
+			allowedMentions: { parse: [] }
 		});
 	}
 

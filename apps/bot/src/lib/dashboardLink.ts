@@ -11,6 +11,12 @@ export function dashboardButton(guildId: string, tab: DashboardTab, label: strin
 		: null;
 }
 
+/** 음성 서버와 샤드의 상태를 보는 화면이에요. */
+export function serverStatusButton(label: string): ButtonBuilder | null {
+	const { dashboardUrl } = getConfig().links;
+	return dashboardUrl ? new ButtonBuilder().setURL(`${dashboardUrl}/shards`).setLabel(label).setStyle(ButtonStyle.Link) : null;
+}
+
 export function webPlayerUrl(guildId: string): string | null {
 	const { dashboardUrl } = getConfig().links;
 	return dashboardUrl ? `${dashboardUrl}/player/${guildId}` : null;

@@ -14,6 +14,7 @@ vi.mock('../../../../services/guildSettings/channels.ts', async (orig) => ({
 	...{ getPanelChannel: mocks.pinned }
 }));
 vi.mock('../managers/voteSkip.ts', () => ({ showVoteSkip: mocks.showVote, listenerIdsOf: () => new Set(['user']) }));
+vi.mock('../../../../lib/dashboardLink.ts', () => ({ serverStatusButton: () => null, webPlayerUrl: () => null }));
 vi.mock('../../application/actor.ts', () => ({ actorFromMember: () => actor }));
 
 const mocks = vi.hoisted(() => ({
@@ -34,7 +35,9 @@ const mocks = vi.hoisted(() => ({
 	showVote: vi.fn(),
 	previous: vi.fn(),
 	seek: vi.fn(),
-	openScreen: vi.fn()
+	openScreen: vi.fn(),
+	voiceHistory: vi.fn(),
+	renderVoiceServerCard: vi.fn()
 }));
 const actor = vi.hoisted(() => ({ guildId: 'guild', userId: 'user' }));
 vi.mock('@sapphire/framework', () => ({
@@ -56,7 +59,9 @@ vi.mock('@sapphire/framework', () => ({
 				seek: mocks.seek
 			},
 			guildService: { getGuild: mocks.getGuild },
-			playerNotifier: { canShowLyrics: true }
+			playerNotifier: { canShowLyrics: true },
+			voiceServerHistory: { recent: mocks.voiceHistory },
+			dataApi: { renderVoiceServerCard: mocks.renderVoiceServerCard }
 		};
 	},
 	InteractionHandlerTypes: { Button: 'button' },
@@ -464,6 +469,22 @@ describe('controller button', () => {
 		Object.assign(player, { queue: { tracks: [], current: { info: { identifier: 'now' } }, previous: [] } });
 		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'queuePage', page: 2 });
 		expect(player).toMatchObject({ panelQueuePage: { page: 2, trackIdentifier: 'now' } });
+	});
+
+	it.each([
+		['기록이 쌓였으면 그래프를 붙여서', 3, Buffer.from('png'), 1],
+		['그래프를 못 그려도 글은', 3, null, 0],
+		['기록이 하나뿐이면 그래프 없이', 1, Buffer.from('png'), 0]
+	])('음성 서버 버튼은 %s 나만 보이게 보여줘요', async (_name, count, png, files) => {
+		const { interaction, player, handler } = context();
+		Object.assign(player, { node: { id: 'BETA-1', connected: true, heartBeatPing: 23, stats: { uptime: 60_000 } } });
+		mocks.voiceHistory.mockReturnValue(Array.from({ length: count }, (_, at) => ({ at, pingMs: 23, playing: 1 })));
+		mocks.renderVoiceServerCard.mockResolvedValue(png);
+		await handler.run(interaction as unknown as ButtonInteraction<'cached'>, { action: 'voiceServer' });
+		expect(interaction.deferReply).toHaveBeenCalledWith({ flags: [MessageFlags.Ephemeral] });
+		const payload = interaction.editReply.mock.calls[0]![0] as { files: unknown[]; components: { toJSON(): unknown }[] };
+		expect(payload.files).toHaveLength(files);
+		expect(JSON.stringify(payload.components[0]!.toJSON())).toContain('BETA-1');
 	});
 });
 

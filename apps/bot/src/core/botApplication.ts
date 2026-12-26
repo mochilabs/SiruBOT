@@ -56,6 +56,7 @@ import {
 	PlaylistService,
 	RedisStore,
 	SponsorBlockService,
+	VoiceServerHistory,
 	TrackService,
 	TrackSuggestionService,
 	autoPlayRelated,
@@ -296,6 +297,9 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			armNextTrack: (player, event) => handleMixerNeedNext(lavalink, player, event)
 		});
 		container.stoppables.push(container.sponsorBlockService);
+		container.voiceServerHistory = new VoiceServerHistory(() => container.audio?.nodeManager.nodes.values() ?? []);
+		container.voiceServerHistory.start();
+		container.stoppables.push(container.voiceServerHistory);
 		container.playlistPlayback = createPlaylistPlayback({
 			audioService: container.audioService,
 			getAudio: () => container.audio,
