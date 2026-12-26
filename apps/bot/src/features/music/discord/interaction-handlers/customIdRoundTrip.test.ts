@@ -122,6 +122,9 @@ describe('player menu custom ids', () => {
 		const choose = (value: string) => menu.parse({ customId: menuId, values: [value], inCachedGuild: () => true } as never);
 		expect(choose('lyrics').isSome()).toBe(true);
 		expect(choose('unknown').isSome()).toBe(false);
+		// 하트로 합친 담기는 메뉴에 없지만, 배포 전에 떠 있던 메뉴에서는 눌러요.
+		expect(JSON.stringify(playerMenuRow().toJSON())).not.toContain('담기');
+		expect(choose('save').isSome()).toBe(true);
 
 		const panelIds = ids(morePanel({ canShuffle: true, autoplay: false, repeatMode: 'off', liveLyrics: false }).toJSON());
 		expect(panelIds).toHaveLength(11);

@@ -63,7 +63,7 @@ export const recommendId = defineCustomId({
 export const trackSaveId = defineCustomId({
 	namespace: 'track-save',
 	version: 1,
-	actions: { pick: {}, create: {} }
+	actions: { pick: {}, create: {}, other: {} }
 });
 
 export const filterId = defineCustomId({

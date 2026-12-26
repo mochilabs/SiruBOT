@@ -4,8 +4,6 @@ import { container, UserError } from '@sapphire/framework';
 import { MessageFlags, type ButtonInteraction, type MessageComponentInteraction, type ModalBuilder, type RepliableInteraction } from 'discord.js';
 import { AppError, stripCustomEmoji } from '../../../../lib/appError.ts';
 import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
-import { presentError } from '../../../../lib/errorPresenter.ts';
-import { reportError } from '../../../../lib/errorReport.ts';
 import { expiredScreen } from '../../../../lib/expiredScreen.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { assertSafeMusicQuery } from '../../application/queryGuard.ts';
@@ -22,19 +20,10 @@ import {
 } from '../views/playlist.ts';
 import { FAVORITES_PLAYLIST_NAME } from '../../application/playlistService.ts';
 import { savedPlaylistQuery } from '../utils/autocomplete.ts';
+import { playlistErrorMessage } from '../utils/playlistError.ts';
 import { requestPlay } from '../utils/playRequest.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { josa } from '../../../../lib/josa.ts';
-
-// 컬렉터 안의 오류는 전역 오류 처리로 가지 않아, 내부 오류는 여기서 기록하고 일반 문구로 바꿔요.
-export function playlistErrorMessage(error: unknown, genericMessage: string): string {
-	const { message, report } = presentError(error, genericMessage);
-	if (report) {
-		container.logger.error('[playlistSession]', error);
-		reportError(error);
-	}
-	return message;
-}
 
 async function addPlaylistQuery(userId: string, name: string, query: string): Promise<string> {
 	assertSafeMusicQuery(query);

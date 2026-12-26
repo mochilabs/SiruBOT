@@ -11,7 +11,8 @@ vi.mock('../../../../lib/componentSession.ts', () => ({
 }));
 
 import { libraryId } from '../customIds.ts';
-import { openPlaylistPanel, playlistErrorMessage } from './playlistSession.ts';
+import { playlistErrorMessage } from '../utils/playlistError.ts';
+import { openPlaylistPanel } from './playlistSession.ts';
 
 const GENERIC = '처리하지 못했어요.';
 const logError = vi.fn();
@@ -31,7 +32,7 @@ describe('playlistErrorMessage', () => {
 	it('내부 오류는 원문을 숨기고 로그와 Sentry에 남겨요', () => {
 		const error = new Error('Invalid `prisma.playlist.findFirst()` invocation: connect ECONNREFUSED 10.0.0.5:5432');
 		expect(playlistErrorMessage(error, GENERIC)).toBe(GENERIC);
-		expect(logError).toHaveBeenCalledWith('[playlistSession]', error);
+		expect(logError).toHaveBeenCalledWith('[playlistError]', error);
 		expect(reportError).toHaveBeenCalledWith(error);
 	});
 });
