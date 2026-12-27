@@ -34,12 +34,15 @@ import {
 	PLAYLIST_IMPORT_RESPONSE_CHANNEL,
 	ROLE_VALIDATION_REQUEST_CHANNEL,
 	ROLE_VALIDATION_RESPONSE_CHANNEL,
+	SECURITY_REQUEST_CHANNEL,
+	SECURITY_RESPONSE_CHANNEL,
 	SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL,
 	SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL,
 	TICKET_CLOSE_REQUEST_CHANNEL,
 	TICKET_CLOSE_RESPONSE_CHANNEL
 } from './redisChannels.js';
 import { roleValidationRequestSchema, roleValidationResponseSchema } from './rolePanel.js';
+import { securityRequestSchema, securityResponseSchema } from './security.js';
 import { ticketCloseRequestSchema, ticketCloseResponseSchema } from './ticket.js';
 import { socialWebhookCreateRequestSchema, socialWebhookCreateResponseSchema } from './social.js';
 
@@ -189,6 +192,14 @@ export const jtcSetupRpc = defineRedisRpc({
 	responseChannel: JTC_SETUP_RESPONSE_CHANNEL,
 	requestSchema: jtcSetupRequestSchema,
 	responseSchema: jtcSetupResponseSchema
+});
+
+export const securityRpc = defineRedisRpc({
+	name: '서버 보안',
+	requestChannel: SECURITY_REQUEST_CHANNEL,
+	responseChannel: SECURITY_RESPONSE_CHANNEL,
+	requestSchema: securityRequestSchema,
+	responseSchema: securityResponseSchema
 });
 
 export const socialWebhookCreateRpc = defineRedisRpc({

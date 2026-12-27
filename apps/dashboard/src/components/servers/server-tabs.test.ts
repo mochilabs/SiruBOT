@@ -68,6 +68,7 @@ describe("server-tabs", () => {
 			channels: messageFeatureModule("music-channel"),
 			"channel-features": null,
 			"command-channels": null,
+			security: null,
 			social: null,
 			profile: null,
 			assets: null,

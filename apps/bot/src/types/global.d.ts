@@ -59,6 +59,7 @@ declare module '@sapphire/pieces' {
 		birthday: import('../features/birthday/index.ts').BirthdayService;
 		giveaways: import('../features/giveaway/index.ts').GiveawayService;
 		starboardService: import('../features/starboard/index.ts').StarboardService;
+		securityService: import('../features/security/index.ts').SecurityService;
 		playbackReporter: PlaybackReporter;
 		voiceStatus: VoiceStatusService;
 		incidentNotice: import('../services/incidentNotice.ts').IncidentNoticeService;

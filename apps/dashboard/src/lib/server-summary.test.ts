@@ -7,6 +7,7 @@ const {
 	ticketConfigFindUnique,
 	ticketCount,
 	starboardFindUnique,
+	securityFindUnique,
 	rolePanelCount,
 	customCommandCount,
 	guildAssetCount,
@@ -19,6 +20,7 @@ const {
 	ticketConfigFindUnique: vi.fn(),
 	ticketCount: vi.fn(),
 	starboardFindUnique: vi.fn(),
+	securityFindUnique: vi.fn(),
 	rolePanelCount: vi.fn(),
 	customCommandCount: vi.fn(),
 	guildAssetCount: vi.fn(),
@@ -34,6 +36,7 @@ vi.mock("@/lib/db", () => ({
 		ticketConfig: { findUnique: ticketConfigFindUnique },
 		ticket: { count: ticketCount },
 		starboardSettings: { findUnique: starboardFindUnique },
+		securitySettings: { findUnique: securityFindUnique },
 		rolePanel: { count: rolePanelCount },
 		customCommand: { count: customCommandCount },
 		guildAsset: { count: guildAssetCount },
@@ -64,6 +67,7 @@ function seedEmptyRows() {
 	ticketConfigFindUnique.mockResolvedValue(null);
 	ticketCount.mockResolvedValue(0);
 	starboardFindUnique.mockResolvedValue(null);
+	securityFindUnique.mockResolvedValue(null);
 	getBirthdaySettings.mockResolvedValue(BIRTHDAY_SETTINGS_DEFAULTS);
 	rolePanelCount.mockResolvedValue(0);
 	customCommandCount.mockResolvedValue(0);
@@ -98,6 +102,7 @@ describe("buildServerSummary", () => {
 				rolePanels: { count: 0 },
 				ticket: { enabled: false, panelChannelId: null, posted: false, openCount: 0 },
 				starboard: { channelId: null, emoji: "⭐", threshold: 3 },
+				security: { spam: false, invites: false, trap: false },
 				jtc: { enabled: false, markerChannelId: null },
 				counting: { enabled: false, channelId: null },
 				customCommands: { count: 0 },
@@ -248,6 +253,7 @@ describe("buildServerSummary", () => {
 		ticketConfigFindUnique.mockRejectedValue(boom);
 		ticketCount.mockRejectedValue(boom);
 		starboardFindUnique.mockRejectedValue(boom);
+		securityFindUnique.mockRejectedValue(boom);
 		getBirthdaySettings.mockRejectedValue(boom);
 		rolePanelCount.mockRejectedValue(boom);
 		customCommandCount.mockRejectedValue(boom);

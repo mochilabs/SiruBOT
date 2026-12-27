@@ -1,7 +1,7 @@
 import { ButtonBuilder, ButtonStyle } from 'discord.js';
 import { getConfig } from './config.ts';
 
-export type DashboardTab = 'home' | 'role-panels' | 'ticket' | 'giveaways' | 'scheduled-messages';
+export type DashboardTab = 'home' | 'role-panels' | 'ticket' | 'giveaways' | 'security' | 'scheduled-messages';
 
 /** 대시보드 주소를 정하지 않은 봇에서는 null이라, 버튼을 넣지 않아요. */
 export function dashboardButton(guildId: string, tab: DashboardTab, label: string): ButtonBuilder | null {

@@ -43,6 +43,7 @@ function makeMockDb(overrides: {
 			count: vi.fn().mockResolvedValue(overrides.optInCount ?? 0),
 			deleteMany: vi.fn().mockResolvedValue({ count: overrides.optInCount ?? 0 })
 		},
+		securityIncident: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
 		giveawayEntry: {
 			count: vi.fn().mockResolvedValue(overrides.giveawayCount ?? 0),
 			deleteMany: vi.fn().mockResolvedValue({ count: overrides.giveawayCount ?? 0 })

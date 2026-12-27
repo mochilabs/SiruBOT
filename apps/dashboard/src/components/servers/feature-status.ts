@@ -123,6 +123,12 @@ export function featureStatusLine(
 			const panelText = data.posted && data.panelChannelId ? `패널 ${formatChannel(data.panelChannelId, channels)}` : "패널 미게시";
 			return { text: `열린 티켓 ${data.openCount}개, ${panelText}`, tone: "default" };
 		}
+		case "security": {
+			const data = features.security;
+			if (!data) return FAILED_STATUS;
+			const on = [data.spam && "도배 차단", data.invites && "초대 링크", data.trap && "허니팟"].filter(Boolean);
+			return on.length > 0 ? { text: on.join(", "), tone: "default" } : OFF_STATUS;
+		}
 		case "starboard": {
 			const data = features.starboard;
 			if (!data) return FAILED_STATUS;

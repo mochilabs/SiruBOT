@@ -92,6 +92,7 @@ import {
 import { createJtcSetupResponder, createTempVoiceService, tempVoiceMessages } from '../features/temp-voice/index.ts';
 import { BotProfileService, createBotProfileListeners } from '../features/bot-profile/index.ts';
 import { createStarboardService, createStarboardDiscord } from '../features/starboard/index.ts';
+import { createSecurityDiscord, createSecurityService, createSecurityResponder, securityMessages } from '../features/security/index.ts';
 import { createScheduledMessageService, createScheduledMessageDiscord } from '../features/scheduled-messages/index.ts';
 import { createGiveawayService, createGiveawayDiscord, createGiveawayManageResponder } from '../features/giveaway/index.ts';
 import { createOnboardingIntentsSetListener } from '../discord/onboarding/intentsSetListener.ts';
@@ -486,6 +487,14 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			recordUsage: (guildId) => container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'starboard'))
 		});
 		container.stoppables.push(container.starboardService);
+		container.securityService = createSecurityService({
+			db: container.db,
+			logger: appLogger,
+			discord: createSecurityDiscord({ getClient: () => container.client, logger: appLogger }),
+			messages: securityMessages,
+			recordUsage: (guildId) => container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'security'))
+		});
+		container.stoppables.push(container.securityService);
 		container.scheduledMessages = createScheduledMessageService({
 			db: container.db,
 			scheduler: container.guildJobScheduler,
@@ -577,6 +586,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			createPlayerWebResponder(),
 			createPlaylistImportResponder(),
 			createJtcSetupResponder(),
+			createSecurityResponder(),
 			createGuildDataResponder(),
 			createSocialWebhookResponder(),
 			createBotAdminResponder(),

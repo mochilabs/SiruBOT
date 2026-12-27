@@ -39,6 +39,7 @@ import {
 	guildDataRpc,
 	guildSettingsInvalidateEvent,
 	jtcSetupRpc,
+	securityRpc,
 	memberGreetingSendEvent,
 	onboardingIntentsSetEvent,
 	memberGreetingStateEvent,
@@ -63,6 +64,7 @@ describe('Redis 계약의 채널 문자열', () => {
 			'sirubot:playlist-import:response'
 		]);
 		expect([jtcSetupRpc.requestChannel, jtcSetupRpc.responseChannel]).toEqual(['sirubot:jtc-setup:request', 'sirubot:jtc-setup:response']);
+		expect([securityRpc.requestChannel, securityRpc.responseChannel]).toEqual(['sirubot:security:request', 'sirubot:security:response']);
 		expect([socialWebhookCreateRpc.requestChannel, socialWebhookCreateRpc.responseChannel]).toEqual([
 			'sirubot:social:webhook-create:request',
 			'sirubot:social:webhook-create:response'

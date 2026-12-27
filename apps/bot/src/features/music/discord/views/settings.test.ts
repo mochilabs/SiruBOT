@@ -63,7 +63,7 @@ describe('settings 뷰: 음악 하위 이동', () => {
 
 	it('첫 화면 이동 셀렉트는 8개 항목이고 음악이 첫 번째예요', () => {
 		const nav = rows('main')[0].components![0];
-		expect(nav.options!.map((o) => o.value)).toEqual(['music', 'channel', 'jtc', 'ai', 'chatTools', 'tts', 'rolePanels', 'ticket']);
+		expect(nav.options!.map((o) => o.value)).toEqual(['music', 'channel', 'jtc', 'ai', 'chatTools', 'tts', 'rolePanels', 'ticket', 'security']);
 		expect(nav.options![0].label).toBe('음악');
 		expect(nav.options!.every((o) => (o.description ?? '').length <= 100)).toBe(true);
 	});

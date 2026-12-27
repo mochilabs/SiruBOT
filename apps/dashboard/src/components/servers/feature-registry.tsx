@@ -87,6 +87,13 @@ export const FEATURES: readonly FeatureDef[] = [
 		group: "general",
 	},
 	{
+		key: "security",
+		label: "보안",
+		description: "도배와 스팸 계정을 막고, 그때 보내는 메시지를 꾸며요.",
+		icon: ShieldCheck,
+		group: "general",
+	},
+	{
 		key: "social",
 		label: "소셜 알림",
 		description: "방송과 영상 알림을 Discord 채널로 받아요.",

@@ -18,7 +18,7 @@ export type SettingsScreen = (typeof SETTINGS_SCREENS)[number];
 export const SETTINGS_PAGES = SETTINGS_SCREENS.filter((s): s is Exclude<SettingsScreen, 'main'> => s !== 'main');
 
 /** 설정 메뉴에는 있지만 화면은 그 기능이 직접 그리는 항목이에요. 음악 기능이 다른 기능을 불러오지 않게 해요. */
-export const SETTINGS_LINKED_PAGES = ['tts', 'rolePanels', 'ticket'] as const;
+export const SETTINGS_LINKED_PAGES = ['tts', 'rolePanels', 'ticket', 'security'] as const;
 export type SettingsLinkedPage = (typeof SETTINGS_LINKED_PAGES)[number];
 
 export const MUSIC_SUBPAGES = ['music', 'audio', 'sponsorblock', 'dj'] as const satisfies readonly SettingsScreen[];

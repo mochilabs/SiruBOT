@@ -75,6 +75,7 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 		ticketConfigRaw,
 		openTicketsRaw,
 		starboardRaw,
+		securityRaw,
 		birthdayRaw,
 		rolePanelsRaw,
 		customCommandsRaw,
@@ -133,6 +134,10 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 			where: { guildId },
 			select: { channelId: true, emoji: true, threshold: true },
 		}),
+		db.securitySettings.findUnique({
+			where: { guildId },
+			select: { spamLevel: true, inviteFilter: true, trapChannelId: true },
+		}),
 		getBirthdaySettings(guildId),
 		db.rolePanel.count({ where: { guildId } }),
 		db.customCommand.count({ where: { guildId } }),
@@ -146,6 +151,7 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 	const ticketConfigRes = settle(ticketConfigRaw, guildId, "ticketConfig");
 	const openTicketsRes = settle(openTicketsRaw, guildId, "openTickets");
 	const starboardRes = settle(starboardRaw, guildId, "starboard");
+	const securityRes = settle(securityRaw, guildId, "security");
 	const birthdayRes = settle(birthdayRaw, guildId, "birthday");
 	const rolePanelsRes = settle(rolePanelsRaw, guildId, "rolePanels");
 	const customCommandsRes = settle(customCommandsRaw, guildId, "customCommands");
@@ -231,6 +237,13 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 			rolePanels: rolePanelsRes.ok ? { count: rolePanelsRes.value } : null,
 			ticket,
 			starboard,
+			security: securityRes.ok
+				? {
+						spam: (securityRes.value?.spamLevel ?? "off") !== "off",
+						invites: securityRes.value?.inviteFilter ?? false,
+						trap: Boolean(securityRes.value?.trapChannelId),
+					}
+				: null,
 			jtc: hasGuild
 				? {
 						enabled: guild ? guild.jtcEnabled : GUILD_SETTINGS_DEFAULTS.jtcEnabled,

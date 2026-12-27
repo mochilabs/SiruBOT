@@ -88,7 +88,8 @@ export const coreActions = {
 						},
 						{ value: 'tts', emoji: emoji('speech'), label: 'TTS 낭독', description: '채널 낭독, 입장과 퇴장 알림, 자동 입장' },
 						{ value: 'rolePanels', emoji: emoji('mask'), label: '역할 패널', description: '버튼으로 역할을 받는 패널 올리기' },
-						{ value: 'ticket', emoji: emoji('ticket'), label: '티켓', description: '문의용 패널 올리기' }
+						{ value: 'ticket', emoji: emoji('ticket'), label: '티켓', description: '문의용 패널 올리기' },
+						{ value: 'security', emoji: emoji('shield'), label: '보안', description: '도배 차단, 허니팟, 보안 메시지 꾸미기' }
 					]);
 			}
 		}
