@@ -24,6 +24,8 @@ export type TurnstileState = 'ready' | 'missing' | 'down';
 export interface VerifyMember {
 	id: string;
 	name: string;
+	handle?: string;
+	avatarUrl?: string;
 }
 
 /** One private screen: a message the server may rewrite, and what is attached to it. */
@@ -213,6 +215,9 @@ export class VerificationService implements Stoppable {
 				guildIcon: icon,
 				guildBanner: banner,
 				guildSplash: splash,
+				memberName: member.name,
+				memberHandle: member.handle,
+				memberAvatar: member.avatarUrl,
 				expiresAt: new Date(expiresAt)
 			}
 		});

@@ -72,7 +72,12 @@ export class VerifyHandler extends InteractionHandler {
 
 		const { verificationService, securityService } = this.container;
 		const { guildId, member } = interaction;
-		const who = { id: member.id, name: member.displayName };
+		const who = {
+			id: member.id,
+			name: member.displayName,
+			handle: member.user.username,
+			avatarUrl: member.displayAvatarURL({ extension: 'webp', size: 128 })
+		};
 		const show = async (screen: VerifyScreen) => {
 			const latest = this.screens.get(key) ?? interaction;
 			// An old link running out says nothing about the screen opened after it.

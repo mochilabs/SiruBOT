@@ -10,6 +10,9 @@ export const discordGuildBannerUrl = (guildId: string, hash: string): string => 
 /** The invite background. */
 export const discordGuildSplashUrl = (guildId: string, hash: string): string => pictureUrl("splashes", guildId, hash);
 
+/** Opens the server in the Discord app, or on the web without it. */
+export const discordGuildUrl = (guildId: string): string => `https://discord.com/channels/${guildId}`;
+
 export function discordAvatarUrl(url: string, size = 64): string {
 	let parsed: URL;
 	try {

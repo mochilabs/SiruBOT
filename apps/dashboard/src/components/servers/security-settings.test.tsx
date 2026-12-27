@@ -93,7 +93,7 @@ describe("security settings", () => {
 		await show({ gatePage: { ...SECURITY_DEFAULTS.gatePage, title: "{서버} 입장" } });
 		expect(host.textContent).toContain("인증 페이지 꾸미기");
 		expect(host.textContent).toContain("길드 입장");
-		expect(host.textContent).toContain("비밀번호, QR 코드, 결제 정보는 묻지 않아요");
+		expect(host.textContent).toContain("로그인 없이 인증해요");
 		await show({ gateMethod: "image" });
 	});
 

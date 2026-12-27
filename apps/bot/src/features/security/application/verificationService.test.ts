@@ -58,12 +58,13 @@ afterEach(() => void vi.useRealTimers());
 describe('Turnstile link', () => {
 	it('hands out a link whose token is not in the database, and replaces the older one', async () => {
 		const { service, create, deleteMany } = setup();
-		const screen = await service.start(GUILD, OLD, show());
+		const screen = await service.start(GUILD, { ...OLD, handle: 'old.member', avatarUrl: 'https://cdn.discordapp.com/a.webp' }, show());
 		const token = /^https:\/\/siru\.example\/verify\/([\w-]{43})$/.exec(screen.link!.url)![1]!;
 		const { data } = create.mock.calls[0]![0];
 		expect(data.id).toBe(verifyTokenHash(token));
 		expect(JSON.stringify(data)).not.toContain(token);
 		expect(data).toMatchObject({ guildBanner: 'bannerhash', guildSplash: 'splashhash' });
+		expect(data).toMatchObject({ memberName: OLD.name, memberHandle: 'old.member', memberAvatar: 'https://cdn.discordapp.com/a.webp' });
 		expect(data.expiresAt.getTime()).toBe(NOW + 10 * 60_000);
 		expect(deleteMany).toHaveBeenCalledWith({ where: { guildId: GUILD, userId: OLD.id } });
 	});

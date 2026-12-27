@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { getTurnstileEnv } from "@/lib/env";
 import { readVerifySession } from "@/lib/verify-session";
 
-import { backgroundStyle, VerifyCard, VerifyNotice, verifyPictures } from "./verify-card";
+import { backgroundStyle, BackToServer, VerifyCard, VerifyNotice, verifyPictures } from "./verify-card";
 import { VerifyClient } from "./verify-client";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +28,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
 	const session = await getSession(token);
 	const turnstile = getTurnstileEnv();
 	const guild = session && { id: session.guildId, name: session.guildName, icon: session.guildIcon, banner: session.guildBanner, splash: session.guildSplash };
+	const account = session?.memberName ? { name: session.memberName, handle: session.memberHandle, avatar: session.memberAvatar } : null;
 	const background = session && guild && verifyPictures(session.page, guild).background;
 
 	return (
@@ -35,12 +36,14 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
 			{background && <div aria-hidden className="fixed inset-0 bg-cover bg-center" style={backgroundStyle(background)} />}
 			<div className="relative w-full max-w-md">
 				{!session?.usable || !guild ? (
-					<VerifyNotice title="쓸 수 없는 링크예요" description="이미 썼거나 10분이 지났어요. 디스코드로 돌아가서 인증 버튼을 다시 눌러 주세요." />
+					<VerifyNotice title="쓸 수 없는 링크예요" description="이미 썼거나 10분이 지났어요. 디스코드로 돌아가서 인증 버튼을 다시 눌러 주세요.">
+						{session && <BackToServer guildId={session.guildId} page={session.page} />}
+					</VerifyNotice>
 				) : !turnstile ? (
 					<VerifyNotice title="지금은 확인할 수 없어요" description="확인 서비스가 잠시 멈췄어요. 몇 분 뒤에 이 페이지를 다시 열어 주세요." />
 				) : (
 					<VerifyCard page={session.page} guild={guild}>
-						<VerifyClient token={token} siteKey={turnstile.siteKey} page={session.page} guildName={session.guildName} />
+						<VerifyClient token={token} siteKey={turnstile.siteKey} page={session.page} guildId={session.guildId} guildName={session.guildName} account={account} />
 					</VerifyCard>
 				)}
 			</div>

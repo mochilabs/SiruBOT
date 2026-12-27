@@ -20,7 +20,7 @@ import { VerifyHandler } from './verify.ts';
 const screen = (key: string) => ({ key, variables: {} });
 const press = (userId = 'u', ephemeral = false) => ({
 	guildId: 'g',
-	member: { id: userId, displayName: 'n' },
+	member: { id: userId, displayName: 'n', user: { username: 'n' }, displayAvatarURL: () => 'https://cdn.discordapp.com/a.webp' },
 	message: { flags: { has: (flag: number) => ephemeral && flag === MessageFlags.Ephemeral } },
 	deferReply: vi.fn(async () => undefined),
 	deferUpdate: vi.fn(async () => undefined),
