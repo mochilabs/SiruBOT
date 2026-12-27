@@ -206,19 +206,19 @@ export function inviteCodes(content: string): string[] {
 	return [...new Set([...content.matchAll(INVITE_PATTERN)].map((match) => match[1]!))];
 }
 
-export const SECURITY_TRAP_OPS = ['status', 'sync', 'create', 'use', 'repost', 'off'] as const;
+export const SECURITY_OPS = ['status', 'sync', 'create', 'use', 'repost', 'off'] as const;
 export const securityTrapActionSchema = z.discriminatedUnion('op', [
 	z.object({ op: z.enum(['create', 'repost', 'off']) }),
 	z.object({ op: z.literal('use'), channelId: snowflakeSchema })
 ]);
 
-export const securityTrapRequestSchema = z.object({
+export const securityRequestSchema = z.object({
 	requestId: z.string().uuid(),
 	guildId: redisIdSchema,
-	op: z.enum(SECURITY_TRAP_OPS),
+	op: z.enum(SECURITY_OPS),
 	channelId: redisIdSchema.optional()
 });
-export type SecurityTrapRequest = z.infer<typeof securityTrapRequestSchema>;
+export type SecurityRequest = z.infer<typeof securityRequestSchema>;
 
 export const securityStatusSchema = z.object({
 	/** Korean names of the permissions the bot lacks for what is turned on. */
@@ -227,7 +227,7 @@ export const securityStatusSchema = z.object({
 });
 export type SecurityStatus = z.infer<typeof securityStatusSchema>;
 
-export const securityTrapResponseSchema = z.object({
+export const securityResponseSchema = z.object({
 	requestId: z.string().uuid(),
 	guildId: redisIdSchema,
 	error: z.string().optional(),

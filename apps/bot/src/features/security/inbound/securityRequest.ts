@@ -1,14 +1,14 @@
 import { container } from '@sapphire/framework';
-import { securityTrapRpc } from '@sirubot/utils';
+import { securityRpc } from '@sirubot/utils';
 import { AppError } from '../../../lib/appError.ts';
 import { discordApiErrorText } from '../../../lib/discordErrorText.ts';
 import { createRedisResponder, type RedisBinding } from '../../../lib/redisResponder.ts';
 import { SecurityPermissionError } from '../application/securityService.ts';
 
 /** What the dashboard asks for: the trap channel needs the bot token, and only the bot knows its own permissions. */
-export function createSecurityTrapResponder(): RedisBinding {
+export function createSecurityResponder(): RedisBinding {
 	return createRedisResponder(
-		securityTrapRpc,
+		securityRpc,
 		async ({ request }) => {
 			const { securityService } = container;
 			const { guildId, op, channelId } = request;

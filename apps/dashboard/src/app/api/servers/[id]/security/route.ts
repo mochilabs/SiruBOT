@@ -5,7 +5,7 @@ import { mergeSecurityMessages, readSecuritySettings, securityPatchSchema } from
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { rejectForeignChannel } from "@/lib/data-api/channel-ownership";
 import { notifyGuildSettingsChanged } from "@/lib/data-api/client";
-import { requestSecurityTrap } from "@/lib/data-api/security";
+import { requestSecurity } from "@/lib/data-api/security";
 import { db } from "@/lib/db";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 
@@ -41,7 +41,7 @@ export const PUT = createGuildApiHandler({
 		notifyGuildSettingsChanged(guildId).catch(warn);
 		// The warning in the trap channel shows the action and may be rewritten, so the bot edits it.
 		if (current.trapChannelId && (fields.trapAction || messages?.trapWarning !== undefined)) {
-			requestSecurityTrap({ guildId, op: "sync" }).catch(warn);
+			requestSecurity({ guildId, op: "sync" }).catch(warn);
 		}
 		return NextResponse.json(readSecuritySettings(row));
 	},

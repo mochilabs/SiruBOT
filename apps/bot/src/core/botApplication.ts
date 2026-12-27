@@ -92,7 +92,7 @@ import {
 import { createJtcSetupResponder, createTempVoiceService, tempVoiceMessages } from '../features/temp-voice/index.ts';
 import { BotProfileService, createBotProfileListeners } from '../features/bot-profile/index.ts';
 import { createStarboardService, createStarboardDiscord } from '../features/starboard/index.ts';
-import { createSecurityDiscord, createSecurityService, createSecurityTrapResponder, securityMessages } from '../features/security/index.ts';
+import { createSecurityDiscord, createSecurityService, createSecurityResponder, securityMessages } from '../features/security/index.ts';
 import { createScheduledMessageService, createScheduledMessageDiscord } from '../features/scheduled-messages/index.ts';
 import { createGiveawayService, createGiveawayDiscord, createGiveawayManageResponder } from '../features/giveaway/index.ts';
 import { createOnboardingIntentsSetListener } from '../discord/onboarding/intentsSetListener.ts';
@@ -584,7 +584,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			createPlayerWebResponder(),
 			createPlaylistImportResponder(),
 			createJtcSetupResponder(),
-			createSecurityTrapResponder(),
+			createSecurityResponder(),
 			createGuildDataResponder(),
 			createSocialWebhookResponder(),
 			createBotAdminResponder(),

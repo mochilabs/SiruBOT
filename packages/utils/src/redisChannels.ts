@@ -64,8 +64,8 @@ export const PLAYLIST_IMPORT_RESPONSE_CHANNEL = 'sirubot:playlist-import:respons
 export const JTC_SETUP_REQUEST_CHANNEL = 'sirubot:jtc-setup:request';
 export const JTC_SETUP_RESPONSE_CHANNEL = 'sirubot:jtc-setup:response';
 
-export const SECURITY_TRAP_REQUEST_CHANNEL = 'sirubot:security-trap:request';
-export const SECURITY_TRAP_RESPONSE_CHANNEL = 'sirubot:security-trap:response';
+export const SECURITY_REQUEST_CHANNEL = 'sirubot:security:request';
+export const SECURITY_RESPONSE_CHANNEL = 'sirubot:security:response';
 
 export const SOCIAL_WEBHOOK_CREATE_REQUEST_CHANNEL = 'sirubot:social:webhook-create:request';
 export const SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL = 'sirubot:social:webhook-create:response';
