@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getBotModule, isModuleDisabled, sanitizeDisabledModules } from "@sirubot/utils/modules";
-import { LayoutGrid, Power, ShieldAlert } from "lucide-react";
+import { LayoutGrid, ShieldAlert } from "lucide-react";
 
 import { ListDetailLayout } from "@/components/layout/list-detail-layout";
 import { DockSearchRegistration } from "@/components/navbar/dock-menu";
@@ -23,7 +23,6 @@ import { FeatureOffNotice } from "./feature-layout";
 import { FeatureList } from "./feature-list";
 import { FeaturePreviewPane, FeaturePreviewRegistryProvider, useFeaturePreviewRegistry } from "./feature-preview";
 import { FEATURE_MAP, FeatureIcon, type FeatureKey, FEATURES } from "./feature-registry";
-import { ModuleIcon } from "./module-icon";
 import { toggleModuleDisabled } from "./module-toggle";
 import { saveBeforeLeaving } from "./save-before-leaving";
 import { type ServerFeatureItem, ServerFeatureSidebar } from "./server-feature-sidebar";
@@ -297,16 +296,12 @@ export function ServerDashboard({
                 className="mb-4"
                 action={
                   <Button variant="primary" size="sm" loading={savingModules} onClick={() => void enableActiveModule()}>
-                    <Power size={14} aria-hidden />
                     모듈 켜기
                   </Button>
                 }
               >
-                <span className="font-bold text-foreground">
-                  <ModuleIcon id={activeDisabledModule.id} className="mr-1" />
-                  {activeDisabledModule.label}
-                </span>{" "}
-                모듈 꺼짐
+                <p className="text-base font-semibold text-foreground">{activeDisabledModule.label} 모듈이 꺼져 있어요</p>
+                <p className="mt-0.5">켤 때까지 동작하지 않아요. 설정은 그대로 남아 있어요.</p>
               </FeatureOffNotice>
             )}
             {SERVER_TABS.map((item) => (

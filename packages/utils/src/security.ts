@@ -260,11 +260,11 @@ export const securityMessageSchema = z.object({
 
 /** Texts of the web verification page. A missing field shows the default. */
 export const VERIFY_PAGE_FIELDS = {
-	title: { label: '제목', max: 60, text: '{서버} 인증' },
-	description: { label: '설명', max: 600, text: '사람인지 확인하는 단계예요. 아래에서 확인을 마치고 버튼을 눌러 주세요.' },
+	title: { label: '제목', max: 60, text: '멤버 인증' },
+	description: { label: '설명', max: 600, text: '내 계정이 맞는지 보고 버튼을 눌러 주세요.' },
 	button: { label: '버튼', max: 30, text: '인증하기' },
 	doneTitle: { label: '끝난 뒤 제목', max: 60, text: '인증했어요!' },
-	doneDescription: { label: '끝난 뒤 설명', max: 600, text: '이제 이 창을 닫고 디스코드로 돌아가면 돼요.' }
+	doneDescription: { label: '끝난 뒤 설명', max: 600, text: '이제 서버에서 이야기할 수 있어요.' }
 } as const;
 export type VerifyPageField = keyof typeof VERIFY_PAGE_FIELDS;
 export const VERIFY_PAGE_FIELD_KEYS = Object.keys(VERIFY_PAGE_FIELDS) as VerifyPageField[];

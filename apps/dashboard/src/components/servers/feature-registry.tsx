@@ -92,6 +92,7 @@ export const FEATURES: readonly FeatureDef[] = [
 		description: "새 멤버를 확인하고, 도배와 스팸 계정을 막아요.",
 		icon: ShieldCheck,
 		group: "general",
+		module: "security",
 	},
 	{
 		key: "social",

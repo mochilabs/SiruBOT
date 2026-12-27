@@ -4,6 +4,7 @@ import { SECURITY_DEFAULTS } from '@sirubot/utils/security';
 
 const container = vi.hoisted(() => ({
 	securityService: { getSettings: vi.fn() },
+	guildService: { getGuild: vi.fn() },
 	turnstileState: vi.fn(async () => 'ready'),
 	logger: { error: vi.fn() }
 }));
@@ -31,6 +32,7 @@ function press() {
 beforeEach(() => {
 	setConfigForTesting(makeTestConfig());
 	container.securityService.getSettings.mockResolvedValue(SECURITY_DEFAULTS);
+	container.guildService.getGuild.mockResolvedValue({ disabledModules: [] });
 });
 
 describe('showSecurity', () => {
@@ -52,6 +54,16 @@ describe('showSecurity', () => {
 		});
 		expect(text('followUp')).toContain('역할 관리');
 		expect(text('followUp')).toContain('https://discord.com/x');
+	});
+
+	it('says on the first page that everything is paused while the module is off', async () => {
+		const on = press();
+		await on.show({ page: 'home' });
+		expect(on.text('editReply')).not.toContain('모두 멈춰 있어요');
+		container.guildService.getGuild.mockResolvedValue({ disabledModules: ['security'] });
+		const off = press();
+		await off.show({ page: 'home' });
+		expect(off.text('editReply')).toContain('모두 멈춰 있어요');
 	});
 
 	it('sends no extra message when it worked', async () => {

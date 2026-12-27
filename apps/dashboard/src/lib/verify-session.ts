@@ -13,6 +13,9 @@ export interface VerifySessionInfo {
 	guildIcon: string | null;
 	guildBanner: string | null;
 	guildSplash: string | null;
+	memberName: string | null;
+	memberHandle: string | null;
+	memberAvatar: string | null;
 	usable: boolean;
 	page: VerifyPage;
 }
@@ -34,6 +37,9 @@ export async function readVerifySession(token: string): Promise<VerifySessionInf
 		guildIcon: row.guildIcon,
 		guildBanner: row.guildBanner,
 		guildSplash: row.guildSplash,
+		memberName: row.memberName,
+		memberHandle: row.memberHandle,
+		memberAvatar: row.memberAvatar,
 		usable: !row.usedAt && row.expiresAt.getTime() > Date.now() && settings.gateChannelId !== null,
 		page: settings.gatePage,
 	};

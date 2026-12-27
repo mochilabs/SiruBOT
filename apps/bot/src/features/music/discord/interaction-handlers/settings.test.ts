@@ -162,7 +162,7 @@ describe('settings 액션 표', () => {
 	});
 
 	it('selectModules는 선택하지 않은 끌 수 있는 모듈을 꺼짐으로 저장하고 무효화를 알려요 (관리 모듈은 보내지 않아요)', async () => {
-		const { services } = await run('selectModules', makeInteraction('string', ['music', 'community', 'ai', 'utility']));
+		const { services } = await run('selectModules', makeInteraction('string', ['music', 'community', 'ai', 'utility', 'security']));
 		expect(guildModules.setDisabledModules).toHaveBeenCalledWith(services.guildService, 'g1', ['fun']);
 		expect(services.redisStore.publish).toHaveBeenCalledWith('sirubot:guild-settings:invalidate', expect.any(String), expect.any(String));
 		const publishedPayload = services.redisStore.publish.mock.calls[0]![1] as string;
@@ -174,7 +174,14 @@ describe('settings 액션 표', () => {
 
 	it('selectModules에서 모두 해제하면 끌 수 있는 모듈 전부를 꺼요', async () => {
 		await run('selectModules', makeInteraction('string', []));
-		expect(guildModules.setDisabledModules).toHaveBeenCalledWith(expect.anything(), 'g1', ['music', 'community', 'ai', 'fun', 'utility']);
+		expect(guildModules.setDisabledModules).toHaveBeenCalledWith(expect.anything(), 'g1', [
+			'music',
+			'community',
+			'ai',
+			'fun',
+			'utility',
+			'security'
+		]);
 	});
 
 	it('selectModules는 셀렉트가 아니면 아무것도 저장하지 않아요', async () => {

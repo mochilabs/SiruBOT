@@ -1,12 +1,16 @@
 import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { VERIFY_SERVER_PICTURE, type VerifyPage } from "@sirubot/utils/security";
+import { ShieldCheck } from "lucide-react";
 
 import { GuildIcon } from "@/components/servers/guild-icon";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
-import { discordGuildBannerUrl, discordGuildSplashUrl } from "@/lib/discord-cdn";
+import { discordGuildBannerUrl, discordGuildSplashUrl, discordGuildUrl } from "@/lib/discord-cdn";
 
-export const VERIFY_DEFAULT_ACCENT = "#ff85c0";
+export const VERIFY_DEFAULT_ACCENT = "#f98aa0";
 
 /** White while it is readable (4.5:1) on the color the server picked, else dark. */
 export function readableOn(hex: string): string {
@@ -45,28 +49,77 @@ export const backgroundStyle = (url: string): CSSProperties => ({ backgroundImag
 export function VerifyCard({ page, guild, children }: { page: VerifyPage; guild: VerifyGuild; children: ReactNode }) {
 	const { banner } = verifyPictures(page, guild);
 	return (
-		<section className="w-full overflow-hidden rounded-card bg-card shadow-lg">
+		<section className="w-full overflow-hidden rounded-card border border-border-subtle bg-card shadow-2xl">
 			{banner ? (
 				// eslint-disable-next-line @next/next/no-img-element
 				<img src={banner} alt="" className="aspect-[5/2] w-full object-cover" />
 			) : (
-				<div aria-hidden className="h-2" style={accentStyle(page)} />
+				<div aria-hidden className="h-1.5" style={accentStyle(page)} />
 			)}
-			<div className="flex flex-col items-center gap-5 p-6 text-center">
-				<div className="flex items-center gap-2.5">
-					<GuildIcon guild={guild} className="size-10" />
-					<p className="min-w-0 text-sm font-semibold break-words text-foreground">{guild.name}</p>
+			<div className="flex flex-col items-center gap-6 px-6 py-8 text-center sm:px-8">
+				<div className="flex flex-col items-center gap-2.5">
+					<GuildIcon guild={guild} className="size-16 text-2xl" />
+					<p className="min-w-0 text-sm font-medium break-words text-muted-foreground">{guild.name}</p>
 				</div>
 				{children}
-				<div className="flex w-full flex-col items-center gap-2 border-t border-border-subtle pt-4 text-muted-foreground">
-					<p className="text-xs">비밀번호, QR 코드, 결제 정보는 묻지 않아요.</p>
-					<p className="flex items-center gap-1 text-2xs">
-						<Image src={SIRU_ASSETS.peeking} alt="" width={14} height={14} className="size-3.5 opacity-60 grayscale" />
-						시루봇
+				<div className="flex w-full flex-col gap-2 border-t border-border-subtle pt-5 text-muted-foreground">
+					<p className="flex items-center justify-center gap-1.5 text-xs">
+						<ShieldCheck size={16} aria-hidden className="shrink-0" />
+						<span>
+							로그인 없이 인증해요. <VerifyLink href="/privacy">개인정보처리방침</VerifyLink>
+						</span>
 					</p>
+					<VerifyBrand />
 				</div>
 			</div>
 		</section>
+	);
+}
+
+/** Opens a new tab, so the member never loses the one-time page. */
+function VerifyLink({ href, children }: { href: string; children: ReactNode }) {
+	return (
+		<Link
+			href={href}
+			target="_blank"
+			rel="noreferrer"
+			className="rounded-control-inner font-medium text-foreground underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+		>
+			{children}
+		</Link>
+	);
+}
+
+function VerifyBrand() {
+	return (
+		<p className="flex items-center justify-center gap-1.5 text-xs">
+			<Image src={SIRU_ASSETS.peeking} alt="" width={18} height={18} className="size-4.5 shrink-0 rounded-full bg-surface-2" />
+			<span>
+				시루가 보호 중이에요. <VerifyLink href="/invite">초대하기</VerifyLink>
+			</span>
+		</p>
+	);
+}
+
+export interface VerifyAccount {
+	name: string;
+	handle: string | null;
+	avatar: string | null;
+}
+
+export const NOT_ME_LABEL = "내가 아닌가요?";
+
+/** Which Discord account gets the role. */
+export function VerifyMemberRow({ account, action }: { account: VerifyAccount; action?: ReactNode }) {
+	return (
+		<div className="flex w-full items-center gap-3 rounded-control bg-surface-2 py-3 pr-2 pl-4 text-left">
+			<Avatar src={account.avatar} fallback={account.name} size="sm" />
+			<div className="min-w-0 flex-1">
+				<p className="truncate text-sm font-semibold text-foreground">{account.name}</p>
+				{account.handle && <p className="truncate text-xs text-muted-foreground">@{account.handle}</p>}
+			</div>
+			{action && <div className="shrink-0">{action}</div>}
+		</div>
 	);
 }
 
@@ -74,15 +127,26 @@ export function VerifyTexts({ title, description, heading: Heading = "h1" }: { t
 	return (
 		<div className="flex flex-col gap-2">
 			<Heading className="text-2xl font-bold break-words text-foreground">{title}</Heading>
-			<p className="text-sm break-words whitespace-pre-line text-muted-foreground">{description}</p>
+			<p className="text-sm break-keep text-pretty wrap-anywhere whitespace-pre-line text-muted-foreground">{description}</p>
 		</div>
 	);
 }
 
-export function VerifyNotice({ title, description }: { title: string; description: string }) {
+export const BACK_TO_SERVER_LABEL = "서버로 돌아가기";
+
+export function BackToServer({ guildId, page }: { guildId: string; page: VerifyPage }) {
+	return (
+		<Button size="lg" nativeButton={false} render={<a href={discordGuildUrl(guildId)} rel="noreferrer" />} className="min-h-11 w-full" style={accentStyle(page)}>
+			{BACK_TO_SERVER_LABEL}
+		</Button>
+	);
+}
+
+export function VerifyNotice({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
 	return (
 		<section className="flex flex-col items-center gap-5 rounded-card bg-card p-8 text-center shadow-md">
 			<VerifyTexts title={title} description={description} />
+			{children}
 		</section>
 	);
 }

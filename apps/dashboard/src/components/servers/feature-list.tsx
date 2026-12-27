@@ -155,6 +155,22 @@ export function FeatureSwitchButton({ guildId, feature, summary, moduleOff, lock
 	);
 }
 
+interface ModuleSwitchProps {
+	label: string;
+	binding: InstantToggleBinding;
+}
+
+function ModuleSwitch({ label, binding }: ModuleSwitchProps) {
+	return (
+		<div className="flex shrink-0 items-center gap-2.5 text-sm font-medium text-muted-foreground">
+			<span aria-hidden>{binding.checked ? "켜짐" : "꺼짐"}</span>
+			<div className="flex items-center justify-center pointer-coarse:-my-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
+				<InstantSwitch binding={binding} aria-label={`${label} 모듈`} />
+			</div>
+		</div>
+	);
+}
+
 export interface FeatureGroupProps {
 	module?: BotModuleId;
 	label: string;
@@ -180,14 +196,7 @@ export function FeatureGroup({
 				<SectionLabel as="div" className="px-0 py-0 text-sm font-semibold text-foreground">
 					{label}
 				</SectionLabel>
-				{toggle && (
-					<div className="flex shrink-0 items-center gap-2.5 text-sm font-medium text-muted-foreground">
-						<span aria-hidden>{toggle.checked ? "켜짐" : "꺼짐"}</span>
-						<div className="flex items-center justify-center pointer-coarse:-my-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
-							<InstantSwitch binding={toggle} aria-label={`${label} 모듈`} />
-						</div>
-					</div>
-				)}
+				{toggle && <ModuleSwitch label={label} binding={toggle} />}
 			</div>
 			{children ? (
 				<ul className={cn("space-y-0.5 transition-opacity duration-fast", !enabled && "opacity-60")}>{children}</ul>
@@ -243,6 +252,64 @@ function FeatureListRow({ guildId, feature, summary, lookups, moduleOff = false,
 	);
 }
 
+interface ModuleToggleProps {
+	guildId: string;
+	moduleId: BotModuleId;
+	label: string;
+	summary: ServerSummary;
+	patchSummary: (updater: (prev: ServerSummary) => ServerSummary) => void;
+	reloadSummary: () => void;
+	onAuthError: (error: unknown) => void;
+}
+
+function useModuleToggle({ guildId, moduleId, label, summary, patchSummary, reloadSummary, onAuthError }: ModuleToggleProps): InstantToggleBinding {
+	const { mutate: globalMutate } = useSWRConfig();
+	const previousDisabledRef = useRef<readonly string[]>(summary.disabledModules);
+	const baseDisabledRef = useRef<readonly string[]>(summary.disabledModules);
+
+	return useInstantToggle<void>({
+		key: `module:${moduleId}`,
+		label: `${label} 모듈`,
+		checked: !isModuleDisabled(summary.disabledModules, moduleId),
+		onCopy: `${label} 모듈을 켰어요.`,
+		offCopy: `${label} 모듈을 껐어요.`,
+		onOptimistic: (next) => {
+			previousDisabledRef.current = summary.disabledModules;
+			baseDisabledRef.current = summary.disabledModules;
+			const nextDisabled = toggleModuleDisabled(summary.disabledModules, moduleId, next);
+			patchSummary((prev) => ({ ...prev, disabledModules: nextDisabled }));
+		},
+		write: (next) => writeModuleToggle(guildId, baseDisabledRef.current, moduleId, next),
+		onCommitted: () => {
+			reloadSummary();
+			void globalMutate(`/api/servers/${guildId}/settings`);
+		},
+		onRollback: () => {
+			const prevDisabled = previousDisabledRef.current;
+			patchSummary((prev) => ({ ...prev, disabledModules: [...prevDisabled] }));
+		},
+		onError: onAuthError,
+	});
+}
+
+interface ModuleRowProps extends FeatureListRowProps {
+	moduleId: BotModuleId;
+}
+
+/** A module with a single feature: one row with the module's switch, instead of a group that repeats its name. */
+function ModuleRow({ guildId, feature, moduleId, summary, lookups, patchSummary, reloadSummary, onSelect, onAuthError }: ModuleRowProps) {
+	const binding = useModuleToggle({ guildId, moduleId, label: feature.label, summary, patchSummary, reloadSummary, onAuthError });
+	return (
+		<FeatureRow
+			feature={feature}
+			guildId={guildId}
+			status={binding.checked ? featureStatusLine(feature.key, summary, lookups) : { text: "모두 멈춰 있어요", tone: "muted" }}
+			onOpen={() => onSelect(feature.key as ServerTabKey)}
+			action={<ModuleSwitch label={feature.label} binding={binding} />}
+		/>
+	);
+}
+
 interface ModuleFeatureGroupProps {
 	guildId: string;
 	group: FeatureGroupDef;
@@ -266,35 +333,8 @@ function ModuleFeatureGroup({
 	onSelect,
 	onAuthError,
 }: ModuleFeatureGroupProps) {
-	const { mutate: globalMutate } = useSWRConfig();
-	const previousDisabledRef = useRef<readonly string[]>(summary.disabledModules);
-	const baseDisabledRef = useRef<readonly string[]>(summary.disabledModules);
-
 	const enabled = !isModuleDisabled(summary.disabledModules, moduleId);
-
-	const binding = useInstantToggle<void>({
-		key: `module:${moduleId}`,
-		label: `${group.label} 모듈`,
-		checked: enabled,
-		onCopy: `${group.label} 모듈을 켰어요.`,
-		offCopy: `${group.label} 모듈을 껐어요.`,
-		onOptimistic: (next) => {
-			previousDisabledRef.current = summary.disabledModules;
-			baseDisabledRef.current = summary.disabledModules;
-			const nextDisabled = toggleModuleDisabled(summary.disabledModules, moduleId, next);
-			patchSummary((prev) => ({ ...prev, disabledModules: nextDisabled }));
-		},
-		write: (next) => writeModuleToggle(guildId, baseDisabledRef.current, moduleId, next),
-		onCommitted: () => {
-			reloadSummary();
-			void globalMutate(`/api/servers/${guildId}/settings`);
-		},
-		onRollback: () => {
-			const prevDisabled = previousDisabledRef.current;
-			patchSummary((prev) => ({ ...prev, disabledModules: [...prevDisabled] }));
-		},
-		onError: onAuthError,
-	});
+	const binding = useModuleToggle({ guildId, moduleId, label: group.label, summary, patchSummary, reloadSummary, onAuthError });
 
 	return (
 		<FeatureGroup
@@ -482,19 +522,23 @@ export function FeatureList({ guildId, onSelect }: FeatureListProps) {
 						/>
 					) : (
 						<FeatureGroup key={group.id} label={group.label}>
-							{group.features.map((feature) => (
-								<FeatureListRow
-									key={feature.key}
-									guildId={guildId}
-									feature={feature}
-									summary={summary}
-									lookups={lookups}
-									patchSummary={patch}
-									reloadSummary={reload}
-									onSelect={onSelect}
-									onAuthError={handleAuthError}
-								/>
-							))}
+							{group.features.map((feature) => {
+								const row = {
+									guildId,
+									feature,
+									summary,
+									lookups,
+									patchSummary: patch,
+									reloadSummary: reload,
+									onSelect,
+									onAuthError: handleAuthError,
+								};
+								return feature.module ? (
+									<ModuleRow key={feature.key} {...row} moduleId={feature.module} />
+								) : (
+									<FeatureListRow key={feature.key} {...row} />
+								);
+							})}
 						</FeatureGroup>
 					),
 				)}

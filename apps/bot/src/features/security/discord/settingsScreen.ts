@@ -14,6 +14,7 @@ import { AppError } from '../../../lib/appError.ts';
 import { getConfig } from '../../../lib/config.ts';
 import { discordApiErrorText } from '../../../lib/discordErrorText.ts';
 import { notice } from '../../../lib/notice.ts';
+import { isModuleEnabled } from '../../../services/guildSettings/modules.ts';
 import { SecurityPermissionError } from '../application/securityService.ts';
 import type { SecurityPage } from './customIds.ts';
 import { botPermissionView, securitySettingsView } from './views/securitySettings.ts';
@@ -49,6 +50,7 @@ export async function showSecurity(interaction: ScreenInteraction, { page, messa
 	const view = securitySettingsView(page, {
 		guildId,
 		settings,
+		moduleOff: !(await isModuleEnabled(container.guildService, guildId, 'security')),
 		trapExists: settings.trapChannelId !== null && guild.channels.cache.has(settings.trapChannelId),
 		readsContent: getConfig().discord.messageContentIntent,
 		feedback: failure ? undefined : done,

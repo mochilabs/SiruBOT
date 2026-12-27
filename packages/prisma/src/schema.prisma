@@ -627,6 +627,10 @@ model VerifySession {
   guildIcon String?
   guildBanner String?
   guildSplash String?
+  // Shown on the page, so a member can see which account the link is for.
+  memberName   String?
+  memberHandle String?
+  memberAvatar String?
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())

@@ -307,7 +307,9 @@ export function installGuildStub(): () => void {
 		const prefix = `/api/servers/${STUB_GUILD_ID}`;
 		if (url.pathname.startsWith(prefix)) {
 			const path = url.pathname.slice(prefix.length);
-			const data = saved.get(path) ?? stubGet(path);
+			const stored = saved.get(path) ?? stubGet(path);
+			const settings = saved.get("/settings") as { disabledModules?: string[] } | undefined;
+			const data = path === "/summary" && settings?.disabledModules ? { ...(stored as ServerSummary), disabledModules: settings.disabledModules } : stored;
 			if (method === "GET") return data === undefined ? json({ error: "스텁에 없는 요청이에요." }, 404) : json(data);
 			let patch: unknown = {};
 			try {

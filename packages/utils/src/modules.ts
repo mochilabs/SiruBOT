@@ -1,6 +1,6 @@
 import { COMMAND_NAMES } from './commandNames.js';
 
-export type BotModuleId = 'music' | 'community' | 'ai' | 'fun' | 'utility' | 'admin';
+export type BotModuleId = 'music' | 'community' | 'ai' | 'fun' | 'utility' | 'security' | 'admin';
 
 export interface MessageFeature {
 	readonly id: string;
@@ -132,14 +132,26 @@ export const BOT_MODULES: readonly BotModule[] = [
 		toggleable: true
 	},
 	{
+		id: 'security',
+		label: '보안',
+		emoji: '🛡️',
+		appEmoji: 'shield',
+		description: '새 멤버 인증, 도배 차단, 허니팟',
+		commands: [],
+		// The settings screens and the buttons under past alerts stay in 'admin': staff need them while this is off.
+		componentNamespaces: ['verify'],
+		messageFeatures: [{ id: 'security', summary: '도배하거나 함정 채널에 글을 쓴 계정을 막아요' }],
+		toggleable: true
+	},
+	{
 		id: 'admin',
 		label: '관리',
 		emoji: '🛠️',
 		appEmoji: 'shield',
 		description: '서버 설정(믹서, AI 채팅, 채팅 유틸 포함), 메시지 청소',
 		commands: ['settings', 'purge'],
-		componentNamespaces: ['settings', 'security', 'security-settings', 'verify', 'confirm', 'retry', 'reopen', 'developer'],
-		messageFeatures: [{ id: 'security', summary: '도배하거나 함정 채널에 글을 쓴 계정을 막아요' }],
+		componentNamespaces: ['settings', 'security', 'security-settings', 'confirm', 'retry', 'reopen', 'developer'],
+		messageFeatures: [],
 		toggleable: false
 	}
 ];

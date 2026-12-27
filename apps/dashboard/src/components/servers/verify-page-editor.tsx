@@ -4,7 +4,7 @@ import { useState } from "react";
 import { type SecurityStatus, VERIFY_PAGE_FIELD_KEYS, VERIFY_PAGE_FIELDS, VERIFY_SERVER_PICTURE, type VerifyPage, type VerifyPageField, verifyPageText } from "@sirubot/utils/security";
 import { Images } from "lucide-react";
 
-import { accentStyle, backgroundStyle, VERIFY_DEFAULT_ACCENT, VerifyCard, verifyPictures, VerifyTexts } from "@/app/verify/[token]/verify-card";
+import { accentStyle, BACK_TO_SERVER_LABEL, backgroundStyle, NOT_ME_LABEL, VERIFY_DEFAULT_ACCENT, VerifyCard, VerifyMemberRow, verifyPictures, VerifyTexts } from "@/app/verify/[token]/verify-card";
 import { Field } from "@/components/primitives/field";
 import { SegmentedControl } from "@/components/primitives/segmented-control";
 import { Button } from "@/components/ui/button";
@@ -148,11 +148,16 @@ export function VerifyPageEditor({
 				<div className="rounded-card bg-surface-2 bg-cover bg-center p-4" style={background ? backgroundStyle(background) : undefined}>
 					<VerifyCard page={value} guild={guild}>
 						{shown === "after" ? (
-							<VerifyTexts heading="p" title={text("doneTitle")} description={text("doneDescription")} />
+							<>
+								<VerifyTexts heading="p" title={text("doneTitle")} description={text("doneDescription")} />
+								<span className="w-full rounded-control px-4 py-2.5 text-sm font-semibold" style={accentStyle(value)}>
+									{BACK_TO_SERVER_LABEL}
+								</span>
+							</>
 						) : (
 							<>
 								<VerifyTexts heading="p" title={text("title")} description={text("description")} />
-								<div className="grid h-16 w-full place-items-center rounded-control bg-surface-2 text-xs text-muted-foreground">사람인지 확인하는 창</div>
+								<VerifyMemberRow account={{ name: "새 멤버", handle: "newmember", avatar: null }} action={<span className="px-2 text-xs text-muted-foreground">{NOT_ME_LABEL}</span>} />
 								<span className="w-full rounded-control px-4 py-2.5 text-sm font-semibold" style={accentStyle(value)}>
 									{text("button")}
 								</span>

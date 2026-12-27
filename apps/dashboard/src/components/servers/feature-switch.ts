@@ -146,10 +146,6 @@ const FEATURE_SWITCHES: Partial<Record<FeatureKey, FeatureSwitchDef>> = {
 		label: "스타보드",
 		isOn: (f) => (f.starboard ? Boolean(f.starboard.channelId) : null),
 	},
-	security: {
-		label: "보안",
-		isOn: (f) => (f.security ? f.security.verify || f.security.spam || f.security.invites || f.security.trap : null),
-	},
 	ai: chatScopeSwitch("ai", "AI 채팅"),
 	ticket: {
 		label: "티켓",
