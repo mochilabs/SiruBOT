@@ -3623,7 +3623,7 @@ __metadata:
     colorette: "npm:^2.0.20"
     discord.js: "npm:^14.27.0"
     figlet: "npm:^1.12.0"
-    lavalink-client: "patch:lavalink-client@npm%3A2.11.0#~/patches/lavalink-client-npm-2.11.0-5e0ef08b0c.patch"
+    lavalink-client: "patch:lavalink-client@npm%3A2.11.3#~/patches/lavalink-client-npm-2.11.3-873b0bb04a.patch"
     tslog: "npm:^4.11.0"
     undici: "npm:^7.30.1"
     zod: "npm:^4.6.7"
@@ -8419,23 +8419,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lavalink-client@npm:2.11.0":
-  version: 2.11.0
-  resolution: "lavalink-client@npm:2.11.0"
+"lavalink-client@npm:2.11.3":
+  version: 2.11.3
+  resolution: "lavalink-client@npm:2.11.3"
   dependencies:
-    tslib: "npm:^2.8.1"
-    ws: "npm:^8.21.3"
-  checksum: 10c0/105b130a641d9e6f6d7401727aa994aafc16978b3575fdf9e2f32c410f6c21ca0015bec0672ec9cc332a062de88631b38463b1cbcdef9d48ae08a6a642f47cc2
+    tslib: "npm:^2.9.1"
+    ws: "npm:^8.23.4"
+  checksum: 10c0/75714ac70f18eb3c78612ebb11f48828c122a4021c641c58e96868af0445b2027a0dae4f9554bcdc092152acb75a816c65d4782087b8588a1bfbd7d7cdad5d18
   languageName: node
   linkType: hard
 
-"lavalink-client@patch:lavalink-client@npm%3A2.11.0#~/patches/lavalink-client-npm-2.11.0-5e0ef08b0c.patch":
-  version: 2.11.0
-  resolution: "lavalink-client@patch:lavalink-client@npm%3A2.11.0#~/patches/lavalink-client-npm-2.11.0-5e0ef08b0c.patch::version=2.11.0&hash=4e34ee"
+"lavalink-client@patch:lavalink-client@npm%3A2.11.3#~/patches/lavalink-client-npm-2.11.3-873b0bb04a.patch":
+  version: 2.11.3
+  resolution: "lavalink-client@patch:lavalink-client@npm%3A2.11.3#~/patches/lavalink-client-npm-2.11.3-873b0bb04a.patch::version=2.11.3&hash=b023bf"
   dependencies:
-    tslib: "npm:^2.8.1"
-    ws: "npm:^8.21.3"
-  checksum: 10c0/2d0342f09417eb16f1185a332ddf5702969ab4fc1097b7199c6daf22160e610b13f53dc1168830d946956bcf6cbd9d4f23542e9cc8dc33da24f1d8a388c3df5d
+    tslib: "npm:^2.9.1"
+    ws: "npm:^8.23.4"
+  checksum: 10c0/0eb7599533ff65d447dbfca8909d58ae7a07a25f7422450396c168c3d5271473409da52cade6ce1503a5ff03f6e1a5148ea6c2b07af083cc0dbe85564aeba3c9
   languageName: node
   linkType: hard
 
@@ -11386,6 +11386,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"tslib@npm:^2.9.1":
+  version: 2.9.1
+  resolution: "tslib@npm:2.9.1"
+  checksum: 10c0/8ff46e7a4d19fa62c23483c89cf5ccc3906e742ef6e6d60bd3826b686143b300b4f6f04161cc1cf31a6b11fe70e1058ae4d4e4a108b5c68326d469684736a83c
+  languageName: node
+  linkType: hard
+
 "tslog@npm:^4.11.0":
   version: 4.11.0
   resolution: "tslog@npm:4.11.0"
@@ -12093,7 +12100,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ws@npm:^8.21.0, ws@npm:^8.21.3, ws@npm:^8.22.0":
+"ws@npm:^8.21.0, ws@npm:^8.22.0":
   version: 8.22.0
   resolution: "ws@npm:8.22.0"
   peerDependencies:
@@ -12105,6 +12112,21 @@ __metadata:
     utf-8-validate:
       optional: true
   checksum: 10c0/7304d14ef38898dd366a528a85e2da389c4eebf30f4ce8a007bd2dce6025f9b619cefe44fe2354f0bad0ec541b1c9a4da06a3f3e046ab56f01fd52d5784ecfb2
+  languageName: node
+  linkType: hard
+
+"ws@npm:^8.23.4":
+  version: 8.23.4
+  resolution: "ws@npm:8.23.4"
+  peerDependencies:
+    bufferutil: ^4.0.1
+    utf-8-validate: ">=5.0.2"
+  peerDependenciesMeta:
+    bufferutil:
+      optional: true
+    utf-8-validate:
+      optional: true
+  checksum: 10c0/81233c045521475503b5d7a36d60103bdafbdbb9640ef2c6413e1f11002cc0c88271ddfe0a0df1370e4d8d2021cffeaf25bab16c01eb4b7946f1b1ab0f31b836
   languageName: node
   linkType: hard
 
