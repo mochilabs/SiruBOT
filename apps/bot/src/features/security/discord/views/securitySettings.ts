@@ -1,0 +1,266 @@
+import { emoji, WARN_COLOR } from '@sirubot/utils';
+import {
+	SECURITY_MESSAGE_KEYS,
+	SECURITY_MESSAGE_MAX_LENGTH,
+	SECURITY_MESSAGES,
+	SECURITY_VARIABLES,
+	SPAM_ACTION_OPTIONS,
+	SPAM_LEVEL_OPTIONS,
+	TRAP_ACTION_OPTIONS,
+	type SecurityMessageKey,
+	type SecuritySettings,
+	type SecurityStatus
+} from '@sirubot/utils/security';
+import {
+	ActionRowBuilder,
+	ButtonBuilder,
+	ButtonStyle,
+	ChannelSelectMenuBuilder,
+	ChannelType,
+	LabelBuilder,
+	ModalBuilder,
+	SectionBuilder,
+	StringSelectMenuBuilder,
+	TextDisplayBuilder,
+	TextInputBuilder,
+	TextInputStyle,
+	type ContainerBuilder
+} from 'discord.js';
+import { dashboardButton } from '../../../../lib/dashboardLink.ts';
+import { notice } from '../../../../lib/notice.ts';
+import { truncateText } from '../../../../lib/text.ts';
+import { SETTINGS_BACK_ID } from '../../../music/index.ts';
+import { MESSAGE_FIELDS, securitySettingsId, type SecurityPage } from '../customIds.ts';
+
+export interface SecuritySettingsProps {
+	guildId: string;
+	settings: SecuritySettings;
+	/** False when someone deleted the trap channel. */
+	trapExists: boolean;
+	/** Without the message content intent the bot cannot see links. */
+	readsContent: boolean;
+	feedback?: string;
+	messageKey?: SecurityMessageKey;
+	pickedChannelId?: string;
+}
+
+const text = (content: string) => new TextDisplayBuilder().setContent(content);
+const button = (id: string, label: string, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
+const row = (...buttons: Array<ButtonBuilder | null>) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons.filter((item) => item !== null));
+const pageButton = (page: SecurityPage, label: string, style?: ButtonStyle) => button(securitySettingsId.encode('page', { page }), label, style);
+const backButton = () => pageButton('home', '보안으로');
+
+const optionLabel = (options: readonly { value: string; label: string }[], value: string) => options.find((option) => option.value === value)!.label;
+
+function select(id: string, options: readonly { value: string; label: string; description?: string }[], current?: string, placeholder?: string) {
+	const menu = new StringSelectMenuBuilder()
+		.setCustomId(id)
+		.addOptions(options.map(({ value, label, description }) => ({ value, label, description, default: value === current })));
+	if (placeholder) menu.setPlaceholder(placeholder);
+	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
+}
+
+const section = (content: string, accessory: ButtonBuilder) =>
+	new SectionBuilder().addTextDisplayComponents(text(content)).setButtonAccessory(accessory);
+const heading = (feedback: string | undefined, ...lines: Array<string | null>) =>
+	notice([feedback, ...lines].filter((line): line is string => Boolean(line)).join('\n'));
+
+const trapOn = ({ settings, trapExists }: SecuritySettingsProps) => settings.trapChannelId !== null && trapExists;
+
+function homeView(props: SecuritySettingsProps): ContainerBuilder {
+	const { settings, guildId, feedback } = props;
+	const spamOff = settings.spamLevel === 'off';
+	const spam = spamOff
+		? '꺼짐'
+		: `켜짐, ${optionLabel(SPAM_LEVEL_OPTIONS, settings.spamLevel)}, 걸리면 ${optionLabel(SPAM_ACTION_OPTIONS, settings.spamAction)}`;
+	const trap = trapOn(props)
+		? `켜짐, <#${settings.trapChannelId}>, 걸리면 ${optionLabel(TRAP_ACTION_OPTIONS, settings.trapAction)}`
+		: settings.trapChannelId
+			? '함정 채널이 없어졌어요. 다시 켜 주세요'
+			: '꺼짐';
+	const changed = Object.keys(settings.messages).length;
+	const active = !spamOff || trapOn(props);
+	const channel = new ChannelSelectMenuBuilder()
+		.setCustomId(securitySettingsId.encode('alertChannel'))
+		.setPlaceholder('알림을 받을 채널을 골라요')
+		.setMinValues(0)
+		.setMaxValues(1)
+		.setChannelTypes(ChannelType.GuildText);
+	if (settings.alertChannelId) channel.setDefaultChannels(settings.alertChannelId);
+	return heading(feedback, `### ${emoji('shield')} 보안`)
+		.addSectionComponents(
+			section(`**도배 차단**\n${spam}${settings.inviteFilter ? ', 초대 링크도 지워요' : ''}`, pageButton('spam', '바꾸기')),
+			section(`**허니팟**\n${trap}`, pageButton('trap', '바꾸기')),
+			section(`**메시지**\n${changed > 0 ? `${changed}개를 직접 썼어요` : '모두 기본 글이에요'}`, pageButton('messages', '꾸미기'))
+		)
+		.addTextDisplayComponents(
+			text(
+				active && !settings.alertChannelId
+					? `**알림 채널**\n-# ${emoji('warning')} 정하지 않으면 누가 걸렸는지 볼 수 없어요. 운영진만 보는 채널을 골라 주세요`
+					: '**알림 채널**\n-# 운영진만 보는 채널이 좋아요'
+			)
+		)
+		.addActionRowComponents(new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(channel))
+		.addActionRowComponents(row(button(SETTINGS_BACK_ID, '설정으로'), dashboardButton(guildId, 'security', '대시보드에서 바꾸기')));
+}
+
+function spamView({ settings, readsContent, feedback }: SecuritySettingsProps): ContainerBuilder {
+	return heading(feedback, `### ${emoji('speech')} 보안, 도배 차단`, '-# 서버 관리 권한이 있는 멤버의 글은 막지 않아요')
+		.addTextDisplayComponents(text('**얼마나 빨리 쓰면 도배인가요?**'))
+		.addActionRowComponents(select(securitySettingsId.encode('spamLevel'), SPAM_LEVEL_OPTIONS, settings.spamLevel))
+		.addTextDisplayComponents(text('**걸리면 어떻게 할까요?**'))
+		.addActionRowComponents(select(securitySettingsId.encode('spamAction'), SPAM_ACTION_OPTIONS, settings.spamAction))
+		.addSectionComponents(
+			section(
+				`**다른 서버 초대 링크 지우기**\n${readsContent ? '초대 링크가 든 글을 바로 지워요' : '지금은 시루봇이 글 내용을 볼 수 없어서 쓸 수 없어요'}`,
+				button(
+					securitySettingsId.encode('invite', { on: settings.inviteFilter ? 'off' : 'on' }),
+					settings.inviteFilter ? '켜짐' : '꺼짐',
+					settings.inviteFilter ? ButtonStyle.Success : ButtonStyle.Secondary
+				).setDisabled(!readsContent && !settings.inviteFilter)
+			)
+		)
+		.addActionRowComponents(row(backButton()));
+}
+
+function trapNewView({ settings, feedback }: SecuritySettingsProps): ContainerBuilder {
+	return heading(
+		feedback,
+		`### ${emoji('target')} 보안, 허니팟`,
+		settings.trapChannelId ? '쓰던 함정 채널이 없어졌어요. 새로 정해 주세요.' : null,
+		'아무도 쓰면 안 되는 함정 채널을 두고, 거기에 글을 쓴 스팸 계정을 잡아요.',
+		'-# 채널에는 글을 쓰지 말라는 경고가 올라가요. 서버 관리 권한이 있는 멤버는 걸리지 않아요'
+	)
+		.addActionRowComponents(row(button(securitySettingsId.encode('trapCreate'), '함정 채널 만들기', ButtonStyle.Primary), backButton()))
+		.addTextDisplayComponents(text('**이미 있는 채널 쓰기**'))
+		.addActionRowComponents(
+			new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
+				new ChannelSelectMenuBuilder()
+					.setCustomId(securitySettingsId.encode('trapPick'))
+					.setPlaceholder('함정으로 쓸 채널을 골라요')
+					.setChannelTypes(ChannelType.GuildText)
+			)
+		);
+}
+
+export function trapPickView(channelId: string, settings: SecuritySettings): ContainerBuilder {
+	const action = optionLabel(TRAP_ACTION_OPTIONS, settings.trapAction);
+	return notice(
+		`### ${emoji('warning')} <#${channelId}> 채널을 함정으로 쓸까요?\n지금부터 이 채널에 글을 쓰는 멤버는 **${action}** 조치를 받고, 최근 1시간 동안 쓴 글이 지워져요. 대화하던 채널이라면 고르지 마세요.`,
+		WARN_COLOR
+	).addActionRowComponents(
+		row(button(securitySettingsId.encode('trapUse', { channelId }), '함정으로 쓰기', ButtonStyle.Danger), pageButton('trap', '다른 채널 고르기'))
+	);
+}
+
+function trapView(props: SecuritySettingsProps): ContainerBuilder {
+	if (!trapOn(props)) return trapNewView(props);
+	const { settings, feedback } = props;
+	return heading(feedback, `### ${emoji('target')} 보안, 허니팟`, `허니팟: 켜짐, 함정 채널: <#${settings.trapChannelId}>`)
+		.addTextDisplayComponents(text('**걸리면 어떻게 할까요?**'))
+		.addActionRowComponents(select(securitySettingsId.encode('trapAction'), TRAP_ACTION_OPTIONS, settings.trapAction))
+		.addTextDisplayComponents(text('-# 어느 쪽이든 최근 1시간 동안 쓴 글을 모든 채널에서 지워요'))
+		.addActionRowComponents(
+			row(
+				button(securitySettingsId.encode('trapRepost'), '경고 다시 올리기'),
+				backButton(),
+				pageButton('trapOff', '허니팟 끄기', ButtonStyle.Danger)
+			)
+		);
+}
+
+function trapOffView({ settings }: SecuritySettingsProps): ContainerBuilder {
+	return notice(
+		`### ${emoji('warning')} 허니팟을 끌까요?\n<#${settings.trapChannelId}>에 올린 경고를 지워요. 채널은 그대로 남으니 필요 없으면 직접 지워 주세요.`,
+		WARN_COLOR
+	).addActionRowComponents(
+		row(button(securitySettingsId.encode('trapDisable'), '허니팟 끄기', ButtonStyle.Danger), pageButton('trap', '그대로 두기'))
+	);
+}
+
+function messagesView({ settings, feedback, messageKey }: SecuritySettingsProps): ContainerBuilder {
+	const options = SECURITY_MESSAGE_KEYS.map((key) => ({
+		value: key,
+		label: SECURITY_MESSAGES[key].label,
+		description: `${SECURITY_MESSAGES[key].description}, ${settings.messages[key] ? '직접 씀' : '기본 글'}`
+	}));
+	const view = heading(feedback, `### ${emoji('palette')} 보안, 메시지 꾸미기`, '봇이 보내는 글과 색을 서버에 맞게 바꿔요.').addActionRowComponents(
+		select(securitySettingsId.encode('message'), options, messageKey, '꾸밀 메시지를 골라요')
+	);
+	if (!messageKey) return view.addActionRowComponents(row(backButton()));
+	const custom = settings.messages[messageKey];
+	const def = SECURITY_MESSAGES[messageKey];
+	const content = truncateText(custom?.text ?? def.text, SECURITY_MESSAGE_MAX_LENGTH).replaceAll('```', "'''");
+	return view
+		.addTextDisplayComponents(
+			text(`**지금 글**\n\`\`\`\n${content}\n\`\`\``),
+			text(
+				[
+					`-# 색: ${custom?.accentColor ?? '기본색'}`,
+					...def.variables.map((variable) => `-# \`${variable}\` ${SECURITY_VARIABLES[variable]}`)
+				].join('\n')
+			)
+		)
+		.addActionRowComponents(
+			row(
+				button(securitySettingsId.encode('messageEdit', { key: messageKey }), '글 고치기', ButtonStyle.Primary),
+				button(securitySettingsId.encode('messageReset', { key: messageKey }), '기본으로 되돌리기').setDisabled(!custom),
+				backButton()
+			)
+		);
+}
+
+const PAGES: Record<SecurityPage, (props: SecuritySettingsProps) => ContainerBuilder> = {
+	home: homeView,
+	spam: spamView,
+	trap: trapView,
+	trapOff: trapOffView,
+	messages: messagesView
+};
+
+export const securitySettingsView = (page: SecurityPage, props: SecuritySettingsProps): ContainerBuilder => PAGES[page](props);
+
+export function botPermissionView(status: SecurityStatus, page: SecurityPage): ContainerBuilder {
+	const grant = status.permissionUrl ? new ButtonBuilder().setURL(status.permissionUrl).setLabel('권한 추가하기').setStyle(ButtonStyle.Link) : null;
+	return notice(
+		[
+			`### ${emoji('error')} 저에게 권한이 더 필요해요`,
+			'이 기능을 켜려면 아래 권한이 있어야 해요. 아직 바뀐 설정은 없어요.',
+			...status.missingPermissions.map((label) => `- **${label}**`),
+			'-# 권한을 추가한 뒤 다시 골라 주세요. 시루봇 역할은 막을 멤버의 역할보다 위에 있어야 해요'
+		].join('\n'),
+		WARN_COLOR
+	).addActionRowComponents(row(grant, pageButton(page, '돌아가기')));
+}
+
+export function messageModal(key: SecurityMessageKey, settings: SecuritySettings): ModalBuilder {
+	const custom = settings.messages[key];
+	const def = SECURITY_MESSAGES[key];
+	return new ModalBuilder()
+		.setCustomId(securitySettingsId.encode('messageForm', { key }))
+		.setTitle(def.label)
+		.addLabelComponents(
+			new LabelBuilder()
+				.setLabel('글')
+				.setDescription(truncateText(`쓸 수 있는 말: ${def.variables.join(' ')}`, 100))
+				.setTextInputComponent(
+					new TextInputBuilder()
+						.setCustomId(MESSAGE_FIELDS.text)
+						.setStyle(TextInputStyle.Paragraph)
+						.setMaxLength(SECURITY_MESSAGE_MAX_LENGTH)
+						.setValue(custom?.text ?? def.text)
+				),
+			new LabelBuilder()
+				.setLabel('색')
+				.setDescription('비우면 기본색을 써요')
+				.setTextInputComponent(
+					new TextInputBuilder()
+						.setCustomId(MESSAGE_FIELDS.color)
+						.setStyle(TextInputStyle.Short)
+						.setPlaceholder('#FF85C0')
+						.setMaxLength(7)
+						.setRequired(false)
+						.setValue(custom?.accentColor ?? '')
+				)
+		);
+}

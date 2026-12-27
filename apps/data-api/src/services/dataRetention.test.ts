@@ -16,6 +16,7 @@ function makeDb(overrides: { lifecycle?: { guildId: string }[] } = {}) {
 		ttsPronunciation: { deleteMany: deleteMany() },
 		scheduledJob: { deleteMany: deleteMany() },
 		socialSubscription: { deleteMany: deleteMany() },
+		securityIncident: { deleteMany: deleteMany() },
 		guildLifecycle: {
 			findMany: vi.fn(async () => overrides.lifecycle ?? []),
 			updateMany: vi.fn(async () => ({ count: 1 }))
@@ -66,7 +67,7 @@ describe('runDataRetention', () => {
 		const cutoff = new Date(NOW.getTime() - 30 * 24 * 60 * 60 * 1000);
 		expect(db.guildLifecycle.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { leftAt: { lt: cutoff }, dataPurgedAt: null } }));
 		expect(db.guildLifecycle.updateMany).toHaveBeenCalledWith({ where: { guildId: GUILD, leftAt: { lt: cutoff } }, data: { dataPurgedAt: NOW } });
-		expect(result).toEqual({ purgedGuilds: 1, failedGuilds: 0, chatHistoryRows: 1 });
+		expect(result).toEqual({ purgedGuilds: 1, failedGuilds: 0, chatHistoryRows: 1, securityIncidents: 1 });
 	});
 
 	it('90일 넘게 쓰이지 않은 채널 대화 기록을 지워요', async () => {
@@ -74,6 +75,14 @@ describe('runDataRetention', () => {
 		await runDataRetention(db as unknown as RetentionDb, makeDeps(), NOW);
 		expect(db.channelChatHistory.deleteMany).toHaveBeenCalledWith({
 			where: { updatedAt: { lt: new Date(NOW.getTime() - 90 * 24 * 60 * 60 * 1000) } }
+		});
+	});
+
+	it('7일이 지난 보안 기록을 지워요', async () => {
+		const db = makeDb();
+		await runDataRetention(db as unknown as RetentionDb, makeDeps(), NOW);
+		expect(db.securityIncident.deleteMany).toHaveBeenCalledWith({
+			where: { createdAt: { lt: new Date(NOW.getTime() - 7 * 24 * 60 * 60 * 1000) } }
 		});
 	});
 

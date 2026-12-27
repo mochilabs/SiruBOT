@@ -62,6 +62,7 @@ const SocialAlertsSettings = dynamic(() => import("./social-alerts-settings"), {
 const MemberGreetingSettings = dynamic(() => import("./member-greeting-settings").then((m) => m.MemberGreetingSettings), { loading: TabLoadingFallback });
 const BirthdaySettings = dynamic(() => import("./birthday-settings").then((m) => m.BirthdaySettings), { loading: TabLoadingFallback });
 const TicketSettings = dynamic(() => import("./ticket-settings").then((m) => m.TicketSettings), { loading: TabLoadingFallback });
+const SecuritySettings = dynamic(() => import("./security-settings").then((m) => m.SecuritySettings), { loading: TabLoadingFallback });
 const StarboardSettings = dynamic(() => import("./starboard-settings").then((m) => m.StarboardSettings), { loading: TabLoadingFallback });
 const ScheduledMessagesSettings = dynamic(() => import("./scheduled-messages-settings").then((m) => m.ScheduledMessagesSettings), { loading: TabLoadingFallback });
 const GiveawaysSettings = dynamic(() => import("./giveaways-settings").then((m) => m.GiveawaysSettings), { loading: TabLoadingFallback });
@@ -236,6 +237,8 @@ export function ServerDashboard({
         return <RolePanelsSettings guildId={guildId} />;
       case "ticket":
         return <TicketSettings guildId={guildId} />;
+      case "security":
+        return <SecuritySettings guildId={guildId} />;
       case "starboard":
         return <StarboardSettings guildId={guildId} />;
       case "jtc":

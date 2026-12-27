@@ -21,6 +21,8 @@ import { getBotProfile, botProfileHubStatus, refreshBotProfile } from '../servic
 import { getGreetingTestResult } from '../services/memberGreetingHub.ts';
 import { requestGuildData, type GuildDataFailureReason } from '../services/guildDataHub.ts';
 import { requestJtcSetup, type JtcSetupResult } from '../services/jtcSetupHub.ts';
+import { requestSecurityTrap } from '../services/securityTrapHub.ts';
+import { securityTrapRequestSchema } from '@sirubot/utils/security';
 
 function replyGuildDataFailure(reply: ReplySink, reason: GuildDataFailureReason, message?: string, code?: string): unknown {
 	return replyBotRelayFailure(reply, reason, {
@@ -118,6 +120,23 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			});
 			metrics.request('jtc-setup');
 			return replyJtcSetupResult(reply, result);
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	const securityTrapBody = securityTrapRequestSchema.omit({ requestId: true });
+
+	fastify.post('/v1/internal/security/trap', async (request, reply) => {
+		try {
+			const result = await requestSecurityTrap({ requestId: crypto.randomUUID(), ...securityTrapBody.parse(request.body) });
+			metrics.request('security-trap');
+			if (result.ok) return reply.send({ ok: true, status: result.status });
+			return replyBotRelayFailure(reply, result.reason, {
+				code: 'security_trap_rejected',
+				message: result.message,
+				fallback: '보안 설정을 봇에 전하지 못했어요. 잠시 후 다시 시도해 주세요.'
+			});
 		} catch (error) {
 			return sendError(reply, error);
 		}

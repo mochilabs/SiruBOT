@@ -84,6 +84,7 @@ export {
 	type GuildSettingsInvalidateReason,
 	guildSettingsInvalidateReasonSchema,
 	jtcSetupRpc,
+	securityTrapRpc,
 	memberGreetingSendEvent,
 	onboardingIntentsSetEvent,
 	memberGreetingStateEvent,

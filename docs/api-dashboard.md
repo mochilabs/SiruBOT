@@ -49,6 +49,7 @@ All paths are under `/api`. `[id]` is the guild id.
 | TTS (1) | `servers/[id]/tts` | member | Database: the caller's own voice for that guild |
 | Assets (2) | `servers/[id]/assets`, `assets/[assetId]` | manage | The dashboard uploads to and deletes from the storage public bucket directly |
 | Social alerts (6) | `servers/[id]/social/subscriptions`, `subscriptions/[subId]`, `social/youtube/resolve`, `social/twitch/resolve`, `social/chzzk/profile`, `social/chzzk/search` | manage | data-api, which proxies to notifier |
+| Security (3) | `servers/[id]/security` (+ `status`, `trap`) | manage | GET/PUT settings and custom messages in the database (`SecuritySettings`); `trap` (create, use, repost, off) and `status` (permissions the bot lacks) go data-api → bot |
 | Starboard (1) | `servers/[id]/starboard` | manage | GET/PUT settings in the database (`StarboardSettings`); a save broadcasts the guild-settings invalidate so the bot drops its cache |
 | Birthday (3) | `servers/[id]/birthday` (GET, PUT, manage), `servers/[id]/birthday/optin` (PUT, member), `profile/birthday-guilds` (GET, user) | manage / member / user | Database. `PUT servers/[id]/birthday` validates the card with the greeting schema, stores `BirthdaySettings`, sets `activeFrom` to tomorrow (KST) when the feature is turned on, and inserts or moves the `birthday_daily` job directly (the bot reads the database; no broadcast). `optin` writes the caller's own `BirthdayOptIn` row for a guild the bot is in; `birthday-guilds` lists the caller's opted-in guilds |
 | Giveaways (2) | `servers/[id]/giveaways` (+ `[giveawayId]`) | manage | GET from the database (`Giveaway` with entry counts): all running giveaways and the 50 most recently ended or cancelled; the page filters them by status. POST starts a giveaway (`channelId`, `prize`, `winnerCount`, `endsAt` as KST `YYYY-MM-DD HH:mm`, `conditions`); `[giveawayId]` POST takes `{ action: end \| cancel \| reroll, count? }`. Both relay to the bot through data-api `/v1/internal/giveaway/manage` (the card and the announcement need the bot token), so the bot's `/나눔` command and the dashboard share one `GiveawayService` |
@@ -67,7 +68,7 @@ Rules are defined in `lib/rate-limit.ts`. All windows are one minute.
 | `READ_RATE` | 30 | Most reads |
 | `WRITE_RATE` | 12 | Most writes |
 | `PLAYER_CONTROL_RATE` | 40 | Web player control commands (`servers/[id]/player/command`) |
-| `HEAVY_WRITE_RATE` | 5 | Channel creation (`jtc/setup`), LLM calls (`custom-commands/draft`, `refine`), greeting image uploads |
+| `HEAVY_WRITE_RATE` | 5 | Channel creation (`jtc/setup`, `security/trap`), LLM calls (`custom-commands/draft`, `refine`), greeting image uploads |
 | `UPLOAD_RATE` | 10 | Asset uploads |
 | `GUILD_ACCESS_RATE` | 300 | All guild-scoped requests of one user, counted before the Discord permission check |
 | `PUBLIC_RATE` | 120 | Anonymous requests to public routes, per client IP when `CLIENT_IP_HEADER` is set, otherwise in one shared bucket. Signed-in callers get `READ_RATE` per user |

@@ -20,6 +20,7 @@ const EMPTY: ServerSummary = {
 		rolePanels: { count: 0 },
 		ticket: { enabled: false, panelChannelId: null, posted: false, openCount: 0 },
 		starboard: null,
+		security: { spam: false, invites: false, trap: false },
 		jtc: { enabled: false, markerChannelId: null },
 		counting: null,
 		customCommands: null,

@@ -12,6 +12,7 @@ const { clearGuildCustomCommandsCache, syncGuildSlashCommands, containerStub } =
 			guildService: { invalidate: vi.fn(), peekCached: vi.fn() },
 			client: { guilds: { cache: { has: vi.fn().mockReturnValue(false) } } },
 			lavalink: { playerNotifier: { syncPanel: vi.fn() } },
+			securityService: { invalidate: vi.fn() },
 			starboardService: { invalidateSettings: vi.fn() },
 			musicSettingsSync: { syncFromInvalidation: vi.fn(async () => undefined) }
 		}

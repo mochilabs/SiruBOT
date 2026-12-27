@@ -18,6 +18,7 @@ import '../features/emoji-maker/discord/customIds.ts';
 import '../features/giveaway/discord/customIds.ts';
 import '../features/scheduled-messages/discord/customIds.ts';
 import '../features/user-data/discord/customIds.ts';
+import '../features/security/discord/customIds.ts';
 
 const SRC_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

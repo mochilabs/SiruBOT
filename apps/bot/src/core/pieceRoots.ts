@@ -14,6 +14,7 @@ export const PIECE_ROOTS = [
 	'features/custom-commands/discord',
 	'features/greeting/discord',
 	'features/starboard/discord',
+	'features/security/discord',
 	'features/scheduled-messages/discord',
 	'features/giveaway/discord',
 	'features/ai-chat/discord',

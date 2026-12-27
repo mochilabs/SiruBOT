@@ -96,6 +96,8 @@ model Guild {
   birthdayOptIns   BirthdayOptIn[]
   birthdayRoleGrants BirthdayRoleGrant[]
   giveaways     Giveaway[]
+  securitySettings  SecuritySettings?
+  securityIncidents SecurityIncident[]
 }
 
 model CustomCommand {
@@ -545,6 +547,44 @@ model StarboardEntry {
   updatedAt          DateTime @updatedAt
 
   @@index([guildId])
+}
+
+model SecuritySettings {
+  guildId        String   @id
+  guild          Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  alertChannelId String?
+  // "off" | "low" | "normal" | "high"
+  spamLevel      String   @default("off")
+  // "delete" | "timeout" | "kick"
+  spamAction     String   @default("timeout")
+  inviteFilter   Boolean  @default(false)
+  trapChannelId  String?
+  trapMessageId  String?
+  // "timeout" | "kick" | "ban"
+  trapAction     String   @default("kick")
+  // Only the messages the server rewrote, by SecurityMessageKey (@sirubot/utils/security).
+  messages       Json     @default("{}")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// Kept for 7 days so staff can read what was deleted.
+model SecurityIncident {
+  id             String   @id @default(uuid())
+  guildId        String
+  guild          Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  // "spam" | "trap"
+  kind           String
+  userId         String
+  // Deleted messages, sealed with DATA_ENCRYPTION_KEY.
+  evidence       Json
+  alertChannelId String?
+  alertMessageId String?
+  createdAt      DateTime @default(now())
+
+  @@index([guildId])
+  @@index([userId])
+  @@index([createdAt])
 }
 
 model BirthdaySettings {

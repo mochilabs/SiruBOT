@@ -1,6 +1,7 @@
 "use client";
 
 import { BIRTHDAY_SETTINGS_DEFAULTS } from "@sirubot/utils/birthdayCelebration";
+import { SECURITY_DEFAULTS } from "@sirubot/utils/security";
 import { STARBOARD_SETTINGS_DEFAULTS } from "@sirubot/utils/starboard";
 import { TICKET_CONFIG_DEFAULTS } from "@sirubot/utils/ticket";
 
@@ -169,6 +170,7 @@ function stubGet(path: string): unknown | undefined {
 					rolePanels: { count: STUB_ROLE_PANELS.length },
 					ticket: { enabled: TICKET_CONFIG_DEFAULTS.enabled, panelChannelId: null, posted: false, openCount: 0 },
 					starboard: { channelId: CH_CHAT, emoji: STARBOARD_SETTINGS_DEFAULTS.emoji, threshold: 3 },
+					security: { spam: true, invites: false, trap: true },
 					jtc: { enabled: true, markerChannelId: CH_JTC },
 					counting: { enabled: false, channelId: null },
 					customCommands: { count: 2 },
@@ -242,6 +244,10 @@ function stubGet(path: string): unknown | undefined {
 						{ id: "sub3", guildId: STUB_GUILD_ID, platform: "twitch", sourcePlatformId: "t3", sourceName: "sirulive", targetChannelId: CH_MUSIC, messageTemplate: null, webhookName: null, webhookAvatarUrl: null, showThumbnail: true, status: "failed", createdAt: stubIso(3), updatedAt: stubIso(1) }
 					]
 				};
+		case "/security":
+			return { ...SECURITY_DEFAULTS, alertChannelId: CH_CHAT, spamLevel: "normal", trapChannelId: CH_MUSIC };
+		case "/security/status":
+			return { missingPermissions: ["멤버 추방"], permissionUrl: "https://discord.com/oauth2/authorize" };
 		case "/starboard":
 			return { ...STARBOARD_SETTINGS_DEFAULTS, channelId: CH_CHAT, threshold: 3 };
 		case "/birthday":

@@ -12,6 +12,7 @@ export function createGuildSettingsInvalidationListener(): RedisBinding {
 		const previousPanelChannelId = container.guildService.peekCached(guildId)?.panelChannelId ?? null;
 		container.guildService.invalidate(guildId);
 		container.starboardService.invalidateSettings(guildId);
+		container.securityService.invalidate(guildId);
 		container.customCommandStore.clearGuildCustomCommandsCache(guildId);
 		void container.customSlashRegistry.syncGuildSlashCommands(guildId, logger);
 		logger.debug(`길드 설정 캐시 무효화: ${guildId}`);

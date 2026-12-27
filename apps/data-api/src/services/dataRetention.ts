@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import { TICKET_TRANSCRIPT_BUCKET } from '@sirubot/utils';
+import { SECURITY_EVIDENCE_DAYS } from '@sirubot/utils/security';
 import { getLogger } from '../utils/logger.ts';
 import { scheduleDailyKst } from '../utils/scheduleDailyKst.ts';
 
@@ -23,6 +24,7 @@ export type RetentionDb = Pick<
 	| 'scheduledJob'
 	| 'socialSubscription'
 	| 'guildLifecycle'
+	| 'securityIncident'
 >;
 
 export interface GuildPurgeDeps {
@@ -69,6 +71,7 @@ export interface RetentionRunResult {
 	purgedGuilds: number;
 	failedGuilds: number;
 	chatHistoryRows: number;
+	securityIncidents: number;
 }
 
 export async function runDataRetention(db: RetentionDb, deps: GuildPurgeDeps, now = new Date()): Promise<RetentionRunResult> {
@@ -96,7 +99,10 @@ export async function runDataRetention(db: RetentionDb, deps: GuildPurgeDeps, no
 	const chatCutoff = new Date(now.getTime() - CHANNEL_CHAT_HISTORY_RETENTION_DAYS * DAY_MS);
 	const chat = await db.channelChatHistory.deleteMany({ where: { updatedAt: { lt: chatCutoff } } });
 
-	return { purgedGuilds, failedGuilds, chatHistoryRows: chat.count };
+	const incidentCutoff = new Date(now.getTime() - SECURITY_EVIDENCE_DAYS * DAY_MS);
+	const incidents = await db.securityIncident.deleteMany({ where: { createdAt: { lt: incidentCutoff } } });
+
+	return { purgedGuilds, failedGuilds, chatHistoryRows: chat.count, securityIncidents: incidents.count };
 }
 
 export interface ExternalPurgeConfig {
@@ -173,9 +179,9 @@ export function startDataRetentionScheduler(db: RetentionDb | null, deps: GuildP
 				.then((result) => {
 					stats.lastRunAt = Date.now();
 					stats.lastResult = result;
-					if (result.purgedGuilds || result.failedGuilds || result.chatHistoryRows) {
+					if (result.purgedGuilds || result.failedGuilds || result.chatHistoryRows || result.securityIncidents) {
 						logger.info(
-							`data retention: 서버 ${result.purgedGuilds}곳 정리, 실패 ${result.failedGuilds}곳, 오래된 채널 대화 기록 ${result.chatHistoryRows}개 삭제`
+							`data retention: 서버 ${result.purgedGuilds}곳 정리, 실패 ${result.failedGuilds}곳, 오래된 채널 대화 기록 ${result.chatHistoryRows}개, 보안 기록 ${result.securityIncidents}개 삭제`
 						);
 					}
 				})

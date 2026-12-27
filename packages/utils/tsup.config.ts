@@ -13,6 +13,7 @@ export default createConfig({
 		'src/secretBox.ts',
 		'src/privateData.ts',
 		'src/customCommand.ts',
+		'src/security.ts',
 		'src/chatTools.ts',
 		'src/playerState.ts',
 		'src/guildData.ts',
