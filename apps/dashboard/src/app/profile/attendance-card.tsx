@@ -1,9 +1,17 @@
 "use client";
 
+import type { EnrichedGuild } from "@/components/servers/guild-card.types";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCountUp } from "@/hooks/use-count-up";
 import type { ProfileAttendance } from "@/lib/profile-stats";
+import { useAuthedSWR } from "@/lib/swr";
+
+function StreakGuild({ guildId }: { guildId: string }) {
+  const { data } = useAuthedSWR<{ guilds: EnrichedGuild[] }>("/api/servers", "/profile");
+  const name = data?.guilds.find((guild) => guild.id === guildId)?.name;
+  return <p className="min-h-4 truncate text-xs text-muted-foreground">{name && `${name}에서 가장 길게 이어 가고 있어요.`}</p>;
+}
 
 function StreakCount({ streak }: { streak: number }) {
   const { ref, value } = useCountUp({ end: streak });
@@ -32,6 +40,7 @@ export function AttendanceCard({ attendance }: { attendance: ProfileAttendance }
           )}
         </div>
         <StreakCount streak={attendance.streak} />
+        {attendance.guildId && <StreakGuild guildId={attendance.guildId} />}
       </CardHeader>
     </Card>
   );

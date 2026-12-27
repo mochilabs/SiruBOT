@@ -77,7 +77,8 @@ export const BOT_MODULES: readonly BotModule[] = [
 			'giveaway-manage',
 			'announce-list',
 			'announce-draft',
-			'profile'
+			'profile',
+			'checkin'
 		],
 		messageFeatures: [
 			{ id: 'greeting', summary: '새 멤버가 오고 갈 때 인사 메시지와 카드를 보내요' },
