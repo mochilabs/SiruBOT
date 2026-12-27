@@ -369,7 +369,7 @@ export function SecuritySettings({ guildId, guildName }: { guildId: string; guil
 
 						{current.gateMethod === "turnstile" && (
 							<FeatureSection title="인증 페이지 꾸미기">
-								<VerifyPageEditor guildId={guildId} guildName={guildName ?? "이 서버"} value={current.gatePage} disabled={saving} onChange={(gatePage) => patch({ gatePage })} />
+								<VerifyPageEditor guildId={guildId} guildName={guildName ?? "이 서버"} value={current.gatePage} images={status?.guildImages} disabled={saving} onChange={(gatePage) => patch({ gatePage })} />
 							</FeatureSection>
 						)}
 

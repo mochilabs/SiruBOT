@@ -56,6 +56,7 @@ export type Evidence = Omit<DeletedMessage, 'messageId'>;
 
 export interface SecurityDiscordPort {
 	guildName(guildId: string): string;
+	guild(guildId: string): { banner: string | null; splash: string | null };
 	/** Deletes what the member wrote since then, in every channel. */
 	sweep(guildId: string, userId: string, since: number): Promise<DeletedMessage[]>;
 	deleteMessage(channelId: string, messageId: string): Promise<void>;
@@ -190,7 +191,8 @@ export class SecurityService implements Stoppable {
 	}
 
 	public status(settings: SecuritySettings, guildId: string): SecurityStatus {
-		return this.deps.discord.permissionStatus(guildId, neededPermissions(settings));
+		const { banner, splash } = this.deps.discord.guild(guildId);
+		return { ...this.deps.discord.permissionStatus(guildId, neededPermissions(settings)), guildImages: { banner, splash } };
 	}
 
 	/** After the dashboard saved: read again and bring the posted messages up to date. */

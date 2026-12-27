@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { Prisma } from "@sirubot/prisma";
-import { mergeSecurityMessages, readSecuritySettings, securityPatchSchema, securityProblem } from "@sirubot/utils/security";
+import { mergeSecurityMessages, readSecuritySettings, securityPatchSchema, securityProblem, VERIFY_SERVER_PICTURE } from "@sirubot/utils/security";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { rejectForeignChannel } from "@/lib/data-api/channel-ownership";
@@ -28,9 +28,13 @@ export const PUT = createGuildApiHandler({
 		const current = readSecuritySettings(await db.securitySettings.findUnique({ where: { guildId } }));
 		const problem = securityProblem({ ...current, ...fields });
 		if (problem) return NextResponse.json({ error: problem }, { status: 400 });
-		// The page shows the picture to strangers, so it has to be one this server uploaded.
-		if (gatePage?.imageUrl && !(await db.guildAsset.findFirst({ where: { guildId, url: gatePage.imageUrl }, select: { id: true } }))) {
-			return NextResponse.json({ error: "이 서버의 에셋 보관함에 있는 이미지만 쓸 수 있어요." }, { status: 400 });
+		// The page shows the pictures to strangers, so they have to be ones this server uploaded.
+		const urls = [...new Set([gatePage?.imageUrl, gatePage?.backgroundUrl])].filter((url) => url && url !== VERIFY_SERVER_PICTURE) as string[];
+		if (urls.length > 0) {
+			const owned = await db.guildAsset.findMany({ where: { guildId, url: { in: urls } }, select: { url: true } });
+			if (urls.some((url) => !owned.some((asset) => asset.url === url))) {
+				return NextResponse.json({ error: "이 서버의 에셋 보관함에 있는 이미지만 쓸 수 있어요." }, { status: 400 });
+			}
 		}
 
 		const update = {

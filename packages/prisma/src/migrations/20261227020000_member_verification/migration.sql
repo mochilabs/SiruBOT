@@ -13,6 +13,8 @@ CREATE TABLE "VerifySession" (
     "userId" TEXT NOT NULL,
     "guildName" TEXT NOT NULL,
     "guildIcon" TEXT,
+    "guildBanner" TEXT,
+    "guildSplash" TEXT,
     "expiresAt" TIMESTAMP(3) NOT NULL,
     "usedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

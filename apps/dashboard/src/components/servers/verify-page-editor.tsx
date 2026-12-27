@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { VERIFY_PAGE_FIELD_KEYS, VERIFY_PAGE_FIELDS, type VerifyPage, type VerifyPageField, verifyPageText } from "@sirubot/utils/security";
-import { Images, X } from "lucide-react";
+import { type SecurityStatus, VERIFY_PAGE_FIELD_KEYS, VERIFY_PAGE_FIELDS, VERIFY_SERVER_PICTURE, type VerifyPage, type VerifyPageField, verifyPageText } from "@sirubot/utils/security";
+import { Images } from "lucide-react";
 
-import { accentStyle, VERIFY_DEFAULT_ACCENT, VerifyCard, VerifyTexts } from "@/app/verify/[token]/verify-card";
+import { accentStyle, backgroundStyle, VERIFY_DEFAULT_ACCENT, VerifyCard, verifyPictures, VerifyTexts } from "@/app/verify/[token]/verify-card";
 import { Field } from "@/components/primitives/field";
 import { SegmentedControl } from "@/components/primitives/segmented-control";
 import { Button } from "@/components/ui/button";
@@ -16,22 +16,74 @@ import { AssetPicker } from "./asset-picker";
 
 const LONG_FIELDS: readonly VerifyPageField[] = ["description", "doneDescription"];
 
+type PictureKind = "none" | "server" | "asset";
+
+function PictureField({
+	label,
+	serverLabel,
+	missing,
+	value,
+	serverHas,
+	disabled,
+	onChange,
+	onPick,
+}: {
+	label: string;
+	serverLabel: string;
+	missing: string;
+	value: string | null;
+	serverHas: boolean;
+	disabled: boolean;
+	onChange: (value: string | null) => void;
+	onPick: () => void;
+}) {
+	const kind: PictureKind = value === null ? "none" : value === VERIFY_SERVER_PICTURE ? "server" : "asset";
+	const options: { value: PictureKind; label: string }[] = [
+		{ value: "none", label: "없음" },
+		...(serverHas || kind === "server" ? [{ value: "server" as const, label: serverLabel }] : []),
+		{ value: "asset", label: "직접 고르기" },
+	];
+	return (
+		<Field label={label} description={serverHas ? undefined : missing} className="sm:max-w-none">
+			<div className="flex flex-wrap items-center gap-2">
+				<SegmentedControl<PictureKind>
+					label={label}
+					value={kind}
+					options={options}
+					onChange={(next) => (next === "asset" ? onPick() : onChange(next === "server" ? VERIFY_SERVER_PICTURE : null))}
+					disabled={disabled}
+				/>
+				{kind === "asset" && (
+					<Button variant="secondary" size="sm" className="pointer-coarse:min-h-11" icon={<Images size={14} aria-hidden />} disabled={disabled} onClick={onPick}>
+						다른 그림
+					</Button>
+				)}
+			</div>
+		</Field>
+	);
+}
+
 export function VerifyPageEditor({
 	guildId,
 	guildName,
 	value,
+	images,
 	disabled,
 	onChange,
 }: {
 	guildId: string;
 	guildName: string;
 	value: VerifyPage;
+	/** What the server has set in Discord; missing while the bot has not answered. */
+	images: SecurityStatus["guildImages"];
 	disabled: boolean;
 	onChange: (page: VerifyPage) => void;
 }) {
-	const [picking, setPicking] = useState(false);
+	const [picking, setPicking] = useState<"imageUrl" | "backgroundUrl" | null>(null);
 	const [shown, setShown] = useState<"before" | "after">("before");
 	const update = (next: Partial<VerifyPage>) => onChange({ ...value, ...next });
+	const guild = { id: guildId, name: guildName, icon: null, banner: images?.banner ?? null, splash: images?.splash ?? null };
+	const { background } = verifyPictures(value, guild);
 	const text = (field: VerifyPageField) => verifyPageText(value, field, guildName);
 
 	return (
@@ -62,19 +114,26 @@ export function VerifyPageEditor({
 					</div>
 					<ColorPicker value={value.accentColor ?? VERIFY_DEFAULT_ACCENT} label="페이지 색" disabled={disabled} onChange={(accentColor) => update({ accentColor })} />
 				</div>
-				<div className="flex flex-col gap-2">
-					<span className="text-sm font-medium text-foreground">맨 위 그림</span>
-					<div className="flex flex-wrap gap-2">
-						<Button variant="secondary" size="sm" className="pointer-coarse:min-h-11" icon={<Images size={14} aria-hidden />} disabled={disabled} onClick={() => setPicking(true)}>
-							에셋 보관함에서 고르기
-						</Button>
-						{value.imageUrl && (
-							<Button variant="ghost" size="sm" className="pointer-coarse:min-h-11" icon={<X size={14} aria-hidden />} disabled={disabled} onClick={() => update({ imageUrl: null })}>
-								그림 빼기
-							</Button>
-						)}
-					</div>
-				</div>
+				<PictureField
+					label="맨 위 배너"
+					serverLabel="서버 배너"
+					missing="서버에 배너를 올리면 여기서 고를 수 있어요."
+					value={value.imageUrl}
+					serverHas={Boolean(images?.banner)}
+					disabled={disabled}
+					onChange={(imageUrl) => update({ imageUrl })}
+					onPick={() => setPicking("imageUrl")}
+				/>
+				<PictureField
+					label="페이지 배경"
+					serverLabel="서버 초대 배경"
+					missing="서버에 초대 배경을 올리면 여기서 고를 수 있어요."
+					value={value.backgroundUrl}
+					serverHas={Boolean(images?.splash)}
+					disabled={disabled}
+					onChange={(backgroundUrl) => update({ backgroundUrl })}
+					onPick={() => setPicking("backgroundUrl")}
+				/>
 			</div>
 			<div className="flex min-w-0 flex-col gap-3 max-lg:order-1">
 				<SegmentedControl
@@ -86,8 +145,8 @@ export function VerifyPageEditor({
 					]}
 					onChange={setShown}
 				/>
-				<div className="rounded-card bg-surface-2 p-4">
-					<VerifyCard page={value} guild={{ id: guildId, name: guildName, icon: null }}>
+				<div className="rounded-card bg-surface-2 bg-cover bg-center p-4" style={background ? backgroundStyle(background) : undefined}>
+					<VerifyCard page={value} guild={guild}>
 						{shown === "after" ? (
 							<VerifyTexts heading="p" title={text("doneTitle")} description={text("doneDescription")} />
 						) : (
@@ -104,11 +163,11 @@ export function VerifyPageEditor({
 			</div>
 			<AssetPicker
 				guildId={guildId}
-				open={picking}
-				onClose={() => setPicking(false)}
-				onSelect={([imageUrl]) => {
-					if (imageUrl) update({ imageUrl });
-					setPicking(false);
+				open={picking !== null}
+				onClose={() => setPicking(null)}
+				onSelect={([url]) => {
+					if (url && picking) update({ [picking]: url });
+					setPicking(null);
 				}}
 			/>
 		</div>

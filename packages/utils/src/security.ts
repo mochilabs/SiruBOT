@@ -270,6 +270,13 @@ export type VerifyPageField = keyof typeof VERIFY_PAGE_FIELDS;
 export const VERIFY_PAGE_FIELD_KEYS = Object.keys(VERIFY_PAGE_FIELDS) as VerifyPageField[];
 
 const pageText = (field: VerifyPageField) => z.string().trim().max(VERIFY_PAGE_FIELDS[field].max).nullable().default(null);
+/** Uses the picture the server has set in Discord, so it changes along with it. */
+export const VERIFY_SERVER_PICTURE = 'server';
+const pagePicture = z
+	.union([z.literal(VERIFY_SERVER_PICTURE), z.url({ protocol: /^https?$/ }).max(500)])
+	.nullable()
+	.default(null);
+
 export const verifyPageSchema = z.object({
 	title: pageText('title'),
 	description: pageText('description'),
@@ -281,12 +288,10 @@ export const verifyPageSchema = z.object({
 		.regex(/^#[0-9a-fA-F]{6}$/)
 		.nullable()
 		.default(null),
-	/** A picture from the server's asset library. */
-	imageUrl: z
-		.url({ protocol: /^https?$/ })
-		.max(500)
-		.nullable()
-		.default(null)
+	/** The top of the card: nothing, the server's banner, or a picture from its asset library. */
+	imageUrl: pagePicture,
+	/** Behind the card: nothing, the server's invite background, or a picture from its asset library. */
+	backgroundUrl: pagePicture
 });
 export type VerifyPage = z.infer<typeof verifyPageSchema>;
 export const VERIFY_PAGE_DEFAULTS: VerifyPage = verifyPageSchema.parse({});
@@ -440,7 +445,9 @@ export type SecurityRequest = z.infer<typeof securityRequestSchema>;
 export const securityStatusSchema = z.object({
 	/** Korean names of the permissions the bot lacks for what is turned on. */
 	missingPermissions: z.array(z.string()),
-	permissionUrl: z.string().nullable()
+	permissionUrl: z.string().nullable(),
+	/** Hashes of the pictures the server has set in Discord. */
+	guildImages: z.object({ banner: z.string().nullable(), splash: z.string().nullable() }).optional()
 });
 export type SecurityStatus = z.infer<typeof securityStatusSchema>;
 

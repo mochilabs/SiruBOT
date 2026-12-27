@@ -607,6 +607,8 @@ model VerifySession {
   userId    String
   guildName String
   guildIcon String?
+  guildBanner String?
+  guildSplash String?
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())

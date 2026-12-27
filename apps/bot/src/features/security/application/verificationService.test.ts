@@ -26,7 +26,7 @@ function setup(overrides: Partial<SecuritySettings> = {}, turnstile: TurnstileSt
 		...overrides
 	};
 	const discord = {
-		guild: vi.fn(() => ({ name: '길드', icon: null })),
+		guild: vi.fn(() => ({ name: '길드', icon: null, banner: 'bannerhash', splash: 'splashhash' })),
 		hasRole: vi.fn(async () => false),
 		grantRole: vi.fn(async () => true),
 		send: vi.fn(async (): Promise<string | null> => 'sent'),
@@ -63,6 +63,7 @@ describe('Turnstile link', () => {
 		const { data } = create.mock.calls[0]![0];
 		expect(data.id).toBe(verifyTokenHash(token));
 		expect(JSON.stringify(data)).not.toContain(token);
+		expect(data).toMatchObject({ guildBanner: 'bannerhash', guildSplash: 'splashhash' });
 		expect(data.expiresAt.getTime()).toBe(NOW + 10 * 60_000);
 		expect(deleteMany).toHaveBeenCalledWith({ where: { guildId: GUILD, userId: OLD.id } });
 	});

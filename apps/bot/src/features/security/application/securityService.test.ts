@@ -20,6 +20,7 @@ function setup(settings: Partial<SecuritySettings> = {}) {
 	const calls: string[] = [];
 	const discord = {
 		guildName: vi.fn(() => '길드'),
+		guild: vi.fn(() => ({ banner: null, splash: null })),
 		sweep: vi.fn(async () => [{ messageId: 'm1', channelId: CHAT, content: '스팸' }]),
 		deleteMessage: vi.fn(async () => undefined),
 		canPunish: vi.fn(async () => true),

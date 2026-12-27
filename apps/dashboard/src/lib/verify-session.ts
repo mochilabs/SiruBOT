@@ -11,6 +11,8 @@ export interface VerifySessionInfo {
 	userId: string;
 	guildName: string;
 	guildIcon: string | null;
+	guildBanner: string | null;
+	guildSplash: string | null;
 	usable: boolean;
 	page: VerifyPage;
 }
@@ -30,6 +32,8 @@ export async function readVerifySession(token: string): Promise<VerifySessionInf
 		userId: row.userId,
 		guildName: row.guildName,
 		guildIcon: row.guildIcon,
+		guildBanner: row.guildBanner,
+		guildSplash: row.guildSplash,
 		usable: !row.usedAt && row.expiresAt.getTime() > Date.now() && settings.gateChannelId !== null,
 		page: settings.gatePage,
 	};

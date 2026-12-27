@@ -86,7 +86,10 @@ export function createSecurityDiscord(deps: SecurityDiscordDeps): SecurityDiscor
 	return {
 		guildName: (guildId) => guildOf(guildId)?.name ?? '서버',
 
-		guild: (guildId) => ({ name: guildOf(guildId)?.name ?? '서버', icon: guildOf(guildId)?.icon ?? null }),
+		guild(guildId) {
+			const { name = '서버', icon = null, banner = null, splash = null } = guildOf(guildId) ?? {};
+			return { name, icon, banner, splash };
+		},
 
 		async hasRole(guildId, userId, roleId) {
 			return (await memberOf(guildId, userId))?.roles.cache.has(roleId) ?? false;

@@ -35,7 +35,7 @@ export interface VerifyScreen {
 }
 
 export interface VerificationDiscordPort {
-	guild(guildId: string): { name: string; icon: string | null };
+	guild(guildId: string): { name: string; icon: string | null; banner: string | null; splash: string | null };
 	hasRole(guildId: string, userId: string, roleId: string): Promise<boolean>;
 	grantRole(guildId: string, userId: string, roleId: string): Promise<boolean>;
 	send(guildId: string, channelId: string, payload: MessageCreateOptions): Promise<string | null>;
@@ -201,11 +201,20 @@ export class VerificationService implements Stoppable {
 
 		const token = randomBytes(32).toString('base64url');
 		const expiresAt = Date.now() + LINK_MS;
-		const { name, icon } = discord.guild(guildId);
+		const { name, icon, banner, splash } = discord.guild(guildId);
 		// Only the newest link works.
 		await db.verifySession.deleteMany({ where: { guildId, userId: member.id } });
 		await db.verifySession.create({
-			data: { id: verifyTokenHash(token), guildId, userId: member.id, guildName: name, guildIcon: icon, expiresAt: new Date(expiresAt) }
+			data: {
+				id: verifyTokenHash(token),
+				guildId,
+				userId: member.id,
+				guildName: name,
+				guildIcon: icon,
+				guildBanner: banner,
+				guildSplash: splash,
+				expiresAt: new Date(expiresAt)
+			}
 		});
 		const key = keyOf(guildId, member.id);
 		this.waiting.set(key, { member, show });

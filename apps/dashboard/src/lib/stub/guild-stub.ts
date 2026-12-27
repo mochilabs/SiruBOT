@@ -247,7 +247,7 @@ function stubGet(path: string): unknown | undefined {
 		case "/security":
 			return { ...SECURITY_DEFAULTS, alertChannelId: CH_CHAT, spamLevel: "normal", trapChannelId: CH_MUSIC, gateChannelId: CH_CHAT, gateRoleId: "304" };
 		case "/security/status":
-			return { missingPermissions: ["멤버 추방"], permissionUrl: "https://discord.com/oauth2/authorize", turnstile: true };
+			return { missingPermissions: ["멤버 추방"], permissionUrl: "https://discord.com/oauth2/authorize", turnstile: true, guildImages: { banner: null, splash: null } };
 		case "/starboard":
 			return { ...STARBOARD_SETTINGS_DEFAULTS, channelId: CH_CHAT, threshold: 3 };
 		case "/birthday":
