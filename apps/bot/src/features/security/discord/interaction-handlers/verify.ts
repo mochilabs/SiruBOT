@@ -1,6 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
-import { emoji } from '@sirubot/utils';
+import { emoji, MemoryCache } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction, type ContainerBuilder } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { notice } from '../../../../lib/notice.ts';
@@ -11,10 +11,17 @@ import { kickConfirmView, reviewDoneView, verifyScreenPayload } from '../views/s
 import { answerModal } from '../views/verifyForm.ts';
 
 type Press = NonNullable<ReturnType<typeof verifyId.decode>>;
+const PRESS_COOLDOWN_MS = 3_000;
+const SCREEN_TTL_MS = 14 * 60_000;
 const plain = { flags: [MessageFlags.IsComponentsV2] as const, allowedMentions: { parse: [] } };
 
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.Button })
 export class VerifyHandler extends InteractionHandler {
+	private readonly working = new Set<string>();
+	private readonly pressed = new MemoryCache<string, true>({ ttl: PRESS_COOLDOWN_MS, maxSize: 5_000 });
+	/** The press that owns each member's private message. Discord lets it be changed for 15 minutes. */
+	private readonly screens = new MemoryCache<string, ButtonInteraction<'cached'>>({ ttl: SCREEN_TTL_MS, maxSize: 5_000 });
+
 	public override parse(interaction: ButtonInteraction) {
 		if (!interaction.inCachedGuild()) return this.none();
 		const id = verifyId.decode(interaction.customId);
@@ -37,14 +44,41 @@ export class VerifyHandler extends InteractionHandler {
 		}
 	}
 
+	/** Pressing again never piles up private messages: quick presses do nothing, later ones replace the message before. */
 	private async verify(interaction: ButtonInteraction<'cached'>, action: 'start' | 'help') {
-		// The posted message stays as it is; a private screen is redrawn in place.
-		if (interaction.message.flags.has(MessageFlags.Ephemeral)) await interaction.deferUpdate();
+		const { guildId, member } = interaction;
+		const key = `${guildId}:${member.id}`;
+		const onScreen = interaction.message.flags.has(MessageFlags.Ephemeral);
+		if (this.working.has(key) || (!onScreen && this.pressed.has(key))) {
+			await interaction.deferUpdate();
+			return;
+		}
+		this.working.add(key);
+		try {
+			if (!onScreen) this.pressed.set(key, true);
+			await this.showStep(interaction, action, key, onScreen);
+		} finally {
+			this.working.delete(key);
+		}
+	}
+
+	private async showStep(interaction: ButtonInteraction<'cached'>, action: 'start' | 'help', key: string, onScreen: boolean) {
+		if (onScreen) await interaction.deferUpdate();
 		else await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+		const previous = this.screens.get(key);
+		this.screens.set(key, interaction);
+		// The member may have dismissed it already.
+		if (!onScreen) await previous?.deleteReply().catch(() => undefined);
+
 		const { verificationService, securityService } = this.container;
 		const { guildId, member } = interaction;
 		const who = { id: member.id, name: member.displayName };
-		const show = async (screen: VerifyScreen) => interaction.editReply(verifyScreenPayload(screen, await securityService.getSettings(guildId)));
+		const show = async (screen: VerifyScreen) => {
+			const latest = this.screens.get(key) ?? interaction;
+			// An old link running out says nothing about the screen opened after it.
+			if (screen.key === 'verifyExpired' && latest !== interaction) return;
+			await latest.editReply(verifyScreenPayload(screen, await securityService.getSettings(guildId)));
+		};
 		await show(action === 'start' ? await verificationService.start(guildId, who, show) : await verificationService.requestReview(guildId, who));
 	}
 

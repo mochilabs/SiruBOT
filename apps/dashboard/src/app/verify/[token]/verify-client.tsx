@@ -77,7 +77,8 @@ export function VerifyClient({ token, siteKey, page, guildName }: { token: strin
 					language: "ko",
 					callback: (value) => {
 						setResponse(value);
-						setError(null);
+						// The check often passes again by itself after a failed press; that must not wipe the reason.
+						setError((shown) => (shown === LOAD_ERROR ? null : shown));
 					},
 					"expired-callback": () => setResponse(null),
 					"error-callback": () => {
