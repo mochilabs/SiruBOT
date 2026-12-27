@@ -1,5 +1,6 @@
 import { container, UserError } from '@sapphire/framework';
 import { emoji, resolveYouTubeVideoId } from '@sirubot/utils';
+import type { LyricLine } from '@sirubot/utils/lrc';
 import {
 	MessageFlags,
 	type ButtonInteraction,
@@ -11,7 +12,8 @@ import {
 import { isLyricsNotFound, searchLyrics, searchLyricsForTrack } from '../../../../services/dataApiClient.ts';
 import { LYRICS_BUTTON_IDS, liveLyricsView, lyricsView } from '../views/lyrics.ts';
 import { lyricsSearchModal } from '../views/playerMenu.ts';
-import { buildLiveLyricsText, parseLiveLines, startLiveLoop } from '../utils/liveLyrics.ts';
+import { changesSpeed } from '../../lavalink/player/panelLyrics.ts';
+import { buildLiveLyricsText, liveLinesOf, startLiveLoop } from '../utils/liveLyrics.ts';
 import { buildLyricsText, hasTranslation, type LyricsViewMode } from '../utils/lyricsText.ts';
 import { commandLabel } from '../../../../lib/commandMention.ts';
 import { type ComponentSession, createComponentSession } from '../../../../lib/componentSession.ts';
@@ -66,7 +68,11 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 		let mode: LyricsViewMode = hasTranslation(result) ? 'both' : 'original';
 		// 고정 패널이 이미 가사를 보여주는 채널에서는 같은 수정 제한을 나눠 써서 둘 다 느려져요.
 		const panelShowsLyrics = current !== null && (await container.playerNotifier.showsLyricsIn(interaction.guildId, interaction.channelId ?? ''));
-		const liveLines = current && !panelShowsLyrics ? parseLiveLines(result.syncedLyrics) : null;
+		const speedChanged = () => {
+			const player = container.audio.getPlayer(interaction.guildId);
+			return player ? changesSpeed(player) : false;
+		};
+		const liveLines = () => (current && !panelShowsLyrics && !speedChanged() ? liveLinesOf(result) : null);
 		const trackKey = (t: { info: { identifier: string; uri?: string | null } } | null | undefined) =>
 			t ? `${t.info.identifier}|${t.info.uri ?? ''}` : null;
 		const startKey = trackKey(container.audio.getPlayer(interaction.guildId)?.queue.current);
@@ -78,7 +84,7 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 						translation,
 						mode,
 						disabled,
-						live: liveLines !== null
+						live: liveLines() !== null
 					})
 				],
 				flags: [MessageFlags.IsComponentsV2 as const]
@@ -93,10 +99,13 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 				owner: { userId: interaction.user.id, command: commandLabel('music') },
 				logger: container.logger,
 				onCollect: async (button, session) => {
-					if (button.customId === LYRICS_BUTTON_IDS.live && liveLines) {
-						session.settle('live');
-						await startLive(button);
-						return;
+					if (button.customId === LYRICS_BUTTON_IDS.live) {
+						const lines = liveLines();
+						if (lines) {
+							session.settle('live');
+							await startLive(button, lines);
+							return;
+						}
 					}
 					if (button.customId === LYRICS_BUTTON_IDS.search) {
 						await button.showModal(lyricsSearchModal());
@@ -121,8 +130,7 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 			});
 		};
 
-		const startLive = async (button: MessageComponentInteraction): Promise<void> => {
-			const lines = liveLines!;
+		const startLive = async (button: MessageComponentInteraction, lines: LyricLine[]): Promise<void> => {
 			const currentTranslation = () => (hasTranslation(result) ? result.translation!.lines! : null);
 			const livePayload = (text: string) => ({
 				components: [liveLyricsView(result.trackName, text)],
@@ -142,7 +150,7 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 				lines,
 				getTranslation: currentTranslation,
 				getPositionMs: () => container.audio.getPlayer(interaction.guildId)?.position ?? null,
-				isSameTrack: () => trackKey(container.audio.getPlayer(interaction.guildId)?.queue.current) === startKey,
+				isSameTrack: () => trackKey(container.audio.getPlayer(interaction.guildId)?.queue.current) === startKey && !speedChanged(),
 				// 인터랙션 토큰은 15분 뒤 만료되고 타이머 중 서버 색 변경도 반영하기 위해 메시지를 직접 고쳐요.
 				render: (text) => inFreshGuildTheme(interaction.guildId, async () => void (await message.edit(livePayload(text)))),
 				onEnd: async () => {

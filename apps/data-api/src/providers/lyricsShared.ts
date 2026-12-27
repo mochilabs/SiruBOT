@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { parseLrc } from '@sirubot/utils/lrc';
 import type { LyricsTiming } from './lyricsMatch.ts';
 import type { LyricsResult } from './types.ts';
 
@@ -45,6 +46,16 @@ export async function fetchLyricsJson<T>(url: string, headers: Record<string, st
 	if (res.status === 404) return null;
 	if (!res.ok) throw new LyricsHttpError(new URL(url).host, res.status, retryAfterMs(res));
 	return (await res.json()) as T;
+}
+
+/** 끝소리나 반올림으로 생기는 차이 */
+const OVERRUN_TOLERANCE_MS = 3_000;
+
+/** 긴 버전의 가사가 짧은 버전의 길이로 올라온 경우가 있어서, 곡이 끝난 뒤에도 줄이 남으면 따라가지 않게 near로 낮춰요. */
+export function timingOf(timing: LyricsTiming, syncedLyrics: string | null | undefined, durationMs: number): LyricsTiming {
+	if (timing !== 'exact' || !syncedLyrics) return timing;
+	const lastLine = parseLrc(syncedLyrics).findLast((line) => line.text);
+	return lastLine && lastLine.startMs > durationMs + OVERRUN_TOLERANCE_MS ? 'near' : timing;
 }
 
 /** 길이를 모르면 싱크가 맞는지 알 수 없어서 글만 남겨요. */

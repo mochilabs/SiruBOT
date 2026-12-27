@@ -1,5 +1,6 @@
 import { wrapWords } from '../../../../lib/text.ts';
 import { emoji } from '@sirubot/utils';
+import type { LyricsResult } from '@sirubot/utils/dataApiContract';
 import { findActiveLineIndex, parseLrc, type LyricLine } from '@sirubot/utils/lrc';
 
 // 메시지 수정이 Discord에 닿기까지 걸리는 시간만큼 앞서 줄을 넘겨요.
@@ -7,6 +8,11 @@ export const LIVE_LEAD_MS = 300;
 /** 수정 사이 최소 간격 — 채널당 수정 횟수 제한(대략 5초에 5회)을 넘지 않게 해요 */
 export const LIVE_MIN_EDIT_GAP_MS = 1_500;
 export const LIVE_TICK_MS = 500;
+
+/** 길이가 어긋난 가사는 줄이 밀려서 실시간으로 보여주지 않아요. */
+export function liveLinesOf(result: Pick<LyricsResult, 'timing' | 'syncedLyrics'> | undefined): LyricLine[] | null {
+	return result?.timing === 'exact' ? parseLiveLines(result.syncedLyrics) : null;
+}
 
 export function parseLiveLines(syncedLyrics: string | null | undefined): LyricLine[] | null {
 	if (!syncedLyrics) return null;

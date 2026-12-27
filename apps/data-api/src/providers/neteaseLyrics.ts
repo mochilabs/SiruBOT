@@ -1,7 +1,7 @@
 import { parseLrc, type LyricLine } from '@sirubot/utils/lrc';
 import { normalizeArtist, normalizeTitle } from '@sirubot/utils/trackIdentity';
 import { matchTrack, type LyricsTiming, type WantedTrack } from './lyricsMatch.ts';
-import { CREDIT_PATTERN, fetchLyricsJson, withTiming } from './lyricsShared.ts';
+import { CREDIT_PATTERN, fetchLyricsJson, timingOf, withTiming } from './lyricsShared.ts';
 import type { LyricsResult } from './types.ts';
 
 const SEARCH_API = 'https://music.163.com/api/cloudsearch/pc';
@@ -91,13 +91,16 @@ export async function fetchNeteaseLyricsForTrack(wanted: WantedTrack, signal?: A
 	const q = `${wanted.artist} ${wanted.track}`.trim();
 	if (!q) return null;
 	const songs = await searchSongs(q, 20, signal);
-	// 첫 후보에 싱크 가사가 없으면 다음 후보에서 찾아요.
+	let fallback: LyricsResult | null = null;
+	// 첫 후보에 싱크 가사가 없거나 곡보다 길면 다음 후보에서 찾아요.
 	for (const { song, timing } of rankSameTrackSongs(songs, wanted).slice(0, MAX_LYRIC_LOOKUPS)) {
 		const lyric = await lyricForSong(song, wanted.artist, signal);
-		const result = lyric && withTiming(lyric, timing);
-		if (result) return result;
+		const checked = lyric && timingOf(timing, lyric.syncedLyrics, wanted.durationMs);
+		const result = lyric && checked && withTiming(lyric, checked);
+		if (result && checked === timing) return result;
+		fallback ??= result;
 	}
-	return null;
+	return fallback;
 }
 
 async function searchSongs(query: string, limit: number, signal?: AbortSignal): Promise<NeteaseSong[]> {
