@@ -136,7 +136,7 @@ function gateView(props: SecuritySettingsProps): ContainerBuilder {
 	const { settings, feedback, guildId, turnstileMissing } = props;
 	const on = gateOn(props);
 	const channelId = on ? settings.gateChannelId : (props.picked?.channelId ?? null);
-	const roleId = props.picked?.roleId ?? settings.gateRoleId;
+	const roleId = (on ? null : props.picked?.roleId) ?? settings.gateRoleId;
 	const [channelRow, roleRow] = gateSelects(channelId, roleId);
 	const view = heading(
 		feedback,
@@ -300,9 +300,8 @@ const PAGES: Record<SecurityPage, (props: SecuritySettingsProps) => ContainerBui
 
 export const securitySettingsView = (page: SecurityPage, props: SecuritySettingsProps): ContainerBuilder => PAGES[page](props);
 
-export function botPermissionView(status: SecurityStatus, page: SecurityPage): ContainerBuilder {
-	const grant = status.permissionUrl ? new ButtonBuilder().setURL(status.permissionUrl).setLabel('권한 추가하기').setStyle(ButtonStyle.Link) : null;
-	return notice(
+export function botPermissionView(status: SecurityStatus): ContainerBuilder {
+	const view = notice(
 		[
 			`### ${emoji('error')} 저에게 권한이 더 필요해요`,
 			'이 기능을 켜려면 아래 권한이 있어야 해요. 아직 바뀐 설정은 없어요.',
@@ -310,7 +309,9 @@ export function botPermissionView(status: SecurityStatus, page: SecurityPage): C
 			'-# 권한을 추가한 뒤 다시 골라 주세요. 시루봇 역할은 막을 멤버의 역할보다 위에 있어야 해요'
 		].join('\n'),
 		WARN_COLOR
-	).addActionRowComponents(row(grant, pageButton(page, '돌아가기')));
+	);
+	if (!status.permissionUrl) return view;
+	return view.addActionRowComponents(row(new ButtonBuilder().setURL(status.permissionUrl).setLabel('권한 추가하기').setStyle(ButtonStyle.Link)));
 }
 
 export function messageModal(key: SecurityMessageKey, settings: SecuritySettings): ModalBuilder {

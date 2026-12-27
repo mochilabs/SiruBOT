@@ -5,6 +5,7 @@ import {
 	MessageFlags,
 	type ButtonInteraction,
 	type ChannelSelectMenuInteraction,
+	type ContainerBuilder,
 	type ModalSubmitInteraction,
 	type RoleSelectMenuInteraction,
 	type StringSelectMenuInteraction
@@ -12,6 +13,7 @@ import {
 import { AppError } from '../../../lib/appError.ts';
 import { getConfig } from '../../../lib/config.ts';
 import { discordApiErrorText } from '../../../lib/discordErrorText.ts';
+import { notice } from '../../../lib/notice.ts';
 import { SecurityPermissionError } from '../application/securityService.ts';
 import type { SecurityPage } from './customIds.ts';
 import { botPermissionView, securitySettingsView } from './views/securitySettings.ts';
@@ -31,40 +33,45 @@ export interface SecurityChange {
 	done?: string;
 }
 
-/** Makes the change, then redraws the page with what is saved now. The press is already deferred. */
+/**
+ * Makes the change, then redraws the page with what is saved now. The press is already deferred.
+ * A failure comes as a new private message, so the page stays as it was, picks included.
+ */
 export async function showSecurity(interaction: ScreenInteraction, { page, messageKey, picked, apply, done }: SecurityChange): Promise<void> {
 	const { guildId, guild } = interaction;
-	const show = (view: ReturnType<typeof securitySettingsView>) =>
-		interaction.editReply({ components: [view], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
-
-	let feedback = done;
-	let failed = false;
+	let failure: ContainerBuilder | null = null;
 	try {
 		await apply?.();
 	} catch (error) {
-		failed = true;
-		if (error instanceof SecurityPermissionError) return void (await show(botPermissionView(error.status, page)));
-		if (!(error instanceof AppError)) container.logger.error(`[security] 설정 저장 실패 (guild ${guildId}): ${String(error)}`);
-		const reason =
-			error instanceof AppError
-				? error.message
-				: discordApiErrorText(error, {
-						permission: '시루봇 권한이 모자라요. 서버 설정에서 봇 역할 권한을 확인해 주세요.',
-						fallback: '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'
-					});
-		feedback = `${emoji('error')} ${reason}`;
+		failure = failureView(guildId, error);
 	}
 	const settings = await container.securityService.getSettings(guildId);
-	await show(
-		securitySettingsView(page, {
-			guildId,
-			settings,
-			trapExists: settings.trapChannelId !== null && guild.channels.cache.has(settings.trapChannelId),
-			readsContent: getConfig().discord.messageContentIntent,
-			feedback,
-			messageKey,
-			picked: failed ? undefined : picked,
-			turnstileMissing: page === 'gate' && (await container.turnstileState()) === 'missing'
-		})
-	);
+	const view = securitySettingsView(page, {
+		guildId,
+		settings,
+		trapExists: settings.trapChannelId !== null && guild.channels.cache.has(settings.trapChannelId),
+		readsContent: getConfig().discord.messageContentIntent,
+		feedback: failure ? undefined : done,
+		messageKey,
+		picked,
+		turnstileMissing: page === 'gate' && (await container.turnstileState()) === 'missing'
+	});
+	await interaction.editReply({ components: [view], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
+	if (!failure) return;
+	await interaction.followUp({
+		components: [failure],
+		flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral],
+		allowedMentions: { parse: [] }
+	});
+}
+
+function failureView(guildId: string, error: unknown): ContainerBuilder {
+	if (error instanceof SecurityPermissionError) return botPermissionView(error.status);
+	if (error instanceof AppError) return notice(`${emoji('error')} ${error.message}`);
+	container.logger.error(`[security] 설정 저장 실패 (guild ${guildId}): ${String(error)}`);
+	const reason = discordApiErrorText(error, {
+		permission: '시루봇 권한이 모자라요. 서버 설정에서 봇 역할 권한을 확인해 주세요.',
+		fallback: '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'
+	});
+	return notice(`${emoji('error')} ${reason}`);
 }

@@ -141,7 +141,7 @@ describe('settings screens', () => {
 
 	it('the other screens build, and the form starts from the current text', () => {
 		trapPickView('456789012345678902', full).toJSON();
-		botPermissionView({ missingPermissions: ['멤버 추방'], permissionUrl: 'https://discord.com/oauth2/authorize?x=1' }, 'spam').toJSON();
+		botPermissionView({ missingPermissions: ['멤버 추방'], permissionUrl: 'https://discord.com/oauth2/authorize?x=1' }).toJSON();
 		resolvedView('banned', '123456789012345678', ALERT.userId, INCIDENT).toJSON();
 		expect(JSON.stringify(banConfirmView(ALERT.userId, INCIDENT).toJSON())).toContain(securityId.encode('banYes', { incidentId: INCIDENT }));
 		for (const key of SECURITY_MESSAGE_KEYS) {
