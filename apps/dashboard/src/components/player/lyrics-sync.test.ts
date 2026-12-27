@@ -10,7 +10,7 @@ import {
   youtubeVideoId,
 } from "./lyrics-sync";
 
-const base = { trackName: "t", artistName: "a", plainLyrics: null, syncedLyrics: null };
+const base = { trackName: "t", artistName: "a", plainLyrics: null, syncedLyrics: null, timing: "exact" as const };
 const state = (overrides: Partial<LivePlayerState> = {}): LivePlayerState =>
   ({
     guildId: "g", playing: true, paused: false, volume: 100, repeatMode: "off",
@@ -46,6 +46,14 @@ describe("toKaraokeLyrics", () => {
     expect(toKaraokeLyrics({ ...base, syncedLyrics: "[00:01.00] a\n[00:02.00] b" })).toMatchObject({ synced: true });
     expect(toKaraokeLyrics({ ...base, plainLyrics: " 그냥 가사 " })).toMatchObject({ synced: false, plainText: "그냥 가사" });
     expect(toKaraokeLyrics({ ...base, syncedLyrics: "[ar:x]" })).toBeNull();
+  });
+
+  it("does not follow lyrics whose times do not fit the song", () => {
+    const synced = { ...base, syncedLyrics: "[00:01.00] a\n[00:02.00] b" };
+    const plain = { synced: false, lines: [], plainText: "a\nb" };
+    expect(toKaraokeLyrics({ ...synced, timing: "near" })).toEqual(plain);
+    expect(toKaraokeLyrics({ ...synced, timing: undefined })).toEqual(plain);
+    expect(toKaraokeLyrics(synced, true)).toEqual(plain);
   });
 });
 

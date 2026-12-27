@@ -1,5 +1,5 @@
 import { matchTrack, type WantedTrack } from './lyricsMatch.ts';
-import { CREDIT_PATTERN, fetchLyricsJson, toLrcTimestamp, withTiming } from './lyricsShared.ts';
+import { CREDIT_PATTERN, fetchLyricsJson, timingOf, toLrcTimestamp, withTiming } from './lyricsShared.ts';
 import type { LyricsResult } from './types.ts';
 
 const LRCMUX_API = 'https://api.lrcmux.dev/get';
@@ -46,18 +46,19 @@ export async function fetchLrcmuxLyricsForTrack(wanted: WantedTrack, signal?: Ab
 	const timed = stripLeadingCredits(lines.filter((l) => typeof l.start === 'number' && Number.isFinite(l.start) && l.text.trim()));
 	if (timed.length < 2) return null;
 
+	const syncedLyrics = timed.map((l) => `${toLrcTimestamp(l.start)}${l.text.trim()}`).join('\n');
 	return withTiming(
 		{
 			trackName: title,
 			artistName: artist || wanted.artist,
 			plainLyrics: timed.map((l) => l.text.trim()).join('\n'),
-			syncedLyrics: timed.map((l) => `${toLrcTimestamp(l.start)}${l.text.trim()}`).join('\n'),
+			syncedLyrics,
 			durationSec: data?.track?.duration ?? null,
 			hasWordSync: false,
 			wordSync: null,
 			matchKind: 'lrcmux',
 			provider: 'lrcmux'
 		},
-		timing
+		timingOf(timing, syncedLyrics, wanted.durationMs)
 	);
 }

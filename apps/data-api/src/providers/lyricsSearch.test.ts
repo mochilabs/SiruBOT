@@ -181,6 +181,18 @@ describe('fetchLyricsForTrack', () => {
 		await expect(settle(fetchLyricsForTrack(query), 0)).resolves.toMatchObject({ syncedLyrics: '[00:01.00] mine' });
 	});
 
+	it('곡이 끝난 뒤까지 이어지는 가사 대신 같은 곡의 다른 가사를 골라요', async () => {
+		const longer = { ...synced, syncedLyrics: '[00:01.00] a\n[05:29.11] other version' };
+		stubLrclib({ get: longer, search: [longer, { ...synced, syncedLyrics: '[00:01.00] mine' }] });
+		await expect(settle(fetchLyricsForTrack(query), 0)).resolves.toMatchObject({ syncedLyrics: '[00:01.00] mine', timing: 'exact' });
+	});
+
+	it('곡이 끝난 뒤까지 이어지는 가사밖에 없으면 따라가지 않게 near로 알려요', async () => {
+		stubLrclib({ get: { ...synced, syncedLyrics: '[00:01.00] a\n[05:29.11] other version' } });
+		await expect(settle(fetchLyricsForTrack(query), 0)).resolves.toMatchObject({ provider: 'lrclib', timing: 'near' });
+		expect(netease).toHaveBeenCalled();
+	});
+
 	describe('유튜브 제목에서 나눈 이름과 다듬은 이름', () => {
 		const video = { title: "NewJeans 'Ditto' Official MV", artist: 'HYBE LABELS', durationMs: 186_000, sourceName: 'youtube' };
 		const askedTitles = () => netease.mock.calls.map(([wanted]) => `${wanted.artist} - ${wanted.track}`);

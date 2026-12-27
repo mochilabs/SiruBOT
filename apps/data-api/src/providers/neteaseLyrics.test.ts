@@ -50,6 +50,18 @@ describe('fetchNeteaseLyricsForTrack', () => {
 		expect(vi.mocked(fetch).mock.calls[1]![0]).toContain('id=2');
 	});
 
+	it('곡보다 긴 가사는 건너뛰고 다음 후보를 써요', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockResolvedValueOnce(json({ result: { songs: [song(1, 'Ditto', 'NewJeans', 186_000), song(2, 'Ditto', 'NewJeans', 185_000)] } }))
+				.mockResolvedValueOnce(json({ lrc: { lyric: `${LRC}\n[05:29.110]Too late` } }))
+				.mockResolvedValueOnce(json({ lrc: { lyric: LRC } }))
+		);
+		await expect(fetchNeteaseLyricsForTrack(wanted)).resolves.toMatchObject({ durationSec: 185, timing: 'exact' });
+	});
+
 	it('returns null when no same-track candidate exists', async () => {
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json({ result: { songs: [song(1, 'Other Song', 'Someone')] } })));
 		await expect(fetchNeteaseLyricsForTrack(wanted)).resolves.toBeNull();

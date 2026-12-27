@@ -9,9 +9,19 @@ export interface KaraokeLyrics {
   plainText: string;
 }
 
-export function toKaraokeLyrics(payload: LyricsPayload): KaraokeLyrics | null {
+// Nightcore and vaporwave play at another speed, so lyric times no longer match.
+export function changesSpeed(state: Pick<LivePlayerState, "filters">): boolean {
+  return state.filters?.toggles.some((toggle) => toggle === "nightcore" || toggle === "vaporwave") ?? false;
+}
+
+export function toKaraokeLyrics(payload: LyricsPayload, speedChanged = false): KaraokeLyrics | null {
   const plainText = payload.plainLyrics ?? "";
   const parsed = payload.syncedLyrics ? parseLrc(payload.syncedLyrics) : [];
+  // Lyrics of a different length drift away from the song, so they are shown as plain text.
+  if (payload.timing !== "exact" || speedChanged) {
+    const text = plainText.trim() || parsed.map((line) => line.text).join("\n").trim();
+    return text ? { synced: false, lines: [], plainText: text } : null;
+  }
   if (parsed.some((line) => line.text)) return { synced: true, lines: parsed, plainText };
   const wordLines = payload.hasWordSync ? (payload.wordSync ?? []) : [];
   const lines: LyricLine[] = wordLines.map((line) => ({ startMs: line.startMs, text: line.text, endMs: line.endMs }));
