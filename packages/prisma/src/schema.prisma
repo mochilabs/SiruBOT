@@ -98,6 +98,7 @@ model Guild {
   giveaways     Giveaway[]
   securitySettings  SecuritySettings?
   securityIncidents SecurityIncident[]
+  checkins      Checkin[]
 }
 
 model CustomCommand {
@@ -268,6 +269,7 @@ model User {
   userToken   UserToken?
   birthdayOptIns BirthdayOptIn[]
   eqPresets   UserEqPreset[]
+  checkins    Checkin[]
 }
 
 model UserEqPreset {
@@ -297,7 +299,7 @@ model UserToken {
 model GameRecord {
   id        String   @id @default(uuid())
   userId    String
-  // "rps" | "guess" | "dice" | "attendance" | "quiz"
+  // "rps" | "guess" | "dice" | "quiz", and "attendance" from before check-ins moved to Checkin
   game      String
   // "win" | "loss" | "draw" | "checkin"
   result    String
@@ -307,6 +309,22 @@ model GameRecord {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, game, playedAt(sort: Desc)])
+}
+
+// One row per member, server and KST day. Rows of a member who left stay, so a return finds them again.
+model Checkin {
+  guildId   String
+  userId    String
+  day       DateTime @db.Date
+  // Days in a row up to and including this day.
+  streak    Int
+
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, userId, day])
+  @@index([guildId, day, streak(sort: Desc)])
+  @@index([userId, day(sort: Desc)])
 }
 
 model GuildTrackHistory {

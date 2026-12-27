@@ -1,18 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { db, redisStore } = vi.hoisted(() => ({
+const { db } = vi.hoisted(() => ({
 	db: {
 		user: { upsert: vi.fn() },
 		gameRecord: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() }
-	},
-	redisStore: { setCacheValueNX: vi.fn() }
+	}
 }));
 
-vi.mock('@sirubot/utils', () => ({ emoji: (name: string) => name }));
+import { createGameRecords } from './gameRecords.ts';
 
-import { createGameRecords, streakBadge } from './gameRecords.ts';
-
-const { doCheckin, getCheckinState, getGuessBest, getRpsStats } = createGameRecords({ db: db as never, getLockStore: () => redisStore });
+const { getGuessBest, getRpsStats } = createGameRecords({ db: db as never });
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -20,11 +17,6 @@ beforeEach(() => {
 	db.gameRecord.findFirst.mockResolvedValue(null);
 	db.gameRecord.create.mockResolvedValue({});
 	db.user.upsert.mockResolvedValue({});
-	redisStore.setCacheValueNX.mockResolvedValue(true);
-});
-
-afterEach(() => {
-	vi.useRealTimers();
 });
 
 describe('getRpsStats (연승·최고 연승 집계)', () => {
@@ -45,75 +37,6 @@ describe('getRpsStats (연승·최고 연승 집계)', () => {
 		db.gameRecord.findMany.mockResolvedValue([{ result: 'loss' }, { result: 'win' }, { result: 'win' }, { result: 'win' }, { result: 'win' }]);
 
 		await expect(getRpsStats('u1')).resolves.toMatchObject({ streak: 0, best: 4 });
-	});
-});
-
-describe('출석 스트릭 (KST 날짜 경계)', () => {
-	it('KST 자정(UTC 15:00) 직전에는 같은 날로 보고 중복 출석을 막는다', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date('2026-01-01T14:59:00Z'));
-		db.gameRecord.findFirst.mockResolvedValue({ meta: { streak: 3, day: '2026-01-01' } });
-
-		await expect(doCheckin('u1')).resolves.toEqual({ checkedIn: true, streak: 3 });
-		expect(db.gameRecord.create).not.toHaveBeenCalled();
-	});
-
-	it('KST 자정을 넘기면 어제 출석이어도 스트릭을 이어 붙인다', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date('2026-01-01T15:01:00Z'));
-		db.gameRecord.findFirst.mockResolvedValue({ meta: { streak: 3, day: '2026-01-01' } });
-
-		await expect(doCheckin('u1')).resolves.toEqual({ checkedIn: false, streak: 4 });
-		expect(db.gameRecord.create).toHaveBeenCalledWith({
-			data: { userId: 'u1', game: 'attendance', result: 'checkin', meta: { streak: 4, day: '2026-01-02' } }
-		});
-	});
-
-	it('출석이 끊겼으면 스트릭을 1부터 다시 쌓는다', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date('2026-01-01T03:00:00Z'));
-		db.gameRecord.findFirst.mockResolvedValue({ meta: { streak: 9, day: '2025-12-29' } });
-
-		await expect(doCheckin('u1')).resolves.toEqual({ checkedIn: false, streak: 1 });
-	});
-
-	it('기록이 전혀 없으면 첫 출석으로 스트릭 1을 남긴다', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date('2026-03-10T02:00:00Z'));
-
-		await expect(doCheckin('u1')).resolves.toEqual({ checkedIn: false, streak: 1 });
-		expect(db.user.upsert).toHaveBeenCalledWith({ where: { id: 'u1' }, create: { id: 'u1' }, update: {} });
-		expect(db.gameRecord.create).toHaveBeenCalledWith({
-			data: { userId: 'u1', game: 'attendance', result: 'checkin', meta: { streak: 1, day: '2026-03-10' } }
-		});
-	});
-
-	it('Redis 락이 이미 선점됐으면(진행 중 구간) 기록 없이 현 스트릭으로 응답한다', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date('2026-03-10T02:00:00Z'));
-		redisStore.setCacheValueNX.mockResolvedValue(false);
-		db.gameRecord.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ meta: { streak: 7, day: '2026-03-10' } });
-
-		await expect(doCheckin('u1')).resolves.toEqual({ checkedIn: true, streak: 7 });
-		expect(db.gameRecord.create).not.toHaveBeenCalled();
-	});
-});
-
-describe('getCheckinState / streakBadge', () => {
-	it('meta가 깨졌어도 기본값으로 조회한다', async () => {
-		db.gameRecord.findFirst.mockResolvedValue({ meta: { note: 'x' } });
-		await expect(getCheckinState('u1')).resolves.toEqual({ checkedIn: false, streak: 0, lastDay: null });
-	});
-
-	it('스트릭 구간에 맞는 뱃지 이름을 준다', () => {
-		expect(streakBadge(0)).toBe('');
-		expect(streakBadge(1)).toBe('sprout');
-		expect(streakBadge(6)).toBe('sprout');
-		expect(streakBadge(7)).toBe('fire');
-		expect(streakBadge(29)).toBe('fire');
-		expect(streakBadge(30)).toBe('flash');
-		expect(streakBadge(100)).toBe('crown');
-		expect(streakBadge(365)).toBe('gem');
 	});
 });
 

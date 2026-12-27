@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import { isValidBirthday } from '@sirubot/utils/birthday';
-import type { GameRecords } from '../../games/index.ts';
+import type { Attendance, GameRecords } from '../../games/index.ts';
 import { buildProfileCardData, type ProfileCardData } from './profileCardData.ts';
 
 export { isValidBirthday };
@@ -12,7 +12,8 @@ export function isValidIntro(intro: string): boolean {
 
 export interface UserProfileDeps {
 	db: PrismaClient;
-	getGameRecords: () => Pick<GameRecords, 'getRpsStats' | 'getGuessBest' | 'getCheckinState'>;
+	getGameRecords: () => Pick<GameRecords, 'getRpsStats' | 'getGuessBest'>;
+	getAttendance: () => Pick<Attendance, 'currentStreak'>;
 }
 
 export class UserProfileService {
@@ -65,6 +66,7 @@ export class UserProfileService {
 			{
 				db: this.deps.db,
 				gameRecords: this.deps.getGameRecords(),
+				attendance: this.deps.getAttendance(),
 				getProfile: (id) => this.getProfile(id)
 			},
 			targetUserId,

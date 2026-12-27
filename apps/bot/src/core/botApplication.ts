@@ -34,7 +34,7 @@ import { WebhookRelay } from '../services/webhookRelay.ts';
 import { createCustomCommandStore, createSlashRegistry } from '../features/custom-commands/index.ts';
 import { dataApiAuthHeaders, gatewayBaseUrl } from '../lib/dataApi.ts';
 import { EmbedFixService } from '../features/embed-fix/index.ts';
-import { createDiceTables, createGameRecords } from '../features/games/index.ts';
+import { createAttendance, createDiceTables, createGameRecords } from '../features/games/index.ts';
 import { UserProfileService } from '../features/user-data/index.ts';
 import {
 	createEmojiMaker,
@@ -371,7 +371,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		});
 		container.userProfile = new UserProfileService({
 			db: container.db,
-			getGameRecords: () => container.gameRecords
+			getGameRecords: () => container.gameRecords,
+			getAttendance: () => container.attendance
 		});
 		const svc = container.guildService;
 		const aiTools = createAiTools({
@@ -519,7 +520,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			translator: createPromptTranslator({ logger: appLogger, getLlmConfig: getTranslatorLlmConfig }),
 			imageReader: createImageReader({ logger: appLogger, getLlmConfig: getTranslatorLlmConfig })
 		});
-		container.gameRecords = createGameRecords({ db: container.db, getLockStore: () => container.redisStore });
+		container.gameRecords = createGameRecords({ db: container.db });
+		container.attendance = createAttendance({ db: container.db });
 		container.diceTables = createDiceTables();
 		container.ticketService = createTicketService({
 			db: container.db,

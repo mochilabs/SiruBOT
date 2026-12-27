@@ -17,6 +17,7 @@ export interface UserDataSummary {
 	hasIntro: boolean;
 	ttsSettings: number;
 	gameRecords: number;
+	checkins: number;
 	birthdayOptIns: number;
 	giveawayEntries: number;
 	playlists: number;
@@ -31,24 +32,37 @@ export interface PurgeResult {
 	profileRows: number;
 	ttsRows: number;
 	gameRecords: number;
+	checkins: number;
 	birthdayOptIns: number;
 	giveawayEntries: number;
 }
 
 export async function summarizeUserData(db: PrismaClient, userId: string): Promise<UserDataSummary> {
-	const [memory, profile, ttsSettings, gameRecords, birthdayOptIns, giveawayEntries, playlists, eqPresets, listeningHistory, dashboardLogin] =
-		await Promise.all([
-			userMemoryStore.read(asStoreDb(db), userId),
-			db.user.findUnique({ where: { id: userId }, select: { birthMonth: true, birthDay: true, intro: true } }),
-			db.ttsUserSetting.count({ where: { userId } }),
-			db.gameRecord.count({ where: { userId } }),
-			db.birthdayOptIn.count({ where: { userId } }),
-			db.giveawayEntry.count({ where: { userId } }),
-			db.playlist.count({ where: { userId } }),
-			db.userEqPreset.count({ where: { userId } }),
-			db.guildTrackHistory.count({ where: { userId } }),
-			db.userToken.count({ where: { userId } })
-		]);
+	const [
+		memory,
+		profile,
+		ttsSettings,
+		gameRecords,
+		checkins,
+		birthdayOptIns,
+		giveawayEntries,
+		playlists,
+		eqPresets,
+		listeningHistory,
+		dashboardLogin
+	] = await Promise.all([
+		userMemoryStore.read(asStoreDb(db), userId),
+		db.user.findUnique({ where: { id: userId }, select: { birthMonth: true, birthDay: true, intro: true } }),
+		db.ttsUserSetting.count({ where: { userId } }),
+		db.gameRecord.count({ where: { userId } }),
+		db.checkin.count({ where: { userId } }),
+		db.birthdayOptIn.count({ where: { userId } }),
+		db.giveawayEntry.count({ where: { userId } }),
+		db.playlist.count({ where: { userId } }),
+		db.userEqPreset.count({ where: { userId } }),
+		db.guildTrackHistory.count({ where: { userId } }),
+		db.userToken.count({ where: { userId } })
+	]);
 
 	const sections = parseMemoryMarkdown(typeof memory?.longTerm === 'string' ? memory.longTerm : '', { strictSections: false });
 	const memoryFacts = MEMORY_CATEGORIES.reduce((sum, category: MemoryCategory) => sum + sections[category].length, 0);
@@ -62,6 +76,7 @@ export async function summarizeUserData(db: PrismaClient, userId: string): Promi
 		hasIntro: Boolean(profile?.intro),
 		ttsSettings,
 		gameRecords,
+		checkins,
 		birthdayOptIns,
 		giveawayEntries,
 		playlists,
@@ -89,6 +104,7 @@ export async function purgeUserData(db: PrismaClient, userId: string): Promise<P
 
 		const tts = await tx.ttsUserSetting.deleteMany({ where: { userId } });
 		const games = await tx.gameRecord.deleteMany({ where: { userId } });
+		const checkins = await tx.checkin.deleteMany({ where: { userId } });
 		const birthdayOptIns = await tx.birthdayOptIn.deleteMany({ where: { userId } });
 		const giveaways = await tx.giveawayEntry.deleteMany({ where: { userId } });
 		await tx.securityIncident.deleteMany({ where: { userId } });
@@ -99,6 +115,7 @@ export async function purgeUserData(db: PrismaClient, userId: string): Promise<P
 			profileRows: profileUpdate.count,
 			ttsRows: tts.count,
 			gameRecords: games.count,
+			checkins: checkins.count,
 			birthdayOptIns: birthdayOptIns.count,
 			giveawayEntries: giveaways.count
 		};
@@ -115,7 +132,7 @@ export interface AccountDeletionResult {
 }
 
 /**
- * 탈퇴: 사용자 단위 데이터를 모두 지워요. User 삭제가 플레이리스트·EQ 프리셋·게임 전적·생일 축하 동의를 cascade로 지우고,
+ * 탈퇴: 사용자 단위 데이터를 모두 지워요. User 삭제가 플레이리스트·EQ 프리셋·게임 전적·출석 기록·생일 축하 동의를 cascade로 지우고,
  * 서버 청취 기록은 서버 통계라 남기되 사용자 연결만 끊어요. 티켓과 채널 AI 대화 기록은 서버 소유 기록이라 여기서 지우지 않아요.
  */
 export async function deleteAccountData(db: PrismaClient, userId: string): Promise<AccountDeletionResult> {

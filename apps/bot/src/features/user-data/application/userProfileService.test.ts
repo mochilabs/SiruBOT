@@ -7,7 +7,8 @@ const findUnique = vi.fn();
 
 const service = new UserProfileService({
 	db: { user: { upsert, update, findUnique } } as never,
-	getGameRecords: () => ({}) as never
+	getGameRecords: () => ({}) as never,
+	getAttendance: () => ({}) as never
 });
 
 beforeEach(() => {

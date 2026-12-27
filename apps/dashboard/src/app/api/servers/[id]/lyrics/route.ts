@@ -26,6 +26,7 @@ const lyricsResponseSchema = z.object({
   artistName: z.string(),
   plainLyrics: z.string().nullable(),
   syncedLyrics: z.string().nullable(),
+  timing: z.enum(["exact", "near", "unknown"]).optional(),
   hasWordSync: z.boolean().optional(),
   wordSync: z.array(lineSchema).nullable().optional(),
   translation: z
