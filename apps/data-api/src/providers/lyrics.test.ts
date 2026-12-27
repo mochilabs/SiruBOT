@@ -86,7 +86,7 @@ describe('lyricsTrackCacheKey', () => {
 	const query = { title: 'Ditto', artist: 'NewJeans', durationMs: 186_000 };
 
 	it('adds the video id only when present', () => {
-		expect(lyricsTrackCacheKey({ ...query, videoId: 'dQw4w9WgXcQ' })).toBe(`${lyricsTrackCacheKey(query)}|dQw4w9WgXcQ|c2`);
+		expect(lyricsTrackCacheKey({ ...query, videoId: 'dQw4w9WgXcQ' })).toBe(`${lyricsTrackCacheKey(query)}|dQw4w9WgXcQ|c3`);
 	});
 
 	it.each(['Ditto (250 Remix)', 'Ditto (Live Video)', 'Ditto - Live'])('keeps %s apart from the original', (title) => {

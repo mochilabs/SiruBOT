@@ -14,14 +14,19 @@ describe('matchTrack', () => {
 		['LOVE DIVE', 'IVE (아이브)', 'LOVEDIVE', 'IVE'],
 		['배경', '이진아 LEE JIN AH', '배경', '이진아'],
 		['한시 오분 (1:05)', '검정치마', '한시 오분 (1:05)', '黑裙子'],
-		['Song (Live)', 'IU', 'Song (Live at Seoul)', 'IU']
+		['Song (Live)', 'IU', 'Song (Live at Seoul)', 'IU'],
+		['Ditto', '뉴진스', 'Ditto', 'NewJeans'],
+		['Love wins all', '아이유', 'Love wins all', 'IU'],
+		['Lemon', '요네즈 켄시', 'Lemon', 'Kenshi Yonezu'],
+		['Lemon', 'Yonezu Kenshi', 'Lemon', 'Kenshi Yonezu'],
+		['Rain', '요루시카', 'Rain', 'ヨルシカ'],
+		['Dynamite', '방탄소년단', 'Dynamite', 'BTS']
 	])('%s / %s 와 %s / %s 는 같은 곡이에요', (title, artist, otherTitle, otherArtist) => {
 		expect(matchTrack(wanted(title, artist), candidate(otherTitle, otherArtist))).toBe('exact');
 	});
 
 	it.each([
 		['Night', 'IU', 'Night', 'Sirius'],
-		['Love is Blind', '코드 쿤스트 & 정국', 'Love Is Blind', 'Vinida Weng'],
 		['Ditto', 'NewJeans', 'Ditto (250 Remix)', 'NewJeans'],
 		['Ditto (A Remix)', 'NewJeans', 'Ditto (B Remix)', 'NewJeans'],
 		['사건의 지평선', '윤하', '사건의 지평선 (Live)', 'YOUNHA'],
@@ -45,6 +50,18 @@ describe('matchTrack', () => {
 		expect(matchTrack(track, candidate('Ditto', 'NewJeans', 194))).toBe('near');
 		expect(matchTrack(track, candidate('Ditto', 'NewJeans', 197))).toBeNull();
 		expect(matchTrack(track, candidate('Ditto', 'NewJeans', 0))).toBe('unknown');
+	});
+
+	it('영어 제목에 소리도 다른 가수는 길이가 1초 안쪽일 때만 통과해요', () => {
+		const track = wanted('Love is Blind', '코드 쿤스트 & 정국');
+		expect(matchTrack(track, candidate('Love Is Blind', 'Vinida Weng', 202))).toBeNull();
+		expect(matchTrack(wanted('Dynamite', '방탄소년단'), candidate('Dynamite', 'BTS', 201))).toBe('exact');
+	});
+
+	it('소리만 비슷한 가수는 길이가 3초 안쪽이어야 해요', () => {
+		expect(matchTrack(wanted('Ditto', '뉴진스'), candidate('Ditto', 'NewJeans', 203))).toBe('exact');
+		expect(matchTrack(wanted('Ditto', '뉴진스'), candidate('Ditto', 'NewJeans', 205))).toBeNull();
+		expect(matchTrack(wanted('Ditto', '뉴진스'), candidate('Ditto', 'NewJeans', 0))).toBeNull();
 	});
 
 	it('한쪽만 로마자인 모르는 가수는 길이가 거의 같을 때만 통과해요', () => {

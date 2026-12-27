@@ -51,6 +51,20 @@ describe('splitNames', () => {
 		]);
 	});
 
+	it('앞에 적은 작품 이름과 op, ed를 가수로 보지 않아요', () => {
+		expectAll([
+			[
+				'[한글자막] 학생회에도 구멍은 있다! op Full - 바람 속에서는 달릴 수밖에 없어! (Run, Anyway.) / 삼월의 판타시아',
+				'자막 채널',
+				'바람 속에서는 달릴 수밖에 없어! (Run, Anyway.)',
+				'삼월의 판타시아'
+			],
+			['최애의 아이 OP - YOASOBI - 아이돌 [가사/해석]', '번역 채널', '아이돌', 'YOASOBI'],
+			['장송의 프리렌 엔딩 Full ver. - Anytime Anywhere / milet [한글자막]', '번역 채널', 'Anytime Anywhere', 'milet'],
+			['Uncle Ed - Blue Song', 'Uncle Ed', 'Blue Song', 'Uncle Ed']
+		]);
+	});
+
 	it('"곡명 / 가수"와 커버는 부른 사람을 가수로 봐요', () => {
 		expectAll([
 			['IRIS OUT - 米津玄師 / AZKi (Cover)', 'AZKi Channel', 'IRIS OUT', 'AZKi'],
