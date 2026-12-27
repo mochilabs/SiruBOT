@@ -11,7 +11,7 @@ export function createSecurityResponder(): RedisBinding {
 		securityRpc,
 		async ({ request }) => {
 			const { securityService } = container;
-			const { guildId, op, channelId } = request;
+			const { guildId, op, channelId, roleId, userId } = request;
 			try {
 				if (op === 'create') await securityService.setTrap(guildId, null);
 				else if (op === 'use') {
@@ -19,7 +19,15 @@ export function createSecurityResponder(): RedisBinding {
 					await securityService.setTrap(guildId, channelId);
 				} else if (op === 'repost') await securityService.repostWarning(guildId);
 				else if (op === 'off') await securityService.disableTrap(guildId);
-				else if (op === 'sync') return { status: await securityService.sync(guildId) };
+				else if (op === 'gateOn') {
+					if (!channelId || !roleId) throw new AppError('invalid_input', '채널과 역할을 골라 주세요.');
+					await securityService.setGate(guildId, channelId, roleId);
+				} else if (op === 'gateRepost') await securityService.repostGate(guildId);
+				else if (op === 'gateOff') await securityService.disableGate(guildId);
+				else if (op === 'verified') {
+					if (!userId) throw new AppError('invalid_input', '누구인지 알 수 없어요.');
+					await container.verificationService.completeLink(guildId, userId);
+				} else if (op === 'sync') return { status: await securityService.sync(guildId) };
 			} catch (error) {
 				if (error instanceof SecurityPermissionError) return { error: error.message, status: error.status };
 				throw error;
@@ -30,7 +38,7 @@ export function createSecurityResponder(): RedisBinding {
 			errorMessage: (_request, error) =>
 				discordApiErrorText(error, {
 					permission: '시루봇 권한이 모자라요. 서버 설정에서 봇 역할 권한을 확인해 주세요.',
-					fallback: '함정 채널을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.'
+					fallback: '보안 설정을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.'
 				})
 		}
 	);

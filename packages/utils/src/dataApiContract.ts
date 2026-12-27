@@ -251,6 +251,9 @@ export const voiceServerCardSchema = z.object({
 export type VoiceServerCardRequest = z.input<typeof voiceServerCardSchema>;
 export type VoiceServerCardInput = z.infer<typeof voiceServerCardSchema>;
 
+export const captchaImageSchema = z.object({ text: z.string().regex(/^[A-Z0-9]{4,8}$/) });
+export type CaptchaImageRequest = z.input<typeof captchaImageSchema>;
+
 // --- Query schemas & shared HTTP response contracts ---
 
 export const lyricsQuerySchema = z

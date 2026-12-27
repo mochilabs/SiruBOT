@@ -1,11 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ContainerBuilder, MessageCreateOptions } from 'discord.js';
-import { SECURITY_DEFAULTS, SECURITY_MESSAGE_KEYS, SECURITY_MESSAGE_MAX_LENGTH, type SecuritySettings } from '@sirubot/utils/security';
+import {
+	SECURITY_DEFAULTS,
+	SECURITY_MESSAGE_KEYS,
+	SECURITY_MESSAGE_MAX_LENGTH,
+	SECURITY_MESSAGES,
+	VERIFY_MESSAGE_KEYS,
+	type SecuritySettings
+} from '@sirubot/utils/security';
 import { setConfigForTesting } from '../../../../lib/config.ts';
 import { makeTestConfig } from '../../../../lib/config.testing.ts';
 import type { SecurityAlert } from '../../application/securityService.ts';
-import { SECURITY_PAGES, securityId, securitySettingsId } from '../customIds.ts';
-import { banConfirmView, evidenceView, resolvedView, securityMessages } from './securityMessages.ts';
+import { SECURITY_PAGES, securityId, securitySettingsId, verifyId } from '../customIds.ts';
+import { banConfirmView, evidenceView, resolvedView, securityMessages, verifyScreenPayload } from './securityMessages.ts';
 import { botPermissionView, messageModal, securitySettingsView, trapPickView } from './securitySettings.ts';
 
 const INCIDENT = '0b2b8f0e-7f0e-4a53-9d5b-0f3d7a6b1c2d';
@@ -97,7 +104,7 @@ describe('deleted messages', () => {
 });
 
 describe('settings screens', () => {
-	const long = { text: '가'.repeat(SECURITY_MESSAGE_MAX_LENGTH), accentColor: '#ff85c0' };
+	const long = { text: '가'.repeat(SECURITY_MESSAGE_MAX_LENGTH), accentColor: '#ff85c0', buttonLabel: '가'.repeat(40) };
 	const full: SecuritySettings = {
 		...SECURITY_DEFAULTS,
 		alertChannelId: '234567890123456789',
@@ -105,6 +112,9 @@ describe('settings screens', () => {
 		inviteFilter: true,
 		trapChannelId: '456789012345678902',
 		trapMessageId: '1',
+		gateChannelId: '345678901234567890',
+		gateRoleId: '567890123456789012',
+		gateMessageId: '2',
 		messages: Object.fromEntries(SECURITY_MESSAGE_KEYS.map((key) => [key, long]))
 	};
 	const props = { guildId: '123456789012345678', readsContent: true };
@@ -138,5 +148,35 @@ describe('settings screens', () => {
 			expect(JSON.stringify(messageModal(key, full).toJSON())).toContain(long.text);
 			messageModal(key, SECURITY_DEFAULTS).toJSON();
 		}
+	});
+});
+
+describe('verification screens', () => {
+	const variables = { '{유저이름}': '**도토리**', '{서버}': '길드', '{역할}': '<@&1>', '{일수}': '7', '{횟수}': '2' };
+	const screens = VERIFY_MESSAGE_KEYS.filter((key) => key.startsWith('verif') || key === 'reviewSent') as Array<
+		`verif${string}` & (typeof VERIFY_MESSAGE_KEYS)[number]
+	>;
+
+	it.each(screens)('%s has a way on whenever its message promises a button', (key) => {
+		const screen = {
+			key,
+			variables,
+			...(key === 'verifyLink' ? { link: { url: 'https://siru.example/verify/x', expiresAt: 0 } } : {}),
+			...(key === 'verifyImage' ? { image: Buffer.from('x') } : {})
+		};
+		const payload = verifyScreenPayload(screen, SECURITY_DEFAULTS);
+		const text = JSON.stringify(payload.components);
+		expect(text).not.toMatch(/\{[가-힣]+\}/);
+		const label = SECURITY_MESSAGES[key].button;
+		if (label) expect(text).toContain(label);
+		for (const [, id] of text.matchAll(/"custom_id":"(verify:[^"]+)"/g)) expect(verifyId.decode(id!), id).not.toBeNull();
+		expect(payload.files).toHaveLength(key === 'verifyImage' ? 1 : 0);
+	});
+
+	it("the posted message keeps the safety line and takes the server's button label", () => {
+		const message = { text: '환영', accentColor: null, buttonLabel: '문 열기' };
+		const text = json(securityMessages.gate({ guildName: '길드', roleId: '567890123456789012', message }));
+		expect(text).toContain('문 열기');
+		expect(text).toContain('비밀번호나 QR 코드를 묻지 않아요');
 	});
 });

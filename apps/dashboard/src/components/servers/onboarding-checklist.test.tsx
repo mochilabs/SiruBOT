@@ -40,7 +40,7 @@ const summary = {
 		rolePanels: null,
 		ticket: null,
 		starboard: null,
-		security: { spam: false, invites: false, trap: false },
+		security: { spam: false, invites: false, trap: false, verify: false },
 		jtc: null,
 		counting: null,
 		customCommands: null,

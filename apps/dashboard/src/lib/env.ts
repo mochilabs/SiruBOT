@@ -65,6 +65,11 @@ const discordOAuthEnvSchema = z.object({
   DISCORD_CLIENT_SECRET: z.string().optional(),
 });
 
+const turnstileEnvSchema = z.object({
+  TURNSTILE_SITE_KEY: z.string().trim().optional(),
+  TURNSTILE_SECRET_KEY: z.string().trim().optional(),
+});
+
 const panelLyricsEnvSchema = z.object({
   NOTIFIER_PANEL_LYRICS: z.string().optional(),
 });
@@ -113,4 +118,10 @@ export function getSessionSecret(): string | undefined {
 export function getDiscordOAuthEnv(): { clientId: string | undefined; clientSecret: string | undefined } {
   const env = discordOAuthEnvSchema.parse(process.env);
   return { clientId: env.DISCORD_CLIENT_ID, clientSecret: env.DISCORD_CLIENT_SECRET };
+}
+
+/** Null unless both keys are set: the verification page needs both. */
+export function getTurnstileEnv(): { siteKey: string; secretKey: string } | null {
+  const { TURNSTILE_SITE_KEY: siteKey, TURNSTILE_SECRET_KEY: secretKey } = turnstileEnvSchema.parse(process.env);
+  return siteKey && secretKey ? { siteKey, secretKey } : null;
 }

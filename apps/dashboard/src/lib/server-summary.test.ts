@@ -102,7 +102,7 @@ describe("buildServerSummary", () => {
 				rolePanels: { count: 0 },
 				ticket: { enabled: false, panelChannelId: null, posted: false, openCount: 0 },
 				starboard: { channelId: null, emoji: "⭐", threshold: 3 },
-				security: { spam: false, invites: false, trap: false },
+				security: { spam: false, invites: false, trap: false, verify: false },
 				jtc: { enabled: false, markerChannelId: null },
 				counting: { enabled: false, channelId: null },
 				customCommands: { count: 0 },

@@ -290,6 +290,7 @@ export function createDataApiClient(deps: DataApiClientDeps) {
 		fetchWeather: (location: string, scope?: WeatherScope) => fetchWeather(location, scope, cfg()),
 		renderOhaasaCard: (data: OhaasaCardRequest) => renderImage(logger, '/v1/image/ohaasa', data, cfg()),
 		renderOhaasaTopCard: (data: OhaasaTopCardRequest) => renderImage(logger, '/v1/image/ohaasa/top', data, cfg()),
+		renderCaptcha: (text: string) => renderImage(logger, '/v1/image/captcha', { text }, cfg()),
 		renderWeatherCard: (data: WeatherCardRequest) => renderImage(logger, '/v1/image/weather', data, cfg()),
 		renderVoiceServerCard: (data: VoiceServerCardRequest) => renderImage(logger, '/v1/image/voice-server', data, cfg()),
 		renderProfileCard: (data: ProfileCardRequest) => renderImage(logger, '/v1/image/profile', data, cfg()),

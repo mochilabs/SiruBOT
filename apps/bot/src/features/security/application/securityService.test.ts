@@ -30,11 +30,14 @@ function setup(settings: Partial<SecuritySettings> = {}) {
 		remove: vi.fn(async () => undefined),
 		inviteGuildId: vi.fn(async (): Promise<string | null | undefined> => 'other'),
 		trapChannelProblem: vi.fn(async (): Promise<string | null> => null),
+		postProblem: vi.fn(async (): Promise<string | null> => null),
+		roleProblem: vi.fn(async (): Promise<string | null> => null),
 		createTrapChannel: vi.fn(async () => TRAP),
 		deleteChannel: vi.fn(async () => undefined),
 		permissionStatus: vi.fn(() => ({ missingPermissions: [] as string[], permissionUrl: null }))
 	} satisfies SecurityDiscordPort;
-	const messages = { alert: vi.fn(() => ({})), dm: vi.fn(() => ({})), trapWarning: vi.fn(() => ({})) };
+	const messages = { alert: vi.fn(() => ({})), dm: vi.fn(() => ({})), trapWarning: vi.fn(() => ({})), gate: vi.fn(() => ({})) };
+	const turnstileMissing = vi.fn(async () => false);
 	const db = {
 		guild: { createMany: vi.fn(async () => ({ count: 1 })) },
 		securitySettings: {
@@ -57,9 +60,10 @@ function setup(settings: Partial<SecuritySettings> = {}) {
 		logger: logger as unknown as SecurityServiceDeps['logger'],
 		discord,
 		messages,
+		turnstileMissing,
 		wait: async () => undefined
 	});
-	return { service, discord, messages, db, incidents, calls, logger };
+	return { service, discord, messages, db, incidents, calls, logger, turnstileMissing };
 }
 
 let sequence = 0;
@@ -226,7 +230,7 @@ describe('settings', () => {
 
 	it('refuses the alert channel as the trap and the trap as the alert channel', async () => {
 		const { service } = setup({ alertChannelId: ALERTS, trapChannelId: TRAP, trapMessageId: 'w' });
-		await expect(service.setTrap(GUILD, ALERTS)).rejects.toThrow('알림 채널은');
+		await expect(service.setTrap(GUILD, ALERTS)).rejects.toThrow('함정 채널은');
 		await expect(service.update(GUILD, { alertChannelId: TRAP })).rejects.toThrow('함정 채널은');
 	});
 
@@ -239,5 +243,48 @@ describe('settings', () => {
 		expect((await service.getSettings(GUILD)).trapMessageId).toBe('sent-1');
 		await service.update(GUILD, { alertChannelId: ALERTS });
 		expect(discord.edit).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('verification message', () => {
+	const ROLE = '400000000000000001';
+	const GATE = '300000000000000004';
+	const on = { gateChannelId: GATE, gateRoleId: ROLE, gateMessageId: 'g' } as const;
+
+	it('starts with the image when the dashboard has no Turnstile keys', async () => {
+		const { service, turnstileMissing } = setup();
+		expect((await service.setGate(GUILD, GATE, ROLE)).gateMethod).toBe('turnstile');
+		await service.disableGate(GUILD);
+		turnstileMissing.mockResolvedValue(true);
+		expect((await service.setGate(GUILD, GATE, ROLE)).gateMethod).toBe('image');
+	});
+
+	it('changes the role in place, and moves the message with the channel', async () => {
+		const { service, discord } = setup(on);
+		await service.setGate(GUILD, GATE, '400000000000000002');
+		expect(discord.send).not.toHaveBeenCalled();
+		expect((await service.getSettings(GUILD)).gateRoleId).toBe('400000000000000002');
+		await service.setGate(GUILD, CHAT, ROLE);
+		expect(discord.remove).toHaveBeenCalledWith(GUILD, GATE, 'g');
+		expect((await service.getSettings(GUILD)).gateChannelId).toBe(CHAT);
+	});
+
+	it('saves nothing for a role the bot must not hand out', async () => {
+		const { service, discord, db } = setup();
+		discord.roleProblem.mockResolvedValue('관리자 권한이 있는 역할은 인증으로 줄 수 없어요.');
+		await expect(service.setGate(GUILD, GATE, ROLE)).rejects.toThrow('관리자');
+		expect(db.securitySettings.upsert).not.toHaveBeenCalled();
+	});
+
+	it('needs an alert channel before staff can be asked about new accounts', async () => {
+		const { service } = setup(on);
+		await expect(service.update(GUILD, { gateMinDays: 7 })).rejects.toThrow('알림 채널');
+		await service.update(GUILD, { alertChannelId: ALERTS, gateMinDays: 7 });
+		await expect(service.update(GUILD, { alertChannelId: null })).rejects.toThrow('알림 채널');
+	});
+
+	it('refuses the verification channel as the trap', async () => {
+		const { service } = setup(on);
+		await expect(service.setTrap(GUILD, GATE)).rejects.toThrow('인증 채널');
 	});
 });

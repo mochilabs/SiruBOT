@@ -6,6 +6,7 @@ import {
 	type SecurityAction,
 	type SecurityMessage,
 	type SecurityMessageKey,
+	type SecuritySettings,
 	type SecurityVariables
 } from '@sirubot/utils/security';
 import { createContainer, emoji, WARN_COLOR, type AppEmojiFallbackKey } from '@sirubot/utils';
@@ -13,6 +14,8 @@ import {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
+	MediaGalleryBuilder,
+	MediaGalleryItemBuilder,
 	MessageFlags,
 	SnowflakeUtil,
 	type ContainerBuilder,
@@ -22,9 +25,23 @@ import { escapeText } from '../../../../lib/escapeText.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import type { Evidence, SecurityAlert, SecurityMessagePort } from '../../application/securityService.ts';
-import { securityId } from '../customIds.ts';
+import type { VerificationMessagePort, VerifyScreen } from '../../application/verificationService.ts';
+import { securityId, verifyId } from '../customIds.ts';
 
 const HEADING_EMOJI: Record<SecurityMessageKey, AppEmojiFallbackKey> = {
+	gate: 'wave',
+	verifyLink: 'shield',
+	verifyImage: 'eye',
+	verified: 'success',
+	verifyWrong: 'error',
+	verifyRest: 'hourglass',
+	verifyExpired: 'clock',
+	verifyDown: 'hourglass',
+	verifyAlready: 'success',
+	verifyWait: 'clock',
+	reviewSent: 'success',
+	reviewAlert: 'user',
+	reviewDm: 'party',
 	spamAlert: 'shield',
 	spamDm: 'hourglass',
 	trapWarning: 'warning',
@@ -60,14 +77,25 @@ const FAILED: Record<SecurityAction, string> = {
 	ban: '차단하지 못했어요.'
 };
 
+const NEVER_ASKS = '시루봇은 비밀번호나 QR 코드를 묻지 않아요';
+
+const button = (id: string, label: string, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
+const buttonRow = (...buttons: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
+const buttonLabel = (key: SecurityMessageKey, message: SecurityMessage | undefined): string => message?.buttonLabel || SECURITY_MESSAGES[key].button!;
+
 const payload = (container: ContainerBuilder): MessageCreateOptions => ({
 	components: [container],
 	flags: [MessageFlags.IsComponentsV2],
 	allowedMentions: { parse: [] }
 });
 
-function card(key: SecurityMessageKey, message: SecurityMessage | undefined, variables: SecurityVariables, fixedLines: readonly string[] = []) {
-	const template = message?.text ?? SECURITY_MESSAGES[key].text.replace(/^(#+) /, `$1 ${emoji(HEADING_EMOJI[key])} `);
+export function card(
+	key: SecurityMessageKey,
+	message: SecurityMessage | undefined,
+	variables: SecurityVariables,
+	fixedLines: readonly string[] = []
+): ContainerBuilder {
+	const template = message?.text ?? SECURITY_MESSAGES[key].text.replace(/^(#+ )?/, `$1${emoji(HEADING_EMOJI[key])} `);
 	const container = createContainer(message?.accentColor);
 	if (!message?.accentColor && WARN_MESSAGES.has(key)) container.setAccentColor(WARN_COLOR);
 	const text = [renderSecurityText(template, variables), ...fixedLines].join('\n');
@@ -108,7 +136,41 @@ function alertView(alert: SecurityAlert): ContainerBuilder {
 	).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
 }
 
-export const securityMessages: SecurityMessagePort = {
+/** The DM carries the bot's name, so words the server wrote are marked as theirs. */
+const writtenBy = (server: string, message: SecurityMessage | undefined): string[] =>
+	message ? [`-# ${server} 서버 운영진이 쓴 안내예요. ${NEVER_ASKS}`] : [];
+
+export const securityMessages: SecurityMessagePort & VerificationMessagePort = {
+	gate: ({ guildName, roleId, message }) =>
+		payload(
+			card('gate', message, { '{서버}': escapeText(guildName), '{역할}': `<@&${roleId}>` }, [`-# ${NEVER_ASKS}`]).addActionRowComponents(
+				buttonRow(
+					button(verifyId.encode('start'), buttonLabel('gate', message), ButtonStyle.Primary),
+					button(verifyId.encode('help'), '인증이 안 돼요')
+				)
+			)
+		),
+	reviewAlert: ({ guildName, member, days, settings }) => {
+		const message = settings.messages.reviewAlert;
+		return payload(
+			card('reviewAlert', message, {
+				'{유저}': `<@${member.id}>`,
+				'{유저이름}': escapeText(member.name),
+				'{서버}': escapeText(guildName),
+				'{일수}': String(days)
+			}).addActionRowComponents(
+				buttonRow(
+					button(verifyId.encode('approve', { userId: member.id }), buttonLabel('reviewAlert', message), ButtonStyle.Primary),
+					button(verifyId.encode('kick', { userId: member.id }), '내보내기', ButtonStyle.Danger)
+				)
+			)
+		);
+	},
+	reviewDm: ({ guildName, member, settings }) => {
+		const server = escapeText(guildName);
+		const message = settings.messages.reviewDm;
+		return payload(card('reviewDm', message, { '{유저이름}': escapeText(member.name), '{서버}': server }, writtenBy(server, message)));
+	},
 	alert: (alert) => payload(alertView(alert)),
 	dm: ({ kind, guildName, userName, action, message }) => {
 		const server = escapeText(guildName);
@@ -117,8 +179,7 @@ export const securityMessages: SecurityMessagePort = {
 				kind === 'trap' ? 'trapDm' : 'spamDm',
 				message,
 				{ '{유저이름}': escapeText(userName), '{서버}': server, '{조치}': TOLD[action] },
-				// The DM carries the bot's name, so words the server wrote are marked as theirs.
-				message ? [`-# ${server} 서버 운영진이 쓴 안내예요. 시루봇은 비밀번호나 QR 코드를 묻지 않아요`] : []
+				writtenBy(server, message)
 			)
 		);
 	},
@@ -166,6 +227,82 @@ export function resolvedView(kind: 'released' | 'banned', staffId: string, userI
 	return notice(text).addActionRowComponents(
 		new ActionRowBuilder<ButtonBuilder>().addComponents(
 			new ButtonBuilder().setCustomId(securityId.encode('evidence', { incidentId })).setLabel('지운 글 보기').setStyle(ButtonStyle.Secondary)
+		)
+	);
+}
+
+const CAPTCHA_FILE = 'captcha.png';
+
+function screenButtons(screen: VerifyScreen, label: string): ButtonBuilder[] {
+	switch (screen.key) {
+		case 'verifyLink':
+			return [new ButtonBuilder().setURL(screen.link!.url).setLabel(label).setStyle(ButtonStyle.Link)];
+		case 'verifyImage':
+			return [
+				button(verifyId.encode('answer'), label, ButtonStyle.Primary),
+				button(verifyId.encode('start'), '다른 그림'),
+				button(verifyId.encode('help'), '그림을 볼 수 없어요')
+			];
+		case 'verifyWrong':
+		case 'verifyExpired':
+		case 'verifyDown':
+			return [button(verifyId.encode('start'), label, ButtonStyle.Primary)];
+		case 'verifyRest':
+		case 'verifyWait':
+			return [button(verifyId.encode('help'), label, ButtonStyle.Primary)];
+		default:
+			return [];
+	}
+}
+
+/** A private screen of the verification, with the picture it may carry. */
+export function verifyScreenPayload(screen: VerifyScreen, settings: SecuritySettings) {
+	const { key, link, image } = screen;
+	const message = settings.messages[key];
+	const variables = {
+		...screen.variables,
+		'{유저이름}': escapeText(screen.variables['{유저이름}'] ?? ''),
+		'{서버}': escapeText(screen.variables['{서버}'] ?? '')
+	};
+	const fixed = link
+		? [`-# 나만 쓸 수 있는 링크예요. 한 번만 쓸 수 있고 <t:${Math.floor(link.expiresAt / 1000)}:R>에 만료돼요. 끝나면 이 화면이 바뀌어요`]
+		: [];
+	const container = card(key, message, variables, fixed);
+	if (image) {
+		container.addMediaGalleryComponents(
+			new MediaGalleryBuilder().addItems(
+				new MediaGalleryItemBuilder().setURL(`attachment://${CAPTCHA_FILE}`).setDescription('찌그러진 글자 5개가 적힌 그림')
+			)
+		);
+	}
+	const buttons = screenButtons(screen, SECURITY_MESSAGES[key].button ? buttonLabel(key, message) : '');
+	if (buttons.length > 0) container.addActionRowComponents(buttonRow(...buttons));
+	return {
+		components: [container],
+		flags: [MessageFlags.IsComponentsV2] as const,
+		allowedMentions: { parse: [] },
+		// The picture of the screen before this one goes away.
+		attachments: [],
+		files: image ? [{ attachment: image, name: CAPTCHA_FILE }] : []
+	};
+}
+
+export function reviewDoneView(kind: 'approved' | 'kicked', staffId: string, userId: string, roleId?: string): ContainerBuilder {
+	return notice(
+		kind === 'approved'
+			? `### ${emoji('success')} 들여보냈어요\n<@${staffId}> 님이 확인하고 <@${userId}> 님에게 <@&${roleId}> 역할을 줬어요.`
+			: `### ${emoji('success')} 내보냈어요\n<@${staffId}> 님이 <@${userId}> 님을 서버에서 내보냈어요.`
+	);
+}
+
+export function kickConfirmView(userId: string, messageId: string): ContainerBuilder {
+	return notice(
+		`### ${emoji('warning')} <@${userId}> 님을 내보낼까요?\n초대 링크가 있으면 다시 들어올 수 있어요.`,
+		WARN_COLOR
+	).addActionRowComponents(
+		buttonRow(
+			button(verifyId.encode('kickYes', { userId, messageId }), '내보내기', ButtonStyle.Danger),
+			button(verifyId.encode('kickNo'), '그대로 두기')
 		)
 	);
 }

@@ -92,6 +92,7 @@ export async function purgeUserData(db: PrismaClient, userId: string): Promise<P
 		const birthdayOptIns = await tx.birthdayOptIn.deleteMany({ where: { userId } });
 		const giveaways = await tx.giveawayEntry.deleteMany({ where: { userId } });
 		await tx.securityIncident.deleteMany({ where: { userId } });
+		await tx.verifySession.deleteMany({ where: { userId } });
 
 		return {
 			memoryRows,
@@ -125,6 +126,7 @@ export async function deleteAccountData(db: PrismaClient, userId: string): Promi
 		const tts = await tx.ttsUserSetting.deleteMany({ where: { userId } });
 		const giveaways = await tx.giveawayEntry.deleteMany({ where: { userId } });
 		await tx.securityIncident.deleteMany({ where: { userId } });
+		await tx.verifySession.deleteMany({ where: { userId } });
 		const tokens = await tx.userToken.deleteMany({ where: { userId } });
 		const user = await tx.user.deleteMany({ where: { id: userId } });
 		return {

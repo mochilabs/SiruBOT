@@ -238,7 +238,7 @@ export function ServerDashboard({
       case "ticket":
         return <TicketSettings guildId={guildId} />;
       case "security":
-        return <SecuritySettings guildId={guildId} />;
+        return <SecuritySettings guildId={guildId} guildName={guildName} />;
       case "starboard":
         return <StarboardSettings guildId={guildId} />;
       case "jtc":

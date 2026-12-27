@@ -52,7 +52,7 @@ const SAMPLE_SUMMARY: ServerSummary = {
 		rolePanels: { count: 1 },
 		ticket: { enabled: true, panelChannelId: "223456789012345672", posted: true, openCount: 2 },
 		starboard: { channelId: null, emoji: "⭐", threshold: 3 },
-		security: { spam: false, invites: false, trap: false },
+		security: { spam: false, invites: false, trap: false, verify: false },
 		jtc: { enabled: false, markerChannelId: null },
 		counting: { enabled: false, channelId: null },
 		customCommands: { count: 0 },

@@ -17,6 +17,7 @@ function makeDb(overrides: { lifecycle?: { guildId: string }[] } = {}) {
 		scheduledJob: { deleteMany: deleteMany() },
 		socialSubscription: { deleteMany: deleteMany() },
 		securityIncident: { deleteMany: deleteMany() },
+		verifySession: { deleteMany: deleteMany() },
 		guildLifecycle: {
 			findMany: vi.fn(async () => overrides.lifecycle ?? []),
 			updateMany: vi.fn(async () => ({ count: 1 }))
@@ -84,6 +85,12 @@ describe('runDataRetention', () => {
 		expect(db.securityIncident.deleteMany).toHaveBeenCalledWith({
 			where: { createdAt: { lt: new Date(NOW.getTime() - 7 * 24 * 60 * 60 * 1000) } }
 		});
+	});
+
+	it('지난 인증 링크를 지워요', async () => {
+		const db = makeDb();
+		await runDataRetention(db as unknown as RetentionDb, makeDeps(), NOW);
+		expect(db.verifySession.deleteMany).toHaveBeenCalledWith({ where: { expiresAt: { lt: NOW } } });
 	});
 
 	it('실패한 서버는 표시하지 않고 다음 실행으로 넘겨요', async () => {

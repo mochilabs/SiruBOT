@@ -21,6 +21,7 @@ export class SecurityMessageFormHandler extends InteractionHandler {
 		const color = interaction.fields.getTextInputValue(MESSAGE_FIELDS.color).trim();
 		const parsed = securityMessageSchema.safeParse({
 			text: interaction.fields.getTextInputValue(MESSAGE_FIELDS.text),
+			buttonLabel: SECURITY_MESSAGES[key].button ? interaction.fields.getTextInputValue(MESSAGE_FIELDS.button).trim() || null : null,
 			accentColor: color ? (color.startsWith('#') ? color : `#${color}`) : null
 		});
 		await showSecurity(interaction, {

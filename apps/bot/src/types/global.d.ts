@@ -60,6 +60,8 @@ declare module '@sapphire/pieces' {
 		giveaways: import('../features/giveaway/index.ts').GiveawayService;
 		starboardService: import('../features/starboard/index.ts').StarboardService;
 		securityService: import('../features/security/index.ts').SecurityService;
+		verificationService: import('../features/security/index.ts').VerificationService;
+		turnstileState: () => Promise<import('../features/security/index.ts').TurnstileState>;
 		playbackReporter: PlaybackReporter;
 		voiceStatus: VoiceStatusService;
 		incidentNotice: import('../services/incidentNotice.ts').IncidentNoticeService;

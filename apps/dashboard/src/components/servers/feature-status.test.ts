@@ -42,7 +42,7 @@ function makeSummary(overrides: Partial<ServerSummary["features"]> = {}): Server
 			rolePanels: { count: 2 },
 			ticket: { enabled: true, panelChannelId: CH_TICKET, posted: true, openCount: 3 },
 			starboard: { channelId: CH_STARBOARD, emoji: "⭐", threshold: 5 },
-			security: { spam: false, invites: false, trap: false },
+			security: { spam: false, invites: false, trap: false, verify: false },
 			jtc: { enabled: true, markerChannelId: CH_MARKER },
 			counting: { enabled: true, channelId: CH_COUNTING },
 			customCommands: { count: 2 },

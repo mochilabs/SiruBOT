@@ -170,7 +170,7 @@ function stubGet(path: string): unknown | undefined {
 					rolePanels: { count: STUB_ROLE_PANELS.length },
 					ticket: { enabled: TICKET_CONFIG_DEFAULTS.enabled, panelChannelId: null, posted: false, openCount: 0 },
 					starboard: { channelId: CH_CHAT, emoji: STARBOARD_SETTINGS_DEFAULTS.emoji, threshold: 3 },
-					security: { spam: true, invites: false, trap: true },
+					security: { spam: true, invites: false, trap: true, verify: true },
 					jtc: { enabled: true, markerChannelId: CH_JTC },
 					counting: { enabled: false, channelId: null },
 					customCommands: { count: 2 },
@@ -245,9 +245,9 @@ function stubGet(path: string): unknown | undefined {
 					]
 				};
 		case "/security":
-			return { ...SECURITY_DEFAULTS, alertChannelId: CH_CHAT, spamLevel: "normal", trapChannelId: CH_MUSIC };
+			return { ...SECURITY_DEFAULTS, alertChannelId: CH_CHAT, spamLevel: "normal", trapChannelId: CH_MUSIC, gateChannelId: CH_CHAT, gateRoleId: "304" };
 		case "/security/status":
-			return { missingPermissions: ["멤버 추방"], permissionUrl: "https://discord.com/oauth2/authorize" };
+			return { missingPermissions: ["멤버 추방"], permissionUrl: "https://discord.com/oauth2/authorize", turnstile: true };
 		case "/starboard":
 			return { ...STARBOARD_SETTINGS_DEFAULTS, channelId: CH_CHAT, threshold: 3 };
 		case "/birthday":

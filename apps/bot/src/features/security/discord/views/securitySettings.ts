@@ -7,6 +7,8 @@ import {
 	SPAM_ACTION_OPTIONS,
 	SPAM_LEVEL_OPTIONS,
 	TRAP_ACTION_OPTIONS,
+	VERIFY_METHOD_OPTIONS,
+	VERIFY_MIN_DAYS_OPTIONS,
 	type SecurityMessageKey,
 	type SecuritySettings,
 	type SecurityStatus
@@ -19,6 +21,7 @@ import {
 	ChannelType,
 	LabelBuilder,
 	ModalBuilder,
+	RoleSelectMenuBuilder,
 	SectionBuilder,
 	StringSelectMenuBuilder,
 	TextDisplayBuilder,
@@ -41,7 +44,9 @@ export interface SecuritySettingsProps {
 	readsContent: boolean;
 	feedback?: string;
 	messageKey?: SecurityMessageKey;
-	pickedChannelId?: string;
+	/** Verification is off: what was picked so far. */
+	picked?: { channelId: string | null; roleId: string | null };
+	turnstileMissing?: boolean;
 }
 
 const text = (content: string) => new TextDisplayBuilder().setContent(content);
@@ -67,6 +72,8 @@ const heading = (feedback: string | undefined, ...lines: Array<string | null>) =
 
 const trapOn = ({ settings, trapExists }: SecuritySettingsProps) => settings.trapChannelId !== null && trapExists;
 
+const gateOn = ({ settings }: SecuritySettingsProps) => settings.gateChannelId !== null;
+
 function homeView(props: SecuritySettingsProps): ContainerBuilder {
 	const { settings, guildId, feedback } = props;
 	const spamOff = settings.spamLevel === 'off';
@@ -78,6 +85,7 @@ function homeView(props: SecuritySettingsProps): ContainerBuilder {
 		: settings.trapChannelId
 			? '함정 채널이 없어졌어요. 다시 켜 주세요'
 			: '꺼짐';
+	const gate = gateOn(props) ? `켜짐, ${optionLabel(VERIFY_METHOD_OPTIONS, settings.gateMethod)}, <#${settings.gateChannelId}>` : '꺼짐';
 	const changed = Object.keys(settings.messages).length;
 	const active = !spamOff || trapOn(props);
 	const channel = new ChannelSelectMenuBuilder()
@@ -89,6 +97,7 @@ function homeView(props: SecuritySettingsProps): ContainerBuilder {
 	if (settings.alertChannelId) channel.setDefaultChannels(settings.alertChannelId);
 	return heading(feedback, `### ${emoji('shield')} 보안`)
 		.addSectionComponents(
+			section(`**새 멤버 인증**\n${gate}`, pageButton('gate', '바꾸기')),
 			section(`**도배 차단**\n${spam}${settings.inviteFilter ? ', 초대 링크도 지워요' : ''}`, pageButton('spam', '바꾸기')),
 			section(`**허니팟**\n${trap}`, pageButton('trap', '바꾸기')),
 			section(`**메시지**\n${changed > 0 ? `${changed}개를 직접 썼어요` : '모두 기본 글이에요'}`, pageButton('messages', '꾸미기'))
@@ -102,6 +111,75 @@ function homeView(props: SecuritySettingsProps): ContainerBuilder {
 		)
 		.addActionRowComponents(new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(channel))
 		.addActionRowComponents(row(button(SETTINGS_BACK_ID, '설정으로'), dashboardButton(guildId, 'security', '대시보드에서 바꾸기')));
+}
+
+function gateSelects(
+	channelId: string | null,
+	roleId: string | null
+): [ActionRowBuilder<ChannelSelectMenuBuilder>, ActionRowBuilder<RoleSelectMenuBuilder>] {
+	const channel = new ChannelSelectMenuBuilder()
+		.setCustomId(securitySettingsId.encode('gateChannel', { roleId }))
+		.setPlaceholder('인증 안내를 올릴 채널을 골라요')
+		.setChannelTypes(ChannelType.GuildText);
+	if (channelId) channel.setDefaultChannels(channelId);
+	const role = new RoleSelectMenuBuilder()
+		.setCustomId(securitySettingsId.encode('gateRole', { channelId }))
+		.setPlaceholder('인증하면 줄 역할을 골라요');
+	if (roleId) role.setDefaultRoles(roleId);
+	return [
+		new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(channel),
+		new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(role)
+	];
+}
+
+function gateView(props: SecuritySettingsProps): ContainerBuilder {
+	const { settings, feedback, guildId, turnstileMissing } = props;
+	const on = gateOn(props);
+	const channelId = on ? settings.gateChannelId : (props.picked?.channelId ?? null);
+	const roleId = props.picked?.roleId ?? settings.gateRoleId;
+	const [channelRow, roleRow] = gateSelects(channelId, roleId);
+	const view = heading(
+		feedback,
+		`### ${emoji('key')} 보안, 새 멤버 인증`,
+		on ? null : '새 멤버가 사람인지 확인하고 역할을 줘요.',
+		'-# 다른 채널은 이 역할만 볼 수 있게 채널 권한을 직접 바꿔 주세요'
+	)
+		.addTextDisplayComponents(text('**인증 안내를 올릴 채널**'))
+		.addActionRowComponents(channelRow)
+		.addTextDisplayComponents(text('**인증하면 줄 역할**'))
+		.addActionRowComponents(roleRow);
+	if (!on) {
+		const post = button(
+			channelId && roleId ? securitySettingsId.encode('gatePost', { channelId, roleId }) : securitySettingsId.encode('gateRepost'),
+			'안내 올리고 켜기',
+			ButtonStyle.Primary
+		).setDisabled(!channelId || !roleId);
+		return view.addActionRowComponents(row(post, backButton()));
+	}
+	const methods = VERIFY_METHOD_OPTIONS.filter(({ value }) => value !== 'turnstile' || !turnstileMissing || settings.gateMethod === 'turnstile');
+	const days = VERIFY_MIN_DAYS_OPTIONS.map((option) => ({ ...option, value: String(option.value) }));
+	return view
+		.addTextDisplayComponents(text('**인증 방식**'))
+		.addActionRowComponents(select(securitySettingsId.encode('gateMethod'), methods, settings.gateMethod))
+		.addTextDisplayComponents(text('**바로 인증할 수 있는 계정**'))
+		.addActionRowComponents(select(securitySettingsId.encode('gateMinDays'), days, String(settings.gateMinDays)))
+		.addActionRowComponents(
+			row(
+				button(securitySettingsId.encode('gateRepost'), '안내 다시 올리기'),
+				dashboardButton(guildId, 'security', '웹 페이지 꾸미기'),
+				backButton(),
+				pageButton('gateOff', '인증 끄기', ButtonStyle.Danger)
+			)
+		);
+}
+
+function gateOffView({ settings }: SecuritySettingsProps): ContainerBuilder {
+	return notice(
+		`### ${emoji('warning')} 새 멤버 인증을 끌까요?\n<#${settings.gateChannelId}>에 올린 안내가 지워지고, 새 멤버는 <@&${settings.gateRoleId}> 역할을 받을 수 없어요.\n이미 인증한 멤버의 역할은 그대로예요.`,
+		WARN_COLOR
+	).addActionRowComponents(
+		row(button(securitySettingsId.encode('gateDisable'), '인증 끄기', ButtonStyle.Danger), pageButton('gate', '그대로 두기'))
+	);
 }
 
 function spamView({ settings, readsContent, feedback }: SecuritySettingsProps): ContainerBuilder {
@@ -196,7 +274,7 @@ function messagesView({ settings, feedback, messageKey }: SecuritySettingsProps)
 			text(`**지금 글**\n\`\`\`\n${content}\n\`\`\``),
 			text(
 				[
-					`-# 색: ${custom?.accentColor ?? '기본색'}`,
+					`-# 색: ${custom?.accentColor ?? '기본색'}${def.button ? `, 버튼: ${custom?.buttonLabel || def.button}` : ''}`,
 					...def.variables.map((variable) => `-# \`${variable}\` ${SECURITY_VARIABLES[variable]}`)
 				].join('\n')
 			)
@@ -212,6 +290,8 @@ function messagesView({ settings, feedback, messageKey }: SecuritySettingsProps)
 
 const PAGES: Record<SecurityPage, (props: SecuritySettingsProps) => ContainerBuilder> = {
 	home: homeView,
+	gate: gateView,
+	gateOff: gateOffView,
 	spam: spamView,
 	trap: trapView,
 	trapOff: trapOffView,
@@ -236,7 +316,7 @@ export function botPermissionView(status: SecurityStatus, page: SecurityPage): C
 export function messageModal(key: SecurityMessageKey, settings: SecuritySettings): ModalBuilder {
 	const custom = settings.messages[key];
 	const def = SECURITY_MESSAGES[key];
-	return new ModalBuilder()
+	const modal = new ModalBuilder()
 		.setCustomId(securitySettingsId.encode('messageForm', { key }))
 		.setTitle(def.label)
 		.addLabelComponents(
@@ -263,4 +343,16 @@ export function messageModal(key: SecurityMessageKey, settings: SecuritySettings
 						.setValue(custom?.accentColor ?? '')
 				)
 		);
+	if (!def.button) return modal;
+	return modal.addLabelComponents(
+		new LabelBuilder().setLabel('버튼 글자').setTextInputComponent(
+			new TextInputBuilder()
+				.setCustomId(MESSAGE_FIELDS.button)
+				.setStyle(TextInputStyle.Short)
+				.setMaxLength(40)
+				.setRequired(false)
+				.setPlaceholder(def.button)
+				.setValue(custom?.buttonLabel ?? '')
+		)
+	);
 }

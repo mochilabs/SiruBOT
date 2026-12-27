@@ -6,6 +6,7 @@ import {
 	type ButtonInteraction,
 	type ChannelSelectMenuInteraction,
 	type ModalSubmitInteraction,
+	type RoleSelectMenuInteraction,
 	type StringSelectMenuInteraction
 } from 'discord.js';
 import { AppError } from '../../../lib/appError.ts';
@@ -16,25 +17,32 @@ import type { SecurityPage } from './customIds.ts';
 import { botPermissionView, securitySettingsView } from './views/securitySettings.ts';
 
 type ScreenInteraction =
-	ButtonInteraction<'cached'> | ChannelSelectMenuInteraction<'cached'> | StringSelectMenuInteraction<'cached'> | ModalSubmitInteraction<'cached'>;
+	| ButtonInteraction<'cached'>
+	| ChannelSelectMenuInteraction<'cached'>
+	| RoleSelectMenuInteraction<'cached'>
+	| StringSelectMenuInteraction<'cached'>
+	| ModalSubmitInteraction<'cached'>;
 
 export interface SecurityChange {
 	page: SecurityPage;
 	messageKey?: SecurityMessageKey;
+	picked?: { channelId: string | null; roleId: string | null };
 	apply?: () => Promise<SecuritySettings>;
 	done?: string;
 }
 
 /** Makes the change, then redraws the page with what is saved now. The press is already deferred. */
-export async function showSecurity(interaction: ScreenInteraction, { page, messageKey, apply, done }: SecurityChange): Promise<void> {
+export async function showSecurity(interaction: ScreenInteraction, { page, messageKey, picked, apply, done }: SecurityChange): Promise<void> {
 	const { guildId, guild } = interaction;
 	const show = (view: ReturnType<typeof securitySettingsView>) =>
 		interaction.editReply({ components: [view], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
 
 	let feedback = done;
+	let failed = false;
 	try {
 		await apply?.();
 	} catch (error) {
+		failed = true;
 		if (error instanceof SecurityPermissionError) return void (await show(botPermissionView(error.status, page)));
 		if (!(error instanceof AppError)) container.logger.error(`[security] 설정 저장 실패 (guild ${guildId}): ${String(error)}`);
 		const reason =
@@ -54,7 +62,9 @@ export async function showSecurity(interaction: ScreenInteraction, { page, messa
 			trapExists: settings.trapChannelId !== null && guild.channels.cache.has(settings.trapChannelId),
 			readsContent: getConfig().discord.messageContentIntent,
 			feedback,
-			messageKey
+			messageKey,
+			picked: failed ? undefined : picked,
+			turnstileMissing: page === 'gate' && (await container.turnstileState()) === 'missing'
 		})
 	);
 }

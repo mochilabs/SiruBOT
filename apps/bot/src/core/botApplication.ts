@@ -92,7 +92,14 @@ import {
 import { createJtcSetupResponder, createTempVoiceService, tempVoiceMessages } from '../features/temp-voice/index.ts';
 import { BotProfileService, createBotProfileListeners } from '../features/bot-profile/index.ts';
 import { createStarboardService, createStarboardDiscord } from '../features/starboard/index.ts';
-import { createSecurityDiscord, createSecurityService, createSecurityResponder, securityMessages } from '../features/security/index.ts';
+import {
+	createSecurityDiscord,
+	createSecurityResponder,
+	createSecurityService,
+	createTurnstileCheck,
+	createVerificationService,
+	securityMessages
+} from '../features/security/index.ts';
 import { createScheduledMessageService, createScheduledMessageDiscord } from '../features/scheduled-messages/index.ts';
 import { createGiveawayService, createGiveawayDiscord, createGiveawayManageResponder } from '../features/giveaway/index.ts';
 import { createOnboardingIntentsSetListener } from '../discord/onboarding/intentsSetListener.ts';
@@ -486,14 +493,29 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			recordUsage: (guildId) => container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'starboard'))
 		});
 		container.stoppables.push(container.starboardService);
+		const securityDiscord = createSecurityDiscord({ getClient: () => container.client, logger: appLogger });
+		const recordSecurity = (guildId: string) => container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'security'));
+		container.turnstileState = createTurnstileCheck(() => getConfig().links.dashboardUrl);
 		container.securityService = createSecurityService({
 			db: container.db,
 			logger: appLogger,
-			discord: createSecurityDiscord({ getClient: () => container.client, logger: appLogger }),
+			discord: securityDiscord,
 			messages: securityMessages,
-			recordUsage: (guildId) => container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'security'))
+			turnstileMissing: async () => (await container.turnstileState()) === 'missing',
+			recordUsage: recordSecurity
 		});
-		container.stoppables.push(container.securityService);
+		container.verificationService = createVerificationService({
+			db: container.db,
+			logger: appLogger,
+			getSettings: (guildId) => container.securityService.getSettings(guildId),
+			getDashboardUrl: () => getConfig().links.dashboardUrl,
+			turnstileState: container.turnstileState,
+			renderCaptcha: container.dataApi.renderCaptcha,
+			discord: securityDiscord,
+			messages: securityMessages,
+			recordUsage: recordSecurity
+		});
+		container.stoppables.push(container.securityService, container.verificationService);
 		container.scheduledMessages = createScheduledMessageService({
 			db: container.db,
 			scheduler: container.guildJobScheduler,

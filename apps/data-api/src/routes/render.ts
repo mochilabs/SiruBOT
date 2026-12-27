@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { flightStatusSchema } from '@sirubot/utils';
 import { GREETING_RENDER_BODY_BYTES } from '@sirubot/utils/memberGreeting';
 import {
+	captchaImageSchema,
 	greetingBackgroundSchema,
 	memberCardSchema,
 	nowPlayingCardSchema,
@@ -23,6 +24,7 @@ import { normalizeGreetingBackground, normalizeGreetingLayerImage } from '../ren
 import { renderGreetingCard } from '../renderers/greeting/greetingCard.ts';
 import { renderNowPlayingCard } from '../renderers/now-playing/nowPlayingCard.tsx';
 import { renderOhaasaCard, renderOhaasaTopCard } from '../renderers/ohaasa/ohaasaCard.tsx';
+import { renderCaptcha } from '../renderers/captcha/captcha.tsx';
 import { renderFlightCard } from '../renderers/flight/flightCard.tsx';
 import { renderVoiceServerCard } from '../renderers/voice-server/voiceServerCard.tsx';
 import { renderWeatherCard } from '../renderers/weather/weatherCard.tsx';
@@ -182,6 +184,16 @@ export function registerRenderRoutes(fastify: FastifyInstance, deps: RenderRoute
 			const buffer = await deduped(`img:weather:${body.scope}:${payloadHash(body)}`, () => renderWeatherCard(body));
 			metrics.request('image-weather');
 			return reply.type('image/png').send(buffer);
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	fastify.post('/v1/image/captcha', async (request, reply) => {
+		try {
+			const { text } = captchaImageSchema.parse(request.body);
+			metrics.request('image-captcha');
+			return reply.type('image/png').send(await renderCaptcha(text));
 		} catch (error) {
 			return sendError(reply, error);
 		}
