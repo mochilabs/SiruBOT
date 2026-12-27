@@ -47,7 +47,7 @@ describe('GET /v1/lyrics', () => {
 	});
 
 	it.each([
-		['synced lyrics', lyrics({ complete: false }), 30 * DAY],
+		['synced lyrics', lyrics({ complete: false }), 365 * DAY],
 		['synced lyrics with a different length', lyrics({ timing: 'near' }), DAY],
 		['plain lyrics', lyrics({ syncedLyrics: null }), DAY],
 		['plain lyrics while a provider was down', lyrics({ syncedLyrics: null, complete: false }), 900]

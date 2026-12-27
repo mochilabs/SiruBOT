@@ -215,11 +215,11 @@ export async function fetchLyrics(query: string): Promise<LyricsResult> {
 	throw new LyricsNotFoundError(complete);
 }
 
-/** 2: 번역 자막을 원문으로 쓰던 결과와 같은 줄을 다 합치던 결과를 버려요 */
-const CAPTION_RULES_VERSION = 2;
+/** 3: 원문, 발음, 번역을 한 줄로 붙이던 결과를 버려요 */
+const CAPTION_RULES_VERSION = 3;
 
-/** 곡 맞추기 규칙, 제목 나누기, 가수 별칭을 바꾸면 올려요. */
-const MATCH_RULES_VERSION = 5;
+/** 곡 맞추기 규칙, 제목 나누기, 가수 비교를 바꾸면 올려요. */
+const MATCH_RULES_VERSION = 6;
 
 export function lyricsCacheKey(query: string): string {
 	return `dataapi:v2:lyrics:${normalizeQuery(query)}`;

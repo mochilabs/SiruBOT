@@ -14,6 +14,8 @@ const MIN_LINES = 4;
 const REPEAT_MERGE_WINDOW_MS = 1_500;
 /** 앞 조각이 끝나고 이만큼 넘게 비면 이어진 조각이 아니에요 */
 const REPEAT_MERGE_MAX_GAP_MS = 100;
+/** 서서히 나타나고 사라지게 하려고 쪼갠 조각이에요. 앞 조각이 길어도 이어 붙여요 */
+const FADE_PIECE_MS = 300;
 const SPAM_MIN_TOKENS = 8;
 const SPAM_MAX_DISTINCT_RATIO = 4;
 const SPAM_MIN_UNIT_REPEATS = 6;
@@ -48,6 +50,13 @@ function isNoiseLine(text: string): boolean {
 }
 
 const EDGE_SYMBOLS = /^[\s\p{S}\p{Pd}~〜…·*_#]+|[\s\p{S}\p{Pd}~〜…·*_#]+$/gu;
+const ZERO_WIDTH = /[\u200b\u200c\u200e\u200f\u2060\ufeff]/g;
+const HANGUL = /\p{Script=Hangul}/u;
+/** 외국어 소리를 한글로 적을 때는 거의 쓰지 않는 받침이 있는 글자. ㄴ, ㅁ, ㅅ, ㅇ 받침은 젠, 잇처럼 발음 표기에도 나와요. */
+const KOREAN_ONLY_FINALS = new Set([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 20, 22, 23, 24, 25, 26, 27]);
+const MAX_PHONETIC_FINAL_RATIO = 0.03;
+/** 여러 언어를 함께 적은 장면이 이 비율을 넘어야 그런 자막으로 봐요. 영어가 섞인 한국어 가사를 쪼개지 않아요. */
+const MIN_BILINGUAL_RATIO = 0.5;
 const REPEATED_UNIT = new RegExp(`^(.{1,${SPAM_MAX_UNIT_LENGTH}}?)\\1{${SPAM_MIN_UNIT_REPEATS - 1},}$`, 'u');
 
 /** 같은 말을 도배한 줄 — 단어가 거의 다 같거나(`yeah yeah yeah …`), 짧은 조각이 붙어서 반복돼요(`아아아아아아`). */
@@ -69,7 +78,7 @@ function collapseRepeatedLines(lines: LyricLine[]): LyricLine[] {
 		const isSplitPiece =
 			previous?.text === line.text &&
 			lastPiece != null &&
-			line.startMs - lastPiece.startMs <= REPEAT_MERGE_WINDOW_MS &&
+			(line.startMs - lastPiece.startMs <= REPEAT_MERGE_WINDOW_MS || (line.endMs != null && line.endMs - line.startMs <= FADE_PIECE_MS)) &&
 			(lastPiece.endMs == null || line.startMs - lastPiece.endMs <= REPEAT_MERGE_MAX_GAP_MS);
 		lastPiece = line;
 		if (!isSplitPiece) {
@@ -81,7 +90,13 @@ function collapseRepeatedLines(lines: LyricLine[]): LyricLine[] {
 	return collapsed;
 }
 
-export function parseJson3Captions(raw: string): LyricLine[] {
+interface CaptionScene {
+	startMs: number;
+	endMs: number | null;
+	rows: string[];
+}
+
+function parseScenes(raw: string): CaptionScene[] {
 	if (raw.length > MAX_CAPTION_CHARS) return [];
 	let doc: { events?: Json3Event[] };
 	try {
@@ -89,18 +104,51 @@ export function parseJson3Captions(raw: string): LyricLine[] {
 	} catch {
 		return [];
 	}
-	const lines: LyricLine[] = [];
+	const scenes: CaptionScene[] = [];
 	for (const event of doc.events ?? []) {
 		if (!event.segs || typeof event.tStartMs !== 'number') continue;
-		const text = event.segs
+		const rows = event.segs
 			.map((seg) => seg.utf8 ?? '')
 			.join('')
-			.replace(/\s*\n\s*/g, ' ')
-			.replace(EDGE_SYMBOLS, '');
-		if (!text || isNoiseLine(text) || isRepeatSpam(text)) continue;
-		lines.push({ startMs: event.tStartMs, text, endMs: typeof event.dDurationMs === 'number' ? event.tStartMs + event.dDurationMs : null });
+			.replace(ZERO_WIDTH, '')
+			.split('\n')
+			.map((row) => row.trim())
+			.filter(Boolean);
+		scenes.push({ startMs: event.tStartMs, endMs: typeof event.dDurationMs === 'number' ? event.tStartMs + event.dDurationMs : null, rows });
 	}
-	return collapseRepeatedLines(lines.sort((a, b) => a.startMs - b.startMs));
+	return scenes.sort((a, b) => a.startMs - b.startMs);
+}
+
+const joinRows = (rows: readonly string[]) => rows.join(' ').replace(EDGE_SYMBOLS, '');
+
+/** 한글로 적었지만 한국어가 아니라 외국어 소리를 옮긴 글이에요. */
+function isPhoneticHangul(text: string): boolean {
+	const finals = [...text].filter((char) => char >= '가' && char <= '힣').map((char) => (char.charCodeAt(0) - 0xac00) % 28);
+	return finals.length > 0 && finals.filter((final) => KOREAN_ONLY_FINALS.has(final)).length / finals.length <= MAX_PHONETIC_FINAL_RATIO;
+}
+
+const isBilingual = ({ rows }: CaptionScene) => rows.length > 1 && !HANGUL.test(rows[0]!) && rows.some((row) => HANGUL.test(row));
+
+/** 한 장면에 원문, 한글 발음, 번역을 줄마다 적은 자막에서는 원문만 가사로 쓰고 번역은 따로 돌려줘요. 발음은 버려요. */
+export function parseCaptionLyrics(raw: string): CaptionLyrics {
+	const scenes = parseScenes(raw);
+	const bilingual = scenes.filter(isBilingual);
+	const splitsLanguages =
+		bilingual.length >= MIN_LINES && bilingual.length / scenes.filter((scene) => scene.rows.length > 0).length >= MIN_BILINGUAL_RATIO;
+	const hangulRows = (scene: CaptionScene) => scene.rows.filter((row) => HANGUL.test(row));
+	const startsWithPhonetic = splitsLanguages && isPhoneticHangul(bilingual.map((scene) => hangulRows(scene)[0]).join(''));
+
+	const lines: LyricLine[] = [];
+	const koreanByLine: Record<string, string> = {};
+	for (const scene of scenes) {
+		const split = splitsLanguages && isBilingual(scene);
+		const text = joinRows(split ? scene.rows.filter((row) => !HANGUL.test(row)) : scene.rows);
+		if (!text || isNoiseLine(text) || isRepeatSpam(text)) continue;
+		lines.push({ startMs: scene.startMs, text, endMs: scene.endMs });
+		const korean = split ? joinRows(hangulRows(scene).slice(startsWithPhonetic ? 1 : 0)) : '';
+		if (korean) koreanByLine[text] ??= korean;
+	}
+	return { lines: collapseRepeatedLines(lines), koreanByLine: Object.keys(koreanByLine).length > 0 ? koreanByLine : null };
 }
 
 export function pairKoreanLines(original: LyricLine[], korean: LyricLine[]): Record<string, string> | null {
@@ -118,6 +166,14 @@ export function pairKoreanLines(original: LyricLine[], korean: LyricLine[]): Rec
 		if (best && ko.text !== best.text && !(best.text in out)) out[best.text] = ko.text;
 	}
 	return Object.keys(out).length > 0 ? out : null;
+}
+
+/** 한국어 자막에도 원문이 함께 적혀 있으면 번역만 꺼내서 짝지어요. */
+export function pairEmbeddedKorean(original: LyricLine[], korean: CaptionLyrics): Record<string, string> | null {
+	return pairKoreanLines(
+		original,
+		korean.lines.flatMap((line) => (korean.koreanByLine?.[line.text] ? [{ ...line, text: korean.koreanByLine[line.text]! }] : []))
+	);
 }
 
 // 한자만 있는 제목은 중국어인지 일본어인지 몰라서 짐작하지 않아요.
@@ -146,12 +202,12 @@ export function pickCaptionTracks(tracks: CaptionTrack[], title?: string): { ori
 	return { original, korean };
 }
 
-async function fetchTrackLines(route: OutboundRoute, track: CaptionTrack): Promise<LyricLine[]> {
+async function fetchTrackLyrics(route: OutboundRoute, track: CaptionTrack): Promise<CaptionLyrics> {
 	const url = new URL(track.base_url);
 	url.searchParams.set('fmt', 'json3');
 	const res = await route.fetch(url, { headers: { 'user-agent': CAPTION_USER_AGENT } });
 	if (!res.ok) throw new Error(`caption fetch failed: ${res.status}`);
-	return parseJson3Captions(await res.text());
+	return parseCaptionLyrics(await res.text());
 }
 
 export function captionFailKey(videoId: string): string {
@@ -166,12 +222,13 @@ async function lookupOnRoute(route: OutboundRoute, videoId: string): Promise<Cap
 	const tracks = (info.captions?.caption_tracks ?? []) as CaptionTrack[];
 	const picked = pickCaptionTracks(tracks, info.basic_info.title);
 	if (!picked) return null;
-	const lines = await fetchTrackLines(route, picked.original);
+	const { lines, koreanByLine: embeddedKorean } = await fetchTrackLyrics(route, picked.original);
 	if (lines.length < MIN_LINES) return null;
-	let koreanByLine: Record<string, string> | null = null;
-	if (picked.korean) {
+	let koreanByLine = embeddedKorean;
+	if (!koreanByLine && picked.korean) {
 		try {
-			koreanByLine = pairKoreanLines(lines, await fetchTrackLines(route, picked.korean));
+			const korean = await fetchTrackLyrics(route, picked.korean);
+			koreanByLine = korean.koreanByLine ? pairEmbeddedKorean(lines, korean) : pairKoreanLines(lines, korean.lines);
 		} catch (error) {
 			logger.debug(`korean caption fetch failed for ${videoId}: ${String(error)}`);
 		}

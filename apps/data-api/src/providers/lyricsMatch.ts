@@ -1,5 +1,5 @@
 import { normalizeMetadata } from '@sirubot/utils/trackIdentity';
-import { canonicalArtist } from './artistAliases.ts';
+import { nameKey, soundSimilarity, swapWords } from './artistSound.ts';
 
 /** exact는 실시간 가사로 써도 되는 길이, near는 더 나은 후보가 없을 때만, unknown은 길이를 몰라 싱크를 못 써요. */
 export type LyricsTiming = 'exact' | 'near' | 'unknown';
@@ -20,8 +20,10 @@ export interface TrackCandidate {
 
 const EXACT_MS = 3_000;
 const NEAR_MS = 10_000;
-/** 가수 표기가 달라 이름을 확인할 수 없을 때 대신 요구하는 길이 차이 */
-const UNVERIFIED_ARTIST_MS = 2_000;
+/** 가수 표기가 달라 이름을 확인할 수 없을 때 대신 요구하는 길이 차이. 영어 제목은 흔해서 더 좁게 봐요. */
+const UNVERIFIED_ARTIST_MS = { latinTitle: 1_000, otherTitle: 2_000 };
+/** 한글과 영문 표기 97쌍에서 94%가 이 값을 넘었어요. 다른 가수끼리는 4%라서 제목과 길이도 함께 맞아야 해요. */
+const SAME_SOUND = 0.5;
 
 const VERSION_PATTERNS: readonly (readonly [string, RegExp])[] = [
 	['remix', /\bremix(?:ed)?\b|리믹스/iu],
@@ -84,7 +86,7 @@ const NON_LATIN = /[\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Sc
 const LATIN = /\p{Script=Latin}/u;
 const SCRIPTS = [LATIN, /\p{Script=Hangul}/u, /[\p{Script=Hiragana}\p{Script=Katakana}]/u, /\p{Script=Han}/u];
 
-function artistNames(artist: string): Set<string> {
+function artistNames(artist: string): string[] {
 	const parts = [artist, ...artist.split(NAME_SEPARATOR)];
 	for (const part of [...parts]) {
 		parts.push(part.replace(BRACKETED, ' '), ...[...part.matchAll(BRACKETED)].map((match) => match[1]!));
@@ -94,17 +96,38 @@ function artistNames(artist: string): Set<string> {
 			parts.push(words.filter((word) => NON_LATIN.test(word)).join(' '), words.filter((word) => !NON_LATIN.test(word)).join(' '));
 		}
 	}
-	return new Set(parts.map(canonicalArtist).filter(Boolean));
+	return [...new Set(parts.map((part) => part.trim()))].filter((part) => nameKey(part));
 }
 
-export function artistMatches(wanted: string, candidate: string): boolean {
-	const names = artistNames(wanted);
-	return [...artistNames(candidate)].some((name) => names.has(name));
+const shareScript = (a: string, b: string) => SCRIPTS.some((script) => script.test(a) && script.test(b));
+
+type ArtistMatch = 'same' | 'sounds-alike' | 'unknown' | 'different';
+
+/** 글자가 겹치지 않는 표기(뉴진스, NewJeans)는 소리로 비교해요. 검정치마와 黑裙子처럼 소리도 다르면 알 수 없어요. */
+export function matchArtist(wanted: string, candidate: string): ArtistMatch {
+	const [names, others] = [artistNames(wanted), artistNames(candidate)];
+	const keys = new Set(names.map(nameKey));
+	if (others.some((name) => keys.has(nameKey(name)))) return 'same';
+	const soundsAlike = names.some((name) =>
+		others.some(
+			(other) => !shareScript(name, other) && Math.max(soundSimilarity(name, other), soundSimilarity(swapWords(name), other)) >= SAME_SOUND
+		)
+	);
+	if (soundsAlike) return 'sounds-alike';
+	return shareScript(wanted, candidate) ? 'different' : 'unknown';
 }
 
-/** 이름을 비교할 수 없는 경우: 가수를 모르거나, 검정치마와 黑裙子처럼 서로 다른 문자로 적혀 있어요. */
-function artistUnverifiable(wanted: string, candidate: string): boolean {
-	return !SCRIPTS.some((script) => script.test(wanted) && script.test(candidate));
+function artistToleranceMs(wanted: WantedTrack, candidate: TrackCandidate): number | null {
+	switch (matchArtist(wanted.artist, candidate.artist)) {
+		case 'same':
+			return NEAR_MS;
+		case 'sounds-alike':
+			return EXACT_MS;
+		case 'unknown':
+			return NON_LATIN.test(wanted.track) ? UNVERIFIED_ARTIST_MS.otherTitle : UNVERIFIED_ARTIST_MS.latinTitle;
+		case 'different':
+			return null;
+	}
 }
 
 /** 같은 곡이면 길이를 얼마나 믿을 수 있는지, 다른 곡이면 null. */
@@ -112,13 +135,11 @@ export function matchTrack(wanted: WantedTrack, candidate: TrackCandidate): Lyri
 	if (!titleMatches(wanted.track, candidate.title)) return null;
 	if (!sameSet(versionTags(wanted.rawTitle), versionTags(candidate.title))) return null;
 
+	const tolerance = artistToleranceMs(wanted, candidate);
+	if (tolerance === null) return null;
 	const known = wanted.durationMs > 0 && candidate.durationMs > 0;
-	const delta = known ? Math.abs(wanted.durationMs - candidate.durationMs) : Infinity;
-	if (known && delta > NEAR_MS) return null;
-	if (!artistMatches(wanted.artist, candidate.artist)) {
-		// 영어 제목은 가수가 달라도 제목과 길이가 우연히 같을 수 있어요.
-		if (!NON_LATIN.test(wanted.track) || !artistUnverifiable(wanted.artist, candidate.artist) || delta > UNVERIFIED_ARTIST_MS) return null;
-	}
-	if (!known) return 'unknown';
+	if (!known) return tolerance === NEAR_MS ? 'unknown' : null;
+	const delta = Math.abs(wanted.durationMs - candidate.durationMs);
+	if (delta > tolerance) return null;
 	return delta <= EXACT_MS ? 'exact' : 'near';
 }
