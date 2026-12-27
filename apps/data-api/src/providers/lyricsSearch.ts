@@ -2,7 +2,7 @@ import { CircuitBreaker } from '../utils/breaker.ts';
 import { getLogger } from '../utils/logger.ts';
 import { fetchLrcmuxLyricsForTrack } from './lrcmuxLyrics.ts';
 import { fetchLrclibLyrics, wantedTracks, type LyricsTrackQuery } from './lyrics.ts';
-import { artistMatches, type WantedTrack } from './lyricsMatch.ts';
+import { matchArtist, type WantedTrack } from './lyricsMatch.ts';
 import { LyricsHttpError, LyricsNotFoundError, toLrcTimestamp } from './lyricsShared.ts';
 import { fetchNeteaseLyricsForTrack } from './neteaseLyrics.ts';
 import type { LyricsProvider, LyricsResult } from './types.ts';
@@ -39,7 +39,8 @@ export function isLyricsProviderEnabled(provider: LyricsProvider): boolean {
 type Lookup = (signal: AbortSignal) => Promise<LyricsResult | null>;
 type NameLookup = (wanted: WantedTrack, signal: AbortSignal) => Promise<LyricsResult | null>;
 
-const artistVerified = (result: LyricsResult, names: readonly WantedTrack[]) => names.some(({ artist }) => artistMatches(artist, result.artistName));
+const artistVerified = (result: LyricsResult, names: readonly WantedTrack[]) =>
+	names.some(({ artist }) => ['same', 'sounds-alike'].includes(matchArtist(artist, result.artistName)));
 
 /** 앞에 올수록 이 곡의 가사가 맞을 가능성이 높고 쓸모 있어요. */
 function byRelevance(names: readonly WantedTrack[]) {
