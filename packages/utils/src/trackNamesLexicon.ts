@@ -144,6 +144,9 @@ export const TIE_IN =
 	/(?<![\p{Script=Latin}])ost(?![\p{Script=Latin}])|soundtrack|主題歌|オープニング|エンディング|挿入歌|テーマ(?:曲|ソング)?|アニメ|映画|ドラマ|劇場版|cmソング|드라마|영화|애니|주제가|part\.?\s*\d+$|^from\s|opening|ending\s*theme|(?<![\p{Script=Latin}])(?:op|ed)\d*(?![\p{Script=Latin}])/iu;
 /** 곡명 뒤에 붙은 'TVアニメ「작품」オープニング…'이에요. 작품 이름은 자리표 한 글자로 바뀌어 있어요. */
 export const TIE_TAIL = /(?<=\S)\s*(?:tv)?\s*(?:アニメ|映画|ドラマ|劇場版)\s*[\uE000-\uE0FF].*$/iu;
+/** "작품 이름 op Full - 곡명 / 가수"의 앞부분이에요. 사람 이름 Ed와 헷갈리지 않게 op와 ed는 대소문자를 섞지 않은 것만 봐요. */
+export const TIE_HEAD =
+	/^\s*\S.*?[\s\uE000-\uE0FF](?:(?:op|OP|ed|ED)|오프닝|엔딩|주제가)\s*\d*\s*(?:(?:[Ff]ull|FULL|풀|TV|tv|[Ss]ize|사이즈|[Vv]er\.?|버전)\s*)*[-–—|:]\s+(?=\S)/u;
 export const TIE_BEFORE = /(?:アニメ|映画|ドラマ|劇場版|番組|ゲーム|드라마|영화|애니(?:메이션)?|시리즈)\s*$/u;
 export const TIE_AFTER =
 	/^\s*(?:第?\s*[\d０-９一二三]+\s*(?:期|クール|話)|ノンクレジット|オープニング|エンディング|主題歌|挿入歌|テーマ|より|ost(?![\p{Script=Latin}])|(?:op|ed)(?![\p{Script=Latin}])|cm|の?(?:op|ed)曲)/iu;
