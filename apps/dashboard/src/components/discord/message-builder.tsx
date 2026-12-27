@@ -216,7 +216,7 @@ export function DiscordMessagePreview({
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-sm">
             <span className="font-semibold text-discord-text">{author.name}</span>
-            <span className="rounded-[3px] bg-discord-light px-1 text-3xs font-semibold leading-4 text-white">앱</span>
+            <span className="rounded-[3px] bg-discord-light px-1 text-2xs font-semibold leading-4 text-white">앱</span>
             <span className="text-2xs text-discord-text-muted">오늘 오후 9:41</span>
           </p>
           <div className="mt-1.5">

@@ -81,7 +81,7 @@ function TrackRow({
 						href={safeUrl}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="line-clamp-1 rounded-sm text-sm font-semibold text-foreground hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
+						className="line-clamp-1 rounded-sm py-0.5 text-sm font-semibold text-foreground hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-fast"
 					>
 						{track.title}
 					</a>

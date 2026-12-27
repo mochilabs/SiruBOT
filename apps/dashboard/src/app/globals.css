@@ -46,7 +46,7 @@
 	--secondary: var(--surface-2);
 	--secondary-foreground: #211f26;
 	--muted: var(--surface-2);
-	--muted-foreground: #65636d;
+	--muted-foreground: #5c5a65;
 	--accent: #ffe9f0;
 	--accent-foreground: #3a0f1e;
 	--border: #dbd8e0;
@@ -59,6 +59,8 @@
 	--discord-text-muted: #57555c;
 	--discord-btn-active: #e6e2e5;
 	--discord-btn-hover: #d8d3d7;
+	/* 음성 연결 초록 — #f7f5f6 대비 4.65:1, #ffffff 대비 5.05:1 (Discord 원색 #23a559는 라이트에서 2.93:1) */
+	--discord-voice: #1a7f43;
 	--discord-bg: #ffffff;
 	/* 라이트 모드 Discord 멘션·링크 강조색 — #f7f5f6 대비 6.2:1, #ffffff 대비 6.8:1 (AA 통과) */
 	--discord-light: #3f4ac2;
@@ -107,6 +109,8 @@
 	--discord-text-muted: #adb3bc;
 	--discord-btn-active: #4e5058;
 	--discord-btn-hover: #6d6f78;
+	/* 다크 음성 연결 초록 — #2b2d31 대비 5.86:1, #35373c 대비 5.06:1 */
+	--discord-voice: #33c070;
 	--discord-bg: #35373c;
 	/* 다크 모드 Discord 멘션·링크 강조색 — #35373c 및 멘션 배경 위 5.5:1+ (AA 통과) */
 	--discord-light: #a7aef9;
@@ -160,8 +164,7 @@
 	--color-discord-bg: var(--discord-bg);
 	--color-discord-primary: #5865f2;
 	--color-discord-light: var(--discord-light);
-	/* Discord 음성 연결 상태 초록 (라이트/다크 공통 고정값) */
-	--color-discord-voice: #23a559;
+	--color-discord-voice: var(--discord-voice);
 }
 
 /* Typography tokens */
