@@ -1,6 +1,7 @@
 import { commandModule, gatedModuleForNamespace, getBotModule, messageFeatureModule } from "@sirubot/utils/modules";
 import { describe, expect, it } from "vitest";
 
+import { FEATURES } from "./feature-registry";
 import {
 	DEFAULT_SERVER_TAB,
 	getTabModule,
@@ -68,7 +69,7 @@ describe("server-tabs", () => {
 			channels: messageFeatureModule("music-channel"),
 			"channel-features": null,
 			"command-channels": null,
-			security: null,
+			security: messageFeatureModule("security"),
 			social: null,
 			profile: null,
 			assets: null,
@@ -94,10 +95,16 @@ describe("server-tabs", () => {
 
 		for (const tab of SERVER_TABS) {
 			expect(getTabModule(tab.key)).toBe(expectedModules[tab.key]);
-			if (expectedModules[tab.key] !== null) {
+			// A module with one feature sits in the general group instead of a group of its own.
+			if (expectedModules[tab.key] !== null && tab.key !== "security") {
 				expect(tab.group).toBe(expectedModules[tab.key]);
 			}
 		}
+	});
+
+	it("같은 묶음의 기능은 이어져 있어요. 흩어지면 메뉴에 묶음이 두 번 나와요", () => {
+		const runs = FEATURES.map((feature) => feature.group).filter((group, index, all) => group !== all[index - 1]);
+		expect(runs).toEqual([...new Set(runs)]);
 	});
 
 	it("묶음 순서와 라벨이 모듈 정의와 일치하고 관리는 숨겨져요", () => {

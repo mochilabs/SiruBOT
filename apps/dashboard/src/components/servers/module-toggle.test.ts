@@ -1,3 +1,4 @@
+import { BOT_MODULES } from "@sirubot/utils/modules";
 import { describe, expect, it } from "vitest";
 
 import { guildSettingsSchema } from "@/lib/schemas";
@@ -20,6 +21,6 @@ describe("guildSettingsSchema disabledModules", () => {
 	it("문자열 목록을 받아요 (모르는 id 정리는 라우트가 해요)", () => {
 		expect(guildSettingsSchema.safeParse({ disabledModules: ["fun", "admin"] }).success).toBe(true);
 		expect(guildSettingsSchema.safeParse({ disabledModules: "fun" }).success).toBe(false);
-		expect(guildSettingsSchema.safeParse({ disabledModules: Array.from({ length: 7 }, () => "fun") }).success).toBe(false);
+		expect(guildSettingsSchema.safeParse({ disabledModules: Array.from({ length: BOT_MODULES.length + 1 }, () => "fun") }).success).toBe(false);
 	});
 });

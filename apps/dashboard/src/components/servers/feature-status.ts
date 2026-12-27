@@ -127,7 +127,7 @@ export function featureStatusLine(
 			const data = features.security;
 			if (!data) return FAILED_STATUS;
 			const on = [data.verify && "새 멤버 인증", data.spam && "도배 차단", data.invites && "초대 링크", data.trap && "허니팟"].filter(Boolean);
-			return on.length > 0 ? { text: on.join(", "), tone: "default" } : OFF_STATUS;
+			return on.length > 0 ? { text: on.join(", "), tone: "default" } : { text: "아직 켠 기능이 없어요", tone: "muted" };
 		}
 		case "starboard": {
 			const data = features.starboard;

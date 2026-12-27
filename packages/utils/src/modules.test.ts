@@ -32,6 +32,15 @@ describe('BOT_MODULES', () => {
 	});
 });
 
+describe('security module', () => {
+	it('stops the guard and the verify buttons, but keeps the settings and the buttons under past alerts', () => {
+		expect(messageFeatureModule('security')).toBe('security');
+		expect(isModuleDisabled(['security'], gatedModuleForNamespace('verify')!)).toBe(true);
+		for (const namespace of ['security', 'security-settings'])
+			expect(isModuleDisabled(['security'], gatedModuleForNamespace(namespace)!)).toBe(false);
+	});
+});
+
 describe('featureModule', () => {
 	it('키 접두어별로 모듈을 찾아요', () => {
 		expect(commandModule('play')).toBe('music');
@@ -84,6 +93,7 @@ describe('모듈 켜기/끄기 판정', () => {
 		expect(gatedModuleForNamespace('game')).toBe('fun');
 		expect(gatedModuleForNamespace('controller')).toBe('music');
 		expect(gatedModuleForNamespace('ticket')).toBe('community');
+		expect(gatedModuleForNamespace('verify')).toBe('security');
 		expect(gatedModuleForNamespace('help')).toBeNull();
 		expect(gatedModuleForNamespace('onboarding')).toBeNull();
 		expect(gatedModuleForNamespace('ai-memory')).toBeNull();

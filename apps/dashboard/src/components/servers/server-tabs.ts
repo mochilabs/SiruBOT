@@ -16,7 +16,7 @@ export const SERVER_TABS = [
 	{ key: "home", label: "기능 목록", group: "general" },
 	{ key: "channel-features", label: "채널별 기능", group: "general" },
 	{ key: "command-channels", label: "명령어 채널", group: "general" },
-	{ key: "security", label: "보안", group: "general" },
+	{ key: "security", label: "보안", group: "general", module: "security" },
 	{ key: "social", label: "소셜 알림", group: "general" },
 	{ key: "profile", label: "봇 프로필", group: "general" },
 	{ key: "assets", label: "에셋", group: "general" },

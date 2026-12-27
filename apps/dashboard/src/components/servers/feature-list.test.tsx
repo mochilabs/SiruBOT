@@ -169,12 +169,13 @@ describe("FeatureList", () => {
 		expect(playerLink?.textContent).toContain("플레이어 열기");
 	});
 
-	it("기능 행에는 스위치 없이 상태 글자만 보이고, 스위치는 묶음 머리에만 있어요", async () => {
+	it("스위치는 묶음 머리에만 있고, 기능이 하나뿐인 보안 모듈만 그 행에 있어요", async () => {
 		summaryState.current = makeSummary();
 		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={vi.fn()} />));
 
-		expect(host.querySelectorAll("li [role=\"switch\"]")).toHaveLength(0);
+		expect(Array.from(host.querySelectorAll("li [role=\"switch\"]")).map((el) => el.getAttribute("aria-label"))).toEqual(["보안 모듈"]);
 		expect(Array.from(host.querySelectorAll('[role="switch"]')).map((el) => el.getAttribute("aria-label"))).toEqual([
+			"보안 모듈",
 			"음악 모듈",
 			"커뮤니티 모듈",
 			"AI와 TTS 모듈",
@@ -184,6 +185,21 @@ describe("FeatureList", () => {
 
 		const goodbyeRow = Array.from(host.querySelectorAll("li")).find((li) => li.textContent?.includes("작별 메시지"))!;
 		expect(goodbyeRow.textContent).toContain("꺼짐");
+	});
+
+	it("보안 행의 스위치는 모듈을 끄고, 행을 누르면 설정을 열어요", async () => {
+		summaryState.current = makeSummary({ features: { security: { spam: true, invites: false, trap: false, verify: true } } });
+		fetchMock.mockResolvedValue({ ok: true, json: async () => ({ disabledModules: ["security"] }) });
+		const onSelect = vi.fn();
+		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={onSelect} />));
+
+		const row = getSwitch("보안 모듈")!.closest("li")!;
+		expect(row.textContent).toContain("새 멤버 인증, 도배 차단");
+		await act(async () => getSwitch("보안 모듈")!.click());
+		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ disabledModules: ["security"] });
+		expect(onSelect).not.toHaveBeenCalled();
+		await act(async () => row.querySelector<HTMLElement>("button")!.click());
+		expect(onSelect).toHaveBeenCalledWith("security");
 	});
 
 	it("묶음 머리 스위치로 모듈을 끄면 꺼짐 표시와 opacity-60이 적용되고 행은 계속 열려요", async () => {

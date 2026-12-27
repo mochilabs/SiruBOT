@@ -38,6 +38,8 @@ import { MESSAGE_FIELDS, securitySettingsId, type SecurityPage } from '../custom
 export interface SecuritySettingsProps {
 	guildId: string;
 	settings: SecuritySettings;
+	/** The server switched the whole security module off. */
+	moduleOff?: boolean;
 	/** False when someone deleted the trap channel. */
 	trapExists: boolean;
 	/** Without the message content intent the bot cannot see links. */
@@ -95,7 +97,10 @@ function homeView(props: SecuritySettingsProps): ContainerBuilder {
 		.setMaxValues(1)
 		.setChannelTypes(ChannelType.GuildText);
 	if (settings.alertChannelId) channel.setDefaultChannels(settings.alertChannelId);
-	return heading(feedback, `### ${emoji('shield')} 보안`)
+	const paused = props.moduleOff
+		? `${emoji('warning')} 보안 기능이 꺼져 있어서 아래 기능이 모두 멈춰 있어요. 설정 첫 화면의 기능 고르기에서 켤 수 있어요.`
+		: null;
+	return heading(feedback, `### ${emoji('shield')} 보안`, paused)
 		.addSectionComponents(
 			section(`**새 멤버 인증**\n${gate}`, pageButton('gate', '바꾸기')),
 			section(`**도배 차단**\n${spam}${settings.inviteFilter ? ', 초대 링크도 지워요' : ''}`, pageButton('spam', '바꾸기')),

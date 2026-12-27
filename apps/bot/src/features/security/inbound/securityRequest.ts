@@ -2,6 +2,7 @@ import { container } from '@sapphire/framework';
 import { securityRpc } from '@sirubot/utils';
 import { AppError } from '../../../lib/appError.ts';
 import { discordApiErrorText } from '../../../lib/discordErrorText.ts';
+import { isModuleEnabled } from '../../../services/guildSettings/modules.ts';
 import { createRedisResponder, type RedisBinding } from '../../../lib/redisResponder.ts';
 import { SecurityPermissionError } from '../application/securityService.ts';
 
@@ -26,6 +27,9 @@ export function createSecurityResponder(): RedisBinding {
 				else if (op === 'gateOff') await securityService.disableGate(guildId);
 				else if (op === 'verified') {
 					if (!userId) throw new AppError('invalid_input', '누구인지 알 수 없어요.');
+					if (!(await isModuleEnabled(container.guildService, guildId, 'security'))) {
+						throw new AppError('unavailable', '이 서버는 지금 새 멤버 인증을 쉬고 있어요. 서버 운영진에게 말해 주세요.');
+					}
 					await container.verificationService.completeLink(guildId, userId);
 				} else if (op === 'sync') return { status: await securityService.sync(guildId) };
 			} catch (error) {

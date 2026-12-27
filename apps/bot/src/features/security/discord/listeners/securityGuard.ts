@@ -2,11 +2,13 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
 import { PermissionFlagsBits, type Message } from 'discord.js';
 import { inGuildTheme } from '../../../../lib/guildThemeScope.ts';
+import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
 
 @ApplyOptions<Listener.Options>({ event: Events.MessageCreate })
 export class SecurityGuardListener extends Listener {
 	public override async run(message: Message) {
 		if (message.author.bot || message.webhookId || message.system || !message.inGuild()) return;
+		if (!(await isMessageFeatureEnabled(this.container.guildService, message.guildId, 'security'))) return;
 		const { guild, author } = message;
 		await inGuildTheme(message.guildId, () =>
 			this.container.securityService.handleMessage({

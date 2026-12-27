@@ -41,7 +41,7 @@ describe("summarizeModules", () => {
 		expect(byId.music).toMatchObject({ uses: 6 });
 		expect(byId.ai).toMatchObject({ uses: 5 });
 		expect(byId.utility).toMatchObject({ uses: 0 });
-		expect(modules.map((m) => m.id)).toEqual(["music", "community", "ai", "fun", "utility", "admin"]);
+		expect(modules.map((m) => m.id)).toEqual(["music", "community", "ai", "fun", "utility", "security", "admin"]);
 	});
 });
 
