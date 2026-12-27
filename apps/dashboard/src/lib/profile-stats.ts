@@ -1,6 +1,8 @@
+import { activeStreak, parseLegacyCheckin } from "@sirubot/utils/checkin";
+import { DAY_MS, kstDay } from "@sirubot/utils/kst";
+
 import { fetchDataApi } from "@/lib/data-api/client";
 import { db } from "@/lib/db";
-import { kstDateString } from "@/lib/kst-date";
 import { getZodiac, type ZodiacInfo } from "@/lib/zodiac";
 
 export interface ProfileBirthday {
@@ -72,7 +74,8 @@ export interface ProfileGamesStats {
 export interface ProfileAttendance {
   checkedInToday: boolean;
   streak: number;
-  lastDay: string | null;
+  /** Where the streak is. Null without one, and for a record from before servers were kept apart. */
+  guildId: string | null;
 }
 
 export interface ProfileActivity {
@@ -118,11 +121,27 @@ export function bestGuessAttempts(metas: readonly unknown[]): number | null {
   return best;
 }
 
-export function parseAttendance(meta: unknown, today: string): ProfileAttendance {
-  const record = (meta as { streak?: unknown; day?: unknown } | null) ?? {};
-  const lastDay = typeof record.day === "string" ? record.day : null;
-  const streak = typeof record.streak === "number" ? record.streak : 0;
-  return { checkedInToday: lastDay === today, streak, lastDay };
+/** The server with the longest streak still going. Before the first per-server check-in, the old shared record. */
+export async function getProfileAttendance(userId: string): Promise<ProfileAttendance> {
+  const today = kstDay();
+  const [longest, latest] = await Promise.all([
+    db.checkin.findFirst({
+      where: { userId, day: { gte: new Date(today.getTime() - DAY_MS) } },
+      orderBy: [{ streak: "desc" }, { day: "desc" }],
+      select: { guildId: true, day: true, streak: true },
+    }),
+    db.checkin.findFirst({ where: { userId }, orderBy: { day: "desc" }, select: { day: true } }),
+  ]);
+  if (latest) {
+    return { checkedInToday: latest.day.getTime() === today.getTime(), streak: longest?.streak ?? 0, guildId: longest?.guildId ?? null };
+  }
+  const record = await db.gameRecord.findFirst({
+    where: { userId, game: "attendance" },
+    orderBy: { playedAt: "desc" },
+    select: { meta: true },
+  });
+  const legacy = parseLegacyCheckin(record?.meta);
+  return { checkedInToday: legacy?.day.getTime() === today.getTime(), streak: activeStreak(legacy, today), guildId: null };
 }
 
 async function fetchTopTracks(trackIds: string[], counts: Map<string, number>): Promise<ProfileTopTrack[]> {
@@ -145,7 +164,7 @@ async function fetchTopTracks(trackIds: string[], counts: Map<string, number>): 
 }
 
 export async function getProfileActivity(userId: string): Promise<ProfileActivity> {
-  const [playlistCount, requestedCount, listenSample, topGroups, rpsRecords, guessWins, attendanceRecord] = await Promise.all([
+  const [playlistCount, requestedCount, listenSample, topGroups, rpsRecords, guessWins, attendance] = await Promise.all([
     db.playlist.count({ where: { userId } }),
     db.guildTrackHistory.count({ where: { userId } }),
     db.guildTrackHistory.findMany({
@@ -173,11 +192,7 @@ export async function getProfileActivity(userId: string): Promise<ProfileActivit
       take: GUESS_SAMPLE_LIMIT,
       select: { meta: true },
     }),
-    db.gameRecord.findFirst({
-      where: { userId, game: "attendance" },
-      orderBy: { playedAt: "desc" },
-      select: { meta: true },
-    }),
+    getProfileAttendance(userId),
   ]);
 
   const topTracks = await fetchTopTracks(
@@ -199,6 +214,6 @@ export async function getProfileActivity(userId: string): Promise<ProfileActivit
       rpsSampled: rpsRecords.length >= RPS_SAMPLE_LIMIT,
       guessSampled: guessWins.length >= GUESS_SAMPLE_LIMIT,
     },
-    attendance: parseAttendance(attendanceRecord?.meta, kstDateString()),
+    attendance,
   };
 }

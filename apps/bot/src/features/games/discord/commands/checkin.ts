@@ -7,7 +7,7 @@ import { openCheckin } from '../checkinCard.ts';
 @ApplyOptions<Command.Options>({
 	enabled: true,
 	name: 'checkin',
-	description: 'Daily check-in. Consecutive days build a streak.',
+	description: 'Daily check-in for this server. Consecutive days build a streak.',
 	fullCategory: ['게임']
 })
 export class CheckinCommand extends Command {
@@ -18,7 +18,7 @@ export class CheckinCommand extends Command {
 				.setName(this.name)
 				.setNameLocalizations({ ko: COMMAND_NAMES.checkin })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '매일 출석 체크를 해요. 연속 출석하면 스트릭이 쌓여요.' });
+				.setDescriptionLocalizations({ ko: '이 서버에 매일 출석해요. 이어서 출석하면 배지를 받아요.' });
 		});
 	}
 

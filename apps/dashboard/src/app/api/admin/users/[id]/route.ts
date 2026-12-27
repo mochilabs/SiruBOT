@@ -157,7 +157,7 @@ export const PATCH = createGuildApiHandler({
     }
 
     if (data.clearGameRecords) {
-      await db.gameRecord.deleteMany({ where: { userId } });
+      await Promise.all([db.gameRecord.deleteMany({ where: { userId } }), db.checkin.deleteMany({ where: { userId } })]);
     }
     if (data.clearTtsSettings) {
       await db.ttsUserSetting.deleteMany({ where: { userId } });
@@ -185,6 +185,7 @@ export const DELETE = createGuildApiHandler({
       db.userMemory.deleteMany({ where: { userId } }),
       db.ttsUserSetting.deleteMany({ where: { userId } }),
       db.gameRecord.deleteMany({ where: { userId } }),
+      db.checkin.deleteMany({ where: { userId } }),
       db.user.updateMany({
         where: { id: userId },
         data: { birthMonth: null, birthDay: null, intro: null },

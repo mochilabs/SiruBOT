@@ -27,6 +27,18 @@ export const gameId = defineCustomId({
 	}
 });
 
+export const checkinId = defineCustomId({
+	namespace: 'checkin',
+	version: 1,
+	actions: {
+		join: {},
+		calendar: {},
+		/** month는 202612처럼 연도와 달을 붙인 수예요. */
+		month: { month: field.uint({ maxDigits: 6 }) },
+		ranking: {}
+	}
+});
+
 export const fortuneId = defineCustomId({
 	namespace: 'fortune',
 	version: 1,

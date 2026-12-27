@@ -38,6 +38,7 @@ function makeMockDb(overrides: {
 			count: vi.fn().mockResolvedValue(overrides.gameCount ?? 0),
 			deleteMany: gameDeleteMany
 		},
+		checkin: { count: vi.fn().mockResolvedValue(12), deleteMany: vi.fn().mockResolvedValue({ count: 12 }) },
 		birthdayOptIn: {
 			count: vi.fn().mockResolvedValue(overrides.optInCount ?? 0),
 			deleteMany: vi.fn().mockResolvedValue({ count: overrides.optInCount ?? 0 })
@@ -84,6 +85,7 @@ describe('userDataService', () => {
 			hasIntro: true,
 			ttsSettings: 2,
 			gameRecords: 7,
+			checkins: 12,
 			birthdayOptIns: 3,
 			giveawayEntries: 4,
 			playlists: 2,
@@ -120,6 +122,7 @@ describe('userDataService', () => {
 			profileRows: 1,
 			ttsRows: 1,
 			gameRecords: 3,
+			checkins: 12,
 			birthdayOptIns: 1,
 			giveawayEntries: 2
 		});

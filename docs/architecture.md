@@ -542,7 +542,8 @@ During rolling updates the new process retries identify until a shard slot frees
 | | `Playlist` / `PlaylistTrack` | Custom playlists — bot, dashboard |
 | | `UserEqPreset` | Saved per-user audio filter/EQ presets — dashboard (`GET`/`POST`/`DELETE`) |
 | User | `User` · `UserToken` | Users · dashboard Discord OAuth tokens (AES-256-GCM encrypted) |
-| | `GameRecord` | Game records, attendance streaks — bot |
+| | `GameRecord` | Game records — bot |
+| | `Checkin` | Daily check-ins per server and member — bot |
 | | `TtsUserSetting` | Chat TTS user settings (per-guild opt-in, voice preset) — bot, dashboard |
 | | `TtsPronunciation` | Per-guild TTS pronunciation dictionary (term → reading) — bot (`features/tts/application/ttsPronunciation.ts`) |
 | AI | `ChannelChatHistory` · `UserMemory` | Channel chat history · user long/short-term memory (tidied nightly by data-api) — bot, data-api |

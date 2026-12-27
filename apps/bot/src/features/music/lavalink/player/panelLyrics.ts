@@ -4,7 +4,7 @@ import type { AppLogger } from '../../../../lib/appLogger.ts';
 import { KeyedTimers } from '../../../../lib/keyedTimers.ts';
 import type { Stoppable } from '../../../../lib/lifecycle.ts';
 import { isLyricsNotFound, type DataApiClient, type LyricsResult } from '../../../../services/dataApiClient.ts';
-import { LIVE_LEAD_MS, parseLiveLines } from '../../discord/utils/liveLyrics.ts';
+import { LIVE_LEAD_MS, liveLinesOf } from '../../discord/utils/liveLyrics.ts';
 import { isTtsClip } from '../requester.ts';
 import type { CustomPlayer } from './customPlayer.ts';
 import { buildLyricCues, cueIndexAt, lyricFrame, type LyricCue, type LyricSlot, type PanelLyricFrame } from './lyricCues.ts';
@@ -49,7 +49,7 @@ function lyricTrackOf(player: CustomPlayer): Track | null {
 const trackKey = (track: Track) => `${track.info.identifier}|${track.info.uri ?? ''}`;
 
 /** 원곡과 속도가 다르면 가사 시각이 맞지 않아요. */
-const changesSpeed = (player: CustomPlayer) =>
+export const changesSpeed = (player: Pick<CustomPlayer, 'filterState'>) =>
 	player.filterState?.toggles.some((toggle) => toggle === 'nightcore' || toggle === 'vaporwave') ?? false;
 
 /** 고정 패널에 보여줄 가사를 받아서 들고 있어요. 메시지는 고칠 수 없고, 고치는 일은 PlayerNotifier만 해요. */
@@ -212,8 +212,7 @@ export class PanelLyrics implements Stoppable {
 	}
 
 	private accept(entry: TrackLyrics, result: LyricsResult | undefined): void {
-		// 길이가 어긋난 가사는 줄이 밀려서 보여주지 않아요.
-		const lines = result?.timing === 'exact' ? parseLiveLines(result.syncedLyrics) : null;
+		const lines = liveLinesOf(result);
 		if (!lines) {
 			this.settleMissing(entry);
 			return;

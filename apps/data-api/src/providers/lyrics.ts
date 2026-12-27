@@ -5,7 +5,7 @@ import { splitNames } from '@sirubot/utils/trackNames';
 import type { LyricsResult } from './types.ts';
 import { fetchNeteaseLyrics } from './neteaseLyrics.ts';
 import { matchTrack, versionTags, type LyricsTiming, type WantedTrack } from './lyricsMatch.ts';
-import { fetchLyricsJson, LyricsNotFoundError, withTiming } from './lyricsShared.ts';
+import { fetchLyricsJson, LyricsNotFoundError, timingOf, withTiming } from './lyricsShared.ts';
 
 const LRCLIB_API = 'https://lrclib.net/api';
 const HEADERS = { 'User-Agent': 'SiruBOT/1.0' };
@@ -140,7 +140,7 @@ function pickBestCandidate(candidates: LrclibTrack[], wanted: WantedTrack): { tr
 			artist: track.artistName ?? '',
 			durationMs: (track.duration ?? 0) * 1000
 		});
-		return timing ? [{ track, timing }] : [];
+		return timing ? [{ track, timing: timingOf(timing, track.syncedLyrics, wanted.durationMs) }] : [];
 	});
 	return matching.sort((a, b) => score(b) - score(a) || delta(a.track) - delta(b.track))[0] ?? null;
 }
@@ -188,8 +188,9 @@ async function fetchLrclibSearch(wanted: WantedTrack, signal?: AbortSignal): Pro
 /** 요청이 몰리면 429를 주는 곳이라 두 주소에 동시에 묻지 않아요. */
 export async function fetchLrclibLyrics(wanted: WantedTrack, signal?: AbortSignal): Promise<LyricsResult | null> {
 	const exact = await fetchLrclibExact(wanted, signal);
-	if (exact?.syncedLyrics) return exact;
-	return (await fetchLrclibSearch(wanted, signal)) ?? exact;
+	if (exact?.syncedLyrics && exact.timing === 'exact') return exact;
+	const searched = await fetchLrclibSearch(wanted, signal);
+	return searched?.syncedLyrics || !exact?.syncedLyrics ? (searched ?? exact) : exact;
 }
 
 /** 사용자가 직접 검색했을 때만 써요. 같은 곡인지 확인하지 않아요. */
