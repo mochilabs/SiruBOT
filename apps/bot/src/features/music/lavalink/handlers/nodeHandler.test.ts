@@ -54,7 +54,7 @@ describe('estimatePosition (crash-restore freshness)', () => {
 		expect(handler.sessionRestore.estimatePosition(saved, 0)).toBe(60_000);
 	});
 
-	it('stops counting at the resume timeout however long the bot was away', () => {
+	it('stops counting once Discord would have dropped the voice, however long the bot was away', () => {
 		const handler = makeHandler();
 		const sevenHoursAgo = NOW - 7 * 60 * 60 * 1000;
 		const saved = { position: 60_000, lastPosition: 60_000, lastPositionChange: sevenHoursAgo, savedAt: sevenHoursAgo };
@@ -213,7 +213,7 @@ describe('handleReadyOp (ready op → 엔진 위임)', () => {
 		await vi.advanceTimersByTimeAsync(0);
 
 		expect(saveNodeSession).toHaveBeenCalledWith(node);
-		expect(updateSession).toHaveBeenCalledWith(true, 90);
+		expect(updateSession).toHaveBeenCalledWith(true, 300);
 		expect(restoreFreshSession).toHaveBeenCalledWith(node);
 		expect(engine.restoreTimers.size).toBe(0);
 	});
@@ -451,7 +451,7 @@ describe('restoreFreshSession (샤드 소유 필터 · 병렬 복구)', () => {
 		handler.sessionRestore.restoreFreshGuild = restoreFreshGuild;
 		Object.assign(container, {
 			shardInfo: { shardIds: [0], shardCount: 2 },
-			client: { guilds: { cache: new Map([[SHARD0_GUILD, {}]]) } },
+			client: { guilds: { cache: new Map([[SHARD0_GUILD, { available: true }]]) } },
 			redisStore: { getPlayerSaver: () => ({ listGuildIds: async () => [SHARD0_GUILD, SHARD1_GUILD] }) }
 		});
 
@@ -469,7 +469,7 @@ describe('restoreFreshSession (샤드 소유 필터 · 병렬 복구)', () => {
 		handler.sessionRestore.restoreFreshGuild = restoreFreshGuild;
 		Object.assign(container, {
 			shardInfo: undefined,
-			client: { guilds: { cache: new Map([[SHARD0_GUILD, {}]]) } },
+			client: { guilds: { cache: new Map([[SHARD0_GUILD, { available: true }]]) } },
 			redisStore: { getPlayerSaver: () => ({ listGuildIds: async () => [SHARD0_GUILD, SHARD1_GUILD] }) }
 		});
 
