@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { Prisma } from "@sirubot/prisma";
-import { mergeSecurityMessages, readSecuritySettings, securityPatchSchema } from "@sirubot/utils/security";
+import { mergeSecurityMessages, readSecuritySettings, securityPatchSchema, securityProblem, VERIFY_SERVER_PICTURE } from "@sirubot/utils/security";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
 import { rejectForeignChannel } from "@/lib/data-api/channel-ownership";
@@ -22,16 +22,24 @@ export const PUT = createGuildApiHandler({
 	key: "security-put",
 	schema: securityPatchSchema,
 	handler: async ({ guildId, data }) => {
-		const { messages, ...fields } = data;
+		const { messages, gatePage, ...fields } = data;
 		const rejected = await rejectForeignChannel(guildId, fields.alertChannelId);
 		if (rejected) return rejected;
 		const current = readSecuritySettings(await db.securitySettings.findUnique({ where: { guildId } }));
-		if (fields.alertChannelId && fields.alertChannelId === current.trapChannelId) {
-			return NextResponse.json({ error: "함정 채널은 알림 채널로 쓸 수 없어요." }, { status: 400 });
+		const problem = securityProblem({ ...current, ...fields });
+		if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+		// The page shows the pictures to strangers, so they have to be ones this server uploaded.
+		const urls = [...new Set([gatePage?.imageUrl, gatePage?.backgroundUrl])].filter((url) => url && url !== VERIFY_SERVER_PICTURE) as string[];
+		if (urls.length > 0) {
+			const owned = await db.guildAsset.findMany({ where: { guildId, url: { in: urls } }, select: { url: true } });
+			if (urls.some((url) => !owned.some((asset) => asset.url === url))) {
+				return NextResponse.json({ error: "이 서버의 에셋 보관함에 있는 이미지만 쓸 수 있어요." }, { status: 400 });
+			}
 		}
 
 		const update = {
 			...fields,
+			...(gatePage ? { gatePage: gatePage as Prisma.InputJsonValue } : {}),
 			...(messages ? { messages: mergeSecurityMessages(current.messages, messages) as Prisma.InputJsonValue } : {}),
 		};
 		await db.guild.upsert({ where: { id: guildId }, create: { id: guildId }, update: {} });
@@ -39,8 +47,9 @@ export const PUT = createGuildApiHandler({
 
 		const warn = (error: unknown) => console.warn(`Failed to notify security settings change (guild ${guildId}):`, error);
 		notifyGuildSettingsChanged(guildId).catch(warn);
-		// The warning in the trap channel shows the action and may be rewritten, so the bot edits it.
-		if (current.trapChannelId && (fields.trapAction || messages?.trapWarning !== undefined)) {
+		// These messages are already posted, so the bot edits them.
+		const warningChanged = current.trapChannelId && (fields.trapAction || messages?.trapWarning !== undefined);
+		if (warningChanged || (current.gateChannelId && messages?.gate !== undefined)) {
 			requestSecurity({ guildId, op: "sync" }).catch(warn);
 		}
 		return NextResponse.json(readSecuritySettings(row));

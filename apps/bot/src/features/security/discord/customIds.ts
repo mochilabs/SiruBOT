@@ -10,7 +10,26 @@ export const securityId = defineCustomId({
 	actions: { evidence: incident, release: incident, ban: incident, banYes: incident, banNo: {} }
 });
 
-export const SECURITY_PAGES = ['home', 'spam', 'trap', 'trapOff', 'messages'] as const;
+const member = { userId: field.snowflake() };
+
+/** What new members press, and staff under a review request. */
+export const verifyId = defineCustomId({
+	namespace: 'verify',
+	version: 1,
+	actions: {
+		start: {},
+		answer: {},
+		form: {},
+		help: {},
+		approve: member,
+		kick: member,
+		kickYes: { ...member, messageId: field.snowflake() },
+		kickNo: {}
+	}
+});
+export const VERIFY_ANSWER_FIELD = 'answer';
+
+export const SECURITY_PAGES = ['home', 'gate', 'gateOff', 'spam', 'trap', 'trapOff', 'messages'] as const;
 export type SecurityPage = (typeof SECURITY_PAGES)[number];
 
 const messageKey = { key: field.oneOf(SECURITY_MESSAGE_KEYS) };
@@ -30,6 +49,13 @@ export const securitySettingsId = defineCustomId({
 		trapAction: {},
 		trapRepost: {},
 		trapDisable: {},
+		gateChannel: { roleId: field.nullable(field.snowflake()) },
+		gateRole: { channelId: field.nullable(field.snowflake()) },
+		gatePost: { channelId: field.snowflake(), roleId: field.snowflake() },
+		gateRepost: {},
+		gateMethod: {},
+		gateMinDays: {},
+		gateDisable: {},
 		message: {},
 		messageEdit: messageKey,
 		messageReset: messageKey,
@@ -37,4 +63,4 @@ export const securitySettingsId = defineCustomId({
 	}
 });
 
-export const MESSAGE_FIELDS = { text: 'text', color: 'color' } as const;
+export const MESSAGE_FIELDS = { text: 'text', color: 'color', button: 'button' } as const;

@@ -3,12 +3,14 @@
 import { useRef, useState } from "react";
 import {
 	renderSecurityText,
-	SECURITY_MESSAGE_KEYS,
 	SECURITY_MESSAGE_MAX_LENGTH,
 	SECURITY_MESSAGES,
 	SECURITY_VARIABLES,
 	type SecurityMessage,
 	type SecurityMessageKey,
+	SPAM_MESSAGE_KEYS,
+	TRAP_MESSAGE_KEYS,
+	VERIFY_MESSAGE_KEYS,
 } from "@sirubot/utils/security";
 import { RotateCcw } from "lucide-react";
 
@@ -16,13 +18,20 @@ import { DiscordText } from "@/components/discord/discord-text";
 import { MessageBuilder } from "@/components/discord/message-builder";
 import { Field } from "@/components/primitives/field";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
 const WARN_ACCENT = "#f56565";
 const BOT_ACCENT = "#ff85c0";
 const WARN_KEYS: readonly SecurityMessageKey[] = ["spamAlert", "trapWarning", "trapAlert"];
-const DM_KEYS: readonly SecurityMessageKey[] = ["spamDm", "trapDm"];
+const DM_KEYS: readonly SecurityMessageKey[] = ["spamDm", "trapDm", "reviewDm"];
+const GROUPS: readonly { label: string; keys: readonly SecurityMessageKey[] }[] = [
+	{ label: "새 멤버 인증", keys: VERIFY_MESSAGE_KEYS },
+	{ label: "도배 차단", keys: SPAM_MESSAGE_KEYS },
+	{ label: "허니팟", keys: TRAP_MESSAGE_KEYS },
+];
+const NEVER_ASKS = "시루봇은 비밀번호나 QR 코드를 묻지 않아요";
 
 export type SecurityMessageForm = Record<SecurityMessageKey, SecurityMessage | null>;
 
@@ -35,7 +44,7 @@ export function SecurityMessageEditor({
 	disabled: boolean;
 	onChange: (key: SecurityMessageKey, message: SecurityMessage | null) => void;
 }) {
-	const [key, setKey] = useState<SecurityMessageKey>("trapWarning");
+	const [key, setKey] = useState<SecurityMessageKey>("gate");
 	const textRef = useRef<HTMLTextAreaElement>(null);
 	const def = SECURITY_MESSAGES[key];
 	const message = value[key] ?? { text: def.text, accentColor: null };
@@ -60,11 +69,16 @@ export function SecurityMessageEditor({
 						<SelectValue>{(item: SecurityMessageKey) => SECURITY_MESSAGES[item].label}</SelectValue>
 					</SelectTrigger>
 					<SelectContent>
-						{SECURITY_MESSAGE_KEYS.map((item) => (
-							<SelectItem key={item} value={item}>
-								{SECURITY_MESSAGES[item].label}
-								{value[item] !== null && <span className="text-xs text-muted-foreground">직접 씀</span>}
-							</SelectItem>
+						{GROUPS.map((group) => (
+							<SelectGroup key={group.label}>
+								<SelectLabel>{group.label}</SelectLabel>
+								{group.keys.map((item) => (
+									<SelectItem key={item} value={item}>
+										{SECURITY_MESSAGES[item].label}
+										{value[item] !== null && <span className="text-xs text-muted-foreground">직접 씀</span>}
+									</SelectItem>
+								))}
+							</SelectGroup>
 						))}
 					</SelectContent>
 				</Select>
@@ -77,6 +91,7 @@ export function SecurityMessageEditor({
 				allowLayout={false}
 				disabled={disabled}
 				fields={
+					<>
 					<Field
 						label="글"
 						description={`${message.text.length}/${SECURITY_MESSAGE_MAX_LENGTH}자`}
@@ -116,12 +131,32 @@ export function SecurityMessageEditor({
 							</>
 						)}
 					</Field>
+					{def.button && (
+						<Field label="버튼 글자" description="비우면 기본 글자를 써요.">
+							{({ id, describedBy }) => (
+								<Input
+									id={id}
+									aria-describedby={describedBy}
+									value={message.buttonLabel ?? ""}
+									placeholder={def.button}
+									maxLength={40}
+									disabled={disabled}
+									onChange={(event) => update({ buttonLabel: event.target.value || null })}
+								/>
+							)}
+						</Field>
+					)}
+					</>
 				}
 				preview={
 					<>
 						<DiscordText>{renderSecurityText(message.text, def.sample)}</DiscordText>
 						{DM_KEYS.includes(key) && value[key] !== null && (
-							<DiscordText>-# 새벽 게임 길드 서버 운영진이 쓴 안내예요. 시루봇은 비밀번호나 QR 코드를 묻지 않아요</DiscordText>
+							<DiscordText>{`-# 새벽 게임 길드 서버 운영진이 쓴 안내예요. ${NEVER_ASKS}`}</DiscordText>
+						)}
+						{key === "gate" && <DiscordText>{`-# ${NEVER_ASKS}`}</DiscordText>}
+						{def.button && (
+							<span className="self-start rounded-control bg-discord-primary px-3 py-1.5 text-sm font-medium text-white">{message.buttonLabel || def.button}</span>
 						)}
 					</>
 				}

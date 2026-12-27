@@ -148,7 +148,7 @@ const FEATURE_SWITCHES: Partial<Record<FeatureKey, FeatureSwitchDef>> = {
 	},
 	security: {
 		label: "보안",
-		isOn: (f) => (f.security ? f.security.spam || f.security.invites || f.security.trap : null),
+		isOn: (f) => (f.security ? f.security.verify || f.security.spam || f.security.invites || f.security.trap : null),
 	},
 	ai: chatScopeSwitch("ai", "AI 채팅"),
 	ticket: {

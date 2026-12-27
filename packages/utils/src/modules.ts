@@ -138,7 +138,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'shield',
 		description: '서버 설정(믹서, AI 채팅, 채팅 유틸 포함), 메시지 청소',
 		commands: ['settings', 'purge'],
-		componentNamespaces: ['settings', 'security', 'security-settings', 'confirm', 'retry', 'reopen', 'developer'],
+		componentNamespaces: ['settings', 'security', 'security-settings', 'verify', 'confirm', 'retry', 'reopen', 'developer'],
 		messageFeatures: [{ id: 'security', summary: '도배하거나 함정 채널에 글을 쓴 계정을 막아요' }],
 		toggleable: false
 	}

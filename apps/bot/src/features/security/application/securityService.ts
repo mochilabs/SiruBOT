@@ -6,6 +6,7 @@ import {
 	mergeSecurityMessages,
 	readSecuritySettings,
 	SECURITY_EVIDENCE_DAYS,
+	securityProblem,
 	SPAM_LIMITS,
 	SPAM_WINDOW_MS,
 	TRAP_SWEEP_MS,
@@ -30,7 +31,7 @@ const INVITE_LOOKUP_MAX = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type SecurityKind = 'spam' | 'trap';
-export type SecurityPermission = 'manageMessages' | 'timeout' | 'kick' | 'ban' | 'manageChannels';
+export type SecurityPermission = 'manageMessages' | 'timeout' | 'kick' | 'ban' | 'manageChannels' | 'manageRoles';
 
 export interface SecurityMessageIn {
 	guildId: string;
@@ -55,6 +56,7 @@ export type Evidence = Omit<DeletedMessage, 'messageId'>;
 
 export interface SecurityDiscordPort {
 	guildName(guildId: string): string;
+	guild(guildId: string): { banner: string | null; splash: string | null };
 	/** Deletes what the member wrote since then, in every channel. */
 	sweep(guildId: string, userId: string, since: number): Promise<DeletedMessage[]>;
 	deleteMessage(channelId: string, messageId: string): Promise<void>;
@@ -69,6 +71,10 @@ export interface SecurityDiscordPort {
 	inviteGuildId(guildId: string, code: string): Promise<string | null | undefined>;
 	/** Why the channel cannot be the trap, in Korean, or null when it can. */
 	trapChannelProblem(guildId: string, channelId: string): Promise<string | null>;
+	/** Why the bot cannot post in the channel, in Korean. */
+	postProblem(guildId: string, channelId: string): Promise<string | null>;
+	/** Why members cannot be given the role, in Korean. */
+	roleProblem(guildId: string, roleId: string): Promise<string | null>;
 	createTrapChannel(guildId: string): Promise<string>;
 	deleteChannel(guildId: string, channelId: string): Promise<void>;
 	permissionStatus(guildId: string, needed: readonly SecurityPermission[]): SecurityStatus;
@@ -97,6 +103,7 @@ export interface SecurityMessagePort {
 		action: SecurityAction;
 		message: SecurityMessage | undefined;
 	}): MessageCreateOptions;
+	gate(input: { guildName: string; roleId: string; message: SecurityMessage | undefined }): MessageCreateOptions;
 	trapWarning(input: { guildName: string; action: SecuritySettings['trapAction']; message: SecurityMessage | undefined }): MessageCreateOptions;
 }
 
@@ -105,6 +112,8 @@ export interface SecurityServiceDeps {
 	logger: AppLogger;
 	discord: SecurityDiscordPort;
 	messages: SecurityMessagePort;
+	/** True when the dashboard has no Turnstile keys, so only the image can be used. */
+	turnstileMissing: () => Promise<boolean>;
 	recordUsage?: (guildId: string) => void;
 	wait?: (ms: number) => Promise<void>;
 }
@@ -127,6 +136,7 @@ export function neededPermissions(settings: SecuritySettings): SecurityPermissio
 	if (settings.inviteFilter || settings.spamLevel !== 'off' || settings.trapChannelId) needed.add('manageMessages');
 	if (settings.spamLevel !== 'off') needed.add(PUNISH_PERMISSION[settings.spamAction]);
 	if (settings.trapChannelId) needed.add(PUNISH_PERMISSION[settings.trapAction]);
+	if (settings.gateChannelId) needed.add('manageRoles');
 	return [...needed];
 }
 
@@ -167,28 +177,30 @@ export class SecurityService implements Stoppable {
 		return this.inTurn(guildId, async () => {
 			const current = await this.readFresh(guildId);
 			const { messages, ...fields } = patch;
-			if (fields.alertChannelId && fields.alertChannelId === current.trapChannelId) {
-				throw new AppError('invalid_input', '함정 채널은 알림 채널로 쓸 수 없어요.');
-			}
 			const next: SecuritySettings = { ...current, ...fields, messages: mergeSecurityMessages(current.messages, messages) };
+			const problem = securityProblem(next);
+			if (problem) throw new AppError('invalid_input', problem);
 			if (fields.spamLevel !== undefined || fields.spamAction || fields.inviteFilter || fields.trapAction) {
 				this.assertPermissions(guildId, neededPermissions(next));
 			}
 			await this.save(guildId, { ...fields, ...(messages ? { messages: next.messages } : {}) });
 			if (fields.trapAction || messages?.trapWarning !== undefined) await this.refreshWarning(guildId, next);
+			if (messages?.gate !== undefined) await this.refreshGate(guildId, next);
 			return next;
 		});
 	}
 
 	public status(settings: SecuritySettings, guildId: string): SecurityStatus {
-		return this.deps.discord.permissionStatus(guildId, neededPermissions(settings));
+		const { banner, splash } = this.deps.discord.guild(guildId);
+		return { ...this.deps.discord.permissionStatus(guildId, neededPermissions(settings)), guildImages: { banner, splash } };
 	}
 
-	/** After the dashboard saved: read again and bring the posted warning up to date. */
+	/** After the dashboard saved: read again and bring the posted messages up to date. */
 	public sync(guildId: string): Promise<SecurityStatus> {
 		return this.inTurn(guildId, async () => {
 			const settings = await this.readFresh(guildId);
 			await this.refreshWarning(guildId, settings);
+			await this.refreshGate(guildId, settings);
 			return this.status(settings, guildId);
 		});
 	}
@@ -202,10 +214,7 @@ export class SecurityService implements Stoppable {
 			const needed = neededPermissions({ ...current, trapChannelId: channelId ?? 'new' });
 			this.assertPermissions(guildId, channelId ? needed : [...needed, 'manageChannels']);
 			if (channelId) {
-				const problem =
-					channelId === current.alertChannelId
-						? '알림 채널은 함정으로 쓸 수 없어요.'
-						: await discord.trapChannelProblem(guildId, channelId);
+				const problem = securityProblem({ ...current, trapChannelId: channelId }) ?? (await discord.trapChannelProblem(guildId, channelId));
 				if (problem) throw new AppError('invalid_input', problem);
 			}
 			const trapChannelId = channelId ?? (await discord.createTrapChannel(guildId));
@@ -239,6 +248,55 @@ export class SecurityService implements Stoppable {
 			await this.save(guildId, { trapChannelId: null, trapMessageId: null });
 			await this.removeWarning(guildId, current);
 			return { ...current, trapChannelId: null, trapMessageId: null };
+		});
+	}
+
+	// --- verification message ---
+
+	/** Turns verification on, or moves its message or changes the role while it is on. */
+	public setGate(guildId: string, channelId: string, roleId: string): Promise<SecuritySettings> {
+		return this.inTurn(guildId, async () => {
+			const { discord } = this.deps;
+			const current = await this.readFresh(guildId);
+			const useImage = !current.gateChannelId && current.gateMethod === 'turnstile' && (await this.deps.turnstileMissing());
+			const next: SecuritySettings = {
+				...current,
+				gateChannelId: channelId,
+				gateRoleId: roleId,
+				gateMethod: useImage ? 'image' : current.gateMethod
+			};
+			this.assertPermissions(guildId, neededPermissions(next));
+			const problem = securityProblem(next) ?? (await discord.roleProblem(guildId, roleId)) ?? (await discord.postProblem(guildId, channelId));
+			if (problem) throw new AppError('invalid_input', problem);
+
+			const stays =
+				channelId === current.gateChannelId &&
+				current.gateMessageId !== null &&
+				(await discord.edit(guildId, channelId, current.gateMessageId, this.gate(guildId, next))) === 'ok';
+			const gateMessageId = stays ? current.gateMessageId : await this.postGate(guildId, next);
+			await this.save(guildId, { gateChannelId: channelId, gateRoleId: roleId, gateMethod: next.gateMethod, gateMessageId });
+			if (!stays) await this.removeGate(guildId, current);
+			return { ...next, gateMessageId };
+		});
+	}
+
+	public repostGate(guildId: string): Promise<SecuritySettings> {
+		return this.inTurn(guildId, async () => {
+			const current = await this.readFresh(guildId);
+			if (!current.gateChannelId) throw new AppError('conflict', '새 멤버 인증이 꺼져 있어요.');
+			const gateMessageId = await this.postGate(guildId, current);
+			await this.save(guildId, { gateMessageId });
+			await this.removeGate(guildId, current);
+			return { ...current, gateMessageId };
+		});
+	}
+
+	public disableGate(guildId: string): Promise<SecuritySettings> {
+		return this.inTurn(guildId, async () => {
+			const current = await this.readFresh(guildId);
+			await this.save(guildId, { gateChannelId: null, gateMessageId: null });
+			await this.removeGate(guildId, current);
+			return { ...current, gateChannelId: null, gateMessageId: null };
 		});
 	}
 
@@ -401,6 +459,32 @@ export class SecurityService implements Stoppable {
 		if (posted) await this.save(guildId, { trapMessageId: posted });
 	}
 
+	private gate(guildId: string, settings: SecuritySettings): MessageCreateOptions {
+		return this.deps.messages.gate({
+			guildName: this.deps.discord.guildName(guildId),
+			roleId: settings.gateRoleId!,
+			message: settings.messages.gate
+		});
+	}
+
+	private async postGate(guildId: string, settings: SecuritySettings): Promise<string> {
+		const messageId = await this.deps.discord.send(guildId, settings.gateChannelId!, this.gate(guildId, settings));
+		if (!messageId)
+			throw new AppError('unavailable', '인증 안내를 올리지 못했어요. 인증 채널이 있는지, 시루봇이 글을 쓸 수 있는지 확인해 주세요.');
+		return messageId;
+	}
+
+	private async refreshGate(guildId: string, settings: SecuritySettings): Promise<void> {
+		const { gateChannelId, gateMessageId } = settings;
+		if (!gateChannelId || !gateMessageId || !settings.gateRoleId) return;
+		if ((await this.deps.discord.edit(guildId, gateChannelId, gateMessageId, this.gate(guildId, settings))) !== 'gone') return;
+		await this.save(guildId, { gateMessageId: await this.postGate(guildId, settings) });
+	}
+
+	private async removeGate(guildId: string, settings: SecuritySettings): Promise<void> {
+		if (settings.gateChannelId && settings.gateMessageId) await this.deps.discord.remove(guildId, settings.gateChannelId, settings.gateMessageId);
+	}
+
 	private async removeWarning(guildId: string, settings: SecuritySettings): Promise<void> {
 		if (settings.trapChannelId && settings.trapMessageId) await this.deps.discord.remove(guildId, settings.trapChannelId, settings.trapMessageId);
 	}
@@ -411,8 +495,12 @@ export class SecurityService implements Stoppable {
 	}
 
 	private async save(guildId: string, data: Partial<SecuritySettings>): Promise<void> {
-		const { messages, ...fields } = data;
-		const row = { ...fields, ...(messages ? { messages: messages as Prisma.InputJsonValue } : {}) };
+		const { messages, gatePage, ...fields } = data;
+		const row = {
+			...fields,
+			...(gatePage ? { gatePage: gatePage as Prisma.InputJsonValue } : {}),
+			...(messages ? { messages: messages as Prisma.InputJsonValue } : {})
+		};
 		await this.deps.db.guild.createMany({ data: [{ id: guildId }], skipDuplicates: true });
 		await this.deps.db.securitySettings.upsert({ where: { guildId }, create: { guildId, ...row }, update: row });
 		this.invalidate(guildId);

@@ -136,7 +136,7 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 		}),
 		db.securitySettings.findUnique({
 			where: { guildId },
-			select: { spamLevel: true, inviteFilter: true, trapChannelId: true },
+			select: { spamLevel: true, inviteFilter: true, trapChannelId: true, gateChannelId: true },
 		}),
 		getBirthdaySettings(guildId),
 		db.rolePanel.count({ where: { guildId } }),
@@ -242,6 +242,7 @@ export async function buildServerSummary(guildId: string): Promise<ServerSummary
 						spam: (securityRes.value?.spamLevel ?? "off") !== "off",
 						invites: securityRes.value?.inviteFilter ?? false,
 						trap: Boolean(securityRes.value?.trapChannelId),
+						verify: Boolean(securityRes.value?.gateChannelId),
 					}
 				: null,
 			jtc: hasGuild

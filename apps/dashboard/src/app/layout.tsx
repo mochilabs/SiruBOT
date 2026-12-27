@@ -8,6 +8,7 @@ import { GlobalCommandPalette } from "@/components/overlay/global-command-palett
 import { MiniPlayer } from "@/components/player/mini-player";
 import { Providers } from "@/components/Providers";
 import { ScrollToTop } from "@/components/scroll-to-top";
+import { SiteChrome } from "@/components/site-chrome";
 import { SIRU_ASSETS } from "@/lib/brand-assets";
 import { OG_IMAGES, SITE_DESCRIPTION, SITE_TITLE, socialMetadata } from "@/lib/site-metadata";
 
@@ -76,14 +77,18 @@ export default function RootLayout({
 			<body>
 				<Providers>
 				<div className="min-h-svh flex flex-col relative overflow-x-clip">
-					<Navbar />
+					<SiteChrome>
+						<Navbar />
+					</SiteChrome>
 						<div className="flex-1 relative z-10">
 							{children}
 						</div>
-						<Footer />
-						<ScrollToTop />
-						<GlobalCommandPalette />
-						<MiniPlayer />
+						<SiteChrome>
+							<Footer />
+							<ScrollToTop />
+							<GlobalCommandPalette />
+							<MiniPlayer />
+						</SiteChrome>
 					</div>
 				</Providers>
 			</body>

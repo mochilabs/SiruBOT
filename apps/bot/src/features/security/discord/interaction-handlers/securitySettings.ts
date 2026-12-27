@@ -1,15 +1,28 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { SECURITY_MESSAGE_KEYS, SECURITY_MESSAGES, SPAM_ACTIONS, SPAM_LEVELS, TRAP_ACTIONS } from '@sirubot/utils/security';
-import type { ButtonInteraction, ChannelSelectMenuInteraction, StringSelectMenuInteraction } from 'discord.js';
+import {
+	SECURITY_MESSAGE_KEYS,
+	SECURITY_MESSAGES,
+	SPAM_ACTIONS,
+	SPAM_LEVELS,
+	TRAP_ACTIONS,
+	VERIFY_METHODS,
+	VERIFY_MIN_DAYS
+} from '@sirubot/utils/security';
+import type { ButtonInteraction, ChannelSelectMenuInteraction, RoleSelectMenuInteraction, StringSelectMenuInteraction } from 'discord.js';
 import { assertCanManageGuild } from '../../../../lib/manageGuild.ts';
 import { settingsPageOf } from '../../../music/index.ts';
 import { securitySettingsId } from '../customIds.ts';
 import { showSecurity, type SecurityChange } from '../settingsScreen.ts';
 import { messageModal, trapPickView } from '../views/securitySettings.ts';
 
-type SettingsInteraction = ButtonInteraction<'cached'> | ChannelSelectMenuInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
+type AnyInteraction = ButtonInteraction | ChannelSelectMenuInteraction | RoleSelectMenuInteraction | StringSelectMenuInteraction;
+type SettingsInteraction =
+	| ButtonInteraction<'cached'>
+	| RoleSelectMenuInteraction<'cached'>
+	| ChannelSelectMenuInteraction<'cached'>
+	| StringSelectMenuInteraction<'cached'>;
 type Step = NonNullable<ReturnType<typeof securitySettingsId.decode>>;
 
 const pick = <const V extends readonly string[]>(values: V, value: string | undefined): V[number] | undefined =>
@@ -17,7 +30,7 @@ const pick = <const V extends readonly string[]>(values: V, value: string | unde
 
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.MessageComponent })
 export class SecuritySettingsHandler extends InteractionHandler {
-	public override parse(interaction: ButtonInteraction | ChannelSelectMenuInteraction | StringSelectMenuInteraction) {
+	public override parse(interaction: AnyInteraction) {
 		if (!interaction.inCachedGuild()) return this.none();
 		if (interaction.isStringSelectMenu() && settingsPageOf(interaction.customId, interaction.values) === 'security') {
 			return this.some<Step>({ action: 'page', page: 'home' });
@@ -55,6 +68,28 @@ export class SecuritySettingsHandler extends InteractionHandler {
 				return { page: step.page };
 			case 'alertChannel':
 				return { page: 'home', apply: () => securityService.update(guildId, { alertChannelId: value ?? null }) };
+			case 'gateChannel':
+				return this.gateChange(guildId, value ?? null, step.roleId);
+			case 'gateRole':
+				return this.gateChange(guildId, step.channelId, value ?? null);
+			case 'gatePost':
+				return {
+					page: 'gate',
+					picked: step,
+					apply: () => securityService.setGate(guildId, step.channelId, step.roleId),
+					done: `${emoji('success')} 새 멤버 인증을 켰어요.`
+				};
+			case 'gateRepost':
+				return { page: 'gate', apply: () => securityService.repostGate(guildId), done: `${emoji('success')} 안내를 새로 올렸어요.` };
+			case 'gateMethod':
+				return { page: 'gate', apply: () => securityService.update(guildId, { gateMethod: pick(VERIFY_METHODS, value) }) };
+			case 'gateMinDays':
+				return {
+					page: 'gate',
+					apply: () => securityService.update(guildId, { gateMinDays: VERIFY_MIN_DAYS.find((days) => String(days) === value) })
+				};
+			case 'gateDisable':
+				return { page: 'gate', apply: () => securityService.disableGate(guildId), done: `${emoji('success')} 새 멤버 인증을 껐어요.` };
 			case 'spamLevel':
 				return { page: 'spam', apply: () => securityService.update(guildId, { spamLevel: pick(SPAM_LEVELS, value) }) };
 			case 'spamAction':
@@ -83,5 +118,18 @@ export class SecuritySettingsHandler extends InteractionHandler {
 			default:
 				return { page: 'home' };
 		}
+	}
+
+	/** While verification is off a pick is only shown; while it is on, it moves the message or changes the role at once. */
+	private gateChange(guildId: string, channelId: string | null, roleId: string | null): SecurityChange {
+		const { securityService } = this.container;
+		return {
+			page: 'gate',
+			picked: { channelId, roleId },
+			apply: async () => {
+				const current = await securityService.getSettings(guildId);
+				return current.gateChannelId && channelId && roleId ? securityService.setGate(guildId, channelId, roleId) : current;
+			}
+		};
 	}
 }

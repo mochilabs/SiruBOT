@@ -2,6 +2,14 @@ export function discordGuildIconUrl(guildId: string, iconHash: string, size = 12
 	return `https://cdn.discordapp.com/icons/${guildId}/${iconHash}.webp?size=${size}`;
 }
 
+const pictureUrl = (kind: "banners" | "splashes", guildId: string, hash: string): string =>
+	`https://cdn.discordapp.com/${kind}/${guildId}/${hash}.webp?size=1024`;
+
+export const discordGuildBannerUrl = (guildId: string, hash: string): string => pictureUrl("banners", guildId, hash);
+
+/** The invite background. */
+export const discordGuildSplashUrl = (guildId: string, hash: string): string => pictureUrl("splashes", guildId, hash);
+
 export function discordAvatarUrl(url: string, size = 64): string {
 	let parsed: URL;
 	try {

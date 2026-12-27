@@ -99,6 +99,7 @@ model Guild {
   securitySettings  SecuritySettings?
   securityIncidents SecurityIncident[]
   checkins      Checkin[]
+  verifySessions    VerifySession[]
 }
 
 model CustomCommand {
@@ -580,6 +581,16 @@ model SecuritySettings {
   trapMessageId  String?
   // "timeout" | "kick" | "ban"
   trapAction     String   @default("kick")
+  // The verification message is posted while gateChannelId is set.
+  gateChannelId  String?
+  gateMessageId  String?
+  gateRoleId     String?
+  // "turnstile" | "image"
+  gateMethod     String   @default("turnstile")
+  // Newer accounts go to staff. 0 | 7 | 30
+  gateMinDays    Int      @default(0)
+  // Texts, color and picture of the web page, only what the server changed.
+  gatePage       Json     @default("{}")
   // Only the messages the server rewrote, by SecurityMessageKey (@sirubot/utils/security).
   messages       Json     @default("{}")
   createdAt      DateTime @default(now())
@@ -603,6 +614,26 @@ model SecurityIncident {
   @@index([guildId])
   @@index([userId])
   @@index([createdAt])
+}
+
+// One link to the web verification page: 10 minutes, one use.
+model VerifySession {
+  // SHA-256 of the token in the link.
+  id        String    @id
+  guildId   String
+  guild     Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  userId    String
+  guildName String
+  guildIcon String?
+  guildBanner String?
+  guildSplash String?
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([guildId, userId])
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model BirthdaySettings {

@@ -37,7 +37,7 @@ export const serverSummarySchema = z.object({
 			})
 			.nullable(),
 		starboard: z.object({ channelId: id.nullable(), emoji: z.string(), threshold: z.number().int() }).nullable(),
-		security: z.object({ spam: z.boolean(), invites: z.boolean(), trap: z.boolean() }).nullable(),
+		security: z.object({ spam: z.boolean(), invites: z.boolean(), trap: z.boolean(), verify: z.boolean() }).nullable(),
 		jtc: z.object({ enabled: z.boolean(), markerChannelId: id.nullable() }).nullable(),
 		counting: z.object({ enabled: z.boolean(), channelId: id.nullable() }).nullable(),
 		customCommands: z.object({ count: z.number().int() }).nullable(),

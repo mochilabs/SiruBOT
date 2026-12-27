@@ -25,6 +25,7 @@ export type RetentionDb = Pick<
 	| 'socialSubscription'
 	| 'guildLifecycle'
 	| 'securityIncident'
+	| 'verifySession'
 >;
 
 export interface GuildPurgeDeps {
@@ -101,6 +102,8 @@ export async function runDataRetention(db: RetentionDb, deps: GuildPurgeDeps, no
 
 	const incidentCutoff = new Date(now.getTime() - SECURITY_EVIDENCE_DAYS * DAY_MS);
 	const incidents = await db.securityIncident.deleteMany({ where: { createdAt: { lt: incidentCutoff } } });
+
+	await db.verifySession.deleteMany({ where: { expiresAt: { lt: now } } });
 
 	return { purgedGuilds, failedGuilds, chatHistoryRows: chat.count, securityIncidents: incidents.count };
 }

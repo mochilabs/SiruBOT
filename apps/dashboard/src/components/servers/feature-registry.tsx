@@ -89,7 +89,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "security",
 		label: "보안",
-		description: "도배와 스팸 계정을 막고, 그때 보내는 메시지를 꾸며요.",
+		description: "새 멤버를 확인하고, 도배와 스팸 계정을 막아요.",
 		icon: ShieldCheck,
 		group: "general",
 	},
