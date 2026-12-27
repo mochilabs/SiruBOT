@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { type VerifyPage, verifyPageText } from "@sirubot/utils/security";
-import { CircleCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { TURNSTILE_ACTION } from "@/lib/turnstile";
 
-import { accentStyle, BackToServer, NOT_ME_LABEL, type VerifyAccount, VerifyMemberRow, VerifyTexts } from "./verify-card";
+import { AfterBurst, SuccessBurst } from "./success-burst";
+import { accentStyle, BackToServer, NOT_ME_LABEL, VERIFY_DEFAULT_ACCENT, type VerifyAccount, VerifyMemberRow, VerifyTexts } from "./verify-card";
 
 const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
@@ -114,11 +114,18 @@ export function VerifyClient({ token, siteKey, page, guildId, guildName, account
 		case "done":
 			return (
 				<>
-					<div role="status" className="flex flex-col items-center gap-3">
-						<CircleCheck size={40} aria-hidden className="text-success" />
-						<VerifyTexts title={text("doneTitle")} description={text("doneDescription")} />
+					<div role="status" className="flex flex-col items-center gap-4">
+						<SuccessBurst accent={page.accentColor ?? VERIFY_DEFAULT_ACCENT} />
+						<AfterBurst order={0}>
+							<VerifyTexts title={text("doneTitle")} description={text("doneDescription")} />
+						</AfterBurst>
 					</div>
-					<BackToServer guildId={guildId} page={page} />
+					<AfterBurst order={1} className="w-full">
+						<BackToServer guildId={guildId} page={page} />
+					</AfterBurst>
+					<AfterBurst order={2}>
+						<AutoClose />
+					</AfterBurst>
 				</>
 			);
 		case "account":
@@ -141,6 +148,45 @@ export function VerifyClient({ token, siteKey, page, guildId, guildName, account
 				</>
 			);
 	}
+}
+
+const CLOSE_AFTER_MS = 10_000;
+/** A closed page never gets here, so being here means that the browser refused. */
+const REFUSED_AFTER_MS = 500;
+
+/** Browsers let a page close itself only when it is the first one in its tab, as links from Discord usually are. */
+function AutoClose() {
+	const [left, setLeft] = useState(CLOSE_AFTER_MS / 1000);
+	const [state, setState] = useState<"counting" | "stopped" | "refused">("counting");
+
+	useEffect(() => {
+		if (state !== "counting") return;
+		const closesAt = Date.now() + CLOSE_AFTER_MS;
+		let refused: ReturnType<typeof setTimeout> | undefined;
+		const timer = setInterval(() => {
+			const seconds = Math.max(0, Math.ceil((closesAt - Date.now()) / 1000));
+			setLeft(seconds);
+			if (seconds > 0) return;
+			clearInterval(timer);
+			window.close();
+			refused = setTimeout(() => setState("refused"), REFUSED_AFTER_MS);
+		}, 250);
+		return () => {
+			clearInterval(timer);
+			clearTimeout(refused);
+		};
+	}, [state]);
+
+	if (state === "stopped") return null;
+	if (state === "refused") return <p className="text-xs text-muted-foreground">이제 이 창을 닫아도 돼요.</p>;
+	return (
+		<p className="flex items-center gap-1 text-xs text-muted-foreground">
+			<span className="tabular-nums">{left}초 뒤에 이 창이 닫혀요.</span>
+			<Button variant="link" size="xs" className="pointer-coarse:min-h-11" onClick={() => setState("stopped")}>
+				닫지 않기
+			</Button>
+		</p>
+	);
 }
 
 /** Answers once: Cloudflare accepts each answer a single time, and the window may pass again by itself. */

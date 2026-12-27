@@ -29,6 +29,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
 	await act(async () => root.unmount());
 	host.remove();
 	vi.unstubAllGlobals();
@@ -45,6 +47,30 @@ describe("VerifyClient", () => {
 		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ response: "answer" });
 		expect(host.textContent).toContain("인증했어요!");
 		expect(host.querySelector("a")?.getAttribute("href")).toBe("https://discord.com/channels/123");
+	});
+
+	it("closes itself ten seconds after it is done, and says so when the browser refuses", async () => {
+		const close = vi.spyOn(window, "close").mockImplementation(() => undefined);
+		await press("인증하기");
+		vi.useFakeTimers();
+		await pass("answer");
+		expect(host.textContent).toContain("10초 뒤에 이 창이 닫혀요.");
+		await act(async () => vi.advanceTimersByTimeAsync(9_000));
+		expect(host.textContent).toContain("1초 뒤에");
+		expect(close).not.toHaveBeenCalled();
+		await act(async () => vi.advanceTimersByTimeAsync(2_000));
+		expect(close).toHaveBeenCalledOnce();
+		expect(host.textContent).toContain("이제 이 창을 닫아도 돼요.");
+	});
+
+	it("stays open when asked to", async () => {
+		const close = vi.spyOn(window, "close").mockImplementation(() => undefined);
+		await press("인증하기");
+		vi.useFakeTimers();
+		await pass("answer");
+		await press("닫지 않기");
+		await act(async () => vi.advanceTimersByTimeAsync(20_000));
+		expect(close).not.toHaveBeenCalled();
 	});
 
 	it("sends one answer even when the check passes again", async () => {
