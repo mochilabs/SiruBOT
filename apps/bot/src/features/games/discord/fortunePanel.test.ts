@@ -10,14 +10,12 @@ const mocks = vi.hoisted(() => ({
 		userProfile: { getProfile: vi.fn() },
 		dataApi: { renderOhaasaCard: vi.fn(), renderOhaasaTopCard: vi.fn() },
 		guildService: { getGuild: vi.fn() },
-		gameRecords: { doCheckin: vi.fn() },
 		screenTurns: null as unknown
 	}
 }));
 vi.mock('@sapphire/framework', () => ({ container: mocks.container, UserError: class extends Error {} }));
 vi.mock('../../../services/dataApiClient.ts', () => ({ fetchOhaasaKo: mocks.fetchOhaasaKo }));
 
-import { openCheckin } from './checkinCard.ts';
 import { fortuneId } from './customIds.ts';
 import { openFortune, sharedFortune } from './fortunePanel.ts';
 
@@ -76,28 +74,5 @@ describe('오늘의 운세', () => {
 		expect(json).toContain(`<@${ME}> 님이 보여줬어요.`);
 		expect(json).toContain(fortuneId.encode('open'));
 		expect(json).not.toContain(fortuneId.encode('pick'));
-	});
-});
-
-describe('출석 카드', () => {
-	it.each([
-		[[], true],
-		[['fun'], false]
-	])('꺼진 기능 %j에 맞춰 운세 버튼을 보여줘요', async (disabledModules, visible) => {
-		mocks.container.guildService.getGuild.mockResolvedValue({ disabledModules });
-		mocks.container.gameRecords.doCheckin.mockResolvedValue({ checkedIn: false, streak: 7 });
-		const interaction = surface();
-		await openCheckin(interaction as never);
-		expect(shown(interaction).includes(fortuneId.encode('open'))).toBe(visible);
-		expect(shown(interaction)).toContain(profileId.encode('open'));
-		expect(shown(interaction)).toContain('출석 완료');
-		expect(interaction.editReply.mock.lastCall![0].allowedMentions).toEqual({ parse: [] });
-	});
-
-	it('이미 출석했으면 그렇게 알려요', async () => {
-		mocks.container.gameRecords.doCheckin.mockResolvedValue({ checkedIn: true, streak: 7 });
-		const interaction = surface();
-		await openCheckin(interaction as never);
-		expect(shown(interaction)).toContain('오늘은 이미 출석했어요');
 	});
 });

@@ -6,7 +6,8 @@ import {
 	fetchCaptionLyrics,
 	guessSpokenLanguage,
 	pairKoreanLines,
-	parseJson3Captions,
+	pairEmbeddedKorean,
+	parseCaptionLyrics,
 	pickCaptionTracks
 } from './youtubeCaptions.ts';
 
@@ -14,7 +15,9 @@ const track = (language_code: string, kind?: string) => ({ base_url: `https://x/
 
 const captions = (texts: string[]) => JSON.stringify({ events: texts.map((utf8, i) => ({ tStartMs: i * 1000, segs: [{ utf8 }] })) });
 
-describe('parseJson3Captions', () => {
+const parseJson3Captions = (raw: string) => parseCaptionLyrics(raw).lines;
+
+describe('parseCaptionLyrics lines', () => {
 	it('keeps lyric lines in order and drops sound tags and note-only lines', () => {
 		const raw = JSON.stringify({
 			events: [
@@ -103,6 +106,73 @@ describe('parseJson3Captions', () => {
 	it('returns an empty list for broken input', () => {
 		expect(parseJson3Captions('not json')).toEqual([]);
 		expect(parseJson3Captions('')).toEqual([]);
+	});
+});
+
+describe('parseCaptionLyrics with several languages in one scene', () => {
+	const ORIGINAL = ['夜の街を歩いた', '君の声が聞こえる', '明日も笑おう', '星が降る空'];
+	const PHONETIC = ['요루노 마치오 아루이타', '키미노 코에가 키코에루', '아시타모 와라오오', '호시가 후루 소라'];
+	const KOREAN = ['밤거리를 걸었어', '너의 목소리가 들려', '내일도 웃자', '별이 쏟아지는 하늘'];
+	const byLine = Object.fromEntries(ORIGINAL.map((line, i) => [line, KOREAN[i]]));
+
+	it('keeps the original line, drops the reading and returns the translation apart', () => {
+		const { lines, koreanByLine } = parseCaptionLyrics(
+			captions(ORIGINAL.map((line, i) => `\u200b ${line}\n${PHONETIC[i]}\n${KOREAN[i]}\u200b\u200b`))
+		);
+		expect(lines.map((line) => line.text)).toEqual(ORIGINAL);
+		expect(koreanByLine).toEqual(byLine);
+	});
+
+	it('reads a translation without a reading, even when it takes two rows', () => {
+		const { koreanByLine } = parseCaptionLyrics(captions(ORIGINAL.map((line, i) => `${line}\n${KOREAN[i]!.replace(' ', '\n')}`)));
+		expect(koreanByLine).toEqual(byLine);
+	});
+
+	it('does not pass a reading off as a translation', () => {
+		const { lines, koreanByLine } = parseCaptionLyrics(captions(ORIGINAL.map((line, i) => `${line}\n${PHONETIC[i]}`)));
+		expect(lines.map((line) => line.text)).toEqual(ORIGINAL);
+		expect(koreanByLine).toBeNull();
+	});
+
+	it('merges pieces of one line that differ only by invisible characters', () => {
+		const raw = JSON.stringify({
+			events: [
+				{ tStartMs: 0, dDurationMs: 200, segs: [{ utf8: '\u200bHello' }] },
+				{ tStartMs: 200, dDurationMs: 3000, segs: [{ utf8: 'Hello\u200b' }] }
+			]
+		});
+		expect(parseCaptionLyrics(raw).lines).toEqual([{ startMs: 0, text: 'Hello', endMs: 3200 }]);
+	});
+
+	it('merges the fade-out pieces after a long line into it', () => {
+		const raw = JSON.stringify({
+			events: [
+				[0, 67],
+				[67, 4900],
+				[67, 4900],
+				[4967, 67],
+				[5034, 67]
+			].map(([tStartMs, dDurationMs]) => ({ tStartMs, dDurationMs, segs: [{ utf8: 'Hello' }] }))
+		});
+		expect(parseCaptionLyrics(raw).lines).toEqual([{ startMs: 0, text: 'Hello', endMs: 5101 }]);
+	});
+
+	it('leaves Korean lyrics with some English rows whole', () => {
+		const { lines, koreanByLine } = parseCaptionLyrics(
+			captions(['Oh my love\n너를 사랑해', '밤하늘 아래\n둘이서', '손을 잡고\n걸어가', '이 길을', '끝없이'])
+		);
+		expect(lines[0]!.text).toBe('Oh my love 너를 사랑해');
+		expect(koreanByLine).toBeNull();
+	});
+
+	it('takes only the translation from a Korean track that repeats the original', () => {
+		const korean = parseCaptionLyrics(captions(ORIGINAL.map((line, i) => `${line}\n${PHONETIC[i]}\n${KOREAN[i]}`)));
+		expect(
+			pairEmbeddedKorean(
+				ORIGINAL.map((text, i) => ({ startMs: i * 1000, text })),
+				korean
+			)
+		).toEqual(byLine);
 	});
 });
 

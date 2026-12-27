@@ -286,7 +286,7 @@ export interface LyricsResult {
 	plainLyrics: string | null;
 	syncedLyrics: string | null;
 	provider?: 'lrclib' | 'captions' | 'netease' | 'lrcmux';
-	/** `near` is 3 to 10 seconds off the track length: fine to read, not to follow line by line. */
+	/** Follow line by line only when `exact`. `near` is 3 to 10 seconds off the track length, or has lines past its end: fine to read. */
 	timing?: 'exact' | 'near' | 'unknown';
 	translation?: { status: 'ready' | 'pending' | 'none'; lines: Record<string, string> | null };
 }

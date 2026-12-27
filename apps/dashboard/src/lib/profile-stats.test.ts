@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({
 	db: {
@@ -6,13 +6,14 @@ vi.mock("@/lib/db", () => ({
 		playlist: { count: vi.fn() },
 		guildTrackHistory: { count: vi.fn(), findMany: vi.fn(), groupBy: vi.fn() },
 		gameRecord: { findMany: vi.fn(), findFirst: vi.fn() },
+		checkin: { findFirst: vi.fn() },
 		track: { findMany: vi.fn() },
 	},
 }));
 vi.mock("@/lib/data-api/client", () => ({ fetchDataApi: vi.fn() }));
 
 import { db } from "@/lib/db";
-import { bestGuessAttempts, getProfileActivity, getProfileBirthday, parseAttendance, summarizeRps } from "@/lib/profile-stats";
+import { bestGuessAttempts, getProfileActivity, getProfileAttendance, getProfileBirthday, summarizeRps } from "@/lib/profile-stats";
 
 const USER = "user-profile-stats";
 
@@ -50,6 +51,7 @@ beforeEach(() => {
 	vi.mocked(db.guildTrackHistory.groupBy).mockReset();
 	vi.mocked(db.gameRecord.findMany).mockReset();
 	vi.mocked(db.gameRecord.findFirst).mockReset();
+	vi.mocked(db.checkin.findFirst).mockReset().mockResolvedValue(null);
 });
 
 describe("getProfileBirthday", () => {
@@ -75,7 +77,7 @@ describe("getProfileActivity", () => {
 		expect(stats.games.guessBest).toBe(1);
 		expect(stats.games.rpsSampled).toBe(false);
 		expect(stats.games.guessSampled).toBe(false);
-		expect(stats.attendance).toMatchObject({ streak: 3, lastDay: "2026-10-20" });
+		expect(stats.attendance).toMatchObject({ streak: 0, guildId: null });
 	});
 
 	it("표본 한도(RPS 5000 · GUESS 1000)에 걸리면 sampled 플래그가 켜져요", async () => {
@@ -100,9 +102,26 @@ describe("profile stat helpers", () => {
 		expect(bestGuessAttempts([{ attempts: 4 }, { attempts: 2 }, { attempts: 0 }, { attempts: 1.5 }, null])).toBe(2);
 		expect(bestGuessAttempts([{}])).toBeNull();
 	});
+});
 
-	it("reads the attendance streak and whether today is checked in", () => {
-		expect(parseAttendance({ streak: 3, day: "2026-12-06" }, "2026-12-06")).toEqual({ checkedInToday: true, streak: 3, lastDay: "2026-12-06" });
-		expect(parseAttendance(null, "2026-12-06")).toEqual({ checkedInToday: false, streak: 0, lastDay: null });
+describe("getProfileAttendance", () => {
+	const at = (day: string, streak: number, guildId = "g1") => ({ guildId, streak, day: new Date(`${day}T00:00:00Z`) });
+	beforeEach(() => vi.useFakeTimers({ now: new Date("2026-12-27T03:00:00Z") }));
+	afterEach(() => vi.useRealTimers());
+
+	it("reads the longest streak still going, with its server", async () => {
+		vi.mocked(db.checkin.findFirst).mockResolvedValueOnce(at("2026-12-26", 12) as never).mockResolvedValueOnce(at("2026-12-27", 1, "g2") as never);
+		await expect(getProfileAttendance(USER)).resolves.toEqual({ checkedInToday: true, streak: 12, guildId: "g1" });
+	});
+
+	it("is zero once every streak is broken", async () => {
+		vi.mocked(db.checkin.findFirst).mockResolvedValueOnce(null).mockResolvedValueOnce(at("2026-12-01", 9) as never);
+		await expect(getProfileAttendance(USER)).resolves.toEqual({ checkedInToday: false, streak: 0, guildId: null });
+	});
+
+	it("falls back to the record from before servers were kept apart", async () => {
+		vi.mocked(db.checkin.findFirst).mockResolvedValue(null);
+		vi.mocked(db.gameRecord.findFirst).mockResolvedValue({ meta: { streak: 3, day: "2026-12-26" } } as never);
+		await expect(getProfileAttendance(USER)).resolves.toEqual({ checkedInToday: false, streak: 3, guildId: null });
 	});
 });

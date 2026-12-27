@@ -14,6 +14,7 @@ vi.mock("@/hooks/use-theme-toggle", () => ({
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
+vi.mock("@/lib/swr", () => ({ useAuthedSWR: () => ({ data: { guilds: [{ id: "g1", name: "새벽 길드" }] } }) }));
 vi.mock("./tts-voice-card", () => ({ TtsVoiceCard: () => null }));
 vi.mock("./birthday-announce-card", () => ({ BirthdayAnnounceCard: () => null }));
 
@@ -23,7 +24,7 @@ const props: ProfileViewProps = {
   fortune: { date: "20261014", rank: 1, content: "검증용 운세", translated: true },
   music: { playlistCount: 0, requestedCount: 0, listenMs: 0, listenSampled: false, topTracks: [] },
   games: { rps: null, guessBest: null },
-  attendance: { streak: 0, checkedInToday: false, lastDay: null },
+  attendance: { streak: 0, checkedInToday: false, guildId: null },
 };
 
 describe("profile copy", () => {
@@ -37,6 +38,11 @@ describe("profile copy", () => {
     const html = renderToStaticMarkup(<ProfileView {...props} />);
     expect(html).toContain("오늘 미출석");
     expect(html).not.toContain("`/출석`");
+  });
+
+  it("names the server with the longest streak", () => {
+    const html = renderToStaticMarkup(<ProfileView {...props} attendance={{ streak: 12, checkedInToday: true, guildId: "g1" }} />);
+    expect(html).toContain("새벽 길드에서 가장 길게 이어 가고 있어요.");
   });
 
   it("shows the saved birthday with an edit button instead of a bot command hint", () => {

@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@sirubot/prisma';
 import { emoji } from '@sirubot/utils';
 import { getZodiacFromDate } from '../../games/index.ts';
-import type { GameRecords } from '../../games/index.ts';
+import type { Attendance, GameRecords } from '../../games/index.ts';
 
 export interface ProfileRecentTrack {
 	title: string;
@@ -43,7 +43,8 @@ export interface ProfileCardData {
 
 export interface ProfileCardDataDeps {
 	db: PrismaClient;
-	gameRecords: Pick<GameRecords, 'getRpsStats' | 'getGuessBest' | 'getCheckinState'>;
+	gameRecords: Pick<GameRecords, 'getRpsStats' | 'getGuessBest'>;
+	attendance: Pick<Attendance, 'currentStreak'>;
 	getProfile: (userId: string) => Promise<{ birthMonth: number | null; birthDay: number | null; intro: string | null } | null>;
 }
 
@@ -63,7 +64,7 @@ export async function buildProfileCardData(
 
 	const historyWhere = { userId: targetUserId, ...(guildId ? { guildId } : {}) };
 
-	const [playlistCount, requestedCount, sample, topGroups, rpsStats, guessBest, checkinState] = await Promise.all([
+	const [playlistCount, requestedCount, sample, topGroups, rpsStats, guessBest, checkinStreak] = await Promise.all([
 		deps.db.playlist.count({ where: { userId: targetUserId } }),
 		deps.db.guildTrackHistory.count({ where: historyWhere }),
 		deps.db.guildTrackHistory.findMany({
@@ -81,7 +82,7 @@ export async function buildProfileCardData(
 		}),
 		deps.gameRecords.getRpsStats(targetUserId),
 		deps.gameRecords.getGuessBest(targetUserId),
-		deps.gameRecords.getCheckinState(targetUserId)
+		deps.attendance.currentStreak(targetUserId, guildId)
 	]);
 
 	const listenMs = sample.reduce((acc, h) => acc + (h.track?.duration ?? 0), 0);
@@ -125,7 +126,7 @@ export async function buildProfileCardData(
 			rpsBestStreak: rpsStats.best,
 			guessBest
 		},
-		checkinStreak: checkinState.streak
+		checkinStreak
 	};
 }
 

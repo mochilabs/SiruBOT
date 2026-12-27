@@ -257,7 +257,7 @@ graph TB
 | `GET /api/health` | Health check (unauthenticated) | — |
 | `GET /dashboard` · `GET /v1/status` | Built-in monitoring shell (`GET /dashboard` HTML is auth-exempt; the page prompts for the key to poll `GET /v1/status` metrics) | — |
 | `GET /v1/ohaasa` · `GET /v1/ohaasa/history` | Ohaasa horoscope + LLM Korean translation · daily rank history from `OhaasaRank` | 7 days (prefilled by scheduler) · none |
-| `GET /v1/lyrics` | Lyrics (`lrclib`, `youtubeCaptions`, `neteaseLyrics`, `lrcmuxLyrics`) + background Korean translation | 30 days synced, 1 day plain, 6 h negative, 15 min when a provider was down |
+| `GET /v1/lyrics` | Lyrics (`lrclib`, `youtubeCaptions`, `neteaseLyrics`, `lrcmuxLyrics`) + background Korean translation | 1 year synced, 1 day plain, 6 h negative, 15 min when a provider was down |
 | `GET /v1/weather` | Geocoding + forecast + air quality (Open-Meteo) | 15 min |
 | `GET /v1/delivery/track` · `/carriers` | Parcel tracking (tracker.delivery) | 5 min |
 | `GET /v1/chapters` | YouTube.js chapter markers (outbound proxy pool `OUTBOUND_PROXY_URLS`) | 12 h, empty result 1 h |
@@ -544,7 +544,8 @@ During rolling updates the new process retries identify until a shard slot frees
 | | `Playlist` / `PlaylistTrack` | Custom playlists — bot, dashboard |
 | | `UserEqPreset` | Saved per-user audio filter/EQ presets — dashboard (`GET`/`POST`/`DELETE`) |
 | User | `User` · `UserToken` | Users · dashboard Discord OAuth tokens (AES-256-GCM encrypted) |
-| | `GameRecord` | Game records, attendance streaks — bot |
+| | `GameRecord` | Game records — bot |
+| | `Checkin` | Daily check-ins per server and member — bot |
 | | `TtsUserSetting` | Chat TTS user settings (per-guild opt-in, voice preset) — bot, dashboard |
 | | `TtsPronunciation` | Per-guild TTS pronunciation dictionary (term → reading) — bot (`features/tts/application/ttsPronunciation.ts`) |
 | AI | `ChannelChatHistory` · `UserMemory` | Channel chat history · user long/short-term memory (tidied nightly by data-api) — bot, data-api |

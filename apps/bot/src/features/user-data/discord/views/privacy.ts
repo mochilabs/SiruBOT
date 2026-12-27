@@ -12,7 +12,7 @@ export type EraseScope = 'settings' | 'account';
 const memoryCount = (summary: UserDataSummary) =>
 	`AI 장기 기억 ${summary.memoryFacts}개, 단기 기억 ${summary.shortTermTurns}개${summary.hasShortTermSummary ? ' (대화 요약 포함)' : ''}`;
 const activityCount = (summary: UserDataSummary) =>
-	`게임 전적 ${summary.gameRecords}건, 생일 축하 ${summary.birthdayOptIns}곳, 나눔 참여 ${summary.giveawayEntries}건`;
+	`게임 전적 ${summary.gameRecords}건, 출석 ${summary.checkins}일, 생일 축하 ${summary.birthdayOptIns}곳, 나눔 참여 ${summary.giveawayEntries}건`;
 
 export function privacyView(summary: UserDataSummary) {
 	const button = (customId: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
@@ -22,7 +22,7 @@ export function privacyView(summary: UserDataSummary) {
 			`${emoji('robot')} ${memoryCount(summary)}`,
 			`${emoji('cake')} 생일 ${summary.hasBirthday ? '등록됨' : '없음'}, 소개 ${summary.hasIntro ? '등록됨' : '없음'}, 생일 축하를 켠 서버 ${summary.birthdayOptIns}곳`,
 			`${emoji('speech')} 낭독 설정 서버 ${summary.ttsSettings}개`,
-			`${emoji('gamepad')} 게임 전적 ${summary.gameRecords}건, 나눔 참여 ${summary.giveawayEntries}건`,
+			`${emoji('gamepad')} 게임 전적 ${summary.gameRecords}건, 출석 ${summary.checkins}일, 나눔 참여 ${summary.giveawayEntries}건`,
 			`${emoji('music_note')} 플레이리스트 ${summary.playlists}개, EQ 프리셋 ${summary.eqPresets}개, 음악 이용 기록 ${summary.listeningHistory}건`,
 			`${emoji('lock')} 대시보드 로그인 정보 ${summary.hasDashboardLogin ? '저장됨 (암호화)' : '없음'}`,
 			'-# 채널 AI 대화 기록은 서버 단위라 여기서 지울 수 없어요. 서버 관리자에게 부탁해 주세요. 90일 동안 쓰이지 않으면 저절로 지워져요.'
@@ -67,7 +67,7 @@ export function eraseConfirmation(scope: EraseScope, summary: UserDataSummary): 
 export function erasedView(scope: EraseScope, voicesLeft: boolean) {
 	return notice(
 		[
-			`${emoji('trash')} ${scope === 'account' ? '저장된 내 데이터를 모두 지웠어요.' : '개인 설정과 AI 기억, 게임 전적을 지웠어요.'}`,
+			`${emoji('trash')} ${scope === 'account' ? '저장된 내 데이터를 모두 지웠어요.' : '개인 설정과 AI 기억, 게임 전적, 출석 기록을 지웠어요.'}`,
 			...(voicesLeft ? [`복제 음성은 지우지 못했어요. ${commandCode('tts')}의 내 목소리에서 지워 주세요.`] : []),
 			...(scope === 'account' ? ['-# 대시보드는 다시 로그인하면 새로 가입돼요.'] : [])
 		].join('\n')

@@ -26,7 +26,8 @@ import { LyricsTranslator } from '../services/lyricsTranslation.ts';
 import type { RouteDeps } from './index.ts';
 import { fetchYouTubeSuggestionsFresh, youtubeSuggestionsCacheKey } from '../providers/youtubeSuggestions.ts';
 
-const LYRICS_TTL_SECONDS = 30 * 24 * 3600;
+/** 싱크까지 맞는 가사는 바뀔 일이 거의 없어요. 규칙이 바뀌면 키 버전을 올려서 버려요. */
+const LYRICS_TTL_SECONDS = 365 * 24 * 3600;
 const LYRICS_IMPERFECT_TTL_SECONDS = 24 * 3600;
 const LYRICS_MISS_TTL_SECONDS = 6 * 3600;
 const LYRICS_RETRY_TTL_SECONDS = 15 * 60;

@@ -10,6 +10,7 @@ const summary: UserDataSummary = {
 	hasIntro: false,
 	ttsSettings: 3,
 	gameRecords: 8,
+	checkins: 12,
 	birthdayOptIns: 2,
 	giveawayEntries: 5,
 	playlists: 4,

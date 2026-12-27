@@ -17,6 +17,7 @@ import {
 	SUBTITLED,
 	TIE_AFTER,
 	TIE_BEFORE,
+	TIE_HEAD,
 	TIE_IN,
 	TIE_TAIL,
 	TIE_TEXT,
@@ -212,6 +213,7 @@ interface Candidate {
 class Splitter {
 	public readonly aggregator: boolean;
 	private readonly nightcore: boolean;
+	private readonly tieHead: boolean;
 	private readonly channel: string[];
 	private readonly parsed: Parsed;
 
@@ -223,6 +225,9 @@ class Splitter {
 		this.channel = this.aggregator ? [] : channelAliases(author);
 		this.nightcore = NIGHTCORE.test(source);
 		this.parsed = parse(source);
+		const withoutTie = this.parsed.text.replace(TIE_HEAD, '');
+		this.tieHead = withoutTie !== this.parsed.text;
+		this.parsed.text = withoutTie;
 		const coverBy = COVER_BY.exec(this.parsed.text);
 		if (coverBy) {
 			this.parsed.cover = true;
@@ -361,7 +366,7 @@ class Splitter {
 			} else if (slashed.length > 1) {
 				const singer = this.parsed.cover ? slashed.at(-1)! : slashed[1]!;
 				const reversed = similarity(this.read(slashed[0]!), this.channel);
-				const labelStyle = this.aggregator && !this.parsed.cover ? 0.8 : 0;
+				const labelStyle = this.aggregator && !this.parsed.cover && !this.tieHead ? 0.8 : 0;
 				yield { title: slashed[0]!, artist: singer, score: 2 + early + similarity(this.read(singer), this.channel) };
 				if (reversed + labelStyle > 0) yield { title: slashed[1]!, artist: slashed[0]!, score: 1.5 + early + reversed + labelStyle };
 			}

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 import { interpolatedPositionMs } from "./live-progress-bar";
 import {
+  changesSpeed,
   type KaraokeLyrics,
   LYRICS_TRANSLATION_POLL_MS,
   LYRICS_VIEW_MODES,
@@ -52,7 +53,8 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
     const timer = setInterval(() => void mutate(), LYRICS_TRANSLATION_POLL_MS);
     return () => clearInterval(timer);
   }, [translationPending, mutate]);
-  const lyrics = useMemo(() => (data ? toKaraokeLyrics(data) : null), [data]);
+  const speedChanged = changesSpeed(state);
+  const lyrics = useMemo(() => (data ? toKaraokeLyrics(data, speedChanged) : null), [data, speedChanged]);
   const trackKey = lyricsTrackKey(state);
   const [openOverride, setOpenOverride] = useState<{ trackKey: string; open: boolean } | null>(null);
 
