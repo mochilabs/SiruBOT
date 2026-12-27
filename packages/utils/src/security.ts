@@ -38,8 +38,8 @@ export const TRAP_ACTION_OPTIONS: readonly { value: TrapAction; label: string; d
 export const VERIFY_METHODS = ['turnstile', 'image'] as const;
 export type VerifyMethod = (typeof VERIFY_METHODS)[number];
 export const VERIFY_METHOD_OPTIONS: readonly { value: VerifyMethod; label: string; description: string }[] = [
-	{ value: 'turnstile', label: 'Turnstile', description: '대시보드 링크를 열어 확인해요. 스팸 계정을 더 잘 막아요' },
-	{ value: 'image', label: '이미지 캡챠', description: '디스코드에서 그림 속 글자를 적어요. 간단한 봇만 막고, AI는 풀 수 있어요' }
+	{ value: 'turnstile', label: '웹 인증', description: '웹페이지를 열어 사람인지 확인해요. 스팸 계정을 더 잘 막아요' },
+	{ value: 'image', label: '보안문자', description: '디스코드에서 그림 속 글자를 적어요. 간단한 봇만 막고, AI는 풀 수 있어요' }
 ];
 export const VERIFY_MIN_DAYS = [0, 7, 30] as const;
 export type VerifyMinDays = (typeof VERIFY_MIN_DAYS)[number];
@@ -115,7 +115,7 @@ export const SECURITY_MESSAGES: Record<SecurityMessageKey, SecurityMessageDef> =
 		sample: { ...SAMPLE_USER, '{역할}': '@멤버' }
 	},
 	verifyLink: {
-		label: 'Turnstile 링크',
+		label: '웹 인증',
 		description: '인증하기를 누르면 보여요',
 		variables: ['{유저이름}', '{서버}'],
 		text: '### 마지막 확인만 남았어요\n아래 버튼을 누르면 시루봇 대시보드가 열려요. 로그인하지 않아도 돼요.',
@@ -123,8 +123,8 @@ export const SECURITY_MESSAGES: Record<SecurityMessageKey, SecurityMessageDef> =
 		sample: { ...SAMPLE_USER }
 	},
 	verifyImage: {
-		label: '이미지 캡챠',
-		description: '이미지 캡챠를 고른 서버에서 보여요',
+		label: '보안문자',
+		description: '보안문자를 고른 서버에서 보여요',
 		variables: ['{유저이름}', '{서버}'],
 		text: '### 그림 속 글자를 적어 주세요\n영어 대문자와 숫자 5글자예요.',
 		button: '글자 적기',
@@ -139,7 +139,7 @@ export const SECURITY_MESSAGES: Record<SecurityMessageKey, SecurityMessageDef> =
 	},
 	verifyWrong: {
 		label: '글자가 다름',
-		description: '캡챠 글자가 틀리면 보여요',
+		description: '보안문자가 틀리면 보여요',
 		variables: ['{횟수}'],
 		text: '### 글자가 달라요\n새 그림으로 {횟수}번 더 해 볼 수 있어요.',
 		button: '새 그림으로 다시 하기',
@@ -147,7 +147,7 @@ export const SECURITY_MESSAGES: Record<SecurityMessageKey, SecurityMessageDef> =
 	},
 	verifyRest: {
 		label: '잠시 쉬기',
-		description: '캡챠를 여러 번 틀리면 보여요',
+		description: '보안문자를 여러 번 틀리면 보여요',
 		variables: ['{서버}'],
 		text: '### 10분 뒤에 다시 해 주세요\n글자를 여러 번 틀려서 잠깐 쉬어요. 급하면 운영진에게 확인을 부탁할 수 있어요.',
 		button: '확인 부탁하기',

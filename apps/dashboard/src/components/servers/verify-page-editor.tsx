@@ -152,7 +152,7 @@ export function VerifyPageEditor({
 						) : (
 							<>
 								<VerifyTexts heading="p" title={text("title")} description={text("description")} />
-								<div className="grid h-16 w-full place-items-center rounded-control bg-surface-2 text-xs text-muted-foreground">Turnstile 확인 창</div>
+								<div className="grid h-16 w-full place-items-center rounded-control bg-surface-2 text-xs text-muted-foreground">사람인지 확인하는 창</div>
 								<span className="w-full rounded-control px-4 py-2.5 text-sm font-semibold" style={accentStyle(value)}>
 									{text("button")}
 								</span>

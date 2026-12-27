@@ -291,7 +291,7 @@ export function SecuritySettings({ guildId, guildName }: { guildId: string; guil
 							</div>
 							<Field
 								label="인증 방식"
-								description={status?.turnstile === false ? "이 대시보드에는 Turnstile 키가 없어서 이미지 캡챠만 쓸 수 있어요." : describe(VERIFY_METHOD_OPTIONS, current.gateMethod)}
+								description={status?.turnstile === false ? "지금은 웹 인증을 쓸 수 없어서 보안문자만 고를 수 있어요." : describe(VERIFY_METHOD_OPTIONS, current.gateMethod)}
 							>
 								<SegmentedControl<VerifyMethod>
 									label="인증 방식"
