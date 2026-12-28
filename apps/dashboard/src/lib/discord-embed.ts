@@ -7,20 +7,14 @@ const LINK_BUTTON_STYLE = 5;
 export interface DiscordEmbedButton {
 	label: string;
 	url: string;
-	emoji?: string;
 }
-
-import { SIRU_ASSETS } from "@/lib/brand-assets";
 
 export interface DiscordEmbedInput {
 	title: string;
 	description: string;
 	url: string;
-	eyebrow?: string;
-	thumbnailUrl?: string;
 	imageUrl?: string;
 	imageAlt?: string;
-	highlights?: string[];
 	buttons: DiscordEmbedButton[];
 }
 
@@ -37,31 +31,18 @@ export function getAppBaseUrl() {
 	return (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
 }
 
-export function buildDiscordEmbed({ title, description, url, eyebrow, thumbnailUrl, imageUrl, imageAlt, highlights, buttons }: DiscordEmbedInput) {
-	const heading = { type: 10, content: `${eyebrow ? `-# ${eyebrow}\n` : ""}## [${title}](${url})\n${description}` };
-	const components: unknown[] = [
-		thumbnailUrl ? { type: 9, components: [heading], accessory: { type: 11, media: { url: thumbnailUrl } } } : heading
-	];
+/** Kept short: the picture already carries the message, and the card fills a phone screen quickly. */
+export function buildDiscordEmbed({ title, description, url, imageUrl, imageAlt, buttons }: DiscordEmbedInput) {
+	const components: unknown[] = [{ type: 10, content: `### [${title}](${url})\n${description}` }];
 
 	if (imageUrl) {
 		components.push({ type: 12, items: [{ media: { url: imageUrl }, ...(imageAlt ? { description: imageAlt } : {}) }] });
 	}
 
-	if (highlights?.length) {
-		components.push({ type: 10, content: highlights.join("\n") });
-	}
-
 	if (buttons.length > 0) {
-		components.push({ type: 14, spacing: 1 });
 		components.push({
 			type: 1,
-			components: buttons.slice(0, 5).map(({ label, url: href, emoji }) => ({
-				type: 2,
-				style: LINK_BUTTON_STYLE,
-				label,
-				url: href,
-				...(emoji ? { emoji: { name: emoji } } : {})
-			}))
+			components: buttons.slice(0, 5).map(({ label, url: href }) => ({ type: 2, style: LINK_BUTTON_STYLE, label, url: href }))
 		});
 	}
 
@@ -78,49 +59,22 @@ export function serializeDiscordEmbed(payload: ReturnType<typeof buildDiscordEmb
 }
 
 export function getDiscordEmbedInput(name: string, base: string): DiscordEmbedInput | null {
-	const thumbnailUrl = `${base}${SIRU_ASSETS.avatar}`;
-	const invite = { label: "봇 초대하기", url: `${base}/invite`, emoji: "➕" };
-	const dashboard = { label: "대시보드", url: `${base}/servers`, emoji: "🛠️" };
-	const chart = { label: "음악 차트", url: `${base}/track`, emoji: "📈" };
+	const image = (key: keyof typeof OG_IMAGES) => ({ imageUrl: `${base}${OG_IMAGES[key].url}`, imageAlt: OG_IMAGES[key].alt });
+	const invite = { label: "초대하기", url: `${base}/invite` };
+	const dashboard = { label: "대시보드", url: `${base}/servers` };
 
 	switch (name) {
 		case "home":
-			return {
-				eyebrow: "한국어 커뮤니티 올인원 봇",
-				title: "음악부터 AI까지, 시루봇 하나면 돼요",
-				description: "명령어는 Discord에서, 설정은 웹 대시보드에서. 한국어 커뮤니티를 위한 올인원 봇이에요.",
-				url: base,
-				thumbnailUrl,
-				imageUrl: `${base}${OG_IMAGES.home.url}`,
-				imageAlt: OG_IMAGES.home.alt,
-				highlights: ["🎵 **음악** 고음질 재생, 대기열, 웹 플레이어", "💬 **AI** 채팅과 TTS로 대화하기", "🛠️ **관리** 웹 대시보드에서 서버 설정"],
-				buttons: [invite, dashboard, chart]
-			};
+			return { title: "시루봇", description: "한국어 커뮤니티 올인원 봇", url: base, ...image("home"), buttons: [invite, dashboard] };
 		case "invite":
-			return {
-				eyebrow: "봇 초대",
-				title: "내 서버에 시루봇을 초대해요",
-				description: "음악 신청과 대기열 관리, 웹 플레이어까지 초대 한 번으로 바로 쓸 수 있어요.",
-				url: `${base}/invite`,
-				thumbnailUrl,
-				imageUrl: `${base}${OG_IMAGES.invite.url}`,
-				imageAlt: OG_IMAGES.invite.alt,
-				buttons: [invite, dashboard]
-			};
+			return { title: "시루봇 초대", description: "초대하면 바로 쓸 수 있어요.", url: `${base}/invite`, ...image("invite"), buttons: [invite, dashboard] };
 		case "track":
 			return {
-				eyebrow: "음악 차트",
-				title: "지금 뜨는 음악, 바로 재생해요",
-				description: "차트에서 고른 곡을 버튼 한 번으로 틀고, 곡 사이는 끊김 없이 자연스럽게 이어 들어요.",
+				title: "시루봇 차트",
+				description: "요즘 서버에서 많이 트는 노래예요.",
 				url: `${base}/track`,
-				thumbnailUrl,
-				imageUrl: `${base}${OG_IMAGES.track.url}`,
-				imageAlt: OG_IMAGES.track.alt,
-				highlights: [
-					"🎚️ **크로스페이드·무음 스킵** 곡과 곡 사이를 매끄럽게",
-					"📝 **가사** 듣고 있는 곡 가사 바로 보기"
-				],
-				buttons: [{ ...chart, label: "차트 보기" }, invite, dashboard]
+				...image("track"),
+				buttons: [{ label: "차트 보기", url: `${base}/track` }, invite]
 			};
 		default:
 			return null;
