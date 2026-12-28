@@ -140,6 +140,16 @@ export function neededPermissions(settings: SecuritySettings): SecurityPermissio
 	return [...needed];
 }
 
+/** Only the features being changed count, so one that lacks a permission never blocks another, and turning off is always possible. */
+const permissionsToChange = (fields: Omit<SecurityPatch, 'messages'>, next: SecuritySettings): SecurityPermission[] =>
+	neededPermissions({
+		...next,
+		spamLevel: fields.spamLevel || fields.spamAction ? next.spamLevel : 'off',
+		inviteFilter: fields.inviteFilter === true,
+		trapChannelId: fields.trapAction ? next.trapChannelId : null,
+		gateChannelId: null
+	});
+
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export class SecurityService implements Stoppable {
@@ -180,9 +190,7 @@ export class SecurityService implements Stoppable {
 			const next: SecuritySettings = { ...current, ...fields, messages: mergeSecurityMessages(current.messages, messages) };
 			const problem = securityProblem(next);
 			if (problem) throw new AppError('invalid_input', problem);
-			if (fields.spamLevel !== undefined || fields.spamAction || fields.inviteFilter || fields.trapAction) {
-				this.assertPermissions(guildId, neededPermissions(next));
-			}
+			this.assertPermissions(guildId, permissionsToChange(fields, next));
 			await this.save(guildId, { ...fields, ...(messages ? { messages: next.messages } : {}) });
 			if (fields.trapAction || messages?.trapWarning !== undefined) await this.refreshWarning(guildId, next);
 			if (messages?.gate !== undefined) await this.refreshGate(guildId, next);

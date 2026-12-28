@@ -3,6 +3,7 @@ import { emoji } from '@sirubot/utils';
 import { UserError } from '@sapphire/framework';
 import type { Player } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
+import { ensureTrackUid } from '../../lavalink/queue/queueWrapper.ts';
 
 export function queueVersion(player: Player): string {
 	return createHash('sha256')
@@ -27,4 +28,10 @@ export function resolveQueueSelection(player: Player, value: string): number {
 		});
 	}
 	return position - 1;
+}
+
+/** Changing the queue waits for permission checks and its turn. The uid keeps the change on this track if the queue moves meanwhile. */
+export function resolveQueueTrack(player: Player, value: string): { index: number; uid: string } {
+	const index = resolveQueueSelection(player, value);
+	return { index, uid: ensureTrackUid(getUserQueuedTracks(player)[index]!) };
 }

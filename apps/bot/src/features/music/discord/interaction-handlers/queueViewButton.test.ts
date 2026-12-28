@@ -3,6 +3,7 @@ import type { ButtonInteraction, StringSelectMenuInteraction } from 'discord.js'
 import QueueViewButtonHandler from './queueViewButton.ts';
 import QueueViewSelectHandler from './queueViewSelect.ts';
 import { createQueueControl } from '../../application/queueControlService.ts';
+import { getTrackUid } from '../../lavalink/queue/queueWrapper.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { queueList, queueTrackView } from '../views/queue.ts';
 import { queueSelectionValue } from '../utils/queueSelection.ts';
@@ -11,6 +12,7 @@ import { queueViewId } from '../utils/queueViewId.ts';
 const mocks = vi.hoisted(() => ({
 	getPlayer: vi.fn(),
 	allowed: vi.fn(),
+	authorize: vi.fn(),
 	skip: vi.fn(),
 	preload: vi.fn(),
 	move: vi.fn(),
@@ -25,9 +27,9 @@ vi.mock('@sapphire/framework', () => ({
 		container = {
 			audio: { getPlayer: mocks.getPlayer },
 			mixerService: { skip: mocks.skip, preloadUpcoming: mocks.preload },
-			music: { skipNow: (_actor: unknown, opts?: { to?: number }) => mocks.skip(mocks.getPlayer(), opts?.to) },
+			music: { skipNow: (_actor: unknown, opts?: { to?: number; uid?: string }) => mocks.skip(mocks.getPlayer(), opts?.to, opts?.uid) },
 			queueControl: createQueueControl({
-				access: { authorize: vi.fn().mockResolvedValue(undefined) } as never,
+				access: { authorize: mocks.authorize } as never,
 				getPlayer: () => mocks.getPlayer(),
 				getUserQueuedTracks,
 				removeStaleRelatedTracks: vi.fn().mockResolvedValue(undefined),
@@ -125,8 +127,8 @@ function baseInteraction(userId: string, customId: string) {
 const buttons = new QueueViewButtonHandler({} as never, {} as never);
 const selects = new QueueViewSelectHandler({} as never, {} as never);
 
-async function click(userId: string, customId: string) {
-	const interaction = baseInteraction(userId, customId);
+async function click(userId: string, customId: string, messageId = 'message') {
+	const interaction = { ...baseInteraction(userId, customId), message: { id: messageId } };
 	const parsed = buttons.parse(interaction as unknown as ButtonInteraction);
 	if (!parsed.isSome()) throw new Error(`not handled: ${customId}`);
 	await buttons.run(interaction as unknown as ButtonInteraction<'cached'>, parsed.unwrap());
@@ -197,9 +199,28 @@ describe('queue view state is per view, not per player', () => {
 		expect(player.queue.tracks).toHaveLength(34);
 	});
 
+	it('removes one song when two members remove the same row at once', async () => {
+		const [viewA, viewB] = [renderTrack(player, USER_A, 5), renderTrack(player, USER_B, 5)];
+		const results = await Promise.allSettled([click(USER_A, idFor(viewA, 'rm')), click(USER_B, idFor(viewB, 'rm'), 'other')]);
+		expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'rejected']);
+		expect(String((results[1] as PromiseRejectedResult).reason)).toContain('대기열이 바뀌었어요');
+		const left = player.queue.tracks.map((track) => track.info.identifier);
+		expect(left).toHaveLength(34);
+		expect(left).not.toContain('id-5');
+	});
+
+	it('removes the song on the screen when the queue moves on during the permission check', async () => {
+		const view = renderTrack(player, USER_A, 5);
+		mocks.authorize.mockImplementationOnce(async () => void player.queue.tracks.shift());
+		await click(USER_A, idFor(view, 'rm'));
+		const left = player.queue.tracks.map((track) => track.info.identifier);
+		expect(left).not.toContain('id-5');
+		expect(left).toContain('id-6');
+	});
+
 	it('jump skips to the track chosen in the clicked view', async () => {
 		const jump = await click(USER_A, idFor(renderTrack(player, USER_A, 14), 'jump'));
-		expect(mocks.skip).toHaveBeenCalledWith(player, 15);
+		expect(mocks.skip).toHaveBeenCalledWith(player, 15, getTrackUid(player.queue.tracks[14] as never));
 		expect(pageOf(jump.editReply.mock.calls[0]![0].components[0].toJSON())).toBe(1);
 	});
 
@@ -213,7 +234,10 @@ describe('queue view state is per view, not per player', () => {
 			['4', 3]
 		] as const) {
 			await select(USER_A, moveId, value);
-			expect(mocks.move).toHaveBeenLastCalledWith(expect.anything(), 14, to, { source: 'queue-view' });
+			expect(mocks.move).toHaveBeenLastCalledWith(expect.anything(), 14, to, {
+				source: 'queue-view',
+				uid: getTrackUid(player.queue.tracks[14] as never)
+			});
 		}
 		expect(moveId).toContain(token);
 

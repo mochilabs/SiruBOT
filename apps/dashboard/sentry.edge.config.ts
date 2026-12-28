@@ -1,4 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
+import { maskVerifyLinks } from "@sirubot/utils/verifyLink";
+
+import { redactVerifySpan } from "./src/lib/sentry-scrub";
 
 // Edge runtime can't import the node-only shared scrubber, so keep this small equivalent in sync with it.
 const SECRET_KEY_PATTERN = /(authoriz|token|secret|passw|api[-_]?key|credential)/i;
@@ -6,7 +9,7 @@ const SECRET_KEY_PATTERN = /(authoriz|token|secret|passw|api[-_]?key|credential)
 function scrub(value: unknown, depth = 0): unknown {
   if (depth > 6) return value;
   if (typeof value === "string") {
-    return value
+    return maskVerifyLinks(value)
       .replace(/(Bearer\s+)\S+/gi, "$1[redacted]")
       .replace(/([?&](?:token|key|api_key|apikey|access_token|refresh_token|secret|client_secret|sig|signature|password)=)[^&\s"']+/gi, "$1[redacted]")
       .replace(/(https:\/\/[^\s"'?#]*?\/webhooks\/\d+\/)[^\s"'?#]+/gi, "$1[redacted]");
@@ -28,4 +31,5 @@ Sentry.init({
   release: process.env.SENTRY_RELEASE ?? process.env.VERSION,
   tracesSampleRate: process.env.NODE_ENV === "development" ? 1.0 : 0.1,
   beforeSend: (event) => scrub(event) as typeof event,
+  beforeSendSpan: redactVerifySpan,
 });

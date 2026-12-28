@@ -11,6 +11,7 @@ export default createConfig({
 		'src/errorCode.ts',
 		'src/botProfile.ts',
 		'src/sentry.ts',
+		'src/verifyLink.ts',
 		'src/secretBox.ts',
 		'src/privateData.ts',
 		'src/customCommand.ts',

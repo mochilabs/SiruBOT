@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/node';
 import { nodeProfilingIntegration } from '@sentry/profiling-node';
 import { Logger, type ILogObj } from 'tslog';
 import { getLoggerSettings } from './logger.js';
+import { maskVerifyLinks } from './verifyLink.js';
 
 const sentryLogger = new Logger<ILogObj>(getLoggerSettings('Sentry'));
 
@@ -67,7 +68,7 @@ const SCRUB_MAX_DEPTH = 6;
 export function maskSecretString(value: string): string {
 	let masked = value.replace(BEARER_TOKEN_PATTERN, '$1[redacted]');
 	for (const [pattern, replacement] of URL_SECRET_PATTERNS) masked = masked.replace(pattern, replacement);
-	return masked;
+	return maskVerifyLinks(masked);
 }
 
 export function scrubSecrets<T>(value: T, depth = 0, seen = new WeakSet<object>()): T {

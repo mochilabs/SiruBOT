@@ -7,7 +7,7 @@ import { actorFromMember } from '../../application/actor.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { queueMovedText, queuePageOf } from '../views/queue.ts';
 import { queueScreen } from './queueScreen.ts';
-import { resolveQueueSelection } from './queueSelection.ts';
+import { resolveQueueTrack } from './queueSelection.ts';
 
 export type QueueInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'> | ModalSubmitInteraction<'cached'>;
 
@@ -32,7 +32,10 @@ export async function redrawQueue(
 }
 
 export async function moveQueuedTrack(interaction: QueueInteraction, player: CustomPlayer, token: string, position: number): Promise<void> {
-	const from = resolveQueueSelection(player, token);
-	const { track, to } = await container.queueControl.move(actorFromMember(interaction.member), from, position - 1, { source: 'queue-view' });
+	const { index, uid } = resolveQueueTrack(player, token);
+	const { track, to } = await container.queueControl.move(actorFromMember(interaction.member), index, position - 1, {
+		source: 'queue-view',
+		uid
+	});
 	await redrawQueue(interaction, player, { page: queuePageOf(to - 1), feedback: queueMovedText(track, to) });
 }
