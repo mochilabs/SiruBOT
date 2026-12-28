@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { securityGateActionSchema } from "@sirubot/utils/security";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -193,6 +194,25 @@ describe("createGuildApiHandler — 본문 스키마", () => {
 		const body = (await res.json()) as { error: string };
 		expect(body.error).toContain("지원하지 않는 설정 항목");
 		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it("여러 모양을 받는 스키마는 모든 모양의 필드를 받고, 어디에도 없는 필드는 거절해요", async () => {
+		const handler = vi.fn().mockImplementation(async ({ data }) => NextResponse.json(data));
+		const route = createGuildApiHandler({ role: "manage", rate: RULE, key: "t", schema: securityGateActionSchema, handler });
+		const gateOn = { op: "gateOn", channelId: "100000000000000001", roleId: "100000000000000002" };
+
+		const accepted = await route(makeRequest(gateOn), guildContext);
+		expect(accepted.status).toBe(200);
+		await expect(accepted.json()).resolves.toEqual(gateOn);
+		expect((await route(makeRequest({ op: "gateOff" }), guildContext)).status).toBe(200);
+		expect((await route(makeRequest({ ...gateOn, junk: 1 }), guildContext)).status).toBe(400);
+		expect((await route(makeRequest({ op: "gateOn" }), guildContext)).status).toBe(400);
+		expect(handler).toHaveBeenCalledTimes(2);
+	});
+
+	it("필드 목록을 알 수 없는 스키마는 라우트를 만들 때 바로 실패해요", () => {
+		const build = () => createGuildApiHandler({ role: "manage", rate: RULE, key: "t", schema: schema.transform((value) => value), handler: vi.fn() });
+		expect(build).toThrow(TypeError);
 	});
 
 	it("JSON이 깨져 있으면 null로 떨어져 400 스키마 검증으로 이어져요", async () => {
