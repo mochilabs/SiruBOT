@@ -3764,6 +3764,7 @@ __metadata:
   dependencies:
     "@fastify/autoload": "npm:^6.5.1"
     "@fastify/websocket": "npm:^11.3.4"
+    "@redis/client": "npm:^5.12.1"
     "@sentry/node": "npm:^11.23.0"
     "@sirubot/app-kit": "npm:*"
     "@sirubot/shardclient": "npm:*"

@@ -7,6 +7,8 @@ import { captureSentryException } from '@sirubot/utils/sentry';
 import { getLogger } from './utils/logger.ts';
 import auth from './plugins/auth.ts';
 import { ShardRegistry } from './core/shardRegistry.ts';
+import { ShardLedger } from './core/shardLedger.ts';
+import { LedgerRedisConnection } from './core/ledgerRedis.ts';
 import { DiscordNotifier } from './utils/discordNotifier.ts';
 import type { Env } from './config/env.ts';
 
@@ -19,6 +21,8 @@ export class ShardManagerServer {
 	private shardsPerProcess: number;
 	private registry: ShardRegistry;
 	private notifier: DiscordNotifier;
+	private ledger: ShardLedger | null = null;
+	private redis: LedgerRedisConnection | null = null;
 
 	constructor(shardCount: number, shardsPerProcess: number, env: Env) {
 		this.fastify = Fastify({ logger: false });
@@ -28,10 +32,18 @@ export class ShardManagerServer {
 		this.shardCount = shardCount;
 		this.shardsPerProcess = shardsPerProcess;
 		this.notifier = new DiscordNotifier(env.DISCORD_WEBHOOK_URL);
+		const graceMs = Math.max(env.ALLOCATION_GRACE_MS, env.SHARD_HANDOVER_MS);
 		this.registry = new ShardRegistry(shardCount, shardsPerProcess, this.notifier, {
-			allocationGraceMs: Math.max(env.ALLOCATION_GRACE_MS, env.SHARD_HANDOVER_MS),
+			allocationGraceMs: graceMs,
 			handoverMs: env.SHARD_HANDOVER_MS
 		});
+		if (env.REDIS_URL) {
+			const redis = new LedgerRedisConnection(env.REDIS_URL);
+			this.redis = redis;
+			this.ledger = new ShardLedger(this.registry, { getRedis: () => redis.getClient(), handoverMs: env.SHARD_HANDOVER_MS, graceMs });
+		} else {
+			this.logger.warn('REDIS_URL is not set: shard assignments are forgotten on restart');
+		}
 	}
 
 	public async setupRoutes() {
@@ -50,6 +62,8 @@ export class ShardManagerServer {
 	}
 
 	public async start() {
+		await this.redis?.connect();
+		await this.ledger?.start();
 		await this.fastify.listen({ port: this.port, host: '0.0.0.0' });
 		this.logger.info(`Shard Manager started on 0.0.0.0:${this.port}`);
 		this.logger.info(`- Local:     http://localhost:${this.port}`);
@@ -60,7 +74,10 @@ export class ShardManagerServer {
 	public async stop() {
 		try {
 			this.registry.destroy();
+			// 소켓을 닫기 전에 멈춰야 돌고 있는 봇의 기록이 지워지지 않아요.
+			await this.ledger?.stop();
 			await this.fastify.close();
+			await this.redis?.disconnect();
 			this.logger.info('Server stopped gracefully');
 		} catch (error) {
 			this.logger.error(error);
@@ -73,6 +90,10 @@ export class ShardManagerServer {
 
 	public getRegistry() {
 		return this.registry;
+	}
+
+	public getLedger() {
+		return this.ledger;
 	}
 
 	public getNotifier() {

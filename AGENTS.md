@@ -31,7 +31,7 @@ Each app's file ends with a **Run and test** section (start, port, health check,
 |---|---|---|---|
 | bot | health only, `HEALTH_PORT` 8080 | `GET /` | PostgreSQL, Redis, a Lavalink node. data-api for gateway features (weather, lyrics, cards). Dev mode needs no shardmanager |
 | dashboard | 3000 | none | PostgreSQL, Discord OAuth app. data-api + a running bot for channel/role/player features |
-| shardmanager | 3001 | `GET /api/health` | `DISCORD_TOKEN` and `AUTH_KEY`. Production bots require it; dev bots skip it |
+| shardmanager | 3001 | `GET /api/health` | `DISCORD_TOKEN` and `AUTH_KEY`. Redis is optional (remembers assignments). Production bots require it; dev bots skip it |
 | data-api | 3002 | `GET /api/health` | Its auth key. Redis for hubs, PostgreSQL for memory tidy, ISRC and Wrapped |
 | storage | 3003 | `GET /health` | Its auth key and `STORAGE_PUBLIC_URL`. No DB |
 | notifier | 3004 | `GET /health` | Its auth key and PostgreSQL. Redis plus a running bot to create webhooks |

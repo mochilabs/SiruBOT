@@ -8,6 +8,7 @@ import {
 	type ShardStatus,
 	type ShardStatsPayload
 } from '@sirubot/shardclient/ws-types';
+import type { ShardAssignment } from '@sirubot/shardclient/assignments';
 import type { DiscordNotifier } from '../utils/discordNotifier.ts';
 
 const logger = getLogger('shardRegistry');
@@ -29,6 +30,11 @@ export interface ShardRegistryOptions {
 
 export type ShardProcessIdentity = Pick<IdentifyPayload, 'instanceId' | 'selfStopMs'>;
 
+export interface ShardHold {
+	until: number;
+	assignment: ShardAssignment;
+}
+
 interface ShardProcessInfo {
 	shardIds: number[];
 	status: ShardStatus;
@@ -40,7 +46,7 @@ interface ShardProcessInfo {
 	lastHeartbeat: number;
 	connectedAt: number;
 	wsConnection: WebSocket;
-	instanceId?: string;
+	instanceId: string;
 	handoverMs: number;
 }
 
@@ -60,14 +66,14 @@ export class ShardRegistry {
 	private allocatedShards: Set<number> = new Set();
 	private shardStatuses: Map<number, ShardStatus> = new Map();
 	/** 샤드 ID → 다른 프로세스에 줄 수 있게 되는 시각. 원래 돌리던 프로세스는 바로 되찾을 수 있어요. */
-	private heldShards: Map<number, number> = new Map();
+	private heldShards: Map<number, ShardHold> = new Map();
 	private readonly handoverMs: number;
 	private shardCount: number;
 	private shardsPerProcess: number;
 	private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 	private notifier: DiscordNotifier;
 	private previouslyAllReady: boolean = false;
-	private readonly allocationGraceUntil: number;
+	private allocationGraceUntil: number;
 
 	constructor(shardCount: number, shardsPerProcess: number = 5, notifier: DiscordNotifier, options: ShardRegistryOptions = {}) {
 		this.shardCount = shardCount;
@@ -108,11 +114,41 @@ export class ShardRegistry {
 	}
 
 	private isHeld(shardId: number): boolean {
-		const until = this.heldShards.get(shardId);
-		if (until === undefined) return false;
-		if (Date.now() < until) return true;
+		const hold = this.heldShards.get(shardId);
+		if (!hold) return false;
+		if (Date.now() < hold.until) return true;
 		this.heldShards.delete(shardId);
 		return false;
+	}
+
+	/** 이전 매니저의 기록을 이어받아요. 누가 샤드를 쓰는지 알고 있으니 시작 유예가 필요 없어요. */
+	public resume(holds: Map<number, ShardHold>): void {
+		this.heldShards = holds;
+		this.allocationGraceUntil = 0;
+	}
+
+	public hold(shardId: number, hold: ShardHold): void {
+		this.heldShards.set(shardId, hold);
+	}
+
+	public dropHold(shardId: number): void {
+		if (this.heldShards.delete(shardId)) logger.info(`Shard ${shardId} was released by its process`);
+	}
+
+	public isAllocated(shardId: number): boolean {
+		return this.allocatedShards.has(shardId);
+	}
+
+	/** 다른 프로세스에 주면 안 되는 샤드와 그 소유자. */
+	public getAssignments(): Map<number, ShardAssignment> {
+		const assignments = new Map<number, ShardAssignment>();
+		for (const [shardId, { assignment }] of this.heldShards) {
+			if (this.isHeld(shardId)) assignments.set(shardId, assignment);
+		}
+		for (const { shardIds, instanceId, handoverMs } of this.processes.values()) {
+			for (const shardId of shardIds) assignments.set(shardId, { instanceId, handoverMs });
+		}
+		return assignments;
 	}
 
 	private isValidShardId(shardId: number): boolean {
@@ -176,7 +212,7 @@ export class ShardRegistry {
 			lastHeartbeat: Date.now(),
 			connectedAt: Date.now(),
 			wsConnection: ws,
-			instanceId: identity.instanceId,
+			instanceId: identity.instanceId ?? wsId,
 			handoverMs: Math.max(this.handoverMs, selfStopHandoverMs)
 		});
 
@@ -196,7 +232,10 @@ export class ShardRegistry {
 		for (const id of released) {
 			this.allocatedShards.delete(id);
 			this.shardStatuses.delete(id);
-			if (!voluntary) this.heldShards.set(id, info.lastHeartbeat + info.handoverMs);
+			if (!voluntary) {
+				const assignment = { instanceId: info.instanceId, handoverMs: info.handoverMs };
+				this.heldShards.set(id, { until: info.lastHeartbeat + info.handoverMs, assignment });
+			}
 		}
 		this.processes.delete(wsId);
 

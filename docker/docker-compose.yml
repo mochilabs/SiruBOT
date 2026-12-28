@@ -99,6 +99,7 @@ services:
       - path: ../apps/shardmanager/.env
         required: false
     environment:
+      REDIS_URL: redis://redis:6379
       AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
     restart: unless-stopped
 

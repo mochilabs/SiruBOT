@@ -49,13 +49,15 @@ If the copy or the migrations fail, drop and recreate the new database before ru
   |---|---|---|
   | The bot shuts itself down and exits with code 1 | 60 s | `SHARD_SELF_STOP_MS`, same value on bot and shardmanager (45 s to 600 s) |
   | The manager may give its shards to another process | 90 s | `SHARD_HANDOVER_MS`, must exceed the self-stop time by more than 20 s or the manager refuses to start |
-  | A restarted manager starts giving out new shards | 90 s after its start | `ALLOCATION_GRACE_MS`, never shorter than the handover time |
+  | A restarted manager without a usable Redis record starts giving out new shards | 90 s after its start | `ALLOCATION_GRACE_MS`, never shorter than the handover time |
 
   What this means in practice:
   - A clean stop releases the shards at once, so a normal update waits for nothing.
   - After a crash or `SIGKILL` the replacement gets its shards 80 to 90 s later.
   - **A manager that is down for more than about 40 s stops every bot**, and they come back only once the manager is up. Raise `SHARD_SELF_STOP_MS` and `SHARD_HANDOVER_MS` together to survive longer outages, at the cost of a slower recovery after a crash.
-  - Restarting the manager and the bot in one deploy leaves the bot without shards for up to 90 s. Update them separately, the manager first when the release changes `packages/shardclient`.
+  - The manager keeps its assignments in Redis (`REDIS_URL`, the same Redis as the bot; never share it between two bots). A bot that stops cleanly also releases its shards there, so restarting both in one deploy needs no wait. The record counts for 90 s after the manager stops. Without it (no `REDIS_URL`, Redis down, a changed shard count, the first deploy with this feature) new bots wait up to 90 s; then restart the manager first and the bot 90 s later.
+  - While Redis is down the manager gives out no new shards for up to 90 s, then goes on without a record. Running bots are not affected.
+  - Update the manager first when the release changes `packages/shardclient`.
   - The bot service needs a restart policy of `any` or `on-failure`.
 - Right after a bot restarts, dashboard channel, role and player requests can fail with 502 `bot_timeout` for a few seconds. The bot subscribes to Redis before it logs in, and until a guild is in its cache the responder ignores requests for it (only the process that owns a guild may reply), so data-api waits out its timeout (`apps/bot/src/lib/redisResponder.ts`, `apps/data-api/src/services/guildDataHub.ts`). This is expected and clears once the guilds arrive.
 - shardmanager tracks assignments and failures with `ShardRegistry` and reports them through `DiscordNotifier` to `DISCORD_WEBHOOK_URL` (`apps/shardmanager/src/server.ts`).

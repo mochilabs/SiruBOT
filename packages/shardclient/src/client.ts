@@ -295,6 +295,12 @@ export class ShardClient {
 		return this.identity;
 	}
 
+	/** 게이트웨이를 닫은 뒤 이 프로세스가 내놓을 수 있는 샤드. 소유권을 잃었으면 없어요. */
+	public getReleasableShards(): { instanceId: string; shardIds: number[] } | null {
+		if (!this.identity || this.fenceReason) return null;
+		return { instanceId: this.instanceId, shardIds: this.identity.shardIds };
+	}
+
 	private startHeartbeat(): void {
 		this.stopHeartbeat();
 		this.awaitingHeartbeatAck = false;

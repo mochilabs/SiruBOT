@@ -62,7 +62,12 @@ describe('shard handover between two processes', () => {
 	async function startManager() {
 		const registry = new ShardRegistry(2, 2, silentNotifier);
 		const app: FastifyInstance = Fastify({ forceCloseConnections: true });
-		app.decorate('manager', { getRegistry: () => registry, getNotifier: () => silentNotifier, getAuthKey: () => AUTH_KEY } as never);
+		app.decorate('manager', {
+			getRegistry: () => registry,
+			getNotifier: () => silentNotifier,
+			getLedger: () => null,
+			getAuthKey: () => AUTH_KEY
+		} as never);
 		await app.register(fastifyWebsocket);
 		await app.register(wsRoutes);
 		await app.listen({ port: 0, host: '127.0.0.1' });

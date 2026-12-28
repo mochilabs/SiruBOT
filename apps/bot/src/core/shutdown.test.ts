@@ -19,6 +19,7 @@ const makeDeps = (calls: string[]) => {
 					}
 				}),
 				flushPendingWrites: async () => void calls.push('redis.flushPendingWrites'),
+				releaseShards: async (id: string, shardIds: number[]) => void calls.push(`redis.releaseShards:${id}:${shardIds}`),
 				disconnect: async () => void calls.push('redis.disconnect')
 			},
 			lavalinkHandler: { cleanup: () => void calls.push('lavalinkHandler.cleanup') },
@@ -32,7 +33,10 @@ const makeDeps = (calls: string[]) => {
 				stop: async () => void calls.push(`stoppable.stop:${name}`)
 			})),
 			db: { $disconnect: async () => void calls.push('db.$disconnect') },
-			shardClient: { destroy: () => void calls.push('shardClient.destroy') }
+			shardClient: {
+				getReleasableShards: () => ({ instanceId: 'me', shardIds: [0] }),
+				destroy: () => void calls.push('shardClient.destroy')
+			}
 		},
 		client: { destroy: async () => void calls.push('client.destroy') },
 		refuseInteractions: () => void calls.push('interactions.refuse'),
@@ -56,16 +60,17 @@ const EXPECTED_ORDER = [
 	'stoppable.stop:o1',
 	'stoppable.stop:o2',
 	'redis.flushPendingWrites',
-	'redis.disconnect',
 	'db.$disconnect',
 	'client.destroy',
 	'shardClient.destroy',
+	'redis.releaseShards:me:0',
+	'redis.disconnect',
 	'sentry.close',
 	'exit:0'
 ];
 
 describe('shutdown 시퀀스', () => {
-	it('종료 순서가 세션 저장 → 정리 → 구독 stop → 소유자 stop → Redis → DB → 게이트웨이 → 샤드 → Sentry → exit 예요', async () => {
+	it('종료 순서가 세션 저장 → 정리 → 구독 stop → 소유자 stop → DB → 게이트웨이 → 샤드 → Redis → Sentry → exit 예요', async () => {
 		const calls: string[] = [];
 		const { deps } = makeDeps(calls);
 		await runShutdown(deps, 'SIGTERM');
@@ -128,6 +133,7 @@ describe('shutdown 시퀀스', () => {
 			deps.container.redisSubscribers![0].stop = never;
 			deps.container.stoppables![0].stop = never;
 			deps.container.redisStore!.flushPendingWrites = never;
+			deps.container.redisStore!.releaseShards = never;
 			deps.container.redisStore!.disconnect = never;
 			deps.container.db!.$disconnect = never;
 			deps.client.destroy = never;
@@ -157,6 +163,14 @@ describe('shutdown 시퀀스', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it('소유권을 잃었으면 Redis에서 샤드를 내놓지 않아요', async () => {
+		const calls: string[] = [];
+		const { deps } = makeDeps(calls);
+		deps.container.shardClient!.getReleasableShards = () => null;
+		await runShutdown(deps, 'SIGTERM');
+		expect(calls).toEqual(EXPECTED_ORDER.filter((c) => !c.startsWith('redis.releaseShards')));
 	});
 
 	it('재진입 가드: 시그널이 중복 도착해도 한 번만 실행해요', async () => {

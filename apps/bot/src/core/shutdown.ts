@@ -9,6 +9,7 @@ const SESSION_SAVE_TIMEOUT_MS = 2_000;
 const SUBSCRIBER_STOP_TIMEOUT_MS = 1_000;
 const FLUSH_TIMEOUT_MS = 750;
 const DISCONNECT_TIMEOUT_MS = 500;
+const SHARD_RELEASE_TIMEOUT_MS = 500;
 const SENTRY_TIMEOUT_MS = 500;
 
 type ShutdownLogger = { info: (msg: string) => unknown; warn: (msg: string) => unknown; error: (msg: string) => unknown };
@@ -49,7 +50,8 @@ const releaseShards = ({ logger, container }: ShutdownDeps): void => {
 	}
 };
 
-// 종료 순서가 Lavalink 세션 보존 계약이에요 (세션 저장 → 타이머/구독 정리 → stoppables → 저널 flush → Redis/DB/클라이언트 종료).
+// 종료 순서가 Lavalink 세션 보존 계약이에요 (세션 저장 → 타이머/구독 정리 → stoppables → 저널 flush → DB/클라이언트 종료 → 샤드 반납 → Redis 종료).
+// 샤드는 게이트웨이를 닫은 뒤에 내놓아야 다음 봇과 겹치지 않아요. 매니저가 꺼져 있을 수 있어 Redis에도 남겨요.
 // Lavalink 플레이어와 음성 연결은 그대로 둬요. 다시 켜진 봇이 이어받아요 (voiceKeepingStrategy.ts).
 const stopServices = async (deps: ShutdownDeps): Promise<void> => {
 	const { logger, container, client } = deps;
@@ -100,14 +102,23 @@ const stopServices = async (deps: ShutdownDeps): Promise<void> => {
 	await stopAll(container.stoppables, logger);
 	if (redisStore) {
 		await bounded(logger, 'flush pending writes', FLUSH_TIMEOUT_MS, () => redisStore.flushPendingWrites());
-		await bounded(logger, 'disconnect redis', DISCONNECT_TIMEOUT_MS, () => redisStore.disconnect());
 	}
 
-	if (db) await bounded(logger, 'disconnect database', DISCONNECT_TIMEOUT_MS, () => db.$disconnect());
+	await Promise.all([
+		db && bounded(logger, 'disconnect database', DISCONNECT_TIMEOUT_MS, () => db.$disconnect()),
+		bounded(logger, 'destroy the gateway client', DISCONNECT_TIMEOUT_MS, () => client.destroy())
+	]);
 
-	await bounded(logger, 'destroy the gateway client', DISCONNECT_TIMEOUT_MS, () => client.destroy());
-
+	const releasable = container.shardClient?.getReleasableShards();
 	releaseShards(deps);
+	if (redisStore) {
+		if (releasable) {
+			await bounded(logger, 'release shards in redis', SHARD_RELEASE_TIMEOUT_MS, () =>
+				redisStore.releaseShards(releasable.instanceId, releasable.shardIds)
+			);
+		}
+		await bounded(logger, 'disconnect redis', DISCONNECT_TIMEOUT_MS, () => redisStore.disconnect());
+	}
 	await bounded(logger, 'flush Sentry', SENTRY_TIMEOUT_MS, () => deps.closeSentry(SENTRY_TIMEOUT_MS));
 };
 
