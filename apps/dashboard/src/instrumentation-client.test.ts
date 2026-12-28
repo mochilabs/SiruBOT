@@ -1,14 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const TOKEN = "aB3-_".repeat(8) + "xyz";
-const sentry = vi.hoisted(() => ({ init: vi.fn(), replayIntegration: vi.fn(() => ({ name: "Replay" })), getReplay: vi.fn(), captureRouterTransitionStart: vi.fn() }));
+const sentry = vi.hoisted(() => ({ init: vi.fn(), replayIntegration: vi.fn(), captureRouterTransitionStart: vi.fn() }));
 vi.mock("@sentry/nextjs", () => sentry);
 vi.mock("@sirubot/utils/sentry", async () => ({ scrubSecrets: (await import("@sirubot/utils/verifyLink")).maskVerifyLinks }));
 
-async function load(pathname: string) {
-	vi.stubGlobal("window", { location: { pathname, href: `https://siru.example${pathname}` } });
-	return import("./instrumentation-client");
-}
+const load = () => import("./instrumentation-client");
 const options = () => sentry.init.mock.calls.at(-1)![0];
 
 beforeEach(() => {
@@ -16,32 +13,17 @@ beforeEach(() => {
 	vi.clearAllMocks();
 });
 
-describe("session replay", () => {
-	it("records other pages but not the verification page", async () => {
-		await load("/servers");
-		expect(options().integrations).toHaveLength(1);
-		vi.resetModules();
-		await load(`/verify/${TOKEN}`);
-		expect(options().integrations).toEqual([]);
-	});
-
-	it("drops the recording on the way into the verification page, and only there", async () => {
-		const stop = vi.fn(async () => undefined);
-		sentry.getReplay.mockReturnValue({ stop });
-		const { onRouterTransitionStart } = await load("/servers");
-		onRouterTransitionStart("/servers/1", "push");
-		expect(stop).not.toHaveBeenCalled();
-		onRouterTransitionStart(`/verify/${TOKEN}`, "push");
-		expect(stop).toHaveBeenCalledExactlyOnceWith({ flush: false });
-		expect(sentry.captureRouterTransitionStart).toHaveBeenCalledTimes(2);
-	});
+it("never records the screen", async () => {
+	await load();
+	expect(sentry.replayIntegration).not.toHaveBeenCalled();
+	expect(Object.keys(options()).filter((key) => /replay/i.test(key))).toEqual([]);
 });
 
 describe("what the browser sends to Sentry", () => {
 	const page = `https://siru.example/verify/${TOKEN}`;
 
 	it("has no token in events, however deep it is", async () => {
-		await load("/");
+		await load();
 		const live = new Map([["page", page]]);
 		const crumb: Record<string, unknown> = { category: "fetch", data: { url: `/api/verify/${TOKEN}`, from: page, to: "/" } };
 		crumb.self = crumb;
@@ -61,7 +43,7 @@ describe("what the browser sends to Sentry", () => {
 	});
 
 	it("has no token in spans", async () => {
-		await load("/");
+		await load();
 		const span = { name: `/verify/${TOKEN}`, is_segment: true, start_timestamp: 1, attributes: { "url.full": page, "http.response.status_code": 200, list: [page] } };
 		expect(options().beforeSendSpan(span)).toEqual({
 			...span,
