@@ -36,10 +36,13 @@ export interface VerifyScreen {
 	image?: Buffer;
 }
 
+/** `refused` when the role itself must not be handed out, `failed` for anything else. */
+export type GrantResult = 'granted' | 'refused' | 'failed';
+
 export interface VerificationDiscordPort {
 	guild(guildId: string): { name: string; icon: string | null; banner: string | null; splash: string | null };
 	hasRole(guildId: string, userId: string, roleId: string): Promise<boolean>;
-	grantRole(guildId: string, userId: string, roleId: string): Promise<boolean>;
+	grantRole(guildId: string, userId: string, roleId: string): Promise<GrantResult>;
 	send(guildId: string, channelId: string, payload: MessageCreateOptions): Promise<string | null>;
 	dm(userId: string, payload: MessageCreateOptions): Promise<unknown>;
 }
@@ -189,7 +192,14 @@ export class VerificationService implements Stoppable {
 	}
 
 	private async grant(guildId: string, userId: string, settings: GateSettings): Promise<void> {
-		if (await this.deps.discord.grantRole(guildId, userId, settings.gateRoleId)) return;
+		const result = await this.deps.discord.grantRole(guildId, userId, settings.gateRoleId);
+		if (result === 'granted') return;
+		if (result === 'refused') {
+			throw new AppError(
+				'unavailable',
+				'지금은 이 서버의 인증 역할을 줄 수 없어요. 운영진에게 보안 설정에서 인증 역할을 확인해 달라고 해 주세요.'
+			);
+		}
 		throw new AppError(
 			'unavailable',
 			'역할을 주지 못했어요. 서버에 아직 있는지 확인하고, 계속 안 되면 운영진에게 시루봇 권한을 봐 달라고 해 주세요.'

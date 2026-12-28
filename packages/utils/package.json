@@ -47,6 +47,11 @@
 			"import": "./dist/sentry.js",
 			"require": "./dist/sentry.cjs"
 		},
+		"./verifyLink": {
+			"types": "./dist/verifyLink.d.ts",
+			"import": "./dist/verifyLink.js",
+			"require": "./dist/verifyLink.cjs"
+		},
 		"./secretBox": {
 			"types": "./dist/secretBox.d.ts",
 			"import": "./dist/secretBox.js",

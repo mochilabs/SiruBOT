@@ -9,7 +9,7 @@ import { openRecommendations } from '../managers/recommendSession.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
 import { redrawQueue, replyNotQueueOwner } from '../utils/queueActions.ts';
 import { queueScreen } from '../utils/queueScreen.ts';
-import { resolveQueueSelection } from '../utils/queueSelection.ts';
+import { resolveQueueTrack } from '../utils/queueSelection.ts';
 import { decodeQueueButtonId, queueViewId, type QueueButtonView } from '../utils/queueViewId.ts';
 import { queueClearedText, queueRemovedText, queueShuffledText } from '../views/queue.ts';
 import { songSearchModal } from '../views/search.ts';
@@ -82,16 +82,17 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 				return;
 			}
 			case 'rm': {
-				const { track } = await this.container.queueControl.remove(actor, resolveQueueSelection(player, view.token), {
-					source: 'queue-view'
-				});
+				const { index, uid } = resolveQueueTrack(player, view.token);
+				const { track } = await this.container.queueControl.remove(actor, index, { source: 'queue-view', uid });
 				await redrawQueue(interaction, player, { page: view.page, feedback: queueRemovedText(track) });
 				return;
 			}
-			case 'jump':
-				await this.container.music.skipNow(actor, { to: resolveQueueSelection(player, view.token) + 1 });
+			case 'jump': {
+				const { index, uid } = resolveQueueTrack(player, view.token);
+				await this.container.music.skipNow(actor, { to: index + 1, uid });
 				await redrawQueue(interaction, player);
 				return;
+			}
 			case 'clear':
 				await this.clear(interaction, player);
 		}

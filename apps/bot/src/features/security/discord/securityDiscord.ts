@@ -22,6 +22,7 @@ import type { DeletedMessage, SecurityDiscordPort, SecurityKind, SecurityPermiss
 const TRAP_CHANNEL_NAME = '글-쓰지-마세요';
 const BAN_DELETE_SECONDS = 60 * 60;
 const CONTENT_MAX_LENGTH = 300;
+const BULK_DELETE_MAX = 100;
 
 const PERMISSIONS: Record<SecurityPermission, { flag: bigint; label: string }> = {
 	manageMessages: { flag: PermissionFlagsBits.ManageMessages, label: '메시지 관리' },
@@ -46,6 +47,18 @@ function describe(message: Message): string {
 		message.stickers.size > 0 ? `(스티커 ${message.stickers.size}개)` : ''
 	];
 	return [message.content.slice(0, CONTENT_MAX_LENGTH), ...extras].filter(Boolean).join(' ') || '(내용 없음)';
+}
+
+/** Why members cannot be given the role, in Korean, or null when they can. */
+function roleProblemIn(guild: Guild | undefined, roleId: string): string | null {
+	const role = guild?.roles.cache.get(roleId);
+	if (!role || role.id === guild!.id || role.managed) return '멤버에게 줄 수 없는 역할이에요. 다른 역할을 골라 주세요.';
+	const danger = dangerousRolePermission(role.permissions.bitfield);
+	if (danger) return `${danger} 권한이 있는 역할은 인증으로 줄 수 없어요.`;
+	const me = guild!.members.me;
+	return me && me.roles.highest.comparePositionTo(role) > 0
+		? null
+		: '시루봇보다 위에 있는 역할이에요. 서버 설정에서 시루봇 역할을 더 위로 올려 주세요.';
 }
 
 const canPunish = (member: GuildMember, action: SecurityAction): boolean => {
@@ -97,13 +110,19 @@ export function createSecurityDiscord(deps: SecurityDiscordDeps): SecurityDiscor
 
 		async grantRole(guildId, userId, roleId) {
 			const member = await memberOf(guildId, userId);
-			if (!member) return false;
+			if (!member) return 'failed';
+			// The role may have gained permissions since it was chosen.
+			const problem = roleProblemIn(guildOf(guildId), roleId);
+			if (problem) {
+				deps.logger.warn(`[security] 인증 역할을 주지 않아요 (guild ${guildId}, role ${roleId}): ${problem}`);
+				return 'refused';
+			}
 			try {
 				await member.roles.add(roleId, '시루봇 보안: 새 멤버 인증');
-				return true;
+				return 'granted';
 			} catch (error) {
 				warn(`역할 주기 (guild ${guildId})`, error);
-				return false;
+				return 'failed';
 			}
 		},
 
@@ -115,17 +134,20 @@ export function createSecurityDiscord(deps: SecurityDiscordDeps): SecurityDiscor
 					const messages = [...channel.messages.cache.values()].filter(
 						(message) => message.author?.id === userId && message.createdTimestamp >= since
 					);
-					if (messages.length === 0) return [];
 					const found = messages.map((message) => ({ messageId: message.id, channelId: channel.id, content: describe(message) }));
-					try {
-						if (messages.length === 1) await messages[0]!.delete();
-						else await channel.bulkDelete(messages.map((message) => message.id));
-						return found;
-					} catch (error) {
-						if (isCode(error, RESTJSONErrorCodes.UnknownMessage)) return found;
-						warn(`글 지우기 (채널 ${channel.id})`, error);
-						return [];
+					const gone: DeletedMessage[] = [];
+					for (let start = 0; start < found.length; start += BULK_DELETE_MAX) {
+						const chunk = found.slice(start, start + BULK_DELETE_MAX);
+						try {
+							if (chunk.length === 1) await channel.messages.delete(chunk[0]!.messageId);
+							else await channel.bulkDelete(chunk.map(({ messageId }) => messageId));
+							gone.push(...chunk);
+						} catch (error) {
+							if (isCode(error, RESTJSONErrorCodes.UnknownMessage)) gone.push(...chunk);
+							else warn(`글 ${chunk.length}개 지우기 (채널 ${channel.id})`, error);
+						}
 					}
+					return gone;
 				})
 			);
 			return deleted.flat();
@@ -221,17 +243,7 @@ export function createSecurityDiscord(deps: SecurityDiscordDeps): SecurityDiscor
 
 		postProblem: async (guildId, channelId) => postProblem(guildId, channelId),
 
-		async roleProblem(guildId, roleId) {
-			const guild = guildOf(guildId);
-			const role = guild?.roles.cache.get(roleId);
-			if (!role || role.id === guild!.id || role.managed) return '멤버에게 줄 수 없는 역할이에요. 다른 역할을 골라 주세요.';
-			const danger = dangerousRolePermission(role.permissions.bitfield);
-			if (danger) return `${danger} 권한이 있는 역할은 인증으로 줄 수 없어요.`;
-			const me = guild!.members.me;
-			return me && me.roles.highest.comparePositionTo(role) > 0
-				? null
-				: '시루봇보다 위에 있는 역할이에요. 서버 설정에서 시루봇 역할을 더 위로 올려 주세요.';
-		},
+		roleProblem: async (guildId, roleId) => roleProblemIn(guildOf(guildId), roleId),
 
 		async createTrapChannel(guildId) {
 			const guild = guildOf(guildId)!;
@@ -296,5 +308,7 @@ export function approveProblem(staff: GuildMember, roleId: string | null): strin
 	const role = roleId ? staff.guild.roles.cache.get(roleId) : undefined;
 	if (!role) return `${emoji('error')} 인증 역할이 없어졌어요. 보안 설정에서 다시 골라 주세요.`;
 	const above = staff.id === staff.guild.ownerId || staff.roles.highest.comparePositionTo(role) > 0;
-	return above ? null : `${emoji('error')} 인증 역할보다 높은 역할이 있어야 들여보낼 수 있어요.`;
+	if (!above) return `${emoji('error')} 인증 역할보다 높은 역할이 있어야 들여보낼 수 있어요.`;
+	const problem = roleProblemIn(staff.guild, role.id);
+	return problem && `${emoji('error')} ${problem}`;
 }

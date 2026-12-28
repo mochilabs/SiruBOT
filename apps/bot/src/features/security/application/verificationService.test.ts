@@ -5,6 +5,7 @@ import {
 	createTurnstileCheck,
 	createVerificationService,
 	verifyTokenHash,
+	type GrantResult,
 	type TurnstileState,
 	type VerificationServiceDeps
 } from './verificationService.ts';
@@ -28,7 +29,7 @@ function setup(overrides: Partial<SecuritySettings> = {}, turnstile: TurnstileSt
 	const discord = {
 		guild: vi.fn(() => ({ name: '길드', icon: null, banner: 'bannerhash', splash: 'splashhash' })),
 		hasRole: vi.fn(async () => false),
-		grantRole: vi.fn(async () => true),
+		grantRole: vi.fn(async (): Promise<GrantResult> => 'granted'),
 		send: vi.fn(async (): Promise<string | null> => 'sent'),
 		dm: vi.fn(async () => null)
 	};
@@ -96,8 +97,16 @@ describe('Turnstile link', () => {
 
 	it('fails loudly when the role cannot be given', async () => {
 		const { service, discord } = setup();
-		discord.grantRole.mockResolvedValue(false);
+		discord.grantRole.mockResolvedValue('failed');
 		await expect(service.completeLink(GUILD, OLD.id)).rejects.toThrow('역할을 주지 못했어요');
+	});
+
+	it('sends the member to staff, and tells nobody they got in, when the role must not be given', async () => {
+		const { service, discord } = setup();
+		discord.grantRole.mockResolvedValue('refused');
+		await expect(service.completeLink(GUILD, OLD.id)).rejects.toThrow('인증 역할을 확인해 달라고');
+		await expect(service.approve(GUILD, OLD)).rejects.toThrow('인증 역할을 확인해 달라고');
+		expect(discord.dm).not.toHaveBeenCalled();
 	});
 
 	it.each(['missing', 'down'] as const)('asks to wait and makes no link when the page is %s', async (state) => {

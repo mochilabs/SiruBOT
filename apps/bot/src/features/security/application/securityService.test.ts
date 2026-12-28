@@ -5,6 +5,7 @@ import {
 	SecurityPermissionError,
 	type SecurityDiscordPort,
 	type SecurityMessageIn,
+	type SecurityPermission,
 	type SecurityServiceDeps
 } from './securityService.ts';
 
@@ -213,6 +214,35 @@ describe('settings', () => {
 		await expect(service.setTrap(GUILD, null)).rejects.toBeInstanceOf(SecurityPermissionError);
 		expect(discord.createTrapChannel).not.toHaveBeenCalled();
 		expect(db.securitySettings.upsert).not.toHaveBeenCalled();
+	});
+
+	describe('while the bot cannot kick', () => {
+		const lacking = (settings: Partial<SecuritySettings>) => {
+			const made = setup(settings);
+			made.discord.permissionStatus.mockImplementation(((_guildId: string, needed: readonly SecurityPermission[]) => ({
+				missingPermissions: needed.includes('kick') ? ['멤버 추방'] : [],
+				permissionUrl: null
+			})) as never);
+			return made.service;
+		};
+		const trapKicks = { trapChannelId: TRAP, trapMessageId: 'w', trapAction: 'kick' } as const;
+
+		it('turns spam blocking and the invite filter off', async () => {
+			const service = lacking({ ...trapKicks, spamLevel: 'normal', spamAction: 'kick', inviteFilter: true });
+			expect((await service.update(GUILD, { spamLevel: 'off' })).spamLevel).toBe('off');
+			expect((await service.update(GUILD, { inviteFilter: false })).inviteFilter).toBe(false);
+		});
+
+		it('changes a feature that does not kick', async () => {
+			const service = lacking({ ...trapKicks, spamAction: 'timeout' });
+			expect((await service.update(GUILD, { spamLevel: 'normal', inviteFilter: true })).spamLevel).toBe('normal');
+		});
+
+		it('still refuses a feature that would kick', async () => {
+			const service = lacking({ spamLevel: 'normal', spamAction: 'timeout', trapChannelId: TRAP, trapAction: 'ban' });
+			await expect(service.update(GUILD, { spamAction: 'kick' })).rejects.toBeInstanceOf(SecurityPermissionError);
+			await expect(service.update(GUILD, { trapAction: 'kick' })).rejects.toBeInstanceOf(SecurityPermissionError);
+		});
 	});
 
 	it('leaves one trap when it is created twice at once', async () => {

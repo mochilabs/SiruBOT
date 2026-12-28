@@ -53,6 +53,14 @@ describe('scrubSecrets — Sentry 비밀 마스킹', () => {
 		});
 	});
 
+	it('인증 링크의 토큰을 마스킹해요', () => {
+		const token = 'a1B2-_'.repeat(7) + 'z';
+		expect(scrubSecrets({ request: { url: `https://siru.example/verify/${token}` }, transaction: 'GET /verify/[token]' })).toEqual({
+			request: { url: 'https://siru.example/verify/[redacted]' },
+			transaction: 'GET /verify/[token]'
+		});
+	});
+
 	it('중첩 객체·배열을 재귀적으로 처리하고 순환 참조를 견뎌요', () => {
 		const cyclic: Record<string, unknown> = { extra: { headers: { Authorization: 'Bearer toptoken' } }, list: [{ secret: 's' }] };
 		cyclic.self = cyclic;
