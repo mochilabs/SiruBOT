@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setConfigForTesting } from '../../../../lib/config.ts';
 import { makeTestConfig } from '../../../../lib/config.testing.ts';
 import { container, ListenerStore } from '@sapphire/framework';
-import { GatewayDispatchEvents, type GatewayDispatchPayload } from 'discord.js';
+import { ChannelType, GatewayDispatchEvents, type GatewayDispatchPayload } from 'discord.js';
 import { DefaultQueueStore, LavalinkManager, type Track } from 'lavalink-client';
 import { Logger, type ILogObj } from 'tslog';
 import { CustomPlayer } from '../player/customPlayer.ts';
@@ -88,7 +88,7 @@ function setup(destroyPlayer = true) {
 		audio: manager,
 		logger,
 		playbackReporter: { post: vi.fn(), reportNodeEvent: vi.fn() },
-		client: { user: { id: BOT_ID }, guilds: { cache: new Map([[GUILD_ID, { members: { me: { voice } } }]]) } },
+		client: { user: { id: BOT_ID }, guilds: { cache: new Map([[GUILD_ID, { available: true, members: { me: { voice } } }]]) } },
 		mixerService: {
 			markFiltersStale: vi.fn(),
 			enableMixerFilter: vi.fn(async () => undefined),
@@ -558,6 +558,208 @@ describe('resume of a saved player after a bot restart', () => {
 	});
 });
 
+describe('restore before the guilds have arrived', () => {
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.useRealTimers();
+	});
+
+	/** discord.js lists a guild as unavailable from READY on, and fills it in when GUILD_CREATE arrives. */
+	function arrange() {
+		const env = setup();
+		const guild = { available: false, members: { me: { voice: env.voice } }, listeners: 0 };
+		const channel = {
+			type: ChannelType.GuildVoice,
+			members: {
+				some: (test: (member: unknown) => boolean) =>
+					Array(guild.listeners)
+						.fill({ user: { bot: false } })
+						.some(test)
+			}
+		};
+		const cache = new Map([[GUILD_ID, guild]]);
+		const playerSaver = { listGuildIds: async () => [GUILD_ID], get: vi.fn(async () => env.saved), delete: vi.fn(async () => undefined) };
+		const deleteQueue = vi.fn(async () => undefined);
+		Object.assign(container, {
+			client: { user: { id: BOT_ID }, guilds: { cache }, channels: { cache: new Map(), fetch: async () => channel } },
+			redisStore: { getPlayerSaver: () => playerSaver, getQueueStore: () => ({ delete: deleteQueue, get: async () => null }) }
+		});
+		Object.assign(container.mixerService, { ensureMixerFilter: vi.fn(async () => undefined), getState: vi.fn(async () => null) });
+		const destroyPlayer = vi.spyOn(env.node, 'destroyPlayer').mockResolvedValue(undefined as never);
+		const connected = vi.spyOn(env.node, 'connected', 'get').mockReturnValue(true);
+		env.queueStore.set(GUILD_ID, { current: track('a'), tracks: [track('b')], previous: [] });
+		const arrive = () => Object.assign(guild, { available: true, listeners: 1 });
+		const serverPlayer = (identifier: string | null, connected = true) =>
+			({
+				guildId: GUILD_ID,
+				track: identifier ? track(identifier) : null,
+				volume: 100,
+				paused: false,
+				filters: {},
+				state: { time: Date.now(), position: 30_000, connected, ping: 1 }
+			}) as never;
+		const resume = (player: never) => env.engine.handleResumedPlayers(env.node, { resumed: true, sessionId: 's', op: 'ready' }, [player]);
+		return { ...env, cache, connected, playerSaver, deleteQueue, destroyPlayer, arrive, serverPlayer, resume };
+	}
+
+	it('waits for the voice members instead of throwing the saved player away', async () => {
+		const { engine, node, manager, playerSaver, deleteQueue, arrive } = arrange();
+
+		const restoring = engine.restoreFreshSession(node);
+		await vi.advanceTimersByTimeAsync(2_000);
+		expect(manager.getPlayer(GUILD_ID)).toBeUndefined();
+		arrive();
+		await vi.advanceTimersByTimeAsync(1_000);
+		await restoring;
+
+		expect(manager.getPlayer(GUILD_ID)?.queue.current?.info.identifier).toBe('a');
+		expect(playerSaver.delete).not.toHaveBeenCalled();
+		expect(deleteQueue).not.toHaveBeenCalled();
+	});
+
+	it('takes over a player whose voice dropped, with the song the server has by then', async () => {
+		const { node, manager, playerSaver, destroyPlayer, arrive, serverPlayer, resume } = arrange();
+		vi.spyOn(node, 'fetchPlayer').mockResolvedValue(serverPlayer('b', false));
+
+		await resume(serverPlayer('a', false));
+		expect(manager.getPlayer(GUILD_ID)).toBeUndefined();
+		arrive();
+		await vi.advanceTimersByTimeAsync(1_000);
+
+		expect(manager.getPlayer(GUILD_ID)?.queue.current?.info.identifier).toBe('b');
+		expect(playerSaver.delete).not.toHaveBeenCalled();
+		expect(destroyPlayer).not.toHaveBeenCalled();
+	});
+
+	it('resumes from the listed player when asking again fails', async () => {
+		const { node, manager, arrive, serverPlayer, resume } = arrange();
+		vi.spyOn(node, 'fetchPlayer').mockRejectedValue(new Error('rest down'));
+
+		await resume(serverPlayer('a'));
+		arrive();
+		await vi.advanceTimersByTimeAsync(1_000);
+
+		expect(manager.getPlayer(GUILD_ID)?.queue.current?.info.identifier).toBe('a');
+	});
+
+	it.each([
+		['the node is gone', (env: ReturnType<typeof arrange>) => void env.connected.mockReturnValue(false)],
+		['the node has a new session', (env: ReturnType<typeof arrange>) => void (env.node.sessionId = 'another-session')]
+	])('leaves the player to the next ready when %s', async (_name, breakNode) => {
+		const env = arrange();
+		vi.spyOn(env.node, 'fetchPlayer').mockRejectedValue(new Error('The node is not connected'));
+
+		await env.resume(env.serverPlayer('a'));
+		breakNode(env);
+		env.arrive();
+		await vi.advanceTimersByTimeAsync(1_000);
+
+		expect(env.manager.getPlayer(GUILD_ID)).toBeUndefined();
+		expect(env.playerSaver.delete).not.toHaveBeenCalled();
+	});
+
+	it('restores from the saved copy when the server no longer has the player', async () => {
+		const { engine, node, arrive, serverPlayer, resume } = arrange();
+		vi.spyOn(node, 'request').mockRejectedValue(new Error('Node Request resulted into an error, request-PATH: /x'));
+		const restoreFresh = vi.spyOn(engine, 'restoreFreshGuild').mockResolvedValue(undefined);
+
+		await resume(serverPlayer('a'));
+		arrive();
+		await vi.advanceTimersByTimeAsync(1_000);
+
+		expect(restoreFresh.mock.calls[0]!.slice(0, 2)).toEqual([node, GUILD_ID]);
+	});
+
+	it('takes the player over once a guild is back from a long outage', async () => {
+		const { node, manager, destroyPlayer, arrive, serverPlayer, resume } = arrange();
+		vi.spyOn(node, 'fetchPlayer').mockImplementation(async () => serverPlayer('a'));
+
+		await resume(serverPlayer('a'));
+		await vi.advanceTimersByTimeAsync(400_000);
+		expect(destroyPlayer).not.toHaveBeenCalled();
+		arrive();
+		await vi.advanceTimersByTimeAsync(6_000);
+
+		expect(manager.getPlayer(GUILD_ID)?.queue.current?.info.identifier).toBe('a');
+	});
+
+	it('drops the player of a guild the bot has left', async () => {
+		const { cache, playerSaver, destroyPlayer, serverPlayer, resume } = arrange();
+		cache.clear();
+
+		await resume(serverPlayer('a'));
+		await vi.advanceTimersByTimeAsync(100_000);
+
+		expect(destroyPlayer).toHaveBeenCalledOnce();
+		expect(playerSaver.delete).toHaveBeenCalledOnce();
+	});
+
+	describe('when the server has no song left', () => {
+		function arrangeStopped(lastPosition: number) {
+			const env = arrange();
+			Object.assign(env.saved, { lastPosition, lastPositionChange: Date.now() });
+			const ended = vi.fn();
+			env.manager.on('trackEnd', ended);
+			const endedSongs = () => ended.mock.calls.map((call) => call[2].track.info.identifier);
+			return { ...env, endedSongs };
+		}
+
+		it('moves on when the song had ended', async () => {
+			const { manager, arrive, serverPlayer, resume, endedSongs } = arrangeStopped(99_000);
+			arrive();
+
+			await resume(serverPlayer(null));
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(endedSongs()).toEqual(['a']);
+			expect(manager.getPlayer(GUILD_ID)?.queue.current?.info.identifier).toBe('b');
+		});
+
+		it('goes on from the saved position when Lavalink had dropped the song', async () => {
+			const { arrive, serverPlayer, resume, endedSongs, updatePlayer } = arrangeStopped(40_000);
+			arrive();
+
+			await resume(serverPlayer(null, false));
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(endedSongs()).toEqual([]);
+			expect(updatePlayer).toHaveBeenCalledWith(
+				expect.objectContaining({
+					playerOptions: expect.objectContaining({ track: expect.objectContaining({ encoded: 'encoded-a' }), position: 40_000 })
+				})
+			);
+		});
+
+		it('ends the song it last saw, not the saved one', async () => {
+			const { node, queueStore, arrive, serverPlayer, resume, endedSongs } = arrangeStopped(40_000);
+			queueStore.set(GUILD_ID, { current: track('a'), tracks: [track('b'), track('c')], previous: [] });
+			vi.spyOn(node, 'fetchPlayer').mockResolvedValue(serverPlayer(null));
+
+			await resume(serverPlayer('b'));
+			arrive();
+			await vi.advanceTimersByTimeAsync(1_000);
+
+			expect(endedSongs()).toEqual(['b']);
+		});
+
+		it('leaves a song alone that someone started during the resume', async () => {
+			const { manager, arrive, serverPlayer, resume, endedSongs } = arrangeStopped(99_000);
+			arrive();
+			Object.assign(container.mixerService, {
+				reset: vi.fn(async () => {
+					manager.getPlayer(GUILD_ID)!.queue.current = track('b');
+				})
+			});
+
+			await resume(serverPlayer(null));
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(endedSongs()).toEqual([]);
+		});
+	});
+});
+
 describe('position of a fresh restore', () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
@@ -625,7 +827,7 @@ describe('position of a fresh restore', () => {
 		expect(position).toBe(expected);
 	});
 
-	it('stops counting at the resume timeout', () => {
+	it('stops counting once Discord would have dropped the voice', () => {
 		vi.useFakeTimers({ now: 1_000_000 });
 		const { engine } = setup();
 
