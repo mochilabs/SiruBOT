@@ -28,7 +28,7 @@
 | 3RD-01 | `mixer-plugin` (`lavalink_mixer`) | Lavalink server plugin | Sibling project `../lavalink_mixer` (version from its git tag) | REST `/mixer/*` (v2 protocol), WebSocket `op: "mixer"` events, `pluginFilters.mixer` | Enable the filter **before** `player.play()` |
 | 3RD-03 | `youtube-plugin` (official `youtube-source`) | Lavalink server plugin | `dev.lavalink.youtube:youtube-plugin` | Track loading / format resolution | Match the node's `lavaplayer` version |
 | 3RD-04 | SponsorBlock API | data-api external HTTP | `sponsor.ajay.app/api/skipSegments` | millisecond skip segments | BOT controls current-track seek; mixer receives incoming start |
-| 3RD-05 | `lavalink-client` | Bot client library | Patched `2.11.0` (`apps/bot/package.json`) | `LavalinkManager`, Player / QueueStore hooks | `autoSkip: false` is required |
+| 3RD-05 | `lavalink-client` | Bot client library | Patched `2.11.3` (`apps/bot/package.json`) | `LavalinkManager`, Player / QueueStore hooks | `autoSkip: false` is required |
 | 3RD-06 | `discord.js` + `@sapphire/framework` | Bot framework | `^14.27.0` / `^5.5.1` | Slash command and precondition registration | Bot conventions are in `.claude/skills/sapphire-command` |
 | 3RD-07 | Prisma, Redis, Fastify, Next.js, Takumi, Sentry, etc. | Runtime dependencies | See table in Section 2 | Type and client contracts | Run `yarn generate` first |
 | 3RD-08 | lrclib, Open-Meteo, tracker.delivery, TV Asahi, YouTube internal API, Deezer, MusicBrainz, OpenAI-compatible LLM, side servers, Netease, Lrcmux | External HTTP | `apps/data-api/src/providers/*`, `packages/isrc/src/providers/*`, bot clients | REST, including unofficial APIs | YouTube's internal API can change without notice |
@@ -116,17 +116,17 @@ All callers live in `mixerService.ts`. The plugin's `api/openapi.yaml` is the fu
 
 ### 3RD-05. `lavalink-client`
 
-- **Version:** `2.11.0` with a Yarn patch (`apps/bot/package.json`). Lavalink v4 client built around `LavalinkManager`, `Player`, and queue-store hooks.
+- **Version:** `2.11.3` with a Yarn patch (`apps/bot/package.json`). Lavalink v4 client built around `LavalinkManager`, `Player`, and queue-store hooks.
 - **SiruBOT integration:**
   - Initialization/configuration: `apps/bot/src/core/botApplication.ts`, `setupAudio()` (`playerClass: CustomPlayer`, `queueOptions.queueStore`, `sendToShard`, node `retryAmount: 9999`)
   - Extension: `apps/bot/src/features/music/lavalink/player/customPlayer.ts` (`TransitionState {stopByCommand, lastStartedEncoded, preloadConsumedAt}`, chapters, error counts)
   - Queue persistence: `apps/bot/src/features/music/lavalink/queue/queueStore.ts` (`CachedQueueStore`)
   - Node lifecycle: `apps/bot/src/features/music/lavalink/handlers/nodeHandler.ts`; session recovery keys `lavalink/session/{nodeId}/shards:{0,1}` (`redisStore.ts`)
 - **Fragile Rules:**
-  1. **`autoSkip: false` is required** (`apps/bot/src/core/botApplication.ts`). If enabled, it conflicts with the server-side auto-start behavior in 3RD-01. Upstream 2.11.0 still shifts the queue or sends a stop after emitting `trackStuck` with this option disabled. The Yarn patch returns after the event so the bot owns recovery in both the CJS and ESM builds (`patches/lavalink-client-npm-2.11.0-5e0ef08b0c.patch`). Without it, a mixer skip can be followed by another queue shift or a stop of the replacement track.
+  1. **`autoSkip: false` is required** (`apps/bot/src/core/botApplication.ts`). If enabled, it conflicts with the server-side auto-start behavior in 3RD-01. Upstream 2.11.3 still shifts the queue or sends a stop after emitting `trackStuck` with this option disabled. The Yarn patch returns after the event so the bot owns recovery in both the CJS and ESM builds (`patches/lavalink-client-npm-2.11.3-873b0bb04a.patch`). Without it, a mixer skip can be followed by another queue shift or a stop of the replacement track. The patch also makes `LavalinkNode.error()` close the socket with 4000: upstream uses 500, which `ws` rejects, and a failed `open()` then leaves a dead node that never reconnects.
   2. **Route skips through the mixer, not `player.skip()`.** See the related rule in 3RD-01.
   3. **Custom Player/QueueStore hooks are internal APIs.** For major upgrades, review `customPlayer.ts`, `queueStore.ts`, and `trackHandler.ts` first.
-  4. **Session resume:** Store session IDs in Redis when a node becomes `ready` and restore them after restart. This interacts with Lavalink's five-minute resume window; follow the shutdown order in `docs/runbook-production.md`.
+  4. **Session resume:** Store session IDs in Redis when a node becomes `ready` and restore them after restart. Lavalink waits five minutes for the bot (`RESUME_TIMEOUT_SECONDS` in `sessionRestore.ts`); follow the shutdown order in `docs/runbook-production.md`.
 
 ### 3RD-06. `discord.js` + `@sapphire/framework`
 

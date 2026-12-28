@@ -7,17 +7,23 @@ import { restoreFilterState } from '../player/audioFilters.ts';
 import type { LavalinkDeps } from '../deps.ts';
 import type { CachedPlayerSaver } from '../player/playerSaver.ts';
 import { getTargetNextTrack, getTrackUid } from '../queue/queueWrapper.ts';
-import { commitLocal } from './mixerHandlers.ts';
+import { commitLocal, isOverrideInFlight } from './mixerHandlers.ts';
 import { isSameEncodedTrack, normalizeTrackEncoded, syncQueueToNowPlaying } from './playbackWatchdog.ts';
 import { withoutIdleCarrier } from './idleCarrier.ts';
 type SavedPlayer = NonNullable<Awaited<ReturnType<CachedPlayerSaver['get']>>>;
 
 const FRESH_RESTORE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
-// Discord keeps the voice state of a bot that went away for a little longer than this, so the song plays on until then.
-export const RESUME_TIMEOUT_SECONDS = 90;
+// Long enough for a deploy that also restarts the shard manager, which hands out no shards for its first 90 seconds.
+export const RESUME_TIMEOUT_SECONDS = 300;
+// Discord drops the voice of a bot that went away after about this long, and the song stops there.
+const VOICE_KEPT_MS = 90_000;
 const GUILD_WAIT_TIMEOUT_MS = 90_000;
-const GUILD_WAIT_POLL_MS = 3_000;
+const GUILD_WAIT_POLL_MS = 500;
+const GUILD_OUTAGE_POLL_MS = 5_000;
+const SONG_END_MARGIN_MS = 1_500;
 const RESUME_STALE_THRESHOLD_MS = 5 * 60 * 1000;
+// lavalink-client's text for a 404; it carries no status.
+const PLAYER_NOT_FOUND = 'Node Request resulted into an error';
 const RESTORE_BATCH_SIZE = 10;
 const VOICE_LEAVE_TIMEOUT_MS = 5_000;
 const VOICE_LEAVE_POLL_MS = 100;
@@ -111,7 +117,7 @@ export class SessionRestoreEngine {
 					.catch((error) => this.logger.warn(`Failed to destroy the player left at ${lavalinkPlayer.guildId}: ${error}`));
 				return;
 			}
-			if (!this.deps.client.guilds.cache.has(lavalinkPlayer.guildId)) {
+			if (!this.hasGuildArrived(lavalinkPlayer.guildId)) {
 				pendingGuildPlayers.push(lavalinkPlayer);
 				return;
 			}
@@ -145,7 +151,7 @@ export class SessionRestoreEngine {
 		}
 
 		for (const pending of pendingGuildPlayers) {
-			this.scheduleResumeRetry(node, pending, playerSaver, startTime, 0);
+			this.scheduleResumeRetry(node, pending, playerSaver, startTime, 0, node.sessionId);
 		}
 
 		this.logger.info(`Resume completed in ${Date.now() - startTime}ms (${validPlayers.length} players)`);
@@ -186,35 +192,65 @@ export class SessionRestoreEngine {
 		lavalinkPlayer: LavalinkPlayer,
 		playerSaver: ReturnType<typeof this.deps.redisStore.getPlayerSaver>,
 		startTime: number,
-		attempt: number
+		attempt: number,
+		sessionId: string | null | undefined
 	): void {
 		const guildId = lavalinkPlayer.guildId;
 		if (this.deps.audio.players.has(guildId)) return;
-		if (this.deps.client.guilds.cache.has(guildId)) {
-			this.resumeSinglePlayer(node, lavalinkPlayer, playerSaver, startTime).catch((error) => {
+		const timedOut = (attempt + 1) * GUILD_WAIT_POLL_MS > GUILD_WAIT_TIMEOUT_MS;
+		const retryIn = (delayMs: number) => {
+			const timer = setTimeout(() => {
+				this.restoreTimers.delete(timer);
+				this.scheduleResumeRetry(node, lavalinkPlayer, playerSaver, startTime, attempt + 1, sessionId);
+			}, delayMs);
+			this.restoreTimers.add(timer);
+		};
+		if (this.hasGuildArrived(guildId)) {
+			this.resumeLatestPlayer(node, lavalinkPlayer, playerSaver, sessionId).catch((error) => {
 				this.logger.error(`Failed to resume player at ${guildId} (retry): ${error}`);
-				this.scheduleResumeRetry(node, lavalinkPlayer, playerSaver, startTime, attempt + 1);
+				if (!timedOut) retryIn(GUILD_WAIT_POLL_MS);
 			});
 			return;
 		}
-		if ((attempt + 1) * GUILD_WAIT_POLL_MS > GUILD_WAIT_TIMEOUT_MS) {
-			this.logger.info(`Resume cancelled at ${guildId}: guild not available after ${GUILD_WAIT_TIMEOUT_MS}ms`);
+		// A guild that is still listed is only down at Discord, so its player waits for it.
+		if (timedOut && !this.deps.client.guilds.cache.has(guildId)) {
+			this.logger.info(`Resume cancelled at ${guildId}: guild gone for ${GUILD_WAIT_TIMEOUT_MS}ms`);
 			void node.destroyPlayer(guildId).catch(() => null);
 			void playerSaver.delete(guildId).catch(() => null);
 			return;
 		}
-		const timer = setTimeout(() => {
-			this.restoreTimers.delete(timer);
-			this.scheduleResumeRetry(node, lavalinkPlayer, playerSaver, startTime, attempt + 1);
-		}, GUILD_WAIT_POLL_MS);
-		this.restoreTimers.add(timer);
+		retryIn(timedOut ? GUILD_OUTAGE_POLL_MS : GUILD_WAIT_POLL_MS);
+	}
+
+	/** The song can change while the guild is on its way, so ask the server again before taking the player over. */
+	private async resumeLatestPlayer(
+		node: LavalinkNode,
+		listed: LavalinkPlayer,
+		playerSaver: ReturnType<typeof this.deps.redisStore.getPlayerSaver>,
+		sessionId: string | null | undefined
+	): Promise<void> {
+		const { guildId } = listed;
+		let gone = false;
+		const latest = await node.fetchPlayer(guildId).catch((error: unknown) => {
+			gone = String(error).includes(PLAYER_NOT_FOUND);
+			return null;
+		});
+		// The next ready lists this player again or restores it from its saved copy.
+		if (!node.connected || node.sessionId !== sessionId) return;
+		if (gone) {
+			await this.restoreSavedGuilds(node, [guildId]);
+			return;
+		}
+		const lavalinkPlayer = latest && 'state' in latest ? withoutIdleCarrier(latest) : listed;
+		await this.resumeSinglePlayer(node, lavalinkPlayer, playerSaver, Date.now(), listed.track);
 	}
 
 	public async resumeSinglePlayer(
 		node: LavalinkNode,
 		lavalinkPlayer: LavalinkPlayer,
 		playerSaver: ReturnType<typeof this.deps.redisStore.getPlayerSaver>,
-		startTime: number
+		startTime: number,
+		lastSeenTrack?: LavalinkPlayer['track']
 	) {
 		const existingPlayer = this.deps.audio.players.get(lavalinkPlayer.guildId);
 		if (existingPlayer) {
@@ -263,12 +299,15 @@ export class SessionRestoreEngine {
 			silentSync: true
 		});
 
-		if (lavalinkPlayer.track) {
+		const knownTrack = lavalinkPlayer.track ?? lastSeenTrack;
+		if (knownTrack) {
 			syncQueueToNowPlaying(
 				createdPlayer,
-				this.deps.audio.utils.buildTrack(lavalinkPlayer.track, createdPlayer.queue.current?.requester || this.deps.client.user)
+				this.deps.audio.utils.buildTrack(knownTrack, createdPlayer.queue.current?.requester || this.deps.client.user)
 			);
 		}
+		const lastTrack = createdPlayer.queue.current;
+		const transitionSeq = createdPlayer.mixerRuntime?.transitionSeq;
 		if (createdPlayer.transitionState && createdPlayer.queue.current) {
 			createdPlayer.transitionState.confirmedNowPlaying = createdPlayer.queue.current;
 			createdPlayer.transitionState.lastStartedEncoded =
@@ -332,7 +371,34 @@ export class SessionRestoreEngine {
 			);
 		});
 
+		const untouched =
+			createdPlayer.queue.current === lastTrack &&
+			createdPlayer.mixerRuntime.transitionSeq === transitionSeq &&
+			!isOverrideInFlight(createdPlayer);
+		if (!lavalinkPlayer.track && lastTrack && untouched) {
+			await this.continueStoppedPlayer(node, createdPlayer, lastTrack, lastSeenTrack ? null : savedPlayer);
+		}
+
 		this.logger.debug(`Finished resuming player at ${lavalinkPlayer.guildId} (epoch: ${createdPlayer.currentEpoch})`);
+	}
+
+	/**
+	 * The server has no song left: it ended, or Lavalink dropped it because voice was gone for a minute. No event will tell the
+	 * bot, so a dropped song goes on from its saved position and an ended one is reported here. `saved` is null if it was just seen playing.
+	 */
+	private async continueStoppedPlayer(node: LavalinkNode, player: CustomPlayer, last: Track, saved: SavedPlayer | null): Promise<void> {
+		const encoded = last.encoded;
+		if (!encoded) return;
+		const { isStream, duration } = last.info;
+		const position = saved && !isStream ? this.estimatePosition(saved, 0) : 0;
+		if (saved && (isStream || position < duration - SONG_END_MARGIN_MS)) {
+			this.logger.info(`Song at ${player.guildId} was dropped while the bot was away, continuing at ${Math.round(position / 1000)}s`);
+			player.mixerRuntime.armedStart = { encoded, startMs: position };
+			await player.play({ noReplace: true, position: position > 0 ? position : undefined, paused: saved.paused });
+			return;
+		}
+		this.logger.info(`Song at ${player.guildId} ended while the bot was away, moving on`);
+		await node['handleEvent']({ op: 'event', type: 'TrackEndEvent', guildId: player.guildId, track: last, reason: 'finished' });
 	}
 
 	public async recreateSavedPlayer(
@@ -419,7 +485,7 @@ export class SessionRestoreEngine {
 		const ready: RestoreTask[] = [];
 		const pending: RestoreTask[] = [];
 		for (const guildId of guildIds) {
-			const cached = this.deps.client.guilds.cache.has(guildId);
+			const cached = this.hasGuildArrived(guildId);
 			const arrived = cached ? Promise.resolve(true) : this.waitForGuild(guildId);
 			(cached ? ready : pending).push({ guildId, arrived });
 		}
@@ -498,13 +564,18 @@ export class SessionRestoreEngine {
 		await this.restoreFreshPlayer(node, guildId, saved, { resetVoiceState: isOrphan, serverStartedAt });
 	}
 
+	/** Right after login the cache lists every guild as unavailable, with no channels and nobody in voice. */
+	private hasGuildArrived(guildId: string): boolean {
+		return this.deps.client.guilds.cache.get(guildId)?.available === true;
+	}
+
 	private async waitForGuild(guildId: string): Promise<boolean> {
 		const deadline = Date.now() + GUILD_WAIT_TIMEOUT_MS;
 		while (Date.now() < deadline) {
-			if (this.deps.client.guilds.cache.has(guildId)) return true;
+			if (this.hasGuildArrived(guildId)) return true;
 			await delay(GUILD_WAIT_POLL_MS);
 		}
-		return this.deps.client.guilds.cache.has(guildId);
+		return this.hasGuildArrived(guildId);
 	}
 
 	private async resetVoiceSession(player: CustomPlayer): Promise<void> {
@@ -573,8 +644,7 @@ export class SessionRestoreEngine {
 		if (at <= 0) return 0;
 		// A paused player's position does not advance, and a server that restarted since then played nothing.
 		if (saved.paused || serverStartedAt === undefined || serverStartedAt > at) return base;
-		// An unresumed session stops playing once its resume timeout passes.
-		const elapsed = Math.min(Date.now() - at, RESUME_TIMEOUT_SECONDS * 1000);
+		const elapsed = Math.min(Date.now() - at, VOICE_KEPT_MS);
 		return base + Math.max(0, elapsed);
 	}
 
@@ -625,7 +695,7 @@ export class SessionRestoreEngine {
 
 		const duration = createdPlayer.queue.current.info.duration ?? 0;
 		let position = this.estimatePosition(saved, options.serverStartedAt);
-		if (duration > 0) position = Math.min(position, Math.max(0, duration - 1500));
+		if (duration > 0) position = Math.min(position, Math.max(0, duration - SONG_END_MARGIN_MS));
 
 		const encoded = createdPlayer.queue.current.encoded;
 		// trackStart would otherwise take the restored song for a new one and reset it to 0.

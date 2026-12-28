@@ -137,3 +137,24 @@ describe.each([
 		expect(play).toHaveBeenCalledExactlyOnceWith({ track: next, noReplace: false });
 	});
 });
+
+describe.each([
+	{ format: 'ESM', Manager: LavalinkManager },
+	{ format: 'CJS', Manager: cjs.LavalinkManager }
+])('node error ($format)', ({ Manager }) => {
+	it('closes the socket with a code ws accepts, so the node reconnects', () => {
+		const manager = new Manager({
+			nodes: [{ id: 'test', host: 'localhost', port: 2333, authorization: 'test' }],
+			sendToShard: () => undefined,
+			client: { id: '123456789012345678' }
+		});
+		manager.nodeManager.on('error', () => undefined);
+		const node = manager.nodeManager.nodes.get('test')!;
+		const close = vi.fn();
+		Object.assign(node, { socket: { close } });
+
+		node['error'](new Error('info request failed'));
+
+		expect(close).toHaveBeenCalledExactlyOnceWith(4000, expect.any(String));
+	});
+});

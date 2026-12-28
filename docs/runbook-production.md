@@ -54,6 +54,7 @@ If the copy or the migrations fail, drop and recreate the new database before ru
   What this means in practice:
   - A clean stop releases the shards at once, so a normal update waits for nothing.
   - After a crash or `SIGKILL` the replacement gets its shards 80 to 90 s later.
+  - The images start `node` directly as PID 1. Don't override the command with `yarn start`: the Yarn 1.x in the base image exits on `SIGTERM` without waiting, so every update becomes a `SIGKILL`. A clean stop logs `SIGTERM received. Shutting down gracefully...`.
   - **A manager that is down for more than about 40 s stops every bot**, and they come back only once the manager is up. Raise `SHARD_SELF_STOP_MS` and `SHARD_HANDOVER_MS` together to survive longer outages, at the cost of a slower recovery after a crash.
   - Restarting the manager and the bot in one deploy leaves the bot without shards for up to 90 s. Update them separately, the manager first when the release changes `packages/shardclient`.
   - The bot service needs a restart policy of `any` or `on-failure`.
@@ -96,7 +97,7 @@ To rotate the signing key without dropping messages, change all three apps at ea
 
 Session save happens before Redis disconnects on purpose: changing the bot's order loses player sessions across a restart.
 
-Music keeps playing while the bot restarts. The bot leaves its Lavalink players alone and closes the gateway with a resumable code, so it stays in its voice channels. The next process has 90 s to take the players over (`RESUME_TIMEOUT_SECONDS`); Discord drops the voice state after about 90 to 120 s. After that, songs are restored from Redis at the estimated position if someone is still in the channel. A bot that is stopped for good therefore stays in the voice channel for up to about two minutes.
+Music keeps playing while the bot restarts. The bot leaves its Lavalink players alone and closes the gateway with a resumable code, so it stays in its voice channels. The next process has 300 s to take the players over (`RESUME_TIMEOUT_SECONDS`), which covers a deploy that also restarts the shard manager. Discord drops the voice state after about 90 to 120 s; the bot then rejoins and continues from the position the song stopped at, if someone is still in the channel. Once the 300 s are over, songs are restored from Redis at the estimated position. A bot that is stopped for good therefore stays in the voice channel for up to about two minutes.
 
 bot, data-api and notifier limit each step and stop after `SHUTDOWN_TIMEOUT_MS` in total (default 9 s, just under Docker's default `stop_grace_period` of 10 s). Keep it below the service's `stop_grace_period`: raise both together to give work in progress more time.
 
