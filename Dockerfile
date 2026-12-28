@@ -189,8 +189,8 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=180s --retries=3 \
 
 # 스키마 변경이 있어도 기동 시점에 자동 반영 (수동 migrate 누락 방지)
 # beta 브랜치에서는 마이그레이션 파일이 누락된 스키마 변경도 db push로 자동 동기화한다.
-# exec로 PID1을 node로 교체 — SIGTERM이 sh가 아닌 봇 프로세스에 직접 전달되도록 한다.
-CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy --config packages/prisma/prisma.config.ts && if [ \"$GIT_BRANCH\" = \"beta\" ]; then node_modules/.bin/prisma db push --accept-data-loss --config packages/prisma/prisma.config.ts; fi && exec yarn start"]
+# PID 1은 yarn이 아니라 node여야 해요. 이미지에 든 yarn 1.x는 SIGTERM을 받으면 바로 종료해서, 봇이 샤드를 반납하지 못하고 SIGKILL돼요.
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy --config packages/prisma/prisma.config.ts && if [ \"$GIT_BRANCH\" = \"beta\" ]; then node_modules/.bin/prisma db push --accept-data-loss --config packages/prisma/prisma.config.ts; fi && exec node --enable-source-maps dist/index.js"]
 
 # ====================
 # Dashboard Production
@@ -277,7 +277,7 @@ EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 	CMD ["node", "-e", "require('net').connect(3001,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
 
-CMD ["yarn", "start"]
+CMD ["node", "--enable-source-maps", "dist/index.js"]
 
 # ====================
 # Data-api Production
@@ -327,7 +327,7 @@ EXPOSE 3002
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 	CMD ["node", "-e", "fetch('http://127.0.0.1:3002/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
-CMD ["yarn", "start"]
+CMD ["node", "--enable-source-maps", "dist/index.js"]
 
 # ====================
 # Storage Production
@@ -379,7 +379,7 @@ EXPOSE 3003
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 	CMD ["node", "-e", "fetch('http://127.0.0.1:3003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
-CMD ["yarn", "start"]
+CMD ["node", "--enable-source-maps", "dist/index.js"]
 
 # ====================
 # Notifier Production
@@ -427,4 +427,4 @@ EXPOSE 3004
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 	CMD ["node", "-e", "fetch('http://127.0.0.1:3004/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
-CMD ["yarn", "start"]
+CMD ["node", "--enable-source-maps", "dist/index.js"]
