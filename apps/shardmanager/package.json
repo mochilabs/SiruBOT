@@ -17,6 +17,7 @@
     "dependencies": {
         "@fastify/autoload": "^6.5.1",
         "@fastify/websocket": "^11.3.4",
+        "@redis/client": "^5.12.1",
         "@sentry/node": "^11.23.0",
         "@sirubot/app-kit": "*",
         "@sirubot/shardclient": "*",

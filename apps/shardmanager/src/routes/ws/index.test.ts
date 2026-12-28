@@ -35,7 +35,12 @@ describe('ws IDENTIFY route', () => {
 		const registry = new ShardRegistry(shardCount, shardsPerProcess, notifier);
 		registries.push(registry);
 		const app = Fastify();
-		app.decorate('manager', { getRegistry: () => registry, getNotifier: () => notifier, getAuthKey: () => AUTH_KEY } as never);
+		app.decorate('manager', {
+			getRegistry: () => registry,
+			getNotifier: () => notifier,
+			getLedger: () => null,
+			getAuthKey: () => AUTH_KEY
+		} as never);
 		await app.register(fastifyWebsocket, { options: { maxPayload: 64 * 1024 } });
 		await app.register(wsRoutes);
 		await app.listen({ port: 0, host: '127.0.0.1' });

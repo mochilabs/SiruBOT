@@ -12,6 +12,10 @@
         "./ws-types": {
             "import": "./dist/ws-types/index.js",
             "types": "./dist/ws-types/index.d.ts"
+        },
+        "./assignments": {
+            "import": "./dist/assignments.js",
+            "types": "./dist/assignments.d.ts"
         }
     },
     "scripts": {

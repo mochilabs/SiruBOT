@@ -1,3 +1,4 @@
+import { releaseShardAssignments } from '@sirubot/shardclient/assignments';
 import { playerStateChannel } from '@sirubot/utils';
 import { createClient, RedisClientType } from '@redis/client';
 import type { LavalinkManager } from 'lavalink-client';
@@ -260,6 +261,11 @@ export class RedisStore {
 		const result = await Promise.race([connected, timedOut]);
 		clearTimeout(timer);
 		return result;
+	}
+
+	/** 샤드매니저가 꺼져 있어도 다음 봇이 바로 받도록 샤드를 내놓아요. 게이트웨이를 닫은 뒤에만 불러요. */
+	public async releaseShards(instanceId: string, shardIds: number[]): Promise<void> {
+		if (this.isReady) await releaseShardAssignments(this.redis, instanceId, shardIds);
 	}
 
 	public async disconnect() {

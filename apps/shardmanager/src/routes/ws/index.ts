@@ -42,6 +42,7 @@ export default async function routes(fastify: FastifyInstance) {
 		logger.info(`[${wsId}] WebSocket connection established`);
 
 		const registry = fastify.manager.getRegistry();
+		const ledger = fastify.manager.getLedger();
 		const notifier = fastify.manager.getNotifier();
 		const wsAuthKey = fastify.manager.getAuthKey() ?? '';
 
@@ -72,7 +73,7 @@ export default async function routes(fastify: FastifyInstance) {
 
 				switch (message.op) {
 					case WsOp.IDENTIFY:
-						handleIdentify(message.payload);
+						handleIdentify(message.payload).catch((error) => logger.error(`[${wsId}] Identify failed:`, error));
 						break;
 					case WsOp.HEARTBEAT:
 						handleHeartbeat(message.payload);
@@ -94,11 +95,13 @@ export default async function routes(fastify: FastifyInstance) {
 		socket.on('close', (code) => {
 			clearTimeout(identifyTimeout);
 			logger.info(`[${wsId}] WebSocket connection closed`);
-			const hostname = registry.getProcess(wsId)?.hostname;
-			const released = registry.release(wsId, code === SHARDS_RELEASED_CLOSE_CODE || code === CLOSE_NO_STATUS);
-			if (released) {
+			const info = registry.getProcess(wsId);
+			const voluntary = code === SHARDS_RELEASED_CLOSE_CODE || code === CLOSE_NO_STATUS;
+			const released = registry.release(wsId, voluntary);
+			if (info && released) {
+				if (voluntary) void ledger?.release(info.instanceId, released);
 				logger.info(`[${wsId}] Released shards: [${released.join(', ')}]`);
-				notifier.shardDisconnected(wsId, released, hostname);
+				notifier.shardDisconnected(wsId, released, info.hostname);
 			}
 		});
 
@@ -106,7 +109,7 @@ export default async function routes(fastify: FastifyInstance) {
 			logger.error(`[${wsId}] WebSocket error:`, error);
 		});
 
-		function handleIdentify(payload: IdentifyPayload) {
+		async function handleIdentify(payload: IdentifyPayload) {
 			// Refreshing an existing registration would leak its old shard IDs in the allocated set forever (allocation exhaustion DoS).
 			if (registry.getProcess(wsId)) {
 				logger.warn(`[${wsId}] IDENTIFY rejected: socket is already identified`);
@@ -136,6 +139,15 @@ export default async function routes(fastify: FastifyInstance) {
 
 			registry.register(wsId, shardIds, socket, payload.hostname, { instanceId: payload.instanceId, selfStopMs: payload.selfStopMs });
 			clearTimeout(identifyTimeout);
+
+			const assignment = registry.getAssignments().get(shardIds[0])!;
+			if (ledger && !(await ledger.record(shardIds, assignment))) {
+				registry.release(wsId, true);
+				rejectIdentify(socket, CLOSE_NO_SHARDS, 'Shard assignment not recorded', 'no_shards');
+				return;
+			}
+			// The socket can close while the record is written.
+			if (!registry.getProcess(wsId)) return;
 
 			send(socket, { op: WsOp.IDENTIFY_ACK, payload: { shardIds, shardCount: registry.getShardCount() } });
 

@@ -34,6 +34,8 @@ const envObject = z.object({
 	SHARD_HANDOVER_MS: z.coerce.number().int().positive().default(DEFAULT_SHARD_HANDOVER_MS),
 	// 봇의 SHARD_SELF_STOP_MS와 같은 값. 인계 시간 검증에만 써요.
 	SHARD_SELF_STOP_MS: z.coerce.number().int().min(MIN_SHARD_SELF_STOP_MS).max(MAX_SHARD_SELF_STOP_MS).default(DEFAULT_SHARD_SELF_STOP_MS),
+	// 봇과 같은 Redis. 없으면 할당을 메모리에만 두고, 재시작할 때마다 ALLOCATION_GRACE_MS를 기다려요.
+	REDIS_URL: z.string().min(1).optional(),
 	AUTH_KEY: z.string().optional()
 });
 
