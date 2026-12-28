@@ -77,7 +77,9 @@ function deniedResponse(role: ApiRouteRole, authz: Extract<AuthorizeResult, { ok
 }
 
 function schemaAllowedKeys(schema: z.ZodType): readonly string[] {
-	return Object.keys((schema as unknown as { shape?: Record<string, unknown> }).shape ?? {});
+	if (schema instanceof z.ZodObject) return Object.keys(schema.shape);
+	if (schema instanceof z.ZodUnion) return [...new Set((schema.options as z.ZodType[]).flatMap(schemaAllowedKeys))];
+	throw new TypeError("createGuildApiHandler needs an object schema or a union of them: the keys of any other schema are unknown.");
 }
 
 // 삭제는 봇이 나간 서버에서도 남은 데이터를 지울 수 있게 열어 둬요.
@@ -92,6 +94,7 @@ function notInstalledResponse(): NextResponse {
 export function createGuildApiHandler<R extends ApiRouteRole, S extends z.ZodType | undefined = undefined>(
 	options: ApiHandlerOptions<R, S>,
 ): ApiRouteHandler {
+	const allowedKeys = options.schema ? schemaAllowedKeys(options.schema) : [];
 	return async (incoming, context) => {
 		const params = await context.params;
 		const guildId: string | null = isGuildRole(options.role) ? params.id : null;
@@ -132,7 +135,7 @@ export function createGuildApiHandler<R extends ApiRouteRole, S extends z.ZodTyp
 
 		let data: unknown = undefined;
 		if (options.schema) {
-			const parsed = await parseSettingBody(request, options.schema, schemaAllowedKeys(options.schema), options.invalidMessage);
+			const parsed = await parseSettingBody(request, options.schema, allowedKeys, options.invalidMessage);
 			if (!parsed.ok) return exceeded() ? bodyTooLargeResponse() : parsed.response;
 			data = parsed.data;
 		}

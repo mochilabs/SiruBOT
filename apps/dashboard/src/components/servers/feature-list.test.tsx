@@ -169,13 +169,13 @@ describe("FeatureList", () => {
 		expect(playerLink?.textContent).toContain("플레이어 열기");
 	});
 
-	it("스위치는 묶음 머리에만 있고, 기능이 하나뿐인 보안 모듈만 그 행에 있어요", async () => {
+	it("스위치는 묶음 머리에만 있고, 보안 행은 다른 기능처럼 사용 버튼을 써요", async () => {
 		summaryState.current = makeSummary();
 		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={vi.fn()} />));
 
-		expect(Array.from(host.querySelectorAll("li [role=\"switch\"]")).map((el) => el.getAttribute("aria-label"))).toEqual(["보안 모듈"]);
+		expect(host.querySelectorAll('li [role="switch"]')).toHaveLength(0);
+		expect(host.querySelector('li button[aria-label="보안 끄기"]')?.textContent).toBe("사용 중");
 		expect(Array.from(host.querySelectorAll('[role="switch"]')).map((el) => el.getAttribute("aria-label"))).toEqual([
-			"보안 모듈",
 			"음악 모듈",
 			"커뮤니티 모듈",
 			"AI와 TTS 모듈",
@@ -187,17 +187,18 @@ describe("FeatureList", () => {
 		expect(goodbyeRow.textContent).toContain("꺼짐");
 	});
 
-	it("보안 행의 스위치는 모듈을 끄고, 행을 누르면 설정을 열어요", async () => {
+	it("보안 행의 사용 버튼은 모듈을 끄고, 행을 누르면 설정을 열어요", async () => {
 		summaryState.current = makeSummary({ features: { security: { spam: true, invites: false, trap: false, verify: true } } });
 		fetchMock.mockResolvedValue({ ok: true, json: async () => ({ disabledModules: ["security"] }) });
 		const onSelect = vi.fn();
 		await act(async () => root.render(<FeatureList guildId="guild-1" onSelect={onSelect} />));
 
-		const row = getSwitch("보안 모듈")!.closest("li")!;
+		const row = host.querySelector('button[aria-label="보안 끄기"]')!.closest("li")!;
 		expect(row.textContent).toContain("새 멤버 인증, 도배 차단");
-		await act(async () => getSwitch("보안 모듈")!.click());
+		await act(async () => row.querySelector<HTMLElement>('button[aria-label="보안 끄기"]')!.click());
 		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ disabledModules: ["security"] });
 		expect(onSelect).not.toHaveBeenCalled();
+		expect(row.querySelector('button[aria-label="보안 켜기"]')?.textContent).toBe("사용");
 		await act(async () => row.querySelector<HTMLElement>("button")!.click());
 		expect(onSelect).toHaveBeenCalledWith("security");
 	});

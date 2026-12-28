@@ -136,8 +136,19 @@ export function FeatureSwitchButton({ guildId, feature, summary, moduleOff, lock
 
 	if (moduleOff) return <span className="text-xs font-medium text-muted-foreground">모듈 꺼짐</span>;
 
-	const next = !on;
-	const switchHere = Boolean(direct?.canWrite(summary.features, next));
+	const switchHere = Boolean(direct?.canWrite(summary.features, !on));
+	return <UseButton label={feature.label} binding={binding} onOpen={switchHere ? undefined : onOpen} />;
+}
+
+interface UseButtonProps {
+	label: string;
+	binding: InstantToggleBinding;
+	/** Set when the feature cannot be switched from the list, so the button opens its screen instead. */
+	onOpen?: () => void;
+}
+
+function UseButton({ label, binding, onOpen }: UseButtonProps) {
+	const on = binding.checked;
 	return (
 		<Button
 			variant="state-toggle"
@@ -145,9 +156,9 @@ export function FeatureSwitchButton({ guildId, feature, summary, moduleOff, lock
 			active={on}
 			loading={binding.pending}
 			disabled={binding.locked}
-			aria-pressed={switchHere ? on : undefined}
-			aria-label={switchHere ? `${feature.label} ${on ? "끄기" : "켜기"}` : `${feature.label} 설정 열기`}
-			onClick={() => (switchHere ? binding.onToggle(next) : onOpen())}
+			aria-pressed={onOpen ? undefined : on}
+			aria-label={onOpen ? `${label} 설정 열기` : `${label} ${on ? "끄기" : "켜기"}`}
+			onClick={() => (onOpen ? onOpen() : binding.onToggle(!on))}
 			className="min-w-16 pointer-coarse:min-h-11"
 		>
 			{on ? "사용 중" : "사용"}
@@ -296,7 +307,7 @@ interface ModuleRowProps extends FeatureListRowProps {
 	moduleId: BotModuleId;
 }
 
-/** A module with a single feature: one row with the module's switch, instead of a group that repeats its name. */
+/** A module with a single feature: one row with the module's on/off button, instead of a group that repeats its name. */
 function ModuleRow({ guildId, feature, moduleId, summary, lookups, patchSummary, reloadSummary, onSelect, onAuthError }: ModuleRowProps) {
 	const binding = useModuleToggle({ guildId, moduleId, label: feature.label, summary, patchSummary, reloadSummary, onAuthError });
 	return (
@@ -305,7 +316,7 @@ function ModuleRow({ guildId, feature, moduleId, summary, lookups, patchSummary,
 			guildId={guildId}
 			status={binding.checked ? featureStatusLine(feature.key, summary, lookups) : { text: "모두 멈춰 있어요", tone: "muted" }}
 			onOpen={() => onSelect(feature.key as ServerTabKey)}
-			action={<ModuleSwitch label={feature.label} binding={binding} />}
+			action={<UseButton label={feature.label} binding={binding} />}
 		/>
 	);
 }
