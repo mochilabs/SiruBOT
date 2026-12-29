@@ -19,6 +19,7 @@ import {
 	type SettingsScreen,
 	type SettingsViewContext
 } from '../settings/types.ts';
+import { onOff } from '../../../../lib/onOff.ts';
 
 export type SettingsMode = SettingsScreen;
 
@@ -32,7 +33,6 @@ interface ScreenLayout {
 	back: boolean;
 }
 
-const onOff = (value: boolean) => (value ? '켜짐' : '꺼짐');
 const repeatStatus = (repeat: string) => (repeat === 'queue' ? '전체 반복: 켜짐' : `한 곡 반복: ${onOff(repeat === 'track')}`);
 const channelOr = (channelId: string | null | undefined, fallback = '정하지 않음') => (channelId ? `<#${channelId}>` : fallback);
 

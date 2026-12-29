@@ -11,6 +11,7 @@ import {
 } from 'discord.js';
 import { commandMention } from '../../lib/commandMention.ts';
 import { onboardingId } from '../customIds.ts';
+import { onOff } from '../../lib/onOff.ts';
 
 export interface OnboardingSetupState {
 	panelChannelId: string | null;
@@ -38,7 +39,7 @@ function stateLine(intent: OnboardingIntentId, { state, dashboardUrl }: Onboardi
 		case 'community':
 			return `환영 메시지 채널: ${channelLabel(state.welcomeChannelId)}`;
 		case 'ai':
-			return state.aiEnabled === null ? null : `서버 전체 AI 대화: ${state.aiEnabled ? '켜짐' : '꺼짐'}`;
+			return state.aiEnabled === null ? null : `서버 전체 AI 대화: ${onOff(state.aiEnabled)}`;
 		case 'alerts':
 			return dashboardUrl ? '방송과 영상 알림: 대시보드에서 채널을 연결해요' : null;
 	}

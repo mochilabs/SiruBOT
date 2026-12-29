@@ -79,6 +79,19 @@ describe('playbackStore', () => {
 		expect(store.playbackSnapshot().recentErrors[0]).toMatchObject({ reason: 'code 1006', count: 2 });
 	});
 
+	it("keeps a guild's errors when other guilds fail a lot, and adds node errors", async () => {
+		const store = await loadStore();
+		store.recordPlaybackEvent(trackError(1_000, 'guild-1'));
+		store.recordPlaybackEvent(nodeEvent('node_error', 'main', 1_500));
+		for (let i = 0; i < 600; i++) store.recordPlaybackEvent(trackError(2_000 + i, 'guild-2'));
+		expect(store.playbackSnapshot().recentErrors.some(({ guildId }) => guildId === 'guild-1')).toBe(false);
+		expect(store.guildPlaybackErrors('guild-1').map(({ type, at }) => [type, at])).toEqual([
+			['track_error', 1_000],
+			['node_error', 1_500]
+		]);
+		expect(store.guildPlaybackErrors('guild-2').filter(({ type }) => type === 'track_error')).toHaveLength(10);
+	});
+
 	it('tracks guilds only from guild events', async () => {
 		const store = await loadStore();
 		store.recordPlaybackEvent(trackError(1_000, 'guild-1'));

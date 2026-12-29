@@ -36,6 +36,7 @@ async function voicesLeft(userId: string): Promise<boolean> {
 export async function eraseUserData(scope: EraseScope, userId: string): Promise<ContainerBuilder> {
 	await (scope === 'account' ? deleteAccountData(container.db, userId) : purgeUserData(container.db, userId));
 	container.ttsUserSettings?.forgetUser(userId);
+	await container.debugReports?.forgetUser(userId);
 	return erasedView(scope, await voicesLeft(userId));
 }
 

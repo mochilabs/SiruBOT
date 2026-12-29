@@ -13,6 +13,7 @@ import { isLabVoiceId } from '../../application/voiceLabClient.ts';
 import { ttsId, voiceLabId, type TtsServerOrigin } from '../customIds.ts';
 import { escapeText } from '../../../../lib/escapeText.ts';
 import { truncateText } from '../../../../lib/text.ts';
+import { onOff } from '../../../../lib/onOff.ts';
 
 export const TTS_PANEL_LANGUAGES: ReadonlyArray<{ code: string; label: string }> = [
 	{ code: 'ko', label: '한국어' },
@@ -141,10 +142,10 @@ export function ttsPanelView({ preset, voices, canMakeVoice, serviceReady, lang,
 	const lines = [
 		`### ${emoji('speech')} 채팅 TTS 설정`,
 		'서버 채팅에서 내가 쓴 메시지를 음성으로 읽어 드려요. 이 설정은 나에게만 적용돼요.',
-		`${emoji(preset.enabled ? 'status_on' : 'status_off')} **낭독**, ${preset.enabled ? '켜짐' : '꺼짐'}`,
+		`${emoji(preset.enabled ? 'status_on' : 'status_off')} **낭독**, ${onOff(preset.enabled)}`,
 		`**음성**, ${voiceLabel(preset, voices)} / **위치**, ${channelLabel(preset.channel)}`,
 		selectedCredit ? `-# ${truncateText(selectedCredit, 120)}` : null,
-		`**현재 채널**, 낭독 ${channelActive ? '켜짐' : '꺼짐'}`,
+		`**현재 채널**, 낭독 ${onOff(channelActive)}`,
 		`-# ${channelHint(preset, channelActive, canManageServer)}`,
 		serviceReady ? null : '-# 봇의 TTS 서비스가 아직 준비되지 않았어요. 관리자가 설정 중이에요.'
 	];
@@ -205,8 +206,8 @@ export function ttsServerView({ channelId, channelActive, alerts, from, backId, 
 	const lines = [
 		feedback,
 		`### ${emoji('speech')} 서버 낭독 설정`,
-		`${emoji(channelActive ? 'status_on' : 'status_off')} 이 채널(<#${channelId}>) 낭독: ${channelActive ? '켜짐' : '꺼짐'}`,
-		TTS_ALERTS.map((alert) => `${ALERT_LABELS[alert].label}: ${alerts[alert] ? '켜짐' : '꺼짐'}`).join(', ')
+		`${emoji(channelActive ? 'status_on' : 'status_off')} 이 채널(<#${channelId}>) 낭독: ${onOff(channelActive)}`,
+		TTS_ALERTS.map((alert) => `${ALERT_LABELS[alert].label}: ${onOff(alerts[alert])}`).join(', ')
 	];
 	return createContainer()
 		.addTextDisplayComponents((text) => text.setContent(lines.filter(Boolean).join('\n')))

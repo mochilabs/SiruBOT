@@ -34,6 +34,7 @@ import { notice } from '../../../../lib/notice.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { SETTINGS_BACK_ID } from '../../../music/index.ts';
 import { MESSAGE_FIELDS, securitySettingsId, type SecurityPage } from '../customIds.ts';
+import { onOff } from '../../../../lib/onOff.ts';
 
 export interface SecuritySettingsProps {
 	guildId: string;
@@ -198,7 +199,7 @@ function spamView({ settings, readsContent, feedback }: SecuritySettingsProps): 
 				`**다른 서버 초대 링크 지우기**\n${readsContent ? '초대 링크가 든 글을 바로 지워요' : '지금은 시루봇이 글 내용을 볼 수 없어서 쓸 수 없어요'}`,
 				button(
 					securitySettingsId.encode('invite', { on: settings.inviteFilter ? 'off' : 'on' }),
-					settings.inviteFilter ? '켜짐' : '꺼짐',
+					onOff(settings.inviteFilter),
 					settings.inviteFilter ? ButtonStyle.Success : ButtonStyle.Secondary
 				).setDisabled(!readsContent && !settings.inviteFilter)
 			)

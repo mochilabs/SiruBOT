@@ -10,6 +10,7 @@ import {
 	TimestampStyles,
 	type ContainerBuilder
 } from 'discord.js';
+import { commandCode } from '../../lib/commandMention.ts';
 import { supportButton } from '../../lib/errorView.ts';
 import { helpId } from '../customIds.ts';
 import { helpHomeButton } from './help.ts';
@@ -54,7 +55,8 @@ export function botInfoView(info: BotInfo): ContainerBuilder {
 		`### ${emoji('robot')} ${BOT_NAME}`,
 		'재생, 자동 추천, 믹서, 가사를 지원하는 Discord 음악 봇이에요.',
 		`서버 ${info.guilds.toLocaleString()}개, 업타임 ${info.uptime}, 버전 ${info.version}`,
-		...info.connection
+		...info.connection,
+		`-# 버그를 찾았다면 ${commandCode('debug', '으로/로')} 만든 코드를 함께 알려 주세요.`
 	];
 	if (info.server) {
 		const { members, channels, createdAt } = info.server;

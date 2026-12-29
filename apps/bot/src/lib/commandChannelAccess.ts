@@ -6,6 +6,7 @@ import { AppError } from './appError.ts';
 import { checkCommandChannel, commandChannelScope, type CommandChannelScope } from './commandChannelGate.ts';
 import { gateCommand } from './moduleGate.ts';
 import { isModuleEnabled } from '../services/guildSettings/modules.ts';
+import { settingsChannelId } from './settingsChannel.ts';
 
 /** 버튼과 입력 창은 명령어 채널 제한(CommandChannelAllowed)을 지나지 않아서 여기서 같은 규칙을 확인해요. */
 export async function assertCommandChannel(interaction: RepliableInteraction<'cached'>, scope: CommandChannelScope): Promise<void> {
@@ -15,7 +16,7 @@ export async function assertCommandChannel(interaction: RepliableInteraction<'ca
 	const result = checkCommandChannel({
 		scope,
 		toggle: readChannelToggle(guild, scope),
-		channelId: channel?.isThread() ? (channel.parentId ?? channelId) : channelId,
+		channelId: settingsChannelId(channel, channelId),
 		panelChannelId: guild.panelChannelId
 	});
 	if (!result.allowed) throw new AppError('forbidden', `${emoji('info')} ${result.message}`, { ephemeral: true });

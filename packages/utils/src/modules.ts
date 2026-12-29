@@ -121,7 +121,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		emoji: '🧰',
 		appEmoji: 'tools',
 		description: '날씨, 택배 조회, 아바타, 봇과 서버 정보',
-		commands: ['delivery', 'ping', 'weather', 'privacy', 'help'],
+		commands: ['delivery', 'ping', 'debug', 'weather', 'privacy', 'help'],
 		componentNamespaces: ['help', 'onboarding', 'weather', 'delivery', 'avatar', 'ai-memory'],
 		messageFeatures: [
 			{ id: 'emoji-enlarge', summary: '이모지 하나만 보내면 크게 보여줘요' },
@@ -171,7 +171,7 @@ export function commandModule(commandName: string): BotModuleId | null {
 	return MODULE_BY_COMMAND.get(commandName.toLowerCase()) ?? null;
 }
 
-export const ALWAYS_ALLOWED_COMMANDS: readonly string[] = ['help', 'privacy'];
+export const ALWAYS_ALLOWED_COMMANDS: readonly string[] = ['help', 'privacy', 'debug'];
 export const ALWAYS_ALLOWED_NAMESPACES: readonly string[] = ['help', 'onboarding', 'ai-memory'];
 
 export function sanitizeDisabledModules(input: readonly string[] | null | undefined): BotModuleId[] {

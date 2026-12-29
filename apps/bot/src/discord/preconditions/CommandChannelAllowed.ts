@@ -2,6 +2,7 @@ import { AllFlowsPrecondition } from '@sapphire/framework';
 import { readChannelToggle } from '@sirubot/utils/guildSettingsContract';
 import type { CommandInteraction, ContextMenuCommandInteraction, Message } from 'discord.js';
 import { checkCommandChannel, commandChannelScope } from '../../lib/commandChannelGate.ts';
+import { settingsChannelId } from '../../lib/settingsChannel.ts';
 
 export class CommandChannelAllowedPrecondition extends AllFlowsPrecondition {
 	public constructor(context: AllFlowsPrecondition.LoaderContext, options: AllFlowsPrecondition.Options) {
@@ -24,8 +25,7 @@ export class CommandChannelAllowedPrecondition extends AllFlowsPrecondition {
 	private async check(interaction: CommandInteraction) {
 		const scope = commandChannelScope(interaction.commandName);
 		if (!scope || !interaction.guildId || !interaction.channelId) return this.ok();
-		// 스레드는 부모 채널의 설정을 따라요.
-		const channelId = interaction.channel?.isThread() ? (interaction.channel.parentId ?? interaction.channelId) : interaction.channelId;
+		const channelId = settingsChannelId(interaction.channel, interaction.channelId);
 		const guild = await this.container.guildService.getGuild(interaction.guildId);
 		const result = checkCommandChannel({ scope, toggle: readChannelToggle(guild, scope), channelId, panelChannelId: guild.panelChannelId });
 		return result.allowed ? this.ok() : this.error({ identifier: 'CommandChannelBlocked', message: result.message });

@@ -25,6 +25,7 @@ const REACHED_ELSEWHERE: Record<string, string> = {
 	'View Profile': '멤버 오른쪽 클릭 메뉴',
 	ping: '숫자 하나만 보여주는 명령이라 안내하지 않아요',
 	privacy: '메뉴의 내 정보 보기와 지우기',
+	debug: '메뉴의 봇 정보와 초대 화면',
 	help: '도움말 자신'
 };
 

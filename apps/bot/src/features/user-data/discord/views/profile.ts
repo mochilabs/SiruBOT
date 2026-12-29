@@ -14,6 +14,7 @@ import {
 import { notice } from '../../../../lib/notice.ts';
 import { PROFILE_STYLES, profileId, type ProfileStyle } from '../../../../lib/screenIds.ts';
 import { avatarId } from '../customIds.ts';
+import { onOff } from '../../../../lib/onOff.ts';
 
 export const PROFILE_STYLE_LABELS: Record<ProfileStyle, { en: string; ko: string }> = {
 	dark: { en: 'Dark (default)', ko: '다크 (기본)' },
@@ -83,7 +84,7 @@ export function profileManageView({ userId, birthday, intro, announce }: Profile
 		`### ${emoji('user')} 내 프로필 관리`,
 		`${emoji('cake')} 생일: ${birthday ? `**${birthday.month}월 ${birthday.day}일** (${birthday.zodiac})` : '등록하지 않았어요'}`,
 		`${emoji('speech')} 소개: ${intro || '등록하지 않았어요'}`,
-		...(announce === null ? [] : [`${emoji('party')} 이 서버에서 생일 축하: **${announce ? '켜짐' : '꺼짐'}**`])
+		...(announce === null ? [] : [`${emoji('party')} 이 서버에서 생일 축하: **${onOff(announce)}**`])
 	];
 	const buttons = [
 		button(profileId.encode('birthday', { from: 'manage' }), birthday ? '생일 바꾸기' : '생일 등록').setEmoji(emoji('cake')),
