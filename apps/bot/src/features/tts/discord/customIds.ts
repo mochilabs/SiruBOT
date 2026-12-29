@@ -28,3 +28,31 @@ export const ttsDictionaryId = defineCustomId({
 	version: 1,
 	actions: { remove: {}, add: {}, prev: {}, next: {}, home: {}, form: { formId: field.token({ maxLength: 36 }) } }
 });
+
+const designId = field.token({ maxLength: 26 });
+/** `lab:`을 뺀 ULID예요. */
+const voiceKey = field.token({ maxLength: 26 });
+const candidate = field.uint({ maxDigits: 1 });
+
+export const voiceLabId = defineCustomId({
+	namespace: 'voice-lab',
+	version: 1,
+	actions: {
+		list: {},
+		pick: {},
+		create: {},
+		resume: {},
+		stop: { designId },
+		choose: { designId, candidate },
+		view: { voiceKey },
+		use: { voiceKey },
+		unuse: { voiceKey },
+		listen: { voiceKey },
+		rename: { voiceKey },
+		remove: { voiceKey },
+		confirmRemove: { voiceKey },
+		form: {},
+		nameForm: { designId, candidate },
+		renameForm: { voiceKey }
+	}
+});

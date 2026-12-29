@@ -57,6 +57,12 @@ export class TtsUserSettingsService {
 		this.cache.deleteWhere((key) => key.endsWith(`:${userId}`));
 	}
 
+	/** 지운 목소리를 쓰던 서버를 모두 기본 음성으로 돌려요. */
+	public async clearVoice(userId: string, voice: string): Promise<void> {
+		await this.deps.db.ttsUserSetting.updateMany({ where: { userId, voice }, data: { voice: null } });
+		this.forgetUser(userId);
+	}
+
 	/** 설정 저장 — upsert 후 같은 키 캐시 갱신. DB 실패 시 false. */
 	public async set(guildId: string, userId: string, patch: Partial<Omit<TtsUserPreset, 'enabled'>> & { enabled?: boolean }): Promise<boolean> {
 		try {

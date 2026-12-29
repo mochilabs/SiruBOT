@@ -44,7 +44,7 @@ export function eraseConfirmation(scope: EraseScope, summary: UserDataSummary): 
 			body: [
 				intro,
 				`- ${memoryCount(summary)}`,
-				'- 생일, 소개, 낭독 설정, 예전에 올린 복제용 녹음 모두',
+				'- 생일, 소개, 낭독 설정, 만든 목소리, 예전에 올린 복제용 녹음 모두',
 				`- ${activityCount(summary)}`,
 				'플레이리스트, 즐겨찾기, 음악 이용 기록, 채널 AI 기록은 남아요.'
 			].join('\n'),
@@ -55,7 +55,7 @@ export function eraseConfirmation(scope: EraseScope, summary: UserDataSummary): 
 		title: '시루봇에서 탈퇴할까요?',
 		body: [
 			intro,
-			'- AI 기억, 생일, 소개, 낭독 설정, 예전에 올린 복제용 녹음 모두',
+			'- AI 기억, 생일, 소개, 낭독 설정, 만든 목소리, 예전에 올린 복제용 녹음 모두',
 			`- ${activityCount(summary)}`,
 			`- 플레이리스트 ${summary.playlists}개, EQ 프리셋 ${summary.eqPresets}개, 대시보드 로그인 정보`,
 			'음악 이용 기록에서는 회원님 연결만 끊어요. 티켓과 채널 AI 기록은 서버 관리자가 관리해요.'
@@ -64,11 +64,13 @@ export function eraseConfirmation(scope: EraseScope, summary: UserDataSummary): 
 	};
 }
 
-export function erasedView(scope: EraseScope, recordingsLeft: boolean) {
+export function erasedView(scope: EraseScope, voicesLeft: boolean) {
 	return notice(
 		[
 			`${emoji('trash')} ${scope === 'account' ? '저장된 내 데이터를 모두 지웠어요.' : '개인 설정과 AI 기억, 게임 전적, 출석 기록을 지웠어요.'}`,
-			...(recordingsLeft ? [`예전에 올린 복제용 녹음은 지우지 못했어요. 잠시 후 ${commandCode('privacy')}에서 다시 지워 주세요.`] : []),
+			...(voicesLeft
+				? [`만든 목소리나 예전에 올린 복제용 녹음은 지우지 못했어요. 잠시 후 ${commandCode('privacy')}에서 다시 지워 주세요.`]
+				: []),
 			...(scope === 'account' ? ['-# 대시보드는 다시 로그인하면 새로 가입돼요.'] : [])
 		].join('\n')
 	);

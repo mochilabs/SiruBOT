@@ -97,7 +97,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		appEmoji: 'robot',
 		description: 'AI 대화, 채팅 읽어주기, 이모지 만들기',
 		commands: ['tts', 'say', 'emojimaker', 'Read Aloud'],
-		componentNamespaces: ['chat-cancel', 'tts', 'tts-dictionary', 'moji'],
+		componentNamespaces: ['chat-cancel', 'tts', 'tts-dictionary', 'voice-lab', 'moji'],
 		messageFeatures: [
 			{ id: 'ai-mention', summary: '채팅에서 저를 멘션하면 AI가 대답해요' },
 			{ id: 'chat-tts', summary: 'TTS 채널에 쓴 채팅을 음성 채널에서 읽어줘요' }

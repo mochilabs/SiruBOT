@@ -12,22 +12,31 @@ import { erasedView, eraseConfirmation, privacyView, type EraseScope } from './v
 
 const SESSION_MS = 5 * 60_000;
 
-/** 지우지 못한 복제용 녹음이 남아 있으면 true */
-async function recordingsLeft(userId: string): Promise<boolean> {
-	const tts = container.ttsService;
-	if (!tts?.isEnabled()) return false;
-	try {
-		return (await tts.deleteOwnedRecordings(userId)).failed > 0;
-	} catch (error) {
-		container.logger.warn(`[privacy] voice recordings not deleted (user ${userId}): ${error}`);
-		return true;
-	}
+/** 만든 목소리나 예전 복제용 녹음을 지우지 못했으면 true */
+async function voicesLeft(userId: string): Promise<boolean> {
+	const { ttsService, voiceLab } = container;
+	const left = async (erase: () => Promise<boolean>) => {
+		try {
+			return await erase();
+		} catch (error) {
+			container.logger.warn(`[privacy] voices not deleted (user ${userId}): ${error}`);
+			return true;
+		}
+	};
+	const results = await Promise.all([
+		left(async () => Boolean(ttsService?.isEnabled()) && (await ttsService.deleteOwnedRecordings(userId)).failed > 0),
+		left(async () => {
+			await voiceLab?.eraseUser(userId);
+			return false;
+		})
+	]);
+	return results.includes(true);
 }
 
 export async function eraseUserData(scope: EraseScope, userId: string): Promise<ContainerBuilder> {
 	await (scope === 'account' ? deleteAccountData(container.db, userId) : purgeUserData(container.db, userId));
 	container.ttsUserSettings?.forgetUser(userId);
-	return erasedView(scope, await recordingsLeft(userId));
+	return erasedView(scope, await voicesLeft(userId));
 }
 
 type PrivacyPayload = ReturnType<typeof privacyMessage>;

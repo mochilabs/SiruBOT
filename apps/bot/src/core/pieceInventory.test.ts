@@ -87,6 +87,8 @@ const EXPECTED_PIECES: string[] = [
 	'interaction-handlers:ttsPanelSelect',
 	'interaction-handlers:verify',
 	'interaction-handlers:verifyForm',
+	'interaction-handlers:voiceLabForms',
+	'interaction-handlers:voiceLabPress',
 	'interaction-handlers:weatherButton',
 	'listeners:CoreChatInputCommandError',
 	'listeners:CoreContextMenuCommandError',

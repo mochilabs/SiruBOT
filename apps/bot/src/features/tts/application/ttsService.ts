@@ -63,6 +63,8 @@ const TTS_ERROR_MESSAGES: Record<string, string> = {
 	synthesis_failed: '음성을 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
 	empty_text: '읽을 문장을 입력해 주세요.',
 	voice_not_found: '고른 음성을 찾지 못했어요. 다른 음성을 골라 주세요.',
+	forbidden: '내가 만든 목소리만 쓸 수 있어요.',
+	invalid_name: '이름은 1자에서 32자까지 쓸 수 있어요.',
 	bad_response: 'TTS 서버 응답을 이해하지 못했어요. 잠시 후 다시 시도해 주세요.'
 };
 
@@ -234,7 +236,7 @@ export class TtsService {
 	}
 }
 
-function describeError(error: unknown): string {
+export function describeError(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
@@ -262,7 +264,7 @@ function isRetiredClone(item: unknown): item is Record<string, unknown> {
 	return typeof item === 'object' && item !== null && (item as Record<string, unknown>).kind === 'clone';
 }
 
-function parseVoice(item: unknown): TtsVoice | null {
+export function parseVoice(item: unknown): TtsVoice | null {
 	if (typeof item !== 'object' || item === null || isRetiredClone(item)) return null;
 	const raw = item as Record<string, unknown>;
 	if (typeof raw.id !== 'string' || raw.id.length === 0) return null;
@@ -279,7 +281,7 @@ function parseVoice(item: unknown): TtsVoice | null {
 	};
 }
 
-async function parseError(res: Response): Promise<{ code: string; retryAfter: number | null }> {
+export async function parseError(res: Response): Promise<{ code: string; retryAfter: number | null }> {
 	let code = `http_${res.status}`;
 	try {
 		const body = (await res.json()) as { error?: { code?: unknown } };

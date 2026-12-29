@@ -19,14 +19,16 @@ const V2 = { flags: [MessageFlags.IsComponentsV2] as const, allowedMentions: { p
 async function buildTtsPanel(interaction: RepliableInteraction<'cached'>, lang: string): Promise<ContainerBuilder> {
 	const { guildId, user, channelId } = interaction;
 	const panelLang = normalizePanelLang(lang);
-	const [preset, voices, policy] = await Promise.all([
+	const [preset, labVoices, voices, policy] = await Promise.all([
 		container.ttsUserSettings.get(guildId, user.id),
+		container.voiceLab.voices(user.id).catch(() => []),
 		container.ttsService.listVoices({ lang: panelLang }),
 		guildChatPolicy.getTtsSettings(container.guildService, guildId)
 	]);
 	return ttsPanelView({
 		preset,
-		voices,
+		voices: [...labVoices, ...voices],
+		canMakeVoice: container.voiceLab.isEnabled(),
 		serviceReady: container.ttsService.isEnabled(),
 		lang: panelLang,
 		channelActive: channelId !== null && resolveChannelToggle(policy, channelId),

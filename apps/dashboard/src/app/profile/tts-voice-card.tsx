@@ -37,7 +37,7 @@ export function TtsVoiceCard() {
         .map((voice) => ({
           value: voice.id,
           label: `${voice.name}${voice.languages.length > 0 ? `, ${voice.languages.join(", ")}` : ""}${voice.credit ? ` · ${voice.credit}` : ""}${voice.available ? "" : " (지금 사용할 수 없어요)"}`,
-          group: voice.backend || "기타",
+          group: voice.id.startsWith("lab:") ? "내가 만든 목소리" : voice.backend || "기타",
         })),
     ],
     [catalog, keepId],

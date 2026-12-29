@@ -41,21 +41,24 @@ export function registerTtsRoutes(fastify: FastifyInstance, deps: TtsProxyDeps):
 	const base = deps.ttsUrl?.replace(/\/+$/, '');
 	const cache = new BoundedMap<string, { at: number; voices: VoiceItem[] }>(CACHE_MAX);
 
-	fastify.get<{ Querystring: { lang?: string } }>('/v1/tts/voices', async (request, reply) => {
+	fastify.get<{ Querystring: { lang?: string; user_id?: string } }>('/v1/tts/voices', async (request, reply) => {
 		if (!base) return reply.code(503).send({ error: 'tts_unavailable', message: 'TTS 서버가 설정되지 않았어요.' });
 		const lang = (request.query.lang ?? '').trim().toLowerCase().slice(0, 16);
 		const params = new URLSearchParams();
 		if (lang) params.set('lang', lang);
+		const userId = /^\d{17,20}$/.test(request.query.user_id ?? '') ? request.query.user_id : undefined;
+		if (userId) params.set('user_id', userId);
 		const key = params.toString();
 
-		const hit = cache.get(key);
+		// A user's list holds private voices they can add or erase at any moment, so it is never cached.
+		const hit = userId ? undefined : cache.get(key);
 		if (hit && Date.now() - hit.at < VOICES_TTL_MS) return reply.send({ items: hit.voices });
 
 		try {
 			const res = await fetch(`${base}/v1/voices${key ? `?${key}` : ''}`, { signal: AbortSignal.timeout(5_000) });
 			if (!res.ok) return reply.code(502).send({ error: 'tts_upstream', message: '음성 목록을 불러오지 못했어요.' });
 			const voices = parseVoices((await res.json()) as { voices?: unknown });
-			if (voices.length > 0) cache.set(key, { at: Date.now(), voices });
+			if (voices.length > 0 && !userId) cache.set(key, { at: Date.now(), voices });
 			return reply.send({ items: voices });
 		} catch {
 			return reply.code(502).send({ error: 'tts_unreachable', message: 'TTS 서버에 연결하지 못했어요.' });

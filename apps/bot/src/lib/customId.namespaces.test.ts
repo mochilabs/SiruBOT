@@ -61,6 +61,7 @@ describe('customId namespaces', () => {
 		['profile', 'community'],
 		['checkin', 'community'],
 		['tts-dictionary', 'ai'],
+		['voice-lab', 'ai'],
 		['weather', 'utility'],
 		['delivery', 'utility'],
 		['avatar', 'utility'],

@@ -9,6 +9,7 @@ export interface TtsVoiceOption {
   credit?: string;
 }
 
-export function fetchTtsVoices() {
-  return forwardDataApiGet<{ items: TtsVoiceOption[] }>("/v1/tts/voices");
+/** Includes the voices this user made in Voice Lab. */
+export function fetchTtsVoices(userId: string) {
+  return forwardDataApiGet<{ items: TtsVoiceOption[] }>(`/v1/tts/voices?user_id=${encodeURIComponent(userId)}`);
 }
