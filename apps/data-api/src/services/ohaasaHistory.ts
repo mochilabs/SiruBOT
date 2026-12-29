@@ -7,9 +7,9 @@ const logger = getLogger('ohaasa-history');
 const ZODIAC_COUNT = 12;
 const DAY_MS = 86_400_000;
 
-/** "2026/12/06" (provider format) to a UTC midnight Date, or null when malformed. */
+/** "2026/12/06", or "20261206" from older cache entries, to a UTC midnight Date, or null when malformed. */
 export function parseOhaasaDate(date: string): Date | null {
-	const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(date);
+	const match = /^(\d{4})\/?(\d{2})\/?(\d{2})$/.exec(date);
 	if (!match) return null;
 	const parsed = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
 	return Number.isNaN(parsed.getTime()) ? null : parsed;
