@@ -34,7 +34,7 @@ export { LavalinkHandler } from './lavalink/handlers/lavalinkHandler.ts';
 export { handleMixerNeedNext } from './lavalink/handlers/mixerHandlers.ts';
 export type { LavalinkDeps, LavalinkLogger, LavalinkShardInfo } from './lavalink/deps.ts';
 export { publishPlayerState } from './lavalink/playerStatePublisher.ts';
-export { autoPlayRelated, getUserQueuedTracks, queueRelatedUpfront, removeStaleRelatedTracks } from './lavalink/autoPlayRelated.ts';
+export { autoPlayRelated, getUserQueuedTracks, isRelatedTrack, queueRelatedUpfront, removeStaleRelatedTracks } from './lavalink/autoPlayRelated.ts';
 export { CustomPlayer } from './lavalink/player/customPlayer.ts';
 export { isPinnedPanelChannel } from './lavalink/player/pinnedPanelSync.ts';
 export { PlayerNotifier } from './lavalink/player/playerNotifier.ts';

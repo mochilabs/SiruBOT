@@ -81,6 +81,7 @@ declare module '@sapphire/pieces' {
 		gameRecords: import('../features/games/index.ts').GameRecords;
 		attendance: import('../features/games/index.ts').Attendance;
 		diceTables: import('../features/games/index.ts').DiceTables;
+		debugReports: import('../features/debug-report/index.ts').DebugReports;
 		userProfile: import('../features/user-data/index.ts').UserProfileService;
 		embedFixService: import('../features/embed-fix/index.ts').EmbedFixService;
 		emojiMaker: import('../features/emoji-maker/index.ts').EmojiMaker;

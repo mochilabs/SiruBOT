@@ -98,6 +98,7 @@ export function developerMenuView(status: DeveloperStatus): ContainerBuilder {
 		`-# 샤드 매니저 ${status.managed ? '연결됨' : '없음'}, 전체 샤드 ${status.shardCount}개, 플레이어 ${status.players}개, 봇 메모리 ${megabytes(status.heapUsed)}`
 	];
 	const buttons = [
+		iconButton(developerId.encode('debug'), '디버그 코드 열기', 'mag'),
 		iconButton(developerId.encode('reload'), '명령어 다시 불러오기', 'repeat'),
 		iconButton(developerId.encode('eval'), '코드 실행', 'dashboard'),
 		iconButton(developerId.encode('emojis'), '앱 이모지', 'smile'),

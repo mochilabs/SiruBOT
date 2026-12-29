@@ -60,7 +60,10 @@ const PRESSES: { [A in ParsedId['action']]: Omit<Extract<ParsedId, { action: A }
 	wrapped: { period: 'month', scope: 'all' },
 	wrappedPeriod: { scope: 'all' },
 	wrappedScope: { period: 'month' },
-	wrappedCreate: { period: 'month', scope: 'all' }
+	wrappedCreate: { period: 'month', scope: 'all' },
+	debug: {},
+	debugForm: {},
+	debugCode: {}
 };
 const EVERY_PRESS = Object.entries(PRESSES).map(([action, fields]) => ({ action, ...fields }) as ParsedId);
 

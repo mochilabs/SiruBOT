@@ -18,6 +18,11 @@ const counts: Record<PlaybackEventType, number> = {
 	node_error: 0
 };
 const lastByGuild = new BoundedMap<string, PlaybackEvent>(5_000);
+const ERRORS_KEPT = 10;
+const errorsByGuild = new BoundedMap<string, PlaybackEvent[]>(1_000);
+const nodeErrors: PlaybackEvent[] = [];
+
+const isGuildError = ({ type }: PlaybackEvent) => type === 'track_stuck' || type === 'track_error' || type === 'playback_abort';
 
 function isNodeEvent(event: PlaybackEvent): boolean {
 	return event.type === 'node_disconnect' || event.type === 'node_error';
@@ -39,6 +44,18 @@ export function recordPlaybackEvent(input: Omit<PlaybackEvent, 'count'> & { coun
 	events.push(event);
 	if (events.length > MAX_EVENTS) events.splice(0, events.length - MAX_EVENTS);
 	if (event.guildId) lastByGuild.set(event.guildId, event);
+	if (event.guildId && isGuildError(event)) {
+		errorsByGuild.set(event.guildId, [...(errorsByGuild.get(event.guildId) ?? []), event].slice(-ERRORS_KEPT));
+	}
+	if (isNodeEvent(event)) {
+		nodeErrors.push(event);
+		if (nodeErrors.length > ERRORS_KEPT) nodeErrors.shift();
+	}
+}
+
+/** One guild's own errors plus node errors, which carry no guild. Other guilds' errors never push these out. */
+export function guildPlaybackErrors(guildId: string): PlaybackEvent[] {
+	return [...(errorsByGuild.get(guildId) ?? []), ...nodeErrors].sort((a, b) => a.at - b.at);
 }
 
 export function playbackSnapshot(): {
@@ -51,8 +68,6 @@ export function playbackSnapshot(): {
 		counts: { ...counts },
 		total: events.length,
 		guilds: lastByGuild.size,
-		recentErrors: events
-			.filter((e) => e.type === 'track_stuck' || e.type === 'track_error' || e.type === 'playback_abort' || isNodeEvent(e))
-			.slice(-20)
+		recentErrors: events.filter((e) => isGuildError(e) || isNodeEvent(e)).slice(-20)
 	};
 }

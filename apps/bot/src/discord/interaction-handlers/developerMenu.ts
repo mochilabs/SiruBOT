@@ -13,6 +13,7 @@ import {
 	reloadPieces,
 	uploadEmojis
 } from '../developer/developerMenu.ts';
+import { debugCodeModal } from '../views/debugCode.ts';
 import { emojiUploadingView, reloadingView, wrappedCreatingView } from '../views/developer.ts';
 import { evalModal } from '../views/eval.ts';
 
@@ -38,6 +39,7 @@ export class DeveloperMenuHandler extends InteractionHandler {
 	public override async run(interaction: ButtonInteraction | StringSelectMenuInteraction, id: ParsedId) {
 		assertBotOwner(interaction);
 		if (id.action === 'eval') return void (await interaction.showModal(evalModal()));
+		if (id.action === 'debug') return void (await interaction.showModal(debugCodeModal()));
 
 		const progress = PROGRESS_VIEWS[id.action];
 		if (progress) await interaction.update({ components: [progress()], flags: [MessageFlags.IsComponentsV2] });

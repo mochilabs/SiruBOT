@@ -25,6 +25,7 @@ export const COMMAND_NAMES = {
 	emojimaker: '이모지만들기',
 	help: '도움말',
 	ping: '핑',
+	debug: '디버그',
 	privacy: '개인정보',
 	settings: '설정',
 	giveaway: '나눔',

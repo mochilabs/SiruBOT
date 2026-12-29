@@ -3,7 +3,7 @@ export { TtsService } from './application/ttsService.ts';
 export { TtsPronunciationService } from './application/ttsPronunciation.ts';
 export { TtsUserSettingsService } from './application/ttsUserSettings.ts';
 export { VoiceLab } from './application/voiceLab.ts';
-export { VoiceLabClient } from './application/voiceLabClient.ts';
+export { isLabVoiceId, VoiceLabClient } from './application/voiceLabClient.ts';
 export { createVoicePromptWriter } from './application/voicePromptWriter.ts';
 export { getTtsConfig } from './ttsConfig.ts';
 export { openTtsDictionaryPanel } from './discord/ttsDictionaryPanel.ts';

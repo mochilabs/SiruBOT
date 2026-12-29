@@ -57,6 +57,7 @@ export const CUSTOM_COMMAND_RESERVED_NAMES = [
 	'청소',
 	'초대',
 	'핑',
+	'디버그',
 	'help',
 	'music',
 	'play',
@@ -95,7 +96,8 @@ export const CUSTOM_COMMAND_RESERVED_NAMES = [
 	'emojimaker',
 	'purge',
 	'invite',
-	'ping'
+	'ping',
+	'debug'
 ] as const;
 
 export const CUSTOM_COMMAND_PREFIX_DEFAULT = '!';

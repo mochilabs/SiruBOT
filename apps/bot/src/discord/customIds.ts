@@ -30,7 +30,10 @@ export const developerId = defineCustomId({
 		wrapped: { period: wrappedPeriod, scope: wrappedScope },
 		wrappedPeriod: { scope: wrappedScope },
 		wrappedScope: { period: wrappedPeriod },
-		wrappedCreate: { period: wrappedPeriod, scope: wrappedScope }
+		wrappedCreate: { period: wrappedPeriod, scope: wrappedScope },
+		debug: {},
+		debugForm: {},
+		debugCode: {}
 	}
 });
 

@@ -45,6 +45,7 @@ import { dataApiAuthHeaders, gatewayBaseUrl } from '../lib/dataApi.ts';
 import { EmbedFixService } from '../features/embed-fix/index.ts';
 import { createAttendance, createDiceTables, createGameRecords } from '../features/games/index.ts';
 import { UserProfileService } from '../features/user-data/index.ts';
+import { createDebugReports } from '../features/debug-report/index.ts';
 import {
 	createEmojiMaker,
 	createImageReader,
@@ -339,6 +340,17 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			}
 		});
 		container.stoppables.push(container.voiceLab);
+		container.debugReports = createDebugReports({
+			store: {
+				isReady: () => container.redisStore.ready,
+				get: (key) => container.redisStore.getCacheValue(key),
+				set: (key, value, ttlSeconds) => container.redisStore.setCacheValue(key, value, ttlSeconds),
+				delete: (key) => container.redisStore.deleteCacheValue(key),
+				claim: (key, value, ttlSeconds) => container.redisStore.setCacheValueNX(key, value, ttlSeconds),
+				increment: (key, ttlSeconds) => container.redisStore.incrementCacheCounter(key, ttlSeconds),
+				decrement: (key, ttlSeconds) => container.redisStore.decrementCacheCounter(key, ttlSeconds)
+			}
+		});
 		container.chatTtsService = new ChatTtsService({
 			logger: appLogger,
 			tts: container.ttsService,

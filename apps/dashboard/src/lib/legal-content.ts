@@ -25,6 +25,8 @@ const SUPPORT_SERVER = process.env.NEXT_PUBLIC_SUPPORT_SERVER;
 const GITHUB_URL = "https://github.com/mochilabs/SiruBOT";
 const REVISED = "2026년 12월 28일";
 const EFFECTIVE = "2027년 1월 4일";
+const PRIVACY_REVISED = "2026년 12월 29일";
+const PRIVACY_EFFECTIVE = "2027년 1월 5일";
 
 const CONTACT_LINKS: LegalBlock = {
 	links: [...(SUPPORT_SERVER ? [{ label: "공식 Discord 서버", href: SUPPORT_SERVER }] : []), { label: "GitHub 이슈", href: `${GITHUB_URL}/issues` }],
@@ -37,8 +39,8 @@ export const PRIVACY_POLICY: LegalDocument = {
 	title: "개인정보처리방침",
 	summary: "시루봇이 처리하는 개인정보의 항목, 목적, 보유 기간과 이용자의 권리를 안내합니다.",
 	path: "/privacy",
-	revised: REVISED,
-	effective: EFFECTIVE,
+	revised: PRIVACY_REVISED,
+	effective: PRIVACY_EFFECTIVE,
 	intro: "mochiLabs(이하 '운영팀')는 「개인정보 보호법」 제30조에 따라 이용자의 개인정보를 보호하고 관련 문의를 신속하게 처리하기 위하여, Discord 봇 '시루봇'과 웹 대시보드(이하 '서비스')에 적용되는 개인정보처리방침을 다음과 같이 정하여 공개합니다.",
 	sections: [
 		{
@@ -71,6 +73,7 @@ export const PRIVACY_POLICY: LegalDocument = {
 							["프로필과 생일", "생일(월, 일), 소개, 서버별 생일 축하 동의", "삭제 또는 탈퇴 시까지"],
 							["TTS", "TTS 설정, 만든 목소리의 이름과 음성 파일, 목소리 설명과 그 영어 번역, 종료된 음성 복제 기능에 올렸던 음성 파일과 음성 이름, 만든 사람의 사용자 ID", "삭제 또는 탈퇴 시까지. 목소리로 저장하지 않은 음성 후보는 30분, 마지막에 쓴 목소리 설명은 1일"],
 							["게임과 출석", "게임 전적, 서버별 출석 날짜와 연속 일수", "삭제 또는 탈퇴 시까지"],
+							["디버그 코드", "코드를 만들 때의 서버 ID, 채널 ID, 재생 중인 곡, 서버 설정, TTS 설정, 권한. 사용자 ID는 코드에 담지 않고 하루 사용 횟수를 세는 데만 이용", "코드는 7일, 사용 횟수는 최대 25시간. 이후 자동 파기"],
 							["나눔", "참여한 나눔, 사용자 ID, 참여 시각", "삭제 또는 탈퇴 시까지"],
 						],
 					},
@@ -145,7 +148,7 @@ export const PRIVACY_POLICY: LegalDocument = {
 						head: ["메뉴", "처리 내용"],
 						rows: [
 							["저장된 데이터 확인", "시루봇이 저장한 내 데이터를 보여 줍니다."],
-							["설정과 기억 지우기", "AI 기억, 생일과 소개, TTS 설정, 만든 목소리와 그 설명, 음성 복제 기능에 올렸던 음성 파일, 게임 전적, 출석 기록, 나눔 참여 기록, 생일 축하 동의, 보안 기능이 지운 내 글, 새 멤버 인증 기록을 지웁니다."],
+							["설정과 기억 지우기", "AI 기억, 생일과 소개, TTS 설정, 만든 목소리와 그 설명, 음성 복제 기능에 올렸던 음성 파일, 게임 전적, 출석 기록, 나눔 참여 기록, 생일 축하 동의, 보안 기능이 지운 내 글, 새 멤버 인증 기록, 디버그 코드 사용 횟수를 지웁니다."],
 							["모두 지우고 탈퇴", "위 항목에 더하여 계정, 플레이리스트, EQ 프리셋, 대시보드 인증 토큰을 지우고, 재생 기록에서 사용자 ID를 지웁니다."],
 						],
 					},

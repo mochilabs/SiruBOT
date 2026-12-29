@@ -139,6 +139,10 @@ async function fetchRecentPlaybackErrors(config?: DataApiConfig): Promise<Recent
 	return status.playback?.recentErrors ?? [];
 }
 
+async function fetchGuildPlaybackErrors(guildId: string, config?: DataApiConfig): Promise<RecentPlaybackError[]> {
+	return (await gatewayGet<{ errors: RecentPlaybackError[] }>(`/v1/playback/errors/${guildId}`, 2_000, config)).errors;
+}
+
 export async function fetchOhaasaKo(config?: DataApiConfig): Promise<DailyHoroscope> {
 	return gatewayGet<DailyHoroscope>('/v1/ohaasa', GATEWAY_TIMEOUT_MS, config);
 }
@@ -278,6 +282,7 @@ export function createDataApiClient(deps: DataApiClientDeps) {
 	return {
 		getConfig: cfg,
 		fetchRecentPlaybackErrors: () => fetchRecentPlaybackErrors(cfg()),
+		fetchGuildPlaybackErrors: (guildId: string) => fetchGuildPlaybackErrors(guildId, cfg()),
 		fetchOhaasaKo: () => fetchOhaasaKo(cfg()),
 		searchLyrics: (query: string) => searchLyrics(query, cfg()),
 		searchLyricsForTrack: (track: Parameters<typeof searchLyricsForTrack>[0], options?: Parameters<typeof searchLyricsForTrack>[2]) =>
