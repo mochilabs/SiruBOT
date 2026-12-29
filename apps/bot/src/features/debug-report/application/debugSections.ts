@@ -5,6 +5,7 @@ import { TRANSITION_STATUS_LABELS, transitionMode } from '@sirubot/utils/mixerTr
 import { getBotModule, sanitizeDisabledModules } from '@sirubot/utils/modules';
 import { formatDuration } from '@sirubot/utils/time';
 import type { DebugSection } from './debugReport.ts';
+import { onOff } from '../../../lib/onOff.ts';
 
 export interface DebugPlayer {
 	playing: boolean;
@@ -24,7 +25,6 @@ export interface DebugPlayer {
 	consecutiveErrors: number;
 }
 
-const onOff = (value: boolean) => (value ? '켜짐' : '꺼짐');
 const listOrNull = (items: readonly string[]) => items.join(', ') || null;
 
 function playerState({ playing, paused, queue }: DebugPlayer): string {

@@ -1,13 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDebugReport } from './debugReport.ts';
-import {
-	createDebugReports,
-	DEBUG_COOLDOWN_SECONDS,
-	DEBUG_DAILY_LIMIT,
-	formatDebugCode,
-	parseDebugCode,
-	type DebugReportStore
-} from './debugReports.ts';
+import { createDebugReports, DEBUG_COOLDOWN_SECONDS, DEBUG_DAILY_LIMIT, formatDebugCode, parseDebugCode } from './debugReports.ts';
+import type { CacheStore } from '../../../lib/cacheStore.ts';
 
 const USER = '100000000000000001';
 const HERE = { userId: USER, guildId: 'A' };
@@ -21,12 +15,12 @@ function memoryStore() {
 		return entry && entry.until > Date.now() ? entry.value : null;
 	};
 	const write = (key: string, value: string, ttl: number) => void values.set(key, { value, until: Date.now() + ttl * 1000 });
-	const store: DebugReportStore = {
+	const store: CacheStore = {
 		isReady: () => state.ready,
 		get: async (key) => read(key),
 		set: async (key, value, ttl) => (state.dropWrites ? undefined : write(key, value, ttl)),
 		delete: async (key) => void values.delete(key),
-		claim: async (key, value, ttl) => {
+		claim: async (key, ttl, value = '1') => {
 			if (read(key) !== null) return false;
 			write(key, value, ttl);
 			return true;

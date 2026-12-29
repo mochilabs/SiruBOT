@@ -5,6 +5,8 @@ import type { Stoppable } from '../../../lib/lifecycle.ts';
 import { TtsError } from './ttsService.ts';
 import type { LabDesign, LabLanguage, LabVoice, VoiceLabClient } from './voiceLabClient.ts';
 import type { VoicePromptWriter } from './voicePromptWriter.ts';
+import type { CacheStore } from '../../../lib/cacheStore.ts';
+import { parseJson } from '../../../lib/parseJson.ts';
 
 export const LAB_VOICE_LIMIT = 5;
 export const LAB_DAILY_LIMIT = 5;
@@ -44,20 +46,11 @@ export interface LabDraft extends LabForm {
 	day: string;
 }
 
-export interface VoiceLabStore {
-	get(key: string): Promise<string | null>;
-	set(key: string, value: string, ttlSeconds: number): Promise<void>;
-	delete(key: string): Promise<void>;
-	claim(key: string, ttlSeconds: number): Promise<boolean>;
-	increment(key: string, ttlSeconds: number): Promise<number>;
-	decrement(key: string, ttlSeconds: number): Promise<void>;
-}
-
 export interface VoiceLabDeps {
 	logger: AppLogger;
 	client: VoiceLabClient;
 	writer: VoicePromptWriter;
-	store: VoiceLabStore;
+	store: Omit<CacheStore, 'isReady'>;
 }
 
 export type LabProblem = 'blocked' | 'full' | 'daily' | 'busy' | 'crowded' | 'tooOften' | 'down' | 'failed';
@@ -77,15 +70,6 @@ const START_PROBLEMS: Record<string, LabProblem> = {
 	// Voice Lab이 없는 예전 라우터예요.
 	http_404: 'down'
 };
-
-function parseJson<T>(raw: string | null): T | null {
-	if (!raw) return null;
-	try {
-		return JSON.parse(raw) as T;
-	} catch {
-		return null;
-	}
-}
 
 export class VoiceLab implements Stoppable {
 	public readonly name = '목소리 만들기 진행 확인';

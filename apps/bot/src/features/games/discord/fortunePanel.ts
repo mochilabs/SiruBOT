@@ -5,7 +5,8 @@ import { fetchOhaasaKo } from '../../../services/dataApiClient.ts';
 import { isModuleEnabled } from '../../../services/guildSettings/modules.ts';
 import type { DailyHoroscope } from '../../../services/types.ts';
 import { buildOhaasaCardRequest, buildOhaasaTopCardRequest } from '../application/ohaasaCardPayload.ts';
-import { getZodiacFromDate, ZODIAC_MAP } from '../application/ohaasaService.ts';
+import { ZODIAC_MAP } from '@sirubot/utils/dataApiContract';
+import { getZodiacFromDate } from '../application/ohaasaService.ts';
 import { addFortuneControls, addSharedFortuneControls, formatOhaasaDate, ohaasaSingleLines, ohaasaTopLines, ohaasaView } from './views/ohaasa.ts';
 
 async function loadDaily(): Promise<DailyHoroscope> {

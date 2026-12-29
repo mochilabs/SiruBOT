@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TtsError } from './ttsService.ts';
-import { LAB_DAILY_LIMIT, VoiceLab, type VoiceLabStore } from './voiceLab.ts';
+import type { CacheStore } from '../../../lib/cacheStore.ts';
+import { LAB_DAILY_LIMIT, VoiceLab } from './voiceLab.ts';
 import type { LabDesign } from './voiceLabClient.ts';
 
 vi.mock('@sirubot/utils/time', async (original) => ({ ...(await original<object>()), sleep: async () => undefined }));
 
-function memoryStore(): VoiceLabStore & { data: Map<string, string> } {
+function memoryStore(): Omit<CacheStore, 'isReady'> & { data: Map<string, string> } {
 	const data = new Map<string, string>();
 	const add = (key: string, by: number) => {
 		const next = Number(data.get(key) ?? 0) + by;

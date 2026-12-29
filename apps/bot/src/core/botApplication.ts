@@ -125,6 +125,7 @@ import {
 import { AppEmojiManager } from '../services/appEmojiManager.ts';
 import { SapphireInterfaceLogger } from './logger.ts';
 import type { AppLogger } from '../lib/appLogger.ts';
+import type { CacheStore } from '../lib/cacheStore.ts';
 import { RedisPublisher } from '../lib/redisPublisher.ts';
 import type { RedisBinding, RedisRuntime } from '../lib/redisResponder.ts';
 import { createSharedRedisSubscriber, type RedisSubscriberEntry } from './redisSubscribers.ts';
@@ -326,30 +327,24 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.ttsService = new TtsService({ logger: appLogger, getTtsConfig });
 		container.ttsUserSettings = new TtsUserSettingsService({ db: container.db, logger: appLogger });
 		container.ttsPronunciation = new TtsPronunciationService({ db: container.db, logger: appLogger });
+		const cacheStore: CacheStore = {
+			isReady: () => container.redisStore.ready,
+			get: (key) => container.redisStore.getCacheValue(key),
+			set: (key, value, ttlSeconds) => container.redisStore.setCacheValue(key, value, ttlSeconds),
+			delete: (key) => container.redisStore.deleteCacheValue(key),
+			claim: (key, ttlSeconds, value = '1') => container.redisStore.setCacheValueNX(key, value, ttlSeconds),
+			increment: (key, ttlSeconds) => container.redisStore.incrementCacheCounter(key, ttlSeconds),
+			decrement: (key, ttlSeconds) => container.redisStore.decrementCacheCounter(key, ttlSeconds)
+		};
 		container.voiceLab = new VoiceLab({
 			logger: appLogger,
 			client: new VoiceLabClient({ getTtsConfig }),
 			writer: createVoicePromptWriter({ logger: appLogger, getLlmConfig: getTranslatorLlmConfig }),
-			store: {
-				get: (key) => container.redisStore.getCacheValue(key),
-				set: (key, value, ttlSeconds) => container.redisStore.setCacheValue(key, value, ttlSeconds),
-				delete: (key) => container.redisStore.deleteCacheValue(key),
-				claim: (key, ttlSeconds) => container.redisStore.setCacheValueNX(key, '1', ttlSeconds),
-				increment: (key, ttlSeconds) => container.redisStore.incrementCacheCounter(key, ttlSeconds),
-				decrement: (key, ttlSeconds) => container.redisStore.decrementCacheCounter(key, ttlSeconds)
-			}
+			store: cacheStore
 		});
 		container.stoppables.push(container.voiceLab);
 		container.debugReports = createDebugReports({
-			store: {
-				isReady: () => container.redisStore.ready,
-				get: (key) => container.redisStore.getCacheValue(key),
-				set: (key, value, ttlSeconds) => container.redisStore.setCacheValue(key, value, ttlSeconds),
-				delete: (key) => container.redisStore.deleteCacheValue(key),
-				claim: (key, value, ttlSeconds) => container.redisStore.setCacheValueNX(key, value, ttlSeconds),
-				increment: (key, ttlSeconds) => container.redisStore.incrementCacheCounter(key, ttlSeconds),
-				decrement: (key, ttlSeconds) => container.redisStore.decrementCacheCounter(key, ttlSeconds)
-			}
+			store: cacheStore
 		});
 		container.chatTtsService = new ChatTtsService({
 			logger: appLogger,

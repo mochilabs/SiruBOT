@@ -17,6 +17,7 @@ import {
 	ttsSettingsSection,
 	type DebugConnections
 } from '../application/debugSections.ts';
+import { settingsChannelId } from '../../../lib/settingsChannel.ts';
 
 type GuildInteraction = ChatInputCommandInteraction<'cached'>;
 
@@ -42,9 +43,6 @@ const missingPermissions = (granted: Readonly<PermissionsBitField> | null | unde
 		.map(([label]) => label)
 		.join(', ') || null;
 
-/** 스레드는 부모 채널의 설정을 따라요. */
-const settingsChannelId = ({ channel, channelId }: GuildInteraction) => (channel?.isThread() ? (channel.parentId ?? channelId) : channelId);
-
 async function recentErrors(guildId: string | null): Promise<DebugConnections['errors']> {
 	if (!guildId) return [];
 	const errors = await container.dataApi.fetchGuildPlaybackErrors(guildId).catch(() => null);
@@ -54,7 +52,7 @@ async function recentErrors(guildId: string | null): Promise<DebugConnections['e
 	);
 }
 
-async function connections({ guild, guildId }: ChatInputCommandInteraction): Promise<DebugSection> {
+async function collectConnections({ guild, guildId }: ChatInputCommandInteraction): Promise<DebugSection> {
 	const { client, audio, redisStore } = container;
 	return connectionSection({
 		version: `${versionInfo.getVersion()} (${versionInfo.getGitHash()})`,
@@ -72,7 +70,7 @@ async function connections({ guild, guildId }: ChatInputCommandInteraction): Pro
 	});
 }
 
-function playback(guildId: string): DebugSection {
+function collectPlayback(guildId: string): DebugSection {
 	const player = container.audio?.getPlayer(guildId);
 	if (!player) return playbackSection(undefined);
 	return {
@@ -83,7 +81,7 @@ function playback(guildId: string): DebugSection {
 	};
 }
 
-async function place(interaction: GuildInteraction): Promise<DebugSection> {
+async function collectChannelAccess(interaction: GuildInteraction): Promise<DebugSection> {
 	const { guild, member, channel } = interaction;
 	const { me } = guild.members;
 	const botVoice = me?.voice.channel ?? null;
@@ -102,35 +100,35 @@ async function place(interaction: GuildInteraction): Promise<DebugSection> {
 	};
 }
 
-async function tts(interaction: GuildInteraction): Promise<DebugSection> {
+async function collectTtsSettings(interaction: GuildInteraction): Promise<DebugSection> {
 	const { guildId, user } = interaction;
-	const [guild, mine] = await Promise.all([container.guildService.getGuild(guildId), container.ttsUserSettings.get(guildId, user.id)]);
+	const [guild, preset] = await Promise.all([container.guildService.getGuild(guildId), container.ttsUserSettings.get(guildId, user.id)]);
 	return {
-		...ttsSettingsSection(guild, settingsChannelId(interaction)),
-		'내 채팅 낭독': mine.enabled,
-		'내 목소리': mine.voice && isLabVoiceId(mine.voice) ? '직접 만든 목소리' : (mine.voice ?? '기본'),
-		'내 목소리 위치': mine.channel
+		...ttsSettingsSection(guild, settingsChannelId(interaction.channel, interaction.channelId)),
+		'내 채팅 낭독': preset.enabled,
+		'내 목소리': preset.voice && isLabVoiceId(preset.voice) ? '직접 만든 목소리' : (preset.voice ?? '기본'),
+		'내 목소리 위치': preset.channel
 	};
 }
 
-const featureSettings = (guildId: string) => container.db.guild.findUniqueOrThrow({ where: { id: guildId }, select: FEATURE_SETTINGS_SELECT });
+const loadFeatureSettings = (guildId: string) => container.db.guild.findUniqueOrThrow({ where: { id: guildId }, select: FEATURE_SETTINGS_SELECT });
 
 /** 사용자 ID와 대화 내용은 담지 않아요. */
 export function collectDebugReport(interaction: ChatInputCommandInteraction): Promise<DebugReport> {
-	if (!interaction.inCachedGuild()) return buildDebugReport({ 연결: () => connections(interaction) });
+	if (!interaction.inCachedGuild()) return buildDebugReport({ 연결: () => collectConnections(interaction) });
 	const { guildId } = interaction;
 	const settings = () => container.guildService.getGuild(guildId);
 	// 행이 없는 서버는 getGuild가 만들어 줘요.
-	const features = settings().then(() => featureSettings(guildId));
+	const features = settings().then(() => loadFeatureSettings(guildId));
 	// 기다리는 부분이 붙기 전에 실패해도 프로세스가 죽지 않게 해요. 이유는 각 부분에 적혀요.
 	features.catch(() => undefined);
 	return buildDebugReport({
-		재생: () => playback(guildId),
-		'채널과 권한': () => place(interaction),
-		연결: () => connections(interaction),
+		재생: () => collectPlayback(guildId),
+		'채널과 권한': () => collectChannelAccess(interaction),
+		연결: () => collectConnections(interaction),
 		'음악 설정': async () => musicSettingsSection(await settings()),
-		'낭독 설정': () => tts(interaction),
-		'서버 설정': async () => serverSettingsSection(await settings(), settingsChannelId(interaction)),
+		'낭독 설정': () => collectTtsSettings(interaction),
+		'서버 설정': async () => serverSettingsSection(await settings(), settingsChannelId(interaction.channel, interaction.channelId)),
 		보안: async () => securitySection((await features).securitySettings),
 		티켓: async () => ticketSection((await features).ticketConfig),
 		커뮤니티: async () => communitySection(await features)

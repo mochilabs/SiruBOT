@@ -26,12 +26,13 @@ import { channelToggleSummary, SPONSORBLOCK_SEGMENTS, sponsorBlockSegmentEmoji }
 import { jtcTemplateModal } from './modals.ts';
 import { SETTINGS_PAGES, type MusicSubpage, type SettingsEntry, type SettingsScreen } from './types.ts';
 import type { Guild } from '@sirubot/prisma';
+import { onOff } from '../../../../lib/onOff.ts';
 
 export function musicNavDescription(
 	guild: Pick<Guild, 'sponsorBlockSegments' | 'djRoleId' | 'silenceSkip'> & Parameters<typeof transitionMode>[0]
 ): string {
 	const sponsorBlock = guild.sponsorBlockSegments.length > 0 ? `스폰서블록 ${guild.sponsorBlockSegments.length}개 구간` : '스폰서블록 꺼짐';
-	return `곡 전환 ${TRANSITION_STATUS_LABELS[transitionMode(guild)]}, 무음 스킵 ${guild.silenceSkip ? '켜짐' : '꺼짐'}, DJ ${guild.djRoleId ? '설정됨' : '미설정'}, ${sponsorBlock}`;
+	return `곡 전환 ${TRANSITION_STATUS_LABELS[transitionMode(guild)]}, 무음 스킵 ${onOff(guild.silenceSkip)}, DJ ${guild.djRoleId ? '설정됨' : '미설정'}, ${sponsorBlock}`;
 }
 
 const MUSIC_SUBPAGE_OPTIONS: Array<{ value: MusicSubpage; emoji: string; label: string; description: string }> = [
@@ -78,7 +79,7 @@ export const coreActions = {
 					.addOptions([
 						{ value: 'music', emoji: emoji('music_note'), label: '음악', description: musicNavDescription(guild) },
 						{ value: 'channel', emoji: emoji('scroll'), label: '채널 설정', description: channelDescription },
-						{ value: 'jtc', emoji: emoji('volume_up'), label: '임시 음성', description: guild.jtcEnabled ? '켜짐' : '꺼짐' },
+						{ value: 'jtc', emoji: emoji('volume_up'), label: '임시 음성', description: onOff(guild.jtcEnabled) },
 						{ value: 'ai', emoji: emoji('robot'), label: 'AI 채팅', description: aiSummary },
 						{
 							value: 'chatTools',
