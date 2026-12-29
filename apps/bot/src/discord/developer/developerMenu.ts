@@ -10,9 +10,7 @@ import {
 	type ModalSubmitInteraction,
 	type StringSelectMenuInteraction
 } from 'discord.js';
-import { deleteVoiceOptions, TtsError, ttsErrorMessage } from '../../features/tts/index.ts';
 import { AppError } from '../../lib/appError.ts';
-import { confirm } from '../../lib/confirmation.ts';
 import { assertBotOwner } from '../../lib/owners.ts';
 import { reloadStores } from '../../lib/reloadStores.ts';
 import type { AppEmojiManager } from '../../services/appEmojiManager.ts';
@@ -20,7 +18,6 @@ import type { WrappedPeriod, WrappedScope } from '../customIds.ts';
 import {
 	appEmojiListView,
 	appEmojiView,
-	cloneVoicesView,
 	developerFailureView,
 	developerMenuView,
 	developerResultView,
@@ -41,7 +38,6 @@ const show = (surface: DeveloperSurface, view: ContainerBuilder) =>
 
 function failureReason(error: unknown): string {
 	if (error instanceof AppError) return error.userMessage;
-	if (error instanceof TtsError) return ttsErrorMessage(error);
 	return error instanceof Error ? error.message : String(error);
 }
 
@@ -51,8 +47,7 @@ async function asOwner(surface: DeveloperSurface, task: () => Promise<unknown>):
 	try {
 		await task();
 	} catch (error) {
-		const expected = error instanceof AppError || error instanceof TtsError;
-		if (expected) container.logger.warn(`[developer] ${error.message}`);
+		if (error instanceof AppError) container.logger.warn(`[developer] ${error.message}`);
 		else container.logger.error('[developer] 작업 실패:', error);
 		// 오래 걸린 작업은 15분이 지나 화면을 더 못 바꿀 수 있어요.
 		await show(surface, developerFailureView(failureReason(error))).catch((failure: unknown) =>
@@ -113,8 +108,7 @@ export function openDeveloperMenu(surface: DeveloperSurface): Promise<void> {
 				shardCount: container.client.options.shardCount ?? 1,
 				managed: container.shardClient !== undefined,
 				players: container.audio?.players.size ?? 0,
-				heapUsed: process.memoryUsage().heapUsed,
-				voicesEnabled: container.ttsService?.isEnabled() ?? false
+				heapUsed: process.memoryUsage().heapUsed
 			})
 		);
 	});
@@ -177,34 +171,5 @@ export function createWrappedCard(surface: ButtonInteraction, period: WrappedPer
 		if (!png) throw new AppError('unavailable', '결산 카드를 만들지 못했어요. data-api 연결과 DB 설정을 확인해 주세요.');
 		await surface.followUp({ files: [new AttachmentBuilder(png, { name: 'wrapped.png' })], allowedMentions: { parse: [] } });
 		await show(surface, developerResultView(`${emoji('success')} 결산 카드를 이 채널에 올렸어요.`));
-	});
-}
-
-export function openCloneVoices(surface: DeveloperSurface, page: number, feedback?: string): Promise<void> {
-	return asOwner(surface, async () => show(surface, cloneVoicesView(await container.ttsService.listClones(), page, feedback)));
-}
-
-export function deleteCloneVoice(surface: StringSelectMenuInteraction, voiceId: string, page: number): Promise<void> {
-	return asOwner(surface, async () => {
-		const tts = container.ttsService;
-		const userId = surface.user.id;
-		const voice = (await tts.listClones()).find(({ id }) => id === voiceId);
-		if (!voice) return openCloneVoices(surface, page, `${emoji('info')} 이미 지운 음성이에요.`);
-
-		// 메뉴 자체를 확인창으로 바꿔서, 답을 기다리는 동안 연 다른 화면을 목록이 덮어쓰지 않게 해요.
-		const answer = await confirm(surface, {
-			...deleteVoiceOptions(voice, voice.ownerUserId === userId),
-			summary: voice.ownerUserId ? `만든 사람: <@${voice.ownerUserId}>` : undefined
-		});
-		if (!answer.confirmed) return openCloneVoices(surface, page);
-
-		assertBotOwner(surface);
-		try {
-			await tts.deleteVoice(voice.id, { requesterUserId: userId, isAdmin: true });
-		} catch (error) {
-			container.logger.warn(`[developer] 복제 음성 ${voice.id} 삭제 실패: ${error}`);
-			return openCloneVoices(surface, page, `${emoji('error')} ${ttsErrorMessage(error)}`);
-		}
-		return openCloneVoices(surface, page, `${emoji('trash')} 복제 음성을 지웠어요.`);
 	});
 }

@@ -4,7 +4,7 @@ import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import { showGiveawayList } from '../../features/giveaway/index.ts';
 import { openPlaylistPanel, reopenRecommendations } from '../../features/music/index.ts';
 import { showAnnounceList } from '../../features/scheduled-messages/index.ts';
-import { openTtsDictionaryPanel, openTtsPanel, openTtsVoiceManagePanel } from '../../features/tts/index.ts';
+import { openTtsDictionaryPanel, openTtsPanel } from '../../features/tts/index.ts';
 import { showAiMemoryPanel, showPrivacyPanel } from '../../features/user-data/index.ts';
 import { assertCanManageGuild } from '../../lib/manageGuild.ts';
 import { gateNamespace } from '../../lib/moduleGate.ts';
@@ -21,7 +21,6 @@ type ReopenEntry = { namespace: string } & (
 const SCREENS: Record<ReopenableScreen, ReopenEntry> = {
 	tts: { namespace: 'tts', open: (interaction) => openTtsPanel(interaction) },
 	'tts-dictionary': { namespace: 'tts-dictionary', open: openTtsDictionaryPanel },
-	'tts-voices': { namespace: 'tts-voice', open: openTtsVoiceManagePanel },
 	giveaway: { namespace: 'giveaway-manage', manageGuild: true, open: (interaction) => showGiveawayList(interaction) },
 	announce: { namespace: 'announce-list', manageGuild: true, open: (interaction) => showAnnounceList(interaction) },
 	library: { namespace: 'library', open: openPlaylistPanel },

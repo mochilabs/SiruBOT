@@ -4,7 +4,7 @@ import type { AppLogger } from '../../../lib/appLogger.ts';
 
 const TTS_PREPARE_BUDGET_MS = 20_000;
 const TTS_PROBE_TIMEOUT_MS = 5_000;
-const TTS_CLONE_TIMEOUT_MS = 60_000;
+const TTS_RECORDING_TIMEOUT_MS = 60_000;
 const TTS_VOICES_TTL_MS = 5 * 60_000;
 const TTS_BACKOFF_BASE_MS = 300;
 const TTS_DEFAULT_TOKEN_TTL_MS = 60_000;
@@ -27,50 +27,20 @@ export interface TtsPrepareOptions {
 	prefetch?: boolean;
 }
 
-export type TtsVoiceVisibility = 'private' | 'public';
-
 export interface TtsVoice {
 	id: string;
 	name: string;
 	backend: string;
 	languages: string[];
-	kind: 'preset' | 'clone';
 	available: boolean;
 	credit: string | null;
 	previewUrl: string | null;
 	ttftP50Ms: number | null;
-	visibility: TtsVoiceVisibility | null;
-	ownerUserId: string | null;
 }
 
 export interface TtsListVoicesOptions {
 	lang?: string;
 	backend?: string;
-	/** Hides other users' private clones. Omit to hide every private clone. */
-	userId?: string;
-	/** Bot owners see every clone. */
-	includePrivate?: boolean;
-}
-
-export interface TtsCloneInput {
-	audio: Blob;
-	filename: string;
-	name: string;
-	ownerUserId: string;
-	languages?: string[];
-	visibility?: TtsVoiceVisibility;
-	referenceText?: string;
-}
-
-export interface TtsVoiceRequester {
-	requesterUserId: string;
-	isAdmin: boolean;
-}
-
-export interface TtsVoicePatch {
-	name?: string;
-	visibility?: TtsVoiceVisibility;
-	referenceText?: string;
 }
 
 export class TtsError extends Error {
@@ -93,14 +63,6 @@ const TTS_ERROR_MESSAGES: Record<string, string> = {
 	synthesis_failed: '음성을 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
 	empty_text: '읽을 문장을 입력해 주세요.',
 	voice_not_found: '고른 음성을 찾지 못했어요. 다른 음성을 골라 주세요.',
-	clone_not_found: '복제 음성을 찾지 못했어요. 이미 지워졌을 수 있어요.',
-	forbidden: '내가 만든 복제 음성만 수정하거나 지울 수 있어요.',
-	clone_limit_reached: '만들 수 있는 복제 음성 수를 다 채웠어요. 안 쓰는 음성을 먼저 지워 주세요.',
-	invalid_audio: '오디오 파일을 읽지 못했어요. WAV, MP3, OGG, FLAC 파일로 다시 올려 주세요.',
-	missing_audio: '복제할 오디오 파일을 올려 주세요.',
-	missing_name: '음성 이름을 입력해 주세요.',
-	invalid_visibility: '공개 범위는 나만 보기 또는 공개 중에서 골라 주세요.',
-	audio_too_large: '오디오 파일이 너무 커요. 20MB 이하 파일을 올려 주세요.',
 	bad_response: 'TTS 서버 응답을 이해하지 못했어요. 잠시 후 다시 시도해 주세요.'
 };
 
@@ -191,43 +153,37 @@ export class TtsService {
 		if (lang) params.set('lang', lang);
 		if (backend) params.set('backend', backend);
 		const cacheKey = params.toString();
-		let voices = this.voiceCache.get(cacheKey);
-		if (!voices) {
-			try {
-				const res = await fetch(`${config.url}/v1/voices${cacheKey ? `?${cacheKey}` : ''}`, {
-					signal: AbortSignal.timeout(TTS_PROBE_TIMEOUT_MS)
-				});
-				if (!res.ok) return [];
-				const body = (await res.json()) as { voices?: unknown };
-				if (!Array.isArray(body.voices)) return [];
-				voices = body.voices.map(parseVoice).filter((voice): voice is TtsVoice => voice !== null);
-			} catch {
-				return [];
-			}
+		const cached = this.voiceCache.get(cacheKey);
+		if (cached) return cached;
+		try {
+			const res = await fetch(`${config.url}/v1/voices${cacheKey ? `?${cacheKey}` : ''}`, {
+				signal: AbortSignal.timeout(TTS_PROBE_TIMEOUT_MS)
+			});
+			if (!res.ok) return [];
+			const body = (await res.json()) as { voices?: unknown };
+			if (!Array.isArray(body.voices)) return [];
+			const voices = body.voices.map(parseVoice).filter((voice): voice is TtsVoice => voice !== null);
 			// Empty results are not cached so a brief outage does not stick for five minutes.
 			if (voices.length > 0) this.voiceCache.set(cacheKey, voices);
+			return voices;
+		} catch {
+			return [];
 		}
-		if (options.includePrivate) return voices;
-		return voices.filter((voice) => voice.visibility !== 'private' || (!!options.userId && voice.ownerUserId === options.userId));
 	}
 
-	/** 캐시를 거치지 않고 실패를 그대로 던지는 목록 조회예요. 삭제 대상을 찾을 때는 "0개"와 "서버 장애"를 구분해야 해서 `listVoices`를 쓰지 않아요. */
-	public async listClones(): Promise<TtsVoice[]> {
+	/** 음성 복제는 없어졌지만, 예전에 올린 녹음은 주인이 지울 수 있어야 해요. 목록을 못 읽으면 "0개"로 착각하지 않게 던져요. */
+	public async deleteOwnedRecordings(ownerUserId: string): Promise<{ deleted: number; failed: number }> {
 		const config = this.requireConfig();
 		const res = await this.send(`${config.url}/v1/voices`, { method: 'GET' }, 'list');
 		const body = (await res.json().catch(() => null)) as { voices?: unknown } | null;
 		if (!body || !Array.isArray(body.voices)) throw new TtsError('bad_response', 'siru_tts voices response is not a list');
-		return body.voices.map(parseVoice).filter((voice): voice is TtsVoice => voice !== null && voice.kind === 'clone');
-	}
-
-	/** 사용자의 복제 음성을 모두 지워요. 이미 없는 음성(404)은 지운 것으로 세고, 하나가 실패해도 나머지는 계속해요. */
-	public async deleteOwnedClones(ownerUserId: string): Promise<{ deleted: number; failed: number }> {
-		const voices = (await this.listClones()).filter((voice) => voice.ownerUserId === ownerUserId);
+		const params = new URLSearchParams({ requester_user_id: ownerUserId, is_admin: 'false' });
 		let deleted = 0;
 		let failed = 0;
-		for (const voice of voices) {
+		for (const raw of body.voices) {
+			if (!isRetiredClone(raw) || raw.owner_user_id !== ownerUserId || typeof raw.id !== 'string') continue;
 			try {
-				await this.deleteVoice(voice.id, { requesterUserId: ownerUserId, isAdmin: false });
+				await this.send(`${config.url}/v1/voices/${encodeURIComponent(raw.id)}?${params}`, { method: 'DELETE' }, 'delete');
 				deleted++;
 			} catch (error) {
 				if (error instanceof TtsError && error.code === 'clone_not_found') deleted++;
@@ -235,50 +191,6 @@ export class TtsService {
 			}
 		}
 		return { deleted, failed };
-	}
-
-	public async cloneVoice(input: TtsCloneInput): Promise<TtsVoice> {
-		const config = this.requireConfig();
-		const form = new FormData();
-		form.append('audio', input.audio, input.filename);
-		form.append('name', input.name);
-		form.append('owner_user_id', input.ownerUserId);
-		if (input.languages && input.languages.length > 0) form.append('languages', input.languages.join(','));
-		if (input.visibility) form.append('visibility', input.visibility);
-		if (input.referenceText) form.append('reference_text', input.referenceText);
-		const res = await this.send(`${config.url}/v1/voices/clone`, { method: 'POST', body: form }, 'clone');
-		const voice = parseVoice(await res.json().catch(() => null));
-		if (!voice) throw new TtsError('bad_response', 'siru_tts clone response is not a voice entry');
-		this.voiceCache.deleteWhere(() => true);
-		return voice;
-	}
-
-	public async updateVoice(id: string, requester: TtsVoiceRequester, patch: TtsVoicePatch): Promise<TtsVoice | null> {
-		const config = this.requireConfig();
-		const res = await this.send(
-			`${config.url}/v1/voices/${encodeURIComponent(id)}`,
-			{
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					requester_user_id: requester.requesterUserId,
-					is_admin: requester.isAdmin,
-					...(patch.name !== undefined ? { name: patch.name } : {}),
-					...(patch.visibility !== undefined ? { visibility: patch.visibility } : {}),
-					...(patch.referenceText !== undefined ? { reference_text: patch.referenceText } : {})
-				})
-			},
-			'update'
-		);
-		this.voiceCache.deleteWhere(() => true);
-		return parseVoice(await res.json().catch(() => null));
-	}
-
-	public async deleteVoice(id: string, requester: TtsVoiceRequester): Promise<void> {
-		const config = this.requireConfig();
-		const params = new URLSearchParams({ requester_user_id: requester.requesterUserId, is_admin: String(requester.isAdmin) });
-		await this.send(`${config.url}/v1/voices/${encodeURIComponent(id)}?${params.toString()}`, { method: 'DELETE' }, 'delete');
-		this.voiceCache.deleteWhere(() => true);
 	}
 
 	private requireConfig(): TtsConfig {
@@ -290,7 +202,7 @@ export class TtsService {
 	private async send(url: string, init: RequestInit, action: string): Promise<Response> {
 		let res: Response;
 		try {
-			res = await fetch(url, { ...init, signal: AbortSignal.timeout(TTS_CLONE_TIMEOUT_MS) });
+			res = await fetch(url, { ...init, signal: AbortSignal.timeout(TTS_RECORDING_TIMEOUT_MS) });
 		} catch (error) {
 			throw new TtsError('unreachable', `siru_tts ${action} unreachable: ${describeError(error)}`);
 		}
@@ -345,8 +257,13 @@ async function parseStream(res: Response): Promise<TtsStream> {
 	};
 }
 
+/** The router lists leftover clone recordings until they are erased; they can no longer speak. */
+function isRetiredClone(item: unknown): item is Record<string, unknown> {
+	return typeof item === 'object' && item !== null && (item as Record<string, unknown>).kind === 'clone';
+}
+
 function parseVoice(item: unknown): TtsVoice | null {
-	if (typeof item !== 'object' || item === null) return null;
+	if (typeof item !== 'object' || item === null || isRetiredClone(item)) return null;
 	const raw = item as Record<string, unknown>;
 	if (typeof raw.id !== 'string' || raw.id.length === 0) return null;
 	const optionalString = (value: unknown) => (typeof value === 'string' && value.length > 0 ? value : null);
@@ -355,13 +272,10 @@ function parseVoice(item: unknown): TtsVoice | null {
 		name: typeof raw.name === 'string' && raw.name.length > 0 ? raw.name : raw.id,
 		backend: typeof raw.backend === 'string' ? raw.backend : '',
 		languages: Array.isArray(raw.languages) ? raw.languages.filter((l): l is string => typeof l === 'string') : [],
-		kind: raw.kind === 'clone' ? 'clone' : 'preset',
 		available: raw.available !== false,
 		credit: optionalString(raw.credit),
 		previewUrl: optionalString(raw.preview_url),
-		ttftP50Ms: typeof raw.ttft_p50_ms === 'number' ? raw.ttft_p50_ms : null,
-		visibility: raw.visibility === 'private' || raw.visibility === 'public' ? raw.visibility : null,
-		ownerUserId: optionalString(raw.owner_user_id)
+		ttftP50Ms: typeof raw.ttft_p50_ms === 'number' ? raw.ttft_p50_ms : null
 	};
 }
 

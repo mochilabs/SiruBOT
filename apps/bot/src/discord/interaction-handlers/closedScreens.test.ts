@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => {
 		showAnnounceList: vi.fn(),
 		openTtsPanel: vi.fn(),
 		openTtsDictionaryPanel: vi.fn(),
-		openTtsVoiceManagePanel: vi.fn(),
 		showPrivacyPanel: vi.fn(),
 		showAiMemoryPanel: vi.fn()
 	};

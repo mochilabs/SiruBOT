@@ -101,7 +101,7 @@ describe('TtsService.prepare', () => {
 
 	it('sends the v3 body and maps the stream response', async () => {
 		const stream = await service().prepare('안녕하세요', {
-			voiceId: 'voxcpm2:clone:01J',
+			voiceId: 'supertonic:F1',
 			guildId: 'g1',
 			userId: 'u1',
 			idempotencyKey: 'msg-1',
@@ -109,7 +109,7 @@ describe('TtsService.prepare', () => {
 		});
 		expect(bodyOf('/tts/prepare')).toEqual({
 			text: '안녕하세요',
-			voice_id: 'voxcpm2:clone:01J',
+			voice_id: 'supertonic:F1',
 			guild_id: 'g1',
 			user_id: 'u1',
 			idempotency_key: 'msg-1',
@@ -222,15 +222,6 @@ describe('TtsService.listVoices', () => {
 			},
 			{ id: 'voxcpm2:clone:A', name: 'Mine', backend: 'voxcpm2', languages: ['ko'], kind: 'clone', owner_user_id: 'u1', visibility: 'private' },
 			{
-				id: 'voxcpm2:clone:B',
-				name: 'Theirs',
-				backend: 'voxcpm2',
-				languages: ['ko'],
-				kind: 'clone',
-				owner_user_id: 'u2',
-				visibility: 'private'
-			},
-			{
 				id: 'voxcpm2:clone:C',
 				name: 'Shared',
 				backend: 'voxcpm2',
@@ -245,36 +236,23 @@ describe('TtsService.listVoices', () => {
 
 	it('maps v3 fields', async () => {
 		routeFetch({ voices: () => respondJson(200, catalog) });
-		const voices = await service().listVoices({ userId: 'u1' });
+		const voices = await service().listVoices();
 		expect(voices[0]).toEqual({
 			id: 'supertonic:F1',
 			name: 'Supertonic F1',
 			backend: 'supertonic',
 			languages: ['ko', 'en'],
-			kind: 'preset',
 			available: true,
 			credit: null,
 			previewUrl: '/v1/voices/supertonic:F1/preview',
-			ttftP50Ms: 87,
-			visibility: null,
-			ownerUserId: null
+			ttftP50Ms: 87
 		});
 		expect(voices.find((voice) => voice.id === 'voicevox:3')).toMatchObject({ available: false, credit: 'VOICEVOX:ずんだもん' });
 	});
 
-	it("hides other users' private clones and keeps one shared cache", async () => {
+	it('drops retired clones, even public or owned ones', async () => {
 		routeFetch({ voices: () => respondJson(200, catalog) });
-		const tts = service();
-		expect((await tts.listVoices({ userId: 'u1' })).map((voice) => voice.id)).toEqual([
-			'supertonic:F1',
-			'voicevox:3',
-			'voxcpm2:clone:A',
-			'voxcpm2:clone:C'
-		]);
-		expect((await tts.listVoices({})).map((voice) => voice.id)).not.toContain('voxcpm2:clone:A');
-		expect((await tts.listVoices({ includePrivate: true })).map((voice) => voice.id)).toContain('voxcpm2:clone:B');
-		expect(callsTo('/v1/voices')).toHaveLength(1);
-		expect(String(callsTo('/v1/voices')[0][0])).not.toContain('user_id');
+		expect((await service().listVoices()).map((voice) => voice.id)).toEqual(['supertonic:F1', 'voicevox:3']);
 	});
 
 	it('passes lang and backend filters and caches per filter', async () => {
@@ -304,85 +282,7 @@ describe('TtsService.listVoices', () => {
 	});
 });
 
-describe('TtsService voice cloning', () => {
-	const created = {
-		id: 'voxcpm2:clone:NEW',
-		name: 'My Clone',
-		backend: 'voxcpm2',
-		languages: ['ko'],
-		kind: 'clone',
-		owner_user_id: 'u1',
-		visibility: 'private'
-	};
-
-	it('posts multipart clone fields and invalidates the catalog cache', async () => {
-		routeFetch({ voices: () => respondJson(200, { voices: [created] }) });
-		const tts = service();
-		await tts.listVoices({ userId: 'u1' });
-		fetchMock.mockImplementationOnce(async () => respondJson(201, created));
-		const voice = await tts.cloneVoice({
-			audio: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/wav' }),
-			filename: 'me.wav',
-			name: 'My Clone',
-			ownerUserId: 'u1',
-			languages: ['ko', 'en'],
-			visibility: 'public',
-			referenceText: '안녕'
-		});
-		expect(voice).toMatchObject({ id: 'voxcpm2:clone:NEW', kind: 'clone', ownerUserId: 'u1' });
-		const [url, init] = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/v1/voices/clone'))!;
-		expect(String(url)).toBe('http://tts.invalid/v1/voices/clone');
-		const form = (init as RequestInit).body as FormData;
-		expect(form.get('name')).toBe('My Clone');
-		expect(form.get('owner_user_id')).toBe('u1');
-		expect(form.get('languages')).toBe('ko,en');
-		expect(form.get('visibility')).toBe('public');
-		expect(form.get('reference_text')).toBe('안녕');
-		expect((form.get('audio') as unknown as File).name).toBe('me.wav');
-
-		routeFetch({ voices: () => respondJson(200, { voices: [created] }) });
-		await tts.listVoices({ userId: 'u1' });
-		expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/v1/voices'))).toHaveLength(2);
-	});
-
-	it('surfaces 429 clone_limit_reached with a user message', async () => {
-		fetchMock.mockImplementationOnce(async () => errorEnvelope(429, 'clone_limit_reached'));
-		const error = await service()
-			.cloneVoice({ audio: new Blob(['x']), filename: 'a.wav', name: 'n', ownerUserId: 'u1' })
-			.catch((e: unknown) => e);
-		expect(error).toBeInstanceOf(TtsError);
-		expect(error).toMatchObject({ code: 'clone_limit_reached', status: 429 });
-		expect(ttsErrorMessage(error)).toContain('복제 음성 수');
-	});
-
-	it('patches with requester fields and an encoded id', async () => {
-		fetchMock.mockImplementationOnce(async () => respondJson(200, { ...created, name: 'Renamed' }));
-		const voice = await service().updateVoice('voxcpm2:clone:NEW', { requesterUserId: 'u1', isAdmin: false }, { name: 'Renamed' });
-		expect(voice?.name).toBe('Renamed');
-		const [url, init] = fetchMock.mock.calls[0];
-		expect(String(url)).toBe('http://tts.invalid/v1/voices/voxcpm2%3Aclone%3ANEW');
-		expect((init as RequestInit).method).toBe('PATCH');
-		expect(JSON.parse(String((init as RequestInit).body))).toEqual({ requester_user_id: 'u1', is_admin: false, name: 'Renamed' });
-	});
-
-	it('deletes with requester query params and maps 403 forbidden', async () => {
-		fetchMock.mockImplementationOnce(async () => new Response(null, { status: 204 }));
-		const tts = service();
-		await tts.deleteVoice('voxcpm2:clone:NEW', { requesterUserId: 'owner', isAdmin: true });
-		const url = new URL(String(fetchMock.mock.calls[0][0]));
-		expect(url.pathname).toBe('/v1/voices/voxcpm2%3Aclone%3ANEW');
-		expect(url.searchParams.get('requester_user_id')).toBe('owner');
-		expect(url.searchParams.get('is_admin')).toBe('true');
-		expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe('DELETE');
-
-		fetchMock.mockImplementationOnce(async () => errorEnvelope(403, 'forbidden'));
-		const error = await tts.deleteVoice('voxcpm2:clone:X', { requesterUserId: 'u9', isAdmin: false }).catch((e: unknown) => e);
-		expect(error).toMatchObject({ code: 'forbidden', status: 403 });
-		expect(ttsErrorMessage(error)).toContain('내가 만든');
-	});
-});
-
-describe('TtsService owned clones', () => {
+describe('TtsService leftover recordings', () => {
 	const voices = [
 		{ id: 'c:1', name: 'a', kind: 'clone', owner_user_id: 'u1' },
 		{ id: 'c:2', name: 'b', kind: 'clone', owner_user_id: 'u1' },
@@ -390,11 +290,11 @@ describe('TtsService owned clones', () => {
 		{ id: 'p:1', name: 'preset', kind: 'preset' }
 	];
 
-	it('내 복제 음성만 골라서 모두 지우고, 이미 없는 것은 지운 것으로 세요', async () => {
+	it('내 녹음만 골라서 모두 지우고, 이미 없는 것은 지운 것으로 세요', async () => {
 		fetchMock.mockImplementationOnce(async () => respondJson(200, { voices }));
 		fetchMock.mockImplementationOnce(async () => new Response(null, { status: 204 }));
 		fetchMock.mockImplementationOnce(async () => errorEnvelope(404, 'clone_not_found'));
-		const result = await service().deleteOwnedClones('u1');
+		const result = await service().deleteOwnedRecordings('u1');
 		expect(result).toEqual({ deleted: 2, failed: 0 });
 		expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit)?.method === 'DELETE')).toHaveLength(2);
 	});
@@ -403,12 +303,12 @@ describe('TtsService owned clones', () => {
 		fetchMock.mockImplementationOnce(async () => respondJson(200, { voices }));
 		fetchMock.mockImplementationOnce(async () => errorEnvelope(500, 'boom'));
 		fetchMock.mockImplementationOnce(async () => new Response(null, { status: 204 }));
-		expect(await service().deleteOwnedClones('u1')).toEqual({ deleted: 1, failed: 1 });
+		expect(await service().deleteOwnedRecordings('u1')).toEqual({ deleted: 1, failed: 1 });
 	});
 
 	it('목록 조회가 실패하면 0개로 착각하지 않고 오류를 던져요', async () => {
 		fetchMock.mockImplementationOnce(async () => errorEnvelope(503, 'warming_up'));
-		await expect(service().deleteOwnedClones('u1')).rejects.toBeInstanceOf(TtsError);
+		await expect(service().deleteOwnedRecordings('u1')).rejects.toBeInstanceOf(TtsError);
 	});
 });
 

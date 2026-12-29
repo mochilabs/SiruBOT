@@ -69,7 +69,7 @@ function voiceLabel(preset: TtsUserPreset, voices: TtsVoice[]): string {
 }
 
 function voiceDescription(voice: TtsVoice): string {
-	const parts = [voice.kind === 'clone' ? '복제 음성' : null, voice.backend, voice.languages[0], voice.credit].filter(Boolean);
+	const parts = [voice.backend, voice.languages[0], voice.credit].filter(Boolean);
 	return truncateText(parts.join(', ') || '사용자 지정 음성', 100);
 }
 
@@ -145,10 +145,7 @@ export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive
 	if (preset.voice !== null || preset.channel !== 'both') {
 		actions.push(button(ttsId.encode('reset', { lang: panelLang }), '기본값으로 되돌리기').setEmoji(emoji('repeat')));
 	}
-	actions.push(
-		button(ttsId.encode('voices'), '내 복제 음성').setEmoji(emoji('mic')),
-		button(ttsId.encode('dictionary'), '발음 사전').setEmoji(emoji('clipboard'))
-	);
+	actions.push(button(ttsId.encode('dictionary'), '발음 사전').setEmoji(emoji('clipboard')));
 	if (canManageServer) actions.push(button(ttsId.encode('server'), '서버 낭독 설정').setEmoji(emoji('tools')));
 
 	return createContainer()

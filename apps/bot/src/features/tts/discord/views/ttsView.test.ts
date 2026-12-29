@@ -13,13 +13,10 @@ function voice(id: string, name = id, backend = 'edge', extra: Partial<TtsVoice>
 		name,
 		backend,
 		languages: ['ko-KR'],
-		kind: 'preset',
 		available: true,
 		credit: null,
 		previewUrl: null,
 		ttftP50Ms: null,
-		visibility: null,
-		ownerUserId: null,
 		...extra
 	};
 }
@@ -60,7 +57,7 @@ describe('ttsPanelView', () => {
 		expect(channelRow[0].custom_id).toBe(ttsId.encode('channel', { lang: 'ko' }));
 		expect(rest).toEqual([]);
 		expect(actionRow[0]).toMatchObject({ custom_id: ttsId.encode('toggle', { lang: 'ko' }), label: '낭독 켜기', style: ButtonStyle.Secondary });
-		expect(actionRow.slice(1).map((item) => item.label)).toEqual(['내 복제 음성', '발음 사전']);
+		expect(actionRow.slice(1).map((item) => item.label)).toEqual(['발음 사전']);
 	});
 
 	it('켜져 있고 값을 바꿨으면 끄기와 되돌리기를 보여줘요', () => {
@@ -160,13 +157,11 @@ describe('buildVoiceOptions', () => {
 		expect(options.at(-1)).toMatchObject({ default: true, description: '지금 사용할 수 없어요', label: 'B' });
 	});
 
-	it('설명에 backend·언어·크레딧과 복제 음성 접두를 담는다', () => {
-		const options = buildVoiceOptions(DEFAULT_PRESET, [
-			voice('vv:1', 'Z', 'voicevox', { credit: 'VOICEVOX:Z' }),
-			voice('c:1', 'Mine', 'qwen', { kind: 'clone' })
-		]).map((option) => option.toJSON());
+	it('설명에 backend, 언어, 크레딧을 담는다', () => {
+		const options = buildVoiceOptions(DEFAULT_PRESET, [voice('vv:1', 'Z', 'voicevox', { credit: 'VOICEVOX:Z' })]).map((option) =>
+			option.toJSON()
+		);
 		expect(options[1].description).toBe('voicevox, ko-KR, VOICEVOX:Z');
-		expect(options[2].description).toBe('복제 음성, qwen, ko-KR');
 	});
 
 	it('옵션 개수는 Discord 한도 25개를 넘지 않는다', () => {
@@ -186,7 +181,6 @@ describe('customId 계약', () => {
 
 		expect(customIds.map((customId) => ttsId.decode(customId))).toEqual([
 			...['lang', 'voice', 'channel', 'toggle'].map((action) => ({ action, lang: 'ja' })),
-			{ action: 'voices' },
 			{ action: 'dictionary' }
 		]);
 	});

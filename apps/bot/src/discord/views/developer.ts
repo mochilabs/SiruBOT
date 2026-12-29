@@ -1,6 +1,5 @@
 import { emoji, type AppEmojiFallbackKey } from '@sirubot/utils';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, StringSelectMenuBuilder, type ContainerBuilder } from 'discord.js';
-import { TTS_VOICE_VISIBILITY_LABELS, voiceLanguagesText, type TtsVoice } from '../../features/tts/index.ts';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type ContainerBuilder } from 'discord.js';
 import { notice } from '../../lib/notice.ts';
 import type { StoreReloadResult } from '../../lib/reloadStores.ts';
 import { truncateText } from '../../lib/text.ts';
@@ -9,7 +8,6 @@ import { developerId, WRAPPED_PERIODS, WRAPPED_SCOPES, type WrappedPeriod, type 
 import { formatDayHourMinute } from '../../lib/uptime.ts';
 
 export const EMOJI_PAGE_SIZE = 30;
-export const VOICE_PAGE_SIZE = 10;
 const FAILED_NAMES_MAX = 20;
 const EVAL_CODE_MAX = 600;
 const EVAL_TEXT_MAX = 3_800;
@@ -41,7 +39,6 @@ export interface DeveloperStatus {
 	managed: boolean;
 	players: number;
 	heapUsed: number;
-	voicesEnabled: boolean;
 }
 
 const button = (customId: string, label: string, style = ButtonStyle.Secondary) =>
@@ -59,11 +56,11 @@ function pageOf<T>(items: readonly T[], page: number, size: number) {
 	return { current, last, shown: items.slice(current * size, (current + 1) * size) };
 }
 
-function pageButtons(action: 'emojiList' | 'voices', current: number, last: number): ButtonBuilder[] {
+function pageButtons(current: number, last: number): ButtonBuilder[] {
 	if (last === 0) return [];
 	const turn = (page: number, icon: AppEmojiFallbackKey, disabled: boolean) =>
 		new ButtonBuilder()
-			.setCustomId(developerId.encode(action, { page }))
+			.setCustomId(developerId.encode('emojiList', { page }))
 			.setEmoji(emoji(icon))
 			.setStyle(ButtonStyle.Secondary)
 			.setDisabled(disabled);
@@ -106,7 +103,6 @@ export function developerMenuView(status: DeveloperStatus): ContainerBuilder {
 		iconButton(developerId.encode('emojis'), '앱 이모지', 'smile'),
 		iconButton(developerId.encode('wrapped', { period: 'month', scope: 'all' }), '결산 카드', 'chart')
 	];
-	if (status.voicesEnabled) buttons.push(iconButton(developerId.encode('voices', { page: 0 }), '복제 음성 관리', 'mic'));
 	return notice(truncateText(lines.join('\n'), 3_900)).addActionRowComponents(row(...buttons));
 }
 
@@ -160,7 +156,7 @@ export function appEmojiListView(emojis: readonly { id: string; name: string }[]
 		last > 0 ? `-# ${current + 1}/${last + 1}쪽` : null
 	];
 	return notice(lines.filter((line) => line !== null).join('\n')).addActionRowComponents(
-		row(...pageButtons('emojiList', current, last), button(developerId.encode('emojis'), '앱 이모지로'), backButton())
+		row(...pageButtons(current, last), button(developerId.encode('emojis'), '앱 이모지로'), backButton())
 	);
 }
 
@@ -209,48 +205,6 @@ export function wrappedPickerView(period: WrappedPeriod, scope: WrappedScope): C
 
 export function wrappedCreatingView(): ContainerBuilder {
 	return notice(`${emoji('hourglass')} 결산 카드를 만들고 있어요.`);
-}
-
-function voiceDetail(voice: TtsVoice): string[] {
-	return [voice.visibility ? TTS_VOICE_VISIBILITY_LABELS[voice.visibility] : null, voiceLanguagesText(voice.languages) || null].filter(
-		(part) => part !== null
-	);
-}
-
-export function cloneVoicesView(voices: readonly TtsVoice[], page: number, feedback: string | null = null): ContainerBuilder {
-	const { current, last, shown } = pageOf(voices, page, VOICE_PAGE_SIZE);
-	const lines = [
-		feedback,
-		`### ${emoji('mic')} 복제 음성 관리 (${voices.length})`,
-		...(shown.length > 0
-			? shown.map((voice) =>
-					[
-						`**${escapeMarkdown(truncateText(voice.name, 80))}**`,
-						voice.ownerUserId ? `<@${voice.ownerUserId}>` : '만든 사람 모름',
-						...voiceDetail(voice)
-					].join(', ')
-				)
-			: ['아직 만든 복제 음성이 없어요.']),
-		last > 0 ? `-# ${current + 1}/${last + 1}쪽` : null
-	];
-	const view = notice(lines.filter((line) => line !== null).join('\n'));
-	if (shown.length > 0) {
-		view.addActionRowComponents(
-			new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-				new StringSelectMenuBuilder()
-					.setCustomId(developerId.encode('voiceDelete', { page: current }))
-					.setPlaceholder('지울 음성을 골라요')
-					.addOptions(
-						shown.map((voice) => ({
-							label: truncateText(voice.name, 100),
-							description: truncateText([`만든 사람 ${voice.ownerUserId ?? '모름'}`, ...voiceDetail(voice)].join(', '), 100),
-							value: voice.id
-						}))
-					)
-			)
-		);
-	}
-	return view.addActionRowComponents(row(...pageButtons('voices', current, last), backButton()));
 }
 
 const codeBlock = (text: string) => `\`\`\`js\n${text}\n\`\`\``;

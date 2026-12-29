@@ -12,7 +12,6 @@ export interface ConfirmOptions {
 	title: string;
 	body: string | readonly ConfirmSection[];
 	summary?: string;
-	acknowledgement?: string;
 	confirmLabel?: string;
 	cancelLabel?: string;
 	confirmStyle?: 'danger' | 'primary' | 'success';
@@ -40,7 +39,7 @@ export function renderConfirmText(options: ConfirmOptions): string {
 	const body = typeof options.body === 'string' ? options.body : options.body.map(renderSection).join('\n\n');
 	const seconds = Math.round(confirmTimeoutMs(options) / 1000);
 	const footer = `-# ${seconds >= 60 ? `${Math.round(seconds / 60)}분` : `${seconds}초`} 안에 선택해 주세요. 취소하거나 시간이 지나면 변경하지 않아요.`;
-	const parts = [`### ${options.title}`, body, options.summary ?? null, options.acknowledgement ? `**${options.acknowledgement}**` : null];
+	const parts = [`### ${options.title}`, body, options.summary ?? null];
 	const text = parts.filter((part): part is string => Boolean(part)).join('\n\n');
 	const clipped = text.length > CONFIRM_TEXT_MAX_CHARS ? `${text.slice(0, CONFIRM_TEXT_MAX_CHARS - 1)}…` : text;
 	return `${clipped}\n\n${footer}`;

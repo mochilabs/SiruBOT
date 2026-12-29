@@ -64,7 +64,7 @@ export async function speak(interaction: RepliableInteraction<'cached'>, input: 
 			voiceOverride: input.voiceId,
 			idempotencyKey: `interaction-${interaction.id}`
 		});
-		const voices = await container.ttsService.listVoices({ userId });
+		const voices = await container.ttsService.listVoices();
 		const credit = voices.find((voice) => voice.id === voiceId)?.credit;
 		const message = mode === 'overlay' ? '재생 중인 곡 위에 문장을 읽어요.' : '읽을게요.';
 		await interaction.editReply({
@@ -81,7 +81,7 @@ export async function speak(interaction: RepliableInteraction<'cached'>, input: 
 
 export async function respondSpeakVoices(interaction: AutocompleteInteraction): Promise<void> {
 	const query = interaction.options.getFocused().trim().toLowerCase();
-	const voices = await container.ttsService.listVoices({ userId: interaction.user.id });
+	const voices = await container.ttsService.listVoices();
 	await interaction.respond(
 		voices
 			.filter((voice) => voice.available && voice.id.length <= 100)

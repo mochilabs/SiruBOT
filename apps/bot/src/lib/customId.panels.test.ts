@@ -7,7 +7,7 @@ import { giveawayManageId, giveawaySetupId } from '../features/giveaway/discord/
 import { rolePanelManageId } from '../features/role-panels/discord/customIds.ts';
 import { announceListId } from '../features/scheduled-messages/discord/customIds.ts';
 import { ticketFormId } from '../features/tickets/discord/customIds.ts';
-import { ttsDictionaryId, ttsVoiceId } from '../features/tts/discord/customIds.ts';
+import { ttsDictionaryId } from '../features/tts/discord/customIds.ts';
 import { aiMemoryId, avatarId, privacyId } from '../features/user-data/discord/customIds.ts';
 import { profileId } from './screenIds.ts';
 
@@ -24,9 +24,7 @@ describe('panel custom id round trips', () => {
 	});
 
 	it('developer screens keep the picked page, period and scope', () => {
-		for (const action of ['emojiList', 'voices', 'voiceDelete'] as const) {
-			expect(developerId.decode(developerId.encode(action, { page: 12 }))).toEqual({ action, page: 12 });
-		}
+		expect(developerId.decode(developerId.encode('emojiList', { page: 12 }))).toEqual({ action: 'emojiList', page: 12 });
 		for (const period of WRAPPED_PERIODS) {
 			for (const scope of WRAPPED_SCOPES) {
 				expect(developerId.decode(developerId.encode('wrapped', { period, scope }))).toEqual({ action: 'wrapped', period, scope });
@@ -50,7 +48,6 @@ describe('panel custom id round trips', () => {
 		expect(ticketFormId.decode(ticketFormId.encode('text', { formId }))).toEqual({ action: 'text', formId });
 		expect(gameId.decode(gameId.encode('guessForm', { formId }))).toEqual({ action: 'guessForm', formId });
 		expect(ttsDictionaryId.decode(ttsDictionaryId.encode('form', { formId }))).toEqual({ action: 'form', formId });
-		expect(ttsVoiceId.decode(ttsVoiceId.encode('form', { formId }))).toEqual({ action: 'form', formId });
 	});
 
 	it('every panel action decodes back to itself', () => {
@@ -65,7 +62,6 @@ describe('panel custom id round trips', () => {
 			[rolePanelManageId, ['select', 'list']],
 			[announceListId, ['list', 'select', 'create']],
 			[ttsDictionaryId, ['remove', 'add', 'prev', 'next', 'home']],
-			[ttsVoiceId, ['select', 'create', 'edit', 'visibility', 'delete', 'list', 'home']],
 			[privacyId, ['settings', 'account']],
 			[aiMemoryId, ['open', 'toggle', 'clear', 'forget']],
 			[profileId, ['open', 'style', 'manage', 'intro', 'privacy', 'introForm']]

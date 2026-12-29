@@ -15,7 +15,7 @@ export class TtsCommand extends Command {
 				.setName(this.name)
 				.setNameLocalizations({ ko: COMMAND_NAMES.tts })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '내 낭독 목소리를 골라요. 복제 음성, 발음 사전, 서버 낭독 설정도 있어요.' })
+				.setDescriptionLocalizations({ ko: '내 낭독 목소리를 골라요. 발음 사전, 서버 낭독 설정도 있어요.' })
 		);
 	}
 

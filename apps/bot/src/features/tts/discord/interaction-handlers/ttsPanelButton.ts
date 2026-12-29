@@ -4,11 +4,10 @@ import type { ButtonInteraction } from 'discord.js';
 import { ttsId } from '../customIds.ts';
 import { openTtsDictionaryPanel } from '../ttsDictionaryPanel.ts';
 import { applyTtsPanelUpdate, openTtsPanel, openTtsServerPanel, toggleTtsChannel } from '../ttsPanel.ts';
-import { openTtsVoiceManagePanel } from '../ttsVoiceManagePanel.ts';
 
 type ParsedId = NonNullable<ReturnType<typeof ttsId.decode>>;
 
-const BUTTON_ACTIONS: ReadonlySet<ParsedId['action']> = new Set(['toggle', 'reset', 'voices', 'dictionary', 'home', 'server', 'serverChannel']);
+const BUTTON_ACTIONS: ReadonlySet<ParsedId['action']> = new Set(['toggle', 'reset', 'dictionary', 'home', 'server', 'serverChannel']);
 
 @ApplyOptions<InteractionHandler.Options>({
 	interactionHandlerType: InteractionHandlerTypes.Button
@@ -44,10 +43,6 @@ export class TtsPanelButtonHandler extends InteractionHandler {
 			case 'dictionary':
 				await interaction.deferUpdate();
 				await openTtsDictionaryPanel(interaction);
-				return;
-			case 'voices':
-				await interaction.deferUpdate();
-				await openTtsVoiceManagePanel(interaction);
 		}
 	}
 }
