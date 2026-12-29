@@ -23,6 +23,7 @@ const FULL = [3, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 describe('parseOhaasaDate', () => {
 	it('parses the provider date as UTC midnight', () => {
 		expect(parseOhaasaDate('2026/12/06')?.toISOString()).toBe('2026-12-06T00:00:00.000Z');
+		expect(parseOhaasaDate('20261206')?.toISOString()).toBe('2026-12-06T00:00:00.000Z');
 		expect(parseOhaasaDate('2026-12-06')).toBeNull();
 	});
 });

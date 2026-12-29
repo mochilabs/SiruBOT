@@ -37,11 +37,6 @@ function getHoroscopeDate(): Date {
 	return japan;
 }
 
-function isWeekendInJapan(): boolean {
-	const day = getHoroscopeDate().getUTCDay();
-	return day === 0 || day === 6;
-}
-
 export function getTodayDateString(): string {
 	const japan = getHoroscopeDate();
 	const year = japan.getUTCFullYear();
@@ -106,7 +101,7 @@ function parseTVAsahiHTML(html: string): HoroscopeData[] {
 	return results;
 }
 
-async function fetchWeekendHoroscope(): Promise<HoroscopeData[]> {
+async function fetchTvAsahiHoroscope(): Promise<HoroscopeData[]> {
 	const res = await fetch('https://www.tv-asahi.co.jp/goodmorning/uranai/', {
 		headers: {
 			'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -128,54 +123,51 @@ function parseHoroscopeText(text: string): { content: string; lucky: string } {
 	};
 }
 
+interface OhaasaFeedItem {
+	onair_date: string;
+	detail: OhaasaDetailEntry[];
+}
+
+/** The latest broadcast. The feed changes around 05:00 JST on weekdays and keeps the last broadcast on days off. */
+async function fetchOfficialFeed(): Promise<DailyHoroscope> {
+	const res = await fetch('https://www.asahi.co.jp/data/ohaasa2020/horoscope.json', {
+		headers: { 'User-Agent': 'Mozilla/5.0' },
+		signal: AbortSignal.timeout(10_000)
+	});
+	if (!res.ok) throw new Error(`ohaasa feed fetch failed: ${res.status}`);
+	const rawData = (await res.json()) as OhaasaFeedItem | OhaasaFeedItem[];
+	const item = Array.isArray(rawData) ? rawData[0] : rawData;
+	const date = /^(\d{4})(\d{2})(\d{2})$/.exec(item?.onair_date ?? '');
+	if (!date || !Array.isArray(item.detail) || item.detail.length === 0) throw new Error('Failed to parse ohaasa feed');
+
+	const horoscopes = item.detail
+		.map((d) => ({
+			rank: parseInt(d.ranking_no, 10),
+			zodiacCode: d.horoscope_st,
+			zodiac: ZODIAC_MAP[d.horoscope_st] ?? { jp: '', ko: '', en: '' },
+			...parseHoroscopeText(d.horoscope_text)
+		}))
+		.sort((a, b) => a.rank - b.rank);
+	return { date: `${date[1]}/${date[2]}/${date[3]}`, source: 'ohaasa', translated: false, horoscopes };
+}
+
+/** Today's horoscope, or the last official broadcast when nothing newer can be read. */
 export async function fetchOhaasaRaw(): Promise<DailyHoroscope> {
-	const todayStr = getTodayDateString();
-	const todayCompact = todayStr.replace(/\//g, '');
+	const today = getTodayDateString();
+	const official = await fetchOfficialFeed().catch((error: unknown) => {
+		logger.warn('ohaasa feed failed, trying tv-asahi', { error: String(error) });
+		return null;
+	});
+	if (official && official.date >= today) return official;
 
-	let parsed: HoroscopeData[] = [];
-	let source: DailyHoroscope['source'] = 'ohaasa';
-	let dateStr = todayStr;
-
-	if (!isWeekendInJapan()) {
-		try {
-			const res = await fetch('https://www.asahi.co.jp/data/ohaasa2020/horoscope.json', {
-				headers: { 'User-Agent': 'Mozilla/5.0' },
-				signal: AbortSignal.timeout(10_000)
-			});
-			if (res.ok) {
-				const rawData = await res.json();
-				const item = Array.isArray(rawData) ? rawData[0] : rawData;
-				if (item?.onair_date === todayCompact && Array.isArray(item.detail)) {
-					dateStr = item.onair_date;
-					parsed = (item.detail as OhaasaDetailEntry[])
-						.sort((a, b) => parseInt(a.ranking_no, 10) - parseInt(b.ranking_no, 10))
-						.map((d) => {
-							const zodiacCode = d.horoscope_st;
-							const { content, lucky } = parseHoroscopeText(d.horoscope_text);
-							return {
-								rank: parseInt(d.ranking_no, 10),
-								zodiacCode,
-								zodiac: ZODIAC_MAP[zodiacCode] ?? { jp: '', ko: '', en: '' },
-								content,
-								lucky
-							};
-						});
-				}
-			}
-		} catch (error) {
-			logger.warn('ohaasa fetch failed, fallback to tv-asahi', {
-				error: String(error)
-			});
-		}
+	try {
+		return { date: today, source: 'tv-asahi', translated: false, horoscopes: await fetchTvAsahiHoroscope() };
+	} catch (error) {
+		// TV Asahi answers 406 to some networks.
+		if (!official) throw error;
+		logger.info(`tv-asahi unavailable, serving the ${official.date} broadcast: ${String(error)}`);
+		return official;
 	}
-
-	if (parsed.length === 0) {
-		dateStr = todayStr;
-		parsed = await fetchWeekendHoroscope();
-		source = 'tv-asahi';
-	}
-
-	return { date: dateStr, source, translated: false, horoscopes: parsed };
 }
 
 export function ohaasaCacheKey(date: string): string {
