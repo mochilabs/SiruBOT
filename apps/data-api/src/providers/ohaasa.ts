@@ -1,3 +1,4 @@
+import { KST_OFFSET_MS } from '@sirubot/utils/kst';
 import { getLogger } from '../utils/logger.ts';
 import { ZODIAC_MAP, type DailyHoroscope, type HoroscopeData } from './types.ts';
 
@@ -25,9 +26,9 @@ const TVASAHI_ZODIAC_MAP: Record<string, string> = {
 	uo: '12'
 };
 
-/** Japan is UTC+9 with no DST, so shift the instant and read UTC parts instead of parsing a locale string. */
+/** Japan shares the KST offset (UTC+9, no DST), so shift the instant and read UTC parts instead of parsing a locale string. */
 function japanTime(now: Date = new Date()): Date {
-	return new Date(now.getTime() + 9 * 60 * 60 * 1000);
+	return new Date(now.getTime() + KST_OFFSET_MS);
 }
 
 function getHoroscopeDate(): Date {
