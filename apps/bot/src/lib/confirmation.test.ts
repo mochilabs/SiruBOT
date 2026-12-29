@@ -93,17 +93,16 @@ describe('confirmInFollowUp', () => {
 });
 
 describe('renderConfirmText', () => {
-	it('섹션 본문을 제목, 글머리 기호, 동의 문구와 함께 그려요', () => {
+	it('섹션 본문을 제목, 글머리 기호, 요약과 함께 그려요', () => {
 		const text = renderConfirmText({
-			title: '복제 전에 읽어 주세요',
+			title: '시작하기 전에 읽어 주세요',
 			body: [{ heading: '책임', text: '모든 책임은 회원님에게 있어요.', bullets: ['첫째', '둘째'] }],
-			summary: '이름 **샘플**',
-			acknowledgement: '예를 누르면 동의한 것으로 봐요.'
+			summary: '이름 **샘플**'
 		});
-		expect(text).toContain('### 복제 전에 읽어 주세요');
+		expect(text).toContain('### 시작하기 전에 읽어 주세요');
 		expect(text).toContain('**책임**');
 		expect(text).toContain('- 첫째');
-		expect(text).toContain('**예를 누르면 동의한 것으로 봐요.**');
+		expect(text).toContain('이름 **샘플**');
 	});
 
 	it('너무 긴 본문은 잘라서 컴포넌트 글자 수 한도를 지켜요', () => {

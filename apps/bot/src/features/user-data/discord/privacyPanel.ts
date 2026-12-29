@@ -12,14 +12,14 @@ import { erasedView, eraseConfirmation, privacyView, type EraseScope } from './v
 
 const SESSION_MS = 5 * 60_000;
 
-/** 지우지 못한 복제 음성이 남아 있으면 true */
-async function cloneVoicesLeft(userId: string): Promise<boolean> {
+/** 지우지 못한 복제용 녹음이 남아 있으면 true */
+async function recordingsLeft(userId: string): Promise<boolean> {
 	const tts = container.ttsService;
 	if (!tts?.isEnabled()) return false;
 	try {
-		return (await tts.deleteOwnedClones(userId)).failed > 0;
+		return (await tts.deleteOwnedRecordings(userId)).failed > 0;
 	} catch (error) {
-		container.logger.warn(`[privacy] clone voices not deleted (user ${userId}): ${error}`);
+		container.logger.warn(`[privacy] voice recordings not deleted (user ${userId}): ${error}`);
 		return true;
 	}
 }
@@ -27,7 +27,7 @@ async function cloneVoicesLeft(userId: string): Promise<boolean> {
 export async function eraseUserData(scope: EraseScope, userId: string): Promise<ContainerBuilder> {
 	await (scope === 'account' ? deleteAccountData(container.db, userId) : purgeUserData(container.db, userId));
 	container.ttsUserSettings?.forgetUser(userId);
-	return erasedView(scope, await cloneVoicesLeft(userId));
+	return erasedView(scope, await recordingsLeft(userId));
 }
 
 type PrivacyPayload = ReturnType<typeof privacyMessage>;

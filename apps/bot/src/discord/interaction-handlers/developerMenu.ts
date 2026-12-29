@@ -5,10 +5,8 @@ import { assertBotOwner } from '../../lib/owners.ts';
 import { developerId, type WrappedPeriod, type WrappedScope } from '../customIds.ts';
 import {
 	createWrappedCard,
-	deleteCloneVoice,
 	openAppEmojiList,
 	openAppEmojis,
-	openCloneVoices,
 	openDeveloperMenu,
 	openEmojiReuploadConfirm,
 	openWrappedPicker,
@@ -68,10 +66,6 @@ export class DeveloperMenuHandler extends InteractionHandler {
 				return openWrappedPicker(interaction, id.period, pickedValue(interaction) as WrappedScope);
 			case 'wrappedCreate':
 				return createWrappedCard(interaction as ButtonInteraction, id.period, id.scope);
-			case 'voices':
-				return openCloneVoices(interaction, id.page);
-			case 'voiceDelete':
-				return deleteCloneVoice(interaction as StringSelectMenuInteraction, pickedValue(interaction), id.page);
 		}
 	}
 }

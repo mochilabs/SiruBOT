@@ -13,7 +13,6 @@ const SESSION_NAMESPACES: ReadonlyMap<string, ReopenableScreen | null> = new Map
 	['recommend', 'recommend'],
 	['track-save', null],
 	['tts-dictionary', 'tts-dictionary'],
-	['tts-voice', 'tts-voices'],
 	['giveaway-setup', 'giveaway'],
 	['announce-draft', 'announce'],
 	['privacy', 'privacy'],

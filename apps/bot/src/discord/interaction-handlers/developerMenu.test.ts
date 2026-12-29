@@ -2,21 +2,17 @@ import { Collection } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeTestConfig } from '../../lib/config.testing.ts';
 import { setConfigForTesting } from '../../lib/config.ts';
-import type { TtsVoice } from '../../features/tts/index.ts';
 
 const OWNER = '100000000000000001';
 const STRANGER = '100000000000000002';
 
 const mocks = vi.hoisted(() => ({
-	confirm: vi.fn(),
 	evaluated: vi.fn(),
 	emojis: { list: vi.fn(), countMissing: vi.fn(), sync: vi.fn(), forceReupload: vi.fn() },
-	tts: { isEnabled: vi.fn(), listClones: vi.fn(), deleteVoice: vi.fn() },
 	dataApi: { renderWrappedCard: vi.fn() },
 	logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 	container: {} as Record<string, unknown>
 }));
-vi.mock('../../lib/confirmation.ts', () => ({ confirm: mocks.confirm }));
 vi.mock('@sapphire/decorators', () => ({ ApplyOptions: () => (target: unknown) => target }));
 vi.mock('@sapphire/framework', () => ({
 	InteractionHandler: class {
@@ -35,20 +31,6 @@ import { DeveloperMenuHandler } from './developerMenu.ts';
 import { EvalModalHandler } from './evalModal.ts';
 
 type ParsedId = Parameters<DeveloperMenuHandler['run']>[1];
-
-const voice = (id: string, ownerUserId: string): TtsVoice => ({
-	id,
-	name: `음성 ${id}`,
-	backend: 'qwen',
-	languages: ['ko'],
-	kind: 'clone',
-	available: true,
-	credit: null,
-	previewUrl: null,
-	ttftP50Ms: null,
-	visibility: 'private',
-	ownerUserId
-});
 
 function press(id: ParsedId, { userId = OWNER, values = [] as string[] } = {}) {
 	const interaction = {
@@ -78,9 +60,7 @@ const PRESSES: { [A in ParsedId['action']]: Omit<Extract<ParsedId, { action: A }
 	wrapped: { period: 'month', scope: 'all' },
 	wrappedPeriod: { scope: 'all' },
 	wrappedScope: { period: 'month' },
-	wrappedCreate: { period: 'month', scope: 'all' },
-	voices: { page: 0 },
-	voiceDelete: { page: 0 }
+	wrappedCreate: { period: 'month', scope: 'all' }
 };
 const EVERY_PRESS = Object.entries(PRESSES).map(([action, fields]) => ({ action, ...fields }) as ParsedId);
 
@@ -93,15 +73,11 @@ beforeEach(() => {
 	mocks.emojis.countMissing.mockResolvedValue(3);
 	mocks.emojis.sync.mockResolvedValue({ created: 3, failed: 0 });
 	mocks.emojis.forceReupload.mockResolvedValue({ created: 5, failed: 1 });
-	mocks.tts.isEnabled.mockReturnValue(true);
-	mocks.tts.listClones.mockResolvedValue([voice('clone:a', STRANGER), voice('clone:b', OWNER)]);
-	mocks.confirm.mockResolvedValue({ confirmed: true, finish: vi.fn() });
 	mocks.dataApi.renderWrappedCard.mockResolvedValue(Buffer.from('png'));
 	const commands = Object.assign(new Collection([['ping', { location: { name: 'ping', virtual: false }, reload }]]), { name: 'commands' });
 	Object.assign(mocks.container, {
 		logger: mocks.logger,
 		appEmojiManager: mocks.emojis,
-		ttsService: mocks.tts,
 		dataApi: mocks.dataApi,
 		stores: new Collection([['commands', commands]]),
 		audio: { nodeManager: { nodes: new Collection() }, players: new Collection() },
@@ -115,11 +91,11 @@ beforeEach(() => {
 
 describe('봇 소유자 확인', () => {
 	it.each(EVERY_PRESS)('소유자가 아니면 $action 을 하지 않아요', async (id) => {
-		const { interaction, run } = press(id, { userId: STRANGER, values: ['clone:a'] });
+		const { interaction, run } = press(id, { userId: STRANGER, values: ['all'] });
 		await expect(run()).rejects.toMatchObject({ kind: 'forbidden', ephemeral: true });
 		for (const used of [interaction.deferUpdate, interaction.update, interaction.editReply, interaction.followUp, interaction.showModal])
 			expect(used).not.toHaveBeenCalled();
-		for (const service of [mocks.emojis, mocks.tts, mocks.dataApi]) {
+		for (const service of [mocks.emojis, mocks.dataApi]) {
 			for (const method of Object.values(service)) expect(method).not.toHaveBeenCalled();
 		}
 		expect(reload).not.toHaveBeenCalled();
@@ -129,15 +105,6 @@ describe('봇 소유자 확인', () => {
 		const { interaction } = press({ action: 'menu' }, { userId: STRANGER });
 		await expect(openDeveloperMenu(interaction as never)).rejects.toMatchObject({ kind: 'forbidden' });
 		expect(interaction.editReply).not.toHaveBeenCalled();
-	});
-
-	it('확인창을 띄운 사이 소유자에서 빠지면 음성을 지우지 않아요', async () => {
-		mocks.confirm.mockImplementation(async () => {
-			setConfigForTesting(makeTestConfig({ OWNERS: STRANGER }));
-			return { confirmed: true, finish: vi.fn() };
-		});
-		await press({ action: 'voiceDelete', page: 0 }, { values: ['clone:a'] }).run();
-		expect(mocks.tts.deleteVoice).not.toHaveBeenCalled();
 	});
 });
 
@@ -196,17 +163,11 @@ describe('코드 실행', () => {
 });
 
 describe('개발자 메뉴', () => {
-	it('샤드와 이모지 수를 보여주고, 낭독이 꺼져 있으면 음성 관리 버튼을 빼요', async () => {
-		const on = press({ action: 'menu' });
-		await on.run();
-		expect(on.shown()).toContain('앱 이모지 1개');
-		expect(on.shown()).toContain('**샤드 0**, 서버 1개, 41ms');
-		expect(on.shown()).toContain(developerId.encode('voices', { page: 0 }));
-
-		mocks.tts.isEnabled.mockReturnValue(false);
-		const off = press({ action: 'menu' });
-		await off.run();
-		expect(off.shown()).not.toContain(developerId.encode('voices', { page: 0 }));
+	it('샤드와 이모지 수를 보여줘요', async () => {
+		const { run, shown } = press({ action: 'menu' });
+		await run();
+		expect(shown()).toContain('앱 이모지 1개');
+		expect(shown()).toContain('**샤드 0**, 서버 1개, 41ms');
 	});
 
 	it('이모지를 못 읽어도 메뉴는 열려요', async () => {
@@ -265,60 +226,5 @@ describe('개발자 메뉴', () => {
 			expect.objectContaining({ period: 'year', guildId: interaction.guildId, userId: OWNER })
 		);
 		expect(interaction.followUp.mock.calls[0]![0]).not.toHaveProperty('flags');
-	});
-});
-
-describe('복제 음성 관리', () => {
-	it('남이 만든 음성을 확인받고 운영자 권한으로 지워요', async () => {
-		const { interaction, run, shown } = press({ action: 'voiceDelete', page: 0 }, { values: ['clone:a'] });
-		await run();
-		expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith(interaction, expect.anything());
-		expect(mocks.tts.deleteVoice).toHaveBeenCalledExactlyOnceWith('clone:a', { requesterUserId: OWNER, isAdmin: true });
-		expect(shown()).toContain('복제 음성을 지웠어요');
-	});
-
-	it('답을 기다리는 동안에는 메뉴를 다시 그리지 않아요', async () => {
-		let answer!: (result: { confirmed: false; reason: 'timeout' }) => void;
-		mocks.confirm.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-		const { interaction, run } = press({ action: 'voiceDelete', page: 0 }, { values: ['clone:a'] });
-		const running = run();
-		await vi.waitFor(() => expect(mocks.confirm).toHaveBeenCalledOnce());
-		expect(interaction.editReply).not.toHaveBeenCalled();
-		answer({ confirmed: false, reason: 'timeout' });
-		await running;
-		expect(interaction.editReply).toHaveBeenCalledOnce();
-		expect(interaction.followUp).not.toHaveBeenCalled();
-	});
-
-	it('지우지 못하면 목록에 이유를 보여줘요', async () => {
-		mocks.tts.deleteVoice.mockRejectedValue(new Error('api down'));
-		const { run, shown } = press({ action: 'voiceDelete', page: 0 }, { values: ['clone:a'] });
-		await run();
-		expect(shown()).not.toContain('복제 음성을 지웠어요');
-		expect(shown()).toContain('복제 음성 관리 (2)');
-	});
-
-	it('취소하면 지우지 않고 목록으로 돌아가요', async () => {
-		mocks.confirm.mockResolvedValue({ confirmed: false, reason: 'cancelled' });
-		const { run, shown } = press({ action: 'voiceDelete', page: 0 }, { values: ['clone:a'] });
-		await run();
-		expect(mocks.tts.deleteVoice).not.toHaveBeenCalled();
-		expect(shown()).toContain('복제 음성 관리 (2)');
-	});
-
-	it('이미 지운 음성이면 묻지 않아요', async () => {
-		await press({ action: 'voiceDelete', page: 0 }, { values: ['clone:gone'] }).run();
-		expect(mocks.confirm).not.toHaveBeenCalled();
-	});
-
-	it('마지막 쪽이 비면 앞쪽을 보여주고, 한 메시지의 버튼 ID가 겹치지 않아요', async () => {
-		mocks.tts.listClones.mockResolvedValue(Array.from({ length: 21 }, (_, index) => voice(`clone:${index}`, STRANGER)));
-		for (const page of [0, 1, 2, 9]) {
-			const { run, shown } = press({ action: 'voices', page });
-			await run();
-			expect(shown()).toContain(`${Math.min(page, 2) + 1}/3쪽`);
-			const ids = [...shown().matchAll(/"custom_id":"([^"]+)"/g)].map((match) => match[1]);
-			expect(new Set(ids).size).toBe(ids.length);
-		}
 	});
 });

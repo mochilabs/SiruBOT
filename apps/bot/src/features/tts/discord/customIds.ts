@@ -15,7 +15,6 @@ export const ttsId = defineCustomId({
 		lang: { lang },
 		voice: { lang },
 		channel: { lang },
-		voices: {},
 		dictionary: {},
 		home: {},
 		server: {},
@@ -28,19 +27,4 @@ export const ttsDictionaryId = defineCustomId({
 	namespace: 'tts-dictionary',
 	version: 1,
 	actions: { remove: {}, add: {}, prev: {}, next: {}, home: {}, form: { formId: field.token({ maxLength: 36 }) } }
-});
-
-export const ttsVoiceId = defineCustomId({
-	namespace: 'tts-voice',
-	version: 1,
-	actions: {
-		select: {},
-		create: {},
-		edit: {},
-		visibility: {},
-		delete: {},
-		list: {},
-		home: {},
-		form: { formId: field.token({ maxLength: 36 }) }
-	}
 });

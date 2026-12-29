@@ -21,7 +21,7 @@ async function buildTtsPanel(interaction: RepliableInteraction<'cached'>, lang: 
 	const panelLang = normalizePanelLang(lang);
 	const [preset, voices, policy] = await Promise.all([
 		container.ttsUserSettings.get(guildId, user.id),
-		container.ttsService.listVoices({ lang: panelLang, userId: user.id }),
+		container.ttsService.listVoices({ lang: panelLang }),
 		guildChatPolicy.getTtsSettings(container.guildService, guildId)
 	]);
 	return ttsPanelView({
