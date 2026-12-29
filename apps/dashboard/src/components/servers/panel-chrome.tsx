@@ -11,6 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ApiError } from "@/lib/api-error";
+import { loginPath } from "@/lib/login-path";
 import { cn } from "@/lib/utils";
 
 export const PanelNavIcon = createContext<ReactNode>(null);
@@ -162,7 +163,7 @@ export function PanelError({
           {error.message}
         </p>
         <Link
-          href={`/api/auth/signin?callbackUrl=${encodeURIComponent(pathname)}`}
+          href={loginPath(pathname)}
           className={cn(
             buttonVariants({ variant: "primary", size: "sm" }),
             "w-fit",

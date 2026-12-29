@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
 import { useGuildChannels, useGuildSettings } from "@/hooks/use-guild-settings";
 import { ApiError } from "@/lib/api-error";
+import { loginPath } from "@/lib/login-path";
 import { notifyApiError, notifySaved } from "@/lib/notify";
 import type { ServerSummary } from "@/lib/server-summary-schema";
 
@@ -110,7 +111,7 @@ function CommunitySetup({ guildId, summary, patchSummary, reloadSummary }: Setup
 	};
 
 	const handleAuthError = (error: unknown) => {
-		if (error instanceof ApiError && error.status === 401) router.push(`/api/auth/signin?callbackUrl=${encodeURIComponent(`/servers/${guildId}/onboarding`)}`);
+		if (error instanceof ApiError && error.status === 401) router.push(loginPath(`/servers/${guildId}/onboarding`));
 	};
 
 	return (
@@ -154,7 +155,7 @@ function AiSetup({ guildId, summary, patchSummary, reloadSummary }: SetupProps) 
 	const router = useRouter();
 	const feature = FEATURE_MAP.get("ai");
 	const handleAuthError = (error: unknown) => {
-		if (error instanceof ApiError && error.status === 401) router.push(`/api/auth/signin?callbackUrl=${encodeURIComponent(`/servers/${guildId}/onboarding`)}`);
+		if (error instanceof ApiError && error.status === 401) router.push(loginPath(`/servers/${guildId}/onboarding`));
 	};
 	if (!feature) return null;
 	return (

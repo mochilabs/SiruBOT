@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import Container from "@/components/container";
 import { auth } from "@/lib/auth";
+import { loginPath } from "@/lib/login-path";
 import { fetchProfileHoroscope, getProfileActivity, getProfileBirthday } from "@/lib/profile-stats";
 
 import { ProfileView } from "./profile-view";
@@ -12,7 +13,7 @@ export default async function ProfilePage() {
   const session = await auth();
 
   if (!session?.user?.id) {
-    redirect("/api/auth/signin?callbackUrl=/profile");
+    redirect(loginPath("/profile"));
   }
 
   const userId = session.user.id;

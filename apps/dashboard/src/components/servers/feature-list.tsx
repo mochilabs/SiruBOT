@@ -18,6 +18,7 @@ import { useGuildChannels } from "@/hooks/use-guild-settings";
 import { useServerOnboarding } from "@/hooks/use-server-onboarding";
 import { useServerSummary } from "@/hooks/use-server-summary";
 import { ApiError } from "@/lib/api-error";
+import { loginPath } from "@/lib/login-path";
 import type { ServerSummary } from "@/lib/server-summary-schema";
 import { cn } from "@/lib/utils";
 
@@ -505,7 +506,7 @@ export function FeatureList({ guildId, onSelect }: FeatureListProps) {
 
 	const handleAuthError = (err: unknown) => {
 		if (err instanceof ApiError && err.status === 401) {
-			router.push(`/api/auth/signin?callbackUrl=${encodeURIComponent(`/servers/${guildId}`)}`);
+			router.push(loginPath(`/servers/${guildId}`));
 		}
 	};
 

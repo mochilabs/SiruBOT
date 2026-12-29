@@ -82,6 +82,6 @@ describe("온보딩 환영 메시지 채널", () => {
 	it("로그인이 풀렸으면 로그인 화면으로 보내요", async () => {
 		mocks.fetch.mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) });
 		await act(async () => mocks.pick.current!(CHANNEL));
-		expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining("/api/auth/signin"));
+		expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining("/login?callbackUrl="));
 	});
 });

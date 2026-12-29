@@ -11,6 +11,7 @@ import {
   resolveGuildMembership,
   resolveGuildMeta,
 } from "@/lib/guild-permissions";
+import { loginPath } from "@/lib/login-path";
 import { getSessionAccessToken } from "@/lib/session-token";
 
 export default async function ServerDashboardPage({
@@ -18,19 +19,21 @@ export default async function ServerDashboardPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string | string[]; from?: string | string[] }>;
 }) {
-  const [{ id }, { tab }] = await Promise.all([params, searchParams]);
+  const [{ id }, { tab, from }] = await Promise.all([params, searchParams]);
   if (tab === "player-live") redirect(`/player/${id}`);
+  const query = new URLSearchParams(Object.entries({ tab, from }).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString();
+  const loginUrl = loginPath(`/servers/${id}${query ? `?${query}` : ""}`);
   const session = await auth();
 
   if (!session?.user?.id) {
-    redirect(`/api/auth/signin?callbackUrl=/servers/${id}`);
+    redirect(loginUrl);
   }
 
   const accessToken = await getSessionAccessToken();
   if (!accessToken) {
-    redirect(`/api/auth/signin?callbackUrl=/servers/${id}`);
+    redirect(loginUrl);
   }
 
   // 탭 전환마다 서버에서 재실행되므로 단일 캐시 호출로 Discord 429 방지
@@ -41,7 +44,7 @@ export default async function ServerDashboardPage({
   ]);
 
   if (membership.status === "invalid-token") {
-    redirect(`/api/auth/signin?callbackUrl=/servers/${id}`);
+    redirect(loginUrl);
   }
 
   if (membership.status === "unavailable") {

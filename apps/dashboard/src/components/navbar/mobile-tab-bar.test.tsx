@@ -65,7 +65,7 @@ describe("MobileTabBar", () => {
 		mocks.pathname = "/shards";
 		const el = render("unauthenticated");
 		const profile = [...el.querySelectorAll("a")].find((a) => a.querySelector(".truncate")?.textContent === "로그인");
-		expect(profile?.getAttribute("href")).toContain("/api/auth/signin");
+		expect(profile?.getAttribute("href")).toContain("/login?callbackUrl=");
 	});
 
 	it("활성 배경은 현재 탭에 하나만 그려요", () => {
