@@ -1,3 +1,5 @@
+import { loginPath } from "@/lib/login-path";
+
 export interface NavLink {
 	label: string;
 	/** 모바일 독처럼 좁은 칸에서 쓰는 라벨 */
@@ -16,7 +18,7 @@ export const navLinks: NavLink[] = [
 
 export function getNavHref(link: NavLink, status: "authenticated" | "unauthenticated" | "loading"): string {
 	if (link.requireAuth && status !== "authenticated") {
-		return `/api/auth/signin?callbackUrl=${encodeURIComponent(link.href)}`;
+		return loginPath(link.href);
 	}
 	return link.href;
 }

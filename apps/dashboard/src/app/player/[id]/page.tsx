@@ -9,6 +9,7 @@ import WebPlayerSection from "@/components/player/web-player-section";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { auth } from "@/lib/auth";
 import { resolveGuildMembership } from "@/lib/guild-permissions";
+import { loginPath } from "@/lib/login-path";
 import { getSessionAccessToken } from "@/lib/session-token";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +28,7 @@ export default async function PlayerPage({
   const session = await auth();
 
   if (!session?.user?.id) {
-    redirect(`/api/auth/signin?callbackUrl=/player/${id}`);
+    redirect(loginPath(`/player/${id}`));
   }
 
   // 제어 권한(DJ)은 봇이 요청자 멤버로 판정하므로 페이지는 길드 멤버면 진입해요.
@@ -37,7 +38,7 @@ export default async function PlayerPage({
     : { status: "unavailable" as const };
 
   if (membership.status === "invalid-token") {
-    redirect(`/api/auth/signin?callbackUrl=/player/${id}`);
+    redirect(loginPath(`/player/${id}`));
   }
 
   if (membership.status !== "ok" || !membership.isMember) {

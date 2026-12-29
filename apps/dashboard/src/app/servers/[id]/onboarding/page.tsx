@@ -8,6 +8,7 @@ import { NotManageable } from "@/components/servers/server-dashboard";
 import { ServerSwitcher } from "@/components/servers/server-switcher";
 import { auth } from "@/lib/auth";
 import { resolveCanManage, resolveGuildMembership, resolveGuildMeta } from "@/lib/guild-permissions";
+import { loginPath } from "@/lib/login-path";
 import { getSessionAccessToken } from "@/lib/session-token";
 
 export default async function ServerOnboardingPage({
@@ -19,16 +20,16 @@ export default async function ServerOnboardingPage({
 }) {
   const [{ id }, { for: forParam }] = await Promise.all([params, searchParams]);
   const preselected = sanitizeIntents(Array.isArray(forParam) ? forParam[0] : forParam);
-  const callbackUrl = encodeURIComponent(`/servers/${id}/onboarding${preselected.length ? `?for=${preselected.join(",")}` : ""}`);
+  const loginUrl = loginPath(`/servers/${id}/onboarding${preselected.length ? `?for=${preselected.join(",")}` : ""}`);
   const session = await auth();
 
   if (!session?.user?.id) {
-    redirect(`/api/auth/signin?callbackUrl=${callbackUrl}`);
+    redirect(loginUrl);
   }
 
   const accessToken = await getSessionAccessToken();
   if (!accessToken) {
-    redirect(`/api/auth/signin?callbackUrl=${callbackUrl}`);
+    redirect(loginUrl);
   }
 
   const [membership, manageable, guildMeta] = await Promise.all([
@@ -38,7 +39,7 @@ export default async function ServerOnboardingPage({
   ]);
 
   if (membership.status === "invalid-token") {
-    redirect(`/api/auth/signin?callbackUrl=${callbackUrl}`);
+    redirect(loginUrl);
   }
 
   if (membership.status === "unavailable") {
