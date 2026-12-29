@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ButtonStyle } from 'discord.js';
 import { TTS_VOICE_DEFAULT_VALUE, buildVoiceOptions, ttsPanelView, ttsServerView, normalizePanelLang, type TtsPanelProps } from './ttsView.ts';
-import { ttsId } from '../customIds.ts';
+import { ttsId, voiceLabId } from '../customIds.ts';
 import type { TtsUserPreset } from '../../application/ttsUserSettings.ts';
 import type { TtsVoice } from '../../application/ttsService.ts';
 
@@ -32,10 +32,10 @@ interface PlainComponent {
 	components?: PlainComponent[];
 }
 
-type PanelInput = Omit<TtsPanelProps, 'channelActive' | 'canManageServer'> & Partial<TtsPanelProps>;
+type PanelInput = Omit<TtsPanelProps, 'channelActive' | 'canManageServer' | 'canMakeVoice'> & Partial<TtsPanelProps>;
 
 function panelJson(props: PanelInput): PlainComponent {
-	return ttsPanelView({ channelActive: true, canManageServer: false, ...props }).toJSON() as unknown as PlainComponent;
+	return ttsPanelView({ channelActive: true, canManageServer: false, canMakeVoice: false, ...props }).toJSON() as unknown as PlainComponent;
 }
 
 function textsOf(json: PlainComponent): string[] {
@@ -77,6 +77,29 @@ describe('ttsPanelView', () => {
 		const manager = panelJson({ ...props, canManageServer: true });
 		expect(rowsOf(manager)[3]!.map((item) => item.label)).toContain('서버 낭독 설정');
 		expect(textsOf(manager).join()).toContain('서버 낭독 설정에서 켤 수 있어요');
+	});
+
+	it('목소리를 만들 수 있으면 버튼이 나오고, 다섯 개가 다 나와도 한 줄에 들어가요', () => {
+		const json = panelJson({
+			preset: { enabled: true, voice: 'lab:01', channel: 'left' },
+			voices: [voice('lab:01', '새벽 *라디오*', 'voxcpm2')],
+			serviceReady: true,
+			lang: 'ko',
+			canMakeVoice: true,
+			canManageServer: true
+		});
+		const actions = rowsOf(json)[3]!;
+		expect(actions.map((item) => item.label)).toEqual(['낭독 끄기', '기본값으로 되돌리기', '목소리 만들기', '발음 사전', '서버 낭독 설정']);
+		expect(actions[2]!.custom_id).toBe(voiceLabId.encode('list'));
+		expect(textsOf(json).join()).toContain('새벽 \\*라디오\\* (내가 만든 목소리)');
+		expect(rowsOf(json)[1]![0]!.options![1]).toMatchObject({ label: '새벽 *라디오*', description: '내가 만든 목소리', default: true });
+	});
+
+	it('지운 목소리를 아직 쓰고 있어도 내부 ID를 보여주지 않아요', () => {
+		const json = JSON.stringify(
+			rowsOf(panelJson({ preset: { ...DEFAULT_PRESET, voice: 'lab:gone' }, voices: [], serviceReady: true, lang: 'ko' }))
+		);
+		expect(json).not.toContain('"label":"lab:gone"');
 	});
 
 	it('상태 본문에 음성·위치 값을 보여 준다', () => {

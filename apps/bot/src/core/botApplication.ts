@@ -14,7 +14,16 @@ import { GuildService } from '../services/guildService.ts';
 import { setContextThemeResolver } from '@sirubot/utils';
 import { currentGuildTheme } from '../lib/guildTheme.ts';
 import { inGuildTheme } from '../lib/guildThemeScope.ts';
-import { ChatTtsService, TtsPronunciationService, TtsService, TtsUserSettingsService, getTtsConfig } from '../features/tts/index.ts';
+import {
+	ChatTtsService,
+	TtsPronunciationService,
+	TtsService,
+	TtsUserSettingsService,
+	VoiceLab,
+	VoiceLabClient,
+	createVoicePromptWriter,
+	getTtsConfig
+} from '../features/tts/index.ts';
 import { CountingStateStore } from '../features/counting/index.ts';
 import { UsageRecorder } from '../features/usage-metrics/index.ts';
 import { usageFeatureKey } from '@sirubot/utils/modules';
@@ -316,6 +325,20 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		container.ttsService = new TtsService({ logger: appLogger, getTtsConfig });
 		container.ttsUserSettings = new TtsUserSettingsService({ db: container.db, logger: appLogger });
 		container.ttsPronunciation = new TtsPronunciationService({ db: container.db, logger: appLogger });
+		container.voiceLab = new VoiceLab({
+			logger: appLogger,
+			client: new VoiceLabClient({ getTtsConfig }),
+			writer: createVoicePromptWriter({ logger: appLogger, getLlmConfig: getTranslatorLlmConfig }),
+			store: {
+				get: (key) => container.redisStore.getCacheValue(key),
+				set: (key, value, ttlSeconds) => container.redisStore.setCacheValue(key, value, ttlSeconds),
+				delete: (key) => container.redisStore.deleteCacheValue(key),
+				claim: (key, ttlSeconds) => container.redisStore.setCacheValueNX(key, '1', ttlSeconds),
+				increment: (key, ttlSeconds) => container.redisStore.incrementCacheCounter(key, ttlSeconds),
+				decrement: (key, ttlSeconds) => container.redisStore.decrementCacheCounter(key, ttlSeconds)
+			}
+		});
+		container.stoppables.push(container.voiceLab);
 		container.chatTtsService = new ChatTtsService({
 			logger: appLogger,
 			tts: container.ttsService,

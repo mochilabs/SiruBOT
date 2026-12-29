@@ -51,6 +51,7 @@ declare module '@sapphire/pieces' {
 		ttsService: import('../features/tts/index.ts').TtsService;
 		ttsUserSettings: import('../features/tts/index.ts').TtsUserSettingsService;
 		ttsPronunciation: import('../features/tts/index.ts').TtsPronunciationService;
+		voiceLab: import('../features/tts/index.ts').VoiceLab;
 		chatTtsService: import('../features/tts/index.ts').ChatTtsService;
 		tempVoiceService: import('../features/temp-voice/index.ts').TempVoiceService;
 		aiChatHistory: import('../features/ai-chat/index.ts').ChannelHistoryStore;

@@ -189,6 +189,14 @@ export class RedisStore {
 		}
 	}
 
+	public async decrementCacheCounter(key: string, windowTtlSeconds: number): Promise<void> {
+		try {
+			if (this.isReady) await this.redis.multi().decr(key).expire(key, windowTtlSeconds, 'NX').exec();
+		} catch (error) {
+			this.logger.warn(`Cache decr failed (${key}): ${error}`);
+		}
+	}
+
 	public async addToSetAndCount(key: string, members: string[], ttlSeconds: number): Promise<number | null> {
 		try {
 			if (!this.isReady) return null;

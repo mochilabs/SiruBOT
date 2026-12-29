@@ -39,7 +39,7 @@ Routes are registered from `routes/index.ts`, one file per domain.
 | GET `/v1/sponsorblock/segments?videoId=` | SponsorBlock skip segments in milliseconds | 24 hours; 1 hour when empty; a positive result is served stale for 7 days on upstream failure | `routes/cache-providers.ts` |
 | POST `/v1/embed-fix/metadata` | Embed-repair metadata for X (`fxtwitter`), Instagram, BOOTH, TikTok (`tnktok`), Reddit (`vxreddit`), Pixiv (`phixiv`), and Threads (`fixthreads`) links, with optional `translateTo` card translation | Provider cache | `routes/embed-fix.ts` |
 | POST `/v1/flight/status` | Live flight lookup (`{ iata, number }`) via FlightStats; `404 flight_unknown_airline` for unsupported airlines | 60 s departed, 1 h settled, 5 min missing | `routes/flight.ts` |
-| GET `/v1/tts/voices?lang=` | Siru TTS Router v3 voice catalog proxy (`items` with backend, availability, VOICEVOX credit). Hides leftover recordings of the removed voice cloning. 503 without `SIRU_TTS_URL` | 5 minutes, in memory | `routes/tts.ts` |
+| GET `/v1/tts/voices?lang=&user_id=` | Siru TTS Router v3 voice catalog proxy (`items` with backend, availability, VOICEVOX credit). `user_id` adds that user's private Voice Lab voices. Hides leftover recordings of the removed voice cloning. 503 without `SIRU_TTS_URL` | 5 minutes, in memory; none with `user_id` | `routes/tts.ts` |
 
 ### Playback and live player
 

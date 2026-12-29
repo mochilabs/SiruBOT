@@ -76,6 +76,18 @@ describe('tts voices route', () => {
 		await fastify.close();
 	});
 
+	it('user_id가 있으면 라우터에 넘기고, 개인 목소리가 섞인 목록은 캐시하지 않아요', async () => {
+		const lab = { id: 'lab:01', name: '새벽 라디오', backend: 'voxcpm2', languages: ['ko'], kind: 'lab', owner_user_id: '123456789012345678' };
+		const fn = mockFetch(async () => Response.json({ voices: [lab] }));
+		const fastify = await buildApp();
+		const url = '/v1/tts/voices?user_id=123456789012345678';
+		expect((await fastify.inject({ method: 'GET', url })).json().items[0].id).toBe('lab:01');
+		await fastify.inject({ method: 'GET', url });
+		expect(fn).toHaveBeenCalledTimes(2);
+		expect(fn.mock.calls[0]?.[0]).toBe('http://tts.test/v1/voices?user_id=123456789012345678');
+		await fastify.close();
+	});
+
 	it('업스트림이 실패하면 502예요', async () => {
 		mockFetch(async () => new Response('x', { status: 500 }));
 		const fastify = await buildApp();

@@ -9,7 +9,9 @@ import {
 import { createContainer, emoji } from '@sirubot/utils';
 import type { TtsVoice } from '../../application/ttsService.ts';
 import type { TtsChannel, TtsUserPreset } from '../../application/ttsUserSettings.ts';
-import { ttsId, type TtsServerOrigin } from '../customIds.ts';
+import { isLabVoiceId } from '../../application/voiceLabClient.ts';
+import { ttsId, voiceLabId, type TtsServerOrigin } from '../customIds.ts';
+import { escapeText } from '../../../../lib/escapeText.ts';
 import { truncateText } from '../../../../lib/text.ts';
 
 export const TTS_PANEL_LANGUAGES: ReadonlyArray<{ code: string; label: string }> = [
@@ -34,7 +36,9 @@ const TTS_VOICE_OPTION_LIMIT = 25;
 
 export interface TtsPanelProps {
 	preset: TtsUserPreset;
+	/** 내가 만든 목소리를 앞에 둬요. */
 	voices: TtsVoice[];
+	canMakeVoice: boolean;
 	serviceReady: boolean;
 	lang: string;
 	channelActive: boolean;
@@ -61,14 +65,18 @@ export function buildChannelOptions(preset: TtsUserPreset): StringSelectMenuOpti
 	);
 }
 
+const LAB_VOICE = '내가 만든 목소리';
+
 function voiceLabel(preset: TtsUserPreset, voices: TtsVoice[]): string {
 	if (preset.voice === null) return '기본 음성';
 	const match = voices.find((voice) => voice.id === preset.voice);
+	if (isLabVoiceId(preset.voice)) return match ? `${escapeText(match.name)} (${LAB_VOICE})` : LAB_VOICE;
 	if (!match) return truncateText(preset.voice, 60);
 	return match.backend ? `${match.name} (${match.backend})` : match.name;
 }
 
 function voiceDescription(voice: TtsVoice): string {
+	if (isLabVoiceId(voice.id)) return LAB_VOICE;
 	const parts = [voice.backend, voice.languages[0], voice.credit].filter(Boolean);
 	return truncateText(parts.join(', ') || '사용자 지정 음성', 100);
 }
@@ -103,7 +111,7 @@ export function buildVoiceOptions(preset: TtsUserPreset, voices: TtsVoice[]): St
 		const known = voices.find((voice) => voice.id === saved);
 		options.push(
 			new StringSelectMenuOptionBuilder()
-				.setLabel(truncateText(known?.name ?? saved, 100))
+				.setLabel(truncateText(known?.name ?? (isLabVoiceId(saved) ? LAB_VOICE : saved), 100))
 				.setValue(saved)
 				.setDescription(known ? '지금 사용할 수 없어요' : '현재 설정된 음성이에요')
 				.setDefault(true)
@@ -127,7 +135,7 @@ function channelHint(preset: TtsUserPreset, channelActive: boolean, canManageSer
 	return preset.enabled ? '시루와 같은 음성 채널에 있으면 내 메시지를 읽어요.' : '내 메시지를 읽게 하려면 낭독 켜기를 눌러 주세요.';
 }
 
-export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive, canManageServer }: TtsPanelProps): ContainerBuilder {
+export function ttsPanelView({ preset, voices, canMakeVoice, serviceReady, lang, channelActive, canManageServer }: TtsPanelProps): ContainerBuilder {
 	const panelLang = normalizePanelLang(lang);
 	const selectedCredit = preset.voice === null ? null : (voices.find((voice) => voice.id === preset.voice)?.credit ?? null);
 	const lines = [
@@ -145,6 +153,7 @@ export function ttsPanelView({ preset, voices, serviceReady, lang, channelActive
 	if (preset.voice !== null || preset.channel !== 'both') {
 		actions.push(button(ttsId.encode('reset', { lang: panelLang }), '기본값으로 되돌리기').setEmoji(emoji('repeat')));
 	}
+	if (canMakeVoice) actions.push(button(voiceLabId.encode('list'), '목소리 만들기', ButtonStyle.Primary).setEmoji(emoji('mic')));
 	actions.push(button(ttsId.encode('dictionary'), '발음 사전').setEmoji(emoji('clipboard')));
 	if (canManageServer) actions.push(button(ttsId.encode('server'), '서버 낭독 설정').setEmoji(emoji('tools')));
 

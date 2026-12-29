@@ -32,8 +32,8 @@ describe('내 정보 화면', () => {
 		expect(eraseConfirmation('account', summary).body).toContain('플레이리스트 4개, EQ 프리셋 1개, 대시보드 로그인 정보');
 	});
 
-	it('복제용 녹음이 남으면 다시 지우는 방법을 안내해요', () => {
+	it('만든 목소리나 복제용 녹음이 남으면 다시 지우는 방법을 안내해요', () => {
 		expect(text(erasedView('settings', true))).toContain('`/개인정보`에서 다시');
-		expect(text(erasedView('account', false))).not.toContain('복제용 녹음');
+		expect(text(erasedView('account', false))).not.toContain('만든 목소리');
 	});
 });
