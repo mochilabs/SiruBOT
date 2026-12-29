@@ -1,91 +1,34 @@
 "use client";
 
-import { useMemo } from "react";
-
 import { buildRoleOptions } from "@/components/discord/discord-options";
+import { type DiscordSelectProps, useSelectedIds, withControlledValue } from "@/components/discord/select-props";
 import { SearchableSelect } from "@/components/servers/searchable-select";
 import type { DiscordRoleSummary } from "@/types/discord";
 
-interface RoleSelectBase {
+export type RoleSelectProps = DiscordSelectProps<{
 	roles: DiscordRoleSummary[] | null;
-	keepMissing?: boolean;
-	noneLabel?: string;
-	placeholder?: string;
-	searchPlaceholder?: string;
-	disabled?: boolean;
-	className?: string;
-	id?: string;
-	"aria-label"?: string;
-	"aria-describedby"?: string;
-}
+}>;
 
-interface RoleSelectSingle extends RoleSelectBase {
-	multiple?: false;
-	value?: string;
-	onChange?: (roleId: string) => void;
-}
-
-interface RoleSelectMulti extends RoleSelectBase {
-	multiple: true;
-	value?: string[];
-	onChange?: (roleIds: string[]) => void;
-}
-
-export type RoleSelectProps = RoleSelectSingle | RoleSelectMulti;
-
-export function RoleSelect(props: RoleSelectProps) {
-	const {
-		roles,
-		keepMissing = true,
-		noneLabel,
-		placeholder = "역할 선택",
-		searchPlaceholder = "역할 검색...",
-		disabled = false,
-		className,
-		id,
-		"aria-label": ariaLabel,
-		"aria-describedby": ariaDescribedBy,
-	} = props;
-
-	const selectedIds = useMemo(() => {
-		if (!keepMissing) return [];
-		return props.multiple ? (props.value ?? []) : props.value ? [props.value] : [];
-	}, [keepMissing, props.multiple, props.value]);
-
+export function RoleSelect({
+	roles,
+	keepMissing = true,
+	noneLabel,
+	placeholder = "역할 선택",
+	searchPlaceholder = "역할 검색...",
+	disabled = false,
+	...rest
+}: RoleSelectProps) {
+	const selectedIds = useSelectedIds(rest.value, keepMissing);
 	const options = buildRoleOptions(roles, noneLabel ? { noneLabel, selectedIds } : { selectedIds });
-
-	if (props.multiple) {
-		return (
-			<SearchableSelect
-				multiple
-				searchable
-				options={options}
-				value={props.value ?? []}
-				onChange={props.onChange}
-				placeholder={placeholder}
-				searchPlaceholder={searchPlaceholder}
-				disabled={disabled || roles === null}
-				className={className}
-				id={id}
-				aria-label={ariaLabel}
-				aria-describedby={ariaDescribedBy}
-			/>
-		);
-	}
 
 	return (
 		<SearchableSelect
+			{...withControlledValue(rest)}
 			searchable
 			options={options}
-			value={props.value ?? ""}
-			onChange={props.onChange}
 			placeholder={placeholder}
 			searchPlaceholder={searchPlaceholder}
 			disabled={disabled || roles === null}
-			className={className}
-			id={id}
-			aria-label={ariaLabel}
-			aria-describedby={ariaDescribedBy}
 		/>
 	);
 }
