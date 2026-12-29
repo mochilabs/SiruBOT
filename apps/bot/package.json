@@ -20,6 +20,7 @@
     "@redis/client": "^5.12.1",
     "@sapphire/decorators": "^6.2.0",
     "@sapphire/framework": "^5.5.1",
+    "@sapphire/pieces": "^4.4.1",
     "@sapphire/plugin-subcommands": "^7.0.1",
     "@sentry/node": "^9.47.2",
     "@sirubot/prisma": "*",
@@ -31,11 +32,9 @@
     "figlet": "^1.12.0",
     "lavalink-client": "patch:lavalink-client@npm%3A2.11.3#~/patches/lavalink-client-npm-2.11.3-873b0bb04a.patch",
     "tslog": "^4.11.0",
-    "undici": "^7.30.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@sapphire/cli": "^1.9.3",
     "@sapphire/ts-config": "^5.0.3"
   }
 }

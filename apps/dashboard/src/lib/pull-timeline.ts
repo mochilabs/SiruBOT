@@ -1,3 +1,5 @@
+import { KST_OFFSET_MS } from "@sirubot/utils/kst";
+
 import { REPO } from "@/lib/commit-activity";
 
 export type PullKind = "feature" | "fix" | "maintenance" | "other";
@@ -29,7 +31,6 @@ export interface PullWeek {
 
 const CONVENTIONAL = /^(\w+)(?:\(([^)]*)\))?!?:\s*/;
 const MAINTENANCE = new Set(["chore", "refactor", "ci", "docs", "build", "test", "perf", "style", "revert"]);
-const KST_OFFSET = 9 * 60 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 
 export function parsePrTitle(title: string) {
@@ -45,7 +46,7 @@ export function pullKind(type: string | null): PullKind {
 }
 
 // KST로 옮긴 Date는 getUTC*로만 읽어요.
-const toKst = (iso: string) => new Date(new Date(iso).getTime() + KST_OFFSET);
+const toKst = (iso: string) => new Date(new Date(iso).getTime() + KST_OFFSET_MS);
 
 const pad = (value: number) => String(value).padStart(2, "0");
 

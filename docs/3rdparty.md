@@ -146,9 +146,9 @@ All callers live in `mixerService.ts`. The plugin's `api/openapi.yaml` is the fu
 | `@takumi-rs/core` / `@takumi-rs/wasm` / `@takumi-rs/helpers` / `react` | `^2.22.1` / `^2.22.1` / `^2.22.1` / `19.3.1` | data-api (`core`), dashboard (`wasm`) | Every card renderer (`apps/data-api/src/renderers/`, written as TSX) and browser greeting preview (`@takumi-rs/wasm`). `react` on data-api is only the JSX runtime and types; `fromJsx` runs without react-dom |
 | `youtubei.js` | `18.3.0` (exact pin) | data-api | See 3RD-08e |
 | `zod` | `^4.6.7` | All apps | Contract schema language |
-| `ws` | `^8.22.0` | shardmanager/shardclient | Shard WebSocket protocol |
+| `ws` | `^8.23.0` | shardmanager/shardclient | Shard WebSocket protocol |
 | `@sentry/node` + `@sentry/profiling-node` | `^9.47.2` | bot/utils | `apps/bot/src/core/sentry.ts` |
-| `undici` / `tslog` | `^7.30.1` / `^4.11.0` | bot/data-api/shardmanager/utils | HTTP / logging |
+| `undici` / `tslog` | `^7.30.1` / `^4.11.0` | `undici`: data-api/shardmanager/utils. `tslog`: bot/data-api/app-kit/utils | HTTP / logging |
 
 ---
 

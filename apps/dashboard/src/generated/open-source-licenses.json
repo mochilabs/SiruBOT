@@ -1,42 +1,38 @@
 {
-	"generatedAt": "2026-11-21T15:01:10.313Z",
-	"total": 812,
+	"generatedAt": "2026-12-29T14:31:07.967Z",
+	"total": 789,
 	"groupSummary": [
 		{
 			"license": "MIT",
-			"count": 629
+			"count": 608
 		},
 		{
 			"license": "Apache-2.0",
-			"count": 89
+			"count": 91
 		},
 		{
 			"license": "ISC",
-			"count": 46
+			"count": 42
 		},
 		{
 			"license": "BSD-2-Clause",
-			"count": 12
+			"count": 11
 		},
 		{
 			"license": "BSD-3-Clause",
-			"count": 9
+			"count": 8
+		},
+		{
+			"license": "BlueOak-1.0.0",
+			"count": 7
 		},
 		{
 			"license": "(MIT OR Apache-2.0)",
 			"count": 4
 		},
 		{
-			"license": "BlueOak-1.0.0",
-			"count": 4
-		},
-		{
 			"license": "MPL-2.0",
 			"count": 3
-		},
-		{
-			"license": "FSL-1.1-MIT",
-			"count": 2
 		},
 		{
 			"license": "Unlicense",
@@ -76,6 +72,10 @@
 		},
 		{
 			"license": "CC0-1.0",
+			"count": 1
+		},
+		{
+			"license": "FSL-1.1-Apache-2.0",
 			"count": 1
 		},
 		{
@@ -217,6 +217,24 @@
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://github.com/mui/base-ui"
+		},
+		{
+			"name": "@bprogress/core",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://bprogress.vercel.app/"
+		},
+		{
+			"name": "@bprogress/next",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://bprogress.vercel.app/docs/next/installation"
+		},
+		{
+			"name": "@bprogress/react",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://bprogress.vercel.app/docs/react/installation"
 		},
 		{
 			"name": "@bufbuild/protobuf",
@@ -387,12 +405,6 @@
 			"url": "https://github.com/fastify/fastify-websocket"
 		},
 		{
-			"name": "@favware/colorette-spinner",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/favware/colorette-spinner"
-		},
-		{
 			"name": "@floating-ui/core",
 			"license": "MIT",
 			"group": "MIT",
@@ -471,6 +483,12 @@
 			"url": "https://github.com/npm/fs-minipass"
 		},
 		{
+			"name": "@isaacs/nonrecursive-glob-match",
+			"license": "BlueOak-1.0.0",
+			"group": "BlueOak-1.0.0",
+			"url": null
+		},
+		{
 			"name": "@jridgewell/gen-mapping",
 			"license": "MIT",
 			"group": "MIT",
@@ -499,12 +517,6 @@
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping"
-		},
-		{
-			"name": "@napi-rs/lzma-linux-x64-gnu",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/Brooooooklyn/lzma"
 		},
 		{
 			"name": "@next/env",
@@ -751,6 +763,12 @@
 			"license": "Apache-2.0",
 			"group": "Apache-2.0",
 			"url": "https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/packages/sql-common"
+		},
+		{
+			"name": "@oxc-parser/binding-linux-x64-gnu",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://oxc.rs/docs/guide/usage/parser"
 		},
 		{
 			"name": "@oxc-project/types",
@@ -1017,12 +1035,6 @@
 			"url": "https://github.com/sapphiredev/utilities/tree/main/packages/async-queue"
 		},
 		{
-			"name": "@sapphire/cli",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://www.sapphirejs.dev"
-		},
-		{
 			"name": "@sapphire/decorators",
 			"license": "MIT",
 			"group": "MIT",
@@ -1057,12 +1069,6 @@
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://github.com/sapphiredev/utilities/tree/main/packages/lexure"
-		},
-		{
-			"name": "@sapphire/node-utilities",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/sapphiredev/utilities/tree/main/packages/utilities"
 		},
 		{
 			"name": "@sapphire/pieces",
@@ -1119,40 +1125,10 @@
 			"url": "https://github.com/sapphiredev/utilities/tree/main/packages/utilities"
 		},
 		{
-			"name": "@sentry-internal/browser-utils",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/getsentry/sentry-javascript/tree/master/packages/browser-utils"
-		},
-		{
-			"name": "@sentry-internal/feedback",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/getsentry/sentry-javascript/tree/master/packages/feedback"
-		},
-		{
 			"name": "@sentry-internal/node-cpu-profiler",
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://github.com/getsentry/sentry-javascript/tree/master/packages/profiling-node"
-		},
-		{
-			"name": "@sentry-internal/replay",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://docs.sentry.io/platforms/javascript/session-replay/"
-		},
-		{
-			"name": "@sentry-internal/replay-canvas",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://docs.sentry.io/platforms/javascript/session-replay/"
-		},
-		{
-			"name": "@sentry/babel-plugin-component-annotate",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/getsentry/sentry-javascript-bundler-plugins/tree/main/packages/babel-plugin-component-annotate"
 		},
 		{
 			"name": "@sentry/browser",
@@ -1161,28 +1137,40 @@
 			"url": "https://github.com/getsentry/sentry-javascript/tree/master/packages/browser"
 		},
 		{
-			"name": "@sentry/bundler-plugin-core",
+			"name": "@sentry/browser-utils",
 			"license": "MIT",
 			"group": "MIT",
-			"url": "https://github.com/getsentry/sentry-javascript-bundler-plugins/tree/main/packages/bundler-plugin-core"
+			"url": "https://github.com/getsentry/sentry-javascript/tree/master/packages/browser-utils"
 		},
 		{
-			"name": "@sentry/cli",
-			"license": "FSL-1.1-MIT",
-			"group": "FSL-1.1-MIT",
-			"url": "https://docs.sentry.io/hosted/learn/cli/"
+			"name": "@sentry/bundler-plugins",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://github.com/getsentry/sentry-javascript/tree/main/packages/bundler-plugins"
 		},
 		{
-			"name": "@sentry/cli-linux-x64",
-			"license": "FSL-1.1-MIT",
-			"group": "FSL-1.1-MIT",
-			"url": "https://github.com/getsentry/sentry-cli"
+			"name": "@sentry/cloudflare",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://github.com/getsentry/sentry-javascript/tree/master/packages/cloudflare"
+		},
+		{
+			"name": "@sentry/conventions",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://github.com/getsentry/sentry-conventions"
 		},
 		{
 			"name": "@sentry/core",
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://github.com/getsentry/sentry-javascript/tree/master/packages/core"
+		},
+		{
+			"name": "@sentry/feedback",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://github.com/getsentry/sentry-javascript/tree/master/packages/feedback"
 		},
 		{
 			"name": "@sentry/nextjs",
@@ -1221,16 +1209,34 @@
 			"url": "https://github.com/getsentry/sentry-javascript/tree/master/packages/react"
 		},
 		{
+			"name": "@sentry/replay",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://docs.sentry.io/platforms/javascript/session-replay/"
+		},
+		{
+			"name": "@sentry/replay-canvas",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://docs.sentry.io/platforms/javascript/session-replay/"
+		},
+		{
+			"name": "@sentry/server-runtime-injection",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://github.com/getsentry/sentry-javascript/tree/master/packages/server-runtime-injection"
+		},
+		{
+			"name": "@sentry/server-utils",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://github.com/getsentry/sentry-javascript/tree/master/packages/server-utils"
+		},
+		{
 			"name": "@sentry/vercel-edge",
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://github.com/getsentry/sentry-javascript/tree/master/packages/vercel-edge"
-		},
-		{
-			"name": "@sentry/webpack-plugin",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/getsentry/sentry-javascript-bundler-plugins/tree/main/packages/webpack-plugin"
 		},
 		{
 			"name": "@skyra/env-utilities",
@@ -1605,6 +1611,18 @@
 			"url": "https://typescript-eslint.io"
 		},
 		{
+			"name": "@typescript/typescript-linux-x64",
+			"license": "Apache-2.0",
+			"group": "Apache-2.0",
+			"url": "https://www.typescriptlang.org/"
+		},
+		{
+			"name": "@typescript/typescript6",
+			"license": "Apache-2.0",
+			"group": "Apache-2.0",
+			"url": "https://www.typescriptlang.org/"
+		},
+		{
 			"name": "@unrs/resolver-binding-linux-x64-gnu",
 			"license": "MIT",
 			"group": "MIT",
@@ -1713,12 +1731,6 @@
 			"url": "https://github.com/acornjs/acorn-jsx"
 		},
 		{
-			"name": "agent-base",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
-		},
-		{
 			"name": "ajv",
 			"license": "MIT",
 			"group": "MIT",
@@ -1741,12 +1753,6 @@
 			"license": "MIT",
 			"group": "MIT",
 			"url": "http://github.com/kevinbeaty/any-promise"
-		},
-		{
-			"name": "anymatch",
-			"license": "ISC",
-			"group": "ISC",
-			"url": "https://github.com/micromatch/anymatch"
 		},
 		{
 			"name": "anynum",
@@ -1881,6 +1887,12 @@
 			"url": "https://github.com/A11yance/axobject-query"
 		},
 		{
+			"name": "babel-plugin-react-compiler",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://github.com/facebook/react"
+		},
+		{
 			"name": "balanced-match",
 			"license": "MIT",
 			"group": "MIT",
@@ -1897,12 +1909,6 @@
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://better-result.dev"
-		},
-		{
-			"name": "binary-extensions",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
 		},
 		{
 			"name": "brace-expansion",
@@ -2577,12 +2583,6 @@
 			"url": null
 		},
 		{
-			"name": "execa",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
-		},
-		{
 			"name": "expect-type",
 			"license": "Apache-2.0",
 			"group": "Apache-2.0",
@@ -2769,12 +2769,6 @@
 			"url": "https://github.com/motiondivision/motion/"
 		},
 		{
-			"name": "fs.realpath",
-			"license": "ISC",
-			"group": "ISC",
-			"url": "https://github.com/isaacs/fs.realpath"
-		},
-		{
 			"name": "function-bind",
 			"license": "MIT",
 			"group": "MIT",
@@ -2835,12 +2829,6 @@
 			"url": "https://github.com/ljharb/get-proto"
 		},
 		{
-			"name": "get-stream",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
-		},
-		{
 			"name": "get-symbol-description",
 			"license": "MIT",
 			"group": "MIT",
@@ -2860,9 +2848,9 @@
 		},
 		{
 			"name": "glob",
-			"license": "ISC",
-			"group": "ISC",
-			"url": null
+			"license": "BlueOak-1.0.0",
+			"group": "BlueOak-1.0.0",
+			"url": "https://github.com/isaacs/node-glob"
 		},
 		{
 			"name": "glob-parent",
@@ -2967,24 +2955,6 @@
 			"url": "https://github.com/facebook/hermes"
 		},
 		{
-			"name": "hoist-non-react-statics",
-			"license": "BSD-3-Clause",
-			"group": "BSD-3-Clause",
-			"url": null
-		},
-		{
-			"name": "https-proxy-agent",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
-		},
-		{
-			"name": "human-signals",
-			"license": "Apache-2.0",
-			"group": "Apache-2.0",
-			"url": "https://www.github.com/ehmicky/human-signals"
-		},
-		{
 			"name": "iconv-lite",
 			"license": "MIT",
 			"group": "MIT",
@@ -3061,12 +3031,6 @@
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://github.com/inspect-js/is-bigint"
-		},
-		{
-			"name": "is-binary-path",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
 		},
 		{
 			"name": "is-boolean-object",
@@ -3181,12 +3145,6 @@
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://github.com/inspect-js/is-shared-array-buffer"
-		},
-		{
-			"name": "is-stream",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
 		},
 		{
 			"name": "is-string",
@@ -3327,12 +3285,6 @@
 			"url": "https://github.com/jaredwray/keyv"
 		},
 		{
-			"name": "kleur",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
-		},
-		{
 			"name": "language-subtag-registry",
 			"license": "CC0-1.0",
 			"group": "CC0-1.0",
@@ -3456,19 +3408,13 @@
 			"name": "magic-string",
 			"license": "MIT",
 			"group": "MIT",
-			"url": "https://github.com/rich-harris/magic-string"
+			"url": "https://github.com/Rich-Harris/magic-string"
 		},
 		{
 			"name": "math-intrinsics",
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://github.com/es-shims/math-intrinsics"
-		},
-		{
-			"name": "merge-stream",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
 		},
 		{
 			"name": "merge2",
@@ -3489,12 +3435,6 @@
 			"url": "https://github.com/micromatch/micromatch"
 		},
 		{
-			"name": "mimic-fn",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
-		},
-		{
 			"name": "minimatch",
 			"license": "ISC",
 			"group": "ISC",
@@ -3508,8 +3448,8 @@
 		},
 		{
 			"name": "minipass",
-			"license": "ISC",
-			"group": "ISC",
+			"license": "BlueOak-1.0.0",
+			"group": "BlueOak-1.0.0",
 			"url": "https://github.com/isaacs/minipass"
 		},
 		{
@@ -3615,12 +3555,6 @@
 			"url": "https://github.com/inspect-js/node-exports-info"
 		},
 		{
-			"name": "node-fetch",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/bitinn/node-fetch"
-		},
-		{
 			"name": "node-gyp",
 			"license": "MIT",
 			"group": "MIT",
@@ -3637,18 +3571,6 @@
 			"license": "ISC",
 			"group": "ISC",
 			"url": "https://github.com/npm/nopt"
-		},
-		{
-			"name": "normalize-path",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/jonschlinkert/normalize-path"
-		},
-		{
-			"name": "npm-run-path",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
 		},
 		{
 			"name": "oauth4webapi",
@@ -3729,12 +3651,6 @@
 			"url": null
 		},
 		{
-			"name": "onetime",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
-		},
-		{
 			"name": "optionator",
 			"license": "MIT",
 			"group": "MIT",
@@ -3745,6 +3661,12 @@
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://github.com/ljharb/own-keys"
+		},
+		{
+			"name": "oxc-parser",
+			"license": "MIT",
+			"group": "MIT",
+			"url": "https://oxc.rs/docs/guide/usage/parser"
 		},
 		{
 			"name": "p-limit",
@@ -3987,18 +3909,6 @@
 			"url": "https://github.com/fastify/fastify-warning"
 		},
 		{
-			"name": "progress",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
-		},
-		{
-			"name": "prompts",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
-		},
-		{
 			"name": "prop-types",
 			"license": "MIT",
 			"group": "MIT",
@@ -4009,12 +3919,6 @@
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://github.com/moxystudio/node-proper-lockfile"
-		},
-		{
-			"name": "proxy-from-env",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/Rob--W/proxy-from-env"
 		},
 		{
 			"name": "punycode",
@@ -4293,6 +4197,12 @@
 			"url": "https://github.com/npm/node-semver"
 		},
 		{
+			"name": "sentry",
+			"license": "FSL-1.1-Apache-2.0",
+			"group": "FSL-1.1-Apache-2.0",
+			"url": "https://github.com/getsentry/toolkit"
+		},
+		{
 			"name": "set-cookie-parser",
 			"license": "MIT",
 			"group": "MIT",
@@ -4369,12 +4279,6 @@
 			"license": "ISC",
 			"group": "ISC",
 			"url": "https://github.com/tapjs/signal-exit"
-		},
-		{
-			"name": "sisteransi",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/terkelg/sisteransi"
 		},
 		{
 			"name": "sonic-boom",
@@ -4480,12 +4384,6 @@
 		},
 		{
 			"name": "strip-bom",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
-		},
-		{
-			"name": "strip-final-newline",
 			"license": "MIT",
 			"group": "MIT",
 			"url": null
@@ -4609,12 +4507,6 @@
 			"license": "MIT",
 			"group": "MIT",
 			"url": "https://github.com/kibertoad/toad-cache"
-		},
-		{
-			"name": "tr46",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/Sebmaster/tr46.js"
 		},
 		{
 			"name": "tree-kill",
@@ -4749,12 +4641,6 @@
 			"url": "https://undici.nodejs.org"
 		},
 		{
-			"name": "unplugin",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
-		},
-		{
 			"name": "unrs-resolver",
 			"license": "MIT",
 			"group": "MIT",
@@ -4797,12 +4683,6 @@
 			"url": "https://github.com/TooTallNate/util-deprecate"
 		},
 		{
-			"name": "uuid",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/uuidjs/uuid"
-		},
-		{
 			"name": "valibot",
 			"license": "MIT",
 			"group": "MIT",
@@ -4827,31 +4707,13 @@
 			"url": "https://vitest.dev"
 		},
 		{
-			"name": "webidl-conversions",
-			"license": "BSD-2-Clause",
-			"group": "BSD-2-Clause",
-			"url": null
-		},
-		{
-			"name": "webpack-sources",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/webpack/webpack-sources"
-		},
-		{
-			"name": "webpack-virtual-modules",
-			"license": "MIT",
-			"group": "MIT",
-			"url": "https://github.com/sysgears/webpack-virtual-modules"
+			"name": "web-vitals",
+			"license": "Apache-2.0",
+			"group": "Apache-2.0",
+			"url": "https://github.com/GoogleChrome/web-vitals"
 		},
 		{
 			"name": "whatwg-mimetype",
-			"license": "MIT",
-			"group": "MIT",
-			"url": null
-		},
-		{
-			"name": "whatwg-url",
 			"license": "MIT",
 			"group": "MIT",
 			"url": null

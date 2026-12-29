@@ -1,3 +1,5 @@
+import { DAY_MS, KST_OFFSET_MS } from "@sirubot/utils/kst";
+
 import type { CommitWeek } from "@/components/contributors/commit-heatmap-grid";
 import { parsePrTitle } from "@/lib/pull-timeline";
 
@@ -6,13 +8,12 @@ export const REPO = "mochiLabs/SiruBOT";
 export type ReleaseChannel = "main" | "beta";
 
 const DAY_SECONDS = 86400;
-const KST_OFFSET_SECONDS = 9 * 60 * 60;
 const WEEKS = 53;
 const MAX_PAGES = 20;
 
 // 주의 시작은 일요일이에요. 날짜는 KST로 나눠요.
 export function toCommitWeeks(dates: string[], now: Date): CommitWeek[] {
-  const dayOf = (time: number) => Math.floor((time / 1000 + KST_OFFSET_SECONDS) / DAY_SECONDS);
+  const dayOf = (time: number) => Math.floor((time + KST_OFFSET_MS) / DAY_MS);
   const today = dayOf(now.getTime());
   // 1970-01-01은 목요일이에요.
   const firstDay = today - ((today + 4) % 7) - (WEEKS - 1) * 7;

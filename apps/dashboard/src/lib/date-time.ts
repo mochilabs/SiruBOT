@@ -1,3 +1,5 @@
+import { KST_OFFSET_MS } from "@sirubot/utils/kst";
+
 export interface DateParts {
 	year: number;
 	month: number;
@@ -101,7 +103,7 @@ export function monthGrid(year: number, month: number): { date: DateParts; inMon
 }
 
 export function kstNow(minutesFromNow = 0, now: Date = new Date()): string {
-	const shifted = new Date(now.getTime() + 9 * 60 * 60_000 + minutesFromNow * 60_000);
+	const shifted = new Date(now.getTime() + KST_OFFSET_MS + minutesFromNow * 60_000);
 	return shifted.toISOString().slice(0, 16);
 }
 
