@@ -9,7 +9,7 @@ const stubLogger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(
 const container: Record<string, any> = { logger: { getSubLogger }, playbackReporter: { reportNodeEvent } };
 
 function makeHandler() {
-	const nodeManager = { on: vi.fn() };
+	const nodeManager = { on: vi.fn(), nodes: new Map() };
 	return new NodeHandler(container as never, nodeManager as never) as unknown as { [key: string]: any };
 }
 

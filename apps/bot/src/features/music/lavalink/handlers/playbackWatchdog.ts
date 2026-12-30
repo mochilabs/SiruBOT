@@ -10,7 +10,12 @@ import { buildServerTrack } from '../requester.ts';
 
 const TRANSITION_RECONCILE_MS = 800;
 
-export type ServerTrackProbe = { known: true; track: Track | null; paused: boolean } | { known: false };
+export type ServerTrackProbe = { known: true; track: Track | null; paused: boolean; idleCarrier?: boolean } | { known: false };
+
+/** Keeps a track the server started on its own, but takes over from the mixer's idle carrier. */
+export function clientStartOptions(probe: ServerTrackProbe | null): { noReplace: boolean } {
+	return { noReplace: !(probe?.known && probe.idleCarrier) };
+}
 
 export function syncPlayingFlagFromProbe(player: { playing: boolean }, probe: ServerTrackProbe): void {
 	if (probe.known && probe.track) player.playing = !probe.paused;
@@ -155,7 +160,14 @@ export class PlaybackWatchdog {
 	public async fetchServerTrack(player: CustomPlayer): Promise<ServerTrackProbe> {
 		try {
 			const serverPlayer = await player.node.fetchPlayer(String(player.guildId));
-			if (!serverPlayer || 'status' in serverPlayer || !serverPlayer.track) return { known: true, track: null, paused: false };
+			if (!serverPlayer || 'status' in serverPlayer || !serverPlayer.track) {
+				return {
+					known: true,
+					track: null,
+					paused: false,
+					idleCarrier: Boolean((serverPlayer as { idleCarrier?: true } | null)?.idleCarrier)
+				};
+			}
 			return {
 				known: true,
 				track: buildServerTrack(this.lavalinkManager, player, serverPlayer.track),
@@ -165,13 +177,6 @@ export class PlaybackWatchdog {
 			this.logger.debug(`[mixer] fetchPlayer failed (guild ${player.guildId}): ${error}`);
 			return { known: false };
 		}
-	}
-
-	/** Conservatively treat unknown server state as active so we don't issue a no-op play. */
-	private async isServerTrackActive(player: CustomPlayer): Promise<boolean> {
-		const probe = await this.fetchServerTrack(player);
-		syncPlayingFlagFromProbe(player, probe);
-		return probe.known ? probe.track !== null : true;
 	}
 
 	public armWatchdog(player: CustomPlayer, serverActiveObserved: number = 0): void {
@@ -185,9 +190,14 @@ export class PlaybackWatchdog {
 					.then(async () => {
 						if (player.transitionState.stopByCommand) return this.host.finishQueue(player);
 						// Cap active observations so repeated fetch failures still fall through to recovery.
-						if (serverActiveObserved < 4 && (await this.isServerTrackActive(player))) {
-							this.armWatchdog(player, serverActiveObserved + 1);
-							return;
+						const probe = serverActiveObserved < 4 ? await this.fetchServerTrack(player) : null;
+						if (probe) {
+							syncPlayingFlagFromProbe(player, probe);
+							// Conservatively treat unknown server state as active so we don't issue a no-op play.
+							if (!probe.known || probe.track !== null) {
+								this.armWatchdog(player, serverActiveObserved + 1);
+								return;
+							}
 						}
 						this.deps.mixerService.markUnmanaged(guildId);
 						if (player.queue.current) {
@@ -195,7 +205,7 @@ export class PlaybackWatchdog {
 								.clearNext(player)
 								.catch(() => null)
 								.then(() => this.deps.mixerService.primeForPlay(player).catch(() => null))
-								.then(() => player.play({ noReplace: true }))
+								.then(() => player.play(clientStartOptions(probe)))
 								.then(() => this.armWatchdogUnlessStarted(player));
 						}
 						if (player.queue.tracks.length > 0) {

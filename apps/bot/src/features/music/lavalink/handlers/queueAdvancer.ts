@@ -9,7 +9,14 @@ import { buildServerTrack, isTtsClip } from '../requester.ts';
 import { redactTtsStreamUrls } from '../../../../lib/ttsStreamUrl.ts';
 import { clearPlayerStateTracker, publishPlayerEnded, publishPlayerState } from '../playerStatePublisher.ts';
 import { CustomPlayer, destroyStoppedPlayer } from '../player/customPlayer.ts';
-import { isSameEncodedTrack, isSameTrack, normalizeTrackEncoded, syncPlayingFlagFromProbe, syncQueueToNowPlaying } from './playbackWatchdog.ts';
+import {
+	clientStartOptions,
+	isSameEncodedTrack,
+	isSameTrack,
+	normalizeTrackEncoded,
+	syncPlayingFlagFromProbe,
+	syncQueueToNowPlaying
+} from './playbackWatchdog.ts';
 import type { TrackTransitionHost } from './trackHandler.ts';
 import { clearMixerRuntime, handleMixerTrackEnd, sendOverride } from './mixerHandlers.ts';
 import { deletePanelNoticeLater } from '../panelNotice.ts';
@@ -332,7 +339,7 @@ export class QueueAdvancer {
 			await this.deps.mixerService.clearNext(player).catch(() => null);
 			// Send mixer filter before play() so Lavaplayer attaches it to the track's filter chain.
 			await this.deps.mixerService.primeForPlay(player);
-			await player.play({ noReplace: true });
+			await player.play(clientStartOptions(probe));
 			this.host.armWatchdogUnlessStarted(player);
 		} catch (error) {
 			if (this.clientAdvancePending.get(player.guildId)?.token === token) {

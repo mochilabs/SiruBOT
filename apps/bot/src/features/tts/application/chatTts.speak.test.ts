@@ -20,6 +20,7 @@ const deps = {
 	playback: { ensurePlayback: mocks.ensurePlayback, getOrCreatePlayer: vi.fn(), connectPlayer: vi.fn() },
 	settings: {
 		getTtsDuck: async () => 0.35,
+		getTtsVolume: async () => 100,
 		getTtsAnnounceMode: async () => 'sequential' as const,
 		getTtsSettings: async () => ({ enabled: true, enabledChannelIds: [], disabledChannelIds: [] })
 	},
@@ -84,7 +85,7 @@ describe('speakNow', () => {
 		const player = playerWith([], { info: { identifier: 'music-track' } });
 
 		await expect(service.speakNow(player as never, '안녕하세요', preset, options)).resolves.toEqual({ mode: 'overlay', voiceId: 'voice-a' });
-		expect(mocks.announce).toHaveBeenCalledWith(player, 'https://tts.example/clip', 0.35, 'sequential', 'both');
+		expect(mocks.announce).toHaveBeenCalledWith(player, 'https://tts.example/clip', 0.35, 'sequential', 'both', 1);
 	});
 
 	it('음악이 없으면 mixer announce(무음 캐리어)로 읽어요', async () => {
@@ -97,7 +98,7 @@ describe('speakNow', () => {
 		(player.queue as { add: unknown }).add = mocks.queueAdd;
 
 		await expect(service.speakNow(player as never, '안녕하세요', preset, options)).resolves.toEqual({ mode: 'solo', voiceId: 'voice-a' });
-		expect(mocks.announce).toHaveBeenCalledWith(player, 'https://tts.example/clip', 0.35, 'sequential', 'both');
+		expect(mocks.announce).toHaveBeenCalledWith(player, 'https://tts.example/clip', 0.35, 'sequential', 'both', 1);
 		expect(mocks.queueAdd).not.toHaveBeenCalled();
 	});
 

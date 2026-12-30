@@ -358,6 +358,19 @@ describe('startClientOwnedTrack race handling', () => {
 		expect(player.play).not.toHaveBeenCalled();
 	});
 
+	it('서버에 mixer 무음 캐리어만 있으면 캐리어를 밀어내고 다음 곡을 시작한다', async () => {
+		const { handler } = makeHandler();
+		resetSpies();
+		stubPlaybackContainer();
+		const player = transitionPlayer({ track: null, paused: false, idleCarrier: true });
+		player.queue.current = track('next-enc', 'id-next');
+
+		await handler.startClientOwnedTrack(player);
+
+		expect(player.play).toHaveBeenCalledExactlyOnceWith({ noReplace: false });
+		handler.cleanup();
+	});
+
 	it('정지 명령 뒤에는 클라 전이로 곡을 시작하지 않는다', async () => {
 		const { handler } = makeHandler();
 		const player = transitionPlayer({ track: null, paused: false });
@@ -1085,6 +1098,18 @@ describe('watchdog 복구 루프', () => {
 		expect(mixer.clearNext).toHaveBeenCalledWith(player);
 		expect(mixer.primeForPlay).toHaveBeenCalledWith(player);
 		expect(player.play).toHaveBeenCalledWith({ noReplace: true });
+	});
+
+	it('서버에 mixer 무음 캐리어만 있으면 캐리어를 밀어내고 복구한다', async () => {
+		const { handler } = makeTrackedHandler();
+		const player = fullPlayer();
+		player.queue.current = track('c-enc', 'id-c');
+		player.node.fetchPlayer = vi.fn(async () => ({ track: null, paused: false, idleCarrier: true }));
+
+		handler.armWatchdog(player);
+		await vi.advanceTimersByTimeAsync(5_000);
+
+		expect(player.play).toHaveBeenCalledWith({ noReplace: false });
 	});
 
 	it('정지 명령 뒤에 남은 타이머는 곡을 되살리지 않고 종료로 확정한다', async () => {
