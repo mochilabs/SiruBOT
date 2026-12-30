@@ -1,4 +1,4 @@
-import { ChannelType, type Client, type Guild, PermissionFlagsBits, type GuildBasedChannel } from 'discord.js';
+import { ChannelType, type Client, type Guild, type GuildMember, PermissionFlagsBits, type GuildBasedChannel } from 'discord.js';
 
 export type GuildChannelProblem = 'missing' | 'wrong-guild' | 'not-text' | 'no-view' | 'no-send';
 
@@ -38,16 +38,20 @@ export async function checkSendableGuildChannel(client: Client, guildId: string,
 	return null;
 }
 
-export async function fetchGuildMembersChunked(guild: Guild, userIds: readonly string[], chunkSize = 100): Promise<void> {
+export async function fetchGuildMembersChunked(guild: Guild, userIds: readonly string[], chunkSize = 100): Promise<Map<string, GuildMember>> {
+	const found = new Map<string, GuildMember>();
 	const missing: string[] = [];
 	const seen = new Set<string>();
 	for (const id of userIds) {
-		if (!seen.has(id) && !guild.members.cache.has(id)) {
-			seen.add(id);
-			missing.push(id);
-		}
+		if (seen.has(id)) continue;
+		seen.add(id);
+		const cached = guild.members.cache.get(id);
+		if (cached) found.set(id, cached);
+		else missing.push(id);
 	}
 	for (let i = 0; i < missing.length; i += chunkSize) {
-		await guild.members.fetch({ user: missing.slice(i, i + chunkSize) });
+		const fetched = await guild.members.fetch({ user: missing.slice(i, i + chunkSize) });
+		for (const [id, member] of fetched) found.set(id, member);
 	}
+	return found;
 }
