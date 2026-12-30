@@ -139,7 +139,7 @@ describe('ttsPanelView', () => {
 				lang: 'ja'
 			})
 		).join('\n');
-		expect(text).toContain('ずんだもん (voicevox) / **위치**, 가운데\n-# VOICEVOX:ずんだもん');
+		expect(text).toContain('ずんだもん (voicevox)\n-# VOICEVOX:ずんだもん\n**위치**: 가운데');
 		expect(text).not.toContain('감정');
 	});
 

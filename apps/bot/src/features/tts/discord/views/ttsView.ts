@@ -142,10 +142,11 @@ export function ttsPanelView({ preset, voices, canMakeVoice, serviceReady, lang,
 	const lines = [
 		`### ${emoji('speech')} 채팅 읽어주기 설정`,
 		'시루와 같은 음성 채널에 있으면 내 채팅을 읽어줘요.',
-		`**내 채팅 읽어주기**, ${onOff(preset.enabled)}`,
-		`**목소리**, ${voiceLabel(preset, voices)} / **위치**, ${channelLabel(preset.channel)}`,
+		`**내 채팅 읽어주기**: ${onOff(preset.enabled)}`,
+		`**목소리**: ${voiceLabel(preset, voices)}`,
 		selectedCredit ? `-# ${truncateText(selectedCredit, 120)}` : null,
-		`**이 채널에서 읽어주기**, ${onOff(channelActive)}`,
+		`**위치**: ${channelLabel(preset.channel)}`,
+		`**이 채널에서 읽어주기**: ${onOff(channelActive)}`,
 		`-# ${channelHint(preset, channelActive, canManageServer)}`,
 		serviceReady ? null : '-# 채팅 읽어주기를 아직 쓸 수 없어요. 봇 운영자에게 문의해 주세요.'
 	];
@@ -209,7 +210,7 @@ export function ttsServerView({ channelId, channelActive, alerts, from, backId, 
 		feedback,
 		`### ${emoji('speech')} 서버 읽어주기 설정`,
 		`이 채널(<#${channelId}>)에서 읽어주기: ${onOff(channelActive)}`,
-		TTS_ALERTS.map((alert) => `${ALERT_LABELS[alert].label}: ${onOff(alerts[alert])}`).join(', ')
+		...TTS_ALERTS.map((alert) => `${ALERT_LABELS[alert].label}: ${onOff(alerts[alert])}`)
 	];
 	return createContainer()
 		.addTextDisplayComponents((text) => text.setContent(lines.filter(Boolean).join('\n')))

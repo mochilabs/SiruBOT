@@ -53,9 +53,10 @@ const mainText: ScreenText = (guild, ctx) => {
 	const disabled = BOT_MODULES.filter((m) => isModuleDisabled(guild.disabledModules, m.id)).map((m) => m.label);
 	return [
 		`### ${emoji('tools')} 서버 설정`,
-		`${emoji('status_on')} **켜짐**, ${list(true)}`,
-		`${emoji('status_off')} **꺼짐**, ${list(false)}`,
-		`${emoji('ticket')} 티켓 패널 ${channelOr(ctx.ticketPanelChannelId, '없음')}, ${emoji('mask')} 역할 패널 ${ctx.rolePanelCount ?? 0}개`,
+		`${emoji('status_on')} **켜짐**: ${list(true)}`,
+		`${emoji('status_off')} **꺼짐**: ${list(false)}`,
+		`${emoji('ticket')} 티켓 패널: ${channelOr(ctx.ticketPanelChannelId, '없음')}`,
+		`${emoji('mask')} 역할 패널: ${ctx.rolePanelCount ?? 0}개`,
 		`${emoji('dashboard')} 이 서버에서 쓰는 기능: ${disabled.length > 0 ? `${disabled.join(', ')} 빼고 모두` : '모두'}`
 	];
 };
@@ -67,7 +68,9 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 		back: true,
 		text: (guild) => [
 			`### ${emoji('music_note')} 음악, 재생`,
-			`컨트롤러: ${onOff(guild.enableController)}, 자동재생: ${onOff(guild.related)}, ${repeatStatus(guild.repeat)}`,
+			`컨트롤러: ${onOff(guild.enableController)}`,
+			`자동재생: ${onOff(guild.related)}`,
+			repeatStatus(guild.repeat),
 			canUsePanelLyrics(guild) ? `고정 패널 실시간 가사: ${onOff(guild.panelLyrics)}` : null
 		]
 	},
@@ -79,8 +82,10 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 			const overlap = mode === 'crossfade' ? ` (${Number((guild.crossfadeMs / 1000).toFixed(1))}초)` : '';
 			return [
 				`### ${emoji('spectrum')} 음악, 곡 전환과 오디오`,
-				`곡 전환: ${TRANSITION_STATUS_LABELS[mode]}${overlap}, 음성 안내: ${ANNOUNCE_MODE_LABELS[normalizeAnnounceMode(guild.ttsAnnounceMode)]}`,
-				`무음 스킵: ${onOff(guild.silenceSkip)}, 볼륨 정규화: ${onOff(guild.normalizationEnabled)}`
+				`곡 전환: ${TRANSITION_STATUS_LABELS[mode]}${overlap}`,
+				`음성 안내: ${ANNOUNCE_MODE_LABELS[normalizeAnnounceMode(guild.ttsAnnounceMode)]}`,
+				`무음 스킵: ${onOff(guild.silenceSkip)}`,
+				`볼륨 정규화: ${onOff(guild.normalizationEnabled)}`
 			];
 		}
 	},
@@ -108,7 +113,8 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 		back: true,
 		text: (guild) => [
 			`### ${emoji('scroll')} 채널 설정`,
-			`고정 패널 채널: ${channelOr(guild.panelChannelId)}, 기본 음성 채널: ${channelOr(guild.voiceChannelId)}`,
+			`고정 패널 채널: ${channelOr(guild.panelChannelId)}`,
+			`기본 음성 채널: ${channelOr(guild.voiceChannelId)}`,
 			`고정 패널에 글을 쓰면: ${guild.panelInputMode === 'select' ? '검색 결과 5개 중에서 고르기' : '첫 결과를 바로 재생'}`
 		]
 	},
@@ -119,7 +125,7 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 			`### ${emoji('volume_up')} 임시 음성 채널`,
 			`${channelOr(guild.jtcEnabled ? guild.jtcMarkerChannelId : null, '입장용 채널')}에 들어가면 내 방을 만들어 줘요.`,
 			guild.jtcEnabled
-				? `임시 음성: 켜짐, 인원: ${guild.jtcUserLimit === 0 ? '무제한' : `${guild.jtcUserLimit}명`}, 방 이름: \`${guild.jtcTemplate}\``
+				? `임시 음성: 켜짐\n인원: ${guild.jtcUserLimit === 0 ? '무제한' : `${guild.jtcUserLimit}명`}\n방 이름: \`${guild.jtcTemplate}\``
 				: '임시 음성: 꺼짐',
 			guild.jtcMarkerChannelId || guild.jtcEnabled ? null : '-# 카테고리를 먼저 골라 주세요. 입장용 채널을 만들어 줘요.'
 		]
@@ -144,7 +150,7 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 			return [
 				`### ${emoji('sparkle')} 채팅 유틸과 카운팅`,
 				ctx.channelId ? `이 채널(<#${ctx.channelId}>)에서 쓰는 도구예요.` : null,
-				CHAT_TOOLS.map((tool) => `${CHAT_TOOL_LABELS[tool]}: ${onOff(chatToolEnabledIn(guild, tool, ctx.channelId))}`).join(', '),
+				...CHAT_TOOLS.map((tool) => `${CHAT_TOOL_LABELS[tool]}: ${onOff(chatToolEnabledIn(guild, tool, ctx.channelId))}`),
 				`카운팅: ${counting}`
 			];
 		}
@@ -160,7 +166,8 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 				`### ${emoji('link')} 임베드 복구`,
 				'링크 미리보기가 안 나오는 사이트를 대신 보여줘요.',
 				`복구하는 사이트: ${sites.join(', ') || '없음'}`,
-				`번역: ${translate}, 원본 임베드 숨김: ${onOff(guild.embedFixSuppressOriginal)}`
+				`번역: ${translate}`,
+				`원본 임베드 숨김: ${onOff(guild.embedFixSuppressOriginal)}`
 			];
 		}
 	}
