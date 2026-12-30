@@ -1,10 +1,10 @@
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { findBuiltinEqPreset } from '@sirubot/utils/audioFilters';
-import { MessageFlags, type StringSelectMenuInteraction } from 'discord.js';
-import { filterPresetOwnerId, filterView } from '../views/filter.ts';
+import type { StringSelectMenuInteraction } from 'discord.js';
 import { filterId } from '../customIds.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
+import { showFilters } from '../utils/filterScreens.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
 
 export default class FilterInteractionHandler extends InteractionHandler {
@@ -44,17 +44,11 @@ export default class FilterInteractionHandler extends InteractionHandler {
 		const { filters } = this.container;
 		const state =
 			action === 'select'
-				? await filters.setToggles(actor, interaction.values)
+				? await filters.setMenuToggles(actor, interaction.values)
 				: isUserPreset
 					? await filters.applyUserEqPreset(actor, value)
 					: await filters.applyBuiltinEqPreset(actor, value);
 
-		const ownerId = filterPresetOwnerId(interaction.message);
-		await interaction.editReply({
-			components: [
-				filterView({ state, presetOwner: ownerId ? { userId: ownerId, presets: await filters.listUserEqPresets(ownerId) } : undefined })
-			],
-			flags: [MessageFlags.IsComponentsV2]
-		});
+		await showFilters(interaction, state);
 	}
 }

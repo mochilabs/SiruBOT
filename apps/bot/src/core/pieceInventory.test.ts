@@ -82,6 +82,8 @@ const EXPECTED_PIECES: string[] = [
 	'interaction-handlers:settingsModal',
 	'interaction-handlers:songSearchButton',
 	'interaction-handlers:songSearchForm',
+	'interaction-handlers:spatialButton',
+	'interaction-handlers:spatialSelectMenu',
 	'interaction-handlers:ticketButton',
 	'interaction-handlers:ticketMembers',
 	'interaction-handlers:ticketSettings',

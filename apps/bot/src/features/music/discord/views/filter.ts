@@ -1,10 +1,12 @@
-import { filterId } from '../customIds.ts';
+import { filterId, spatialId } from '../customIds.ts';
 import { addSeparator, createContainer, emoji, type AppEmojiFallbackKey } from '@sirubot/utils';
 import {
+	BOT_FILTER_TOGGLES,
 	BUILTIN_EQ_PRESETS,
 	FILTER_TOGGLES,
 	isFilterStateEmpty,
 	isFlatEq,
+	SPATIAL_SOUNDS,
 	type FilterToggle,
 	type PlayerFilterState,
 	type UserEqPreset
@@ -30,8 +32,13 @@ function eqLabel(state: PlayerFilterState): string | null {
 	return isFlatEq(state.eq) ? null : `${emoji('spectrum')} EQ 사용자 지정`;
 }
 
+function spatialLabel({ spatial }: PlayerFilterState): string | null {
+	if (!spatial?.enabled) return null;
+	return `${emoji('headphone')} 공간 음향 ${SPATIAL_SOUNDS.find((sound) => sound.id === spatial.sound)?.label}`;
+}
+
 export function describeFilterState(state: PlayerFilterState): string | null {
-	const labels = [...state.toggles.map(toggleLabel), eqLabel(state)].filter((label): label is string => label !== null);
+	const labels = [...state.toggles.map(toggleLabel), eqLabel(state), spatialLabel(state)].filter((label): label is string => label !== null);
 	return labels.length > 0 ? labels.join(', ') : null;
 }
 
@@ -60,9 +67,9 @@ export function filterView({ state, presetOwner }: { state: PlayerFilterState; p
 		.setCustomId(filterId.encode('select'))
 		.setPlaceholder('효과를 골라요')
 		.setMinValues(0)
-		.setMaxValues(FILTER_TOGGLES.length)
+		.setMaxValues(BOT_FILTER_TOGGLES.length)
 		.addOptions(
-			FILTER_TOGGLES.map((toggle) => ({
+			BOT_FILTER_TOGGLES.map((toggle) => ({
 				label: toggle.label,
 				value: toggle.name,
 				emoji: filterToggleEmoji(toggle.name),
@@ -89,14 +96,19 @@ export function filterView({ state, presetOwner }: { state: PlayerFilterState; p
 		]);
 	containerComponent.addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(eqMenu));
 
-	if (isFilterStateEmpty(state)) return containerComponent;
-
-	const resetButton = new ButtonBuilder()
-		.setCustomId(filterId.encode('reset'))
-		.setLabel('필터 초기화')
-		.setEmoji(emoji('repeat'))
-		.setStyle(ButtonStyle.Secondary);
-	containerComponent.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(resetButton));
+	const buttons = new ActionRowBuilder<ButtonBuilder>().addComponents(
+		new ButtonBuilder().setCustomId(spatialId.encode('open')).setLabel('공간 음향').setEmoji(emoji('headphone')).setStyle(ButtonStyle.Secondary)
+	);
+	if (!isFilterStateEmpty(state)) {
+		buttons.addComponents(
+			new ButtonBuilder()
+				.setCustomId(filterId.encode('reset'))
+				.setLabel('필터 초기화')
+				.setEmoji(emoji('repeat'))
+				.setStyle(ButtonStyle.Secondary)
+		);
+	}
+	containerComponent.addActionRowComponents(buttons);
 
 	return containerComponent;
 }

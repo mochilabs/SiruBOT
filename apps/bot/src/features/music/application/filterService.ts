@@ -4,10 +4,13 @@ import {
 	EQ_PRESET_MAX_PER_USER,
 	normalizeEq,
 	normalizeToggles,
+	BOT_FILTER_TOGGLES,
+	DEFAULT_SPATIAL_AUDIO,
 	emptyFilterState,
 	findBuiltinEqPreset,
 	type FilterToggle,
 	type PlayerFilterState,
+	type SpatialAudioState,
 	type UserEqPreset
 } from '@sirubot/utils/audioFilters';
 import { emoji } from '@sirubot/utils';
@@ -23,6 +26,7 @@ export interface FilterServiceDeps<P extends FilterPlayerPort> {
 	access: MusicAccess;
 	getPlayer(guildId: string): P | undefined;
 	applyFilters(player: P, state: PlayerFilterState): Promise<void>;
+	applySpatial(player: P, spatial: SpatialAudioState): Promise<void>;
 	onApplied?(player: P): void;
 	db: Pick<PrismaClient, 'user' | 'userEqPreset' | '$transaction'>;
 }
@@ -30,6 +34,8 @@ export interface FilterServiceDeps<P extends FilterPlayerPort> {
 export interface FilterService {
 	getState(guildId: string): PlayerFilterState | null;
 	setToggles(actor: Actor, toggles: readonly string[]): Promise<PlayerFilterState>;
+	/** Sets the effects the bot's menu offers and keeps the ones only the dashboard can turn on. */
+	setMenuToggles(actor: Actor, toggles: readonly string[]): Promise<PlayerFilterState>;
 	toggle(actor: Actor, toggle: FilterToggle): Promise<{ state: PlayerFilterState; enabled: boolean }>;
 	setEq(actor: Actor, bands: readonly number[]): Promise<PlayerFilterState>;
 	applyBuiltinEqPreset(actor: Actor, presetId: string): Promise<PlayerFilterState>;
@@ -37,13 +43,14 @@ export interface FilterService {
 	listUserEqPresets(userId: string): Promise<UserEqPreset[]>;
 	saveUserEqPreset(actor: Actor, input: { id?: string; name: string; bands: readonly number[] }): Promise<UserEqPreset>;
 	deleteUserEqPreset(actor: Actor, presetId: string): Promise<void>;
+	setSpatial(actor: Actor, change: Partial<SpatialAudioState>): Promise<PlayerFilterState>;
 	reset(actor: Actor): Promise<PlayerFilterState>;
 }
 
 const UNKNOWN_EQ_PRESET = () => `${emoji('error')} 알 수 없는 이퀄라이저 프리셋이에요.`;
 
 export function createFilterService<P extends FilterPlayerPort>(deps: FilterServiceDeps<P>): FilterService {
-	const { access, getPlayer, applyFilters, db } = deps;
+	const { access, getPlayer, applyFilters, applySpatial, db } = deps;
 	// Per-guild chain so two quick edits reach Lavalink in the order they were made.
 	const applyChains = new Map<string, Promise<unknown>>();
 
@@ -60,8 +67,13 @@ export function createFilterService<P extends FilterPlayerPort>(deps: FilterServ
 		await access.authorize(actor);
 		const player = requirePlayer(actor.guildId);
 		const run = async (): Promise<PlayerFilterState> => {
-			const state = await next(player.filterState);
-			await applyFilters(player, state);
+			const current = player.filterState;
+			const state = await next(current);
+			if (state.spatial !== current.spatial && (state.spatial?.enabled || current.spatial?.enabled)) {
+				await applySpatial(player, state.spatial ?? { ...current.spatial!, enabled: false });
+				player.filterState = { ...current, spatial: state.spatial };
+			}
+			if (state.toggles !== current.toggles || state.eq !== current.eq) await applyFilters(player, state);
 			player.filterState = state;
 			deps.onApplied?.(player);
 			return state;
@@ -135,6 +147,13 @@ export function createFilterService<P extends FilterPlayerPort>(deps: FilterServ
 			return update(actor, (current) => ({ ...current, toggles: normalizeToggles(toggles) }));
 		},
 
+		setMenuToggles(actor, toggles) {
+			return update(actor, (current) => {
+				const hidden = current.toggles.filter((name) => !BOT_FILTER_TOGGLES.some((toggle) => toggle.name === name));
+				return { ...current, toggles: normalizeToggles([...hidden, ...toggles]) };
+			});
+		},
+
 		async toggle(actor, toggle) {
 			let enabled = false;
 			const state = await update(actor, (current) => {
@@ -174,6 +193,9 @@ export function createFilterService<P extends FilterPlayerPort>(deps: FilterServ
 		listUserEqPresets,
 		saveUserEqPreset,
 		deleteUserEqPreset,
+		setSpatial(actor, change) {
+			return update(actor, (current) => ({ ...current, spatial: { ...DEFAULT_SPATIAL_AUDIO, ...current.spatial, ...change } }));
+		},
 		reset(actor) {
 			return update(actor, () => emptyFilterState());
 		}

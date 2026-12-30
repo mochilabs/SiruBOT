@@ -41,6 +41,7 @@ function harness(options: { player?: FilterPlayerPort | null; denied?: AppError;
 		access: { authorize },
 		getPlayer: () => player ?? undefined,
 		applyFilters,
+		applySpatial: vi.fn(async () => undefined),
 		db: {
 			user: { upsert: userUpsert } as never,
 			userEqPreset: presetDelegate as never,
