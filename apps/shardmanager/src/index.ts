@@ -54,7 +54,7 @@ async function main() {
 		process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 		await shardManager.start();
-		await shardManager.getNotifier().managerStarted(shardCount, env.SHARDS_PER_PROCESS);
+		shardManager.getNotifier().managerStarted(shardCount);
 	} catch (error) {
 		logger.fatal('Failed to start Shard manager:', error);
 		process.exit(1);

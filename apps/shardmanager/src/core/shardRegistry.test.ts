@@ -6,8 +6,7 @@ import type { DiscordNotifier } from '../utils/discordNotifier.ts';
 
 function createNotifierStub() {
 	return {
-		allShardsReady: vi.fn<(shardCount: number) => Promise<void>>().mockResolvedValue(undefined),
-		shardHeartbeatTimeout: vi.fn<(wsId: string, shardIds: number[], hostname?: string) => Promise<void>>().mockResolvedValue(undefined)
+		shardHeartbeatTimeout: vi.fn<(wsId: string, shardIds: number[], hostname?: string) => void>()
 	};
 }
 
@@ -273,49 +272,6 @@ describe('ShardRegistry', () => {
 			expect(registry.allocateShardIds()).toBeNull();
 			vi.advanceTimersByTime(1);
 			expect(registry.allocateShardIds()).toEqual(shardIds);
-		});
-	});
-
-	describe('checkAllShardsReady edge transition', () => {
-		it('notifies once when the last process becomes ready', () => {
-			const registry = makeRegistry(4, 2);
-			const first = registry.allocateShardIds()!;
-			registerProcess(registry, 'ws-a', first);
-			const second = registry.allocateShardIds()!;
-			registerProcess(registry, 'ws-b', second);
-
-			registry.updateStatus('ws-a', 'ready');
-			expect(notifier.allShardsReady).not.toHaveBeenCalled();
-
-			registry.updateStatus('ws-b', 'ready');
-			expect(notifier.allShardsReady).toHaveBeenCalledTimes(1);
-			expect(notifier.allShardsReady).toHaveBeenCalledWith(4);
-		});
-
-		it('does not re-notify while all shards stay ready', () => {
-			const registry = makeRegistry(2, 2);
-			const shardIds = registry.allocateShardIds()!;
-			registerProcess(registry, 'ws-a', shardIds);
-
-			registry.updateStatus('ws-a', 'ready');
-			registry.updateStatus('ws-a', 'ready');
-
-			expect(notifier.allShardsReady).toHaveBeenCalledTimes(1);
-		});
-
-		it('re-notifies after a full not-ready to ready cycle', () => {
-			const registry = makeRegistry(2, 2);
-			const shardIds = registry.allocateShardIds()!;
-			registerProcess(registry, 'ws-a', shardIds);
-
-			registry.updateStatus('ws-a', 'ready');
-			expect(notifier.allShardsReady).toHaveBeenCalledTimes(1);
-
-			registry.updateStatus('ws-a', 'connecting');
-			expect(notifier.allShardsReady).toHaveBeenCalledTimes(1);
-
-			registry.updateStatus('ws-a', 'ready');
-			expect(notifier.allShardsReady).toHaveBeenCalledTimes(2);
 		});
 	});
 });

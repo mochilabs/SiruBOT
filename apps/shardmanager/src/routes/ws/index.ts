@@ -101,7 +101,7 @@ export default async function routes(fastify: FastifyInstance) {
 			if (info && released) {
 				if (voluntary) void ledger?.release(info.instanceId, released);
 				logger.info(`[${wsId}] Released shards: [${released.join(', ')}]`);
-				notifier.shardDisconnected(wsId, released, info.hostname);
+				notifier.shardDisconnected(wsId, released, info.hostname, voluntary);
 			}
 		});
 
@@ -151,7 +151,7 @@ export default async function routes(fastify: FastifyInstance) {
 
 			send(socket, { op: WsOp.IDENTIFY_ACK, payload: { shardIds, shardCount: registry.getShardCount() } });
 
-			notifier.shardConnected(wsId, shardIds, payload.hostname);
+			notifier.shardConnected(wsId, shardIds, payload.hostname, isReidentify);
 
 			logger.info(
 				`[${wsId}] Identified with shards [${shardIds.join(', ')}] / ${registry.getShardCount()}${payload.hostname ? ` (host: ${payload.hostname})` : ''}`
@@ -169,11 +169,8 @@ export default async function routes(fastify: FastifyInstance) {
 		}
 
 		function handleShardStatus(payload: ShardStatusPayload) {
-			registry.updateStatus(wsId, payload.status, payload.shardIds);
-			if (payload.status !== 'ready') return;
-
-			const info = registry.getProcess(wsId);
-			if (info) notifier.shardReady(wsId, info.shardIds, info.hostname);
+			const changed = registry.updateStatus(wsId, payload.status, payload.shardIds);
+			if (payload.status === 'ready') notifier.shardReady(wsId, changed);
 		}
 	});
 }
