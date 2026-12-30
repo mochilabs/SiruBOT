@@ -13,6 +13,8 @@ export interface MixerStateResponse {
 	normalizationEnabled?: boolean;
 	adaptiveTransitionsSupported?: boolean;
 	silenceEnabled?: boolean;
+	/** Missing on mixer versions without spatial audio. */
+	spatialEnabled?: boolean;
 	silenceThresholdDb?: number;
 	tailConfirmMs?: number;
 	nextTrimMs?: [number, number] | null;

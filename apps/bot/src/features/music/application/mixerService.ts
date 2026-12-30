@@ -23,6 +23,7 @@ import {
 	type MixerStateResponse,
 	type OverrideRequestOptions
 } from '../lavalink/mixerProtocol.ts';
+import { SPATIAL_LEVELS, type SpatialAudioState } from '@sirubot/utils/audioFilters';
 import type { MixerSettings } from '../../../services/guildSettings/types.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import type { PlayerNotifier } from '../lavalink/player/playerNotifier.ts';
@@ -35,10 +36,15 @@ interface MixerSettingsPatch {
 	crossfade?: { enabled?: boolean; durationMs?: number; mode?: 'simple' | 'automix' };
 	normalization?: { enabled?: boolean };
 	silenceSkip?: { enabled?: boolean };
+	spatial?: { enabled: boolean; intensity: number; hrtf: string };
 }
 
 function clampCrossfadeMs(ms: number): number {
 	return Math.min(MAX_CROSSFADE_MS, Math.max(MIN_CROSSFADE_MS, ms));
+}
+
+function spatialPatch({ enabled, sound, level }: SpatialAudioState): NonNullable<MixerSettingsPatch['spatial']> {
+	return { enabled, intensity: SPATIAL_LEVELS.find(({ id }) => id === level)!.intensity, hrtf: sound };
 }
 
 function crossfadePatch(
@@ -454,6 +460,29 @@ export class MixerService {
 		return (await this.patchSettings(player, { silenceSkip: { enabled } })) as MixerStateResponse;
 	}
 
+	public async supportsSpatial(player: Player): Promise<boolean> {
+		return typeof (await this.getState(player)).spatialEnabled === 'boolean';
+	}
+
+	public async setSpatial(player: Player, spatial: SpatialAudioState): Promise<void> {
+		await this.ensureMixerFilter(player);
+		await this.patchSpatial(player, spatial);
+	}
+
+	private async patchSpatial(player: Player, spatial: SpatialAudioState): Promise<void> {
+		const state = (await this.patchSettings(player, { spatial: spatialPatch(spatial) })) as MixerStateResponse | null;
+		if (state?.spatialEnabled !== spatial.enabled) throw new MixerRequestError(501, 'mixer spatial audio is not supported by this node');
+	}
+
+	// Sent apart from the other settings: a node without spatial audio may refuse the whole request.
+	private async restoreSpatial(player: Player): Promise<void> {
+		const spatial = (player as CustomPlayer).filterState?.spatial;
+		if (!spatial?.enabled) return;
+		await this.patchSpatial(player, spatial).catch((error) => {
+			this.deps.logger.warn(`[mixer] 공간 음향을 다시 적용하지 못했어요 (guild ${player.guildId}): ${error}`);
+		});
+	}
+
 	public async reapplyMixerFilter(player: Player): Promise<void> {
 		this.filterReady.delete(String(player.guildId));
 		await this.ensureMixerFilter(player).catch((error) => {
@@ -484,7 +513,9 @@ export class MixerService {
 			this.deps.logger.warn(
 				`[mixer] 노드가 PATCH /mixer를 지원하지 않아요. mixer 플러그인을 1.0.0 이상으로 올려 주세요 (guild ${player.guildId})`
 			);
+			return;
 		}
+		await this.restoreSpatial(player);
 	}
 
 	public async ensureMixerFilter(player: Player): Promise<void> {

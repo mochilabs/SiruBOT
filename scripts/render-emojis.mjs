@@ -117,14 +117,29 @@ const FIXED_ACCENT = {
   status_wait: "#e8a317",
   status_error: "#f23f43",
   status_off: OFF_GRAY,
+  spatial_l0: OFF_GRAY,
+  spatial_r0: OFF_GRAY,
 };
 
 const path = (d, attrs = "") => `<path d="${d}" ${attrs}/>`;
 const dot = (accent) => `<circle cx="12" cy="12" r="8" fill="${accent}" stroke="none"/>`;
 
+// 머리 양쪽으로 퍼지는 물결이에요. 머리에서 가까운 쪽부터 lit개를 켜고 나머지는 회색으로 둬요.
+const spatialWaves = (side, lit) => (accent) =>
+  [[6.5, 46], [13, 38], [19.5, 30]].map(([r, degrees], index) => {
+    const angle = (degrees * Math.PI) / 180;
+    const x = (side === "l" ? 23 - r * Math.cos(angle) : 1 + r * Math.cos(angle)).toFixed(2);
+    const y = r * Math.sin(angle);
+    return path(
+      `M${x} ${(12 - y).toFixed(2)}A${r} ${r} 0 0 ${side === "l" ? 0 : 1} ${x} ${(12 + y).toFixed(2)}`,
+      `stroke="${index < lit ? accent : OFF_GRAY}" stroke-width="2.3"`,
+    );
+  });
+
 // lucide에 맞는 아이콘이 없어서 직접 그린 이모지예요. 같은 24칸 격자와 선 굵기를 써요.
 // 상태 표시는 색을 구분하기 어려워도 알 수 있게 모양도 서로 달라요.
 const DRAWN_ICONS = {
+  ...Object.fromEntries(["l", "r"].flatMap((side) => [0, 1, 2, 3].map((lit) => [`spatial_${side}${lit}`, spatialWaves(side, lit)]))),
   ticket: () => [
     path("M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"),
     path("M14.2 8.9v1M14.2 14.1v1"),

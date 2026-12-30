@@ -9,6 +9,9 @@ export const FILTER_TOGGLES = [
 	{ name: 'karaoke', label: '노래방', description: '보컬 제거' }
 ] as const;
 
+/** 8D is offered on the dashboard only. */
+export const BOT_FILTER_TOGGLES = FILTER_TOGGLES.filter((toggle) => toggle.name !== '8d');
+
 export type FilterToggle = (typeof FILTER_TOGGLES)[number]['name'];
 
 export const FILTER_TOGGLE_NAMES: readonly FilterToggle[] = FILTER_TOGGLES.map((toggle) => toggle.name);
@@ -128,11 +131,48 @@ export type EqPresetRef = {
 	modified: boolean;
 };
 
+// `id` is the HRTF name the mixer plugin accepts. The first sound is the default.
+export const SPATIAL_SOUNDS = [
+	{ id: 'natural', label: '내추럴', description: '원래 음색을 살리면서 악기를 넓게 펼쳐요' },
+	{ id: 'vivid', label: '비비드', description: '내추럴보다 더 넓고 고음이 밝아요' },
+	{ id: 'aura', label: '아우라', description: '원음은 그대로 두고 높이감과 울림을 더해요' },
+	{ id: 'lounge', label: '라운지', description: '조용한 감상실에서 스피커로 듣는 느낌이에요' },
+	{ id: 'room', label: '룸', description: '울림이 있는 방에서 스피커로 듣는 느낌이에요' },
+	{ id: 'direct', label: '다이렉트', description: '방 울림 없이 또렷해요' },
+	{ id: 'compact', label: '컴팩트', description: '방 울림 없이 또렷해요. 다이렉트가 귀에 안 맞을 때 좋아요' }
+] as const;
+export const SPATIAL_SOUND_IDS = SPATIAL_SOUNDS.map((sound) => sound.id);
+export type SpatialSoundId = (typeof SPATIAL_SOUNDS)[number]['id'];
+
+export const SPATIAL_LEVELS = [
+	{ id: 'weak', label: '약하게', intensity: 0.4 },
+	{ id: 'normal', label: '보통', intensity: 0.7 },
+	{ id: 'strong', label: '강하게', intensity: 1 }
+] as const;
+export const SPATIAL_LEVEL_IDS = SPATIAL_LEVELS.map((level) => level.id);
+export type SpatialLevelId = (typeof SPATIAL_LEVELS)[number]['id'];
+
+const spatialAudioSchema = z.object({
+	enabled: z.boolean(),
+	sound: z.enum(SPATIAL_SOUND_IDS),
+	level: z.enum(SPATIAL_LEVEL_IDS)
+});
+/** Keeps the last sound and level while it is off, so turning it on again brings them back. */
+export type SpatialAudioState = z.infer<typeof spatialAudioSchema>;
+
+export const DEFAULT_SPATIAL_AUDIO: SpatialAudioState = { enabled: false, sound: 'natural', level: 'normal' };
+
+export function parseSpatialAudio(value: unknown): SpatialAudioState | undefined {
+	return spatialAudioSchema.safeParse(value).data;
+}
+
 export type PlayerFilterState = {
 	toggles: FilterToggle[];
 	/** 10 values in dB, one per `EQ_BAND_FREQUENCIES_HZ`. */
 	eq: number[];
 	eqPreset: EqPresetRef | null;
+	/** Missing until someone uses it. The mixer plugin applies it, not Lavalink's filters. */
+	spatial?: SpatialAudioState;
 };
 
 export function emptyFilterState(): PlayerFilterState {
@@ -140,5 +180,5 @@ export function emptyFilterState(): PlayerFilterState {
 }
 
 export function isFilterStateEmpty(state: PlayerFilterState): boolean {
-	return state.toggles.length === 0 && isFlatEq(state.eq);
+	return state.toggles.length === 0 && isFlatEq(state.eq) && !state.spatial?.enabled;
 }

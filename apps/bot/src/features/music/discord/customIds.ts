@@ -1,3 +1,4 @@
+import { SPATIAL_LEVEL_IDS, SPATIAL_SOUND_IDS } from '@sirubot/utils/audioFilters';
 import { REPEAT_MODES } from '@sirubot/utils/guildSettingsContract';
 import { defineCustomId, field } from '../../../lib/customId.ts';
 
@@ -70,6 +71,20 @@ export const filterId = defineCustomId({
 	namespace: 'filter',
 	version: 1,
 	actions: { select: {}, eq: {}, userEq: { owner: field.snowflake() }, reset: {} }
+});
+
+export const spatialId = defineCustomId({
+	namespace: 'spatial',
+	version: 1,
+	actions: {
+		open: {},
+		back: {},
+		on: {},
+		off: {},
+		sound: {},
+		pick: { sound: field.oneOf(SPATIAL_SOUND_IDS) },
+		level: { level: field.oneOf(SPATIAL_LEVEL_IDS) }
+	}
 });
 
 export const settingsId = defineCustomId({

@@ -28,6 +28,7 @@ import {
 	addedTrackId,
 	controllerId,
 	filterId,
+	spatialId,
 	libraryId,
 	panelId,
 	playlistAddId,
@@ -196,12 +197,12 @@ describe('audio custom id round trips', () => {
 	afterEach(() => setConfigForTesting(null));
 
 	it('filter view ids are claimed by exactly the matching handler', () => {
-		const rendered = ids(filterView({ state: { toggles: ['8d'], eq: new Array(10).fill(0), eqPreset: null } }).toJSON());
-		expect(rendered.map((id) => filterId.decode(id)?.action)).toEqual(['select', 'eq', 'reset']);
+		const rendered = ids(filterView({ state: { toggles: ['karaoke'], eq: new Array(10).fill(0), eqPreset: null } }).toJSON());
+		expect(rendered.map((id) => filterId.decode(id)?.action ?? spatialId.decode(id)?.action)).toEqual(['select', 'eq', 'open', 'reset']);
 		const button = new FilterButtonHandler(ctx, ctx);
 		const select = new FilterSelectMenuHandler(ctx, ctx);
-		expect(rendered.map((id) => claims(button as never, id))).toEqual([false, false, true]);
-		expect(rendered.map((id) => claims(select as never, id))).toEqual([true, true, false]);
+		expect(rendered.map((id) => claims(button as never, id))).toEqual([false, false, false, true]);
+		expect(rendered.map((id) => claims(select as never, id))).toEqual([true, true, false, false]);
 		expect(claims(button as never, 'filter:reset')).toBe(false);
 	});
 
@@ -211,7 +212,7 @@ describe('audio custom id round trips', () => {
 			state: { toggles: [], eq: new Array(10).fill(0), eqPreset: { kind: 'user', id: presets[0]!.id, name: '내 베이스', modified: false } },
 			presetOwner: { userId: '123456789012345678', presets }
 		}).toJSON();
-		expect(ids(view).map((id) => filterId.decode(id))).toEqual([{ action: 'select' }, { action: 'userEq', owner: '123456789012345678' }]);
+		expect(ids(view).map((id) => filterId.decode(id))).toEqual([{ action: 'select' }, { action: 'userEq', owner: '123456789012345678' }, null]);
 		const values = [...JSON.stringify(view).matchAll(/"value":"([^"]+)"/g)].map((match) => match[1]);
 		expect(values.slice(-2)).toEqual(['live', presets[0]!.id]);
 		const select = new FilterSelectMenuHandler(ctx, ctx);

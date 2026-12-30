@@ -1,5 +1,12 @@
 import type { Guild, Prisma } from '@sirubot/prisma';
-import { EQ_BAND_FREQUENCIES_HZ, FILTER_TOGGLES, isFlatEq, type PlayerFilterState } from '@sirubot/utils/audioFilters';
+import {
+	EQ_BAND_FREQUENCIES_HZ,
+	FILTER_TOGGLES,
+	isFlatEq,
+	SPATIAL_LEVELS,
+	SPATIAL_SOUNDS,
+	type PlayerFilterState
+} from '@sirubot/utils/audioFilters';
 import { readChannelToggle, resolveChannelToggle, type ChannelToggleFeature } from '@sirubot/utils/guildSettingsContract';
 import { TRANSITION_STATUS_LABELS, transitionMode } from '@sirubot/utils/mixerTransition';
 import { getBotModule, sanitizeDisabledModules } from '@sirubot/utils/modules';
@@ -39,6 +46,13 @@ function eqName({ eq, eqPreset }: PlayerFilterState): string | null {
 	return eqPreset.modified ? `${name} (수정함)` : name;
 }
 
+function spatialName({ spatial }: PlayerFilterState): string | null {
+	if (!spatial?.enabled) return null;
+	const sound = SPATIAL_SOUNDS.find(({ id }) => id === spatial.sound)?.label;
+	const level = SPATIAL_LEVELS.find(({ id }) => id === spatial.level)?.label;
+	return `${sound}, ${level}`;
+}
+
 const eqBands = (eq: readonly number[]) => (isFlatEq(eq) ? null : eq.map((db, index) => `${EQ_BAND_FREQUENCIES_HZ[index]}Hz ${db}dB`).join(', '));
 
 export function playbackSection(player: DebugPlayer | undefined): DebugSection {
@@ -57,6 +71,7 @@ export function playbackSection(player: DebugPlayer | undefined): DebugSection {
 		필터: listOrNull(FILTER_TOGGLES.filter(({ name }) => filterState.toggles.includes(name)).map(({ label }) => label)),
 		이퀄라이저: eqName(filterState),
 		'이퀄라이저 값': eqBands(filterState.eq),
+		'공간 음향': spatialName(filterState),
 		노드: `${player.node.id}, ${player.node.connected ? '연결됨' : '끊김'}`,
 		'음성 연결': player.connected ?? null,
 		'음성 핑': `디스코드 ${player.ping.ws}ms, 노드 ${player.ping.lavalink}ms`,

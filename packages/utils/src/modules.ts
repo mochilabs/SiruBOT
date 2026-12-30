@@ -46,6 +46,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 		componentNamespaces: [
 			'controller',
 			'filter',
+			'spatial',
 			'search',
 			'library',
 			'playlist-add',

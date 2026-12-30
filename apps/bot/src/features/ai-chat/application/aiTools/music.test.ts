@@ -173,7 +173,7 @@ describe('music_filter ai tool (필터 서비스 위임 계약)', () => {
 		await expect(filterTool.execute({}, ctx)).rejects.toThrow('필터나 EQ 프리셋을 지정해 주세요.');
 
 		filters.toggle.mockRejectedValue(new AppError('forbidden', 'DJ 역할을 가지고 있거나 혼자일 때만', { ephemeral: true }));
-		await expect(filterTool.execute({ preset: '8d' }, ctx)).rejects.toThrow('DJ 역할을 가지고 있거나');
+		await expect(filterTool.execute({ preset: 'karaoke' }, ctx)).rejects.toThrow('DJ 역할을 가지고 있거나');
 	});
 });
 

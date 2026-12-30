@@ -4,6 +4,7 @@ import {
 	eqToLavalinkBands,
 	lavalinkBandsToEq,
 	normalizeToggles,
+	parseSpatialAudio,
 	type FilterToggle,
 	type PlayerFilterState
 } from '@sirubot/utils/audioFilters';
@@ -65,9 +66,11 @@ export function readFilterState(filterManager: FilterManager): PlayerFilterState
 /** Prefers the state saved with the session; sessions saved before it existed fall back to `readFilterState`. */
 export function restoreFilterState(filterManager: FilterManager, saved: PlayerFilterState | undefined): PlayerFilterState {
 	if (!saved || !Array.isArray(saved.toggles) || !Array.isArray(saved.eq)) return readFilterState(filterManager);
+	const spatial = parseSpatialAudio(saved.spatial);
 	return {
 		toggles: normalizeToggles(saved.toggles),
 		eq: normalizeEq(saved.eq),
-		eqPreset: saved.eqPreset ?? null
+		eqPreset: saved.eqPreset ?? null,
+		...(spatial ? { spatial } : {})
 	};
 }

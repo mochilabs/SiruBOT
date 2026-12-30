@@ -1,9 +1,9 @@
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
-import { MessageFlags, type ButtonInteraction } from 'discord.js';
-import { filterPresetOwnerId, filterView } from '../views/filter.ts';
+import type { ButtonInteraction } from 'discord.js';
 import { filterId } from '../customIds.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
+import { showFilters } from '../utils/filterScreens.ts';
 import { guardPlayerAccess } from '../utils/interactionGuards.ts';
 
 export default class FilterInteractionHandler extends InteractionHandler {
@@ -27,14 +27,6 @@ export default class FilterInteractionHandler extends InteractionHandler {
 		});
 		if (!player) return;
 
-		const { filters } = this.container;
-		const state = await filters.reset(actorFromMember(interaction.member));
-		const ownerId = filterPresetOwnerId(interaction.message);
-		await interaction.editReply({
-			components: [
-				filterView({ state, presetOwner: ownerId ? { userId: ownerId, presets: await filters.listUserEqPresets(ownerId) } : undefined })
-			],
-			flags: [MessageFlags.IsComponentsV2]
-		});
+		await showFilters(interaction, await this.container.filters.reset(actorFromMember(interaction.member)));
 	}
 }

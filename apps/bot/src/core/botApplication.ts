@@ -750,6 +750,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			access: createMusicAccess(this.musicAccessDeps()),
 			getPlayer: (guildId) => container.audio.getPlayer(guildId),
 			applyFilters: (player, state) => applyFilterState(player, state),
+			applySpatial: (player, spatial) => container.mixerService.setSpatial(player, spatial),
 			onApplied: (player) => {
 				container.playerNotifier.updateFilterIndicator(player);
 				publishPlayerState(container.lavalink, player, { immediate: true, source: 'filters' });
