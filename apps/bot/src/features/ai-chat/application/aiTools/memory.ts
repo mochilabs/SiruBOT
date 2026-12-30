@@ -41,7 +41,7 @@ export function createMemoryTools(deps: Pick<AiToolDeps, 'aiMemory'>): AiTool[] 
 		name: 'memory_forget',
 		effect: 'memory',
 		needsConfirm: () => true,
-		summarize: (args) => `기억과 최근 대화에서 삭제: ${inlineValue(args.match)}`,
+		summarize: (args) => `기억과 최근 대화에서 지우기: ${inlineValue(args.match)}`,
 		description:
 			'장기 기억 파일(MEMORY.md)의 항목과, 같은 문구가 나온 최근 대화와 요약을 삭제해요. 사용자가 "그건 틀렸어 / 잊어 / 지워"라고 했을 때 쓰세요. ' +
 			'파일에 적힌 항목 텍스트 일부를 match로 넘기세요. 너무 짧으면 다른 기억까지 지워지니 그 항목에만 있는 문구를 고르세요.',

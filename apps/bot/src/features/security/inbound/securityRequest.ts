@@ -41,7 +41,7 @@ export function createSecurityResponder(): RedisBinding {
 		{
 			errorMessage: (_request, error) =>
 				discordApiErrorText(error, {
-					permission: '시루봇 권한이 모자라요. 서버 설정에서 봇 역할 권한을 확인해 주세요.',
+					permission: '시루 권한이 모자라요. 서버 설정에서 시루 역할의 권한을 확인해 주세요.',
 					fallback: '보안 설정을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.'
 				})
 		}

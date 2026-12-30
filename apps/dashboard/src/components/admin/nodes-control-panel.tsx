@@ -102,7 +102,7 @@ export function NodesAndControlPanel() {
 						icon={RadioTower}
 						size="sm"
 						title="등록된 Lavalink 노드가 없어요."
-						description="봇이 아직 오디오 노드를 초기화하지 않았거나 응답하지 않았어요."
+						description="시루가 아직 오디오 노드를 초기화하지 않았거나 응답하지 않았어요."
 					/>
 				) : (
 					<ul className="divide-y divide-border-subtle">

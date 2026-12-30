@@ -101,17 +101,17 @@ export function useGuildAssets(guildId: string): UseGuildAssetsResult {
 		async (id: string): Promise<boolean> => {
 			try {
 				const res = await fetch(`${guildUrl}/${id}`, { method: "DELETE" });
-				if (!res.ok) throw await toApiError(res, "이미지를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.");
+				if (!res.ok) throw await toApiError(res, "이미지를 지우지 못했어요. 잠시 후 다시 시도해 주세요.");
 				const data = (await res.json()) as Partial<DeleteAssetResponse>;
 				await mutate();
-				toast.success("이미지를 삭제했어요.");
+				toast.success("이미지를 지웠어요.");
 				const referencedBy = data.referencedBy ?? [];
 				if (referencedBy.length > 0) {
 					toast.warning(`이 이미지를 쓰는 명령어: ${referencedBy.join(", ")}`, "기존 이미지 주소가 만료되므로 새 이미지를 지정해 주세요.");
 				}
 				return true;
 			} catch (error) {
-				notifyApiError(error, "이미지를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.");
+				notifyApiError(error, "이미지를 지우지 못했어요. 잠시 후 다시 시도해 주세요.");
 				return false;
 			}
 		},

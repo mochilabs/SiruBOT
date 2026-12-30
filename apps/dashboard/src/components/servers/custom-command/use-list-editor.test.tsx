@@ -14,7 +14,7 @@ function Harness({ items, onChange }: { items: readonly string[]; onChange: (nex
       <button onClick={() => moveItem(0, 1)}>첫 행 아래로</button>
       <button onClick={() => moveItem(2, -1)}>끝 행 위로</button>
       <button onClick={() => updateItem(1, "B")}>수정</button>
-      <button onClick={() => removeItem(0)}>삭제</button>
+      <button onClick={() => removeItem(0)}>지우기</button>
       <output data-testid="keys">{keys.join(",")}</output>
     </div>
   );

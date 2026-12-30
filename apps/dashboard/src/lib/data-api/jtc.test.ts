@@ -10,7 +10,7 @@ beforeEach(() => {
 });
 
 describe("requestJtcSetup", () => {
-	it("성공한 마커 채널 ID를 실어 200으로 돌려줘요", async () => {
+	it("성공한 입장용 채널 ID를 실어 200으로 돌려줘요", async () => {
 		vi.mocked(forwardDataApiPost).mockResolvedValue({ ok: true, data: { ok: true, markerChannelId: "marker-1" } });
 		await expect(requestJtcSetup("guild-1", "user-1", "category-1")).resolves.toEqual({
 			ok: true,
@@ -36,11 +36,11 @@ describe("requestJtcSetup", () => {
 	});
 
 	it("봇이 거절하면 status·한국어 안내를 그대로 옮겨요", async () => {
-		vi.mocked(forwardDataApiPost).mockResolvedValue({ ok: false, status: 403, message: "마커 채널을 만들 권한이 없어요." });
+		vi.mocked(forwardDataApiPost).mockResolvedValue({ ok: false, status: 403, message: "입장용 채널을 만들 권한이 없어요." });
 		await expect(requestJtcSetup("g", "u", "c")).resolves.toEqual({
 			ok: false,
 			markerChannelId: null,
-			error: "마커 채널을 만들 권한이 없어요.",
+			error: "입장용 채널을 만들 권한이 없어요.",
 			status: 403,
 		});
 	});

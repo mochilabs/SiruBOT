@@ -254,7 +254,7 @@ export function EmbedFixSettings({ guildId }: { guildId: string }) {
 							)}
 							<SettingsToggleRow
 								title="원본 임베드 숨기기"
-								description="고친 임베드를 보여줄 때 원본 메시지의 미리보기를 숨겨요. 봇에게 메시지 관리 권한이 있어야 해요."
+								description="고친 임베드를 보여줄 때 원본 메시지의 미리보기를 숨겨요. 시루에게 메시지 관리 권한이 있어야 해요."
 								control={<InstantSwitch binding={suppressToggle} aria-label="원본 임베드 숨기기" />}
 							/>
 						</FeatureSection>

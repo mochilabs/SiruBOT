@@ -90,7 +90,7 @@ export function useSocialAlerts(guildId: string, enabled = true) {
 		const res = await fetch(`${guildUrl}/${subscriptionId}`, {
 			method: "DELETE",
 		});
-		if (!res.ok) return failure(res, "알림 구독을 삭제하지 못했어요.");
+		if (!res.ok) return failure(res, "알림 구독을 지우지 못했어요.");
 		const current = data?.subscriptions ?? [];
 		await mutate(
 			{ subscriptions: current.filter((item) => item.id !== subscriptionId) },

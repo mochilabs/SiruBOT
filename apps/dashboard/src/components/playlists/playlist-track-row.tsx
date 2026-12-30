@@ -184,7 +184,7 @@ export function PlaylistTrackRow({
               </DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onClick={() => onRemove(track.position, track.title)}>
                 <Trash2 size={14} />
-                트랙 삭제
+                곡 빼기
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

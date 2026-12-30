@@ -86,7 +86,7 @@ export const PATCH = createGuildApiHandler({
     const result = await postDataApi<DataApiOk>("/v1/internal/bot-profile/set", patchBody);
     if (result?.ok !== true) {
       return NextResponse.json(
-        { error: "봇에 저장 요청을 전달하지 못했어요. 잠시 후 다시 시도해 주세요." },
+        { error: "시루에게 저장 요청을 전달하지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 502 },
       );
     }

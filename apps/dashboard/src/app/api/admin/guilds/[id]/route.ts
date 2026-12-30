@@ -179,7 +179,7 @@ export const DELETE = createGuildApiHandler({
 		if (!result.ok) {
 			console.error(`Failed to delete guild data (guild ${guildId}): ${result.status} ${result.message ?? ""}`);
 			return NextResponse.json(
-				{ error: result.message ?? "서버 데이터를 삭제하지 못했어요." },
+				{ error: result.message ?? "서버 데이터를 지우지 못했어요." },
 				{ status: result.status >= 500 ? 502 : result.status },
 			);
 		}

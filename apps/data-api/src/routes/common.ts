@@ -51,7 +51,7 @@ export function replyBotRelayFailure(
 	if (reason === 'timeout') {
 		return reply.code(502).send({
 			error: 'bot_timeout',
-			message: '봇이 응답하지 않았어요. 봇이 이 서버에 없거나 아직 연결되지 않았을 수 있어요. 잠시 후 다시 시도해 주세요.'
+			message: '시루가 응답하지 않았어요. 시루가 이 서버에 없거나 아직 연결되지 않았을 수 있어요. 잠시 후 다시 시도해 주세요.'
 		});
 	}
 	return reply.code(400).send({

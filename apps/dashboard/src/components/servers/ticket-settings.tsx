@@ -166,7 +166,7 @@ export function TicketSettings({ guildId }: { guildId: string }) {
 							)}
 						</Field>
 
-						<Field label="로그 채널" description="티켓이 종료될 때 마감 사유와 요약 내역을 남길 채널을 선택해요.">
+						<Field label="로그 채널" description="티켓을 닫을 때 이유와 요약을 남길 채널을 골라요.">
 							{channelsError ? (
 								<ChannelListError error={channelsError} onRetry={reloadChannels} />
 							) : (

@@ -52,7 +52,7 @@ describe('fetchWeather', () => {
 		stubFetch(null);
 		await expect(fetchWeather('없는지명')).rejects.toMatchObject({
 			identifier: 'weather_location_not_found',
-			message: '해당 위치를 찾을 수 없어요. 다른 이름으로 다시 시도해 주세요.'
+			message: '그 위치를 찾을 수 없어요. 다른 이름으로 다시 시도해 주세요.'
 		});
 	});
 

@@ -69,7 +69,7 @@ export default class QueueFormsHandler extends InteractionHandler {
 			.replace(/^#|번째?$/g, '');
 		const position = Number(typed);
 		if (!/^\d+$/.test(typed) || position < 1 || position > total) {
-			throw new AppError('invalid_input', `${emoji('error')} **1**부터 **${total}**까지 숫자로 써 주세요.`, { ephemeral: true });
+			throw new AppError('invalid_input', `${emoji('error')} **1**부터 **${total}**까지 숫자로 입력해 주세요.`, { ephemeral: true });
 		}
 		await interaction.deferUpdate();
 		await moveQueuedTrack(interaction, player, token, position);

@@ -77,7 +77,7 @@ const FAILED: Record<SecurityAction, string> = {
 	ban: '차단하지 못했어요.'
 };
 
-const NEVER_ASKS = '시루봇은 비밀번호나 QR 코드를 묻지 않아요';
+const NEVER_ASKS = '시루는 비밀번호나 QR 코드를 묻지 않아요';
 
 const button = (id: string, label: string, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
 const buttonRow = (...buttons: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
@@ -106,7 +106,7 @@ function alertView(alert: SecurityAlert): ContainerBuilder {
 	const { action, punished, incidentId } = alert;
 	const created = SnowflakeUtil.timestampFrom(alert.userId);
 	const fixed = [
-		...(punished ? [] : [`${emoji('error')} **${FAILED[action]}** 시루봇 권한과 역할 순서를 확인해 주세요.`]),
+		...(punished ? [] : [`${emoji('error')} **${FAILED[action]}** 시루 권한과 역할 순서를 확인해 주세요.`]),
 		...(alert.kind === 'trap' && created < Date.now() - OLD_ACCOUNT_MS ? ['-# 만든 지 오래된 계정이에요. 해킹됐을 수 있어요'] : []),
 		`-# <t:${Math.floor(Date.now() / 1000)}:f>`
 	];
@@ -191,7 +191,7 @@ export const securityMessages: SecurityMessagePort & VerificationMessagePort = {
 const defuse = (content: string): string => escapeText(content.replace(/https?:\/\//gi, '')).replace(/\.(?=[a-z]{2,})/gi, '[.]');
 
 export function evidenceView(evidence: readonly Evidence[]): ContainerBuilder {
-	if (evidence.length === 0) return notice(`${emoji('scroll')} 보여드릴 글이 없어요.`);
+	if (evidence.length === 0) return notice(`${emoji('scroll')} 볼 수 있는 글이 없어요.`);
 	const lines = [...new Set(evidence.map(({ content }) => content.replace(/\s+/g, ' ').trim()))];
 	const shown = lines.slice(0, EVIDENCE_LINES).map((line) => `> ${defuse(truncateText(line, EVIDENCE_LINE_LENGTH))}`);
 	const hidden = evidence.length - shown.length;
@@ -199,7 +199,7 @@ export function evidenceView(evidence: readonly Evidence[]): ContainerBuilder {
 		[
 			`### ${emoji('scroll')} 지운 글 ${evidence.length}개`,
 			...shown,
-			`-# ${hidden > 0 ? `같거나 남은 글 ${hidden}개는 줄였어요. ` : ''}지운 글은 ${SECURITY_EVIDENCE_DAYS}일 뒤에 사라져요`
+			`-# ${hidden > 0 ? `겹치거나 더 있는 글 ${hidden}개는 뺐어요. ` : ''}지운 글은 ${SECURITY_EVIDENCE_DAYS}일 뒤에 사라져요`
 		].join('\n')
 	);
 }

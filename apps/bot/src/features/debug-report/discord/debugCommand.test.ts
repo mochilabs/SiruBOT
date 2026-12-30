@@ -142,7 +142,7 @@ describe('디버그 코드 명령', () => {
 
 	it('스레드에서는 부모 채널의 설정을 읽어요', async () => {
 		await run(interactionIn());
-		expect(collected.sections['낭독 설정']!['낭독']).toMatch(/^이 채널 꺼짐, 서버 기본 켜짐/);
+		expect(collected.sections['읽어주기 설정']!['읽어주기']).toMatch(/^이 채널 꺼짐, 서버 기본 켜짐/);
 	});
 
 	it('DB가 끊겨도 재생과 연결 정보는 담아요', async () => {

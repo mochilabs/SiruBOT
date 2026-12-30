@@ -69,7 +69,7 @@ function bodyText(options: WelcomeViewOptions): string {
 		`### ${emoji('music_note')} 시루를 초대해 주셔서 고마워요!`,
 		BOT_TAGLINE,
 		'',
-		'**무엇을 하려고 추가하셨나요?** 여러 개 골라도 돼요.'
+		'**무엇을 하려고 추가했나요?** 여러 개 골라도 돼요.'
 	];
 	if (options.supportServerUrl) lines.push('', `-# 문의는 [지원 서버](${options.supportServerUrl})로 남겨 주세요.`);
 	return lines.join('\n');

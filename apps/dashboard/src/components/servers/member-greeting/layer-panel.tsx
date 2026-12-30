@@ -106,8 +106,8 @@ export function LayerPanel({ layers, selectedIds, saving, onSelect, onToggleHidd
 							variant="ghost"
 							size="icon-sm"
 							icon={<Trash2 size={14} />}
-							aria-label="레이어 삭제"
-							title="삭제"
+							aria-label="레이어 지우기"
+							title="지우기"
 							onClick={() => onRemove(layer.id)}
 							disabled={saving}
 						/>

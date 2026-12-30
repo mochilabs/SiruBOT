@@ -89,7 +89,7 @@ export function buildChannelOptions(
     options.push(
       channels === null
         ? { value: id, label: `${id} (${UNKNOWN_NAME})` }
-        : { value: id, label: `${id} (삭제된 채널)`, group: "삭제된 채널" },
+        : { value: id, label: `${id} (지워진 채널)`, group: "지워진 채널" },
     );
   }
 
@@ -123,7 +123,7 @@ export function buildRoleOptions(
 
   for (const id of selectedIds) {
     if (options.some((option) => option.value === id)) continue;
-    options.push({ value: id, label: `${id} (${roles === null ? UNKNOWN_NAME : "삭제된 역할"})` });
+    options.push({ value: id, label: `${id} (${roles === null ? UNKNOWN_NAME : "지워진 역할"})` });
   }
 
   return noneLabel ? [{ value: "", label: noneLabel }, ...options] : options;

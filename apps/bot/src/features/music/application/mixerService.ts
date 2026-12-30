@@ -263,7 +263,7 @@ export class MixerService {
 			const target = uid === undefined ? userTracks[position - 1] : userTracks.find((track) => getTrackUid(track) === uid);
 			if (!target) {
 				if (uid !== undefined) throw new AppError('conflict', QUEUE_CHANGED_MESSAGE, { ephemeral: true });
-				throw new AppError('not_found', '해당 번호의 곡이 대기열에 없어요.', { ephemeral: true });
+				throw new AppError('not_found', '그 곡은 이제 대기열에 없어요. 목록을 확인하고 다시 시도해 주세요.', { ephemeral: true });
 			}
 			await removeStaleRelatedTracks(this.deps.lavalink, player);
 			const rawIndex = player.queue.tracks.indexOf(target);

@@ -9,10 +9,10 @@ const DISCORD_MAX_WEBHOOKS = 220001;
 
 function toKoreanError(error: unknown): string {
 	if (error instanceof DiscordAPIError && error.code === DISCORD_MAX_WEBHOOKS) {
-		return '이 채널의 웹훅 한도(10개)가 가득 찼어요. 사용하지 않는 웹훅을 삭제한 뒤 다시 시도해 주세요.';
+		return '이 채널의 웹훅 한도(10개)가 가득 찼어요. 사용하지 않는 웹훅을 지운 뒤 다시 시도해 주세요.';
 	}
 	return discordApiErrorText(error, {
-		permission: '봇에 웹훅 생성 권한이 없어요. 서버 설정에서 봇 역할의 웹훅 관리 권한을 확인해 주세요.',
+		permission: '웹훅을 만들 권한이 없어요. 서버 설정에서 시루 역할의 웹훅 관리 권한을 켜 주세요.',
 		fallback: '웹훅을 만들지 못했어요. 잠시 후 다시 시도해 주세요.'
 	});
 }

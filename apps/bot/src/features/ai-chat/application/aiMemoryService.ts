@@ -189,7 +189,7 @@ export class AiMemoryService {
 			const row = await userMemoryStore.read(asStoreDb(tx), userId);
 			if (row?.unreadable) {
 				this.deps.logger.error(`[aiMemory] 기억을 복호하지 못해 쓰기를 거부했어요. DATA_ENCRYPTION_KEY를 확인해 주세요 (user ${userId})`);
-				throw new AppError('unavailable', '저장된 기억을 읽지 못해서 바꾸지 않았어요. 봇 관리자에게 알려 주세요.');
+				throw new AppError('unavailable', '저장된 기억을 읽지 못해서 바꾸지 않았어요. 봇 운영자에게 알려 주세요.');
 			}
 			const { patch, result } = change(row);
 			if (patch) await userMemoryStore.write(asStoreDb(tx), userId, patch);

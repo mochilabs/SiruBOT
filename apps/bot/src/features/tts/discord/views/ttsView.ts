@@ -130,33 +130,36 @@ const button = (customId: string, label: string, style = ButtonStyle.Secondary) 
 function channelHint(preset: TtsUserPreset, channelActive: boolean, canManageServer: boolean): string {
 	if (!channelActive) {
 		return canManageServer
-			? '이 채널은 낭독이 꺼져 있어서 지금은 읽지 않아요. 서버 낭독 설정에서 켤 수 있어요.'
-			: '이 채널은 낭독이 꺼져 있어서 지금은 읽지 않아요. 서버 관리자가 켤 수 있어요.';
+			? '이 채널은 읽어주기가 꺼져 있어서 지금은 읽지 않아요. 서버 읽어주기 설정에서 켤 수 있어요.'
+			: '이 채널은 읽어주기가 꺼져 있어서 지금은 읽지 않아요. 서버 관리자가 켤 수 있어요.';
 	}
-	return preset.enabled ? '시루와 같은 음성 채널에 있으면 내 메시지를 읽어요.' : '내 메시지를 읽게 하려면 낭독 켜기를 눌러 주세요.';
+	return preset.enabled ? '이 설정은 나에게만 적용돼요.' : '내 메시지를 읽게 하려면 읽어주기 켜기를 눌러 주세요.';
 }
 
 export function ttsPanelView({ preset, voices, canMakeVoice, serviceReady, lang, channelActive, canManageServer }: TtsPanelProps): ContainerBuilder {
 	const panelLang = normalizePanelLang(lang);
 	const selectedCredit = preset.voice === null ? null : (voices.find((voice) => voice.id === preset.voice)?.credit ?? null);
 	const lines = [
-		`### ${emoji('speech')} 채팅 TTS 설정`,
-		'서버 채팅에서 내가 쓴 메시지를 음성으로 읽어 드려요. 이 설정은 나에게만 적용돼요.',
-		`${emoji(preset.enabled ? 'status_on' : 'status_off')} **낭독**, ${onOff(preset.enabled)}`,
-		`**음성**, ${voiceLabel(preset, voices)} / **위치**, ${channelLabel(preset.channel)}`,
+		`### ${emoji('speech')} 채팅 읽어주기 설정`,
+		'시루와 같은 음성 채널에 있으면 내 채팅을 읽어줘요.',
+		`**내 채팅 읽어주기**: ${onOff(preset.enabled)}`,
+		`**목소리**: ${voiceLabel(preset, voices)}`,
 		selectedCredit ? `-# ${truncateText(selectedCredit, 120)}` : null,
-		`**현재 채널**, 낭독 ${onOff(channelActive)}`,
+		`**위치**: ${channelLabel(preset.channel)}`,
+		`**이 채널에서 읽어주기**: ${onOff(channelActive)}`,
 		`-# ${channelHint(preset, channelActive, canManageServer)}`,
-		serviceReady ? null : '-# 봇의 TTS 서비스가 아직 준비되지 않았어요. 관리자가 설정 중이에요.'
+		serviceReady ? null : '-# 채팅 읽어주기를 아직 쓸 수 없어요. 봇 운영자에게 문의해 주세요.'
 	];
 
-	const actions = [button(ttsId.encode('toggle', { lang: panelLang }), preset.enabled ? '낭독 끄기' : '낭독 켜기').setStyle(ButtonStyle.Secondary)];
+	const actions = [
+		button(ttsId.encode('toggle', { lang: panelLang }), preset.enabled ? '읽어주기 끄기' : '읽어주기 켜기').setStyle(ButtonStyle.Secondary)
+	];
 	if (preset.voice !== null || preset.channel !== 'both') {
 		actions.push(button(ttsId.encode('reset', { lang: panelLang }), '기본값으로 되돌리기').setEmoji(emoji('repeat')));
 	}
 	if (canMakeVoice) actions.push(button(voiceLabId.encode('list'), '목소리 만들기', ButtonStyle.Primary).setEmoji(emoji('mic')));
 	actions.push(button(ttsId.encode('dictionary'), '발음 사전').setEmoji(emoji('clipboard')));
-	if (canManageServer) actions.push(button(ttsId.encode('server'), '서버 낭독 설정').setEmoji(emoji('tools')));
+	if (canManageServer) actions.push(button(ttsId.encode('server'), '서버 읽어주기 설정').setEmoji(emoji('tools')));
 
 	return createContainer()
 		.addTextDisplayComponents((text) => text.setContent(lines.filter((line) => line !== null).join('\n')))
@@ -170,7 +173,7 @@ export function ttsPanelView({ preset, voices, canMakeVoice, serviceReady, lang,
 			row(
 				new StringSelectMenuBuilder()
 					.setCustomId(ttsId.encode('voice', { lang: panelLang }))
-					.setPlaceholder('낭독할 음성을 골라요')
+					.setPlaceholder('읽어 줄 목소리를 골라요')
 					.addOptions(buildVoiceOptions(preset, voices))
 			),
 			row(
@@ -189,7 +192,7 @@ export type TtsAlert = (typeof TTS_ALERTS)[number];
 const ALERT_LABELS: Record<TtsAlert, { label: string; description: string }> = {
 	join: { label: '입장 알림', description: '음성 채널에 누가 들어오면 이름을 읽어요' },
 	leave: { label: '퇴장 알림', description: '음성 채널에서 누가 나가면 이름을 읽어요' },
-	autoJoin: { label: '자동 입장', description: '낭독을 켠 사람이 채팅하면 시루가 음성 채널에 들어와요' }
+	autoJoin: { label: '자동 입장', description: '읽어주기를 켠 사람이 채팅하면 시루가 음성 채널에 들어와요' }
 };
 
 export interface TtsServerViewProps {
@@ -205,9 +208,9 @@ export interface TtsServerViewProps {
 export function ttsServerView({ channelId, channelActive, alerts, from, backId, feedback }: TtsServerViewProps): ContainerBuilder {
 	const lines = [
 		feedback,
-		`### ${emoji('speech')} 서버 낭독 설정`,
-		`${emoji(channelActive ? 'status_on' : 'status_off')} 이 채널(<#${channelId}>) 낭독: ${onOff(channelActive)}`,
-		TTS_ALERTS.map((alert) => `${ALERT_LABELS[alert].label}: ${onOff(alerts[alert])}`).join(', ')
+		`### ${emoji('speech')} 서버 읽어주기 설정`,
+		`이 채널(<#${channelId}>)에서 읽어주기: ${onOff(channelActive)}`,
+		...TTS_ALERTS.map((alert) => `${ALERT_LABELS[alert].label}: ${onOff(alerts[alert])}`)
 	];
 	return createContainer()
 		.addTextDisplayComponents((text) => text.setContent(lines.filter(Boolean).join('\n')))
@@ -221,7 +224,7 @@ export function ttsServerView({ channelId, channelActive, alerts, from, backId, 
 					.addOptions(TTS_ALERTS.map((alert) => ({ ...ALERT_LABELS[alert], value: alert, default: alerts[alert] })))
 			),
 			row(
-				button(ttsId.encode('serverChannel', { from }), channelActive ? '이 채널 낭독 끄기' : '이 채널 낭독 켜기')
+				button(ttsId.encode('serverChannel', { from }), channelActive ? '이 채널에서 읽어주기 끄기' : '이 채널에서 읽어주기 켜기')
 					.setEmoji(emoji(channelActive ? 'volume_muted' : 'volume_up'))
 					.setStyle(ButtonStyle.Secondary),
 				button(backId, from === 'settings' ? '설정으로' : '내 목소리로')

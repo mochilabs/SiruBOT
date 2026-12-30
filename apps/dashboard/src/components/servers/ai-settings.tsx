@@ -46,7 +46,7 @@ export async function putAiPolicy(url: string, body: Partial<AiForm>, onUnauthor
 
 async function deleteAiHistory(url: string): Promise<void> {
   const res = await fetch(url, { method: "DELETE" });
-  if (!res.ok) throw await toApiError(res, "기록을 삭제하지 못했어요.");
+  if (!res.ok) throw await toApiError(res, "기록을 지우지 못했어요.");
 }
 
 function AiSettingsPanel({ guildId }: { guildId: string }) {
@@ -99,9 +99,9 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
       .then(
         () => {
           void mutate((prev) => (prev ? { ...prev, historyCount: 0 } : prev), { revalidate: false });
-          toast.success("이 서버의 AI 대화 기록을 삭제했어요.");
+          toast.success("이 서버의 AI 대화 기록을 지웠어요.");
         },
-        (err: unknown) => notifyApiError(err, "기록을 삭제하지 못했어요."),
+        (err: unknown) => notifyApiError(err, "기록을 지우지 못했어요."),
       )
       .finally(() => setDeleting(false));
   };
@@ -134,10 +134,10 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
     >
       {() => (
         <div className="flex flex-col gap-6">
-          <ChannelToggleSection {...control.section} note="켜진 채널에서 봇을 멘션하면 답해요. (@everyone 제외)" />
+          <ChannelToggleSection {...control.section} note="켜진 채널에서 시루를 멘션하면 답해요. (@everyone 제외)" />
 
           <FeatureAdvanced summary={`대화 기록이 있는 채널 ${historyCount}개`}>
-            <Field label="대화 기록 삭제" description="AI가 기억하는 이 서버의 대화 기록을 전부 지워요.">
+            <Field label="대화 기록 지우기" description="AI가 기억하는 이 서버의 대화 기록을 전부 지워요.">
               <Button
                 variant="danger"
                 loading={deleting}
@@ -146,7 +146,7 @@ function AiSettingsPanel({ guildId }: { guildId: string }) {
                 onClick={handleDeleteHistory}
                 className={confirmDelete ? "ring-2 ring-destructive/50" : ""}
               >
-                {confirmDelete ? "정말 삭제할까요?" : "대화 기록 전체 삭제"}
+                {confirmDelete ? "정말 지울까요?" : "대화 기록 모두 지우기"}
               </Button>
             </Field>
           </FeatureAdvanced>

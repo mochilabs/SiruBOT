@@ -45,7 +45,7 @@ export function OnboardingChecklist({ guildId, summary, onSelect }: OnboardingCh
 	if (data.intents.length === 0) {
 		return (
 			<section className="flex flex-col gap-3 border-b border-border-subtle pb-5 sm:flex-row sm:items-center">
-				<p className="text-sm text-balance break-keep text-foreground sm:min-w-0 sm:flex-1">시루를 어떻게 쓰실지 고르면 맞는 설정부터 안내해 드려요.</p>
+				<p className="text-sm text-balance break-keep text-foreground sm:min-w-0 sm:flex-1">시루를 어떻게 쓸지 고르면 맞는 설정부터 안내해 줘요.</p>
 				<div className="flex items-center gap-3">
 					<Link
 						href={`/servers/${guildId}/onboarding`}

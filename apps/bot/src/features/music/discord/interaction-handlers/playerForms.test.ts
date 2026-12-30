@@ -74,7 +74,7 @@ describe('플레이어 입력창', () => {
 	});
 
 	it.each(['', '조금', '151', '-1', '1.5'])('노래 크기에 %j를 쓰면 아무것도 바꾸지 않아요', async (volumeMusic) => {
-		await expect(handler.run(submit({ volumeMusic, volumeTts: '120', volumeDuck: '50' }), 'volumeForm')).rejects.toThrow('숫자로 써 주세요');
+		await expect(handler.run(submit({ volumeMusic, volumeTts: '120', volumeDuck: '50' }), 'volumeForm')).rejects.toThrow('숫자로 입력해 주세요');
 		expect(mocks.setVolume).not.toHaveBeenCalled();
 		expect(mocks.upsertField).not.toHaveBeenCalled();
 	});

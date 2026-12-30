@@ -21,7 +21,7 @@ export function ConfirmDeleteModal({ open, title, children, onClose, onConfirm, 
 			onClose={onClose}
 			onConfirm={onConfirm}
 			loading={loading}
-			confirmLabel="삭제하기"
+			confirmLabel="지우기"
 			variant="danger"
 		>
 			{children}

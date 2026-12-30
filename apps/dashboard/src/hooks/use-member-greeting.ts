@@ -30,7 +30,7 @@ export function toggleChanges(base: GreetingConfig, defaults: GreetingConfig, fi
 }
 
 const greetingFetcher = createApiFetcher<GreetingPair>("인사 설정을 불러오지 못했어요.", { sessionRetry: true });
-const statusFetcher = createApiFetcher<GreetingTestStatus>("테스트 전송 결과를 불러오지 못했어요.", { sessionRetry: true });
+const statusFetcher = createApiFetcher<GreetingTestStatus>("테스트 결과를 불러오지 못했어요.", { sessionRetry: true });
 
 async function patchGreeting(
 	url: string,
@@ -87,7 +87,7 @@ function useGreetingTest(guildId: string, guildUrl: string, redirectToLogin: () 
 		}
 		if (expired.length > 0) {
 			for (const ticket of expired) {
-				resolve(ticket, { ok: false, error: "테스트 전송 결과를 확인하지 못했어요. Discord 채널을 직접 확인해 주세요.", timedOut: true });
+				resolve(ticket, { ok: false, error: "테스트 결과를 확인하지 못했어요. Discord 채널을 직접 확인해 주세요.", timedOut: true });
 			}
 			remove(expired);
 		}
@@ -100,14 +100,14 @@ function useGreetingTest(guildId: string, guildUrl: string, redirectToLogin: () 
 			body: JSON.stringify({ kind }),
 		});
 		if (!res.ok) {
-			const apiError = await toApiError(res, "테스트 전송을 요청하지 못했어요.");
+			const apiError = await toApiError(res, "테스트를 요청하지 못했어요.");
 			if (apiError.status === 401) redirectToLogin();
 			throw apiError;
 		}
 		const body = (await res.json()) as { requestId?: unknown };
 		const requestId = body.requestId;
 		if (typeof requestId !== "string" || requestId.length === 0) {
-			throw new ApiError("테스트 전송 요청이 반영되지 않았어요. 잠시 후 다시 시도해 주세요.", true);
+			throw new ApiError("테스트 요청이 반영되지 않았어요. 잠시 후 다시 시도해 주세요.", true);
 		}
 		setTestResults((prev) => ({ ...prev, [kind]: null }));
 		setTickets((prev) => [...prev, { kind, requestId, at: Date.now() }]);

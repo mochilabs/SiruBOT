@@ -88,7 +88,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
         });
         if (!res.ok) throw await toApiError(res, "접두사를 저장하지 못했어요.");
         applyState((await res.json()) as CustomCommandsState);
-        toast.success("접두사를 저장했어요.", "봇이 곧 새 접두사를 적용해요.");
+        toast.success("접두사를 저장했어요.", "시루가 곧 새 접두사를 적용해요.");
       } catch (error) {
         notifyApiError(error, "접두사를 저장하지 못했어요.");
       }
@@ -102,11 +102,11 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
         `/api/servers/${guildId}/custom-commands/${command.id}`,
         { method: "DELETE" },
       );
-      if (!res.ok) throw await toApiError(res, "삭제에 실패했어요.");
+      if (!res.ok) throw await toApiError(res, "지우지 못했어요.");
       applyState((await res.json()) as CustomCommandsState);
-      toast.success(`\`${command.name}\` 커스텀 명령어를 삭제했어요.`);
+      toast.success(`\`${command.name}\` 커스텀 명령어를 지웠어요.`);
     } catch (error) {
-      notifyApiError(error, "삭제에 실패했어요.");
+      notifyApiError(error, "지우지 못했어요.");
     }
   };
 
@@ -201,7 +201,7 @@ function CustomCommandsPanel({ guildId }: { guildId: string }) {
                     <Button
                       variant="icon"
                       size="sm"
-                      aria-label={`${command.name} 삭제`}
+                      aria-label={`${command.name} 지우기`}
                       className={confirmDeleteId === command.id ? "ring-2 ring-destructive/50" : ""}
                       icon={<TrashConfirmIcon armed={confirmDeleteId === command.id} size={14} className={confirmDeleteId === command.id ? "text-destructive" : undefined} />}
                       onClick={() => handleDelete(command)}

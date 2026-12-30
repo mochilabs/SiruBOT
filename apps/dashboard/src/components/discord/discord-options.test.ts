@@ -45,7 +45,7 @@ describe("buildChannelOptions", () => {
 		});
 		expect(options.at(-1)).toMatchObject({
 			value: "gone-1",
-			group: "삭제된 채널",
+			group: "지워진 채널",
 		});
 	});
 
@@ -119,7 +119,7 @@ describe("buildRoleOptions", () => {
 		const options = buildRoleOptions(roles, { selectedIds: ["gone"] });
 		expect(options.at(-1)).toMatchObject({
 			value: "gone",
-			label: "gone (삭제된 역할)",
+			label: "gone (지워진 역할)",
 		});
 	});
 

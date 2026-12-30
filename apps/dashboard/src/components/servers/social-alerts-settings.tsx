@@ -106,8 +106,8 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 		setBusyId(subscription.id);
 		const result = await removeSubscription(subscription.id);
 		setBusyId(null);
-		if (result.ok) toast.success("알림을 삭제했어요.");
-		else toast.error("알림을 삭제하지 못했어요.", result.error);
+		if (result.ok) toast.success("알림을 지웠어요.");
+		else toast.error("알림을 지우지 못했어요.", result.error);
 	};
 
 	const addButton = (
@@ -199,7 +199,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 											<Button
 												variant="icon"
 												size="sm"
-												aria-label={`${subscription.sourceName} 알림 삭제`}
+												aria-label={`${subscription.sourceName} 알림 지우기`}
 												disabled={busy}
 												className={confirming ? "ring-2 ring-destructive/50" : undefined}
 												icon={<TrashConfirmIcon armed={confirming} size={14} className={confirming ? "text-destructive" : undefined} />}
@@ -212,7 +212,7 @@ export default function SocialAlertsSettings({ guildId, visible }: { guildId: st
 								>
 									{subscription.status === "failed" && (
 										<WarningBox>
-											이 알림은 전송에 계속 실패하고 있어요. 웹훅이나 대상 채널이 삭제됐을 수 있어요. 채널을 확인한 뒤 알림을 삭제하고 다시 추가해 주세요.</WarningBox>
+											이 알림은 계속 보내지 못하고 있어요. 웹훅이나 대상 채널이 지워졌을 수 있어요. 채널을 확인한 뒤 알림을 지우고 다시 추가해 주세요.</WarningBox>
 									)}
 								</CollectionRow>
 							);

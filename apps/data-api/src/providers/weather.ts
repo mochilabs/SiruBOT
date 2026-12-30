@@ -186,7 +186,7 @@ export async function fetchWeather(location: string, scope: WeatherScope = 'now'
 		localityName = rawInput;
 	} else {
 		const resolved = await resolveGeocode(rawInput, signal);
-		if (!resolved) throw new WeatherError('weather_location_not_found', '해당 위치를 찾을 수 없어요. 다른 이름으로 다시 시도해 주세요.');
+		if (!resolved) throw new WeatherError('weather_location_not_found', '그 위치를 찾을 수 없어요. 다른 이름으로 다시 시도해 주세요.');
 		latitude = resolved.lat;
 		longitude = resolved.lon;
 		localityName = String(resolved.top.name ?? rawInput);

@@ -87,7 +87,7 @@ export const coreActions = {
 							label: '채팅 유틸과 카운팅',
 							description: '이모지 확대, 인용, 임베드 복구, 카운팅'
 						},
-						{ value: 'tts', emoji: emoji('speech'), label: 'TTS 낭독', description: '채널 낭독, 입장과 퇴장 알림, 자동 입장' },
+						{ value: 'tts', emoji: emoji('speech'), label: '채팅 읽어주기', description: '채널별 읽어주기, 입장과 퇴장 알림, 자동 입장' },
 						{ value: 'rolePanels', emoji: emoji('mask'), label: '역할 패널', description: '버튼으로 역할을 받는 패널 올리기' },
 						{ value: 'ticket', emoji: emoji('ticket'), label: '티켓', description: '문의용 패널 올리기' },
 						{ value: 'security', emoji: emoji('shield'), label: '보안', description: '도배 차단, 허니팟, 보안 메시지 꾸미기' }
@@ -205,7 +205,7 @@ export const coreActions = {
 			if (player) services.lavalink.playerNotifier.updateController(player);
 			return {
 				notice: enabled
-					? `${emoji('success')} 고정 패널에 지금 부르는 가사를 보여드려요. 시간이 맞는 가사가 있는 곡에서만 나와요.`
+					? `${emoji('success')} 고정 패널에 지금 부르는 가사를 보여줘요. 시간이 맞는 가사가 있는 곡에서만 나와요.`
 					: `${emoji('success')} 고정 패널에서 가사를 숨겼어요.`
 			};
 		},
@@ -389,7 +389,7 @@ export const coreActions = {
 			if (hasMarker) {
 				confirmation = await confirmInFollowUp(interaction, {
 					title: '방을 만들 카테고리를 바꿀까요?',
-					body: `기존 <#${settings.markerChannelId}> 채널은 더 이상 방을 만들지 않고, 선택한 카테고리 <#${categoryId}>에 새 생성 채널을 만들어요. 이미 만들어진 임시 방은 비워질 때까지 그대로 유지돼요.`,
+					body: `<#${categoryId}> 카테고리에 입장용 채널을 새로 만들어요. 기존 <#${settings.markerChannelId}>에서는 이제 방을 만들지 않아요. 이미 만든 방은 빌 때까지 그대로 있어요.`,
 					confirmLabel: '바꾸기',
 					confirmStyle: 'primary'
 				});
@@ -404,7 +404,7 @@ export const coreActions = {
 				services.logger.error(`[tempVoice] marker setup failed (guild ${guildId}): ${error}`);
 				await interaction.followUp({
 					flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
-					components: [errorView(`${emoji('error')} 카테고리를 설정하지 못했어요. 봇에게 채널 관리 권한이 있는지 확인해 주세요.`)]
+					components: [errorView(`${emoji('error')} 카테고리를 설정하지 못했어요. 시루에게 채널 관리 권한이 있는지 확인해 주세요.`)]
 				});
 			}
 			return undefined;

@@ -58,8 +58,8 @@ function toTrackSummaries(tracks: readonly (Track | UnresolvedTrack)[]): PlayerW
 }
 
 const PREVIOUS_PLAY_IN_FLIGHT_MESSAGE = '이전 재생 요청을 처리 중이에요. 잠시 후 다시 시도해 주세요.';
-const PLAY_TOO_FAST_MESSAGE = '요청이 너무 빨라요. 잠시 후 다시 시도해 주세요.';
-const INVALID_PAYLOAD_MESSAGE = '올바르지 않은 요청 형식이에요.';
+const PLAY_TOO_FAST_MESSAGE = '방금 재생을 요청했어요. 잠시 후 다시 시도해 주세요.';
+const INVALID_PAYLOAD_MESSAGE = '요청을 처리하지 못했어요. 새로고침한 뒤 다시 시도해 주세요.';
 const MEMBER_NOT_FOUND_MESSAGE = '서버에서 멤버를 찾을 수 없어요.';
 
 const UNICODE_MUSIC_EMOJI = /[🎵🎧🔗🔇🔊🔍❌ℹ⚠]\uFE0F?\s*/gu;
@@ -68,7 +68,7 @@ const DISCORD_INLINE_CODE = /`([^`]+)`/g;
 const DISCORD_CHANNEL_MENTION = /<#\d+>/g;
 
 const WEB_PLAYER_TEXT_OVERRIDES: readonly [RegExp, string][] = [
-	[/^이 명령어를 사용하려면 봇과 같은 음성 채널에 연결해야 해요\.$/, '봇과 같은 음성 채널에 접속해야 해요.'],
+	[/^시루와 같은 음성 채널에 들어와 주세요\. 지금은 <#\d+>에 있어요\.$/, '시루와 같은 음성 채널에 들어와 주세요.'],
 	[/^(?:<@&\d+>|DJ) 역할이 있거나 음성 채널에 혼자 있을 때만 할 수 있어요\.[\s\S]*$/, 'DJ 역할이 있거나 음성 채널에 혼자 있을 때만 할 수 있어요.'],
 	[new RegExp(`^현재 곡이 없어요\\. 먼저 ${commandLabel('play', '으로/로')} 곡을 추가해 주세요\\.$`), '현재 곡이 없어요. 먼저 곡을 추가해 주세요.'],
 	[
@@ -76,11 +76,6 @@ const WEB_PLAYER_TEXT_OVERRIDES: readonly [RegExp, string][] = [
 		'이어 재생할 곡이 없어요. 먼저 곡을 추가해 주세요.'
 	],
 	[/^올바른 시간 형식이 아니에요\.\s*\(예:[^)]+\)$/, '올바른 시간 형식이 아니에요.'],
-	[/^재생은 <#\d+>에서 실행해 주세요\.$/, '지정된 음악 채널에서만 재생할 수 있어요.'],
-	[
-		/^먼저 음성 채널에 들어가 주세요\. 목록 관리는 음성 입장 없이도 할 수 있어요\.$/,
-		'먼저 음성 채널에 접속해 주세요. 목록은 음성 채널에 들어가지 않아도 관리할 수 있어요.'
-	],
 	[
 		/^다른 플레이리스트를 대기열에 이어 붙이는 중이에요\. 끝난 뒤 다시 시도해 주세요\.$/,
 		'다른 플레이리스트를 대기열에 추가하는 중이에요. 끝나면 다시 시도해 주세요.'
@@ -98,7 +93,7 @@ function sanitizeWebPlayerText(raw: string): string {
 	for (const [pattern, replacement] of WEB_PLAYER_TEXT_OVERRIDES) {
 		if (pattern.test(plain)) return plain.replace(pattern, replacement);
 	}
-	return plain.replace(DISCORD_BOLD_MARKDOWN, '$1').replace(DISCORD_INLINE_CODE, '$1').replace(DISCORD_CHANNEL_MENTION, '해당 채널').trim();
+	return plain.replace(DISCORD_BOLD_MARKDOWN, '$1').replace(DISCORD_INLINE_CODE, '$1').replace(DISCORD_CHANNEL_MENTION, '그 채널').trim();
 }
 
 export function toWebPlayerError(error: AppError): string {

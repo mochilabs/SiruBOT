@@ -365,7 +365,7 @@ describe("FilterPanel", () => {
     );
 
     expect(findButton("덮어쓰기")).toBeUndefined();
-    expect(findButton("삭제")).toBeUndefined();
+    expect(findButton("지우기")).toBeUndefined();
 
     await act(async () => {
       findButton("새로 저장")?.click();
@@ -432,10 +432,10 @@ describe("FilterPanel", () => {
     );
 
     await act(async () => {
-      findButton("삭제")?.click();
+      findButton("지우기")?.click();
     });
     const confirmDelete = [...document.body.querySelectorAll("button")].filter(
-      (btn) => btn.textContent?.trim() === "삭제",
+      (btn) => btn.textContent?.trim() === "지우기",
     );
     await act(async () => {
       confirmDelete[confirmDelete.length - 1]?.click();

@@ -90,15 +90,15 @@ export function TemplateEditor({ guildId, value, onChange, sample, disabled = fa
 	const preview = useMemo(() => {
 		const rendered = renderSocialContent(value, sampleEvent);
 		return rendered
-			.replace(/<#(\d{17,20})>/g, (_, id: string) => `#${channelName(id) ?? "삭제된 채널"}`)
-			.replace(/<@&(\d{17,20})>/g, (_, id: string) => `@${roleName(id) ?? "삭제된 역할"}`);
+			.replace(/<#(\d{17,20})>/g, (_, id: string) => `#${channelName(id) ?? "지워진 채널"}`)
+			.replace(/<@&(\d{17,20})>/g, (_, id: string) => `@${roleName(id) ?? "지워진 역할"}`);
 	}, [value, sampleEvent, channelName, roleName]);
 
 	return (
 		<div className="flex flex-col gap-2">
 			<Field
 				label="알림 메시지"
-				description="비워 두면 임베드만 전송"
+				description="비워 두면 임베드만 보내요"
 			>
 				<Textarea
 					ref={textareaRef}

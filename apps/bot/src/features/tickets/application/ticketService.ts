@@ -334,7 +334,7 @@ export class TicketService implements Stoppable {
 			data: {
 				status: 'closed',
 				closedById: closedByMember.id,
-				closeReason: reason ?? '사용자/스태프 요청으로 종료',
+				closeReason: reason ?? '사용자나 스태프가 닫음',
 				closedAt: new Date()
 			}
 		});
@@ -355,9 +355,9 @@ export class TicketService implements Stoppable {
 					.send({
 						...this.deps.messages.notice(
 							[
-								`### ${emoji('clipboard')} 티켓 마감 #${String(ticket.ticketNumber).padStart(4, '0')}`,
+								`### ${emoji('clipboard')} 닫은 티켓 #${String(ticket.ticketNumber).padStart(4, '0')}`,
 								`- **신청자**: <@${ticket.ownerId}>`,
-								`- **종료자**: <@${closedByMember.id}>`,
+								`- **닫은 사람**: <@${closedByMember.id}>`,
 								`- **사유**: ${updatedTicket.closeReason}`
 							].join('\n')
 						),
@@ -417,7 +417,7 @@ export class TicketService implements Stoppable {
 
 		await channel.send(messages.notice(`${emoji('lock')} 티켓을 닫았어요. 이 채널은 곧 지워져요.`)).catch(() => null);
 		this.scheduleChannelDelete(channel.id, () =>
-			channel.delete('티켓 마감 및 채널 정리').then(
+			channel.delete('티켓을 닫고 채널 정리').then(
 				() => undefined,
 				(err) => logger.warn(`[ticket] Failed to delete channel ${channel.id}: ${err}`)
 			)
@@ -431,7 +431,7 @@ export class TicketService implements Stoppable {
 		);
 		for (const { id } of participants) {
 			await channel.permissionOverwrites
-				.delete(id, '티켓 마감')
+				.delete(id, '티켓 닫기')
 				.catch((error) => this.deps.logger.warn(`[ticket] Failed to revoke access of ${id} in ${channel.id}: ${error}`));
 		}
 		await channel

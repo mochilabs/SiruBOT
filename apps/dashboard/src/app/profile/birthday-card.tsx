@@ -109,7 +109,7 @@ export function BirthdayCard({ birthday }: { birthday: ProfileBirthday }) {
           <div className="ml-auto flex items-center gap-2">
             {hasBirthday && (
               <Button variant="danger" size="sm" loading={pending === "clear"} disabled={pending !== null} onClick={() => void run("clear")}>
-                삭제
+                지우기
               </Button>
             )}
             <Button variant="ghost" size="sm" disabled={pending !== null} onClick={() => setEditing(false)}>

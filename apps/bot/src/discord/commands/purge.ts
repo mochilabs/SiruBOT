@@ -26,13 +26,13 @@ export class PurgeCommand extends Command {
 				.setName(this.name)
 				.setNameLocalizations({ ko: COMMAND_NAMES.purge })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '최근 14일 이내의 메시지를 확인한 뒤 삭제해요.' })
+				.setDescriptionLocalizations({ ko: '최근 14일 이내의 메시지를 확인한 뒤 지워요.' })
 				.addIntegerOption((option) =>
 					option
 						.setName('amount')
 						.setNameLocalizations({ ko: '수량' })
 						.setDescription('Number of messages to delete (1-100).')
-						.setDescriptionLocalizations({ ko: '삭제할 메시지 수예요. (1~100)' })
+						.setDescriptionLocalizations({ ko: '지울 메시지 수예요. (1~100)' })
 						.setRequired(true)
 						.setMinValue(1)
 						.setMaxValue(100)
@@ -42,14 +42,14 @@ export class PurgeCommand extends Command {
 						.setName('user')
 						.setNameLocalizations({ ko: '대상' })
 						.setDescription('Delete only messages sent by this user (optional).')
-						.setDescriptionLocalizations({ ko: '이 사용자의 메시지만 삭제해요. (선택)' })
+						.setDescriptionLocalizations({ ko: '이 사용자의 메시지만 지워요. (선택)' })
 				)
 				.addStringOption((option) =>
 					option
 						.setName('keyword')
 						.setNameLocalizations({ ko: '키워드' })
 						.setDescription('Delete only messages containing this keyword, case-insensitive (optional).')
-						.setDescriptionLocalizations({ ko: '이 단어가 들어간 메시지만 삭제해요. 대소문자는 구분하지 않아요. (선택)' })
+						.setDescriptionLocalizations({ ko: '이 단어가 들어간 메시지만 지워요. 대소문자는 구분하지 않아요. (선택)' })
 						.setMaxLength(100)
 				)
 				.addStringOption((option) =>
@@ -57,7 +57,7 @@ export class PurgeCommand extends Command {
 						.setName('kind')
 						.setNameLocalizations({ ko: '종류' })
 						.setDescription('Filter by message type (optional).')
-						.setDescriptionLocalizations({ ko: '특정 종류의 메시지만 삭제해요. (선택)' })
+						.setDescriptionLocalizations({ ko: '특정 종류의 메시지만 지워요. (선택)' })
 						.addChoices(
 							{ name: 'Messages by Siru', name_localizations: { ko: '시루가 보낸 메시지' }, value: 'bot' },
 							{ name: 'Messages with attachments', name_localizations: { ko: '첨부파일 있는 메시지' }, value: 'attachment' },
@@ -69,7 +69,7 @@ export class PurgeCommand extends Command {
 						.setName('days')
 						.setNameLocalizations({ ko: '기간' })
 						.setDescription('Delete only messages from the last N days (1-14, optional).')
-						.setDescriptionLocalizations({ ko: '최근 며칠 안의 메시지만 삭제해요. (1~14, 선택)' })
+						.setDescriptionLocalizations({ ko: '최근 며칠 안의 메시지만 지워요. (1~14, 선택)' })
 						.setMinValue(1)
 						.setMaxValue(14)
 				);
@@ -97,7 +97,7 @@ export class PurgeCommand extends Command {
 		if (!channel || !('bulkDelete' in channel) || typeof channel.bulkDelete !== 'function') {
 			throw new UserError({
 				identifier: 'purge_unsupported_channel',
-				message: `${emoji('error')} 이 채널에서는 메시지를 일괄 삭제할 수 없어요.`,
+				message: `${emoji('error')} 이 채널에서는 메시지를 한꺼번에 지울 수 없어요.`,
 				context: { ephemeral: true }
 			});
 		}
@@ -137,7 +137,7 @@ export class PurgeCommand extends Command {
 			if (found === 0) {
 				await this.show(
 					interaction,
-					`${emoji('trash')} 삭제할 메시지가 없어요. 조건에 맞는 메시지가 없거나, 14일이 지난 메시지는 삭제할 수 없어요.`
+					`${emoji('trash')} 지울 메시지가 없어요. 조건에 맞는 메시지가 없거나, 14일이 지난 메시지는 지울 수 없어요.`
 				);
 				return;
 			}
@@ -183,7 +183,7 @@ export class PurgeCommand extends Command {
 function describeFilter(filter: PurgeFilter, targetName?: string) {
 	const parts: string[] = [];
 	if (filter.userId) parts.push(targetName ? `${targetName} 님` : '대상 사용자');
-	if (filter.botId) parts.push('시루봇 메시지');
+	if (filter.botId) parts.push('시루가 보낸 메시지');
 	if (filter.keyword) parts.push(`키워드 "${filter.keyword}"`);
 	if (filter.hasAttachment) parts.push('첨부파일');
 	if (filter.hasLink) parts.push('링크');

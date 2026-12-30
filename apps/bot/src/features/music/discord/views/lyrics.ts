@@ -38,7 +38,7 @@ export function lyricsView(trackName: string, lyrics: string, options: LyricsVie
 			)
 		);
 	} else if (translation === 'pending') {
-		container.addTextDisplayComponents((text) => text.setContent('-# 한국어 번역을 준비하고 있어요. 잠시 뒤 눌러 주세요.'));
+		container.addTextDisplayComponents((text) => text.setContent('-# 한국어 번역을 준비하고 있어요. 잠시 후 눌러 주세요.'));
 	}
 
 	const button = (id: string, label: string, style = ButtonStyle.Secondary) =>

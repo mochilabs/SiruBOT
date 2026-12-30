@@ -25,7 +25,7 @@ const OFF_STATUS: StatusLine = { text: "꺼짐", tone: "muted" };
 function formatChannel(channelId: string, channels: FeatureStatusLookups["channels"]): string {
 	if (channels === null) return "채널 지정됨";
 	const found = channels.find((channel) => channel.id === channelId);
-	return found ? `#${found.name}` : "삭제된 채널";
+	return found ? `#${found.name}` : "지워진 채널";
 }
 
 function greetingStatus(
@@ -142,7 +142,7 @@ export function featureStatusLine(
 			const data = features.jtc;
 			if (!data) return FAILED_STATUS;
 			if (!data.enabled) return OFF_STATUS;
-			if (!data.markerChannelId) return { text: "마커 채널을 만들어 주세요", tone: "warning" };
+			if (!data.markerChannelId) return { text: "입장용 채널을 만들어 주세요", tone: "warning" };
 			return { text: `마커 ${formatChannel(data.markerChannelId, channels)}`, tone: "default" };
 		}
 		case "birthday": {

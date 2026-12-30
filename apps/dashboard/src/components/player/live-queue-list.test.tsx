@@ -56,7 +56,7 @@ describe("QueueList", () => {
   it("사용자가 고른 곡의 uid를 함께 보내요", async () => {
     await act(async () => root.render(<QueueList guildId="g" state={stateWith([row("a", "uid-a"), row("b", "uid-b"), row("c", "uid-c")])} />));
 
-    await press("곡 b 대기열에서 제거");
+    await press("곡 b 대기열에서 빼기");
     expect(sendCommand).toHaveBeenLastCalledWith("g", "queue-remove", { index: 1, uid: "uid-b" });
 
     await press("곡 c 위로 이동");
@@ -71,7 +71,7 @@ describe("QueueList", () => {
 
   it("uid가 없는 옛 상태에서는 번호만 보내요", async () => {
     await act(async () => root.render(<QueueList guildId="g" state={stateWith([row("a"), row("b")])} />));
-    await press("곡 a 대기열에서 제거");
+    await press("곡 a 대기열에서 빼기");
     expect(sendCommand).toHaveBeenLastCalledWith("g", "queue-remove", { index: 0 });
   });
 });

@@ -78,7 +78,7 @@ export class OnboardingSelectHandler extends InteractionHandler {
 		} else {
 			const result = await confirmInFollowUp(interaction, {
 				title: '환영 메시지 채널을 설정할까요?',
-				body: `앞으로 새 멤버가 들어오면 <#${channelId}> 채널에 기본 환영 카드가 전송돼요.`,
+				body: `앞으로 새 멤버가 들어오면 <#${channelId}> 채널에 기본 환영 카드를 보내요.`,
 				confirmLabel: '이 채널로 켜기',
 				cancelLabel: '취소'
 			});

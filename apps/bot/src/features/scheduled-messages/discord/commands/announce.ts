@@ -21,7 +21,7 @@ export class AnnounceCommand extends Command {
 				.setName(this.name)
 				.setNameLocalizations({ ko: COMMAND_NAMES.announce })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '예약 공지 목록을 열어요. 새 공지 예약과 삭제도 여기서 해요.' })
+				.setDescriptionLocalizations({ ko: '예약 공지 목록을 열어요. 새 공지를 예약하거나 지우는 것도 여기서 해요.' })
 		);
 	}
 

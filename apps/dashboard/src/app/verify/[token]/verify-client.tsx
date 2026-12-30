@@ -52,7 +52,7 @@ function loadTurnstile(): Promise<TurnstileApi> {
 	return loading;
 }
 
-const LOAD_ERROR = "확인 창을 불러오지 못했어요. 광고 차단을 끄거나 잠시 뒤에 이 페이지를 다시 열어 주세요.";
+const LOAD_ERROR = "확인 창을 불러오지 못했어요. 광고 차단을 끄거나 잠시 후 이 페이지를 다시 열어 주세요.";
 
 type Step = "account" | "notMe" | "check" | "sending" | "failed" | "done";
 
@@ -64,7 +64,7 @@ const sendAnswer = (token: string, response: string): Promise<string | null> =>
 		body: JSON.stringify({ response }),
 	}).then(
 		async (res) => (res.ok ? null : (((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "확인하지 못했어요. 다시 한번 해 주세요.")),
-		() => "인터넷 연결을 확인하고 다시 해 주세요.",
+		() => "인터넷 연결을 확인하고 다시 시도해 주세요.",
 	);
 
 export function VerifyClient({ token, siteKey, page, guildId, guildName, account }: { token: string; siteKey: string; page: VerifyPage; guildId: string; guildName: string; account: VerifyAccount | null }) {

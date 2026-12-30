@@ -97,7 +97,7 @@ describe('deleted messages', () => {
 			]).toJSON()
 		);
 		expect(text).toContain('지운 글 3개');
-		expect(text).toContain('같거나 남은 글 1개');
+		expect(text).toContain('겹치거나 더 있는 글 1개');
 		expect(text).toContain('evil[.]example');
 		expect(text).not.toMatch(/https?:|discord\.gg/);
 	});

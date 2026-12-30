@@ -160,7 +160,7 @@ function AssetsPanel({ guildId }: { guildId: string }) {
       <CollectionSection
         title="이미지 목록"
         count={`${assets.length}개`}
-        footer="PNG, JPEG, WebP, GIF 형식으로 이미지 하나당 최대 8MB까지 올릴 수 있어요. 삭제하면 그 주소를 쓰는 명령어 이름을 알려드려요."
+        footer="PNG, JPEG, WebP, GIF 형식으로 이미지 하나당 최대 8MB까지 올릴 수 있어요. 지우면 그 주소를 쓰는 명령어 이름을 알려줘요."
       >
       {assets.length === 0 ? (
         <CollectionEmpty
@@ -253,7 +253,7 @@ function AssetsPanel({ guildId }: { guildId: string }) {
                   <Button
                     variant="icon"
                     size="sm"
-                    aria-label={`${asset.name} 삭제`}
+                    aria-label={`${asset.name} 지우기`}
                     className={cn(confirmDeleteId === asset.id && "ring-2 ring-destructive/50")}
                     loading={deletingId === asset.id}
                     disabled={deletingId !== null}

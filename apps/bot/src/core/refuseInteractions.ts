@@ -1,6 +1,6 @@
 import { Events, MessageFlags, type Client, type Interaction } from 'discord.js';
 
-const RESTARTING_MESSAGE = '봇을 다시 시작하는 중이에요. 잠시 뒤에 다시 시도해 주세요.';
+const RESTARTING_MESSAGE = '시루를 다시 시작하는 중이에요. 잠시 후 다시 시도해 주세요.';
 
 const refuse = async (interaction: Interaction): Promise<void> => {
 	if (interaction.isAutocomplete()) await interaction.respond([]);

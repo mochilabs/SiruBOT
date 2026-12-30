@@ -80,7 +80,7 @@ export function TtsVoiceCard() {
           },
           { revalidate: false },
         );
-        toast.success(voice ? "TTS 음성을 바꿨어요." : "TTS 음성을 자동으로 돌렸어요.");
+        toast.success(voice ? "읽어주는 목소리를 바꿨어요." : "읽어주는 목소리를 자동으로 돌렸어요.");
         setEditingId(null);
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "음성을 저장하지 못했어요.");
@@ -91,8 +91,8 @@ export function TtsVoiceCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>TTS 음성</CardTitle>
-        <CardDescription className="text-xs leading-tight" title="서버마다 다른 목소리로 읽을 수 있어요. 반영까지 최대 1분 걸려요.">서버별 TTS 음성</CardDescription>
+        <CardTitle>읽어주는 목소리</CardTitle>
+        <CardDescription className="text-xs leading-tight" title="서버마다 다른 목소리로 읽을 수 있어요. 반영까지 최대 1분 걸려요.">서버별 목소리</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
         {loading ? (

@@ -145,7 +145,7 @@ export const DELETE = createGuildApiHandler({
     if (playlist.name === FAVORITES_PLAYLIST_NAME) {
       return NextResponse.json(
         {
-          error: "기본 '즐겨찾기' 플레이리스트는 삭제할 수 없어요.",
+          error: "기본 '즐겨찾기' 플레이리스트는 지울 수 없어요.",
         },
         { status: 400 },
       );

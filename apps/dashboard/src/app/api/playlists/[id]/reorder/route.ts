@@ -75,7 +75,7 @@ export const POST = createGuildApiHandler({
 
     if (result === "missing") {
       return NextResponse.json(
-        { error: "해당 위치의 곡을 찾을 수 없어요." },
+        { error: "그 자리의 곡을 찾을 수 없어요." },
         { status: 404 },
       );
     }

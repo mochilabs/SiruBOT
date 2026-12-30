@@ -7,9 +7,9 @@ import type { MusicControl } from './control.ts';
 export const VOTE_SKIP_MESSAGES = {
 	noPlayer: () => `${emoji('error')} 재생 중인 곡이 없어요.`,
 	noMoreTracks: () => `${emoji('info')} 건너뛸 노래가 없어요.`,
-	mixerFailed: () => `${emoji('warning')} 예열된 곡을 정리하지 못해 스킵하지 못했어요. 잠시 후 다시 시도해 주세요.`,
+	mixerFailed: () => `${emoji('warning')} 곡을 건너뛰지 못했어요. 잠시 후 다시 시도해 주세요.`,
 	alreadyVoted: () => `${emoji('error')} 이미 투표에 참여했어요.`,
-	notInVoice: () => `${emoji('error')} 음성 채널에 접속하면 투표에 참여할 수 있어요.`
+	notInVoice: () => `${emoji('error')} 음성 채널에 들어가면 투표에 참여할 수 있어요.`
 } as const;
 
 export function requiredSkipVotes(listenerIds: ReadonlySet<string>): number {

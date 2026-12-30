@@ -164,7 +164,7 @@ export function checkNewScheduledMessage(input: {
 		return {
 			ok: false,
 			code: 'limit',
-			message: `이 서버의 활성 예약은 최대 ${settings.maxActive}개예요. 기존 예약을 삭제하고 다시 시도해 주세요.`
+			message: `이 서버의 활성 예약은 최대 ${settings.maxActive}개예요. 기존 예약을 지우고 다시 시도해 주세요.`
 		};
 	}
 	const gap = settings.minIntervalMinutes * 60_000;

@@ -105,7 +105,7 @@ async function collectTtsSettings(interaction: GuildInteraction): Promise<DebugS
 	const [guild, preset] = await Promise.all([container.guildService.getGuild(guildId), container.ttsUserSettings.get(guildId, user.id)]);
 	return {
 		...ttsSettingsSection(guild, settingsChannelId(interaction.channel, interaction.channelId)),
-		'내 채팅 낭독': preset.enabled,
+		'내 채팅 읽어주기': preset.enabled,
 		'내 목소리': preset.voice && isLabVoiceId(preset.voice) ? '직접 만든 목소리' : (preset.voice ?? '기본'),
 		'내 목소리 위치': preset.channel
 	};
@@ -127,7 +127,7 @@ export function collectDebugReport(interaction: ChatInputCommandInteraction): Pr
 		'채널과 권한': () => collectChannelAccess(interaction),
 		연결: () => collectConnections(interaction),
 		'음악 설정': async () => musicSettingsSection(await settings()),
-		'낭독 설정': () => collectTtsSettings(interaction),
+		'읽어주기 설정': () => collectTtsSettings(interaction),
 		'서버 설정': async () => serverSettingsSection(await settings(), settingsChannelId(interaction.channel, interaction.channelId)),
 		보안: async () => securitySection((await features).securitySettings),
 		티켓: async () => ticketSection((await features).ticketConfig),

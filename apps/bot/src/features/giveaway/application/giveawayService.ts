@@ -206,7 +206,7 @@ export class GiveawayService implements Stoppable {
 				.catch(() => undefined);
 			await this.deps.db.giveaway.delete({ where: { id } }).catch(() => undefined);
 			this.deps.logger.warn(`[giveaway] 카드 게시 실패 (guild ${input.guildId}): ${error instanceof Error ? error.message : String(error)}`);
-			throw new AppError('unavailable', '참여 카드를 올리지 못했어요. 봇의 채널 권한을 확인해 주세요.', { ephemeral: true });
+			throw new AppError('unavailable', '참여 카드를 올리지 못했어요. 시루의 채널 권한을 확인해 주세요.', { ephemeral: true });
 		}
 		return { id };
 	}
@@ -304,7 +304,7 @@ export class GiveawayService implements Stoppable {
 				where: { kind: GIVEAWAY_KIND, status: 'pending', payload: giveawayPayload(giveawayId) },
 				data: { runAt: new Date(this.now().getTime() + 30_000) }
 			});
-			throw new AppError('unavailable', '추첨은 끝났지만 결과를 올리지 못했어요. 잠시 뒤 자동으로 다시 시도해요.', {
+			throw new AppError('unavailable', '추첨은 끝났지만 결과를 올리지 못했어요. 잠시 후 자동으로 다시 시도해요.', {
 				ephemeral: true,
 				cause: error
 			});
@@ -426,7 +426,7 @@ export class GiveawayService implements Stoppable {
 			throw new AppError('invalid_input', winners.error.issues[0]?.message ?? '당첨자 수가 올바르지 않아요.', { ephemeral: true });
 		// 두 번 겹쳐 뽑으면 둘 다 같은 winnerIds를 읽고, 나중 저장이 먼저 발표된 당첨자를 지워요. 행을 읽기 전에 잠가요.
 		if (this.finalizing.has(giveawayId))
-			throw new AppError('conflict', '다른 추첨이 진행 중이에요. 잠시 뒤 다시 시도해 주세요.', { ephemeral: true });
+			throw new AppError('conflict', '다른 추첨이 진행 중이에요. 잠시 후 다시 시도해 주세요.', { ephemeral: true });
 		this.finalizing.add(giveawayId);
 		try {
 			return await this.rerollLocked(guildId, giveawayId, winners.data);

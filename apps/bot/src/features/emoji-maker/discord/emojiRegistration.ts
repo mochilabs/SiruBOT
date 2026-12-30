@@ -33,5 +33,5 @@ export function emojiCreateErrorText(error: unknown): string {
 		if (error.code === INVALID_FORM_BODY)
 			return `${emoji('error')} Discord가 이 이름이나 이미지를 받지 않았어요. 다른 이름으로 다시 시도해 주세요.`;
 	}
-	return `${emoji('error')} 이모지를 등록하지 못했어요. 잠시 뒤 다시 시도해 주세요.`;
+	return `${emoji('error')} 이모지를 등록하지 못했어요. 잠시 후 다시 시도해 주세요.`;
 }

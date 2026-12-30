@@ -77,7 +77,7 @@ export class PlaylistService {
 
 	public async deletePlaylist(userId: string, name: string) {
 		if (name === FAVORITES_PLAYLIST_NAME) {
-			throw new AppError('forbidden', '기본 플레이리스트인 "즐겨찾기"는 삭제할 수 없어요.');
+			throw new AppError('forbidden', '기본 플레이리스트인 "즐겨찾기"는 지울 수 없어요.');
 		}
 
 		const playlist = await this.getPlaylistByName(userId, name);
@@ -94,7 +94,7 @@ export class PlaylistService {
 		const playlist = await this.getPlaylistById(userId, playlistId);
 		if (!playlist) return false;
 		if (playlist.name === FAVORITES_PLAYLIST_NAME) {
-			throw new AppError('forbidden', '기본 플레이리스트인 "즐겨찾기"는 삭제할 수 없어요.');
+			throw new AppError('forbidden', '기본 플레이리스트인 "즐겨찾기"는 지울 수 없어요.');
 		}
 		await this.deps.db.playlist.delete({ where: { id: playlist.id } });
 		return true;

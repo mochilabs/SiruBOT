@@ -196,7 +196,7 @@ export const FEATURES: readonly FeatureDef[] = [
 	{
 		key: "jtc",
 		label: "임시 음성",
-		description: "마커 채널에 들어가면 개인 음성방을 만들어 줘요.",
+		description: "입장용 채널에 들어가면 개인 음성방을 만들어 줘요.",
 		icon: Volume2,
 		group: "community",
 		subgroup: "서버 운영",

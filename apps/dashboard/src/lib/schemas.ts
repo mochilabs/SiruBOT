@@ -159,8 +159,8 @@ export const jtcSetupSchema = z.object({
 	markerChannelName: z
 		.string()
 		.trim()
-		.min(1, "마커 채널 이름을 입력해 주세요.")
-		.max(100, "마커 채널 이름은 100자 이하로 입력해 주세요.")
+		.min(1, "입장용 채널 이름을 입력해 주세요.")
+		.max(100, "입장용 채널 이름은 100자 이하로 입력해 주세요.")
 		.optional(),
 });
 

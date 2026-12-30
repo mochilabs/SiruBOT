@@ -214,11 +214,11 @@ export function FilterPresetManager({
     await withPending(setDeleting, async () => {
       const result = await requestPresetChange(guildId, "DELETE", { presetId: activePreset.id });
       if (!result.ok) {
-        toast.error(presetErrorMessage(result, "프리셋을 삭제하지 못했어요."));
+        toast.error(presetErrorMessage(result, "프리셋을 지우지 못했어요."));
         return;
       }
       await mutatePresets();
-      toast.success(`"${targetName}" 프리셋을 삭제했어요.`);
+      toast.success(`"${targetName}" 프리셋을 지웠어요.`);
       setConfirmDeleteOpen(false);
     });
   };
@@ -306,12 +306,12 @@ export function FilterPresetManager({
                 size="sm"
                 icon={<TrashConfirmIcon armed={confirmDeleteOpen} size={14} />}
                 className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                aria-label="현재 프리셋 삭제"
+                aria-label="현재 프리셋 지우기"
                 disabled={disabled || deleting}
                 onClick={() => setConfirmDeleteOpen(true)}
-                title="삭제"
+                title="지우기"
               >
-                <span className="sr-only sm:not-sr-only">삭제</span>
+                <span className="sr-only sm:not-sr-only">지우기</span>
               </Button>
             </>
           )}
@@ -321,7 +321,7 @@ export function FilterPresetManager({
 
       <Collapse open={atMaxPresets}>
         <p role="status" className="text-xs text-warning">
-          사용자 프리셋은 최대 {EQ_PRESET_MAX_PER_USER}개까지 저장할 수 있어요. 기존 프리셋을 덮어쓰거나 삭제해 주세요.</p>
+          사용자 프리셋은 최대 {EQ_PRESET_MAX_PER_USER}개까지 저장할 수 있어요. 기존 프리셋을 덮어쓰거나 지워 주세요.</p>
       </Collapse>
 
       {saveOpen && (
@@ -378,14 +378,14 @@ export function FilterPresetManager({
 
       <ConfirmDialog
         open={confirmDeleteOpen}
-        title="프리셋 삭제"
-        confirmLabel="삭제"
+        title="프리셋 지우기"
+        confirmLabel="지우기"
         loading={deleting}
         onClose={() => setConfirmDeleteOpen(false)}
         onConfirm={() => void handleDelete()}
       >
         <p>
-          &ldquo;{activeUserPreset?.name ?? activePreset?.name}&rdquo; 프리셋을 삭제할까요? 삭제한 프리셋은 되돌릴 수 없어요.</p>
+          &ldquo;{activeUserPreset?.name ?? activePreset?.name}&rdquo; 프리셋을 지울까요? 지운 프리셋은 되돌릴 수 없어요.</p>
       </ConfirmDialog>
     </div>
   );

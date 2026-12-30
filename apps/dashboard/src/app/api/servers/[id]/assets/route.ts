@@ -20,7 +20,7 @@ async function overQuota(client: AssetUsageClient, guildId: string, incomingByte
 
 function quotaResponse(): NextResponse {
 	return NextResponse.json(
-		{ error: `서버당 이미지는 최대 ${MAX_ASSETS_PER_GUILD}개, ${MAX_ASSET_BYTES_PER_GUILD / 1024 / 1024}MB까지 업로드할 수 있어요. 사용하지 않는 이미지를 삭제해 주세요.` },
+		{ error: `서버당 이미지는 최대 ${MAX_ASSETS_PER_GUILD}개, ${MAX_ASSET_BYTES_PER_GUILD / 1024 / 1024}MB까지 업로드할 수 있어요. 사용하지 않는 이미지를 지워 주세요.` },
 		{ status: 400 },
 	);
 }

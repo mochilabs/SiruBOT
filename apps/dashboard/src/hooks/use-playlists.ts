@@ -204,7 +204,7 @@ export function usePlaylists() {
 	const confirmDeletePlaylist = async () => {
 		if (!deletePlaylistTarget) return;
 		setLoadingSubmit(true);
-		const data = await callApi(`/api/playlists/${deletePlaylistTarget.id}`, { method: "DELETE" }, { success: "플레이리스트를 삭제했어요.", failure: "플레이리스트를 삭제하지 못했어요." });
+		const data = await callApi(`/api/playlists/${deletePlaylistTarget.id}`, { method: "DELETE" }, { success: "플레이리스트를 지웠어요.", failure: "플레이리스트를 지우지 못했어요." });
 		if (data) {
 			setDeleteModalOpen(false);
 			if (activePlaylistId === deletePlaylistTarget.id) {
@@ -254,7 +254,7 @@ export function usePlaylists() {
 		if (!activePlaylistId || !removeTrackTarget) return;
 		const { position } = removeTrackTarget;
 		setLoadingSubmit(true);
-		const data = await callApi(`/api/playlists/${activePlaylistId}/tracks?position=${position}`, { method: "DELETE" }, { success: "곡을 삭제했어요.", failure: "곡을 삭제하지 못했어요." });
+		const data = await callApi(`/api/playlists/${activePlaylistId}/tracks?position=${position}`, { method: "DELETE" }, { success: "곡을 뺐어요.", failure: "곡을 빼지 못했어요." });
 		setRemoveTrackTarget(null);
 		if (data) {
 			mutateDetail();
@@ -270,7 +270,7 @@ export function usePlaylists() {
 			method: "DELETE",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ playlistTrackIds: removeTrackIds })
-		}, { success: `${removeTrackIds.length}곡을 삭제했어요.`, failure: "곡을 삭제하지 못했어요." });
+		}, { success: `${removeTrackIds.length}곡을 뺐어요.`, failure: "곡을 빼지 못했어요." });
 		setRemoveTrackIds(null);
 		if (data) {
 			mutateDetail();

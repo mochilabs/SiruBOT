@@ -47,13 +47,13 @@ export function createBirthdayDiscord(deps: BirthdayDiscordDeps): BirthdayDiscor
 		async celebrate(guildId, card, members) {
 			const client = deps.getClient();
 			const guild = client.guilds.cache.get(guildId);
-			if (!guild) throw new Error('봇이 그 서버의 최신 정보를 갖고 있지 않아요');
+			if (!guild) throw new Error('시루가 그 서버의 최신 정보를 갖고 있지 않아요');
 			const channel = card.channelId ? guild.channels.cache.get(card.channelId) : null;
 			if (!channel?.isSendable() || !('permissionsFor' in channel)) throw new Error('축하 채널을 찾을 수 없어요');
 			const me = guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
 			const permissions = me ? channel.permissionsFor(me) : null;
 			if (!permissions?.has(PermissionFlagsBits.ViewChannel) || !permissions.has(PermissionFlagsBits.SendMessages)) {
-				throw new Error('봇이 축하 채널에 메시지를 보낼 권한이 없어요');
+				throw new Error('시루가 축하 채널에 메시지를 보낼 권한이 없어요');
 			}
 
 			const first = members[0]!;

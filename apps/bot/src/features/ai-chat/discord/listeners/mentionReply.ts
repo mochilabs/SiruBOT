@@ -57,7 +57,7 @@ export class MentionReplyListener extends Listener {
 				.reply({
 					components: [
 						await inGuildTheme(message.guildId, () =>
-							notice(`-# ${emoji('bulb')} 질문을 멘션 뒤에 이어서 써 주세요. 예: \`@시루 내일 날씨 어때?\``)
+							notice(`-# ${emoji('bulb')} 질문을 멘션 뒤에 이어서 입력해 주세요. 예: \`@시루 내일 날씨 어때?\``)
 						)
 					],
 					flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications],

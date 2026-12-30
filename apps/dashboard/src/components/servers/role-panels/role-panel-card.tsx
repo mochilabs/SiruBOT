@@ -214,7 +214,7 @@ export function RolePanelCard({
       <div id={bodyId} hidden={!open} className="space-y-5 pt-5">
         <Field
           label="게시 채널"
-          description="다시 게시하면 기존 메시지는 삭제돼요."
+          description="다시 게시하면 기존 메시지는 지워져요."
         >
           {channelsError ? (
             <ChannelListError error={channelsError} onRetry={reloadChannels} />
@@ -344,7 +344,7 @@ export function RolePanelCard({
             onClick={() => setConfirmDeleteOpen(true)}
             disabled={busy || saving}
           >
-            <Trash2 size={14} /> 삭제
+            <Trash2 size={14} /> 지우기
           </Button>
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -375,7 +375,7 @@ export function RolePanelCard({
 
       <ConfirmDeleteModal
         open={confirmDeleteOpen}
-        title="역할 패널 삭제"
+        title="역할 패널 지우기"
         loading={busy}
         onClose={() => {
           if (!busy) setConfirmDeleteOpen(false);
@@ -385,7 +385,7 @@ export function RolePanelCard({
           setConfirmDeleteOpen(false);
         }}
       >
-        <strong>{panel.name}</strong> 패널을 삭제해요. 복구할 수 없
+        <strong>{panel.name}</strong> 패널을 지워요. 복구할 수 없
         {panel.channelId
           ? "으며, 게시된 Discord 메시지는 유지돼요."
           : "어요."}

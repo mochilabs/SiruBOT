@@ -87,7 +87,7 @@ export function PlaylistDetailHeader({
                   </DropdownMenuItem>
                   <DropdownMenuItem variant="destructive" onClick={() => onOpenDelete(playlist.id, playlist.name)}>
                     <Trash2 size={14} />
-                    플레이리스트 삭제
+                    플레이리스트 지우기
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>

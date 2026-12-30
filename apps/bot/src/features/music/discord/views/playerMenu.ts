@@ -136,8 +136,8 @@ export function volumeModal(levels: VolumeLevels): ModalBuilder {
 		.setTitle('볼륨')
 		.addComponents(
 			field('volumeMusic', '노래 (0~150)', levels.music),
-			field('volumeTts', '낭독 목소리 (0~150)', levels.tts),
-			field('volumeDuck', '낭독하는 동안의 노래 크기 (0~100)', levels.duck)
+			field('volumeTts', '읽어주는 목소리 (0~150)', levels.tts),
+			field('volumeDuck', '읽어주는 동안의 노래 크기 (0~100)', levels.duck)
 		);
 }
 

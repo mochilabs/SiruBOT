@@ -77,7 +77,7 @@ export const SECURITY_VARIABLES = {
 	'{서버}': '서버 이름',
 	'{채널}': '글을 쓴 채널',
 	'{개수}': '글 개수',
-	'{조치}': '봇이 한 일',
+	'{조치}': '시루가 한 일',
 	'{역할}': '인증하면 받는 역할',
 	'{일수}': '계정을 만들고 지난 날 수나 서버 기준',
 	'{횟수}': '남은 기회'
@@ -126,7 +126,7 @@ export const SECURITY_MESSAGES: Record<SecurityMessageKey, SecurityMessageDef> =
 		label: '보안문자',
 		description: '보안문자를 고른 서버에서 보여요',
 		variables: ['{유저이름}', '{서버}'],
-		text: '### 그림 속 글자를 적어 주세요\n영어 대문자와 숫자 5글자예요.',
+		text: '### 그림 속 글자를 입력해 주세요\n영어 대문자와 숫자 5글자예요.',
 		button: '글자 적기',
 		sample: { ...SAMPLE_USER }
 	},
@@ -149,7 +149,7 @@ export const SECURITY_MESSAGES: Record<SecurityMessageKey, SecurityMessageDef> =
 		label: '잠시 쉬기',
 		description: '보안문자를 여러 번 틀리면 보여요',
 		variables: ['{서버}'],
-		text: '### 10분 뒤에 다시 해 주세요\n글자를 여러 번 틀려서 잠깐 쉬어요. 급하면 운영진에게 확인을 부탁할 수 있어요.',
+		text: '### 10분 뒤에 다시 시도해 주세요\n글자를 여러 번 틀려서 잠깐 쉬어요. 급하면 운영진에게 확인을 부탁할 수 있어요.',
 		button: '확인 부탁하기',
 		sample: { ...SAMPLE_USER }
 	},
@@ -165,7 +165,7 @@ export const SECURITY_MESSAGES: Record<SecurityMessageKey, SecurityMessageDef> =
 		label: '확인 서비스 멈춤',
 		description: '확인 서비스를 쓸 수 없을 때 보여요',
 		variables: ['{서버}'],
-		text: '### 지금은 확인할 수 없어요\n확인 서비스가 잠시 멈췄어요. 몇 분 뒤에 다시 해 주세요.',
+		text: '### 지금은 확인할 수 없어요\n확인 서비스가 잠시 멈췄어요. 몇 분 뒤에 다시 시도해 주세요.',
 		button: '다시 해 보기',
 		sample: { ...SAMPLE_USER }
 	},
@@ -180,7 +180,7 @@ export const SECURITY_MESSAGES: Record<SecurityMessageKey, SecurityMessageDef> =
 		label: '새 계정',
 		description: '서버 기준보다 새로 만든 계정에게 보여요',
 		variables: ['{서버}', '{일수}'],
-		text: '### 운영진이 먼저 확인할게요\n이 서버는 만든 지 {일수}일이 안 된 계정을 사람이 직접 확인해요. 결과는 DM으로 알려 드려요.',
+		text: '### 운영진이 먼저 확인할게요\n이 서버는 만든 지 {일수}일이 안 된 계정을 사람이 직접 확인해요. 결과는 DM으로 알려줄게요.',
 		button: '확인 부탁하기',
 		sample: { ...SAMPLE_USER, '{일수}': '7' }
 	},
@@ -188,7 +188,7 @@ export const SECURITY_MESSAGES: Record<SecurityMessageKey, SecurityMessageDef> =
 		label: '확인 요청함',
 		description: '운영진에게 확인을 부탁하면 보여요',
 		variables: ['{서버}'],
-		text: '### 운영진에게 전했어요\n확인이 끝나면 DM으로 알려 드려요. DM을 막아 두었다면 나중에 인증 버튼을 다시 눌러 주세요.',
+		text: '### 운영진에게 전했어요\n확인이 끝나면 DM으로 알려줄게요. DM을 막아 두었다면 나중에 인증 버튼을 다시 눌러 주세요.',
 		sample: { ...SAMPLE_USER }
 	},
 	reviewAlert: {
@@ -253,7 +253,7 @@ export const securityMessageSchema = z.object({
 		.max(SECURITY_MESSAGE_MAX_LENGTH, `메시지는 ${SECURITY_MESSAGE_MAX_LENGTH}자까지 쓸 수 있어요.`),
 	accentColor: z
 		.string()
-		.regex(/^#[0-9a-fA-F]{6}$/, '색은 #FF85C0처럼 적어 주세요.')
+		.regex(/^#[0-9a-fA-F]{6}$/, '색은 #FF85C0처럼 입력해 주세요.')
 		.nullable(),
 	buttonLabel: z.string().trim().max(BUTTON_LABEL_MAX_LENGTH, `버튼 글자는 ${BUTTON_LABEL_MAX_LENGTH}자까지 쓸 수 있어요.`).nullable().optional()
 });

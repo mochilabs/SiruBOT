@@ -205,7 +205,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const playTrack = async (uri: string) => {
 		if (playPendingRef.current) return;
 		if (!canPlay) {
-			showToastError("봇과 같은 음성 채널에 접속하면 곡을 추가할 수 있어요.", "지금은 곡을 추가할 수 없어요.");
+			showToastError("시루와 같은 음성 채널에 들어가면 곡을 추가할 수 있어요.", "지금은 곡을 추가할 수 없어요.");
 			return;
 		}
 		playPendingRef.current = true;
@@ -339,7 +339,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 
 		{!canPlay && (
 			<p className="rounded-row bg-surface-2 px-4 py-3 text-sm text-muted-foreground">
-				봇과 같은 음성 채널에 접속하면 검색 결과에서 바로 재생할 수 있어요.</p>
+				시루와 같은 음성 채널에 들어가면 검색 결과에서 바로 재생할 수 있어요.</p>
 		)}
 		{searchNotice && (
 			<p className="rounded-row bg-surface-2 px-4 py-3 text-sm text-muted-foreground" role="status">

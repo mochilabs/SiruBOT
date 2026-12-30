@@ -126,11 +126,11 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>) {
 	let endsAt: Date | null = null;
 	if (durationText !== null) {
 		const ms = parseGiveawayDuration(durationText);
-		if (ms === null) throw new AppError('invalid_input', '기간은 "30분", "2h", "1d12h"처럼 적어 주세요.', { ephemeral: true });
+		if (ms === null) throw new AppError('invalid_input', '기간은 "30분", "2h", "1d12h"처럼 입력해 주세요.', { ephemeral: true });
 		endsAt = new Date(Date.now() + ms);
 	} else if (endsAtText !== null) {
 		endsAt = parseKstDateTime(endsAtText);
-		if (!endsAt) throw new AppError('invalid_input', '마감시각은 "2026-12-25 21:00"처럼 적어 주세요. (한국 시간)', { ephemeral: true });
+		if (!endsAt) throw new AppError('invalid_input', '마감시각은 "2026-12-25 21:00"처럼 입력해 주세요. (한국 시간)', { ephemeral: true });
 	}
 
 	if (prize === null || endsAt === null) {

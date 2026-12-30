@@ -23,7 +23,7 @@ describe('unexpectedErrorView', () => {
 		expect(section.type).toBe(ComponentType.Section);
 		expect(section.components[0]!.content.split('\n')).toEqual([
 			'### ❌ 명령어를 실행하지 못했어요',
-			'잠시 뒤 다시 해 주세요.',
+			'잠시 후 다시 시도해 주세요.',
 			'-# 오류 코드 `A1B2C3`, 2026-12-24 10:12:00 KST'
 		]);
 		expect(section.accessory).toMatchObject({ label: '문의', url: 'https://discord.gg/abc' });

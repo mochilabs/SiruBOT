@@ -14,7 +14,7 @@ const FEATURE_GROUPS: readonly (readonly string[])[] = [
 		"추천곡 자동재생",
 		"스폰서 구간 건너뛰기",
 		"플레이리스트와 즐겨찾기",
-		"채팅 TTS",
+		"채팅 읽어주기",
 	],
 	[
 		"웹 대시보드와 통계",
@@ -41,7 +41,7 @@ const FEATURE_GROUPS: readonly (readonly string[])[] = [
 		"스타보드",
 		"생일 알림",
 		"출석 체크",
-		"숫자 세기",
+		"카운팅",
 		"주사위와 가위바위보",
 		"숫자 맞히기",
 		"이모지 만들기",

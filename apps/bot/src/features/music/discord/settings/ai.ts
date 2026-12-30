@@ -46,7 +46,7 @@ export const aiActions = {
 			if (!interaction.isButton()) return;
 			const result = await confirmInFollowUp(interaction, {
 				title: '이 채널 대화 기록을 지울까요?',
-				body: '이 채널에서 함께 나눈 AI 대화와 요약을 삭제해요. 개인 AI 기억과 Discord 메시지는 그대로 남아요. 되돌릴 수 없어요.',
+				body: '이 채널에서 함께 나눈 AI 대화와 요약을 지워요. 개인 AI 기억과 Discord 메시지는 그대로 남아요. 되돌릴 수 없어요.',
 				confirmLabel: '기록 지우기'
 			});
 			if (!result.confirmed) return;
@@ -59,7 +59,7 @@ export const aiActions = {
 			} finally {
 				services.aiChat.releaseChannelTurn(channelId);
 			}
-			await result.finish(notice(`${emoji('trash')} 이 채널의 AI 대화와 요약을 지웠어요. 봇을 멘션하면 새 대화를 시작해요.`));
+			await result.finish(notice(`${emoji('trash')} 이 채널의 AI 대화와 요약을 지웠어요. 시루를 멘션하면 새 대화를 시작해요.`));
 		},
 		control: {
 			screen: 'ai',

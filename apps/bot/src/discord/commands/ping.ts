@@ -20,7 +20,7 @@ export class PingCommand extends Command {
 				.setName(this.name)
 				.setDescription(this.description)
 				.setNameLocalizations({ ko: COMMAND_NAMES.ping })
-				.setDescriptionLocalizations({ ko: '봇의 핑을 보여줘요.' });
+				.setDescriptionLocalizations({ ko: '시루의 핑을 보여줘요.' });
 		});
 	}
 

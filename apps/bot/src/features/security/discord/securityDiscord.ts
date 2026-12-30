@@ -58,7 +58,7 @@ function roleProblemIn(guild: Guild | undefined, roleId: string): string | null 
 	const me = guild!.members.me;
 	return me && me.roles.highest.comparePositionTo(role) > 0
 		? null
-		: '시루봇보다 위에 있는 역할이에요. 서버 설정에서 시루봇 역할을 더 위로 올려 주세요.';
+		: '시루보다 위에 있는 역할이에요. 서버 설정에서 시루 역할을 더 위로 올려 주세요.';
 }
 
 const canPunish = (member: GuildMember, action: SecurityAction): boolean => {
@@ -93,7 +93,7 @@ export function createSecurityDiscord(deps: SecurityDiscordDeps): SecurityDiscor
 		if (channel?.type !== ChannelType.GuildText) return '일반 텍스트 채널만 쓸 수 있어요.';
 		const me = guild!.members.me;
 		const allowed = me && channel.permissionsFor(me).has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]);
-		return allowed ? null : '시루봇이 그 채널을 보거나 글을 쓸 수 없어요. 채널 권한을 확인해 주세요.';
+		return allowed ? null : '시루가 그 채널을 보거나 글을 쓸 수 없어요. 채널 권한을 확인해 주세요.';
 	};
 
 	return {
@@ -294,12 +294,12 @@ export type StaffAction = 'timeout' | 'kick' | 'ban';
 export async function staffProblem(staff: GuildMember, userId: string, action: StaffAction): Promise<string | null> {
 	const needed = PERMISSIONS[action];
 	if (!staff.permissions.has(needed.flag)) return `${emoji('error')} ${needed.label} 권한이 있는 멤버만 쓸 수 있어요.`;
-	if (!staff.guild.members.me?.permissions.has(needed.flag)) return `${emoji('error')} 시루봇에게 ${needed.label} 권한이 없어요.`;
+	if (!staff.guild.members.me?.permissions.has(needed.flag)) return `${emoji('error')} 시루에게 ${needed.label} 권한이 없어요.`;
 	const target = await staff.guild.members.fetch(userId).catch(() => null);
 	if (!target) return action === 'ban' ? null : `${emoji('error')} 이미 서버를 나간 멤버예요.`;
 	const above = staff.id === staff.guild.ownerId || staff.roles.highest.comparePositionTo(target.roles.highest) > 0;
 	if (!above) return `${emoji('error')} 나보다 역할이 같거나 높은 멤버에게는 쓸 수 없어요.`;
-	return canPunish(target, action) ? null : `${emoji('error')} 시루봇보다 역할이 높은 멤버예요. 디스코드에서 직접 해 주세요.`;
+	return canPunish(target, action) ? null : `${emoji('error')} 시루보다 역할이 높은 멤버예요. 디스코드에서 직접 해 주세요.`;
 }
 
 /** Giving the role by hand needs the same as in Discord: the permission, and a higher role than the one given. */

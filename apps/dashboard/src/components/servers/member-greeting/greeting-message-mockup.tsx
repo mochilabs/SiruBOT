@@ -133,7 +133,7 @@ export function GreetingMessageMockup({
                 <WithMentions text={content} />
               ) : (
                 <span className="text-discord-text-muted">
-                  문구를 눌러 적어 주세요
+                  문구를 눌러 입력해 주세요
                 </span>
               )}
             </span>
