@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 	ttsService: { prepare: vi.fn() },
 	mixerService: { getState: vi.fn(), announce: vi.fn(), clearAnnounceQueue: vi.fn() },
 	audioService: { ensurePlayback: vi.fn(), getOrCreatePlayer: vi.fn(), connectPlayer: vi.fn() },
-	guildPlayback: { getTtsDuck: vi.fn(), getTtsAnnounceMode: vi.fn() },
+	guildPlayback: { getTtsDuck: vi.fn(), getTtsVolume: vi.fn(), getTtsAnnounceMode: vi.fn() },
 	guildChatPolicy: { getTtsSettings: vi.fn() },
 	audio: { getPlayer: vi.fn() },
 	ttsPronunciation: { apply: vi.fn() }
@@ -27,6 +27,7 @@ const deps = {
 	playback: mocks.audioService,
 	settings: {
 		getTtsDuck: mocks.guildPlayback.getTtsDuck,
+		getTtsVolume: mocks.guildPlayback.getTtsVolume,
 		getTtsAnnounceMode: mocks.guildPlayback.getTtsAnnounceMode,
 		getTtsSettings: mocks.guildChatPolicy.getTtsSettings
 	},
@@ -122,6 +123,7 @@ beforeEach(() => {
 	mocks.ttsPronunciation.apply.mockImplementation(async (_guildId: string, text: string) => text);
 	mocks.audio.getPlayer.mockReturnValue(undefined);
 	mocks.guildPlayback.getTtsAnnounceMode.mockResolvedValue('sequential');
+	mocks.guildPlayback.getTtsVolume.mockResolvedValue(100);
 	mocks.mixerService.clearAnnounceQueue.mockResolvedValue(0);
 });
 
@@ -382,9 +384,38 @@ describe('ChatTtsService — 모드 결정 (명세 4.2)', () => {
 		await service.handleMessage(makeMessage(), '읽어줘');
 		await flushAsync();
 
-		expect(mocks.mixerService.announce).toHaveBeenCalledWith(player, expect.stringContaining('https://tts.example'), 0.35, 'sequential', 'both');
+		expect(mocks.mixerService.announce).toHaveBeenCalledWith(
+			player,
+			expect.stringContaining('https://tts.example'),
+			0.35,
+			'sequential',
+			'both',
+			1
+		);
 		expect(mocks.guildPlayback.getTtsDuck).toHaveBeenCalledWith('guild-1');
 		expect(player.search).not.toHaveBeenCalled();
+	});
+
+	it('sends the guild TTS volume to the mixer as the announcement gain', async () => {
+		mocks.guildPlayback.getTtsDuck.mockResolvedValue(0.35);
+		mocks.guildPlayback.getTtsVolume.mockResolvedValue(130);
+		const service = new ChatTtsService(deps);
+		const player = makePlayer();
+		player.queue.current = musicTrack('music');
+		mocks.audio.getPlayer.mockReturnValue(player);
+
+		await service.handleMessage(makeMessage(), '크게 읽어줘');
+		await flushAsync();
+
+		expect(mocks.guildPlayback.getTtsVolume).toHaveBeenCalledWith('guild-1');
+		expect(mocks.mixerService.announce).toHaveBeenCalledWith(
+			player,
+			expect.stringContaining('https://tts.example'),
+			0.35,
+			'sequential',
+			'both',
+			1.3
+		);
 	});
 
 	it('passes the user stereo position to the mixer announce', async () => {
@@ -397,7 +428,14 @@ describe('ChatTtsService — 모드 결정 (명세 4.2)', () => {
 		await service.handleMessage(makeMessage(), '왼쪽에서 읽어줘', { enabled: true, voice: null, channel: 'left' });
 		await flushAsync();
 
-		expect(mocks.mixerService.announce).toHaveBeenCalledWith(player, expect.stringContaining('https://tts.example'), 0.35, 'sequential', 'left');
+		expect(mocks.mixerService.announce).toHaveBeenCalledWith(
+			player,
+			expect.stringContaining('https://tts.example'),
+			0.35,
+			'sequential',
+			'left',
+			1
+		);
 	});
 
 	it('rejects overlay clips when too many announcements are queued', async () => {
@@ -436,7 +474,14 @@ describe('ChatTtsService — 모드 결정 (명세 4.2)', () => {
 		await service.handleMessage(makeMessage(), '노래 없이 읽기', { enabled: true, voice: null, channel: 'right' });
 		await flushAsync();
 
-		expect(mocks.mixerService.announce).toHaveBeenCalledWith(player, expect.stringContaining('https://tts.example'), 0.35, 'sequential', 'right');
+		expect(mocks.mixerService.announce).toHaveBeenCalledWith(
+			player,
+			expect.stringContaining('https://tts.example'),
+			0.35,
+			'sequential',
+			'right',
+			1
+		);
 		expect(player.search).not.toHaveBeenCalled();
 		expect(player.queue.add).not.toHaveBeenCalled();
 	});

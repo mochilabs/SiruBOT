@@ -66,6 +66,8 @@ interface GuildTtsState {
 /** 채팅 TTS가 쓰는 의존성 — 플레이어 매니저(audio)는 setupAudio 뒤에 생겨서 getPlayer로 호출 시점에 읽어요 */
 export interface ChatTtsSettingsPort {
 	getTtsDuck: (guildId: string) => Promise<number>;
+	/** 낭독 목소리 크기(%) */
+	getTtsVolume: (guildId: string) => Promise<number>;
 	getTtsAnnounceMode: (guildId: string) => Promise<TtsAnnounceMode>;
 	getTtsSettings: (guildId: string) => Promise<ChannelToggle>;
 }
@@ -362,14 +364,15 @@ export class ChatTtsService implements Stoppable {
 	 */
 	private async speakOverlay(player: CustomPlayer, url: string, channel: TtsChannel, reportFailure = false): Promise<void> {
 		try {
-			const [duckLevel, mode] = await Promise.all([
+			const [duckLevel, volume, mode] = await Promise.all([
 				this.deps.settings.getTtsDuck(player.guildId),
+				this.deps.settings.getTtsVolume(player.guildId),
 				this.deps.settings.getTtsAnnounceMode(player.guildId)
 			]);
 			if (mode === 'interrupt') {
 				await this.deps.mixer.clearAnnounceQueue(player);
 			}
-			await this.deps.mixer.announce(player, url, duckLevel, mode === 'parallel' ? 'parallel' : 'sequential', channel);
+			await this.deps.mixer.announce(player, url, duckLevel, mode === 'parallel' ? 'parallel' : 'sequential', channel, volume / 100);
 		} catch (error) {
 			this.deps.logger.warn(`[chatTts] 오버레이 예약 실패 (guild ${player.guildId}): ${redactError(error)}`);
 			if (reportFailure) throw new TtsError('playback_failed', '음성을 재생하지 못했어요. 잠시 후 다시 시도해 주세요.');

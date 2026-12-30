@@ -66,7 +66,7 @@ All plugin APIs target `dev.arbjerg.lavalink:plugin-api` and `dev.arbjerg:lavapl
 | `GET /mixer/info` | Protocol version and capability flags (`incomingStartPositionSupported`, `outgoingEndPositionSupported`) |
 | `PATCH /mixer/{guildId}` | Partial settings update: `crossfade` (`enabled`, `durationMs`, `mode` = `simple` or `automix`), `normalization`, `silenceSkip`. Tempo and confidence limits are server `application.yml` only |
 | `POST /mixer/analyze` | Ask the node to analyze the upcoming track for AutoMix (only when `adaptiveTransitionsSupported`) |
-| `POST /mixer/announce` | TTS overlay with music ducking. **Queued**, replies `202 {id, position, queueLength}` |
+| `POST /mixer/announce` | TTS overlay with music ducking (`duckLevel`, from `ttsDuckLevel`) and voice level (`gain`, from `ttsVolume` / 100). **Queued**, replies `202 {id, position, queueLength}` |
 | `POST /mixer/announce/cancel`, `DELETE /mixer/announce/queue` | Stop the active overlay; drop queued (not active) announcements. The bot uses both for the TTS `interrupt` announce mode |
 
 All callers live in `mixerService.ts`. The plugin's `api/openapi.yaml` is the full contract.
@@ -92,6 +92,7 @@ All callers live in `mixerService.ts`. The plugin's `api/openapi.yaml` is the fu
 4. **Clamp crossfade duration:** The plugin accepts 500–30,000 ms; SiruBOT restricts it to 500–15,000 ms (`mixerService.ts`, `packages/utils/src/guildSettingsContract.ts`). Review both sides when changing the contract.
 5. **Confirm track starts:** Do not trust the server's `trackStart` payload blindly. Match it with `resolveStartedTrack` in `trackStartOrchestrator.ts`; keep the confirmation window controlled by `MIXER_CONFIRM_TIMEOUT_MS` (default 5 seconds, `apps/bot/src/lib/config.ts`, used in `queueAdvancer.ts`).
 6. **Respect capability flags:** Send `startPositionMs`/`outgoingEndPositionMs` only when `/mixer/info` reports support. The bot requires mixer plugin 1.0.0 or later: the retired per-setting endpoints no longer exist, and gapless advance is always on.
+7. **TTS without music runs on a silent carrier:** while only announcements play, the plugin plays the internal track `lavalink-mixer:idle-carrier`. `guardNodeEvents` (`nodeHandler.ts`) hides it from track events and `fetchPlayer`, so the player counts as idle. Lavalink still counts it as a track and ignores `noReplace: true`, so use `clientStartOptions` (`playbackWatchdog.ts`) when starting a song from the client.
 
 ### 3RD-03. `youtube-plugin` (Official `youtube-source`)
 

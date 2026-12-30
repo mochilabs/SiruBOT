@@ -60,7 +60,8 @@ export class NodeHandler extends BaseLavalinkHandler {
 		super(deps, 'nodeHandler');
 		this.sessionRestore = new SessionRestoreEngine(this.deps, this.logger);
 
-		this.nodeManager.on('create', this.handleNodeCreate.bind(this));
+		// lavalink-client creates the configured nodes in its constructor and emits no event for it.
+		for (const node of this.nodeManager.nodes.values()) guardNodeEvents(node);
 		this.nodeManager.on('connect', this.wrapAsyncHandler(this.handleNodeConnect.bind(this), 'handleNodeConnect'));
 		this.nodeManager.on('disconnect', this.handleNodeDisconnect.bind(this));
 		this.nodeManager.on('reconnecting', this.handleNodeReconnecting.bind(this));
@@ -71,11 +72,6 @@ export class NodeHandler extends BaseLavalinkHandler {
 			this.wrapAsyncHandler(this.sessionRestore.handleResumedPlayers.bind(this.sessionRestore), 'handleNodeResumed')
 		);
 		this.nodeManager.on('raw', this.handleNodeRaw.bind(this));
-	}
-
-	private handleNodeCreate(node: LavalinkNode) {
-		this.logger.info(`Node created: ${node.options.id}`);
-		guardNodeEvents(node);
 	}
 
 	private async handleNodeConnect(node: LavalinkNode) {
@@ -184,7 +180,6 @@ export class NodeHandler extends BaseLavalinkHandler {
 	public cleanup(): void {
 		this.logger.info('Cleanup lavalink nodeHandler');
 		this.sessionRestore.clearTimers();
-		this.nodeManager?.removeAllListeners('create');
 		this.nodeManager?.removeAllListeners('connect');
 		this.nodeManager?.removeAllListeners('disconnect');
 		this.nodeManager?.removeAllListeners('reconnecting');

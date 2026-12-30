@@ -532,7 +532,8 @@ export class MixerService {
 		identifier: string,
 		duckLevel: number,
 		mode?: 'sequential' | 'parallel',
-		channel?: 'both' | 'left' | 'right'
+		channel?: 'both' | 'left' | 'right',
+		gain?: number
 	): Promise<MixerAnnounceReceipt> {
 		return (await this.rawCall(player, '/mixer/announce', {
 			method: 'POST',
@@ -541,7 +542,8 @@ export class MixerService {
 				identifier,
 				duckLevel,
 				...(mode ? { mode } : {}),
-				...(channel && channel !== 'both' ? { channel } : {})
+				...(channel && channel !== 'both' ? { channel } : {}),
+				...(gain === undefined ? {} : { gain })
 			})
 		})) as MixerAnnounceReceipt;
 	}

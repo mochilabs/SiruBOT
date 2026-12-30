@@ -195,6 +195,18 @@ describe('MixerService v2 Protocol Tests', () => {
 		expect(result).toEqual({ guildId: '123', id: 42, position: 1, queueLength: 1 });
 	});
 
+	it('announce sends the gain only when it is given', async () => {
+		fetchMock.mockImplementation(async () => new Response('{}', { status: 202 }));
+
+		const service = makeMixerService();
+		await service.announce(fakePlayer(), 'clip', 0.2, 'parallel', 'left', 1.5);
+		await service.announce(fakePlayer(), 'clip', 0.2);
+
+		const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+		expect(bodies[0]).toMatchObject({ identifier: 'clip', duckLevel: 0.2, mode: 'parallel', channel: 'left', gain: 1.5 });
+		expect(bodies[1]).not.toHaveProperty('gain');
+	});
+
 	it('throws MixerRequestError on non-2xx', async () => {
 		fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ message: 'bad input' }), { status: 400 }));
 

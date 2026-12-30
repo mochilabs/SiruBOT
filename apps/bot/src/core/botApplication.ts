@@ -354,6 +354,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			playback: container.audioService,
 			settings: {
 				getTtsDuck: (guildId) => guildPlayback.getTtsDuck(container.guildService, guildId),
+				getTtsVolume: (guildId) => guildPlayback.getTtsVolume(container.guildService, guildId),
 				getTtsAnnounceMode: (guildId) => guildPlayback.getTtsAnnounceMode(container.guildService, guildId),
 				getTtsSettings: (guildId) => guildChatPolicy.getTtsSettings(container.guildService, guildId)
 			},
