@@ -118,7 +118,7 @@ export class QueueAdvancer {
 			});
 			await this.sendFailureNotification(
 				player,
-				`${emoji('music_off')} 연속 재생 오류가 ${this.maxConsecutiveErrors}회 발생했어요. 음성 서버에 문제가 있을 수 있어요. 재생을 중단했어요.`
+				`${emoji('music_off')} 곡을 ${this.maxConsecutiveErrors}번 연달아 재생하지 못해서 멈췄어요. 잠시 후 다시 틀어 주세요.`
 			);
 			player.transitionState.stopByCommand = true;
 			this.deps.mixerService.markUnmanaged(player.guildId);

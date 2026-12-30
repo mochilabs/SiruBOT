@@ -89,18 +89,18 @@ export function parseSetupEnd(text: string): SetupParse<GiveawaySetupEnd> {
 		const at = parseKstDateTime(source);
 		return at
 			? { ok: true, value: { kind: 'absolute', at } }
-			: { ok: false, message: '마감 시각은 "2026-12-25 21:00"처럼 적어 주세요. (한국 시간)' };
+			: { ok: false, message: '마감 시각은 "2026-12-25 21:00"처럼 입력해 주세요. (한국 시간)' };
 	}
 	const ms = parseGiveawayDuration(source);
 	return ms === null
-		? { ok: false, message: '마감은 "30분", "2h", "1d12h"처럼 기간으로, 또는 "2026-12-25 21:00"처럼 한국 시간으로 적어 주세요.' }
+		? { ok: false, message: '마감은 "30분", "2h", "1d12h"처럼 기간으로, 또는 "2026-12-25 21:00"처럼 한국 시간으로 입력해 주세요.' }
 		: { ok: true, value: { kind: 'relative', ms } };
 }
 
 export function parseSetupPrize(text: string): SetupParse<string> {
 	const prize = text.trim();
-	if (!prize) return { ok: false, message: '상품을 적어 주세요.' };
-	if (prize.length > GIVEAWAY_PRIZE_MAX) return { ok: false, message: `상품은 ${GIVEAWAY_PRIZE_MAX}자 이하로 적어 주세요.` };
+	if (!prize) return { ok: false, message: '상품을 입력해 주세요.' };
+	if (prize.length > GIVEAWAY_PRIZE_MAX) return { ok: false, message: `상품은 ${GIVEAWAY_PRIZE_MAX}자 이하로 입력해 주세요.` };
 	return { ok: true, value: prize };
 }
 
@@ -110,7 +110,7 @@ export function parseSetupWinners(text: string): SetupParse<number> {
 	const count = /^\d+$/.test(source) ? Number(source) : NaN;
 	return Number.isInteger(count) && count >= 1 && count <= GIVEAWAY_WINNERS_MAX
 		? { ok: true, value: count }
-		: { ok: false, message: `당첨자 수는 1~${GIVEAWAY_WINNERS_MAX} 사이 숫자로 적어 주세요.` };
+		: { ok: false, message: `당첨자 수는 1~${GIVEAWAY_WINNERS_MAX} 사이 숫자로 입력해 주세요.` };
 }
 
 /** 일수 입력: 비우면 조건 없음(null) */
@@ -120,5 +120,5 @@ export function parseSetupDays(text: string, label: string): SetupParse<number |
 	const days = /^\d+$/.test(source) ? Number(source) : NaN;
 	return Number.isInteger(days) && days >= 1 && days <= GIVEAWAY_DAYS_MAX
 		? { ok: true, value: days }
-		: { ok: false, message: `${label}은 비우거나 1~${GIVEAWAY_DAYS_MAX} 사이 숫자로 적어 주세요.` };
+		: { ok: false, message: `${label}은 비우거나 1~${GIVEAWAY_DAYS_MAX} 사이 숫자로 입력해 주세요.` };
 }

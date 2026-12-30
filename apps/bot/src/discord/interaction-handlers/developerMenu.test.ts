@@ -92,7 +92,7 @@ beforeEach(() => {
 	});
 });
 
-describe('봇 소유자 확인', () => {
+describe('봇 운영자 확인', () => {
 	it.each(EVERY_PRESS)('소유자가 아니면 $action 을 하지 않아요', async (id) => {
 		const { interaction, run } = press(id, { userId: STRANGER, values: ['all'] });
 		await expect(run()).rejects.toMatchObject({ kind: 'forbidden', ephemeral: true });

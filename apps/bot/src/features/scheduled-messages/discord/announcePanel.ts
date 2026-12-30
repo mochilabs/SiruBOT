@@ -31,7 +31,7 @@ import {
 const FORM_MS = 14 * 60_000;
 const DRAFT_MS = 10 * 60_000;
 const MENTION_PATTERN = /<@(?:&|!?)?\d{17,20}>/g;
-export const WHEN_FORMAT_MESSAGE = '시각은 "2026-12-25 09:00"처럼 적어 주세요. (한국 시간)';
+export const WHEN_FORMAT_MESSAGE = '시각은 "2026-12-25 09:00"처럼 입력해 주세요. (한국 시간)';
 
 export interface AnnounceSurface {
 	guildId: string;

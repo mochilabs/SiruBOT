@@ -26,7 +26,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
 
 	const turnstile = getTurnstileEnv();
 	const outcome = turnstile ? await checkTurnstile(turnstile.secretKey, body.data.response) : "unavailable";
-	if (outcome === "unavailable") return fail("지금은 확인할 수 없어요. 몇 분 뒤에 다시 해 주세요.", 503);
+	if (outcome === "unavailable") return fail("지금은 확인할 수 없어요. 몇 분 뒤에 다시 시도해 주세요.", 503);
 	if (outcome === "failed") return fail("확인하지 못했어요. 다시 한번 해 주세요.", 403);
 
 	if (!(await claimVerifySession(session.id))) return fail(EXPIRED, 410);

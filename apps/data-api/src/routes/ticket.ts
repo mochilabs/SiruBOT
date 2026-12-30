@@ -22,7 +22,7 @@ export function registerTicketRoutes(fastify: FastifyInstance): void {
 				return replyBotRelayFailure(reply, result.reason, {
 					code: result.code ?? 'ticket_close_rejected',
 					message: result.message,
-					fallback: '티켓을 마감하지 못했어요.'
+					fallback: '티켓을 닫지 못했어요.'
 				});
 			}
 			return reply.send({ ok: true });

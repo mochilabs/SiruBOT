@@ -158,7 +158,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
         await mutate();
         toast.success("예약을 지웠어요.");
       } catch (err) {
-        notifyApiError(err, "삭제하지 못했어요.");
+        notifyApiError(err, "지우지 못했어요.");
       }
     });
   }, [base, deleteTarget, mutate]);
@@ -267,7 +267,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
         <CollectionSection
           title="예약 목록"
           count={`${data.items.length}/${settings?.maxActive}`}
-          footer="봇에 채널 보기·메시지 보내기 권한 필요"
+          footer="시루에게 채널 보기, 메시지 보내기 권한이 필요해요"
         >
           {data.items.length === 0 ? (
             <CollectionEmpty
@@ -292,7 +292,7 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
                   }
                   meta={`${item.runAt} · ${item.repeat} · #${channels?.find((c) => c.id === item.channelId)?.name ?? item.channelId}`}
                   actions={
-                    <Button variant="icon" size="sm" aria-label="예약 삭제" icon={<Trash2 size={14} />} onClick={() => setDeleteTarget(item)} />
+                    <Button variant="icon" size="sm" aria-label="예약 지우기" icon={<Trash2 size={14} />} onClick={() => setDeleteTarget(item)} />
                   }
                 >
                   {item.status === "failed" && item.lastError && (
@@ -338,13 +338,13 @@ export function ScheduledMessagesSettings({ guildId }: { guildId: string }) {
 
         <ConfirmDialog
           open={deleteTarget !== null}
-          title="예약 삭제"
-          confirmLabel="삭제하기"
+          title="예약 지우기"
+          confirmLabel="지우기"
           loading={deleting}
           onClose={() => setDeleteTarget(null)}
           onConfirm={() => void handleDelete()}
         >
-          {deleteTarget ? <>{deleteTarget.runAt} 예약({deleteTarget.repeat})을 삭제해요. 반복 예약이면 이후 회차도 모두 삭제돼요.</> : null}
+          {deleteTarget ? <>{deleteTarget.runAt} 예약({deleteTarget.repeat})을 지워요. 반복 예약이면 이후 회차도 모두 지워져요.</> : null}
         </ConfirmDialog>
 
     </FeaturePage>

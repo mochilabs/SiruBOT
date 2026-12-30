@@ -15,7 +15,7 @@ export function IntentStep({ selected, onToggle }: IntentStepProps) {
 		<div className="flex flex-col gap-5">
 			<div className="space-y-1 text-center">
 				<h2 className="text-xl font-bold text-foreground">시루를 어떻게 쓰실 건가요?</h2>
-				<p className="text-sm text-muted-foreground">여러 개를 골라도 돼요. 고른 것부터 설정을 도와드려요.</p>
+				<p className="text-sm text-muted-foreground">여러 개를 골라도 돼요. 고른 것부터 설정을 도와줘요.</p>
 			</div>
 			<div role="group" aria-label="사용 목적" className="grid gap-3 sm:grid-cols-2">
 				{ONBOARDING_INTENTS.map((intent) => {

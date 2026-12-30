@@ -43,7 +43,7 @@ const linkButton = (url: string, label: string, icon: 'link' | 'chart') =>
 const statusPageButton = (dashboardUrl: string) => linkButton(`${dashboardUrl}/shards`, '상태 페이지', 'chart');
 
 export function pingView(ping: number, dashboardUrl: string | null): ContainerBuilder {
-	const text = new TextDisplayBuilder().setContent(ping >= 0 ? `핑 ${Math.round(ping)}ms` : '아직 핑을 재고 있어요. 잠시 뒤에 다시 써 주세요.');
+	const text = new TextDisplayBuilder().setContent(ping >= 0 ? `핑 ${Math.round(ping)}ms` : '아직 핑을 재고 있어요. 잠시 후 다시 써 주세요.');
 	const view = createContainer();
 	return dashboardUrl
 		? view.addSectionComponents(new SectionBuilder().addTextDisplayComponents(text).setButtonAccessory(statusPageButton(dashboardUrl)))

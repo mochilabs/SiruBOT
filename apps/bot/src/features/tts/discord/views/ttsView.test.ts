@@ -56,7 +56,11 @@ describe('ttsPanelView', () => {
 		expect(selectRow[0].custom_id).toBe(ttsId.encode('voice', { lang: 'ko' }));
 		expect(channelRow[0].custom_id).toBe(ttsId.encode('channel', { lang: 'ko' }));
 		expect(rest).toEqual([]);
-		expect(actionRow[0]).toMatchObject({ custom_id: ttsId.encode('toggle', { lang: 'ko' }), label: '낭독 켜기', style: ButtonStyle.Secondary });
+		expect(actionRow[0]).toMatchObject({
+			custom_id: ttsId.encode('toggle', { lang: 'ko' }),
+			label: '읽어주기 켜기',
+			style: ButtonStyle.Secondary
+		});
 		expect(actionRow.slice(1).map((item) => item.label)).toEqual(['발음 사전']);
 	});
 
@@ -64,19 +68,19 @@ describe('ttsPanelView', () => {
 		const json = panelJson({ preset: { enabled: true, voice: 'edge:ko-1', channel: 'left' }, voices: [], serviceReady: true, lang: 'ko' });
 		const actionRow = rowsOf(json)[3]!;
 		expect(actionRow.slice(0, 2).map((item) => [item.label, item.style])).toEqual([
-			['낭독 끄기', ButtonStyle.Secondary],
+			['읽어주기 끄기', ButtonStyle.Secondary],
 			['기본값으로 되돌리기', ButtonStyle.Secondary]
 		]);
 	});
 
-	it('서버 낭독 설정은 관리자에게만 보이고, 채널이 꺼져 있으면 누가 켤 수 있는지 알려줘요', () => {
+	it('서버 읽어주기 설정은 관리자에게만 보이고, 채널이 꺼져 있으면 누가 켤 수 있는지 알려줘요', () => {
 		const props = { preset: DEFAULT_PRESET, voices: [], serviceReady: true, lang: 'ko', channelActive: false };
 		const member = panelJson(props);
-		expect(rowsOf(member)[3]!.map((item) => item.label)).not.toContain('서버 낭독 설정');
+		expect(rowsOf(member)[3]!.map((item) => item.label)).not.toContain('서버 읽어주기 설정');
 		expect(textsOf(member).join()).toContain('서버 관리자가 켤 수 있어요');
 		const manager = panelJson({ ...props, canManageServer: true });
-		expect(rowsOf(manager)[3]!.map((item) => item.label)).toContain('서버 낭독 설정');
-		expect(textsOf(manager).join()).toContain('서버 낭독 설정에서 켤 수 있어요');
+		expect(rowsOf(manager)[3]!.map((item) => item.label)).toContain('서버 읽어주기 설정');
+		expect(textsOf(manager).join()).toContain('서버 읽어주기 설정에서 켤 수 있어요');
 	});
 
 	it('목소리를 만들 수 있으면 버튼이 나오고, 다섯 개가 다 나와도 한 줄에 들어가요', () => {
@@ -89,7 +93,13 @@ describe('ttsPanelView', () => {
 			canManageServer: true
 		});
 		const actions = rowsOf(json)[3]!;
-		expect(actions.map((item) => item.label)).toEqual(['낭독 끄기', '기본값으로 되돌리기', '목소리 만들기', '발음 사전', '서버 낭독 설정']);
+		expect(actions.map((item) => item.label)).toEqual([
+			'읽어주기 끄기',
+			'기본값으로 되돌리기',
+			'목소리 만들기',
+			'발음 사전',
+			'서버 읽어주기 설정'
+		]);
 		expect(actions[2]!.custom_id).toBe(voiceLabId.encode('list'));
 		expect(textsOf(json).join()).toContain('새벽 \\*라디오\\* (내가 만든 목소리)');
 		expect(rowsOf(json)[1]![0]!.options![1]).toMatchObject({ label: '새벽 *라디오*', description: '내가 만든 목소리', default: true });
@@ -135,10 +145,10 @@ describe('ttsPanelView', () => {
 
 	it('서비스가 준비되지 않았을 때만 준비 안내를 붙인다', () => {
 		const ready = textsOf(panelJson({ preset: DEFAULT_PRESET, voices: [], serviceReady: true, lang: 'ko' })).join('\n');
-		expect(ready).not.toContain('준비되지 않았어요');
+		expect(ready).not.toContain('아직 쓸 수 없어요');
 
 		const notReady = textsOf(panelJson({ preset: DEFAULT_PRESET, voices: [], serviceReady: false, lang: 'ko' })).join('\n');
-		expect(notReady).toContain('준비되지 않았어요');
+		expect(notReady).toContain('아직 쓸 수 없어요');
 	});
 });
 
@@ -235,13 +245,13 @@ describe('ttsServerView', () => {
 	it('켜 둔 알림이 선택돼 있고, 채널이 꺼져 있으면 켜기 버튼이 나와요', () => {
 		const [select, buttons] = rowsOf(view());
 		expect(select![0]!.options!.filter((option) => option.default).map((option) => option.value)).toEqual(['join']);
-		expect(buttons!.map((item) => item.label)).toEqual(['이 채널 낭독 켜기', '내 목소리로']);
+		expect(buttons!.map((item) => item.label)).toEqual(['이 채널에서 읽어주기 켜기', '내 목소리로']);
 		expect(buttons![0]!.style).toBe(ButtonStyle.Secondary);
 	});
 
 	it('설정에서 열었으면 설정으로 돌아가요', () => {
 		const [, buttons] = rowsOf(view({ from: 'settings', backId: 'settings:v1:back', channelActive: true }));
-		expect(buttons!.map((item) => item.label)).toEqual(['이 채널 낭독 끄기', '설정으로']);
+		expect(buttons!.map((item) => item.label)).toEqual(['이 채널에서 읽어주기 끄기', '설정으로']);
 		expect(ttsId.decode(buttons![0]!.custom_id!)).toEqual({ action: 'serverChannel', from: 'settings' });
 	});
 });

@@ -259,7 +259,7 @@ const CASES: readonly Case[] = [
 		key: "jtc",
 		summary: makeSummary({ jtc: { enabled: true, markerChannelId: null } }),
 		lookups: CHANNELS,
-		expected: { text: "마커 채널을 만들어 주세요", tone: "warning" },
+		expected: { text: "입장용 채널을 만들어 주세요", tone: "warning" },
 	},
 	{
 		name: "jtc: 꺼짐",
@@ -414,11 +414,11 @@ const CASES: readonly Case[] = [
 		expected: { text: "채널 지정됨", tone: "default" },
 	},
 	{
-		name: "채널 목록에 없는 ID -> 삭제된 채널",
+		name: "채널 목록에 없는 ID -> 지워진 채널",
 		key: "counting",
 		summary: makeSummary({ counting: { enabled: true, channelId: CH_DELETED } }),
 		lookups: CHANNELS,
-		expected: { text: "삭제된 채널", tone: "default" },
+		expected: { text: "지워진 채널", tone: "default" },
 	},
 	{
 		name: "항목이 null이면 불러오기 실패",

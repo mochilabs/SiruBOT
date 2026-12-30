@@ -44,7 +44,7 @@ const mainText: ScreenText = (guild, ctx) => {
 		[Boolean(guild.countingEnabled && guild.countingChannelId), '카운팅'],
 		[guild.jtcEnabled, '임시 음성']
 	];
-	if (ctx.channelId) states.push([resolveChannelToggle(readChannelToggle(guild, 'tts'), ctx.channelId), '이 채널 낭독']);
+	if (ctx.channelId) states.push([resolveChannelToggle(readChannelToggle(guild, 'tts'), ctx.channelId), '이 채널에서 읽어주기']);
 	const list = (on: boolean) =>
 		states
 			.filter(([state]) => Boolean(state) === on)
@@ -121,7 +121,7 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 			guild.jtcEnabled
 				? `임시 음성: 켜짐, 인원: ${guild.jtcUserLimit === 0 ? '무제한' : `${guild.jtcUserLimit}명`}, 방 이름: \`${guild.jtcTemplate}\``
 				: '임시 음성: 꺼짐',
-			guild.jtcMarkerChannelId || guild.jtcEnabled ? null : '-# 카테고리를 먼저 골라 주세요. 입장용 채널을 만들어 드려요.'
+			guild.jtcMarkerChannelId || guild.jtcEnabled ? null : '-# 카테고리를 먼저 골라 주세요. 입장용 채널을 만들어 줘요.'
 		]
 	},
 	ai: {
@@ -145,7 +145,7 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 				`### ${emoji('sparkle')} 채팅 유틸과 카운팅`,
 				ctx.channelId ? `이 채널(<#${ctx.channelId}>)에서 쓰는 도구예요.` : null,
 				CHAT_TOOLS.map((tool) => `${CHAT_TOOL_LABELS[tool]}: ${onOff(chatToolEnabledIn(guild, tool, ctx.channelId))}`).join(', '),
-				`${emoji('dice')} 카운팅: ${counting}`
+				`카운팅: ${counting}`
 			];
 		}
 	},

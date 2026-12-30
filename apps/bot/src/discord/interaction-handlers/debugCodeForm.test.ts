@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 describe('디버그 코드 열기', () => {
-	it('봇 소유자가 아니면 코드를 찾아보지도 않아요', async () => {
+	it('봇 운영자가 아니면 코드를 찾아보지도 않아요', async () => {
 		const { interaction, run } = submit('100000000000000002');
 		await expect(run()).rejects.toMatchObject({ kind: 'forbidden', ephemeral: true });
 		expect(mocks.open).not.toHaveBeenCalled();

@@ -91,8 +91,8 @@ interface MusicForm {
 }
 
 function duckingPreview(volume: number, duckLevel: number) {
-  if (duckLevel >= 1) return "TTS가 나와도 음악을 낮추지 않아요.";
-  return `TTS가 나오는 동안 음악이 ${volume}% → ${Math.round(volume * duckLevel)}%로 낮아져요.`;
+  if (duckLevel >= 1) return "읽어주는 동안에도 음악을 낮추지 않아요.";
+  return `읽어주는 동안 음악이 ${volume}% → ${Math.round(volume * duckLevel)}%로 낮아져요.`;
 }
 
 const toMusicForm = (settings: GuildSettings): MusicForm => ({
@@ -158,7 +158,7 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
 
   const controller = useMusicToggle("enableController", "재생 컨트롤러 메시지", "를", draft, panel, save);
   const panelLyrics = useMusicToggle("panelLyrics", "고정 패널 실시간 가사", "를", draft, panel, save);
-  const related = useMusicToggle("related", "추천곡 자동 재생", "을", draft, panel, save);
+  const related = useMusicToggle("related", "추천곡 자동재생", "을", draft, panel, save);
   const silenceSkip = useMusicToggle("silenceSkip", "무음 스킵", "을", draft, panel, save);
   const normalization = useMusicToggle("normalizationEnabled", "볼륨 정규화", "를", draft, panel, save);
 
@@ -168,7 +168,7 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
       title="음악 설정"
       notice={
         <InfoBox>
-          <p>재생 중에 바꾼 설정은 지금 플레이어에 바로 적용돼요. TTS 설정은 다음 음성 안내부터 반영돼요.</p>
+          <p>재생 중에 바꾼 설정은 지금 플레이어에 바로 적용돼요. 읽어주기 설정은 다음 음성 안내부터 반영돼요.</p>
         </InfoBox>
       }
     >
@@ -194,9 +194,9 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
                 />
               )}
               <SettingsToggleRow
-                title="추천곡 자동 재생"
+                title="추천곡 자동재생"
                 description="대기열이 끝나면 비슷한 곡을 이어서 재생해요."
-                control={<InstantSwitch binding={related} aria-label="추천곡 자동 재생" />}
+                control={<InstantSwitch binding={related} aria-label="추천곡 자동재생" />}
               />
             </FeatureSection>
 
@@ -242,8 +242,8 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
                 disabled={saving}
               />
               <Slider
-                label="TTS 볼륨"
-                description="채팅 낭독과 안내 음성의 볼륨이에요."
+                label="읽어주는 목소리 볼륨"
+                description="채팅 읽어주기와 안내 음성의 볼륨이에요."
                 value={form.ttsVolume}
                 onChange={(value) => patch({ ttsVolume: value })}
                 min={0}
@@ -282,7 +282,7 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
                 />
               </FeatureSection>
 
-              <FeatureSection title="TTS 믹싱">
+              <FeatureSection title="음성 안내와 음악">
                 <Field label="음성 안내 방식" description={announceHint}>
                   <SegmentedControl
                     label="음성 안내 방식"

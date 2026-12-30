@@ -73,7 +73,9 @@ export async function openTtsServerPanel(interaction: RepliableInteraction<'cach
 
 function assertServiceReady(): void {
 	if (container.ttsService.isEnabled()) return;
-	throw new AppError('unavailable', `${emoji('error')} TTS 서버에 연결하지 못해서 켤 수 없어요. 잠시 후 다시 시도해 주세요.`, { ephemeral: true });
+	throw new AppError('unavailable', `${emoji('error')} 지금은 음성을 만들 수 없어서 켜지 못했어요. 잠시 후 다시 시도해 주세요.`, {
+		ephemeral: true
+	});
 }
 
 export async function setTtsServerAlerts(interaction: PanelComponent, from: TtsServerOrigin, enabled: ReadonlySet<TtsAlert>): Promise<void> {
@@ -100,7 +102,7 @@ export async function toggleTtsChannel(interaction: PanelComponent, from: TtsSer
 	const feedback = !enabled
 		? undefined
 		: saved
-			? `${emoji('success')} 내 낭독도 함께 켰어요. 다른 사람은 각자 ${commandCode('tts')}에서 켜야 읽어요.`
-			: `${emoji('warning')} 내 낭독은 켜지 못했어요. ${commandCode('tts')}에서 직접 켜 주세요.`;
+			? `${emoji('success')} 내 채팅 읽어주기도 함께 켰어요. 다른 사람은 각자 ${commandCode('tts')}에서 켜야 읽어요.`
+			: `${emoji('warning')} 내 채팅 읽어주기는 켜지 못했어요. ${commandCode('tts')}에서 직접 켜 주세요.`;
 	await openTtsServerPanel(interaction, from, feedback);
 }

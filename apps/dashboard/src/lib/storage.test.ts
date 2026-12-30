@@ -46,7 +46,7 @@ describe("putAssetObject", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
 		await expect(putAssetObject("guild/a.png", PNG_BYTES)).rejects.toThrow(
-			"이미지 저장소가 설정되지 않았어요. 관리자에게 문의해 주세요.",
+			"이미지 저장소가 설정되지 않았어요. 봇 운영자에게 문의해 주세요.",
 		);
 		expect(fetchMock).not.toHaveBeenCalled();
 		expect(warn).toHaveBeenCalled();
@@ -65,7 +65,7 @@ describe("putAssetObject", () => {
 	it("본문 없는 401은 상태 코드에 맞는 안내로 바꿔서 throw해요", async () => {
 		fetchMock.mockResolvedValueOnce(new Response("", { status: 401 }));
 		await expect(putAssetObject("guild/a.png", PNG_BYTES)).rejects.toThrow(
-			"이미지 저장소 인증에 실패했어요. 관리자에게 문의해 주세요.",
+			"이미지 저장소 인증에 실패했어요. 봇 운영자에게 문의해 주세요.",
 		);
 	});
 });
@@ -77,7 +77,7 @@ describe("deleteAssetObject", () => {
 	});
 
 	it("그 외 실패는 한국어 사유를 throw해요", async () => {
-		fetchMock.mockResolvedValueOnce(jsonResponse({ error: "삭제하지 못했어요." }, 500));
-		await expect(deleteAssetObject("assets", "guild/a.png")).rejects.toThrow("삭제하지 못했어요.");
+		fetchMock.mockResolvedValueOnce(jsonResponse({ error: "지우지 못했어요." }, 500));
+		await expect(deleteAssetObject("assets", "guild/a.png")).rejects.toThrow("지우지 못했어요.");
 	});
 });

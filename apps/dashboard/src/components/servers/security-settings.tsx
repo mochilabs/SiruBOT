@@ -91,7 +91,7 @@ function PermissionNotice({ status }: { status: SecurityStatus | undefined }) {
 	if (!status || status.missingPermissions.length === 0) return null;
 	return (
 		<WarningBox>
-			<p>시루봇에게 권한이 더 필요해요. 권한이 없으면 걸린 계정을 막지 못해요.</p>
+			<p>시루에게 권한이 더 필요해요. 권한이 없으면 걸린 계정을 막지 못해요.</p>
 			<p className="font-semibold">{status.missingPermissions.join(", ")}</p>
 			{status.permissionUrl && (
 				<a href={status.permissionUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-1 pointer-coarse:min-h-11" })}>

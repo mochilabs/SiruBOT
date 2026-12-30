@@ -29,7 +29,7 @@ const updateSchema = z
   );
 
 const UPDATE_FALLBACK = "알림 구독을 수정하지 못했어요.";
-const DELETE_FALLBACK = "알림 구독을 삭제하지 못했어요.";
+const DELETE_FALLBACK = "알림 구독을 지우지 못했어요.";
 const OWNERSHIP_FALLBACK = "알림 구독을 확인하지 못했어요.";
 const NOT_FOUND = "이 서버의 알림 구독을 찾을 수 없어요.";
 

@@ -25,7 +25,7 @@ const INPUT_HINTS = {
 
 export function panelIdleView({ inputMode, recent, dashboardUrl, guildId }: PanelIdleOptions) {
 	const lines = [
-		'### 재생 중인 곡이 없어요',
+		`### ${emoji('music_notes')} 재생 중인 곡이 없어요`,
 		recent.length > 0 ? '최근 들은 곡을 고르거나 노래를 찾아보세요.' : '노래를 찾아 첫 곡을 틀어 보세요.',
 		inputMode && INPUT_HINTS[inputMode]
 	];

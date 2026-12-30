@@ -182,12 +182,12 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 				const userTracks = deps.getUserQueuedTracks(player);
 				const index = resolveIndex(userTracks, requestedIndex, options?.uid);
 				if (!Number.isInteger(index) || index < 0 || index >= userTracks.length) {
-					throw new AppError('not_found', '해당 번호의 곡이 대기열에 없어요.', { ephemeral: true });
+					throw new AppError('not_found', '그 곡은 이제 대기열에 없어요. 목록을 확인하고 다시 시도해 주세요.', { ephemeral: true });
 				}
 				const targetTrack = userTracks[index];
 				const rawIndex = targetTrack ? player.queue.tracks.indexOf(targetTrack) : -1;
 				if (!targetTrack || rawIndex < 0) {
-					throw new AppError('not_found', '해당 곡을 찾을 수 없어요.', { ephemeral: true });
+					throw new AppError('not_found', '그 곡은 이제 대기열에 없어요. 목록을 확인하고 다시 시도해 주세요.', { ephemeral: true });
 				}
 				const removed = await player.queue.splice(rawIndex, 1);
 				const removedTrack = (Array.isArray(removed) ? removed[0] : removed) ?? targetTrack;
@@ -204,7 +204,7 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 				const from = resolveIndex(userTracks, requestedFrom, options?.uid);
 				const to = resolveIndex(userTracks, requestedTo, options?.toUid);
 				if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= userTracks.length || to >= userTracks.length) {
-					throw new AppError('not_found', '해당 번호의 곡이 대기열에 없어요.', { ephemeral: true });
+					throw new AppError('not_found', '그 곡은 이제 대기열에 없어요. 목록을 확인하고 다시 시도해 주세요.', { ephemeral: true });
 				}
 				if (from === to) {
 					throw new AppError('invalid_input', '같은 위치로는 이동할 수 없어요.', { ephemeral: true });
@@ -214,7 +214,7 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 				const toTrack = userTracks[to];
 				const fromRawIndex = fromTrack ? player.queue.tracks.indexOf(fromTrack) : -1;
 				if (!fromTrack || fromRawIndex < 0) {
-					throw new AppError('not_found', '해당 곡을 찾을 수 없어요.', { ephemeral: true });
+					throw new AppError('not_found', '그 곡은 이제 대기열에 없어요. 목록을 확인하고 다시 시도해 주세요.', { ephemeral: true });
 				}
 				const removed = await player.queue.splice(fromRawIndex, 1);
 				const track = (Array.isArray(removed) ? removed[0] : removed) ?? fromTrack;

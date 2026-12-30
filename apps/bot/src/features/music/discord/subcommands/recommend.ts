@@ -5,6 +5,7 @@ import { addManualRecommendation, getInFlightRelatedFetch } from '../../lavalink
 import { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { recommendAdded } from '../views/related.ts';
 import { errorView } from '../../../../lib/errorView.ts';
+import { josa } from '../../../../lib/josa.ts';
 
 export const name = 'recommend';
 export const ko = '추천';
@@ -61,7 +62,9 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 	if (added.length === 0) {
 		await interaction.editReply({
 			components: [
-				errorView(`${emoji('error')} **${current.info.title}** 기준의 추천 곡을 찾지 못했어요. 같은 소스(YouTube) 곡일 때만 동작해요.`)
+				errorView(
+					`${emoji('error')} **${current.info.title}**${josa(current.info.title, '과/와')} 어울리는 곡을 찾지 못했어요. 유튜브 곡을 듣고 있을 때만 추천할 수 있어요.`
+				)
 			],
 			flags: [MessageFlags.IsComponentsV2]
 		});

@@ -51,13 +51,13 @@ export const POST = createGuildApiHandler({
 
 		const ticket = await db.ticket.findFirst({ where: { id: ticketId, guildId }, select: { id: true, status: true } });
 		if (!ticket) return NextResponse.json({ error: "티켓을 찾을 수 없어요." }, { status: 404 });
-		if (ticket.status !== "open") return NextResponse.json({ error: "이미 마감된 티켓이에요." }, { status: 409 });
+		if (ticket.status !== "open") return NextResponse.json({ error: "이미 닫은 티켓이에요." }, { status: 409 });
 
 		// The bot uploads the transcript, deletes the channel and closes the row in one place.
 		const result = await requestTicketClose(guildId, ticketId, authz.userId, reason);
 		if (!result.ok) {
 			return NextResponse.json(
-				{ error: result.error ?? "티켓을 마감하지 못했어요." },
+				{ error: result.error ?? "티켓을 닫지 못했어요." },
 				{ status: result.status >= 400 ? result.status : 502 }
 			);
 		}

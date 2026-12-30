@@ -74,7 +74,7 @@ export async function playGuess(records: GameRecords, guildId: string, user: Gue
 			view: withButton(
 				textContainer([
 					`### ${emoji('boom')} 게임 오버`,
-					`추측: **${guess}**, 정답: **${session.target}**`,
+					`고른 숫자: **${guess}**, 정답: **${session.target}**`,
 					`기회 ${GUESS_MAX_ATTEMPTS}번을 다 썼어요. 한 판 더 해 볼까요?`
 				]),
 				'guessStart',
@@ -88,7 +88,7 @@ export async function playGuess(records: GameRecords, guildId: string, user: Gue
 	return {
 		kind: 'view',
 		view: withButton(
-			textContainer([`### ${emoji('eye')} 힌트`, `추측: **${guess}** → ${hint}`, `남은 기회: **${session.attempts}번**`]),
+			textContainer([`### ${emoji('eye')} 힌트`, `고른 숫자: **${guess}** → ${hint}`, `남은 기회: **${session.attempts}번**`]),
 			'guessOpen',
 			'숫자 입력하기',
 			ButtonStyle.Primary

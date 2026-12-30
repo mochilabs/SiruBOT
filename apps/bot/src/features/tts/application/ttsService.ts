@@ -55,17 +55,17 @@ export class TtsError extends Error {
 }
 
 const TTS_ERROR_MESSAGES: Record<string, string> = {
-	not_configured: '음성 낭독을 아직 사용할 수 없어요. 봇 운영자에게 문의해 주세요.',
-	not_ready: 'TTS 서버가 준비 중이에요. 잠시 후 다시 시도해 주세요.',
-	no_backend: '지금 쓸 수 있는 음성 엔진이 없어요. 잠시 후 다시 시도해 주세요.',
-	unreachable: 'TTS 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+	not_configured: '채팅 읽어주기를 아직 쓸 수 없어요. 봇 운영자에게 문의해 주세요.',
+	not_ready: '지금은 음성을 만들 수 없어요. 잠시 후 다시 시도해 주세요.',
+	no_backend: '지금은 음성을 만들 수 없어요. 잠시 후 다시 시도해 주세요.',
+	unreachable: '지금은 음성을 만들 수 없어요. 잠시 후 다시 시도해 주세요.',
 	timeout: '음성을 만드는 데 너무 오래 걸렸어요. 잠시 후 다시 시도해 주세요.',
 	synthesis_failed: '음성을 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
 	empty_text: '읽을 문장을 입력해 주세요.',
 	voice_not_found: '고른 음성을 찾지 못했어요. 다른 음성을 골라 주세요.',
 	forbidden: '내가 만든 목소리만 쓸 수 있어요.',
 	invalid_name: '이름은 1자에서 32자까지 쓸 수 있어요.',
-	bad_response: 'TTS 서버 응답을 이해하지 못했어요. 잠시 후 다시 시도해 주세요.'
+	bad_response: '지금은 음성을 만들 수 없어요. 잠시 후 다시 시도해 주세요.'
 };
 
 /** User-facing Korean text for a TTS failure. */

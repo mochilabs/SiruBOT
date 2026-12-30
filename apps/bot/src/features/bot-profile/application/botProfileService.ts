@@ -24,14 +24,14 @@ function mapApplyError(error: unknown, rawMessage: string): string {
 		code === String(HTTP_RATE_LIMITED) ||
 		/rate\s*limit|too fast|too many requests|avatar.*cooldown/i.test(rawMessage)
 	) {
-		return '현재 프로필을 변경할 수 없어요. 잠시 후 다시 시도해 주세요.';
+		return '프로필을 너무 자주 바꿨어요. 잠시 후 다시 시도해 주세요.';
 	}
 	if (
 		code === DISCORD_INVALID_FORM_BODY ||
 		code === String(DISCORD_INVALID_FORM_BODY) ||
 		/invalid form body|image|avatar.*invalid|banner.*invalid/i.test(rawMessage)
 	) {
-		return '올바르지 않은 프로필 설정이에요.';
+		return 'Discord가 이 프로필을 받지 않았어요. 이름이나 이미지를 바꿔서 다시 시도해 주세요.';
 	}
 	return '프로필을 적용하지 못했어요.';
 }

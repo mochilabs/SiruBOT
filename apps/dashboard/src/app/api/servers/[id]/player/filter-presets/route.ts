@@ -65,7 +65,7 @@ export const DELETE = createGuildApiHandler({
   rate: WRITE_RATE,
   key: "player-filter-presets-delete",
   schema: deletePresetSchema,
-  invalidMessage: "삭제할 프리셋 ID가 올바르지 않아요.",
+  invalidMessage: "지울 프리셋 ID가 올바르지 않아요.",
   handler: async ({ guildId, authz, data }) => {
     const result = await deletePlayerFilterPreset(
       guildId,
@@ -74,7 +74,7 @@ export const DELETE = createGuildApiHandler({
     );
     if (!result.ok) {
       return NextResponse.json(
-        { error: result.error ?? "프리셋을 삭제하지 못했어요." },
+        { error: result.error ?? "프리셋을 지우지 못했어요." },
         { status: result.status },
       );
     }

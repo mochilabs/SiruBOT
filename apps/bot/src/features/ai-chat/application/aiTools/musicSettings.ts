@@ -11,12 +11,12 @@ import { describeSettingLines } from './summary.ts';
 const MUSIC_SETTING_LABELS: Record<string, string> = {
 	volume: '기본 볼륨',
 	repeat: '반복 모드',
-	autoplay: '연관 재생',
+	autoplay: '자동재생',
 	silence_skip: '무음 스킵',
 	crossfade_enabled: '크로스페이드',
 	crossfade_duration_seconds: '크로스페이드 길이(초)',
-	normalization: '음량 평준화',
-	announce_mode: '곡 안내 낭독 모드',
+	normalization: '볼륨 정규화',
+	announce_mode: '음성 안내',
 	controller: '컨트롤러 카드',
 	sponsorblock: '스폰서블록'
 };

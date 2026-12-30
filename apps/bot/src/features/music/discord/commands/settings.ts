@@ -20,7 +20,7 @@ export class SettingsCommand extends Command {
 				.setName(this.name)
 				.setNameLocalizations({ ko: COMMAND_NAMES.settings })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '음악, 채널, AI 채팅, 낭독, 역할 패널, 티켓을 이 서버에 맞게 바꿔요.' })
+				.setDescriptionLocalizations({ ko: '음악, 채널, AI 채팅, 읽어주기, 역할 패널, 티켓을 이 서버에 맞게 바꿔요.' })
 				.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);
 		});
 	}

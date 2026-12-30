@@ -231,9 +231,9 @@ describe("dataApiUserMessage", () => {
 
 	it("Fastify·HTTP 기술 원문과 빈 값은 fallback으로 바꿔요", async () => {
 		const { dataApiUserMessage } = await loadClient({});
-		expect(dataApiUserMessage("Route DELETE:/v1/guilds/1/social/subscriptions/x not found", "삭제하지 못했어요.")).toBe("삭제하지 못했어요.");
-		expect(dataApiUserMessage(null, "삭제하지 못했어요.")).toBe("삭제하지 못했어요.");
-		expect(dataApiUserMessage("   ", "삭제하지 못했어요.")).toBe("삭제하지 못했어요.");
+		expect(dataApiUserMessage("Route DELETE:/v1/guilds/1/social/subscriptions/x not found", "지우지 못했어요.")).toBe("지우지 못했어요.");
+		expect(dataApiUserMessage(null, "지우지 못했어요.")).toBe("지우지 못했어요.");
+		expect(dataApiUserMessage("   ", "지우지 못했어요.")).toBe("지우지 못했어요.");
 	});
 });
 

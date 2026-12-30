@@ -91,9 +91,9 @@ function channelToggle(guild: Guild, feature: ChannelToggleFeature, channelId: s
 
 export function ttsSettingsSection(guild: Guild, channelId: string): DebugSection {
 	return {
-		낭독: channelToggle(guild, 'tts', channelId),
-		'낭독 볼륨': guild.ttsVolume,
-		'낭독 중 음악 볼륨': guild.ttsDuckLevel,
+		읽어주기: channelToggle(guild, 'tts', channelId),
+		'읽어주기 볼륨': guild.ttsVolume,
+		'읽어주는 동안 음악 볼륨': guild.ttsDuckLevel,
 		'음성 안내': guild.ttsAnnounceMode,
 		'들어올 때 안내': guild.ttsJoinAnnounce,
 		'나갈 때 안내': guild.ttsLeaveAnnounce,

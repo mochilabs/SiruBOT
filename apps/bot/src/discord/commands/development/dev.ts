@@ -21,7 +21,7 @@ export class DevCommand extends Command {
 					.setName(this.name)
 					.setNameLocalizations({ ko: COMMAND_NAMES.dev })
 					.setDescription(this.description)
-					.setDescriptionLocalizations({ ko: '개발자 메뉴를 열어요. (봇 소유자 전용)' }),
+					.setDescriptionLocalizations({ ko: '개발자 메뉴를 열어요. (봇 운영자 전용)' }),
 			{ guildIds: [...getConfig().discord.devGuildIds], behaviorWhenNotIdentical: RegisterBehavior.Overwrite }
 		);
 	}

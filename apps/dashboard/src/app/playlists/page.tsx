@@ -208,17 +208,17 @@ function PlaylistsContent() {
 
 			<ConfirmDeleteModal
 				open={deleteModalOpen}
-				title="플레이리스트 삭제"
+				title="플레이리스트 지우기"
 				onClose={closeModals}
 				onConfirm={confirmDeletePlaylist}
 				loading={loadingSubmit}
 			>
-				<strong>{deletePlaylistTarget?.name ?? ""}</strong> 플레이리스트와 포함된 곡을 모두 삭제해요. 되돌릴 수 없어요.
+				<strong>{deletePlaylistTarget?.name ?? ""}</strong> 플레이리스트와 포함된 곡을 모두 지워요. 되돌릴 수 없어요.
 			</ConfirmDeleteModal>
 
 			<ConfirmDeleteModal
 				open={removeTrackTarget !== null}
-				title="트랙 삭제"
+				title="곡 빼기"
 				onClose={closeModals}
 				onConfirm={confirmRemoveTrack}
 				loading={loadingSubmit}
@@ -228,7 +228,7 @@ function PlaylistsContent() {
 
 			<ConfirmDeleteModal
 				open={removeTrackIds !== null}
-				title="선택한 곡 삭제"
+				title="선택한 곡 빼기"
 				onClose={closeModals}
 				onConfirm={confirmRemoveTracks}
 				loading={loadingSubmit}

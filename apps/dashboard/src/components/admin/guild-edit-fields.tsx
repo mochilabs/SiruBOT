@@ -91,7 +91,7 @@ export function GuildEditForm({
           onChange={(v) => setDraft((prev) => ({ ...prev, volume: v }))}
         />
         <Slider
-          label="TTS 볼륨"
+          label="읽어주는 목소리 볼륨"
           min={0}
           max={200}
           step={5}
@@ -116,7 +116,7 @@ export function GuildEditForm({
           onChange={(value) => setDraft((prev) => ({ ...prev, aiEnabled: value === "on" }))}
         />
         <EnumSelectField
-          label="채팅 TTS 기본값"
+          label="채팅 읽어주기 기본값"
           items={CHANNEL_DEFAULT_ITEMS}
           value={current.ttsEnabled ? "on" : "off"}
           onChange={(value) => setDraft((prev) => ({ ...prev, ttsEnabled: value === "on" }))}
@@ -141,7 +141,7 @@ export function GuildEditForm({
         />
 
         <EnumSelectField
-          label="TTS 안내 방식"
+          label="음성 안내 방식"
           items={TTS_ANNOUNCE_ITEMS}
           value={current.ttsAnnounceMode}
           onChange={(ttsAnnounceMode) => setDraft((prev) => ({ ...prev, ttsAnnounceMode }))}

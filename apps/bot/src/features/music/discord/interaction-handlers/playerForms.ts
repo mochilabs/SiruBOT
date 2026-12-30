@@ -26,7 +26,7 @@ function parseLevel(raw: string, label: string, min: number, max: number): numbe
 	const text = raw.trim().replace(/%$/, '');
 	const value = Number(text);
 	if (!/^\d+$/.test(text) || value < min || value > max) {
-		throw new AppError('invalid_input', `${emoji('error')} ${label}는 **${min}**부터 **${max}**까지 숫자로 써 주세요.`, { ephemeral: true });
+		throw new AppError('invalid_input', `${emoji('error')} ${label}는 **${min}**부터 **${max}**까지 숫자로 입력해 주세요.`, { ephemeral: true });
 	}
 	return value;
 }
@@ -81,8 +81,8 @@ export default class PlayerFormsHandler extends InteractionHandler {
 	private async changeVolume(interaction: ModalSubmitInteraction<'cached'>) {
 		const read = (id: 'volumeMusic' | 'volumeTts' | 'volumeDuck') => interaction.fields.getTextInputValue(controllerId.encode(id));
 		const music = parseLevel(read('volumeMusic'), '노래 크기', MUSIC_VOLUME_MIN, MUSIC_VOLUME_MAX);
-		const tts = parseLevel(read('volumeTts'), '낭독 목소리 크기', 0, TTS_VOLUME_MAX);
-		const duck = parseLevel(read('volumeDuck'), '낭독하는 동안의 노래 크기', 0, TTS_DUCK_MAX);
+		const tts = parseLevel(read('volumeTts'), '읽어주는 목소리 크기', 0, TTS_VOLUME_MAX);
+		const duck = parseLevel(read('volumeDuck'), '읽어주는 동안의 노래 크기', 0, TTS_DUCK_MAX);
 
 		const store = this.container.guildService;
 		const { guildId } = interaction;

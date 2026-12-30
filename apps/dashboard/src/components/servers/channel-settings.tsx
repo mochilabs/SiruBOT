@@ -80,7 +80,7 @@ function ChannelSettingsPanel({ guildId }: { guildId: string }) {
             <Field
               htmlFor={PANEL_CHANNEL_FIELD_ID}
               label="고정 패널 채널"
-              description="이 채널에 음악 패널이 고정되고, 곡 제목이나 링크를 보내면 바로 재생해요. 보낸 메시지는 지워지니 음악 전용 채널을 골라 주세요. 봇에게 메시지 관리 권한이 필요해요."
+              description="이 채널에 음악 패널이 고정되고, 곡 제목이나 링크를 보내면 바로 재생해요. 보낸 메시지는 지워지니 음악 전용 채널을 골라 주세요. 시루에게 메시지 관리 권한이 필요해요."
             >
               <ChannelSelect
                 id={PANEL_CHANNEL_FIELD_ID}

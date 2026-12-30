@@ -97,7 +97,7 @@ export const DELETE = createGuildApiHandler({
 		);
 		if (!proxyRes.ok) {
 			return NextResponse.json(
-				{ error: "알림 서버에서 구독을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
+				{ error: "알림 서버에서 구독을 지우지 못했어요. 잠시 후 다시 시도해 주세요." },
 				{ status: 502 },
 			);
 		}

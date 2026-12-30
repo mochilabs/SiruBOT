@@ -6,7 +6,7 @@ import { getConfig } from './config.ts';
 import { errorStampLine, type ErrorStamp } from './errorReport.ts';
 import { supportButton } from './errorView.ts';
 
-export const UNEXPECTED_ERROR_DETAIL = '잠시 뒤 다시 해 주세요.';
+export const UNEXPECTED_ERROR_DETAIL = '잠시 후 다시 시도해 주세요.';
 
 const TITLE = '명령어를 실행하지 못했어요';
 

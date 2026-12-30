@@ -28,7 +28,7 @@ const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/gif,image/webp";
 
 function describeApplyError(error: string): string {
   if (error === "missing_permission") {
-    return "봇에게 닉네임 변경 권한이 없어요. 서버에서 봇 역할에 권한을 추가해 주세요.";
+    return "시루에게 닉네임 변경 권한이 없어요. 서버에서 시루 역할에 권한을 추가해 주세요.";
   }
   return error;
 }
@@ -160,7 +160,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
       setAvatarReset(false);
       setBannerFile(null);
       setBannerReset(false);
-      toast.success("봇 프로필을 저장했어요.", "봇이 Discord에 곧 적용해요.");
+      toast.success("봇 프로필을 저장했어요.", "시루가 Discord에 곧 적용해요.");
       return true;
     } catch (err) {
       notifyApiError(err, "저장하지 못했어요.");
@@ -193,8 +193,8 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
       >
         <WarningBox>
           {refreshFailed
-            ? "봇에서 최신 프로필 상태를 받지 못했어요. 봇이 서버에 접속해 있는지 확인하고 다시 시도해 주세요."
-            : "봇이 이 서버의 프로필 상태를 아직 보내지 않았어요. 봇 접속 상태를 확인하고 잠시 후 시도해 주세요."}{" "}
+            ? "시루에게서 최신 프로필 상태를 받지 못했어요. 시루가 서버에 접속해 있는지 확인하고 다시 시도해 주세요."
+            : "시루가 이 서버의 프로필 상태를 아직 보내지 않았어요. 시루의 접속 상태를 확인하고 잠시 후 시도해 주세요."}{" "}
           <RetryLink onRetry={reload} />
         </WarningBox>
       </FeaturePage>
@@ -263,7 +263,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
         <>
       {lastApplyError && (
         <WarningBox>
-          봇이 마지막 프로필 적용에 실패했어요: {lastApplyError}
+          시루가 마지막 프로필 적용에 실패했어요: {lastApplyError}
         </WarningBox>
       )}
 
@@ -297,7 +297,7 @@ function BotProfileSettingsPanel({ guildId }: { guildId: string }) {
             />
             {nicknameDisabled && (
               <p className="text-xs text-muted-foreground">
-                봇에게 닉네임 변경 권한(CHANGE_NICKNAME)이 없어 이름은 바꿀 수 없어요. 서버 역할 설정에서 권한을 추가하면 쓸 수 있어요.
+                시루에게 닉네임 변경 권한(CHANGE_NICKNAME)이 없어 이름은 바꿀 수 없어요. 서버 역할 설정에서 권한을 추가하면 쓸 수 있어요.
               </p>
             )}
           </FeatureSection>

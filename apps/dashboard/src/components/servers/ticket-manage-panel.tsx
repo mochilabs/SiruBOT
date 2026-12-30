@@ -92,11 +92,11 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 				const res = await fetch(`/api/servers/${guildId}/ticket/tickets`, {
 					method: "POST",
 					headers: { "content-type": "application/json" },
-					body: JSON.stringify({ ticketId: ticket.id, reason: "대시보드에서 마감" })
+					body: JSON.stringify({ ticketId: ticket.id, reason: "대시보드에서 닫음" })
 				});
 				if (!res.ok) {
 					const body = (await res.json().catch(() => null)) as { error?: string } | null;
-					setError(body?.error ?? "티켓을 마감하지 못했어요.");
+					setError(body?.error ?? "티켓을 닫지 못했어요.");
 					return;
 				}
 				setCloseTarget(null);
@@ -142,7 +142,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 		<section className="space-y-4">
 			<header className="flex flex-wrap items-center justify-between gap-2">
 				<div>
-					<p className="text-xs text-muted-foreground sm:text-sm">티켓을 마감하면 채널은 삭제되고 대화 기록만 남아요.</p>
+					<p className="text-xs text-muted-foreground sm:text-sm">티켓을 닫으면 채널은 지워지고 대화 기록만 남아요.</p>
 				</div>
 				<div className="flex gap-2">
 					{(["open", "closed"] as const).map((value) => (
@@ -153,7 +153,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 							aria-pressed={status === value}
 							className={`rounded-control px-3 py-1.5 text-xs font-semibold transition-colors duration-fast ${status === value ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted-foreground hover:text-foreground"}`}
 						>
-							{value === "open" ? "진행 중" : "마감"}
+							{value === "open" ? "진행 중" : "닫힘"}
 						</button>
 					))}
 				</div>
@@ -170,7 +170,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 							<div className="flex min-w-0 flex-col gap-0.5">
 								<span className="flex items-center gap-2 font-medium">
 									#{String(ticket.ticketNumber).padStart(4, "0")}
-									<Badge variant={ticket.status === "open" ? "primary" : "secondary"}>{ticket.status === "open" ? "진행 중" : "마감"}</Badge>
+									<Badge variant={ticket.status === "open" ? "primary" : "secondary"}>{ticket.status === "open" ? "진행 중" : "닫힘"}</Badge>
 								</span>
 								<span className="truncate text-xs text-muted-foreground">
 									신청 <span className="font-mono">{ticket.ownerId}</span>, {formatDate(ticket.createdAt)}
@@ -185,7 +185,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 										disabled={closing}
 										onClick={() => setCloseTarget(ticket)}
 									>
-										마감
+										닫기
 									</Button>
 								) : null}
 								<button
@@ -246,8 +246,8 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 			) : null}
 			<ConfirmDialog
 				open={closeTarget !== null}
-				title="티켓 마감"
-				confirmLabel="마감하기"
+				title="티켓 닫기"
+				confirmLabel="티켓 닫기"
 				loading={closing}
 				onClose={() => setCloseTarget(null)}
 				onConfirm={() => {
@@ -256,7 +256,7 @@ export function TicketManagePanel({ guildId }: { guildId: string }) {
 			>
 				{closeTarget ? (
 					<>
-						티켓 <strong>#{String(closeTarget.ticketNumber).padStart(4, "0")}</strong>을(를) 마감해요. Discord 채널은 삭제되며 대화 기록만 남아요.
+						티켓 <strong>#{String(closeTarget.ticketNumber).padStart(4, "0")}</strong>을(를) 닫아요. Discord 채널은 지워지고 대화 기록만 남아요.
 					</>
 				) : null}
 			</ConfirmDialog>

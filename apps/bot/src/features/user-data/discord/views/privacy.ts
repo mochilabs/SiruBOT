@@ -21,7 +21,7 @@ export function privacyView(summary: UserDataSummary) {
 			`### ${emoji('lock')} 저장된 내 데이터`,
 			`${emoji('robot')} ${memoryCount(summary)}`,
 			`${emoji('cake')} 생일 ${summary.hasBirthday ? '등록됨' : '없음'}, 소개 ${summary.hasIntro ? '등록됨' : '없음'}, 생일 축하를 켠 서버 ${summary.birthdayOptIns}곳`,
-			`${emoji('speech')} 낭독 설정 서버 ${summary.ttsSettings}개`,
+			`${emoji('speech')} 읽어주기 설정 서버 ${summary.ttsSettings}개`,
 			`${emoji('gamepad')} 게임 전적 ${summary.gameRecords}건, 출석 ${summary.checkins}일, 나눔 참여 ${summary.giveawayEntries}건`,
 			`${emoji('music_note')} 플레이리스트 ${summary.playlists}개, EQ 프리셋 ${summary.eqPresets}개, 음악 이용 기록 ${summary.listeningHistory}건`,
 			`${emoji('lock')} 대시보드 로그인 정보 ${summary.hasDashboardLogin ? '저장됨 (암호화)' : '없음'}`,
@@ -44,7 +44,7 @@ export function eraseConfirmation(scope: EraseScope, summary: UserDataSummary): 
 			body: [
 				intro,
 				`- ${memoryCount(summary)}`,
-				'- 생일, 소개, 낭독 설정, 만든 목소리, 예전에 올린 복제용 녹음 모두',
+				'- 생일, 소개, 읽어주기 설정, 만든 목소리, 예전에 올린 복제용 녹음 모두',
 				`- ${activityCount(summary)}`,
 				'플레이리스트, 즐겨찾기, 음악 이용 기록, 채널 AI 기록은 남아요.'
 			].join('\n'),
@@ -55,7 +55,7 @@ export function eraseConfirmation(scope: EraseScope, summary: UserDataSummary): 
 		title: '시루봇에서 탈퇴할까요?',
 		body: [
 			intro,
-			'- AI 기억, 생일, 소개, 낭독 설정, 만든 목소리, 예전에 올린 복제용 녹음 모두',
+			'- AI 기억, 생일, 소개, 읽어주기 설정, 만든 목소리, 예전에 올린 복제용 녹음 모두',
 			`- ${activityCount(summary)}`,
 			`- 플레이리스트 ${summary.playlists}개, EQ 프리셋 ${summary.eqPresets}개, 대시보드 로그인 정보`,
 			'음악 이용 기록에서는 회원님 연결만 끊어요. 티켓과 채널 AI 기록은 서버 관리자가 관리해요.'

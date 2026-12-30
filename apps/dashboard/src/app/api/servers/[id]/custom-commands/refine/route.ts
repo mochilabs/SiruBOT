@@ -21,7 +21,7 @@ const refineBodySchema = z.object({
         content: z.string().max(1000),
       }),
     )
-    .max(16, "대화 내역은 최대 16개까지 전송할 수 있어요.")
+    .max(16, "대화 내역은 최대 16개까지 보낼 수 있어요.")
     .default([]),
 });
 

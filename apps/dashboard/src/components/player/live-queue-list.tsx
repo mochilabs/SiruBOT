@@ -306,8 +306,8 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                   className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   icon={<X size={14} />}
                   disabled={controlsDisabled}
-                  title={controlBlocked ? CONTROL_BLOCKED_HINT : "대기열에서 제거"}
-                  aria-label={`${track.title} 대기열에서 제거`}
+                  title={controlBlocked ? CONTROL_BLOCKED_HINT : "대기열에서 빼기"}
+                  aria-label={`${track.title} 대기열에서 빼기`}
                   onClick={() => removeRow(index)}
                 />
               </div>
@@ -351,7 +351,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
                         onClick={() => removeRow(index)}
                       >
                         <X size={14} />
-                        대기열에서 제거
+                        대기열에서 빼기
                       </DropdownMenuItem>
                     </DropdownMenuGroup>
                   </DropdownMenuContent>
@@ -374,7 +374,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
           void runQueueAction("clear", "queue-clear", undefined, "대기열을 비웠어요.").then(() => setConfirmClear(false))
         }
       >
-        대기 중인 {queueLength}곡을 모두 삭제해요.
+        대기 중인 {queueLength}곡을 모두 지워요.
       </ConfirmDialog>
     </section>
   );

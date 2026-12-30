@@ -65,7 +65,7 @@ export const DELETE = createGuildApiHandler({
 		} catch (error) {
 			console.error(`Failed to delete guild asset object (guild ${guildId}):`, error);
 			return NextResponse.json(
-				{ error: error instanceof Error ? error.message : "이미지를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
+				{ error: error instanceof Error ? error.message : "이미지를 지우지 못했어요. 잠시 후 다시 시도해 주세요." },
 				{ status: 502 },
 			);
 		}

@@ -65,7 +65,7 @@ export class CommandChannelListener extends Listener {
 		}
 
 		if (this.container.audio.nodeManager.nodes.filter((node) => node.connected).size === 0) {
-			await this.replyNotice(message, [await unexpectedErrorView('지금 음악 서버에 연결할 수 없어요. 잠시 뒤 다시 해 주세요.')]);
+			await this.replyNotice(message, [await unexpectedErrorView('지금 음악 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.')]);
 			return;
 		}
 

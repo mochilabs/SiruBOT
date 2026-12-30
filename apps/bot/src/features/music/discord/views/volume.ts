@@ -9,7 +9,9 @@ export function volumeOverview({ volume, ttsVolume, ttsDuck }: { volume: number;
 		.addTextDisplayComponents((textDisplay) => textDisplay.setContent(`### ${emoji('volume_up')} 지금 볼륨`))
 		.addTextDisplayComponents((textDisplay) =>
 			textDisplay.setContent(
-				[row('노래', volume, 150), row('낭독 목소리', ttsVolume, 150), row('낭독 중 노래', Math.round(ttsDuck * 100), 100)].join('\n')
+				[row('노래', volume, 150), row('읽어주는 목소리', ttsVolume, 150), row('읽어주는 동안 노래', Math.round(ttsDuck * 100), 100)].join(
+					'\n'
+				)
 			)
 		);
 }

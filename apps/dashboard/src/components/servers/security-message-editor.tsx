@@ -31,7 +31,7 @@ const GROUPS: readonly { label: string; keys: readonly SecurityMessageKey[] }[] 
 	{ label: "도배 차단", keys: SPAM_MESSAGE_KEYS },
 	{ label: "허니팟", keys: TRAP_MESSAGE_KEYS },
 ];
-const NEVER_ASKS = "시루봇은 비밀번호나 QR 코드를 묻지 않아요";
+const NEVER_ASKS = "시루는 비밀번호나 QR 코드를 묻지 않아요";
 
 export type SecurityMessageForm = Record<SecurityMessageKey, SecurityMessage | null>;
 

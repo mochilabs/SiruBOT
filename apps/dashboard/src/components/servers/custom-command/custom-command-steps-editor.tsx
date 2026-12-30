@@ -37,13 +37,13 @@ function toSubSteps(steps: EditorStep[]): EditorSubStep[] {
 }
 
 const STEP_TYPE_OPTIONS: Array<{ value: EditorStep["type"]; label: string }> = [
-	{ value: "send_message", label: "메시지 전송" },
+	{ value: "send_message", label: "메시지 보내기" },
 	{ value: "delay", label: "대기" },
-	{ value: "add_role", label: "역할 부여" },
+	{ value: "add_role", label: "역할 주기" },
 	{ value: "remove_role", label: "역할 제거" },
 	{ value: "add_reaction", label: "반응 추가" },
 	{ value: "pin_message", label: "메시지 고정" },
-	{ value: "delete_trigger", label: "트리거 삭제" },
+	{ value: "delete_trigger", label: "트리거 지우기" },
 	{ value: "if", label: "조건부 (if)" },
 ];
 
@@ -181,7 +181,7 @@ export function StepsEditor({
 					<Button
 						variant="icon"
 						size="icon-xs"
-						aria-label="스텝 삭제"
+						aria-label="스텝 지우기"
 						disabled={saving}
 						icon={<Trash2 size={14} />}
 						onClick={() => removeStep(index)}

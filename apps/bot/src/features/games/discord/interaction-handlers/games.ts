@@ -138,7 +138,7 @@ export default class GamesInteractionHandler extends InteractionHandler {
 
 		const guess = Number(submit.fields.getTextInputValue('guess').trim());
 		if (!Number.isInteger(guess) || guess < 1 || guess > 100) {
-			await replyComponentError(submit, new AppError('invalid_input', `${emoji('error')} 1~100 사이 숫자를 써 주세요.`));
+			await replyComponentError(submit, new AppError('invalid_input', `${emoji('error')} 1~100 사이 숫자를 입력해 주세요.`));
 			return;
 		}
 		await submit.deferUpdate();

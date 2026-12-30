@@ -77,13 +77,13 @@ export function SocialSubscriptionsPanel() {
 			const res = await fetch(`/api/admin/social/${subId}`, { method: "DELETE" });
 			if (!res.ok) {
 				const body = await res.json().catch(() => ({}));
-				toast.error(body?.error ?? "구독을 삭제하지 못했어요.");
+				toast.error(body?.error ?? "구독을 지우지 못했어요.");
 				return;
 			}
 			await mutate();
-			toast.success("소셜 알림 구독을 삭제했어요.");
+			toast.success("소셜 알림 구독을 지웠어요.");
 		} catch (err) {
-			notifyApiError(err, "구독을 삭제하지 못했어요.");
+			notifyApiError(err, "구독을 지우지 못했어요.");
 		} finally {
 			setBusyId(null);
 		}
@@ -200,7 +200,7 @@ export function SocialSubscriptionsPanel() {
 										icon={<Trash2 size={14} />}
 										onClick={() => setDeleteTarget(sub)}
 									>
-										삭제
+										지우기
 									</Button>
 								</div>
 							</div>
@@ -222,8 +222,8 @@ export function SocialSubscriptionsPanel() {
 
 			<ConfirmDialog
 				open={deleteTarget !== null}
-				title="소셜 알림 구독 삭제"
-				confirmLabel="삭제하기"
+				title="소셜 알림 구독 지우기"
+				confirmLabel="지우기"
 				loading={deleteTarget !== null && busyId === deleteTarget.id}
 				onClose={() => setDeleteTarget(null)}
 				onConfirm={() => {
@@ -234,7 +234,7 @@ export function SocialSubscriptionsPanel() {
 			>
 				{deleteTarget ? (
 					<>
-						<strong>{deleteTarget.sourceName || deleteTarget.sourcePlatformId}</strong> 소셜 알림 구독을 삭제해요. 되돌릴 수 없어요.
+						<strong>{deleteTarget.sourceName || deleteTarget.sourcePlatformId}</strong> 소셜 알림 구독을 지워요. 되돌릴 수 없어요.
 					</>
 				) : null}
 			</ConfirmDialog>

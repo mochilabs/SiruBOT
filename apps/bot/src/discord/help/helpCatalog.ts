@@ -92,7 +92,7 @@ export const HELP_SECTIONS: Record<HelpSectionId, HelpSection> = {
 				ctx.available.has('Read Aloud') || ctx.available.has('read aloud')
 					? `메시지를 오른쪽 클릭 → 앱 → **${readAloud}**${josa(readAloud, '으로/로')}도 읽어요.`
 					: null,
-				`채널에 쓴 글을 모두 읽게 하려면 서버 관리자가 ${mention('tts', ctx)} → 서버 낭독 설정에서 켜야 해요.`
+				`채널에 쓴 글을 모두 읽게 하려면 서버 관리자가 ${mention('tts', ctx)} → 서버 읽어주기 설정에서 켜야 해요.`
 			]
 				.filter(Boolean)
 				.join('\n'),
@@ -132,7 +132,7 @@ export const HELP_SECTIONS: Record<HelpSectionId, HelpSection> = {
 		icon: 'tools',
 		topics: [['서버 관리', 'settings']],
 		lines: [
-			{ commands: ['settings'], text: '음악, 낭독, AI, 역할 패널, 티켓을 한곳에서 바꿔요.' },
+			{ commands: ['settings'], text: '음악, 읽어주기, AI, 역할 패널, 티켓을 한곳에서 바꿔요.' },
 			{ commands: ['giveaway'], text: '나눔을 열고 마감하고 다시 뽑아요.' },
 			{ commands: ['announce'], text: '정한 시각에 나갈 공지를 예약해요.' },
 			{ commands: ['purge'], text: '조건에 맞는 메시지를 한꺼번에 지워요.' }

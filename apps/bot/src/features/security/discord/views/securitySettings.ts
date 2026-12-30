@@ -196,7 +196,7 @@ function spamView({ settings, readsContent, feedback }: SecuritySettingsProps): 
 		.addActionRowComponents(select(securitySettingsId.encode('spamAction'), SPAM_ACTION_OPTIONS, settings.spamAction))
 		.addSectionComponents(
 			section(
-				`**다른 서버 초대 링크 지우기**\n${readsContent ? '초대 링크가 든 글을 바로 지워요' : '지금은 시루봇이 글 내용을 볼 수 없어서 쓸 수 없어요'}`,
+				`**다른 서버 초대 링크 지우기**\n${readsContent ? '초대 링크가 든 글을 바로 지워요' : '지금은 시루가 글 내용을 볼 수 없어서 쓸 수 없어요'}`,
 				button(
 					securitySettingsId.encode('invite', { on: settings.inviteFilter ? 'off' : 'on' }),
 					onOff(settings.inviteFilter),
@@ -268,9 +268,11 @@ function messagesView({ settings, feedback, messageKey }: SecuritySettingsProps)
 		label: SECURITY_MESSAGES[key].label,
 		description: `${SECURITY_MESSAGES[key].description}, ${settings.messages[key] ? '직접 씀' : '기본 글'}`
 	}));
-	const view = heading(feedback, `### ${emoji('palette')} 보안, 메시지 꾸미기`, '봇이 보내는 글과 색을 서버에 맞게 바꿔요.').addActionRowComponents(
-		select(securitySettingsId.encode('message'), options, messageKey, '꾸밀 메시지를 골라요')
-	);
+	const view = heading(
+		feedback,
+		`### ${emoji('palette')} 보안, 메시지 꾸미기`,
+		'시루가 보내는 글과 색을 서버에 맞게 바꿔요.'
+	).addActionRowComponents(select(securitySettingsId.encode('message'), options, messageKey, '꾸밀 메시지를 골라요'));
 	if (!messageKey) return view.addActionRowComponents(row(backButton()));
 	const custom = settings.messages[messageKey];
 	const def = SECURITY_MESSAGES[messageKey];
@@ -312,7 +314,7 @@ export function botPermissionView(status: SecurityStatus): ContainerBuilder {
 			`### ${emoji('error')} 저에게 권한이 더 필요해요`,
 			'이 기능을 켜려면 아래 권한이 있어야 해요. 아직 바뀐 설정은 없어요.',
 			...status.missingPermissions.map((label) => `- **${label}**`),
-			'-# 권한을 추가한 뒤 다시 골라 주세요. 시루봇 역할은 막을 멤버의 역할보다 위에 있어야 해요'
+			'-# 권한을 추가한 뒤 다시 골라 주세요. 시루 역할은 막을 멤버의 역할보다 위에 있어야 해요'
 		].join('\n'),
 		WARN_COLOR
 	);

@@ -178,7 +178,7 @@ export function PlaylistDetail({ playlist, actions, drag, virtual }: PlaylistDet
                 </label>
                 <Button variant="danger" size="sm" disabled={selectedIds.length === 0} onClick={() => onRemoveTracks(selectedIds)}>
                   <Trash2 size={14} />
-                  삭제
+                  지우기
                 </Button>
               </div>
             )}

@@ -37,7 +37,7 @@ describe('메시지 청소 필터', () => {
 		expect(result.messages).toEqual([]);
 	});
 
-	it('시루봇이 보낸 메시지만 골라요. 다른 봇의 메시지는 제외해요', async () => {
+	it('시루가 보낸 메시지만 골라요. 다른 봇의 메시지는 제외해요', async () => {
 		const now = Date.now();
 		const page = [
 			plain('human'),

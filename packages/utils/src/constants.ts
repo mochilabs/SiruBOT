@@ -1,6 +1,6 @@
 export const BOT_NAME = '시루봇';
 
-export const VOICE_CHANNEL_REQUIRED_MESSAGE = '먼저 음성 채널에 접속해 주세요.';
+export const VOICE_CHANNEL_REQUIRED_MESSAGE = '음성 채널에 먼저 들어가 주세요.';
 
 // Must match render-emojis.mjs accent color.
 export const DEFAULT_COLOR = 0xff85c0;

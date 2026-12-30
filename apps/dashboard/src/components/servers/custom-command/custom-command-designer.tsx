@@ -195,7 +195,7 @@ export function CustomCommandDesigner({
 							<Button
 								variant="icon"
 								size="icon-xs"
-								aria-label="구성 요소 삭제"
+								aria-label="구성 요소 지우기"
 								disabled={saving}
 								icon={<Trash2 size={14} />}
 								onClick={() => removeItem(index)}

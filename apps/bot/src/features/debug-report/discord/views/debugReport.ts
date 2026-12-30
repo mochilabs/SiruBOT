@@ -22,7 +22,7 @@ function issueText(issue: DebugIssueShown): string {
 				codeBox(issue.code),
 				'버그를 알려 줄 때 이 코드를 함께 보내 주세요.',
 				`-# 지금의 재생 상태, 필터, 서버 설정, 연결 상태를 담았어요. 대화 내용과 사용자 ID는 담지 않아요.`,
-				`-# 봇 제작자만 열어볼 수 있고, ${timestamp(issue.expiresAt, TimestampStyles.LongDate)}에 지워져요.`
+				`-# 봇 운영자만 열어볼 수 있고, ${timestamp(issue.expiresAt, TimestampStyles.LongDate)}에 지워져요.`
 			].join('\n');
 		case 'cooldown':
 			return [
@@ -35,7 +35,7 @@ function issueText(issue: DebugIssueShown): string {
 		case 'daily':
 			return [
 				`### ${emoji('hourglass')} 오늘은 코드를 더 만들 수 없어요`,
-				`하루에 ${DEBUG_DAILY_LIMIT}개까지 만들 수 있어요. 앞에서 만든 코드를 보내 주시거나, ${timestamp(issue.retryAt, TimestampStyles.RelativeTime)} 다시 만들어 주세요.`
+				`하루에 ${DEBUG_DAILY_LIMIT}개까지 만들 수 있어요. 앞에서 만든 코드를 보내거나, ${timestamp(issue.retryAt, TimestampStyles.RelativeTime)} 다시 만들어 주세요.`
 			].join('\n');
 	}
 }

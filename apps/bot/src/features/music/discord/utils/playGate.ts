@@ -12,7 +12,7 @@ export async function findPlayBlocker(member: GuildMember): Promise<Blocker | nu
 	const guildId = member.guild.id;
 	if (!hasConnectedNode()) {
 		return {
-			message: `${emoji('hourglass')} 지금 음악 서버에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요.`,
+			message: `${emoji('hourglass')} 지금 음악 서버에 연결할 수 없어요. 잠시 후 다시 눌러 주세요.`,
 			retryLabel: '다시 해 보기'
 		};
 	}

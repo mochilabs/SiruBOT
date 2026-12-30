@@ -28,7 +28,7 @@ function replyGuildDataFailure(reply: ReplySink, reason: GuildDataFailureReason,
 	return replyBotRelayFailure(reply, reason, {
 		code: code ?? 'guild_data_rejected',
 		message,
-		fallback: '봇이 서버 데이터를 불러오지 못했어요.'
+		fallback: '시루가 서버 데이터를 불러오지 못했어요.'
 	});
 }
 
@@ -135,7 +135,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			return replyBotRelayFailure(reply, result.reason, {
 				code: 'security_rejected',
 				message: result.message,
-				fallback: '보안 설정을 봇에 전하지 못했어요. 잠시 후 다시 시도해 주세요.'
+				fallback: '보안 설정을 시루에게 전하지 못했어요. 잠시 후 다시 시도해 주세요.'
 			});
 		} catch (error) {
 			return sendError(reply, error);
@@ -203,7 +203,7 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 				memberGreetingPendingKey(body.guildId),
 				wrapRedisMessage(redisSigning, memberGreetingPendingKey(body.guildId), { kind: body.kind, userId: body.userId, requestId }),
 				PENDING_PAYLOAD_TTL_SECONDS,
-				{ code: 'greeting_pending_conflict', message: '이전 테스트 전송 처리 중. 잠시 후 다시 시도해 주세요.' }
+				{ code: 'greeting_pending_conflict', message: '이전 테스트 메시지를 보내는 중이에요. 잠시 후 다시 시도해 주세요.' }
 			);
 			await client.publish(
 				MEMBER_GREETING_SEND_CHANNEL,

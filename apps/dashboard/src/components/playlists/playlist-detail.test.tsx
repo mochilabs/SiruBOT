@@ -245,12 +245,12 @@ describe("플레이리스트 여러 곡 선택", () => {
     const button = (label: string) => [...document.querySelectorAll("button")].find((el) => el.textContent?.trim() === label)!;
 
     await act(async () => { button("선택").click(); });
-    expect(button("삭제").disabled).toBe(true);
+    expect(button("지우기").disabled).toBe(true);
 
     const rows = document.querySelectorAll<HTMLDivElement>('[role="listitem"]');
     await act(async () => { rows[0].click(); });
     await act(async () => { rows[1].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true })); });
-    await act(async () => { button("삭제").click(); });
+    await act(async () => { button("지우기").click(); });
 
     expect(removeTracks).toHaveBeenCalledWith(["pt-0", "pt-1"]);
   });

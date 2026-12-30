@@ -72,7 +72,7 @@ export default class TicketButtonHandler extends InteractionHandler {
 				const answer = await askText(interaction, {
 					title: '티켓 열기',
 					label: '문의 내용 (비워도 돼요)',
-					placeholder: '어떤 도움이 필요한지 적어 주세요.',
+					placeholder: '어떤 도움이 필요한지 입력해 주세요.',
 					maxLength: TOPIC_MAX_CHARS
 				});
 				if (!answer) return;

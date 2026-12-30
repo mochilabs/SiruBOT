@@ -202,7 +202,7 @@ export class VerificationService implements Stoppable {
 		}
 		throw new AppError(
 			'unavailable',
-			'역할을 주지 못했어요. 서버에 아직 있는지 확인하고, 계속 안 되면 운영진에게 시루봇 권한을 봐 달라고 해 주세요.'
+			'역할을 주지 못했어요. 서버에 아직 있는지 확인하고, 계속 안 되면 운영진에게 시루 권한을 봐 달라고 해 주세요.'
 		);
 	}
 

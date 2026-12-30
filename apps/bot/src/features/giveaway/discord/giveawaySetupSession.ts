@@ -51,7 +51,7 @@ function parseEnd(submitted: ModalSubmitInteraction): SetupParse<GiveawaySetupEn
 	const written = submitted.fields.getTextInputValue(SETUP_FIELDS.end);
 	if (written.trim()) return parseSetupEnd(written);
 	const quick = quickDuration(submitted.fields.getStringSelectValues(SETUP_FIELDS.quickEnd)[0] ?? '');
-	return quick ? { ok: true, value: { kind: 'relative', ms: quick.ms } } : { ok: false, message: '마감을 고르거나 적어 주세요.' };
+	return quick ? { ok: true, value: { kind: 'relative', ms: quick.ms } } : { ok: false, message: '마감을 고르거나 입력해 주세요.' };
 }
 
 /** 새 나눔 입력창. 맞게 쓴 칸은 `state`에 남기고, 틀린 칸이 있으면 첫 이유를 함께 돌려줘요. */

@@ -61,7 +61,7 @@ function panelView(state: PanelState, banner?: string) {
 			? entries.map((entry) => `- (${CATEGORY_LABELS[entry.category]}) ${clip(entry.text, 200)}`).join('\n')
 			: '저장된 장기 기억이 없어요.',
 		entries.length > SELECT_MAX ? `\n-# 항목이 많아서 아래 목록에는 앞의 ${SELECT_MAX}개만 보여요.` : '',
-		'-# 이 기억은 회원님이 시루와 대화한 모든 서버에서 같이 쓰여요.'
+		'-# 시루와 대화하는 모든 서버에서 이 기억을 함께 써요.'
 	];
 	if (banner) lines.unshift(banner, '');
 

@@ -58,7 +58,7 @@ function LiveEmpty({ detail, compact, leading }: { detail?: string; compact: boo
         title="지금은 재생 정보가 없어요"
         description={
           detail ??
-          "봇이 이 서버에서 음악을 재생하면 여기에 실시간 상태가 표시돼요."
+          "시루가 이 서버에서 음악을 재생하면 여기에 실시간 상태가 표시돼요."
         }
       />
     </LivePanel>
@@ -100,7 +100,7 @@ function LivePlayerSession({ guildId, compact, leading, visible }: { guildId: st
         detail={
           data.hub.subscribed
             ? undefined
-            : "상태 허브가 Redis에 연결되지 않았어요. 관리자에게 문의해 주세요."
+            : "지금은 재생 상태를 불러올 수 없어요. 봇 운영자에게 문의해 주세요."
         }
       />
     );
@@ -140,7 +140,7 @@ function LivePlayerSession({ guildId, compact, leading, visible }: { guildId: st
       />
       {!compact && (
         <p className="text-xs text-muted-foreground">
-          봇이 음성 채널에 들어가 있으면 컨트롤러 명령을 쓸 수 있어요. 검색, 재생, 기록은{" "}
+          시루가 음성 채널에 들어가 있으면 컨트롤러 명령을 쓸 수 있어요. 검색, 재생, 기록은{" "}
           <Link
             href={`/player/${guildId}`}
             className="font-semibold text-primary-text hover:underline"

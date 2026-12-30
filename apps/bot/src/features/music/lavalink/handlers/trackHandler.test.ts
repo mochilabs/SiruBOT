@@ -888,7 +888,7 @@ describe('handleTrackFailure (stuck/error 공통 복구)', () => {
 			consecutiveErrors: 3
 		});
 		expect(channelSend).toHaveBeenCalledTimes(1);
-		expect(JSON.stringify(channelSend.mock.calls[0][0])).toContain('연속 재생 오류');
+		expect(JSON.stringify(channelSend.mock.calls[0][0])).toContain('연달아 재생하지 못해서');
 		expect(player.transitionState.stopByCommand).toBe(true);
 		expect(mixer.markUnmanaged).toHaveBeenCalledWith('g-1');
 		expect(player.stopPlaying).toHaveBeenCalled();

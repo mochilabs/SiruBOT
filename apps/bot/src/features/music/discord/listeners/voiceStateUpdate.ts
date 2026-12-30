@@ -68,7 +68,7 @@ export class VoiceStateUpdateListener extends Listener {
 								await textChannel.send({
 									components: [
 										await inGuildTheme(guildId, () =>
-											notice(`${emoji('sleep')} 장시간 아무도 음악을 듣지 않아서 음성 채널에서 퇴장했어요.`)
+											notice(`${emoji('sleep')} 오랫동안 듣는 사람이 없어서 음성 채널에서 나왔어요.`)
 										)
 									],
 									flags: [MessageFlags.IsComponentsV2]

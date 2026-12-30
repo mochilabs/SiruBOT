@@ -86,7 +86,7 @@ export function labListView({ voices, usedVoiceId, left, hasDraft }: LabListProp
 		return screen({
 			lines: [
 				`### ${emoji('mic')} 나만의 목소리를 만들어요`,
-				`원하는 목소리를 글로 설명하면 후보 ${LAB_CANDIDATE_COUNT}개를 만들어 드려요. 듣고 마음에 드는 하나를 골라 이름을 붙이면 돼요.`
+				`원하는 목소리를 글로 설명하면 후보 ${LAB_CANDIDATE_COUNT}개를 만들어 줘요. 듣고 마음에 드는 하나를 골라 이름을 붙이면 돼요.`
 			],
 			rows: [[createButton('만들기'), ...extra, homeButton()]],
 			footer: `만든 목소리는 나만 쓸 수 있어요. ${leftText(left)}`
@@ -131,7 +131,7 @@ export function labForm(last: LabForm | null): ModalBuilder {
 		.addLabelComponents(
 			new LabelBuilder()
 				.setLabel('어떤 목소리인가요?')
-				.setDescription('나이, 성별, 높낮이, 말투를 적어 주세요. 실제 사람 이름은 쓸 수 없어요')
+				.setDescription('나이, 성별, 높낮이, 말투를 입력해 주세요. 실제 사람 이름은 쓸 수 없어요')
 				.setTextInputComponent(description),
 			new LabelBuilder()
 				.setLabel('들어 볼 언어')
@@ -305,25 +305,33 @@ export function labProblemView(problem: LabProblem, resetAt: Date): ContainerBui
 			});
 		case 'crowded':
 			return screen({
-				lines: [`### ${emoji('hourglass')} 지금은 기다리는 사람이 많아요`, '몇 분 뒤에 다시 해 주세요.', NOT_COUNTED],
+				lines: [`### ${emoji('hourglass')} 지금은 기다리는 사람이 많아요`, '몇 분 뒤에 다시 시도해 주세요.', NOT_COUNTED],
 				rows: [[createButton('다시 하기'), listButton()]]
 			});
 		case 'tooOften':
 			return screen({
-				lines: [`### ${emoji('clock')} 잠깐 쉬었다가 해 주세요`, '짧은 시간에 여러 번 시도했어요. 10분 뒤에 다시 해 주세요.', NOT_COUNTED],
+				lines: [
+					`### ${emoji('clock')} 잠깐 쉬었다가 해 주세요`,
+					'짧은 시간에 여러 번 시도했어요. 10분 뒤에 다시 시도해 주세요.',
+					NOT_COUNTED
+				],
 				rows: [[listButton()]]
 			});
 		case 'down':
 			return screen({
 				lines: [
 					`### ${emoji('error')} 지금은 목소리를 만들 수 없어요`,
-					'목소리 서버가 쉬고 있어요. 잠시 후 다시 해 주세요. 채팅은 기본 음성으로 읽어요.'
+					'목소리 서버가 쉬고 있어요. 잠시 후 다시 시도해 주세요. 채팅은 기본 음성으로 읽어요.'
 				],
 				rows: [[homeButton()]]
 			});
 		case 'failed':
 			return screen({
-				lines: [`### ${emoji('error')} 후보를 만들지 못했어요`, '잠시 후 다시 해 주세요. 계속 안 되면 설명을 조금 바꿔 보세요.', NOT_COUNTED],
+				lines: [
+					`### ${emoji('error')} 후보를 만들지 못했어요`,
+					'잠시 후 다시 시도해 주세요. 계속 안 되면 설명을 조금 바꿔 보세요.',
+					NOT_COUNTED
+				],
 				rows: [[createButton('다시 만들기'), listButton()]]
 			});
 	}

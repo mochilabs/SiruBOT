@@ -117,8 +117,8 @@ function buildFallbackLines(
 	if (gameLines) lines.push('', ...gameLines);
 
 	if (data.requestedCount === 0) lines.push(`-# ${commandCode('play', '으로/로')} 첫 곡을 틀어보세요.`);
-	else if (data.inGuild) lines.push('-# 음악 기록은 이 서버 기준 집계예요.');
-	else lines.push('-# 음악 기록은 전체 서버 기준 집계예요.');
+	else if (data.inGuild) lines.push('-# 이 서버의 음악 기록만 모았어요.');
+	else lines.push('-# 모든 서버의 음악 기록을 모았어요.');
 
 	return lines;
 }

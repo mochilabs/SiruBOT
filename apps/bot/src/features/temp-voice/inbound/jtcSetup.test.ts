@@ -62,7 +62,7 @@ describe('JTC 셋업 응답자', () => {
 		};
 		const first = binding.handle(JSON.stringify(request), runtime);
 		await binding.handle(JSON.stringify({ ...request, requestId: 'd9d3a1b2-4e5f-4a6b-8c7d-2b1e3f4a5c62' }), runtime);
-		expect(publish.mock.calls[0][1].error).toBe('이전 마커 채널 설정 요청을 처리 중이에요. 잠시 후 다시 시도해 주세요.');
+		expect(publish.mock.calls[0][1].error).toBe('이전 입장용 채널 설정 요청을 처리 중이에요. 잠시 후 다시 시도해 주세요.');
 		release('1');
 		await first;
 	});

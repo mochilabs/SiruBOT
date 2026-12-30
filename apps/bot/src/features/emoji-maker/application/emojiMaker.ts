@@ -95,7 +95,7 @@ export function createEmojiMaker(deps: EmojiMakerDeps): EmojiMaker {
 				});
 			}
 			deps.logger.error(`[emoji-maker] 이미지 판독 실패: ${error}`);
-			throw new AppError('unavailable', '이미지를 읽지 못했어요. 잠시 뒤 다시 시도하거나 설명으로 만들어 주세요.', {
+			throw new AppError('unavailable', '이미지를 읽지 못했어요. 잠시 후 다시 시도하거나 설명으로 만들어 주세요.', {
 				cause: error,
 				ephemeral: true
 			});
@@ -139,13 +139,13 @@ export function createEmojiMaker(deps: EmojiMakerDeps): EmojiMaker {
 						throw new AppError('unavailable', '이 봇에서는 이모지 생성이 꺼져 있어요.', { cause: error, ephemeral: true });
 					}
 					if (error.code === 'busy') {
-						throw new AppError('unavailable', '지금 이모지를 그리려는 사람이 많아요. 잠시 뒤 다시 시도해 주세요.', {
+						throw new AppError('unavailable', '지금 이모지를 그리려는 사람이 많아요. 잠시 후 다시 시도해 주세요.', {
 							cause: error,
 							ephemeral: true
 						});
 					}
 					deps.logger.error(`[emoji-maker] 생성 실패: ${error.message}`);
-					throw new AppError('unavailable', '이모지를 그리지 못했어요. 잠시 뒤 다시 시도해 주세요.', { cause: error, ephemeral: true });
+					throw new AppError('unavailable', '이모지를 그리지 못했어요. 잠시 후 다시 시도해 주세요.', { cause: error, ephemeral: true });
 				}
 				throw error;
 			} finally {

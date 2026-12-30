@@ -231,7 +231,7 @@ export function UserEditDialog({
                   </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">TTS 설정:</span>{" "}
+                  <span className="text-muted-foreground">읽어주기 설정:</span>{" "}
                   <span className="font-bold tabular-nums">
                     {user.counts.ttsSettings}개 서버
                   </span>
@@ -368,7 +368,7 @@ export function UserEditDialog({
         }}
       >
         사용자 <strong className="font-mono">{userId}</strong>의 프로필, 기억,
-        전적 등 개인 데이터를 모두 삭제해요. 되돌릴 수 없어요.
+        전적 등 개인 데이터를 모두 지워요. 되돌릴 수 없어요.
       </ConfirmDialog>
     </>
   );

@@ -11,7 +11,7 @@ export function relatedUpdated(related: boolean) {
 
 export function relatedCurrent(related: boolean) {
 	return createContainer().addTextDisplayComponents((textDisplay) =>
-		textDisplay.setContent(`${autoplayEmoji(related)} 현재 추천 곡 자동 재생은 **${related ? '켜져' : '꺼져'}** 있어요.`)
+		textDisplay.setContent(`${autoplayEmoji(related)} 현재 추천 곡 자동재생은 **${related ? '켜져' : '꺼져'}** 있어요.`)
 	);
 }
 

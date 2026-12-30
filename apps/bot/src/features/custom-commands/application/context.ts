@@ -48,7 +48,7 @@ export function customCommandNotice(result: CustomCommandRunResult, commandLabel
 		case 'access_denied':
 			return `-# ${emoji('error')} 이 명령어를 실행할 권한이 없어요.`;
 		case 'action_failed':
-			return `-# ${emoji('error')} 명령어 실행에 실패했어요: ${result.reason}`;
+			return `-# ${emoji('error')} 명령어를 실행하지 못했어요: ${result.reason}`;
 		case 'ok':
 			return null;
 	}

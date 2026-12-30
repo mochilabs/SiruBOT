@@ -27,7 +27,7 @@ export function assertDiceRange(roll: DiceRoll): DiceRoll {
 export function parseDiceFormula(text: string): DiceRoll {
 	const match = FORMULA_PATTERN.exec(text.replace(/\s+/g, ''));
 	if (!match) {
-		throw new AppError('invalid_input', `${emoji('error')} 주사위를 읽지 못했어요. \`1d6\`, \`2d6+3\`, \`1d100\`처럼 써 주세요.`, {
+		throw new AppError('invalid_input', `${emoji('error')} 주사위를 읽지 못했어요. \`1d6\`, \`2d6+3\`, \`1d100\`처럼 입력해 주세요.`, {
 			ephemeral: true
 		});
 	}

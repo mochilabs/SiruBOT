@@ -182,7 +182,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 			blockedReason={waitingForChannel ? PENDING_REASON : undefined}
 			notice={
 				<InfoBox>
-					<p>봇에게 스타보드 채널의 읽기와 보내기 권한이 필요해요.</p>
+					<p>시루에게 스타보드 채널의 읽기와 보내기 권한이 필요해요.</p>
 					<p>비공개 채널과 연령 제한 채널의 글은 올리지 않아요. 스타보드 채널도 똑같이 비공개이거나 연령 제한이면 올려요.</p>
 				</InfoBox>
 			}

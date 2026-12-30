@@ -49,7 +49,7 @@ export class MessageDeleteListener extends Listener {
 								components: [
 									await inGuildTheme(guildId, () =>
 										notice(
-											`-# ${emoji('bulb')} 봇의 노래 재생 메시지가 불편하면, ${commandLabel('settings')} 명령어로 **[오디오 컨트롤러]** 옵션을 끌 수 있어요.`
+											`-# ${emoji('bulb')} 플레이어 메시지가 불편하면, ${commandLabel('settings')}의 음악 메뉴에서 **컨트롤러**를 끌 수 있어요.`
 										)
 									)
 								]

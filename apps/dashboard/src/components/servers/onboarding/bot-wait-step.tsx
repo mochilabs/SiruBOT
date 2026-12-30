@@ -16,7 +16,7 @@ export function BotWaitStep({ expired, onRetry }: BotWaitStepProps) {
 			<Card padding="lg" role="status" aria-live="polite" className="items-center gap-4 text-center">
 				<Skeleton className="size-12 rounded-full" />
 				<div className="space-y-1">
-					<p className="text-base font-semibold text-foreground">봇이 서버에 들어오길 기다리고 있어요</p>
+					<p className="text-base font-semibold text-foreground">시루가 서버에 들어오길 기다리고 있어요</p>
 					<p className="text-sm text-muted-foreground">보통 몇 초면 끝나요.</p>
 				</div>
 			</Card>
@@ -26,7 +26,7 @@ export function BotWaitStep({ expired, onRetry }: BotWaitStepProps) {
 	return (
 		<Card padding="lg" className="items-center gap-4 text-center">
 			<div className="space-y-1">
-				<p className="text-base font-semibold text-foreground">아직 봇이 보이지 않아요</p>
+				<p className="text-base font-semibold text-foreground">아직 시루가 보이지 않아요</p>
 				<p className="text-sm text-muted-foreground">초대가 끝났는지 확인하고 다시 확인해 주세요.</p>
 			</div>
 			<div className="flex flex-wrap justify-center gap-2">

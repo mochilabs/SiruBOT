@@ -90,7 +90,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
 
   const roleText = useCallback(
     (text: string) =>
-      text.replace(/<@&(\d+)>/g, (_match, id: string) => `@${roles?.find((role) => role.id === id)?.name ?? "삭제된 역할"}`),
+      text.replace(/<@&(\d+)>/g, (_match, id: string) => `@${roles?.find((role) => role.id === id)?.name ?? "지워진 역할"}`),
     [roles],
   );
 
@@ -263,7 +263,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
   return (
     <FeaturePage header={header}>
         <CollectionAddPanel open={showAdd} onOpenChange={setShowAdd} title="나눔 추가">
-          <Field label="카드를 올릴 채널" description="봇에 채널 보기·메시지 보내기 권한 필요">
+          <Field label="카드를 올릴 채널" description="시루에게 채널 보기, 메시지 보내기 권한이 필요해요">
             {channelsError ? (
               <ChannelListError error={channelsError} onRetry={reloadChannels} />
             ) : (
@@ -331,7 +331,7 @@ export function GiveawaysSettings({ guildId }: { guildId: string }) {
               <RoleSelect multiple roles={roles} value={blockedRoleIds} onChange={setBlockedRoleIds} disabled={creating} placeholder="역할 선택" />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="서버 가입 일수" description={`1~${GIVEAWAY_DAYS_MAX}일 사이로 적어 주세요. 비워 두면 제한하지 않아요.`}>
+              <Field label="서버 가입 일수" description={`1~${GIVEAWAY_DAYS_MAX}일 사이로 입력해 주세요. 비워 두면 제한하지 않아요.`}>
                 {({ id }) => (
                   <Input id={id} type="number" min={1} max={GIVEAWAY_DAYS_MAX} value={minJoinDays} onChange={(event) => setMinJoinDays(event.target.value)} disabled={creating} />
                 )}

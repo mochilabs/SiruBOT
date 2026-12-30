@@ -60,7 +60,7 @@ describe("음악 설정 화면", () => {
     mocks.save.mockResolvedValue({});
     const { host, cleanup } = await mount();
     try {
-      const toggle = host.querySelector<HTMLElement>('[role="switch"][aria-label="추천곡 자동 재생"]');
+      const toggle = host.querySelector<HTMLElement>('[role="switch"][aria-label="추천곡 자동재생"]');
       await act(async () => { toggle?.click(); });
       expect(mocks.commitExternal).toHaveBeenCalledWith({ related: true });
       expect(mocks.save).toHaveBeenCalledWith({ related: true });

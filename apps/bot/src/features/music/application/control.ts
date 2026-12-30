@@ -176,7 +176,7 @@ export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<
 			await access.authorize(actor);
 			const { player, current } = requireSong(actor.guildId);
 			if (current.info.isStream) {
-				throw new AppError('invalid_input', `${emoji('error')} 실시간 스트리밍에서는 탐색을 사용할 수 없어요.`, { ephemeral: true });
+				throw new AppError('invalid_input', `${emoji('error')} 라이브에서는 시간을 옮길 수 없어요.`, { ephemeral: true });
 			}
 			if (!Number.isFinite(positionMs) || positionMs < 0) {
 				throw new AppError('invalid_input', `${emoji('error')} 올바른 시간 형식이 아니에요. (예: \`1:30\`, \`90\`, \`0:45\`)`, {
@@ -184,7 +184,7 @@ export function createMusicControl<P extends PlayerPort>(deps: MusicControlDeps<
 				});
 			}
 			if (positionMs > current.info.duration) {
-				throw new AppError('invalid_input', `${emoji('error')} 곡의 길이를 초과하는 시간이에요.`, { ephemeral: true });
+				throw new AppError('invalid_input', `${emoji('error')} 곡 길이보다 긴 시간이에요. 더 짧게 입력해 주세요.`, { ephemeral: true });
 			}
 			await player.seek(positionMs);
 			return { positionMs, track: current };

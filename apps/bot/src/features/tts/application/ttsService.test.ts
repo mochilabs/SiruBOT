@@ -316,6 +316,6 @@ describe('ttsErrorMessage', () => {
 	it('has a generic fallback for unknown codes and non-TTS errors', () => {
 		expect(ttsErrorMessage(new TtsError('weird', 'x'))).toContain('문제가 생겼어요');
 		expect(ttsErrorMessage(new Error('x'))).toContain('문제가 생겼어요');
-		expect(ttsErrorMessage(new TtsError('no_backend', 'x'))).toContain('음성 엔진');
+		expect(ttsErrorMessage(new TtsError('no_backend', 'x'))).toContain('음성을 만들 수 없어요');
 	});
 });

@@ -120,7 +120,7 @@ export interface SecurityServiceDeps {
 
 export class SecurityPermissionError extends AppError {
 	public constructor(public readonly status: SecurityStatus) {
-		super('forbidden', `시루봇에게 권한이 더 필요해요: ${status.missingPermissions.join(', ')}`, { code: 'bot_permissions' });
+		super('forbidden', `시루에게 권한이 더 필요해요: ${status.missingPermissions.join(', ')}`, { code: 'bot_permissions' });
 	}
 }
 
@@ -229,7 +229,7 @@ export class SecurityService implements Stoppable {
 			const trapMessageId = await discord.send(guildId, trapChannelId, this.warning(guildId, current));
 			if (!trapMessageId) {
 				if (!channelId) await discord.deleteChannel(guildId, trapChannelId);
-				throw new AppError('unavailable', '함정 채널에 경고를 올리지 못했어요. 시루봇이 그 채널에 글을 쓸 수 있는지 확인해 주세요.');
+				throw new AppError('unavailable', '함정 채널에 경고를 올리지 못했어요. 시루가 그 채널에 글을 쓸 수 있는지 확인해 주세요.');
 			}
 			await this.save(guildId, { trapChannelId, trapMessageId });
 			await this.removeWarning(guildId, current);
@@ -243,7 +243,7 @@ export class SecurityService implements Stoppable {
 			if (!current.trapChannelId) throw new AppError('conflict', '허니팟이 꺼져 있어요.');
 			const trapMessageId = await this.deps.discord.send(guildId, current.trapChannelId, this.warning(guildId, current));
 			if (!trapMessageId)
-				throw new AppError('unavailable', '경고를 올리지 못했어요. 함정 채널이 있는지, 시루봇이 글을 쓸 수 있는지 확인해 주세요.');
+				throw new AppError('unavailable', '경고를 올리지 못했어요. 함정 채널이 있는지, 시루가 글을 쓸 수 있는지 확인해 주세요.');
 			await this.save(guildId, { trapMessageId });
 			await this.removeWarning(guildId, current);
 			return { ...current, trapMessageId };
@@ -477,8 +477,7 @@ export class SecurityService implements Stoppable {
 
 	private async postGate(guildId: string, settings: SecuritySettings): Promise<string> {
 		const messageId = await this.deps.discord.send(guildId, settings.gateChannelId!, this.gate(guildId, settings));
-		if (!messageId)
-			throw new AppError('unavailable', '인증 안내를 올리지 못했어요. 인증 채널이 있는지, 시루봇이 글을 쓸 수 있는지 확인해 주세요.');
+		if (!messageId) throw new AppError('unavailable', '인증 안내를 올리지 못했어요. 인증 채널이 있는지, 시루가 글을 쓸 수 있는지 확인해 주세요.');
 		return messageId;
 	}
 

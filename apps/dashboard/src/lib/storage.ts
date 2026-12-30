@@ -10,7 +10,7 @@ export interface PutAssetResult {
 	contentType: string;
 }
 
-const NOT_CONFIGURED_MESSAGE = "이미지 저장소가 설정되지 않았어요. 관리자에게 문의해 주세요.";
+const NOT_CONFIGURED_MESSAGE = "이미지 저장소가 설정되지 않았어요. 봇 운영자에게 문의해 주세요.";
 const NETWORK_MESSAGE = "이미지 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.";
 
 export async function putAssetObject(key: string, bytes: Uint8Array): Promise<PutAssetResult> {
@@ -41,7 +41,7 @@ export async function deleteAssetObject(bucket: string, key: string): Promise<vo
 		method: "DELETE"
 	});
 	if (res.ok || res.status === 404) return;
-	throw new Error(await storageFailureMessage(res, "이미지를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요."));
+	throw new Error(await storageFailureMessage(res, "이미지를 지우지 못했어요. 잠시 후 다시 시도해 주세요."));
 }
 
 function requireAuthKey(): string {
@@ -81,7 +81,7 @@ async function storageFailureMessage(res: Response, fallback: string): Promise<s
 	);
 	if (message && /[가-힣]/.test(message)) return message;
 	if (res.status === 400) return "이미지 형식이나 경로가 올바르지 않아요.";
-	if (res.status === 401) return "이미지 저장소 인증에 실패했어요. 관리자에게 문의해 주세요.";
+	if (res.status === 401) return "이미지 저장소 인증에 실패했어요. 봇 운영자에게 문의해 주세요.";
 	if (res.status === 413) return "이미지가 너무 커요. 더 작은 파일로 다시 시도해 주세요.";
 	return fallback;
 }

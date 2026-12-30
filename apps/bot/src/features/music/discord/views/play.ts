@@ -137,7 +137,7 @@ export function playlistQueued({ playlist, tracks }: playlistQueuedViewProps) {
 
 	const playlistDuration = formatTimeToKorean(tracks.reduce((acc, track) => acc + (track.info.duration ?? 0), 0) / 1000);
 
-	const content = `### ${emoji('clipboard')} 재생목록의 노래 ${tracks.length}곡을 추가했어요.
+	const content = `### ${emoji('clipboard')} 플레이리스트의 노래 ${tracks.length}곡을 추가했어요.
 -# **${playlist.name || '플레이리스트'}** (${playlistDuration})`;
 
 	container.addTextDisplayComponents(new TextDisplayBuilder().setContent(content));

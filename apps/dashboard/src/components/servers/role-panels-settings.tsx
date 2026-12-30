@@ -89,12 +89,12 @@ export function RolePanelsSettings({ guildId }: { guildId: string }) {
       try {
         const res = await fetch(`${url}/${panel.id}`, { method: "DELETE" });
         if (!res.ok) {
-          throw await toApiError(res, "역할 패널을 삭제하지 못했어요.");
+          throw await toApiError(res, "역할 패널을 지우지 못했어요.");
         }
         await mutate();
-        notifySaved("역할 패널을 삭제했어요.");
+        notifySaved("역할 패널을 지웠어요.");
       } catch (err) {
-        notifyApiError(err, "삭제에 실패했어요.");
+        notifyApiError(err, "지우지 못했어요.");
       } finally {
         setBusyId(null);
       }

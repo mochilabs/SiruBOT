@@ -57,7 +57,7 @@ describe('저장한 목록 재생', () => {
 	});
 	it('추가 후 재생 실패는 중복 추가 대신 재개로 안내해요', async () => {
 		mocks.audioService.ensurePlayback.mockRejectedValue(new Error('offline'));
-		await expect(playSavedTracks(context(), tracks)).resolves.toContain('곡은 이미 추가');
+		await expect(playSavedTracks(context(), tracks)).resolves.toContain('곡은 대기열에 있으니');
 		expect(mocks.audioService.enqueueTrack).toHaveBeenCalledOnce();
 	});
 	it('audio가 아직 없을 때 만들어도 호출 시점에 audio를 읽어요', async () => {

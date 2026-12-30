@@ -136,10 +136,10 @@ export class AudioService {
 		if (me) {
 			const permissions = voiceChannel.permissionsFor(me);
 			if (!permissions?.has(PermissionsBitField.Flags.Connect)) {
-				throw new AppError('forbidden', `${emoji('error')} 봇이 음성 채널에 접속할 권한이 없어요.`);
+				throw new AppError('forbidden', `${emoji('error')} 음성 채널에 들어갈 권한이 없어요. 서버 관리자에게 부탁해 주세요.`);
 			}
 			if (!permissions?.has(PermissionsBitField.Flags.Speak)) {
-				throw new AppError('forbidden', `${emoji('error')} 봇이 음성 채널에서 말할 권한이 없어요.`);
+				throw new AppError('forbidden', `${emoji('error')} 음성 채널에서 말할 권한이 없어요. 서버 관리자에게 부탁해 주세요.`);
 			}
 		}
 
@@ -151,7 +151,10 @@ export class AudioService {
 			Sentry.captureException(error, {
 				tags: { layer: 'player_connect', guild_id: String(player.guildId) }
 			});
-			throw new AppError('unavailable', `${emoji('error')} 음성 채널에 접속할 수 없어요.`, { cause: error, ephemeral: false });
+			throw new AppError('unavailable', `${emoji('error')} 음성 채널에 들어가지 못했어요. 잠시 후 다시 시도해 주세요.`, {
+				cause: error,
+				ephemeral: false
+			});
 		}
 	}
 

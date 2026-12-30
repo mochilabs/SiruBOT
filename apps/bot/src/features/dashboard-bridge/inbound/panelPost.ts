@@ -27,7 +27,7 @@ export function createPanelPostResponder(): RedisBinding {
 		{
 			errorMessage: (_request, error) =>
 				discordApiErrorText(error, {
-					permission: '봇에 메시지 전송 권한이 없어요. 서버 설정에서 봇 역할 권한을 확인해 주세요.',
+					permission: '메시지를 보낼 권한이 없어요. 서버 설정에서 시루 역할의 권한을 확인해 주세요.',
 					fallback: '패널을 게시하지 못했어요. 잠시 후 다시 시도해 주세요.'
 				})
 		}

@@ -198,7 +198,7 @@ async function removeTracks(playlistId: string, userId: string, request: Request
 
   const parsed = removeTracksSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "삭제할 곡을 선택해 주세요." }, { status: 400 });
+    return NextResponse.json({ error: "뺄 곡을 골라 주세요." }, { status: 400 });
   }
 
   const removed = await db.$transaction(
@@ -242,7 +242,7 @@ export const DELETE = createGuildApiHandler({
 
     if (positionStr === null) {
       return NextResponse.json(
-        { error: "삭제할 곡의 위치를 지정해 주세요." },
+        { error: "뺄 곡의 위치를 지정해 주세요." },
         { status: 400 },
       );
     }
@@ -252,7 +252,7 @@ export const DELETE = createGuildApiHandler({
 
     if (!Number.isInteger(position) || position < 0) {
       return NextResponse.json(
-        { error: "삭제할 곡의 순서가 올바르지 않아요." },
+        { error: "뺄 곡의 순서가 올바르지 않아요." },
         { status: 400 },
       );
     }
@@ -279,7 +279,7 @@ export const DELETE = createGuildApiHandler({
 
     if (!removed) {
       return NextResponse.json(
-        { error: "해당 위치의 곡을 찾을 수 없어요." },
+        { error: "그 자리의 곡을 찾을 수 없어요." },
         { status: 404 },
       );
     }

@@ -50,7 +50,7 @@ async function addPlaylistQuery(userId: string, name: string, query: string): Pr
 
 async function addCurrentTrack(guildId: string, userId: string, name: string): Promise<string> {
 	const current = container.audio.getPlayer(guildId)?.queue.current;
-	if (!current) throw new AppError('not_found', '지금 나오는 곡이 없어요. 곡 제목이나 주소를 써 주세요.');
+	if (!current) throw new AppError('not_found', '지금 나오는 곡이 없어요. 곡 제목이나 주소를 입력해 주세요.');
 	await container.playlistService.addTrack(userId, name, current);
 	const title = truncateText(current.info.title, 100);
 	return `**${title}**${josa(title, '을/를')} 추가했어요.`;
@@ -140,7 +140,7 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 				feedback = '플레이리스트를 만들었어요. 곡 추가 버튼으로 첫 곡을 담아 보세요.';
 			} else {
 				const playlist = playlistId ? await container.playlistService.getPlaylistById(interaction.user.id, playlistId) : null;
-				if (!playlist) throw new AppError('not_found', '플레이리스트가 삭제됐어요. 목록을 다시 열어 주세요.');
+				if (!playlist) throw new AppError('not_found', '플레이리스트가 지워졌어요. 목록을 다시 열어 주세요.');
 				const query = submitted.fields.getTextInputValue(libraryId.encode('formValue')).trim();
 				feedback = query
 					? await addPlaylistQuery(interaction.user.id, playlist.name, query)

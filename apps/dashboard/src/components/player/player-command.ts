@@ -3,7 +3,7 @@ import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
 import { playerErrorMessage } from "@/lib/player-error";
 
 export const CONTROL_BLOCKED_HINT =
-  "봇과 같은 음성 채널에 접속하거나 DJ 역할이 있으면 제어할 수 있어요.";
+  "시루와 같은 음성 채널에 들어가거나 DJ 역할이 있으면 제어할 수 있어요.";
 
 export const VOICE_CONTEXT_REFRESH_MS = 15_000;
 

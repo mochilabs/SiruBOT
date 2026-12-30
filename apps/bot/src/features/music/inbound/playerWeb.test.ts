@@ -42,6 +42,11 @@ describe('toWebPlayerError', () => {
 		expect(toWebPlayerError(error)).toBe('DJ 역할이 있거나 음성 채널에 혼자 있을 때만 할 수 있어요.');
 	});
 
+	it('같은 음성 채널 안내에서 채널 멘션이 든 문장을 빼요', () => {
+		const error = new AppError('forbidden', MUSIC_ACCESS_MESSAGES.sameVoiceRequired('123456789012345678'));
+		expect(toWebPlayerError(error)).toBe('시루와 같은 음성 채널에 들어와 주세요.');
+	});
+
 	it('곡이 없다는 안내에서 디스코드 명령을 빼요', () => {
 		expect(toWebPlayerError(new AppError('not_found', MUSIC_ACCESS_MESSAGES.noSong()))).toBe('현재 곡이 없어요. 먼저 곡을 추가해 주세요.');
 		expect(toWebPlayerError(new AppError('not_found', `이어 재생할 곡이 없어요. ${commandLabel('play', '으로/로')} 곡을 추가해 주세요.`))).toBe(
@@ -176,7 +181,7 @@ describe('web player permissions', () => {
 			requestId: 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e',
 			guildId: 'guild',
 			kind: 'search',
-			error: '올바르지 않은 요청 형식이에요.'
+			error: '요청을 처리하지 못했어요. 새로고침한 뒤 다시 시도해 주세요.'
 		});
 	});
 
@@ -262,11 +267,9 @@ describe('web player permissions', () => {
 		});
 
 		it('유스케이스의 AppError는 앱 이모지 마크업을 뗀 같은 안내 문구로 응답해요', async () => {
-			const setVolume = vi
-				.fn()
-				.mockRejectedValue(new AppError('forbidden', '<:link:123> 이 명령어를 사용하려면 봇과 같은 음성 채널에 연결해야 해요.'));
+			const setVolume = vi.fn().mockRejectedValue(new AppError('forbidden', '<:link:123> 시루와 같은 음성 채널에 들어와 주세요.'));
 			const { response, logger } = await control({ action: 'volume', value: 90 }, { setVolume });
-			expect(response.error).toBe('봇과 같은 음성 채널에 접속해야 해요.');
+			expect(response.error).toBe('시루와 같은 음성 채널에 들어와 주세요.');
 			expect(logger.error).not.toHaveBeenCalled();
 		});
 

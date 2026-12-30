@@ -103,8 +103,8 @@ function checkRoleAction(roleId: string, kind: 'add' | 'remove', ctx: CustomComm
 	// Only granting can escalate; removing a moderator role (e.g. an off-duty command) stays allowed, as in role panels.
 	const dangerous = kind === 'add' ? dangerousRolePermission(role.permissions) : null;
 	if (dangerous) return `'${dangerous}' 같은 위험 권한이 있는 역할은 변경할 수 없어요`;
-	if (!ctx.guild.botCanManageRoles) return '봇에 역할 관리 권한이 없어요';
-	if (role.position >= ctx.guild.botTopRolePosition) return '봇의 역할보다 높은 역할은 변경할 수 없어요';
+	if (!ctx.guild.botCanManageRoles) return '시루에게 역할 관리 권한이 없어요';
+	if (role.position >= ctx.guild.botTopRolePosition) return '시루의 역할보다 높은 역할은 변경할 수 없어요';
 	return null;
 }
 
@@ -135,7 +135,7 @@ async function runSteps(steps: readonly CustomCommandStep[], ctx: CustomCommandC
 					}
 					state.sent++;
 				} catch {
-					state.failed = { stepIndex, reason: '메시지를 보내지 못했어요 (채널 삭제나 권한 상실 등)' };
+					state.failed = { stepIndex, reason: '메시지를 보내지 못했어요 (채널이 지워졌거나 권한이 없어졌어요)' };
 				}
 				break;
 			}

@@ -58,7 +58,7 @@ export function PlaylistPlayPicker({ guildId, canPlay }: PlaylistPlayPickerProps
 	const play = async (playlist: Playlist, trackIds?: string[]) => {
 		if (pendingKey) return;
 		if (!canPlay) {
-			toast.error(playerErrorMessage("봇과 같은 음성 채널에 접속하면 곡을 추가할 수 있어요.", "지금은 곡을 추가할 수 없어요."));
+			toast.error(playerErrorMessage("시루와 같은 음성 채널에 들어가면 곡을 추가할 수 있어요.", "지금은 곡을 추가할 수 없어요."));
 			return;
 		}
 		setPendingKey(trackIds ? `${playlist.id}:picked` : playlist.id);

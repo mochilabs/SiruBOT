@@ -266,7 +266,7 @@ describe('seek', () => {
 		const { control, player } = harness();
 		const error = await rejection(control.seek(actor, 200_001));
 		expect(error.kind).toBe('invalid_input');
-		expect(error.userMessage).toContain('곡의 길이를 초과하는 시간이에요.');
+		expect(error.userMessage).toContain('곡 길이보다 긴 시간이에요. 더 짧게 입력해 주세요.');
 		expect(player!.seek).not.toHaveBeenCalled();
 	});
 
@@ -283,7 +283,7 @@ describe('seek', () => {
 		player.queue = { current: track({ isStream: true, duration: 0 }), tracks: [], previous: [] };
 		const { control } = harness({ player });
 		const error = await rejection(control.seek(actor, Number.NaN));
-		expect(error.userMessage).toContain('실시간 스트리밍에서는 탐색을 사용할 수 없어요.');
+		expect(error.userMessage).toContain('라이브에서는 시간을 옮길 수 없어요.');
 		expect(player.seek).not.toHaveBeenCalled();
 	});
 

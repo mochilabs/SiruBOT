@@ -155,7 +155,7 @@ export class RolePanelService {
 				await message.delete().catch(() => null);
 				throw new AppError(
 					'forbidden',
-					`반응을 달지 못했어요. 봇이 해당 이모지를 쓸 수 있는지(다른 서버 이모지 등)와 '반응 추가' 권한을 확인해 주세요.`,
+					`반응을 달지 못했어요. 시루가 이 이모지를 쓸 수 있는지(다른 서버 이모지 등)와 '반응 추가' 권한을 확인해 주세요.`,
 					{ cause: error }
 				);
 			}
@@ -212,32 +212,32 @@ export class RolePanelService {
 	 */
 	private isRoleAssignable(guild: Guild, role: Role | undefined): { ok: true } | { ok: false; reason: string } {
 		if (!role) {
-			return { ok: false, reason: '역할을 찾을 수 없어요. 역할이 삭제됐는지 확인해 주세요.' };
+			return { ok: false, reason: '역할을 찾을 수 없어요. 역할이 지워졌는지 확인해 주세요.' };
 		}
 		if (role.id === guild.roles.everyone.id) {
-			return { ok: false, reason: `@everyone 역할은 부여할 수 없어요.` };
+			return { ok: false, reason: `@everyone 역할은 줄 수 없어요.` };
 		}
 		if (role.managed) {
-			return { ok: false, reason: `봇이나 통합이 관리하는 역할(${role.name})은 부여할 수 없어요.` };
+			return { ok: false, reason: `봇이나 통합이 관리하는 역할(${role.name})은 줄 수 없어요.` };
 		}
 
 		const dangerous = dangerousRolePermission(role.permissions.bitfield);
 		if (dangerous) {
 			return {
 				ok: false,
-				reason: `${role.name} 역할은 '${dangerous}' 같은 위험 권한이 있어 패널로 부여할 수 없어요.`
+				reason: `${role.name} 역할에 '${dangerous}' 권한이 있어서 패널로 줄 수 없어요. 다른 역할을 골라 주세요.`
 			};
 		}
 
 		const me = guild.members.me;
-		if (!me) return { ok: false, reason: `봇의 멤버 정보를 읽지 못했어요.` };
+		if (!me) return { ok: false, reason: `역할을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.` };
 		// ADMINISTRATOR면 위계 무시. 아니면 봇 최상위 역할이 대상보다 높아야 해요.
 		if (!me.permissions.has(PermissionFlagsBits.Administrator)) {
 			const botTop = me.roles.highest;
 			if (botTop.position <= role.position) {
 				return {
 					ok: false,
-					reason: `봇 역할(${botTop.name})이 ${role.name} 역할보다 낮아 부여할 수 없어요. 봇 역할을 더 높게 옮겨 주세요.`
+					reason: `${role.name} 역할이 시루 역할보다 높아서 줄 수 없어요. 서버 설정에서 시루 역할을 더 위로 올려 주세요.`
 				};
 			}
 		}
@@ -292,7 +292,7 @@ export class RolePanelService {
 			this.deps.logger.error(
 				`[rolePanel] ${action} role failed (guild ${guild.id}, role ${roleId}): ${error instanceof Error ? error.message : String(error)}`
 			);
-			return { ok: false, reason: `역할을 변경하지 못했어요. 봇 권한을 확인해 주세요.` };
+			return { ok: false, reason: `역할을 변경하지 못했어요. 시루 권한을 확인해 주세요.` };
 		}
 
 		// 실제로 바뀐 경우만 카운트해요 (부여·제거 무관).

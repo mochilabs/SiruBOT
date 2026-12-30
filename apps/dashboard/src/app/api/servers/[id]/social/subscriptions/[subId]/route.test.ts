@@ -63,16 +63,16 @@ describe("DELETE 소셜 알림 구독 라우트", () => {
 
 		const res = await callDelete();
 		expect(res.status).toBe(404);
-		await expect(res.json()).resolves.toEqual({ error: "알림 구독을 삭제하지 못했어요." });
+		await expect(res.json()).resolves.toEqual({ error: "알림 구독을 지우지 못했어요." });
 	});
 
 	it("upstream의 한국어 안내 메시지는 그대로 전달해요", async () => {
 		listOwned();
-		forwardPost.mockResolvedValueOnce({ ok: false, status: 400, message: "웹훅이 삭제된 채널이라 알림을 정리하지 못했어요." });
+		forwardPost.mockResolvedValueOnce({ ok: false, status: 400, message: "웹훅이 지워진 채널이라 알림을 정리하지 못했어요." });
 
 		const res = await callDelete();
 		expect(res.status).toBe(400);
-		await expect(res.json()).resolves.toEqual({ error: "웹훅이 삭제된 채널이라 알림을 정리하지 못했어요." });
+		await expect(res.json()).resolves.toEqual({ error: "웹훅이 지워진 채널이라 알림을 정리하지 못했어요." });
 	});
 
 	it("소유 목록 확인이 기술 메시지로 실패하면 위임하지 않고 한국어 안내로 막아요", async () => {

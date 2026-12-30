@@ -132,10 +132,7 @@ async function playSavedTracks(
 		try {
 			await deps.audioService.ensurePlayback(player);
 		} catch {
-			return outcome(
-				`${summary}\n재생 시작에 실패했어요. 곡은 이미 추가됐으니 목록을 다시 추가하지 말고 플레이어의 재생 버튼을 눌러 주세요.`,
-				false
-			);
+			return outcome(`${summary}\n재생을 시작하지 못했어요. 곡은 대기열에 있으니 플레이어의 재생 버튼을 눌러 주세요.`, false);
 		}
 		return outcome(summary);
 	} finally {

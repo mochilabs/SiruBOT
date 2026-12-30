@@ -44,7 +44,7 @@ describe('가운뎃점 금지', () => {
 		expect(middleDotLines('sample.ts', sample.join('\n'))).toEqual([2, 3, 4, 5]);
 	});
 
-	it('봇이 보내는 글과 카드 이미지에 가운뎃점이 없어요. 쉼표나 줄바꿈으로 나눠 주세요', () => {
+	it('시루가 보내는 글과 카드 이미지에 가운뎃점이 없어요. 쉼표나 줄바꿈으로 나눠 주세요', () => {
 		const offenders = ROOTS.flatMap((root) => sourceFiles(path.join(REPO_ROOT, root))).flatMap((file) => {
 			const name = path.relative(REPO_ROOT, file).split(path.sep).join('/');
 			return name in ALLOWED ? [] : middleDotLines(file, readFileSync(file, 'utf8')).map((line) => `${name}:${line}`);

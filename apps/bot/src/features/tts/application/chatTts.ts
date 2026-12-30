@@ -341,7 +341,7 @@ export class ChatTtsService implements Stoppable {
 	private async assertOverlayRoom(player: CustomPlayer): Promise<void> {
 		const mixerState = await this.deps.mixer.getState(player).catch(() => null);
 		if ((mixerState?.announcementsQueued ?? 0) >= TTS_OVERLAY_QUEUE_MAX) {
-			throw new TtsError('queue_full', '음성 안내가 밀려 있어요. 잠시 후 다시 말하기를 실행해 주세요.');
+			throw new TtsError('queue_full', '읽을 문장이 밀려 있어요. 잠시 후 다시 시도해 주세요.');
 		}
 	}
 
@@ -350,7 +350,7 @@ export class ChatTtsService implements Stoppable {
 		const state = await this.deps.mixer.getState(player).catch(() => null);
 		if ((state?.announcementsQueued ?? 0) >= TTS_OVERLAY_QUEUE_MAX) {
 			this.warnOnce(player.guildId, 'overlay_overflow', `[chatTts] 안내 대기열 초과 (guild ${player.guildId})`);
-			if (reportFailure) throw new TtsError('queue_full', '음성 안내가 밀려 있어요. 잠시 후 다시 말하기를 실행해 주세요.');
+			if (reportFailure) throw new TtsError('queue_full', '읽을 문장이 밀려 있어요. 잠시 후 다시 시도해 주세요.');
 			return;
 		}
 		await this.speakOverlay(player, clip.stream.streamUrl, clip.utterance.channel, reportFailure);
@@ -399,7 +399,7 @@ export class ChatTtsService implements Stoppable {
 		const soloActive = isTtsClip(player.queue.current) || state.soloQueue.length > 0;
 		if (soloActive) {
 			if (reportFailure && state.soloQueue.length >= TTS_SOLO_QUEUE_MAX)
-				throw new TtsError('queue_full', '음성 안내가 밀려 있어요. 잠시 후 다시 시도해 주세요.');
+				throw new TtsError('queue_full', '읽을 문장이 밀려 있어요. 잠시 후 다시 시도해 주세요.');
 			state.soloQueue.push(clip);
 			while (state.soloQueue.length > TTS_SOLO_QUEUE_MAX) {
 				state.soloQueue.shift();

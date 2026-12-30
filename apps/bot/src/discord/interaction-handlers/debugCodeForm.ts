@@ -10,7 +10,7 @@ import { developerId } from '../customIds.ts';
 const PROBLEMS: Record<Exclude<DebugLookup['kind'], 'found'>, string> = {
 	invalid: '디버그 코드가 아니에요. `DBG-ABCD2345`처럼 생긴 코드를 넣어 주세요.',
 	missing: `코드를 찾지 못했어요. ${DEBUG_CODE_DAYS}일이 지나 지워졌거나 잘못 적은 코드예요.`,
-	unavailable: '저장소(Redis) 연결이 끊겨서 코드를 열 수 없어요. 잠시 뒤 다시 해 주세요.'
+	unavailable: '저장소(Redis) 연결이 끊겨서 코드를 열 수 없어요. 잠시 후 다시 시도해 주세요.'
 };
 
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.ModalSubmit })

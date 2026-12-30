@@ -110,14 +110,14 @@ export function GuildEditDialog({
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
-          toast.error(body?.error ?? "대화 기록을 삭제하지 못했어요.");
+          toast.error(body?.error ?? "대화 기록을 지우지 못했어요.");
           return;
         }
         await mutate(body, { revalidate: false });
         onSaved();
         toast.success("이 서버의 AI 채널 대화 기록을 모두 비웠어요.");
       } catch (err) {
-        notifyApiError(err, "대화 기록을 삭제하지 못했어요.");
+        notifyApiError(err, "대화 기록을 지우지 못했어요.");
       }
     });
   }
@@ -130,14 +130,14 @@ export function GuildEditDialog({
         });
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
-          toast.error(body?.error ?? "서버 데이터를 삭제하지 못했어요.");
+          toast.error(body?.error ?? "서버 데이터를 지우지 못했어요.");
           return;
         }
         onSaved();
         onOpenChange(false);
         toast.success(`서버(${guildId}) 데이터를 초기화했어요.`);
       } catch (err) {
-        notifyApiError(err, "서버 데이터를 삭제하지 못했어요.");
+        notifyApiError(err, "서버 데이터를 지우지 못했어요.");
       }
     });
   }
@@ -187,7 +187,7 @@ export function GuildEditDialog({
                     icon={<Trash2 size={14} />}
                     onClick={() => setConfirmAction("deleteGuild")}
                   >
-                    서버 데이터 삭제
+                    서버 데이터 지우기
                   </Button>
                 </div>
               </div>
@@ -210,8 +210,8 @@ export function GuildEditDialog({
 
       <ConfirmDialog
         open={confirmAction !== null}
-        title={confirmAction === "clearChat" ? "AI 대화 기록 비우기" : "서버 데이터 삭제"}
-        confirmLabel={confirmAction === "clearChat" ? "비우기" : "삭제하기"}
+        title={confirmAction === "clearChat" ? "AI 대화 기록 비우기" : "서버 데이터 지우기"}
+        confirmLabel={confirmAction === "clearChat" ? "비우기" : "지우기"}
         loading={clearingChat || deleting}
         onClose={() => setConfirmAction(null)}
         onConfirm={() => {
@@ -229,7 +229,7 @@ export function GuildEditDialog({
           </>
         ) : confirmAction === "deleteGuild" ? (
           <>
-            서버 <strong className="font-mono">{guildId}</strong>의 DB 설정 및 관련 데이터를 모두 삭제해요. 되돌릴 수 없어요.
+            서버 <strong className="font-mono">{guildId}</strong>의 DB 설정 및 관련 데이터를 모두 지워요. 되돌릴 수 없어요.
           </>
         ) : null}
       </ConfirmDialog>

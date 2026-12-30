@@ -72,7 +72,7 @@ function failureView(guildId: string, error: unknown): ContainerBuilder {
 	if (error instanceof AppError) return notice(`${emoji('error')} ${error.message}`);
 	container.logger.error(`[security] 설정 저장 실패 (guild ${guildId}): ${String(error)}`);
 	const reason = discordApiErrorText(error, {
-		permission: '시루봇 권한이 모자라요. 서버 설정에서 봇 역할 권한을 확인해 주세요.',
+		permission: '시루 권한이 모자라요. 서버 설정에서 시루 역할의 권한을 확인해 주세요.',
 		fallback: '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'
 	});
 	return notice(`${emoji('error')} ${reason}`);

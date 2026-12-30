@@ -38,12 +38,12 @@ beforeEach(() => {
 describe('showSecurity', () => {
 	it('sends a failure as a new private message and keeps what was picked', async () => {
 		const { interaction, text, show } = press();
-		await show({ apply: () => Promise.reject(new AppError('invalid_input', '시루봇보다 위에 있는 역할이에요.')), done: '켰어요.' });
+		await show({ apply: () => Promise.reject(new AppError('invalid_input', '시루보다 위에 있는 역할이에요.')), done: '켰어요.' });
 		expect(text('editReply')).not.toContain('위에 있는 역할');
 		expect(text('editReply')).not.toContain('켰어요.');
 		expect(text('editReply')).toContain(picked.channelId);
 		expect(text('editReply')).toContain(picked.roleId);
-		expect(text('followUp')).toContain('시루봇보다 위에 있는 역할이에요.');
+		expect(text('followUp')).toContain('시루보다 위에 있는 역할이에요.');
 		expect(interaction.followUp).toHaveBeenCalledWith(expect.objectContaining({ flags: expect.arrayContaining([MessageFlags.Ephemeral]) }));
 	});
 
