@@ -30,9 +30,9 @@ export function createBirthdayDiscord(deps: BirthdayDiscordDeps): BirthdayDiscor
 			const guild = deps.getClient().guilds.cache.get(guildId);
 			const result = new Map<string, import('../application/birthdayService.ts').BirthdayMember>();
 			if (!guild) return result;
-			await fetchGuildMembersChunked(guild, userIds);
+			const members = await fetchGuildMembersChunked(guild, userIds);
 			for (const id of userIds) {
-				const member = guild.members.cache.get(id);
+				const member = members.get(id);
 				if (!member || member.user.bot) continue;
 				result.set(id, {
 					id,

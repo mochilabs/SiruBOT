@@ -70,9 +70,9 @@ export function createGiveawayDiscord(deps: GiveawayDiscordDeps): GiveawayDiscor
 			const guild = deps.getClient().guilds.cache.get(guildId);
 			const result = new Map<string, GiveawayMemberFacts>();
 			if (!guild) return result;
-			await fetchGuildMembersChunked(guild, userIds);
+			const members = await fetchGuildMembersChunked(guild, userIds);
 			for (const id of userIds) {
-				const member = guild.members.cache.get(id);
+				const member = members.get(id);
 				if (!member) continue;
 				result.set(id, {
 					roleIds: [...member.roles.cache.keys()],

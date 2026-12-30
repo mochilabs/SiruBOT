@@ -375,7 +375,7 @@ Constants live in one place: `packages/utils/src/redisChannels.ts`; `packages/ut
 | `sirubot:member-greeting:state:{guildId}` | bot | data-api | Test result |
 | `sirubot:onboarding:intents-set` | data-api | owning bot | The purposes picked during web onboarding; the bot redraws its welcome message (`discord/onboarding/intentsSetListener.ts`) |
 | `sirubot:player:{guildId}` | bot | data-api **playerHub only** | Live player snapshot (schema `packages/utils/src/playerState.ts`), relayed via SSE |
-| `sirubot:guild-data:request` / `:response` | data-api / owning bot | every bot / guildDataHub | Channel, role, member lists |
+| `sirubot:guild-data:request` / `:response` | data-api / owning bot | every bot / guildDataHub | Member lists, and channel and role lists the Redis copy (6.2) does not have |
 | `sirubot:player-web:request` / `:response` | data-api / bot | owning bot / playerWebHub | Web player `search`, `play`, `control`, `voice-context` (voice channel and DJ checks need the bot's cache) |
 | `sirubot:playlist-import:request` / `:response` | data-api / bot | the bot process that owns shard 0 / playlistImportHub | Import a YouTube or Spotify playlist into a user's playlist. Playlists belong to a user, not a guild, so the request carries no `guildId` |
 | `sirubot:jtc-setup:request` / `:response` | data-api / bot | owning bot / jtcSetupHub | Create/move the JTC marker channel (bot-token work) |
@@ -430,6 +430,8 @@ sequenceDiagram
 Source: `redisChannels.ts`, `apps/dashboard/src/app/api/servers/[id]/live/stream/route.ts`, `apps/data-api/src/services/playerHub.ts`. Separately, the bot's `features/music/application/playbackReporter.ts` reports start/end/disconnect/error to data-api `/v1/playback/events`, stored in `services/playbackStore.ts`.
 
 ### 6.2 Redis request/reply: the standard "ask the bot" pattern
+
+Channel and role lists are answered from a Redis copy first, so they stay readable while the bot restarts. The bot (`features/dashboard-bridge/application/guildMirror.ts`) keeps one hash per shard and kind, `sirubot:guild-mirror:{shardCount}:{shardId}:{channels|roles}`, with a signed field per guild. It rewrites the shard's hashes on `shardReady`, drops a guild's fields as soon as its channels or roles change and writes them again a second later, and extends the 10-minute TTL every minute. data-api (`services/guildMirror.ts`) falls back to request/reply when a field is missing. Keys and schema: `packages/utils/src/guildMirror.ts`. The copy is for display; the bot still checks channels and permissions itself before acting.
 
 guild-data, player-web, playlist-import, jtc-setup, bot-admin, panel-post, giveaway-manage, role-validation and ticket-close (published by data-api) and social webhook-create (published by notifier) all use this pattern. In data-api, `utils/requestReplyHub.ts` (`createRequestReplyHub`, which takes the same RPC contract object the bot responder uses from `packages/utils/src/redisContract.ts`) backs `guildDataHub`, `playerWebHub`, `playlistImportHub`, `jtcSetupHub`, `botAdminHub`, `panelHub`, `giveawayHub` and `ticketHub` on top of `utils/hubCorrelate.ts` and `ManagedRedisSubscriber` (`packages/utils/src/redisSubscriber.ts`).
 

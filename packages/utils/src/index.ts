@@ -43,6 +43,17 @@ export {
 	SOCIAL_WEBHOOK_CREATE_RESPONSE_CHANNEL
 } from './redisChannels.js';
 export {
+	GUILD_MIRROR_KINDS,
+	GUILD_MIRROR_SHARD_COUNT_KEY,
+	GUILD_MIRROR_TTL_SECONDS,
+	guildMirrorBucketKey,
+	guildMirrorEntrySchema,
+	guildMirrorSignName,
+	guildShardId,
+	type GuildMirrorEntry,
+	type GuildMirrorKind
+} from './guildMirror.js';
+export {
 	EQ_BAND_COUNT,
 	EQ_BAND_FREQUENCIES_HZ,
 	EQ_DB_MAX,

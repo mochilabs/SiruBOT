@@ -67,6 +67,7 @@ declare module '@sapphire/pieces' {
 		voiceStatus: VoiceStatusService;
 		incidentNotice: import('../services/incidentNotice.ts').IncidentNoticeService;
 		guildLifecycle: import('../services/guildLifecycle.ts').GuildLifecycleService;
+		guildMirror: import('../features/dashboard-bridge/index.ts').GuildMirror;
 		usageRecorder: import('../features/usage-metrics/index.ts').UsageRecorder;
 		guildJobScheduler: import('../services/guildJobScheduler.ts').GuildJobScheduler;
 		voiceLeaveTimers: import('../lib/keyedTimers.ts').KeyedTimers;

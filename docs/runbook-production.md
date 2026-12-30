@@ -60,7 +60,7 @@ If the copy or the migrations fail, drop and recreate the new database before ru
   - While Redis is down the manager gives out no new shards for up to 90 s, then goes on without a record. Running bots are not affected.
   - Update the manager first when the release changes `packages/shardclient`.
   - The bot service needs a restart policy of `any` or `on-failure`.
-- Right after a bot restarts, dashboard channel, role and player requests can fail with 502 `bot_timeout` for a few seconds. The bot subscribes to Redis before it logs in, and until a guild is in its cache the responder ignores requests for it (only the process that owns a guild may reply), so data-api waits out its timeout (`apps/bot/src/lib/redisResponder.ts`, `apps/data-api/src/services/guildDataHub.ts`). This is expected and clears once the guilds arrive.
+- Right after a bot restarts, dashboard member and player requests (and channel and role lists when their Redis copy has expired) can fail with 502 `bot_timeout` for a few seconds. The bot subscribes to Redis before it logs in, and until a guild is in its cache the responder ignores requests for it (only the process that owns a guild may reply), so data-api waits out its timeout (`apps/bot/src/lib/redisResponder.ts`, `apps/data-api/src/services/guildDataHub.ts`). This is expected and clears once the guilds arrive.
 - shardmanager tracks assignments and failures with `ShardRegistry` and reports them through `DiscordNotifier` to `DISCORD_WEBHOOK_URL` (`apps/shardmanager/src/utils/discordNotifier.ts`): one status message that is edited in place, plus a new message when shards stay down (30 s after a lost connection, 2 min after a clean bot shutdown) and when they recover.
 
 ## Redis message signing: modes and key rotation

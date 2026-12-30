@@ -1,10 +1,10 @@
 import { GatewayIntentBits, Partials } from 'discord.js';
+import { container } from '@sapphire/pieces';
 import { BotApplication } from './botApplication.ts';
 import { getConfig } from '../lib/config.ts';
+import { createCacheSweepers } from './cacheSweepers.ts';
 import { SapphireInterfaceLogger } from './logger.ts';
 import { VoiceKeepingShardingStrategy } from './voiceKeepingStrategy.ts';
-
-const ARCHIVED_THREAD_SWEEP_SECONDS = 60 * 60;
 
 export const createBotClient = (shardIds: number[] | 'auto', shardCount: number) => {
 	const config = getConfig();
@@ -32,7 +32,9 @@ export const createBotClient = (shardIds: number[] | 'auto', shardCount: number)
 		],
 		// 재시작 전 게시된 역할 패널 반응 이벤트 수신에 partial 필요
 		partials: [Partials.Channel, Partials.GuildMember, Partials.Message, Partials.Reaction, Partials.User],
-		// 보관된 스레드가 가동 시간 내내 채널 캐시에 쌓이지 않도록 한 시간마다 비워요.
-		sweepers: { threads: { interval: ARCHIVED_THREAD_SWEEP_SECONDS, lifetime: ARCHIVED_THREAD_SWEEP_SECONDS } }
+		sweepers: createCacheSweepers({
+			hasPlayer: (guildId) => Boolean(container.audio?.getPlayer(guildId)),
+			getCachedMemberIds: () => container.client.guilds.cache.values().flatMap((guild) => guild.members.cache.keys())
+		})
 	});
 };

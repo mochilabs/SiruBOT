@@ -20,6 +20,7 @@ import { DataApiError } from './serveCached.ts';
 import { getBotProfile, botProfileHubStatus, refreshBotProfile } from '../services/botProfileHub.ts';
 import { getGreetingTestResult } from '../services/memberGreetingHub.ts';
 import { requestGuildData, type GuildDataFailureReason } from '../services/guildDataHub.ts';
+import { readGuildMirror } from '../services/guildMirror.ts';
 import { requestJtcSetup, type JtcSetupResult } from '../services/jtcSetupHub.ts';
 import { requestSecurity } from '../services/securityHub.ts';
 import { securityRequestSchema } from '@sirubot/utils/security';
@@ -249,6 +250,11 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 		fastify.get(path, async (request, reply) => {
 			try {
 				const { guildId } = guildIdParams.parse(request.params);
+				const mirrored = await readGuildMirror(guildId, kind, redisSigning);
+				if (mirrored) {
+					metrics.request(`guild-mirror-${kind}`);
+					return reply.send({ [kind]: mirrored });
+				}
 				const result = await requestGuildData(guildId, kind);
 				if (!result.ok) return replyGuildDataFailure(reply, result.reason, result.message, result.code);
 				metrics.request(`guild-data-${kind}`);
