@@ -79,8 +79,8 @@ Routes are registered from `routes/index.ts`, one file per domain.
 
 | Route | Description | Notes | File |
 |---|---|---|---|
-| GET `/v1/guilds/:guildId/channels` | Channel list from the bot's cache | Request/reply | `routes/guild-data.ts` |
-| GET `/v1/guilds/:guildId/roles` | Role list from the bot's cache | Request/reply | `routes/guild-data.ts` |
+| GET `/v1/guilds/:guildId/channels` | Channel list | Reads the Redis copy the bot keeps (`services/guildMirror.ts`), else request/reply | `routes/guild-data.ts` |
+| GET `/v1/guilds/:guildId/roles` | Role list | Same as channels | `routes/guild-data.ts` |
 | GET `/v1/guilds/:guildId/members?userIds=` | Member display info from the bot's cache | Comma-separated ids, at most 10. Members the bot cannot find are omitted | `routes/guild-data.ts` |
 | GET `/v1/bot-profile/:guildId` | Read and refresh the bot's per-guild profile | | `routes/guild-data.ts` |
 | POST `/v1/internal/bot-profile/set` | Apply a bot profile: body goes to a pending key, then a broadcast triggers the bot (returns `409 bot_profile_pending_conflict` if a previous update is still pending) | Pending TTL 120 s; body limit 8 MB | `routes/guild-data.ts` |

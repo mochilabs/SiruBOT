@@ -117,7 +117,11 @@ import { createMemberGreetingService, greetingMessages, createMemberGreetingSend
 import { createBirthdayService, createBirthdayDiscord } from '../features/birthday/index.ts';
 import {
 	createBotAdminResponder,
+	GuildMirror,
 	createGuildDataResponder,
+	createRedisGuildMirrorStore,
+	guildChannelItems,
+	guildRoleItems,
 	createGuildSettingsInvalidationListener,
 	createPanelPostResponder,
 	createSocialWebhookResponder
@@ -624,6 +628,19 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			isFeatureEnabled: (guildId) => isMessageFeatureEnabled(container.guildService, guildId, 'birthday'),
 			recordUsage: (guildId) => container.usageRecorder?.record(guildId, usageFeatureKey('msg', 'birthday'))
 		});
+
+		container.guildMirror = new GuildMirror({
+			store: createRedisGuildMirrorStore(async (label, run) => (await container.redisStore?.attempt(label, run)) ?? false),
+			signing: redisSigning,
+			shardCount: shardInfo.shardCount,
+			getGuildIds: () => container.client.guilds.cache.keys(),
+			readLists: (guildId) => {
+				const guild = container.client.guilds.cache.get(guildId);
+				return guild?.available ? { channels: guildChannelItems(guild), roles: guildRoleItems(guild) } : null;
+			},
+			logger: appLogger
+		});
+		container.stoppables.push(container.guildMirror);
 
 		const redisRuntime: RedisRuntime = {
 			logger: subscriberLogger,

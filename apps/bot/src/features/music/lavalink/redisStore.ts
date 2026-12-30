@@ -239,6 +239,16 @@ export class RedisStore {
 		}
 	}
 
+	public async attempt(label: string, run: (redis: RedisClientType) => Promise<boolean>): Promise<boolean> {
+		if (!this.isReady) return false;
+		try {
+			return await run(this.redis);
+		} catch (error) {
+			this.logger.warn(`${label} failed: ${error}`);
+			return false;
+		}
+	}
+
 	public publish(channel: string, payload: string, label: string): void {
 		try {
 			if (!this.isReady) {

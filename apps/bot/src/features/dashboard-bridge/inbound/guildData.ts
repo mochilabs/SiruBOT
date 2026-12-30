@@ -1,7 +1,8 @@
 import { guildDataRpc } from '@sirubot/utils';
-import type { GuildChannelItem, GuildMemberItem, GuildRoleItem } from '@sirubot/utils';
+import type { GuildMemberItem } from '@sirubot/utils';
 import type { GuildMember } from 'discord.js';
 import { createRedisResponder, type RedisBinding } from '../../../lib/redisResponder.ts';
+import { guildChannelItems, guildRoleItems } from '../discord/guildLists.ts';
 
 interface MemberLike {
 	id: string;
@@ -22,18 +23,7 @@ export function mapGuildMemberToItem(member: MemberLike): GuildMemberItem {
 export function createGuildDataResponder(): RedisBinding {
 	return createRedisResponder(guildDataRpc, async ({ guild, request }) => {
 		if (request.kind === 'channels') {
-			// The cache also holds threads (up to 1000 active ones per guild), which can push the list past the response
-			// schema's limit; data-api then drops the reply and the dashboard sees a timeout.
-			const channels: GuildChannelItem[] = [...guild.channels.cache.values()]
-				.filter((channel) => !channel.isThread())
-				.map((channel) => ({
-					id: channel.id,
-					name: channel.name,
-					type: channel.type,
-					parentId: channel.parentId,
-					position: 'position' in channel ? channel.position : 0
-				}));
-			return { channels };
+			return { channels: guildChannelItems(guild) };
 		}
 
 		if (request.kind === 'members') {
@@ -50,13 +40,6 @@ export function createGuildDataResponder(): RedisBinding {
 			return { members };
 		}
 
-		const roles: GuildRoleItem[] = [...guild.roles.cache.values()].map((role) => ({
-			id: role.id,
-			name: role.name,
-			color: role.color,
-			position: role.position,
-			managed: role.managed
-		}));
-		return { roles };
+		return { roles: guildRoleItems(guild) };
 	});
 }
