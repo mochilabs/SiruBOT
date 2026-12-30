@@ -17,6 +17,7 @@ Repo-wide rules live in the root `AGENTS.md`. Paths are relative to `apps/shardm
   - `meta.validUntil` marks the record as complete. Write it only when every running bot is known: after a trusted start, or once the grace period is over.
   - Stop the ledger before closing Fastify. The sockets it closes report 1005, which otherwise means a voluntary release.
 - The HTTP key is `AUTH_KEY` (no per-app override). The dashboard sends it as `SHARD_MANAGER_AUTH_KEY`, with no fallback. `/api/health` is the only unauthenticated path.
+- Discord alerts (`utils/discordNotifier.ts`, `DISCORD_WEBHOOK_URL`): routine changes edit one status message per manager run. A new message is only for a shard that is not ready again in time (30 s after a drop, 2 min after a clean shutdown, at once on a heartbeat timeout) and for its recovery. A re-identified bot counts as ready, because it does not report `ready` again.
 - An empty assignment (`NoShardsAvailableError` on the bot side) is normal during rolling updates.
 
 ## Run and test

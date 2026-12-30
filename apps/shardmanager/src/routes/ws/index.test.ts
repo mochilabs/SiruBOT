@@ -11,11 +11,10 @@ const AUTH_KEY = 'ws-test-key';
 
 function notifierStub() {
 	return {
-		shardConnected: vi.fn(async () => {}),
-		shardDisconnected: vi.fn(async () => {}),
-		shardReady: vi.fn(async () => {}),
-		shardHeartbeatTimeout: vi.fn(async () => {}),
-		allShardsReady: vi.fn(async () => {})
+		shardConnected: vi.fn(),
+		shardDisconnected: vi.fn(),
+		shardReady: vi.fn(),
+		shardHeartbeatTimeout: vi.fn()
 	} as unknown as DiscordNotifier;
 }
 
@@ -184,7 +183,7 @@ describe('ws IDENTIFY route', () => {
 		client.send(WsOp.SHARD_STATUS, { status: 'ready', shardIds: [0, 1] });
 		await vi.waitFor(() => expect(registry.getAllProcesses()[0]).toMatchObject({ status: 'ready', guilds: 7 }));
 		const wsId = registry.getAllProcesses()[0]!.wsId;
-		expect(notifier.shardReady).toHaveBeenCalledWith(wsId, [0, 1], 'host-a');
+		expect(notifier.shardReady).toHaveBeenCalledWith(wsId, [0, 1]);
 
 		expect(registry.getAllProcesses()[0]).toMatchObject({ players: 2, memoryUsage: 1024, uptime: 5 });
 	});
@@ -197,7 +196,7 @@ describe('ws IDENTIFY route', () => {
 		const wsId = registry.getAllProcesses()[0]!.wsId;
 
 		sockets[0]!.close();
-		await vi.waitFor(() => expect(notifier.shardDisconnected).toHaveBeenCalledWith(wsId, [0, 1], 'host-a'));
+		await vi.waitFor(() => expect(notifier.shardDisconnected).toHaveBeenCalledWith(wsId, [0, 1], 'host-a', true));
 		expect(registry.getAllProcesses()).toEqual([]);
 	});
 

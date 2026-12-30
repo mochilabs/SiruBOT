@@ -64,7 +64,6 @@ function isSocketClosing(socket: WebSocket): boolean {
 export class ShardRegistry {
 	private processes: Map<string, ShardProcessInfo> = new Map();
 	private allocatedShards: Set<number> = new Set();
-	private shardStatuses: Map<number, ShardStatus> = new Map();
 	/** 샤드 ID → 다른 프로세스에 줄 수 있게 되는 시각. 원래 돌리던 프로세스는 바로 되찾을 수 있어요. */
 	private heldShards: Map<number, ShardHold> = new Map();
 	private readonly handoverMs: number;
@@ -72,7 +71,6 @@ export class ShardRegistry {
 	private shardsPerProcess: number;
 	private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 	private notifier: DiscordNotifier;
-	private previouslyAllReady: boolean = false;
 	private allocationGraceUntil: number;
 
 	constructor(shardCount: number, shardsPerProcess: number = 5, notifier: DiscordNotifier, options: ShardRegistryOptions = {}) {
@@ -170,7 +168,6 @@ export class ShardRegistry {
 				if (!sameProcess && !isSocketClosing(owner.info.wsConnection)) return null;
 				// stale registration of a dead socket: detach so a later release doesn't free this ID again
 				owner.info.shardIds = owner.info.shardIds.filter((id) => id !== shardId);
-				this.shardStatuses.delete(shardId);
 				logger.info(`Shard ${shardId} reclaimed from disconnected process ${owner.wsId}`);
 				if (sameProcess && owner.info.shardIds.length === 0) this.dropHalfOpen(owner.wsId, owner.info);
 			}
@@ -231,7 +228,6 @@ export class ShardRegistry {
 		const released = info.shardIds;
 		for (const id of released) {
 			this.allocatedShards.delete(id);
-			this.shardStatuses.delete(id);
 			if (!voluntary) {
 				const assignment = { instanceId: info.instanceId, handoverMs: info.handoverMs };
 				this.heldShards.set(id, { until: info.lastHeartbeat + info.handoverMs, assignment });
@@ -240,7 +236,6 @@ export class ShardRegistry {
 		this.processes.delete(wsId);
 
 		logger.info(`Released process ${wsId}, freed shards [${released.join(', ')}]`);
-		this.checkAllShardsReady();
 		return released;
 	}
 
@@ -249,31 +244,15 @@ export class ShardRegistry {
 		if (info) info.lastHeartbeat = Date.now();
 	}
 
-	public updateStatus(wsId: string, status: ShardStatus, shardIds?: number[]): void {
+	/** 상태가 바뀐 샤드를 돌려줘요. */
+	public updateStatus(wsId: string, status: ShardStatus, shardIds?: number[]): number[] {
 		const info = this.processes.get(wsId);
-		if (!info) return;
+		if (!info) return [];
 
 		const reported = shardIds && shardIds.length > 0 ? shardIds.filter((id) => info.shardIds.includes(id)) : info.shardIds;
-		for (const id of reported) {
-			this.shardStatuses.set(id, status);
-		}
 		info.status = status;
 		logger.info(`Process ${wsId} status: ${status} (shards [${reported.join(', ')}])`);
-		this.checkAllShardsReady();
-	}
-
-	private checkAllShardsReady(): void {
-		let readyShards = 0;
-		for (const status of this.shardStatuses.values()) {
-			if (status === 'ready') readyShards++;
-		}
-
-		const isAllReady = readyShards === this.shardCount;
-		if (isAllReady && !this.previouslyAllReady) {
-			logger.info(`All ${this.shardCount} shards are now ready!`);
-			this.notifier.allShardsReady(this.shardCount).catch((err) => logger.error('Failed to notify all shards ready', err));
-		}
-		this.previouslyAllReady = isAllReady;
+		return reported;
 	}
 
 	public updateStats(wsId: string, stats: ShardStatsPayload): void {
