@@ -1,3 +1,5 @@
+import { namesVoiceSynth } from './trackNamesLexicon.ts';
+
 export function normalizeMetadata(value: string): string {
 	return value
 		.normalize('NFKC')
@@ -37,6 +39,8 @@ export function splitArtistFromTitle(title: string, uploader: string): { artist:
 	const left = parts[0]!.trim();
 	const right = parts.slice(1).join(' - ').trim();
 	if (!left || !right) return { artist: uploader, title };
+	const synth = (part: string) => namesVoiceSynth(part.replace(UPLOAD_LABEL, ' ').trim());
+	if (synth(right) && !synth(left)) return { artist: uploader, title: left };
 	return { artist: left, title: right };
 }
 

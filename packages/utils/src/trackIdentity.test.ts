@@ -47,6 +47,15 @@ describe('trackIdentity', () => {
 		expect(id.title).toBe('lemon');
 		expect(id.recordingKey).toBe('rec:米津玄師|lemon');
 	});
+	it('reads "song - voice synth" as the uploader\'s song', () => {
+		const id = trackIdentity({ title: 'イガク - 重音テト (Official MV)', author: '原口沙輔', sourceName: 'youtube' });
+		expect(id.recordingKey).toBe('rec:原口沙輔|イガク');
+		expect(displayMetadata({ title: 'イガク - Kasane Teto', author: '原口沙輔', sourceName: 'youtube' })).toEqual({
+			title: 'イガク',
+			artist: '原口沙輔'
+		});
+		expect(trackIdentity({ title: 'LISA - FLOWER', author: 'x', sourceName: 'youtube' }).recordingKey).toBe('rec:lisa|flower');
+	});
 	it('does not split catalog titles', () => {
 		const id = trackIdentity({ title: 'Song - Remastered 2011', author: 'Band', sourceName: 'spotify' });
 		expect(id.title).toBe('song remastered 2011');

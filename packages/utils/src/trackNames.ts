@@ -23,7 +23,8 @@ import {
 	TIE_TEXT,
 	VERSION,
 	VERSION_BY,
-	VOICE_SYNTH
+	VOICE_SYNTH,
+	namesVoiceSynth
 } from './trackNamesLexicon.ts';
 
 export interface VideoTrack {
@@ -437,6 +438,7 @@ class Splitter {
 		if (this.nightcore) return 1.5;
 		if (this.parsed.cover && this.parsed.performer) return 1.9;
 		if (this.namedInSoundtrack(left)) return 1.9;
+		if (namesVoiceSynth(this.read(right)) && !namesVoiceSynth(this.read(left))) return 1.9;
 		const capitals = (text: string) => /^[A-Z][A-Z0-9.&'’]*(?:\s+[A-Z0-9][A-Z0-9.&'’]*)+/u.test(text);
 		return tight && capitals(right) && !/\p{Script=Latin}/u.test(left) ? 1.5 : 0;
 	}
