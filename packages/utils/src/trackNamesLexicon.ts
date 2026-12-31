@@ -176,6 +176,9 @@ export const CHANNEL_SUFFIX =
 /** 노래를 부른 사람이 아니라 음성 합성 프로그램이라, 만든 사람을 가수로 보여줘요. */
 export const VOICE_SYNTH =
 	/^(?:[\s\p{P}\p{S}xX]|初音ミク|重音テト|鏡音(?:リン|レン)|巡音ルカ|可不|星界|裏命|狐子|羽累|音街ウナ|神威がくぽ|がくぽ|東北きりたん|小春六花|知声|ずんだもん|歌愛ユキ|結月ゆかり|紲星あかり|足立レイ|ナースロボ_?タイプt|v\s*flower|flower|gumi|kaito|meiko|ia|kafu|hatsune\s*miku|kasane\s*teto|miku|teto|하츠네\s*미쿠|미쿠|카사네\s*테토|테토|카후|오토마치\s*우나|sv2?|ai)+$/iu;
+/** flower, ai처럼 곡명으로도 쓰는 영문 이름은 빼고 봐요. */
+export const namesVoiceSynth = (name: string): boolean =>
+	VOICE_SYNTH.test(name) && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|hatsune|kasane/iu.test(name);
 export const FIRST_TAKE_TAIL = /\s*[-–(（]\s*from\s+the\s+first\s+take\s*[)）]?\s*$/iu;
 export const RELEASE = /\s+(?:\d+(?:st|nd|rd|th)|debut|new|digital)\s+(?:mini\s*|full\s*)?(?:single|album|ep)\s*$/iu;
 export const NIGHTCORE = /nightcore/iu;
