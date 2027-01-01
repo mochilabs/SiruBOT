@@ -37,6 +37,9 @@ jobs:
  
       - name: Install dependencies
         run: yarn install --immutable
+
+      - name: Audit production dependencies
+        run: yarn npm audit --all --environment production
  
       - name: Run prettier
         run: yarn lint
