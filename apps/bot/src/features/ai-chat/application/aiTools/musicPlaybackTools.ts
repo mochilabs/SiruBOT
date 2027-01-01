@@ -1,4 +1,5 @@
 import { REPEAT_MODES } from '@sirubot/utils/guildSettingsContract';
+import { isPublicHttpUrl } from '@sirubot/utils/publicHost';
 import { assertSafeMusicQuery, type CustomPlayer } from '../../../music/index.ts';
 import type { AiToolDeps } from './deps.ts';
 import { musicActor, withAppError } from './musicControlBridge.ts';
@@ -39,6 +40,9 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 
 			const result = await withAppError(() => {
 				assertSafeMusicQuery(query);
+				if (/^https?:\/\//i.test(query) && !isPublicHttpUrl(query)) {
+					throw new Error('내부 주소나 허용되지 않는 URL 형식은 재생할 수 없어요.');
+				}
 				return deps
 					.getMusicPlay()
 					.play(

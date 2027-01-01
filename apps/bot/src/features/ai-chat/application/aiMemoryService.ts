@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from '@sirubot/prisma';
+import { advisoryXactLock } from '@sirubot/utils/advisoryLock';
 import { UserMemoryStore, type UserMemoryData, type UserMemoryDb, type UserMemoryPatch } from '@sirubot/utils/privateData';
 import {
 	MEMORY_CATEGORIES,
@@ -185,7 +186,8 @@ export class AiMemoryService {
 	 */
 	private async mutate<T>(userId: string, change: (row: UserMemoryData | null) => { patch: UserMemoryPatch | null; result: T }): Promise<T> {
 		return this.deps.db.$transaction(async (tx) => {
-			await tx.$queryRaw`SELECT 1 FROM "UserMemory" WHERE "userId" = ${userId} FOR UPDATE`;
+			// A row lock misses new users (0 rows locked), so serialize on an advisory lock first.
+			await advisoryXactLock(tx, `ai-memory:${userId}`);
 			const row = await userMemoryStore.read(asStoreDb(tx), userId);
 			if (row?.unreadable) {
 				this.deps.logger.error(`[aiMemory] 기억을 복호하지 못해 쓰기를 거부했어요. DATA_ENCRYPTION_KEY를 확인해 주세요 (user ${userId})`);

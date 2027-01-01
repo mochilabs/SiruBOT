@@ -203,7 +203,7 @@ export function communitySection(settings: FeatureSettings): DebugSection {
 	const names = customCommands.map(({ name, method }) => `${name} (${method})`);
 	return {
 		스타보드: starboard
-			? `채널 ${starboard.channelId ?? '없음'}, ${starboard.emoji} ${starboard.threshold}개부터, 내 반응 제외 ${onOff(starboard.excludeSelf)}, 연령 제한 채널 제외 ${onOff(starboard.excludeNsfw)}, 뺀 채널 ${starboard.ignoredChannelIds.length}개`
+			? `채널 ${starboard.channelId ?? '없음'}, ${starboard.emoji} ${starboard.threshold}개부터, 내 반응 제외 ${onOff(starboard.excludeSelf)}, 뺀 채널 ${starboard.ignoredChannelIds.length}개`
 			: null,
 		'생일 축하': birthday ? `${greeting(birthday.config)}, ${birthday.sendTime}, 역할 ${birthday.roleId ?? '없음'}` : null,
 		'마지막 생일 축하': birthday?.lastCelebratedOn ?? null,

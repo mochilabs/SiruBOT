@@ -266,6 +266,18 @@ describe('runCustomCommandSpec — 인수 치환', () => {
 		await runCustomCommandSpec(spec([{ type: 'send_message', text: '{argv9}!' }]), h.ctx);
 		expect(h.sent[0]!.content).toBe('!');
 	});
+
+	it('rejects empty messages and messages exceeding 2000 chars after substitution', async () => {
+		const empty = fakeHarness({ args: [''] });
+		const emptyResult = await runCustomCommandSpec(spec([{ type: 'send_message', text: '{argv0}' }]), empty.ctx);
+		expect(emptyResult).toMatchObject({ kind: 'action_failed', reason: expect.stringContaining('비어 있어요') });
+		expect(empty.sent).toEqual([]);
+
+		const tooLong = fakeHarness({ args: ['x'.repeat(2005)] });
+		const longResult = await runCustomCommandSpec(spec([{ type: 'send_message', text: '{argv0}' }]), tooLong.ctx);
+		expect(longResult).toMatchObject({ kind: 'action_failed', reason: expect.stringContaining('2000자') });
+		expect(tooLong.sent).toEqual([]);
+	});
 });
 
 describe('runCustomCommandSpec — CV2 디자인', () => {

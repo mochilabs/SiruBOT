@@ -175,6 +175,7 @@ export class TempVoiceService implements Stoppable {
 				.slice(0, 100) || undefined;
 		const settings = await this.deps.settings.getJtcSettings(guildId);
 		let marker = settings.markerChannelId ? await guild.channels.fetch(settings.markerChannelId).catch(() => null) : null;
+		let createdMarker = false;
 
 		if (marker && marker.isVoiceBased()) {
 			if (marker.parentId !== categoryId) await marker.setParent(categoryId);
@@ -185,9 +186,15 @@ export class TempVoiceService implements Stoppable {
 				type: ChannelType.GuildVoice,
 				parent: categoryId
 			});
+			createdMarker = true;
 		}
 
-		await this.deps.settings.setJtcCategory(guildId, categoryId, marker.id);
+		try {
+			await this.deps.settings.setJtcCategory(guildId, categoryId, marker.id);
+		} catch (error) {
+			if (createdMarker) await marker.delete('임시 음성 마커 설정 저장 실패').catch(() => undefined);
+			throw error;
+		}
 		return marker.id;
 	}
 
@@ -224,8 +231,15 @@ export class TempVoiceService implements Stoppable {
 		const successor = successors.first();
 		if (!successor) return;
 
-		await channel.permissionOverwrites.delete(member.id).catch(() => null);
-		await channel.permissionOverwrites.edit(successor.id, { ManageChannels: true, MoveMembers: true }).catch(() => null);
+		try {
+			await channel.permissionOverwrites.edit(successor.id, { ManageChannels: true, MoveMembers: true });
+		} catch (error) {
+			this.deps.logger.warn(`[tempVoice] failed to transfer ownership overwrite in ${channelId} to ${successor.id}: ${error}`);
+			return;
+		}
+		await channel.permissionOverwrites.delete(member.id).catch((error) => {
+			this.deps.logger.warn(`[tempVoice] failed to remove previous owner overwrite in ${channelId}: ${error}`);
+		});
 		room.ownerId = successor.id;
 		await this.persistRoom(room.guildId, channelId, successor.id);
 	}

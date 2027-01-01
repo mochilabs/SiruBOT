@@ -1,12 +1,23 @@
 import { createContainer, emoji } from '@sirubot/utils';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type ContainerBuilder } from 'discord.js';
+import {
+	ActionRowBuilder,
+	ButtonBuilder,
+	ButtonStyle,
+	CollapsibleBuilder,
+	CollapsibleItemBuilder,
+	StringSelectMenuBuilder,
+	TextDisplayBuilder,
+	type ContainerBuilder
+} from 'discord.js';
 import { dashboardButton } from '../../lib/dashboardLink.ts';
 import { helpId, type HelpTarget } from '../customIds.ts';
 import { changedCommandsButton, HELP_CHANGED_NOTICE } from '../help/commandMigrationGuide.ts';
 import {
 	HELP_BUTTONS,
 	HELP_SECTIONS,
+	helpSectionCommandLines,
 	helpSectionLines,
+	helpSectionNote,
 	helpSectionTitle,
 	mention,
 	visibleHelpButtons,
@@ -19,8 +30,50 @@ export const HELP_MENU_PRIVACY = 'privacy';
 export const HELP_MENU_INFO = 'info';
 
 const HOME_BUTTONS = ['song-search', 'player'] as const satisfies readonly HelpTarget[];
+const COLLAPSIBLE_MAX_ITEMS = 10;
+const COLLAPSIBLE_PLAIN_MAX_CHARS = 100;
 
 export const helpHomeButton = () => new ButtonBuilder().setCustomId(helpId.encode('home')).setLabel('도움말로').setStyle(ButtonStyle.Secondary);
+
+function plainTextClamp(text: string, max = COLLAPSIBLE_PLAIN_MAX_CHARS): string {
+	return text
+		.replace(/<a?:\w+:\d+>/gu, '')
+		.replace(/[*_`~#]/gu, '')
+		.replace(/\s+/gu, ' ')
+		.trim()
+		.slice(0, max);
+}
+
+function helpHomeAccordion(ctx: HelpContext): CollapsibleBuilder | null {
+	const sections = visibleHelpSections(ctx).slice(0, COLLAPSIBLE_MAX_ITEMS);
+	if (sections.length === 0) return null;
+	const items: CollapsibleItemBuilder[] = [];
+	for (const id of sections) {
+		const lines = helpSectionLines(id, ctx);
+		if (lines.length === 0) continue;
+		const title = plainTextClamp(helpSectionTitle(id, ctx));
+		if (!title) continue;
+		const commandCount = helpSectionCommandLines(id, ctx).length;
+		const description = commandCount > 0 ? plainTextClamp(`명령 안내 ${commandCount}개`) : '';
+		const item = new CollapsibleItemBuilder()
+			.setLabel(title)
+			.setExpanded(false)
+			.addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n').slice(0, 2000)));
+		if (description) item.setDescription(description);
+		items.push(item);
+	}
+	return items.length > 0 ? new CollapsibleBuilder().addItems(items) : null;
+}
+
+function helpNoteAccordion(note: string): CollapsibleBuilder {
+	return new CollapsibleBuilder().addItems(
+		new CollapsibleItemBuilder()
+			.setLabel('추가 안내')
+			.setDescription('우클릭 메뉴와 설정 팁')
+			.setExpanded(false)
+			.addTextDisplayComponents(new TextDisplayBuilder().setContent(note.slice(0, 2000)))
+	);
+}
 
 function helpMenu(page: HelpPage, ctx: HelpContext): ActionRowBuilder<StringSelectMenuBuilder> {
 	const select = new StringSelectMenuBuilder().setCustomId(helpId.encode('category')).setPlaceholder('하고 싶은 일을 골라요');
@@ -65,10 +118,16 @@ export function helpView(page: HelpPage, ctx: HelpContext): ContainerBuilder {
 	const lines =
 		page === 'home'
 			? [`### ${emoji('music_note')} 안녕하세요, 시루예요!`, ...homeLines(ctx)]
-			: [`### ${emoji(HELP_SECTIONS[page].icon)} ${helpSectionTitle(page, ctx)}`, ...helpSectionLines(page, ctx)];
-	const view = createContainer()
-		.addTextDisplayComponents((text) => text.setContent(lines.join('\n')))
-		.addActionRowComponents(helpMenu(page, ctx));
+			: [`### ${emoji(HELP_SECTIONS[page].icon)} ${helpSectionTitle(page, ctx)}`, ...helpSectionCommandLines(page, ctx)];
+	const view = createContainer().addTextDisplayComponents((text) => text.setContent(lines.join('\n')));
+	if (page === 'home') {
+		const accordion = helpHomeAccordion(ctx);
+		if (accordion) view.addCollapsibleComponents(accordion);
+	} else {
+		const note = helpSectionNote(page, ctx);
+		if (note) view.addCollapsibleComponents(helpNoteAccordion(note));
+	}
+	view.addActionRowComponents(helpMenu(page, ctx));
 	const buttons = helpButtons(page, ctx);
 	return buttons.length > 0 ? view.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)) : view;
 }

@@ -7,6 +7,7 @@ import {
 	type MessageEditOptions,
 	type Role
 } from 'discord.js';
+import { MemoryCache } from '@sirubot/utils';
 import { rolePanelEmojiKey, validateReactionButtons } from '@sirubot/utils/rolePanel';
 import type { PrismaClient, RolePanel, RolePanelButton } from '@sirubot/prisma';
 import { AppError } from '../../../lib/appError.ts';
@@ -31,7 +32,10 @@ export interface RolePanelServiceDeps {
 
 export class RolePanelService {
 	private static readonly SELF_REMOVED_TTL_MS = 60_000;
-	private readonly reactionPanelCache = new Map<string, { expiresAt: number; panel: PanelWithButtons | null }>();
+	private readonly reactionPanelCache = new MemoryCache<string, PanelWithButtons | null>({
+		ttl: REACTION_PANEL_CACHE_TTL_MS,
+		maxSize: REACTION_PANEL_CACHE_MAX
+	});
 	/** Serializes reaction add/remove handling per (guild, user). */
 	private readonly reactionQueues = new Map<string, Promise<void>>();
 	/** Reactions the bot removed itself, so the matching revoke event is not treated as a user action. */
@@ -44,16 +48,14 @@ export class RolePanelService {
 	}
 
 	public async findReactionPanel(guildId: string, messageId: string): Promise<PanelWithButtons | null> {
-		const now = Date.now();
 		const hit = this.reactionPanelCache.get(messageId);
-		if (hit && hit.expiresAt > now) return hit.panel?.guildId === guildId ? hit.panel : null;
+		if (hit !== undefined) return hit?.guildId === guildId ? hit : null;
 
 		const panel = await this.db.rolePanel.findFirst({
 			where: { guildId, messageId, mode: 'reaction' },
 			include: { buttons: { orderBy: { position: 'asc' } } }
 		});
-		if (this.reactionPanelCache.size >= REACTION_PANEL_CACHE_MAX) this.reactionPanelCache.clear();
-		this.reactionPanelCache.set(messageId, { expiresAt: now + REACTION_PANEL_CACHE_TTL_MS, panel });
+		this.reactionPanelCache.set(messageId, panel);
 		return panel;
 	}
 
@@ -130,8 +132,11 @@ export class RolePanelService {
 			const existing: Message | null = await posted.messages.fetch(panel.messageId).catch(() => null);
 			if (!existing) return null;
 			await existing.edit(this.deps.messages.panel(panel, panel.buttons));
-			await this.syncReactions(existing, panel.mode === 'reaction' ? panel.buttons : []);
-			this.invalidateReactionPanel(existing.id);
+			try {
+				await this.syncReactions(existing, panel.mode === 'reaction' ? panel.buttons : []);
+			} finally {
+				this.invalidateReactionPanel(existing.id);
+			}
 			return { messageId: existing.id, channelId: posted.id };
 		}
 

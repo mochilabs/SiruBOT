@@ -48,13 +48,15 @@ describe('TicketService 채널 정리 예약', () => {
 		});
 		expect(first).not.toHaveBeenCalled();
 		expect(second).toHaveBeenCalledTimes(1);
-		expect(vi.getTimerCount()).toBe(0);
+		// Only the stop() shutdown timeout timer remains while inFlight finishes.
+		expect(vi.getTimerCount()).toBe(1);
 		await Promise.resolve();
 		expect(stopped).toBe(false);
 
 		releaseInFlight();
 		await stopPromise;
 		expect(stopped).toBe(true);
+		expect(vi.getTimerCount()).toBe(0);
 
 		await vi.advanceTimersByTimeAsync(10_000);
 		expect(second).toHaveBeenCalledTimes(1);
@@ -80,7 +82,7 @@ describe('TicketService 참여자 제외 가드', () => {
 			channels: { cache: new Map([['c1', channel]]) }
 		};
 		const db = {
-			ticket: { findUnique: vi.fn(async () => ({ status: 'open', ownerId: 'owner-1' })) },
+			ticket: { findUnique: vi.fn(async () => ({ guildId: 'g1', status: 'open', ownerId: 'owner-1' })) },
 			ticketConfig: { findUnique: vi.fn(async () => ({ supportRoleIds: [] })) }
 		};
 		const operator = { id: 'owner-1', permissions: { has: () => false }, roles: { cache: new Map() } };
@@ -250,5 +252,77 @@ describe('TicketService 마감과 대화 기록', () => {
 		await close();
 		expect(uploadObject).not.toHaveBeenCalled();
 		expect(channel.delete).toHaveBeenCalledOnce();
+	});
+
+	it('다른 서버의 티켓은 닫을 수 없어요', async () => {
+		const { service, guild, member, db } = setup();
+		db.ticket.findUnique.mockResolvedValue({
+			id: 't-other',
+			guildId: 'other-guild',
+			channelId: 'c1',
+			ticketNumber: 1,
+			ownerId: 'owner-1',
+			status: 'open',
+			closedById: 'owner-1',
+			closeReason: null,
+			createdAt: new Date(0)
+		});
+		const result = await service.closeTicket(guild as never, 'c1', member as never);
+		expect(result.ok).toBe(false);
+		expect(db.ticket.updateMany).not.toHaveBeenCalled();
+	});
+
+	it('채널 캐시에 없어도 fetch 폴백으로 마감 아카이브를 진행해요', async () => {
+		const { service, guild, member, channel } = setup();
+		const fetchingGuild = {
+			...guild,
+			channels: { cache: new Map(), fetch: vi.fn(async () => channel) }
+		};
+		await service.closeTicket(fetchingGuild as never, 'c1', member as never);
+		await service.stop();
+		expect(fetchingGuild.channels.fetch).toHaveBeenCalledWith('c1');
+		expect(channel.delete).toHaveBeenCalledOnce();
+	});
+
+	it('stop()은 멈추지 않는 작업이 있어도 타임아웃 후 종료해요', async () => {
+		const service = makeService();
+		service.scheduleChannelDelete('stuck', () => new Promise<void>(() => undefined));
+		const stopPromise = service.stop();
+		await vi.advanceTimersByTimeAsync(15_000);
+		await stopPromise;
+	});
+
+	it('줄바꿈이 많은 문의 내용도 > 접두사 포함 2000자 안으로 잘라 전송해요', async () => {
+		const send = vi.fn(async () => undefined);
+		const channel = { id: 'c1', send };
+		const guild = {
+			id: 'g1',
+			roles: { everyone: { id: 'everyone' }, cache: new Map() },
+			client: { user: { id: 'bot-1' } },
+			channels: { create: vi.fn(async () => channel) }
+		};
+		const db = {
+			ticketConfig: {
+				findUnique: vi.fn(async () => ({
+					enabled: true,
+					maxOpenPerUser: 5,
+					supportRoleIds: [],
+					categoryId: null,
+					ticketCounter: 0
+				})),
+				update: vi.fn(async () => ({ ticketCounter: 1 }))
+			},
+			ticket: {
+				count: vi.fn(async () => 0),
+				create: vi.fn(async ({ data }: { data: object }) => ({ id: 't1', ...data }))
+			}
+		};
+		const service = makeService(db);
+		const member = { id: 'u1', permissions: { has: () => false }, roles: { cache: new Map() } };
+		const topic = Array.from({ length: 500 }, () => 'a').join('\n');
+		const result = await service.createTicket(guild as never, member as never, topic);
+		expect(result.ok).toBe(true);
+		const topicCall = send.mock.calls.at(-1) as unknown as [{ content: string }];
+		expect(topicCall[0].content.length).toBeLessThanOrEqual(2000);
 	});
 });

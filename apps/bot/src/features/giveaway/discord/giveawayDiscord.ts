@@ -40,6 +40,13 @@ export function createGiveawayDiscord(deps: GiveawayDiscordDeps): GiveawayDiscor
 			return message.id;
 		},
 
+		async deleteCard(channelId, messageId) {
+			const channel = await resolveGuildChannel(deps.getClient(), channelId);
+			if (!channel || !channel.isTextBased()) return;
+			const message = await channel.messages.fetch(messageId).catch(() => null);
+			await message?.delete().catch(() => undefined);
+		},
+
 		async updateCard(channelId, messageId, card) {
 			try {
 				const channel = await resolveGuildChannel(deps.getClient(), channelId);

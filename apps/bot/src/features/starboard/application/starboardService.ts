@@ -11,6 +11,7 @@ const SETTINGS_TTL_MS = 60_000;
 export interface StarboardMessageRef {
 	guildId: string;
 	channelId: string;
+	parentChannelId?: string | null;
 	messageId: string;
 }
 
@@ -111,6 +112,7 @@ export class StarboardService implements Stoppable {
 		if (!settings.channelId) return;
 		if (emoji && !starboardEmojiMatches(settings.emoji, emoji)) return;
 		if (ref.channelId === settings.channelId || settings.ignoredChannelIds.includes(ref.channelId)) return;
+		if (ref.parentChannelId && settings.ignoredChannelIds.includes(ref.parentChannelId)) return;
 		this.timers.set(ref.messageId, () => this.run(ref), STARBOARD_DEBOUNCE_MS);
 	}
 
@@ -177,16 +179,22 @@ export class StarboardService implements Stoppable {
 			if (!board || !isStarboardEligible(settings, source, board, stars)) return;
 			const starboardMessageId = await this.deps.discord.publish(settings.channelId, source, stars, settings.emoji);
 			if (!starboardMessageId) return;
-			await this.deps.db.starboardEntry.create({
-				data: {
-					sourceMessageId: ref.messageId,
-					guildId: ref.guildId,
-					sourceChannelId: ref.channelId,
-					starboardChannelId: settings.channelId,
-					starboardMessageId,
-					count: stars
-				}
-			});
+			try {
+				await this.deps.db.starboardEntry.create({
+					data: {
+						sourceMessageId: ref.messageId,
+						guildId: ref.guildId,
+						sourceChannelId: ref.channelId,
+						starboardChannelId: settings.channelId,
+						starboardMessageId,
+						count: stars
+					}
+				});
+			} catch (error) {
+				// Clean up the posted starboard message so a DB failure does not leave an orphan behind.
+				await this.deps.discord.remove(ref.guildId, settings.channelId, starboardMessageId).catch(() => undefined);
+				throw error;
+			}
 			this.deps.recordUsage?.(ref.guildId);
 		} finally {
 			this.running.delete(ref.messageId);

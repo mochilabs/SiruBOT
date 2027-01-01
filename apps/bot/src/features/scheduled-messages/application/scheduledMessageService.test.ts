@@ -40,6 +40,7 @@ function setup(
 ) {
 	const scheduledJob = {
 		findMany: vi.fn(async () => opts.active ?? []),
+		findUnique: vi.fn(async () => ({ id: 'j1' })),
 		findFirst: vi.fn(async () => (opts.pendingNext ? { id: 'next' } : null)),
 		create: vi.fn(async ({ data }: { data: object }) => ({ id: 'new', ...data })),
 		deleteMany: vi.fn(async () => ({ count: 1 }))
@@ -291,6 +292,18 @@ describe('list / remove / purgeGuild', () => {
 		expect(list[0]).toMatchObject({ seriesId: SERIES, status: 'pending', runAt: pending.runAt });
 	});
 
+	it('실행 중 삭제된 반복 예약은 다음 회차를 다시 만들지 않아요', async () => {
+		const { service, db } = setup();
+		db.scheduledJob.findUnique.mockResolvedValue(null as never);
+		await service.handle(
+			makeJob({
+				runAt: kst('2026-12-01T09:00:00'),
+				payload: { seriesId: SERIES, channelId: CHANNEL, content: '매일', recurrence: { type: 'daily', time: '09:00' } }
+			})
+		);
+		expect(db.scheduledJob.create).not.toHaveBeenCalled();
+	});
+
 	it('삭제는 길드·kind·예약 ID로만 지워요', async () => {
 		const { service, db } = setup();
 		expect(await service.remove(GUILD, SERIES)).toBe(true);
@@ -298,7 +311,7 @@ describe('list / remove / purgeGuild', () => {
 			where: {
 				guildId: GUILD,
 				kind: SCHEDULED_MESSAGE_KIND,
-				status: { in: ['pending', 'failed', 'done'] },
+				status: { in: ['pending', 'running', 'failed', 'done'] },
 				payload: { path: ['seriesId'], equals: SERIES }
 			}
 		});

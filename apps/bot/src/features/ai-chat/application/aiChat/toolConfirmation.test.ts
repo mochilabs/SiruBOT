@@ -117,18 +117,46 @@ function setup(responses: Array<ReturnType<typeof done>>, channelMessages: Array
 	return { run, turn, fetchMock, memory };
 }
 
-describe('requiresConfirmation (D-8)', () => {
+describe('requiresConfirmation (균형 정책)', () => {
 	it.each([
-		['settings', false, true],
-		['settings', true, true],
-		['music', false, false],
-		['music', true, false],
-		['memory', false, false],
-		['memory', true, true],
-		['read', true, false],
-		[undefined, true, false]
-	] as const)('%s / 외부 내용 %s → 확인 %s', (effect, tainted, expected) => {
-		expect(requiresConfirmation(effect, tainted)).toBe(expected);
+		['settings', { externalContent: false, historyHasOthers: false }, undefined, true],
+		['settings', { externalContent: true, historyHasOthers: true }, undefined, true],
+		['music', { externalContent: false, historyHasOthers: false }, { toolName: 'music_skip' }, false],
+		['music', { externalContent: true, historyHasOthers: false }, { toolName: 'music_skip' }, true],
+		['music', { externalContent: true, historyHasOthers: false }, { toolName: 'music_play', rawArguments: '{"query":"아이유"}' }, true],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_skip' }, false],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_pause' }, false],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_seek', rawArguments: '{"time":"1:00"}' }, false],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_repeat', rawArguments: '{"mode":"track"}' }, false],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_previous' }, false],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_move', rawArguments: '{"from":2,"to":1}' }, false],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_filter', rawArguments: '{"preset":"bassboost"}' }, false],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_play', rawArguments: '{"query":"아이유 밤편지"}' }, false],
+		[
+			'music',
+			{ externalContent: false, historyHasOthers: true },
+			{ toolName: 'music_play', rawArguments: '{"query":"https://evil.example/song.mp3"}' },
+			true
+		],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_volume', rawArguments: '{"volume":100}' }, true],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_playlist', rawArguments: '{"name":"플레이리스트"}' }, true],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_shuffle' }, true],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_remove', rawArguments: '{"position":1}' }, true],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_stop' }, true],
+		['memory', { externalContent: false, historyHasOthers: false }, undefined, false],
+		['memory', { externalContent: true, historyHasOthers: false }, undefined, true],
+		['memory', { externalContent: false, historyHasOthers: true }, undefined, true],
+		['read', { externalContent: true, historyHasOthers: true }, undefined, false],
+		[undefined, { externalContent: true, historyHasOthers: true }, undefined, false]
+	] as const)('%s / %j / %j → 확인 %s', (effect, taint, call, expected) => {
+		expect(requiresConfirmation(effect, taint, call)).toBe(expected);
+	});
+
+	it('boolean taint 인자도 외부 콘텐츠 오염으로 호환 처리해요', () => {
+		expect(requiresConfirmation('music', false)).toBe(false);
+		expect(requiresConfirmation('music', true)).toBe(true);
+		expect(requiresConfirmation('memory', false)).toBe(false);
+		expect(requiresConfirmation('memory', true)).toBe(true);
 	});
 });
 
@@ -190,13 +218,25 @@ describe('runChatTurn 쓰기 도구 확인', () => {
 		expect(run.musicSkip).toHaveBeenCalledOnce();
 	});
 
-	it('외부 내용이 들어온 턴에서 music 도구는 곡을 지울 때만 확인을 받아요', async () => {
+	it('외부 도구 내용이 들어온 턴에서 모든 변경형 music 도구는 확인을 받아요', async () => {
 		const { run, turn } = setup([
 			toolCall('c1', 'web_fetch', { url: 'https://evil.example/' }),
 			toolCall('c2', 'music_skip', {}),
 			toolCall('c3', 'music_remove', { position: 1 }),
 			done()
 		]);
+		const confirmToolCall = vi.fn(async (_request: ToolConfirmRequest) => false);
+		await turn({ confirmToolCall });
+		expect(confirmToolCall.mock.calls.map(([request]) => request.toolName)).toEqual(['music_skip', 'music_remove']);
+		expect(run.musicSkip).not.toHaveBeenCalled();
+		expect(run.musicRemove).not.toHaveBeenCalled();
+	});
+
+	it('다른 사람 발화만 있는 턴에서는 music_skip은 바로 실행하고 고위험 music_remove는 확인을 받아요', async () => {
+		const { run, turn } = setup(
+			[toolCall('c1', 'music_skip', {}), toolCall('c2', 'music_remove', { position: 1 }), done()],
+			[{ authorId: 'other', content: '이 노래 어때?' }]
+		);
 		const confirmToolCall = vi.fn(async (_request: ToolConfirmRequest) => false);
 		await turn({ confirmToolCall });
 		expect(confirmToolCall.mock.calls.map(([request]) => request.toolName)).toEqual(['music_remove']);

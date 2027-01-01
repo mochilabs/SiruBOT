@@ -10,7 +10,10 @@ const mocks = vi.hoisted(() => ({
 	messages: { panel: vi.fn(() => ({ view: true })) }
 }));
 
-vi.mock('@sirubot/utils', () => ({ emoji: (name: string) => `:${name}:` }));
+vi.mock('@sirubot/utils', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@sirubot/utils')>()),
+	emoji: (name: string) => `:${name}:`
+}));
 
 import { AppError } from '../../../lib/appError.ts';
 import { createRolePanelService } from './rolePanelService.ts';

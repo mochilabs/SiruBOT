@@ -40,6 +40,7 @@ export type GiveawayCardResult = 'ok' | 'gone' | 'failed';
 export interface GiveawayDiscordPort {
 	checkChannel(guildId: string, channelId: string): Promise<string | null>;
 	publish(channelId: string, card: GiveawayCardData): Promise<string>;
+	deleteCard?(channelId: string, messageId: string): Promise<void>;
 	updateCard(channelId: string, messageId: string, card: GiveawayCardData): Promise<GiveawayCardResult>;
 	announce(
 		channelId: string,
@@ -180,8 +181,9 @@ export class GiveawayService implements Stoppable {
 			return row.id;
 		});
 
+		let publishedMessageId: string | null = null;
 		try {
-			const messageId = await this.deps.discord.publish(
+			publishedMessageId = await this.deps.discord.publish(
 				input.channelId,
 				toCard(
 					{
@@ -198,9 +200,12 @@ export class GiveawayService implements Stoppable {
 					0
 				)
 			);
-			await this.deps.db.giveaway.update({ where: { id }, data: { messageId } });
+			await this.deps.db.giveaway.update({ where: { id }, data: { messageId: publishedMessageId } });
 		} catch (error) {
-			// 카드를 못 올렸으면 참여할 곳이 없으니 나눔과 마감 작업을 되돌려요
+			if (publishedMessageId) {
+				await this.deps.discord.deleteCard?.(input.channelId, publishedMessageId).catch(() => undefined);
+			}
+			// 카드를 못 올렸거나 messageId 저장이 실패했으면 나눔과 마감 작업을 되돌려요
 			await this.deps.db.scheduledJob
 				.deleteMany({ where: { kind: GIVEAWAY_KIND, status: 'pending', payload: giveawayPayload(id) } })
 				.catch(() => undefined);
@@ -316,6 +321,35 @@ export class GiveawayService implements Stoppable {
 	 * 추첨과 발표. 상태를 running → ended로 바꾸는 것이 한 번만 성공하도록 막아서 중복 추첨을 막고,
 	 * 발표(announcedAt)가 비어 있는 ended는 재시도에서 발표만 다시 해요.
 	 */
+	private async collectEligible(
+		guildId: string,
+		giveawayId: string,
+		requirements: ReturnType<typeof parseGiveawayRequirements>,
+		exclude: ReadonlySet<string> = new Set()
+	): Promise<{ eligible: string[]; entryCount: number }> {
+		const eligible: string[] = [];
+		let entryCount = 0;
+		let cursorUser: string | undefined;
+		for (;;) {
+			const batch = await this.deps.db.giveawayEntry.findMany({
+				where: { giveawayId },
+				select: { userId: true },
+				orderBy: { userId: 'asc' },
+				take: ENTRY_CHUNK,
+				...(cursorUser ? { cursor: { giveawayId_userId: { giveawayId, userId: cursorUser } }, skip: 1 } : {})
+			});
+			if (batch.length === 0) break;
+			entryCount += batch.length;
+			const candidates = batch.map((e) => e.userId).filter((id) => !exclude.has(id));
+			if (candidates.length > 0) {
+				eligible.push(...(await this.eligibleEntrants(guildId, candidates, requirements)));
+			}
+			cursorUser = batch[batch.length - 1]!.userId;
+			if (batch.length < ENTRY_CHUNK) break;
+		}
+		return { eligible, entryCount };
+	}
+
 	private async finalize(giveawayId: string, fromScheduler: boolean): Promise<void> {
 		if (this.finalizing.has(giveawayId)) {
 			if (fromScheduler) throw new Error('다른 경로에서 마감 처리 중이에요.');
@@ -330,30 +364,7 @@ export class GiveawayService implements Stoppable {
 
 			let current = row;
 			if (row.status === 'running') {
-				// Walk entries in userId order so a huge giveaway never loads every row (or every member) at once.
-				const eligible: string[] = [];
-				let entryCount = 0;
-				let cursorUser: string | undefined;
-				for (;;) {
-					const batch = await this.deps.db.giveawayEntry.findMany({
-						where: { giveawayId },
-						select: { userId: true },
-						orderBy: { userId: 'asc' },
-						take: ENTRY_CHUNK,
-						...(cursorUser ? { cursor: { giveawayId_userId: { giveawayId, userId: cursorUser } }, skip: 1 } : {})
-					});
-					if (batch.length === 0) break;
-					entryCount += batch.length;
-					eligible.push(
-						...(await this.eligibleEntrants(
-							row.guildId,
-							batch.map((e) => e.userId),
-							requirements
-						))
-					);
-					cursorUser = batch[batch.length - 1]!.userId;
-					if (batch.length < ENTRY_CHUNK) break;
-				}
+				const { eligible, entryCount } = await this.collectEligible(row.guildId, giveawayId, requirements);
 				const winnerIds = drawWinners(eligible, row.winnerCount, (max) => this.rng(max));
 				const { count } = await this.deps.db.giveaway.updateMany({
 					where: { id: giveawayId, status: 'running' },
@@ -440,22 +451,30 @@ export class GiveawayService implements Stoppable {
 		if (!row || row.guildId !== guildId) throw new AppError('not_found', '그 나눔을 찾을 수 없어요.', { ephemeral: true });
 		if (row.status !== 'ended') throw new AppError('conflict', '끝난 나눔에서만 다시 뽑을 수 있어요.', { ephemeral: true });
 		const requirements = parseGiveawayRequirements(row.requirements);
-		const entries = await this.deps.db.giveawayEntry.findMany({ where: { giveawayId }, select: { userId: true } });
 		const previous = new Set(row.winnerIds);
-		const pool = await this.eligibleEntrants(
-			guildId,
-			entries.map((e) => e.userId).filter((id) => !previous.has(id)),
-			requirements
-		);
-		const drawn = drawWinners(pool, count, (max) => this.rng(max));
+		const { eligible, entryCount } = await this.collectEligible(guildId, giveawayId, requirements, previous);
+		const drawn = drawWinners(eligible, count, (max) => this.rng(max));
 		if (drawn.length === 0) throw new AppError('conflict', '새로 뽑을 수 있는 참여자가 없어요.', { ephemeral: true });
 
-		const all = [...row.winnerIds, ...drawn];
-		await this.deps.db.giveaway.update({ where: { id: giveawayId }, data: { winnerIds: all } });
-		const card = toCard({ ...row, winnerIds: all }, requirements?.conditions ?? [], row.entryCount ?? entries.length);
+		const all = await this.deps.db.$transaction(async (tx) => {
+			await advisoryXactLock(tx, `${GIVEAWAY_KIND}:reroll:${giveawayId}`);
+			const fresh = await tx.giveaway.findUnique({ where: { id: giveawayId } });
+			if (!fresh || fresh.status !== 'ended') {
+				throw new AppError('conflict', '끝난 나눔에서만 다시 뽑을 수 있어요.', { ephemeral: true });
+			}
+			const freshPrevious = new Set(fresh.winnerIds);
+			const nextDrawn = drawn.filter((id) => !freshPrevious.has(id));
+			if (nextDrawn.length === 0) {
+				throw new AppError('conflict', '다른 경로에서 이미 같은 당첨자를 뽑았어요. 잠시 후 다시 시도해 주세요.', { ephemeral: true });
+			}
+			const merged = [...fresh.winnerIds, ...nextDrawn];
+			await tx.giveaway.update({ where: { id: giveawayId }, data: { winnerIds: merged } });
+			return { merged, nextDrawn };
+		});
+		const card = toCard({ ...row, winnerIds: all.merged }, requirements?.conditions ?? [], row.entryCount ?? entryCount);
 		if (row.messageId) await this.deps.discord.updateCard(row.channelId, row.messageId, card).catch(() => undefined);
-		await this.deps.discord.announce(row.channelId, row.messageId, card, 'reroll', drawn);
-		return { winnerIds: drawn };
+		await this.deps.discord.announce(row.channelId, row.messageId, card, 'reroll', all.nextDrawn);
+		return { winnerIds: all.nextDrawn };
 	}
 
 	public async find(guildId: string, giveawayId: string): Promise<GiveawayDetail | null> {

@@ -1,3 +1,4 @@
+import { ComponentType, type APICollapsibleComponent } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 import { customCommandDesignView, customCommandListView } from './customCommand.ts';
 
@@ -10,6 +11,40 @@ describe('customCommandDesignView', () => {
 		const json = JSON.stringify(container.toJSON());
 		expect(json).toContain('## 공지 시루');
 		expect(json).not.toContain('{argv0}');
+	});
+
+	it('collapsible 블록을 CollapsibleBuilder로 렌더링하고 Discord 길이·개수 제한을 지켜요', () => {
+		const container = customCommandDesignView(
+			{
+				accentColor: 'blue',
+				items: [
+					{
+						kind: 'collapsible',
+						items: [
+							{ title: '제목 {argv0}', description: '설명 {argv0}', content: '본문 {argv0}' },
+							{ title: ' ', description: '', content: ' ' },
+							...Array.from({ length: 12 }, (_, idx) => ({ title: `항목${idx}-${'가'.repeat(120)}`, content: `내용 ${idx}` }))
+						]
+					}
+				]
+			},
+			(text) => text.replaceAll('{argv0}', '시루')
+		);
+		const json = container.toJSON();
+		const collapsible = json.components.find((c) => c.type === ComponentType.Collapsible) as APICollapsibleComponent;
+		expect(collapsible).toBeDefined();
+		expect(collapsible.items).toHaveLength(10);
+		expect(collapsible.items[0]).toMatchObject({
+			label: '제목 시루',
+			description: '설명 시루',
+			components: [{ type: ComponentType.TextDisplay, content: '본문 시루' }]
+		});
+		expect(collapsible.items[1]).toMatchObject({
+			label: '항목',
+			components: [{ type: ComponentType.TextDisplay, content: '(내용 없음)' }]
+		});
+		expect(collapsible.items[1]!.description).toBeUndefined();
+		expect(collapsible.items[2]!.label.length).toBeLessThanOrEqual(100);
 	});
 });
 

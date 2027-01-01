@@ -88,16 +88,32 @@ export class BirthdayService {
 
 	public async reconcile(guildIds: readonly string[]): Promise<number> {
 		if (guildIds.length === 0) return 0;
-		const rows = await this.deps.db.birthdaySettings.findMany({
-			where: { guildId: { in: [...guildIds] } },
-			select: { guildId: true, config: true, sendTime: true }
-		});
-		const enabled = rows.filter((row) => validateGreetingConfig(row.config)?.enabled);
-		if (enabled.length === 0) return 0;
+		const [rows, pendingGrants] = await Promise.all([
+			this.deps.db.birthdaySettings.findMany({
+				where: { guildId: { in: [...guildIds] } },
+				select: { guildId: true, config: true, sendTime: true }
+			}),
+			this.deps.db.birthdayRoleGrant.findMany({
+				where: { guildId: { in: [...guildIds] } },
+				select: { guildId: true },
+				distinct: ['guildId']
+			})
+		]);
+		const targets = new Map<string, string>();
+		for (const row of rows) {
+			if (validateGreetingConfig(row.config)?.enabled) targets.set(row.guildId, row.sendTime);
+		}
+		for (const grant of pendingGrants) {
+			if (!targets.has(grant.guildId)) {
+				const setting = rows.find((row) => row.guildId === grant.guildId);
+				targets.set(grant.guildId, setting?.sendTime ?? '00:00');
+			}
+		}
+		if (targets.size === 0) return 0;
 
 		const existing = await this.deps.db.scheduledJob.findMany({
 			where: {
-				guildId: { in: enabled.map((row) => row.guildId) },
+				guildId: { in: [...targets.keys()] },
 				kind: BIRTHDAY_DAILY_KIND,
 				status: { in: [...ACTIVE_STATUSES] }
 			},
@@ -106,9 +122,9 @@ export class BirthdayService {
 		const scheduled = new Set(existing.map((row) => row.guildId));
 
 		let created = 0;
-		for (const row of enabled) {
-			if (scheduled.has(row.guildId)) continue;
-			if (await this.ensureScheduled(row.guildId, row.sendTime)) created++;
+		for (const [guildId, sendTime] of targets) {
+			if (scheduled.has(guildId)) continue;
+			if (await this.ensureScheduled(guildId, sendTime)) created++;
 		}
 		return created;
 	}
@@ -126,7 +142,17 @@ export class BirthdayService {
 
 		const settings = await this.deps.db.birthdaySettings.findUnique({ where: { guildId } });
 		const card = settings ? validateGreetingConfig(settings.config) : null;
-		if (!settings || !card?.enabled) return;
+		if (!settings || !card?.enabled) {
+			// Keep the daily job alive until all previously granted birthday roles are revoked.
+			const remaining = await this.deps.db.birthdayRoleGrant.count({ where: { guildId } });
+			if (remaining > 0) {
+				await this.ensureScheduled(guildId, settings?.sendTime ?? '00:00', {
+					excludeJobId: job.id,
+					runAt: nextDailyRun(job.runAt, now, settings?.sendTime ?? '00:00')
+				});
+			}
+			return;
+		}
 
 		// 다음 회차를 먼저 예약해요 — 아래에서 실패해도 매일 도는 고리가 끊기지 않아요
 		await this.ensureScheduled(guildId, settings.sendTime, {

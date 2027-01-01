@@ -9,6 +9,8 @@ import type { AppLogger } from '../../../lib/appLogger.ts';
 import { deletePostedMessage, resolvePanelChannel } from '../../../lib/panelChannel.ts';
 
 const CHANNEL_DELETE_DELAY_MS = 5000;
+const STOP_TIMEOUT_MS = 15_000;
+const DISCORD_MESSAGE_MAX_CHARS = 2000;
 const INTERRUPTED_CLOSE_WINDOW_MS = 24 * 60 * 60_000;
 
 export const TOPIC_MAX_CHARS = 1000;
@@ -76,7 +78,26 @@ export class TicketService implements Stoppable {
 		this.pendingChannelDeletes.clear();
 		for (const entry of pending) clearTimeout(entry.timer);
 		for (const entry of pending) void this.track(entry.run);
-		while (this.inFlight.size > 0) await Promise.all(this.inFlight);
+		const deadline = Date.now() + STOP_TIMEOUT_MS;
+		while (this.inFlight.size > 0) {
+			const remaining = deadline - Date.now();
+			if (remaining <= 0) {
+				this.deps.logger.warn(`[ticket] stop() timed out with ${this.inFlight.size} task(s) still running`);
+				break;
+			}
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			const timedOut = await Promise.race([
+				Promise.all(this.inFlight).then(() => false),
+				new Promise<boolean>((resolve) => {
+					timer = setTimeout(() => resolve(true), remaining);
+				})
+			]);
+			if (timer) clearTimeout(timer);
+			if (timedOut) {
+				this.deps.logger.warn(`[ticket] stop() timed out with ${this.inFlight.size} task(s) still running`);
+				break;
+			}
+		}
 	}
 
 	public getConfig(guildId: string) {
@@ -254,13 +275,15 @@ export class TicketService implements Stoppable {
 
 		const topicText = topic?.trim();
 		if (topicText) {
+			const header = '**문의 내용**\n';
 			const quoted = topicText
 				.slice(0, TOPIC_MAX_CHARS)
 				.split('\n')
 				.map((line) => `> ${line}`)
-				.join('\n');
+				.join('\n')
+				.slice(0, DISCORD_MESSAGE_MAX_CHARS - header.length);
 			await channel
-				.send({ content: `**문의 내용**\n${quoted}`, allowedMentions: { parse: [] } })
+				.send({ content: `${header}${quoted}`, allowedMentions: { parse: [] } })
 				.catch((err) => this.deps.logger.warn(`[ticket] Failed to send topic in channel ${channel.id}: ${err}`));
 		}
 
@@ -316,7 +339,7 @@ export class TicketService implements Stoppable {
 			where: { channelId }
 		});
 
-		if (!ticket || ticket.status !== 'open') {
+		if (!ticket || ticket.guildId !== guild.id || ticket.status !== 'open') {
 			return { ok: false, reason: '진행 중인 티켓 채널이 아니에요.' };
 		}
 
@@ -341,7 +364,7 @@ export class TicketService implements Stoppable {
 		if (closed.count !== 1) return { ok: false, reason: '진행 중인 티켓 채널이 아니에요.' };
 		const updatedTicket = await this.db.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
 
-		const channel = guild.channels.cache.get(channelId);
+		const channel = guild.channels.cache.get(channelId) ?? (await guild.channels.fetch(channelId).catch(() => null));
 		if (channel?.isTextBased()) {
 			// Reading a long channel takes minutes under Discord's rate limit, so the caller does not wait for it.
 			this.startArchive(guild, channel as TextChannel, updatedTicket);
@@ -451,7 +474,7 @@ export class TicketService implements Stoppable {
 			where: { channelId }
 		});
 
-		if (!ticket || ticket.status !== 'open') {
+		if (!ticket || ticket.guildId !== guild.id || ticket.status !== 'open') {
 			return { ok: false, reason: '진행 중인 티켓 채널이 아니에요.' };
 		}
 
@@ -494,7 +517,7 @@ export class TicketService implements Stoppable {
 			where: { channelId }
 		});
 
-		if (!ticket || ticket.status !== 'open') {
+		if (!ticket || ticket.guildId !== guild.id || ticket.status !== 'open') {
 			return { ok: false, reason: '진행 중인 티켓 채널이 아니에요.' };
 		}
 

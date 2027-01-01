@@ -139,8 +139,9 @@ export async function runChatTurn(
 	let answer = '';
 	const memoryChanges = new Set<string>();
 	let forceNoTools = false;
-	// 요청자가 쓰지 않은 내용(다른 사람의 글, 웹)이 대화에 들어왔는지 — 한 번 켜지면 턴이 끝날 때까지 유지돼요
-	let externalContentSeen = recentMessages?.fromOthers === true || historyHasOthers(history, userId);
+	// 외부 도구 결과와 채널 내 타인 발화를 구분해 오염 수준을 추적해요 — 한 번 켜지면 턴이 끝날 때까지 유지돼요
+	const historyTainted = recentMessages?.fromOthers === true || historyHasOthers(history, userId);
+	let externalContentTainted = false;
 	const knownUrls = new Set(urlsInText(options.prompt));
 	for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
 		throwIfCancelled();
@@ -168,16 +169,21 @@ export async function runChatTurn(
 		for (const toolCall of result.toolCalls) {
 			throwIfCancelled();
 			const effect = deps.tools.getEffect(toolCall.name);
+			const tainted = externalContentTainted || historyTainted;
 			if (
-				requiresConfirmation(effect, externalContentSeen) ||
-				deps.tools.needsConfirm(toolCall.name, toolCall.arguments, { knownUrls, tainted: externalContentSeen })
+				requiresConfirmation(
+					effect,
+					{ externalContent: externalContentTainted, historyHasOthers: historyTainted },
+					{ toolName: toolCall.name, rawArguments: toolCall.arguments }
+				) ||
+				deps.tools.needsConfirm(toolCall.name, toolCall.arguments, { knownUrls, tainted })
 			) {
 				// 확인을 받기 전에는 도구를 실행하지 않아요. 확인 수단이 없거나 실패해도 거절로 봐요 (fail-closed).
 				const approved = await askConfirmation(deps, options.confirmToolCall, {
 					toolName: toolCall.name,
 					effect: effect!,
 					summary: deps.tools.describeCall(toolCall.name, toolCall.arguments),
-					tainted: externalContentSeen
+					tainted
 				});
 				throwIfCancelled();
 				if (!approved) {
@@ -187,7 +193,7 @@ export async function runChatTurn(
 			}
 			await options.onStatus?.(deps.tools.getStatus(toolCall.name, toolCall.arguments));
 			// 외부 내용은 결과가 대화에 들어가기 전에 표시해요 — 실패 결과에도 외부 문구가 섞일 수 있어서 성공 여부와 상관없어요
-			if (deps.tools.returnsExternalContent(toolCall.name)) externalContentSeen = true;
+			if (deps.tools.returnsExternalContent(toolCall.name)) externalContentTainted = true;
 			const output = await deps.tools.execute(toolCall.name, toolCall.arguments, options.toolContext);
 			if (toolCall.name === 'web_search') for (const url of urlsInSearchOutput(output)) knownUrls.add(url);
 			if (toolCall.name.startsWith('memory_') && isOkOutput(output)) memoryChanges.add(toolCall.name);
@@ -234,7 +240,10 @@ export async function runChatTurn(
 	// 잊어 달라고 한 턴에는 지울 내용이 그대로 적혀 있어서 단기 기억에 남기지 않아요
 	if (hasPrompt && !memoryChanges.has('memory_forget')) {
 		turnStored = await deps.memory
-			.pushTurn(userId, channelId, options.prompt, answer, { tainted: externalContentSeen, hadMemory: memoryBlock !== null })
+			.pushTurn(userId, channelId, options.prompt, answer, {
+				tainted: externalContentTainted || historyTainted,
+				hadMemory: memoryBlock !== null
+			})
 			.catch((error) => {
 				deps.logger.error('[aiChat] failed to push short-term memory:', error);
 				return false;
