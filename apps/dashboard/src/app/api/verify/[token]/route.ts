@@ -4,6 +4,8 @@ import { z } from "zod";
 import { requestSecurity } from "@/lib/data-api/security";
 import { getTurnstileEnv } from "@/lib/env";
 import { guardRateLimit, rateKey } from "@/lib/rate-limit";
+import { verifyRequestBodyType } from "@/lib/request-body-type";
+import { verifySameOrigin } from "@/lib/request-origin";
 import { checkTurnstile } from "@/lib/turnstile";
 import { claimVerifySession, readVerifySession, releaseVerifySession } from "@/lib/verify-session";
 
@@ -15,6 +17,11 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 const EXPIRED = "이 링크는 이미 썼거나 시간이 지났어요. 디스코드에서 인증 버튼을 다시 눌러 주세요.";
 
 export async function POST(request: Request, context: { params: Promise<{ token: string }> }): Promise<NextResponse> {
+	const originDenied = verifySameOrigin(request);
+	if (originDenied) return originDenied;
+	const mediaDenied = verifyRequestBodyType(request, "json");
+	if (mediaDenied) return mediaDenied;
+
 	const { token } = await context.params;
 	const body = bodySchema.safeParse(await request.json().catch(() => null));
 	if (!body.success) return fail("확인을 먼저 마쳐 주세요.", 400);

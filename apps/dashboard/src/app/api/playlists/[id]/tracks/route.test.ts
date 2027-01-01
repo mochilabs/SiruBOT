@@ -40,7 +40,7 @@ import { MAX_TRACKS_PER_PLAYLIST } from "@/lib/playlist-constants";
 import { DELETE, POST } from "./route";
 
 const post = () =>
-  POST(new Request("http://localhost", { method: "POST", body: JSON.stringify({ trackId: "t1" }) }), {
+  POST(new Request("http://localhost", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId: "t1" }) }), {
     params: Promise.resolve({ id: "pl1" }),
   });
 

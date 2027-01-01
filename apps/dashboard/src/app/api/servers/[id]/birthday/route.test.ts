@@ -25,7 +25,7 @@ import { GET, PUT } from "./route";
 
 const guildId = "123456789012345678";
 const params = { params: Promise.resolve({ id: guildId }) };
-const put = (body: unknown) => PUT(new Request("http://localhost", { method: "PUT", body: JSON.stringify(body) }), params);
+const put = (body: unknown) => PUT(new Request("http://localhost", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), params);
 const valid = { card: DEFAULT_BIRTHDAY_CARD, sendTime: "09:00", roleId: null };
 
 beforeEach(() => vi.clearAllMocks());

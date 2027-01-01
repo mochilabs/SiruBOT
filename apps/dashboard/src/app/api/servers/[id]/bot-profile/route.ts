@@ -33,6 +33,7 @@ export const PATCH = createGuildApiHandler({
   role: "manage",
   rate: WRITE_RATE,
   key: "bot-profile-patch",
+  bodyType: "multipart",
   // 아바타와 배너를 함께 보낼 수 있어요.
   maxBodyBytes: 2 * MAX_AVATAR_BYTES + MULTIPART_OVERHEAD_BYTES,
   handler: async ({ guildId, request }) => {

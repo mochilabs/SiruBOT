@@ -9,8 +9,8 @@ vi.mock("@/lib/rate-limit", () => ({ guardRateLimit: async () => null, rateKey: 
 import { POST } from "./route";
 
 const session = { id: "hash", guildId: "g", userId: "u", usable: true };
-const press = (body: unknown = { response: "ok" }) =>
-	POST(new Request("https://siru.example/api/verify/t", { method: "POST", body: JSON.stringify(body) }), { params: Promise.resolve({ token: "t" }) });
+const press = (body: unknown = { response: "ok" }, headers: Record<string, string> = { "Content-Type": "application/json" }) =>
+	POST(new Request("https://siru.example/api/verify/t", { method: "POST", headers, body: JSON.stringify(body) }), { params: Promise.resolve({ token: "t" }) });
 const cloudflare = (body: unknown) => vi.stubGlobal("fetch", vi.fn(async () => Response.json(body)));
 
 beforeEach(() => {
@@ -67,5 +67,11 @@ describe("POST /api/verify/[token]", () => {
 
 	it("needs an answer from the check", async () => {
 		expect((await press({})).status).toBe(400);
+	});
+
+	it("blocks cross-origin requests and non-JSON content types", async () => {
+		expect((await press({ response: "ok" }, { "Content-Type": "application/json", Origin: "https://evil.example" })).status).toBe(403);
+		expect((await press({ response: "ok" }, { "Content-Type": "text/plain" })).status).toBe(415);
+		expect(mocks.read).not.toHaveBeenCalled();
 	});
 });

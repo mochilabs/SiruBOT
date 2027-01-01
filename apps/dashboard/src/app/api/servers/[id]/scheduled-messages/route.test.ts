@@ -36,7 +36,7 @@ import { GET, POST } from "./route";
 
 const guildId = "123456789012345678";
 const params = { params: Promise.resolve({ id: guildId }) };
-const post = (body: unknown) => POST(new Request("http://localhost", { method: "POST", body: JSON.stringify(body) }), params);
+const post = (body: unknown) => POST(new Request("http://localhost", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), params);
 const valid = { channelId: "223456789012345678", content: "안녕하세요", runAt: "2026-12-25 09:00", repeat: "none" };
 
 beforeEach(() => {

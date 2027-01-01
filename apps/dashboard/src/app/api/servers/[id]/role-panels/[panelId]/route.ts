@@ -11,6 +11,8 @@ import { rejectUnassignableRoles } from "@/lib/data-api/role-panel-validation";
 import { db } from "@/lib/db";
 import { READ_RATE, WRITE_RATE } from "@/lib/rate-limit";
 
+import { rejectUnownedRolePanelImage } from "../asset-ownership";
+
 export const GET = createGuildApiHandler({
   role: "manage",
   rate: READ_RATE,
@@ -64,6 +66,13 @@ export const PUT = createGuildApiHandler({
       );
       if (rejected) return rejected;
     }
+
+    const imageRejected = await rejectUnownedRolePanelImage(
+      guildId,
+      data.imageUrl,
+      existing.imageUrl,
+    );
+    if (imageRejected) return imageRejected;
 
     const updated = await db.$transaction(async (tx) => {
       if (data.buttons) {

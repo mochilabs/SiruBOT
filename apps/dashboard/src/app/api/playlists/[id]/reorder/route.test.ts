@@ -53,7 +53,7 @@ vi.mock("@/lib/db", () => ({ db }));
 import { POST } from "./route";
 
 const move = (sourceIndex: number, destinationIndex: number) =>
-  POST(new Request("http://localhost", { method: "POST", body: JSON.stringify({ sourceIndex, destinationIndex }) }), {
+  POST(new Request("http://localhost", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceIndex, destinationIndex }) }), {
     params: Promise.resolve({ id: "pl1" }),
   });
 const order = () => [...state.rows].sort((a, b) => a.position - b.position).map((row) => `${row.id}${row.position}`);

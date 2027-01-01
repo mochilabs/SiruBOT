@@ -70,6 +70,7 @@ export const POST = createGuildApiHandler({
 	role: "manage",
 	rate: UPLOAD_RATE,
 	key: "asset-upload",
+	bodyType: "multipart",
 	maxBodyBytes: ASSET_MAX_BYTES + MULTIPART_OVERHEAD_BYTES,
 	handler: async ({ guildId, authz, request }) => {
 		const form = await request.formData().catch(() => null);

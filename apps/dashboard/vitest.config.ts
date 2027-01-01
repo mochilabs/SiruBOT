@@ -15,7 +15,7 @@ export default defineConfig({
 	},
 	test: {
 		environment: "node",
-		include: ["src/**/*.{test,spec}.{ts,tsx}"],
+		include: ["src/**/*.{test,spec}.{ts,tsx}", "next.config.test.ts"],
 		testTimeout: 10_000,
 		// turbo 병렬 테스트 시 시스템 리소스 고갈 방지
 		maxWorkers: 2,

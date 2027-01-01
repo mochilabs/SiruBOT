@@ -4,10 +4,14 @@ import { ERROR_CODE_TAG } from "@sirubot/utils/errorCode";
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     await import("../sentry.server.config");
-    const { assertPrivateDataKey } = await import("@sirubot/utils/privateData");
-    assertPrivateDataKey();
-    const { assertTokenEncryptionKey } = await import("@/lib/token-store");
-    assertTokenEncryptionKey();
+    if (process.env.NEXT_PHASE !== "phase-production-build") {
+      const { assertProductionSecrets } = await import("@/lib/env");
+      assertProductionSecrets();
+      const { assertPrivateDataKey } = await import("@sirubot/utils/privateData");
+      assertPrivateDataKey();
+      const { assertTokenEncryptionKey } = await import("@/lib/token-store");
+      assertTokenEncryptionKey();
+    }
   }
 
   if (process.env.NEXT_RUNTIME === "edge") {

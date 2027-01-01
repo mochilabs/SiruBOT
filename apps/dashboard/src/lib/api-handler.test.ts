@@ -216,7 +216,11 @@ describe("createGuildApiHandler — 본문 스키마", () => {
 	});
 
 	it("JSON이 깨져 있으면 null로 떨어져 400 스키마 검증으로 이어져요", async () => {
-		const request = new Request("http://localhost/api/test", { method: "POST", body: "{not-json" });
+		const request = new Request("http://localhost/api/test", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: "{not-json",
+		});
 		const handler = vi.fn().mockResolvedValue(NextResponse.json({}));
 		const route = createGuildApiHandler({ role: "manage", rate: RULE, key: "t", schema, invalidMessage: "고정 메시지예요.", handler });
 		const res = await route(request, guildContext);
@@ -283,7 +287,12 @@ describe("createGuildApiHandler — 본문 크기", () => {
 				controller.enqueue(chunk);
 			},
 		});
-		const init: RequestInit & { duplex: "half" } = { method: "POST", body, duplex: "half" };
+		const init: RequestInit & { duplex: "half" } = {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body,
+			duplex: "half",
+		};
 		return { request: new Request("http://localhost/api/test", init), sentBytes: () => sent };
 	}
 
@@ -301,6 +310,7 @@ describe("createGuildApiHandler — 본문 크기", () => {
 		const route = createGuildApiHandler({
 			role: "manage",
 			rate: null,
+			bodyType: "multipart",
 			maxBodyBytes: LIMIT,
 			handler: async ({ request }) => {
 				const form = await request.formData().catch(() => null);
@@ -313,7 +323,11 @@ describe("createGuildApiHandler — 본문 크기", () => {
 	});
 
 	it("Next가 Proxy로 감싼 요청의 본문도 읽어요", async () => {
-		const original = new Request("http://localhost/api/test", { method: "POST", body: JSON.stringify({ a: "ok" }) });
+		const original = new Request("http://localhost/api/test", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ a: "ok" }),
+		});
 		const proxied = new Proxy(original, {
 			get(target, key) {
 				const value = Reflect.get(target, key, target);
@@ -328,7 +342,11 @@ describe("createGuildApiHandler — 본문 크기", () => {
 
 	it("Content-Length가 한도보다 크면 읽기 전에 막아요", async () => {
 		const handler = vi.fn();
-		const request = new Request("http://localhost/api/test", { method: "POST", body: "{}", headers: { "content-length": "100000" } });
+		const request = new Request("http://localhost/api/test", {
+			method: "POST",
+			body: "{}",
+			headers: { "content-type": "application/json", "content-length": "100000" },
+		});
 		expect((await createGuildApiHandler({ role: "manage", rate: null, maxBodyBytes: LIMIT, handler })(request, guildContext)).status).toBe(413);
 		expect(handler).not.toHaveBeenCalled();
 		expect(request.bodyUsed).toBe(false);
@@ -338,6 +356,7 @@ describe("createGuildApiHandler — 본문 크기", () => {
 		const route = createGuildApiHandler({
 			role: "manage",
 			rate: null,
+			bodyType: "multipart",
 			handler: async ({ request }) => {
 				const file = (await request.formData()).get("file") as File;
 				return NextResponse.json({ size: file.size, name: file.name });
@@ -347,5 +366,60 @@ describe("createGuildApiHandler — 본문 크기", () => {
 		form.append("file", new File([new Uint8Array(100_000)], "a.png", { type: "image/png" }));
 		const res = await route(new Request("http://localhost/api/test", { method: "POST", body: form }), guildContext);
 		await expect(res.json()).resolves.toEqual({ size: 100_000, name: "a.png" });
+	});
+});
+
+describe("createGuildApiHandler — CSRF 출처 및 Content-Type 검증", () => {
+	it("교차 출처 또는 same-site 상태 변경 요청을 403으로 차단해요", async () => {
+		const handler = vi.fn().mockResolvedValue(NextResponse.json({ ok: true }));
+		const route = createGuildApiHandler({ role: "manage", rate: null, handler });
+
+		const crossOrigin = new Request("http://localhost/api/test", {
+			method: "POST",
+			headers: { Origin: "https://evil.example", "content-type": "application/json" },
+			body: "{}",
+		});
+		expect((await route(crossOrigin, guildContext)).status).toBe(403);
+
+		const sameSite = new Request("http://localhost/api/test", {
+			method: "DELETE",
+			headers: { Origin: "http://localhost", "Sec-Fetch-Site": "same-site" },
+		});
+		expect((await route(sameSite, guildContext)).status).toBe(403);
+		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it("JSON 라우트에 비-JSON 본문이 오면 415를 반환해요", async () => {
+		const handler = vi.fn().mockResolvedValue(NextResponse.json({ ok: true }));
+		const route = createGuildApiHandler({ role: "manage", rate: null, handler });
+
+		const textBody = new Request("http://localhost/api/test", {
+			method: "POST",
+			body: "plain=text",
+		});
+		expect((await route(textBody, guildContext)).status).toBe(415);
+
+		const form = new FormData();
+		form.append("a", "b");
+		const formBody = new Request("http://localhost/api/test", {
+			method: "POST",
+			body: form,
+		});
+		expect((await route(formBody, guildContext)).status).toBe(415);
+		expect(handler).not.toHaveBeenCalled();
+	});
+
+	it("본문이 없는 상태 변경 요청은 Content-Type 없이도 허용하고 multipart 라우트는 JSON을 415로 막아요", async () => {
+		const handler = vi.fn().mockResolvedValue(NextResponse.json({ ok: true }));
+		const jsonRoute = createGuildApiHandler({ role: "manage", rate: null, handler });
+		expect((await jsonRoute(new Request("http://localhost/api/test", { method: "DELETE" }), guildContext)).status).toBe(200);
+
+		const multipartRoute = createGuildApiHandler({ role: "manage", rate: null, bodyType: "multipart", handler });
+		const jsonReq = new Request("http://localhost/api/test", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: "{}",
+		});
+		expect((await multipartRoute(jsonReq, guildContext)).status).toBe(415);
 	});
 });
