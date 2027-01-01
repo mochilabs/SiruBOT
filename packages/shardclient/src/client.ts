@@ -234,13 +234,6 @@ export class ShardClient {
 					timeout = setTimeout(() => {
 						settle(() => {
 							this.ws.removeAllListeners();
-
-							this.ws.onClose((code, reason) => {
-								settle(() => {
-									this.ws.removeAllListeners();
-									reject(new Error(`WebSocket closed before IDENTIFY_ACK: ${code} ${reason}`));
-								});
-							});
 							reject(new Error('IDENTIFY_ACK timeout (10s)'));
 						});
 					}, IDENTIFY_ACK_TIMEOUT_MS);
