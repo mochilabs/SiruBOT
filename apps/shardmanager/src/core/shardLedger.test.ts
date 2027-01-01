@@ -197,4 +197,95 @@ describe('ShardLedger', () => {
 			await ledger.release(id, [0, 1]);
 		}
 	});
+
+	it('coalesces concurrent sync calls via single-flight serialization', async () => {
+		const { registry, ledger, identify } = await startSettledManager();
+		await identify('a');
+
+		let resolveRead!: (value: Record<string, string>) => void;
+		let readCount = 0;
+		const origHGetAll = redis.hGetAll.bind(redis);
+		redis.hGetAll = () => {
+			readCount++;
+			return new Promise((resolve) => {
+				resolveRead = resolve;
+			});
+		};
+
+		try {
+			await vi.advanceTimersByTimeAsync(15_000);
+			expect(readCount).toBe(1);
+
+			redis.fields.set('0', JSON.stringify({ instanceId: 'other', handoverMs: HANDOVER_MS }));
+			const recordPromise = ledger.record([0], { instanceId: 'b', handoverMs: HANDOVER_MS });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(await recordPromise).toBe(false);
+
+			// 진행 중에 요청된 동기화는 새로 읽지 않고 진행 중인 읽기에 합쳐져요.
+			const syncFn = (ledger as unknown as { sync: () => Promise<void> }).sync.bind(ledger);
+			const coalescedPromise = syncFn();
+			expect(readCount).toBe(1);
+
+			// 진행 중인 읽기가 끝나면 그 사이의 변경을 놓치지 않으려고 한 번 더 읽어요.
+			redis.hGetAll = () => {
+				readCount++;
+				return origHGetAll();
+			};
+			const snapshot = await origHGetAll();
+			resolveRead(snapshot);
+			await coalescedPromise;
+			await vi.waitFor(() => expect(readCount).toBe(2));
+
+			await ledger.stop();
+			expect(readCount).toBe(3);
+			expect(registry.getAssignments().size).toBeGreaterThan(0);
+		} finally {
+			resolveRead?.({});
+			redis.hGetAll = origHGetAll;
+		}
+	});
+
+	it('waits for an in-flight sync to finish before stop runs its final sync', async () => {
+		const { ledger } = await startSettledManager();
+
+		let activeReads = 0;
+		let maxConcurrentReads = 0;
+		let releaseFirstRead!: () => void;
+		const origHGetAll = redis.hGetAll.bind(redis);
+		let callIndex = 0;
+
+		redis.hGetAll = async () => {
+			callIndex++;
+			activeReads++;
+			maxConcurrentReads = Math.max(maxConcurrentReads, activeReads);
+			try {
+				if (callIndex === 1) {
+					await new Promise<void>((resolve) => {
+						releaseFirstRead = resolve;
+					});
+				}
+				return await origHGetAll();
+			} finally {
+				activeReads--;
+			}
+		};
+
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(activeReads).toBe(1);
+
+		let stopFinished = false;
+		const stopPromise = ledger.stop().then(() => {
+			stopFinished = true;
+		});
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(stopFinished).toBe(false);
+		expect(maxConcurrentReads).toBe(1);
+
+		releaseFirstRead();
+		await stopPromise;
+		expect(stopFinished).toBe(true);
+		expect(callIndex).toBe(2);
+		expect(maxConcurrentReads).toBe(1);
+	});
 });

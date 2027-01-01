@@ -35,13 +35,19 @@ async function main() {
 		logger.info('Setting up routes...');
 		await shardManager.setupRoutes();
 
+		let shuttingDown = false;
 		const gracefulShutdown = async (signal: string) => {
+			if (shuttingDown) return;
+			shuttingDown = true;
 			logger.warn(`Received ${signal}. Starting graceful shutdown...`);
 
 			try {
-				await shardManager.getNotifier().managerStopped();
-				await shardManager.stop();
-				await Sentry.close(2000);
+				try {
+					await shardManager.getNotifier().managerStopped();
+				} finally {
+					await shardManager.stop();
+					await Sentry.close(2000);
+				}
 				logger.info('Shard manager server stopped gracefully');
 				process.exit(0);
 			} catch (error) {
@@ -50,8 +56,8 @@ async function main() {
 			}
 		};
 
-		process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-		process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+		process.once('SIGTERM', () => void gracefulShutdown('SIGTERM'));
+		process.once('SIGINT', () => void gracefulShutdown('SIGINT'));
 
 		await shardManager.start();
 		shardManager.getNotifier().managerStarted(shardCount);
