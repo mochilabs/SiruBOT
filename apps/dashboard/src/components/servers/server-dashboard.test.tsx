@@ -88,6 +88,7 @@ vi.mock("./feature-list", () => ({
 
 vi.mock("./unsaved-navigation-guard", () => ({
 	UnsavedNavigationGuard: () => null,
+	syncGuardLocation: () => {},
 }));
 
 vi.mock("@/components/primitives/sidebar-indicator", () => ({
@@ -147,6 +148,7 @@ describe("ServerDashboard", () => {
 
 		expect(itemFor("음악 재생")?.getAttribute("aria-current")).toBe("true");
 		expect(itemFor("티켓")?.getAttribute("aria-current")).toBeNull();
+		expect(nav.push).toHaveBeenCalledWith("/servers/guild-1?tab=music", { scroll: false });
 	});
 
 	it("옛 별칭 탭(?tab=greeting)으로 들어오면 새 키(?tab=welcome)로 router.replace 해요", async () => {

@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SaveBar, SettingsPanelActive, SettingsPanelName } from "./settings-shared";
-import { UnsavedNavigationGuard } from "./unsaved-navigation-guard";
+import { requestGuardedNavigate, UnsavedNavigationGuard } from "./unsaved-navigation-guard";
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/servers/fixture" }));
@@ -103,5 +103,60 @@ describe("SaveBar 노출", () => {
       ),
     );
     expect(document.querySelector('[data-slot="settings-save-island"]')).toBeNull();
+  });
+});
+
+describe("requestGuardedNavigate & popstate", () => {
+  it("dirty 상태일 때 명령 팔레트 이동을 가드로 가로채요", async () => {
+    const fallback = vi.fn();
+    await act(async () =>
+      root.render(
+        <>
+          <UnsavedNavigationGuard />
+          <SaveBar dirty saving={false} active onSave={async () => true} />
+        </>,
+      ),
+    );
+
+    await act(async () => requestGuardedNavigate("/playlists", fallback));
+    expect(fallback).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("저장하지 않은 변경 사항");
+
+    const discard = [...document.querySelectorAll("button")].find((button) => button.textContent === "저장하지 않고 이동")!;
+    await act(async () => discard.click());
+    expect(push).toHaveBeenCalledWith("/playlists");
+  });
+
+  it("clean 상태일 때 requestGuardedNavigate는 바로 fallback을 호출해요", async () => {
+    const fallback = vi.fn();
+    await act(async () => root.render(<UnsavedNavigationGuard />));
+
+    await act(async () => requestGuardedNavigate("/playlists", fallback));
+    expect(fallback).toHaveBeenCalledWith("/playlists");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("dirty 상태에서 뒤로 가기(popstate) 시 주소를 복원하고 확인 창을 열어요", async () => {
+    window.history.replaceState(null, "", "/servers/fixture?tab=music");
+    await act(async () =>
+      root.render(
+        <>
+          <UnsavedNavigationGuard />
+          <SaveBar dirty saving={false} active onSave={async () => true} />
+        </>,
+      ),
+    );
+
+    window.history.pushState(null, "", "/servers/fixture?tab=home");
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    expect(`${window.location.pathname}${window.location.search}`).toBe("/servers/fixture?tab=music");
+    expect(document.body.textContent).toContain("저장하지 않은 변경 사항");
+
+    const discard = [...document.querySelectorAll("button")].find((button) => button.textContent === "저장하지 않고 이동")!;
+    await act(async () => discard.click());
+    expect(push).toHaveBeenCalledWith("/servers/fixture?tab=home");
   });
 });

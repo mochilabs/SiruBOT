@@ -10,7 +10,7 @@ import {
 	CUSTOM_COMMAND_ACCENT_COLOR_VALUES,
 	CUSTOM_COMMAND_ACCENT_COLORS,
 } from "@sirubot/utils/customCommand";
-import { ArrowDown, ArrowUp, Images, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Images, Plus, Trash2, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +43,7 @@ const KIND_OPTIONS: Array<{ value: CustomCommandDesignItem["kind"]; label: strin
 	{ value: "separator", label: "구분선" },
 	{ value: "section", label: "섹션 (썸네일)" },
 	{ value: "media", label: "이미지 갤러리" },
+	{ value: "collapsible", label: "접기 목록" },
 ];
 
 function accentHex(color: CustomCommandAccentColor): string {
@@ -59,6 +60,8 @@ function createDesignItem(kind: CustomCommandDesignItem["kind"]): CustomCommandD
 			return { kind: "section", content: "", thumbnailUrl: "https://" };
 		case "media":
 			return { kind: "media", urls: ["https://"] };
+		case "collapsible":
+			return { kind: "collapsible", items: [{ title: "", content: "" }] };
 	}
 }
 
@@ -70,6 +73,7 @@ interface CustomCommandDesignerProps {
 }
 
 const MEDIA_URL_LIMIT = 10;
+const COLLAPSIBLE_ITEM_LIMIT = 10;
 
 export function CustomCommandDesigner({
 	guildId,
@@ -153,7 +157,8 @@ export function CustomCommandDesigner({
 									value === "text" ||
 									value === "separator" ||
 									value === "section" ||
-									value === "media"
+									value === "media" ||
+									value === "collapsible"
 								) {
 									changeKind(index, value);
 								}
@@ -307,6 +312,126 @@ export function CustomCommandDesigner({
 							</div>
 						</div>
 					)}
+					{item.kind === "collapsible" && (
+						<div className="space-y-3">
+							<p className="text-xs font-medium text-muted-foreground">
+								{`접기 항목 (${item.items.length}/${COLLAPSIBLE_ITEM_LIMIT})`}
+							</p>
+							{item.items.map((entry, entryIndex) => {
+								const updateEntry = (patch: Partial<typeof entry>) => {
+									const nextItems = item.items.map((current, currentIndex) => {
+										if (currentIndex !== entryIndex) return current;
+										const merged = { ...current, ...patch };
+										if (!merged.description) delete merged.description;
+										return merged;
+									});
+									updateItem(index, { kind: "collapsible", items: nextItems });
+								};
+								const moveEntry = (delta: -1 | 1) => {
+									const targetIndex = entryIndex + delta;
+									if (targetIndex < 0 || targetIndex >= item.items.length) return;
+									const nextItems = [...item.items];
+									const [moved] = nextItems.splice(entryIndex, 1);
+									if (!moved) return;
+									nextItems.splice(targetIndex, 0, moved);
+									updateItem(index, { kind: "collapsible", items: nextItems });
+								};
+								const removeEntry = () => {
+									if (item.items.length <= 1) return;
+									updateItem(index, {
+										kind: "collapsible",
+										items: item.items.filter((_, currentIndex) => currentIndex !== entryIndex),
+									});
+								};
+
+								return (
+									<div
+										key={entryIndex}
+										className="space-y-2 border-t border-border-subtle pt-2.5 first:border-t-0 first:pt-0"
+									>
+										<div className="flex items-center gap-2">
+											<span className="text-xs font-medium text-muted-foreground">
+												{`항목 ${entryIndex + 1}`}
+											</span>
+											<div className="ml-auto flex items-center gap-1">
+												<Button
+													variant="ghost"
+													size="icon-xs"
+													aria-label={`접기 항목 ${entryIndex + 1} 위로 이동`}
+													disabled={entryIndex === 0 || saving}
+													icon={<ArrowUp size={14} />}
+													onClick={() => moveEntry(-1)}
+												/>
+												<Button
+													variant="ghost"
+													size="icon-xs"
+													aria-label={`접기 항목 ${entryIndex + 1} 아래로 이동`}
+													disabled={entryIndex === item.items.length - 1 || saving}
+													icon={<ArrowDown size={14} />}
+													onClick={() => moveEntry(1)}
+												/>
+												<Button
+													variant="ghost"
+													size="icon-xs"
+													aria-label={`접기 항목 ${entryIndex + 1} 지우기`}
+													disabled={item.items.length <= 1 || saving}
+													icon={<Trash2 size={14} />}
+													onClick={removeEntry}
+												/>
+											</div>
+										</div>
+										<Input
+											type="text"
+											aria-label={`접기 항목 ${entryIndex + 1} 제목`}
+											placeholder="제목 (필수, 최대 100자)"
+											value={entry.title}
+											maxLength={100}
+											disabled={saving}
+											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+												updateEntry({ title: e.target.value })
+											}
+										/>
+										<Input
+											type="text"
+											aria-label={`접기 항목 ${entryIndex + 1} 설명`}
+											placeholder="설명 (선택, 최대 100자)"
+											value={entry.description ?? ""}
+											maxLength={100}
+											disabled={saving}
+											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+												updateEntry({ description: e.target.value || undefined })
+											}
+										/>
+										<Textarea
+											aria-label={`접기 항목 ${entryIndex + 1} 내용`}
+											placeholder="펼쳤을 때 표시할 내용 ({argv0} 지원)"
+											value={entry.content}
+											maxLength={2000}
+											disabled={saving}
+											className="min-h-12"
+											onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+												updateEntry({ content: e.target.value })
+											}
+										/>
+									</div>
+								);
+							})}
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={item.items.length >= COLLAPSIBLE_ITEM_LIMIT || saving}
+								icon={<Plus size={16} />}
+								onClick={() =>
+									updateItem(index, {
+										kind: "collapsible",
+										items: [...item.items, { title: "", content: "" }],
+									})
+								}
+							>
+								접기 항목 추가
+							</Button>
+						</div>
+					)}
 				</div>
 			))}
 
@@ -423,6 +548,36 @@ export function DesignPreview({ design }: { design: CustomCommandDesign }) {
 											referrerPolicy="no-referrer"
 											className="h-20 rounded object-cover"
 										/>
+									))}
+								</div>
+							);
+						case "collapsible":
+							return (
+								<div key={index} className="space-y-1">
+									{item.items.map((entry, entryIndex) => (
+										<details
+											key={entryIndex}
+											className="group rounded-control border border-border-subtle bg-surface-2 px-3 py-2"
+										>
+											<summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-foreground">
+												<span className="min-w-0 flex-1 truncate">
+													{entry.title || `접기 항목 ${entryIndex + 1}`}
+													{entry.description && (
+														<span className="ml-2 text-xs font-normal text-muted-foreground">
+															{entry.description}
+														</span>
+													)}
+												</span>
+												<ChevronDown
+													size={14}
+													aria-hidden
+													className="shrink-0 text-muted-foreground transition-transform duration-fast group-open:rotate-180"
+												/>
+											</summary>
+											<p className="mt-2 border-t border-border-subtle pt-2 whitespace-pre-wrap text-sm text-foreground">
+												{entry.content}
+											</p>
+										</details>
 									))}
 								</div>
 							);

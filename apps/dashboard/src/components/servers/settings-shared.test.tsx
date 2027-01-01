@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getInstantSavesInFlight, hasUnsavedActiveSettings, hasUnsavedSettings, SaveBar, saveDirtySettings, trackInstantSave } from "./settings-shared";
+import { getInstantSavesInFlight, hasUnsavedActiveSettings, hasUnsavedSettings, registerSettingsDiscardHandler, SaveBar, saveDirtySettings, trackInstantSave } from "./settings-shared";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/servers/fixture" }));
 
@@ -50,6 +50,27 @@ describe("floating save actions", () => {
     await act(async () => { root.render(render(true)); });
     expect(document.querySelector('[data-slot="settings-save-island"]')).not.toBeNull();
     expect(anchor!.getAttribute("style")).toBeNull();
+    expect(anchor!.children.length).toBe(0);
+    await act(async () => { root.unmount(); });
+    host.remove();
+  });
+  it("reactively shows the discard button when a discard handler registers after mount", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => { root.render(<SaveBar dirty saving={false} active onSave={vi.fn()} />); });
+    expect(document.querySelector('[data-slot="settings-save-island"]')?.textContent).not.toContain("취소");
+    const discard = vi.fn();
+    let unregister!: () => void;
+    await act(async () => { unregister = registerSettingsDiscardHandler(discard); });
+    const cancel = [...document.querySelectorAll<HTMLButtonElement>('[data-slot="settings-save-island"] button')].find((button) => button.textContent === "취소");
+    expect(cancel).toBeDefined();
+    await act(async () => { cancel!.click(); });
+    expect(discard).toHaveBeenCalledOnce();
+    await act(async () => { unregister(); });
+    expect(document.querySelector('[data-slot="settings-save-island"]')?.textContent).not.toContain("취소");
     await act(async () => { root.unmount(); });
     host.remove();
   });

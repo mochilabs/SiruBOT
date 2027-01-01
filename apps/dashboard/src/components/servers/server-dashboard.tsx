@@ -36,7 +36,7 @@ import {
   type ServerTabKey,
 } from "./server-tabs";
 import { hasUnsavedActiveSettings, PanelDescription, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, SelectServerTab, SettingsPanelActive, SettingsPanelName } from "./settings-shared";
-import { UnsavedNavigationGuard } from "./unsaved-navigation-guard";
+import { syncGuardLocation, UnsavedNavigationGuard } from "./unsaved-navigation-guard";
 
 function TabLoadingFallback() {
   return <PanelLoading label="불러오고 있어요..." decorative />;
@@ -150,7 +150,11 @@ export function ServerDashboard({
 
     if (isLegacyAlias) {
       params.set("tab", resolved);
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      const nextUrl = `${pathname}?${params.toString()}`;
+      syncGuardLocation(nextUrl);
+      router.replace(nextUrl, { scroll: false });
+    } else {
+      syncGuardLocation(`${pathname}${search ? `?${search}` : ""}`);
     }
   }, [pathname, router, search]);
 
@@ -159,7 +163,9 @@ export function ServerDashboard({
     setVisitedTabs((prev) => (prev.has(nextTab) ? prev : new Set(prev).add(nextTab)));
     const params = new URLSearchParams(search);
     params.set("tab", nextTab);
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    const nextUrl = `${pathname}?${params.toString()}`;
+    syncGuardLocation(nextUrl);
+    router.push(nextUrl, { scroll: false });
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 

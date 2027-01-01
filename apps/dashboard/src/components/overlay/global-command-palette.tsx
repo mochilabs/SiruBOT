@@ -8,6 +8,7 @@ import { useSession } from "next-auth/react";
 import { ChartBar, House, ListMusic, Server, User } from "lucide-react";
 
 import type { EnrichedGuild } from "@/components/servers/guild-card.types";
+import { requestGuardedNavigate } from "@/components/servers/unsaved-navigation-guard";
 import {
 	Command,
 	CommandDialog,
@@ -74,20 +75,21 @@ export function GlobalCommandPalette() {
 
 	const serverItems = useMemo<CommandItemData[]>(() => {
 		const installed = (serverList?.guilds ?? []).filter((guild) => guild.isInstalled);
+		const nav = (href: string) => () => requestGuardedNavigate(href, () => router.push(href));
 		return installed.flatMap((guild) => {
 			const icon = <PaletteGuildIcon guild={guild} />;
 			const entries: CommandItemData[] = [];
 			if (guild.isManageable) {
-				entries.push({ id: `server-dashboard-${guild.id}`, label: guild.name, hint: "대시보드", keywords: [guild.name, "대시보드", "설정"], icon, group: "서버", onSelect: () => router.push(`/servers/${guild.id}`) });
+				entries.push({ id: `server-dashboard-${guild.id}`, label: guild.name, hint: "대시보드", keywords: [guild.name, "대시보드", "설정"], icon, group: "서버", onSelect: nav(`/servers/${guild.id}`) });
 			}
-			entries.push({ id: `server-player-${guild.id}`, label: guild.name, hint: "플레이어", keywords: [guild.name, "플레이어", "재생"], icon, group: "서버", onSelect: () => router.push(`/player/${guild.id}`) });
+			entries.push({ id: `server-player-${guild.id}`, label: guild.name, hint: "플레이어", keywords: [guild.name, "플레이어", "재생"], icon, group: "서버", onSelect: nav(`/player/${guild.id}`) });
 			return entries;
 		});
 	}, [serverList, router]);
 
 	const items = useMemo<CommandItemData[]>(() => {
 		const authenticated = status === "authenticated";
-		const nav = (href: string) => () => router.push(href);
+		const nav = (href: string) => () => requestGuardedNavigate(href, () => router.push(href));
 		const icon = (name: keyof typeof NAV_ICONS) => {
 			const Icon = NAV_ICONS[name];
 			return <Icon size={16} aria-hidden />;

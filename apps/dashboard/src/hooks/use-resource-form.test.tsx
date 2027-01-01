@@ -138,4 +138,15 @@ describe("useResourceForm", () => {
 		expect(diffFormFields({ enabled: false, channelId: null, roles: ["b", "a"] }, saved)).toEqual({ roles: ["b", "a"] });
 		expect(diffFormFields(saved, saved)).toEqual({});
 	});
+
+	it("diffFormFields compares nested objects and arrays of objects recursively", () => {
+		const base = { config: { retries: 3, tags: [{ id: 1, label: "a" }] } };
+		expect(diffFormFields({ config: { retries: 3, tags: [{ id: 1, label: "a" }] } }, base)).toEqual({});
+		expect(diffFormFields({ config: { retries: 3, tags: [{ id: 1, label: "b" }] } }, base)).toEqual({
+			config: { retries: 3, tags: [{ id: 1, label: "b" }] },
+		});
+		expect(diffFormFields({ config: { retries: 4, tags: [{ id: 1, label: "a" }] } }, base)).toEqual({
+			config: { retries: 4, tags: [{ id: 1, label: "a" }] },
+		});
+	});
 });

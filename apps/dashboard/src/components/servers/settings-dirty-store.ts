@@ -24,6 +24,7 @@ export interface SaveOutcome {
 const dirtySaveBars = new Map<string, DirtySaveBarEntry>();
 const saveBarListeners = new Set<() => void>();
 const instantSaveListeners = new Set<() => void>();
+const discardHandlerListeners = new Set<() => void>();
 
 let beforeUnloadBound = false;
 let instantSavesInFlight = 0;
@@ -109,6 +110,25 @@ export function hasUnsavedActiveSettings(): boolean {
   return dirtyEntries("active").length > 0;
 }
 
+function waitForDirtyClear(scope: SaveScope, timeoutMs = 250): Promise<boolean> {
+  if (dirtyEntries(scope).length === 0) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (clean: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      saveBarListeners.delete(listener);
+      resolve(clean);
+    };
+    const listener = () => {
+      if (dirtyEntries(scope).length === 0) finish(true);
+    };
+    const timer = setTimeout(() => finish(dirtyEntries(scope).length === 0), timeoutMs);
+    saveBarListeners.add(listener);
+  });
+}
+
 export async function saveDirtySettings(scope: SaveScope): Promise<SaveOutcome> {
   const entries = dirtyEntries(scope);
   const blocked = entries.find((entry) => entry.blockedReason);
@@ -120,8 +140,7 @@ export async function saveDirtySettings(scope: SaveScope): Promise<SaveOutcome> 
   for (const entry of entries) results.push(await entry.save());
   if (results.includes(false)) return { saved: false };
   if (results.every((result) => result === true)) return { saved: true };
-  await new Promise((resolve) => setTimeout(resolve, 60));
-  return { saved: dirtyEntries(scope).length === 0 };
+  return { saved: await waitForDirtyClear(scope) };
 }
 
 export function useHasUnsavedActiveSettings(): boolean {
@@ -139,13 +158,39 @@ export function useHasUnsavedActiveSettings(): boolean {
   return hasUnsaved;
 }
 
+function subscribeDiscardHandler(listener: () => void): () => void {
+  discardHandlerListeners.add(listener);
+  return () => {
+    discardHandlerListeners.delete(listener);
+  };
+}
+
+function notifyDiscardHandlerListeners() {
+  discardHandlerListeners.forEach((fn) => fn());
+}
+
+export function subscribeDirtySaveBars(listener: () => void): () => void {
+  saveBarListeners.add(listener);
+  return () => {
+    saveBarListeners.delete(listener);
+  };
+}
+
 export function registerSettingsDiscardHandler(handler: () => void): () => void {
   discardHandler = handler;
+  notifyDiscardHandlerListeners();
   return () => {
-    if (discardHandler === handler) discardHandler = null;
+    if (discardHandler === handler) {
+      discardHandler = null;
+      notifyDiscardHandlerListeners();
+    }
   };
 }
 
 export function getRegisteredDiscardHandler(): (() => void) | null {
   return discardHandler;
+}
+
+export function useRegisteredDiscardHandler(): (() => void) | null {
+  return useSyncExternalStore(subscribeDiscardHandler, getRegisteredDiscardHandler, () => null);
 }

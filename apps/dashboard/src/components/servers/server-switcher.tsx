@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
@@ -14,10 +14,21 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useInvitePopup } from "@/hooks/use-invite-popup";
 import { discordGuildIconUrl } from "@/lib/discord-cdn";
+import { decomposeHangul } from "@/lib/hangul";
 import { useAuthedSWR } from "@/lib/swr";
+import { withPending } from "@/lib/with-pending";
 
+import { saveBeforeLeaving } from "./save-before-leaving";
 import { resolveServerTab } from "./server-tabs";
 import { hasUnsavedSettings } from "./settings-shared";
+
+function matchesGuildQuery(name: string, query: string): boolean {
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  if (!normalizedQuery) return true;
+  if (name.toLocaleLowerCase().includes(normalizedQuery)) return true;
+  const chosung = [...name].map((ch) => decomposeHangul(ch)[0] ?? ch).join("").toLocaleLowerCase();
+  return chosung.includes(normalizedQuery);
+}
 
 interface ServerListResponse { guilds: EnrichedGuild[] }
 
@@ -41,20 +52,44 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
   const [desktopOpen, setDesktopOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingGuild, setPendingGuild] = useState<EnrichedGuild | null>(null);
+  const [savingBeforeSwitch, setSavingBeforeSwitch] = useState(false);
   const desktopTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileTriggerRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const manageableGuilds = useMemo(() => {
-    const search = query.trim().toLocaleLowerCase();
-    return (data?.guilds ?? []).filter((guild) => guild.isManageable && guild.name.toLocaleLowerCase().includes(search));
+    return (data?.guilds ?? []).filter((guild) => guild.isManageable && matchesGuildQuery(guild.name, query));
   }, [data?.guilds, query]);
   const tab = resolveServerTab(searchParams.get("tab"));
+
+  useEffect(() => {
+    if (popoverOnly) return;
+    const handleResize = () => {
+      if (window.matchMedia("(min-width: 640px)").matches) {
+        setMobileOpen(false);
+      } else {
+        setDesktopOpen(false);
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [popoverOnly]);
 
   const closePicker = () => { setDesktopOpen(false); setMobileOpen(false); setQuery(""); };
   const navigate = (guild: EnrichedGuild) => {
     closePicker();
     router.push(`/servers/${guild.id}?tab=${encodeURIComponent(tab)}`);
+  };
+  const saveAndSwitch = async () => {
+    if (!pendingGuild || savingBeforeSwitch) return;
+    const target = pendingGuild;
+    await withPending(setSavingBeforeSwitch, async () => {
+      const saved = await saveBeforeLeaving("all");
+      if (saved) {
+        navigate(target);
+      }
+      setPendingGuild(null);
+    });
   };
   const selectGuild = (guild: EnrichedGuild) => {
     if (!guild.isInstalled) { openInvite({ guildId: guild.id }); return; }
@@ -97,7 +132,7 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
     </button>
   );
   const list = (
-    <div data-stagger className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2" aria-label="관리할 서버 목록">
+    <div role="region" data-stagger className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2" aria-label="관리할 서버 목록">
       {isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">서버 목록을 불러오고 있어요...</p>
         : error ? <div className="space-y-2 p-3 text-sm"><p>서버 목록과 현재 설정을 불러오지 못했어요.</p><Button variant="secondary" className="min-h-11" onClick={() => void mutate()}>다시 시도</Button></div>
         : manageableGuilds.length ? <>
@@ -138,12 +173,13 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
           {searchBox}{list}
         </SheetContent>
       </Sheet>}
-      <Dialog open={pendingGuild !== null} onOpenChange={(open) => { if (!open) setPendingGuild(null); }}>
+      <Dialog open={pendingGuild !== null} onOpenChange={(open) => { if (!open && !savingBeforeSwitch) setPendingGuild(null); }}>
         <DialogContent initialFocus={cancelRef} finalFocus={() => window.matchMedia("(min-width: 640px)").matches ? desktopTriggerRef.current : mobileTriggerRef.current} showCloseButton={false}>
           <DialogHeader><DialogTitle>저장하지 않고 서버를 바꿀까요?</DialogTitle><DialogDescription>{pendingGuild?.name} 서버로 이동하면 저장하지 않은 변경 사항이 사라져요.</DialogDescription></DialogHeader>
           <DialogFooter>
-            <Button ref={cancelRef} variant="secondary" className="min-h-11" onClick={() => setPendingGuild(null)}>계속 편집</Button>
-            <Button variant="danger" className="min-h-11" onClick={() => { if (pendingGuild) navigate(pendingGuild); setPendingGuild(null); }}>변경 사항 버리고 이동</Button>
+            <Button ref={cancelRef} variant="ghost" className="min-h-11" disabled={savingBeforeSwitch} onClick={() => setPendingGuild(null)}>계속 편집</Button>
+            <Button variant="secondary" className="min-h-11" disabled={savingBeforeSwitch} onClick={() => { if (pendingGuild) navigate(pendingGuild); setPendingGuild(null); }}>변경 사항 버리고 이동</Button>
+            <Button variant="cta" className="min-h-11" loading={savingBeforeSwitch} onClick={() => void saveAndSwitch()}>저장하고 이동</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

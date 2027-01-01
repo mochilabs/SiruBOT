@@ -76,4 +76,41 @@ describe("buildSpec", () => {
 		expect(withAccess.ok).toBe(true);
 		if (withAccess.ok) expect(withAccess.spec.access?.mode).toBe("roles");
 	});
+
+	it("validates collapsible design blocks with 1-10 items", () => {
+		const valid = buildSpec(
+			draft({
+				steps: [
+					{
+						type: "send_message",
+						design: {
+							accentColor: "blue",
+							items: [
+								{
+									kind: "collapsible",
+									items: [{ title: "자주 묻는 질문", description: "안내", content: "내용입니다." }],
+								},
+							],
+						},
+					},
+				],
+			}),
+		);
+		expect(valid.ok).toBe(true);
+
+		const emptyItems = buildSpec(
+			draft({
+				steps: [
+					{
+						type: "send_message",
+						design: {
+							accentColor: "blue",
+							items: [{ kind: "collapsible", items: [] }],
+						},
+					},
+				],
+			}),
+		);
+		expect(emptyItems.ok).toBe(false);
+	});
 });

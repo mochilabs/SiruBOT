@@ -9,6 +9,10 @@ const state = vi.hoisted(() => ({
 	botPresent: false,
 	polls: [] as boolean[],
 	dismiss: vi.fn(),
+	onboardingReload: vi.fn(),
+	saveIntents: vi.fn(),
+	summaryError: null as Error | null,
+	summaryReload: vi.fn(),
 	push: vi.fn(),
 }));
 
@@ -19,14 +23,20 @@ vi.mock("@/hooks/use-server-onboarding", () => ({
 			data: { intents: [], dismissed: false, botPresent: state.botPresent },
 			error: null,
 			isLoading: false,
-			reload: vi.fn(),
-			saveIntents: vi.fn(),
+			reload: state.onboardingReload,
+			saveIntents: state.saveIntents,
 			dismiss: state.dismiss,
 		};
 	},
 }));
 vi.mock("@/hooks/use-server-summary", () => ({
-	useServerSummary: () => ({ data: null, error: null, isLoading: true, patch: vi.fn(), reload: vi.fn() }),
+	useServerSummary: () => ({
+		data: null,
+		error: state.summaryError,
+		isLoading: !state.summaryError,
+		patch: vi.fn(),
+		reload: state.summaryReload,
+	}),
 }));
 vi.mock("@/components/navbar/navbar-slots", () => ({ NavbarContextPortal: () => null }));
 vi.mock("@/components/motion/primitives", () => ({
@@ -51,6 +61,10 @@ beforeEach(() => {
 	state.botPresent = false;
 	state.polls = [];
 	state.dismiss.mockReset().mockResolvedValue(undefined);
+	state.onboardingReload.mockReset();
+	state.saveIntents.mockReset().mockResolvedValue(undefined);
+	state.summaryError = null;
+	state.summaryReload.mockReset();
 	state.push.mockReset();
 	container = document.createElement("div");
 	document.body.append(container);
@@ -75,6 +89,34 @@ describe("OnboardingFlow", () => {
 
 		act(() => retry?.click());
 		expect(state.polls.at(-1)).toBe(true);
+		expect(state.onboardingReload).toHaveBeenCalledOnce();
+	});
+
+	it("shows a retry panel instead of an infinite skeleton when summary fails", async () => {
+		state.botPresent = true;
+		state.summaryError = new Error("서버 응답 없음");
+		render("ai");
+
+		const nextButton = [...document.body.querySelectorAll('[aria-label="단계 이동"] button')].find((button) => button.textContent === "다음");
+		await act(async () => nextButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+
+		expect(container.textContent).toContain("서버 정보를 불러오지 못했어요.");
+		const retry = [...container.querySelectorAll("button")].find((button) => button.textContent?.includes("다시 시도"));
+		expect(retry).toBeTruthy();
+		act(() => retry?.click());
+		expect(state.summaryReload).toHaveBeenCalledOnce();
+	});
+
+	it("does not render a duplicate skip button during setup", async () => {
+		state.botPresent = true;
+		render("ai");
+
+		const nextButton = [...document.body.querySelectorAll('[aria-label="단계 이동"] button')].find((button) => button.textContent === "다음");
+		await act(async () => nextButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+
+		const buttons = [...document.body.querySelectorAll('[aria-label="단계 이동"] button')].map((button) => button.textContent);
+		expect(buttons).not.toContain("건너뛰기");
+		expect(buttons).toContain("마치기");
 	});
 
 	it("moves on to the purpose cards once the bot is present, preselecting from ?for=", () => {

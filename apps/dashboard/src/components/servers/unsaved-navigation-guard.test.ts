@@ -21,8 +21,9 @@ function click(href: string, init: MouseEventInit & { target?: string; download?
 }
 
 describe("internalNavigationTarget", () => {
-  it("returns the path for a same-origin link to another page", () => {
+  it("returns the path for a same-origin link to another page or query string", () => {
     expect(click(`${window.location.origin}/servers?x=1#a`)).toBe("/servers?x=1#a");
+    expect(click(`${window.location.origin}${window.location.pathname}?tab=music`)).toBe(`${window.location.pathname}?tab=music`);
   });
 
   it("ignores external links, new tabs, modifier clicks, downloads and same-page links", () => {
@@ -30,6 +31,6 @@ describe("internalNavigationTarget", () => {
     expect(click(`${window.location.origin}/servers`, { target: "_blank" })).toBeNull();
     expect(click(`${window.location.origin}/servers`, { ctrlKey: true })).toBeNull();
     expect(click(`${window.location.origin}/servers`, { download: true })).toBeNull();
-    expect(click(`${window.location.origin}${window.location.pathname}?tab=music`)).toBeNull();
+    expect(click(`${window.location.origin}${window.location.pathname}${window.location.search}#section`)).toBeNull();
   });
 });
