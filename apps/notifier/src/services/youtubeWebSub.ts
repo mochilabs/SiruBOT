@@ -63,12 +63,22 @@ export function verifyWebSubSignature(rawBody: string, header: string | undefine
 	return timingSafeEqual(actual, expected);
 }
 
+export class YouTubeFeedError extends Error {
+	constructor(
+		message: string,
+		readonly status?: number
+	) {
+		super(message);
+		this.name = 'YouTubeFeedError';
+	}
+}
+
 export async function fetchYouTubeUploadsFeed(channelId: string, fetchFn: FetchFn = fetch): Promise<string> {
 	const response = await fetchFn(uploadsFeedUrl(channelId), {
 		headers: { 'User-Agent': USER_AGENT, Accept: 'application/atom+xml, application/xml, text/xml, */*' },
 		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
 	});
-	if (!response.ok) throw new Error(`유튜브 피드 fetch 실패: HTTP ${response.status}`);
+	if (!response.ok) throw new YouTubeFeedError(`유튜브 피드 fetch 실패: HTTP ${response.status}`, response.status);
 	return response.text();
 }
 
@@ -184,12 +194,20 @@ function pickAlternateHref(linkField: unknown): string | null {
 	return fallback;
 }
 
+function decodeNumericEntity(match: string, raw: string, radix: number): string {
+	const codePoint = Number.parseInt(raw, radix);
+	if (!Number.isInteger(codePoint) || codePoint < 0 || codePoint > 0x10ffff) return match;
+	if (codePoint >= 0xd800 && codePoint <= 0xdfff) return match;
+	return String.fromCodePoint(codePoint);
+}
+
 function decodeEntities(value: string): string {
 	return value
 		.replace(/&lt;/g, '<')
 		.replace(/&gt;/g, '>')
 		.replace(/&quot;/g, '"')
 		.replace(/&apos;/g, "'")
-		.replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+		.replace(/&#x([0-9a-fA-F]+);/gi, (match, hex: string) => decodeNumericEntity(match, hex, 16))
+		.replace(/&#(\d+);/g, (match, dec: string) => decodeNumericEntity(match, dec, 10))
 		.replace(/&amp;/g, '&');
 }

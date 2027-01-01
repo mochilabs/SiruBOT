@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { TICKET_TRANSCRIPT_BUCKET } from '@sirubot/utils';
+import { deriveKeyFromSecret, encryptBytes } from '@sirubot/utils/secretBox';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { requireAuth } from '../plugins/auth.ts';
 import { ObjectStore } from '../services/objectStore.ts';
@@ -143,6 +144,36 @@ describe('PUT /:bucket/*', () => {
 			const res = await put('t1/log.json', Buffer.from([1, 2, 3]));
 			expect(res.statusCode).toBe(400);
 			expect(res.json()).toEqual({ error: '대화 기록은 .json.gz 형식이어야 해요.' });
+		});
+
+		it('data-api가 봉인해 넘기는 대화록도 201이에요', async () => {
+			const key = deriveKeyFromSecret('storage-test-key');
+			if (!key) throw new Error('테스트 키를 만들지 못했어요');
+			const payload = encryptBytes(Buffer.from([0x1f, 0x8b, 0x08, 0x00]), key);
+			const res = await put('t1/sealed.json.gz', payload);
+			expect(res.statusCode).toBe(201);
+			expect(res.json()).toMatchObject({ key: 't1/sealed.json.gz', size: payload.length });
+		});
+
+		it('gzip 매직 바이트가 맞지 않으면 400이에요', async () => {
+			const notGzip = await put('t1/bad.json.gz', Buffer.from('not-gzip-content'));
+			expect(notGzip.statusCode).toBe(400);
+			expect(notGzip.json()).toEqual({ error: '유효한 gzip 파일이 아니에요.' });
+
+			const tooShort = await put('t1/short.json.gz', Buffer.from([0x1f]));
+			expect(tooShort.statusCode).toBe(400);
+			expect(tooShort.json()).toEqual({ error: '유효한 gzip 파일이 아니에요.' });
+		});
+
+		it('업로드 응답의 etag로 다시 요청하면 304이에요', async () => {
+			const res = await put('t1/log.json.gz', Buffer.from([0x1f, 0x8b, 0x08, 0x00]));
+			const { etag } = res.json() as { etag: string };
+			const cached = await fastify.inject({
+				method: 'GET',
+				url: `/${TICKET_TRANSCRIPT_BUCKET}/t1/log.json.gz`,
+				headers: { authorization: 'key', 'if-none-match': `"${etag}"` }
+			});
+			expect(cached.statusCode).toBe(304);
 		});
 
 		it('16MB를 넘으면 413이에요', async () => {

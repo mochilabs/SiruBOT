@@ -11,6 +11,13 @@ const RELEASE_LOCK_SCRIPT = `
   return 0
 `;
 
+const EXTEND_LOCK_SCRIPT = `
+  if redis.call('get', KEYS[1]) == ARGV[1] then
+    return redis.call('expire', KEYS[1], ARGV[2])
+  end
+  return 0
+`;
+
 export class NotifierRedis {
 	private client: RedisClientType | null = null;
 	private readonly memory = new Map<string, { value: string; expiresAt: number }>();
@@ -119,6 +126,22 @@ export class NotifierRedis {
 		if (entry && entry.expiresAt > now) return null;
 		this.memory.set(key, { value: token, expiresAt: now + ttlSeconds * 1000 });
 		return token;
+	}
+
+	public async extendLock(key: string, token: string, ttlSeconds: number): Promise<boolean> {
+		if (this.client?.isReady) {
+			try {
+				const result = await this.client.eval(EXTEND_LOCK_SCRIPT, { keys: [key], arguments: [token, String(ttlSeconds)] });
+				return Number(result) === 1;
+			} catch {
+				return false;
+			}
+		}
+		const now = Date.now();
+		const entry = this.memory.get(key);
+		if (!entry || entry.value !== token || entry.expiresAt <= now) return false;
+		this.memory.set(key, { value: token, expiresAt: now + ttlSeconds * 1000 });
+		return true;
 	}
 
 	public async releaseLock(key: string, token: string): Promise<void> {

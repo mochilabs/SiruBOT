@@ -1,6 +1,8 @@
-import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+
+const LIST_STAT_CONCURRENCY = 16;
 
 export interface StoredObject {
 	key: string;
@@ -55,16 +57,39 @@ export class ObjectStore {
 
 	async put(bucket: string, key: string, bytes: Uint8Array, contentType: string): Promise<StoredObject> {
 		const full = resolveObjectPath(this.root, bucket, key);
-		await mkdir(path.dirname(full), { recursive: true });
-		await writeFile(full, bytes);
-		return this.meta(bucket, key, bytes.length, contentType, new Date());
+		const dir = path.dirname(full);
+		await mkdir(dir, { recursive: true });
+		const tmp = path.join(dir, `.tmp-${process.pid}-${randomUUID()}`);
+		let written: Awaited<ReturnType<typeof stat>>;
+		try {
+			await writeFile(tmp, bytes);
+			// rename 뒤에 읽으면 같은 키에 낀 다른 쓰기의 정보를 읽을 수 있어 옮기기 전에 읽어요.
+			written = await stat(tmp);
+			await rename(tmp, full);
+		} catch (error) {
+			await unlink(tmp).catch(() => undefined);
+			throw error;
+		}
+		return this.meta(bucket, key, written.size, contentType, written.mtime);
 	}
 
-	async get(bucket: string, key: string): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+	async head(bucket: string, key: string): Promise<StoredObject | null> {
 		const full = resolveObjectPath(this.root, bucket, key);
 		try {
-			const bytes = await readFile(full);
-			return { bytes, contentType: contentTypeForKey(key) };
+			const st = await stat(full);
+			return this.meta(bucket, key, st.size, contentTypeForKey(key), st.mtime);
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+			throw error;
+		}
+	}
+
+	async get(bucket: string, key: string): Promise<{ bytes: Uint8Array; contentType: string; etag: string } | null> {
+		const full = resolveObjectPath(this.root, bucket, key);
+		try {
+			const [bytes, st] = await Promise.all([readFile(full), stat(full)]);
+			const meta = this.meta(bucket, key, st.size, contentTypeForKey(key), st.mtime);
+			return { bytes, contentType: meta.contentType, etag: meta.etag };
 		} catch (error) {
 			// A missing object is a 404; permission or IO errors must not masquerade as one.
 			if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
@@ -75,20 +100,18 @@ export class ObjectStore {
 	async delete(bucket: string, key: string): Promise<boolean> {
 		const full = resolveObjectPath(this.root, bucket, key);
 		try {
-			await stat(full);
-		} catch {
-			return false;
+			await unlink(full);
+			return true;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+			throw error;
 		}
-		await rm(full, { force: true });
-		return true;
 	}
 
 	async list(bucket: string, prefix: string, maxKeys: number): Promise<{ items: StoredObject[]; truncated: boolean }> {
 		const base = resolveBucketDir(this.root, bucket);
-		const out: StoredObject[] = [];
-		let truncated = false;
+		const matches: { entryRel: string; entryPath: string }[] = [];
 		const walk = async (dir: string, rel: string): Promise<void> => {
-			if (truncated) return;
 			let entries;
 			try {
 				entries = await readdir(dir, { withFileTypes: true });
@@ -96,24 +119,44 @@ export class ObjectStore {
 				return;
 			}
 			for (const entry of entries) {
-				if (truncated) return;
+				// Skip hidden entries (including in-flight .tmp-* staging files from put()).
+				if (entry.name.startsWith('.')) continue;
 				const entryRel = rel ? `${rel}/${entry.name}` : entry.name;
 				const entryPath = path.join(dir, entry.name);
 				if (entry.isDirectory()) {
 					// A prefix can only match below a directory that is a prefix of it.
 					if (!prefix || prefix.startsWith(`${entryRel}/`) || entryRel.startsWith(prefix)) await walk(entryPath, entryRel);
 				} else if (!prefix || entryRel.startsWith(prefix)) {
-					if (out.length >= maxKeys) {
-						truncated = true;
-						return;
-					}
-					const st = await stat(entryPath);
-					out.push(this.meta(bucket, entryRel, st.size, contentTypeForKey(entryRel), st.mtime));
+					matches.push({ entryRel, entryPath });
 				}
 			}
 		};
 		await walk(base, '');
-		return { items: out.sort((a, b) => a.key.localeCompare(b.key)), truncated };
+		matches.sort((a, b) => a.entryRel.localeCompare(b.entryRel));
+		const truncated = matches.length > maxKeys;
+		const selected = matches.slice(0, maxKeys);
+		const results: (StoredObject | null)[] = new Array(selected.length);
+		let nextIndex = 0;
+		const workerCount = Math.min(LIST_STAT_CONCURRENCY, selected.length);
+		await Promise.all(
+			Array.from({ length: workerCount }, async () => {
+				while (nextIndex < selected.length) {
+					const idx = nextIndex++;
+					const { entryRel, entryPath } = selected[idx];
+					try {
+						const st = await stat(entryPath);
+						results[idx] = this.meta(bucket, entryRel, st.size, contentTypeForKey(entryRel), st.mtime);
+					} catch (error) {
+						if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+							results[idx] = null;
+							continue;
+						}
+						throw error;
+					}
+				}
+			})
+		);
+		return { items: results.filter((item): item is StoredObject => item !== null), truncated };
 	}
 
 	private meta(bucket: string, key: string, size: number, contentType: string, lastModified: Date): StoredObject {

@@ -112,6 +112,16 @@ describe('resolveYouTubeChannel', () => {
 		expect(fetchFn).toHaveBeenCalledWith('https://www.youtube.com/@siru', expect.anything());
 	});
 
+	it('decodes decimal and hex entities while leaving out-of-range code points intact', async () => {
+		const fetchFn: FetchFn = vi.fn(async () =>
+			xmlResponse(
+				`<html><title>A &#38; B &#x26; &#xAC00; &#x1F600; &#99999999; &#x110000; &#xD800; - YouTube</title><script>{"channelId":"${CHANNEL_ID}"}</script></html>`
+			)
+		);
+		const resolved = await resolveYouTubeChannel('@entities', fetchFn);
+		expect(resolved).toEqual({ channelId: CHANNEL_ID, channelName: 'A & B & 가 😀 &#99999999; &#x110000; &#xD800;' });
+	});
+
 	it('throws when the page contains no channel id', async () => {
 		const fetchFn: FetchFn = vi.fn(async () => xmlResponse('<html><title>없음 - YouTube</title></html>'));
 		await expect(resolveYouTubeChannel('@ghost', fetchFn)).rejects.toThrow('UC...');

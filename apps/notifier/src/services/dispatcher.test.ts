@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaClient, SocialSubscription } from '@sirubot/prisma';
 import type { SocialEvent } from '@sirubot/utils';
-import { SocialDispatcher } from './dispatcher.ts';
+import { PUBLISHED_AT_GRACE_MS, SocialDispatcher } from './dispatcher.ts';
 import type { NotifierRedis } from './redis.ts';
 
 const EVENT: SocialEvent = {
@@ -245,6 +245,24 @@ describe('SocialDispatcher.dispatch', () => {
 		await makeDispatcher(makeDb(), redis, fetchFn).dispatch(EVENT);
 		expect(fetchFn).toHaveBeenCalledTimes(1);
 		expect(redis.incrWithTtl).toHaveBeenCalledTimes(1);
+	});
+
+	it('applies a bounded grace margin to the createdAt <= publishedAt filter', async () => {
+		const redis = new FakeRedis() as unknown as NotifierRedis;
+		const publishedAt = Date.UTC(2026, 9, 19, 12, 0, 0);
+		const findMany = vi.fn(async () => []);
+		const db = makeDb({ findMany });
+		await makeDispatcher(db, redis, vi.fn()).dispatch({ ...EVENT, publishedAt });
+		expect(findMany).toHaveBeenCalledWith({
+			where: {
+				platform: EVENT.platform,
+				sourcePlatformId: EVENT.sourceId,
+				status: 'active',
+				createdAt: { lte: new Date(publishedAt + PUBLISHED_AT_GRACE_MS) }
+			}
+		});
+		expect(PUBLISHED_AT_GRACE_MS).toBeGreaterThan(0);
+		expect(PUBLISHED_AT_GRACE_MS).toBeLessThanOrEqual(60 * 60 * 1000);
 	});
 
 	it('marks the subscription failed after five consecutive delivery failures', async () => {

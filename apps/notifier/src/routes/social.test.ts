@@ -55,6 +55,31 @@ function makeDb(rows: Row[]) {
 	return {
 		socialSubscription: {
 			findMany: vi.fn(async ({ where }: { where: { guildId: string } }) => rows.filter((row) => row.guildId === where.guildId)),
+			findUnique: vi.fn(
+				async ({
+					where
+				}: {
+					where: {
+						guildId_platform_sourcePlatformId_targetChannelId: {
+							guildId: string;
+							platform: string;
+							sourcePlatformId: string;
+							targetChannelId: string;
+						};
+					};
+				}) => {
+					const key = where.guildId_platform_sourcePlatformId_targetChannelId;
+					return (
+						rows.find(
+							(row) =>
+								row.guildId === key.guildId &&
+								row.platform === key.platform &&
+								row.sourcePlatformId === key.sourcePlatformId &&
+								row.targetChannelId === key.targetChannelId
+						) ?? null
+					);
+				}
+			),
 			findFirst: vi.fn(
 				async ({ where }: { where: { id: string; guildId: string } }) =>
 					rows.find((row) => row.id === where.id && row.guildId === where.guildId) ?? null

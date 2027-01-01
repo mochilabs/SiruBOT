@@ -2,7 +2,16 @@ import type { PrismaClient } from '@sirubot/prisma';
 import type { SocialEvent } from '@sirubot/utils';
 import { ChzzkApiError, fetchChzzkLiveStatus, fetchChzzkLiveThumbnail, type ChzzkLiveStatus } from './chzzkApi.ts';
 import type { FetchFn } from '../utils/fetch.ts';
-import { BREAKER_THRESHOLD, SubscriptionPoller, type PollOutcome } from './pollingLoop.ts';
+import {
+	BREAKER_THRESHOLD,
+	isGlobalPollFailure,
+	isValidChannelFailureState,
+	nextBackoffMs,
+	runWithConcurrency,
+	SubscriptionPoller,
+	type ChannelFailureState,
+	type PollOutcome
+} from './pollingLoop.ts';
 import type { NotifierRedis } from './redis.ts';
 import { getLogger } from '../utils/logger.ts';
 
@@ -11,8 +20,17 @@ const logger = getLogger('chzzkPoller');
 const TICK_MS = 30_000;
 const LOCK_KEY = 'sirubot:social:chzzk:poll-lock';
 const LOCK_TTL_SECONDS = 25;
+const LOCK_EXTEND_INTERVAL_MS = 10_000;
+const LOCK_EXTEND_EVERY_ITEMS = 6;
+const POLL_CONCURRENCY = 6;
 const STATE_KEY_PREFIX = 'sirubot:social:chzzk:live:';
 const STATE_TTL_SECONDS = 7 * 24 * 60 * 60;
+const FAIL_KEY_PREFIX = 'sirubot:social:chzzk:fail:';
+const FAILURE_TTL_SECONDS = 24 * 60 * 60;
+const FAILURE_BACKOFF_BASE_MS = 60_000;
+const FAILURE_BACKOFF_MAX_MS = 30 * 60 * 1000;
+const NOT_FOUND_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+const NOT_FOUND_COOLDOWN_SECONDS = 6 * 60 * 60;
 const INTERVAL_ONLINE_MS = 2 * 60 * 1000;
 const INTERVAL_OFFLINE_MS = 5 * 60 * 1000;
 const SUBSCRIPTION_CACHE_MS = 60_000;
@@ -59,30 +77,78 @@ export class ChzzkPoller extends SubscriptionPoller {
 		if (!channels) return 'failed';
 		if (channels.length === 0) return 'skipped';
 
-		let tickFailed = false;
-		for (const channel of channels) {
-			if (this.isStopped) return 'skipped';
-			const channelId = channel.sourcePlatformId;
-			const state = await this.readJsonState<ChannelState>(
-				`${STATE_KEY_PREFIX}${channelId}`,
-				(s) => typeof s.isLive === 'boolean' && typeof s.lastPolledAt === 'number'
-			);
-			const interval = state?.isLive ? INTERVAL_ONLINE_MS : INTERVAL_OFFLINE_MS;
-			if (state && now - state.lastPolledAt < interval) continue;
-			try {
-				const status = await fetchChzzkLiveStatus(channelId, this.fetchFn);
-				await this.handleTransition(channel, state, status);
-			} catch (error) {
-				if (error instanceof ChzzkApiError && error.status === 404) {
-					logger.warn(`치지직 채널 ${channelId}을(를) 찾을 수 없어요. 삭제된 채널이에요. 구독을 정리해 주세요.`);
-					continue;
+		let attempted = 0;
+		let failed = 0;
+		let lockLost = false;
+		const maybeExtendLock = this.createLockExtender(LOCK_EXTEND_INTERVAL_MS, LOCK_EXTEND_EVERY_ITEMS);
+
+		await runWithConcurrency(
+			channels,
+			POLL_CONCURRENCY,
+			async (channel) => {
+				if (!(await maybeExtendLock())) {
+					lockLost = true;
+					return;
 				}
-				tickFailed = true;
-				logger.warn(`치지직 채널 ${channelId} 폴링 실패:`, String(error));
+				if (this.isStopped || lockLost) return;
+				const result = await this.pollChannel(channel, now);
+				if (result === 'ok') attempted++;
+				if (result === 'failed') {
+					attempted++;
+					failed++;
+				}
+			},
+			() => this.isStopped || lockLost
+		);
+
+		if (this.isStopped || lockLost) return 'skipped';
+		// 백오프로 아무것도 시도하지 않은 틱은 회복의 증거가 아니에요. 연속 실패 수를 그대로 둬요.
+		if (attempted === 0) return 'skipped';
+		return isGlobalPollFailure(attempted, failed) ? 'failed' : 'ok';
+	}
+
+	private async pollChannel(channel: PolledChzzkChannel, now: number): Promise<'ok' | 'failed' | 'skipped'> {
+		const channelId = channel.sourcePlatformId;
+		const failKey = `${FAIL_KEY_PREFIX}${channelId}`;
+		const failure = await this.readJsonState<ChannelFailureState>(failKey, isValidChannelFailureState);
+		if (failure && now < failure.nextRetryAt) return 'skipped';
+
+		const state = await this.readJsonState<ChannelState>(
+			`${STATE_KEY_PREFIX}${channelId}`,
+			(s) => typeof s.isLive === 'boolean' && typeof s.lastPolledAt === 'number'
+		);
+		const interval = state?.isLive ? INTERVAL_ONLINE_MS : INTERVAL_OFFLINE_MS;
+		if (state && now - state.lastPolledAt < interval) return 'skipped';
+
+		let status: ChzzkLiveStatus;
+		try {
+			status = await fetchChzzkLiveStatus(channelId, this.fetchFn);
+		} catch (error) {
+			if (error instanceof ChzzkApiError && error.status === 404) {
+				logger.warn(`치지직 채널 ${channelId}을(를) 찾을 수 없어요. 삭제된 채널이에요. 구독을 정리해 주세요.`);
+				await this.saveState(channelId, { isLive: false, liveId: null, lastPolledAt: now });
+				await this.options.redis.set(
+					failKey,
+					JSON.stringify({ count: (failure?.count ?? 0) + 1, nextRetryAt: now + NOT_FOUND_COOLDOWN_MS }),
+					NOT_FOUND_COOLDOWN_SECONDS
+				);
+				return 'skipped';
 			}
+			const count = (failure?.count ?? 0) + 1;
+			const backoffMs = nextBackoffMs(count, FAILURE_BACKOFF_BASE_MS, FAILURE_BACKOFF_MAX_MS);
+			await this.options.redis.set(failKey, JSON.stringify({ count, nextRetryAt: now + backoffMs }), FAILURE_TTL_SECONDS);
+			logger.warn(`치지직 채널 ${channelId} 폴링 실패 (${count}회, ${Math.round(backoffMs / 1000)}s 백오프):`, String(error));
+			return 'failed';
 		}
 
-		return tickFailed ? 'failed' : 'ok';
+		try {
+			await this.handleTransition(channel, state, status);
+			if (failure) await this.options.redis.del(failKey);
+			return 'ok';
+		} catch (error) {
+			logger.warn(`치지직 채널 ${channelId} 이벤트 전송 실패:`, String(error));
+			return 'failed';
+		}
 	}
 
 	private async getChannels(db: PrismaClient, now: number): Promise<PolledChzzkChannel[] | null> {
@@ -113,7 +179,8 @@ export class ChzzkPoller extends SubscriptionPoller {
 			await this.saveState(channelId, { isLive: status.isLive, liveId: status.liveId, lastPolledAt: now });
 			return;
 		}
-		if (status.isLive && !state.isLive) {
+		const isNewBroadcastId = status.liveId !== null && state.liveId !== null && status.liveId !== state.liveId;
+		if (status.isLive && (!state.isLive || isNewBroadcastId)) {
 			const author = status.channelName ?? channel.sourceName ?? channelId;
 			const publishedAt = this.now();
 			const event: SocialEvent = {

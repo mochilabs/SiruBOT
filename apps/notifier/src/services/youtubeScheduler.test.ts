@@ -31,15 +31,20 @@ function makeScheduler(options: {
 	fetchFn?: ReturnType<typeof vi.fn>;
 	callbackUrl?: string | null;
 	hubSecret?: string | null;
+	now?: () => number;
 }) {
 	const store = new Map<string, string>();
 	const redis = {
 		store,
 		acquireLock: vi.fn(async () => 'token'),
+		extendLock: vi.fn(async () => true),
 		releaseLock: vi.fn(async () => undefined),
 		get: vi.fn(async (key: string) => store.get(key) ?? null),
 		set: vi.fn(async (key: string, value: string) => {
 			store.set(key, value);
+		}),
+		del: vi.fn(async (key: string) => {
+			store.delete(key);
 		})
 	};
 	const db = { socialSubscription: { findMany: options.findMany } } as unknown as PrismaClient;
@@ -52,9 +57,9 @@ function makeScheduler(options: {
 		callbackUrl: options.callbackUrl ?? null,
 		hubSecret: options.hubSecret ?? null,
 		fetchFn: fetchFn as never,
-		now: () => NOW
+		now: options.now ?? (() => NOW)
 	});
-	return { scheduler: scheduler as unknown as Pollable, db, redis, fetchFn, dispatch };
+	return { scheduler: scheduler as unknown as Pollable & YouTubeScheduler, db, redis, fetchFn, dispatch };
 }
 
 describe('YouTubeScheduler.pollOnce', () => {
@@ -105,5 +110,60 @@ describe('YouTubeScheduler.pollOnce', () => {
 		const hubCalls = fetchFn.mock.calls.filter(([url]) => String(url).includes('pubsubhubbub')).length;
 		await scheduler.pollOnce(db, NOW);
 		expect(fetchFn.mock.calls.filter(([url]) => String(url).includes('pubsubhubbub'))).toHaveLength(hubCalls);
+	});
+
+	it('isolates 404 channels with a cooldown and never reports a global failure', async () => {
+		const fetchFn = vi.fn(async () => new Response('', { status: 404 }));
+		const { scheduler, db, redis } = makeScheduler({
+			findMany: vi.fn(async () => [{ sourcePlatformId: CHANNEL_ID }]),
+			fetchFn
+		});
+		// 404 쿨다운에 걸린 채널은 시도로 세지 않아요. 그래서 이 틱은 성공도 실패도 아니에요.
+		await expect(scheduler.pollOnce(db, NOW)).resolves.toBe('skipped');
+		expect(redis.store.has(`sirubot:social:youtube:audit-fail:${CHANNEL_ID}`)).toBe(true);
+		await expect(scheduler.pollOnce(db, NOW + 60_000)).resolves.toBe('skipped');
+		expect(fetchFn).toHaveBeenCalledTimes(1);
+	});
+
+	it('backs off a single failing channel without failing the tick globally', async () => {
+		const fetchFn = vi.fn(async (url: string) =>
+			url.includes('broken') ? new Response('', { status: 500 }) : new Response(feedXml(), { status: 200 })
+		);
+		const { scheduler, db, redis } = makeScheduler({
+			findMany: vi.fn(async () => [{ sourcePlatformId: 'broken' }, { sourcePlatformId: CHANNEL_ID }]),
+			fetchFn
+		});
+		await expect(scheduler.pollOnce(db, NOW)).resolves.toBe('ok');
+		expect(redis.store.has('sirubot:social:youtube:audit-fail:broken')).toBe(true);
+		expect(redis.store.has(AUDIT_KEY)).toBe(true);
+	});
+
+	it('reports a failed tick on widespread outages across multiple channels', async () => {
+		const fetchFn = vi.fn(async () => new Response('', { status: 500 }));
+		const { scheduler, db } = makeScheduler({
+			findMany: vi.fn(async () => [{ sourcePlatformId: 'ch-1' }, { sourcePlatformId: 'ch-2' }, { sourcePlatformId: 'ch-3' }]),
+			fetchFn
+		});
+		await expect(scheduler.pollOnce(db, NOW)).resolves.toBe('failed');
+	});
+
+	it('polls with bounded concurrency and calls extendLock during long sweeps', async () => {
+		let active = 0;
+		let peak = 0;
+		const fetchFn = vi.fn(async () => {
+			active++;
+			peak = Math.max(peak, active);
+			await new Promise((resolve) => setTimeout(resolve, 15));
+			active--;
+			return new Response(feedXml(), { status: 200 });
+		});
+		const channels = Array.from({ length: 10 }, (_, i) => ({ sourcePlatformId: `UC${String(i).padStart(22, 'x')}` }));
+		const { scheduler, redis } = makeScheduler({ findMany: vi.fn(async () => channels), fetchFn });
+		scheduler.start();
+		await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(10));
+		scheduler.stop();
+		expect(peak).toBeGreaterThan(1);
+		expect(peak).toBeLessThanOrEqual(6);
+		expect(redis.extendLock).toHaveBeenCalled();
 	});
 });
