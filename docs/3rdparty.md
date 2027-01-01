@@ -29,7 +29,7 @@
 | 3RD-03 | `youtube-plugin` (official `youtube-source`) | Lavalink server plugin | `dev.lavalink.youtube:youtube-plugin` | Track loading / format resolution | Match the node's `lavaplayer` version |
 | 3RD-04 | SponsorBlock API | data-api external HTTP | `sponsor.ajay.app/api/skipSegments` | millisecond skip segments | BOT controls current-track seek; mixer receives incoming start |
 | 3RD-05 | `lavalink-client` | Bot client library | Patched `2.11.3` (`apps/bot/package.json`) | `LavalinkManager`, Player / QueueStore hooks | `autoSkip: false` is required |
-| 3RD-06 | `discord.js` + `@sapphire/framework` | Bot framework | `^14.27.0` / `^5.5.1` | Slash command and precondition registration | Bot conventions are in `.claude/skills/sapphire-command` |
+| 3RD-06 | `discord.js` + `@sapphire/framework` | Bot framework | `^14.29.0` / `^5.5.1` | Slash command and precondition registration | Bot conventions are in `.claude/skills/sapphire-command` |
 | 3RD-07 | Prisma, Redis, Fastify, Next.js, Takumi, Sentry, etc. | Runtime dependencies | See table in Section 2 | Type and client contracts | Run `yarn generate` first |
 | 3RD-08 | lrclib, Open-Meteo, tracker.delivery, TV Asahi, YouTube internal API, Deezer, MusicBrainz, OpenAI-compatible LLM, side servers, Netease, Lrcmux | External HTTP | `apps/data-api/src/providers/*`, `packages/isrc/src/providers/*`, bot clients | REST, including unofficial APIs | YouTube's internal API can change without notice |
 
@@ -131,7 +131,7 @@ All callers live in `mixerService.ts`. The plugin's `api/openapi.yaml` is the fu
 
 ### 3RD-06. `discord.js` + `@sapphire/framework`
 
-- **Versions:** `discord.js ^14.27.0` (`apps/bot`, `packages/utils`), `@sapphire/framework ^5.5.1` plus `@sapphire/plugin-subcommands ^7.0.1`.
+- **Versions:** `discord.js ^14.29.0` (`apps/bot`, `packages/utils`), `@sapphire/framework ^5.5.1` plus `@sapphire/plugin-subcommands ^7.0.1`.
 - **Contract surface:** Registration conventions for slash commands, preconditions, and interaction handlers (Sapphire stores). Follow `apps/bot/AGENTS.md` and the `sapphire-command` skill (`.claude/skills/sapphire-command/SKILL.md`). Avoid duplicating those conventions here.
 - **Fragile Rule:** Each playback command exports its precondition list (`preconditions` in `apps/bot/src/features/music/discord/subcommands/*.ts`; the folder name is historical, no command registers subcommands), and the order is part of the permission and voice-state contract. Control commands run `NodeAvailable`, `VoiceConnected`, `SameVoiceChannel`, `SongPlaying`, `DJOrAlone` (`/이전곡` skips `SongPlaying`, `/건너뛰기` has `MemberListenable` instead of `DJOrAlone` because it can open a vote); `/재생` has an empty list and leaves node, voice-channel and permission checks to its own flow (`features/music/discord/utils/playGate.ts`, `features/music/application/play.ts`). Changing the order changes which error a user sees first. Where a command may be used is checked once for every command by the global `CommandChannelAllowed` precondition (`apps/bot/src/discord/preconditions/`), not in these lists.
 

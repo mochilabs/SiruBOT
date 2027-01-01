@@ -599,7 +599,7 @@ This section lists only values that **must match across apps** or are required t
 | `NOTIFIER_AUTH_KEY` | data-api · notifier | Same. notifier refuses to start without it |
 | `SHARD_MANAGER_AUTH_KEY` | dashboard | Same value as shardmanager's `AUTH_KEY`. No fallback |
 | `REDIS_AUTH_KEY` | bot · data-api · notifier | Redis message signing. A mismatch drops messages with only a warning in the log. `REDIS_AUTH_KEY_PREVIOUS` is accepted for verification during a rotation |
-| `REDIS_ENVELOPE_MODE` | bot · data-api · notifier | `compat` (default), `v2` or `strict`. Advance all three apps one step at a time (`./runbook-production.md`) |
+| `REDIS_ENVELOPE_MODE` | bot · data-api · notifier | `compat`, `v2` or `strict`. Unset means `strict` in production and `compat` elsewhere. Set `v2` on all three apps before a rollout, then move them to `strict` one step at a time (`./runbook-production.md`) |
 | `DATA_API_URL` · `STORAGE_URL` · `NOTIFIER_URL` · `SHARD_MANAGER_URL` | callers | Inter-app addresses. Without `DATA_API_URL` the bot's gateway features fail immediately; the production bot requires `SHARD_MANAGER_URL` |
 | `STORAGE_PUBLIC_URL` | storage | Required. Public https address, baked into issued URLs |
 | `NOTIFIER_PUBLIC_URL` | notifier | Callback address for YouTube WebSub and Twitch EventSub. Without it, those pushes are off |
