@@ -205,13 +205,38 @@ describe('customCommandSpecSchemaV2 — 신규 스텝', () => {
 							{ kind: 'text', content: '## 공지' },
 							{ kind: 'separator' },
 							{ kind: 'section', content: '본문', thumbnailUrl: 'https://example.com/a.png' },
-							{ kind: 'media', urls: ['https://example.com/b.png'] }
+							{ kind: 'media', urls: ['https://example.com/b.png'] },
+							{
+								kind: 'collapsible',
+								items: [
+									{ title: '항목 1', description: '간단 설명', content: '상세 내용' },
+									{ title: '항목 2', content: '설명 없는 내용' }
+								]
+							}
 						]
 					}
 				}
 			]
 		};
 		expect(customCommandSpecSchemaV2.safeParse(okDesign).success).toBe(true);
+	});
+
+	it('validates collapsible design block constraints', () => {
+		const wrap = (items: unknown[]) => ({
+			version: 2,
+			steps: [{ type: 'send_message', design: { items: [{ kind: 'collapsible', items }] } }]
+		});
+		expect(customCommandSpecSchemaV2.safeParse(wrap([])).success).toBe(false);
+		expect(customCommandSpecSchemaV2.safeParse(wrap(Array.from({ length: 11 }, (_, i) => ({ title: `t${i}`, content: 'c' })))).success).toBe(
+			false
+		);
+		expect(customCommandSpecSchemaV2.safeParse(wrap([{ title: '', content: 'c' }])).success).toBe(false);
+		expect(customCommandSpecSchemaV2.safeParse(wrap([{ title: 'a'.repeat(101), content: 'c' }])).success).toBe(false);
+		expect(customCommandSpecSchemaV2.safeParse(wrap([{ title: 't', description: 'd'.repeat(101), content: 'c' }])).success).toBe(false);
+		expect(customCommandSpecSchemaV2.safeParse(wrap([{ title: 't', content: '' }])).success).toBe(false);
+		expect(customCommandSpecSchemaV2.safeParse(wrap([{ title: 't', content: 'c'.repeat(2001) }])).success).toBe(false);
+		const parsed = customCommandSpecSchemaV2.parse(wrap([{ title: 'a'.repeat(100), description: 'd'.repeat(100), content: 'c'.repeat(2000) }]));
+		expect(parsed.steps[0]?.type === 'send_message' && parsed.steps[0].design?.accentColor).toBe('blue');
 	});
 
 	it('exports the argv substitution bound', () => {

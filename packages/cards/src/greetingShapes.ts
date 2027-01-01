@@ -89,12 +89,23 @@ function shapeElement(kind: GreetingShapeKind, w: number, h: number, inset: numb
 	}
 }
 
+function hashId(value: string): string {
+	let hash = 0x811c9dc5;
+	for (let i = 0; i < value.length; i += 1) {
+		hash ^= value.charCodeAt(i);
+		hash = Math.imul(hash, 0x01000193);
+	}
+	return (hash >>> 0).toString(36);
+}
+
 export function shapeSvg(layer: GreetingShapeLayer): CardElement {
 	const w = layer.width;
 	const h = layer.height;
 	const strokeWidth = layer.strokeColor && (layer.strokeWidth ?? 0) > 0 ? (layer.strokeWidth ?? 0) : 0;
 	const filled = layer.filled !== false;
-	const gradientId = `g-${layer.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+	const slug = layer.id.replace(/[^a-zA-Z0-9_-]/g, '');
+	const suffix = hashId(`${layer.id}\0${layer.color}\0${layer.gradientTo ?? ''}\0${layer.gradientAngle ?? 45}`);
+	const gradientId = slug ? `g-${slug}-${suffix}` : `g-${suffix}`;
 	const useGradient = filled && Boolean(layer.gradientTo);
 
 	let fill = 'none';

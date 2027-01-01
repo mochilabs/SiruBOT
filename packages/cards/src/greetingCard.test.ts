@@ -36,10 +36,14 @@ describe('greetingCard — 좌표 계약', () => {
 		expect(style(avatar!)).toMatchObject({ left: 300 - 106, top: 337.5 - 106, width: 212, height: 212, backgroundColor: '#ffffff' });
 	});
 
-	it('아바타 이미지가 없으면 ♪ 자리표시자, 있으면 img를 써요', () => {
+	it('아바타 이미지가 없으면 닉네임 첫 글자 자리표시자, 있으면 img를 써요', () => {
 		const layer: GreetingLayer = { id: 'a', type: 'avatar', x: 50, y: 50, size: 100, ringColor: '#fff000' };
 		const placeholder = children(layerNodes(greetingCard(image([layer]), vars))[0]!)[0] as CardElement;
-		expect(placeholder.props.children).toBe('♪');
+		expect(placeholder.props.children).toBe('시');
+		const latin = children(layerNodes(greetingCard(image([layer]), { ...vars, displayName: ' alice ' }))[0]!)[0] as CardElement;
+		expect(latin.props.children).toBe('A');
+		const blank = children(layerNodes(greetingCard(image([layer]), { ...vars, displayName: '   ' }))[0]!)[0] as CardElement;
+		expect(blank.props.children).toBe('?');
 		const withImage = children(layerNodes(greetingCard(image([layer]), { ...vars, avatar: 'data:image/png;base64,AAAA' }))[0]!)[0] as CardElement;
 		expect(withImage.type).toBe('img');
 		expect(withImage.props.src).toBe('data:image/png;base64,AAAA');
@@ -122,12 +126,14 @@ describe('greetingCard — 텍스트', () => {
 	const text = (align: 'left' | 'center' | 'right', x: number): CardElement =>
 		layerNodes(greetingCard(image([{ id: 't', type: 'text', x, y: 40, size: 40, color: '#ffffff', bold: true, align, text: '안녕' }]), vars))[0]!;
 
-	it('가까운 가장자리까지의 폭으로 최대 폭을 제한하고 align에 따라 기준점을 잡아요', () => {
+	it('정렬별 사용 가능한 여백으로 최대 폭을 제한하고 align에 따라 기준점을 잡아요', () => {
 		expect(style(text('center', 50))).toMatchObject({ left: 600 - 568, width: 1136, justifyContent: 'center' });
-		expect(style(text('left', 50))).toMatchObject({ left: 600, justifyContent: 'flex-start' });
-		expect(style(text('right', 50))).toMatchObject({ left: 600 - 1136, justifyContent: 'flex-end' });
-		expect(style(text('left', 8))).toMatchObject({ left: 96, width: 128 });
-		expect(style(text('left', 1))).toMatchObject({ width: 120 });
+		expect(style(text('left', 50))).toMatchObject({ left: 600, width: 536, justifyContent: 'flex-start' });
+		expect(style(text('right', 50))).toMatchObject({ left: 64, width: 536, justifyContent: 'flex-end' });
+		expect(style(text('left', 8))).toMatchObject({ left: 96, width: 1040 });
+		expect(style(text('left', 95))).toMatchObject({ left: 1140, width: 120 });
+		expect(style(text('right', 92))).toMatchObject({ left: 64, width: 1040 });
+		expect(style(text('right', 5))).toMatchObject({ left: -60, width: 120 });
 	});
 
 	it('y %는 텍스트 상자의 세로 중심이에요', () => {
@@ -236,7 +242,7 @@ describe('greetingCard — 텍스트 효과', () => {
 
 	it('효과 필드가 없으면 예전 스타일 그대로예요 (600/900, 줄 간격 1.25, 기본 그림자, 한 줄 말줄임)', () => {
 		expect(inner(text())).toEqual({
-			display: 'flex',
+			display: 'block',
 			maxWidth: 1200 - 64,
 			fontSize: 40,
 			fontWeight: 600,
@@ -271,10 +277,15 @@ describe('greetingCard — 텍스트 효과', () => {
 		expect(inner(text({ stroke: { color: '#000000', width: 0 } }))).not.toHaveProperty('WebkitTextStroke');
 	});
 
-	it('그라디언트 글자는 background-clip: text와 투명 글자색이에요 (0° = 왼→오른쪽)', () => {
+	it('그라디언트 글자는 background-clip: text와 투명 글자색이고 기본 그림자는 생략해요 (0° = 왼→오른쪽)', () => {
 		const style0 = inner(text({ color: '#ff0000', gradient: { to: '#0000ff' } }));
 		expect(style0).toMatchObject({ backgroundClip: 'text', color: 'transparent', backgroundImage: 'linear-gradient(90deg, #ff0000, #0000ff)' });
-		expect(inner(text({ gradient: { to: '#0000ff', angle: 90 } })).backgroundImage).toContain('180deg');
+		expect(style0).not.toHaveProperty('textShadow');
+		const shadow = { color: '#000000', opacity: 0.5, blur: 4, offsetX: 1, offsetY: 2 };
+		expect(inner(text({ gradient: { to: '#0000ff', angle: 90 }, shadow }))).toMatchObject({
+			backgroundImage: 'linear-gradient(180deg, #ffffff, #0000ff)',
+			textShadow: '1px 2px 4px rgba(0,0,0,0.5)'
+		});
 	});
 
 	it('maxWidth + wrap은 줄바꿈 박스이고 maxLines는 높이를 잘라요', () => {

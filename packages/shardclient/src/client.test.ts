@@ -44,8 +44,13 @@ vi.mock('./core/ws.ts', () => ({
 			wsState.sent.push(message);
 		}
 
-		removeAllListeners(): void {
-			wsState.handlers.clear();
+		removeAllListeners(op?: string): void {
+			if (op) {
+				wsState.handlers.delete(op);
+			} else {
+				wsState.handlers.clear();
+				wsState.closeCallback = null;
+			}
 		}
 
 		onClose(callback: (code: number, reason: string) => void): void {
@@ -184,6 +189,26 @@ describe('ShardClient.identify', () => {
 		emit(WsOp.IDENTIFY_ACK, { shardIds: [], shardCount: 0, reason: 'no_shards' });
 
 		await expect(promise).rejects.toBeInstanceOf(NoShardsAvailableError);
+	});
+
+	it('IDENTIFY_ACK 전에 소켓이 닫히면 10초 타임아웃을 기다리지 않고 즉시 실패해요', async () => {
+		vi.useFakeTimers();
+		const instance = makeClient();
+		const promise = instance.identify();
+		const caught = promise.catch((error: unknown) => error);
+		await flush();
+
+		emit(WsOp.HELLO, HELLO);
+		wsState.closeCallback?.(1006, 'early close');
+
+		await vi.advanceTimersByTimeAsync(1_000);
+		await flush();
+		expect(wsState.connectCalls).toBe(2);
+
+		emit(WsOp.HELLO, HELLO);
+		emit(WsOp.IDENTIFY_ACK, { shardIds: [0], shardCount: 4 });
+		const result = await caught;
+		expect(result).toEqual({ shardIds: [0], shardCount: 4 });
 	});
 
 	it('ws close 콜백은 지수 백오프 재연결과 재식별로 이어져요', async () => {

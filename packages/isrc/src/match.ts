@@ -9,11 +9,25 @@ function artistContains(a: string, b: string): boolean {
 	return a.includes(b) || b.includes(a);
 }
 
+// 한 녹음이 ISRC를 여러 개 가질 수 있어요(재발매마다 다른 코드). 같은 녹음이면 정렬상 가장 앞선 ISRC 하나로 접어,
+// 같은 녹음의 여러 코드가 서로 다른 녹음으로 보여 매칭이 실패하는 일이 없게 해요.
+function collapseRecordings(candidates: IsrcCandidate[]): IsrcCandidate[] {
+	const byRecording = new Map<string, IsrcCandidate>();
+	for (const candidate of candidates) {
+		const isrc = normalizeIsrc(candidate.isrc);
+		if (!isrc) continue;
+		const key = candidate.externalId ? `${candidate.provider}\u0000${candidate.externalId}` : `${candidate.provider}\u0000${isrc}`;
+		const kept = byRecording.get(key);
+		if (!kept || isrc < normalizeIsrc(kept.isrc)!) byRecording.set(key, { ...candidate, isrc });
+	}
+	return [...byRecording.values()];
+}
+
 /** Do not loosen: a wrong ISRC merges distinct tracks in the chart. `terms` must already be normalized. */
 export function pickMatch(terms: IsrcSearchTerms, candidates: IsrcCandidate[]): IsrcMatch | null {
 	if (!terms.title || !terms.artist || terms.durationMs <= 0) return null;
 
-	const scored = candidates.flatMap((candidate) => {
+	const scored = collapseRecordings(candidates).flatMap((candidate) => {
 		const isrc = normalizeIsrc(candidate.isrc);
 		if (!isrc || normalizeTitle(candidate.title) !== terms.title) return [];
 		const artists = [candidate.artist, ...(candidate.contributors ?? [])].map(normalizeArtist).filter(Boolean);

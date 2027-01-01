@@ -61,8 +61,12 @@ describe('pickMatch', () => {
 		const match = pickMatch({ ...terms, artist: '米津玄師' }, [candidate({ artistFieldMatched: true })]);
 		expect(match?.confidence).toBe('strong');
 	});
-	it('refuses strong matches when the ISRC is ambiguous', () => {
+	it('folds several ISRCs of one recording into a single candidate', () => {
 		const cands = [candidate({ artistFieldMatched: true }), candidate({ artistFieldMatched: true, isrc: 'JPU901800999' })];
+		expect(pickMatch({ ...terms, artist: '米津玄師' }, cands)).toMatchObject({ isrc: 'JPU901800227', confidence: 'strong' });
+	});
+	it('refuses strong matches when the recordings disagree on the ISRC', () => {
+		const cands = [candidate({ artistFieldMatched: true }), candidate({ artistFieldMatched: true, externalId: '2', isrc: 'JPU901800999' })];
 		expect(pickMatch({ ...terms, artist: '米津玄師' }, cands)).toBeNull();
 	});
 });
@@ -125,6 +129,27 @@ describe('resolveIsrc', () => {
 		await createMusicBrainzProvider({ limiter: noWait(), userAgent: 'Test/1.0' }).search({ artist: 'a', title: 'b', durationMs: 1 }, { fetch });
 		expect(agent).toBe('Test/1.0');
 	});
+
+	it('emits all unique ISRCs for a MusicBrainz recording', async () => {
+		const fetch = fakeFetch({
+			'https://musicbrainz.org/ws/2/recording': {
+				recordings: [
+					{
+						id: 'r1',
+						title: 'Lemon',
+						length: 255_826,
+						isrcs: ['JPU901800227', 'JPU901800999', 'JPU901800227'],
+						'artist-credit': [{ name: '米津玄師' }]
+					}
+				]
+			}
+		});
+		const candidates = await createMusicBrainzProvider({ limiter: noWait() }).search(
+			{ artist: '米津玄師', title: 'Lemon', durationMs: 255_826 },
+			{ fetch }
+		);
+		expect(candidates.map((c) => c.isrc)).toEqual(['JPU901800227', 'JPU901800999']);
+	});
 });
 
 describe('SerialRateLimiter', () => {
@@ -141,5 +166,30 @@ describe('SerialRateLimiter', () => {
 		);
 		await Promise.all([limiter.schedule(async () => 1), limiter.schedule(async () => 2), limiter.schedule(async () => 3)]);
 		expect(waits).toEqual([100, 100]);
+	});
+
+	it('skips waiting and does not update last when already aborted or aborted during wait', async () => {
+		const preAborted = new AbortController();
+		preAborted.abort(new Error('already aborted'));
+		let ran = false;
+		const limiter = new SerialRateLimiter(1_000);
+		await expect(
+			limiter.schedule(async () => {
+				ran = true;
+				return 1;
+			}, preAborted.signal)
+		).rejects.toThrow('already aborted');
+		expect(ran).toBe(false);
+
+		const midWait = new AbortController();
+		const first = limiter.schedule(async () => 'first');
+		const second = limiter.schedule(async () => {
+			ran = true;
+			return 'second';
+		}, midWait.signal);
+		await expect(first).resolves.toBe('first');
+		midWait.abort(new Error('cancelled while waiting'));
+		await expect(second).rejects.toThrow('cancelled while waiting');
+		expect(ran).toBe(false);
 	});
 });

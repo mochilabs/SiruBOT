@@ -20,10 +20,10 @@ export function round2(value: number): number {
 
 export const CARD_FONT = 'Pretendard';
 
-/** Color emoji are unsupported and would leave blank gaps in titles, so they are stripped; digits, `#` and `*` stay. Runs of spaces left behind collapse to one. */
+/** Strips emoji characters for card headers/labels that omit them while keeping digits, `#`, and `*`; collapses leftover spaces. */
 export function stripEmoji(text: string): string {
 	return text
-		.replace(/\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|[‍️⃣]/gu, '')
+		.replace(/\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|[\u200D\uFE0F\u20E3]/gu, '')
 		.replace(/\s{2,}/g, ' ')
 		.trim();
 }

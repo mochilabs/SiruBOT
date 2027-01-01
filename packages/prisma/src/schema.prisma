@@ -1,6 +1,7 @@
 generator client {
-  provider   = "prisma-client-js"
-  output     = "../dist"
+  provider        = "prisma-client-js"
+  output          = "../dist"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -164,6 +165,7 @@ model Track {
 
   @@index([recordingId])
   @@index([isrcCheckedAt])
+  @@index([totalPlays(sort: Desc), id], where: { isrc: null })
 }
 
 model Recording {
@@ -252,6 +254,7 @@ model ScheduledJob {
 
   @@index([status, runAt])
   @@index([guildId])
+  @@index([guildId, kind, status])
 }
 
 model User {
@@ -381,6 +384,7 @@ model ChannelChatHistory {
   updatedAt DateTime @updatedAt
 
   @@index([guildId])
+  @@index([updatedAt])
 }
 
 model TtsPronunciation {
@@ -413,6 +417,8 @@ model UserMemory {
   shortTermSummary String?
   tidiedAt  DateTime?
   updatedAt DateTime @updatedAt
+
+  @@index([tidiedAt])
 }
 
 model SocialSubscription {
@@ -672,6 +678,7 @@ model BirthdayRoleGrant {
   createdAt DateTime @default(now())
 
   @@id([guildId, userId])
+  @@index([guildId, grantedOn])
 }
 
 enum GiveawayStatus {

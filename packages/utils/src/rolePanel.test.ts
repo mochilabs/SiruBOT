@@ -41,13 +41,24 @@ describe('rolePanelSchema', () => {
 		expect(rolePanelCreateSchema.safeParse({ name: 'a'.repeat(101) }).success).toBe(false);
 	});
 
-	it('imageUrl은 http/https URL과 null을 허용하고 그 외는 거부한다', () => {
+	it('imageUrl은 공개 http/https URL과 null을 허용하고 비공개·내부·그 외 스킴은 거부한다', () => {
 		expect(rolePanelCreateSchema.parse({ name: '게임', imageUrl: 'https://cdn.example.com/banner.png' }).imageUrl).toBe(
 			'https://cdn.example.com/banner.png'
 		);
 		expect(rolePanelUpdateSchema.parse({ imageUrl: null }).imageUrl).toBeNull();
 		expect(rolePanelUpdateSchema.safeParse({ imageUrl: 'ftp://cdn.example.com/banner.png' }).success).toBe(false);
 		expect(rolePanelUpdateSchema.safeParse({ imageUrl: 'not-a-url' }).success).toBe(false);
+		for (const privateUrl of [
+			'http://127.0.0.1/a.png',
+			'https://localhost/a.png',
+			'http://169.254.169.254/latest/meta-data/',
+			'http://10.0.0.1/a.png',
+			'http://192.168.1.1/a.png',
+			'http://[::1]/a.png',
+			'http://data-api.internal/a.png'
+		]) {
+			expect(rolePanelUpdateSchema.safeParse({ imageUrl: privateUrl }).success).toBe(false);
+		}
 	});
 });
 

@@ -30,11 +30,19 @@ export function assertPrivateDataKey(env: EnvLike = process.env): void {
 	if (PLACEHOLDER_KEYS.has(key.toLowerCase()) || key.length < MIN_PRODUCTION_KEY_LENGTH) {
 		throw new Error(`프로덕션에서 DATA_ENCRYPTION_KEY가 너무 약해요 (${MIN_PRODUCTION_KEY_LENGTH}자 이상의 무작위 키가 필요해요).`);
 	}
-	const authKeys = [env.AUTH_KEY, env.DATA_API_AUTH_KEY, env.NOTIFIER_AUTH_KEY]
+	const authKeys = [
+		env.AUTH_KEY,
+		env.DATA_API_AUTH_KEY,
+		env.NOTIFIER_AUTH_KEY,
+		env.STORAGE_AUTH_KEY,
+		env.REDIS_AUTH_KEY,
+		env.TOKEN_ENCRYPTION_KEY,
+		env.SHARD_MANAGER_AUTH_KEY
+	]
 		.map((value) => value?.trim())
 		.filter((value): value is string => Boolean(value));
 	if (authKeys.includes(key)) {
-		throw new Error('프로덕션에서는 DATA_ENCRYPTION_KEY를 AUTH_KEY와 다른 값으로 설정해야 해요.');
+		throw new Error('프로덕션에서는 DATA_ENCRYPTION_KEY를 AUTH_KEY 등 다른 키와 다른 값으로 설정해야 해요.');
 	}
 }
 

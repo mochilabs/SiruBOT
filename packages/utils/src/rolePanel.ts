@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isPublicHttpUrl } from './publicHost.js';
 import { redisIdSchema } from './redisChannels.js';
 import { nullableSnowflakeSchema as nullableSnowflake, snowflakeSchema as snowflake } from './snowflake.js';
 
@@ -89,7 +90,8 @@ export const rolePanelImageUrlSchema = z
 	.trim()
 	.url('올바른 이미지 주소 형식이 아니에요.')
 	.max(ROLE_PANEL_IMAGE_URL_MAX, `이미지 주소는 ${ROLE_PANEL_IMAGE_URL_MAX}자 이하여야 해요.`)
-	.refine((url) => /^https?:\/\//i.test(url), { message: '이미지 주소는 http 또는 https 주소여야 해요.' });
+	.refine((url) => /^https?:\/\//i.test(url), { message: '이미지 주소는 http 또는 https 주소여야 해요.' })
+	.refine(isPublicHttpUrl, { message: '내부 또는 사설 네트워크 이미지 주소는 사용할 수 없어요.' });
 
 const rolePanelAccentColorSchema = z.string().regex(ROLE_PANEL_ACCENT_COLOR_PATTERN, '강조색은 #RRGGBB 형식이어야 해요.');
 

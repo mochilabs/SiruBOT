@@ -135,6 +135,7 @@ export class ShardWebSocket {
 			this.handlers.delete(op);
 		} else {
 			this.handlers.clear();
+			this.onCloseCallback = null;
 		}
 	}
 

@@ -143,6 +143,18 @@ export const CUSTOM_COMMAND_ACCENT_COLOR_VALUES: Record<CustomCommandAccentColor
 	gray: 0x95a5a6
 };
 
+export const cv2CollapsibleEntrySchema = z.object({
+	title: z.string().min(1, '제목을 입력해 주세요.').max(100, '제목은 100자 이하여야 해요.'),
+	description: z.string().max(100, '설명은 100자 이하여야 해요.').optional(),
+	content: z.string().min(1, '내용을 입력해 주세요.').max(2000, '내용은 2000자 이하여야 해요.')
+});
+export type CustomCommandCollapsibleEntry = z.infer<typeof cv2CollapsibleEntrySchema>;
+
+export const cv2DesignCollapsibleItemSchema = z.object({
+	kind: z.literal('collapsible'),
+	items: z.array(cv2CollapsibleEntrySchema).min(1, '접기 항목을 1개 이상 추가해 주세요.').max(10, '접기 항목은 10개 이하로 추가할 수 있어요.')
+});
+
 export const cv2DesignItemSchema = z.discriminatedUnion('kind', [
 	z.object({ kind: z.literal('text'), content: z.string().min(1, '내용을 입력해 주세요.').max(2000, '텍스트는 2000자 이하여야 해요.') }),
 	z.object({ kind: z.literal('separator') }),
@@ -154,7 +166,8 @@ export const cv2DesignItemSchema = z.discriminatedUnion('kind', [
 	z.object({
 		kind: z.literal('media'),
 		urls: z.array(httpsUrlSchema).min(1, '이미지를 1개 이상 추가해 주세요.').max(10, '이미지는 10개 이하로 추가할 수 있어요.')
-	})
+	}),
+	cv2DesignCollapsibleItemSchema
 ]);
 
 export const cv2DesignSchema = z.object({

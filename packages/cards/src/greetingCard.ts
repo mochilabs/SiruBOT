@@ -110,7 +110,16 @@ function textBox(layer: GreetingTextLayer): {
 } {
 	const { cx, cy } = center(layer);
 	const wrap = layer.maxWidth !== undefined && (layer.overflow ?? 'wrap') === 'wrap';
-	const width = layer.maxWidth ?? Math.max(120, 2 * Math.min(cx, GREETING_CARD_W - cx) - TEXT_MARGIN);
+	let width: number;
+	if (layer.maxWidth !== undefined) {
+		width = layer.maxWidth;
+	} else if (layer.align === 'left') {
+		width = Math.max(120, GREETING_CARD_W - cx - TEXT_MARGIN);
+	} else if (layer.align === 'right') {
+		width = Math.max(120, cx - TEXT_MARGIN);
+	} else {
+		width = Math.max(120, 2 * Math.min(cx, GREETING_CARD_W - cx) - TEXT_MARGIN);
+	}
 	const lineHeight = layer.lineHeight ?? DEFAULT_LINE_HEIGHT;
 	const height = wrap ? Math.ceil(layer.size * lineHeight * (layer.maxLines ?? 6)) : Math.ceil(layer.size * Math.max(1.5, lineHeight));
 	const left = layer.align === 'left' ? cx : layer.align === 'center' ? cx - width / 2 : cx - width;
@@ -132,6 +141,7 @@ function shadowCss(shadow: GreetingShadow): string {
 
 function textStyle(layer: GreetingTextLayer, width: number, wrap: boolean): Record<string, string | number> {
 	const style: Record<string, string | number> = {
+		display: 'block',
 		maxWidth: width,
 		fontSize: layer.size,
 		fontWeight: layer.weight ?? (layer.bold ? W.black : W.semibold),
@@ -152,7 +162,11 @@ function textStyle(layer: GreetingTextLayer, width: number, wrap: boolean): Reco
 		style.whiteSpace = 'nowrap';
 	}
 	if (layer.letterSpacing) style.letterSpacing = `${layer.letterSpacing}px`;
-	if (layer.shadow !== null) style.textShadow = layer.shadow ? shadowCss(layer.shadow) : defaultTextShadow(layer.size);
+	if (layer.shadow) {
+		style.textShadow = shadowCss(layer.shadow);
+	} else if (layer.shadow !== null && !layer.gradient) {
+		style.textShadow = defaultTextShadow(layer.size);
+	}
 	if (layer.stroke && layer.stroke.width > 0) style.WebkitTextStroke = `${layer.stroke.width}px ${layer.stroke.color}`;
 	if (layer.gradient) {
 		// shapes measure 0° as left→right, CSS as up, hence +90
@@ -209,6 +223,7 @@ function avatarNode(layer: GreetingAvatarLayer, vars: GreetingCardVars): CardEle
 		layer.shadow ? shadowCss(layer.shadow) : null,
 		layer.glow ? `0 0 ${layer.glow.blur}px ${layer.glow.spread}px ${hexToRgba(layer.glow.color, layer.glow.opacity)}` : null
 	].filter((value): value is string => value !== null);
+	const initial = Array.from(vars.displayName.trim())[0]?.toUpperCase() ?? '?';
 	const content = vars.avatar
 		? img(vars.avatar, { width: layer.size, height: layer.size, borderRadius: inner, objectFit: 'cover' })
 		: h(
@@ -224,7 +239,7 @@ function avatarNode(layer: GreetingAvatarLayer, vars: GreetingCardVars): CardEle
 					fontSize: Math.round(layer.size * 0.36),
 					fontWeight: W.semibold
 				},
-				'♪'
+				initial
 			);
 	return h(
 		'div',

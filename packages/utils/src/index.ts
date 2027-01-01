@@ -242,7 +242,9 @@ export {
 	CUSTOM_COMMAND_RESERVED_NAMES,
 	CUSTOM_COMMAND_SPEC_VERSION,
 	type CustomCommandAccess,
+	type CustomCommandCollapsibleEntry,
 	type CustomCommandDesign,
+	type CustomCommandDesignItem,
 	type CustomCommandMethod,
 	type CustomCommandPayload,
 	customCommandPayloadSchema,
@@ -250,6 +252,10 @@ export {
 	customCommandSpecSchemaV2,
 	type CustomCommandSpecV2,
 	type CustomCommandStep,
+	cv2CollapsibleEntrySchema,
+	cv2DesignCollapsibleItemSchema,
+	cv2DesignItemSchema,
+	cv2DesignSchema,
 	normalizeCustomCommandName,
 	normalizeCustomCommandPrefix
 } from './customCommand.js';
@@ -296,9 +302,9 @@ export {
 	ASSET_NAME_MAX_LENGTH,
 	assetKeyFor,
 	assetNameSchema,
-	sniffImageMime,
 	TICKET_TRANSCRIPT_BUCKET
 } from './storage.js';
+export { type ImageMimeType, sniffImageMime } from './imageMime.js';
 export {
 	extractSocialTemplateRoleIds,
 	renderSocialContent,
