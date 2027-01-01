@@ -1,4 +1,4 @@
-import { parseLrc, type LyricLine } from '@sirubot/utils/lrc';
+import { parseLrc } from '@sirubot/utils/lrc';
 import { normalizeArtist, normalizeTitle } from '@sirubot/utils/trackIdentity';
 import { matchTrack, type LyricsTiming, type WantedTrack } from './lyricsMatch.ts';
 import { CREDIT_PATTERN, fetchLyricsJson, timingOf, withTiming } from './lyricsShared.ts';
@@ -44,26 +44,49 @@ function isTitleHeader(text: string, trackName: string, artists: readonly string
 	return t.includes(title) && art.some((a) => t.includes(a));
 }
 
+function isSkippableHeader(text: string, trackName: string, artists: readonly string[]): boolean {
+	return CREDIT_PATTERN.test(text) || isTitleHeader(text, trackName, artists);
+}
+
 /**
  * Netease LRC는 앞쪽에 곡 제목·크레딧 줄을 실어 보내므로, 첫 실제 가사가 나오기 전까지 그 줄들을 버려요.
- * 원본 타임스탬프(밀리초)를 그대로 남겨 싱크 정밀도를 유지해요.
+ * 원본 타임스탬프(밀리초)를 그대로 남겨 싱크 정밀도를 유지하고, 타임스탬프가 없으면 평문 가사를 남겨요.
  */
-function cleanLrc(raw: string, trackName: string, artists: readonly string[]): { synced: string; lines: LyricLine[] } | null {
-	const kept: string[] = [];
-	let started = false;
+function cleanLrc(raw: string, trackName: string, artists: readonly string[]): { synced: string | null; plain: string } | null {
+	const keptSynced: string[] = [];
+	const keptPlain: string[] = [];
+	let startedSynced = false;
+	let startedPlain = false;
 	for (const rawLine of raw.split(/\r?\n/)) {
 		const tag = /^\s*(\[[^\]]*\])\s*(.*)$/.exec(rawLine);
-		if (!tag) continue;
-		const text = tag[2]!.trim();
+		if (tag) {
+			const text = tag[2]!.trim();
+			if (!text) continue;
+			if (!startedSynced && isSkippableHeader(text, trackName, artists)) continue;
+			startedSynced = true;
+			keptSynced.push(rawLine);
+			if (startedPlain || !isSkippableHeader(text, trackName, artists)) {
+				startedPlain = true;
+				keptPlain.push(text);
+			}
+			continue;
+		}
+		const text = rawLine.trim();
 		if (!text) continue;
-		if (!started && (CREDIT_PATTERN.test(text) || isTitleHeader(text, trackName, artists))) continue;
-		started = true;
-		kept.push(rawLine);
+		if (!startedPlain && isSkippableHeader(text, trackName, artists)) continue;
+		startedPlain = true;
+		keptPlain.push(text);
 	}
-	if (kept.length < 2) return null;
-	const lines = parseLrc(kept.join('\n'));
-	if (lines.filter((l) => l.text.trim()).length < 2) return null;
-	return { synced: kept.join('\n'), lines };
+	if (keptSynced.length >= 2) {
+		const lines = parseLrc(keptSynced.join('\n'));
+		if (lines.filter((l) => l.text.trim()).length >= 2) {
+			return { synced: keptSynced.join('\n'), plain: lines.map((l) => l.text).join('\n') };
+		}
+	}
+	if (keptPlain.length >= 2) {
+		return { synced: null, plain: keptPlain.join('\n') };
+	}
+	return null;
 }
 
 async function lyricForSong(song: NeteaseSong, cleanedArtist = '', signal?: AbortSignal): Promise<LyricsResult | null> {
@@ -77,7 +100,7 @@ async function lyricForSong(song: NeteaseSong, cleanedArtist = '', signal?: Abor
 	return {
 		trackName: song.name,
 		artistName: songArtists(song) || cleanedArtist,
-		plainLyrics: result.lines.map((l) => l.text).join('\n'),
+		plainLyrics: result.plain,
 		syncedLyrics: result.synced,
 		durationSec: song.dt ? Math.round(song.dt / 1000) : null,
 		hasWordSync: false,
@@ -97,8 +120,8 @@ export async function fetchNeteaseLyricsForTrack(wanted: WantedTrack, signal?: A
 		const lyric = await lyricForSong(song, wanted.artist, signal);
 		const checked = lyric && timingOf(timing, lyric.syncedLyrics, wanted.durationMs);
 		const result = lyric && checked && withTiming(lyric, checked);
-		if (result && checked === timing) return result;
-		fallback ??= result;
+		if (result && result.syncedLyrics && checked === timing) return result;
+		if (result && (!fallback || (!fallback.syncedLyrics && result.syncedLyrics))) fallback = result;
 	}
 	return fallback;
 }

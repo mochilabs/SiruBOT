@@ -75,10 +75,15 @@ function sleep(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function capMemorySections(sections: MemorySections): void {
+export function capMemorySections(sections: MemorySections): void {
+	let total = MEMORY_CATEGORIES.reduce((sum, category) => sum + sections[category].length, 0);
+	if (total <= LONG_TERM_MAX) return;
 	for (const category of MEMORY_CATEGORIES) {
-		const list = sections[category];
-		if (list.length > LONG_TERM_MAX) sections[category] = list.slice(list.length - LONG_TERM_MAX);
+		while (sections[category].length > 0 && total > LONG_TERM_MAX) {
+			sections[category].shift();
+			total--;
+		}
+		if (total <= LONG_TERM_MAX) break;
 	}
 }
 
@@ -118,9 +123,11 @@ export async function tidyUser(
 		const row = await userMemoryStore.read(store, userId);
 		if (!row) return 'ok';
 		const owner = await db.user.findUnique({ where: { id: userId }, select: { aiMemoryOptOut: true } });
+		// Add a small offset so tidiedAt is never 1ms behind Prisma's @updatedAt on the same write.
+		const tidyStamp = () => new Date(Date.now() + 100);
 		if (owner?.aiMemoryOptOut) {
 			// Marking it keeps opted-out rows from filling every nightly batch.
-			await userMemoryStore.update(store, userId, { tidiedAt: new Date() });
+			await userMemoryStore.update(store, userId, { tidiedAt: tidyStamp() });
 			return 'ok';
 		}
 		if (row.unreadable) {
@@ -129,7 +136,7 @@ export async function tidyUser(
 		}
 		const original = normalizeStored(row.longTerm);
 		if (!original || !hasMemoryEntries(parseMemoryMarkdown(original))) {
-			await userMemoryStore.update(store, userId, { tidiedAt: new Date() });
+			await userMemoryStore.update(store, userId, { tidiedAt: tidyStamp() });
 			return 'ok';
 		}
 
@@ -140,57 +147,61 @@ export async function tidyUser(
 			capMemorySections(sections);
 			const saved = await userMemoryStore.updateIfUnchanged(store, userId, row.updatedAt, {
 				longTerm: renderMemoryMarkdown(sections),
-				tidiedAt: new Date()
+				tidiedAt: tidyStamp()
 			});
 			if (saved) return 'ok';
 			logger.info(`memory changed while tidying, dropping the result: ${userId}`);
 			return 'rejected';
 		}
 		logger.warn(`tidy output rejected, keeping original: ${userId}`);
-		await userMemoryStore.update(store, userId, { tidiedAt: new Date() });
+		await userMemoryStore.update(store, userId, { tidiedAt: tidyStamp() });
 		return 'rejected';
 	} catch (error) {
 		logger.error(`memory tidy failed: ${userId}`, String(error));
 		// Still mark tidied on failure so broken entries don't retry every night.
-		await userMemoryStore.update(store, userId, { tidiedAt: new Date() }).catch(() => undefined);
+		await userMemoryStore.update(store, userId, { tidiedAt: new Date(Date.now() + 100) }).catch(() => undefined);
 		return 'failed';
 	}
 }
 
 const CANDIDATE_SCAN_FACTOR = 10;
 
-async function findCandidates(db: PrismaClient, limit: number): Promise<string[]> {
+export async function findCandidates(db: PrismaClient, limit: number): Promise<string[]> {
 	const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
 	const scanCap = limit * CANDIDATE_SCAN_FACTOR;
-	const candidates: { userId: string }[] = [];
-	let scanned = 0;
-	while (candidates.length < limit && scanned < scanCap) {
-		const take = Math.min(limit * 3, scanCap - scanned);
-		const rows = await userMemoryStore.findMany(asStoreDb(db), {
-			where: {
-				AND: [{ longTerm: { not: Prisma.DbNull } }, { OR: [{ tidiedAt: null }, { tidiedAt: { lt: cutoff } }] }]
-			},
-			orderBy: [{ tidiedAt: { sort: 'asc', nulls: 'first' } }, { userId: 'asc' }],
-			skip: scanned,
-			take
-		});
-		if (rows.length === 0) break;
-		scanned += rows.length;
-		for (const row of rows) {
+	// 바뀌지 않은 기억이 스캔 창을 채워 바뀐 기억이 차례가 오지 않는 일이 없게, 정리 뒤 바뀐 행만 뽑아요.
+	// Prisma의 where로는 시각 컬럼끼리 비교할 수 없어서 ID만 원시 쿼리로 읽고, 내용은 Store로 읽어요.
+	const eligible = await db.$queryRaw<{ userId: string }[]>`
+		SELECT "userId" FROM "UserMemory"
+		WHERE "longTerm" IS NOT NULL
+			AND ("tidiedAt" IS NULL OR ("tidiedAt" < ${cutoff} AND "updatedAt" > "tidiedAt"))
+		ORDER BY "tidiedAt" ASC NULLS FIRST, "userId" ASC
+		LIMIT ${scanCap}
+	`;
+	const candidates: string[] = [];
+	for (let start = 0; start < eligible.length && candidates.length < limit; start += limit * 3) {
+		const userIds = eligible.slice(start, start + limit * 3).map((row) => row.userId);
+		const rows = await userMemoryStore.readMany(asStoreDb(db), userIds);
+		const content = new Map(rows.map((row) => [row.userId, row]));
+		for (const userId of userIds) {
+			const row = content.get(userId);
+			if (!row || row.unreadable) continue;
 			const normalized = normalizeStored(row.longTerm);
-			if (!normalized) continue;
-			if (countMarkdownEntries(normalized) > 0) candidates.push({ userId: row.userId });
+			if (normalized && countMarkdownEntries(normalized) > 0) candidates.push(userId);
 			if (candidates.length >= limit) break;
 		}
-		if (rows.length < take) break;
 	}
-	return candidates.map((c) => c.userId);
+	return candidates;
 }
 
-async function runMemoryTidy(db: PrismaClient, provider: TranslationProvider, batchSize: number): Promise<MemoryTidyStats> {
+export async function runMemoryTidy(
+	db: PrismaClient,
+	provider: Pick<TranslationProvider, 'chatCompletion'>,
+	batchSize: number
+): Promise<MemoryTidyStats> {
 	if (stats.running) return memoryTidyStatus();
 	// Replicas share Redis and would otherwise tidy (and pay for) the same rows twice.
-	const lockAcquired = await sharedCache.acquireLock('sirubot:memory-tidy:lock', 30 * 60);
+	const lockAcquired = await sharedCache.acquireLock('sirubot:memory-tidy:lock', 30 * 60, { failClosedWhenConfigured: true });
 	if (!lockAcquired) {
 		logger.debug('memory tidy is already running on another replica, skipping this pass');
 		return memoryTidyStatus();
@@ -217,6 +228,7 @@ async function runMemoryTidy(db: PrismaClient, provider: TranslationProvider, ba
 		logger.error('memory tidy batch failed:', String(error));
 	} finally {
 		stats.running = false;
+		await sharedCache.releaseLock('sirubot:memory-tidy:lock').catch(() => undefined);
 	}
 	return memoryTidyStatus();
 }

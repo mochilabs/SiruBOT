@@ -3,9 +3,11 @@ import Fastify from 'fastify';
 import { GUILD_SETTINGS_INVALIDATE_CHANNEL, ONBOARDING_INTENTS_SET_CHANNEL } from '@sirubot/utils';
 import { createRedisSigning, unwrapRedisMessage } from '@sirubot/utils/redisEnvelope';
 
-const { publish, getClient } = vi.hoisted(() => ({
+const { publish, getClient, set, del } = vi.hoisted(() => ({
 	publish: vi.fn(async () => 1),
-	getClient: vi.fn()
+	getClient: vi.fn(),
+	set: vi.fn(async () => 'OK'),
+	del: vi.fn(async () => 1)
 }));
 
 vi.mock('../utils/cache.ts', () => ({
@@ -141,6 +143,60 @@ describe('onboarding intents route', () => {
 		expect(tooMany.statusCode).toBe(400);
 		expect(tooLong.statusCode).toBe(400);
 		expect(publish).not.toHaveBeenCalled();
+		await fastify.close();
+	});
+});
+
+describe('pending slot rollback on publish failure', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		set.mockResolvedValue('OK');
+		del.mockResolvedValue(1);
+		publish.mockResolvedValue(1);
+		getClient.mockReturnValue({ publish, set, del });
+	});
+
+	it('bot-profile/set에서 publish 실패 시 pending 키를 삭제해 재시도가 가능하게 해요', async () => {
+		const fastify = await buildApp();
+		publish.mockRejectedValueOnce(new Error('redis down'));
+		const failed = await fastify.inject({
+			method: 'POST',
+			url: '/v1/internal/bot-profile/set',
+			payload: { guildId: '123456789012345678', nickname: '시루' }
+		});
+		expect(failed.statusCode).toBe(500);
+		expect(del).toHaveBeenCalledWith('sirubot:bot-profile:pending:123456789012345678');
+
+		const retried = await fastify.inject({
+			method: 'POST',
+			url: '/v1/internal/bot-profile/set',
+			payload: { guildId: '123456789012345678', nickname: '시루' }
+		});
+		expect(retried.statusCode).toBe(200);
+		await fastify.close();
+	});
+
+	it('greeting/send에서 publish 실패 시 pending 키를 삭제하고, 409 충돌 때는 삭제하지 않아요', async () => {
+		const fastify = await buildApp();
+		publish.mockRejectedValueOnce(new Error('redis down'));
+		const failed = await fastify.inject({
+			method: 'POST',
+			url: '/v1/internal/greeting/send',
+			payload: { guildId: '123456789012345678', kind: 'welcome', userId: '223456789012345678' }
+		});
+		expect(failed.statusCode).toBe(500);
+		expect(del).toHaveBeenCalledWith('sirubot:member-greeting:pending:123456789012345678');
+
+		del.mockClear();
+		set.mockResolvedValueOnce(null as unknown as string);
+		const conflict = await fastify.inject({
+			method: 'POST',
+			url: '/v1/internal/greeting/send',
+			payload: { guildId: '123456789012345678', kind: 'welcome', userId: '223456789012345678' }
+		});
+		expect(conflict.statusCode).toBe(409);
+		expect(del).not.toHaveBeenCalled();
+		expect(publish).toHaveBeenCalledTimes(1);
 		await fastify.close();
 	});
 });

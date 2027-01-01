@@ -1,7 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BOT_PROFILE_STATE_CHANNEL_PREFIX } from '@sirubot/utils';
+import { BOT_PROFILE_STATE_CHANNEL_PREFIX, type ManagedRedisSubscriberOptions } from '@sirubot/utils';
 import { createRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
-import { getBotProfile, handleBotProfileStateMessage } from './botProfileHub.ts';
+import { sharedCache } from '../utils/cache.ts';
+import { getBotProfile, handleBotProfileStateMessage, refreshBotProfile, startBotProfileHub, stopBotProfileHub } from './botProfileHub.ts';
+
+const subscriberState = vi.hoisted(() => ({
+	isSubscribed: true,
+	start: vi.fn(async () => undefined),
+	stop: vi.fn(async () => undefined)
+}));
+
+vi.mock('@sirubot/utils', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('@sirubot/utils')>();
+	return {
+		...actual,
+		ManagedRedisSubscriber: class {
+			public get isSubscribed() {
+				return subscriberState.isSubscribed;
+			}
+			public constructor(_options: ManagedRedisSubscriberOptions) {}
+			public start = subscriberState.start;
+			public stop = subscriberState.stop;
+		}
+	};
+});
 
 const SIGNING_KEY = 'bot-profile-hub-test-key';
 
@@ -94,5 +116,36 @@ describe('서명 검증', () => {
 		const signed = wrapRedisMessage(createRedisSigning('다른-키'), channel('wrongkey-guild'), state({ guildId: 'wrongkey-guild' }));
 		handleBotProfileStateMessage(signed, channel('wrongkey-guild'));
 		expect(getBotProfile('wrongkey-guild')).toBeNull();
+	});
+});
+
+describe('refreshBotProfile / stopBotProfileHub', () => {
+	afterEach(async () => {
+		subscriberState.isSubscribed = true;
+		await stopBotProfileHub();
+		vi.restoreAllMocks();
+	});
+
+	it('허브가 구독되지 않았으면 즉시 false를 반환해요', async () => {
+		const publish = vi.fn(async () => 1);
+		vi.spyOn(sharedCache, 'getClient').mockReturnValue({ publish } as never);
+
+		await expect(refreshBotProfile('unstarted-guild')).resolves.toBe(false);
+
+		await startBotProfileHub('redis://localhost:6379');
+		subscriberState.isSubscribed = false;
+		await expect(refreshBotProfile('disconnected-guild')).resolves.toBe(false);
+		expect(publish).not.toHaveBeenCalled();
+	});
+
+	it('stopBotProfileHub 호출 시 대기 중인 refresh 요청을 즉시 false로 종료해요', async () => {
+		const publish = vi.fn(async () => 1);
+		vi.spyOn(sharedCache, 'getClient').mockReturnValue({ publish } as never);
+		subscriberState.isSubscribed = true;
+		await startBotProfileHub('redis://localhost:6379');
+
+		const pending = refreshBotProfile('pending-guild');
+		await stopBotProfileHub();
+		await expect(pending).resolves.toBe(false);
 	});
 });

@@ -9,11 +9,13 @@ import { guildPlaybackErrors, recordPlaybackEvent, type PlaybackEventType } from
 import { getPlayerState, playerHubStatus, subscribeSse } from '../services/playerHub.ts';
 import { requestPlayerWeb, type PlayerWebResult } from '../services/playerWebHub.ts';
 
+const MAX_BACKPRESSURE_DROPS = 3;
+
 export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkRestUrl?: string; lavalinkPassword?: string }): void {
 	// Hijacked responses are invisible to fastify.close(), which would wait on them forever.
 	const openStreams = new Set<ServerResponse>();
 	fastify.addHook('preClose', async () => {
-		for (const stream of openStreams) stream.end();
+		for (const stream of [...openStreams]) stream.end();
 	});
 
 	fastify.get('/v1/youtube/search', async (request, reply) => {
@@ -89,33 +91,97 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 		}
 		reply.hijack();
 		const raw = reply.raw;
+		let closed = false;
+		let draining = false;
+		let backpressureDrops = 0;
+		let pendingState: string | null = null;
+		let keepalive: ReturnType<typeof setInterval> | null = null;
+		let unsubscribe: (() => void) | null = null;
+
+		const onDrain = () => {
+			draining = false;
+			backpressureDrops = 0;
+			if (pendingState === null || closed) return;
+			const payload = pendingState;
+			pendingState = null;
+			writeSse(`event: state\ndata: ${payload}\n\n`);
+		};
+
+		const dropForBackpressure = (): void => {
+			backpressureDrops++;
+			if (backpressureDrops >= MAX_BACKPRESSURE_DROPS) {
+				cleanup();
+				raw.destroy();
+			}
+		};
+
+		const cleanup = () => {
+			if (closed) return;
+			closed = true;
+			openStreams.delete(raw);
+			raw.off?.('drain', onDrain);
+			if (keepalive) {
+				clearInterval(keepalive);
+				keepalive = null;
+			}
+			unsubscribe?.();
+			unsubscribe = null;
+		};
+
+		raw.once('error', cleanup);
+		raw.once('close', cleanup);
+
+		const writeSse = (chunk: string): void => {
+			if (closed || raw.writableEnded || raw.destroyed) {
+				cleanup();
+				return;
+			}
+			if (draining) {
+				dropForBackpressure();
+				return;
+			}
+			try {
+				const ok = raw.write(chunk);
+				if (!ok && !closed) {
+					draining = true;
+					backpressureDrops = 0;
+					raw.once('drain', onDrain);
+				}
+			} catch {
+				cleanup();
+				raw.destroy();
+			}
+		};
+
 		raw.writeHead(200, {
 			'content-type': 'text/event-stream',
 			'cache-control': 'no-cache, no-transform',
 			connection: 'keep-alive',
 			'x-accel-buffering': 'no'
 		});
-		raw.write('retry: 3000\n\n');
+		writeSse('retry: 3000\n\n');
+		if (closed) return;
 
 		const send = (payload: string): void => {
-			raw.write(`event: state\ndata: ${payload}\n\n`);
+			if (closed) return;
+			// 느린 클라이언트는 흘린 상태들 대신 마지막 상태를 drain 뒤에 한 번 받아요.
+			if (draining) {
+				pendingState = payload;
+				dropForBackpressure();
+				return;
+			}
+			writeSse(`event: state\ndata: ${payload}\n\n`);
 		};
 
-		send(JSON.stringify({ player: getPlayerState(guildId), hub: playerHubStatus() }));
-
 		openStreams.add(raw);
-		const unsubscribe = subscribeSse(guildId, send);
-		const keepalive = setInterval(() => {
-			try {
-				raw.write(': keepalive\n\n');
-			} catch {}
-		}, 15_000);
+		unsubscribe = subscribeSse(guildId, send);
+		send(JSON.stringify({ player: getPlayerState(guildId), hub: playerHubStatus() }));
+		if (closed) return;
 
-		raw.once('close', () => {
-			openStreams.delete(raw);
-			clearInterval(keepalive);
-			unsubscribe();
-		});
+		keepalive = setInterval(() => {
+			writeSse(': keepalive\n\n');
+		}, 15_000);
+		keepalive.unref?.();
 	});
 
 	const playerWebSearchSchema = z.object({

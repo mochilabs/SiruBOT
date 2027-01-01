@@ -53,6 +53,20 @@ async function claimPendingSlot(
 	if (acquired === null) throw new DataApiError(409, conflict.code, conflict.message);
 }
 
+async function publishAfterClaim(
+	client: NonNullable<ReturnType<typeof sharedCache.getClient>>,
+	pendingKey: string,
+	channel: string,
+	message: string
+): Promise<void> {
+	try {
+		await client.publish(channel, message);
+	} catch (error) {
+		await client.del(pendingKey).catch(() => null);
+		throw error;
+	}
+}
+
 export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 	const redisSigning = resolveRedisSigning(process.env);
 
@@ -170,15 +184,18 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 
 			const client = requireRedisClient(reply, '지금은 봇 프로필을 적용할 수 없어요. 잠시 후 다시 시도해 주세요.');
 			if (!client) return reply;
+			const pendingKey = botProfilePendingKey(guildId);
 			// Reject concurrent updates with 409 before the bot consumes the NX pending key.
-			await claimPendingSlot(
+			await claimPendingSlot(client, pendingKey, wrapRedisMessage(redisSigning, pendingKey, payload), PENDING_PAYLOAD_TTL_SECONDS, {
+				code: 'bot_profile_pending_conflict',
+				message: '이전 프로필 적용 처리 중. 잠시 후 다시 시도해 주세요.'
+			});
+			await publishAfterClaim(
 				client,
-				botProfilePendingKey(guildId),
-				wrapRedisMessage(redisSigning, botProfilePendingKey(guildId), payload),
-				PENDING_PAYLOAD_TTL_SECONDS,
-				{ code: 'bot_profile_pending_conflict', message: '이전 프로필 적용 처리 중. 잠시 후 다시 시도해 주세요.' }
+				pendingKey,
+				BOT_PROFILE_SET_CHANNEL,
+				wrapRedisMessage(redisSigning, BOT_PROFILE_SET_CHANNEL, { guildId })
 			);
-			await client.publish(BOT_PROFILE_SET_CHANNEL, wrapRedisMessage(redisSigning, BOT_PROFILE_SET_CHANNEL, { guildId }));
 			metrics.request('bot-profile-set');
 			return reply.send({ ok: true });
 		} catch (error) {
@@ -198,15 +215,18 @@ export function registerGuildDataRoutes(fastify: FastifyInstance): void {
 			const client = requireRedisClient(reply, '지금은 테스트 메시지를 보낼 수 없어요. 잠시 후 다시 시도해 주세요.');
 			if (!client) return reply;
 			const requestId = crypto.randomUUID();
+			const pendingKey = memberGreetingPendingKey(body.guildId);
 			// Reject concurrent sends with 409; overwriting would drop the first requestId's reply.
 			await claimPendingSlot(
 				client,
-				memberGreetingPendingKey(body.guildId),
-				wrapRedisMessage(redisSigning, memberGreetingPendingKey(body.guildId), { kind: body.kind, userId: body.userId, requestId }),
+				pendingKey,
+				wrapRedisMessage(redisSigning, pendingKey, { kind: body.kind, userId: body.userId, requestId }),
 				PENDING_PAYLOAD_TTL_SECONDS,
 				{ code: 'greeting_pending_conflict', message: '이전 테스트 메시지를 보내는 중이에요. 잠시 후 다시 시도해 주세요.' }
 			);
-			await client.publish(
+			await publishAfterClaim(
+				client,
+				pendingKey,
 				MEMBER_GREETING_SEND_CHANNEL,
 				wrapRedisMessage(redisSigning, MEMBER_GREETING_SEND_CHANNEL, { guildId: body.guildId, requestId })
 			);

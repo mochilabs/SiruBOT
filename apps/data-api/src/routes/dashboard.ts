@@ -1,8 +1,26 @@
 import type { FastifyInstance } from 'fastify';
 
+const DASHBOARD_CSP = [
+	"default-src 'self'",
+	"script-src 'self' 'unsafe-inline'",
+	"style-src 'self' 'unsafe-inline'",
+	"img-src 'self' data:",
+	"connect-src 'self'",
+	"object-src 'none'",
+	"base-uri 'self'",
+	"form-action 'none'",
+	"frame-ancestors 'none'"
+].join('; ');
+
 export function registerDashboard(fastify: FastifyInstance): void {
 	fastify.get('/dashboard', async (_request, reply) => {
-		reply.type('text/html').send(DASHBOARD_HTML);
+		reply
+			.header('content-security-policy', DASHBOARD_CSP)
+			.header('x-frame-options', 'DENY')
+			.header('x-content-type-options', 'nosniff')
+			.header('cache-control', 'no-store')
+			.type('text/html')
+			.send(DASHBOARD_HTML);
 	});
 }
 
@@ -138,7 +156,7 @@ const DASHBOARD_HTML = `<!DOCTYPE html>
 </section>
 
 <script>
-let authKey = localStorage.getItem('dataapi_key') || '';
+let authKey = sessionStorage.getItem('dataapi_key') || '';
 let lastData = null;
 
 function esc(s) {
@@ -264,7 +282,7 @@ function showPrompt() {
 	const save = () => {
 		const v = document.getElementById('key-input').value.trim();
 		fetch('/v1/status', { headers: { authorization: v } }).then((r) => {
-			if (r.ok) { authKey = v; localStorage.setItem('dataapi_key', v); hidePrompt(); poll(); }
+			if (r.ok) { authKey = v; sessionStorage.setItem('dataapi_key', v); hidePrompt(); poll(); }
 			else document.getElementById('auth-err').textContent = '올바르지 않은 키';
 		}).catch(() => (document.getElementById('auth-err').textContent = '서버 연결 실패'));
 	};
@@ -279,7 +297,7 @@ function hidePrompt() {
 
 document.getElementById('logout').onclick = () => {
 	authKey = '';
-	localStorage.removeItem('dataapi_key');
+	sessionStorage.removeItem('dataapi_key');
 	poll();
 };
 

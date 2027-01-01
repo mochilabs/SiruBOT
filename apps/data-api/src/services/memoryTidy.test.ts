@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { tidyUser } from './memoryTidy.js';
+import { createEmptyMemorySections } from '@sirubot/utils';
+import { capMemorySections, findCandidates, tidyUser } from './memoryTidy.js';
 
 const FILE = '# MEMORY.md\n\n## Facts\n- 부산 거주\n- 부산에 살아요\n\n## Preferences\n\n## Commitments';
 const TIDIED = '# MEMORY.md\n\n## Facts\n- 부산 거주\n\n## Preferences\n\n## Commitments';
@@ -52,5 +53,41 @@ describe('tidyUser', () => {
 		expect(provider.chatCompletion).not.toHaveBeenCalled();
 		expect(userMemory.updateMany).not.toHaveBeenCalled();
 		vi.unstubAllEnvs();
+	});
+});
+
+describe('findCandidates', () => {
+	const EMPTY = '# MEMORY.md\n\n## Facts\n\n## Preferences\n\n## Commitments';
+
+	function makeDb(ids: string[]) {
+		const queryRaw = vi.fn(async () => ids.map((userId) => ({ userId })));
+		const findMany = vi.fn(async (args: { where: { userId: { in: string[] } } }) =>
+			args.where.userId.in.map((userId) => ({ ...row, userId, longTerm: userId === 'u2' ? EMPTY : FILE }))
+		);
+		return { db: { $queryRaw: queryRaw, userMemory: { findMany } } as never, queryRaw };
+	}
+
+	it('정리한 뒤 바뀐 행만 뽾도록 두 시각 컬럼을 비교해요', async () => {
+		const { db, queryRaw } = makeDb(['u1']);
+		await findCandidates(db, 10);
+		const [strings] = queryRaw.mock.calls[0]!;
+		expect(strings.join('?')).toContain('"updatedAt" > "tidiedAt"');
+	});
+
+	it('항목이 있는 기억만, 정한 수까지만 골라요', async () => {
+		const { db } = makeDb(['u1', 'u2', 'u3']);
+		expect(await findCandidates(db, 2)).toEqual(['u1', 'u3']);
+	});
+});
+
+describe('capMemorySections', () => {
+	it('섹션 합계가 40을 넘으면 앞 섹션의 오래된 항목부터 지워요', () => {
+		const sections = createEmptyMemorySections();
+		sections.facts = Array.from({ length: 30 }, (_, i) => `사실 ${i}`);
+		sections.preferences = Array.from({ length: 20 }, (_, i) => `선호 ${i}`);
+		capMemorySections(sections);
+		expect(sections.facts).toHaveLength(20);
+		expect(sections.facts[0]).toBe('사실 10');
+		expect(sections.preferences).toHaveLength(20);
 	});
 });

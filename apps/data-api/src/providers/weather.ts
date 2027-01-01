@@ -6,12 +6,23 @@ const FORECAST_BASE_URL = 'https://api.open-meteo.com/v1';
 const AIR_QUALITY_BASE_URL = 'https://air-quality-api.open-meteo.com/v1';
 const WEATHER_TIMEOUT_MS = 15_000;
 const GEO_PER_REQUEST_TIMEOUT_MS = 5_000;
+const GEOCODE_CONCURRENCY = 4;
 
 type JsonRecord = Record<string, unknown>;
 
 function toNum(v: unknown): number | null {
-	const n = Number(v);
-	return Number.isFinite(n) ? n : null;
+	if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+	if (typeof v === 'string') {
+		const trimmed = v.trim();
+		if (!trimmed) return null;
+		const n = Number(trimmed);
+		return Number.isFinite(n) ? n : null;
+	}
+	return null;
+}
+
+function isValidCoordinates(lat: number | null, lon: number | null): lat is number {
+	return lat != null && lon != null && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
 }
 
 /** Open-Meteo bodies are read leniently: a missing or non-object field reads as an empty record. */
@@ -108,14 +119,29 @@ async function geocodeFirstResult(name: string, language: string, signal: AbortS
 async function resolveGeocode(rawInput: string, signal: AbortSignal) {
 	const { geocodeQuery, originalQuery } = normalizeWeatherLocationQuery(rawInput);
 	const names = buildGeocodeCandidateNames(rawInput, geocodeQuery || rawInput, originalQuery);
-	for (const name of names) {
+	const pairs = names.flatMap((name) => {
 		const hasKo = /[가-힣]/.test(name);
 		const langs = hasKo ? (['ko', 'en'] as const) : (['en', 'ko'] as const);
-		for (const lang of langs) {
-			const top = await geocodeFirstResult(name, lang, signal);
-			const lat = top ? toNum(top.latitude) : null;
-			const lon = top ? toNum(top.longitude) : null;
-			if (top && lat != null && lon != null) return { top, lat, lon, resolvedQuery: name };
+		return langs.map((lang) => ({ name, lang }));
+	});
+	for (let i = 0; i < pairs.length; i += GEOCODE_CONCURRENCY) {
+		if (signal.aborted) return null;
+		const chunk = pairs.slice(i, i + GEOCODE_CONCURRENCY);
+		const chunkAbort = new AbortController();
+		const chunkSignal = AbortSignal.any([signal, chunkAbort.signal]);
+		const settled = await Promise.all(
+			chunk.map(async ({ name, lang }) => {
+				const top = await geocodeFirstResult(name, lang, chunkSignal);
+				const lat = top ? toNum(top.latitude) : null;
+				const lon = top ? toNum(top.longitude) : null;
+				if (top && isValidCoordinates(lat, lon) && lon != null) return { top, lat, lon, resolvedQuery: name };
+				return null;
+			})
+		);
+		const match = settled.find((item) => item !== null);
+		if (match) {
+			chunkAbort.abort();
+			return match;
 		}
 	}
 	return null;
@@ -176,11 +202,13 @@ export async function fetchWeather(location: string, scope: WeatherScope = 'now'
 	let timezone = '';
 	let query = rawInput;
 
-	const latLonMatch = /^(-?\d+\.?\d*),(-?\d+\.?\d*)$/.exec(rawInput);
+	const latLonMatch = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(rawInput);
 	if (latLonMatch) {
 		const lat = toNum(latLonMatch[1]);
 		const lon = toNum(latLonMatch[2]);
-		if (lat == null || lon == null) throw new WeatherError('weather_invalid_coordinates', '좌표 형식이 올바르지 않아요.');
+		if (!isValidCoordinates(lat, lon) || lon == null) {
+			throw new WeatherError('weather_invalid_coordinates', '위도는 -90~90, 경도는 -180~180 범위로 입력해 주세요.');
+		}
 		latitude = lat;
 		longitude = lon;
 		localityName = rawInput;

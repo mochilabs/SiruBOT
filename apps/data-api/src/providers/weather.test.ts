@@ -65,6 +65,16 @@ describe('fetchWeather', () => {
 		expect(geocodeNames(fetchMock)).toEqual([]);
 	});
 
+	it('범위를 벗어난 좌표 입력은 거절해요', async () => {
+		await expect(fetchWeather('95,127.0')).rejects.toMatchObject({ identifier: 'weather_invalid_coordinates' });
+		await expect(fetchWeather('37.5,-181')).rejects.toMatchObject({ identifier: 'weather_invalid_coordinates' });
+	});
+
+	it('지오코딩 결과의 좌표가 비어 있으면 0으로 착각하지 않고 건너뛰어요', async () => {
+		stubFetch([{ name: '어딘가', latitude: '', longitude: 127 }]);
+		await expect(fetchWeather('어딘가')).rejects.toMatchObject({ identifier: 'weather_location_not_found' });
+	});
+
 	it('지오코딩 후보에 접미사를 뺀 이름이 포함돼요 (weatherLocality와 공유하는 접미사 규칙)', async () => {
 		const fetchMock = stubFetch(null);
 		await expect(fetchWeather('도쿄시')).rejects.toMatchObject({ identifier: 'weather_location_not_found' });

@@ -7,6 +7,7 @@ import { createRequestReplyHub } from './requestReplyHub.ts';
 
 const subscriberState = vi.hoisted(() => ({
 	options: null as null | ManagedRedisSubscriberOptions,
+	isSubscribed: true,
 	start: vi.fn(async () => undefined),
 	stop: vi.fn(async () => undefined)
 }));
@@ -15,7 +16,9 @@ vi.mock('@sirubot/utils', async (importOriginal) => {
 	return {
 		...actual,
 		ManagedRedisSubscriber: class {
-			public isSubscribed = true;
+			public get isSubscribed() {
+				return subscriberState.isSubscribed;
+			}
 			public constructor(options: ManagedRedisSubscriberOptions) {
 				subscriberState.options = options;
 			}
@@ -72,6 +75,7 @@ const reply = (requestId: string, guildId = GUILD_ID) => JSON.stringify({ reques
 
 describe('createRequestReplyHub', () => {
 	beforeEach(() => {
+		subscriberState.isSubscribed = true;
 		vi.stubEnv('AUTH_KEY', '');
 		vi.stubEnv('REDIS_AUTH_KEY', '');
 	});
@@ -100,6 +104,7 @@ describe('createRequestReplyHub', () => {
 		vi.useFakeTimers();
 		fakeClient(async () => 1);
 		const hub = makeHub();
+		await hub.start('redis://localhost:6379');
 		const promise = hub.request(call(REQUEST_ID, 1_000));
 
 		expect(hub.correlate(reply(REQUEST_ID, '999999999999999999'))).toBe('unmatched');
@@ -116,6 +121,7 @@ describe('createRequestReplyHub', () => {
 		vi.useFakeTimers();
 		fakeClient(async () => 1);
 		const hub = makeHub();
+		await hub.start('redis://localhost:6379');
 		void hub.request(call(REQUEST_ID, 1_000));
 		expect(hub.correlate(JSON.stringify({ requestId: REQUEST_ID }))).toBe('malformed');
 		expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Malformed test response'));
@@ -153,6 +159,7 @@ describe('createRequestReplyHub', () => {
 		vi.useFakeTimers();
 		fakeClient(async () => 1);
 		const hub = makeHub();
+		await hub.start('redis://localhost:6379');
 		const promise = hub.request(call(REQUEST_ID, 500));
 		await vi.advanceTimersByTimeAsync(500);
 		await expect(promise).resolves.toEqual({ ok: false, reason: 'timeout' });
@@ -161,6 +168,7 @@ describe('createRequestReplyHub', () => {
 	it('fails a request over capacity immediately with the timeout result and cleans its meta', async () => {
 		fakeClient(async () => 1);
 		const hub = makeHub(1);
+		await hub.start('redis://localhost:6379');
 		const first = hub.request(call(REQUEST_ID));
 		const second = await hub.request(call(OTHER_REQUEST_ID));
 		expect(second).toEqual({ ok: false, reason: 'timeout' });
@@ -176,9 +184,35 @@ describe('createRequestReplyHub', () => {
 			throw new Error('boom');
 		});
 		const hub = makeHub();
+		await hub.start('redis://localhost:6379');
 		await expect(hub.request(call())).resolves.toEqual({ ok: false, reason: 'redis_unavailable' });
 		expect(hub.status().pending).toBe(0);
 		expect(logger.warn).toHaveBeenCalledWith(`Test request publish failed (${GUILD_ID}): boom`);
+		expect(hub.correlate(reply(REQUEST_ID))).toBe('unmatched');
+	});
+
+	it('fails fast with redis_unavailable when hub is not started or subscriber is not subscribed', async () => {
+		const client = fakeClient(async () => 1);
+		const hub = makeHub();
+		await expect(hub.request(call())).resolves.toEqual({ ok: false, reason: 'redis_unavailable' });
+		expect(client.publish).not.toHaveBeenCalled();
+
+		await hub.start('redis://localhost:6379');
+		subscriberState.isSubscribed = false;
+		await expect(hub.request(call())).resolves.toEqual({ ok: false, reason: 'redis_unavailable' });
+		expect(client.publish).not.toHaveBeenCalled();
+	});
+
+	it('fails all pending requests and clears meta on stop()', async () => {
+		fakeClient(async () => 1);
+		const hub = makeHub();
+		await hub.start('redis://localhost:6379');
+		const pendingPromise = hub.request(call());
+		expect(hub.status().pending).toBe(1);
+
+		await hub.stop();
+		await expect(pendingPromise).resolves.toEqual({ ok: false, reason: 'redis_unavailable' });
+		expect(hub.status().pending).toBe(0);
 		expect(hub.correlate(reply(REQUEST_ID))).toBe('unmatched');
 	});
 

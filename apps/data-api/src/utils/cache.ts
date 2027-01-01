@@ -6,18 +6,27 @@ const logger = getLogger('cache');
 
 const MAX_KEYS = 50_000;
 const CARDINALITY_RESET_MS = 60 * 60 * 1000;
+const CONNECT_WAIT_MS = 2_000;
+const RELEASE_LOCK_SCRIPT = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
+
+export interface AcquireLockOptions {
+	failClosedWhenConfigured?: boolean;
+}
 
 export class SharedCache {
 	private readonly memory = new BoundedMap<string, { value: string; expiresAt: number }>(MAX_KEYS);
+	private readonly lockTokens = new Map<string, string>();
 	private client: RedisClientType | null = null;
+	private redisConfigured = false;
 	private memoryHits = 0;
 	private redisHits = 0;
 	private misses = 0;
 	private keyCardinality = new Set<string>();
 	private cardinalityTimer: ReturnType<typeof setInterval> | null = null;
 
-	public async connect(url: string | undefined): Promise<void> {
+	public async connect(url: string | undefined, waitMs = CONNECT_WAIT_MS): Promise<void> {
 		this.startCardinalityTimer();
+		this.redisConfigured = Boolean(url);
 		if (!url) {
 			logger.warn('REDIS_URL is not set, using in-memory cache (single replica only)');
 			return;
@@ -31,12 +40,26 @@ export class SharedCache {
 				logger.info('Connected to Redis');
 			});
 			this.client = client;
-			// Connect in background so slow Redis does not block startup.
-			logger.info('Connecting to Redis in background (memory fallback until ready)');
-			void client.connect().catch((error) => {
-				logger.warn('Redis connect failed, using in-memory cache:', String(error));
-				if (this.client === client) this.client = null;
+			// Bound initial connect wait so startup does not hang on dead Redis, while letting slow Redis finish in background.
+			logger.info('Connecting to Redis (memory fallback if not ready in time)');
+			const connected = client.connect().then(
+				() => true,
+				(error) => {
+					logger.warn('Redis connect failed, using in-memory cache:', String(error));
+					if (this.client === client) this.client = null;
+					return false;
+				}
+			);
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			const timedOut = new Promise<boolean>((resolve) => {
+				timer = setTimeout(() => resolve(false), waitMs);
+				timer.unref?.();
 			});
+			try {
+				await Promise.race([connected, timedOut]);
+			} finally {
+				clearTimeout(timer);
+			}
 		} catch (error) {
 			logger.warn('Redis connect failed, using in-memory cache:', String(error));
 			this.client = null;
@@ -45,6 +68,8 @@ export class SharedCache {
 
 	public async disconnect(): Promise<void> {
 		this.memory.clear();
+		this.lockTokens.clear();
+		this.redisConfigured = false;
 		this.stopCardinalityTimer();
 		if (this.client) {
 			const client = this.client;
@@ -138,19 +163,36 @@ export class SharedCache {
 		this.memory.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
 	}
 
-	public async acquireLock(key: string, ttlSeconds: number): Promise<boolean> {
+	public async acquireLock(key: string, ttlSeconds: number, options?: AcquireLockOptions): Promise<boolean> {
 		if (this.client?.isReady) {
+			const token = crypto.randomUUID();
 			try {
-				const result = await this.client.set(key, '1', {
+				const result = await this.client.set(key, token, {
 					NX: true,
 					EX: ttlSeconds
 				});
-				return result === 'OK';
+				if (result === 'OK') {
+					this.lockTokens.set(key, token);
+					return true;
+				}
+				return false;
 			} catch {
-				return true;
+				return !options?.failClosedWhenConfigured;
 			}
 		}
+		if (options?.failClosedWhenConfigured && (this.redisConfigured || this.client !== null)) {
+			return false;
+		}
 		return true;
+	}
+
+	public async releaseLock(key: string): Promise<void> {
+		const token = this.lockTokens.get(key);
+		this.lockTokens.delete(key);
+		if (!token || !this.client?.isReady) return;
+		try {
+			await this.client.eval(RELEASE_LOCK_SCRIPT, { keys: [key], arguments: [token] });
+		} catch {}
 	}
 
 	public stats(): {
