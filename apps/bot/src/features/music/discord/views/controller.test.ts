@@ -1,4 +1,4 @@
-import { ButtonStyle } from 'discord.js';
+import { ButtonStyle, ComponentType, MenuActionItemStyle } from 'discord.js';
 import { emptyFilterState } from '@sirubot/utils/audioFilters';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
@@ -333,7 +333,7 @@ describe('controllerView 라벨·타이틀', () => {
 		expect(collectTexts(card([TRACK, recommended('추천1')])).join('\n')).not.toContain('추천');
 	});
 
-	it('고정 패널 맨 아래에 음성 서버와 대시보드 버튼을 쪽 버튼과 한 줄로 보여요', () => {
+	it('고정 패널 맨 아래는 큐가 1쪽이면 서버·대시보드 버튼, 2쪽 이상이면 쪽 버튼과 더보기(•••) 메뉴로 보여요', () => {
 		const bottom = (pinned = true) => actionRows(controllerJson({ pinned, player: player({ node: { id: 'NODE-1' } }) })).at(-1)!;
 		const node = { label: 'NODE-1', custom_id: controllerId.encode('voiceServer') };
 		const link = { url: `${DASHBOARD}/player/guild-1` };
@@ -341,9 +341,58 @@ describe('controllerView 라벨·타이틀', () => {
 		mocks.dashboardUrl = DASHBOARD;
 		expect(bottom()).toMatchObject([node, { ...link, label: '대시보드' }]);
 		mocks.queued.mockReturnValue(Array.from({ length: 6 }, () => TRACK));
-		expect(bottom()).toMatchObject([{}, { label: '1/2' }, {}, node, link]);
-		expect(bottom()[4]).not.toHaveProperty('label');
+		const paged = bottom();
+		expect(paged).toMatchObject([
+			{},
+			{ label: '1/2' },
+			{},
+			{
+				type: ComponentType.OverflowMenu,
+				groups: [
+					{
+						components: [
+							{
+								type: ComponentType.MenuActionItem,
+								style: MenuActionItemStyle.Default,
+								custom_id: node.custom_id,
+								label: '음성 서버 (NODE-1)'
+							},
+							{
+								type: ComponentType.MenuActionItem,
+								style: MenuActionItemStyle.Link,
+								url: link.url,
+								label: '대시보드'
+							}
+						]
+					}
+				]
+			}
+		]);
 		expect(bottom(false).map((button) => button.custom_id)).not.toContain(node.custom_id);
+		mocks.dashboardUrl = null;
+	});
+
+	it('가사·챕터·큐 페이지·더보기 메뉴가 모두 켜져도 총 컴포넌트 수는 40개를 넘지 않아요', () => {
+		const countComponents = (node: unknown): number => {
+			if (!node || typeof node !== 'object') return 0;
+			const record = node as Record<string, unknown>;
+			let count = typeof record.type === 'number' ? 1 : 0;
+			for (const child of (record.components as unknown[] | undefined) ?? []) count += countComponents(child);
+			for (const item of (record.items as unknown[] | undefined) ?? []) count += countComponents(item);
+			for (const group of (record.groups as unknown[] | undefined) ?? []) count += countComponents(group);
+			if (record.accessory) count += countComponents(record.accessory);
+			return count;
+		};
+		mocks.dashboardUrl = DASHBOARD;
+		mocks.queued.mockReturnValue(Array.from({ length: 6 }, () => TRACK));
+		mocks.chapterIndex.mockReturnValue(0);
+		const lyric: PanelLyricFrame = { cue: 1, previous: ['앞'], current: ['줄'], translation: null, next: ['뒤'] };
+		const json = controllerJson({
+			pinned: true,
+			lyric,
+			player: player({ node: { id: 'NODE-1' }, chapters: CHAPTERS, chaptersTrackIdentifier: 'vid' })
+		});
+		expect(countComponents(json)).toBeLessThanOrEqual(40);
 		mocks.dashboardUrl = null;
 	});
 

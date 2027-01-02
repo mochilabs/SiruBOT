@@ -1,11 +1,18 @@
 import { emoji } from '@sirubot/utils';
-import { MessageFlags, type ButtonInteraction, type ModalSubmitInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import {
+	MessageFlags,
+	type ButtonInteraction,
+	type MenuActionItemInteraction,
+	type ModalSubmitInteraction,
+	type StringSelectMenuInteraction
+} from 'discord.js';
 import { errorView } from '../../../../lib/errorView.ts';
 import { MUSIC_ACCESS_MESSAGES } from '../../application/access.ts';
 import { checkInBotVoice, djOnlyProblem } from './permissionCheck.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 
-type ControllerInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'> | ModalSubmitInteraction<'cached'>;
+type ControllerInteraction =
+	ButtonInteraction<'cached'> | MenuActionItemInteraction<'cached'> | StringSelectMenuInteraction<'cached'> | ModalSubmitInteraction<'cached'>;
 
 export const GUARD_MESSAGES = {
 	presetOwnerOnly: () => `${emoji('error')} 내 EQ 프리셋은 이 필터 창을 연 사람만 쓸 수 있어요.`,

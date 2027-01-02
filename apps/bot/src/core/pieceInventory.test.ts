@@ -48,6 +48,7 @@ const EXPECTED_PIECES: string[] = [
 	'interaction-handlers:closedAddedCard',
 	'interaction-handlers:closedSession',
 	'interaction-handlers:controllerButton',
+	'interaction-handlers:controllerMenu',
 	'interaction-handlers:debugCodeForm',
 	'interaction-handlers:deliveryButton',
 	'interaction-handlers:developerMenu',
