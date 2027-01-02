@@ -91,7 +91,7 @@ export function trackAddedProps(player: Player, track: Track): playViewProps {
 
 function estimateWaitMs(player: Player, ahead: Track[]): number | null {
 	const current = player.queue.current;
-	if (!current || [current, ...ahead].some((t) => t.info.isStream)) return null;
+	if (!current || [current, ...ahead].some((t) => t.info.isStream || t.info.duration === undefined)) return null;
 	const currentLeft = Math.max(0, (current.info.duration ?? 0) - Math.min(player.position ?? 0, current.info.duration ?? 0));
 	return ahead.reduce((acc, t) => acc + (t.info.duration ?? 0), currentLeft);
 }
