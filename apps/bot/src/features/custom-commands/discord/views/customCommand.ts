@@ -1,4 +1,13 @@
-import { addSeparator, CUSTOM_COMMAND_ACCENT_COLOR_VALUES, createContainer, createThumbnail, emoji, type CustomCommandDesign } from '@sirubot/utils';
+import {
+	addSeparator,
+	CUSTOM_COMMAND_ACCENT_COLOR_VALUES,
+	CUSTOM_COMMAND_COLLAPSIBLE_CONTENT_MAX_CHARS,
+	CUSTOM_COMMAND_COLLAPSIBLE_EMPTY_CONTENT,
+	createContainer,
+	createThumbnail,
+	emoji,
+	type CustomCommandDesign
+} from '@sirubot/utils';
 import {
 	CollapsibleBuilder,
 	CollapsibleItemBuilder,
@@ -12,7 +21,6 @@ import { notice } from '../../../../lib/notice.ts';
 
 const COLLAPSIBLE_MAX_ITEMS = 10;
 const COLLAPSIBLE_TEXT_MAX_CHARS = 100;
-const COLLAPSIBLE_CONTENT_MAX_CHARS = 2000;
 
 function clampCollapsibleText(raw: string): string {
 	return raw.trim().slice(0, COLLAPSIBLE_TEXT_MAX_CHARS);
@@ -48,10 +56,12 @@ export function customCommandDesignView(design: CustomCommandDesign, substitute:
 					entries.map((entry) => {
 						const label = clampCollapsibleText(substitute(entry.title)) || '항목';
 						const description = entry.description !== undefined ? clampCollapsibleText(substitute(entry.description)) : '';
-						const content = substitute(entry.content).slice(0, COLLAPSIBLE_CONTENT_MAX_CHARS);
+						const content = substitute(entry.content).slice(0, CUSTOM_COMMAND_COLLAPSIBLE_CONTENT_MAX_CHARS);
 						const builder = new CollapsibleItemBuilder()
 							.setLabel(label)
-							.addTextDisplayComponents(new TextDisplayBuilder().setContent(content.trim() ? content : '(내용 없음)'));
+							.addTextDisplayComponents(
+								new TextDisplayBuilder().setContent(content.trim() ? content : CUSTOM_COMMAND_COLLAPSIBLE_EMPTY_CONTENT)
+							);
 						if (description) builder.setDescription(description);
 						return builder;
 					})

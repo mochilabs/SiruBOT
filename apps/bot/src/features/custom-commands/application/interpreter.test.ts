@@ -309,7 +309,7 @@ describe('runCustomCommandSpec — CV2 디자인', () => {
 		expect(h.renderDesign.mock.calls[0]![0]).toMatchObject({ accentColor: 'blue' });
 	});
 
-	it('구성 요소가 40개를 넘는 디자인은 렌더하지 않고 그 이유를 알려요', async () => {
+	it('구성 요소가 40개를 넘는 디자인은 잘못된 스펙으로 보고 렌더하지 않아요', async () => {
 		const h = fakeHarness();
 		const result = await runCustomCommandSpec(
 			spec([
@@ -326,13 +326,13 @@ describe('runCustomCommandSpec — CV2 디자인', () => {
 			]),
 			h.ctx
 		);
-		expect(result).toMatchObject({ kind: 'action_failed', reason: expect.stringContaining('40개') });
+		expect(result).toEqual({ kind: 'invalid_spec' });
 		expect(h.sent).toEqual([]);
 		expect(h.renderDesign).not.toHaveBeenCalled();
 	});
 
-	it('텍스트 합계가 4000자를 넘는 디자인은 렌더하지 않고 그 이유를 알려요', async () => {
-		const h = fakeHarness();
+	it('인수를 넣은 뒤 텍스트 합계가 4000자를 넘는 디자인은 렌더하지 않고 그 이유를 알려요', async () => {
+		const h = fakeHarness({ args: ['가'.repeat(2000)] });
 		const result = await runCustomCommandSpec(
 			spec([
 				{
@@ -340,8 +340,8 @@ describe('runCustomCommandSpec — CV2 디자인', () => {
 					design: {
 						accentColor: 'blue',
 						items: [
-							{ kind: 'text', content: '가'.repeat(2000) },
-							{ kind: 'text', content: '나'.repeat(2000) },
+							{ kind: 'text', content: '{argv0}' },
+							{ kind: 'text', content: '{argv0}' },
 							{ kind: 'text', content: '넘침' }
 						]
 					}

@@ -23,7 +23,7 @@ export const CUSTOM_COMMAND_SPEC_RULES = [
 	`- steps는 1~${CUSTOM_COMMAND_MAX_STEPS}개의 배열이고, 실행은 배열 순서예요.`,
 	'- 스텝 종류:',
 	'  - 메시지 전송: {"type":"send_message","text":"보낼 내용"} — text는 1~2000자. 간단한 안내는 이걸 써요.',
-	'  - 디자인 메시지: {"type":"send_message","design":{"accentColor":"blue|green|red|purple|gray","items":[...]}} — items 종류: {"kind":"text","content":"..."} · {"kind":"separator"} · {"kind":"section","content":"...","thumbnailUrl":"https://..."} · {"kind":"media","urls":["https://..."]} · {"kind":"collapsible","items":[{"title":"...","description":"...(선택)","content":"..."}]} (items·접기 항목은 1~10개, title/description은 100자 이하, content는 1~2000자, 이미지는 https URL만)',
+	'  - 디자인 메시지: {"type":"send_message","design":{"accentColor":"blue|green|red|purple|gray","items":[...]}} — items 종류: {"kind":"text","content":"..."} · {"kind":"separator"} · {"kind":"section","content":"...","thumbnailUrl":"https://..."} · {"kind":"media","urls":["https://..."]} · {"kind":"collapsible","items":[{"title":"...","description":"...(선택)","content":"..."}]} (items·접기 항목은 1~10개, title/description은 100자 이하, content는 1~2000자, 이미지는 https URL만). 디자인 하나의 content 합계는 4000자 이하, 구성 요소는 접기 항목까지 더해 40개 이하예요(section은 3개로 세요).',
 	`  - 대기: {"type":"delay","seconds":N} — N은 1~${CUSTOM_COMMAND_MAX_STEP_DELAY_SECONDS} 정수(초). 모든 대기의 합은 ${CUSTOM_COMMAND_MAX_TOTAL_DELAY_SECONDS}초 이하`,
 	'  - 역할 부여/제거: {"type":"add_role","roleId":"<역할 ID>"} / {"type":"remove_role","roleId":"<역할 ID>"} — roleId는 사용자가 알려준 역할 ID만 써요. ID를 모르면 스텝을 넣지 말고 어떤 역할인지 되물어보세요.',
 	'  - 반응 추가: {"type":"add_reaction","emoji":"🎉"} — 실행을 유발한 메시지에 리액트',
