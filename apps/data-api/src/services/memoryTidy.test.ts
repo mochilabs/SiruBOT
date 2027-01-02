@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { tidyUser } from './memoryTidy.js';
+import { createEmptyMemorySections } from '@sirubot/utils';
+import { capMemorySections, findCandidates, tidyUser } from './memoryTidy.js';
 
 const FILE = '# MEMORY.md\n\n## Facts\n- 부산 거주\n- 부산에 살아요\n\n## Preferences\n\n## Commitments';
 const TIDIED = '# MEMORY.md\n\n## Facts\n- 부산 거주\n\n## Preferences\n\n## Commitments';
@@ -52,5 +53,49 @@ describe('tidyUser', () => {
 		expect(provider.chatCompletion).not.toHaveBeenCalled();
 		expect(userMemory.updateMany).not.toHaveBeenCalled();
 		vi.unstubAllEnvs();
+	});
+});
+
+describe('findCandidates', () => {
+	const EMPTY = '# MEMORY.md\n\n## Facts\n\n## Preferences\n\n## Commitments';
+
+	const TIDIED_AT_FIELD = { name: 'tidiedAt' };
+
+	function makeDb(ids: string[]) {
+		const findMany = vi.fn(async ({ skip, take }: { where: object; skip: number; take: number }) =>
+			ids.slice(skip, skip + take).map((userId) => ({ ...row, userId, longTerm: userId.startsWith('empty') ? EMPTY : FILE }))
+		);
+		return { db: { userMemory: { findMany, fields: { tidiedAt: TIDIED_AT_FIELD } } } as never, findMany };
+	}
+
+	it('정리한 뒤 바뀐 행만 뽑도록 두 시각 컬럼을 비교해요', async () => {
+		const { db, findMany } = makeDb(['u1']);
+		await findCandidates(db, 10);
+		expect(findMany.mock.calls[0]![0].where).toMatchObject({
+			OR: [{ tidiedAt: null }, { updatedAt: { gt: TIDIED_AT_FIELD } }]
+		});
+	});
+
+	it('빈 기억이 한 쪽을 다 채워도 다음 쪽에서 찾아요', async () => {
+		const { db, findMany } = makeDb(['empty1', 'empty2', 'empty3', 'u1']);
+		expect(await findCandidates(db, 1)).toEqual(['u1']);
+		expect(findMany).toHaveBeenCalledTimes(2);
+	});
+
+	it('항목이 있는 기억만, 정한 수까지만 골라요', async () => {
+		const { db } = makeDb(['u1', 'empty', 'u3']);
+		expect(await findCandidates(db, 2)).toEqual(['u1', 'u3']);
+	});
+});
+
+describe('capMemorySections', () => {
+	it('섹션 합계가 40을 넘으면 앞 섹션의 오래된 항목부터 지워요', () => {
+		const sections = createEmptyMemorySections();
+		sections.facts = Array.from({ length: 30 }, (_, i) => `사실 ${i}`);
+		sections.preferences = Array.from({ length: 20 }, (_, i) => `선호 ${i}`);
+		capMemorySections(sections);
+		expect(sections.facts).toHaveLength(20);
+		expect(sections.facts[0]).toBe('사실 10');
+		expect(sections.preferences).toHaveLength(20);
 	});
 });

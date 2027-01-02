@@ -9,6 +9,7 @@ export const name = 'volume' as const;
 export const description = '노래 소리 크기를 바꿔요. 비우면 지금 볼륨을 보여줘요.';
 export const descriptionEn = 'Set the player volume.';
 export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
+export const shortReply = true;
 
 export const addOptions = (builder: SlashCommandBuilder) =>
 	builder.addIntegerOption((option) =>

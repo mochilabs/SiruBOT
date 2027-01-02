@@ -48,27 +48,27 @@ export function createMusicBrainzProvider(options: MusicBrainzProviderOptions = 
 			url.searchParams.set('query', `recording:${phrase(terms.title)} AND artist:${phrase(terms.artist)}`);
 			url.searchParams.set('fmt', 'json');
 			url.searchParams.set('limit', '10');
-			const body = await limiter.schedule(() => getJson(NAME, url, searchSchema, ctx, { 'user-agent': userAgent }));
+			const body = await limiter.schedule(() => getJson(NAME, url, searchSchema, ctx, { 'user-agent': userAgent }), ctx.signal);
 			return body.recordings.flatMap((recording) => {
-				const isrc = recording.isrcs?.[0];
+				const isrcs = [...new Set((recording.isrcs ?? []).filter((value) => value.length > 0))];
 				const credits = recording['artist-credit'] ?? [];
-				if (!isrc || !recording.length || credits.length === 0) return [];
+				if (isrcs.length === 0 || !recording.length || credits.length === 0) return [];
 				const names = credits.flatMap((credit) =>
 					credit.artist && credit.artist.name !== credit.name ? [credit.name, credit.artist.name] : [credit.name]
 				);
-				return [
-					{
-						isrc,
-						title: recording.title,
-						artist: credits.map((credit) => credit.name).join(' '),
-						contributors: names,
-						durationMs: recording.length,
-						provider: NAME,
-						externalId: recording.id,
-						// the query constrains the artist field, so alias hits count as artist evidence
-						artistFieldMatched: true
-					}
-				];
+				const artist = credits.map((credit) => credit.name).join(' ');
+				const durationMs = recording.length;
+				return isrcs.map((isrc) => ({
+					isrc,
+					title: recording.title,
+					artist,
+					contributors: names,
+					durationMs,
+					provider: NAME,
+					externalId: recording.id,
+					// the query constrains the artist field, so alias hits count as artist evidence
+					artistFieldMatched: true
+				}));
 			});
 		}
 	};

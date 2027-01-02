@@ -8,6 +8,7 @@ import type { LavalinkDeps } from '../deps.ts';
 import type { CachedPlayerSaver } from '../player/playerSaver.ts';
 import { getTargetNextTrack, getTrackUid } from '../queue/queueWrapper.ts';
 import { commitLocal, isOverrideInFlight } from './mixerHandlers.ts';
+import { cleanupOrphanPlayerRuntime } from './playerCleanup.ts';
 import { isSameEncodedTrack, normalizeTrackEncoded, syncQueueToNowPlaying } from './playbackWatchdog.ts';
 import { withoutIdleCarrier } from './idleCarrier.ts';
 type SavedPlayer = NonNullable<Awaited<ReturnType<CachedPlayerSaver['get']>>>;
@@ -537,6 +538,7 @@ export class SessionRestoreEngine {
 				await existingPlayer.disconnect().catch(() => null);
 				existingPlayer.setData('internal_destroywithoutdisconnect', true);
 				this.deps.audio.deletePlayer(guildId);
+				await cleanupOrphanPlayerRuntime(this.deps, existingPlayer);
 			} catch (err) {
 				this.logger.debug(`Error while dropping orphan player at ${guildId}: ${err}`);
 			} finally {

@@ -314,12 +314,16 @@ export class SecurityService implements Stoppable {
 		if (this.stopped) return;
 		const settings = await this.getSettings(message.guildId);
 		const trapped = settings.trapChannelId !== null && [message.channelId, message.parentChannelId].includes(settings.trapChannelId);
-		const burst = settings.spamLevel === 'off' ? null : this.countBurst(message, SPAM_LIMITS[settings.spamLevel]);
+		const hasSpam = settings.spamLevel !== 'off';
 		const codes = settings.inviteFilter ? inviteCodes(message.content) : [];
-		if (!trapped && !burst && codes.length === 0) return;
+		if (!trapped && !hasSpam && codes.length === 0) return;
 
 		const key = `${message.guildId}:${message.userId}`;
+		// Trusted members never trigger rules, so skip burst tracking before checking trust to avoid evicting real spammers.
 		if (this.handling.has(key) || (await message.isTrusted())) return;
+
+		const burst = settings.spamLevel === 'off' ? null : this.countBurst(message, SPAM_LIMITS[settings.spamLevel]);
+		if (!trapped && !burst && codes.length === 0) return;
 
 		if (trapped) return this.handleOnce(key, () => this.act('trap', message, settings, Date.now() - TRAP_SWEEP_MS, 0));
 		if (burst) return this.handleOnce(key, () => this.act('spam', message, settings, burst[0]!, burst.length));
@@ -393,7 +397,6 @@ export class SecurityService implements Stoppable {
 
 		const key = `${guildId}:${userId}`;
 		if (!settings.alertChannelId || this.alerted.has(key)) return;
-		this.alerted.set(key, true);
 		const evidence: Evidence[] = deleted.slice(0, EVIDENCE_MAX_MESSAGES).map(({ channelId, content }) => ({ channelId, content }));
 		const incident = await this.deps.db.securityIncident.create({
 			data: { guildId, userId, kind, evidence: sealJson(evidence, resolvePrivateDataKeys()) as Prisma.InputJsonValue },
@@ -416,6 +419,7 @@ export class SecurityService implements Stoppable {
 			})
 		);
 		if (alertMessageId) {
+			this.alerted.set(key, true);
 			await this.deps.db.securityIncident.update({
 				where: { id: incident.id },
 				data: { alertChannelId: settings.alertChannelId, alertMessageId }
@@ -439,8 +443,31 @@ export class SecurityService implements Stoppable {
 			message: settings.messages[kind === 'trap' ? 'trapDm' : 'spamDm']
 		});
 		// After a kick or a ban the bot may share no server with the member, so the DM goes first.
-		const retract = await Promise.race([discord.dm(userId, payload), delay(DM_TIMEOUT_MS).then(() => null)]);
-		const punished = await discord.punish(guildId, userId, action, kind);
+		let dmTimer: ReturnType<typeof setTimeout> | undefined;
+		let timedOut = false;
+		let punishSettled = false;
+		let punished = false;
+		const dmPromise = discord.dm(userId, payload).then(
+			(lateRetract) => {
+				if (timedOut && punishSettled && !punished) void lateRetract?.().catch(() => undefined);
+				return lateRetract;
+			},
+			() => null
+		);
+		const timeoutPromise = new Promise<null>((resolve) => {
+			dmTimer = setTimeout(() => {
+				timedOut = true;
+				resolve(null);
+			}, DM_TIMEOUT_MS);
+		});
+		let retract: (() => Promise<void>) | null = null;
+		try {
+			retract = await Promise.race([dmPromise, timeoutPromise]);
+		} finally {
+			if (dmTimer) clearTimeout(dmTimer);
+		}
+		punished = await discord.punish(guildId, userId, action, kind);
+		punishSettled = true;
 		if (!punished) await retract?.();
 		return punished;
 	}

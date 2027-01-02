@@ -1,6 +1,30 @@
-import { addSeparator, CUSTOM_COMMAND_ACCENT_COLOR_VALUES, createContainer, createThumbnail, emoji, type CustomCommandDesign } from '@sirubot/utils';
-import { MediaGalleryBuilder, MediaGalleryItemBuilder, SectionBuilder, TextDisplayBuilder, type ContainerBuilder } from 'discord.js';
+import {
+	addSeparator,
+	CUSTOM_COMMAND_ACCENT_COLOR_VALUES,
+	CUSTOM_COMMAND_COLLAPSIBLE_CONTENT_MAX_CHARS,
+	CUSTOM_COMMAND_COLLAPSIBLE_EMPTY_CONTENT,
+	createContainer,
+	createThumbnail,
+	emoji,
+	type CustomCommandDesign
+} from '@sirubot/utils';
+import {
+	CollapsibleBuilder,
+	CollapsibleItemBuilder,
+	MediaGalleryBuilder,
+	MediaGalleryItemBuilder,
+	SectionBuilder,
+	TextDisplayBuilder,
+	type ContainerBuilder
+} from 'discord.js';
 import { notice } from '../../../../lib/notice.ts';
+
+const COLLAPSIBLE_MAX_ITEMS = 10;
+const COLLAPSIBLE_TEXT_MAX_CHARS = 100;
+
+function clampCollapsibleText(raw: string): string {
+	return raw.trim().slice(0, COLLAPSIBLE_TEXT_MAX_CHARS);
+}
 
 export function customCommandDesignView(design: CustomCommandDesign, substitute: (text: string) => string): ContainerBuilder {
 	const container = createContainer();
@@ -23,6 +47,26 @@ export function customCommandDesignView(design: CustomCommandDesign, substitute:
 				const gallery = new MediaGalleryBuilder();
 				for (const url of item.urls) gallery.addItems(new MediaGalleryItemBuilder().setURL(url));
 				container.addMediaGalleryComponents(gallery);
+				break;
+			}
+			case 'collapsible': {
+				const entries = item.items.slice(0, COLLAPSIBLE_MAX_ITEMS);
+				if (entries.length === 0) break;
+				const collapsible = new CollapsibleBuilder().addItems(
+					entries.map((entry) => {
+						const label = clampCollapsibleText(substitute(entry.title)) || '항목';
+						const description = entry.description !== undefined ? clampCollapsibleText(substitute(entry.description)) : '';
+						const content = substitute(entry.content).slice(0, CUSTOM_COMMAND_COLLAPSIBLE_CONTENT_MAX_CHARS);
+						const builder = new CollapsibleItemBuilder()
+							.setLabel(label)
+							.addTextDisplayComponents(
+								new TextDisplayBuilder().setContent(content.trim() ? content : CUSTOM_COMMAND_COLLAPSIBLE_EMPTY_CONTENT)
+							);
+						if (description) builder.setDescription(description);
+						return builder;
+					})
+				);
+				container.addCollapsibleComponents(collapsible);
 				break;
 			}
 		}

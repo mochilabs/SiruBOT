@@ -32,7 +32,7 @@ const guildId = "123456789012345678";
 
 describe.each([{ name: "서버", handler: PUT, method: "PUT" }, { name: "관리자", handler: PATCH, method: "PATCH" }])("$name 자동 믹스 API", ({ handler, method }) => {
   async function update(body: unknown) {
-    return handler(new Request("http://localhost", { method, body: JSON.stringify(body) }), {
+    return handler(new Request("http://localhost", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), {
       params: Promise.resolve({ id: guildId }),
     });
   }
@@ -88,7 +88,7 @@ describe.each([{ name: "서버", handler: PUT, method: "PUT" }, { name: "관리�
 describe("음악 패널 채널", () => {
   it("다른 서버의 채널은 저장하지 않아요", async () => {
     forwardGet.mockResolvedValueOnce({ ok: true, data: { channels: [{ id: "111111111111111111" }] } });
-    const res = await PUT(new Request("http://localhost", { method: "PUT", body: JSON.stringify({ panelChannelId: "222222222222222222" }) }), {
+    const res = await PUT(new Request("http://localhost", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ panelChannelId: "222222222222222222" }) }), {
       params: Promise.resolve({ id: guildId }),
     });
     expect(res.status).toBe(400);
@@ -101,7 +101,7 @@ describe("채널별 기능 부분 저장", () => {
     const channelId = "111111111111111111";
     findUnique.mockResolvedValue({ ...GUILD_SETTINGS_DEFAULTS, id: guildId, [`${feature}Enabled`]: true, [`${feature}EnabledChannelIds`]: [], [`${feature}DisabledChannelIds`]: [channelId] });
     const res = await PUT(
-      new Request("http://localhost", { method: "PUT", body: JSON.stringify({ [`${feature}Enabled`]: false, [`${feature}EnabledChannelIds`]: [channelId] }) }),
+      new Request("http://localhost", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [`${feature}Enabled`]: false, [`${feature}EnabledChannelIds`]: [channelId] }) }),
       { params: Promise.resolve({ id: guildId }) },
     );
     expect(res.status).toBe(200);

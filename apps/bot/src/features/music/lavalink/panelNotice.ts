@@ -13,6 +13,22 @@ interface PanelNoticePayload {
 	messageId: string;
 }
 
+/** 재시작해도 지워지도록 예약 작업으로만 남겨요. */
+export async function scheduleMessageDelete(
+	scheduler: Pick<GuildJobScheduler, 'schedule'>,
+	guildId: string,
+	message: Pick<Message, 'id' | 'channelId'>,
+	delayMs: number
+): Promise<void> {
+	await scheduler.schedule({
+		guildId,
+		kind: PANEL_NOTICE_DELETE_KIND,
+		runAt: new Date(Date.now() + delayMs),
+		payload: { channelId: message.channelId, messageId: message.id } satisfies PanelNoticePayload,
+		createdBy: 'system'
+	});
+}
+
 export async function deletePanelNoticeLater(
 	guildService: GuildService,
 	guildId: string,

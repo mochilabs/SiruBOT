@@ -28,7 +28,7 @@
     "@sirubot/utils": "*",
     "@skyra/env-utilities": "^2.0.1",
     "colorette": "^2.0.20",
-    "discord.js": "^14.27.0",
+    "discord.js": "^14.29.0",
     "figlet": "^1.12.0",
     "lavalink-client": "patch:lavalink-client@npm%3A2.11.3#~/patches/lavalink-client-npm-2.11.3-873b0bb04a.patch",
     "tslog": "^4.11.0",

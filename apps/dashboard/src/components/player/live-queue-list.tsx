@@ -18,6 +18,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SafeArtwork } from "@/components/ui/safe-artwork";
 import { useToast } from "@/components/ui/toast";
 
 import {
@@ -32,15 +33,31 @@ interface QueueListProps {
   state: LivePlayerState;
   guildId: string;
   unavailable?: boolean;
+  /** 새 SSE 프레임이면 대기 중 제어 상태를 풀어요: 같은 순서로 끝나는 2곡 셔플이 4초 잠기지 않게요. */
+  receivedAt?: number;
 }
 
 const ENTRY_ANIMATION_MS = 700;
+
+function trackKey(track: LivePlayerState["queue"][number]): string {
+  return track.uid ?? track.uri ?? track.title;
+}
 
 function uidParam(track: LivePlayerState["queue"][number]): { uid?: string } {
   return track.uid ? { uid: track.uid } : {};
 }
 
-export function QueueList({ state, guildId, unavailable = false }: QueueListProps) {
+interface QueueOp {
+  opId: number;
+  queue: LivePlayerState["queue"];
+  signature: string;
+}
+
+function queueSignature(length: number, queue: LivePlayerState["queue"]): string {
+  return `${length}|${queue.map(trackKey).join("|")}`;
+}
+
+export function QueueList({ state, guildId, unavailable = false, receivedAt }: QueueListProps) {
   const toast = useToast();
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [shuffleBurst, setShuffleBurst] = useState(0);
@@ -55,22 +72,34 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
   const controlsDisabled = unavailable || controlBlocked || pendingKey !== null || awaitingState;
 
   type QueueRow = LivePlayerState["queue"][number];
-  const serverSignature = `${state.queueLength}|${state.queue.map((track) => track.uri || track.title).join("|")}`;
-  const [optimistic, setOptimistic] = useState<{ queue: QueueRow[]; signature: string } | null>(null);
-  const optimisticRef = useRef(optimistic);
-  optimisticRef.current = optimistic;
+  const serverSignature = queueSignature(state.queueLength, state.queue);
+  const [ops, setOps] = useState<QueueOp[]>([]);
+  const opIdRef = useRef(0);
   const chainRef = useRef<Promise<unknown>>(Promise.resolve());
-  const queue = optimistic ? optimistic.queue : state.queue;
-  const queueLength = optimistic ? state.queueLength - (state.queue.length - optimistic.queue.length) : state.queueLength;
+  const queue = ops.length > 0 ? ops[ops.length - 1].queue : state.queue;
+  const queueLength = ops.length > 0 ? state.queueLength - (state.queue.length - queue.length) : state.queueLength;
 
+  // 서버 상태가 어느 낙관적 작업까지는 이미 반영했으면 그 앞작업만 정리해요: 실패한 작업이 뒤작업까지 지우지 않게요.
   useEffect(() => {
-    if (optimistic && optimistic.signature === serverSignature) setOptimistic(null);
-  }, [optimistic, serverSignature]);
+    if (ops.length === 0) return;
+    let matched = -1;
+    for (let i = ops.length - 1; i >= 0; i -= 1) {
+      if (ops[i].signature === serverSignature) {
+        matched = i;
+        break;
+      }
+    }
+    if (matched >= 0) setOps(ops.slice(matched + 1));
+  }, [ops, serverSignature]);
   useEffect(() => {
-    if (!optimistic) return;
-    const timer = setTimeout(() => setOptimistic(null), 4000);
+    if (ops.length === 0) return;
+    const timer = setTimeout(() => setOps([]), 4000);
     return () => clearTimeout(timer);
-  }, [optimistic]);
+  }, [ops]);
+  useEffect(() => {
+    if (receivedAt === undefined) return;
+    setAwaitingState(false);
+  }, [receivedAt]);
 
   const rowKeys = useMemo(() => {
     const seen = new Map<string, number>();
@@ -81,7 +110,6 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
       return `${base}#${n}`;
     });
   }, [queue]);
-  const queueSignature = serverSignature;
 
   // Rows stagger in on mount only; the flag clears once the last staggered row (9 × 40ms + 220ms) has landed.
   const [animateEntry, setAnimateEntry] = useState(true);
@@ -97,7 +125,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
   }, [awaitingState]);
   useEffect(() => {
     setAwaitingState(false);
-  }, [queueSignature]);
+  }, [serverSignature]);
 
   useEffect(() => {
     if (!controlsDisabled && pendingShuffleRef.current) {
@@ -135,12 +163,14 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
   ) {
     if (unavailable || controlBlocked || pendingKey !== null || awaitingState) return;
     const length = queueLength - (queue.length - next.length);
-    setOptimistic({ queue: next, signature: `${length}|${next.map((track) => track.uri || track.title).join("|")}` });
+    const opId = ++opIdRef.current;
+    const signature = queueSignature(length, next);
+    setOps((prev) => [...prev, { opId, queue: next, signature }]);
     const task = async () => {
       const result = await sendPlayerCommand(guildId, action, params);
       if (!result.ok) {
         toast.error(result.message ?? "명령을 전달하지 못했어요.");
-        setOptimistic(null);
+        setOps((prev) => prev.filter((op) => op.opId !== opId));
         void refreshVoiceContext();
       }
     };
@@ -216,7 +246,7 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
           className="bg-transparent p-6"
         />
       ) : (
-        <ol className="max-h-[26rem] space-y-0.5 overflow-y-auto scrollbar-none">
+        <ol className="max-h-[26rem] space-y-0.5 overflow-y-auto">
           {queue.map((track, index) => (
             <li
               key={rowKeys[index]}
@@ -230,14 +260,16 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
               <span className="w-5 shrink-0 text-center text-sm font-medium tabular-nums text-muted-foreground">
                 {index + 1}
               </span>
-              {track.artworkUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={track.artworkUrl} alt="" className="h-11 w-11 shrink-0 rounded-control-inner object-cover" />
-              ) : (
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control-inner bg-surface-1 text-muted-foreground">
-                  <ListMusic size={16} aria-hidden />
-                </div>
-              )}
+              <SafeArtwork
+                src={track.artworkUrl}
+                alt=""
+                className="h-11 w-11 shrink-0 rounded-control-inner bg-surface-1 text-muted-foreground"
+                fallback={
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control-inner bg-surface-1 text-muted-foreground">
+                    <ListMusic size={16} aria-hidden />
+                  </div>
+                }
+              />
               <div className="min-w-0 flex-1 basis-32">
                 <div className="flex min-w-0 items-center gap-2">
                   {/^https?:\/\//i.test(track.uri ?? "") ? (
@@ -371,7 +403,9 @@ export function QueueList({ state, guildId, unavailable = false }: QueueListProp
         loading={pendingKey === "clear"}
         onClose={() => setConfirmClear(false)}
         onConfirm={() =>
-          void runQueueAction("clear", "queue-clear", undefined, "대기열을 비웠어요.").then(() => setConfirmClear(false))
+          void runQueueAction("clear", "queue-clear", undefined, "대기열을 비웠어요.").then((ok) => {
+            if (ok) setConfirmClear(false);
+          })
         }
       >
         대기 중인 {queueLength}곡을 모두 지워요.

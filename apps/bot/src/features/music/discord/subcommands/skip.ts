@@ -5,6 +5,7 @@ import type { Track } from 'lavalink-client';
 import { actorFromMember } from '../../application/actor.ts';
 import * as skipView from '../views/skip.ts';
 import { listenerIdsOf, showVoteSkip } from '../managers/voteSkip.ts';
+import { deletePanelNoticeLater } from '../../lavalink/panelNotice.ts';
 
 export const name = 'skip' as const;
 export const description = '현재 재생 중인 곡을 건너뛰어요.';
@@ -44,8 +45,9 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>): P
 		return;
 	}
 	const skippedRelated = outcome.kind === 'skipped' && outcome.by === 'related';
-	await interaction.editReply({
+	const reply = await interaction.editReply({
 		components: [skippedRelated ? skipView.trackRelatedSkipped({ track: currentTrack }) : skipView.trackSkipped({ track: currentTrack })],
 		flags: [MessageFlags.IsComponentsV2]
 	});
+	await deletePanelNoticeLater(container.guildService, interaction.guildId, reply, container.guildJobScheduler);
 }

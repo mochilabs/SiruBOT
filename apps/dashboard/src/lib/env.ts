@@ -125,3 +125,38 @@ export function getTurnstileEnv(): { siteKey: string; secretKey: string } | null
   const { TURNSTILE_SITE_KEY: siteKey, TURNSTILE_SECRET_KEY: secretKey } = turnstileEnvSchema.parse(process.env);
   return siteKey && secretKey ? { siteKey, secretKey } : null;
 }
+
+const MIN_PRODUCTION_KEY_LENGTH = 32;
+const PLACEHOLDER_KEYS = new Set(["youshallnotpass", "changeme", "secret", "password", "key"]);
+
+function isStrongSecret(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.length >= MIN_PRODUCTION_KEY_LENGTH && !PLACEHOLDER_KEYS.has(trimmed.toLowerCase());
+}
+
+export function assertProductionSecrets(env: Record<string, string | undefined> = process.env): void {
+  if (env.NODE_ENV !== "production" || env.NEXT_PHASE === "phase-production-build") return;
+
+  const sessionSecret = (env.AUTH_SECRET ?? env.NEXTAUTH_SECRET ?? "").trim();
+  if (!sessionSecret) {
+    throw new Error("프로덕션에서는 AUTH_SECRET(또는 NEXTAUTH_SECRET)이 필요해요.");
+  }
+  if (!isStrongSecret(sessionSecret)) {
+    throw new Error(`프로덕션에서 AUTH_SECRET이 너무 약해요 (${MIN_PRODUCTION_KEY_LENGTH}자 이상의 무작위 키가 필요해요).`);
+  }
+
+  const serviceKeys = [
+    ["AUTH_KEY", env.AUTH_KEY],
+    ["DATA_API_AUTH_KEY", env.DATA_API_AUTH_KEY],
+    ["STORAGE_AUTH_KEY", env.STORAGE_AUTH_KEY],
+    ["SHARD_MANAGER_AUTH_KEY", env.SHARD_MANAGER_AUTH_KEY],
+  ] as const;
+
+  for (const [name, raw] of serviceKeys) {
+    const trimmed = raw?.trim();
+    if (!trimmed) continue;
+    if (!isStrongSecret(trimmed)) {
+      throw new Error(`프로덕션에서 ${name}가 너무 약해요 (${MIN_PRODUCTION_KEY_LENGTH}자 이상의 무작위 키가 필요해요).`);
+    }
+  }
+}

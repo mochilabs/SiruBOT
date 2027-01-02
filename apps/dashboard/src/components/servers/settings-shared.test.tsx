@@ -3,7 +3,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getInstantSavesInFlight, hasUnsavedActiveSettings, hasUnsavedSettings, SaveBar, saveDirtySettings, trackInstantSave } from "./settings-shared";
+import { registerDirtySaveBar, type SaveOutcome } from "./settings-dirty-store";
+import { getInstantSavesInFlight, hasUnsavedActiveSettings, hasUnsavedSettings, registerSettingsDiscardHandler, SaveBar, saveDirtySettings, trackInstantSave } from "./settings-shared";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/servers/fixture" }));
 
@@ -50,6 +51,27 @@ describe("floating save actions", () => {
     await act(async () => { root.render(render(true)); });
     expect(document.querySelector('[data-slot="settings-save-island"]')).not.toBeNull();
     expect(anchor!.getAttribute("style")).toBeNull();
+    expect(anchor!.children.length).toBe(0);
+    await act(async () => { root.unmount(); });
+    host.remove();
+  });
+  it("reactively shows the discard button when a discard handler registers after mount", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => { root.render(<SaveBar dirty saving={false} active onSave={vi.fn()} />); });
+    expect(document.querySelector('[data-slot="settings-save-island"]')?.textContent).not.toContain("취소");
+    const discard = vi.fn();
+    let unregister!: () => void;
+    await act(async () => { unregister = registerSettingsDiscardHandler(discard); });
+    const cancel = [...document.querySelectorAll<HTMLButtonElement>('[data-slot="settings-save-island"] button')].find((button) => button.textContent === "취소");
+    expect(cancel).toBeDefined();
+    await act(async () => { cancel!.click(); });
+    expect(discard).toHaveBeenCalledOnce();
+    await act(async () => { unregister(); });
+    expect(document.querySelector('[data-slot="settings-save-island"]')?.textContent).not.toContain("취소");
     await act(async () => { root.unmount(); });
     host.remove();
   });
@@ -192,5 +214,33 @@ describe("trackInstantSave", () => {
     await act(async () => { root.unmount(); });
     host.remove();
     slot.remove();
+  });
+});
+
+describe("saveDirtySettings dirty-clear subscription", () => {
+  it("finishes without the fallback timeout when the save clears its dirty entry", async () => {
+    let release!: () => void;
+    const save = () => new Promise<void>((done) => { release = done; });
+    const register = (dirty: boolean) => registerDirtySaveBar("dirty-clear-watch", { dirty, active: true, save });
+    let unregister = register(true);
+    expect(hasUnsavedActiveSettings()).toBe(true);
+
+    vi.useFakeTimers();
+    try {
+      let outcome: SaveOutcome | undefined;
+      void saveDirtySettings("active").then((value) => { outcome = value; });
+      release();
+      await Promise.resolve();
+      await Promise.resolve();
+      unregister();
+      unregister = register(false);
+      for (let step = 0; step < 20 && !outcome; step += 1) await Promise.resolve();
+      expect(outcome?.saved).toBe(true);
+      expect(hasUnsavedActiveSettings()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+    unregister();
+    expect(hasUnsavedActiveSettings()).toBe(false);
   });
 });

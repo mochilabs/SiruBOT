@@ -35,7 +35,7 @@ export function resolveRedisSigning(env: Record<string, string | undefined>): Re
 		assertStrongSigningKey(key);
 		if (previousKey) assertStrongSigningKey(previousKey);
 	}
-	return createRedisSigning(key, { previousKey, mode: parseMode(env.REDIS_ENVELOPE_MODE) });
+	return createRedisSigning(key, { previousKey, mode: parseMode(env.REDIS_ENVELOPE_MODE, env.NODE_ENV === 'production') });
 }
 
 function assertStrongSigningKey(key: string): void {
@@ -45,9 +45,9 @@ function assertStrongSigningKey(key: string): void {
 }
 
 // 오타를 기본값으로 넘기면 strict로 바꿨다고 믿은 채 v1을 계속 받게 돼요.
-function parseMode(raw: string | undefined): RedisEnvelopeMode {
+function parseMode(raw: string | undefined, isProduction: boolean): RedisEnvelopeMode {
 	const value = (raw ?? '').trim();
-	if (!value) return 'compat';
+	if (!value) return isProduction ? 'strict' : 'compat';
 	const mode = REDIS_ENVELOPE_MODES.find((candidate) => candidate === value);
 	if (!mode) throw new Error(`REDIS_ENVELOPE_MODE must be one of ${REDIS_ENVELOPE_MODES.join(', ')}`);
 	return mode;

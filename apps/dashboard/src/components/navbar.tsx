@@ -51,6 +51,12 @@ export function Navbar() {
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
 
   const activePath = useNavActivePath();
+  const [shortcutHint, setShortcutHint] = useState("⌘K");
+  useEffect(() => {
+    const nav = window.navigator as Navigator & { userAgentData?: { platform?: string } };
+    const platform = nav.userAgentData?.platform ?? nav.platform ?? nav.userAgent;
+    setShortcutHint(/mac|iphone|ipad|ipod/i.test(platform) ? "⌘K" : "Ctrl K");
+  }, []);
   const isActiveLink = useCallback(
     (href: string) => activePath === href || (href !== "/" && activePath.startsWith(`${href}/`)),
     [activePath],
@@ -146,13 +152,13 @@ export function Navbar() {
                 <Button
                   variant="ghost"
                   onClick={() => setCommandPaletteOpen(true)}
-                  title="명령 팔레트 (⌘K)"
+                  title={`명령 팔레트 (${shortcutHint})`}
                   aria-label="검색"
                   className={`h-11 min-w-11 gap-2 rounded-control bg-surface-2 px-0 text-muted-foreground hover:bg-surface-3 hover:text-foreground lg:px-3 ${dockSearch ? "max-md:hidden" : ""}`}
                 >
                   <span className="hidden lg:inline text-base">검색</span>
                   <kbd aria-hidden className="hidden lg:inline-flex h-5 items-center rounded-control-inner bg-surface-1 px-1.5 text-2xs font-medium text-foreground">
-                    ⌘K
+                    {shortcutHint}
                   </kbd>
                   <Search size={16} className="lg:ml-1" />
                 </Button>
@@ -220,7 +226,7 @@ export function Navbar() {
 
 function ProfileAvatar({ image, name }: { image?: string | null; name?: string | null }) {
   if (image) {
-    return <Image width={32} height={32} src={discordAvatarUrl(image)} alt={name || "User"} className="size-8 shrink-0 rounded-full" />;
+    return <Image width={32} height={32} src={discordAvatarUrl(image)} alt="" className="size-8 shrink-0 rounded-full" />;
   }
   return (
     <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold text-muted-foreground">

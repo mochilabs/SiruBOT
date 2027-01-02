@@ -360,7 +360,7 @@ export function CustomCommandEditor({
 										turn.role === "user" ? (
 											<p
 												key={index}
-												className="ml-auto max-w-[85%] rounded-menu bg-primary/10 px-3 py-2 text-sm text-primary-text shadow-control-boundary"
+												className="ml-auto max-w-[85%] rounded-menu bg-accent px-3 py-2 text-sm text-accent-foreground shadow-control-boundary"
 											>
 												{turn.content}
 											</p>

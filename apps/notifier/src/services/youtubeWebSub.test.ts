@@ -81,6 +81,14 @@ describe('verifyWebSubSignature', () => {
 		expect(verifyWebSubSignature(rawBody, header, SECRET)).toBe(true);
 	});
 
+	it('accepts the sha1 signature Google sends', () => {
+		const rawBody = '<feed>알림 본문</feed>';
+		const digest = createHmac('sha1', SECRET).update(rawBody, 'utf8').digest('hex');
+		expect(verifyWebSubSignature(rawBody, `sha1=${digest}`, SECRET)).toBe(true);
+		expect(verifyWebSubSignature('변조된 본문', `sha1=${digest}`, SECRET)).toBe(false);
+		expect(verifyWebSubSignature(rawBody, `sha256=${digest}`, SECRET)).toBe(false);
+	});
+
 	it('rejects a tampered body', () => {
 		const header = `sha256=${createHmac('sha256', SECRET).update('원본 본문', 'utf8').digest('hex')}`;
 		expect(verifyWebSubSignature('변조된 본문', header, SECRET)).toBe(false);
@@ -110,6 +118,16 @@ describe('resolveYouTubeChannel', () => {
 		const resolved = await resolveYouTubeChannel('@siru', fetchFn);
 		expect(resolved).toEqual({ channelId: CHANNEL_ID, channelName: '시루 채널' });
 		expect(fetchFn).toHaveBeenCalledWith('https://www.youtube.com/@siru', expect.anything());
+	});
+
+	it('decodes decimal and hex entities while leaving out-of-range code points intact', async () => {
+		const fetchFn: FetchFn = vi.fn(async () =>
+			xmlResponse(
+				`<html><title>A &#38; B &#x26; &#xAC00; &#x1F600; &#99999999; &#x110000; &#xD800; - YouTube</title><script>{"channelId":"${CHANNEL_ID}"}</script></html>`
+			)
+		);
+		const resolved = await resolveYouTubeChannel('@entities', fetchFn);
+		expect(resolved).toEqual({ channelId: CHANNEL_ID, channelName: 'A & B & 가 😀 &#99999999; &#x110000; &#xD800;' });
 	});
 
 	it('throws when the page contains no channel id', async () => {

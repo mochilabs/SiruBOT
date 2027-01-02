@@ -164,13 +164,25 @@ export function visibleHelpButtons(targets: readonly HelpTarget[], ctx: HelpCont
 	return ctx.guildId ? targets.filter((target) => ctx.available.has(HELP_BUTTONS[target].command)) : [];
 }
 
-export function helpSectionLines(id: HelpSectionId, ctx: HelpContext): string[] {
-	const { lines, note } = HELP_SECTIONS[id];
-	const shown = lines.flatMap(({ commands, text }) => {
+export function helpSectionCommandLines(id: HelpSectionId, ctx: HelpContext): string[] {
+	return HELP_SECTIONS[id].lines.flatMap(({ commands, text }) => {
 		const usable = commands.filter((path) => ctx.available.has(rootCommand(path)));
 		return usable.length > 0 ? [`${usable.map((path) => mention(path, ctx)).join(' ')} ${text}`] : [];
 	});
-	const extra = note?.(ctx);
+}
+
+/** 한 줄에 여러 명령이 있어서 줄 수는 명령 수와 달라요 — 도움말 아코디언은 이 합계를 적어요. */
+export function helpSectionCommandCount(id: HelpSectionId, ctx: HelpContext): number {
+	return HELP_SECTIONS[id].lines.reduce((total, { commands }) => total + commands.filter((path) => ctx.available.has(rootCommand(path))).length, 0);
+}
+
+export function helpSectionNote(id: HelpSectionId, ctx: HelpContext): string {
+	return HELP_SECTIONS[id].note?.(ctx) ?? '';
+}
+
+export function helpSectionLines(id: HelpSectionId, ctx: HelpContext): string[] {
+	const shown = helpSectionCommandLines(id, ctx);
+	const extra = helpSectionNote(id, ctx);
 	return extra ? [...shown, extra] : shown;
 }
 

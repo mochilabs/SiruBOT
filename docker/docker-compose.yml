@@ -76,6 +76,8 @@ services:
       STORAGE_URL: http://storage:3003
       AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-local-dev-data-enc-key-32-chars-min-02}
+      # Redis 메시지 서명 모드: 프로덕션 기본값은 strict (v2만 수락). 롤링 업그레이드·폴백 시 bot/data-api/notifier 모두 v2로 맞춰요.
+      # REDIS_ENVELOPE_MODE: ${REDIS_ENVELOPE_MODE:-strict}
     depends_on:
       redis:
         condition: service_healthy
@@ -121,6 +123,8 @@ services:
       STORAGE_URL: http://storage:3003
       AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-local-dev-data-enc-key-32-chars-min-02}
+      # bot/notifier와 같은 값으로 유지하세요 (프로덕션 기본 strict, 롤링 업그레이드·폴백 시 v2).
+      # REDIS_ENVELOPE_MODE: ${REDIS_ENVELOPE_MODE:-strict}
     depends_on:
       redis:
         condition: service_healthy
@@ -164,6 +168,8 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/sirubot
       AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-local-dev-data-enc-key-32-chars-min-02}
+      # bot/data-api와 같은 값으로 유지하세요 (프로덕션 기본 strict, 롤링 업그레이드·폴백 시 v2).
+      # REDIS_ENVELOPE_MODE: ${REDIS_ENVELOPE_MODE:-strict}
     depends_on:
       redis:
         condition: service_healthy

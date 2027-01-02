@@ -99,6 +99,11 @@ export async function startBotProfileHub(redisUrl: string | undefined): Promise<
 export async function stopBotProfileHub(): Promise<void> {
 	const current = subscriber;
 	subscriber = null;
+	for (const refresh of refreshRequests.values()) {
+		clearTimeout(refresh.timer);
+		refresh.resolve(false);
+	}
+	refreshRequests.clear();
 	await current?.stop();
 }
 
@@ -112,7 +117,7 @@ export function getBotProfile(guildId: string): BotProfileStateResponse | null {
 
 export async function refreshBotProfile(guildId: string): Promise<boolean> {
 	const client = sharedCache.getClient();
-	if (!client) return false;
+	if (!client || !subscriber?.isSubscribed) return false;
 	const existing = refreshRequests.get(guildId);
 	if (existing) return existing.promise;
 
@@ -124,6 +129,7 @@ export async function refreshBotProfile(guildId: string): Promise<boolean> {
 		refreshRequests.delete(guildId);
 		resolve(false);
 	}, REFRESH_TIMEOUT_MS);
+	timer.unref?.();
 	refreshRequests.set(guildId, { promise: response, resolve, timer });
 	try {
 		await client.publish(

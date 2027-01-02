@@ -5,8 +5,10 @@ const mocks = vi.hoisted(() => ({
 	audio: { getPlayer: vi.fn(), nodeManager: { leastUsedNodes: vi.fn() } },
 	audioService: { getOrCreatePlayer: vi.fn(), connectPlayer: vi.fn(), enqueueTrack: vi.fn(), ensurePlayback: vi.fn() },
 	search: vi.fn(),
-	live: { current: false }
+	live: { current: false },
+	assertSafe: vi.fn()
 }));
+vi.mock('./queryGuard.ts', () => ({ assertSafeMusicUrlTargets: mocks.assertSafe }));
 const playlistPlayback = createPlaylistPlayback({
 	audioService: mocks.audioService as never,
 	getAudio: () => mocks.audio as never
@@ -39,6 +41,11 @@ describe('저장한 목록 재생', () => {
 		await expect(playSavedTracks(context(), tracks)).rejects.toThrow('아무 곡도 추가하지 않았어요');
 		expect(mocks.audioService.getOrCreatePlayer).not.toHaveBeenCalled();
 	});
+	it('내부 주소로 풀리는 저장된 곡은 음악 서버에 넘기지 않아요', async () => {
+		mocks.assertSafe.mockRejectedValue(new Error('blocked'));
+		await expect(playSavedTracks(context(), tracks)).rejects.toThrow('아무 곡도 추가하지 않았어요');
+		expect(mocks.search).not.toHaveBeenCalled();
+	});
 	it('검색 중 음성 채널이 바뀌면 이전 채널에 연결하지 않아요', async () => {
 		const input = context();
 		mocks.search.mockImplementation(async () => {
@@ -70,6 +77,29 @@ describe('저장한 목록 재생', () => {
 		mocks.audio.getPlayer.mockReturnValue(undefined);
 		await expect(lazy.playSavedTracks(context(), tracks)).resolves.toContain('1곡 중 1곡');
 		expect(mocks.audioService.enqueueTrack).toHaveBeenCalledOnce();
+	});
+	const fresh = () => createPlaylistPlayback({ audioService: mocks.audioService as never, getAudio: () => mocks.audio as never });
+	it('검색 중에 종료가 시작되면 플레이어를 만들지 않아요', async () => {
+		const playback = fresh();
+		mocks.search.mockImplementation(async () => {
+			await playback.stop();
+			return { tracks: [{}] };
+		});
+		await expect(playback.playSavedTracks(context(), tracks)).rejects.toThrow('다시 시작');
+		expect(mocks.audioService.getOrCreatePlayer).not.toHaveBeenCalled();
+	});
+	it('stop()은 대기열에 넣는 중인 작업을 기다려요', async () => {
+		const playback = fresh();
+		let release!: () => void;
+		mocks.audioService.enqueueTrack.mockImplementation(() => new Promise<void>((resolve) => (release = resolve)));
+		const playing = playback.playSavedTracks(context(), tracks);
+		await vi.waitFor(() => expect(mocks.audioService.enqueueTrack).toHaveBeenCalled());
+		let stopped = false;
+		const stopping = playback.stop().then(() => (stopped = true));
+		await new Promise((resolve) => setImmediate(resolve));
+		expect(stopped).toBe(false);
+		release();
+		await Promise.all([stopping, playing]);
 	});
 	describe('progressive', () => {
 		const many = Array.from({ length: 12 }, (_, i) => ({ track: { title: `곡${i}`, url: `https://example.com/${i}`, source: 'youtube' } }));

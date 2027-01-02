@@ -25,7 +25,7 @@ import { POST } from "./route";
 const LIST = "PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
 const RESULT = { playlistId: "p1", playlistName: "목록", created: true, added: 2, duplicates: 0, missing: 0, overLimit: 0 };
 const post = (body: object) =>
-	POST(new Request("http://localhost", { method: "POST", body: JSON.stringify(body) }), { params: Promise.resolve({}) });
+	POST(new Request("http://localhost", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), { params: Promise.resolve({}) });
 
 beforeEach(() => {
 	vi.clearAllMocks();

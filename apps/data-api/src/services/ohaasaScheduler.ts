@@ -51,7 +51,7 @@ export async function refreshOnce(provider: TranslationProvider | null): Promise
 		return raw;
 	}
 
-	const acquired = await sharedCache.acquireLock(`${key}:lock`, LOCK_TTL_SECONDS);
+	const acquired = await sharedCache.acquireLock(`${key}:lock`, LOCK_TTL_SECONDS, { failClosedWhenConfigured: true });
 	if (!acquired) return raw;
 
 	try {

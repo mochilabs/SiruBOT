@@ -10,7 +10,7 @@ import {
 	escapeMarkdown
 } from 'discord.js';
 import { Player, PlaylistInfo, Track, UnresolvedTrack } from 'lavalink-client';
-import { truncateText } from '../../../../lib/text.ts';
+import { textWidth, truncateText } from '../../../../lib/text.ts';
 import { trackListText, trackOptions } from './search.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { addedTrackId, playlistAddId } from '../customIds.ts';
@@ -35,7 +35,9 @@ export function addTextWithThumbnail(container: ContainerBuilder, textContent: s
 	const textDisplay = new TextDisplayBuilder().setContent(textContent);
 
 	if (thumbnailUrl) {
-		const section = new SectionBuilder().addTextDisplayComponents(textDisplay).setThumbnailAccessory(createThumbnail(thumbnailUrl));
+		const section = new SectionBuilder()
+			.addTextDisplayComponents(textDisplay)
+			.setThumbnailAccessory(createThumbnail(thumbnailUrl).setDescription('앨범 커버'));
 		container.addSectionComponents(section);
 	} else {
 		container.addTextDisplayComponents(textDisplay);
@@ -46,6 +48,9 @@ function requesterLabel(track: Track): string {
 	const id = (track.requester as { id?: unknown } | null | undefined)?.id;
 	return typeof id === 'string' && id ? `  ${emoji('user')} <@${id}>` : '';
 }
+
+/** 가수와 대기열 순서를 합쳐 이보다 짧으면 한 줄에 써요. 휴대폰에서는 넘쳐도 두 줄이라 지금과 같아요. */
+const FOOTER_LINE_WIDTH = 44;
 
 export function trackAdded({ track, queued, position, waitMs, fromDashboard }: playViewProps) {
 	const container = createContainer();
@@ -59,7 +64,10 @@ export function trackAdded({ track, queued, position, waitMs, fromDashboard }: p
 	const footer = [`-# ${emoji('artist')} ${track.info.author}${fromDashboard ? requesterLabel(track) : ''}`];
 	if (queued) {
 		const wait = typeof waitMs === 'number' ? `, 약 ${formatTimeToKorean(waitMs / 1000)} 뒤 재생` : '';
-		footer.push(`-# ${emoji('hourglass')} 대기열 ${position}번째${wait}`);
+		const place = `대기열 ${position}번째${wait}`;
+		const oneLine = !fromDashboard && textWidth(`${track.info.author}${place}`) <= FOOTER_LINE_WIDTH;
+		if (oneLine) footer[0] += `  ${emoji('hourglass')} ${place}`;
+		else footer.push(`-# ${emoji('hourglass')} ${place}`);
 	}
 	if (fromDashboard) footer.push(dashboardFooter(fromDashboard));
 

@@ -205,13 +205,60 @@ describe('customCommandSpecSchemaV2 — 신규 스텝', () => {
 							{ kind: 'text', content: '## 공지' },
 							{ kind: 'separator' },
 							{ kind: 'section', content: '본문', thumbnailUrl: 'https://example.com/a.png' },
-							{ kind: 'media', urls: ['https://example.com/b.png'] }
+							{ kind: 'media', urls: ['https://example.com/b.png'] },
+							{
+								kind: 'collapsible',
+								items: [
+									{ title: '항목 1', description: '간단 설명', content: '상세 내용' },
+									{ title: '항목 2', content: '설명 없는 내용' }
+								]
+							}
 						]
 					}
 				}
 			]
 		};
 		expect(customCommandSpecSchemaV2.safeParse(okDesign).success).toBe(true);
+	});
+
+	it('validates collapsible design block constraints', () => {
+		const wrap = (items: unknown[]) => ({
+			version: 2,
+			steps: [{ type: 'send_message', design: { items: [{ kind: 'collapsible', items }] } }]
+		});
+		expect(customCommandSpecSchemaV2.safeParse(wrap([])).success).toBe(false);
+		expect(customCommandSpecSchemaV2.safeParse(wrap(Array.from({ length: 11 }, (_, i) => ({ title: `t${i}`, content: 'c' })))).success).toBe(
+			false
+		);
+		expect(customCommandSpecSchemaV2.safeParse(wrap([{ title: '', content: 'c' }])).success).toBe(false);
+		expect(customCommandSpecSchemaV2.safeParse(wrap([{ title: 'a'.repeat(101), content: 'c' }])).success).toBe(false);
+		expect(customCommandSpecSchemaV2.safeParse(wrap([{ title: 't', description: 'd'.repeat(101), content: 'c' }])).success).toBe(false);
+		expect(customCommandSpecSchemaV2.safeParse(wrap([{ title: 't', content: '' }])).success).toBe(false);
+		expect(customCommandSpecSchemaV2.safeParse(wrap([{ title: 't', content: 'c'.repeat(2001) }])).success).toBe(false);
+		const parsed = customCommandSpecSchemaV2.parse(wrap([{ title: 'a'.repeat(100), description: 'd'.repeat(100), content: 'c'.repeat(2000) }]));
+		expect(parsed.steps[0]?.type === 'send_message' && parsed.steps[0].design?.accentColor).toBe('blue');
+	});
+
+	it('보낼 수 없는 크기의 디자인은 저장할 때 막아요', () => {
+		const parse = (items: unknown[]) => customCommandSpecSchemaV2.safeParse({ version: 2, steps: [{ type: 'send_message', design: { items } }] });
+		const collapsible = (count: number, content: string) => ({
+			kind: 'collapsible',
+			items: Array.from({ length: count }, (_, i) => ({ title: `t${i}`, content }))
+		});
+		const message = (items: unknown[]) => parse(items).error?.issues[0]?.message;
+
+		expect(parse([collapsible(2, 'c'.repeat(2000))]).success).toBe(true);
+		expect(message([collapsible(3, 'c'.repeat(2000))])).toContain('4000자');
+		expect(message(Array.from({ length: 4 }, () => collapsible(10, 'c')))).toContain('40개');
+	});
+
+	it('인수 자리는 실행할 때 정해지므로 저장할 때 글자 수에 세지 않아요', () => {
+		const items = [
+			{ kind: 'text', content: 'a'.repeat(2000) },
+			{ kind: 'text', content: `${'b'.repeat(1990)}{argv0}` },
+			{ kind: 'text', content: `${'c'.repeat(10)}{argv1}` }
+		];
+		expect(customCommandSpecSchemaV2.safeParse({ version: 2, steps: [{ type: 'send_message', design: { items } }] }).success).toBe(true);
 	});
 
 	it('exports the argv substitution bound', () => {

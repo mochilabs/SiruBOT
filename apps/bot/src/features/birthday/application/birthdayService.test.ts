@@ -87,8 +87,11 @@ function setup(options: { now: string; settings?: Partial<Settings> | null; birt
 					.map(([userId]) => ({ userId }))
 		},
 		birthdayRoleGrant: {
-			findMany: async ({ where }: { where: { grantedOn: { lt: string } } }) =>
-				[...grants.entries()].filter(([, g]) => g.grantedOn < where.grantedOn.lt).map(([userId, g]) => ({ userId, ...g })),
+			count: async () => grants.size,
+			findMany: async ({ where }: { where: { grantedOn?: { lt: string } } }) =>
+				[...grants.entries()]
+					.filter(([, g]) => !where.grantedOn || g.grantedOn < where.grantedOn.lt)
+					.map(([userId, g]) => ({ guildId: GUILD, userId, ...g })),
 			upsert: async ({ create }: { create: { userId: string; roleId: string; grantedOn: string } }) =>
 				void grants.set(create.userId, { roleId: create.roleId, grantedOn: create.grantedOn }),
 			deleteMany: async ({ where }: { where: { userId: string; grantedOn: string } }) =>
@@ -298,6 +301,16 @@ describe('생일 역할', () => {
 		await t.run('2026-11-23 09:00');
 		expect(t.discord.removeRole).toHaveBeenCalledTimes(1);
 		expect(t.grants.size).toBe(0);
+		expect(t.jobs).toHaveLength(0);
+	});
+
+	it('서버 설정이 꺼졌어도 남은 역할 회수가 실패하면 다음 회차를 다시 예약해요', async () => {
+		const t = setup({ now: '2026-11-23 09:00', settings: { config: { ...enabledCard, enabled: false }, roleId: ROLE } });
+		t.grants.set(user(1), { roleId: ROLE, grantedOn: '2026-11-22' });
+		t.discord.removeRole.mockResolvedValueOnce(false);
+		await t.run('2026-11-23 09:00');
+		expect(t.grants.size).toBe(1);
+		expect(t.jobs).toHaveLength(1);
 	});
 
 	it('역할을 못 줘도(권한 부족) 축하 메시지는 보내요', async () => {

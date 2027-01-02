@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import type { GuildCardProps } from "./guild-card.types";
 import { GuildIcon } from "./guild-icon";
 
-export const SOFT_PRIMARY_LINK_CLASS = "bg-primary/10 text-primary-text hover:bg-primary-control hover:text-primary-control-text";
+export const SOFT_PRIMARY_LINK_CLASS = "bg-accent text-accent-foreground hover:bg-primary-control hover:text-primary-control-text";
 
 export const SERVERS_GRID_CLASS = "grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4";
 

@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SafeArtwork } from "@/components/ui/safe-artwork";
 import type { Track } from "@/types/playlist";
 
 interface PlaylistTrackRowProps {
@@ -65,14 +66,14 @@ export function PlaylistTrackRow({
 }: PlaylistTrackRowProps) {
   return (
     <div
-      className={`absolute left-0 top-0 flex w-full items-center gap-2 border-b border-border-subtle px-3 py-1.5 transition-colors hover:bg-surface-2/50 md:gap-0 md:px-4 ${selecting ? "cursor-pointer select-none" : ""} ${selected ? "bg-primary/10" : ""} ${isDragging ? "bg-primary/5 opacity-50" : ""} ${isDragOver ? "bg-primary/10 ring-1 ring-inset ring-primary-control" : ""}`}
+      className={`absolute left-0 top-0 flex w-full items-center gap-2 border-b border-border-subtle px-3 py-1.5 transition-colors hover:bg-surface-2/50 md:gap-0 md:px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${selecting ? "cursor-pointer select-none" : ""} ${selected ? "bg-accent text-accent-foreground" : ""} ${isDragging ? "bg-accent/50 opacity-50" : ""} ${isDragOver ? "bg-accent ring-1 ring-inset ring-primary-control" : ""}`}
       style={{ height: `${height}px`, transform: `translateY(${startY}px)` }}
       draggable={!selecting}
       onClick={(e) => {
         // 행 안의 링크·버튼·체크박스는 각자 동작해요
         if (selecting && !(e.target as Element).closest("a, button, input, label")) onToggleSelect(idx, e.shiftKey);
       }}
-      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+      tabIndex={0}
       onDragStart={(e) => onDragStart(e, idx)}
       onDragOver={onDragOver}
       onDragEnter={(e) => e.preventDefault()}
@@ -83,7 +84,6 @@ export function PlaylistTrackRow({
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
       onTouchCancel={onTouchCancel}
-      tabIndex={0}
       role="listitem"
     >
       <div className="flex w-5 shrink-0 select-none items-center justify-center md:w-10">
@@ -113,14 +113,16 @@ export function PlaylistTrackRow({
 
       <div className="flex min-w-0 flex-1 items-center gap-2.5 md:gap-3">
         <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-control-inner border border-border/40 bg-muted/30 md:h-10 md:w-10">
-          {track.thumbnail ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={track.thumbnail} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center">
-              <Music size={16} className="text-muted-foreground" />
-            </div>
-          )}
+          <SafeArtwork
+            src={track.thumbnail}
+            alt=""
+            className="h-full w-full"
+            fallback={
+              <div className="flex h-full w-full items-center justify-center">
+                <Music size={16} className="text-muted-foreground" aria-hidden />
+              </div>
+            }
+          />
         </div>
         <div className="min-w-0 flex-1">
           {/^https?:\/\//i.test(track.url ?? "") ? (
@@ -160,6 +162,7 @@ export function PlaylistTrackRow({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`${track.title} 트랙 메뉴`}
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 className="text-muted-foreground hover:bg-surface-2 hover:text-foreground"
               >
                 <MoreHorizontal size={16} />
@@ -169,7 +172,7 @@ export function PlaylistTrackRow({
           <DropdownMenuContent align="end">
             <DropdownMenuGroup>
               {/^https?:\/\//i.test(track.url ?? "") && (
-                <DropdownMenuItem onClick={() => window.open(track.url, "_blank", "noopener,noreferrer")}>
+                <DropdownMenuItem render={<a href={track.url!} target="_blank" rel="noopener noreferrer" />}>
                   <ExternalLink size={14} />
                   {track.source === "youtube" ? "유튜브에서 열기" : "원본 링크 열기"}
                 </DropdownMenuItem>

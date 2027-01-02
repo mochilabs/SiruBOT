@@ -143,6 +143,23 @@ export const CUSTOM_COMMAND_ACCENT_COLOR_VALUES: Record<CustomCommandAccentColor
 	gray: 0x95a5a6
 };
 
+export const CUSTOM_COMMAND_COLLAPSIBLE_CONTENT_MAX_CHARS = 2000;
+
+export const cv2CollapsibleEntrySchema = z.object({
+	title: z.string().min(1, '제목을 입력해 주세요.').max(100, '제목은 100자 이하여야 해요.'),
+	description: z.string().max(100, '설명은 100자 이하여야 해요.').optional(),
+	content: z
+		.string()
+		.min(1, '내용을 입력해 주세요.')
+		.max(CUSTOM_COMMAND_COLLAPSIBLE_CONTENT_MAX_CHARS, `내용은 ${CUSTOM_COMMAND_COLLAPSIBLE_CONTENT_MAX_CHARS}자 이하여야 해요.`)
+});
+export type CustomCommandCollapsibleEntry = z.infer<typeof cv2CollapsibleEntrySchema>;
+
+export const cv2DesignCollapsibleItemSchema = z.object({
+	kind: z.literal('collapsible'),
+	items: z.array(cv2CollapsibleEntrySchema).min(1, '접기 항목을 1개 이상 추가해 주세요.').max(10, '접기 항목은 10개 이하로 추가할 수 있어요.')
+});
+
 export const cv2DesignItemSchema = z.discriminatedUnion('kind', [
 	z.object({ kind: z.literal('text'), content: z.string().min(1, '내용을 입력해 주세요.').max(2000, '텍스트는 2000자 이하여야 해요.') }),
 	z.object({ kind: z.literal('separator') }),
@@ -154,15 +171,67 @@ export const cv2DesignItemSchema = z.discriminatedUnion('kind', [
 	z.object({
 		kind: z.literal('media'),
 		urls: z.array(httpsUrlSchema).min(1, '이미지를 1개 이상 추가해 주세요.').max(10, '이미지는 10개 이하로 추가할 수 있어요.')
-	})
+	}),
+	cv2DesignCollapsibleItemSchema
 ]);
 
-export const cv2DesignSchema = z.object({
-	accentColor: z.enum(CUSTOM_COMMAND_ACCENT_COLORS).default('blue'),
-	items: z.array(cv2DesignItemSchema).min(1, '구성 요소를 1개 이상 추가해 주세요.').max(10, '구성 요소는 10개 이하로 추가할 수 있어요.')
-});
-export type CustomCommandDesign = z.infer<typeof cv2DesignSchema>;
 export type CustomCommandDesignItem = z.infer<typeof cv2DesignItemSchema>;
+
+const CV2_COMPONENT_LIMIT = 40;
+const CV2_TEXT_LIMIT = 4000;
+export const CUSTOM_COMMAND_COLLAPSIBLE_EMPTY_CONTENT = '(내용 없음)';
+
+/**
+ * 디자인이 Components V2 한도(컴포넌트 40개, TextDisplay 합계 4000자)를 넘으면 그 이유를 돌려줘요.
+ * 개수는 봇 렌더러(`customCommandDesignView`)가 만드는 컴포넌트에 맞추고, 접기 항목 래퍼는 Discord 한도에 들지 않아 빼요.
+ */
+export function customCommandDesignLimitReason(
+	design: { items: readonly CustomCommandDesignItem[] },
+	substitute: (text: string) => string
+): string | null {
+	let components = 1;
+	let textChars = 0;
+	for (const item of design.items) {
+		switch (item.kind) {
+			case 'text':
+				components++;
+				textChars += substitute(item.content).length;
+				break;
+			case 'separator':
+			case 'media':
+				components++;
+				break;
+			case 'section':
+				components += 3;
+				textChars += substitute(item.content).length;
+				break;
+			case 'collapsible':
+				components += 1 + item.items.length;
+				for (const entry of item.items) {
+					const content = substitute(entry.content).slice(0, CUSTOM_COMMAND_COLLAPSIBLE_CONTENT_MAX_CHARS);
+					textChars += content.trim() ? content.length : CUSTOM_COMMAND_COLLAPSIBLE_EMPTY_CONTENT.length;
+				}
+				break;
+		}
+	}
+	if (components > CV2_COMPONENT_LIMIT) {
+		return `디자인의 구성 요소가 Discord 한도(${CV2_COMPONENT_LIMIT}개)를 넘었어요. 항목을 줄여 주세요.`;
+	}
+	if (textChars > CV2_TEXT_LIMIT) return `디자인의 텍스트 합계가 Discord 한도(${CV2_TEXT_LIMIT}자)를 넘었어요. 내용을 줄여 주세요.`;
+	return null;
+}
+
+export const cv2DesignSchema = z
+	.object({
+		accentColor: z.enum(CUSTOM_COMMAND_ACCENT_COLORS).default('blue'),
+		items: z.array(cv2DesignItemSchema).min(1, '구성 요소를 1개 이상 추가해 주세요.').max(10, '구성 요소는 10개 이하로 추가할 수 있어요.')
+	})
+	.superRefine((design, ctx) => {
+		// 인수는 실행할 때 정해져서 빈 글자로 세요. 어떤 인수로도 보낼 수 없는 디자인만 막고, 나머지는 실행할 때 다시 확인해요.
+		const reason = customCommandDesignLimitReason(design, (text) => text.replace(/\{argv\d+\}/gu, ''));
+		if (reason) ctx.addIssue({ code: 'custom', path: ['items'], message: reason });
+	});
+export type CustomCommandDesign = z.infer<typeof cv2DesignSchema>;
 
 const sendMessageStepSchema = z.object({
 	type: z.literal('send_message'),

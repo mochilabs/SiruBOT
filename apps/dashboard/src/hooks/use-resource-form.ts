@@ -9,11 +9,27 @@ interface ResourceFormOptions<T, S, P = T> {
 	toPayload?: (form: T, baseline: T) => P;
 }
 
-function fieldChanged(value: unknown, saved: unknown): boolean {
-	if (Array.isArray(value) && Array.isArray(saved)) {
-		return value.length !== saved.length || value.some((item, index) => item !== saved[index]);
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+	const proto = Object.getPrototypeOf(value);
+	return proto === Object.prototype || proto === null;
+}
+
+function deepEqual(a: unknown, b: unknown): boolean {
+	if (Object.is(a, b)) return true;
+	if (Array.isArray(a) && Array.isArray(b)) {
+		return a.length === b.length && a.every((item, index) => deepEqual(item, b[index]));
 	}
-	return value !== saved;
+	if (isPlainObject(a) && isPlainObject(b)) {
+		const keysA = Object.keys(a);
+		const keysB = Object.keys(b);
+		return keysA.length === keysB.length && keysA.every((key) => Object.prototype.hasOwnProperty.call(b, key) && deepEqual(a[key], b[key]));
+	}
+	return false;
+}
+
+function fieldChanged(value: unknown, saved: unknown): boolean {
+	return !deepEqual(value, saved);
 }
 
 export function diffFormFields<T extends object>(form: T, baseline: T): Partial<T> {

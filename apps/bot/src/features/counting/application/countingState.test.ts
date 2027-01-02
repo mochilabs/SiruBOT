@@ -135,3 +135,46 @@ describe('CountingStateStore 수명주기', () => {
 		expect(await store.load('after-stop')).toEqual({ current: 1, lastUserId: 'u1', best: 1 });
 	});
 });
+
+describe('CountingStateStore 종료 처리', () => {
+	const state = { current: 1, lastUserId: 'u1', best: 1 };
+
+	it('Redis가 저장을 거절하면 상태를 버리지 않고 다시 보내요', async () => {
+		vi.useFakeTimers();
+		try {
+			const store = new CountingStateStore(deps);
+			mocks.setCacheHashFields.mockResolvedValueOnce(false);
+			store.save('not-ready', state);
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(mocks.setCacheHashFields).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('stop()은 처리 중인 메시지를 기다려 그 저장까지 보내고, 새 메시지는 받지 않아요', async () => {
+		const store = new CountingStateStore(deps);
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => (release = resolve));
+		void store.enqueue('busy', async () => {
+			await gate;
+			store.save('busy', state);
+		});
+		let stopped = false;
+		const stopping = store.stop().then(() => (stopped = true));
+		await flushTick();
+		expect(stopped).toBe(false);
+
+		const late = vi.fn(async () => undefined);
+		await store.enqueue('late', late);
+		expect(late).not.toHaveBeenCalled();
+
+		release();
+		await stopping;
+		expect(mocks.setCacheHashFields).toHaveBeenCalledWith(
+			countingStateKey('busy'),
+			expect.objectContaining({ current: '1' }),
+			expect.any(Number)
+		);
+	});
+});

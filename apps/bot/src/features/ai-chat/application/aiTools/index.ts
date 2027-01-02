@@ -52,6 +52,12 @@ function needsConfirm(toolMap: Map<string, AiTool>, name: string, rawArguments: 
 	return toolMap.get(name)?.needsConfirm?.(parseArguments(rawArguments) ?? {}, turn) ?? false;
 }
 
+function isHighImpact(toolMap: Map<string, AiTool>, name: string, rawArguments: string): boolean {
+	const highImpact = toolMap.get(name)?.highImpact;
+	if (typeof highImpact !== 'function') return highImpact === true;
+	return highImpact(parseArguments(rawArguments) ?? {});
+}
+
 /** 확인 창에 보여줄 호출 요약 — 도구가 요약기를 안 주면 이름과 인자를 그대로 보여줘요 */
 function describeCall(toolMap: Map<string, AiTool>, name: string, rawArguments: string): string {
 	const args = parseArguments(rawArguments) ?? {};
@@ -109,6 +115,7 @@ export function createToolRegistry(tools: AiTool[]): AiToolRegistry {
 		getStatus: (name, rawArguments = '') => toolStatus(toolMap, name, rawArguments),
 		getEffect: (name) => toolMap.get(name)?.effect,
 		returnsExternalContent: (name) => toolMap.get(name)?.returnsExternalContent === true,
+		isHighImpact: (name, rawArguments) => isHighImpact(toolMap, name, rawArguments),
 		needsConfirm: (name, rawArguments, turn) => needsConfirm(toolMap, name, rawArguments, turn),
 		describeCall: (name, rawArguments) => describeCall(toolMap, name, rawArguments),
 		execute: (name, rawArguments, ctx) => executeTool(toolMap, name, rawArguments, ctx)

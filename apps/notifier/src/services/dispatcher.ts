@@ -17,6 +17,8 @@ const MAX_DELIVERY_RETRIES = 2;
 const TRANSIENT_RETRY_BASE_MS = 1_000;
 const DELIVERY_CONCURRENCY = 8;
 const EMBED_TITLE_MAX = 256;
+// clock skew 및 짧은 예약 방송 유예; 과거 영상 대량 백필은 계속 차단해요.
+export const PUBLISHED_AT_GRACE_MS = 15 * 60 * 1000;
 // Twitch는 몇 초 안에 응답하지 않으면 전송 실패로 봐요.
 export const CALLBACK_ACCEPT_TIMEOUT_MS = 5_000;
 
@@ -97,7 +99,7 @@ export class SocialDispatcher {
 		});
 		if (existing) return [];
 
-		// 구독 생성 이전 콘텐츠는 제외해 RSS 감사 백필 폭발을 막아요.
+		const createdAtCutoff = Number.isFinite(event.publishedAt) ? new Date(event.publishedAt + PUBLISHED_AT_GRACE_MS) : new Date(0);
 		let subscriptions: SocialSubscription[];
 		try {
 			subscriptions = await db.socialSubscription.findMany({
@@ -105,7 +107,7 @@ export class SocialDispatcher {
 					platform: event.platform,
 					sourcePlatformId: event.sourceId,
 					status: 'active',
-					createdAt: { lte: new Date(event.publishedAt) }
+					createdAt: { lte: createdAtCutoff }
 				}
 			});
 		} catch (error) {

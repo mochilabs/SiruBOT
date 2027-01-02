@@ -5,6 +5,8 @@ import { Renderer } from '@takumi-rs/core';
 import { fromJsx } from '@takumi-rs/helpers/jsx';
 import type { CSSProperties, ReactNode } from 'react';
 import { CARD_FONT } from '@sirubot/cards';
+import { sniffImageMime } from '@sirubot/utils';
+import { safeFetch } from '@sirubot/utils/safeFetch';
 import { getLogger } from '../../utils/logger.ts';
 import { getIconDef, type IconName } from './icons.ts';
 import { isAllowedImageUrl } from './images.ts';
@@ -187,16 +189,65 @@ export async function renderCardAnimation(
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
+async function readBoundedBytes(res: Response, maxBytes: number, controller: AbortController): Promise<Buffer | null> {
+	const rawLength = res.headers.get('content-length');
+	if (rawLength !== null) {
+		const contentLength = Number(rawLength);
+		if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+			await res.body?.cancel().catch(() => undefined);
+			controller.abort();
+			return null;
+		}
+	}
+	if (!res.body) {
+		const buf = Buffer.from(await res.arrayBuffer());
+		return buf.length <= maxBytes ? buf : null;
+	}
+	const reader = res.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value) continue;
+			total += value.byteLength;
+			if (total > maxBytes) {
+				await reader.cancel().catch(() => undefined);
+				controller.abort();
+				return null;
+			}
+			chunks.push(value);
+		}
+	} catch {
+		await reader.cancel().catch(() => undefined);
+		controller.abort();
+		return null;
+	}
+	return Buffer.concat(chunks, total);
+}
+
 export async function fetchImageDataUri(url: string | null | undefined): Promise<string | null> {
 	if (!url || !isAllowedImageUrl(url)) return null;
+	const controller = new AbortController();
+	const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]);
 	try {
-		const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
-		if (!res.ok) return null;
+		const res = await safeFetch(url, { signal });
+		if (!res.ok) {
+			await res.body?.cancel().catch(() => undefined);
+			return null;
+		}
 		const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
-		if (!IMAGE_TYPES.has(type)) return null;
-		const buf = Buffer.from(await res.arrayBuffer());
-		if (buf.length > MAX_IMAGE_BYTES) return null;
-		return `data:${type};base64,${buf.toString('base64')}`;
+		if (type && !IMAGE_TYPES.has(type)) {
+			await res.body?.cancel().catch(() => undefined);
+			controller.abort();
+			return null;
+		}
+		const buf = await readBoundedBytes(res, MAX_IMAGE_BYTES, controller);
+		if (!buf || buf.length === 0) return null;
+		const sniffed = sniffImageMime(buf);
+		if (!sniffed) return null;
+		return `data:${sniffed};base64,${buf.toString('base64')}`;
 	} catch {
 		return null;
 	}

@@ -12,7 +12,11 @@ async function scheduleFor(
 	if (!message.guildId) return;
 	try {
 		if (!(await isMessageFeatureEnabled(container.guildService, message.guildId, 'starboard'))) return;
-		await container.starboardService.schedule({ guildId: message.guildId, channelId: message.channelId, messageId: message.id }, emoji);
+		const parentChannelId = 'channel' in message && message.channel && 'parentId' in message.channel ? message.channel.parentId : null;
+		await container.starboardService.schedule(
+			{ guildId: message.guildId, channelId: message.channelId, parentChannelId, messageId: message.id },
+			emoji
+		);
 	} catch (error) {
 		container.logger.warn(`[starboard] 예약 실패: ${error instanceof Error ? error.message : String(error)}`);
 	}

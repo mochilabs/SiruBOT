@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from '@sirubot/prisma';
+import { advisoryXactLock } from '@sirubot/utils/advisoryLock';
 import { UserMemoryStore, type UserMemoryData, type UserMemoryDb, type UserMemoryPatch } from '@sirubot/utils/privateData';
 import {
 	MEMORY_CATEGORIES,
@@ -180,11 +181,14 @@ export class AiMemoryService {
 	}
 
 	/**
-	 * Every read-modify-write goes through here: the row lock serializes them, and a row that cannot be decrypted is
-	 * never overwritten, because its content comes back once the right key is restored.
+	 * Every read-modify-write goes through here: the advisory lock serializes them (a row lock misses new users),
+	 * the row lock keeps the data-api tidy's compare-and-swap from interleaving between our read and write, and a
+	 * row that cannot be decrypted is never overwritten, because its content comes back once the right key is restored.
 	 */
 	private async mutate<T>(userId: string, change: (row: UserMemoryData | null) => { patch: UserMemoryPatch | null; result: T }): Promise<T> {
 		return this.deps.db.$transaction(async (tx) => {
+			// A row lock misses new users (0 rows locked), so serialize on an advisory lock first.
+			await advisoryXactLock(tx, `ai-memory:${userId}`);
 			await tx.$queryRaw`SELECT 1 FROM "UserMemory" WHERE "userId" = ${userId} FOR UPDATE`;
 			const row = await userMemoryStore.read(asStoreDb(tx), userId);
 			if (row?.unreadable) {

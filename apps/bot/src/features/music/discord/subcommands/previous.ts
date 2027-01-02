@@ -7,6 +7,7 @@ export const name = 'previous' as const;
 export const description = '바로 전에 들은 곡을 다시 틀어요.';
 export const descriptionEn = 'Play the previous track again.';
 export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'DJOrAlone'];
+export const shortReply = true;
 
 export async function run(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
 	await interaction.deferReply();

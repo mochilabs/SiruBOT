@@ -1,5 +1,6 @@
 import { container } from '@sapphire/framework';
 import { MessageFlags, type ButtonInteraction, type RepliableInteraction } from 'discord.js';
+import * as guildChannels from '../../../services/guildSettings/channels.ts';
 import type { PlayerScreenInteraction } from '../lavalink/player/playerNotifier.ts';
 import { openPlaylistPanel } from './managers/playlistSession.ts';
 import { assertNodeAvailable } from './utils/nodeGate.ts';
@@ -18,7 +19,12 @@ export async function openPlayer(interaction: PlayerScreenInteraction & { guildI
 		});
 		return;
 	}
-	await interaction.deferReply();
+	const panelChannelId = await guildChannels.getPanelChannel(container.guildService, interaction.guildId).catch(() => null);
+	if (panelChannelId && panelChannelId === interaction.channelId) {
+		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+	} else {
+		await interaction.deferReply();
+	}
 	await container.playerNotifier.sendController(player, interaction);
 }
 

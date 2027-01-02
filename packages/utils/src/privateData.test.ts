@@ -67,10 +67,28 @@ describe('codec', () => {
 		expect(() => assertPrivateDataKey({ NODE_ENV: 'production' })).toThrow(/DATA_ENCRYPTION_KEY/);
 		expect(() => assertPrivateDataKey({ NODE_ENV: 'production', DATA_ENCRYPTION_KEY: 'k' })).toThrow(/너무 약해요/);
 		expect(() => assertPrivateDataKey({ NODE_ENV: 'production', DATA_ENCRYPTION_KEY: 'youshallnotpass' })).toThrow(/너무 약해요/);
-		expect(() => assertPrivateDataKey({ NODE_ENV: 'production', DATA_ENCRYPTION_KEY: strongKey, AUTH_KEY: strongKey })).toThrow(
-			/AUTH_KEY와 다른 값/
-		);
-		expect(() => assertPrivateDataKey({ NODE_ENV: 'production', DATA_ENCRYPTION_KEY: strongKey, AUTH_KEY: authKey })).not.toThrow();
+		expect(() => assertPrivateDataKey({ NODE_ENV: 'production', DATA_ENCRYPTION_KEY: strongKey, AUTH_KEY: strongKey })).toThrow(/다른 값/);
+		for (const keyName of [
+			'DATA_API_AUTH_KEY',
+			'NOTIFIER_AUTH_KEY',
+			'STORAGE_AUTH_KEY',
+			'REDIS_AUTH_KEY',
+			'TOKEN_ENCRYPTION_KEY',
+			'SHARD_MANAGER_AUTH_KEY'
+		] as const) {
+			expect(() => assertPrivateDataKey({ NODE_ENV: 'production', DATA_ENCRYPTION_KEY: strongKey, [keyName]: strongKey })).toThrow(/다른 값/);
+		}
+		expect(() =>
+			assertPrivateDataKey({
+				NODE_ENV: 'production',
+				DATA_ENCRYPTION_KEY: strongKey,
+				AUTH_KEY: authKey,
+				STORAGE_AUTH_KEY: authKey,
+				REDIS_AUTH_KEY: authKey,
+				TOKEN_ENCRYPTION_KEY: authKey,
+				SHARD_MANAGER_AUTH_KEY: authKey
+			})
+		).not.toThrow();
 		expect(() => assertPrivateDataKey({ NODE_ENV: 'development' })).not.toThrow();
 	});
 });

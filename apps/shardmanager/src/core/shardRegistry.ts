@@ -111,12 +111,15 @@ export class ShardRegistry {
 		return free;
 	}
 
-	private isHeld(shardId: number): boolean {
+	private isHeld(shardId: number, instanceId?: string): boolean {
 		const hold = this.heldShards.get(shardId);
 		if (!hold) return false;
-		if (Date.now() < hold.until) return true;
-		this.heldShards.delete(shardId);
-		return false;
+		if (Date.now() >= hold.until) {
+			this.heldShards.delete(shardId);
+			return false;
+		}
+		if (instanceId !== undefined && hold.assignment.instanceId === instanceId) return false;
+		return true;
 	}
 
 	/** 이전 매니저의 기록을 이어받아요. 누가 샤드를 쓰는지 알고 있으니 시작 유예가 필요 없어요. */
@@ -155,35 +158,55 @@ export class ShardRegistry {
 
 	/** Re-identify 시 요청된 샤드 ID를 검증·점유하며, 끊긴 소켓의 잔여 점유는 회수하고 하나라도 유효하지 않으면 null을 반환해요. */
 	public claimShards(wsId: string, requested: number[], instanceId?: string): number[] | null {
-		const claimed: number[] = [];
+		if (requested.length === 0) return null;
+
 		const seen = new Set<number>();
+		const reclaims = new Map<string, { info: ShardProcessInfo; shardIds: Set<number>; sameProcess: boolean }>();
 
 		for (const shardId of requested) {
 			if (!this.isValidShardId(shardId) || seen.has(shardId)) return null;
 			seen.add(shardId);
 
+			if (this.isHeld(shardId, instanceId)) return null;
+
 			const owner = this.findShardOwner(shardId);
-			if (owner && owner.wsId !== wsId) {
-				const sameProcess = instanceId !== undefined && owner.info.instanceId === instanceId;
-				if (!sameProcess && !isSocketClosing(owner.info.wsConnection)) return null;
-				// stale registration of a dead socket: detach so a later release doesn't free this ID again
-				owner.info.shardIds = owner.info.shardIds.filter((id) => id !== shardId);
-				logger.info(`Shard ${shardId} reclaimed from disconnected process ${owner.wsId}`);
-				if (sameProcess && owner.info.shardIds.length === 0) this.dropHalfOpen(owner.wsId, owner.info);
+			if (!owner || owner.wsId === wsId) continue;
+
+			const sameProcess = instanceId !== undefined && owner.info.instanceId === instanceId;
+			if (!sameProcess && !isSocketClosing(owner.info.wsConnection)) return null;
+
+			let target = reclaims.get(owner.wsId);
+			if (!target) {
+				target = { info: owner.info, shardIds: new Set<number>(), sameProcess };
+				reclaims.set(owner.wsId, target);
 			}
-			claimed.push(shardId);
+			target.shardIds.add(shardId);
 		}
 
-		for (const shardId of claimed) {
+		// 죽은 소켓의 잔여 등록에서 샤드를 떼어요. 남아 있으면 그 소켓의 release가 방금 준 ID를 다시 내놓게 해요.
+		for (const [ownerWsId, target] of reclaims) {
+			target.info.shardIds = target.info.shardIds.filter((id) => !target.shardIds.has(id));
+			for (const shardId of target.shardIds) {
+				logger.info(`Shard ${shardId} reclaimed from disconnected process ${ownerWsId}`);
+			}
+			// 같은 프로세스가 새 소켓으로 돌아왔을 때 남은 샤드가 없는 옛 등록만 지워요. 다른 프로세스의 등록은 그 소켓이 닫힐 때 정리해요.
+			if (target.sameProcess && target.info.shardIds.length === 0) {
+				this.dropHalfOpen(ownerWsId, target.info);
+			}
+		}
+
+		for (const shardId of requested) {
 			this.allocatedShards.add(shardId);
 			this.heldShards.delete(shardId);
 		}
+
+		const claimed = [...requested];
 		logger.info(`Claimed shard IDs for ${wsId}: [${claimed.join(', ')}]`);
 		return claimed;
 	}
 
 	private dropHalfOpen(wsId: string, info: ShardProcessInfo): void {
-		this.processes.delete(wsId);
+		if (!this.processes.delete(wsId)) return;
 		try {
 			info.wsConnection.terminate();
 		} catch {}

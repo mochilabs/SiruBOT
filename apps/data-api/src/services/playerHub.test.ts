@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
-import { getPlayerState, handlePlayerStateMessage, subscribeSse } from './playerHub.ts';
+import { getPlayerState, handlePlayerStateMessage, notifySseSubscribers, subscribeSse } from './playerHub.ts';
 
 const SIGNING_KEY = 'player-hub-test-key';
 
@@ -85,6 +85,23 @@ describe('handlePlayerStateMessage', () => {
 	it('플레이어 채널이 아니면 무시해요', () => {
 		handlePlayerStateMessage(frame({ guildId: 'misc-guild' }), 'sirubot:other:misc-guild');
 		expect(getPlayerState('misc-guild')).toBeNull();
+	});
+
+	it('notifySseSubscribers는 실패한 구독자를 즉시 제거하고 다른 구독자에게는 계속 전송해요', () => {
+		const good = vi.fn();
+		const bad = vi.fn(() => {
+			throw new Error('broken pipe');
+		});
+		const unsubBad = subscribeSse('bad-sub-guild', bad);
+		const unsubGood = subscribeSse('bad-sub-guild', good);
+
+		notifySseSubscribers('bad-sub-guild', 'first');
+		notifySseSubscribers('bad-sub-guild', 'second');
+
+		expect(bad).toHaveBeenCalledTimes(1);
+		expect(good).toHaveBeenCalledTimes(2);
+		unsubBad();
+		unsubGood();
 	});
 });
 

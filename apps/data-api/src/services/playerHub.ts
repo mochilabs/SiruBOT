@@ -28,11 +28,14 @@ const sseSubscribers = new Map<string, Set<(payload: string) => void>>();
 export function notifySseSubscribers(guildId: string, payload: string): void {
 	const subs = sseSubscribers.get(guildId);
 	if (!subs) return;
-	for (const send of subs) {
+	for (const send of [...subs]) {
 		try {
 			send(payload);
-		} catch {}
+		} catch {
+			subs.delete(send);
+		}
 	}
+	if (subs.size === 0) sseSubscribers.delete(guildId);
 }
 
 export function subscribeSse(guildId: string, send: (payload: string) => void): () => void {

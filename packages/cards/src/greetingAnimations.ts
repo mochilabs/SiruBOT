@@ -1,4 +1,4 @@
-import { greetingAnimationDurationMs, type GreetingAnimation, type GreetingAnimationKind, type GreetingImage } from '@sirubot/utils/memberGreeting';
+import { type GreetingAnimation, type GreetingAnimationKind, type GreetingImage } from '@sirubot/utils/memberGreeting';
 import { round2 as round } from './kit.js';
 
 function keyframeStops(kind: GreetingAnimationKind, intensity: number): [string, string][] {
@@ -87,5 +87,3 @@ export function greetingAnimationCss(image: GreetingImage): string {
 	}
 	return [...seen.values()].join('\n');
 }
-
-export { greetingAnimationDurationMs };

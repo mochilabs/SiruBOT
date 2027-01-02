@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from '@sirubot/prisma';
 import { DAY_MS, KST_OFFSET_MS, kstParts, kstToUtc } from '@sirubot/utils/kst';
+import { normalizeArtist } from '@sirubot/utils/trackIdentity';
 
 const MAX_EVENTS = 100_000;
 const TRACK_ID_CHUNK = 1000;
@@ -36,6 +37,7 @@ export interface WrappedStats {
 	topArtists: Array<{ artist: string; plays: number }>;
 	ranking: WrappedRanking | null;
 	topArtistRanking: (WrappedRanking & { artist: string }) | null;
+	truncated?: boolean;
 }
 
 export const MIN_RANKING_POOL = 5;
@@ -81,7 +83,7 @@ export function summarizeWrapped(
 
 	let totalMs = 0;
 	const byKey = new Map<string, { title: string; artist: string; thumbnail: string | null; plays: number }>();
-	const byArtist = new Map<string, number>();
+	const byArtist = new Map<string, { displayCounts: Map<string, number>; plays: number }>();
 	for (const [trackId, plays] of playsByTrack) {
 		const track = tracks.get(trackId);
 		if (!track) continue;
@@ -95,7 +97,16 @@ export function summarizeWrapped(
 			byKey.set(key, { title: track.title, artist: track.artist, thumbnail: track.thumbnail, plays });
 		}
 		const artist = track.artist.trim();
-		if (artist) byArtist.set(artist, (byArtist.get(artist) ?? 0) + plays);
+		if (artist) {
+			const artistKey = normalizeArtist(artist) || artist.toLowerCase();
+			let group = byArtist.get(artistKey);
+			if (!group) {
+				group = { displayCounts: new Map(), plays: 0 };
+				byArtist.set(artistKey, group);
+			}
+			group.plays += plays;
+			group.displayCounts.set(artist, (group.displayCounts.get(artist) ?? 0) + plays);
+		}
 	}
 
 	const peak = Math.max(...hourCounts);
@@ -108,8 +119,18 @@ export function summarizeWrapped(
 		peakHour: peak > 0 ? hourCounts.indexOf(peak) : null,
 		hourCounts,
 		topTracks: [...byKey.values()].sort((a, b) => b.plays - a.plays).slice(0, limits.tracks),
-		topArtists: [...byArtist.entries()]
-			.map(([artist, plays]) => ({ artist, plays }))
+		topArtists: [...byArtist.values()]
+			.map(({ displayCounts, plays }) => {
+				let topName = '';
+				let topCount = -1;
+				for (const [name, count] of displayCounts) {
+					if (count > topCount) {
+						topName = name;
+						topCount = count;
+					}
+				}
+				return { artist: topName, plays };
+			})
 			.sort((a, b) => b.plays - a.plays)
 			.slice(0, limits.artists),
 		ranking: null,
@@ -142,6 +163,7 @@ export async function loadWrappedStats(db: PrismaClient, query: WrappedQuery): P
 		for (const row of rows) tracks.set(row.id, row);
 	}
 	const stats = summarizeWrapped(events, tracks);
+	if (events.length === MAX_EVENTS) stats.truncated = true;
 	if (stats.totalPlays === 0) return stats;
 
 	stats.ranking = await loadRanking(db, query, null);

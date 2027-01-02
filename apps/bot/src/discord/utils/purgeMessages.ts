@@ -12,6 +12,7 @@ export type PurgeCandidate = {
 };
 
 export type PurgeFilter = {
+	excludeId?: string;
 	userId?: string;
 	botId?: string;
 	keyword?: string;
@@ -21,6 +22,7 @@ export type PurgeFilter = {
 };
 
 export function matchesPurgeFilter(message: PurgeCandidate, filter: PurgeFilter, now: number) {
+	if (filter.excludeId && message.id === filter.excludeId) return false;
 	if (filter.userId && message.author.id !== filter.userId) return false;
 	if (filter.botId && message.author.id !== filter.botId) return false;
 	if (filter.keyword && !message.content.toLowerCase().includes(filter.keyword.toLowerCase())) return false;

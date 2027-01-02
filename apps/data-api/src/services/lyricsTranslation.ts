@@ -117,6 +117,17 @@ function chunkLines(lines: string[]): string[][] {
 	return chunks;
 }
 
+const MIN_TRANSLATION_COVERAGE = 0.5;
+
+function hasEnoughCoverage(translations: Record<string, string> | null | undefined, lines: readonly string[]): boolean {
+	if (!translations || lines.length === 0) return false;
+	let covered = 0;
+	for (const line of lines) {
+		if (translations[line]?.trim()) covered++;
+	}
+	return covered / lines.length >= MIN_TRANSLATION_COVERAGE;
+}
+
 export class LyricsTranslator {
 	private readonly inflight = new Map<string, Promise<void>>();
 	private readonly failedAt = new BoundedMap<string, number>(5_000);
@@ -137,21 +148,27 @@ export class LyricsTranslator {
 		const hash = lyricsSourceHash(lines);
 		try {
 			const row = await db.lyricsTranslation.findUnique({ where: { sourceHash: hash } });
-			if (row) return { status: 'ready', lines: row.lines as Record<string, string> };
+			if (row) {
+				const storedLines = row.lines as Record<string, string>;
+				const rowModel = (row as { model?: string }).model;
+				if (rowModel !== 'youtube-captions' || hasEnoughCoverage(storedLines, lines)) {
+					return { status: 'ready', lines: storedLines };
+				}
+			}
 		} catch (error) {
 			logger.warn('lookup failed:', String(error));
 			return none;
 		}
 
 		const hint = result.captionTranslation;
-		if (hint && Object.keys(hint).length > 0) {
+		if (hasEnoughCoverage(hint, lines)) {
 			try {
 				await db.lyricsTranslation.upsert({
 					where: { sourceHash: hash },
-					create: { sourceHash: hash, lines: hint, model: 'youtube-captions' },
-					update: {}
+					create: { sourceHash: hash, lines: hint!, model: 'youtube-captions' },
+					update: { lines: hint!, model: 'youtube-captions' }
 				});
-				return { status: 'ready', lines: hint };
+				return { status: 'ready', lines: hint! };
 			} catch (error) {
 				logger.warn('caption translation store failed:', String(error));
 			}
@@ -188,7 +205,7 @@ export class LyricsTranslator {
 		await db.lyricsTranslation.upsert({
 			where: { sourceHash: hash },
 			create: { sourceHash: hash, lines: translations, model: this.provider.model },
-			update: {}
+			update: { lines: translations, model: this.provider.model }
 		});
 		logger.info(`translated ${Object.keys(translations).length}/${lines.length} lines via ${this.provider.model}`);
 	}

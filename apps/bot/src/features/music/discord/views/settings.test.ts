@@ -151,6 +151,11 @@ describe('settings 뷰: 음악 하위 이동', () => {
 		expect(textOf('music', { repeat: 'queue' })).toContain('전체 반복: 켜짐');
 	});
 
+	it('고정 패널이 있으면 컨트롤러 설정이 패널에는 닿지 않는다고 알려요', () => {
+		expect(textOf('music', { enableController: false, panelChannelId: '77' })).toContain('<#77>에는 이 설정과 관계없이');
+		expect(textOf('music')).not.toContain('이 설정과 관계없이');
+	});
+
 	it('겹침 시간은 소수점이 필요할 때만 써요', () => {
 		const crossfade = { automixEnabled: false, crossfadeEnabled: true };
 		expect(textOf('audio', { ...crossfade, crossfadeMs: 3000 })).toContain('(3초)');

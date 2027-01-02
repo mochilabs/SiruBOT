@@ -1,6 +1,7 @@
 import { MessageFlags } from 'discord.js';
 import {
 	CUSTOM_COMMAND_MAX_ARGS,
+	customCommandDesignLimitReason,
 	customCommandSpecSchema,
 	type CustomCommandAccess,
 	type CustomCommandDesign,
@@ -123,6 +124,24 @@ async function runSteps(steps: readonly CustomCommandStep[], ctx: CustomCommandC
 				await sleep(step.seconds * 1000);
 				break;
 			case 'send_message': {
+				const renderedText = step.design ? null : substituteArgs(step.text ?? '', ctx.args);
+				if (renderedText !== null) {
+					if (!renderedText.trim()) {
+						state.failed = { stepIndex, reason: '보낼 메시지가 비어 있어요 (인수를 확인해 주세요)' };
+						return;
+					}
+					if (renderedText.length > 2000) {
+						state.failed = { stepIndex, reason: '메시지가 Discord 최대 길이(2000자)를 넘었어요' };
+						return;
+					}
+				}
+				if (step.design) {
+					const limitReason = customCommandDesignLimitReason(step.design, (text) => substituteArgs(text, ctx.args));
+					if (limitReason) {
+						state.failed = { stepIndex, reason: limitReason };
+						return;
+					}
+				}
 				try {
 					if (step.design) {
 						await ctx.channel.send({
@@ -131,7 +150,7 @@ async function runSteps(steps: readonly CustomCommandStep[], ctx: CustomCommandC
 							allowedMentions: { parse: [] }
 						});
 					} else {
-						await ctx.channel.send({ content: substituteArgs(step.text ?? '', ctx.args), allowedMentions: { parse: [] } });
+						await ctx.channel.send({ content: renderedText!, allowedMentions: { parse: [] } });
 					}
 					state.sent++;
 				} catch {

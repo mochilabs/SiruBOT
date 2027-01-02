@@ -1000,3 +1000,61 @@ describe('1시간이 지난 메시지', () => {
 		await notifier.stop();
 	});
 });
+
+describe('다른 채널에 올린 지금 상태 카드', () => {
+	beforeEach(() => {
+		vi.resetAllMocks();
+		mocks.guild.mockResolvedValue({ enableController: true, volume: 10 });
+		mocks.pinned.mockResolvedValue('channel');
+	});
+
+	it.each([
+		[false, 1],
+		[true, 0]
+	])('답장이 나만 보이는지(%s)에 따라 지울 예약을 %i개 만들어요', async (ephemeral, count) => {
+		const schedule = vi.fn().mockResolvedValue({ id: 'job' });
+		const fetchReply = vi.fn().mockResolvedValue({ id: 'reply', channelId: 'elsewhere', flags: { has: () => ephemeral } });
+		const interaction = { channelId: 'elsewhere', deferred: true, editReply: vi.fn(), fetchReply };
+		await new PlayerNotifier({ ...(deps as object), guildJobScheduler: { schedule } } as never).sendController(
+			player(),
+			interaction as unknown as ChatInputCommandInteraction
+		);
+		expect(schedule).toHaveBeenCalledTimes(count);
+	});
+});
+
+describe('알림 채널이 지워졌을 때', () => {
+	const voice = {
+		id: 'voice',
+		guildId: 'guild',
+		isDMBased: () => false,
+		isSendable: () => true,
+		send: mocks.send,
+		guild: { members: { me: {} } },
+		permissionsFor: () => ({ has: () => true })
+	};
+	const relocateDeps = { ...(deps as object), client: { channels: { cache: new Map([['voice', voice]]) } } } as never;
+
+	beforeEach(() => {
+		vi.resetAllMocks();
+		mocks.guild.mockResolvedValue({ enableController: true, volume: 10 });
+		mocks.pinned.mockResolvedValue(null);
+		let sequence = 0;
+		mocks.send.mockImplementation(async () => message(`sent-${++sequence}`));
+	});
+
+	it('음성 채널 채팅으로 옮겨 알리고 컨트롤러를 다시 보내요', async () => {
+		const current = Object.assign(player(), { voiceChannelId: 'voice', messageId: 'old' });
+		await new PlayerNotifier(relocateDeps).relocate(current, 'channel');
+		expect(current.textChannelId).toBe('voice');
+		expect(mocks.send).toHaveBeenCalledTimes(2);
+		expect(current.messageId).toBe('sent-2');
+	});
+
+	it('다른 채널이 지워지면 그대로 둬요', async () => {
+		const current = Object.assign(player(), { voiceChannelId: 'voice' });
+		await new PlayerNotifier(relocateDeps).relocate(current, 'other');
+		expect(current.textChannelId).toBe('channel');
+		expect(mocks.send).not.toHaveBeenCalled();
+	});
+});

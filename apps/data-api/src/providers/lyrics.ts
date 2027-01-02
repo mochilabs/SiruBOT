@@ -211,6 +211,7 @@ export async function fetchLyrics(query: string): Promise<LyricsResult> {
 	const complete = lrclib.ok && netease.ok;
 	if (netease.result?.syncedLyrics) return netease.result;
 	if (found) return { ...found, complete };
+	if (netease.result) return { ...netease.result, complete };
 	if (!lrclib.ok && !netease.ok) throw new Error('lyrics search failed');
 	throw new LyricsNotFoundError(complete);
 }
@@ -219,7 +220,7 @@ export async function fetchLyrics(query: string): Promise<LyricsResult> {
 const CAPTION_RULES_VERSION = 3;
 
 /** 곡 맞추기 규칙, 제목 나누기, 가수 비교를 바꾸면 올려요. */
-const MATCH_RULES_VERSION = 6;
+const MATCH_RULES_VERSION = 7;
 
 export function lyricsCacheKey(query: string): string {
 	return `dataapi:v2:lyrics:${normalizeQuery(query)}`;

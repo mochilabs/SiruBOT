@@ -14,13 +14,14 @@ import { withPending } from "@/lib/with-pending";
 
 import {
   getInstantSavesInFlight,
-  getRegisteredDiscardHandler,
   registerDirtySaveBar,
   type SaveResult,
   useInstantSavesInFlight,
+  useRegisteredDiscardHandler,
 } from "./settings-dirty-store";
 
 export const SettingsPanelActive = createContext(true);
+export const SettingsPanelKey = createContext<string | null>(null);
 /** The tab's name, so a message about a hidden tab says which one it means. */
 export const SettingsPanelName = createContext<string | null>(null);
 
@@ -45,6 +46,7 @@ export function SaveBar({
 }: SaveBarProps) {
   const id = useId();
   const panelActive = useContext(SettingsPanelActive);
+  const panelKey = useContext(SettingsPanelKey);
   const panelName = useContext(SettingsPanelName);
   const active = panelActive && (activeProp ?? true);
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -115,10 +117,11 @@ export function SaveBar({
     return registerDirtySaveBar(id, {
       dirty: dirty || saving || submitting,
       active,
+      panelKey,
       save: () => handleSaveRef.current(),
       blockedReason: blockedReason && panelName ? `${panelName}: ${blockedReason}` : blockedReason,
     });
-  }, [dirty, saving, submitting, active, id, blockedReason, panelName]);
+  }, [dirty, saving, submitting, active, id, panelKey, blockedReason, panelName]);
 
   const busy = saving || submitting;
   const focusHandlers = {
@@ -131,8 +134,15 @@ export function SaveBar({
       }
     },
   };
-  const statusText = busy ? "저장하고 있어요..." : "저장하지 않은 변경 사항이 있어요.";
-  const registeredDiscard = getRegisteredDiscardHandler();
+  const statusContent = busy ? (
+    "저장하고 있어요..."
+  ) : (
+    <>
+      <span className="sm:hidden">변경 사항이 있어요.</span>
+      <span className="hidden sm:inline">저장하지 않은 변경 사항이 있어요.</span>
+    </>
+  );
+  const registeredDiscard = useRegisteredDiscardHandler();
   const actions = (buttonClass: string) => (
     <div className="flex shrink-0 items-center gap-1.5">
       {children}
@@ -140,9 +150,9 @@ export function SaveBar({
         <Button
           variant="ghost"
           size="sm"
-          className={cn("px-3", buttonClass)}
+          className={cn("whitespace-nowrap px-3", buttonClass)}
           disabled={busy}
-          onClick={() => (onDiscard ?? getRegisteredDiscardHandler())?.()}
+          onClick={() => (onDiscard ?? registeredDiscard)?.()}
         >
           취소
         </Button>
@@ -150,7 +160,7 @@ export function SaveBar({
       <Button
         variant="cta"
         size="sm"
-        className={cn("px-4", buttonClass)}
+        className={cn("whitespace-nowrap px-4", buttonClass)}
         loading={busy}
         disabled={!dirty || instantSaving}
         onClick={() => (blockedReason ? setBlockedOpen(true) : void handleSave())}
@@ -162,7 +172,13 @@ export function SaveBar({
   );
 
   return (
-    <div ref={anchorRef} data-slot="settings-save-island-anchor" aria-hidden className="pointer-events-none absolute inset-x-6 bottom-0 h-0">
+    <>
+      <div
+        ref={anchorRef}
+        data-slot="settings-save-island-anchor"
+        aria-hidden
+        className="pointer-events-none absolute inset-x-6 bottom-0 h-0"
+      />
       <Dialog open={blockedOpen && Boolean(blockedReason)} onOpenChange={setBlockedOpen}>
         <DialogContent showCloseButton={false}>
           <DialogHeader>
@@ -182,9 +198,9 @@ export function SaveBar({
           data-slot="settings-save-island"
           data-docked=""
           {...focusHandlers}
-          className="flex items-center justify-between gap-3 border-b border-border-subtle py-2 pl-4 pr-2 text-foreground animate-savebar-in"
+          className="flex items-center justify-between gap-2 border-b border-border-subtle py-2 pl-4 pr-2 text-foreground animate-savebar-in"
         >
-          <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{statusText}</p>
+          <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{statusContent}</p>
           {actions("h-11")}
         </div>,
         dockSlot,
@@ -198,11 +214,11 @@ export function SaveBar({
             className="fixed bottom-(--float-bottom) left-(--island-left) z-(--z-savebar) flex w-(--island-width) items-center justify-between gap-3 rounded-card bg-surface-3 py-2 pl-4 pr-2 text-foreground shadow-lg animate-savebar-in"
             style={{ "--island-left": `${geometry.left}px`, "--island-width": `${geometry.width}px` } as React.CSSProperties}
           >
-            <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{statusText}</p>
+            <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{statusContent}</p>
             {actions("h-9 pointer-coarse:h-11")}
           </div>
         </Portal>
       )}
-    </div>
+    </>
   );
 }

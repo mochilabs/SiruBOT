@@ -1,12 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { emoji } from '@sirubot/utils';
 import { container, UserError } from '@sapphire/framework';
-import { MessageFlags, type ButtonInteraction, type MessageComponentInteraction, type ModalBuilder, type RepliableInteraction } from 'discord.js';
+import {
+	MessageFlags,
+	type ButtonInteraction,
+	type MessageComponentInteraction,
+	type ModalBuilder,
+	type RepliableInteraction,
+	type StringSelectMenuInteraction
+} from 'discord.js';
 import { AppError, stripCustomEmoji } from '../../../../lib/appError.ts';
 import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
 import { expiredScreen } from '../../../../lib/expiredScreen.ts';
 import { notice } from '../../../../lib/notice.ts';
-import { assertSafeMusicQuery } from '../../application/queryGuard.ts';
+import { assertSafeMusicUrlTargets } from '../../application/queryGuard.ts';
 import { libraryId } from '../customIds.ts';
 import {
 	libraryPageCount,
@@ -26,7 +33,7 @@ import { truncateText } from '../../../../lib/text.ts';
 import { josa } from '../../../../lib/josa.ts';
 
 async function addPlaylistQuery(userId: string, name: string, query: string): Promise<string> {
-	assertSafeMusicQuery(query);
+	await assertSafeMusicUrlTargets(query);
 	const node = container.audio.nodeManager.leastUsedNodes('players')[0];
 	if (!node) {
 		throw new UserError({
@@ -75,6 +82,7 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 	};
 
 	let busy = false;
+	let shownTracks: Awaited<ReturnType<typeof container.playlistService.getPlaylistTracks>>['tracks'] = [];
 
 	async function render(feedback = '') {
 		playlists = await container.playlistService.getUserPlaylists(interaction.user.id);
@@ -89,6 +97,7 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 				state = { kind: 'list', page: 0 };
 			}
 		}
+		shownTracks = detail?.tracks ?? [];
 		const count = state.kind === 'list' ? playlists.length : (detail?.tracks.length ?? 0);
 		state.page = Math.min(state.page, libraryPageCount(state, count) - 1);
 		return playlistLibraryView(id, state, playlists, detail, feedback);
@@ -155,6 +164,15 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 		}
 	}
 
+	async function play(component: ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>, query: string) {
+		try {
+			await requestPlay(component, { query });
+		} catch (error) {
+			if (component.deferred) await component.deleteReply().catch(() => null);
+			throw error;
+		}
+	}
+
 	const onCollect = async (component: MessageComponentInteraction, session: ComponentSession) => {
 		if (!component.inCachedGuild()) return;
 		if (busy || session.settled) {
@@ -176,7 +194,15 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 				return;
 			}
 			if (action === 'play' && state.kind !== 'list') {
-				await requestPlay(component as ButtonInteraction<'cached'>, { query: savedPlaylistQuery(state.playlistId) });
+				await play(component as ButtonInteraction<'cached'>, savedPlaylistQuery(state.playlistId));
+				return;
+			}
+			if (action === 'playTrack' && component.isStringSelectMenu()) {
+				const track = shownTracks.find((entry) => entry.id === component.values[0])?.track;
+				if (!track) throw new AppError('not_found', '이미 빠진 곡이에요. 목록을 다시 열어 주세요.');
+				await play(component, track.url || `${track.title} ${track.artist}`);
+				// 다시 그려야 메뉴에 고른 표시가 남지 않아 같은 곡도 또 고를 수 있어요.
+				if (!session.settled) await show();
 				return;
 			}
 			await component.deferUpdate();
@@ -190,6 +216,8 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 				if (!playlist) {
 					state = { kind: 'list', page: 0 };
 					feedback = `${emoji('info')} 이미 지운 목록이에요.`;
+				} else if (action === 'removePick') {
+					state = { kind: 'removePick', playlistId: playlist.id, page: state.page };
 				} else if (action === 'remove' && component.isStringSelectMenu()) {
 					state = { kind: 'remove', playlistId: playlist.id, page: state.page, entryId: component.values[0]! };
 				} else if (action === 'delete' && playlist.name !== FAVORITES_PLAYLIST_NAME) {

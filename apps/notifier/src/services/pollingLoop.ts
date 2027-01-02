@@ -7,6 +7,62 @@ const logger = getLogger('pollingLoop');
 
 export const BREAKER_THRESHOLD = 5;
 export const BREAKER_COOLDOWN_MS = 30 * 60 * 1000;
+export const GLOBAL_FAILURE_MIN_ATTEMPTED = 3;
+export const GLOBAL_FAILURE_RATIO = 0.8;
+
+export async function runWithConcurrency<T>(
+	items: readonly T[],
+	concurrency: number,
+	worker: (item: T) => Promise<void>,
+	shouldStop: () => boolean = () => false
+): Promise<void> {
+	if (items.length === 0) return;
+	let nextIndex = 0;
+	const workerCount = Math.min(Math.max(1, concurrency), items.length);
+	const runners = Array.from({ length: workerCount }, async () => {
+		while (!shouldStop()) {
+			const index = nextIndex++;
+			if (index >= items.length) return;
+			await worker(items[index]);
+		}
+	});
+	await Promise.all(runners);
+}
+
+export function isGlobalPollFailure(attempted: number, failed: number): boolean {
+	return attempted >= GLOBAL_FAILURE_MIN_ATTEMPTED && failed / attempted >= GLOBAL_FAILURE_RATIO;
+}
+
+export interface ChannelFailureState {
+	count: number;
+	nextRetryAt: number;
+	notFoundCount?: number;
+}
+
+export function isValidChannelFailureState(state: ChannelFailureState): boolean {
+	return (
+		typeof state.count === 'number' && Number.isFinite(state.count) && typeof state.nextRetryAt === 'number' && Number.isFinite(state.nextRetryAt)
+	);
+}
+
+export function nextBackoffMs(failureCount: number, baseMs: number, maxMs: number): number {
+	return Math.min(baseMs * 2 ** Math.max(0, failureCount - 1), maxMs);
+}
+
+const NOT_FOUND_CONFIRM_COUNT = 3;
+const NOT_FOUND_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+
+// A single 404 can be an upstream glitch, so the long cooldown waits for consecutive ones.
+export function nextNotFoundState(
+	previous: ChannelFailureState | null,
+	now: number,
+	backoff: { baseMs: number; maxMs: number }
+): { state: ChannelFailureState; confirmed: boolean } {
+	const notFoundCount = (previous?.notFoundCount ?? 0) + 1;
+	const confirmed = notFoundCount >= NOT_FOUND_CONFIRM_COUNT;
+	const delayMs = confirmed ? NOT_FOUND_COOLDOWN_MS : nextBackoffMs(notFoundCount, backoff.baseMs, backoff.maxMs);
+	return { state: { count: (previous?.count ?? 0) + 1, notFoundCount, nextRetryAt: now + delayMs }, confirmed };
+}
 
 export type NotifierLogger = ReturnType<typeof getLogger>;
 
@@ -121,6 +177,7 @@ export abstract class SubscriptionPoller {
 	private consecutiveFailures = 0;
 	private breakerOpenUntil = 0;
 	private stopRequested = false;
+	private activeLockToken: string | null = null;
 	protected readonly now: () => number;
 
 	protected constructor(
@@ -152,11 +209,41 @@ export abstract class SubscriptionPoller {
 		return this.stopRequested;
 	}
 
+	protected async extendLock(): Promise<boolean> {
+		if (!this.activeLockToken) return true;
+		return this.options.redis.extendLock(this.config.lockKey, this.activeLockToken, this.config.lockTtlSeconds);
+	}
+
+	protected createLockExtender(intervalMs: number, everyItems: number): () => Promise<boolean> {
+		let lastExtendAt = Date.now();
+		let processed = 0;
+		let inflight: Promise<boolean> | null = null;
+		let lost = false;
+		return async () => {
+			if (lost) return false;
+			if (inflight) return inflight;
+			processed++;
+			if (processed < everyItems && Date.now() - lastExtendAt < intervalMs) return true;
+			processed = 0;
+			lastExtendAt = Date.now();
+			inflight = this.extendLock()
+				.then((ok) => {
+					if (!ok) lost = true;
+					return ok;
+				})
+				.finally(() => {
+					inflight = null;
+				});
+			return inflight;
+		};
+	}
+
 	private async pollTick(): Promise<void> {
 		const now = this.now();
 		if (now < this.breakerOpenUntil) return;
 		const lockToken = await this.options.redis.acquireLock(this.config.lockKey, this.config.lockTtlSeconds);
 		if (!lockToken) return;
+		this.activeLockToken = lockToken;
 		try {
 			const db = this.options.getDb();
 			if (!db) return;
@@ -174,6 +261,7 @@ export abstract class SubscriptionPoller {
 				this.consecutiveFailures = 0;
 			}
 		} finally {
+			this.activeLockToken = null;
 			await this.options.redis.releaseLock(this.config.lockKey, lockToken);
 		}
 	}

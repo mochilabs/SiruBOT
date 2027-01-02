@@ -152,6 +152,47 @@ describe('ShardRegistry', () => {
 			registerProcess(registry, 'ws-b', [0]);
 			expect(registry.getProcessByShardId(0)?.wsId).toBe('ws-b');
 		});
+
+		it('rejects empty shard claim lists', () => {
+			const registry = makeRegistry(4, 2);
+			expect(registry.claimShards('ws-a', [])).toBeNull();
+		});
+
+		it('does not mutate owner or allocations when a later shard fails validation (2-phase rollback)', () => {
+			const registry = makeRegistry(4, 2);
+			const terminate = vi.fn();
+			const closingSocket = { ...fakeSocket(3), terminate } as unknown as WebSocket;
+			const liveSocket = fakeSocket(1);
+
+			registry.allocateShardIds(); // [0, 1]
+			registry.register('ws-closing', [0], closingSocket, 'host-closing', { instanceId: 'a' });
+			registry.register('ws-live', [1], liveSocket, 'host-live', { instanceId: 'b' });
+
+			// Shard 0 would be reclaimable, but shard 1 is owned by a live different instance.
+			expect(registry.claimShards('ws-new', [0, 1], 'c')).toBeNull();
+			expect(registry.getProcess('ws-closing')?.shardIds).toEqual([0]);
+			expect(terminate).not.toHaveBeenCalled();
+
+			// Same-instance half-open socket with an invalid or duplicate trailing shard must remain untouched.
+			expect(registry.claimShards('ws-new', [0, 99], 'a')).toBeNull();
+			expect(registry.claimShards('ws-new', [0, 0], 'a')).toBeNull();
+			expect(registry.getProcess('ws-closing')?.shardIds).toEqual([0]);
+			expect(terminate).not.toHaveBeenCalled();
+			expect(registry.release('ws-closing')).toEqual([0]);
+		});
+
+		it('does not leak allocations when a later shard fails validation against held shards', () => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+			const registry = makeRegistry(4, 2);
+			registry.hold(0, { until: Date.now() + 60_000, assignment: { instanceId: 'a', handoverMs: 60_000 } });
+			registry.hold(1, { until: Date.now() + 60_000, assignment: { instanceId: 'b', handoverMs: 60_000 } });
+
+			expect(registry.claimShards('ws-a', [0, 1], 'a')).toBeNull();
+			expect(registry.isAllocated(0)).toBe(false);
+			// 실패한 요청이 다른 인스턴스의 유예를 지우지 않았는지 확인해요.
+			expect(registry.claimShards('ws-b', [0], 'b')).toBeNull();
+			expect(registry.claimShards('ws-a', [0], 'a')).toEqual([0]);
+		});
 	});
 
 	describe('release', () => {
@@ -240,28 +281,70 @@ describe('ShardRegistry', () => {
 			expect(registry.allocateShardIds()).toEqual(shardIds);
 		});
 
-		it('lets the process that runs held shards claim them back', () => {
+		it('lets the process that runs held shards claim them back and rejects other instances', () => {
 			const { registry, shardIds } = lostProcess();
 			registry.release('ws-a');
 
+			expect(registry.claimShards('ws-other', shardIds, 'b')).toBeNull();
+			expect(registry.claimShards('ws-anon', shardIds)).toBeNull();
 			expect(registry.claimShards('ws-b', shardIds, 'a')).toEqual(shardIds);
 			registerProcess(registry, 'ws-b', shardIds);
 			registry.release('ws-b', true);
 			expect(registry.allocateShardIds()).toEqual(shardIds);
 		});
 
-		it('takes over a half-open registration of the same process only', () => {
+		it('rejects hijacking resumed holds by another instance until the hold expires', () => {
+			const registry = makeRegistry(4, 2, { allocationGraceMs: 90_000 });
+			const until = Date.now() + DEFAULT_SHARD_HANDOVER_MS;
+			registry.resume(
+				new Map([
+					[0, { until, assignment: { instanceId: 'a', handoverMs: DEFAULT_SHARD_HANDOVER_MS } }],
+					[1, { until, assignment: { instanceId: 'a', handoverMs: DEFAULT_SHARD_HANDOVER_MS } }]
+				])
+			);
+
+			expect(registry.claimShards('ws-b', [0, 1], 'b')).toBeNull();
+			expect(registry.claimShards('ws-b', [0, 1])).toBeNull();
+			expect(registry.claimShards('ws-a', [0, 1], 'a')).toEqual([0, 1]);
+
+			// Once an un-claimed hold expires, another instance can claim it.
+			registry.hold(2, { until: Date.now() + 1_000, assignment: { instanceId: 'a', handoverMs: 1_000 } });
+			expect(registry.claimShards('ws-b', [2], 'b')).toBeNull();
+			vi.advanceTimersByTime(1_000);
+			expect(registry.claimShards('ws-b', [2], 'b')).toEqual([2]);
+		});
+
+		it('takes over a half-open registration of the same process only and terminates it once', () => {
 			const registry = makeRegistry(2, 2);
 			const shardIds = registry.allocateShardIds()!;
-			const socket = { ...fakeSocket(), terminate: vi.fn() } as unknown as WebSocket;
+			const terminate = vi.fn();
+			const socket = { ...fakeSocket(), terminate } as unknown as WebSocket;
 			registry.register('ws-a', shardIds, socket, 'host-a', { instanceId: 'a' });
 
 			expect(registry.claimShards('ws-b', shardIds, 'other')).toBeNull();
 			expect(registry.claimShards('ws-b', shardIds)).toBeNull();
+			expect(terminate).not.toHaveBeenCalled();
+
 			expect(registry.claimShards('ws-b', shardIds, 'a')).toEqual(shardIds);
 			expect(registry.getProcess('ws-a')).toBeUndefined();
-			expect(socket.terminate).toHaveBeenCalled();
+			expect(terminate).toHaveBeenCalledTimes(1);
 			expect(registry.allocateShardIds()).toBeNull();
+		});
+
+		it('keeps a half-open registration alive until all of its shards are reclaimed', () => {
+			const registry = makeRegistry(2, 2);
+			const shardIds = registry.allocateShardIds()!;
+			const terminate = vi.fn();
+			const socket = { ...fakeSocket(), terminate } as unknown as WebSocket;
+			registry.register('ws-a', shardIds, socket, 'host-a', { instanceId: 'a' });
+
+			expect(registry.claimShards('ws-b', [0], 'a')).toEqual([0]);
+			expect(terminate).not.toHaveBeenCalled();
+			expect(registry.getProcess('ws-a')?.shardIds).toEqual([1]);
+
+			expect(registry.claimShards('ws-c', [1], 'a')).toEqual([1]);
+			expect(terminate).toHaveBeenCalledTimes(1);
+			expect(registry.getProcess('ws-a')).toBeUndefined();
 		});
 
 		it('waits longer for a process that reports a longer self-stop time', () => {

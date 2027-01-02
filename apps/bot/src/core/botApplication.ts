@@ -302,6 +302,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			db: container.db,
 			loadPlaylist: (link) => container.audioService.loadPlaylist(link)
 		});
+		container.stoppables.push(container.playlistImport);
 		container.mixerService = new MixerService({
 			logger: appLogger,
 			getMixerSettings: (guildId) => guildMixer.getMixerSettings(container.guildService, guildId),
@@ -328,6 +329,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			getAudio: () => container.audio,
 			logger: appLogger
 		});
+		container.stoppables.push(container.playlistPlayback);
 		container.ttsService = new TtsService({ logger: appLogger, getTtsConfig });
 		container.ttsUserSettings = new TtsUserSettingsService({ db: container.db, logger: appLogger });
 		container.ttsPronunciation = new TtsPronunciationService({ db: container.db, logger: appLogger });

@@ -179,7 +179,7 @@ export class ScheduledMessageService {
 
 	public async remove(guildId: string, seriesId: string): Promise<boolean> {
 		const { count } = await this.deps.db.scheduledJob.deleteMany({
-			where: { guildId, kind: SCHEDULED_MESSAGE_KIND, status: { in: ['pending', 'failed', 'done'] }, payload: seriesWhere(seriesId) }
+			where: { guildId, kind: SCHEDULED_MESSAGE_KIND, status: { in: ['pending', 'running', 'failed', 'done'] }, payload: seriesWhere(seriesId) }
 		});
 		return count > 0;
 	}
@@ -227,32 +227,38 @@ export class ScheduledMessageService {
 	}
 
 	private async ensureNext(job: ScheduledJob, payload: ScheduledMessagePayload, recurrence: Recurrence, now: Date): Promise<void> {
-		const { db } = this.deps;
-		const exists = await db.scheduledJob.findFirst({
-			where: { guildId: job.guildId, kind: SCHEDULED_MESSAGE_KIND, status: 'pending', payload: seriesWhere(payload.seriesId) },
-			select: { id: true }
-		});
-		if (!exists) {
-			// 밀려서 실행돼도 지난 회차를 몰아서 보내지 않도록 "지금 이후"로 계산해요
-			const after = job.runAt.getTime() > now.getTime() ? job.runAt : now;
-			await db.scheduledJob.create({
-				data: {
+		await this.deps.db.$transaction(async (tx) => {
+			await advisoryXactLock(tx, `${SCHEDULED_MESSAGE_KIND}:series:${payload.seriesId}`);
+			// If the user deleted this series while the current run was in flight, do not recreate the next pending occurrence.
+			const stillActive = await tx.scheduledJob.findUnique({ where: { id: job.id }, select: { id: true } });
+			if (!stillActive) return;
+
+			const exists = await tx.scheduledJob.findFirst({
+				where: { guildId: job.guildId, kind: SCHEDULED_MESSAGE_KIND, status: 'pending', payload: seriesWhere(payload.seriesId) },
+				select: { id: true }
+			});
+			if (!exists) {
+				// 밀려서 실행돼도 지난 회차를 몰아서 보내지 않도록 "지금 이후"로 계산해요
+				const after = job.runAt.getTime() > now.getTime() ? job.runAt : now;
+				await tx.scheduledJob.create({
+					data: {
+						guildId: job.guildId,
+						kind: SCHEDULED_MESSAGE_KIND,
+						runAt: nextRunAt(recurrence, after),
+						payload: payload as unknown as Prisma.InputJsonObject,
+						createdBy: job.createdBy
+					}
+				});
+			}
+			await tx.scheduledJob.deleteMany({
+				where: {
 					guildId: job.guildId,
 					kind: SCHEDULED_MESSAGE_KIND,
-					runAt: nextRunAt(recurrence, after),
-					payload: payload as unknown as Prisma.InputJsonObject,
-					createdBy: job.createdBy
+					status: { in: ['done', 'failed'] },
+					runAt: { lt: job.runAt },
+					payload: seriesWhere(payload.seriesId)
 				}
 			});
-		}
-		await db.scheduledJob.deleteMany({
-			where: {
-				guildId: job.guildId,
-				kind: SCHEDULED_MESSAGE_KIND,
-				status: { in: ['done', 'failed'] },
-				runAt: { lt: job.runAt },
-				payload: seriesWhere(payload.seriesId)
-			}
 		});
 	}
 

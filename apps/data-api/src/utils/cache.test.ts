@@ -102,4 +102,43 @@ describe('SharedCache', () => {
 		await cache.set('k', 'v', 60);
 		await expect(cache.get('k')).resolves.toBe('v');
 	});
+
+	it('acquireLock은 failClosedWhenConfigured 옵션에 따라 Redis 미연결/오류 시 동작이 달라진다', async () => {
+		await expect(cache.acquireLock('l1', 60, { failClosedWhenConfigured: true })).resolves.toBe(true);
+
+		const unreadyRedis = { isReady: false, destroy: vi.fn() };
+		internals(cache).client = unreadyRedis;
+		await expect(cache.acquireLock('l2', 60)).resolves.toBe(true);
+		await expect(cache.acquireLock('l2', 60, { failClosedWhenConfigured: true })).resolves.toBe(false);
+
+		const failingRedis = {
+			isReady: true,
+			set: vi.fn().mockRejectedValue(new Error('redis error')),
+			close: vi.fn().mockResolvedValue(undefined)
+		};
+		internals(cache).client = failingRedis;
+		await expect(cache.acquireLock('l3', 60)).resolves.toBe(true);
+		await expect(cache.acquireLock('l3', 60, { failClosedWhenConfigured: true })).resolves.toBe(false);
+	});
+
+	it('acquireLock과 releaseLock은 소유 토큰으로 안전하게 잠금을 해제한다', async () => {
+		const evalMock = vi.fn().mockResolvedValue(1);
+		const setMock = vi.fn().mockResolvedValue('OK');
+		internals(cache).client = {
+			isReady: true,
+			set: setMock,
+			eval: evalMock,
+			close: vi.fn().mockResolvedValue(undefined)
+		};
+
+		await expect(cache.acquireLock('tidy:lock', 1800, { failClosedWhenConfigured: true })).resolves.toBe(true);
+		const token = setMock.mock.calls[0]?.[1];
+		expect(typeof token).toBe('string');
+
+		await cache.releaseLock('tidy:lock');
+		expect(evalMock).toHaveBeenCalledWith(expect.stringContaining("redis.call('del', KEYS[1])"), {
+			keys: ['tidy:lock'],
+			arguments: [token]
+		});
+	});
 });

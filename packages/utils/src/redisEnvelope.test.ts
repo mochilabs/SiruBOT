@@ -134,6 +134,15 @@ describe('resolveRedisSigning', () => {
 		expect(production({ AUTH_KEY: 'auth-key' })).toThrow(/너무 약해요/);
 		expect(production({ REDIS_AUTH_KEY: 'youshallnotpass' })).toThrow(/너무 약해요/);
 		expect(production({ AUTH_KEY: STRONG, REDIS_AUTH_KEY_PREVIOUS: 'weak' })).toThrow(/너무 약해요/);
-		expect(production({ AUTH_KEY: STRONG })().key).toBe(STRONG);
+		const resolved = production({ AUTH_KEY: STRONG })();
+		expect(resolved.key).toBe(STRONG);
+		expect(resolved.mode).toBe('strict');
+	});
+
+	it('프로덕션 기본 모드는 strict이고 v2/compat 오버라이드를 유지해요', () => {
+		expect(resolveRedisSigning({ NODE_ENV: 'production', AUTH_KEY: STRONG }).mode).toBe('strict');
+		expect(resolveRedisSigning({ NODE_ENV: 'production', AUTH_KEY: STRONG, REDIS_ENVELOPE_MODE: 'v2' }).mode).toBe('v2');
+		expect(resolveRedisSigning({ NODE_ENV: 'production', AUTH_KEY: STRONG, REDIS_ENVELOPE_MODE: 'compat' }).mode).toBe('compat');
+		expect(resolveRedisSigning({ NODE_ENV: 'development' }).mode).toBe('compat');
 	});
 });

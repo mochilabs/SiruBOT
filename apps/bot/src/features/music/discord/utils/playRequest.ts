@@ -75,9 +75,8 @@ export function extractPlayableQuery(message: Pick<Message, 'content' | 'embeds'
 	return plain ? plain.slice(0, MAX_MESSAGE_QUERY_CHARS) : null;
 }
 
-/** 고정 패널 채널에서는 패널이 마지막 메시지로 남도록 버튼·메뉴 결과를 누른 사람에게만 보여줘요. */
+/** 고정 패널 채널에서는 패널이 마지막 메시지로 남도록 결과를 요청한 사람에게만 보여줘요. */
 async function repliesPrivately(interaction: RepliableInteraction<'cached'>): Promise<boolean> {
-	if (interaction.isChatInputCommand()) return false;
 	return (await guildChannels.getPanelChannel(container.guildService, interaction.guildId)) === interaction.channelId;
 }
 

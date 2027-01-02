@@ -4,7 +4,7 @@ import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modu
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
 import { Message, MessageFlags } from 'discord.js';
-import { emoji, enqueueOperation, evaluateCounting, parseCountingMessage } from '@sirubot/utils';
+import { emoji, evaluateCounting, parseCountingMessage } from '@sirubot/utils';
 import { usageFeatureKey } from '@sirubot/utils/modules';
 import { inGuildTheme } from '../../../../lib/guildThemeScope.ts';
 
@@ -14,15 +14,13 @@ const COUNTING_ANNOUNCE_MIN = 10;
 	event: Events.MessageCreate
 })
 export class CountingChannelListener extends Listener {
-	private readonly chains = new Map<string, Promise<void>>();
-
 	public override async run(message: Message): Promise<void> {
 		if (message.author.bot || !message.inGuild() || message.webhookId) return;
 		if (!message.channel.isSendable()) return;
 
 		const guildId = message.guildId;
 		// enqueue는 await 없이 동기로 호출해 도착 순서대로 직렬화해요
-		await enqueueOperation(this.chains, guildId, () => this.processCounting(guildId, message));
+		await this.container.countingState.enqueue(guildId, () => this.processCounting(guildId, message));
 	}
 
 	private async processCounting(guildId: string, message: Message): Promise<void> {

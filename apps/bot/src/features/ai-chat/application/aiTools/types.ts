@@ -19,9 +19,15 @@ export interface ToolTurnState {
 	tainted: boolean;
 }
 
-export interface AiTool {
+/** A music tool must say whether it needs confirmation once text the requester did not write is in the turn. */
+export type AiToolImpact =
+	| { effect: 'music'; highImpact: boolean | ((args: Record<string, unknown>) => boolean) }
+	| { effect: Exclude<AiToolEffect, 'music'>; highImpact?: never };
+
+export type AiTool = AiToolImpact & AiToolBase;
+
+interface AiToolBase {
 	name: string;
-	effect: AiToolEffect;
 	returnsExternalContent?: true;
 	/** Asks the user even when the effect alone would not need it. */
 	needsConfirm?: (args: Record<string, unknown>, turn: ToolTurnState) => boolean;

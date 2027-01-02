@@ -121,15 +121,24 @@ describe("guardRateLimit — Redis 분산 윈도우", () => {
 		expect(blocked!.headers.get("Retry-After")).toBe("5");
 	});
 
-	it("Redis 장애(null)는 fail-open으로 허용하고 경고는 최초 1회만 남겨요", async () => {
+	it("Redis 장애(null) 시 인메모리 한도로 폴백하고 경고 로그는 쿨다운 내 1회만 남겨요", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(1_000_000);
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		try {
 			vi.mocked(redisEval).mockResolvedValue(null);
-			expect(await guardRateLimit(freshKey("fail-1"), { limit: 1, windowMs: 60_000 })).toBeNull();
-			expect(await guardRateLimit(freshKey("fail-2"), { limit: 1, windowMs: 60_000 })).toBeNull();
+			const key = freshKey("fail-fallback");
+			expect(await guardRateLimit(key, { limit: 1, windowMs: 60_000 })).toBeNull();
+			const blocked = await guardRateLimit(key, { limit: 1, windowMs: 60_000 });
+			expect(blocked?.status).toBe(429);
 			expect(warn).toHaveBeenCalledTimes(1);
+
+			vi.setSystemTime(1_061_000);
+			expect(await guardRateLimit(key, { limit: 1, windowMs: 60_000 })).toBeNull();
+			expect(warn).toHaveBeenCalledTimes(2);
 		} finally {
 			warn.mockRestore();
+			vi.useRealTimers();
 		}
 	});
 });

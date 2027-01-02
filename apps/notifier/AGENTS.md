@@ -4,8 +4,8 @@ Repo-wide rules live in the root `AGENTS.md`. Paths are relative to `apps/notifi
 
 ## Layout
 
-- Stream alerts (YouTube, Twitch, Chzzk) are sent to Discord webhooks. `services/` holds one module per source: `youtubeWebSub.ts` / `youtubeScheduler.ts`, `twitchApi.ts` / `twitchScheduler.ts`, `chzzkApi.ts` / `chzzkPoller.ts`. Shared loop: `pollingLoop.ts`. Delivery: `dispatcher.ts`.
-- `routes/pubsub.ts` (YouTube WebSub) and `routes/eventsub.ts` (Twitch EventSub) are the only unauthenticated routes besides health. Both verify the callback HMAC before trusting a body.
+- Stream alerts (YouTube, Twitch, Chzzk) are sent to Discord webhooks. `services/` holds one module per source: `youtubeWebSub.ts` / `youtubeScheduler.ts`, `twitchApi.ts` / `twitchScheduler.ts`, `chzzkApi.ts` / `chzzkPoller.ts`. Shared loop: `pollingLoop.ts`. Delivery: `dispatcher.ts`. A 404 backs off like other errors and only the third in a row starts the 6-hour cooldown (`nextNotFoundState`).
+- `routes/pubsub.ts` (YouTube WebSub) and `routes/eventsub.ts` (Twitch EventSub) are the only unauthenticated routes besides health. Both verify the callback HMAC before trusting a body. WebSub accepts `sha1=` as well as `sha256=`: Google's hub follows PubSubHubbub 0.4, which signs with SHA-1, so don't drop it.
 - A lost alert is unrecoverable once `SocialEventLog` has its row: `dispatcher.accept` throws until lookup and record succeed, and callers must retry (callbacks answer 503, Chzzk keeps its state, the RSS audit skips its marker). Shutdown order and time cap: `shutdown.ts`.
 - `services/webhookHub.ts` is a Redis request/reply hub: webhook creation needs the bot token, so the bot owning the guild creates the webhook.
 

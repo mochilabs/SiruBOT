@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, preHandlerAsyncHookHandler } from 'fastify';
 import { ASSET_ALLOWED_MIME_TYPES, ASSET_BUCKET, ASSET_MAX_BYTES, sniffImageMime, TICKET_TRANSCRIPT_BUCKET } from '@sirubot/utils';
+import { isEncryptedBytes } from '@sirubot/utils/secretBox';
 import { ObjectPathError, ObjectStore, INVALID_OBJECT_PATH_MESSAGE, contentTypeForKey } from '../services/objectStore.ts';
 
 interface ObjectRouteOptions {
@@ -44,9 +45,31 @@ function publicObjectUrl(publicUrl: string, bucket: string, key: string): string
 	return `${publicUrl.replace(/\/+$/, '')}/${bucket}/${key}`;
 }
 
+function isGzip(bytes: Uint8Array): boolean {
+	return bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+}
+
+function formatEtag(etag: string): string {
+	return `"${etag}"`;
+}
+
+function matchesIfNoneMatch(header: string | string[] | undefined, etag: string): boolean {
+	if (!header) return false;
+	const rawHeader = Array.isArray(header) ? header.join(',') : header;
+	const quoted = formatEtag(etag);
+	return rawHeader.split(',').some((raw) => {
+		const token = raw.trim();
+		if (token === '*') return true;
+		const normalized = token.startsWith('W/') ? token.slice(2).trim() : token;
+		return normalized === quoted || normalized === etag;
+	});
+}
+
 async function uploadTranscript({ store, reply, bucket, key, bytes }: UploadContext) {
 	if (!key.endsWith(TRANSCRIPT_EXTENSION)) return reply.code(400).send({ error: `대화 기록은 ${TRANSCRIPT_EXTENSION} 형식이어야 해요.` });
 	if (bytes.length > TRANSCRIPT_MAX_BYTES) return reply.code(413).send({ error: '대화 기록이 너무 커요. 최대 16MB까지 올릴 수 있어요.' });
+	// data-api는 대화록을 봉인해서 넘겨요. 그래서 gzip 평문과 봉인 본문을 둘 다 받아요.
+	if (!isGzip(bytes) && !isEncryptedBytes(bytes)) return reply.code(400).send({ error: '유효한 gzip 파일이 아니에요.' });
 
 	const put = await storeCall(reply, () => store.put(bucket, key, bytes, TRANSCRIPT_MIME));
 	if (!put.ok) return put.reply;
@@ -101,22 +124,39 @@ export async function registerObjectRoutes(fastify: FastifyInstance, options: Ob
 			if (reply.sent) return reply;
 		}
 
+		const ifNoneMatch = request.headers['if-none-match'];
+		const cacheControl = isPrivate ? 'private, no-store' : 'public, max-age=86400';
+		if (ifNoneMatch) {
+			const head = await storeCall(reply, () => store.head(bucket, request.params['*']));
+			if (!head.ok) return head.reply;
+			if (!head.value) return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
+			if (matchesIfNoneMatch(ifNoneMatch, head.value.etag)) {
+				return reply.code(304).header('etag', formatEtag(head.value.etag)).header('cache-control', cacheControl).send();
+			}
+		}
+
 		const get = await storeCall(reply, () => store.get(bucket, request.params['*']));
 		if (!get.ok) return get.reply;
 		if (!get.value) return reply.code(404).send({ error: NOT_FOUND_MESSAGE });
+		const etagHeader = formatEtag(get.value.etag);
+		if (matchesIfNoneMatch(ifNoneMatch, get.value.etag)) {
+			return reply.code(304).header('etag', etagHeader).header('cache-control', cacheControl).send();
+		}
 		if (isPrivate) {
 			return reply
 				.header('content-type', get.value.contentType)
 				.header('x-content-type-options', 'nosniff')
 				.header('content-disposition', 'attachment')
-				.header('cache-control', 'private, no-store')
+				.header('cache-control', cacheControl)
+				.header('etag', etagHeader)
 				.send(Buffer.from(get.value.bytes));
 		}
 		return reply
 			.header('content-type', get.value.contentType)
 			.header('x-content-type-options', 'nosniff')
 			.header('content-disposition', 'inline')
-			.header('cache-control', 'public, max-age=86400')
+			.header('cache-control', cacheControl)
+			.header('etag', etagHeader)
 			.send(Buffer.from(get.value.bytes));
 	});
 

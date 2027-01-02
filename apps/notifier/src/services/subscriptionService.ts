@@ -57,6 +57,16 @@ async function deleteDiscordWebhook(webhookId: string, webhookToken: string, fet
 	} catch {}
 }
 
+function deleteStoredWebhook(
+	secretStorage: SecretStorage,
+	row: Pick<SocialSubscription, 'webhookId' | 'webhookToken'>,
+	fetchFn: FetchFn | undefined
+): void {
+	const token = secretStorage.openWebhookToken(row.webhookToken);
+	if (!token) return;
+	void deleteDiscordWebhook(row.webhookId, token, fetchFn);
+}
+
 /** The shared Twitch EventSub subscription is not touched here: `TwitchScheduler` drops it once no guild uses the streamer. */
 export class SocialSubscriptionService {
 	public constructor(private readonly deps: SubscriptionServiceDeps) {}
@@ -71,6 +81,20 @@ export class SocialSubscriptionService {
 		guildId: string,
 		body: SubscriptionCreateInput
 	): Promise<{ ok: true; subscription: PublicSubscription } | SubscriptionFailure> {
+		const existing = await db.socialSubscription.findUnique({
+			where: {
+				guildId_platform_sourcePlatformId_targetChannelId: {
+					guildId,
+					platform: body.platform,
+					sourcePlatformId: body.sourcePlatformId,
+					targetChannelId: body.targetChannelId
+				}
+			}
+		});
+		if (existing) {
+			return { ok: false, status: 409, error: 'duplicate_subscription', message: '이미 등록된 알림이에요.' };
+		}
+
 		const hubRequest: SocialWebhookCreateRequest = {
 			requestId: randomUUID(),
 			guildId,
@@ -132,7 +156,7 @@ export class SocialSubscriptionService {
 			return { ok: false, status: 404, error: 'subscription_not_found', message: '알림 구독을 찾을 수 없어요.' };
 		}
 		await db.socialSubscription.delete({ where: { id } });
-		void deleteDiscordWebhook(row.webhookId, this.deps.secretStorage.openWebhookToken(row.webhookToken), this.deps.fetchFn);
+		deleteStoredWebhook(this.deps.secretStorage, row, this.deps.fetchFn);
 		return { ok: true };
 	}
 
@@ -141,7 +165,7 @@ export class SocialSubscriptionService {
 		if (rows.length === 0) return { deleted: 0 };
 		await db.socialSubscription.deleteMany({ where: { guildId } });
 		for (const row of rows) {
-			void deleteDiscordWebhook(row.webhookId, this.deps.secretStorage.openWebhookToken(row.webhookToken), this.deps.fetchFn);
+			deleteStoredWebhook(this.deps.secretStorage, row, this.deps.fetchFn);
 		}
 		return { deleted: rows.length };
 	}

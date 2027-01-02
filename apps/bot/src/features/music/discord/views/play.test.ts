@@ -33,8 +33,14 @@ describe('play feedback views', () => {
 		expect(text(trackAdded({ track, queued: false }))).not.toContain(requester);
 	});
 
-	it('puts the queue position and wait on their own footer line', () => {
+	it('puts a short artist name and the queue position on one line', () => {
 		const out = text(trackAdded({ track, queued: true, position: 2, waitMs: 130_000 }));
+		expect(out).toContain(`-# ${emoji('artist')} 가수  ${emoji('hourglass')} 대기열 2번째, 약 2분 10초 뒤 재생`);
+	});
+
+	it('puts the queue position and wait on their own footer line after a long artist name', () => {
+		const longName = { ...track, info: { ...track.info, author: '이름이 아주 긴 가수' } } as Track;
+		const out = text(trackAdded({ track: longName, queued: true, position: 2, waitMs: 130_000 }));
 		expect(out).toContain('노래를 대기열에 추가했어요.');
 		expect(out).toContain(`-# ${emoji('hourglass')} 대기열 2번째, 약 2분 10초 뒤 재생`);
 		expect(out).not.toContain('남음');
@@ -42,7 +48,7 @@ describe('play feedback views', () => {
 
 	it('drops the wait when a stream makes it unknown', () => {
 		const out = text(trackAdded({ track, queued: true, position: 1, waitMs: null }));
-		expect(out).toContain(`-# ${emoji('hourglass')} 대기열 1번째`);
+		expect(out).toContain(`${emoji('hourglass')} 대기열 1번째`);
 		expect(out).not.toContain('뒤 재생');
 	});
 

@@ -15,6 +15,8 @@ import {
 import { isGuildInstalled } from "@/lib/guild-installed";
 import { bodyTooLargeResponse, DEFAULT_MAX_BODY_BYTES, limitBody } from "@/lib/limited-body";
 import { guardRateLimit, rateKey as buildRateKey, type RateRule } from "@/lib/rate-limit";
+import { type ApiBodyType,verifyRequestBodyType } from "@/lib/request-body-type";
+import { verifySameOrigin } from "@/lib/request-origin";
 import { parseSettingBody } from "@/lib/schemas";
 import { reportRouteError } from "@/lib/sentry";
 
@@ -48,6 +50,7 @@ export type ApiHandlerOptions<R extends ApiRouteRole, S extends z.ZodType | unde
 	schema?: S;
 	invalidMessage?: string;
 	maxBodyBytes?: number;
+	bodyType?: ApiBodyType;
 	handler: (context: ApiHandlerContext<R, S>) => Response | Promise<Response>;
 };
 
@@ -95,7 +98,11 @@ export function createGuildApiHandler<R extends ApiRouteRole, S extends z.ZodTyp
 	options: ApiHandlerOptions<R, S>,
 ): ApiRouteHandler {
 	const allowedKeys = options.schema ? schemaAllowedKeys(options.schema) : [];
+	const bodyType: ApiBodyType = options.bodyType ?? "json";
 	return async (incoming, context) => {
+		const originDenied = verifySameOrigin(incoming);
+		if (originDenied) return originDenied;
+
 		const params = await context.params;
 		const guildId: string | null = isGuildRole(options.role) ? params.id : null;
 
@@ -129,6 +136,9 @@ export function createGuildApiHandler<R extends ApiRouteRole, S extends z.ZodTyp
 				return failed(error);
 			}
 		}
+
+		const mediaDenied = verifyRequestBodyType(incoming, bodyType);
+		if (mediaDenied) return mediaDenied;
 
 		const { request, exceeded } = limitBody(incoming, options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES);
 		if (exceeded()) return bodyTooLargeResponse();

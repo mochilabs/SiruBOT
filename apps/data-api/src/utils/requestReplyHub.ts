@@ -100,11 +100,13 @@ export function createRequestReplyHub<TContract extends HubContract, TMeta, TRes
 		async stop() {
 			const current = subscriber;
 			subscriber = null;
+			pending.failAll(() => config.unavailableResult());
+			pendingMeta.clear();
 			await current?.stop();
 		},
 		async request({ requestId, payload, meta, timeoutMs, logContext }) {
 			const client = sharedCache.getClient();
-			if (!client) {
+			if (!client || !subscriber?.isSubscribed) {
 				return config.unavailableResult();
 			}
 			if (pending.has(requestId)) return pending.register(requestId, timeoutMs);

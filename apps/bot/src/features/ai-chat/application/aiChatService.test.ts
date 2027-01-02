@@ -30,6 +30,7 @@ const toolMocks = vi.hoisted(() => ({
 	needsConfirm: vi.fn(() => false),
 	getEffect: vi.fn(() => 'read' as const),
 	returnsExternalContent: vi.fn(() => false),
+	isHighImpact: vi.fn(() => false),
 	describeCall: vi.fn(() => '요약'),
 	execute: vi.fn()
 }));

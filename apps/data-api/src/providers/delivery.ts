@@ -128,24 +128,32 @@ async function trackViaRest(carrierId: string, trackingNumber: string): Promise<
 }
 
 let carrierCache: { at: number; carriers: DeliveryCarrier[] } | null = null;
+let carriersInflight: Promise<DeliveryCarrier[]> | null = null;
 const CARRIER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 async function getCarriersCached(): Promise<DeliveryCarrier[]> {
 	if (carrierCache && Date.now() - carrierCache.at < CARRIER_CACHE_TTL_MS) return carrierCache.carriers;
-	let res: Response;
-	try {
-		res = await fetch(`${DELIVERY_REST_BASE_URL}/carriers`, { signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS) });
-	} catch (e) {
-		throw new DeliveryError('delivery_unreachable', `택배사 목록을 불러오지 못했어요. (${e instanceof Error ? e.message : String(e)})`);
-	}
-	if (!res.ok) throw new DeliveryError('delivery_http_error', `택배사 목록 조회에 실패했어요. (HTTP ${res.status})`);
-	const data = (await res.json()) as Array<{ id?: string; name?: string; tel?: string }>;
-	if (!Array.isArray(data)) throw new DeliveryError('delivery_malformed', '택배사 목록 형식이 올바르지 않아요.');
-	const carriers = data
-		.filter((c) => typeof c.id === 'string' && typeof c.name === 'string')
-		.map((c) => ({ id: c.id!, name: c.name!, tel: c.tel }));
-	carrierCache = { at: Date.now(), carriers };
-	return carriers;
+	if (carriersInflight) return carriersInflight;
+	const request = (async () => {
+		let res: Response;
+		try {
+			res = await fetch(`${DELIVERY_REST_BASE_URL}/carriers`, { signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS) });
+		} catch (e) {
+			throw new DeliveryError('delivery_unreachable', `택배사 목록을 불러오지 못했어요. (${e instanceof Error ? e.message : String(e)})`);
+		}
+		if (!res.ok) throw new DeliveryError('delivery_http_error', `택배사 목록 조회에 실패했어요. (HTTP ${res.status})`);
+		const data = (await res.json()) as Array<{ id?: string; name?: string; tel?: string }>;
+		if (!Array.isArray(data)) throw new DeliveryError('delivery_malformed', '택배사 목록 형식이 올바르지 않아요.');
+		const carriers = data
+			.filter((c) => typeof c.id === 'string' && typeof c.name === 'string')
+			.map((c) => ({ id: c.id!, name: c.name!, tel: c.tel }));
+		carrierCache = { at: Date.now(), carriers };
+		return carriers;
+	})().finally(() => {
+		if (carriersInflight === request) carriersInflight = null;
+	});
+	carriersInflight = request;
+	return request;
 }
 
 function searchCarriersLocal(carriers: DeliveryCarrier[], query: string, limit = 5): DeliveryCarrier[] {
@@ -159,7 +167,7 @@ function searchCarriersLocal(carriers: DeliveryCarrier[], query: string, limit =
 			if (id === q || name === q) score = 0;
 			else if (id.startsWith(q) || name.startsWith(q)) score = 1;
 			else if (id.includes(q) || name.includes(q)) score = 2;
-			else if (Object.entries(CARRIER_ALIASES).some(([alias, aliasId]) => aliasId === carrier.id && alias.includes(query.trim()))) score = 3;
+			else if (Object.entries(CARRIER_ALIASES).some(([alias, aliasId]) => aliasId === carrier.id && alias.includes(q))) score = 3;
 			return { carrier, score };
 		})
 		.filter((s) => s.score >= 0);

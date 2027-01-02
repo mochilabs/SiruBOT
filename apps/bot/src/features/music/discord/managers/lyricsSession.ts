@@ -18,6 +18,8 @@ import { buildLyricsText, hasTranslation, type LyricsViewMode } from '../utils/l
 import { commandLabel } from '../../../../lib/commandMention.ts';
 import { type ComponentSession, createComponentSession } from '../../../../lib/componentSession.ts';
 import { errorView } from '../../../../lib/errorView.ts';
+import * as guildChannels from '../../../../services/guildSettings/channels.ts';
+import { deletePanelNoticeLater } from '../../lavalink/panelNotice.ts';
 import { inFreshGuildTheme } from '../../../../lib/guildThemeScope.ts';
 
 export type LyricsInteraction =
@@ -49,6 +51,9 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 		}
 	}
 
+	const panelChannelId = await guildChannels.getPanelChannel(container.guildService, interaction.guildId).catch(() => null);
+	const inPanelChannel = panelChannelId !== null && panelChannelId === interaction.channelId;
+
 	try {
 		// 가사 없음은 빈 결과로 바꿔 아래 "찾을 수 없었어요" 분기 하나로 처리해요.
 		const results = await (current ? searchLyricsForTrack(current) : searchLyrics(query)).catch((error: unknown) => {
@@ -57,10 +62,11 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 		});
 
 		if (!results || results.length === 0 || (!results[0].plainLyrics && !results[0].syncedLyrics)) {
-			await interaction.editReply({
+			const reply = await interaction.editReply({
 				components: [errorView(`${emoji('error')} **${query}**에 대한 가사를 찾을 수 없었어요.`)],
 				flags: [MessageFlags.IsComponentsV2]
 			});
+			await deletePanelNoticeLater(container.guildService, interaction.guildId, reply, container.guildJobScheduler);
 			return;
 		}
 
@@ -125,7 +131,9 @@ export async function openLyrics(interaction: LyricsInteraction, searchQuery: st
 					else await button.update(render());
 				},
 				onTimeout: async () => {
-					await interaction.editReply(render(true)).catch(() => null);
+					// 실시간 가사를 보고 나면 인터랙션이 만료됐을 수 있어 메시지를 직접 지워요.
+					if (inPanelChannel) await message.delete().catch(() => null);
+					else await interaction.editReply(render(true)).catch(() => null);
 				}
 			});
 		};

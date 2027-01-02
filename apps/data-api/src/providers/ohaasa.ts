@@ -85,8 +85,8 @@ function parseTVAsahiHTML(html: string): HoroscopeData[] {
 			if (pMatch) content = pMatch[1].replace(/<[^>]+>/g, '').trim();
 		}
 
-		const colorMatch = section.match(/<span[^>]*class="[^"]*lucky-color-txt[^"]*"[^>]*>[^<]*<\/span>：([^<]+)/i);
-		const keyMatch = section.match(/<span[^>]*class="[^"]*key-txt[^"]*"[^>]*>[^<]*<\/span>：([^<]+)/i);
+		const colorMatch = section.match(/<span[^>]*class="[^"]*lucky-color-txt[^"]*"[^>]*>[^<]*<\/span>\s*[:：]\s*([^<]+)/i);
+		const keyMatch = section.match(/<span[^>]*class="[^"]*key-txt[^"]*"[^>]*>[^<]*<\/span>\s*[:：]\s*([^<]+)/i);
 
 		results.push({
 			rank: ranking[zodiacId] || parseInt(code, 10),
@@ -141,13 +141,19 @@ async function fetchOfficialFeed(): Promise<DailyHoroscope> {
 	if (!date || !Array.isArray(item.detail) || item.detail.length === 0) throw new Error('Failed to parse ohaasa feed');
 
 	const horoscopes = item.detail
-		.map((d) => ({
-			rank: parseInt(d.ranking_no, 10),
-			zodiacCode: d.horoscope_st,
-			zodiac: ZODIAC_MAP[d.horoscope_st] ?? { jp: '', ko: '', en: '' },
-			...parseHoroscopeText(d.horoscope_text)
-		}))
+		.map((d) => {
+			const rank = Number.parseInt(d.ranking_no, 10);
+			if (!Number.isFinite(rank)) return null;
+			return {
+				rank,
+				zodiacCode: d.horoscope_st,
+				zodiac: ZODIAC_MAP[d.horoscope_st] ?? { jp: '', ko: '', en: '' },
+				...parseHoroscopeText(d.horoscope_text)
+			};
+		})
+		.filter((entry): entry is HoroscopeData => entry !== null)
 		.sort((a, b) => a.rank - b.rank);
+	if (horoscopes.length === 0) throw new Error('Failed to parse ohaasa feed');
 	return { date: `${date[1]}/${date[2]}/${date[3]}`, source: 'ohaasa', translated: false, horoscopes };
 }
 

@@ -1,4 +1,5 @@
-const MAX_VALUE_LENGTH = 60;
+// Long enough for a whole memory entry: a confirmation must not hide the tail of what gets saved.
+const MAX_VALUE_LENGTH = 300;
 
 export function inlineValue(value: unknown): string {
 	const text = (typeof value === 'string' ? value : JSON.stringify(value)) ?? '';

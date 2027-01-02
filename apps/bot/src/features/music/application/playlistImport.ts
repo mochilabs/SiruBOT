@@ -11,6 +11,7 @@ import {
 	type PlaylistLinkSource
 } from '@sirubot/utils/playlistImport';
 import { AppError } from '../../../lib/appError.ts';
+import type { Stoppable } from '../../../lib/lifecycle.ts';
 import { thrownCode } from '../../../lib/thrownError.ts';
 import { FAVORITES_PLAYLIST_NAME } from './playlistService.ts';
 import { isrcFields } from './recordingLink.ts';
@@ -49,6 +50,7 @@ export const PLAYLIST_IMPORT_MESSAGES = {
 		`${emoji('error')} 가져올 곡을 찾지 못했어요. 목록이 공개인지, 곡이 들어 있는지 확인해 주세요.${
 			source === 'spotify' ? ' Spotify가 직접 만든 추천 목록은 불러오지 못할 수 있어요.' : ''
 		}`,
+	restarting: () => `${emoji('info')} 시루를 다시 시작하는 중이에요. 잠시 후 다시 가져와 주세요.`,
 	busy: () => `${emoji('info')} 다른 플레이리스트를 가져오는 중이에요. 끝난 뒤 다시 시도해 주세요.`,
 	targetMissing: () => `${emoji('error')} 플레이리스트를 찾을 수 없어요. 목록을 다시 열어 주세요.`,
 	full: () =>
@@ -101,6 +103,11 @@ function* batches<T>(items: readonly T[]): Generator<T[]> {
 
 export function createPlaylistImport(deps: PlaylistImportDeps) {
 	const importing = new Set<string>();
+	const writing = new Set<Promise<unknown>>();
+	let stopped = false;
+	const refuseWhenStopped = () => {
+		if (stopped) throw new AppError('unavailable', PLAYLIST_IMPORT_MESSAGES.restarting());
+	};
 
 	const requireOwned = async (client: Pick<Prisma.TransactionClient, 'playlist'>, userId: string, playlistId: string) => {
 		const playlist = await client.playlist.findFirst({ where: { id: playlistId, userId }, select: { id: true, name: true } });
@@ -154,6 +161,18 @@ export function createPlaylistImport(deps: PlaylistImportDeps) {
 		const rows = (loaded?.tracks ?? []).map(toTrackRow).filter((row) => row !== null);
 		if (!loaded || !rows.length) throw new AppError('not_found', PLAYLIST_IMPORT_MESSAGES.empty(link.source), { code: 'playlist_empty' });
 
+		// A long load can end after shutdown began, and by then the database may be closed.
+		refuseWhenStopped();
+		const saving = save(userId, playlistId, loaded, rows);
+		writing.add(saving);
+		try {
+			return await saving;
+		} finally {
+			writing.delete(saving);
+		}
+	};
+
+	const save = async (userId: string, playlistId: string | undefined, loaded: LoadedPlaylist, rows: TrackRow[]) => {
 		await deps.db.user.upsert({ where: { id: userId }, create: { id: userId }, update: {} });
 		for (let attempt = 1; ; attempt++) {
 			try {
@@ -166,12 +185,18 @@ export function createPlaylistImport(deps: PlaylistImportDeps) {
 	};
 
 	return {
+		name: '플레이리스트 가져오기',
+		async stop(): Promise<void> {
+			stopped = true;
+			await Promise.allSettled([...writing]);
+		},
 		async importLink(input: PlaylistImportInput): Promise<PlaylistImportResult> {
 			const parsed = parsePlaylistLink(input.link);
 			if (!parsed.ok) {
 				throw new AppError('invalid_input', `${emoji('error')} ${PLAYLIST_LINK_MESSAGES[parsed.reason]}`, { code: `link_${parsed.reason}` });
 			}
 			if (importing.has(input.userId)) throw new AppError('conflict', PLAYLIST_IMPORT_MESSAGES.busy(), { code: 'import_busy' });
+			refuseWhenStopped();
 			importing.add(input.userId);
 			try {
 				return await run(input, parsed.link);
@@ -179,5 +204,5 @@ export function createPlaylistImport(deps: PlaylistImportDeps) {
 				importing.delete(input.userId);
 			}
 		}
-	};
+	} satisfies Stoppable & Record<string, unknown>;
 }

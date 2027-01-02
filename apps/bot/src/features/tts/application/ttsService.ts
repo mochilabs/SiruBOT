@@ -91,6 +91,7 @@ export interface TtsServiceDeps {
 export class TtsService {
 	private ready = false;
 	private readonly voiceCache = new MemoryCache<string, TtsVoice[]>({ ttl: TTS_VOICES_TTL_MS, maxSize: 50 });
+	private readonly inFlightVoices = new Map<string, Promise<TtsVoice[]>>();
 
 	public constructor(private readonly deps: TtsServiceDeps) {
 		if (!deps.getTtsConfig()) {
@@ -129,6 +130,7 @@ export class TtsService {
 					signal: AbortSignal.timeout(remaining)
 				});
 			} catch (error) {
+				this.ready = false;
 				lastError = new TtsError('unreachable', `siru_tts prepare unreachable: ${describeError(error)}`);
 				if (attempt === 0 && (await this.backoff(null, deadline))) continue;
 				break;
@@ -136,8 +138,8 @@ export class TtsService {
 			if (res.ok) return parseStream(res);
 			const { code, retryAfter } = await parseError(res);
 			lastError = new TtsError(code, `siru_tts prepare -> ${res.status}: ${code}`, res.status);
-			// The router lost every backend; re-check /readyz before the next request.
-			if (code === 'not_ready') this.ready = false;
+			// Re-check /readyz before the next request when the router is unavailable or lost its backends.
+			if (code === 'not_ready' || code === 'no_backend' || code === 'timeout' || code === 'unreachable') this.ready = false;
 			const retryable = res.status === 502 || res.status === 503;
 			if (retryable && attempt === 0 && (await this.backoff(retryAfter, deadline))) continue;
 			break;
@@ -157,20 +159,28 @@ export class TtsService {
 		const cacheKey = params.toString();
 		const cached = this.voiceCache.get(cacheKey);
 		if (cached) return cached;
-		try {
-			const res = await fetch(`${config.url}/v1/voices${cacheKey ? `?${cacheKey}` : ''}`, {
-				signal: AbortSignal.timeout(TTS_PROBE_TIMEOUT_MS)
-			});
-			if (!res.ok) return [];
-			const body = (await res.json()) as { voices?: unknown };
-			if (!Array.isArray(body.voices)) return [];
-			const voices = body.voices.map(parseVoice).filter((voice): voice is TtsVoice => voice !== null);
-			// Empty results are not cached so a brief outage does not stick for five minutes.
-			if (voices.length > 0) this.voiceCache.set(cacheKey, voices);
-			return voices;
-		} catch {
-			return [];
-		}
+		const existing = this.inFlightVoices.get(cacheKey);
+		if (existing) return existing;
+		const request = (async (): Promise<TtsVoice[]> => {
+			try {
+				const res = await fetch(`${config.url}/v1/voices${cacheKey ? `?${cacheKey}` : ''}`, {
+					signal: AbortSignal.timeout(TTS_PROBE_TIMEOUT_MS)
+				});
+				if (!res.ok) return [];
+				const body = (await res.json()) as { voices?: unknown };
+				if (!Array.isArray(body.voices)) return [];
+				const voices = body.voices.map(parseVoice).filter((voice): voice is TtsVoice => voice !== null);
+				// Empty results are not cached so a brief outage does not stick for five minutes.
+				if (voices.length > 0) this.voiceCache.set(cacheKey, voices);
+				return voices;
+			} catch {
+				return [];
+			} finally {
+				this.inFlightVoices.delete(cacheKey);
+			}
+		})();
+		this.inFlightVoices.set(cacheKey, request);
+		return request;
 	}
 
 	/** 음성 복제는 없어졌지만, 예전에 올린 녹음은 주인이 지울 수 있어야 해요. 목록을 못 읽으면 "0개"로 착각하지 않게 던져요. */

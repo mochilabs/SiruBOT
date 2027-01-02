@@ -8,7 +8,7 @@ import type { GuildService } from '../../../services/guildService.ts';
 import { MUSIC_SEARCH_MESSAGES, type PlaySearchOutcome } from './play.ts';
 import type { PlaylistLink } from '@sirubot/utils/playlistImport';
 import { PLAYLIST_IMPORT_MESSAGES, type LoadedPlaylist } from './playlistImport.ts';
-import { assertSafeMusicQuery } from './queryGuard.ts';
+import { assertSafeMusicUrlTargets } from './queryGuard.ts';
 import { isRelatedTrack, removeStaleRelatedTracks } from '../lavalink/autoPlayRelated.ts';
 import { cancelPendingInvalidate, notifyQueueMutated } from '../lavalink/queue/queueWrapper.ts';
 import { sendOverride } from '../lavalink/handlers/mixerHandlers.ts';
@@ -91,7 +91,7 @@ export class AudioService {
 			options = { ...options, pinText: true };
 		}
 		if (existing) {
-			if (options.pinText && textChannelId) existing.textChannelId = textChannelId;
+			if ((options.pinText || !existing.textChannelId) && textChannelId) existing.textChannelId = textChannelId;
 			const botInVoice = this.deps.getClient().guilds.cache.get(guildId)?.members.me?.voice.channelId;
 			if (!botInVoice && !existing.resettingVoice && existing.voiceChannelId !== voiceChannelId) {
 				existing.voiceChannelId = voiceChannelId;
@@ -164,7 +164,7 @@ export class AudioService {
 		platform: SearchPlatform,
 		requester: { id: string; username: string }
 	): Promise<PlaySearchOutcome<SearchedTrack, SearchedPlaylist>> {
-		assertSafeMusicQuery(query);
+		await assertSafeMusicUrlTargets(query);
 		const searchRes = await player.search({ query, source: platform }, requester);
 		return toSearchOutcome(searchRes, { query, platform, guildId: String(player.guildId) });
 	}
@@ -174,7 +174,7 @@ export class AudioService {
 		platform: SearchPlatform,
 		requester: { id: string; username: string }
 	): Promise<PlaySearchOutcome<SearchedTrack, SearchedPlaylist>> {
-		assertSafeMusicQuery(query);
+		await assertSafeMusicUrlTargets(query);
 		const node = this.findConnectedNode();
 		if (!node) throw new AppError('unavailable', MUSIC_SEARCH_MESSAGES.noNode(), { ephemeral: true });
 		const searchRes = await node.search({ query, source: platform }, requester);

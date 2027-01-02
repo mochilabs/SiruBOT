@@ -1,4 +1,5 @@
 import { container } from '@sapphire/framework';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./playGate.ts', () => ({ ensurePlayable: vi.fn(async () => true), assertMusicChannel: vi.fn() }));
@@ -37,6 +38,25 @@ describe('extractPlayableQuery', () => {
 	it('비어 있거나 멘션만 있으면 null이에요', () => {
 		expect(extractPlayableQuery({ content: '   ', embeds: [] })).toBeNull();
 		expect(extractPlayableQuery({ content: '<@12345> <#99999>', embeds: [] })).toBeNull();
+	});
+});
+
+describe('고정 패널 채널의 재생 명령', () => {
+	it.each([
+		['panel', [MessageFlags.Ephemeral]],
+		['chat', []]
+	])('%s 채널에서 쓰면 답장 공개 범위를 맞춰요', async (channelId, flags) => {
+		Object.assign(container, {
+			guildService: { getGuild: async () => ({ panelChannelId: 'panel' }) },
+			playlistPlayback: { playSavedTracks: async () => '' },
+			playlistService: {
+				getPlaylistById: async () => ({ id: 'p1', name: 'n' }),
+				getPlaylistTracks: async () => ({ tracks: [] })
+			}
+		});
+		const interaction = { isCommand: () => true, channelId, guildId: 'g', user: { id: 'u' }, deferReply: vi.fn(), editReply: vi.fn() };
+		await requestPlay(interaction as never, { query: savedPlaylistQuery('p1') });
+		expect(interaction.deferReply).toHaveBeenCalledWith({ flags });
 	});
 });
 

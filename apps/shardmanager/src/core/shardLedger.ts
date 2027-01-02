@@ -63,6 +63,8 @@ export class ShardLedger {
 	private trustedUntil = Date.now() + LEDGER_TRUST_MS;
 	private completeAt: number;
 	private syncTimer: ReturnType<typeof setInterval> | null = null;
+	private syncInFlight: Promise<void> | null = null;
+	private syncRequested = false;
 	private stopped = false;
 
 	constructor(registry: ShardRegistry, options: ShardLedgerOptions) {
@@ -126,7 +128,24 @@ export class ShardLedger {
 		}
 	}
 
-	private async sync(): Promise<void> {
+	private sync(): Promise<void> {
+		if (this.syncInFlight) {
+			// 진행 중인 읽기가 방금 바뀐 기록을 놓쳤을 수 있으니 끝난 뒤 한 번 더 읽어요.
+			this.syncRequested = true;
+			return this.syncInFlight;
+		}
+		const inFlight = this.runSync().finally(() => {
+			if (this.syncInFlight === inFlight) this.syncInFlight = null;
+			if (this.syncRequested && !this.stopped) {
+				this.syncRequested = false;
+				void this.sync();
+			}
+		});
+		this.syncInFlight = inFlight;
+		return inFlight;
+	}
+
+	private async runSync(): Promise<void> {
 		try {
 			const fields = await this.run((redis) => redis.hGetAll(SHARD_ASSIGNMENTS_KEY));
 			const trusted = this.isTrusted(fields);
@@ -163,6 +182,7 @@ export class ShardLedger {
 		if (this.stopped) return;
 		this.stopped = true;
 		if (this.syncTimer) clearInterval(this.syncTimer);
+		if (this.syncInFlight) await this.syncInFlight;
 		await this.sync();
 	}
 

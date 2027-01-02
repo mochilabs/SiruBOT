@@ -151,6 +151,8 @@ export const libraryId = defineCustomId({
 		import: { sessionId: field.token({ maxLength: 36 }) },
 		home: { sessionId: field.token({ maxLength: 36 }) },
 		open: { sessionId: field.token({ maxLength: 36 }) },
+		playTrack: { sessionId: field.token({ maxLength: 36 }) },
+		removePick: { sessionId: field.token({ maxLength: 36 }) },
 		remove: { sessionId: field.token({ maxLength: 36 }) },
 		delete: { sessionId: field.token({ maxLength: 36 }) },
 		cancel: { sessionId: field.token({ maxLength: 36 }) },
@@ -178,4 +180,10 @@ export const voteSkipId = defineCustomId({
 	namespace: 'skip-vote',
 	version: 1,
 	actions: { vote: { interactionId: field.snowflake() }, force: { interactionId: field.snowflake() } }
+});
+
+export const lyricsId = defineCustomId({
+	namespace: 'lyrics',
+	version: 1,
+	actions: { mode: {}, search: {}, refresh: {}, live: {}, liveStop: {} }
 });

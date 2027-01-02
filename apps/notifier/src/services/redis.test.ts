@@ -68,6 +68,27 @@ describe('NotifierRedis memory fallback (REDIS_URL 없이 동작하는 단일 �
 		expect(await redis.acquireLock('lock', 25)).toBeTruthy();
 	});
 
+	it('extends only an unexpired lock held by the owning token', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(1_700_000_000_000);
+		const redis = await memoryOnly();
+		const token = await redis.acquireLock('lock', 10);
+		expect(token).toBeTruthy();
+
+		expect(await redis.extendLock('lock', 'wrong-token', 30)).toBe(false);
+		expect(await redis.extendLock('missing-lock', token!, 30)).toBe(false);
+
+		vi.advanceTimersByTime(5_000);
+		expect(await redis.extendLock('lock', token!, 30)).toBe(true);
+
+		vi.advanceTimersByTime(20_000);
+		expect(await redis.acquireLock('lock', 10)).toBeNull();
+
+		vi.advanceTimersByTime(10_001);
+		expect(await redis.extendLock('lock', token!, 30)).toBe(false);
+		expect(await redis.acquireLock('lock', 10)).toBeTruthy();
+	});
+
 	it('isolates fallback memory per NotifierRedis instance', async () => {
 		const first = await memoryOnly();
 		const second = await memoryOnly();

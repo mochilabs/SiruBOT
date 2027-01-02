@@ -7,7 +7,8 @@ import {
 	type GreetingImageLayer,
 	type GreetingLayer,
 	type GreetingShapeLayer,
-	type GreetingTextLayer
+	type GreetingTextLayer,
+	greetingTextMaxWidth
 } from "@sirubot/utils/memberGreeting";
 
 import { type Box, type SnapGuide, unionBox } from "./greeting-snap";
@@ -141,8 +142,7 @@ function measureLayerTextWidth(ctx: CanvasRenderingContext2D, layer: GreetingTex
 function textBounds(ctx: CanvasRenderingContext2D, layer: GreetingTextLayer, cx: number, cy: number): Box {
 	const measured = measureLayerTextWidth(ctx, layer);
 	const lineHeight = layer.size * (layer.lineHeight ?? 1.25);
-	const edgeWidth = Math.max(120, 2 * Math.min(cx, CARD_W - cx) - 64);
-	const limit = layer.maxWidth ?? edgeWidth;
+	const limit = greetingTextMaxWidth(layer, cx);
 	const wrap = layer.maxWidth !== undefined && (layer.overflow ?? "wrap") === "wrap";
 	const lines = wrap ? Math.min(layer.maxLines ?? Infinity, Math.max(1, Math.ceil(measured / limit))) : 1;
 	const w = Math.min(measured, limit) + 16;

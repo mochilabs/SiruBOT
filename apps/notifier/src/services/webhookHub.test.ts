@@ -76,6 +76,20 @@ describe('SocialWebhookHub', () => {
 		await hub.stop();
 	});
 
+	it('waits for the first subscription when requests arrive together', async () => {
+		let connected!: () => void;
+		fakeRedis.subscriber.connect.mockImplementationOnce(() => new Promise<void>((resolve) => (connected = resolve)));
+		const hub = makeHub();
+		const second = { ...REQUEST, requestId: '5b0f6a52-6a3e-4b55-9a53-0f5a4c1f7e10' };
+		const pending = [hub.requestWebhookCreate(REQUEST), hub.requestWebhookCreate(second)];
+		await vi.advanceTimersByTimeAsync(10);
+		connected();
+		await vi.advanceTimersByTimeAsync(10);
+		expect(fakeRedis.state.published).toHaveLength(2);
+		await hub.stop();
+		await Promise.all(pending);
+	});
+
 	it('ignores responses for unknown request ids', async () => {
 		const hub = makeHub();
 		const pending = hub.requestWebhookCreate(REQUEST);

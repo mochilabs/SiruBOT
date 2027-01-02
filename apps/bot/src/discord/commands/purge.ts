@@ -8,6 +8,7 @@ import { findMessagesToPurge, MAX_AGE_MS, type PurgeFilter } from '../utils/purg
 import { confirm } from '../../lib/confirmation.ts';
 import { missingPermissionMessage } from '../../lib/manageGuild.ts';
 import { thrownCode } from '../../lib/thrownError.ts';
+import * as guildChannels from '../../services/guildSettings/channels.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -128,12 +129,14 @@ export class PurgeCommand extends Command {
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 
 		try {
+			const panelMessageId = await guildChannels.getPanelMessage(this.container.guildService, interaction.guildId).catch(() => null);
 			const result = await findMessagesToPurge(
 				async (limit, before) => [...(await channel.messages.fetch({ limit, before })).values()],
 				amount,
-				filter
+				{ ...filter, excludeId: panelMessageId ?? undefined }
 			);
-			const found = result.messages.length;
+			const targets = result.messages;
+			const found = targets.length;
 			if (found === 0) {
 				await this.show(
 					interaction,
@@ -152,7 +155,7 @@ export class PurgeCommand extends Command {
 			if (!answer.confirmed) return;
 			const deleted = (
 				await channel.bulkDelete(
-					result.messages.filter((message) => Date.now() - message.createdTimestamp < MAX_AGE_MS),
+					targets.filter((message) => Date.now() - message.createdTimestamp < MAX_AGE_MS),
 					true
 				)
 			).size;

@@ -18,7 +18,7 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 	const musicRemoveTool: AiTool = {
 		name: 'music_remove',
 		effect: 'music',
-		needsConfirm: (_args, { tainted }) => tainted,
+		highImpact: true,
 		summarize: (args) => `대기열 ${inlineValue(args.position)}번 곡 지우기`,
 		description: '대기열에서 특정 위치의 곡을 삭제해요. position은 music_queue에서 확인한 1-based 번호예요.',
 		properties: {
@@ -37,6 +37,7 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 	const musicMoveTool: AiTool = {
 		name: 'music_move',
 		effect: 'music',
+		highImpact: false,
 		summarize: (args) => `대기열 ${inlineValue(args.from)}번 곡을 ${inlineValue(args.to)}번으로 이동`,
 		description: '대기열의 곡을 다른 위치로 옮겨요.',
 		properties: {
@@ -59,6 +60,7 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 	const musicFilterTool: AiTool = {
 		name: 'music_filter',
 		effect: 'music',
+		highImpact: false,
 		summarize: (args) => `음질 필터 적용: ${inlineValue(args.preset ?? args.eq_preset ?? args.user_eq_preset)}`,
 		description:
 			'오디오 필터를 바꿔요. preset은 효과를 켜거나 꺼요(같은 걸 또 보내면 꺼짐, reset이면 효과와 이퀄라이저 모두 초기화). eq_preset은 이퀄라이저 프리셋을 적용해요(저음 강조는 bass). user_eq_preset은 사용자가 저장한 EQ 프리셋을 이름으로 적용해요. 셋 중 하나는 꼭 보내요.',
@@ -201,6 +203,7 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 	const musicPlaylistTool: AiTool = {
 		name: 'music_playlist',
 		effect: 'music',
+		highImpact: true,
 		summarize: (args) => `플레이리스트 재생: ${inlineValue(args.name)}`,
 		description: '내 보관함의 플레이리스트를 재생해요. 이름으로 찾고, 최대 100곡까지 대기열에 넣어요.',
 		properties: {

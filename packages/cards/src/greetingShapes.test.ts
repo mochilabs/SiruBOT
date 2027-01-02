@@ -44,6 +44,13 @@ describe('shapeSvg', () => {
 		expect(String(gradient.props.id)).not.toMatch(/\s/);
 	});
 
+	it('비슷한 ID나 다른 그라디언트 색상의 도형끼리 gradientId가 충돌하지 않아요', () => {
+		const idOf = (patch: Partial<GreetingShapeLayer>) => kids(kids(shapeSvg(layer({ gradientTo: '#0000ff', ...patch })))[0]!)[0]!.props.id;
+		expect(idOf({ id: 'a.b' })).toBe(idOf({ id: 'a.b' }));
+		expect(idOf({ id: 'a.b' })).not.toBe(idOf({ id: 'ab' }));
+		expect(idOf({ id: 's1', color: '#ff0000' })).not.toBe(idOf({ id: 's1', color: '#00ff00' }));
+	});
+
 	it('filled:false는 안쪽을 비우고 테두리만 그려요', () => {
 		const props = shapeOf(shapeSvg(layer({ filled: false, strokeColor: '#00ff00', strokeWidth: 8 }))).props;
 		expect(props).toMatchObject({ fill: 'none', stroke: '#00ff00', strokeWidth: 8 });

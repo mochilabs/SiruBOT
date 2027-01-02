@@ -266,6 +266,18 @@ describe('runCustomCommandSpec — 인수 치환', () => {
 		await runCustomCommandSpec(spec([{ type: 'send_message', text: '{argv9}!' }]), h.ctx);
 		expect(h.sent[0]!.content).toBe('!');
 	});
+
+	it('rejects empty messages and messages exceeding 2000 chars after substitution', async () => {
+		const empty = fakeHarness({ args: [''] });
+		const emptyResult = await runCustomCommandSpec(spec([{ type: 'send_message', text: '{argv0}' }]), empty.ctx);
+		expect(emptyResult).toMatchObject({ kind: 'action_failed', reason: expect.stringContaining('비어 있어요') });
+		expect(empty.sent).toEqual([]);
+
+		const tooLong = fakeHarness({ args: ['x'.repeat(2005)] });
+		const longResult = await runCustomCommandSpec(spec([{ type: 'send_message', text: '{argv0}' }]), tooLong.ctx);
+		expect(longResult).toMatchObject({ kind: 'action_failed', reason: expect.stringContaining('2000자') });
+		expect(tooLong.sent).toEqual([]);
+	});
 });
 
 describe('runCustomCommandSpec — CV2 디자인', () => {
@@ -295,6 +307,77 @@ describe('runCustomCommandSpec — CV2 디자인', () => {
 		expect(payload.components).toHaveLength(1);
 		expect(h.renderDesign).toHaveBeenCalledOnce();
 		expect(h.renderDesign.mock.calls[0]![0]).toMatchObject({ accentColor: 'blue' });
+	});
+
+	it('구성 요소가 40개를 넘는 디자인은 잘못된 스펙으로 보고 렌더하지 않아요', async () => {
+		const h = fakeHarness();
+		const result = await runCustomCommandSpec(
+			spec([
+				{
+					type: 'send_message',
+					design: {
+						accentColor: 'blue',
+						items: Array.from({ length: 4 }, () => ({
+							kind: 'collapsible',
+							items: Array.from({ length: 10 }, (_, index) => ({ title: `항목 ${index}`, content: '내용' }))
+						}))
+					}
+				}
+			]),
+			h.ctx
+		);
+		expect(result).toEqual({ kind: 'invalid_spec' });
+		expect(h.sent).toEqual([]);
+		expect(h.renderDesign).not.toHaveBeenCalled();
+	});
+
+	it('인수를 넣은 뒤 텍스트 합계가 4000자를 넘는 디자인은 렌더하지 않고 그 이유를 알려요', async () => {
+		const h = fakeHarness({ args: ['가'.repeat(2000)] });
+		const result = await runCustomCommandSpec(
+			spec([
+				{
+					type: 'send_message',
+					design: {
+						accentColor: 'blue',
+						items: [
+							{ kind: 'text', content: '{argv0}' },
+							{ kind: 'text', content: '{argv0}' },
+							{ kind: 'text', content: '넘침' }
+						]
+					}
+				}
+			]),
+			h.ctx
+		);
+		expect(result).toMatchObject({ kind: 'action_failed', reason: expect.stringContaining('4000자') });
+		expect(h.renderDesign).not.toHaveBeenCalled();
+	});
+
+	it('인수로 늘어난 접기 본문도 텍스트 합계에 세어요', async () => {
+		const h = fakeHarness({ args: ['다'.repeat(4001)] });
+		const result = await runCustomCommandSpec(
+			spec([{ type: 'send_message', design: { accentColor: 'blue', items: [{ kind: 'text', content: '{argv0}' }] } }]),
+			h.ctx
+		);
+		expect(result).toMatchObject({ kind: 'action_failed', reason: expect.stringContaining('4000자') });
+	});
+
+	it('한도 안쪽인 디자인은 그대로 보내요', async () => {
+		const h = fakeHarness();
+		const result = await runCustomCommandSpec(
+			spec([
+				{
+					type: 'send_message',
+					design: {
+						accentColor: 'blue',
+						items: [{ kind: 'text', content: '가'.repeat(2000) }, { kind: 'text', content: '나'.repeat(1999) }, { kind: 'separator' }]
+					}
+				}
+			]),
+			h.ctx
+		);
+		expect(result).toEqual({ kind: 'ok', sent: 1 });
+		expect(h.renderDesign).toHaveBeenCalledOnce();
 	});
 });
 

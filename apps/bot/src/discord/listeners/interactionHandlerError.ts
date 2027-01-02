@@ -1,6 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, InteractionHandlerError as InteractionHandlerErrorPayload, Listener, UserError } from '@sapphire/framework';
-import { MessageFlags, InteractionReplyOptions } from 'discord.js';
+import { sendInteractionError } from '../../lib/componentErrors.ts';
 import { errorView } from '../../lib/errorView.ts';
 import { UNEXPECTED_ERROR_DETAIL, unexpectedErrorView } from '../../lib/unexpectedErrorView.ts';
 import { presentError } from '../../lib/errorPresenter.ts';
@@ -33,18 +33,7 @@ export class InteractionHandlerError extends Listener {
 			try {
 				const { ephemeral, message } = presentation;
 				const view = presentation.showSupport ? await unexpectedErrorView(message, stamp) : errorView(message);
-
-				const payload = {
-					flags: ephemeral ? [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] : [MessageFlags.IsComponentsV2],
-					components: [view],
-					allowedMentions: { parse: [] }
-				} satisfies InteractionReplyOptions;
-
-				if (interaction.replied || interaction.deferred) {
-					await interaction.followUp(payload);
-				} else {
-					await interaction.reply(payload);
-				}
+				await sendInteractionError(interaction, view, ephemeral);
 			} catch (replyError) {
 				this.container.logger.debug(`Failed to send error response to interaction: ${replyError}`);
 			}

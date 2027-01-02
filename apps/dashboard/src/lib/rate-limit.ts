@@ -43,8 +43,18 @@ const SLIDING_WINDOW_SCRIPT = `
 
 const buckets = new Map<string, number[]>();
 const MAX_BUCKETS = 10_000;
+const REDIS_WARN_COOLDOWN_MS = 60_000;
 
-let warnedRedisFailure = false;
+let lastRedisFailureWarnAt = 0;
+
+function warnRedisFallback(): void {
+  const now = Date.now();
+  if (now - lastRedisFailureWarnAt < REDIS_WARN_COOLDOWN_MS) return;
+  lastRedisFailureWarnAt = now;
+  console.warn(
+    "[rate-limit] Redis 분산 윈도우 실행 실패 — 인메모리 한도(degraded)로 폴백해요.",
+  );
+}
 
 function rateLimit(
   key: string,
@@ -122,13 +132,8 @@ export async function guardRateLimit(
   ]);
 
   if (result === null) {
-    if (!warnedRedisFailure) {
-      warnedRedisFailure = true;
-      console.warn(
-        "[rate-limit] Redis 분산 윈도우 실행 실패 — 한도 미적용(fail-open)으로 동작해요.",
-      );
-    }
-    return null;
+    warnRedisFallback();
+    return rateLimitResponse(rateLimit(key, rule));
   }
 
   return rateLimitResponse({

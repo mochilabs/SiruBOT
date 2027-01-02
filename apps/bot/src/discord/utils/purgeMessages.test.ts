@@ -89,4 +89,11 @@ describe('메시지 청소 필터', () => {
 		const result = await findMessagesToPurge(async (_, before) => (before ? [] : page), 5, { userId: 'u', keyword: 'deploy' }, now);
 		expect(result.messages.map((message) => message.id)).toEqual(['match']);
 	});
+
+	it('고정 패널은 빼고도 요청한 개수를 채워요', async () => {
+		const now = Date.now();
+		const page = [plain('a'), plain('panel'), plain('b'), plain('c')];
+		const result = await findMessagesToPurge(async (_, before) => (before ? [] : page), 3, { excludeId: 'panel' }, now);
+		expect(result.messages.map((message) => message.id)).toEqual(['a', 'b', 'c']);
+	});
 });

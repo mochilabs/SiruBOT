@@ -35,8 +35,8 @@ import {
   SERVER_TABS,
   type ServerTabKey,
 } from "./server-tabs";
-import { hasUnsavedActiveSettings, PanelDescription, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, SelectServerTab, SettingsPanelActive, SettingsPanelName } from "./settings-shared";
-import { UnsavedNavigationGuard } from "./unsaved-navigation-guard";
+import { getDirtySaveBarPanelKeys, hasUnsavedActiveSettings, PanelDescription, PanelLoading, PanelNavIcon, registerSettingsDiscardHandler, SelectServerTab, SettingsPanelActive, SettingsPanelKey, SettingsPanelName } from "./settings-shared";
+import { syncGuardLocation, UnsavedNavigationGuard } from "./unsaved-navigation-guard";
 
 function TabLoadingFallback() {
   return <PanelLoading label="불러오고 있어요..." decorative />;
@@ -150,7 +150,11 @@ export function ServerDashboard({
 
     if (isLegacyAlias) {
       params.set("tab", resolved);
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      const nextUrl = `${pathname}?${params.toString()}`;
+      syncGuardLocation(nextUrl);
+      router.replace(nextUrl, { scroll: false });
+    } else {
+      syncGuardLocation(`${pathname}${search ? `?${search}` : ""}`);
     }
   }, [pathname, router, search]);
 
@@ -159,7 +163,9 @@ export function ServerDashboard({
     setVisitedTabs((prev) => (prev.has(nextTab) ? prev : new Set(prev).add(nextTab)));
     const params = new URLSearchParams(search);
     params.set("tab", nextTab);
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    const nextUrl = `${pathname}?${params.toString()}`;
+    syncGuardLocation(nextUrl);
+    router.push(nextUrl, { scroll: false });
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
@@ -186,9 +192,26 @@ export function ServerDashboard({
   };
 
   useEffect(
-    () => registerSettingsDiscardHandler(() => setPanelResets((prev) => ({ ...prev, [tab]: (prev[tab] ?? 0) + 1 }))),
+    () =>
+      registerSettingsDiscardHandler(() => {
+        if (!hasUnsavedActiveSettings()) return;
+        setPanelResets((prev) => ({ ...prev, [tab]: (prev[tab] ?? 0) + 1 }));
+      }),
     [tab],
   );
+
+  const discardDirtyPanels = useCallback(() => {
+    const dirtyPanels = getDirtySaveBarPanelKeys();
+    if (dirtyPanels.size === 0) return;
+    setPanelResets((prev) => {
+      const next = { ...prev };
+      for (const key of dirtyPanels) {
+        const tabKey = key as ServerTabKey;
+        next[tabKey] = (next[tabKey] ?? 0) + 1;
+      }
+      return next;
+    });
+  }, []);
 
   const discardAndLeave = () => {
     if (!pendingNav) return;
@@ -270,7 +293,7 @@ export function ServerDashboard({
   return (
     <FeaturePreviewRegistryProvider value={previewRegistry}>
     <div data-route-fade className="animate-page-in">
-      <UnsavedNavigationGuard />
+      <UnsavedNavigationGuard onDiscardDrafts={discardDirtyPanels} />
       {switcher && <NavbarContextPortal><div className="min-w-0 md:hidden">{switcher}</div></NavbarContextPortal>}
       <NavbarMenuButton label="기능 메뉴 열기" onClick={openMenu} />
       <DockSearchRegistration onOpenMenu={openMenu} menuOpen={menuOpen} />
@@ -312,6 +335,7 @@ export function ServerDashboard({
                 keepMounted
               >
                 <SettingsPanelActive.Provider value={tab === item.key}>
+                <SettingsPanelKey.Provider value={item.key}>
                 <SettingsPanelName.Provider value={navItems.find((nav) => nav.key === item.key)?.label ?? null}>
                 <PanelDescription.Provider value={FEATURE_MAP.get(item.key as FeatureKey)?.description}>
                 <PanelNavIcon.Provider value={navItems.find((nav) => nav.key === item.key)?.icon}>
@@ -325,6 +349,7 @@ export function ServerDashboard({
                 </PanelNavIcon.Provider>
                 </PanelDescription.Provider>
                 </SettingsPanelName.Provider>
+                </SettingsPanelKey.Provider>
                 </SettingsPanelActive.Provider>
               </TabsContent>
             ))}

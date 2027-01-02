@@ -41,7 +41,33 @@ export async function mergeRecordings(tx: Tx, fromId: string, toId: string): Pro
 
 export async function applyTrackIsrc(db: PrismaClient, trackId: string, isrc: string, source: string): Promise<ApplyIsrcResult> {
 	return db.$transaction(async (tx) => {
+		// 봇 recordingLink.ts와 같은 순서(isrc → 키)로 잠가 교착을 막아요.
 		await advisoryLock(tx, `isrc:${isrc}`);
+		const initialTrack = await tx.track.findUnique({ where: { id: trackId }, select: { recordingId: true } });
+		const [initialRec, initialOwner] = await Promise.all([
+			initialTrack?.recordingId
+				? tx.recording.findUnique({ where: { id: initialTrack.recordingId }, select: { id: true, key: true } })
+				: Promise.resolve(null),
+			tx.recording.findUnique({ where: { isrc }, select: { id: true, key: true } })
+		]);
+
+		const keys = [...new Set([initialRec?.key, initialOwner?.key].filter((k): k is string => Boolean(k)))].sort();
+		for (const key of keys) await advisoryLock(tx, key);
+
+		// 키 락을 기다리는 동안 다른 트랜잭션이 레코드를 합쳤을 수 있어 레코드 ID는 다시 읽어요.
+		const [currentTrack, currentOwner] = await Promise.all([
+			tx.track.findUnique({ where: { id: trackId }, select: { recordingId: true } }),
+			tx.recording.findUnique({ where: { isrc }, select: { id: true } })
+		]);
+		const recordingIds = [
+			...new Set(
+				[initialRec?.id, initialOwner?.id, currentTrack?.recordingId ?? null, currentOwner?.id ?? null].filter((id): id is string =>
+					Boolean(id)
+				)
+			)
+		].sort();
+		for (const id of recordingIds) await advisoryLock(tx, `recording:${id}`);
+
 		const now = new Date();
 		const track = await tx.track.update({
 			where: { id: trackId },

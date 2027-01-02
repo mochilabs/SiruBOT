@@ -29,12 +29,13 @@ description: apps/dashboard (Next.js 16 App Router) conventions — SWR/fetcher,
 
 Every route, in order:
 1. Guild gate (`@/lib/api-guards`): `authorizeGuildManage(id)`/`authorizeGuildMember(id)` → `{ ok, token, userId } | { ok: false, status: 401|403|429|502 }`; on failure return `deniedGuildManage(authz)`/`deniedGuildMember(authz)` — never call `auth()`/`canManage()` directly. Manage gate checks guild management permission only (DJ/control is the bot's call); `502` = Discord unreachable, not a disguised 403.
-2. Rate limit: `guardRateLimit(rateKey(name, authz.userId, guildId), RULE)` (`@/lib/rate-limit`), return the 429 response if limited. `WRITE_RATE` 12/min, `READ_RATE` 30/min, `HEAVY_WRITE_RATE` 5/min, `PLAYER_CONTROL_RATE` 40/min, `UPLOAD_RATE` 10/min, `PUBLIC_RATE` 120/min; the guards also count every guild request per user (`GUILD_ACCESS_RATE` 300/min) before calling Discord. Redis sliding window (Lua) + in-memory fallback, fail-open on Redis outage.
-3. Body size: `createGuildApiHandler` caps it at 1 MB (413); uploads and card routes raise it with `maxBodyBytes`. `manage` writes other than DELETE need the bot in the server (409).
-4. Zod v4: `bodySchema.safeParse(await request.json().catch(() => null))` → 400 `{ error }` (Korean). Shared schemas in `@/lib/schemas`; queries via `z.coerce.number().int().min(1)`.
-5. Logic in `try`; `console.error` server-side only; 500 `{ error }` Korean. Never leak stacks.
+2. Rate limit: `guardRateLimit(rateKey(name, authz.userId, guildId), RULE)` (`@/lib/rate-limit`), return the 429 response if limited. `WRITE_RATE` 12/min, `READ_RATE` 30/min, `HEAVY_WRITE_RATE` 5/min, `PLAYER_CONTROL_RATE` 40/min, `UPLOAD_RATE` 10/min, `PUBLIC_RATE` 120/min; the guards also count every guild request per user (`GUILD_ACCESS_RATE` 300/min) before calling Discord. Redis sliding window (Lua); when Redis is unavailable the limit still applies from process memory (per replica), with a rate-limited warning.
+3. Request origin and body type: `createGuildApiHandler` rejects state-changing requests whose `Origin`/`Sec-Fetch-Site` is not this origin (403), and a body that is not JSON (415) — set `bodyType: "multipart"` on routes that read `request.formData()`. Send every JSON body with `Content-Type: application/json`; in tests add the header to `new Request(...)` too.
+4. Body size: `createGuildApiHandler` caps it at 1 MB (413); uploads and card routes raise it with `maxBodyBytes`. `manage` writes other than DELETE need the bot in the server (409).
+5. Zod v4: `bodySchema.safeParse(await request.json().catch(() => null))` → 400 `{ error }` (Korean). Shared schemas in `@/lib/schemas`; queries via `z.coerce.number().int().min(1)`.
+6. Logic in `try`; `console.error` server-side only; 500 `{ error }` Korean. Never leak stacks.
 
-- Mutations use POST/PUT/PATCH/DELETE; GET read-only. Codes: 401 / 403 / 400 / 429 / 502 upstream / 500.
+- Mutations use POST/PUT/PATCH/DELETE; GET read-only. Codes: 401 / 403 / 400 / 413 / 415 / 429 / 502 upstream / 500.
 - Client on 401: `router.push("/api/auth/signin?callbackUrl=...")`; avoid redirect loops (`login/page.tsx`).
 - Admin-only infra routes (`api/data-api/route.ts`, `api/admin/*`): `isDashboardAdmin` from `DASHBOARD_ADMIN_IDS`, **fail-closed** — unset blocks everyone.
 - Refs: `api/servers/[id]/channels/route.ts`, `api/servers/[id]/settings/route.ts`.

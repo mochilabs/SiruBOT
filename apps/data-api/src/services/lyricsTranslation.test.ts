@@ -69,6 +69,24 @@ describe('LyricsTranslator', () => {
 		expect(chatCompletion).not.toHaveBeenCalled();
 	});
 
+	it('replaces a partial caption translation with a fuller caption hint', async () => {
+		const threeLines = { ...lyrics, plainLyrics: 'Hello world\nGoodbye world\nさよなら' };
+		const hash = lyricsSourceHash(collectLyricLines(threeLines));
+		const partial = { lines: { 'Hello world': '안녕 세상' }, model: 'youtube-captions' };
+		const hint = { 'Hello world': '안녕 세상', さよなら: '안녕히' };
+		const upsert = vi.fn(async () => undefined);
+		const translator = new LyricsTranslator(() => ({ lyricsTranslation: { findUnique: vi.fn().mockResolvedValue(partial), upsert } }) as never, {
+			available: true,
+			model: 'm',
+			chatCompletion: vi.fn()
+		});
+
+		expect(await translator.lookup({ ...threeLines, captionTranslation: hint })).toEqual({ status: 'ready', lines: hint });
+		expect(upsert).toHaveBeenCalledWith(
+			expect.objectContaining({ where: { sourceHash: hash }, update: { lines: hint, model: 'youtube-captions' } })
+		);
+	});
+
 	it('does nothing without a key', async () => {
 		const translator = new LyricsTranslator(() => ({}) as never, { available: false, model: 'm', chatCompletion: vi.fn() });
 		expect(await translator.lookup(lyrics)).toEqual({ status: 'none', lines: null });

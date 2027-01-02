@@ -20,7 +20,7 @@ vi.mock("@/lib/data-api/client", () => ({ notifyGuildSettingsChanged: async () =
 import { PATCH } from "./route";
 
 const params = { params: Promise.resolve({ id: "123456789012345678" }) };
-const patch = (body: unknown) => PATCH(new Request("http://localhost/api", { method: "PATCH", body: JSON.stringify(body) }), params);
+const patch = (body: unknown) => PATCH(new Request("http://localhost/api", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), params);
 
 function withImages(config: GreetingConfig, lengths: [number, ...number[]]): GreetingConfig {
 	const uri = (length: number) => `data:image/png;base64,${"A".repeat(length)}`;

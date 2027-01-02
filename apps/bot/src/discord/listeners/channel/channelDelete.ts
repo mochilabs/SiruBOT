@@ -1,6 +1,8 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
 import { Channel } from 'discord.js';
+import type { CustomPlayer } from '../../../features/music/index.ts';
+import { inGuildTheme } from '../../../lib/guildThemeScope.ts';
 import * as guildChannels from '../../../services/guildSettings/channels.ts';
 import * as guildChatPolicy from '../../../services/guildSettings/chatPolicy.ts';
 
@@ -27,6 +29,14 @@ export class ChannelDeleteListener extends Listener {
 			}
 		} catch (error) {
 			this.container.logger.error(`[channelDelete] failed to clear the panel channel ${channel.id}:`, error);
+		}
+
+		const player = this.container.audio?.getPlayer(guildId) as CustomPlayer | undefined;
+		if (!player) return;
+		try {
+			await inGuildTheme(guildId, () => this.container.playerNotifier.relocate(player, channel.id));
+		} catch (error) {
+			this.container.logger.error(`[channelDelete] failed to move playback notices from ${channel.id}:`, error);
 		}
 	}
 }

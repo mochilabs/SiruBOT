@@ -69,6 +69,7 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 		text: (guild) => [
 			`### ${emoji('music_note')} 음악, 재생`,
 			`컨트롤러: ${onOff(guild.enableController)}`,
+			guild.panelChannelId ? `-# 고정 패널 <#${guild.panelChannelId}>에는 이 설정과 관계없이 컨트롤러가 항상 보여요.` : null,
 			`자동재생: ${onOff(guild.related)}`,
 			repeatStatus(guild.repeat),
 			canUsePanelLyrics(guild) ? `고정 패널 실시간 가사: ${onOff(guild.panelLyrics)}` : null
@@ -187,7 +188,7 @@ export function settingsView(guild: Guild, mode: SettingsMode = 'main', ctx: Set
 	if (back) {
 		const button = buildBackButton().setCustomId(settingsId.encode('back'));
 		const last = controls.at(-1);
-		if (last?.[0] instanceof ButtonBuilder) last.push(button);
+		if (last?.[0] instanceof ButtonBuilder && last.length < 5) last.push(button);
 		else controls.push([button]);
 	}
 	const dashboard = mode === 'main' ? dashboardButton(guild.id, 'home', '대시보드 열기') : null;

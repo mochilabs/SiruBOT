@@ -21,7 +21,7 @@ const ATTEMPT_LIMIT = 10;
 const ATTEMPT_WINDOW_SECONDS = 10 * 60;
 const DAY_KEY_TTL_SECONDS = 25 * 60 * 60;
 const FORM_TTL_SECONDS = 24 * 60 * 60;
-const REFUND_TTL_SECONDS = 60 * 60;
+const REFUND_TTL_SECONDS = DAY_KEY_TTL_SECONDS;
 const POLL_MS = 1_000;
 /** 상호작용 토큰이 15분이면 끝나서 그 전에 멈춰요. */
 const WATCH_MS = 13 * 60_000;
@@ -114,13 +114,13 @@ export class VoiceLab implements Stoppable {
 		const { userId, description, language } = input;
 		const { store, client } = this.deps;
 		await store.set(formKey(userId), JSON.stringify({ description, language } satisfies LabForm), FORM_TTL_SECONDS);
-		if ((await store.increment(attemptKey(userId), ATTEMPT_WINDOW_SECONDS)) > ATTEMPT_LIMIT) return { ok: false, problem: 'tooOften' };
 
 		const day = kstDayKey();
 		let reserved = false;
 		try {
 			const problem = await this.findProblem(userId);
 			if (problem) return { ok: false, problem };
+			if ((await store.increment(attemptKey(userId), ATTEMPT_WINDOW_SECONDS)) > ATTEMPT_LIMIT) return { ok: false, problem: 'tooOften' };
 			reserved = true;
 			if ((await store.increment(usageKey(userId, day), DAY_KEY_TTL_SECONDS)) > LAB_DAILY_LIMIT) {
 				await this.refund(userId, day);
@@ -157,8 +157,14 @@ export class VoiceLab implements Stoppable {
 		let failures = 0;
 		while (isMaking(design)) {
 			const state = JSON.stringify([design.status, design.queuePosition, design.candidates]);
-			if (state !== shown) await onChange(design);
-			shown = state;
+			if (state !== shown) {
+				try {
+					await onChange(design);
+					shown = state;
+				} catch (error) {
+					this.deps.logger.warn(`[voice-lab] 진행 화면을 고치지 못했어요 (user ${userId}): ${error}`);
+				}
+			}
 			await sleep(POLL_MS);
 			if (this.stopped || Date.now() > deadline) return { kind: 'stopped' };
 			try {

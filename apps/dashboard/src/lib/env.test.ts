@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  assertProductionSecrets,
   getDashboardAdminIdsRaw,
   getDataApiEnv,
   getDatabaseUrl,
@@ -171,5 +172,50 @@ describe("기타 accessor 기본값·폴백", () => {
 
     setEnv("DISCORD_CLIENT_ID", "cid");
     expect(getDiscordOAuthEnv().clientId).toBe("cid");
+  });
+});
+
+describe("assertProductionSecrets", () => {
+  const STRONG_KEY = "a".repeat(32);
+
+  it("skips validation outside production and during phase-production-build", () => {
+    expect(() => assertProductionSecrets({ NODE_ENV: "development" })).not.toThrow();
+    expect(() =>
+      assertProductionSecrets({ NODE_ENV: "production", NEXT_PHASE: "phase-production-build" }),
+    ).not.toThrow();
+  });
+
+  it("rejects missing, short, or placeholder AUTH_SECRET in production", () => {
+    expect(() => assertProductionSecrets({ NODE_ENV: "production" })).toThrow(/AUTH_SECRET/);
+    expect(() => assertProductionSecrets({ NODE_ENV: "production", AUTH_SECRET: "short" })).toThrow(/AUTH_SECRET/);
+    expect(() => assertProductionSecrets({ NODE_ENV: "production", AUTH_SECRET: "youshallnotpass" })).toThrow(/AUTH_SECRET/);
+  });
+
+  it("rejects weak configured service keys in production", () => {
+    expect(() =>
+      assertProductionSecrets({
+        NODE_ENV: "production",
+        AUTH_SECRET: STRONG_KEY,
+        SHARD_MANAGER_AUTH_KEY: "youshallnotpass",
+      }),
+    ).toThrow(/SHARD_MANAGER_AUTH_KEY/);
+    expect(() =>
+      assertProductionSecrets({
+        NODE_ENV: "production",
+        AUTH_SECRET: STRONG_KEY,
+        DATA_API_AUTH_KEY: "too-short",
+      }),
+    ).toThrow(/DATA_API_AUTH_KEY/);
+  });
+
+  it("accepts strong AUTH_SECRET and strong optional service keys in production", () => {
+    expect(() =>
+      assertProductionSecrets({
+        NODE_ENV: "production",
+        AUTH_SECRET: STRONG_KEY,
+        DATA_API_AUTH_KEY: "b".repeat(32),
+        STORAGE_AUTH_KEY: "c".repeat(32),
+      }),
+    ).not.toThrow();
   });
 });

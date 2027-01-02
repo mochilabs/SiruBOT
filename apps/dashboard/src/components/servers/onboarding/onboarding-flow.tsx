@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { type OnboardingIntentId, sanitizeIntents } from "@sirubot/utils/onboarding";
 import { ArrowLeft } from "lucide-react";
 
+import { ErrorPanel } from "@/components/error-panel";
 import { type SlideDirection,SlideSwap } from "@/components/motion/primitives";
 import { NavbarContextPortal } from "@/components/navbar/navbar-slots";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -108,9 +109,28 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 	const dotIndex = stage.kind === "wait" ? 0 : stage.kind === "intents" ? 1 : stage.kind === "setup" ? 2 + stage.index : dotCount - 1;
 
 	const renderStage = () => {
-		if (stage.kind === "wait") return <BotWaitStep expired={waitExpired} onRetry={() => setWaitExpired(false)} />;
+		if (stage.kind === "wait") {
+			return (
+				<BotWaitStep
+					expired={waitExpired}
+					onRetry={() => {
+						setWaitExpired(false);
+						onboarding.reload();
+					}}
+				/>
+			);
+		}
 		if (stage.kind === "intents") return <IntentStep selected={selected} onToggle={toggle} />;
 		if (!summary.data) {
+			if (summary.error) {
+				return (
+					<ErrorPanel
+						title="서버 정보를 불러오지 못했어요."
+						message={summary.error.message}
+						onRetry={summary.reload}
+					/>
+				);
+			}
 			return (
 				<div role="status" aria-label="불러오고 있어요" className="flex flex-col gap-3">
 					<Skeleton className="h-8 w-48 self-center" />
@@ -151,9 +171,7 @@ export function OnboardingFlow({ guildId, initialFor, switcher }: OnboardingFlow
 			const next = () => nextAfterSetup(stage.index);
 			return (
 				<>
-					<Button variant="ghost" onClick={next} className="pointer-coarse:min-h-11">
-						건너뛰기
-					</Button>
+					<span />
 					<Button variant="cta" onClick={next} className="min-w-24 pointer-coarse:min-h-11">
 						{stage.index + 1 >= selected.length ? "마치기" : "다음"}
 					</Button>

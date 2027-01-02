@@ -50,10 +50,11 @@ async function buildLegacyItems(links: EmbedFixLink[]): Promise<EmbedFixResolved
 	const swapLinks = links.filter((link): link is EmbedFixSwapLink => link.site !== 'booth');
 	if (swapLinks.length > 0) items.push({ kind: 'links', urls: swapLinks.map((link) => link.fixed) });
 
-	const boothLink = links.find((link): link is EmbedFixBoothLink => link.site === 'booth');
-	if (boothLink) {
-		const meta = await fetchBoothOg(boothLink.original);
-		if (meta) {
+	const boothLinks = links.filter((link): link is EmbedFixBoothLink => link.site === 'booth');
+	if (boothLinks.length > 0) {
+		const metas = await Promise.all(boothLinks.map((link) => fetchBoothOg(link.original)));
+		for (const meta of metas) {
+			if (!meta) continue;
 			items.push({
 				kind: 'card',
 				result: {

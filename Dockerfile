@@ -187,10 +187,9 @@ USER sirubot
 HEALTHCHECK --interval=30s --timeout=10s --start-period=180s --retries=3 \
 	CMD ["node", "-e", "require('http').get('http://127.0.0.1:'+(Number(process.env.HEALTH_PORT)||8080)+'/',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
 
-# 스키마 변경이 있어도 기동 시점에 자동 반영 (수동 migrate 누락 방지)
-# beta 브랜치에서는 마이그레이션 파일이 누락된 스키마 변경도 db push로 자동 동기화한다.
+# 마이그레이션으로 실린 스키마 변경을 기동 시점에 적용해요 (수동 migrate 누락 방지). 마이그레이션 없는 변경은 CI의 schema-drift가 막아요.
 # PID 1은 yarn이 아니라 node여야 해요. 이미지에 든 yarn 1.x는 SIGTERM을 받으면 바로 종료해서, 봇이 샤드를 반납하지 못하고 SIGKILL돼요.
-CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy --config packages/prisma/prisma.config.ts && if [ \"$GIT_BRANCH\" = \"beta\" ]; then node_modules/.bin/prisma db push --accept-data-loss --config packages/prisma/prisma.config.ts; fi && exec node --enable-source-maps dist/index.js"]
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy --config packages/prisma/prisma.config.ts && exec node --enable-source-maps dist/index.js"]
 
 # ====================
 # Dashboard Production

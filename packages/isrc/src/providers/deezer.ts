@@ -40,7 +40,7 @@ export function createDeezerProvider(options: DeezerProviderOptions = {}): IsrcP
 			const url = new URL(`${BASE}/search`);
 			url.searchParams.set('q', `${terms.artist} ${terms.title}`);
 			url.searchParams.set('limit', '10');
-			const body = await limiter.schedule(() => getJson(NAME, url, searchSchema, ctx));
+			const body = await limiter.schedule(() => getJson(NAME, url, searchSchema, ctx), ctx.signal);
 			if (body.error)
 				throw new IsrcProviderError(NAME, `API error ${body.error.code ?? '?'}: ${body.error.message ?? body.error.type ?? 'unknown'}`);
 			return (body.data ?? []).flatMap((hit) =>

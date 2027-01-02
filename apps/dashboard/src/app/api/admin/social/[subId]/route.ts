@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { socialMessageTemplateSchema, socialWebhookNameSchema } from "@sirubot/utils/social";
 import { z } from "zod";
 
 import { createGuildApiHandler } from "@/lib/api-handler";
@@ -12,8 +13,8 @@ const uuidSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 const adminSocialPatchSchema = z.object({
 	status: z.enum(["active", "failed", "disabled"]).optional(),
 	sourceName: z.string().trim().min(1).max(120).optional(),
-	messageTemplate: z.string().trim().min(1).max(1000).nullable().optional(),
-	webhookName: z.string().trim().min(1).max(80).nullable().optional(),
+	messageTemplate: socialMessageTemplateSchema.nullable().optional(),
+	webhookName: socialWebhookNameSchema.nullable().optional(),
 	showThumbnail: z.boolean().optional(),
 });
 

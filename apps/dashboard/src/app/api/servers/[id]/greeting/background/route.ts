@@ -5,6 +5,7 @@ import { GREETING_UPLOAD_BODY_BYTES, handleGreetingImageUpload } from "@/lib/gre
 export const POST = createGuildApiHandler({
 	role: "manage",
 	rate: null,
+	bodyType: "multipart",
 	maxBodyBytes: GREETING_UPLOAD_BODY_BYTES,
 	handler: ({ guildId, request, authz }) =>
 		handleGreetingImageUpload(request, authz, guildId, {

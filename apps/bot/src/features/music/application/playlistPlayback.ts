@@ -1,8 +1,10 @@
 import type { LavalinkManager, Player, Track } from 'lavalink-client';
 import { emoji } from '@sirubot/utils';
 import { AppError, type ErrorKind } from '../../../lib/appError.ts';
+import type { Stoppable } from '../../../lib/lifecycle.ts';
 import { MUSIC_ACCESS_MESSAGES } from './access.ts';
 import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
+import { assertSafeMusicUrlTargets } from './queryGuard.ts';
 import { lookupSource } from './source.ts';
 import type { AudioService } from './audioService.ts';
 
@@ -35,20 +37,43 @@ const SEARCH_BATCH_SIZE = 5;
 /** 웹 재생은 첫 묶음만 기다리고 나머지는 봇이 뒤에서 이어 붙여요. */
 const FIRST_BATCH_SIZE = SEARCH_BATCH_SIZE;
 const LOAD_TIMEOUT_MS = 10 * 60_000;
+const RESTARTING_MESSAGE = '시루를 다시 시작하는 중이에요. 잠시 후 다시 시도해 주세요.';
+
+interface LoadControl {
+	stopped: boolean;
+	inFlight: Set<Promise<unknown>>;
+}
+
+async function track<T>(control: LoadControl, task: Promise<T>): Promise<T> {
+	control.inFlight.add(task);
+	try {
+		return await task;
+	} finally {
+		control.inFlight.delete(task);
+	}
+}
 
 type SearchNode = {
+	connected?: boolean;
 	search: (query: { query: string; source: ReturnType<typeof lookupSource> }, requester: unknown) => Promise<{ tracks: Track[] }>;
 };
 
 export function createPlaylistPlayback(deps: PlaylistPlaybackDeps) {
 	const loading = new Set<string>();
+	const control: LoadControl = { stopped: false, inFlight: new Set() };
 	return {
+		name: '플레이리스트 이어 붙이기',
 		playSavedTracks: async (context: PlaylistPlaybackContext, tracks: SavedTrack[]) =>
-			(await playSavedTracks(deps, context, tracks, { loading, progressive: false })).message,
+			(await playSavedTracks(deps, context, tracks, { loading, progressive: false, control })).message,
 		playSavedTracksProgressive: (context: PlaylistPlaybackContext, tracks: SavedTrack[]) =>
-			playSavedTracks(deps, context, tracks, { loading, progressive: true }),
-		isLoading: (guildId: string) => loading.has(guildId)
-	};
+			playSavedTracks(deps, context, tracks, { loading, progressive: true, control }),
+		isLoading: (guildId: string) => loading.has(guildId),
+		stop: async () => {
+			control.stopped = true;
+			loading.clear();
+			await Promise.allSettled([...control.inFlight]);
+		}
+	} satisfies Stoppable & Record<string, unknown>;
 }
 
 async function resolveTracks(node: SearchNode, tracks: SavedTrack[], user: unknown): Promise<{ resolved: Track[]; failed: string[] }> {
@@ -57,7 +82,10 @@ async function resolveTracks(node: SearchNode, tracks: SavedTrack[], user: unkno
 	for (let start = 0; start < tracks.length; start += SEARCH_BATCH_SIZE) {
 		const batch = tracks.slice(start, start + SEARCH_BATCH_SIZE);
 		const results = await Promise.allSettled(
-			batch.map(({ track }) => node.search({ query: track.url, source: lookupSource(track.source) }, user))
+			batch.map(async ({ track }) => {
+				await assertSafeMusicUrlTargets(track.url);
+				return node.search({ query: track.url, source: lookupSource(track.source) }, user);
+			})
 		);
 		for (const [index, result] of results.entries()) {
 			const track = result.status === 'fulfilled' ? result.value.tracks[0] : undefined;
@@ -72,7 +100,7 @@ async function playSavedTracks(
 	deps: PlaylistPlaybackDeps,
 	context: PlaylistPlaybackContext,
 	tracks: SavedTrack[],
-	{ loading, progressive }: { loading: Set<string>; progressive: boolean }
+	{ loading, progressive, control }: { loading: Set<string>; progressive: boolean; control: LoadControl }
 ): Promise<SavedTracksOutcome> {
 	const deny = (kind: ErrorKind, message: string): never => {
 		throw new AppError(kind, message, { ephemeral: true });
@@ -102,10 +130,17 @@ async function playSavedTracks(
 				`${head.length}곡${tracks.length > head.length ? '(첫 묶음)' : ''}을 모두 불러오지 못했어요. 대기열에는 아무 곡도 추가하지 않았어요. 잠시 후 다시 시도해 주세요.`
 			);
 		if (checkVoice() !== voiceChannelId) return deny('conflict', '음성 채널이 바뀌었어요. 현재 채널에서 다시 실행해 주세요.');
-		const player = await deps.audioService.getOrCreatePlayer(context.guildId, voiceChannelId, context.channelId);
-		await deps.audioService.connectPlayer(player);
-		if (checkVoice() !== voiceChannelId) return deny('conflict', '음성 채널이 바뀌었어요. 현재 채널에서 다시 실행해 주세요.');
-		await deps.audioService.enqueueTrack(player, resolved);
+		if (control.stopped) return deny('unavailable', RESTARTING_MESSAGE);
+		const player = await track(
+			control,
+			(async () => {
+				const created = await deps.audioService.getOrCreatePlayer(context.guildId, voiceChannelId, context.channelId);
+				await deps.audioService.connectPlayer(created);
+				if (checkVoice() !== voiceChannelId) return deny('conflict', '음성 채널이 바뀌었어요. 현재 채널에서 다시 실행해 주세요.');
+				await deps.audioService.enqueueTrack(created, resolved);
+				return created;
+			})()
+		);
 		const summary = `**${head.length}곡 중 ${resolved.length}곡**을 대기열에 추가했어요.${
 			tracks.length > head.length ? `\n나머지 ${tracks.length - head.length}곡은 이어서 추가할게요.` : ''
 		}${
@@ -123,6 +158,7 @@ async function playSavedTracks(
 				void loadRemaining(
 					deps,
 					loading,
+					control,
 					{ guildId: context.guildId, voiceChannelId, player, user: context.user, node },
 					tracks.slice(head.length)
 				);
@@ -130,7 +166,7 @@ async function playSavedTracks(
 			return { message, queued: resolved.length, total: tracks.length - failed.length };
 		};
 		try {
-			await deps.audioService.ensurePlayback(player);
+			await track(control, deps.audioService.ensurePlayback(player));
 		} catch {
 			return outcome(`${summary}\n재생을 시작하지 못했어요. 곡은 대기열에 있으니 플레이어의 재생 버튼을 눌러 주세요.`, false);
 		}
@@ -148,10 +184,23 @@ interface LoadSession {
 	node: SearchNode;
 }
 
-async function loadRemaining(deps: PlaylistPlaybackDeps, loading: Set<string>, session: LoadSession, rest: SavedTrack[]): Promise<void> {
-	const { guildId, voiceChannelId, player, user, node } = session;
+function pickSearchNode(deps: PlaylistPlaybackDeps, preferred: SearchNode): SearchNode | undefined {
+	if (preferred.connected !== false) return preferred;
+	return deps.getAudio().nodeManager.leastUsedNodes('players')[0];
+}
+
+async function loadRemaining(
+	deps: PlaylistPlaybackDeps,
+	loading: Set<string>,
+	control: LoadControl,
+	session: LoadSession,
+	rest: SavedTrack[]
+): Promise<void> {
+	const { guildId, voiceChannelId, player, user } = session;
+	let currentNode: SearchNode = session.node;
 	const deadline = Date.now() + LOAD_TIMEOUT_MS;
 	const active = () =>
+		!control.stopped &&
 		Date.now() < deadline &&
 		deps.getAudio().getPlayer(guildId) === player &&
 		player.voiceChannelId === voiceChannelId &&
@@ -161,10 +210,13 @@ async function loadRemaining(deps: PlaylistPlaybackDeps, loading: Set<string>, s
 	try {
 		for (let start = 0; start < rest.length; start += SEARCH_BATCH_SIZE) {
 			if (!active()) return;
-			const { resolved, failed } = await resolveTracks(node, rest.slice(start, start + SEARCH_BATCH_SIZE), user);
+			const nextNode = pickSearchNode(deps, currentNode);
+			if (!nextNode) return;
+			currentNode = nextNode;
+			const { resolved, failed } = await resolveTracks(currentNode, rest.slice(start, start + SEARCH_BATCH_SIZE), user);
 			skipped += failed.length;
 			if (!active()) return;
-			if (resolved.length) await deps.audioService.enqueueTrack(player, resolved);
+			if (resolved.length) await track(control, deps.audioService.enqueueTrack(player, resolved));
 		}
 	} catch (error) {
 		deps.logger?.warn(`플레이리스트 이어 붙이기 중단 (guild ${guildId}): ${error instanceof Error ? error.message : String(error)}`);

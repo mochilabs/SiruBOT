@@ -34,7 +34,35 @@ describe('GET /:bucket/*', () => {
 		expect(res.headers['x-content-type-options']).toBe('nosniff');
 		expect(res.headers['content-disposition']).toBe('inline');
 		expect(res.headers['cache-control']).toBe('public, max-age=86400');
+		expect(typeof res.headers['etag']).toBe('string');
+		expect(String(res.headers['etag'])).toMatch(/^"[0-9a-f]{32}"$/);
 		expect(res.rawPayload.length).toBe(PNG.length);
+	});
+
+	it('If-None-Match가 ETag와 일치하면 304를 돌려줘요', async () => {
+		await store.put('guild-assets', 'g1/a.png', PNG, 'image/png');
+		const first = await fastify.inject({ method: 'GET', url: '/guild-assets/g1/a.png' });
+		const etag = String(first.headers['etag']);
+
+		for (const header of [etag, `W/${etag}`, `"other", ${etag}`, '*', etag.slice(1, -1)]) {
+			const res = await fastify.inject({ method: 'GET', url: '/guild-assets/g1/a.png', headers: { 'if-none-match': header } });
+			expect(res.statusCode).toBe(304);
+			expect(res.headers['etag']).toBe(etag);
+			expect(res.rawPayload.length).toBe(0);
+		}
+
+		const mismatch = await fastify.inject({ method: 'GET', url: '/guild-assets/g1/a.png', headers: { 'if-none-match': '"deadbeef"' } });
+		expect(mismatch.statusCode).toBe(200);
+		expect(mismatch.rawPayload.length).toBe(PNG.length);
+	});
+
+	it('폴더, 파일 아래 경로, 너무 긴 이름도 404예요', async () => {
+		await store.put('guild-assets', 'g1/a.png', PNG, 'image/png');
+		for (const key of ['g1', 'g1/a.png/b.png', `g1/${'a'.repeat(300)}.png`]) {
+			const res = await fastify.inject({ method: 'GET', url: `/guild-assets/${key}` });
+			expect(res.statusCode, key).toBe(404);
+		}
+		expect(await store.head('guild-assets', 'g1')).toBeNull();
 	});
 
 	it('없으면 404 JSON을 줘요', async () => {

@@ -12,6 +12,7 @@ export interface AiToolRegistry {
 	getStatus(name: string, rawArguments?: string): string;
 	getEffect(name: string): AiToolEffect | undefined;
 	returnsExternalContent(name: string): boolean;
+	isHighImpact(name: string, rawArguments: string): boolean;
 	needsConfirm(name: string, rawArguments: string, turn: ToolTurnState): boolean;
 	describeCall(name: string, rawArguments: string): string;
 	execute(name: string, rawArguments: string, ctx: AiToolContext): Promise<string>;

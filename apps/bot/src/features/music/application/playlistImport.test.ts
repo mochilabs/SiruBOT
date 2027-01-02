@@ -4,6 +4,8 @@ import { AudioService } from './audioService.ts';
 import { createPlaylistImport, uniquePlaylistName, type LoadedPlaylist } from './playlistImport.ts';
 import { createPlaylistPlayback } from './playlistPlayback.ts';
 
+vi.mock('node:dns/promises', () => ({ lookup: async () => [{ address: '93.184.216.34' }] }));
+
 const YOUTUBE = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&index=2';
 const YOUTUBE_CLEAN = 'https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf';
 const SPOTIFY_ID = '37i9dQZF1DXcBWIGoYBM5M';
@@ -109,6 +111,39 @@ const service = () => createPlaylistImport({ db: fake.db, loadPlaylist });
 beforeEach(() => {
 	fake = fakeDb();
 	loadPlaylist.mockReset().mockResolvedValue(loaded(['c', 'a', 'b']));
+});
+
+describe('플레이리스트 가져오기 종료 처리', () => {
+	it('stop() 뒤의 요청은 받지 않고, 불러오는 중이던 목록은 저장하지 않아요', async () => {
+		const importer = service();
+		let release!: () => void;
+		loadPlaylist.mockImplementation(() => new Promise<LoadedPlaylist>((resolve) => (release = () => resolve(loaded(['a'])))));
+		const running = importer.importLink({ userId: '1', link: YOUTUBE });
+		await vi.waitFor(() => expect(loadPlaylist).toHaveBeenCalled());
+		await importer.stop();
+		release();
+		await expect(running).rejects.toThrow('다시 시작');
+		await expect(importer.importLink({ userId: '2', link: YOUTUBE })).rejects.toThrow('다시 시작');
+		expect(fake.store.playlists).toHaveLength(0);
+	});
+
+	it('stop()은 저장 중인 가져오기가 끝날 때까지 기다려요', async () => {
+		const importer = service();
+		let release!: () => void;
+		(fake.db as { user: { upsert: ReturnType<typeof vi.fn> } }).user.upsert.mockImplementation(
+			() => new Promise((resolve) => (release = () => resolve({})))
+		);
+		const running = importer.importLink({ userId: '1', link: YOUTUBE });
+		await vi.waitFor(() => expect(release).toBeDefined());
+		let stopped = false;
+		const stopping = importer.stop().then(() => (stopped = true));
+		await new Promise((resolve) => setImmediate(resolve));
+		expect(stopped).toBe(false);
+		release();
+		await stopping;
+		expect((await running).added).toBe(3);
+		expect(fake.store.playlists).toHaveLength(1);
+	});
 });
 
 describe('플레이리스트 가져오기', () => {

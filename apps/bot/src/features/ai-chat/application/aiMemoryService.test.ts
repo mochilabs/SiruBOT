@@ -8,7 +8,8 @@ const { findUnique, upsert, updateMany, userFindUnique, userUpdateMany } = vi.ho
 	userFindUnique: vi.fn(),
 	userUpdateMany: vi.fn()
 }));
-const tx = { userMemory: { findUnique, upsert, updateMany }, $queryRaw: vi.fn(async () => []) };
+const executeRaw = vi.fn(async () => 0);
+const tx = { userMemory: { findUnique, upsert, updateMany }, $queryRaw: vi.fn(async () => []), $executeRaw: executeRaw };
 const db = {
 	userMemory: { findUnique, upsert, updateMany },
 	user: { findUnique: userFindUnique, createMany: vi.fn(), updateMany: userUpdateMany, upsert: vi.fn() },
@@ -215,6 +216,74 @@ describe('AiMemoryService 삭제와 턴 저장', () => {
 		await new AiMemoryService({ db, logger }).forgetAll('user');
 		expect(updateMany).toHaveBeenCalledTimes(1);
 		expect(upsert).not.toHaveBeenCalled();
+	});
+
+	it('mutate는 신규 사용자 동시 저장도 advisory lock으로 직렬화한다', async () => {
+		executeRaw.mockClear();
+		let stored: { userId: string; longTerm: unknown; shortTerm: unknown; shortTermSummary: string | null } | null = null;
+		let lockChain = Promise.resolve();
+		let releaseCurrent: (() => void) | undefined;
+		const userMemoryRepo = {
+			findUnique: vi.fn(async () => (stored ? { ...stored } : null)),
+			upsert: vi.fn(async ({ update }: { update: Record<string, unknown> }) => {
+				stored = {
+					userId: 'new-user',
+					longTerm: update.longTerm ?? stored?.longTerm ?? null,
+					shortTerm: update.shortTerm ?? stored?.shortTerm ?? [],
+					shortTermSummary: (update.shortTermSummary as string | null | undefined) ?? stored?.shortTermSummary ?? null
+				};
+				return stored;
+			}),
+			updateMany
+		};
+		const lockedDb = {
+			userMemory: userMemoryRepo,
+			user: { findUnique: userFindUnique, createMany: vi.fn(), updateMany: userUpdateMany, upsert: vi.fn() },
+			$transaction: async (fn: (client: typeof tx) => unknown) => {
+				const prev = lockChain;
+				let release!: () => void;
+				lockChain = new Promise<void>((resolve) => {
+					release = resolve;
+				});
+				await prev;
+				releaseCurrent = release;
+				try {
+					return await fn({
+						userMemory: userMemoryRepo,
+						$queryRaw: tx.$queryRaw,
+						$executeRaw: executeRaw
+					} as unknown as typeof tx);
+				} finally {
+					releaseCurrent();
+				}
+			}
+		} as never;
+
+		const service = new AiMemoryService({ db: lockedDb, logger });
+		await Promise.all([service.saveFact('new-user', 'facts', '서울 거주'), service.saveFact('new-user', 'facts', '고양이 집사')]);
+		expect(executeRaw).toHaveBeenCalledTimes(2);
+		const entries = await service.listEntries('new-user');
+		expect(entries.map((entry) => entry.text)).toEqual(['서울 거주', '고양이 집사']);
+	});
+
+	it('mutate는 advisory lock 뒤에 행 lock을 걸어 data-api 정리 쓰기와 배타적이에요', async () => {
+		const order: string[] = [];
+		executeRaw.mockClear();
+		executeRaw.mockImplementationOnce(async () => (order.push('advisory'), 0));
+		const rowLock = tx.$queryRaw as ReturnType<typeof vi.fn>;
+		rowLock.mockClear();
+		rowLock.mockImplementationOnce(async (...args: unknown[]) => {
+			order.push('row-lock');
+			const [query, userId] = args as [TemplateStringsArray, string];
+			expect(query.join('')).toContain('FOR UPDATE');
+			expect(userId).toBe('user');
+			return [];
+		});
+		findUnique.mockResolvedValue(null);
+		await new AiMemoryService({ db, logger }).saveFact('user', 'facts', '부산 거주');
+		expect(order).toEqual(['advisory', 'row-lock']);
+		expect(executeRaw).toHaveBeenCalledTimes(1);
+		expect(rowLock).toHaveBeenCalledTimes(1);
 	});
 
 	it('복호하지 못한 기억은 덮어쓰지 않고 오류를 남긴다', async () => {

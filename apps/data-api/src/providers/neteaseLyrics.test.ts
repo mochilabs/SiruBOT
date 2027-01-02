@@ -31,6 +31,18 @@ describe('fetchNeteaseLyricsForTrack', () => {
 		expect(result!.syncedLyrics).toContain('[00:04.073]Woo woo woo woo ooh');
 	});
 
+	it('타임스탬프가 없는 가사는 제목 줄을 빼고 평문으로 돌려줘요', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockResolvedValueOnce(json({ result: { songs: [song(2, 'Ditto', 'NewJeans', 185572)] } }))
+				.mockResolvedValueOnce(json({ lrc: { lyric: 'Ditto - NewJeans (뉴진스)\n\nWoo woo woo\nSay hello' } }))
+		);
+		const result = await fetchNeteaseLyricsForTrack(wanted);
+		expect(result).toMatchObject({ syncedLyrics: null, plainLyrics: 'Woo woo woo\nSay hello' });
+	});
+
 	it('prefers the duration-matching candidate over same-track remixes', async () => {
 		vi.stubGlobal(
 			'fetch',

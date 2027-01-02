@@ -8,6 +8,8 @@ import { useNavGroupsStore } from "@/store/use-nav-groups-store";
 
 import { FeaturePageHeader } from "./feature-page-header";
 import { ServerDashboard } from "./server-dashboard";
+import { hasUnsavedSettings,SaveBar } from "./settings-shared";
+import { requestGuardedNavigate } from "./unsaved-navigation-guard";
 
 const nav = vi.hoisted(() => {
 	const replace = vi.fn();
@@ -24,6 +26,8 @@ const summaryMocks = vi.hoisted(() => ({
 	reload: vi.fn(),
 	lastEnabled: false,
 }));
+
+const musicFixture = vi.hoisted(() => ({ mounts: 0, dirty: false }));
 
 vi.mock("next/navigation", () => ({
 	useRouter: () => nav.router,
@@ -46,7 +50,15 @@ vi.mock("next/dynamic", () => ({
 		}
 		if (source.includes("music-settings")) {
 			return function MockMusicSettings() {
-				return <FeaturePageHeader title="음악 재생" />;
+				musicFixture.mounts += 1;
+				return (
+					<div>
+						<FeaturePageHeader title="음악 재생" />
+						{musicFixture.dirty && (
+							<SaveBar dirty={musicFixture.mounts <= 1} saving={false} active onSave={() => Promise.resolve(true)} />
+						)}
+					</div>
+				);
 			};
 		}
 		return function MockTab() {
@@ -86,10 +98,6 @@ vi.mock("./feature-list", () => ({
 	),
 }));
 
-vi.mock("./unsaved-navigation-guard", () => ({
-	UnsavedNavigationGuard: () => null,
-}));
-
 vi.mock("@/components/primitives/sidebar-indicator", () => ({
 	SidebarIndicatorOverlay: () => null,
 	useSidebarIndicator: () => ({ ready: false, top: 0, height: 0 }),
@@ -108,6 +116,8 @@ beforeEach(() => {
 	nav.push.mockReset();
 	summaryMocks.reload.mockReset();
 	summaryMocks.lastEnabled = false;
+	musicFixture.mounts = 0;
+	musicFixture.dirty = false;
 	useNavGroupsStore.setState({ openGroups: [] });
 	host = document.createElement("div");
 	document.body.append(host);
@@ -147,6 +157,7 @@ describe("ServerDashboard", () => {
 
 		expect(itemFor("음악 재생")?.getAttribute("aria-current")).toBe("true");
 		expect(itemFor("티켓")?.getAttribute("aria-current")).toBeNull();
+		expect(nav.push).toHaveBeenCalledWith("/servers/guild-1?tab=music", { scroll: false });
 	});
 
 	it("옛 별칭 탭(?tab=greeting)으로 들어오면 새 키(?tab=welcome)로 router.replace 해요", async () => {
@@ -192,5 +203,24 @@ describe("ServerDashboard", () => {
 		await render(<ServerDashboard guildId="guild-1" manageable guildName="테스트 서버" />);
 
 		expect(useDockSearch.getState().active).toBe(true);
+	});
+
+	it("같은 페이지(?tab=) 이동을 '저장하지 않고 이동'으로 나가면 더러운 탭의 초안이 패널 리셋으로 없어져요", async () => {
+		nav.search = "tab=music";
+		musicFixture.dirty = true;
+		window.history.replaceState(null, "", "/servers/guild-1?tab=music");
+		await render(<ServerDashboard guildId="guild-1" manageable guildName="테스트 서버" />);
+
+		expect(musicFixture.mounts).toBe(1);
+		expect(hasUnsavedSettings()).toBe(true);
+
+		await act(async () => requestGuardedNavigate("/servers/guild-1?tab=channels"));
+		expect(document.body.textContent).toContain("저장하지 않은 변경 사항");
+
+		const discard = [...document.querySelectorAll("button")].find((button) => button.textContent === "저장하지 않고 이동")!;
+		await act(async () => discard.click());
+		expect(nav.push).toHaveBeenCalledWith("/servers/guild-1?tab=channels");
+		expect(musicFixture.mounts).toBe(2);
+		expect(hasUnsavedSettings()).toBe(false);
 	});
 });

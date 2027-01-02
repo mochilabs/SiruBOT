@@ -158,6 +158,13 @@ export class ShardClient {
 
 			this.ws.removeAllListeners();
 
+			this.ws.onClose((code, reason) => {
+				settle(() => {
+					this.ws.removeAllListeners();
+					reject(new Error(`WebSocket closed before IDENTIFY_ACK: ${code} ${reason}`));
+				});
+			});
+
 			this.ws.on(WsOp.HELLO, (msg) => {
 				if (settled) return;
 				const hello = msg.payload;
@@ -193,6 +200,7 @@ export class ShardClient {
 
 				if (ack.shardIds.length === 0) {
 					settle(() => {
+						this.ws.removeAllListeners();
 						if (ack.reason && ack.reason !== 'no_shards') reject(new ShardIdentifyRejectedError(ack.reason));
 						else reject(new NoShardsAvailableError());
 					});

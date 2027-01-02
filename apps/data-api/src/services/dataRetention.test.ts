@@ -14,8 +14,9 @@ function makeDb(overrides: { lifecycle?: { guildId: string }[] } = {}) {
 		channelChatHistory: { deleteMany: deleteMany() },
 		ttsUserSetting: { deleteMany: deleteMany() },
 		ttsPronunciation: { deleteMany: deleteMany() },
-		scheduledJob: { deleteMany: deleteMany() },
+		scheduledJob: { findMany: vi.fn(async () => [] as { id: string }[]), deleteMany: deleteMany() },
 		socialSubscription: { deleteMany: deleteMany() },
+		socialEventLog: { findMany: vi.fn(async () => [] as { id: string }[]), deleteMany: deleteMany() },
 		securityIncident: { deleteMany: deleteMany() },
 		verifySession: { deleteMany: deleteMany() },
 		guildLifecycle: {
@@ -51,6 +52,27 @@ describe('purgeGuildData', () => {
 		expect(result).toEqual({ storageObjects: 2, socialViaNotifier: true });
 	});
 
+	it('스토리지 파일이 많아도 동시에 5개까지만 지워요', async () => {
+		const db = makeDb();
+		db.guildAsset.findMany.mockResolvedValue(Array.from({ length: 12 }, (_, i) => ({ bucket: 'guild-assets', key: `${GUILD}/${i}.png` })));
+		let active = 0;
+		let peak = 0;
+		const deps = makeDeps({
+			deleteStorageObject: vi.fn(async () => {
+				active++;
+				peak = Math.max(peak, active);
+				await new Promise((resolve) => setTimeout(resolve, 1));
+				active--;
+			})
+		});
+
+		const result = await purgeGuildData(db as unknown as RetentionDb, GUILD, deps);
+
+		expect(deps.deleteStorageObject).toHaveBeenCalledTimes(13);
+		expect(peak).toBeLessThanOrEqual(5);
+		expect(result.storageObjects).toBe(13);
+	});
+
 	it('스토리지 삭제가 실패하면 DB를 건드리지 않아 다음에 다시 시도할 수 있어요', async () => {
 		const db = makeDb();
 		const deps = makeDeps({ deleteStorageObject: vi.fn(async () => Promise.reject(new Error('storage down'))) });
@@ -68,7 +90,50 @@ describe('runDataRetention', () => {
 		const cutoff = new Date(NOW.getTime() - 30 * 24 * 60 * 60 * 1000);
 		expect(db.guildLifecycle.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { leftAt: { lt: cutoff }, dataPurgedAt: null } }));
 		expect(db.guildLifecycle.updateMany).toHaveBeenCalledWith({ where: { guildId: GUILD, leftAt: { lt: cutoff } }, data: { dataPurgedAt: NOW } });
-		expect(result).toEqual({ purgedGuilds: 1, failedGuilds: 0, chatHistoryRows: 1, securityIncidents: 1 });
+		expect(result).toEqual({
+			purgedGuilds: 1,
+			failedGuilds: 0,
+			chatHistoryRows: 1,
+			securityIncidents: 1,
+			socialEventLogs: 0,
+			scheduledJobs: 0
+		});
+	});
+
+	it('30일이 지난 소셜 이벤트 로그를 5,000건 단위로 나눠서 id로 지워요', async () => {
+		const db = makeDb();
+		const batch = (start: number, size: number) => Array.from({ length: size }, (_, i) => ({ id: `log-${start + i}` }));
+		db.socialEventLog.findMany.mockResolvedValueOnce(batch(0, 5_000)).mockResolvedValueOnce(batch(5_000, 12));
+		db.socialEventLog.deleteMany.mockImplementation(async (args) => ({
+			count: (args as { where: { id: { in: string[] } } }).where.id.in.length
+		}));
+
+		const result = await runDataRetention(db as unknown as RetentionDb, makeDeps(), NOW);
+
+		expect(db.socialEventLog.findMany).toHaveBeenNthCalledWith(1, {
+			where: { deliveredAt: { lt: new Date(NOW.getTime() - 30 * 24 * 60 * 60 * 1000) } },
+			orderBy: { id: 'asc' },
+			select: { id: true },
+			take: 5_000
+		});
+		expect(db.socialEventLog.deleteMany).toHaveBeenCalledTimes(2);
+		expect(db.socialEventLog.deleteMany).toHaveBeenLastCalledWith({ where: { id: { in: batch(5_000, 12).map((row) => row.id) } } });
+		expect(db.socialEventLog.findMany).toHaveBeenCalledTimes(2);
+		expect(result.socialEventLogs).toBe(5_012);
+	});
+
+	it('끝난 예약 작업 중 30일이 지난 것만 지워요', async () => {
+		const db = makeDb();
+		db.scheduledJob.findMany.mockResolvedValueOnce([{ id: 'job-1' }]);
+		await runDataRetention(db as unknown as RetentionDb, makeDeps(), NOW);
+
+		expect(db.scheduledJob.findMany).toHaveBeenCalledWith({
+			where: { status: { in: ['done', 'failed'] }, updatedAt: { lt: new Date(NOW.getTime() - 30 * 24 * 60 * 60 * 1000) } },
+			orderBy: { id: 'asc' },
+			select: { id: true },
+			take: 5_000
+		});
+		expect(db.scheduledJob.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ['job-1'] } } });
 	});
 
 	it('90일 넘게 쓰이지 않은 채널 대화 기록을 지워요', async () => {
