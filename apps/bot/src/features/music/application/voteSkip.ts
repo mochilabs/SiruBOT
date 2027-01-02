@@ -192,7 +192,7 @@ export function createVoteSkip(deps: VoteSkipDeps): VoteSkipService {
 		async forceVote(voteId, actor) {
 			if (!findOpenVote(voteId)) return { kind: 'closed' };
 			const djRoleId = await deps.getDjRoleId(actor.guildId);
-			if (!canForce(actor, djRoleId)) return { kind: 'rejected', message: MUSIC_ACCESS_MESSAGES.djOnly(djRoleId) };
+			if (djRoleId === null || !canForce(actor, djRoleId)) return { kind: 'rejected', message: MUSIC_ACCESS_MESSAGES.djOnly(djRoleId) };
 			const vote = findOpenVote(voteId);
 			return vote ? passVote(voteId, vote) : { kind: 'closed' };
 		},

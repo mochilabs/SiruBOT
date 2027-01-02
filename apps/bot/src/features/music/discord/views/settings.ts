@@ -187,7 +187,7 @@ export function settingsView(guild: Guild, mode: SettingsMode = 'main', ctx: Set
 	if (back) {
 		const button = buildBackButton().setCustomId(settingsId.encode('back'));
 		const last = controls.at(-1);
-		if (last?.[0] instanceof ButtonBuilder) last.push(button);
+		if (last?.[0] instanceof ButtonBuilder && last.length < 5) last.push(button);
 		else controls.push([button]);
 	}
 	const dashboard = mode === 'main' ? dashboardButton(guild.id, 'home', '대시보드 열기') : null;

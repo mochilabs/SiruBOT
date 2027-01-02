@@ -178,7 +178,11 @@ export class PlayerNotifier implements Stoppable {
 				return;
 			}
 
-			if (interaction && (await this.panelIsElsewhere(player.guildId, interaction.channelId))) {
+			if (
+				interaction &&
+				((await this.panelIsElsewhere(player.guildId, interaction.channelId)) ||
+					(await isPinnedPanelChannel(this.deps, player.guildId, interaction.channelId)))
+			) {
 				await this.replySnapshot(player, interaction, options.volume);
 				return;
 			}
@@ -480,12 +484,14 @@ export class PlayerNotifier implements Stoppable {
 	}
 
 	public updateFilterIndicator(player: CustomPlayer): void {
-		if (this.stopped || this.isOrphanPlayer(player)) return;
+		if (this.stopped || this.destroyedPlayers.has(player) || this.isOrphanPlayer(player)) return;
 		clearTimeout(this.filterIndicatorTimers.get(player.guildId));
 		const timer = setTimeout(() => {
 			this.filterIndicatorTimers.delete(player.guildId);
+			if (this.stopped || this.destroyedPlayers.has(player) || this.isOrphanPlayer(player)) return;
 			this.updateController(player);
 		}, 2_000);
+		timer.unref?.();
 		this.filterIndicatorTimers.set(player.guildId, timer);
 	}
 
@@ -663,6 +669,8 @@ export class PlayerNotifier implements Stoppable {
 
 	private resetControllerState(player: CustomPlayer): { controllerMessage: Message | null; messageId: string | null } {
 		this.clearScheduledEdit(player.guildId);
+		clearTimeout(this.filterIndicatorTimers.get(player.guildId));
+		this.filterIndicatorTimers.delete(player.guildId);
 		this.pendingUpdates.delete(player.guildId);
 		this.stopProgressTick(player.guildId);
 		this.lyricTimers.clear(player.guildId);

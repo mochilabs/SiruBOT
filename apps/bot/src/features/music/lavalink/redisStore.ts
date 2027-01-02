@@ -178,6 +178,17 @@ export class RedisStore {
 		}
 	}
 
+	/** 다중 프로세스 전역 RPC 선점용: Redis가 준비되지 않았거나 오류면 null을 돌려 폴백을 맡겨요. */
+	public async tryClaimOnce(key: string, ttlSeconds: number): Promise<boolean | null> {
+		if (!this.isReady) return null;
+		try {
+			return (await this.redis.set(key, '1', { EX: ttlSeconds, NX: true })) === 'OK';
+		} catch (error) {
+			this.logger.warn(`Cache claim failed (${key}): ${error}`);
+			return null;
+		}
+	}
+
 	public async incrementCacheCounter(key: string, windowTtlSeconds: number): Promise<number> {
 		try {
 			if (!this.isReady) return 1;
@@ -311,10 +322,6 @@ export class RedisStore {
 
 	private handleConnect() {
 		this.logger.info('Redis connected');
-
-		this.queueStore.onConnect();
-		this.playerSaver.onConnect();
-		this.nodeSessionStore.onConnect();
 	}
 
 	private markDisconnected(): void {
@@ -337,6 +344,8 @@ export class RedisStore {
 		this.logger.info('Redis ready!');
 		this.reconnectTryCount = 0;
 		if (!wasReady) {
+			this.queueStore.onConnect();
+			this.playerSaver.onConnect();
 			this.nodeSessionStore.onConnect();
 		}
 	}

@@ -46,7 +46,7 @@ export function trackListText(tracks: readonly (Track | UnresolvedTrack)[]): str
 	return tracks
 		.map(
 			(track, index) =>
-				`${lineNumber(index + 1)} **${truncateText(track.info.title ?? '(제목 없음)', 60)}**, ${truncateText(track.info.author ?? '알 수 없음', 40)} (${trackDurationText(track)})`
+				`${lineNumber(index + 1)} **${escapeMarkdown(truncateText(track.info.title ?? '(제목 없음)', 60))}**, ${escapeMarkdown(truncateText(track.info.author ?? '알 수 없음', 40))} (${trackDurationText(track)})`
 		)
 		.join('\n');
 }
@@ -61,7 +61,9 @@ export function trackOptions(tracks: readonly (Track | UnresolvedTrack)[]) {
 
 export function searchResults(query: string, tracks: (Track | UnresolvedTrack)[]): ContainerBuilder {
 	const container = createContainer().addTextDisplayComponents((text) =>
-		text.setContent(`${emoji('mag')} **${truncateText(query, 100)}** 검색 결과예요. 재생할 곡을 골라 주세요.\n${trackListText(tracks)}`)
+		text.setContent(
+			`${emoji('mag')} **${escapeMarkdown(truncateText(query, 100))}** 검색 결과예요. 재생할 곡을 골라 주세요.\n${trackListText(tracks)}`
+		)
 	);
 	const selectMenu = new StringSelectMenuBuilder()
 		.setCustomId(searchSelectCustomId)

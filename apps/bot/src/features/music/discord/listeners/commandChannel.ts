@@ -72,13 +72,18 @@ export class CommandChannelListener extends Listener {
 		const cooldownKey = `${guildId}:${message.author.id}`;
 		const now = Date.now();
 		const last = this.cooldowns.get(cooldownKey) ?? 0;
-		if (now - last < COOLDOWN_MS) return;
+		if (now - last < COOLDOWN_MS) {
+			await this.replyNotice(message, [errorView(`${emoji('hourglass')} 잠시 뒤에 다시 입력해 주세요.`)]);
+			return;
+		}
 		this.pruneCooldowns(now);
 		this.cooldowns.set(cooldownKey, now);
 
 		await this.inFlight.run(
 			guildId,
-			() => undefined,
+			async () => {
+				await this.replyNotice(message, [errorView(`${emoji('hourglass')} 앞선 요청을 처리하고 있어요. 잠시 후 다시 입력해 주세요.`)]);
+			},
 			async () => {
 				try {
 					const member = message.member;

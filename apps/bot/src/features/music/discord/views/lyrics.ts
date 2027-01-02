@@ -1,13 +1,17 @@
 import { createContainer, emoji } from '@sirubot/utils';
 import { ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
+import { truncateText } from '../../../../lib/text.ts';
+import { lyricsId } from '../customIds.ts';
 import type { LyricsViewMode } from '../utils/lyricsText.ts';
 
+const LYRICS_TEXT_DISPLAY_LIMIT = 4000;
+
 export const LYRICS_BUTTON_IDS = {
-	mode: 'lyrics:mode',
-	search: 'lyrics:search',
-	refresh: 'lyrics:refresh',
-	live: 'lyrics:live',
-	liveStop: 'lyrics:live-stop'
+	mode: lyricsId.encode('mode'),
+	search: lyricsId.encode('search'),
+	refresh: lyricsId.encode('refresh'),
+	live: lyricsId.encode('live'),
+	liveStop: lyricsId.encode('liveStop')
 } as const;
 
 const MODE_LABELS: ReadonlyArray<{ mode: LyricsViewMode; label: string }> = [
@@ -25,7 +29,9 @@ export interface LyricsViewOptions {
 
 export function lyricsView(trackName: string, lyrics: string, options: LyricsViewOptions) {
 	const { translation, mode, live, disabled = false } = options;
-	const container = createContainer().addTextDisplayComponents((text) => text.setContent(`### ${emoji('mic')} ${trackName}\n\n${lyrics}`));
+	const container = createContainer().addTextDisplayComponents((text) =>
+		text.setContent(truncateText(`### ${emoji('mic')} ${trackName}\n\n${lyrics}`, LYRICS_TEXT_DISPLAY_LIMIT))
+	);
 
 	if (translation === 'ready') {
 		container.addActionRowComponents((row) =>
@@ -52,7 +58,9 @@ export function lyricsView(trackName: string, lyrics: string, options: LyricsVie
 
 export function liveLyricsView(trackName: string, liveText: string) {
 	return createContainer()
-		.addTextDisplayComponents((text) => text.setContent(`### ${emoji('mic')} ${trackName}\n\n${liveText}`))
+		.addTextDisplayComponents((text) =>
+			text.setContent(truncateText(`### ${emoji('mic')} ${trackName}\n\n${liveText}`, LYRICS_TEXT_DISPLAY_LIMIT))
+		)
 		.addActionRowComponents((row) =>
 			row.addComponents(new ButtonBuilder().setCustomId(LYRICS_BUTTON_IDS.liveStop).setLabel('실시간 끄기').setStyle(ButtonStyle.Secondary))
 		);

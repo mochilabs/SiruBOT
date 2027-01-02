@@ -30,7 +30,12 @@ export async function linkRecording(tx: Tx, data: TrackData, now: Date): Promise
 
 	let recording = isrc ? await tx.recording.findUnique({ where: { isrc }, select: { id: true, isrc: true } }) : null;
 	if (!recording && key) {
-		const sameKey = await tx.recording.findMany({ where: { key }, select: { id: true, isrc: true, duration: true }, take: 20 });
+		const sameKey = await tx.recording.findMany({
+			where: { key },
+			orderBy: { totalPlays: 'desc' },
+			select: { id: true, isrc: true, duration: true },
+			take: 20
+		});
 		const near = sameKey
 			.filter((r) => durationMatches(r.duration, identity.durationMs) && !(isrc && r.isrc && r.isrc !== isrc))
 			.sort((a, b) => Math.abs(a.duration - identity.durationMs) - Math.abs(b.duration - identity.durationMs))[0];

@@ -35,7 +35,9 @@ export function addTextWithThumbnail(container: ContainerBuilder, textContent: s
 	const textDisplay = new TextDisplayBuilder().setContent(textContent);
 
 	if (thumbnailUrl) {
-		const section = new SectionBuilder().addTextDisplayComponents(textDisplay).setThumbnailAccessory(createThumbnail(thumbnailUrl));
+		const section = new SectionBuilder()
+			.addTextDisplayComponents(textDisplay)
+			.setThumbnailAccessory(createThumbnail(thumbnailUrl).setDescription('앨범 커버'));
 		container.addSectionComponents(section);
 	} else {
 		container.addTextDisplayComponents(textDisplay);

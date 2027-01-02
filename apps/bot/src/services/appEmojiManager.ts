@@ -79,7 +79,13 @@ export class AppEmojiManager implements Stoppable {
 	private scheduleRefresh(): void {
 		if (this.stopped || this.refreshScheduled) return;
 		this.refreshScheduled = true;
-		this.refreshTimer = setTimeout(() => void this.sync(false), 30_000);
+		this.refreshTimer = setTimeout(
+			() =>
+				void this.sync(false).catch((error) => {
+					this.deps.logger.warn(`[appEmoji] 지연 재동기화 실패 (${this.describe(error)})`);
+				}),
+			30_000
+		);
 		this.refreshTimer.unref?.();
 	}
 

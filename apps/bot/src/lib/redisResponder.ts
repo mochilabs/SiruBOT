@@ -184,6 +184,7 @@ export function createRedisEventListener<TContract extends RedisEventContract>(
 	contract: TContract,
 	handler: (context: { event: z.output<TContract['schema']>; logger: RedisLogger }) => Promise<void> | void
 ): RedisBinding {
+	const firstSeen = contract.signed ? createReplayGuard() : null;
 	return {
 		name: contract.name,
 		channel: contract.channel,
@@ -193,6 +194,10 @@ export function createRedisEventListener<TContract extends RedisEventContract>(
 					TContract['schema']
 				> | null;
 				if (event === null) return;
+				if (firstSeen && !firstSeen(raw)) {
+					runtime.logger.warn(`${contract.name} 트리거 거부: 이미 처리한 메시지`);
+					return;
+				}
 				await handler({ event, logger: runtime.logger });
 			} catch (error) {
 				runtime.logger.error(`${contract.name} 처리 실패: ${error instanceof Error ? error.message : String(error)}`);

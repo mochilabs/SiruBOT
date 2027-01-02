@@ -15,6 +15,17 @@ export async function replyComponentError(interaction: MessageComponentInteracti
 		components: [stamp ? await unexpectedErrorView(message, stamp) : errorView(message)],
 		allowedMentions: { parse: [] }
 	};
-	if (interaction.deferred || interaction.replied) await interaction.followUp(payload).catch(() => null);
-	else await interaction.reply(payload).catch(() => null);
+	if (interaction.deferred && !interaction.replied) {
+		await interaction
+			.editReply({
+				flags: [MessageFlags.IsComponentsV2],
+				components: payload.components,
+				allowedMentions: payload.allowedMentions
+			})
+			.catch(() => interaction.followUp(payload).catch(() => null));
+	} else if (interaction.replied) {
+		await interaction.followUp(payload).catch(() => null);
+	} else {
+		await interaction.reply(payload).catch(() => null);
+	}
 }

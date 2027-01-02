@@ -1,6 +1,6 @@
 import { container } from '@sapphire/framework';
 import { botAdminRpc, type BotAdminNodeItem, type BotAdminReloadStore, type BotAdminRequest } from '@sirubot/utils';
-import { isPrimaryProcess } from '../../../lib/primaryProcess.ts';
+import { claimOrPrimary } from '../../../lib/primaryProcess.ts';
 import { createGlobalRedisResponder, type RedisBinding, type RedisRpcPayload } from '../../../lib/redisResponder.ts';
 import { reloadStores } from '../../../lib/reloadStores.ts';
 import type { RedisLogger } from '../../../lib/redisPublisher.ts';
@@ -37,9 +37,8 @@ function collectNodeItems(): BotAdminNodeItem[] {
 	return items;
 }
 
-async function executeRequest(req: BotAdminRequest, logger: RedisLogger): Promise<Payload | null> {
-	const primary = isPrimaryProcess();
-	const reply = (payload: Payload): Payload | null => (primary ? payload : null);
+async function executeRequest(req: BotAdminRequest, logger: RedisLogger, responder: boolean): Promise<Payload | null> {
+	const reply = (payload: Payload): Payload | null => (responder ? payload : null);
 
 	switch (req.kind) {
 		case 'nodes-status':
@@ -73,13 +72,13 @@ async function executeRequest(req: BotAdminRequest, logger: RedisLogger): Promis
 			return reply({ nodes: collectNodeItems(), message: `노드 '${node.id}' 연결을 해제했어요.` });
 		}
 		case 'emojis-list': {
-			if (!primary) return null;
+			if (!responder) return null;
 			const manager = container.appEmojiManager;
 			if (!manager) return { error: '앱 이모지 매니저가 초기화되지 않았어요.' };
 			return { emojis: await manager.list() };
 		}
 		case 'emojis-sync': {
-			if (!primary) return null;
+			if (!responder) return null;
 			const manager = container.appEmojiManager;
 			if (!manager) return { error: '앱 이모지 매니저가 초기화되지 않았어요.' };
 			await manager.sync(true);
@@ -103,13 +102,14 @@ async function executeRequest(req: BotAdminRequest, logger: RedisLogger): Promis
 
 export function createBotAdminResponder(): RedisBinding {
 	return createGlobalRedisResponder(botAdminRpc, async ({ request, logger }) => {
+		const responder = await claimOrPrimary(`bot-admin:${request.kind}`, request.requestId);
 		try {
-			return await executeRequest(request, logger);
+			return await executeRequest(request, logger, responder);
 		} catch (error) {
-			// 실패 응답도 대표 프로세스만 내려요 — 팩토리의 일반 오류 응답 경로를 쓰면 모든 프로세스가 답해 버려요.
+			// 실패 응답도 선점한 프로세스만 내려요 — 팩토리의 일반 오류 응답 경로를 쓰면 모든 프로세스가 답해 버려요.
 			const msg = error instanceof Error ? error.message : String(error);
 			logger.error(`봇 관리자 제어 실패 (${request.kind}): ${msg}`);
-			return isPrimaryProcess() ? { error: '봇을 제어하지 못했어요.' } : null;
+			return responder ? { error: '봇을 제어하지 못했어요.' } : null;
 		}
 	});
 }

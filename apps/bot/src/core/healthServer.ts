@@ -32,9 +32,8 @@ export const startHealthServer = async (client: Client): Promise<Server> => {
 		sampleShards();
 		// 부팅 구간(READY 이전)은 503, 준비 뒤의 일시 재연결·resume은 유예 동안 200을 유지해 restart가 증폭되는 것을 막아요.
 		const isHealthy = everReady && client.ws.shards.size > 0 && [...unhealthySince.values()].every((at) => Date.now() - at < UNHEALTHY_GRACE_MS);
-		const shards = Object.fromEntries(client.ws.shards.map((shard, id) => [id, Status[shard.status]]));
 		res.writeHead(isHealthy ? 200 : 503, { 'Content-Type': 'application/json' });
-		res.end(JSON.stringify({ ok: isHealthy, ready: client.isReady(), everReady, wsStatus: client.ws.status, shards }));
+		res.end(JSON.stringify({ ok: isHealthy }));
 	});
 	healthServer.on('close', () => clearInterval(sampler));
 	healthServer.listen(healthPort, '0.0.0.0', () => {

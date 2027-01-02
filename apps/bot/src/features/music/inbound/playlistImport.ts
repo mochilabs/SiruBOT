@@ -1,13 +1,13 @@
 import { container } from '@sapphire/framework';
 import { playlistImportRpc } from '@sirubot/utils';
-import { isPrimaryProcess } from '../../../lib/primaryProcess.ts';
+import { claimOrPrimary } from '../../../lib/primaryProcess.ts';
 import { createGlobalRedisResponder, type RedisBinding } from '../../../lib/redisResponder.ts';
 
 export function createPlaylistImportResponder(): RedisBinding {
 	return createGlobalRedisResponder(
 		playlistImportRpc,
 		async ({ request }) => {
-			if (!isPrimaryProcess()) return null;
+			if (!(await claimOrPrimary('playlist-import', request.requestId))) return null;
 			const { userId, link, playlistId } = request;
 			return { result: await container.playlistImport.importLink({ userId, link, ...(playlistId ? { playlistId } : {}) }) };
 		},

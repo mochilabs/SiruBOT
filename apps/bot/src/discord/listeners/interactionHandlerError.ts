@@ -40,7 +40,13 @@ export class InteractionHandlerError extends Listener {
 					allowedMentions: { parse: [] }
 				} satisfies InteractionReplyOptions;
 
-				if (interaction.replied || interaction.deferred) {
+				if (interaction.deferred && !interaction.replied) {
+					await interaction.editReply({
+						flags: [MessageFlags.IsComponentsV2],
+						components: [view],
+						allowedMentions: { parse: [] }
+					});
+				} else if (interaction.replied) {
 					await interaction.followUp(payload);
 				} else {
 					await interaction.reply(payload);

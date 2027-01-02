@@ -62,20 +62,22 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 	container.addTextDisplayComponents((text) => text.setContent([`### ${emoji('queue')} 대기열 목록`, ...lines, `-# ${footer}`].join('\n')));
 
 	const version = queueVersion(player);
-	container.addActionRowComponents(
-		row(
-			new StringSelectMenuBuilder()
-				.setCustomId(queueViewId.encode('sel', { ownerId, page }))
-				.setPlaceholder('곡을 고르면 옮기거나 뺄 수 있어요')
-				.addOptions(
-					pageTracks.map((track, index) => ({
-						label: truncateText(`#${start + index + 1} ${titleText(track)}`, 100),
-						value: queueSelectionValue(player, start + index, version),
-						description: truncateText(`${track.info.author ?? '알 수 없음'} (${lengthText(track)})`, 100)
-					}))
-				)
-		)
-	);
+	if (pageTracks.length > 0) {
+		container.addActionRowComponents(
+			row(
+				new StringSelectMenuBuilder()
+					.setCustomId(queueViewId.encode('sel', { ownerId, page }))
+					.setPlaceholder('곡을 고르면 옮기거나 뺄 수 있어요')
+					.addOptions(
+						pageTracks.map((track, index) => ({
+							label: truncateText(`#${start + index + 1} ${titleText(track)}`, 100),
+							value: queueSelectionValue(player, start + index, version),
+							description: truncateText(`${track.info.author ?? '알 수 없음'} (${lengthText(track)})`, 100)
+						}))
+					)
+			)
+		);
+	}
 	const buttons = [
 		button(queueViewId.encode('add', { ownerId, page }), '노래 추가').setEmoji(emoji('inbox_tray')),
 		button(queueViewId.encode('shuffle', { ownerId, page }), '셔플')

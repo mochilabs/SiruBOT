@@ -138,6 +138,7 @@ const EXPECTED_PIECES: string[] = [
 	'listeners:guildMirrorShardReady',
 	'listeners:interactionCreate',
 	'listeners:mentionReply',
+	'listeners:messageBulkDeleted',
 	'listeners:messageDeleted',
 	'listeners:messageQuote',
 	'listeners:raw',

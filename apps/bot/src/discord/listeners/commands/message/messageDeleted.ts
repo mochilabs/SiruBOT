@@ -1,6 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
-import { Message } from 'discord.js';
+import { Message, MessageFlags } from 'discord.js';
 import { commandLabel } from '../../../../lib/commandMention.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { emoji, MemoryCache } from '@sirubot/utils';
@@ -52,7 +52,8 @@ export class MessageDeleteListener extends Listener {
 											`-# ${emoji('bulb')} 플레이어 메시지가 불편하면, ${commandLabel('settings')}의 음악 메뉴에서 **컨트롤러**를 끌 수 있어요.`
 										)
 									)
-								]
+								],
+								flags: [MessageFlags.IsComponentsV2]
 							});
 
 							await sleep(10000);

@@ -1,3 +1,4 @@
+import { lookup } from 'node:dns/promises';
 import { emoji } from '@sirubot/utils';
 import { isInternalHost, isPublicHttpUrl } from '@sirubot/utils/publicHost';
 import { AppError } from '../../../lib/appError.ts';
@@ -56,6 +57,31 @@ export function assertSafeMusicQuery(rawQuery: string): void {
 		const scheme = schemeMatch[1]!.toLowerCase();
 		const rest = schemeMatch[2] ?? '';
 		if (BLOCKED_SCHEMES.has(scheme) || rest.startsWith('/')) {
+			throw new AppError('invalid_input', SSRF_BLOCKED_MESSAGE, { ephemeral: true });
+		}
+	}
+}
+
+type LookupFn = (hostname: string) => Promise<Array<{ address: string }>>;
+
+const defaultLookup: LookupFn = (hostname) => lookup(hostname, { all: true, verbatim: true });
+
+/** 동기 URL 검사 뒤에 DNS A/AAAA 응답까지 검사해 사설 IP로 풀리는 리바인딩 도메인을 막아요. */
+export async function assertSafeMusicUrlTargets(rawQuery: string, options: { lookupFn?: LookupFn } = {}): Promise<void> {
+	assertSafeMusicQuery(rawQuery);
+	const query = rawQuery.trim();
+	if (!/^https?:\/\//i.test(query)) return;
+	let parsed: URL;
+	try {
+		parsed = new URL(query);
+	} catch {
+		throw new AppError('invalid_input', SSRF_BLOCKED_MESSAGE, { ephemeral: true });
+	}
+	const lookupFn = options.lookupFn ?? defaultLookup;
+	const records = await lookupFn(parsed.hostname).catch(() => undefined);
+	if (!records?.length) return;
+	for (const { address } of records) {
+		if (isInternalHost(address)) {
 			throw new AppError('invalid_input', SSRF_BLOCKED_MESSAGE, { ephemeral: true });
 		}
 	}

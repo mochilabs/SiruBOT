@@ -1,6 +1,7 @@
 import type { LavalinkManager, Player, Track } from 'lavalink-client';
 import { emoji } from '@sirubot/utils';
 import { AppError, type ErrorKind } from '../../../lib/appError.ts';
+import type { Stoppable } from '../../../lib/lifecycle.ts';
 import { MUSIC_ACCESS_MESSAGES } from './access.ts';
 import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
 import { lookupSource } from './source.ts';
@@ -37,18 +38,25 @@ const FIRST_BATCH_SIZE = SEARCH_BATCH_SIZE;
 const LOAD_TIMEOUT_MS = 10 * 60_000;
 
 type SearchNode = {
+	connected?: boolean;
 	search: (query: { query: string; source: ReturnType<typeof lookupSource> }, requester: unknown) => Promise<{ tracks: Track[] }>;
 };
 
 export function createPlaylistPlayback(deps: PlaylistPlaybackDeps) {
 	const loading = new Set<string>();
+	const control = { stopped: false };
 	return {
+		name: '플레이리스트 이어 붙이기',
 		playSavedTracks: async (context: PlaylistPlaybackContext, tracks: SavedTrack[]) =>
-			(await playSavedTracks(deps, context, tracks, { loading, progressive: false })).message,
+			(await playSavedTracks(deps, context, tracks, { loading, progressive: false, control })).message,
 		playSavedTracksProgressive: (context: PlaylistPlaybackContext, tracks: SavedTrack[]) =>
-			playSavedTracks(deps, context, tracks, { loading, progressive: true }),
-		isLoading: (guildId: string) => loading.has(guildId)
-	};
+			playSavedTracks(deps, context, tracks, { loading, progressive: true, control }),
+		isLoading: (guildId: string) => loading.has(guildId),
+		stop: async () => {
+			control.stopped = true;
+			loading.clear();
+		}
+	} satisfies Stoppable & Record<string, unknown>;
 }
 
 async function resolveTracks(node: SearchNode, tracks: SavedTrack[], user: unknown): Promise<{ resolved: Track[]; failed: string[] }> {
@@ -72,7 +80,7 @@ async function playSavedTracks(
 	deps: PlaylistPlaybackDeps,
 	context: PlaylistPlaybackContext,
 	tracks: SavedTrack[],
-	{ loading, progressive }: { loading: Set<string>; progressive: boolean }
+	{ loading, progressive, control }: { loading: Set<string>; progressive: boolean; control: { stopped: boolean } }
 ): Promise<SavedTracksOutcome> {
 	const deny = (kind: ErrorKind, message: string): never => {
 		throw new AppError(kind, message, { ephemeral: true });
@@ -123,6 +131,7 @@ async function playSavedTracks(
 				void loadRemaining(
 					deps,
 					loading,
+					control,
 					{ guildId: context.guildId, voiceChannelId, player, user: context.user, node },
 					tracks.slice(head.length)
 				);
@@ -148,10 +157,23 @@ interface LoadSession {
 	node: SearchNode;
 }
 
-async function loadRemaining(deps: PlaylistPlaybackDeps, loading: Set<string>, session: LoadSession, rest: SavedTrack[]): Promise<void> {
-	const { guildId, voiceChannelId, player, user, node } = session;
+function pickSearchNode(deps: PlaylistPlaybackDeps, preferred: SearchNode): SearchNode | undefined {
+	if (preferred.connected !== false) return preferred;
+	return deps.getAudio().nodeManager.leastUsedNodes('players')[0];
+}
+
+async function loadRemaining(
+	deps: PlaylistPlaybackDeps,
+	loading: Set<string>,
+	control: { stopped: boolean },
+	session: LoadSession,
+	rest: SavedTrack[]
+): Promise<void> {
+	const { guildId, voiceChannelId, player, user } = session;
+	let currentNode: SearchNode = session.node;
 	const deadline = Date.now() + LOAD_TIMEOUT_MS;
 	const active = () =>
+		!control.stopped &&
 		Date.now() < deadline &&
 		deps.getAudio().getPlayer(guildId) === player &&
 		player.voiceChannelId === voiceChannelId &&
@@ -161,7 +183,10 @@ async function loadRemaining(deps: PlaylistPlaybackDeps, loading: Set<string>, s
 	try {
 		for (let start = 0; start < rest.length; start += SEARCH_BATCH_SIZE) {
 			if (!active()) return;
-			const { resolved, failed } = await resolveTracks(node, rest.slice(start, start + SEARCH_BATCH_SIZE), user);
+			const nextNode = pickSearchNode(deps, currentNode);
+			if (!nextNode) return;
+			currentNode = nextNode;
+			const { resolved, failed } = await resolveTracks(currentNode, rest.slice(start, start + SEARCH_BATCH_SIZE), user);
 			skipped += failed.length;
 			if (!active()) return;
 			if (resolved.length) await deps.audioService.enqueueTrack(player, resolved);

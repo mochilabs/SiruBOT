@@ -134,7 +134,14 @@ export const coreActions = {
 		mode: 'music',
 		apply: async ({ guildId, services }) => {
 			const guild = await services.guildService.getGuild(guildId);
-			await guildPlayback.setEnableController(services.guildService, guildId, !guild.enableController);
+			const next = !guild.enableController;
+			await guildPlayback.setEnableController(services.guildService, guildId, next);
+			if (!next) {
+				const player = services.audio?.getPlayer(guildId);
+				if (player && (!guild.panelChannelId || player.textChannelId !== guild.panelChannelId)) {
+					await services.lavalink?.playerNotifier?.deleteController?.(player);
+				}
+			}
 		},
 		control: {
 			screen: 'music',
@@ -323,6 +330,7 @@ export const coreActions = {
 		apply: async ({ interaction, guildId, services }) => {
 			if (!interaction.isStringSelectMenu()) return;
 			await guildChannels.setPanelInputMode(services.guildService, guildId, interaction.values[0] === 'select' ? 'select' : 'play');
+			await services.lavalink.playerNotifier.syncPanel(guildId, null);
 		},
 		control: {
 			screen: 'channel',

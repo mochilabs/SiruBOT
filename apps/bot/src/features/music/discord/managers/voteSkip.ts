@@ -7,8 +7,10 @@ import { actorFromMember } from '../../application/actor.ts';
 import { AppError } from '../../../../lib/appError.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { createComponentSession } from '../../../../lib/componentSession.ts';
+import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 
 const VOTE_TIME_MS = 30_000;
+const PANEL_VOTE_CLEANUP_MS = 5_000;
 
 export interface ShowVoteSkipOptions {
 	/** deferReply를 마친 명령어, 또는 deferUpdate를 마친 버튼이에요. 버튼이면 투표를 새 메시지로 올려요. */
@@ -45,6 +47,13 @@ export async function showVoteSkip(options: ShowVoteSkipOptions): Promise<void> 
 		throw error;
 	}
 
+	const panelChannelId = await guildChannels.getPanelChannel(container.guildService, interaction.guildId).catch(() => null);
+	const deleteIfPanelChannel = () => {
+		if (!panelChannelId || panelChannelId !== interaction.channelId) return;
+		const timer = setTimeout(() => void message.delete().catch(() => null), PANEL_VOTE_CLEANUP_MS);
+		timer.unref?.();
+	};
+
 	createComponentSession<ButtonInteraction>(message, {
 		filter: (i) => i.customId === customId || i.customId === forceCustomId,
 		componentType: ComponentType.Button,
@@ -64,6 +73,7 @@ export async function showVoteSkip(options: ShowVoteSkipOptions): Promise<void> 
 					// 클릭한 인터랙션을 직접 갱신해야 "상호작용 실패"가 뜨지 않아요.
 					await button.update({ components: [view.alreadySkipped()], flags: [MessageFlags.IsComponentsV2] });
 					session.settle();
+					deleteIfPanelChannel();
 					return;
 				case 'rejected':
 					await button.reply({
@@ -85,6 +95,7 @@ export async function showVoteSkip(options: ShowVoteSkipOptions): Promise<void> 
 						flags: [MessageFlags.IsComponentsV2]
 					});
 					session.settle();
+					deleteIfPanelChannel();
 					return;
 			}
 		},
@@ -96,6 +107,7 @@ export async function showVoteSkip(options: ShowVoteSkipOptions): Promise<void> 
 				components: [view.voteSkipTimeout({ requiredVotes: summary.requiredVotes, votes: summary.votes })],
 				flags: [MessageFlags.IsComponentsV2]
 			});
+			deleteIfPanelChannel();
 		}
 	});
 }

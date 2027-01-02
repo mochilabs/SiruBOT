@@ -179,3 +179,9 @@ export const voteSkipId = defineCustomId({
 	version: 1,
 	actions: { vote: { interactionId: field.snowflake() }, force: { interactionId: field.snowflake() } }
 });
+
+export const lyricsId = defineCustomId({
+	namespace: 'lyrics',
+	version: 1,
+	actions: { mode: {}, search: {}, refresh: {}, live: {}, liveStop: {} }
+});
