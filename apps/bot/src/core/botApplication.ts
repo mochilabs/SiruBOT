@@ -732,7 +732,9 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			getUserQueuedTracks,
 			removeStaleRelatedTracks: (player) => removeStaleRelatedTracks(container.lavalink, player),
 			preloadUpcoming: (player) => container.mixerService.preloadUpcoming(player),
-			publishState: (player, source) => publishPlayerState(container.lavalink, player, { source })
+			publishState: (player, source) => publishPlayerState(container.lavalink, player, { source }),
+			lock: container.audioService.queueLock,
+			consumedHeadCount: (player) => container.audioService.consumedHeadCount(player)
 		});
 	}
 
@@ -803,7 +805,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		return {
 			getBotVoiceChannelId: (guildId: string) =>
 				this.guilds.cache.get(guildId)?.members.me?.voice.channelId ?? container.audio.getPlayer(guildId)?.voiceChannelId ?? null,
-			getDjRoleId: (guildId: string) => guildPlayback.getDJRole(container.guildService, guildId)
+			getDjRoleId: (guildId: string) => guildPlayback.getDJRole(container.guildService, guildId),
+			isFairQueueEnabled: (guildId: string) => guildPlayback.getFairQueue(container.guildService, guildId)
 		};
 	}
 
@@ -814,7 +817,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 				container.audioService.getOrCreatePlayer(guildId, voiceChannelId, textChannelId, options),
 			searchWithoutPlayer: (query, platform, requester) => container.audioService.searchWithoutPlayer(query, platform, requester),
 			connect: (player) => container.audioService.connectPlayer(player),
-			enqueue: (player, tracks) => container.audioService.enqueueTrack(player, tracks),
+			enqueue: (player, tracks, options) => container.audioService.enqueueTrack(player, tracks, options),
 			ensurePlayback: (player) => container.audioService.ensurePlayback(player)
 		};
 		container.musicPlay = createMusicPlay(deps);

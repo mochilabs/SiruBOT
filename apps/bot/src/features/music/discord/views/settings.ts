@@ -72,6 +72,7 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 			guild.panelChannelId ? `-# 고정 패널 <#${guild.panelChannelId}>에는 이 설정과 관계없이 컨트롤러가 항상 보여요.` : null,
 			`자동재생: ${onOff(guild.related)}`,
 			repeatStatus(guild.repeat),
+			`번갈아 재생: ${onOff(guild.fairQueueEnabled)}`,
 			canUsePanelLyrics(guild) ? `고정 패널 실시간 가사: ${onOff(guild.panelLyrics)}` : null
 		]
 	},

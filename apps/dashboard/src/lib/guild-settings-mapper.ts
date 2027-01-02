@@ -41,6 +41,7 @@ export function normalizeGuildSettings(guild: PrismaGuild | null): GuildSettings
 		automixEnabled: guild.automixEnabled,
 		crossfadeMs: guild.crossfadeMs,
 		normalizationEnabled: guild.normalizationEnabled,
+		fairQueueEnabled: guild.fairQueueEnabled,
 		ttsAnnounceMode: normalizeTtsAnnounceMode(guild.ttsAnnounceMode),
 		...channelToggleColumns("emojiEnlarge", readChannelToggle(guild, "emojiEnlarge")),
 		...channelToggleColumns("quote", readChannelToggle(guild, "quote")),

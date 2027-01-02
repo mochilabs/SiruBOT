@@ -181,14 +181,16 @@ export function askPlaylistAdd({ playlist, selectedTrack, remainTracks, player }
 
 export interface AddedTrackActions {
 	canChange: boolean;
+	canPlayNext?: boolean;
 	canCancel: boolean;
 }
 
-export function addedTrackCard(props: playViewProps, { canChange, canCancel }: AddedTrackActions) {
-	const button = (action: 'change' | 'favorite' | 'cancel') =>
+export function addedTrackCard(props: playViewProps, { canChange, canPlayNext, canCancel }: AddedTrackActions) {
+	const button = (action: 'change' | 'next' | 'favorite' | 'cancel') =>
 		new ButtonBuilder().setCustomId(addedTrackId.encode(action)).setStyle(ButtonStyle.Secondary);
 	const buttons = [
 		canChange ? button('change').setLabel('다른 곡 고르기') : null,
+		canPlayNext ? button('next').setLabel('다음에 재생') : null,
 		canCancel ? button('cancel').setLabel('추가 취소') : null,
 		button('favorite').setEmoji(emoji('heart'))
 	].filter((item) => item !== null);

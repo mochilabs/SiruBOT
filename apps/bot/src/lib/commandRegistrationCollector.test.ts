@@ -103,7 +103,10 @@ describe('등록 명령 목록 고정 (32 전역 슬래시 + 3 오른쪽 클릭 
 			{
 				name: 'play',
 				ko: '재생',
-				options: [{ name: 'query', ko: '검색어', type: ApplicationCommandOptionType.String, required: true }]
+				options: [
+					{ name: 'query', ko: '검색어', type: ApplicationCommandOptionType.String, required: true },
+					{ name: 'position', ko: '위치', type: ApplicationCommandOptionType.String, required: false }
+				]
 			},
 			{ name: 'playlist', ko: '플레이리스트', options: [] },
 			{ name: 'previous', ko: '이전곡', options: [] },

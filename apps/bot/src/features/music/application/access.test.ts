@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../../../lib/appError.ts';
-import { canAddTracks, canControlMusic, createMusicAccess, hasRemoteControl, isDjOrAlone, isInBotVoice, MUSIC_ACCESS_MESSAGES } from './access.ts';
+import {
+	canAddTracks,
+	canControlMusic,
+	canPlayNext,
+	createMusicAccess,
+	hasRemoteControl,
+	isDjOrAlone,
+	isInBotVoice,
+	MUSIC_ACCESS_MESSAGES
+} from './access.ts';
 import type { Actor } from './actor.ts';
 
 function actor(overrides: Partial<Actor> = {}): Actor {
@@ -150,5 +159,19 @@ describe('순수 판정 함수', () => {
 		expect(canAddTracks(actor({ voiceChannelId: null, roleIds: new Set(['dj']) }), 'vc-bot', 'dj')).toBe(true);
 		expect(canAddTracks(actor({ voiceChannelId: 'vc-x', canManageGuild: true }), 'vc-bot', null)).toBe(true);
 		expect(canAddTracks(actor({ voiceChannelId: null, isAdministrator: true }), null, null)).toBe(false);
+	});
+});
+
+describe('바로 다음에 넣기 권한', () => {
+	it('DJ 역할이 없으면 누구나 할 수 있지만 번갈아 재생 중에는 관리자나 혼자일 때만 돼요', () => {
+		expect(canPlayNext(actor(), null, false)).toBe(true);
+		expect(canPlayNext(actor(), null, true)).toBe(false);
+		expect(canPlayNext(actor({ humansInVoiceChannel: 1 }), null, true)).toBe(true);
+		expect(canPlayNext(actor({ canManageGuild: true }), null, true)).toBe(true);
+	});
+
+	it('DJ 역할이 있으면 옮기기 권한과 같아요', () => {
+		expect(canPlayNext(actor(), 'dj', true)).toBe(false);
+		expect(canPlayNext(actor({ roleIds: new Set(['dj']) }), 'dj', true)).toBe(true);
 	});
 });

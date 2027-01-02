@@ -26,6 +26,17 @@ export function withOptions<T extends SlashCommandSubcommandBuilder | SlashComma
 			.setAutocomplete(true)
 			.setRequired(true)
 	);
+	builder.addStringOption((option) =>
+		option
+			.setName('position')
+			.setNameLocalizations({ ko: '위치' })
+			.setDescription('Where to put the song in the queue.')
+			.setDescriptionLocalizations({ ko: '대기열 어디에 넣을지 골라 주세요.' })
+			.addChoices(
+				{ name: 'end', name_localizations: { ko: '맨 뒤' }, value: 'end' },
+				{ name: 'next', name_localizations: { ko: '바로 다음' }, value: 'next' }
+			)
+	);
 }
 
 export async function autocomplete(interaction: AutocompleteInteraction): Promise<void> {
@@ -33,5 +44,6 @@ export async function autocomplete(interaction: AutocompleteInteraction): Promis
 }
 
 export async function run(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
-	await requestPlay(interaction, { query: interaction.options.getString('query', true) });
+	const placement = interaction.options.getString('position') === 'next' ? 'next' : undefined;
+	await requestPlay(interaction, { query: interaction.options.getString('query', true), placement });
 }

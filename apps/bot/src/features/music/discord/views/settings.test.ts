@@ -114,12 +114,16 @@ describe('settings 뷰: 음악 하위 이동', () => {
 		const panel = { panelChannelId: '7', panelLyrics: true };
 		expect(actionsOn('music')).not.toContain('togglePanelLyrics');
 		const view = settingsView({ ...GUILD, ...panel } as Guild, 'music').toJSON().components as unknown as Json[];
-		const buttons = view.filter((c) => c.type === ComponentType.ActionRow).at(-1)!.components!;
+		const buttons = view
+			.filter((c) => c.type === ComponentType.ActionRow)
+			.slice(-2)
+			.flatMap((row) => row.components!);
 		expect(buttons.map((c) => settingsId.decode(c.custom_id!)?.action)).toEqual([
 			'toggleController',
 			'toggleRelated',
 			'toggleRepeat',
 			'togglePanelLyrics',
+			'toggleFairQueue',
 			'back'
 		]);
 		setConfigForTesting(makeTestConfig({ NOTIFIER_PANEL_LYRICS: 'false' }));
