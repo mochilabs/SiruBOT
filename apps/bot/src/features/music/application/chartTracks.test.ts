@@ -15,6 +15,9 @@ function setup() {
 	const waits: number[] = [];
 	const chartTrack = {
 		findUnique: vi.fn(async ({ where }: { where: { key: string } }) => rows.get(where.key) ?? null),
+		findMany: vi.fn(async ({ where }: { where: { key: { in: string[] } } }) =>
+			[...rows.values()].filter((row) => where.key.in.includes(row.key))
+		),
 		upsert: vi.fn(async ({ create }: { create: Row }) => void rows.set(create.key, create))
 	};
 	const node = {
@@ -129,6 +132,23 @@ describe('차례가 되기 직전에 영상 찾기', () => {
 		expect(player.queue.tracks[0]).toBe(first);
 		expect(first).toMatchObject({ requester: { id: '1' }, userData: { uid } });
 		expect('resolve' in first || isPendingTrack(first)).toBe(false);
+	});
+
+	it('누가 이미 튼 곡은 검색 없이 다 채우고, 없는 곡은 빼고, 나머지만 제목으로 넣어요', async () => {
+		const { node, create } = setup();
+		const charts = create();
+		await charts.warm(song('튼 곡'), node);
+		node.search.mockResolvedValueOnce({ tracks: [] });
+		await charts.warm(song('없는 곡'), node);
+		const multipleTracks = vi.fn(async (encoded: string[], requester: unknown) =>
+			encoded.map((value) => ({ encoded: value, requester }) as Track)
+		);
+		const entries = ['튼 곡', '없는 곡', '새 곡'].map(song);
+		const tracks = await charts.createTracks(entries, { id: '1' }, { decode: { multipleTracks } });
+		expect(tracks.map(isPendingTrack)).toEqual([false, true]);
+		expect(tracks[0]).toMatchObject({ encoded: 'enc:가수 튼 곡', requester: { id: '1' } });
+		await expect(charts.missingFrom(entries)).resolves.toEqual([song('새 곡')]);
+		expect(node.search).toHaveBeenCalledTimes(2);
 	});
 
 	it('맞는 영상이 없는 곡은 빼고 그다음 곡을 찾아요', async () => {

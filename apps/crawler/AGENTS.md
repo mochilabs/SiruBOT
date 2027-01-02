@@ -15,7 +15,7 @@ Repo-wide rules live in the root `AGENTS.md`. Paths are relative to `apps/crawle
 
 ## Rules
 
-- Chart sources: Apple publishes a JSON feed per country (`apple.ts`; Korea, Japan, the US and the UK are on). Melon and Genie disallow general crawlers in `robots.txt`; reading them is the owner's decision. Keep the request rate low (hourly, pages 2 seconds apart), and never send them through a proxy, add browser impersonation or use other ways around a block.
+- Chart sources: Apple publishes a JSON feed per country (`apple.ts`; Korea, Japan and the US are on). Melon and Genie disallow general crawlers in `robots.txt`; reading them is the owner's decision. Keep the request rate low (hourly, pages 2 seconds apart), and never send them through a proxy, add browser impersonation or use other ways around a block.
 - The outbound proxy pool (`utils/proxyPool.ts`) is for YouTube caption and chapter lookups only. Do not extend it to another site.
 
 ## Env

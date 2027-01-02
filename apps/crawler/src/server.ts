@@ -39,7 +39,7 @@ export async function buildServer(env: Env) {
 	const chartDb = env.DATABASE_URL ? createChartDb(env.DATABASE_URL) : null;
 	if (!chartDb) getLogger('charts').warn('DATABASE_URL이 없어서 차트를 저장하지 않아요.');
 	const charts = new ChartStore({
-		sources: [melon, createGenie(), createApple('apple-kr'), createApple('apple-jp'), createApple('apple-us'), createApple('apple-gb')],
+		sources: [melon, createGenie(), createApple('apple-kr'), createApple('apple-jp'), createApple('apple-us')],
 		fetchHtml,
 		logger: getLogger('charts'),
 		refreshMs: env.CHART_REFRESH_MINUTES * 60_000,
