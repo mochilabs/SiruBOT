@@ -17,11 +17,12 @@ const state = (overrides: Partial<PlayerFilterState>): PlayerFilterState => ({ .
 describe('lavalink filter state', () => {
 	it('keeps the mixer plugin filter while writing effects', () => {
 		const manager = fakeFilterManager();
-		writeFilterState(manager as never, state({ toggles: ['nightcore', '8d', 'karaoke'] }));
+		manager.data.rotation = { rotationHz: 0.2 };
+		writeFilterState(manager as never, state({ toggles: ['nightcore', 'karaoke'] }));
 
 		expect(manager.data.pluginFilters).toEqual({ [MIXER_KEY]: { guildId: 'g1' } });
 		expect(manager.data.timescale).toEqual({ speed: 1.3, pitch: 1.3, rate: 1 });
-		expect(manager.data.rotation).toEqual({ rotationHz: 0.2 });
+		expect(manager.data.rotation).toEqual({ rotationHz: 0 });
 		expect(manager.filters.nightcore).toBe(true);
 	});
 
@@ -48,7 +49,7 @@ describe('lavalink filter state', () => {
 
 	it('restores the saved state as is, including the loaded preset', () => {
 		const saved = state({
-			toggles: ['8d'],
+			toggles: ['karaoke'],
 			eq: [6, 6, 4.5, 2.5, 0, 0, 0, 0, 0, 0],
 			eqPreset: { kind: 'builtin', id: 'bass', name: '베이스', modified: false }
 		});

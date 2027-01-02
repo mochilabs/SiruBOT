@@ -51,7 +51,7 @@ beforeEach(() => {
 describe("player command route — filter actions", () => {
   it("filter-toggles 명령을 검증하고 전달해요", async () => {
     const res = await POST(
-      makeReq({ action: "filter-toggles", toggles: ["nightcore", "8d"] }),
+      makeReq({ action: "filter-toggles", toggles: ["nightcore", "karaoke"] }),
       { params: Promise.resolve({ id: guildId }) },
     );
 
@@ -62,10 +62,20 @@ describe("player command route — filter actions", () => {
       from: undefined,
       to: undefined,
       positionMs: undefined,
-      toggles: ["nightcore", "8d"],
+      toggles: ["nightcore", "karaoke"],
       bands: undefined,
       presetId: undefined,
     });
+  });
+
+  it("filter-spatial은 고른 값만 전달하고 모르는 소리나 빈 값은 거절해요", async () => {
+    const send = (body: unknown) => POST(makeReq(body), { params: Promise.resolve({ id: guildId }) });
+    expect((await send({ action: "filter-spatial", spatial: { enabled: true, sound: "aura" } })).status).toBe(200);
+    expect(controlMock.mock.calls[0]?.[3]).toMatchObject({ spatial: { enabled: true, sound: "aura" } });
+    expect((await send({ action: "filter-spatial" })).status).toBe(400);
+    expect((await send({ action: "filter-spatial", spatial: {} })).status).toBe(400);
+    expect((await send({ action: "filter-spatial", spatial: { sound: "nope" } })).status).toBe(400);
+    expect(controlMock).toHaveBeenCalledOnce();
   });
 
   it("filter-eq는 10개의 유한한 숫자 배열만 허용해요", async () => {

@@ -12,7 +12,7 @@ import {
 
 describe('normalizeToggles', () => {
 	it('keeps only the later of nightcore and vaporwave', () => {
-		expect(normalizeToggles(['nightcore', '8d', 'vaporwave'])).toEqual(['8d', 'vaporwave']);
+		expect(normalizeToggles(['nightcore', 'karaoke', '8d', 'vaporwave'])).toEqual(['karaoke', 'vaporwave']);
 		expect(normalizeToggles(['vaporwave', 'nightcore'])).toEqual(['nightcore']);
 	});
 

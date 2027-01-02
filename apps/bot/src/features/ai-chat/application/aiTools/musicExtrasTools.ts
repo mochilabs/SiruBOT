@@ -1,4 +1,4 @@
-import { BOT_FILTER_TOGGLES, BUILTIN_EQ_PRESETS } from '@sirubot/utils/audioFilters';
+import { FILTER_TOGGLES, BUILTIN_EQ_PRESETS } from '@sirubot/utils/audioFilters';
 import { resolveYouTubeVideoId } from '@sirubot/utils';
 import { isLyricsNotFound, searchLyrics, searchLyricsForTrack } from '../../../../services/dataApiClient.ts';
 import type { AiToolDeps } from './deps.ts';
@@ -68,7 +68,7 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 			preset: {
 				type: 'string',
 				description: '켜거나 끌 효과',
-				enum: [...BOT_FILTER_TOGGLES.map((toggle) => toggle.name), 'reset']
+				enum: [...FILTER_TOGGLES.map((toggle) => toggle.name), 'reset']
 			},
 			eq_preset: {
 				type: 'string',
@@ -97,7 +97,7 @@ export function createMusicExtrasTools(deps: MusicExtrasToolDeps): AiTool[] {
 			}
 			let enabled: boolean | undefined;
 			if (preset) {
-				const toggle = BOT_FILTER_TOGGLES.find(({ name }) => name === preset);
+				const toggle = FILTER_TOGGLES.find(({ name }) => name === preset);
 				if (!toggle) throw new Error('알 수 없는 필터 프리셋이에요.');
 				enabled = (await withAppError(() => filters.toggle(actor, toggle.name))).enabled;
 			}
