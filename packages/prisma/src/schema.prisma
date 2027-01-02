@@ -39,6 +39,8 @@ model Guild {
   crossfadeMs   Int      @default(5000)
   normalizationEnabled Boolean @default(false)
   automixEnabled Boolean @default(false)
+  // Queue takes turns between requesters when a song is added.
+  fairQueueEnabled Boolean @default(false)
   // "sequential" | "parallel" | "interrupt"
   ttsAnnounceMode      String   @default("sequential")
   // Channel-scoped features: server default + explicit per-channel values.
@@ -736,4 +738,24 @@ model OhaasaRank {
   createdAt  DateTime @default(now())
 
   @@id([date, zodiacCode])
+}
+
+// Last good copy of each outside music chart (crawler writes it on every successful read).
+model MusicChart {
+  // MusicChartId in @sirubot/utils/charts
+  id        String   @id
+  fetchedAt DateTime
+  // MusicChartEntry[]
+  entries   Json
+}
+
+// YouTube match of a chart song, searched once when somebody first plays it (bot writes it).
+model ChartTrack {
+  // chartSongKey in @sirubot/utils/chartMatch
+  key        String   @id
+  title      String
+  artist     String
+  // Lavalink track data. Null when nothing matched.
+  encoded    String?
+  searchedAt DateTime
 }

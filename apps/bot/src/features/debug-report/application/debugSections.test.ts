@@ -39,9 +39,11 @@ describe('재생 정보', () => {
 	it('켜 둔 필터와 이퀄라이저 값을 적어요', () => {
 		const eq = [6, 6, 4.5, 2.5, 0, 0, 0, 0, 0, 0];
 		const section = playbackSection(
-			player({ filterState: { toggles: ['nightcore', '8d'], eq, eqPreset: { kind: 'builtin', id: 'bass', name: '베이스', modified: true } } })
+			player({
+				filterState: { toggles: ['nightcore', 'karaoke'], eq, eqPreset: { kind: 'builtin', id: 'bass', name: '베이스', modified: true } }
+			})
 		);
-		expect(section).toMatchObject({ 상태: '재생 중', 위치: '1:02 / 4:13', 볼륨: 40, 필터: '나이트코어, 8D', 이퀄라이저: '베이스 (수정함)' });
+		expect(section).toMatchObject({ 상태: '재생 중', 위치: '1:02 / 4:13', 볼륨: 40, 필터: '나이트코어, 노래방', 이퀄라이저: '베이스 (수정함)' });
 		expect(section['이퀄라이저 값']).toContain('125Hz 4.5dB');
 	});
 

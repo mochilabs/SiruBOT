@@ -2,7 +2,7 @@ import { container } from '@sapphire/framework';
 import type { AutocompleteInteraction } from 'discord.js';
 import { CHOICE_LIMIT } from '../../../../lib/autocomplete.ts';
 import { truncateText } from '../../../../lib/text.ts';
-import { getSimpleYouTubeSuggestions } from '../../../../services/dataApiClient.ts';
+import { getSimpleYouTubeSuggestions } from '../../../../services/crawlerClient.ts';
 import type { TrackSuggestion } from '../../application/trackSuggestions.ts';
 
 const CHOICE_NAME_MAX = 100;

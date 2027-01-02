@@ -9,12 +9,13 @@ import {
 	nowPlayingCardSchema,
 	ohaasaCardSchema,
 	ohaasaTopCardSchema,
+	playlistCoverSchema,
 	profileCardSchema,
 	voiceServerCardSchema,
 	weatherCardSchema,
 	wrappedCardSchema
 } from '@sirubot/utils/dataApiContract';
-import { deduped } from '../utils/dedup.ts';
+import { deduped } from '@sirubot/app-kit';
 import { metrics } from '../utils/metrics.ts';
 import { DataApiError } from './serveCached.ts';
 import { sendDomainError, sendError } from './common.ts';
@@ -26,6 +27,7 @@ import { renderNowPlayingCard } from '../renderers/now-playing/nowPlayingCard.ts
 import { renderOhaasaCard, renderOhaasaTopCard } from '../renderers/ohaasa/ohaasaCard.tsx';
 import { renderCaptcha } from '../renderers/captcha/captcha.tsx';
 import { renderFlightCard } from '../renderers/flight/flightCard.tsx';
+import { renderPlaylistCover } from '../renderers/playlist-cover/playlistCover.tsx';
 import { renderVoiceServerCard } from '../renderers/voice-server/voiceServerCard.tsx';
 import { renderWeatherCard } from '../renderers/weather/weatherCard.tsx';
 import { renderWrappedCard } from '../renderers/wrapped/wrappedCard.tsx';
@@ -204,6 +206,18 @@ export function registerRenderRoutes(fastify: FastifyInstance, deps: RenderRoute
 			const body = voiceServerCardSchema.parse(request.body);
 			const buffer = await deduped(`img:voice-server:${payloadHash(body)}`, () => renderVoiceServerCard(body));
 			metrics.request('image-voice-server');
+			return reply.type('image/png').send(buffer);
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	fastify.post('/v1/image/playlist-cover', async (request, reply) => {
+		try {
+			const body = playlistCoverSchema.parse(request.body);
+			const buffer = await deduped(`img:playlist-cover:${payloadHash(body)}`, () => renderPlaylistCover(body.urls));
+			if (!buffer) throw new DataApiError(404, 'artwork_unavailable', '앨범 그림을 불러오지 못했어요.');
+			metrics.request('image-playlist-cover');
 			return reply.type('image/png').send(buffer);
 		} catch (error) {
 			return sendError(reply, error);

@@ -3,6 +3,7 @@ import { Track, UnresolvedTrack } from 'lavalink-client';
 import type { CustomPlayer } from '../player/customPlayer.ts';
 import type { LavalinkDeps } from '../deps.ts';
 import { isTtsClip } from '../requester.ts';
+import { isPendingTrack } from './pendingTrack.ts';
 
 export function ensureTrackUid(track: Track | UnresolvedTrack): string {
 	if (!track.userData) {
@@ -54,8 +55,11 @@ export function notifyQueueMutated(deps: LavalinkDeps, player: CustomPlayer, opt
 		return;
 	}
 
-	void deps.mixerService.prepareNextAnalysis(player, target);
-	deps.sponsorBlockService.prefetch(target);
+	if (isPendingTrack(target)) armPendingTrack(deps, player);
+	else {
+		void deps.mixerService.prepareNextAnalysis(player, target);
+		deps.sponsorBlockService.prefetch(target);
+	}
 	player.mixerRuntime.lastTargetUid = targetUid;
 	if (opts.bumpEpoch !== false) {
 		player.currentEpoch++;
@@ -78,6 +82,19 @@ export function notifyQueueMutated(deps: LavalinkDeps, player: CustomPlayer, opt
 			?.invalidate?.(player, epochToInvalidate)
 			?.catch((err: unknown) => deps.logger?.warn?.(`[mixer] invalidate failed (guild ${player.guildId}): ${err}`));
 	}, 50);
+}
+
+/** 영상을 찾은 뒤에 다음 곡을 다시 아밍해요. 검색이 막혔으면 다음 기회까지 그대로 둬요. */
+function armPendingTrack(deps: LavalinkDeps, player: CustomPlayer): void {
+	void deps.chartTracks
+		?.prepareNext(player)
+		.then(() => {
+			if (isPendingTrack(getTargetNextTrack(player)) || deps.audio.getPlayer(player.guildId) !== player) return;
+			notifyQueueMutated(deps, player, { force: true });
+			void player.queue.utils.save().catch(() => null);
+			deps.playerNotifier.updateController(player);
+		})
+		.catch((error: unknown) => deps.logger?.warn?.(`[chart] prepare next failed (guild ${player.guildId}): ${error}`));
 }
 
 export function cancelPendingInvalidate(player: CustomPlayer): void {

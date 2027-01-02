@@ -34,6 +34,15 @@ describe('playerState schema contract', () => {
 		expect(playerStateSchema.safeParse({ ...sampleState(), queue: [{ title: 1 }] }).success).toBe(false);
 	});
 
+	it('공간 음향을 그대로 옮기고, 모르는 소리가 와도 나머지 상태는 살려요', () => {
+		const filters = { toggles: [], eq: Array(10).fill(0), eqPreset: null };
+		const spatial = { enabled: true, sound: 'aura', level: 'strong' };
+		expect(playerStateSchema.parse({ ...sampleState(), filters: { ...filters, spatial } }).filters?.spatial).toEqual(spatial);
+		const unknown = playerStateSchema.parse({ ...sampleState(), filters: { ...filters, spatial: { ...spatial, sound: 'future' } } });
+		expect(unknown.filters?.spatial).toBeUndefined();
+		expect(unknown.filters?.toggles).toEqual([]);
+	});
+
 	it('keeps the explicit ended tombstone flag', () => {
 		const result = playerStateSchema.safeParse({ ...sampleState(), ended: true });
 		expect(result.success).toBe(true);

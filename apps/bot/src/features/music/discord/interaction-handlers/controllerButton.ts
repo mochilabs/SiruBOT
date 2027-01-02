@@ -1,7 +1,7 @@
 import { controllerId } from '../customIds.ts';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
-import { currentThemePreset, emoji } from '@sirubot/utils';
-import { AttachmentBuilder, MessageFlags, type ButtonInteraction, type ContainerBuilder } from 'discord.js';
+import { emoji } from '@sirubot/utils';
+import { MessageFlags, type ButtonInteraction, type ContainerBuilder } from 'discord.js';
 import { panelQueuePages, turnPanelQueue } from '../utils/panelQueue.ts';
 import { queueScreen } from '../utils/queueScreen.ts';
 import { saveToFavorites } from '../utils/favorites.ts';
@@ -16,20 +16,17 @@ import { chapterSelectRow } from '../views/controller.ts';
 import { morePanel, queuePageModal } from '../views/playerMenu.ts';
 import { nextRepeatMode } from '../views/repeat.ts';
 import { openPlayerScreen } from '../utils/playerScreens.ts';
-import { voiceServerView } from '../views/voiceServer.ts';
+import { openVoiceServerScreen } from '../utils/voiceServerScreen.ts';
 import { paused, resumed } from '../views/pause.ts';
 import { currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { notice } from '../../../../lib/notice.ts';
-import { formatDayHourMinute } from '../../../../lib/uptime.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
 import { checkDJOrAlone } from '../utils/permissionCheck.ts';
 import { listenerIdsOf, showVoteSkip } from '../managers/voteSkip.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from '@sirubot/utils/playerLimits';
-
-const VOICE_SERVER_IMAGE = 'voice-server.png';
 
 type ControllerButtonId = NonNullable<ReturnType<typeof controllerId.decode>>;
 type MoreChoice = Extract<ControllerButtonId, { action: 'morePick' }>['choice'];
@@ -308,28 +305,7 @@ export default class ControllerButtonHandler extends InteractionHandler {
 	}
 
 	private async handleVoiceServer(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
-		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
-		const { node } = player;
-		const samples = this.container.voiceServerHistory.recent(node);
-		// 방금 켜져서 점이 하나뿐이면 그릴 선이 없어요.
-		const image =
-			samples.length > 1
-				? await this.container.dataApi.renderVoiceServerCard({ themePreset: currentThemePreset(), samples }).catch(() => null)
-				: null;
-		await interaction.editReply({
-			components: [
-				voiceServerView({
-					nodeId: node.id,
-					connected: node.connected,
-					now: samples.at(-1)!,
-					uptime: node.connected && node.stats?.uptime ? formatDayHourMinute(node.stats.uptime / 1000) : null,
-					imageName: image && VOICE_SERVER_IMAGE
-				})
-			],
-			files: image ? [new AttachmentBuilder(image, { name: VOICE_SERVER_IMAGE })] : [],
-			flags: [MessageFlags.IsComponentsV2],
-			allowedMentions: { parse: [] }
-		});
+		await openVoiceServerScreen(interaction, player, this.container);
 	}
 
 	private async handleQueuePage(interaction: ButtonInteraction<'cached'>, player: CustomPlayer, page: number) {

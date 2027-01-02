@@ -19,6 +19,7 @@ import { decodeQueueButtonId, decodeQueueFormId } from '../utils/queueViewId.ts'
 import { queueEmpty, queueMoveModal } from '../views/queue.ts';
 import { voteSkip } from '../views/skip.ts';
 import PlayerMenuHandler from './playerMenu.ts';
+import ControllerMenuHandler from './controllerMenu.ts';
 import PlayerFormsHandler from './playerForms.ts';
 import { lyricsSearchModal, morePanel, playerMenuRow, queuePageModal, seekModal, volumeModal } from '../views/playerMenu.ts';
 import { recommendView } from '../views/recommend.ts';
@@ -142,6 +143,13 @@ describe('player menu custom ids', () => {
 			for (const id of inputs) expect(controllerId.decode(id), id).not.toBeNull();
 		}
 		expect(claims(forms as never, menuId!)).toBe(false);
+
+		const overflowMenu = new ControllerMenuHandler(ctx, ctx);
+		const parseMenu = (customId: string, isMenuActionItem = true) =>
+			overflowMenu.parse({ customId, inCachedGuild: () => true, isMenuActionItem: () => isMenuActionItem } as never).isSome();
+		expect(parseMenu(controllerId.encode('voiceServer'), true)).toBe(true);
+		expect(parseMenu(controllerId.encode('voiceServer'), false)).toBe(false);
+		expect(parseMenu(controllerId.encode('pause'), true)).toBe(false);
 	});
 
 	it('recommendation, save and recent track views only render decodable ids', () => {

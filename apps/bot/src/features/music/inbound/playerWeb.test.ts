@@ -1,6 +1,7 @@
 import { container } from '@sapphire/framework';
 import { PermissionsBitField } from 'discord.js';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { MixerRequestError } from '../lavalink/mixerProtocol.ts';
 
 import { AppError } from '../../../lib/appError.ts';
 import { commandLabel } from '../../../lib/commandMention.ts';
@@ -314,6 +315,26 @@ describe('web player permissions', () => {
 			expect(skipNow).toHaveBeenCalledWith(expect.anything(), { to: 2, uid: 'uid-b' });
 		});
 
+		it('공간 음향 변경을 넘기고, 음악 서버가 지원하지 않으면 이유를 알려 줘요', async () => {
+			const setSpatial = vi.fn().mockResolvedValue({});
+			Object.assign(container, { filters: { setSpatial }, logger: { warn: vi.fn() } });
+
+			const applied = await control({ action: 'filter-spatial', spatial: { enabled: true, sound: 'aura' } }, {});
+			expect(applied.response.error).toBeUndefined();
+			expect(setSpatial).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ guildId: 'guild', userId: 'user' }), {
+				enabled: true,
+				sound: 'aura'
+			});
+
+			setSpatial.mockRejectedValueOnce(new MixerRequestError(501, 'not supported'));
+			const unsupported = await control({ action: 'filter-spatial', spatial: { enabled: true } }, {});
+			expect(unsupported.response.error).toContain('아직 지원하지 않아요');
+
+			setSpatial.mockRejectedValueOnce(new MixerRequestError(500, 'boom'));
+			const failed = await control({ action: 'filter-spatial', spatial: { enabled: true } }, {});
+			expect(failed.response.error).toContain('잠시 후 다시 시도해 주세요');
+		});
+
 		it('filter 제어 액션들을 container.filters에 위임해요', async () => {
 			const filters = {
 				setToggles: vi.fn().mockResolvedValue({}),
@@ -327,9 +348,9 @@ describe('web player permissions', () => {
 			const bands = [1, 2, 0, 0, -1, 0, 0, 0, 0, 3];
 			const userPresetId = 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e';
 
-			const r1 = await control({ action: 'filter-toggles', toggles: ['8d'] }, {});
+			const r1 = await control({ action: 'filter-toggles', toggles: ['karaoke'] }, {});
 			expect(r1.response.error).toBeUndefined();
-			expect(filters.setToggles).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ guildId: 'guild', userId: 'user' }), ['8d']);
+			expect(filters.setToggles).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ guildId: 'guild', userId: 'user' }), ['karaoke']);
 
 			const r2 = await control({ action: 'filter-eq', bands }, {});
 			expect(r2.response.error).toBeUndefined();
@@ -510,6 +531,32 @@ describe('web player permissions', () => {
 			await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
 			expect(publish.mock.calls[0][1].error).toBeTruthy();
 			expect(playlistPlayback.playSavedTracksProgressive).not.toHaveBeenCalled();
+		});
+
+		it('차트는 고른 순위까지만 넣고, 첫 곡만 찾아요', async () => {
+			const { publish, playlistPlayback } = setup();
+			const entries = [1, 2, 3, 4].map((rank) => ({ rank, title: `곡${rank}`, artist: '가수' }));
+			const player = { node: {}, queue: { current: null } };
+			const find = vi.fn(async () => ({ encoded: 'x' }));
+			const createTracks = vi.fn(async (rest: unknown[]) => rest);
+			const enqueueTrack = vi.fn();
+			Object.assign(container, {
+				crawler: { fetchChart: vi.fn(async () => ({ id: 'melon', fetchedAt: 1, entries })) },
+				audio: { getPlayer: () => player },
+				chartTracks: { find, createTracks },
+				audioService: { enqueueTrack },
+				playerNotifier: { updateController: vi.fn() }
+			});
+			Object.assign(playlistPlayback, {
+				playSavedTracks: vi.fn(async (_context: unknown, tracks: { resolve(node: unknown, user: unknown): Promise<unknown> }[]) => {
+					await tracks[0]!.resolve({}, {});
+				})
+			});
+			harness.receive!(send({ kind: 'play-chart', chartId: 'melon', count: 3 }));
+			await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
+			expect(publish.mock.calls[0][1]).toMatchObject({ play: { status: 'started', title: '멜론 TOP100', count: 3 } });
+			expect(find).toHaveBeenCalledOnce();
+			expect(enqueueTrack).toHaveBeenCalledExactlyOnceWith(player, entries.slice(1, 3));
 		});
 
 		it('음성 채널에 없으면 곡을 추가하지 않아요', async () => {

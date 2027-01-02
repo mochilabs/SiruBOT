@@ -1,3 +1,4 @@
+import type { SpatialAudioState } from "@sirubot/utils/audioFilters";
 import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
 
 import { playerErrorMessage } from "@/lib/player-error";
@@ -18,6 +19,7 @@ export interface PlayerCommandParams {
   toggles?: string[];
   bands?: number[];
   presetId?: string;
+  spatial?: Partial<SpatialAudioState>;
 }
 
 export async function sendPlayerCommand(
@@ -46,6 +48,7 @@ export async function sendPlayerCommand(
         ...(extra.toggles !== undefined ? { toggles: extra.toggles } : {}),
         ...(extra.bands !== undefined ? { bands: extra.bands } : {}),
         ...(extra.presetId !== undefined ? { presetId: extra.presetId } : {}),
+        ...(extra.spatial !== undefined ? { spatial: extra.spatial } : {}),
       }),
     });
     if (res.ok) return { ok: true };

@@ -143,7 +143,7 @@ const STUB_LIVE_PLAYER = {
 	requesterName: "데모 관리자",
 	requesterAvatarUrl: "https://cdn.discordapp.com/embed/avatars/1.png",
 	sourceName: "youtube",
-	filters: { toggles: ["nightcore"], eq: [8, 6.5, 3, 0, -2.5, -1.5, 2, 5, 7, 4.5], eqPreset: null },
+	filters: { toggles: ["nightcore"], eq: [8, 6.5, 3, 0, -2.5, -1.5, 2, 5, 7, 4.5], eqPreset: null, spatial: { enabled: true, sound: "natural" as const, level: "normal" as const } },
 	updatedAt: Date.now(),
 	ageMs: 0,
 	stale: false
@@ -230,6 +230,8 @@ function stubGet(path: string): unknown | undefined {
 			return { player: STUB_LIVE_PLAYER, hub: { guilds: 1, subscribed: true, staleMs: 0 } };
 		case "/player":
 			return { totalPlays: 128, recent: STUB_TRACKS.map((track, i) => ({ ...track, playedAt: stubIso(i / 4), requestedById: "1" })), top: STUB_TRACKS.map((track, i) => ({ ...track, playCount: 24 - i * 3 })) };
+		case "/player/charts/melon":
+			return { id: "melon", fetchedAt: Date.now(), entries: Array.from({ length: 100 }, (_, i) => ({ rank: i + 1, title: STUB_TRACKS[i % STUB_TRACKS.length]!.title, artist: STUB_TRACKS[i % STUB_TRACKS.length]!.artist })) };
 		case "/player/voice-context":
 			return { voice: { inVoice: true, voiceChannelName: "라운지", botVoiceChannelName: "라운지", canControl: true, canPlay: true } };
 		case "/player/search":

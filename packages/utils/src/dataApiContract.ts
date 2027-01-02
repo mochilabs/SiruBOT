@@ -251,6 +251,9 @@ export const voiceServerCardSchema = z.object({
 export type VoiceServerCardRequest = z.input<typeof voiceServerCardSchema>;
 export type VoiceServerCardInput = z.infer<typeof voiceServerCardSchema>;
 
+export const playlistCoverSchema = z.object({ urls: z.array(z.string().url().max(500)).min(1).max(4) });
+export type PlaylistCoverRequest = z.input<typeof playlistCoverSchema>;
+
 export const captchaImageSchema = z.object({ text: z.string().regex(/^[A-Z0-9]{4,8}$/) });
 export type CaptchaImageRequest = z.input<typeof captchaImageSchema>;
 
@@ -319,26 +322,6 @@ export const deliveryTrackQuerySchema = z.object({
 
 export const deliveryCarriersQuerySchema = z.object({
 	q: z.string().trim().max(100).default('')
-});
-
-export const chaptersQuerySchema = z.object({
-	videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
-	durationMs: z.coerce
-		.number()
-		.int()
-		.positive()
-		.max(12 * 3600_000)
-});
-
-export interface YouTubeChapter {
-	name: string;
-	start: number;
-	end: number;
-	duration: number;
-}
-
-export const youtubeSuggestionsQuerySchema = z.object({
-	q: z.string().trim().min(2).max(100)
 });
 
 export const sponsorBlockQuerySchema = z.object({

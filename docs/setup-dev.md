@@ -15,7 +15,7 @@ Structure and contracts are in `./architecture.md`. This page is the shortest pa
 
 1. `yarn install`
 2. `yarn generate`: generates the Prisma client. **Required before typecheck or build** (`turbo.json` makes `build` depend on `^generate`).
-3. Create an env file per app by copying its example: `apps/<app>/.env.example` to `apps/<app>/.env`. All six apps have one (`bot`, `dashboard`, `data-api`, `shardmanager`, `storage`, `notifier`). Never commit the result.
+3. Create an env file per app by copying its example: `apps/<app>/.env.example` to `apps/<app>/.env`. All seven apps have one (`bot`, `dashboard`, `data-api`, `shardmanager`, `storage`, `notifier`, `crawler`). Never commit the result.
 4. `yarn workspace @sirubot/prisma migrate:dev`: applies database migrations.
 5. Run what you need:
    - Dashboard: `yarn dev`. It is the only workspace with a `dev` script.
@@ -39,6 +39,7 @@ Structure and contracts are in `./architecture.md`. This page is the shortest pa
 - The Lavalink in `docker/docker-compose.yml` is the stock image without plugins, so YouTube playback and the mixer (gapless, crossfade, AutoMix) do not work against it. Point `LAVALINK_HOSTS` at a node with the plugins from `./3rdparty.md` §1 when you need them.
 - `LAVALINK_HOSTS` is a comma-separated list of `id_host_port[_password]`, for example `main_localhost_2333_youshallnotpass`. The parser is `packages/utils/src/lavalinkHosts.ts`; a malformed value stops the bot before it boots.
 - The data-api key is `DATA_API_AUTH_KEY ?? AUTH_KEY`. The bot, the dashboard and data-api must share it. Callers send the raw key in `Authorization`, with no `Bearer` prefix.
+- data-api asks crawler for lyrics and the horoscope, and the bot asks it for charts, chapters, search suggestions and flight status. Run crawler for those, and set `CRAWLER_URL` on the bot (data-api defaults to `http://localhost:3005`).
 - Without that key the dashboard skips every data-api call (`apps/dashboard/src/lib/data-api/client.ts`), so player, channel and role features fail.
 - In development the bot runs standalone on shard 0 and needs neither `SHARD_MANAGER_URL` nor `AUTH_KEY`. In production both are required (`apps/bot/src/core/shardIdentity.ts`).
 - Values that must match across apps are listed in `./architecture.md#10-environment-variables`. Variable names and defaults live in each app's `.env.example` and zod schema.

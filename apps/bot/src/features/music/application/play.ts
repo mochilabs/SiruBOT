@@ -1,8 +1,9 @@
 import type { Player, SearchPlatform, SearchResult, Track, UnresolvedTrack } from 'lavalink-client';
 import { emoji, PLAYER_WEB_CODE_SEARCH_EMPTY } from '@sirubot/utils';
 import { AppError } from '../../../lib/appError.ts';
-import { canAddTracks, MUSIC_ACCESS_MESSAGES, type MusicAccessDeps } from './access.ts';
+import { canAddTracks, createMusicAccess, MUSIC_ACCESS_MESSAGES, type MusicAccessDeps } from './access.ts';
 import type { Actor } from './actor.ts';
+import type { QueuePlacement } from './fairQueue.ts';
 
 export type MusicSearchPlatform = SearchPlatform;
 
@@ -36,7 +37,7 @@ export interface MusicPlayDeps<P, T extends PlayTrackLike, L extends PlayPlaylis
 	getOrCreatePlayer(guildId: string, voiceChannelId: string, textChannelId: string | null, options: { pinText: boolean }): Promise<P>;
 	searchWithoutPlayer(query: string, platform: MusicSearchPlatform, requester: MusicRequester): Promise<PlaySearchOutcome<T, L>>;
 	connect(player: P): Promise<void>;
-	enqueue(player: P, tracks: T | T[]): Promise<{ wasIdle: boolean }>;
+	enqueue(player: P, tracks: T | T[], options?: { placement: QueuePlacement }): Promise<{ wasIdle: boolean }>;
 	ensurePlayback(player: P): Promise<void>;
 }
 
@@ -48,6 +49,8 @@ export interface MusicSearchInput {
 	requester: MusicRequester;
 	textChannelId: string | null;
 	pinTextChannel?: boolean;
+	/** `next`는 고른 한 곡만 대기열 맨 앞에 넣어요. */
+	placement?: QueuePlacement;
 }
 
 export interface MusicSearchResult<P, T, L> extends PlaySearchOutcome<T, L> {
@@ -90,16 +93,18 @@ export function createMusicPlay<P, T extends PlayTrackLike, L extends PlayPlayli
 		return outcome;
 	}
 
-	function selectTracks(outcome: PlaySearchOutcome<T, L>, scope: MusicQueueScope): { queued: T[]; remaining: T[] } {
+	function splitOut(tracks: T[], picked: T): { queued: T[]; remaining: T[] } {
+		return { queued: [picked], remaining: tracks.filter((track) => track.info.identifier !== picked.info.identifier) };
+	}
+
+	function selectTracks(outcome: PlaySearchOutcome<T, L>, scope: MusicQueueScope, placement?: QueuePlacement): { queued: T[]; remaining: T[] } {
 		const { tracks, playlist } = outcome;
+		if (placement === 'next' && playlist) return splitOut(tracks, playlist.selectedTrack ?? tracks[0]!);
 		if (!playlist || scope.kind === 'first') return { queued: tracks.slice(0, 1), remaining: [] };
 		if (scope.kind === 'selected') {
 			const selected = playlist.selectedTrack;
 			if (!selected) return { queued: [...tracks], remaining: [] };
-			return {
-				queued: [selected],
-				remaining: tracks.filter((track) => track.info.identifier !== selected.info.identifier)
-			};
+			return splitOut(tracks, selected);
 		}
 		const limit = scope.limit ?? tracks.length;
 		return { queued: tracks.slice(0, limit), remaining: tracks.slice(limit) };
@@ -125,9 +130,11 @@ export function createMusicPlay<P, T extends PlayTrackLike, L extends PlayPlayli
 		},
 
 		async play(actor, input, scope) {
+			const next = input.placement === 'next';
+			if (next) await createMusicAccess(deps.access).authorize(actor, { playNext: true });
 			const found = await search(actor, input);
-			const { queued, remaining } = selectTracks(found, scope);
-			const { wasIdle } = await deps.enqueue(found.player, queued);
+			const { queued, remaining } = selectTracks(found, scope, input.placement);
+			const { wasIdle } = next ? await deps.enqueue(found.player, queued, { placement: 'next' }) : await deps.enqueue(found.player, queued);
 			await deps.ensurePlayback(found.player);
 			return { ...found, queued, remaining, wasIdle };
 		},

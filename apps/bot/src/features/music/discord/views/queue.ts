@@ -11,6 +11,7 @@ import {
 } from 'discord.js';
 import type { Player, Track, UnresolvedTrack } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
+import { requesterIdOf } from '../../lavalink/requester.ts';
 import { josa } from '../../../../lib/josa.ts';
 import { lineNumber, truncateText } from '../../../../lib/text.ts';
 import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
@@ -25,8 +26,14 @@ export const MOVE_TO = { first: 'first', last: 'last', custom: 'custom' } as con
 export const queuePageOf = (index: number): number => Math.floor(index / QUEUE_PAGE_SIZE) + 1;
 
 const row = <T extends ButtonBuilder | StringSelectMenuBuilder>(...components: T[]) => new ActionRowBuilder<T>().addComponents(components);
+const countBy = (tracks: QueueTrack[], requesterId: string) => tracks.filter((track) => requesterIdOf(track as Track) === requesterId).length;
 const button = (customId: string, label: string, style = ButtonStyle.Secondary) =>
 	new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
+
+/** 영상을 아직 안 찾은 차트 곡은 길이를 몰라요. */
+function lengthSuffix(track: QueueTrack): string {
+	return track.info.duration === undefined ? '' : ` (${lengthText(track)})`;
+}
 
 function lengthText(track: QueueTrack): string {
 	return track.info.isStream ? 'LIVE' : formatTime((track.info.duration ?? 0) / 1000);
@@ -49,13 +56,15 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 	const page = clampQueuePage(requestedPage, totalPages);
 	const start = (page - 1) * QUEUE_PAGE_SIZE;
 	const pageTracks = tracks.slice(start, start + QUEUE_PAGE_SIZE);
-	const remaining = formatTimeToKorean(tracks.reduce((sum, track) => sum + (track.info.duration || 0), 0) / 1000);
+	const knownMs = tracks.reduce((sum, track) => sum + (track.info.duration || 0), 0);
+	const atLeast = tracks.some((track) => track.info.duration === undefined) ? ' 이상' : '';
+	const remaining = knownMs > 0 || !atLeast ? `${formatTimeToKorean(knownMs / 1000)}${atLeast} 남음` : null;
 
 	const lines = pageTracks.map(
 		(track, index) =>
-			`${lineNumber(start + index + 1)} ${formatTrack(track as Track, { showLength: false, withMarkdownURL: true, cleanTitle: true })} (${lengthText(track)})`
+			`${lineNumber(start + index + 1)} ${formatTrack(track as Track, { showLength: false, withMarkdownURL: true, cleanTitle: true })}${lengthSuffix(track)}`
 	);
-	const footer = [totalPages > 1 ? `${page}/${totalPages}쪽` : null, `총 ${tracks.length}곡`, `${remaining} 남음`].filter(Boolean).join(', ');
+	const footer = [totalPages > 1 ? `${page}/${totalPages}쪽` : null, `총 ${tracks.length}곡`, remaining].filter(Boolean).join(', ');
 
 	const container = createContainer();
 	if (feedback) container.addTextDisplayComponents((text) => text.setContent(feedback));
@@ -72,7 +81,7 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 						pageTracks.map((track, index) => ({
 							label: truncateText(`#${start + index + 1} ${titleText(track)}`, 100),
 							value: queueSelectionValue(player, start + index, version),
-							description: truncateText(`${track.info.author ?? '알 수 없음'} (${lengthText(track)})`, 100)
+							description: truncateText(`${track.info.author ?? '알 수 없음'}${lengthSuffix(track)}`, 100)
 						}))
 					)
 			)
@@ -96,7 +105,11 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 			pageButton(page + 1, emoji('page_next')).setDisabled(page >= totalPages)
 		);
 	}
-	return container.addActionRowComponents(row(...buttons));
+	container.addActionRowComponents(row(...buttons));
+	if (countBy(tracks, ownerId) >= 2) {
+		container.addActionRowComponents(row(button(queueViewId.encode('mine', { ownerId, page }), '내 곡 모두 빼기')));
+	}
+	return container;
 }
 
 function moveOptions(index: number, total: number): Pick<APISelectMenuOption, 'label' | 'value'>[] {
@@ -118,7 +131,7 @@ export function queueTrackView({ player, index, ownerId }: { player: Player; ind
 		text.setContent(
 			[
 				`### ${emoji('music_note')} ${formatTrack(track as Track, { showLength: false, withMarkdownURL: true, cleanTitle: true })}`,
-				`대기열 ${index + 1}번째 (${lengthText(track)})`
+				`대기열 ${index + 1}번째${lengthSuffix(track)}`
 			].join('\n')
 		)
 	);
@@ -132,10 +145,16 @@ export function queueTrackView({ player, index, ownerId }: { player: Player; ind
 			)
 		);
 	}
+	const requesterId = requesterIdOf(track as Track);
+	const removeTheirs =
+		requesterId !== null && requesterId !== ownerId && countBy(tracks, requesterId) >= 2
+			? [button(queueViewId.encode('rmUser', picked), '이 사람 곡 모두 빼기', ButtonStyle.Danger)]
+			: [];
 	return container.addActionRowComponents(
 		row(
 			button(queueViewId.encode('jump', picked), '이 곡부터 재생', ButtonStyle.Primary),
 			button(queueViewId.encode('rm', picked), '빼기'),
+			...removeTheirs,
 			button(queueViewId.encode('page', { ownerId, page: picked.page }), '목록으로')
 		)
 	);
@@ -178,5 +197,6 @@ export function queueMovedText(track: QueueTrack, to: number): string {
 	return `${emoji('success')} **${title}**${josa(title, '을/를')} ${to}번째로 옮겼어요.`;
 }
 
+export const queueOwnRemovedText = (count: number): string => `${emoji('trash')} 내가 넣은 **${count}곡**을 대기열에서 뺐어요.`;
 export const queueShuffledText = (count: number): string => `${emoji('shuffle')} 대기열의 **${count}곡**을 섞었어요.`;
 export const queueClearedText = (count: number): string => `${emoji('trash')} 대기열의 **${count}곡**을 비웠어요.`;

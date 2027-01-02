@@ -85,6 +85,25 @@ describe('MixerService v2 Protocol Tests', () => {
 			await makeMixerService().skip(player, 3, 'uid-c');
 			expect(player.queue.current?.encoded).toBe('c');
 		});
+
+		it('영상을 아직 안 찾은 곡으로 건너뛰면 먼저 찾고, 없으면 그다음 곡을 틀어요', async () => {
+			fetchMock.mockImplementation(async () => new Response('{}', { status: 200 }));
+			const pending = (id: string) => ({ info: { title: id }, userData: { uid: `uid-${id}`, pending: 'chart' } }) as unknown as Track;
+			const player = queuePlayer(queued('a'), pending('gone'), pending('found'), queued('d'));
+			const service = makeMixerService();
+			(service as unknown as { deps: { lavalink: object } }).deps.lavalink = {
+				...(service as unknown as { deps: { lavalink: object } }).deps.lavalink,
+				chartTracks: {
+					prepareNext: async () => {
+						player.queue.tracks.shift();
+						Object.assign(player.queue.tracks[0]!, { encoded: 'found' });
+					}
+				}
+			};
+			await service.skip(player, 2, 'uid-gone');
+			expect(player.queue.current?.encoded).toBe('found');
+			expect(player.queue.tracks.map((track) => track.encoded)).toEqual(['d']);
+		});
 	});
 
 	it('retries busy analysis and clears a removed target', async () => {
@@ -531,6 +550,37 @@ describe('MixerService v2 Protocol Tests', () => {
 		expect(player.currentEpoch).toBe(15);
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 		expect(service.isOverlapActive('123456789012345678')).toBe(false);
+	});
+
+	it('곡이 끝났는데 다음 곡의 영상이 아직 없으면 찾은 뒤에 틀어요', async () => {
+		vi.useFakeTimers();
+		container.mixerService = makeMixerService();
+		fetchMock.mockImplementation(async () => new Response('{}', { status: 200 }));
+		const ended = { encoded: 'ended', info: { identifier: 'ended' }, userData: { uid: 'uid-ended' } } as unknown as Track;
+		const next = { info: { title: '노래' }, userData: { uid: 'uid-next', pending: 'chart' } } as unknown as Track;
+		const player = {
+			...fakePlayer(),
+			currentEpoch: 3,
+			repeatMode: 'off',
+			node: { ...fakePlayer().node, fetchPlayer: vi.fn().mockResolvedValue({ track: null }) },
+			transitionState: { confirmedNowPlaying: ended, lastStartedEncoded: 'ended' },
+			mixerRuntime: { pending: new Map(), transitionSeq: 0, lastTargetUid: null, invalidateTimer: null },
+			queue: { current: ended, previous: [], tracks: [next], utils: { save: vi.fn().mockResolvedValue(undefined) } }
+		} as unknown as CustomPlayer;
+		const prepareNext = vi.fn(async () => void Object.assign(next, { encoded: 'found' }));
+
+		const end = handleMixerTrackEnd({ ...container, chartTracks: { prepareNext } } as never, player, {
+			reason: 'finished',
+			track: ended
+		} as unknown as TrackEndEvent);
+		await vi.advanceTimersByTimeAsync(250);
+		await end;
+
+		expect(prepareNext).toHaveBeenCalledWith(player, { now: true });
+		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toMatchObject({ action: 'PLAY_NOW', encodedTrack: 'found' });
+		expect(player.queue.current).toBe(next);
+		vi.clearAllTimers();
+		vi.useRealTimers();
 	});
 
 	it('handleMixerTrackEnd coldStart matches ended track even when Lavaplayer TrackEndEvent encodes non-zero end position', async () => {

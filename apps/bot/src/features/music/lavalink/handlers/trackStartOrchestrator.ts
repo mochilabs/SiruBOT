@@ -4,7 +4,7 @@ import { ILogObj, Logger } from 'tslog';
 import { resolveYouTubeVideoId } from '@sirubot/utils';
 import { queueRelatedUpfront } from '../autoPlayRelated.ts';
 import { buildServerTrack, isTtsClip, RELATED_TRACK_REQUESTER_ID } from '../requester.ts';
-import { fetchYouTubeChapters } from '../../../../services/dataApiClient.ts';
+import { fetchYouTubeChapters } from '../../../../services/crawlerClient.ts';
 import { recordPlay } from './mixerHandlers.ts';
 import { publishPlayerState } from '../playerStatePublisher.ts';
 import { CustomPlayer } from '../player/customPlayer.ts';

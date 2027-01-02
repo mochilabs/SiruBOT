@@ -1,17 +1,19 @@
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
+import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
+import { requesterIdOf } from '../../lavalink/requester.ts';
 import { openRecommendations } from '../managers/recommendSession.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
 import { redrawQueue, replyNotQueueOwner } from '../utils/queueActions.ts';
 import { queueScreen } from '../utils/queueScreen.ts';
 import { resolveQueueTrack } from '../utils/queueSelection.ts';
 import { decodeQueueButtonId, queueViewId, type QueueButtonView } from '../utils/queueViewId.ts';
-import { queueClearedText, queueRemovedText, queueShuffledText } from '../views/queue.ts';
+import { queueClearedText, queueOwnRemovedText, queueRemovedText, queueShuffledText } from '../views/queue.ts';
 import { songSearchModal } from '../views/search.ts';
 
 export default class QueueViewButtonHandler extends InteractionHandler {
@@ -51,10 +53,10 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 
 	private async change(
 		interaction: ButtonInteraction<'cached'>,
-		view: Extract<QueueButtonView, { action: 'shuffle' | 'clear' | 'jump' | 'rm' }>,
+		view: Extract<QueueButtonView, { action: 'shuffle' | 'clear' | 'jump' | 'rm' | 'rmUser' | 'mine' }>,
 		current: CustomPlayer | undefined
 	) {
-		const player = await guardPlayerAccess(interaction, current, { dj: view.action === 'jump' ? 'skipping' : true });
+		const player = await guardPlayerAccess(interaction, current, { dj: view.action === 'jump' ? 'skipping' : view.action !== 'mine' });
 		if (!player) return;
 		await interaction.deferUpdate();
 
@@ -71,7 +73,7 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 
 	private async applyChange(
 		interaction: ButtonInteraction<'cached'>,
-		view: Extract<QueueButtonView, { action: 'shuffle' | 'clear' | 'jump' | 'rm' }>,
+		view: Extract<QueueButtonView, { action: 'shuffle' | 'clear' | 'jump' | 'rm' | 'rmUser' | 'mine' }>,
 		player: CustomPlayer
 	) {
 		const actor = actorFromMember(interaction.member);
@@ -95,7 +97,35 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 			}
 			case 'clear':
 				await this.clear(interaction, player);
+				return;
+			case 'mine': {
+				const { count } = await this.container.queueControl.removeByRequester(actor, actor.userId, { source: 'queue-view' });
+				await redrawQueue(interaction, player, { page: view.page, feedback: queueOwnRemovedText(count) });
+				return;
+			}
+			case 'rmUser':
+				await this.removeUser(interaction, view, player);
 		}
+	}
+
+	private async removeUser(interaction: ButtonInteraction<'cached'>, view: { page: number; token: string }, player: CustomPlayer) {
+		const { index } = resolveQueueTrack(player, view.token);
+		const tracks = getUserQueuedTracks(player);
+		const requesterId = requesterIdOf(tracks[index]);
+		if (!requesterId) return;
+		const count = tracks.filter((track) => requesterIdOf(track) === requesterId).length;
+		const result = await confirmInFollowUp(interaction, {
+			title: '이 사람 곡을 모두 뺄까요?',
+			body: `<@${requesterId}>님이 넣은 ${count}곡이 대기열에서 빠져요. 지금 곡은 계속 나와요.`,
+			confirmLabel: '모두 빼기',
+			confirmStyle: 'danger'
+		});
+		if (!result.confirmed) return;
+		const removed = await this.container.queueControl.removeByRequester(actorFromMember(interaction.member), requesterId, {
+			source: 'queue-view'
+		});
+		await result.finish(notice(`${emoji('trash')} <@${requesterId}>님의 **${removed.count}곡**을 뺐어요.`));
+		await redrawQueue(interaction, player, { page: view.page });
 	}
 
 	private async clear(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {

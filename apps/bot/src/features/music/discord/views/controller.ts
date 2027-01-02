@@ -6,10 +6,14 @@ import {
 	ButtonStyle,
 	channelLink,
 	escapeMarkdown,
+	MenuActionItemStyle,
+	OverflowMenuBuilder,
+	parseEmoji,
 	SectionBuilder,
 	StringSelectMenuBuilder,
 	StringSelectMenuOptionBuilder,
 	TextDisplayBuilder,
+	type APIMessageComponentEmoji,
 	type ContainerBuilder
 } from 'discord.js';
 import { Track } from 'lavalink-client';
@@ -179,9 +183,12 @@ function addPinnedRows(container: ContainerBuilder, player: CustomPlayer, curren
 		withFixedIds(playerMenuRow(), ROW_IDS.menu),
 		withFixedIds(queuePickRow(player, shown, start), ROW_IDS.queuePick)
 	);
-	const bottom = [...(pages > 1 ? pagerButtons(page, pages) : []), ...serverButtons(player, pages > 1)];
+	const bottom: Array<ButtonBuilder | OverflowMenuBuilder> =
+		pages > 1 ? [...pagerButtons(page, pages), ...serverOverflow(player)] : serverButtons(player);
 	if (bottom.length > 0) {
-		container.addActionRowComponents(withFixedIds(new ActionRowBuilder<ButtonBuilder>().addComponents(bottom), ROW_IDS.bottom));
+		container.addActionRowComponents(
+			withFixedIds(new ActionRowBuilder<ButtonBuilder | OverflowMenuBuilder>().addComponents(bottom), ROW_IDS.bottom)
+		);
 	}
 }
 
@@ -212,7 +219,10 @@ function queuePickRow(player: CustomPlayer, shown: readonly QueuedEntry[], start
 
 const textDisplay = (content: string) => new TextDisplayBuilder().setContent(content);
 
-function withFixedIds<T extends ButtonBuilder | StringSelectMenuBuilder>(row: ActionRowBuilder<T>, base: number): ActionRowBuilder<T> {
+function withFixedIds<T extends ButtonBuilder | StringSelectMenuBuilder | OverflowMenuBuilder>(
+	row: ActionRowBuilder<T>,
+	base: number
+): ActionRowBuilder<T> {
 	row.components.forEach((component, index) => component.setId(base + index + 1));
 	return row.setId(base);
 }
@@ -274,17 +284,57 @@ function pagerButtons(page: number, pages: number): ButtonBuilder[] {
 	return [turn(page - 1, emoji('page_prev')), position, turn(page + 1, emoji('page_next'))];
 }
 
-/** 누르면 상태와 그래프를 보여주는 음성 서버 버튼과 대시보드 링크예요. 쪽 버튼과 한 줄에 들어가야 할 때는 대시보드 글자를 빼요. */
-function serverButtons(player: CustomPlayer, narrow: boolean): ButtonBuilder[] {
+/** 누르면 상태와 그래프를 보여주는 음성 서버 버튼과 대시보드 링크예요. */
+function serverButtons(player: CustomPlayer): ButtonBuilder[] {
 	const webPlayer = webPlayerUrl(player.guildId);
 	const nodeId = player.node?.id;
 	const buttons: ButtonBuilder[] = [];
 	if (nodeId) buttons.push(iconButton(controllerId.encode('voiceServer'), emoji('radio_wave')).setLabel(fitWidth(nodeId, TEXT_WIDTH.node)));
 	if (webPlayer) {
-		const dashboard = new ButtonBuilder().setURL(webPlayer).setEmoji(emoji('globe')).setStyle(ButtonStyle.Link);
-		buttons.push(narrow ? dashboard : dashboard.setLabel('대시보드'));
+		buttons.push(new ButtonBuilder().setURL(webPlayer).setLabel('대시보드').setEmoji(emoji('globe')).setStyle(ButtonStyle.Link));
 	}
 	return buttons;
+}
+
+function toApiEmoji(icon: string): APIMessageComponentEmoji | undefined {
+	if (/^\d{17,19}$/.test(icon)) return { id: icon };
+	const parsed = parseEmoji(icon);
+	if (!parsed) return undefined;
+	return {
+		...(parsed.id ? { id: parsed.id } : {}),
+		...(parsed.name ? { name: parsed.name } : {}),
+		...(parsed.animated ? { animated: true } : {})
+	};
+}
+
+/** 큐 페이지 버튼이 함께 놓일 때는 서버·대시보드를 더보기(•••) 메뉴 하나로 접어요. */
+function serverOverflow(player: CustomPlayer): OverflowMenuBuilder[] {
+	const webPlayer = webPlayerUrl(player.guildId);
+	const nodeId = player.node?.id;
+	if (!nodeId && !webPlayer) return [];
+	return [
+		new OverflowMenuBuilder().addGroups((group) => {
+			if (nodeId) {
+				group.addComponents((item) => {
+					item.setStyle(MenuActionItemStyle.Default)
+						.setCustomId(controllerId.encode('voiceServer'))
+						.setLabel(`음성 서버 (${fitWidth(nodeId, TEXT_WIDTH.node)})`);
+					const icon = toApiEmoji(emoji('radio_wave'));
+					if (icon) item.setEmoji(icon);
+					return item;
+				});
+			}
+			if (webPlayer) {
+				group.addComponents((item) => {
+					item.setStyle(MenuActionItemStyle.Link).setURL(webPlayer).setLabel('대시보드');
+					const icon = toApiEmoji(emoji('globe'));
+					if (icon) item.setEmoji(icon);
+					return item;
+				});
+			}
+			return group;
+		})
+	];
 }
 
 /** 누가 신청했거나 왜 나오는 곡인지, 어느 채널에서 나오는지예요. */
@@ -305,7 +355,9 @@ const upNextHeading = () => `-# ${emoji('up_next')} **다음 곡**`;
 /** 대기열에 남은 곡을 모두 더한 시간이에요. 끝이 없는 라이브는 세지 않아요. */
 function queuedTime(upNext: readonly QueuedEntry[]): string {
 	const total = upNext.reduce((sum, { track }) => sum + (track.info.isStream ? 0 : (track.info.duration ?? 0)), 0);
-	return total > 0 ? ` (${formatDayHourMinute(total / 1000)} 남음)` : '';
+	// 영상을 아직 안 찾은 차트 곡은 길이를 몰라요.
+	const atLeast = upNext.some(({ track }) => track.info.duration === undefined) ? ' 이상' : '';
+	return total > 0 ? ` (${formatDayHourMinute(total / 1000)}${atLeast} 남음)` : '';
 }
 
 function upNextText(upNext: readonly QueuedEntry[], start: number, limit: number): string {
@@ -315,7 +367,8 @@ function upNextText(upNext: readonly QueuedEntry[], start: number, limit: number
 	return [`${upNextHeading()}${queuedTime(upNext)}`, ...lines].join('\n');
 }
 
-const trackLength = (track: Track) => (track.info.isStream ? '라이브' : formatTime((track.info.duration ?? 0) / 1000));
+const trackLength = (track: Track) =>
+	track.info.isStream ? '라이브' : track.info.duration === undefined ? '' : formatTime(track.info.duration / 1000);
 
 /** 자동재생이 미리 골라 둔 곡이에요. 신청한 곡이 남아 있으면 그 곡들이 먼저라 보여주지 않아요. */
 function nextRecommendedText(player: CustomPlayer, { nextToButton = false } = {}): string | null {

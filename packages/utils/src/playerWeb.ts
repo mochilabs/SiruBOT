@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { EQ_BAND_COUNT, EQ_PRESET_MAX_PER_USER, EQ_PRESET_NAME_MAX_LENGTH, eqPresetNameSchema, userEqPresetSchema } from './audioFilters.js';
+import {
+	EQ_BAND_COUNT,
+	EQ_PRESET_MAX_PER_USER,
+	EQ_PRESET_NAME_MAX_LENGTH,
+	eqPresetNameSchema,
+	userEqPresetSchema,
+	spatialAudioChangeSchema
+} from './audioFilters.js';
+import { MUSIC_CHART_SIZE, musicChartIdSchema } from './charts.js';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from './playerLimits.js';
 import { isPublicHttpUrl } from './publicHost.js';
 import { redisIdSchema } from './redisChannels.js';
@@ -8,6 +16,7 @@ export const playerWebKindSchema = z.enum([
 	'search',
 	'play',
 	'play-playlist',
+	'play-chart',
 	'control',
 	'voice-context',
 	'filter-preset-list',
@@ -26,6 +35,7 @@ export const playerWebControlActionSchema = z.enum([
 	'queue-shuffle',
 	'queue-clear',
 	'queue-remove',
+	'queue-remove-mine',
 	'queue-move',
 	'queue-jump',
 	'seek',
@@ -34,6 +44,7 @@ export const playerWebControlActionSchema = z.enum([
 	'filter-eq',
 	'filter-preset-builtin',
 	'filter-preset-user',
+	'filter-spatial',
 	'filter-reset'
 ]);
 export type PlayerWebControlAction = z.infer<typeof playerWebControlActionSchema>;
@@ -96,6 +107,13 @@ export const playerWebPlayPlaylistRequestSchema = playerWebRequestBase.extend({
 });
 export type PlayerWebPlayPlaylistRequest = z.infer<typeof playerWebPlayPlaylistRequestSchema>;
 
+export const playerWebPlayChartRequestSchema = playerWebRequestBase.extend({
+	kind: z.literal('play-chart'),
+	chartId: musicChartIdSchema,
+	count: z.number().int().min(1).max(MUSIC_CHART_SIZE)
+});
+export type PlayerWebPlayChartRequest = z.infer<typeof playerWebPlayChartRequestSchema>;
+
 const QUEUE_INDEX_MAX = 999;
 export const PLAYER_WEB_SEEK_MAX_MS = 86_400_000;
 
@@ -120,6 +138,7 @@ export const playerWebControlRequestSchema = z.discriminatedUnion('action', [
 	z.object({ ...controlBase, action: z.literal('repeat') }),
 	z.object({ ...controlBase, action: z.literal('queue-shuffle') }),
 	z.object({ ...controlBase, action: z.literal('queue-clear') }),
+	z.object({ ...controlBase, action: z.literal('queue-remove-mine') }),
 	z.object({ ...controlBase, action: z.literal('queue-remove'), index: queueIndexSchema, uid: queueTrackUidSchema }),
 	z
 		.object({
@@ -138,6 +157,7 @@ export const playerWebControlRequestSchema = z.discriminatedUnion('action', [
 	z.object({ ...controlBase, action: z.literal('filter-eq'), bands: rawEqBandsSchema }),
 	z.object({ ...controlBase, action: z.literal('filter-preset-builtin'), presetId: eqPresetNameSchema }),
 	z.object({ ...controlBase, action: z.literal('filter-preset-user'), presetId: z.string().uuid() }),
+	z.object({ ...controlBase, action: z.literal('filter-spatial'), spatial: spatialAudioChangeSchema }),
 	z.object({ ...controlBase, action: z.literal('filter-reset') })
 ]);
 export type PlayerWebControlRequest = z.infer<typeof playerWebControlRequestSchema>;
@@ -167,6 +187,7 @@ export const playerVoiceContextSchema = z.object({
 	inVoice: z.boolean(),
 	voiceChannelName: z.string().nullable(),
 	botVoiceChannelName: z.string().nullable().optional(),
+	sharesBotVoice: z.boolean().optional(),
 	canControl: z.boolean(),
 	canPlay: z.boolean()
 });

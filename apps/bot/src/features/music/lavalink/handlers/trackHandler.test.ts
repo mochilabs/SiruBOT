@@ -40,7 +40,7 @@ const stubLogger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(
 
 vi.mock('../playerStatePublisher.ts', () => ({ publishPlayerState, publishPlayerEnded, clearPlayerStateTracker }));
 vi.mock('../autoPlayRelated.ts', () => ({ getInFlightRelatedFetch, queueRelatedUpfront }));
-vi.mock('../../../../services/dataApiClient.ts', () => ({ fetchYouTubeChapters }));
+vi.mock('../../../../services/crawlerClient.ts', () => ({ fetchYouTubeChapters }));
 vi.mock('@sentry/node', () => ({
 	withScope: vi.fn((callback: (scope: { setTag: (key: string, value: string) => void }) => void) => callback({ setTag: vi.fn() })),
 	captureException: vi.fn()

@@ -111,7 +111,7 @@ yarn install
 yarn generate
 
 # 앱마다 env 파일을 만든 뒤 값을 채웁니다 (환경 설정 참고).
-for app in bot dashboard data-api shardmanager storage notifier; do
+for app in bot dashboard data-api shardmanager storage notifier crawler; do
   cp -n "apps/$app/.env.example" "apps/$app/.env"
 done
 
@@ -184,7 +184,7 @@ yarn workspace @sirubot/bot test src/path/file.test.ts
 
 ```bash
 docker build --target bot -t sirubot-bot .
-# 다른 타깃: dashboard, shardmanager, data-api, storage, notifier
+# 다른 타깃: dashboard, shardmanager, data-api, storage, notifier, crawler
 ```
 
 미리 빌드된 이미지는 GitHub Container Registry에 `ghcr.io/mochilabs/sirubot-<앱>`으로 올라갑니다.

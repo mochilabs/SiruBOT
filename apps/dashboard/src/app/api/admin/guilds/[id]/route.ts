@@ -34,6 +34,7 @@ const adminGuildPatchSchema = guildSettingsFieldsSchema
 		automixEnabled: true,
 		crossfadeMs: true,
 		normalizationEnabled: true,
+		fairQueueEnabled: true,
 		ttsAnnounceMode: true,
 		emojiEnlargeEnabled: true,
 		quoteEnabled: true,

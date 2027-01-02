@@ -1,6 +1,7 @@
 import { container } from '@sapphire/framework';
 import { emoji, PLAYER_WEB_CODE_SEARCH_EMPTY } from '@sirubot/utils';
 import { MessageFlags, type Message, type RepliableInteraction } from 'discord.js';
+import type { Track } from 'lavalink-client';
 import { AppError } from '../../../../lib/appError.ts';
 import { escapeText } from '../../../../lib/escapeText.ts';
 import { notice } from '../../../../lib/notice.ts';
@@ -17,6 +18,7 @@ import { playlistQueuedCard, promptRemainingPlaylist, type PlayResult } from './
 export interface PlayRequest {
 	query: string;
 	platform?: PlaySearchPlatform;
+	placement?: 'next';
 }
 
 /** Songs load five at a time, so an imported list of hundreds would stay silent for minutes. */
@@ -29,6 +31,12 @@ export async function requestPlay(interaction: RepliableInteraction<'cached'>, r
 	const query = request.query.trim();
 	const platform = request.platform ?? 'ytsearch';
 	assertSafeMusicQuery(query);
+	const { placement } = request;
+	if (placement && savedPlaylistIdOf(query)) {
+		throw new AppError('invalid_input', `${emoji('info')} 저장한 플레이리스트는 바로 다음에 넣을 수 없어요. 위치를 빼고 다시 시도해 주세요.`, {
+			ephemeral: true
+		});
+	}
 	if (!interaction.isCommand()) await assertMusicChannel(interaction);
 	if (!(await ensurePlayable(interaction, (button) => requestPlay(button, request)))) return;
 
@@ -43,7 +51,8 @@ export async function requestPlay(interaction: RepliableInteraction<'cached'>, r
 				query,
 				platform,
 				requester: { id: interaction.user.id, username: interaction.user.username },
-				textChannelId: interaction.channelId
+				textChannelId: interaction.channelId,
+				...(placement ? { placement } : {})
 			},
 			{ kind: 'selected' }
 		);
@@ -53,7 +62,7 @@ export async function requestPlay(interaction: RepliableInteraction<'cached'>, r
 		await interaction.followUp({ components: [noSearchResults(query)], flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] });
 		return;
 	}
-	await showResult(interaction, result, /^https?:\/\//i.test(query) ? null : { query, platform });
+	await showResult(interaction, result, /^https?:\/\//i.test(query) ? null : { query, platform }, placement);
 }
 
 const URL_IN_TEXT = /https?:\/\/[^\s<>()]+/i;
@@ -96,10 +105,11 @@ async function playSavedPlaylist(interaction: RepliableInteraction<'cached'>, qu
 async function showResult(
 	interaction: RepliableInteraction<'cached'>,
 	result: PlayResult,
-	search: { query: string; platform: PlaySearchPlatform } | null
+	search: { query: string; platform: PlaySearchPlatform } | null,
+	placement?: 'next'
 ) {
 	const { player, playlist, queued, remaining } = result;
-	const selectedTrack = playlist?.selectedTrack;
+	const selectedTrack = playlist?.selectedTrack ?? (playlist && placement ? (queued[0] as Track) : null);
 	if (playlist && !selectedTrack) {
 		await interaction.editReply({ components: [playlistQueuedCard(playlist, queued)], ...V2 });
 		return;

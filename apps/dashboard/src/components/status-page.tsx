@@ -21,7 +21,7 @@ export function StatusPage({
   links,
 }: StatusPageProps) {
   return (
-    <main className="mx-auto grid min-h-[calc(100svh-var(--navbar-h))] w-full max-w-md content-center items-center gap-8 px-4 pb-[calc(var(--bottom-chrome)+2.5rem)] pt-10 sm:px-0 lg:py-12 lg:max-w-5xl lg:grid-cols-2 lg:gap-20 lg:px-8">
+    <main data-slot="status-page" className="mx-auto grid min-h-[calc(100svh-var(--navbar-h))] w-full max-w-md content-center items-center gap-8 px-4 pb-[calc(var(--bottom-chrome)+2.5rem)] pt-10 sm:px-0 lg:py-12 lg:max-w-5xl lg:grid-cols-2 lg:gap-20 lg:px-8">
       <div className="flex min-w-0 flex-col gap-6">
         <p
           aria-hidden

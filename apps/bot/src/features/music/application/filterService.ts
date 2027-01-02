@@ -4,7 +4,6 @@ import {
 	EQ_PRESET_MAX_PER_USER,
 	normalizeEq,
 	normalizeToggles,
-	BOT_FILTER_TOGGLES,
 	DEFAULT_SPATIAL_AUDIO,
 	emptyFilterState,
 	findBuiltinEqPreset,
@@ -34,8 +33,6 @@ export interface FilterServiceDeps<P extends FilterPlayerPort> {
 export interface FilterService {
 	getState(guildId: string): PlayerFilterState | null;
 	setToggles(actor: Actor, toggles: readonly string[]): Promise<PlayerFilterState>;
-	/** Sets the effects the bot's menu offers and keeps the ones only the dashboard can turn on. */
-	setMenuToggles(actor: Actor, toggles: readonly string[]): Promise<PlayerFilterState>;
 	toggle(actor: Actor, toggle: FilterToggle): Promise<{ state: PlayerFilterState; enabled: boolean }>;
 	setEq(actor: Actor, bands: readonly number[]): Promise<PlayerFilterState>;
 	applyBuiltinEqPreset(actor: Actor, presetId: string): Promise<PlayerFilterState>;
@@ -145,13 +142,6 @@ export function createFilterService<P extends FilterPlayerPort>(deps: FilterServ
 
 		setToggles(actor, toggles) {
 			return update(actor, (current) => ({ ...current, toggles: normalizeToggles(toggles) }));
-		},
-
-		setMenuToggles(actor, toggles) {
-			return update(actor, (current) => {
-				const hidden = current.toggles.filter((name) => !BOT_FILTER_TOGGLES.some((toggle) => toggle.name === name));
-				return { ...current, toggles: normalizeToggles([...hidden, ...toggles]) };
-			});
 		},
 
 		async toggle(actor, toggle) {

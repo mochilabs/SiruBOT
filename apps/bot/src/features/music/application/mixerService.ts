@@ -2,6 +2,7 @@ import type { Player, Track } from 'lavalink-client';
 import { randomUUID } from 'node:crypto';
 import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
 import { commitLocal, sendOverride } from '../lavalink/handlers/mixerHandlers.ts';
+import { isPendingTrack } from '../lavalink/queue/pendingTrack.ts';
 import {
 	cancelPendingInvalidate,
 	getTargetNextTrack,
@@ -275,6 +276,10 @@ export class MixerService {
 			const rawIndex = player.queue.tracks.indexOf(target);
 			if (rawIndex < 0) throw new AppError('conflict', QUEUE_CHANGED_MESSAGE, { ephemeral: true });
 			if (rawIndex > 0) player.queue.tracks.splice(0, rawIndex);
+		}
+
+		if (isPendingTrack(player.queue.tracks[0])) {
+			await this.deps.lavalink.chartTracks?.prepareNext(player, { now: true, next: () => player.queue.tracks[0] });
 		}
 
 		const explicitJump = typeof position === 'number' && position >= 1;

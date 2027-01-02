@@ -2,12 +2,17 @@ import type { ServerResponse } from 'node:http';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS, playerWebControlRequestSchema, playerWebPlayUriSchema, redisIdSchema } from '@sirubot/utils';
+import { MUSIC_CHART_SIZE, musicChartIdSchema } from '@sirubot/utils/charts';
+import { fetchMusicChart } from '../providers/crawlerClient.ts';
+import { getLogger } from '../utils/logger.ts';
 import { metrics } from '../utils/metrics.ts';
 import { sendError, guildIdParams, playerUserIdSchema, replyBotRelayFailure, type ReplySink } from './common.ts';
 import { searchLavalinkYoutube } from '../providers/lavalinkSearch.ts';
 import { guildPlaybackErrors, recordPlaybackEvent, type PlaybackEventType } from '../services/playbackStore.ts';
-import { getPlayerState, playerHubStatus, subscribeSse } from '../services/playerHub.ts';
+import { activeGuildIds, getPlayerState, playerHubStatus, subscribeSse } from '../services/playerHub.ts';
 import { requestPlayerWeb, type PlayerWebResult } from '../services/playerWebHub.ts';
+
+const logger = getLogger('player-routes');
 
 const MAX_BACKPRESSURE_DROPS = 3;
 
@@ -201,8 +206,16 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 		playlistId: z.string().uuid(),
 		trackIds: z.array(z.string().min(1).max(64)).min(1).max(PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS).optional()
 	});
+	const playerWebPlayChartSchema = z.object({
+		guildId: redisIdSchema,
+		userId: playerUserIdSchema,
+		chartId: musicChartIdSchema,
+		count: z.number().int().min(1).max(MUSIC_CHART_SIZE)
+	});
 	const playerWebControlSchema = playerWebControlRequestSchema.and(z.object({ userId: playerUserIdSchema }));
 	const playerVoiceContextQuery = z.object({ userId: playerUserIdSchema });
+
+	const playerActiveSchema = z.object({ guildIds: z.array(redisIdSchema).max(200) });
 
 	function replyPlayerWebResult(reply: ReplySink, result: PlayerWebResult): unknown {
 		if (result.ok) {
@@ -221,6 +234,15 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 			fallback: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
 		});
 	}
+
+	fastify.post('/v1/internal/player/active', async (request, reply) => {
+		try {
+			const { guildIds } = playerActiveSchema.parse(request.body);
+			return reply.send({ ok: true, guildIds: activeGuildIds(guildIds) });
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
 
 	fastify.post('/v1/internal/player/search', async (request, reply) => {
 		try {
@@ -269,6 +291,32 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 			});
 			metrics.request('player-web-play-playlist');
 			return replyPlayerWebResult(reply, result);
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	fastify.post('/v1/internal/player/play-chart', async (request, reply) => {
+		try {
+			const { guildId, userId, chartId, count } = playerWebPlayChartSchema.parse(request.body);
+			const result = await requestPlayerWeb({ requestId: crypto.randomUUID(), guildId, userId, kind: 'play-chart', chartId, count });
+			metrics.request('player-web-play-chart');
+			return replyPlayerWebResult(reply, result);
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
+
+	fastify.get('/v1/charts/:id', async (request, reply) => {
+		try {
+			const { id } = z.object({ id: musicChartIdSchema }).parse(request.params);
+			const chart = await fetchMusicChart(id).catch((error: unknown) => {
+				logger.warn(`chart ${id} unavailable: ${String(error)}`);
+				return null;
+			});
+			if (!chart)
+				return reply.code(502).send({ error: 'chart_unavailable', message: '지금은 차트를 불러올 수 없어요. 잠시 후 다시 시도해 주세요.' });
+			return reply.send(chart);
 		} catch (error) {
 			return sendError(reply, error);
 		}

@@ -111,7 +111,7 @@ yarn install
 yarn generate
 
 # Create an env file per app, then fill in the values (see Configuration).
-for app in bot dashboard data-api shardmanager storage notifier; do
+for app in bot dashboard data-api shardmanager storage notifier crawler; do
   cp -n "apps/$app/.env.example" "apps/$app/.env"
 done
 
@@ -184,7 +184,7 @@ The root `Dockerfile` has one build target per app:
 
 ```bash
 docker build --target bot -t sirubot-bot .
-# other targets: dashboard, shardmanager, data-api, storage, notifier
+# other targets: dashboard, shardmanager, data-api, storage, notifier, crawler
 ```
 
 Prebuilt images are published to GitHub Container Registry as `ghcr.io/mochilabs/sirubot-<app>`:
