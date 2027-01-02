@@ -2,9 +2,9 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { COMMAND_NAMES } from '@sirubot/utils/commandNames';
-import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord.js';
+import { ApplicationIntegrationType, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
-import { openCharts } from '../managers/chartSession.ts';
+import { chartView } from '../views/chart.ts';
 
 @ApplyOptions<Command.Options>({ name: 'chart', description: 'Play the Melon, Genie or Apple Music chart.', fullCategory: ['음악'] })
 export class ChartCommand extends Command {
@@ -23,6 +23,8 @@ export class ChartCommand extends Command {
 		if (!interaction.inCachedGuild()) {
 			throw new AppError('forbidden', `${emoji('error')} 서버 안에서만 사용할 수 있어요.`, { ephemeral: true });
 		}
-		await openCharts(interaction);
+		await interaction.deferReply();
+		const chart = await this.container.crawler.fetchChart('melon');
+		await interaction.editReply({ components: [chartView(chart)], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
 	}
 }

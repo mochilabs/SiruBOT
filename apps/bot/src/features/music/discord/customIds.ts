@@ -1,3 +1,4 @@
+import { MUSIC_CHART_IDS } from '@sirubot/utils/charts';
 import { SPATIAL_LEVEL_IDS, SPATIAL_SOUND_IDS } from '@sirubot/utils/audioFilters';
 import { REPEAT_MODES } from '@sirubot/utils/guildSettingsContract';
 import { defineCustomId, field } from '../../../lib/customId.ts';
@@ -180,8 +181,8 @@ export const addedTrackId = defineCustomId({
 
 export const chartId = defineCustomId({
 	namespace: 'chart',
-	version: 1,
-	actions: { pick: {}, play: { count: field.uint({ maxDigits: 3 }) } }
+	version: 2,
+	actions: { pick: {}, play: { chart: field.oneOf(MUSIC_CHART_IDS), count: field.uint({ maxDigits: 3 }) } }
 });
 
 export const voteSkipId = defineCustomId({
