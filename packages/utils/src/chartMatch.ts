@@ -17,7 +17,7 @@ const OTHER_VERSIONS = [
 	/\blive\b|라이브|직캠|\bfancam\b|콘서트/iu,
 	/\bsped up\b|\bslowed\b|\bnightcore\b|\bremix\b|리믹스/iu,
 	/1\s*시간|\b1\s*hours?\b|\bloop\b|반복\s*재생|모음|플레이리스트|\bplaylist\b/iu,
-	/\breaction\b|리액션|\bteaser\b|티저|\btrailer\b|예고|\bdance practice\b|안무/iu
+	/\breaction\b|리액션|\bteaser\b|티저|\btrailer\b|예고|\bdance practice\b|안무|\bmirror(?:ed)?\b|거울\s*모드|공부하기/iu
 ];
 
 const compact = (text: string) => normalizeMetadata(text).replaceAll(' ', '');
@@ -51,7 +51,7 @@ const STAGE =
 const OFFICIAL_AUDIO = /\bofficial\s+(?:audio|lyric\s+video)\b/iu;
 const LYRICS = /\blyrics?\b|가사/iu;
 const MUSIC_VIDEO = /\bm\/?v\b|\bmusic\s+video\b|\bofficial\s+video\b/iu;
-const OTHER_VIDEO = /performance|special\s+(?:clip|video)|퍼포먼스|스페셜|\d+\s*주년|\d+년\s*만에/iu;
+const OTHER_VIDEO = /performance|special\s+(?:clip|video)|퍼포먼스|스페셜|\d+\s*주년|\d+년\s*만에|\b(?:english|japanese|chinese|korean)\s+ver/iu;
 /** "01." 같은 곡 번호 정도는 곡 이름만 적은 것으로 봐요. */
 const MAX_EXTRA_CHARACTERS = 2;
 

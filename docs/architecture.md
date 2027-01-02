@@ -33,7 +33,7 @@ SiruBOT is an all-in-one Discord bot for Korean communities (music, AI chat, ser
 | App | `apps/shardmanager` | Shard assignment and health aggregation WS server for bot processes | Fastify 5 + @fastify/websocket (port 3001) |
 | App | `apps/storage` | Object storage — authenticated upload, public GET (Discord embed assets), private bucket (ticket transcripts) | Fastify 5 (port 3003) |
 | App | `apps/notifier` | Social alerts — YouTube (WebSub + RSS), Twitch (EventSub), Chzzk (polling) → Discord webhooks | Fastify 5 (port 3004) |
-| App | `apps/crawler` | Everything read from other people's sites: Melon and Genie charts, YouTube captions, chapters and suggestions, lyrics providers, FlightStats, the raw horoscope | Fastify 5 (port 3005) |
+| App | `apps/crawler` | Everything read from other people's sites: Melon, Genie and Apple Music charts, YouTube captions, chapters and suggestions, lyrics providers, FlightStats, the raw horoscope | Fastify 5 (port 3005) |
 | Package | `packages/prisma` | PostgreSQL schema + Prisma client (36 models) | Prisma 7 + PrismaPg |
 | Package | `packages/cards` | Runtime-independent Takumi card nodes (tokens, artwork helpers, `greetingCard`) shared by data-api (PNG / animated WebP) and the dashboard (PNG preview via `@takumi-rs/wasm`). Root export has no node-only imports | Takumi nodes |
 | Package | `packages/isrc` | ISRC lookup for a track (Deezer, MusicBrainz). Pure module: no env reads, `fetch` injected; data-api owns scheduling | fetch |
