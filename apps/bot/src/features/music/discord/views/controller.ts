@@ -305,7 +305,9 @@ const upNextHeading = () => `-# ${emoji('up_next')} **다음 곡**`;
 /** 대기열에 남은 곡을 모두 더한 시간이에요. 끝이 없는 라이브는 세지 않아요. */
 function queuedTime(upNext: readonly QueuedEntry[]): string {
 	const total = upNext.reduce((sum, { track }) => sum + (track.info.isStream ? 0 : (track.info.duration ?? 0)), 0);
-	return total > 0 ? ` (${formatDayHourMinute(total / 1000)} 남음)` : '';
+	// 영상을 아직 안 찾은 차트 곡은 길이를 몰라요.
+	const atLeast = upNext.some(({ track }) => track.info.duration === undefined) ? ' 이상' : '';
+	return total > 0 ? ` (${formatDayHourMinute(total / 1000)}${atLeast} 남음)` : '';
 }
 
 function upNextText(upNext: readonly QueuedEntry[], start: number, limit: number): string {
@@ -315,7 +317,8 @@ function upNextText(upNext: readonly QueuedEntry[], start: number, limit: number
 	return [`${upNextHeading()}${queuedTime(upNext)}`, ...lines].join('\n');
 }
 
-const trackLength = (track: Track) => (track.info.isStream ? '라이브' : formatTime((track.info.duration ?? 0) / 1000));
+const trackLength = (track: Track) =>
+	track.info.isStream ? '라이브' : track.info.duration === undefined ? '' : formatTime(track.info.duration / 1000);
 
 /** 자동재생이 미리 골라 둔 곡이에요. 신청한 곡이 남아 있으면 그 곡들이 먼저라 보여주지 않아요. */
 function nextRecommendedText(player: CustomPlayer, { nextToButton = false } = {}): string | null {
