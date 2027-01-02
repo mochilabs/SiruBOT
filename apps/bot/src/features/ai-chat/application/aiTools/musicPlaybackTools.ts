@@ -1,5 +1,4 @@
 import { REPEAT_MODES } from '@sirubot/utils/guildSettingsContract';
-import { isPublicHttpUrl } from '@sirubot/utils/publicHost';
 import { assertSafeMusicQuery, type CustomPlayer } from '../../../music/index.ts';
 import type { AiToolDeps } from './deps.ts';
 import { musicActor, withAppError } from './musicControlBridge.ts';
@@ -9,12 +8,28 @@ import type { AiTool } from './types.ts';
 
 export type MusicPlaybackToolDeps = Pick<AiToolDeps, 'settings' | 'musicPort' | 'getMusic' | 'getQueueControl' | 'getMusicPlay' | 'getAudio'>;
 
+const MAX_QUERY_CHARS = 1_500;
+
+// A string test on purpose: any http(s) URL anywhere in the query counts, whatever source prefix precedes it.
+function isLinkQuery(query: unknown): boolean {
+	return /https?:\/\//i.test(String(query ?? ''));
+}
+
+/** The confirmation has to show everything that will be sent, so a link is never shortened. */
+function describePlay(query: unknown): string {
+	const text = String(query ?? '').trim();
+	if (!isLinkQuery(text)) return `곡 재생: ${inlineValue(text)}`;
+	if (text.length > MAX_QUERY_CHARS) return '주소가 너무 길어서 재생할 수 없는 링크예요.';
+	return `곡 재생\n\`${text.replaceAll('`', '%60').replace(/\s+/g, ' ')}\``;
+}
+
 export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] {
 	const port = deps.musicPort;
 	const musicPlayTool: AiTool = {
 		name: 'music_play',
 		effect: 'music',
-		summarize: (args) => `곡 재생: ${inlineValue(args.query)}`,
+		highImpact: (args) => isLinkQuery(args.query),
+		summarize: (args) => describePlay(args.query),
 		description:
 			'음성 채널에서 음악을 재생해요. 봇이 있는 음성 채널에 곡을 넣고, 사용자는 그 채널에 있어야 해요 (관리자, 서버 관리, DJ 역할은 밖에서도 가능). 제목, 아티스트, URL을 검색어로 넘기세요. 플레이리스트 결과는 앞 100곡까지 대기열에 넣어요. source: youtube(기본)|spotify|soundcloud.',
 		properties: {
@@ -35,14 +50,12 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 			const actor = musicActor(ctx, port);
 			const query = String(args.query ?? '').trim();
 			if (!query) throw new Error('검색어가 필요해요.');
+			if (query.length > MAX_QUERY_CHARS) throw new Error('검색어나 주소가 너무 길어요.');
 			const sourceKey = String(args.source ?? 'youtube');
 			const platform = PLATFORM_MAP[sourceKey] ?? 'ytsearch';
 
 			const result = await withAppError(() => {
 				assertSafeMusicQuery(query);
-				if (/^https?:\/\//i.test(query) && !isPublicHttpUrl(query)) {
-					throw new Error('내부 주소나 허용되지 않는 URL 형식은 재생할 수 없어요.');
-				}
 				return deps
 					.getMusicPlay()
 					.play(
@@ -72,6 +85,7 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 	const musicPauseTool: AiTool = {
 		name: 'music_pause',
 		effect: 'music',
+		highImpact: false,
 		summarize: () => '재생/일시정지 전환',
 		description: '현재 재생을 일시정지해요. 이미 일시정지 상태라면 재생을 이어 해요 (토글).',
 		properties: {},
@@ -92,6 +106,7 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 	const musicSkipTool: AiTool = {
 		name: 'music_skip',
 		effect: 'music',
+		highImpact: false,
 		summarize: () => '다음 곡으로 넘기기',
 		description: '현재 재생 중인 곡을 건너뛰고 다음 곡을 재생해요. 대기열이 비어 있으면 현재 곡을 끝내요.',
 		properties: {},
@@ -110,6 +125,7 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 	const musicStopTool: AiTool = {
 		name: 'music_stop',
 		effect: 'music',
+		highImpact: true,
 		needsConfirm: () => true,
 		summarize: () => '대기열을 비우고 재생을 멈춘 뒤 음성 채널에서 내보내기',
 		description: '대기열을 비우고 재생을 중지한 뒤 음성 채널에서 봇이 나가요. 완전히 끄고 싶을 때만 쓰세요.',
@@ -149,6 +165,7 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 	const musicVolumeTool: AiTool = {
 		name: 'music_volume',
 		effect: 'music',
+		highImpact: false,
 		summarize: (args) => (args.volume === undefined || args.volume === null ? '볼륨 확인' : `볼륨을 ${inlineValue(args.volume)}(으)로 조절`),
 		description: '볼륨을 조회하거나 조절해요. volume을 주면 0~150으로 설정하고, 안 주면 현재 볼륨을 알려줘요.',
 		properties: {
@@ -176,6 +193,7 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 	const musicSeekTool: AiTool = {
 		name: 'music_seek',
 		effect: 'music',
+		highImpact: false,
 		summarize: (args) => `현재 곡을 ${inlineValue(args.time)} 위치로 이동`,
 		description: '현재 곡의 특정 시간으로 이동해요. time은 "90"(초), "1:30", "1:02:03" 형식이에요.',
 		properties: {
@@ -195,6 +213,7 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 	const musicShuffleTool: AiTool = {
 		name: 'music_shuffle',
 		effect: 'music',
+		highImpact: true,
 		summarize: () => '대기열 섞기',
 		description: '대기열의 곡 순서를 랜덤으로 섞어요.',
 		properties: {},
@@ -210,6 +229,7 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 	const musicRepeatTool: AiTool = {
 		name: 'music_repeat',
 		effect: 'music',
+		highImpact: false,
 		summarize: (args) => (args.mode === undefined || args.mode === null ? '반복 모드 확인' : `반복 모드를 ${inlineValue(args.mode)}(으)로 변경`),
 		description: '반복 모드를 설정하거나 조회해요. mode를 주면 설정하고, 안 주면 현재 모드를 알려줘요.',
 		properties: {
@@ -233,6 +253,7 @@ export function createMusicPlaybackTools(deps: MusicPlaybackToolDeps): AiTool[] 
 	const musicPreviousTool: AiTool = {
 		name: 'music_previous',
 		effect: 'music',
+		highImpact: false,
 		summarize: () => '이전 곡으로 돌아가기',
 		description: '이전에 재생한 곡을 다시 재생해요.',
 		properties: {},

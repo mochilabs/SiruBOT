@@ -5,8 +5,10 @@ const mocks = vi.hoisted(() => ({
 	audio: { getPlayer: vi.fn(), nodeManager: { leastUsedNodes: vi.fn() } },
 	audioService: { getOrCreatePlayer: vi.fn(), connectPlayer: vi.fn(), enqueueTrack: vi.fn(), ensurePlayback: vi.fn() },
 	search: vi.fn(),
-	live: { current: false }
+	live: { current: false },
+	assertSafe: vi.fn()
 }));
+vi.mock('./queryGuard.ts', () => ({ assertSafeMusicUrlTargets: mocks.assertSafe }));
 const playlistPlayback = createPlaylistPlayback({
 	audioService: mocks.audioService as never,
 	getAudio: () => mocks.audio as never
@@ -38,6 +40,11 @@ describe('저장한 목록 재생', () => {
 		mocks.search.mockResolvedValue({ tracks: [] });
 		await expect(playSavedTracks(context(), tracks)).rejects.toThrow('아무 곡도 추가하지 않았어요');
 		expect(mocks.audioService.getOrCreatePlayer).not.toHaveBeenCalled();
+	});
+	it('내부 주소로 풀리는 저장된 곡은 음악 서버에 넘기지 않아요', async () => {
+		mocks.assertSafe.mockRejectedValue(new Error('blocked'));
+		await expect(playSavedTracks(context(), tracks)).rejects.toThrow('아무 곡도 추가하지 않았어요');
+		expect(mocks.search).not.toHaveBeenCalled();
 	});
 	it('검색 중 음성 채널이 바뀌면 이전 채널에 연결하지 않아요', async () => {
 		const input = context();

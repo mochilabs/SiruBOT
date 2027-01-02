@@ -144,7 +144,7 @@ export function createMusicSettingsTools(
 			},
 			controller: {
 				type: 'boolean',
-				description: '곡 재생 시 컨트롤러 카드(버튼 UI) 메시지 전송 여부'
+				description: '곡 재생 시 컨트롤러 카드(버튼 UI) 메시지 전송 여부 (고정 패널에는 적용되지 않고 항상 표시돼요)'
 			},
 			sponsorblock: {
 				type: 'boolean',

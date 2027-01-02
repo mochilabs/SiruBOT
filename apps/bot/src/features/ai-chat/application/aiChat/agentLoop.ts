@@ -174,7 +174,7 @@ export async function runChatTurn(
 				requiresConfirmation(
 					effect,
 					{ externalContent: externalContentTainted, historyHasOthers: historyTainted },
-					{ toolName: toolCall.name, rawArguments: toolCall.arguments }
+					deps.tools.isHighImpact(toolCall.name, toolCall.arguments)
 				) ||
 				deps.tools.needsConfirm(toolCall.name, toolCall.arguments, { knownUrls, tainted })
 			) {

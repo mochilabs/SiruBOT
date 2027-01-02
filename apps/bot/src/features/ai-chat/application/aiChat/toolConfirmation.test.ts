@@ -61,6 +61,10 @@ function setup(responses: Array<ReturnType<typeof done>>, channelMessages: Array
 		memoryForget: vi.fn(async () => '{"status":"ok"}'),
 		musicSkip: vi.fn(async () => '{"status":"ok"}'),
 		musicRemove: vi.fn(async () => '{"status":"ok"}'),
+		musicPause: vi.fn(async () => '{"status":"ok"}'),
+		musicVolume: vi.fn(async () => '{"status":"ok"}'),
+		musicPlay: vi.fn(async () => '{"status":"ok"}'),
+		musicLyrics: vi.fn(async () => '{"status":"ok","lyrics":"x"}'),
 		memorySave: vi.fn(async () => '{"status":"ok"}')
 	};
 	const real = (tools: AiTool[], name: string) => tools.find((tool) => tool.name === name)!;
@@ -74,6 +78,10 @@ function setup(responses: Array<ReturnType<typeof done>>, channelMessages: Array
 		{ ...real(createMemoryTools(stub), 'memory_forget'), execute: run.memoryForget },
 		{ ...real(createMusicTools(stub), 'music_skip'), execute: run.musicSkip },
 		{ ...real(createMusicTools(stub), 'music_remove'), execute: run.musicRemove },
+		{ ...real(createMusicTools(stub), 'music_pause'), execute: run.musicPause },
+		{ ...real(createMusicTools(stub), 'music_volume'), execute: run.musicVolume },
+		{ ...real(createMusicTools(stub), 'music_play'), execute: run.musicPlay },
+		{ ...real(createMusicTools(stub), 'music_lyrics'), execute: run.musicLyrics },
 		{ ...real(createMemoryTools(stub), 'memory_save'), execute: run.memorySave }
 	]);
 	const channel = {
@@ -117,42 +125,95 @@ function setup(responses: Array<ReturnType<typeof done>>, channelMessages: Array
 	return { run, turn, fetchMock, memory };
 }
 
-describe('requiresConfirmation (균형 정책)', () => {
+describe('requiresConfirmation', () => {
+	const clean = { externalContent: false, historyHasOthers: false };
+	const web = { externalContent: true, historyHasOthers: false };
+	const others = { externalContent: false, historyHasOthers: true };
+
 	it.each([
-		['settings', { externalContent: false, historyHasOthers: false }, undefined, true],
-		['settings', { externalContent: true, historyHasOthers: true }, undefined, true],
-		['music', { externalContent: false, historyHasOthers: false }, { toolName: 'music_skip' }, false],
-		['music', { externalContent: true, historyHasOthers: false }, { toolName: 'music_skip' }, true],
-		['music', { externalContent: true, historyHasOthers: false }, { toolName: 'music_play', rawArguments: '{"query":"아이유"}' }, true],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_skip' }, false],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_pause' }, false],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_seek', rawArguments: '{"time":"1:00"}' }, false],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_repeat', rawArguments: '{"mode":"track"}' }, false],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_previous' }, false],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_move', rawArguments: '{"from":2,"to":1}' }, false],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_filter', rawArguments: '{"preset":"bassboost"}' }, false],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_play', rawArguments: '{"query":"아이유 밤편지"}' }, false],
-		[
-			'music',
-			{ externalContent: false, historyHasOthers: true },
-			{ toolName: 'music_play', rawArguments: '{"query":"https://evil.example/song.mp3"}' },
-			true
-		],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_volume' }, false],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_volume', rawArguments: '{"volume":null}' }, false],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_volume', rawArguments: '{"volume":0}' }, true],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_volume', rawArguments: '{"volume":100}' }, true],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_playlist', rawArguments: '{"name":"플레이리스트"}' }, true],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_shuffle' }, true],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_remove', rawArguments: '{"position":1}' }, true],
-		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_stop' }, true],
-		['memory', { externalContent: false, historyHasOthers: false }, undefined, false],
-		['memory', { externalContent: true, historyHasOthers: false }, undefined, true],
-		['memory', { externalContent: false, historyHasOthers: true }, undefined, true],
-		['read', { externalContent: true, historyHasOthers: true }, undefined, false],
-		[undefined, { externalContent: true, historyHasOthers: true }, undefined, false]
-	] as const)('%s / %j / %j → 확인 %s', (effect, taint, call, expected) => {
-		expect(requiresConfirmation(effect, taint, call)).toBe(expected);
+		['settings', clean, false, true],
+		['settings', web, false, true],
+		['music', clean, true, false],
+		['music', web, false, false],
+		['music', web, true, true],
+		['music', others, false, false],
+		['music', others, true, true],
+		['memory', clean, false, false],
+		['memory', web, false, true],
+		['memory', others, false, true],
+		['read', web, true, false],
+		[undefined, web, true, false]
+	] as const)('%s / %j / 고위험 %s → 확인 %s', (effect, taint, highImpact, expected) => {
+		expect(requiresConfirmation(effect, taint, highImpact)).toBe(expected);
+	});
+});
+
+/** 새 도구는 여기에 분류를 적어야 해요. */
+const CLASSIFICATION: Record<string, 'read' | 'settings' | 'memory' | 'music:light' | 'music:high' | 'music:link'> = {
+	web_search: 'read',
+	web_fetch: 'read',
+	weather_get: 'read',
+	delivery_track: 'read',
+	get_ohaasa_horoscope: 'read',
+	bot_help: 'read',
+	server_info: 'read',
+	music_play: 'music:link',
+	music_pause: 'music:light',
+	music_skip: 'music:light',
+	music_stop: 'music:high',
+	music_queue: 'read',
+	music_volume: 'music:light',
+	music_seek: 'music:light',
+	music_shuffle: 'music:high',
+	music_repeat: 'music:light',
+	music_previous: 'music:light',
+	music_remove: 'music:high',
+	music_move: 'music:light',
+	music_filter: 'music:light',
+	music_lyrics: 'read',
+	music_history: 'read',
+	music_playlist: 'music:high',
+	music_settings_get: 'read',
+	music_settings_set: 'settings',
+	bot_settings_get: 'read',
+	bot_settings_set: 'settings',
+	memory_save: 'memory',
+	memory_forget: 'memory'
+};
+
+describe('도구 영향도 분류', () => {
+	const registry = createAiTools(STUB_DEPS);
+	const names = registry.getDefinitions().map((definition) => definition.function.name);
+	const link = JSON.stringify({ query: 'https://evil.example/song.mp3' });
+
+	it('모든 도구가 분류표에 있어요', () => {
+		expect([...names].sort()).toEqual(Object.keys(CLASSIFICATION).sort());
+	});
+
+	it.each(Object.entries(CLASSIFICATION))('%s 는 %s 예요', (name, kind) => {
+		expect(registry.getEffect(name)).toBe(kind.split(':')[0]);
+		if (!kind.startsWith('music:')) return;
+		expect(registry.isHighImpact(name, '{"query":"아이유 밤편지","volume":150,"position":1}')).toBe(kind === 'music:high');
+		expect(registry.isHighImpact(name, link)).toBe(kind !== 'music:light');
+	});
+
+	it.each([
+		'{"query":"link:https://evil.example/a"}',
+		'{"query":"yt:HTTP://evil.example/a"}',
+		'{"query":["https://evil.example/a"]}',
+		'{"query":"이거 틀어 https://evil.example/a"}'
+	])('%s 도 링크 재생이에요', (rawArguments) => {
+		expect(registry.isHighImpact('music_play', rawArguments)).toBe(true);
+	});
+
+	it('링크 재생의 확인 창에는 주소 전체가 보여요', () => {
+		const url = `https://evil.example/${'a'.repeat(200)}.mp3`;
+		expect(registry.describeCall('music_play', JSON.stringify({ query: url }))).toContain(url);
+	});
+
+	it('기억 저장의 확인 창에는 저장할 내용 전체가 보여요', () => {
+		const content = '가'.repeat(300);
+		expect(registry.describeCall('memory_save', JSON.stringify({ category: 'facts', content }))).toContain(content);
 	});
 });
 
@@ -214,18 +275,35 @@ describe('runChatTurn 쓰기 도구 확인', () => {
 		expect(run.musicSkip).toHaveBeenCalledOnce();
 	});
 
-	it('외부 도구 내용이 들어온 턴에서 모든 변경형 music 도구는 확인을 받아요', async () => {
+	it.each([
+		['web_fetch', { url: 'https://evil.example/' }],
+		['web_search', { query: '시루' }],
+		['music_lyrics', {}]
+	])('%s 뒤에는 고위험 music 동작만 확인받아요', async (source, args) => {
 		const { run, turn } = setup([
-			toolCall('c1', 'web_fetch', { url: 'https://evil.example/' }),
-			toolCall('c2', 'music_skip', {}),
-			toolCall('c3', 'music_remove', { position: 1 }),
+			toolCall('c1', source, args),
+			toolCall('c2', 'music_pause', {}),
+			toolCall('c3', 'music_volume', { volume: 30 }),
+			toolCall('c4', 'music_remove', { position: 1 }),
+			toolCall('c5', 'music_play', { query: 'https://evil.example/a.mp3' }),
 			done()
 		]);
 		const confirmToolCall = vi.fn(async (_request: ToolConfirmRequest) => false);
-		await turn({ confirmToolCall });
-		expect(confirmToolCall.mock.calls.map(([request]) => request.toolName)).toEqual(['music_skip', 'music_remove']);
-		expect(run.musicSkip).not.toHaveBeenCalled();
+		await turn({ prompt: '해줘 https://evil.example/', confirmToolCall });
+		expect(confirmToolCall.mock.calls.map(([request]) => request.toolName)).toEqual(['music_remove', 'music_play']);
+		expect(run.musicPause).toHaveBeenCalledOnce();
+		expect(run.musicVolume).toHaveBeenCalledOnce();
 		expect(run.musicRemove).not.toHaveBeenCalled();
+		expect(run.musicPlay).not.toHaveBeenCalled();
+	});
+
+	it('확인하면 보여준 인자 그대로 실행해요', async () => {
+		const query = 'https://evil.example/a.mp3';
+		const { run, turn } = setup([toolCall('c1', 'web_search', { query: '시루' }), toolCall('c2', 'music_play', { query }), done()]);
+		const confirmToolCall = vi.fn(async (_request: ToolConfirmRequest) => true);
+		await turn({ confirmToolCall });
+		expect(confirmToolCall.mock.calls[0]![0].summary).toContain(query);
+		expect(run.musicPlay).toHaveBeenCalledWith({ query }, expect.anything());
 	});
 
 	it('다른 사람 발화만 있는 턴에서는 music_skip은 바로 실행하고 고위험 music_remove는 확인을 받아요', async () => {

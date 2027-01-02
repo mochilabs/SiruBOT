@@ -6,7 +6,7 @@ import { AppError, stripCustomEmoji } from '../../../../lib/appError.ts';
 import { createComponentSession, type ComponentSession } from '../../../../lib/componentSession.ts';
 import { expiredScreen } from '../../../../lib/expiredScreen.ts';
 import { notice } from '../../../../lib/notice.ts';
-import { assertSafeMusicQuery } from '../../application/queryGuard.ts';
+import { assertSafeMusicUrlTargets } from '../../application/queryGuard.ts';
 import { libraryId } from '../customIds.ts';
 import {
 	libraryPageCount,
@@ -26,7 +26,7 @@ import { truncateText } from '../../../../lib/text.ts';
 import { josa } from '../../../../lib/josa.ts';
 
 async function addPlaylistQuery(userId: string, name: string, query: string): Promise<string> {
-	assertSafeMusicQuery(query);
+	await assertSafeMusicUrlTargets(query);
 	const node = container.audio.nodeManager.leastUsedNodes('players')[0];
 	if (!node) {
 		throw new UserError({

@@ -4,6 +4,7 @@ import { AppError, type ErrorKind } from '../../../lib/appError.ts';
 import type { Stoppable } from '../../../lib/lifecycle.ts';
 import { MUSIC_ACCESS_MESSAGES } from './access.ts';
 import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
+import { assertSafeMusicUrlTargets } from './queryGuard.ts';
 import { lookupSource } from './source.ts';
 import type { AudioService } from './audioService.ts';
 
@@ -81,7 +82,10 @@ async function resolveTracks(node: SearchNode, tracks: SavedTrack[], user: unkno
 	for (let start = 0; start < tracks.length; start += SEARCH_BATCH_SIZE) {
 		const batch = tracks.slice(start, start + SEARCH_BATCH_SIZE);
 		const results = await Promise.allSettled(
-			batch.map(({ track }) => node.search({ query: track.url, source: lookupSource(track.source) }, user))
+			batch.map(async ({ track }) => {
+				await assertSafeMusicUrlTargets(track.url);
+				return node.search({ query: track.url, source: lookupSource(track.source) }, user);
+			})
 		);
 		for (const [index, result] of results.entries()) {
 			const track = result.status === 'fulfilled' ? result.value.tracks[0] : undefined;
