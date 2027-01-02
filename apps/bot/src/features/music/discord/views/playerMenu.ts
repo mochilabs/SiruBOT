@@ -18,6 +18,7 @@ import { repeatEmoji } from './repeat.ts';
 
 const SCREENS = {
 	lyrics: { label: '가사', icon: 'mic' },
+	playlist: { label: '플레이리스트', icon: 'folder' },
 	save: { label: '담기', icon: 'inbox_tray' },
 	recommend: { label: '추천 곡', icon: 'sparkle' },
 	recent: { label: '최근 곡', icon: 'clock' },
@@ -65,8 +66,8 @@ export function morePanel({ canShuffle, autoplay, repeatMode, liveLyrics }: More
 		.addTextDisplayComponents((text) => text.setContent(`### ${emoji('tools')} 더 보기`))
 		.addActionRowComponents(
 			row(open('lyrics'), open('save'), open('recommend')),
-			row(open('volume'), open('filter'), open('recent')),
-			row(open('seek'), button('shuffle', '섞기', emoji('shuffle')).setDisabled(!canShuffle))
+			row(open('playlist'), open('filter'), open('volume')),
+			row(open('recent'), open('seek'), button('shuffle', '섞기', emoji('shuffle')).setDisabled(!canShuffle))
 		);
 	addSeparator(container);
 	container.addActionRowComponents(

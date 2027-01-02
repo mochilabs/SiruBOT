@@ -129,7 +129,7 @@ describe('player menu custom ids', () => {
 		expect(choose('save').isSome()).toBe(true);
 
 		const panelIds = ids(morePanel({ canShuffle: true, autoplay: false, repeatMode: 'off', liveLyrics: false }).toJSON());
-		expect(panelIds).toHaveLength(11);
+		expect(panelIds).toHaveLength(12);
 		for (const id of panelIds) expect(controllerId.decode(id)?.action, id).toBe('morePick');
 
 		for (const modal of [
