@@ -59,7 +59,10 @@ async function track<T>(control: LoadControl, task: Promise<T>): Promise<T> {
 
 export type SearchNode = {
 	connected?: boolean;
-	search: (query: { query: string; source: ReturnType<typeof lookupSource> }, requester: unknown) => Promise<{ loadType?: string; tracks: Track[] }>;
+	search: (
+		query: { query: string; source: ReturnType<typeof lookupSource> },
+		requester: unknown
+	) => Promise<{ loadType?: string; tracks: Track[] }>;
 	decode: { singleTrack: (encoded: string, requester: unknown) => Promise<Track | null> };
 };
 
