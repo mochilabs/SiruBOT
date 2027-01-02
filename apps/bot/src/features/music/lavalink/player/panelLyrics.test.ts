@@ -145,7 +145,7 @@ describe('PanelLyrics', () => {
 		const current = await ready();
 		current.filterState = { ...current.filterState, toggles: ['nightcore'] };
 		expect(panel.frame(current)).toBeNull();
-		current.filterState = { ...current.filterState, toggles: ['8d'] };
+		current.filterState = { ...current.filterState, toggles: ['karaoke'] };
 		expect(panel.frame(current)).not.toBeNull();
 	});
 

@@ -51,7 +51,7 @@ beforeEach(() => {
 describe("player command route — filter actions", () => {
   it("filter-toggles 명령을 검증하고 전달해요", async () => {
     const res = await POST(
-      makeReq({ action: "filter-toggles", toggles: ["nightcore", "8d"] }),
+      makeReq({ action: "filter-toggles", toggles: ["nightcore", "karaoke"] }),
       { params: Promise.resolve({ id: guildId }) },
     );
 
@@ -62,7 +62,7 @@ describe("player command route — filter actions", () => {
       from: undefined,
       to: undefined,
       positionMs: undefined,
-      toggles: ["nightcore", "8d"],
+      toggles: ["nightcore", "karaoke"],
       bands: undefined,
       presetId: undefined,
     });

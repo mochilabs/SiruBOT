@@ -348,9 +348,9 @@ describe('web player permissions', () => {
 			const bands = [1, 2, 0, 0, -1, 0, 0, 0, 0, 3];
 			const userPresetId = 'ecbbfba6-987c-46fa-b7b2-49f517db1c1e';
 
-			const r1 = await control({ action: 'filter-toggles', toggles: ['8d'] }, {});
+			const r1 = await control({ action: 'filter-toggles', toggles: ['karaoke'] }, {});
 			expect(r1.response.error).toBeUndefined();
-			expect(filters.setToggles).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ guildId: 'guild', userId: 'user' }), ['8d']);
+			expect(filters.setToggles).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ guildId: 'guild', userId: 'user' }), ['karaoke']);
 
 			const r2 = await control({ action: 'filter-eq', bands }, {});
 			expect(r2.response.error).toBeUndefined();

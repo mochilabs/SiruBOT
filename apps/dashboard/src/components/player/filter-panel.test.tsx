@@ -256,8 +256,8 @@ describe("FilterPanel", () => {
     fetchMock.mockResolvedValueOnce(Response.json({ error: "지금은 공간 음향을 쓸 수 없어요." }, { status: 503 }));
     await act(async () => findButton("강하게")!.click());
     expect(toastMock.error).toHaveBeenCalled();
-    expect(findButton("강하게")!.getAttribute("aria-pressed")).toBe("false");
-    expect(findButton("보통")!.getAttribute("aria-pressed")).toBe("true");
+    expect(findButton("강하게")!.getAttribute("aria-checked")).toBe("false");
+    expect(findButton("보통")!.getAttribute("aria-checked")).toBe("true");
   });
 
   it("shows 수정됨 badge when a preset is edited via keyboard slider change", async () => {
@@ -549,16 +549,16 @@ describe("FilterPanel", () => {
         eqPreset: null,
       }),
     );
-    expect(findButton("8D")?.getAttribute("aria-pressed")).toBe("false");
+    expect(findButton("노래방")?.getAttribute("aria-pressed")).toBe("false");
 
     await renderPanel(
       makeState({
-        toggles: ["8d"],
+        toggles: ["karaoke"],
         eq: [2.5, 0, 0, 0, 0, 0, 0, 0, 0, -3],
         eqPreset: { kind: "builtin", id: "vocal", name: "보컬", modified: true },
       }),
     );
-    expect(findButton("8D")?.getAttribute("aria-pressed")).toBe("true");
+    expect(findButton("노래방")?.getAttribute("aria-pressed")).toBe("true");
     expect(document.body.textContent).toContain("+2.5 dB");
     expect(document.body.textContent).toContain("-3.0 dB");
     expect(document.body.textContent).toContain("수정됨");

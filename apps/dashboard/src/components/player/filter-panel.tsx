@@ -363,7 +363,7 @@ export function FilterPanel({
               {CONTROL_BLOCKED_HINT}
             </p>
           )}
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" role="group" aria-label="음향 효과">
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center" role="group" aria-label="음향 효과">
             {FILTER_TOGGLES.map((toggle) => {
               const active = displayedToggles.includes(toggle.name);
               return (

@@ -135,12 +135,12 @@ describe('playerWeb request contracts', () => {
 		expect(spatial(undefined)).toBe(false);
 
 		const bands = Array(10).fill(0);
-		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-toggles', toggles: ['8d'] }).success).toBe(
-			true
-		);
+		expect(
+			playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-toggles', toggles: ['karaoke'] }).success
+		).toBe(true);
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-toggles' }).success).toBe(false);
 		expect(
-			playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-toggles', toggles: Array(11).fill('8d') })
+			playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-toggles', toggles: Array(11).fill('karaoke') })
 				.success
 		).toBe(false);
 
