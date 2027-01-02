@@ -4,6 +4,7 @@ import * as guildPlayback from '../../../../services/guildSettings/playback.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import type { PlayerScreen } from '../customIds.ts';
 import { openLyrics } from '../managers/lyricsSession.ts';
+import { openPlaylistPanel } from '../managers/playlistSession.ts';
 import { openRecommendations } from '../managers/recommendSession.ts';
 import { openTrackSave } from '../managers/trackSaveSession.ts';
 import { filterView } from '../views/filter.ts';
@@ -17,6 +18,10 @@ export async function openPlayerScreen(interaction: ControllerInteraction, scree
 	switch (screen) {
 		case 'recent':
 			await openRecentTracks(interaction);
+			return;
+		case 'playlist':
+			await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
+			await openPlaylistPanel(interaction);
 			return;
 		case 'lyrics':
 		case 'save':

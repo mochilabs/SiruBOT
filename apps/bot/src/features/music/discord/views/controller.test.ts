@@ -200,7 +200,19 @@ describe('controllerView action rows', () => {
 				morePanel({ canShuffle: true, autoplay: false, repeatMode: 'off', liveLyrics: null, ...state }).toJSON() as unknown as PlainComponent
 			).flat() as Array<PlainComponent & { label: string; disabled?: boolean }>;
 		const labels = (state: Partial<MorePanelState>) => buttons(state).map((button) => button.label);
-		expect(labels({})).toEqual(['가사', '담기', '추천 곡', '볼륨', '필터', '최근 곡', '시간 이동', '섞기', '반복 꺼짐', '자동재생 꺼짐']);
+		expect(labels({})).toEqual([
+			'가사',
+			'담기',
+			'추천 곡',
+			'플레이리스트',
+			'필터',
+			'볼륨',
+			'최근 곡',
+			'시간 이동',
+			'섞기',
+			'반복 꺼짐',
+			'자동재생 꺼짐'
+		]);
 		expect(labels({ repeatMode: 'track', autoplay: true }).slice(-2)).toEqual(['한 곡 반복', '자동재생 켜짐']);
 		expect(labels({ liveLyrics: false }).at(-1)).toBe('실시간 가사 꺼짐');
 		expect(labels({ liveLyrics: true }).at(-1)).toBe('실시간 가사 켜짐');
