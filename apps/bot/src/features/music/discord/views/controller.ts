@@ -6,10 +6,14 @@ import {
 	ButtonStyle,
 	channelLink,
 	escapeMarkdown,
+	MenuActionItemStyle,
+	OverflowMenuBuilder,
+	parseEmoji,
 	SectionBuilder,
 	StringSelectMenuBuilder,
 	StringSelectMenuOptionBuilder,
 	TextDisplayBuilder,
+	type APIMessageComponentEmoji,
 	type ContainerBuilder
 } from 'discord.js';
 import { Track } from 'lavalink-client';
@@ -179,9 +183,12 @@ function addPinnedRows(container: ContainerBuilder, player: CustomPlayer, curren
 		withFixedIds(playerMenuRow(), ROW_IDS.menu),
 		withFixedIds(queuePickRow(player, shown, start), ROW_IDS.queuePick)
 	);
-	const bottom = [...(pages > 1 ? pagerButtons(page, pages) : []), ...serverButtons(player, pages > 1)];
+	const bottom: Array<ButtonBuilder | OverflowMenuBuilder> =
+		pages > 1 ? [...pagerButtons(page, pages), ...serverOverflow(player)] : serverButtons(player);
 	if (bottom.length > 0) {
-		container.addActionRowComponents(withFixedIds(new ActionRowBuilder<ButtonBuilder>().addComponents(bottom), ROW_IDS.bottom));
+		container.addActionRowComponents(
+			withFixedIds(new ActionRowBuilder<ButtonBuilder | OverflowMenuBuilder>().addComponents(bottom), ROW_IDS.bottom)
+		);
 	}
 }
 
@@ -212,7 +219,10 @@ function queuePickRow(player: CustomPlayer, shown: readonly QueuedEntry[], start
 
 const textDisplay = (content: string) => new TextDisplayBuilder().setContent(content);
 
-function withFixedIds<T extends ButtonBuilder | StringSelectMenuBuilder>(row: ActionRowBuilder<T>, base: number): ActionRowBuilder<T> {
+function withFixedIds<T extends ButtonBuilder | StringSelectMenuBuilder | OverflowMenuBuilder>(
+	row: ActionRowBuilder<T>,
+	base: number
+): ActionRowBuilder<T> {
 	row.components.forEach((component, index) => component.setId(base + index + 1));
 	return row.setId(base);
 }
@@ -274,17 +284,57 @@ function pagerButtons(page: number, pages: number): ButtonBuilder[] {
 	return [turn(page - 1, emoji('page_prev')), position, turn(page + 1, emoji('page_next'))];
 }
 
-/** 누르면 상태와 그래프를 보여주는 음성 서버 버튼과 대시보드 링크예요. 쪽 버튼과 한 줄에 들어가야 할 때는 대시보드 글자를 빼요. */
-function serverButtons(player: CustomPlayer, narrow: boolean): ButtonBuilder[] {
+/** 누르면 상태와 그래프를 보여주는 음성 서버 버튼과 대시보드 링크예요. */
+function serverButtons(player: CustomPlayer): ButtonBuilder[] {
 	const webPlayer = webPlayerUrl(player.guildId);
 	const nodeId = player.node?.id;
 	const buttons: ButtonBuilder[] = [];
 	if (nodeId) buttons.push(iconButton(controllerId.encode('voiceServer'), emoji('radio_wave')).setLabel(fitWidth(nodeId, TEXT_WIDTH.node)));
 	if (webPlayer) {
-		const dashboard = new ButtonBuilder().setURL(webPlayer).setEmoji(emoji('globe')).setStyle(ButtonStyle.Link);
-		buttons.push(narrow ? dashboard : dashboard.setLabel('대시보드'));
+		buttons.push(new ButtonBuilder().setURL(webPlayer).setLabel('대시보드').setEmoji(emoji('globe')).setStyle(ButtonStyle.Link));
 	}
 	return buttons;
+}
+
+function toApiEmoji(icon: string): APIMessageComponentEmoji | undefined {
+	if (/^\d{17,19}$/.test(icon)) return { id: icon };
+	const parsed = parseEmoji(icon);
+	if (!parsed) return undefined;
+	return {
+		...(parsed.id ? { id: parsed.id } : {}),
+		...(parsed.name ? { name: parsed.name } : {}),
+		...(parsed.animated ? { animated: true } : {})
+	};
+}
+
+/** 큐 페이지 버튼이 함께 놓일 때는 서버·대시보드를 더보기(•••) 메뉴 하나로 접어요. */
+function serverOverflow(player: CustomPlayer): OverflowMenuBuilder[] {
+	const webPlayer = webPlayerUrl(player.guildId);
+	const nodeId = player.node?.id;
+	if (!nodeId && !webPlayer) return [];
+	return [
+		new OverflowMenuBuilder().addGroups((group) => {
+			if (nodeId) {
+				group.addComponents((item) => {
+					item.setStyle(MenuActionItemStyle.Default)
+						.setCustomId(controllerId.encode('voiceServer'))
+						.setLabel(`음성 서버 (${fitWidth(nodeId, TEXT_WIDTH.node)})`);
+					const icon = toApiEmoji(emoji('radio_wave'));
+					if (icon) item.setEmoji(icon);
+					return item;
+				});
+			}
+			if (webPlayer) {
+				group.addComponents((item) => {
+					item.setStyle(MenuActionItemStyle.Link).setURL(webPlayer).setLabel('대시보드');
+					const icon = toApiEmoji(emoji('globe'));
+					if (icon) item.setEmoji(icon);
+					return item;
+				});
+			}
+			return group;
+		})
+	];
 }
 
 /** 누가 신청했거나 왜 나오는 곡인지, 어느 채널에서 나오는지예요. */
