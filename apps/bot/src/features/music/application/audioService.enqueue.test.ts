@@ -196,7 +196,7 @@ describe('AudioService.enqueueTrack, 순서 정하기', () => {
 		return { service, player, tracks, preloadUpcoming };
 	}
 
-	it('번갈아 재생이 켜져 있으면 다른 사람 곡을 앞에 끼워 넣고 다음 곡을 다시 준비해요', async () => {
+	it('페어큐가 켜져 있으면 다른 사람 곡을 앞에 끼워 넣고 다음 곡을 다시 준비해요', async () => {
 		const [a1, a2] = [track('a1'), track('a2')];
 		const { service, player, tracks, preloadUpcoming } = setup({ fair: true, queued: [a1, a2] });
 		const b1 = track('b1', 'user-2');

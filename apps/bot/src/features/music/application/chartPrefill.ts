@@ -56,7 +56,10 @@ export class ChartPrefill implements Stoppable {
 		if (!store.isReady() || !(await store.claim(LOCK_KEY, TURN_SECONDS))) return;
 		const node = this.deps.getNode();
 		if (!node) return;
-		const [next] = await tracks.missingFrom(await this.chartSongs());
+		const songs = await this.chartSongs();
+		// 차트를 하나도 못 받은 것과 다 찾은 것은 달라요. 다음 차례에 다시 받아요.
+		if (songs.length === 0) return;
+		const [next] = await tracks.missingFrom(songs);
 		if (!next) return store.set(LOCK_KEY, 'full', REST_SECONDS.full);
 		try {
 			await tracks.warm(next, node);

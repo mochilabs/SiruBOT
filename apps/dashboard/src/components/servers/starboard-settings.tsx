@@ -23,6 +23,7 @@ import { notifyApiError, notifySaved } from "@/lib/notify";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 
 import { CHANNEL_FEATURES_TAB } from "./channel-toggle-section";
+import { StarboardInfoTip } from "./feature-info-tips";
 import { FeatureSection, SettingsToggleRow } from "./feature-layout";
 import { InstantSwitch, type InstantToggleBinding, useInstantToggle } from "./instant-switch";
 import { SettingsPanel } from "./settings-panel";
@@ -189,7 +190,7 @@ export function StarboardSettings({ guildId }: { guildId: string }) {
 		>
 			{(current) => (
 				<div className="flex flex-col gap-6">
-					<FeatureSection title="기본">
+					<FeatureSection title="기본" titleSuffix={<StarboardInfoTip />}>
 						<Field htmlFor={CHANNEL_FIELD_ID} label="스타보드 채널" description="글이 올라갈 채널이에요." error={waitingForChannel ? "스타보드 채널을 골라 주세요." : undefined}>
 							{channelsError ? (
 								<ChannelListError error={channelsError} onRetry={reloadChannels} />

@@ -10,20 +10,22 @@ export interface ArrangeQueueOptions<T> {
 	pinned: number;
 }
 
-/** The song playing now counts as its requester's first turn. */
+/**
+ * Goes right before the first requester who would get a second turn since this requester's last song.
+ * The song playing now counts as a turn. Same idea as JMusicBot's FairQueue (docs/3rdparty.md).
+ */
 function fairIndex(queue: readonly (string | null)[], requester: string | null, current: string | null, pinned: number): number {
-	const taken = new Map<string, number>(current === null ? [] : [[current, 1]]);
-	const turns = queue.map((id) => {
-		if (id === null) return 0;
-		const turn = (taken.get(id) ?? 0) + 1;
-		taken.set(id, turn);
-		return turn;
-	});
 	if (requester === null) return queue.length;
-	const turn = (taken.get(requester) ?? 0) + 1;
-	const from = Math.max(pinned, queue.lastIndexOf(requester) + 1);
-	const index = turns.findIndex((other, at) => at >= from && other > turn);
-	return index < 0 ? queue.length : index;
+	const last = queue.lastIndexOf(requester);
+	const served = new Set<string>();
+	if (last < 0 && current !== null && current !== requester) served.add(current);
+	for (let at = last + 1; at < queue.length; at++) {
+		const other = queue[at] ?? null;
+		if (other === null) continue;
+		if (served.has(other)) return Math.max(at, pinned);
+		served.add(other);
+	}
+	return queue.length;
 }
 
 export function arrangeQueue<T>(existing: readonly T[], added: readonly T[], options: ArrangeQueueOptions<T>): T[] {

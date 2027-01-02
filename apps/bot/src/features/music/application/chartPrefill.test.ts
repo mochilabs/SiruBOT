@@ -68,6 +68,18 @@ describe('ChartPrefill', () => {
 		expect(warm).toHaveBeenCalledTimes(2);
 	});
 
+	it('차트를 못 받았으면 다 찾은 것으로 보지 않고 다음 차례에 다시 받아요', async () => {
+		const { clock, warm, fetchChart, create } = setup();
+		fetchChart.mockRejectedValue(new Error('down'));
+		const prefill = create();
+		await prefill.tick();
+		expect(warm).not.toHaveBeenCalled();
+		fetchChart.mockImplementation(async (id: string) => ({ id, fetchedAt: 1, entries: [entry('하나')] }) as never);
+		clock.now = 60_000;
+		await prefill.tick();
+		expect(warm).toHaveBeenCalledOnce();
+	});
+
 	it('Redis가 없으면 찾지 않아요', async () => {
 		const { warm, create } = setup({ ready: false });
 		await create().tick();

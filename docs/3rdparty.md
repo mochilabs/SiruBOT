@@ -151,6 +151,10 @@ All callers live in `mixerService.ts`. The plugin's `api/openapi.yaml` is the fu
 | `@sentry/node` + `@sentry/profiling-node` | `^9.47.2` | bot/utils | `apps/bot/src/core/sentry.ts` |
 | `undici` / `tslog` | `^7.30.1` / `^4.11.0` | `undici`: crawler/shardmanager/utils. `tslog`: bot/data-api/app-kit/utils | HTTP / logging |
 
+### Algorithm Credit
+
+- **JMusicBot `FairQueue`** ([jagrosh/MusicBot](https://github.com/jagrosh/MusicBot), Apache-2.0): `apps/bot/src/features/music/application/fairQueue.ts` uses the same idea for the take-turns queue (insert before the first requester who would repeat since your last song). No code was copied. SiruBOT also counts the song playing now, gives no turn to recommendations and TTS clips, and never inserts before tracks the music server already took.
+
 ---
 
 ## 3. External HTTP Services

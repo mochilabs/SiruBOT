@@ -27,7 +27,6 @@ interface SpatialAudioSectionProps {
 export function SpatialAudioSection({ spatial = DEFAULT_SPATIAL_AUDIO, disabled, onChange }: SpatialAudioSectionProps) {
   const [guess, setGuess] = useState<SpatialAudioState | null>(null);
   const shown = guess ?? spatial;
-  const sound = SPATIAL_SOUNDS.find(({ id }) => id === shown.sound) ?? SPATIAL_SOUNDS[0];
   const signature = `${spatial.enabled},${spatial.sound},${spatial.level}`;
 
   useEffect(() => {
@@ -81,10 +80,6 @@ export function SpatialAudioSection({ spatial = DEFAULT_SPATIAL_AUDIO, disabled,
           );
         })}
       </div>
-
-      <p aria-live="polite" className="text-xs text-muted-foreground">
-        {shown.enabled ? `${sound.description}.` : "소리를 고르면 바로 켜져요."}
-      </p>
 
       <div className="flex items-center gap-3">
         <span aria-hidden className="shrink-0 text-xs font-medium text-muted-foreground">

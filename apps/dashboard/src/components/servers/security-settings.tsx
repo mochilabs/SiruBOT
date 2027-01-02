@@ -33,6 +33,7 @@ import { notifyApiError, notifySaved } from "@/lib/notify";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { withPending } from "@/lib/with-pending";
 
+import { TrapInfoTip } from "./feature-info-tips";
 import { FeatureSection, SettingsToggleRow } from "./feature-layout";
 import { InstantSwitch, useInstantToggle } from "./instant-switch";
 import { SecurityMessageEditor, type SecurityMessageForm } from "./security-message-editor";
@@ -326,7 +327,7 @@ export function SecuritySettings({ guildId, guildName }: { guildId: string; guil
 							/>
 						</FeatureSection>
 
-						<FeatureSection title="허니팟">
+						<FeatureSection title="허니팟" titleSuffix={<TrapInfoTip />}>
 							<p className="text-sm text-muted-foreground">아무도 쓰면 안 되는 함정 채널을 두고, 거기에 글을 쓴 스팸 계정을 잡아요. 걸린 계정이 최근 1시간 동안 쓴 글도 지워요.</p>
 							{trapOn && data?.trapChannelId ? (
 								<div className="flex flex-wrap items-center justify-between gap-3">

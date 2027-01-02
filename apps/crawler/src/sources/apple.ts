@@ -8,14 +8,15 @@ type AppleChartId = Extract<MusicChartId, `apple-${string}`>;
 const feedUrl = (country: string) => `https://rss.applemarketingtools.com/api/v2/${country}/music/most-played/100/songs.json`;
 
 const feedSchema = z.object({
-	feed: z.object({ results: z.array(z.object({ name: z.string(), artistName: z.string() })) })
+	feed: z.object({ results: z.array(z.object({ name: z.string(), artistName: z.string(), artworkUrl100: z.string().optional() })) })
 });
 
 export function parseApple(json: string) {
-	return feedSchema.parse(JSON.parse(json)).feed.results.map(({ name, artistName }, index) => ({
+	return feedSchema.parse(JSON.parse(json)).feed.results.map(({ name, artistName, artworkUrl100 }, index) => ({
 		rank: index + 1,
 		title: name.trim(),
-		artist: artistName.trim()
+		artist: artistName.trim(),
+		artworkUrl: artworkUrl100?.replace(/\/100x100([a-z]*\.\w+)$/, '/200x200$1')
 	}));
 }
 

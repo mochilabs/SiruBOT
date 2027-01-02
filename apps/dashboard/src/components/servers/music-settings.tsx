@@ -23,6 +23,8 @@ import { GUILD_SETTINGS_DEFAULTS } from "@/lib/guild-settings-defaults";
 import { TTS_ANNOUNCE_ITEMS } from "@/lib/guild-settings-options";
 import type { GuildSettings } from "@/types/settings";
 
+import { FairQueueInfoTip } from "./fair-queue-info-tip";
+import { AnnounceInfoTip } from "./feature-info-tips";
 import { FeatureAdvanced, FeatureSection, SettingsToggleRow } from "./feature-layout";
 import { InstantSwitch } from "./instant-switch";
 import { MixerInfoTip } from "./mixer-info";
@@ -160,7 +162,7 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
 
   const controller = useMusicToggle("enableController", "재생 컨트롤러 메시지", "를", draft, panel, save);
   const panelLyrics = useMusicToggle("panelLyrics", "고정 패널 실시간 가사", "를", draft, panel, save);
-  const fairQueue = useMusicToggle("fairQueueEnabled", "번갈아 재생", "을", draft, panel, save);
+  const fairQueue = useMusicToggle("fairQueueEnabled", "페어큐", "를", draft, panel, save);
   const related = useMusicToggle("related", "추천곡 자동재생", "을", draft, panel, save);
   const silenceSkip = useMusicToggle("silenceSkip", "무음 스킵", "을", draft, panel, save);
   const normalization = useMusicToggle("normalizationEnabled", "볼륨 정규화", "를", draft, panel, save);
@@ -197,9 +199,10 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
                 />
               )}
               <SettingsToggleRow
-                title="번갈아 재생"
+                title="페어큐 (FairQueue™)"
+                extra={<FairQueueInfoTip />}
                 description="곡을 넣으면 신청한 사람끼리 한 곡씩 번갈아 나오게 놓아요."
-                control={<InstantSwitch binding={fairQueue} aria-label="번갈아 재생" />}
+                control={<InstantSwitch binding={fairQueue} aria-label="페어큐" />}
               />
               <SettingsToggleRow
                 title="추천곡 자동재생"
@@ -214,7 +217,7 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
                 description={
                   <span className="inline-flex flex-wrap items-center gap-1">
                     {TRANSITION_HINTS[mode]}
-                    <MixerInfoTip kind="crossfade" />
+                    <MixerInfoTip kind={mode === "automix" ? "automix" : "crossfade"} />
                   </span>
                 }
               >
@@ -285,13 +288,22 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
                 />
                 <SettingsToggleRow
                   title="볼륨 정규화"
-                  description="첫 곡 기준으로 다음 곡들의 볼륨을 자동으로 맞춰요."
+                  description="소리가 큰 곡을 줄여서 곡마다 비슷하게 맞춰요."
+                  extra={<MixerInfoTip kind="normalization" />}
                   control={<InstantSwitch binding={normalization} aria-label="볼륨 정규화" />}
                 />
               </FeatureSection>
 
               <FeatureSection title="음성 안내와 음악">
-                <Field label="음성 안내 방식" description={announceHint}>
+                <Field
+                  label="음성 안내 방식"
+                  description={
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      {announceHint}
+                      <AnnounceInfoTip mode={form.ttsAnnounceMode} />
+                    </span>
+                  }
+                >
                   <SegmentedControl
                     label="음성 안내 방식"
                     value={form.ttsAnnounceMode}

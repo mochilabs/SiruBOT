@@ -15,8 +15,7 @@ export const MUSIC_ACCESS_MESSAGES = {
 				? [`-# 곡을 넘기고 싶다면 플레이어의 ${emoji('arrow_forward')}나 ${commandCode('skip', '으로/로')} 투표를 열 수 있어요.`]
 				: [])
 		].join('\n'),
-	fairNextOnly: () =>
-		`${emoji('headphone')} 번갈아 재생을 켠 서버에서는 서버 관리 권한이 있거나 음성 채널에 혼자 있을 때만 바로 다음에 넣을 수 있어요.`,
+	fairNextOnly: () => `${emoji('headphone')} 페어큐를 켠 서버에서는 서버 관리 권한이 있거나 음성 채널에 혼자 있을 때만 바로 다음에 넣을 수 있어요.`,
 	noSong: () => `${emoji('music_note')} 현재 곡이 없어요. 먼저 ${commandLabel('play', '으로/로')} 곡을 추가해 주세요.`
 } as const;
 

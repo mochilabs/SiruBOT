@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { MusicChartEntry } from '@sirubot/utils/charts';
 import { parse } from 'node-html-parser';
-import { textOf, type ChartSource } from './types.ts';
+import { imageOf, textOf, type ChartSource } from './types.ts';
 
 const CHART_URL = 'https://www.genie.co.kr/chart/top200';
 const PAGES = [1, 2];
@@ -17,7 +17,8 @@ export function parseGenie(html: string): MusicChartEntry[] {
 			return {
 				rank: Number.parseInt(textOf(row.querySelector('td.number')), 10),
 				title: textOf(title),
-				artist: textOf(row.querySelector('a.artist'))
+				artist: textOf(row.querySelector('a.artist')),
+				artworkUrl: imageOf(row.querySelector('img'))
 			};
 		});
 }
