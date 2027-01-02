@@ -14,6 +14,7 @@ import { registerYoutubeRoutes } from './routes/youtube.ts';
 import { ChartStore } from './services/chartStore.ts';
 import { TrackMatcher } from './services/trackMatcher.ts';
 import { createYoutubeSearch } from './services/youtubeSearch.ts';
+import { apple } from './sources/apple.ts';
 import { createGenie } from './sources/genie.ts';
 import { melon } from './sources/melon.ts';
 import { fetchHtml } from './utils/fetchHtml.ts';
@@ -43,7 +44,7 @@ export async function buildServer(env: Env) {
 	if (!matcher) getLogger('matcher').warn('LAVALINK_REST_URL이나 LAVALINK_PASSWORD가 없어서 차트 곡을 미리 찾지 않아요.');
 
 	const charts: ChartStore = new ChartStore({
-		sources: [melon, createGenie()],
+		sources: [melon, createGenie(), apple],
 		fetchHtml,
 		logger: getLogger('charts'),
 		refreshMs: env.CHART_REFRESH_MINUTES * 60_000,

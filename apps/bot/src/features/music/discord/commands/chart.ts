@@ -6,7 +6,7 @@ import { ApplicationIntegrationType, ChatInputCommandInteraction } from 'discord
 import { AppError } from '../../../../lib/appError.ts';
 import { openCharts } from '../managers/chartSession.ts';
 
-@ApplyOptions<Command.Options>({ name: 'chart', description: 'Play the Melon or Genie chart.', fullCategory: ['음악'] })
+@ApplyOptions<Command.Options>({ name: 'chart', description: 'Play the Melon, Genie or Apple Music chart.', fullCategory: ['음악'] })
 export class ChartCommand extends Command {
 	public override registerApplicationCommands(registry: Command.Registry) {
 		registry.registerChatInputCommand((builder) =>
@@ -15,7 +15,7 @@ export class ChartCommand extends Command {
 				.setName(this.name)
 				.setNameLocalizations({ ko: COMMAND_NAMES.chart })
 				.setDescription(this.description)
-				.setDescriptionLocalizations({ ko: '멜론과 지니 인기곡을 골라서 재생해요.' })
+				.setDescriptionLocalizations({ ko: '멜론, 지니, Apple Music 인기곡을 골라서 재생해요.' })
 		);
 	}
 
