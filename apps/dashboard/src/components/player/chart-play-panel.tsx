@@ -69,19 +69,17 @@ export function ChartPlayPanel({ guildId, canPlay }: { guildId: string; canPlay:
 					))}
 				</SelectContent>
 			</Select>
-			<div className="flex items-center gap-2">
-				<SegmentedControl label="몇 위까지 재생할까요" size="sm" className="h-10 min-w-0 flex-1 pointer-coarse:h-12" value={count} options={COUNT_OPTIONS} onChange={setCount} />
-				<Button
-					variant="primary"
-					className="h-10 shrink-0 pointer-coarse:h-12"
-					icon={<Play size={14} aria-hidden />}
-					loading={pending}
-					disabled={!canPlay || pending || entries.length === 0}
-					onClick={() => void play()}
-				>
-					재생
-				</Button>
-			</div>
+			<SegmentedControl label="몇 위까지 재생할까요" size="sm" className="h-10 w-full pointer-coarse:h-12" value={count} options={COUNT_OPTIONS} onChange={setCount} />
+			<Button
+				variant="primary"
+				className="h-10 w-full pointer-coarse:h-12"
+				icon={<Play size={14} aria-hidden />}
+				loading={pending}
+				disabled={!canPlay || pending || entries.length === 0}
+				onClick={() => void play()}
+			>
+				{count}위까지 재생
+			</Button>
 
 			{error ? (
 				<EmptyState
