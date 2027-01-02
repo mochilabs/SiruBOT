@@ -248,3 +248,38 @@ describe('handleMixerAdvanced stale recovery', () => {
 		expect(player.queue.previous).toEqual([current]);
 	});
 });
+
+describe('영상을 아직 안 찾은 차트 곡', () => {
+	const pending = () => ({ info: { title: '노래', author: '가수' }, userData: { pending: 'chart', uid: 'uid-next' } }) as unknown as Track;
+	const makePlayer = (next: Track) => ({
+		guildId: 'g-pending',
+		playing: true,
+		currentEpoch: 1,
+		mixerRuntime: { pending: new Map(), lastTargetUid: null, invalidateTimer: null },
+		queue: { current: createTrack({ encoded: 'enc-current' }), tracks: [next] }
+	});
+	const needNext = (player: unknown, prepareNext: () => Promise<void>) =>
+		handleMixerNeedNext({ ...container, chartTracks: { prepareNext } } as never, player as never, {
+			remainingMs: 5000,
+			currentTrackEncoded: 'enc-current'
+		});
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it('아밍하기 직전에 영상을 찾아서 아밍해요', async () => {
+		const next = pending();
+		const player = makePlayer(next);
+		await needNext(player, async () => void Object.assign(next, { encoded: 'enc-found' }));
+		expect(container.mixerService.arm).toHaveBeenCalledWith(
+			player,
+			expect.objectContaining({ isEmpty: false, encodedTrack: 'enc-found' }),
+			expect.any(String)
+		);
+	});
+
+	it('검색이 막혀 영상이 없으면 아밍하지 않아요', async () => {
+		await needNext(makePlayer(pending()), async () => undefined);
+		expect(container.mixerService.arm).not.toHaveBeenCalled();
+	});
+});

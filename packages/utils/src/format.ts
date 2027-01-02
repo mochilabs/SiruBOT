@@ -115,7 +115,7 @@ export function formatTrack(track: Track, options?: FormatTrackOptions): string 
 				lengthStr = ` (${formattedTime})`;
 			}
 		} else {
-			lengthStr = ' (N/A)';
+			lengthStr = duration === undefined ? '' : ' (N/A)';
 		}
 	}
 
