@@ -145,6 +145,11 @@ export async function fetchPlayerVoiceContext(
   };
 }
 
+export async function fetchActivePlayerGuilds(guildIds: string[]): Promise<string[] | null> {
+  const result = await forwardDataApiPost<{ ok: true; guildIds: string[] }>("/v1/internal/player/active", { guildIds });
+  return result.ok ? result.data.guildIds : null;
+}
+
 function toFilterPresetFail(fail: DataApiForwardFail) {
   return {
     ok: false as const,

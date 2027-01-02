@@ -7,7 +7,6 @@ import { Check, ListMusic, Square, Volume2, X } from "lucide-react";
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
 import type { PlayerFavoriteState } from "@/app/api/servers/[id]/player/favorite/route";
 import { PlayPauseIcon, RepeatModeIcon, SkipDirectionIcon, VolumeMuteIcon } from "@/components/motion/player-icons";
-import { Portal } from "@/components/overlay/portal";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { Button } from "@/components/ui/button";
 import { SafeArtwork } from "@/components/ui/safe-artwork";
@@ -20,6 +19,7 @@ import { cn } from "@/lib/utils";
 
 import { FavoriteHeart } from "./favorite-heart";
 import { interpolatedPositionMs, isPositionAdvancing, ProgressBar } from "./live-progress-bar";
+import { PlayerBar } from "./player-bar";
 import { CONTROL_BLOCKED_HINT, VOICE_CONTEXT_REFRESH_MS } from "./player-command";
 import { useArtworkColor } from "./use-artwork-color";
 import { useOptimisticPlayer } from "./use-optimistic-player";
@@ -269,7 +269,7 @@ export function NowPlaying({
         />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-w-0 items-center justify-between gap-2 text-sm">
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <StatusDot
                 size="sm"
                 status={unavailable ? "disconnected" : state.paused ? "idle" : state.playing ? "ready" : "disconnected"}
@@ -489,64 +489,20 @@ export function NowPlaying({
       </div>
     </section>
     {scrolledPast && hasCurrentTrack && (
-      <Portal>
-        <div
-          role="region"
-          aria-label="미니 플레이어"
-          className="fixed inset-x-(--dock-inset) bottom-(--float-bottom) z-(--z-float) mx-auto flex max-w-(--dock-max-w) items-center gap-3 overflow-hidden rounded-card py-2 pl-2 pr-1 text-foreground shadow-lg glass-chrome animate-savebar-in md:inset-x-3 md:mx-auto md:max-w-xl"
-        >
-          <button
-            type="button"
-            onClick={() => sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
-            className="flex min-w-0 flex-1 items-center gap-3 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="플레이어로 이동"
-          >
-            <SafeArtwork
-              src={state.artworkUrl}
-              alt=""
-              className="h-10 w-10 shrink-0 rounded-control bg-surface-1 text-muted-foreground"
-              fallback={
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground">
-                  <ListMusic size={16} />
-                </span>
-              }
-            />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-bold">{state.trackTitle}</span>
-              <span className="block truncate text-xs text-muted-foreground">{state.trackAuthor ?? "아티스트 정보 없음"}</span>
-            </span>
-          </button>
-          <Button
-            variant="primary"
-            size="icon"
-            icon={<PlayPauseIcon playing={!displayedPaused} />}
-            onClick={handleTogglePause}
-            disabled={commandsOff}
-            aria-label={displayedPaused ? "재생" : "일시정지"}
-          />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-foreground"
-            icon={<SkipDirectionIcon direction="next" burstKey={nextBurst} />}
-            onClick={() => {
-              setNextBurst((n) => n + 1);
-              void handleSkip();
-            }}
-            loading={slow.has("skip")}
-            disabled={commandsOff}
-            aria-label="다음 곡"
-          />
-          {!state.isStream && state.durationMs > 0 && (
-            <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-surface-1">
-              <span
-                className="block h-full bg-primary-control"
-                style={{ width: `${Math.min(100, (positionMs / state.durationMs) * 100)}%` }}
-              />
-            </span>
-          )}
-        </div>
-      </Portal>
+      <PlayerBar
+        artworkUrl={state.artworkUrl}
+        title={state.trackTitle}
+        artist={state.trackAuthor}
+        onActivate={() => sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
+        activateLabel="플레이어로 이동"
+        paused={displayedPaused}
+        onTogglePause={handleTogglePause}
+        onSkip={() => void handleSkip()}
+        skipLoading={slow.has("skip")}
+        disabled={commandsOff}
+        progress={!state.isStream && state.durationMs > 0 ? positionMs / state.durationMs : null}
+        className="md:inset-x-3 md:max-w-xl"
+      />
     )}
     </>
   );

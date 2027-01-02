@@ -6,7 +6,7 @@ import { metrics } from '../utils/metrics.ts';
 import { sendError, guildIdParams, playerUserIdSchema, replyBotRelayFailure, type ReplySink } from './common.ts';
 import { searchLavalinkYoutube } from '../providers/lavalinkSearch.ts';
 import { guildPlaybackErrors, recordPlaybackEvent, type PlaybackEventType } from '../services/playbackStore.ts';
-import { getPlayerState, playerHubStatus, subscribeSse } from '../services/playerHub.ts';
+import { activeGuildIds, getPlayerState, playerHubStatus, subscribeSse } from '../services/playerHub.ts';
 import { requestPlayerWeb, type PlayerWebResult } from '../services/playerWebHub.ts';
 
 const MAX_BACKPRESSURE_DROPS = 3;
@@ -204,6 +204,8 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 	const playerWebControlSchema = playerWebControlRequestSchema.and(z.object({ userId: playerUserIdSchema }));
 	const playerVoiceContextQuery = z.object({ userId: playerUserIdSchema });
 
+	const playerActiveSchema = z.object({ guildIds: z.array(redisIdSchema).max(200) });
+
 	function replyPlayerWebResult(reply: ReplySink, result: PlayerWebResult): unknown {
 		if (result.ok) {
 			return reply.send({
@@ -221,6 +223,15 @@ export function registerPlayerRoutes(fastify: FastifyInstance, deps: { lavalinkR
 			fallback: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
 		});
 	}
+
+	fastify.post('/v1/internal/player/active', async (request, reply) => {
+		try {
+			const { guildIds } = playerActiveSchema.parse(request.body);
+			return reply.send({ ok: true, guildIds: activeGuildIds(guildIds) });
+		} catch (error) {
+			return sendError(reply, error);
+		}
+	});
 
 	fastify.post('/v1/internal/player/search', async (request, reply) => {
 		try {

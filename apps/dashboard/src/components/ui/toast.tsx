@@ -51,7 +51,7 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
       data-slot="toast-viewport"
       // z-toast처럼 보이는 커스텀 이름은 v4 --z-* 네임스페이스가 없어 규칙이 안 만들어지므로 z-(--var) 문법을 써요.
       className={cn(
-        "pointer-events-none fixed inset-x-4 bottom-24 z-(--toast-z) mx-auto w-auto max-w-xs sm:bottom-auto sm:top-20 sm:max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
+        "pointer-events-none fixed inset-x-4 bottom-[max(6rem,calc(var(--float-bottom)+var(--player-bar-h,0px)+0.5rem))] z-(--toast-z) mx-auto w-auto max-w-xs sm:bottom-auto sm:top-20 sm:max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
         className
       )}
       {...props}

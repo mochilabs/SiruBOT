@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRedisSigning, wrapRedisMessage } from '@sirubot/utils/redisEnvelope';
-import { getPlayerState, handlePlayerStateMessage, notifySseSubscribers, subscribeSse } from './playerHub.ts';
+import { activeGuildIds, getPlayerState, handlePlayerStateMessage, notifySseSubscribers, subscribeSse } from './playerHub.ts';
 
 const SIGNING_KEY = 'player-hub-test-key';
 
@@ -168,5 +168,15 @@ describe('getPlayerState freshness', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe('activeGuildIds', () => {
+	it('재생 중이거나 일시정지한 서버만 남겨요', () => {
+		handlePlayerStateMessage(frame({ guildId: 'on-guild' }), 'sirubot:player:on-guild');
+		handlePlayerStateMessage(frame({ guildId: 'paused-guild', playing: false, paused: true }), 'sirubot:player:paused-guild');
+		handlePlayerStateMessage(frame({ guildId: 'idle-guild', playing: false }), 'sirubot:player:idle-guild');
+
+		expect(activeGuildIds(['on-guild', 'paused-guild', 'idle-guild', 'unknown-guild'])).toEqual(['on-guild', 'paused-guild']);
 	});
 });
