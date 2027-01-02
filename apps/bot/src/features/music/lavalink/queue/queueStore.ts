@@ -1,12 +1,14 @@
 import { type RedisClientType } from '@redis/client';
-import { Awaitable, LavalinkManager, QueueStoreManager, StoredQueue } from 'lavalink-client';
+import { Awaitable, LavalinkManager, QueueStoreManager, StoredQueue, UnresolvedTrack } from 'lavalink-client';
 import { PendingWriteStore } from '../pendingWriteStore.ts';
 import type { LavalinkLogger } from '../deps.ts';
+import { isPendingTrack } from './pendingTrack.ts';
 import type { CustomPlayer } from '../player/customPlayer.ts';
 
 export interface CachedQueueStoreDeps {
 	logger: LavalinkLogger;
 	getAudio: () => LavalinkManager<CustomPlayer> | undefined;
+	attachPending?: (track: UnresolvedTrack) => void;
 }
 
 export const QUEUE_WRITE_COALESCE_MS = 400;
@@ -66,7 +68,9 @@ export class CachedQueueStore extends PendingWriteStore implements QueueStoreMan
 		this.logger.trace(`Parsing queue`);
 		if (typeof value !== 'string') return value;
 		try {
-			return JSON.parse(value);
+			const queue = JSON.parse(value) as StoredQueue;
+			for (const track of queue.tracks ?? []) if (isPendingTrack(track)) this.queueDeps.attachPending?.(track);
+			return queue;
 		} catch (error) {
 			this.logger.warn(`Corrupted stored queue ignored, falling back to an empty queue: ${error}`);
 			return { current: null, previous: [], tracks: [] };

@@ -89,7 +89,7 @@ import {
 	requesterIdOf,
 	RELATED_TRACK_REQUESTER_ID,
 	type MusicPlayServiceDeps,
-	ChartTrackResolver,
+	ChartTracks,
 	createPlaylistPlayback,
 	playbackMessages,
 	handleMixerNeedNext,
@@ -164,7 +164,8 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			},
 			{
 				logger: this.logger as SapphireInterfaceLogger,
-				getAudio: () => container.audio
+				getAudio: () => container.audio,
+				attachPending: (track) => container.chartTracks.attach(track)
 			}
 		);
 		if (!(await redisStore.connect())) {
@@ -238,6 +239,9 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			},
 			get trackService() {
 				return container.trackService;
+			},
+			get chartTracks() {
+				return container.chartTracks;
 			},
 			get dataApi() {
 				return container.dataApi;
@@ -352,7 +356,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			store: cacheStore
 		});
 		container.stoppables.push(container.voiceLab);
-		container.chartTracks = new ChartTrackResolver({ db: container.db, logger: appLogger });
+		container.chartTracks = new ChartTracks({ db: container.db, logger: appLogger });
 		container.debugReports = createDebugReports({
 			store: cacheStore
 		});

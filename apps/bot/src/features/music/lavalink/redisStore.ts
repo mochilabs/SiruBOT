@@ -3,7 +3,7 @@ import { playerStateChannel } from '@sirubot/utils';
 import { createClient, RedisClientType } from '@redis/client';
 import type { LavalinkManager } from 'lavalink-client';
 import { CachedPlayerSaver } from './player/playerSaver.ts';
-import { CachedQueueStore } from './queue/queueStore.ts';
+import { CachedQueueStore, type CachedQueueStoreDeps } from './queue/queueStore.ts';
 import type { CustomPlayer } from './player/customPlayer.ts';
 import type { LavalinkLogger } from './deps.ts';
 import { Logger, ILogObj } from 'tslog';
@@ -101,6 +101,7 @@ type RedisClientOptionsType = Parameters<typeof createClient>[0];
 export interface RedisStoreDeps {
 	logger: LavalinkLogger;
 	getAudio: () => LavalinkManager<CustomPlayer> | undefined;
+	attachPending?: CachedQueueStoreDeps['attachPending'];
 }
 
 export class RedisStore {
@@ -116,7 +117,7 @@ export class RedisStore {
 		this.redis = createClient(options) as RedisClientType;
 		this.logger = deps.logger.getSubLogger({ name: 'redisStore' });
 
-		this.queueStore = new CachedQueueStore(this.redis, { logger: deps.logger, getAudio: deps.getAudio });
+		this.queueStore = new CachedQueueStore(this.redis, { logger: deps.logger, getAudio: deps.getAudio, attachPending: deps.attachPending });
 		this.playerSaver = new CachedPlayerSaver(this.redis, deps.logger);
 		this.nodeSessionStore = new NodeSessionStore(this.redis, deps.logger);
 

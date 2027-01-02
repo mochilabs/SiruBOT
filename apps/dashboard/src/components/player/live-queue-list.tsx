@@ -298,7 +298,7 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
                 </p>
               </div>
               <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline">
-                {track.isStream ? "스트림" : formatDuration(track.durationMs)}
+                {track.isStream ? "스트림" : track.durationMs > 0 ? formatDuration(track.durationMs) : ""}
               </span>
               <div className="ml-auto hidden shrink-0 items-center gap-0.5 sm:flex">
                 <Button
