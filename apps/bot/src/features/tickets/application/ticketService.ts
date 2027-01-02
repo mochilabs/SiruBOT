@@ -4,14 +4,15 @@ import { formatTicketChannelName, type TicketConfig } from '@sirubot/utils/ticke
 import type { PrismaClient, Ticket } from '@sirubot/prisma';
 import { saveTicketTranscript, type UploadObject } from './ticketTranscript.ts';
 import { AppError } from '../../../lib/appError.ts';
-import type { Stoppable } from '../../../lib/lifecycle.ts';
+import { STOPPABLES_TIMEOUT_MS, type Stoppable } from '../../../lib/lifecycle.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
 import { deletePostedMessage, resolvePanelChannel } from '../../../lib/panelChannel.ts';
 
 const CHANNEL_DELETE_DELAY_MS = 5000;
-const STOP_TIMEOUT_MS = 15_000;
+const STOP_TIMEOUT_MS = STOPPABLES_TIMEOUT_MS - 500;
 const DISCORD_MESSAGE_MAX_CHARS = 2000;
 const INTERRUPTED_CLOSE_WINDOW_MS = 24 * 60 * 60_000;
+const RESTARTING_MESSAGE = '시루를 다시 시작하는 중이에요. 잠시 후 다시 시도해 주세요.';
 
 export const TOPIC_MAX_CHARS = 1000;
 
@@ -33,7 +34,7 @@ export interface TicketServiceDeps {
 export class TicketService implements Stoppable {
 	public readonly name = '티켓 채널 정리 예약';
 	private readonly pendingChannelDeletes = new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => Promise<void> }>();
-	private readonly inFlight = new Set<Promise<void>>();
+	private readonly inFlight = new Set<Promise<unknown>>();
 	private readonly creating = new Set<string>();
 	private readonly archiving = new Set<string>();
 	private stopped = false;
@@ -44,10 +45,8 @@ export class TicketService implements Stoppable {
 		return this.deps.db;
 	}
 
-	private track(run: () => Promise<void>): Promise<void> {
-		const promise = (async () => {
-			await run();
-		})().finally(() => {
+	private track<T>(run: () => Promise<T>): Promise<T> {
+		const promise: Promise<T> = (async () => run())().finally(() => {
 			this.inFlight.delete(promise);
 		});
 		this.inFlight.add(promise);
@@ -87,7 +86,7 @@ export class TicketService implements Stoppable {
 			}
 			let timer: ReturnType<typeof setTimeout> | undefined;
 			const timedOut = await Promise.race([
-				Promise.all(this.inFlight).then(() => false),
+				Promise.allSettled(this.inFlight).then(() => false),
 				new Promise<boolean>((resolve) => {
 					timer = setTimeout(() => resolve(true), remaining);
 				})
@@ -107,6 +106,11 @@ export class TicketService implements Stoppable {
 	}
 
 	public async postPanel(guild: Guild, channelId?: string | null): Promise<{ messageId: string; channelId: string }> {
+		if (this.stopped) throw new AppError('unavailable', RESTARTING_MESSAGE);
+		return this.track(() => this.sendPanel(guild, channelId));
+	}
+
+	private async sendPanel(guild: Guild, channelId?: string | null): Promise<{ messageId: string; channelId: string }> {
 		const config = await this.getConfig(guild.id);
 		if (!config || !config.enabled) {
 			throw new AppError('invalid_input', '티켓 기능이 꺼져 있어요. 먼저 티켓을 활성화해 주세요.');
@@ -145,12 +149,13 @@ export class TicketService implements Stoppable {
 		member: GuildMember,
 		topic?: string
 	): Promise<{ ok: true; ticket: Ticket; channel: TextChannel } | { ok: false; reason: string }> {
+		if (this.stopped) return { ok: false, reason: RESTARTING_MESSAGE };
 		// 같은 멤버가 연달아 눌러도 열린 티켓 수를 세는 시점이 겹치지 않게 한 번에 하나만 만들어요
 		const createKey = `${guild.id}:${member.id}`;
 		if (this.creating.has(createKey)) return { ok: false, reason: '티켓을 만드는 중이에요. 잠시만 기다려 주세요.' };
 		this.creating.add(createKey);
 		try {
-			return await this.createTicketLocked(guild, member, topic);
+			return await this.track(() => this.createTicketLocked(guild, member, topic));
 		} finally {
 			this.creating.delete(createKey);
 		}
@@ -335,6 +340,17 @@ export class TicketService implements Stoppable {
 		reason?: string,
 		options: { trusted?: boolean } = {}
 	): Promise<{ ok: true; ticket: Ticket } | { ok: false; reason: string }> {
+		if (this.stopped) return { ok: false, reason: RESTARTING_MESSAGE };
+		return this.track(() => this.close(guild, channelId, closedByMember, reason, options));
+	}
+
+	private async close(
+		guild: Guild,
+		channelId: string,
+		closedByMember: GuildMember,
+		reason: string | undefined,
+		options: { trusted?: boolean }
+	): Promise<{ ok: true; ticket: Ticket } | { ok: false; reason: string }> {
 		const ticket = await this.db.ticket.findUnique({
 			where: { channelId }
 		});
@@ -433,7 +449,7 @@ export class TicketService implements Stoppable {
 					);
 			}
 			if (!result.ok || !result.complete || !recorded) {
-				await this.keepClosedChannel(guild, channel, result.ok && recorded);
+				await this.keepClosedChannel(guild, channel, ticket.ownerId, result.ok && recorded);
 				return;
 			}
 		}
@@ -447,11 +463,13 @@ export class TicketService implements Stoppable {
 		);
 	}
 
-	private async keepClosedChannel(guild: Guild, channel: TextChannel, partiallySaved: boolean): Promise<void> {
+	private async keepClosedChannel(guild: Guild, channel: TextChannel, ownerId: string, partiallySaved: boolean): Promise<void> {
 		const reason = partiallySaved ? '대화가 너무 길어 최근 내용만 저장했어요.' : '대화 기록을 저장하지 못했어요.';
 		const participants = [...channel.permissionOverwrites.cache.values()].filter(
 			(overwrite) => overwrite.type === OverwriteType.Member && overwrite.id !== guild.client.user.id
 		);
+		// The owner's overwrite is what marks a close as unfinished (resumeInterruptedCloses), so it goes last.
+		participants.sort((a, b) => Number(a.id === ownerId) - Number(b.id === ownerId));
 		for (const { id } of participants) {
 			await channel.permissionOverwrites
 				.delete(id, '티켓 닫기')

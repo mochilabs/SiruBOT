@@ -3,6 +3,7 @@ import { ChannelType, OverwriteType } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrismaClient } from '@sirubot/prisma';
+import { STOPPABLES_TIMEOUT_MS } from '../../../lib/lifecycle.ts';
 import { createTicketService } from './ticketService.ts';
 import { MAX_TRANSCRIPT_MESSAGES, type TranscriptFile, type UploadObject } from './ticketTranscript.ts';
 
@@ -284,11 +285,43 @@ describe('TicketService 마감과 대화 기록', () => {
 		expect(channel.delete).toHaveBeenCalledOnce();
 	});
 
+	it('stop()은 진행 중인 마감이 끝날 때까지 기다려요', async () => {
+		const { service, guild, member, db, channel } = setup({ archive: false });
+		let release!: () => void;
+		db.ticket.updateMany.mockImplementation(() => new Promise<{ count: number }>((resolve) => (release = () => resolve({ count: 1 }))));
+		const closing = service.closeTicket(guild as never, 'c1', member as never);
+		await vi.advanceTimersByTimeAsync(0);
+		let stopped = false;
+		const stopping = service.stop().then(() => (stopped = true));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(stopped).toBe(false);
+		release();
+		await stopping;
+		expect((await closing).ok).toBe(true);
+		expect(channel.delete).toHaveBeenCalledOnce();
+	});
+
+	it('stop() 뒤에는 티켓을 만들거나 닫거나 패널을 올리지 않아요', async () => {
+		const { service, guild, member, db } = setup();
+		await service.stop();
+		expect((await service.createTicket(guild as never, member as never)).ok).toBe(false);
+		expect((await service.closeTicket(guild as never, 'c1', member as never)).ok).toBe(false);
+		await expect(service.postPanel(guild as never)).rejects.toThrow('다시 시작');
+		expect(db.ticket.updateMany).not.toHaveBeenCalled();
+	});
+
+	it('남기는 채널은 신청자의 접근을 마지막에 닫아, 중간에 끊겨도 다시 이어서 닫아요', async () => {
+		const { close, channel, overwrites } = setup({ upload: 'fail' });
+		overwrites.set('invited', { id: 'invited', type: OverwriteType.Member });
+		await close();
+		expect(channel.permissionOverwrites.delete.mock.calls.map((call: unknown[]) => call[0])).toEqual(['invited', 'owner-1']);
+	});
+
 	it('stop()은 멈추지 않는 작업이 있어도 타임아웃 후 종료해요', async () => {
 		const service = makeService();
 		service.scheduleChannelDelete('stuck', () => new Promise<void>(() => undefined));
 		const stopPromise = service.stop();
-		await vi.advanceTimersByTimeAsync(15_000);
+		await vi.advanceTimersByTimeAsync(STOPPABLES_TIMEOUT_MS);
 		await stopPromise;
 	});
 

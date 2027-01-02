@@ -231,14 +231,17 @@ export class RedisStore {
 		return null;
 	}
 
-	public async setCacheHashFields(key: string, fields: Record<string, string>, ttlSeconds?: number): Promise<void> {
+	public async setCacheHashFields(key: string, fields: Record<string, string>, ttlSeconds?: number): Promise<boolean> {
 		try {
-			if (!this.isReady || Object.keys(fields).length === 0) return;
+			if (!this.isReady) return false;
+			if (Object.keys(fields).length === 0) return true;
 			const multi = this.redis.multi().hSet(key, fields);
 			if (ttlSeconds) multi.expire(key, ttlSeconds);
 			await multi.exec();
+			return true;
 		} catch (error) {
 			this.logger.warn(`Cache hSet failed (${key}): ${error}`);
+			return false;
 		}
 	}
 

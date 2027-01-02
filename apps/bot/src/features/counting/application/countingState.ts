@@ -1,4 +1,4 @@
-import { MemoryCache, type CountingState, COUNTING_STATE_DEFAULT } from '@sirubot/utils';
+import { MemoryCache, type CountingState, COUNTING_STATE_DEFAULT, enqueueOperation } from '@sirubot/utils';
 import type { RedisStore } from '../../music/index.ts';
 import type { Stoppable } from '../../../lib/lifecycle.ts';
 
@@ -25,6 +25,7 @@ export class CountingStateStore implements Stoppable {
 	private readonly flushScheduled = new Set<string>();
 	private readonly retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
 	private readonly inFlight = new Set<Promise<void>>();
+	private readonly chains = new Map<string, Promise<void>>();
 	private stopped = false;
 
 	public constructor(private readonly deps: CountingStateDeps) {}
@@ -55,6 +56,12 @@ export class CountingStateStore implements Stoppable {
 			return state;
 		}
 		return COUNTING_STATE_DEFAULT;
+	}
+
+	/** Runs a guild's messages in arrival order, so stop() can wait for the save they are about to make. */
+	public enqueue(guildId: string, task: () => Promise<void>): Promise<void> {
+		if (this.stopped) return Promise.resolve();
+		return enqueueOperation(this.chains, guildId, task);
 	}
 
 	public save(guildId: string, state: CountingState): void {
@@ -94,7 +101,7 @@ export class CountingStateStore implements Stoppable {
 		if (!state) return Promise.resolve();
 		const write: Promise<void> = (async () => {
 			try {
-				await this.deps.getRedisStore().setCacheHashFields(
+				const saved = await this.deps.getRedisStore().setCacheHashFields(
 					countingStateKey(guildId),
 					{
 						current: String(state.current),
@@ -103,6 +110,7 @@ export class CountingStateStore implements Stoppable {
 					},
 					COUNTING_STATE_TTL_SECONDS
 				);
+				if (saved === false) throw new Error('Redis did not save the counting state');
 				if (this.dirty.get(guildId) === state) this.dirty.delete(guildId);
 			} catch {
 				// Keep dirty state so subsequent loads see the latest count and retry flushes it to Redis.
@@ -127,11 +135,18 @@ export class CountingStateStore implements Stoppable {
 	}
 
 	public async stop(): Promise<void> {
+		this.stopped = true;
 		for (const timer of this.retryTimers.values()) clearTimeout(timer);
 		this.retryTimers.clear();
-		for (const guildId of this.dirty.keys()) this.flushScheduled.add(guildId);
-		await Promise.all([...this.flushScheduled].map((guildId) => this.flush(guildId)));
-		this.stopped = true;
+		// Pending saves go out first, so a message stuck on the DB cannot hold them back.
+		const first = this.flushDirty();
+		await Promise.allSettled([...this.chains.values()]);
+		await Promise.all([first, this.flushDirty()]);
 		await Promise.all([...this.inFlight]);
+	}
+
+	private flushDirty(): Promise<unknown> {
+		for (const guildId of this.dirty.keys()) this.flushScheduled.add(guildId);
+		return Promise.all([...this.flushScheduled].map((guildId) => this.flush(guildId)));
 	}
 }
