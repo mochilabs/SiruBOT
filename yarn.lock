@@ -3611,6 +3611,24 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@sirubot/crawler@workspace:apps/crawler":
+  version: 0.0.0-use.local
+  resolution: "@sirubot/crawler@workspace:apps/crawler"
+  dependencies:
+    "@prisma/adapter-pg": "npm:^7.10.1"
+    "@sirubot/app-kit": "npm:*"
+    "@sirubot/prisma": "npm:*"
+    "@sirubot/utils": "npm:*"
+    "@types/js-yaml": "npm:^4.0.9"
+    fastify: "npm:^5.12.7"
+    js-yaml: "npm:^4.3.3"
+    node-html-parser: "npm:^9.1.0"
+    undici: "npm:^7.30.1"
+    youtubei.js: "npm:18.3.0"
+    zod: "npm:^4.6.7"
+  languageName: unknown
+  linkType: soft
+
 "@sirubot/dashboard@workspace:apps/dashboard":
   version: 0.0.0-use.local
   resolution: "@sirubot/dashboard@workspace:apps/dashboard"
@@ -3675,14 +3693,10 @@ __metadata:
     "@sirubot/utils": "npm:*"
     "@takumi-rs/core": "npm:^2.22.1"
     "@takumi-rs/helpers": "npm:^2.22.1"
-    "@types/js-yaml": "npm:^4.0.9"
     "@types/react": "npm:^19"
     fastify: "npm:^5.12.7"
-    js-yaml: "npm:^4.3.3"
     react: "npm:19.3.1"
     tslog: "npm:^4.11.0"
-    undici: "npm:^7.30.1"
-    youtubei.js: "npm:18.3.0"
     zod: "npm:^4.6.7"
   languageName: unknown
   linkType: soft
@@ -5748,6 +5762,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"boolbase@npm:^2.0.0":
+  version: 2.0.0
+  resolution: "boolbase@npm:2.0.0"
+  checksum: 10c0/08b2e79d3368fc7592cf3edb0a070a7288ece00ee2c5378f63c11dbf98c3a35386b65c368bd584a9e689c450070d2dae154df7ac42e9e8f64c6853507abcb8c4
+  languageName: node
+  linkType: hard
+
 "brace-expansion@npm:^1.1.7":
   version: 1.1.21
   resolution: "brace-expansion@npm:1.1.21"
@@ -6112,6 +6133,26 @@ __metadata:
   languageName: node
   linkType: hard
 
+"css-select@npm:^7.0.0":
+  version: 7.0.0
+  resolution: "css-select@npm:7.0.0"
+  dependencies:
+    boolbase: "npm:^2.0.0"
+    css-what: "npm:^8.0.0"
+    domhandler: "npm:^6.0.1"
+    domutils: "npm:^4.0.2"
+    nth-check: "npm:^3.0.1"
+  checksum: 10c0/cf485fc635d05d1a5443984cc1c1ff079ba221fe53a7bdd7aca31813d4d5c818ce441e2fbb0043f36d7caa94eb409c22c9defd5900502a985698ede2e4e9dfa4
+  languageName: node
+  linkType: hard
+
+"css-what@npm:^8.0.0":
+  version: 8.1.0
+  resolution: "css-what@npm:8.1.0"
+  checksum: 10c0/f80793a21b45e94df6f917b94d952d937b7a3d5ae1eabdf9d1bfaa3b0b41e3d0e4c1c2fd21e367bf96b955d5411eba6169c36cf12f63032b9b112e51f27cf20b
+  languageName: node
+  linkType: hard
+
 "csstype@npm:^3.2.2":
   version: 3.2.3
   resolution: "csstype@npm:3.2.3"
@@ -6431,6 +6472,44 @@ __metadata:
   languageName: node
   linkType: hard
 
+"dom-serializer@npm:^3.2.0":
+  version: 3.2.0
+  resolution: "dom-serializer@npm:3.2.0"
+  dependencies:
+    domelementtype: "npm:^3.0.0"
+    domhandler: "npm:^6.0.0"
+    entities: "npm:^9.0.0"
+  checksum: 10c0/d89848a87798b7fa8040b1df1115a63a8f88ea59a06b476fa9eaf187240d11a44fff3400a5a65e33ae463e485af632037bf82f1aa3c78997992ef1ae52b56eb1
+  languageName: node
+  linkType: hard
+
+"domelementtype@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "domelementtype@npm:3.0.0"
+  checksum: 10c0/26e8ef992769c4f9bce941eb0cff7ce2ba3f1b3bf77710bb4b029055030625892e83da326cc36b1e444cf3bfdea7d1954791ee2227746387465da9929d16d954
+  languageName: node
+  linkType: hard
+
+"domhandler@npm:^6.0.0, domhandler@npm:^6.0.1":
+  version: 6.0.1
+  resolution: "domhandler@npm:6.0.1"
+  dependencies:
+    domelementtype: "npm:^3.0.0"
+  checksum: 10c0/8655204dd9612b55813d5880e3e87e134d6dfb2de4bd80f342b3c97f41b167576a8c66c0449c2423999953aedfcda290f7be253a6f9bf71e815afa85f939d44e
+  languageName: node
+  linkType: hard
+
+"domutils@npm:^4.0.2":
+  version: 4.1.2
+  resolution: "domutils@npm:4.1.2"
+  dependencies:
+    dom-serializer: "npm:^3.2.0"
+    domelementtype: "npm:^3.0.0"
+    domhandler: "npm:^6.0.0"
+  checksum: 10c0/7b4cb177e54fccb128a0569e3c3161b981cc62fe561ffe9abce4726611ff282ba6c49491e8be417a6a3de9e655c2bbbecf9315267e52ca06c7527b9ac0d12aae
+  languageName: node
+  linkType: hard
+
 "dotenv-expand@npm:^12.0.2":
   version: 12.0.3
   resolution: "dotenv-expand@npm:12.0.3"
@@ -6538,6 +6617,20 @@ __metadata:
   version: 7.0.1
   resolution: "entities@npm:7.0.1"
   checksum: 10c0/b4fb9937bb47ecb00aaaceb9db9cdd1cc0b0fb649c0e843d05cf5dbbd2e9d2df8f98721d8b1b286445689c72af7b54a7242fc2d63ef7c9739037a8c73363e7ca
+  languageName: node
+  linkType: hard
+
+"entities@npm:^8.0.0":
+  version: 8.1.0
+  resolution: "entities@npm:8.1.0"
+  checksum: 10c0/da0bf22912c19d2a4707783e1b905d3f6a977e93e0655a8d2c526455eb3996f668f9f2e4c2a07af8d6927d232c41b6e929a7044df0236c7bf6e9c38e070e3719
+  languageName: node
+  linkType: hard
+
+"entities@npm:^9.0.0":
+  version: 9.0.0
+  resolution: "entities@npm:9.0.0"
+  checksum: 10c0/ef713ce6256d2d878390376f0c42e6ccfeee9032c57c48bd224b9a48f8eb44d4403ad4321d1aeebe973fb08eac8ab324abeebc04a92748c0bac9261968e6d395
   languageName: node
   linkType: hard
 
@@ -9102,6 +9195,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"node-html-parser@npm:^9.1.0":
+  version: 9.1.0
+  resolution: "node-html-parser@npm:9.1.0"
+  dependencies:
+    css-select: "npm:^7.0.0"
+    entities: "npm:^8.0.0"
+  checksum: 10c0/e0a7852b5cdb9fb65f1a5fea7904b37b7aef4397373d5a3cc3b423752f696eb59ff80ca5acbf476753975a62acabd70129d1c0d343d91d4f6c784ddf105da6e2
+  languageName: node
+  linkType: hard
+
 "node-releases@npm:^2.0.57":
   version: 2.0.57
   resolution: "node-releases@npm:2.0.57"
@@ -9117,6 +9220,15 @@ __metadata:
   bin:
     nopt: bin/nopt.js
   checksum: 10c0/1822eb6f9b020ef6f7a7516d7b64a8036e09666ea55ac40416c36e4b2b343122c3cff0e2f085675f53de1d2db99a2a89a60ccea1d120bcd6a5347bf6ceb4a7fd
+  languageName: node
+  linkType: hard
+
+"nth-check@npm:^3.0.1":
+  version: 3.0.1
+  resolution: "nth-check@npm:3.0.1"
+  dependencies:
+    boolbase: "npm:^2.0.0"
+  checksum: 10c0/392479224b596b8fb1a2f6378d2a3401aa26577c3f7619b07409fc7d95dbfbe224458920a4ab5ce75c43b468fc7e0f60424fda950aec8159353687eb5c508f9a
   languageName: node
   linkType: hard
 

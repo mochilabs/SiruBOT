@@ -1,3 +1,4 @@
+import type { ChartTracks } from '../application/chartTracks.ts';
 import { createRedisSigning, type RedisSigning } from '@sirubot/utils/redisEnvelope';
 import type { Client } from 'discord.js';
 import type { LavalinkManager, Track } from 'lavalink-client';
@@ -96,6 +97,7 @@ export interface LavalinkDeps {
 	readonly sponsorBlockService: SponsorBlockService;
 	readonly mixerService: MixerService;
 	readonly playerNotifier: PlayerNotifier;
+	readonly chartTracks?: Pick<ChartTracks, 'prepareNext'>;
 	readonly guildJobScheduler?: Pick<GuildJobScheduler, 'schedule' | 'cancel'>;
 	readonly audio: LavalinkManager<CustomPlayer>;
 	readonly client: Client;

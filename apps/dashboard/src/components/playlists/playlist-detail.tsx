@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { PLAYLIST_COVER_SCAN, playlistCovers } from "@sirubot/utils/playlistCover";
 import { type Virtualizer } from "@tanstack/react-virtual";
 import { Music, Plus, Trash2 } from "lucide-react";
 
@@ -145,6 +146,7 @@ export function PlaylistDetail({ playlist, actions, drag, virtual }: PlaylistDet
     <div className="flex h-full flex-col gap-6">
       <PlaylistDetailHeader
         playlist={activePlaylist}
+        covers={playlistCovers(tracks.slice(0, PLAYLIST_COVER_SCAN).map((track) => track.thumbnail))}
         stats={stats}
         hasTracks={tracks.length > 0}
         selecting={selecting}

@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import type { PrismaClient } from '@sirubot/prisma';
 import { parseLrc } from '@sirubot/utils/lrc';
 import { BoundedMap } from '@sirubot/utils/boundedMap';
+import type { CrawlerLyrics } from '@sirubot/utils/crawlerContract';
 import { z } from 'zod';
-import type { LyricsResult } from '../providers/types.ts';
 import { chatCompletionJsonWithFallback, extractJsonObject, type ChatCompletionClient } from '../providers/openaiCompat.ts';
 import { getLogger } from '../utils/logger.ts';
 
@@ -28,7 +28,7 @@ const MAX_LINES = 400;
 const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힯]/;
 const LETTER = /\p{L}/u;
 
-export function collectLyricLines(result: Pick<LyricsResult, 'plainLyrics' | 'syncedLyrics' | 'wordSync'>): string[] {
+export function collectLyricLines(result: Pick<CrawlerLyrics, 'plainLyrics' | 'syncedLyrics' | 'wordSync'>): string[] {
 	const seen = new Set<string>();
 	const out: string[] = [];
 	const add = (raw: string) => {
@@ -138,7 +138,7 @@ export class LyricsTranslator {
 	) {}
 
 	/** `start: false` returns only what is stored, so a caller that asks for every song costs no translation. */
-	public async lookup(result: LyricsResult, { start = true }: { start?: boolean } = {}): Promise<LyricsTranslationResult> {
+	public async lookup(result: CrawlerLyrics, { start = true }: { start?: boolean } = {}): Promise<LyricsTranslationResult> {
 		const none: LyricsTranslationResult = { status: 'none', lines: null };
 		const db = this.getDb();
 		if (!db || !this.provider.available) return none;

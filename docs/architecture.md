@@ -11,7 +11,7 @@
 1. [Overview](#1-overview)
 2. [System context](#2-system-context)
 3. [Monorepo dependencies](#3-monorepo-dependencies)
-4. [Apps — bot / data-api / dashboard / shardmanager / storage / notifier](#4-apps)
+4. [Apps — bot / data-api / dashboard / shardmanager / storage / notifier / crawler](#4-apps)
 5. [Shared contracts — WS protocol · Redis channel map · auth](#5-shared-contracts)
 6. [Runtime flows](#6-runtime-flows)
 7. [Bot boot and shutdown](#7-bot-boot-and-shutdown)
@@ -33,12 +33,13 @@ SiruBOT is an all-in-one Discord bot for Korean communities (music, AI chat, ser
 | App | `apps/shardmanager` | Shard assignment and health aggregation WS server for bot processes | Fastify 5 + @fastify/websocket (port 3001) |
 | App | `apps/storage` | Object storage — authenticated upload, public GET (Discord embed assets), private bucket (ticket transcripts) | Fastify 5 (port 3003) |
 | App | `apps/notifier` | Social alerts — YouTube (WebSub + RSS), Twitch (EventSub), Chzzk (polling) → Discord webhooks | Fastify 5 (port 3004) |
+| App | `apps/crawler` | Everything read from other people's sites: Melon, Genie and Apple Music charts, YouTube captions, chapters and suggestions, lyrics providers, FlightStats, the raw horoscope | Fastify 5 (port 3005) |
 | Package | `packages/prisma` | PostgreSQL schema + Prisma client (36 models) | Prisma 7 + PrismaPg |
 | Package | `packages/cards` | Runtime-independent Takumi card nodes (tokens, artwork helpers, `greetingCard`) shared by data-api (PNG / animated WebP) and the dashboard (PNG preview via `@takumi-rs/wasm`). Root export has no node-only imports | Takumi nodes |
 | Package | `packages/isrc` | ISRC lookup for a track (Deezer, MusicBrainz). Pure module: no env reads, `fetch` injected; data-api owns scheduling | fetch |
 | Package | `packages/shardclient` | WS client for shardmanager (retry and backoff built in) | ws |
 | Package | `packages/utils` | Redis channel constants, signed envelopes, zod contracts, shared utilities | zod |
-| Package | `packages/app-kit` | Shared auth hooks, env validation, logger, error handler for the 4 Fastify apps | Fastify |
+| Package | `packages/app-kit` | Shared auth hooks, env validation, logger, error handler, circuit breaker, in-flight dedup and semaphore for the Fastify apps | Fastify |
 
 Default ports come from each app's `PORT` default in `config/env.ts` (dashboard 3000 is the Next default).
 
@@ -50,7 +51,7 @@ Default ports come from each app's `PORT` default in `config/env.ts` (dashboard 
 graph LR
     subgraph EXT["Outside world"]
         users["Discord users"]
-        providers["External APIs<br/>weather · lyrics · horoscope · delivery<br/>YouTube.js · SponsorBlock · embed metadata<br/>Deezer · MusicBrainz (ISRC)"]
+        providers["External APIs<br/>weather · delivery<br/>SponsorBlock · embed metadata<br/>Deezer · MusicBrainz (ISRC)"]
         social["Social platforms<br/>YouTube · Twitch · Chzzk"]
         llm["OpenAI-compatible LLM"]
         side["Side servers<br/>siru-tts · siru_moji · SearXNG"]
@@ -106,9 +107,9 @@ graph LR
 
 Boundary rules:
 
-- **data-api owns external providers.** Horoscope, weather, lyrics, delivery tracking, YouTube chapters, SponsorBlock, embed metadata, ISRC lookups (`packages/isrc`), and LLM batch jobs (horoscope translation, memory tidy, custom-command drafts) all go through it. The bot has no local fallback: without `DATA_API_URL`, `dataApiClient.gatewayGet` fails immediately (`apps/bot/src/services/dataApiClient.ts`). Exceptions the bot calls directly: the AI chat LLM (`features/ai-chat/chatConfig.ts`; the emoji maker reuses the same LLM settings to translate prompts and read attached images, `features/emoji-maker/emojiMakerConfig.ts`), the TTS server (siru-tts), the emoji generator (siru_moji, `features/emoji-maker/application/mojiClient.ts`), and web search (SearXNG with a DuckDuckGo fallback). The full list is `./3rdparty.md` §3.
+- **Reading other people's sites belongs to crawler; our own data, the bot relay, LLM and rendering stay in data-api.** crawler reads the charts, YouTube captions, chapters and suggestions, the lyrics providers, FlightStats and the raw horoscope. data-api keeps weather, delivery tracking, SponsorBlock, embed metadata, Lavalink search, ISRC lookups (`packages/isrc`) and LLM batch jobs (horoscope translation, memory tidy, custom-command drafts); for lyrics and the horoscope it calls crawler and keeps the Redis cache, translation and history. The bot calls crawler directly for charts, chapters, suggestions and flight status (`apps/bot/src/services/crawlerClient.ts`). The bot has no local fallback: without `DATA_API_URL`, `dataApiClient.gatewayGet` fails immediately (`apps/bot/src/services/dataApiClient.ts`). Exceptions the bot calls directly: the AI chat LLM (`features/ai-chat/chatConfig.ts`; the emoji maker reuses the same LLM settings to translate prompts and read attached images, `features/emoji-maker/emojiMakerConfig.ts`), the TTS server (siru-tts), the emoji generator (siru_moji, `features/emoji-maker/application/mojiClient.ts`), and web search (SearXNG with a DuckDuckGo fallback). The full list is `./3rdparty.md` §3.
 - **The dashboard never talks to the bot directly.** It reads and writes the DB via Prisma. Anything needing the bot's cache or bot token (channel/role lists, player control, JTC, bot profile, operator control) goes through data-api's Redis request/reply hubs (§6.2). The user OAuth token is only for user-scope calls: `users/@me/guilds`, token refresh, and guild metadata for the greeting preview.
-- **data-api, storage, and notifier refuse to start without an auth key (fail-closed).** Exempt routes: data-api `/api/health` and the static `/dashboard` shell (the page itself calls `/v1/status` with a user-supplied key); storage `/health` and public GETs (`ticket-transcripts/` is always rejected on public GET); notifier `/health` and platform callbacks (`/pubsub/youtube`, `/eventsub/twitch`, each signature-verified).
+- **data-api, storage, notifier, and crawler refuse to start without an auth key (fail-closed).** Exempt routes: data-api `/api/health` and the static `/dashboard` shell (the page itself calls `/v1/status` with a user-supplied key); storage `/health` and public GETs (`ticket-transcripts/` is always rejected on public GET); notifier `/health` and platform callbacks (`/pubsub/youtube`, `/eventsub/twitch`, each signature-verified).
 - **Production key strength & separation.** In `NODE_ENV=production`, `assertStrongKey` (`packages/app-kit/src/auth.ts`) and `resolveRedisSigning` (`packages/utils/src/redisEnvelope.ts`) enforce non-placeholder keys of 32+ characters, `assertPrivateDataKey` (`packages/utils/src/privateData.ts`) enforces `DATA_ENCRYPTION_KEY` (32+ chars and distinct from auth keys), and `assertTokenEncryptionKey` (`apps/dashboard/src/lib/token-store.ts`) enforces `TOKEN_ENCRYPTION_KEY` (32+ chars and distinct from `AUTH_SECRET`).
 - **Redis messages are signed.** bot, data-api, and notifier wrap them in an HMAC envelope keyed by `REDIS_AUTH_KEY ?? AUTH_KEY` (`packages/utils/src/redisEnvelope.ts`). A side with a key drops unsigned messages, so keys must match across deploys. The v2 envelope also signs the channel and the time to stop replays; `REDIS_ENVELOPE_MODE` moves a running deployment from v1 to v2 (steps in `./runbook-production.md`).
 
@@ -236,10 +237,10 @@ Shutdown: stop the four schedulers → stop the 11 hubs → cache Redis → DB �
 
 ```mermaid
 graph TB
-    R1["routes/<br/>index · cache-providers · ohaasa · embed-fix · flight · render · ai · tts<br/>player · guild-data · panel · giveaway · ticket · social · storage · data-retention · bot-admin · incident-notice · dashboard"] --> P["providers/<br/>weather · lyrics · neteaseLyrics · lrcmuxLyrics · youtubeCaptions · ohaasa · chapters<br/>delivery · sponsorblock · youtubeSuggestions · lavalinkSearch · embedFix · flightStats · translate"]
+    R1["routes/<br/>index · cache-providers · ohaasa · embed-fix · render · ai · tts<br/>player · guild-data · panel · giveaway · ticket · social · storage · data-retention · bot-admin · incident-notice · dashboard"] --> P["providers/<br/>weather · delivery · sponsorblock<br/>lavalinkSearch · embedFix · translate · crawlerClient"]
     R1 --> S["services/<br/>11 hubs · ohaasaScheduler · memoryTidy · isrcEnricher · dataRetention<br/>recordingMerge · playbackStore · wrapped · db"]
     R1 --> RD["renderers/ (TSX, one folder per card)<br/>profile · now-playing · wrapped · ohaasa · weather · greeting · flight"]
-    P --> U["utils/<br/>cache · dedup · breaker · metrics · semaphore · proxyPool · hubCorrelate · requestReplyHub"]
+    P --> U["utils/<br/>cache · breaker · metrics · hubCorrelate · requestReplyHub"]
     S --> U
 ```
 
@@ -257,17 +258,14 @@ graph TB
 |---|---|---|
 | `GET /api/health` | Health check (unauthenticated) | — |
 | `GET /dashboard` · `GET /v1/status` | Built-in monitoring shell (`GET /dashboard` HTML is auth-exempt; the page prompts for the key to poll `GET /v1/status` metrics) | — |
-| `GET /v1/ohaasa` · `GET /v1/ohaasa/history` | Ohaasa horoscope + LLM Korean translation · daily rank history from `OhaasaRank` | 7 days (prefilled by scheduler) · none |
-| `GET /v1/lyrics` | Lyrics (`lrclib`, `youtubeCaptions`, `neteaseLyrics`, `lrcmuxLyrics`) + background Korean translation | 1 year synced, 1 day plain, 6 h negative, 15 min when a provider was down |
+| `GET /v1/ohaasa` · `GET /v1/ohaasa/history` | Ohaasa horoscope (raw from crawler) + LLM Korean translation · daily rank history from `OhaasaRank` | 7 days (prefilled by scheduler) · none |
+| `GET /v1/lyrics` | Lyrics found by crawler + background Korean translation | 1 year synced, 1 day plain, 6 h negative, 15 min when a provider was down |
 | `GET /v1/weather` | Geocoding + forecast + air quality (Open-Meteo) | 15 min |
 | `GET /v1/delivery/track` · `/carriers` | Parcel tracking (tracker.delivery) | 5 min |
-| `GET /v1/chapters` | YouTube.js chapter markers (outbound proxy pool `OUTBOUND_PROXY_URLS`) | 12 h, empty result 1 h |
-| `GET /v1/youtube/suggestions` | YouTube.js autocomplete | 10 min |
 | `GET /v1/youtube/search` | YouTube search through Lavalink REST | not cached |
 | `GET /v1/tts/voices` | siru_tts voice catalog proxy | 5 min, in memory |
 | `GET /v1/sponsorblock/segments` | SponsorBlock skip segments | 24 h, empty result 1 h, positive stale copy 7 days |
 | `POST /v1/embed-fix/metadata` | Social link embed-fix metadata (+ auto translation) | constants in `providers/embedFix.ts` |
-| `POST /v1/flight/status` | Live flight lookup (`flightStats` provider) | active 60 s, missing 5 min, settled 1 h |
 | `POST /v1/image/{profile,member-card,nowplaying,ohaasa,ohaasa/top,weather,wrapped,flight}` · `POST /v1/image/member-card/{background,layer-image}` | Card rendering (all cards render with Takumi; PNG, or animated WebP for `member-card` when layers are animated or background is an animated GIF; no fallback renderer) · greeting upload normalization | — |
 | `POST /v1/ai/custom-command-{draft,refine}` | Custom command draft/refine (503 without a key) | — |
 | `POST /v1/playback/events` | Collect shard playback events (`services/playbackStore.ts`) | — |
@@ -330,6 +328,24 @@ graph LR
 - Delivery: `services/dispatcher.ts` dedupes (`SocialEventLog`), marks a subscription `FAILED` after 5 consecutive delivery failures, and posts straight to the webhook. Creating the webhook in the target channel when a subscription is added needs the bot token, so it's requested through `services/webhookHub.ts` → Redis `sirubot:social:webhook-create:*` → bot `features/dashboard-bridge/inbound/socialWebhook.ts` (§5.2).
 - Stored secrets such as webhook tokens are encrypted by `services/secretStorage.ts` with `DATA_ENCRYPTION_KEY` (required in production). Rows sealed with an older key or with `AUTH_KEY` are re-sealed at startup.
 - Optional dependencies: without `DATABASE_URL` the social worker is disabled (`services/db.ts`); without Redis it falls back to process memory (single-replica assumption, `services/redis.ts`).
+
+---
+
+### 4.7 apps/crawler
+
+Reads outside sites. It has no database or Redis, so everything it remembers is in memory and lost on restart. Every route except `GET /health` needs `CRAWLER_AUTH_KEY ?? AUTH_KEY`. Route files are in `src/routes/`, response schemas in `packages/utils/src/crawlerContract.ts` and `charts.ts`.
+
+| Endpoint | Caller | Cache in crawler |
+|---|---|---|
+| `GET /v1/charts/:id` | bot | Refreshed on a schedule; requests never reach the chart sites |
+| `GET /v1/chapters?videoId=&durationMs=` | bot | 12 h, empty result 1 h |
+| `GET /v1/youtube/suggestions?q=` | bot | 10 min |
+| `POST /v1/flight/status` | bot | 90 s departed, 30 min settled, 5 min missing |
+| `GET /v1/lyrics` · `GET /v1/lyrics/providers` | data-api | None; data-api stores the result |
+| `GET /v1/ohaasa/raw` | data-api | None; data-api stores the result |
+| `GET /v1/status` | operator | Circuit breakers, outbound routes, enabled lyrics providers |
+
+YouTube caption and chapter lookups leave through `OUTBOUND_PROXY_URLS` (`src/utils/proxyPool.ts`). No other site uses that pool.
 
 ---
 
@@ -397,6 +413,7 @@ Every header is `Authorization: <raw key>` (no Bearer). Server-side checks come 
 | bot · dashboard → data-api | `DATA_API_AUTH_KEY ?? AUTH_KEY` | Same key in all three apps. The dashboard skips every call without one |
 | dashboard → storage, data-api → storage | `STORAGE_AUTH_KEY ?? AUTH_KEY` | |
 | data-api → notifier | `NOTIFIER_AUTH_KEY ?? AUTH_KEY` | |
+| bot · data-api → crawler | `CRAWLER_AUTH_KEY ?? AUTH_KEY` | |
 | dashboard → shardmanager | dashboard `SHARD_MANAGER_AUTH_KEY` = shardmanager `AUTH_KEY` | No fallback on the dashboard side |
 | bot → shardmanager (WS) | `AUTH_KEY` (connection header) + Discord token in IDENTIFY | `client.ts`, bot `core/shardIdentity.ts` |
 | Redis message signing | `REDIS_AUTH_KEY ?? AUTH_KEY` | Shared by bot, data-api, notifier |
@@ -469,7 +486,7 @@ flowchart LR
     up --> save["store in cache · record metrics"] --> res["response"]
 ```
 
-Source: `apps/data-api/src/utils/{cache,dedup,breaker,metrics}.ts`, `routes/serveCached.ts`. TTLs in the §4.2 table. The horoscope is prefilled by a scheduler (`services/ohaasaScheduler.ts`, `OHAASA_REFRESH_AT`).
+Source: `apps/data-api/src/utils/{cache,breaker,metrics}.ts`, `packages/app-kit/src/{breaker,dedup}.ts`, `routes/serveCached.ts`. TTLs in the §4.2 table. The horoscope is prefilled by a scheduler (`services/ohaasaScheduler.ts`, `OHAASA_REFRESH_AT`).
 
 ### 6.4 Dashboard settings save → bot cache invalidation
 
@@ -560,6 +577,7 @@ During rolling updates the new process retries identify until a shard slot frees
 | | `Giveaway` · `GiveawayEntry` | Giveaways (contract `packages/utils/src/giveaway.ts`): the entry card message, extensible `requirements` JSON (`{ version: 1, conditions: [...] }`: required roles, blocked roles, minimum join days, minimum account age; re-checked at end time), status `running`/`ended`/`cancelled`, drawn `winnerIds`, `announcedAt` (empty means the end handler still has to announce). `GiveawayEntry` has the composite primary key `(giveawayId, userId)`, so a double entry is rejected by the database. The end is a `ScheduledJob` of kind `giveaway_end` with payload `{ giveawayId }`; the handler is idempotent (the `running` → `ended` update succeeds once) and draws with `crypto.randomInt` — bot (`features/giveaway/`); the dashboard reads it and manages it through the `giveaway-manage` request/reply |
 | | `LyricsTranslation` | Korean lyric translations keyed by `sourceHash` (sha256 of the unique original lines), `lines` JSON `{ original: translation }` — data-api (`services/lyricsTranslation.ts`) writes and reads it; the bot and dashboard get it through `GET /v1/lyrics` |
 | | `OhaasaRank` | One row per zodiac sign per Ohaasa broadcast day (`date`, `zodiacCode`, `rank`, `source`) — data-api (`services/ohaasaHistory.ts`) writes it on each refresh and serves `GET /v1/ohaasa/history`; the dashboard `/ohaasa` page charts it |
+| | `MusicChart` · `ChartTrack` | Last good copy of each outside music chart — crawler (`services/chartDb.ts`) · YouTube match of a chart song, searched once when it is first played and searched again after 30 days (1 day when nothing matched) — bot (`features/music/application/chartTracks.ts`) |
 
 **Redis** uses: ① Lavalink node sessions and queue persistence (`features/music/lavalink/redisStore.ts`), ② §5.2 channels and pending keys, ③ data-api shared cache (`utils/cache.ts`), ④ dashboard rate limits and token storage (`src/lib/redis.ts`), ⑤ notifier audit state and failure counters.
 
@@ -571,7 +589,7 @@ During rolling updates the new process retries identify until a shard slot frees
 
 - **Turborepo** (`turbo.json`): `build` = `^typecheck ^generate ^build`, `typecheck` = `^build ^generate`, `test` = `^generate ^build`. Prisma client generation (`yarn generate`) is a prerequisite.
 - **CI** (`.github/workflows/lint.yml`): Node 22, `yarn install --immutable` → lint → typecheck → build → test. A second job checks that the migrations build the schema from an empty database. Beta and release images wait for both. Images: `docker-publish.yml`, `docker-beta.yml`, `docker-branch.yml` (PR test images, `docker-build` label).
-- **Docker**: the root `Dockerfile` builds 6 targets: bot, dashboard, shardmanager, data-api, storage, notifier. Compose file (local dev): `docker/docker-compose.yml`. Swarm deploy lives in a separate repository.
+- **Docker**: the root `Dockerfile` builds 7 targets: bot, dashboard, shardmanager, data-api, storage, notifier, crawler. Compose file (local dev): `docker/docker-compose.yml`. Swarm deploy lives in a separate repository.
 - **Tests**: shared root `vitest.config.ts` (the dashboard has its own config). prisma has no tests.
 
 ---
@@ -587,6 +605,7 @@ During rolling updates the new process retries identify until a shard slot frees
 | data-api | `apps/data-api/src/config/env.ts` |
 | storage | `apps/storage/src/config/env.ts` |
 | notifier | `apps/notifier/src/config/env.ts` |
+| crawler | `apps/crawler/src/config/env.ts` |
 | shardmanager | `apps/shardmanager/src/config/env.ts` |
 
 This section lists only values that **must match across apps** or are required to boot. Never commit values.
@@ -597,13 +616,15 @@ This section lists only values that **must match across apps** or are required t
 | `DATA_API_AUTH_KEY` | bot · dashboard · data-api | Same in all three. data-api refuses to start without it (or `AUTH_KEY`) |
 | `STORAGE_AUTH_KEY` | dashboard · data-api · storage | Same. storage refuses to start without it |
 | `NOTIFIER_AUTH_KEY` | data-api · notifier | Same. notifier refuses to start without it |
+| `CRAWLER_URL` | bot · data-api | Crawler address. data-api defaults to `http://localhost:3005` and needs it for lyrics and the horoscope. Without it the bot has no charts, chapters, search suggestions or flight lookup, and help hides the chart command |
+| `CRAWLER_AUTH_KEY` | bot · data-api · crawler | Falls back to `AUTH_KEY`. crawler refuses to start without either |
 | `SHARD_MANAGER_AUTH_KEY` | dashboard | Same value as shardmanager's `AUTH_KEY`. No fallback |
 | `REDIS_AUTH_KEY` | bot · data-api · notifier | Redis message signing. A mismatch drops messages with only a warning in the log. `REDIS_AUTH_KEY_PREVIOUS` is accepted for verification during a rotation |
 | `REDIS_ENVELOPE_MODE` | bot · data-api · notifier | `compat`, `v2` or `strict`. Unset means `strict` in production and `compat` elsewhere. Set `v2` on all three apps before a rollout, then move them to `strict` one step at a time (`./runbook-production.md`) |
 | `DATA_API_URL` · `STORAGE_URL` · `NOTIFIER_URL` · `SHARD_MANAGER_URL` | callers | Inter-app addresses. Without `DATA_API_URL` the bot's gateway features fail immediately; the production bot requires `SHARD_MANAGER_URL` |
 | `STORAGE_PUBLIC_URL` | storage | Required. Public https address, baked into issued URLs |
 | `NOTIFIER_PUBLIC_URL` | notifier | Callback address for YouTube WebSub and Twitch EventSub. Without it, those pushes are off |
-| `DATABASE_URL` | bot · dashboard · data-api · notifier | Same DB. Without it, data-api (memory tidy) and notifier (social worker) only lose those features |
+| `DATABASE_URL` | bot · dashboard · data-api · notifier · crawler | Same DB. Without it, data-api (memory tidy) and notifier (social worker) only lose those features |
 | `SHUTDOWN_TIMEOUT_MS` | bot · data-api · notifier | Total shutdown time, default 9000. Keep it below `stop_grace_period` |
 | `SHARD_SELF_STOP_MS` | bot · shardmanager | Same in both, default 60000. `SHARD_HANDOVER_MS` (shardmanager, default 90000) must be more than 20 s longer |
 | `REDIS_URL` | bot · dashboard · data-api · notifier · shardmanager | Same Redis. Missing or failing mostly falls back to memory (single-process assumption); the shardmanager then waits out its startup grace after every restart |

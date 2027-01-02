@@ -36,7 +36,14 @@ export const libraryPageCount = (state: LibraryState, itemCount: number): number
 const label = (text: string, limit = 80) => escapeText(truncateText(text, limit));
 type ButtonAction = 'prev' | 'next' | 'create' | 'add' | 'import' | 'home' | 'delete' | 'cancel' | 'confirm' | 'play' | 'removePick';
 
-export function playlistLibraryView(id: string, state: LibraryState, playlists: Playlist[], detail: Detail | null, feedback = '') {
+export function playlistLibraryView(
+	id: string,
+	state: LibraryState,
+	playlists: Playlist[],
+	detail: Detail | null,
+	feedback = '',
+	coverName: string | null = null
+) {
 	const view = createContainer();
 	if (feedback) view.addTextDisplayComponents((text) => text.setContent(feedback.slice(0, 700)));
 
@@ -130,7 +137,16 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 		...shown.map((entry, index) => `${lineNumber(start + index + 1)} ${label(entry.track.title)}, ${label(entry.track.artist, 60)}`),
 		shown.length ? null : '아직 곡이 없어요. 아래 곡 추가 버튼으로 채워 보세요.'
 	];
-	view.addTextDisplayComponents((text) => text.setContent(lines.filter(Boolean).join('\n')));
+	const content = lines.filter(Boolean).join('\n');
+	if (coverName) {
+		view.addSectionComponents((section) =>
+			section
+				.addTextDisplayComponents((text) => text.setContent(content))
+				.setThumbnailAccessory((cover) =>
+					cover.setURL(`attachment://${coverName}`).setDescription(`${truncateText(playlist.name, 80)} 대표 그림`)
+				)
+		);
+	} else view.addTextDisplayComponents((text) => text.setContent(content));
 	if (shown.length) {
 		view.addActionRowComponents(
 			select(

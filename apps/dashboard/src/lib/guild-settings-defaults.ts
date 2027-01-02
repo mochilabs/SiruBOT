@@ -32,6 +32,7 @@ export const GUILD_SETTINGS_DEFAULTS = {
 	automixEnabled: false,
 	crossfadeMs: 5000,
 	normalizationEnabled: false,
+	fairQueueEnabled: false,
 	ttsAnnounceMode: TTS_ANNOUNCE_MODE_DEFAULT,
 	emojiEnlargeEnabled: CHANNEL_TOGGLE_DEFAULT_ENABLED.emojiEnlarge,
 	emojiEnlargeEnabledChannelIds: [],

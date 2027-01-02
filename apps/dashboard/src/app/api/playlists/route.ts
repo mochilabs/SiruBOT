@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { PLAYLIST_COVER_SCAN, playlistCovers } from "@sirubot/utils/playlistCover";
 
 import { playlistMetadataSchema } from "@/app/api/_shared/validation";
 import { createGuildApiHandler } from "@/lib/api-handler";
@@ -24,11 +25,21 @@ export const GET = createGuildApiHandler({
         _count: {
           select: { tracks: true },
         },
+        tracks: {
+          select: { track: { select: { thumbnail: true } } },
+          orderBy: { position: "asc" },
+          take: PLAYLIST_COVER_SCAN,
+        },
       },
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json({ playlists });
+    return NextResponse.json({
+      playlists: playlists.map(({ tracks, ...playlist }) => ({
+        ...playlist,
+        covers: playlistCovers(tracks.map(({ track }) => track.thumbnail)),
+      })),
+    });
   },
 });
 

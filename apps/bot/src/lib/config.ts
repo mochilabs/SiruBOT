@@ -50,6 +50,8 @@ const botEnvSchema = z.object({
 	DASHBOARD_URL: z.string().optional(),
 	SUPPORT_SERVER_URL: z.string().optional(),
 	DATA_API_AUTH_KEY: z.string().optional(),
+	CRAWLER_URL: z.string().optional(),
+	CRAWLER_AUTH_KEY: z.string().optional(),
 
 	CHAT_MODEL: z.string().optional(),
 	OPENAI_COMPATIBLE_API_URL: z.string().optional(),
@@ -136,6 +138,10 @@ export interface Config {
 		readonly supportServerUrl: string | null;
 	};
 	readonly dataApi: {
+		readonly baseUrl: string | null;
+		readonly authKey: string;
+	};
+	readonly crawler: {
 		readonly baseUrl: string | null;
 		readonly authKey: string;
 	};
@@ -279,6 +285,10 @@ export function loadConfig(env: RawEnv): Config {
 		dataApi: Object.freeze({
 			baseUrl: trimUrl(env.DATA_API_URL ?? '') || null,
 			authKey: (env.DATA_API_AUTH_KEY ?? env.AUTH_KEY ?? '').trim()
+		}),
+		crawler: Object.freeze({
+			baseUrl: trimUrl(env.CRAWLER_URL ?? '') || null,
+			authKey: (env.CRAWLER_AUTH_KEY ?? env.AUTH_KEY ?? '').trim()
 		}),
 		flight: Object.freeze({
 			dailyLimit: Math.max(0, parseInt(env.FLIGHT_DAILY_LIMIT ?? '20', 10) || 0)

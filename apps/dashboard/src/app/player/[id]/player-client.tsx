@@ -1,13 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { formatDuration } from "@sirubot/utils/time";
-import { ArrowLeft, Clock, History, Music2, Play, Trophy } from "lucide-react";
+import { History, Music2, Play, Trophy } from "lucide-react";
 
 import { EmptyState } from "@/components/primitives/empty-state";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -45,26 +43,24 @@ const PAGE_SIZE = 10;
 
 const playerStatsFetcher = createApiFetcher<PlayerStats>("재생 기록을 불러오지 못했어요.");
 
-function SectionHeading({ title }: { title: string }) {
-	return <h2 className="text-base font-semibold text-foreground">{title}</h2>;
-}
-
 function TrackRow({
 	index,
 	track,
 	meta,
 	onPlay,
 	playingUrl = null,
+	disabled = false,
 }: {
 	index: number;
 	track: PlayerTrack;
-	meta: React.ReactNode;
+	meta: string;
 	onPlay?: (track: PlayerTrack) => void;
 	playingUrl?: string | null;
+	disabled?: boolean;
 }) {
 	const safeUrl = /^https?:\/\//i.test(track.url) ? track.url : null;
 	return (
-		<div className="group/row flex min-w-0 items-center gap-3 rounded-row px-3 py-2.5 transition-colors duration-fast hover:bg-surface-2 pointer-coarse:active:bg-surface-2">
+		<div className="group/row flex min-w-0 items-center gap-3 rounded-row px-2 py-2 transition-colors duration-fast hover:bg-surface-2 pointer-coarse:active:bg-surface-2">
 			<span className="w-4 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{index + 1}</span>
 			{track.thumbnail ? (
 				<div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-control">
@@ -88,21 +84,20 @@ function TrackRow({
 				) : (
 					<p className="line-clamp-1 text-sm font-semibold text-foreground">{track.title}</p>
 				)}
-				<p className="truncate text-xs text-muted-foreground">{track.artist}</p>
+				<p className="truncate text-xs tabular-nums text-muted-foreground">{`${track.artist}, ${meta}`}</p>
 			</div>
-			<div className="shrink-0 text-xs tabular-nums text-muted-foreground">{meta}</div>
 			{onPlay && (
 				<Button
-					variant="icon"
+					variant="ghost"
 					size="icon-sm"
 					className={cn(
-						"transition-opacity duration-fast pointer-fine:opacity-60 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100",
+						"text-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 transition-opacity duration-fast pointer-fine:opacity-60 pointer-fine:group-hover/row:opacity-100 focus-visible:opacity-100",
 						playingUrl === track.url && "pointer-fine:opacity-100",
 					)}
 					icon={<Play size={13} aria-hidden />}
 					onClick={() => onPlay(track)}
 					loading={playingUrl === track.url}
-					disabled={playingUrl !== null}
+					disabled={disabled || playingUrl !== null}
 					aria-label={`${track.title} 다시 재생`}
 				/>
 			)}
@@ -110,140 +105,103 @@ function TrackRow({
 	);
 }
 
-function StatsSkeleton() {
+export type LibraryTab = "top" | "recent" | "playlists";
+
+export function LibraryTabs({ value, onChange }: { value: LibraryTab; onChange: (tab: LibraryTab) => void }) {
 	return (
-		<div className="space-y-8" aria-busy="true">
-			<Card padding="lg" className="gap-4">
-				<SkeletonLine width="30%" height="h-5" />
-				<div className="space-y-2">
-					{[0, 1, 2, 3, 4].map((row) => (
-						<SkeletonLine key={row} height="h-14" />
-					))}
-				</div>
-			</Card>
+		<Tabs value={value} onValueChange={(key) => onChange(key as LibraryTab)} aria-label="곡 목록 보기" className="border-b border-border-subtle pb-1">
+			<TabsList className="w-full">
+				<TabsTrigger value="top" className="px-1 pointer-coarse:min-h-11">많이 듣는 곡</TabsTrigger>
+				<TabsTrigger value="recent" className="px-1 pointer-coarse:min-h-11">최근 재생</TabsTrigger>
+				<TabsTrigger value="playlists" className="px-1 pointer-coarse:min-h-11">내 플레이리스트</TabsTrigger>
+			</TabsList>
+		</Tabs>
+	);
+}
+
+export function TrackHistoryList({
+	guildId,
+	kind,
+	onPlay,
+	playingUrl = null,
+	disabled = false,
+}: {
+	guildId: string;
+	kind: "top" | "recent";
+	onPlay?: (track: PlayerTrack) => void;
+	playingUrl?: string | null;
+	disabled?: boolean;
+}) {
+	const [visible, setVisible] = useState(PAGE_SIZE);
+	const { data, error, isLoading, mutate } = useGuildResource<PlayerStats>(guildId, "/player", { fetcher: playerStatsFetcher });
+
+	if (error) {
+		return (
+			<EmptyState
+				icon={History}
+				size="sm"
+				title="재생 기록을 불러오지 못했어요."
+				action={
+					<Button variant="secondary" onClick={() => void mutate()}>
+						다시 시도
+					</Button>
+				}
+			/>
+		);
+	}
+
+	if (isLoading) {
+		return (
+			<div className="space-y-2" aria-busy="true">
+				{[0, 1, 2, 3, 4].map((row) => (
+					<SkeletonLine key={row} height="h-14" />
+				))}
+			</div>
+		);
+	}
+
+	const rows =
+		kind === "top"
+			? (data?.top ?? []).map((track) => ({ key: track.id, track, meta: `${track.playCount.toLocaleString()}회` }))
+			: (data?.recent ?? []).map((track) => ({ key: `${track.id}-${track.playedAt}`, track, meta: formatRelativeTime(track.playedAt) }));
+
+	if (rows.length === 0) {
+		return kind === "top" ? (
+			<EmptyState icon={Trophy} title="아직 인기 트랙이 없어요." size="sm" />
+		) : (
+			<EmptyState icon={History} title="최근 재생 기록이 없어요." size="sm" />
+		);
+	}
+
+	return (
+		<div className="space-y-2">
+			<div className="-mx-2 space-y-0.5">
+				{rows.slice(0, visible).map(({ key, track, meta }, index) => (
+					<TrackRow key={key} index={index} track={track} meta={meta} onPlay={onPlay} playingUrl={playingUrl} disabled={disabled} />
+				))}
+			</div>
+			{rows.length > visible && (
+				<Button variant="ghost" className="w-full" onClick={() => setVisible((count) => count + PAGE_SIZE)}>
+					더 보기
+				</Button>
+			)}
 		</div>
 	);
 }
 
 export function PlayerClient({
-	guildId,
-	onPlay,
-	playingUrl = null,
+	tab,
+	onTabChange,
+	children,
 }: {
-	guildId: string;
-	onPlay?: (track: PlayerTrack) => void;
-	playingUrl?: string | null;
+	tab: LibraryTab;
+	onTabChange: (tab: LibraryTab) => void;
+	children: ReactNode;
 }) {
-	const [tab, setTab] = useState<"top" | "recent">("top");
-	const [visible, setVisible] = useState(PAGE_SIZE);
-	const { data, error, isLoading, mutate } = useGuildResource<PlayerStats>(guildId, "/player", { fetcher: playerStatsFetcher });
-
-	const handleRetry = () => {
-		mutate();
-	};
-
-	if (error) {
-		return (
-			<div className="py-8">
-				<EmptyState
-					icon={History}
-					title="재생 기록을 불러오지 못했어요."
-					action={
-						<Button variant="secondary" onClick={handleRetry}>
-							다시 시도
-						</Button>
-					}
-				/>
-			</div>
-		);
-	}
-
-	if (isLoading) return <StatsSkeleton />;
-
-	const top = data?.top ?? [];
-	const recent = data?.recent ?? [];
-
-	if (top.length === 0 && recent.length === 0) {
-		return (
-			<div className="py-8">
-				<EmptyState
-					icon={Music2}
-					title="아직 재생 기록이 없어요."
-				/>
-				<p className="mt-6">
-					<Link
-						href={`/servers/${guildId}`}
-						className={cn(buttonVariants({ variant: "secondary" }), "gap-2")}
-					>
-						<ArrowLeft size={15} aria-hidden />
-						서버 설정으로 돌아가기
-					</Link>
-				</p>
-			</div>
-		);
-	}
-
 	return (
-		<div className="space-y-8">
-			<Card padding="lg">
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<SectionHeading title={tab === "top" ? "서버 인기 트랙" : "최근에 재생한 곡"} />
-					<Tabs value={tab} onValueChange={(key) => {
-							setTab(key as "top" | "recent");
-							setVisible(PAGE_SIZE);
-						}} aria-label="재생 기록 뷰">
-						<TabsList>
-							<TabsTrigger value="top">많이 듣는 곡</TabsTrigger>
-							<TabsTrigger value="recent">최근 재생</TabsTrigger>
-						</TabsList>
-					</Tabs>
-				</div>
-
-				{tab === "top" ? (
-					top.length > 0 ? (
-						<div className="space-y-0.5">
-							{top.slice(0, visible).map((track, index) => (
-								<TrackRow
-									key={track.id}
-									index={index}
-									track={track}
-									meta={`${track.playCount.toLocaleString()}회${track.duration > 0 ? `, ${formatDuration(track.duration)}` : ""}`}
-									onPlay={onPlay}
-									playingUrl={playingUrl}
-								/>
-							))}
-						</div>
-					) : (
-						<EmptyState icon={Trophy} title="아직 인기 트랙이 없어요." size="sm" />
-					)
-				) : recent.length > 0 ? (
-					<div className="space-y-0.5">
-						{recent.slice(0, visible).map((track, index) => (
-							<TrackRow
-								key={`${track.id}-${track.playedAt}`}
-								index={index}
-								track={track}
-								meta={
-									<span className="flex items-center gap-1.5">
-										<Clock size={12} aria-hidden />
-										{formatRelativeTime(track.playedAt)}
-									</span>
-								}
-								onPlay={onPlay}
-									playingUrl={playingUrl}
-							/>
-						))}
-					</div>
-				) : (
-					<EmptyState icon={History} title="최근 재생 기록이 없어요." size="sm" />
-				)}
-
-				{(tab === "top" ? top : recent).length > visible && (
-					<Button variant="secondary" className="w-full" onClick={() => setVisible((count) => count + PAGE_SIZE)}>
-						더 보기
-					</Button>
-				)}
-			</Card>
-		</div>
+		<Card padding="lg">
+			<LibraryTabs value={tab} onChange={onTabChange} />
+			{children}
+		</Card>
 	);
 }

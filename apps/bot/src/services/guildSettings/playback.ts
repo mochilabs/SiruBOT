@@ -78,6 +78,16 @@ export async function setRelated(store: GuildSettingsStore, guildId: string, rel
 	return guild.related;
 }
 
+export async function getFairQueue(store: GuildSettingsStore, guildId: string): Promise<boolean> {
+	const guild = await store.getGuild(guildId);
+	return guild.fairQueueEnabled;
+}
+
+export async function setFairQueue(store: GuildSettingsStore, guildId: string, enabled: boolean): Promise<boolean> {
+	const guild = await store.upsertField(guildId, 'fairQueueEnabled', enabled);
+	return guild.fairQueueEnabled;
+}
+
 export async function getEnableController(store: GuildSettingsStore, guildId: string): Promise<boolean> {
 	const guild = await store.getGuild(guildId);
 	return guild.enableController;

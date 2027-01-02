@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
 import { formatDuration, formatTime } from "@sirubot/utils/time";
-import { ChevronDown, ChevronUp, ListMusic, MoreVertical, Play, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, ListMusic, ListStart, MoreVertical, Play, Trash2, UserMinus, X } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
 import { ShuffleIcon } from "@/components/motion/player-icons";
@@ -68,6 +68,8 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
     refreshInterval: VOICE_CONTEXT_REFRESH_MS,
   });
   const controlBlocked = voiceData?.voice ? !voiceData.voice.canControl : false;
+  // Taking your own songs back needs the bot's voice channel only, not the DJ role.
+  const ownRemovalBlocked = controlBlocked && !voiceData?.voice?.sharesBotVoice;
   const [awaitingState, setAwaitingState] = useState(false);
   const controlsDisabled = unavailable || controlBlocked || pendingKey !== null || awaitingState;
 
@@ -135,6 +137,8 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
   }, [controlsDisabled]);
 
   const totalMs = queue.reduce((sum, track) => sum + (track.isStream ? 0 : track.durationMs), 0);
+  // 영상을 아직 안 찾은 차트 곡은 길이가 0으로 와요.
+  const atLeast = queue.some((track) => !track.isStream && track.durationMs === 0) ? " 이상" : "";
   const hiddenCount = Math.max(0, queueLength - queue.length);
 
   async function runQueueAction(
@@ -143,7 +147,8 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
     params?: PlayerCommandParams,
     successMessage?: string,
   ): Promise<boolean> {
-    if (controlsDisabled) return false;
+    const blocked = action === "queue-remove-mine" ? unavailable || ownRemovalBlocked || pendingKey !== null || awaitingState : controlsDisabled;
+    if (blocked) return false;
     setPendingKey(key);
     const result = await sendPlayerCommand(guildId, action, params).finally(() => setPendingKey(null));
     if (!result.ok) {
@@ -203,12 +208,22 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
         <h3 className="flex items-baseline gap-2 text-sm font-semibold text-foreground">
           대기열
           <span className="text-xs font-medium tabular-nums text-muted-foreground">
-            {queueLength}곡{totalMs > 0 ? `, ${formatTime(totalMs / 1000)}` : ""}
+            {queueLength}곡{totalMs > 0 ? `, ${formatTime(totalMs / 1000)}${atLeast}` : ""}
           </span>
         </h3>
 
         {queue.length > 0 && (
           <div className="flex items-center gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<UserMinus size={14} />}
+              disabled={unavailable || ownRemovalBlocked || pendingKey !== null || awaitingState}
+              title={ownRemovalBlocked ? CONTROL_BLOCKED_HINT : "내가 넣은 곡 모두 빼기"}
+              onClick={() => void runQueueAction("mine", "queue-remove-mine", undefined, "내가 넣은 곡을 뺐어요.")}
+            >
+              내 곡 빼기
+            </Button>
             <Button
               variant="ghost"
               size="sm"
@@ -298,7 +313,7 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
                 </p>
               </div>
               <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline">
-                {track.isStream ? "스트림" : formatDuration(track.durationMs)}
+                {track.isStream ? "스트림" : track.durationMs > 0 ? formatDuration(track.durationMs) : ""}
               </span>
               <div className="ml-auto hidden shrink-0 items-center gap-0.5 sm:flex">
                 <Button
@@ -311,6 +326,16 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
                   title={controlBlocked ? CONTROL_BLOCKED_HINT : "이 곡 바로 재생"}
                   aria-label={`${track.title} 바로 재생`}
                   onClick={() => jumpTo(index)}
+                />
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                  icon={<ListStart size={14} />}
+                  disabled={controlsDisabled || index === 0}
+                  title={controlBlocked ? CONTROL_BLOCKED_HINT : "다음에 재생"}
+                  aria-label={`${track.title} 다음에 재생`}
+                  onClick={() => moveRow(index, 0)}
                 />
                 <Button
                   variant="ghost"
@@ -363,6 +388,10 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
                       <DropdownMenuItem onClick={() => jumpTo(index)}>
                         <Play size={14} />
                         바로 재생
+                      </DropdownMenuItem>
+                      <DropdownMenuItem disabled={index === 0} onClick={() => moveRow(index, 0)}>
+                        <ListStart size={14} />
+                        다음에 재생
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={index === 0}

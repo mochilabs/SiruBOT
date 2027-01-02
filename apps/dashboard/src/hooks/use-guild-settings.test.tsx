@@ -18,7 +18,7 @@ const saved: GuildSettings = {
   jtcEnabled: false, jtcCategoryId: null,
   jtcMarkerChannelId: null, jtcTemplate: "{user}의 방", jtcUserLimit: 0,
   silenceSkip: false, crossfadeEnabled: false, automixEnabled: false, crossfadeMs: 500,
-  normalizationEnabled: false, ttsAnnounceMode: "sequential",
+  normalizationEnabled: false, fairQueueEnabled: false, ttsAnnounceMode: "sequential",
   emojiEnlargeEnabled: false, emojiEnlargeEnabledChannelIds: [], emojiEnlargeDisabledChannelIds: [],
   quoteEnabled: false, quoteEnabledChannelIds: [], quoteDisabledChannelIds: [],
   embedFixEnabled: false, embedFixEnabledChannelIds: [], embedFixDisabledChannelIds: [],

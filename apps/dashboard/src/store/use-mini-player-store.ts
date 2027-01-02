@@ -1,17 +1,19 @@
 import { create } from "zustand";
 
 interface MiniPlayerState {
-	guildId: string | null;
-	dismissedFor: string | null;
+	dismissedGuildId: string | null;
 
-	setGuildId: (guildId: string) => void;
-	dismiss: () => void;
+	dismiss: (guildId: string) => void;
+	/** Forgets the dismissal once the user has been seen outside that guild's voice channel. */
+	restore: (leftGuildIds: readonly string[]) => void;
 }
 
 export const useMiniPlayerStore = create<MiniPlayerState>((set, get) => ({
-	guildId: null,
-	dismissedFor: null,
+	dismissedGuildId: null,
 
-	setGuildId: (guildId) => set({ guildId, dismissedFor: get().dismissedFor === guildId ? guildId : null }),
-	dismiss: () => set({ dismissedFor: get().guildId }),
+	dismiss: (guildId) => set({ dismissedGuildId: guildId }),
+	restore: (leftGuildIds) => {
+		const { dismissedGuildId } = get();
+		if (dismissedGuildId && leftGuildIds.includes(dismissedGuildId)) set({ dismissedGuildId: null });
+	},
 }));

@@ -15,17 +15,22 @@ export const MUSIC_ACCESS_MESSAGES = {
 				? [`-# 곡을 넘기고 싶다면 플레이어의 ${emoji('arrow_forward')}나 ${commandCode('skip', '으로/로')} 투표를 열 수 있어요.`]
 				: [])
 		].join('\n'),
+	fairNextOnly: () =>
+		`${emoji('headphone')} 번갈아 재생을 켠 서버에서는 서버 관리 권한이 있거나 음성 채널에 혼자 있을 때만 바로 다음에 넣을 수 있어요.`,
 	noSong: () => `${emoji('music_note')} 현재 곡이 없어요. 먼저 ${commandLabel('play', '으로/로')} 곡을 추가해 주세요.`
 } as const;
 
 export interface MusicAccessDeps {
 	getBotVoiceChannelId(guildId: string): string | null;
 	getDjRoleId(guildId: string): Promise<string | null>;
+	isFairQueueEnabled?(guildId: string): Promise<boolean>;
 }
 
 export interface AuthorizeOptions {
 	dj?: boolean;
 	skipping?: boolean;
+	/** Putting a song first in line. */
+	playNext?: boolean;
 }
 
 export interface MusicAccess {
@@ -41,6 +46,12 @@ export function isDjOrAlone(actor: Actor, djRoleId: string | null): boolean {
 	if (!djRoleId) return true;
 	if (hasRemoteControl(actor, djRoleId)) return true;
 	return actor.voiceChannelId !== null && actor.humansInVoiceChannel === 1;
+}
+
+/** Without a DJ role anyone may move songs, which would undo taking turns. */
+export function canPlayNext(actor: Actor, djRoleId: string | null, fairQueue: boolean): boolean {
+	if (!fairQueue || djRoleId) return isDjOrAlone(actor, djRoleId);
+	return hasRemoteControl(actor, djRoleId) || (actor.voiceChannelId !== null && actor.humansInVoiceChannel === 1);
 }
 
 function sharesBotVoice(actor: Pick<Actor, 'voiceChannelId'>, botVoiceChannelId: string | null): boolean {
@@ -74,6 +85,14 @@ export function createMusicAccess(deps: MusicAccessDeps): MusicAccess {
 				throw new AppError('forbidden', message, { ephemeral: true });
 			}
 			if (options.dj === false) return;
+			if (options.playNext) {
+				const fairQueue = (await deps.isFairQueueEnabled?.(actor.guildId)) ?? false;
+				if (!canPlayNext(actor, djRoleId, fairQueue)) {
+					const message = djRoleId ? MUSIC_ACCESS_MESSAGES.djOnly(djRoleId) : MUSIC_ACCESS_MESSAGES.fairNextOnly();
+					throw new AppError('forbidden', message, { ephemeral: true });
+				}
+				return;
+			}
 			if (!isDjOrAlone(actor, djRoleId)) {
 				throw new AppError('forbidden', MUSIC_ACCESS_MESSAGES.djOnly(djRoleId, { skipping: options.skipping }), { ephemeral: true });
 			}

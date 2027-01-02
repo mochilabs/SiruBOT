@@ -2,7 +2,9 @@ import type { Env } from '../config/env.ts';
 import { sharedCache } from '../utils/cache.ts';
 import { getLogger } from '../utils/logger.ts';
 import { scheduleDailyKst } from '../utils/scheduleDailyKst.ts';
-import { fetchOhaasaRaw, getTodayDateString, ohaasaCacheKey } from '../providers/ohaasa.ts';
+import { horoscopeDayKey } from '@sirubot/utils/kst';
+import { fetchOhaasaRaw } from '../providers/crawlerClient.ts';
+import { ohaasaCacheKey } from './ohaasaCache.ts';
 import { translateDaily, type TranslationProvider } from '../providers/translate.ts';
 import type { DailyHoroscope } from '../providers/types.ts';
 import { getDb } from './db.ts';
@@ -88,7 +90,7 @@ export function startOhaasaScheduler(env: Env, provider: TranslationProvider | n
 
 	void (async () => {
 		await backfillFromCache().catch((error) => logger.warn('ohaasa backfill failed:', String(error)));
-		const todayKey = ohaasaCacheKey(getTodayDateString());
+		const todayKey = ohaasaCacheKey(horoscopeDayKey());
 		const existing = await sharedCache.get(todayKey);
 		if (existing) {
 			try {

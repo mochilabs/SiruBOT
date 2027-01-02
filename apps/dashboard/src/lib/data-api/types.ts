@@ -80,6 +80,7 @@ export interface PlayerVoiceContextData {
   inVoice: boolean;
   voiceChannelName: string | null;
   botVoiceChannelName?: string | null;
+  sharesBotVoice?: boolean;
   canControl: boolean;
   canPlay: boolean;
 }

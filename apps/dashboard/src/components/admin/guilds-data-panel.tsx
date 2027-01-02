@@ -42,6 +42,7 @@ interface AdminGuildSummary {
 	automixEnabled: boolean;
 	crossfadeMs: number;
 	normalizationEnabled: boolean;
+	fairQueueEnabled: boolean;
 	countingEnabled: boolean;
 	ticketEnabled: boolean;
 	counts: {

@@ -36,6 +36,7 @@ function buildAdminGuildPayload(current: AdminGuildDetail) {
     automixEnabled: current.automixEnabled,
     crossfadeMs: current.crossfadeMs,
     normalizationEnabled: current.normalizationEnabled,
+    fairQueueEnabled: current.fairQueueEnabled,
     ttsAnnounceMode: current.ttsAnnounceMode,
     emojiEnlargeEnabled: current.emojiEnlargeEnabled,
     quoteEnabled: current.quoteEnabled,

@@ -4,7 +4,7 @@ import { Portal } from "@/components/overlay/portal";
 export function StepActionBar({ children }: { children: React.ReactNode }) {
 	return (
 		<Portal>
-			<div className="pointer-events-none fixed inset-x-0 bottom-(--float-bottom) z-(--z-savebar) px-(--page-margin)">
+			<div data-slot="onboarding-action-bar" className="pointer-events-none fixed inset-x-0 bottom-(--float-bottom) z-(--z-savebar) px-(--page-margin)">
 				<div role="group" aria-label="단계 이동" className="pointer-events-auto mx-auto flex w-full max-w-xl items-center justify-between gap-3 rounded-card bg-surface-3 p-2 shadow-lg">
 					{children}
 				</div>

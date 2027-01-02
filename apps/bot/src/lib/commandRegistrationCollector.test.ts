@@ -39,7 +39,7 @@ async function collectAllRealCommands(): Promise<CollectedCommand[]> {
 	return collector.entries;
 }
 
-describe('등록 명령 목록 고정 (31 전역 슬래시 + 3 오른쪽 클릭 메뉴 + 1 개발 명령)', () => {
+describe('등록 명령 목록 고정 (32 전역 슬래시 + 3 오른쪽 클릭 메뉴 + 1 개발 명령)', () => {
 	const prevClient = container.client;
 	let entries: CollectedCommand[] = [];
 
@@ -54,7 +54,7 @@ describe('등록 명령 목록 고정 (31 전역 슬래시 + 3 오른쪽 클릭 
 		setConfigForTesting(null);
 	});
 
-	it('전역 슬래시 31개, 컨텍스트 메뉴 3개, 개발 전용 1개가 정확히 수집돼요', () => {
+	it('전역 슬래시 32개, 컨텍스트 메뉴 3개, 개발 전용 1개가 정확히 수집돼요', () => {
 		const globalSlash = entries
 			.filter((entry) => !entry.isGuildScoped && entry.kind === 'chatInput')
 			.map((entry) => {
@@ -74,6 +74,7 @@ describe('등록 명령 목록 고정 (31 전역 슬래시 + 3 오른쪽 클릭 
 
 		expect(globalSlash).toEqual([
 			{ name: 'announce', ko: '공지', options: [] },
+			{ name: 'chart', ko: '차트', options: [] },
 			{ name: 'checkin', ko: '출석', options: [] },
 			{ name: 'debug', ko: '디버그', options: [] },
 			{
@@ -102,7 +103,10 @@ describe('등록 명령 목록 고정 (31 전역 슬래시 + 3 오른쪽 클릭 
 			{
 				name: 'play',
 				ko: '재생',
-				options: [{ name: 'query', ko: '검색어', type: ApplicationCommandOptionType.String, required: true }]
+				options: [
+					{ name: 'query', ko: '검색어', type: ApplicationCommandOptionType.String, required: true },
+					{ name: 'position', ko: '위치', type: ApplicationCommandOptionType.String, required: false }
+				]
 			},
 			{ name: 'playlist', ko: '플레이리스트', options: [] },
 			{ name: 'previous', ko: '이전곡', options: [] },

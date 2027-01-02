@@ -148,6 +148,7 @@ export function createPlayerWebResponder(): RedisBinding {
 				inVoice: Boolean(voiceChannelId),
 				voiceChannelName: voiceChannel?.name ?? null,
 				botVoiceChannelName: (botChannelId ? guild.channels.cache.get(botChannelId)?.name : null) ?? null,
+				sharesBotVoice: voiceChannelId !== null && voiceChannelId === botChannelId,
 				...(await musicCapabilities(guild, member))
 			}
 		};
@@ -376,6 +377,9 @@ async function applyMusicControl(request: PlayerWebControlRequest, member: Guild
 			return;
 		case 'queue-clear':
 			await container.queueControl.clear(actor, { source: 'playerWeb' });
+			return;
+		case 'queue-remove-mine':
+			await container.queueControl.removeByRequester(actor, actor.userId, { source: 'playerWeb' });
 			return;
 		case 'queue-remove':
 			if (typeof request.index !== 'number') throw new Error(`control queue-remove: index 누락 (guild ${request.guildId})`);

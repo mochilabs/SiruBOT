@@ -10,6 +10,8 @@ export interface FlightGatewayDeps {
 	logger: Pick<AppLogger, 'debug'>;
 	baseUrl: () => string | null;
 	authHeaders: () => Record<string, string>;
+	/** 조회는 crawler, 카드 렌더는 data-api가 해요. */
+	requestStatus: (mention: Pick<FlightMention, 'iata' | 'number'>) => Promise<Response>;
 }
 
 async function post(deps: FlightGatewayDeps, path: string, body: unknown): Promise<Response | null> {
@@ -29,7 +31,10 @@ async function post(deps: FlightGatewayDeps, path: string, body: unknown): Promi
 }
 
 export async function lookupFlight(deps: FlightGatewayDeps, mention: Pick<FlightMention, 'iata' | 'number'>): Promise<FlightLookup> {
-	const statusRes = await post(deps, '/v1/flight/status', mention);
+	const statusRes = await deps.requestStatus(mention).catch((error) => {
+		deps.logger.debug(`[flightGateway] status failed: ${error instanceof Error ? error.message : String(error)}`);
+		return null;
+	});
 	if (!statusRes) return { kind: 'unavailable', message: '항공편 조회 서버에 연결하지 못했어요.' };
 	if (!statusRes.ok) {
 		const error = (await statusRes.json().catch(() => null)) as { message?: string } | null;

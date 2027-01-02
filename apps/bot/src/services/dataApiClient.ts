@@ -7,12 +7,12 @@ import type {
 	OhaasaCardRequest,
 	OhaasaTopCardRequest,
 	PlaybackEvent,
+	PlaylistCoverRequest,
 	ProfileCardRequest,
 	StorageUploadResponse,
 	VoiceServerCardRequest,
 	WeatherCardRequest,
-	WrappedCardRequest,
-	YouTubeChapter
+	WrappedCardRequest
 } from '@sirubot/utils/dataApiContract';
 import type { DeliveryCarrier, DeliveryTrackResult } from '@sirubot/utils/delivery';
 import type { WeatherResult, WeatherScope } from '@sirubot/utils/weather';
@@ -31,8 +31,7 @@ export type {
 	ProfileCardRequest,
 	VoiceServerCardRequest,
 	WeatherCardRequest,
-	WrappedCardRequest,
-	YouTubeChapter
+	WrappedCardRequest
 };
 
 export class GatewayDomainError extends Error {
@@ -53,6 +52,8 @@ export function isLyricsNotFound(error: unknown): boolean {
 
 const GATEWAY_TIMEOUT_MS = 15_000;
 const IMAGE_RENDER_TIMEOUT_MS = 20_000;
+// 보관함은 그림이 없어도 쓸 수 있어서 오래 기다리지 않아요.
+const COVER_RENDER_TIMEOUT_MS = 4_000;
 // data-api 동시 2개 제한 + 애니메이션 WebP 렌더 대기로 여유를 둬요
 const MEMBER_CARD_RENDER_TIMEOUT_MS = 30_000;
 
@@ -186,18 +187,6 @@ export async function searchLyricsForTrack(
 	return [data];
 }
 
-export async function fetchYouTubeChapters(videoId: string, durationMs: number, config?: DataApiConfig): Promise<YouTubeChapter[]> {
-	const roundedDuration = Math.round(durationMs);
-	if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || roundedDuration <= 0 || roundedDuration > 12 * 3600_000) return [];
-	const data = await gatewayGet<{ chapters: YouTubeChapter[] }>(
-		`/v1/chapters?videoId=${encodeURIComponent(videoId)}&durationMs=${roundedDuration}`,
-		GATEWAY_TIMEOUT_MS,
-		config
-	);
-	if (!Array.isArray(data.chapters)) throw new Error('invalid chapters response');
-	return data.chapters;
-}
-
 export async function fetchSponsorBlockSegments(videoId: string, config?: DataApiConfig): Promise<SponsorBlockSkipSegment[]> {
 	if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return [];
 	const data = await gatewayGet<{ segments: SponsorBlockSkipSegment[] }>(
@@ -207,21 +196,6 @@ export async function fetchSponsorBlockSegments(videoId: string, config?: DataAp
 	);
 	if (!Array.isArray(data.segments)) throw new Error('invalid SponsorBlock response');
 	return data.segments;
-}
-
-export async function getSimpleYouTubeSuggestions(query: string, maxResults: number = 10, config?: DataApiConfig): Promise<string[]> {
-	const trimmed = query.trim().slice(0, 100);
-	if (trimmed.length < 2) return [];
-	try {
-		const data = await gatewayGet<{ suggestions: string[] }>(
-			`/v1/youtube/suggestions?q=${encodeURIComponent(trimmed)}`,
-			GATEWAY_TIMEOUT_MS,
-			config
-		);
-		return Array.isArray(data.suggestions) ? data.suggestions.slice(0, maxResults) : [];
-	} catch {
-		return [];
-	}
 }
 
 export async function trackDelivery(carrierHint: string, trackingNumber: string, config?: DataApiConfig): Promise<DeliveryTrackResult> {
@@ -287,9 +261,7 @@ export function createDataApiClient(deps: DataApiClientDeps) {
 		searchLyrics: (query: string) => searchLyrics(query, cfg()),
 		searchLyricsForTrack: (track: Parameters<typeof searchLyricsForTrack>[0], options?: Parameters<typeof searchLyricsForTrack>[2]) =>
 			searchLyricsForTrack(track, cfg(), options),
-		fetchYouTubeChapters: (videoId: string, durationMs: number) => fetchYouTubeChapters(videoId, durationMs, cfg()),
 		fetchSponsorBlockSegments: (videoId: string) => fetchSponsorBlockSegments(videoId, cfg()),
-		getSimpleYouTubeSuggestions: (query: string, maxResults?: number) => getSimpleYouTubeSuggestions(query, maxResults, cfg()),
 		trackDelivery: (carrierHint: string, trackingNumber: string) => trackDelivery(carrierHint, trackingNumber, cfg()),
 		searchDeliveryCarriers: (query: string) => searchDeliveryCarriers(query, cfg()),
 		fetchWeather: (location: string, scope?: WeatherScope) => fetchWeather(location, scope, cfg()),
@@ -298,6 +270,9 @@ export function createDataApiClient(deps: DataApiClientDeps) {
 		renderCaptcha: (text: string) => renderImage(logger, '/v1/image/captcha', { text }, cfg()),
 		renderWeatherCard: (data: WeatherCardRequest) => renderImage(logger, '/v1/image/weather', data, cfg()),
 		renderVoiceServerCard: (data: VoiceServerCardRequest) => renderImage(logger, '/v1/image/voice-server', data, cfg()),
+		renderPlaylistCover: async (urls: string[]) =>
+			(await renderImageTyped(logger, '/v1/image/playlist-cover', { urls } satisfies PlaylistCoverRequest, COVER_RENDER_TIMEOUT_MS, cfg()))
+				?.buffer ?? null,
 		renderProfileCard: (data: ProfileCardRequest) => renderImage(logger, '/v1/image/profile', data, cfg()),
 		renderWrappedCard: (data: WrappedCardRequest) => renderImage(logger, '/v1/image/wrapped', data, cfg()),
 		renderMemberCard: (guildId: string, kind: GreetingCardKind, config: GreetingConfig, context: MemberCardRenderContext) =>
