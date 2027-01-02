@@ -195,3 +195,62 @@ describe('목록에서 곡 고르기', () => {
 		expect(requestPlay).not.toHaveBeenCalled();
 	});
 });
+
+describe('대표 그림', () => {
+	const renderPlaylistCover = vi.fn();
+	const editReply = vi.fn(async (_payload: unknown) => ({}));
+	const last = () => editReply.mock.calls.at(-1)![0] as { files: unknown[]; attachments: unknown[] };
+
+	async function openTracks() {
+		const playlist = { id: 'p1', name: '출근길', description: null, _count: { tracks: 7 } };
+		const tracks = Array.from({ length: 7 }, (_, index) => ({
+			id: `e${index}`,
+			track: { title: `곡${index}`, artist: '가수', thumbnail: `https://i.ytimg.com/vi/${index}/hqdefault.jpg`, url: '' }
+		}));
+		Object.assign(container, {
+			dataApi: { renderPlaylistCover },
+			playlistService: {
+				getOrCreateFavoritesPlaylist: vi.fn(),
+				getUserPlaylists: vi.fn(async () => [playlist]),
+				getPlaylistTracks: vi.fn(async () => ({ playlist, tracks }))
+			}
+		});
+		await openPlaylistPanel({ user: { id: 'u1' }, guildId: 'g1', editReply } as never);
+		const press = async (action: string, values: string[] = []) => {
+			const ids = [...JSON.stringify(last()).matchAll(/"custom_id":"([^"]+)"/g)].map((match) => match[1]!);
+			await (session.onCollect as OnCollect)(
+				{
+					customId: ids.find((id) => libraryId.decode(id)?.action === action),
+					values,
+					inCachedGuild: () => true,
+					isButton: () => values.length === 0,
+					isStringSelectMenu: () => values.length > 0,
+					deferUpdate: vi.fn()
+				},
+				{ settled: false }
+			);
+		};
+		await press('open', ['p1']);
+		return press;
+	}
+
+	it('목록을 열면 앞의 네 곡으로 그리고, 쪽을 넘겨도 다시 그리지 않아요', async () => {
+		renderPlaylistCover.mockResolvedValue(Buffer.from('png'));
+		const press = await openTracks();
+		expect(JSON.stringify(last())).toContain('attachment://playlist-cover.png');
+		await press('next');
+		expect(last().files).toHaveLength(1);
+		expect(renderPlaylistCover).toHaveBeenCalledOnce();
+		expect(renderPlaylistCover.mock.calls[0]![0]).toHaveLength(4);
+		await press('home');
+		expect(last()).toMatchObject({ files: [], attachments: [] });
+	});
+
+	it('그림을 못 그리면 글만 보여줘요', async () => {
+		renderPlaylistCover.mockResolvedValue(null);
+		await openTracks();
+		expect(last().files).toEqual([]);
+		expect(JSON.stringify(last())).not.toContain('attachment://');
+		expect(JSON.stringify(last())).toContain('출근길');
+	});
+});

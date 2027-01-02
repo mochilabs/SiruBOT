@@ -7,6 +7,7 @@ import type {
 	OhaasaCardRequest,
 	OhaasaTopCardRequest,
 	PlaybackEvent,
+	PlaylistCoverRequest,
 	ProfileCardRequest,
 	StorageUploadResponse,
 	VoiceServerCardRequest,
@@ -51,6 +52,8 @@ export function isLyricsNotFound(error: unknown): boolean {
 
 const GATEWAY_TIMEOUT_MS = 15_000;
 const IMAGE_RENDER_TIMEOUT_MS = 20_000;
+// 보관함은 그림이 없어도 쓸 수 있어서 오래 기다리지 않아요.
+const COVER_RENDER_TIMEOUT_MS = 4_000;
 // data-api 동시 2개 제한 + 애니메이션 WebP 렌더 대기로 여유를 둬요
 const MEMBER_CARD_RENDER_TIMEOUT_MS = 30_000;
 
@@ -267,6 +270,9 @@ export function createDataApiClient(deps: DataApiClientDeps) {
 		renderCaptcha: (text: string) => renderImage(logger, '/v1/image/captcha', { text }, cfg()),
 		renderWeatherCard: (data: WeatherCardRequest) => renderImage(logger, '/v1/image/weather', data, cfg()),
 		renderVoiceServerCard: (data: VoiceServerCardRequest) => renderImage(logger, '/v1/image/voice-server', data, cfg()),
+		renderPlaylistCover: async (urls: string[]) =>
+			(await renderImageTyped(logger, '/v1/image/playlist-cover', { urls } satisfies PlaylistCoverRequest, COVER_RENDER_TIMEOUT_MS, cfg()))
+				?.buffer ?? null,
 		renderProfileCard: (data: ProfileCardRequest) => renderImage(logger, '/v1/image/profile', data, cfg()),
 		renderWrappedCard: (data: WrappedCardRequest) => renderImage(logger, '/v1/image/wrapped', data, cfg()),
 		renderMemberCard: (guildId: string, kind: GreetingCardKind, config: GreetingConfig, context: MemberCardRenderContext) =>

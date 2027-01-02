@@ -28,6 +28,7 @@ export default createConfig({
 		'src/weather.ts',
 		'src/delivery.ts',
 		'src/charts.ts',
+		'src/playlistCover.ts',
 		'src/chartMatch.ts',
 		'src/crawlerContract.ts',
 		'src/lyricsQuery.ts',

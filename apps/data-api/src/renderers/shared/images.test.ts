@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { isAllowedImageUrl } from './images.ts';
 
 describe('isAllowedImageUrl (이미지 allowlist)', () => {
-	it('Discord CDN·유튜브 썸네일 호스트만 허용해요', () => {
+	it('Discord CDN과 유튜브, 스포티파이, 사운드클라우드 그림 호스트만 허용해요', () => {
 		expect(isAllowedImageUrl('https://cdn.discordapp.com/avatars/1/a.png')).toBe(true);
 		expect(isAllowedImageUrl('https://media.discordapp.net/attachments/1/2/x.png')).toBe(true);
 		expect(isAllowedImageUrl('https://i.ytimg.com/vi/abc/hqdefault.jpg')).toBe(true);
 		expect(isAllowedImageUrl('https://img.youtube.com/vi/abc/0.jpg')).toBe(true);
 		expect(isAllowedImageUrl('https://yt3.ggpht.com/a/photo.jpg')).toBe(true);
+		expect(isAllowedImageUrl('https://i.scdn.co/image/abc')).toBe(true);
+		expect(isAllowedImageUrl('https://i1.sndcdn.com/artworks-abc-t500x500.jpg')).toBe(true);
 	});
 
 	it('허용 호스트가 아니면 거부해요', () => {

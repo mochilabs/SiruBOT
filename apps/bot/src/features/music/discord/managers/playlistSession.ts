@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { emoji } from '@sirubot/utils';
 import { container, UserError } from '@sapphire/framework';
 import {
+	AttachmentBuilder,
 	MessageFlags,
 	type ButtonInteraction,
 	type MessageComponentInteraction,
@@ -25,12 +26,15 @@ import {
 	playlistLibraryView,
 	type LibraryState
 } from '../views/playlist.ts';
+import { PLAYLIST_COVER_SCAN, playlistCovers } from '@sirubot/utils/playlistCover';
 import { FAVORITES_PLAYLIST_NAME } from '../../application/playlistService.ts';
 import { savedPlaylistQuery } from '../utils/autocomplete.ts';
 import { playlistErrorMessage } from '../utils/playlistError.ts';
 import { requestPlay } from '../utils/playRequest.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { josa } from '../../../../lib/josa.ts';
+
+const COVER_FILE = 'playlist-cover.png';
 
 async function addPlaylistQuery(userId: string, name: string, query: string): Promise<string> {
 	await assertSafeMusicUrlTargets(query);
@@ -100,11 +104,29 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 		shownTracks = detail?.tracks ?? [];
 		const count = state.kind === 'list' ? playlists.length : (detail?.tracks.length ?? 0);
 		state.page = Math.min(state.page, libraryPageCount(state, count) - 1);
-		return playlistLibraryView(id, state, playlists, detail, feedback);
+		const image = state.kind === 'tracks' || state.kind === 'removePick' ? await coverOf(shownTracks) : null;
+		return { view: playlistLibraryView(id, state, playlists, detail, feedback, image && COVER_FILE), image };
 	}
 
-	const show = async (feedback = '') =>
-		interaction.editReply({ components: [await render(feedback)], flags: [MessageFlags.IsComponentsV2], allowedMentions: { parse: [] } });
+	/** 쪽을 넘길 때마다 다시 그리지 않게 마지막 그림을 기억해요. */
+	let cover: { key: string; image: Buffer | null } = { key: '', image: null };
+	async function coverOf(tracks: typeof shownTracks): Promise<Buffer | null> {
+		const urls = playlistCovers(tracks.slice(0, PLAYLIST_COVER_SCAN).map((entry) => entry.track.thumbnail));
+		const key = urls.join('\n');
+		if (key !== cover.key) cover = { key, image: urls.length > 0 ? await container.dataApi.renderPlaylistCover(urls) : null };
+		return cover.image;
+	}
+
+	const show = async (feedback = '') => {
+		const { view, image } = await render(feedback);
+		return interaction.editReply({
+			components: [view],
+			attachments: [],
+			files: image ? [new AttachmentBuilder(image, { name: COVER_FILE })] : [],
+			flags: [MessageFlags.IsComponentsV2],
+			allowedMentions: { parse: [] }
+		});
+	};
 	const message = await show();
 
 	async function askForm(button: ButtonInteraction<'cached'>, buildModal: (formId: string) => ModalBuilder) {
@@ -253,7 +275,9 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 		onCollect,
 		logger: container.logger,
 		onTimeout: async () => {
-			await interaction.editReply({ components: [expiredScreen('library')], flags: [MessageFlags.IsComponentsV2] }).catch(() => undefined);
+			await interaction
+				.editReply({ components: [expiredScreen('library')], attachments: [], flags: [MessageFlags.IsComponentsV2] })
+				.catch(() => undefined);
 		}
 	});
 }

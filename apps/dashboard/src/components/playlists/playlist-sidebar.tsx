@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Heart, Link, Music, Plus, Search } from "lucide-react";
+import { Link, Plus, Search } from "lucide-react";
 
 import { EmptyState } from "@/components/primitives/empty-state";
 import { SidebarIndicatorOverlay, useSidebarIndicator } from "@/components/primitives/sidebar-indicator";
@@ -10,6 +10,8 @@ import { Card } from "@/components/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { FAVORITES_PLAYLIST_NAME } from "@/lib/playlist-constants";
 import type { Playlist } from "@/types/playlist";
+
+import { PlaylistCover } from "./playlist-cover";
 
 interface PlaylistSidebarProps {
 	playlists: Playlist[];
@@ -88,16 +90,12 @@ export function PlaylistSidebar({
 										onClick={() => onSelect(playlist.id)}
 										aria-current={isActive ? "true" : undefined}
 										className={`
-											flex-1 flex items-center justify-between px-3 py-2.5 rounded-menu text-left select-none cursor-pointer transition-colors duration-fast
+											min-w-0 flex-1 flex items-center justify-between px-3 py-2 rounded-menu text-left select-none cursor-pointer transition-colors duration-fast
 											${isActive ? "text-primary-text font-bold" : "text-muted-foreground state-layer hover:text-foreground"}
 										`}
 									>
-										<div className="flex items-center gap-2 min-w-0">
-											{isDefault ? (
-												<Heart size={14} className={`shrink-0 ${isActive ? "text-primary-text" : "text-muted-foreground"}`} />
-											) : (
-												<Music size={14} className={`shrink-0 ${isActive ? "text-primary-text" : "text-muted-foreground"}`} />
-											)}
+										<div className="flex items-center gap-3 min-w-0">
+											<PlaylistCover covers={playlist.covers} favorites={isDefault} className="size-9" />
 											<span className="truncate text-sm font-medium">{playlist.name}</span>
 										</div>
 
