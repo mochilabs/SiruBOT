@@ -33,7 +33,7 @@ export function chartView({ id, entries, fetchedAt }: MusicChart) {
 			new ActionRowBuilder<ButtonBuilder>().addComponents(
 				counts.map((count, index) =>
 					new ButtonBuilder()
-						.setCustomId(chartId.encode('play', { count }))
+						.setCustomId(chartId.encode('play', { chart: id, count }))
 						.setLabel(`${count}위까지 재생`)
 						.setStyle(index === 0 ? ButtonStyle.Primary : ButtonStyle.Secondary)
 				)

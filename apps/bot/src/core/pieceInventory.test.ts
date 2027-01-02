@@ -44,6 +44,7 @@ const EXPECTED_PIECES: string[] = [
 	'interaction-handlers:announceManage',
 	'interaction-handlers:avatarScreens',
 	'interaction-handlers:chapterSelectMenu',
+	'interaction-handlers:chartCard',
 	'interaction-handlers:chatCancel',
 	'interaction-handlers:checkinScreens',
 	'interaction-handlers:closedAddedCard',
