@@ -32,19 +32,22 @@ afterEach(async () => {
 });
 
 describe("FairQueueInfoTip", () => {
-	it("곡을 하나씩 넣고 껐을 때와 켰을 때의 순서에서 멈춰요", async () => {
+	it("곡을 하나씩 넣어 두 순서를 보여 준 뒤 처음부터 반복해요", async () => {
 		await open();
 		expect(people()).toBe("AA");
-		for (let i = 0; i < 8; i++) await act(async () => vi.advanceTimersByTime(800));
+		for (let i = 0; i < 5; i++) await act(async () => vi.advanceTimersByTime(800));
 		expect(people()).toBe("AAABBC" + "ABCABA");
 		expect(document.body.textContent).toContain("C는 5곡 뒤에 들어요");
 		expect(document.body.textContent).toContain("C는 2곡 뒤에 들어요");
+		await act(async () => vi.advanceTimersByTime(2700));
+		expect(people()).toBe("AA");
 	});
 
 	it("움직임 줄이기를 켜면 결과만 바로 보여 줘요", async () => {
 		motion.reduce = true;
 		await open();
 		expect(people()).toBe("AAABBC" + "ABCABA");
-		expect(document.body.textContent).not.toContain("다시 보기");
+		await act(async () => vi.advanceTimersByTime(10_000));
+		expect(people()).toBe("AAABBC" + "ABCABA");
 	});
 });

@@ -6,7 +6,6 @@ import { m, useReducedMotion } from "framer-motion";
 import { Info } from "lucide-react";
 
 import { M3_SPRING } from "@/components/motion/tokens";
-import { RefreshSpinIcon } from "@/components/motion/ui-icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +27,8 @@ const LANES = [
 ] as const;
 const LAST_STEP = ADDED.length - 1;
 const STEP_MS = 750;
+/** How long the finished order stays before it starts over. */
+const HOLD_MS = 2600;
 
 const LANE_W = 144;
 const ROW_H = 26;
@@ -57,7 +58,7 @@ function SongRow({ song, x, index }: { song: Song; x: number; index: number }) {
 	);
 }
 
-/** Songs drop into both queues at once; it plays once and rests on the result. */
+/** Songs drop into both queues at once, over and over while the popover is open. */
 function FairQueueAnimation() {
 	const reduce = useReducedMotion();
 	const [step, setStep] = useState(0);
@@ -66,10 +67,19 @@ function FairQueueAnimation() {
 	const done = shown === LAST_STEP;
 
 	useEffect(() => {
-		if (reduce || step >= LAST_STEP) return;
-		const timer = setTimeout(() => setStep((current) => current + 1), STEP_MS);
+		if (reduce) return;
+		const timer = setTimeout(
+			() => {
+				if (step < LAST_STEP) setStep(step + 1);
+				else {
+					setStep(0);
+					setRun((current) => current + 1);
+				}
+			},
+			step < LAST_STEP ? STEP_MS : HOLD_MS,
+		);
 		return () => clearTimeout(timer);
-	}, [reduce, step, run]);
+	}, [reduce, step]);
 
 	return (
 		<>
@@ -93,20 +103,6 @@ function FairQueueAnimation() {
 					</p>
 				))}
 			</div>
-			{!reduce && (
-				<Button
-					variant="ghost"
-					size="sm"
-					className="mt-2 w-full pointer-coarse:min-h-11"
-					icon={<RefreshSpinIcon burstKey={run} size={14} />}
-					onClick={() => {
-						setStep(0);
-						setRun((current) => current + 1);
-					}}
-				>
-					다시 보기
-				</Button>
-			)}
 		</>
 	);
 }
