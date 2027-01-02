@@ -268,44 +268,6 @@ export const queueRelatedUpfront = async (deps: LavalinkDeps, player: CustomPlay
 	}
 };
 
-export interface ManualRecommendationOptions {
-	requester: { id: string; username: string };
-	enqueue(tracks: Track[]): Promise<unknown>;
-}
-
-export const addManualRecommendation = async (
-	deps: LavalinkDeps,
-	player: CustomPlayer,
-	reference: Track,
-	count: number,
-	{ requester, enqueue }: ManualRecommendationOptions
-): Promise<Track[]> => {
-	const gid = String(player.guildId);
-	if (deps.relatedFetchInFlight.has(gid)) return [];
-
-	const referenceEncoded = (reference as { encoded?: unknown }).encoded;
-	const operation = async (): Promise<Track[]> => {
-		const picked = await findRecommendations(deps, player, reference, { count, requester });
-
-		const activeEncoded = (player.queue.current as { encoded?: unknown } | null)?.encoded;
-		const movedOn = player.queue.current !== null && !isSameEncodedTrack(activeEncoded, referenceEncoded);
-		if (picked.length === 0 || player.transitionState.stopByCommand || movedOn) return [];
-
-		await enqueue(picked);
-		return picked;
-	};
-
-	// Shares the Promise<Track | null> in-flight guard with queueRelatedUpfront and autoPlayRelated.
-	const runs = operation();
-	const tracked: Promise<Track | null> = runs.then((tracks) => tracks[0] ?? null);
-	deps.relatedFetchInFlight.set(gid, tracked);
-	try {
-		return await runs;
-	} finally {
-		if (deps.relatedFetchInFlight.get(gid) === tracked) deps.relatedFetchInFlight.delete(gid);
-	}
-};
-
 export const autoPlayRelated = async (deps: LavalinkDeps, player: CustomPlayer, lastPlayedTrack?: Track | null): Promise<void> => {
 	const referenceTrack = lastPlayedTrack ?? player.queue.previous?.[0] ?? player.queue.current ?? null;
 	if (!referenceTrack?.info) {

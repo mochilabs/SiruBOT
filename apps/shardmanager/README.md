@@ -29,15 +29,17 @@ node dist/index.js
 ```bash
 # .env 파일 생성
 PORT=3001                    # 서버 포트
-LOG_LEVEL=info              # 로그 레벨
-GUILD_PER_SHARD=1000        # 샤드당 길드 수
+DISCORD_TOKEN=              # 필수
+AUTH_KEY=                   # 봇과 같은 공유 키
+SHARD_COUNT=auto            # 전체 샤드 수
+SHARDS_PER_PROCESS=5        # 봇 프로세스당 샤드 수
 ```
 
 ## API 엔드포인트
 
 ### 헬스체크
 ```
-GET /health
+GET /api/health
 ```
 
 ### WebSocket

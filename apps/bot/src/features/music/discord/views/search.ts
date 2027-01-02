@@ -6,13 +6,11 @@ import {
 	ContainerBuilder,
 	ModalBuilder,
 	StringSelectMenuBuilder,
-	TextDisplayBuilder,
 	TextInputBuilder,
 	TextInputStyle,
 	escapeMarkdown
 } from 'discord.js';
 import { Track, UnresolvedTrack } from 'lavalink-client';
-import { expiredScreen } from '../../../../lib/expiredScreen.ts';
 import { lineNumber, truncateText } from '../../../../lib/text.ts';
 import { searchId } from '../customIds.ts';
 
@@ -88,12 +86,4 @@ export function noSearchResults(query: string): ContainerBuilder {
 			)
 		)
 		.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(searchAgainButton(ButtonStyle.Primary)));
-}
-
-export function searchTimeout(): ContainerBuilder {
-	return expiredScreen(searchAgainButton(ButtonStyle.Secondary));
-}
-
-export function searchCancelled(): ContainerBuilder {
-	return createContainer().addTextDisplayComponents(new TextDisplayBuilder().setContent(`${emoji('stop')} 검색을 취소했어요.`));
 }
