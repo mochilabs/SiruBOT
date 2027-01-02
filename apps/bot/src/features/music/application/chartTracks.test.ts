@@ -77,4 +77,19 @@ describe('ChartTrackResolver', () => {
 		chartTrack.upsert.mockRejectedValueOnce(new Error('db down'));
 		await expect(resolve(node, {})).resolves.toMatchObject({ encoded: 'enc:가수 노래' });
 	});
+
+	it('유튜브가 오류로 답한 곡은 없는 곡으로 저장하지 않고, 세 번 이어지면 10분 동안 검색을 쉬어요', async () => {
+		const { chartTrack, clock, node, create } = setup();
+		const resolver = create();
+		const play = (title: string) => resolver.toSavedTrack(song(title)).resolve(node, {});
+		node.search.mockResolvedValue({ loadType: 'error', tracks: [] } as never);
+		for (const title of ['하나', '둘', '셋', '넷', '다섯']) await expect(play(title)).rejects.toThrow();
+		expect(node.search).toHaveBeenCalledTimes(3);
+		expect(chartTrack.upsert).not.toHaveBeenCalled();
+
+		clock.now = 11 * 60_000;
+		node.search.mockResolvedValue({ tracks: [] });
+		await expect(play('하나')).resolves.toBeUndefined();
+		expect(node.search).toHaveBeenCalledTimes(4);
+	});
 });
