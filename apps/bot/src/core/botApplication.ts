@@ -89,6 +89,7 @@ import {
 	requesterIdOf,
 	RELATED_TRACK_REQUESTER_ID,
 	type MusicPlayServiceDeps,
+	ChartPrefill,
 	ChartTracks,
 	createPlaylistPlayback,
 	playbackMessages,
@@ -357,6 +358,15 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		});
 		container.stoppables.push(container.voiceLab);
 		container.chartTracks = new ChartTracks({ db: container.db, logger: appLogger });
+		const chartPrefill = new ChartPrefill({
+			store: cacheStore,
+			tracks: container.chartTracks,
+			fetchChart: container.crawler.isEnabled() ? (id) => container.crawler.fetchChart(id) : null,
+			getNode: () => container.audio?.nodeManager.leastUsedNodes('players')[0],
+			logger: appLogger
+		});
+		chartPrefill.start();
+		container.stoppables.push(chartPrefill);
 		container.debugReports = createDebugReports({
 			store: cacheStore
 		});

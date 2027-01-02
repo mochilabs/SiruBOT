@@ -37,12 +37,10 @@ async function playChart(
 	const player = container.audio.getPlayer(component.guildId);
 	if (!player || rest.length === 0) return 1;
 	const requester = { id: component.user.id, username: component.user.username };
-	await container.audioService.enqueueTrack(
-		player,
-		rest.map(({ title, artist }) => container.chartTracks.createPending({ title, artist }, requester))
-	);
+	const tracks = await container.chartTracks.createTracks(rest, requester, player.node);
+	if (tracks.length > 0) await container.audioService.enqueueTrack(player, tracks);
 	container.playerNotifier.updateController(player);
-	return rest.length + 1;
+	return tracks.length + 1;
 }
 
 /** 새 답장으로 차트를 열어요. 연 사람만 봐요. */

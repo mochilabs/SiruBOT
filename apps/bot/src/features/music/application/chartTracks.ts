@@ -18,6 +18,10 @@ const SEARCH_GAP_MS = 2_000;
 const FAILURES_TO_PAUSE = 3;
 const PAUSE_MS = 10 * 60_000;
 
+export interface BulkDecodeNode {
+	decode: { multipleTracks(encoded: string[], requester: unknown): Promise<Track[]> };
+}
+
 export interface ChartTracksDeps {
 	db: Pick<PrismaClient, 'chartTrack'>;
 	logger: { warn(message: string): void };
@@ -43,6 +47,34 @@ export class ChartTracks {
 	/** 대기열에 제목만 넣어 두는 곡이에요. */
 	public createPending({ title, artist }: ChartSong, requester: Track['requester']): UnresolvedTrack {
 		return this.attach({ info: { title, author: artist }, pluginInfo: {}, requester, userData: pendingUserData() });
+	}
+
+	/** 누가 이미 튼 곡은 저장해 둔 길이와 그림까지 채우고, 영상이 없다고 확인된 곡은 빼요. 유튜브는 검색하지 않아요. */
+	public async createTracks(
+		entries: readonly ChartSong[],
+		requester: Track['requester'],
+		node: BulkDecodeNode
+	): Promise<(Track | UnresolvedTrack)[]> {
+		const saved = await this.loadAll(entries);
+		const encoded = [...new Set([...saved.values()].filter((value) => value !== null))];
+		const decoded = encoded.length > 0 ? await node.decode.multipleTracks(encoded, requester).catch(() => []) : [];
+		const byEncoded = new Map(decoded.map((track) => [track.encoded, track]));
+		return entries.flatMap((entry) => {
+			const found = saved.get(chartSongKey(entry));
+			if (found === null) return [];
+			return [(found && byEncoded.get(found)) || this.createPending(entry, requester)];
+		});
+	}
+
+	/** 아직 안 찾았거나 다시 찾을 때가 된 곡이에요. */
+	public async missingFrom<T extends ChartSong>(entries: readonly T[]): Promise<T[]> {
+		const saved = await this.loadAll(entries);
+		return entries.filter((entry) => !saved.has(chartSongKey(entry)));
+	}
+
+	/** 틀지 않고 찾아서 저장만 해요. */
+	public async warm(entry: ChartSong, node: SearchNode): Promise<void> {
+		await this.searchOnce(chartSongKey(entry), entry, node);
 	}
 
 	/** lavalink-client는 `resolve`가 있어야 대기열에 받아 줘요. 저장했다 불러온 곡에는 없어서 다시 붙여요. */
@@ -94,10 +126,27 @@ export class ChartTracks {
 		const decoded = saved?.encoded ? await node.decode.singleTrack(saved.encoded, requester).catch(() => null) : null;
 		if (decoded) return decoded;
 
+		const encoded = await this.searchOnce(key, entry, node);
+		return encoded === null ? undefined : ((await node.decode.singleTrack(encoded, requester)) ?? undefined);
+	}
+
+	private searchOnce(key: string, entry: ChartSong, node: SearchNode): Promise<string | null> {
 		const pending = this.searching.get(key) ?? this.search(key, entry, node).finally(() => this.searching.delete(key));
 		this.searching.set(key, pending);
-		const encoded = await pending;
-		return encoded === null ? undefined : ((await node.decode.singleTrack(encoded, requester)) ?? undefined);
+		return pending;
+	}
+
+	/** 저장한 곡의 데이터예요. 값이 null이면 영상이 없다고 확인된 곡이에요. */
+	private async loadAll(entries: readonly ChartSong[]): Promise<Map<string, string | null>> {
+		const rows = await this.deps.db.chartTrack.findMany({ where: { key: { in: entries.map(chartSongKey) } } }).catch((error: unknown) => {
+			this.deps.logger.warn(`[chart] 저장한 곡을 불러오지 못했어요: ${String(error)}`);
+			return [];
+		});
+		return new Map(rows.filter((row) => this.isFresh(row)).map((row) => [row.key, row.encoded]));
+	}
+
+	private isFresh(row: { encoded: string | null; searchedAt: Date }): boolean {
+		return row.searchedAt.getTime() + (row.encoded ? FOUND_MS : MISSING_MS) > this.now();
 	}
 
 	private async load(key: string): Promise<{ encoded: string | null } | null> {
@@ -105,8 +154,7 @@ export class ChartTracks {
 			this.deps.logger.warn(`[chart] 저장한 곡을 불러오지 못했어요: ${String(error)}`);
 			return null;
 		});
-		const keepMs = row?.encoded ? FOUND_MS : MISSING_MS;
-		return row && row.searchedAt.getTime() + keepMs > this.now() ? row : null;
+		return row && this.isFresh(row) ? row : null;
 	}
 
 	private async search(key: string, entry: ChartSong, node: SearchNode): Promise<string | null> {
