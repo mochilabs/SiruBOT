@@ -212,6 +212,12 @@ async function resolveGuildsInfo(
   return pickGuild(await loadGuildList(accessToken, userId), guildId);
 }
 
+export async function resolveUserGuildIds(accessToken: string, userId: string): Promise<string[] | null> {
+  const fresh = (entry: GuildListEntry | null | undefined) => (entry && Date.now() - entry.fetchedAt < cacheTtlMs(entry.list) ? entry.list : null);
+  const list = fresh(listCache.get(userId)) ?? fresh(await readRedisEntry(userId)) ?? (await loadGuildList(accessToken, userId));
+  return list.status === "ok" ? Object.keys(list.guilds) : null;
+}
+
 export async function resolveGuildMeta(
   accessToken: string,
   userId: string,

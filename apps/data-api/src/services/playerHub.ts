@@ -121,6 +121,14 @@ export function getPlayerState(guildId: string): PlayerStateResponse | null {
 	return { ...entry.state, ageMs, stale: ageMs > STALE_MS };
 }
 
+/** Of the given guilds, those with a track on right now, playing or paused. */
+export function activeGuildIds(guildIds: readonly string[]): string[] {
+	return guildIds.filter((guildId) => {
+		const state = getPlayerState(guildId);
+		return state !== null && !state.stale && (state.playing || state.paused);
+	});
+}
+
 export function playerHubStatus(): { guilds: number; subscribed: boolean; staleMs: number } {
 	return { guilds: states.size, subscribed: subscriber?.isSubscribed ?? false, staleMs: STALE_MS };
 }

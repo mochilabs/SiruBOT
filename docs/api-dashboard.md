@@ -34,6 +34,7 @@ All paths are under `/api`. `[id]` is the guild id.
 |---|---|---|---|
 | Auth (1) | `auth/[...nextauth]` | | next-auth handler |
 | Servers (1) | `servers` | user | The caller's guilds from the Discord API, matched against guilds where the bot is installed |
+| Active player (1) | `me/active-player` | user | For the mini player, `READ_RATE`. Guild ids come only from the caller's cached Discord guild list; data-api keeps the ones with a track on, then up to 5 are asked for the voice context. Returns `{ guildId, leftGuildIds }` |
 | Favorites (1) | `favorites` | user | Database |
 | Playlists (6) | `playlists`, `playlists/search`, `playlists/import`, `playlists/[id]`, `playlists/[id]/tracks`, `playlists/[id]/reorder` | user | Database (`playlists/search` proxies data-api `GET /v1/youtube/search`). `playlists/import` (POST `{ link, playlistId? }`, `HEAVY_WRITE_RATE`, up to 50 s) goes data-api → bot |
 | Profile (3) | `profile/birthday`, `profile/tts`, `profile/tts-voices` | user | Database; `tts-voices` reads the voice catalog through data-api |

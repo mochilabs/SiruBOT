@@ -183,12 +183,6 @@ export const chartId = defineCustomId({
 	actions: { pick: {}, play: { count: field.uint({ maxDigits: 3 }) } }
 });
 
-export const chartId = defineCustomId({
-	namespace: 'chart',
-	version: 1,
-	actions: { pick: {}, play: { count: field.uint({ maxDigits: 3 }) } }
-});
-
 export const voteSkipId = defineCustomId({
 	namespace: 'skip-vote',
 	version: 1,

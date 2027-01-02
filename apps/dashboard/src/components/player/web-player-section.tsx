@@ -5,19 +5,17 @@ import { useInView } from "react-intersection-observer";
 import Image from "next/image";
 import { PLAYER_WEB_CODE_SEARCH_EMPTY, type PlayerWebPlayOutcome } from "@sirubot/utils/playerWeb";
 import { formatDuration } from "@sirubot/utils/time";
-import { ChevronRight, ListMusic, Loader2, Play, Search, X } from "lucide-react";
+import { ListMusic, Loader2, Play, Search, X } from "lucide-react";
 
-import { PlayerClient, type PlayerTrack } from "@/app/player/[id]/player-client";
+import { type LibraryTab, PlayerClient, type PlayerTrack, TrackHistoryList } from "@/app/player/[id]/player-client";
 import { SupportingPaneLayout } from "@/components/layout/supporting-pane-layout";
+import { AddTrackSheet, AddTrackTrigger } from "@/components/player/add-track-sheet";
 import PlayerLiveTab from "@/components/player/player-live-tab";
-import { PlaylistPlayPicker } from "@/components/player/playlist-play-picker";
+import { PlaylistPickHeader, PlaylistPlayPanel, PlaylistPlaySelectedButton, usePlaylistPlay } from "@/components/player/playlist-play-picker";
 import { EmptyState } from "@/components/primitives/empty-state";
-import { StatusDot } from "@/components/primitives/status-dot";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -25,8 +23,7 @@ import { useMinWidth } from "@/hooks/use-window-class";
 import { playerErrorMessage } from "@/lib/player-error";
 import { prettySourceName } from "@/utils";
 
-import { CONTROL_BLOCKED_HINT } from "./player-command";
-import { useVoiceContext } from "./voice-context";
+import { useVoiceContext, type VoiceContext } from "./voice-context";
 interface TrackSummary {
 	title: string;
 	author: string;
@@ -40,39 +37,10 @@ interface TrackSummary {
 const isSafeArtworkUrl = (value: string) => /^https:\/\//i.test(value.trim());
 const isPlayableUrl = (value: string) => /^https?:\/\//i.test(value.trim());
 
-function VoiceStatusBadge({ guildId, compact = false }: { guildId: string; compact?: boolean }) {
-	const { data, error, isLoading } = useVoiceContext(guildId);
-
-	if (isLoading) return <SkeletonLine width="72px" height="h-6" />;
-	if (error || !data?.voice) {
-		return (
-			<Badge variant="warning" dot>
-				음성 상태를 확인할 수 없어요</Badge>
-		);
-	}
-
-	const { voice } = data;
-	return (
-		<span className="flex flex-wrap items-center gap-2">
-			{voice.inVoice ? (
-				compact ? (
-					<span className="inline-flex items-center" title={`${voice.voiceChannelName ?? "음성 채널"} 접속 중`}>
-						<StatusDot size="sm" status="ready" />
-						<span className="sr-only">{voice.voiceChannelName ?? "음성 채널"} 접속 중</span>
-					</span>
-				) : (
-					<StatusDot size="sm" status="ready" label={voice.voiceChannelName ?? "음성 채널"} />
-				)
-			) : (
-				<Badge variant="warning" dot>
-					음성 채널 미접속
-				</Badge>
-			)}
-			{!voice.canControl && !compact && (
-				<Badge variant="warning">{CONTROL_BLOCKED_HINT}</Badge>
-			)}
-		</span>
-	);
+function playBlockedReason(voice: VoiceContext): string {
+	if (!voice.inVoice) return "음성 채널에 들어가면 곡을 추가할 수 있어요.";
+	const channel = voice.botVoiceChannelName;
+	return channel ? `시루는 ${channel}에 있어요. 같은 채널에 들어와 주세요.` : "시루와 같은 음성 채널에 들어와 주세요.";
 }
 
 function SearchResultRow({
@@ -133,7 +101,7 @@ function playOutcomeToast(play: PlayerWebPlayOutcome | null): [string, string | 
 	if (!play) return ["재생을 요청했어요.", undefined];
 	const extra = play.count > 1 ? ` 외 ${play.count - 1}곡` : "";
 	if (play.status === "started") return ["재생을 시작했어요.", `${play.title}${extra}`];
-	const where = play.position ? ` · 대기열 ${play.position}번째` : "";
+	const where = play.position ? `, 대기열 ${play.position}번째` : "";
 	return ["대기열에 추가했어요.", `${play.title}${extra}${where}`];
 }
 
@@ -197,6 +165,9 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const lastSearchedRef = useRef<string>("");
 	const { data: voiceData } = useVoiceContext(guildId);
 	const canPlay = voiceData?.voice ? voiceData.voice.canPlay : true;
+	const blockedReason = voiceData?.voice && !canPlay ? playBlockedReason(voiceData.voice) : null;
+	const [tab, setTab] = useState<LibraryTab>("top");
+	const playlistFlow = usePlaylistPlay({ guildId, canPlay, blockedReason, active: tab === "playlists" });
 
 	const showToastError = (message: string | null | undefined, fallback: string) => {
 		toast.error(playerErrorMessage(message, fallback));
@@ -205,7 +176,7 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const playTrack = async (uri: string) => {
 		if (playPendingRef.current) return;
 		if (!canPlay) {
-			showToastError("시루와 같은 음성 채널에 들어가면 곡을 추가할 수 있어요.", "지금은 곡을 추가할 수 없어요.");
+			showToastError(blockedReason, "지금은 곡을 추가할 수 없어요.");
 			return;
 		}
 		playPendingRef.current = true;
@@ -299,54 +270,47 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const searchForm = (
 		<>
 			<form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-			<div className="flex min-w-0 flex-1 items-center gap-2">
-			<InputGroup className="h-9 min-w-0 flex-1 pointer-coarse:h-11">
-				<InputGroupAddon>
-					<Search size={16} aria-hidden />
-				</InputGroupAddon>
-				<InputGroupInput
-					value={query}
-					onChange={(event) => setQuery(event.target.value)}
-					placeholder="곡 제목, 아티스트 또는 링크"
-					aria-label="재생할 곡 검색어"
-					maxLength={200}
-				/>
-				<InputGroupAddon align="inline-end">
-					{showLoading ? (
-						<span role="status" className="inline-flex">
-							<Loader2 size={16} className="animate-spin text-muted-foreground" aria-hidden />
-							<span className="sr-only">검색 중</span>
-						</span>
-					) : query ? (
-						<InputGroupButton size="icon-xs" onClick={() => setQuery("")} aria-label="검색어 지우기">
-							<X size={14} aria-hidden />
-						</InputGroupButton>
-					) : null}
-				</InputGroupAddon>
-			</InputGroup>
-			<span className="shrink-0 sm:hidden">
-				<VoiceStatusBadge guildId={guildId} compact />
-			</span>
-			</div>
-			{isUrl && (
-				<Button type="submit" className="pointer-coarse:min-h-11" loading={playingUri !== null} disabled={playingUri !== null}>
-					바로 재생
-				</Button>
+				<InputGroup className="h-9 min-w-0 pointer-coarse:h-11 sm:flex-1">
+					<InputGroupAddon>
+						<Search size={16} aria-hidden />
+					</InputGroupAddon>
+					<InputGroupInput
+						value={query}
+						onChange={(event) => setQuery(event.target.value)}
+						placeholder="곡 제목, 아티스트, 링크"
+						aria-label="재생할 곡 검색어"
+						maxLength={200}
+					/>
+					<InputGroupAddon align="inline-end">
+						{showLoading ? (
+							<span role="status" className="inline-flex">
+								<Loader2 size={16} className="animate-spin text-muted-foreground" aria-hidden />
+								<span className="sr-only">검색 중</span>
+							</span>
+						) : query ? (
+							<InputGroupButton size="icon-xs" onClick={() => setQuery("")} aria-label="검색어 지우기">
+								<X size={14} aria-hidden />
+							</InputGroupButton>
+						) : null}
+					</InputGroupAddon>
+				</InputGroup>
+				{isUrl && (
+					<Button type="submit" className="pointer-coarse:min-h-11" loading={playingUri !== null} disabled={playingUri !== null}>
+						바로 재생
+					</Button>
+				)}
+			</form>
+
+			{blockedReason && (
+				<p role="status" className="text-sm text-muted-foreground">
+					{blockedReason}
+				</p>
 			)}
-		</form>
-
-		<PlaylistPlayPicker guildId={guildId} canPlay={canPlay} />
-
-		{!canPlay && (
-			<p className="rounded-row bg-surface-2 px-4 py-3 text-sm text-muted-foreground">
-				시루와 같은 음성 채널에 들어가면 검색 결과에서 바로 재생할 수 있어요.</p>
-		)}
-		{searchNotice && (
-			<p className="rounded-row bg-surface-2 px-4 py-3 text-sm text-muted-foreground" role="status">
-				{searchNotice}
-			</p>
-		)}
-
+			{searchNotice && (
+				<p className="text-sm text-muted-foreground" role="status">
+					{searchNotice}
+				</p>
+			)}
 		</>
 	);
 
@@ -377,13 +341,13 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 						title="검색 결과가 없어요. 다른 이름으로 검색해 주세요."
 					/>
 				) : (
-					<div className="space-y-0.5 sm:max-h-[28rem] sm:overflow-y-auto sm:scrollbar-none">
+					<div className="-mx-2 space-y-0.5 sm:max-h-[28rem] sm:overflow-y-auto sm:scrollbar-none">
 						{results.slice(0, visibleCount).map((track, index) => (
 						<SearchResultRow
 							key={`${track.uri}-${index}`}
 							track={track}
 							playing={playingUri === track.uri}
-							disabled={playingUri !== null}
+							disabled={playingUri !== null || !canPlay}
 							onPlay={playTrack}
 						/>
 						))}
@@ -395,35 +359,32 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 		</>
 	);
 
+	const libraryContent =
+		tab === "playlists" ? (
+			<PlaylistPlayPanel flow={playlistFlow} />
+		) : (
+			<TrackHistoryList key={tab} guildId={guildId} kind={tab} onPlay={handleHistoryPlay} playingUrl={playingUri} disabled={!canPlay} />
+		);
+	const picking = tab === "playlists" && playlistFlow.picking !== null;
+
 	// Only the trigger goes into the live panel, so typing in the sheet's search never re-renders the player.
-	const addSheetTrigger = (
-		<button
-			type="button"
-			aria-haspopup="dialog"
-			aria-expanded={addSheetOpen}
-			onClick={() => setAddSheetOpen(true)}
-			className="flex min-h-14 w-full items-center gap-3 rounded-control bg-surface-2 px-3 py-2 text-left transition-[background-color,transform] duration-fast hover:bg-surface-3 active:scale-[0.99] sm:hidden"
-		>
-			<Search size={16} aria-hidden className="shrink-0 text-muted-foreground" />
-			<span className="min-w-0 flex-1 text-sm font-semibold text-foreground">곡 추가</span>
-			<VoiceStatusBadge guildId={guildId} compact />
-			<ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
-		</button>
-	);
+	const addSheetTrigger = <AddTrackTrigger open={addSheetOpen} blockedReason={blockedReason} onClick={() => setAddSheetOpen(true)} />;
 
 	const supportPane = (
 		<div className="flex min-w-0 flex-col gap-(--pane-gap)">
 			<Card padding="lg" className="min-w-0 max-sm:hidden">
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<h2 className="text-base font-semibold text-foreground">곡 검색</h2>
-					<VoiceStatusBadge guildId={guildId} />
-				</div>
-
+				<h2 className="text-base font-semibold text-foreground">곡 검색</h2>
 				{isDesktop && searchForm}
 				{isDesktop && searchResults}
 			</Card>
 
-			{isDesktop && <PlayerClient guildId={guildId} onPlay={handleHistoryPlay} playingUrl={playingUri} />}
+			{isDesktop && (
+				<PlayerClient tab={tab} onTabChange={setTab}>
+					{picking && <PlaylistPickHeader flow={playlistFlow} />}
+					{picking ? <div className="max-h-[28rem] overflow-y-auto scrollbar-none">{libraryContent}</div> : libraryContent}
+					{picking && <PlaylistPlaySelectedButton flow={playlistFlow} />}
+				</PlayerClient>
+			)}
 		</div>
 	);
 
@@ -435,18 +396,17 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 				main={<PlayerLiveTab guildId={guildId} compact leading={addSheetTrigger} />}
 				support={supportPane}
 			/>
-			<Sheet open={addSheetOpen} onOpenChange={setAddSheetOpen}>
-				<SheetContent side="bottom" className="data-[side=bottom]:h-[85dvh] gap-0 overflow-hidden rounded-t-dialog">
-					<SheetHeader className="shrink-0 px-4 pt-5 pb-3">
-						<SheetTitle>곡 추가</SheetTitle>
-					</SheetHeader>
-					<div className="flex shrink-0 flex-col gap-3 px-4 pb-3 pt-1">{searchForm}</div>
-					<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-						{searchResults}
-						{!trimmedQuery && <PlayerClient guildId={guildId} onPlay={handleHistoryPlay} playingUrl={playingUri} />}
-					</div>
-				</SheetContent>
-			</Sheet>
+			<AddTrackSheet
+				open={addSheetOpen}
+				onOpenChange={setAddSheetOpen}
+				searchForm={searchForm}
+				searchResults={trimmedQuery && !isUrl && (canPlay || results) ? searchResults : null}
+				tab={tab}
+				onTabChange={setTab}
+				playlistFlow={playlistFlow}
+			>
+				{libraryContent}
+			</AddTrackSheet>
 		</>
 	);
 }
